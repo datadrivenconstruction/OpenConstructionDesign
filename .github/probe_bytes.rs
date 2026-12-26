@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+
+#[test]
+#[ignore]
+fn probe_bytes() {
+    use crate::ifc::{IfcOptions, IfcSchema};
+    use ddc_model::PropWrite;
+    use rusqlite::types::Value;
+    use sha2::{Digest, Sha256};
+    let dir = std::path::PathBuf::from(std::env::var("PROBE_DIR").unwrap());
+    let opts = |schema| IfcOptions { schema, timestamp: Some("2026-01-01T00:00:00".into()), ..Default::default() };
+    let build = |file: &str, target: i64| {
+        let mut m = Model::open(dir.join(file).to_str().unwrap()).unwrap();
+        let ty = types(&mut m);
+        let mut k = 0;
+        while count(&m) < target {
+            let lv = m.add_level(&format!("L{k}"), k as f64 * STOREY).unwrap();
+            storey(&mut m, lv, ty, if target > 5_000 { 50 } else { 8 }, if target > 5_000 { 45 } else { 6 });
+            k += 1;
+        }
+        m
+    };
+    if std::env::var("PROBE_MAKE").is_ok() {
+        build("office20k.ocd", 20_000);
+        let mut m = build("props.ocd", 3_000);
+        let keys: Vec<String> = (0..12).map(|i| format!("Custom_Set{}.Note{i}", i % 3)).collect();
+        for kind in ["wall", "slab", "column"] {
+            let ids: Vec<i64> = {
+                let mut q = m.sql().prepare(&format!("SELECT id FROM \"{kind}\" ORDER BY id")).unwrap();
+                let r = q.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+                r
+            };
+            let mut sets = vec![];
+            for id in ids {
+                for (i, key) in keys.iter().enumerate() {
+                    sets.push(PropWrite { kind, id, key, value: Some((Value::Text(format!("v{}", (id + i as i64) % 17)), "")) });
+                }
+                if kind == "wall" {
+                    sets.push(PropWrite { kind, id, key: "Pset_WallCommon.FireRating", value: Some((Value::Text("R60".into()), "")) });
+                }
+            }
+            m.set_props(&sets).unwrap();
+        }
+        // an IFC2X3 file whose BaseQuantities sets carry one quantity the exporter does not compute
+        let path = dir.join("seed.ifc");
+        crate::ifc::export_ifc_file_with(&m, &path, "seed.ifc", None, &opts(IfcSchema::Ifc2x3)).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let (mut out, mut extra, mut next) = (String::with_capacity(text.len()), String::new(), 900_000_000u64);
+        for line in text.lines() {
+            match line.strip_suffix("));").filter(|l| l.contains("=IFCELEMENTQUANTITY(") && l.contains("'BaseQuantities'")) {
+                Some(l) => {
+                    next += 1;
+                    extra.push_str(&format!("#{next}=IFCQUANTITYLENGTH('ProbeExtra',$,$,1.5);\n"));
+                    out.push_str(&format!("{l},#{next}));\n"));
+                }
+                None => {
+                    if line == "ENDSEC;" && out.contains("\nDATA;") {
+                        out.push_str(&extra);
+                    }
+                    out.push_str(line);
+                    out.push('\n');
+                }
+            }
+        }
+        eprintln!("PROBE-SEED quantity sets widened: {}", next - 900_000_000);
+        for (file, src) in [("imported.ocd", out.into_bytes()), ("sample2x3.ocd", include_bytes!("../../../tests/data/ifc_samples/style_b_ifc2x3.ifc").to_vec())] {
+            let mut m = Model::open(dir.join(file).to_str().unwrap()).unwrap();
+            crate::ifc::import_ifc(&mut m, &src).unwrap();
+        }
+        return;
+    }
+    for name in ["office20k", "props", "imported", "sample2x3"] {
+        for (tag, schema) in [("4x3", IfcSchema::Ifc4x3), ("2x3", IfcSchema::Ifc2x3)] {
+            let work = dir.join("work.ocd");
+            std::fs::copy(dir.join(format!("{name}.ocd")), &work).unwrap();
+            let m = Model::open(work.to_str().unwrap()).unwrap();
+            let out = dir.join("out.ifc");
+            crate::ifc::export_ifc_file_with(&m, &out, "p.ifc", None, &opts(schema)).unwrap();
+            let text = std::fs::read_to_string(&out).unwrap();
+            let mut h = Sha256::new();
+            let (mut lines, mut extra, mut base) = (0u64, 0u64, 0u64);
+            for l in text.lines().filter(|l| !l.starts_with("FILE_NAME(")) {
+                h.update(l.as_bytes());
+                h.update(b"\n");
+                lines += 1;
+                extra += u64::from(l.contains("'ProbeExtra'"));
+                base += u64::from(l.contains("=IFCELEMENTQUANTITY(") && l.contains("'BaseQuantities'"));
+            }
+            let h: String = h.finalize().iter().map(|b| format!("{b:02x}")).collect();
+            eprintln!("PROBE-SHA {name} {tag} lines={lines} bytes={} extra={extra} basesets={base} sha256={h}", text.len());
+        }
+    }
+}
