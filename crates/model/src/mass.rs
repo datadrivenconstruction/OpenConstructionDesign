@@ -1234,7 +1234,10 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
     }
     let dir = v2(bx - ax, by - ay) * (1.0 / len);
     let nrm = v2(-dir.y, dir.x);
-    let lw = bulk.level_walls(db, level)?;
+    let leaning = match crate::walls::effective_lean(db, id, top.is_some())?.is_plain() {
+        true => None,
+        false => Some(bulk.leaning_walls(db, level)?),
+    };
     let top = top
         .as_deref()
         .and_then(crate::walls::parse_top_profile)
@@ -1250,6 +1253,24 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
              AND id NOT IN (SELECT opening FROM opening_shape) ORDER BY id")?
         .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
         .collect::<Result<_, _>>()?;
+    if let Some(w) = leaning.as_ref().and_then(|l| l.get(&id)) {
+        let holes: Vec<ddc_geom::layered::Opening> = ops
+            .iter()
+            .filter(|o| o.1 > 0.0 && o.3 > 0.0)
+            .map(|&(along, width, sill, height)| ddc_geom::layered::Opening { along, width, sill, height })
+            .collect();
+        // the pieces of one layer are one part, as below
+        let mut out: Vec<ElementPart> = vec![];
+        for (k, m) in w.meshes(&holes) {
+            let b = Body::from_mesh(&m, 0);
+            match out.iter_mut().find(|p| p.0 == k as i64) {
+                Some(p) => p.1 = p.1.union(&b, TOL),
+                None => out.push((k as i64, b)),
+            }
+        }
+        return if out.is_empty() { invalid(format!("wall {id}: no footprint")) } else { Ok(out) };
+    }
+    let lw = bulk.level_walls(db, level)?;
     // across the wall: wider than any layer footprint, but only this wall's layers are cut
     let w = len + 10.0;
     let at = |u: f64, s: f64, z: f64| {
@@ -1399,6 +1420,7 @@ pub(crate) fn is_void(db: &Connection, kind: &str, id: i64) -> Result<bool, Erro
 #[derive(Default)]
 pub(crate) struct Bulk {
     levels: HashMap<i64, Rc<crate::walls::LevelWalls>>,
+    leaning: HashMap<i64, Rc<HashMap<i64, crate::walls::LeanWall>>>,
     members: Option<HashMap<(String, i64), ddc_geom::mesh::Mesh>>,
     joins: Option<Rc<Vec<JoinRow>>>,
     /// A pass over many elements: every join is read once instead of a query per element.
@@ -1419,6 +1441,15 @@ impl Bulk {
         }
         let l = Rc::new(crate::walls::level_walls(db, level, elev(db, level)?)?);
         self.levels.insert(level, l.clone());
+        Ok(l)
+    }
+
+    fn leaning_walls(&mut self, db: &Connection, level: i64) -> Result<Rc<HashMap<i64, crate::walls::LeanWall>>, Error> {
+        if let Some(l) = self.leaning.get(&level) {
+            return Ok(l.clone());
+        }
+        let l = Rc::new(crate::walls::leaning_walls(db, level, elev(db, level)?)?);
+        self.leaning.insert(level, l.clone());
         Ok(l)
     }
 

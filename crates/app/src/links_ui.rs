@@ -26,7 +26,7 @@ use crate::units::{active_units, DecimalMark, Units};
 use crate::ui_kit::Tokens;
 
 pub mod bench;
-mod bodies;
+pub(crate) mod bodies;
 pub mod cache;
 mod clash;
 mod derive;

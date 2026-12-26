@@ -192,8 +192,8 @@ impl MeshSet {
     }
 
     /// Model-level bodies, for callers without the editor (the `ddc` CLI): imported meshes,
-    /// layered bodies after joins, ceilings and MEP runs. Returns the set and warnings, one of
-    /// them counting the elements that only the editor can tessellate.
+    /// layered bodies after joins, structure, stairs, components, terrain and MEP runs: the
+    /// bodies the 3D view draws. Returns the set and warnings that count what is left out.
     pub fn from_model(m: &Model) -> Result<(MeshSet, Vec<String>), String> {
         let e = |e: ddc_model::Error| e.to_string();
         let mut out = MeshSet::default();
@@ -284,23 +284,80 @@ impl MeshSet {
                 _ => failed += 1,
             }
         }
-        for (id, _, mesh) in m.mep_meshes(None).map_err(e)? {
-            add(&mut out, "mep_run", id, "mep", &mesh, format!("mep {id}"));
+        // runs with their fittings and insulation
+        let mut runs: std::collections::BTreeMap<i64, Vec<ddc_geom::mesh::Mesh>> = Default::default();
+        for b in m.mep_bodies(None).map_err(e)? {
+            if b.part != ddc_model::MepPart::Lining {
+                runs.entry(b.run).or_default().push(b.mesh);
+            }
+        }
+        for (id, ms) in runs {
+            add(&mut out, "mep_run", id, "mep", &ddc_geom::mep::merge(&ms), format!("mep {id}"));
+        }
+        // footings, rafts, braces, trusses, beam systems, gridshells, steel connections
+        for (kind, id, mesh) in m.struct_meshes(None).map_err(e)? {
+            let table = if kind == "footing" { "iso_footing" } else { kind };
+            if !add(&mut out, table, id, "structure", &mesh, format!("{} {id}", kind.replace('_', " "))) {
+                failed += 1;
+            }
+        }
+        type Build = fn(&Model, i64) -> Result<Vec<ddc_geom::mesh::Mesh>, ddc_model::Error>;
+        let more: [(&str, Build); 6] = [
+            ("stair", Model::stair_meshes),
+            ("railing", Model::railing_meshes),
+            ("ramp", Model::ramp_meshes),
+            ("shell_elem", |m, id| Ok(m.shell_elem_mesh(id)?.layers)),
+            ("panel_system", |m, id| m.panel_system_geom(id).map(|g| [g.glass, g.frames].concat())),
+            ("toposolid", |m, id| Ok(m.topo_pieces_shared(id)?.iter().map(|p| p.mesh.clone()).collect())),
+        ];
+        for (table, build) in more {
+            for id in ids(table) {
+                let mesh = build(m, id).map(|v| ddc_geom::mep::merge(&v));
+                match mesh {
+                    Ok(mesh) if add(&mut out, table, id, table, &mesh, format!("{} {id}", table.replace('_', " "))) => {}
+                    _ => failed += 1,
+                }
+            }
+        }
+        for (kind, id, mesh, _) in m.roof_edge_bodies(None).map_err(e)? {
+            add(&mut out, kind, id, "roof_edge", &mesh, format!("{} {id}", kind.replace('_', " ")));
+        }
+        let doors: HashMap<i64, String> = {
+            let sql = "SELECT l.comp, o.kind FROM opening_comp l JOIN opening o ON o.id=l.opening";
+            let mut st = db.prepare(sql).map_err(|x| x.to_string())?;
+            let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(|x| x.to_string())?;
+            rows.collect::<Result<_, _>>().map_err(|x| x.to_string())?
+        };
+        let cs = m.component_scene(ddc_model::Lod::Fine, None).map_err(e)?;
+        for i in &cs.instances {
+            let Some(own) = cs.meshes.get(i.mesh) else { continue };
+            let mut mesh = (**own).clone();
+            for p in &mut mesh.positions {
+                let (x, y, z) = i.apply((p.x, p.y, p.z));
+                *p = ddc_geom::v3(x, y, z);
+            }
+            if i.placement.mirror {
+                mesh.triangles.iter_mut().for_each(|t| t.swap(1, 2));
+            }
+            let cat = doors.get(&i.id).map_or("comp", |k| if k == "door" { "door" } else { "window" });
+            add(&mut out, "comp", i.id, cat, &mesh, format!("{cat} {}", i.id));
         }
         // solids and freeform patches are model bodies too: every mesh export carries them
         crate::exact::model::add_solids(m, &mut out)?;
         if failed > 0 {
             warns.push(format!("{failed} element(s) have no body to export"));
         }
-        let editor_only: usize = ["opening", "comp", "stair", "railing", "ramp"]
-            .iter()
-            .map(|t| ids(t).len())
-            .sum();
-        if editor_only > 0 {
+        let count = |sql: &str| db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap_or(0);
+        let plain = count("SELECT COUNT(*) FROM opening WHERE kind<>'void' AND id NOT IN (SELECT opening FROM opening_comp)");
+        if plain > 0 {
             warns.push(format!(
-                "{editor_only} door, window, component, stair, railing or ramp element(s) are \
-                 tessellated only by the editor: use `ddc-app --file <in> --export <out>` for them"
+                "the leaves and panes of {plain} plain door or window opening(s) are left out, their holes are cut: \
+                 `ddc-app --file <in> --export <out>` writes them"
             ));
+        }
+        let bars = count("SELECT COUNT(*) FROM rebar_set");
+        if bars > 0 {
+            warns.push(format!("{bars} reinforcement set(s) are left out: IFC carries them"));
         }
         Ok((out, warns))
     }

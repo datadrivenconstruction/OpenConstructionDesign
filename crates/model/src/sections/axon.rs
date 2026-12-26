@@ -131,7 +131,7 @@ fn bodies(s: &Stock) -> Vec<(&'static str, i64, Body)> {
     for (table, el, m) in &s.bodies.structural {
         out.push((*table, *el, Body::from_mesh(m, 0)));
     }
-    for (table, el, _, m) in s.stairs.iter().chain(&s.plants) {
+    for (table, el, _, m) in s.stairs.iter().chain(&s.plants).chain(&s.infill) {
         out.push((*table, *el, Body::from_mesh(m, 0)));
     }
     for (el, m) in &s.stored {

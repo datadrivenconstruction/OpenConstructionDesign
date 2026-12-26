@@ -327,6 +327,8 @@ pub(crate) struct Stock {
     stored: Vec<(i64, ddc_geom::mesh::Mesh)>,
     solids: Vec<(i64, String, std::sync::Arc<ddc_geom::mesh::Mesh>)>,
     bodies: ViewBodies,
+    /// Frames, leaves and panes in leaning walls.
+    infill: Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>,
     site: std::collections::HashSet<(&'static str, i64)>,
 }
 
@@ -335,6 +337,8 @@ pub(crate) struct Stock {
 struct Comps {
     bodies: crate::comp_seen::CompBodies,
     rest: Option<Drawn>,
+    /// Openings a component fills.
+    filled: std::collections::HashSet<i64>,
 }
 
 /// Prisms with the voids of arc walls and (element, material, table), as in [`Scene`].
@@ -362,12 +366,14 @@ impl Stock {
             meta: keep.iter().map(|&k| self.sc.meta[k].clone()).collect(),
             levels: self.sc.levels.clone(),
             rooms: vec![],
+            infill: vec![],
         };
         let bodies = |v: &Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>| v.iter().filter(|b| has(b.0, b.1)).cloned().collect();
         Stock {
             sc,
             stairs: bodies(&self.stairs),
             plants: bodies(&self.plants),
+            infill: bodies(&self.infill),
             comps: Default::default(),
             stored: self.stored.iter().filter(|s| has("mesh", s.0)).cloned().collect(),
             solids: self.solids.iter().filter(|s| has("solid", s.0)).cloned().collect(),
@@ -384,8 +390,10 @@ impl Model {
     /// The [`Stock`] of the model as it stands, gathered once per model state.
     fn view_stock(&self) -> Result<std::sync::Arc<Stock>, Error> {
         self.kept_stock(|| {
+            let mut sc = self.scene()?;
             Ok(Stock {
-                sc: self.scene()?,
+                infill: std::mem::take(&mut sc.infill),
+                sc,
                 stairs: self.stair_bodies()?,
                 plants: self.plant_bodies().unwrap_or_default(),
                 comps: Default::default(),
@@ -439,13 +447,20 @@ impl Model {
                 meta: keep.iter().map(|&k| sc.meta[k].clone()).collect(),
             }
         });
-        Comps { bodies, rest }
+        Comps { bodies, rest, filled }
     }
 
     fn view_bodies(&self) -> Result<ViewBodies, Error> {
         let mut parts = vec![];
         let mut bulk = crate::mass::Bulk::many();
-        for (k, id) in self.cut_elements()? {
+        let mut own = self.cut_elements()?;
+        // a prism cannot lean: such a wall is drawn from its body
+        for id in crate::walls::leaning_ids(&self.db)? {
+            if !own.iter().any(|(k, i)| k == "wall" && *i == id) {
+                own.push(("wall".into(), id));
+            }
+        }
+        for (k, id) in own {
             if k != "wall" && k != "slab" {
                 continue;
             }
@@ -803,8 +818,9 @@ impl Model {
             }
             None => &all,
         };
-        let Stock { sc, stairs, plants, comps: _, stored, solids, bodies: vb, site } = stock;
-        let Comps { bodies: comps, rest } = self.view_comps(stock, lod);
+        let Stock { sc, stairs, plants, comps: _, stored, solids, bodies: vb, infill, site } = stock;
+        let Comps { bodies: comps, rest, filled } = self.view_comps(stock, lod);
+        let infill: Vec<_> = infill.iter().filter(|b| !filled.contains(&b.1)).collect();
         let (prisms, arcs, meta) = rest.as_ref().map_or((&sc.prisms, &sc.arcs, &sc.meta), |d| (&d.prisms, &d.arcs, &d.meta));
         let (a, b) = (v2(spec.a.0, spec.a.1), v2(spec.b.0, spec.b.1));
         let u = (b - a) * (1.0 / (b - a).len());
@@ -825,7 +841,7 @@ impl Model {
             tris.extend(m.triangles.iter().map(|t| t.map(|i| m.positions[i as usize])))
         };
         stored.iter().for_each(|(_, m)| add(m));
-        stairs.iter().chain(plants.iter().copied()).chain(&cut_comps).for_each(|b| add(&b.3));
+        stairs.iter().chain(plants.iter().copied()).chain(infill.iter().copied()).chain(&cut_comps).for_each(|b| add(&b.3));
         let used: usize = stored.iter().map(|s| s.1.triangles.len()).sum();
         let hides = hiding_solids(solids, cap.saturating_sub(used));
         solids.iter().zip(hides).filter(|(_, h)| *h).for_each(|(s, _)| add(&s.2));
@@ -899,6 +915,7 @@ impl Model {
         }
         crate::mesh_edit::section_prims(stored, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
         crate::mesh_edit::section_bodies(stairs, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
+        crate::mesh_edit::section_bodies(infill, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
         crate::mesh_edit::section_bodies(plants, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
         crate::mesh_edit::section_bodies(&cut_comps, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
         comps.draw(&seen_comps, occ, if is_cut { LineClass::Beyond } else { LineClass::Projection }, &mut prims, &mut grow);
@@ -1244,6 +1261,8 @@ struct Scene {
     meta: Vec<(i64, String, &'static str)>,
     levels: Vec<(String, f64)>,
     rooms: Vec<RoomRow>,
+    /// What fills the openings of leaning walls, turned with them: (table, id, material, mesh).
+    infill: Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>,
 }
 
 fn ring(ps: &[P]) -> Vec<V2> {
@@ -1333,6 +1352,7 @@ impl Model {
                 .collect::<Result<_, _>>()?;
             v
         };
+        let mut infill = vec![];
         let mut op_st = db.prepare(
             "SELECT id,along,width,sill,height,kind FROM opening WHERE wall=?1 ORDER BY along, id",
         )?;
@@ -1438,6 +1458,8 @@ impl Model {
                 let c = w.offset0 + w.total / 2.0;
                 let fd = FRAME_D.min(w.total) / 2.0;
                 let f = FRAME_W;
+                let lean = crate::walls::effective_lean(db, w.id, w.top.is_some())?;
+                let axis = ddc_geom::layered::Strip { a, b: v2(w.b.0, w.b.1), layers: vec![], offset0: w.offset0, base, height: w.height };
                 for (id, along, width, sill, height, kind) in ops.iter().filter(|_| straight) {
                     if width <= &(2.0 * f) || height <= &(2.0 * f) {
                         continue;
@@ -1446,7 +1468,16 @@ impl Model {
                     let (z0, z1) = (base + sill, base + sill + height);
                     let q = |t: (f64, f64), h: f64| quad(a, d, n, t, (c - h, c + h));
                     let mut part = |t: (f64, f64), h: f64, z: (f64, f64), mat: &str| {
-                        push(boxp(q(t, h), z.0, z.1), *id, mat, &mut prisms, "opening");
+                        if lean.is_plain() {
+                            push(boxp(q(t, h), z.0, z.1), *id, mat, &mut prisms, "opening");
+                            return;
+                        }
+                        let r = q(t, h);
+                        let mut m = ddc_geom::wall_lean::loft(&r, &r, z.0, z.1);
+                        for p in &mut m.positions {
+                            *p = ddc_geom::wall_lean::tilt(&axis, 0.0, &lean, *p, *sill);
+                        }
+                        infill.push(("opening", *id, mat.to_string(), m));
                     };
                     let door = kind == "door";
                     if !door && kind != "window" {
@@ -1778,6 +1809,7 @@ impl Model {
             meta,
             levels: levels.into_iter().map(|l| (l.1, l.2)).collect(),
             rooms,
+            infill,
         })
     }
 }

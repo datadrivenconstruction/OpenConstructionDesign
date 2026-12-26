@@ -103,6 +103,23 @@ fn door_leaves_and_panes_are_exported_or_named() {
     assert!(ifc.contains("IFCWINDOW("));
 }
 
+/// Bars are drawn only when a view switches them on: an output without them says so.
+#[test]
+fn reinforcement_is_exported_or_named() {
+    let mut c = crate::elem::matrix::ctx("rebar_set");
+    let d = dir("bars");
+    let file = d.join("p.ddc");
+    c.ed.model.snapshot_to(&file).unwrap();
+    let (_, warns) = MeshSet::from_model(&c.ed.model).unwrap();
+    assert!(warns.iter().any(|w| w.contains("reinforcement")), "{warns:?}");
+    let e = crate::gltf_export::build(&mut c.ed, "t").unwrap();
+    let held = e.gltf.nodes.iter().any(|n| n.extras["ddc"]["table"] == "rebar_set");
+    assert!(held || e.issues.iter().any(|w| w.contains("reinforcement")), "{:?}", e.issues);
+    let p = crate::ai_photo::picture(&file, 35.0, 30.0, 256).unwrap();
+    assert!(p.left_out.contains("reinforcement"), "{}", p.left_out);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 /// The picture of a project names its slabs and stairs among the colours, on every level.
 #[test]
 fn a_picture_shows_slabs_and_stairs() {

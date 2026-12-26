@@ -129,7 +129,7 @@ fn plan(a: &Args, level: &str) -> Result<Made, String> {
 fn solid(a: &Args) -> Result<Made, String> {
     let p = picture(&a.project, a.yaw, a.pitch, a.size.unwrap_or(1024))?;
     let legend = p.legend.iter().map(|(n, c, s)| (n.to_string(), format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]), *s)).collect();
-    Ok(Made { png: p.png, w: p.w, h: p.h, legend, covered: Some(p.covered), note: String::new() })
+    Ok(Made { png: p.png, w: p.w, h: p.h, legend, covered: Some(p.covered), note: p.left_out })
 }
 
 fn work(a: &Args) -> Result<(PathBuf, Made), String> {
