@@ -96,12 +96,13 @@ fn why(ctl: &Progress, e: ImportError) -> ImportError {
 }
 
 /// Decode caches in proportion to the file: the full set costs a small file more memory than
-/// its own text.
+/// its own text. Small pages, so that a miss in the smaller cache reads little.
 fn stream_options(size: u64) -> StreamOptions {
     let full = StreamOptions::default();
-    let pages = (size / (4 * full.page as u64)).clamp(8, full.pages as u64) as usize;
+    let page = full.page.min(64 << 10);
+    let text = (size / 4).clamp(8 << 20, (full.page * full.pages) as u64) as usize;
     let leaves = (size / 16).clamp(2 << 20, full.leaves as u64) as usize;
-    StreamOptions { pages, leaves, tolerant: true, ..full }
+    StreamOptions { page, pages: text / page, leaves, tolerant: true, ..full }
 }
 
 fn read_and_plan(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> {
@@ -344,7 +345,7 @@ mod tests {
         let of = |mib: u64| {
             let o = stream_options(mib << 20);
             assert!(o.tolerant);
-            (o.pages, o.leaves >> 20)
+            ((o.pages * o.page) >> 20, o.leaves >> 20)
         };
         assert_eq!(of(1), (8, 2));
         assert_eq!(of(29), (8, 2));
