@@ -18,7 +18,7 @@ local slope   = param("roof_slope", 0.06, {min = 0.02, max = 0.2})
 local panels  = param("panels", 12, {min = 6, max = 16})
 local glazing = param("gable_glazed", 0.35, {min = 0, max = 1}) -- gable being glazed from the left
 local roofed  = param("roof_from", 3, {min = 0, max = 14})   -- bays left open, under construction
-local detail  = param("full_frames", 3, {min = 0, max = 6}) -- frames with every washer and weld
+local detail  = param("full_frames", 15, {min = 0, max = 15}) -- frames with every bolt and weld, fewer for a light model or a hall of more than ten bays
 
 -- "coating" picks the plain paint look; the close-up studies wear a lighter primer so that edges read
 local close = scene == 2 or scene == 3 or scene == 5
@@ -68,7 +68,66 @@ local function frame(z) -- the section axes extrude() uses for direction z
   return x, z:cross(x)
 end
 -- prism: a planar polygon of 3D points pushed along vector w
-local function prism(name, pts, w, mat, class)
+-- hole radii for M12, M20 and M24: 14, 22 and 26 mm, a hair more so that the clearance is not under 1 mm
+local HOLE12, HOLE20, HOLE24 = 0.00715, 0.01115, 0.01305
+-- outline with round holes {u, v, r}: each is opened to its nearest edge by a hairline slit that
+-- keeps clear of the other holes and slits
+local function side(p, q, x, y) return (q[1] - p[1]) * (y - p[2]) - (q[2] - p[2]) * (x - p[1]) end
+local function drilled(p, holes)
+  local area, n, seg = 0, #p, close and 32 or 12
+  for i = 1, n do area = area + p[i][1] * p[i % n + 1][2] - p[i % n + 1][1] * p[i][2] end
+  local o, edges, done = {}, {}, {}
+  for i = 1, n do o[i] = area > 0 and p[i] or p[n + 1 - i] end
+  for i = 1, n do
+    local a, b = o[i], o[i % n + 1]
+    local len = sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+    edges[i] = {a = a, ex = (b[1] - a[1]) / len, ey = (b[2] - a[2]) / len, len = len, cuts = {}}
+  end
+  local function free(e, h, t, dist)
+    for _, k in ipairs(holes) do
+      local x, y = k[1] - e.a[1], k[2] - e.a[2]
+      if k ~= h and math.abs(x * e.ex + y * e.ey - t) < k[3] + 0.001 and y * e.ex - x * e.ey < dist then return false end
+    end
+    local f = {e.a[1] + e.ex * t, e.a[2] + e.ey * t}
+    for _, c in ipairs(done) do
+      if side(f, h, c.f[1], c.f[2]) * side(f, h, c.h[1], c.h[2]) < 0 and side(c.f, c.h, f[1], f[2]) * side(c.f, c.h, h[1], h[2]) < 0 then return false end
+    end
+    return true, f
+  end
+  for _, h in ipairs(holes) do
+    local best, at
+    for _, e in ipairs(edges) do
+      local x, y = h[1] - e.a[1], h[2] - e.a[2]
+      local dist = y * e.ex - x * e.ey
+      if dist > h[3] and (not best or dist < best.dist) then
+        local t = x * e.ex + y * e.ey
+        if t > 0.002 and t < e.len - 0.002 then
+          local ok, f = free(e, h, t, dist)
+          if ok then best, at = {t = t, dist = dist, h = h, f = f}, e end
+        end
+      end
+    end
+    if not best then error("drilled: a hole has no way to an edge of its plate") end
+    done[#done + 1] = best
+    table.insert(at.cuts, best)
+  end
+  local q, g = {}, 0.00015
+  for i, l in ipairs(edges) do
+    q[#q + 1] = o[i]
+    table.sort(l.cuts, function(a, b) return a.t < b.t end)
+    for _, c in ipairs(l.cuts) do
+      local r = c.h[3] / cos(pi / seg)
+      local e = math.asin(g / r)
+      local w, step = math.atan(-l.ex, l.ey) - e, (2 * pi - 2 * e) / seg
+      q[#q + 1] = {c.f[1] - l.ex * g, c.f[2] - l.ey * g}
+      for k = 0, seg do q[#q + 1] = {c.h[1] + r * cos(w - k * step), c.h[2] + r * sin(w - k * step)} end
+      q[#q + 1] = {c.f[1] + l.ex * g, c.f[2] + l.ey * g}
+    end
+  end
+  return q
+end
+-- holes: list of {point on the axis, radius}
+local function prism(name, pts, w, mat, class, holes)
   local z = unit(w)
   local x, y = frame(z)
   local o, p = pts[1], {}
@@ -76,13 +135,18 @@ local function prism(name, pts, w, mat, class)
     local d = pts[i] - o
     p[i] = {d:dot(x), d:dot(y)}
   end
+  if holes and #holes > 0 then
+    local h = {}
+    for i, k in ipairs(holes) do h[i] = {(k[1] - o):dot(x), (k[1] - o):dot(y), k[2]} end
+    p = drilled(p, h)
+  end
   return emit(name, extrude(profile.polygon(p), o, o + w), mat, class)
 end
 -- the same, given the mid plane: thickness t centred on the points
-local function plate_(name, pts, n, t, mat)
+local function plate_(name, pts, n, t, mat, holes)
   local q = {}
   for i = 1, #pts do q[i] = pts[i] - n * (t / 2) end
-  return prism(name, q, n * t, mat)
+  return prism(name, q, n * t, mat, nil, holes)
 end
 -- a section outline (list of {u, v}) from a to b, u towards ex, v towards ey; the profile is kept
 local profiles, mirrored = {}, {}
@@ -139,11 +203,27 @@ local function rhs(h, b, t)
   ring(h / 2 - t, b / 2 - t, ri, true)
   return p
 end
+-- the same without its top flange, which is a drilled plate of its own
+local function isec_open(h, b, tw, tf, r)
+  local p = {}
+  for _, v in ipairs(isec(h, b, tw, tf, r)) do
+    if math.abs(v[1]) < b / 2 - 1e-6 or v[2] < 0 then p[#p + 1] = v end
+  end
+  return p
+end
+local HEA500_OPEN = isec_open(0.490, 0.300, 0.012, 0.023, 0.027)
 local HEA500 = isec(0.490, 0.300, 0.012, 0.023, 0.027)
 local HEA200 = isec(0.190, 0.200, 0.0065, 0.010, 0.018)
 local HEB360 = isec(0.360, 0.300, 0.0125, 0.0225, 0.027)
 local IPE400 = isec(0.400, 0.180, 0.0086, 0.0135, 0.021)
 local IPE200 = isec(0.200, 0.100, 0.0056, 0.0085, 0.012)
+-- a purlin with bolt holes: its two tees and, between them, the drilled strip of web
+local STRIP = 0.030
+local IPE200_TEE = {{0.0028, STRIP - 0.0005}}
+for _, v in ipairs(IPE200) do
+  if v[2] > 0 then IPE200_TEE[#IPE200_TEE + 1] = v end
+end
+IPE200_TEE[#IPE200_TEE + 1] = {-0.0028, STRIP - 0.0005}
 local TOP, BOT = rhs(0.180, 0.180, 0.008), rhs(0.160, 0.160, 0.008)
 
 local function collect(fn)
@@ -204,10 +284,10 @@ local function hexpts(c, n, af, turn)
   return p
 end
 -- hexagon with the 30 degree chamfer of a real head, standing on c along n
-local function hex(name, c, n, af, h, turn, mat)
+local function hex(name, c, n, af, h, turn, mat, bore)
   local cap_h = h >= 0.012 and 0.0052 or 0
-  prism(name, hexpts(c, n, af, turn), n * (h - cap_h), mat)
-  if cap_h > 0 then
+  prism(name, hexpts(c, n, af, turn), n * (h - cap_h), mat, nil, bore and {{c, bore}})
+  if cap_h > 0 and not bore then -- a bored nut has its chamfer on the bolt
     emit(name .. " chamfer", revolve_axis({{0, 0}, {af * 0.5, 0}, {af * 0.42, cap_h}, {0, cap_h}},
       c + n * (h - cap_h), c + n * h), mat)
   end
@@ -243,8 +323,14 @@ end
 local function bolt_forms(at, n, grip, d, lod, turn)
   local af, t = d * 1.5, wash_t(d)
   if lod < 2 then
-    hex("bolt head", at, n * -1, af, d * 0.65, turn, GALV)
-    hex("nut", at + n * grip, n, af, d * 0.8, turn, GALV)
+    -- head and nut are bored; one turned body carries the shank, the thread end and both chamfers
+    local h, m, c, b = d * 0.65, d * 0.8, d >= 0.016 and d * 0.2 or 0, d / 2
+    prism("bolt head", hexpts(at - n * (h - c), n, af, turn), n * (h - c), GALV, nil, {{at, b - 0.0002}})
+    prism("nut", hexpts(at + n * grip, n, af, turn), n * (m - c), GALV, nil, {{at, b - 0.0002}})
+    if c == 0 then emit("bolt shank", extrude(profile.circle(b), at - n * h, at + n * (grip + m + d * 0.2)), GALV); return end
+    local e = h + grip + m
+    emit("bolt shank", revolve_axis({{0, 0}, {af * 0.42, 0}, {af * 0.5, c}, {b, c}, {b, e - c}, {af * 0.5, e - c},
+      {af * 0.42, e}, {b, e}, {b, e + c}, {0, e + c}}, at - n * h, at + n * (grip + m + c)), GALV)
     return
   end
   washer(at, n * -1, d)
@@ -317,16 +403,27 @@ local function halftube(a, b, d, side, r, t)
   prism("closing plate", cap, unit(b - a) * -0.008, PAINT)
 end
 
+-- the four bolt axes of a web member at working point wp, in the gusset plane
+local function web_bolts(wp, d, s0)
+  local q, l = unit(d:cross(Y)), {}
+  for _, s in ipairs{s0 - 0.165, s0 - 0.085} do
+    for _, v in ipairs{-0.040, 0.040} do l[#l + 1] = wp + d * s + q * v end
+  end
+  return l
+end
+
 -- The end of a web member at working point wp: direction d (in the XZ plane), tube CHS od x t,
 -- the spade welded into its slot and bolted to the gusset. Returns the point where the tube starts.
-local function webend(wp, d, od, t, s0, lod, cut)
+local function webend_at(wp, d, od, t, s0, lod, cut)
   local r, L = od / 2, 0.17
   local q = unit(d:cross(Y))        -- in-plane normal of the member
   local off = Y * (TG / 2 + TS / 2) -- the tube axis sits on the spade, beside the gusset
   local function P(s, v) return wp + d * s + q * v + off end
   local e = s0 - 0.21
+  local holes = {}
+  for _, b in ipairs(web_bolts(wp, d, s0)) do holes[#holes + 1] = {b, HOLE20} end
   plate_("spade plate", {P(e, -SW / 2 + 0.012), P(e + 0.012, -SW / 2), P(s0, -SW / 2), P(s0 + L, -r - 0.006),
-    P(s0 + L, r + 0.006), P(s0, SW / 2), P(e + 0.012, SW / 2), P(e, SW / 2 - 0.012)}, Y, TS, PAINT)
+    P(s0 + L, r + 0.006), P(s0, SW / 2), P(e + 0.012, SW / 2), P(e, SW / 2 - 0.012)}, Y, TS, PAINT, lod > 0 and holes)
   if lod == 0 then return P(s0, 0) end -- far frames: the tube simply takes the spade
   if not cut then halftube(P(s0, 0), P(s0 + L, 0), d, 1, r, t) end
   halftube(P(s0, 0), P(s0 + L, 0), d, -1, r, t)
@@ -340,18 +437,45 @@ local function webend(wp, d, od, t, s0, lod, cut)
       end
     end
   end
-  for _, s in ipairs{e + 0.045, e + 0.125} do
-    for _, v in ipairs{-0.040, 0.040} do
-      local at = wp + d * s + q * v - Y * (TG / 2)
-      if lod > 0 then bolt(at, Y, TG + TS, 0.020, lod, s * 40 + v * 90) end
-    end
-  end
+  for _, b in ipairs(web_bolts(wp, d, s0)) do bolt(b - Y * (TG / 2), Y, TG + TS, 0.020, lod) end
   return P(s0 + L - 0.002, 0) -- the tube laps into the slotted piece
 end
 
+-- the part of a convex outline on the side of the plane through o that n points to
+local function clipped(p, o, n)
+  local q = {}
+  for i = 1, #p do
+    local a, b = p[i], p[i % #p + 1]
+    local da, db = (a - o):dot(n), (b - o):dot(n)
+    if da >= 0 then q[#q + 1] = a end
+    if da * db < 0 then q[#q + 1] = a + (b - a) * (da / (da - db)) end
+  end
+  return q
+end
+local COPE = 0.016
+
+-- each kind of web end is shaped once along x, then turned into place
+local ends = {}
+local function webend(wp, d, od, t, s0, lod, cut)
+  local key = table.concat({od, t, s0, lod, tostring(cut)}, " ")
+  local e = ends[key]
+  if not e then
+    local outer = record
+    record = {}
+    local tube = webend_at(V(0, 0, 0), X, od, t, s0, lod, cut)
+    e = {parts = record, tube = tube}
+    record, ends[key] = outer, e
+  end
+  local m = translate(wp) * rot_y(math.atan(-d.z, d.x))
+  for _, f in ipairs(e.parts) do emit(f.name, transform(f.form, m), f.material) end
+  return wp + d * e.tube.x + Y * e.tube.y
+end
+
 -- gusset on a chord: wp on the chord axis, `along` the chord direction, `into` towards the webs,
--- webs = {{d, s0}}; ch = chord half depth
-local function gusset(wp, along, into, ch, webs, lod)
+-- webs = {{d, s0}}; ch = chord half depth; wall = the direction off an end plate through wp, if any:
+-- the gusset ends on that plate, its corner coped over the chord weld; notch = half width of the slot
+-- that lets the ridge splice plates pass
+local function gusset(wp, along, into, ch, webs, lod, wall, notch)
   local pts, a_min, a_max = {}, -0.11, 0.11
   for _, m in ipairs(webs) do
     local d, s0 = m[1], m[2]
@@ -367,12 +491,46 @@ local function gusset(wp, along, into, ch, webs, lod)
   pts[#pts + 1] = {a_min - 0.03, ch}; pts[#pts + 1] = {a_max + 0.03, ch}
   pts[#pts + 1] = {a_min - 0.03, ch + 0.035}; pts[#pts + 1] = {a_max + 0.03, ch + 0.035}
   local h, p = hull(pts), {}
-  for i = 1, #h do p[i] = wp + along * h[i][1] + into * h[i][2] end
-  plate_("gusset plate", p, Y, TG, PAINT)
+  local function add(a, b) p[#p + 1] = wp + along * a + into * b end
+  for i = 1, #h do
+    local v, w = h[i], h[i % #h + 1]
+    add(v[1], v[2])
+    if notch and v[2] < ch + 1e-6 and w[2] < ch + 1e-6 then
+      local n = w[1] > v[1] and notch or -notch
+      add(-n, ch); add(-n, ch + 0.045); add(n, ch + 0.045); add(n, ch)
+    end
+  end
+  local wa, wb = wp + along * (a_min - 0.03) + into * ch, wp + along * (a_max + 0.03) + into * ch
+  if wall then
+    local dir = along:dot(wall) > 0 and along or along * -1
+    local corner = wp + into * ch
+    corner = corner - dir * ((corner - wp):dot(wall) / dir:dot(wall))
+    p = clipped(clipped(p, wp, wall), corner + dir * COPE, unit(dir + into))
+    local far = (wa - wb):dot(dir) > 0 and wa or wb
+    wa, wb = corner + dir * (COPE * 1.5), far
+    if lod > 0 then
+      local down = V(0, 0, into.z < 0 and -1 or 1)
+      for _, sy in ipairs{-1, 1} do
+        local a = corner + down * (COPE * 1.5) + Y * (sy * TG / 2)
+        weld(a, a + down * 0.070, wall, Y * sy, 0.006)
+      end
+    end
+  end
+  local holes = {}
+  for _, m in ipairs(webs) do
+    for _, b in ipairs(web_bolts(wp, m[1], m[2])) do holes[#holes + 1] = {b, HOLE20} end
+  end
+  plate_("gusset plate", p, Y, TG, PAINT, lod > 0 and holes)
   if lod > 0 then
     for _, sy in ipairs{-1, 1} do
-      weld(wp + along * (a_min - 0.03) + into * ch + Y * (sy * TG / 2),
-        wp + along * (a_max + 0.03) + into * ch + Y * (sy * TG / 2), into, Y * sy, scene == 2 and 0.012 or 0.008)
+      local a, b, leg = wa + Y * (sy * TG / 2), wb + Y * (sy * TG / 2), scene == 2 and 0.012 or 0.008
+      if notch then
+        local m = wp + into * ch + Y * (sy * TG / 2)
+        weld(a, m - along * notch, into, Y * sy, leg)
+        weld(m + along * notch, b, into, Y * sy, leg)
+      else
+        weld(a, b, into, Y * sy, leg)
+      end
     end
   end
 end
@@ -398,7 +556,11 @@ local function endjoint(at, n, chord_half, lod, y)
   local tp, w, h = 0.020, 0.280, chord_half * 2 + 0.200
   local c = at + n * (tp / 2)
   local function q(sy, sz) return c + Y * (sy * w / 2) + Z * (sz * h / 2) end
-  plate_("end plate", {q(-1, -1), q(1, -1), q(1, 1), q(-1, 1)}, n, tp, PAINT)
+  local holes = {}
+  for _, sz in ipairs{-1, 1} do
+    for _, sy in ipairs{-1, 1} do holes[#holes + 1] = {at + Y * (sy * 0.085) + Z * (sz * (chord_half + 0.055)), HOLE24} end
+  end
+  plate_("end plate", {q(-1, -1), q(1, -1), q(1, 1), q(-1, 1)}, n, tp, PAINT, lod > 0 and holes)
   for _, sz in ipairs{-1, 1} do
     for _, sy in ipairs{-1, 1} do
       local b = at + Y * (sy * 0.085) + Z * (sz * (chord_half + 0.055)) + n * tp
@@ -411,7 +573,8 @@ local function endjoint(at, n, chord_half, lod, y)
     end
     for _, sy in ipairs{-1, 1} do
       local z = at.z + sz * chord_half
-      local x0, x1 = at.x - n.x * 0.023, at.x - n.x * 0.467
+      -- the topmost one ends before the eaves purlin
+      local x0, x1 = at.x - n.x * 0.023, at.x - n.x * (sz > 0 and at.z > zb and 0.235 or 0.467)
       local k = n.x * 0.027
       plate_("web stiffener", {V(x0, y + sy * 0.006, z), V(x1, y + sy * 0.006, z), V(x1, y + sy * 0.145, z),
         V(x0, y + sy * 0.145, z)}, Z, 0.015, PAINT)
@@ -420,7 +583,7 @@ local function endjoint(at, n, chord_half, lod, y)
 end
 
 local function truss(y, lod)
-  local half = panels / 2
+  local half = panels % 2 == 0 and panels // 2 or panels / 2
   local px = xf - 0.02
   local dx = px / half
   local P = {}
@@ -433,7 +596,7 @@ local function truss(y, lod)
   -- chords
   bar("bottom chord SHS 160x8", BOT, V(-px, y, zb), V(px, y, zb), Y, Z, PAINT)
   for _, s in ipairs{-1, 1} do
-    local e, m = V(s * px, y, ztop(px)), V(0, y, ztop(0))
+    local e, m = V(s * px, y, ztop(px)), V(s * 0.015, y, ztop(0.015)) -- up to the splice plate
     local d = unit(m - e)
     local up = unit(Y:cross(d)); if up.z < 0 then up = up * -1 end
     bar("top chord SHS 180x8", TOP, e, m, Y, up, PAINT)
@@ -443,7 +606,11 @@ local function truss(y, lod)
     local x = s * 0.011
     local c = V(x, y, ztop(0))
     local function q(sy, sz) return c + Y * (sy * 0.135) + Z * (sz * 0.135) end
-    plate_("ridge splice plate", {q(-1, -1), q(1, -1), q(1, 1), q(-1, 1)}, X, 0.020, PAINT)
+    local holes = {}
+    for _, sy in ipairs{-1, 1} do
+      for _, sz in ipairs{-1, 1} do holes[#holes + 1] = {c + Y * (sy * 0.112) + Z * (sz * 0.070), HOLE20} end
+    end
+    plate_("ridge splice plate", {q(-1, -1), q(1, -1), q(1, 1), q(-1, 1)}, X, 0.020, PAINT, lod > 0 and holes)
   end
   for _, sy in ipairs{-1, 1} do
     for _, sz in ipairs{-1, 1} do
@@ -474,22 +641,29 @@ local function truss(y, lod)
     atb[i][#atb[i] + 1] = {Z, S_POST}
     att[i][#att[i] + 1] = {Z * -1, S_POST}
   end
-  for i = 1, panels - 1 do
-    gusset(P[i].b, X, Z, 0.080, atb[i], lod)
-    if i ~= half then
-      local s = P[i].x < 0 and 1 or -1
-      local along = unit(V(1, 0, s * slope))
-      gusset(P[i].t, along, unit(V(s * slope, 0, -1)), TCH, att[i], lod)
-    else
-      gusset(P[i].t - Z * 0.004, X, Z * -1, TCH, att[i], lod)
+  local function gussets(i) -- both chords at panel point i; the outer ones end on the end plates
+    local s = P[i].x < 0 and 1 or -1
+    local wall = (i == 0 or i == panels) and X * s or nil
+    if i * 2 == panels then
+      gusset(P[i].t, X, Z * -1, TCH + 0.004, att[i], lod, nil, 0.0225)
+    elseif #att[i] > 0 then
+      gusset(P[i].t, unit(V(1, 0, s * slope)), unit(V(s * slope, 0, -1)), TCH, att[i], lod, wall)
     end
+    if #atb[i] > 0 then gusset(P[i].b, X, Z, 0.080, atb[i], lod, wall) end
   end
-  -- corner gussets on the end plates
-  for _, i in ipairs{0, panels} do
-    local s = i == 0 and 1 or -1
-    local into = unit(V(s * slope, 0, -1))
-    if #att[i] > 0 then gusset(P[i].t, unit(V(1, 0, s * slope)), into, TCH, att[i], lod) end
-    if #atb[i] > 0 then gusset(P[i].b, X, Z, 0.080, atb[i], lod) end
+  if panels % 2 == 0 then -- the right half is the left one turned about the middle
+    local outer, turned = record, translate(yv) * rot_z(pi) * translate(yv * -1)
+    record = {}
+    for i = 0, half - 1 do gussets(i) end
+    local left = record
+    record = outer
+    for _, f in ipairs(left) do
+      emit(f.name, f.form, f.material)
+      emit(f.name, transform(f.form, turned), f.material)
+    end
+    gussets(half)
+  else
+    for i = 0, panels do gussets(i) end
   end
   for _, s in ipairs{-1, 1} do
     endjoint(V(s * xf, y, zb), V(-s, 0, 0), 0.080, lod, y)
@@ -500,31 +674,52 @@ end
 -- ------------------------------------------------------------------ column base and foundation
 local function anchor(c, lod) -- c: on the foundation top (z = 0), plate from 0.05 to 0.09
   local d = 0.036
-  emit("anchor bolt M36", extrude(profile.circle(d / 2), c - Z * 0.78, c + Z * 0.153), GALV)
   if lod == 0 then
+    emit("anchor bolt M36", extrude(profile.circle(d / 2), c - Z * 0.78, c + Z * 0.153), GALV)
     return
   end
+  -- one turned body: the bolt and the chamfers of its four bored nuts
+  local b, r0, r1, k, z = d / 2, 0.0231, 0.0275, 0.0052, 0.021 - wash_t(d)
+  local p = {{0, -0.78}, {b, -0.78}, {b, -0.751 - k}, {r1, -0.751 - k}, {r0, -0.751}, {b, -0.751}, {b, z}, {r0, z}, {r1, z + k}, {b, z + k},
+    {b, 0.135 - k}, {r1, 0.135 - k}, {r0, 0.135}, {b, 0.135}, {b, 0.153 - k}, {r1, 0.153 - k}, {r0, 0.153}, {0, 0.153}}
+  for _, v in ipairs(p) do v[2] = v[2] + 0.78 end
+  emit("anchor bolt M36", revolve_axis(p, c - Z * 0.78, c + Z * 0.153), GALV)
   -- levelling nut and washer in the grout, under the base plate
   washer(c + Z * 0.05, Z * -1, d)
-  hex("levelling nut", c + Z * (0.05 - wash_t(d)), Z * -1, 0.055, 0.029, 0.1, GALV)
+  hex("levelling nut", c + Z * (0.05 - wash_t(d)), Z * -1, 0.055, 0.029, 0.1, GALV, d / 2 - 0.0002)
   local pw = 0.052
   local function q(sx, sy) return c + V(sx * pw, sy * pw, 0.090) end
-  prism("washer plate", {q(-1, -1), q(1, -1), q(1, 1), q(-1, 1)}, Z * 0.016, WASH)
-  hex("anchor nut", c + Z * 0.106, Z, 0.055, 0.029, 0.2, GALV)
-  hex("lock nut", c + Z * 0.135, Z, 0.055, 0.018, 0.6, GALV)
+  prism("washer plate", {q(-1, -1), q(1, -1), q(1, 1), q(-1, 1)}, Z * 0.016, WASH, nil, {{c + Z * 0.090, 0.0191}})
+  hex("anchor nut", c + Z * 0.106, Z, 0.055, 0.029, 0.2, GALV, d / 2 - 0.0002)
+  hex("lock nut", c + Z * 0.135, Z, 0.055, 0.018, 0.6, GALV, d / 2 - 0.0002)
   thread(c + Z * 0.153, Z, d, 0.070, scene == 3 and 0.2)
   -- end plate and nut anchoring the foot of the bolt
-  hex("foot nut", c - Z * 0.780, Z, 0.055, 0.029, 0, BAR)
+  hex("foot nut", c - Z * 0.780, Z, 0.055, 0.029, 0, BAR, d / 2 - 0.0002)
   local function f(sx, sy) return c + V(sx * 0.06, sy * 0.06, -0.751) end
-  prism("anchor foot plate", {f(-1, -1), f(1, -1), f(1, 1), f(-1, 1)}, Z * 0.015, BAR)
+  prism("anchor foot plate", {f(-1, -1), f(1, -1), f(1, 1), f(-1, 1)}, Z * 0.015, BAR, nil, {{c - Z * 0.751, 0.0191}})
 end
 
-local function base(c, sx, lod, cut, top) -- c: column axis at floor level, sx: column depth direction
+-- HEA 500 from z0 to z1 (over c), depth direction v; holes {y, z, r} go through the flange on the v side
+local function column(c, v, z0, z1, holes)
+  if not holes then bar("column HEA 500", HEA500, c + Z * z0, c + Z * z1, Y, v, PAINT); return end
+  bar("column HEA 500", HEA500_OPEN, c + Z * z0, c + Z * z1, Y, v, PAINT)
+  local function f(y, z) return c + v * 0.222 + Y * y + Z * z end
+  local h = {}
+  for i, k in ipairs(holes) do h[i] = {f(k[1], k[2]), k[3]} end
+  prism("column HEA 500 inner flange", {f(-0.150, z0), f(0.150, z0), f(0.150, z1), f(-0.150, z1)}, v * 0.023, PAINT, nil, h)
+end
+
+-- holes: see column()
+local function base(c, sx, lod, cut, top, holes) -- c: column axis at floor level, sx: column depth direction
   local bx, by, z0, z1 = 0.390, 0.260, 0.050, 0.090
   local function q(x, y, z) return c + V(x, y, z) end
+  local rods = {}
+  for _, x in ipairs{-0.318, 0.318} do
+    for _, y in ipairs{-0.170, 0.170} do rods[#rods + 1] = {q(x, y, z0), 0.020} end
+  end
   prism("base plate 780x520x40", {q(-bx, -by, z0), q(bx, -by, z0), q(bx, by, z0), q(-bx, by, z0)},
-    Z * (z1 - z0), PAINT)
-  bar("column HEA 500", HEA500, q(0, 0, z1), q(0, 0, top), Y, X * sx, PAINT)
+    Z * (z1 - z0), PAINT, nil, rods)
+  column(c, X * sx, z1, top, holes)
   for _, x in ipairs{-0.318, 0.318} do
     for _, y in ipairs{-0.170, 0.170} do anchor(q(x, y, 0), lod) end
   end
@@ -621,27 +816,41 @@ end
 
 -- ------------------------------------------------------------------ the hall
 local length = bay * bays
-local col_top = ztop(xf) + 0.30
+local col_top = ztop(span / 2 + 0.35) + 0.286 -- columns and side walls end just under the roof panels
 
-local function cap(x, y, z)
-  local function q(a, b) return V(x + a, y + b, z) end
-  prism("column cap plate", {q(-0.26, -0.16), q(0.26, -0.16), q(0.26, 0.16), q(-0.26, 0.16)}, Z * 0.015, PAINT)
+local MEZZ_Z, MEZZ_BAYS = 3.6, 2
+local BJ_Y, BJ_Z = {-0.055, 0.055}, {-0.238, -0.150, -0.060, 0.135} -- bolts of a beam end plate
+local TRAY_Z = 2.55
+local function flange_holes(trussed, beam_z)
+  local h = trussed and {{-0.055, TRAY_Z - 0.105, HOLE12}, {0.055, TRAY_Z - 0.105, HOLE12}} or {} -- cable tray bracket
+  for _, t in ipairs(trussed and {{zb, 0.135}, {ztop(xf - 0.02), 0.145}} or {}) do
+    for _, sy in ipairs{-1, 1} do
+      for _, sz in ipairs{-1, 1} do h[#h + 1] = {sy * 0.085, t[1] + sz * t[2], HOLE24} end
+    end
+  end
+  for _, dz in ipairs(beam_z and BJ_Z or {}) do
+    for _, y in ipairs(BJ_Y) do h[#h + 1] = {y, beam_z + dz, HOLE20} end
+  end
+  return h
 end
-
--- one detailed and one plain frame are built once, then placed along the hall
+-- the truss and each kind of column are built once, then placed along the hall
 local function frames()
   local made = {}
+  local function once(key, fn)
+    made[key] = made[key] or collect(fn)
+    return made[key]
+  end
   for k = 0, bays do
-    local lod = k <= detail and 1 or 0 -- far frames carry plates and welds only
-    made[lod] = made[lod] or collect(function()
-      truss(0, lod)
-      for _, s in ipairs{-1, 1} do
+    local lod = k < detail and 1 or 0 -- 0: members and plates only
+    local at = V(0, k * bay, 0)
+    place(define_component("truss " .. (k + 1), once("truss" .. lod, function() truss(0, lod) end)), at)
+    for _, s in ipairs{-1, 1} do
+      local beam = s < 0 and k <= MEZZ_BAYS
+      place(define_component((s < 0 and "column left " or "column right ") .. (k + 1), once(s .. " " .. lod .. tostring(beam), function()
         local c = V(s * span / 2, 0, 0)
-        base(c, -s, lod, false, col_top)
-        cap(c.x, 0, col_top)
-      end
-    end)
-    place(define_component("frame " .. (k + 1), made[lod]), V(0, k * bay, 0))
+        base(c, -s, lod, false, col_top, flange_holes(true, beam and MEZZ_Z))
+      end)), at)
+    end
   end
 end
 
@@ -751,35 +960,70 @@ local function purlins()
     local up = unit(V(s * math.sin(rise), 0, math.cos(rise)))
     local u = unit(up:cross(Y))
     for _, ax in ipairs(purlin_x) do
-      lines[#lines + 1] = {top = V(s * ax, 0, ztop(s * ax)) + up * 0.090, u = u, up = up}
+      lines[#lines + 1] = {top = V(s * ax, 0, ztop(s * ax)) + up * 0.0895, u = u, up = up}
     end
   end
-  repeated("purlins", bays, V(0, bay, 0), function()
-    for i, l in ipairs(lines) do
-      local c = l.top + l.up * 0.100
-      -- ecc on the two eaves purlins: they pass over the column heads on cleats
-      bar("purlin IPE 200", IPE200, c, c + Y * bay, l.u, l.up, i % #purlin_x == 1 and PAINT .. ";ecc" or PAINT)
+  -- each bay runs from frame to frame, the end bays 120 mm past the gable frames; holes at the bolted cleats.
+  -- The two eaves purlins end at the column webs, each side on a cleat of its own
+  local EAVES_GAP = 0.012
+  local kinds = {}
+  local function kind(first, last, h0, h1)
+    local key = table.concat({tostring(first), tostring(last), tostring(h0), tostring(h1)}, " ")
+    if not kinds[key] then
+      kinds[key] = define_component("purlins " .. key, collect(function()
+        for i, l in ipairs(lines) do
+          local c = l.top + l.up * 0.100
+          local eaves = i % #purlin_x == 1
+          local mat = eaves and PAINT .. ";ecc" or PAINT -- ecc: beside the column axis
+          local function piece(y0, y1, at)
+            local a, b = c + Y * y0, c + Y * y1
+            if #at == 0 then return bar("purlin IPE 200", IPE200, a, b, l.u, l.up, mat) end
+            bar("purlin IPE 200 upper tee", IPE200_TEE, a, b, l.u, l.up, mat)
+            bar("purlin IPE 200 lower tee", IPE200_TEE, a, b, l.u, -l.up, mat)
+            local e, holes = l.up * STRIP, {}
+            for n, y in ipairs(at) do holes[n] = {c + Y * y, HOLE12} end
+            plate_("purlin IPE 200 web", {a - e, b - e, b + e, a + e}, l.u, 0.0056, mat, holes)
+          end
+          local g, at = eaves and EAVES_GAP or 0, {}
+          if h0 then at[1] = 0.055 end
+          if h1 then at[#at + 1] = bay - 0.055 end
+          if eaves then
+            if first then piece(-0.12, -g, h0 and {-0.055} or {}) end
+            if last then piece(bay + g, bay + 0.12, h1 and {bay + 0.055} or {}) end
+            piece(g, bay - g, at)
+          else
+            if first and h0 then at[#at + 1] = -0.055 end
+            if last and h1 then at[#at + 1] = bay + 0.055 end
+            piece(first and -0.12 or 0, last and bay + 0.12 or bay, at)
+          end
+        end
+      end))
     end
-  end)
-  for _, l in ipairs(lines) do -- short overhangs past the gable frames
-    local c = l.top + l.up * 0.100
-    for _, y in ipairs{-0.12, length} do bar("purlin IPE 200", IPE200, c + Y * y, c + Y * (y + 0.12), l.u, l.up, PAINT) end
+    return kinds[key]
   end
+  for k = 0, bays - 1 do place(kind(k == 0, k == bays - 1, k < detail, k + 1 < detail), V(0, k * bay, 0)) end
   local function cleats(bolted)
     return function()
-      for _, l in ipairs(lines) do
+      for i, l in ipairs(lines) do
         local top, u, up = l.top, l.u, l.up
         local function q(a, b) return top + u * a + up * b end
-        local function c(y, h) return top + u * 0.0068 + up * h + Y * y end
-        plate_("purlin cleat", {c(-0.09, 0), c(0.09, 0), c(0.09, 0.14), c(0.07, 0.16), c(-0.07, 0.16), c(-0.09, 0.14)}, u, 0.008, PAINT)
+        local function c(y, h) return top + u * 0.0066 + up * h + Y * y end
+local hole = function(y) return {c(y, 0.10), HOLE12} end
+        if i % #purlin_x == 1 then
+          for _, sy in ipairs{-1, 1} do
+            plate_("purlin cleat", {c(sy * 0.006, 0), c(sy * 0.09, 0), c(sy * 0.09, 0.14), c(sy * 0.07, 0.16), c(sy * 0.006, 0.16)}, u, 0.008, PAINT, bolted and {hole(sy * 0.055)})
+          end
+        else
+          plate_("purlin cleat", {c(-0.09, 0), c(0.09, 0), c(0.09, 0.14), c(0.07, 0.16), c(-0.07, 0.16), c(-0.09, 0.14)}, u, 0.008, PAINT, bolted and {hole(-0.055), hole(0.055)})
+        end
         if bolted then
-          for _, dy in ipairs{-0.055, 0.055} do bolt(top - u * 0.0028 + up * 0.10 + Y * dy, u, 0.0136, 0.012, 1) end
+          for _, dy in ipairs{-0.055, 0.055} do bolt(top - u * 0.0026 + up * 0.10 + Y * dy, u, 0.0130, 0.012, 1) end
         end
       end
     end
   end
   local near, far = collect(cleats(true)), collect(cleats(false))
-  for k = 0, bays do place(define_component("cleats " .. (k + 1), k <= detail and near or far), V(0, k * bay, 0)) end
+  for k = 0, bays do place(define_component("cleats " .. (k + 1), k < detail and near or far), V(0, k * bay, 0)) end
 end
 
 -- roof sandwich panels, eaves to ridge, 1 m modules, ribbed outer skin
@@ -789,8 +1033,8 @@ local function roof_module(light)
     for _, s in ipairs{-1, 1} do
       local up = unit(V(s * math.sin(rise), 0, math.cos(rise)))
       local ex = span / 2 + 0.45
-      local a = V(s * ex, 0, ztop(ex)) + up * 0.290
-      local b = V(0, 0, ztop(0)) + up * 0.290
+      local a = V(s * ex, 0, ztop(ex)) + up * 0.289
+      local b = V(0, 0, ztop(0)) + up * 0.289
       local o = V(0, 0, 0)
       if light then
         bar("rooflight panel", {{0.004, 0.10}, {w - 0.004, 0.10}, {w - 0.004, 0.125}, {0.004, 0.125}}, a + o, b + o, Y, up, GLASS)
@@ -1056,7 +1300,7 @@ local function bracing()
     -- eaves struts between the column webs, bottom chord ties at the third points
     repeated("struts and ties", bays, V(0, bay, 0), function()
       for _, x in ipairs{-span / 2, span / 2} do
-        for _, z in ipairs{zb, ztop(xf) + 0.22} do
+        for _, z in ipairs{zb, ztop(xf - 0.02)} do
           emit("eaves strut CHS 139.7x5", extrude(profile.chs(0.1397, 0.005), V(x, 0.006, z), V(x, bay - 0.006, z)), PAINT)
         end
       end
@@ -1109,7 +1353,7 @@ local function fittings()
   group("cable trays", function()
     for _, side in ipairs{-1, 1} do
       local x = side * (span / 2 - 0.245)
-      local z = 2.55
+      local z = TRAY_Z
       for _, o in ipairs{0.02, 0.32} do
         local a = x - side * o
         emit("tray rail", extrude(profile.rect(0.012, 0.07), V(a - side * 0.006, 0, z), V(a - side * 0.006, length, z)), GALV)
@@ -1122,7 +1366,8 @@ local function fittings()
       end
       repeated("tray bracket " .. (side < 0 and "left" or "right"), bays + 1, V(0, bay, 0), function() -- under both rails, on every column flange
         local function q(sy, sz) return V(x - side * 0.005, sy, z + sz) end
-        plate_("tray bracket plate", {q(-0.085, -0.155), q(0.085, -0.155), q(0.085, -0.035), q(-0.085, -0.035)}, X, 0.010, GALV)
+        plate_("tray bracket plate", {q(-0.085, -0.155), q(0.085, -0.155), q(0.085, -0.035), q(-0.085, -0.035)}, X, 0.010, GALV,
+          {{q(-0.055, -0.105), HOLE12}, {q(0.055, -0.105), HOLE12}})
         emit("tray bracket arm", extrude(profile.rect(0.04, 0.05), V(x - side * 0.010, 0, z - 0.06), V(x - side * 0.345, 0, z - 0.06)), GALV)
         for _, sy in ipairs{-0.055, 0.055} do bolt(V(x + side * 0.023, sy, z - 0.105), X * -side, 0.033, 0.012, 0) end
       end)
@@ -1197,9 +1442,13 @@ local function beamjoint(xa, xe, y, z, lod)
   local weldz = lod == 2 and {-0.2, -0.1865, 0.1865, 0.2} or {-0.193, 0.193}
   bar("mezzanine beam IPE 400", IPE400, V(xa + 0.020, y, z), V(xe, y, z), Y, Z, PAINT)
   local function q(sy, sz) return V(xa + 0.010, y + sy * 0.10, z + sz) end
-  plate_("end plate", {q(-1, -0.28), q(1, -0.28), q(1, 0.24), q(-1, 0.24)}, X, 0.020, PAINT)
-  for _, sz in ipairs{-0.238, -0.150, -0.060, 0.135} do
-    for _, sy in ipairs{-0.055, 0.055} do
+  local holes = {}
+  for _, sz in ipairs(BJ_Z) do
+    for _, sy in ipairs(BJ_Y) do holes[#holes + 1] = {V(xa, y + sy, z + sz), HOLE20} end
+  end
+  plate_("end plate", {q(-1, -0.28), q(1, -0.28), q(1, 0.24), q(-1, 0.24)}, X, 0.020, PAINT, holes)
+  for _, sz in ipairs(BJ_Z) do
+    for _, sy in ipairs(BJ_Y) do
       bolt(V(xa - 0.023, y + sy, z + sz), X, 0.043, 0.020, lod, sz * 30)
     end
   end
@@ -1226,9 +1475,9 @@ end
 -- office mezzanine along the left wall: beams with end plates on the columns
 local function mezzanine()
   group("mezzanine", function()
-    local z, xa = 3.6, -span / 2 + 0.245
+    local z, xa = MEZZ_Z, -span / 2 + 0.245
     local xb = xa + 4.2
-    for k = 0, 2 do
+    for k = 0, MEZZ_BAYS do
       local y = k * bay
       beamjoint(xa, xb - 0.095, y, z, k == 0 and 2 or 1)
       bar("mezzanine post HEA 200", HEA200, V(xb, y, 0), V(xb, y, z + 0.20), Y, X, PAINT)
@@ -1283,7 +1532,7 @@ elseif scene == 4 then
 elseif scene == 5 then
   -- beam to column end plate joint, stubs standing in the studio
   group("beam to column joint", function()
-    bar("column HEA 500", HEA500, V(-0.245, 0, 0), V(-0.245, 0, 1.75), Y, X, PAINT)
+    column(V(-0.245, 0, 0), X, 0, 1.75, flange_holes(false, 1.05))
     beamjoint(0, 0.11, 0, 1.05, 2)
     local ground = coat("#5b5f65")
     prism("studio floor", {V(-7, -6, -0.1), V(7, -6, -0.1), V(7, 6, -0.1), V(-7, 6, -0.1)}, Z * 0.1, ground)
