@@ -182,6 +182,13 @@ NIGHT_H = 36  # how far back a cancelled or unfinished nightly counts
 LATE_H = 12  # GitHub starts a nightly hours after its cron
 
 
+MEASURED = "every figure was measured"  # the step of speed-bench.yml
+
+
+def measured(jobs):
+    return any(s["name"] == MEASURED and s["conclusion"] == "success" for j in jobs for s in j.get("steps") or ())
+
+
 def all_ran(jobs):
     """Every long job of a nightly ci run ended green or red. By name only: the ci.yml of its commit can have
     another number of them than the one here."""
@@ -202,9 +209,9 @@ def did_the_night(repo, flow, source, r, want):
     else, and perf.yml has a weekly schedule without the budgets: the jobs tell."""
     if r["status"] != "completed" or r["conclusion"] not in ("success", "failure"):
         return False
-    if flow == "speed-bench.yml":
-        return True
     jobs = jobs_of(repo, r)
+    if flow == "speed-bench.yml":
+        return measured(jobs)
     if flow == "ci.yml":
         if r["event"] == "schedule":  # it leaves the long jobs out when the commit already has a full run
             return all_ran(jobs) or any(
@@ -236,7 +243,8 @@ def unchecked_nights(repo, sha, now=None, want=None):
     Blocks: one that was cancelled or ended without its jobs, or that is not there LATE_H after its cron, unless a
     later run did the work: of the same commit on any branch, or on main. One still running or not started yet is
     only named when the nightly before it was complete in that time. A red one was checked: it is not here, or
-    only named when its build failed and the release commit `sha` has its own green FULL run."""
+    only named when its build failed and the release commit `sha` has its own green FULL run. A speed bench without
+    figures cannot be repeated on a commit whose bench is broken: a later one of `sha` with all figures replaces it."""
     now, bad, open_ = now or datetime.datetime.now(datetime.timezone.utc), [], []
     since = (now - datetime.timedelta(hours=NIGHT_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
     if want is None:
@@ -259,9 +267,12 @@ def unchecked_nights(repo, sha, now=None, want=None):
                     and full_verdict(repo, sha) == "success":
                 open_.append(f"{flow}: nightly {r['id']} of {r['head_sha'][:9]} is red: its build failed, tests left out")
                 ok = True
+            if not ok and flow == "speed-bench.yml" and r["conclusion"] in ("success", "failure"):
+                ok = any(d["created_at"] > r["created_at"] and did_the_night(repo, flow, source, d, want)
+                         for source, d in runs(flow, f"head_sha={sha}"))
             if not ok:
                 running = r["status"] != "completed"
-                state = r["status"] if running else r["conclusion"] + ("" if r["conclusion"] == "cancelled" else ", without its jobs")
+                state = r["status"] if running else r["conclusion"] + ("" if r["conclusion"] == "cancelled" else ", without its " + ("figures" if flow == "speed-bench.yml" else "jobs"))
                 (open_ if running and before else bad).append(f"{flow}: nightly {r['id']} of {r['head_sha'][:9]} is {state}")
             before = ok
         at = due(flow, now)

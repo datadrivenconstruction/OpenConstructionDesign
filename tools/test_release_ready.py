@@ -273,10 +273,33 @@ class Publish(unittest.TestCase):
             self.assertLessEqual(datetime.timedelta(0), now - rr.due(flow, now))
             self.assertLess(now - rr.due(flow, now), datetime.timedelta(days=1))
 
-    def test_any_finished_speed_bench_run_of_the_commit_replaces_its_night(self):
+    def test_a_speed_bench_night_counts_only_with_all_its_figures(self):
+        def got(*rows, jobs):
+            return self.nights("speed-bench.yml", [("speed-bench.yml", r) for r in rows], jobs)
+
+        def step(end, name=rr.MEASURED):
+            return [{"name": "bench", "conclusion": end, "steps": [{"name": "x", "conclusion": "success"}, {"name": name, "conclusion": end}]}]
+        good, none, old = step("success"), step("failure"), step("success", "measure and compare")
         lost, done = self.row(1, 2, "cancelled"), self.row(2, 3, "success", event="workflow_dispatch")
-        self.assertTrue(self.nights("speed-bench.yml", [("speed-bench.yml", lost)], {}))
-        self.assertEqual(self.nights("speed-bench.yml", [("speed-bench.yml", lost), ("speed-bench.yml", done)], {}), [])
+        self.assertTrue(got(lost, jobs={}))
+        self.assertEqual(got(lost, done, jobs={2: good}), [])
+        self.assertTrue(got(lost, done, jobs={2: none}))
+        for jobs in ({}, {3: none}, {3: old}):  # green or red: without figures it is not checked
+            for end in ("success", "failure"):
+                self.assertIn("without its figures", got(self.row(3, 2, end), jobs=jobs)[0])
+        self.assertEqual(got(self.row(3, 2, "failure"), jobs={3: good}), [], "slower and measured: checked")
+        night, own = self.row(3, 2, "failure"), self.row(4, 5, "success", sha=RELEASE, event="workflow_dispatch")
+        self.assertEqual(got(night, own, jobs={3: none, 4: good}), [])
+        self.assertTrue(got(night, own, jobs={3: none, 4: none}))
+        self.assertTrue(got(night, self.row(4, 5, "success", sha="c" * 40, event="workflow_dispatch"), jobs={3: none, 4: good}))
+        self.assertTrue(got(night, self.row(4, 1, "success", sha=RELEASE, event="workflow_dispatch"), jobs={3: none, 4: good}), "an earlier one")
+
+    def test_the_speed_bench_has_the_step_that_publish_asks_for_and_it_blocks(self):
+        text = workflow("speed-bench.yml")
+        step, = [s for s in text.split("\n      - ") if s.startswith(f"name: {rr.MEASURED}\n")]
+        self.assertNotIn("continue-on-error", step + text[:text.index("    steps:")])
+        self.assertIn("\n        if: ${{ !cancelled() }}\n", step)
+        self.assertIn("\n        run: python tools/speed_bench.py --measured speed.json\n", step + "\n")
 
     def test_a_refused_request_is_not_known_and_neither_a_missing_nor_a_checked_night(self):
         no = subprocess.CalledProcessError(1, "gh", stderr="gh: API rate limit exceeded (HTTP 403)")
