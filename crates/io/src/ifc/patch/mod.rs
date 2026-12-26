@@ -395,8 +395,11 @@ fn no_element(model: &Model, id: i64) -> Result<bool, PatchError> {
     model.sql().query_row(q, [id], |r| r.get(0)).map_err(failed)
 }
 
-/// The form cuts an element of this source, such as a solid form, whose missing cut nothing else names.
+/// The void form cuts an element of this source whose missing cut nothing else names.
 fn cuts_unnamed(model: &Model, source: &str, id: i64) -> Result<bool, PatchError> {
+    if !model.mass(id).map_err(failed)?.void {
+        return Ok(false);
+    }
     let is = |e: &(String, i64)| e.0 == "mass" && e.1 == id;
     for (w, l) in model.joins().map_err(failed)? {
         let (kind, row) = match (is(&w), is(&l)) {
@@ -404,7 +407,8 @@ fn cuts_unnamed(model: &Model, source: &str, id: i64) -> Result<bool, PatchError
             (_, true) => w,
             _ => continue,
         };
-        if ddc_model::CUT_KINDS.contains(&kind.as_str()) {
+        // these are named by `cuts_left_out`
+        if kind == "mass" || ddc_model::CUT_KINDS.contains(&kind.as_str()) {
             continue;
         }
         let q = "SELECT EXISTS(SELECT 1 FROM ext_ref WHERE source=?1 AND kind=?2 AND ref=?3)";
