@@ -936,3 +936,40 @@ fn too_many_near_pairs_leave_the_parts_still_judged() {
     let f: Vec<_> = found.iter().filter(|x| x.msg_key == K_FLOAT).map(|x| x.keys.clone()).collect();
     assert_eq!(f, [vec![key("solid", 2)]]);
 }
+
+#[test]
+fn floors_of_other_storeys_are_not_candidates() {
+    let mut cells = BoxCells::default();
+    for i in 0..100 {
+        let z = 3.0 * i as f64;
+        cells.add(i, &[0.0, 0.0, z - 0.25, 40.0, 24.0, z]);
+    }
+    assert_eq!(cells.near(&[5.0, 5.0, 150.0, 8.0, 5.2, 151.9], 0.05), Some(vec![50]));
+}
+
+/// The grid may only save work: the pairs are those of comparing every box with every other.
+#[test]
+fn near_pairs_of_stacked_storeys_are_all_found() {
+    let mut boxes = vec![];
+    for i in 0..30 {
+        let z = 3.0 * i as f64;
+        boxes.push([0.0, 0.0, z - 0.25, 40.0, 24.0, z]);
+        boxes.push([0.0, 0.0, z, 40.0, 0.2, z + 2.75]);
+        for k in 0..12 {
+            let x = 3.3 * k as f64;
+            boxes.push([x, 5.0, z, x + 0.3, 5.3, z + 2.75]);
+            boxes.push([x, 5.3, z + 2.45, x + 3.3, 5.5, z + 2.75]);
+        }
+    }
+    boxes.push([10.0, 10.0, 0.0, 10.3, 10.3, 90.0]);
+    let gap = |a: &[f64; 6], b: &[f64; 6]| {
+        (0..3).map(|k| (a[k] - b[k + 3]).max(b[k] - a[k + 3]).max(0.0).powi(2)).sum::<f64>().sqrt()
+    };
+    let mut all = vec![];
+    for i in 0..boxes.len() {
+        all.extend((i + 1..boxes.len()).filter(|&j| gap(&boxes[i], &boxes[j]) <= 0.05).map(|j| (i, j)));
+    }
+    let mut found = near_pairs(&boxes, 0.05);
+    found.sort_unstable();
+    assert_eq!(found, all);
+}
