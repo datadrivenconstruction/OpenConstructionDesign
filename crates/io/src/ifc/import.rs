@@ -1808,10 +1808,6 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                         format!("{g}#{k}")
                     };
                     link(&mut pl, "wall", w, id, gk);
-                    // a link of the model, not a property of the wall
-                    if let Some(el) = pl.elems.last_mut() {
-                        el.props.retain(|p| p.key.split('.').next() != Some(wall_top::SET));
-                    }
                 }
                 if let (&[w], Some(kv)) = (v.0.as_slice(), pset(f, &props, id, wall_top::SET)) {
                     let own = &pl.walls[w];
