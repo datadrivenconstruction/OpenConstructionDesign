@@ -16,7 +16,7 @@ jobs:
         timeout-minutes: 5
       - run: python3 tools/test_release_ready.py
         timeout-minutes: 3
-      - run: cd tools && python3 -c "import release_ready as r; print(r.unchecked_nights('$GITHUB_REPOSITORY'))"
+      - run: cd tools && python3 -c "import release_ready as r; print(r.unchecked_nights('$GITHUB_REPOSITORY', '$GITHUB_SHA'))"
         timeout-minutes: 3
         env:
           GH_TOKEN: ${{ github.token }}
