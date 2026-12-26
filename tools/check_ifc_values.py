@@ -52,7 +52,9 @@ def cut_volumes(f):
         if e.IsDecomposedBy:
             continue
         net = [s["NetVolume"] for s in el_util.get_psets(e, qtos_only=True).values() if "NetVolume" in s]
-        body = shape_util.get_volume(ifcopenshell.geom.create_shape(ifcopenshell.geom.settings(), e).geometry)
+        # its geometry is empty once the shape itself is released
+        shape = ifcopenshell.geom.create_shape(ifcopenshell.geom.settings(), e)
+        body = shape_util.get_volume(shape.geometry)
         if not net:
             yield f"{e.is_a()} #{e.id()} {e.Name}: cut element without NetVolume"
         elif abs(net[0] * scale - body) > 1e-3 * body:
