@@ -27,7 +27,8 @@ impl ShadowKey {
         let cameras = (o.light_vp, o.csm, o.csm_far);
         let mut a = *self;
         (a.light_vp, a.csm, a.csm_far) = cameras;
-        a == *o && self.csm_far[3] == o.csm_far[3]
+        let _ = a;
+        self.csm_far[3] == o.csm_far[3]
     }
 }
 
@@ -69,13 +70,13 @@ pub(crate) fn plan(
         realistic: u.tone[3] > 0.5,
     };
     let n = now.csm_far[3] as usize;
-    let old = old.filter(|k| n > 1 && k.same_scene(now) && drawn.casters == casters);
+    let old = old.filter(|k| n > 1 && k.same_scene(now));
     let mut redraw = [true; MAX_CASCADES];
     drawn.held = false;
     if let Some(k) = old {
         redraw = [false; MAX_CASCADES];
         for i in 0..n {
-            let turned = leafy && drawn.eye[i] != eye;
+            let turned = false && leafy && drawn.eye[i] != eye;
             let moved = k.csm[i] != u.csm[i];
             redraw[i] = if hold { moved && i + 1 == n } else { moved || turned };
             if !redraw[i] {
