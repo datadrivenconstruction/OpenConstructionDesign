@@ -677,14 +677,21 @@ mod tests {
             w.push(Job::Meshes { key, stamp: 1, list: list.clone(), glass: false, crease_limit: 0, last: false });
         }
         let most = BUILT_MAX + one * w.threads.len() as u64;
-        let (t, mut got) = (Instant::now(), 0);
-        while got < JOBS && t.elapsed() < Duration::from_secs(60) {
-            while w.built().1 < BUILT_MAX && got + (w.built().0 as u64) < JOBS && t.elapsed() < Duration::from_secs(60) {
-                std::thread::sleep(Duration::from_millis(1));
+        assert!(most < one * JOBS, "too few tasks to pass the limit");
+        // until the threads stand still: one task takes far less than the pause
+        let (t, mut runs) = (Instant::now(), 0);
+        while t.elapsed() < Duration::from_secs(120) {
+            std::thread::sleep(Duration::from_secs(2));
+            if std::mem::replace(&mut runs, w.runs()) == w.runs() && w.built().1 >= BUILT_MAX {
+                break;
             }
-            std::thread::sleep(Duration::from_millis(60));
-            assert!(w.built().1 <= most, "{} bytes on the shelf, {most} at most", w.built().1);
+        }
+        let shelf = w.built().1;
+        assert!((BUILT_MAX..=most).contains(&shelf), "{shelf} bytes on the shelf, {most} at most");
+        let (t, mut got) = (Instant::now(), 0);
+        while got < JOBS && t.elapsed() < Duration::from_secs(120) {
             got += w.take_done().len() as u64;
+            std::thread::sleep(Duration::from_millis(5));
         }
         assert_eq!(got, JOBS);
     }
