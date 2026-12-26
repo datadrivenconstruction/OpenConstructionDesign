@@ -1,0 +1,78 @@
+size 1366x768
+scale 1.5
+sample-demo house
+frames 6
+update-demo toast
+sleep 1000
+frames 6
+shot editor.png
+reset
+update-demo start
+sleep 1000
+frames 6
+shot start.png
+reset
+settings about
+sleep 500
+frames 6
+shot settings.png
+reset
+update-demo first
+sleep 500
+frames 6
+shot first.png
+reset
+update-demo first
+onboard 3
+sleep 500
+frames 6
+shot wizard.png
+reset
+sample-demo house
+frames 6
+update-demo note
+sleep 500
+frames 6
+shot note.png
+reset
+update-demo note
+sleep 500
+frames 6
+shot card.png
+reset
+update-demo toast
+sleep 1000
+frames 6
+shot empty.png
+reset
+sample-demo house
+frames 6
+run ui.panel.props_show
+ai-demo chat
+update-demo toast
+sleep 1000
+frames 6
+shot assistant.png
+reset
+sample-demo house
+frames 6
+run ui.panel.props_show
+ai-demo at120:chat
+update-demo toast
+sleep 1000
+frames 6
+shot middle.png
+reset
+sample-demo house
+frames 6
+run ui.panel.props_show
+ai-demo pinned:chat
+update-demo toast
+sleep 1000
+frames 6
+shot pinned.png
+reset
+update-demo recent
+sleep 1000
+frames 6
+shot recent.png

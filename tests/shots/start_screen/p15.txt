@@ -1,0 +1,15 @@
+size 1366x768
+scale 1.5
+update-demo start
+sleep 1500
+frames 10
+shot start.png
+reset
+update-demo recent
+sleep 1500
+frames 10
+shot recent.png
+sleep 200
+update-demo hidden
+frames 10
+shot nopopup.png

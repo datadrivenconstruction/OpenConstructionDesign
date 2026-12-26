@@ -2001,7 +2001,7 @@ pub(crate) fn news_layout_frame(app: &mut EditorApp, ctx: &egui::Context) {
 /// `mark` (the editor corner), `hidden` (after Hide), `first` or `note` (a new user on
 /// the start screen or with a file, no release); ui-shot `update-demo`; start, card, hidden and first open the start window.
 pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
-    if !["toast", "start", "dialog", "news", "card", "mark", "hidden", "first", "note"].contains(&scene) {
+    if !["toast", "start", "dialog", "news", "card", "mark", "hidden", "first", "note", "recent"].contains(&scene) {
         return Err("update-demo toast|start|dialog|news|card|mark|hidden|first|note".into());
     }
     let rel = demo_release();
@@ -2024,7 +2024,10 @@ pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
         (st.popup, st.popup_hidden) = (None, None);
     });
     // start, card, hidden and first are the start window; mark is the editor corner
-    if ["start", "card", "hidden", "first"].contains(&scene) {
+    if scene == "recent" {
+        app.prefs.recent_projects = (1..=9).map(|i| if i % 2 == 0 { format!("no_such_folder/House {i}.ddc") } else { std::env::temp_dir().join(format!("House {i} with a long name of a residential project.ddc")).display().to_string() }).collect();
+    }
+    if ["start", "card", "hidden", "first", "recent"].contains(&scene) {
         app.prefs.onboarded = true;
         app.open_start();
     }
