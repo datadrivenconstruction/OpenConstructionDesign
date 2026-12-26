@@ -54,7 +54,35 @@ pub struct Snapshots(
     std::collections::HashMap<String, i64>,
     /// (table, rowid) already snapshotted in this batch.
     std::collections::HashSet<(String, i64)>,
+    /// Marked table to the id ranges up to its mark that no row had ([`Snapshots::track_free_ids`]).
+    Option<std::collections::HashMap<String, Vec<(i64, i64)>>>,
 );
+
+/// Whether id `r` lies in one of the ranges of [`free_ids`].
+fn on_free(ranges: Option<&Vec<(i64, i64)>>, r: i64) -> bool {
+    ranges.is_some_and(|f| f.get(f.partition_point(|x| x.1 < r)).is_some_and(|x| x.0 <= r))
+}
+
+/// Ranges of ids in 1..=max that no row of `table` has, in order.
+fn free_ids(db: &Connection, table: &str, max: i64) -> Result<Vec<(i64, i64)>, Error> {
+    let q = |what: &str, order: &str| format!("SELECT {what} FROM {table} WHERE rowid BETWEEN 1 AND ?1{order}");
+    let n: i64 = db.query_row(&q("count(*)", ""), [max], |r| r.get(0))?;
+    let mut out = vec![];
+    if n >= max {
+        return Ok(out);
+    }
+    let mut next = 1;
+    let mut st = db.prepare(&q("rowid", " ORDER BY rowid"))?;
+    let mut rows = st.query([max])?;
+    while let Some(r) = rows.next()? {
+        let id: i64 = r.get(0)?;
+        if id > next {
+            out.push((next, id - 1));
+        }
+        next = id + 1;
+    }
+    Ok(out)
+}
 
 impl Snapshots {
     /// Saves the rows `table WHERE col=id` (once per batch) before they are changed.
@@ -69,8 +97,10 @@ impl Snapshots {
             let mut inv = inv.restore_upto(db, table, col, id, max)?;
             let new = inv.0.split_off(start);
             let seen = &mut self.3;
+            // a row on an id that was free is of this batch too
+            let free = self.4.as_ref().and_then(|f| f.get(table));
             inv.0.extend(new.into_iter().filter(|(_, args)| match args.first() {
-                Some(Value::Integer(r)) => seen.insert((table.to_string(), *r)),
+                Some(Value::Integer(r)) => !on_free(free, *r) && seen.insert((table.to_string(), *r)),
                 _ => true,
             }));
             self.0 = inv;
@@ -80,7 +110,35 @@ impl Snapshots {
 
     /// Batch watermarks known before the batch body runs (tables of `batch_in`).
     pub(crate) fn with_marks(marks: std::collections::HashMap<String, i64>) -> Self {
-        Snapshots(Inv::default(), Default::default(), marks, Default::default())
+        Snapshots(Inv::default(), Default::default(), marks, Default::default(), None)
+    }
+
+    /// For a batch that deletes rows and writes others: SQLite gives a new row the id after the
+    /// highest one left, which may lie below the mark. Called before the first write; undo then
+    /// also deletes the rows that stand on ids free until now.
+    pub fn track_free_ids(&mut self, db: &Connection) -> Result<(), Error> {
+        let mut free = std::collections::HashMap::new();
+        for (table, max) in &self.2 {
+            free.insert(table.clone(), free_ids(db, table, *max)?);
+        }
+        self.4 = Some(free);
+        Ok(())
+    }
+
+    /// The inverse of the batch, deletes of rows on formerly free ids first.
+    fn close(self, db: &Connection) -> Result<Inv, Error> {
+        let mut first = Inv::default();
+        let mut free: Vec<_> = self.4.into_iter().flatten().collect();
+        free.sort();
+        for (table, ranges) in free.into_iter().filter(|f| !f.1.is_empty()) {
+            let mut st = db.prepare(&format!("SELECT rowid FROM {table} WHERE rowid BETWEEN ?1 AND ?2"))?;
+            for (a, b) in ranges {
+                for id in st.query_map([a, b], |r| r.get::<_, i64>(0))? {
+                    first = first.sql(&format!("DELETE FROM {table} WHERE rowid=?1"), vec![Value::Integer(id?)]);
+                }
+            }
+        }
+        Ok(first.then(self.0))
     }
 
     /// Inverse command run before the snapshots: later edits of one batch undo first.
@@ -97,9 +155,9 @@ impl Snapshots {
             return Ok(());
         }
         self.save(db, table, col, id)?;
-        // no row stood there: a restore would replace this one, so only then a delete is needed;
-        // marked as seen, a later `save` by another column skips it
-        if self.3.insert((table.to_string(), id)) {
+        // no row stood there, so no restore replaces this one; with free ids tracked the end of
+        // the batch deletes it. Marked as seen, a later `save` by another column skips it
+        if self.3.insert((table.to_string(), id)) && self.4.is_none() {
             self.push_front(&format!("DELETE FROM {table} WHERE {col}=?1"), vec![Value::Integer(id)]);
         }
         Ok(())
@@ -114,7 +172,12 @@ impl Snapshots {
                 [],
                 |r| r.get(0),
             )?;
-            self.2.entry(table.to_string()).or_insert(max);
+            let mark = *self.2.entry(table.to_string()).or_insert(max);
+            if let Some(free) = &mut self.4 {
+                if !free.contains_key(table) {
+                    free.insert(table.to_string(), free_ids(db, table, mark)?);
+                }
+            }
             let rest = std::mem::take(&mut self.0);
             self.0 = Inv::default()
                 .sql(
@@ -130,25 +193,35 @@ impl Snapshots {
     pub(crate) fn push_first(&mut self, inv: Inv) {
         let inv = self.without_new_rows(inv);
         // these rows hold their pre-batch state now: a `save` after the rewrite must not win over it
+        self.see(&inv);
+        let cur = std::mem::take(&mut self.0);
+        self.0 = inv.then(cur);
+    }
+
+    /// The rows `inv` restores count as snapshotted.
+    fn see(&mut self, inv: &Inv) {
         for (sql, args) in &inv.0 {
             let table = sql.strip_prefix("INSERT OR REPLACE INTO ").and_then(|s| s.split_once("(rowid,"));
             if let (Some((table, _)), Some(Value::Integer(r))) = (table, args.first()) {
                 self.3.insert((table.to_string(), *r));
             }
         }
-        let cur = std::mem::take(&mut self.0);
-        self.0 = inv.then(cur);
     }
 
     /// Adds ready-made inverse commands (cascading deletes inside a batch).
     pub(crate) fn push(&mut self, inv: Inv) {
         let inv = self.without_new_rows(inv);
+        if self.4.is_some() {
+            // the id of such a row may be given to a new one, which a later `save` must not keep
+            self.see(&inv);
+        }
         let cur = std::mem::take(&mut self.0);
         self.0 = cur.then(inv);
     }
 
-    /// Drops the restores of rows above a batch watermark from a ready-made inverse, as `save`
-    /// does: undo deletes those rows first, and a restore after it would bring them back.
+    /// Drops the restores of rows above a batch watermark, or on ids free before it, from a
+    /// ready-made inverse, as `save` does: undo deletes those rows first, and a restore after it
+    /// would bring them back.
     fn without_new_rows(&self, mut inv: Inv) -> Inv {
         inv.0.retain(|(sql, args)| {
             let Some(rest) = sql.strip_prefix("INSERT OR REPLACE INTO ") else {
@@ -158,7 +231,9 @@ impl Snapshots {
                 return true;
             };
             match (self.2.get(table), cols.starts_with("rowid,"), args.first()) {
-                (Some(&max), true, Some(Value::Integer(r))) => *r <= max,
+                (Some(&max), true, Some(Value::Integer(r))) => {
+                    *r <= max && !on_free(self.4.as_ref().and_then(|f| f.get(table)), *r)
+                }
                 _ => true,
             }
         });
@@ -167,7 +242,7 @@ impl Snapshots {
 
     /// An empty snapshot set for a single operation outside a batch (each row is snapshotted once).
     pub(crate) fn new() -> Self {
-        Snapshots(Inv::default(), Default::default(), Default::default(), Default::default())
+        Snapshots(Inv::default(), Default::default(), Default::default(), Default::default(), None)
     }
 
     pub(crate) fn into_inv(self) -> Inv {
@@ -724,7 +799,7 @@ impl Model {
                     vec![Value::Integer(max)],
                 );
             }
-            Ok((out, 0, inv.then(snaps.0)))
+            Ok((out, 0, inv.then(snaps.close(db)?)))
         })
     }
 
@@ -1144,6 +1219,71 @@ mod sec_undo_tests {
         ] {
             assert!(inv_sql_allowed(bad).is_err(), "{bad}");
         }
+    }
+
+    /// Three rows, the middle one deleted. The batch deletes the last and writes one anew: it gets
+    /// the free id 2, below the mark, and the table ends no higher than it was.
+    #[test]
+    fn a_row_a_batch_puts_on_a_free_id_goes_with_the_undo() {
+        const NEW: &str = "INSERT INTO room_sep(level,ax,ay,bx,by) VALUES (1,?1,0,1,1)";
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_level("L1", 0.0).unwrap();
+        for k in 1..=3 {
+            m.db.execute(NEW, [k as f64]).unwrap();
+            m.db.execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES ('wall',?1,'a',1,'')", [k]).unwrap();
+        }
+        m.db.execute_batch("DELETE FROM room_sep WHERE id=2; DELETE FROM prop WHERE ref=2").unwrap();
+        let all = |m: &Model| -> Vec<(i64, f64)> {
+            let mut st = m
+                .db
+                .prepare("SELECT id, ax FROM room_sep UNION ALL SELECT 100+rowid, ref FROM prop WHERE kind='wall' ORDER BY 1")
+                .unwrap();
+            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap();
+            v
+        };
+        let before = all(&m);
+        m.batch_walls_edit("wall_import_test", |db, s| {
+            s.track_free_ids(db)?;
+            s.save(db, "room_sep", "id", 3)?;
+            s.save(db, "prop", "ref", 3)?;
+            db.execute_batch("DELETE FROM room_sep WHERE id=3; DELETE FROM prop WHERE ref=3")?;
+            db.execute(NEW, [9.0])?;
+            db.execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES ('wall',9,'a',1,'')", [])?;
+            // neither may be kept as a row of before
+            s.save(db, "room_sep", "level", 1)?;
+            s.save(db, "prop", "ref", 9)
+        })
+        .unwrap();
+        assert_eq!(all(&m), [(1, 1.0), (2, 9.0), (101, 1.0), (102, 9.0)]);
+        m.undo().unwrap();
+        assert_eq!(all(&m), before);
+    }
+
+    /// A row edited since on such an id keeps the older batch from being reverted alone.
+    #[test]
+    fn a_row_on_a_free_id_edited_since_holds_the_batch() {
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_level("L1", 0.0).unwrap();
+        m.db.execute_batch(
+            "INSERT INTO room_sep(id,level,ax,ay,bx,by) VALUES (1,1,1,0,1,1),(3,1,3,0,1,1);",
+        )
+        .unwrap();
+        m.batch_walls_edit("wall_import_test", |db, s| {
+            s.track_free_ids(db)?;
+            db.execute("INSERT INTO room_sep(id,level,ax,ay,bx,by) VALUES (2,1,9,0,1,1)", [])?;
+            Ok(())
+        })
+        .unwrap();
+        let step: i64 = m.db.query_row("SELECT max(seq) FROM op", [], |r| r.get(0)).unwrap();
+        m.batch_walls_edit("wall_edit_test", |db, s| {
+            s.save(db, "room_sep", "id", 2)?;
+            db.execute("UPDATE room_sep SET ax=5 WHERE id=2", [])?;
+            Ok(())
+        })
+        .unwrap();
+        assert!(m.revert_op(step).is_err());
+        let ax: f64 = m.db.query_row("SELECT ax FROM room_sep WHERE id=2", [], |r| r.get(0)).unwrap();
+        assert_eq!(ax, 5.0);
     }
 
     /// A crafted file whose op log attaches a new database must not write that file on undo.
