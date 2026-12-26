@@ -126,6 +126,24 @@ pub fn pieces(top: &[(f64, f64)], u0: f64, u1: f64) -> Vec<(f64, f64, f64, f64)>
         .collect()
 }
 
+/// The line held between `lo` and `hi`, with a kink where it leaves them.
+pub fn clamped(line: &[(f64, f64)], lo: f64, hi: f64) -> Vec<(f64, f64)> {
+    let mut out = vec![];
+    for w in line.windows(2) {
+        let (p, q) = (w[0], w[1]);
+        out.push((p.0, p.1.clamp(lo, hi)));
+        let mut kinks: Vec<(f64, f64)> = [lo, hi]
+            .into_iter()
+            .filter(|z| q.0 > p.0 && (p.1 - z) * (q.1 - z) < 0.0)
+            .map(|z| (p.0 + (q.0 - p.0) * (z - p.1) / (q.1 - p.1), z))
+            .collect();
+        kinks.sort_by(|a, b| a.0.total_cmp(&b.0));
+        out.extend(kinks);
+    }
+    out.extend(line.last().map(|l| (l.0, l.1.clamp(lo, hi))));
+    out
+}
+
 /// Minimum top height over the axis span [u0, u1].
 pub fn min_height(top: &[(f64, f64)], u0: f64, u1: f64) -> f64 {
     pieces(top, u0, u1)
@@ -708,6 +726,17 @@ mod tests {
 
     thread_local!(pub(super) static WHY: std::cell::Cell<String> = const { std::cell::Cell::new(String::new()) });
     thread_local!(pub(super) static NO_MEMO: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+
+    #[test]
+    fn a_clamped_line_has_the_area_between_its_limits() {
+        let line = [(0.0, 0.0), (4.0, 8.0), (4.0, 3.0), (6.0, 3.0)];
+        let held = clamped(&line, 2.0, 6.0);
+        assert_eq!(held, vec![(0.0, 2.0), (1.0, 2.0), (3.0, 6.0), (4.0, 6.0), (4.0, 3.0), (6.0, 3.0)]);
+        let ring = [v2(0.0, 0.0), v2(6.0, 0.0), v2(6.0, 1.0), v2(0.0, 1.0)];
+        let above = integral(&ring, v2(0.0, 0.0), v2(1.0, 0.0), &held) - 2.0 * 6.0;
+        assert!((above - area_under(&line, 0.0, 6.0, 2.0, 6.0)).abs() < 1e-12, "{above}");
+    }
+
     // the exact cut refused a body and the plain way took over
     thread_local!(pub(super) static REFUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
 

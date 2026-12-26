@@ -577,7 +577,7 @@ fn full_in(db: &Connection, idx: Option<&mut Index>, sync: bool) -> Result<Inv, 
     drop(st);
     let layers: Vec<&[WallLayer]> = levels.iter().map(|l| &l.layers[..]).collect();
     let st = crate::perf::span("regen.full.structure");
-    let (members, joins, slabs) = crate::structure::regenerate(db, &layers, &fresh)?;
+    let (members, joins, slabs, taken) = crate::structure::regenerate(db, &layers, &fresh)?;
     drop(st);
     crate::roofs::regenerate(db)?;
     let recs: Vec<MemberRec> = if idx.is_some() {
@@ -604,7 +604,7 @@ fn full_in(db: &Connection, idx: Option<&mut Index>, sync: bool) -> Result<Inv, 
     crate::solids::regenerate(db)?;
     drop(st);
     let st = crate::perf::span("regen.full.mass_annot");
-    crate::mass::regenerate(db)?;
+    crate::mass::regenerate(db, &taken)?;
     crate::annot::regenerate(db)?;
     crate::measure::regenerate(db)?;
     drop(st);

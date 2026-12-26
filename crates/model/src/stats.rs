@@ -161,6 +161,9 @@ pub struct WallFace {
     pub core_net: f64,
     /// Every layer's thickness times its own face, openings not taken out.
     pub gross_volume: f64,
+    /// Volume of the openings in a trimmed or raised wall, those cut by the shape of their family
+    /// left out; `None` when the wall is a plain prism.
+    pub filled: Option<f64>,
     /// Highest point of the wall above its base.
     pub top: f64,
     /// Gross face over the axis length.
@@ -245,48 +248,94 @@ impl Model {
                 net,
                 core_net: net,
                 gross_volume: gross * w.thickness,
+                filled: None,
                 top: w.height,
                 mean_height: w.height,
             });
         }
         let top = w.top.clone().unwrap_or_else(|| vec![(0.0, w.height), (w.len, w.height)]);
-        let ops: Vec<[f64; 5]> = {
+        let ops: Vec<([f64; 5], bool)> = {
             let mut st = self.db.prepare_cached(
                 "SELECT o.along, o.width, o.sill, o.height, \
-                 COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height) \
-                 FROM opening o WHERE o.wall=?1",
+                 COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height), \
+                 EXISTS(SELECT 1 FROM opening_shape s WHERE s.opening=o.id) FROM opening o WHERE o.wall=?1",
             )?;
-            let rows = st.query_map([w.id], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?]))?;
+            let rows = st.query_map([w.id], |r| {
+                Ok(([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?], r.get(5)?))
+            })?;
             rows.collect::<Result<_, _>>()?
         };
         let low = base.iter().map(|p| p.1).fold(0.0, f64::min);
         let face = |top: &Line| {
             let high = top.iter().map(|p| p.1).fold(0.0, f64::max);
             let gross = face_area(top, &base, (0.0, w.len), (low, high));
-            let cut: f64 = ops
-                .iter()
-                .filter(|o| o[1] * o[3] > 0.0)
-                .map(|&[u, b, z, h, area]| area * face_area(top, &base, (u, u + b), (z, z + h)) / (b * h))
-                .sum();
-            (gross, (gross - cut).max(0.0))
+            // all openings, and those not cut by the shape of their family
+            let (mut cut, mut plain) = (0.0, 0.0);
+            for &([u, b, z, h, area], shaped) in ops.iter().filter(|(o, _)| o[1] * o[3] > 0.0) {
+                let a = area * face_area(top, &base, (u, u + b), (z, z + h)) / (b * h);
+                cut += a;
+                plain += if shaped { 0.0 } else { a };
+            }
+            (gross, (gross - cut).max(0.0), plain)
         };
-        let (gross, net) = face(&top);
+        let (gross, net, plain) = face(&top);
+        let mut filled = plain * w.thickness;
         let mut out = WallFace {
             gross,
             net,
             core_net: net,
             gross_volume: gross * w.thickness,
+            filled: None,
             top: ddc_geom::top::pieces(&top, 0.0, w.len).iter().map(|p| p.1.max(p.3)).fold(0.0, f64::max),
             mean_height: if w.len > 0.0 { gross / w.len } else { w.height },
         };
         if let Some(core) = &w.core {
-            let (core_gross, core_net) = face(core);
+            let (core_gross, core_net, core_plain) = face(core);
             out.core_net = core_net;
             let flags = self.wall_core_layers(w.wtype)?;
             let mut st = self.db.prepare_cached("SELECT thickness FROM wall_type_layer WHERE wtype=?1 ORDER BY pos")?;
             let layers: Vec<f64> = st.query_map([w.wtype], |r| r.get(0))?.collect::<Result<_, _>>()?;
             let thick: f64 = layers.iter().zip(flags).filter(|(_, core)| *core).map(|(t, _)| t).sum();
             out.gross_volume += (core_gross - gross) * thick;
+            filled += (core_plain - plain) * thick;
+        }
+        out.filled = Some(filled);
+        Ok(out)
+    }
+
+    /// Gross volume of every trimmed or raised wall: its layers with their corner joints, before
+    /// openings, columns and joined elements are taken out. A plain prism is not in the map; where
+    /// a level cannot be measured, its walls have their built face without the corner joints.
+    pub fn built_wall_gross(&self) -> Result<std::collections::HashMap<i64, f64>, Error> {
+        let faces = self.wall_face_areas()?;
+        let mut out: std::collections::HashMap<i64, f64> =
+            faces.iter().filter_map(|(id, f)| Some((*id, f.filled?))).collect();
+        if out.is_empty() {
+            return Ok(out);
+        }
+        let mut st = self.db.prepare("SELECT id, level FROM wall")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?;
+        let mut used: std::collections::HashMap<i64, Vec<i64>> = Default::default();
+        for row in rows {
+            let (id, level) = row?;
+            if out.contains_key(&id) {
+                used.entry(level).or_default().push(id);
+            }
+        }
+        for (level, elevation) in crate::walls::levels(&self.db)? {
+            let Some(ids) = used.get(&level) else {
+                continue;
+            };
+            // an undo may leave an opening outside its wall: that stops no export
+            let Ok(walls) = crate::walls::level_walls(&self.db, level, elevation) else {
+                out.extend(ids.iter().map(|id| (*id, faces[id].gross_volume)));
+                continue;
+            };
+            for (wall, _, _, _, volume) in walls.rows {
+                if let Some(v) = out.get_mut(&wall) {
+                    *v += volume;
+                }
+            }
         }
         Ok(out)
     }

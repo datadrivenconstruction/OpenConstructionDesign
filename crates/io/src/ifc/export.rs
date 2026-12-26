@@ -740,6 +740,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     };
     let any_roof: bool = sql.query_row("SELECT EXISTS(SELECT 1 FROM roof)", [], |x| x.get(0)).or_else(db)?;
     let faces = model.wall_face_areas().map_err(|e| e.to_string())?;
+    let built_gross = model.built_wall_gross().map_err(|e| e.to_string())?;
     for (lid, lname, elev) in &levels {
         lap.to("ifc.lvl.head");
         c.s.alive()?;
@@ -1380,8 +1381,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             lap.to("ifc.w.qty");
             // quantities (equal to the model's wall_qty)
             let (net, area): (f64, f64) = wall_qty.get(&w.id).copied().unwrap_or((0.0, 0.0));
-            let gross = area * w.height;
             let face = faces.get(&w.id).copied().unwrap_or_default();
+            let gross = built_gross.get(&w.id).copied().unwrap_or(area * w.height);
             let q = |c: &mut Ctx, name: &str, ent: &str, unit: u32, v: f64| {
                 c.s.add(ent, &[text(name), s(NONE), r(unit), real(v), s(NONE)])
             };
