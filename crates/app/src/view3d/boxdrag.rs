@@ -185,10 +185,18 @@ pub struct BoxEditor {
     change: Option<(CutState, CutState)>,
     /// A value is being typed or dragged this frame: its changes stay one step.
     pub hold: bool,
+    /// Distance typed during the pull.
+    pub typed: String,
 }
 
 impl BoxEditor {
+    /// The axis parameter the pull began at.
+    fn start_t(&self) -> Option<f32> {
+        self.drag.map(|d| d.t0)
+    }
+
     pub fn begin(&mut self, face: Face, start: Aabb, t0: f32) {
+        self.typed.clear();
         self.drag = Some(Drag { face, start, t0 });
     }
 
@@ -300,6 +308,114 @@ pub fn sync_undo(v: &mut Viewport, ed: &mut crate::editor::Editor) -> bool {
     }
 }
 
+/// Grab area of a box handle, px; larger than the drawing, so a near miss still takes it.
+pub const HIT_PX: f32 = 28.0;
+/// A handle whose face is outside the picture waits this far inside its edge.
+const MARGIN_PX: f32 = 22.0;
+
+/// The handles as the person has them: a face outside the picture keeps its arrow at the edge.
+pub fn screen_handles(v: &Viewport, rect: Rect, aspect: f32, b: &Aabb) -> Vec<HandlePos> {
+    let inner = rect.shrink(MARGIN_PX);
+    let mut handles = offered(v, handle_positions_turned(&v.camera, rect, aspect, b, v.turn));
+    for h in &mut handles {
+        h.screen = h.screen.clamp(inner.min, inner.max);
+    }
+    handles
+}
+
+/// A short note on a chip that reads over any model.
+fn chip(p: &egui::Painter, rect: Rect, at: Pos2, text: String, ov: &crate::overlay::Palette) {
+    let galley = p.layout(text, egui::FontId::proportional(14.0), ov.selection, 340.0);
+    let size = galley.size() + Vec2::new(16.0, 10.0);
+    let inner = rect.shrink(8.0);
+    let min = (at - size * 0.5).clamp(inner.min, (inner.max - size).max(inner.min));
+    let r = Rect::from_min_size(min, size);
+    p.rect_filled(r, 6.0, ov.elevated);
+    p.rect_stroke(r, 6.0, egui::Stroke::new(1.0, ov.selection), egui::StrokeKind::Inside);
+    p.galley(min + Vec2::new(8.0, 5.0), galley, ov.selection);
+}
+
+/// The box over the model: frame, arrows, and what the person has to know about it.
+pub fn paint(v: &Viewport, ui: &egui::Ui, rect: Rect, aspect: f32, scene: &Scene, b: &Aabb) {
+    let p = ui.painter_at(rect);
+    let ov = crate::overlay::pal(v.dark);
+    let corner = |i: usize| {
+        let at = Vec3::new(
+            if i & 1 == 0 { b.min.x } else { b.max.x },
+            if i & 2 == 0 { b.min.y } else { b.max.y },
+            if i & 4 == 0 { b.min.z } else { b.max.z },
+        );
+        turned_point(b, v.turn, at)
+    };
+    // a section plane draws its own face only
+    let plane = super::section_plane::active(v);
+    let on_plane = |i: usize| plane.is_none_or(|f| (((i >> f.axis) & 1) == 1) == f.hi);
+    let mut edges = Vec::new();
+    for i in 0..8usize {
+        for bit in [1usize, 2, 4] {
+            if i & bit != 0 || !on_plane(i) || !on_plane(i | bit) {
+                continue;
+            }
+            if let (Some(a), Some(c)) = (v.screen_of(corner(i)), v.screen_of(corner(i | bit))) {
+                edges.push([a, c]);
+            }
+        }
+    }
+    // a halo under the line: the frame shows on light and on dark surfaces
+    for &e in &edges {
+        p.line_segment(e, egui::Stroke::new(4.0, ov.elevated.gamma_multiply(0.75)));
+    }
+    for &e in &edges {
+        p.line_segment(e, egui::Stroke::new(2.0, ov.selection));
+    }
+    let handles = screen_handles(v, rect, aspect, b);
+    for h in &handles {
+        let hot = v.boxed.is_hot(h.face);
+        let fill = if hot { ov.selection.gamma_multiply(0.35) } else { ov.elevated };
+        p.circle(h.screen, if hot { 15.0 } else { 12.0 }, fill, egui::Stroke::new(2.0, ov.selection));
+        crate::overlay::grip(&p, h.screen, crate::overlay::Grip::Arrows(h.axis_px), hot, ov);
+    }
+    if let (Some(face), Some(start)) = (v.boxed.active(), v.boxed.start_box()) {
+        if let Some(h) = handles.iter().find(|h| h.face == face) {
+            let text = if v.boxed.typed.is_empty() {
+                let moved = (face.value(b) - face.value(&start)).abs();
+                crate::units::format_length(moved as f64, v.nav.units)
+            } else {
+                format!("{}_", v.boxed.typed)
+            };
+            chip(&p, rect, h.screen + Vec2::new(0.0, -32.0), text, ov);
+        }
+    } else if v.turn == 0.0 && plane.is_none() && v.free.is_none() && cuts_nothing(b, scene.bounds) {
+        if let Some(top) = handles.iter().find(|h| h.face.axis == 2 && h.face.hi) {
+            let text = v.nav.t("v3d.box.whole").to_owned();
+            chip(&p, rect, top.screen + Vec2::new(0.0, -36.0), text, ov);
+        }
+    }
+}
+
+/// Digits typed while a handle is held: the distance from where the pull began.
+fn typed_distance(v: &mut Viewport, ui: &mut egui::Ui) -> bool {
+    let mut enter = false;
+    ui.input_mut(|i| {
+        i.events.retain(|e| match e {
+            egui::Event::Text(t) if t.chars().all(|c| c.is_ascii_digit() || ".,'\"".contains(c)) => {
+                v.boxed.typed.push_str(t);
+                false
+            }
+            egui::Event::Key { key: Key::Backspace, pressed: true, .. } => {
+                v.boxed.typed.pop();
+                false
+            }
+            egui::Event::Key { key: Key::Enter, pressed: true, .. } => {
+                enter = !v.boxed.typed.is_empty();
+                false
+            }
+            _ => true,
+        })
+    });
+    enter
+}
+
 /// Union of the selected elements' bounds.
 pub fn selected_bounds(v: &Viewport, scene: &Scene) -> Option<Aabb> {
     let mut all = Aabb::EMPTY;
@@ -339,7 +455,7 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
     }
     let b = v.section_box.unwrap_or(b0);
     let turn = v.turn;
-    let handles = offered(v, handle_positions_turned(&v.camera, rect, aspect, &b, turn));
+    let handles = screen_handles(v, rect, aspect, &b);
     let along = |axis: usize| {
         let mut u = Vec3::ZERO;
         u[axis] = 1.0;
@@ -354,7 +470,7 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
     let mut any_drag = false;
     for h in &handles {
         let resp = ui.interact(
-            Rect::from_center_size(h.screen, Vec2::splat(crate::overlay::BOX_HANDLE_PX)),
+            Rect::from_center_size(h.screen, Vec2::splat(HIT_PX)),
             ui.id().with(("sbox", h.face.axis, h.face.hi)),
             Sense::drag(),
         );
@@ -415,6 +531,7 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
     }
     if let Some(face) = v.boxed.active() {
         busy = true;
+        let enter = typed_distance(v, ui);
         // the gesture axis is fixed at gesture start, otherwise the parameter drifts with the face
         let h = handles.iter().find(|h| h.face == face);
         if let (Some(origin), Some(start), Some(h)) = (v.boxed.start_center(), v.boxed.start_box(), h) {
@@ -429,12 +546,24 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
                 } else {
                     vec![]
                 };
+                let typed = crate::units::parse_length(&v.boxed.typed, v.nav.units);
+                let (t, targets) = match (typed, v.boxed.start_t()) {
+                    // toward where the pointer went; before it moved, into the box
+                    (Ok(m), Some(t0)) => {
+                        let inward = if face.hi { -1.0 } else { 1.0 };
+                        let way = if (t - t0).abs() > m_per_px { (t - t0).signum() } else { inward };
+                        (t0 + way * m as f32, vec![])
+                    }
+                    _ => (t, targets),
+                };
                 if let Some(nb) = v.boxed.preview(t, shift, &targets, SNAP_PX * m_per_px) {
                     v.section_box = Some(keep_in_place(&start, nb, turn));
                 }
             }
         }
-        if ended {
+        if ended || enter {
+            // Enter ends the pull while the button is still down
+            v.boxed.suppress = !ended;
             if let Some(now) = v.section_box {
                 v.boxed.commit(&now);
             }

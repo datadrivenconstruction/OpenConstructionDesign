@@ -7,7 +7,7 @@ use ddc_render::glam::Vec3;
 use ddc_render::{Aabb, FrameUniforms, OrbitCamera, Quality, Scene};
 #[cfg(feature = "gui")]
 use ddc_render::Renderer;
-use egui::{self, PointerButton, Pos2, Sense, Stroke, Vec2};
+use egui::{self, PointerButton, Pos2, Sense, Vec2};
 #[cfg(feature = "gui")]
 use eframe::egui_wgpu;
 
@@ -564,8 +564,10 @@ impl Viewport {
         #[cfg(not(feature = "gui"))]
         let _ = (u, px, fx);
         if let Some(b) = self.section_box {
-            self.paint_box(ui, rect, aspect, &b);
+            crate::view3d::boxdrag::paint(self, ui, rect, aspect, scene, &b);
         }
+        // after the 3D pass: a handle painted before it lies under the picture
+        crate::view3d::free_plane::paint(self, ui, rect, aspect);
         // a captured picture of the model is the canvas alone: no cube, no view toolbar
         let bare = crate::ai::render_off::capturing();
         if !bare {
@@ -650,20 +652,6 @@ impl Viewport {
         };
     }
 
-    /// Handles at face centers: (point, axis, top face).
-    fn box_handles(b: &Aabb) -> [(Vec3, usize, bool); 6] {
-        let c = (b.min + b.max) * 0.5;
-        let mut out = [(c, 0, false); 6];
-        for axis in 0..3 {
-            for (k, hi) in [false, true].into_iter().enumerate() {
-                let mut p = c;
-                p[axis] = if hi { b.max[axis] } else { b.min[axis] };
-                out[axis * 2 + k] = (p, axis, hi);
-            }
-        }
-        out
-    }
-
     fn to_screen(&self, rect: egui::Rect, aspect: f32, p: Vec3) -> Option<Pos2> {
         let n = self.camera.project(p, aspect);
         (n.z > 0.0 && n.z < 1.0).then(|| {
@@ -689,53 +677,6 @@ impl Viewport {
         let n = self.camera.project(far, aspect);
         n.y.is_finite()
             .then(|| rect.min.y + (1.0 - n.y) * 0.5 * rect.height())
-    }
-
-    fn paint_box(&self, ui: &egui::Ui, rect: egui::Rect, aspect: f32, b: &Aabb) {
-        let p = ui.painter_at(rect);
-        let ov = crate::overlay::pal(self.dark);
-        let accent = ov.selection;
-        let corner = |i: usize| {
-            Vec3::new(
-                if i & 1 == 0 { b.min.x } else { b.max.x },
-                if i & 2 == 0 { b.min.y } else { b.max.y },
-                if i & 4 == 0 { b.min.z } else { b.max.z },
-            )
-        };
-        let line = Stroke::new(1.2, accent.gamma_multiply(0.8));
-        let turn = self.turn;
-        let turned = |p: Vec3| crate::view3d::boxdrag::turned_point(b, turn, p);
-        // a section plane draws its own face only
-        let plane = crate::view3d::section_plane::active(self);
-        let on_plane = |i: usize| plane.is_none_or(|f| (((i >> f.axis) & 1) == 1) == f.hi);
-        for i in 0..8usize {
-            for bit in [1usize, 2, 4] {
-                if i & bit != 0 || !on_plane(i) || !on_plane(i | bit) {
-                    continue;
-                }
-                let a = self.to_screen(rect, aspect, turned(corner(i)));
-                let c = self.to_screen(rect, aspect, turned(corner(i | bit)));
-                if let (Some(a), Some(c)) = (a, c) {
-                    p.line_segment([a, c], line);
-                }
-            }
-        }
-        for (q, axis, hi) in Self::box_handles(b) {
-            if plane.is_some_and(|f| f.axis != axis || f.hi != hi) {
-                continue;
-            }
-            let Some(c) = self.to_screen(rect, aspect, turned(q)) else {
-                continue;
-            };
-            // arrows along the face normal on screen, constant size
-            let mut step = q;
-            step[axis] += (b.max[axis] - b.min[axis]).abs().max(1e-3) * 0.1;
-            let dir = self
-                .to_screen(rect, aspect, turned(step))
-                .map_or(egui::Vec2::ZERO, |e| e - c);
-            let hot = self.boxed.is_hot(crate::view3d::boxdrag::Face { axis, hi });
-            crate::overlay::grip(&p, c, crate::overlay::Grip::Arrows(dir), hot, ov);
-        }
     }
 
     /// View cube: faces, edges, corners, dragging, home button, projection (`view3d::cube`).

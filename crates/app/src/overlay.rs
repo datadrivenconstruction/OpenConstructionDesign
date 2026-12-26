@@ -23,8 +23,6 @@ pub const HALO_PX: f32 = 4.0;
 pub const GRIP_STROKE: f32 = 1.5;
 /// Handle hover and grab radius in plan: highlight and grab stay in agreement.
 pub const GRIP_HIT_PX: f32 = 12.0;
-/// Side of the grab square of a section-box handle in 3D.
-pub const BOX_HANDLE_PX: f32 = 18.0;
 pub const SNAP_PX: f32 = 12.0;
 pub const SNAP_STROKE: f32 = 1.5;
 pub const OUTLINE_PX: f32 = 2.0;
