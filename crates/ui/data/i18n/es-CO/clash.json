@@ -74,5 +74,11 @@
  "clash.gone": "no encontrado en la última ejecución",
  "clash.err.tolerance": "Tolerancia: escriba un número de mm, 0 o más",
  "clash.err.gap": "Holgura: escriba un número de mm, 0 o más",
- "clash.stale": "El modelo cambió durante la comprobación: resultado descartado; ejecute la comprobación de nuevo."
+ "clash.stale": "El modelo cambió durante la comprobación: resultado descartado; ejecute la comprobación de nuevo.",
+ "clash.motion.label": "Movimiento sin comprobar",
+ "clash.motion.not_run": "la detección de colisiones solo cubre la posición dibujada",
+ "clash.motion.unbounded": "su fórmula no acota el recorrido",
+ "clash.motion.run": "Comprobar movimiento",
+ "clash.motion.blocked": "Movimiento bloqueado",
+ "clash.motion.busy": "Se está comprobando el movimiento"
 }

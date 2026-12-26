@@ -1,0 +1,113 @@
+{
+ "prompt": "A house under a gable roof, walls as high as the eave, no windows",
+ "calls": [
+  [
+   "create_elements",
+   {
+    "title": "Walls",
+    "cat": "wall",
+    "items": [
+     {
+      "a": [
+       0,
+       0
+      ],
+      "b": [
+       10,
+       0
+      ],
+      "height": 3.0,
+      "type": "Exterior 380"
+     },
+     {
+      "a": [
+       10,
+       0
+      ],
+      "b": [
+       10,
+       7
+      ],
+      "height": 3.0,
+      "type": "Exterior 380"
+     },
+     {
+      "a": [
+       10,
+       7
+      ],
+      "b": [
+       0,
+       7
+      ],
+      "height": 3.0,
+      "type": "Exterior 380"
+     },
+     {
+      "a": [
+       0,
+       7
+      ],
+      "b": [
+       0,
+       0
+      ],
+      "height": 3.0,
+      "type": "Exterior 380"
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Roof",
+    "cat": "roof",
+    "items": [
+     {
+      "ring": [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        0
+       ],
+       [
+        10,
+        7
+       ],
+       [
+        0,
+        7
+       ]
+      ],
+      "offset": 3.0,
+      "slope": 40,
+      "overhang": 0.6
+     }
+    ]
+   }
+  ],
+  [
+   "update_elements",
+   {
+    "title": "Roof form",
+    "target": {
+     "refs": [
+      "roof:n5"
+     ]
+    },
+    "set": {
+     "slopes": [
+      40,
+      null,
+      40,
+      null
+     ]
+    }
+   }
+  ]
+ ]
+}

@@ -3,6 +3,7 @@
 //! Frame counters over the 3D view (command `view.perf_stats`): the renderer publishes them in
 //! `ddc_render::perf`; the overlay only displays them.
 
+use crate::ui_kit::GridExt as _;
 use std::time::Duration;
 
 use ddc_render::perf::{published, FrameStats};
@@ -149,7 +150,7 @@ pub fn show(v: &Viewport, ui: &mut egui::Ui, rect: egui::Rect) -> Option<egui::R
                 egui::Grid::new(id.with("grid"))
                     .num_columns(2)
                     .spacing([12.0, 1.0])
-                    .show(ui, |ui| {
+                    .show_sided(ui, id.with("grid"), |ui| {
                         for (k, value) in &table {
                             ui.label(v.nav.t(k));
                             ui.monospace(value);

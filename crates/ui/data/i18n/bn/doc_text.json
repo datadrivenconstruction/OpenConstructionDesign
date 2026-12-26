@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "শিট সম্পাদনা",
  "api.cmd.write_documents": "প্রকল্প নথির পাঠ্য",
  "ai.tool.edit_sheets": "শিট সম্পাদনা",
- "ai.tool.write_documents": "প্রকল্প নথির পাঠ্য"
+ "ai.tool.write_documents": "প্রকল্প নথির পাঠ্য",
+ "doctext.col.paper": "কাগজের আকার",
+ "doctext.pack": "টেমপ্লেট প্যাক",
+ "doctext.pack.apply": "প্রয়োগ করুন",
+ "doctext.pack.done": "টেমপ্লেট প্যাক প্রয়োগ হয়েছে: {name}",
+ "doctext.pack.failed": "টেমপ্লেট প্যাক প্রয়োগ হয়নি: {error}",
+ "doctext.pack.hint": "দেশ অনুযায়ী নথির শিরোনাম ও অধ্যায়ের টেক্সট বসায়; আপনার নিজের টেক্সট থেকে যায়",
+ "doctext.pack.none": "টেমপ্লেট প্যাক বাছুন",
+ "doctext.sec.register": "ড্রয়িং"
 }

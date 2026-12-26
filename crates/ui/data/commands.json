@@ -2356,6 +2356,20 @@
   ]
  },
  {
+  "id": "data.coordination",
+  "icon": "coordination",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "data",
+  "surfaces": [
+   "R",
+   "I"
+  ],
+  "stage": "Mx",
+  "group": "check",
+  "priority": 3
+ },
+ {
   "id": "data.query",
   "icon": "query",
   "mnemonic": "QY",

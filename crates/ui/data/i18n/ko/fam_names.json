@@ -170,5 +170,6 @@
  "fam.type.span": "스팬",
  "fam.name.heat_generator": "열원기",
  "fam.name.cooling_cassette": "냉방 카세트",
- "fam.name.water_entry": "급수 인입구"
+ "fam.name.water_entry": "급수 인입구",
+ "fam.name.fire_water_entry": "소방용수 인입"
 }

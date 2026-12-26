@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Obarví prvky podle stavu v půdorysu i 3D. Resetovat pohled barvy zruší.",
  "erp_revs.title": "Revize",
  "erp_revs.untold": "Rozdíly této revize nejsou známy.",
- "erp_revs.without": "ERP nemá pro tuto revizi žádné rozdíly."
+ "erp_revs.without": "ERP nemá pro tuto revizi žádné rozdíly.",
+ "erp_revs.cost.col.cost": "Δ náklady",
+ "erp_revs.cost.col.position": "Položka",
+ "erp_revs.cost.hint": "Ceny pocházejí z ERP a v modelu se neuchovávají.",
+ "erp_revs.cost.line": "{name}: množství {qty} {unit}, jednotková cena {rate}",
+ "erp_revs.cost.no_estimate": "Projekt zatím nemá v ERP žádný rozpočet.",
+ "erp_revs.cost.no_price": "bez ceny",
+ "erp_revs.cost.no_route": "Tento ERP neuvádí, jak revize ovlivní rozpočet.",
+ "erp_revs.cost.none": "Tato revize nemění žádnou položku rozpočtu.",
+ "erp_revs.cost.not_here": "Prvky této položky nejsou v tomto modelu.",
+ "erp_revs.cost.show_tip": "Vybere prvky položky a zobrazí je v pohledu.",
+ "erp_revs.cost.title": "Rozpočet v ERP",
+ "erp_revs.cost.total": "Rozpočet {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Položky bez ceny v ERP: {n}.",
+ "erp_revs.cost.variant": "Revize {n}: {after} ({delta} oproti této)"
 }

@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "সমাধান প্রয়োগ করুন",
  "clash_list.err.tol": "সহনশীলতা: দৈর্ঘ্য লিখুন (0 বা বেশি), যেমন 50 বা 2 in",
  "clash_list.sleeve_no_host": "স্লিভের জন্য জোড়ায় একটি দেয়াল বা স্ল্যাব লাগবে",
- "clash_list.err.gap": "ফাঁক: দৈর্ঘ্য লিখুন (0 বা বেশি), যেমন 50 বা 2 in"
+ "clash_list.err.gap": "ফাঁক: দৈর্ঘ্য লিখুন (0 বা বেশি), যেমন 50 বা 2 in",
+ "clash_list.fix_all": "এরকম সব ঠিক করুন",
+ "clash_list.fix_all_apply": "{n}টি ঠিক করুন",
+ "clash_list.fix_all_done": "এক ধাপে {found}টির মধ্যে {fixed}টি ক্রসিং ঠিক করা হয়েছে",
+ "clash_list.fix_all_hint": "একই ধরনের উপাদান ভেদ করা একই সিস্টেমের প্রতিটি ক্রসিংয়ে বাছাই করা সমাধান; আগে সংখ্যা দেখতে পাবেন, আর একবার আনডুতে সব ফিরে আসে",
+ "clash_list.fix_all_none": "এই গ্রুপে ঠিক করার কিছু নেই",
+ "clash_list.fix_all_preview": "{found}টির মধ্যে {fixable}টি ক্রসিং ঠিক করা যায়, {skipped}টি থেকে যাবে"
 }

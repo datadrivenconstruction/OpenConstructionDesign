@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run.desc": "Az épületből felépíti a számítási modellt, a tömeget a rúdelemek sűrűségéből, a födémekből és az állandó terhek tehereseteiből veszi, meghatározza az első sajátrezgésalakokat, és tárolja a számítást. A rezgésalakok ezután a Tervezési értékek ablakban és 3D-ben jelennek meg.",
+ "modal.err.no_mass": "A szerkezetnek nincs tömege: adjon sűrűséget a rúdelemek anyagainak.",
+ "cmd.str.modal_run": "Modálanalízis futtatása",
+ "modal.done": "Modálanalízis: {n} rezgésalak, első periódus: {t} s. Jogosult mérnök ellenőrizze.",
+ "modal.err.no_members": "Nincs mit elemezni: az épületben nincs teherhordó pillér, gerenda vagy merevítő rúd.",
+ "modal.err.no_section": "Egy teherhordó elemnek nincs keresztmetszete vagy anyaga: adjon neki mindkettővel rendelkező típust.",
+ "modal.err.other": "A modálanalízis nem futtatható: {why}",
+ "modal.err.unstable": "A szerkezet szabadon elmozdulhat: nincsenek támaszai, vagy mechanizmust alkot. Adjon alapokat a pillérek alá, vagy kapcsolja össze az elemeket."
+}

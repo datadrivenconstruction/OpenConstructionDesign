@@ -279,7 +279,7 @@ pub fn export(dir: &Path, stem: &str, beauty_png: Option<&[u8]>, p: &Passes) -> 
     let mut paths = vec![];
     for (role, bytes) in files {
         let path = dir.join(format!("{stem}_{role}.png"));
-        std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+        ddc_io::fsutil::replace_durably_bytes(&path, &bytes).map_err(|e| format!("{}: {e}", path.display()))?;
         paths.push(path);
     }
     Ok(paths)

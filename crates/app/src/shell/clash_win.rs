@@ -3,6 +3,8 @@
 //! "Clashes" window: sets A and B (categories, level, selection), tolerance, hard or clearance;
 //! a threaded check with progress; a table of pairs grouped with statuses and comments (stored
 //! in the project); "Show" — plan and 3D with isolation and highlight; quick fixes; report.
+use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
 use crate::units::{self, Units};
 use ddc_ui::widgets::{self, Button, Cell, Column, MenuTone, RowState, Table, TextField};
@@ -30,7 +32,7 @@ pub(crate) const MARK: u32 = 1_000_000;
 type Pair = (ElKey, ElKey);
 
 /// Text key of the name of one element of a kind.
-fn el_key(kind: &str) -> String {
+pub(crate) fn el_key(kind: &str) -> String {
     match kind {
         "footing" => "elem.iso_footing.one".to_string(),
         "brace" | "strip_footing" | "raft" | "stair" | "railing" | "roof" | "ceiling" | "comp" => format!("elem.{kind}.one"),
@@ -41,6 +43,7 @@ fn el_key(kind: &str) -> String {
 pub fn register(a: &mut EditorApp) {
     a.register_command("data.clash", open);
     a.register_command("data.clash_report", report_cmd);
+    a.register_command("data.coordination", |a| a.links.coord.open = true);
 }
 
 fn open(a: &mut EditorApp) {
@@ -81,6 +84,8 @@ impl SideUi {
 
 /// Stages of a check: the worker's copy of the project, the bodies, the pairs.
 const STAGES: &[&str] = &["save.stage.snapshot", "job.stage.meshes", "clash.running"];
+/// The path check: snapshot, parts, their places, what stands around them, the ways.
+const MOTION_STAGES: &[&str] = &["save.stage.snapshot", "job.stage.plan", "job.stage.meshes", "job.stage.kernel", "clash.running"];
 
 struct Job {
     /// The hits; the bodies are built on the worker's own copy of the project.
@@ -88,6 +93,13 @@ struct Job {
     /// Model revision at start: a result for a different model is not merged.
     rev: u64,
     test: String,
+}
+
+struct MotionJob {
+    job: crate::jobs::Job<Vec<ddc_model::SwingFound>>,
+    rev: u64,
+    /// The state of the project the worker's copy was taken at.
+    mark: ddc_model::ContentMark,
 }
 
 pub struct ClashWin {
@@ -99,6 +111,8 @@ pub struct ClashWin {
     pub clearance: bool,
     /// Pairs of the displayed check (`test`).
     pub items: Vec<ClashItem>,
+    /// Moving parts the shown check says nothing about beyond the drawn position.
+    pub unchecked: Vec<ddc_model::Unchecked>,
     /// Key of the displayed check; `None` means the last one run among the saved ones.
     pub test: Option<String>,
     levels: Vec<(i64, String)>,
@@ -120,6 +134,9 @@ pub struct ClashWin {
     /// Chosen quick fix: 0 up, 1 down, 2 sleeve.
     fix: usize,
     job: Option<Job>,
+    motion: Option<MotionJob>,
+    /// Checked moving parts that are in something's way.
+    pub blocked: Vec<ddc_model::SwingBlocked>,
     pub msg: String,
     /// 3D markers, scene rebuild and camera framing.
     pub marks: Vec<SceneMesh>,
@@ -141,6 +158,9 @@ impl Default for ClashWin {
             tol: "0".into(),
             clearance: false,
             items: vec![],
+            unchecked: vec![],
+            motion: None,
+            blocked: vec![],
             test: None,
             levels: vec![],
             rev: None,
@@ -171,12 +191,18 @@ impl Default for ClashWin {
 impl ClashWin {
     /// The running check for the status bar; its window draws the details.
     pub fn task_view(&self) -> Option<crate::jobs::JobView> {
-        Some(self.job.as_ref()?.job.view(STAGES, None))
+        match &self.motion {
+            Some(j) => Some(j.job.view(MOTION_STAGES, None)),
+            None => Some(self.job.as_ref()?.job.view(STAGES, None)),
+        }
     }
 
     /// Stops the running check; its result is dropped when it arrives.
     pub fn cancel_job(&mut self) {
         if let Some(j) = &self.job {
+            j.job.cancel();
+        }
+        if let Some(j) = &self.motion {
             j.job.cancel();
         }
     }
@@ -239,6 +265,8 @@ impl ClashWin {
 
 enum Act {
     Run,
+    /// Follow the moving parts over their travel.
+    RunMotion,
     Cancel,
     Select(Pair),
     Save(Pair, ClashStatus, String),
@@ -251,6 +279,9 @@ enum Act {
     FixAllCancel,
     Export(bool),
     ResetIso,
+    /// Select the parts whose movement the list does not cover.
+    SelectUnchecked,
+    SelectBlocked,
     /// Drop the status filter.
     ShowAll,
 }
@@ -431,6 +462,18 @@ impl EditorApp {
         format!("{} × {}", self.el_label(&p.0), self.el_label(&p.1))
     }
 
+    fn motion_title(&self, w: &ClashWin) -> String {
+        format!("{}: {}", self.t("clash.motion.label"), w.unchecked.len())
+    }
+
+    fn blocked_title(&self, w: &ClashWin) -> String {
+        format!("{}: {}", self.t("clash.motion.blocked"), w.blocked.len())
+    }
+
+    fn motion_reason(&self, u: &ddc_model::Unchecked) -> String {
+        self.t(if u.unbounded { "clash.motion.unbounded" } else { "clash.motion.not_run" })
+    }
+
     fn selection_keys(&self) -> Vec<ElKey> {
         self.ed
             .selection
@@ -454,6 +497,8 @@ impl EditorApp {
                 .filter(|i| w.test.as_deref() == Some(i.test.as_str()))
                 .collect();
             let m = &self.ed.model;
+            w.unchecked = m.swing_unchecked().unwrap_or_default();
+            w.blocked = m.swing_blocked().unwrap_or_default();
             w.groups = w
                 .items
                 .iter()
@@ -528,7 +573,89 @@ impl EditorApp {
         w.msg.clear();
     }
 
+    fn motion_start(&mut self, w: &mut ClashWin) {
+        if w.job.is_some() || w.motion.is_some() {
+            return;
+        }
+        let mark = match self.ed.model.swing_mark() {
+            Ok(m) => m,
+            Err(e) => {
+                w.msg = e.to_string();
+                return;
+            }
+        };
+        let work = move |ed: &mut crate::editor::Editor, c: &Arc<crate::jobs::Progress>| {
+            let heard = c.clone();
+            let count: ddc_model::TickFn = Arc::new(move |_, done, total| {
+                heard.set_total(total);
+                heard.set(done);
+            });
+            let last = std::cell::Cell::new("");
+            let at = |stage: &'static str, done: usize, total: usize| {
+                if last.replace(stage) != stage {
+                    let (from, to) = match stage {
+                        "job.stage.plan" => (0.1, 0.25),
+                        "job.stage.meshes" => (0.25, 0.45),
+                        "job.stage.kernel" => (0.45, 0.6),
+                        _ => (0.6, 1.0),
+                    };
+                    c.phase(stage, from, to);
+                }
+                if total > 0 {
+                    c.set_total(total as u64);
+                    c.set(done as u64);
+                }
+                !c.is_cancelled()
+            };
+            let input = match ddc_model::with_ticks(count, || ed.model.swing_input_with(None, &at)) {
+                _ if c.is_cancelled() => return Err(crate::jobs::CANCELLED.to_string()),
+                r => r.map_err(|e| e.to_string())?,
+            };
+            let found = input.run(&|done, total| at("clash.running", done, total));
+            if c.is_cancelled() {
+                return Err(crate::jobs::CANCELLED.to_string());
+            }
+            Ok(found)
+        };
+        match crate::export_job::copy_job(self, "clash.title", MOTION_STAGES, work) {
+            Ok(job) => {
+                w.motion = Some(MotionJob { job, rev: self.ed.revision, mark });
+                w.msg.clear();
+            }
+            Err(e) => w.msg = e,
+        }
+    }
+
+    fn motion_poll(&mut self, w: &mut ClashWin, ctx: &egui::Context) {
+        use crate::jobs::Poll;
+        let Some(j) = &mut w.motion else { return };
+        match j.job.poll() {
+            Poll::Done(found) => {
+                let Some(j) = w.motion.take() else { return };
+                if j.rev != self.ed.revision {
+                    w.msg = self.t("clash.stale");
+                    return;
+                }
+                if let Err(e) = self.ed.model.swing_record(&found) {
+                    w.msg = e.to_string();
+                    return;
+                }
+                self.ed.model.swing_checked(j.mark, &found);
+                w.test = Some(ddc_model::SWING_TEST.to_string());
+                w.sel = None;
+                w.rev = None;
+            }
+            Poll::Running => ctx.request_repaint(),
+            Poll::Cancelled => w.motion = None,
+            Poll::Failed(e) => {
+                w.motion = None;
+                w.msg = e;
+            }
+        }
+    }
+
     fn clash_poll(&mut self, w: &mut ClashWin, ctx: &egui::Context) {
+        self.motion_poll(w, ctx);
         use crate::jobs::Poll;
         let Some(j) = &mut w.job else { return };
         match j.job.poll() {
@@ -550,7 +677,7 @@ impl EditorApp {
                             .replace("{new}", &m.new.to_string())
                             .replace("{still}", &m.still.to_string())
                             .replace("{resolved}", &m.resolved.to_string());
-                        if hits.is_empty() {
+                        if hits.is_empty() && self.ed.model.swing_unchecked().is_ok_and(|u| u.is_empty()) && self.ed.model.swing_blocked().is_ok_and(|b| b.is_empty()) {
                             w.msg = format!("{} {}", self.t("clash.none_found"), w.msg);
                         }
                         w.rev = None;
@@ -830,7 +957,7 @@ impl EditorApp {
         let d = lu.decimals;
         let decs = vec![None, None, None, None, Some(vd), Some(d), Some(d), Some(d), None];
         let el = |k: &ElKey| format!("{} #{}", tr(&el_key(&k.0)), k.1);
-        let rows = w
+        let mut rows: Vec<_> = w
             .items
             .iter()
             .filter(|i| w.filter.is_none_or(|f| f == i.status))
@@ -858,6 +985,30 @@ impl EditorApp {
                 ]
             })
             .collect();
+        // the parts left out are part of the result, whatever the status filter says
+        for x in &w.unchecked {
+            let mut row = vec![
+                C::Text(tr("clash.motion.label")),
+                C::Text(tr("clash.motion.label")),
+                C::Text(el(&("comp".to_string(), x.comp))),
+            ];
+            row.extend((0..5).map(|_| C::Text(String::new())));
+            row.push(C::Text(tr(if x.unbounded { "clash.motion.unbounded" } else { "clash.motion.not_run" })));
+            rows.push(row);
+        }
+        // the path check's own list already holds them
+        if w.test.as_deref() != Some(ddc_model::SWING_TEST) {
+            for b in &w.blocked {
+                let mut row = vec![
+                    C::Text(tr("clash.motion.blocked")),
+                    C::Text(tr("clash.motion.blocked")),
+                    C::Text(el(&("comp".to_string(), b.comp))),
+                ];
+                row.extend((0..5).map(|_| C::Text(String::new())));
+                row.push(C::Text(b.note.clone()));
+                rows.push(row);
+            }
+        }
         Report { head, decs, rows, total: w.items.len() }
     }
 
@@ -874,7 +1025,16 @@ impl EditorApp {
         let loc = Loc::of(crate::ui_is_ru());
         let r = self.clash_report(w, units::active_units(), loc);
         w.msg = match clash_write(&r, &path, html, loc) {
-            Ok(()) => export_msg(loc, r.rows.len(), r.total, w.filter, &path.display().to_string()),
+            Ok(()) => {
+                let extra = if w.test.as_deref() == Some(ddc_model::SWING_TEST) { 0 } else { w.blocked.len() };
+                let pairs = r.rows.len() - w.unchecked.len() - extra;
+                let msg = export_msg(loc, pairs, r.total, w.filter, &path.display().to_string());
+                if w.unchecked.is_empty() {
+                    msg
+                } else {
+                    format!("{msg} · {}", self.motion_title(w))
+                }
+            }
             Err(e) => e,
         };
     }
@@ -887,6 +1047,7 @@ impl EditorApp {
         for a in acts {
             match a {
                 Act::Run => self.clash_start(&mut w),
+                Act::RunMotion => self.motion_start(&mut w),
                 Act::Cancel => {
                     w.cancel_job();
                 }
@@ -919,6 +1080,8 @@ impl EditorApp {
                 Act::FixAllCancel => w.bulk = None,
                 Act::Export(html) => self.clash_export(&mut w, html),
                 Act::ResetIso => self.clash_reset_view(&mut w),
+                Act::SelectUnchecked => self.ed.selection = w.unchecked.iter().map(|u| Sel::Comp(u.comp)).collect(),
+                Act::SelectBlocked => self.ed.selection = w.blocked.iter().map(|b| Sel::Comp(b.comp)).collect(),
                 Act::ShowAll => w.filter = None,
             }
         }
@@ -926,6 +1089,7 @@ impl EditorApp {
             // a closed window is not polled: abort the run instead of merging its result later
             w.cancel_job();
             w.job = None;
+            w.motion = None;
             self.clash_reset_view(&mut w);
         }
         self.clash = w;
@@ -942,9 +1106,13 @@ impl EditorApp {
         let weak = self.sh.theme.c("text.secondary");
         let t = |k: &str| self.t(k);
         let has_items = !w.items.is_empty();
+        // Esc stops a running check first; the next one closes the window
+        if (w.job.is_some() || w.motion.is_some()) && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+            acts.push(Act::Cancel);
+        }
         kit::Dialog::new("clash", t("clash.title"), kit::DialogSize::Wide)
             .open(&mut open)
-            .esc_closes(w.job.is_none())
+            .esc_closes(w.job.is_none() && w.motion.is_none())
             .show(ctx, |ui| {
                 ui.columns(2, |cols| {
                     for (i, ui) in cols.iter_mut().enumerate() {
@@ -969,7 +1137,7 @@ impl EditorApp {
                         egui::Grid::new(("clash-cats", i))
                             .num_columns(ncol)
                             .min_col_width(colw)
-                            .show(ui, |ui| {
+                            .show_sided(ui, ("clash-cats", i), |ui| {
                                 let all = s.cats.iter().all(|c| *c);
                                 let any = s.cats.iter().any(|c| *c);
                                 let mut v = all;
@@ -1054,16 +1222,17 @@ impl EditorApp {
                             t("clash.rerun")
                         };
                         // the tolerance field keeps Enter: a long run starts on a click
+                        let busy = w.motion.is_some();
                         let r = ui
-                            .add_enabled_ui(tol_err.is_none(), |ui| {
+                            .add_enabled_ui(tol_err.is_none() && !busy, |ui| {
                                 Button::primary(&label).show(ui, th)
                             })
                             .inner;
                         if r.clicked() {
                             acts.push(Act::Run);
                         }
-                        if let Some(k) = tol_err {
-                            r.on_disabled_hover_text(t(k));
+                        if let Some(k) = tol_err.or(busy.then_some("clash.motion.busy")) {
+                            r.why_hover(t(k));
                         }
                     }
                 });
@@ -1094,7 +1263,7 @@ impl EditorApp {
                         w.filter = idx.checked_sub(1).map(|p| ClashStatus::ALL[p]);
                     }
                     if !has_items {
-                        pick.on_disabled_hover_text(&need);
+                        pick.why_hover(&need);
                     }
                     let more = t("clash_list.export");
                     let ctx = ui.ctx().clone();
@@ -1106,7 +1275,7 @@ impl EditorApp {
                         })
                         .inner;
                     if !has_items {
-                        menu_btn.clone().on_disabled_hover_text(&need);
+                        menu_btn.clone().why_hover(&need);
                     }
                     egui::Popup::menu(&menu_btn).show(|ui| {
                         if widgets::menu_item(
@@ -1140,6 +1309,39 @@ impl EditorApp {
                 });
                 if !w.msg.is_empty() {
                     ui.label(RichText::new(&w.msg).color(weak));
+                }
+                if let Some(j) = &w.motion {
+                    let (done, of) = j.job.ctl.counts();
+                    let time = crate::jobs::clock(j.job.view(MOTION_STAGES, None).elapsed);
+                    let mut text = t(j.job.stage());
+                    if of > 0 {
+                        text.push_str(&format!(" {done}/{of}"));
+                    }
+                    text.push_str(&format!(" · {time}"));
+                    if kit::progress_row(ui, j.job.fraction(), &text, t("clash.cancel")) {
+                        acts.push(Act::Cancel);
+                    }
+                } else if !w.unchecked.is_empty() && w.job.is_none() {
+                    // the path check cannot follow a part whose formulas give no bound
+                    let any = w.unchecked.iter().any(|u| !u.unbounded);
+                    let r = ui.add_enabled_ui(any, |ui| Button::quiet(&t("clash.motion.run")).show(ui, th)).inner;
+                    if r.why_hover(t("clash.motion.unbounded")).clicked() {
+                        acts.push(Act::RunMotion);
+                    }
+                }
+                if !w.blocked.is_empty() && Button::quiet(&self.blocked_title(w)).show(ui, th).clicked() {
+                    acts.push(Act::SelectBlocked);
+                }
+                if !w.unchecked.is_empty() {
+                    if Button::quiet(&self.motion_title(w)).show(ui, th).clicked() {
+                        acts.push(Act::SelectUnchecked);
+                    }
+                    egui::ScrollArea::vertical().id_salt("clash_motion").max_height(th.d().row * 3.0).show(ui, |ui| {
+                        for u in &w.unchecked {
+                            let part = self.el_label(&("comp".to_string(), u.comp));
+                            ui.label(RichText::new(format!("{part}: {}", self.motion_reason(u))).color(weak));
+                        }
+                    });
                 }
                 self.clash_table(ui, w, &mut acts);
                 self.clash_detail(ui, w, &mut acts);
@@ -1190,6 +1392,13 @@ impl EditorApp {
                 match empty_kind(w.items.len(), groups.len(), w.test.is_some()) {
                     None => {}
                     Some(Empty::Never) => kit::empty_note(ui, self.t("clash.empty"), None),
+                    // never "no clashes" while a moving part is in the way or was left out
+                    Some(Empty::NoClashes) if !w.blocked.is_empty() => {
+                        kit::empty_note(ui, self.blocked_title(w), None)
+                    }
+                    Some(Empty::NoClashes) if !w.unchecked.is_empty() => {
+                        kit::empty_note(ui, self.motion_title(w), None)
+                    }
                     Some(Empty::NoClashes) => kit::empty_note(
                         ui,
                         self.t("clash.none_found"),
@@ -1340,8 +1549,7 @@ impl EditorApp {
                     .error(gap_err.is_some())
                     .error_text(&err_text)
                     .show(ui, th);
-                let r = ui
-                    .add_enabled_ui(gap_err.is_none() && block.is_none(), |ui| {
+                let r = crate::off_why::gate(ui, gap_err.is_none() && block.is_none(), "errors", |ui| {
                         Button::secondary(&self.t("clash_list.apply_fix")).show(ui, th)
                     })
                     .inner;
@@ -1354,7 +1562,7 @@ impl EditorApp {
                     acts.push(Act::Fix(p.clone(), kind));
                 }
                 if let Some(k) = gap_err.or(block) {
-                    r.on_disabled_hover_text(self.t(k));
+                    r.why_hover(self.t(k));
                 }
             });
             let kind = match w.fix {
@@ -1377,7 +1585,7 @@ impl EditorApp {
                     })
                     .inner;
                 let r = if let Some(k) = gap_err.or(block) {
-                    r.on_disabled_hover_text(self.t(k))
+                    r.why_hover(self.t(k))
                 } else {
                     r.on_hover_text(self.t("clash_list.fix_all_hint"))
                 };
@@ -1536,6 +1744,38 @@ pub fn clash_html(
     s
 }
 
+/// `motion-demo` of the ui shots: a door and a sliding panel with a post in the door's way, the
+/// window open and the path check started.
+pub(crate) fn motion_demo(app: &mut EditorApp) -> Result<(), String> {
+    use ddc_model::{CompHost, CompSpec, LayerSpec, WallSpec};
+    const DOOR: &str = "ddcf 4\nfamily Swing door\ncategory door\nhost wall\nextrude Leaf rect(0, 0, 900mm, 40mm) z(10mm, 2100mm)\nextrude Cut void rect(0, -200mm, 900mm, 200mm) z(0, 2100mm)\njoint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)\ntype \"Standard\"\n";
+    const PANEL: &str = "ddcf 4\nfamily Panel\nextrude Panel rect(0, 0, 900mm, 40mm) z(0, 2000mm)\njoint Pull slide moves(Panel) dir(x) range(0, 700mm)\ntype \"Standard\"\n";
+    const POST: &str = "family Post\nextrude Post circle(0, 0, 40mm) z(0, 2000mm)\ntype \"Standard\"\n";
+    let e = |x: ddc_model::Error| x.to_string();
+    let level = app.ed.level;
+    let m = &mut app.ed.model;
+    let wt = m.add_wall_type("W200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).map_err(e)?;
+    let wall = m
+        .add_wall(&WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+        .map_err(e)?;
+    let mut types = vec![];
+    for def in [DOOR, PANEL, POST] {
+        let f = m.load_family(def).map_err(e)?;
+        types.push(m.comp_types(f).map_err(e)?[0].0);
+    }
+    let mut door = CompSpec::at(level, types[0], 1.0, 0.1);
+    door.host = CompHost::Wall(wall);
+    m.add_component(&door).map_err(e)?;
+    m.add_component(&CompSpec::at(level, types[1], 3.0, 1.0)).map_err(e)?;
+    m.add_component(&CompSpec::at(level, types[2], 1.4, 0.8)).map_err(e)?;
+    app.ed.revision += 1;
+    let mut w = std::mem::take(&mut app.clash);
+    w.open = true;
+    app.motion_start(&mut w);
+    app.clash = w;
+    Ok(())
+}
+
 /// Snapshots: scene with a pipe, a wall and a floor, check run, first pair selected.
 pub fn demo(app: &mut EditorApp) -> Result<(), String> {
     use ddc_model::{
@@ -1662,6 +1902,83 @@ mod tests {
     }
 
     #[test]
+    fn motion_left_out_is_said_in_the_window_and_the_report_with_no_clash() {
+        let mut a = app();
+        let level = a.ed.model.add_level("M0", 0.0).unwrap();
+        let fam = a.ed.model.load_family(MOVING).unwrap();
+        let ty = a.ed.model.comp_types(fam).unwrap()[0].0;
+        let id = a.ed.model.add_component(&ddc_model::CompSpec::at(level, ty, 50.0, 50.0)).unwrap();
+        let mut w = ClashWin { open: true, test: Some("t".into()), ..ClashWin::default() };
+        a.clash_reload(&mut w);
+        assert_eq!(w.unchecked, [ddc_model::Unchecked { comp: id, unbounded: false }]);
+        let title = format!("{}: 1", a.t("clash.motion.label"));
+        let shot = drive(&a, &mut w, Some(&title));
+        assert!(shot.texts.iter().any(|t| *t == title), "{:?}", shot.texts);
+        assert!(shot.texts.iter().any(|t| t.ends_with(&a.t("clash.motion.not_run"))), "{:?}", shot.texts);
+        assert!(!shot.texts.iter().any(|t| *t == a.t("clash.none_found")), "{:?}", shot.texts);
+        assert!(shot.acts.iter().any(|x| matches!(x, Act::SelectUnchecked)));
+        let report = a.clash_report(&w, units::active_units(), Loc::of(false));
+        assert_eq!((report.rows.len(), report.total), (1, 0));
+    }
+
+    /// A moving part placed, its path check started and held on the worker.
+    fn held_motion_run() -> (EditorApp, ClashWin, Arc<std::sync::atomic::AtomicBool>) {
+        let mut a = app();
+        let level = a.ed.model.add_level("M0", 0.0).unwrap();
+        let fam = a.ed.model.load_family(MOVING).unwrap();
+        let ty = a.ed.model.comp_types(fam).unwrap()[0].0;
+        a.ed.model.add_component(&ddc_model::CompSpec::at(level, ty, 50.0, 50.0)).unwrap();
+        let mut w = ClashWin { open: true, ..ClashWin::default() };
+        let go = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+        a.motion_start(&mut w);
+        assert!(w.motion.is_some(), "{}", w.msg);
+        (a, w, go)
+    }
+
+    #[test]
+    fn closing_the_window_ends_the_path_check() {
+        let (mut a, mut w, _go) = held_motion_run();
+        let ctl = w.motion.as_ref().unwrap().job.ctl.clone();
+        w.open = false;
+        a.clash = w;
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let _ = ctx.run(Default::default(), |c| a.clash_window(c));
+        assert!(a.clash.motion.is_none() && a.clash.task_view().is_none());
+        assert!(ctl.is_cancelled());
+    }
+
+    #[test]
+    fn esc_stops_the_path_check_and_keeps_the_window() {
+        let (a, mut w, _go) = held_motion_run();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+        let esc = egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let (acts, _) = pass(&a, &ctx, &mut th, &mut w, vec![esc]);
+        assert!(acts.iter().any(|x| matches!(x, Act::Cancel)));
+        assert!(w.open);
+        // the other check cannot be started beside it
+        let label = a.t("clash.run");
+        let shot = drive(&a, &mut w, Some(&label));
+        assert!(!shot.acts.iter().any(|x| matches!(x, Act::Run)));
+    }
+
+    const MOVING: &str = "ddcf 4
+family Flap
+extrude Leaf rect(0, 0, 900mm, 40mm) z(10mm, 2100mm)
+joint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)
+type \"Standard\"
+";
+
+    #[test]
     fn quick_fix_is_one_undo_step_and_status_survives_rerun() {
         let mut a = app();
         demo(&mut a).unwrap();
@@ -1674,7 +1991,8 @@ mod tests {
             .expect("pipe x wall pair in the demo scene");
         let run = it.a.1;
         let before = a.ed.model.mep_run(run).unwrap().points;
-        a.clash_fix(&mut w, &pair_of(&it), Fix::Up);
+        // down: over the wall the jog would run into the floor above
+        a.clash_fix(&mut w, &pair_of(&it), Fix::Down);
         assert_ne!(a.ed.model.mep_run(run).unwrap().points, before, "{}", w.msg);
         a.ed.undo();
         assert_eq!(a.ed.model.mep_run(run).unwrap().points, before);
@@ -1971,7 +2289,8 @@ mod tests {
         let mut acts = vec![];
         let out = ctx.run(raw, |c| {
             let _ = th.apply(c);
-            acts = a.clash_ui(c, w);
+            // egui may run the frame twice: the second pass has no click
+            acts.extend(a.clash_ui(c, w));
         });
         (acts, out)
     }

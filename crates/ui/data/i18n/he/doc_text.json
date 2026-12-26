@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "עריכת הגיליונות",
  "api.cmd.write_documents": "טקסטים של מסמכי הפרויקט",
  "ai.tool.edit_sheets": "עריכת הגיליונות",
- "ai.tool.write_documents": "טקסטים של מסמכי הפרויקט"
+ "ai.tool.write_documents": "טקסטים של מסמכי הפרויקט",
+ "doctext.col.paper": "גודל נייר",
+ "doctext.pack": "חבילת תבניות",
+ "doctext.pack.apply": "החל",
+ "doctext.pack.done": "חבילת התבניות הוחלה: {name}",
+ "doctext.pack.failed": "חבילת התבניות לא הוחלה: {error}",
+ "doctext.pack.hint": "קובע כותרות מסמכים וטקסטי פרקים לפי המדינה; הטקסטים שלך נשארים",
+ "doctext.pack.none": "בחר חבילת תבניות",
+ "doctext.sec.register": "שרטוטים"
 }

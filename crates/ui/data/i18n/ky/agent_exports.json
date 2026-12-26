@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "Дисктеги файл алмаштырылат, өзүңүздүн сакталбаган өзгөртүүлөрүңүз менен кошо.",
+ "ai.save_project.offer": "{file} долбоору сакталсынбы?",
+ "ai.save_project.save": "Долбоорду сактоо",
+ "ai.save_project.sent": "Сактоо башталды",
  "ai.tool.export_pdf": "Барактарды PDFке экспорттоо",
  "ai.tool.export_xlsx": "XLSX файлын экспорттоо",
- "ai.tool.save_project": "Долбоорду сактоо сунушталууда",
- "ai.save_project.offer": "{file} долбоору сакталсынбы?",
- "ai.save_project.note": "Дисктеги файл алмаштырылат, өзүңүздүн сакталбаган өзгөртүүлөрүңүз менен кошо.",
- "ai.save_project.save": "Долбоорду сактоо",
- "ai.save_project.sent": "Сактоо башталды"
+ "ai.tool.save_project": "Долбоорду сактоо сунушталууда"
 }

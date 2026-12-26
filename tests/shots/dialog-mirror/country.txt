@@ -1,0 +1,7 @@
+size 1280x800
+office-demo
+fit
+country de
+country-values
+frames 8
+shot mirror_country.png

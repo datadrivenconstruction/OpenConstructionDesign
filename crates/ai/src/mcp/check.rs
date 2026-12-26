@@ -213,7 +213,8 @@ pub fn run(port: u16, token: Option<&Secret>, wait: Duration) -> Report {
         r.step("listening", false, t, format!("nothing answers on 127.0.0.1:{port} ({e})"));
         let next = format!(
             "Open the editor window and turn on MCP server in the AI settings; it listens on port {port}. \
-             If it is already on, the settings show why the server could not start (a port another program holds: choose another port there)."
+             If it is already on, the settings show why the server could not start (a port another program holds: choose another port there). \
+             To work without the window, give the client the command `ddc mcp stdio --compact --out house.ddc`."
         );
         return r.end(Verdict::NotRunning, next, 0, 0);
     }

@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "اہل انجینئر سے جانچ کروائیں",
+ "combo.report.label": "بوجھ کا مجموعہ",
+ "combo.report.rule": "اصول {rule}",
+ "combo.state.accidental": "حادثاتی",
+ "combo.state.seismic": "زلزلے والا",
+ "combo.state.sls_char": "سروس ایبلٹی، خصوصی",
+ "combo.state.sls_freq": "سروس ایبلٹی، بار بار",
+ "combo.state.sls_qp": "سروس ایبلٹی، نیم مستقل",
+ "combo.state.uls": "انتہائی حدی حالت"
+}

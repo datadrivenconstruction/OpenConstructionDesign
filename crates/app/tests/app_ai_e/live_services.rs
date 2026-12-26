@@ -60,6 +60,7 @@ impl Live {
             max_output_tokens: 8192,
             price_in_per_mtok: Some(2.0),
             price_out_per_mtok: Some(10.0),
+            price_date: None,
             executor: None,
             reach: None,
             effort: Default::default(),

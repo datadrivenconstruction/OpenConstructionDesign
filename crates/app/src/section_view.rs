@@ -876,7 +876,7 @@ impl SectionView {
                 for l in own {
                     let w = match l.kind {
                         CutEdge::Outer => w,
-                        CutEdge::Joint => w.min(lw[1]),
+                        CutEdge::Joint | CutEdge::Ground => w.min(lw[1]),
                         CutEdge::Layer => w.min(lw[2]),
                     };
                     let pts = l.pts.iter().map(|&q| to_s(q)).collect();

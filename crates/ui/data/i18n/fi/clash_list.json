@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Käytä korjausta",
  "clash_list.err.tol": "Toleranssi: anna pituus (0 tai enemmän), esim. 50 tai 2 in",
  "clash_list.sleeve_no_host": "Holkki tarvitsee seinän tai laatan pariksi",
- "clash_list.err.gap": "Väli: anna pituus (0 tai enemmän), esim. 50 tai 2 in"
+ "clash_list.err.gap": "Väli: anna pituus (0 tai enemmän), esim. 50 tai 2 in",
+ "clash_list.fix_all": "Korjaa kaikki samanlaiset",
+ "clash_list.fix_all_apply": "Korjaa {n}",
+ "clash_list.fix_all_done": "Korjattiin {fixed}/{found} risteämää yhdellä kertaa",
+ "clash_list.fix_all_hint": "Valittu korjaus jokaiselle saman järjestelmän risteämälle saman elementtityypin läpi; näet määrän ensin, ja yksi kumoaminen palauttaa kaiken",
+ "clash_list.fix_all_none": "Tässä ryhmässä ei ole korjattavaa",
+ "clash_list.fix_all_preview": "{fixable}/{found} risteämää voidaan korjata, {skipped} jää"
 }

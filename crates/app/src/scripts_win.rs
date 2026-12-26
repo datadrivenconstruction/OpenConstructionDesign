@@ -8,6 +8,7 @@
 //! scratch copy (what it would create, change and delete), "Run" applies it as one undo step
 //! with the script named as the author in the change journal.
 
+use crate::off_why::Why as _;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
@@ -300,7 +301,7 @@ fn body(
         let r = ui.add_enabled_ui(why.is_none(), |ui| {
             secondary_button(ui, c.t("view_cmds.scripts.preview"))
         });
-        if r.inner.clicked() {
+        if r.inner.why_hover(why.as_deref().unwrap_or_default()).clicked() {
             acts.push(Act::Preview);
         }
         if secondary_button(ui, c.t("view_cmds.scripts.add")).clicked() {
@@ -326,7 +327,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     let (mut open, mut close, mut acts) = (true, false, vec![]);
     {
         let c = &a.sh.cat;
-        Dialog::new("view_cmds.scripts", c.t("cmd.mgr.scripts"), DialogSize::Tool)
+        Dialog::new("view_cmds.scripts", c.t("cmd.mgr.scripts"), DialogSize::Tool).left_to_right("code")
             .open(&mut open)
             .show(ctx, |ui| body(ui, c, &st, &scripts, &mut acts, &mut close));
     }

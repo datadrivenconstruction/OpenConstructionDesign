@@ -327,3 +327,33 @@ fn selected_annotations_of_another_level_are_read_once_per_change() {
     s.sync(&ed);
     assert_eq!(s.ids, vec![a]);
 }
+
+#[test]
+fn a_dragged_room_label_lands_where_its_frame_was_and_stays_in_one_undo_step() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    room(&mut ed);
+    // placed by a click near a corner; the label is drawn at the middle of the room
+    let spec = ddc_model::RoomSpec { level: ed.level, name: "Hall".into(), number: "1".into(), point: (0.5, 0.5), height: 2.7 };
+    let id = ed.model.add_room(&spec).unwrap();
+    ed.reload().unwrap();
+    let (centre, d, steps) = (v2(3.0, 2.0), v2(1.0, 0.0), ed.undo_len());
+    let tags = |ed: &Editor| ed.model.tags(ed.level).unwrap();
+    let mut s = TagSel { drag: Some(TagDrag::Label(id, v2(2.8, 2.1), v2(2.8, 2.1), centre)), ..Default::default() };
+    s.moved(v2(2.8, 2.1) + d);
+    assert_eq!(s.release(&mut ed), Ok(true));
+    let t = tags(&ed).remove(0);
+    assert!((at(&t) - (centre + d)).len() < 1e-9, "{:?}", t.head);
+    assert!(t.hand, "a rebuilt drawing set must not move it");
+    assert_eq!(ed.undo_len(), steps + 1);
+    ed.undo();
+    assert!(tags(&ed).is_empty(), "one undo gives the automatic label back");
+    ed.redo();
+    let t = tags(&ed).remove(0);
+    assert!((at(&t) - (centre + d)).len() < 1e-9, "{:?}", t.head);
+    // the second drag of the same label moves the tag from where it is
+    let from = at(&t);
+    assert!(s.press(&mut ed, from, 0.1, false));
+    s.moved(from + v2(-0.5, 0.75));
+    assert_eq!(s.release(&mut ed), Ok(true));
+    assert!((at(&tags(&ed)[0]) - (from + v2(-0.5, 0.75))).len() < 1e-9);
+}

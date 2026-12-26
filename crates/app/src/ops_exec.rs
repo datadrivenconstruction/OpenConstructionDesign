@@ -12,6 +12,7 @@ use ddc_model::{Model, OptionApplyError, Receipt};
 use ddc_ops::{Envelope, Ref};
 use serde_json::{json, Value as J};
 
+use crate::ai::session::odd_sizes;
 use crate::ai::session::{
     join_runner, DryRun, EnvelopeRunner, ProposalState, Proposals, Rejection as McpRejection,
 };
@@ -62,9 +63,16 @@ pub fn receipt_json(r: &Receipt) -> J {
 impl EnvelopeRunner for ModelExec {
     /// `scratch` is already a throwaway copy: the envelope is applied to it directly.
     fn dry_run(&self, scratch: &mut Model, env: &Envelope) -> Result<DryRun, String> {
+        let before = odd_sizes(scratch);
         match scratch.apply_envelope(env) {
             Ok(r) => Ok(DryRun {
                 diff: receipt_json(&r),
+                findings: odd_sizes(scratch)
+                    .into_iter()
+                    .filter(|w| !before.contains(w))
+                    .take(5)
+                    .map(|w| json!({"severity": "warning", "message": w}))
+                    .collect(),
                 ..DryRun::default()
             }),
             Err(r) => Ok(DryRun {

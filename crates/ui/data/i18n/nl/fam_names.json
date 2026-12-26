@@ -170,5 +170,6 @@
  "fam.type.span": "overspanning",
  "fam.name.heat_generator": "Warmteopwekker",
  "fam.name.cooling_cassette": "Koelcassette",
- "fam.name.water_entry": "Waterinvoer"
+ "fam.name.water_entry": "Waterinvoer",
+ "fam.name.fire_water_entry": "Bluswaterinvoer"
 }

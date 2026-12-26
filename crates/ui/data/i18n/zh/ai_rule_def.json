@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "{0} 位于 {1} m 处，已达到或超过其所在层 {2}（{3} m）的顶部",
  "ai.check.off_level_below": "{0} 位于其所在层 {2} 下方 {1} m",
  "ai.check.shaft_cuts_nothing": "从 {0} 出发的竖井未切穿任何楼板、天花板或屋顶",
- "ai.check.stair_outside_shaft": "楼梯延伸到 {1} 之外 {0} m"
+ "ai.check.stair_outside_shaft": "楼梯延伸到 {1} 之外 {0} m",
+ "ai.check.motion_skipped": "运动未检查：{a}；碰撞检查仅涵盖绘制位置",
+ "ai.check.motion_unbounded": "运动未检查：{a}；其公式无法界定运动行程",
+ "ai.check.motion_blocked": "运动受阻: {a} × {b}",
+ "ai.check.room_above_storey": "房间高 {0} m，而层高为 {1} m",
+ "ai.check.stair_no_arrival": "楼梯到达处没有楼板：最近的楼板在 {0} m 外",
+ "ai.check.wall_in_opening": "有墙体终止在 {0} 内",
+ "ai.check.grid_clear": "轴线 {0} 不经过任何墙或柱",
+ "ai.check.grid_not_checked": "未检查轴线：项目包含导入的网格",
+ "ai.check.clash_touch": "接触：{a} 和 {b}（接触长度，无重叠）"
 }

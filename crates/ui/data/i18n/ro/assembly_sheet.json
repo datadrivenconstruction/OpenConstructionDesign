@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "Planșă de ansamblu a selecției",
+ "cmd.view.assembly_sheet.desc": "Creează o planșă pentru elementele selectate: plan, fațade, secțiune, cote de gabarit, listă de piese și cartuș, la cea mai mare scară care încape.",
+ "asm.col.part": "Piesă",
+ "asm.done": "Planșa de ansamblu {number} a fost creată.",
+ "asm.iso": "Vedere 3D",
+ "asm.mixed": "{n} elemente",
+ "asm.none": "Selectați mai întâi elementele.",
+ "asm.parts": "Listă de piese",
+ "asm.sheet": "Ansamblu: {what}"
+}

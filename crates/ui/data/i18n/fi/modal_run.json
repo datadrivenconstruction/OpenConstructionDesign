@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run.desc": "Muodostaa laskentamallin rakennuksesta, ottaa massan sauvojen tiheyksistä, laatoista ja pysyvien kuormien kuormitustapauksista, ratkaisee ensimmäiset ominaismuodot ja tallentaa laskennan. Ominaismuodot näkyvät sen jälkeen Suunnitteluarvot-ikkunassa ja 3D:ssä.",
+ "modal.err.no_mass": "Rakenteella ei ole massaa: anna sauvojen materiaaleille tiheys.",
+ "cmd.str.modal_run": "Suorita ominaisarvoanalyysi",
+ "modal.done": "Ominaisarvoanalyysi: {n} muotoa, ensimmäinen jakso {t} s. Pätevän insinöörin tarkistettava.",
+ "modal.err.no_members": "Ei analysoitavaa: rakennuksessa ei ole kantavaa pilaria, palkkia tai sidettä.",
+ "modal.err.no_section": "Kantavalta elementiltä puuttuu poikkileikkaus tai materiaali: anna sille tyyppi, jossa on molemmat.",
+ "modal.err.other": "Ominaisarvoanalyysiä ei voitu suorittaa: {why}",
+ "modal.err.unstable": "Rakenne pääsee liikkumaan vapaasti: sillä ei ole tukia tai se muodostaa mekanismin. Lisää perustukset pilarien alle tai liitä elementit toisiinsa."
+}

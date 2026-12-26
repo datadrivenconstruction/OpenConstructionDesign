@@ -74,5 +74,11 @@
  "clash.gone": "nije pronađeno u zadnjem pokretanju",
  "clash.err.tolerance": "Tolerancija: upišite broj mm, 0 ili više",
  "clash.err.gap": "Razmak: upišite broj mm, 0 ili više",
- "clash.stale": "Model se promijenio tijekom provjere: rezultat odbačen, pokrenite provjeru ponovo."
+ "clash.stale": "Model se promijenio tijekom provjere: rezultat odbačen, pokrenite provjeru ponovo.",
+ "clash.motion.label": "Gibanje nije provjereno",
+ "clash.motion.not_run": "provjera kolizija obuhvaća samo nacrtani položaj",
+ "clash.motion.unbounded": "formula ne ograničava put",
+ "clash.motion.run": "Provjeri gibanje",
+ "clash.motion.blocked": "Gibanje blokirano",
+ "clash.motion.busy": "Provjera gibanja je u tijeku"
 }

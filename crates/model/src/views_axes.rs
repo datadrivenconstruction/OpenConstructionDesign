@@ -4,7 +4,143 @@
 //! between the opening chain and the overall size, which moves out one tier. With three or more
 //! axes the first-to-last axis size stands outside the bays, the overall size outside that.
 
-use crate::views::{Side, ViewPrim};
+use std::borrow::Cow;
+
+use crate::views::{Side, ViewPrim, WallRow};
+use std::f64::consts::FRAC_PI_2;
+
+type P = (f64, f64);
+
+/// The angle to the nearest of the two plan directions, within an eighth of a turn, radians.
+fn apart(a: f64) -> f64 {
+    a - (a / FRAC_PI_2).round() * FRAC_PI_2
+}
+
+/// How far a building stands turned from the plan's own directions, radians within an eighth of
+/// a turn: the direction most of the length of `walls` (ends of the straight ones) runs in. Walls
+/// that stand upright win over a wing not clearly longer than they are.
+pub fn building_turn(walls: impl IntoIterator<Item = (P, P)>) -> f64 {
+    /// Walls this far apart in direction still run together, radians.
+    const NEAR: f64 = 0.0175;
+    // each direction once, in the order drawn, with the length that runs in it
+    let mut runs: Vec<(f64, f64)> = vec![];
+    let mut at = std::collections::HashMap::new();
+    for (a, b) in walls {
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let (t, l) = (apart(dy.atan2(dx)), dx.hypot(dy));
+        if l.is_nan() || l <= 1e-9 {
+            continue;
+        }
+        let k = *at.entry((t * 1e5).round() as i64).or_insert_with(|| {
+            runs.push((t, 0.0));
+            runs.len() - 1
+        });
+        runs[k].1 += l;
+    }
+    let share = |a: f64| -> f64 { runs.iter().filter(|r| apart(r.0 - a).abs() < NEAR).map(|r| r.1).sum() };
+    // equal shares: the first wall drawn
+    match runs.iter().rev().max_by(|a, b| share(a.0).total_cmp(&share(b.0))) {
+        Some(r) if r.0.abs() >= NEAR && share(r.0) > 1.5 * share(0.0) => r.0,
+        _ => 0.0,
+    }
+}
+
+/// `p` turned by `t` radians about the origin.
+pub fn turned(p: P, t: f64) -> P {
+    if t == 0.0 {
+        return p;
+    }
+    let (s, c) = t.sin_cos();
+    (p.0 * c - p.1 * s, p.0 * s + p.1 * c)
+}
+
+/// `p` turned by `-t`, exactly along x or y where it runs so within a millimetre.
+fn straightened(a: P, b: P, t: f64) -> (P, P) {
+    const FLAT: f64 = 1e-3;
+    let (mut a, mut b) = (turned(a, -t), turned(b, -t));
+    if t != 0.0 && (a.1 - b.1).abs() < FLAT {
+        a.1 = (a.1 + b.1) / 2.0;
+        b.1 = a.1;
+    } else if t != 0.0 && (a.0 - b.0).abs() < FLAT {
+        a.0 = (a.0 + b.0) / 2.0;
+        b.0 = a.0;
+    }
+    (a, b)
+}
+
+/// A plan's walls as they stand along the sides of the building, and its axes there.
+pub(crate) struct Square<'a> {
+    pub turn: f64,
+    /// Borrowed where the building stands straight.
+    pub walls: Cow<'a, [WallRow]>,
+    /// The extent of the cut walls along the building.
+    pub bbox: [f64; 4],
+}
+
+impl<'a> Square<'a> {
+    pub fn of(walls: &'a [WallRow], cuts: &[ViewPrim], bbox: [f64; 4]) -> Square<'a> {
+        let turn = building_turn(walls.iter().filter(|w| w.arc.is_none()).map(|w| (w.a, w.b)));
+        if turn == 0.0 {
+            return Square { turn, walls: Cow::Borrowed(walls), bbox };
+        }
+        let mut walls = walls.to_vec();
+        for w in walls.iter_mut() {
+            match &mut w.arc {
+                None => (w.a, w.b) = straightened(w.a, w.b, turn),
+                Some(x) => {
+                    let own = |v: ddc_geom::V2| {
+                        let q = turned((v.x, v.y), -turn);
+                        ddc_geom::v2(q.0, q.1)
+                    };
+                    (x.a, x.b, x.center, x.start) = (own(x.a), own(x.b), own(x.center), x.start - turn);
+                    (w.a, w.b) = (turned(w.a, -turn), turned(w.b, -turn));
+                }
+            }
+        }
+        let mut bb = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+        for p in cuts {
+            let ViewPrim::Cut { ring, .. } = p else { continue };
+            for q in ring.iter().map(|q| turned(*q, -turn)) {
+                bb = [bb[0].min(q.0), bb[1].min(q.1), bb[2].max(q.0), bb[3].max(q.1)];
+            }
+        }
+        Square { turn, walls: Cow::Owned(walls), bbox: bb }
+    }
+
+    /// The axis chains of the plan `prims` added to its implicit chains, both along the building.
+    pub fn grid_chains(&self, prims: &mut Vec<ViewPrim>) {
+        if self.turn == 0.0 {
+            return grid_chains(prims, self.bbox);
+        }
+        let (mut own, rest): (Vec<_>, Vec<_>) = std::mem::take(prims).into_iter().partition(|p| matches!(p, ViewPrim::Dim { .. }));
+        *prims = rest;
+        for p in own.iter_mut() {
+            if let ViewPrim::Dim { a, b, .. } = p {
+                (*a, *b) = (turned(*a, -self.turn), turned(*b, -self.turn));
+            }
+        }
+        own.extend(prims.iter().filter_map(|p| match p {
+            ViewPrim::Grid { label, a, b, bubbles } => {
+                let (a, b) = straightened(*a, *b, self.turn);
+                Some(ViewPrim::Grid { label: label.clone(), a, b, bubbles: *bubbles })
+            }
+            _ => None,
+        }));
+        grid_chains(&mut own, self.bbox);
+        own.retain(|p| matches!(p, ViewPrim::Dim { .. }));
+        self.back(&mut own);
+        prims.extend(own);
+    }
+
+    /// Turns dimensions measured along the building to where they stand on the plan.
+    pub fn back(&self, dims: &mut [ViewPrim]) {
+        for p in dims {
+            if let ViewPrim::Dim { a, b, .. } = p {
+                (*a, *b) = (turned(*a, self.turn), turned(*b, self.turn));
+            }
+        }
+    }
+}
 
 /// Positions of the axes square to one side, inside the extent `[lo, hi]`, sorted, once each.
 fn axes(prims: &[ViewPrim], vertical: bool, lo: f64, hi: f64) -> Vec<f64> {

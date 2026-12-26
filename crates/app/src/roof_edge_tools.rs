@@ -7,6 +7,7 @@
 //! drains go through `handle`; a pending command is cleared by a tool/level change, undo, opening a
 //! file, and any command of this module (`reset`).
 
+use crate::scene_origin::SceneOrigin;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -785,7 +786,7 @@ pub fn split_arc(p: V2, q: V2, b: f64) -> (V2, f64) {
 
 // ---------------------------------------------------------------- 3D
 
-fn push(out: &mut Vec<SceneMesh>, tag: u32, m: &ddc_geom::mesh::Mesh, dz: f64) {
+fn push(out: &mut Vec<SceneMesh>, tag: u32, m: &ddc_geom::mesh::Mesh, origin: SceneOrigin) {
     if m.triangles.is_empty() {
         return;
     }
@@ -795,7 +796,7 @@ fn push(out: &mut Vec<SceneMesh>, tag: u32, m: &ddc_geom::mesh::Mesh, dz: f64) {
         positions: m
             .positions
             .iter()
-            .map(|p| [p.x as f32, p.y as f32, (p.z - dz) as f32])
+            .map(|p| origin.to_scene([p.x, p.y, p.z]).to_array())
             .collect(),
         triangles: m.triangles.clone(),
     });
@@ -810,7 +811,7 @@ pub fn scene_meshes(ed: &Editor, out: &mut Vec<SceneMesh>, issues: &mut Vec<Stri
         match m.roof_edge_bodies(Some(ed.level)) {
             Ok(bs) => {
                 for (kind, _, mesh, _) in &bs {
-                    push(out, tag_of(kind), mesh, ed.elevation);
+                    push(out, tag_of(kind), mesh, ed.scene_origin());
                 }
             }
             Err(e) => issues.push(format!("{}: {e}", t("roof_edge.failed"))),

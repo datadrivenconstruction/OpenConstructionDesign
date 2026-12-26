@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Modificare prin cuvinte: {only}",
+ "ai.sel_edit.hint": "de ex. să se deschidă spre coridor",
+ "ai.sel_edit.send": "Modifică",
+ "ai.sel_edit.cancel": "Anulează",
+ "ai.sel_edit.no_key": "Conectați mai întâi un model IA",
+ "ai.sel_edit.connect": "Conectare",
+ "ai.sel_edit.busy": "Asistentul încă lucrează",
+ "ai.sel_edit.only": "Doar: {only}",
+ "ai.sel_edit.only_tip": "Asistentul modifică doar aceste elemente. Clic pentru a ridica limita.",
+ "ai.sel_edit.refused": "Nemodificat: această editare este limitată la {only}."
+}

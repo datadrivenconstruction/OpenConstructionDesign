@@ -110,7 +110,7 @@ fn bend_refused(report: &mut J) -> bool {
     for f in report["findings"].as_array_mut().into_iter().flatten() {
         if f["msg"].as_str().is_some_and(|m| m.contains(ddc_geom::component::BEND_UNFIT)) {
             f["severity"] = json!("error");
-            f["hint"] = json!("Give round(r) no more than the largest radius named, or longer legs.");
+            f["hint"] = json!("Give round(r) no more than the largest radius named, round(r, whole) if the note offers it, or longer legs.");
             any = true;
         }
     }

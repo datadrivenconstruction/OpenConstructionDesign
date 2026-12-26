@@ -3,5 +3,11 @@
  "fam_swap.tip": "连同部件替换族：构件保留宿主和位置，类型按名称或尺寸匹配。一步撤销。",
  "fam_swap.none_tip": "没有已载入或库中的同类别其他族",
  "fam_swap.lib": "库",
- "fam_swap.none": "此构件没有可替换的族"
+ "fam_swap.none": "此构件没有可替换的族",
+ "fam_swap.nest_new": "尚未嵌套",
+ "fam_swap.nest_none_tip": "没有该类别的其他零件已嵌套、已载入或内置",
+ "fam_swap.nest_own": "{target}（此构件）",
+ "fam_swap.nest_reset": "恢复为类型的零件",
+ "fam_swap.nest_row": "零件 {name}",
+ "fam_swap.nest_tip": "仅在此构件上替换该嵌套零件：其类型和其他构件保持不变。一步即可撤销。"
 }

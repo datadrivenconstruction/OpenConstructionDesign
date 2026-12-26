@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "Koordináció",
+ "cmd.data.coordination.desc": "Több modell megnyitása együtt, csak olvasásra, ütközések keresése és minden csoport követése a döntésig.",
+ "whereis.data.coordination": "koordináció, összevont modell, szakági modellek, BCF"
+}

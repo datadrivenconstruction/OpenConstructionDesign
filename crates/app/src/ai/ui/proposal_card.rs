@@ -4,6 +4,7 @@
 //! affected elements by name, their outline in the views) with Apply and Reject. Apply is the
 //! only way such an envelope reaches the model (`UiSession::apply_proposal`).
 
+use crate::off_why::Why as _;
 use super::kit::{self, space, Button};
 use super::plan_card::{
     apply_armed, chip, draft_stale, kind_color, reason_note, reject_confirm, reject_step, Ask, Tone,
@@ -214,7 +215,7 @@ fn actions(
             if Button::primary(&label)
                 .enabled(c.state == ProposalState::Waiting && apply_armed(why_key))
                 .tooltip(&why, "")
-                .show(ui, th)
+                .show(ui, th).why_text(&why_key.map_or_else(|| crate::tr("off_why.busy", &[]), |(k, _)| cat.t(k)))
                 .clicked()
             {
                 acts.push(Action::ApplyProposal(c.id));
@@ -222,7 +223,7 @@ fn actions(
             if Button::quiet(&cat.t("ai.plan.reject"))
                 .enabled(!applying)
                 .tooltip(&cat.t("ai.proposal.reject.desc"), "")
-                .show(ui, th)
+                .show(ui, th).why_off("busy")
                 .clicked()
             {
                 let (a, go) = reject_step(false, reject_needs_confirm(rows), Ask::Reject);

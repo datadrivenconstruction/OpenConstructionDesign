@@ -44,5 +44,19 @@
  "project.orphans.title": "En arbeidskopi ble beholdt",
  "project.orphans.body": "Etter krasjen kunne en arbeidskopi av redigeringene dine ikke gjøres om til et automatisk øyeblikksbilde, for eksempel fordi disken er full. Ingenting ble slettet: kopien ligger i «{folder}». Det er en prosjektfil: kopier den et annet sted med filendelsen .ddc og åpne den.",
  "project.orphans.stranded_title": "Del av en arbeidskopi ble flyttet til side",
- "project.orphans.stranded_body": "En arbeidskopi kunne ikke flyttes helt til side, så deler av den er lagret separat. Ingenting ble slettet. Hoved-.ddc-filen blir i arbeidsmappen; disse filene hører til og inneholder de siste endringene (ikke slett dem):\n{paths}\nDe beholdte arbeidskopiene ligger i:\n{folder}"
+ "project.orphans.stranded_body": "En arbeidskopi kunne ikke flyttes helt til side, så deler av den er lagret separat. Ingenting ble slettet. Hoved-.ddc-filen blir i arbeidsmappen; disse filene hører til og inneholder de siste endringene (ikke slett dem):\n{paths}\nDe beholdte arbeidskopiene ligger i:\n{folder}",
+ "project.repair.title": "Skadede tall i prosjektet",
+ "project.repair.button": "Lagre en reparert kopi…",
+ "project.repair.found": "Disse elementene inneholder et uendelig tall eller en verdi som ikke er et tall: {list}.",
+ "project.repair.plan": "Kopien lagres uten dem og det som hører til dem, med tom angrehistorikk. Originalfilen endres ikke.",
+ "project.repair.manual": "Kan ikke repareres automatisk: {list}.",
+ "project.repair.more": "og {count} til",
+ "project.repair.name": "{name} (reparert)",
+ "project.repair.done": "Reparert kopi lagret som {name}. Utelatt: {list}.",
+ "project.repair.failed.title": "Reparert kopi ble ikke lagret",
+ "project.repair.failed.body": "Ingen kopi ble skrevet: {detail}. Originalfilen endres ikke.",
+ "project.repair.saved_file": "Kopien lages fra den lagrede filen; ulagrede endringer er ikke med.",
+ "project.repair.also": "Fjernet sammen med dem: {list}.",
+ "project.repair.checking": "Søker etter skadede tall…",
+ "project.repair.unchecked": "Tall i JSON- eller tekstfelt og tomme valgfrie felt kontrolleres ikke."
 }

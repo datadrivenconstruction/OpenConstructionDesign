@@ -193,5 +193,6 @@
   "one": "# 件の警告",
   "other": "# 件の警告"
  },
- "hint.section.next": "断面: 線の終点を指定、ビューは線の左側を向く · Space ビューを反転 · Esc 点を破棄"
+ "hint.section.next": "断面: 線の終点を指定、ビューは線の左側を向く · Space ビューを反転 · Esc 点を破棄",
+ "palette.did_you_mean": "もしかして…"
 }

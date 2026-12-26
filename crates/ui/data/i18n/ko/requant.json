@@ -1,0 +1,19 @@
+{
+ "requant.title": "수량을 다시 계산했습니다",
+ "requant.show": "목록 보기",
+ "requant.area": "면적",
+ "requant.volume": "부피",
+ "requant.length": "길이",
+ "requant.surface": "표면적",
+ "requant.perimeter": "둘레",
+ "requant.count": "개수",
+ "requant.line": {
+  "other": "수량 #개가 바뀌었습니다. 이 버전은 다르게 계산합니다. 저장하기 전까지 파일은 그대로입니다."
+ },
+ "requant.old.title": "이전 수치",
+ "requant.old.warn": "이 프로젝트의 수량은 이 버전에서 계산되지 않았습니다. 내보내거나 보내는 자료에는 이전 수치가 담깁니다.",
+ "requant.newer": "이 프로젝트는 더 새로운 버전에서 계산되었습니다. 수량을 그대로 표시합니다.",
+ "requant.continue": "계속",
+ "requant.recalc": "다시 계산",
+ "requant.moved": "이동한 요소: {n}"
+}

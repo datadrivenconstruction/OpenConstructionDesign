@@ -26,11 +26,18 @@
  "mat_texture.tex.image_file": "Albo plik obrazu (PNG, JPEG)",
  "mat_texture.tex.path_hint": "Ścieżka do obrazu PNG lub JPEG",
  "mat_texture.tex.browse": "Przeglądaj…",
+ "mat_texture.tex.normal_map": "Mapa reliefu",
+ "mat_texture.tex.rough_map": "Mapa chropowatości",
+ "mat_texture.tex.map_remove": "Usuń",
+ "mat_texture.tex.map_tip": "Opcjonalny obraz, układany jak tekstura",
  "mat_texture.tex.embed": "Zapisz w projekcie",
  "mat_texture.tex.embed_tip": "Zachowuje obraz w pliku projektu, więc podróżuje razem z nim",
  "mat_texture.tex.use_image": "Użyj obrazu",
  "mat_texture.tex.hint": "Pokazywane w stylu Realistycznym przy jakości Zrównoważonej i Maksymalnej. Rozmiar w metrach, taki sam dla każdego elementu.",
  "mat_texture.tex.bad_image": "To nie jest czytelny obraz PNG ani JPEG (maks. 8192 px po boku)",
  "mat_texture.tex.too_big": "Obraz jest większy niż 4 MB: użyj ścieżki do pliku albo mniejszego obrazu",
- "mat_texture.tex.use_image_off": "Najpierw podaj ścieżkę pliku obrazu"
+ "mat_texture.tex.use_image_off": "Najpierw podaj ścieżkę pliku obrazu",
+ "mat_texture.tex.tone_map": "Obraz tonalny",
+ "mat_texture.tex.tone_size": "Rozmiar tonu",
+ "mat_texture.tex.tone_tip": "Druga warstwa koloru na teksturze, powtarzana do 2000 m: zacieki i przejścia tonalne dużej ściany. Biel nie zmienia koloru."
 }

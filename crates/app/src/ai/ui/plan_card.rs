@@ -3,6 +3,7 @@
 //! The plan card: counts by created, changed and deleted, per-item check marks, hover to highlight
 //! on the plan and in 3D, click to zoom, and the one primary Apply.
 
+use crate::off_why::Why as _;
 use super::kit::{self, space, Button};
 use super::logic::{self, Counts};
 use super::review::{self, ReviewAct, ReviewCtx};
@@ -1211,7 +1212,7 @@ pub fn actions(
             if Button::primary(&label)
                 .enabled(apply_armed(reason))
                 .tooltip(&why, "Ctrl+Enter")
-                .show(ui, th)
+                .show(ui, th).why_text(&reason.map(|(k, _)| cat.t(k)).unwrap_or_default())
                 .clicked()
             {
                 acts.push(Action::Apply);
@@ -1496,7 +1497,7 @@ fn as_is_button(ui: &mut Ui, cx: &Cx<'_>, plan: &PlanView, f: &Facts, stale: boo
         Some((key, _)) => cat.t(key),
         None => cat.tf("ai.plan.cut_apply_tip", &[("n", &n)]),
     };
-    if Button::secondary(&cat.t("ai.plan.cut_accept")).enabled(apply_armed(other)).tooltip(&tip, "").show(ui, th).clicked() {
+    if Button::secondary(&cat.t("ai.plan.cut_accept")).enabled(apply_armed(other)).tooltip(&tip, "").show(ui, th).why_text(&tip).clicked() {
         acts.push(Action::ApplyAsIs);
     }
 }

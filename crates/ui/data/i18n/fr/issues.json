@@ -74,5 +74,19 @@
  "issues.sort.modified": "Dernière modification",
  "issues.filter.overdue": "En retard uniquement",
  "issues.filter.anyone": "Tout le monde",
- "tool.remark": "Modification du problème"
+ "tool.remark": "Modification du problème",
+ "issues.filter.markups": "Annotations de révision",
+ "issues.mark.count": "Annotations ({n})",
+ "issues.mark.draw": "Dessiner cette annotation sur la feuille ouverte ; si un problème est choisi, elle lui est rattachée",
+ "issues.mark.draw_view": "Dessiner cette annotation : cliquez des points dans un plan, une coupe, une vue de dessin ou la vue 3D ; si un problème est choisi, elle lui est rattachée",
+ "issues.mark.kind.arrow": "Flèche",
+ "issues.mark.kind.cloud": "Nuage",
+ "issues.mark.kind.dim_check": "Vérification de cote",
+ "issues.mark.kind.freehand": "Main levée",
+ "issues.mark.kind.stamp": "Tampon",
+ "issues.mark.kind.text": "Texte",
+ "issues.mark.need_text": "Saisissez d'abord le texte de l'annotation",
+ "issues.mark.only": "Avec annotations",
+ "issues.mark.text": "Texte de l'annotation",
+ "markup.view.hint": "Annotation : cliquez des points dans un plan, une coupe, une vue de dessin ou la 3D ; Entrée ou un double-clic la place, Échap annule"
 }

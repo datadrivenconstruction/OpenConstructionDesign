@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Элементүүдийг төлвөөр нь план болон 3D дээр будна. Харагдацыг шинэчлэх нь будгийг арилгана.",
  "erp_revs.title": "Засварууд",
  "erp_revs.untold": "Энэ засварын ялгаанууд мэдэгдэхгүй байна.",
- "erp_revs.without": "ERP-д энэ засварт ялгаа байхгүй."
+ "erp_revs.without": "ERP-д энэ засварт ялгаа байхгүй.",
+ "erp_revs.cost.col.cost": "Δ өртөг",
+ "erp_revs.cost.col.position": "Ажлын мөр",
+ "erp_revs.cost.hint": "Үнэ ERP-ээс ирэх ба загварт хадгалагдахгүй.",
+ "erp_revs.cost.line": "{name}: тоо хэмжээ {qty} {unit}, нэгж үнэ {rate}",
+ "erp_revs.cost.no_estimate": "ERP-д энэ төслийн төсөв хараахан алга.",
+ "erp_revs.cost.no_price": "үнэ алга",
+ "erp_revs.cost.no_route": "Энэ ERP засвар төсөвт юу хийхийг мэдээлдэггүй.",
+ "erp_revs.cost.none": "Энэ засвар төсвийн ямар ч мөрийг өөрчлөхгүй.",
+ "erp_revs.cost.not_here": "Энэ мөрийн элементүүд энэ загварт алга.",
+ "erp_revs.cost.show_tip": "Мөрийн элементүүдийг сонгож, харагдацад авчирна.",
+ "erp_revs.cost.title": "ERP дэх төсөв",
+ "erp_revs.cost.total": "Төсөв {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "ERP-д үнэгүй мөр: {n}.",
+ "erp_revs.cost.variant": "Засвар {n}: {after} (үүнтэй харьцуулахад {delta})"
 }

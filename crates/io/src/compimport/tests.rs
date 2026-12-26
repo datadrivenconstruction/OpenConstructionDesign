@@ -194,3 +194,27 @@ fn read_path_picks_the_reader_by_extension() {
     assert!(read_path(&q, Axes::GLTF).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn step_assembly_parts_stand_where_they_are_placed() {
+    // one 10 mm block used twice, the second 90 mm along x
+    let s = step::read(include_bytes!("../../tests/data/step/assembly_mm.stp")).unwrap();
+    assert!(s.warnings.is_empty(), "{:?}", s.warnings);
+    let (mut lo, mut hi, mut volume) = ([f64::MAX; 3], [f64::MIN; 3], 0.0);
+    for p in &s.parts {
+        for q in &p.body.pos {
+            for (k, v) in [q.x, q.y, q.z].into_iter().enumerate() {
+                (lo[k], hi[k]) = (lo[k].min(v), hi[k].max(v));
+            }
+        }
+        for t in &p.body.tris {
+            let [a, b, c] = t.map(|i| p.body.pos[i as usize]);
+            volume += a.dot(b.cross(c)) / 6.0;
+        }
+    }
+    for k in 0..3 {
+        let want = [0.1, 0.01, 0.01][k];
+        assert!(lo[k].abs() < 1e-12 && (hi[k] - want).abs() < 1e-12, "{lo:?} {hi:?}");
+    }
+    assert!((volume - 2e-6).abs() < 1e-12, "{volume}");
+}

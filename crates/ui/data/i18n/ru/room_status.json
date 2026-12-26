@@ -1,4 +1,5 @@
 {
+ "room.not_enclosed": "Не замкнуто",
  "room_status.open": "Помещение {room} больше не замкнуто",
  "warn.kind.room_open": "Помещения не замкнуты"
 }

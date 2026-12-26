@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Muuta sanoin: {only}",
+ "ai.sel_edit.hint": "esim. avautumaan käytävään",
+ "ai.sel_edit.send": "Muuta",
+ "ai.sel_edit.cancel": "Peruuta",
+ "ai.sel_edit.no_key": "Yhdistä ensin tekoälymalli",
+ "ai.sel_edit.connect": "Yhdistä",
+ "ai.sel_edit.busy": "Avustaja työskentelee vielä",
+ "ai.sel_edit.only": "Vain: {only}",
+ "ai.sel_edit.only_tip": "Avustaja muuttaa vain näitä elementtejä. Poista rajaus napsauttamalla.",
+ "ai.sel_edit.refused": "Ei muutettu: muokkaus on rajattu kohteisiin {only}."
+}

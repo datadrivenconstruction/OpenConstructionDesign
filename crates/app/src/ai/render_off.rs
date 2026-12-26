@@ -145,6 +145,14 @@ pub(crate) fn gpu() -> Result<Rc<RenderState>, String> {
     })
 }
 
+/// The shared device for one app, see `shot::own_renderer`.
+fn own_gpu() -> Result<Rc<RenderState>, String> {
+    // the picture ahead may lose the device: asked for only once it is done
+    let _one = one_picture();
+    let rs = gpu()?;
+    Ok(Rc::new(shot::own_renderer(&rs)))
+}
+
 /// A private editor over a copy of the scratch model, so the render cannot touch the original.
 /// Stops with `cancelled` between chunks of the copy and between opening steps once the work on
 /// this thread is asked to stop.
@@ -202,7 +210,7 @@ pub struct Shots {
 
 impl Shots {
     pub fn open(src: &Editor, units: Units) -> Result<Shots, String> {
-        let rs = gpu()?;
+        let rs = own_gpu()?;
         let (ed, file) = copy_at(src, units)?;
         let app = app_for(ed, &rs);
         Ok(Shots { rs, app, _file: file })
@@ -261,7 +269,10 @@ impl Drop for CaptureGuard {
 }
 
 fn app_for(ed: Editor, rs: &RenderState) -> EditorApp {
-    let mut app = EditorApp::new(ed, Some(rs), "offscreen".to_string());
+    // error scopes belong to the device: programs built beside a picture would mix theirs with its own
+    let _one = one_picture();
+    // the offscreen pictures never drew rooms, whatever the person at the window prefers
+    let mut app = EditorApp::with_rooms(ed, Some(rs), "offscreen".to_string(), false);
     app.prefs.theme = "light".into();
     app
 }
@@ -275,11 +286,11 @@ fn capture(
 ) -> Result<(Vec<u8>, (u32, u32)), String> {
     let _one = one_picture();
     // an error left by an earlier picture is not this one's
-    let _ = take_device_error();
+    let _ = (take_device_error(), crate::shot::take_failure());
     crate::shot::all_edges(rs, true);
     let r = capture_now(rs, app, want, &mut step);
     crate::shot::all_edges(rs, false);
-    match take_device_error() {
+    match take_device_error().or_else(crate::shot::take_failure) {
         Some(e) => Err(format!("offscreen rendering failed: {e}")),
         None => r,
     }
@@ -566,7 +577,7 @@ fn plan_on(
 
 /// One drawing sheet as the sheet canvas paints it, fitted to its paper's shape.
 pub fn sheet(src: &Editor, units: Units, req: &rq::SheetReq) -> Result<ImageData, String> {
-    let rs = gpu()?;
+    let rs = own_gpu()?;
     let ed = copy_of(src, units)?;
     let size = rq::sheet_size(crate::sheet_view::paper_mm(&ed, req.sheet), req.max_px);
     let mut app = app_for(ed, &rs);
@@ -712,7 +723,7 @@ pub fn plan_pose_on(
     want: (u32, u32),
     ov: &Overlay<'_>,
 ) -> Result<(ImageData, (u32, u32)), String> {
-    let rs = gpu()?;
+    let rs = own_gpu()?;
     ed.set_level(level);
     ed.selection = ov.select.to_vec();
     let mut app = app_for(ed, &rs);
@@ -748,7 +759,7 @@ pub fn section_pose_on(
     want: (u32, u32),
     ov: &Overlay<'_>,
 ) -> Result<(ImageData, (u32, u32)), String> {
-    let rs = gpu()?;
+    let rs = own_gpu()?;
     ed.selection = ov.select.to_vec();
     let mut app = app_for(ed, &rs);
     app.open_view(view);
@@ -920,6 +931,60 @@ mod tests {
     fn a_placed_scan_is_drawn_under_the_plan_on_a_real_adapter() {
         gpu().expect("a Windows runner has an adapter");
         scan_under_the_plan(true);
+    }
+
+    /// Two sessions draw in turn: opening the second must not take the model out of the first one's pictures.
+    #[test]
+    fn a_picture_keeps_its_model_when_another_one_is_opened() {
+        if !have_gpu() {
+            return;
+        }
+        let r = parse_3d(&json!({"max_px": 200})).unwrap();
+        let shoot = |s: &mut Shots| {
+            let png = s.view3d(&r).unwrap().out.image.bytes;
+            let mut d = png::Decoder::new(std::io::Cursor::new(&png[..])).read_info().unwrap();
+            let mut px = vec![0u8; d.output_buffer_size()];
+            d.next_frame(&mut px).unwrap();
+            px
+        };
+        let mut a = Shots::open(&scene(), Units::default()).unwrap();
+        let before = shoot(&mut a);
+        assert!(before.chunks(4).any(|p| p != &before[..4]), "the first picture is one flat colour");
+        let _b = Shots::open(&Editor::new_in_memory().unwrap(), Units::default()).unwrap();
+        let after = shoot(&mut a);
+        assert_eq!(before.len(), after.len());
+        let apart = |a: &[u8], b: &[u8]| a.iter().zip(b).map(|(x, y)| u64::from(x.abs_diff(*y))).sum::<u64>() as f64 / a.len() as f64;
+        let off = apart(&before, &after);
+        assert!(off < 0.5, "the second picture lost the model: {off}");
+        // two pictures without the model are alike too
+        {
+            let _one = one_picture();
+            crate::shell::install_renderer(&a.rs, &ddc_render::Scene::new(vec![]));
+        }
+        let gone = shoot(&mut a);
+        assert_eq!(before.len(), gone.len());
+        let seen = apart(&before, &gone);
+        assert!(seen > 0.5, "the first picture had no model: {seen}");
+    }
+
+    /// The same without pictures: other tests may put a model back in time, or reopen the device.
+    #[cfg(feature = "gui")]
+    #[test]
+    fn two_sessions_never_share_a_renderer() {
+        if !have_gpu() {
+            return;
+        }
+        let open = || Shots::open(&Editor::new_in_memory().unwrap(), Units::default()).unwrap();
+        for _ in 0..5 {
+            let gen = shared_gen();
+            let (x, y) = (open(), open());
+            if gen == 0 || shared_gen() != gen {
+                continue; // another test dropped the device between the two
+            }
+            assert!(!std::sync::Arc::ptr_eq(&x.rs.renderer, &y.rs.renderer), "two sessions share one renderer");
+            return;
+        }
+        panic!("the shared device was reopened in each of five tries");
     }
 
     #[test]

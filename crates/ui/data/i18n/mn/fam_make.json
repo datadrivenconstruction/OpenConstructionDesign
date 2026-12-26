@@ -1,6 +1,6 @@
 {
- "cmd.mod.family_make": "Гэр бүл үүсгэх",
- "fam_make.default_name": "Гэр бүл",
- "fam_make.made": "Гэр бүл үүслээ: сонголт одоо нэг жишээ болсон",
+ "cmd.mod.family_make": "Бүл үүсгэх",
+ "fam_make.default_name": "Бүл",
+ "fam_make.made": "Бүл үүслээ: сонголт одоо нэг жишээ болсон",
  "fam_make.nothing_selected": "Юу ч сонгогдоогүй"
 }

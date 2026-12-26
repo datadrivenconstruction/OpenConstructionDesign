@@ -385,8 +385,7 @@ pub fn delete_row(ui: &mut egui::Ui, th: &Theme, n: usize, ru: bool) -> bool {
             }
         } else {
             let label = crate::tr_lang(ru, "drawing_kit.delete_selected", &[("n", &n.to_string())]);
-            let r = ui
-                .add_enabled_ui(n > 0, |ui| Button::danger(&label).show(ui, th))
+            let r = crate::off_why::gate(ui, n > 0, "pick", |ui| Button::danger(&label).show(ui, th))
                 .inner;
             if r.clicked() {
                 ev = Some(Gate::Ask);

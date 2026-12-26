@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "Valinnan kokoonpanoarkki",
+ "cmd.view.assembly_sheet.desc": "Tekee valituista elementeistä yhden arkin: pohja, julkisivut, leikkaus, päämitat, osaluettelo ja nimiö suurimmassa mahtuvassa mittakaavassa.",
+ "asm.col.part": "Osa",
+ "asm.done": "Kokoonpanoarkki {number} tehty.",
+ "asm.iso": "3D-näkymä",
+ "asm.mixed": "{n} elementtiä",
+ "asm.none": "Valitse ensin elementit.",
+ "asm.parts": "Osaluettelo",
+ "asm.sheet": "Kokoonpano: {what}"
+}

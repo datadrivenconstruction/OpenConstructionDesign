@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "Intensità del sole",
  "render_pro.sky_strength": "Intensità del cielo",
  "render_pro.turbidity": "Foschia dell'aria",
+ "render_pro.haze_distance": "Foschia con la distanza",
+ "render_pro.mist": "Nebbia al suolo",
+ "render_pro.mist_height": "Altezza della nebbia",
+ "render_pro.water_waves": "Increspature dell'acqua",
  "render_pro.shadow_softness": "Morbidezza delle ombre",
  "render_pro.ao_radius": "Raggio di occlusione",
  "render_pro.ao_strength": "Intensità di occlusione",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "Contorni e spigoli vivi del modello. Automatico segue lo stile della vista.",
  "render_pro.edges.auto": "Automatico",
  "render_pro.edges.on": "Attivo",
- "render_pro.edges.off": "Disattivo"
+ "render_pro.edges.off": "Disattivo",
+ "render_pro.ground": "Terreno",
+ "render_pro.ground.auto": "Automatico",
+ "render_pro.ground.off": "Nessuno",
+ "render_pro.ground.height": "A una quota",
+ "render_pro.ground_z": "Quota del terreno",
+ "render_pro.ground_tip": "Il terreno dipinto attorno al modello. Disattivalo o abbassalo per vedere acqua e scavi sotto lo zero."
 }

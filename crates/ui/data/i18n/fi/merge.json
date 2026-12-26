@@ -72,5 +72,16 @@
  "links.changed": "Tiedosto on muuttunut.",
  "links.changed_toast": "Linkitetty tiedosto ”{name}” on muuttunut. Lataa se uudelleen Linkit-kohdassa, kun sopii.",
  "links.later": "Myöhemmin",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.ghosts": "Haamut 3D:ssä",
+ "diff.ghosts_failed": "Haamuja ei voitu muodostaa: {e}",
+ "diff.ghosts_working": "Muodostetaan haamuja…",
+ "diff.hint.ghosts": "Näytä lisätyt ja muutetut elementit sävytettyinä kuorina ja poistetut katkoviivahaamuina; yllä olevat lajit määräävät, mitä näytetään",
+ "diff.hint.report": "Tallenna jokainen muutettu kenttä sekä määrä- ja kustannusmuutokset materiaaleittain XLSX- tai PDF-muodossa",
+ "diff.report": "Raportti…",
+ "diff.report_failed": "Vertailua ei tallennettu: {e}",
+ "diff.report_file": "versiovertailu",
+ "diff.report_model": "avoin malli",
+ "diff.report_saved": "Vertailu tallennettu: {file}",
+ "diff.report_working": "Kirjoitetaan {file}…"
 }

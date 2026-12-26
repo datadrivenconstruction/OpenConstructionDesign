@@ -6,16 +6,16 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ddc_model::{AnnoShape, LayerSpec, Model, PlanView, RegionFill, Revision, SheetDef, TagCat, ViewPrim, ViewRef, ViewportDef, DSET_CONTENT, DSET_FIELD, DSET_SCOPE};
+use ddc_model::{AnnoShape, LayerSpec, Model, PlanView, RegionFill, Revision, SheetDef, Side, ViewKind, TagCat, ViewPrim, ViewRef, ViewportDef, DSET_CONTENT, DSET_FIELD, DSET_SCOPE};
 
 use super::arrange::{area_of, arrange, fits, table_on, table_size, view_foot};
 use super::dset::{pack_views, plan_drawing_set, DsetOptions, Foot, Planned, Region, Stage};
 use super::dset_audit::{audit_set, AuditReport, FINDINGS};
 use super::dset_blocks::{block, cells, opening_types, BUILDUPS, MEMBERS, NOTES, OPENING_TYPES, QUANTITIES};
 use super::dset_check::check_set;
-use super::dset_samples::{sample_into, Sample};
+use super::dset_samples::{sample_into, turn, Sample};
 use super::dset_tests::{catalog, ctx_for, layer_texts, pfx};
-use super::set::{compose_sheet, Ctx};
+use super::set::{compose_sheet, export_sheets_pdf, Ctx};
 use super::table::Table;
 use super::{left_out, member_types, scope_of, Mark, TAGS};
 
@@ -44,7 +44,7 @@ fn with_ctx<R>(m: &Model, f: impl FnOnce(&Ctx) -> R) -> R {
     let cat = catalog("en");
     let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
     let tables: BTreeMap<&str, Option<Table>> = ["rooms", "doors", "windows"].into_iter().map(|k| (k, rows(m, k))).collect();
-    let sched = |k: &str| tables.get(k).cloned().flatten();
+    let sched = |k: &str| tables.get(k.trim_end_matches("~all")).cloned().flatten();
     f(&ctx_for(&text, &sched))
 }
 
@@ -66,6 +66,90 @@ fn sample(s: Sample, stage: Stage) -> (Model, Planned, Vec<i64>) {
     sample_into(&mut m, s).unwrap();
     let (p, ids) = make(&mut m, &opt(stage));
     (m, p, ids)
+}
+
+/// Plans of every sample: no tag, dimension figure, room word or axis label on another text of
+/// its view, and no text in an axis bubble.
+#[test]
+fn every_plan_of_every_sample_keeps_its_texts_apart() {
+    let mut bad = vec![];
+    for s in Sample::ALL {
+        let (m, _, _) = sample(s, Stage::Construction);
+        let plans: Vec<i64> = m.drawing_set_sheets().unwrap().into_iter().filter(|(_, k)| k.starts_with("plan")).map(|(i, _)| i).collect();
+        assert!(!plans.is_empty(), "{}", s.key());
+        let rep = with_ctx(&m, |ctx| check_set(&m, &plans, ctx)).unwrap();
+        for (what, n, v) in [("tags", rep.tag_overlaps, &rep.tag_pairs), ("texts", rep.text_overlaps, &rep.text_pairs), ("bubbles", rep.bubble_hits, &rep.bubble_pairs)] {
+            if n > 0 {
+                bad.push(format!("{} {what} {n}: {v:?}", s.key()));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Plans of every sample: no axis or section line runs through a room's words where the room
+/// has a place off them. A line broken for the words still runs through: its pieces end on
+/// both sides of them, on one line.
+#[test]
+fn room_tags_of_every_sample_stand_off_the_axes_and_section_lines() {
+    use super::dset::text_corners;
+    use super::GRID;
+    type S = ([f64; 2], [f64; 2]);
+    let mut bad = vec![];
+    for s in Sample::ALL {
+        let (m, _, _) = sample(s, Stage::Construction);
+        for (id, k) in m.drawing_set_sheets().unwrap() {
+            if !k.starts_with("plan") {
+                continue;
+            }
+            let c = with_ctx(&m, |ctx| compose_sheet(&m, id, ctx)).unwrap();
+            let segs: Vec<S> = c
+                .drawing
+                .marks
+                .iter()
+                .filter_map(|(_, x)| match x {
+                    Mark::Line { pts, closed: false, layer, .. } if *layer == GRID || *layer == TAGS => Some(pts.windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>()),
+                    _ => None,
+                })
+                .flatten()
+                .filter(|(a, b)| (b[0] - a[0]).hypot(b[1] - a[1]) > 1e-6)
+                .collect();
+            for (_, x) in &c.drawing.marks {
+                let Mark::Text { pos, h, rot, s: t, layer } = x else { continue };
+                // room tags: their lines have words and areas, door and window marks are one word
+                if *layer != TAGS || !t.chars().any(char::is_whitespace) {
+                    continue;
+                }
+                let q = text_corners(*pos, *h, *rot, t);
+                let b = q.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, p| [b[0].min(p[0] - 0.2), b[1].min(p[1] - 0.2), b[2].max(p[0] + 0.2), b[3].max(p[1] + 0.2)]);
+                let ctr = [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
+                let near: Vec<&S> = segs.iter().filter(|(a, e)| super::set::clip_seg(*a, *e, [b[0], b[1], b[2] - b[0], b[3] - b[1]]).is_some()).collect();
+                // the side of the centre a piece lies on, along its own line, and its offset across
+                let along = |(a, e): &S| {
+                    let l = (e[0] - a[0]).hypot(e[1] - a[1]);
+                    let d = [(e[0] - a[0]) / l, (e[1] - a[1]) / l];
+                    let off = (ctr[0] - a[0]) * -d[1] + (ctr[1] - a[1]) * d[0];
+                    let mid = ((a[0] + e[0]) / 2.0 - ctr[0]) * d[0] + ((a[1] + e[1]) / 2.0 - ctr[1]) * d[1];
+                    (d, off, mid)
+                };
+                let through = near.iter().any(|x| {
+                    let (d, off, mid) = along(x);
+                    // one piece across the whole box, or two pieces of one line on both sides
+                    super::set::clip_seg(x.0, x.1, [b[0], b[1], b[2] - b[0], b[3] - b[1]]).is_some_and(|(t0, t1)| t0 > 0.0 && t1 < 1.0)
+                        || near.iter().any(|y| {
+                            let (e, o2, m2) = along(y);
+                            (d[0] * e[1] - d[1] * e[0]).abs() < 1e-3 && ((off - o2 * (d[0] * e[0] + d[1] * e[1])).abs() < 0.1) && mid * m2 * (d[0] * e[0] + d[1] * e[1]) < 0.0
+                        })
+                });
+                if through {
+                    bad.push(format!("{} {k}: {t}", s.key()));
+                }
+            }
+        }
+    }
+    // a tag keeps its full form before it leaves a line: the narrow office stair and one school
+    // room keep a line under one of their words; the samples had eight before
+    assert!(bad.len() <= 2, "{}", bad.join("\n"));
 }
 
 /// Sheet keys without their numbers: `plan`, `structure`, `service:duct`...
@@ -345,7 +429,7 @@ fn details_have_chains_breaks_levels_and_a_clean_column() {
             .iter()
             .filter_map(|p| match p {
                 ViewPrim::Tag { tag } if !tag.text.mark.contains(" x ") => {
-                    let half = (tag.text.mark.chars().count() as f64 + 1.0) * 2.5 * 0.01 / 2.0;
+                    let half = (tag.text.mark.chars().count() as f64 + 1.0) * 2.5 * (v.scale / 1000.0) / 2.0;
                     Some((tag.head.0 - half, tag.anchor, (tag.head.0 - half, tag.head.1)))
                 }
                 _ => None,
@@ -868,7 +952,7 @@ fn opening_types_stand_in_the_middle_of_their_room() {
 fn the_cover_of_a_permit_set_holds_notes_building_data_and_totals() {
     let (m, _, ids) = sample(Sample::Block, Stage::Permit);
     let places: Vec<String> = ids.iter().flat_map(|&i| m.schedule_places(i).unwrap()).map(|p| p.1.schedule).collect();
-    let has = |k: &str| places.iter().any(|p| super::dset::page_key(p).0 == k);
+    let has = |k: &str| places.iter().any(|p| super::dset::page_key(p).0.replace("~all", "") == k);
     for k in [NOTES, "building", "rooms#total", "doors#total", "windows#total", BUILDUPS] {
         assert!(has(k), "{k}: {places:?}");
     }
@@ -1089,4 +1173,798 @@ fn a_sheet_names_the_open_map_sources_of_its_project() {
     assert!(texts.iter().any(|t| t == "ODbL, openstreetmap.org/copyright"), "{texts:?}");
     m.set_site_layer_visible(m.site_layers().unwrap()[0].id, false).unwrap();
     assert!(!all_texts(&m, sheet).iter().any(|t| t.contains("OpenStreetMap")));
+}
+
+/// The office turned by `deg`, with its construction set.
+fn turned(deg: f64) -> (Model, Vec<i64>) {
+    let mut m = Model::open(":memory:").unwrap();
+    sample_into(&mut m, Sample::Office).unwrap();
+    turn(&mut m, deg).unwrap();
+    let ids = make(&mut m, &opt(Stage::Construction)).1;
+    (m, ids)
+}
+
+/// Whatever names another sheet leads to it, and every sheet is reached from the sheet list.
+#[test]
+fn every_reference_of_a_set_leads_to_a_sheet_of_it() {
+    for s in Sample::ALL {
+        let (m, _, ids) = sample(s, Stage::Construction);
+        let index = super::SetIndex::of(&m, &ids).unwrap();
+        let mut reached = BTreeSet::new();
+        for id in &ids {
+            let d = with_ctx(&m, |ctx| compose_sheet(&m, *id, ctx)).unwrap().drawing;
+            for l in &d.links {
+                assert!(ids.contains(&l.sheet) && index.target(l).is_some(), "{s:?}: {l:?}");
+                let [x, y, w, h] = l.rect;
+                assert!(x >= 0.0 && y >= 0.0 && x + w <= d.width && y + h <= d.height, "{s:?}: {l:?} leaves the sheet");
+                if *id == ids[0] {
+                    reached.insert(l.sheet);
+                }
+            }
+        }
+        assert_eq!(reached.len(), ids.len(), "{s:?}: the list leads to every sheet");
+    }
+}
+
+/// A view says which sheet it is taken from: the number in its title is that of a sheet which
+/// has the mark leading back to it.
+#[test]
+fn a_view_and_its_mark_name_each_other() {
+    let (m, _, ids) = sample(Sample::Office, Stage::Construction);
+    let links: BTreeMap<i64, Vec<super::SheetLink>> =
+        ids.iter().map(|id| (*id, with_ctx(&m, |ctx| compose_sheet(&m, *id, ctx)).unwrap().drawing.links)).collect();
+    for key in ["sections", "elevations", "enlarged", "details"] {
+        let on = sheet_of(&m, key);
+        let back: Vec<i64> = links[&on].iter().filter(|l| l.viewport.is_none()).map(|l| l.sheet).collect();
+        assert_eq!(back.len(), m.viewports(on).unwrap().len(), "{key}: one way back per view");
+        for b in back {
+            assert!(links[&b].iter().any(|l| l.sheet == on && l.viewport.is_some()), "{key}: no mark on sheet {b}");
+            assert!(all_texts(&m, on).contains(&m.sheet(b).unwrap().number), "{key}: the sheet is named");
+        }
+    }
+}
+
+#[test]
+fn the_pdf_of_a_set_has_bookmarks_links_and_page_names() {
+    let (m, _, ids) = sample(Sample::House, Stage::Construction);
+    let bytes = with_ctx(&m, |ctx| export_sheets_pdf(&m, &ids, ctx)).unwrap();
+    let t = String::from_utf8_lossy(&bytes);
+    let dests: Vec<&str> = t.split("/Dests << ").nth(1).expect("places").split(" >>").next().unwrap().split("] ").collect();
+    assert!(dests.len() >= ids.len());
+    let links: Vec<&str> = t.split("/Subtype /Link").skip(1).map(|l| l.split("/Dest /").nth(1).unwrap().split_whitespace().next().unwrap()).collect();
+    assert!(links.len() > ids.len(), "{} links", links.len());
+    for l in links {
+        assert!(dests.iter().any(|d| d.starts_with(&format!("/{l} ["))), "{l} leads nowhere");
+    }
+    let number = m.sheet(ids[1]).unwrap().number;
+    let names = t.split("/PageLabels").nth(1).expect("page names");
+    assert!(names.contains(&format!("1 << /P ({number}) >>")), "the second page is called by its sheet number");
+}
+
+/// On a plan of one subject no chain is repeated on the opposite side; everywhere the pieces of a chain add up to
+/// its overall size, and the overall size is still there for both directions.
+#[test]
+fn the_chains_of_a_plan_add_up_and_a_subject_plan_repeats_none() {
+    for s in Sample::ALL {
+        let (m, _, _) = sample(s, Stage::Construction);
+        for (id, key) in m.drawing_set_sheets().unwrap() {
+            let def = m.sheet(id).unwrap();
+            let content = super::Content::of(&def);
+            if !(key.starts_with("plan:") || matches!(content, Some(super::Content::Roof | super::Content::Structure | super::Content::Foundation))) {
+                continue;
+            }
+            let (_, v) = m.viewports(id).unwrap().remove(0);
+            let mut d = super::set::view_drawing(&m, &v).unwrap();
+            let text = |k: &str| k.to_string();
+            match &content {
+                Some(c) => super::dset_content::show(&m, c, &v.view, None, v.scale, &mut d, &text, super::LengthUnits::Metric).unwrap(),
+                None => {}
+            }
+            let mut chains: BTreeMap<(Side, u8), Vec<(i64, i64)>> = BTreeMap::new();
+            for p in &d.prims {
+                if let ViewPrim::Dim { side, chain, a, b, value } = p {
+                    if *chain < ddc_model::INNER_CHAIN {
+                        let (s, t) = if matches!(side, Side::South | Side::North) { (a.0, b.0) } else { (a.1, b.1) };
+                        assert!(((s - t).abs() - value).abs() < 1e-6, "{key}: the figure is the length");
+                        let mm = |v: f64| (v * 1000.0).round() as i64;
+                        chains.entry((*side, *chain)).or_default().push((mm(s.min(t)), mm(s.max(t))));
+                    }
+                }
+            }
+            for (a, b) in [(Side::South, Side::North), (Side::West, Side::East)] {
+                let of = |s: Side| chains.iter().filter(move |c| c.0 .0 == s);
+                for (_, x) in of(a) {
+                    // a floor plan has its chains on all four sides, a plan of one subject on two
+                    assert!(key.starts_with("plan:") || !of(b).any(|(_, y)| x == y), "{s:?} {key}: {x:?} on both sides");
+                }
+                let whole = of(a).flat_map(|c| c.1).map(|c| c.1 - c.0).max().unwrap_or(0);
+                assert!(whole > 0, "{s:?} {key}: no overall size on {a:?}");
+                for (at, c) in of(a).chain(of(b)) {
+                    let mut c = c.clone();
+                    c.sort_unstable();
+                    assert!(c.windows(2).all(|w| w[0].1 == w[1].0), "{s:?} {key} {at:?}: {c:?} has a gap");
+                    let sum: i64 = c.iter().map(|c| c.1 - c.0).sum();
+                    assert_eq!(sum, c[c.len() - 1].1 - c[0].0, "{s:?} {key} {at:?}");
+                    assert!(sum <= whole, "{s:?} {key} {at:?}: longer than the building");
+                }
+            }
+        }
+    }
+}
+
+/// Elevations and sections of a building that stands askew run along its own walls.
+#[test]
+fn a_turned_building_is_looked_at_square() {
+    for deg in [30.0, -20.0, 75.0] {
+        let (m, ids) = turned(deg);
+        let upright = sample(Sample::Office, Stage::Construction).0;
+        let size = |m: &Model, k: ViewKind| -> Vec<f64> {
+            let mut v: Vec<f64> = m.view_defs().unwrap().iter().filter(|d| d.1.kind == k).map(|d| (d.1.b.0 - d.1.a.0).hypot(d.1.b.1 - d.1.a.1)).collect();
+            v.sort_by(f64::total_cmp);
+            v
+        };
+        for (_, d) in m.view_defs().unwrap() {
+            let a = (d.b.1 - d.a.1).atan2(d.b.0 - d.a.0).to_degrees() - deg;
+            assert!((a / 90.0 - (a / 90.0).round()).abs() < 1e-6, "{deg}: {} is off by {a}", d.name);
+        }
+        for k in [ViewKind::Elevation, ViewKind::Section] {
+            let (a, b) = (size(&m, k), size(&upright, k));
+            assert_eq!(a.len(), b.len());
+            assert!(a.iter().zip(&b).all(|(a, b)| (a - b).abs() < 1.0), "{deg} {k:?}: {a:?} against {b:?}");
+        }
+        assert!(!ids.is_empty());
+    }
+}
+
+/// Printed text is never smaller than the smallest height the drawing standard allows.
+#[test]
+fn no_text_of_a_set_is_too_small_to_read_on_paper() {
+    for s in Sample::ALL {
+        let (m, _, ids) = sample(s, Stage::Construction);
+        for id in ids {
+            for (_, x) in with_ctx(&m, |ctx| compose_sheet(&m, id, ctx)).unwrap().drawing.marks {
+                if let Mark::Text { h, s: t, .. } = x {
+                    assert!(h >= 1.8 - 1e-6, "{s:?} sheet {id}: \"{t}\" is {h} mm high");
+                }
+            }
+        }
+    }
+}
+
+/// The project has its own cell with the address, the kind of the document stays in its cell, and
+/// only the outline of the title block is as heavy as the frame.
+#[test]
+fn the_title_block_names_the_project_and_is_ruled_lightly() {
+    let mut m = Model::open(":memory:").unwrap();
+    sample_into(&mut m, Sample::Office).unwrap();
+    let mut i = m.project_info().unwrap();
+    (i.name, i.address, i.checker) = ("North office".into(), "2 Harbour Road".into(), "C. Reed".into());
+    m.set_project_info(&i).unwrap();
+    make(&mut m, &opt(Stage::Construction));
+    let id = sheet_of(&m, "plan:");
+    let def = m.sheet(id).unwrap();
+    let cell = |k: &str| super::stamp_cells("iso", &def.paper, true).unwrap().into_iter().find(|c| c.key == k).unwrap().rect;
+    let d = with_ctx(&m, |ctx| compose_sheet(&m, id, ctx)).unwrap().drawing;
+    let inside = |r: [f64; 4], want: &str| {
+        d.marks.iter().any(|(_, x)| matches!(x, Mark::Text { pos, s, .. } if s == want
+            && pos[0] > r[0] && pos[0] < r[0] + r[2] && pos[1] > r[1] && pos[1] < r[1] + r[3]))
+    };
+    assert!(inside(cell("project"), "North office, 2 Harbour Road"));
+    assert!(inside(cell("checker"), "C. Reed"));
+    assert!(inside(cell("format"), &def.paper));
+    assert!(!inside(cell("document_type"), "North office"));
+    let heavy = d.marks.iter().filter(|(_, x)| matches!(x, Mark::Line { layer, weight, .. } if *layer == super::STAMP && *weight > 0.5)).count();
+    assert_eq!(heavy, 1, "the outline alone");
+}
+
+/// Terrain lines stop at the building, and the entrance has no dimension on its side.
+#[test]
+fn the_ground_does_not_run_through_the_building() {
+    let (m, _, _) = sample(Sample::Office, Stage::Construction);
+    let (_, v) = m.viewports(sheet_of(&m, "site")).unwrap().remove(0);
+    let ViewRef::Plan { level, .. } = v.view else { panic!("a plan") };
+    let mut d = super::set::view_drawing(&m, &v).unwrap();
+    super::dset_content::show(&m, &super::Content::Site, &v.view, None, v.scale, &mut d, &|k: &str| k.to_string(), super::LengthUnits::Metric).unwrap();
+    let rings = m.storey_outlines(level).unwrap();
+    let mut lines = 0;
+    for p in &d.prims {
+        if let ViewPrim::Edge { table: "toposolid", a, b, .. } = p {
+            lines += 1;
+            let mid = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+            assert!(!rings.iter().any(|r| super::dset_content::in_ring(mid, r)), "{a:?} {b:?}");
+        }
+    }
+    assert!(lines > 4, "the plot and a contour are drawn");
+    let sides: Vec<Side> = d.prims.iter().filter_map(|p| if let ViewPrim::Dim { side, .. } = p { Some(*side) } else { None }).collect();
+    assert_eq!(sides.len(), 2, "each overall size once: {sides:?}");
+    assert!(!sides.contains(&Side::West), "the entrance is on the west: {sides:?}");
+}
+
+type Box4 = [f64; 4];
+
+fn clash(a: Box4, b: Box4) -> bool {
+    a[0] < b[2] - 1e-6 && b[0] < a[2] - 1e-6 && a[1] < b[3] - 1e-6 && b[1] < a[3] - 1e-6
+}
+
+fn drawn(m: &Model, sheet: i64) -> super::SheetDrawing {
+    with_ctx(m, |ctx| compose_sheet(m, sheet, ctx)).unwrap().drawing
+}
+
+/// Every text of a sheet that stands upright: the text, its layer and its box, mm.
+fn upright_texts(d: &super::SheetDrawing) -> Vec<(String, usize, Box4)> {
+    d.marks
+        .iter()
+        .filter_map(|(_, x)| match x {
+            Mark::Text { s, layer, rot, .. } if *rot == 0.0 => Some((s.clone(), *layer, super::dset::mark_box(x))),
+            _ => None,
+        })
+        .collect()
+}
+
+fn viewports_of(m: &Model, key: &str) -> Vec<ViewportDef> {
+    let all = m.drawing_set_sheets().unwrap();
+    all.into_iter().filter(|s| s.1.starts_with(key)).flat_map(|s| m.viewports(s.0).unwrap()).map(|v| v.1).collect()
+}
+
+/// The plans of a building turned on its plot are measured along the building: the same sizes and
+/// axes as if it stood square to the sheet, and none along the sheet.
+#[test]
+fn a_turned_building_is_measured_along_its_sides() {
+    let sizes = |m: &Model, turn: f64| -> (Vec<(u8, i64)>, Vec<String>) {
+        let d = super::dset::raw_plan(m, super::dset::tag_levels(m).unwrap()[0]).unwrap();
+        let (mut out, mut axes) = (vec![], vec![]);
+        for p in &d.prims {
+            let (a, b) = match p {
+                ViewPrim::Dim { chain, a, b, value, .. } => {
+                    out.push((*chain, (value * 2000.0).round() as i64));
+                    (a, b)
+                }
+                ViewPrim::Grid { label, a, b, .. } => {
+                    axes.push(label.clone());
+                    (a, b)
+                }
+                _ => continue,
+            };
+            let off = ((b.1 - a.1).atan2(b.0 - a.0).to_degrees() - turn) / 90.0;
+            assert!((off - off.round()).abs() < 1e-4, "{turn}: a line is {} degrees off the building", (off - off.round()) * 90.0);
+        }
+        out.sort_unstable();
+        axes.sort();
+        (out, axes)
+    };
+    let want = sizes(&sample(Sample::Office, Stage::Construction).0, 0.0);
+    assert!(want.0.iter().filter(|d| d.0 < ddc_model::INNER_CHAIN).count() > 20);
+    for deg in [30.0, -20.0] {
+        assert_eq!(sizes(&turned(deg).0, deg), want, "{deg}");
+    }
+}
+
+/// The names of a detail stand clear of each other, and no leader runs through a name.
+#[test]
+fn the_names_of_a_detail_never_lie_on_each_other() {
+    for s in Sample::ALL {
+        let (m, _, _) = sample(s, Stage::Construction);
+        for v in viewports_of(&m, "details") {
+            let mut d = super::set::view_drawing(&m, &v).unwrap();
+            super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string(), super::LengthUnits::Metric).unwrap();
+            let mm = v.scale / 1000.0;
+            let names: Vec<(String, Box4, [(f64, f64); 2])> = d
+                .prims
+                .iter()
+                .filter_map(|p| {
+                    let ViewPrim::Tag { tag } = p else { return None };
+                    // set from the left edge of its column
+                    let (w, h) = super::tag_half(tag.cat, std::slice::from_ref(&tag.text.mark), 2.5);
+                    let left = tag.head.0 - super::dset_content::note_half(&tag.text.mark) * mm;
+                    let b = [left, tag.head.1 - h * mm, left + 2.0 * w * mm, tag.head.1 + h * mm];
+                    let from = (tag.anchor.0.clamp(b[0], b[2]), tag.anchor.1.clamp(b[1], b[3]));
+                    Some((tag.text.mark.clone(), b, [from, tag.anchor]))
+                })
+                .collect();
+            assert!(names.len() >= 2, "{} {}: {names:?}", s.key(), v.title);
+            for (i, a) in names.iter().enumerate() {
+                for (k, b) in names.iter().enumerate() {
+                    assert!(k <= i || !clash(a.1, b.1), "{} {}: {} lies on {}", s.key(), v.title, a.0, b.0);
+                    assert!(k == i || !super::dset_notes::hits((a.2[0], a.2[1]), b.1), "{} {}: the leader of {} runs through {}", s.key(), v.title, a.0, b.0);
+                }
+            }
+        }
+    }
+}
+
+/// A figure too wide for its size stands beside it, not on the lines that end it.
+#[test]
+fn a_narrow_layer_has_its_figure_beside_it() {
+    let (m, _, _) = sample(Sample::House, Stage::Construction);
+    let d = drawn(&m, sheet_of(&m, "details"));
+    let ends: Vec<Box4> = d
+        .marks
+        .iter()
+        .filter(|(_, x)| matches!(x, Mark::Line { layer, pts, closed: false, .. } if *layer == super::DIMS && pts.len() == 2 && (pts[0][0] - pts[1][0]).abs() < 1e-6))
+        .map(|(_, x)| super::dset::mark_box(x))
+        .collect();
+    let narrow: Vec<Box4> = upright_texts(&d).into_iter().filter(|t| t.0 == "15" && t.1 == super::DIMS).map(|t| t.2).collect();
+    assert!(narrow.len() >= 4 && !ends.is_empty(), "{} figures", narrow.len());
+    for t in narrow {
+        assert!(!ends.iter().any(|e| e[0] > t[0] + 0.1 && e[0] < t[2] - 0.1 && e[1] < t[3] && e[3] > t[1]), "{t:?}");
+    }
+}
+
+/// The size of a whole wall is read beside the lines of its layers, not on them, and a level is
+/// named only where nothing is drawn under the name.
+#[test]
+fn figures_of_a_detail_stand_off_the_cut_lines() {
+    let mut whole = 0;
+    for s in [Sample::House, Sample::Office] {
+        let (m, _, _) = sample(s, Stage::Construction);
+        let d = drawn(&m, sheet_of(&m, "details"));
+        let cuts: Vec<Box4> = d
+            .marks
+            .iter()
+            .filter_map(|(_, x)| match x {
+                Mark::Line { layer, pts, closed, .. } if *layer == super::CUT => {
+                    let n = pts.len();
+                    Some((0..if *closed { n } else { n - 1 }).map(|i| [pts[i], pts[(i + 1) % n]]).collect::<Vec<_>>())
+                }
+                _ => None,
+            })
+            .flatten()
+            .filter(|l| (l[0][0] - l[1][0]).abs() < 1e-6)
+            .map(|l| [l[0][0], l[0][1].min(l[1][1]), l[0][0], l[0][1].max(l[1][1])])
+            .collect();
+        assert!(cuts.len() >= 6, "{}", cuts.len());
+        for t in upright_texts(&d) {
+            let figure = t.1 == super::DIMS && t.0 == "365";
+            if figure || t.1 == super::LEVELS {
+                let on = cuts.iter().any(|e| e[0] > t.2[0] && e[0] < t.2[2] && e[1] < t.2[3] && e[3] > t.2[1]);
+                assert!(!on, "{} stands on a cut line, {}", t.0, s.key());
+                whole += figure as usize;
+            }
+        }
+    }
+    assert!(whole >= 4, "{whole}");
+}
+
+/// The lines of a detail tell what they bound: the contour of what carries, layers, thin layers
+/// and hatches each have a weight of their own.
+#[test]
+fn a_detail_draws_each_role_in_its_own_weight() {
+    for s in [Sample::House, Sample::Office] {
+        let (m, _, _) = sample(s, Stage::Construction);
+        let d = drawn(&m, sheet_of(&m, "details"));
+        let of = |want: &[usize]| -> BTreeSet<i64> {
+            d.marks
+                .iter()
+                .filter_map(|(vp, x)| match x {
+                    Mark::Line { weight, layer, .. } if vp.is_some() && want.contains(layer) => Some((weight * 100.0).round() as i64),
+                    _ => None,
+                })
+                .collect()
+        };
+        let cut = of(&[super::CUT]);
+        assert_eq!(cut, BTreeSet::from([18, 25, 50]), "{}: weights of the cut lines", s.key());
+        assert_eq!(of(&[super::HATCH, super::DIMS]), BTreeSet::from([13]), "{}", s.key());
+    }
+}
+
+/// Every cut line of a detail ends on the break line at the latest, and no line runs inside a
+/// body: on its two sides are different parts, or a part and nothing.
+#[test]
+fn the_cut_of_a_detail_ends_at_its_break_and_bodies_are_whole() {
+    for s in Sample::ALL {
+        let (m, _, _) = sample(s, Stage::Construction);
+        let d = drawn(&m, sheet_of(&m, "details"));
+        let top = |vp: usize, on: usize| {
+            d.marks
+                .iter()
+                .filter(|(v, _)| *v == Some(vp))
+                .filter_map(|(_, x)| match x {
+                    Mark::Line { pts, layer, .. } if *layer == on => Some(pts.iter().map(|p| p[1]).fold(f64::NEG_INFINITY, f64::max)),
+                    _ => None,
+                })
+                .fold(f64::NEG_INFINITY, f64::max)
+        };
+        // the notch of a break line reaches 2.5 mm over it
+        // at the base and at a floor the wall goes on above, at the top it ends
+        for vp in 0..viewports_of(&m, "details").len() - 1 {
+            let (cut, notch) = (top(vp, super::CUT), top(vp, super::BEYOND));
+            assert!((notch - 2.5 - cut).abs() < 0.05, "{} {vp}: cut to {cut}, broken at {}", s.key(), notch - 2.5);
+        }
+        for v in viewports_of(&m, "details") {
+            let d = super::set::view_drawing(&m, &v).unwrap();
+            let j = ddc_model::cut_join::join(&d.prims);
+            let parts: Vec<&ViewPrim> = j.prims.iter().filter(|p| matches!(p, ViewPrim::SectionCut { .. })).collect();
+            let at = |q: (f64, f64)| -> Vec<(i64, &str)> {
+                let hold = |p: &&&ViewPrim| match p {
+                    ViewPrim::SectionCut { rings, holes, .. } => super::dset_content::in_ring(q, rings) && !holes.iter().any(|h| super::dset_content::in_ring(q, h)),
+                    _ => false,
+                };
+                parts.iter().filter(hold).filter_map(|p| match p {
+                    ViewPrim::SectionCut { element, material, .. } => Some((*element, material.as_str())),
+                    _ => None,
+                }).collect()
+            };
+            let c = v.crop.unwrap();
+            for l in j.lines.iter().flatten() {
+                for w in l.pts.windows(2) {
+                    let (a, b) = (w[0], w[1]);
+                    let (n, mid) = ((b.0 - a.0).hypot(b.1 - a.1), ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0));
+                    if n < 0.02 || mid.0 < c[0] || mid.0 > c[2] || mid.1 < c[1] || mid.1 > c[3] {
+                        continue;
+                    }
+                    let o = (-(b.1 - a.1) / n * 0.002, (b.0 - a.0) / n * 0.002);
+                    let (p, q) = (at((mid.0 + o.0, mid.1 + o.1)), at((mid.0 - o.0, mid.1 - o.1)));
+                    assert!(p.len() <= 1 && q.len() <= 1, "{}: bodies overlap at {mid:?}: {p:?} {q:?}", s.key());
+                    assert!(p != q, "{}: a line inside {p:?} at {mid:?}", s.key());
+                }
+            }
+        }
+    }
+}
+
+/// The names of a detail stand on no contour, without frames, and their leaders end in a dot.
+#[test]
+fn the_names_of_a_detail_stand_on_no_contour() {
+    for s in Sample::ALL {
+        let (m, _, _) = sample(s, Stage::Construction);
+        let d = drawn(&m, sheet_of(&m, "details"));
+        let cuts: Vec<((f64, f64), (f64, f64))> = d
+            .marks
+            .iter()
+            .filter_map(|(_, x)| match x {
+                Mark::Line { layer, pts, closed, .. } if *layer == super::CUT => {
+                    let n = pts.len();
+                    Some((0..if *closed { n } else { n - 1 }).map(|i| (pts[i], pts[(i + 1) % n])).map(|(a, b)| ((a[0], a[1]), (b[0], b[1]))).collect::<Vec<_>>())
+                }
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        let names: Vec<_> = upright_texts(&d).into_iter().filter(|t| t.1 == super::TAGS).collect();
+        assert!(names.len() >= 15, "{}: {}", s.key(), names.len());
+        for t in &names {
+            assert!(!cuts.iter().any(|l| super::dset_notes::hits(*l, t.2)), "{}: {} stands on a contour", s.key(), t.0);
+        }
+        let on_tags = |f: &dyn Fn(&Mark) -> bool| d.marks.iter().filter(|(v, x)| v.is_some() && f(x)).count();
+        assert_eq!(on_tags(&|x| matches!(x, Mark::Line { layer, closed: true, .. } if *layer == super::TAGS)), 0, "{}: frames", s.key());
+        assert_eq!(on_tags(&|x| matches!(x, Mark::Fill { layer, .. } if *layer == super::TAGS)), names.len(), "{}: a dot for a name", s.key());
+    }
+}
+
+/// The sizes of the footings stand clear of each other and of the pads.
+#[test]
+fn footing_sizes_stand_clear_of_the_pads() {
+    for (m, name) in [(sample(Sample::Office, Stage::Construction).0, "office"), (sample(Sample::Hall, Stage::Construction).0, "hall"), (turned(30.0).0, "turned")] {
+        let level = super::dset::tag_levels(&m).unwrap()[0];
+        let v = viewports_of(&m, "structure:foundation").remove(0);
+        let d = shown(&m, level, &super::Content::Foundation);
+        let pads: Vec<((f64, f64), (f64, f64))> = d
+            .prims
+            .iter()
+            .filter_map(|p| match p {
+                ViewPrim::Edge { table: "iso_footing", a, b, .. } => Some((*a, *b)),
+                _ => None,
+            })
+            .collect();
+        let sizes: Vec<(String, Box4)> = d
+            .prims
+            .iter()
+            .filter_map(|p| match p {
+                ViewPrim::Anno { item } => match &item.shape {
+                    AnnoShape::Text(t) if t.rot_deg == 0.0 => {
+                        let w = t.text.lines().map(|l| super::text_width(l, 2.5)).fold(0.0, f64::max) * 0.1 / 2.0;
+                        Some((t.text.clone(), [t.pos.0 - w, t.pos.1 - 0.62, t.pos.0 + w, t.pos.1]))
+                    }
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect();
+        assert!(sizes.iter().filter(|s| s.0.matches(" x ").count() == 2).count() >= 4, "{name} at 1:{}: {sizes:?}", v.scale);
+        for (i, a) in sizes.iter().enumerate() {
+            assert!(!sizes[i + 1..].iter().any(|b| clash(a.1, b.1)), "{name}: {} lies on another size", a.0);
+            assert!(!pads.iter().any(|p| super::dset_notes::hits(*p, a.1)), "{name}: {} lies on a pad", a.0);
+        }
+    }
+}
+
+/// A room label of a ceiling plan, wider for its finish, still stands inside its room.
+#[test]
+fn ceiling_labels_stay_in_their_rooms() {
+    let (m, _, _) = sample(Sample::Office, Stage::Construction);
+    let mut seen = 0;
+    for level in super::dset::tag_levels(&m).unwrap() {
+        let d = shown(&m, level, &super::Content::Ceiling);
+        for p in &d.prims {
+            let ViewPrim::RoomTag { room, pos, name, number, .. } = p else { continue };
+            // as tall as the sheet sets it at 1:100
+            let th = super::weights("iso", 100.0).unwrap().tag;
+            let w = [name, number].map(|s| super::text_width(s, th)).into_iter().fold(0.0, f64::max) * 0.1 / 2.0;
+            let rings = m.room_quantities(*room).unwrap().unwrap().rings;
+            let (low, high) = (-2.4 * th * 0.1, 1.5 * th * 0.1);
+            for c in [(-w, low), (w, low), (w, high), (-w, high)] {
+                let q = (pos.0 + c.0, pos.1 + c.1);
+                assert!(super::dset_content::in_ring(q, &rings[0]), "{name}, {number} leaves its room");
+            }
+            seen += 1;
+        }
+    }
+    assert!(seen >= 14, "{seen}");
+}
+
+/// The heights of an elevation, the marks of its levels among them, are read apart.
+#[test]
+fn the_heights_of_an_elevation_stand_apart() {
+    for m in [sample(Sample::Block, Stage::Construction).0, turned(30.0).0] {
+        for (id, _) in m.drawing_set_sheets().unwrap().into_iter().filter(|s| s.1.starts_with("elevations")) {
+            let t: Vec<_> = upright_texts(&drawn(&m, id)).into_iter().filter(|t| t.1 == super::LEVELS).collect();
+            for (i, a) in t.iter().enumerate() {
+                for b in &t[i + 1..] {
+                    assert!(!clash(a.2, b.2), "{} lies on {}", a.0, b.0);
+                }
+            }
+        }
+    }
+}
+
+/// A part of a plan drawn larger shows only the sizes that are whole in it.
+#[test]
+fn an_enlarged_part_has_no_size_cut_by_its_edge() {
+    let (m, _, _) = sample(Sample::Block, Stage::Construction);
+    let mut sizes = 0;
+    for v in viewports_of(&m, "enlarged") {
+        let (c, mut d) = (v.crop.unwrap(), super::set::view_drawing(&m, &v).unwrap());
+        super::dset_content::show(&m, &super::Content::Enlarged, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string(), super::LengthUnits::Metric).unwrap();
+        for p in &d.prims {
+            let ViewPrim::Dim { a, b, value, .. } = p else { continue };
+            assert!([a, b].iter().all(|q| q.0 >= c[0] && q.0 <= c[2] && q.1 >= c[1] && q.1 <= c[3]), "{}: {value} runs out", v.title);
+            sizes += 1;
+        }
+    }
+    assert!(sizes > 0);
+}
+
+/// The cover opens with the project in large letters over the tables, and a table that has room
+/// in one column is not cut in two.
+#[test]
+fn the_cover_opens_with_the_project() {
+    let mut m = sample(Sample::House, Stage::Construction).0;
+    let mut i = m.project_info().unwrap();
+    (i.name, i.address, i.client, i.number) = ("North house".into(), "2 Harbour Road".into(), "K. Lund".into(), "2026-17".into());
+    m.set_project_info(&i).unwrap();
+    let cover = sheet_of(&m, "cover");
+    let d = drawn(&m, cover);
+    let tops: Vec<f64> = m.schedule_places(cover).unwrap().iter().map(|p| p.1.pos.1).collect();
+    let top = tops.iter().copied().fold(0.0, f64::max);
+    let find = |s: &str| upright_texts(&d).into_iter().find(|t| t.0.contains(s) && t.2[1] > top).unwrap_or_else(|| panic!("no {s} over the tables"));
+    let name = find("North house");
+    assert!(name.2[3] - name.2[1] > 8.0, "{:?}", name.2);
+    for s in ["2 Harbour Road", "K. Lund", "2026-17"] {
+        assert!(find(s).2[3] < name.2[1], "{s} is under the name");
+    }
+    for s in Sample::ALL {
+        let (m, _, ids) = sample(s, Stage::Construction);
+        for p in ids.iter().flat_map(|&id| m.schedule_places(id).unwrap()) {
+            if let (key, Some(r)) = super::dset::page_key(&p.1.schedule) {
+                assert!(r.len() > 24 || r.start > 0 || !key.starts_with("building"), "{}: {} is cut", s.key(), p.1.schedule);
+            }
+        }
+    }
+}
+
+/// Four views that take two rows stand two by two.
+#[test]
+fn the_elevations_of_a_house_stand_in_even_rows() {
+    let v = viewports_of(&sample(Sample::House, Stage::Construction).0, "elevations");
+    assert_eq!(v.len(), 4);
+    let mut rows: BTreeMap<i64, usize> = BTreeMap::new();
+    let mid = v.iter().map(|v| v.center.1).sum::<f64>() / 4.0;
+    for v in &v {
+        *rows.entry(i64::from(v.center.1 > mid)).or_default() += 1;
+    }
+    assert_eq!(rows.into_values().collect::<Vec<_>>(), [2, 2]);
+}
+
+/// On the plan of a service the names of the rooms stand beside its runs, not on them.
+#[test]
+fn room_names_stand_off_the_runs_of_a_service() {
+    let (m, _, _) = sample(Sample::Office, Stage::Construction);
+    let level = super::dset::tag_levels(&m).unwrap()[0];
+    let d = shown(&m, level, &super::Content::Service("duct".into()));
+    let runs: Vec<((f64, f64), (f64, f64))> = d
+        .prims
+        .iter()
+        .filter_map(|p| match p {
+            ViewPrim::Edge { table: "mep_run", a, b, .. } => Some((*a, *b)),
+            _ => None,
+        })
+        .collect();
+    let walls = super::declutter::cut_edges(&d.prims, &|p| [p.0 * 10.0, p.1 * 10.0]);
+    let mut seen = 0;
+    for p in &d.prims {
+        let ViewPrim::Tag { tag } = p else { continue };
+        // in as many lines as the sheet sets it
+        let th = super::weights("iso", 100.0).unwrap().tag;
+        let (words, _) = super::declutter::tag_words(tag, "m\u{b2}", ".", false, th, [tag.head.0 * 10.0, tag.head.1 * 10.0], &walls);
+        let (w, h) = super::tag_half(TagCat::Room, &words, th);
+        let ddc_model::TagHost::Room(room) = tag.spec.host else { panic!("{words:?}") };
+        let rings = m.room_quantities(room).unwrap().unwrap().rings;
+        for c in [(-w, -h), (w, -h), (w, h), (-w, h)] {
+            assert!(super::dset_content::in_ring((tag.head.0 + c.0 * 0.1, tag.head.1 + c.1 * 0.1), &rings[0]), "{words:?} leaves its room");
+        }
+        let b = [tag.head.0 - w * 0.1, tag.head.1 - h * 0.1, tag.head.0 + w * 0.1, tag.head.1 + h * 0.1];
+        assert!(!runs.iter().any(|r| super::dset_notes::hits(*r, b)), "{words:?} lies on a duct");
+        seen += 1;
+    }
+    assert!(seen >= 7 && !runs.is_empty(), "{seen} rooms");
+}
+
+/// The dot of a name lies in the layer it names, where that layer is seen: not in the footing
+/// that runs through a floor, nor in the roof over a wall.
+#[test]
+fn every_name_of_a_detail_points_into_its_layer() {
+    for s in Sample::ALL {
+        let (m, _, _) = sample(s, Stage::Construction);
+        let mut seen = 0;
+        for v in viewports_of(&m, "details") {
+            let mut d = super::set::view_drawing(&m, &v).unwrap();
+            super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| match k {
+                "cmd.arch.stair" => "[stair]".into(),
+                _ => k.to_string(),
+            }, super::LengthUnits::Metric)
+            .unwrap();
+            let whole = ddc_model::cut_join::join(&d.prims).prims;
+            let at = |prims: &[ViewPrim], q: (f64, f64), of: &dyn Fn(&str, &str) -> bool| {
+                prims.iter().any(|p| match p {
+                    ViewPrim::SectionCut { table, material, rings, holes, .. } => {
+                        of(table, material) && super::dset_content::in_ring(q, rings) && !holes.iter().any(|h| super::dset_content::in_ring(q, h))
+                    }
+                    _ => false,
+                })
+            };
+            for p in &d.prims {
+                let ViewPrim::Tag { tag } = p else { continue };
+                if !super::dset_content::is_note(tag) {
+                    continue;
+                }
+                let name = &tag.text.mark;
+                let own = |t: &str, m: &str| {
+                    let m = super::dset_content::material_name(m);
+                    *name == format!("[{t}]") || *name == m || name.starts_with(&format!("{m} "))
+                };
+                assert!(at(&whole, tag.anchor, &own), "{} {}: {name} points at {:?}", s.key(), v.title, tag.anchor);
+                if !name.contains(" x ") {
+                    assert!(!at(&whole, tag.anchor, &|t, _| t.contains("footing")), "{} {}: {name} points into the footing", s.key(), v.title);
+                } else {
+                    assert!(at(&whole, tag.anchor, &|t, _| t.contains("footing")), "{} {}: {name} points past the footing", s.key(), v.title);
+                }
+                seen += 1;
+            }
+            // a part that is no layer of the junction is named too, wherever it can be seen
+            let c = v.crop.unwrap();
+            for p in &whole {
+                let ViewPrim::SectionCut { table, rings, .. } = p else { continue };
+                // by a grid over the detail: 50 cm2 of it or more are in sight
+                let grid = |i: usize, k: usize| c[k] + (c[k + 2] - c[k]) * (i as f64 + 0.5) / 60.0;
+                let hits = (0..3600).filter(|i| super::dset_content::in_ring((grid(i % 60, 0), grid(i / 60, 1)), rings)).count();
+                let sight = hits as f64 * (c[2] - c[0]) * (c[3] - c[1]) / 3600.0;
+                if !["wall", "slab", "roof", "toposolid"].contains(table) && sight > 0.005 {
+                    let own = |t: &str, _: &str| t == *table;
+                    let named = d.prims.iter().any(|p| matches!(p, ViewPrim::Tag { tag } if super::dset_content::is_note(tag) && at(&whole, tag.anchor, &own)));
+                    assert!(named, "{} {}: a {table} has no name", s.key(), v.title);
+                }
+            }
+        }
+        assert!(seen >= 10, "{}: {seen} names", s.key());
+    }
+}
+
+/// In a section what is cut and carries stands out by a close hatch, with no fill; in a detail
+/// concrete shows its stones.
+#[test]
+fn the_carrying_parts_of_a_section_have_a_tone() {
+    let (m, _, _) = sample(Sample::Office, Stage::Construction);
+    let d = drawn(&m, sheet_of(&m, "sections"));
+    assert_eq!(d.marks.iter().filter(|(_, x)| matches!(x, Mark::Fill { layer, .. } if *layer == super::CUT)).count(), 0, "a cut is filled");
+    // where the 45 degree lines cross the vertical through the origin, sorted: neighbours of one part
+    let mut at: Vec<i64> = d
+        .marks
+        .iter()
+        .filter_map(|(_, x)| match x {
+            Mark::Line { layer, pts, .. } if *layer == super::HATCH && pts.len() == 2 => {
+                let (dx, dy) = (pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]);
+                ((dx - dy).abs() < 1e-6 && dx.abs() > 0.5).then(|| ((pts[0][1] - pts[0][0]) * 1000.0).round() as i64)
+            }
+            _ => None,
+        })
+        .collect();
+    at.sort_unstable();
+    at.dedup();
+    // 0.7 mm apart is 0.99 mm along the vertical
+    let close = at.windows(2).filter(|w| w[1] - w[0] <= 1000).count();
+    assert!(close >= 100, "{close} of {} lines stand close", at.len());
+    let d = drawn(&m, sheet_of(&m, "details"));
+    let stones = d.marks.iter().filter(|(_, x)| matches!(x, Mark::Line { layer, closed: true, pts, .. } if *layer == super::HATCH && pts.len() == 3)).count();
+    assert!(stones >= 20, "{stones} stones in the concrete");
+}
+
+/// The sizes of a wall stand over its break line, on no hatch and no layer, and a narrow one on
+/// a line of its own beside the wall.
+#[test]
+fn the_sizes_of_a_detail_stand_off_the_cut() {
+    for s in [Sample::House, Sample::Office] {
+        let (m, _, _) = sample(s, Stage::Construction);
+        let d = drawn(&m, sheet_of(&m, "details"));
+        let drawn_on: Vec<Box4> = d
+            .marks
+            .iter()
+            .filter(|(vp, x)| {
+                vp.is_some() && matches!(x, Mark::Line { layer, .. } | Mark::Fill { layer, .. } if [super::CUT, super::HATCH].contains(layer))
+            })
+            .map(|(_, x)| super::dset::mark_box(x))
+            .collect();
+        let sizes: Vec<_> = upright_texts(&d).into_iter().filter(|t| t.1 == super::DIMS).collect();
+        assert!(sizes.len() >= 15, "{}: {}", s.key(), sizes.len());
+        for t in &sizes {
+            assert!(!drawn_on.iter().any(|b| clash(*b, t.2)), "{}: {} stands on the cut", s.key(), t.0);
+        }
+    }
+}
+
+/// What runs on past a detail is broken off at every side it leaves by.
+#[test]
+fn a_detail_is_broken_off_wherever_its_cut_goes_on() {
+    let part = |b: [f64; 4]| ViewPrim::SectionCut {
+        table: "roof",
+        element: 1,
+        material: "wood".into(),
+        rings: vec![(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])],
+        holes: vec![],
+    };
+    // it ends at the edge itself, runs over it, or ends well inside
+    for (right, broken) in [(1.0, true), (1.4, true), (0.9, false)] {
+        let lines = super::dset_content::break_lines(&[part([0.3, 0.4, right, 0.6])], [0.0, 0.0, 1.0, 1.0], 0.005);
+        assert_eq!(!lines.is_empty(), broken, "{right}: {lines:?}");
+    }
+}
+
+/// An axis the building has moved away from stays on every sheet: the check names it.
+#[test]
+fn an_axis_no_wall_or_column_holds_is_named() {
+    let (mut m, _, _) = sample(Sample::House, Stage::Construction);
+    assert!(!codes(&audit(&m)).contains("axis_loose"), "{:?}", audit(&m).findings);
+    m.add_grid(&ddc_model::GridSpec::line("Z", (1000.0, 0.0), (1000.0, 10.0))).unwrap();
+    let r = audit(&m);
+    let f = r.findings.iter().find(|f| f.code == "axis_loose").expect("the axis is named");
+    assert_eq!(f.names, ["Z"]);
+}
+
+#[test]
+fn an_axis_held_by_a_curtain_wall_an_arc_wall_or_a_beam_is_not_loose() {
+    let mut m = Model::open(":memory:").unwrap();
+    for (name, a, b) in [("C", (20.0, -1.0), (20.0, 9.0)), ("R", (40.0, -1.0), (40.0, 9.0)), ("B", (-1.0, 30.0), (6.0, 30.0)), ("Z", (60.0, -1.0), (60.0, 9.0))] {
+        m.add_grid(&ddc_model::GridSpec::line(name, a, b)).unwrap();
+    }
+    // the rows only: the audit reads them, and they name no types to build from
+    for q in [
+        "INSERT INTO curtain_wall(level,name,ax,ay,bx,by,bulge,base_offset,height,ugrid,vgrid,mullion_in,mullion_border) VALUES(1,'c',20,0,20,8,0,0,3,'','','','')",
+        "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,bulge) VALUES(1,1,40,0,40,8,0,3,0.5)",
+        "INSERT INTO beam(level,mtype,ax,ay,az,bx,by,bz,bulge,yjust,zjust,rotation,start_ext,end_ext,join_start,join_end) VALUES(1,1,0,30,3,5,30,3,0,0,0,0,0,0,'','')",
+    ] {
+        m.sql().execute(q, []).unwrap();
+    }
+    assert_eq!(super::dset_audit::loose_axes(&m).unwrap(), ["Z"]);
+}
+
+#[test]
+fn the_axes_of_a_turned_building_are_checked_along_its_sides() {
+    let mut m = Model::open(":memory:").unwrap();
+    let at = |x: f64, y: f64| ddc_model::views_axes::turned((x, y), 0.5);
+    let ((ax, ay), (bx, by)) = (at(0.0, 0.0), at(0.0, 8.0));
+    let q = "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,bulge) VALUES(1,1,?1,?2,?3,?4,0,3,0)";
+    m.sql().execute(q, [ax, ay, bx, by]).unwrap();
+    for (name, x) in [("H", 0.0), ("Z", 60.0)] {
+        m.add_grid(&ddc_model::GridSpec::line(name, at(x, -1.0), at(x, 9.0))).unwrap();
+    }
+    assert_eq!(super::dset_audit::loose_axes(&m).unwrap(), ["Z"]);
 }

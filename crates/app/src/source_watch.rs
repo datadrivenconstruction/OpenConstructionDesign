@@ -6,6 +6,7 @@
 //! rebound silently. A different hash shows a strip with Update model / Compare / Ignore this
 //! version. Nothing here changes the model without a click.
 
+use crate::off_why::Why as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver};
@@ -408,7 +409,7 @@ fn strip_ui(
                 // the banner's margins and its icon come on top of this width
                 let inner = width - 4.0 * space::MD - ddc_ui::theme::icon_size::SM as f32;
                 // the banner lays its icon and content side by side: the rows stack in one column
-                ui.vertical(|ui| {
+                crate::ui_kit::column(ui, |ui| {
                     ui.set_width(inner);
                     ui.set_max_width(inner);
                     let text = match item {
@@ -440,7 +441,7 @@ fn strip_ui(
                             let label = cat.t(key);
                             let r = if *tone == Tone::Accent {
                                 let enabled = !(busy && *key == "src.watch.update");
-                                crate::ui_kit::primary_button(ui, label, enabled)
+                                crate::ui_kit::primary_button(ui, label, enabled).why_off("busy")
                             } else {
                                 Button::quiet(&label).show(ui, &th)
                             };
@@ -601,8 +602,9 @@ pub fn reimport_ifc(a: &mut EditorApp, path: &Path, source: &str) {
     }
     a.src.assistant = None;
     let p = path.to_path_buf();
+    let lang = crate::ui_lang().code();
     let job = Job::spawn("job.title.import", move |c: &Arc<crate::jobs::Progress>| {
-        ddc_io::ifc::plan_file(&p, c)
+        ddc_io::words::saying_in(lang, || ddc_io::ifc::plan_file(&p, c))
             .map(Arc::new)
             .map_err(|e| e.to_string())
     });
@@ -616,8 +618,11 @@ fn poll_update(a: &mut EditorApp, ctx: &egui::Context) {
     match job.poll() {
         Poll::Running => ctx.request_repaint_after(Duration::from_millis(100)),
         Poll::Cancelled => {
-            if let Some((_, source)) = a.src.watch.update.take() {
+            if let Some((job, source)) = a.src.watch.update.take() {
                 a.src.settle(&source, false);
+                if job.ctl.out_of_memory() {
+                    crate::open::build::starved(a, &job.ctl);
+                }
             }
         }
         Poll::Failed(e) => {

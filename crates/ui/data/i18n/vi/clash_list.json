@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Áp dụng sửa",
  "clash_list.err.tol": "Dung sai: nhập chiều dài (0 trở lên), ví dụ 50 hoặc 2 in",
  "clash_list.sleeve_no_host": "Ống bọc cần một tường hoặc sàn trong cặp",
- "clash_list.err.gap": "Khe hở: nhập chiều dài (0 trở lên), ví dụ 50 hoặc 2 in"
+ "clash_list.err.gap": "Khe hở: nhập chiều dài (0 trở lên), ví dụ 50 hoặc 2 in",
+ "clash_list.fix_all": "Sửa mọi trường hợp tương tự",
+ "clash_list.fix_all_apply": "Sửa {n}",
+ "clash_list.fix_all_done": "Đã sửa {fixed}/{found} chỗ giao cắt trong một bước",
+ "clash_list.fix_all_hint": "Áp dụng cách sửa đã chọn cho mọi chỗ cùng một hệ thống xuyên qua cùng loại phần tử; bạn thấy số lượng trước, và một lần hoàn tác khôi phục tất cả",
+ "clash_list.fix_all_none": "Nhóm này không có gì để sửa",
+ "clash_list.fix_all_preview": "Có thể sửa {fixable}/{found} chỗ giao cắt, {skipped} chỗ giữ nguyên"
 }

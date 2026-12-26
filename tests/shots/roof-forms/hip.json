@@ -1,0 +1,174 @@
+{
+ "prompt": "A house under a hip roof",
+ "calls": [
+  [
+   "create_elements",
+   {
+    "title": "Walls",
+    "cat": "wall",
+    "items": [
+     {
+      "a": [
+       0,
+       0
+      ],
+      "b": [
+       10,
+       0
+      ],
+      "height": 9.0
+     },
+     {
+      "a": [
+       10,
+       0
+      ],
+      "b": [
+       10,
+       7
+      ],
+      "height": 9.0
+     },
+     {
+      "a": [
+       10,
+       7
+      ],
+      "b": [
+       0,
+       7
+      ],
+      "height": 9.0
+     },
+     {
+      "a": [
+       0,
+       7
+      ],
+      "b": [
+       0,
+       0
+      ],
+      "height": 9.0
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Roof",
+    "cat": "roof",
+    "items": [
+     {
+      "ring": [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        0
+       ],
+       [
+        10,
+        7
+       ],
+       [
+        0,
+        7
+       ]
+      ],
+      "offset": 3.0,
+      "slope": 35,
+      "overhang": 0.4
+     }
+    ]
+   }
+  ],
+  [
+   "update_elements",
+   {
+    "title": "Roof form",
+    "target": {
+     "refs": [
+      "roof:n5"
+     ]
+    },
+    "set": {
+     "slopes": [
+      35,
+      35,
+      35,
+      35
+     ]
+    }
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Windows",
+    "cat": "window",
+    "items": [
+     {
+      "wall": "wall:n1",
+      "along": 2.5,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n1",
+      "along": 7.5,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n2",
+      "along": 1.75,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n2",
+      "along": 5.25,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n3",
+      "along": 2.5,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n3",
+      "along": 7.5,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n4",
+      "along": 1.75,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n4",
+      "along": 5.25,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     }
+    ]
+   }
+  ]
+ ]
+}

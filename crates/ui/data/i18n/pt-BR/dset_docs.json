@@ -101,6 +101,7 @@
  "dset.audit.outside": "Fora da moldura: {names}",
  "dset.audit.overlap": "Sobrepostos: {names}",
  "dset.audit.stamp_empty": "Vazio no carimbo: {names}",
+ "dset.audit.axis_loose": "Eixos que não estão sobre nenhuma parede ou pilar: {names}",
  "dset.audit.build": "Notas do desenho: {names}",
  "dset.warn.rooms_max": "As plantas ampliadas mostram {n} áreas molhadas; outras {rest} de tamanhos diferentes ficam de fora, limite de um conjunto",
  "dset.title.foundation": "Planta de fundações de {level}",

@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "যোগ্য প্রকৌশলীকে দিয়ে যাচাই করান",
+ "combo.report.label": "লোড সমাহার",
+ "combo.report.rule": "নিয়ম {rule}",
+ "combo.state.accidental": "দুর্ঘটনাজনিত",
+ "combo.state.seismic": "ভূকম্পীয়",
+ "combo.state.sls_char": "সার্ভিসেবিলিটি, বৈশিষ্ট্যসূচক",
+ "combo.state.sls_freq": "সার্ভিসেবিলিটি, ঘন ঘন",
+ "combo.state.sls_qp": "সার্ভিসেবিলিটি, আধা-স্থায়ী",
+ "combo.state.uls": "চূড়ান্ত সীমা অবস্থা"
+}

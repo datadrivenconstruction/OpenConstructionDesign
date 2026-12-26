@@ -311,7 +311,7 @@ pub fn export_ifc_file(
 
 /// [`export_ifc_file`] with the schema, element types, common property sets and header of
 /// `opts`: the same result as [`super::export_ifc_with`], written to a file. No step holds the
-/// file in memory: the body streams to a `.part` file, the post-pass reads it back through a
+/// file in memory: the body streams to a side file of its own, the post-pass reads it back through a
 /// streamed index and writes line by line to a temp file beside `path`, which becomes `path`
 /// only when it is complete and checked. `ctl` shows each step and is heard between and in them.
 pub fn export_ifc_file_with(
@@ -332,7 +332,11 @@ fn export_file_steps(
     opts: &super::post::IfcOptions,
     on_step: &mut dyn FnMut(&'static str),
 ) -> Result<ExportStats, String> {
-    let tmp = ["part", "kept", "post", "unit"].map(|x| PathBuf::from(format!("{}.{x}", path.display())));
+    // behind a link the side files belong beside the real file: a rename cannot cross volumes
+    let real = crate::fsutil::resolve(path)?;
+    let path = real.as_path();
+    crate::fsutil::sweep_leftovers(path);
+    let tmp = ["part", "kept", "post", "unit"].map(|x| crate::fsutil::own_path(path, x));
     let done = post_steps(model, path, file_name, &ctl, opts, &tmp, on_step);
     for t in &tmp {
         let _ = ddc_model::fs::remove_file(t);
@@ -459,7 +463,7 @@ fn post_steps(
         c.set_bytes(true);
     }
     check_step_file(fin, ctl.as_ref())?;
-    ddc_model::fs::rename(fin, path).map_err(|e| e.to_string())?;
+    crate::fsutil::commit_part(fin, path).map_err(|e| e.to_string())?;
     stats.bytes = ddc_model::fs::metadata(path).map_err(|e| e.to_string())?.len();
     Ok(stats)
 }
@@ -846,11 +850,40 @@ mod tests {
     }
 
     fn temps_left(dir: &Path) -> Vec<String> {
-        ["part", "kept", "post", "unit"]
-            .iter()
-            .filter(|x| dir.join(format!("m.ifc.{x}")).exists())
-            .map(|x| x.to_string())
+        ddc_model::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|n| n != "m.ifc")
             .collect()
+    }
+
+    #[test]
+    fn a_persons_files_beside_the_export_survive_it() {
+        let (m, _) = model();
+        let dir = std::env::temp_dir().join(format!("ddc-sv3-theirs-{}", std::process::id()));
+        let _ = ddc_model::fs::remove_dir_all(&dir);
+        ddc_model::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("m.ifc");
+        let theirs = ["part", "kept", "post", "unit"].map(|x| dir.join(format!("m.ifc.{x}")));
+        for f in &theirs {
+            ddc_model::fs::write(f, "theirs").unwrap();
+        }
+        let intact = || theirs.iter().all(|f| ddc_model::fs::read_to_string(f).is_ok_and(|t| t == "theirs"));
+        let o = at(IfcSchema::Ifc4, Some(super::super::units::LengthUnit::Millimetre));
+        export_ifc_file_with(&m, &p, "m.ifc", None, &o).unwrap();
+        assert!(intact());
+        ddc_model::fs::write(&p, "old").unwrap();
+        let c = Progress::new();
+        export_file_steps(&m, &p, "m.ifc", Some(c.clone()), &o, &mut |s| {
+            if s == "check" {
+                c.cancel();
+            }
+        })
+        .unwrap_err();
+        assert_eq!(ddc_model::fs::read_to_string(&p).unwrap(), "old");
+        assert!(intact());
+        assert_eq!(ddc_model::fs::read_dir(&dir).unwrap().count(), 5, "nothing of the export is left");
+        let _ = ddc_model::fs::remove_dir_all(&dir);
     }
 
     #[test]

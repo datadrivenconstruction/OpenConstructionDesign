@@ -223,6 +223,8 @@ pub struct Look {
     pub sky: Option<ddc_render::SkyPreset>,
     /// `--hide-cat LIST`: 3D categories ([`crate::view3d::CATS`]) left out of the image.
     pub hide: Vec<String>,
+    /// `--render "k=v ..."`: render settings over the view's own, as the ui-shot `render` step.
+    pub render: Option<String>,
 }
 
 /// `--hide-cat` names to the categories of the 3D view (`wall door window curtain floor mep
@@ -315,7 +317,8 @@ impl Look {
             })?),
         };
         let hide = get("--hide-cat")?.map(|l| hide_cats(&l)).transpose()?.unwrap_or_default();
-        Ok(Look { style, bg, camera, turntable, supersample, sun, sky, hide })
+        let render = crate::render_look::words_arg(get("--render")?.as_deref())?;
+        Ok(Look { style, bg, camera, turntable, supersample, sun, sky, hide, render })
     }
 
     /// The flags that only the 3D view takes must not be dropped quietly by another `--view`.
@@ -331,6 +334,7 @@ impl Look {
             (self.sun.is_some(), "--sun"),
             (self.sky.is_some(), "--sky"),
             (!self.hide.is_empty(), "--hide-cat"),
+            (self.render.is_some(), "--render"),
         ] {
             if set {
                 return Err(format!("{flag} applies to the 3D view; --view {view} does not show it"));
@@ -338,6 +342,84 @@ impl Look {
         }
         Ok(())
     }
+}
+
+/// One image to make: where, which view, how large and how painted.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Frame {
+    pub out: PathBuf,
+    pub view: String,
+    pub size: (u32, u32),
+    pub look: Look,
+}
+
+/// Keys a `--shots` entry may hold besides `out`: the flags without their dashes.
+const FRAME_KEYS: [&str; 12] = ["view", "size", "style", "bg", "camera", "turntable", "supersample", "sun", "sky", "hide-cat", "render", "out"];
+
+/// `--view`, `--size` and the look flags, `get` giving a flag's value (`out` stays empty).
+pub fn frame_args(get: &dyn Fn(&str) -> Result<Option<String>, String>) -> Result<Frame, String> {
+    let view = get("--view")?.unwrap_or_else(|| "plan".into());
+    if !accepts_view(&view) {
+        return Err(format!(
+            "--view {view}: expected plan, 3d, section, both, all, section:N, elevation:S or the name of a saved 3D view"
+        ));
+    }
+    let look = Look::from_args(get)?;
+    look.check(&view)?;
+    let size = match get("--size")? {
+        None => SIZE,
+        Some(s) => s
+            .split_once('x')
+            .and_then(|(w, h)| Some((w.parse::<u32>().ok()?, h.parse::<u32>().ok()?)))
+            .filter(|(w, h)| *w > 0 && *h > 0)
+            .ok_or_else(|| format!("--size {s}: expected WxH"))?,
+    };
+    Ok(Frame { out: PathBuf::new(), view, size, look })
+}
+
+/// The frames of the `--shots` list `file`; `get` reads the command line, whose flags are the
+/// defaults of every entry, and `shot` names the frames that have no `out`.
+pub fn frames(file: &Path, shot: &Path, get: &dyn Fn(&str) -> Result<Option<String>, String>) -> Result<Vec<Frame>, String> {
+    let at = |e: String| format!("--shots {}: {e}", file.display());
+    let text = std::fs::read_to_string(file).map_err(|e| at(e.to_string()))?;
+    let list: Vec<serde_json::Map<String, Value>> =
+        serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|e| at(format!("expected a JSON array of objects: {e}")))?;
+    if list.is_empty() {
+        return Err(at("the list is empty".into()));
+    }
+    let dir = file.parent().unwrap_or(Path::new(""));
+    let stem = shot.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let width = list.len().to_string().len().max(3);
+    let mut out: Vec<Frame> = Vec::with_capacity(list.len());
+    for (i, entry) in list.iter().enumerate() {
+        let at = |e: String| format!("--shots {}: entry {}: {e}", file.display(), i + 1);
+        let mut values = std::collections::HashMap::new();
+        for (k, v) in entry {
+            if !FRAME_KEYS.contains(&k.as_str()) {
+                return Err(at(format!("unknown key \"{k}\"; keys are {}", FRAME_KEYS.join(", "))));
+            }
+            let v = match v {
+                Value::String(s) => s.clone(),
+                Value::Number(n) => n.to_string(),
+                _ => return Err(at(format!("\"{k}\" must be text or a number"))),
+            };
+            values.insert(format!("--{k}"), v);
+        }
+        let of = |name: &str| match values.get(name) {
+            Some(v) => Ok(Some(v.clone())),
+            None => get(name),
+        };
+        let mut f = frame_args(&of).map_err(at)?;
+        f.out = match values.get("--out") {
+            Some(p) => dir.join(p),
+            None => shot.with_file_name(format!("{stem}_{:0width$}.png", i + 1)),
+        };
+        if let Some(k) = out.iter().position(|p| p.out == f.out) {
+            return Err(at(format!("writes the same file as entry {}", k + 1)));
+        }
+        out.push(f);
+    }
+    Ok(out)
 }
 
 /// The largest supersampling up to `asked` whose painted window stays within the `side` pixels an
@@ -510,7 +592,7 @@ fn fit_into(src: &[u8], dim: (u32, u32), want: (u32, u32)) -> Vec<u8> {
 }
 
 /// Pixels of `r` out of a `dim` frame.
-fn crop(px: &[u8], dim: (u32, u32), r: egui::Rect) -> (Vec<u8>, (u32, u32)) {
+pub(crate) fn crop(px: &[u8], dim: (u32, u32), r: egui::Rect) -> (Vec<u8>, (u32, u32)) {
     let (x0, y0) = (r.min.x.max(0.0).round() as u32, r.min.y.max(0.0).round() as u32);
     let w = (r.width().round() as u32).min(dim.0.saturating_sub(x0));
     let h = (r.height().round() as u32).min(dim.1.saturating_sub(y0));
@@ -560,19 +642,52 @@ fn paint(
 /// Paints the app until the canvas is `want`, sets the view each frame through `step` (with
 /// the canvas rectangle), and returns the canvas of the last steady frame.
 pub(crate) fn capture(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), step: Step<'_>) -> Result<Timed, String> {
+    capture_smooth(rs, app, want, 1, step)
+}
+
+/// The sub-pixel shifts of an `s` by `s` grid: the centres of the cells of one pixel.
+fn nudges(s: u32) -> Vec<(f32, f32)> {
+    let at = |i: u32| (i as f32 + 0.5) / s as f32 - 0.5;
+    (0..s).flat_map(|y| (0..s).map(move |x| (at(x), at(y)))).collect()
+}
+
+/// Channel sums of pictures of one size.
+fn mean(sum: &[u32], n: u32) -> Vec<u8> {
+    sum.iter().map(|v| ((v + n / 2) / n) as u8).collect()
+}
+
+#[cfg(not(feature = "gui"))]
+fn nudge(rs: &RenderState, _: (f32, f32)) {
+    match *rs {}
+}
+
+#[cfg(feature = "gui")]
+fn nudge(rs: &RenderState, to: (f32, f32)) {
+    if let Some(r) = rs.renderer.write().callback_resources.get_mut::<ddc_render::Renderer>() {
+        r.set_nudge(to.0, to.1);
+    }
+}
+
+/// As [`capture`]; with `smooth` above 1 the picture is the mean of `smooth * smooth` frames of
+/// the same size, each shifted by a part of a pixel.
+fn capture_smooth(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), smooth: u32, step: Step<'_>) -> Result<Timed, String> {
     let _one = crate::ai::render_off::one_picture();
     let _quiet = crate::ai::render_off::CaptureGuard::on();
     // the canvas alone, as the agent's pictures: without chrome it fills the window at any size
     let clean = std::mem::replace(&mut app.chrome.fold.clean, true);
+    let _ = shot::take_failure();
     // a saved picture draws every edge line, the live view may not
     crate::shot::all_edges(rs, true);
-    let r = capture_clean(rs, app, want, step);
+    let r = capture_clean(rs, app, want, smooth, step);
     crate::shot::all_edges(rs, false);
     app.chrome.fold.clean = clean;
-    r
+    match shot::take_failure() {
+        Some(e) => Err(format!("offscreen rendering failed: {e}")),
+        None => r,
+    }
 }
 
-fn capture_clean(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), step: Step<'_>) -> Result<Timed, String> {
+fn capture_clean(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), smooth: u32, step: Step<'_>) -> Result<Timed, String> {
     let big = (want.0 + PAD.0, want.1 + PAD.1);
     let (_, probe) = paint(rs, app, &egui::Context::default(), big, (0, 3), &mut *step);
     let probe = probe.ok_or("the view has no canvas")?;
@@ -595,10 +710,23 @@ fn capture_clean(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), step: 
     let mut steady = Vec::with_capacity(STEADY_FRAMES);
     for i in 0..STEADY_FRAMES {
         // symbols and refinements built in the background land in the saved frame
+        let span = crate::shot_timing::span("settle.sleep");
         std::thread::sleep(std::time::Duration::from_millis(100));
+        drop(span);
         let t = Instant::now();
         (px, seen) = paint(rs, app, &ctx, dim, (8 + i, 1), &mut *step);
         steady.push(t.elapsed().as_secs_f64() * 1000.0);
+    }
+    if smooth > 1 {
+        let mut sum = vec![0u32; px.len()];
+        let shifts = nudges(smooth);
+        for (i, &to) in shifts.iter().enumerate() {
+            nudge(rs, to);
+            (px, seen) = paint(rs, app, &ctx, dim, (8 + STEADY_FRAMES + i, 1), &mut *step);
+            sum.iter_mut().zip(&px).for_each(|(s, p)| *s += u32::from(*p));
+        }
+        nudge(rs, (0.0, 0.0));
+        px = mean(&sum, shifts.len() as u32);
     }
     let r = seen.ok_or("the view has no canvas")?;
     let (c, cdim) = crop(&px, dim, r);
@@ -657,19 +785,21 @@ fn paint_one(
     rs: &RenderState,
     app: &mut EditorApp,
     s: Shot,
-    fa: &FileArgs,
+    fa: &Frame,
     level: i64,
     turn: f32,
     info: &mut serde_json::Map<String, Value>,
 ) -> Result<Timed, String> {
     let size = fa.size;
-    let ss = fitting_supersample(size, fa.look.supersample, shot::max_side(rs))?;
-    if ss < fa.look.supersample {
+    let asked = if s == Shot::View3d { 1 } else { fa.look.supersample };
+    let ss = fitting_supersample(size, asked, shot::max_side(rs))?;
+    if ss < asked {
         info.insert("supersample".into(), json!(ss));
     }
     let big = (size.0 * ss, size.1 * ss);
     let grab = |t: Result<Timed, String>| {
         t.map(|mut t| {
+            let _span = crate::shot_timing::span("downscale");
             t.rgba = downscale(&t.rgba, big, ss);
             t
         })
@@ -696,10 +826,16 @@ fn paint_one(
             hide_in_view(app, look);
             app.view.sun = look.sun;
             app.view.sky = look.sky;
+            app.view.render_words = look.render.clone();
             let elevation = app.ed.elevation;
+            // the realistic style already gathers shifted samples over its still frames
+            let smooth = match app.view.nav.style {
+                ddc_render::VisualStyle::Realistic => 1,
+                _ => look.supersample,
+            };
             let mut go = |paper: Color32| {
                 PAPER.with(|p| p.set(Some(paper)));
-                let r = capture(rs, app, big, &mut |app, r| {
+                let r = capture_smooth(rs, app, big, smooth, &mut |app, r| {
                     let aspect = r.width() / r.height().max(1.0);
                     // the saved eye turns about its own target; `--camera` still overrides it
                     if let (Some(cam), None) = (&saved, look.camera) {
@@ -770,7 +906,15 @@ pub fn turn_path(out: &Path, f: u32, n: u32) -> PathBuf {
 pub fn render(l: Loaded, fa: &FileArgs, rs: &RenderState, backend: String) -> Result<Value, String> {
     let out = fa.screenshot.clone().ok_or("no --screenshot path")?;
     let level = plan_level(&l.ed, fa.level.as_deref())?;
-    let mut app = EditorApp::new(l.ed, Some(rs), backend);
+    let span = crate::shot_timing::span("app.init");
+    let (rs, mut app) = {
+        let _one = crate::ai::render_off::one_picture();
+        let rs = shot::own_renderer(rs);
+        let app = EditorApp::new(l.ed, Some(&rs), backend);
+        (rs, app)
+    };
+    let rs = &rs;
+    drop(span);
     // the window's language rule: `--lang`, the saved choice, the system language
     let argv: Vec<String> = std::env::args().collect();
     app.apply_start_lang(&argv, &crate::prefs::Prefs::load(), crate::shell::settings_win::system_lang());
@@ -781,6 +925,28 @@ pub fn render(l: Loaded, fa: &FileArgs, rs: &RenderState, backend: String) -> Re
     let mut pngs = vec![];
     let mut timing = serde_json::Map::new();
     let mut skipped = vec![];
+    let one = Frame { out, view: fa.view.clone(), size: fa.size, look: fa.look.clone() };
+    let list = if fa.shots.is_empty() { std::slice::from_ref(&one) } else { &fa.shots };
+    // what a saved view or a frame's own look leaves behind, put back before the next frame
+    let start = (app.view.nav.style, app.view.gfx.pin(), app.view.camera.clone(), app.ed.level);
+    for (n, frame) in list.iter().enumerate() {
+    let fa = frame;
+    let began = Instant::now();
+    if n > 0 {
+        app.view.nav.style = start.0;
+        app.view.gfx.set_pin(&start.1);
+        app.view.camera = start.2.clone();
+        app.ed.set_level(start.3);
+        (app.view.section_box, app.view.section_plane, app.view.free) = (None, None, None);
+        app.view.turn = 0.0;
+        app.view.boxed.clear();
+        // the words of the frame before: the view reads its own settings again
+        app.view.render_words = None;
+        app.view.nav.reread_view();
+        app.view.nav.set_view_hidden(Default::default());
+        app.view.nav.current = None;
+        app.view.nav.temp = None;
+    }
     for &s in shots(&fa.view) {
         if s == Shot::Section {
             let bb = app.ed.model.plan_bbox().map_err(|e| e.to_string())?;
@@ -799,7 +965,8 @@ pub fn render(l: Loaded, fa: &FileArgs, rs: &RenderState, backend: String) -> Re
             Shot::Named => "view",
         };
         for f in 0..turns.max(1) {
-            let path = if turns > 0 { turn_path(&out_path(&out, &fa.view, s), f, turns) } else { out_path(&out, &fa.view, s) };
+            let base = out_path(&fa.out, &fa.view, s);
+            let path = if turns > 0 { turn_path(&base, f, turns) } else { base };
             let turn = std::f32::consts::TAU * f as f32 / turns.max(1) as f32;
             let t = paint_one(rs, &mut app, s, fa, level, turn, &mut info)?;
             shot::save_png(&path, fa.size, &t.rgba)?;
@@ -807,6 +974,10 @@ pub fn render(l: Loaded, fa: &FileArgs, rs: &RenderState, backend: String) -> Re
             timing.insert(format!("{k}_frame_ms"), json!(t.steady_ms));
             timing.insert(format!("{k}_first_ms"), json!(t.first_ms));
         }
+    }
+    if list.len() > 1 {
+        eprintln!("shot {}/{}: {} in {:.1} s", n + 1, list.len(), fa.out.display(), began.elapsed().as_secs_f64());
+    }
     }
     let mut v = json!({
         "size": [fa.size.0, fa.size.1], "png": pngs,
@@ -1003,6 +1174,36 @@ mod tests {
     }
 
     #[test]
+    fn render_words_light_the_still_and_can_take_the_painted_ground_away() {
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let dir = std::env::temp_dir().join(format!("ddc_render_words_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let shoot = |words: Option<&str>, name: &str| -> Vec<u8> {
+            let out = dir.join(name);
+            let mut v = vec!["--screenshot", out.to_str().unwrap(), "--size", "200x120", "--view", "3d", "--style", "realistic", "--sky", "noon"];
+            if let Some(w) = words {
+                v.extend_from_slice(&["--render", w]);
+            }
+            let fa = crate::headless_file::parse(&flags(&v)).unwrap().unwrap();
+            let l = Loaded { ed: small_project(), drawings: crate::drawing::Drawings::new() };
+            render(l, &fa, &rs, "test".into()).unwrap();
+            let png = png::Decoder::new(std::io::BufReader::new(std::fs::File::open(&out).unwrap()));
+            let mut reader = png.read_info().unwrap();
+            let mut px = vec![0; reader.output_buffer_size()];
+            reader.next_frame(&mut px).unwrap();
+            px
+        };
+        let sum = |px: &[u8]| -> u64 { px.iter().map(|&v| u64::from(v)).sum() };
+        let plain = shoot(None, "a.png");
+        let off = shoot(Some("ground=off"), "b.png");
+        let changed = plain.chunks(4).zip(off.chunks(4)).filter(|(a, b)| a != b).count();
+        assert!(changed > plain.len() / 40, "the ground stayed: {changed} pixels differ");
+        let dark = shoot(Some("ev=-3"), "c.png");
+        assert!(sum(&dark) < sum(&plain), "ev=-3 did not darken");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn the_help_names_the_view_name_hide_cat_turntable_and_generate() {
         let h = crate::headless_file::HELP;
         for w in ["<name>", "saved 3D", "by its name", "--hide-cat LIST", "--turntable <n>", "stays fixed", "--generate <spec.json>", "stderr"] {
@@ -1069,6 +1270,93 @@ mod tests {
         rep.insert("skipped".into(), json!([{"step": "--export-sheets"}]));
         crate::headless_file::merge_skipped(&mut rep, &json!({"skipped": [n]}));
         assert_eq!(rep["skipped"].as_array().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn a_shot_list_takes_the_command_line_as_defaults() {
+        let dir = std::env::temp_dir().join(format!("ddc_shot_list_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let list = dir.join("list.json");
+        let line = |name: &str| -> Result<Option<String>, String> { Ok(match name { "--view" => Some("3d".into()), "--size" => Some("320x200".into()), _ => None }) };
+        let shot = dir.join("base.png");
+        std::fs::write(&list, r#"[{}, {"out":"b.png","size":"100x80","supersample":2,"camera":"1,2,3"}]"#).unwrap();
+        let f = frames(&list, &shot, &line).unwrap();
+        assert_eq!((f[0].out.clone(), f[0].size, f[0].look.supersample), (dir.join("base_001.png"), (320, 200), 1));
+        assert_eq!((f[1].out.clone(), f[1].size, f[1].look.supersample), (dir.join("b.png"), (100, 80), 2));
+        for (text, want) in [("[]", "empty"), (r#"[{"cam":"1,2,3"}]"#, "unknown key"), (r#"[{"out":"a.png"},{"out":"a.png"}]"#, "same file"), (r#"[{"view":"plan","camera":"1,2,3"}]"#, "3D view")] {
+            std::fs::write(&list, text).unwrap();
+            let e = frames(&list, &shot, &line).unwrap_err();
+            assert!(e.contains(want), "{text}: {e}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn listed_frames_look_as_frames_made_one_at_a_time() {
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let dir = std::env::temp_dir().join(format!("ddc_shot_frames_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let list = dir.join("list.json");
+        std::fs::write(&list, r#"[{"out":"a.png"},{"out":"b.png","style":"wireframe","hide-cat":"wall","camera":"30,-40,25:0,0,3"},{"out":"c.png"}]"#).unwrap();
+        let argv: Vec<String> = ["ddc-app", "--file", "m.ddc", "--screenshot", dir.join("x.png").to_str().unwrap(), "--view", "3d", "--size", "320x200", "--shots", list.to_str().unwrap()]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let fa = crate::headless_file::parse(&argv).unwrap().unwrap();
+        let v = render(Loaded { ed: small_project(), drawings: crate::drawing::Drawings::new() }, &fa, &rs, "test".into()).unwrap();
+        assert_eq!(v["png"].as_array().unwrap().len(), 3, "{v}");
+        let read = |n: &str| {
+            let mut r = png::Decoder::new(std::fs::File::open(dir.join(n)).unwrap()).read_info().unwrap();
+            let mut buf = vec![0; r.output_buffer_size()];
+            r.next_frame(&mut buf).unwrap();
+            buf
+        };
+        let off = |a: &[u8], b: &[u8]| a.iter().zip(b).map(|(x, y)| u64::from(x.abs_diff(*y))).sum::<u64>() as f64 / a.len() as f64;
+        let (a, b, c) = (read("a.png"), read("b.png"), read("c.png"));
+        assert!(off(&a, &b) > 2.0, "the second frame has its own look: {}", off(&a, &b));
+        assert!(off(&a, &c) < 0.5, "the third frame kept the look of the second: {}", off(&a, &c));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn shifts_cover_one_pixel_and_their_mean_rounds() {
+        assert_eq!(nudges(1), vec![(0.0, 0.0)]);
+        assert_eq!(nudges(2), vec![(-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25)]);
+        assert_eq!(mean(&[10, 1020, 2], 4), vec![3, 255, 1]);
+    }
+
+    #[test]
+    fn a_supersampled_3d_shot_has_in_between_edge_pixels_at_its_own_size() {
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let dir = std::env::temp_dir().join(format!("ddc_shot_smooth_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let shoot = |ss: &str| {
+            let out = dir.join(format!("s{ss}.png"));
+            let argv: Vec<String> = ["ddc-app", "--file", "m.ddc", "--screenshot", out.to_str().unwrap(), "--view", "3d", "--size", "320x200", "--style", "wireframe", "--supersample", ss]
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
+            let fa = crate::headless_file::parse(&argv).unwrap().unwrap();
+            render(Loaded { ed: small_project(), drawings: crate::drawing::Drawings::new() }, &fa, &rs, "test".into()).unwrap();
+            let mut r = png::Decoder::new(std::fs::File::open(&out).unwrap()).read_info().unwrap();
+            let mut buf = vec![0; r.output_buffer_size()];
+            let i = r.next_frame(&mut buf).unwrap();
+            assert_eq!((i.width, i.height), (320, 200));
+            // the shaded ground has colours of its own, so the steps at the lines are counted
+            let luma: Vec<i32> = buf.chunks(4).map(|p| (i32::from(p[0]) + i32::from(p[1]) + i32::from(p[2])) / 3).collect();
+            let steps = |over: i32| luma.chunks(320).flat_map(|r| r.windows(2)).filter(|w| (w[0] - w[1]).abs() > over).count();
+            (steps(48), steps(24), steps(8), luma.iter().sum::<i32>() as f64 / luma.len() as f64)
+        };
+        let (hard, soft, off) = (shoot("1"), shoot("3"), shoot("1"));
+        let text = format!("steps between neighbours over 48, 24 and 8, mean grey: {hard:?} plain, {soft:?} supersampled, {off:?} with it off\n");
+        // not eprintln!: the test harness swallows that of a passing test
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), text.as_bytes());
+        // measured on the software device: 354 plain, 117 supersampled; mean grey within 0.03
+        let softer = |n: usize| n * 2 < hard.0;
+        assert!(hard.0 > 100 && softer(soft.0), "{text}");
+        assert!(!softer(off.0), "without supersampling the picture must not pass: {text}");
+        assert!((soft.3 - hard.3).abs() < 0.2, "a faded or partly blank picture has fewer steps too: {text}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

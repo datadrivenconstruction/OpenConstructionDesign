@@ -1,0 +1,7 @@
+# Coordination window: three linked models with colours and disciplines.
+size 1280x800
+coord-demo list
+fit
+quiet
+frames 30
+shot coord_window_1280.png

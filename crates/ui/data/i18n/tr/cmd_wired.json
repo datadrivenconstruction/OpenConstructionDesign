@@ -216,9 +216,10 @@
  "whereis.view.filters": "Görünüm filtreleri",
  "whereis.arch.solid_extrusion": "Katı form",
  "whereis.arch.skylight": "Çatı penceresi",
- "whereis.arch.roof": "Kırma çatı, Alınlıklı çatı, Tek eğimli çatı",
+ "whereis.arch.roof": "Kırma çatı, Beşik çatı, Sundurma çatı, Plana göre çatı, Çatı dış hattı",
  "whereis.help.whats_new": "Sürüm notları",
  "whereis.app.tips": "İpuçları",
  "whereis.app.messages": "Bildirimler, Mesaj günlüğü",
- "cmd.app.messages": "Mesajlar"
+ "cmd.app.messages": "Mesajlar",
+ "whereis.help.licenses": "Sürüm, Hakkında, Derleme, Program bilgisi"
 }

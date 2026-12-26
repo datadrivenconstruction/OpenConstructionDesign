@@ -1,4 +1,5 @@
 {
+ "room.not_enclosed": "محصور نیست",
  "room_status.open": "اتاق {room} دیگر محصور نیست",
  "warn.kind.room_open": "اتاق‌های محصور نیستند"
 }

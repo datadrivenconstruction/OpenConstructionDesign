@@ -74,5 +74,19 @@
  "issues.sort.modified": "최근 변경",
  "issues.filter.overdue": "기한 초과만",
  "issues.filter.anyone": "누구나",
- "tool.remark": "이슈 변경"
+ "tool.remark": "이슈 변경",
+ "issues.filter.markups": "마크업",
+ "issues.mark.count": "마크업({n})",
+ "issues.mark.draw": "열린 시트에 이 마크업을 그립니다. 이슈를 선택한 상태면 해당 이슈에 추가됩니다",
+ "issues.mark.draw_view": "이 마크업 그리기: 평면, 단면, 제도 뷰 또는 3D 뷰에서 점을 클릭하세요. 이슈를 선택한 상태면 해당 이슈에 추가됩니다",
+ "issues.mark.kind.arrow": "화살표",
+ "issues.mark.kind.cloud": "구름",
+ "issues.mark.kind.dim_check": "치수 확인",
+ "issues.mark.kind.freehand": "자유곡선",
+ "issues.mark.kind.stamp": "스탬프",
+ "issues.mark.kind.text": "문자",
+ "issues.mark.need_text": "먼저 마크업 문구를 입력하세요",
+ "issues.mark.only": "마크업 있음",
+ "issues.mark.text": "마크업 문구",
+ "markup.view.hint": "마크업: 평면, 단면, 제도 뷰 또는 3D에서 점을 클릭하세요. Enter 또는 더블클릭으로 배치, Esc로 취소"
 }

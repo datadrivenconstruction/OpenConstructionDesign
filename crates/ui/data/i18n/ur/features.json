@@ -79,5 +79,9 @@
  "features.joint.revolute": "گردشی",
  "features.joint.slider": "سلائیڈر",
  "features.joint.cylindrical": "بیلنڈری",
- "features.joint.ball": "گیند نما"
+ "features.joint.ball": "گیند نما",
+ "features.arg.n": "کنارے کا نمبر (0 = سب سے لمبا)",
+ "features.arg.r0": "شروع پر رداس",
+ "features.arg.r1": "آخر پر رداس",
+ "features.kind.fillet_var": "متغیر فلیٹ"
 }

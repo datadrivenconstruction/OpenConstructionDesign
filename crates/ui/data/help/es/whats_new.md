@@ -5,14 +5,15 @@
 - Muros bajo cubiertas: Los muros rectos que se unen en una esquina bajo una cubierta inclinada la siguen hasta el borde exterior de la esquina.
 - Proyectos existentes: Abrir un archivo no cambia la coronación de ningún muro. Mueva el muro o cambie su cubierta para obtener la nueva; un solo deshacer la revierte.
 - Muros gruesos: Un muro recto más grueso que la cubierta inclinada que tiene encima ya no sobresale de ella por su cara baja.
-- Muros interiores: El extremo libre de un muro interior recto que sale de debajo de una cubierta inclinada sigue ahora la cubierta.
-- Lado del hastial: La coronación de un muro recto que pasa del alero alineado con un muro hastial baja ahora, en los casos habituales, a la altura del borde de la cubierta. Proyectos existentes: cambie «Desfase desde el nivel» de la cubierta y restablézcalo a mano, no con Deshacer.
-- Muros en el borde de la cubierta: Un muro recto que toca el borde desde fuera se recorta al dibujar o editar el muro o la cubierta, si su casa está bajo esa cubierta. Los muros cortafuegos y los petos se mantienen.
+- Muros interiores: El extremo libre de un muro interior recto que sale de debajo de una cubierta inclinada sigue ahora la cubierta. Si una puerta, ventana o hueco de la parte que queda fuera de la cubierta ya no cupiera, esa parte conserva su altura.
+- Lado del hastial: La coronación de un muro recto que pasa del alero alineado con un muro hastial baja ahora, en los casos habituales, a la altura del borde de la cubierta. Proyectos existentes: cambie «Desfase desde el nivel» de la cubierta y restablézcalo a mano, no con Deshacer. Si una puerta, ventana o hueco de la parte que queda fuera de la cubierta ya no cupiera, esa parte conserva su altura.
+- Muros en el borde de la cubierta: Un muro recto que toca el borde desde fuera se recorta al dibujar o editar el muro o la cubierta, si su casa está bajo esa cubierta. Los muros cortafuegos y los petos se mantienen. Si una puerta, ventana o hueco ya no cupiera, todo el muro conserva su altura.
 - Muros movidos: Al mover un muro bajo una cubierta terminada, los muros que lo siguen se vuelven a recortar.
 - Petos: Un peto más alto que una cubierta plana conserva su altura cuando la cubierta se dibuja hasta su eje. Proyectos existentes: cambie un poco «Desfase desde el nivel» de la cubierta y restablézcalo a mano, no con Deshacer.
 - Albardillas y bajantes: Las albardillas y los bajantes pluviales ya no quedan flotando sobre una cubierta inclinada que recorta sus muros.
 - Comprobación del modelo: Nombra un muro recto que sobrepasa la cubierta a la que está unido.
 - IFC: Un muro bajo una cubierta inclinada conserva en las esquinas la pendiente de su coronación al exportar el proyecto a IFC y volver a leerlo.
+- Muchos muros: Las llamadas del asistente y de los programas de IA conectados son más rápidas en una planta con muchos muros.
 - Piezas pequeñas: Sin tarjeta gráfica, la vista de trabajo dibuja con menos líneas las aristas de las piezas repetidas de menos de dos píxeles en pantalla.
 
 ## 2.1.1

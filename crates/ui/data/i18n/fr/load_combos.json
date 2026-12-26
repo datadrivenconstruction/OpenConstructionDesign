@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "à vérifier par un ingénieur qualifié",
+ "combo.report.label": "Combinaison de charges",
+ "combo.report.rule": "règle {rule}",
+ "combo.state.accidental": "Accidentelle",
+ "combo.state.seismic": "Sismique",
+ "combo.state.sls_char": "Service, caractéristique",
+ "combo.state.sls_freq": "Service, fréquente",
+ "combo.state.sls_qp": "Service, quasi permanente",
+ "combo.state.uls": "État limite ultime"
+}

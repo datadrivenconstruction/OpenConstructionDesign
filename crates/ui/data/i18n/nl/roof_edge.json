@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "Profiel is geldig",
  "roof_edge.pe.invalid": "Profiel snijdt zichzelf, is te klein of heeft minder dan 3 punten",
  "roof_edge.pe.bad_number": "Een coördinaat of bolling is geen getal",
- "roof_edge.pe.no_name": "Voer een profielnaam in",
- "roof_edge.preset_same": "Het dak heeft deze vorm al"
+ "roof_edge.pe.no_name": "Voer een profielnaam in"
 }

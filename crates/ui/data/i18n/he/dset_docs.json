@@ -101,6 +101,7 @@
  "dset.audit.outside": "מחוץ למסגרת: {names}",
  "dset.audit.overlap": "חופפים זה לזה: {names}",
  "dset.audit.stamp_empty": "ריק במסגרת השרטוט: {names}",
+ "dset.audit.axis_loose": "צירים שאינם על אף קיר או עמוד: {names}",
  "dset.audit.build": "הערות שרטוט: {names}",
  "dset.warn.rooms_max": "התוכניות המוגדלות מציגות {n} חדרים רטובים; עוד {rest} בגדלים אחרים הושמטו, זו מגבלת ערכה אחת",
  "dset.title.foundation": "תוכנית יסודות {level}",

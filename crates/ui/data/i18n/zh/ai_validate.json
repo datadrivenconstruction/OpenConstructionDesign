@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "洞口无法放入墙体中：{0}",
  "ai.issue.opening_overlap": "洞口与洞口 {0} 重叠",
  "ai.issue.wall_warning": "墙体：{0}",
+ "ai.issue.loose_end": "{0}：一端已没有任何支承",
+ "ai.issue.not_followed": "{0} 原在移动的轴线上，但没有跟随",
  "ai.issue.cut_warning": "剪切：{0}",
  "ai.issue.room_open": "房间未封闭",
  "ai.issue.material_unknown": "项目中没有名为“{0}”的材质：应用时将以默认属性新建一个",

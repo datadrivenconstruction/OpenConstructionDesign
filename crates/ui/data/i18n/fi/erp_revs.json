@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Värittää elementit tilan mukaan pohjapiirroksessa ja 3D:ssä. Palauta näkymä poistaa värit.",
  "erp_revs.title": "Revisiot",
  "erp_revs.untold": "Tämän revision eroja ei tunneta.",
- "erp_revs.without": "ERP:ssä ei ole eroja tälle revisiolle."
+ "erp_revs.without": "ERP:ssä ei ole eroja tälle revisiolle.",
+ "erp_revs.cost.col.cost": "Δ kustannus",
+ "erp_revs.cost.col.position": "Nimike",
+ "erp_revs.cost.hint": "Hinnat tulevat ERP:stä eikä niitä säilytetä mallissa.",
+ "erp_revs.cost.line": "{name}: määrä {qty} {unit}, yksikköhinta {rate}",
+ "erp_revs.cost.no_estimate": "Projektilla ei ole vielä kustannusarviota ERP:ssä.",
+ "erp_revs.cost.no_price": "ei hintaa",
+ "erp_revs.cost.no_route": "Tämä ERP ei kerro, mitä revisio tekee kustannusarviolle.",
+ "erp_revs.cost.none": "Tämä revisio ei muuta yhtään kustannusarvion nimikettä.",
+ "erp_revs.cost.not_here": "Tämän nimikkeen elementit eivät ole tässä mallissa.",
+ "erp_revs.cost.show_tip": "Valitsee nimikkeen elementit ja tuo ne näkyviin.",
+ "erp_revs.cost.title": "Kustannusarvio ERP:ssä",
+ "erp_revs.cost.total": "Kustannusarvio {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Nimikkeet ilman hintaa ERP:ssä: {n}.",
+ "erp_revs.cost.variant": "Revisio {n}: {after} ({delta} tähän verrattuna)"
 }

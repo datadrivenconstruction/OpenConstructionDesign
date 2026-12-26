@@ -387,7 +387,7 @@ fn wall_area_is_the_face_and_a_layered_floor_counts_once_per_level() {
 }
 
 /// Walls of two types whose DIN 276 cost groups sit on the types; on the current level
-/// (all a schedule lists): W200 5 m and 3 m, W300 4 m.
+/// W200 5 m and 3 m, W300 4 m, on the other one W200 5 m. A new schedule lists the whole building.
 fn coded() -> Editor {
     use ddc_model::{PVal, ParamSet, ParamSpec, ParamType};
     let (mut ed, _) = model();
@@ -452,8 +452,8 @@ fn grouping_by_a_classification_is_the_same_from_the_menu_and_from_the_assistant
             _ => {}
         }
     }
-    assert_eq!(heads, [("331".to_string(), 2), ("332".to_string(), 1)], "a row per wall");
-    assert_eq!(subs, [(2, 8.0), (1, 4.0)], "per code: walls and their summed length");
+    assert_eq!(heads, [("331".to_string(), 3), ("332".to_string(), 1)], "a row per wall");
+    assert_eq!(subs, [(3, 13.0), (1, 4.0)], "per code: walls and their summed length");
 }
 
 #[test]

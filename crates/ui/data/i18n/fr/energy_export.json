@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "Exporter gbXML…",
+ "cmd.data.export_gbxml.desc": "Enregistre le modèle d'analyse énergétique dans un fichier gbXML 7.03 : espaces issus des pièces, surfaces avec leurs voisins, fenêtres et portes, compositions avec couches et coefficients U.",
+ "cmd.data.export_idf": "Exporter IDF…",
+ "cmd.data.export_idf.desc": "Enregistre le modèle d'analyse énergétique dans un fichier d'entrée EnergyPlus 24.2 (IDF) : zones issues des pièces, surfaces avec leurs voisins, fenêtres et portes, compositions avec couches.",
+ "energy.cancelled": "Export du modèle énergétique annulé, aucun fichier n'a été écrit",
+ "energy.failed": "Échec de l'export du modèle énergétique : {error}",
+ "energy.saved": "Modèle énergétique enregistré : {path} ({what})",
+ "energy.saved_notes": "Modèle énergétique enregistré : {path} ({what}) ; {n} remarques, la première : {first}",
+ "energy.stage.build": "Construction du modèle énergétique",
+ "fmenu.export.gbxml": "Modèle énergétique gbXML (.gbxml)",
+ "fmenu.export.idf": "Modèle énergétique EnergyPlus (.idf)",
+ "api.cmd.export_energy": "Exporter le modèle énergétique vers gbXML ou EnergyPlus"
+}

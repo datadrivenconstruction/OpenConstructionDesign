@@ -200,7 +200,7 @@ fn members_weight(a: &Analytical, inp: &CalcInput, ex: &mut Ex) {
             if !warned.contains(&s.member) {
                 warned.push(s.member);
                 let key = a.members[s.member].key.clone();
-                ex.issues.push(Issue::warn("no_density", key, "self-weight skipped"));
+                ex.issues.push(Issue::warn("no_density", key, "density is not set, own weight is not counted"));
             }
             continue;
         }
@@ -216,7 +216,7 @@ fn slabs_weight(a: &Analytical, inp: &CalcInput, slabs: &[SlabWeight], ex: &mut 
             continue;
         }
         if !w.no_density.is_empty() {
-            let note = format!("own weight skipped: {}", w.no_density.join(", "));
+            let note = format!("density is not set, own weight is not counted: {}", w.no_density.join(", "));
             ex.issues.push(Issue::warn("no_density", p.key.clone(), note));
         }
         if w.kg_m2 > 0.0 {
@@ -285,6 +285,7 @@ fn one(a: &Analytical, inp: &CalcInput, l: &Load, resolver: Option<Resolver>, ex
                 let v = mul3(dir, num(&l.value, "p").unwrap_or(0.0));
                 area(a, inp, j, v, &key, ex);
             }
+            ("line", Some("p")) if t.starts_with("p:wall:") && axes != Axes::Local => wall_line(a, l, &t, dir, ex),
             _ => ex.issues.push(Issue::warn("bad_target", key.clone(), t)),
         }
     }
@@ -436,14 +437,15 @@ fn area(a: &Analytical, inp: &CalcInput, j: usize, v: P3, key: &str, ex: &mut Ex
             !matches!(r, Rest::None) && on_piece(q, *pa, *t, *len).is_some()
         })
     };
-    if carried > 0.5 * net && under(a, inp, p).0.iter().any(free) {
+    let below = || inp.under[j].get_or_init(|| under(a, inp, p));
+    if carried > 0.5 * net && below().0.iter().any(free) {
         let note = "the edges take most of the slab, other columns under it get too little";
         ex.issues.push(Issue::warn(EDGES_TAKE_ALL, p.key.clone(), note));
     }
     if rest.abs() > 1e-9 * net.abs() {
-        let (heads, flat) = under(a, inp, p);
+        let (heads, flat) = below();
         let at = if heads.is_empty() { flat } else { heads };
-        carried += on_nodes(inp, &at, &ring, &holes, rest, v, ex);
+        carried += on_nodes(inp, at, &ring, &holes, rest, v, ex);
         if at.is_empty() && rest < 0.0 && rests.iter().any(|r| matches!(r.0, Rest::Wall)) {
             let sum = (0..n).fold([0.0; 3], |s, k| add3(s, pos(k)));
             push_resultant(&mut ex.info.walls, mul3(sum, 1.0 / n as f64), mul3(v, rest), [0.0; 3]);
@@ -460,9 +462,12 @@ fn area(a: &Analytical, inp: &CalcInput, j: usize, v: P3, key: &str, ex: &mut Ex
     }
 }
 
+/// Solver nodes under a panel: heads of columns, and nodes of other members.
+pub(crate) type Under = (Vec<usize>, Vec<usize>);
+
 /// Solver nodes a panel can rest on: heads of columns below it, and nodes of other members that
 /// do not rise from it. The foot of a column standing on the slab carries nothing.
-fn under(a: &Analytical, inp: &CalcInput, p: &ddc_model::AnPanel) -> (Vec<usize>, Vec<usize>) {
+fn under(a: &Analytical, inp: &CalcInput, p: &ddc_model::AnPanel) -> Under {
     let (mut heads, mut flat) = (vec![], vec![]);
     for (i, n) in inp.an_node.iter().enumerate() {
         if !p.nodes.contains(n) && !p.inner.contains(n) {
@@ -580,3 +585,79 @@ fn to_members(
     }
     carried
 }
+
+/// A line load on a wall: the frame does not carry walls, so it joins what stands on them.
+fn wall_line(a: &Analytical, l: &Load, t: &str, dir: P3, ex: &mut Ex) {
+    let top: Vec<P3> = a.panel_of(t).map_or_else(Vec::new, |j| {
+        a.panels[j].nodes.iter().map(|n| a.nodes[*n]).map(|q| [q.x, q.y, q.z]).collect()
+    });
+    let z = top.iter().map(|p| p[2]).fold(f64::MIN, f64::max);
+    let top: Vec<P3> = top.into_iter().filter(|p| p[2] > z - 0.01).collect();
+    let mut ends = ([0.0; 3], [0.0; 3], 0.0);
+    for (i, p) in top.iter().enumerate() {
+        for q in &top[i + 1..] {
+            let len = norm3(sub3(*q, *p));
+            if len > ends.2 {
+                ends = (*p, *q, len);
+            }
+        }
+    }
+    let (pa, pb, len) = ends;
+    if len <= 0.0 {
+        ex.issues.push(Issue::warn("bad_target", format!("l:{}", l.id), t.to_string()));
+        return;
+    }
+    let q1 = num(&l.value, "q1").unwrap_or(0.0);
+    let q2 = num(&l.value, "q2").unwrap_or(q1);
+    let x1 = num(&l.value, "x1").unwrap_or(0.0).min(len);
+    let x2 = num(&l.value, "x2").unwrap_or(len).min(len);
+    let f = mul3(dir, (q1 + q2) / 2.0 * (x2 - x1));
+    let share = if (q1 + q2).abs() > 0.0 { (q1 + 2.0 * q2) / (3.0 * (q1 + q2)) } else { 0.5 };
+    let at = x1 + (x2 - x1) * share;
+    ex.intend(f);
+    push_resultant(&mut ex.info.walls, add3(pa, mul3(sub3(pb, pa), at / len)), f, [0.0; 3]);
+}
+
+#[cfg(test)]
+mod wall_line_tests {
+    use ddc_model::{LayerSpec, Load, LoadCase, Model, WallSpec};
+
+    #[test]
+    fn a_line_load_on_a_wall_is_counted_on_the_walls() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("A", 0.0).unwrap();
+        let wt = m.add_wall_type("W", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let w = WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        let wall = m.add_wall(&w).unwrap();
+        let c = LoadCase {
+            id: 0,
+            name: "G".into(),
+            category: "permanent".into(),
+            self_weight: false,
+            note: String::new(),
+            locked: false,
+            src: "manual".into(),
+        };
+        let lcase = m.add_load_case(&c).unwrap();
+        let load = Load {
+            id: 0,
+            lcase,
+            kind: "line".into(),
+            target: format!("p:wall:{wall}"),
+            frame: "global".into(),
+            dir: "-z".into(),
+            value: serde_json::json!({"q1": 4000.0}),
+            grp: None,
+            locked: false,
+            src: "manual".into(),
+            why: None,
+        };
+        m.add_load(&load).unwrap();
+        let inp = crate::adapter::build_input(&m, None).unwrap();
+        // 6 m x 4 kN/m
+        assert!((inp.cases[0].walls[2] + 24_000.0).abs() < 1.0, "{:?}", inp.cases[0].walls);
+        assert!((inp.cases[0].intended[2] + 24_000.0).abs() < 1.0);
+        assert!(!inp.issues.iter().any(|i| i.code == "bad_target"));
+    }
+}
+

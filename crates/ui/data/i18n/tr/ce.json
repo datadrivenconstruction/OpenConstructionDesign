@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "Boruda, dolu duvar",
  "ce.laying.clipped": "Klipsli, açık",
  "ce.laying.tray": "Kablo tepsisinde, havada",
- "ce.laying.ground": "Toprak altında"
+ "ce.laying.ground": "Toprak altında",
+ "ce.assume.closed_tray": "Kapalı tava olarak sayıldı: daha küçük, daha güvenli akımlar.",
+ "ce.assume.soil": "Doğrudan kuru toprağa serilmiş. Buradaki sıcaklık toprağın sıcaklığıdır.",
+ "ce.resize": "Devrede {old} mm² var, hesap {new} mm² veriyor. Uygulayana kadar hiçbir şey değişmez.",
+ "ce.source.model": "Akımlar programın kendi ısıl modeliyle hesaplanır ve bir elektrik mühendisince onaylanmalıdır; IEC veya DIN'e göre kanıt değildir. Kendi değerleriniz isteğe bağlıdır. Kapsam dışı: ısı yalıtımı içindeki borular, doğrudan güneş ve harmonikler; bu durumlarda kablo daha az taşır.",
+ "ce.standard": "Kablo akımları",
+ "ce.standard.model": "Kendi ısıl modeli"
 }

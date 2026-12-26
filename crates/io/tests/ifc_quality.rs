@@ -653,7 +653,9 @@ fn the_streamed_file_matches_the_in_memory_export() {
             ddc_io::ifc::export_ifc_file_with(&m, &path, "model.ifc", None, &opts(schema)).unwrap();
         let file = std::fs::read_to_string(&path).unwrap();
         assert_eq!(stats.bytes, file.len() as u64);
-        assert!(!dir.join(format!("{schema:?}.ifc.part")).exists());
+        let side = format!("{schema:?}.ifc.");
+        let left = std::fs::read_dir(&dir).unwrap().any(|e| e.unwrap().file_name().to_string_lossy().starts_with(&side));
+        assert!(!left, "a side file of {schema:?} is left");
         let (mem, _) = export_ifc_with(&m, &opts(schema)).unwrap();
         assert_clean(&file, "streamed");
         assert_eq!(file.lines().count(), mem.lines().count(), "{schema:?}");

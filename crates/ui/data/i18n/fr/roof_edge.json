@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "Le profil est valide",
  "roof_edge.pe.invalid": "Le profil se coupe lui-même, est trop petit ou compte moins de 3 points",
  "roof_edge.pe.bad_number": "Une coordonnée ou un bombement n'est pas un nombre",
- "roof_edge.pe.no_name": "Saisissez un nom de profil",
- "roof_edge.preset_same": "La toiture a déjà cette forme"
+ "roof_edge.pe.no_name": "Saisissez un nom de profil"
 }

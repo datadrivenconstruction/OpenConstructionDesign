@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "Travamento do espaçamento entre níveis",
  "modify_ops.con.top_to_level": "Topo até o nível",
  "modify_ops.op.pick_offset": "Escolha uma parede, um elemento linear ou uma laje",
+ "modify_ops.line.follow": "O eixo não pode ser movido para aí: {what} ficaria danificado. Nada foi alterado.",
  "modify_ops.line.not_line": "Este elemento não tem nenhuma linha que possa ser cortada",
  "modify_ops.line.hosted": "Segue o seu hospedeiro ({what}): altere o hospedeiro ou separe-o primeiro",
  "modify_ops.line.steel": "A ligação em aço {what} une-o: elimine primeiro a ligação",

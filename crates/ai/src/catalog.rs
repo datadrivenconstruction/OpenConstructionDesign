@@ -259,10 +259,12 @@ fn quantities() -> Schema {
         ),
         (
             "group_by",
-            opt(desc("Default cat. cost: the offline estimate, layer quantities times material rates", enum_(&["material", "level", "type", "cat", "category", "cost", "use"]))),
+            opt(desc("Default cat. cost: the offline estimate, layer quantities times material rates", enum_(&["material", "level", "type", "cat", "category", "cost", "use", "phase"]))),
         ),
     ])
 }
+
+const SCHEDULE_LEVELS: &str = "Level names to list; none: the whole building";
 
 fn schedule() -> Schema {
     obj(vec![
@@ -270,6 +272,7 @@ fn schedule() -> Schema {
         ("filter", opt(desc("Filter text as query_elements takes it", str_()))),
         ("columns", opt(desc("Column keys; none: the number fields of the rows", arr(str_())))),
         ("group", opt(desc("One column to group rows by, with subtotals", str_()))),
+        ("levels", opt(desc(SCHEDULE_LEVELS, arr_max(str_(), 200)))),
     ])
 }
 
@@ -286,6 +289,7 @@ fn export_schedule() -> Schema {
         ("sort", opt(desc("Sort by column col, desc for descending", obj(vec![("col", str_()), ("desc", opt(bool_()))])))),
         ("filters", opt(desc("Column to the text typed in that column's filter row: wood, >=2, !x", map()))),
         ("subtotals", opt(desc("Subtotal rows per group", bool_()))),
+        ("levels", opt(desc(SCHEDULE_LEVELS, arr_max(str_(), 200)))),
     ])
 }
 
@@ -321,6 +325,8 @@ fn run_checks() -> Schema {
                 str_(),
             )),
         ),
+        ("offset", opt(desc("Skip this many findings: the next page, as next.offset of the reply gives it", int()))),
+        ("severity", opt(desc("Least severity listed: error, or warning (with errors); left out: everything", enum_(&["error", "warning"])))),
     ])
 }
 
@@ -401,14 +407,18 @@ fn clash_side() -> Schema {
         ("cats", arr(str_())),
         ("level", opt(int())),
         ("refs", opt(arr(str_()))),
+        ("sources", opt(desc("Linked model names or host; then cats are element kinds, empty = all", arr(str_())))),
     ])
 }
 
 fn clash() -> Schema {
     obj(vec![
-        ("a", desc("First group: categories, optionally one level id or refs", clash_side())),
+        ("a", desc("First group: cats, optionally one level id or refs. Cats: duct, pipe, tray, conduit, mep, wall, slab, column, beam, brace, footing, stair, railing, roof, ceiling, comp", clash_side())),
         ("b", desc("Second group, as a", clash_side())),
         ("tolerance", desc("Metres", num())),
+        ("clearance", opt(desc("Across models: required gap, m", num()))),
+        ("group_by", opt(desc("Across models: element (default), level or system", str_()))),
+        ("motion", opt(desc("Also follow doors and other jointed parts over their travel", bool_()))),
     ])
 }
 
@@ -453,7 +463,7 @@ fn query_relations() -> Schema {
         ("ref", desc("Element reference such as wall:12", str_())),
         (
             "rel",
-            desc("Relation to follow", enum_(&[
+            desc("Required. hosted_by: door, window, comp; hosts: wall, floor, ceiling; joined_to: wall; bounds_room: wall, room; in_room: wall, door, window, comp; on_grid: wall, grid; constrained_with: wall, grid, level", enum_(&[
                 "hosted_by",
                 "hosts",
                 "joined_to",
@@ -519,6 +529,7 @@ fn create_schedule() -> Schema {
         ("sort", opt(desc("Sort by column col, desc for descending", obj(vec![("col", str_()), ("desc", opt(bool_()))])))),
         ("filters", opt(desc("Column to the text typed in that column's filter row: wood, >=2, !x", map()))),
         ("subtotals", opt(desc("Subtotal rows per group", bool_()))),
+        ("levels", opt(desc(SCHEDULE_LEVELS, arr_max(str_(), 200)))),
     ])
 }
 
@@ -789,7 +800,9 @@ fn move_elements() -> Schema {
         ("title", title()),
         ("why", why()),
         ("target", target()),
-        ("by", desc("Offset [dx, dy] or [dx, dy, dz] in metres; dz lifts solids and masses", arr_max(num(), 3))),
+        ("by", opt(desc("Offset [dx, dy] or [dx, dy, dz] in metres; dz lifts solids and masses", arr_max(num(), 3)))),
+        ("left", opt(desc("Instead of by, one door or window: metres to its left as seen from outside", num()))),
+        ("right", opt(desc("Likewise to its right", num()))),
     ])
 }
 
@@ -1283,8 +1296,18 @@ fn create_section() -> Schema {
 
 fn set_3d_view() -> Schema {
     obj(vec![
-        ("fit", opt(desc("Zoom the 3D view so the whole model fits (default true)", bool_()))),
-        ("section_box", opt(desc("Turn the section box around the model on or off", bool_()))),
+        ("fit", opt(desc("Fit the model (default without look and section)", bool_()))),
+        ("section_box", opt(desc("Model section box on/off", bool_()))),
+        ("look", opt(desc("Frame: refs (room:7, wall:3), a set (s3) or a filter (level=\"L2\")", str_max(400)))),
+        ("from", opt(desc("Eye side", enum_(&["north", "south", "east", "west", "top", "iso"])))),
+        ("section", opt(desc("One of box, face, z, off", obj(vec![
+            ("box", opt(desc("Box around look, margin m", num()))),
+            ("face", opt(desc("Plane on wall:ID@face0|top, floor:ID@top, mass:ID@side", str_max(80)))),
+            ("z", opt(desc("Cut away above, m", num()))),
+            ("turn", opt(desc("Degrees about vertical", num()))),
+            ("flip", opt(bool_())),
+            ("off", opt(bool_())),
+        ])))),
     ])
 }
 
@@ -1464,6 +1487,35 @@ fn room_loads() -> Schema {
         ("title", title()),
         ("why", why()),
         ("rooms", opt(desc("Room ids; default: every room", arr_max(int(), 2000)))),
+    ])
+}
+
+fn set_loads() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("target", target()),
+        ("action", desc("set: put or change the load on every element of target; delete: take loads off", enum_(&["set", "delete"]))),
+        ("kind", opt(desc("area: slabs; line: walls, beams, braces; point: beams, braces", enum_(&["area", "line", "point"])))),
+        ("value", opt(desc("Downward and above zero, in unit; the person's own, else give assumption", num()))),
+        ("unit", opt(desc("Unit of value: area kN/m2 or psf; line kN/m or plf; point kN or lbf", enum_(&["kN/m2", "psf", "kN/m", "plf", "kN", "lbf"])))),
+        ("case", opt(desc("Load case name; delete: every case when left out", str_max(80)))),
+        ("category", opt(desc("Needed when the case is new", enum_(&[
+            "permanent", "imposed_residential", "imposed_office", "imposed_assembly", "imposed_storage",
+            "imposed_roof", "imposed_shopping", "imposed_traffic", "snow",
+        ])))),
+        ("from", opt(desc("line: metres from the start; with to; the whole length when both are left out", num()))),
+        ("to", opt(desc("line: metres from the start where the load ends; with from", num()))),
+        ("at", opt(desc("point: metres from the start", num()))),
+        ("assumption", opt(desc("Only for a value you assume yourself: what it rests on, truthfully", str_max(200)))),
+        ("add_on_top", opt(desc("set: write also where a filter load of the same case already acts; only when the person wants both", bool_()))),
+    ])
+}
+
+fn list_loads() -> Schema {
+    obj(vec![
+        ("elements", opt(desc("Refs such as floor:3 or wall:7; every element when left out", arr_max(str_(), 500)))),
+        ("case", opt(desc("Only this load case, by name; every case when left out", str_max(80)))),
     ])
 }
 
@@ -1930,11 +1982,11 @@ fn convert_coordinates() -> Schema {
         ("point", desc("[x, y] or [x, y, height]; degrees as [longitude, latitude], else metres", arr_max(num(), 3))),
     ])
 }
-const MEASURE_LIST_HELP: &str = "Saved measurements of the project (made in plan, section and 3D views): id, view, kind, value with unit, state (live, orphan, unavailable) and the reason when there is no number. Never a zero for a missing number. Lengths in metres, areas in m2, volumes in m3, angles in degrees, slope in percent.";
-const MEASURE_EVAL_HELP: &str = "Evaluate a measurement as the model does, the number the person sees in 3D. Give `measure_id` of a saved one, or `kind` with `anchors` ([x, y, z] in metres, two for distance, clear, perimeter edges; three for angle; three or more for area, perimeter, slope). The reply has value, unit, state and reason; a measurement without a number says why. Reading only: nothing is saved and nothing is driven.";
+const MEASURE_LIST_HELP: &str = "Saved measurements: id, view, kind, value, unit, state (live, orphan, unavailable), reason when there is no number (never zero). m, m2, m3, degrees, slope %.";
+const MEASURE_EVAL_HELP: &str = "Value and points of a saved `measure_id`, or of `kind` with `anchors` (measure_save pins); nothing is saved. Clear height: clear, floor:ID@top and @bottom; width: two wall faces; area: room:ID.";
 pub const MEASURE_KINDS: [&str; 5] = ["distance", "clearance", "height", "length", "volume"];
 
-const MEASURE_HELP: &str = "Measure on the draft (the scratch copy). kind: distance (between the two reference points), clearance (smallest gap between the two solids, 0 when they touch or cross), height (of `a` above the floor of its level; `b` not needed), length (longest extent or path length of `a`), volume (of `a`). `a` and `b` are element references such as solid:5 or solid:n3 (new in the plan), or a point [x, y, z] in metres for `b`. The reply always has `source`: \"exact\" (kernel solid, mesh or path) or \"bbox\" (estimate from bounding boxes); never quote a number without saying which. Lengths in metres.";
+const MEASURE_HELP: &str = "Measure on the draft. kind: distance (reference points), clearance (smallest solid gap, 0 when touching), height (of `a` above its floor, no `b`), length, volume. `a`, `b`: refs such as solid:5 or solid:n3; `b` may be [x, y, z] m. `source` is exact (kernel solid, mesh, path) or bbox (estimate): always say which.";
 
 const GET_REFERENCE_HELP: &str = "Image(s) the person attached as a reference to compare the draft with. Compare them with render_3d or render_plan of the draft and name what differs, in measured numbers where you can.";
 
@@ -1973,7 +2025,7 @@ fn underlay_trace() -> Schema {
 
 pub const UNDERLAY_DETAIL: &str = "underlay_detail";
 
-const UNDERLAY_DETAIL_HELP: &str = "Plan: draw the lines, polylines and arcs of an attached drawing (dxf, dwg, or a vector PDF page) as detail lines in a level's plan, as Convert to detail does with an underlay. A PDF needs its sheet scale: the one found in the file, or `scale` as N of 1:N. `offset` moves them in metres. Draft only: nothing reaches the model before Apply.";
+const UNDERLAY_DETAIL_HELP: &str = "Plan: draw the lines, polylines, arcs and texts of an attached drawing (dxf, dwg, or a vector PDF page) as detail items in a level's plan, as Convert to detail does with an underlay. A PDF needs its sheet scale: the one found in the file, or `scale` as N of 1:N. `offset` moves them in metres. Tell the user what `not_kept` names. Draft only: nothing reaches the model before Apply.";
 
 fn underlay_detail() -> Schema {
     obj(vec![
@@ -2034,7 +2086,7 @@ fn measure_eval() -> Schema {
     obj(vec![
         ("measure_id", opt(desc("Id of a saved measurement", int_range(1, 1_000_000_000)))),
         ("kind", opt(desc("Kind of a new measurement, with anchors", enum_(&SAVED_KINDS)))),
-        ("anchors", opt(desc("Points [x, y, z] in metres", arr_max(arr_max(num(), 3), 64)))),
+        ("anchors", opt(desc("Pins: points or features", arr_max(one_of(vec![arr_max(num(), 3), str_max(80)]), 64)))),
     ])
 }
 
@@ -2088,7 +2140,7 @@ fn measure() -> Schema {
 }
 
 pub const MEASURE_SAVE: &str = "measure_save";
-const MEASURE_SAVE_HELP: &str = "Plan: save a measurement into a view; Apply writes it in one undo step and measure_list reads it back. Pins by kind: distance, clear, slope two; angle two lines or three points (vertex second); area, perimeter one face or three or more points; volume one element. A pin is a point [x, y, z] in metres or a feature that follows its element: level:ID, room:ID, wall:ID@face0|face1|axis|top|bottom, floor:ID@top|bottom, mass:ID@top|bottom|north|south|east|west or @<face tag>, or wall:ID, floor:ID, mass:ID alone (its bounding box, which carries the volume). The answer names it as measure:ID.";
+const MEASURE_SAVE_HELP: &str = "Plan: save a measurement into a view; Apply writes it in one undo step. Pins: distance, clear, slope two; angle two lines or three points (vertex second); area, perimeter one face or 3+ points; volume one element. A pin is [x, y, z] m or a feature that follows its element: level:ID, room:ID, wall:ID@face0|face1|axis|top|bottom, floor:ID@top|bottom, mass:ID@top|bottom|north|south|east|west|<face tag>, or wall:ID, floor:ID, mass:ID alone (bounding box, carries the volume). Read back as measure:ID.";
 
 fn measure_save() -> Schema {
     let pin = || one_of(vec![arr_max(num(), 3), str_max(80)]);
@@ -2193,16 +2245,16 @@ fn make_family() -> Schema {
     ])
 }
 
-const DEFINE_FAMILY_HELP: &str = "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, edges, mat|material, color, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Values: 500mm, 90deg or formulas. Names in any language; a formula writes [Door width]. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `visible` hides it unless true; `chamfer` bevels extrude ends; `edges` {round: r|chamfer: d|[across, down], on: [top|bottom|side|convex|along(x)|longer(L)]} rounds or cuts edges, a size too big is cut to fit; a body without mat takes one by its name (bolt steel); `bend` rounds sweep corners; a sweep also takes curve arc|spline, bulge per leg, coil [r, pitch, turns] instead of path, up, closed; loft takes smooth 1-3, path [point per outline] instead of z, follow (square to path); revolve axis [x,y,z,dx,dy,dz]; both thick t, side out|in|both, cap first|last|both, open (poly sheet); `tables`: csv \"DN (mm),D (mm),N\\n50,165,4\" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default \"Family:Type\", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.";
+const DEFINE_FAMILY_HELP: &str = "Plan: a family from JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, edges, mat|material, color, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], joints (moving parts):[\"Name hinge|slide moves(forms, nests) at(x,y,z) dir(z) range(0deg,90deg) [rest(v)] [on(Joint)] [drive(expr)]\"], mates:[{flush|axis|distance|angle:[nest.ref, nest.ref], by}], tolerances:[{of, upper, lower, fit}], stacks:[{name, chain}], surfaces:[{at, text}], datums:[{name, at}], frames:[{at, kind, value, datum}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Values: 500mm, 90deg or formulas. Names in any language; a formula writes [Door width]. Connectors on a body, pointing out. A refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `edges` {round: r|chamfer: d|[across, down], on: [top|bottom|side|convex|along(x)|longer(L)]} a size too big is cut to fit; mat defaults by name; a sweep also takes curve arc|spline, bulge per leg, coil [r, pitch, turns] instead of path, up, closed; loft takes smooth 1-3, path [point per outline] instead of z, follow (square to path); revolve axis [x,y,z,dx,dy,dz]; both thick t, side out|in|both, cap first|last|both, open (poly sheet); `tables`: csv \"DN (mm),D (mm),N\\n50,165,4\" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `nests` place `families` (of: a familytype param \"Family:Type\" swaps them). Place via create_type (cat comp, fields.family), create_elements.";
 
-const CREATE_GEOMETRY_HELP: &str = "Plan: create real geometry with geometry operations: {action: solid|mass|boolean|void|reshape|convert|freeform|edit_point|thicken|trim|rebuild|panelize|surface_shell|gridshell|member|member_ends|plate, ...} or {op: pattern, ...}. Forms are extrude, revolve, sweep, loft, swept_blend of profiles (rect, circle, ring, polygon, I, H, tube...). A freeform NURBS surface or shell (roof, canopy, facade) is {action: freeform, level, surface: {by: loft, curves: [{pts: [P3...], fit: through|control|polyline, degree}]} | {by: ruled, a, b} | {by: revolve, profile, axis_a, axis_b, angle} | {by: points, rows: [[P3...]...]} | {by: network, u_curves, v_curves, degree, tolerance} (every u-curve crosses every v-curve) | {by: dome, center, radius, rise} | {by: vault, a, b, span, rise}, thickness, side: normal|reverse|center, trim: {outer, holes} in 0..1 uv}; edit_point moves control point i, j; thicken sets the shell; trim cuts it; rebuild {target, count_u, count_v, degree_u, degree_v} gives a new control net and reports the deviation. A curtain system on a freeform surface is {action: panelize, host, columns, rows, pattern: quad|triangle|diamond, planarize: rounds, mullion: {width, depth}, glass, flat, cold}; columns and rows are {by: count, n} | {by: equal, n} (equal length) | {by: width, width}, rows also {by: heights, heights: [...]} (floor lines); the receipt counts flat, cold- and hot-bent panels. A roof or slab on a freeform surface is {action: surface_shell, host, kind: roof|slab, layers: [{thickness, material, name}], side: normal|reverse|center, openings: [[P2...]] (plan polygons cut through)}; it follows later host edits. A diagrid, gridshell or cable net is {action: gridshell, level, host: {shape: dome, center, radius, rise, oculus} | {shape: vault, a, b, span, rise} | {shape: hypar, center, lx, ly, rise, angle} | {shape: plane, corner, w, h, angle} | {shape: paraboloid, vertex, radius, depth, hub, tilt, azimuth} (dish; stands on its hub ring), kind: diagrid|gridshell|cable_net, pattern: diagrid|triangular|quad_braced|quad, count_u, count_v, supports: base|edges|corners, member: \"CHS 88.9x5\" (catalogue section), edge, node (ball diameter)}. A real beam or brace row is {action: member, level, start, end, section: \"CHS 88.9x5\", role: beam|brace, rotation}; {action: convert, target, to: beam|brace|column} types a straight extrusion solid (section matched or made, material kept); {action: member_ends, target, start, end} moves the ends of a solid, beam, brace or column onto work points (their `axis` in get_element); a plate is {action: plate, level, outline: [P3...], thickness, openings: [[P3...]], material}: flat ones become slabs with holes, upright rectangular ones walls with a void opening per opening. Write lengths as bare numbers in metres and points as [x, y, z] (shortest); an angle is {v, unit}. Repeat a part with {op: pattern}. A boolean works on masses (make operands with action mass) and keeps both (`keep_tool` true), adding a linked result mass. Later operations name the creating op i of `ops` as {by: new, slot: i}. Draft only: nothing reaches the model before Apply.";
+const CREATE_GEOMETRY_HELP: &str = "Plan: create real geometry with geometry operations: {action: solid|mass|boolean|void|reshape|convert|freeform|edit_point|thicken|trim|rebuild|panelize|surface_shell|gridshell|member|member_ends|plate, ...} or {op: pattern, ...}. Forms are extrude, edged (an extrude with chamfered or rounded edges: {kind: edged, profile, frame, start, end, edges: {size, round, top, bottom, sides, along: x|y}}; top is the end at `end`, none of top/bottom/sides means all; action reshape gives an existing extruded solid such edges), revolve, sweep, loft, swept_blend of profiles (rect, circle, ring, polygon, I, H, tube...). A freeform NURBS surface or shell (roof, canopy, facade) is {action: freeform, level, surface: {by: loft, curves: [{pts: [P3...], fit: through|control|polyline, degree}]} | {by: ruled, a, b} | {by: revolve, profile, axis_a, axis_b, angle} | {by: points, rows: [[P3...]...]} | {by: network, u_curves, v_curves, degree, tolerance} (every u-curve crosses every v-curve) | {by: dome, center, radius, rise} | {by: vault, a, b, span, rise}, thickness, side: normal|reverse|center, trim: {outer, holes} in 0..1 uv}; edit_point moves control point i, j; thicken sets the shell; trim cuts it; rebuild {target, count_u, count_v, degree_u, degree_v} gives a new control net and reports the deviation. A curtain system on a freeform surface is {action: panelize, host, columns, rows, pattern: quad|triangle|diamond, planarize: rounds, mullion: {width, depth}, glass, flat, cold}; columns and rows are {by: count, n} | {by: equal, n} (equal length) | {by: width, width}, rows also {by: heights, heights: [...]} (floor lines); the receipt counts flat, cold- and hot-bent panels. A roof or slab on a freeform surface is {action: surface_shell, host, kind: roof|slab, layers: [{thickness, material, name}], side: normal|reverse|center, openings: [[P2...]] (plan polygons cut through)}; it follows later host edits. A diagrid, gridshell or cable net is {action: gridshell, level, host: {shape: dome, center, radius, rise, oculus} | {shape: vault, a, b, span, rise} | {shape: hypar, center, lx, ly, rise, angle} | {shape: plane, corner, w, h, angle} | {shape: paraboloid, vertex, radius, depth, hub, tilt, azimuth} (dish; stands on its hub ring), kind: diagrid|gridshell|cable_net, pattern: diagrid|triangular|quad_braced|quad, count_u, count_v, supports: base|edges|corners, member: \"CHS 88.9x5\" (catalogue section), edge, node (ball diameter)}. A real beam or brace row is {action: member, level, start, end, section: \"CHS 88.9x5\", role: beam|brace, rotation}; {action: convert, target, to: beam|brace|column} types a straight extrusion solid (section matched or made, material kept); {action: member_ends, target, start, end} moves the ends of a solid, beam, brace or column onto work points (their `axis` in get_element); a plate is {action: plate, level, outline: [P3...], thickness, openings: [[P3...]], material}: flat ones become slabs with holes, upright rectangular ones walls with a void opening per opening. Write lengths as bare numbers in metres and points as [x, y, z] (shortest); an angle is {v, unit}. Repeat a part with {op: pattern}. A boolean works on masses (make operands with action mass) and keeps both (`keep_tool` true), adding a linked result mass. Later operations name the creating op i of `ops` as {by: new, slot: i}. Draft only: nothing reaches the model before Apply.";
 
 /// Longest script text a call takes.
 pub const MAX_SCRIPT_CHARS: usize = crate::limits::SCRIPT_CHARS.us();
 
-const RUN_SCRIPT_HELP: &str = "Plan: build geometry with a deterministic script, for many parts (frames, domes, stairs, patterns). Syntax: `local x = 1`, `for i = 1, n do ... end`, `if a then ... end`, `function f(a) return a end`, tables {1, 2} and {k = v}, `--` comments, math.*. No files, network, clock or random. Units in the script are metres and radians; write lengths as len(\"1200 mm\") or mm(1200), angles as deg(30). Stdlib: param(name, default, {min, max}) (bounds of a value with a unit carry a unit too: min = \"2 m\") declares an input the person can change later (default \"12 m\" is a length); vec3(x, y, z) with + - * and :dot :cross :length :unit; translate(v), rot_x/rot_y/rot_z(a), rot(axis, a), m1 * m2, m * v, m * form; profile.rect(w, h), circle(r), ring(ro, ri), chs(d, t), rhs(w, h, t), shs(b, t), i, h, c, t, l(h, b, t), polygon({{x, y}, ...}), named(\"IPE 200\") from the catalog, list(); forms: extrude(prof, a, b) a member from point a to b, sweep(path, prof) with polyline({p, ...}, closed) or arc(centre, r, a0, a1) in plan, revolve(prof, centre, r, angle) a ring sweep, revolve_axis({{r, z}, ...}, a, b, angle) a solid of revolution about the axis a-b (a dome, vase, bulb), loft({{profile = p, at = v}, ...}), transform(form, m); pattern(form, n, m), pattern_linear(form, n, step), pattern_radial(form, n, total_angle, centre) give lists of forms; part(name, form, material) and parts(name, forms, material) make elements; member{from = a, to = b, profile = \"HEA 200\", role = \"column\"} makes one straight member of any section (the role gives its IFC class: column, beam, brace, chord, diagonal...), slab{outline = {{0, 0}, {6, 0}, {6, 4}}, z = 3, thickness = \"200 mm\", holes = {...}} a flat slab with its top at z; group(name, function or list) and define_component(name, forms) + place(comp, at, rot, role) give parts stable keys group/name (a role such as \"blade\" or \"gondola\" also makes the placed group a component of that name, which counts and schedules read); boolean(cut|union|intersect, part, form) turns an extruded part without a material into a mass and adds the tool and the linked result as masses, a rerun cannot change such a part; constrain(coincident|distance|parallel|perpendicular, a, b, value) is checked at once to 1 mm; measure(a, b) or measure(x) reports a length; assert(cond, message). Blocks build whole structures from one options table with shared nodes: tower, space_frame, arch, vault, helix_stair, helix_ramp, fins, bridge, stadium_roof, surface_grid over surf.*, hypar_umbrella, membrane, perforated_panel; end with audit{strict = true} (missed nodes, clashes, floating parts); script_recipes lists their options and worked examples. A script longer than one reply allows (a call cut off as invalid JSON) goes in parts: run_script with more=true for each part but the last. Limits: 2 s CPU, 256 MB, 200000 steps and 20000 elements unless allow_many. Errors come back with line, column and a hint. Apply stores the script as a recipe; rerun_recipe changes its params later. Draft only: nothing reaches the model before Apply.";
+const RUN_SCRIPT_HELP: &str = "Plan: build geometry with a deterministic script, for many parts (frames, domes, stairs, patterns). Syntax: `local x = 1`, `for i = 1, n do ... end`, `if a then ... end`, `function f(a) return a end`, tables {1, 2} and {k = v}, `--` comments, math.*. No files, network, clock or random. Units in the script are metres and radians; write lengths as len(\"1200 mm\") or mm(1200), angles as deg(30). Stdlib: param(name, default, {min, max}) (bounds of a value with a unit carry a unit too: min = \"2 m\") declares an input the person can change later (default \"12 m\" is a length); vec3(x, y, z) with + - * and :dot :cross :length :unit; translate(v), rot_x/rot_y/rot_z(a), rot(axis, a), m1 * m2, m * v, m * form; profile.rect(w, h), circle(r), ring(ro, ri), chs(d, t), rhs(w, h, t), shs(b, t), i, h, c, t, l(h, b, t), polygon({{x, y}, ...}, {hole, ...}) (a wall with windows is one extrusion), named(\"IPE 200\") from the catalog, list(); forms: extrude(prof, a, b) a member from point a to b, sweep(path, prof) with polyline({p, ...}, closed) or arc(centre, r, a0, a1) in plan, revolve(prof, centre, r, angle) a ring sweep, revolve_axis({{r, z}, ...}, a, b, angle) a solid of revolution about the axis a-b, loft({{profile = p, at = v}, ...}), transform(form, m); chamfer(form, size, which) and fillet(form, radius, which) cut or round the edges of an extrude form (size a number in metres or \"20 mm\"; which = \"all\" (default), \"top\", \"bottom\", \"sides\" (along the depth), \"along x\", \"along y\", \"along z\" in world directions), one opening at most, too large is refused with the largest size; pattern(form, n, m), pattern_linear(form, n, step), pattern_radial(form, n, total_angle, centre) give lists of forms; part(name, form, material) and parts(name, forms, material) make elements; member{from = a, to = b, profile = \"HEA 200\", role = \"column\"} makes one straight member of any section (role = IFC class: column, beam, brace, chord...), slab{outline = {{0, 0}, {6, 0}, {6, 4}}, z = 3, thickness = \"200 mm\", holes = {...}} a flat slab with its top at z; terrain{points = {vec3...}, pads = {{outline, z, slope}}} the ground (hill, shore, pit, sea bed) as real topography; group(name, function or list) and define_component(name, forms) + place(comp, at, rot, role) give parts stable keys group/name (a role such as \"blade\" also makes the group a counted, scheduled component); boolean(cut|union|intersect, part, form) turns an extruded part without a material into a mass and adds the tool and the linked result as masses, a rerun cannot change such a part; constrain(coincident|distance|parallel|perpendicular, a, b, value) is checked at once to 1 mm; measure(a, b) or measure(x) reports a length; assert(cond, message). Blocks build whole structures from one options table with shared nodes: tower, space_frame, arch, vault, helix_stair, helix_ramp, fins, bridge, stadium_roof, surface_grid over surf.*, hypar_umbrella, membrane, perforated_panel; end with audit{strict = true} (missed nodes, clashes, floating parts); script_recipes lists their options and worked examples. A script too long for one reply goes in parts: run_script with more=true for each part but the last. Limits: 2 s CPU, 256 MB, 200000 steps and 20000 elements unless allow_many. Errors come back with line, column and a hint. Apply stores the script as a recipe; rerun_recipe changes its params later. Draft only: nothing reaches the model before Apply.";
 
-const RERUN_RECIPE_HELP: &str = "Plan: run a stored geometry recipe again with new params (only the ones that change). Parts with the same key stay; changed extrusions are reshaped in place, other changed parts replaced, vanished parts deleted. Nothing outside the recipe is touched. Parts the person edited or deleted stay as they are (`held` in the diff). The reply is the diff. Draft only: nothing reaches the model before Apply.";
+const RERUN_RECIPE_HELP: &str = "Plan: rerun a stored recipe with changed params or a new script. Same-key parts stay; changed extrusions are reshaped, other changed parts replaced, vanished ones deleted; nothing else is touched. Parts the person edited or deleted stay (`held`). The reply is the diff. Draft only.";
 
 fn run_script() -> Schema {
     obj(vec![
@@ -2227,6 +2279,7 @@ fn rerun_recipe() -> Schema {
         ("why", why()),
         ("recipe", desc("Recipe id", int())),
         ("params", desc("{name: value} of the params that change", map())),
+        ("script", opt(desc("Replacement script", str_()))),
         (
             "overwrite_edited",
             opt(desc("Rebuild hand-edited parts too, only when asked", bool_())),
@@ -2818,6 +2871,26 @@ fn rule_def() -> Schema {
     ])
 }
 
+fn list_clashes() -> Schema {
+    obj(vec![
+        ("test", opt(desc("A saved clash test; without it the tests are listed", str_max(200)))),
+        ("group_by", opt(desc("element (default), level or system", enum_(&["element", "level", "system"])))),
+        ("status", opt(desc("Only groups holding a clash in this status", enum_(&["new", "open", "fixed", "accepted", "check"])))),
+    ])
+}
+
+fn review_clashes() -> Schema {
+    obj(vec![
+        ("test", desc("A saved clash test", str_max(200))),
+        ("group", desc("Group key from list_clashes", str_max(400))),
+        ("group_by", opt(desc("As given to list_clashes", enum_(&["element", "level", "system"])))),
+        ("status", opt(desc("accepted needs why; open takes an acceptance back", enum_(&["open", "accepted"])))),
+        ("why", opt(desc("Why it is accepted", str_max(500)))),
+        ("assignee", opt(desc("Who handles it", str_max(120)))),
+        ("comment", opt(desc("Added to the history", str_max(2000)))),
+    ])
+}
+
 fn create_issue() -> Schema {
     obj(vec![
         ("title", desc("Short title", str_max(200))),
@@ -3328,7 +3401,8 @@ const LOAD_FAMILY_HELP: &str = "Plan: load a family. First family_find: known on
 static CATALOG: &[ToolSpec] = &[
     read("get_context", "Current view, level, units, selection, model totals and the generated projects with their specs.", no_args),
     read("list_levels", "All levels with ids and elevations.", no_args),
-    read("list_materials", "Project materials: name, color, hatch, density, how many element rows use each and the look (library class) each shows in 3D; then the look library (class, colour, texture, roughness, metallic) and how many elements have no look. Use these exact names in layers and materials; an unknown name is flagged on the plan. A name with a class word (steel S355, glulam GL24h, concrete C30/37, asphalt) shows that class; give every element such a material, never leave it empty.", no_args),
+    read("list_loads", "Stored gravity loads element by element: load case, value, who set it and the tonnes per case. Downwards only.", list_loads),
+    read("list_materials", "Project materials: name, ref, color, hatch, density, element rows using each and the look (library class) each shows in 3D; then the look library (class, colour, texture, roughness, metallic) and how many elements have no look. Use these exact names in layers and materials; an unknown name is flagged on the plan. A name with a class word (steel S355, glulam GL24h, concrete C30/37, asphalt) shows that class; give every element such a material, never leave it empty.", no_args),
     read("list_types", "Types, optionally of one category.", list_types).at_version(2),
     read("list_params", "Parameters, optionally of one category.", params_of),
     read("describe_category", "Fields accepted when creating and editing elements of a category.", describe_category),
@@ -3343,14 +3417,14 @@ static CATALOG: &[ToolSpec] = &[
     read(ELEM_DESCRIBE, ELEM_DESCRIBE_HELP, elem_describe),
     read("get_card", "One line about one element, at most 400 characters: type, size with units, level, host, room, changes by the AI.", get_element),
     read("model_summary", "The model in a size you choose: levels, categories with counts, rooms, types, bounds. Says what it cut. Same model, same text.", model_summary),
-    read("quantities", "Area and volume totals of a target, grouped; group_by cost is the cost estimate, naming materials without a rate.", quantities).at_version(3),
-    read("schedule", "Tabular schedule of a category.", schedule),
-    read("export_schedule", "Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.", export_schedule).as_kind(Kind::Export).at_version(2),
+    read("quantities", "Area and volume totals of a target, grouped; group_by cost is the cost estimate, naming materials without a rate.", quantities).at_version(4),
+    read("schedule", "Tabular schedule of a category.", schedule).at_version(2),
+    read("export_schedule", "Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.", export_schedule).as_kind(Kind::Export).at_version(3),
     read("export_dwg", "Offer the drawing sheets for saving as one DWG file (version 2000), a layout per sheet: the person confirms the card and, without `path`, picks the file. `path` is a relative .dwg name in the project folder. Nothing is written here.", export_dwg).as_kind(Kind::Export),
     read("family_export", "Offer a family as a 3D file: glTF 2.0 (.glb) or STEP AP242 (.step), one node or part per body, one type. The person confirms the card and, without `path`, picks the file. `path` is a relative name in the project folder. Nothing is written here.", family_export).as_kind(Kind::Export),
-    read("run_checks", "Run deterministic model checks and company rules. Returns findings with references, and which rules ran. Each finding carries cite (rule id, message, table#id elements), title and clause when the project rule has them; summary states what was checked. For does-this-comply or check-against-the-norms questions call this and cite the rule and the elements; never claim compliance without a check. Passing means only that those rules found nothing: it is not proof of code compliance.", run_checks).at_version(2),
+    read("run_checks", "Run deterministic model checks and company rules. Returns findings with references, and which rules ran. Each finding carries cite (rule id, message, table#id elements), title and clause when the project rule has them; summary states what was checked. For does-this-comply or check-against-the-norms questions call this and cite the rule and the elements; never claim compliance without a check. Passing means only that those rules found nothing: it is not proof of code compliance.", run_checks).at_version(4),
     read("mark_checkpoint", "Mark the model as it stands now and note its findings. Answers a token; run_checks with since set to the name or the token then lists only what changed after it.", mark_checkpoint),
-    read("clash", "Find clashes between two groups of elements.", clash),
+    read("clash", "Find clashes between two groups of elements, also across linked models.", clash).at_version(2),
     read("norms_lookup", "Country norm pack (read only): rules with document, clause, value and unit, or the pack's dims, programme, assemblies, drawing settings, sources with licences, or the list of packs. The pack is the one stored in the project, else the nearest to `lang`/`region`. `verified: false` marks a number not yet checked against its source: advice, not a requirement.", norms_lookup),
     read("norms_check", "Run a country norm pack on the model: formula, ratio, adjacency, stack, travel distance and room programme checks plus the pack's parameter rules. Findings carry document, clause, measured and required values; `hard: false` findings come from numbers not verified against the source and are advice only. Not proof of code compliance.", norms_check),
     read("norms_programme", "Room programme of a typology from the country pack: the variant for a number of rooms (rooms with kinds, minimum areas, allowed kinds, circulation and storage limits, source and clause). Use it to fill a brief before generate_project.", norms_programme),
@@ -3360,7 +3434,7 @@ static CATALOG: &[ToolSpec] = &[
     read(MEASURE_LIST, MEASURE_LIST_HELP, no_args),
     read(SITE_CONTEXT, SITE_CONTEXT_HELP, site_context),
     read(CONVERT_COORDINATES, CONVERT_COORDINATES_HELP, convert_coordinates),
-    read(MEASURE_EVAL, MEASURE_EVAL_HELP, measure_eval),
+    read(MEASURE_EVAL, MEASURE_EVAL_HELP, measure_eval).at_version(2),
     read("list_versions", LIST_VERSIONS_HELP, no_args),
     read("compare_versions", COMPARE_VERSIONS_HELP, compare_versions),
     read("restore_version", RESTORE_VERSION_HELP, restore_version).as_kind(Kind::View),
@@ -3393,7 +3467,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("define_family", DEFINE_FAMILY_HELP, define_family).plan_item(),
     propose("create_geometry", CREATE_GEOMETRY_HELP, create_geometry).plan_item(),
     propose("run_script", RUN_SCRIPT_HELP, run_script).at_version(2),
-    propose("rerun_recipe", RERUN_RECIPE_HELP, rerun_recipe).with_effect(Effect::Overwrites).at_version(2),
+    propose("rerun_recipe", RERUN_RECIPE_HELP, rerun_recipe).with_effect(Effect::Overwrites).at_version(3),
     propose("run_generator", "Plan: run a generator as up to three variants to choose from, each with its stated criterion. The result is a schematic starting point: do not claim it meets any code or is a finished design.", run_generator),
     propose("generate_project", GENERATE_PROJECT_HELP, generate_project).at_version(3),
     propose("revise_project", "Plan: change a project by a merge patch on its spec. A drafted project is rebuilt in place; an applied one (its spec is stored in the model) gets a new item that changes, adds and deletes only what differs, keeping ids. To add a room to one floor and keep the others, send changes.storey_rooms {\"<floor from 0>\": [rooms]}: only that floor is re-planned, the other floors keep their elements. Elements edited by hand are kept and listed as skipped.", revise_project).with_effect(Effect::Overwrites),
@@ -3413,6 +3487,8 @@ static CATALOG: &[ToolSpec] = &[
     propose("discard_option", "Drop a draft design option: its recipe stays marked rejected and its copy is moved to an archive folder, never deleted. Refused for an option the person already accepted.", discard_option).with_effect(Effect::Overwrites),
     propose("apply_fix", "Plan: apply the fixes of check findings or of a clash group.", apply_fix).with_effect(Effect::Overwrites).at_version(3),
     propose("define_rule", "Plan: save a company rule as parameters of the rule engine.", define_rule).with_effect(Effect::Overwrites).at_version(2),
+    read("list_clashes", "Saved clash tests and the groups of one: status, person and comments. The model is not changed.", list_clashes),
+    propose("review_clashes", "Draft status, person or comment for one group of clashes. Nothing is saved until the person confirms the card.", review_clashes).with_effect(Effect::Overwrites),
     propose("create_issue", "Draft an issue (BCF topic) about elements: title, description, priority, assignee, linked elements. Nothing is saved until the person confirms the card.", create_issue).at_version(2),
     propose("edit_wall_type", "Plan: add, remove or resize one layer of a wall type. Placed walls of the type keep their core centre or exterior face; the reply counts them.", edit_wall_type),
     propose("copy_types_from", "Plan: copy wall types and the materials they use from another project file, with a rule for names already in use. The file is only read.", copy_types_from),
@@ -3426,8 +3502,8 @@ static CATALOG: &[ToolSpec] = &[
     read("select_similar", "Select and show every element like the target: same type or same category, on the current level or in the whole project. Replies with the count and a set.", select_similar).as_kind(Kind::View).at_version(2),
     read("isolate_elements", "Temporarily isolate or hide a target in plan and 3D. The model is not changed; reset_view undoes it.", isolate_elements).as_kind(Kind::View).at_version(2),
     read("color_by", "Temporary colors by a property of a target (default all elements), with a legend of value, color and count. The model is not changed; reset_view undoes it.", color_by).as_kind(Kind::View).at_version(2),
-    read("reset_view", "Bring back the view as it was before the show, isolate and color tools changed it.", no_args).as_kind(Kind::View),
-    read("set_3d_view", "Open the 3D view and zoom it to fit the model, or turn its section box on or off. The model is not changed.", set_3d_view).as_kind(Kind::View),
+    read("reset_view", "Bring back the view as it was before the show, isolate, color and 3D view tools.", no_args).as_kind(Kind::View),
+    read("set_3d_view", "Move the person's 3D camera (look, from), cut by a section, or fit. The model is not changed; reset_view undoes it.", set_3d_view).as_kind(Kind::View).at_version(2),
     read("underlay_on_sheets", "List the placed underlays (drawings under the plan) with their sheet switch, or switch them on sheets and in print, lines and pictures together. The model is not changed.", underlay_on_sheets).as_kind(Kind::View),
     read("place_underlay", "Place an attached picture (png, jpg or a scanned PDF page) under the plan of a level at a known scale, to compare the model with a drawing. Give width_m, or calibrate with length_m; anchor puts one picture pixel at a model point. The model is not changed; render_plan with underlay true shows the plan over it.", place_underlay).as_kind(Kind::View),
     read("open_sample", "Open the built-in sample house as a new untitled project: two storeys, sheets with plans, elevations, a section and schedules, three issues, rated materials. Unsaved edits are asked about first; files on disk are not changed.", no_args).as_kind(Kind::View),
@@ -3436,7 +3512,7 @@ static CATALOG: &[ToolSpec] = &[
     read("pointcloud_place", "Move, rotate or recolor one point cloud. The model is not changed.", pointcloud_place).as_kind(Kind::View),
     read("pointcloud_toggle", "Show or hide one point cloud, or every cloud when none is named. The model is not changed.", pointcloud_toggle).as_kind(Kind::View),
     read("pointcloud_deviation", "How far the visible scan is from model elements (the target, else every element): points measured, share within tolerance, mean, median, p95, max in mm; colors the cloud by distance in 3D unless color is false. The model is not changed.", pointcloud_deviation).as_kind(Kind::View),
-    read("create_schedule", "Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule the person can edit and save to XLSX. Returns row count, groups and totals; the model is not changed.", create_schedule),
+    read("create_schedule", "Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule the person can edit and save to XLSX. Returns row count, groups and totals; the model is not changed.", create_schedule).at_version(2),
     read("find_missing", "Elements of a category with no value of a parameter: N of M, ids, and a frozen set id. Fill them with update_elements on {\"set\": id}; the person verifies the values.", find_missing),
     propose("create_grids", "Plan: create grid lines from a count, spacing, angle, origin and labelling (numbers one way, letters the other); a second family may lean for a skewed grid. One item for the whole set.", create_grids).plan_item(),
     propose(
@@ -3449,7 +3525,7 @@ static CATALOG: &[ToolSpec] = &[
     )
     .at_version(3),
     // modify tools: the same model calls as the ribbon's Modify tab, one plan item each
-    propose("move_elements", "Plan: move a target by an offset in metres; hosted doors and windows slide along their wall only.", move_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("move_elements", "Plan: move a target by an offset in metres; hosted doors and windows slide along their wall only.", move_elements).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose("copy_elements", "Plan: copy a target once per offset in metres. `created` lists the copies.", copy_elements).plan_item().at_version(3),
     propose("rotate_elements", "Plan: rotate a target about a centre, degrees counter-clockwise; copy keeps the original.", rotate_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("mirror_elements", "Plan: mirror a target about the axis through two points; copy keeps the original.", mirror_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
@@ -3486,18 +3562,19 @@ static CATALOG: &[ToolSpec] = &[
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item().at_version(3),
     propose("annotate_plans", "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls and other tags, with a leader when moved. Nothing new: no_effect. Printed sheets: create_drawing_set.", annotate_plans).plan_item().at_version(3),
     propose("room_loads", "Plan: heating and cooling load of every room (or the listed ones) from walls, windows, roof, ground, outdoor air and people at the design temperatures; written as room parameters Heating load, Cooling load, Heating load per area, Outdoor air. Missing outdoor temperatures: no_effect.", room_loads).plan_item(),
+    propose("set_loads", "Plan: set, change or delete characteristic gravity loads on every element of a target (slab area, wall or beam line, beam point), one undo step, all or nothing. The program fills in no value: take it from the person, or state your own in assumption for them to confirm.", set_loads).plan_item().with_effect(Effect::Overwrites),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item().at_version(2),
     propose("place_foundation", "Plan: strip footings under the walls of a level (all, exterior or listed; each with width and depth in metres) or a raft over an outline, as the foundation tools make them. Walls that have a strip footing are left out; none left: no_effect. Read the concrete volume with quantities.", place_foundation).plan_item(),
-    propose("size_members", "Plan: a section for every column and beam from its span and load: floors and roofs are taken down to the beams, columns and walls under them, members of one type, level and span get one size of their own material. Members that pass stay. The reply names old and new sections, what governs and every assumption: repeat them, it is a preliminary sizing, not a code verification. All pass: no_effect.", size_members).plan_item().with_effect(Effect::Overwrites),
-    propose("brace_frame", "Plan: what keeps a frame of columns and beams from swaying: braces or shear walls on two lines in each direction, through all storeys, clear of doors and windows, and bracing in the plane of a light roof; or a core. Directions that are stiff already and clear-span frames are left out with the reason. Run it after the openings are placed.", brace_frame).plan_item(),
-    propose("size_foundations", "Plan: a foundation under every column and bearing wall that has none, sized from the load that comes down and the soil: pads, strips, combined footings where pads would meet, a raft, or caps on piles. On a terrain the undersides follow the ground. The reply gives loads, sizes and assumptions: preliminary, not a code verification. place_footings makes fixed pads, place_foundation strips and rafts of given size.", size_foundations).plan_item(),
+    propose("size_members", "Plan: a section for every column and beam from its span and load: floors and roofs are taken down to the beams, columns and walls under them, members of one type, level and span get one size of their own material. Members that pass stay. The reply names old and new sections, what governs and every assumption: repeat them, it is a preliminary sizing, not a code verification. All pass: no_effect.", size_members).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("brace_frame", "Plan: what keeps a frame of columns and beams from swaying: braces or shear walls on two lines in each direction, through all storeys, clear of doors and windows, and bracing in the plane of a light roof; or a core. Directions that are stiff already and clear-span frames are left out with the reason. Run it after the openings are placed.", brace_frame).plan_item().at_version(2),
+    propose("size_foundations", "Plan: a foundation under every column and bearing wall that has none, sized from the load that comes down and the soil: pads, strips, combined footings where pads would meet, a raft, or caps on piles. On a terrain the undersides follow the ground. The reply gives loads, sizes and assumptions: preliminary, not a code verification. place_footings makes fixed pads, place_foundation strips and rafts of given size.", size_foundations).plan_item().at_version(2),
     propose("connect_frame", "Plan: a connection at every member end of the frame in one call: foot plates, beam to column, beam to beam, splices, brace gussets, purlin cleats, timber brackets and seats, by the materials that meet. Ends that have one are skipped, ends left without one are counted with the reason. One chosen joint: connect_members.", connect_frame).plan_item(),
-    propose("reinforce_members", "Plan: reinforcement of all concrete beams, columns, slabs, walls and foundations, or of the listed kinds, in one call: bars, stirrups and meshes sized from span and load with the least amounts. Elements that have bars are skipped. The reply gives bars per group, kg and kg/m3, and the assumptions: preliminary, not a code verification.", reinforce_members).plan_item(),
+    propose("reinforce_members", "Plan: reinforcement of all concrete beams, columns, slabs, walls and foundations, or of the listed kinds, in one call: bars, stirrups and meshes sized from span and load with the least amounts. Elements that have bars are skipped. The reply gives bars per group, kg and kg/m3, and the assumptions: preliminary, not a code verification.", reinforce_members).plan_item().at_version(2),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose("add_revision_cloud", "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list. It prints on every sheet showing the view, and that sheet's revision table lists it. An unknown revision is refused, naming the known ones.", add_revision_cloud).plan_item().at_version(2),
     propose("place_viewport", "Plan: move, rescale or centre one view on a drawing sheet. A place where the view, its title or its marks would leave the frame or cover the title block is refused with the centres it may take. One undo step.", place_viewport).plan_item().with_effect(Effect::Overwrites),
     propose("dimension_view", "Plan: height and width dimension chains on a section or elevation: every level with the drawing's bottom and top, the grids, then the overall height and width. They print on every sheet showing the view; a crop that would cut them grows. A rerun replaces the chains of that direction.", dimension_view).plan_item().with_effect(Effect::Overwrites),
-    propose("edit_sheets", "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture.", edit_sheets).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("edit_sheets", "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture; build_state what: sheets lists them.", edit_sheets).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("write_documents", "Plan: the project's text documents written from the model: design description, specification, room book (doc:rooms), technical report, short summary for the client, or one of your own for any other purpose. Without texts it lists documents, sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.", write_documents).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
@@ -3742,10 +3819,35 @@ pub fn schemas_at(ceiling: Tier, images: bool) -> Vec<ToolSchema> {
 }
 
 pub fn validate(s: &ToolSpec, args: &J) -> Result<(), String> {
-    (s.input)().validate(args).map_err(|e| match ARG_HINTS.iter().find(|h| h.0 == s.name && e.starts_with(h.1)) {
-        Some(h) => format!("{e}; {}", h.2),
-        None => e,
+    let input = (s.input)();
+    input.validate(args).map_err(|e| {
+        let e = match ARG_HINTS.iter().find(|h| h.0 == s.name && e.starts_with(h.1)) {
+            Some(h) => format!("{e}; {}", h.2),
+            None => e,
+        };
+        format!("{e}; call shape: {}", input.sample(""))
     })
+}
+
+/// The call with one name for one thing: `category` where the tool says `cat` (and the other way
+/// round), and without the `title`/`why` of write tools where the tool takes none.
+pub fn aliased(s: &ToolSpec, args: &J) -> Option<J> {
+    let crate::schema::Schema::Obj(fields) = (s.input)() else { return None };
+    let has = |k: &str| fields.iter().any(|f| f.0 == k);
+    let mut out = args.as_object()?.clone();
+    let mut changed = false;
+    for (said, meant) in [("category", "cat"), ("cat", "category")] {
+        if !has(said) && has(meant) && !out.contains_key(meant) {
+            if let Some(v) = out.remove(said) {
+                out.insert(meant.to_string(), v);
+                changed = true;
+            }
+        }
+    }
+    for k in ["title", "why"] {
+        changed |= !has(k) && out.remove(k).is_some();
+    }
+    changed.then(|| J::Object(out))
 }
 
 /// How to call a tool right when an argument is refused: tool, error prefix, the hint.
@@ -3867,7 +3969,7 @@ fn edit_phases() -> Schema {
         ("name", opt(desc("add, rename: the phase name, at most 80 characters", str_max(80)))),
         ("after", opt(desc("add: the phase it follows, name or phase:ID; default last", str_max(80)))),
         ("phase", opt(desc("rename: the phase, name or phase:ID", str_max(80)))),
-        ("refs", opt(desc("set: elements, such as wall:5, at most 500", arr_max(str_max(40), 500)))),
+        ("refs", opt(desc("set: elements, such as wall:5, at most 500, or all", arr_max(str_max(40), 500)))),
         ("created", opt(desc("set: the phase in which they are built, name or phase:ID", str_max(80)))),
         ("demolished", opt(desc("set: the phase in which they are demolished, name or phase:ID; none clears it", str_max(80)))),
     ])
@@ -4023,6 +4125,8 @@ mod tests {
             "discard_option",
             "apply_fix",
             "define_rule",
+            // a review replaces the saved status and person of a clash group
+            "review_clashes",
             // an undo removes what the step added; a redo brings it back
             "undo_step",
             "redo_step",
@@ -4049,6 +4153,8 @@ mod tests {
             "rename_view",
             "convert_meshes",
             "set_value_source",
+            // a load change replaces or removes what an element carried
+            "set_loads",
             // a sized member gets another section
             "size_members",
             // a material change replaces the look of what is there
@@ -4167,6 +4273,8 @@ mod tests {
         "panel_schedule",
         "get_context",
         "list_levels",
+        "list_clashes",
+        "list_loads",
         "list_materials",
         "list_types",
         "list_params",
@@ -4276,6 +4384,7 @@ mod tests {
         "apply_fix",
         "define_rule",
         "create_issue",
+        "review_clashes",
         "ids_to_issues",
         "edit_wall_type",
         "copy_types_from",
@@ -4315,6 +4424,7 @@ mod tests {
         "create_room",
         "place_footings",
         "room_loads",
+        "set_loads",
         "annotate_plans",
         "create_terrain",
         "edit_terrain",
@@ -4696,6 +4806,10 @@ mod tests {
         bad("check_ids", json!({ "limit": 500 }));
         ok("export_ids_report", json!({ "path": "client.ids", "format": "pdf" }));
         bad("export_ids_report", json!({ "format": "docx" }));
+        ok("list_clashes", json!({ "test": "Walls", "status": "new" }));
+        bad("list_clashes", json!({ "status": "gone" }));
+        ok("review_clashes", json!({ "test": "Walls", "group": "0:wall:1", "status": "accepted", "why": "as designed" }));
+        bad("review_clashes", json!({ "test": "Walls" }));
         ok("ids_to_issues", json!({ "spec": "Walls" }));
         bad("ids_to_issues", json!({ "limit": 5 }));
         ok(
@@ -4753,6 +4867,18 @@ mod tests {
         ok("edit_type", json!({ "title": "t", "type": "mep_system:2", "sizes": [{ "domain": "duct", "shape": "rect", "from": "300x200", "to": "400x200" }] }));
         ok("edit_type", json!({ "title": "t", "ref": "stair:4", "name": "St 180", "params": [{ "name": "Riser max", "value": "180" }] }));
         ok("discard_option", json!({ "id": 3 }));
+    }
+
+    #[test]
+    fn every_tool_shows_a_call_shape_that_it_accepts() {
+        for s in catalog() {
+            let shape = (s.input)().sample("");
+            assert_eq!((s.input)().validate(&shape), Ok(()), "{} {shape}", s.name);
+            let e = validate(s, &json!({"no_such_argument": 1})).unwrap_err();
+            assert!(e.contains("call shape: {"), "{}: {e}", s.name);
+        }
+        let e = validate(spec("delete_elements"), &json!({"title": "x", "refs": ["wall:1"]})).unwrap_err();
+        assert!(e.contains(r#""target":{"refs":["wall:12"]}"#), "{e}");
     }
 
     #[test]

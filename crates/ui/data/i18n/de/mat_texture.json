@@ -26,11 +26,18 @@
  "mat_texture.tex.image_file": "Oder eine Bilddatei (PNG, JPEG)",
  "mat_texture.tex.path_hint": "Pfad zu einem PNG- oder JPEG-Bild",
  "mat_texture.tex.browse": "Durchsuchen…",
+ "mat_texture.tex.normal_map": "Reliefkarte",
+ "mat_texture.tex.rough_map": "Rauheitskarte",
+ "mat_texture.tex.map_remove": "Entfernen",
+ "mat_texture.tex.map_tip": "Optionales Bild, verlegt wie die Textur",
  "mat_texture.tex.embed": "Im Projekt speichern",
  "mat_texture.tex.embed_tip": "Hält das Bild in der Projektdatei, damit es mit ihr mitwandert",
  "mat_texture.tex.use_image": "Bild verwenden",
  "mat_texture.tex.hint": "Wird im Stil „Realistisch“ bei Qualität Ausgewogen und Maximal angezeigt. Die Größe ist in Metern und bei jedem Element gleich.",
  "mat_texture.tex.bad_image": "Das ist kein lesbares PNG- oder JPEG-Bild (höchstens 8192 px pro Seite)",
  "mat_texture.tex.too_big": "Das Bild ist größer als 4 MB: Verwenden Sie einen Dateipfad oder ein kleineres Bild",
- "mat_texture.tex.use_image_off": "Zuerst den Pfad einer Bilddatei eingeben"
+ "mat_texture.tex.use_image_off": "Zuerst den Pfad einer Bilddatei eingeben",
+ "mat_texture.tex.tone_map": "Tonbild",
+ "mat_texture.tex.tone_size": "Tongröße",
+ "mat_texture.tex.tone_tip": "Eine zweite Farbschicht über der Textur, Wiederholung bis 2000 m: Schlieren und Verläufe einer großen Wand. Weiß lässt die Farbe unverändert."
 }

@@ -104,5 +104,13 @@
  "api.cmd.restore_version": "Zatraži vraćanje sačuvane verzije",
  "api.cmd.plan_rooms": "Tlocrti iz popisa prostorija, s pokazateljima",
  "api.cmd.layout_services": "Planiraj instalacije cijele zgrade",
- "api.cmd.place_underlay": "Postavi priloženu sliku ili skeniranu PDF stranicu ispod tlocrta u poznatom mjerilu"
+ "api.cmd.place_underlay": "Postavi priloženu sliku ili skeniranu PDF stranicu ispod tlocrta u poznatom mjerilu",
+ "api.cmd.list_loads": "Popis opterećenja elemenata",
+ "api.cmd.list_clashes": "Popis provjera i skupina kolizija",
+ "api.cmd.review_clashes": "Status, zadužena osoba i komentar kolizija",
+ "api.cmd.convert_coordinates": "Pretvori položaj između koordinatnih sustava s nacionalnim mrežama i visinama",
+ "api.cmd.journal_read": "Dnevnik izmjena: tko, kada, što",
+ "api.cmd.run_modal_analysis": "Pokreni modalnu analizu",
+ "api.cmd.save_version": "Zadrži imenovanu verziju",
+ "api.cmd.site_context": "Okolina parcele: susjedi i kartografski podaci, udaljenost do njih, sati sunca i sjene"
 }

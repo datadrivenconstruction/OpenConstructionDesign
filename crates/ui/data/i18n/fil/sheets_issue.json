@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Mga row na hindi nakikita: {n}",
  "sheets.paper.warn_hidden": "“{title}”: mga row na hindi nakikita: {n}",
  "sheets.paper.warn_clipped": "“{title}”: putol na text sa mga row: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": pinuputol ito ng frame ng sheet sa 1:{scale} sa {paper}. Kasya sa frame sa: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": pinuputol ito ng frame ng sheet sa 1:{scale} sa {paper}. Walang nakalistang scale o papel na magkakasya ito",
+ "sheets.paper.warn_off_stamp": "\"{title}\": tinatakpan ito ng title block sa 1:{scale} sa {paper}. Kasya sa frame sa: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": tinatakpan ito ng title block sa 1:{scale} sa {paper}. Walang nakalistang scale o papel na magkakasya ito",
  "sheets.paper.warn_heavy": "“{title}”: masyadong malaki ang modelo para sa isang view; mga bagay na hindi iginuhit o hindi nagtatago ng nasa likod: {n}",
  "sheets.paper.warn_revisions": "Mga mas lumang revision na hindi nakikita: {n}",
  "sheets.print.hint": "Mga field: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · itinigil",
  "sheets.print.failed": "Nabigo: {n}",
  "sheets.print.warnings": "Hindi kasya: {n}",
+ "sheets.print.unfilled": "Naiwang blangko: {n}",
  "sheets.print.overwrite": "Mga file na papalitan: {n}",
  "sheets.print.replace": "Palitan",
  "sheets.print.saved_as": "Ginagamit ang file, na-save bilang {path}",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Punong inhinyero",
  "sheets.std.gost.doc_no": "Blg. ng dok.",
  "sheets.std.iso.document_type": "Uri ng dokumento",
+ "sheets.std.iso.project": "Proyekto",
+ "sheets.std.iso.checker": "Tiningnan ni",
+ "sheets.std.iso.format": "Papel",
  "sheets.cloud.hint": "Revision cloud: i-click ang mga punto sa paligid ng pagbabago sa ibabaw ng view, Enter para ilagay, Esc para kanselahin",
  "sheets.cloud.few": "Kailangan ng cloud ang 3 o higit pang punto",
- "sheets.cloud.no_view": "Simulan ang cloud sa ibabaw ng view na nakalagay sa sheet"
+ "sheets.cloud.no_view": "Simulan ang cloud sa ibabaw ng view na nakalagay sa sheet",
+ "sheets.redline.few": "Kailangan pa ng mga punto ang markup na ito",
+ "sheets.redline.hint": "Markup: mag-click ng mga punto sa sheet, Enter o double click para ilagay, Esc para kanselahin",
+ "sheets.redline.need_text": "I-type muna ang teksto ng markup sa window ng mga isyu"
 }

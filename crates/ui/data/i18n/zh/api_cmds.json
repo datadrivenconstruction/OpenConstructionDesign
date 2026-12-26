@@ -104,5 +104,13 @@
  "api.cmd.restore_version": "请求恢复一个保留的版本",
  "api.cmd.plan_rooms": "根据房间清单生成平面图及其指标",
  "api.cmd.layout_services": "规划整栋建筑的机电系统",
- "api.cmd.place_underlay": "将附加的图片或扫描的 PDF 页面按已知比例放在平面图下方"
+ "api.cmd.place_underlay": "将附加的图片或扫描的 PDF 页面按已知比例放在平面图下方",
+ "api.cmd.list_loads": "列出构件上的荷载",
+ "api.cmd.list_clashes": "列出碰撞检查与分组",
+ "api.cmd.review_clashes": "设置碰撞的状态、负责人和备注",
+ "api.cmd.convert_coordinates": "在坐标系之间转换位置，含国家格网和高程",
+ "api.cmd.journal_read": "编辑日志：何人、何时、何事",
+ "api.cmd.run_modal_analysis": "运行模态分析",
+ "api.cmd.save_version": "保留命名版本",
+ "api.cmd.site_context": "场地环境：周边建筑和地图数据、与它们的距离、日照和阴影时数"
 }

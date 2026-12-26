@@ -74,5 +74,19 @@
  "issues.sort.modified": "Τελευταία αλλαγή",
  "issues.filter.overdue": "Μόνο εκπρόθεσμα",
  "issues.filter.anyone": "Οποιοσδήποτε",
- "tool.remark": "Αλλαγή ζητήματος"
+ "tool.remark": "Αλλαγή ζητήματος",
+ "issues.filter.markups": "Σημάνσεις",
+ "issues.mark.count": "Σημάνσεις ({n})",
+ "issues.mark.draw": "Σχεδιάστε αυτή τη σήμανση στο ανοιχτό φύλλο· με επιλεγμένο ζήτημα προστίθεται σε αυτό",
+ "issues.mark.draw_view": "Σχεδιάστε αυτή τη σήμανση: κάντε κλικ σε σημεία σε κάτοψη, τομή, σχεδιαστική προβολή ή στην προβολή 3D· με επιλεγμένο ζήτημα προστίθεται σε αυτό",
+ "issues.mark.kind.arrow": "Βέλος",
+ "issues.mark.kind.cloud": "Σύννεφο",
+ "issues.mark.kind.dim_check": "Έλεγχος διάστασης",
+ "issues.mark.kind.freehand": "Ελεύθερο χέρι",
+ "issues.mark.kind.stamp": "Σφραγίδα",
+ "issues.mark.kind.text": "Κείμενο",
+ "issues.mark.need_text": "Πληκτρολογήστε πρώτα το κείμενο της σήμανσης",
+ "issues.mark.only": "Με σημάνσεις",
+ "issues.mark.text": "Κείμενο σήμανσης",
+ "markup.view.hint": "Σήμανση: κάντε κλικ σε σημεία σε κάτοψη, τομή, σχεδιαστική προβολή ή 3D· Enter ή διπλό κλικ την τοποθετεί, Esc ακυρώνει"
 }

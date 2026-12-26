@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "编辑图纸",
  "api.cmd.write_documents": "项目文档文字",
  "ai.tool.edit_sheets": "编辑图纸",
- "ai.tool.write_documents": "项目文档文字"
+ "ai.tool.write_documents": "项目文档文字",
+ "doctext.col.paper": "图幅",
+ "doctext.pack": "模板包",
+ "doctext.pack.apply": "应用",
+ "doctext.pack.done": "已应用模板包：{name}",
+ "doctext.pack.failed": "模板包未应用：{error}",
+ "doctext.pack.hint": "为该国家设置文档标题和章节文字；您自己的文字保持不变",
+ "doctext.pack.none": "选择模板包",
+ "doctext.sec.register": "图纸"
 }

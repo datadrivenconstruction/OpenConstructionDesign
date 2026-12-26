@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "L'ouverture ne tient pas dans le mur : {0}",
  "ai.issue.opening_overlap": "L'ouverture chevauche l'ouverture {0}",
  "ai.issue.wall_warning": "Mur : {0}",
+ "ai.issue.loose_end": "{0} : une extrémité ne repose plus sur rien",
+ "ai.issue.not_followed": "{0} était sur l'axe déplacé et ne l'a pas suivi",
  "ai.issue.cut_warning": "Coupe : {0}",
  "ai.issue.room_open": "La pièce n'est pas fermée",
  "ai.issue.material_unknown": "Aucun matériau nommé « {0} » dans le projet : Appliquer en créerait un nouveau avec les propriétés par défaut",

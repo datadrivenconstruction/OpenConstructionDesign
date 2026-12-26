@@ -170,5 +170,6 @@
  "fam.type.span": "oraliq",
  "fam.name.heat_generator": "Issiqlik generatori",
  "fam.name.cooling_cassette": "Sovutish kassetasi",
- "fam.name.water_entry": "Suv kirishi"
+ "fam.name.water_entry": "Suv kirishi",
+ "fam.name.fire_water_entry": "Yong'in suvi kirishi"
 }

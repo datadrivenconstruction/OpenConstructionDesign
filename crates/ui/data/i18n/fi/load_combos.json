@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "pätevän insinöörin tarkistettava",
+ "combo.report.label": "Kuormitusyhdistelmä",
+ "combo.report.rule": "sääntö {rule}",
+ "combo.state.accidental": "Onnettomuus",
+ "combo.state.seismic": "Maanjäristys",
+ "combo.state.sls_char": "Käyttörajatila, ominais",
+ "combo.state.sls_freq": "Käyttörajatila, tavallinen",
+ "combo.state.sls_qp": "Käyttörajatila, pitkäaikainen",
+ "combo.state.uls": "Murtorajatila"
+}

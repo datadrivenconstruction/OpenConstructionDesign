@@ -826,7 +826,7 @@ impl Model {
         self.struct_cache = Default::default();
         self.memo = Default::default();
         // like `trial`: these may describe rows of the rolled-back ops
-        self.regen = Default::default();
+        self.regen = self.regen.reset();
         self.rebar_cache = Default::default();
         self.net_cache = Default::default();
         self.view_cache = Default::default();

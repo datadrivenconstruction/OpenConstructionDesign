@@ -216,9 +216,10 @@
  "whereis.view.filters": "Mga filter ng view",
  "whereis.arch.solid_extrusion": "Solid na anyo",
  "whereis.arch.skylight": "Roof window",
- "whereis.arch.roof": "Hip roof, Gable roof, Shed roof",
+ "whereis.arch.roof": "Bubong na hip, Bubong na gable, Bubong na shed, Bubong ayon sa footprint, Balangkas ng bubong",
  "whereis.help.whats_new": "Release notes",
  "whereis.app.tips": "Mga tip",
  "whereis.app.messages": "Mga notification, Message log",
- "cmd.app.messages": "Mga mensahe"
+ "cmd.app.messages": "Mga mensahe",
+ "whereis.help.licenses": "Bersiyon, Tungkol dito, Build, Impormasyon ng programa"
 }

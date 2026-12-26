@@ -4,6 +4,7 @@
 //! Wired in as `solid_edit3d` (`lib.rs`), `install()` runs from `edit3d::register`. The logic
 //! and its tests live in `solid_scene`.
 
+use crate::scene_origin::SceneOrigin;
 use std::sync::Arc;
 
 use crate::edit3d::grips::{self, Axis3, Grip3, Provider, Role3};
@@ -29,10 +30,10 @@ fn d(v: Vec3) -> V3 {
 }
 
 /// A solid's frame (level elevation in) as a scene placement, z from the scene's `z0`.
-fn placement(fr: &SolidFrame, z0: f64) -> Mat4 {
+fn placement(fr: &SolidFrame, origin: SceneOrigin) -> Mat4 {
     let c = |v: V3, w: f32| Vec4::new(v.x as f32, v.y as f32, v.z as f32, w);
-    let o = v3(fr.o.x, fr.o.y, fr.o.z - z0);
-    Mat4::from_cols(c(fr.x, 0.0), c(fr.y, 0.0), c(fr.z, 0.0), c(o, 1.0))
+    let o = origin.to_scene([fr.o.x, fr.o.y, fr.o.z]).extend(1.0);
+    Mat4::from_cols(c(fr.x, 0.0), c(fr.y, 0.0), c(fr.z, 0.0), o)
 }
 
 struct Solids;
@@ -43,7 +44,7 @@ impl SceneProvider for Solids {
     }
 
     fn parts(&self, ed: &Editor, level: i64) -> Vec<Part> {
-        let (parts, _) = ss::parts(&ed.model, Some(level), ed.elevation);
+        let (parts, _) = ss::parts(&ed.model, Some(level), ed.scene_origin());
         parts
             .into_iter()
             .map(|p| {
@@ -60,7 +61,7 @@ impl SceneProvider for Solids {
         let Ok(groups) = ed.model.solid_groups(Some(level)) else {
             return (vec![], vec![]);
         };
-        let z0 = ed.elevation;
+        let o = ed.scene_origin();
         let (mut plain, mut inst) = (vec![], vec![]);
         for grp in groups {
             let Ok(mesh) = &grp.mesh else { continue };
@@ -81,7 +82,7 @@ impl SceneProvider for Solids {
                         tag: ss::TAG_SOLID,
                         key: grp.key,
                         proto: pr.clone(),
-                        m: placement(&fr, z0),
+                        m: placement(&fr, o),
                     }),
                     _ => {
                         let mut q = Part::new(target, if void { ss::TAG_VOID } else { ss::TAG_SOLID });
@@ -90,7 +91,7 @@ impl SceneProvider for Solids {
                             .iter()
                             .map(|&p| {
                                 let w = fr.at(p);
-                                Vec3::new(w.x as f32, w.y as f32, (w.z - z0) as f32)
+                                o.to_scene([w.x, w.y, w.z])
                             })
                             .collect();
                         q.tris = mesh.triangles.clone();
@@ -124,41 +125,42 @@ impl Provider for SolidGrips {
         t.cat == Cat::Ext(CAT)
     }
 
-    fn grips(&self, m: &Model, z0: f64, t: Target) -> Result<Vec<Grip3>, Error> {
+    fn grips(&self, m: &Model, o: SceneOrigin, t: Target) -> Result<Vec<Grip3>, Error> {
         let s = m.solid(t.id)?;
-        let dz = level_dz(m, s.level, z0)?;
+        let dz = level_dz(m, s.level, o.z)?;
+        let plan = v3(o.x, o.y, 0.0);
         Ok(ss::grips3(&s, dz)
             .into_iter()
             .map(|k| Grip3 {
                 target: t,
                 role: Role3::Ext(k.handle.code()),
-                pos: g(k.pos),
+                pos: g(k.pos - plan),
                 axis: match k.axis {
                     Axis::Line(v) => Axis3::Line(g(v)),
                     Axis::Point => Axis3::Plane(Vec3::Z),
                     Axis::Ring { center, axis, zero } => Axis3::Ring {
-                        center: g(center),
+                        center: g(center - plan),
                         axis: g(axis),
                         zero: g(zero),
                     },
                 },
-                anchor: g(k.anchor),
+                anchor: g(k.anchor - plan),
             })
             .collect())
     }
 
-    fn apply(&self, m: &mut Model, z0: f64, gr: &Grip3, to: Vec3) -> Result<(), Error> {
+    fn apply(&self, m: &mut Model, o: SceneOrigin, gr: &Grip3, to: Vec3) -> Result<(), Error> {
         let Role3::Ext(code) = gr.role else {
             return Err(Error::Invalid("foreign grip".into()));
         };
         let h = Handle::from_code(code).ok_or_else(|| Error::Invalid("foreign grip".into()))?;
         let s = m.solid(gr.target.id)?;
-        let dz = level_dz(m, s.level, z0)?;
+        let dz = level_dz(m, s.level, o.z)?;
         let k = ss::grips3(&s, dz)
             .into_iter()
             .find(|k| k.handle == h)
             .ok_or_else(|| Error::Invalid("stale grip".into()))?;
-        let next = ss::apply_at(&s, &k, d(to), dz)
+        let next = ss::apply_at(&s, &k, d(to) + v3(o.x, o.y, 0.0), dz)
             .ok_or_else(|| Error::Invalid("solid: invalid size or path".into()))?;
         m.update_solid(gr.target.id, &next)
     }

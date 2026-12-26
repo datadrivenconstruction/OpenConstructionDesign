@@ -74,5 +74,19 @@
  "issues.sort.modified": "Última alteração",
  "issues.filter.overdue": "Só em atraso",
  "issues.filter.anyone": "Qualquer pessoa",
- "tool.remark": "Alteração de problema"
+ "tool.remark": "Alteração de problema",
+ "issues.filter.markups": "Anotações de revisão",
+ "issues.mark.count": "Anotações ({n})",
+ "issues.mark.draw": "Desenhar esta anotação na folha aberta; com um problema escolhido, junta-se a esse problema",
+ "issues.mark.draw_view": "Desenhar esta anotação: clique em pontos numa planta, num corte, numa vista de desenho ou na vista 3D; com um problema escolhido, junta-se a esse problema",
+ "issues.mark.kind.arrow": "Seta",
+ "issues.mark.kind.cloud": "Nuvem",
+ "issues.mark.kind.dim_check": "Verificação de cota",
+ "issues.mark.kind.freehand": "Mão livre",
+ "issues.mark.kind.stamp": "Carimbo",
+ "issues.mark.kind.text": "Texto",
+ "issues.mark.need_text": "Escreva primeiro o texto da anotação",
+ "issues.mark.only": "Com anotações",
+ "issues.mark.text": "Texto da anotação",
+ "markup.view.hint": "Anotação: clique em pontos numa planta, num corte, numa vista de desenho ou em 3D; Enter ou duplo clique coloca-a, Esc cancela"
 }

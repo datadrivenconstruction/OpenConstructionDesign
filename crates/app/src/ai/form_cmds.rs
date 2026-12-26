@@ -64,7 +64,7 @@ fn arity_ok(kind: MeasureKind, n: usize) -> bool {
 }
 
 /// A pin: a point, or a feature `cat:ID` with an optional `@feature`.
-fn pin_of(m: &Model, v: &J) -> Result<A, String> {
+pub(super) fn pin_of(m: &Model, v: &J) -> Result<A, String> {
     if v.is_array() {
         let p = p3(v).ok_or("needs [x, y, z] in metres")?;
         return Ok(A::Point([p.0, p.1, p.2]));

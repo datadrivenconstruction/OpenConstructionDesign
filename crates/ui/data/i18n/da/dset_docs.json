@@ -101,6 +101,7 @@
  "dset.audit.outside": "Uden for rammen: {names}",
  "dset.audit.overlap": "Ligger oven på hinanden: {names}",
  "dset.audit.stamp_empty": "Tomt i titelblokken: {names}",
+ "dset.audit.axis_loose": "Akser, der ikke står på nogen væg eller søjle: {names}",
  "dset.audit.build": "Tegningsnoter: {names}",
  "dset.warn.rooms_max": "Detailplanerne viser {n} vådrum; {rest} flere af andre størrelser er udeladt, grænsen for ét sæt",
  "dset.title.foundation": "Fundamentsplan {level}",

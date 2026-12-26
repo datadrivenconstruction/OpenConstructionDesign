@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Redigering av ritningsblad",
  "api.cmd.write_documents": "Projektdokumentens texter",
  "ai.tool.edit_sheets": "Redigering av ritningsblad",
- "ai.tool.write_documents": "Projektdokumentens texter"
+ "ai.tool.write_documents": "Projektdokumentens texter",
+ "doctext.col.paper": "Format",
+ "doctext.pack": "Mallpaket",
+ "doctext.pack.apply": "Tillämpa",
+ "doctext.pack.done": "Mallpaketet tillämpat: {name}",
+ "doctext.pack.failed": "Mallpaketet tillämpades inte: {error}",
+ "doctext.pack.hint": "Ställer in dokumenttitlar och kapiteltexter för landet; dina egna texter behålls",
+ "doctext.pack.none": "Välj ett mallpaket",
+ "doctext.sec.register": "Ritningar"
 }

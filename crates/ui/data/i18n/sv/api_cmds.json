@@ -104,5 +104,13 @@
  "api.cmd.restore_version": "Begär återställning av en sparad version",
  "api.cmd.plan_rooms": "Planlösningar från en rumslista, med nyckeltal",
  "api.cmd.layout_services": "Planera installationerna i hela byggnaden",
- "api.cmd.place_underlay": "Placera en bifogad bild eller en skannad PDF-sida under planen i känd skala"
+ "api.cmd.place_underlay": "Placera en bifogad bild eller en skannad PDF-sida under planen i känd skala",
+ "api.cmd.list_loads": "Lista laster på element",
+ "api.cmd.list_clashes": "Visa kollisionstester och grupper",
+ "api.cmd.review_clashes": "Ange status, ansvarig och kommentar",
+ "api.cmd.convert_coordinates": "Konvertera en position mellan koordinatsystem, med nationella rutnät och höjder",
+ "api.cmd.journal_read": "Ändringslogg: vem, när, vad",
+ "api.cmd.run_modal_analysis": "Kör modalanalys",
+ "api.cmd.save_version": "Behåll en namngiven version",
+ "api.cmd.site_context": "Platskontext: grannar och kartdata, avstånd, sol- och skuggtimmar"
 }

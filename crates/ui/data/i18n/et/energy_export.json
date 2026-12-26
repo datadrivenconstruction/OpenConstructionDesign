@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "Ekspordi gbXML…",
+ "cmd.data.export_gbxml.desc": "Salvestab energiaanalüüsi mudeli gbXML 7.03 failina: ruumimahud ruumidest, pinnad koos naabritega, aknad ja uksed, tarindid kihtide ja U-arvudega.",
+ "cmd.data.export_idf": "Ekspordi IDF…",
+ "cmd.data.export_idf.desc": "Salvestab energiaanalüüsi mudeli EnergyPlus 24.2 sisendfailina (IDF): tsoonid ruumidest, pinnad koos naabritega, aknad ja uksed, tarindid kihtidega.",
+ "energy.cancelled": "Energiamudeli eksport tühistatud, faili ei kirjutatud",
+ "energy.failed": "Energiamudeli eksport ebaõnnestus: {error}",
+ "energy.saved": "Energiamudel salvestatud: {path} ({what})",
+ "energy.saved_notes": "Energiamudel salvestatud: {path} ({what}); {n} märkust, esimene: {first}",
+ "energy.stage.build": "Energiamudeli koostamine",
+ "fmenu.export.gbxml": "gbXML energiamudel (.gbxml)",
+ "fmenu.export.idf": "EnergyPlusi energiamudel (.idf)",
+ "api.cmd.export_energy": "Eksportige energiamudel gbXML-i või EnergyPlusi"
+}

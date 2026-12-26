@@ -4,6 +4,7 @@
 //! while it is typed and moved to the key field with one click; key fields are masked by
 //! default with show and copy; the token limits are locale number fields with presets.
 
+use crate::off_why::Why as _;
 use super::kit::{self, Button};
 use super::logic;
 use ddc_ai::AuthKind;
@@ -230,7 +231,7 @@ pub fn secret_actions(ui: &mut Ui, th: &Theme, cat: &Catalog, id: egui::Id, valu
     if Button::quiet(&cat.t("ai_keys.copy"))
         .small()
         .enabled(!value.is_empty())
-        .show(ui, th)
+        .show(ui, th).why_off("name")
         .clicked()
     {
         copy_secret(ui.ctx(), value.to_string());

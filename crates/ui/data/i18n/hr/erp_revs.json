@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Boji elemente prema stanju u tlocrtu i 3D-u. Vrati pogled uklanja boje.",
  "erp_revs.title": "Revizije",
  "erp_revs.untold": "Razlike ove revizije nisu poznate.",
- "erp_revs.without": "ERP nema razlika za ovu reviziju."
+ "erp_revs.without": "ERP nema razlika za ovu reviziju.",
+ "erp_revs.cost.col.cost": "Δ trošak",
+ "erp_revs.cost.col.position": "Stavka",
+ "erp_revs.cost.hint": "Cijene dolaze iz ERP-a i ne čuvaju se u modelu.",
+ "erp_revs.cost.line": "{name}: količina {qty} {unit}, jedinična cijena {rate}",
+ "erp_revs.cost.no_estimate": "Projekt još nema troškovnik u ERP-u.",
+ "erp_revs.cost.no_price": "bez cijene",
+ "erp_revs.cost.no_route": "Ovaj ERP ne javlja što revizija čini troškovniku.",
+ "erp_revs.cost.none": "Ova revizija ne mijenja nijednu stavku troškovnika.",
+ "erp_revs.cost.not_here": "Elementi ove stavke nisu u ovom modelu.",
+ "erp_revs.cost.show_tip": "Odabire elemente stavke i prikazuje ih u pogledu.",
+ "erp_revs.cost.title": "Troškovnik u ERP-u",
+ "erp_revs.cost.total": "Troškovnik {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Stavke bez cijene u ERP-u: {n}.",
+ "erp_revs.cost.variant": "Revizija {n}: {after} ({delta} u odnosu na ovu)"
 }

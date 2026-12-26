@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "開口部が壁に収まりません: {0}",
  "ai.issue.opening_overlap": "開口部が開口部 {0} と重なっています",
  "ai.issue.wall_warning": "壁: {0}",
+ "ai.issue.loose_end": "{0}：端部が何にも支持されていません",
+ "ai.issue.not_followed": "{0} は移動した通り芯上にありましたが、追従しませんでした",
  "ai.issue.cut_warning": "切り取り: {0}",
  "ai.issue.room_open": "部屋が閉じていません",
  "ai.issue.material_unknown": "プロジェクトに「{0}」という名前のマテリアルはありません: 適用すると既定のプロパティで新しく追加されます",

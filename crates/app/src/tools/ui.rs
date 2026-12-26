@@ -3,6 +3,7 @@
 //! Drawing of model tools in plan: element layer, preview (canvas-palette ghost,
 //! red = invalid), temporary dimensions (click a value to type), 32 px option bar.
 
+use crate::off_why::Why as _;
 use super::layer::Cls;
 use super::opt_field;
 use super::{column, mep, roof, stair, Active, Kind, Shape};
@@ -1072,7 +1073,7 @@ fn finish_cancel(ui: &mut egui::Ui, a: &Active) -> (bool, bool, [egui::Rect; 2])
     let r = ui.add_enabled(fin.is_ok(), b);
     let r = match fin {
         Ok(()) => r.on_hover_text(a.cat.t("tool.sketch.finish_tip")),
-        Err(k) => r.on_disabled_hover_text(a.cat.t(k)),
+        Err(k) => r.why_hover(a.cat.t(k)),
     };
     let finish = r.clicked();
     let r0 = r.rect;
@@ -1082,7 +1083,7 @@ fn finish_cancel(ui: &mut egui::Ui, a: &Active) -> (bool, bool, [egui::Rect; 2])
     let cancel = if can {
         r.on_hover_text(a.cat.t("tool.sketch.cancel_tip")).clicked()
     } else {
-        r.on_disabled_hover_text(a.cat.t("tool.sketch.cancel_none"));
+        r.why_hover(a.cat.t("tool.sketch.cancel_none"));
         false
     };
     (finish, cancel, [r0, r1])

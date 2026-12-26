@@ -134,7 +134,7 @@ impl<'a> Button<'a> {
         {
             ui.end_row();
         }
-        let r = ui.add_enabled_ui(enabled, |ui| inner.show(ui, th)).inner;
+        let r = crate::off_why::greyed(ui, enabled, |ui| inner.show(ui, th)).inner;
         #[cfg(test)]
         probe::push(probe::Seen {
             label: label.to_string(),
@@ -411,6 +411,11 @@ impl<'a> Dialog<'a> {
 
     pub fn scroll_body(mut self) -> Self {
         self.0 = self.0.scroll_body();
+        self
+    }
+
+    pub fn left_to_right(mut self, why: &'static str) -> Self {
+        self.0 = self.0.left_to_right(why);
         self
     }
 

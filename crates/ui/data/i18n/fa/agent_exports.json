@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "فایل روی دیسک جایگزین می‌شود، همراه با تغییرات ذخیره‌نشدهٔ خودتان.",
+ "ai.save_project.offer": "پروژهٔ {file} ذخیره شود؟",
+ "ai.save_project.save": "ذخیرهٔ پروژه",
+ "ai.save_project.sent": "ذخیره‌سازی آغاز شد",
  "ai.tool.export_pdf": "خروجی گرفتن از شیت‌ها به PDF",
  "ai.tool.export_xlsx": "خروجی گرفتن فایل XLSX",
- "ai.tool.save_project": "پیشنهاد ذخیرهٔ پروژه",
- "ai.save_project.offer": "پروژهٔ {file} ذخیره شود؟",
- "ai.save_project.note": "فایل روی دیسک جایگزین می‌شود، همراه با تغییرات ذخیره‌نشدهٔ خودتان.",
- "ai.save_project.save": "ذخیرهٔ پروژه",
- "ai.save_project.sent": "ذخیره‌سازی آغاز شد"
+ "ai.tool.save_project": "پیشنهاد ذخیرهٔ پروژه"
 }

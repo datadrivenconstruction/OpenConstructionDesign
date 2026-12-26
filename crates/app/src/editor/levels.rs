@@ -4,6 +4,7 @@
 //! current-level rooms for plan picking, and the 3D scene of all levels.
 
 use super::{footprints, Cmd, Editor};
+use crate::schedule::{Cat, Scope};
 use crate::status::Severity;
 use crate::units::{fmt_num_lang, format_length, Units};
 use ddc_geom::{layered::Strip, v2, V2};
@@ -104,6 +105,16 @@ pub fn elevation_mark(z: f64, units: Units, ru: bool) -> String {
     }
 }
 
+/// What `Editor::placed_scope` found under `key`.
+#[derive(Default)]
+pub(crate) struct PlacedMemo {
+    key: Option<(u64, u64)>,
+    open: Option<i64>,
+    by_cat: HashMap<Cat, Scope>,
+    #[cfg(test)]
+    pub(crate) lookups: usize,
+}
+
 impl Editor {
     /// Key of every per-frame read cache: (revision, total_changes). Inside an open transaction
     /// each call is a new key, so nothing is cached: ROLLBACK keeps total_changes.
@@ -129,6 +140,7 @@ impl Editor {
         self.revision = self.revision.max(self.rev_top) + 1;
         self.rev_top = self.revision;
         *self.levels_memo.get_mut().unwrap_or_else(|e| e.into_inner()) = None;
+        *self.placed_memo.get_mut().unwrap_or_else(|e| e.into_inner()) = Default::default();
         self.ann_memo.get_mut().unwrap_or_else(|e| e.into_inner()).at((0, 0));
         *self.markers_memo.get_mut().unwrap_or_else(|e| e.into_inner()) = None;
     }
@@ -137,6 +149,33 @@ impl Editor {
     pub(crate) fn restore_revision(&mut self, rev: u64) {
         self.rev_top = self.rev_top.max(self.revision);
         self.revision = rev;
+    }
+
+    /// The levels a schedule of `cat` lists when its key names none, found once per cache key: the
+    /// sheet tree asks every frame, and the level a project opens on scans every empty level.
+    /// `find` gets that level.
+    pub(crate) fn placed_scope(&self, cat: Cat, find: impl FnOnce(i64) -> Scope) -> Scope {
+        let key = self.cache_key();
+        let lock = || self.placed_memo.lock().unwrap_or_else(|e| e.into_inner());
+        let known = {
+            let mut memo = lock();
+            if memo.key != Some(key) {
+                memo.key = Some(key);
+                memo.open = crate::bigfile::open_level(&self.model);
+                memo.by_cat.clear();
+                #[cfg(test)]
+                {
+                    memo.lookups += 1;
+                }
+            }
+            (memo.open, memo.by_cat.get(&cat).cloned())
+        };
+        if let Some(s) = known.1 {
+            return s;
+        }
+        let s = find(known.0.unwrap_or(self.level));
+        lock().by_cat.insert(cat, s.clone());
+        s
     }
 
     /// Level list, read once per cache key: the status bar and panels call it every frame.
@@ -376,12 +415,14 @@ impl Editor {
             }
             Ok(())
         };
+        let before = self.model.level_elevations().map_err(|e| e.to_string())?;
         self.status = None;
         self.run_op(super::OpFn(std::sync::Arc::new(moves)))
             .map_err(|e| crate::tr("level.err_edit", &[("e", &e.to_string())]))?;
         if self.status.is_none() {
             self.status = Some(crate::tr("level.edited", &[("name", &name)]));
         }
+        self.say_left_behind(&before);
         Ok(())
     }
 
@@ -395,6 +436,7 @@ impl Editor {
     ) -> Result<(), String> {
         let name = name.trim();
         self.level_name_free(Some(id), name)?;
+        let before = self.model.level_elevations().map_err(|e| e.to_string())?;
         if let Err(e) = self.model.update_level(id, name, elevation) {
             return Err(crate::tr("level.err_edit", &[("e", &e.to_string())]));
         }
@@ -403,7 +445,30 @@ impl Editor {
             Ok(()) => crate::tr("level.edited", &[("name", name)]),
             Err(e) => crate::tr("level.edited_stale", &[("name", name), ("e", &e.to_string())]),
         });
+        self.say_left_behind(&before);
         Ok(())
+    }
+
+    /// Adds to the status line what a new storey height did not carry along.
+    pub(crate) fn say_left_behind(&mut self, before: &ddc_model::Elevations) {
+        let Some(said) = self.left_behind(before) else { return };
+        self.status = Some(match self.status.take() {
+            Some(s) => format!("{s}. {said}"),
+            None => said,
+        });
+    }
+
+    /// The words for what did not follow the storeys changed since `before`.
+    pub(crate) fn left_behind(&self, before: &ddc_model::Elevations) -> Option<String> {
+        let left = self.model.storey_leftovers(before).unwrap_or_default();
+        if left.is_empty() {
+            return None;
+        }
+        let mut list: Vec<String> = left.iter().take(8).map(|(table, id, ..)| format!("{table}:{id}")).collect();
+        if left.len() > list.len() {
+            list.push("\u{2026}".into());
+        }
+        Some(crate::tr("level.left_behind", &[("list", &list.join(", "))]))
     }
 
     /// Delete an empty level; the last one and an occupied one are not deleted.
@@ -584,7 +649,7 @@ impl Editor {
         crate::site_ctx::append_scene(self, &mut meshes);
         let (cur, z0) = (self.level, self.elevation);
         // masses of every level once, relative to the current level
-        crate::mass_tools::scene_meshes(&self.model, z0, &mut meshes);
+        crate::mass_tools::scene_meshes(&self.model, self.scene_origin(), &mut meshes);
         let others: Vec<(i64, f64)> = self
             .levels()
             .into_iter()
@@ -606,6 +671,17 @@ mod cache_key_tests;
 mod tests {
     use super::*;
     use crate::editor::{Editor, Sel};
+
+    #[test]
+    fn the_level_editor_names_the_walls_a_raised_storey_leaves_short() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let base = e.model.add_level("Base", 100.0).unwrap();
+        let top = e.model.add_level("Top", 103.0).unwrap();
+        e.level = base;
+        wall(&mut e, (0.0, 0.0), (5.0, 0.0));
+        e.try_edit_level(top, "Top", 103.4).unwrap();
+        assert!(e.status.as_deref().is_some_and(|s| s.contains("wall:")), "{:?}", e.status);
+    }
 
     #[test]
     fn elevation_mark_table() {

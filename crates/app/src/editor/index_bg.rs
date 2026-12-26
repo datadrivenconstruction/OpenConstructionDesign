@@ -5,6 +5,10 @@
 //! recompute their own neighbourhood meanwhile; if the check finds a difference, the next edit
 //! recomputes the whole model. A file of this version needs no check.
 
+use std::sync::{Arc, Mutex};
+
+use ddc_model::Warm;
+
 use super::Editor;
 use crate::jobs::{Job, JobView, Poll, CANCELLED};
 
@@ -16,6 +20,8 @@ const SETTLED: u8 = 3;
 #[derive(Default)]
 pub(crate) struct IndexJob {
     check: Option<Job<bool>>,
+    /// The index the check builds first, till a frame takes it.
+    warm: Arc<Mutex<Option<Warm>>>,
     /// Frames since the model was opened, up to `SETTLED`.
     frames: u8,
     tried: bool,
@@ -53,6 +59,9 @@ impl Editor {
             return;
         }
         if let Some(job) = &mut self.index_job.check {
+            if let Some(w) = self.index_job.warm.lock().ok().and_then(|mut w| w.take()) {
+                self.model.adopt_warm(w);
+            }
             let current = match job.poll() {
                 Poll::Running => return,
                 Poll::Done(c) => c,
@@ -62,7 +71,7 @@ impl Editor {
             self.model.derived_checked(current);
             return;
         }
-        if self.index_job.frames == 0 && self.bg && self.model.derived_unknown() && self.large_model() {
+        if self.index_job.frames == 0 && self.bg && self.model.derived_unknown() && (self.large_model() || self.model.old_figures()) {
             self.model.derived_checking();
         }
         if self.index_job.frames < SETTLED {
@@ -72,16 +81,22 @@ impl Editor {
         if std::mem::replace(&mut self.index_job.tried, true) || !self.model.derived_awaits() {
             return;
         }
-        let Ok(copy) = self.model.worker_copy() else {
+        let Ok(copy) = self.model.derived_copy() else {
             self.model.derived_checked(false);
             return;
         };
+        let warm = self.index_job.warm.clone();
         self.index_job.check = Some(Job::spawn_sized("job.title.checks", Some(64 << 20), move |c| {
             c.phase("job.stage.check", 0.0, 1.0);
             c.set_total(3);
-            let current = copy.derived_current(&mut || {
+            let mut go = || {
                 c.add(1);
                 !c.is_cancelled()
+            };
+            let current = copy.derived_current(&mut go, &mut |w| {
+                if let Ok(mut slot) = warm.lock() {
+                    *slot = Some(w);
+                }
             });
             if c.is_cancelled() {
                 return Err(CANCELLED.into());

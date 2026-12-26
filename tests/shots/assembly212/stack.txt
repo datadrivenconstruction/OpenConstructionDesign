@@ -1,0 +1,8 @@
+size 1600x1100
+scale 1
+scene assembly_stack
+frames 6
+open-sheet 1
+wait 3
+frames 8
+shot sheet_stack.png

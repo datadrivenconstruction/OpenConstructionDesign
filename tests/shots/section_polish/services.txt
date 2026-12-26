@@ -1,0 +1,12 @@
+size 1366x900
+ai-demo scene:house_garage+services
+ai-wait 180 5
+ai-apply
+run view.3d
+wait 2
+cam -10,-14,13 8,4,3
+frames 10
+run view.section_plane
+wait 2
+frames 10
+shot cut_services.png

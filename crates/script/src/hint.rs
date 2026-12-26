@@ -7,12 +7,16 @@ use crate::{ErrorKind, LimitKind, ScriptError, STD_NAMES};
 pub(crate) const PARAMS: &str =
     "pass params as {name: value}; lengths as text with a unit like \"12 m\"";
 
-pub(crate) fn limit(k: LimitKind, allow_many: bool, hard: usize) -> String {
+pub(crate) fn limit(k: LimitKind, allow_many: bool, hard: usize, ops: u64) -> String {
     match k {
-        LimitKind::Cpu | LimitKind::Ops => {
-            "make loops shorter, use pattern() and components, or check for a loop that never ends;              this limit is fixed in the script engine and has no setting or flag"
-                .to_string()
-        }
+        LimitKind::Cpu | LimitKind::Ops if ops >= crate::OPS_HARD => format!(
+            "make loops shorter, use pattern() and components, or check for a loop that never ends; {} operations is the highest value the script engine allows",
+            crate::OPS_HARD
+        ),
+        LimitKind::Cpu | LimitKind::Ops => format!(
+            "make loops shorter, use pattern() and components, or check for a loop that never ends (no setting or flag ends such a loop); a long script that does end can have a higher operations limit and CPU time with `ddc run ... --max-ops N` on the command line, N up to {}",
+            crate::OPS_HARD
+        ),
         LimitKind::Memory => "keep fewer values in tables; build parts as you go;              this limit is fixed in the script engine and has no setting or flag"
             .to_string(),
         LimitKind::Elements if allow_many => format!(
@@ -233,8 +237,11 @@ fn hint_for(kind: ErrorKind, msg: &str) -> String {
     if msg.contains("unit") {
         return "lengths are numbers in metres or text with a unit: len(\"1200 mm\")".into();
     }
+    if msg.starts_with("member:") && msg.contains("shorter than 5 mm") {
+        return "a member runs between two nodes: check from and to; a shim or washer is part(name, form, material)".into();
+    }
     if msg.contains("shorter than 5 mm") {
-        return "parts under 5 mm are not real parts: merge them or make them longer".into();
+        return "a thin part (gasket, circlip) says what it is made of: part(name, form, material)".into();
     }
     if msg.starts_with("constrain") {
         return "move the part ends onto the node, or fix the value of the constraint".into();
@@ -338,6 +345,7 @@ pub(crate) fn name_functions(lua: &mlua::Lua, known: &std::collections::HashSet<
 
 fn named_fn(lua: &mlua::Lua, f: mlua::Function, name: String) -> mlua::Result<mlua::Function> {
     lua.create_function(move |_, args: mlua::MultiValue| {
+        crate::args::check(&name, &args)?;
         f.call::<mlua::MultiValue>(args).map_err(|e| with_name(e, &name))
     })
 }

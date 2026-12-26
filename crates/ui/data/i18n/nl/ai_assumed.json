@@ -4,11 +4,11 @@
  "ai.assumed.live": "nuttige belasting {v} kN/m²",
  "ai.assumed.roof": "dak {v} kN/m²",
  "ai.assumed.prelim": "Zonder wind-, aardbevings- en kraanbelasting. Voorlopig, een ingenieur moet het controleren.",
- "ai.assumed.prelim_wind": "Wind {v} kN/m² zoals opgegeven. Geen aardbevings- of kraanbelastingen. Voorlopig, een constructeur moet controleren.",
- "ai.assumed.prelim_wind_walls": "Wind {v} kN/m² is opgegeven, maar er zijn alleen stabiliteitswanden gemaakt en wanden worden niet op wind getoetst. Geen aardbevings- of kraanbelastingen. Voorlopig, een constructeur moet controleren.",
  "ai.assumed.limits": "Meegenomen: doorgaande werking van betonliggers, uitkragingen, puntlasten, beugels voor de dwarskracht, wapening van de funderingsplaat naar velden en lasten. Niet meegenomen: sterk ongelijke velden, de momentpiek boven een kolom, pons, buiging van kolommen door ongelijke velden of het raamwerk, over liggers doorgaande vloeren, opwaartse krachten, slappe of ongelijkmatige grond, wanden op de funderingsplaat. Een constructeur moet dit controleren. Ook niet getoetst: dwarskracht in funderingsplaten, doorbuiging van vloeren, kruip van hout, brand, stabiliteit tegen wind, momenten in rand- en hoekkolommen. Vlakke vloeren op kolommen moeten op pons worden getoetst.",
  "ai.assumed.skipped": "Overgeslagen elementen omdat ze al wapening hebben: {n}. De dimensionering van een oudere versie kan te zwak zijn: verwijder de oude wapening en voer opnieuw uit.",
  "ai.assumed.small": "Waarschuwing: sommige onderdelen of funderingen zijn te klein voor hun belasting; de opmerkingen van het antwoord noemen ze.",
  "ai.assumed.founded": "Overgeslagen kolommen en wanden omdat ze al een fundering hebben: {n}. De dimensionering van een oudere versie kan te klein zijn: verwijder de oude funderingen en voer opnieuw uit.",
- "ai.assumed.lost": "Waarschuwing: de belasting van een vloer of dak vond geen steun en zit in geen van deze afmetingen; de opmerkingen van het antwoord noemen het."
+ "ai.assumed.lost": "Waarschuwing: de belasting van een vloer of dak vond geen steun en zit in geen van deze afmetingen; de opmerkingen van het antwoord noemen het.",
+ "ai.assumed.prelim_wind": "Wind {v} kN/m² zoals opgegeven. Geen aardbevings- of kraanbelastingen. Voorlopig, een constructeur moet controleren.",
+ "ai.assumed.prelim_wind_walls": "Wind {v} kN/m² is opgegeven, maar er zijn alleen stabiliteitswanden gemaakt en wanden worden niet op wind getoetst. Geen aardbevings- of kraanbelastingen. Voorlopig, een constructeur moet controleren."
 }

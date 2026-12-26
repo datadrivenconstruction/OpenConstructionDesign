@@ -104,5 +104,13 @@
  "api.cmd.restore_version": "Pyydä palauttamaan säilytetty versio",
  "api.cmd.plan_rooms": "Pohjaratkaisut tilaluettelosta tunnuslukuineen",
  "api.cmd.layout_services": "Suunnittele koko rakennuksen talotekniikka",
- "api.cmd.place_underlay": "Sijoita liitetty kuva tai skannattu PDF-sivu pohjapiirustuksen alle tunnetussa mittakaavassa"
+ "api.cmd.place_underlay": "Sijoita liitetty kuva tai skannattu PDF-sivu pohjapiirustuksen alle tunnetussa mittakaavassa",
+ "api.cmd.list_loads": "Luettele rakenneosien kuormat",
+  "api.cmd.list_clashes": "Törmäystestit ja ryhmät",
+  "api.cmd.review_clashes": "Törmäysten tila, vastuuhenkilö ja kommentti",
+ "api.cmd.convert_coordinates": "Muunna sijainti koordinaattijärjestelmien välillä kansallisten hilojen ja korkeuksien kanssa",
+ "api.cmd.journal_read": "Muutosloki: kuka, milloin, mitä",
+ "api.cmd.run_modal_analysis": "Suorita ominaisarvoanalyysi",
+ "api.cmd.save_version": "Säilytä nimetty versio",
+ "api.cmd.site_context": "Tontin ympäristö: naapurit ja karttatiedot, etäisyydet, aurinko- ja varjotunnit"
 }

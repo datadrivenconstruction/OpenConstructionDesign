@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "עוצמת השמש",
  "render_pro.sky_strength": "עוצמת השמיים",
  "render_pro.turbidity": "אובך באוויר",
+ "render_pro.haze_distance": "אובך לפי מרחק",
+ "render_pro.mist": "ערפל קרקע",
+ "render_pro.mist_height": "גובה הערפל",
+ "render_pro.water_waves": "אדוות במים",
  "render_pro.shadow_softness": "רכות הצללים",
  "render_pro.ao_radius": "טווח החסימה",
  "render_pro.ao_strength": "עוצמת החסימה",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "קווי המתאר והקצוות החדים של המודל. אוטומטי עוקב אחר סגנון התצוגה.",
  "render_pro.edges.auto": "אוטומטי",
  "render_pro.edges.on": "פועל",
- "render_pro.edges.off": "כבוי"
+ "render_pro.edges.off": "כבוי",
+ "render_pro.ground": "קרקע",
+ "render_pro.ground.auto": "אוטומטי",
+ "render_pro.ground.off": "ללא",
+ "render_pro.ground.height": "בגובה נתון",
+ "render_pro.ground_z": "מפלס הקרקע",
+ "render_pro.ground_tip": "הקרקע המצוירת סביב המודל. כבו או הנמיכו אותה כדי לראות מים ובורות מתחת לאפס."
 }

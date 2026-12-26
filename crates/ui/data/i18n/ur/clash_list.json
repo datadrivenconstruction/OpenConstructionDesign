@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "درستگی لاگو کریں",
  "clash_list.err.tol": "ٹالرنس: لمبائی درج کریں (0 یا زیادہ)، مثلاً 50 یا 2 in",
  "clash_list.sleeve_no_host": "سلیو کے لیے جوڑے میں دیوار یا سلیب درکار ہے",
- "clash_list.err.gap": "خلا: لمبائی درج کریں (0 یا زیادہ)، مثلاً 50 یا 2 in"
+ "clash_list.err.gap": "خلا: لمبائی درج کریں (0 یا زیادہ)، مثلاً 50 یا 2 in",
+ "clash_list.fix_all": "ایسے سب درست کریں",
+ "clash_list.fix_all_apply": "{n} درست کریں",
+ "clash_list.fix_all_done": "ایک قدم میں {found} میں سے {fixed} کراسنگز درست کی گئیں",
+ "clash_list.fix_all_hint": "ایک ہی قسم کے عنصر سے گزرنے والے ایک ہی نظام کی ہر کراسنگ پر منتخب حل؛ پہلے تعداد دکھائی جاتی ہے، اور ایک بار واپس کرنے سے سب لوٹ آتا ہے",
+ "clash_list.fix_all_none": "اس گروپ میں درست کرنے کو کچھ نہیں",
+ "clash_list.fix_all_preview": "{found} میں سے {fixable} کراسنگز درست ہو سکتی ہیں، {skipped} رہیں گی"
 }

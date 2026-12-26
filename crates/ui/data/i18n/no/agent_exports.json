@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "Filen på disken erstattes, også med dine egne ulagrede endringer.",
+ "ai.save_project.offer": "Lagre prosjektet {file}?",
+ "ai.save_project.save": "Lagre prosjekt",
+ "ai.save_project.sent": "Lagring startet",
  "ai.tool.export_pdf": "Eksporterer arkene til PDF",
  "ai.tool.export_xlsx": "Eksporterer en XLSX-fil",
- "ai.tool.save_project": "Tilbyr å lagre prosjektet",
- "ai.save_project.offer": "Lagre prosjektet {file}?",
- "ai.save_project.note": "Filen på disken erstattes, også med dine egne ulagrede endringer.",
- "ai.save_project.save": "Lagre prosjekt",
- "ai.save_project.sent": "Lagring startet"
+ "ai.tool.save_project": "Tilbyr å lagre prosjektet"
 }

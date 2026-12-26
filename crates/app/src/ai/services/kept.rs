@@ -245,7 +245,7 @@ mod tests {
     use super::*;
 
     fn print(m: &Model) -> u64 {
-        let b = Building { levels: vec![], rooms: vec![], guessed: true };
+        let b = Building { levels: vec![], rooms: vec![], ways: Ways::default(), guessed: true };
         inputs(m, &b, &Spec::default()).unwrap()
     }
 

@@ -14,6 +14,8 @@
  "job.redo_reimport": "een grote import wordt niet bewaard voor opnieuw uitvoeren: importeer het bestand opnieuw",
  "job.cancel": "Annuleren",
  "job.cancelled": "Geannuleerd, model ongewijzigd",
+ "job.memory.stopped": "Import gestopt: het vrije geheugen raakte op. Het project is niet gewijzigd. Sluit andere programma's en probeer het opnieuw.",
+ "job.memory.need": "Import niet gestart: er is ongeveer {need} MB vrij geheugen nodig, {free} MB is vrij. Het project is niet gewijzigd. Sluit andere programma's en probeer het opnieuw.",
  "job.failed": "Mislukt",
  "job.retry": "Opnieuw proberen",
  "job.state.failed": "Mislukt",
@@ -50,5 +52,6 @@
  "ai.stage.family_types": "typen controleren",
  "ai.stage.family_connectors": "aansluitingen controleren",
  "ai.stage.family_tests": "tests uitvoeren",
- "ai.stage.family_limits": "grenzen proberen"
+ "ai.stage.family_limits": "grenzen proberen",
+ "job.title.repair": "Gerepareerde kopie wordt opgeslagen"
 }

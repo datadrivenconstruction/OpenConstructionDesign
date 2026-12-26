@@ -211,6 +211,21 @@ fn inline_names(ports: &[WorldPort]) -> HashSet<(i64, String)> {
         .collect()
 }
 
+/// A path of one plan point: a riser or a drop.
+fn vertical(p: &[V3]) -> bool {
+    p.len() >= 2 && p.iter().all(|q| (q.x - p[0].x).hypot(q.y - p[0].y) <= TOL) && (p[p.len() - 1].z - p[0].z).abs() > TOL
+}
+
+/// The plan shift of a riser moved whole; `None` for any other edit.
+fn riser_shift(old: &[V3], new: &[V3]) -> Option<V3> {
+    if old.len() != new.len() || !vertical(old) || !vertical(new) {
+        return None;
+    }
+    let d = new[0] - old[0];
+    let whole = old.iter().zip(new).all(|(a, b)| (*b - *a - d).len() <= TOL);
+    (whole && d.x.hypot(d.y) > TOL).then(|| v3(d.x, d.y, 0.0))
+}
+
 fn blocked(key: &str) -> Error {
     Error::Invalid(key.into())
 }
@@ -553,7 +568,14 @@ impl Model {
             let planned = (|| -> Result<RunSpec, Error> {
                 let both = hits.len() == 2;
                 let mut np = orig.clone();
-                for &(start, to, _) in &hits {
+                // a riser whose both ends shift alike in plan moves whole: end by end it would slant
+                let shift = |h: &(bool, V3, i64)| h.1 - if h.0 { orig[0] } else { orig[n - 1] };
+                let whole = (both && vertical(&orig) && (shift(&hits[0]) - shift(&hits[1])).len() <= TOL)
+                    .then(|| shift(&hits[0]));
+                if let Some(d) = whole {
+                    np.iter_mut().for_each(|q| *q = *q + d);
+                }
+                for &(start, to, _) in hits.iter().filter(|_| whole.is_none()) {
                     if !start {
                         np.reverse();
                     }
@@ -1111,7 +1133,56 @@ impl Model {
                 }
             }
         }
+        if let Some(d) = riser_shift(old, new) {
+            self.shift_column(id, dom, old, d, &mut mv)?;
+        }
         Ok(mv)
+    }
+
+    /// A riser shifted in plan stays one column: the risers above and below move whole, so none
+    /// is left slanted, and what joins them follows. A column that ends on a device stays put.
+    fn shift_column(&self, id: i64, dom: Domain, old: &[V3], d: V3, mv: &mut Vec<Move>) -> Result<(), Error> {
+        let mut rest = vec![];
+        for oid in self.mep_runs(None)? {
+            if oid == id {
+                continue;
+            }
+            let o = read_run(&self.db, oid)?;
+            if same_net(o.section.domain, dom) && o.points.len() >= 2 {
+                rest.push((o.pts(), o.section.domain));
+            }
+        }
+        let ends = |p: &[V3]| [p[0], p[p.len() - 1]];
+        let on = |e: V3, path: &[V3]| nearest_on(path, e).2 < PORT_TOL;
+        let mut ports: Option<Vec<WorldPort>> = None;
+        let mut queue = vec![old.to_vec()];
+        while let Some(path) = queue.pop() {
+            let mut i = 0;
+            while i < rest.len() {
+                let (p, od) = &rest[i];
+                let od = *od;
+                if vertical(p) && (ends(p).iter().any(|e| on(*e, &path)) || ends(&path).iter().any(|e| on(*e, p))) {
+                    let p = rest.swap_remove(i).0;
+                    if ports.is_none() {
+                        ports = Some(self.component_ports(None)?);
+                    }
+                    let held = ports.iter().flatten().any(|q| {
+                        same_net(q.domain, dom) && ends(&p).iter().any(|e| (at(q.at) - *e).len() < PORT_TOL)
+                    });
+                    if held {
+                        return Err(blocked("mep.err.follow_device"));
+                    }
+                    mv.extend(ends(&p).map(|e| (e, e + d, od, None)));
+                    queue.push(p);
+                    i = 0;
+                    continue;
+                }
+                // a branch ending on the body of a riser of the column goes with it
+                mv.extend(ends(p).into_iter().filter(|e| on(*e, &path)).map(|e| (e, e + d, od, None)));
+                i += 1;
+            }
+        }
+        Ok(())
     }
 
     /// Edits a run; runs that join it follow its new path. A run on a device connector cannot

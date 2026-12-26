@@ -26,11 +26,18 @@
  "mat_texture.tex.image_file": "Hoặc tệp ảnh (PNG, JPEG)",
  "mat_texture.tex.path_hint": "Đường dẫn tới ảnh PNG hoặc JPEG",
  "mat_texture.tex.browse": "Duyệt…",
+ "mat_texture.tex.normal_map": "Bản đồ độ nổi",
+ "mat_texture.tex.rough_map": "Bản đồ độ nhám",
+ "mat_texture.tex.map_remove": "Gỡ bỏ",
+ "mat_texture.tex.map_tip": "Ảnh tùy chọn, trải như họa tiết",
  "mat_texture.tex.embed": "Lưu trong dự án",
  "mat_texture.tex.embed_tip": "Giữ ảnh bên trong tệp dự án để ảnh đi cùng tệp",
  "mat_texture.tex.use_image": "Dùng ảnh",
  "mat_texture.tex.hint": "Hiển thị ở kiểu Thực tế với chất lượng Cân bằng và Tối đa. Kích thước tính bằng mét, giống nhau trên mọi phần tử.",
  "mat_texture.tex.bad_image": "Đây không phải ảnh PNG hoặc JPEG đọc được (tối đa 8192 px mỗi cạnh)",
  "mat_texture.tex.too_big": "Ảnh lớn hơn 4 MB: hãy dùng đường dẫn tệp hoặc ảnh nhỏ hơn",
- "mat_texture.tex.use_image_off": "Hãy nhập đường dẫn tệp ảnh trước"
+ "mat_texture.tex.use_image_off": "Hãy nhập đường dẫn tệp ảnh trước",
+ "mat_texture.tex.tone_map": "Ảnh sắc độ",
+ "mat_texture.tex.tone_size": "Cỡ sắc độ",
+ "mat_texture.tex.tone_tip": "Lớp màu thứ hai phủ trên vân liệu, lặp đến 2000 m: vệt chảy và chuyển sắc của mảng tường lớn. Màu trắng giữ nguyên màu."
 }

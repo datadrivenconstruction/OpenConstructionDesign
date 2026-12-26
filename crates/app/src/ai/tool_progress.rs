@@ -36,8 +36,55 @@ impl Calls {
 
 #[derive(Default)]
 struct Times {
-    running: Option<(String, String, Instant)>,
+    running: Option<(String, String, Instant, Duration)>,
     tools: BTreeMap<String, ToolTime>,
+    log: Vec<CallTime>,
+}
+
+/// One finished call: its time next to the limit it had.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CallTime {
+    pub tool: String,
+    pub took: Duration,
+    pub limit: Duration,
+    /// It did no work: a refusal, a Cancel or a stop by its time.
+    pub refused: bool,
+}
+
+impl CallTime {
+    /// `connect_members 118.2 s of 120 s, 1.8 s to spare`.
+    pub fn line(&self) -> String {
+        let (took, limit) = (self.took.as_secs_f64(), self.limit.as_secs_f64());
+        let room = match limit - took {
+            m if m >= 0.0 => format!("{m:.1} s to spare"),
+            m => format!("{:.1} s past it", -m),
+        };
+        let end = if self.refused { ", refused or stopped" } else { "" };
+        format!("{} {took:.1} s of {limit:.0} s, {room}{end}", self.tool)
+    }
+}
+
+/// Finished calls kept per session, the oldest go first.
+const LOG_KEPT: usize = 500;
+/// A call that used this share of its limit is told on stderr by a test run.
+const TOLD: u32 = 10;
+
+/// The finished calls of this session in order.
+pub fn log(slot: &Slot) -> Vec<CallTime> {
+    slot.times.lock().map(|t| t.log.clone()).unwrap_or_default()
+}
+
+static TELL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(cfg!(test));
+
+/// A test run says on stderr which calls came near their limits, so a red run explains itself.
+pub fn tell_times() {
+    TELL.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// What is left of the running call's limit, and the limit.
+pub fn time_left(slot: &Slot) -> Option<(Duration, Duration)> {
+    let t = slot.times.lock().ok()?;
+    t.running.as_ref().map(|r| (r.3.saturating_sub(r.2.elapsed()), r.3))
 }
 
 /// How long one tool took in a session.
@@ -91,7 +138,7 @@ pub(super) fn box_of(slot: &Slot, tool: &str) -> Duration {
 /// The running call with its time so far: what a turn that does not end waits for.
 pub fn running(slot: &Slot) -> Option<(String, Duration, String)> {
     let t = slot.times.lock().ok()?;
-    t.running.as_ref().map(|(n, a, t0)| (n.clone(), t0.elapsed(), a.clone()))
+    t.running.as_ref().map(|(n, a, t0, _)| (n.clone(), t0.elapsed(), a.clone()))
 }
 
 /// A tool call starts on the worker: the reporter it may count into.
@@ -102,8 +149,9 @@ pub fn begin(slot: &Slot, tool: &str) -> Arc<Progress> {
     if let Ok(mut g) = slot.lock() {
         *g = Some(Watch::new("job.title.ai", p.clone()));
     }
+    let limit = box_of(slot, tool);
     if let Ok(mut t) = slot.times.lock() {
-        t.running = Some((tool.to_string(), String::new(), Instant::now()));
+        t.running = Some((tool.to_string(), String::new(), Instant::now(), limit));
     }
     p
 }
@@ -216,8 +264,17 @@ pub fn end_as(slot: &Slot, refused: bool) {
         *g = None;
     }
     if let Ok(mut t) = slot.times.lock() {
-        if let Some((tool, args, t0)) = t.running.take() {
+        if let Some((tool, args, t0, limit)) = t.running.take() {
             let took = t0.elapsed();
+            let call = CallTime { tool: tool.clone(), took, limit, refused };
+            if TELL.load(std::sync::atomic::Ordering::Relaxed) && took * TOLD >= limit {
+                // past the test's output capture; a closed stderr is no reason to stop
+                let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("tool time: {}\n", call.line()).as_bytes());
+            }
+            if t.log.len() >= LOG_KEPT {
+                t.log.remove(0);
+            }
+            t.log.push(call);
             let e = t.tools.entry(tool).or_default();
             e.calls += 1;
             e.total += took;
@@ -351,6 +408,9 @@ mod tests {
         end_as(&slot, true);
         let t = times(&slot)["create_drawing_set"].clone();
         assert_eq!(t.calls, 2);
+        let all = log(&slot);
+        assert_eq!(all.iter().map(|c| c.refused).collect::<Vec<_>>(), [false, true]);
+        assert!(all.iter().all(|c| c.limit == CALL_MAX_BIG), "{all:?}");
         assert!(t.refused >= Duration::from_millis(2) && t.refused <= t.total, "{t:?}");
     }
 }
@@ -367,6 +427,19 @@ mod time_box_tests {
         }
         assert_eq!(time_of("join_elements"), Duration::from_secs(120));
         assert!(time_box_text("join_elements").contains("after 2 minutes"));
+    }
+
+    #[test]
+    fn a_finished_call_tells_its_time_and_the_margin_to_its_limit() {
+        let s = Duration::from_secs_f64;
+        let c = |took: f64, refused| CallTime { tool: "x".into(), took: s(took), limit: s(120.0), refused };
+        assert_eq!(c(118.2, false).line(), "x 118.2 s of 120 s, 1.8 s to spare");
+        assert_eq!(c(121.0, true).line(), "x 121.0 s of 120 s, 1.0 s past it, refused or stopped");
+        let slot = Slot::default();
+        assert_eq!(time_left(&slot), None);
+        begin(&slot, "connect_members");
+        let (left, all) = time_left(&slot).expect("a call runs");
+        assert!(all == CALL_MAX && left <= all && left > all / 2, "{left:?} of {all:?}");
     }
 
     #[test]

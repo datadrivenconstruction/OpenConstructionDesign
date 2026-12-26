@@ -16,6 +16,12 @@
  "ai.fix.clash": "Résoudre la collision",
  "ai.fix.delete": "Supprimer les éléments en trop",
  "ai.fix.edit": "Corriger les valeurs",
+ "ai.pictures.allow": "Autoriser les images",
+ "ai.pictures.blind": "Le modèle utilisé ne lit pas les images : il travaille sans regarder le résultat.",
+ "ai.pictures.body": "{to} recevra des images de ce qui est visible dans votre maquette, fonds de plan compris, pour vérifier et corriger son travail.",
+ "ai.pictures.kept": "La réponse est conservée pour cette adresse ou cet agent dans tous les projets. Vous pouvez la modifier dans les réglages de l’assistant IA.",
+ "ai.pictures.off": "Aucune image n’a été envoyée : les images ne sont pas autorisées pour cette adresse ou cet agent. Vous pouvez le modifier dans les réglages de l’assistant IA.",
+ "ai.pictures.title": "Envoyer des images de la maquette ?",
  "ai.settings.preset.gateway": "Passerelle de modèles",
  "ai.settings.preset.gateway_sub": "Une seule clé pour de nombreux modèles via l'interface de chat commune. L'adresse est déjà remplie ; listez les modèles et choisissez-en un, ses tarifs suivent.",
  "ai.unit.count": "pcs",
@@ -48,7 +54,7 @@
  "ai.consent.project": "Pour ce projet et cette adresse",
  "ai.consent.snapshots": "Captures du plan ou de la vue 3D actuelle",
  "ai.consent.snapshots_hint": "Une capture montre tout ce qui est visible, y compris les sous-couches.",
- "ai.consent.snapshots_renders": "Sans la coche, aucune capture d’écran ni image automatique n’est envoyée. Les images de plan, 3D et de feuilles que l’IA demande elle-même sont tout de même envoyées.",
+ "ai.consent.snapshots_renders": "Avec la coche, les captures d’écran, les images automatiques et les images de plan, 3D et de feuilles que l’IA demande sont envoyées. Sans elle, ou avec un « non » enregistré pour cette adresse, seules les images de plan, 3D et de feuilles qu’elle demande sont envoyées. Dans les deux cas, les images et pages des fichiers que vous joignez sont envoyées quand l’IA les lit.",
  "ai.consent.stays": "Ce qui reste",
  "ai.consent.stays_list": "Le fichier de projet complet, les maillages, les tracés, les données hors requêtes.",
  "ai.consent.title": "Envoyer les données à cette adresse ?",
@@ -372,5 +378,7 @@
  "ai.simple.local_none": "Aucun serveur trouvé sur les ports 11434 ou 1234. Lancez Ollama ou LM Studio, puis relancez la recherche.",
  "ai.simple.local_no_models": "{server} est en marche mais ne contient encore aucun modèle. Téléchargez-en un dans {server}, puis relancez la recherche.",
  "ai.tool.plan_rooms": "Composition des plans d'étage",
- "ai.tool.place_underlay": "Scan sous le plan"
+ "ai.tool.place_underlay": "Scan sous le plan",
+ "ai.settings.preset.vendor_sub": "L'adresse est renseignée. Collez votre clé ; la liste des modèles vient du fournisseur.",
+ "ai.tool.underlay_on_sheets": "Fonds de plan sur les feuilles"
 }

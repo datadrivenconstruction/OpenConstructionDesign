@@ -142,6 +142,17 @@ impl Model {
         if name.trim().is_empty() || !elevation.is_finite() {
             return invalid("level needs a name and a finite elevation");
         }
+        let welled = self.welled_rises()?;
+        // with a well to cut anew it is all or nothing: a rolled back transaction leaves no step
+        // to redo; inside an open one its owner rolls back
+        if !welled.is_empty() && self.db.is_autocommit() {
+            return self.atomic("level_edit", |m| m.write_level(id, name, elevation, &welled));
+        }
+        self.write_level(id, name, elevation, &welled)
+    }
+
+    fn write_level(&mut self, id: i64, name: &str, elevation: f64, welled: &[(i64, f64)]) -> Result<(), Error> {
+        let start = self.op_top()?;
         self.op("level_edit", |db| {
             if !exists(db, "level", id)? {
                 return invalid("no such level");
@@ -170,14 +181,18 @@ impl Model {
                     Value::Real(old_z),
                 ],
             );
+            let before = crate::level_follow::elevations(db)?;
             db.execute(
                 "UPDATE level SET name=?2, elevation=?3 WHERE id=?1",
                 params![id, name, elevation],
             )?;
             let inv = inv.then(crate::constraints::propagate_levels(db, id)?);
             let inv = crate::structure::follow_levels(db, inv)?;
+            let inv = crate::level_follow::follow(db, &before, inv)?;
             Ok(((), id, inv))
-        })
+        })?;
+        self.recut_wells(welled)?;
+        crate::ops::merge_ops(&mut self.db, "level_edit", start)
     }
 
     pub fn add_wall_type(&mut self, name: &str, layers: &[LayerSpec]) -> Result<i64, Error> {
@@ -774,6 +789,7 @@ impl Model {
         }
         self.op("wall_opening_update", |db| {
             let inv = Inv::default().restore(db, "opening", "id", id)?;
+            let left = crate::roof_auto::opening_leaves(db, id)?;
             let n = db.execute(
                 "UPDATE opening SET along=?2,width=?3,sill=?4,height=?5,kind=?6 WHERE id=?1",
                 params![id, o.along, o.width, o.sill, o.height, o.kind],
@@ -781,13 +797,11 @@ impl Model {
             if n == 0 {
                 return invalid(&format!("no such opening {id}"));
             }
-            let inv = crate::opening_comp::sync_fill(db, id, o)?.then(inv);
+            let mut inv = crate::opening_comp::sync_fill(db, id, o)?.then(inv);
             if let Some(s) = swing {
-                db.execute(
-                    "UPDATE opening SET swing_side=?2,swing_hinge=?3 WHERE id=?1",
-                    params![id, s.side, s.hinge],
-                )?;
+                inv = crate::opening_comp::write_swing(db, id, s)?.1.then(inv);
             }
+            let inv = crate::roof_auto::sync_openings(db, inv, None, left)?;
             Ok(((), id, inv))
         })
     }
@@ -795,14 +809,11 @@ impl Model {
     pub fn set_opening_swing(&mut self, id: i64, swing: Swing) -> Result<(), Error> {
         self.op("wall_opening_swing", |db| {
             let inv = Inv::default().restore(db, "opening", "id", id)?;
-            let n = db.execute(
-                "UPDATE opening SET swing_side=?2,swing_hinge=?3 WHERE id=?1",
-                params![id, swing.side, swing.hinge],
-            )?;
+            let (n, fill) = crate::opening_comp::write_swing(db, id, swing)?;
             if n == 0 {
                 return invalid(&format!("no such opening {id}"));
             }
-            Ok(((), id, inv))
+            Ok(((), id, fill.then(inv)))
         })
     }
 
@@ -824,10 +835,12 @@ impl Model {
     pub fn delete_opening(&mut self, id: i64) -> Result<(), Error> {
         self.op("wall_opening_delete", |db| {
             let inv = Inv::default().restore(db, "opening", "id", id)?;
+            let left = crate::roof_auto::opening_leaves(db, id)?;
             if db.execute("DELETE FROM opening WHERE id=?1", [id])? == 0 {
                 return invalid(&format!("no such opening {id}"));
             }
             let inv = crate::sketch::drop_owned(db, inv, "opening", id)?;
+            let inv = crate::roof_auto::sync_openings(db, inv, None, left)?;
             Ok(((), id, inv))
         })
     }
@@ -940,7 +953,15 @@ pub(crate) fn split_in(db: &Connection, id: i64, t: f64) -> Result<(i64, Inv), E
                 "UPDATE comp SET host_wall=?2, x=x-?3 WHERE host_wall=?1 AND x>=?3",
                 params![id, new, t],
             )?;
-            Ok((new, inv.delete("wall", "id", new)))
+            let len = if bulge == 0.0 {
+                (bx - ax).hypot(by - ay)
+            } else {
+                ArcAxis::new(v2(ax, ay), v2(bx, by), bulge, Tol::default())
+                    .map_err(|e| split_geom(format!("{e:?}")))?
+                    .length()
+            };
+            let loads = crate::floor_loads::split(db, "wall", id, new, t, len)?;
+            Ok((new, inv.delete("wall", "id", new).then(loads)))
         }
     }
 }
@@ -2049,8 +2070,14 @@ thread_local! {
 /// `height` is None under a profiled top, where the height depends on the place.
 fn outside_wall(wall: i64, opening: i64, o: &Opening, len: f64, height: Option<f64>) -> Error {
     let tall = height.map_or(String::new(), |h| format!(" and {h:.3} high"));
+    // no opening is 50 m: such a number was meant in millimetres
+    let unit: String = [("width", o.width), ("height", o.height)]
+        .iter()
+        .filter(|(_, v)| *v >= 50.0)
+        .map(|(n, v)| format!("; {n} {v} is in metres here: did you mean {} m?", v / 1000.0))
+        .collect();
     Error::Geom(format!(
-        "wall {wall} opening {opening}: outside wall bounds or non-positive size: it takes {:.3} to {:.3} m along and {:.3} to {:.3} m up; the wall is {len:.3} m long{tall}",
+        "wall {wall} opening {opening}: outside wall bounds or non-positive size: it takes {:.3} to {:.3} m along and {:.3} to {:.3} m up; the wall is {len:.3} m long{tall}{unit}",
         o.along,
         o.along + o.width,
         o.sill,

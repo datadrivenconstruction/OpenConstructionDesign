@@ -197,5 +197,6 @@
  "wall_ext.exterior": "Vanjska",
  "wall_ext.interior": "Unutarnja",
  "wall_ext.auto": "Automatski",
- "wall_ext.auto_is": "Automatski ({side})"
+ "wall_ext.auto_is": "Automatski ({side})",
+ "settings.density.touch": "Dodirna"
 }

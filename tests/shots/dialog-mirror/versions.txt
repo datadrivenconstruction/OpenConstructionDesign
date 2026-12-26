@@ -1,0 +1,4 @@
+size 1280x800
+versions-demo list
+frames 8
+shot mirror_versions.png

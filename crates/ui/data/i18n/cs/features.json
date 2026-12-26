@@ -79,5 +79,9 @@
  "features.joint.revolute": "Rotační",
  "features.joint.slider": "Posuvná",
  "features.joint.cylindrical": "Válcová",
- "features.joint.ball": "Kulová"
+ "features.joint.ball": "Kulová",
+ "features.arg.n": "Číslo hrany (0 = nejdelší)",
+ "features.arg.r0": "Poloměr na začátku",
+ "features.arg.r1": "Poloměr na konci",
+ "features.kind.fillet_var": "Proměnné zaoblení"
 }

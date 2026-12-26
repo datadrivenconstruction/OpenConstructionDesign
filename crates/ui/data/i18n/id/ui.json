@@ -193,5 +193,6 @@
   "one": "# peringatan",
   "other": "# peringatan"
  },
- "hint.section.next": "Potongan: pilih akhir garis, tampilan menghadap ke kirinya · Spasi balik tampilan · Esc buang titik"
+ "hint.section.next": "Potongan: pilih akhir garis, tampilan menghadap ke kirinya · Spasi balik tampilan · Esc buang titik",
+ "palette.did_you_mean": "Maksud Anda…"
 }

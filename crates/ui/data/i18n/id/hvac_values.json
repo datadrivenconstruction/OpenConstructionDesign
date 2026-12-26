@@ -131,5 +131,6 @@
  "hvac_values.status.read": "Dibaca di sumber",
  "hvac_values.status.user": "Dimasukkan di proyek ini",
  "hvac_values.symbols": "Simbol pada gambar adalah milik program.",
- "hvac_values.title": "Nilai desain"
+ "hvac_values.title": "Nilai desain",
+ "hvac_values.not_verified_note": "Belum diverifikasi terhadap sumber resmi. Periksa peraturan setempat."
 }

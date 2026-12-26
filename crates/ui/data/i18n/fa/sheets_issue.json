@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "سطرهای نمایش داده نشده: {n}",
  "sheets.paper.warn_hidden": "«{title}»: سطرهای نمایش داده نشده: {n}",
  "sheets.paper.warn_clipped": "«{title}»: متن در سطرها بریده شد: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": کادر برگه آن را در 1:{scale} روی {paper} می‌برد. در کادر جا می‌شود با: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": کادر برگه آن را در 1:{scale} روی {paper} می‌برد. هیچ مقیاس یا کاغذی از فهرست آن را جا نمی‌دهد",
+ "sheets.paper.warn_off_stamp": "\"{title}\": کادر عنوان در مقیاس 1:{scale} روی {paper} آن را می‌پوشاند. در کادر جا می‌شود با: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": کادر عنوان در مقیاس 1:{scale} روی {paper} آن را می‌پوشاند. هیچ مقیاس یا کاغذی از فهرست آن را جا نمی‌دهد",
  "sheets.paper.warn_heavy": "«{title}»: مدل برای یک نما بسیار بزرگ است؛ اشیایی که رسم نشده‌اند یا پشت خود را نمی‌پوشانند: {n}",
  "sheets.paper.warn_revisions": "بازبینی‌های قدیمی‌تر نمایش داده نشدند: {n}",
  "sheets.print.hint": "فیلدها: {number}، {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · متوقف شد",
  "sheets.print.failed": "ناموفق: {n}",
  "sheets.print.warnings": "جا نشد: {n}",
+ "sheets.print.unfilled": "خالی مانده: {n}",
  "sheets.print.overwrite": "فایل‌هایی که جایگزین می‌شوند: {n}",
  "sheets.print.replace": "جایگزینی",
  "sheets.print.saved_as": "فایل در حال استفاده است، با نام {path} ذخیره شد",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "مهندس ارشد",
  "sheets.std.gost.doc_no": "شماره سند",
  "sheets.std.iso.document_type": "نوع سند",
+ "sheets.std.iso.project": "پروژه",
+ "sheets.std.iso.checker": "کنترل کننده",
+ "sheets.std.iso.format": "کاغذ",
  "sheets.cloud.hint": "ابر بازنگری: نقاط اطراف تغییر را روی یک نما کلیک کنید، Enter آن را قرار می‌دهد، Esc لغو می‌کند",
  "sheets.cloud.few": "ابر دست‌کم ۳ نقطه لازم دارد",
- "sheets.cloud.no_view": "ابر را روی نمایی که در برگه قرار دارد آغاز کنید"
+ "sheets.cloud.no_view": "ابر را روی نمایی که در برگه قرار دارد آغاز کنید",
+ "sheets.redline.few": "این نشانه‌گذاری نقاط بیشتری لازم دارد",
+ "sheets.redline.hint": "نشانه‌گذاری: نقاط را روی برگه کلیک کنید، Enter یا دوبار کلیک برای قرار دادن، Esc برای لغو",
+ "sheets.redline.need_text": "ابتدا متن نشانه‌گذاری را در پنجره مسائل بنویسید"
 }

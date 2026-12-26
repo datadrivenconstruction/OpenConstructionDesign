@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "लेवल अंतराल लॉक",
  "modify_ops.con.top_to_level": "ऊपरी सिरा लेवल तक",
  "modify_ops.op.pick_offset": "एक दीवार, रेखा तत्व या स्लैब चुनें",
+ "modify_ops.line.follow": "ग्रिड वहाँ नहीं ले जाया जा सकता: {what} बिगड़ जाता। कुछ नहीं बदला गया।",
  "modify_ops.line.not_line": "इस तत्व में कोई ऐसी रेखा नहीं है जिसे काटा जा सके",
  "modify_ops.line.hosted": "यह अपने होस्ट ({what}) का अनुसरण करता है: पहले होस्ट बदलें या इसे अलग करें",
  "modify_ops.line.steel": "स्टील कनेक्शन {what} इसे जोड़ता है: पहले कनेक्शन हटाएँ",

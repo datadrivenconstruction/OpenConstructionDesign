@@ -9,5 +9,6 @@
  "level.last": "לא ניתן למחוק את המפלס האחרון",
  "level.deleted": "המפלס נמחק",
  "level.not_empty": "המפלס אינו ריק: מחקו קודם את האלמנטים שבו",
- "level.err_delete": "המפלס לא נמחק: {e}"
+ "level.err_delete": "המפלס לא נמחק: {e}",
+ "level.left_behind": "לא הותאם לגובה הקומה החדש: {list}"
 }

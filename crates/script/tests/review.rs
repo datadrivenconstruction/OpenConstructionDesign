@@ -3,7 +3,7 @@
 //! Correctness of what a script builds: booleans the model accepts, honest param bounds, a
 //! run-wide copy budget, and rerun plans that never ask the model for the impossible.
 
-use ddc_ops::{Actor, Cat, GeoOp, Op, Ref};
+use ddc_ops::{Actor, Cat, GeoOp, Op, Ref, Targets};
 use ddc_script::{rerun_envelope, ErrorKind, GeoScript, Link, RunOpts, Sandbox, ScriptError};
 use ddc_script::ScriptRun;
 use serde_json::json;
@@ -46,22 +46,21 @@ fn boolean_turns_the_part_into_a_mass_and_keeps_the_tool() {
 }
 
 #[test]
-fn boolean_refuses_what_the_model_would_refuse_with_the_line() {
-    let e = run(
+fn a_sweep_part_and_a_sweep_tool_are_booleans_too() {
+    for src in [
         "local p = profile.rect(0.1, 0.1)\n\
          local a = part('a', sweep({vec3(0,0,0), vec3(0,0,2)}, p))\n\
          boolean('cut', a, extrude(p, vec3(0,0,0.5), vec3(0,0,1)))",
-    )
-    .unwrap_err();
-    assert_eq!((e.kind, e.line), (ErrorKind::Runtime, 3), "{e}");
-    assert!(e.message.starts_with("boolean:") && e.message.contains("extrusion"), "{e}");
-    let e = run(
         "local p = profile.rect(0.1, 0.1)\n\
          local a = part('a', extrude(p, vec3(0,0,0), vec3(0,0,2)))\n\
          boolean('cut', a, sweep({vec3(0,0,0), vec3(0,0,1)}, p))",
-    )
-    .unwrap_err();
-    assert!(e.message.contains("second argument must be an extrusion"), "{e}");
+    ] {
+        let r = run(src).unwrap();
+        let o: Vec<&Op> = r.env.ops().collect();
+        assert!(matches!(o.last(), Some(Op::Geometry(GeoOp::Boolean { .. }))), "{o:?}");
+        assert!(o.iter().any(|o| matches!(o, Op::Geometry(GeoOp::Mass { .. }))), "{o:?}");
+        assert!(r.env.check().is_empty());
+    }
 }
 
 #[test]
@@ -127,6 +126,26 @@ fn rerun_replaces_a_sweep_that_becomes_an_extrusion() {
     let b = run("part('m', extrude(profile.rect(0.1, 0.1), vec3(0,0,0), vec3(0,0,3)))").unwrap();
     let p = plan(&a, &b, Cat::Solid).unwrap();
     assert_eq!((p.reshaped.len(), p.replaced.len()), (1, 0));
+}
+
+#[test]
+fn rerun_reshapes_a_wall_whose_layers_changed() {
+    let src = "local t = param('t', '200 mm')\n\
+               wall{a = vec3(0,0,0), b = vec3(4,0,0), height = 3, layers = {{material = 'masonry', thickness = t}}}";
+    let old = run_with(src, json!({})).unwrap();
+    let new = run_with(src, json!({"t": "300 mm"})).unwrap();
+    let p = plan(&old, &new, Cat::Wall).unwrap();
+    assert_eq!((p.reshaped.len(), p.replaced.len()), (1, 0), "{p:?}");
+
+    let two = "local t = param('t', '200 mm')\n\
+               for y = 0, 4, 4 do\n\
+               wall{a = vec3(0,y,0), b = vec3(4,y,0), height = 3, type = 'Outer', layers = {{material = 'masonry', thickness = t}}}\n\
+               end";
+    let old = run_with(two, json!({})).unwrap();
+    let new = run_with(two, json!({"t": "300 mm"})).unwrap();
+    let env = plan(&old, &new, Cat::Wall).unwrap().env.unwrap();
+    let all: Vec<&Op> = env.groups.iter().flat_map(|g| g.ops.iter()).collect();
+    assert!(matches!(all.as_slice(), [Op::Set { target: Targets::Refs { refs }, .. }] if refs.len() == 2), "{all:?}");
 }
 
 #[test]

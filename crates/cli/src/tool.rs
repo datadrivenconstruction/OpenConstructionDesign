@@ -210,6 +210,8 @@ pub fn where_runs(s: &ToolSpec) -> &'static str {
     let ceiling = ddc_ai::registry::mode_ceiling(Mode::Propose);
     if s.kind == catalog::Kind::View {
         "window"
+    } else if card_export(s.name).is_some() {
+        "chat"
     } else if catalog::allowed_at(s, ceiling, false) {
         "cli"
     } else if catalog::allowed_at(s, ceiling, true) {
@@ -217,6 +219,34 @@ pub fn where_runs(s: &ToolSpec) -> &'static str {
     } else {
         "chat"
     }
+}
+
+/// Tools that only offer a file on a card, and the command that writes it here: run without a
+/// card they answer "offered" and no file appears.
+fn card_export(name: &str) -> Option<&'static str> {
+    match name {
+        "export_dwg" => Some("ddc open <in.ddc> --export dwg <out.dwg>"),
+        "export_schedule" => Some("ddc open <in.ddc> --export xlsx <out.xlsx> (every table of the model); read one schedule with ddc tool schedule"),
+        "family_export" => Some("ddc family-export <family.ddcf> <out.glb|out.step>"),
+        _ => None,
+    }
+}
+
+/// The command-line way of a tool that only an MCP connection has.
+fn mcp_only(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "export_ifc" => "ddc open <in.ddc> --export ifc <out.ifc>",
+        "export_pdf" => "ddc open <in.ddc> --export pdf <out.pdf> (add --auto-sheets for a project without sheets)",
+        "export_xlsx" => "ddc open <in.ddc> --export xlsx <out.xlsx> (the take-off: --export estimate <out.xlsx>)",
+        "export_energy" => "ddc open <in.ddc> --export gbxml <out.gbxml> or --export idf <out.idf>",
+        "project_info" => "ddc info <in.ddc> --json",
+        "journal_read" => "ddc open <in.ddc> --export journal <out.json>",
+        "changeset_begin" | "changeset_commit" | "changeset_abort" => "ddc tool --batch <calls.json> --project <in.ddc> --out <out.ddc> applies the whole list as one undo step, or nothing",
+        "draft_status" | "discard_draft" | "request_apply" | "plan_status" | "save_project" | "ops_dry_run" | "ops_propose" => {
+            "no drafts here: a write without --out changes nothing, with --out <out.ddc> it is applied and saved"
+        }
+        _ => return None,
+    })
 }
 
 /// The tools a command-line call reaches: the chat's catalog at the proposing tier, without
@@ -340,18 +370,22 @@ const NOT_HERE: &str = "not offered by ddc tool, it runs in the chat only";
 const VIEW_ONLY: &str = "only changes what the open window shows (selection, hiding, colors), so it runs in the chat only; to find the elements use: ddc tool query_elements";
 
 /// Why a catalog tool is missing from `tools()`.
-fn why_not_here(name: &str) -> &'static str {
+fn why_not_here(name: &str) -> String {
+    if let Some(cmd) = card_export(name) {
+        return format!("writes its file only after the person clicks a card, so it runs in the chat only; on the command line: {cmd}");
+    }
     if catalog::find(name).is_some_and(|s| s.kind == catalog::Kind::View) {
-        return VIEW_ONLY;
+        return VIEW_ONLY.to_string();
     }
     let images = [catalog::VIEW_SNAPSHOT, catalog::RENDER_PLAN, catalog::RENDER_3D, catalog::RENDER_SHEET, catalog::GET_REFERENCE];
-    if [catalog::VIEW_SNAPSHOT, catalog::RENDER_PLAN, catalog::RENDER_3D].contains(&name) {
+    let why = if [catalog::VIEW_SNAPSHOT, catalog::RENDER_PLAN, catalog::RENDER_3D].contains(&name) {
         CHAT_ONLY_PICTURE
     } else if images.contains(&name) {
         CHAT_ONLY
     } else {
         NOT_HERE
-    }
+    };
+    why.to_string()
 }
 
 /// The catalog tools a text names that a command line cannot call, by whole word.
@@ -374,6 +408,9 @@ fn chat_only_named(text: &str) -> Vec<&'static str> {
 fn unknown_tool(name: &str) -> String {
     if catalog::find(name).is_some() {
         return format!("{name}: {}", why_not_here(name));
+    }
+    if let Some(way) = mcp_only(name) {
+        return format!("{name}: a tool of an MCP connection only; on the command line: {way}");
     }
     let all = tools();
     let names: Vec<&str> = all.iter().map(|s| s.name).collect();

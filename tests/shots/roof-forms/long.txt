@@ -1,0 +1,17 @@
+# a long house under a gable roof: walls drawn taller than the roof, a row of windows, joined corners, for before/after pictures of the wall tops
+size 1200x850
+ai-demo file:tests/shots/roof-forms/long.json
+ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
+key Escape
+run view.3d
+run ui.clean_screen
+wait 4
+cam 48,-22,14 20,3.5,3
+frames 30
+shot long-south-east.png
+cam 30,-6,5 22,0,2.5
+frames 30
+shot long-eave.png

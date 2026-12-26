@@ -3,6 +3,8 @@
 //! The "Systems" window: a list of systems with status, flow and sizes by run, fixtures and their
 //! connections, check findings in plain words. Edits go only through `run_op`.
 
+use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use std::sync::Arc;
 
 use ddc_model::{MepDeviceRow, MepIssue, MepSystemCheck, Model, SystemKind};
@@ -310,7 +312,7 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, acts: &mut Vec<Act>) {
             })
             .inner;
         let r = if blocked {
-            r.on_disabled_hover_text(cat.t("mep_browser.add_blocked"))
+            r.why_hover(cat.t("mep_browser.add_blocked"))
         } else {
             r
         };
@@ -560,7 +562,7 @@ fn table(
             egui::Grid::new(id)
                 .striped(true)
                 .num_columns(cols)
-                .show(ui, |ui| {
+                .show_sided(ui, id, |ui| {
                     if range.start == 0 {
                         header(ui);
                         ui.end_row();
@@ -590,7 +592,7 @@ fn device_row(ui: &mut egui::Ui, cx: &Cx, w: &MepBrowser, d: &MepDeviceRow, acts
     let (unit, mut v) = (flow.name(cat), flow.shown(d.flow));
     let out = ui
         .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.add_enabled_ui(!d.source, |ui| {
+            crate::off_why::gate(ui, !d.source, "computed", |ui| {
                 NumberField::new(("mep_flow", d.comp, &d.connector), &mut v, number_format(cx.ru))
                     .labelled_by(cap.id, &d.connector)
                     .decimals(flow.decimals)

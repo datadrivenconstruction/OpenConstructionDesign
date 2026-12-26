@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Парақтарды өңдеу",
  "api.cmd.write_documents": "Жоба құжаттарының мәтіндері",
  "ai.tool.edit_sheets": "Парақтарды өңдеу",
- "ai.tool.write_documents": "Жоба құжаттарының мәтіндері"
+ "ai.tool.write_documents": "Жоба құжаттарының мәтіндері",
+ "doctext.col.paper": "Формат",
+ "doctext.pack": "Үлгілер жинағы",
+ "doctext.pack.apply": "Қолдану",
+ "doctext.pack.done": "Үлгілер жинағы қолданылды: {name}",
+ "doctext.pack.failed": "Үлгілер жинағы қолданылмады: {error}",
+ "doctext.pack.hint": "Ел үшін құжат атаулары мен тарау мәтіндерін орнатады; өз мәтіндеріңіз сақталады",
+ "doctext.pack.none": "Үлгілер жинағын таңдаңыз",
+ "doctext.sec.register": "Сызбалар"
 }

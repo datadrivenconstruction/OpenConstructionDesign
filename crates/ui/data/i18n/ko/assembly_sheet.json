@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "선택 항목의 조립도 시트",
+ "cmd.view.assembly_sheet.desc": "선택한 요소의 시트 한 장을 만듭니다: 평면, 입면, 단면, 전체 치수, 부품 목록, 표제란. 들어가는 가장 상세한 축척을 사용합니다.",
+ "asm.col.part": "부품",
+ "asm.done": "조립도 시트 {number}을(를) 만들었습니다.",
+ "asm.iso": "3D 뷰",
+ "asm.mixed": "요소 {n}개",
+ "asm.none": "먼저 요소를 선택하세요.",
+ "asm.parts": "부품 목록",
+ "asm.sheet": "조립: {what}"
+}

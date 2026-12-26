@@ -14,6 +14,8 @@
  "job.redo_reimport": "khối nhập lớn không được giữ để làm lại: hãy nhập lại tệp",
  "job.cancel": "Hủy",
  "job.cancelled": "Đã hủy, mô hình không đổi",
+ "job.memory.stopped": "Đã dừng nhập: bộ nhớ trống sắp hết. Dự án không thay đổi. Hãy đóng các chương trình khác rồi thử lại.",
+ "job.memory.need": "Chưa bắt đầu nhập: cần khoảng {need} MB bộ nhớ trống, hiện còn {free} MB. Dự án không thay đổi. Hãy đóng các chương trình khác rồi thử lại.",
  "job.failed": "Thất bại",
  "job.retry": "Thử lại",
  "job.state.failed": "Thất bại",
@@ -50,5 +52,6 @@
  "ai.stage.family_types": "kiểm tra các kiểu",
  "ai.stage.family_connectors": "kiểm tra các đầu nối",
  "ai.stage.family_tests": "chạy các phép thử",
- "ai.stage.family_limits": "thử các giới hạn"
+ "ai.stage.family_limits": "thử các giới hạn",
+ "job.title.repair": "Đang lưu bản sao đã sửa"
 }

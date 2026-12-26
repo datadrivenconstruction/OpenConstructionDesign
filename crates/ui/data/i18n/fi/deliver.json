@@ -50,8 +50,8 @@
  "deliver.card.after": "Käytön jälkeen kirjoita nämä tiedostot",
  "deliver.card.folder": "kansioon {dir}",
  "deliver.busy": "Tiedostoja ei kirjoitettu: toinen toimitus on vielä käynnissä. Kun se päättyy, avaa Tiedosto > Piirustukset ja tiedostot.",
- "deliver.done.undo_keeps": "Kumoaminen ei poista näitä tiedostoja.",
+ "deliver.busy_apply": "Ei otettu käyttöön: toinen toimitus on vielä käynnissä. Käytä uudelleen, kun se päättyy.",
  "deliver.card.exists": "{name} on olemassa: se säilytetään, uusi tiedosto saa vapaan nimen",
  "deliver.card.replace": "Korvaa {name}",
- "deliver.busy_apply": "Ei otettu käyttöön: toinen toimitus on vielä käynnissä. Käytä uudelleen, kun se päättyy."
+ "deliver.done.undo_keeps": "Kumoaminen ei poista näitä tiedostoja."
 }

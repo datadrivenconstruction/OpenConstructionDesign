@@ -38,6 +38,9 @@ pub fn ext_of(p: &Path) -> String {
         .to_ascii_lowercase()
 }
 
+/// `--phase`: the phase of the elements an IFC file gives no status.
+pub static PHASE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
 pub fn load(path: &Path) -> Result<Loaded, String> {
     if !path.is_file() {
         return Err(format!("file not found: {}", path.display()));
@@ -85,6 +88,9 @@ fn load_project(path: &Path) -> Result<Loaded, String> {
         Some((table, id)) => warnings.push(format!("infinite number in {table} {id}: the file may be damaged")),
         None => {}
     }
+    if opened.model.old_figures() {
+        warnings.push("quantities are from an earlier version of the program: open the project in the editor and recalculate".to_string());
+    }
     Ok(Loaded {
         model: opened.model,
         kind: "ddc",
@@ -95,7 +101,12 @@ fn load_project(path: &Path) -> Result<Loaded, String> {
 
 fn load_ifc(path: &Path) -> Result<Loaded, String> {
     let mut model = mem()?;
-    let rep = ddc_io::ifc::import_ifc_path(&mut model, path).map_err(|e| e.to_string())?;
+    let choice = PHASE.lock().map_err(|e| e.to_string())?.clone();
+    let rep = match choice {
+        Some(p) => ddc_io::ifc::import_ifc_path_as(&mut model, path, &p),
+        None => ddc_io::ifc::import_ifc_path(&mut model, path),
+    }
+    .map_err(|e| e.to_string())?;
     Ok(Loaded {
         model,
         kind: "ifc",
@@ -108,6 +119,7 @@ fn load_ifc(path: &Path) -> Result<Loaded, String> {
 /// how many, as what, and why.
 fn ifc_notes(rep: &ddc_io::ifc::ImportReport) -> Vec<String> {
     let mut v = rep.warnings.clone();
+    v.extend(rep.changes());
     v.extend(rep.not_native().into_iter().map(|(class, n, why)| format!("{n} {class}: {why}")));
     v.extend(rep.approximated.iter().map(|(what, n)| format!("{n} {what}: approximated")));
     v

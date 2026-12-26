@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "File di disk akan diganti, termasuk perubahan Anda yang belum disimpan.",
+ "ai.save_project.offer": "Simpan proyek {file}?",
+ "ai.save_project.save": "Simpan proyek",
+ "ai.save_project.sent": "Penyimpanan dimulai",
  "ai.tool.export_pdf": "Mengekspor lembar ke PDF",
  "ai.tool.export_xlsx": "Mengekspor file XLSX",
- "ai.tool.save_project": "Menawarkan untuk menyimpan proyek",
- "ai.save_project.offer": "Simpan proyek {file}?",
- "ai.save_project.note": "File di disk akan diganti, termasuk perubahan Anda yang belum disimpan.",
- "ai.save_project.save": "Simpan proyek",
- "ai.save_project.sent": "Penyimpanan dimulai"
+ "ai.tool.save_project": "Menawarkan untuk menyimpan proyek"
 }

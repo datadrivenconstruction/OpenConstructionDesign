@@ -24,7 +24,7 @@
  "ix.hint.edit": "i-edit",
  "ix.hint.drop": "ibaba rito",
  "ix.hint.distance": "i-type ang distansya",
- "ix.hint.drag_grip": "i-drag ang grip",
+ "ix.hint.drag_grip": "i-drag ang grip (Shift: tuwid, Alt: malaya)",
  "ix.hint.exact_value": "i-type ang eksaktong value",
  "ix.hint.apply": "ilapat",
  "ix.hint.move_vertex": "ilipat ang punto",

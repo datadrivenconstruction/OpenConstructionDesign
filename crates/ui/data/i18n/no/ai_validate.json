@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "Åpningen passer ikke i veggen: {0}",
  "ai.issue.opening_overlap": "Åpningen overlapper åpning {0}",
  "ai.issue.wall_warning": "Vegg: {0}",
+ "ai.issue.loose_end": "{0}: en ende hviler ikke lenger på noe",
+ "ai.issue.not_followed": "{0} sto på den flyttede akselinjen og fulgte ikke med",
  "ai.issue.cut_warning": "Kutt: {0}",
  "ai.issue.room_open": "Rommet er ikke lukket",
  "ai.issue.material_unknown": "Ingen materiale kalt «{0}» i prosjektet: Bruk ville lagt til et nytt med standardegenskaper",

@@ -50,8 +50,8 @@
  "deliver.card.after": "Po použití zapsat tyto soubory",
  "deliver.card.folder": "do {dir}",
  "deliver.busy": "Soubory nezapsány: ještě běží jiné vydání. Až skončí, otevřete Soubor > Výkresy a soubory.",
- "deliver.done.undo_keeps": "Krok Zpět tyto soubory nesmaže.",
+ "deliver.busy_apply": "Nepoužito: ještě běží jiné vydání. Až skončí, použijte znovu.",
  "deliver.card.exists": "{name} již existuje: zůstane a nový soubor dostane volný název",
  "deliver.card.replace": "Nahradit {name}",
- "deliver.busy_apply": "Nepoužito: ještě běží jiné vydání. Až skončí, použijte znovu."
+ "deliver.done.undo_keeps": "Krok Zpět tyto soubory nesmaže."
 }

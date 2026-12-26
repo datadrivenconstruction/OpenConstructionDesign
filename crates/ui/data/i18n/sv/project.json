@@ -44,5 +44,19 @@
  "project.orphans.title": "En arbetskopia behölls",
  "project.orphans.body": "Efter kraschen kunde en arbetskopia av dina redigeringar inte göras om till en autosparad ögonblicksbild, till exempel för att disken är full. Inget raderades: kopian finns i “{folder}”. Det är en projektfil: kopiera den till en annan plats med tillägget .ddc och öppna den.",
  "project.orphans.stranded_title": "En del av en arbetskopia flyttades åt sidan",
- "project.orphans.stranded_body": "En arbetskopia kunde inte flyttas helt åt sidan, så en del av den lagras separat. Inget raderades. Huvudfilen .ddc finns kvar i arbetsmappen; dessa filer hör till den och innehåller dess senaste ändringar (ta inte bort dem):\n{paths}\nDe sparade arbetskopiorna finns i:\n{folder}"
+ "project.orphans.stranded_body": "En arbetskopia kunde inte flyttas helt åt sidan, så en del av den lagras separat. Inget raderades. Huvudfilen .ddc finns kvar i arbetsmappen; dessa filer hör till den och innehåller dess senaste ändringar (ta inte bort dem):\n{paths}\nDe sparade arbetskopiorna finns i:\n{folder}",
+ "project.repair.title": "Skadade tal i projektet",
+ "project.repair.button": "Spara en reparerad kopia…",
+ "project.repair.found": "Dessa element innehåller ett oändligt tal eller ett värde som inte är ett tal: {list}.",
+ "project.repair.plan": "Kopian sparas utan dem och det som hör till dem, med tom ångrahistorik. Originalfilen ändras inte.",
+ "project.repair.manual": "Kan inte repareras automatiskt: {list}.",
+ "project.repair.more": "och {count} till",
+ "project.repair.name": "{name} (reparerad)",
+ "project.repair.done": "Reparerad kopia sparad som {name}. Utelämnat: {list}.",
+ "project.repair.failed.title": "Den reparerade kopian sparades inte",
+ "project.repair.failed.body": "Ingen kopia skrevs: {detail}. Originalfilen ändras inte.",
+ "project.repair.saved_file": "Kopian görs från den sparade filen; osparade ändringar finns inte med.",
+ "project.repair.also": "Borttaget tillsammans med dem: {list}.",
+ "project.repair.checking": "Söker efter skadade tal…",
+ "project.repair.unchecked": "Tal i JSON- eller textfält och tomma valfria fält kontrolleras inte."
 }

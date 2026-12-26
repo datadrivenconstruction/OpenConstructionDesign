@@ -52,6 +52,52 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
+thread_local! {
+    /// The open project shows figures of an earlier version ([`ddc_model::Model::old_figures`]).
+    static OLD_FIGURES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    #[cfg(test)]
+    pub(crate) static GO_ON: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+}
+
+/// What an assistant's answer says instead of the question it must never wait on.
+pub(crate) const OLD_NOTE: &str =
+    "Quantities are from an earlier version of the program; tell the person to recalculate.";
+
+pub(crate) fn figures_old() -> bool {
+    OLD_FIGURES.with(|o| o.get())
+}
+
+pub fn set_old_figures(on: bool) {
+    OLD_FIGURES.with(|o| o.set(on));
+}
+
+/// The one question before figures of an earlier version leave the editor. `true`: go on.
+pub fn old_figures_ok() -> bool {
+    if !OLD_FIGURES.with(|o| o.get()) {
+        return true;
+    }
+    #[cfg(test)]
+    return GO_ON.with(|g| g.get());
+    #[cfg(not(test))]
+    {
+        // nobody to ask without a window
+        if scripted().is_some() || crate::shot_press::native_blocked() {
+            return true;
+        }
+        let body = format!("{} {}?", crate::tr("requant.old.warn", &[]), crate::tr("requant.continue", &[]));
+        confirm_yes_no(crate::tr("requant.old.title", &[]), body)
+    }
+}
+
+/// [`old_figures_ok`] for a file of these endings: only those that carry quantities ask.
+pub(crate) fn may_leave(exts: &[String]) -> bool {
+    const CARRY: [&str; 22] = [
+        "ifc", "ifczip", "xlsx", "csv", "tsv", "pdf", "svg", "dxf", "dwg", "obj", "gltf", "glb", "stl", "xml",
+        "idf", "html", "zip", "docx", "odt", "step", "stp", "3mf",
+    ];
+    !exts.iter().any(|e| CARRY.iter().any(|c| e.eq_ignore_ascii_case(c))) || old_figures_ok()
+}
+
 /// Test seam: from now on this thread's pickers answer from `paths` (in order) instead of a
 /// native dialog. An empty list makes every picker cancel without touching the OS.
 pub fn script_picks(paths: Vec<PathBuf>) {
@@ -252,6 +298,9 @@ impl Dlg {
         }
         if crate::web_files::in_browser() {
             return Some(crate::web_io::download_path(&self.name, &self.exts));
+        }
+        if !may_leave(&self.exts) {
+            return None;
         }
         let Self { inner, blocked, .. } = self;
         crate::shot_press::guarded(blocked, || match fake_os() {
@@ -483,6 +532,9 @@ impl Dlg {
             let p = crate::web_io::download_path(&self.name, &self.exts);
             return then(app, Some(p));
         }
+        if !may_leave(&self.exts) {
+            return then(app, None);
+        }
         let Self { inner, blocked, .. } = self;
         let scripted = scripted().map(|_| None);
         later(
@@ -682,5 +734,24 @@ mod tests {
         let mut hits = Vec::new();
         scan(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), needle, &mut hits);
         assert!(hits.is_empty(), "direct dialog calls: {hits:?}");
+    }
+}
+
+#[cfg(test)]
+mod old_figures_tests {
+    use super::*;
+
+    #[test]
+    fn old_figures_leave_only_after_a_yes() {
+        set_old_figures(true);
+        GO_ON.with(|g| g.set(false));
+        assert!(!may_leave(&["xlsx".into()]) && !may_leave(&["ifc".into()]));
+        assert!(may_leave(&["ddc".into()]), "saving the project is never held up");
+        GO_ON.with(|g| g.set(true));
+        assert!(may_leave(&["xlsx".into()]));
+        set_old_figures(false);
+        GO_ON.with(|g| g.set(false));
+        assert!(may_leave(&["xlsx".into()]));
+        GO_ON.with(|g| g.set(true));
     }
 }

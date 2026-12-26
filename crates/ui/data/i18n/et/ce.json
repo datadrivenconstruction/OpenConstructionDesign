@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "Torus, massiivne sein",
  "ce.laying.clipped": "Klambritega, avatult",
  "ce.laying.tray": "Kaabelredelil, õhus",
- "ce.laying.ground": "Maa sees"
+ "ce.laying.ground": "Maa sees",
+ "ce.assume.closed_tray": "Arvestatud suletud kaabliredelina: väiksemad ja ohutumad voolud.",
+ "ce.assume.soil": "Paigaldatud otse kuiva pinnasesse. Siin on temperatuur pinnase oma.",
+ "ce.resize": "Ahelal on {old} mm², arvutus annab {new} mm². Midagi ei muutu enne, kui te selle rakendate.",
+ "ce.source.model": "Voolud arvutab programmi enda soojusmudel ja need peab kinnitama elektriinsener; need ei ole tõend IEC ega DIN järgi. Oma väärtused on valikulised. Ei hõlma: torud soojusisolatsioonis, otsene päikesekiirgus ja harmoonikud; seal talub kaabel vähem.",
+ "ce.standard": "Kaablite voolud",
+ "ce.standard.model": "Oma soojusmudel"
 }

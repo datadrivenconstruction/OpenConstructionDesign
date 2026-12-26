@@ -3,6 +3,7 @@
 //! Family editor tabs. Each edit is a document operator (`FamDoc`), validated by
 //! parsing; an error is shown in the message line and the text is unchanged.
 
+use crate::off_why::Why as _;
 use ddc_geom::component::doc::{deg, mm, RefAt};
 use ddc_geom::component::kernel::{BulgeProfile, Own, SolidOp};
 use ddc_geom::component::{catalog, flex, Axis, Family, Kind, Value};
@@ -186,8 +187,7 @@ pub(super) fn menu_rows(resp: &egui::Response, th: &Theme, items: &[String]) -> 
 
 /// A button with a choice menu; disabled when it has no items.
 fn pick_menu(ui: &mut egui::Ui, th: &Theme, label: &str, items: &[String]) -> Option<usize> {
-    let r = ui
-        .add_enabled_ui(!items.is_empty(), |ui| btn(ui, th, label))
+    let r = crate::off_why::gate(ui, !items.is_empty(), "empty", |ui| btn(ui, th, label))
         .inner;
     menu_rows(&r, th, items)
 }
@@ -282,6 +282,11 @@ fn params_table(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f
     let kinds: Vec<String> = f.params.iter().map(|p| kind_text(cat, p.kind)).collect();
     let scopes = [cat.t("fe.scope.type"), cat.t("fe.scope.instance")];
     let shown: Vec<String> = f.params.iter().map(|p| param_shown(s, f, p)).collect();
+    // the value under the finger, marked until it is released
+    let shown: Vec<String> = match s.view3d.dims.preview() {
+        Some((name, v)) => f.params.iter().zip(shown).map(|(p, t)| if p.name == name { format!("{} ({})", value_text(p.kind, &Value::Num(v)), crate::tr("fe.drag.preview", &[])) } else { t }).collect(),
+        None => shown,
+    };
     let mut sort = None;
     let out = Table::new("g11.fe.params", &cols, f.params.len())
         .max_height(240.0)
@@ -1195,7 +1200,7 @@ fn solids(
             .add_enabled_ui(why.is_none(), |ui| Button::danger(&label).show(ui, th))
             .inner;
         let clicked = match why {
-            Some(k) => r.on_disabled_hover_text(cat.t(k)).clicked(),
+            Some(k) => r.why_hover(cat.t(k)).clicked(),
             None => r.clicked(),
         };
         if let (true, Some(st)) = (clicked, sel) {
@@ -1812,7 +1817,7 @@ fn flex_tab(
             .add_enabled_ui(why.is_none(), |ui| Button::primary(&label).show(ui, th))
             .inner;
         let clicked = match why {
-            Some(k) => r.on_disabled_hover_text(cat.t(k)).clicked(),
+            Some(k) => r.why_hover(cat.t(k)).clicked(),
             None => r.clicked(),
         };
         if clicked {
@@ -1953,7 +1958,7 @@ fn gated_button(
         .add_enabled_ui(why.is_none(), |ui| btn(ui, th, &cat.t(label)))
         .inner;
     match why {
-        Some(k) => r.on_disabled_hover_text(cat.t(k)).clicked(),
+        Some(k) => r.why_hover(cat.t(k)).clicked(),
         None => r.clicked(),
     }
 }

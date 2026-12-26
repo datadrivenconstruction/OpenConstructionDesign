@@ -10,6 +10,8 @@
 //! reshape, create and delete ops on the elements of the recipe only (`rerun.rs`).
 
 #[cfg(feature = "lua")]
+mod args;
+#[cfg(feature = "lua")]
 mod audit;
 #[cfg(feature = "lua")]
 mod bim;
@@ -59,7 +61,7 @@ use sha2::{Digest, Sha256};
 #[cfg(feature = "lua")]
 pub use blocks::{ifc_of, PartKind, ROLE_IFC};
 pub use source::decode_source;
-pub use rerun::{rerun_envelope, Held, Link, RerunPlan};
+pub use rerun::{rerun_envelope, unlinked, Held, Link, RerunPlan, EXTRA_KEY};
 pub use units::{parse_angle, parse_len};
 
 /// Standard library version; stored with each recipe so a later build knows what ran.
@@ -68,6 +70,8 @@ pub const STD_VERSION: u32 = 2;
 
 /// Hard ceiling of elements even with `allow_many`.
 pub const ELEMENTS_HARD: usize = 200_000;
+/// Highest operations limit a person may ask for.
+pub const OPS_HARD: u64 = 20_000_000;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Limits {
@@ -80,6 +84,15 @@ pub struct Limits {
     /// Created elements; above it the person must allow many.
     pub elements: usize,
     pub allow_many: bool,
+}
+
+impl Limits {
+    /// Operations limit chosen by the person; the CPU time grows with it (10 µs per operation,
+    /// never under the default), else a long script would only hit the other limit.
+    pub fn set_ops(&mut self, ops: u64) {
+        self.ops = ops.min(OPS_HARD);
+        self.cpu = Duration::from_micros(self.ops * 10).max(Limits::default().cpu);
+    }
 }
 
 impl Default for Limits {
@@ -107,6 +120,8 @@ pub struct RunOpts {
     /// What the project already holds, for `model.levels()` and `model.elements{}`; `None` on an
     /// empty start.
     pub world: Option<std::sync::Arc<World>>,
+    /// `params` may name what this script does not declare: several scripts share one set.
+    pub shared_params: bool,
 }
 
 impl RunOpts {
@@ -120,6 +135,7 @@ impl RunOpts {
             },
             title: "script".into(),
             world: None,
+            shared_params: false,
         }
     }
 }
@@ -269,7 +285,17 @@ pub fn hash_of(env: &Envelope, parts: &[PartOut]) -> String {
     for g in &env.groups {
         h.update(serde_json::to_string(&g.ops).unwrap_or_default().as_bytes());
     }
-    for p in parts {
+    // element ops carry no key of their own in the hash: recipes stored without them still match
+    let made: std::collections::HashSet<u32> = env
+        .groups
+        .iter()
+        .flat_map(|g| &g.ops)
+        .filter_map(|o| match o {
+            ddc_ops::Op::Create { slot, .. } => Some(*slot),
+            _ => None,
+        })
+        .collect();
+    for p in parts.iter().filter(|p| !made.contains(&p.slot)) {
         h.update(p.key.as_bytes());
         h.update(p.slot.to_le_bytes());
     }
@@ -307,6 +333,7 @@ pub const STD_NAMES: &[&str] = &[
     "part",
     "member",
     "slab",
+    "terrain",
     "parts",
     "group",
     "define_component",

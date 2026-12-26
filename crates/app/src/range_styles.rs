@@ -3,6 +3,8 @@
 //! Cut and projection line styles per category of the plan, with halftone. The live plan and the
 //! sheets read the same overrides (`range_layer`, `ViewStyle`). Apply is one undo step.
 
+use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use ddc_model::drawq::{LineStyle, PatternLib, PenTable, StyleMap, StyleOverride};
 use ddc_model::ViewKey;
 use ddc_ui::theme::space;
@@ -182,8 +184,7 @@ fn style_cells(
         .as_ref()
         .and_then(|s| names.iter().position(|n| *n == s.pattern))
         .unwrap_or(0);
-    let r = ui
-        .add_enabled_ui(cur.is_some(), |ui| {
+    let r = crate::off_why::gate(ui, cur.is_some(), "pick", |ui| {
             widgets::dropdown(ui, th, (id.0, id.1, "pattern"), &mut sel, &pat_refs, Some(PICK_W))
         })
         .inner;
@@ -205,7 +206,7 @@ pub fn show(
 ) {
     let th = ddc_ui::theme::of(ui.ctx());
     ui.label(t(ru, "draw_quality.styles.hint"));
-    egui::Grid::new("draw_quality.styles").striped(true).show(ui, |ui| {
+    egui::Grid::new("draw_quality.styles").striped(true).show_sided(ui, "draw_quality.styles", |ui| {
         ui.label(t(ru, "draw_quality.styles.category"));
         ui.label(t(ru, "draw_quality.styles.cut"));
         ui.label("");
@@ -235,15 +236,14 @@ pub fn show(
         if kit::primary_action(ui, t(ru, "draw_quality.apply"), blocked) {
             st.apply(ed, level);
         }
-        let revert = ui
-            .add_enabled_ui(!same, |ui| {
+        let revert = crate::off_why::gate(ui, !same, "unchanged", |ui| {
                 widgets::Button::quiet(&t(ru, "draw_quality.revert")).show(ui, &th).clicked()
             })
             .inner;
         if revert {
             st.revert();
         }
-        if kit::danger_button(ui, t(ru, "draw_quality.styles.clear"), !st.draft.is_empty()).clicked() {
+        if kit::danger_button(ui, t(ru, "draw_quality.styles.clear"), !st.draft.is_empty()).why_off("empty").clicked() {
             st.draft.clear();
         }
     });

@@ -5,6 +5,7 @@
 //! What the bar offers in each state is a pure function (`toolbar_items`, `visible_tabs`), so it is
 //! tested without a frame.
 
+use crate::off_why::Why as _;
 use super::*;
 use ddc_ui::theme::{control, space};
 use ddc_ui::widgets::{self, Button, MenuTone, Tone};
@@ -180,8 +181,7 @@ fn tool_tip(
 /// Quiet button with the tool's icon that opens a menu.
 fn menu_trigger(ui: &mut egui::Ui, th: &Theme, it: &ToolItem, label: &str) -> egui::Response {
     let ctx = ui.ctx().clone();
-    let r = ui
-        .add_enabled_ui(it.enabled, |ui| {
+    let r = crate::off_why::greyed(ui, it.enabled, |ui| {
             widgets::with_icons(&ctx, |icons| {
                 let b = Button::quiet(label).small();
                 match it.id.icon() {
@@ -190,7 +190,7 @@ fn menu_trigger(ui: &mut egui::Ui, th: &Theme, it: &ToolItem, label: &str) -> eg
                 }
             })
         })
-        .inner;
+        .inner.why_text(&it.reason_key.map(|k| crate::tr(k, &[])).unwrap_or_default());
     tool_tip(r, th, it, label)
 }
 
@@ -204,13 +204,12 @@ fn icon_tool(
 ) -> egui::Response {
     let ctx = ui.ctx().clone();
     let icon = it.id.icon().unwrap_or("close");
-    let r = ui
-        .add_enabled_ui(it.enabled, |ui| {
+    let r = crate::off_why::greyed(ui, it.enabled, |ui| {
             widgets::with_icons(&ctx, |icons| {
                 widgets::icon_button(ui, icons, th, icon, on, "")
             })
         })
-        .inner;
+        .inner.why_text(&it.reason_key.map(|k| crate::tr(k, &[])).unwrap_or_default());
     tool_tip(r, th, it, title)
 }
 
@@ -225,13 +224,58 @@ fn bar_icon(
     reason: &str,
 ) -> egui::Response {
     let ctx = ui.ctx().clone();
-    let r = ui
-        .add_enabled_ui(enabled, |ui| {
+    let r = crate::off_why::greyed(ui, enabled, |ui| {
             widgets::with_icons(&ctx, |icons| widgets::icon_button(ui, icons, th, icon, false, ""))
         })
-        .inner;
+        .inner.why_text(reason);
     let reason = if enabled { "" } else { reason };
     widgets::rich_tooltip_reason(r, th, title, desc, "", reason)
+}
+
+fn scope_button(text: &str) -> Button<'_> {
+    Button::secondary(text).small().menu()
+}
+
+/// A button naming the levels a schedule lists; its menu picks the whole building or ticked
+/// levels. The new scope, when one was picked.
+pub(crate) fn scope_menu(
+    ui: &mut egui::Ui,
+    lang: ddc_ui::i18n::Lang,
+    text: &str,
+    hover: &str,
+    levels: &[(i64, String)],
+    scope: &Scope,
+) -> Option<Scope> {
+    let mut new = None;
+    let th = ddc_ui::theme::of(ui.ctx());
+    let button = scope_button(text);
+    // a cut label brings its own tooltip with the whole text
+    let r = match hover == text {
+        true => button.show(ui, &th),
+        false => button.tooltip(hover, "").show(ui, &th),
+    };
+    egui::Popup::menu(&r).show(|ui| {
+        let all = tl(lang, "shv.scope_all");
+        if ddc_ui::widgets::radio(ui, &th, *scope == Scope::Building, &all).clicked() {
+            new = Some(Scope::Building);
+        }
+        for (id, name) in levels {
+            let mut ids = match scope {
+                Scope::Levels(v) => v.clone(),
+                Scope::Building => vec![],
+            };
+            let mut on = ids.contains(id);
+            if ddc_ui::widgets::checkbox(ui, &th, &mut on, name).changed() {
+                ids.retain(|x| x != id);
+                ids.extend(on.then_some(*id));
+                new = Some(match ids.is_empty() {
+                    true => Scope::Building,
+                    false => Scope::Levels(ids),
+                });
+            }
+        }
+    });
+    new
 }
 
 fn keep_open_menu(resp: &egui::Response) -> egui::Popup<'_> {
@@ -377,23 +421,19 @@ impl View {
         }
     }
 
-    /// Which level the rows come from, in the room the buttons leave: the name with its caption,
-    /// or the name alone.
-    fn level_note(&self, ui: &mut egui::Ui, th: &Theme) {
+    /// Which levels the rows come from, and the menu that changes them, in the room the buttons
+    /// leave: the words with their caption, or the words alone.
+    fn level_note(&mut self, ui: &mut egui::Ui, th: &Theme) {
         if self.level.is_empty() {
             return;
         }
-        let full = format!("{}: {}", crate::tr("xlsx_scope.base_level", &[]), self.level);
-        let (font, color) = (th.font(ddc_ui::theme::Role::Caption), th.c("text.secondary"));
+        let full = format!("{}: {}", tl(self.lang, "shv.scope"), self.level);
         ui.add_space(space::SM);
-        for text in [&full, &self.level] {
-            let g = widgets::text::elide(ui, text, font.clone(), color, f32::INFINITY);
-            if g.size().x <= ui.available_width() {
-                let (r, resp) = ui.allocate_exact_size(g.size(), egui::Sense::hover());
-                ui.painter().galley(r.min, g, color);
-                resp.on_hover_text(format!("{full}\n{}", crate::tr("mesh_tools.this_level", &[])));
-                return;
-            }
+        let fits = scope_button(&full).width(ui, th) <= ui.available_width();
+        let text = if fits { &full } else { &self.level };
+        if let Some(s) = scope_menu(ui, self.lang, text, &full, &self.levels, &self.scope) {
+            self.scope = s;
+            self.key = None;
         }
     }
 
@@ -448,11 +488,10 @@ impl View {
         let names: Vec<&str> = labels.iter().map(String::as_str).collect();
         let t = &mut self.tabs[self.cat.index()];
         let mut i = opts.iter().position(|m| *m == t.phase).unwrap_or(0);
-        let r = ui
-            .add_enabled_ui(it.enabled, |ui| {
+        let r = crate::off_why::greyed(ui, it.enabled, |ui| {
                 widgets::dropdown(ui, th, "ddc.sch.phase", &mut i, &names, None)
             })
-            .inner;
+            .inner.why_text(&it.reason_key.map(|k| crate::tr(k, &[])).unwrap_or_default());
         let changed = r.changed();
         let title = crate::tr(it.id.label_key(), &[]);
         tool_tip(r, th, it, &title);

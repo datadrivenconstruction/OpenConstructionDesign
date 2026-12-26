@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "Fișierul de pe disc este înlocuit, inclusiv cu modificările dvs. nesalvate.",
+ "ai.save_project.offer": "Salvați proiectul {file}?",
+ "ai.save_project.save": "Salvează proiectul",
+ "ai.save_project.sent": "Salvarea a început",
  "ai.tool.export_pdf": "Export planșe în PDF",
  "ai.tool.export_xlsx": "Export fișier XLSX",
- "ai.tool.save_project": "Se propune salvarea proiectului",
- "ai.save_project.offer": "Salvați proiectul {file}?",
- "ai.save_project.note": "Fișierul de pe disc este înlocuit, inclusiv cu modificările dvs. nesalvate.",
- "ai.save_project.save": "Salvează proiectul",
- "ai.save_project.sent": "Salvarea a început"
+ "ai.tool.save_project": "Se propune salvarea proiectului"
 }

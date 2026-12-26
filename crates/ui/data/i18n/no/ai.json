@@ -16,6 +16,12 @@
  "ai.fix.clash": "Løs kollisjonen",
  "ai.fix.delete": "Fjern de ekstra elementene",
  "ai.fix.edit": "Korriger verdiene",
+ "ai.pictures.allow": "Tillat bilder",
+ "ai.pictures.blind": "Modellen i bruk leser ikke bilder: den arbeider uten å se på resultatet.",
+ "ai.pictures.body": "{to} får bilder av det som er synlig i modellen din, underlag medregnet, for å kontrollere og rette arbeidet sitt.",
+ "ai.pictures.kept": "Svaret lagres for denne adressen eller agenten i alle prosjekter. Du kan endre det i innstillingene for KI-assistenten.",
+ "ai.pictures.off": "Ingen bilder ble sendt: bilder er ikke tillatt for denne adressen eller agenten. Det kan endres i innstillingene for KI-assistenten.",
+ "ai.pictures.title": "Sende bilder av modellen?",
  "ai.settings.preset.gateway": "Modellgateway",
  "ai.settings.preset.gateway_sub": "Én nøkkel for mange modeller via det felles chattegrensesnittet. Adressen er fylt ut; list opp modellene og velg en, prisene følger med.",
  "ai.unit.count": "stk",
@@ -48,7 +54,7 @@
  "ai.consent.project": "For dette prosjektet og adressen",
  "ai.consent.snapshots": "Øyeblikksbilder av gjeldende plan- eller 3D-visning",
  "ai.consent.snapshots_hint": "Et øyeblikksbilde viser alt synlig, inkludert underlag.",
- "ai.consent.snapshots_renders": "Uten haken sendes ingen skjermbilder og ingen automatiske bilder. Bilder av plan, 3D og tegningsark som KI-en selv ber om, sendes likevel.",
+ "ai.consent.snapshots_renders": "Med haken sendes skjermbilder, automatiske bilder og bildene av plan, 3D og tegningsark som KI-en ber om. Uten den, eller med et lagret «nei» for denne adressen, sendes bare bildene av plan, 3D og tegningsark den ber om. I begge tilfeller sendes bilder og sider fra filer du legger ved, når KI-en leser dem.",
  "ai.consent.stays": "Hva som blir værende",
  "ai.consent.stays_list": "Hele prosjektfilen, nett, baner, data utenfor forespørslene.",
  "ai.consent.title": "Sende data til denne adressen?",
@@ -372,5 +378,7 @@
  "ai.simple.local_none": "Fant ingen server på port 11434 eller 1234. Start Ollama eller LM Studio, og søk på nytt.",
  "ai.simple.local_no_models": "{server} kjører, men har ingen modeller ennå. Last ned en i {server}, og søk på nytt.",
  "ai.tool.plan_rooms": "Lager planløsninger",
- "ai.tool.place_underlay": "Skanning under planen"
+ "ai.tool.place_underlay": "Skanning under planen",
+ "ai.settings.preset.vendor_sub": "Adressen er fylt ut. Lim inn nøkkelen din; modellisten kommer fra leverandøren.",
+ "ai.tool.underlay_on_sheets": "Underlag på ark"
 }

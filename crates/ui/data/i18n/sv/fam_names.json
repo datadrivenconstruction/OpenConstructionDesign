@@ -170,5 +170,6 @@
  "fam.type.span": "spännvidd",
  "fam.name.heat_generator": "Värmekälla",
  "fam.name.cooling_cassette": "Kylkassett",
- "fam.name.water_entry": "Vattenservis"
+ "fam.name.water_entry": "Vattenservis",
+ "fam.name.fire_water_entry": "Brandvattenservis"
 }

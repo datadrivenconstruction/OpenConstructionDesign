@@ -17,5 +17,6 @@
  "railing.select_host": "Избор на носещия елемент",
  "railing.edge_gone": "Парапети, останали на място, защото ръбът им вече го няма: {n}",
  "railing.length": "Дължина",
- "stair.deleted_with": "заедно с {n} парапета"
+ "stair.deleted_with": "заедно с {n} парапета",
+ "stair.plan_up": "НАГОРЕ"
 }

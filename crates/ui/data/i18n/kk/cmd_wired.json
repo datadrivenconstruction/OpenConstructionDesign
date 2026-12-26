@@ -220,5 +220,6 @@
  "whereis.help.whats_new": "Шығарылым жазбалары",
  "whereis.app.tips": "Кеңестер",
  "whereis.app.messages": "Хабарламалар, хабарлар журналы",
- "cmd.app.messages": "Хабарламалар"
+ "cmd.app.messages": "Хабарламалар",
+ "whereis.help.licenses": "Нұсқа, Бағдарлама туралы, Құрастырылым, Бағдарлама мәліметі"
 }

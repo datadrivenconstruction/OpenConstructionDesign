@@ -9,10 +9,12 @@
 
 use super::exec::ModelStep;
 use super::plan::{push, resolve_change, CompileCx, PlanError, Targets};
+use super::rel_value::Skip;
 use super::sets::Key;
 use ddc_ai::registry::{CmdError, ErrorCode};
 use super::form_cmds::{FormEdit, MassEditArgs, MassMakeArgs};
 use ddc_model::{
+    LoadFilters,
     AlignEdge, Error, FootingSpec, LineAt, MeasureAnchor, MeasureKind, MeasureSpec, Model,
     ModifyError, Reference, RoomSpec, Spacing, Target, TopoSpec, ViewKey,
 };
@@ -121,6 +123,102 @@ pub enum LinkAct {
     /// The edges stop following; empty: all.
     Unlink(Vec<usize>),
     AcceptLost,
+}
+
+/// What `set_loads` does to the elements of its target.
+#[derive(Clone, Debug, PartialEq)]
+pub enum LoadChange {
+    /// The targets are filled when the plan is compiled.
+    Set(Box<ddc_model::LoadSet>),
+    Delete { case: Option<String>, kind: Option<String> },
+}
+
+use super::load_answer::put as load_answer;
+pub(super) use super::load_answer::take as take_load_answer;
+
+/// Resolves the query of every `filter:` load target with the engine the assistant's filters use.
+pub(crate) fn load_filters(ed: &crate::editor::Editor) -> LoadFilters {
+    let mut out: LoadFilters = vec![];
+    for l in ed.model.loads(None).unwrap_or_default() {
+        let Some(q) = l.target.strip_prefix("filter:") else { continue };
+        if out.iter().any(|f| f.0 == q) {
+            continue;
+        }
+        let keys = super::plan::filter_keys(ed, q)
+            .map(|keys| keys.iter().filter_map(|k| ddc_model::load_key(k.table(), k.id)).collect())
+            .map_err(|_| "the query could not be run".to_string());
+        out.push((q.to_string(), keys));
+    }
+    out
+}
+
+/// Changes the loads of `rows` and says how many, and the tonnes per load case on them.
+fn loads_step(
+    m: &mut Model,
+    rows: &[(String, i64)],
+    change: &LoadChange,
+    filters: &LoadFilters,
+) -> Result<(), Error> {
+    let none = |why: &str| Error::Invalid(format!("nothing to change: {why}"));
+    let did = match change {
+        LoadChange::Set(set) => {
+            let mut set = (**set).clone();
+            set.targets = rows.to_vec();
+            set.filters = filters.clone();
+            let done = m.set_loads(&set)?;
+            if !done.refused.is_empty() {
+                let list: Vec<String> =
+                    done.refused.iter().take(10).map(|r| format!("{}:{} ({})", r.0, r.1, r.2)).collect();
+                return Err(Error::Invalid(format!(
+                    "no load was written; {} element(s) refused: {}",
+                    done.refused.len(),
+                    list.join(", ")
+                )));
+            }
+            let held: Vec<String> =
+                done.held.iter().take(10).map(|h| format!("{}:{} ({})", h.0, h.1, h.2)).collect();
+            let held = if done.held.is_empty() {
+                String::new()
+            } else {
+                format!("; not written on {} element(s): {}", done.held.len(), held.join(", "))
+            };
+            if done.changed == 0 && done.held.is_empty() {
+                return Err(none("every element has this load already"));
+            }
+            if done.changed == 0 {
+                return Err(Error::Invalid(format!("no load was written{held}")));
+            }
+            format!("{} element load(s) set, {} already so{held}", done.changed, done.same)
+        }
+        LoadChange::Delete { case, kind } => {
+            let n = m.delete_loads(rows, case.as_deref(), kind.as_deref())?;
+            if n == 0 {
+                return Err(none("no such load on these elements"));
+            }
+            format!("{n} element load(s) removed")
+        }
+    };
+    let mut per_case: Vec<(String, f64)> = vec![];
+    let mut from: Vec<String> = vec![];
+    for r in m.load_rows_with(Some(rows), filters)? {
+        if let Some(q) = &r.filter {
+            if !from.contains(q) {
+                from.push(q.clone());
+            }
+        }
+        match per_case.iter_mut().find(|c| c.0 == r.case) {
+            Some(c) => c.1 += r.force,
+            None => per_case.push((r.case, r.force)),
+        }
+    }
+    let total: Vec<String> = per_case.iter().map(|c| format!("{} {:.2} t", c.0, c.1 / 9806.65)).collect();
+    let on = if total.is_empty() { "no load".to_string() } else { total.join(", ") };
+    let from = match from.is_empty() {
+        true => String::new(),
+        false => format!(", including load(s) from filter {}", from.join("; ")),
+    };
+    load_answer(format!("{did}; on these elements now: {on} (downwards{from})"));
+    Ok(())
 }
 
 /// An act with no element target: levels and automatic rooms.
@@ -268,6 +366,8 @@ pub enum ToolAct {
     Distribute { opening: i64, n: usize, mode: ddc_model::DistMode, link: bool },
     /// Heating and cooling loads written to these rooms (all when `None`).
     RoomLoads { rooms: Option<Vec<i64>> },
+    /// Gravity loads set on or taken off the elements of a target.
+    Loads { target: Targets, change: LoadChange },
     /// A section or elevation under a new name (the browser's Rename on its row).
     RenameView { id: i64, name: String },
     /// Meshes become native elements as the conversion window does; a mesh whose best fit is
@@ -297,6 +397,8 @@ pub enum ToolStep {
     Georef(ddc_model::GeoEdit),
     LengthUnit(Option<String>),
     DisplayUnits(String),
+    /// Says that the density of a material row just made is the build-up catalogue's.
+    CatalogueDensity { name: String, si: f64 },
     MepFitting(crate::fitting_insert::Fit),
     EditCircuit { id: i64, spec: ddc_model::CircuitSpec },
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
@@ -370,6 +472,7 @@ pub enum ToolStep {
     RenameType { kind: ddc_model::TypeKind, id: i64, name: String },
     Distribute { opening: i64, n: usize, mode: ddc_model::DistMode, link: bool },
     RoomLoads { rooms: Option<Vec<i64>> },
+    Loads { rows: Vec<(String, i64)>, change: LoadChange, filters: LoadFilters },
     RenameView { id: i64, name: String },
     /// Each mesh with the fit it converts by.
     ConvertMeshes { items: Vec<(i64, ddc_geom::mesh_fit::Fit)>, keep: bool },
@@ -379,6 +482,87 @@ pub enum ToolStep {
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
+/// Grids, reference planes and annotations of a mirrored building: when every wall and column
+/// moves they move too; grids the mirrored part stands on and that stay are named.
+fn mirror_datums(
+    cx: &mut CompileCx<'_>,
+    copy: bool,
+    targets: &mut Vec<Target>,
+    rows: &mut Vec<(&'static str, i64)>,
+) -> Result<(), PlanError> {
+    let ids = |m: &Model, table: &str| -> Result<Vec<i64>, PlanError> {
+        let mut st = m.sql().prepare(&format!("SELECT id FROM {table} ORDER BY id"))?;
+        let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        Ok(v)
+    };
+    let moved = |t: &str, id: i64, targets: &[Target]| match t {
+        "wall" => targets.contains(&Target::Wall(id)),
+        _ => targets.contains(&Target::Column(id)),
+    };
+    let (walls, cols) = (ids(&cx.ed.model, "wall")?, ids(&cx.ed.model, "col")?);
+    let whole = !(walls.is_empty() && cols.is_empty())
+        && walls.iter().all(|&i| moved("wall", i, targets))
+        && cols.iter().all(|&i| moved("col", i, targets));
+    if whole && !copy {
+        let datums: [(&'static str, fn(i64) -> Target); 3] =
+            [("grid", Target::Grid), ("ref_plane", Target::RefPlane), ("anno", Target::Anno)];
+        for (table, make) in datums {
+            // notes of sections and sheets live in their own plane: only plan notes mirror
+            let found = match table {
+                "anno" => ids(&cx.ed.model, "anno WHERE view_kind='plan'")?,
+                _ => ids(&cx.ed.model, table)?,
+            };
+            for id in found {
+                cx.skips.retain(|s| !(s.id == id && s.cat == table));
+                if !targets.contains(&make(id)) {
+                    targets.push(make(id));
+                    rows.push((table, id));
+                    cx.declared.insert((table.to_string(), id));
+                }
+            }
+        }
+        return Ok(());
+    }
+    // the grids through a wall end or a column of the mirrored part
+    let mut points: Vec<(f64, f64)> = vec![];
+    for t in targets.iter() {
+        match *t {
+            Target::Wall(id) => {
+                let sql = "SELECT ax, ay, bx, by FROM wall WHERE id=?1";
+                let w: (f64, f64, f64, f64) =
+                    cx.ed.model.sql().query_row(sql, [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+                points.extend([(w.0, w.1), (w.2, w.3)]);
+            }
+            Target::Column(id) => {
+                let sql = "SELECT x, y FROM col WHERE id=?1";
+                points.push(cx.ed.model.sql().query_row(sql, [id], |r| Ok((r.get(0)?, r.get(1)?)))?);
+            }
+            _ => {}
+        }
+    }
+    for id in ids(&cx.ed.model, "grid")? {
+        if targets.contains(&Target::Grid(id)) {
+            continue;
+        }
+        let sql = "SELECT ax, ay, bx, by FROM grid WHERE id=?1";
+        let g: (f64, f64, f64, f64) =
+            cx.ed.model.sql().query_row(sql, [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+        let (dx, dy) = (g.2 - g.0, g.3 - g.1);
+        let len = dx.hypot(dy);
+        let on = len > 0.0 && points.iter().any(|p| ((p.0 - g.0) * dy - (p.1 - g.1) * dx).abs() / len < 0.01);
+        if on {
+            cx.skips.retain(|s| !(s.id == id && s.cat == "grid"));
+            let why = if copy {
+                "grid not copied with the mirrored copy: add the copy's grids"
+            } else {
+                "grid stayed: only part of the building was mirrored; name the grid to move it too"
+            };
+            cx.skips.push(Skip { cat: "grid".to_string(), id, why: why.to_string() });
+        }
+    }
+    Ok(())
+}
+
 pub fn target_of(k: &Key) -> Option<Target> {
     let id = k.id;
     Some(match k.cat {
@@ -736,7 +920,16 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
         }
         ModifyAct::GroupMembers { inst, add } => {
             let (adds, removes): (&[(&str, i64)], &[(&str, i64)]) = if *add { (rows, &[]) } else { (&[], rows) };
-            m.group_finish_edit(*inst, adds, removes)?;
+            let sync = m.group_finish_edit(*inst, adds, removes)?;
+            if !(sync.updated.is_empty() && sync.kept.is_empty()) {
+                let kept: Vec<String> = sync.kept.iter().map(|i| format!("group_inst:{i}")).collect();
+                let kept = if kept.is_empty() { String::new() } else { format!(" ({})", kept.join(", ")) };
+                load_answer(format!(
+                    "loads: {} other copies updated, {} kept their own{kept}",
+                    sync.updated.len(),
+                    sync.kept.len()
+                ));
+            }
             vec![]
         }
         ModifyAct::MakeFamily { name } => {
@@ -863,6 +1056,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             for &lv in levels {
                 if *dims {
                     made.extend(m.auto_dimension(lv)?.into_iter().map(|id| ("dim", id)));
+                    made.extend(m.dimension_loose_openings(lv)?.into_iter().map(|id| ("dim", id)));
                 }
                 if !cats.is_empty() {
                     made.extend(m.tag_all(lv, cats, *leader)?.into_iter().map(|id| ("dim", id)));
@@ -910,6 +1104,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::LengthUnit(u) => {
             m.set_project_length_unit(u.as_deref())?;
+            Ok(vec![])
+        }
+        ToolStep::CatalogueDensity { name, si } => {
+            m.set_material_density_from_catalogue(name, *si)?;
             Ok(vec![])
         }
         ToolStep::DisplayUnits(u) => {
@@ -1039,6 +1237,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::RoomLoads { rooms } => {
             crate::room_loads::write(m, rooms.as_deref())?;
+            Ok(vec![])
+        }
+        ToolStep::Loads { rows, change, filters } => {
+            loads_step(m, rows, change, filters)?;
             Ok(vec![])
         }
         ToolStep::Draft(d) => super::draft_cmds::run(m, d),
@@ -1371,6 +1573,9 @@ pub fn compile(
     if let (true, Some(k)) = (rows.is_empty(), left_out.first()) {
         return Err(PlanError(format!("{} cannot be changed by {}", k.text(), a.ui_command())));
     }
+    if let ModifyAct::Mirror { copy, .. } = a {
+        mirror_datums(cx, *copy, &mut targets, &mut rows)?;
+    }
     // a moved stair takes its railings, its shaft and the floor hole above along
     if matches!(a, ModifyAct::Move { by } if by.0.hypot(by.1) > 1e-12) {
         let stairs: Vec<i64> = targets.iter().filter_map(|t| if let Target::Stair(s) = t { Some(*s) } else { None }).collect();
@@ -1647,6 +1852,7 @@ pub fn compile_tool(
         ToolAct::Documents(step) => ToolStep::Documents(step.clone()),
         ToolAct::ViewDims(step) => ToolStep::ViewDims(step.clone()),
         ToolAct::Build(b) => {
+            cx.ed.model.set_load_filters(load_filters(cx.ed));
             let b = b.resolved(&cx.ed.model).map_err(PlanError)?;
             cx.declared.extend(b.edited());
             ToolStep::Build(b)
@@ -1760,6 +1966,12 @@ pub fn compile_tool(
                 return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
             }
             ToolStep::RoomLoads { rooms: rooms.clone() }
+        }
+        ToolAct::Loads { target, change } => {
+            let keys = resolve_change(cx, target)?;
+            let rows: Vec<(String, i64)> = keys.iter().map(|k| (k.table().to_string(), k.id)).collect();
+            cx.declared.extend(rows.iter().cloned());
+            ToolStep::Loads { rows, change: change.clone(), filters: load_filters(cx.ed) }
         }
         ToolAct::Stamp(e) => {
             // the same check the editor window runs; the step replays it on Apply

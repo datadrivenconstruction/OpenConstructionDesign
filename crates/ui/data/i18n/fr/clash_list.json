@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Appliquer la correction",
  "clash_list.err.tol": "Tolérance : saisissez une longueur (0 ou plus), par ex. 50 ou 2 po",
  "clash_list.sleeve_no_host": "Le fourreau a besoin d'un mur ou d'une dalle dans la paire",
- "clash_list.err.gap": "Écart : saisissez une longueur (0 ou plus), par ex. 50 ou 2 po"
+ "clash_list.err.gap": "Écart : saisissez une longueur (0 ou plus), par ex. 50 ou 2 po",
+ "clash_list.fix_all": "Tout corriger de la même façon",
+ "clash_list.fix_all_apply": "Corriger {n}",
+ "clash_list.fix_all_done": "{fixed} croisements corrigés sur {found} en une seule étape",
+ "clash_list.fix_all_hint": "La correction choisie pour chaque croisement du même réseau à travers le même type d'élément ; le nombre est affiché d'abord et une seule annulation rétablit tout",
+ "clash_list.fix_all_none": "Rien à corriger dans ce groupe",
+ "clash_list.fix_all_preview": "{fixable} croisements sur {found} peuvent être corrigés, {skipped} restent"
 }

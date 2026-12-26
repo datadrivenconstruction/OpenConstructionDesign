@@ -1400,7 +1400,7 @@ fn every_failure_reads_error_what_message() {
 
 #[test]
 fn every_command_help_is_its_own_text() {
-    let cmds = ["open", "info", "batch", "new", "run", "site", "tool", "ai", "ai-profile"];
+    let cmds = ["open", "info", "batch", "new", "run", "material", "site", "tool", "ai", "ai-profile"];
     let all = String::from_utf8_lossy(&ddc(&["--help"]).stdout).to_string();
     let mut seen: Vec<String> = vec![];
     for c in cmds {
@@ -1418,4 +1418,139 @@ fn every_command_help_is_its_own_text() {
         assert!(!seen.contains(&t), "{c} --help is the same text as another command");
         seen.push(t);
     }
+}
+
+#[test]
+fn material_pictures_are_set_and_listed_without_the_window() {
+    let d = tmp("material");
+    let (ddc_file, _) = fixture(&d);
+    let tone = d.join("tone.png");
+    // the model judges the header alone
+    std::fs::write(&tone, [&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A][..], &[1; 16]].concat()).unwrap();
+    let out = d.join("out.ddc");
+    let o = ddc(&["material", s(&ddc_file), "masonry", "--out", s(&out), "--texture", "builtin:brick", "--size", "0.6", "--tone", s(&tone), "--tone-size", "1500"]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let listed = String::from_utf8_lossy(&ddc(&["material", s(&out)]).stdout).to_string();
+    assert!(listed.contains("masonry: builtin:brick, size 0.6 m") && listed.contains("tone every 1500 m"), "{listed}");
+    let bad = d.join("bad.ddc");
+    let o = ddc(&["material", s(&ddc_file), "masonry", "--out", s(&bad), "--texture", "builtin:brick", "--tone-size", "5000"]);
+    assert_ne!(o.status.code(), Some(0));
+    assert!(!bad.exists(), "a refused change still wrote a file");
+    assert_ne!(ddc(&["material", s(&ddc_file), "--tone-size", "5"]).status.code(), Some(0), "no name");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// The binary's own path to every sheet file: a placed schedule must arrive with its rows, and a
+/// "components" key that names no level (projects made before keys did) lists all levels.
+#[cfg(feature = "ai")]
+#[test]
+fn sheet_files_of_the_binary_carry_the_rows_of_a_placed_schedule() {
+    use ddc_io::attach::{extract, Kind};
+    let d = tmp("sheet-tables");
+    let mut m = Model::open(":memory:").unwrap();
+    let ground = m.add_level("L0", 0.0).unwrap();
+    let upper = m.add_level("L1", 3.0).unwrap();
+    for (name, level) in [("LowUnit", ground), ("TallUnit", upper)] {
+        let def = format!(
+            "family {name}\ncategory furniture\nhost none\ntype \"P\"\n\
+             extrude Body rect(-200mm, -200mm, 200mm, 200mm) z(0mm, 400mm)\n"
+        );
+        let fam = m.load_family(&def).unwrap();
+        let ct = m.comp_types(fam).unwrap()[0].0;
+        m.add_component(&ddc_model::CompSpec::at(level, ct, 1.0, 1.0)).unwrap();
+    }
+    let sheet = m.add_sheet(&ddc_model::SheetDef::new("A-901", "Furniture")).unwrap();
+    let place = ddc_model::SchedulePlace { sheet, schedule: "components".into(), pos: (20.0, 250.0) };
+    m.add_schedule_place(&place).unwrap();
+    let project = d.join("p.ddc");
+    m.save_project_to(&project, &mut |_, _| Ok(())).unwrap();
+    let (pdf, svg, dwg) = (d.join("a.pdf"), d.join("a.svg"), d.join("a.dwg"));
+    let o = ddc(&["open", s(&project), "--export", "pdf", s(&pdf), "--export", "svg", s(&svg), "--export", "dwg", s(&dwg)]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+
+    let in_pdf = extract(Kind::Pdf, &std::fs::read(&pdf).unwrap()).unwrap().pages.join("\n");
+    let in_svg = std::fs::read_to_string(&svg).unwrap();
+    let doc = ddc_io::dwg::read_bytes(&std::fs::read(&dwg).unwrap()).unwrap();
+    let in_dwg: Vec<String> = doc
+        .blocks
+        .iter()
+        .flat_map(|b| &b.entities)
+        .chain(&doc.entities)
+        .filter_map(|e| match e {
+            ddc_io::dxf::Entity::Text(t) => Some(ddc_io::dxf::text::decode_unicode(&t.text)),
+            _ => None,
+        })
+        .collect();
+    let in_dwg = in_dwg.join("\n");
+    for (file, text) in [("pdf", &in_pdf), ("svg", &in_svg), ("dwg", &in_dwg)] {
+        for row in ["LowUnit", "TallUnit"] {
+            assert!(text.contains(row), "{file}: no row of {row} in {text}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(d);
+}
+
+/// A project saved before views and placements carried levels: a Components view with none,
+/// placed by its bare key, its elements above the first level.
+#[cfg(feature = "ai")]
+#[test]
+fn an_old_saved_components_view_prints_the_elements_of_an_upper_level() {
+    use ddc_io::attach::{extract, Kind};
+    let d = tmp("old-view");
+    let mut m = Model::open(":memory:").unwrap();
+    m.add_level("L0", 0.0).unwrap();
+    let upper = m.add_level("L1", 3.0).unwrap();
+    let def = "family TallUnit\ncategory furniture\nhost none\ntype \"P\"\n\
+               extrude Body rect(-200mm, -200mm, 200mm, 200mm) z(0mm, 400mm)\n";
+    let fam = m.load_family(def).unwrap();
+    let ct = m.comp_types(fam).unwrap()[0].0;
+    m.add_component(&ddc_model::CompSpec::at(upper, ct, 1.0, 1.0)).unwrap();
+    let views = r#"{"v":1,"schedules":[{"id":1,"name":"Furniture","cats":["components"],"columns":[{"col":"family"}]}]}"#;
+    m.set_schedule_defs(views).unwrap();
+    let sheet = m.add_sheet(&ddc_model::SheetDef::new("A-901", "Furniture")).unwrap();
+    let place = ddc_model::SchedulePlace { sheet, schedule: "sched:1".into(), pos: (20.0, 250.0) };
+    m.add_schedule_place(&place).unwrap();
+    let project = d.join("old.ddc");
+    m.save_project_to(&project, &mut |_, _| Ok(())).unwrap();
+    let pdf = d.join("old.pdf");
+    let o = ddc(&["open", s(&project), "--export", "pdf", s(&pdf)]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let text = extract(Kind::Pdf, &std::fs::read(&pdf).unwrap()).unwrap().pages.join("\n");
+    assert!(text.contains("TallUnit"), "no row of the upper level in {text}");
+    let _ = std::fs::remove_dir_all(d);
+}
+
+/// An old project's bare "walls": the binary writes the rows the app shows, whatever level the
+/// person opens there.
+#[cfg(feature = "ai")]
+#[test]
+fn the_app_and_the_binary_list_the_same_level_for_a_bare_key() {
+    let d = tmp("bare-level");
+    let mut m = Model::open(":memory:").unwrap();
+    let levels = [("L0", -3.0), ("L1", 0.0), ("L2", 3.0)].map(|(n, z)| m.add_level(n, z).unwrap());
+    // a basement, the ground floor and one above: the project opens on the ground floor
+    for (level, kind) in levels.into_iter().zip(["CellarKind", "GroundKind", "UpperKind"]) {
+        let wt = m.add_wall_type(kind, &[LayerSpec { material: "masonry".into(), thickness: 0.2 }]).unwrap();
+        let w = WallSpec { a: (0.0, 0.0), b: (5.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        m.add_wall(&w).unwrap();
+    }
+    let sheet = m.add_sheet(&ddc_model::SheetDef::new("A-601", "Walls")).unwrap();
+    let place = ddc_model::SchedulePlace { sheet, schedule: "walls".into(), pos: (20.0, 250.0) };
+    m.add_schedule_place(&place).unwrap();
+    let project = d.join("old.ddc");
+    m.save_project_to(&project, &mut |_, _| Ok(())).unwrap();
+    let svg = d.join("old.svg");
+    let o = ddc(&["open", s(&project), "--export", "svg", s(&svg)]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let written = std::fs::read_to_string(&svg).unwrap();
+
+    let copy = Model::open(s(&project)).unwrap();
+    let ed = ddc_app::editor::Editor::over(copy).unwrap();
+    let shown = ddc_app::sheet_view::schedule_table(&ed, "walls").unwrap();
+    let cells = shown.rows.concat().join(" ");
+    for (kind, here) in [("CellarKind", false), ("GroundKind", true), ("UpperKind", false)] {
+        assert_eq!(cells.contains(kind), here, "app: {cells}");
+        assert_eq!(written.contains(kind), here, "ddc: {kind}");
+    }
+    let _ = std::fs::remove_dir_all(d);
 }

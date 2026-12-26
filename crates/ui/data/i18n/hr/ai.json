@@ -16,6 +16,12 @@
  "ai.fix.clash": "Riješi sudar",
  "ai.fix.delete": "Ukloni višak elemenata",
  "ai.fix.edit": "Ispravi vrijednosti",
+ "ai.pictures.allow": "Dopusti slike",
+ "ai.pictures.blind": "Korišteni model ne čita slike: radi bez gledanja rezultata.",
+ "ai.pictures.body": "{to} će dobivati slike onoga što je vidljivo u vašem modelu, uključujući podloge, kako bi provjerio i ispravio svoj rad.",
+ "ai.pictures.kept": "Odgovor se čuva za ovu adresu ili agenta u svim projektima. Možete ga promijeniti u postavkama AI pomoćnika.",
+ "ai.pictures.off": "Slika nije poslana: slike nisu dopuštene za ovu adresu ili agenta. To možete promijeniti u postavkama AI pomoćnika.",
+ "ai.pictures.title": "Slati slike modela?",
  "ai.settings.preset.gateway": "Pristupnik modela",
  "ai.settings.preset.gateway_sub": "Jedan ključ za mnogo modela preko zajedničkog sučelja za razgovor. Adresa je ispunjena; prikažite modele i odaberite jedan, njegove cijene dolaze s njim.",
  "ai.unit.count": "kom",
@@ -48,7 +54,7 @@
  "ai.consent.project": "Za ovaj projekt i adresu",
  "ai.consent.snapshots": "Snimke trenutnog tlocrta ili 3D pogleda",
  "ai.consent.snapshots_hint": "Snimka prikazuje sve vidljivo, uključujući podloge.",
- "ai.consent.snapshots_renders": "Bez kvačice ne šalju se snimke zaslona ni automatske slike. Slike tlocrta, 3D prikaza i listova koje UI sam zatraži ipak se šalju.",
+ "ai.consent.snapshots_renders": "S kvačicom se šalju snimke zaslona, automatske slike te slike tlocrta, 3D prikaza i listova koje UI zatraži. Bez nje, ili uz spremljeno „ne“ za ovu adresu, šalju se samo zatražene slike tlocrta, 3D prikaza i listova. U oba slučaja slike i stranice datoteka koje priložite šalju se kad ih UI čita.",
  "ai.consent.stays": "Što ostaje",
  "ai.consent.stays_list": "Cijela datoteka projekta, mreže, putanje, podaci izvan zahtjeva.",
  "ai.consent.title": "Poslati podatke na ovu adresu?",
@@ -372,5 +378,7 @@
  "ai.simple.local_none": "Nije pronađen poslužitelj na portovima 11434 ili 1234. Pokrenite Ollama ili LM Studio, zatim ponovno pretražite.",
  "ai.simple.local_no_models": "{server} je pokrenut, ali nema modela. Preuzmite jedan u {server}, zatim ponovno pretražite.",
  "ai.tool.plan_rooms": "Izrada tlocrta",
- "ai.tool.place_underlay": "Sken ispod tlocrta"
+ "ai.tool.place_underlay": "Sken ispod tlocrta",
+ "ai.settings.preset.vendor_sub": "Adresa je upisana. Zalijepite svoj ključ; popis modela dolazi od pružatelja.",
+ "ai.tool.underlay_on_sheets": "Podloge na listovima"
 }

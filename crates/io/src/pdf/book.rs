@@ -47,6 +47,8 @@ pub struct PdfBook<W: Write> {
     places: Vec<Place>,
     /// Links of the next page: rectangle [x, y, w, h], mm, and the index of the place.
     links: Vec<([f64; 4], usize)>,
+    /// What the viewer calls each page instead of its number; empty: the number.
+    names: Vec<String>,
     w: W,
     pos: usize,
     /// Object offset by number − 1; 0 — the number is reserved, the object will be written later.
@@ -107,6 +109,7 @@ impl<W: Write> PdfBook<W> {
             credit: None,
             places: vec![],
             links: vec![],
+            names: vec![],
         })
     }
 
@@ -118,6 +121,11 @@ impl<W: Write> PdfBook<W> {
     /// Bookmarks of the document, in reading order; links name a place by its index here.
     pub fn set_places(&mut self, places: Vec<Place>) {
         self.places = places;
+    }
+
+    /// Names of the pages, in order; a viewer shows them in place of the numbers.
+    pub fn set_page_names(&mut self, names: Vec<String>) {
+        self.names = names;
     }
 
     /// The page added next leads from the rectangle [x, y, w, h], mm, to a place.
@@ -265,6 +273,8 @@ impl<W: Write> PdfBook<W> {
 
     /// A page goes to the file whole; a sheet data error leaves no trace in the file.
     pub fn add_page(&mut self, sh: &Sheet) -> Result<(), PdfError> {
+        // a page that fails takes its links with it
+        let links = std::mem::take(&mut self.links);
         validate(std::slice::from_ref(sh))?;
         self.add_chars(sh);
         self.add_glyphs(sh);
@@ -306,7 +316,6 @@ impl<W: Write> PdfBook<W> {
         let page_id = self.offs.len() + 1;
         begin(&mut buf, &mut self.offs);
         buf.extend_from_slice(b"<< /Type /Page /Parent 2 0 R ");
-        let links = std::mem::take(&mut self.links);
         if !links.is_empty() {
             buf.extend_from_slice(b"/Annots [");
             for ([x, y, w, h], to) in links {
@@ -374,7 +383,7 @@ impl<W: Write> PdfBook<W> {
             .filter(|o| !o.1)
             .map(|o| format!("{} 0 R ", o.2))
             .collect();
-        let marks = self.write_places()?;
+        let marks = self.write_places()? + &self.page_labels();
         let cat = format!(
             "<< /Type /Catalog /Pages {PAGES} 0 R {marks}/OCProperties << /OCGs [{refs}] \
              /D << /Order [{refs}] /OFF [{off}] >> >> >>"
@@ -418,7 +427,8 @@ impl<W: Write> PdfBook<W> {
     /// The bookmark tree; returns what the catalog says about it and the places by name.
     fn write_places(&mut self) -> Result<String, PdfError> {
         let pages = self.pages.len();
-        let list: Vec<Place> = self.places.iter().filter(|p| p.page < pages).cloned().collect();
+        // links are already written with the index a place was given: a place without a page is left out, the others keep theirs
+        let (names, list): (Vec<usize>, Vec<Place>) = self.places.iter().cloned().enumerate().filter(|p| p.1.page < pages).unzip();
         if list.is_empty() {
             return Ok(String::new());
         }
@@ -441,7 +451,7 @@ impl<W: Write> PdfBook<W> {
             let mut b = b"<< /Title ".to_vec();
             write_utf16_hex(&mut b, &p.title);
             let kids = under(Some(k));
-            let mut rest = format!(" /Parent {} 0 R /Dest /p{k} {}", parent[k].map_or(root, id), ends(&kids, kids.len()));
+            let mut rest = format!(" /Parent {} 0 R /Dest /p{} {}", parent[k].map_or(root, id), names[k], ends(&kids, kids.len()));
             if at > 0 {
                 rest += &format!("/Prev {} 0 R ", id(beside[at - 1]));
             }
@@ -451,12 +461,37 @@ impl<W: Write> PdfBook<W> {
             b.extend_from_slice(rest.as_bytes());
             b.extend_from_slice(b">>");
             objects.push((id(k), b));
-            dests += &format!("/p{k} [{} 0 R /XYZ null {:.2} null] ", self.pages[p.page], p.y * PT_PER_MM);
+            dests += &format!("/p{} [{} 0 R /XYZ null {:.2} null] ", names[k], self.pages[p.page], p.y * PT_PER_MM);
         }
         for (id, b) in objects {
             self.object(id, &b)?;
         }
         Ok(format!("/Outlines {root} 0 R /PageMode /UseOutlines /Dests << {dests}>> "))
+    }
+
+    /// The catalog entry that names the pages; empty when none has a name.
+    fn page_labels(&self) -> String {
+        if self.names.iter().all(|n| n.is_empty()) {
+            return String::new();
+        }
+        let mut out = b"/PageLabels << /Nums [".to_vec();
+        for k in 0..self.pages.len() {
+            out.extend_from_slice(format!("{k} << ").as_bytes());
+            match self.names.get(k).filter(|n| !n.is_empty()) {
+                Some(n) => {
+                    out.extend_from_slice(b"/P ");
+                    // a plain name as plain text: not every reader decodes the other form here
+                    match n.chars().all(|c| c.is_ascii_graphic() && !"()\\".contains(c)) {
+                        true => out.extend_from_slice(format!("({n})").as_bytes()),
+                        false => write_utf16_hex(&mut out, n),
+                    }
+                }
+                None => out.extend_from_slice(format!("/S /D /St {}", k + 1).as_bytes()),
+            }
+            out.extend_from_slice(b" >> ");
+        }
+        out.extend_from_slice(b"] >> ");
+        String::from_utf8_lossy(&out).into_owned()
     }
 
     fn write_fonts(&mut self) -> Result<(), PdfError> {

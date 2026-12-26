@@ -3,6 +3,7 @@
 //! The type catalog view of the type library: every type table (walls, slabs, members,
 //! families) in one list with thumbnail, search, use count, rename, duplicate and
 //! "Replace type" (all instances of one type take another, one undo step).
+use crate::off_why::Why as _;
 use crate::editor::Editor;
 use crate::ui_kit as kit;
 use ddc_model::{Model, TypeEntry, TypeKind, TypeRef};
@@ -177,7 +178,7 @@ fn row(
             st.edit = Some(Edit::Duplicate(t.id, copy));
         }
         let can = t.uses > 0 && all.iter().filter(|o| same_group(o, t)).count() > 1;
-        let b = small_btn(ui, th, tr("type_cat.replace"), false, can);
+        let b = small_btn(ui, th, tr("type_cat.replace"), false, can).why_off(if t.uses == 0 { "empty" } else { "no_other" });
         if b.clicked() {
             st.edit = Some(Edit::Replace(t.id, None));
         }
@@ -189,7 +190,7 @@ fn row(
             ui.horizontal(|ui| {
                 ui.text_edit_singleline(buf);
                 let ok = !buf.trim().is_empty() && buf.trim() != t.name;
-                if small_btn(ui, th, tr("type_cat.apply"), true, ok).clicked() {
+                if small_btn(ui, th, tr("type_cat.apply"), true, ok).why_off(if buf.trim().is_empty() { "name" } else { "unchanged" }).clicked() {
                     ask = Some(Ask::Rename(kind, *id, buf.clone()));
                     done = true;
                 }
@@ -202,7 +203,7 @@ fn row(
             ui.horizontal(|ui| {
                 ui.text_edit_singleline(buf);
                 let ok = !buf.trim().is_empty();
-                if small_btn(ui, th, tr("type_cat.apply"), true, ok).clicked() {
+                if small_btn(ui, th, tr("type_cat.apply"), true, ok).why_off("name").clicked() {
                     ask = Some(Ask::Duplicate(kind, *id, buf.clone()));
                     done = true;
                 }
@@ -223,7 +224,7 @@ fn row(
                 widgets::dropdown(ui, th, ("type_cat.to", t.id), &mut sel, &items, None);
                 *to = sel.checked_sub(1).map(|k| opts[k].id);
                 let ok = to.is_some();
-                if small_btn(ui, th, tr("type_cat.replace"), true, ok).clicked() {
+                if small_btn(ui, th, tr("type_cat.replace"), true, ok).why_off("pick").clicked() {
                     if let Some(b) = *to {
                         ask = Some(Ask::Replace(kind, *id, b));
                         done = true;
@@ -269,7 +270,7 @@ pub fn apply(ed: &mut Editor, ru: bool, ask: &Ask) -> Result<String, String> {
 }
 
 fn small_btn(ui: &mut egui::Ui, th: &Theme, label: &str, primary: bool, enabled: bool) -> egui::Response {
-    ui.add_enabled_ui(enabled, |ui| {
+    crate::off_why::greyed(ui, enabled, |ui| {
         let b = if primary { widgets::Button::primary(label) } else { widgets::Button::quiet(label) };
         b.small().show(ui, th)
     })

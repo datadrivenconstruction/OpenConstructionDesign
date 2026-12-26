@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "কথায় বদলান: {only}",
+ "ai.sel_edit.hint": "যেমন: করিডোরের দিকে খুলবে",
+ "ai.sel_edit.send": "বদলান",
+ "ai.sel_edit.cancel": "বাতিল",
+ "ai.sel_edit.no_key": "আগে একটি AI মডেল যুক্ত করুন",
+ "ai.sel_edit.connect": "যুক্ত করুন",
+ "ai.sel_edit.busy": "সহকারী এখনও কাজ করছে",
+ "ai.sel_edit.only": "শুধু: {only}",
+ "ai.sel_edit.only_tip": "সহকারী শুধু এই উপাদানগুলোই বদলায়। সীমা তুলতে ক্লিক করুন।",
+ "ai.sel_edit.refused": "বদলানো হয়নি: এই সম্পাদনা {only}-এ সীমিত।"
+}

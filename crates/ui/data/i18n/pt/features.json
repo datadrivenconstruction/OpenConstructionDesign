@@ -79,5 +79,9 @@
  "features.joint.revolute": "Rotativa",
  "features.joint.slider": "Deslizante",
  "features.joint.cylindrical": "Cilíndrica",
- "features.joint.ball": "Esférica"
+ "features.joint.ball": "Esférica",
+ "features.arg.n": "Número da aresta (0 = a mais longa)",
+ "features.arg.r0": "Raio no início",
+ "features.arg.r1": "Raio no fim",
+ "features.kind.fillet_var": "Concordância variável"
 }

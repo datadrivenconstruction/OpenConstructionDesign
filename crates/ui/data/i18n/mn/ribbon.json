@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Хувилбарууд"
+ "ribbon.split_tip": "Хувилбарууд",
+ "ribbon.pin": "Түргэн хандалтын самбарт нэмэх",
+ "ribbon.pin_full": "Түргэн хандалтын самбар дүүрсэн ({max} команд). Эхлээд нэгийг хасна уу.",
+ "ribbon.types.door": "Хаалганы төрлүүд",
+ "ribbon.types.none": "Энэ төсөлд төрөл алга байна",
+ "ribbon.types.wall": "Ханын төрлүүд",
+ "ribbon.types.window": "Цонхны төрлүүд",
+ "ribbon.unpin": "Түргэн хандалтын самбараас хасах"
 }

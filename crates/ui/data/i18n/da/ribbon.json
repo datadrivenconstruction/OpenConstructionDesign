@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Varianter"
+ "ribbon.split_tip": "Varianter",
+ "ribbon.pin": "Føj til værktøjslinjen Hurtig adgang",
+ "ribbon.pin_full": "Værktøjslinjen Hurtig adgang er fuld ({max} kommandoer). Fjern en først.",
+ "ribbon.types.door": "Dørtyper",
+ "ribbon.types.none": "Ingen typer i dette projekt endnu",
+ "ribbon.types.wall": "Vægtyper",
+ "ribbon.types.window": "Vinduestyper",
+ "ribbon.unpin": "Fjern fra værktøjslinjen Hurtig adgang"
 }

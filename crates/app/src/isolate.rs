@@ -395,28 +395,13 @@ impl Vis {
             None => other(e).unwrap_or(!iso),
         };
         // meshes are shared: pointers with ready bounds are selected, vertices are not copied
-        let (meshes, boxes): (Vec<_>, Vec<_>) = sc
-            .meshes
-            .iter()
-            .cloned()
-            .zip(sc.boxes().iter().copied())
-            .filter(|(m, _)| keep(m.element))
+        let (meshes, boxes): (Vec<_>, Vec<_>) = ddc_view::visible::meshes(&sc, keep)
+            .map(|(_, m, b)| (m.clone(), b))
             .unzip();
         let inst = sc
             .instanced
-            .into_iter()
-            .map(|g| {
-                let v: Vec<ddc_render::Inst> =
-                    g.inst.iter().filter(|i| keep(i.element)).copied().collect();
-                if v.len() == g.inst.len() {
-                    return g; // the same list: chunks and the index recognize it
-                }
-                ddc_render::Instanced {
-                    inst: std::sync::Arc::new(v),
-                    ..g
-                }
-            })
-            .filter(|g| !g.inst.is_empty())
+            .iter()
+            .filter_map(|g| ddc_view::visible::group(g, keep))
             .collect();
         ddc_render::Scene::from_parts(meshes, boxes).with_instanced(inst)
     }

@@ -107,5 +107,10 @@
  "api.cmd.render_sheet": "Offscreen-Bild eines Zeichnungsblatts",
  "api.cmd.check_layout": "Türfreiraum, Erreichbarkeit und Raumbreite",
  "api.cmd.plan_rooms": "Grundrisse aus einer Raumliste, mit Kennzahlen",
- "api.cmd.layout_services": "Haustechnik des ganzen Gebäudes planen"
+ "api.cmd.layout_services": "Haustechnik des ganzen Gebäudes planen",
+ "api.cmd.list_loads": "Lasten der Bauteile auflisten",
+ "api.cmd.site_context": "Standortkontext: Nachbarn und Kartendaten, Abstände dazu, Sonnen- und Schattenstunden",
+ "api.cmd.convert_coordinates": "Position zwischen Koordinatensystemen umrechnen, mit Landesnetzen und Höhen",
+  "api.cmd.list_clashes": "Kollisionstests und Gruppen auflisten",
+  "api.cmd.review_clashes": "Status, Zuständige und Kommentar setzen"
 }

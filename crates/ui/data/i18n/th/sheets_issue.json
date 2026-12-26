@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "แถวที่ไม่แสดง: {n}",
  "sheets.paper.warn_hidden": "“{title}”: แถวที่ไม่แสดง: {n}",
  "sheets.paper.warn_clipped": "“{title}”: ข้อความถูกตัดในแถว: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": กรอบแบบตัดภาพที่ 1:{scale} บน {paper} พอดีกรอบเมื่อใช้: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": กรอบแบบตัดภาพที่ 1:{scale} บน {paper} ไม่มีมาตราส่วนหรือกระดาษในรายการที่ใส่ได้",
+ "sheets.paper.warn_off_stamp": "\"{title}\": กรอบชื่อแบบบังภาพที่ 1:{scale} บน {paper} พอดีกรอบเมื่อใช้: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": กรอบชื่อแบบบังภาพที่ 1:{scale} บน {paper} ไม่มีมาตราส่วนหรือกระดาษในรายการที่ใส่ได้",
  "sheets.paper.warn_heavy": "“{title}”: โมเดลใหญ่เกินไปสำหรับหนึ่งมุมมอง วัตถุที่ไม่ได้วาดหรือไม่บังสิ่งที่อยู่ด้านหลัง: {n}",
  "sheets.paper.warn_revisions": "การแก้ไขเก่าที่ไม่แสดง: {n}",
  "sheets.print.hint": "ฟิลด์: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · หยุดแล้ว",
  "sheets.print.failed": "ไม่สำเร็จ: {n}",
  "sheets.print.warnings": "ไม่พอดี: {n}",
+ "sheets.print.unfilled": "เว้นว่างไว้: {n}",
  "sheets.print.overwrite": "ไฟล์ที่จะถูกแทนที่: {n}",
  "sheets.print.replace": "แทนที่",
  "sheets.print.saved_as": "ไฟล์กำลังถูกใช้งาน บันทึกเป็น {path}",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "วิศวกรหลัก",
  "sheets.std.gost.doc_no": "เลขที่เอกสาร",
  "sheets.std.iso.document_type": "ประเภทเอกสาร",
+ "sheets.std.iso.project": "โครงการ",
+ "sheets.std.iso.checker": "ตรวจโดย",
+ "sheets.std.iso.format": "กระดาษ",
  "sheets.cloud.hint": "เมฆการแก้ไข: คลิกจุดรอบการเปลี่ยนแปลงบนมุมมอง Enter เพื่อวาง Esc เพื่อยกเลิก",
  "sheets.cloud.few": "เมฆต้องมีอย่างน้อย 3 จุด",
- "sheets.cloud.no_view": "เริ่มเมฆบนมุมมองที่วางไว้บนแผ่นงาน"
+ "sheets.cloud.no_view": "เริ่มเมฆบนมุมมองที่วางไว้บนแผ่นงาน",
+ "sheets.redline.few": "มาร์กอัปนี้ต้องการจุดเพิ่ม",
+ "sheets.redline.hint": "มาร์กอัป: คลิกจุดบนแผ่นแบบ กด Enter หรือดับเบิลคลิกเพื่อวาง กด Esc เพื่อยกเลิก",
+ "sheets.redline.need_text": "พิมพ์ข้อความมาร์กอัปในหน้าต่างปัญหาก่อน"
 }

@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "Berhenti pada {what}, tidak disertakan: {left}.",
+ "ai.stopped.person": "Dihentikan oleh Anda, tidak disertakan: {left}.",
+ "ai.stopped.calls": "panggilan ini tidak dijalankan: {calls}",
+ "ai.stopped.rest": "sisa permintaan, belum selesai",
+ "ai.cost.chat_total": "seluruh obrolan: {n} token",
+ "ai.cost.price_date": "harga per {date}",
+ "ai.cost.estimated": "Server tidak melaporkan pemakaian: token dihitung dari ukuran teks dan tidak ada harga yang ditampilkan.",
+ "ai.cost.no_price": "tanpa harga",
+ "ai.cost.price_old": "Harga ini berumur lebih dari 90 hari; periksa pada penyedia.",
+ "ai.settings.price_date": "Harga per",
+ "ai.settings.price_date_bad": "Tulis tanggal dalam format TTTT-BB-HH.",
+ "ai.settings.limits_unknown": "Sebelum setiap permintaan, ukurannya diperkirakan dari teks yang akan dikirim, dan jawabannya dijaga dalam sisa yang ada. Tidak diketahui sebelumnya: cara penyedia menghitung token, diskon cache, dan biaya lain, sehingga batas dapat sedikit terlampaui; permintaan pertama tetap dikirim meskipun teksnya saja sudah melebihi batas token. Tanpa harga, batas biaya tidak menghentikan apa pun; model kedua tanpa harga dihitung untuk batas dengan harga model utama."
+}

@@ -79,5 +79,9 @@
  "features.joint.revolute": "Döner",
  "features.joint.slider": "Kaydırıcı",
  "features.joint.cylindrical": "Silindirik",
- "features.joint.ball": "Küresel"
+ "features.joint.ball": "Küresel",
+ "features.arg.n": "Kenar numarası (0 = en uzun)",
+ "features.arg.r0": "Başlangıçtaki yarıçap",
+ "features.arg.r1": "Sondaki yarıçap",
+ "features.kind.fillet_var": "Değişken yuvarlatma"
 }

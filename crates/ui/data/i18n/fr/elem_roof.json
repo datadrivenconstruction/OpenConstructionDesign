@@ -28,5 +28,6 @@
  "elem.roof.rise": "Montée",
  "elem.roof.edit_footprint": "Modifier le contour",
  "elem.roof.edit_footprint_tip": "Modifier le contour de ce toit : chaque bord garde sa pente et son débord. Terminé l'applique en une seule annulation.",
- "elem.roof.edit_footprint_off": "Un toit par extrusion n'a pas de contour : modifiez son profil"
+ "elem.roof.edit_footprint_off": "Un toit par extrusion n'a pas de contour : modifiez son profil",
+ "elem.roof.overhang": "Débord, arête {n}"
 }

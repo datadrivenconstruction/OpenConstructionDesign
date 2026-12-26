@@ -6,12 +6,15 @@
 //! `add_slab`, `add_column`). Field names are the ones the XLSX adapter emits, so an envelope
 //! and the legacy import give the same rows. Plan points take z = 0 or the level elevation.
 
-use ddc_ops::{Cat, Dim, Field, NewEl, Place};
+use ddc_ops::{Cat, Dim, Field, NewEl, Place, Ref};
 use rusqlite::Connection;
 
 use super::set::{flag_of, len, opt_len, positive_len};
 use super::{along_host, at_point, bad_value, el_name, level_row, resolve_as, unsupported, Fail, Run, EPS};
-use crate::{ColumnSpec, DoorWindowTypeSpec, Model, OpeningSpec, RoofKind, RoofSpec, RoomSpec, SlabSpec, Swing};
+use crate::{
+    ColumnSpec, CompHost, CompSpec, DoorWindowTypeSpec, LayerSpec, MepDomain, MepSection, MepShape, Model, OpeningSpec, RoofKind,
+    RoofSpec, RoomSpec, RunSpec, SlabSpec, Swing,
+};
 
 /// Room height until a later `set` gives one: the wire room has no height row.
 pub(super) const ROOM_HEIGHT: f64 = 3.0;
@@ -30,6 +33,18 @@ pub(super) fn create(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Res
         NewEl::Slab { .. } => slab(m, run, slot, el),
         NewEl::Column { .. } => column(m, run, slot, el),
         NewEl::Roof { .. } => roof(m, run, slot, el),
+        NewEl::Component { .. } => {
+            let spec = comp_spec(m, run, el, None)?;
+            let id = m.add_component(&spec)?;
+            run.made(slot, Cat::Component, id);
+            Ok(())
+        }
+        NewEl::MepRun { .. } => {
+            let spec = run_spec(m, run, el, None)?;
+            let id = m.add_mep_run(&spec)?;
+            run.made(slot, Cat::MepRun, id);
+            Ok(())
+        }
         other => Err(unsupported(format!("creating `{}` is not lowered yet", el_name(other)))),
     }
 }
@@ -186,7 +201,7 @@ fn slab(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail>
     };
     let slab_type = match ty {
         Some(t) => resolve_as(m, run, t, Cat::SlabType).map_err(|e| e.at("/el/type"))?,
-        None => first_row(&m.db, "slab_type", "slab type")?,
+        None => default_slab_type(m)?,
     };
     let id = m.add_slab(&SlabSpec { level: lv, slab_type, offset: offset.to_m(), outer, holes })?;
     run.made(slot, Cat::Slab, id);
@@ -196,6 +211,130 @@ fn slab(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail>
 /// A roof over a plan outline, every edge sloped by `slope` (degrees on the wire as an angle);
 /// `gables` lists the edge indices left as gable ends.
 fn roof(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail> {
+    let spec = roof_spec(m, run, el)?;
+    let id = m.add_roof(&spec)?;
+    run.made(slot, Cat::Roof, id);
+    Ok(())
+}
+
+/// Gives a roof, family instance or run the definition a create would take, keeping its id and
+/// with it everything that names it (`set` field `definition`).
+pub(super) fn redefine(m: &mut Model, run: &mut Run, cat: Cat, id: i64, v: &serde_json::Value) -> Result<(), Fail> {
+    let el: NewEl = serde_json::from_value(v.clone()).map_err(|e| bad_value(format!("definition: {e}")))?;
+    match (cat, &el) {
+        (Cat::Roof, NewEl::Roof { .. }) => {
+            let spec = roof_spec(m, run, &el)?;
+            m.update_roof(id, &spec)?;
+        }
+        (Cat::Component, NewEl::Component { .. }) => {
+            let old = m.component(id)?;
+            let spec = comp_spec(m, run, &el, Some(old))?;
+            m.update_component(id, &spec)?;
+        }
+        (Cat::MepRun, NewEl::MepRun { .. }) => {
+            let old = m.mep_run(id)?;
+            let spec = run_spec(m, run, &el, Some(old))?;
+            m.update_mep_run(id, &spec)?;
+        }
+        _ => return Err(unsupported(format!("{} cannot take a `{}` definition", Ref::id(cat, id).label(), el_name(&el)))),
+    }
+    run.receipt.changed.push(Ref::id(cat, id));
+    Ok(())
+}
+
+/// The id a name or id reference picks among `rows`; the refusal lists what there is.
+fn named(rows: &[(i64, String)], r: &Ref, what: &str) -> Result<i64, Fail> {
+    let found = match r {
+        Ref::Id { id, .. } => Some(*id),
+        Ref::Name { name, .. } => rows.iter().find(|x| x.1.eq_ignore_ascii_case(name)).map(|x| x.0),
+        _ => None,
+    };
+    found.ok_or_else(|| {
+        let have: Vec<&str> = rows.iter().map(|x| x.1.as_str()).take(20).collect();
+        bad_value(format!("no such {what}: {}; there are: {}", r.label(), have.join(", ")))
+    })
+}
+
+fn comp_spec(m: &mut Model, run: &mut Run, el: &NewEl, old: Option<CompSpec>) -> Result<CompSpec, Fail> {
+    let NewEl::Component { level, at, family, host, rotation, ty, fields } = el else {
+        return Err(unsupported(format!("`{}` is not a family instance", el_name(el))));
+    };
+    if !fields.is_empty() {
+        return Err(unsupported("family instance fields are not lowered on create yet").at("/el/fields"));
+    }
+    let lv = resolve_as(m, run, level, Cat::Level).map_err(|e| e.at("/el/level"))?;
+    let (_, elev) = level_row(m, lv)?;
+    // a built-in family is loaded by the first instance that names it
+    if let Ref::Name { name, .. } = family {
+        if crate::library_source(name).is_some() {
+            m.load_library_family(name)?;
+        }
+    }
+    let fam = named(&m.families()?, family, "loaded family").map_err(|e| e.at("/el/family"))?;
+    let types = m.comp_types(fam)?;
+    let ctype = match ty {
+        Some(t) => named(&types, t, "family type").map_err(|e| e.at("/el/type"))?,
+        None => types.first().map(|t| t.0).ok_or_else(|| bad_value("the family has no type"))?,
+    };
+    let p = at_point(at).map_err(|e| e.at("/el/at"))?;
+    let (mut pos, mut turn, mut on) = ((p[0], p[1], p[2] - elev), rotation.to_rad(), CompHost::None);
+    if let Some(h) = host {
+        let wall = resolve_as(m, run, h, Cat::Wall).map_err(|e| e.at("/el/host"))?;
+        let (ax, ay, bx, by, bulge): (f64, f64, f64, f64, f64) = m.db.query_row(
+            "SELECT ax, ay, bx, by, bulge FROM wall WHERE id=?1",
+            [wall],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+        )?;
+        if bulge != 0.0 {
+            return Err(unsupported("a family on a curved wall is not lowered yet").at("/el/host"));
+        }
+        let len = (bx - ax).hypot(by - ay);
+        let (ux, uy) = ((bx - ax) / len, (by - ay) / len);
+        let (dx, dy) = (p[0] - ax, p[1] - ay);
+        pos = (dx * ux + dy * uy, dy * ux - dx * uy, pos.2);
+        turn -= uy.atan2(ux);
+        on = CompHost::Wall(wall);
+    }
+    let mut s = old.unwrap_or_else(|| CompSpec::at(lv, ctype, pos.0, pos.1));
+    (s.level, s.ctype, s.at, s.rotation, s.host) = (lv, ctype, pos, turn, on);
+    Ok(s)
+}
+
+fn run_spec(m: &mut Model, run: &mut Run, el: &NewEl, old: Option<RunSpec>) -> Result<RunSpec, Fail> {
+    let NewEl::MepRun { level, system, path, size, ty, fields } = el else {
+        return Err(unsupported(format!("`{}` is not a run", el_name(el))));
+    };
+    if ty.is_some() || !fields.is_empty() {
+        return Err(unsupported("run types and fields are not lowered on create yet").at("/el/fields"));
+    }
+    let lv = resolve_as(m, run, level, Cat::Level).map_err(|e| e.at("/el/level"))?;
+    let systems = m.mep_systems()?;
+    let Some(sys) = systems.iter().find(|s| s.name.eq_ignore_ascii_case(system)) else {
+        let have: Vec<&str> = systems.iter().map(|s| s.name.as_str()).take(20).collect();
+        return Err(bad_value(format!("no system {system}; there are: {}", have.join(", "))).at("/el/system"));
+    };
+    let mut points = Vec::with_capacity(path.len());
+    for p in path {
+        let p = at_point(p).map_err(|e| e.at("/el/path"))?;
+        points.push((p[0], p[1], p[2]));
+    }
+    let domain = sys.kind.domains()[0];
+    let shape = MepShape::Round { d: size.to_m() };
+    let mut section = MepSection::new(domain, shape);
+    if domain == MepDomain::Duct {
+        section.wall = 0.0008;
+    }
+    let Some(mut s) = old else {
+        return Ok(RunSpec::new(sys.id, lv, section, points));
+    };
+    if s.section.shape != section.shape || s.section.domain != domain {
+        (s.section, s.material, s.dn) = (section, None, None);
+    }
+    (s.system, s.level, s.points) = (sys.id, lv, points);
+    Ok(s)
+}
+
+fn roof_spec(m: &mut Model, run: &mut Run, el: &NewEl) -> Result<RoofSpec, Fail> {
     let NewEl::Roof { level, boundary, slope, ty, fields } = el else {
         return Err(unsupported(format!("`{}` is not a roof", el_name(el))));
     };
@@ -224,19 +363,23 @@ fn roof(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail>
     }
     let slab_type = match ty {
         Some(t) => resolve_as(m, run, t, Cat::SlabType).map_err(|e| e.at("/el/type"))?,
-        None => first_row(&m.db, "slab_type", "slab type")?,
+        None => default_slab_type(m)?,
     };
-    let spec = RoofSpec {
-        level: lv,
-        slab_type,
-        offset: f.len_or("offset", 0.0)?,
-        overhang: f.len_or("overhang", 0.0)?,
-        fascia: f.len_or("fascia", 0.0)?,
-        kind: RoofKind::Footprint { ring, slopes, mansard: None },
+    let (overhang, fascia) = (f.len_or("overhang", 0.0)?, f.len_or("fascia", 0.0)?);
+    // A footprint roof needs a sloped edge; a flat one is a level slope arrow, which has no eaves.
+    let kind = if deg == 0.0 {
+        if f.get("gables").is_some() {
+            return Err(bad_value("a flat roof has no gable ends: leave `gables` out").at("/el/slope"));
+        }
+        if overhang != 0.0 || fascia != 0.0 {
+            return Err(bad_value("a flat roof takes no `overhang` or `fascia`: draw the outline to its outer edge")
+                .at("/el/slope"));
+        }
+        RoofKind::Arrow { tail: ring[0], head: ring[1], rise: 0.0, ring }
+    } else {
+        RoofKind::Footprint { ring, slopes, mansard: None }
     };
-    let id = m.add_roof(&spec)?;
-    run.made(slot, Cat::Roof, id);
-    Ok(())
+    Ok(RoofSpec { level: lv, slab_type, offset: f.len_or("offset", 0.0)?, overhang, fascia, kind })
 }
 
 fn column(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fail> {
@@ -291,6 +434,15 @@ fn column(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fai
     let id = m.add_column(&spec)?;
     run.made(slot, Cat::Column, id);
     Ok(())
+}
+
+/// The oldest slab type; a model without one gets a plain concrete slab to build with.
+fn default_slab_type(m: &mut Model) -> Result<i64, Fail> {
+    let id: Option<i64> = m.db.query_row("SELECT min(id) FROM slab_type", [], |r| r.get(0))?;
+    match id {
+        Some(id) => Ok(id),
+        None => Ok(m.add_slab_type("Slab 200", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }])?),
+    }
 }
 
 /// Default type when the op names none: the oldest row of the table.

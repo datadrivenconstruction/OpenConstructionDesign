@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "Feuille d'assemblage de la sélection",
+ "cmd.view.assembly_sheet.desc": "Crée une feuille pour les éléments sélectionnés : plan, élévations, coupe, cotes d'ensemble, nomenclature des pièces et cartouche, à l'échelle la plus grande qui tient.",
+ "asm.col.part": "Pièce",
+ "asm.done": "Feuille d'assemblage {number} créée.",
+ "asm.iso": "Vue 3D",
+ "asm.mixed": "{n} éléments",
+ "asm.none": "Sélectionnez d'abord les éléments.",
+ "asm.parts": "Nomenclature des pièces",
+ "asm.sheet": "Assemblage : {what}"
+}

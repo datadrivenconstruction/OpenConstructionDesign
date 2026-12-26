@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "Đã dừng tại {what}, bỏ lại: {left}.",
+ "ai.stopped.person": "Bạn đã dừng, bỏ lại: {left}.",
+ "ai.stopped.calls": "các lệnh gọi sau chưa được chạy: {calls}",
+ "ai.stopped.rest": "phần còn lại của yêu cầu, chưa hoàn tất",
+ "ai.cost.chat_total": "cả cuộc trò chuyện: {n} token",
+ "ai.cost.price_date": "giá tính đến {date}",
+ "ai.cost.estimated": "Máy chủ không báo mức sử dụng: token được đếm theo độ dài văn bản và không hiển thị giá.",
+ "ai.cost.no_price": "không có giá",
+ "ai.cost.price_old": "Các giá này đã cũ hơn 90 ngày; hãy kiểm tra với nhà cung cấp.",
+ "ai.settings.price_date": "Giá tính đến",
+ "ai.settings.price_date_bad": "Hãy ghi ngày theo dạng YYYY-MM-DD.",
+ "ai.settings.limits_unknown": "Trước mỗi yêu cầu, kích thước được ước tính từ văn bản sắp gửi và câu trả lời được giữ trong phần còn lại. Không biết trước được: cách nhà cung cấp đếm token, chiết khấu bộ nhớ đệm và các phí khác, nên giới hạn có thể bị vượt nhẹ; yêu cầu đầu tiên vẫn được gửi dù riêng văn bản của nó đã vượt giới hạn token. Không có giá thì giới hạn tiền không chặn được gì; mô hình thứ hai không có giá được tính theo giá của mô hình chính khi xét giới hạn."
+}

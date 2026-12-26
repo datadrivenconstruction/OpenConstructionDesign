@@ -151,6 +151,9 @@ pub fn build(a: &AddArgs, existing: &[Profile]) -> Result<Profile, String> {
     }
     p.price_in_per_mtok = a.price_in.or(p.price_in_per_mtok);
     p.price_out_per_mtok = a.price_out.or(p.price_out_per_mtok);
+    if a.price_in.or(a.price_out).is_some() {
+        p.price_date = Some(ddc_ai::profile::price_day());
+    }
     p.context_tokens = a.context.unwrap_or(p.context_tokens);
     p.max_output_tokens = a.max_output.unwrap_or(p.max_output_tokens);
     let url = p.base_url.trim();

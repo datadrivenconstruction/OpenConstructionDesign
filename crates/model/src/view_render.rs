@@ -52,6 +52,29 @@ impl RenderPreset {
     }
 }
 
+/// The painted ground round the model (realistic style and the ground shadow of the others).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Ground {
+    /// At the level the model stands on.
+    #[default]
+    Auto,
+    /// None, so what lies below zero (water, pits) is seen.
+    Off,
+    /// At this height, metres.
+    Height(f64),
+}
+
+impl Ground {
+    /// `auto`, `off` or a height in metres.
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "auto" => Some(Ground::Auto),
+            "off" => Some(Ground::Off),
+            _ => s.parse().ok().filter(|z: &f64| z.is_finite()).map(Ground::Height),
+        }
+    }
+}
+
 /// Settings of a view; ranges in [`ViewRender::clamped`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct ViewRender {
@@ -71,6 +94,14 @@ pub struct ViewRender {
     pub sky_strength: f64,
     /// Haze of the air: 2 very clear .. 10 hazy; `None` from the sky.
     pub turbidity: Option<f64>,
+    /// Haze with distance: 1 as the sky has it, 0 none.
+    pub haze_distance: f64,
+    /// Ground mist 0..1, and the height in metres it thins out over.
+    pub mist: f64,
+    pub mist_height: f64,
+    /// Ripples on water, 0 flat.
+    pub water_waves: f64,
+    pub ground: Ground,
     pub sun: SunSetting,
     /// Shadow softness: 1 the sun's own disc, larger softer.
     pub shadow_softness: f64,
@@ -107,6 +138,11 @@ impl Default for ViewRender {
             sun_strength: 1.0,
             sky_strength: 1.0,
             turbidity: None,
+            haze_distance: 1.0,
+            mist: 0.0,
+            mist_height: 8.0,
+            water_waves: 0.0,
+            ground: Ground::Auto,
             sun: SunSetting::Sky,
             shadow_softness: 1.0,
             ao_radius: 1.0,
@@ -152,6 +188,15 @@ impl ViewRender {
             .turbidity
             .filter(|t| t.is_finite())
             .map(|t| t.clamp(1.7, 10.0));
+        self.haze_distance = fit(self.haze_distance, 0.0, 4.0, d.haze_distance);
+        self.mist = fit(self.mist, 0.0, 1.0, d.mist);
+        self.mist_height = fit(self.mist_height, 0.5, 200.0, d.mist_height);
+        self.water_waves = fit(self.water_waves, 0.0, 1.0, d.water_waves);
+        self.ground = match self.ground {
+            Ground::Height(z) if z.is_finite() => Ground::Height(z.clamp(-100_000.0, 100_000.0)),
+            Ground::Height(_) => Ground::Auto,
+            g => g,
+        };
         self.sun = match self.sun {
             SunSetting::Place {
                 lat,
@@ -202,7 +247,7 @@ impl ViewRender {
                 json!({"from": "angle", "azimuth": azimuth, "altitude": altitude})
             }
         };
-        json!({
+        let mut j = json!({
             "ev": self.ev, "auto_exposure": self.auto_exposure, "white_k": self.white_k, "curve": self.curve,
             "contrast": self.contrast, "saturation": self.saturation, "vignette": self.vignette, "bloom": self.bloom,
             "sun_strength": self.sun_strength, "sky_strength": self.sky_strength, "turbidity": self.turbidity,
@@ -210,7 +255,25 @@ impl ViewRender {
             "focal_mm": self.focal_mm, "dof": self.dof.map(|(f, n)| json!({"focus": f, "f_number": n})),
             "vertical_correction": self.vertical_correction, "reflections": self.reflections, "preset": self.preset.key(), "edges": self.edges,
             "export": {"w": self.export_px.0, "h": self.export_px.1, "dpi": self.dpi},
-        })
+        });
+        // written only when set, so a view without them is stored as before
+        let d = ViewRender::default();
+        for (k, v, def) in [
+            ("haze_distance", self.haze_distance, d.haze_distance),
+            ("mist", self.mist, d.mist),
+            ("mist_height", self.mist_height, d.mist_height),
+            ("water_waves", self.water_waves, d.water_waves),
+        ] {
+            if v != def {
+                j[k] = json!(v);
+            }
+        }
+        match self.ground {
+            Ground::Auto => {}
+            Ground::Off => j["ground"] = json!("off"),
+            Ground::Height(z) => j["ground"] = json!(z),
+        }
+        j
     }
 
     /// Missing or broken values take their default.
@@ -231,6 +294,14 @@ impl ViewRender {
             sun_strength: f("sun_strength", d.sun_strength),
             sky_strength: f("sky_strength", d.sky_strength),
             turbidity: j["turbidity"].as_f64(),
+            haze_distance: f("haze_distance", d.haze_distance),
+            mist: f("mist", d.mist),
+            mist_height: f("mist_height", d.mist_height),
+            water_waves: f("water_waves", d.water_waves),
+            ground: match &j["ground"] {
+                J::String(s) => Ground::parse(s).unwrap_or_default(),
+                g => g.as_f64().map_or(Ground::Auto, Ground::Height),
+            },
             sun: match sun["from"].as_str() {
                 Some("place") => SunSetting::Place {
                     lat: s("lat", 0.0),
@@ -279,6 +350,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_ground_setting_is_kept_and_the_default_writes_nothing() {
+        assert!(ViewRender::default().to_json().get("ground").is_none());
+        for g in [Ground::Off, Ground::Height(-4.5)] {
+            let r = ViewRender { ground: g, ..ViewRender::default() };
+            assert_eq!(ViewRender::from_json(&r.to_json()).ground, g);
+        }
+        assert_eq!(ViewRender::from_json(&json!({"ground": "-2"})).ground, Ground::Height(-2.0));
+        assert_eq!(ViewRender::from_json(&json!({"ground": "sea"})).ground, Ground::Auto);
+        assert_eq!(Ground::parse("nan"), None);
+    }
+
+    #[test]
     fn settings_survive_the_file_and_stay_in_range() {
         let r = ViewRender {
             ev: 1.5,
@@ -293,6 +376,10 @@ mod tests {
             focal_mm: Some(24.0),
             vertical_correction: true,
             reflections: false,
+            haze_distance: 0.5,
+            mist: 0.4,
+            mist_height: 3.0,
+            water_waves: 0.8,
             preset: RenderPreset::Final,
             export_px: (3840, 2160),
             dpi: 300,

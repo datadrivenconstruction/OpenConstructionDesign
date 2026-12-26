@@ -10,7 +10,7 @@ use ddc_geom::poly;
 use ddc_geom::roof::{LineKind, Roof};
 use ddc_geom::{v2, V2};
 use ddc_model::{
-    Anno, AnnoShape, AnnoView, LineClass, LineStyle, Model, PlanView, RegionFill, TextAlign, TextNote, TextStyle, ViewPrim,
+    Anno, AnnoShape, AnnoView, LineClass, LineStyle, Model, PlanView, RegionFill, Side, TextAlign, TextNote, TextStyle, ViewPrim,
     INNER_CHAIN,
 };
 
@@ -143,7 +143,7 @@ fn rows<T>(m: &Model, q: &str, p: impl rusqlite::Params, f: impl FnMut(&rusqlite
 
 /// The outermost implicit chain of every side: the overall size, as the only chain.
 pub(super) fn overall_only(d: &mut PlanView) {
-    let mut last: BTreeMap<ddc_model::Side, u8> = BTreeMap::new();
+    let mut last: BTreeMap<Side, u8> = BTreeMap::new();
     for p in &d.prims {
         if let ViewPrim::Dim { side, chain, .. } = p {
             if *chain < INNER_CHAIN {
@@ -158,6 +158,48 @@ pub(super) fn overall_only(d: &mut PlanView) {
             *chain = 0;
             on
         }
+        _ => true,
+    });
+}
+
+/// A chain already given on one side of the plan is not repeated on the opposite one; what stays
+/// there moves up to the wall. The front and the left side are kept, or the ones opposite to `busy`.
+pub(super) fn one_side(d: &mut PlanView, busy: Option<Side>) {
+    let mut chains: BTreeMap<(Side, u8), Vec<(i64, i64)>> = BTreeMap::new();
+    for p in &d.prims {
+        if let ViewPrim::Dim { side, chain, a, b, .. } = p {
+            if *chain < INNER_CHAIN {
+                // along the measured line, whichever way the building stands
+                let d = (b.0 - a.0, b.1 - a.1);
+                let back = if d.0.abs() > d.1.abs() { d.0 < 0.0 } else { d.1 < 0.0 };
+                let k = if back { -1.0 } else { 1.0 } / d.0.hypot(d.1).max(1e-9);
+                let along = |q: &P| (q.0 * d.0 + q.1 * d.1) * k;
+                let mm = |v: f64| (v * 1000.0).round() as i64;
+                let (s, t) = (mm(along(a)), mm(along(b)));
+                chains.entry((*side, *chain)).or_default().push((s.min(t), s.max(t)));
+            }
+        }
+    }
+    chains.values_mut().for_each(|v| v.sort_unstable());
+    let mut to: BTreeMap<(Side, u8), Option<u8>> = BTreeMap::new();
+    for (a, b) in [(Side::South, Side::North), (Side::West, Side::East)] {
+        let (keep, other) = if busy == Some(a) { (b, a) } else { (a, b) };
+        let mut tier = 0;
+        for ((_, c), v) in chains.iter().filter(|e| e.0 .0 == other) {
+            let twin = chains.iter().any(|e| e.0 .0 == keep && e.1 == v);
+            to.insert((other, *c), (!twin).then_some(tier));
+            tier += u8::from(!twin);
+        }
+    }
+    d.prims.retain_mut(|p| match p {
+        ViewPrim::Dim { side, chain, .. } if *chain < INNER_CHAIN => match to.get(&(*side, *chain)) {
+            Some(Some(t)) => {
+                *chain = *t;
+                true
+            }
+            Some(None) => false,
+            None => true,
+        },
         _ => true,
     });
 }
@@ -339,13 +381,13 @@ fn hit(p: P, d: P, ring: &[P]) -> Option<P> {
 
 /// The building on its plot: one hatched shape with its storeys and level, the distances to the
 /// plot border and the entrances.
-pub(super) fn building(m: &Model, level: i64, rings: &[Vec<P>], plot: &[Vec<P>], dr: &mut Draft, text: Text) -> Result<(), SheetError> {
+pub(super) fn building(m: &Model, level: i64, rings: &[Vec<P>], plot: &[Vec<P>], dr: &mut Draft, text: Text) -> Result<Option<P>, SheetError> {
     let hatch = RegionFill::Hatch { deg: 45.0, step_mm: 2.5, cross: false };
     for r in rings {
         dr.put(AnnoShape::Region { rings: vec![r.clone()], fill: hatch, boundary: true }, 0.7);
     }
     let Some(main) = rings.iter().max_by(|a, b| area(a).abs().total_cmp(&area(b).abs())) else {
-        return Ok(());
+        return Ok(None);
     };
     for (a, b) in distances(main, plot) {
         dr.put(AnnoShape::Dims { pts: vec![a, b], at: a }, THIN);
@@ -401,8 +443,9 @@ fn distances(main: &[P], plot: &[Vec<P>]) -> Vec<(P, P)> {
     out
 }
 
-/// A triangle at every outer door of the level and the word at the widest one.
-fn entrances(m: &Model, level: i64, rings: &[Vec<P>], dr: &mut Draft, text: Text) -> Result<(), SheetError> {
+/// A triangle at every outer door of the level and the word at the widest one, whose outward
+/// direction is returned.
+fn entrances(m: &Model, level: i64, rings: &[Vec<P>], dr: &mut Draft, text: Text) -> Result<Option<P>, SheetError> {
     let doors: Vec<(P, P, f64, f64)> = rows(
         m,
         "SELECT w.ax, w.ay, w.bx, w.by, o.along, o.width FROM opening o JOIN wall w ON w.id=o.wall
@@ -412,7 +455,7 @@ fn entrances(m: &Model, level: i64, rings: &[Vec<P>], dr: &mut Draft, text: Text
     )?;
     let own: Vec<Vec<V2>> = rings.iter().map(|r| r.iter().map(|p| v2(p.0, p.1)).collect()).collect();
     let inside = |p: P| own.iter().any(|r| poly::contains(std::slice::from_ref(r), v2(p.0, p.1)));
-    let mut first = true;
+    let mut first = None;
     for (a, b, along, width) in doors {
         let Some(u): Option<P> = unit((b.0 - a.0, b.1 - a.1)) else { continue };
         let c = (a.0 + u.0 * (along + width / 2.0), a.1 + u.1 * (along + width / 2.0));
@@ -430,15 +473,15 @@ fn entrances(m: &Model, level: i64, rings: &[Vec<P>], dr: &mut Draft, text: Text
             continue;
         };
         dr.head(face, (-n.0, -n.1), 4.0, 4.0);
-        if first {
-            first = false;
+        if first.is_none() {
+            first = Some(n);
             let word = text("dset.site.entrance");
             let by = if n.0.abs() > 0.7 { text_w(&word, H) / 2.0 + 5.5 } else { H / 2.0 + 5.5 };
             let by = dr.mm(by);
             dr.text((face.0 + n.0 * by, face.1 + n.1 * by), 0.0, &word);
         }
     }
-    Ok(())
+    Ok(first)
 }
 
 // ---------- foundation ----------
@@ -449,10 +492,16 @@ pub(super) fn is_foundation(kind: &str) -> bool {
 }
 
 /// Size of every footing of a level and the level of its underside, beside it, clear of the walls.
-pub(super) fn footing_sizes(m: &Model, level: i64, dr: &mut Draft, text: Text) -> Result<(), SheetError> {
+pub(super) fn footing_sizes(m: &Model, level: i64, prims: &[ViewPrim], dr: &mut Draft, text: Text) -> Result<(), SheetError> {
     let units = dr.units;
     let mm = |v: f64| format_length(v, units);
     let sep = text("dset.area.decimal");
+    let mut room = super::dset_notes::Room::of_plan(prims, dr.scale);
+    // half a two-line size on paper with its clearance
+    let half = |dr: &Draft, s: &str| -> P {
+        let w = s.lines().map(|l| text_w(l, H)).fold(0.0, f64::max);
+        (dr.mm(w / 2.0 + 0.6), dr.mm(H * 2.5 / 2.0 + 0.4))
+    };
     let base = m.level_list().map_err(me)?.iter().find(|l| l.0 == level).map_or(0.0, |l| l.2);
     let strips: Vec<(P, P, f64, f64, f64)> = rows(m, "SELECT ax, ay, bx, by, width, depth, top_offset FROM strip_footing WHERE level=?1 ORDER BY id", [level], |r| {
         Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?), r.get::<_, f64>(4)?, r.get::<_, f64>(5)?, r.get::<_, f64>(6)?))
@@ -467,13 +516,25 @@ pub(super) fn footing_sizes(m: &Model, level: i64, dr: &mut Draft, text: Text) -
         let Some(u) = unit((b.0 - a.0, b.1 - a.1)) else { continue };
         let s = format!("{} x {}\n{}", mm(w), mm(h), elev_text(base + top - h, &sep, units));
         // a third along: the middle is where axes and other marks meet; on the building's side
-        let at = lerp(a, b, 0.3);
         let mut n = (-u.1, u.0);
-        if (mid.0 - at.0) * n.0 + (mid.1 - at.1) * n.1 < 0.0 {
+        if (mid.0 - a.0) * n.0 + (mid.1 - a.1) * n.1 < 0.0 {
             n = (-n.0, -n.1);
         }
+        let (along, high) = half(&*dr, &s);
+        let own = (along * u.0.abs() + high * u.1.abs(), along * u.1.abs() + high * u.0.abs());
         let by = w / 2.0 + dr.mm(H * 2.5 / 2.0 + 1.5);
-        dr.text((at.0 + n.0 * by, at.1 + n.1 * by), upright(u), &s);
+        let ways: Vec<(P, P)> = [by, -by]
+            .iter()
+            .flat_map(|by| [0.3, 0.7, 0.5, 0.2, 0.8, 0.4, 0.6].map(|t| (*by, t)))
+            .map(|(by, t)| {
+                let at = lerp(a, b, t);
+                let at = (at.0 + n.0 * by, at.1 + n.1 * by);
+                (at, at)
+            })
+            .collect();
+        if let Some((at, _)) = room.one(own, ways) {
+            dr.text(at, upright(u), &s);
+        }
     }
     let pads: Vec<(i64, P)> = rows(m, "SELECT id, x, y FROM iso_footing WHERE level=?1 ORDER BY id", [level], |r| {
         Ok((r.get::<_, i64>(0)?, (r.get(1)?, r.get(2)?)))
@@ -488,8 +549,23 @@ pub(super) fn footing_sizes(m: &Model, level: i64, dr: &mut Draft, text: Text) -
         };
         let h: f64 = f.steps.iter().map(|s| s.h).sum();
         let s = format!("{} x {} x {}\n{}", mm(first.w), mm(first.l), mm(h), elev_text(base + top - h, &sep, units));
-        let by = first.l.max(first.w) / 2.0 + dr.mm(H * 2.5 / 2.0 + 1.5);
-        dr.text((at.0, at.1 - by), 0.0, &s);
+        // the outline of the pad as drawn, however it is turned
+        let ring = prims.iter().filter_map(|p| match p {
+            ViewPrim::Edge { table: "iso_footing", element, a, b, .. } if *element == id => Some([*a, *b]),
+            _ => None,
+        });
+        let r = first.l.min(first.w) / 2.0;
+        let pad = ring.flatten().fold([at.0 - r, at.1 - r, at.0 + r, at.1 + r], |m, q| [m[0].min(q.0), m[1].min(q.1), m[2].max(q.0), m[3].max(q.1)]);
+        let own = half(&*dr, &s);
+        let ways = super::dset_notes::Room::about(pad, own, [1.0, 4.0, 9.0, 15.0].map(|g| dr.mm(g)));
+        if let Some((to, end)) = room.one(own, ways) {
+            dr.text(to, 0.0, &s);
+            let from = (end.0.clamp(to.0 - own.0, to.0 + own.0), end.1.clamp(to.1 - own.1, to.1 + own.1));
+            // a size that had to stand off points to its pad
+            if (from.0 - end.0).hypot(from.1 - end.1) > dr.mm(3.0) {
+                dr.line(vec![from, end], THIN);
+            }
+        }
     }
     Ok(())
 }

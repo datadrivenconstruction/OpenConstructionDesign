@@ -28,5 +28,6 @@
  "elem.roof.rise": "افزایش",
  "elem.roof.edit_footprint": "ویرایش رد پا",
  "elem.roof.edit_footprint_tip": "ویرایش طرح این بام: هر لبه شیب و پیش‌آمدگی خود را نگه می‌دارد. «انجام شد» آن را در یک گام واگرد اعمال می‌کند.",
- "elem.roof.edit_footprint_off": "بام اکسترود شده رد پا ندارد: مقطع آن را ویرایش کنید"
+ "elem.roof.edit_footprint_off": "بام اکسترود شده رد پا ندارد: مقطع آن را ویرایش کنید",
+ "elem.roof.overhang": "پیش‌آمدگی، لبه {n}"
 }

@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "gbXML 내보내기…",
+ "cmd.data.export_gbxml.desc": "에너지 해석 모델을 gbXML 7.03 파일로 저장합니다: 실에서 만든 공간, 인접 정보가 있는 면, 창과 문, 층과 U값이 있는 구성.",
+ "cmd.data.export_idf": "IDF 내보내기…",
+ "cmd.data.export_idf.desc": "에너지 해석 모델을 EnergyPlus 24.2 입력 파일(IDF)로 저장합니다: 실에서 만든 존, 인접 정보가 있는 면, 창과 문, 층이 있는 구성.",
+ "energy.cancelled": "에너지 모델 내보내기를 취소했으며 파일을 쓰지 않았습니다",
+ "energy.failed": "에너지 모델 내보내기 실패: {error}",
+ "energy.saved": "에너지 모델 저장됨: {path}({what})",
+ "energy.saved_notes": "에너지 모델 저장됨: {path}({what}), 참고 {n}건, 첫 번째: {first}",
+ "energy.stage.build": "에너지 모델 만드는 중",
+ "fmenu.export.gbxml": "gbXML 에너지 모델(.gbxml)",
+ "fmenu.export.idf": "EnergyPlus 에너지 모델(.idf)",
+ "api.cmd.export_energy": "에너지 모델을 gbXML 또는 EnergyPlus로 내보내기"
+}

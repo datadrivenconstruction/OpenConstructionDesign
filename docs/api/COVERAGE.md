@@ -155,6 +155,7 @@ Every interactive command is one row below, with one of these kinds.
 | `data.classify` | api | `add_param:Classification.<system>` | classification codes: add_param then update_elements; text parameter Classification.<system> |
 | `data.compare` | dialog |  | alias of data.compare_version |
 | `data.compare_version` | dialog |  | opens version diff view |
+| `data.coordination` | api | `list_clashes` | opens the coordination window over several models |
 | `data.export_3mf` | file |  | exports 3MF file |
 | `data.export_documents` | api | `write_documents` | saves the text documents as PDF |
 | `data.export_dwg` | api | `export_dwg` | exports sheets as one DWG file |

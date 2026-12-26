@@ -4,11 +4,11 @@
  "ai.assumed.live": "sarcină utilă {v} kN/m²",
  "ai.assumed.roof": "acoperiș {v} kN/m²",
  "ai.assumed.prelim": "Fără încărcări din vânt, seism sau pod rulant. Preliminar, un inginer trebuie să verifice.",
- "ai.assumed.prelim_wind": "Vânt {v} kN/m² conform datelor. Fără încărcări seismice sau de macara. Preliminar, un inginer trebuie să verifice.",
- "ai.assumed.prelim_wind_walls": "S-a indicat vânt {v} kN/m², dar s-au creat numai pereți structurali, iar pereții nu se verifică la vânt. Fără încărcări seismice sau de macara. Preliminar, un inginer trebuie să verifice.",
  "ai.assumed.limits": "Acoperit: continuitatea grinzilor din beton, console, încărcări concentrate, etrieri pentru forța tăietoare, armarea radierului după deschideri și încărcări. Neacoperit: deschideri foarte inegale, vârful de moment peste stâlp, străpungerea, încovoierea stâlpilor din deschideri inegale sau din cadru, placă continuă peste grinzi, smulgerea, teren moale sau neuniform, pereți pe radier. Trebuie verificat de un inginer. Nu se verifică nici: forța tăietoare în radier, săgeata plăcilor, curgerea lentă a lemnului, incendiul, stabilitatea la vânt, momentele în stâlpii marginali și de colț. Planșeele dală pe stâlpi trebuie verificate la străpungere.",
  "ai.assumed.skipped": "Elemente omise deoarece au deja armătură: {n}. Dimensionarea dintr-o versiune mai veche poate fi insuficientă: ștergeți armătura veche și rulați din nou.",
  "ai.assumed.small": "Atenție: unele elemente sau fundații sunt prea mici pentru încărcarea lor; notele răspunsului le numesc.",
  "ai.assumed.founded": "Stâlpi și pereți omiși deoarece au deja fundații: {n}. Dimensionarea dintr-o versiune mai veche poate fi prea mică: ștergeți fundațiile vechi și rulați din nou.",
- "ai.assumed.lost": "Atenție: încărcarea unui planșeu sau acoperiș nu a găsit reazem și nu este în niciuna dintre aceste dimensiuni; notele răspunsului îl numesc."
+ "ai.assumed.lost": "Atenție: încărcarea unui planșeu sau acoperiș nu a găsit reazem și nu este în niciuna dintre aceste dimensiuni; notele răspunsului îl numesc.",
+ "ai.assumed.prelim_wind": "Vânt {v} kN/m² conform datelor. Fără încărcări seismice sau de macara. Preliminar, un inginer trebuie să verifice.",
+ "ai.assumed.prelim_wind_walls": "S-a indicat vânt {v} kN/m², dar s-au creat numai pereți structurali, iar pereții nu se verifică la vânt. Fără încărcări seismice sau de macara. Preliminar, un inginer trebuie să verifice."
 }

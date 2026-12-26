@@ -26,11 +26,18 @@
  "mat_texture.tex.image_file": "Oppure un file immagine (PNG, JPEG)",
  "mat_texture.tex.path_hint": "Percorso di un'immagine PNG o JPEG",
  "mat_texture.tex.browse": "Sfoglia…",
+ "mat_texture.tex.normal_map": "Mappa del rilievo",
+ "mat_texture.tex.rough_map": "Mappa di ruvidità",
+ "mat_texture.tex.map_remove": "Rimuovi",
+ "mat_texture.tex.map_tip": "Immagine facoltativa, stesa come la texture",
  "mat_texture.tex.embed": "Salva nel progetto",
  "mat_texture.tex.embed_tip": "Mantiene l'immagine dentro il file di progetto, così la segue",
  "mat_texture.tex.use_image": "Usa immagine",
  "mat_texture.tex.hint": "Mostrata nello stile Realistico con qualità Bilanciata e Massima. La dimensione è in metri, uguale per ogni elemento.",
  "mat_texture.tex.bad_image": "Non è un'immagine PNG o JPEG leggibile (massimo 8192 px per lato)",
  "mat_texture.tex.too_big": "L'immagine supera 4 MB: usa un percorso di file o un'immagine più piccola",
- "mat_texture.tex.use_image_off": "Inserisci prima il percorso di un file immagine"
+ "mat_texture.tex.use_image_off": "Inserisci prima il percorso di un file immagine",
+ "mat_texture.tex.tone_map": "Immagine di tono",
+ "mat_texture.tex.tone_size": "Dimensione del tono",
+ "mat_texture.tex.tone_tip": "Un secondo strato di colore sulla texture, ripetuto fino a 2000 m: colature e variazioni di una grande parete. Il bianco lascia il colore invariato."
 }

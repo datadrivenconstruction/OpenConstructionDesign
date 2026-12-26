@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "بکھرے منظر کا فاصلہ",
+ "fsheet.noface": "{at}: اس نام کی کوئی سطح یا سوراخ نہیں",
+ "fsheet.front": "سامنے کا منظر",
+ "fsheet.side": "پہلو کا منظر",
+ "fsheet.top": "اوپر کا منظر",
+ "fsheet.iso": "آئسومیٹرک منظر",
+ "fsheet.exploded": "بکھرا ہوا منظر",
+ "fsheet.parts": "پرزوں کی فہرست",
+ "fsheet.part": "پرزہ",
+ "fsheet.size": "سائز",
+ "fsheet.holes": "سوراخ",
+ "fsheet.depth": "گہرائی",
+ "fsheet.through": "آر پار",
+ "fsheet.tolerances": "رواداریاں",
+ "fsheet.general": "عمومی رواداری {t}",
+ "fsheet.worst": "بدترین صورت",
+ "fsheet.statistical": "شماریاتی",
+ "fsheet.free": "{part} آزاد ہے: {axes}",
+ "fsheet.repeats": "جوڑ {mate}، {earlier} کو دہراتا ہے"
+}

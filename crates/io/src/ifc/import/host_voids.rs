@@ -197,9 +197,7 @@ pub(super) fn cut(rd: &mut Rd, pl: &mut Plan, id: u32, ty: &str, e: &Entity, hos
 }
 
 pub(super) fn not_cut(pl: &mut Plan, id: u32, ty: &str, why: Why) {
-    pl.report.warnings.push(format!(
-        "#{id}: opening not cut into its slab or roof ({why}); the host stays whole"
-    ));
+    pl.report.warnings.push(crate::words::said("io.w.ifcImpVoidNotCut", &[("id", &id.to_string()), ("why", why)]));
     pl.report.skip(ty, "slab or roof opening not cut");
 }
 

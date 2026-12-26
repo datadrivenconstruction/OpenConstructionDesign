@@ -139,6 +139,22 @@ impl Model {
         })
     }
 
+    /// What a placement lists: the key the sheet asks the table by.
+    pub fn schedule_place_key(&self, place: i64) -> Result<String, Error> {
+        Ok(self.sql().query_row("SELECT schedule FROM sheet_schedule WHERE id=?1", params![place], |r| r.get(0))?)
+    }
+
+    pub fn set_schedule_place_key(&mut self, place: i64, key: &str) -> Result<(), Error> {
+        self.op("sheet_schedule_key", |db| {
+            if !exists(db, "sheet_schedule", place)? {
+                return no_such("schedule placement", place);
+            }
+            let inv = Inv::default().restore(db, "sheet_schedule", "id", place)?;
+            db.execute("UPDATE sheet_schedule SET schedule=?2 WHERE id=?1", params![place, key])?;
+            Ok(((), place, inv))
+        })
+    }
+
     pub fn set_schedule_split(&mut self, place: i64, s: ScheduleSplit) -> Result<(), Error> {
         self.op("sheet_schedule_split", |db| {
             if !(s.max_h.is_finite() && s.max_h >= 0.0 && s.gap.is_finite() && s.gap >= 0.0) {

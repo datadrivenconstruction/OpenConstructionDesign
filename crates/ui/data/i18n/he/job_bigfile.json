@@ -14,6 +14,8 @@
  "job.redo_reimport": "ייבוא גדול אינו נשמר לביטול: ייבאו את הקובץ מחדש",
  "job.cancel": "ביטול",
  "job.cancelled": "בוטל, המודל לא השתנה",
+ "job.memory.stopped": "הייבוא נעצר: הזיכרון הפנוי עמד לאזול. הפרויקט לא השתנה. סגרו תוכניות אחרות ונסו שוב.",
+ "job.memory.need": "הייבוא לא התחיל: נדרשים כ-{need} MB של זיכרון פנוי, ופנויים {free} MB. הפרויקט לא השתנה. סגרו תוכניות אחרות ונסו שוב.",
  "job.failed": "נכשל",
  "job.retry": "ניסיון חוזר",
  "job.state.failed": "נכשל",
@@ -50,5 +52,6 @@
  "ai.stage.family_types": "בדיקת הטיפוסים",
  "ai.stage.family_connectors": "בדיקת המחברים",
  "ai.stage.family_tests": "הרצת הבדיקות",
- "ai.stage.family_limits": "ניסוי הגבולות"
+ "ai.stage.family_limits": "ניסוי הגבולות",
+ "job.title.repair": "שומר עותק מתוקן"
 }

@@ -24,7 +24,7 @@
  "ix.hint.edit": "redigera",
  "ix.hint.drop": "släpp här",
  "ix.hint.distance": "ange avståndet",
- "ix.hint.drag_grip": "dra i greppet",
+ "ix.hint.drag_grip": "dra i greppet (Shift: rakt, Alt: fritt)",
  "ix.hint.exact_value": "ange det exakta värdet",
  "ix.hint.apply": "tillämpa",
  "ix.hint.move_vertex": "flytta punkten",

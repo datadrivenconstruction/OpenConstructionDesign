@@ -419,12 +419,6 @@ fn toasts(ctx: &egui::Context) -> Option<egui::Rect> {
     ctx.memory(|m| m.areas().is_visible(&layer).then(|| m.area_rect(layer.id)).flatten())
 }
 
-/// The bar over the selection has every value of `h` in fields of its own: the HUD would say them a
-/// second time, over the element they are about. Walls and slabs keep it (length, area).
-fn told_by_the_bar(app: &EditorApp, h: &Hud) -> bool {
-    matches!(h.cat, "door" | "window" | "opening" | "room") && app.sh.ribbon.context.is_some() && !app.chrome_clean()
-}
-
 pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect, fire: &mut Vec<String>) {
     // stays None unless the HUD is drawn this frame
     let last = app.quick.hud.rect.take();
@@ -446,7 +440,8 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect, fire: &m
     }
     let Some(at) = app.quick.hud.at else { return };
     let Some(h) = build(&app.ed) else { return };
-    if !worth_showing(&h) || told_by_the_bar(app, &h) {
+    // the bar over the selection says it all: a second card only when the person asked for it
+    if !worth_showing(&h) || app.bar_holds() && !app.quick.ux.hud_pinned {
         return;
     }
     if app.quick.hud.for_ids != h.ids || app.quick.hud.bufs.len() != h.fields.len() {
@@ -509,7 +504,10 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect, fire: &m
     let tools_w = tools_width(ask.is_some(), space::SM);
     let fixed = frame_w + w(&head) + sp + ddc_ui::theme::control::HIT_MIN + tools_w;
     let more_w = w("\u{2026}") + 2.0 * sp;
-    let avail = canvas.width() - 2.0 * EDGE;
+    let avail = (canvas.width() - 2.0 * EDGE).max(0.0);
+    if avail < ddc_ui::theme::control::HIT_MIN {
+        return;
+    }
     let (keep_type, keep_n) = fit(avail, fixed, type_w, &field_w, more_w);
     let hidden: Vec<String> = h
         .wall_type
@@ -894,6 +892,8 @@ mod tests {
         a.chrome.start.open = false;
         // the first-start wizard is a modal: the HUD never draws under one
         a.chrome.onboard.quiet = true;
+        // the HUD is the card of a person who hid the bar over the selection
+        a.prefs.ctx_bar = "hidden".into();
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
         let mut t = 0.0;
@@ -1025,6 +1025,29 @@ mod tests {
         assert!(!egui::Rect::from_min_size(at, size).intersects(full[0].1), "{at:?}");
     }
 
+    /// One pixel decides: with room for a button the HUD is drawn, with less it is not.
+    #[test]
+    fn a_view_narrower_than_a_button_has_no_hud() {
+        let size = egui::vec2(1280.0, 800.0);
+        let (mut a, ctx, mut t) = hud_app(size);
+        let (full, spot) = (a.quick.hud.canvas.unwrap(), a.quick.hud.rect.expect("the HUD is drawn"));
+        let least = 2.0 * EDGE + ddc_ui::theme::control::HIT_MIN;
+        for (width, seen) in [(least + 1.0, true), (least - 1.0, false), (4.0, false)] {
+            let view = egui::Rect::from_min_size(egui::pos2(spot.left(), full.top()), egui::vec2(width, full.height()));
+            // the second pass no longer knows the areas of the whole window, which could hide the HUD
+            for _ in 0..2 {
+                t += 0.05;
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                    time: Some(t),
+                    ..Default::default()
+                };
+                let _ = ctx.run(input, |c| ui(&mut a, c, view, &mut vec![]));
+            }
+            assert_eq!(a.quick.hud.rect.is_some(), seen, "{view:?}: {}", state(&a, &ctx));
+        }
+    }
+
     #[test]
     fn the_hud_offers_the_menu_and_the_ai_at_every_width() {
         for size in [egui::vec2(1024.0, 768.0), egui::vec2(1280.0, 800.0), egui::vec2(1920.0, 1080.0)] {
@@ -1085,6 +1108,7 @@ mod tests {
         for size in [egui::vec2(1280.0, 720.0), egui::vec2(1440.0, 900.0)] {
             for wall in 0..4 {
                 let (mut a, ctx, mut t) = hud_app(size);
+                a.prefs.ctx_bar.clear();
                 let id = a.ed.walls[wall].id;
                 let o = ddc_model::OpeningSpec { along: 2.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
                 let door = a.ed.model.add_opening(id, &o).unwrap();
@@ -1124,5 +1148,99 @@ mod tests {
         let r = egui::Rect::from_min_size(p, size);
         assert!(!r.intersects(bar), "{r:?} under the view bar {bar:?}");
         assert!((r.top() - (bar.bottom() + STEP)).abs() < 0.01, "stacked with the step");
+    }
+
+    /// The window as a person first gets it: nothing set.
+    fn first_start(size: egui::Vec2, walls: usize, view3d: bool) -> (EditorApp, egui::Context, f64) {
+        let (mut a, ctx, mut t) = hud_app(size);
+        a.prefs.ctx_bar.clear();
+        a.ed.selection = a.ed.walls.iter().take(walls).map(|w| Sel::Wall(w.id)).collect();
+        a.view3d = view3d;
+        a.plan.fit(&a.ed);
+        for _ in 0..6 {
+            frames(&mut a, &ctx, size, &mut t, vec![]);
+        }
+        (a, ctx, t)
+    }
+
+    fn bar_rect(ctx: &egui::Context) -> egui::Rect {
+        ctx.memory(|m| m.area_rect(egui::Id::new(crate::click_edit::BAR_AREA))).expect("the bar is drawn")
+    }
+
+    #[test]
+    fn a_first_start_shows_one_bar_on_screen_off_the_selection_and_the_bottom_row() {
+        for size in [egui::vec2(1280.0, 800.0), egui::vec2(1920.0, 1080.0)] {
+            for view3d in [false, true] {
+                for walls in [1, 2] {
+                    let (a, ctx, _) = first_start(size, walls, view3d);
+                    let why = format!("{size:?} 3D {view3d} walls {walls}");
+                    assert_eq!(a.quick.hud.rect, None, "{why}: a second card");
+                    let bar = bar_rect(&ctx);
+                    assert!(egui::Rect::from_min_size(egui::Pos2::ZERO, size).contains_rect(bar), "{why}: {bar:?}");
+                    for (m, r) in keep_clear::marks(&ctx) {
+                        assert!(m != Mark::Row || r == bar || !bar.intersects(r), "{why}: {bar:?} covers the row {r:?}");
+                    }
+                    if walls == 1 {
+                        if let Some(sel) = a.selection_screen() {
+                            assert!(!bar.intersects(sel), "{why}: {bar:?} over the wall {sel:?}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// HUD items minus bar items is empty: every value of the card is a field of the bar or a
+    /// text in its "more", and a height typed there is kept.
+    #[test]
+    fn every_value_of_the_hud_is_in_the_bar_or_its_more() {
+        let size = egui::vec2(1920.0, 1080.0);
+        let (mut a, ctx, mut t) = first_start(size, 1, false);
+        a.chrome.rail.click.more = true;
+        let mut shown = vec![];
+        for _ in 0..3 {
+            shown = frames(&mut a, &ctx, size, &mut t, vec![]);
+        }
+        let h = build(&a.ed).expect("a wall has a card");
+        let items = crate::click_edit::items(&a.ed.selection);
+        let typed: Vec<&str> = crate::click_edit::fields(&a.ed.model, &items).iter().map(|f| f.name).collect();
+        let bar = bar_rect(&ctx);
+        let drawn = |text: &str| shown.iter().any(|(l, r)| l == text && bar.expand(1.0).contains_rect(*r));
+        let missing: Vec<&str> = h
+            .fields
+            .iter()
+            .filter(|f| match f.edit {
+                Some(_) => !typed.contains(&f.key.trim_start_matches("quick.hud.")),
+                None if typed.contains(&f.key.trim_start_matches("quick.hud.")) => false,
+                None => !drawn(&a.sh.cat.t(f.key)),
+            })
+            .map(|f| f.key)
+            .collect();
+        assert!(missing.is_empty(), "lost with the card: {missing:?} of {:?}", h.fields);
+        assert!(h.wall_type.is_none() || crate::click_edit::types(&a.ed.model, &items).is_some(), "the type is lost");
+        assert!(drawn(&a.sh.cat.t("quick.hud.all")), "the menu of all commands is lost");
+        // the height typed in "more" reaches the wall
+        let id = a.ed.walls[0].id;
+        ctx.memory_mut(|m| m.request_focus(crate::shell::ui_mode::click_bar::field_id("height")));
+        frames(&mut a, &ctx, size, &mut t, vec![]);
+        let all = egui::Event::Key { key: egui::Key::A, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::COMMAND };
+        frames(&mut a, &ctx, size, &mut t, vec![all, egui::Event::Text("3500".into())]);
+        let enter = egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        frames(&mut a, &ctx, size, &mut t, vec![enter]);
+        frames(&mut a, &ctx, size, &mut t, vec![]);
+        let height = a.ed.walls.iter().find(|w| w.id == id).map(|w| w.height);
+        assert!(height.is_some_and(|h| (h - 3.5).abs() < 1e-6), "{height:?}");
+    }
+
+    #[test]
+    fn the_hud_command_brings_the_card_back_beside_the_bar() {
+        let size = egui::vec2(1280.0, 800.0);
+        let (mut a, ctx, mut t) = first_start(size, 1, false);
+        assert_eq!(a.quick.hud.rect, None);
+        a.run("app.hud");
+        for _ in 0..3 {
+            frames(&mut a, &ctx, size, &mut t, vec![]);
+        }
+        assert!(a.quick.hud.rect.is_some(), "{}", state(&a, &ctx));
     }
 }

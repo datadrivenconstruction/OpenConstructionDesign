@@ -772,3 +772,25 @@ fn rows_cache_survives_an_unrelated_frame() {
     ctx.data_mut(|d| d.get_temp_mut_or_default::<State>(id).rows = Arc::new(Vec::new()));
     assert!(frame(&ctx, &mut ed).is_empty(), "no reread without a model change");
 }
+
+/// What the import notes for itself is no property of the element: not listed, not written.
+#[test]
+fn import_notes_are_neither_shown_nor_edited() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let id = mesh(&mut ed);
+    put(&ed, id, "Pset_X.Mark", Sql::Text("A".into()), "");
+    for key in [ddc_model::STATUS_NOT_GIVEN, ddc_model::FILE_STATED] {
+        put(&ed, id, key, Sql::Text("1".into()), "");
+    }
+    let items = select(&mut ed, &[id]);
+    let rows = rows_of_in(&ed.model, &items, Units::Metric, EN);
+    assert_eq!(rows.iter().map(|r| r.key.as_str()).collect::<Vec<_>>(), ["Pset_X.Mark"]);
+    let before = ops(&ed);
+    for key in [ddc_model::STATUS_NOT_GIVEN, ddc_model::FILE_STATED] {
+        let (set, name) = key.split_once('.').unwrap();
+        assert!(matches!(add_prop_in(&mut ed, &items, set, name, "2", EN), Err(Refuse::Locked)));
+        assert!(matches!(remove_prop(&mut ed, &items, key), Err(Refuse::Locked)));
+        assert_eq!(get(&ed, "mesh", id, key), Some(Sql::Text("1".into())));
+    }
+    assert_eq!(ops(&ed), before);
+}

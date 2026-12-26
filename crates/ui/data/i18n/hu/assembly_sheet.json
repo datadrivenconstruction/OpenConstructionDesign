@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "A kijelölés összeállítási lapja",
+ "cmd.view.assembly_sheet.desc": "Egy lapot készít a kijelölt elemekhez: alaprajz, nézetek, metszet, befoglaló méretek, darabjegyzék és címtábla, a legnagyobb még elférő méretarányban.",
+ "asm.col.part": "Alkatrész",
+ "asm.done": "A(z) {number} összeállítási lap elkészült.",
+ "asm.iso": "3D nézet",
+ "asm.mixed": "{n} elem",
+ "asm.none": "Előbb jelölje ki az elemeket.",
+ "asm.parts": "Darabjegyzék",
+ "asm.sheet": "Összeállítás: {what}"
+}

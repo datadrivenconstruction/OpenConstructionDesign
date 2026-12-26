@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Scope card of the XLSX export: what goes into the book (whole model, active level,
 //! selection) and which categories. The result is an `xlsx::Scope` named in the book.
+use crate::ui_kit::GridExt as _;
 use std::path::{Path, PathBuf};
 
 use ddc_io::xlsx::{self, Cat, Scope, Selected};
@@ -236,7 +237,7 @@ pub fn show(ui: &mut egui::Ui, card: &mut ScopeCard, ru: bool) {
         }
     });
     // two columns: the card stays inside a low window
-    egui::Grid::new("xlsx_scope.cats").num_columns(2).show(ui, |ui| {
+    egui::Grid::new("xlsx_scope.cats").num_columns(2).show_sided(ui, "xlsx_scope.cats", |ui| {
         for (i, ((_, k), on)) in CATS.iter().zip(card.cats.iter_mut()).enumerate() {
             ui.checkbox(on, t(k));
             if i % 2 == 1 {

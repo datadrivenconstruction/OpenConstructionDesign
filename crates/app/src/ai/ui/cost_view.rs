@@ -114,15 +114,20 @@ pub fn usage_text(cat: &Catalog, detail: Detail, u: &UsageTotals, live: Live) ->
         return None;
     }
     let charged = s.charged();
-    let diverges = diverges(charged, u.cost);
+    let cost = u.cost.filter(|_| !u.estimated && !u.unpriced);
+    let diverges = diverges(charged, cost);
     let fmt_t = |n: u64| tokens(cat, n);
     let mut parts: Vec<String> = Vec::new();
     if detail == Detail::Brief {
-        parts.push(cat.tf("ai.usage.tokens", &[("n", &fmt_t(s.total()))]));
-        match (charged, u.cost) {
+        let about = if u.estimated { "\u{2248} " } else { "" };
+        parts.push(format!("{about}{}", cat.tf("ai.usage.tokens", &[("n", &fmt_t(s.total()))])));
+        match (charged, cost) {
             (Some(c), _) => parts.push(cat.tf("ai.cost.charged", &[("cost", &money(cat, c))])),
             (None, Some(e)) => parts.push(cat.tf("ai.usage.cost", &[("cost", &money(cat, e))])),
             _ => {}
+        }
+        if u.unpriced && charged.is_none() {
+            parts.push(cat.t("ai.cost.no_price"));
         }
         if let Some(secs) = live.secs {
             parts.push(cat.tf("ai.stream.secs", &[("n", &secs.to_string())]));
@@ -136,7 +141,7 @@ pub fn usage_text(cat: &Catalog, detail: Detail, u: &UsageTotals, live: Live) ->
                 ("cache", &fmt_t(s.cache_read_tokens)),
             ],
         ));
-        if let Some(e) = u.cost {
+        if let Some(e) = cost {
             parts.push(cat.tf("ai.usage.cost", &[("cost", &money(cat, e))]));
         }
         if let Some(c) = charged {
@@ -172,11 +177,28 @@ pub fn meter(cat: &Catalog, turn: &Usage, steps: &[StepRecord]) -> Option<String
     if turn.cache_read_tokens > 0 {
         parts.push(cat.tf("ai_meter.cache", &[("n", &t(turn.cache_read_tokens))]));
     }
-    let cost = steps.iter().filter_map(step_money).fold(None, |a: Option<f64>, c| Some(a.unwrap_or(0.0) + c));
+    // one step without a price and the turn has no sum, only tokens
+    let cost = steps.iter().map(step_money).collect::<Option<Vec<f64>>>().filter(|c| !c.is_empty()).map(|c| c.iter().sum::<f64>());
     if let Some(c) = cost {
         parts.push(cat.tf("ai_meter.cost", &[("cost", &money(cat, c))]));
     }
     Some(parts.join(" \u{b7} "))
+}
+
+/// The whole chat's tokens and money, once it holds more than the turn shown beside it.
+pub fn chat_total(cat: &Catalog, u: &UsageTotals) -> Option<String> {
+    let s = &u.session;
+    if s.total() <= u.turn.total() {
+        return None;
+    }
+    let mut text = cat.tf("ai.cost.chat_total", &[("n", &tokens(cat, s.total()))]);
+    let money_of = s.charged().or(u.cost.filter(|_| !u.estimated && !u.unpriced));
+    if let Some(c) = money_of {
+        text = format!("{text} \u{b7} {}", money(cat, c));
+    } else if u.unpriced {
+        text = format!("{text} \u{b7} {}", cat.t("ai.cost.no_price"));
+    }
+    Some(text)
 }
 
 /// One line per step of the turn: what the meter adds up.
@@ -185,7 +207,7 @@ pub fn meter_tip(cat: &Catalog, steps: &[StepRecord]) -> String {
     steps
         .iter()
         .map(|s| {
-            let cost = step_money(s).map(|c| money(cat, c)).unwrap_or_else(|| "\u{2013}".into());
+            let cost = step_money(s).map(|c| money(cat, c)).unwrap_or_else(|| cat.t("ai.cost.no_price"));
             cat.tf(
                 "ai_meter.step",
                 &[
@@ -451,7 +473,7 @@ pub fn export_turns(app: &crate::shell::EditorApp) -> Result<bool, String> {
     };
     let json = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("json"));
     let text = if json { rows_json(&rows) } else { rows_csv(&rows) };
-    ddc_model::fs::write(path, text).map_err(|e| e.to_string())?;
+    ddc_io::fsutil::replace_durably_bytes(&path, text.as_ref())?;
     Ok(true)
 }
 
@@ -516,7 +538,7 @@ mod tests {
             charged_micros: charged,
             ..Usage::default()
         };
-        UsageTotals { session, turn: session, cost: est }
+        UsageTotals { session, turn: session, cost: est, estimated: false, unpriced: false }
     }
 
     #[test]
@@ -580,6 +602,9 @@ mod tests {
         let no_cache = Usage { cache_read_tokens: 0, ..turn };
         let plain = meter(&cat, &no_cache, &[]).unwrap();
         assert!(!plain.contains("9.2k") && !plain.contains("0.0"), "no cache, no price: {plain}");
+        let holed = [rec(1, 12_000, 0, 800, Some(0.05), None), rec(2, 3_000, 0, 200, None, None)];
+        let part = meter(&cat, &no_cache, &holed).unwrap();
+        assert!(!part.contains("0.05"), "a step without a price: tokens only, got {part}");
         let tip = meter_tip(&cat, &steps);
         assert_eq!(tip.lines().count(), 2);
         assert!(tip.contains("create_walls") && tip.contains("0.04"), "{tip}");

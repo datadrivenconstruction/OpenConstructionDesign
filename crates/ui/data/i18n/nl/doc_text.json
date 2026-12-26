@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Bladen bewerken",
  "api.cmd.write_documents": "Teksten van de projectdocumenten",
  "ai.tool.edit_sheets": "Bladen bewerken",
- "ai.tool.write_documents": "Teksten van de projectdocumenten"
+ "ai.tool.write_documents": "Teksten van de projectdocumenten",
+ "doctext.col.paper": "Formaat",
+ "doctext.pack": "Sjabloonpakket",
+ "doctext.pack.apply": "Toepassen",
+ "doctext.pack.done": "Sjabloonpakket toegepast: {name}",
+ "doctext.pack.failed": "Sjabloonpakket niet toegepast: {error}",
+ "doctext.pack.hint": "Stelt documenttitels en hoofdstukteksten in voor het land; uw eigen teksten blijven",
+ "doctext.pack.none": "Kies een sjabloonpakket",
+ "doctext.sec.register": "Tekeningen"
 }
