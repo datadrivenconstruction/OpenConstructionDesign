@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! A wall, slab or roof cut by a void form or a joined column is whole in an IFC file: every
+//! An element cut by a void form or a joined column is whole in an IFC file: every
 //! export and every write into the source file names it.
 
 use ddc_io::ifc::patch::{has_changes, patch_file};
 use ddc_io::ifc::{export_ifc_file, export_ifc_with_warnings, import_ifc_file};
-use ddc_model::{ColumnSpec, Form, LayerSpec, MassSpec, MemberShape, Model, RoofKind, RoofSpec, SlabSpec, WallSpec};
+use ddc_model::{BeamSpec, ColumnSpec, CurtainSpec, Form, GridLines, LayerSpec, MullionSection, MassSpec, MemberShape, Model, RoofKind, RoofSpec, SlabSpec, WallSpec};
 use std::path::{Path, PathBuf};
 
 fn source(dir: &Path) -> PathBuf {
@@ -39,18 +39,20 @@ fn source(dir: &Path) -> PathBuf {
         top_at: None,
     })
     .unwrap();
+    m.add_beam(&BeamSpec { level, member_type, a: (1.0, 3.0, 4.0), b: (9.0, 3.0, 4.0), ..Default::default() }).unwrap();
     let src = dir.join("a.ifc");
     std::fs::write(&src, export_ifc_with_warnings(&m).unwrap().0).unwrap();
     src
 }
 
-fn hole(m: &mut Model, level: i64) -> i64 {
+/// A void form 1 m wide from `x`, through everything on the axis of the wall.
+fn hole(m: &mut Model, level: i64, x: f64) -> i64 {
     m.add_mass(&MassSpec {
         level,
         name: "Hole".into(),
         void: true,
         inplace: false,
-        form: Form::Cuboid { lo: (2.0, 2.0, -1.0), hi: (3.0, 4.0, 9.0) },
+        form: Form::Cuboid { lo: (x, 2.0, -1.0), hi: (x + 1.0, 4.0, 9.0) },
     })
     .unwrap()
 }
@@ -77,9 +79,12 @@ fn an_ifc_file_names_the_elements_whose_cut_it_lacks() {
         ("void", "wall", true),
         ("void", "slab", true),
         ("void", "roof", true),
+        ("void", "col", true),
+        ("void", "beam", true),
         ("col", "wall", true),
         ("col", "slab", true),
         ("col", "roof", true),
+        ("col", "beam", true),
         ("wall", "slab", false),
     ] {
         let mut m = Model::open(":memory:").unwrap();
@@ -88,7 +93,7 @@ fn an_ifc_file_names_the_elements_whose_cut_it_lacks() {
         let (el, level) = (id(&m, kind), m.sql().query_row("SELECT id FROM level", [], |r| r.get(0)).unwrap());
         assert_eq!(said(&m, &src), (Default::default(), true), "{by} {kind}: before the cut");
 
-        let tool = if by == "void" { ("mass", hole(&mut m, level)) } else { (by, id(&m, by)) };
+        let tool = if by == "void" { ("mass", hole(&mut m, level, if kind == "col" { 4.5 } else { 2.0 })) } else { (by, id(&m, by)) };
         m.join_geometry(tool, (kind, el)).unwrap();
         let (now, none) = said(&m, &src);
         let named = |v: &Vec<String>| v.len() == 1 && v[0].starts_with(&format!("1 {kind} ")) && v[0].ends_with(&format!(": {el}"));
@@ -113,4 +118,55 @@ fn an_ifc_file_names_the_elements_whose_cut_it_lacks() {
     }
     let _ = std::fs::remove_dir_all(&dir);
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// A save into one source does not name an element that only another source holds.
+#[test]
+fn a_cut_in_another_source_is_not_named() {
+    let dir = std::env::temp_dir().join(format!("ddc-cut-other-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = source(&dir);
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc_file(&mut m, &src).unwrap();
+    let one = |m: &Model, q: &str| m.sql().query_row(q, [], |r| r.get::<_, i64>(0)).unwrap();
+    let (level, wall_type) = (one(&m, "SELECT id FROM level"), one(&m, "SELECT id FROM wall_type"));
+    let w = m
+        .add_wall(&WallSpec { a: (0.0, 13.0), b: (10.0, 13.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+        .unwrap();
+    m.sql().execute("INSERT INTO ext_ref(source, guid, kind, ref) VALUES ('other', '0000000000000000000009', 'wall', ?1)", [w]).unwrap();
+    let form = Form::Cuboid { lo: (2.0, 12.0, -1.0), hi: (3.0, 14.0, 2.0) };
+    let h = m.add_mass(&MassSpec { level, name: "Hole".into(), void: true, inplace: false, form }).unwrap();
+    m.join_geometry(("mass", h), ("wall", w)).unwrap();
+    let ([full, file, back], none) = said(&m, &src);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!((full.len(), file.len()), (1, 1), "{full:?} {file:?}");
+    assert!(back.is_empty() && none, "{back:?}, no changes {none}");
+}
+
+#[test]
+fn a_cut_curtain_wall_is_named() {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let sec = MullionSection::Rect { w: 0.05, d: 0.1 };
+    let cw = m
+        .add_curtain_wall(&CurtainSpec {
+            level,
+            name: "CW".into(),
+            a: (0.0, 3.0),
+            b: (8.0, 3.0),
+            bulge: 0.0,
+            base_offset: 0.0,
+            height: 3.0,
+            u: GridLines::Spacing(1.0),
+            v: GridLines::Spacing(1.5),
+            interior: sec,
+            border: sec,
+            lines: Default::default(),
+            top: vec![],
+        })
+        .unwrap();
+    let h = hole(&mut m, level, 2.0);
+    m.join_geometry(("mass", h), ("curtain_wall", cw)).unwrap();
+    let said = export_ifc_with_warnings(&m).unwrap().1;
+    assert!(said.iter().any(|w| w.starts_with("1 curtain_wall ") && w.contains("the cut by a joined element")), "{said:?}");
 }

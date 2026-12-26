@@ -820,7 +820,7 @@ pub fn patch_file(
     check_source(model, source, src, ctl)?;
     check_shared(model, source)?;
     let mut work = gather(model, source)?;
-    let cuts = crate::ifc::cuts_left_out(model).map_err(failed)?;
+    let cuts = crate::ifc::cuts_left_out(model, Some(source)).map_err(failed)?;
     if work.is_empty() {
         let bytes = ddc_model::fs::copy(src, out).map_err(failed)?;
         return Ok(PatchOutput {
