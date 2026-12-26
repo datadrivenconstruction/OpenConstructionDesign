@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest]
-        part: [n100, mem]
+        part: [time, mem]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
     defaults:
@@ -52,7 +52,7 @@ jobs:
           }
           R
             s="../t$k/crates/render/src/synth.rs"
-            sed -i 's|^            n += 1;|            n += 1; { let s = r.chunks.frame_stats(); if n < 21 \|\| n % 10 == 0 \|\| !s.refining { eprintln!("TRACE n={n} t={:.0} ms={ms:.0} pending={} drawn={}/{} tris={} up={} gpu={}MB denied={} big={} refining={}", t.elapsed().as_secs_f64() * 1000.0, s.pending, s.drawn, s.chunks, s.triangles, s.uploaded_bytes, s.gpu_bytes >> 20, s.denied, s.big, s.refining); } }|' "$s"
+            sed -i 's|^            n += 1;|            n += 1; { let s = r.chunks.frame_stats(); if n < 21 \|\| n % 10 == 0 \|\| !s.refining { mem(\&format!("n={n}"), \&self.device); eprintln!("TRACE n={n} t={:.0} ms={ms:.0} pending={} drawn={}/{} tris={} up={} gpu={}MB denied={} big={} refining={}", t.elapsed().as_secs_f64() * 1000.0, s.pending, s.drawn, s.chunks, s.triangles, s.uploaded_bytes, s.gpu_bytes >> 20, s.denied, s.big, s.refining); } }|' "$s"
             sed -i 's|^    renderer.set_fx(fx);|    let fx = fx.or_else(\|\| std::env::var("EDGES").ok().map(\|e\| { let mut f = FrameFx::from_quality(quality); f.edges = e == "all"; f.contour = e != "none"; f }));\n    renderer.set_fx(fx);|' "$s"
             grep -c "TRACE n=" "$s"; grep -c 'var("EDGES")' "$s"
             python - "$s" <<'P'
@@ -66,7 +66,52 @@ jobs:
           i=s.index("usage: if format == RIG_COLOR"); a=s.rindex("        device\n            .create_texture(",0,i); v="            .create_view(&Default::default())\n"; b=s.index(v,i)
           s=s[:a]+"        let t = "+s[a:b].lstrip().rstrip()+";\n        if format == RIG_COLOR { *PICTURE_OF.lock().unwrap() = Some(t.clone()); }\n        t.create_view(&Default::default())\n"+s[b+len(v):]
           sub("    let still = phase_split(","    rig.save_picture();\n    let still = phase_split(")
+          sub("    let ms: Vec<(f64, f64)> = (0..frames)\n","    mem(\"loaded\", &rig.device);\n    let ms: Vec<(f64, f64)> = (0..frames)\n")
+          sub("    let moving = phase_split(","    mem(\"moved\", &rig.device);\n    let moving = phase_split(")
+          i=s.index("    let still = phase_split("); j=s.index("    Ok(BenchReport {",i)
+          s=s[:j]+"    mem(\"still\", &rig.device);\n    std::thread::sleep(std::time::Duration::from_secs(3));\n    for _ in 0..3 { rig.frame(&mut renderer, &cam); }\n    mem(\"rest\", &rig.device);\n"+s[j:]
           s+="""
+          struct Count;
+          static LIVE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+          static TOP: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+          unsafe impl std::alloc::GlobalAlloc for Count {
+              unsafe fn alloc(&self, l: std::alloc::Layout) -> *mut u8 {
+                  use std::sync::atomic::Ordering::Relaxed;
+                  let now = LIVE.fetch_add(l.size(), Relaxed) + l.size();
+                  TOP.fetch_max(now, Relaxed);
+                  unsafe { std::alloc::GlobalAlloc::alloc(&std::alloc::System, l) }
+              }
+              unsafe fn dealloc(&self, p: *mut u8, l: std::alloc::Layout) {
+                  LIVE.fetch_sub(l.size(), std::sync::atomic::Ordering::Relaxed);
+                  unsafe { std::alloc::GlobalAlloc::dealloc(&std::alloc::System, p, l) }
+              }
+          }
+          #[global_allocator]
+          static COUNT: Count = Count;
+          unsafe extern "system" {
+              fn GetCurrentProcess() -> isize;
+              fn K32GetProcessMemoryInfo(p: isize, c: *mut usize, n: u32) -> i32;
+          }
+          fn mem(what: &str, device: &wgpu::Device) {
+              use std::sync::atomic::Ordering::Relaxed;
+              // cb and faults, then peak and current working set, four pools, private, peak private
+              let mut c = [0usize; 9];
+              unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), c.as_mut_ptr(), 72) };
+              let mb = |b: usize| b as f64 / 1048576.0;
+              let (live, top) = (LIVE.load(Relaxed), TOP.swap(LIVE.load(Relaxed), Relaxed));
+              let mut by = std::collections::BTreeMap::<String, u64>::new();
+              let (mut used, mut held, mut blocks) = (0, 0, vec![]);
+              if let Some(r) = device.generate_allocator_report() {
+                  (used, held) = (r.total_allocated_bytes, r.total_reserved_bytes);
+                  blocks = r.blocks.iter().map(|b| b.size >> 20).collect();
+                  for a in &r.allocations { *by.entry(a.name.clone()).or_default() += a.size; }
+              }
+              let mut by: Vec<_> = by.into_iter().map(|(n, b)| (b, n)).collect();
+              by.sort_by(|a, b| b.cmp(a));
+              let names: Vec<String> = by.iter().take(6).map(|(b, n)| format!("{n}:{:.1}", mb(*b as usize))).collect();
+              eprintln!("MEM {what} private={:.1} peak_private={:.1} ws={:.1} peak_ws={:.1} own={:.1} own_top={:.1} gpu_used={:.1} gpu_held={:.1} blocks={blocks:?} {}",
+                  mb(c[7]), mb(c[8]), mb(c[2]), mb(c[1]), mb(live), mb(top), mb(used as usize), mb(held as usize), names.join(" "));
+          }
           static PICTURE_OF: std::sync::Mutex<Option<wgpu::Texture>> = std::sync::Mutex::new(None);
           impl Rig {
               fn save_picture(&self) {
@@ -85,11 +130,6 @@ jobs:
           """
           open(p,"w",encoding="utf-8",newline="").write(s)
           P
-            # the same repair with less built data waiting: 8 MB as it is, then 4 and 2
-            case $k in
-              3) sed -i 's/BUILT_MAX: u64 = 8 << 20/BUILT_MAX: u64 = 4 << 20/' "../t$k/crates/render/src/chunk_build.rs";;
-              4) sed -i 's/BUILT_MAX: u64 = 8 << 20/BUILT_MAX: u64 = 2 << 20/' "../t$k/crates/render/src/chunk_build.rs";;
-            esac
             grep -n "BUILT_MAX: u64" "../t$k/crates/render/src/chunk_build.rs" || true
             # no unit of the version before is taken for this one's
             rm -rf target/release/.fingerprint/ddc-* target/release/examples
@@ -99,7 +139,7 @@ jobs:
           done
           sha256sum ../bin/p*
         env:
-          COMMITS: a8b4c910992fe0ea576246ad6c269e8a7c7b428d 3ccc3075a1bb6b1e938c8165d64611a7785404f6 3ccc3075a1bb6b1e938c8165d64611a7785404f6 3ccc3075a1bb6b1e938c8165d64611a7785404f6
+          COMMITS: a8b4c910992fe0ea576246ad6c269e8a7c7b428d 60e5ce0de451f7f877d77b1dc03cb5dabc1182be
           EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: loading, frame by frame
         timeout-minutes: 85
@@ -108,14 +148,12 @@ jobs:
           PART: ${{ matrix.part }}
         run: |
           case $PART in
-            n20) A="20000 640 360"; T="1 2 3";;
-            n100) A="100000 640 360"; T="1";;
-            mem) A="250000 160 90"; T="1 2 3";;
+            time) L="20000,640,360,1 20000,640,360,2 100000,640,360,1";;
+            mem) L="20000,160,90,1 100000,160,90,1 250000,160,90,1 20000,160,90,2 100000,160,90,2 250000,160,90,2";;
           esac
-          for t in $T; do for k in 1 2 3 4; do
-            [ $PART.$k.$t != n100.1.1 ] || continue
-            echo "== commit$k $PART $t"
-            PICTURE="pic$k.raw" python - "../bin/p$k$EXE" "commit$k" $A <<'P'
+          for l in $L; do IFS=, read -r N W H t <<< "$l"; for k in 1 2; do
+            A="$N $W $H"; echo "== commit$k $N $t"
+            PICTURE="pic$k-$N.raw" python - "../bin/p$k$EXE" "commit$k" $A <<'P'
           import subprocess, sys, ctypes, ctypes.wintypes as w
           class C(ctypes.Structure):
               _fields_ = [("cb", w.DWORD), ("faults", w.DWORD)] + [(n, ctypes.c_size_t) for n in ("peak", "ws", "a", "b", "c", "d", "page", "peakpage")]
@@ -131,9 +169,8 @@ jobs:
           P
           done; done
           python - <<'P'
-          import os
-          pics = {k: open(f"pic{k}.raw", "rb").read() for k in (1, 2, 3, 4) if os.path.exists(f"pic{k}.raw")}
-          first = min(pics)
-          for k, b in pics.items():
-              print("PICTURES", first, k, len(b), "differing bytes", sum(x != y for x, y in zip(pics[first], b)) + abs(len(b) - len(pics[first])))
+          import glob
+          for f in sorted(glob.glob("pic1-*.raw")):
+              a, b = open(f, "rb").read(), open(f.replace("pic1", "pic2"), "rb").read()
+              print("PICTURES", f, len(a), "differing bytes", sum(x != y for x, y in zip(a, b)) + abs(len(b) - len(a)))
           P
