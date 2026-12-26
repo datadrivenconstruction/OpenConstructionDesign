@@ -14,7 +14,7 @@ use web_time::UNIX_EPOCH;
 use rusqlite::{params, Connection, OptionalExtension};
 use sha2::{Digest, Sha256};
 
-use crate::{Error, Model};
+use crate::{Error, Model, Snapshots};
 
 const NEW_COLUMNS: [&str; 7] = [
     "content_hash TEXT NOT NULL DEFAULT ''",
@@ -101,8 +101,13 @@ fn digest_i64(h: Sha256) -> i64 {
     i64::from_le_bytes(b)
 }
 
-/// Remembers the shared rows as this import left them.
-pub fn note_shared_base(db: &Connection, source: &str) -> Result<(), Error> {
+/// Remembers the shared rows as this import left them; undo brings the earlier record back.
+pub fn note_shared_base(db: &Connection, snaps: &mut Snapshots, source: &str) -> Result<(), Error> {
+    let max_key = |table: &str| format!("src_shared_max:{source}:{table}");
+    let hash_key = format!("src_shared_hash:{source}");
+    let mut keys: Vec<String> = SHARED_ROWS.iter().map(|(table, _)| max_key(table)).collect();
+    keys.push(hash_key.clone());
+    snaps.save_meta(db, &keys)?;
     let mut h = Sha256::new();
     for (table, key) in SHARED_ROWS {
         let mut limit = 0i64;
@@ -116,12 +121,12 @@ pub fn note_shared_base(db: &Connection, source: &str) -> Result<(), Error> {
         }
         db.execute(
             "INSERT OR REPLACE INTO meta(key,value) VALUES (?1,?2)",
-            params![format!("src_shared_max:{source}:{table}"), limit],
+            params![max_key(table), limit],
         )?;
     }
     db.execute(
         "INSERT OR REPLACE INTO meta(key,value) VALUES (?1,?2)",
-        params![format!("src_shared_hash:{source}"), digest_i64(h)],
+        params![hash_key, digest_i64(h)],
     )?;
     Ok(())
 }
