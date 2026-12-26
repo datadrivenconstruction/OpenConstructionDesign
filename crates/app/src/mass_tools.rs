@@ -2007,6 +2007,22 @@ mod tests {
         let r = ed.model.apply_boolean(&ddc_model::BoolRequest { op, a, b, name: None }).unwrap();
         ed.reload().unwrap();
         assert_eq!(drawn(&ed), [r]);
+        let print = |ed: &Editor, what: &str| {
+            let mut meshes = vec![];
+            scene_meshes(&ed.model, crate::scene_origin::SceneOrigin::default(), &mut meshes);
+            for m in &meshes {
+                let id = mass_of_element(&ed.model, m.element).unwrap();
+                eprintln!("PIC {what} mesh {id} {:?} {:?}", m.positions, m.indices);
+            }
+            for (id, rings) in plan_sections(&ed.model, 1.0) {
+                eprintln!("PIC {what} plan {id} {:?}", rings.iter().map(|r| r.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>()).collect::<Vec<_>>());
+            }
+        };
+        print(&ed, "after");
+        ed.model.release_boolean(r).unwrap();
+        ed.reload().unwrap();
+        print(&ed, "before");
+        panic!("pictures");
         // the hole goes through: the section has an outer and an inner outline
         assert_eq!(plan_sections(&ed.model, 1.0)[0].1.len(), 2);
 
