@@ -125,6 +125,11 @@ fn probe_growth_of_the_new_checks() {
                 _ = writeln!(std::io::stderr(), "BUILT x1 WARN {name} #{round} {label}: {:.1?} n={n}", t.elapsed());
             }
         }
+        for _ in 0..3 {
+            let t = std::time::Instant::now();
+            let _copy = m.worker_copy().unwrap();
+            _ = writeln!(std::io::stderr(), "BUILT x1 WARN {name} worker copy {:.1?}", t.elapsed());
+        }
         report(name, &m);
         for round in 0..if name == "tall16" { 2 } else { 0 } {
             for (label, no_built, no_lying) in [("both", false, false), ("enclosure only", false, true), ("neither", true, true)] {
