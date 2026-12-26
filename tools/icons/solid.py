@@ -192,6 +192,7 @@ def write(root):
     import solid_iso  # noqa: F401
     import solid_modify  # noqa: F401  (registers its glyphs)
     import solid_start  # noqa: F401
+    import solid_view  # noqa: F401
 
     root = Path(root)
     for style, dark in (("solid_light", False), ("solid_dark", True)):
