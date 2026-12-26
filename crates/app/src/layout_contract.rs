@@ -6686,7 +6686,8 @@ fn qa_xlsx_loss(lang: Lang) {
             // dropping parts of the old book is the danger action, apart from the safe one
             let (keep, go) = (t("xlloss.keep"), t("xlloss.export_anyway"));
             let (keep, go) = (button(&p, &tag, keep).rect, button(&p, &tag, go).rect);
-            assert!(go.max.x <= keep.min.x + EPS, "{tag}: Export anyway not left of Keep");
+            let (near, far) = if crate::flag_lang(false).is_rtl() { (keep, go) } else { (go, keep) };
+            assert!(near.max.x <= far.min.x + EPS, "{tag}: Export anyway not left of Keep");
         }
     }
 }
