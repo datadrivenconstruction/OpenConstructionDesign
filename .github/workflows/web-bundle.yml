@@ -1,91 +1,52 @@
 name: web-bundle
-# Builds the browser editor bundle (docs/BROWSER.md) and keeps it as a run artifact for 14 days.
+# Probe only, never joined: start time of two finished bundles on one machine, in turns.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['crates/web-editor/**', 'crates/app/src/web.rs', 'tools/web/**', 'Cargo.lock', '.github/workflows/web-bundle.yml']
 permissions:
   contents: read
-concurrency:
-  group: web-bundle-${{ github.ref }}
-  cancel-in-progress: true
-env:
-  CARGO_TERM_COLOR: never
-  CARGO_INCREMENTAL: "0"
+  actions: read
 jobs:
-  # the draft the page autosaves and undo after it; the tests need the `link` feature, which the default build lacks
-  draft:
+  compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - name: toolchain
-        run: |
-          rustup toolchain install 1.95.0 --profile minimal
-          rustup default 1.95.0
-      - name: draft tests
-        run: cargo test --locked -p ddc-app --no-default-features --features link --test web_draft --test web_draft_undo
-  bundle:
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-      - name: toolchain
-        run: |
-          rustup toolchain install 1.95.0 --profile minimal --target wasm32-unknown-unknown
-          rustup default 1.95.0
-          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm binaryen
-          want=$(awk '/^name = "wasm-bindgen"$/ {getline; gsub(/version = |"/, ""); print; exit}' Cargo.lock)
-          python3 tools/net_files.py get "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$want/wasm-bindgen-$want-x86_64-unknown-linux-musl.tar.gz" "$RUNNER_TEMP/wasm-bindgen.tar.gz"
-          tar -xzf "$RUNNER_TEMP/wasm-bindgen.tar.gz" -C "$RUNNER_TEMP"
-          echo "WASM_BINDGEN=$RUNNER_TEMP/wasm-bindgen-$want-x86_64-unknown-linux-musl/wasm-bindgen" >> "$GITHUB_ENV"
-      - name: build bundle
-        env:
-          CC_wasm32_unknown_unknown: clang
-          AR_wasm32_unknown_unknown: llvm-ar
-          CARGO_TARGET_DIR: ${{ runner.temp }}/tgt
-          BUNDLE_JOBS: "4"
-          PYTHON: python3
-          WASM_REPORT: ${{ runner.temp }}/wasm-size.json
-        # brotli: the size budget compares compressed sizes only with the codec it was measured with
-        run: |
-          python3 -m pip install -q brotli
-          bash tools/web/build_bundle.sh
-      - uses: actions/upload-artifact@v4
-        if: always() # what grew is asked just when the size budget stops the build
-        with:
-          name: wasm-size
-          path: ${{ runner.temp }}/wasm-size.json
-          retention-days: 14
-      - name: share link and open own IFC (share_test.py)
-        run: |
-          pip install -q playwright && python3 -m playwright install --with-deps chromium > /dev/null
-          python3 tools/web/share_test.py dist/web-editor --ifc crates/io/tests/data/ifc_samples/building-architecture.ifc --shots "$RUNNER_TEMP/shots"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: share-shots
-          path: ${{ runner.temp }}/shots
-          retention-days: 14
-      # size budget runs inside build_bundle.sh (tools/web/size_budget.json); this is the timing of the same bundle
-      - name: headless timing (first frame, longest main-thread task)
-        timeout-minutes: 15
-        continue-on-error: true # measuring only until the first numbers are in tools/web/measure_ledger.jsonl
-        run: |
-          pip install playwright brotli
-          python3 -m playwright install --with-deps chromium
-          python3 tools/web/measure.py --pkg dist/web-editor --check | tee measure.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: web-editor-measure
-          path: measure.json
-          retention-days: 14
-        if: always()
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: web-editor
-          path: dist/web-editor
-          retention-days: 14
-      - name: packed copies behind the site's .htaccess
-        run: bash tools/web/site_check.sh dist/web-editor
+          path: before
+          run-id: 51950027273
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-editor
+          path: after
+          run-id: 51955201685
+          github-token: ${{ github.token }}
+      - name: starts in turns
+        run: |
+          pip install -q playwright brotli
+          python3 -m playwright install --with-deps chromium > /dev/null
+          cat > compare.py <<'PY'
+          import json, re, statistics as st, subprocess, sys
+          keys = ["init_ms", "first_frame_ms", "wall_s_to_first_frame", "longtask_total_ms"]
+          got = {"before": [], "after": []}
+          for turn in range(13):  # turn 0 warms the disk cache and is not counted
+              for b in (("before", "after") if turn % 2 else ("after", "before")):
+                  r = subprocess.run([sys.executable, "tools/web/measure.py", "--pkg", b], capture_output=True, text=True)
+                  m = re.search(r'^\{.*"wasm_bytes.*\}$', r.stdout, re.M)
+                  if not m:
+                      print(turn, b, "NO RESULT", r.returncode, r.stdout[-300:], r.stderr[-300:], flush=True)
+                      continue
+                  d = json.loads(m[0])
+                  print(turn, b, d.get("wasm_bytes"), [d.get(k) for k in keys], flush=True)
+                  if turn:
+                      got[b].append(d)
+          print("counted", {b: len(v) for b, v in got.items()})
+          for k in keys:
+              a, c = ([d[k] for d in got[b] if d.get(k) is not None] for b in ("before", "after"))
+              x, y = st.median(a), st.median(c)
+              print(f"MEDIAN {k}: before {x:.1f} ({min(a):.1f}..{max(a):.1f})  after {y:.1f} ({min(c):.1f}..{max(c):.1f})  {100 * (y / x - 1):+.1f} %")
+          sys.exit(min(map(len, got.values())) < 8)
+          PY
+          python3 compare.py
