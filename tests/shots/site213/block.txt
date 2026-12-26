@@ -1,0 +1,24 @@
+size 1920x1200
+scale 1
+lang en
+theme light
+open ../show2/block_site.ddc
+level Level 1
+fold left=0
+fit
+frames 10
+quiet
+shot t-gen-plan.png
+level Level 4
+fit
+frames 10
+shot t-gen-level.png
+run view.3d
+wait 2
+run view.style_realistic
+sky evening
+render preset=final sun=235/28
+cam -16,-27,26 18,7,7
+frames 10
+wait 4
+shot t-gen-3d.png

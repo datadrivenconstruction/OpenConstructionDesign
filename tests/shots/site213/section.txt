@@ -1,0 +1,17 @@
+size 1920x1200
+scale 1
+lang en
+theme light
+open office.ddc
+level Level 1
+fold left=0
+fit
+frames 10
+quiet
+run view.3d
+wait 2
+run view.style_realistic
+run view.section_box
+frames 10
+wait 4
+shot t-section.png

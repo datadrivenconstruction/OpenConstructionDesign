@@ -1,0 +1,18 @@
+size 1920x1200
+scale 1
+lang en
+theme light
+open office.ddc
+level Level 1
+fold left=0
+fit
+frames 10
+quiet
+mode select
+mode wall
+at 6,6
+at 16,6
+at 16,14
+hover 24,14
+frames 8
+shot t-draw.png

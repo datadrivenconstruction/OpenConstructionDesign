@@ -1,0 +1,27 @@
+size 1920x1200
+scale 1
+lang en
+theme light
+open office.ddc
+level Level 1
+fold left=0
+fit
+frames 10
+quiet
+mode select
+shot t-none.png
+at 17.3,24
+point 1300,1080
+frames 12
+shot t-wall-n.png
+key escape
+at 23.6,24
+point 1300,1080
+frames 12
+shot t-wall-n2.png
+key escape
+at 17.3,0
+point 1300,1080
+frames 12
+shot t-wall-s.png
+key escape

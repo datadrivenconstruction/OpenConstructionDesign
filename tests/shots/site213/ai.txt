@@ -1,0 +1,10 @@
+size 1920x1200
+scale 1
+lang en
+theme light
+open office.ddc
+level Level 1
+fit
+settings ai
+frames 10
+shot t-ai.png

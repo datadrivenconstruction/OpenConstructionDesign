@@ -52,7 +52,7 @@
   "floors_below": 0,
   "floor_height_m": 3.6,
   "footprint": {
-   "width_m": 70.0,
+   "width_m": 40.0,
    "depth_m": 24.0
   },
   "lift": true
@@ -62,7 +62,7 @@
    {
     "kind": "open_space",
     "name": "Open space",
-    "count": 6
+    "count": 2
    },
    {
     "kind": "office",

@@ -154,6 +154,8 @@ jobs:
           abs() { local d; d=$(cd "$1" && pwd); if command -v cygpath > /dev/null; then cygpath -m "$d"; else echo "$d"; fi; }
           app=target/debug/ddc-app; [ -f "$app.exe" ] && app="$app.exe"
           mkdir -p shots; out=$(abs shots); root=$(abs .); : > shots/failed.txt
+          mkdir -p appdata/ddc-editor; export APPDATA=$(abs appdata)
+          printf 'ui.ctx_bar=hidden\nprops_width=340\n' > appdata/ddc-editor/prefs.txt
           list=()
           if [ -n "$INLINE" ]; then printf '%b\n' "$INLINE" > shots/inline.src; list+=("shots/inline.src"); fi
           set -f; for pat in $SCRIPTS; do set +f

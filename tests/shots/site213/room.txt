@@ -1,0 +1,15 @@
+size 1920x1200
+scale 1
+lang en
+theme light
+open office.ddc
+level Level 1
+fold left=0
+fit
+frames 10
+quiet
+mode select
+select-room 101
+point 1300,1080
+frames 12
+shot t-room.png
