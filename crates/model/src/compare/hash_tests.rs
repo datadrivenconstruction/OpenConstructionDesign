@@ -317,16 +317,21 @@ fn hashing_a_large_blob_is_fast_and_far_below_the_text_path() {
     let m = Model::open(":memory:").unwrap();
     let blob: Vec<u8> = (0..8usize << 20).map(|i| (i.wrapping_mul(2654435761) >> 7) as u8).collect();
     put_mesh(&m.db, &blob);
-    let t = Instant::now();
-    let fast = content_hash_db(&m.db).unwrap();
-    let fast_ms = t.elapsed().as_millis();
-    let t = Instant::now();
-    let slow = content_hash_db_legacy(&m.db).unwrap();
-    let slow_ms = t.elapsed().as_millis();
+    let (mut fast, mut slow) = (0, 0);
+    let (fast_s, slow_s) = crate::turns::best_in_turns("hash of 8 MB", ["bytes", "text"], 3, |text| {
+        let t = Instant::now();
+        if text {
+            slow = content_hash_db_legacy(&m.db).unwrap();
+        } else {
+            fast = content_hash_db(&m.db).unwrap();
+        }
+        t.elapsed().as_secs_f64()
+    });
+    let (fast_ms, slow_ms) = (fast_s * 1e3, slow_s * 1e3);
     assert_ne!(fast, slow, "two methods, two values");
-    assert!(fast_ms < 1000, "8 MB blob took {fast_ms} ms");
+    assert!(fast_ms < 1000.0, "8 MB blob took {fast_ms} ms");
     assert!(
-        fast_ms * 10 < slow_ms,
+        fast_ms * 10.0 < slow_ms,
         "raw-byte hash {fast_ms} ms is not 10x below the text hash {slow_ms} ms"
     );
 }
