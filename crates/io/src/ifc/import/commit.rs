@@ -88,6 +88,9 @@ fn dump(
     Ok(rows)
 }
 
+/// The join and arcs of a roof as they stand here.
+const EXT_HERE: &str = "SELECT group_concat(bulges || ' ' || w0 || ' ' || ifnull(join_roof, '')) FROM roof_ext WHERE roof=?1";
+
 struct Linker<'a> {
     db: &'a Connection,
     snaps: &'a mut Snapshots,
@@ -155,6 +158,114 @@ impl<'a> Linker<'a> {
         }
         v.push(dump(self.db, "prop", "ref", id, table)?);
         Ok(v)
+    }
+
+    /// A roof that comes as a mesh, or a mesh that comes as a roof: the old row goes, so that
+    /// no duplicate stands beside the new one. True: the old one is pinned, nothing is written.
+    fn change_kind(&mut self, kind: &'static str, index: usize) -> Result<bool, Error> {
+        let Some((guid, _)) = self.elems.get(&(kind, index)).copied() else {
+            return Ok(false);
+        };
+        let Some((old, _)) = self.linked.get(guid) else {
+            return Ok(false);
+        };
+        if !matches!((old.as_str(), kind), ("roof", "mesh") | ("mesh", "roof")) {
+            return Ok(false);
+        }
+        if self.merge.replace_blocked(self.db, guid, kind)? {
+            self.seen.insert(guid.to_string());
+            self.sync.warnings.push(format!("'{guid}' stays as it is: the element is pinned"));
+            return Ok(true);
+        }
+        if self.merge.replace_kind(self.db, &mut *self.snaps, guid, kind)? == Some(true) {
+            self.sync.warnings.push(format!("'{guid}' is now a {kind}: what was edited here is replaced"));
+        }
+        self.linked.remove(guid);
+        Ok(false)
+    }
+
+    /// Three-way rule for one thing `DDC_Roof` states beyond the roof's row: the file's is
+    /// written when the file changed it and it was not edited here since the last import.
+    #[allow(clippy::too_many_arguments)]
+    fn stated_part(
+        &mut self,
+        guid: &str,
+        id: i64,
+        field: &str,
+        theirs: String,
+        // pinned: nothing is written, the base still moves on
+        pinned: bool,
+        here: &str,
+        write: impl FnOnce(&Connection, &mut Snapshots) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        let db = self.db;
+        let now = |db: &Connection| -> Result<serde_json::Value, Error> {
+            let v: Option<String> = db.query_row(here, [id], |r| r.get(0))?;
+            Ok(serde_json::Value::String(v.unwrap_or_default()))
+        };
+        let theirs = serde_json::Value::String(theirs);
+        let written = format!("{field}.here");
+        let base = self.merge.base_value(db, guid, field)?;
+        let was = self.merge.base_value(db, guid, &written)?;
+        let apply = match &base {
+            _ if pinned => false,
+            None => true,
+            Some(b) if *b == theirs => false,
+            Some(_) => {
+                let untouched = was == Some(now(db)?);
+                if !untouched {
+                    self.sync.warnings.push(format!("'{guid}': changed here and in the file, kept as here"));
+                }
+                untouched
+            }
+        };
+        let after = if apply {
+            write(db, &mut *self.snaps)?;
+            Some(now(db)?)
+        } else {
+            was
+        };
+        self.merge.base_only(guid, "roof", id, field, theirs);
+        if let Some(after) = after {
+            self.merge.base_only(guid, "roof", id, &written, after);
+        }
+        Ok(())
+    }
+
+    /// Joins roof `id` to a target that is here again: the file's statement did not change, so
+    /// [`Self::stated_part`] leaves it. Arcs edited here stay.
+    fn join_again(
+        &mut self,
+        guid: &str,
+        id: i64,
+        x: &super::RoofExtras,
+        target: i64,
+        was: Option<serde_json::Value>,
+    ) -> Result<(), Error> {
+        let db = self.db;
+        let here = |db: &Connection| -> Result<String, Error> {
+            let v: Option<String> = db.query_row(EXT_HERE, [id], |r| r.get(0))?;
+            Ok(v.unwrap_or_default())
+        };
+        let joined: Option<bool> = db
+            .query_row("SELECT join_roof IS NOT NULL FROM roof_ext WHERE roof=?1", [id], |r| r.get(0))
+            .optional()?;
+        if joined == Some(true) {
+            return Ok(());
+        }
+        let shape = |v: &str| v.rsplit_once(' ').map_or("", |p| p.0).to_string();
+        let untouched = was.as_ref().and_then(|v| v.as_str()).is_some_and(|w| shape(w) == shape(&here(db).unwrap_or_default()));
+        if joined.is_some() {
+            self.snaps.save(db, "roof_ext", "roof", id)?;
+            exec(db, "UPDATE roof_ext SET join_roof=?2 WHERE roof=?1", params![id, target])?;
+        } else {
+            super::host_voids::commit_roof_ext(db, &mut *self.snaps, id, x, Some(target))?;
+        }
+        if untouched {
+            let now = serde_json::Value::String(here(db)?);
+            self.merge.base_only(guid, "roof", id, "~ext.here", now);
+        }
+        Ok(())
     }
 
     /// Existing row for plan element (kind, index); snapshots it before the rewrite.
@@ -793,6 +904,12 @@ pub(in crate::ifc) fn commit_with_ctl(
             linked.insert(g, v);
         }
     }
+    // a re-import saves the properties of each linked number whatever their kind: without an
+    // index every save scans the table. It lives only for this commit; an error or a cancel
+    // rolls it back with everything else
+    if !linked.is_empty() {
+        exec(db, "CREATE INDEX IF NOT EXISTS import_prop_ref ON prop(ref)", [])?;
+    }
     let merge = Merge::new(&source, policy);
     let mut lk = Linker {
         db,
@@ -1365,6 +1482,10 @@ pub(in crate::ifc) fn commit_with_ctl(
         }
     }
     crate::ifc::laps::mark("c_members");
+    // model id of each planned roof
+    let mut ru: Vec<Option<i64>> = vec![None; pl.roofs.len()];
+    let extras: HashMap<usize, &super::RoofExtras> = pl.roof_extras.iter().map(|e| (e.0, &e.1)).collect();
+    let by_source: HashMap<&str, usize> = pl.roof_extras.iter().map(|e| (e.1.source.as_str(), e.0)).collect();
     for (k, r) in pl.roofs.iter().enumerate() {
         let s = ddc_model::RoofSpec {
             level: lv[r.level],
@@ -1374,15 +1495,105 @@ pub(in crate::ifc) fn commit_with_ctl(
             fascia: r.fascia,
             kind: r.kind.clone(),
         };
+        // converted or merged here from its mesh: stays as edited
+        if let Some((t, id)) = lk.kept("roof", k)? {
+            lk.done_kept("roof", k, (&t, id))?;
+            continue;
+        }
+        if lk.change_kind("roof", k)? {
+            continue;
+        }
         let ex = lk.existing("roof", k)?;
         match ddc_model::put_roof(db, &s, ex) {
             Ok(id) => {
-                let holes = pl.roof_holes.iter().filter(|h| h.0 == k).map(|h| &h.1);
-                super::host_voids::commit_roof_holes(db, &mut *lk.snaps, id, holes)?;
+                match extras.get(&k) {
+                    // the overhang per edge is part of the vertices the merge compares
+                    Some(x) => {
+                        if ex.is_some() || !x.eaves.is_empty() {
+                            ddc_model::put_roof_eaves(db, id, &x.eaves)?;
+                        }
+                    }
+                    None => {
+                        let holes = pl.roof_holes.iter().filter(|h| h.0 == k).map(|h| (&h.1, h.2));
+                        super::host_voids::commit_roof_holes(db, &mut *lk.snaps, id, holes)?;
+                    }
+                }
+                ru[k] = Some(id);
                 lk.done("roof", k, id)?
             }
             Err(e) => lk.sync.warnings.push(format!("roof skipped: {e}")),
         }
+    }
+    // after all roofs: a join names another of them
+    for (k, x) in &pl.roof_extras {
+        let Some(id) = ru[*k] else { continue };
+        let guid = lk.elems.get(&("roof", *k)).map_or("", |e| e.0);
+        // deleted here: nothing of it is written
+        if lk.zombies.contains(&("roof", id)) {
+            continue;
+        }
+        let pinned = lk.merge.blocked_by_pin(db, "roof", id)?;
+        let mut join = x.join.as_deref().and_then(|g| by_source.get(g)).and_then(|at| ru[*at]);
+        // a target kept as edited here, or not rewritten, still stands under its old row
+        if join.is_none() {
+            if let Some((_, row)) = x.join.as_ref().and_then(|g| lk.linked.get(g)).filter(|l| l.0 == "roof") {
+                join = db.query_row("SELECT id FROM roof WHERE id=?1", [row], |r| r.get(0)).optional()?;
+            }
+        }
+        // a target that stays deleted here goes with `bury`: nothing may name its row
+        let found = join.is_some();
+        let join = join.filter(|t| !lk.zombies.contains(&("roof", *t)));
+        // the join was last lost to the very target stated now: it is here again (deleted here and
+        // taken back). A target merely new in the file is `stated_part`'s work.
+        let was_lost = x.join.is_some()
+            && lk.merge.base_value(db, guid, "~join.lost")?.as_ref().and_then(|v| v.as_str()) == x.join.as_deref();
+        // removed by hand: not joined again, and no loss to tell of
+        let off = lk.merge.base_value(db, guid, "~join.off")?.as_ref().and_then(|v| v.as_str()) == Some("1");
+        lk.merge.base_only(guid, "roof", id, "~join.off", serde_json::Value::String(if off { "1" } else { "" }.into()));
+        if !pinned {
+            // warned once: the base notes the target the join was last lost to
+            let lost = x.join.as_deref().filter(|_| join.is_none()).unwrap_or_default();
+            if !lost.is_empty() && !was_lost && !off {
+                lk.sync.warnings.push(format!("'{guid}': the roof it is joined to was not written, the join is lost"));
+            }
+            lk.merge.base_only(guid, "roof", id, "~join.lost", serde_json::Value::String(lost.into()));
+        }
+        let was = lk.merge.base_value(db, guid, "~ext.here")?;
+        let holes: Vec<_> = pl.roof_holes.iter().filter(|h| h.0 == *k).map(|h| (&h.1, h.2)).collect();
+        lk.stated_part(
+            guid,
+            id,
+            "~openings",
+            format!("{:?}", x.openings),
+            pinned,
+            "SELECT group_concat(v, ';') FROM (SELECT o.dormer || s.data AS v FROM host_opening o \
+             JOIN sketch s ON s.host_kind='host_opening' AND s.host=o.id \
+             WHERE o.host_kind='roof' AND o.host=?1 ORDER BY v)",
+            |db, snaps| super::host_voids::commit_roof_holes(db, snaps, id, holes.into_iter()),
+        )?;
+        lk.stated_part(
+            guid,
+            id,
+            "~ext",
+            // a join that could not be written is taken up again when its target comes back
+            format!("{:?} {:?} {found}", x.arcs, x.join),
+            pinned,
+            EXT_HERE,
+            |db, snaps| super::host_voids::commit_roof_ext(db, snaps, id, x, join.filter(|_| !off)),
+        )?;
+        if let Some(target) = join.filter(|_| was_lost && !off && !pinned) {
+            lk.join_again(guid, id, x, target, was)?;
+        }
+        lk.stated_part(
+            guid,
+            id,
+            "~lanterns",
+            format!("{:?}", x.skylights),
+            pinned,
+            "SELECT group_concat(v, ';') FROM (SELECT x || ' ' || y || ' ' || width || ' ' || length || ' ' || curb AS v \
+             FROM skylight WHERE roof=?1 ORDER BY v)",
+            |db, snaps| super::host_voids::commit_roof_lanterns(db, snaps, id, x),
+        )?;
     }
     for (k, c) in pl.ceilings.iter().enumerate() {
         let s = ddc_model::CeilingSpec {
@@ -1516,6 +1727,9 @@ pub(in crate::ifc) fn commit_with_ctl(
                 (pb, m.indices.iter().flat_map(|i| i.to_le_bytes()).collect())
             }
         };
+        if lk.change_kind("mesh", k)? {
+            continue;
+        }
         let id = match lk.existing("mesh", k)? {
             Some(id) => {
                 exec(
@@ -1555,6 +1769,7 @@ pub(in crate::ifc) fn commit_with_ctl(
     lk.sync.conflicts = lk.merge.stats.conflicts;
     lk.sync.locked = std::mem::take(&mut lk.merge.stats.locked);
     crate::ifc::laps::mark("c_finish");
+    exec(db, "DROP INDEX IF EXISTS import_prop_ref", [])?;
     Ok(lk.sync)
 }
 

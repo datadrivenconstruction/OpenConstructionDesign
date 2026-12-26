@@ -580,7 +580,7 @@ impl Merge {
         let Some((old_kind, id)) = link else {
             return Ok(false);
         };
-        if old_kind == kind || !super::DELETABLE.contains(&old_kind.as_str()) {
+        if old_kind == kind || !replaceable(&old_kind, kind) {
             return Ok(false);
         }
         self.blocked_by_pin(db, &old_kind, id)
@@ -605,7 +605,7 @@ impl Merge {
         let Some((rowid, old_kind, id)) = link else {
             return Ok(None);
         };
-        if old_kind == kind || !super::DELETABLE.contains(&old_kind.as_str()) {
+        if old_kind == kind || !replaceable(&old_kind, kind) {
             return Ok(None);
         }
         let n: i64 = db.query_row(
@@ -1379,4 +1379,9 @@ fn hosts_local_work(
         }
     }
     Ok(false)
+}
+
+/// A roof is replaced only by a body that stands for it: it is not deleted with its file element.
+fn replaceable(old: &str, new: &str) -> bool {
+    super::DELETABLE.contains(&old) || (old == "roof" && new == "mesh")
 }

@@ -607,7 +607,7 @@ pub use clock::{Clock, FIXED_EPOCH_MS};
 pub use replay::{JournalReplay, ReplayStop};
 pub use ddc_ops;
 pub use imported::{
-    mesh_area_volume, mesh_blobs, put_beam, put_ceiling, put_column, put_roof, ImportedMesh, PropWrite,
+    mesh_area_volume, mesh_blobs, put_beam, put_ceiling, put_column, put_roof, put_roof_eaves, put_roof_ext, put_roof_opening, put_skylight, ImportedMesh, PropWrite,
     WALL_COMPUTED_MARKER, WALL_IS_EXTERNAL_KEY,
 };
 pub use instance_set::{

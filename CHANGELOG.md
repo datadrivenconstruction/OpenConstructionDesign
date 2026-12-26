@@ -18,6 +18,12 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The wall area of a room under a roof in the finishes schedule now ends at the underside of the roof; before, it was the perimeter times the room height. Such areas become smaller, also in existing projects.
 ### Known limits
 - Where two roofs overlap and are not joined, the lower one ends the room, even where it runs on inside the house.
+- Importing a file again no longer slows down with the square of the number of elements.
+- A flat or vaulted roof, a roof with openings or dormers, a joined roof and a roof with skylights now come back as such from our own IFC file.
+- When the roof body in an IFC file differs from the roof our properties state, the body is kept and the import says so.
+- A vaulted roof, or one with skylights or openings, in a file written by 2.1.x now comes in as an editable mesh with a warning: such files do not state these parts.
+- A roof join you removed by hand stays removed when the file is imported again; one removed before 2.1.3 may come back once.
+- Walls are not tied to their roof after an IFC import: they keep the top they had.
 ## 2.1.2 (2026-12-25)
 
 **Straight walls under pitched roofs are trimmed to the roof; exceptions are listed below.** In an existing project the thin spikes are gone without any edit. A wall gets a new top when it or its roof is edited, for example when you move the wall or change the slope or overhang of the roof, or when a new wall joins it at a corner; one undo takes it back. A top you set by hand stays, and one attached by hand still follows its roof.

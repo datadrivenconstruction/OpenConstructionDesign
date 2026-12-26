@@ -17,6 +17,8 @@ mod mep_links;
 mod project;
 mod routes;
 mod props;
+mod roof_exact;
+pub use roof_exact::RoofExtras;
 mod segments;
 mod source;
 pub(crate) mod spool;
@@ -471,7 +473,9 @@ pub struct Plan {
     pub members: Vec<PMember>,
     pub roofs: Vec<PRoof>,
     /// Plan rings (counter-clockwise) cut into roofs as host openings: (roof index, ring).
-    pub roof_holes: Vec<(usize, Vec<(f64, f64)>)>,
+    pub roof_holes: Vec<(usize, Vec<(f64, f64)>, bool)>,
+    /// (roof index, what its `DDC_Roof` states beyond the row).
+    pub roof_extras: Vec<(usize, RoofExtras)>,
     pub ceilings: Vec<PCeiling>,
     pub stairs: Vec<PStair>,
     pub ramps: Vec<PRamp>,
@@ -1973,6 +1977,23 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     let mut slab_ix: HashMap<u32, usize> = HashMap::new();
     let mut slab_ent: HashMap<u32, usize> = HashMap::new();
     let mut roof_ent: HashMap<u32, usize> = HashMap::new();
+    let mut lantern_holes: HashSet<u32> = HashSet::new();
+    let ddc_roofs: HashMap<u32, HashMap<String, String>> = props
+        .keys()
+        .filter(|id| f.type_of(**id) == Some("IFCROOF"))
+        .filter_map(|id| Some((*id, pset(f, &props, *id, "DDC_Roof")?)))
+        .collect();
+    let mut checker = roof_exact::Checker {
+        by_guid: ddc_roofs.keys().map(|id| (guid_of(*id), *id)).collect(),
+        roofs: ddc_roofs,
+        storey_of: &storey_of,
+        ctx: &ctx,
+        scratch: None,
+        levels: HashMap::new(),
+        types: HashMap::new(),
+        built: HashMap::new(),
+        checked: HashMap::new(),
+    };
     let mut room_ix: HashMap<u32, usize> = HashMap::new();
     let mut sep_ix: HashMap<u32, usize> = HashMap::new();
     let is_roof_part = |id: u32, e: &Entity| {
@@ -2010,14 +2031,33 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         if ty == "IFCROOF" {
             if let Some(kv) = pset(f, &props, id, "DDC_Roof") {
                 let n = pl.roofs.len();
-                match exact_roof(&rd, &mut pl, &mut slab_ix, st, &ctx, id, &kv) {
-                    Ok(()) => {
+                let exact = checker.check(&mut rd, &mut pl, id, 0).and_then(|note| {
+                    let x = roof_exact::extras(&kv)?;
+                    exact_roof(&rd, &mut pl, &mut slab_ix, st, &ctx, id, &kv)?;
+                    Ok((note, x))
+                });
+                let named = |why: Why| format!("roof '{}' (#{id}): {why}", Rd::arg(&e, 2).as_str().unwrap_or_default());
+                match exact {
+                    Ok((note, mut x)) => {
+                        pl.report.warnings.extend(note.map(named));
+                        x.source = guid_of(id);
+                        for (dormer, ring) in &x.openings {
+                            pl.roof_holes.push((n, ring.clone(), *dormer));
+                        }
+                        // the lantern and its hole come back with the roof
+                        if !x.skylights.is_empty() {
+                            for (w, o) in skylight_windows(f, &props, &filled_by, &slab_voids, id) {
+                                done.insert(w);
+                                lantern_holes.insert(o);
+                            }
+                        }
+                        pl.roof_extras.push((n, x));
                         link(&mut pl, "roof", n, id, guid_of(id));
                         roof_ent.insert(id, n);
                         done.insert(id);
                         continue;
                     }
-                    Err(why) => pl.report.warnings.push(format!("#{id}: {why}")),
+                    Err(why) => pl.report.warnings.push(named(why)),
                 }
             }
             let has_parts = parts_of.get(&id).is_some_and(|ps| {
@@ -2166,6 +2206,9 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         }
     }
     for (id, h) in slab_voids {
+        if lantern_holes.contains(&id) {
+            continue;
+        }
         let (Some(e), Some(ty)) = (f.get(id), f.type_of(id)) else { continue };
         let hosts: Vec<host_voids::Host> = std::iter::once(h)
             .chain(parts_of.get(&h).into_iter().flatten().copied())
@@ -2630,6 +2673,21 @@ fn part_ids(f: &StepFile, kids_of: &HashMap<u32, Vec<u32>>, id: u32) -> Vec<(Str
         *at += 1;
     }
     out
+}
+
+/// (window, opening) of every `DDC_Skylight` lantern standing in an opening of `roof`.
+fn skylight_windows(
+    f: &StepFile,
+    props: &HashMap<u32, Vec<u32>>,
+    filled_by: &HashMap<u32, u32>,
+    voids: &[(u32, u32)],
+    roof: u32,
+) -> Vec<(u32, u32)> {
+    filled_by
+        .iter()
+        .filter(|(window, opening)| voids.contains(&(**opening, roof)) && pset(f, props, **window, "DDC_Skylight").is_some())
+        .map(|(window, opening)| (*window, *opening))
+        .collect()
 }
 
 /// World mesh of a product's body representation.
@@ -4105,17 +4163,8 @@ fn exact_member(
     Ok(())
 }
 
-/// Roof row from `DDC_Roof` (our own export); the type comes from its material layer set.
-#[allow(clippy::too_many_arguments)]
-fn exact_roof(
-    rd: &Rd,
-    pl: &mut Plan,
-    type_ix: &mut HashMap<u32, usize>,
-    storey: Option<usize>,
-    ctx: &props::Ctx,
-    id: u32,
-    kv: &HashMap<String, String>,
-) -> Result<(), Why> {
+/// Offset, overhang, fascia and kind stated by `DDC_Roof`.
+fn roof_spec(kv: &HashMap<String, String>) -> Result<(f64, f64, f64, ddc_model::RoofKind), Why> {
     let bad = "bad DDC_Roof";
     let get = |k: &str| kv.get(k).map(String::as_str).ok_or(bad);
     let all = |t: &str| -> Result<Vec<f64>, Why> {
@@ -4167,8 +4216,41 @@ fn exact_roof(
                 depth,
             }
         }
+        "arrow" => {
+            let &[tx, ty, hx, hy, rise] = all(get("Arrow")?)?.as_slice() else {
+                return Err(bad);
+            };
+            let mut ring = vec![];
+            for v in get("Ring")?.split(';').filter(|t| !t.trim().is_empty()) {
+                let &[x, y] = all(v)?.as_slice() else {
+                    return Err(bad);
+                };
+                ring.push((x, y));
+            }
+            ddc_model::RoofKind::Arrow {
+                ring,
+                tail: (tx, ty),
+                head: (hx, hy),
+                rise,
+            }
+        }
         _ => return Err(bad),
     };
+    Ok((offset, overhang, fascia, kind))
+}
+
+/// Roof row from `DDC_Roof` (our own export); the type comes from its material layer set.
+#[allow(clippy::too_many_arguments)]
+fn exact_roof(
+    rd: &Rd,
+    pl: &mut Plan,
+    type_ix: &mut HashMap<u32, usize>,
+    storey: Option<usize>,
+    ctx: &props::Ctx,
+    id: u32,
+    kv: &HashMap<String, String>,
+) -> Result<(), Why> {
+    let (offset, overhang, fascia, kind) = roof_spec(kv)?;
     let st = slab_type_of(rd, pl, type_ix, ctx, id, 0.2, "Roof");
     let level = level_for(pl, storey, 0.0);
     pl.roofs.push(PRoof {
@@ -5001,6 +5083,8 @@ impl crate::Importer for IfcImporter {
 
 #[cfg(test)]
 mod tests_any;
+#[cfg(test)]
+mod tests_roof_rt;
 #[cfg(test)]
 mod tests_storey;
 

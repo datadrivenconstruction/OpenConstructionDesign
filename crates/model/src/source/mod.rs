@@ -35,6 +35,7 @@ pub use merge::{
     decide, Dead, Decision, Merge, MergeStats, Policy, SourceWrite, GUARD_MIN, MASS_CHANGE,
 };
 pub use rebase::{PendingLink, SourceRebase, Unwritten, WrittenLink};
+pub(crate) use resolve::note_linked;
 pub use resolve::{Pick, ResolveStats};
 /// Value types of the source API (for crates with no dependencies of their own on them).
 pub use rusqlite::types::Value as SqlValue;
