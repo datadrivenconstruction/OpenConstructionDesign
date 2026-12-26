@@ -1,6 +1,12 @@
 {
  "fam_pick.title": "Mga pamilya",
- "fam_pick.recent": "Huling ginamit",
  "fam_pick.not_loaded": "hindi pa na-load",
- "fam_pick.whole": "Buong aklatan…"
+ "fam_pick.whole": "Buong aklatan…",
+ "fam_pick.search": "Maghanap ng pamilya",
+ "fam_pick.search_window": "Maghanap ng bintana",
+ "fam_pick.search_door": "Maghanap ng pinto",
+ "fam_pick.sizes": {
+  "one": "# sukat",
+  "other": "# sukat"
+ }
 }

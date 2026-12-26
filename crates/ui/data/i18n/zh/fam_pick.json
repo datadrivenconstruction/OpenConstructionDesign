@@ -1,6 +1,11 @@
 {
  "fam_pick.title": "族",
- "fam_pick.recent": "最近使用",
  "fam_pick.not_loaded": "尚未载入",
- "fam_pick.whole": "整个族库…"
+ "fam_pick.whole": "整个族库…",
+ "fam_pick.search": "搜索族",
+ "fam_pick.search_window": "搜索窗",
+ "fam_pick.search_door": "搜索门",
+ "fam_pick.sizes": {
+  "other": "# 种尺寸"
+ }
 }

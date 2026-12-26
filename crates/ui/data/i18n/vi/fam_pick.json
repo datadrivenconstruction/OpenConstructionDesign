@@ -1,6 +1,11 @@
 {
  "fam_pick.title": "Họ đối tượng",
- "fam_pick.recent": "Dùng gần đây",
  "fam_pick.not_loaded": "chưa nạp",
- "fam_pick.whole": "Toàn bộ thư viện…"
+ "fam_pick.whole": "Toàn bộ thư viện…",
+ "fam_pick.search": "Tìm họ cấu kiện",
+ "fam_pick.search_window": "Tìm cửa sổ",
+ "fam_pick.search_door": "Tìm cửa đi",
+ "fam_pick.sizes": {
+  "other": "# kích thước"
+ }
 }

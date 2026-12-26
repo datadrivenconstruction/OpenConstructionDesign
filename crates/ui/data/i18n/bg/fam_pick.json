@@ -1,6 +1,12 @@
 {
  "fam_pick.title": "Семейства",
- "fam_pick.recent": "Последно използвани",
  "fam_pick.not_loaded": "още не е заредено",
- "fam_pick.whole": "Цялата библиотека…"
+ "fam_pick.whole": "Цялата библиотека…",
+ "fam_pick.search": "Търсене на семейства",
+ "fam_pick.search_window": "Търсене на прозорци",
+ "fam_pick.search_door": "Търсене на врати",
+ "fam_pick.sizes": {
+  "one": "# размер",
+  "other": "# размера"
+ }
 }

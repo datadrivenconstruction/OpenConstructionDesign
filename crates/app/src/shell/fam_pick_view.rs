@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! The family picker: pictures with name and size, grouped by family, the last used first, a
-//! search field. In the Properties panel while a tool takes a family or an element of one is
+//! The family picker: one row with a picture per family, the last used first, the sizes of the
+//! chosen one as chips below it, a search field and a category filter. In the Properties panel while a tool takes a family or an element of one is
 //! selected, so no part of the plan is covered.
 
 use std::sync::Arc;
@@ -15,11 +15,9 @@ use super::EditorApp;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::fam_pick::{self, Item, LibType, Scope};
 
-/// Narrowest card: two fit the panel at its default width.
-const CARD_MIN_W: f32 = 112.0;
-const CARD_H: f32 = 128.0;
-const IMG: f32 = 72.0;
-const LIST_MIN_H: f32 = 220.0;
+const ROW_H: f32 = 40.0;
+const IMG: f32 = 34.0;
+const LIST_MIN_H: f32 = 200.0;
 
 /// What the picker changes.
 #[derive(Clone, Debug, PartialEq)]
@@ -167,93 +165,65 @@ fn run(
     ed.run_op(OpFn(Arc::new(f))).map_err(|e| e.to_string())
 }
 
-/// One line of the list.
-enum Row {
-    Head(String),
-    Cards(Vec<usize>),
+/// One family of the list: its items are `items[start..end]`.
+#[derive(Clone, Copy)]
+struct Fam {
+    start: usize,
+    end: usize,
 }
 
-/// Families `query` keeps, as rows of `cols` cards: the last used first, then by family in the
-/// order of `items` (the project's before the library's).
-fn rows(
-    items: &[Item],
-    cat: &ddc_ui::Catalog,
-    query: &str,
-    recent: &[String],
-    cols: usize,
-    u: crate::units::Units,
-) -> Vec<Row> {
-    let q = ddc_ui::widgets::type_pick::fold(query);
+impl Fam {
+    /// The item a click on the family takes: the current one, else the last used, else the first.
+    fn pick(self, items: &[Item], current: Option<(&str, &str)>, recent: &[String]) -> usize {
+        let of = |want: &dyn Fn(&Item) -> bool| (self.start..self.end).find(|&i| want(&items[i]));
+        of(&|it| current == Some(it.key()))
+            .or_else(|| recent.iter().find_map(|r| of(&|it| it.label() == *r)))
+            .unwrap_or(self.start)
+    }
+}
+
+/// The families `query` and `category` keep: the last used first, the rest in the order of `items`
+/// (the project's before the library's).
+fn families(items: &[Item], cat: &ddc_ui::Catalog, query: &str, category: &str, recent: &[String], u: crate::units::Units) -> Vec<Fam> {
+    let fold = ddc_ui::widgets::type_pick::fold;
+    let q = fold(query);
     let hit = |it: &Item| {
         q.is_empty()
-            || [
-                family_label(cat, &it.family),
-                it.family.clone(),
-                it.ty.clone(),
-                it.size_text(u, cat.lang),
-                category_label(cat, it.category.name()),
-            ]
-            .iter()
-            .any(|s| ddc_ui::widgets::type_pick::fold(s).contains(&q))
+            || [family_label(cat, &it.family), it.family.clone(), it.ty.clone(), it.size_text(u, cat.lang)]
+                .iter()
+                .any(|s| fold(s).contains(&q))
     };
     let mut out = vec![];
-    let cards = |out: &mut Vec<Row>, ids: &[usize]| {
-        out.extend(ids.chunks(cols.max(1)).map(|c| Row::Cards(c.to_vec())));
-    };
-    let used: Vec<usize> = recent
-        .iter()
-        .filter_map(|r| items.iter().position(|it| it.label() == *r))
-        .filter(|&i| hit(&items[i]))
-        .collect();
-    if !used.is_empty() {
-        out.push(Row::Head(cat.t("fam_pick.recent")));
-        cards(&mut out, &used);
-    }
-    let mixed = items
-        .first()
-        .is_some_and(|f| items.iter().any(|i| i.category != f.category));
     let mut at = 0;
     while at < items.len() {
-        let end = at
-            + items[at..]
-                .iter()
-                .take_while(|i| i.family == items[at].family)
-                .count();
-        let ids: Vec<usize> = (at..end).filter(|&i| hit(&items[i])).collect();
-        if !ids.is_empty() {
-            let it = &items[at];
-            let mut head = family_label(cat, &it.family);
-            if mixed {
-                head = format!(
-                    "{}  \u{b7}  {head}",
-                    category_label(cat, it.category.name())
-                );
-            }
-            if it.type_id.is_none() {
-                head = format!("{head}  \u{b7}  {}", cat.t("fam_pick.not_loaded"));
-            }
-            out.push(Row::Head(head));
-            cards(&mut out, &ids);
+        let end = at + items[at..].iter().take_while(|i| i.family == items[at].family).count();
+        if (category.is_empty() || items[at].category.name() == category) && items[at..end].iter().any(hit) {
+            out.push(Fam { start: at, end });
         }
         at = end;
     }
+    out.sort_by_key(|f| {
+        let used = |r: &String| items[f.start..f.end].iter().any(|i| i.label() == *r);
+        recent.iter().position(used).unwrap_or(usize::MAX)
+    });
     out
 }
 
-fn card(
-    ui: &mut egui::Ui,
-    th: &Theme,
-    cat: &ddc_ui::Catalog,
-    u: crate::units::Units,
-    it: &Item,
-    on: bool,
-    w: f32,
-) -> bool {
-    let (rect, resp) = ui.allocate_exact_size(vec2(w, CARD_H), Sense::click());
-    note(ui.ctx(), &it.label(), rect);
-    let size = it.size_text(u, cat.lang);
-    let name = format!("{}, {}, {size}", family_label(cat, &it.family), it.ty);
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, &name));
+/// A family: picture, its whole name, the number of sizes, a ring when the project lacks it.
+fn row(ui: &mut egui::Ui, th: &Theme, cat: &ddc_ui::Catalog, it: &Item, sizes: usize, on: bool) -> bool {
+    let w = ui.available_rect_before_wrap().intersect(ui.clip_rect()).width();
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::click());
+    note(ui, &it.family, rect);
+    if on {
+        note(ui, "current", rect);
+    }
+    let name = family_label(cat, &it.family);
+    let count = cat.plural("fam_pick.sizes", sizes as u64);
+    let mut tip = format!("{name}, {count}");
+    if it.type_id.is_none() {
+        tip = format!("{tip}, {}", cat.t("fam_pick.not_loaded"));
+    }
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, &tip));
     if !ui.is_rect_visible(rect) {
         return resp.clicked();
     }
@@ -264,68 +234,97 @@ fn card(
     let (fill, line) = if on {
         (s.selection_bg, s.accent)
     } else if resp.hovered() || resp.has_focus() {
-        (
-            ddc_ui::theme::over_rgba(s.bg_hover, s.bg_panel),
-            s.border_strong,
-        )
+        (ddc_ui::theme::over_rgba(s.bg_hover, s.bg_panel), s.border_strong)
     } else {
         (s.bg_panel, s.border_subtle)
     };
-    let width = if on {
-        stroke::HAIRLINE * 2.0
-    } else {
-        stroke::HAIRLINE
-    };
-    ui.painter().rect(
-        rect,
-        th.radius("lg"),
-        fill,
-        egui::Stroke::new(width, line),
-        egui::StrokeKind::Inside,
-    );
-    let img = Rect::from_center_size(
-        pos2(rect.center().x, rect.top() + space::XS + IMG / 2.0),
-        vec2(IMG, IMG),
-    );
+    let width = if on { stroke::HAIRLINE * 2.0 } else { stroke::HAIRLINE };
+    ui.painter().rect(rect, th.radius("lg"), fill, egui::Stroke::new(width, line), egui::StrokeKind::Inside);
+    let rtl = cat.lang.is_rtl();
+    // `x` runs from the leading edge
+    let place = |x: f32, width: f32| if rtl { rect.right() - x - width } else { rect.left() + x };
+    let img = Rect::from_min_size(pos2(place(space::XS, IMG), rect.center().y - IMG / 2.0), vec2(IMG, IMG));
     match fam_pick::texture(ui.ctx(), it) {
         Some(t) => {
-            ui.painter().image(
-                t.id(),
-                img,
-                Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-                egui::Color32::WHITE,
-            );
+            ui.painter().image(t.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), egui::Color32::WHITE);
         }
         None => {
             ui.painter().rect_filled(img, th.radius("lg"), s.bg_hover);
         }
     }
-    let text = Rect::from_min_max(
-        pos2(rect.left() + space::XS, img.bottom() + space::XS),
-        rect.max - vec2(space::XS, space::XS),
-    );
-    let mut t = ui.new_child(egui::UiBuilder::new().max_rect(text));
-    t.spacing_mut().item_spacing.y = 0.0;
-    widgets::elided_label(&mut t, &it.ty, th.font(Role::Small), s.text_primary);
-    widgets::elided_label(&mut t, &size, th.font(Role::Small), s.text_secondary);
-    resp.on_hover_text(name).clicked()
+    let mark = 3.0 * space::XS;
+    let lead = IMG + 2.0 * space::XS + space::XS;
+    let room = (w - lead - mark - space::XS).max(1.0);
+    let galley = |text: &str, color: egui::Color32, lines: usize| {
+        let mut job = egui::text::LayoutJob::simple(ddc_ui::rtl::display(text).into_owned(), th.font(Role::Small), color, room);
+        job.wrap.max_rows = lines;
+        job.halign = if rtl { egui::Align::RIGHT } else { egui::Align::LEFT };
+        ui.fonts(|f| f.layout_job(job))
+    };
+    let top = galley(&name, s.text_primary, 2);
+    let low = galley(&count, s.text_secondary, 1);
+    let y = rect.center().y - (top.size().y + low.size().y) / 2.0;
+    // a right-aligned galley is placed by its right edge
+    let x = if rtl { place(lead, room) + room } else { place(lead, room) };
+    let under = y + top.size().y;
+    ui.painter().galley(pos2(x, y), top, s.text_primary);
+    ui.painter().galley(pos2(x, under), low, s.text_secondary);
+    if it.type_id.is_none() {
+        let at = pos2(place(w - mark, 0.0), rect.center().y);
+        ui.painter().circle_stroke(at, space::XS, egui::Stroke::new(stroke::HAIRLINE, s.text_secondary));
+    }
+    resp.on_hover_text(tip).clicked()
 }
 
-/// Where a test clicks: the card of `what` ("Family : Type") or the "search" field.
+/// The sizes of the chosen family, wrapped; the current one is marked.
+fn chips(
+    ui: &mut egui::Ui,
+    cat: &ddc_ui::Catalog,
+    u: crate::units::Units,
+    items: &[Item],
+    f: Fam,
+    current: Option<(&str, &str)>,
+) -> Option<usize> {
+    let mut out = None;
+    let w = ui.available_rect_before_wrap().intersect(ui.clip_rect()).width();
+    ui.allocate_ui(vec2(w, 0.0), |ui| {
+        ui.set_width(w);
+        ui.horizontal_wrapped(|ui| {
+            for i in f.start..f.end {
+                let it = &items[i];
+                let size = it.size_text(u, cat.lang);
+                // millimetres once: two chips fit one line of the panel
+                let text = if size.is_empty() { it.ty.clone() } else { size.replace(" mm x ", "\u{d7}") };
+                let resp = ui.selectable_label(current == Some(it.key()), ddc_ui::rtl::display(&text).into_owned());
+                note(ui, &it.label(), resp.rect);
+                if resp.on_hover_text(&it.ty).clicked() {
+                    out = Some(i);
+                }
+            }
+        });
+    });
+    out
+}
+
+/// Where a test clicks: a family's row, the chip of "Family : Type", the "search" field, the
+/// "current" row. With it: inside the panel's sides, and shown whole.
 #[cfg(test)]
-fn note(ctx: &egui::Context, what: &str, r: Rect) {
-    let pass = ctx.cumulative_pass_nr();
-    ctx.data_mut(|d| d.insert_temp(egui::Id::new(("fam_pick.rect", what)), (r, pass)));
+fn note(ui: &egui::Ui, what: &str, r: Rect) {
+    let pass = ui.ctx().cumulative_pass_nr();
+    let clip = ui.clip_rect().expand(0.5);
+    let sides = clip.left() <= r.left() && r.right() <= clip.right();
+    let shown = (r, sides, clip.contains_rect(r), pass);
+    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new(("fam_pick.rect", what)), shown));
 }
 
 #[cfg(not(test))]
-fn note(_: &egui::Context, _: &str, _: Rect) {}
+fn note(_: &egui::Ui, _: &str, _: Rect) {}
 
 #[cfg(test)]
-pub(crate) fn rect_of(ctx: &egui::Context, what: &str) -> Option<Rect> {
-    let (r, pass) =
-        ctx.data(|d| d.get_temp::<(Rect, u64)>(egui::Id::new(("fam_pick.rect", what))))?;
-    (pass + 1 >= ctx.cumulative_pass_nr()).then_some(r)
+pub(crate) fn rect_of(ctx: &egui::Context, what: &str) -> Option<(Rect, bool, bool)> {
+    let id = egui::Id::new(("fam_pick.rect", what));
+    let (r, sides, whole, pass) = ctx.data(|d| d.get_temp::<(Rect, bool, bool, u64)>(id))?;
+    (pass + 1 >= ctx.cumulative_pass_nr()).then_some((r, sides, whole))
 }
 
 enum Out {
@@ -333,71 +332,81 @@ enum Out {
     Library,
 }
 
+#[allow(clippy::too_many_arguments)]
 fn list_ui(
     ui: &mut egui::Ui,
     th: &Theme,
     cat: &ddc_ui::Catalog,
     u: crate::units::Units,
+    scope: Scope,
     items: &[Item],
     current: Option<(&str, &str)>,
     recent: &[String],
-    height: f32,
 ) -> Option<Out> {
     let mut out = None;
+    let mut categories: Vec<&str> = items.iter().map(|i| i.category.name()).collect();
+    categories.sort_unstable();
+    categories.dedup();
+    let cat_key = egui::Id::new("fam_pick.cat");
+    let mut category: String = ui.data(|d| d.get_temp(cat_key)).unwrap_or_default();
+    if !categories.contains(&category.as_str()) {
+        category.clear();
+    }
+    if categories.len() > 1 {
+        let all = cat.t("complib.all");
+        let shown = if category.is_empty() { all.clone() } else { category_label(cat, &category) };
+        egui::ComboBox::from_id_salt("fam_pick.category")
+            .width(ui.available_width())
+            .selected_text(shown)
+            .show_ui(ui, |ui| {
+                let mut choice = category.clone();
+                ui.selectable_value(&mut choice, String::new(), all);
+                for c in &categories {
+                    ui.selectable_value(&mut choice, c.to_string(), category_label(cat, c));
+                }
+                if choice != category {
+                    category = choice;
+                    ui.data_mut(|d| d.insert_temp(cat_key, category.clone()));
+                }
+            });
+    }
     let key = egui::Id::new("fam_pick.query");
     let mut query: String = ui.data(|d| d.get_temp(key)).unwrap_or_default();
-    let hint = cat.t("type_pick.pick.search");
-    let search = ui.add(
-        egui::TextEdit::singleline(&mut query)
-            .id(key)
-            .hint_text(hint)
-            .desired_width(f32::INFINITY),
-    );
-    note(ui.ctx(), "search", search.rect);
+    let hint = cat.t(match scope {
+        Scope::Window => "fam_pick.search_window",
+        Scope::Door => "fam_pick.search_door",
+        _ => "fam_pick.search",
+    });
+    let search = ui.add(egui::TextEdit::singleline(&mut query).id(key).hint_text(hint).desired_width(f32::INFINITY));
+    note(ui, "search", search.rect);
     if search.changed() {
         ui.data_mut(|d| d.insert_temp(key, query.clone()));
     }
-    let avail = ui.available_width() - ui.spacing().scroll.bar_width - space::XS;
-    let cols = ((avail + space::XS) / (CARD_MIN_W + space::XS))
-        .floor()
-        .max(1.0) as usize;
-    let w = (avail - space::XS * (cols - 1) as f32) / cols as f32;
-    let rows = rows(items, cat, &query, recent, cols, u);
+    let fams = families(items, cat, &query, &category, recent, u);
     // Enter in the search field takes the first family it kept
     if search.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !query.is_empty() {
-        out = rows.iter().find_map(|r| match r {
-            Row::Cards(c) => c.first().map(|&i| Out::Choose(i)),
-            Row::Head(_) => None,
-        });
+        out = fams.first().map(|f| Out::Choose(f.pick(items, current, recent)));
     }
+    // down to the status bar, with room for the button below
+    let height = ui.ctx().screen_rect().bottom() - ui.cursor().top() - 2.0 * ROW_H - space::MD;
     egui::ScrollArea::vertical()
         .id_salt("fam_pick.list")
         .max_height(height.max(LIST_MIN_H))
         .auto_shrink([false, true])
         .show(ui, |ui| {
-            ui.spacing_mut().item_spacing = vec2(space::XS, space::XS);
-            if rows.is_empty() {
-                widgets::elided_label(
-                    ui,
-                    &cat.t("type_pick.pick.empty"),
-                    th.font(Role::Small),
-                    th.sem().text_secondary,
-                );
+            ui.spacing_mut().item_spacing = vec2(space::XS, space::XXS);
+            if fams.is_empty() {
+                widgets::elided_label(ui, &cat.t("type_pick.pick.empty"), th.font(Role::Small), th.sem().text_secondary);
             }
-            for row in &rows {
-                match row {
-                    Row::Head(h) => {
-                        widgets::elided_label(ui, h, th.font(Role::Small), th.sem().text_secondary);
-                    }
-                    Row::Cards(ids) => {
-                        ui.horizontal(|ui| {
-                            for &i in ids {
-                                let it = &items[i];
-                                if card(ui, th, cat, u, it, current == Some(it.key()), w) {
-                                    out = Some(Out::Choose(i));
-                                }
-                            }
-                        });
+            for &f in &fams {
+                let on = items[f.start..f.end].iter().any(|i| current == Some(i.key()));
+                let shown = f.pick(items, current, recent);
+                if row(ui, th, cat, &items[shown], f.end - f.start, on) {
+                    out = Some(Out::Choose(shown));
+                }
+                if on {
+                    if let Some(i) = chips(ui, cat, u, items, f, current) {
+                        out = Some(Out::Choose(i));
                     }
                 }
             }
@@ -406,6 +415,32 @@ fn list_ui(
         out = Some(Out::Library);
     }
     out
+}
+
+/// A door or window tool without a chosen type gets one, so the picker marks what a click
+/// places: the last used, else the project's, else the plain library one, of the tool's size if
+/// the family has it.
+fn preselect(ed: &mut Editor, recent: &[String]) {
+    if !ed.opening_mode || ed.otool.ty.like.is_some() {
+        return;
+    }
+    let Some(scope) = tool_scope(ed) else { return };
+    let items = fam_pick::list(&ed.model, ed.cache_key(), scope);
+    let used = recent.iter().find_map(|r| items.iter().find(|i| i.label() == *r));
+    let plain = if scope == Scope::Door { "Single Swing Door" } else { "Fixed Window" };
+    let Some(family) = used
+        .or_else(|| items.iter().find(|i| i.type_id.is_some()))
+        .or_else(|| items.iter().find(|i| i.family == plain))
+        .map(|i| i.family.clone())
+    else {
+        return;
+    };
+    let (w, h) = (ed.otool.ty.width, ed.otool.ty.height);
+    let near = |v: Option<f64>, want: f64| v.is_some_and(|v| (v - want).abs() < 1e-3);
+    let same = items.iter().find(|i| i.family == family && near(i.width, w) && near(i.height, h));
+    if let Some(it) = same.or(used).or_else(|| items.iter().find(|i| i.family == family)) {
+        ed.pick_family_type(fam_pick::id_of(it), it.width, it.height, it.sill);
+    }
 }
 
 impl EditorApp {
@@ -445,9 +480,6 @@ impl EditorApp {
             return true;
         }
         let current = cx.current.as_ref().map(|c| (c.0.as_str(), c.1.as_str()));
-        // placing: the list takes the panel; a selection keeps room for its values below
-        let share = if tool { 0.62 } else { 0.34 };
-        let height = ui.ctx().screen_rect().height() * share;
         match list_ui(
             ui,
             th,
@@ -458,6 +490,8 @@ impl EditorApp {
             &self.prefs.recent_families,
             height,
         ) {
+            // the size that is already there is not a change (no empty undo step)
+            Some(Out::Choose(i)) if current == Some(items[i].key()) => {}
             Some(Out::Choose(i)) => choose(&mut self.ed, &cx.target, &items[i]),
             Some(Out::Library) => super::panels::browser::open_library_on(cx.scope),
             None => {}

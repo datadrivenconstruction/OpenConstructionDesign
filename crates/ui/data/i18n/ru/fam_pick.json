@@ -1,6 +1,14 @@
 {
  "fam_pick.title": "Семейства",
- "fam_pick.recent": "Последние",
  "fam_pick.not_loaded": "ещё не загружено",
- "fam_pick.whole": "Вся библиотека…"
+ "fam_pick.whole": "Вся библиотека…",
+ "fam_pick.search": "Поиск семейств",
+ "fam_pick.search_window": "Поиск окон",
+ "fam_pick.search_door": "Поиск дверей",
+ "fam_pick.sizes": {
+  "one": "# размер",
+  "few": "# размера",
+  "many": "# размеров",
+  "other": "# размера"
+ }
 }

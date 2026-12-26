@@ -1,6 +1,12 @@
 {
  "fam_pick.title": "Oilalar",
- "fam_pick.recent": "Oxirgi ishlatilganlar",
  "fam_pick.not_loaded": "hali yuklanmagan",
- "fam_pick.whole": "Butun kutubxona…"
+ "fam_pick.whole": "Butun kutubxona…",
+ "fam_pick.search": "Oilalarni qidirish",
+ "fam_pick.search_window": "Derazalarni qidirish",
+ "fam_pick.search_door": "Eshiklarni qidirish",
+ "fam_pick.sizes": {
+  "one": "# o‘lcham",
+  "other": "# o‘lcham"
+ }
 }

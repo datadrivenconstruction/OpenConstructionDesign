@@ -15,7 +15,7 @@
 //!   at X,Y            click the plan at model metres, through the canvas
 //!   hover X,Y         move the pointer there      tap X,Y         click at screen points
 //!   dbl X,Y           double click the plan at model metres
-//!   ribbon CMD [menu] click a ribbon button (`menu`: its caret)  pick-search TEXT  the family picker's search
+//!   ribbon CMD [menu] click a ribbon button (`menu`: its caret)  pick-search TEXT, pick-cat NAME  the family picker's filters
 //!   point X,Y         move the pointer to screen points (no click; hover in any view)
 //!   type TEXT         text into the focused field key enter|escape|tab|backspace
 //!   fold SPEC         as `--fold`                 settings PAGE   as `--settings-page`
@@ -173,6 +173,7 @@ const ACTIONS: &[&str] = &[
     "tap",
     "ribbon",
     "pick-search",
+    "pick-cat",
     "point",
     "type",
     "key",
@@ -685,6 +686,7 @@ pub fn run(
                 );
             }
             // the text of the family picker's search field
+            "pick-cat" => r.ctx.data_mut(|d| d.insert_temp(egui::Id::new("fam_pick.cat"), s.arg.clone())),
             "pick-search" => r
                 .ctx
                 .data_mut(|d| d.insert_temp(egui::Id::new("fam_pick.query"), s.arg.clone())),

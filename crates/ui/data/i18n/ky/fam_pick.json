@@ -1,6 +1,12 @@
 {
  "fam_pick.title": "Үй-бүлөлөр",
- "fam_pick.recent": "Акыркы колдонулгандар",
  "fam_pick.not_loaded": "али жүктөлө элек",
- "fam_pick.whole": "Бүт китепкана…"
+ "fam_pick.whole": "Бүт китепкана…",
+ "fam_pick.search": "Үй-бүлөлөрдү издөө",
+ "fam_pick.search_window": "Терезелерди издөө",
+ "fam_pick.search_door": "Эшиктерди издөө",
+ "fam_pick.sizes": {
+  "one": "# өлчөм",
+  "other": "# өлчөм"
+ }
 }

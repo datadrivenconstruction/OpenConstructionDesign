@@ -1,6 +1,13 @@
 {
  "fam_pick.title": "Rodiny",
- "fam_pick.recent": "Naposledy použité",
  "fam_pick.not_loaded": "zatím nenačteno",
- "fam_pick.whole": "Celá knihovna…"
+ "fam_pick.whole": "Celá knihovna…",
+ "fam_pick.search": "Hledat rodiny",
+ "fam_pick.search_window": "Hledat okna",
+ "fam_pick.search_door": "Hledat dveře",
+ "fam_pick.sizes": {
+  "one": "# velikost",
+  "few": "# velikosti",
+  "other": "# velikostí"
+ }
 }

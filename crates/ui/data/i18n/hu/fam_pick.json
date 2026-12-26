@@ -1,6 +1,12 @@
 {
  "fam_pick.title": "Családok",
- "fam_pick.recent": "Legutóbb használt",
  "fam_pick.not_loaded": "még nincs betöltve",
- "fam_pick.whole": "Teljes könyvtár…"
+ "fam_pick.whole": "Teljes könyvtár…",
+ "fam_pick.search": "Családok keresése",
+ "fam_pick.search_window": "Ablakok keresése",
+ "fam_pick.search_door": "Ajtók keresése",
+ "fam_pick.sizes": {
+  "one": "# méret",
+  "other": "# méret"
+ }
 }

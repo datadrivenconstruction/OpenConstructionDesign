@@ -1,6 +1,12 @@
 {
  "fam_pick.title": "Familjer",
- "fam_pick.recent": "Senast använda",
  "fam_pick.not_loaded": "inte inläst än",
- "fam_pick.whole": "Hela biblioteket…"
+ "fam_pick.whole": "Hela biblioteket…",
+ "fam_pick.search": "Sök familjer",
+ "fam_pick.search_window": "Sök fönster",
+ "fam_pick.search_door": "Sök dörrar",
+ "fam_pick.sizes": {
+  "one": "# storlek",
+  "other": "# storlekar"
+ }
 }

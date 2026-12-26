@@ -1,6 +1,12 @@
 {
  "fam_pick.title": "Families",
- "fam_pick.recent": "Laatst gebruikt",
  "fam_pick.not_loaded": "nog niet geladen",
- "fam_pick.whole": "Hele bibliotheek…"
+ "fam_pick.whole": "Hele bibliotheek…",
+ "fam_pick.search": "Families zoeken",
+ "fam_pick.search_window": "Ramen zoeken",
+ "fam_pick.search_door": "Deuren zoeken",
+ "fam_pick.sizes": {
+  "one": "# maat",
+  "other": "# maten"
+ }
 }

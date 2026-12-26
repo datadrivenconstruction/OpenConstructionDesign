@@ -1,6 +1,12 @@
 {
  "fam_pick.title": "ফ্যামিলি",
- "fam_pick.recent": "সর্বশেষ ব্যবহৃত",
  "fam_pick.not_loaded": "এখনও লোড হয়নি",
- "fam_pick.whole": "পুরো লাইব্রেরি…"
+ "fam_pick.whole": "পুরো লাইব্রেরি…",
+ "fam_pick.search": "ফ্যামিলি খুঁজুন",
+ "fam_pick.search_window": "জানালা খুঁজুন",
+ "fam_pick.search_door": "দরজা খুঁজুন",
+ "fam_pick.sizes": {
+  "one": "#টি মাপ",
+  "other": "#টি মাপ"
+ }
 }

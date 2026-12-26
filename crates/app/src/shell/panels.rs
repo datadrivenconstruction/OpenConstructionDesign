@@ -854,8 +854,6 @@ impl EditorApp {
         let spot = self.place(Which::Props).spot;
         let float = spot == Spot::Float;
         let mut moved: Option<dock_place::Moved> = None;
-        // a tool that takes a family: its pictures lead the panel, the view's rows wait
-        let picking = self.family_picker(ui, true);
         let (ed, edit) = (&mut self.ed, &mut self.edit);
         let (th, c) = (&self.sh.theme, &self.sh.cat);
         let icons = &mut self.sh.icons;
@@ -949,6 +947,10 @@ impl EditorApp {
                 return;
             }
         }
+        // a tool that takes a family: its pictures lead the panel, the view's rows wait
+        let picking = self.family_picker(ui, true);
+        let (ed, edit) = (&mut self.ed, &mut self.edit);
+        let (th, c) = (&self.sh.theme, &self.sh.cat);
         // nothing selected: the active view's own properties come first
         if ed.selection.is_empty() && !picking {
             match crate::sheet_view::active().and_then(|id| ed.model.sheet(id).ok()) {

@@ -1,6 +1,12 @@
 {
  "fam_pick.title": "Perekonnad",
- "fam_pick.recent": "Viimati kasutatud",
  "fam_pick.not_loaded": "pole veel laaditud",
- "fam_pick.whole": "Kogu teek…"
+ "fam_pick.whole": "Kogu teek…",
+ "fam_pick.search": "Otsi perekondi",
+ "fam_pick.search_window": "Otsi aknaid",
+ "fam_pick.search_door": "Otsi uksi",
+ "fam_pick.sizes": {
+  "one": "# suurus",
+  "other": "# suurust"
+ }
 }

@@ -1,6 +1,12 @@
 {
  "fam_pick.title": "خانواده‌ها",
- "fam_pick.recent": "آخرین استفاده‌شده",
  "fam_pick.not_loaded": "هنوز بارگذاری نشده",
- "fam_pick.whole": "کل کتابخانه…"
+ "fam_pick.whole": "کل کتابخانه…",
+ "fam_pick.search": "جستجوی خانواده‌ها",
+ "fam_pick.search_window": "جستجوی پنجره‌ها",
+ "fam_pick.search_door": "جستجوی درها",
+ "fam_pick.sizes": {
+  "one": "# اندازه",
+  "other": "# اندازه"
+ }
 }

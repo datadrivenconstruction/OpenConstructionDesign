@@ -1,6 +1,12 @@
 {
  "fam_pick.title": "Perheet",
- "fam_pick.recent": "Viimeksi käytetyt",
  "fam_pick.not_loaded": "ei vielä ladattu",
- "fam_pick.whole": "Koko kirjasto…"
+ "fam_pick.whole": "Koko kirjasto…",
+ "fam_pick.search": "Hae perheitä",
+ "fam_pick.search_window": "Hae ikkunoita",
+ "fam_pick.search_door": "Hae ovia",
+ "fam_pick.sizes": {
+  "one": "# koko",
+  "other": "# kokoa"
+ }
 }

@@ -1,6 +1,11 @@
 {
  "fam_pick.title": "แฟมิลี",
- "fam_pick.recent": "ใช้ล่าสุด",
  "fam_pick.not_loaded": "ยังไม่ได้โหลด",
- "fam_pick.whole": "คลังทั้งหมด…"
+ "fam_pick.whole": "คลังทั้งหมด…",
+ "fam_pick.search": "ค้นหาแฟมิลี",
+ "fam_pick.search_window": "ค้นหาหน้าต่าง",
+ "fam_pick.search_door": "ค้นหาประตู",
+ "fam_pick.sizes": {
+  "other": "# ขนาด"
+ }
 }

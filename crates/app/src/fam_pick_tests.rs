@@ -101,16 +101,18 @@ impl Hand {
         self.click(egui::pos2(r.center().x, r.top() + 12.0));
     }
 
-    /// Types `query` into the picker's search field, then clicks the card of `label`.
+    /// Types `query` into the picker's search field, clicks the family's row, then the size.
     fn choose(&mut self, query: &str, label: &str) {
-        let search =
-            rect_of(&self.ctx, "search").expect("the picker is shown without another click");
+        let (search, ..) = rect_of(&self.ctx, "search").expect("the picker is shown without another click");
         self.click(search.center());
         self.key(Key::A, Modifiers::COMMAND);
         self.frame_m(vec![Event::Text(query.into())], Modifiers::NONE);
         self.settle(3);
-        let card = rect_of(&self.ctx, label).unwrap_or_else(|| panic!("no card {label}"));
-        self.click(card.center());
+        let family = label.split(" : ").next().unwrap_or(label);
+        let (row, ..) = rect_of(&self.ctx, family).unwrap_or_else(|| panic!("no family {family}"));
+        self.click(row.center());
+        let (chip, ..) = rect_of(&self.ctx, label).unwrap_or_else(|| panic!("no size {label}"));
+        self.click(chip.center());
     }
 
     fn plan(&mut self, x: f64, y: f64) {
@@ -207,7 +209,7 @@ fn a_window_is_chosen_placed_exchanged_and_undone() {
     place_exchange_undo(
         "arch.window",
         ("Casement Window 2 Lights", "1500x1400"),
-        ("Casement Window 1 Light", "900x1200"),
+        ("Casement Window 1 Light", "600x600"),
     );
 }
 
@@ -216,7 +218,7 @@ fn a_door_is_chosen_placed_exchanged_and_undone() {
     place_exchange_undo(
         "arch.door",
         ("Single Swing Door", "900x2100"),
-        ("Sliding Door", "900x2100"),
+        ("Sliding Door", "1600x2100"),
     );
 }
 
@@ -289,6 +291,51 @@ fn the_picker_opens_with_the_tool_also_when_properties_are_closed() {
     h.key(Key::Escape, Modifiers::NONE);
     h.settle(20);
     assert!(rect_of(&h.ctx, "search").is_none(), "closed again with the tool");
+}
+
+/// Family rows and size chips of `scope` shown whole at 1366x768; none may stick out sideways.
+fn shown(h: &Hand, scope: Scope) -> (usize, usize, usize) {
+    let items = list(&h.a.ed.model, h.a.ed.cache_key(), scope);
+    let mut families: Vec<String> = items.iter().map(|i| i.family.clone()).collect();
+    families.dedup();
+    let whole = |what: &str| {
+        rect_of(&h.ctx, what).is_some_and(|(r, sides, whole)| {
+            assert!(sides, "{what} is cut at the side: {r:?}");
+            whole
+        })
+    };
+    let rows = families.iter().filter(|f| whole(f)).count();
+    let chips = items.iter().filter(|i| whole(&i.label())).count();
+    (rows, chips, families.len())
+}
+
+#[test]
+fn every_window_and_door_family_is_seen_at_once_and_none_is_cut_off_in_any_language() {
+    for &lang in ddc_ui::Lang::ALL {
+        for (cmd, scope) in [("arch.window", Scope::Window), ("arch.door", Scope::Door)] {
+            let mut h = Hand::new();
+            h.a.sh.cat = ddc_ui::i18n::Catalog::new(lang);
+            h.settle(4);
+            h.a.run(cmd);
+            h.settle(30);
+            let (rows, chips, families) = shown(&h, scope);
+            assert!(families >= 6 && rows == families, "{lang:?} {cmd}: {rows} of {families} families");
+            assert!(rows + chips >= 8, "{lang:?} {cmd}: {rows} + {chips} choices");
+        }
+    }
+}
+
+#[test]
+fn the_type_a_click_would_place_is_marked_for_windows_and_doors() {
+    for (cmd, plain) in [("arch.window", "Fixed Window"), ("arch.door", "Single Swing Door")] {
+        let mut h = Hand::new();
+        h.a.run(cmd);
+        h.settle(20);
+        let (marked, _, whole) = rect_of(&h.ctx, "current").unwrap_or_else(|| panic!("{cmd}: nothing marked"));
+        assert!(whole, "{cmd}: {marked:?}");
+        h.plan(3.0, 0.0);
+        assert_eq!(h.opening().0, plain, "{cmd}: what was marked is what is placed");
+    }
 }
 
 #[test]

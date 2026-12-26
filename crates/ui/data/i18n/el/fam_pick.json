@@ -1,6 +1,12 @@
 {
  "fam_pick.title": "Οικογένειες",
- "fam_pick.recent": "Τελευταία χρήση",
  "fam_pick.not_loaded": "δεν έχει φορτωθεί ακόμη",
- "fam_pick.whole": "Όλη η βιβλιοθήκη…"
+ "fam_pick.whole": "Όλη η βιβλιοθήκη…",
+ "fam_pick.search": "Αναζήτηση οικογενειών",
+ "fam_pick.search_window": "Αναζήτηση παραθύρων",
+ "fam_pick.search_door": "Αναζήτηση θυρών",
+ "fam_pick.sizes": {
+  "one": "# μέγεθος",
+  "other": "# μεγέθη"
+ }
 }

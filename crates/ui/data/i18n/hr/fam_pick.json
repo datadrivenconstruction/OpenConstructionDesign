@@ -1,6 +1,13 @@
 {
  "fam_pick.title": "Obitelji",
- "fam_pick.recent": "Zadnje korištene",
  "fam_pick.not_loaded": "još nije učitano",
- "fam_pick.whole": "Cijela biblioteka…"
+ "fam_pick.whole": "Cijela biblioteka…",
+ "fam_pick.search": "Pretraži obitelji",
+ "fam_pick.search_window": "Pretraži prozore",
+ "fam_pick.search_door": "Pretraži vrata",
+ "fam_pick.sizes": {
+  "one": "# veličina",
+  "few": "# veličine",
+  "other": "# veličina"
+ }
 }

@@ -1,6 +1,12 @@
 {
  "fam_pick.title": "Гэр бүлүүд",
- "fam_pick.recent": "Сүүлд ашигласан",
  "fam_pick.not_loaded": "хараахан ачаалаагүй",
- "fam_pick.whole": "Бүх сан…"
+ "fam_pick.whole": "Бүх сан…",
+ "fam_pick.search": "Гэр бүл хайх",
+ "fam_pick.search_window": "Цонх хайх",
+ "fam_pick.search_door": "Хаалга хайх",
+ "fam_pick.sizes": {
+  "one": "# хэмжээ",
+  "other": "# хэмжээ"
+ }
 }

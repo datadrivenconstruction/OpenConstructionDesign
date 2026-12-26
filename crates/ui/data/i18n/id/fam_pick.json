@@ -1,6 +1,11 @@
 {
  "fam_pick.title": "Keluarga",
- "fam_pick.recent": "Terakhir dipakai",
  "fam_pick.not_loaded": "belum dimuat",
- "fam_pick.whole": "Seluruh pustaka…"
+ "fam_pick.whole": "Seluruh pustaka…",
+ "fam_pick.search": "Cari keluarga",
+ "fam_pick.search_window": "Cari jendela",
+ "fam_pick.search_door": "Cari pintu",
+ "fam_pick.sizes": {
+  "other": "# ukuran"
+ }
 }

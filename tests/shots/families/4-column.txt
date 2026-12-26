@@ -1,0 +1,3 @@
+run str.column
+frames 60
+shot column.png

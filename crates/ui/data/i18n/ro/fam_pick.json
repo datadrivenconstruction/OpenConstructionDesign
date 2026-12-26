@@ -1,6 +1,13 @@
 {
  "fam_pick.title": "Familii",
- "fam_pick.recent": "Utilizate recent",
  "fam_pick.not_loaded": "neîncărcată încă",
- "fam_pick.whole": "Toată biblioteca…"
+ "fam_pick.whole": "Toată biblioteca…",
+ "fam_pick.search": "Caută familii",
+ "fam_pick.search_window": "Caută ferestre",
+ "fam_pick.search_door": "Caută uși",
+ "fam_pick.sizes": {
+  "one": "# dimensiune",
+  "few": "# dimensiuni",
+  "other": "# de dimensiuni"
+ }
 }

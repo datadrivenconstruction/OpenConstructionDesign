@@ -1,6 +1,14 @@
 {
  "fam_pick.title": "Rodziny",
- "fam_pick.recent": "Ostatnio używane",
  "fam_pick.not_loaded": "jeszcze niewczytana",
- "fam_pick.whole": "Cała biblioteka…"
+ "fam_pick.whole": "Cała biblioteka…",
+ "fam_pick.search": "Szukaj rodzin",
+ "fam_pick.search_window": "Szukaj okien",
+ "fam_pick.search_door": "Szukaj drzwi",
+ "fam_pick.sizes": {
+  "one": "# rozmiar",
+  "few": "# rozmiary",
+  "many": "# rozmiarów",
+  "other": "# rozmiaru"
+ }
 }
