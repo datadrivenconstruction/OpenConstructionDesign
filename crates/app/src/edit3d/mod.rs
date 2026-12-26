@@ -53,6 +53,8 @@ mod tests;
 mod tests_roof_host;
 #[cfg(test)]
 mod tests_ai_edit;
+#[cfg(test)]
+mod tests_view3d;
 pub mod xform;
 #[cfg(test)]
 mod xform_fuzz;
