@@ -16,13 +16,25 @@ import perf_budget as b
 
 def line(size=100000, calib=0.03, **kw):
     base = {"target": size, "elements": size + 5, "calib_secs": calib, "open_ms": 1000.0, "plan_regen_ms": 200.0,
-            "select_click_ms": 10.0, "ifc_export_ms": 5000.0, "peak_memory_bytes": 2048 * 1048576}
+            "select_click_ms": 30.0, "save_ms": 900.0, "save2_ms": 900.0, "ifc_export_ms": 5000.0, "peak_memory_bytes": 2048 * 1048576,
+            "peak_private_bytes": 1024 * 1048576}
     base.update(kw)
     return base
 
 
 def status(rows):
     return {r[0]: r[4] for r in rows}
+
+
+# Runs 1 to 8 of the same program one after the other, run 51924261878
+UBUNTU = {"open_ms": [80.1, 79.7, 79.4, 79.3, 79.0, 78.7, 79.2, 79.9], "open_plan_ms": [244.7, 248.2, 244.2, 244.2, 245.0, 242.1, 248.0, 246.4],
+          "first_frame_ms": [1006.1, 997.5, 1001.2, 997.1, 1012.8, 999.6, 988.0, 996.4],
+          "plan_regen_ms": [455.5, 442.9, 436.1, 434.6, 438.3, 433.2, 430.5, 434.9],
+          "save_ms": [527.3, 352.6, 357.8, 579.4, 409.4, 346.7, 656.8, 356.8], "save2_ms": [396.3, 389.1, 354.7, 448.8, 353.2, 344.7, 350.3, 352.6]}
+WINDOWS = {"open_ms": [109.7, 106.5, 108.1, 105.5, 107.8, 110.1, 105.9, 109.0], "open_plan_ms": [346.9, 338.3, 335.2, 335.9, 332.3, 331.9, 332.4, 334.7],
+           "first_frame_ms": [1115.7, 1121.3, 1116.3, 1085.0, 1103.9, 1099.2, 1159.6, 1114.1],
+           "plan_regen_ms": [504.8, 502.1, 494.8, 499.6, 503.4, 503.9, 500.9, 503.2],
+           "save_ms": [2078.7, 1899.2, 1666.6, 1820.7, 1022.4, 1616.3, 1282.5, 1468.8], "save2_ms": [1364.3, 918.7, 1558.8, 910.0, 785.0, 876.0, 913.6, 1354.3]}
 
 
 class Judge(unittest.TestCase):
@@ -60,11 +72,25 @@ class Judge(unittest.TestCase):
         self.assertEqual(status(b.judge(base, line(render_elements=20000, orbit_fps=26.0)))["orbit_fps"], "worse")
         self.assertEqual(status(b.judge(base, line(render_elements=20000, orbit_fps=45.0)))["orbit_fps"], "ok")
 
-    def test_orbit_noise_widens_the_limit(self):
-        base = line(render_elements=20000, orbit_fps=30.0)
-        self.assertEqual(status(b.judge(base, line(render_elements=20000, orbit_fps=24.0)))["orbit_fps"], "worse")
-        self.assertEqual(status(b.judge(base, line(render_elements=20000, orbit_fps=24.0, orbit_noise=0.2)))["orbit_fps"], "ok")
-        self.assertEqual(status(b.judge(base, line(render_elements=20000, orbit_fps=15.0, orbit_noise=0.2)))["orbit_fps"], "worse")
+    def test_a_wide_orbit_scatter_never_passes_a_loss(self):
+        def got(was, now):
+            side = lambda v: line(calib=1.0, render_elements=20000, **b.aggregate_render([{"orbit_fps": x} for x in v]))
+            return status(b.judge(side(was), side(now)))["orbit_fps"]
+        # run 51911013543, Windows: medians 0.79 and 0.25, scatter of this tree 2 %, of v2.0.8 over 34 % (its runs were not printed)
+        self.assertEqual(got([0.95, 0.80, 0.79, 0.70, 0.66], [0.248, 0.25, 0.25, 0.251, 0.253]), "worse")
+        steady = [1.00, 1.02, 0.98, 1.01, 1.03]
+        self.assertEqual(got(steady, steady), "ok")
+        self.assertEqual(got(steady, [x * 0.92 for x in steady]), "ok")
+        self.assertEqual(got(steady, [x * 0.85 for x in steady]), "worse")
+        wide = [1.0, 1.2, 0.9, 1.1, 0.95]
+        self.assertEqual(got(wide, wide), "open")
+        self.assertEqual(got(wide, [x * 0.85 for x in wide]), "open")
+        self.assertEqual(got(wide, [x * 0.70 for x in wide]), "worse")
+        self.assertEqual(got([x * 0.70 for x in wide], wide), "ok")
+        self.assertEqual(got([1.0, 1.0, 1.05, 1.1], [1.0, 1.0, 1.05, 1.1]), "ok", "9.8 % of scatter")
+        base = line(render_elements=20000, orbit_fps=30.0)  # a line without its runs
+        self.assertEqual(status(b.judge(base, line(render_elements=20000, orbit_fps=24.0, orbit_noise=0.2)))["orbit_fps"], "worse")
+        self.assertEqual(status(b.judge(base, line(render_elements=20000, orbit_fps=29.0, orbit_noise=0.2)))["orbit_fps"], "open")
 
     def test_render_runs_are_reduced_to_the_median_with_their_spread(self):
         got = [{"orbit_fps": f, "gpu_first_frame_ms": 100.0 + f, "render_adapter": "x"} for f in (10.0, 12.0, 11.0, 30.0, 9.0)]
@@ -91,6 +117,11 @@ class Judge(unittest.TestCase):
 
 
 class Ledger(unittest.TestCase):
+    def setUp(self):
+        p = mock.patch.object(b.platform, "system", lambda: "Linux")
+        p.start()
+        self.addCleanup(p.stop)
+
     def run_check(self, d, lines, **kw):
         src = os.path.join(d, "lines.jsonl")
         with open(src, "w", encoding="utf-8") as f:
@@ -151,17 +182,17 @@ class Ledger(unittest.TestCase):
         self.assertEqual(self.verdict({**line(), "open_ms": None}, line())[0], 0)
         self.assertIn("class=gone", b.dashboard([{**line(), "baseline": True}, {**line(), "open_ms": None}], {}))
 
-    def measured(self, *args, scale_test=True, render=None, exe=None, broken=None, old=None, tag="v1.2.3"):
+    def measured(self, *args, scale_test=True, render=None, exe=None, sides=None, broken=None, old=None, tag="v1.2.3", cargo=None):
         """main() with cargo and git replaced: exit code, output, trees in the order they ran."""
         trees = []
 
-        def cargo(size, reps, cwd=b.ROOT, target="target"):
+        def plain(size, reps, cwd=b.ROOT, target="target"):
             trees.append("this" if cwd == b.ROOT else "other")
             if len(trees) == broken:
                 raise SystemExit("scale test failed")
-            return line(size, open_ms=1000.0 + len(trees))
+            return line(size, open_ms=1000.0 + len(trees), **(sides or {}).get(trees[-1], {}))
         with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as out, \
-                mock.patch.object(b, "cargo_line", cargo), mock.patch.object(b, "render_lines", render or (lambda size, exes: [None] * len(exes))), \
+                mock.patch.object(b, "cargo_line", cargo or plain), mock.patch.object(b, "render_lines", render or (lambda size, exes: [None] * len(exes))), \
                 mock.patch.object(b, "release_exe", exe or (lambda *a: "exe")), \
                 mock.patch.object(b, "ab_worktree", old or (lambda ref: "other" if scale_test else None)), \
                 mock.patch.object(b, "last_release", tag if callable(tag) else lambda: tag), mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}):
@@ -169,9 +200,62 @@ class Ledger(unittest.TestCase):
             recs = b.read_ledger(os.path.join(d, "l"))
         return code, out.getvalue(), trees, recs
 
+    def on_real_samples(self, runs, system, slower=None, by=1.0, side="this"):
+        """A pair whose eight runs took the times of eight real runs; `slower` is stretched on one side."""
+        n = []
+
+        def cargo(size, reps, cwd=b.ROOT, target="target"):
+            of, i = "this" if cwd == b.ROOT else "other", len(n)
+            n.append(of)
+            grow = b.SAVES if slower == "save_ms" else (slower,)
+            return line(size, **{k: v[i] * (by if k in grow and of == side else 1.0) for k, v in runs.items()})
+        with mock.patch.object(b.platform, "system", lambda: system):
+            return self.measured("--ab-ref", "last-release", cargo=cargo)[:2]
+
+    def test_real_scatter_passes_and_fifteen_percent_on_top_of_it_does_not(self):
+        self.assertEqual(self.on_real_samples(UBUNTU, "Linux")[0], 0)
+        for runs, system in ((UBUNTU, "Linux"), (WINDOWS, "Windows")):
+            held = system == b.SAVE_RULE_OPEN
+            for side in ("this", "other"):
+                for k in runs:
+                    if k == "save2_ms" or (held and k == "save_ms"):
+                        continue
+                    _, out = self.on_real_samples(runs, system, k, 1.15, side)
+                    red = [x.split()[1] for x in out.split("SCALE BUDGET FAILED")[-1].splitlines() if "(v1.2.3" in x and "NOT JUDGED" not in x]
+                    self.assertEqual(red, [k] if side == "this" else [], (system, side, k, out))
+
+    def test_a_slower_other_side_hides_no_loss_of_this_one(self):
+        runs = {**UBUNTU, "open_ms": [v * (1.15 if i in (1, 2, 5, 6) else 1.0) for i, v in enumerate(UBUNTU["open_ms"])]}
+        self.assertRegex(self.on_real_samples(runs, "Linux", "open_ms", 1.33)[1].split("FAILED")[-1], r"open_ms \+1[56]%")
+
+    def test_saving_on_windows_is_named_as_open_and_red_until_its_rule_stands(self):
+        code, out = self.on_real_samples(WINDOWS, "Windows")
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r"save_ms .* NOT JUDGED\n")
+        self.assertRegex(out.split("FAILED")[1], r"^:\n  100000: save_ms NOT JUDGED, rule open \(v1.2.3 \S+, now \S+\)\n$")
+        self.assertRegex(out, r"save_ms +this 2078.7 1364.3 1820.7 910.0 1022.4 785.0 1468.8 1354.3 \| v1.2.3 1899.2 918.7 1666.6 1558.8 ")
+
+    def test_a_save_that_is_missing_is_not_compared(self):
+        code, out, _, _ = self.measured("--ab-ref", "last-release", sides={"other": {"save2_ms": None}})
+        self.assertEqual(code, 1)
+        self.assertIn("100000: save_ms NOT COMPARED: 4 of 8 samples of v1.2.3", out)
+
+    def test_nothing_is_started_that_the_step_would_cut_off(self):
+        clock = [b.STARTED]
+        with mock.patch.object(b.time, "time", lambda: clock[0]):
+            def cargo(size, reps, cwd=b.ROOT, target="target"):
+                clock[0] += 45 * 60
+                return line(size)
+            code, out, trees, recs = self.measured("--ab-ref", "last-release", cargo=cargo)
+        self.assertEqual((code, len(recs)), (1, 1))
+        self.assertIn("100000: v1.2.3 NOT COMPARED: 225 min used, the next run needs up to 45, limit 240 min", out)
+        with open(os.path.join(b.ROOT, ".github", "workflows", "perf.yml"), encoding="utf-8") as f:
+            step = f.read().split("- name: scale budget\n")[1].split("- name:")[0]
+        self.assertGreaterEqual(int(re.search(r"timeout-minutes: (\d+)", step)[1]), b.STEP_MIN + 10)
+
     def test_the_two_commits_take_turns_and_the_baseline_gets_one_plain_run(self):
         code, out, trees, recs = self.measured("--ab-ref", "last-release")
-        self.assertEqual((code, trees), (0, ["this", "other", "other", "this"]))
+        self.assertEqual((code, trees), (0, ["this", "other", "other", "this"] * 2))
         self.assertIn("against v1.2.3, same machine", out)
         self.assertEqual([(r["open_ms"], r["calib_secs"]) for r in recs], [(1001.0, 0.03)])
 
@@ -190,6 +274,22 @@ class Ledger(unittest.TestCase):
             self.assertIn("NOT COMPARED: ", out)
         with self.assertRaises(SystemExit):
             self.measured("--ab-ref", "last-release", broken=1)
+
+    def test_private_memory_is_judged_in_the_pair(self):
+        def pair(**sides):
+            return self.measured("--ab-ref", "last-release", sides=sides)[:2]
+        more = {"peak_private_bytes": 1024 * 1048576 * 1.15}
+        self.assertEqual(pair()[0], 0)
+        code, out = pair(this=more)
+        self.assertEqual(code, 1)
+        self.assertIn("100000: peak_private_mb +15% (v1.2.3 1024.0, now 1177.6, limit +10%)", out)
+        self.assertEqual(pair(other=more)[0], 0)
+        none = {"peak_private_bytes": None}
+        for sides, of in (({"this": none}, "this tree"), ({"other": none}, "v1.2.3"), ({"this": none, "other": none}, "v1.2.3")):
+            code, out = pair(**sides)
+            self.assertEqual(code, 1)
+            self.assertIn(f"100000: peak_private_mb NOT MEASURED for {of}", out)
+        self.assertEqual(self.measured(sides={"this": none})[0], 1)
 
     def test_a_render_bench_without_a_result_fails(self):
         self.assertEqual(self.measured("--render")[0], 1)
@@ -221,14 +321,48 @@ class Ledger(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn("20000: x 3D NOT COMPARED", out)
 
+    def test_an_open_orbit_gets_one_more_set_in_the_same_job_and_then_fails(self):
+        side = lambda *v: b.aggregate_render([{"orbit_fps": x, "gpu_full_ms": 9.0} for x in v])
+        still, wide, less = side(1.0, 1.01), side(0.9, 1.1), side(0.8, 0.81)
+        def run(*sets):
+            asked = []
+            def render(size, exes):
+                asked.append(size)
+                return [{**x, "render_elements": size} if x else None for x in sets[len(asked) - 1]]
+            with mock.patch.object(b.platform, "system", lambda: "Linux"):
+                code, out, _, recs = self.measured("--render", "--ab-ref", "last-release", render=render)
+            return code, len(asked), out, recs[0]
+        self.assertEqual(run([still, still])[:2], (0, 1))
+        self.assertEqual(run([less, still])[:2], (1, 1), "a red is never measured again")
+        code, sets, out, rec = run([wide, wide], [still, still])
+        self.assertEqual((code, sets, rec["orbit_samples"]), (0, 2, [1.0, 1.01]))
+        for part in ("set 1, this tree: full picture ms [9.0, 9.0], orbit fps [0.9, 1.1], scatter 20 %", "set 2 for the orbit, v1.2.3: "):
+            self.assertIn(part, out)
+        self.assertEqual(run([wide, wide], [less, still])[:2], (1, 2))
+        code, sets, out, _ = run([wide, still], [wide, still])
+        self.assertEqual((code, sets), (1, 2))
+        self.assertIn("100000: orbit_fps NOT JUDGED, scatter 20 % (v1.2.3 1.005, now 1.000)", out)
+        self.assertEqual(run([wide, wide], [None, still])[:2], (1, 2))
+        notes, asked = [], []
+        with mock.patch.object(b, "STARTED", b.time.time() - 60 * b.STEP_MIN - 1), \
+                mock.patch.object(b, "render_lines", lambda size, exes: asked.append(size) or [wide, wide]):
+            self.assertEqual((b.render_judged(7, ["a", "b"], ["this", "v"], None, notes), asked), ([wide, wide], [7]))
+        self.assertIn("no time for a second set", notes[-1])
+        alone = {**wide, "orbit_fps": 1.0}
+        for base, sets in (({"orbit_fps": 1.0, "calib_secs": 0.03, "calib_secs_now": 0.03}, 2), ({"orbit_fps": 0.5, "calib_secs": 0.03, "calib_secs_now": 0.03}, 1), (None, 1)):
+            asked.clear()
+            with mock.patch.object(b, "render_lines", lambda size, exes: asked.append(size) or [alone]):
+                b.render_judged(7, ["a"], ["this"], base, [])
+            self.assertEqual(len(asked), sets, base)
+
     def test_figures_of_100k_are_compared_only_with_100k(self):
         old = line(gpu_first_frame_ms=10.0, orbit_fps=30.0)  # a baseline from before render_elements
         new = line(render_elements=20000, gpu_first_frame_ms=90.0, orbit_fps=3.0, gpu_first_frame_100k_ms=10.0, orbit_100k_fps=20.0)
         got = status(b.judge(old, new))
         self.assertEqual([got[k] for k in ("gpu_first_frame_ms", "orbit_fps", "gpu_first_frame_100k_ms", "orbit_100k_fps")],
                          ["none", "none", "ok", "worse"])
-        self.assertEqual(status(b.judge(old, {**new, "orbit_noise_100k": 0.2}))["orbit_100k_fps"], "ok")
-        self.assertEqual(status(b.judge(old, {**new, "orbit_noise": 0.2}))["orbit_100k_fps"], "worse")
+        self.assertEqual(status(b.judge(old, {**new, "orbit_100k_fps": 29.0, "orbit_noise_100k": 0.2}))["orbit_100k_fps"], "open")
+        self.assertEqual(status(b.judge(old, {**new, "orbit_100k_fps": 29.0, "orbit_noise": 0.2}))["orbit_100k_fps"], "ok")
         self.assertEqual(status(b.judge(old, {**new, "orbit_100k_fps": None}))["orbit_100k_fps"], "gone")
 
     def test_windows_also_needs_100k_of_this_tree_and_every_run_names_what_3d_leaves_out(self):
@@ -238,7 +372,7 @@ class Ledger(unittest.TestCase):
             def render(size, exes):
                 asked.append((size, len(exes)))
                 return [own] if size == 100000 else [full, full]
-            with mock.patch.object(b.platform, "system", lambda: system):
+            with mock.patch.object(b.platform, "system", lambda: system), mock.patch.object(b, "SAVE_RULE_OPEN", None):
                 got, out, _, recs = self.measured("--render", "--ab-ref", "last-release", render=render)
             self.assertEqual(got, code, (system, own))
             self.assertEqual(asked, [(20000, 2)] + [(100000, 1)] * (system == "Windows"))
