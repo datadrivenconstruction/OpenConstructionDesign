@@ -304,5 +304,6 @@ fn a_pane_that_stops_is_exact_beside_another() {
     v.r.prepare(&v.device, &v.queue, &mut enc, &u, v.size);
     v.queue.submit([enc.finish()]);
     let back = shot(&mut v, 180.0);
+    let Some(mut fresh) = panes(&site(ALL), 2, true) else { return };
     assert_eq!(pixels_off(&back, &shot(&mut fresh, 180.0)), 0, "back in the turned pane");
 }
