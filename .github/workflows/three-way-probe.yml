@@ -9,7 +9,34 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
 jobs:
+  compile:
+    name: the three patched commits compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 10
+      - name: toolchain
+        timeout-minutes: 10
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal
+          rustup default 1.95.0
+      - name: libraries and software adapter
+        if: ${{ runner.os == 'Linux' }}
+        timeout-minutes: 10
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
+      - uses: actions/setup-python@v5
+        timeout-minutes: 5
+        with:
+          python-version: "3.12"
+      - name: check the three commits
+        timeout-minutes: 60
+        run: python tools/three_way_probe.py check
   three:
+    needs: compile
     name: three way 20k (${{ matrix.os }})
     strategy:
       fail-fast: false

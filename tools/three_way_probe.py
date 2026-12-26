@@ -113,7 +113,7 @@ def swap(path, *pairs, times=1):
         f.write(s)
 
 
-def build():
+def build(check=False):
     os.makedirs(BIN)
     for name, sha in COMMITS.items():
         tree = os.path.join(UP, "three_" + name)
@@ -122,6 +122,10 @@ def build():
         patch(name, tree)
         t0 = time.time()
         env = {**os.environ, "CARGO_TARGET_DIR": os.path.join(UP, "three_target")}
+        if check:
+            subprocess.run(["cargo", "check", "-q", "--locked", "-p", "ddc-app", "--bin", "ddc-app"], cwd=tree, env=env, check=True)
+            print(f"compiles: {name} {sha} in {(time.time() - t0) / 60:.1f} min", flush=True)
+            continue
         subprocess.run(["cargo", "build", "-q", "--release", "--locked", "-p", "ddc-app", "--bin", "ddc-app"], cwd=tree, env=env, check=True)
         made = os.path.join(UP, "three_target", "release", "ddc-app" + EXE)
         for out in COPIES[name]:
@@ -222,4 +226,4 @@ def run(quality, rounds, minutes, size, which):
 
 if __name__ == "__main__":
     a = sys.argv
-    sys.exit(build() if a[1] == "build" else run(a[2], int(a[3]), float(a[4]), int(a[5]), a[6]))
+    sys.exit(build(a[1] == "check") if a[1] in ("build", "check") else run(a[2], int(a[3]), float(a[4]), int(a[5]), a[6]))
