@@ -65,7 +65,7 @@ jobs:
             starts.log
   frames:
     needs: build
-    if: always() && needs.build.result != 'cancelled'
+    if: needs.build.result == 'success'
     runs-on: windows-latest
     timeout-minutes: 90
     strategy:

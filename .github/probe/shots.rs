@@ -72,7 +72,7 @@ fn main() {
     let b: Aabb = many.bounds.unwrap();
     let mut far = OrbitCamera::default();
     far.fit(&b, 16.0 / 9.0);
-    let mut near = far;
+    let mut near = far.clone();
     near.distance *= 0.12;
     let up = Vec3::new(0., 0., 8.);
     let face = -std::f32::consts::FRAC_PI_2;
