@@ -279,6 +279,7 @@ fn report(name: &str) -> (Run, Done, usize, String) {
     let r = build(name);
     let refused = r.replies.iter().filter(|x| x.1).count();
     let f = audit(&r.ed, &r.replies);
+    probe_walls(name, &r.ed.model);
     let d = done(&r.ed);
     let joined: Vec<String> = d.joined.iter().map(|j| format!("{} {}/{}", j.0, j.1, j.2)).collect();
     let sched: Vec<String> = d.schedules.iter().map(|s| format!("{} {}/{}", s.0, s.1, s.2)).collect();
@@ -385,4 +386,58 @@ fn project_path_mixed() {
 #[test]
 fn project_path_clinic() {
     whole("project_clinic");
+}
+
+/// PROBE: what the walls-in-one-place check says about a finished model.
+fn probe_walls(name: &str, m: &ddc_model::Model) {
+    use std::io::Write as _;
+    let rule = ddc_model::checks::rules().iter().find(|r| r.id() == "duplicates").unwrap();
+    let mut out = vec![];
+    let t = std::time::Instant::now();
+    rule.run(m, &ddc_model::checks::CheckScope::All, &mut out).unwrap();
+    let ms = t.elapsed().as_millis();
+    let row = |id: i64| -> String {
+        m.sql()
+            .query_row(
+                "SELECT printf('L%d a %.3f,%.3f b %.3f,%.3f z %.3f h %.3f bulge %.3f t %.3f', w.level, w.ax, w.ay, w.bx, w.by, l.elevation+w.base_offset, w.height, w.bulge, (SELECT sum(thickness) FROM wall_type_layer y WHERE y.wtype=w.wtype)) FROM wall w JOIN level l ON l.id=w.level WHERE w.id=?1",
+                [id],
+                |r| r.get(0),
+            )
+            .unwrap_or_default()
+    };
+    let door = |id: i64| -> String {
+        m.sql()
+            .query_row("SELECT printf('door wall %d along %.3f w %.3f sill %.3f h %.3f', wall, along, width, sill, height) FROM opening WHERE id=?1", [id], |r| r.get(0))
+            .unwrap_or_default()
+    };
+    let walls: i64 = m.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap();
+    let mine: Vec<_> = out.iter().filter(|f| f.msg_key.starts_with("ai.check.wall_")).collect();
+    let _ = writeln!(std::io::stderr(), "WALLS {name}: {} walls, {} findings, {ms} ms", walls, mine.len());
+    for f in mine.iter().take(25) {
+        let mut parts = vec![f.msg_key.to_string()];
+        for (table, id) in &f.elements {
+            if table == "wall" {
+                parts.push(format!("wall {id} [{}]", row(*id)));
+            } else {
+                let host: i64 = m.sql().query_row("SELECT wall FROM opening WHERE id=?1", [*id], |r| r.get(0)).unwrap_or(0);
+                parts.push(format!("{table} {id} [{}] host [{}]", door(*id), row(host)));
+            }
+        }
+        let _ = writeln!(std::io::stderr(), "WALLS {name}: {}", parts.join(" | "));
+    }
+}
+
+#[test]
+fn probe_walls_generated() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../gen/tests/data");
+    for name in ["apartment_block", "hotel", "house", "mixed_use", "office", "school"] {
+        let text = std::fs::read_to_string(dir.join(format!("{name}.json"))).unwrap();
+        let brief: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let out = std::env::temp_dir().join(format!("probe_walls_{name}_{}.ddc", std::process::id()));
+        match ddc_app::link::gen::generate(&brief, &out) {
+            Ok(_) => probe_walls(name, &ddc_model::Model::open(out.to_str().unwrap()).unwrap()),
+            Err(e) => say(format!("WALLS {name}: not generated: {e}")),
+        }
+        let _ = std::fs::remove_file(&out);
+    }
 }

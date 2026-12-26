@@ -228,3 +228,40 @@ fn arcs_of_one_circle_are_compared_and_leaning_walls_are_not() {
         .unwrap();
     assert_eq!(s.count(), 1);
 }
+
+#[test]
+fn probe_cost_of_many_walls() {
+    use std::io::Write as _;
+    let mut s = site();
+    let types = s.wtype;
+    s.m.db.execute_batch("BEGIN").unwrap();
+    let mut id = 1000i64;
+    for l in 0..40i64 {
+        let level = 100 + l;
+        s.m.db
+            .execute("INSERT INTO level(id,name,elevation) VALUES (?1,?2,?3)", rusqlite::params![level, format!("S{l}"), l as f64 * 3.0])
+            .unwrap();
+        for x in 0..36 {
+            for y in 0..35 {
+                for (a, b) in [((x, y), (x + 1, y)), ((x, y), (x, y + 1))] {
+                    id += 1;
+                    s.m.db
+                        .execute(
+                            "INSERT INTO wall(id,level,wtype,ax,ay,bx,by,base_offset,height) VALUES (?1,?2,?3,?4,?5,?6,?7,0,3)",
+                            rusqlite::params![id, level, types, a.0 as f64 * 4.0, a.1 as f64 * 4.0, b.0 as f64 * 4.0, b.1 as f64 * 4.0],
+                        )
+                        .unwrap();
+                    if id % 4 == 0 {
+                        s.m.db
+                            .execute("INSERT INTO opening(id,wall,along,width,sill,height,kind) VALUES (?1,?1,1.5,0.9,0,2.1,'door')", [id])
+                            .unwrap();
+                    }
+                }
+            }
+        }
+    }
+    s.m.db.execute_batch("COMMIT").unwrap();
+    let t = std::time::Instant::now();
+    let n = s.count();
+    let _ = writeln!(std::io::stderr(), "WALLCOST walls {} findings {n} ms {}", id - 1000, t.elapsed().as_millis());
+}
