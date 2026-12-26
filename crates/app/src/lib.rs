@@ -43,6 +43,8 @@ mod layout_fold;
 #[cfg(test)]
 mod layout_panel_fold;
 #[cfg(test)]
+mod export_coverage_tests;
+#[cfg(test)]
 mod ux_esc_steps_tests;
 #[cfg(test)]
 mod ux_open_a_tests;

@@ -3,6 +3,14 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.3
+
+- Files written by the command line for other 3D programs (OBJ, STL, STEP, DXF, 3MF, GLB) now hold every body of the 3D view: footings and other foundations, braces, trusses, stairs, railings, ramps, roof edges, panel systems, shells, terrain, components with the doors and windows built from them, and pipe fittings. What a file still leaves out (leaves and panes of plain openings, reinforcement) is named when it is written.
+- An IFC export names every element it leaves out, such as mass forms, also when it is started from the command line or for publishing. Before, only the save window listed them.
+- The picture drawn by the command line shows the whole project: slabs, roofs, stairs, structure and everything else on all levels. Before, it showed only walls and their openings on one level. While a large building is being drawn, the command says which floor it is at.
+- A tall building with many columns and beams is built in 3D and in the picture of the command line much faster: they are worked out once for the whole building, not again for each column and beam.
+- A leaning or tapering wall leans in exported 3D files and in sections and elevations, with its doors and windows. Before, it was written and drawn upright.
+
 ## 2.1.2 (2026-12-25)
 
 **Straight walls under pitched roofs are trimmed to the roof; exceptions are listed below.** In an existing project the thin spikes are gone without any edit. A wall gets a new top when it or its roof is edited, for example when you move the wall or change the slope or overhang of the roof, or when a new wall joins it at a corner; one undo takes it back. A top you set by hand stays, and one attached by hand still follows its roof.

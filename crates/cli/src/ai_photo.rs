@@ -105,7 +105,12 @@ fn send(_: &PhotoRequest, _: &photo::Plan) -> Result<Vec<u8>, String> {
 }
 
 fn work(a: &Args, quiet: bool) -> Result<serde_json::Value, String> {
-    let scene = passes::scene_of(&a.project)?;
+    let print = |s: &str| {
+        if !quiet {
+            crate::render::say_err(&format!("ai-photo: {s}"));
+        }
+    };
+    let scene = crate::render::telling(crate::render::EVERY, &print, |say| passes::scene_of_with(&a.project, say))?;
     let w = a.size.clamp(16, passes::MAX_SIDE);
     let size = (w, ((w as f32 * 0.625).round() as u32).max(16));
     let cam = passes::camera(&scene, a.yaw, a.pitch, size.0 as f32 / size.1 as f32)
@@ -114,7 +119,7 @@ fn work(a: &Args, quiet: bool) -> Result<serde_json::Value, String> {
     let step = (size.1 / 20).max(1);
     let p = passes::render_passes_with(&scene, &cam, size, &|done, total| {
         if !quiet && (done % step == 0 || done == total) {
-            eprintln!("ai-photo: casting rows {done}/{total}, {:.1}s", t0.elapsed().as_secs_f32());
+            crate::render::say_err(&format!("ai-photo: casting rows {done}/{total}, {:.1}s", t0.elapsed().as_secs_f32()));
         }
         true
     })?;

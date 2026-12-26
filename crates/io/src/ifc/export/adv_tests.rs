@@ -252,13 +252,15 @@ fn mass_forms_are_opt_in_proxies_with_polygonal_bodies() {
     let mut m = Model::open(":memory:").unwrap();
     let l = m.add_level("L1", 0.0).unwrap();
     mass(&mut m, l);
-    let (t, _) = export_ifc_with(&m, &opts(IfcSchema::Ifc4)).unwrap();
+    let (t, named) = export_ifc_with(&m, &opts(IfcSchema::Ifc4)).unwrap();
     assert_eq!(count(&t, "IFCPOLYGONALFACESET"), 0, "off by default");
+    assert!(named.iter().any(|w| w.contains("1 mass element(s) are left out")), "{named:?}");
     let on = IfcOptions {
         mass_forms: true,
         ..opts(IfcSchema::Ifc4)
     };
-    let (t, _) = export_ifc_with(&m, &on).unwrap();
+    let (t, named) = export_ifc_with(&m, &on).unwrap();
+    assert!(!named.iter().any(|w| w.contains("left out")), "{named:?}");
     assert_eq!(count(&t, "IFCPOLYGONALFACESET"), 1);
     assert_eq!(count(&t, "IFCINDEXEDPOLYGONALFACE"), 6, "one face per box side");
     assert!(t.contains("'Tower',$,'cuboid'"), "ObjectType is the form kind");

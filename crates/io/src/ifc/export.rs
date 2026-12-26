@@ -359,6 +359,8 @@ pub fn export_ifc_with_warnings(model: &Model) -> Result<(String, Vec<String>), 
     let (step, mut g) = run(model, Step::default())?;
     let lang = crate::words::model_lang(model, "en");
     g.warnings.extend(crate::ifc::weights_unit_note(model, &lang));
+    let missing = sink::not_written(model, &g)?;
+    g.warnings.extend(sink::left_out(&missing));
     let text = step.finish("model.ifc");
     // Every real written passes through here: NaN/inf must never reach a file.
     crate::ifc::check_step(&text)?;

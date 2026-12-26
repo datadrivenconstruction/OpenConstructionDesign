@@ -243,8 +243,90 @@ fn remove_copy(copy: &Path) {
     }
 }
 
+/// Category names by number: the 3D view's first, then those it draws without a rule of their own.
+const NAMES: [&str; 16] = [
+    "other", "wall", "door", "window", "curtain", "floor", "mep", "other", "roof", "stair", "structure", "foundation",
+    "ceiling", "terrain", "component", "railing",
+];
+
+fn category(kind: &str) -> u8 {
+    let name = match kind {
+        "wall" | "join" => "wall",
+        "curtain_wall" | "panel_system" => "curtain",
+        "slab" => "floor",
+        "mep_run" => "mep",
+        "roof" | "roof_edge" => "roof",
+        "stair" | "ramp" => "stair",
+        "col" | "beam" | "brace" | "truss" | "beam_system" | "struct_rest" => "structure",
+        "iso_footing" | "strip_footing" | "raft" => "foundation",
+        "toposolid" => "terrain",
+        "comp" => "component",
+        k => k,
+    };
+    NAMES.iter().position(|n| *n == name).unwrap_or(0) as u8
+}
+
+/// What the making of a picture is at.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Stage<'a> {
+    /// Number from 1, count and name of the floor.
+    Floor(u64, u64, &'a str),
+    /// Elements built for all floors at once.
+    Rest,
+    Draw,
+}
+
+/// Every body of the project, one mesh an element, coloured by [`NAMES`].
+fn whole(ed: &mut crate::editor::Editor, say: &mut dyn FnMut(Stage)) -> Result<Scene, String> {
+    use crate::links_ui::bodies;
+    let items = bodies::collect(ed, &mut |i, total, name| {
+        let floors = total - bodies::PARTS;
+        say(if i < floors { Stage::Floor(i + 1, floors, name) } else { Stage::Rest });
+        true
+    })
+    .map_err(|e| e.to_string())?;
+    let m = &ed.model;
+    let doors = crate::gltf_export::door_components(m).map_err(|e| e.to_string())?;
+    let kinds: std::collections::HashMap<i64, String> = {
+        let mut st = m.sql().prepare("SELECT id, kind FROM opening").map_err(|e| e.to_string())?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| e.to_string())?;
+        rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?
+    };
+    let (mut meshes, mut cats) = (vec![], vec![]);
+    for (i, x) in items.into_iter().enumerate() {
+        let id = x.target.map_or(0, |t| t.id);
+        let fills = match x.kind {
+            "opening" => kinds.get(&id),
+            "comp" => doors.get(&id).map(|d| &d.1),
+            _ => None,
+        };
+        cats.push(category(match fills {
+            Some(k) if k == "door" => "door",
+            Some(_) => "window",
+            None => x.kind,
+        }));
+        meshes.push(ddc_render::SceneMesh {
+            element: i as u32 + 1,
+            tag: 0,
+            positions: x.body.pos.iter().map(|p| p.map(|v| v as f32)).collect(),
+            triangles: x.body.tri,
+        });
+    }
+    Ok(Scene::new(meshes).with_cats(cats))
+}
+
 /// The 3D scene of a project file, built on a private copy (the file is not touched).
 pub fn scene_of(project: &Path) -> Result<Scene, String> {
+    scene_of_with(project, &mut |_| {})
+}
+
+/// [`scene_of`] that tells each stage before it starts.
+pub fn scene_of_with(project: &Path, say: &mut dyn FnMut(Stage)) -> Result<Scene, String> {
+    Ok(scene_and_rest(project, say)?.0)
+}
+
+/// [`scene_of`] and a sentence on what the scene leaves out; empty: nothing.
+fn scene_and_rest(project: &Path, say: &mut dyn FnMut(Stage)) -> Result<(Scene, String), String> {
     if !project.is_file() {
         return Err(format!("no project file {}", project.display()));
     }
@@ -257,7 +339,12 @@ pub fn scene_of(project: &Path) -> Result<Scene, String> {
         return Err(format!("{}: {e}", project.display()));
     }
     let opened = ed.open_project(&copy);
-    let scene = opened.map(|_| ed.scene());
+    let scene = opened.map_err(|e| e.to_string()).and_then(|_| {
+        let scene = whole(&mut ed, say)?;
+        let bars: i64 = ed.model.sql().query_row("SELECT COUNT(*) FROM rebar_set", [], |r| r.get(0)).map_err(|e| e.to_string())?;
+        let rest = if bars > 0 { format!("{bars} reinforcement set(s) are not drawn") } else { String::new() };
+        Ok((scene, rest))
+    });
     // close the copy before deleting it (Windows keeps open files)
     drop(ed);
     remove_copy(&copy);
@@ -325,9 +412,7 @@ pub fn legend(p: &Passes) -> Vec<(&'static str, [u8; 3], f32)> {
     let mut out = vec![];
     for (i, n) in count.iter().enumerate() {
         if *n > 0 {
-            // number 0 is geometry outside the category rules, numbers from 1 follow `CATS`
-            let name = if i == 0 { "other" } else { crate::view3d::CATS.get(i - 1).copied().unwrap_or("other") };
-            out.push((name, PALETTE[i], *n as f32 / total));
+            out.push((NAMES[i], PALETTE[i], *n as f32 / total));
         }
     }
     out.sort_by(|a, b| b.2.total_cmp(&a.2));
@@ -343,19 +428,27 @@ pub struct Picture {
     pub legend: Vec<(&'static str, [u8; 3], f32)>,
     /// Share of the picture that shows the model.
     pub covered: f32,
+    /// What the project holds and the picture does not show; empty: nothing.
+    pub left_out: String,
 }
 
 /// The project seen from a compass angle and an elevation, drawn on the CPU: no window, no GPU.
 /// `width` is clamped to 256 to `MAX_SIDE`; the height is 5:8 of it.
 pub fn picture(project: &Path, yaw: f32, pitch: f32, width: u32) -> Result<Picture, String> {
-    let scene = scene_of(project)?;
+    picture_with(project, yaw, pitch, width, &mut |_| {})
+}
+
+/// [`picture`] that tells each stage before it starts.
+pub fn picture_with(project: &Path, yaw: f32, pitch: f32, width: u32, say: &mut dyn FnMut(Stage)) -> Result<Picture, String> {
+    let (scene, left_out) = scene_and_rest(project, say)?;
+    say(Stage::Draw);
     let w = width.clamp(256, MAX_SIDE);
     let size = (w, ((w as f32 * 0.625).round() as u32).max(16));
     let cam = camera(&scene, yaw, pitch, size.0 as f32 / size.1 as f32).ok_or("the project has no 3D geometry to show")?;
     let p = render_passes(&scene, &cam, size)?;
     let legend = legend(&p);
     let covered: f32 = legend.iter().map(|l| l.2).sum();
-    Ok(Picture { png: png_of(&shaded(&p), p.w, p.h, None)?, w: p.w, h: p.h, legend, covered })
+    Ok(Picture { png: png_of(&shaded(&p), p.w, p.h, None)?, w: p.w, h: p.h, legend, covered, left_out })
 }
 
 /// The realistic frame for the same camera and size, as PNG. Needs a GPU: window builds only.
