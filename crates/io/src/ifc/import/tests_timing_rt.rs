@@ -54,7 +54,7 @@ fn timing_of_a_thousand_roofs_small_file_into_a_big_project() {
     let text = crate::ifc::export_ifc_with(&m, &Default::default()).unwrap().0;
     let path = std::env::temp_dir().join(format!("ddc-timing-{}.db", std::process::id()));
     let _ = std::fs::remove_file(&path);
-    let mut back = Model::open(&path).unwrap();
+    let mut back = Model::open(path.to_str().unwrap()).unwrap();
     import_ifc(&mut back, text.as_bytes()).unwrap();
     back.sql()
         .execute_batch(
