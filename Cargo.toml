@@ -49,3 +49,7 @@ opt-level = 3
 inherits = "release"
 overflow-checks = true
 debug-assertions = true
+
+# Probe only: time the checks as a release build would run them.
+[profile.dev.package.ddc-model]
+opt-level = 3
