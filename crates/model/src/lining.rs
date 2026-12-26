@@ -87,6 +87,12 @@ pub(crate) fn cores(db: &Connection) -> Result<Vec<Core>, Error> {
     Ok(out)
 }
 
+/// An edit of phases that changes which walls stand in the lining of a roof.
+pub(crate) fn follows(db: &Connection, kind: &str) -> Result<bool, Error> {
+    let phases = matches!(kind, "phase_set" | "phase_demolish" | "phase_delete" | "phase_move");
+    Ok(phases && !levels(db)?.is_empty())
+}
+
 /// The phases an element is built and demolished in, as places in the list.
 fn life(db: &Connection, phases: &[crate::Phase], kind: &str, id: i64) -> Result<(usize, Option<usize>), Error> {
     let row: Option<(i64, Option<i64>)> = db
