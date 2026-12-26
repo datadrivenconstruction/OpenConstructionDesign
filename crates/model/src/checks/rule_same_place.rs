@@ -4,7 +4,7 @@
 //! a door opening. Parallel straight walls and arc walls of one circle are compared; leaning and
 //! tapered walls, curtain walls and doors in them are not judged.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
 
 use ddc_geom::arc::ArcAxis;
@@ -342,7 +342,7 @@ fn load_walls(m: &Model) -> Result<Vec<Wall>, Error> {
 
 /// Walls sorted into cubes of space.
 struct Grid {
-    cells: BTreeMap<(i64, i64, i64), Vec<u32>>,
+    cells: HashMap<(i64, i64, i64), Vec<u32>>,
     wide: Vec<u32>,
     bounds: Vec<([f64; 3], [f64; 3])>,
 }
@@ -350,7 +350,7 @@ struct Grid {
 impl Grid {
     fn new(walls: &[Wall]) -> Self {
         let mut g = Grid {
-            cells: BTreeMap::new(),
+            cells: HashMap::new(),
             wide: Vec::new(),
             bounds: walls.iter().map(Wall::bounds).collect(),
         };
@@ -527,7 +527,7 @@ pub(super) fn walls(m: &Model, w: &Within, s: &mut Sink<'_>) -> Result<(), Error
         for j in near {
             let g = &walls[j];
             let height = d.z.1.min(g.z.1) - d.z.0.max(g.z.0);
-            if j == i || height <= HIGH || !(wanted(host) || wanted(g)) {
+            if j == i || height <= HIGH || !grid.meet(i, j) || !(wanted(host) || wanted(g)) {
                 continue;
             }
             let inside = match host.beside(g) {
