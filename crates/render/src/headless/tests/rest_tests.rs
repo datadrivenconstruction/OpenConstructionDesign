@@ -150,6 +150,34 @@ fn trees_sway_while_the_view_turns_and_rest_with_it() {
     assert_eq!(pixels_off(&bare, &rested(&mut v, &cam, "trees removed")), 0);
 }
 
+/// A resting picture holds the crowns where the wind had them as the view stopped: that moment
+/// alone decides it, whatever was drawn in between.
+#[test]
+fn a_view_with_trees_rests_in_the_picture_of_its_stop() {
+    for realistic in [false, true] {
+        let Some(mut v) = windy(&grove()) else { return gpu_skipped("no picture") };
+        if realistic && !v.r.hdr_available() {
+            return gpu_skipped("the adapter refuses HDR targets");
+        }
+        v.fx = v.fx.map(|f| FrameFx { realistic, bloom: false, accum: if realistic { 4 } else { 1 }, ..f });
+        v.r.accum_cap = None;
+        let cam = view(0.0);
+        rested(&mut v, &cam, "settled");
+        let mut stop = |at: f32| {
+            WIND_AT.set(Some(at + 0.7));
+            v.frame(&[view(20.0)]);
+            WIND_AT.set(Some(at));
+            v.frame(std::slice::from_ref(&cam));
+            WIND_AT.set(Some(at + 5.0));
+            rested(&mut v, &cam, "stopped")
+        };
+        let (first, other, again) = (stop(1.0), stop(3.0), stop(1.0));
+        WIND_AT.set(None);
+        assert_eq!(pixels_off(&first, &again), 0, "realistic {realistic}: the same stop");
+        assert!(pixels_off(&first, &other) > 0, "realistic {realistic}: the crown stands elsewhere");
+    }
+}
+
 /// Without leaves the wind of the window changes no pixel of a plain frame in any style.
 #[test]
 fn wind_without_leaves_changes_no_picture() {
