@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -142,17 +143,27 @@ class Ledger(unittest.TestCase):
         self.assertIn("gpu_first_frame_ms, orbit_fps NOT MEASURED", gone[0])
         self.assertEqual(self.verdict(line(), line(), missing=gone)[0], 1)
 
-    def measured(self, *args, scale_test=True, render=None):
+    def test_a_figure_of_the_baseline_that_is_missing_now_fails_and_is_named(self):
+        for gone in ("open_ms", "peak_memory_bytes"):
+            code, out = self.verdict(line(), {**line(), gone: None})
+            self.assertEqual(code, 1, gone)
+            self.assertRegex(out, rf"100000: {gone.replace('bytes', 'mb')} NOT MEASURED \(baseline \d")
+        self.assertEqual(self.verdict({**line(), "open_ms": None}, line())[0], 0)
+        self.assertIn("class=gone", b.dashboard([{**line(), "baseline": True}, {**line(), "open_ms": None}], {}))
+
+    def measured(self, *args, scale_test=True, render=None, broken=None, old=None, tag="v1.2.3"):
         """main() with cargo and git replaced: exit code, output, trees in the order they ran."""
         trees = []
 
         def cargo(size, reps, cwd=b.ROOT, target="target"):
             trees.append("this" if cwd == b.ROOT else "other")
+            if len(trees) == broken:
+                raise SystemExit("scale test failed")
             return line(size, open_ms=1000.0 + len(trees))
         with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as out, \
                 mock.patch.object(b, "cargo_line", cargo), mock.patch.object(b, "render_line", lambda size: render), \
-                mock.patch.object(b, "ab_worktree", lambda ref: "other" if scale_test else None), \
-                mock.patch.object(b, "last_release", lambda: "v1.2.3"), mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}):
+                mock.patch.object(b, "ab_worktree", old or (lambda ref: "other" if scale_test else None)), \
+                mock.patch.object(b, "last_release", tag if callable(tag) else lambda: tag), mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}):
             code = b.main(["--sizes", "100000", "--ledger", os.path.join(d, "l"), "--dashboard", os.path.join(d, "h"), *args])
             recs = b.read_ledger(os.path.join(d, "l"))
         return code, out.getvalue(), trees, recs
@@ -167,6 +178,17 @@ class Ledger(unittest.TestCase):
         code, out, trees, _ = self.measured("--ab-ref", "abc", scale_test=False)
         self.assertEqual((code, trees), (1, ["this"]))
         self.assertIn("abc NOT COMPARED", out)
+
+    def test_this_tree_is_judged_and_recorded_when_the_other_commit_fails(self):
+        def refused(*_):
+            raise subprocess.CalledProcessError(128, "git", stderr="no such ref")
+        for kw, ran in (({"broken": 2}, 2), ({"broken": 3}, 3), ({"old": refused}, 1), ({"tag": refused}, 1)):
+            code, out, trees, recs = self.measured("--ab-ref", "last-release", **kw)
+            self.assertEqual((code, len(trees), len(recs)), (1, ran, 1), kw)
+            self.assertIn("100000 elements against baseline", out)
+            self.assertIn("NOT COMPARED: ", out)
+        with self.assertRaises(SystemExit):
+            self.measured("--ab-ref", "last-release", broken=1)
 
     def test_a_render_bench_without_a_result_fails(self):
         self.assertEqual(self.measured("--render")[0], 1)
@@ -198,6 +220,16 @@ class Workflow(unittest.TestCase):
         self.assertEqual(len(weekly[2]), 40, "a server gives a commit only by its whole name")
         self.assertIn("'last-release'", ref)
         self.assertIn("github.event.schedule != '" + weekly[1], flow)
+
+    def test_a_run_of_only_another_part_does_not_start_the_scale_jobs(self):
+        with open(os.path.join(b.ROOT, ".github", "workflows", "perf.yml"), encoding="utf-8") as f:
+            flow = f.read()
+        only = re.findall(r"^      (\w+):\n        description: (?:>-\n +)?only ", flow, re.M)
+        self.assertGreater(len(only), 6)
+        cond = re.search(r"^  scale:\n    name: .*\n(?: *#.*\n)*    if: (.*)", flow, re.M)[1]
+        self.assertTrue(cond.startswith("${{ inputs.scale || ("), cond)
+        for name in set(only) - {"scale"}:
+            self.assertRegex(cond, rf"!inputs\.{name}\b|inputs\.{name} == ''")
 
 
 if __name__ == "__main__":

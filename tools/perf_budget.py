@@ -84,12 +84,14 @@ def limit_of(name, base, cur):
 
 
 def judge(base, cur):
-    """Rows (metric, baseline, current, change, status): status ok | worse | none (no baseline)."""
+    """Rows (metric, baseline, current, change, status): status ok | worse | none (no baseline) | gone (not measured now)."""
     rows = []
     bc, cc = base.get("calib_secs") if base else None, cur.get("calib_secs")
     bm, cm = (flatten(base) if base else {}), flatten(cur)
     for name in METRICS:
         if name not in cm:
+            if name in bm:
+                rows.append((name, bm[name], None, None, "gone"))
             continue
         if name not in bm:
             rows.append((name, None, cm[name], None, "none"))
@@ -108,9 +110,9 @@ def judge(base, cur):
 def table(size, rows, against="baseline"):
     lines = [f"{size} elements against {against}", f"{'metric':<20} {'before':>12} {'now':>12} {'change':>8}  verdict"]
     for name, b, c, ch, st in rows:
-        lines.append(f"{name:<20} {'-' if b is None else format(b, '.1f'):>12} {c:>12.1f} "
+        lines.append(f"{name:<20} {'-' if b is None else format(b, '.1f'):>12} {'-' if c is None else format(c, '.1f'):>12} "
                      f"{'-' if ch is None else format(ch * 100, '+.0f') + '%':>8}  "
-                     + {"ok": "ok", "worse": "REGRESSION", "none": "no baseline"}[st])
+                     + {"ok": "ok", "worse": "REGRESSION", "none": "no baseline", "gone": "NOT MEASURED"}[st])
     return "\n".join(lines)
 
 
@@ -150,7 +152,7 @@ def dashboard(ledger, verdicts):
     out = ["<!doctype html><meta charset=utf-8><title>perf budget</title>",
            "<style>body{font:14px system-ui;margin:2em;color:#222}table{border-collapse:collapse;margin:1em 0}"
            "td,th{padding:4px 10px;border-bottom:1px solid #ddd;text-align:right}td:first-child,th:first-child{text-align:left}"
-           ".worse{color:#b00020;font-weight:600}.ok{color:#1b6e2d}.none{color:#777}</style><h1>Scale budget</h1>"]
+           ".worse,.gone{color:#b00020;font-weight:600}.ok{color:#1b6e2d}.none{color:#777}</style><h1>Scale budget</h1>"]
     for s in sizes:
         runs = [r for r in ledger if r.get("target") == s]
         last, base = runs[-1], baseline_of(ledger, s, runs[-1].get("os"))
@@ -158,7 +160,7 @@ def dashboard(ledger, verdicts):
         out.append(f"<h2>{s:,} elements</h2><table><tr><th>metric<th>baseline<th>latest<th>change<th>history<th>verdict")
         for name, b, c, ch, st in rows:
             hist = [scaled(name, flatten(r)[name], r.get("calib_secs")) for r in runs if name in flatten(r)]
-            out.append(f"<tr><td>{html.escape(name)} ({METRICS[name][0]})<td>{'-' if b is None else f'{b:.1f}'}<td>{c:.1f}"
+            out.append(f"<tr><td>{html.escape(name)} ({METRICS[name][0]})<td>{'-' if b is None else f'{b:.1f}'}<td>{'-' if c is None else f'{c:.1f}'}"
                        f"<td>{'-' if ch is None else f'{ch * 100:+.0f}%'}<td>{spark(hist)}<td class={st}>{st}")
         out.append("</table>")
         out.append(f"<p>latest run {html.escape(str(last.get('sha', '')))} {html.escape(str(last.get('ref', '')))}, "
@@ -282,22 +284,40 @@ def ab_worktree(ref):
     return d
 
 
+# what a failed build, measurement or git command of the other commit raises
+FAILED = (SystemExit, subprocess.CalledProcessError, OSError, ValueError)
+
+
+def why(e):
+    return f"{e} {(getattr(e, 'stderr', None) or '').strip()[-300:]}".strip()
+
+
 def run_ab(size, reps, ref_dir, rounds):
-    """Current tree and `ref_dir` measured alternately on this machine: the machine drops out."""
-    cur, ref = [], []
+    """Current tree and `ref_dir` measured alternately on this machine: the machine drops out.
+    The third value says why `ref_dir` could not be measured; the current tree has its first line even then."""
+    cur, ref, failed = [], [], None
     for n in range(rounds):
         # own target dir: cargo takes both trees for one package and would reuse the other one's binary
         pair = [(cur, ROOT, "target"), (ref, ref_dir, "target_ref")]
         for got, tree, target in pair if n % 2 == 0 else reversed(pair):
-            got.append(cargo_line(size, reps, tree, target))
+            try:
+                got.append(cargo_line(size, reps, tree, target))
+            except FAILED as e:
+                if got is cur:
+                    raise
+                failed = why(e)
+                break
+        if failed:
+            break
     for x in cur + ref:
         x["target"] = size
         x["os"] = platform.system()
-    return cur, ref
+    return cur, ref, failed
 
 
 def reds(size, rows, base, cur, against):
-    return [f"{size}: {r[0]} {r[3] * 100:+.0f}% ({against} {r[1]:.1f}, now {r[2]:.1f}, "
+    gone = [f"{size}: {r[0]} NOT MEASURED ({against} {r[1]:.1f})" for r in rows if r[4] == "gone"]
+    return gone + [f"{size}: {r[0]} {r[3] * 100:+.0f}% ({against} {r[1]:.1f}, now {r[2]:.1f}, "
             f"limit {'+' if METRICS[r[0]][1] else '-'}{limit_of(r[0], base, cur) * 100:.0f}%)" for r in rows if r[4] == "worse"]
 
 
@@ -353,14 +373,22 @@ def main(argv=None):
         lines = [json.loads(x) for x in open(a.check, encoding="utf-8") if x.strip()]
     else:
         lines, ab, missing = [], {}, []
-        name = last_release() if a.ab_ref == "last-release" else a.ab_ref
-        ref_dir = ab_worktree(name) if name else None
-        if name and not ref_dir:
-            missing.append(f"{name} NOT COMPARED: it has no scale test")
+        name, ref_dir = a.ab_ref, None
+        try:
+            if name == "last-release":
+                name = last_release()
+            ref_dir = ab_worktree(name) if name else None
+            if name and not ref_dir:
+                missing.append(f"{name} NOT COMPARED: it has no scale test")
+        except FAILED as e:
+            missing.append(f"{name} NOT COMPARED: {why(e)}")
         for size in (int(x) for x in a.sizes.split(",")):
             if ref_dir:
-                cur, ref = run_ab(size, a.reps, ref_dir, 2)
-                ab[size] = (name, best(ref), best(cur))
+                cur, ref, failed = run_ab(size, a.reps, ref_dir, 2)
+                if failed:
+                    missing.append(f"{size}: {name} NOT COMPARED: {failed}")
+                else:
+                    ab[size] = (name, best(ref), best(cur))
                 line = dict(cur[0])  # the baseline is one run as well, not the best of several
             else:
                 line = cargo_line(size, a.reps)
