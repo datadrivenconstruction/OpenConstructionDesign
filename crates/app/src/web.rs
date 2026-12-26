@@ -580,6 +580,40 @@ impl WebEditor {
         ddc_render::perf::shadow_probe()
     }
 
+    /// PROBE: how long the roof pass takes on `n`×`n` rooms under one gable, every wall sampled.
+    pub fn probe_roof_pass(&self, n: u32) -> String {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let layer = [ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 }];
+        let wall_type = m.add_wall_type("W", &layer).unwrap();
+        let slab_type = m.add_slab_type("R", &layer).unwrap();
+        let d = 3.0 * f64::from(n);
+        let mut walls = Vec::new();
+        for i in 0..n {
+            for j in 0..n {
+                let (x, y) = (3.0 * f64::from(i), 3.0 * f64::from(j));
+                for b in [(x + 3.0, y), (x, y + 3.0)] {
+                    walls.push(ddc_model::WallSpec { a: (x, y), b, level, base_offset: 0.0, height: 3.1, wall_type, offset0: None });
+                }
+            }
+        }
+        m.add_walls(&walls).unwrap();
+        let profile = vec![(0.0, 0.0), ((d + 1.0) / 2.0, 3.0), (d + 1.0, 0.0)];
+        let kind = ddc_model::RoofKind::Extrusion { a: (-0.5, -0.5), b: (d + 0.5, -0.5), profile, depth: d + 1.0 };
+        let roof = ddc_model::RoofSpec { level, slab_type, offset: 3.0, overhang: 0.5, fascia: 0.0, kind };
+        m.add_roof(&roof).unwrap();
+        m.sql().execute("UPDATE wall SET top_profile=NULL, top_roof=NULL, top_auto=2, top_core=NULL", []).unwrap();
+        let size = |sql: &str| m.sql().query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap_or(0);
+        let bytes = size("PRAGMA page_count") * size("PRAGMA page_size");
+        let mut out = format!("walls {} bytes {bytes}", walls.len());
+        for _ in 0..3 {
+            let t = web_time::Instant::now();
+            let found = m.roof_warnings().map(|w| w.len());
+            out += &format!(" | found {found:?} in {:.1} ms", t.elapsed().as_secs_f64() * 1000.0);
+        }
+        out
+    }
+
     /// On: every frame keeps the text it painted (`screen`); off drops it. For support and page tests.
     pub fn watch_screen(&self, on: bool) {
         {

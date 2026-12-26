@@ -364,6 +364,11 @@ class T:
         assert p.counts() == before
         big.unlink()
 
+    def web_9_roof_pass_probe(self):
+        p = self.demo()
+        for n in (10, 20, 30, 40):
+            print("ROOFPASS", p.ev("n => window.ddc.ed.probe_roof_pass(n)", n), flush=True)
+
     # ---- run
     def run(self):
         names = sorted(n for n in dir(self) if re.match(r"web_\d", n))
