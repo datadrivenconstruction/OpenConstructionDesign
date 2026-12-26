@@ -1,15 +1,12 @@
 name: branch-check
-run-name: 250k memory pair (probe)
+run-name: import time pair (probe)
 # probe, never merged: two commits build the same scale budget and run alternating on one machine
 on:
   workflow_dispatch:
     inputs:
-      base:
+      shas:
+        description: commits to compare, space separated
         required: true
-      head:
-        required: true
-      size:
-        default: '250000'
 permissions:
   contents: read
 env:
@@ -21,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 350
     defaults:
@@ -42,28 +39,24 @@ jobs:
         with:
           shared-key: perf-${{ matrix.os }}
           save-if: false
-      - name: build both
+      - name: build and run
         env:
-          BASE: ${{ inputs.base }}
-          HEAD_SHA: ${{ inputs.head }}
+          SHAS: ${{ inputs.shas }}
         run: |
           set -euo pipefail
-          cp .github/probe_pair.rs "$RUNNER_TEMP/probe_pair.rs"
-          build() {
-            git checkout -q -f "$2"
-            cat "$RUNNER_TEMP/probe_pair.rs" >> crates/app/src/elem/scale_budget.rs
-            cargo test --release --locked -p ddc-app --lib --no-run --message-format=json-render-diagnostics > "$RUNNER_TEMP/$1.json"
-            exe=$(python -c 'import json,sys; [print(m["executable"]) for m in map(json.loads, open(sys.argv[1], encoding="utf-8")) if m.get("reason")=="compiler-artifact" and m.get("executable") and m["target"]["name"]=="ddc_app"]' "$RUNNER_TEMP/$1.json" | tr -d '\r' | tail -n 1)
-            cp "$exe" "$RUNNER_TEMP/$1.exe"
-          }
-          build base "$BASE"
-          build head "$HEAD_SHA"
-      - name: run alternating
-        run: |
-          set -euo pipefail
-          export PYTHONIOENCODING=utf-8 DDC_SCALE_N=${{ inputs.size }}
+          export PYTHONIOENCODING=utf-8
+          cp .github/probe_import.rs "$RUNNER_TEMP/probe.rs"
+          n=0
+          for sha in $SHAS; do
+            git checkout -q -f "$sha"
+            cat "$RUNNER_TEMP/probe.rs" >> crates/app/tests/app_e2e_b/headless_import_disk.rs
+            cargo test --release --locked -p ddc-app --test app_e2e_b --no-run --message-format=json-render-diagnostics > "$RUNNER_TEMP/$n.json"
+            exe=$(python -c 'import json,sys; [print(m["executable"]) for m in map(json.loads, open(sys.argv[1], encoding="utf-8")) if m.get("reason")=="compiler-artifact" and m.get("executable") and m["target"]["name"]=="app_e2e_b"]' "$RUNNER_TEMP/$n.json" | tr -d '\r' | tail -n 1)
+            cp "$exe" "$RUNNER_TEMP/side$n.exe"
+            echo "side $n = $sha"
+            n=$((n+1))
+          done
           cd crates/app
-          for side in base head base head; do
-            echo "=== SIDE $side"
-            "$RUNNER_TEMP/$side.exe" probe_pair --ignored --nocapture --test-threads=1 2>&1 | grep -E "^PAIR|SCALE-LINE|panicked|test result" | sed "s/^/$side /"
+          for i in $(seq 0 $((n-1))) $(seq $((n-1)) -1 0); do
+            "$RUNNER_TEMP/side$i.exe" probe_import_time --ignored --nocapture --test-threads=1 2>&1 | grep -E "^PROBE|panicked|test result" | sed "s/^/side $i /"
           done
