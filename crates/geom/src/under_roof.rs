@@ -647,7 +647,7 @@ mod tests {
         for n in [16, 64] {
             for (from, want) in [(-7.0, over(-5.7)), (0.0, over(0.0) + 5.7 * 11.2 * 6.0)] {
                 let roof = bowl(n, from);
-                let t = std::time::Instant::now();
+                let t = web_time::Instant::now();
                 let u = under_roof(&r, 0.0, 6.0, &[&roof]).unwrap();
                 let v = u.volume();
                 let cut = t.elapsed();
