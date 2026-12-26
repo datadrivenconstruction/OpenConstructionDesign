@@ -339,13 +339,24 @@ pub fn group_at(g: &GroupIn, stage: Stage, m: &Metrics) -> (f32, Vec<Placed>, Op
     }
     let content = x + 2.0 * m.group_pad_x;
     let w = content.max(title_need(g, m)).ceil();
-    // content centred in a frame widened by its title, on whole points
+    // content centred in a frame widened by its title, on whole points; a group without a large
+    // button and with free rows is centred in height too, in line with its neighbours
     let dx = ((w - x) / 2.0).floor();
+    let tallest = cols.iter().map(|(s, v)| if *s == Size::Large { m.rows } else { v.len() }).max().unwrap_or(m.rows);
+    let dy = (m.rows.saturating_sub(tallest) as f32 * m.row_h / 2.0).floor();
     for p in &mut placed {
-        p.rect = p.rect.translate(vec2(dx, 0.0));
+        p.rect = p.rect.translate(vec2(dx, dy));
     }
     (w, placed, None)
 }
+
+/// Width of the trailing menu's button for its label: the label, then its arrow, never over each other.
+pub fn overflow_width(label_w: f32, m: &Metrics) -> f32 {
+    (OVERFLOW_PAD_L + label_w + m.caret_w + 2.0).ceil().max(m.overflow_w)
+}
+
+/// Left inset of the trailing menu's label.
+pub const OVERFLOW_PAD_L: f32 = 8.0;
 
 fn total(widths: &[f32], m: &Metrics) -> f32 {
     widths.iter().sum::<f32>() + m.group_gap * widths.len().saturating_sub(1) as f32
@@ -822,6 +833,30 @@ mod tests {
                 assert!(l.width <= w, "w {w}: {}", l.width);
             }
             prev = st;
+        }
+    }
+
+    #[test]
+    fn a_group_with_free_rows_stands_in_the_middle_of_the_band() {
+        let m = Metrics::default();
+        let tops = |items: Vec<ItemIn>| -> Vec<f32> {
+            group_at(&grp(items), Stage::Full, &m).1.iter().map(|p| p.rect.top()).collect()
+        };
+        let med = || it(Size::Medium, 5, 60.0);
+        assert_eq!(tops(vec![med()]), [m.row_h]);
+        assert_eq!(tops(vec![med(), med()]), [0.5 * m.row_h, 1.5 * m.row_h]);
+        assert_eq!(tops(vec![med(), med(), med()]), [0.0, m.row_h, 2.0 * m.row_h]);
+        // beside a large button or a full column the rows start at the top
+        assert_eq!(tops(vec![it(Size::Large, 1, 30.0), med()]), [0.0, 0.0]);
+        assert_eq!(tops(vec![med(), med(), med(), med()])[3], 0.0);
+    }
+
+    #[test]
+    fn the_overflow_label_ends_before_its_arrow() {
+        let m = Metrics::default();
+        for label_w in [20.0, 57.3, 64.0, 120.0] {
+            let w = overflow_width(label_w, &m);
+            assert!(w >= m.overflow_w && OVERFLOW_PAD_L + label_w <= w - m.caret_w, "{label_w}: {w}");
         }
     }
 

@@ -1097,9 +1097,11 @@ impl Ribbon {
     ) -> Option<String> {
         let mut out = None;
         self.band_extra = band_extra(th);
-        let m = rl::Metrics::for_theme(th);
+        let mut m = rl::Metrics::for_theme(th);
         let cmds = self.tab_commands(reg);
         let caption = th.font(Role::RibbonLabel);
+        let more = format!("{} · {}", cat.t("ribbon.overflow"), cmds.len());
+        m.overflow_w = rl::overflow_width(text_w(&*ui, &more, &caption), &m);
         let title_font = th.font(Role::GroupTitle);
         let tw = |s: &str, title: bool| {
             text_w(&*ui, s, if title { &title_font } else { &caption })
@@ -1241,7 +1243,7 @@ impl Ribbon {
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_str()));
             let fg = super::paint_state(ui, th, r, &resp, false);
             ui.painter().text(
-                pos2(mirror_x(rtl, r, r.left() + 8.0), r.center().y),
+                pos2(mirror_x(rtl, r, r.left() + rl::OVERFLOW_PAD_L), r.center().y),
                 start_align(rtl),
                 crate::rtl::display(&label),
                 caption.clone(),
