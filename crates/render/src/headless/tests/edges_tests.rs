@@ -294,7 +294,12 @@ fn hidden_edges_that_leave_early_change_no_pixel() {
     // the ground lies level with its top: the lower edge shows past the outline all the same
     let mut slab = prism(Vec3::new(20.0, 8.0, 0.3), 4);
     slab.positions.iter_mut().for_each(|p| (p[1], p[2]) = (p[1] - 4.0, p[2] - 0.15));
-    let slab = Scene::new(vec![slab]);
+    // without a body above it the ground would lie at the slab's foot
+    let mut wall = prism(Vec3::new(20.0, 0.3, 5.5), 4);
+    wall.element = 1;
+    wall.positions.iter_mut().for_each(|p| (p[1], p[2]) = (p[1] + 0.15, p[2] + 2.75));
+    let slab = Scene::new(vec![slab, wall]);
+    assert_eq!(slab.grade(), 0.0, "level with the top of the slab");
     let above = [0.4, 1.1, -0.7].map(|turn| OrbitCamera {
         target: Vec3::new(0.0, -2.0, 1.5),
         yaw: -std::f32::consts::FRAC_PI_2 + turn,
