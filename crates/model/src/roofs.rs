@@ -641,7 +641,7 @@ pub(crate) fn through_roofs(db: &Connection, told: &[crate::ElementWarning]) -> 
         let near: Vec<_> = built
             .iter()
             .filter(|r| {
-                peak > r.5
+                peak > r.5 + 0.04
                     && e.base <= r.6 + r.2
                     && e.a.x.min(e.b.x) - reach <= r.4.x
                     && e.a.x.max(e.b.x) + reach >= r.3.x
