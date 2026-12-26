@@ -646,6 +646,7 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     let before = live_hash(&ed.model);
     let stand9 = stands(&ed);
     let all9 = diag_all(&ed);
+    let names9 = diag_comp_names(&ed);
 
     // the guard asks before anything is deleted, and declining leaves the model as it was
     turn(&mut s, &mut ed, "twelve floors", Mode::Propose);
@@ -698,6 +699,7 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     let moved: Vec<_> = stay.iter().filter(|(el, k)| keys12.get(*el) != Some(*k)).collect();
     assert!(moved.is_empty(), "keys changed: {:?}", &moved[..moved.len().min(5)]);
     diag_lost("revise", &all9, &diag_all(&ed));
+    diag_names("revise", &names9, &diag_comp_names(&ed));
     let now = stands(&ed);
     for (el, a) in stand9.iter().filter(|(el, _)| !now.contains_key(*el)).step_by(9) {
         let near = now
@@ -1094,7 +1096,13 @@ fn stairs_shafts_grids_and_the_roof_change_in_place() {
     let (last, err) = results.last().unwrap();
     assert!(!err, "{last}");
     let reply = parsed(last);
-    apply_revision_and_check(&mut s, &mut ed);
+    let names = diag_comp_names(&ed);
+    s.allow_large(true);
+    assert!(s.wait_idle(&mut ed, WAIT));
+    s.apply(&mut ed).unwrap();
+    assert!(s.wait_idle(&mut ed, WAIT));
+    diag_names("taller", &names, &diag_comp_names(&ed));
+    
     diag_lost("taller", &all, &diag_all(&ed));
     assert_eq!(reply["changes"]["deleted"], 0, "{:?}", reply["changes"]);
     for (k, t) in tables.iter().enumerate() {
@@ -1639,5 +1647,29 @@ fn diag_lost(what: &str, a: &BTreeMap<&'static str, BTreeMap<i64, String>>, b: &
             let short: Vec<String> = lost.iter().take(2).map(|x| x.chars().take(220).collect()).collect();
             eprintln!("LOST {what} {t}: {} of {} {short:?}", lost.len(), rows.len());
         }
+    }
+}
+
+/// Comp id -> (family and type, key or "-", row text).
+fn diag_comp_names(ed: &Editor) -> BTreeMap<i64, (String, String, String)> {
+    let sql = "SELECT c.id, f.name || ' ' || t.name, COALESCE((SELECT CAST(value AS TEXT) FROM prop p WHERE p.kind='comp' AND p.ref=c.id AND p.key=?1), '-'), \
+               l.name || ' ' || c.x || ',' || c.y || ' host ' || IFNULL(c.host, '-') FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family JOIN level l ON l.id=c.level";
+    let Ok(mut st) = ed.model.sql().prepare(sql) else {
+        let sql = sql.replace(" || ' host ' || IFNULL(c.host, '-')", "");
+        let mut st = ed.model.sql().prepare(&sql).unwrap();
+        return st.query_map([ddc_model::KEY_PROP], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?, r.get(3)?)))).unwrap().map(|r| r.unwrap()).collect();
+    };
+    st.query_map([ddc_model::KEY_PROP], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?, r.get(3)?)))).unwrap().map(|r| r.unwrap()).collect()
+}
+
+fn diag_names(what: &str, a: &BTreeMap<i64, (String, String, String)>, b: &BTreeMap<i64, (String, String, String)>) {
+    let mut of: BTreeMap<(&str, bool), (usize, &str, &str)> = BTreeMap::new();
+    for (i, x) in a.iter().filter(|(i, _)| !b.contains_key(i)) {
+        let e = of.entry((x.0.as_str(), x.1 == "-")).or_insert((0, x.1.as_str(), x.2.as_str()));
+        e.0 += 1;
+        let _ = i;
+    }
+    for ((name, unkeyed), (n, key, row)) in of {
+        eprintln!("NAMES {what} {name} unkeyed={unkeyed}: {n} e.g. {key} @ {row}");
     }
 }
