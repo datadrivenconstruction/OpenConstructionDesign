@@ -1763,7 +1763,21 @@ fn build_walls(
     for (poly, &(w, l)) in fillers.iter().map(|(p, o)| (p, o)) {
         let area = ddc_geom::profile::signed_area(poly).abs();
         qtys[w][l].plan_area += area;
-        qtys[w][l].volume += match &tops[w] {
+        // the piece is part of its layer: the same top and bottom
+        let core_top = match tops[w].is_some() && crate::layer_core::wall_core(db, walls[w].1)?.get(l) == Some(&true) {
+            true => db
+                .prepare_cached("SELECT top_core FROM wall WHERE id=?1")?
+                .query_row([walls[w].0], |r| r.get::<_, Option<String>>(0))?
+                .as_deref()
+                .and_then(parse_top_profile),
+            false => None,
+        };
+        if bulges[w] == 0.0 {
+            if let Some(bp) = crate::cuts::base_profile(db, &mut shapes, walls[w].0)? {
+                qtys[w][l].volume -= ddc_geom::top::integral(poly, strips[w].a, strips[w].dir(), &bp);
+            }
+        }
+        qtys[w][l].volume += match core_top.as_ref().or(tops[w].as_ref()) {
             Some(t) if bulges[w] != 0.0 => {
                 match ddc_geom::arc::ArcAxis::new(strips[w].a, strips[w].b, bulges[w], tol) {
                     Ok(ax) => ddc_geom::top::integral_arc(poly, area, &ax, t),
