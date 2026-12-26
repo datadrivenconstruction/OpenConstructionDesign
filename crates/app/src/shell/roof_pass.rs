@@ -54,7 +54,7 @@ fn busy(app: &EditorApp, ctx: &egui::Context) -> bool {
 
 /// Once a frame, after the warnings are refreshed.
 pub(super) fn step(app: &mut EditorApp, ctx: &egui::Context) {
-    if !crate::web_files::in_browser() {
+    if true {
         return;
     }
     let key = app.ed.cache_key();
