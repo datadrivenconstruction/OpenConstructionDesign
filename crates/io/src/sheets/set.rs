@@ -992,7 +992,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         if heavy > 0 && matches!(v.view, ViewRef::View(_) | ViewRef::View3d(_)) {
             warnings.push(fill(ctx, "warn_heavy", &v.title, heavy));
         }
-        let mut d = view_drawing(m, v)?;
+        let mut d = ddc_model::perf::timed("sheet.views", || view_drawing(m, v))?;
         // what a set sheet shows of the view; room numbers are read before, off the model's plan
         let rooms = content.as_ref().is_none_or(Content::shows_rooms);
         let typical = match v.view {

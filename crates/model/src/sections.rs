@@ -10,6 +10,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::curtain::PanelKind;
 use crate::ops::Inv;
+use crate::perf::timed;
 use crate::views::{load_walls, GridAxis, LineClass, PlanView, Side, ViewPrim};
 use crate::{Error, Model};
 
@@ -389,7 +390,7 @@ impl Stock {
 impl Model {
     /// The [`Stock`] of the model as it stands, gathered once per model state.
     fn view_stock(&self) -> Result<std::sync::Arc<Stock>, Error> {
-        self.kept_stock(|| {
+        self.kept_stock(|| timed("section.bodies", || {
             let mut sc = self.scene()?;
             Ok(Stock {
                 infill: std::mem::take(&mut sc.infill),
@@ -402,14 +403,14 @@ impl Model {
                 bodies: self.view_bodies()?,
                 site: self.site_elements()?,
             })
-        })
+        }))
     }
 
     /// Components of the views at detail `lod`, gathered once per model state. Two kinds of prism
     /// give way: the plain frame of an opening a component fills, and the uncut body of a wall or
     /// a slab drawn from its cut parts, which would cover what stands in the cut.
     fn view_comps<'a>(&self, stock: &'a Stock, lod: crate::Lod) -> &'a Comps {
-        stock.comps[lod as usize].get_or_init(|| self.comps_in(stock, self.comp_bodies(lod).unwrap_or_default()))
+        stock.comps[lod as usize].get_or_init(|| timed("section.bodies.components", || self.comps_in(stock, self.comp_bodies(lod).unwrap_or_default())))
     }
 
     /// The stock of only the elements in `only` with their components at detail `lod`.
@@ -859,7 +860,7 @@ impl Model {
             far: spec.far_clip.then_some(spec.depth),
             cut: is_cut,
         };
-        let out = section::section_occ(prisms, arcs, &tris, &fr);
+        let out = timed("section.hidden.faces", || section::section_occ(prisms, arcs, &tris, &fr));
         if ddc_geom::cancel::requested() {
             return Err(Error::Cancelled);
         }
@@ -917,12 +918,16 @@ impl Model {
             prims.extend(panes(prisms, meta, &fr, occ));
             comps.panes(&seen_comps, occ, &mut prims);
         }
-        crate::mesh_edit::section_prims(stored, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
-        crate::mesh_edit::section_bodies(stairs, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
-        crate::mesh_edit::section_bodies(infill, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
-        crate::mesh_edit::section_bodies(plants, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
-        crate::mesh_edit::section_bodies(&cut_comps, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
-        comps.draw(&seen_comps, occ, if is_cut { LineClass::Beyond } else { LineClass::Projection }, &mut prims, &mut grow);
+        timed("section.hidden.meshes", || {
+            crate::mesh_edit::section_prims(stored, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
+            crate::mesh_edit::section_bodies(stairs, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
+            crate::mesh_edit::section_bodies(infill, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
+            crate::mesh_edit::section_bodies(plants, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
+            crate::mesh_edit::section_bodies(&cut_comps, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
+        });
+        timed("section.hidden.components", || {
+            comps.draw(&seen_comps, occ, if is_cut { LineClass::Beyond } else { LineClass::Projection }, &mut prims, &mut grow);
+        });
         for (tb, el, _, m) in &garden {
             for (p, q) in plant_outline(m, &fr) {
                 for (a, b) in occ.visible(p, q, 1e6, 1e6) {
@@ -955,13 +960,13 @@ impl Model {
                 b: (l.b.x, l.b.y),
             });
         }
-        self.cut_section_prims(&mut prims, a, u, fr.far.unwrap_or(f64::INFINITY), is_cut, &mut grow, vb, occ)?;
+        timed("section.hidden.members", || self.cut_section_prims(&mut prims, a, u, fr.far.unwrap_or(f64::INFINITY), is_cut, &mut grow, vb, occ))?;
         let depth = spec.far_clip.then_some(spec.depth);
         // a network with a graph error does not break the view: shown without it, but with a message
         let mep = if only.is_some() {
             vec![]
         } else {
-            self.mep_section_seen(a, u, depth, is_cut, occ).unwrap_or_else(|e| {
+            timed("section.hidden.services", || self.mep_section_seen(a, u, depth, is_cut, occ)).unwrap_or_else(|e| {
                 eprintln!("section: MEP skipped: {e}");
                 vec![]
             })
@@ -979,7 +984,7 @@ impl Model {
             }
             prims.push(q);
         }
-        let (sp, spts) = crate::solids::section_prims(solids, occ, a, u, fr.far, is_cut);
+        let (sp, spts) = timed("section.hidden.solids", || crate::solids::section_prims(solids, occ, a, u, fr.far, is_cut));
         spts.into_iter().for_each(&mut grow);
         prims.extend(sp);
         let (rp, rpts) = if only.is_some() { (vec![], vec![]) } else { self.rebar_section_prims(a, u, fr.far, is_cut)? };
