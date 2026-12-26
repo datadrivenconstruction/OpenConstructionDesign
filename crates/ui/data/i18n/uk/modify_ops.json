@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "Пандус із майданчиками або поворотами не є однією лінією",
  "modify_ops.line.vertical": "Він не має довжини на плані",
  "modify_ops.line.curved": "Це дуга: вирівнювати можна лише прямі лінії",
+ "modify_ops.line.bool_shared": "Частина цього тіла формує й {what}: виберіть обидва та перемістіть разом",
  "modify_ops.line.already": "Він уже закінчується там",
  "modify_ops.line.no_cross": "Вибрані лінії не перетинаються",
  "modify_ops.line.at_end": "Розріз на кінці: вкажіть точку на лінії",

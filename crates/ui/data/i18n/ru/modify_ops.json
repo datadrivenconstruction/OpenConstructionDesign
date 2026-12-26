@@ -20,6 +20,7 @@
  "modify_ops.line.ramp_landing": "пандус с площадками или поворотами не является одной линией",
  "modify_ops.line.vertical": "у него нет длины в плане",
  "modify_ops.line.curved": "это дуга: выравниваются только прямые линии",
+ "modify_ops.line.bool_shared": "часть этого тела формирует и {what}: выберите оба и переместите вместе",
  "modify_ops.line.already": "он уже заканчивается здесь",
  "modify_ops.line.no_cross": "выбранные линии не встречаются",
  "modify_ops.line.at_end": "разрез попадает на конец: укажите точку на линии",

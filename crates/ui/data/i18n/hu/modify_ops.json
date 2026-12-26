@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "Pihenőkkel vagy fordulókkal rendelkező rámpa nem egyetlen vonal",
  "modify_ops.line.vertical": "Alaprajzon nincs hossza",
  "modify_ops.line.curved": "Ez ív: csak egyenes vonalak igazíthatók",
+ "modify_ops.line.bool_shared": "E test egyik része ezt is alakítja: {what}. Jelölje ki mindkettőt, és együtt mozgassa őket",
  "modify_ops.line.already": "Ez már ott végződik",
  "modify_ops.line.no_cross": "A kijelölt vonalak nem találkoznak",
  "modify_ops.line.at_end": "A vágás a végénél van: válasszon egy pontot a vonalon",

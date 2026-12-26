@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "Ramp dengan bordes atau belokan bukan satu garis",
  "modify_ops.line.vertical": "Tidak memiliki panjang di denah",
  "modify_ops.line.curved": "Ini busur: hanya garis lurus yang dapat disejajarkan",
+ "modify_ops.line.bool_shared": "Sebagian dari benda ini juga membentuk {what}: pilih keduanya dan pindahkan bersama",
  "modify_ops.line.already": "Sudah berakhir di sana",
  "modify_ops.line.no_cross": "Garis yang dipilih tidak bertemu",
  "modify_ops.line.at_end": "Potongan berada di ujung: pilih titik pada garis",

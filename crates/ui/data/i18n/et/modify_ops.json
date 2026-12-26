@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "Rampi, millel on puhkeplatvormid või pöörded, ei ole üks joon",
  "modify_ops.line.vertical": "Plaanil pole pikkust",
  "modify_ops.line.curved": "See on kaar: joondada saab ainult sirgeid jooni",
+ "modify_ops.line.bool_shared": "Selle keha osa kujundab ka elementi {what}: valige mõlemad ja teisaldage koos",
  "modify_ops.line.already": "See lõpeb juba seal",
  "modify_ops.line.no_cross": "Valitud jooned ei kohtu",
  "modify_ops.line.at_end": "Lõige on otsas: vali joonelt punkt",

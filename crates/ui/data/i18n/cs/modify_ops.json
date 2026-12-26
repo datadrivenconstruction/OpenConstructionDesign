@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "Rampa s podestami nebo zatáčkami není jedna čára",
  "modify_ops.line.vertical": "Nemá délku v půdorysu",
  "modify_ops.line.curved": "Je to oblouk: zarovnat lze jen přímé čáry",
+ "modify_ops.line.bool_shared": "Část tohoto tělesa tvaruje i {what}: vyberte obě a přesuňte je společně",
  "modify_ops.line.already": "Už tam končí",
  "modify_ops.line.no_cross": "Vybrané čáry se neprotínají",
  "modify_ops.line.at_end": "Řez je na konci: vyberte bod na čáře",

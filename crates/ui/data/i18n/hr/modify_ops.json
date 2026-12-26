@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "Rampa s podestima ili zavojima nije jedna linija",
  "modify_ops.line.vertical": "Nema duljinu u tlocrtu",
  "modify_ops.line.curved": "To je luk: poravnati se mogu samo ravne linije",
+ "modify_ops.line.bool_shared": "Dio ovog tijela oblikuje i {what}: odaberite oba i pomaknite ih zajedno",
  "modify_ops.line.already": "Već tamo završava",
  "modify_ops.line.no_cross": "Odabrane linije se ne sijeku",
  "modify_ops.line.at_end": "Rez je na kraju: odaberite točku na liniji",

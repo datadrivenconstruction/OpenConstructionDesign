@@ -20,6 +20,7 @@
  "modify_ops.line.ramp_landing": "A ramp with landings or turns is not one line",
  "modify_ops.line.vertical": "It has no length in plan",
  "modify_ops.line.curved": "It is an arc: only straight lines can be aligned",
+ "modify_ops.line.bool_shared": "A part of this body also shapes {what}: select both and move them together",
  "modify_ops.line.already": "It already ends there",
  "modify_ops.line.no_cross": "The picked lines do not meet",
  "modify_ops.line.at_end": "The cut is at an end: pick a point on the line",

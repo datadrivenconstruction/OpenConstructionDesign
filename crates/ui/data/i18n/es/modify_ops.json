@@ -20,6 +20,7 @@
  "modify_ops.line.ramp_landing": "Una rampa con descansillos o giros no es una sola línea",
  "modify_ops.line.vertical": "No tiene longitud en planta",
  "modify_ops.line.curved": "Es un arco: solo se alinean líneas rectas",
+ "modify_ops.line.bool_shared": "Una parte de este cuerpo también da forma a {what}: seleccione ambos y muévalos juntos",
  "modify_ops.line.already": "Ya termina ahí",
  "modify_ops.line.no_cross": "Las líneas elegidas no se cruzan",
  "modify_ops.line.at_end": "El corte está en un extremo: elija un punto de la línea",

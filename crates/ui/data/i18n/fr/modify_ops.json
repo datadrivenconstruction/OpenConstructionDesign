@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "Une rampe avec paliers ou virages n'est pas une seule ligne",
  "modify_ops.line.vertical": "Il n'a pas de longueur en plan",
  "modify_ops.line.curved": "C'est un arc : seules les lignes droites peuvent être alignées",
+ "modify_ops.line.bool_shared": "Une partie de ce corps façonne aussi {what} : sélectionnez les deux et déplacez-les ensemble",
  "modify_ops.line.already": "Il se termine déjà à cet endroit",
  "modify_ops.line.no_cross": "Les lignes choisies ne se rejoignent pas",
  "modify_ops.line.at_end": "La coupe est à une extrémité : choisissez un point sur la ligne",

@@ -1041,6 +1041,41 @@ fn user_numbers_are_applied_as_typed() {
     assert_eq!(z_levels(&m, tool[0]), vec![2.0 + 4e-8, 3.0 + 4e-8]);
 }
 
+/// After a cut the first form stands for the result: paint and a void land on what is seen.
+#[test]
+fn envelope_paint_and_void_after_a_cut_reach_the_result() {
+    let mut m = model();
+    let lv = m.add_level("geo-L1", 1.0).unwrap();
+    let cut = || {
+        let b = Tool::Ref { of: Ref::slot(2) };
+        Op::Geometry(GeoOp::Boolean { kind: BoolKind::Cut, a: Ref::slot(1), b, keep_tool: true })
+    };
+    let void = || Op::Geometry(GeoOp::Void { host: Ref::slot(1), form: extrude(square(0.5), -0.5) });
+    let forms = || vec![geo_mass(1, lv, extrude(square(2.0), 0.0)), geo_mass(2, lv, extrude(square(1.0), 1.0))];
+    let mut ops = forms();
+    ops.extend([cut(), Op::Geometry(GeoOp::Paint { target: Ref::slot(1), material: "steel".into() }), void()]);
+    let r = m.apply_envelope(&envelope(vec![group(1, &[], ops)])).unwrap();
+    let ((_, a), (_, b)) = (slot_id(&r, 1), slot_id(&r, 2));
+    let res = m.boolean_dependents(a).unwrap()[0];
+    let volume = |id: i64| m.joined_body("mass", id).unwrap().volume();
+    assert!((volume(res) - 6.5).abs() < 1e-6, "result {}", volume(res));
+    assert!((volume(a) - 8.0).abs() < 1e-6, "the hidden part keeps its shape: {}", volume(a));
+    let faces = m.mass_faces(res).unwrap();
+    assert!(faces.iter().all(|f| f.material.as_deref() == Some("steel")), "{faces:?}");
+    // a void on the hidden tool would cut nothing that is seen
+    let on_tool = Op::Geometry(GeoOp::Void { host: Ref::id(Cat::Mass, b), form: extrude(square(0.5), 1.0) });
+    let e = m.apply_envelope(&envelope(vec![group(1, &[], vec![on_tool])])).unwrap_err();
+    assert!(e.to_string().contains("hidden part"), "{e}");
+
+    // the other order would lose the void: refused as a whole
+    let h0 = hash(&m);
+    let mut ops = forms();
+    ops.extend([void(), cut()]);
+    let e = m.apply_envelope(&envelope(vec![group(1, &[], ops)])).unwrap_err();
+    assert!(e.to_string().contains("do the boolean first"), "{e}");
+    assert_eq!(hash(&m), h0);
+}
+
 #[test]
 fn envelope_paint_colours_a_mass_and_a_boolean_result_inherits_it() {
     let mut m = model();

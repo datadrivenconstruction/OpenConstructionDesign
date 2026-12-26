@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "Sahanlıklı veya dönüşlü bir rampa tek bir çizgi değildir",
  "modify_ops.line.vertical": "Planda uzunluğu yok",
  "modify_ops.line.curved": "Bu bir yay: yalnızca düz çizgiler hizalanabilir",
+ "modify_ops.line.bool_shared": "Bu gövdenin bir parçası {what} öğesini de biçimlendiriyor: ikisini de seçip birlikte taşıyın",
  "modify_ops.line.already": "Zaten orada bitiyor",
  "modify_ops.line.no_cross": "Seçilen çizgiler kesişmiyor",
  "modify_ops.line.at_end": "Kesim bir ucunda: çizgi üzerinde bir nokta seçin",

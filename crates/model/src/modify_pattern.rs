@@ -496,9 +496,12 @@ impl Model {
                 let dz = p.pos[2] - p0[2];
                 let copies = apply(db, s, ts, Xf::translate(d), true)?;
                 if dz.abs() > EDGE {
-                    for &t in &ordered(&copies) {
+                    let up = ordered(&with_parts(db, &copies)?);
+                    for &t in &up {
                         lift_one(db, s, t, &copies, dz)?;
                     }
+                    let forms: Vec<i64> = up.iter().filter_map(|t| if let Target::Mass(i) = t { Some(*i) } else { None }).collect();
+                    s.push(crate::mass::follow_shifted(db, &forms)?);
                 }
                 out.extend(copies);
             }

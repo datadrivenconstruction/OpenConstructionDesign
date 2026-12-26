@@ -20,6 +20,7 @@
  "modify_ops.line.ramp_landing": "Eine Rampe mit Podesten oder Kurven ist keine einzelne Linie",
  "modify_ops.line.vertical": "Es hat im Grundriss keine Länge",
  "modify_ops.line.curved": "Es ist ein Bogen: nur gerade Linien lassen sich ausrichten",
+ "modify_ops.line.bool_shared": "Ein Teil dieses Körpers formt auch {what}: beide auswählen und zusammen verschieben",
  "modify_ops.line.already": "Es endet bereits dort",
  "modify_ops.line.no_cross": "Die gewählten Linien treffen sich nicht",
  "modify_ops.line.at_end": "Der Schnitt liegt an einem Ende: einen Punkt auf der Linie wählen",

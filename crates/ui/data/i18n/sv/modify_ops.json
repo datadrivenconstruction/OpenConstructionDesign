@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "En ramp med podier eller svängar är inte en linje",
  "modify_ops.line.vertical": "Den har ingen längd i plan",
  "modify_ops.line.curved": "Det är en båge: bara räta linjer kan riktas in",
+ "modify_ops.line.bool_shared": "En del av den här kroppen formar även {what}: markera båda och flytta dem tillsammans",
  "modify_ops.line.already": "Den slutar redan där",
  "modify_ops.line.no_cross": "De valda linjerna möts inte",
  "modify_ops.line.at_end": "Snittet ligger vid en ände: välj en punkt på linjen",

@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "Dốc có chiếu nghỉ hoặc chỗ ngoặt không phải là một đường thẳng",
  "modify_ops.line.vertical": "Nó không có chiều dài trên mặt bằng",
  "modify_ops.line.curved": "Đây là cung tròn: chỉ có thể căn các đường thẳng",
+ "modify_ops.line.bool_shared": "Một phần của khối này cũng tạo hình cho {what}: hãy chọn cả hai và di chuyển cùng nhau",
  "modify_ops.line.already": "Nó đã kết thúc ở đó",
  "modify_ops.line.no_cross": "Các đường đã chọn không giao nhau",
  "modify_ops.line.at_end": "Điểm cắt nằm ở đầu mút: hãy chọn một điểm trên đường",

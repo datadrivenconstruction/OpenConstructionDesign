@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "O rampă cu podeste sau cotituri nu este o singură linie",
  "modify_ops.line.vertical": "Nu are lungime în plan",
  "modify_ops.line.curved": "Este un arc: doar liniile drepte pot fi aliniate",
+ "modify_ops.line.bool_shared": "O parte a acestui corp dă formă și pentru {what}: selectați-le pe ambele și mutați-le împreună",
  "modify_ops.line.already": "Se termină deja acolo",
  "modify_ops.line.no_cross": "Liniile alese nu se întâlnesc",
  "modify_ops.line.at_end": "Tăietura este la un capăt: alegeți un punct pe linie",

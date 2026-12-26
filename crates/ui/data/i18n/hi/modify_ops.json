@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "लैंडिंग या मोड़ों वाला रैंप एक रेखा नहीं है",
  "modify_ops.line.vertical": "प्लान में इसकी कोई लंबाई नहीं है",
  "modify_ops.line.curved": "यह चाप है: केवल सीधी रेखाएँ संरेखित की जा सकती हैं",
+ "modify_ops.line.bool_shared": "इस पिंड का एक भाग {what} को भी आकार देता है: दोनों को चुनें और साथ में खिसकाएँ",
  "modify_ops.line.already": "यह पहले से वहीं समाप्त होता है",
  "modify_ops.line.no_cross": "चुनी गई रेखाएँ आपस में नहीं मिलतीं",
  "modify_ops.line.at_end": "कट एक सिरे पर है: रेखा पर एक बिंदु चुनें",

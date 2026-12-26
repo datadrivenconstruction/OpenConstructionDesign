@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "Рампа с площадки или завои не е една линия",
  "modify_ops.line.vertical": "Няма дължина в план",
  "modify_ops.line.curved": "Това е дъга: могат да се подравняват само прави линии",
+ "modify_ops.line.bool_shared": "Част от това тяло оформя и {what}: изберете двете и ги преместете заедно",
  "modify_ops.line.already": "Вече завършва там",
  "modify_ops.line.no_cross": "Избраните линии не се пресичат",
  "modify_ops.line.at_end": "Срязването е в край: посочете точка върху линията",

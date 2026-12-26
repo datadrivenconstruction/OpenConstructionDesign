@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "En rampe med podester eller svinger er ikke én linje",
  "modify_ops.line.vertical": "Den har ingen lengde i plan",
  "modify_ops.line.curved": "Den er en bue: bare rette linjer kan justeres",
+ "modify_ops.line.bool_shared": "En del av dette legemet former også {what}: velg begge og flytt dem sammen",
  "modify_ops.line.already": "Den slutter der allerede",
  "modify_ops.line.no_cross": "De valgte linjene møtes ikke",
  "modify_ops.line.at_end": "Snittet er ved en ende: velg et punkt på linjen",

@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "带平台或转角的坡道不是一条线",
  "modify_ops.line.vertical": "它在平面上没有长度",
  "modify_ops.line.curved": "它是圆弧：只有直线可以对齐",
+ "modify_ops.line.bool_shared": "该形体的一部分也构成 {what}：请同时选中两者并一起移动",
  "modify_ops.line.already": "它已在此处结束",
  "modify_ops.line.no_cross": "所拾取的线不相交",
  "modify_ops.line.at_end": "切口位于端点：请在线上拾取一点",
