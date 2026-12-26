@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 # measure.sh BIN SAMPLES WIDTH HEIGHT: every program and variant in turn, the second turn backwards.
 # SCENE elements, TURNS turns, SHOTS frames measured per phase, ONLY names to keep.
 B=$1; export WGPU_BACKEND=dx12

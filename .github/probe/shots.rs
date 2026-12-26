@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Pictures of edges in the places they are easily lost, 4 samples and 1 sample a pixel.
 use ddc_render::glam::{Mat4, Vec3};
 use ddc_render::headless::{render_rgba, Look};

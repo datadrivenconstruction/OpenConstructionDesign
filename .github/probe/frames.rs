@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 use ddc_render::{graphics::FrameFx, synth, Quality, VisualStyle};
 fn main() {
     let a: Vec<String> = std::env::args().collect();
