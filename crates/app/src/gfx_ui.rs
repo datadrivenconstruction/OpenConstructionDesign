@@ -751,6 +751,66 @@ mod tests {
         assert_eq!(bench.wind, 0.0);
     }
 
+    /// Frames of a still view with the settings the window gives: how many of the last ten were
+    /// drawn, the samples in the picture (`None`: the adapter gathers none), and whether more are due.
+    #[cfg(feature = "gui")]
+    fn still_view(style: VisualStyle, tag: u32) -> Option<(u64, Option<u32>, bool)> {
+        use ddc_render::{wgpu, FrameUniforms, OrbitCamera, Quality, Renderer, Scene, SceneMesh, Targets};
+        let (adapter, device, queue) = crate::gfx::candidates(None, false).into_iter().find_map(|p| crate::gfx::open(p).ok())?;
+        let quad = |element, tag, p: [[f32; 3]; 4]| SceneMesh { element, tag, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]] };
+        let scene = Scene::new(vec![
+            quad(1, ddc_render::TAG_SLAB, [[-8., -8., 0.], [8., -8., 0.], [8., 8., 0.], [-8., 8., 0.]]),
+            quad(2, tag, [[-1., 0., 0.], [1., 0., 0.], [1., 0., 4.], [-1., 0., 4.]]),
+        ]);
+        let info = adapter.get_info();
+        let targets = Targets { color: wgpu::TextureFormat::Rgba8UnormSrgb, depth: Some(wgpu::TextureFormat::Depth32Float), samples: 1 };
+        let mut r = Renderer::new_on(&device, targets, &scene, &info);
+        r.set_adapter(&info);
+        let mut g = GfxState::default();
+        g.set_adapter_for_test(AdapterFacts { class: GpuClass::of(info.device_type), ..AdapterFacts::default() });
+        g.apply_level(PerfLevel::Balanced);
+        let mut cam = OrbitCamera::default();
+        cam.fit(&scene.bounds?, 1.5);
+        let (mut n, mut last) = (0, None);
+        for k in 0..130 {
+            if k == 120 {
+                n = r.redraws();
+            }
+            // as viewport.rs takes them
+            let fx = g.frame(16.0, false, style)?.with_still_sun(false, style.effects()).with_full_still(false);
+            assert!(fx.wind > 0.0, "the window's own wind");
+            r.set_fx(Some(fx));
+            let u = FrameUniforms::new(&cam, 1.5, None).with_quality(Quality::High).with_style(style);
+            let mut enc = device.create_command_encoder(&Default::default());
+            r.prepare(&device, &queue, &mut enc, &u, (96, 64));
+            queue.submit([enc.finish()]);
+            let _ = device.poll(wgpu::PollType::Wait);
+            last = r.hdr_available().then(|| r.accumulated());
+        }
+        Some((r.redraws() - n, last, r.accumulating()))
+    }
+
+    /// A still view is drawn, gathers its samples and is then only shown, with trees too: their
+    /// crowns stand still while it rests.
+    #[cfg(feature = "gui")]
+    #[test]
+    fn a_still_window_view_rests_with_and_without_trees() {
+        for style in [VisualStyle::ShadedEdges, VisualStyle::Realistic] {
+            let (Some(bare), Some(trees)) = (still_view(style, 0), still_view(style, ddc_render::tag_foliage([60, 120, 40]))) else {
+                return ddc_render::test_env::gpu_skipped("no adapter for the window's frames");
+            };
+            assert_eq!((bare.0, bare.2), (0, false), "{style:?}: at rest");
+            assert_eq!((trees.0, trees.2), (0, false), "{style:?}: at rest with trees");
+            let full: &[u32] = match style {
+                VisualStyle::Realistic => &[ddc_render::accum::ACCUM_FRAMES_CPU, ddc_render::accum::ACCUM_FRAMES],
+                _ => &[1],
+            };
+            for (what, of) in [("bare", bare.1), ("trees", trees.1)] {
+                assert!(of.is_none_or(|n| full.contains(&n)), "{style:?}, {what}: {of:?} samples");
+            }
+        }
+    }
+
     /// The probe is a time measurement: a busy machine reads another level, and with it another
     /// shadow, occlusion and sampling.
     #[test]

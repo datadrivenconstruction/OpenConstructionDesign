@@ -142,6 +142,8 @@ pub struct Scene {
     pub(crate) boxes: Vec<Aabb>,
     /// Tree over `boxes` for `pick`: small scenes build it immediately, large ones on first pick.
     pub(crate) pick_tree: std::sync::OnceLock<crate::perf::BoxTree>,
+    /// Boxes by element number, for a playing timeline.
+    elem_boxes: std::sync::OnceLock<Arc<[Aabb]>>,
     pub bounds: Option<Aabb>,
     /// Repeated bodies: one mesh, many placements (`chunks::Instanced`).
     pub instanced: Vec<crate::chunks::Instanced>,
@@ -192,6 +194,7 @@ impl Scene {
             meshes,
             boxes,
             pick_tree,
+            elem_boxes: Default::default(),
             bounds,
             instanced: vec![],
             cats: vec![],
@@ -227,6 +230,7 @@ impl Scene {
         f.union(&placed);
         self.focus = (!f.is_empty()).then_some(f);
         self.instanced = v;
+        self.elem_boxes = Default::default();
         self
     }
     /// Zoom-to-fit leaves out meshes of `element` (terrain and other site context); falls back to
@@ -260,6 +264,27 @@ impl Scene {
     /// Bounds of every mesh (in `meshes` order).
     pub fn boxes(&self) -> &[Aabb] {
         &self.boxes
+    }
+    /// Bounds of every element by its number (empty: no mesh of its own), built on first use.
+    pub fn element_boxes(&self) -> Arc<[Aabb]> {
+        let build = || {
+            let mut out: Vec<Aabb> = vec![];
+            let mut add = |e: u32, b: &Aabb| {
+                let e = e as usize;
+                if e < crate::reveal::MAX_ELEMS && !b.is_empty() {
+                    if e >= out.len() {
+                        out.resize(e + 1, Aabb::EMPTY);
+                    }
+                    out[e].union(b);
+                }
+            };
+            self.meshes.iter().zip(&self.boxes).for_each(|(m, b)| add(m.element, b));
+            for g in &self.instanced {
+                g.inst.iter().for_each(|i| add(i.element, &g.world_bounds(i)));
+            }
+            out.into()
+        };
+        self.elem_boxes.get_or_init(build).clone()
     }
     /// Bounds of elements in the range [start, end).
     pub fn bounds_of(&self, (a, b): (u32, u32)) -> Option<Aabb> {

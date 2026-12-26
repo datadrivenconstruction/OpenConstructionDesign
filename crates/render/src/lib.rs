@@ -38,6 +38,8 @@ pub mod stream;
 pub mod scene;
 pub mod selset;
 mod shade;
+#[cfg(feature = "gpu")]
+mod shadow_maps;
 pub mod sky;
 #[cfg(feature = "gpu")]
 mod soft_device;

@@ -363,6 +363,96 @@ class T:
         assert p.g.locator("#ddcs-progress").count() == 0, "it started reading although the question was dismissed"
         assert p.counts() == before
         big.unlink()
+    def web_6_a_turned_view_keeps_whole_shadows(self):
+        """WebGL2: while the view turns only the near shadow map is drawn, over a cleared part of the
+        atlas; the picture at rest is the one with every map drawn anew."""
+        # small: this level on a software adapter pays per pixel, and a screenshot waits for the queue
+        ctx = self.context({"width": 900, "height": 620})
+        ctx.add_init_script("localStorage.setItem('ddc.prefs', 'gfx_level=balanced\\n')")
+        p = self.demo(ctx)
+        # a screen this low is taken for a tablet, which only shows the model
+        p.ev("window.ddc.ed.set_view_only(false)")
+        p.act(lambda: p.key("Control+3"))
+
+        def edit(js, want):
+            got = p.ev(js)
+            assert got == want, f"{js}: {got!r}"
+
+        def maps():
+            t = p.ev("window.ddc.ed.shadow_probe()")
+            assert "on: true" in t and "effects: true" in t, f"no sun shadow: {t}"
+            return [int(re.search(rf"\b{k}: (\d+)", t)[1]) for k in ("drawn", "maps")]
+
+        def exact():
+            """`maps` leaves out the frame it is read in: a selection come and gone draws no map."""
+            p.act(lambda: p.ev("window.ddc.ed.select_wall(0)"))
+            p.act(lambda: p.key("Escape"))
+            return maps()
+
+        def middle():
+            from PIL import Image
+
+            p.g.mouse.move(5, 5)
+            # the message about the undo lies over the model until it runs out
+            for _ in range(120):
+                if not any(t["t"].startswith("Undone") for t in p.screen()["texts"]):
+                    break
+                p.g.wait_for_timeout(500)
+            else:
+                raise AssertionError("the message about the undo stays")
+            p.settle()
+            return Image.open(io.BytesIO(p.g.screenshot(timeout=240_000))).convert("RGB").crop((300, 200, 640, 460))
+
+        x, y = 450, 330
+
+        def turned(name, turns):
+            """`(redraws, single maps)` of the turns and of two edits, the picture checked against fresh maps."""
+            start, before = middle(), exact()
+            for _ in range(turns):
+                # short: a long turn on a slow adapter gives up its shadows until it ends
+                p.g.mouse.move(x, y)
+                p.g.keyboard.down("Shift")
+                p.g.mouse.down(button="middle")
+                for k in range(1, 5):
+                    f0 = p.screen()["frame"]
+                    p.g.mouse.move(x + 12 * k, y)
+                    for _ in range(100):
+                        if p.screen()["frame"] > f0:
+                            break
+                        p.g.wait_for_timeout(30)
+                p.g.mouse.up(button="middle")
+                p.g.keyboard.up("Shift")
+                p.settle()
+            got, after = middle(), exact()
+            # an edit and its undo draw every map anew, for the same model
+            for _ in range(2):
+                # in one call: a frame in between may drop the selection
+                p.act(lambda: edit("(window.ddc.ed.select_wall(0), window.ddc.ed.move_selection(0.5, 0.5))", ""))
+                p.act(lambda: edit("window.ddc.ed.run_command('edit.undo')", True))
+                p.key("Escape")
+            want, fresh = middle(), exact()
+            print(f"    {name}: (redraws, maps) {before} turned {after} edited {fresh}", flush=True)
+            if self.shots:
+                for k, i in (("before", start), ("turned", got), ("turned_anew", want)):
+                    i.save(self.shots / f"view_3d_{name}_{k}.png")
+            assert got.tobytes() != start.tobytes(), f"{name}: the view did not turn"
+            assert fresh[0] >= after[0] + 3, f"{name}: the edits did not draw the maps anew"
+            off = sum(a != b for a, b in zip(got.getdata(), want.getdata()))
+            assert off == 0, f"{name}: {off} pixels differ from the picture with fresh shadows"
+            return [b - a for a, b in zip(before + after, after + fresh)]
+
+        # the whole model in view: one map over all of it serves every angle, none is due
+        frames = turned("far", 3)[0]
+        assert frames == 0, f"{frames} frames drew shadows that had not changed"
+        p.g.mouse.move(x, y)
+        for _ in range(5):
+            p.act(lambda: p.g.mouse.wheel(0, -100))
+        # close up the near map follows the view beside a far one that stays
+        frames, singles, edits, edited = turned("near", 6)
+        assert edited == 2 * edits, f"{edited} maps in {edits} edits: this view has no near map"
+        assert frames >= 5, f"only {frames} frames drew shadows"
+        assert singles < 2 * frames, f"{singles} maps in {frames} frames: none was kept"
+        assert not p.errors, p.errors
 
     # ---- run
     def run(self):

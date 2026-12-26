@@ -217,8 +217,18 @@ pub fn with_cat(tag: u32, cat: u8) -> u32 {
     (tag & !CAT_MASK) | (u32::from(cat & 15) << CAT_SHIFT)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Stands for the wind clock: two pictures of one moment.
+    pub(crate) static WIND_AT: std::cell::Cell<Option<f32>> = const { std::cell::Cell::new(None) };
+}
+
 /// Seconds since the first call, wrapped to keep the sine's argument small.
 fn wind_time() -> f32 {
+    #[cfg(test)]
+    if let Some(t) = WIND_AT.get() {
+        return t;
+    }
     static T0: std::sync::OnceLock<web_time::Instant> = std::sync::OnceLock::new();
     (T0.get_or_init(web_time::Instant::now).elapsed().as_secs_f32()) % 600.0
 }
@@ -1295,10 +1305,10 @@ pub struct Renderer {
     /// Occlusion culling (enabled by the app), previous frame's camera, shadow-map key.
     hiz: Option<crate::hiz::HizCapture>,
     last_cam: Option<(Mat4, Vec3)>,
-    shadow_key: Option<ShadowKey>,
+    shadow_key: Option<crate::shadow_maps::ShadowKey>,
     /// `shadow_key` of the plain sun (sample 0): what the map stands for, whichever sample of the
     /// sun's disc it holds.
-    shadow_base: Option<ShadowKey>,
+    shadow_base: Option<crate::shadow_maps::ShadowKey>,
     /// What the last frame drew: uniforms (camera, style, section box), size, chunk generation
     /// and uploads, selection generation.
     rest_key: Option<RestKey>,
@@ -1311,6 +1321,15 @@ pub struct Renderer {
     redraws: u64,
     /// Sun shadow maps drawn.
     shadow_draws: u64,
+    /// Maps of the atlas drawn so far.
+    shadow_maps: u64,
+    shadow_drawn: crate::shadow_maps::Drawn,
+    /// Clears one map of the atlas; built when first needed, `Some(None)` where refused.
+    shadow_clear: Option<Option<wgpu::RenderPipeline>>,
+    /// The scene has leaves.
+    leafy: bool,
+    scene_serial: u64,
+    elem_boxes: Option<(u64, std::sync::Arc<[crate::scene::Aabb]>)>,
     work: Work,
     /// Benchmark: an idle frame is redrawn, otherwise the idle phase would measure empty frames.
     pub redraw_at_rest: bool,
@@ -1342,8 +1361,9 @@ struct ViewState {
     /// The frame's bind groups hold this view's own shadow map.
     shadow_map: Option<(u32, wgpu::TextureView)>,
     shadow_n: u32,
-    shadow_key: Option<ShadowKey>,
-    shadow_base: Option<ShadowKey>,
+    shadow_key: Option<crate::shadow_maps::ShadowKey>,
+    shadow_base: Option<crate::shadow_maps::ShadowKey>,
+    shadow_drawn: crate::shadow_maps::Drawn,
     accum: crate::accum::Accum,
     accum_max: u32,
     oit_view: oit::OitView,
@@ -1364,17 +1384,9 @@ fn uniform_buffer(device: &wgpu::Device) -> wgpu::Buffer {
 }
 
 #[cfg(feature = "gpu")]
-/// What the shadow map depends on: if unchanged, the frame does not redraw it.
-#[derive(Clone, Copy, PartialEq)]
-struct ShadowKey {
-    light_vp: [[f32; 4]; 4],
-    csm: [[[f32; 4]; 4]; crate::cascades::MAX_CASCADES],
-    csm_far: [f32; 4],
-    clip: [[f32; 4]; 4],
-    cats: [[f32; 4]; 4],
-    style: [f32; 4],
-    generation: u64,
-    epoch: u64,
+fn leafy(scene: &Scene) -> bool {
+    let leaf = |m: &crate::scene::SceneMesh| crate::scene::is_foliage(m.tag);
+    scene.meshes.iter().any(|m| leaf(m)) || scene.instanced.iter().any(|g| leaf(&g.proto))
 }
 
 #[cfg(feature = "gpu")]
@@ -1735,6 +1747,12 @@ impl Renderer {
             drawn_wind: 0.0,
             redraws: 0,
             shadow_draws: 0,
+            shadow_maps: 0,
+            shadow_drawn: Default::default(),
+            shadow_clear: None,
+            leafy: leafy(scene),
+            scene_serial: scene.serial(),
+            elem_boxes: None,
             work: Work::default(),
             redraw_at_rest: false,
             view: 0,
@@ -1782,6 +1800,7 @@ impl Renderer {
                     shadow_n: 1,
                     shadow_key: None,
                     shadow_base: None,
+                    shadow_drawn: Default::default(),
                     accum: Default::default(),
                     accum_max: 1,
                     oit_view: Default::default(),
@@ -1805,6 +1824,7 @@ impl Renderer {
             shadow_n: std::mem::replace(&mut self.shadow_n, next.shadow_n),
             shadow_key: std::mem::replace(&mut self.shadow_key, next.shadow_key),
             shadow_base: std::mem::replace(&mut self.shadow_base, next.shadow_base),
+            shadow_drawn: std::mem::replace(&mut self.shadow_drawn, next.shadow_drawn),
             accum: std::mem::replace(&mut self.accum, next.accum),
             accum_max: std::mem::replace(&mut self.accum_max, next.accum_max),
             oit_view: std::mem::replace(&mut self.oit_view, next.oit_view),
@@ -1849,6 +1869,12 @@ impl Renderer {
         self.anim.state.set(frame);
     }
 
+    /// Boxes of the elements (`Scene::element_boxes`) of the scene with this serial: a timeline step
+    /// then draws only the shadow maps it reaches. Those of another scene are not used.
+    pub fn set_element_boxes(&mut self, serial: u64, boxes: std::sync::Arc<[crate::scene::Aabb]>) {
+        self.elem_boxes = Some((serial, boxes));
+    }
+
     /// Rows of the animation texture; 1 is the idle stand-in.
     pub fn reveal_rows(&self) -> u32 {
         self.anim.rows()
@@ -1881,6 +1907,18 @@ impl Renderer {
     /// Frames drawn so far, all views together; a resting view adds none.
     pub fn redraws(&self) -> u64 {
         self.redraws
+    }
+
+    /// A map older than the camera or the timeline asks for is on screen: the next frame at rest draws it.
+    #[cfg(test)]
+    pub(crate) fn owes_shadows(&self) -> bool {
+        self.shadow_drawn.held
+    }
+
+    /// Single maps of the shadow atlas drawn so far.
+    #[cfg(test)]
+    pub(crate) fn shadow_maps(&self) -> u64 {
+        self.shadow_maps
     }
 
     /// Sun shadow maps drawn so far: one per still frame, not one per accumulated sample.
@@ -1993,6 +2031,9 @@ impl Renderer {
         self.round_src = Some((scene.meshes.clone(), scene.instanced.clone()));
         self.cut.set(device, &scene.cut_lines);
         self.bounds = scene.bounds;
+        self.leafy = leafy(scene);
+        self.scene_serial = scene.serial();
+        self.elem_boxes = self.elem_boxes.take().filter(|(s, _)| *s == scene.serial());
         self.grade = scene.grade();
         self.unrest();
     }
@@ -2010,6 +2051,13 @@ impl Renderer {
     /// Every edge line on any adapter, as pictures that are kept are drawn (export, video, report).
     pub fn set_all_edges(&mut self, all: bool) {
         self.chunks.inst_edge_px = if self.cpu && !all { crate::chunks::SOFT_INST_EDGE_PX } else { 0.0 };
+    }
+
+    /// As if the adapter were a software one, or not.
+    #[cfg(test)]
+    pub(crate) fn set_cpu(&mut self, on: bool) {
+        self.cpu = on;
+        self.set_all_edges(false);
     }
 
     /// Frame and memory limits for the actual adapter.
@@ -2716,7 +2764,8 @@ impl Renderer {
         u.post[1] = if key.hdr && fx.bloom { crate::accum::BLOOM_STRENGTH * u.grade_bloom() } else { 0.0 };
         u.post[2] = 0.0;
         u.tone[2] = 1.0 / levels as f32;
-        u.wind = if fx.wind > 0.0 { [fx.wind, wind_time(), 0.0, 0.0] } else { [0.0; 4] };
+        // a clock without leaves would only keep a resting view from resting
+        u.wind = if fx.wind > 0.0 && self.leafy { [fx.wind, wind_time(), 0.0, 0.0] } else { [0.0; 4] };
         u.wind[2] = f32::from(u8::from(!fx.relief));
         u.wind[3] = u.low_sun();
         u.fx = [
@@ -2780,10 +2829,11 @@ impl Renderer {
             u.params[2] = 0.0;
         }
         self.sort_glass(queue, eye);
-        let shadow_base = ShadowKey {
+        let shadow_base = crate::shadow_maps::ShadowKey {
             light_vp: u.light_vp,
             csm: u.csm,
             csm_far: u.csm_far,
+            sun: [u.light_dir[0], u.light_dir[1], u.light_dir[2]],
             clip: u.cut_key(),
             cats: u.cats,
             style: u.style,
@@ -2792,7 +2842,16 @@ impl Renderer {
         };
         let live = fx.shadows_live && (!self.chunks.is_big() || self.chunks.settled());
         // the map stands for another plain sun or content: a change, not a sample
-        let base_due = self.shadow && self.shadow_base != Some(shadow_base) && (live || self.shadow_key.is_none());
+        if !self.shadow && self.shadow_drawn.held {
+            // no sun to draw them for: nothing is owed, and older maps are not read again
+            self.shadow_drawn.held = false;
+            self.shadow_key = None;
+        }
+        // maps held while the camera moved or the timeline played are drawn once it stops
+        let owed = (self.shadow_drawn.held && !self.chunks.moving()) || self.shadow_drawn.stale(&u, self.anim.state.shown());
+        let base_due = self.shadow
+            && (owed || self.shadow_base != Some(shadow_base))
+            && (live || self.shadow_key.is_none());
         // the running foliage time is no change of the picture: it would restart the still at every frame
         let mut timeless = u;
         timeless.wind[1] = 0.0;
@@ -2887,13 +2946,21 @@ impl Renderer {
             bloom_levels = levels.min(LIVE_BLOOM_LEVELS);
             u.tone[2] = 1.0 / bloom_levels as f32;
         }
-        let shadow_now = ShadowKey { light_vp: u.light_vp, ..shadow_base };
+        let shadow_now = crate::shadow_maps::ShadowKey { light_vp: u.light_vp, ..shadow_base };
         let shadow_due = self.shadow
-            && self.shadow_key != Some(shadow_now)
+            && (owed || self.shadow_key != Some(shadow_now))
             && (live || self.shadow_key.is_none());
+        let mut redraw = [false; crate::cascades::MAX_CASCADES];
         if shadow_due {
-            self.shadow_key = Some(shadow_now);
-            self.shadow_base = Some(shadow_base);
+            // pictures that are kept (`set_all_edges`) never read an older map
+            let lazy = self.cpu && self.chunks.inst_edge_px > 0.0;
+            let hold = lazy && self.chunks.moving();
+            let old = self.shadow_key.as_ref();
+            let boxes = self.elem_boxes.as_ref().filter(|(s, _)| *s == self.scene_serial).map(|(_, b)| &b[..]);
+            let bodies = crate::shadow_maps::Bodies { pose: self.anim.state.shown(), boxes };
+            redraw = crate::shadow_maps::plan(&mut self.shadow_drawn, bodies, old, &shadow_now, &mut u, eye, self.leafy, hold, lazy);
+            self.shadow_key = Some(crate::shadow_maps::ShadowKey { csm: u.csm, ..shadow_now });
+            self.shadow_base = Some(crate::shadow_maps::ShadowKey { csm: u.csm, ..shadow_base });
         } else if let Some(k) = self.shadow_key.filter(|k| k.csm_far[3] > 1.5) {
             // a map not redrawn this frame is read with the cameras it was drawn with
             (u.csm, u.csm_far) = (k.csm, k.csm_far);
@@ -2904,8 +2971,16 @@ impl Renderer {
         }
         queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&u));
         if shadow_due && u.csm_far[3] > 1.5 {
-            self.ensure_cascade_groups(device, u.csm_far[3] as usize);
+            let n = u.csm_far[3] as usize;
+            self.ensure_cascade_groups(device, n);
+            if redraw[..n].contains(&false) {
+                let clear = self.shadow_clear.get_or_insert_with(|| crate::shadow_maps::clear_pipeline(device));
+                if clear.is_none() {
+                    redraw = [true; crate::cascades::MAX_CASCADES];
+                }
+            }
         }
+        let shadow_due = shadow_due && redraw.contains(&true);
         self.last_cam = Some((Mat4::from_cols_array_2d(&u.view_proj), eye));
         self.redraws += 1;
         self.shadow_draws += u64::from(shadow_due && self.shadow_map.is_some());
@@ -2918,6 +2993,7 @@ impl Renderer {
             on: self.shadow,
             tris: self.chunks.total_triangles(),
             drawn: self.shadow_draws,
+            maps: self.shadow_maps,
             light: [u.light_dir[0], u.light_dir[1], u.light_dir[2]],
             ground: u.view[3],
         });
@@ -2941,21 +3017,28 @@ impl Renderer {
             if n > 1 {
                 // one viewport of the atlas per cascade, each with its own light camera
                 let groups = &self.csm_groups[&self.view].1;
-                for (i, (buf, _)) in groups.iter().enumerate().take(n as usize) {
+                let due: Vec<_> = (0..n).zip(groups).filter(|(i, _)| redraw[*i as usize]).collect();
+                for &(i, (buf, _)) in &due {
                     let mut ui = u;
-                    ui.light_vp = u.csm[i];
+                    ui.light_vp = u.csm[i as usize];
                     queue.write_buffer(buf, 0, bytemuck::bytes_of(&ui));
                 }
-                let mut pass = depth_pass(enc, shadow_view, None);
-                pass.set_pipeline(&self.shadow_pipeline);
-                for (i, (_, group)) in groups.iter().enumerate().take(n as usize) {
-                    if u.csm[i] == [[0.0; 4]; 4] {
+                let keep = redraw[..n as usize].contains(&false);
+                let mut pass = crate::shadow_maps::pass(enc, shadow_view, keep);
+                for &(i, (_, group)) in &due {
+                    if u.csm[i as usize] == [[0.0; 4]; 4] {
                         continue;
                     }
-                    pass.set_viewport((i as u32 * px) as f32, 0.0, *px as f32, *px as f32, 0.0, 1.0);
+                    pass.set_viewport((i * px) as f32, 0.0, *px as f32, *px as f32, 0.0, 1.0);
+                    if let (true, Some(Some(clear))) = (keep, self.shadow_clear.as_ref()) {
+                        pass.set_pipeline(clear);
+                        pass.draw(0..3, 0..1);
+                    }
+                    pass.set_pipeline(&self.shadow_pipeline);
                     pass.set_bind_group(0, group, &[]);
                     self.no_groups.bind_depth(&mut pass);
                     work.shadow += self.chunks.draw_opaque(&mut pass, true);
+                    self.shadow_maps += 1;
                 }
             } else {
                 let mut pass = depth_pass(enc, shadow_view, None);
@@ -3105,6 +3188,8 @@ impl Renderer {
         }
         self.work = work;
         let mut stats = self.chunks.frame_stats();
+        // the frame after the last move draws the held maps
+        stats.polling |= self.shadow_drawn.held;
         stats.cpu_ms = started.elapsed().as_secs_f32() * 1000.0;
         crate::perf::publish(stats);
     }
