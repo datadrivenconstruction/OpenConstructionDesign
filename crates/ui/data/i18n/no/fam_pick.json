@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# størrelse",
   "other": "# størrelser"
- }
+ },
+ "fam_pick.simple_window": "Enkelt vindu",
+ "fam_pick.simple_door": "Enkel dør",
+ "fam_pick.roof": "Takvinduer: Komponent"
 }

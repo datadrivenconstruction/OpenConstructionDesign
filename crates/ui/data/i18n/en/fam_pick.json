@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# size",
   "other": "# sizes"
- }
+ },
+ "fam_pick.simple_window": "Simple window",
+ "fam_pick.simple_door": "Simple door",
+ "fam_pick.roof": "Roof windows: Component"
 }

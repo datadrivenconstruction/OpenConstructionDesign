@@ -1450,7 +1450,7 @@ impl EditorApp {
         let pl = workspace::arrange(&ws, ctx.screen_rect(), &self.sh.theme.tokens.breakpoint);
         let mut fire: Vec<String> = Vec::new();
         let shown = fold::shown(&self.prefs, self.chrome.fold.clean, ctx.screen_rect().width());
-        self.family_reveal();
+        self.family_reveal(ctx);
         let p = &self.prefs;
         let folds = (p.browser_open, p.props_open || self.chrome.dock.family_open, fold::RibbonMode::of(p), p.fold);
         let sig = format!("{folds:?} {shown:?} {:?}", self.chrome.dock.peeks());

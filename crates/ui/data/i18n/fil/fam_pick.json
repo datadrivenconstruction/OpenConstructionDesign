@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# sukat",
   "other": "# sukat"
- }
+ },
+ "fam_pick.simple_window": "Simpleng bintana",
+ "fam_pick.simple_door": "Simpleng pinto",
+ "fam_pick.roof": "Mga bintana sa bubong: Component"
 }

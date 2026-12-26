@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# өлчөм",
   "other": "# өлчөм"
- }
+ },
+ "fam_pick.simple_window": "Жөнөкөй терезе",
+ "fam_pick.simple_door": "Жөнөкөй эшик",
+ "fam_pick.roof": "Чатыр терезелери: Компонент"
 }

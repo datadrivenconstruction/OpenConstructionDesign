@@ -7,5 +7,8 @@
  "fam_pick.search_door": "Tìm cửa đi",
  "fam_pick.sizes": {
   "other": "# kích thước"
- }
+ },
+ "fam_pick.simple_window": "Cửa sổ đơn giản",
+ "fam_pick.simple_door": "Cửa đi đơn giản",
+ "fam_pick.roof": "Cửa sổ mái: Cấu kiện"
 }

@@ -9,5 +9,8 @@
   "one": "# velikost",
   "few": "# velikosti",
   "other": "# velikostí"
- }
+ },
+ "fam_pick.simple_window": "Jednoduché okno",
+ "fam_pick.simple_door": "Jednoduché dveře",
+ "fam_pick.roof": "Střešní okna: Komponenta"
 }

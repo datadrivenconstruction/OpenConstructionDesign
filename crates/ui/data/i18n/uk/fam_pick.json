@@ -10,5 +10,8 @@
   "few": "# розміри",
   "many": "# розмірів",
   "other": "# розміру"
- }
+ },
+ "fam_pick.simple_window": "Просте вікно",
+ "fam_pick.simple_door": "Прості двері",
+ "fam_pick.roof": "Мансардні вікна: Компонент"
 }

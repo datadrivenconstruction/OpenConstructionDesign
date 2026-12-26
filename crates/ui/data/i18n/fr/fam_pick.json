@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# dimension",
   "other": "# dimensions"
- }
+ },
+ "fam_pick.simple_window": "Fenêtre simple",
+ "fam_pick.simple_door": "Porte simple",
+ "fam_pick.roof": "Fenêtres de toit : Composant"
 }

@@ -209,18 +209,26 @@ fn families(items: &[Item], cat: &ddc_ui::Catalog, query: &str, category: &str, 
     out
 }
 
-/// A family: picture, its whole name, the number of sizes, a ring when the project lacks it.
-fn row(ui: &mut egui::Ui, th: &Theme, cat: &ddc_ui::Catalog, it: &Item, sizes: usize, on: bool) -> bool {
+/// What a row of the list says.
+struct Line<'a> {
+    /// Name a test clicks it by.
+    key: &'a str,
+    name: String,
+    second: String,
+    /// The project does not have the family: a ring.
+    ring: bool,
+}
+
+/// A picture, the whole name, one line under it.
+fn row(ui: &mut egui::Ui, th: &Theme, cat: &ddc_ui::Catalog, it: &Item, line: Line, on: bool) -> bool {
     let w = ui.available_rect_before_wrap().intersect(ui.clip_rect()).width();
     let (rect, resp) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::click());
-    note(ui, &it.family, rect);
+    note(ui, line.key, rect);
     if on {
         note(ui, "current", rect);
     }
-    let name = family_label(cat, &it.family);
-    let count = cat.plural("fam_pick.sizes", sizes as u64);
-    let mut tip = format!("{name}, {count}");
-    if it.type_id.is_none() {
+    let mut tip = format!("{}, {}", line.name, line.second);
+    if line.ring {
         tip = format!("{tip}, {}", cat.t("fam_pick.not_loaded"));
     }
     resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, &tip));
@@ -261,15 +269,15 @@ fn row(ui: &mut egui::Ui, th: &Theme, cat: &ddc_ui::Catalog, it: &Item, sizes: u
         job.halign = if rtl { egui::Align::RIGHT } else { egui::Align::LEFT };
         ui.fonts(|f| f.layout_job(job))
     };
-    let top = galley(&name, s.text_primary, 2);
-    let low = galley(&count, s.text_secondary, 1);
+    let top = galley(&line.name, s.text_primary, 2);
+    let low = galley(&line.second, s.text_secondary, 1);
     let y = rect.center().y - (top.size().y + low.size().y) / 2.0;
     // a right-aligned galley is placed by its right edge
     let x = if rtl { place(lead, room) + room } else { place(lead, room) };
     let under = y + top.size().y;
     ui.painter().galley(pos2(x, y), top, s.text_primary);
     ui.painter().galley(pos2(x, under), low, s.text_secondary);
-    if it.type_id.is_none() {
+    if line.ring {
         let at = pos2(place(w - mark, 0.0), rect.center().y);
         ui.painter().circle_stroke(at, space::XS, egui::Stroke::new(stroke::HAIRLINE, s.text_secondary));
     }
@@ -329,6 +337,10 @@ pub(crate) fn rect_of(ctx: &egui::Context, what: &str) -> Option<(Rect, bool, bo
 
 enum Out {
     Choose(usize),
+    /// The plain door or window.
+    Simple,
+    /// The Component tool with the roof window.
+    Roof,
     Library,
 }
 
@@ -342,6 +354,7 @@ fn list_ui(
     items: &[Item],
     current: Option<(&str, &str)>,
     recent: &[String],
+    plain: Option<(&Item, bool)>,
 ) -> Option<Out> {
     let mut out = None;
     let mut categories: Vec<&str> = items.iter().map(|i| i.category.name()).collect();
@@ -395,19 +408,41 @@ fn list_ui(
         .auto_shrink([false, true])
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(space::XS, space::XXS);
+            if let Some((it, on)) = plain {
+                let key = if scope == Scope::Door { "fam_pick.simple_door" } else { "fam_pick.simple_window" };
+                let line = Line { key: "simple", name: cat.t(key), second: it.size_text(u, cat.lang), ring: false };
+                if query.is_empty() && row(ui, th, cat, it, line, on) {
+                    out = Some(Out::Simple);
+                }
+            }
             if fams.is_empty() {
                 widgets::elided_label(ui, &cat.t("type_pick.pick.empty"), th.font(Role::Small), th.sem().text_secondary);
             }
             for &f in &fams {
                 let on = items[f.start..f.end].iter().any(|i| current == Some(i.key()));
                 let shown = f.pick(items, current, recent);
-                if row(ui, th, cat, &items[shown], f.end - f.start, on) {
+                let it = &items[shown];
+                let line = Line {
+                    key: &it.family,
+                    name: family_label(cat, &it.family),
+                    second: cat.plural("fam_pick.sizes", (f.end - f.start) as u64),
+                    ring: it.type_id.is_none(),
+                };
+                if row(ui, th, cat, it, line, on) {
                     out = Some(Out::Choose(shown));
                 }
                 if on {
                     if let Some(i) = chips(ui, cat, u, items, f, current) {
                         out = Some(Out::Choose(i));
                     }
+                }
+            }
+            // roof windows and skylights sit on a face, not in a wall: the Component tool has them
+            if scope == Scope::Window {
+                let link = ui.link(ddc_ui::rtl::display(&cat.t("fam_pick.roof")).into_owned());
+                note(ui, "roof", link.rect);
+                if link.clicked() {
+                    out = Some(Out::Roof);
                 }
             }
         });
@@ -417,39 +452,44 @@ fn list_ui(
     out
 }
 
-/// A door or window tool without a chosen type gets one, so the picker marks what a click
-/// places: the last used, else the project's, else the plain library one, of the tool's size if
-/// the family has it.
+/// A door or window tool without a chosen type takes the one used last, if that was a family.
 fn preselect(ed: &mut Editor, recent: &[String]) {
     if !ed.opening_mode || ed.otool.ty.like.is_some() {
         return;
     }
     let Some(scope) = tool_scope(ed) else { return };
+    let plain = format!("{} : {}", fam_pick::SIMPLE, ed.otool.ty.kind.model_name());
     let items = fam_pick::list(&ed.model, ed.cache_key(), scope);
-    let used = recent.iter().find_map(|r| items.iter().find(|i| i.label() == *r));
-    let plain = if scope == Scope::Door { "Single Swing Door" } else { "Fixed Window" };
-    let Some(family) = used
-        .or_else(|| items.iter().find(|i| i.type_id.is_some()))
-        .or_else(|| items.iter().find(|i| i.family == plain))
-        .map(|i| i.family.clone())
-    else {
-        return;
-    };
-    let (w, h) = (ed.otool.ty.width, ed.otool.ty.height);
-    let near = |v: Option<f64>, want: f64| v.is_some_and(|v| (v - want).abs() < 1e-3);
-    let same = items.iter().find(|i| i.family == family && near(i.width, w) && near(i.height, h));
-    if let Some(it) = same.or(used).or_else(|| items.iter().find(|i| i.family == family)) {
-        ed.pick_family_type(fam_pick::id_of(it), it.width, it.height, it.sill);
+    for r in recent {
+        if *r == plain {
+            return;
+        }
+        if let Some(it) = items.iter().find(|i| i.label() == *r) {
+            ed.pick_family_type(fam_pick::id_of(it), it.width, it.height, it.sill);
+            return;
+        }
     }
+}
+
+/// Starts the Component tool with the built-in roof window, its category alone listed.
+fn arm_roof(ed: &mut Editor, ctx: &egui::Context, lang: ddc_ui::Lang) {
+    let items = fam_pick::list(&ed.model, ed.cache_key(), Scope::All);
+    let Some(it) = items.iter().find(|i| i.family == "Roof Window") else { return };
+    let pick = crate::tools::component::Pick { family: it.family.clone(), ty: it.ty.clone(), def: it.def.clone() };
+    let category = it.category.name().to_string();
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new("fam_pick.cat"), category));
+    crate::tools::component::arm_with(ed, &pick, lang);
 }
 
 impl EditorApp {
     /// Opens Properties when a tool that takes a family starts, so the picker is seen at once.
-    pub(super) fn family_reveal(&mut self) {
+    pub(super) fn family_reveal(&mut self, ctx: &egui::Context) {
         let scope = tool_scope(&mut self.ed);
         if scope != self.chrome.dock.family_tool {
             self.chrome.dock.family_tool = scope;
             self.chrome.dock.family_open = scope.is_some();
+            // the words typed for one tool do not filter the next
+            ctx.data_mut(|d| d.remove::<String>(egui::Id::new("fam_pick.query")));
         }
     }
 
@@ -458,6 +498,9 @@ impl EditorApp {
     pub(super) fn family_picker(&mut self, ui: &mut egui::Ui, tool: bool) -> bool {
         if fam_pick::take_used(&mut self.prefs.recent_families) {
             self.prefs.save();
+        }
+        if tool {
+            preselect(&mut self.ed, &self.prefs.recent_families);
         }
         let Some(cx) = context(&mut self.ed) else {
             return false;
@@ -480,19 +523,19 @@ impl EditorApp {
             return true;
         }
         let current = cx.current.as_ref().map(|c| (c.0.as_str(), c.1.as_str()));
-        match list_ui(
-            ui,
-            th,
-            cat,
-            u,
-            &items,
-            current,
-            &self.prefs.recent_families,
-            height,
-        ) {
+        let ty = &self.ed.otool.ty;
+        let plain = (cx.target == Target::OpeningTool).then(|| fam_pick::simple(cx.scope, ty.width, ty.height)).flatten();
+        let plain_on = ty.like.is_none();
+        let plain = plain.as_ref().map(|p| (p, plain_on));
+        match list_ui(ui, th, cat, u, cx.scope, &items, current, &self.prefs.recent_families, plain) {
             // the size that is already there is not a change (no empty undo step)
             Some(Out::Choose(i)) if current == Some(items[i].key()) => {}
             Some(Out::Choose(i)) => choose(&mut self.ed, &cx.target, &items[i]),
+            Some(Out::Simple) => {
+                self.ed.otool.ty.like = None;
+                fam_pick::note_used(fam_pick::SIMPLE, self.ed.otool.ty.kind.model_name());
+            }
+            Some(Out::Roof) => arm_roof(&mut self.ed, ui.ctx(), self.sh.cat.lang),
             Some(Out::Library) => super::panels::browser::open_library_on(cx.scope),
             None => {}
         }

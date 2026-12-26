@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# μέγεθος",
   "other": "# μεγέθη"
- }
+ },
+ "fam_pick.simple_window": "Απλό παράθυρο",
+ "fam_pick.simple_door": "Απλή πόρτα",
+ "fam_pick.roof": "Παράθυρα στέγης: Στοιχείο"
 }

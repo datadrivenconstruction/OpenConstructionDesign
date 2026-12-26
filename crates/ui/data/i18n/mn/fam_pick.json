@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# хэмжээ",
   "other": "# хэмжээ"
- }
+ },
+ "fam_pick.simple_window": "Энгийн цонх",
+ "fam_pick.simple_door": "Энгийн хаалга",
+ "fam_pick.roof": "Дээврийн цонх: Компонент"
 }

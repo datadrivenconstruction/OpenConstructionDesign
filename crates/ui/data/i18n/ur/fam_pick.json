@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# سائز",
   "other": "# سائز"
- }
+ },
+ "fam_pick.simple_window": "سادہ کھڑکی",
+ "fam_pick.simple_door": "سادہ دروازہ",
+ "fam_pick.roof": "چھت کی کھڑکیاں: جزو"
 }

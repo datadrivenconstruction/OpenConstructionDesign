@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# o‘lcham",
   "other": "# o‘lcham"
- }
+ },
+ "fam_pick.simple_window": "Oddiy deraza",
+ "fam_pick.simple_door": "Oddiy eshik",
+ "fam_pick.roof": "Tom derazalari: Komponent"
 }

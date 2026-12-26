@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# misura",
   "other": "# misure"
- }
+ },
+ "fam_pick.simple_window": "Finestra semplice",
+ "fam_pick.simple_door": "Porta semplice",
+ "fam_pick.roof": "Finestre da tetto: Componente"
 }

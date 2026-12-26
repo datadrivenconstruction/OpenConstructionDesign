@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# boyut",
   "other": "# boyut"
- }
+ },
+ "fam_pick.simple_window": "Basit pencere",
+ "fam_pick.simple_door": "Basit kapı",
+ "fam_pick.roof": "Çatı pencereleri: Bileşen"
 }

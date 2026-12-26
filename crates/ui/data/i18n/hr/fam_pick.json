@@ -9,5 +9,8 @@
   "one": "# veličina",
   "few": "# veličine",
   "other": "# veličina"
- }
+ },
+ "fam_pick.simple_window": "Jednostavan prozor",
+ "fam_pick.simple_door": "Jednostavna vrata",
+ "fam_pick.roof": "Krovni prozori: Komponenta"
 }

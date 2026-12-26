@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# Größe",
   "other": "# Größen"
- }
+ },
+ "fam_pick.simple_window": "Einfaches Fenster",
+ "fam_pick.simple_door": "Einfache Tür",
+ "fam_pick.roof": "Dachfenster: Bauteil"
 }

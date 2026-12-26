@@ -12,5 +12,8 @@
   "few": "# مقاسات",
   "many": "# مقاسًا",
   "other": "# مقاس"
- }
+ },
+ "fam_pick.simple_window": "نافذة بسيطة",
+ "fam_pick.simple_door": "باب بسيط",
+ "fam_pick.roof": "نوافذ السقف: المكوّن"
 }

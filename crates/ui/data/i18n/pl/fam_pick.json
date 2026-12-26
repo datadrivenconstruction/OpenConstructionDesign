@@ -10,5 +10,8 @@
   "few": "# rozmiary",
   "many": "# rozmiarów",
   "other": "# rozmiaru"
- }
+ },
+ "fam_pick.simple_window": "Proste okno",
+ "fam_pick.simple_door": "Proste drzwi",
+ "fam_pick.roof": "Okna dachowe: Komponent"
 }

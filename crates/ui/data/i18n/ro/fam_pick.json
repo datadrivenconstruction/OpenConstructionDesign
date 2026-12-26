@@ -9,5 +9,8 @@
   "one": "# dimensiune",
   "few": "# dimensiuni",
   "other": "# de dimensiuni"
- }
+ },
+ "fam_pick.simple_window": "Fereastră simplă",
+ "fam_pick.simple_door": "Ușă simplă",
+ "fam_pick.roof": "Ferestre de mansardă: Componentă"
 }

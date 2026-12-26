@@ -9,5 +9,8 @@
   "one": "מידה אחת",
   "two": "# מידות",
   "other": "# מידות"
- }
+ },
+ "fam_pick.simple_window": "חלון פשוט",
+ "fam_pick.simple_door": "דלת פשוטה",
+ "fam_pick.roof": "חלונות גג: רכיב"
 }

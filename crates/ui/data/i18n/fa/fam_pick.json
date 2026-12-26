@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# اندازه",
   "other": "# اندازه"
- }
+ },
+ "fam_pick.simple_window": "پنجرهٔ ساده",
+ "fam_pick.simple_door": "درِ ساده",
+ "fam_pick.roof": "پنجره‌های سقفی: جزء"
 }

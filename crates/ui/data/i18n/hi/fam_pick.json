@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# साइज़",
   "other": "# साइज़"
- }
+ },
+ "fam_pick.simple_window": "साधारण खिड़की",
+ "fam_pick.simple_door": "साधारण दरवाज़ा",
+ "fam_pick.roof": "छत की खिड़कियाँ: कंपोनेंट"
 }

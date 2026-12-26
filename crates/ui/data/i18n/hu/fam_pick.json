@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# méret",
   "other": "# méret"
- }
+ },
+ "fam_pick.simple_window": "Egyszerű ablak",
+ "fam_pick.simple_door": "Egyszerű ajtó",
+ "fam_pick.roof": "Tetőablakok: Komponens"
 }

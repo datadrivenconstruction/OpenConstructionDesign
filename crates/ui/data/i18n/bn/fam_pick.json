@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "#টি মাপ",
   "other": "#টি মাপ"
- }
+ },
+ "fam_pick.simple_window": "সাধারণ জানালা",
+ "fam_pick.simple_door": "সাধারণ দরজা",
+ "fam_pick.roof": "ছাদের জানালা: কম্পোনেন্ট"
 }

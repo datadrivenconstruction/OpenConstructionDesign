@@ -293,10 +293,9 @@ fn the_picker_opens_with_the_tool_also_when_properties_are_closed() {
     assert!(rect_of(&h.ctx, "search").is_none(), "closed again with the tool");
 }
 
-/// Family rows and size chips of `scope` shown whole at 1366x768; none may stick out sideways.
-fn shown(h: &Hand, scope: Scope) -> (usize, usize, usize) {
-    let items = list(&h.a.ed.model, h.a.ed.cache_key(), scope);
-    let mut families: Vec<String> = items.iter().map(|i| i.family.clone()).collect();
+/// Family rows of `scope` shown whole at 1366x768; none may stick out sideways.
+fn shown(h: &Hand, scope: Scope) -> (usize, usize) {
+    let mut families: Vec<String> = list(&h.a.ed.model, h.a.ed.cache_key(), scope).iter().map(|i| i.family.clone()).collect();
     families.dedup();
     let whole = |what: &str| {
         rect_of(&h.ctx, what).is_some_and(|(r, sides, whole)| {
@@ -304,9 +303,8 @@ fn shown(h: &Hand, scope: Scope) -> (usize, usize, usize) {
             whole
         })
     };
-    let rows = families.iter().filter(|f| whole(f)).count();
-    let chips = items.iter().filter(|i| whole(&i.label())).count();
-    (rows, chips, families.len())
+    assert!(whole("simple"), "the plain fill leads the list");
+    (families.iter().filter(|f| whole(f)).count(), families.len())
 }
 
 #[test]
@@ -318,24 +316,44 @@ fn every_window_and_door_family_is_seen_at_once_and_none_is_cut_off_in_any_langu
             h.settle(4);
             h.a.run(cmd);
             h.settle(30);
-            let (rows, chips, families) = shown(&h, scope);
+            let (rows, families) = shown(&h, scope);
             assert!(families >= 6 && rows == families, "{lang:?} {cmd}: {rows} of {families} families");
-            assert!(rows + chips >= 8, "{lang:?} {cmd}: {rows} + {chips} choices");
         }
     }
 }
 
 #[test]
-fn the_type_a_click_would_place_is_marked_for_windows_and_doors() {
-    for (cmd, plain) in [("arch.window", "Fixed Window"), ("arch.door", "Single Swing Door")] {
+fn a_click_without_touching_the_picker_places_the_plain_door_and_window() {
+    for (cmd, plain, ty) in [
+        ("arch.window", "Window Fixed", crate::opening_tool::OpeningType::window()),
+        ("arch.door", "Door Single", crate::opening_tool::OpeningType::door()),
+    ] {
         let mut h = Hand::new();
-        h.a.run(cmd);
+        h.ribbon(cmd);
         h.settle(20);
-        let (marked, _, whole) = rect_of(&h.ctx, "current").unwrap_or_else(|| panic!("{cmd}: nothing marked"));
-        assert!(whole, "{cmd}: {marked:?}");
+        let (marked, ..) = rect_of(&h.ctx, "current").unwrap_or_else(|| panic!("{cmd}: nothing marked"));
+        assert_eq!(Some(marked), rect_of(&h.ctx, "simple").map(|r| r.0), "{cmd}");
         h.plan(3.0, 0.0);
-        assert_eq!(h.opening().0, plain, "{cmd}: what was marked is what is placed");
+        assert_eq!(h.opening().0, plain, "{cmd}");
+        let o = h.a.ed.openings[0];
+        assert_eq!((o.width, o.height, o.sill), (ty.width, ty.height, ty.sill), "{cmd}");
     }
+}
+
+#[test]
+fn a_typed_width_applies_to_the_chosen_family_which_the_next_tool_takes_again() {
+    let mut h = Hand::new();
+    h.ribbon("arch.window");
+    h.choose("Fixed Window", &format!("Fixed Window : {}", list(&h.a.ed.model, h.a.ed.cache_key(), Scope::Window).iter().find(|i| i.family == "Fixed Window").unwrap().ty));
+    h.a.ed.otool.ty.width = 1.1;
+    h.plan(3.0, 0.0);
+    assert_eq!(h.opening().0, "Fixed Window");
+    assert!((h.a.ed.openings[0].width - 1.1).abs() < 1e-9, "{}", h.a.ed.openings[0].width);
+    h.key(Key::Escape, Modifiers::NONE);
+    h.key(Key::Escape, Modifiers::NONE);
+    h.ribbon("arch.window");
+    h.settle(10);
+    assert_eq!(rect_of(&h.ctx, "current").map(|r| r.0), rect_of(&h.ctx, "Fixed Window").map(|r| r.0));
 }
 
 #[test]

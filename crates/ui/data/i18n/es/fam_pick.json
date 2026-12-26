@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# tamaño",
   "other": "# tamaños"
- }
+ },
+ "fam_pick.simple_window": "Ventana simple",
+ "fam_pick.simple_door": "Puerta simple",
+ "fam_pick.roof": "Ventanas de tejado: Componente"
 }

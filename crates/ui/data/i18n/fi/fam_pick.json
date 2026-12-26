@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# koko",
   "other": "# kokoa"
- }
+ },
+ "fam_pick.simple_window": "Yksinkertainen ikkuna",
+ "fam_pick.simple_door": "Yksinkertainen ovi",
+ "fam_pick.roof": "Kattoikkunat: Komponentti"
 }

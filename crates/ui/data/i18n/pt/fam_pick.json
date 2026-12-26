@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# tamanho",
   "other": "# tamanhos"
- }
+ },
+ "fam_pick.simple_window": "Janela simples",
+ "fam_pick.simple_door": "Porta simples",
+ "fam_pick.roof": "Janelas de telhado: Componente"
 }

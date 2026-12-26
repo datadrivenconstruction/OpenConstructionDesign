@@ -7,5 +7,8 @@
  "fam_pick.search_door": "문 검색",
  "fam_pick.sizes": {
   "other": "크기 #개"
- }
+ },
+ "fam_pick.simple_window": "기본 창",
+ "fam_pick.simple_door": "기본 문",
+ "fam_pick.roof": "지붕창: 컴포넌트"
 }

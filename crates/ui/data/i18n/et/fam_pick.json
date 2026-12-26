@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# suurus",
   "other": "# suurust"
- }
+ },
+ "fam_pick.simple_window": "Lihtne aken",
+ "fam_pick.simple_door": "Lihtne uks",
+ "fam_pick.roof": "Katuseaknad: Komponent"
 }

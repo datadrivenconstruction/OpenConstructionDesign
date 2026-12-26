@@ -8,5 +8,8 @@
  "fam_pick.sizes": {
   "one": "# maat",
   "other": "# maten"
- }
+ },
+ "fam_pick.simple_window": "Eenvoudig raam",
+ "fam_pick.simple_door": "Eenvoudige deur",
+ "fam_pick.roof": "Dakramen: Component"
 }
