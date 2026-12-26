@@ -23,6 +23,7 @@ import tempfile
 
 import ci_skip
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MANIFEST, SCAN = "BUILD.json", "AV-SCAN.txt"
 REQUIRED_FILES = ("-windows-x64.zip", "-setup.exe", "-linux-x64.tar.gz", "-linux-arm64-beta.tar.gz",
                   "-macos-arm64-beta.tar.gz", "-macos-arm64-beta.dmg", "-macos-x64-beta.tar.gz", "-macos-x64-beta.dmg")
@@ -138,8 +139,7 @@ def jobs_of(repo, r):
 
 
 def ci_units():
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(root, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
+    with open(os.path.join(ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
         return ci_skip.units(f.read())
 
 
@@ -178,7 +178,8 @@ def need_perf(repo, sha, verdict=perf_verdict):
 
 
 NIGHTLY = ("ci.yml", "perf.yml", "speed-bench.yml")
-NIGHT_H = 36  # GitHub starts a nightly up to 11 h late
+NIGHT_H = 36  # how far back a cancelled or unfinished nightly counts
+LATE_H = 12  # GitHub starts a nightly hours after its cron
 
 
 def did_the_night(repo, flow, source, r, want):
@@ -202,9 +203,17 @@ def is_weekly(repo, r):
     return [j["conclusion"] for j in jobs if j["name"] == BUDGETS] == ["skipped"]
 
 
+def due(flow, now):
+    """The last time at or before `now` for which the daily cron of this workflow asks."""
+    with open(os.path.join(ROOT, ".github", "workflows", flow), encoding="utf-8") as f:
+        (minute, hour), = re.findall(r"^ +- cron: *['\"](\d+) (\d+) \* \* \*['\"]", f.read(), re.M)
+    at = now.replace(hour=int(hour), minute=int(minute), second=0, microsecond=0)
+    return at if at <= now else at - datetime.timedelta(days=1)
+
+
 def unchecked_nights(repo, now=None, want=None):
-    """Nightlies of main within the last NIGHT_H hours that were cancelled, are unfinished or never started, and
-    whose work no later run did: of the same commit on any branch, or on main for one that never started.
+    """Nightlies of main within the last NIGHT_H hours that were cancelled or are unfinished, and the last one due
+    if it has not started, unless a later run did the work: of the same commit on any branch, or on main.
     A red one was checked: it is not named here."""
     now, out = now or datetime.datetime.now(datetime.timezone.utc), []
     since = (now - datetime.timedelta(hours=NIGHT_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -218,8 +227,12 @@ def unchecked_nights(repo, now=None, want=None):
     for flow in NIGHTLY:
         found = runs(flow, f"branch=main&created=%3E%3D{since}")
         nights = [r for _, r in found if r["event"] == "schedule" and not (flow == "perf.yml" and is_weekly(repo, r))]
-        if not nights and not any(did_the_night(repo, flow, source, r, want) for source, r in found):
-            out.append(f"{flow}: no nightly since {since}")
+        at = due(flow, now)
+        cron = at.strftime("%Y-%m-%dT%H:%M:%SZ")
+        if not any(r["created_at"] >= cron for r in nights) and not any(
+                r["created_at"] >= cron and did_the_night(repo, flow, source, r, want) for source, r in found):
+            late = now - at >= datetime.timedelta(hours=LATE_H)
+            out.append(f"{flow}: the nightly due {cron} " + (f"is missing, {LATE_H} h later" if late else "has not started yet"))
         for r in nights:
             if r["status"] == "completed" and r["conclusion"] in ("success", "failure"):
                 continue
@@ -250,7 +263,8 @@ def publish(repo, tag, sha, run=sh, verdict=full_verdict, perf=perf_verdict, nig
     need_perf(repo, sha, perf)
     open_ = nights(repo)
     if open_:
-        raise Refused("NOT CHECKED, re-run that nightly run itself (gh run rerun <id>) and run this job once it has finished:\n"
+        raise Refused("NOT CHECKED: re-run a cancelled nightly itself (gh run rerun <id>); for a missing one start ci.yml with "
+                      "tier=full, ci.yml with tier=perf or speed-bench.yml on main; run this job once it has finished:\n"
                       + "\n".join(open_))
     run(["gh", "release", "edit", tag, "-R", repo, "--title", f"OpenConstructionDesign {tag}", "--draft=false",
          "--verify-tag"])
