@@ -101,9 +101,12 @@ fn the_warning_text_stands_beside_its_icon(app: &mut EditorApp, lang: Lang) {
             let bar = bar.unwrap_or_else(|| panic!("{at}: no warning bar"));
             let inside: Vec<Rect> = texts(&shapes).into_iter().filter(|t| bar.contains(t.center())).collect();
             assert_eq!(inside.len(), 1, "{at}: {inside:?} in {bar:?}");
-            let icon_end = bar.left() + space::MD + icon_size::SM as f32;
-            assert!(inside[0].left() >= icon_end - 0.5, "{at}: text {:?} over the icon, which ends at {icon_end}", inside[0]);
-            assert!(inside[0].right() <= bar.right(), "{at}: text {:?} past {bar:?}", inside[0]);
+            // the icon leads the line: on the right where the language is read from there
+            let icon = space::MD + icon_size::SM as f32;
+            let (left, right) = if lang.is_rtl() { (0.0, icon) } else { (icon, 0.0) };
+            let free = egui::Rangef::new(bar.left() + left - 0.5, bar.right() - right + 0.5);
+            let text = inside[0].x_range();
+            assert!(text.min >= free.min && text.max <= free.max, "{at}: text {text:?} leaves {free:?}, {bar:?}");
         }
     }
 }

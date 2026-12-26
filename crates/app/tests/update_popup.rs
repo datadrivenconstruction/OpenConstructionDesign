@@ -81,6 +81,8 @@ struct Win {
     texts: Vec<String>,
     /// Where each can be seen, and whether that is all of it.
     seen: Vec<(String, Rect, bool)>,
+    /// Texts neither shortened nor clipped, without the air a button has around its words.
+    uncut: Vec<(String, Rect)>,
 }
 
 impl Win {
@@ -108,7 +110,7 @@ impl Win {
         }
         let ctx = ddc_ui::theme::headless_ctx();
         ctx.set_pixels_per_point(scale);
-        let mut w = Win { a, ctx, t: 1.0, size: egui::vec2(1600.0, 1000.0) / scale, texts: vec![], seen: vec![] };
+        let mut w = Win { a, ctx, t: 1.0, size: egui::vec2(1600.0, 1000.0) / scale, texts: vec![], seen: vec![], uncut: vec![] };
         w.frame(vec![]);
         w
     }
@@ -124,11 +126,15 @@ impl Win {
         let out = self.ctx.clone().run(input, |c| self.a.ui(c, None));
         self.texts.clear();
         self.seen.clear();
+        self.uncut.clear();
         for s in &out.shapes {
             texts(&s.shape, &mut self.texts);
             if let Shape::Text(t) = &s.shape {
                 let r = s.shape.visual_bounding_rect();
                 let whole = !t.galley.elided && s.clip_rect.contains_rect(r.expand(4.0));
+                if !t.galley.elided && s.clip_rect.contains_rect(r) {
+                    self.uncut.push((t.galley.text().to_owned(), r));
+                }
                 self.seen.push((t.galley.text().to_owned(), r.intersect(s.clip_rect), whole));
             }
         }
@@ -464,7 +470,7 @@ fn update_check_never_leaves_an_automated_run() {
     let at = |s: &str| main.find(s).unwrap_or_else(|| panic!("{s}"));
     let open = at("update::window_opened()");
     assert_eq!(main.matches("window_opened").count(), 1);
-    for path in ["headless_file::run(", "gfx_bench::run(", "ui_shot::run(", "return screenshot(&a"] {
+    for path in ["headless_file::run(", "gfx_bench::run(", "ui_shot::run(", "screenshot(&a, a.screenshot"] {
         assert!(at(path) < open, "{path}");
     }
 }
@@ -1116,7 +1122,12 @@ fn update_note_never_covers_an_open_panel() {
             assert!(left.max(right) > 200.0, "{at}: no open panel, plan {plan:?}");
             assert!(right < 60.0 || r.right() <= plan.right(), "{at}: note {r:?} beyond the plan {plan:?}");
             assert!(left < 60.0 || r.left() >= plan.left(), "{at}: note {r:?} beyond the plan {plan:?}");
-            for key in ["view_props.template", "view_props.fit_label", "empty.props_model.action"] {
+            // the name of a property row is plain text; the other two are buttons
+            let name = w.a.sh.cat.t("view_props.template");
+            let shown = ddc_ui::rtl::display(&name).into_owned();
+            let rows: Vec<_> = w.uncut.iter().filter(|(t, _)| *t == name || *t == shown).collect();
+            assert!(rows.iter().any(|(_, t)| !r.intersects(t.expand(8.0))), "{at}: {name} not free, {rows:?}, note {r:?}");
+            for key in ["view_props.fit_label", "empty.props_model.action"] {
                 let label = w.a.sh.cat.t(key);
                 let shown = ddc_ui::rtl::display(&label).into_owned();
                 let free = |t: &Rect| !r.intersects(t.expand(8.0));
