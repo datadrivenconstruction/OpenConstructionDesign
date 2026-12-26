@@ -62,9 +62,9 @@ pub fn relimit(scope: &mut Option<Vec<ElKey>>, base: &mut Option<Vec<ElKey>>, se
 
 /// What an operation names as its own target.
 pub enum Named<'a> {
-    /// Elements by id or the selection; the caller resolves and checks them.
-    Targets(&'a Targets),
-    One(ElKey),
+    /// Elements by id or the selection; the caller resolves and checks every one.
+    Targets(Vec<&'a Targets>),
+    Keys(Vec<ElKey>),
     /// Geometry operations; [`geometry_targets`] says what they write to.
     Geometry(u32, &'a [J]),
     /// Only makes new things; what it made is checked afterwards.
@@ -74,19 +74,12 @@ pub enum Named<'a> {
 }
 
 pub fn named(op: &PlanOp) -> Named<'_> {
-    let one = |t: &str, id: i64| Named::One((t.to_string(), id));
     match op {
         PlanOp::Assign { target, .. }
         | PlanOp::ReplaceType { target, .. }
         | PlanOp::Delete { target }
-        | PlanOp::Modify { target, .. } => match target {
-            // a filter or a set is evaluated again on a replay and could grow
-            Targets::Selection | Targets::Refs(_) => Named::Targets(target),
-            _ => Named::Anywhere,
-        },
-        PlanOp::Tool(ToolAct::ElemSet { table, id, .. })
-        | PlanOp::Tool(ToolAct::ElemType { table, id, .. })
-        | PlanOp::Tool(ToolAct::FamilySwap { table, id, .. }) => one(table, *id),
+        | PlanOp::Modify { target, .. } => targets([target]),
+        PlanOp::Tool(act) => named_act(act),
         PlanOp::Geometry { slot0, ops } => Named::Geometry(*slot0, ops),
         PlanOp::Create { .. }
         | PlanOp::NewType(_)
@@ -95,7 +88,95 @@ pub fn named(op: &PlanOp) -> Named<'_> {
         | PlanOp::LoadFamily { .. }
         | PlanOp::DefineFamily { .. }
         | PlanOp::PlaceFamily(_) => Named::Nothing,
-        _ => Named::Anywhere,
+        PlanOp::Script { .. }
+        | PlanOp::Generate { .. }
+        | PlanOp::Fix(_)
+        | PlanOp::WallType(_)
+        | PlanOp::Mep(_)
+        | PlanOp::Project(_)
+        | PlanOp::Plant(_)
+        | PlanOp::DrawingSet(..) => Named::Anywhere,
+    }
+}
+
+/// A filter or a set is evaluated again on a replay and could grow: not under a limit.
+fn targets<'a>(all: impl IntoIterator<Item = &'a Targets>) -> Named<'a> {
+    let all: Vec<&Targets> = all.into_iter().collect();
+    match all.iter().all(|t| matches!(t, Targets::Selection | Targets::Refs(_))) {
+        true => Named::Targets(all),
+        false => Named::Anywhere,
+    }
+}
+
+/// No wildcard arm: a new act has to be placed here.
+fn named_act(act: &ToolAct) -> Named<'_> {
+    use ToolAct as A;
+    let one = |t: &str, id: i64| Named::Keys(vec![(t.to_string(), id)]);
+    match act {
+        A::ElemSet { table, id, .. }
+        | A::ElemType { table, id, .. }
+        | A::FamilySwap { table, id, .. }
+        | A::NestSwap { table, id, .. } => one(table, *id),
+        A::SetValueSource { table, id, .. } | A::ParamLock { table, id, .. } => one(table, *id),
+        A::CleanOutline { table, id } => one(table, *id),
+        A::JoinGeometry { first, second, .. } => Named::Keys(vec![first.clone(), second.clone()]),
+        A::Hand(asks) => targets(asks.iter().map(|x| &x.0)),
+        A::Loads { target, .. } => targets([target]),
+        A::Picture(..)
+        | A::AddLevel { .. }
+        | A::Georef(..)
+        | A::LengthUnit(..)
+        | A::DisplayUnits(..)
+        | A::MepFitting { .. }
+        | A::EditCircuit { .. }
+        | A::ViewVisibility { .. }
+        | A::ViewCrop { .. }
+        | A::View3dSave(..)
+        | A::View3dDelete(..)
+        | A::EditLevel { .. }
+        | A::DeleteLevel { .. }
+        | A::SetViewProps { .. }
+        | A::CreateSection { .. }
+        | A::PlaceRooms { .. }
+        | A::AuthorScene(..)
+        | A::CreateRoom(..)
+        | A::FootingsUnderColumns { .. }
+        | A::Annotate { .. }
+        | A::RevisionCloud { .. }
+        | A::Terrain(..)
+        | A::TopoEdit { .. }
+        | A::Views(..)
+        | A::Viewport { .. }
+        | A::Sheets(..)
+        | A::Documents(..)
+        | A::ViewDims(..)
+        | A::Cover(..)
+        | A::Build(..)
+        | A::Measure { .. }
+        | A::ReplaceText(..)
+        | A::Scope(..)
+        | A::MassEdit { .. }
+        | A::MassMake { .. }
+        | A::TimelineFamily { .. }
+        | A::SetMaterial { .. }
+        | A::ElemCreate { .. }
+        | A::TypeEdit { .. }
+        | A::Mate { .. }
+        | A::AddSystems(..)
+        | A::SizeSystem { .. }
+        | A::Stamp(..)
+        | A::GroupPlace { .. }
+        | A::GroupDelete { .. }
+        | A::BoundaryLinks { .. }
+        | A::Tags { .. }
+        | A::Marks(..)
+        | A::FamilyPart { .. }
+        | A::RenameType { .. }
+        | A::Distribute { .. }
+        | A::RoomLoads { .. }
+        | A::RenameView { .. }
+        | A::ConvertMeshes { .. }
+        | A::Draft(..) => Named::Anywhere,
     }
 }
 
