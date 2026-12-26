@@ -99,11 +99,13 @@ pub(crate) fn arc_and_faces(db: &Connection, wall: i64) -> Result<Option<(ArcAxi
 impl Model {
     /// All levels (id, name, elevation) by ascending elevation.
     pub fn level_list(&self) -> Result<Vec<(i64, String, f64)>, Error> {
-        let mut st = self
-            .db
-            .prepare("SELECT id, name, elevation FROM level ORDER BY elevation, id")?;
-        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
-        Ok(rows.collect::<Result<_, _>>()?)
+        self.read_cached("level_list", 0, 0, || {
+            let mut st = self
+                .db
+                .prepare("SELECT id, name, elevation FROM level ORDER BY elevation, id")?;
+            let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            Ok(rows.collect::<Result<_, _>>()?)
+        })
     }
 
     /// The lowest level (by elevation, then id): where a script lands when none is named.

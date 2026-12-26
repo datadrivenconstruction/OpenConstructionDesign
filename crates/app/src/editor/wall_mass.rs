@@ -15,7 +15,8 @@ impl Editor {
 
     /// Weight of one wall; `None` when none of its layers has a density.
     pub fn wall_mass(&self, wall: i64) -> Option<WallMass> {
-        self.wall_mass_rows(Some(wall)).remove(&wall)
+        let one = || Ok(self.wall_mass_rows(Some(wall)).remove(&wall));
+        self.model.read_cached("wall_mass", wall, 0, one).ok().flatten()
     }
 
     fn wall_mass_rows(&self, only: Option<i64>) -> HashMap<i64, WallMass> {

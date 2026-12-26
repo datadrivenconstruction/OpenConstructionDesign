@@ -229,6 +229,18 @@ fn preview(space: MarkupSpace, at: Option<[f64; 3]>) -> Option<Markup> {
 }
 
 fn open_in(ed: &Editor, space: MarkupSpace) -> Vec<Markup> {
+    let at = hash_of(&space);
+    ed.model.read_cached("open_markups", at, 0, || Ok(open_rows(ed, space))).unwrap_or_default()
+}
+
+fn hash_of(v: &impl std::hash::Hash) -> i64 {
+    use std::hash::{DefaultHasher, Hasher};
+    let mut h = DefaultHasher::new();
+    v.hash(&mut h);
+    h.finish() as i64
+}
+
+fn open_rows(ed: &Editor, space: MarkupSpace) -> Vec<Markup> {
     let q = MarkupQuery { space: Some(space), ..Default::default() };
     ed.model
         .markup_find(&q)

@@ -430,7 +430,14 @@ fn free_pos(rect: egui::Rect, size: egui::Vec2, walls: &[Line], avoid: Option<eg
 /// Constraints panel over the plan area for the current wall selection.
 pub fn toolbar(ui: &mut egui::Ui, ed: &mut Editor, rect: egui::Rect, to_s: &dyn Fn(V2) -> egui::Pos2) {
     let walls = selected_walls(ed);
-    let kinds = suggest(&ed.model, &walls);
+    let at = {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut h = DefaultHasher::new();
+        walls.hash(&mut h);
+        h.finish() as i64
+    };
+    let asked = || Ok(suggest(&ed.model, &walls));
+    let kinds = ed.model.read_cached("constraints_suggest", at, 0, asked).unwrap_or_default();
     if kinds.is_empty() {
         return;
     }
