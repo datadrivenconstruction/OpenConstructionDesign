@@ -45,6 +45,7 @@
  "e3d.snap.off": "3D-haakumised väljas",
  "e3d.hint.select": "Lohista nooli, tasandeid või ringe · sisesta väärtus · Tab vahetab haakumisi · Ctrl — kopeeri · Esc tühistab",
  "e3d.hint.box": "Lohista: vasakult paremale — aken, paremalt vasakule — ristumine · Ctrl lisab · Esc väljub",
+ "e3d.hint.box_pro": "Lohista: vasakult paremale - aken, paremalt vasakule - ristumine · Ctrl lisab · Shift eemaldab · Esc väljub",
  "e3d.hint.measure": "Klõpsa punktidele mõõtmiseks · Tab vahetab haakumisi · Esc tühjendab",
  "e3d.hint.wall": "Klõpsa algusele ja lõpule tööpinnal · sisesta pikkus · Enter lõpetab ahela · Esc väljub",
  "e3d.hint.floor": "Klõpsa piirpunktidele · klõps esimesele punktile või Enter sulgeb · Esc väljub",

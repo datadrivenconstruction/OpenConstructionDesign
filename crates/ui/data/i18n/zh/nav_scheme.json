@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "左键：选择和框选 · 中键：平移 · Shift + 中键：旋转 · 滚轮：缩放 · 双击中键：显示全部",
+ "v3d.hint.nav_pro": "左键：选择和框选 · 中键：平移 · Shift + 中键：绕所选对象旋转 · 滚轮 / Ctrl + 中键：缩放 · 双击中键：显示全部",
  "v3d.hint.nav_game": "左键：选择 · 右键：旋转 · 右键 + W A S D：移动 · 中键：平移 · 滚轮：缩放 · F：显示全部",
  "v3d.hint.nav_keys": "没有中键？按住空格键拖动可平移（空格 + Shift：旋转），或使用右侧按钮。",
  "v3d.nav.orbit": "旋转",
@@ -16,7 +16,7 @@
  "v3d.nav.card_classic": "左键旋转",
  "v3d.nav.card_back": "恢复旧方案",
  "settings.nav_scheme": "鼠标导航",
- "settings.nav_scheme_desc": "在三维、平面、剖面和图纸中，哪些按键用于选择，哪些用于移动视图。没有中键时按住空格键拖动。",
+ "settings.nav_scheme_desc": "在三维、平面、剖面和图纸中，哪些按键用于选择，哪些用于移动视图。没有中键时按住空格键拖动。标准（Shift + 中键：绕所选对象旋转）。",
  "settings.nav_scheme.pro": "标准：左键选择，中键平移",
  "settings.nav_scheme.game": "游戏：右键旋转，隐藏近处墙体",
  "settings.nav_scheme.classic": "旧版：左键旋转"

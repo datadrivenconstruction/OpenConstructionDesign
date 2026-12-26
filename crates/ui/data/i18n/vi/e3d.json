@@ -45,6 +45,7 @@
  "e3d.snap.off": "Tắt bắt điểm 3D",
  "e3d.hint.select": "Kéo mũi tên, mặt phẳng hoặc vòng gizmo · nhập giá trị · Tab chuyển bắt điểm · Ctrl - sao chép · Esc hủy",
  "e3d.hint.box": "Kéo: trái→phải - cửa sổ, phải→trái - giao cắt · Ctrl thêm · Esc thoát",
+ "e3d.hint.box_pro": "Kéo: trái→phải - cửa sổ, phải→trái - giao cắt · Ctrl thêm · Shift bớt · Esc thoát",
  "e3d.hint.measure": "Nhấp các điểm để đo · Tab chuyển bắt điểm · Esc xóa",
  "e3d.hint.wall": "Nhấp điểm đầu và điểm cuối trên mặt phẳng làm việc · nhập chiều dài · Enter kết thúc chuỗi · Esc thoát",
  "e3d.hint.floor": "Nhấp các điểm biên · nhấp điểm đầu hoặc Enter để đóng · Esc thoát",

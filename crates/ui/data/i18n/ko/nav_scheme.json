@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "왼쪽: 선택 및 영역 끌기 · 가운데: 화면 이동 · Shift + 가운데: 회전 · 휠: 확대/축소 · 가운데 두 번 클릭: 전체 보기",
+ "v3d.hint.nav_pro": "왼쪽: 선택 및 영역 끌기 · 가운데: 화면 이동 · Shift + 가운데: 선택 항목을 중심으로 회전 · 휠 / Ctrl + 가운데: 확대/축소 · 가운데 두 번 클릭: 전체 보기",
  "v3d.hint.nav_game": "왼쪽: 선택 · 오른쪽: 회전 · 오른쪽 + W A S D: 이동 · 가운데: 화면 이동 · 휠: 확대/축소 · F: 전체 보기",
  "v3d.hint.nav_keys": "가운데 버튼이 없나요? 스페이스바를 누른 채 끌면 화면 이동(스페이스바 + Shift: 회전), 또는 오른쪽 버튼을 사용하세요.",
  "v3d.nav.orbit": "회전",
@@ -16,7 +16,7 @@
  "v3d.nav.card_classic": "왼쪽 버튼 회전",
  "v3d.nav.card_back": "이전 방식으로",
  "settings.nav_scheme": "마우스 탐색",
- "settings.nav_scheme_desc": "3D, 평면, 단면, 시트에서 선택하는 버튼과 뷰를 움직이는 버튼. 가운데 버튼이 없으면 스페이스바를 누른 채 끄세요.",
+ "settings.nav_scheme_desc": "3D, 평면, 단면, 시트에서 선택하는 버튼과 뷰를 움직이는 버튼. 가운데 버튼이 없으면 스페이스바를 누른 채 끄세요. 표준 (Shift + 가운데: 선택 항목을 중심으로 회전).",
  "settings.nav_scheme.pro": "표준: 왼쪽 선택, 가운데 이동",
  "settings.nav_scheme.game": "게임: 오른쪽 회전, 가까운 벽 숨김",
  "settings.nav_scheme.classic": "이전: 왼쪽 버튼 회전"

@@ -572,7 +572,7 @@ pub fn show(
     let mut orbit_hot = false;
     for (k, (icon, key)) in CLUSTER.into_iter().enumerate() {
         let on = match k {
-            0 => v.nav.center_orbit,
+            0 => v.nav.orbits_centre(),
             1 => v.nav.auto_orbit,
             3 => v.section_box.is_some(),
             _ => false,
@@ -599,7 +599,7 @@ pub fn show(
         orbit_hot |= resp.hovered();
         if resp.clicked() {
             match k {
-                0 => v.nav.center_orbit = !v.nav.center_orbit,
+                0 => v.nav.toggle_orbit_centre(),
                 1 => {
                     v.nav.auto_orbit = !v.nav.auto_orbit;
                     v.nav.walk = None;
@@ -645,13 +645,24 @@ pub fn show(
         v.nav.go(&v.camera, to);
     }
 
-    // drag: cube orbits the view centre, ring turns around Z only
+    // drag: the cube orbits like the mouse in the view, the ring turns around Z only
+    let pro = crate::nav_scheme::is_pro();
+    v.nav.cube_turns = pro && resp.dragged();
     if resp.dragged() {
         let d = resp.drag_delta();
         match grab {
             Some(Grab::Cube) => {
                 v.nav.anim = None;
-                v.camera.orbit(d.x, d.y);
+                if pro {
+                    if v.nav.pivot.is_none() {
+                        v.nav.pivot = v.orbit_pivot(scene).or(Some(v.camera.target));
+                    }
+                    let k = crate::nav_scheme::pro::ORBIT_RAD_PER_PX / ddc_render::ORBIT_RAD_PER_PX;
+                    let p = v.nav.pivot.unwrap_or(v.camera.target);
+                    v.camera.orbit_about(p, d.x * k, d.y * k);
+                } else {
+                    v.camera.orbit(d.x, d.y);
+                }
             }
             Some(Grab::Ring) => {
                 if let Some(to) = resp.interact_pointer_pos() {

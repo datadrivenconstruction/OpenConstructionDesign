@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "Stânga: selectare și fereastră · Mijloc: deplasare · Shift + mijloc: rotire · Rotiță: zoom · Dublu clic mijloc: încadrează tot",
+ "v3d.hint.nav_pro": "Stânga: selectare și fereastră · Mijloc: deplasare · Shift + mijloc: rotire în jurul selecției · Rotiță / Ctrl + mijloc: zoom · Dublu clic mijloc: încadrează tot",
  "v3d.hint.nav_game": "Stânga: selectare · Dreapta: rotire · Dreapta + W A S D: mișcare · Mijloc: deplasare · Rotiță: zoom · F: încadrează tot",
  "v3d.hint.nav_keys": "Fără buton din mijloc? Țineți Spațiu și trageți pentru deplasare (Spațiu + Shift: rotire) sau folosiți butoanele din dreapta.",
  "v3d.nav.orbit": "Rotire",
@@ -16,7 +16,7 @@
  "v3d.nav.card_classic": "Butonul stâng rotește",
  "v3d.nav.card_back": "Înapoi la schema veche",
  "settings.nav_scheme": "Navigare cu mausul",
- "settings.nav_scheme_desc": "Ce butoane selectează și care mișcă vederea în 3D, plan, secțiune și planșă. Fără buton din mijloc, țineți Spațiu și trageți.",
+ "settings.nav_scheme_desc": "Ce butoane selectează și care mișcă vederea în 3D, plan, secțiune și planșă. Fără buton din mijloc, țineți Spațiu și trageți. Standard (Shift + mijloc: rotire în jurul selecției).",
  "settings.nav_scheme.pro": "Standard: stânga selectează, mijloc deplasează",
  "settings.nav_scheme.game": "Joc: dreapta rotește, pereții apropiați ascunși",
  "settings.nav_scheme.classic": "Veche: butonul stâng rotește"

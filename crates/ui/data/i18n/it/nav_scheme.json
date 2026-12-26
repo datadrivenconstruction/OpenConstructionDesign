@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "Sinistro: seleziona e riquadro · Centrale: pan · Shift + centrale: orbita · Rotellina: zoom · Doppio clic centrale: mostra tutto",
+ "v3d.hint.nav_pro": "Sinistro: seleziona e riquadro · Centrale: pan · Shift + centrale: orbita intorno alla selezione · Rotellina / Ctrl + centrale: zoom · Doppio clic centrale: mostra tutto",
  "v3d.hint.nav_game": "Sinistro: seleziona · Destro: orbita · Destro + W A S D: muovi · Centrale: pan · Rotellina: zoom · F: mostra tutto",
  "v3d.hint.nav_keys": "Niente pulsante centrale? Tieni premuto Spazio e trascina per il pan (Spazio + Shift: orbita) o usa i pulsanti a destra.",
  "v3d.nav.orbit": "Orbita",
@@ -16,7 +16,7 @@
  "v3d.nav.card_classic": "Il sinistro orbita",
  "v3d.nav.card_back": "Torna al vecchio schema",
  "settings.nav_scheme": "Navigazione con il mouse",
- "settings.nav_scheme_desc": "Quali pulsanti selezionano e quali muovono la vista in 3D, pianta, sezione e tavola. Senza pulsante centrale tieni premuto Spazio e trascina.",
+ "settings.nav_scheme_desc": "Quali pulsanti selezionano e quali muovono la vista in 3D, pianta, sezione e tavola. Senza pulsante centrale tieni premuto Spazio e trascina. Standard (Shift + centrale: orbita intorno alla selezione).",
  "settings.nav_scheme.pro": "Standard: sinistro seleziona, centrale sposta",
  "settings.nav_scheme.game": "Gioco: il destro orbita, muri vicini nascosti",
  "settings.nav_scheme.classic": "Vecchia: il sinistro orbita"

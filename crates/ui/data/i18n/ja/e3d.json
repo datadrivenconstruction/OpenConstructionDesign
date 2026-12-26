@@ -45,6 +45,7 @@
  "e3d.snap.off": "3D スナップはオフ",
  "e3d.hint.select": "ギズモの矢印、面、リングをドラッグ · 値を入力 · Tab でスナップ切り替え · Ctrl — コピー · Esc でキャンセル",
  "e3d.hint.box": "ドラッグ: 左→右 — 窓選択、右→左 — 交差選択 · Ctrl で追加 · Esc で終了",
+ "e3d.hint.box_pro": "ドラッグ: 左→右 - 窓選択、右→左 - 交差選択 · Ctrl で追加 · Shift で除外 · Esc で終了",
  "e3d.hint.measure": "点をクリックして計測 · Tab でスナップを切り替え · Esc で消去",
  "e3d.hint.wall": "作業面で始点と終点をクリック · 長さを入力 · Enter で連続を終了 · Esc で終了",
  "e3d.hint.floor": "境界の点をクリック · 最初の点をクリックまたは Enter で閉じる · Esc で終了",

@@ -7,7 +7,7 @@
 La planta es la vista de dibujo principal. Muestra el nivel activo; desplazar y hacer zoom nunca modifica el modelo ni entra en el historial.
 
 ## steps
-1. Zoom: gira la rueda; la vista se acerca respecto al cursor, no al centro.
+1. Zoom: gira la rueda; la vista se acerca respecto al cursor, no al centro. `Ctrl` + arrastrar con el botón central hace zoom continuo; un doble clic con él lo muestra todo.
 2. Desplazamiento: mantén pulsado el botón central del ratón y arrastra.
 3. Encaja todo el modelo con [[cmd:view.zoom_fit]] (`Ctrl+0` o `ZF`).
 4. Una planta nueva para un nivel: [[cmd:view.plan]] (`PL`); vuelve a la planta desde el 3D o una sección con `Ctrl+1` ([[cmd:view.plan_here]]).
@@ -15,6 +15,7 @@ La planta es la vista de dibujo principal. Muestra el nivel activo; desplazar y 
 
 ## keys
 - Rueda - zoom hacia el cursor, botón central - desplazar
+- `Ctrl` + botón central - zoom
 - `Ctrl+0` - encajar zoom
 - `Ctrl+1` - planta aquí
 - `Ctrl+PageUp` / `Ctrl+PageDown` - nivel superior / inferior

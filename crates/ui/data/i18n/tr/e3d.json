@@ -45,6 +45,7 @@
  "e3d.snap.off": "3B yakalama kapalı",
  "e3d.hint.select": "Yönlendirici oklarını, düzlemleri veya halkaları sürükleyin · değer yazın · Tab yakalamaları değiştirir · Ctrl - kopyala · Esc iptal",
  "e3d.hint.box": "Sürükle: soldan sağa - pencere, sağdan sola - kesişen · Ctrl ekler · Esc çıkar",
+ "e3d.hint.box_pro": "Sürükle: soldan sağa - pencere, sağdan sola - kesişen · Ctrl ekler · Shift çıkarır · Esc çıkar",
  "e3d.hint.measure": "Ölçmek için noktalara tıklayın · Tab yakalamaları değiştirir · Esc temizler",
  "e3d.hint.wall": "Çalışma düzleminde başlangıç ve bitişe tıklayın · uzunluk yazın · Enter zinciri bitirir · Esc çıkar",
  "e3d.hint.floor": "Sınır noktalarına tıklayın · ilk noktaya tıklayın veya Enter kapatır · Esc çıkar",

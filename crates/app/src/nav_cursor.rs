@@ -11,6 +11,7 @@ pub enum Drag {
     None,
     Orbit,
     Pan,
+    Zoom,
     /// A tool owns the drag and sets its own icon.
     Tool,
 }
@@ -40,6 +41,7 @@ pub fn cursor_for(drag: Drag, shift: bool, capture: bool, over_cube: bool) -> Op
     match drag {
         Drag::Pan => Some(CursorIcon::Grabbing),
         Drag::Orbit => Some(CursorIcon::Move),
+        Drag::Zoom => Some(CursorIcon::ZoomIn),
         Drag::Tool => None,
         Drag::None if over_cube => Some(CursorIcon::PointingHand),
         Drag::None if shift && !capture => Some(CursorIcon::Grab),
@@ -96,9 +98,104 @@ pub fn touchpad_scroll(i: &egui::InputState) -> bool {
 /// A browser reports a mouse wheel in pixels too (Chrome: whole multiples of 100 or 120 per
 /// notch, vertical only); a touchpad sends small, uneven steps.
 fn notch(d: egui::Vec2) -> bool {
+    notch_px(d).is_some()
+}
+
+/// Pixels per notch of such a wheel; `None` for a touchpad.
+fn notch_px(d: egui::Vec2) -> Option<f32> {
     let y = d.y.abs();
     let whole = |u: f32| (y / u - (y / u).round()).abs() * u < 0.01;
-    d.x == 0.0 && y >= 100.0 && (whole(100.0) || whole(120.0))
+    [120.0, 100.0].into_iter().find(|u| d.x == 0.0 && y >= 100.0 && whole(*u))
+}
+
+/// The wheel of the default scheme, from the events of this frame and not from egui's smoothed
+/// scroll: every notch is one step at once, with Ctrl too. A touchpad scroll pans, a pinch
+/// (a small scroll with Ctrl) zooms finely. Shift turns the scroll sideways, as egui does.
+fn pro_wheel(i: &egui::InputState) -> WheelNav {
+    let mut n = WheelNav { pan: egui::Vec2::ZERO, zoom: i.multi_touch().map_or(1.0, |m| m.zoom_delta) };
+    for e in &i.events {
+        match e {
+            egui::Event::Zoom(z) => n.zoom *= z,
+            egui::Event::MouseWheel { unit, delta, modifiers } => {
+                let notches = match unit {
+                    egui::MouseWheelUnit::Point => notch_px(*delta).map(|u| delta.y / u),
+                    _ => Some(delta.y),
+                };
+                match notches {
+                    Some(k) if modifiers.command || !modifiers.shift => n.zoom *= crate::nav_scheme::pro::WHEEL_STEP.powf(k),
+                    Some(_) => {}
+                    None if modifiers.command => n.zoom *= (delta.y / 200.0).exp(),
+                    None if modifiers.shift => n.pan.x += delta.x + delta.y,
+                    None => n.pan += *delta,
+                }
+            }
+            _ => {}
+        }
+    }
+    n
+}
+
+/// The wheel moved in this frame.
+pub fn wheel_moved(i: &egui::InputState) -> bool {
+    if crate::nav_scheme::is_pro() {
+        let n = pro_wheel(i);
+        n.zoom != 1.0 || n.pan != egui::Vec2::ZERO
+    } else {
+        i.smooth_scroll_delta.y != 0.0
+    }
+}
+
+/// Camera input of a 2D view in this frame: `pan` in points (the drawing follows), then `zoom`
+/// about the screen point `at`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Nav2 {
+    pub pan: egui::Vec2,
+    pub zoom: f32,
+    pub at: egui::Pos2,
+}
+
+/// Drags and wheel of a 2D view. `old_left` as in `nav_scheme::pans_2d`; `old_wheel` is the wheel
+/// of the view in the other schemes.
+pub fn nav_2d(
+    resp: &egui::Response,
+    ui: &egui::Ui,
+    old_left: bool,
+    old_wheel: impl FnOnce(&egui::InputState) -> WheelNav,
+) -> Nav2 {
+    let mut n = Nav2 { pan: egui::Vec2::ZERO, zoom: 1.0, at: resp.rect.center() };
+    if let Some((zoom, at)) = crate::nav_scheme::zoom_drag(resp, ui) {
+        (n.zoom, n.at) = (zoom, at);
+    } else if crate::nav_scheme::pans_2d(resp, ui, old_left) {
+        n.pan = crate::nav_scheme::nav_delta(resp, ui);
+    }
+    if let Some(h) = resp.hover_pos() {
+        let w = ui.input(|i| if crate::nav_scheme::is_pro() { pro_wheel(i) } else { old_wheel(i) });
+        n.pan += w.pan;
+        if w.zoom != 1.0 {
+            (n.zoom, n.at) = (w.zoom, h);
+        }
+    }
+    n
+}
+
+/// The smoothed vertical scroll as a zoom, `k` per point.
+pub fn scroll_zoom(k: f32) -> impl FnOnce(&egui::InputState) -> WheelNav {
+    move |i| WheelNav { pan: egui::Vec2::ZERO, zoom: (i.smooth_scroll_delta.y * k).exp() }
+}
+
+impl Nav2 {
+    /// The new centre and scale (points per unit, kept in `range`) of a view with y up whose
+    /// centre is drawn at `mid`.
+    pub fn apply(&self, c: ddc_geom::V2, scale: f64, mid: egui::Pos2, range: (f64, f64)) -> (ddc_geom::V2, f64) {
+        let v2 = ddc_geom::v2;
+        let c = c - v2(f64::from(self.pan.x) / scale, -f64::from(self.pan.y) / scale);
+        if self.zoom == 1.0 {
+            return (c, scale);
+        }
+        let next = (scale * f64::from(self.zoom)).clamp(range.0, range.1);
+        let arm = v2(f64::from(self.at.x - mid.x) / scale, -f64::from(self.at.y - mid.y) / scale);
+        (c + arm * (1.0 - scale / next), next)
+    }
 }
 
 /// Browser canvas: the backing store that egui's pointer and layout maths assume, `css * dpr`
@@ -117,6 +214,9 @@ pub fn backing_px(css: (f64, f64), dpr: f64, have: (u32, u32)) -> Option<(u32, u
 
 /// Reads this frame's navigation wheel input from egui.
 pub fn read_wheel_nav(i: &egui::InputState) -> WheelNav {
+    if crate::nav_scheme::is_pro() {
+        return pro_wheel(i);
+    }
     wheel_nav(touchpad_scroll(i), i.smooth_scroll_delta, i.zoom_delta())
 }
 
@@ -202,6 +302,96 @@ mod tests {
         for (dy, dx) in [(4.0, 0.0), (37.0, 0.0), (100.0, 3.0), (101.5, 0.0)] {
             let n = nav(dy, dx);
             assert!(n.pan != egui::Vec2::ZERO && n.zoom == 1.0, "{dy}/{dx}: {n:?}");
+        }
+    }
+
+    /// A 2D canvas of 800 x 600 at 50 px per unit driven by real events: (centre, scale).
+    fn canvas(s: crate::nav_scheme::Scheme, frames: Vec<(egui::Modifiers, Vec<egui::Event>)>) -> (ddc_geom::V2, f64) {
+        crate::nav_scheme::set(s);
+        let ctx = egui::Context::default();
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+        let mut v = (ddc_geom::v2(0.0, 0.0), 50.0);
+        for (modifiers, events) in frames {
+            let raw = egui::RawInput { screen_rect: Some(rect), modifiers, events, ..Default::default() };
+            let _ = ctx.run(raw, |c| {
+                egui::CentralPanel::default().frame(egui::Frame::NONE).show(c, |ui| {
+                    let r = ui.allocate_rect(rect, egui::Sense::click_and_drag());
+                    v = nav_2d(&r, ui, false, scroll_zoom(0.0025)).apply(v.0, v.1, rect.center(), (4.0, 3000.0));
+                });
+            });
+        }
+        crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
+        v
+    }
+
+    fn drag_frames(m: egui::Modifiers, a: egui::Pos2, d: egui::Vec2) -> Vec<(egui::Modifiers, Vec<egui::Event>)> {
+        let btn = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Middle, pressed, modifiers: m };
+        let mut f = vec![(m, vec![egui::Event::PointerMoved(a)]), (m, vec![]), (m, vec![btn(a, true)])];
+        f.extend([0.02, 0.05, 0.3, 1.0].map(|k| (m, vec![egui::Event::PointerMoved(a + d * k)])));
+        f.push((m, vec![btn(a + d, false)]));
+        f
+    }
+
+    /// The world point under a screen point of `canvas`.
+    fn world((c, s): (ddc_geom::V2, f64), p: egui::Pos2) -> (f64, f64) {
+        (c.x + f64::from(p.x - 400.0) / s, c.y - f64::from(p.y - 300.0) / s)
+    }
+
+    fn same(a: (f64, f64), b: (f64, f64)) -> bool {
+        (a.0 - b.0).hypot(a.1 - b.1) < 1e-3
+    }
+
+    #[test]
+    fn in_a_2d_view_the_middle_drag_holds_the_point_and_ctrl_makes_it_a_zoom() {
+        use crate::nav_scheme::{pro::DRAG_ZOOM_PER_PX, Scheme};
+        let start = (ddc_geom::v2(0.0, 0.0), 50.0);
+        let (a, d) = (egui::pos2(300.0, 200.0), egui::vec2(120.0, -80.0));
+        for m in [egui::Modifiers::NONE, egui::Modifiers::SHIFT] {
+            let v = canvas(Scheme::Pro, drag_frames(m, a, d));
+            assert_eq!(v.1, 50.0);
+            assert!(same(world(v, a + d), world(start, a)), "{m:?}: the point left the cursor: {v:?}");
+        }
+        let v = canvas(Scheme::Pro, drag_frames(egui::Modifiers::COMMAND, a, d));
+        let want = 50.0 * f64::from(80.0 * DRAG_ZOOM_PER_PX).exp();
+        assert!((v.1 - want).abs() < 0.01, "{} for {want}", v.1);
+        assert!(same(world(v, a), world(start, a)), "the zoom is about the pressed point: {v:?}");
+        for s in [Scheme::Game, Scheme::Classic] {
+            let v = canvas(s, drag_frames(egui::Modifiers::COMMAND, a, d));
+            assert!(v.1 == 50.0 && v.0.len() > 1.0, "{s:?}: {v:?}");
+        }
+    }
+
+    #[test]
+    fn in_a_2d_view_a_notch_is_one_step_about_the_cursor_and_nothing_follows() {
+        use crate::nav_scheme::{pro::WHEEL_STEP, Scheme};
+        use egui::{Modifiers as M, MouseWheelUnit as U};
+        let (start, at) = ((ddc_geom::v2(0.0, 0.0), 50.0), egui::pos2(620.0, 140.0));
+        let turn = |s, unit, delta, m: M, after: usize| {
+            let mut f = vec![(m, vec![egui::Event::PointerMoved(at)]), (m, vec![])];
+            f.push((m, vec![egui::Event::MouseWheel { unit, delta, modifiers: m }]));
+            f.extend((0..after).map(|_| (m, vec![])));
+            canvas(s, f)
+        };
+        for (unit, dy, m, n) in [
+            (U::Line, 1.0, M::NONE, 1),
+            (U::Line, -1.0, M::COMMAND, -1),
+            (U::Point, 100.0, M::NONE, 1),
+            (U::Point, -240.0, M::NONE, -2),
+            (U::Line, 1.0, M::SHIFT, 0),
+        ] {
+            let v = turn(Scheme::Pro, unit, egui::vec2(0.0, dy), m, 0);
+            let want = 50.0 * f64::from(WHEEL_STEP).powi(n);
+            assert!((v.1 - want).abs() < 0.01, "{unit:?} {dy} {m:?}: {} for {want}", v.1);
+            assert!(same(world(v, at), world(start, at)), "{unit:?} {dy} {m:?}: {v:?}");
+            assert_eq!(v.1, turn(Scheme::Pro, unit, egui::vec2(0.0, dy), m, 20).1, "the zoom went on");
+        }
+        // a touchpad: two fingers pan
+        let v = turn(Scheme::Pro, U::Point, egui::vec2(7.0, 12.0), M::NONE, 0);
+        assert!(v.1 == 50.0 && same((v.0.x, v.0.y), (-7.0 / 50.0, 12.0 / 50.0)), "{v:?}");
+        // the other schemes read the smoothed scroll: the zoom goes on after the notch
+        for s in [Scheme::Game, Scheme::Classic] {
+            let (now, later) = (turn(s, U::Line, egui::vec2(0.0, 1.0), M::NONE, 0).1, turn(s, U::Line, egui::vec2(0.0, 1.0), M::NONE, 20).1);
+            assert!(later > now && now >= 50.0, "{s:?}: {now} {later}");
         }
     }
 

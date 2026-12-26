@@ -140,6 +140,35 @@ fn focus_tall_and_all_match_old() {
     assert_eq!(only.focus, only.bounds);
 }
 
+/// What a view shows: no axes, no hidden category, no terrain around the building.
+#[test]
+fn the_visible_box_leaves_out_aids_hidden_kinds_and_the_site() {
+    let at = |element: u32, tag: u32, x: f32, h: f32| SceneMesh {
+        element,
+        tag,
+        positions: vec![[x, 0., 0.], [x + 1., 1., h]],
+        triangles: vec![],
+    };
+    let meshes = vec![at(1, 0, 0., 3.), at(2, 0, 10., 3.), at(3, TAG_AXIS_LINE, 90., 3.), at(4, 0, 40., 3.), at(77, 0, 900., 5.)];
+    let boxes = meshes.iter().map(mesh_box_of).collect();
+    let s = Scene::from_parts(meshes.into_iter().map(Arc::new).collect(), boxes).with_cats(vec![1, 1, 1, 2, 1]);
+    let x = |b: Option<Aabb>| b.map(|b| (b.min.x, b.max.x));
+    assert_eq!(x(s.visible_box(77, |c| c != 2)), Some((0., 11.)));
+    assert_eq!(x(s.visible_box(77, |_| true)), Some((0., 41.)), "every category shown");
+    assert_eq!(x(s.visible_box(77, |_| false)), None);
+}
+
+/// The box of a set of ranges, overlapping and out of order, with placed bodies.
+#[test]
+fn the_box_of_a_set_covers_every_range() {
+    let s = Scene::from_parts(vec![], vec![]).with_instanced(vec![Instanced::new(9, body(3.0), places(20, 10.))]);
+    let x = |r: &[(u32, u32)]| s.bounds_of_set(r).map(|b| (b.min.x, b.max.x));
+    assert_eq!(x(&[(5, 6)]), Some((50., 51.)));
+    assert_eq!(x(&[(9, 11), (2, 4), (3, 10)]), Some((20., 101.)));
+    assert_eq!(x(&[(4, 4)]), None);
+    assert_eq!(x(&[(40, 50)]), None);
+}
+
 fn mesh_box_of(m: &SceneMesh) -> Aabb {
     let mut b = Aabb::EMPTY;
     m.positions.iter().for_each(|p| b.grow(Vec3::from(*p)));

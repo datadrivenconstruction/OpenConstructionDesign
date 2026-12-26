@@ -175,6 +175,27 @@ pub enum Key3 {
     Char(char),
 }
 
+/// What a click or a frame does with the selection there is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SelMods {
+    Replace,
+    Add,
+    Remove,
+    /// Ctrl in the other mouse schemes: adds, and takes out what is selected already.
+    Toggle,
+}
+
+impl SelMods {
+    fn of(m: &Modifiers) -> Self {
+        match (crate::nav_scheme::is_pro(), m.shift, m.ctrl) {
+            (true, true, _) => SelMods::Remove,
+            (true, false, true) => SelMods::Add,
+            (false, _, true) => SelMods::Toggle,
+            _ => SelMods::Replace,
+        }
+    }
+}
+
 /// Action after drag handling (once the borrow of `drag` has ended).
 enum After {
     None,
@@ -1458,14 +1479,18 @@ impl Edit3d {
                     (Some((gt, g)), h) if h.is_none_or(|h| gt < h.t) => Some(g),
                     _ => t,
                 };
-                self.other_level_click(ed, bodies, scene, ray.as_ref(), &q, t, mods.ctrl);
-                self.click_select(ed, t, mods.ctrl);
+                let how = SelMods::of(&mods);
+                self.other_level_click(ed, bodies, scene, ray.as_ref(), &q, t, how != SelMods::Replace);
+                self.click_select(ed, t, how);
             }
             After::Box(r, crossing) => {
                 self.drag = None;
                 let mut ts =
                     bodies.in_box_in(scene, &cam, r, crossing, if pending { &exact } else { &q });
-                if mods.ctrl {
+                ts.retain(|t| ed.pick_filter.allows_target(ed, *t));
+                if SelMods::of(&mods) == SelMods::Remove {
+                    ts = crate::selection::combine(&self.sel, &ts, false, true);
+                } else if mods.ctrl {
                     for t in std::mem::take(&mut self.sel) {
                         if !ts.contains(&t) {
                             ts.push(t);
@@ -1531,8 +1556,9 @@ impl Edit3d {
                 } else {
                     hit.as_ref().map(|h| h.target)
                 };
-                self.other_level_click(ed, bodies, scene, ray.as_ref(), &q, t, mods.ctrl);
-                self.click_select(ed, t, mods.ctrl);
+                let how = SelMods::of(&mods);
+                self.other_level_click(ed, bodies, scene, ray.as_ref(), &q, t, how != SelMods::Replace);
+                self.click_select(ed, t, how);
                 let picked = ed.selection.clone();
                 if let Some(m) = crate::interact::sessions::modify::tool_mut(ed).filter(|m| m.selecting) {
                     m.targets = picked;
@@ -1918,6 +1944,8 @@ impl Edit3d {
             "measure.hint.next".to_string()
         } else if self.tool == Tool::Measure {
             "measure.hint.3d".to_string()
+        } else if self.tool == Tool::Box && crate::nav_scheme::is_pro() {
+            "e3d.hint.box_pro".to_string()
         } else {
             format!("e3d.hint.{}", self.tool.key())
         };
@@ -2083,7 +2111,7 @@ impl Edit3d {
             })
             .or_else(|| exact_target(ed, bodies, scene, Some(&r), &full, 0));
         if t.is_some() {
-            self.click_select(ed, t, false);
+            self.click_select(ed, t, SelMods::Replace);
         }
     }
 
@@ -2092,8 +2120,14 @@ impl Edit3d {
         self.reclick.as_ref().is_some_and(|r| r.level == level)
     }
 
-    fn click_select(&mut self, ed: &mut Editor, t: Option<Target>, add: bool) {
-        let mut ts = if add { self.sel.clone() } else { vec![] };
+    fn click_select(&mut self, ed: &mut Editor, t: Option<Target>, how: SelMods) {
+        if matches!(how, SelMods::Add | SelMods::Remove) {
+            let new: Vec<Target> = t.into_iter().collect();
+            let ts = crate::selection::combine(&self.sel, &new, how == SelMods::Add, how == SelMods::Remove);
+            self.set_sel(ed, ts);
+            return;
+        }
+        let mut ts = if how == SelMods::Toggle { self.sel.clone() } else { vec![] };
         if let Some(t) = t {
             if let Some(i) = ts.iter().position(|x| *x == t) {
                 ts.remove(i);

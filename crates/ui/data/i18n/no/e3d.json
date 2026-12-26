@@ -45,6 +45,7 @@
  "e3d.snap.off": "3D-fangst av",
  "e3d.hint.select": "Dra gizmo-piler, plan eller ringer · skriv en verdi · Tab bytter fangst · Ctrl - kopier · Esc avbryter",
  "e3d.hint.box": "Dra: venstre→høyre - vindu, høyre→venstre - kryssing · Ctrl legger til · Esc avslutter",
+ "e3d.hint.box_pro": "Dra: venstre→høyre - vindu, høyre→venstre - kryssing · Ctrl legger til · Shift fjerner · Esc avslutter",
  "e3d.hint.measure": "Klikk punkter for å måle · Tab bytter fangst · Esc tømmer",
  "e3d.hint.wall": "Klikk start og slutt på arbeidsplanet · skriv en lengde · Enter avslutter kjeden · Esc avslutter",
  "e3d.hint.floor": "Klikk grensepunkter · klikk første punkt eller Enter lukker · Esc avslutter",

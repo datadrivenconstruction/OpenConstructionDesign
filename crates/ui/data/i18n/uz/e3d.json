@@ -45,6 +45,7 @@
  "e3d.snap.off": "3D ilashlar o'chirilgan",
  "e3d.hint.select": "Strelka, tekislik yoki halqalarni sudrang · qiymat kiriting · Tab ilashlarni almashtiradi · Ctrl - nusxalash · Esc - bekor qilish",
  "e3d.hint.box": "Sudrash: chapdan o'ngga - to'liq o'rab olish, o'ngdan chapga - kesishish · Ctrl qo'shadi · Esc - chiqish",
+ "e3d.hint.box_pro": "Sudrash: chapdan o'ngga - to'liq o'rab olish, o'ngdan chapga - kesishish · Ctrl qo'shadi · Shift olib tashlaydi · Esc - chiqish",
  "e3d.hint.measure": "O'lchash uchun nuqtalarni bosing · Tab ilashlarni almashtiradi · Esc - tozalash",
  "e3d.hint.wall": "Ish tekisligida boshi va oxirini bosing · uzunlikni kiriting · Enter - zanjirni tugatish · Esc - chiqish",
  "e3d.hint.floor": "Chegara nuqtalarini bosing · birinchi nuqtani yoki Enter ni bosing - yopiladi · Esc - chiqish",

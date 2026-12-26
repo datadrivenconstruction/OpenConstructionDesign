@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "Vänster: markera och dra en ram · Mitten: panorera · Shift + mitten: rotera · Hjul: zooma · Dubbelklick mitten: visa allt",
+ "v3d.hint.nav_pro": "Vänster: markera och dra en ram · Mitten: panorera · Shift + mitten: rotera runt markeringen · Hjul / Ctrl + mitten: zooma · Dubbelklick mitten: visa allt",
  "v3d.hint.nav_game": "Vänster: markera · Höger: rotera · Höger + W A S D: förflytta · Mitten: panorera · Hjul: zooma · F: visa allt",
  "v3d.hint.nav_keys": "Ingen mittknapp? Håll blanksteg och dra för att panorera (blanksteg + Shift: rotera) eller använd knapparna till höger.",
  "v3d.nav.orbit": "Rotera",
@@ -16,7 +16,7 @@
  "v3d.nav.card_classic": "Vänster knapp roterar",
  "v3d.nav.card_back": "Tillbaka till gamla schemat",
  "settings.nav_scheme": "Musnavigering",
- "settings.nav_scheme_desc": "Vilka knappar som markerar och vilka som flyttar vyn i 3D, plan, sektion och blad. Utan mittknapp: håll blanksteg och dra.",
+ "settings.nav_scheme_desc": "Vilka knappar som markerar och vilka som flyttar vyn i 3D, plan, sektion och blad. Utan mittknapp: håll blanksteg och dra. Standard (Shift + mitten: rotera runt markeringen).",
  "settings.nav_scheme.pro": "Standard: vänster markerar, mitten panorerar",
  "settings.nav_scheme.game": "Spel: höger roterar, nära väggar dolda",
  "settings.nav_scheme.classic": "Gammal: vänster knapp roterar"

@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "Levé: výběr a rámeček · Střední: posun · Shift + střední: otáčení · Kolečko: zoom · Dvojklik středním: zobrazit vše",
+ "v3d.hint.nav_pro": "Levé: výběr a rámeček · Střední: posun · Shift + střední: otáčení kolem výběru · Kolečko / Ctrl + střední: zoom · Dvojklik středním: zobrazit vše",
  "v3d.hint.nav_game": "Levé: výběr · Pravé: otáčení · Pravé + W A S D: pohyb · Střední: posun · Kolečko: zoom · F: zobrazit vše",
  "v3d.hint.nav_keys": "Nemáte střední tlačítko? Pro posun držte mezerník a táhněte (mezerník + Shift: otáčení), nebo použijte tlačítka vpravo.",
  "v3d.nav.orbit": "Otáčení",
@@ -16,7 +16,7 @@
  "v3d.nav.card_classic": "Levé tlačítko otáčí",
  "v3d.nav.card_back": "Zpět ke starému schématu",
  "settings.nav_scheme": "Ovládání myší",
- "settings.nav_scheme_desc": "Která tlačítka vybírají a která pohybují pohledem ve 3D, půdorysu, řezu a na listu. Bez středního tlačítka držte mezerník a táhněte.",
+ "settings.nav_scheme_desc": "Která tlačítka vybírají a která pohybují pohledem ve 3D, půdorysu, řezu a na listu. Bez středního tlačítka držte mezerník a táhněte. Standardní (Shift + střední: otáčení kolem výběru).",
  "settings.nav_scheme.pro": "Standardní: levé vybírá, střední posouvá",
  "settings.nav_scheme.game": "Herní: pravé otáčí, blízké stěny skryty",
  "settings.nav_scheme.classic": "Staré: levé tlačítko otáčí"

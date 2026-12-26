@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "Lewy: zaznaczanie i ramka · Środkowy: przesuwanie · Shift + środkowy: obrót · Kółko: zoom · Dwuklik środkowym: pokaż wszystko",
+ "v3d.hint.nav_pro": "Lewy: zaznaczanie i ramka · Środkowy: przesuwanie · Shift + środkowy: obrót wokół zaznaczenia · Kółko / Ctrl + środkowy: zoom · Dwuklik środkowym: pokaż wszystko",
  "v3d.hint.nav_game": "Lewy: zaznacz · Prawy: obrót · Prawy + W A S D: ruch · Środkowy: przesuwanie · Kółko: zoom · F: pokaż wszystko",
  "v3d.hint.nav_keys": "Brak środkowego przycisku? Przytrzymaj spację i przeciągnij, aby przesunąć (spacja + Shift: obrót), lub użyj przycisków po prawej.",
  "v3d.nav.orbit": "Obrót",
@@ -16,7 +16,7 @@
  "v3d.nav.card_classic": "Lewy przycisk obraca",
  "v3d.nav.card_back": "Wróć do starego schematu",
  "settings.nav_scheme": "Nawigacja myszą",
- "settings.nav_scheme_desc": "Które przyciski zaznaczają, a które poruszają widok w 3D, rzucie, przekroju i arkuszu. Bez środkowego przycisku przytrzymaj spację i przeciągnij.",
+ "settings.nav_scheme_desc": "Które przyciski zaznaczają, a które poruszają widok w 3D, rzucie, przekroju i arkuszu. Bez środkowego przycisku przytrzymaj spację i przeciągnij. Standard (Shift + środkowy: obrót wokół zaznaczenia).",
  "settings.nav_scheme.pro": "Standard: lewy zaznacza, środkowy przesuwa",
  "settings.nav_scheme.game": "Jak w grze: prawy obraca, bliskie ściany ukryte",
  "settings.nav_scheme.classic": "Stara: lewy przycisk obraca"

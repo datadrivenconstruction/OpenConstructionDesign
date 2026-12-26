@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "Izquierdo: seleccionar y arrastrar un marco · Central: desplazar · Mayús + Central: orbitar · Rueda: zoom · Doble clic central: ajustar todo",
+ "v3d.hint.nav_pro": "Izquierdo: seleccionar y arrastrar un marco · Central: desplazar · Mayús + Central: orbitar alrededor de la selección · Rueda / Ctrl + Central: zoom · Doble clic central: ajustar todo",
  "v3d.hint.nav_game": "Izquierdo: seleccionar · Derecho: orbitar · Derecho + W A S D: moverse · Central: desplazar · Rueda: zoom · F: ajustar todo",
  "v3d.hint.nav_keys": "¿Sin botón central? Mantenga Espacio y arrastre para desplazar (Espacio + Mayús: orbitar), o use los botones de la derecha.",
  "v3d.nav.orbit": "Orbitar",
@@ -16,7 +16,7 @@
  "v3d.nav.card_classic": "El izquierdo orbita",
  "v3d.nav.card_back": "Volver al esquema anterior",
  "settings.nav_scheme": "Navegación con el ratón",
- "settings.nav_scheme_desc": "Qué botones seleccionan y cuáles mueven la vista en 3D, planta, sección y lámina. Sin botón central, mantenga Espacio y arrastre.",
+ "settings.nav_scheme_desc": "Qué botones seleccionan y cuáles mueven la vista en 3D, planta, sección y lámina. Sin botón central, mantenga Espacio y arrastre. Estándar (Mayús + Central: orbitar alrededor de la selección).",
  "settings.nav_scheme.pro": "Estándar: izquierdo selecciona, central desplaza",
  "settings.nav_scheme.game": "Juego: derecho orbita, muros cercanos ocultos",
  "settings.nav_scheme.classic": "Antiguo: el izquierdo orbita"

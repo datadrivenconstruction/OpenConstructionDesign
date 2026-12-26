@@ -108,7 +108,8 @@ pub fn show(
         .unwrap_or_default();
     let v = &mut s.view;
     // fit
-    if v.scale <= 0.0 || resp.double_clicked() {
+    let middle_fit = crate::nav_scheme::is_pro() && resp.double_clicked_by(egui::PointerButton::Middle);
+    if v.scale <= 0.0 || resp.double_clicked() || middle_fit {
         let (mut lo, mut hi) = ([-0.5f64, -0.5], [0.5f64, 0.5]);
         let mut grow = |x: f64, y: f64| {
             lo = [lo[0].min(x), lo[1].min(y)];
@@ -129,13 +130,19 @@ pub fn show(
         v.scale = (rect.width().min(rect.height()) * 0.75) / ext as f32;
         v.center = [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0];
     }
-    if resp.hovered() {
+    let pro = crate::nav_scheme::is_pro();
+    if pro {
+        let nav = crate::nav_cursor::nav_2d(&resp, ui, false, crate::nav_cursor::read_wheel_nav);
+        let at = ddc_geom::v2(v.center[0], v.center[1]);
+        let (c, k) = nav.apply(at, f64::from(v.scale), rect.center(), (1.0, 1e5));
+        (v.center, v.scale) = ([c.x, c.y], k as f32);
+    } else if resp.hovered() {
         let dy = ui.input(|i| i.smooth_scroll_delta.y);
         if dy != 0.0 {
             v.scale = (v.scale * (1.0 + dy * 0.002)).clamp(1.0, 1e5);
         }
     }
-    if resp.dragged_by(egui::PointerButton::Middle) {
+    if !pro && resp.dragged_by(egui::PointerButton::Middle) {
         let d = resp.drag_delta();
         v.center[0] -= (d.x / v.scale) as f64;
         v.center[1] += (d.y / v.scale) as f64;
@@ -175,7 +182,8 @@ pub fn show(
     let pointer = resp.interact_pointer_pos().or(resp.hover_pos());
     // hit-testing uses the press point: by the drag start the pointer has already moved
     let press = ui.input(|i| i.pointer.press_origin()).or(pointer);
-    if resp.drag_started_by(egui::PointerButton::Primary) {
+    let key_pan = pro && crate::nav_scheme::key_nav(ui);
+    if resp.drag_started_by(egui::PointerButton::Primary) && !key_pan {
         if let Some(p) = press {
             let near = pl
                 .iter()

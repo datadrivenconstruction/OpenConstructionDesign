@@ -45,6 +45,7 @@
  "e3d.snap.off": "3D-Fang aus",
  "e3d.hint.select": "Gizmo-Pfeile, Ebenen oder Ringe ziehen · Wert eingeben · Tab wechselt den Fang · Strg — kopieren · Esc bricht ab",
  "e3d.hint.box": "Ziehen: links→rechts — vollständig innerhalb, rechts→links — berührt · Strg fügt hinzu · Esc beendet",
+ "e3d.hint.box_pro": "Ziehen: links→rechts - vollständig innerhalb, rechts→links - berührt · Strg fügt hinzu · Umschalt entfernt · Esc beendet",
  "e3d.hint.measure": "Punkte zum Messen anklicken · Tab wechselt den Fang · Esc löscht",
  "e3d.hint.wall": "Anfang und Ende auf der Arbeitsebene anklicken · Länge eingeben · Enter beendet die Kette · Esc beendet",
  "e3d.hint.floor": "Randpunkte anklicken · ersten Punkt anklicken oder Enter schließt · Esc beendet",

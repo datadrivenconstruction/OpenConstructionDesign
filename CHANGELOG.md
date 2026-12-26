@@ -27,6 +27,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The assistant refuses a family value that breaks the family's own rule, no longer reads one new element of a plan as another of the same number, and names the drawings of a large project in its answer.
 - Texts of several paragraphs in a drawing become notes with the same line breaks.
 
+- The standard mouse scheme follows the usual mouse controls of BIM programs. Shift with the middle button orbits around the middle of everything selected, or of the visible model when nothing is; "orbit around the centre" switches to the point under the cursor. Ctrl with the middle button zooms, the grabbed point stays under the cursor while panning, and a double middle click shows the whole visible model in every view.
+- One wheel notch is the same zoom step in 3D, plan, section, sheet, family and print preview, on the desktop and in the browser, without smoothing; touchpads keep their fine zoom.
+- Ctrl adds to the selection and Shift removes from it in 3D, plan, section and sheet. A section has a selection frame and Tab for elements that lie over each other. The selection frame in 3D follows the filter of the status bar, and `F` shows everything selected. The game and the old scheme are unchanged.
+
 ### AI agents (MCP and `ddc`)
 
 - `ddc mcp stdio` works with no editor window: it serves the whole tool list on a copy of the project, answers the handshake before the project is loaded, saves changes by itself, never over an existing file, and does not save a mass deletion.

@@ -4,9 +4,9 @@ use super::*;
 use crate::prefs::Prefs;
 use std::collections::HashSet;
 
-const NO_KEYS: Keys = Keys { shift: false, space: false };
-const SHIFT: Keys = Keys { shift: true, space: false };
-const SPACE: Keys = Keys { shift: false, space: true };
+const NO_KEYS: Keys = Keys { shift: false, ctrl: false, space: false };
+const SHIFT: Keys = Keys { shift: true, ctrl: false, space: false };
+const SPACE: Keys = Keys { shift: false, ctrl: false, space: true };
 const LEFT: Down = Down { primary: true, middle: false, secondary: false };
 const MID: Down = Down { primary: false, middle: true, secondary: false };
 const RIGHT: Down = Down { primary: false, middle: false, secondary: true };
@@ -22,11 +22,25 @@ fn the_default_scheme_selects_with_the_left_button_and_navigates_with_the_middle
     assert_eq!(gesture(s, MID, SHIFT, false, None), Gesture::Orbit);
     assert_eq!(gesture(s, RIGHT, NO_KEYS, false, None), Gesture::None, "the right button stays the menu's");
     assert_eq!(gesture(s, LEFT, SPACE, false, None), Gesture::Pan);
-    assert_eq!(gesture(s, LEFT, Keys { shift: true, space: true }, false, None), Gesture::Orbit);
+    assert_eq!(gesture(s, LEFT, Keys { shift: true, ctrl: false, space: true }, false, None), Gesture::Orbit);
     assert_eq!(gesture(s, LEFT, NO_KEYS, false, Some(Hand::Orbit)), Gesture::Orbit);
     assert_eq!(gesture(s, LEFT, NO_KEYS, false, Some(Hand::Pan)), Gesture::Pan);
     // a tool that owns the pointer keeps it even with a hand on
     assert_eq!(gesture(s, LEFT, NO_KEYS, true, Some(Hand::Orbit)), Gesture::Tool);
+}
+
+/// Ctrl + middle zooms in the default scheme only; Shift wins.
+#[test]
+fn ctrl_with_the_middle_button_zooms_in_the_default_scheme_only() {
+    let ctrl = Keys { ctrl: true, ..NO_KEYS };
+    assert_eq!(gesture(Scheme::Pro, MID, ctrl, false, None), Gesture::Zoom);
+    assert_eq!(gesture(Scheme::Pro, MID, Keys { shift: true, ..ctrl }, false, None), Gesture::Orbit);
+    for s in [Scheme::Game, Scheme::Classic] {
+        for k in [NO_KEYS, SHIFT] {
+            assert_eq!(gesture(s, MID, Keys { ctrl: true, ..k }, false, None), gesture(s, MID, k, false, None), "{s:?}");
+        }
+    }
+    assert!((drag_zoom(-100.0) * drag_zoom(100.0) - 1.0).abs() < 1e-6 && drag_zoom(-100.0) > 1.0);
 }
 
 #[test]
@@ -45,7 +59,7 @@ fn the_classic_scheme_is_the_old_mapping() {
     for bits in 0..16u8 {
         let (p, m, shift, capture) = (bits & 1 != 0, bits & 2 != 0, bits & 4 != 0, bits & 8 != 0);
         let d = Down { primary: p, middle: m, secondary: false };
-        let g = gesture(Scheme::Classic, d, Keys { shift, space: false }, capture, None);
+        let g = gesture(Scheme::Classic, d, Keys { shift, ctrl: false, space: false }, capture, None);
         let want = old(p, m, shift, capture);
         assert_eq!(drag_of(g), want, "primary {p} middle {m} shift {shift} capture {capture}");
         assert!(want != Drag::Tool || g == Gesture::Tool);
@@ -277,7 +291,7 @@ fn the_first_start_screen_can_switch_off_the_first_card_but_not_the_note() {
 fn the_left_button_alone_never_navigates_outside_the_classic_scheme() {
     for s in [Scheme::Pro, Scheme::Game] {
         for bits in 0..4u8 {
-            let k = Keys { shift: bits & 1 != 0, space: false };
+            let k = Keys { shift: bits & 1 != 0, ctrl: false, space: false };
             for capture in [false, true] {
                 let g = gesture(s, LEFT, k, capture, None);
                 assert!(matches!(g, Gesture::None | Gesture::Tool), "{s:?} {k:?} capture {capture}: {g:?}");

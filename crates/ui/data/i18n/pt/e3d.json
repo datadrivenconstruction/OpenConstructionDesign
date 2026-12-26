@@ -45,6 +45,7 @@
  "e3d.snap.off": "Capturas 3D desligadas",
  "e3d.hint.select": "Arraste setas, planos ou anéis do gizmo · digite um valor · Tab alterna capturas · Ctrl — copiar · Esc cancela",
  "e3d.hint.box": "Arraste: esquerda→direita — janela, direita→esquerda — cruzamento · Ctrl adiciona · Esc sai",
+ "e3d.hint.box_pro": "Arraste: esquerda→direita - janela, direita→esquerda - cruzamento · Ctrl adiciona · Shift remove · Esc sai",
  "e3d.hint.measure": "Clique em pontos para medir · Tab alterna capturas · Esc limpa",
  "e3d.hint.wall": "Clique no início e no fim no plano de trabalho · digite um comprimento · Enter encerra a sequência · Esc sai",
  "e3d.hint.floor": "Clique nos pontos do contorno · clique no primeiro ponto ou Enter fecha · Esc sai",

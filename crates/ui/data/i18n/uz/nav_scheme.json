@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "Chap: tanlash va ramka · Oʻrta: surish · Shift + Oʻrta: aylantirish · Gʻildirak: masshtab · Oʻrtani ikki marta bosish: hammasini koʻrsatish",
+ "v3d.hint.nav_pro": "Chap: tanlash va ramka · Oʻrta: surish · Shift + Oʻrta: tanlangan atrofida aylantirish · Gʻildirak / Ctrl + Oʻrta: masshtab · Oʻrtani ikki marta bosish: hammasini koʻrsatish",
  "v3d.hint.nav_game": "Chap: tanlash · Oʻng: aylantirish · Oʻng + W A S D: yurish · Oʻrta: surish · Gʻildirak: masshtab · F: hammasini koʻrsatish",
  "v3d.hint.nav_keys": "Oʻrta tugma yoʻqmi? Surish uchun Probel ni bosib turib torting (Probel + Shift: aylantirish) yoki oʻngdagi tugmalardan foydalaning.",
  "v3d.nav.orbit": "Aylantirish",
@@ -16,7 +16,7 @@
  "v3d.nav.card_classic": "Chap tugma aylantiradi",
  "v3d.nav.card_back": "Eski sxemaga qaytish",
  "settings.nav_scheme": "Sichqoncha bilan boshqaruv",
- "settings.nav_scheme_desc": "3D, plan, qirqim va varaqda qaysi tugmalar tanlaydi, qaysilari koʻrinishni suradi. Oʻrta tugma boʻlmasa, Probel ni bosib turib torting.",
+ "settings.nav_scheme_desc": "3D, plan, qirqim va varaqda qaysi tugmalar tanlaydi, qaysilari koʻrinishni suradi. Oʻrta tugma boʻlmasa, Probel ni bosib turib torting. Standart (Shift + Oʻrta: tanlangan atrofida aylantirish).",
  "settings.nav_scheme.pro": "Standart: chap tanlaydi, oʻrta suradi",
  "settings.nav_scheme.game": "Oʻyin: oʻng aylantiradi, yaqin devorlar yashirin",
  "settings.nav_scheme.classic": "Eski: chap tugma aylantiradi"

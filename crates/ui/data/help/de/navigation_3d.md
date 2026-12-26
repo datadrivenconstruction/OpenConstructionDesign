@@ -7,10 +7,10 @@ In der 3D-Ansicht kreist die Kamera um einen Zielpunkt. Die Kamera beeinflusst d
 
 ## steps
 1. 3D öffnen: `Ctrl+3` ([[cmd:view.3d]]).
-2. Orbit: `Shift` halten und mit der mittleren Taste ziehen. Die linke Taste wählt aus, zieht einen Auswahlrahmen und verschiebt Bauteile.
+2. Orbit: `Shift` halten und mit der mittleren Taste ziehen. Die linke Taste wählt aus, zieht einen Auswahlrahmen und verschiebt Bauteile. Die Ansicht dreht sich um die Mitte der Auswahl; ist nichts gewählt, um die Mitte des sichtbaren Modells. Die Option [[cmd:view.orbit_center]] stellt auf den Punkt unter dem Cursor um.
 3. Verschieben: mit der mittleren Taste ziehen. Ohne mittlere Taste `Space` halten und ziehen (`Space` + `Shift` dreht).
-4. Zoomen: Rad - zoomt zum Punkt unter dem Cursor.
-5. Das Modell einpassen: `F` über der Ansicht drücken oder doppelt auf die mittlere Taste klicken; auch [[cmd:view.zoom_fit]].
+4. Zoomen: Rad - zoomt zum Punkt unter dem Cursor. `Ctrl` mit der mittleren Taste zoomt stufenlos: nach oben ist näher.
+5. Das Modell einpassen: `F` über der Ansicht drücken oder doppelt auf die mittlere Taste klicken; auch [[cmd:view.zoom_fit]]. Mit einer Auswahl zeigt `F` die ganze Auswahl; der Doppelklick zeigt immer das ganze sichtbare Modell.
 6. Auf die Auswahl zoomen: [[cmd:view.zoom_sel_3d]]; Startansicht: [[cmd:view.home_3d]]; Perspektive oder Orthogonal: [[cmd:view.projection]]; Gehen und Fliegen: [[cmd:view.walk]] (`WASD`, Maus zum Umsehen, `Esc` zum Beenden).
 7. Um ins Innere zu sehen, das Modell mit einer [[topic:section_box]] begrenzen oder einen Teil isolieren ([[topic:visibility]]).
 
@@ -19,6 +19,7 @@ In der 3D-Ansicht kreist die Kamera um einen Zielpunkt. Die Kamera beeinflusst d
 - MMT ziehen - Ansicht verschieben
 - `Shift` + MMT oder `Space` + `Shift` + ziehen - Orbit
 - Rad - zum Cursor zoomen
+- `Ctrl` + MMT ziehen - zoomen
 - `F` - einpassen
 - `Ctrl+3` - 3D-Ansicht
 

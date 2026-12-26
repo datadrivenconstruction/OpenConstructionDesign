@@ -257,6 +257,66 @@ impl Scene {
             .find(|b| !b.is_empty())
             .or(self.bounds);
     }
+    /// Box of what the view shows: no drawing aids (axes, reference planes), no category that
+    /// `shown` leaves out, no site context (`context`). With site context around, bodies at least
+    /// 1 m tall set the box, as in `exclude_from_focus`.
+    pub fn visible_box(&self, context: u32, shown: impl Fn(u8) -> bool) -> Option<Aabb> {
+        let (mut tall, mut all, mut site) = (Aabb::EMPTY, Aabb::EMPTY, false);
+        for (i, (m, bx)) in self.meshes.iter().zip(&self.boxes).enumerate() {
+            if m.element == context {
+                site = true;
+                continue;
+            }
+            if bx.is_empty() || is_datum(m.tag) || !shown(self.cat(i)) {
+                continue;
+            }
+            all.union(bx);
+            if bx.max.z - bx.min.z >= 1.0 {
+                tall.union(bx);
+            }
+        }
+        for (k, g) in self.instanced.iter().enumerate() {
+            if is_datum(g.proto.tag) || !shown(self.cat(self.meshes.len() + k)) {
+                continue;
+            }
+            let pb = g.placed_bounds();
+            all.union(&pb.all);
+            tall.union(&pb.tall);
+        }
+        let first = if site && !tall.is_empty() { tall } else { all };
+        (!first.is_empty()).then_some(first)
+    }
+    /// Bounds of every element in the ranges, in one walk over the scene.
+    pub fn bounds_of_set(&self, set: &[(u32, u32)]) -> Option<Aabb> {
+        let mut r: Vec<(u32, u32)> = set.iter().copied().filter(|x| x.0 < x.1).collect();
+        r.sort_unstable();
+        let mut merged: Vec<(u32, u32)> = Vec::with_capacity(r.len());
+        for x in r {
+            match merged.last_mut() {
+                Some(l) if x.0 <= l.1 => l.1 = l.1.max(x.1),
+                _ => merged.push(x),
+            }
+        }
+        if merged.is_empty() {
+            return None;
+        }
+        let has = |e: u32| {
+            let i = merged.partition_point(|x| x.0 <= e);
+            i > 0 && e < merged[i - 1].1
+        };
+        let mut all = Aabb::EMPTY;
+        self.meshes
+            .iter()
+            .zip(&self.boxes)
+            .filter(|(m, bx)| !bx.is_empty() && has(m.element))
+            .for_each(|(_, bx)| all.union(bx));
+        for g in &self.instanced {
+            for i in g.inst.iter().filter(|i| has(i.element)) {
+                all.union(&g.world_bounds(i));
+            }
+        }
+        (!all.is_empty()).then_some(all)
+    }
     /// Bounds of every mesh (in `meshes` order).
     pub fn boxes(&self) -> &[Aabb] {
         &self.boxes

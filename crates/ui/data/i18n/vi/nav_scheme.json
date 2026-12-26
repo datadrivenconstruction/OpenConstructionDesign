@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "Trái: chọn và quét khung · Giữa: kéo · Shift + Giữa: xoay · Con lăn: thu phóng · Nhấp đúp nút giữa: xem tất cả",
+ "v3d.hint.nav_pro": "Trái: chọn và quét khung · Giữa: kéo · Shift + Giữa: xoay quanh phần chọn · Con lăn / Ctrl + Giữa: thu phóng · Nhấp đúp nút giữa: xem tất cả",
  "v3d.hint.nav_game": "Trái: chọn · Phải: xoay · Phải + W A S D: di chuyển · Giữa: kéo · Con lăn: thu phóng · F: xem tất cả",
  "v3d.hint.nav_keys": "Không có nút giữa? Giữ phím cách và kéo để di chuyển (phím cách + Shift: xoay), hoặc dùng các nút bên phải.",
  "v3d.nav.orbit": "Xoay",
@@ -16,7 +16,7 @@
  "v3d.nav.card_classic": "Nút trái xoay",
  "v3d.nav.card_back": "Quay lại kiểu cũ",
  "settings.nav_scheme": "Điều hướng chuột",
- "settings.nav_scheme_desc": "Nút nào để chọn và nút nào di chuyển khung nhìn trong 3D, mặt bằng, mặt cắt và tờ vẽ. Không có nút giữa thì giữ phím cách và kéo.",
+ "settings.nav_scheme_desc": "Nút nào để chọn và nút nào di chuyển khung nhìn trong 3D, mặt bằng, mặt cắt và tờ vẽ. Không có nút giữa thì giữ phím cách và kéo. Chuẩn (Shift + Giữa: xoay quanh phần chọn).",
  "settings.nav_scheme.pro": "Chuẩn: trái chọn, giữa kéo",
  "settings.nav_scheme.game": "Game: nút phải xoay, ẩn tường gần",
  "settings.nav_scheme.classic": "Cũ: nút trái xoay"

@@ -7,10 +7,10 @@ In the 3D view the camera orbits around a point of interest. The camera never af
 
 ## steps
 1. Open 3D: `Ctrl+3` ([[cmd:view.3d]]).
-2. Orbit: hold `Shift` and drag with the middle button. The left button selects, drags a selection frame and moves elements.
+2. Orbit: hold `Shift` and drag with the middle button. The left button selects, drags a selection frame and moves elements. The view turns around the middle of the selection; with nothing selected, around the middle of the visible model. The orbit option [[cmd:view.orbit_center]] switches to the point under the cursor.
 3. Pan: drag with the middle button. Without a middle button hold `Space` and drag (`Space` + `Shift` orbits).
-4. Zoom: wheel - zooms toward the point under the cursor.
-5. Fit the model: press `F` over the view or double-click the middle button; also [[cmd:view.zoom_fit]].
+4. Zoom: wheel - zooms toward the point under the cursor. `Ctrl` with the middle button zooms smoothly: up is closer.
+5. Fit the model: press `F` over the view or double-click the middle button; also [[cmd:view.zoom_fit]]. With a selection `F` shows all of it; the double click always shows the whole visible model.
 6. Zoom to selection: [[cmd:view.zoom_sel_3d]]; home view: [[cmd:view.home_3d]]; perspective or orthographic: [[cmd:view.projection]]; walk and fly: [[cmd:view.walk]] (`WASD`, mouse to look, `Esc` to exit).
 7. To look inside, limit the model with a [[topic:section_box]] or isolate part of it ([[topic:visibility]]).
 
@@ -19,6 +19,7 @@ In the 3D view the camera orbits around a point of interest. The camera never af
 - MMB drag - pan
 - `Shift` + MMB or `Space` + `Shift` + drag - orbit
 - Wheel - zoom to cursor
+- `Ctrl` + MMB drag - zoom
 - `F` - zoom to fit
 - `Ctrl+3` - 3D view
 

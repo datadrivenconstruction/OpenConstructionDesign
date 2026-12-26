@@ -117,6 +117,60 @@ fn tab_stash_id() -> egui::Id {
 pub fn tab_guard(a: &crate::shell::EditorApp, ctx: &egui::Context, raw: &mut egui::RawInput) {
     let on = tab_guard_on(a, ctx);
     tab_strip(ctx, on, &mut raw.events);
+    if !on {
+        idle_tab_strip(ctx, &mut raw.events);
+    }
+}
+
+fn idle_tab_id() -> egui::Id {
+    egui::Id::new("ddc.canvas.idle_tab")
+}
+
+/// What an idle plan or section leaves for the next frame: the pointer is over it (the pass
+/// number), and the Tab taken for it (`true` = with Shift).
+#[derive(Clone, Copy, Default)]
+struct IdleTab {
+    over: Option<u64>,
+    back: Option<bool>,
+}
+
+/// Tab over an idle plan or section goes through the elements under the cursor. The ribbon is
+/// drawn first and would take the focus with it, so the key is taken before egui reads it.
+pub(crate) fn idle_tab_strip(ctx: &egui::Context, events: &mut Vec<egui::Event>) {
+    let mut st = ctx.data(|d| d.get_temp::<IdleTab>(idle_tab_id())).unwrap_or_default();
+    st.back = None;
+    let over = st.over.is_some_and(|n| n + 1 >= ctx.cumulative_pass_nr());
+    let tab = events.iter().any(|e| matches!(e, egui::Event::Key { key: egui::Key::Tab, .. }));
+    if tab && over && crate::nav_scheme::is_pro() && crate::ui_kit::canvas_owns_keys(ctx) && !ctx.wants_keyboard_input() {
+        events.retain(|e| match e {
+            egui::Event::Key { key: egui::Key::Tab, pressed, modifiers, .. } if !modifiers.command && !modifiers.alt => {
+                if *pressed {
+                    st.back = Some(modifiers.shift);
+                }
+                false
+            }
+            _ => true,
+        });
+    }
+    ctx.data_mut(|d| d.insert_temp(idle_tab_id(), st));
+}
+
+/// Tab pressed over an idle canvas: `Some(true)` with Shift. Call every frame the pointer is there.
+pub fn idle_tab(ui: &egui::Ui) -> Option<bool> {
+    let now = ui.ctx().cumulative_pass_nr();
+    let kept = ui.ctx().data_mut(|d| {
+        let st = d.get_temp_mut_or_default::<IdleTab>(idle_tab_id());
+        st.over = Some(now);
+        st.back.take()
+    });
+    kept.or_else(|| {
+        let key = |m| ui.input_mut(|i| i.consume_key(m, egui::Key::Tab));
+        if key(egui::Modifiers::SHIFT) {
+            Some(true)
+        } else {
+            key(egui::Modifiers::NONE).then_some(false)
+        }
+    })
 }
 
 pub fn tab_guard_on(a: &crate::shell::EditorApp, ctx: &egui::Context) -> bool {
@@ -588,25 +642,16 @@ impl PlanView {
 
         // navigation: middle mouse button (or Space + left drag) pans, wheel zooms toward the
         // cursor, a double middle click fits the level
-        if crate::nav_scheme::pans_2d(&resp, ui, false) {
-            let d = resp.drag_delta();
-            self.center = self.center - v2(d.x as f64 / s, -d.y as f64 / s);
+        let nav = crate::nav_cursor::nav_2d(&resp, ui, false, crate::nav_cursor::read_wheel_nav);
+        self.center = self.center - v2(nav.pan.x as f64 / s, -nav.pan.y as f64 / s);
+        if nav.zoom != 1.0 {
+            (self.center, self.scale) = zoom_about(self.center, self.scale, nav.zoom as f64, to_w(nav.at));
         }
         if resp.double_clicked_by(egui::PointerButton::Middle) {
             self.fit(ed);
         }
         let hover = resp.hover_pos();
         self.cursor = hover.map(to_w);
-        if let Some(h) = hover {
-            let nav = ui.input(crate::nav_cursor::read_wheel_nav);
-            self.center = self.center - v2(nav.pan.x as f64 / s, -nav.pan.y as f64 / s);
-            let factor = nav.zoom as f64;
-            if factor != 1.0 {
-                let (c, sc) = zoom_about(self.center, self.scale, factor, to_w(h));
-                self.center = c;
-                self.scale = sc;
-            }
-        }
         let snap_r = crate::snap_refine::radius_m(crate::snap_refine::snap_px(), self.scale);
         ed.tool.radius = snap_r;
         ed.otool.radius = snap_r;
@@ -658,10 +703,7 @@ impl PlanView {
                 && !ed.opening_mode
                 && !self.b.busy(ed);
             if keys_free {
-                let back = ui.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, egui::Key::Tab));
-                let fwd = !back
-                    && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Tab));
-                if back || fwd {
+                if let Some(back) = idle_tab(ui) {
                     let (vis, r, w) = (&self.b.vis, 8.0 / self.scale, to_w(h));
                     self.pcycle.step(h.x, h.y, back, || {
                         crate::pick_rules::items_here(ed, vis, w, r)
@@ -800,7 +842,19 @@ impl PlanView {
                         ed.selection =
                             crate::selection::combine(&ed.selection, &[s], m.command, m.shift);
                     } else {
+                        let m = ui.input(|i| i.modifiers);
+                        let picks = crate::nav_scheme::is_pro()
+                            && (m.command || m.shift)
+                            && ed.wall_mode() == Mode::Select
+                            && !ed.tool_armed()
+                            && !ed.opening_mode
+                            && ed.sketch.is_none()
+                            && !crate::interact::sessions::owns_selection(ed);
+                        let before = if picks { ed.selection.clone() } else { vec![] };
                         crate::pick_rules::click(ed, &self.b.vis, w);
+                        if picks {
+                            ed.selection = crate::selection::combine(&before, &ed.selection, m.command, m.shift);
+                        }
                     }
                     self.pcycle.reset();
                 }
@@ -2780,6 +2834,105 @@ mod tests {
         assert!(!tab_pass(&ctx, &app, true), "the armed tool keeps Tab");
         let stash = ctx.data(|d| d.get_temp::<bool>(super::tab_stash_id()));
         assert_eq!(stash, Some(true), "the tool still gets the Tab");
+    }
+
+    /// Plan, default scheme: Ctrl adds, Shift removes, a click on empty paper clears; the wheel and
+    /// the middle button leave the selection.
+    #[test]
+    fn on_the_plan_ctrl_adds_and_shift_removes_by_clicks() {
+        use crate::editor::Sel;
+        use ddc_geom::v2;
+        use egui::{Event, Modifiers as M, PointerButton as B};
+        const CTRL: M = M { ctrl: true, command: true, ..M::NONE };
+        crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.set_mode(crate::wall_tool::Mode::Select);
+        ed.commit_walls(vec![(v2(0.0, 0.0), v2(4.0, 0.0)), (v2(0.0, 3.0), v2(4.0, 3.0))]);
+        let (a, b) = (Sel::Wall(ed.walls[0].id), Sel::Wall(ed.walls[1].id));
+        ed.selection.clear();
+        let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Comfortable);
+        let tok = crate::ui_kit::from_theme(&th);
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut view = super::PlanView::default();
+        let area = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 640.0));
+        let mut frame = |view: &mut super::PlanView, ed: &mut crate::editor::Editor, modifiers: M, events: Vec<Event>| {
+            let raw = egui::RawInput { screen_rect: Some(area), modifiers, events, ..Default::default() };
+            let _ = ctx.run(raw, |ctx| {
+                let _ = th.apply(ctx);
+                egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| view.show(ui, ed, &tok));
+            });
+        };
+        for _ in 0..3 {
+            frame(&mut view, &mut ed, M::NONE, vec![]);
+        }
+        let mut click = |ed: &mut crate::editor::Editor, modifiers: M, x: f64, y: f64| {
+            let c = area.center();
+            let pos = Pos2::new(c.x + ((x - view.center.x) * view.scale) as f32, c.y - ((y - view.center.y) * view.scale) as f32);
+            let btn = |pressed| Event::PointerButton { pos, button: B::Primary, pressed, modifiers };
+            frame(&mut view, ed, modifiers, vec![Event::PointerMoved(pos)]);
+            frame(&mut view, ed, modifiers, vec![btn(true)]);
+            frame(&mut view, ed, modifiers, vec![btn(false)]);
+            for _ in 0..30 {
+                frame(&mut view, ed, M::NONE, vec![]);
+            }
+            ed.selection.clone()
+        };
+        assert_eq!(click(&mut ed, M::NONE, 1.3, 0.0), vec![a]);
+        assert_eq!(click(&mut ed, CTRL, 1.3, 3.0), vec![a, b]);
+        assert_eq!(click(&mut ed, CTRL, 1.3, 3.0), vec![a, b], "Ctrl keeps a selected wall");
+        assert_eq!(click(&mut ed, CTRL, 1.3, 1.5), vec![a, b], "Ctrl on empty paper");
+        assert_eq!(click(&mut ed, M::SHIFT, 1.3, 0.0), vec![b]);
+        assert_eq!(click(&mut ed, M::SHIFT, 1.3, 0.0), vec![b], "Shift adds nothing");
+        assert!(click(&mut ed, M::NONE, 1.3, 1.5).is_empty());
+    }
+
+    /// Tab over an idle plan or section goes to the view, not to the ribbon drawn before it; away
+    /// from them, and in the other schemes, it stays egui's.
+    #[test]
+    fn tab_over_an_idle_canvas_reaches_the_view_and_not_the_ribbon() {
+        use crate::nav_scheme::{set, Scheme};
+        let app = crate::layout_contract::app_in(ddc_ui::Lang::En);
+        let pass = |ctx: &egui::Context, over: bool, tab: Option<egui::Modifiers>| {
+            let mut raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(400.0, 300.0))),
+                ..Default::default()
+            };
+            raw.events.extend(tab.map(|modifiers| egui::Event::Key {
+                key: egui::Key::Tab,
+                physical_key: Some(egui::Key::Tab),
+                pressed: true,
+                repeat: false,
+                modifiers,
+            }));
+            super::tab_guard(&app, ctx, &mut raw);
+            let mut got = None;
+            let _ = ctx.run(raw, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let _ = ui.button("ribbon");
+                    if over {
+                        got = super::idle_tab(ui);
+                    }
+                });
+            });
+            (got, ctx.memory(|m| m.focused().is_some()))
+        };
+        set(Scheme::Pro);
+        assert!(!app.view3d && !app.ed.tool_armed(), "an idle plan");
+        for (m, back) in [(egui::Modifiers::NONE, false), (egui::Modifiers::SHIFT, true)] {
+            let ctx = egui::Context::default();
+            pass(&ctx, true, None);
+            for _ in 0..2 {
+                assert_eq!(pass(&ctx, true, Some(m)), (Some(back), false));
+            }
+            assert_eq!(pass(&ctx, true, None), (None, false), "one press counted twice");
+        }
+        for (s, over) in [(Scheme::Pro, false), (Scheme::Game, true)] {
+            set(s);
+            let ctx = egui::Context::default();
+            pass(&ctx, over, None);
+            assert!(pass(&ctx, over, Some(egui::Modifiers::NONE)).1, "{s:?} {over}: the ribbon lost its Tab");
+        }
+        set(Scheme::Pro);
     }
 
     #[test]

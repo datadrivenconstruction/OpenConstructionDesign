@@ -297,8 +297,9 @@ pub struct Nav {
     /// A model job or the 3D build runs: `Some(percent)`, `Some(None)` when no amount is known.
     pub loading: Option<Option<u8>>,
     pub walk: Option<Walk>,
-    /// Orbit drags turn around the model centre, not the point under the cursor.
-    pub center_orbit: bool,
+    /// Orbit drags turn around the model centre, not the point under the cursor. `None`: as the
+    /// mouse scheme has it (`orbits_centre`).
+    pub center_orbit: Option<bool>,
     /// The camera turns around the model centre by itself (presentations).
     pub auto_orbit: bool,
     /// Centre of the visible model, set by the viewport each frame.
@@ -308,6 +309,12 @@ pub struct Nav {
     pub home: Option<(Pose, bool)>,
     /// Pivot of the current orbit (selection or the point under the cursor at press time).
     pub pivot: Option<Vec3>,
+    /// Point of the model held by the current pan or zoom drag.
+    pub held: Option<Vec3>,
+    /// Hit point under the cursor before the current drag.
+    pub press_hit: Option<Vec3>,
+    /// The view cube is being dragged: the pivot stays.
+    pub cube_turns: bool,
     /// Level 3D view: (level, cut height above it).
     pub level_view: Option<(i64, f64)>,
     pub labels: Labels,
@@ -379,7 +386,10 @@ impl Default for Nav {
             empty_act: None,
             loading: None,
             walk: None,
-            center_orbit: false,
+            center_orbit: None,
+            held: None,
+            press_hit: None,
+            cube_turns: false,
             auto_orbit: false,
             centre: None,
             anim: None,
@@ -511,9 +521,12 @@ impl Nav {
         self.aspect = aspect;
         self.pointer_down = ui.input(|i| i.pointer.any_down());
         if !resp.dragged() {
-            self.pivot = None;
+            self.held = None;
+            if !self.cube_turns {
+                self.pivot = None;
+            }
         }
-        let scroll = resp.hovered() && ui.input(|i| i.smooth_scroll_delta.y != 0.0);
+        let scroll = resp.hovered() && ui.input(crate::nav_cursor::wheel_moved);
         if resp.dragged() || scroll {
             self.anim = None;
         }
@@ -532,6 +545,16 @@ impl Nav {
                 ui.ctx().request_repaint();
             }
         }
+    }
+
+    /// Orbit drags turn around the model centre when nothing is selected: the default scheme does
+    /// unless switched off, the others only when switched on.
+    pub fn orbits_centre(&self) -> bool {
+        self.center_orbit.unwrap_or_else(crate::nav_scheme::is_pro)
+    }
+
+    pub fn toggle_orbit_centre(&mut self) {
+        self.center_orbit = Some(!self.orbits_centre());
     }
 
     /// Turns the camera by `dyaw` radians around the vertical axis through the model centre.
@@ -976,7 +999,7 @@ fn h_walk(a: &mut EditorApp) {
     a.view3d = true;
 }
 fn h_orbit_center(a: &mut EditorApp) {
-    a.view.nav.center_orbit = !a.view.nav.center_orbit;
+    a.view.nav.toggle_orbit_centre();
     a.view3d = true;
 }
 fn h_orbit_auto(a: &mut EditorApp) {

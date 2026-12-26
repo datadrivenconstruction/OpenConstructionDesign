@@ -45,6 +45,7 @@
  "e3d.snap.off": "Accrochages 3D désactivés",
  "e3d.hint.select": "Glisser les flèches, plans ou anneaux du manipulateur · saisir une valeur · Tab fait défiler les accrochages · Ctrl - copier · Échap pour annuler",
  "e3d.hint.box": "Glisser : gauche→droite - fenêtre, droite→gauche - croisement · Ctrl ajoute · Échap pour quitter",
+ "e3d.hint.box_pro": "Glisser : gauche→droite - fenêtre, droite→gauche - croisement · Ctrl ajoute · Shift retire · Échap pour quitter",
  "e3d.hint.measure": "Cliquez sur des points pour mesurer · Tab fait défiler les accrochages · Échap pour effacer",
  "e3d.hint.wall": "Cliquez sur le début et la fin sur le plan de travail · saisir une longueur · Entrée termine la chaîne · Échap pour quitter",
  "e3d.hint.floor": "Cliquez sur les points de contour · cliquez sur le premier point ou Entrée pour fermer · Échap pour quitter",

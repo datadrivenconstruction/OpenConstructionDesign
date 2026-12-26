@@ -10,6 +10,9 @@ use egui::{Event, Key, Modifiers, PointerButton, Pos2};
 use ddc_render::glam::Vec3;
 use ddc_render::{Aabb, Scene};
 
+#[path = "mouse_tests.rs"]
+mod mouse;
+
 struct Rig {
     ctx: egui::Context,
     view: Viewport,
@@ -367,11 +370,11 @@ fn a_click_passes_the_drag_its_press_began() {
     r.click_at(at);
     assert_eq!(r.ed.selection, vec![crate::editor::Sel::Wall(id)], "a second click lost the wall");
     idle(&mut r);
-    r.mods = Modifiers::CTRL;
-    r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::CTRL)]);
-    r.frame(vec![Rig::btn(at, PointerButton::Primary, false, Modifiers::CTRL)]);
+    r.mods = Modifiers::SHIFT;
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::SHIFT)]);
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, false, Modifiers::SHIFT)]);
     r.frame(vec![]);
-    assert!(r.ed.selection.is_empty(), "Ctrl+click did not deselect");
+    assert!(r.ed.selection.is_empty(), "Shift+click did not deselect");
     r.mods = Modifiers::NONE;
     idle(&mut r);
     // a hand that slips past the frame threshold but not past a click
@@ -392,7 +395,7 @@ fn a_click_passes_the_drag_its_press_began() {
     assert_eq!((r.ed.pushes, r.ed.walls.len()), (pushes, 1));
 }
 
-/// Two walls selected: Ctrl+click takes out only the clicked one, a plain click picks one, and
+/// Two walls selected: Shift+click takes out only the clicked one, a plain click picks one, and
 /// a slip on a selected element is a click that moves nothing.
 #[test]
 fn a_click_on_a_selected_element_keeps_or_toggles_only_it() {
@@ -409,6 +412,12 @@ fn a_click_on_a_selected_element_keeps_or_toggles_only_it() {
     r.mods = Modifiers::CTRL;
     r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::CTRL)]);
     r.frame(vec![Rig::btn(at, PointerButton::Primary, false, Modifiers::CTRL)]);
+    r.frame(vec![]);
+    assert_eq!(r.ed.selection, vec![Sel::Wall(a), Sel::Wall(b)], "Ctrl+click on a selected wall lost it");
+    idle(&mut r);
+    r.mods = Modifiers::SHIFT;
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::SHIFT)]);
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, false, Modifiers::SHIFT)]);
     r.frame(vec![]);
     assert_eq!(r.ed.selection, vec![Sel::Wall(b)]);
     r.mods = Modifiers::NONE;

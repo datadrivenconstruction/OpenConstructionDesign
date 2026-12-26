@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "Venstre: velg og dra en ramme · Midtre: panorer · Shift + midtre: roter · Hjul: zoom · Dobbeltklikk midtre: vis alt",
+ "v3d.hint.nav_pro": "Venstre: velg og dra en ramme · Midtre: panorer · Shift + midtre: roter rundt utvalget · Hjul / Ctrl + midtre: zoom · Dobbeltklikk midtre: vis alt",
  "v3d.hint.nav_game": "Venstre: velg · Høyre: roter · Høyre + W A S D: flytt · Midtre: panorer · Hjul: zoom · F: vis alt",
  "v3d.hint.nav_keys": "Ingen midtknapp? Hold mellomromstasten og dra for å panorere (mellomrom + Shift: roter), eller bruk knappene til høyre.",
  "v3d.nav.orbit": "Roter",
@@ -16,7 +16,7 @@
  "v3d.nav.card_classic": "Venstre knapp roterer",
  "v3d.nav.card_back": "Tilbake til gammelt oppsett",
  "settings.nav_scheme": "Musenavigering",
- "settings.nav_scheme_desc": "Hvilke knapper som velger og hvilke som flytter visningen i 3D, plan, snitt og ark. Uten midtknapp: hold mellomromstasten og dra.",
+ "settings.nav_scheme_desc": "Hvilke knapper som velger og hvilke som flytter visningen i 3D, plan, snitt og ark. Uten midtknapp: hold mellomromstasten og dra. Standard (Shift + midtre: roter rundt utvalget).",
  "settings.nav_scheme.pro": "Standard: venstre velger, midtre panorerer",
  "settings.nav_scheme.game": "Spill: høyre roterer, nære vegger skjult",
  "settings.nav_scheme.classic": "Gammel: venstre knapp roterer"

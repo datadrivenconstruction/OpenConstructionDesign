@@ -45,6 +45,7 @@
  "e3d.snap.off": "3D-fångst av",
  "e3d.hint.select": "Dra gizmo-pilar, plan eller ringar · skriv ett värde · Tab växlar fångst · Ctrl - kopiera · Esc avbryter",
  "e3d.hint.box": "Dra: vänster→höger - fönster, höger→vänster - korsning · Ctrl lägger till · Esc avslutar",
+ "e3d.hint.box_pro": "Dra: vänster→höger - fönster, höger→vänster - korsning · Ctrl lägger till · Shift tar bort · Esc avslutar",
  "e3d.hint.measure": "Klicka punkter för att mäta · Tab växlar fångst · Esc rensar",
  "e3d.hint.wall": "Klicka start och slut på arbetsplanet · skriv en längd · Enter avslutar kedjan · Esc avslutar",
  "e3d.hint.floor": "Klicka gränspunkter · klicka första punkten eller Enter stänger · Esc avslutar",

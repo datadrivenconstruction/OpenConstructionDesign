@@ -45,6 +45,7 @@
  "e3d.snap.off": "3D 스냅 꺼짐",
  "e3d.hint.select": "기즈모 화살표, 평면 또는 링 드래그 · 값 입력 · Tab으로 스냅 순환 · Ctrl 복사 · Esc 취소",
  "e3d.hint.box": "드래그: 왼쪽→오른쪽 — 윈도 선택, 오른쪽→왼쪽 — 걸침 선택 · Ctrl 추가 · Esc 종료",
+ "e3d.hint.box_pro": "드래그: 왼쪽→오른쪽 - 윈도 선택, 오른쪽→왼쪽 - 걸침 선택 · Ctrl 추가 · Shift 제외 · Esc 종료",
  "e3d.hint.measure": "점을 클릭해 측정 · Tab으로 스냅 순환 · Esc 지우기",
  "e3d.hint.wall": "작업 평면에서 시작점과 끝점 클릭 · 길이 입력 · Enter로 체인 종료 · Esc 종료",
  "e3d.hint.floor": "경계 점 클릭 · 첫 점 클릭 또는 Enter로 닫기 · Esc 종료",

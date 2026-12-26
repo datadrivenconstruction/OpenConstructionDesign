@@ -14,7 +14,8 @@
 //! - sheet `sheet_view.rs`: middle pans, left pans only with the hand tool.
 //!
 //! The schemes: `Pro` (default): left only selects, frames and drags; middle pans; shift+middle
-//! orbits; wheel zooms to the cursor; double middle fits. `Game`: the same, and the right
+//! orbits; ctrl+middle zooms; wheel zooms to the cursor; double middle fits; the numbers are in
+//! [`pro`]. `Game`: the same, and the right
 //! button orbits, W A S D move the view while it is held, a weak perspective, and the walls
 //! between the camera and the storey being looked at are hidden on screen only. `Classic`: the
 //! old mapping, for people who want it back. Without a middle button: hold Space and drag to
@@ -23,6 +24,16 @@
 
 use ddc_render::glam::Vec3;
 use ddc_render::OrbitCamera;
+
+/// The numbers of the default scheme, for 3D, plan, section, drawing and sheet alike.
+pub mod pro {
+    /// Turn of the view per pixel of an orbit drag, radians.
+    pub const ORBIT_RAD_PER_PX: f32 = 0.008;
+    /// Magnification of one wheel notch.
+    pub const WHEEL_STEP: f32 = 1.1;
+    /// Ctrl + middle drag: natural logarithm of the magnification per pixel up.
+    pub const DRAG_ZOOM_PER_PX: f32 = 0.005;
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Scheme {
@@ -163,6 +174,11 @@ pub fn current() -> Scheme {
     }
 }
 
+/// The default scheme is in use.
+pub fn is_pro() -> bool {
+    current() == Scheme::Pro
+}
+
 /// Applied from the preferences (`Prefs::apply`) and by the first-start card.
 pub fn set(s: Scheme) {
     store::set_scheme(s as u8);
@@ -235,13 +251,14 @@ pub struct Down {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Keys {
     pub shift: bool,
+    pub ctrl: bool,
     /// Space is held: the key for a drag without a middle button.
     pub space: bool,
 }
 
 impl Keys {
     pub fn read(ui: &egui::Ui) -> Self {
-        ui.input(|i| Keys { shift: i.modifiers.shift, space: i.key_down(egui::Key::Space) })
+        ui.input(|i| Keys { shift: i.modifiers.shift, ctrl: i.modifiers.command, space: i.key_down(egui::Key::Space) })
     }
 }
 
@@ -250,6 +267,8 @@ pub enum Gesture {
     None,
     Orbit,
     Pan,
+    /// The drag zooms at the pressed point: up is in.
+    Zoom,
     /// The left button belongs to a tool or to a selection frame, not to the camera.
     Tool,
 }
@@ -269,7 +288,11 @@ pub fn gesture(s: Scheme, d: Down, k: Keys, capture: bool, hand: Option<Hand>) -
         };
     }
     if d.middle {
-        return if k.shift { Gesture::Orbit } else { Gesture::Pan };
+        return match (k.shift, k.ctrl && s == Scheme::Pro) {
+            (true, _) => Gesture::Orbit,
+            (_, true) => Gesture::Zoom,
+            _ => Gesture::Pan,
+        };
     }
     if d.secondary && s == Scheme::Game {
         return if k.shift { Gesture::Pan } else { Gesture::Orbit };
@@ -298,6 +321,7 @@ pub fn drag_of(g: Gesture) -> crate::nav_cursor::Drag {
     match g {
         Gesture::Orbit => Drag::Orbit,
         Gesture::Pan => Drag::Pan,
+        Gesture::Zoom => Drag::Zoom,
         Gesture::Tool => Drag::Tool,
         Gesture::None => Drag::None,
     }
@@ -315,7 +339,7 @@ pub fn left_selects(hand: Option<Hand>, space: bool) -> bool {
 pub fn pans_2d(resp: &egui::Response, ui: &egui::Ui, old_left: bool) -> bool {
     pans_2d_of(
         current(),
-        resp.dragged_by(egui::PointerButton::Middle),
+        resp.dragged_by(egui::PointerButton::Middle) && zoom_drag(resp, ui).is_none(),
         resp.dragged_by(egui::PointerButton::Primary),
         Keys::read(ui).space,
         old_left,
@@ -324,6 +348,33 @@ pub fn pans_2d(resp: &egui::Response, ui: &egui::Ui, old_left: bool) -> bool {
 
 pub fn pans_2d_of(s: Scheme, middle: bool, primary: bool, space: bool, old_left: bool) -> bool {
     middle || (primary && space) || (s == Scheme::Classic && old_left)
+}
+
+/// Pointer travel of this frame of a camera drag. The travel before the press counted as a drag is
+/// in the first frame, so the pressed point stays under the pointer.
+pub fn nav_delta(resp: &egui::Response, ui: &egui::Ui) -> egui::Vec2 {
+    if is_pro() && resp.drag_started() {
+        let from = ui.input(|i| i.pointer.press_origin());
+        if let (Some(p), Some(o)) = (resp.interact_pointer_pos(), from) {
+            return p - o;
+        }
+    }
+    resp.drag_delta()
+}
+
+/// Magnification of a zoom drag of `dy` pixels (down is positive).
+pub fn drag_zoom(dy: f32) -> f32 {
+    (-dy * pro::DRAG_ZOOM_PER_PX).exp()
+}
+
+/// Ctrl + middle drag in a 2D view: the magnification of this frame and the pressed point.
+pub fn zoom_drag(resp: &egui::Response, ui: &egui::Ui) -> Option<(f32, egui::Pos2)> {
+    let d = Down { middle: resp.dragged_by(egui::PointerButton::Middle), ..Default::default() };
+    if gesture(current(), d, Keys::read(ui), false, None) != Gesture::Zoom {
+        return None;
+    }
+    let at = ui.input(|i| i.pointer.press_origin())?;
+    Some((drag_zoom(nav_delta(resp, ui).y), at))
 }
 
 /// Space pressed and let go with no mouse button down in between: a tap (the palette), not the

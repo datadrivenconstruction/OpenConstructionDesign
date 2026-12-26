@@ -45,6 +45,7 @@
  "e3d.snap.off": "3D snaps off",
  "e3d.hint.select": "Drag gizmo arrows, planes or rings · type a value · Tab cycles snaps · Ctrl — copy · Esc cancels",
  "e3d.hint.box": "Drag: left→right — window, right→left — crossing · Ctrl adds · Esc exits",
+ "e3d.hint.box_pro": "Drag: left→right - window, right→left - crossing · Ctrl adds · Shift removes · Esc exits",
  "e3d.hint.measure": "Click points to measure · Tab cycles snaps · Esc clears",
  "e3d.hint.wall": "Click start and end on the work plane · type a length · Enter ends the chain · Esc exits",
  "e3d.hint.floor": "Click boundary points · click the first point or Enter closes · Esc exits",

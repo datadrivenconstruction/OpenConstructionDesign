@@ -45,6 +45,7 @@
  "e3d.snap.off": "Aggancio 3D disattivato",
  "e3d.hint.select": "Trascina le frecce, i piani o gli anelli del gizmo · digita un valore · Tab cambia aggancio · Ctrl - copia · Esc annulla",
  "e3d.hint.box": "Trascina: sinistra→destra - finestra, destra→sinistra - intersecante · Ctrl aggiunge · Esc esce",
+ "e3d.hint.box_pro": "Trascina: sinistra→destra - finestra, destra→sinistra - intersecante · Ctrl aggiunge · Shift rimuove · Esc esce",
  "e3d.hint.measure": "Clic sui punti da misurare · Tab cambia aggancio · Esc cancella",
  "e3d.hint.wall": "Clic su inizio e fine sul piano di lavoro · digita una lunghezza · Invio termina la catena · Esc esce",
  "e3d.hint.floor": "Clic sui punti di contorno · clic sul primo punto o Invio chiude · Esc esce",

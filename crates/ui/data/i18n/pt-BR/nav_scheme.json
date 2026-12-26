@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "Esquerdo: selecionar e arrastar janela · Meio: deslocar · Shift + meio: orbitar · Roda: zoom · Clique duplo do meio: ajustar tudo",
+ "v3d.hint.nav_pro": "Esquerdo: selecionar e arrastar janela · Meio: deslocar · Shift + meio: orbitar em torno da seleção · Roda / Ctrl + meio: zoom · Clique duplo do meio: ajustar tudo",
  "v3d.hint.nav_game": "Esquerdo: selecionar · Direito: orbitar · Direito + W A S D: mover · Meio: deslocar · Roda: zoom · F: ajustar tudo",
  "v3d.hint.nav_keys": "Sem botão do meio? Segure Espaço e arraste para deslocar (Espaço + Shift: orbitar) ou use os botões à direita.",
  "v3d.nav.orbit": "Orbitar",
@@ -16,7 +16,7 @@
  "v3d.nav.card_classic": "Botão esquerdo orbita",
  "v3d.nav.card_back": "Voltar ao esquema antigo",
  "settings.nav_scheme": "Navegação com o mouse",
- "settings.nav_scheme_desc": "Quais botões selecionam e quais movem a vista em 3D, planta, corte e folha. Sem botão do meio, segure Espaço e arraste.",
+ "settings.nav_scheme_desc": "Quais botões selecionam e quais movem a vista em 3D, planta, corte e folha. Sem botão do meio, segure Espaço e arraste. Padrão (Shift + meio: orbitar em torno da seleção).",
  "settings.nav_scheme.pro": "Padrão: esquerdo seleciona, meio move",
  "settings.nav_scheme.game": "Jogo: direito orbita, paredes próximas ocultas",
  "settings.nav_scheme.classic": "Antiga: botão esquerdo orbita"

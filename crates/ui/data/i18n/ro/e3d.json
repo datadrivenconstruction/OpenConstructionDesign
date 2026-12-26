@@ -45,6 +45,7 @@
  "e3d.snap.off": "Accesări 3D dezactivate",
  "e3d.hint.select": "Trageți săgețile, planurile sau inelele gizmo · scrieți o valoare · Tab trece prin accesări · Ctrl — copiere · Esc anulează",
  "e3d.hint.box": "Trageți: stânga→dreapta — fereastră, dreapta→stânga — intersectare · Ctrl adaugă · Esc iese",
+ "e3d.hint.box_pro": "Trageți: stânga→dreapta - fereastră, dreapta→stânga - intersectare · Ctrl adaugă · Shift elimină · Esc iese",
  "e3d.hint.measure": "Faceți clic pe puncte pentru a măsura · Tab trece prin accesări · Esc șterge",
  "e3d.hint.wall": "Faceți clic pe început și sfârșit pe planul de lucru · scrieți o lungime · Enter încheie lanțul · Esc iese",
  "e3d.hint.floor": "Faceți clic pe punctele conturului · clic pe primul punct sau Enter închide · Esc iese",

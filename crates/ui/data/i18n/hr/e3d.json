@@ -45,6 +45,7 @@
  "e3d.snap.off": "3D hvatanja isključena",
  "e3d.hint.select": "Povucite strelice, ravnine ili prstenove gizma · upišite vrijednost · Tab mijenja hvatanja · Ctrl — kopiraj · Esc odustaje",
  "e3d.hint.box": "Povlačenje: lijevo→desno — obuhvat, desno→lijevo — presjek · Ctrl dodaje · Esc izlazi",
+ "e3d.hint.box_pro": "Povlačenje: lijevo→desno - obuhvat, desno→lijevo - presjek · Ctrl dodaje · Shift uklanja · Esc izlazi",
  "e3d.hint.measure": "Kliknite točke za mjerenje · Tab mijenja hvatanja · Esc briše",
  "e3d.hint.wall": "Kliknite početak i kraj na radnoj ravnini · upišite duljinu · Enter završava lanac · Esc izlazi",
  "e3d.hint.floor": "Kliknite točke rubova · kliknite prvu točku ili Enter zatvara · Esc izlazi",

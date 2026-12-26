@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "Vasen: valinta ja kehys · Keski: panorointi · Shift + keski: kierto · Rulla: zoomaus · Keskipainikkeen kaksoisnapsautus: näytä kaikki",
+ "v3d.hint.nav_pro": "Vasen: valinta ja kehys · Keski: panorointi · Shift + keski: kierto valinnan ympäri · Rulla / Ctrl + keski: zoomaus · Keskipainikkeen kaksoisnapsautus: näytä kaikki",
  "v3d.hint.nav_game": "Vasen: valinta · Oikea: kierto · Oikea + W A S D: liike · Keski: panorointi · Rulla: zoomaus · F: näytä kaikki",
  "v3d.hint.nav_keys": "Ei keskipainiketta? Panoroi pitämällä välilyönti painettuna ja vetämällä (välilyönti + Shift: kierto) tai käytä oikealla olevia painikkeita.",
  "v3d.nav.orbit": "Kierto",
@@ -16,7 +16,7 @@
  "v3d.nav.card_classic": "Vasen painike kiertää",
  "v3d.nav.card_back": "Takaisin vanhaan ohjaukseen",
  "settings.nav_scheme": "Hiiriohjaus",
- "settings.nav_scheme_desc": "Mitkä painikkeet valitsevat ja mitkä liikuttavat näkymää 3D:ssä, pohjassa, leikkauksessa ja arkilla. Ilman keskipainiketta pidä välilyönti painettuna ja vedä.",
+ "settings.nav_scheme_desc": "Mitkä painikkeet valitsevat ja mitkä liikuttavat näkymää 3D:ssä, pohjassa, leikkauksessa ja arkilla. Ilman keskipainiketta pidä välilyönti painettuna ja vedä. Vakio (Shift + keski: kierto valinnan ympäri).",
  "settings.nav_scheme.pro": "Vakio: vasen valitsee, keski panoroi",
  "settings.nav_scheme.game": "Peli: oikea kiertää, lähiseinät piilossa",
  "settings.nav_scheme.classic": "Vanha: vasen painike kiertää"

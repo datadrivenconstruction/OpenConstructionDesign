@@ -45,6 +45,7 @@
  "e3d.snap.off": "Snap 3D nonaktif",
  "e3d.hint.select": "Seret panah, bidang, atau cincin gizmo · ketik nilai · Tab mengganti snap · Ctrl - salin · Esc batal",
  "e3d.hint.box": "Seret: kiri→kanan - jendela, kanan→kiri - memotong · Ctrl menambah · Esc keluar",
+ "e3d.hint.box_pro": "Seret: kiri→kanan - jendela, kanan→kiri - memotong · Ctrl menambah · Shift mengurangi · Esc keluar",
  "e3d.hint.measure": "Klik titik untuk mengukur · Tab mengganti snap · Esc menghapus",
  "e3d.hint.wall": "Klik awal dan akhir di bidang kerja · ketik panjang · Enter mengakhiri rantai · Esc keluar",
  "e3d.hint.floor": "Klik titik batas · klik titik pertama atau Enter untuk menutup · Esc keluar",

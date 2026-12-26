@@ -45,6 +45,7 @@
  "e3d.snap.off": "三维捕捉已关闭",
  "e3d.hint.select": "拖动夹具箭头、平面或圆环 · 输入数值 · Tab 切换捕捉 · Ctrl 复制 · Esc 取消",
  "e3d.hint.box": "拖动：从左到右--窗选，从右到左--交叉选择 · Ctrl 加选 · Esc 退出",
+ "e3d.hint.box_pro": "拖动：从左到右--窗选，从右到左--交叉选择 · Ctrl 加选 · Shift 减选 · Esc 退出",
  "e3d.hint.measure": "单击点进行测量 · Tab 切换捕捉 · Esc 清除",
  "e3d.hint.wall": "在工作平面上单击起点和终点 · 输入长度 · Enter 结束链 · Esc 退出",
  "e3d.hint.floor": "单击边界点 · 单击第一个点或按 Enter 闭合 · Esc 退出",

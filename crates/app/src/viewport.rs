@@ -263,6 +263,42 @@ impl Viewport {
         }
     }
 
+    /// Box of the model as this view shows it, before the cut.
+    fn shown_box(&self, scene: &Scene) -> Option<Aabb> {
+        let cov = self.nav.coverage_table();
+        scene.visible_box(crate::scene_ids::SITE, |c| cov[usize::from(c)] > 0.0).or(scene.focus)
+    }
+
+    /// Box of everything selected.
+    fn sel_box(&self, scene: &Scene) -> Option<Aabb> {
+        scene.bounds_of_set(&self.sel_set).or_else(|| self.e3.sel_aabb())
+    }
+
+    /// What an orbit of the default scheme turns around: the centre of the whole selection, else
+    /// of the visible model. `None`: the point under the cursor, when the person asked for it.
+    pub fn orbit_pivot(&self, scene: &Scene) -> Option<Vec3> {
+        let mid = |b: Aabb| (b.min + b.max) * 0.5;
+        if let Some(b) = self.sel_box(scene) {
+            return Some(mid(b));
+        }
+        if !self.nav.orbits_centre() {
+            return None;
+        }
+        crate::view3d::Nav::extents(self.shown_box(scene).or(scene.bounds), self.clip()).map(mid)
+    }
+
+    /// The point of the model under a ray that a click would hit.
+    fn seen_at(&self, scene: &Scene, ray: &ddc_render::Ray) -> Option<Vec3> {
+        let (cov, cut) = (self.nav.coverage_table(), self.clip());
+        let aids = self.nav.drawn_style() != ddc_render::VisualStyle::Realistic;
+        let accept = |h: &ddc_render::Hit| {
+            (aids || !scene.meshes.get(h.mesh).is_some_and(|m| ddc_render::scene::is_datum(m.tag)))
+                && crate::view3d::pickable(&cov, scene, None, h)
+                && cut.keeps(h.point)
+        };
+        crate::spatial::pick_where(self.index.as_deref(), scene, ray, &accept).map(|h| h.point)
+    }
+
     /// Draws the scene; on click returns `Some(element or None for empty space)`.
     pub fn show(&mut self, ui: &mut egui::Ui, scene: &Scene) -> Option<Option<u32>> {
         if self.boxed.begin_frame() {
@@ -299,8 +335,12 @@ impl Viewport {
                 self.auto_fit = Some((b, cam_key(&self.camera)));
             }
         } else if fit && self.nav.walk.is_none() {
-            let sel = self.highlight.and_then(|r| scene.bounds_of(r));
-            let b = crate::view3d::Nav::frame_target(sel, scene.focus, scene.bounds, self.clip());
+            // F frames the selection; the double middle click shows the whole model
+            let pro = crate::nav_scheme::is_pro();
+            let key = !(pro && resp.double_clicked_by(PointerButton::Middle));
+            let sel = if key { self.sel_box(scene) } else { None };
+            let shown = if key { scene.focus } else { self.shown_box(scene) };
+            let b = crate::view3d::Nav::frame_target(sel, shown, scene.bounds, self.clip());
             self.nav.fit_animated_in(&mut self.camera, b, aspect, rect);
         }
         self.frame = Some((rect, aspect));
@@ -322,11 +362,37 @@ impl Viewport {
             secondary: resp.dragged_by(PointerButton::Secondary),
         };
         let gesture = crate::nav_scheme::gesture(scheme, down, keys, self.capture, self.nav.hand);
+        let pro = scheme == crate::nav_scheme::Scheme::Pro;
         match gesture {
             crate::nav_scheme::Gesture::Tool => *self.grab.get_or_insert(Vec2::ZERO) += d,
-            crate::nav_scheme::Gesture::Pan => self.camera.pan(d.x, d.y, rect.height()),
+            crate::nav_scheme::Gesture::Pan | crate::nav_scheme::Gesture::Zoom if pro => {
+                let d = crate::nav_scheme::nav_delta(&resp, ui);
+                let from = ui.input(|i| i.pointer.press_origin());
+                let held = self.nav.held.or_else(|| {
+                    let (x, y) = ndc(from?);
+                    let ray = self.camera.ray(x, y, aspect);
+                    Some(self.seen_at(scene, &ray).unwrap_or_else(|| self.camera.focus_point(&ray)))
+                });
+                self.nav.held = held;
+                if gesture == crate::nav_scheme::Gesture::Pan {
+                    let depth = held.map_or(self.camera.distance, |p| self.camera.depth_of(p));
+                    self.camera.pan_at(depth, d.x, d.y, rect.height());
+                } else if let Some(p) = held {
+                    self.camera.zoom_about(p, 1.0 / crate::nav_scheme::drag_zoom(d.y));
+                }
+            }
+            crate::nav_scheme::Gesture::Pan | crate::nav_scheme::Gesture::Zoom => self.camera.pan(d.x, d.y, rect.height()),
+            crate::nav_scheme::Gesture::Orbit if pro => {
+                if self.nav.pivot.is_none() && self.nav.walk.is_none() {
+                    self.nav.pivot = self.orbit_pivot(scene);
+                }
+                let d = crate::nav_scheme::nav_delta(&resp, ui);
+                let k = crate::nav_scheme::pro::ORBIT_RAD_PER_PX / ddc_render::ORBIT_RAD_PER_PX;
+                let hit = self.nav.press_hit;
+                self.nav.orbit_drag(&mut self.camera, d * k, hit, None);
+            }
             crate::nav_scheme::Gesture::Orbit => {
-                let sel = if self.nav.center_orbit {
+                let sel = if self.nav.center_orbit.unwrap_or(false) {
                     scene.focus.or(scene.bounds)
                 } else {
                     self.highlight.and_then(|r| scene.bounds_of(r))
@@ -396,6 +462,9 @@ impl Viewport {
             })
         });
         self.nav.hover_hit = hover_hit;
+        if !resp.dragged() {
+            self.nav.press_hit = hover_hit;
+        }
         if let Some(pos) = resp.hover_pos() {
             let nav = ui.input(crate::nav_cursor::read_wheel_nav);
             if nav.pan != egui::Vec2::ZERO {
@@ -410,8 +479,11 @@ impl Viewport {
                 self.camera.zoom_about(p, 1.0 / nav.zoom);
             }
         }
+        // first: a click on a handle must not also pick the element behind it
+        let sbox = crate::view3d::boxdrag::gizmo(self, ui, rect, aspect, scene)
+            | crate::view3d::free_plane::gizmo(self, ui, rect, aspect);
         let mut clicked = None;
-        if resp.clicked() && (!self.capture || self.click_through) && self.reveal.is_none() {
+        if resp.clicked() && !sbox && (!self.capture || self.click_through) && self.reveal.is_none() {
             if let Some(pos) = resp.interact_pointer_pos() {
                 let (x, y) = ndc(pos);
                 let ray = self.camera.ray(x, y, aspect);
@@ -424,11 +496,6 @@ impl Viewport {
                 self.highlight_one(el.map(|e| (e, e + 1)));
                 clicked = Some(el);
             }
-        }
-        let sbox = crate::view3d::boxdrag::gizmo(self, ui, rect, aspect, scene)
-            | crate::view3d::free_plane::gizmo(self, ui, rect, aspect);
-        if sbox {
-            clicked = None;
         }
         let dt_ms = ui.input(|i| i.unstable_dt) * 1000.0;
         self.track_frame_time(dt_ms, resp.dragged());

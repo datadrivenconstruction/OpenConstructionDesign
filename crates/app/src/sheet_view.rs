@@ -1137,30 +1137,13 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
     }
     let (_, mut cen, mut k) = st.cam.unwrap_or_else(fit);
     // wheel zooms to the cursor, middle button pans
-    if let Some(h) = resp.hover_pos() {
-        let scroll = ui.input(|i| i.smooth_scroll_delta.y);
-        if scroll != 0.0 {
-            let before = [
-                cen[0] + ((h.x - rect.center().x) / k) as f64,
-                cen[1] - ((h.y - rect.center().y) / k) as f64,
-            ];
-            let k2 = (k * (scroll * 0.0025).exp()).clamp(0.2, 60.0);
-            let f = 1.0 - (k / k2) as f64;
-            cen = [
-                cen[0] + (before[0] - cen[0]) * f,
-                cen[1] + (before[1] - cen[1]) * f,
-            ];
-            k = k2;
-        }
-    }
-    if resp.double_clicked_by(egui::PointerButton::Middle) {
-        (_, cen, k) = fit();
-    }
     // the left drag on empty paper pans in the classic scheme only, as in the other 2D views
     let old_left = st.pan && resp.dragged_by(egui::PointerButton::Primary);
-    if crate::nav_scheme::pans_2d(&resp, ui, old_left) {
-        let dd = resp.drag_delta();
-        cen = [cen[0] - (dd.x / k) as f64, cen[1] + (dd.y / k) as f64];
+    let nav = crate::nav_cursor::nav_2d(&resp, ui, old_left, crate::nav_cursor::scroll_zoom(0.0025));
+    let (c2, k2) = nav.apply(ddc_geom::v2(cen[0], cen[1]), f64::from(k), rect.center(), (0.2, 60.0));
+    (cen, k) = ([c2.x, c2.y], k2 as f32);
+    if resp.double_clicked_by(egui::PointerButton::Middle) {
+        (_, cen, k) = fit();
     }
     st.cam = Some((id, cen, k));
     let c0 = rect.center();
@@ -1493,6 +1476,10 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
     if resp.clicked() && act.is_none() {
         if let Some(p) = resp.interact_pointer_pos() {
             match hit(p) {
+                Some(kind) if (mods.shift || mods.command) && crate::nav_scheme::is_pro() => {
+                    st.sel = crate::selection::combine(&st.sel, &[kind], mods.command, mods.shift);
+                }
+                None if (mods.shift || mods.command) && crate::nav_scheme::is_pro() => {}
                 Some(kind) if mods.shift || mods.command => {
                     if let Some(i) = st.sel.iter().position(|x| *x == kind) {
                         st.sel.remove(i);
@@ -4281,5 +4268,69 @@ mod tests {
         }
         frame(vec![]);
         assert_eq!(cen(), fitted, "a double middle click did not fit the sheet");
+    }
+
+    /// Default scheme on a sheet: Ctrl adds a view, Shift removes it, with real clicks. The other
+    /// schemes toggle with either key.
+    #[test]
+    fn on_a_sheet_ctrl_adds_and_shift_removes() {
+        use crate::nav_scheme::Scheme;
+        use egui::{Event, Modifiers as M, PointerButton as B, Pos2};
+        const CTRL: M = M { ctrl: true, command: true, ..M::NONE };
+        let mut ed = Editor::new_in_memory().unwrap();
+        let level = ed.model.add_level("L1", 0.0).unwrap();
+        let sheet = ed.model.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
+        // two views side by side, each nearly half of the A3 sheet
+        let [a, b] = [105.0, 315.0].map(|x| {
+            let v = ViewportDef {
+                sheet,
+                view: ViewRef::Plan { level, cut: DEFAULT_CUT },
+                scale: 100.0,
+                center: (x, 148.0),
+                crop: Some([0.0, 0.0, 20.0, 26.0]),
+                title: "v".into(),
+            };
+            PlacedKind::Viewport(ed.model.add_viewport(&v).unwrap())
+        });
+        let t = crate::ui_kit::light();
+        for s in [Scheme::Pro, Scheme::Game] {
+            crate::nav_scheme::set(s);
+            with(|st| *st = Sheets::default());
+            with(|st| open_sheet(st, sheet));
+            let ctx = ddc_ui::theme::headless_ctx();
+            let mut frame = |modifiers: M, events: Vec<Event>| {
+                let screen_rect = Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1200.0, 800.0)));
+                let raw = egui::RawInput { screen_rect, modifiers, events, ..Default::default() };
+                let _ = ctx.run(raw, |c| {
+                    egui::CentralPanel::default().frame(egui::Frame::NONE).show(c, |ui| show(ui, &mut ed, &t, false));
+                });
+            };
+            for _ in 0..4 {
+                frame(M::NONE, vec![]);
+            }
+            let mut click = |modifiers: M, x: f32| {
+                let pos = Pos2::new(x, 400.0);
+                let btn = |pressed| Event::PointerButton { pos, button: B::Primary, pressed, modifiers };
+                frame(modifiers, vec![Event::PointerMoved(pos)]);
+                frame(modifiers, vec![btn(true)]);
+                frame(modifiers, vec![btn(false)]);
+                for _ in 0..30 {
+                    frame(M::NONE, vec![]);
+                }
+                with(|st| st.sel.clone())
+            };
+            let (left, right) = (400.0, 800.0);
+            assert_eq!(click(M::NONE, left), vec![a], "{s:?}");
+            assert_eq!(click(CTRL, right), vec![a, b], "{s:?}: Ctrl adds");
+            if s == Scheme::Pro {
+                assert_eq!(click(CTRL, right), vec![a, b], "Ctrl keeps a selected view");
+                assert_eq!(click(M::SHIFT, left), vec![b], "Shift removes");
+                assert_eq!(click(M::SHIFT, left), vec![b], "Shift adds nothing");
+            } else {
+                assert_eq!(click(CTRL, right), vec![a], "{s:?}: Ctrl toggles");
+                assert_eq!(click(M::SHIFT, right), vec![a, b], "{s:?}: Shift toggles");
+            }
+        }
+        crate::nav_scheme::set(Scheme::Pro);
     }
 }

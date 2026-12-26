@@ -7,7 +7,7 @@
 The plan is the main drawing view. It shows the active level; panning and zooming never change the model and do not enter the history.
 
 ## steps
-1. Zoom: scroll the wheel - the view zooms about the cursor, not the centre.
+1. Zoom: scroll the wheel - the view zooms about the cursor, not the centre. `Ctrl` + dragging with the middle button zooms smoothly; a double click of it shows everything.
 2. Pan: hold the middle mouse button and drag.
 3. Fit the whole model with [[cmd:view.zoom_fit]] (`Ctrl+0` or `ZF`).
 4. A new plan for a level: [[cmd:view.plan]] (`PL`); jump back to the plan from 3D or a section with `Ctrl+1` ([[cmd:view.plan_here]]).
@@ -15,6 +15,7 @@ The plan is the main drawing view. It shows the active level; panning and zoomin
 
 ## keys
 - Wheel - zoom to cursor, middle button - pan
+- `Ctrl` + middle button - zoom
 - `Ctrl+0` - zoom to fit
 - `Ctrl+1` - plan here
 - `Ctrl+PageUp` / `Ctrl+PageDown` - level up / down

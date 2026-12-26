@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "Vasak: valik ja raam · Keskmine: nihutamine · Shift + keskmine: pööramine · Ratas: suum · Keskmise topeltklõps: näita kõike",
+ "v3d.hint.nav_pro": "Vasak: valik ja raam · Keskmine: nihutamine · Shift + keskmine: pööramine ümber valiku · Ratas / Ctrl + keskmine: suum · Keskmise topeltklõps: näita kõike",
  "v3d.hint.nav_game": "Vasak: valik · Parem: pööramine · Parem + W A S D: liikumine · Keskmine: nihutamine · Ratas: suum · F: näita kõike",
  "v3d.hint.nav_keys": "Keskmist nuppu pole? Nihutamiseks hoidke tühikut ja lohistage (tühik + Shift: pööramine) või kasutage paremal olevaid nuppe.",
  "v3d.nav.orbit": "Pööra",
@@ -16,7 +16,7 @@
  "v3d.nav.card_classic": "Vasak nupp pöörab",
  "v3d.nav.card_back": "Tagasi vana skeemi juurde",
  "settings.nav_scheme": "Hiirega navigeerimine",
- "settings.nav_scheme_desc": "Millised nupud valivad ja millised liigutavad vaadet 3D-s, plaanil, lõikel ja lehel. Keskmise nupu puudumisel hoidke tühikut ja lohistage.",
+ "settings.nav_scheme_desc": "Millised nupud valivad ja millised liigutavad vaadet 3D-s, plaanil, lõikel ja lehel. Keskmise nupu puudumisel hoidke tühikut ja lohistage. Tavaline (Shift + keskmine: pööramine ümber valiku).",
  "settings.nav_scheme.pro": "Tavaline: vasak valib, keskmine nihutab",
  "settings.nav_scheme.game": "Mänguline: parem pöörab, lähiseinad peidetud",
  "settings.nav_scheme.classic": "Vana: vasak nupp pöörab"

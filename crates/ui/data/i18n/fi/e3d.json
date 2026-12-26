@@ -45,6 +45,7 @@
  "e3d.snap.off": "3D-tartunnat pois",
  "e3d.hint.select": "Vedä gizmon nuolia, tasoja tai renkaita · kirjoita arvo · Tab kiertää tartuntoja · Ctrl kopioi · Esc peruuttaa",
  "e3d.hint.box": "Vedä: vasemmalta oikealle ikkuna, oikealta vasemmalle ristiin · Ctrl lisää · Esc poistuu",
+ "e3d.hint.box_pro": "Vedä: vasemmalta oikealle ikkuna, oikealta vasemmalle ristiin · Ctrl lisää · Shift poistaa · Esc poistuu",
  "e3d.hint.measure": "Napsauta pisteitä mitataksesi · Tab kiertää tartuntoja · Esc tyhjentää",
  "e3d.hint.wall": "Napsauta alku ja loppu työtasolla · kirjoita pituus · Enter päättää ketjun · Esc poistuu",
  "e3d.hint.floor": "Napsauta reunapisteitä · napsauta ensimmäistä pistettä tai paina Enter sulkeaksesi · Esc poistuu",

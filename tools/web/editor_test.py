@@ -364,6 +364,54 @@ class T:
         assert p.counts() == before
         big.unlink()
 
+    def web_6_middle_button_and_wheel_belong_to_the_editor(self):
+        p = self.demo(self.context(WIDE))
+        p.act(lambda: p.key("Control+3"))
+        # a page longer and wider than its window: what the editor leaves to the browser would scroll it
+        p.ev("""() => {
+            const s = document.createElement('style');
+            s.textContent = 'html, body { overflow: auto !important } #far { position: absolute; left: 0; top: 0; width: 4000px; height: 4000px; pointer-events: none }';
+            document.head.append(s);
+            const far = document.createElement('div');
+            far.id = 'far';
+            document.body.append(far);
+            window.presses = [];
+            window.addEventListener('mousedown', e => window.presses.push([e.button, e.defaultPrevented]));
+        }""", 0)
+        scrolled = lambda: p.ev("[scrollX, scrollY, document.body.scrollLeft, document.body.scrollTop]")
+        m, (x, y) = p.g.mouse, (800, 500)
+        shot = lambda: p.g.screenshot()
+        m.move(x, y)
+        p.settle()
+        before = shot()
+        def drag(keys=()):
+            for k in keys:
+                p.g.keyboard.down(k)
+            m.down(button="middle")
+            m.move(x + 60, y + 30, steps=5)
+            m.up(button="middle")
+            for k in keys:
+                p.g.keyboard.up(k)
+            m.move(x, y)
+        for keys in ((), ("Shift",), ("Control",)):
+            p.act(lambda: drag(keys))
+            after = shot()
+            assert after != before, f"the middle drag with {keys} moved nothing"
+            assert scrolled() == [0, 0, 0, 0], f"the middle drag with {keys} scrolled the page: {scrolled()}"
+            before = after
+        pressed = p.ev("window.presses")
+        assert pressed and all(q == [1, True] for q in pressed), f"a middle press was left to the browser: {pressed}"
+        for keys in ((), ("Shift",), ("Control",)):
+            for k in keys:
+                p.g.keyboard.down(k)
+            m.wheel(0, 100)
+            p.g.wait_for_timeout(600)
+            for k in keys:
+                p.g.keyboard.up(k)
+            assert scrolled() == [0, 0, 0, 0], f"the wheel with {keys} scrolled the page: {scrolled()}"
+        assert shot() != before, "the wheel zoomed nothing"
+        self.shot(p, "mouse_3d")
+
     # ---- run
     def run(self):
         names = sorted(n for n in dir(self) if re.match(r"web_\d", n))

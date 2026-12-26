@@ -45,6 +45,7 @@
  "e3d.snap.off": "Ajustes 3D desactivados",
  "e3d.hint.select": "Arrastre las flechas, planos o anillos del gizmo · escriba un valor · Tab cambia el ajuste · Ctrl: copiar · Esc cancela",
  "e3d.hint.box": "Arrastrar: izquierda→derecha: ventana; derecha→izquierda: cruce · Ctrl añade · Esc sale",
+ "e3d.hint.box_pro": "Arrastrar: izquierda→derecha: ventana; derecha→izquierda: cruce · Ctrl añade · Mayús quita · Esc sale",
  "e3d.hint.measure": "Haga clic en puntos para medir · Tab cambia el ajuste · Esc borra",
  "e3d.hint.wall": "Haga clic en inicio y fin sobre el plano de trabajo · escriba una longitud · Intro termina la cadena · Esc sale",
  "e3d.hint.floor": "Haga clic en los puntos del contorno · clic en el primer punto o Intro cierra · Esc sale",

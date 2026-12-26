@@ -45,6 +45,7 @@
  "e3d.snap.off": "Uchycení 3D vypnuto",
  "e3d.hint.select": "Táhněte šipky, roviny nebo kroužky gizma · zadejte hodnotu · Tab přepíná uchycení · Ctrl - kopírovat · Esc zruší",
  "e3d.hint.box": "Tažení: zleva doprava - okno, zprava doleva - křížení · Ctrl přidá · Esc ukončí",
+ "e3d.hint.box_pro": "Tažení: zleva doprava - okno, zprava doleva - křížení · Ctrl přidá · Shift odebere · Esc ukončí",
  "e3d.hint.measure": "Klikejte body pro měření · Tab přepíná uchycení · Esc smaže",
  "e3d.hint.wall": "Klikněte na začátek a konec na pracovní rovině · zadejte délku · Enter ukončí řetěz · Esc ukončí",
  "e3d.hint.floor": "Klikejte body hranice · klik na první bod nebo Enter uzavře · Esc ukončí",

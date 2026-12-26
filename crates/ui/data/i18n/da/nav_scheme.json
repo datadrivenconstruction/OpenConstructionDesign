@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "Venstre: vælg og træk ramme · Midterste: panorer · Shift + midterste: roter · Hjul: zoom · Dobbeltklik midterste: vis alt",
+ "v3d.hint.nav_pro": "Venstre: vælg og træk ramme · Midterste: panorer · Shift + midterste: roter om det valgte · Hjul / Ctrl + midterste: zoom · Dobbeltklik midterste: vis alt",
  "v3d.hint.nav_game": "Venstre: vælg · Højre: roter · Højre + W A S D: bevæg · Midterste: panorer · Hjul: zoom · F: vis alt",
  "v3d.hint.nav_keys": "Ingen midterknap? Hold mellemrum nede og træk for at panorere (mellemrum + Shift: roter), eller brug knapperne til højre.",
  "v3d.nav.orbit": "Roter",
@@ -16,7 +16,7 @@
  "v3d.nav.card_classic": "Venstre knap roterer",
  "v3d.nav.card_back": "Tilbage til den gamle opsætning",
  "settings.nav_scheme": "Musenavigation",
- "settings.nav_scheme_desc": "Hvilke knapper der vælger, og hvilke der flytter visningen i 3D, plan, snit og ark. Uden midterknap: hold mellemrum nede og træk.",
+ "settings.nav_scheme_desc": "Hvilke knapper der vælger, og hvilke der flytter visningen i 3D, plan, snit og ark. Uden midterknap: hold mellemrum nede og træk. Standard (Shift + midterste: roter om det valgte).",
  "settings.nav_scheme.pro": "Standard: venstre vælger, midterste panorerer",
  "settings.nav_scheme.game": "Spil: højre roterer, nære vægge skjult",
  "settings.nav_scheme.classic": "Gammel: venstre knap roterer"

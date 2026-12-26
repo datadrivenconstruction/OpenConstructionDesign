@@ -5,6 +5,9 @@
 use crate::scene::Aabb;
 use glam::{Mat4, Vec3};
 
+/// Turn of the camera per pixel of an orbit drag, radians.
+pub const ORBIT_RAD_PER_PX: f32 = 0.008;
+
 #[derive(Clone, Copy, Debug)]
 pub struct Ray {
     pub origin: Vec3,
@@ -126,15 +129,25 @@ impl OrbitCamera {
         self.view_proj(aspect).project_point3(p)
     }
     pub fn orbit(&mut self, dx_px: f32, dy_px: f32) {
-        self.yaw -= dx_px * 0.008;
+        self.yaw -= dx_px * ORBIT_RAD_PER_PX;
         // a view straight down (pitch 90°) is not reset to the rotation limit
         let lim = crate::nav::PITCH_MAX.max(self.pitch.abs().min(std::f32::consts::FRAC_PI_2));
-        self.pitch = (self.pitch + dy_px * 0.008).clamp(-lim, lim);
+        self.pitch = (self.pitch + dy_px * ORBIT_RAD_PER_PX).clamp(-lim, lim);
     }
     /// Pan: the point at the target depth follows the cursor.
     pub fn pan(&mut self, dx_px: f32, dy_px: f32, viewport_h_px: f32) {
-        let scale = 2.0 * self.distance * (self.fov_y * 0.5).tan() / viewport_h_px.max(1.0);
+        self.pan_at(self.distance, dx_px, dy_px, viewport_h_px);
+    }
+    /// Pan: a point `depth` metres in front of the eye follows the cursor. A parallel view moves
+    /// all depths alike.
+    pub fn pan_at(&mut self, depth: f32, dx_px: f32, dy_px: f32, viewport_h_px: f32) {
+        let depth = if self.ortho { self.distance } else { depth };
+        let scale = 2.0 * depth * (self.fov_y * 0.5).tan() / viewport_h_px.max(1.0);
         self.target += (-self.right_axis() * dx_px + self.up() * dy_px) * scale;
+    }
+    /// Distance of `p` from the eye along the looking direction.
+    pub fn depth_of(&self, p: Vec3) -> f32 {
+        (self.eye() - p).dot(self.back())
     }
     /// Camera homothety centred at `p`: the point `p` stays under the cursor.
     pub fn zoom_about(&mut self, p: Vec3, factor: f32) {

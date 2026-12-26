@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "Links: wählen und Rahmen ziehen · Mitte: schwenken · Umschalt + Mitte: drehen · Rad: zoomen · Doppelklick Mitte: alles einpassen",
+ "v3d.hint.nav_pro": "Links: wählen und Rahmen ziehen · Mitte: schwenken · Umschalt + Mitte: um die Auswahl drehen · Rad / Strg + Mitte: zoomen · Doppelklick Mitte: alles einpassen",
  "v3d.hint.nav_game": "Links: wählen · Rechts: drehen · Rechts + W A S D: bewegen · Mitte: schwenken · Rad: zoomen · F: alles einpassen",
  "v3d.hint.nav_keys": "Keine mittlere Taste? Leertaste halten und ziehen zum Schwenken (Leertaste + Umschalt: drehen), oder die Schaltflächen rechts nutzen.",
  "v3d.nav.orbit": "Drehen",
@@ -16,7 +16,7 @@
  "v3d.nav.card_classic": "Linke Taste dreht",
  "v3d.nav.card_back": "Zurück zum alten Schema",
  "settings.nav_scheme": "Maus-Navigation",
- "settings.nav_scheme_desc": "Welche Tasten wählen und welche die Ansicht in 3D, Grundriss, Schnitt und Plan bewegen. Ohne mittlere Taste Leertaste halten und ziehen.",
+ "settings.nav_scheme_desc": "Welche Tasten wählen und welche die Ansicht in 3D, Grundriss, Schnitt und Plan bewegen. Ohne mittlere Taste Leertaste halten und ziehen. Standard (Umschalt + Mitte: um die Auswahl drehen).",
  "settings.nav_scheme.pro": "Standard: links wählt, Mitte schwenkt",
  "settings.nav_scheme.game": "Spiel: rechts dreht, vordere Wände ausgeblendet",
  "settings.nav_scheme.classic": "Alt: linke Taste dreht"

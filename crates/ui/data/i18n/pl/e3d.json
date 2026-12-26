@@ -45,6 +45,7 @@
  "e3d.snap.off": "Przyciąganie 3D wyłączone",
  "e3d.hint.select": "Przeciągnij strzałki, płaszczyzny lub pierścienie uchwytu · wpisz wartość · Tab przełącza przyciąganie · Ctrl — kopiuj · Esc anuluje",
  "e3d.hint.box": "Przeciągnij: lewo→prawo — okno, prawo→lewo — przecięcie · Ctrl dodaje · Esc wychodzi",
+ "e3d.hint.box_pro": "Przeciągnij: lewo→prawo - okno, prawo→lewo - przecięcie · Ctrl dodaje · Shift usuwa · Esc wychodzi",
  "e3d.hint.measure": "Klikaj punkty, aby mierzyć · Tab przełącza przyciąganie · Esc czyści",
  "e3d.hint.wall": "Kliknij początek i koniec na płaszczyźnie roboczej · wpisz długość · Enter kończy łańcuch · Esc wychodzi",
  "e3d.hint.floor": "Klikaj punkty granicy · kliknij pierwszy punkt lub Enter zamyka · Esc wychodzi",

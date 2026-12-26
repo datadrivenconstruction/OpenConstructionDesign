@@ -45,6 +45,7 @@
  "e3d.snap.off": "Naka-off ang 3D snap",
  "e3d.hint.select": "I-drag ang gizmo arrow, plane o singsing · mag-type ng halaga · Tab para ikutan ang snap · Ctrl - kopya · Esc para kanselahin",
  "e3d.hint.box": "I-drag: kaliwa→kanan - bintana, kanan→kaliwa - tumatawid · Ctrl para magdagdag · Esc para lumabas",
+ "e3d.hint.box_pro": "I-drag: kaliwa→kanan - bintana, kanan→kaliwa - tumatawid · Ctrl para magdagdag · Shift para magbawas · Esc para lumabas",
  "e3d.hint.measure": "I-click ang mga punto para sukatin · Tab para ikutan ang snap · Esc para burahin",
  "e3d.hint.wall": "I-click ang simula at dulo sa work plane · mag-type ng haba · Enter para tapusin ang kadena · Esc para lumabas",
  "e3d.hint.floor": "I-click ang mga punto ng hangganan · i-click ang unang punto o Enter para isara · Esc para lumabas",

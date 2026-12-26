@@ -51,7 +51,7 @@ mod texture_gpu;
 pub mod viewfile;
 pub mod vpack;
 
-pub use camera::{OrbitCamera, Ray};
+pub use camera::{OrbitCamera, Ray, ORBIT_RAD_PER_PX};
 pub use chunks::{Inst, Instanced};
 pub use clip::{Clip, HalfSpace};
 pub use glam;

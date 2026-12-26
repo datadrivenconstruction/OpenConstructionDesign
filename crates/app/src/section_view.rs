@@ -42,6 +42,10 @@ pub struct SectionView {
     skip: Option<RegenKey>,
     /// Grip or move drag of the selected elements.
     edit: crate::section_edit::SectionEdit,
+    /// Selection frame: the press and the pointer on screen.
+    frame: Option<(Pos2, Pos2)>,
+    /// Tab cycle over what lies under the cursor.
+    tab: crate::plan_cycle::PlanCycle,
     /// The section's crop region: frame, drag and the clip of what is drawn.
     crop: crate::plan_crop::CropUi,
     /// Tags and dimensions of a plan view, edited by hand.
@@ -198,6 +202,61 @@ fn inside(p: V2, rings: &[(f64, f64)], holes: &[Vec<(f64, f64)>]) -> bool {
         }
     }
     c
+}
+
+/// The elements of a section in the frame `a`-`b`: a window takes those wholly inside, a crossing
+/// frame those it touches.
+fn framed(d: &Drawing, a: V2, b: V2, mode: crate::selection::BoxMode) -> Vec<Sel> {
+    use crate::selection::BoxMode;
+    let (lo, hi) = (v2(a.x.min(b.x), a.y.min(b.y)), v2(a.x.max(b.x), a.y.max(b.y)));
+    let within = |p: (f64, f64)| p.0 >= lo.x && p.0 <= hi.x && p.1 >= lo.y && p.1 <= hi.y;
+    // the part of the segment inside the frame, by clipping against the four sides
+    let crosses = |p: (f64, f64), q: (f64, f64)| {
+        let (dx, dy) = (q.0 - p.0, q.1 - p.1);
+        let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
+        for (k, e) in [(-dx, p.0 - lo.x), (dx, hi.x - p.0), (-dy, p.1 - lo.y), (dy, hi.y - p.1)] {
+            if k == 0.0 {
+                if e < 0.0 {
+                    return false;
+                }
+            } else if k < 0.0 {
+                t0 = t0.max(e / k);
+            } else {
+                t1 = t1.min(e / k);
+            }
+        }
+        t0 <= t1
+    };
+    // per element, in drawing order: all its points inside, any part touched
+    let mut seen: Vec<(Sel, bool, bool)> = vec![];
+    let mut at: std::collections::HashMap<Sel, usize> = Default::default();
+    let mut note = |s: Sel, whole: bool, touched: bool| {
+        let i = *at.entry(s).or_insert_with(|| {
+            seen.push((s, true, false));
+            seen.len() - 1
+        });
+        seen[i].1 &= whole;
+        seen[i].2 |= touched;
+    };
+    for p in &d.prims {
+        match p {
+            ViewPrim::SectionCut { table, element, rings, holes, .. } => {
+                let Some(s) = sel_of(table, *element) else { continue };
+                let n = rings.len();
+                let touched = (0..n).any(|i| crosses(rings[i], rings[(i + 1) % n])) || inside(lo, rings, holes);
+                note(s, rings.iter().all(|&q| within(q)), touched);
+            }
+            ViewPrim::Edge { table, element, a, b, .. } => {
+                let Some(s) = sel_of(table, *element) else { continue };
+                note(s, within(*a) && within(*b), crosses(*a, *b));
+            }
+            _ => {}
+        }
+    }
+    seen.into_iter()
+        .filter(|x| if mode == BoxMode::Window { x.1 } else { x.2 })
+        .map(|x| x.0)
+        .collect()
 }
 
 fn seg_dist(p: Pos2, a: Pos2, b: Pos2) -> f32 {
@@ -404,9 +463,9 @@ impl SectionView {
             && !self.ann.active()
             && !self.marks.active();
         // a section with nothing to fit has no scale yet: nothing to pan or zoom by
-        if crate::nav_scheme::pans_2d(&resp, ui, old_left) && s > 0.0 {
-            let d = resp.drag_delta();
-            self.center = self.center - v2(d.x as f64 / s, -d.y as f64 / s);
+        if s > 0.0 {
+            let nav = crate::nav_cursor::nav_2d(&resp, ui, old_left, crate::nav_cursor::scroll_zoom(0.0025));
+            (self.center, self.scale) = nav.apply(self.center, s, rect.center(), (4.0, 3000.0));
         }
         if resp.double_clicked_by(egui::PointerButton::Middle) {
             self.fitted = None;
@@ -414,24 +473,13 @@ impl SectionView {
         }
         let hover = resp.hover_pos();
         let c0 = rect.center();
-        if let Some(h) = hover {
-            let scroll = ui.input(|i| i.smooth_scroll_delta.y);
-            if scroll != 0.0 && s > 0.0 {
-                let before = v2(
-                    self.center.x + (h.x - c0.x) as f64 / s,
-                    self.center.y - (h.y - c0.y) as f64 / s,
-                );
-                self.scale = (s * (scroll as f64 * 0.0025).exp()).clamp(4.0, 3000.0);
-                let k = 1.0 - s / self.scale;
-                self.center = self.center + (before - self.center) * k;
-            }
-        }
         if ui.input(|i| i.key_pressed(egui::Key::Escape))
             && crate::ui_kit::canvas_owns_keys(ui.ctx())
             && !ui.ctx().wants_keyboard_input()
         {
             if self.edit.dragging() {
                 self.edit.cancel();
+            } else if self.frame.take().is_some() {
             } else if self.level_tool {
                 self.level_tool = false;
             } else if let Some(m) = ms.as_mut().filter(|_| self.plan_level.is_none()) {
@@ -611,7 +659,49 @@ impl SectionView {
                         .map(|x| (x.1, x.2))
                 })
         };
-        let hot = hover.and_then(pick);
+        // everything under the pointer, the click target first (Tab goes through it)
+        let under = |p: Pos2| -> Vec<Sel> {
+            let w = to_w(p);
+            let mut near: Vec<(f32, &'static str, i64)> = vec![];
+            let mut v: Vec<(&'static str, i64)> = vec![];
+            for q in d.prims.iter().rev() {
+                match q {
+                    ViewPrim::SectionCut { table, element, rings, holes, .. } if inside(w, rings, holes) => v.push((*table, *element)),
+                    ViewPrim::Edge { table, element, a, b, .. } => near.push((seg_dist(p, to_s(*a), to_s(*b)), *table, *element)),
+                    _ => {}
+                }
+            }
+            near.retain(|x| x.0 <= 5.0);
+            near.sort_by(|x, y| x.0.total_cmp(&y.0));
+            v.extend(near.into_iter().map(|x| (x.1, x.2)));
+            let mut out: Vec<Sel> = vec![];
+            for s in v.into_iter().filter_map(|(t, e)| sel_of(t, e)) {
+                if !out.contains(&s) {
+                    out.push(s);
+                }
+            }
+            out
+        };
+        let pro = crate::nav_scheme::is_pro();
+        if let Some(h) = hover.filter(|_| pro) {
+            self.tab.moved(h.x, h.y);
+            let idle = plan_level.is_none() && !level_tool && !ed.opening_mode && ms.is_none();
+            if idle && crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input() {
+                if let Some(back) = crate::plan_view::idle_tab(ui) {
+                    self.tab.step(h.x, h.y, back, || under(h));
+                }
+            }
+        } else {
+            self.tab.reset();
+        }
+        let chosen = self.tab.chosen();
+        let hot = match chosen {
+            Some(c) => d.prims.iter().find_map(|q| match q {
+                ViewPrim::SectionCut { table, element, .. } | ViewPrim::Edge { table, element, .. } if sel_of(table, *element) == Some(c) => Some((*table, *element)),
+                _ => None,
+            }),
+            None => hover.and_then(pick),
+        };
         let anno_view = plan_level.map_or(ddc_model::AnnoView::Section(id), ddc_model::AnnoView::Plan);
         let anno_used = crate::annot_text::view_input(ui, &resp, ed, anno_view, &to_w);
         // a hosted family places on the wall under the section pointer
@@ -701,13 +791,14 @@ impl SectionView {
                 None => false,
             };
         let editing = free && !ann_took && !(crate::nav_scheme::key_nav(ui) && ui.input(|i| i.pointer.primary_down()));
+        let mut took = false;
         match &frame {
             Some(f) if editing => {
                 if resp.drag_started_by(egui::PointerButton::Primary) {
                     if let Some(p) = ui.input(|i| i.pointer.press_origin()) {
                         let r = (crate::overlay::GRIP_HIT_PX as f64) / s;
                         let body = pick(p).and_then(|(tb, el)| sel_of(tb, el));
-                        self.edit.press(ed, f, to_w(p), r, body);
+                        took = self.edit.press(ed, f, to_w(p), r, body);
                     }
                 }
                 if let Some(p) = resp.interact_pointer_pos() {
@@ -721,13 +812,33 @@ impl SectionView {
             }
             _ => self.edit.cancel(),
         }
+        if !editing {
+            self.frame = None;
+        } else if pro && !took && resp.drag_started_by(egui::PointerButton::Primary) {
+            self.frame = ui.input(|i| i.pointer.press_origin()).map(|p| (p, p));
+        }
+        if let Some((from, _)) = self.frame {
+            let to = resp.interact_pointer_pos().or(hover).unwrap_or(from);
+            let mode = crate::selection::BoxMode::from_drag(from.x, to.x);
+            if resp.drag_stopped_by(egui::PointerButton::Primary) {
+                self.frame = None;
+                let found = framed(&d, to_w(from), to_w(to), mode);
+                let m = ui.input(|i| i.modifiers);
+                ed.selection = crate::selection::combine(&ed.selection, &found, m.command, m.shift);
+            } else if resp.dragged_by(egui::PointerButton::Primary) {
+                self.frame = Some((from, to));
+            } else {
+                self.frame = None;
+            }
+        }
         if resp.clicked() && !crop_took && !level_tool && !anno_used && !hosted && !measuring && !ann_took {
-            ed.selection = resp
-                .interact_pointer_pos()
-                .and_then(pick)
-                .and_then(|(tb, el)| sel_of(tb, el))
+            let m = if pro { ui.input(|i| i.modifiers) } else { egui::Modifiers::NONE };
+            let new: Vec<Sel> = chosen
+                .or_else(|| resp.interact_pointer_pos().and_then(pick).and_then(|(tb, el)| sel_of(tb, el)))
                 .into_iter()
                 .collect();
+            ed.selection = crate::selection::combine(&ed.selection, &new, m.command, m.shift);
+            self.tab.reset();
         }
         if hot.is_some() && !resp.dragged() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -986,6 +1097,9 @@ impl SectionView {
                 egui::StrokeKind::Inside,
             );
             painter.galley(rect.min + Vec2::new(16.0, 12.0), g, t.text);
+        }
+        if let Some((a, b)) = self.frame {
+            crate::overlay::rubber_band(&painter, egui::Rect::from_two_pos(a, b), b.x < a.x, &t.ov());
         }
         match plan_level {
             Some(l) => crate::wp_views::paint_level(&painter, ed, l, rect, &to_s, &to_w, t),
@@ -1529,6 +1643,171 @@ mod tests {
         }
         drag_with(&mut v, &mut ed, id, &ctx, Middle, false, p, q);
         assert!(finite(v.center), "a drag in an empty section lost the centre: {:?}", (v.center.x, v.center.y));
+    }
+
+    /// Two walls the section line crosses, at x = 2 and x = 6.
+    fn two_cut_walls() -> (Editor, SectionView, egui::Context, i64, [Sel; 2]) {
+        crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let layer = [ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }];
+        let wall_type = ed.model.add_wall_type("W section", &layer).unwrap();
+        let level = ed.level;
+        let ids = [2.0, 6.0].map(|x| {
+            let spec = ddc_model::WallSpec { a: (x, 0.0), b: (x, 4.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+            Sel::Wall(ed.model.add_wall(&spec).unwrap())
+        });
+        let sec = sec::spec_from("S", v2(0.0, 1.0), v2(10.0, 1.0), None).unwrap();
+        let id = ed.model.add_view_def(&sec).unwrap();
+        ed.reload().unwrap();
+        ed.selection.clear();
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut v = SectionView::default();
+        for _ in 0..3 {
+            frame(&mut v, &mut ed, id, &ctx, vec![]);
+        }
+        (ed, v, ctx, id, ids)
+    }
+
+    fn at(v: &SectionView, x: f64, z: f64) -> Pos2 {
+        Pos2::new(400.0 + ((x - v.center.x) * v.scale) as f32, 300.0 - ((z - v.center.y) * v.scale) as f32)
+    }
+
+    fn held(v: &mut SectionView, ed: &mut Editor, id: i64, ctx: &egui::Context, modifiers: egui::Modifiers, events: Vec<egui::Event>) {
+        let rect = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
+        let mut raw = egui::RawInput { screen_rect: Some(rect), events, modifiers, ..Default::default() };
+        // as the window does before egui reads the frame
+        crate::plan_view::idle_tab_strip(ctx, &mut raw.events);
+        let (t, vis) = (crate::ui_kit::light(), crate::isolate::Vis::default());
+        let _ = ctx.run(raw, |ctx| {
+            egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| v.show(ui, ed, id, &t, &vis, &mut None));
+        });
+    }
+
+    /// The left button from `a` to `b` with `m` held; the same point twice is a click.
+    fn left(v: &mut SectionView, ed: &mut Editor, id: i64, ctx: &egui::Context, m: egui::Modifiers, a: Pos2, b: Pos2) {
+        let btn = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: m };
+        held(v, ed, id, ctx, m, vec![egui::Event::PointerMoved(a)]);
+        held(v, ed, id, ctx, m, vec![btn(a, true)]);
+        if a != b {
+            for k in 1..=4 {
+                held(v, ed, id, ctx, m, vec![egui::Event::PointerMoved(a + (b - a) * (k as f32 / 4.0))]);
+            }
+        }
+        held(v, ed, id, ctx, m, vec![btn(b, false)]);
+        for _ in 0..30 {
+            held(v, ed, id, ctx, egui::Modifiers::NONE, vec![]);
+        }
+    }
+
+    const CTRL: egui::Modifiers = egui::Modifiers { ctrl: true, command: true, ..egui::Modifiers::NONE };
+
+    #[test]
+    fn in_a_section_ctrl_adds_and_shift_removes_by_clicks() {
+        let (mut ed, mut v, ctx, id, [a, b]) = two_cut_walls();
+        let z = ed.elevation + 1.2;
+        let (pa, pb, none) = (at(&v, 2.0, z), at(&v, 6.0, z), at(&v, 4.0, z));
+        let mut click = |ed: &mut Editor, m, p| left(&mut v, ed, id, &ctx, m, p, p);
+        click(&mut ed, egui::Modifiers::NONE, pa);
+        assert_eq!(ed.selection, vec![a]);
+        click(&mut ed, CTRL, pb);
+        assert_eq!(ed.selection, vec![a, b]);
+        click(&mut ed, CTRL, none);
+        assert_eq!(ed.selection, vec![a, b], "Ctrl on empty paper");
+        click(&mut ed, egui::Modifiers::SHIFT, pa);
+        assert_eq!(ed.selection, vec![b]);
+        click(&mut ed, egui::Modifiers::NONE, none);
+        assert!(ed.selection.is_empty());
+    }
+
+    #[test]
+    fn in_a_section_the_left_drag_frames_and_moves_neither_view_nor_wall() {
+        let (mut ed, mut v, ctx, id, [a, b]) = two_cut_walls();
+        let (z, c, pushes) = (ed.elevation, v.center, ed.pushes);
+        let drag = |v: &mut SectionView, ed: &mut Editor, m, p: (f64, f64), q: (f64, f64)| {
+            let (p, q) = (at(v, p.0, z + p.1), at(v, q.0, z + q.1));
+            left(v, ed, id, &ctx, m, p, q);
+        };
+        let plain = egui::Modifiers::NONE;
+        // rightwards around both, over the middle of the first only, and leftwards over it
+        drag(&mut v, &mut ed, plain, (1.0, 3.6), (7.0, -0.6));
+        assert_eq!(ed.selection, vec![a, b], "the window");
+        drag(&mut v, &mut ed, plain, (1.0, 2.0), (3.0, 1.0));
+        assert!(ed.selection.is_empty(), "a window took a wall it only crosses: {:?}", ed.selection);
+        drag(&mut v, &mut ed, plain, (3.0, 2.0), (1.0, 1.0));
+        assert_eq!(ed.selection, vec![a], "the crossing frame");
+        drag(&mut v, &mut ed, CTRL, (7.0, 2.0), (5.0, 1.0));
+        assert_eq!(ed.selection, vec![a, b], "Ctrl adds");
+        drag(&mut v, &mut ed, egui::Modifiers::SHIFT, (3.0, 2.0), (1.0, 1.0));
+        assert_eq!(ed.selection, vec![b], "Shift removes");
+        assert_eq!((v.center, ed.pushes), (c, pushes));
+        // Esc takes the frame back and the release selects nothing
+        let (p, q) = (at(&v, 3.0, z + 2.0), at(&v, 1.0, z + 1.0));
+        let btn = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: plain };
+        let esc = egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: plain };
+        for e in [egui::Event::PointerMoved(p), btn(p, true), egui::Event::PointerMoved(p + (q - p) * 0.5)] {
+            frame(&mut v, &mut ed, id, &ctx, vec![e]);
+        }
+        assert!(v.frame.is_some(), "no frame");
+        for e in [esc, egui::Event::PointerMoved(q), btn(q, false)] {
+            frame(&mut v, &mut ed, id, &ctx, vec![e]);
+        }
+        assert!(v.frame.is_none());
+        assert_eq!(ed.selection, vec![b], "the cancelled frame changed the selection");
+    }
+
+    /// A wall seen behind the cut one: Tab goes to it, Shift+Tab back, a click takes it.
+    #[test]
+    fn in_a_section_tab_goes_through_what_lies_under_the_cursor() {
+        let (mut ed, mut v, ctx, id, [a, _]) = two_cut_walls();
+        let wall_type = match a {
+            Sel::Wall(w) => crate::edit3d::grips::wall_spec(&ed.model, w).unwrap().wall_type,
+            _ => unreachable!(),
+        };
+        // one on each side of the line: whichever way the section looks, one is seen
+        for y in [0.4, 3.0] {
+            let spec = ddc_model::WallSpec { a: (1.0, y), b: (3.0, y), level: ed.level, base_offset: 0.0, height: 2.0, wall_type, offset0: None };
+            ed.model.add_wall(&spec).unwrap();
+        }
+        ed.reload().unwrap();
+        let none = egui::Modifiers::NONE;
+        for _ in 0..3 {
+            held(&mut v, &mut ed, id, &ctx, none, vec![]);
+        }
+        let tab = |v: &mut SectionView, ed: &mut Editor, m: egui::Modifiers| {
+            let e = egui::Event::Key { key: egui::Key::Tab, physical_key: None, pressed: true, repeat: false, modifiers: m };
+            held(v, ed, id, &ctx, m, vec![e]);
+        };
+        // inside the cut wall, where the top edge of the lower one behind it ends
+        let p = at(&v, 2.09, ed.elevation + 2.0);
+        held(&mut v, &mut ed, id, &ctx, none, vec![egui::Event::PointerMoved(p)]);
+        held(&mut v, &mut ed, id, &ctx, none, vec![]);
+        assert_eq!(v.tab.chosen(), None);
+        tab(&mut v, &mut ed, none);
+        let second = v.tab.chosen().expect("Tab found nothing behind the cut wall");
+        assert_ne!(second, a, "Tab stayed on the click target");
+        tab(&mut v, &mut ed, egui::Modifiers::SHIFT);
+        assert_eq!(v.tab.chosen(), Some(a), "Shift+Tab did not go back");
+        assert!(!ctx.wants_keyboard_input(), "Tab moved the focus");
+        while v.tab.chosen() != Some(second) {
+            tab(&mut v, &mut ed, none);
+        }
+        left(&mut v, &mut ed, id, &ctx, none, p, p);
+        assert_eq!(ed.selection, vec![second]);
+        assert_eq!(v.tab.chosen(), None, "the cycle outlived the click");
+        // the next click takes what is in front again
+        left(&mut v, &mut ed, id, &ctx, none, p, p);
+        assert_eq!(ed.selection, vec![a]);
+    }
+
+    /// The old scheme pans on the left drag and knows no frame.
+    #[test]
+    fn the_old_scheme_has_no_frame_in_a_section() {
+        let (mut ed, mut v, ctx, id, _) = two_cut_walls();
+        crate::nav_scheme::set(crate::nav_scheme::Scheme::Classic);
+        let (c, z) = (v.center, ed.elevation);
+        let (p, q) = (at(&v, 3.0, z + 2.0), at(&v, 1.0, z + 1.0));
+        left(&mut v, &mut ed, id, &ctx, egui::Modifiers::NONE, p, q);
+        assert!(ed.selection.is_empty() && (v.center - c).len() > 0.1);
     }
 
     #[test]

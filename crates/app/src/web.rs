@@ -118,6 +118,7 @@ impl eframe::App for WebApp {
     // eframe reads the pointer in CSS pixels and the layout from the backing store / dpr: a store
     // that is not `css * dpr` moves every cursor ray off the point under it
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        crate::plan_view::tab_guard(&self.app, ctx, raw);
         let Some(dpr) = web_sys::window().map(|w| w.device_pixel_ratio()) else { return };
         let css = (f64::from(self.canvas.client_width()), f64::from(self.canvas.client_height()));
         let have = (self.canvas.width(), self.canvas.height());
@@ -253,6 +254,13 @@ impl WebEditor {
             .ok_or_else(|| err(format!("no element #{canvas_id}")))?
             .dyn_into::<web_sys::HtmlCanvasElement>()
             .map_err(|_| err(format!("#{canvas_id} is not a canvas")))?;
+        // a browser starts its own autoscroll on a middle press; `into_js_value` lets the page free it
+        let middle = Closure::<dyn FnMut(web_sys::MouseEvent)>::new(|e: web_sys::MouseEvent| {
+            if e.button() == 1 {
+                e.prevent_default();
+            }
+        });
+        canvas.add_event_listener_with_callback("mousedown", middle.into_js_value().unchecked_ref())?;
         crate::start::link_all();
         let backends = if webgpu { wgpu::Backends::BROWSER_WEBGPU } else { wgpu::Backends::GL };
         // the browser canvas is drawn with one sample per pixel

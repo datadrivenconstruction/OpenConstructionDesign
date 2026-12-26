@@ -45,6 +45,7 @@
  "e3d.snap.off": "3D-snaps uit",
  "e3d.hint.select": "Sleep pijlen, vlakken of ringen van de gizmo · typ een waarde · Tab wisselt snaps · Ctrl - kopiëren · Esc annuleert",
  "e3d.hint.box": "Slepen: links→rechts - venster, rechts→links - kruisend · Ctrl voegt toe · Esc sluit af",
+ "e3d.hint.box_pro": "Slepen: links→rechts - venster, rechts→links - kruisend · Ctrl voegt toe · Shift verwijdert · Esc sluit af",
  "e3d.hint.measure": "Klik op punten om te meten · Tab wisselt snaps · Esc wist",
  "e3d.hint.wall": "Klik op begin en eind op het werkvlak · typ een lengte · Enter beëindigt de keten · Esc sluit af",
  "e3d.hint.floor": "Klik op randpunten · klik op het eerste punt of Enter sluit af · Esc sluit af",

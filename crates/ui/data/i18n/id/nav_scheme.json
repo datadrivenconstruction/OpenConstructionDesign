@@ -1,5 +1,5 @@
 {
- "v3d.hint.nav_pro": "Kiri: pilih dan seret bingkai · Tengah: geser · Shift + tengah: orbit · Roda: zoom · Klik ganda tengah: tampilkan semua",
+ "v3d.hint.nav_pro": "Kiri: pilih dan seret bingkai · Tengah: geser · Shift + tengah: orbit mengelilingi pilihan · Roda / Ctrl + tengah: zoom · Klik ganda tengah: tampilkan semua",
  "v3d.hint.nav_game": "Kiri: pilih · Kanan: orbit · Kanan + W A S D: gerak · Tengah: geser · Roda: zoom · F: tampilkan semua",
  "v3d.hint.nav_keys": "Tidak ada tombol tengah? Tahan Spasi dan seret untuk menggeser (Spasi + Shift: orbit), atau pakai tombol di kanan.",
  "v3d.nav.orbit": "Orbit",
@@ -16,7 +16,7 @@
  "v3d.nav.card_classic": "Tombol kiri memutar",
  "v3d.nav.card_back": "Kembali ke skema lama",
  "settings.nav_scheme": "Navigasi mouse",
- "settings.nav_scheme_desc": "Tombol mana yang memilih dan mana yang menggerakkan tampilan di 3D, denah, potongan, dan lembar. Tanpa tombol tengah, tahan Spasi lalu seret.",
+ "settings.nav_scheme_desc": "Tombol mana yang memilih dan mana yang menggerakkan tampilan di 3D, denah, potongan, dan lembar. Tanpa tombol tengah, tahan Spasi lalu seret. Standar (Shift + tengah: orbit mengelilingi pilihan).",
  "settings.nav_scheme.pro": "Standar: kiri memilih, tengah menggeser",
  "settings.nav_scheme.game": "Gim: kanan memutar, dinding dekat disembunyikan",
  "settings.nav_scheme.classic": "Lama: tombol kiri memutar"

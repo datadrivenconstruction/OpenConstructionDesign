@@ -45,6 +45,7 @@
  "e3d.snap.off": "3D fogások kikapcsolva",
  "e3d.hint.select": "Húzza a fogantyúnyilakat, síkokat vagy gyűrűket · írjon be egy értéket · Tab fogásokat vált · Ctrl - másolás · Esc megszakít",
  "e3d.hint.box": "Húzás: balról jobbra - ablak, jobbról balra - keresztező · Ctrl hozzáad · Esc kilép",
+ "e3d.hint.box_pro": "Húzás: balról jobbra - ablak, jobbról balra - keresztező · Ctrl hozzáad · Shift eltávolít · Esc kilép",
  "e3d.hint.measure": "Kattintson pontokra a méréshez · Tab fogásokat vált · Esc törli",
  "e3d.hint.wall": "Kattintson a kezdő- és végpontra a munkasíkon · írjon be hosszt · Enter befejezi a láncot · Esc kilép",
  "e3d.hint.floor": "Kattintson a határpontokra · az első pontra kattintás vagy Enter lezárja · Esc kilép",
