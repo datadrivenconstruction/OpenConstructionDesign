@@ -870,6 +870,56 @@ fn structure_clashes_match_the_clash_tool() {
     }
 }
 
+/// Two floors in one place and two beams lying along one another are clashes. Floors side by
+/// side, on their walls or joined, beams end to end, crossing or ending in a wall are not.
+#[test]
+fn floors_in_each_other_and_beams_along_each_other_are_clashes() {
+    let mut b = base();
+    b.closed();
+    let layer = [LayerSpec { material: "Concrete".into(), thickness: 0.2 }];
+    let stype = b.m.add_slab_type("S200", &layer).unwrap();
+    let level = b.level;
+    let mut floor = |m: &mut Model, x0: f64, x1: f64| {
+        let outer = vec![(x0, 0.0), (x1, 0.0), (x1, 8.0), (x0, 8.0)];
+        m.add_slab(&crate::SlabSpec { level, slab_type: stype, offset: 3.0, outer, holes: vec![] }).unwrap()
+    };
+    let left = floor(&mut b.m, 0.0, 5.0);
+    floor(&mut b.m, 5.0, 10.0);
+    let ct = b.m.add_member_type("B200", &MemberShape::Rect { b: 0.2, h: 0.3 }, "Concrete").unwrap();
+    let mut beam = |m: &mut Model, a: (f64, f64), z: (f64, f64)| {
+        let spec = crate::BeamSpec {
+            level,
+            member_type: ct,
+            a: (a.0, a.1, 2.5),
+            b: (z.0, z.1, 2.5),
+            bulge: 0.0,
+            yjust: Default::default(),
+            zjust: Default::default(),
+            rotation: 0.0,
+            start_ext: 0.0,
+            end_ext: 0.0,
+            join_start: crate::BeamJoin::None,
+            join_end: crate::BeamJoin::None,
+            top_level: None,
+        };
+        m.add_beams(&[spec]).unwrap()[0]
+    };
+    let first = beam(&mut b.m, (0.0, 2.0), (5.0, 2.0));
+    beam(&mut b.m, (5.0, 2.0), (10.0, 2.0));
+    beam(&mut b.m, (3.0, 1.0), (3.0, 3.0));
+    assert!(b.run("clashes").is_empty(), "{:?}", b.run("clashes"));
+
+    let over = floor(&mut b.m, 4.0, 6.0);
+    let along = beam(&mut b.m, (1.0, 2.0), (4.0, 2.0));
+    let found: Vec<_> = b.run("clashes").into_iter().map(|f| f.elements).collect();
+    let pair = |k: &str, a: i64, z: i64| vec![(k.to_string(), a), (k.to_string(), z)];
+    assert_eq!(found.len(), 3, "{found:?}");
+    assert!(found.contains(&pair("slab", left, over)), "{found:?}");
+    assert!(found.contains(&pair("beam", first, along)), "{found:?}");
+    b.m.join_geometry(("slab", left), ("slab", over)).unwrap();
+    assert_eq!(b.run("clashes").len(), 2, "{:?}", b.run("clashes"));
+}
+
 #[test]
 fn a_cost_group_that_is_not_din_276_blocks_and_a_good_one_passes() {
     let mut b = base();
