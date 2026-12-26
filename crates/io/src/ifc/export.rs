@@ -738,6 +738,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         ids.into_iter().zip(all).collect()
     };
     let any_roof: bool = sql.query_row("SELECT EXISTS(SELECT 1 FROM roof)", [], |x| x.get(0)).or_else(db)?;
+    let faces = model.wall_face_areas().map_err(|e| e.to_string())?;
     for (lid, lname, elev) in &levels {
         lap.to("ifc.lvl.head");
         c.s.alive()?;
@@ -1201,7 +1202,6 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             let ops: Vec<Op> = ops_of.remove(&w.id).unwrap_or_default();
             let mut fills = vec![];
             let shaped = if shaped_walls.contains(&w.id) { shaped_holes(model, w.id)? } else { BTreeMap::new() };
-            let open_area: f64 = ops.iter().map(|o| shaped.get(&o.0).map_or(o.2 * o.4, |h| h.1)).sum();
             for (oid, along, width, sill, oh, kind, side, hinge) in ops {
                 // on an arc wall the opening frame sits at the arc point, x along the tangent;
                 // `nl`: the wall's left normal there in the wall frame
@@ -1380,17 +1380,19 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             // quantities (equal to the model's wall_qty)
             let (net, area): (f64, f64) = wall_qty.get(&w.id).copied().unwrap_or((0.0, 0.0));
             let gross = area * w.height;
+            let face = faces.get(&w.id).copied().unwrap_or_default();
             let q = |c: &mut Ctx, name: &str, ent: &str, unit: u32, v: f64| {
                 c.s.add(ent, &[text(name), s(NONE), r(unit), real(v), s(NONE)])
             };
             let ql = [
                 q(&mut c, "Length", "IFCQUANTITYLENGTH", len_u, length),
                 q(&mut c, "Width", "IFCQUANTITYLENGTH", len_u, total),
+                // the nominal height: the import takes the drawn height of a trimmed wall from it
                 q(&mut c, "Height", "IFCQUANTITYLENGTH", len_u, w.height),
                 q(&mut c, "GrossFootprintArea", "IFCQUANTITYAREA", area_u, length * total),
                 q(&mut c, "NetFootprintArea", "IFCQUANTITYAREA", area_u, area),
-                q(&mut c, "GrossSideArea", "IFCQUANTITYAREA", area_u, length * w.height),
-                q(&mut c, "NetSideArea", "IFCQUANTITYAREA", area_u, (length * w.height - open_area).max(0.0)),
+                q(&mut c, "GrossSideArea", "IFCQUANTITYAREA", area_u, face.gross),
+                q(&mut c, "NetSideArea", "IFCQUANTITYAREA", area_u, face.net),
                 q(&mut c, "NetVolume", "IFCQUANTITYVOLUME", vol_u, net),
                 q(&mut c, "GrossVolume", "IFCQUANTITYVOLUME", vol_u, gross),
             ];
