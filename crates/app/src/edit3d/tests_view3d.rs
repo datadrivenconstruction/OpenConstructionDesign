@@ -286,3 +286,108 @@ fn moving_a_railing_held_by_its_slab_says_why_nothing_moved() {
     assert_eq!(r.status(), crate::tr("e3d.err.fixed", &[]));
     assert_eq!(r.a.ed.can_undo(), undo, "no undo step");
 }
+
+impl Rig {
+    fn column(&mut self, at: (f64, f64)) -> i64 {
+        let level = self.a.ed.level;
+        let m = &mut self.a.ed.model;
+        let member_type = m.add_catalog_member_type("R 400x400").unwrap();
+        let id = m
+            .add_column(&ddc_model::ColumnSpec {
+                level,
+                top_level: None,
+                member_type,
+                structural: true,
+                at,
+                base_offset: 0.0,
+                top_offset: 3.0,
+                rotation: 0.0,
+                top_at: None,
+            })
+            .unwrap();
+        self.a.ed.reload().unwrap();
+        self.settle();
+        id
+    }
+
+    /// What the 3D scene draws: whether column `c` and wall `w` are in it.
+    fn draws(&mut self, c: i64, w: i64) -> (bool, bool) {
+        self.settle();
+        let column = Target::new(Cat::Column, c);
+        let wall = self.a.ed.element_of(Sel::Wall(w));
+        let ext = &self.a.view.e3.ext;
+        let m = &self.a.scene.meshes;
+        (
+            m.iter().any(|m| scene3d::target_of(m.element, ext).flatten() == Some(column)),
+            m.iter().any(|m| Some(m.element) == wall),
+        )
+    }
+}
+
+fn column_sel(c: i64) -> Sel {
+    Sel::Body(crate::editor::bodies::BodyKind::Column, c)
+}
+
+#[test]
+fn a_column_selected_on_the_plan_hides_and_isolates_in_3d() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let w = r.walls()[0];
+    let c = r.column((2.0, 2.0));
+    assert_eq!(r.draws(c, w), (true, true));
+    r.a.ed.selection = vec![column_sel(c)];
+    assert!(r.a.run("mod.hide"));
+    assert_eq!(r.draws(c, w), (false, true), "hidden");
+    assert!(r.a.run("mod.reveal"));
+    r.a.ed.selection = vec![column_sel(c)];
+    assert!(r.a.run("mod.isolate"));
+    assert_eq!(r.draws(c, w), (true, false), "isolated");
+}
+
+#[test]
+fn a_column_picked_earlier_is_not_hidden_with_a_later_selection() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let w = r.walls()[0];
+    let c = r.column((2.0, 2.0));
+    r.pick(Target::new(Cat::Column, c));
+    // the selection moves on outside the view, as a click on the plan does
+    r.a.ed.selection = vec![Sel::Wall(w)];
+    assert!(r.a.run("mod.hide"));
+    assert_eq!(r.draws(c, w), (true, false));
+}
+
+#[test]
+fn a_saved_view_keeps_its_hidden_column() {
+    use crate::view3d::{saved, Action};
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let w = r.walls()[0];
+    let c = r.column((2.0, 2.0));
+    r.a.view.nav.set_view_hidden([column_sel(c)].into());
+    saved::apply(&mut r.a, Action::Save("v".into()));
+    let id = r.a.ed.model.view3ds().unwrap().last().map(|v| v.0).unwrap();
+    r.a.view.nav.set_view_hidden(Default::default());
+    assert_eq!(r.draws(c, w), (true, true));
+    saved::apply(&mut r.a, Action::Restore(id));
+    assert_eq!(r.draws(c, w), (false, true));
+}
+
+#[test]
+fn one_curtain_panel_hides_and_isolates() {
+    let mut r = Rig::new(&[]);
+    r.a.ed.add_curtains(&[(v2(0.0, 0.0), v2(6.0, 0.0), 0.0)]);
+    r.settle();
+    let panel = Sel::Panel(r.a.ed.curtains[0].id, 0);
+    let drawn = |r: &mut Rig| -> Vec<Sel> {
+        r.settle();
+        r.a.scene.meshes.iter().filter_map(|m| r.a.ed.sel_of_element(m.element)).collect()
+    };
+    assert!(drawn(&mut r).contains(&panel));
+    r.a.ed.selection = vec![panel];
+    assert!(r.a.run("mod.hide"));
+    let now = drawn(&mut r);
+    assert!(!now.is_empty() && !now.contains(&panel), "{now:?}");
+    assert!(r.a.run("mod.reveal"));
+    r.a.ed.selection = vec![panel];
+    assert!(r.a.run("mod.isolate"));
+    let now = drawn(&mut r);
+    assert!(!now.is_empty() && now.iter().all(|s| *s == panel), "{now:?}");
+}
