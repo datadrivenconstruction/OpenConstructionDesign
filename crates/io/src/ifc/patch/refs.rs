@@ -255,6 +255,58 @@ pub(super) fn probe(
     Ok(out)
 }
 
+/// Lines that carry only the place and the body of one element.
+const CARRIERS: [&str; 11] = [
+    "IFCLOCALPLACEMENT",
+    "IFCAXIS2PLACEMENT3D",
+    "IFCCARTESIANPOINT",
+    "IFCDIRECTION",
+    "IFCPRODUCTDEFINITIONSHAPE",
+    "IFCSHAPEREPRESENTATION",
+    "IFCFACETEDBREP",
+    "IFCCLOSEDSHELL",
+    "IFCFACE",
+    "IFCFACEOUTERBOUND",
+    "IFCPOLYLOOP",
+];
+
+/// Placement and body lines `owners` (removed or rewritten) left behind and nothing else uses.
+pub(super) fn sweep_bodies(
+    path: &Path,
+    owners: &HashSet<u32>,
+    o: &mut super::Out,
+    ctl: Option<&Arc<Progress>>,
+) -> Result<(), PatchError> {
+    if owners.is_empty() {
+        return Ok(());
+    }
+    let mut next: HashSet<u32> = HashSet::new();
+    let mut kept: HashSet<u32> = HashSet::new();
+    for (id, p) in probe(path, owners, ctl)? {
+        next.extend(split_top(&p.args).iter().skip(5).take(2).filter_map(|v| single_ref(v)));
+        if !o.remove.contains(&id) {
+            for_each_ref(&o.current_args(id, &p.args), &mut |r| {
+                kept.insert(r);
+            });
+        }
+    }
+    while !next.is_empty() {
+        next.retain(|i| !kept.contains(i) && !o.remove.contains(i) && !o.replace.contains_key(i));
+        let mut below = HashSet::new();
+        for (id, p) in probe(path, &next, ctl)? {
+            let free = p.referrers.iter().all(|r| o.remove.contains(r) || owners.contains(r));
+            if free && CARRIERS.contains(&p.ty.as_str()) {
+                o.remove.insert(id);
+                for_each_ref(&p.args, &mut |r| {
+                    below.insert(r);
+                });
+            }
+        }
+        next = below;
+    }
+    Ok(())
+}
+
 /// Result of deleting elements: statements gone, relation arguments rewritten.
 #[derive(Default, Debug)]
 pub(super) struct Cut {

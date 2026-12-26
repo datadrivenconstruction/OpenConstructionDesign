@@ -307,6 +307,11 @@ fn a_save_over_the_source_writes_changes_and_removes_the_opening_of_a_cut() {
         f.m.unjoin_geometry((by, tool.1), (kind, host.1)).unwrap();
         let text = f.save();
         assert!(cuts_in(&text, 1.0).is_empty() && !text.contains(FORM_SET) && !text.contains("DDC_CUT"), "{by} {kind}: the opening stays");
+        if by != "mass" {
+            for t in ["IFCLOCALPLACEMENT(", "IFCCLOSEDSHELL(", "IFCPOLYLOOP("] {
+                assert_eq!(text.matches(t).count(), source.matches(t).count(), "{by} {kind}: {t} left behind");
+            }
+        }
         assert_eq!(count(&read(&text), "geom_join"), 0, "{by} {kind}");
         f.import();
         assert_eq!((count(&f.m, "geom_join"), count(&f.m, "mass")), (0, i64::from(by == "mass")), "{by} {kind}");

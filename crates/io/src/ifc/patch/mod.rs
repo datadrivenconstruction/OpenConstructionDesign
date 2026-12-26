@@ -871,6 +871,13 @@ pub fn patch_file(
         seeds.push(id);
     }
     seeds.extend(work.cuts.gone.iter().filter_map(|g| ix.rooted.get(g).copied()));
+    let reshaped: HashSet<u32> = work
+        .cuts
+        .gone
+        .iter()
+        .chain(work.cuts.changed.iter().map(|c| &c.guid))
+        .filter_map(|g| ix.rooted.get(g).copied())
+        .collect();
     let removed_products;
     {
         let guids = ix.guid_by_id();
@@ -924,6 +931,7 @@ pub fn patch_file(
             graft::run(model, &ix, src, out, u, &mut work, &mut o, ctl)?;
         }
     }
+    refs::sweep_bodies(src, &reshaped, &mut o, ctl)?;
     if !work.types.is_empty() {
         types::apply(&ix, src, &work.types, &mut o, ctl)?;
     }
