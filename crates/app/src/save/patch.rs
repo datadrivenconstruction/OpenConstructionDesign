@@ -145,15 +145,18 @@ impl Backend for Patch {
     }
 
     fn plan(&self, snap: &Model, c: &Arc<Progress>) -> Result<WritePlan, String> {
-        let unchanged = self.over_source
+        let unchanged = || self.over_source
             && matches!(
                 has_changes_with(snap, &self.source.key, &self.source.path, Some(c)),
                 Ok(false)
             );
-        Ok(WritePlan {
-            nothing_to_write: unchanged,
-            warnings: if unchanged { ddc_io::ifc::cuts_left_out(snap, Some(&self.source.key))? } else { vec![] },
-            ..Default::default()
+        ddc_io::ifc::one_cut_plan(|| {
+            let same = unchanged();
+            Ok(WritePlan {
+                nothing_to_write: same,
+                warnings: if same { ddc_io::ifc::cuts_left_out(snap, Some(&self.source.key))? } else { vec![] },
+                ..Default::default()
+            })
         })
     }
 

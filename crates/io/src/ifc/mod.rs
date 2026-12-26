@@ -39,6 +39,7 @@ pub use export::sink::{
     element_global_ids, export_ifc_file, export_ifc_file_with, export_ifc_to, file_sha256, file_sha256_until, verify_ifc_over_source,
     ExportStats, NotExported,
 };
+pub use export::cuts::one_plan as one_cut_plan;
 pub use export::comp_types::type_class as component_type_class;
 pub use export::{wall_flag_in, wall_flag_set, wall_flags, wall_outward};
 pub use export::{

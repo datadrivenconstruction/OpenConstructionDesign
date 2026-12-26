@@ -1496,7 +1496,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     solids::relate_voids(&mut c, &solid_voids);
     let places: HashMap<i64, (u32, f64)> = levels.iter().zip(&storey_pls).map(|(l, p)| (l.0, (*p, l.2))).collect();
     let lost = cuts::write(&mut c, model, &cut, body_ctx, &places)?;
-    c.g.cuts_lost = [cut.failed, lost].concat();
+    c.g.cuts_lost = [cut.failed.clone(), lost].concat();
     let level_ids: Vec<i64> = levels.iter().map(|l| l.0).collect();
     solids::assemblies(&mut c, &solid_asm, &level_ids, &storey_pls, &mut storey_walls);
     comp_types::write(&mut c, model, &comp_type_out)?;

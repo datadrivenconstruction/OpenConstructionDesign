@@ -5,7 +5,9 @@
 //! The Tag ties the opening to the element that cuts and says what the body measures: a body
 //! another program changed no longer fits it and is read as an opening like any other.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::rc::Rc;
 
 use ddc_geom::csg::Body;
 use ddc_geom::{v3, V3};
@@ -118,8 +120,48 @@ fn id_kind(table: &str) -> &str {
     if table == "curtain_wall" { "curtain" } else { table }
 }
 
+thread_local! {
+    /// Inside [`one_plan`]: the plan once it is made.
+    static KEPT: RefCell<Option<Option<Rc<Cuts>>>> = const { RefCell::new(None) };
+}
+
+/// Runs `f`, in which the model does not change: its cuts are worked out at most once.
+pub fn one_plan<R>(f: impl FnOnce() -> R) -> R {
+    struct End(bool);
+    impl Drop for End {
+        fn drop(&mut self) {
+            if self.0 {
+                KEPT.with(|k| k.replace(None));
+            }
+        }
+    }
+    let outer = KEPT.with(|k| {
+        let mut k = k.borrow_mut();
+        let first = k.is_none();
+        if first {
+            *k = Some(None);
+        }
+        first
+    });
+    let _end = End(outer);
+    f()
+}
+
 /// The openings the file of `model` holds for its cuts. Fails only on a broken store or a stop.
-pub(in crate::ifc) fn plan(model: &Model) -> Result<Cuts, String> {
+pub(in crate::ifc) fn plan(model: &Model) -> Result<Rc<Cuts>, String> {
+    if let Some(made) = KEPT.with(|k| k.borrow().clone().flatten()) {
+        return Ok(made);
+    }
+    let made = Rc::new(make(model)?);
+    KEPT.with(|k| {
+        if let Some(kept) = k.borrow_mut().as_mut() {
+            *kept = Some(made.clone());
+        }
+    });
+    Ok(made)
+}
+
+fn make(model: &Model) -> Result<Cuts, String> {
     let e = |e: ddc_model::Error| e.to_string();
     if model.joins().map_err(e)?.iter().all(|(w, _)| w.0 != "never") {
         return Ok(Cuts::default());
