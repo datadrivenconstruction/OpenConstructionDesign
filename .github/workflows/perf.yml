@@ -8,100 +8,37 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
 jobs:
-  frames:
-    name: ${{ matrix.part }} (${{ matrix.os }})
+  limit:
+    name: limit ${{ matrix.n }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        part: [parts, limit]
-        exclude:
-          - {os: ubuntu-latest, part: limit}
-    runs-on: ${{ matrix.os }}
+        n: [1, 2, 3]
+    runs-on: windows-latest
     timeout-minutes: 100
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-        timeout-minutes: 10
-      - name: toolchain
-        timeout-minutes: 10
-        run: |
-          rustup toolchain install 1.95.0 --profile minimal
-          rustup default 1.95.0
-      - name: software adapter
-        if: ${{ runner.os == 'Linux' }}
-        timeout-minutes: 10
-        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers
-      - name: build each commit
-        if: ${{ matrix.part == 'parts' }}
-        timeout-minutes: 35
-        run: |
-          export CARGO_TARGET_DIR="$PWD/target"; mkdir -p ../bin; k=0
-          for c in $COMMITS; do
-            k=$((k+1)); git fetch -q --depth 1 origin "$c"; git worktree add -q --detach "../t$k" FETCH_HEAD
-            cat > "../t$k/crates/render/examples/frames_probe.rs" <<'R'
-          use ddc_render::{synth, wgpu, Quality};
-          use ddc_render::headless::{render_rgba, Look}; // PIC
-          fn main() {
-              let a: Vec<String> = std::env::args().collect();
-              let spec = synth::SynthSpec { elements: a[2].parse().unwrap(), tris_per_element: 100, ..Default::default() };
-              let scene = synth::generate(&spec);
-              if a[3] == "pic" { let mut c = ddc_render::OrbitCamera::default(); c.fit(&scene.bounds.unwrap(), 640.0 / 360.0); for (n, q) in [Quality::Medium, Quality::High].into_iter().enumerate() { for turn in [0.0, 90.0] { c.orbit(turn, 0.0); let i = render_rgba(&scene, &c, (640, 360), &Look { quality: q, ..Look::default() }).unwrap(); let h = i.rgba.iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x100000001b3)); println!("PICTURE {} q={n} turn={turn} {h:016x}", a[1]); } } return; } // PIC
-              let b = if cfg!(windows) { wgpu::Backends::DX12 } else { wgpu::Backends::VULKAN };
-              let r = synth::bench_on(&scene, (640, 360), 5, if a[3] == "off" { Quality::Off } else { Quality::Medium }, b).unwrap();
-              println!("FRAMES {} n={} first={:.0} settle={:.0}ms/{} moving={:.0} still={:.0} cpu={:.0} draws={} tris={} | {}", a[1], a[2],
-                  r.first_frame_ms, r.settle_ms, r.settle_frames, r.moving.p50_ms, r.still.p50_ms, r.moving.cpu_p50_ms,
-                  r.moving.last.draws, r.moving.last.triangles, r.adapter);
-          }
-          R
-            [ $k -gt 1 ] || sed -i '/\/\/ PIC$/d' "../t$k/crates/render/examples/frames_probe.rs"
-            s="../t$k/crates/render/src/synth.rs"
-            sed -i 's|^            n += 1;|            n += 1; { let s = r.chunks.frame_stats(); if n < 4 \|\| n % 10 == 0 \|\| !s.refining { eprintln!("TRACE n={n} t={:.0} ms={ms:.0} pending={} drawn={}/{} tris={} up={} gpu={}MB denied={} big={} refining={}", t.elapsed().as_secs_f64() * 1000.0, s.pending, s.drawn, s.chunks, s.triangles, s.uploaded_bytes, s.gpu_bytes >> 20, s.denied, s.big, s.refining); } }|' "$s"
-            sed -i 's|^    renderer.set_fx(fx);|    let fx = fx.or_else(\|\| std::env::var("EDGES").ok().map(\|e\| { let mut f = FrameFx::from_quality(quality); f.edges = e == "all"; f.contour = e != "none"; f }));\n    renderer.set_fx(fx);|' "$s"
-            sed -i 's|^        r.prepare(&self.device, &self.queue, &mut enc, &u, self.size);|&\n        { let e = std::mem::replace(\&mut enc, self.device.create_command_encoder(\&Default::default())); self.queue.submit([e.finish()]); let _ = self.device.poll(wgpu::PollType::Wait); }\n        let pre = t.elapsed().as_secs_f64() * 1000.0;|; s|^        (t.elapsed().as_secs_f64() \* 1000.0, cpu)|        let all = t.elapsed().as_secs_f64() * 1000.0; eprintln!("PART before={pre:.0} main={:.0}", all - pre); (all, cpu)|' "$s"
-            grep -c 'PART before' "$s"
-            grep -c "TRACE n=" "$s"; grep -c 'var("EDGES")' "$s"
-            # one shadow map instead of cascades, where a version has them
-            grep -q "pub cascades" "../t$k/crates/render/src/graphics.rs" && sed -i 's|f.contour = e != "none"; f }));|f.contour = e != "none"; if std::env::var("CASCADES").is_ok() { f.cascades = 1; } f }));|' "$s" && grep -c CASCADES "$s"
-            # no unit of the version before is taken for this one's
-            rm -rf target/release/.fingerprint/ddc-* target/release/examples
-            (cd "../t$k" && cargo build -q --release --locked -p ddc-render --example frames_probe) || { echo "NOT BUILT commit$k"; continue; }
-            # every tree builds to the same file name
-            cp target/release/examples/frames_probe* "../bin/" 2>/dev/null; mv ../bin/frames_probe$EXE "../bin/p$k$EXE"
-          done
-          sha256sum ../bin/p*
-        env:
-          COMMITS: 63e824c8f7af6f7340d6cb5159bd331d6ee49e37 a8b4c910992fe0ea576246ad6c269e8a7c7b428d dc580fad40262cab8ffaa2e590db0e4fa1b83d44 0439391e752c4d1755f4dc69e77c8fd0be04f758
-          EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
-      - name: parts of the frame, edges off
-        if: ${{ matrix.part == 'parts' }}
-        timeout-minutes: 60
-        env:
-          EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
-        run: |
-          for t in 1 2 3; do
-          for k in 1 2 3 4; do for v in medium off; do
-            echo "== commit$k $v $t"
-            EDGES=none timeout 200 "../bin/p$k$EXE" "commit$k-$v" 20000 $v 2>&1 | grep -E "PART|FRAMES|panic" || echo "FRAMES commit$k-$v no result"
-          done; done; done
-          for k in 2 3 4; do timeout 400 "../bin/p$k$EXE" "commit$k" 20000 pic 2>&1 | grep -E "PICTURE|panic" || echo "PICTURE commit$k no result"; done
+      - run: rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
       - name: the cascade time test alone, main and repair in turn
-        if: ${{ matrix.part == 'limit' }}
-        timeout-minutes: 80
+        timeout-minutes: 90
         run: |
           T=headless::tests::cascades_keep_the_frame_time_within_budget; mkdir -p ../bin
+          echo "CPU $PROCESSOR_IDENTIFIER x$NUMBER_OF_PROCESSORS"
           export CARGO_TARGET_DIR="$PWD/target"
-          for c in main=a8b4c910992fe0ea576246ad6c269e8a7c7b428d repair=0439391e752c4d1755f4dc69e77c8fd0be04f758; do
+          for c in main=a8b4c910992fe0ea576246ad6c269e8a7c7b428d repair=9a9fe408017e554cb34cfc7f4f67b2b9c0bfad30; do
             n=${c%%=*}; git fetch -q --depth 1 origin "${c#*=}"; git worktree add -q --detach "../$n" FETCH_HEAD
-            sed -i 's|^        // below a millisecond the timer noise is larger than the work|        eprintln!("RATIO two={two:.2} one={one:.2} x{:.3} limit x{budget} {}", two / one, info.adapter);|' "../$n/crates/render/src/headless.rs"
-            grep -c 'RATIO two' "../$n/crates/render/src/headless.rs"
-            rm -rf target/debug/.fingerprint/ddc-*
-            (cd "../$n" && cargo test -q -p ddc-render --lib --locked --no-run --message-format=json | grep -o '"executable":"[^"]*"' | tail -1 | cut -d'"' -f4 > "../bin/$n.txt")
+            h="../$n/crates/render/src/headless.rs"
+            sed -i 's|^        // below a millisecond the timer noise is larger than the work|        eprintln!("RATIO two={two:.2} one={one:.2} x{:.3} limit x{budget}", two / one);|' "$h"
+            sed -i 's|^    let total = t0.elapsed().as_secs_f64();|&\n    if let Some(n) = cascades { eprintln!("TRACE maps={n} {}", laps.iter().map(\|l\| format!("{l:.0}")).collect::<Vec<_>>().join(" ")); }|; s|^    let t0 = Instant::now();|&\n    let mut laps: Vec<f64> = vec![];|; s|^        // slight orbit so the frames are not identical|        let lap = Instant::now();|; 1,300s|^            .map_err(.e. format!("poll: {e}"))?;|&\n        laps.push(lap.elapsed().as_secs_f64() * 1000.0);|' "$h"
+            git -C "../$n" diff | grep "^[+]" 
+            rm -rf target/release/.fingerprint/ddc-*
+            (cd "../$n" && cargo test -q --release -p ddc-render --lib --locked --no-run --message-format=json | grep -o '"executable":"[^"]*"' | tail -1 | cut -d'"' -f4 > "../bin/$n.txt")
             cp "$(sed 's|\\\\|/|g' "../bin/$n.txt")" "../bin/$n.exe"
           done
-          sha256sum ../bin/*.exe
-          for t in 1 2 3 4 5 6; do for n in main repair; do
-            (cd "../$n/crates/render" && "$GITHUB_WORKSPACE/../bin/$n.exe" --exact $T --nocapture --test-threads=1 2>&1) | grep -E "RATIO|test result" | sed "s/^/$t $n /"
+          for t in 1 2 3 4 5 6 7 8; do for n in main repair; do
+            (cd "../$n/crates/render" && "$GITHUB_WORKSPACE/../bin/$n.exe" --exact $T --nocapture --test-threads=1 2>&1) | grep -E "TRACE|RATIO|vs one|test result" | sed "s/^/$t $n /"
           done; done
+          [ "${{ matrix.n }}" != 1 ] || (cd ../repair/crates/render && ../../../bin/repair.exe shadow_ --test-threads=1 2>&1 | tail -n 40)
