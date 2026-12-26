@@ -1423,8 +1423,6 @@ pub(crate) struct Bulk {
     leaning: HashMap<i64, Rc<HashMap<i64, crate::walls::LeanWall>>>,
     members: Option<HashMap<(String, i64), ddc_geom::mesh::Mesh>>,
     joins: Option<Rc<Vec<JoinRow>>>,
-    /// Rows as text for the cache keys, by query and the level it reads (0: every level).
-    texts: HashMap<(&'static str, i64), Rc<String>>,
     /// A pass over many elements: every join is read once instead of a query per element.
     many: bool,
 }
@@ -2222,14 +2220,10 @@ fn dump(db: &Connection, sql: &str, id: i64, out: &mut String) -> Result<(), Err
 }
 
 /// Source data of an element's solid (everything it depends on), for the cut cache key.
-fn element_sig(db: &Connection, kind: &str, id: i64, bulk: &mut Bulk) -> Result<String, Error> {
+fn element_sig(db: &Connection, kind: &str, id: i64) -> Result<String, Error> {
     let mut s = format!("{kind}:{id}\n");
     dump(db, "SELECT id,elevation FROM level ORDER BY id", id, &mut s)?;
-    let level: i64 = match kind {
-        "wall" => db.query_row("SELECT level FROM wall WHERE id=?1", [id], |r| r.get(0)).optional()?.unwrap_or(-1),
-        _ => 0,
-    };
-    let qs: &[&'static str] = match kind {
+    let qs: &[&str] = match kind {
         "mass" => &["SELECT form,void FROM mass WHERE id=?1"],
         "wall" => &[
             "SELECT * FROM wall WHERE level=(SELECT level FROM wall WHERE id=?1) ORDER BY id",
@@ -2263,27 +2257,8 @@ fn element_sig(db: &Connection, kind: &str, id: i64, bulk: &mut Bulk) -> Result<
         ],
         _ => &[],
     };
-    for &q in qs {
-        // a wall reads its whole level, a query without a parameter the whole table
-        let scope = match q.contains("?1") {
-            false => 0,
-            true if kind == "wall" => level,
-            true => {
-                dump(db, q, id, &mut s)?;
-                continue;
-            }
-        };
-        let text = match bulk.texts.get(&(q, scope)) {
-            Some(t) => t.clone(),
-            None => {
-                let mut t = String::new();
-                dump(db, q, id, &mut t)?;
-                let t = Rc::new(t);
-                bulk.texts.insert((q, scope), t.clone());
-                t
-            }
-        };
-        s.push_str(&text);
+    for q in qs {
+        dump(db, q, id, &mut s)?;
     }
     // a share measured on the upright body of a leaning wall is measured again
     if kind == "wall" && !crate::walls::effective_lean(db, id, false)?.is_plain() {
@@ -2347,8 +2322,11 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
             "col" | "beam" => "UPDATE member_qty SET volume=volume*?1 WHERE ref=?2 AND kind=?3",
             _ => continue,
         };
-        let all = cutters_in(db, &kind, id, &mut bulk)?;
-        let key = join_key(db, &kind, id, &all, &mut bulk)?;
+        let mut src = element_sig(db, &kind, id)?;
+        for (k, i) in cutters_in(db, &kind, id, &mut bulk)? {
+            src.push_str(&element_sig(db, &k, i)?);
+        }
+        let key = cache_key(&src, 0.0, &[]);
         let hit: Option<(String, String)> = db
             .query_row(
                 "SELECT key,ratios FROM join_cache WHERE kind=?1 AND ref=?2",
@@ -2393,36 +2371,6 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
 
 /// Kinds whose body in 3D is cut by joins.
 const CUT_KINDS: [&str; 6] = ["wall", "slab", "roof", "col", "beam", "curtain_wall"];
-
-fn join_key(db: &Connection, kind: &str, id: i64, cutters: &[(String, i64)], bulk: &mut Bulk) -> Result<String, Error> {
-    let mut src = element_sig(db, kind, id, bulk)?;
-    for (k, i) in cutters {
-        src.push_str(&element_sig(db, k, *i, bulk)?);
-    }
-    Ok(cache_key(&src, 0.0, &[]))
-}
-
-/// What the quantity pass left of the layers of a cut element: (layer, share), whole layers not
-/// listed. None when it was not measured as it is now.
-#[allow(clippy::type_complexity)]
-fn cached_shares(
-    db: &Connection,
-    kind: &str,
-    id: i64,
-    cutters: &[(String, i64)],
-    bulk: &mut Bulk,
-) -> Result<Option<Vec<(i64, f64)>>, Error> {
-    let hit: Option<(String, String)> = db
-        .query_row("SELECT key,ratios FROM join_cache WHERE kind=?1 AND ref=?2", params![kind, id], |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })
-        .optional()?;
-    let Some((key, shares)) = hit else { return Ok(None) };
-    if key != join_key(db, kind, id, cutters, bulk)? {
-        return Ok(None);
-    }
-    Ok(serde_json::from_str(&shares).ok())
-}
 
 /// One of `cutters`, components aside, takes material from the element.
 fn takes(db: &Connection, kind: &str, id: i64, cutters: &[(String, i64)], bulk: &mut Bulk) -> Result<bool, Error> {
@@ -3041,13 +2989,8 @@ impl Model {
                 continue;
             }
             let all = cutters_in(db, &kind, id, &mut bulk)?;
-            let known = cached_shares(db, &kind, id, &all, &mut bulk)?.map(|r| r.iter().any(|x| x.1 < 1.0 - 1e-9));
-            let smaller = match known {
-                Some(false) => false,
-                // the shares hold the cuts of components too
-                Some(true) if all.iter().all(|c| c.0 != "comp") => true,
-                _ => takes(db, &kind, id, &all, &mut bulk).unwrap_or(true),
-            };
+            // a body that cannot be made is named: its cut is in no file
+            let smaller = takes(db, &kind, id, &all, &mut bulk).unwrap_or(true);
             not_stopped()?;
             if smaller {
                 out.push((kind, id));
