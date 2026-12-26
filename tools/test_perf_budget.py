@@ -246,7 +246,7 @@ class Ledger(unittest.TestCase):
         tail = [[x * 1.6 if i in (0, 3, 4, 7) and x >= sorted(r)[-4] else x for x in r] for i, r in enumerate(WINDOWS["later_saves_ms"])]
         code, out = self.on_real_samples({**WINDOWS, "later_saves_ms": tail}, "Windows")
         self.assertEqual(code, 1)
-        self.assertRegex(out.split("FAILED")[-1], r"^:\n  100000: save_p90_ms .*the 90th percentiles of the runs lie apart\)\n$")
+        self.assertRegex(out.split("FAILED")[-1], r"^:\n  100000: save_p90_ms .*limit \+10% and the runs lie apart\)\n$")
 
     def test_a_save_that_is_missing_is_not_compared(self):
         code, out, _, _ = self.measured("--ab-ref", "last-release", sides={"other": {"later_saves_ms": None}})
@@ -494,6 +494,10 @@ class SaveOnWindows(unittest.TestCase):
     def test_identical_code_is_red_in_at_most_five_percent(self):
         for r in self.rates(1.0):
             self.assertLessEqual(r["any"], 0.05, r)
+
+    def test_a_loss_the_limit_allows_is_seldom_red(self):
+        for r in self.rates(1.05):
+            self.assertLessEqual(r["any"], 0.10, r)
 
     def test_fifteen_percent_more_is_found_and_forty_percent_also_by_the_first_save_and_the_tail(self):
         for r in self.rates(1.15):

@@ -75,8 +75,9 @@ SAMPLES, LONG_SAMPLES = 4, 2
 LATER_SAVES = {"Windows": 32}
 # The pair takes the second best of all saves, but not on Windows, where a save is now and then twice as fast and the
 # first of a run takes twice as long. There `save_ms` is the lower quarter of the later saves of a side,
-# `save_first_ms` the median of the first ones with a limit of its own, and a slower tail is red when the 90th
-# percentiles of the runs of both sides lie apart. Error rates: SaveOnWindows in tools/test_perf_budget.py.
+# `save_first_ms` the upper median of the first ones (1 in 16 is fast) with a limit of its own, and the 90th percentile
+# is red beyond the limit when those of the single runs lie apart as well. Error rates, for 100k elements on two
+# machines: SaveOnWindows in tools/test_perf_budget.py.
 SAVE_LIMIT = {"save_first_ms": 0.25}
 SCALE_TEST = os.path.join("crates", "app", "src", "elem", "scale_budget.rs")
 STEP_MIN = 240  # nothing new is started that would end later: perf.yml cuts the step off at 250
@@ -179,7 +180,7 @@ def judge(base, cur):
             worse = abs(cm[name] - bm[name] * (cc / bc if bc and cc else 1.0)) > FLOOR_MS
         state = orbit_by_range(name, base, cur)[0] if METRICS[name][0] == "fps" else None
         if name == "save_p90_ms":
-            state = "worse" if min(cur["save_p90s"]) > max(base["save_p90s"]) else "ok"
+            worse = worse and min(cur["save_p90s"]) > max(base["save_p90s"])
         elif name == "save_median_ms":
             state = "info"
         rows.append((name, bm[name], cm[name], change, state or ("worse" if worse else "ok")))
@@ -419,7 +420,7 @@ def save_figures(lines, system):
         return {}
     flat = [v for r in later for v in r]
     return {"save_ms": part(flat, 0.25), "save_median_ms": statistics.median(flat), "save_p90_ms": part(flat, 0.9),
-            "save_p90s": [part(r, 0.9) for r in later], "save_first_ms": statistics.median(r[0] for r in runs)}
+            "save_p90s": [part(r, 0.9) for r in later], "save_first_ms": statistics.median_high(r[0] for r in runs)}
 
 
 def best(lines):
@@ -527,7 +528,7 @@ def raw_samples(size, name, cur, ref):
 def reds(size, rows, base, cur, against):
     def limit(name):
         if name == "save_p90_ms":
-            return "the 90th percentiles of the runs lie apart"
+            return f"limit +{limit_of(name, base, cur) * 100:.0f}% and the runs lie apart"
         state, scatter = orbit_by_range(name, base, cur) if METRICS[name][0] == "fps" else (None, 0)
         if state:
             return f"scatter {scatter * 100:.0f} %, the ranges lie apart"
