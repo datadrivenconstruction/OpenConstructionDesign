@@ -23,6 +23,8 @@ pub mod render_panel;
 mod all_langs;
 pub mod link;
 #[cfg(test)]
+mod qty_probe;
+#[cfg(test)]
 mod app2_fx;
 #[cfg(test)]
 mod btn_fix_tests;
