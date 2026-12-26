@@ -1,0 +1,73 @@
+size 800x520
+scale 1
+office-demo
+settings 4
+frames 10
+shot set04.png
+reset
+office-demo
+settings 10
+frames 10
+shot set10.png
+reset
+frames 8
+shot start.png
+reset
+office-demo
+run mgr.phases
+frames 10
+shot mgr_phases.png
+reset
+office-demo
+run mgr.scope
+frames 10
+shot mgr_scope.png
+reset
+office-demo
+run mgr.keymap
+frames 10
+shot mgr_keymap.png
+reset
+office-demo
+run mgr.autosave
+frames 10
+shot mgr_autosave.png
+reset
+office-demo
+run data.clash
+frames 10
+shot data_clash.png
+reset
+office-demo
+run data.src_panel
+frames 10
+shot data_src_panel.png
+reset
+office-demo
+run edit.find_replace
+frames 10
+shot edit_find_replace.png
+reset
+office-demo
+run view.drawing_set
+frames 10
+shot view_drawing_set.png
+reset
+office-demo
+run app.help
+frames 10
+shot app_help.png
+reset
+office-demo
+run mep.circuits
+frames 10
+shot mep_circuits.png
+reset
+office-demo
+run app.palette
+frames 10
+shot app_palette.png
+reset
+versions-demo compare
+frames 10
+shot versions_compare.png

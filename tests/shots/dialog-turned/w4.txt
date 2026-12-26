@@ -1,0 +1,75 @@
+size 800x520
+scale 1
+office-demo
+settings 3
+frames 10
+shot set03.png
+reset
+office-demo
+settings 9
+frames 10
+shot set09.png
+reset
+office-demo
+onboard 4
+frames 10
+shot step4.png
+reset
+office-demo
+run mgr.design_options
+frames 10
+shot mgr_design_options.png
+reset
+office-demo
+run mgr.purge
+frames 10
+shot mgr_purge.png
+reset
+office-demo
+run mgr.library
+frames 10
+shot mgr_library.png
+reset
+office-demo
+run mgr.import_cad
+frames 10
+shot mgr_import_cad.png
+reset
+office-demo
+run data.classify
+frames 10
+shot data_classify.png
+reset
+office-demo
+run data.query
+frames 10
+shot data_query.png
+reset
+office-demo
+run data.sync_xlsx
+frames 10
+shot data_sync_xlsx.png
+reset
+office-demo
+run view.warnings
+frames 10
+shot view_warnings.png
+reset
+office-demo
+run ai.what_sent
+frames 10
+shot ai_what_sent.png
+reset
+office-demo
+run mep.browser
+frames 10
+shot mep_browser.png
+reset
+office-demo
+run site.properties
+frames 10
+shot site_properties.png
+reset
+versions-demo named
+frames 10
+shot versions_named.png

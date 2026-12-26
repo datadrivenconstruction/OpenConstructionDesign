@@ -1,0 +1,83 @@
+size 800x520
+scale 1
+office-demo
+settings 1
+frames 10
+shot set01.png
+reset
+office-demo
+settings 7
+frames 10
+shot set07.png
+reset
+office-demo
+onboard 2
+frames 10
+shot step2.png
+reset
+office-demo
+run mgr.materials
+frames 10
+shot mgr_materials.png
+reset
+office-demo
+run mgr.project_info
+frames 10
+shot mgr_project_info.png
+reset
+office-demo
+run mgr.workplane
+frames 10
+shot mgr_workplane.png
+reset
+office-demo
+run mgr.family_new
+frames 10
+shot mgr_family_new.png
+reset
+office-demo
+run wall_types.swap
+frames 10
+shot wall_types_swap.png
+reset
+office-demo
+run data.issues
+frames 10
+shot data_issues.png
+reset
+office-demo
+run data.export_documents
+frames 10
+shot data_export_documents.png
+reset
+office-demo
+run view.range
+frames 10
+shot view_range.png
+reset
+office-demo
+run ai.mcp_settings
+frames 10
+shot ai_mcp_settings.png
+reset
+office-demo
+run help.reference
+frames 10
+shot help_reference.png
+reset
+office-demo
+run str.rebar_schedule
+frames 10
+shot str_rebar_schedule.png
+reset
+office-demo
+run view.plan_sheets
+frames 4
+run view.issue_revision
+frames 10
+shot view_issue_revision.png
+reset
+office-demo
+issues-demo form
+frames 10
+shot issues_form.png

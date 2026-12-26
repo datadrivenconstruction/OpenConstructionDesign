@@ -1,0 +1,83 @@
+size 800x520
+scale 1
+office-demo
+settings 0
+frames 10
+shot set00.png
+reset
+office-demo
+settings 6
+frames 10
+shot set06.png
+reset
+office-demo
+onboard 1
+frames 10
+shot step1.png
+reset
+office-demo
+run mgr.types
+frames 10
+shot mgr_types.png
+reset
+office-demo
+run mgr.params
+frames 10
+shot mgr_params.png
+reset
+office-demo
+run mgr.schedules
+frames 10
+shot mgr_schedules.png
+reset
+office-demo
+run mgr.level
+frames 10
+shot mgr_level.png
+reset
+office-demo
+run wall_types.library
+frames 10
+shot wall_types_library.png
+reset
+office-demo
+run data.coordination
+frames 10
+shot data_coordination.png
+reset
+office-demo
+run gen.rules
+frames 10
+shot gen_rules.png
+reset
+office-demo
+run view.goto
+frames 10
+shot view_goto.png
+reset
+office-demo
+run ai.settings
+frames 10
+shot ai_settings.png
+reset
+office-demo
+run help.whats_new
+frames 10
+shot help_whats_new.png
+reset
+office-demo
+run str.rebar
+frames 10
+shot str_rebar.png
+reset
+office-demo
+run view.plan_sheets
+frames 4
+run view.print_sheets
+frames 10
+shot view_print_sheets.png
+reset
+office-demo
+issues-demo detail
+frames 10
+shot issues_detail.png

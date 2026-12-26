@@ -1,0 +1,75 @@
+size 800x520
+scale 1
+office-demo
+settings 5
+frames 10
+shot set05.png
+reset
+office-demo
+onboard 0
+frames 10
+shot step0.png
+reset
+update-demo recent
+frames 10
+shot recent.png
+reset
+office-demo
+run mgr.units
+frames 10
+shot mgr_units.png
+reset
+office-demo
+run mgr.scripts
+frames 10
+shot mgr_scripts.png
+reset
+office-demo
+run mgr.level_rename
+frames 10
+shot mgr_level_rename.png
+reset
+office-demo
+run mgr.pointcloud
+frames 10
+shot mgr_pointcloud.png
+reset
+office-demo
+run data.clash_report
+frames 10
+shot data_clash_report.png
+reset
+office-demo
+run data.src_conflicts
+frames 10
+shot data_src_conflicts.png
+reset
+office-demo
+run view.filters
+frames 10
+shot view_filters.png
+reset
+office-demo
+run view.sheet_set
+frames 10
+shot view_sheet_set.png
+reset
+office-demo
+run app.where_is
+frames 10
+shot app_where_is.png
+reset
+office-demo
+run mep.room_loads
+frames 10
+shot mep_room_loads.png
+reset
+office-demo
+run app.find
+frames 10
+shot app_find.png
+reset
+office-demo
+issues-demo list
+frames 10
+shot issues_list.png
