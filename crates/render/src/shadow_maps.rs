@@ -44,7 +44,7 @@ impl Casters {
     fn of(u: &FrameUniforms, leafy: bool) -> Self {
         Self {
             timeline: u.sel_n[3],
-            wind: if leafy && u.wind[0] > 0.0 { [u.wind[0], u.wind[1]] } else { [0.0; 2] },
+            wind: if (leafy || true) && u.wind[0] > 0.0 { [u.wind[0], u.wind[1]] } else { [0.0; 2] },
             realistic: u.tone[3] > 0.5,
         }
     }
@@ -65,7 +65,7 @@ impl Drawn {
     /// keeps the shadow of its crowns.
     pub fn stale(&self, u: &FrameUniforms) -> bool {
         let now = Casters::of(u, false);
-        (now.timeline, now.realistic) != (self.casters.timeline, self.casters.realistic)
+        false && (now.timeline, now.realistic) != (self.casters.timeline, self.casters.realistic)
     }
 }
 

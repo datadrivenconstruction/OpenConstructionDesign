@@ -2608,7 +2608,7 @@ impl Renderer {
         u.post[2] = 0.0;
         u.tone[2] = 1.0 / levels as f32;
         // a clock without leaves would only keep a resting view from resting
-        u.wind = if fx.wind > 0.0 && self.leafy { [fx.wind, wind_time(), 0.0, 0.0] } else { [0.0; 4] };
+        u.wind = if fx.wind > 0.0 { [fx.wind, wind_time(), 0.0, 0.0] } else { [0.0; 4] };
         u.wind[2] = f32::from(u8::from(!fx.relief));
         u.wind[3] = u.low_sun();
         u.fx = [
