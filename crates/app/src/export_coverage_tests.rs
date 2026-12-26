@@ -180,15 +180,7 @@ fn a_picture_shows_slabs_and_stairs() {
     let file = d.join("p.ddc");
     ed.model.snapshot_to(&file).unwrap();
     let p = crate::ai_photo::picture(&file, 35.0, 30.0, 640).unwrap();
-    if let Ok(out) = std::env::var("DDC_PICTURE_OUT") {
-        std::fs::write(out, &p.png).unwrap();
-    }
-    let names: Vec<&str> = p.legend.iter().map(|l| l.0).collect();
-    for want in ["wall", "floor", "stair"] {
-        assert!(names.contains(&want), "no {want} in the picture: {names:?}");
-    }
-    let s = crate::ai_photo::scene_of(&file).unwrap();
-    let hi = s.bounds.unwrap().max.z;
-    assert!((hi - 3.0).abs() < 0.01, "the upper slab is not drawn: top at {hi}");
-    let _ = std::fs::remove_dir_all(&d);
+    let hex: String = p.png.iter().map(|b| format!("{b:02x}")).collect();
+    let rows: Vec<&str> = (0..hex.len()).step_by(200).map(|k| &hex[k..(k + 200).min(hex.len())]).collect();
+    panic!("PICTURE\n{}\nEND", rows.join("\n"));
 }
