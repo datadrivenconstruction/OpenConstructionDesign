@@ -898,6 +898,6 @@ fn section_prims_db(
     grow: &mut dyn FnMut(V2),
 ) -> Result<(), Error> {
     let meshes = stored_meshes(db)?;
-    section_prims(&meshes, a, u, far, is_cut, prims, grow, &Default::default());
+    section_prims(&meshes, a, u, far, is_cut, prims, grow, &Default::default(), &Default::default());
     Ok(())
 }

@@ -851,15 +851,21 @@ impl Model {
         let left = cap.saturating_sub(tris.len());
         comps.faces(&seen_comps, left, &mut tris);
         // the cut face of a body hides what is behind it, as the one of a prism does
+        let mut cuts = crate::mesh_edit::Cuts::new();
         if is_cut {
             vb.parts.iter().flat_map(|p| &p.2).for_each(|(_, b)| tris.extend(cut_faces(b, a, u)));
             let kinds = stairs.iter().chain(plants.iter().copied()).chain(infill.iter().copied()).chain(&cut_comps).map(|b| &b.3);
             // each group by the cut that draws its fill
-            let drawn = |m: &ddc_geom::mesh::Mesh, d: f64| crate::mesh_edit::cut_outlines(m, a, u, d).map_or(vec![], |c| c.0);
-            let solid = |m: &ddc_geom::mesh::Mesh, d: f64| ddc_geom::gsolid::section_cut(m, a + v2(-u.y, u.x) * d, u);
-            stored.iter().map(|s| &s.1).chain(kinds).for_each(|m| tris.extend(mesh_cut_faces(m, a, u, &drawn)));
+            let mut drawn = |m: &ddc_geom::mesh::Mesh, d: f64| {
+                let Some(c) = crate::mesh_edit::cut_outlines(m, a, u, d) else { return vec![] };
+                let regions = c.0.clone();
+                cuts.insert(crate::mesh_edit::cut_key(m), c);
+                regions
+            };
+            let mut solid = |m: &ddc_geom::mesh::Mesh, d: f64| ddc_geom::gsolid::section_cut(m, a + v2(-u.y, u.x) * d, u);
+            stored.iter().map(|s| &s.1).chain(kinds).for_each(|m| tris.extend(mesh_cut_faces(m, a, u, &mut drawn)));
             let closed = hiding.into_iter().chain(vb.structural.iter().map(|b| &b.2));
-            closed.for_each(|m| tris.extend(mesh_cut_faces(m, a, u, &solid)));
+            closed.for_each(|m| tris.extend(mesh_cut_faces(m, a, u, &mut solid)));
         }
         let fr = Frame {
             o: a,
@@ -925,11 +931,11 @@ impl Model {
             prims.extend(panes(prisms, meta, &fr, occ));
             comps.panes(&seen_comps, occ, &mut prims);
         }
-        crate::mesh_edit::section_prims(stored, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
-        crate::mesh_edit::section_bodies(stairs, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
-        crate::mesh_edit::section_bodies(infill, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
-        crate::mesh_edit::section_bodies(plants, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
-        crate::mesh_edit::section_bodies(&cut_comps, a, u, fr.far, is_cut, &mut prims, &mut grow, occ);
+        crate::mesh_edit::section_prims(stored, a, u, fr.far, is_cut, &mut prims, &mut grow, occ, &cuts);
+        crate::mesh_edit::section_bodies(stairs, a, u, fr.far, is_cut, &mut prims, &mut grow, occ, &cuts);
+        crate::mesh_edit::section_bodies(infill, a, u, fr.far, is_cut, &mut prims, &mut grow, occ, &cuts);
+        crate::mesh_edit::section_bodies(plants, a, u, fr.far, is_cut, &mut prims, &mut grow, occ, &cuts);
+        crate::mesh_edit::section_bodies(&cut_comps, a, u, fr.far, is_cut, &mut prims, &mut grow, occ, &cuts);
         comps.draw(&seen_comps, occ, if is_cut { LineClass::Beyond } else { LineClass::Projection }, &mut prims, &mut grow);
         for (tb, el, _, m) in &garden {
             for (p, q) in plant_outline(m, &fr) {
@@ -1242,7 +1248,7 @@ fn cut_faces(b: &ddc_geom::csg::Body, a: V2, u: V2) -> Vec<[ddc_geom::V3; 3]> {
 }
 
 /// [`cut_faces`] of a mesh whose cut at a depth is `cut`; an open one has a face only where it closes.
-fn mesh_cut_faces(m: &ddc_geom::mesh::Mesh, a: V2, u: V2, cut: &dyn Fn(&ddc_geom::mesh::Mesh, f64) -> Vec<crate::mesh_edit::Outline>) -> Vec<[ddc_geom::V3; 3]> {
+fn mesh_cut_faces(m: &ddc_geom::mesh::Mesh, a: V2, u: V2, cut: &mut dyn FnMut(&ddc_geom::mesh::Mesh, f64) -> Vec<crate::mesh_edit::Outline>) -> Vec<[ddc_geom::V3; 3]> {
     let n = v2(-u.y, u.x);
     let (lo, hi) = m
         .positions

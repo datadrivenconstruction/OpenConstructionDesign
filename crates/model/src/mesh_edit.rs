@@ -1543,8 +1543,9 @@ pub(crate) fn section_prims(
     prims: &mut Vec<ViewPrim>,
     grow: &mut dyn FnMut(V2),
     occ: &Occluders,
+    cuts: &Cuts,
 ) {
-    if let Some(mut c) = Cutter::new(a, u, far, is_cut, prims, occ) {
+    if let Some(mut c) = Cutter::new(a, u, far, is_cut, prims, occ, cuts) {
         for (id, m) in meshes {
             c.add("mesh", *id, "", m, prims, grow);
         }
@@ -1561,8 +1562,9 @@ pub(crate) fn section_bodies<'a>(
     prims: &mut Vec<ViewPrim>,
     grow: &mut dyn FnMut(V2),
     occ: &Occluders,
+    cuts: &Cuts,
 ) {
-    if let Some(mut c) = Cutter::new(a, u, far, is_cut, prims, occ) {
+    if let Some(mut c) = Cutter::new(a, u, far, is_cut, prims, occ, cuts) {
         for (t, id, mat, m) in bodies {
             c.add(t, *id, mat, m, prims, grow);
         }
@@ -1571,6 +1573,13 @@ pub(crate) fn section_bodies<'a>(
 
 /// Outline and holes of a cut.
 pub(crate) type Outline = (Vec<V2>, Vec<Vec<V2>>);
+
+/// Cuts made for the hiding faces of a view, by the address of the mesh in its stock.
+pub(crate) type Cuts = std::collections::HashMap<usize, (Vec<Outline>, Vec<Vec<V2>>)>;
+
+pub(crate) fn cut_key(m: &Mesh) -> usize {
+    std::ptr::from_ref(m) as usize
+}
 
 /// What a section along a→u cuts of a mesh at depth `d`, in (s, z): outlines (counter-clockwise)
 /// with their holes (clockwise), whatever way the mesh is wound, and the lines of an open mesh.
@@ -1603,6 +1612,7 @@ struct Cutter<'a> {
     occ: Vec<Occluder>,
     /// Faces of every body of the view: depth-aware hidden lines.
     all: &'a Occluders,
+    cuts: &'a Cuts,
 }
 
 impl<'a> Cutter<'a> {
@@ -1613,6 +1623,7 @@ impl<'a> Cutter<'a> {
         is_cut: bool,
         prims: &[ViewPrim],
         all: &'a Occluders,
+        cuts: &'a Cuts,
     ) -> Option<Self> {
         Plane::vertical(a, a + u)?;
         Some(Self {
@@ -1624,6 +1635,7 @@ impl<'a> Cutter<'a> {
             // cut fills (of every element) hide the edges behind the plane
             occ: prims.iter().filter_map(Occluder::of).collect(),
             all,
+            cuts,
         })
     }
 
@@ -1655,7 +1667,15 @@ impl<'a> Cutter<'a> {
         let at = crate::sections::cut_depth(lo, hi).filter(|_| is_cut);
         let cut = at.is_some();
         if let Some(d) = at {
-            let Some((regions, open)) = cut_outlines(m, a, u, d) else { return true };
+            let own;
+            let (regions, open) = match self.cuts.get(&cut_key(m)) {
+                Some(c) => c,
+                None => {
+                    let Some(c) = cut_outlines(m, a, u, d) else { return true };
+                    own = c;
+                    &own
+                }
+            };
             for (outer, holes) in regions {
                 outer.iter().for_each(|&p| grow(p));
                 let pts = |r: &[V2]| r.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>();
@@ -1663,13 +1683,13 @@ impl<'a> Cutter<'a> {
                     table,
                     element: id,
                     material: material.to_string(),
-                    rings: pts(&outer),
+                    rings: pts(outer),
                     holes: holes.iter().map(|h| pts(h)).collect(),
                 };
                 occ.extend(Occluder::of(&p));
                 prims.push(p);
             }
-            for l in &open {
+            for l in open {
                 for w in l.windows(2) {
                     let (p, q) = (w[0], w[1]);
                     grow(p);
