@@ -7,11 +7,17 @@ use ddc_model::{LayerSpec, RoofKind, RoofSpec};
 
 #[test]
 fn timing_of_a_thousand_roofs() {
+    for n in [250, 500, 1000] {
+        measure(n);
+    }
+}
+
+fn measure(n: i32) {
     let mut m = Model::open(":memory:").unwrap();
     let level = m.add_level("L1", 0.0).unwrap();
     let layer = LayerSpec { material: "Timber".into(), thickness: 0.2 };
     let slab_type = m.add_slab_type("Roof", &[layer]).unwrap();
-    for i in 0..1000 {
+    for i in 0..n {
         let (x, y) = (f64::from(i % 40) * 15.0, f64::from(i / 40) * 15.0);
         let ring = vec![(x, y), (x + 10.0, y), (x + 10.0, y + 8.0), (x, y + 8.0)];
         let kind = RoofKind::Footprint { ring, slopes: vec![Some(35.0), None, Some(35.0), None], mansard: None };
@@ -32,5 +38,5 @@ fn timing_of_a_thousand_roofs() {
         let roofs: i64 = back.sql().query_row("SELECT count(*) FROM roof", [], |r| r.get(0)).unwrap();
         line += &format!(" | run {run}: export_ms={out} import_ms={first} reimport_ms={again} bytes={} roofs={roofs}", text.len());
     }
-    panic!("TIMING1000{line}");
+    println!("TIMING n={n}{line}");
 }
