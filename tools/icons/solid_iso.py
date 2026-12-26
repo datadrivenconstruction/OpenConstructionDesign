@@ -115,14 +115,14 @@ class Iso:
         return ink + self.body
 
 
-def flat(m, dark, solid_, detail=()):
+def flat(m, dark, solid_, detail=(), shown=None):
     """A front view on the 16 grid: (path, fill) pairs; `solid_` also makes the contour."""
     halo = "".join(d for d, _ in solid_)
     if dark:
         edges = {t[k] for t in MAT.values() for k in (2, 3)}
         solid_ = [(d, lift(f) if f in edges else f) for d, f in solid_]
         detail = [(d, lift(f) if f in edges else f) for d, f in detail]
-    ink = [] if dark else [f'<path d="{halo}" stroke="{INK}" stroke-width="1" fill="{INK}"/>']
+    ink = [] if dark else [f'<path d="{halo}" stroke="{INK}" stroke-width="{32 / (shown or m):.3g}" fill="{INK}"/>']
     body = ink + [f'<path d="{d}" fill="{f}"/>' for d, f in list(solid_) + list(detail)]
     return body if m == 16 else [f'<g transform="scale({m / 16:g})">'] + body + ["</g>"]
 
@@ -156,11 +156,12 @@ def door_front(m, dark):
     """Front view: a thin frame, the dark opening and the leaf swung well out with its handle."""
     w, c = MAT["wood"], MAT["conc"]
     edge = lift(w[2]) if dark else w[2]
-    body = flat(16, dark, [("M2 1H14V15H12V3H4V15H2Z", c[1]), (rc(4, 3, 12, 15), INK if not dark else "#0E1013"),
+    body = flat(16, dark, shown=m, solid_=[("M2 1H14V15H12V3H4V15H2Z", c[1]), (rc(4, 3, 12, 15), INK if not dark else "#0E1013"),
                  ("M4 3L9 6V16L4 15Z", w[1])],
-                [(rc(2, 1, 14, 2), c[0]), ("M9 6L11 5V15L9 16Z", edge), ("M5 5L8 7V8L5 7Z", w[0]), ("M5 12L8 12.5V14.5L5 14Z", w[0]),
+                detail=[(rc(2, 1, 14, 2), c[0]), ("M9 6L11 5V15L9 16Z", edge), ("M5 5L8 7V8L5 7Z", w[0]), ("M5 12L8 12.5V14.5L5 14Z", w[0]),
                  (rc(6, 9, 8, 11), INK)])
-    return [f'<g transform="scale({m / 16:g})">'] + body + ["</g>"]
+    shift = "translate(0 0.5) " if m == 24 else ""  # rows of the frame on whole pixels
+    return [f'<g transform="{shift}scale({m / 16:g})">'] + body + ["</g>"]
 
 
 def _roof(g, L, W, H, t, mirror):

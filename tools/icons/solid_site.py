@@ -171,7 +171,7 @@ def contours(g):
 def boundary(g):
     pts = [(6, 8), (21, 5), (27, 19), (15, 27), (5, 21)]
     dashed(g, pts, tone="ink")
-    together(g, lambda: [g.disc(x, y, 3, "act") for x, y in pts])
+    together(g, lambda: [g.disc(x, y, 3.5, "act") for x, y in pts])
 
 
 @glyph("edit-points")
@@ -191,7 +191,7 @@ def smooth(g):
     k = g.m / 32
     zig = [(2, 13), (8, 4), (14, 13), (20, 4), (26, 13), (30, 7)]
     g.line([[(x * k, y * k) for x, y in zig]], "ink", W(g) + (g.m == 32))
-    _wave(g, 24, 4, "act", W(g) + (4 if g.m == 32 else 2))
+    _wave(g, 23, 4, "act", W(g) + (4 if g.m == 32 else 2))
 
 
 @glyph("flatten")
@@ -276,12 +276,17 @@ def rebar_show(g):
 @glyph("gridshell")
 def gridshell(g):
     k = g.m / 32
+    if g.m == 16:  # whole-pixel steps: an arc fades at this size
+        g.path("M1 13V9H2V7H3V6H4V5H6V4H10V5H12V6H13V7H14V9H15V13Z", g.tone("act_rim"))
+        g.path("M7 4H9V13H7ZM2 9H14V10H2Z", g.tone("soft"))
+        return
     dome = f"M{2 * k} {25 * k}A{14 * k} {18 * k} 0 0 1 {30 * k} {25 * k}Z"
-    g.path(dome, g.tone("act"))
-    g.path(f"M{2 * k + 1} {25 * k - 1}A{14 * k - 1} {18 * k - 1} 0 0 1 {30 * k - 1} {25 * k - 1}Z", g.tone("soft"))
+    g.path(dome, g.tone("act_rim"))
+    if not g.small:
+        g.path(f"M{2 * k + 1} {25 * k - 1}A{14 * k - 1} {18 * k - 1} 0 0 1 {30 * k - 1} {25 * k - 1}Z", g.tone("soft"))
     ribs = [f"M{16 * k} {8 * k}V{25 * k}", f"M{9 * k} {25 * k}C{9 * k} {16 * k} {12 * k} {9 * k} {16 * k} {8 * k}"
             f"C{20 * k} {9 * k} {23 * k} {16 * k} {23 * k} {25 * k}", f"M{5 * k} {17 * k}H{27 * k}"]
-    g.out.append(f'<path d="{"".join(ribs)}" stroke="{g.tone("act")}" stroke-width="{W(g)}"/>')
+    g.out.append(f'<path d="{"".join(ribs)}" stroke="{g.tone("soft" if g.small else "act")}" stroke-width="{W(g)}"/>')
 
 
 @glyph("spark")

@@ -37,11 +37,11 @@ def blend(g, mat):
 
 
 def revolve(g, mat):
-    n = 20
+    n = 20 if mat != "ghost" else 8  # fewer facets: each one is a dashed edge
     plan = [(8 + 8 * math.cos(2 * math.pi * i / n), 8 + 8 * math.sin(2 * math.pi * i / n)) for i in range(n)]
     g.slab(plan, 0, 13, mat, mat != "ghost")
     x, y = g.p(8, 8, 13)
-    g.mark(arc_arrow(x, y, 7.5, 150, 390, 1.6, 2.4), g.arrow)
+    g.mark(arc_arrow(x, y, 7, 160, 370, 1.3, 2.4), g.arrow)
 
 
 _L = [(0, 0), (19, 0), (19, 7), (7, 7), (7, 19), (0, 19)]
@@ -49,8 +49,8 @@ _L = [(0, 0), (19, 0), (19, 7), (7, 7), (7, 19), (0, 19)]
 
 def sweep(g, mat):
     g.slab(_L, 0, 8, mat, mat != "ghost")
-    pts = [g.p(x, y, 8) for x, y in ((2, 16), (5, 16), (5, 5), (13, 5), (13, 2), (19, 3.5), (13, 8), (13, 6),
-                                     (4, 6), (4, 16))]
+    pts = [g.p(x, y, 8) for x, y in ((1.5, 17), (1.5, 1.5), (12, 1.5), (12, -1.5), (20, 3.5), (12, 8.5),
+                                     (12, 5.5), (5.5, 5.5), (5.5, 17))]
     g.mark(pts, g.arrow)
 
 
@@ -85,7 +85,7 @@ def form(name, big, void):
                 return flat(m, dark, [(body, tone)], [(mark, "#78A5F8" if dark else BLUE)])
             fill = "#26344F" if dark else "#E6EEFD"
             line = "#78A5F8" if dark else BLUE
-            parts = [f'<path d="{body}" fill="{fill}" stroke="{line}" stroke-width="1.5" stroke-dasharray="3 1.5"/>',
+            parts = [f'<path d="{body}" fill="{fill}" stroke="{line}" stroke-width="2" stroke-dasharray="4 1"/>',
                      f'<path d="{mark}" fill="{line}"/>']
             return [f'<g transform="scale({m / 16:g})">'] + parts + ["</g>"]
 
@@ -102,8 +102,8 @@ def form(name, big, void):
         parts = g.parts()
         if void:
             edges = "".join(g.faces)
-            parts.insert(len(parts) - 1, f'<path d="{edges}" stroke="{g.arrow}" stroke-width="{max(2 * g.k, 1.3):g}"'
-                                         f' stroke-dasharray="{4.5 * g.k:g} {1.3 * g.k:g}"/>')
+            parts.insert(len(parts) - 1, f'<path d="{edges}" stroke="{g.arrow}" stroke-width="2"'
+                                         f' stroke-dasharray="{5 * g.k:g} {1 * g.k:g}"/>')
         return parts
 
     element(name)(draw)

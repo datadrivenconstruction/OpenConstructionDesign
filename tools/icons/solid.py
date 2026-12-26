@@ -192,14 +192,16 @@ def draw(name, m, dark):
 
 
 def write(root):
-    import solid_annotate  # noqa: F401
-    import solid_arch  # noqa: F401
-    import solid_forms  # noqa: F401
-    import solid_iso  # noqa: F401
-    import solid_modify  # noqa: F401  (registers its glyphs)
-    import solid_site  # noqa: F401
-    import solid_start  # noqa: F401
-    import solid_view  # noqa: F401
+    import solid_annotate  # noqa: F401  (registers its drawings)
+    import solid_arch  # noqa: F401  (registers its drawings)
+    import solid_file  # noqa: F401  (registers its drawings)
+    import solid_forms  # noqa: F401  (registers its drawings)
+    import solid_iso  # noqa: F401  (registers its drawings)
+    import solid_manage  # noqa: F401  (registers its drawings)
+    import solid_modify  # noqa: F401  (registers its drawings)
+    import solid_site  # noqa: F401  (registers its drawings)
+    import solid_start  # noqa: F401  (registers its drawings)
+    import solid_view  # noqa: F401  (registers its drawings)
 
     root = Path(root)
     for style, dark in (("solid_light", False), ("solid_dark", True)):

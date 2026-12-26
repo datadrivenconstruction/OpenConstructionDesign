@@ -604,7 +604,8 @@ def _capsule(x0, y0, x1, y1):
 @glyph("warning")
 def warning(g):
     """Amber, its own signal colour beside red; the tip is a point at every size."""
-    _free(g, [(16, 0), (32, 30), (0, 30)], "amber_rim")
+    base = g.s(30) * 32 / g.m  # the bottom row on a whole pixel
+    _free(g, [(16, 0), (32, base), (0, base)], "amber_rim")
     _free(g, [(16, 4), (29, 28), (3, 28)], "amber")
     g.path(f"M{g.s(14)} {g.s(11)}H{g.s(18)}V{g.s(20)}H{g.s(14)}Z"
            f"M{g.s(14)} {g.s(22)}H{g.s(18)}V{g.s(26)}H{g.s(14)}Z", "#3A2A00")
