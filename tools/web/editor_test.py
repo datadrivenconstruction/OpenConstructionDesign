@@ -363,6 +363,60 @@ class T:
         assert p.g.locator("#ddcs-progress").count() == 0, "it started reading although the question was dismissed"
         assert p.counts() == before
         big.unlink()
+    def web_6_a_turned_view_keeps_whole_shadows(self):
+        """WebGL2: while the view turns only the near shadow map is drawn, over a cleared part of the
+        atlas; the picture at rest is the one with every map drawn anew."""
+        ctx = self.context(WIDE)
+        ctx.add_init_script("localStorage.setItem('ddc.prefs', 'gfx_level=balanced\\n')")
+        p = self.demo(ctx)
+        p.act(lambda: p.key("Control+3"))
+
+        def maps():
+            t = p.ev("window.ddc.ed.shadow_probe()")
+            assert "on: true" in t and "effects: true" in t, f"no sun shadow: {t}"
+            return [int(re.search(rf"\b{k}: (\d+)", t)[1]) for k in ("drawn", "maps")]
+
+        def middle():
+            from PIL import Image
+
+            p.g.mouse.move(5, 5)
+            p.settle()
+            return Image.open(io.BytesIO(p.g.screenshot())).convert("RGB").crop((520, 220, 1080, 720))
+
+        x, y = 800, 480
+        start, before = middle(), maps()
+        for _ in range(3):
+            # short: a long turn on a slow adapter gives up its shadows until it ends
+            p.g.mouse.move(x, y)
+            p.g.keyboard.down("Shift")
+            p.g.mouse.down(button="middle")
+            for k in range(1, 5):
+                f0 = p.screen()["frame"]
+                p.g.mouse.move(x + 12 * k, y)
+                for _ in range(100):
+                    if p.screen()["frame"] > f0:
+                        break
+                    p.g.wait_for_timeout(30)
+            p.g.mouse.up(button="middle")
+            p.g.keyboard.up("Shift")
+            p.settle()
+        got, after = middle(), maps()
+        self.shot(p, "view_3d_turned")
+        assert got.tobytes() != start.tobytes(), "the view did not turn"
+        frames, singles = (b - a for a, b in zip(before, after))
+        assert frames >= 6, f"only {frames} frames drew shadows"
+        assert singles <= frames + 2, f"{singles} maps in {frames} frames: the far one was drawn again"
+        # an edit and its undo draw every map anew, for the same model
+        p.ev("window.ddc.ed.select_wall(0)")
+        p.act(lambda: p.ev("window.ddc.ed.move_selection(0.5, 0.5)"))
+        p.act(lambda: p.ev("window.ddc.ed.run_command('edit.undo')"))
+        p.key("Escape")
+        want = middle()
+        assert maps()[1] >= after[1] + 2, "the edit did not draw the maps anew"
+        off = sum(a != b for a, b in zip(got.getdata(), want.getdata()))
+        self.shot(p, "view_3d_turned_anew")
+        assert off == 0, f"{off} pixels differ from the picture with fresh shadows"
+        assert not p.errors, p.errors
 
     # ---- run
     def run(self):

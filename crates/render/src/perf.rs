@@ -801,6 +801,8 @@ pub struct ShadowProbe {
     pub on: bool,
     pub tris: u64,
     pub drawn: u64,
+    /// Single maps of the atlas drawn before this frame.
+    pub maps: u64,
     pub light: [f32; 3],
     pub ground: f32,
 }

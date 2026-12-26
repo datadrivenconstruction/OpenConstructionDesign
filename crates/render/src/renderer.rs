@@ -2818,6 +2818,7 @@ impl Renderer {
             on: self.shadow,
             tris: self.chunks.total_triangles(),
             drawn: self.shadow_draws,
+            maps: self.shadow_maps,
             light: [u.light_dir[0], u.light_dir[1], u.light_dir[2]],
             ground: u.view[3],
         });
