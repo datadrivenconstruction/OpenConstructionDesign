@@ -25,22 +25,24 @@ pub struct PMass {
     pub spec: MassSpec,
 }
 
-/// Volume, centroid and box of a closed set of triangles.
-fn extent(tris: impl Iterator<Item = [V3; 3]>) -> Option<(f64, V3, V3, V3)> {
+/// Volume, centroid, box and surface of a closed set of triangles.
+fn extent(tris: impl Iterator<Item = [V3; 3]>) -> Option<(f64, V3, V3, V3, f64)> {
     let (mut o, mut vol, mut mom) = (None, 0.0, v3(0.0, 0.0, 0.0));
+    let mut area = 0.0;
     let (mut lo, mut hi) = (v3(f64::MAX, f64::MAX, f64::MAX), v3(f64::MIN, f64::MIN, f64::MIN));
     for t in tris {
         let o = *o.get_or_insert(t[0]);
         let [a, b, c] = t.map(|p| p - o);
         let d = a.cross(b).dot(c) / 6.0;
         vol += d;
+        area += (b - a).cross(c - a).len() / 2.0;
         mom = mom + (a + b + c) * (d / 4.0);
         for p in t {
             lo = v3(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z));
             hi = v3(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z));
         }
     }
-    (vol.abs() > 1e-12).then(|| (vol.abs(), o.unwrap_or(lo) + mom * (1.0 / vol), lo, hi))
+    (vol.abs() > 1e-12).then(|| (vol.abs(), o.unwrap_or(lo) + mom * (1.0 / vol), lo, hi, area))
 }
 
 /// Mass from the values `kv` of the `DDC_MassForm` set of the proxy `e` on the storey with that
@@ -62,8 +64,9 @@ pub(super) fn mass(
     // another program may have moved or reshaped the proxy and kept the set: its body counts
     let (Some(a), Some(b)) = (extent(fans), extent(tris)) else { return Err(bad) };
     let near = |p: V3, q: V3| (p - q).len() < 1e-3;
-    let skin = 1e-4 * body.area().max(1e-6);
-    if !near(a.1, b.1) || !near(a.2, b.2) || !near(a.3, b.3) || (a.0 - b.0).abs() > skin {
+    // 0.01 mm over the surface; an opening cut there shows in the surface before the volume
+    let skin = 1e-5 * a.4;
+    if !near(a.1, b.1) || !near(a.2, b.2) || !near(a.3, b.3) || (a.0 - b.0).abs() > skin || (a.4 - b.4).abs() > skin {
         return Err("the body of a mass was changed by another program: read as a plain body");
     }
     let spec = MassSpec {

@@ -135,7 +135,7 @@ pub(crate) fn drop_element(
                 snaps.save(db, t, "mass", id)?;
                 db.execute(&format!("DELETE FROM {t} WHERE mass=?1"), [id])?;
             }
-            snaps.push(crate::mass::unlink_bools(db, id)?);
+            snaps.push(crate::mass::unlink_deleted(db, id)?);
             db.execute("DELETE FROM mass_qty WHERE mass=?1", [id])?;
         }
         "solid" => {

@@ -394,6 +394,30 @@ fn a_mass_cut_and_whole_again_is_one_element() {
     assert!(back.check_integrity().unwrap().is_empty());
 }
 
+/// A mass the next file no longer has goes; painted here it stays, as a conflict.
+#[test]
+fn a_painted_mass_is_not_removed_with_the_file() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let id = mass(&mut m, l);
+    let with = export_ifc_with(&m, &opts(IfcSchema::Ifc4)).unwrap().0;
+    m.delete_mass(id).unwrap();
+    let without = export_ifc_with(&m, &opts(IfcSchema::Ifc4)).unwrap().0;
+    for paint in [false, true] {
+        let mut back = Model::open(":memory:").unwrap();
+        crate::ifc::import_ifc(&mut back, with.as_bytes()).unwrap();
+        let id = back.masses().unwrap()[0];
+        if paint {
+            let face = back.mass_faces(id).unwrap()[0].tag;
+            back.paint_face(id, face, Some("brick")).unwrap();
+        }
+        let policy = ddc_model::source::Policy { delete_removed: true, allow_mass_change: false };
+        crate::ifc::import_plan(&mut back, plan_bytes(without.as_bytes()).unwrap(), policy).unwrap();
+        assert_eq!(back.masses().unwrap().len(), usize::from(paint));
+        assert_eq!(back.conflicts(None).unwrap().len(), usize::from(paint));
+    }
+}
+
 /// Closed box of edge `n` cells of size `h`, each side an n x n grid of triangle pairs.
 fn grid_box(n: u32, h: f64) -> (Vec<V3>, Vec<[u32; 3]>) {
     let mut ids: HashMap<[u32; 3], u32> = HashMap::new();
