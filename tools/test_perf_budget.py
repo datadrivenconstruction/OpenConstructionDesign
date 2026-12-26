@@ -16,7 +16,7 @@ import perf_budget as b
 
 def line(size=100000, calib=0.03, **kw):
     base = {"target": size, "elements": size + 5, "calib_secs": calib, "open_ms": 1000.0, "plan_regen_ms": 200.0,
-            "select_click_ms": 10.0, "ifc_export_ms": 5000.0, "peak_memory_bytes": 2048 * 1048576}
+            "select_click_ms": 30.0, "save_ms": 900.0, "save2_ms": 900.0, "ifc_export_ms": 5000.0, "peak_memory_bytes": 2048 * 1048576}
     base.update(kw)
     return base
 
@@ -171,7 +171,7 @@ class Ledger(unittest.TestCase):
 
     def test_the_two_commits_take_turns_and_the_baseline_gets_one_plain_run(self):
         code, out, trees, recs = self.measured("--ab-ref", "last-release")
-        self.assertEqual((code, trees), (0, ["this", "other", "other", "this"]))
+        self.assertEqual((code, trees), (0, ["this", "other", "other", "this"] * 2))
         self.assertIn("against v1.2.3, same machine", out)
         self.assertEqual([(r["open_ms"], r["calib_secs"]) for r in recs], [(1001.0, 0.03)])
 

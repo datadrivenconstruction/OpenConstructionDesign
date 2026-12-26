@@ -19,7 +19,7 @@ bare 10 %. A metric without a baseline is reported and passes. A baseline is mad
 a main run, committed with the ledger.
 
 --ab-ref also measures another commit in turn with this one on the same machine (this, other, other,
-this). Both comparisons are printed and either one fails the run: the pair is blind to a slow creep over
+this, twice) and judges the best value of each side. Both comparisons are printed and either one fails the run: the pair is blind to a slow creep over
 many releases, the baseline to a machine the calibration does not describe. A pair that was asked for and
 could not be made, and with --render a full 3D picture or orbit that was not measured, fail as well.
 """
@@ -29,6 +29,7 @@ import json
 import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -58,6 +59,16 @@ METRICS = {
     "gpu_full_100k_ms": ("ms", True, True),
     "orbit_100k_fps": ("fps", False, True),
 }
+# Times of one sample under about 5 s: these scatter, so the pair takes SAMPLES of them per side and judges the
+# best. The number is fixed: more samples only after a red would favour passing.
+SHORT = ("open_ms", "open_plan_ms", "first_frame_ms", "plan_regen_ms", "select_click_ms", "select_box_ms", "save_ms")
+SAMPLES, LONG_SAMPLES = 4, 2
+# Saving on Windows is now and then twice as fast, and the best of any number of samples is that one: each run
+# saves twice and the second best counts.
+SAVES = ("save_ms", "save2_ms")
+SCALE_TEST = os.path.join("crates", "app", "src", "elem", "scale_budget.rs")
+STEP_MIN = 240  # nothing new is started that would end later: perf.yml cuts the step off at 250
+STARTED = time.time()
 # 3D scene of the pair. The software renderer of Linux needs about 20 s for a frame of 100k elements and
 # some 77 frames for the full picture, so 100k is measured on Windows only.
 PAIR_SCENE = 20_000
@@ -137,7 +148,7 @@ def table(size, rows, against="baseline"):
     for name, b, c, ch, st in rows:
         lines.append(f"{name:<24} {'-' if b is None else format(b, '.1f'):>12} {'-' if c is None else format(c, '.1f'):>12} "
                      f"{'-' if ch is None else format(ch * 100, '+.0f') + '%':>8}  "
-                     + {"ok": "ok", "worse": "REGRESSION", "none": "no baseline", "gone": "NOT MEASURED"}[st])
+                     + {"ok": "under the floor, not judged" if METRICS[name][0] == "ms" and b and b * LIMIT < FLOOR_MS else "ok", "worse": "REGRESSION", "none": "no baseline", "gone": "NOT MEASURED"}[st])
     return "\n".join(lines)
 
 
@@ -293,14 +304,23 @@ def without_3d(sizes, system):
             if n != PAIR_SCENE and (n, system) != (OWN_SCENE, OWN_SCENE_OS)]
 
 
+def saves(lines):
+    return [x[k] for x in lines for k in SAVES if x.get(k) is not None]
+
+
 def best(lines):
-    """One line of the best value of every metric over `lines` (calibration neutral: paired runs)."""
+    """One line of the best value of every metric over `lines` (calibration neutral: paired runs); long times
+    and memory from the first LONG_SAMPLES lines, saving as the second best."""
     flat = [flatten(x) for x in lines]
     out = {"target": lines[0]["target"], "elements": lines[0]["elements"], "calib_secs": 1.0,
            "os": lines[0].get("os"), "runs": len(lines)}
     for k in {k for f in flat for k in f}:
-        v = [f[k] for f in flat if k in f]
+        v = [f[k] for f in (flat if k in SHORT else flat[:LONG_SAMPLES]) if k in f]
+        if not v:
+            continue
         out[k] = max(v) if not METRICS[k][1] else min(v)
+    if len(saves(lines)) > 1:
+        out["save_ms"] = sorted(saves(lines))[1]
     if "peak_memory_mb" in out:
         out["peak_memory_bytes"] = out.pop("peak_memory_mb") * 1048576
     return out
@@ -329,8 +349,9 @@ def ab_worktree(ref):
     d = os.path.join(os.path.dirname(ROOT), "ab_ref_tree")
     subprocess.run(["git", "fetch", "-q", "--depth", "1", "origin", ref], cwd=ROOT, check=True)
     subprocess.run(["git", "worktree", "add", "-q", "--detach", d, "FETCH_HEAD"], cwd=ROOT, check=True)
-    if not os.path.exists(os.path.join(d, "crates", "app", "src", "elem", "scale_budget.rs")):
+    if not os.path.exists(os.path.join(d, SCALE_TEST)):
         return None
+    shutil.copyfile(os.path.join(ROOT, SCALE_TEST), os.path.join(d, SCALE_TEST))  # one way of measuring for both
     return d
 
 
@@ -345,15 +366,23 @@ def why(e):
 def run_ab(size, reps, ref_dir, rounds):
     """Current tree and `ref_dir` measured alternately on this machine: the machine drops out.
     The third value says why `ref_dir` could not be measured; the current tree has its first line even then."""
-    cur, ref, failed = [], [], None
+    cur, ref, failed, longest = [], [], None, 0.0
     for n in range(rounds):
         # own target dir: cargo takes both trees for one package and would reuse the other one's binary
         pair = [(cur, ROOT, "target"), (ref, ref_dir, "target_ref")]
         for got, tree, target in pair if n % 2 == 0 else reversed(pair):
+            t0, at = time.time(), (time.time() - STARTED) / 60
+            if at + longest > STEP_MIN:
+                failed = f"{at:.0f} min used, the next run needs up to {longest:.0f}, limit {STEP_MIN} min"
+                break
             try:
                 got.append(cargo_line(size, reps, tree, target))
+                took = (time.time() - t0) / 60
+                longest = max(longest, took) if n else 0.0  # the first run of a tree compiles as well
+                print(f"-- {size}: run {len(got)} of {rounds} of {'this' if got is cur else 'the other'} tree took {took:.1f} min, "
+                      f"{at + took:.0f} of {STEP_MIN} min used", flush=True)
             except FAILED as e:
-                if got is cur:
+                if got is cur and not cur:
                     raise
                 failed = why(e)
                 break
@@ -363,6 +392,16 @@ def run_ab(size, reps, ref_dir, rounds):
         x["target"] = size
         x["os"] = platform.system()
     return cur, ref, failed
+
+
+def raw_samples(size, name, cur, ref):
+    """Every sample of the short times, also those the verdict does not use."""
+    side = lambda x, k: [x.get(s) for s in (SAVES if k == "save_ms" else (k,))]
+    rows = [f"{size} elements, all samples of the short times in the order of each side (this, {name}, {name}, this, and so on)"]
+    for k in SHORT:
+        mine, other = (" ".join("-" if v is None else f"{v:.1f}" for x in lines for v in side(x, k)) for lines in (cur, ref))
+        rows.append(f"{k:<24} this {mine} | {name} {other}")
+    return "\n".join(rows) + "\n"
 
 
 def reds(size, rows, base, cur, against):
@@ -422,7 +461,7 @@ def main(argv=None):
     if a.check:
         lines = [json.loads(x) for x in open(a.check, encoding="utf-8") if x.strip()]
     else:
-        lines, ab, missing = [], {}, []
+        lines, ab, missing, notes = [], {}, [], []
         name, ref_dir = a.ab_ref, None
         try:
             if name == "last-release":
@@ -434,11 +473,15 @@ def main(argv=None):
             missing.append(f"{name} NOT COMPARED: {why(e)}")
         for size in (int(x) for x in a.sizes.split(",")):
             if ref_dir:
-                cur, ref, failed = run_ab(size, a.reps, ref_dir, 2)
+                cur, ref, failed = run_ab(size, a.reps, ref_dir, SAMPLES)
                 if failed:
                     missing.append(f"{size}: {name} NOT COMPARED: {failed}")
                 else:
                     ab[size] = (name, best(ref), best(cur))
+                    for of, got in (("this tree", cur), (name, ref)):
+                        if len(saves(got)) != SAMPLES * len(SAVES):
+                            missing.append(f"{size}: save_ms NOT COMPARED: {len(saves(got))} of {SAMPLES * len(SAVES)} samples of {of}")
+                notes.append(raw_samples(size, name, cur, ref))
                 line = dict(cur[0])  # the baseline is one run as well, not the best of several
             else:
                 line = cargo_line(size, a.reps)
@@ -465,7 +508,7 @@ def main(argv=None):
                     missing += not_rendered(OWN_SCENE, own)
             lines.append(line)
         return run_check(lines, a.ledger, a.set_baseline, a.dashboard, ab, missing,
-                         without_3d([x["target"] for x in lines], platform.system()))
+                         notes + without_3d([x["target"] for x in lines], platform.system()))
     return run_check(lines, a.ledger, a.set_baseline, a.dashboard)
 
 
