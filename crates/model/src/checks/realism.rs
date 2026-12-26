@@ -310,53 +310,69 @@ fn box_gap(a: &[f64; 6], b: &[f64; 6]) -> f64 {
     s.sqrt()
 }
 
-/// Boxes on 1 m cells; one over too many cells (or not finite) is in `wide`, met by every query.
+/// Boxes on 1 m cells; one over too many cells is kept by its height layers if it is thin (a
+/// floor), else (tall, or not finite) in `wide`, met by every query.
 #[derive(Default)]
-struct BoxCells {
+pub(super) struct BoxCells {
     map: HashMap<[i64; 3], Vec<usize>>,
+    layers: HashMap<i64, Vec<usize>>,
     wide: Vec<usize>,
     boxes: usize,
     entries: usize,
 }
 
 const BOX_CELLS_MAX: f64 = 512.0;
-/// Cell entries kept in all; boxes added past it are `wide`.
+/// Cell entries kept in all; boxes added past it go by their layers.
 const CELL_ENTRIES_MAX: usize = 1_000_000;
+const BOX_LAYERS_MAX: i64 = 8;
 
 impl BoxCells {
-    /// Cells of a box grown by `pad`; `None` when there are too many of them.
-    fn cells(b: &[f64; 6], pad: f64) -> Option<impl Iterator<Item = [i64; 3]>> {
+    /// First and last cell of a box grown by `pad`, and the number of cells.
+    fn span(b: &[f64; 6], pad: f64) -> Option<([i64; 3], [i64; 3], f64)> {
         let lo: [f64; 3] = std::array::from_fn(|k| (b[k] - pad).floor());
         let hi: [f64; 3] = std::array::from_fn(|k| (b[k + 3] + pad).floor());
-        let n: f64 = (0..3).map(|k| hi[k] - lo[k] + 1.0).product();
         let small = |v: &f64| v.abs() < 1e9;
-        if !lo.iter().chain(&hi).all(small) || (0..3).any(|k| hi[k] < lo[k]) || n > BOX_CELLS_MAX {
+        if !lo.iter().chain(&hi).all(small) || (0..3).any(|k| hi[k] < lo[k]) {
             return None;
         }
-        let (a, z) = (lo.map(|v| v as i64), hi.map(|v| v as i64));
-        Some((a[0]..=z[0]).flat_map(move |x| {
-            (a[1]..=z[1]).flat_map(move |y| (a[2]..=z[2]).map(move |w| [x, y, w]))
-        }))
+        let n = (0..3).map(|k| hi[k] - lo[k] + 1.0).product();
+        Some((lo.map(|v| v as i64), hi.map(|v| v as i64), n))
     }
 
-    fn add(&mut self, n: usize, b: &[f64; 6]) {
+    fn cells(a: [i64; 3], z: [i64; 3]) -> impl Iterator<Item = [i64; 3]> {
+        (a[0]..=z[0]).flat_map(move |x| (a[1]..=z[1]).flat_map(move |y| (a[2]..=z[2]).map(move |w| [x, y, w])))
+    }
+
+    pub(super) fn add(&mut self, n: usize, b: &[f64; 6]) {
         self.boxes += 1;
-        match Self::cells(b, 0.0).filter(|_| self.entries < CELL_ENTRIES_MAX) {
-            Some(c) => {
-                for k in c {
+        match Self::span(b, 0.0) {
+            Some((a, z, count)) if count <= BOX_CELLS_MAX && self.entries < CELL_ENTRIES_MAX => {
+                for k in Self::cells(a, z) {
                     self.map.entry(k).or_default().push(n);
                     self.entries += 1;
                 }
             }
-            None => self.wide.push(n),
+            Some((a, z, _)) if z[2] - a[2] < BOX_LAYERS_MAX => {
+                for w in a[2]..=z[2] {
+                    self.layers.entry(w).or_default().push(n);
+                }
+            }
+            _ => self.wide.push(n),
         }
     }
 
     /// Numbers of the boxes that may lie within `tol` of `b`, rising; `None`: all may.
-    fn near(&self, b: &[f64; 6], tol: f64) -> Option<Vec<usize>> {
-        let cells = Self::cells(b, tol + 1e-6)?;
+    pub(super) fn near(&self, b: &[f64; 6], tol: f64) -> Option<Vec<usize>> {
+        let (a, z, count) = Self::span(b, tol + 1e-6)?;
+        // a wide query still goes by cells when that is cheaper than a scan of all boxes
+        if count > BOX_CELLS_MAX.max(self.boxes as f64 / 4.0) {
+            return None;
+        }
         let mut v = self.wide.clone();
-        for k in cells {
+        for w in a[2]..=z[2] {
+            v.extend(self.layers.get(&w).into_iter().flatten());
+        }
+        for k in Self::cells(a, z) {
             v.extend(self.map.get(&k).into_iter().flatten());
             // more hits than boxes: a plain scan is cheaper
             if v.len() > self.boxes {
