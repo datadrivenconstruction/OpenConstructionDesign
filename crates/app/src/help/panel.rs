@@ -139,7 +139,7 @@ fn chip(ui: &mut egui::Ui, th: &Theme, p: &ChipParts) -> bool {
     } else {
         0.0
     };
-    let row_start = kit::at_row_start(ui);
+    let row_start = ui.cursor().min.x <= ui.max_rect().left() + 0.5;
     // a wrapping Ui reports the whole line as its available width; the rest is before the wrap
     if !row_start && ui.available_rect_before_wrap().width() < whole + keys_w {
         ui.end_row();

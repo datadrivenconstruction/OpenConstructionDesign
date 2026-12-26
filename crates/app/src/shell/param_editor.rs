@@ -727,14 +727,12 @@ fn params_table(ui: &mut egui::Ui, th: &Theme, d: &mut Draft, ev: &Eval) {
                         resp.on_hover_text(msg.clone());
                     }
                 }
-                // the last column gives way where longer words widen the ones before it
-                let formula_w = ui.available_width().clamp(160.0, 260.0);
                 widgets::formula::formula(
                     ui,
                     th,
                     ("c.f", i),
                     &mut r.formula,
-                    formula_w,
+                    260.0,
                     &ev.formula[i],
                 );
                 ui.end_row();

@@ -354,7 +354,7 @@ fn cell<R>(ui: &mut egui::Ui, w: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R
     let h = control::HIT_MIN;
     ui.allocate_ui_with_layout(
         egui::vec2(w, h),
-        crate::ui_kit::from_near_end(ui),
+        egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
             ui.set_min_width(w);
             add(ui)
@@ -367,7 +367,7 @@ fn cell<R>(ui: &mut egui::Ui, w: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R
 struct LayerDrag(usize);
 
 /// Column widths: grip, number, function, material, thickness, priority, actions.
-fn columns(avail: f32, button: f32) -> [f32; 7] {
+fn columns(avail: f32) -> [f32; 7] {
     let fixed = [
         space::LG,
         space::XL,
@@ -375,7 +375,7 @@ fn columns(avail: f32, button: f32) -> [f32; 7] {
         0.0,
         layout::PROP_VALUE,
         control::HIT_MIN * 2.5,
-        button * 4.0 + space::XS * 3.0,
+        control::HIT_MIN * 4.0 + space::XS * 3.0,
     ];
     let gaps = space::SM * 6.0;
     let used: f32 = fixed.iter().sum::<f32>() + gaps;
@@ -425,7 +425,7 @@ fn table(
         .inner_margin(egui::Margin::same(space::SM as i8))
         .show(ui, |ui| {
             ui.set_min_width(avail - 2.0 * space::SM);
-            let w = columns((avail - 2.0 * space::SM).min(ui.available_width()), th.d().control + space::XS);
+            let w = columns((avail - 2.0 * space::SM).min(ui.available_width()));
             ui.spacing_mut().item_spacing.x = space::SM;
             ui.horizontal(|ui| {
                 let heads = [

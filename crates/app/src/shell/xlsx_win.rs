@@ -1709,7 +1709,7 @@ impl EditorApp {
                 ui.add(egui::Label::new(t("xlcell.intro")).wrap());
                 ui.add_space(SP_SM);
                 egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
-                    egui::Grid::new("xlcell_notes").num_columns(5).striped(true).show_sided(ui, "xlcell_notes", |ui| {
+                    egui::Grid::new("xlcell_notes").striped(true).show_sided(ui, "xlcell_notes", |ui| {
                         for h in ["xlcell.col_sheet", "xlcell.col_row", "xlcell.col_col", "xlcell.col_id", "xlcell.col_what"] {
                             ui.label(RichText::new(t(h)).strong());
                         }
@@ -1726,7 +1726,7 @@ impl EditorApp {
                                 xlsx::ExportNoteKind::Clipped => "xlcell.what_clipped",
                                 xlsx::ExportNoteKind::NonFinite => "xlcell.what_blank",
                             };
-                            ui.add(egui::Label::new(t(what)).wrap());
+                            ui.label(t(what));
                             ui.end_row();
                         }
                     });
