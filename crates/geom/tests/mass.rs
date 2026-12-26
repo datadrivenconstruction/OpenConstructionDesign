@@ -8,6 +8,9 @@ use ddc_geom::csg::{ftag, Body, BodyError};
 use ddc_geom::mass::*;
 use ddc_geom::{v2, v3, Tol};
 
+#[path = "data/turns.rs"]
+mod turns;
+
 const T: Tol = Tol {
     length: 1e-7,
     angle: 1e-9,
@@ -278,21 +281,15 @@ fn through_hole_takes_the_closed_form_path() {
     for t in fast.tags() {
         assert!((fast.tag_area(t) - general.tag_area(t)).abs() < 1e-9, "tag {t}");
     }
-    let time = |f: &dyn Fn() -> Body| {
+    let (tg, tf) = turns::best_in_turns("through_hole 256-gon", ["general", "closed form"], 10, |closed| {
         let s = Instant::now();
-        for _ in 0..5 {
-            std::hint::black_box(f());
-        }
-        s.elapsed().as_secs_f64() / 5.0
-    };
-    let tg = time(&|| block.boolean_general(&bore, ddc_geom::csg::BoolOp::Subtract, T));
-    let tf = time(&|| block.subtract(&bore, T));
-    let line = format!("TIMING through_hole 256-gon: general {:.3} ms, closed form {:.3} ms", tg * 1e3, tf * 1e3);
-    // the stderr handle is not captured by the test harness, so a passing run logs it too
-    {
-        use std::io::Write;
-        let _ = writeln!(std::io::stderr(), "{line}");
-    }
+        std::hint::black_box(if closed {
+            block.subtract(&bore, T)
+        } else {
+            block.boolean_general(&bore, ddc_geom::csg::BoolOp::Subtract, T)
+        });
+        s.elapsed().as_secs_f64()
+    });
     assert!(tf * 2.0 < tg, "closed form {tf} s vs general {tg} s");
 }
 
