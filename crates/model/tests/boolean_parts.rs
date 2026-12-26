@@ -75,11 +75,105 @@ fn only_the_result_counts_and_the_parts_come_back() {
     m.release_boolean(r).unwrap();
     assert_eq!(shown(&m, l), [a, b, r], "the link is released");
     m.undo().unwrap();
-    // without one part the result is a plain form and the other part is seen again
-    m.delete_mass(b).unwrap();
-    assert_eq!(shown(&m, l), [a, r], "a part is deleted");
+}
+
+/// While the result exists its other part stays hidden, whatever happens to the first one.
+#[test]
+fn a_deleted_part_brings_nothing_back() {
+    for gone_first in [false, true] {
+        let (mut m, l, a, b) = setup();
+        let r = join(&mut m, BoolOp::Subtract, a, b);
+        let (gone, left) = if gone_first { (a, b) } else { (b, a) };
+        m.delete_mass(gone).unwrap();
+        assert_eq!(shown(&m, l), [r], "a part is deleted");
+        near(total(&m), 45.0, "a part is deleted");
+        // a new form may get the number of the deleted one: it is no part
+        let far = cube(&mut m, l, (0., 1.2, 9.), (1., 1.8, 10.));
+        assert!(m.mass_measures().unwrap().iter().any(|x| x.mass == far));
+        m.undo().unwrap();
+
+        // the part that is left still drives the result, and the result moves as a whole
+        m.move_mass(left, (0.5, 0.0, 0.0)).unwrap();
+        near(total(&m), 45.0, "the part that is left moves");
+        m.undo().unwrap();
+        let low = |m: &Model| m.mass_body(r).unwrap().bbox().unwrap().0;
+        let was = m.mass(r).unwrap();
+        m.move_mass(r, (7.0, 0.0, 0.0)).unwrap();
+        near(low(&m).x, 7.0, "moved");
+        near(total(&m), 45.0, "moved");
+        m.undo().unwrap();
+        assert_eq!(m.mass(r).unwrap(), was);
+        m.move_elements(&[Target::Mass(r)], (7.0, 0.0)).unwrap();
+        near(low(&m).x, 7.0, "moved with the tool");
+        m.undo().unwrap();
+        assert_eq!(m.mass(r).unwrap(), was);
+
+        // a copy with the part that is left is linked like the original
+        m.copy_elements(&[Target::Mass(left), Target::Mass(r)], &[(10.0, 0.0)]).unwrap();
+        assert_eq!(shown(&m, l).len(), 2, "copy");
+        near(total(&m), 90.0, "copy");
+        m.undo().unwrap();
+        let clip = m.clip_copy(&[("mass", left), ("mass", r)]).unwrap();
+        m.clip_paste(&clip, &PasteOpts { dx: 10.0, dy: 0.0, level: PlaceLevel::Same }).unwrap();
+        assert_eq!(shown(&m, l).len(), 2, "paste");
+        m.undo().unwrap();
+
+        m.delete_mass(left).unwrap();
+        assert_eq!(shown(&m, l), [r], "both parts are deleted");
+        assert!(m.boolean_link(r).unwrap().is_none(), "a plain form now");
+        m.undo().unwrap();
+        m.delete_mass(r).unwrap();
+        assert_eq!(shown(&m, l), [left], "the result is deleted");
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert_eq!(shown(&m, l), [r]);
+        assert_eq!(m.boolean_link(r).unwrap().map(|x| (x.a, x.b)), Some((a, b)));
+    }
+}
+
+#[test]
+fn a_moved_result_takes_its_parts_along() {
+    let (mut m, l, a, b) = setup();
+    let r = join(&mut m, BoolOp::Intersect, a, b);
+    let c = cube(&mut m, l, (1., 1., 1.), (2., 2., 2.));
+    let r2 = join(&mut m, BoolOp::Intersect, r, c);
+    near(total(&m), 1.0, "chain");
+    // far enough that a half-moved chain would be empty
+    m.move_mass(r2, (50.0, 0.0, 0.0)).unwrap();
+    near(total(&m), 1.0, "moved chain");
+    near(m.mass_body(r2).unwrap().bbox().unwrap().0.x, 51.0, "moved chain");
+    near(m.mass_body(a).unwrap().bbox().unwrap().0.x, 50.0, "the first part");
     m.undo().unwrap();
-    assert_eq!(shown(&m, l), [r]);
+
+    // copies in height, linked
+    let all = [a, b, c, r, r2].map(Target::Mass);
+    m.copy_elements_z(&all, &[(20.0, 0.0, 30.0)]).unwrap();
+    assert_eq!(m.mass_measures().unwrap().len(), 2, "copy in height");
+    near(total(&m), 2.0, "copy in height");
+    m.undo().unwrap();
+
+    // the step inside the chain is deleted: its own parts go with it, nothing comes back
+    m.delete_mass(r).unwrap();
+    let ids: Vec<i64> = m.mass_measures().unwrap().iter().map(|x| x.mass).collect();
+    assert_eq!(ids, [r2], "the middle of the chain is deleted");
+    m.undo().unwrap();
+    assert_eq!(m.masses().unwrap(), [a, b, r, c, r2]);
+    near(total(&m), 1.0, "undo");
+}
+
+#[test]
+fn a_part_shared_with_a_body_left_behind_holds_the_move() {
+    let (mut m, l, a, b) = setup();
+    let r = join(&mut m, BoolOp::Subtract, a, b);
+    let d = cube(&mut m, l, (0., 0., 3.), (4., 4., 3.5));
+    let s = join(&mut m, BoolOp::Subtract, d, b);
+    let e = m.move_mass(r, (1.0, 0.0, 0.0)).unwrap_err();
+    assert!(e.to_string().contains(&format!("also shapes mass {s}")), "{e}");
+    let e = m.move_elements(&[Target::Mass(r)], (1.0, 0.0)).unwrap_err();
+    assert!(e.to_string().contains("select both"), "{e}");
+    m.move_elements(&[Target::Mass(r), Target::Mass(s)], (1.0, 0.0)).unwrap();
+    near(total(&m), 45.0 + 7.5, "both moved");
+    near(m.mass_body(b).unwrap().bbox().unwrap().0.x, 2.0, "the shared part moved once");
 }
 
 #[test]
