@@ -25,7 +25,7 @@ use crate::prefs::Prefs;
 use crate::wall_tool::Mode;
 
 /// Tables holding only what can be rebuilt: writing them does not make the project modified.
-const DERIVED: [&str; 23] = [
+const DERIVED: [&str; 24] = [
     "host_cut",
     "opening_shape",
     "mesh_proto",
