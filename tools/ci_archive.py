@@ -137,7 +137,7 @@ def build(group, out, tier, specs):
         # the rest of what the crate's job built and checked before
         rest = [["cargo", "build", "-p", crate, "--all-targets", "--locked", *fa]] if crate not in ci_shard.WEIGHTS else []
         if crate == "ddc-cli":
-            rest.append(["cargo", "check", "-p", "ddc-cli", "--locked"])
+            rest.append(["cargo", "test", "-p", "ddc-cli", "--locked", "--test", "help_build"])
         for c in rest:
             print("+ " + " ".join(c), flush=True)
             if subprocess.run(c, cwd=ROOT).returncode != 0:
