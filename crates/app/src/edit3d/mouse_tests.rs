@@ -20,6 +20,14 @@ fn two_walls(s: Scheme, gap: f64) -> (Rig, i64, i64) {
     (r, a, b)
 }
 
+/// Steps back, so that the ground around the walls is in the picture too.
+fn step_back(r: &mut Rig) {
+    r.view.camera.distance *= 2.0;
+    r.frame(vec![]);
+    let (at, rect) = (r.screen(1.5, -3.0, 0.0), r.view.e3.rect.unwrap());
+    assert!(rect.shrink(60.0).contains(at), "{at:?} is outside {rect:?}");
+}
+
 fn wheel(r: &mut Rig, unit: Unit, delta: egui::Vec2) {
     let modifiers = r.mods;
     r.frame(vec![Event::MouseWheel { unit, delta, modifiers }]);
@@ -87,6 +95,7 @@ fn near_xy(p: Vec3, x: f32, y: f32) -> bool {
 #[test]
 fn an_orbit_turns_around_the_middle_of_the_selection_and_the_model_without_one() {
     let (mut r, a, b) = two_walls(Scheme::Pro, 8.0);
+    step_back(&mut r);
     r.ed.selection = vec![Sel::Wall(a)];
     r.frame(vec![]);
     let (p, moved) = orbit(&mut r);
@@ -305,6 +314,7 @@ fn the_middle_button_leaves_a_running_command_and_the_selection() {
 #[test]
 fn ctrl_adds_and_shift_removes_by_clicks() {
     let (mut r, a, b) = two_walls(Scheme::Pro, 3.0);
+    step_back(&mut r);
     let (on_a, on_b, empty) = (r.screen(1.5, 0.0, 1.5), r.screen(1.5, 3.0, 2.5), r.screen(1.5, -3.0, 0.0));
     click_with(&mut r, on_a, Modifiers::NONE);
     assert_eq!(r.ed.selection, vec![Sel::Wall(a)]);
@@ -383,7 +393,8 @@ fn a_frame_of_the_other_schemes_takes_what_it_took() {
 fn ctrl_still_toggles_in_the_other_schemes() {
     use crate::edit3d::SelMods;
     let (mut r, a, _) = two_walls(Scheme::Classic, 3.0);
-    let on_a = r.screen(1.5, 0.0, 1.5);
+    // away from the middle, where the move handles of a selected wall are
+    let on_a = r.screen(0.4, 0.0, 0.6);
     click_with(&mut r, on_a, Modifiers::CTRL);
     assert_eq!(r.ed.selection, vec![Sel::Wall(a)]);
     click_with(&mut r, on_a, Modifiers::CTRL);

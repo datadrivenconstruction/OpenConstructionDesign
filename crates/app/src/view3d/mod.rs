@@ -309,6 +309,8 @@ pub struct Nav {
     pub home: Option<(Pose, bool)>,
     /// Pivot of the current orbit (selection or the point under the cursor at press time).
     pub pivot: Option<Vec3>,
+    /// Box of what the 3D editor has selected, set before each frame: `Viewport::e3` is away then.
+    pub picked: Option<Aabb>,
     /// Point of the model held by the current pan or zoom drag.
     pub held: Option<Vec3>,
     /// Hit point under the cursor before the current drag.
@@ -387,6 +389,7 @@ impl Default for Nav {
             loading: None,
             walk: None,
             center_orbit: None,
+            picked: None,
             held: None,
             press_hit: None,
             cube_turns: false,

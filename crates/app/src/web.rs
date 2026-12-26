@@ -256,7 +256,7 @@ impl WebEditor {
             .map_err(|_| err(format!("#{canvas_id} is not a canvas")))?;
         // a browser starts its own autoscroll on a middle press; `into_js_value` lets the page free it
         let middle = Closure::<dyn FnMut(web_sys::MouseEvent)>::new(|e: web_sys::MouseEvent| {
-            if e.button() == 1 {
+            if web_sys::MouseEvent::button(&e) == 1 {
                 e.prevent_default();
             }
         });

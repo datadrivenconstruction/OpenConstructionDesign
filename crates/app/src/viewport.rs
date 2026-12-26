@@ -271,7 +271,13 @@ impl Viewport {
 
     /// Box of everything selected.
     fn sel_box(&self, scene: &Scene) -> Option<Aabb> {
-        scene.bounds_of_set(&self.sel_set).or_else(|| self.e3.sel_aabb())
+        match (scene.bounds_of_set(&self.sel_set), self.nav.picked) {
+            (Some(mut a), Some(b)) => {
+                a.union(&b);
+                Some(a)
+            }
+            (a, b) => a.or(b),
+        }
     }
 
     /// What an orbit of the default scheme turns around: the centre of the whole selection, else

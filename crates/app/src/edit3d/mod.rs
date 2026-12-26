@@ -790,6 +790,7 @@ impl Edit3d {
             && !crate::mass_tools::capturing(ed)
             && (matches!(self.drag, Some(Drag3::Box { .. })) || self.body.is_some_and(|b| !b.live));
         view.modelling = self.busy() || plan_route::live(ed);
+        view.nav.picked = self.sel_aabb();
         // the picture may be of the model before the last change: what moved is not picked
         let clicked = view.show(ui, scene).filter(|c| {
             use crate::editor::storeys_bg::Old;
