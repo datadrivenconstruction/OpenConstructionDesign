@@ -102,34 +102,13 @@ pub mod sql_count {
                 w.statements += 1;
                 w.steps -= i64::from(s.get_status(VmStep));
             }),
-            TraceEvent::Profile(s, d) => {
-                let steps = i64::from(s.get_status(VmStep));
-                BY_SQL.with(|m| {
-                    let mut m = m.borrow_mut();
-                    let e = m.entry(s.sql().into_owned()).or_default();
-                    e.0 += d.as_micros() as u64;
-                    e.1 += 1;
-                });
-                add(|w| w.steps += steps)
-            }
+            TraceEvent::Profile(s, _) => add(|w| w.steps += i64::from(s.get_status(VmStep))),
             _ => {}
         }
     }
 
     pub(crate) fn journal_entry() {
         add(|w| w.journal += 1);
-    }
-
-    thread_local! {
-        static BY_SQL: std::cell::RefCell<std::collections::HashMap<String, (u64, u64)>> = Default::default();
-    }
-
-    /// (microseconds, runs, text) of the costliest statements since the last call.
-    pub fn top(n: usize) -> Vec<(u64, u64, String)> {
-        let mut v: Vec<_> = BY_SQL.with(|m| m.take()).into_iter().map(|(k, e)| (e.0, e.1, k)).collect();
-        v.sort_by(|a, b| b.0.cmp(&a.0));
-        v.truncate(n);
-        v
     }
 
     /// The work since the last call.

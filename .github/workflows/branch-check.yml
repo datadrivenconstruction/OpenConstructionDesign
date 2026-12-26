@@ -15,10 +15,14 @@ jobs:
           fetch-depth: 0
       - name: toolchain
         run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
-      - name: statements of the second import
+      - name: both sides in release
         run: |
-          set -o pipefail
-          cargo test --release --locked -p ddc-io --features ddc-model/sql-count --lib timing_of_a_thousand -- --nocapture 2>&1 | grep -E "^(TIMING|WORK|SQL|error|test result)|^ *-->" | tee timing.log
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/target"
+          for side in fe07813eac19a977c89933676debfed414465058 $GITHUB_SHA; do
+            git checkout -q -f --detach "$side"
+            echo "== side $side" | tee -a timing.log
+            cargo test --release --locked -p ddc-io --lib timing_of_a_thousand -- --nocapture 2>&1 | tail -n 15 | tee -a timing.log
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
