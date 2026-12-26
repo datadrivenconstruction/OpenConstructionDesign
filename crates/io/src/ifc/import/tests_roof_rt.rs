@@ -674,3 +674,29 @@ fn a_join_removed_here_stays_when_the_file_joins_a_new_roof() {
         assert_eq!((joins(&dst), kept, lost(&got.warnings)), (0, 1, 0), "{schema:?} {:?}", got.warnings);
     }
 }
+
+/// A join the user removed by hand stays removed when its target is deleted and taken back.
+#[test]
+fn a_join_removed_by_hand_stays_removed_when_its_target_comes_back() {
+    for schema in SCHEMAS {
+        let mut src = model(joined);
+        let main = roof_ids(&src)[0];
+        let t = text(&src, schema);
+        let mut dst = read(&t);
+        let ids = roof_ids(&dst);
+        dst.unjoin_roof(ids[1]).unwrap();
+        dst.delete_roof(ids[0]).unwrap();
+        let first = import_ifc(&mut dst, t.as_bytes()).unwrap();
+        assert_eq!(lost(&first.warnings), 0, "{schema:?} {:?}", first.warnings);
+
+        src.set_roof_edge_overhangs(main, &[Some(0.5), None, Some(0.5), None]).unwrap();
+        let t = text(&src, schema);
+        import_ifc(&mut dst, t.as_bytes()).unwrap();
+        let picks: Vec<_> = dst.conflicts(None).unwrap().iter().map(|c| (c.id, ddc_model::source::Pick::Theirs)).collect();
+        assert!(!picks.is_empty(), "{schema:?}");
+        dst.resolve_conflicts(&picks).unwrap();
+        let back = import_ifc(&mut dst, t.as_bytes()).unwrap();
+        import_ifc(&mut dst, t.as_bytes()).unwrap();
+        assert_eq!((roof_ids(&dst).len(), joins(&dst)), (2, 0), "{schema:?} {:?}", back.warnings);
+    }
+}
