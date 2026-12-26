@@ -97,12 +97,20 @@
  "api.cmd.redo_step": "Readu pasul care a fost anulat",
  "api.cmd.check_ids": "Verifică modelul față de un IDS",
  "api.cmd.export_ids_report": "Salvează raportul verificării IDS",
- "api.cmd.ids_to_issues": "Probleme din erorile IDS",
+ "api.cmd.ids_to_issues": "Sesizări din erorile IDS",
  "api.cmd.open_sample": "Deschide proiectul exemplu",
  "api.cmd.list_versions": "Listează versiunile păstrate ale proiectului",
  "api.cmd.compare_versions": "Compară două versiuni păstrate",
  "api.cmd.restore_version": "Cere restaurarea unei versiuni păstrate",
  "api.cmd.plan_rooms": "Planuri de etaj dintr-o listă de încăperi, cu cifrele lor",
  "api.cmd.layout_services": "Planifică instalațiile întregii clădiri",
- "api.cmd.place_underlay": "Plasează o imagine atașată sau o pagină PDF scanată sub plan la o scară cunoscută"
+ "api.cmd.place_underlay": "Plasează o imagine atașată sau o pagină PDF scanată sub plan la o scară cunoscută",
+ "api.cmd.list_loads": "Listează încărcările elementelor",
+ "api.cmd.list_clashes": "Listează testele și grupurile de coliziuni",
+ "api.cmd.review_clashes": "Stare, responsabil și comentariu pentru coliziuni",
+ "api.cmd.convert_coordinates": "Convertiți o poziție între sisteme de coordonate, cu grile naționale și altitudini",
+ "api.cmd.journal_read": "Jurnalul modificărilor: cine, când, ce",
+ "api.cmd.run_modal_analysis": "Rulează analiza modală",
+ "api.cmd.save_version": "Păstrează o versiune cu nume",
+ "api.cmd.site_context": "Contextul amplasamentului: vecini și date de hartă, distanțe, ore de soare și umbră"
 }

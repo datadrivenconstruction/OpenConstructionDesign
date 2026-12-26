@@ -391,6 +391,8 @@ fn entrance_edge(cells: &[Cell], w: Mm, d: Mm) -> Option<Edge> {
 /// then the parent reached earlier and the lower room index, as a plain scan would pick.
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 struct Cand {
+    /// A lift is nobody's way out: a door into it is the last resort.
+    parent_no_lift: bool,
     parent_circulates: bool,
     len: Mm,
     parent_pos: Reverse<usize>,
@@ -440,6 +442,7 @@ fn doors(cells: &[Cell], op: &Opener<'_>, l: &mut GLayout) -> Result<(), GenErro
         for &(j, e) in &adj[i] {
             if pos[j].is_none() {
                 heap.push(Cand {
+                    parent_no_lift: cells[i].kind != RoomKind::Lift,
                     parent_circulates: cells[i].kind.circulation(),
                     len: e.3 - e.2,
                     parent_pos: Reverse(reached - 1),

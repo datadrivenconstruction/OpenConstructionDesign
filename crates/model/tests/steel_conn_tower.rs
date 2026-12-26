@@ -100,7 +100,9 @@ fn the_300_m_tower_takes_gussets_at_its_brace_nodes() {
     let count = |id: i64| ends.iter().filter(|e| e.0 == id).count();
     assert!(ends.iter().all(|e| count(e.0) <= 2), "a brace has two ends");
     let pick: Vec<SteelConnSpec> = on_cols.iter().take(80).chain(crossings.iter().take(40)).cloned().collect();
+    let placed = ddc_model::solid_meshes_placed();
     let cids = m.add_steel_conns(&pick).unwrap();
+    assert_eq!(ddc_model::solid_meshes_placed() - placed, 0, "a repeated part takes the mesh of its form");
     assert_eq!(cids.len(), pick.len());
     let parts: usize = cids.iter().map(|id| m.steel_conn_parts(*id).unwrap().len()).sum();
     assert!(parts >= 200, "{parts} parts");

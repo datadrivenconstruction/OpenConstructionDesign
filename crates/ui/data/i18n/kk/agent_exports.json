@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "Дискідегі файл ауыстырылады, өзіңіздің сақталмаған өзгерістеріңізбен бірге.",
+ "ai.save_project.offer": "{file} жобасы сақталсын ба?",
+ "ai.save_project.save": "Жобаны сақтау",
+ "ai.save_project.sent": "Сақтау басталды",
  "ai.tool.export_pdf": "Парақтарды PDF форматына экспорттау",
  "ai.tool.export_xlsx": "XLSX файлын экспорттау",
- "ai.tool.save_project": "Жобаны сақтау ұсынылуда",
- "ai.save_project.offer": "{file} жобасы сақталсын ба?",
- "ai.save_project.note": "Дискідегі файл ауыстырылады, өзіңіздің сақталмаған өзгерістеріңізбен бірге.",
- "ai.save_project.save": "Жобаны сақтау",
- "ai.save_project.sent": "Сақтау басталды"
+ "ai.tool.save_project": "Жобаны сақтау ұсынылуда"
 }

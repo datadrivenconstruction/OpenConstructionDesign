@@ -216,9 +216,10 @@
  "whereis.view.filters": "视图过滤器",
  "whereis.arch.solid_extrusion": "实体形体",
  "whereis.arch.skylight": "屋顶窗",
- "whereis.arch.roof": "四坡屋顶, 山墙屋顶, 单坡屋顶",
+ "whereis.arch.roof": "四坡屋顶、双坡屋顶、单坡屋顶、按轮廓创建屋顶、屋顶轮廓",
  "whereis.help.whats_new": "版本说明",
  "whereis.app.tips": "提示",
  "whereis.app.messages": "通知, 消息日志",
- "cmd.app.messages": "消息"
+ "cmd.app.messages": "消息",
+ "whereis.help.licenses": "版本、关于、内部版本、程序信息"
 }

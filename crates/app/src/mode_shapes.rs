@@ -4,10 +4,13 @@
 //! window (mode, play, amplitude) and the overlay that draws the analytical members displaced by
 //! the chosen shape. Only the picture is scaled; nothing here is written to the project.
 
+use crate::off_why::Why as _;
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use egui::{Color32, Pos2, Rect, Stroke};
+
+use crate::units::{fmt_full, fmt_num_lang, fmt_percent_lang, parse_locale_number, DecimalMark, Lang};
 
 /// Seconds of one swing in the animation, whatever the real period: 0.05 s or 3 s both read.
 pub const SWING_S: f64 = 2.0;
@@ -86,9 +89,8 @@ pub fn playback(period: f64) -> (f64, f64) {
 }
 
 /// "x0.1": the speed of the animation against the real motion.
-pub fn rate_text(rate: f64) -> String {
-    let n = if rate >= 1.0 { format!("{rate:.0}") } else { format!("{rate}") };
-    format!("\u{00d7}{n}")
+pub fn rate_text(rate: f64, lang: Lang) -> String {
+    format!("\u{00d7}{}", fmt_full(rate, DecimalMark::for_lang(lang)))
 }
 
 /// The swing factor at time `t` for a shown period `shown`; with reduced motion, or when
@@ -155,17 +157,17 @@ pub fn mode_text(cat: &ddc_ui::i18n::Catalog, s: &Shapes, i: usize) -> String {
     let t = s.periods.get(i).copied().unwrap_or(0.0);
     let f = if t > 0.0 { 1.0 / t } else { 0.0 };
     let r = s.ratios.get(i).copied().unwrap_or_default();
+    let [x, y, z] = r.map(|k| fmt_percent_lang(k * 100.0, cat.lang));
+    // in Arabic the last percent sign would jump to the front of the figures
+    let mass = ddc_ui::rtl::isolate_ltr_if(&format!("X {x}, Y {y}, Z {z}"), cat.lang.is_rtl());
     format!(
-        "{} {}: T {:.3} {}, f {:.2} {}, X {:.1} %, Y {:.1} %, Z {:.1} %",
+        "{} {}: T {} {}, f {} {}, {mass}",
         cat.t("calc.modal.mode"),
         i + 1,
-        t,
+        fmt_num_lang(t, 3, cat.lang),
         cat.t("calc.modal.unit.s"),
-        f,
+        fmt_num_lang(f, 2, cat.lang),
         cat.t("calc.modal.unit.hz"),
-        r[0] * 100.0,
-        r[1] * 100.0,
-        r[2] * 100.0
     )
 }
 
@@ -192,7 +194,7 @@ pub fn notes_text(cat: &ddc_ui::i18n::Catalog, notes: &[ddc_model::RunNote]) -> 
     let label = |n: &String| crate::shell::panels::type_dialog::material_label(cat, cat.lang, n);
     let text = |n: &ddc_model::RunNote| {
         let names: Vec<String> = n.names.iter().map(label).collect();
-        n.fill(&cat.t(n.key), &names, |t| format!("{t:.1}"))
+        n.fill(&cat.t(n.key), &names, |t| fmt_num_lang(t, 1, cat.lang))
     };
     notes.iter().map(text).collect()
 }
@@ -219,12 +221,19 @@ pub(crate) fn block(ui: &mut egui::Ui, cx: &crate::hvac_values::Cx, shapes: &Opt
         let show = cat.t("calc.modal.show");
         let _ = ddc_ui::widgets::checkbox(ui, th, &mut v.on, &show).on_hover_text(cat.t("calc.modal.show_tip"));
         let hidden = cat.t("calc.modal.play_off_hidden");
+        let mut whole = true;
         ui.horizontal_wrapped(|ui| {
             let names: Vec<String> = (0..s.count()).map(|i| mode_text(cat, &s, i)).collect();
             let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-            let r = ddc_ui::widgets::dropdown(ui, th, "modal_mode", &mut v.mode, &refs, None);
+            let want = ddc_ui::widgets::field::dropdown_want(ui, th, &refs, 0.0);
+            let room = ui.available_width();
+            whole = want <= room;
+            let r = ddc_ui::widgets::dropdown(ui, th, "modal_mode", &mut v.mode, &refs, Some(want.min(room)));
             let _ = r.on_hover_text(cat.t("calc.modal.mode_tip"));
         });
+        if !whole {
+            cx.text(ui, &mode_text(cat, &s, v.mode), sem.text_primary);
+        }
         ui.horizontal_wrapped(|ui| {
             let motion = cat.t("calc.modal.play_off_motion");
             let ok = v.on && !v.reduced;
@@ -235,16 +244,24 @@ pub(crate) fn block(ui: &mut egui::Ui, cx: &crate::hvac_values::Cx, shapes: &Opt
                 (true, false) => cat.t("calc.modal.play_tip"),
             };
             let hit = ui.add_enabled_ui(ok, |ui| ddc_ui::widgets::Button::secondary(&label).tooltip(&tip, "").show(ui, th));
-            if hit.inner.clicked() {
+            if hit.inner.why_text(&tip).clicked() {
                 v.playing = !v.playing;
             }
             let (_, rate) = playback(s.periods.get(v.mode).copied().unwrap_or(0.0));
-            let _ = ui.label(rate_text(rate)).on_hover_text(cat.t("calc.modal.speed_tip").replace("{n}", &rate_text(rate)));
+            let rate = rate_text(rate, cat.lang);
+            let _ = ui.label(&rate).on_hover_text(cat.t("calc.modal.speed_tip").replace("{n}", &rate));
             ui.label(cat.t("calc.modal.amp"));
+            let lang = cat.lang;
+            let amp = egui::Slider::new(&mut v.amp, AMP_RANGE)
+                .logarithmic(true)
+                .suffix(" m")
+                .max_decimals(2)
+                .custom_formatter(move |n, _| fmt_num_lang(n, 2, lang))
+                .custom_parser(move |s| parse_locale_number(s, DecimalMark::for_lang(lang)).ok());
             let _ = ui
-                .add_enabled(v.on, egui::Slider::new(&mut v.amp, AMP_RANGE).logarithmic(true).suffix(" m").max_decimals(2))
+                .add_enabled(v.on, amp)
                 .on_hover_text(cat.t("calc.modal.amp_tip"))
-                .on_disabled_hover_text(cat.t("calc.modal.amp_off"));
+                .why_hover(cat.t("calc.modal.amp_off"));
         });
         if v.on && v.reduced {
             cx.text(ui, &cat.t("calc.modal.motion_static"), sem.text_secondary);

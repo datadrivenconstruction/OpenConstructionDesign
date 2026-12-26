@@ -24,7 +24,7 @@
  "ix.hint.edit": "bearbeiten",
  "ix.hint.drop": "hier ablegen",
  "ix.hint.distance": "Abstand eingeben",
- "ix.hint.drag_grip": "Griff ziehen",
+ "ix.hint.drag_grip": "Griff ziehen (Shift: gerade, Alt: frei)",
  "ix.hint.exact_value": "genauen Wert eingeben",
  "ix.hint.apply": "anwenden",
  "ix.hint.move_vertex": "Punkt verschieben",

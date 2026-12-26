@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "도면 시트 편집",
  "api.cmd.write_documents": "프로젝트 문서 본문",
  "ai.tool.edit_sheets": "도면 시트 편집",
- "ai.tool.write_documents": "프로젝트 문서 본문"
+ "ai.tool.write_documents": "프로젝트 문서 본문",
+ "doctext.col.paper": "용지",
+ "doctext.pack": "템플릿 팩",
+ "doctext.pack.apply": "적용",
+ "doctext.pack.done": "템플릿 팩 적용됨: {name}",
+ "doctext.pack.failed": "템플릿 팩이 적용되지 않았습니다: {error}",
+ "doctext.pack.hint": "해당 국가용 문서 제목과 장 문구를 설정합니다. 직접 작성한 문구는 유지됩니다",
+ "doctext.pack.none": "템플릿 팩 선택",
+ "doctext.sec.register": "도면"
 }

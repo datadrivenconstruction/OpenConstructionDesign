@@ -1,4 +1,6 @@
 {
+ "shv.scope_all": "koko rakennus",
+ "shv.scope": "Laajuus",
  "shv.plan": "Pohja",
  "shv.schedule": "Luettelo",
  "shv.active_view_drag_the_frame_sides_t": "Aktiivinen näkymä · vedä kehyksen reunoista rajataksesi · Esc poistuu",

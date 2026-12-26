@@ -32,5 +32,16 @@
  "fam.val.literal_material": "ตัวชิ้นส่วนมีวัสดุคงที่",
  "fam.val.literal_material.hint": "ให้ชิ้นส่วนมีพารามิเตอร์วัสดุ เพื่อให้เปลี่ยนผิวได้",
  "fam.val.small_body_coarse": "ชิ้นส่วนขนาดเล็กแสดงที่ระดับหยาบ",
- "fam.val.small_body_coarse.hint": "แสดงชิ้นส่วนขนาดเล็กเฉพาะระดับรายละเอียดที่ละเอียดกว่า"
+ "fam.val.small_body_coarse.hint": "แสดงชิ้นส่วนขนาดเล็กเฉพาะระดับรายละเอียดที่ละเอียดกว่า",
+ "fam.val.rule_broken": "กฎของแฟมิลีข้อหนึ่งไม่เป็นจริง",
+ "fam.val.rule_broken.hint": "เปลี่ยนพารามิเตอร์ที่ระบุ หรือแก้กฎหากความต้องการเปลี่ยนไป",
+ "fam.val.rule_unmeasured": "ไม่สามารถตรวจสอบกฎของแฟมิลีข้อหนึ่งได้",
+ "fam.val.rule_unmeasured.hint": "แสดงบอดีที่ระบุหรือทำให้ง่ายขึ้น",
+ "fam.val.rule_pending": "กำลังตรวจสอบกฎ",
+ "ai.check.family_rule": "แฟมิลี {0}: {1}",
+ "fam.val.rule_placed": "ชิ้นที่วางแล้วซึ่งฝ่าฝืนกฎ: {n}",
+ "fam.val.rule_progress": "กฎของแฟมิลี: {done} จาก {total}, {s} วิ",
+ "fam.val.rule_placed_unchecked": "ชิ้นที่วางแล้วซึ่งยังไม่ได้ตรวจกฎ: {n}",
+ "fam.val.rule_sampled": "ผนังและส่วนซ้อนทับตรวจที่จุดสุ่มตัวอย่าง ข้อบกพร่องเล็กระหว่างจุดอาจตกหล่น",
+ "ai.issue.rules_unchecked": "{0} ยังไม่ได้ตรวจตามกฎของแฟมิลี ใช้ run_checks ตรวจได้"
 }

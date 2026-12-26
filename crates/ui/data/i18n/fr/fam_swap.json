@@ -3,5 +3,11 @@
  "fam_swap.tip": "Remplacer la famille avec ses pièces : l'élément garde son hôte et sa position, le type suit par nom ou taille. Une seule annulation.",
  "fam_swap.none_tip": "Aucune autre famille de cette catégorie chargée ou en bibliothèque",
  "fam_swap.lib": "bibliothèque",
- "fam_swap.none": "cet élément n'a pas de famille à remplacer"
+ "fam_swap.none": "cet élément n'a pas de famille à remplacer",
+ "fam_swap.nest_new": "pas encore imbriqué",
+ "fam_swap.nest_none_tip": "Aucune autre pièce de cette catégorie n'est imbriquée, chargée ou intégrée",
+ "fam_swap.nest_own": "{target} (cet élément)",
+ "fam_swap.nest_reset": "Revenir à la pièce du type",
+ "fam_swap.nest_row": "Pièce {name}",
+ "fam_swap.nest_tip": "Remplacer cette pièce imbriquée sur cet élément seulement : son type et les autres éléments restent inchangés. Une seule étape d'annulation."
 }

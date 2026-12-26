@@ -29,5 +29,13 @@
  "versions.why.no_file": "Pas encore de fichier enregistré : les versions sont conservées à partir du premier enregistrement",
  "versions.why.opened_read_only": "Le projet est ouvert en lecture seule",
  "versions.why.read_only": "Le dossier {folder} est en lecture seule : aucune version ne peut y être conservée. Enregistrez le projet dans un dossier accessible en écriture",
- "versions.why.unsaved": "Enregistrez ou annulez d'abord vos modifications"
+ "versions.why.unsaved": "Enregistrez ou annulez d'abord vos modifications",
+ "versions.hint.keep_named": "Conserver le projet enregistré comme version nommée ; l'élagage ne la supprime jamais",
+ "versions.hint.named": "{name} par {author} : {message}. Cochez pour comparer",
+ "versions.keep_named": "Conserver une version nommée",
+ "versions.message_hint": "Ce qui a changé (facultatif)",
+ "versions.name_failed": "La version nommée n'a pas été conservée : {e}",
+ "versions.name_hint": "Nom de la version",
+ "versions.named": "Version « {name} » conservée",
+ "versions.why.no_name": "Saisissez d'abord un nom"
 }

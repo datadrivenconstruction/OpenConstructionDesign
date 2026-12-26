@@ -25,6 +25,7 @@
  "v3d.status.held_budget": "Ritas inte: {v} delar: över bildrutegränsen för detta grafikkort",
  "v3d.status.loading": "Läser in geometri: en del av modellen syns inte ännu",
  "v3d.status.coarse": "Förenklade former: {v}: den exakta meshen finns inte i minnet",
+ "v3d.status.view_only": "Endast förenklad vy: för lite ledigt minne för redigering ({v} GB krävs); ändringar, även material och färger, sparas och visas här efter ny öppning",
  "v3d.status.index": "Pekindex byggs: ingen hovring ännu, klick söker i allt",
  "v3d.status.refining": "Förfinar vyn: {v} kvar",
  "v3d.status.families": "Familjer ritade enklare: {v}: över triangelgränsen, exporter behåller alla detaljer"

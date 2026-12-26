@@ -36,7 +36,15 @@ fn bare(v: &J, path: &str, plain: &Plain) -> Result<(), String> {
         J::Object(o) => o
             .iter()
             .filter(|(k, _)| !plain.contains(k.as_str()))
-            .try_for_each(|(k, x)| bare(x, &format!("{path}/{k}"), plain)),
+            .try_for_each(|(k, x)| match x {
+                // the last value of these outlines is a side count or a plain factor
+                J::Array(a) if matches!(k.as_str(), "ngon" | "superellipse" | "egg") => a
+                    .iter()
+                    .take(a.len().saturating_sub(1))
+                    .enumerate()
+                    .try_for_each(|(i, y)| bare(y, &format!("{path}/{k}/{i}"), plain)),
+                _ => bare(x, &format!("{path}/{k}"), plain),
+            }),
         _ => Ok(()),
     }
 }

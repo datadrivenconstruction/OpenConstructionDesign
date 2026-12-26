@@ -17,5 +17,6 @@
  "railing.select_host": "Choisir l'hôte",
  "railing.edge_gone": "Garde-corps laissés en place, leur bord n'existe plus : {n}",
  "railing.length": "Longueur",
- "stair.deleted_with": "avec {n} garde-corps hébergés"
+ "stair.deleted_with": "avec {n} garde-corps hébergés",
+ "stair.plan_up": "MONTÉE"
 }

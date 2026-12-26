@@ -74,5 +74,19 @@
  "issues.sort.modified": "Siste endring",
  "issues.filter.overdue": "Bare forfalte",
  "issues.filter.anyone": "Hvem som helst",
- "tool.remark": "Endring av sak"
+ "tool.remark": "Endring av sak",
+ "issues.filter.markups": "Markeringer",
+ "issues.mark.count": "Markeringer ({n})",
+ "issues.mark.draw": "Tegn denne markeringen på det åpne arket; er en sak valgt, legges den til saken",
+ "issues.mark.draw_view": "Tegn denne markeringen: klikk punkter i en plan, et snitt, en tegnevisning eller 3D-visningen; er en sak valgt, legges den til saken",
+ "issues.mark.kind.arrow": "Pil",
+ "issues.mark.kind.cloud": "Sky",
+ "issues.mark.kind.dim_check": "Målkontroll",
+ "issues.mark.kind.freehand": "Frihånd",
+ "issues.mark.kind.stamp": "Stempel",
+ "issues.mark.kind.text": "Tekst",
+ "issues.mark.need_text": "Skriv markeringsteksten først",
+ "issues.mark.only": "Med markeringer",
+ "issues.mark.text": "Markeringstekst",
+ "markup.view.hint": "Markering: klikk punkter i en plan, et snitt, en tegnevisning eller 3D; Enter eller dobbeltklikk plasserer den, Esc avbryter"
 }

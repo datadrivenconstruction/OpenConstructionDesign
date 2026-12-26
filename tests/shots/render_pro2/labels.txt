@@ -1,0 +1,14 @@
+size 1366x900
+scene tower
+frames 8
+run view.3d
+frames 8
+run view.style_realistic
+frames 20
+shot panel-top.png
+scroll 1200,600 0,-300
+frames 4
+shot panel-mid.png
+scroll 1200,600 0,-400
+frames 4
+shot panel-low.png

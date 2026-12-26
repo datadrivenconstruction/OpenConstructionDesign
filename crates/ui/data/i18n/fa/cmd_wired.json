@@ -220,5 +220,6 @@
  "whereis.help.whats_new": "یادداشت‌های انتشار",
  "whereis.app.tips": "راهنماها",
  "whereis.app.messages": "اعلان‌ها، گزارش پیام‌ها",
- "cmd.app.messages": "پیام‌ها"
+ "cmd.app.messages": "پیام‌ها",
+ "whereis.help.licenses": "نسخه، درباره، ساخت، اطلاعات برنامه"
 }

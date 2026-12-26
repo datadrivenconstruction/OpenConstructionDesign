@@ -3,6 +3,7 @@
 //! Profiles, the key store and the gate in front of the first request. A provider is built once
 //! per session with its egress guard, so a consent or profile change means a new session.
 
+use crate::ai::picture_consent;
 use super::logic;
 use crate::ai::{AiError, SessionCfg, UiSession, ViewCtx};
 use crate::shell::EditorApp;
@@ -419,6 +420,15 @@ pub fn snapshots_card_default(m: &Model) -> bool {
 /// Saved answer only (settings form); see `snapshots_for` for what a session gets.
 pub fn snapshots_on(m: &Model) -> bool {
     snapshots_choice(m).unwrap_or(false)
+}
+
+/// The key the person's picture answer for this connection is kept under, and whether the provider
+/// runs on this computer; `None` for an address that reaches no one.
+pub fn picture_key(p: &Profile) -> Option<(String, bool)> {
+    if uses_page(p, ON_WEB) {
+        return Some((picture_consent::PAGE_KEY.to_string(), false));
+    }
+    consent_key(&p.base_url).ok().map(|k| (k, is_local(p)))
 }
 
 /// Policy keys of the turn limits: the mode chip, the money cap of the whole project and what
@@ -979,6 +989,15 @@ mod tests {
         assert!(!snapshots_card_default(&m), "the saved no stays unticked");
         m.set_ai_policy("egress.snapshots", "1").unwrap();
         assert!(snapshots_for(&m, Some(&cloud())));
+    }
+
+    #[test]
+    fn pictures_are_keyed_by_the_provider_address() {
+        let mut local = cloud();
+        local.base_url = "http://127.0.0.1:11434/v1".into();
+        assert_eq!(picture_key(&local), Some(("http://127.0.0.1:11434".to_string(), true)));
+        let (key, here) = picture_key(&cloud()).expect("a key");
+        assert!(!here && !picture_consent::allowed(&Default::default(), &key, here), "no answer: {key}");
     }
 
     #[test]

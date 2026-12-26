@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "Күндүн күчү",
  "render_pro.sky_strength": "Асмандын күчү",
  "render_pro.turbidity": "Абанын туману",
+ "render_pro.haze_distance": "Аралыкка жараша туман",
+ "render_pro.mist": "Жер үстүндөгү туман",
+ "render_pro.mist_height": "Тумандын бийиктиги",
+ "render_pro.water_waves": "Суунун майда толкуну",
  "render_pro.shadow_softness": "Көлөкөнүн жумшактыгы",
  "render_pro.ao_radius": "Окклюзия аралыгы",
  "render_pro.ao_strength": "Окклюзия күчү",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "Модельдин контурлары жана курч кырлары. «Авто» көрүнүштүн стилин ээрчийт.",
  "render_pro.edges.auto": "Авто",
  "render_pro.edges.on": "Күйгүзүлгөн",
- "render_pro.edges.off": "Өчүрүлгөн"
+ "render_pro.edges.off": "Өчүрүлгөн",
+ "render_pro.ground": "Жер",
+ "render_pro.ground.auto": "Авто",
+ "render_pro.ground.off": "Жок",
+ "render_pro.ground.height": "Белгиленген бийиктикте",
+ "render_pro.ground_z": "Жер деңгээли",
+ "render_pro.ground_tip": "Моделдин айланасындагы тартылган жер. Нөлдөн төмөнкү сууну жана чуңкурларды көрүү үчүн аны өчүрүңүз же түшүрүңүз."
 }

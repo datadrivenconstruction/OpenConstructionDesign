@@ -6,6 +6,7 @@
 use crate::{e2e_common, executors, fixtures};
 
 use ddc_ai::catalog::{self, Access};
+use ddc_ai::schema::Schema;
 use e2e_common::diff;
 use executors::{Call, Chat, Executor, Outcome, Pure, Wire};
 use serde_json::{json, Value as J};
@@ -17,6 +18,7 @@ const CASES: &str = include_str!("../ai_contract/cases.json");
 /// script host that the two fixture projects do not carry.
 const ELSEWHERE: &[(&str, &str)] = &[
     ("generate_project", "e2e_ai_project"),
+    ("set_loads", "e2e_ai_levels: refused values, draft, apply, one undo"),
     ("edit_boundary_links", "ai::session universal_edit_tests: needs a floor with an outline sketch"),
     ("tag_elements", "ai::session universal_edit_tests: tags and marks on a room with a door"),
     ("clean_outline", "e2e_ai_modify"),
@@ -47,6 +49,8 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("generate_options", "e2e_ai_options"),
     ("discard_option", "e2e_ai_options"),
     ("create_issue", "e2e_ai_checks"),
+    ("list_clashes", "ai::coord_tool tests: needs a saved clash test"),
+    ("review_clashes", "ai::coord_tool tests: needs a saved clash test"),
     ("ids_to_issues", "ai::ids_tool tests: needs an IDS stored in the project"),
     ("load_requirements", "e2e_ai_requirements"),
     ("merge_copy", "ddc-model merge::tests and collab::merge_win: needs a colleague's copy on disk"),
@@ -246,7 +250,11 @@ fn every_propose_tool_refuses_bad_args_alike() {
         .filter(|s| s.access == Access::Propose)
         .map(|s| Call {
             tool: s.name.to_string(),
-            args: json!({"title": 5}),
+            // a tool that takes no title has a stray one taken off: it gets a field nobody has
+            args: match (s.input)() {
+                Schema::Obj(f) if f.iter().all(|f| f.0 != "title") => json!({"no_such_field": 5}),
+                _ => json!({"title": 5}),
+            },
         })
         .collect();
     let outs: Vec<(&'static str, Outcome)> = executors()

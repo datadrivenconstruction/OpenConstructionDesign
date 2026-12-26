@@ -607,7 +607,7 @@ pub fn resolve_pending(app: &mut EditorApp, how: Resolution) {
 
 /// Export only the user's own changes (not all default keys).
 pub fn export_to(app: &EditorApp, path: &std::path::Path) -> std::io::Result<()> {
-    ddc_model::fs::write(path, app.quick.keys.overrides(&app.sh.reg).to_json())
+    ddc_io::fsutil::replace_durably_bytes(path, app.quick.keys.overrides(&app.sh.reg).to_json().as_ref()).map_err(std::io::Error::other)
 }
 
 /// Read a key file into the preview; nothing changes until [`apply_import`]. An unreadable or

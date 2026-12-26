@@ -101,6 +101,7 @@
  "dset.audit.outside": "Poza ramką: {names}",
  "dset.audit.overlap": "Nakładają się: {names}",
  "dset.audit.stamp_empty": "Puste w tabliczce rysunkowej: {names}",
+ "dset.audit.axis_loose": "Osie, które nie leżą na żadnej ścianie ani słupie: {names}",
  "dset.audit.build": "Uwagi do rysunku: {names}",
  "dset.warn.rooms_max": "Rzuty powiększone pokazują pomieszczeń mokrych: {n}; pominięto jeszcze {rest} o innych wymiarach, to limit jednego kompletu",
  "dset.title.foundation": "Rzut fundamentów: {level}",

@@ -330,8 +330,11 @@ pub fn normalize(op: &mut J) {
     let Some(o) = op.as_object_mut() else {
         return;
     };
-    // a pattern keeps its own strict shape (`geo_args` leaves it alone too)
+    // a pattern keeps its own strict shape (`geo_args` leaves it alone too), its spacing apart
     if o.get("op").and_then(J::as_str) == Some("pattern") {
+        if let Some(p) = o.get_mut("pattern").and_then(J::as_object_mut) {
+            spacing(p);
+        }
         return;
     }
     // `form` named as text with its fields beside it
@@ -364,17 +367,49 @@ pub fn normalize(op: &mut J) {
     walk(op);
 }
 
+/// The spacing of a copied pattern also as a length alone (`0.14`, `"140 mm"`: the step), or
+/// with its `by` left out.
+fn spacing(p: &mut Map<String, J>) {
+    let along = p.get("kind").and_then(J::as_str) == Some("along_curve");
+    let Some(s) = p.get_mut("spacing") else { return };
+    if let Some(m) = metres(s) {
+        *s = if along { len(m) } else { json!({"by": "step", "d": len(m)}) };
+        return;
+    }
+    let Some(o) = s.as_object_mut() else { return };
+    for (key, by) in [("d", "step"), ("total", "fit")] {
+        if let Some(m) = o.get(key).and_then(metres) {
+            o.insert(key.into(), len(m));
+            o.entry("by").or_insert_with(|| json!(by));
+        }
+    }
+}
+
 /// A refusal that names the expected form and shows one whole operation.
 pub fn refusal(i: usize, e: &str) -> String {
+    let copies = if e.contains("Spacing") || e.contains("`by`") || e.contains("pattern") {
+        ". Copies: {\"op\": \"pattern\", \"source\": [{\"by\": \"new\", \"slot\": 0}], \"pattern\": {\"kind\": \"linear\", \"count\": 5, \"dir\": [1, 0, 0], \"spacing\": 0.14}}"
+    } else {
+        ""
+    };
     format!(
         "ops[{i}]: {e}. Expected one object per operation, e.g. {EXAMPLE}. Short forms are \
          read too: {SHORT}. Lengths are metres as numbers or text with a unit (\"300 mm\"), \
-         points are [x, y, z] or {{x, y, z}}, form.kind is extrude, revolve, sweep or loft"
+         points are [x, y, z] or {{x, y, z}}, form.kind is extrude, revolve, sweep or loft{copies}"
     )
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_pattern_spacing_may_be_a_length_alone() {
+        for s in [json!(0.14), json!("140 mm"), json!({"d": 0.14}), json!({"by": "step", "d": 0.14})] {
+            let mut p = json!({"op": "pattern", "pattern": {"kind": "linear", "count": 5, "dir": [1, 0, 0], "spacing": s}});
+            normalize(&mut p);
+            assert_eq!(p["pattern"]["spacing"], json!({"by": "step", "d": {"v": 0.14, "unit": "m"}}), "{s}");
+        }
+    }
+
     #[test]
     fn a_pattern_is_left_as_written() {
         let mut p = json!({"op": "pattern", "count": 3, "origin": [1, 2, 3], "w": "300 mm"});

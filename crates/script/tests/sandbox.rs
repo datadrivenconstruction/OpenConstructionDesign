@@ -399,3 +399,27 @@ part('a', extrude(p, 1, vec3(0, 0, 3)))",
     let e = fail("local x = rot_z(\"x\")");
     assert!(e.message.contains("is not an angle"), "{}", e.message);
 }
+
+#[test]
+fn cancel_stops_an_endless_script_long_before_its_limits() {
+    let mut opts = RunOpts::new(Ref::id(Cat::Level, 1), serde_json::json!({}));
+    opts.limits.set_ops(ddc_script::OPS_HARD);
+    let t = ddc_geom::cancel::Token::new();
+    let other = t.clone();
+    let stopper = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        other.cancel();
+    });
+    // the inner pcall must not swallow the stop
+    let e = ddc_geom::cancel::scope(&t, || {
+        Sandbox.run("while true do pcall(function() while true do end end) end", &opts)
+    })
+    .unwrap_err();
+    stopper.join().unwrap();
+    assert_eq!(e.message, "cancelled", "{e}");
+}
+
+#[test]
+fn a_thin_part_of_a_named_material_is_built() {
+    run("part('gasket', extrude(profile.ring(0.05, 0.03), vec3(0,0,0), vec3(0,0,0.001)), 'rubber')").unwrap();
+}

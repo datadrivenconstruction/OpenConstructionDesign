@@ -560,7 +560,7 @@ fn range_tab(
 ) {
     ui.horizontal_top(|ui| {
         elevation(ui, st, cols, ru);
-        ui.vertical(|ui| {
+        crate::ui_kit::column(ui, |ui| {
             plane_fields(ui, st, units, Loc::of(ru));
             ui.add_space(ui.spacing().item_spacing.y);
             probe(ui, st, cols, ru);
@@ -660,8 +660,7 @@ fn range_buttons(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win, level: i64, r
         if kit::primary_action(ui, t(ru, "draw_quality.apply"), blocked) {
             apply_range(ed, st, level);
         }
-        let revert = ui
-            .add_enabled_ui(!same, |ui| kit::secondary_button(ui, t(ru, "draw_quality.revert")))
+        let revert = crate::off_why::gate(ui, !same, "unchanged", |ui| kit::secondary_button(ui, t(ru, "draw_quality.revert")))
             .inner;
         if revert.clicked() {
             st.draft = st.saved;

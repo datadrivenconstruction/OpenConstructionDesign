@@ -4,17 +4,23 @@
 //! label, a tooltip, a painter string) that still holds Arabic letters in logical order is laid
 //! out again shaped and reordered. Without it such text comes out unjoined and mirrored. Text a
 //! caller ordered first and egui wrapped after (`Theme::rich` in a label) is broken again: its
-//! rows stand in reverse.
+//! rows stand in reverse. Hebrew in typing order is ordered the same way, except inside text
+//! fields, whose cursor and selection are laid out on the typed order.
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use egui::epaint::text::{Fonts, LayoutJob, LayoutSection};
 use egui::layers::ShapeIdx;
-use egui::{Context, Galley, LayerId, Shape};
+use egui::{Context, Galley, LayerId, Rect, Shape};
 
 /// Arabic letters as typed: egui draws them unjoined and left to right.
 pub fn unshaped(s: &str) -> bool {
     s.chars().any(|c| matches!(c as u32, 0x621..=0x63A | 0x641..=0x64A))
+}
+
+/// Letters still in typing order, of either script.
+fn logical(s: &str) -> bool {
+    unshaped(s) || crate::rtl::logical_hebrew(s)
 }
 
 /// One paragraph in visual order that egui broke into rows: the first words ended up in the last one.
@@ -24,7 +30,7 @@ fn broken_visual(g: &Galley) -> bool {
         && g.rows.len() > 1
         && !g.elided
         && !t.contains('\n')
-        && t.chars().any(|c| matches!(c as u32, 0xFB50..=0xFDFF | 0xFE70..=0xFEFC))
+        && (t.chars().any(|c| matches!(c as u32, 0xFB50..=0xFDFF | 0xFE70..=0xFEFC)) || !unshaped(t) && crate::rtl::visual_hebrew(t))
         && g.job.wrap.max_width.is_finite()
 }
 
@@ -68,20 +74,27 @@ struct Todo {
     rows: usize,
 }
 
-fn find(shape: &Shape, path: &mut Vec<usize>, out: &mut Vec<(Vec<usize>, Arc<LayoutJob>, usize)>, letters: &mut BTreeSet<char>) {
+/// `fields` are the text fields of the shape's layer: Hebrew drawn in one stays as typed. A long
+/// line scrolled in a field starts left of it, so what `clip` leaves visible is what counts.
+fn find(shape: &Shape, clip: Rect, fields: &[Rect], path: &mut Vec<usize>, out: &mut Vec<(Vec<usize>, Arc<LayoutJob>, usize)>, letters: &mut BTreeSet<char>) {
     if let Shape::Text(t) = shape {
         if !t.galley.text().is_ascii() {
             letters.extend(t.galley.text().chars().filter(|c| crate::i18n_fonts::foreign(*c)));
         }
     }
     match shape {
-        Shape::Text(t) if unshaped(t.galley.text()) || broken_visual(&t.galley) => {
+        Shape::Text(t)
+            if unshaped(t.galley.text())
+                || broken_visual(&t.galley)
+                || crate::rtl::logical_hebrew(t.galley.text())
+                    && !fields.iter().any(|f| f.contains(t.galley.rect.translate(t.pos.to_vec2()).intersect(clip).center())) =>
+        {
             out.push((path.clone(), t.galley.job.clone(), t.galley.rows.len()));
         }
         Shape::Vec(v) => {
             for (i, s) in v.iter().enumerate() {
                 path.push(i);
-                find(s, path, out, letters);
+                find(s, clip, fields, path, out, letters);
                 path.pop();
             }
         }
@@ -112,7 +125,7 @@ fn shaped_job(job: &LayoutJob, rows: usize, fonts: &Fonts) -> LayoutJob {
         let text = if rows > 1 && job.wrap.max_width.is_finite() {
             let (font, color) = (first.format.font_id.clone(), first.format.color);
             let width = |s: &str| fonts.layout_no_wrap(s.to_owned(), font.clone(), color).size().x;
-            if unshaped(&job.text) {
+            if logical(&job.text) {
                 crate::rtl::display_wrapped(&job.text, rtl, job.wrap.max_width, width)
             } else {
                 break_visual(&job.text, job.wrap.max_width, width)
@@ -156,14 +169,24 @@ fn shape_pass(ctx: &Context) {
         seen.push(*l);
         new
     });
+    let widgets: Vec<(egui::Id, LayerId, Rect)> = ctx.viewport(|v| {
+        let w = &v.this_pass.widgets;
+        w.layer_ids().flat_map(|l| w.get_layer(l).map(move |r| (r.id, l, r.rect.expand(2.0)))).collect()
+    });
+    let fields: Vec<(LayerId, Rect)> = widgets
+        .into_iter()
+        .filter(|(id, ..)| egui::text_edit::TextEditState::load(ctx, *id).is_some())
+        .map(|(_, l, r)| (l, r))
+        .collect();
     let mut todo: Vec<Todo> = vec![];
     let mut letters = BTreeSet::new();
     ctx.graphics(|g| {
         for &layer in &layers {
             let Some(list) = g.get(layer) else { continue };
+            let own: Vec<Rect> = fields.iter().filter(|(l, _)| *l == layer).map(|(_, r)| *r).collect();
             for (idx, cs) in list.all_entries().enumerate() {
                 let mut found = vec![];
-                find(&cs.shape, &mut vec![], &mut found, &mut letters);
+                find(&cs.shape, cs.clip_rect, &own, &mut vec![], &mut found, &mut letters);
                 todo.extend(found.into_iter().map(|(path, job, rows)| Todo { layer, idx, path, job, rows }));
             }
         }
@@ -249,6 +272,55 @@ mod tests {
         let mut back: Vec<&str> = rows.iter().flat_map(|r| r.split(' ').rev()).collect();
         back.reverse();
         assert_eq!(back.join(" "), shown, "no word is lost");
+    }
+
+    fn drawn(add: impl Fn(&mut egui::Ui)) -> Vec<String> {
+        let ctx = crate::theme::headless_ctx();
+        install(&ctx);
+        let mut out = Default::default();
+        for _ in 0..2 {
+            out = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| add(ui));
+            });
+        }
+        texts(&out)
+    }
+
+    #[test]
+    fn a_plain_hebrew_label_is_ordered_once() {
+        let got = drawn(|ui| {
+            ui.label("הגדרות ממשק");
+        });
+        assert!(got.iter().any(|t| t == "\u{2063}קשממ תורדגה\u{2063}"), "{got:?}");
+    }
+
+    #[test]
+    fn hebrew_ordered_by_its_caller_is_not_turned_again() {
+        let got = drawn(|ui| {
+            ui.label(crate::rtl::display_for("מפלס ראשון", true).into_owned());
+        });
+        assert!(got.iter().any(|t| t == "\u{2063}ןושאר סלפמ\u{2063}"), "{got:?}");
+    }
+
+    #[test]
+    fn hebrew_ordered_twice_comes_out_right() {
+        let got = drawn(|ui| {
+            let once = crate::rtl::display_for("קירות חוץ", true).into_owned();
+            ui.label(crate::rtl::display_for(&once, true).into_owned());
+        });
+        assert!(got.iter().any(|t| t == "\u{2063}ץוח תוריק\u{2063}"), "{got:?}");
+    }
+
+    #[test]
+    fn hebrew_typed_in_a_field_stays_as_typed() {
+        let got = drawn(|ui| {
+            ui.text_edit_singleline(&mut String::from("חדר שינה"));
+            ui.text_edit_multiline(&mut String::from("חלון צפוני"));
+            ui.add(egui::TextEdit::singleline(&mut String::from("שורה ארוכה מאוד")).desired_width(30.0));
+        });
+        for typed in ["חדר שינה", "חלון צפוני", "שורה ארוכה מאוד"] {
+            assert!(got.iter().any(|t| t == typed), "{typed:?}: {got:?}");
+        }
     }
 
     #[test]

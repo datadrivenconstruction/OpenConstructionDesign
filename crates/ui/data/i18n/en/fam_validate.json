@@ -32,5 +32,16 @@
  "fam.val.literal_material": "A body has a fixed material",
  "fam.val.literal_material.hint": "Give the body a material parameter so the finish can change.",
  "fam.val.small_body_coarse": "A small body is shown at a coarse level",
- "fam.val.small_body_coarse.hint": "Show small bodies only at finer levels of detail."
+ "fam.val.small_body_coarse.hint": "Show small bodies only at finer levels of detail.",
+ "fam.val.rule_broken": "A rule of the family does not hold",
+ "fam.val.rule_broken.hint": "Change a parameter it names, or the rule if the need has changed.",
+ "fam.val.rule_unmeasured": "A rule of the family could not be checked",
+ "fam.val.rule_unmeasured.hint": "Show the body it names, or make that body simpler.",
+ "fam.val.rule_pending": "Rules are being checked",
+ "ai.check.family_rule": "Family {0}: {1}",
+ "fam.val.rule_placed": "Placed instances breaking the rules: {n}",
+ "fam.val.rule_progress": "Family rules: {done} of {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Placed instances with rules not checked: {n}",
+ "fam.val.rule_sampled": "Walls and overlaps are checked at sample points; a smaller defect between them can be missed",
+ "ai.issue.rules_unchecked": "{0} not checked for family rules; run_checks does it"
 }

@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "Korrustevahe lukk",
  "modify_ops.con.top_to_level": "Ülemine korrusele",
  "modify_ops.op.pick_offset": "Vali sein, joonelement või plaat",
+ "modify_ops.line.follow": "Telge ei saa sinna nihutada: rikki läheks {what}. Midagi ei muudetud.",
  "modify_ops.line.not_line": "Sellel elemendil pole lõigatavat joont",
  "modify_ops.line.hosted": "See järgib oma aluselementi ({what}): muuda alust või eralda see esmalt",
  "modify_ops.line.steel": "Terasliitmik {what} ühendab seda: kustuta esmalt liitmik",

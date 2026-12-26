@@ -28,5 +28,6 @@
  "elem.roof.rise": "Ko'tarilish",
  "elem.roof.edit_footprint": "Konturni tahrirlash",
  "elem.roof.edit_footprint_tip": "Bu tom konturini tahrirlash: har bir qirra qiyaligi va chiqishini saqlaydi. «Tayyor» uni bitta bekor qilish qadami bilan qo'llaydi.",
- "elem.roof.edit_footprint_off": "Siqib chiqarilgan tomda kontur yo'q: uning profilini tahrirlang"
+ "elem.roof.edit_footprint_off": "Siqib chiqarilgan tomda kontur yo'q: uning profilini tahrirlang",
+ "elem.roof.overhang": "Chiqiq, {n}-qirra"
 }

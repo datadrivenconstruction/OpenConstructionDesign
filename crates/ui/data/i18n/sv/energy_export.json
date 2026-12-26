@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "Exportera gbXML…",
+ "cmd.data.export_gbxml.desc": "Sparar energianalysmodellen som en gbXML 7.03-fil: utrymmen från rummen, ytor med sina grannar, fönster och dörrar, konstruktioner med skikt och U-värden.",
+ "cmd.data.export_idf": "Exportera IDF…",
+ "cmd.data.export_idf.desc": "Sparar energianalysmodellen som en indatafil för EnergyPlus 24.2 (IDF): zoner från rummen, ytor med sina grannar, fönster och dörrar, konstruktioner med skikt.",
+ "energy.cancelled": "Export av energimodellen avbruten, ingen fil skrevs",
+ "energy.failed": "Export av energimodellen misslyckades: {error}",
+ "energy.saved": "Energimodellen sparad: {path} ({what})",
+ "energy.saved_notes": "Energimodellen sparad: {path} ({what}); {n} anmärkningar, första: {first}",
+ "energy.stage.build": "Bygger energimodellen",
+ "fmenu.export.gbxml": "gbXML-energimodell (.gbxml)",
+ "fmenu.export.idf": "EnergyPlus-energimodell (.idf)",
+ "api.cmd.export_energy": "Exportera energimodellen till gbXML eller EnergyPlus"
+}

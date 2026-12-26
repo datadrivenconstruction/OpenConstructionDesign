@@ -101,6 +101,7 @@
  "dset.audit.outside": "În afara chenarului: {names}",
  "dset.audit.overlap": "Se suprapun: {names}",
  "dset.audit.stamp_empty": "Gol în cartuș: {names}",
+ "dset.audit.axis_loose": "Axe care nu stau pe niciun perete sau stâlp: {names}",
  "dset.audit.build": "Note de desen: {names}",
  "dset.warn.rooms_max": "Planurile detaliate arată {n} grupuri sanitare; încă {rest} de alte dimensiuni sunt omise, limita unui set",
  "dset.title.foundation": "Plan fundații {level}",

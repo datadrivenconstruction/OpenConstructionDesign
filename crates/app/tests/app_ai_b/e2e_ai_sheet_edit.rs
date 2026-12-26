@@ -375,3 +375,30 @@ fn a_saved_3d_view_is_placed_on_a_sheet_by_its_name() {
     let r = refused(&mut ed, "edit_sheets", json!({"title": "x", "views": ["Axon SW"]}));
     assert!(r.to_string().contains("view3d:"), "{r}");
 }
+
+#[test]
+fn a_site_around_the_building_does_not_grow_a_new_view() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    build_into(&mut ed.model, 2).unwrap();
+    ed.reload().unwrap();
+    let level = ed.model.level_list().unwrap()[0].0;
+    let ring = [(-300.0, -300.0), (300.0, -300.0), (300.0, 300.0), (-300.0, 300.0)].map(|p| ddc_geom::v2(p.0, p.1));
+    ed.model
+        .add_solid(&ddc_model::SolidSpec {
+            level,
+            name: "site".into(),
+            void: false,
+            material: "Grass".into(),
+            ifc: None,
+            frame: ddc_model::SolidFrame::default(),
+            form: ddc_model::SolidForm::Extrusion { profile: ddc_model::SolidSection::polygon(ring.to_vec()), start: -0.3, end: 0.0 },
+        })
+        .unwrap();
+    ed.reload().unwrap();
+    let r = edit(&mut ed, json!({"views": [format!("level:{level}")], "sheet": "A-950"}));
+    let id = sheet_of(&ed, "A-950");
+    let v = ed.model.viewports(id).unwrap().remove(0).1;
+    assert!(v.scale <= 100.0, "1:{} {r}", v.scale);
+    let c = v.crop.expect("cut to the building");
+    assert!(c[2] - c[0] < 100.0 && c[3] - c[1] < 100.0, "{c:?}");
+}

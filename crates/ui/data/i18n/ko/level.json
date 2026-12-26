@@ -9,5 +9,6 @@
  "level.last": "마지막 레벨은 삭제할 수 없습니다",
  "level.deleted": "레벨 삭제됨",
  "level.not_empty": "레벨이 비어 있지 않음: 먼저 요소를 삭제하세요",
- "level.err_delete": "레벨이 삭제되지 않음: {e}"
+ "level.err_delete": "레벨이 삭제되지 않음: {e}",
+ "level.left_behind": "새 층고에 맞춰지지 않음: {list}"
 }

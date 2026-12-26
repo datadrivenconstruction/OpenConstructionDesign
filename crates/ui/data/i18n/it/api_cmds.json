@@ -104,5 +104,13 @@
  "api.cmd.restore_version": "Chiedi di ripristinare una versione salvata",
  "api.cmd.plan_rooms": "Piante da un elenco di locali, con i loro dati",
  "api.cmd.layout_services": "Pianifica gli impianti dell'intero edificio",
- "api.cmd.place_underlay": "Posiziona un'immagine allegata o una pagina PDF scansionata sotto la pianta in scala nota"
+ "api.cmd.place_underlay": "Posiziona un'immagine allegata o una pagina PDF scansionata sotto la pianta in scala nota",
+ "api.cmd.list_loads": "Elenca i carichi sugli elementi",
+ "api.cmd.list_clashes": "Elenca test e gruppi di interferenze",
+ "api.cmd.review_clashes": "Stato, assegnatario e commento delle interferenze",
+ "api.cmd.convert_coordinates": "Convertire una posizione tra sistemi di coordinate, con griglie nazionali e quote",
+ "api.cmd.journal_read": "Registro modifiche: chi, quando, cosa",
+ "api.cmd.run_modal_analysis": "Esegui analisi modale",
+ "api.cmd.save_version": "Conservare una versione con nome",
+ "api.cmd.site_context": "Contesto del sito: vicini e dati cartografici, distanze, ore di sole e ombra"
 }

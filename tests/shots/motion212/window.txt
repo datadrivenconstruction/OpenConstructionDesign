@@ -1,0 +1,9 @@
+# Moving parts in the clash window while the path check runs, then what it found.
+size 1280x800
+motion-demo
+fit
+frames 4
+shot running.png
+sleep 6000
+frames 6
+shot checked.png

@@ -3,6 +3,7 @@
 //! Wall type editor: the layer table (function, material, thickness, priority) with add,
 //! remove, duplicate and reorder (drag or arrows), a live section with the total thickness,
 //! the face that placed walls keep, rename and "Duplicate type". OK writes one undo step.
+use crate::off_why::Why as _;
 use super::type_dialog::{material_label, MATERIALS};
 use crate::editor::{Editor, OpFn};
 use crate::ui_kit as kit;
@@ -481,7 +482,7 @@ fn table(
             }
             ui.add_space(space::XS);
             let full = n >= MAX_LAYERS;
-            let add = ui.add_enabled_ui(!full, |ui| {
+            let add = crate::off_why::gate(ui, !full, "limit", |ui| {
                 widgets::Button::secondary(crate::tr_str(ru, "wall_type.wt.add_layer")).show(ui, th)
             });
             if add.inner.clicked() && !full {
@@ -741,7 +742,7 @@ pub fn window(
                         widgets::dropdown(ui, th, "wall_type.wt.type", &mut sel, &names, tw)
                     })
                     .inner;
-                let r = if clean { r } else { r.on_disabled_hover_text(tr("wall_type.wt.switch_dirty")) };
+                let r = if clean { r } else { r.why_hover(tr("wall_type.wt.switch_dirty")) };
                 if r.changed() {
                     switch = types.get(sel).map(|t| t.0);
                 }

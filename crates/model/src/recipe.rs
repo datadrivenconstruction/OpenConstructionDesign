@@ -24,7 +24,12 @@ CREATE TABLE IF NOT EXISTS solid_comp(solid INTEGER PRIMARY KEY, comp INTEGER NO
 ";
 
 /// Tables a recipe may create rows in.
-pub const PART_TABLES: [&str; 3] = ["solid", "mass", "gridshell"];
+pub const PART_TABLES: [&str; 12] = [
+    "solid", "mass", "gridshell", "beam", "brace", "toposolid", "wall", "opening", "room", "roof", "comp", "mep_run",
+];
+
+/// Tables whose delete leaves no tombstone: a missing row says the part was deleted.
+const NO_TOMBSTONE: [&str; 8] = ["beam", "brace", "wall", "opening", "room", "roof", "comp", "mep_run"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Recipe {
@@ -50,6 +55,11 @@ pub struct RecipePart {
 pub struct RecipeHeld {
     pub edited: Vec<String>,
     pub removed: Vec<String>,
+    /// Walls with an opening or family on them that is not an untouched part of this recipe.
+    pub hosting: Vec<String>,
+    /// Runs and family instances that meet a run or connector the recipe did not make: moving or
+    /// removing them would break that connection.
+    pub connected: Vec<String>,
 }
 
 /// Separates the instance key of a recipe from a part key in an element key.
@@ -209,6 +219,33 @@ pub(crate) fn fingerprint(db: &Connection, tbl: &str, el: i64) -> Result<Option<
             put_value(&mut h, &r.get::<_, Value>(1)?);
         }
     }
+    if tbl == "roof" {
+        let mut st = db.prepare_cached("SELECT x, y, slope FROM roof_vertex WHERE roof=?1 ORDER BY idx")?;
+        let mut rows = st.query([el])?;
+        while let Some(r) = rows.next()? {
+            for i in 0..3 {
+                put_value(&mut h, &r.get::<_, Value>(i)?);
+            }
+        }
+    }
+    // a terrain is edited through its points, patches and pads
+    if tbl == "toposolid" {
+        for sql in [
+            "SELECT x, y, z FROM topo_point WHERE topo=?1 ORDER BY idx",
+            "SELECT name, material, ring FROM topo_region WHERE topo=?1 ORDER BY id",
+            "SELECT name, elevation, slope, thickness, material, outline FROM topo_pad WHERE topo=?1 ORDER BY id",
+        ] {
+            h.update([0x1e]);
+            let mut st = db.prepare_cached(sql)?;
+            let n = st.column_count();
+            let mut rows = st.query([el])?;
+            while let Some(r) = rows.next()? {
+                for i in 0..n {
+                    put_value(&mut h, &r.get::<_, Value>(i)?);
+                }
+            }
+        }
+    }
     Ok(Some(
         h.finalize()[..16].iter().map(|b| format!("{b:02x}")).collect(),
     ))
@@ -344,6 +381,10 @@ impl Model {
         }
         let mut out = vec![];
         for t in PART_TABLES {
+            // beam and brace tables appear with their first row
+            if !table_exists(&self.db, t)? {
+                continue;
+            }
             let mut st = self.db.prepare_cached(&format!(
                 "SELECT p.key, p.el FROM recipe_part p JOIN {t} e ON e.id=p.el \
                  WHERE p.recipe=?1 AND p.tbl='{t}' AND p.gone=0"
@@ -385,7 +426,107 @@ impl Model {
             .prepare_cached("SELECT key FROM recipe_part WHERE recipe=?1 AND gone=1 ORDER BY key")?
             .query_map([id], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
+        for t in NO_TOMBSTONE {
+            if !table_exists(&self.db, t)? {
+                continue;
+            }
+            let lost: Vec<String> = self
+                .db
+                .prepare_cached(&format!(
+                    "SELECT key FROM recipe_part WHERE recipe=?1 AND tbl='{t}' AND gone=0 \
+                     AND el NOT IN (SELECT id FROM {t})"
+                ))?
+                .query_map([id], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            held.removed.extend(lost);
+        }
+        held.removed.sort();
+        held.hosting = self.recipe_hosting(id, &held.edited)?;
+        held.connected = self.recipe_connected(id, &held.edited)?;
         Ok(held)
+    }
+
+    fn recipe_hosting(&self, id: i64, edited: &[String]) -> Result<Vec<String>, Error> {
+        let parts = self.recipe_parts(id)?;
+        let own: std::collections::HashSet<i64> =
+            parts.iter().filter(|p| p.tbl == "opening" && !edited.contains(&p.key)).map(|p| p.el).collect();
+        let families: std::collections::HashSet<i64> =
+            parts.iter().filter(|p| p.tbl == "comp" && !edited.contains(&p.key)).map(|p| p.el).collect();
+        let mut out = vec![];
+        for p in parts.iter().filter(|p| p.tbl == "wall") {
+            let openings: Vec<i64> = self
+                .db
+                .prepare_cached("SELECT id FROM opening WHERE wall=?1")?
+                .query_map([p.el], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            let hosted: Vec<i64> = self
+                .db
+                .prepare_cached("SELECT id FROM comp WHERE host_wall=?1")?
+                .query_map([p.el], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            if hosted.iter().any(|c| !families.contains(c)) || openings.iter().any(|o| !own.contains(o)) {
+                out.push(p.key.clone());
+            }
+        }
+        Ok(out)
+    }
+
+    fn recipe_connected(&self, id: i64, edited: &[String]) -> Result<Vec<String>, Error> {
+        /// Ends meet within a millimetre.
+        const MEET: f64 = 1e-3;
+        let parts = self.recipe_parts(id)?;
+        if !parts.iter().any(|p| p.tbl == "mep_run" || p.tbl == "comp") {
+            return Ok(vec![]);
+        }
+        let own = |tbl: &str, el: i64| parts.iter().find(|p| p.tbl == tbl && p.el == el && !edited.contains(&p.key));
+        let (mut mine, mut others) = (vec![], vec![]);
+        for run in self.mep_runs(None)? {
+            let points = self.mep_run(run)?.points;
+            for at in [points.first(), points.last()].into_iter().flatten() {
+                match own("mep_run", run) {
+                    Some(p) => mine.push((p.key.clone(), *at)),
+                    None => others.push(*at),
+                }
+            }
+        }
+        for port in self.component_ports(None)? {
+            match own("comp", port.comp) {
+                Some(p) => mine.push((p.key.clone(), port.at)),
+                None => others.push(port.at),
+            }
+        }
+        let meets = |a: (f64, f64, f64)| {
+            others.iter().any(|b: &(f64, f64, f64)| (a.0 - b.0).abs() < MEET && (a.1 - b.1).abs() < MEET && (a.2 - b.2).abs() < MEET)
+        };
+        let mut out: Vec<String> = mine.into_iter().filter(|m| meets(m.1)).map(|m| m.0).collect();
+        out.sort();
+        out.dedup();
+        Ok(out)
+    }
+
+    /// Replaces the stored script of a recipe, one undo step (or part of the enclosing one).
+    pub fn recipe_set_script(&mut self, id: i64, script: &str) -> Result<(), Error> {
+        if self.recipe(id)?.is_none() {
+            return Err(Error::Invalid(format!("no recipe {id}")));
+        }
+        self.op("recipe_script", |db| {
+            let inv = Inv::default().restore(db, "recipe", "id", id)?;
+            db.execute("UPDATE recipe SET script=?2 WHERE id=?1", params![id, script])?;
+            Ok(((), id, inv))
+        })
+    }
+
+    /// Component rows that came with the role tags of a recipe's solids.
+    pub fn recipe_role_comps(&self, id: i64) -> Result<Vec<i64>, Error> {
+        if !has_table(&self.db)? || !table_exists(&self.db, "solid_comp")? {
+            return Ok(vec![]);
+        }
+        let mut st = self.db.prepare_cached(
+            "SELECT c.comp FROM solid_comp c JOIN recipe_part p ON p.el=c.solid \
+             WHERE p.recipe=?1 AND p.tbl='solid' AND p.gone=0",
+        )?;
+        let rows = st.query_map([id], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
     /// The element key of a part: instance key of its recipe, [`PART_KEY_SEP`], part key.

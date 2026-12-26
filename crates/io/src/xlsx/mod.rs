@@ -37,7 +37,7 @@ pub use cellsafe::{export_notes, take_export_notes, ExportNote, ExportNoteKind, 
 pub use verify::{mismatches, newer, shown_pair, unreadable_message, without_baseline, Mismatch, MismatchKind, Tolerated, VERIFY_TEMPLATES};
 pub use delta::{delta_rows, delta_rows_for, export_delta, ref_table, DELTA_HEADERS};
 pub use export::{
-    export_keyed_table_lines, export_keyed_table_lines_with_key, export_table, KEY_SHEET, export_table_lines, export_xlsx, export_xlsx_units, TableCell, TableLine,
+    export_keyed_table_lines, export_keyed_table_lines_with_key, export_noted_table_lines, export_table, KEY_SHEET, export_table_lines, export_xlsx, export_xlsx_units, TableCell, TableLine,
 };
 pub use export::{export_xlsx_families, export_xlsx_families_from};
 pub use extra::{dropped_sheets, lost_user_cells, take_lost_cells, LostCells, PHASE_CREATED, PHASE_DEMOLISHED};

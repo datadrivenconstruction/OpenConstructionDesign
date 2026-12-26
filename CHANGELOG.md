@@ -3,26 +3,118 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.3 (unreleased)
+
+- A schedule on a sheet that names no level now lists the same level in the app and in `ddc`, whichever level is open, and its title says which; component schedules list all levels.
+- A colour set on a material now shows in 3D on walls, slabs, ceilings, roofs, stairs, columns, beams and railings, in the shaded styles too, and in glTF export. Ducts and pipes keep their system colour.
+- Room separators are no longer drawn in 3D as red bars along floors unless "rooms in 3D" is on.
+- Switching "rooms in 3D" now updates the 3D view at once.
+- Roofs with the default roofing or membrane finish are a lighter grey in 3D and no longer look black.
+- A realistic view at rest now gathers all its samples, in the window and in scripted screenshots: smoother edges and shadows without the fine dot pattern. Before, the swaying of the crowns restarted the picture at every frame; the crowns now sway while something in the view moves and stand still while it rests.
+- Moving a grid line takes the beam, brace and truss ends, deck and raft corners and free footings on its crossings along, and railings on a deck edge with them. A move that would leave a member without length or a deck crossing itself is refused as a whole and names the elements.
+- Footings, rafts, braces and trusses are in the quantities by material, so their concrete is in the concrete total. Sizing a raft under a slab on grade says that the two overlap.
+- The IFC export gives beams and columns the net volume of the model, so concrete shared with a slab is no longer counted twice in their quantities. The bodies are unchanged.
+- In a layered wall new reinforcement is placed in the concrete layer, with the cover counted from its faces, and is designed for its thickness. A wall with several separate concrete layers gets no automatic bars and is named. Bars already in a project stay where they are.
+- Member sizing answers with the moments, shear forces, axial forces, support reactions and elastic deflections per group, with units and the load case. Deflection of concrete members is not calculated.
+- A plan of the assistant names the beams it leaves without a support at an end, and the free railings, shafts and slab holes that stood on a moved grid line and did not follow.
+- Member, footing and bar sizing takes the permanent, imposed and snow loads stored on slabs, and line loads on beams and walls, in place of its assumed values; what it cannot carry is named in tonnes. A project without load cases is sized as before; with load cases the own weight of a slab comes from the densities of its layers, as in the frame calculation. A line load on a wall is counted among the loads on walls.
+- A deleted element takes its loads with it and undo brings both back; copy, mirrored copy, array and copy to storeys carry the loads, and a split shares them between the parts without changing their sum. Cut and paste carries them too; in another project a load goes to the load case of the same name, else it is named as left out. A placed group copy gets the loads of its group; an update of the group brings added, changed and deleted loads of the edited copy to the others, except to a copy whose loads were changed by hand, and sizing names where copies differ.
+- Loads entered on a filter now act in member, footing and bar sizing and in the modal analysis; before, they were left out without a word. Projects with such loads get larger members: sizes from earlier versions must be run again and checked by an engineer. A filter that cannot be resolved or hits nothing stops the calculation and says which load.
+- Loads of slabs, walls, beams, columns and braces are shown in the properties of the selection, where they can be added, changed and deleted. Load cases have their own list with totals and the slabs without a load, and a view switch draws the values in plan and 3D.
+- A clash jog is applied only when it leaves fewer clashes and runs into nothing new; moving a riser moves the whole column, which stays vertical.
+- IFC: duct and pipe fittings carry ports and join the segments through them.
+- The assistant's check results count clashes by pair of kinds, list them by cause and page with `offset`; a generated project reports the air flows and service clashes of the built model.
+- The assistant refuses a family value that breaks the family's own rule, no longer reads one new element of a plan as another of the same number, and names the drawings of a large project in its answer.
+- Texts of several paragraphs in a drawing become notes with the same line breaks.
+
+### AI agents (MCP and `ddc`)
+
+- `ddc mcp stdio` works with no editor window: it serves the whole tool list on a copy of the project, answers the handshake before the project is loaded, saves changes by itself, never over an existing file, and does not save a mass deletion.
+- Over MCP without a window an agent can take plan and 3D pictures, export IFC, PDF, XLSX and energy files and save the project.
+- `ddc deliver` hands over one project file and the named exports into a result folder, all or nothing, and names the views to look at. A project that fails its own check is not handed over; `ddc check --pictures` draws the same views.
+- `ddc guide` explains how an agent connects, builds, looks, checks and hands over; the download carries it as AGENTS.md.
+- Refused tool calls show a shape that is accepted. An opening sized in millimetres is answered with the value in metres, a pattern spacing may be a plain length, check results can list errors or warnings only, and a room made without a number gets the next free one.
+
+### Realistic view
+
+- Material pictures now wrap round upright round bodies (columns, pipes, towers, domes, arc walls) by arc and height, and are blended by direction on other curved faces. **Existing projects look different there on purpose:** the stretched stripes and hard seams of the old projection are gone. Flat faces look as before.
+- View settings: haze by distance and by height, ripples on water, and optional relief and roughness pictures per material. All are off unless set; old files look as before.
+
+### Families
+
+- A door or sliding part with a joint can be moved to look at it: a slider with limits and a typed value in the family editor and in Properties, a handle in 3D, and Play. It is a preview, with contacts from the last path check marked, until "Set as position" saves it on that one part. While shown moved, the part is drawn over the model: what stands in front of it does not hide it.
+
+### Scripts
+
+- Running a script again with new values now updates the walls, doors, windows, rooms, roofs, family instances, pipes and ducts it made instead of adding them a second time: they keep their ids, locks and notes, new ones are added, and the ones the script no longer makes are listed before they are removed. A wall or door you changed by hand is left as you made it, and a wall carrying your own door or family is not removed. A pipe, duct or device joined to something you drew is left where it is. A script made with an earlier version cannot be rerun over its walls and doors: run it again as a new one and delete the old elements.
+- A script can turn any body in any direction, and a turned extrusion can cut: a window in a wall no longer has to be drawn upright.
+- Revolved, swept and lofted bodies can cut and be cut, in any direction. A cut that would remove nothing is refused.
+- Running an earlier script again can give a different body than before. Tilting a sweep along straight segments now turns its cross-section with it, and turning a sweep that has a leg straight up or down now turns the cross-section too (before, the section stayed facing the x direction).
+- A revolve whose axis leaves the plane of its profile by up to 0.2 mm is accepted and the profile is laid through the axis; before it was refused.
+- Saved projects do not change when they are opened: bodies are stored as built, scripts are not run again.
+- A project holding a tilted loft of three or more sections, a tilted twisted upright sweep, a cut made with a revolved, swept or holed body, or a revolved or swept mass form, cannot be opened by 2.1 and older; all other projects still can.
+
+### Materials and calculation
+
+- The material card takes stiffness, Poisson's ratio and yield strength with their source, and names the values the frame calculation works with, each marked as typical or own. Typical values have to be checked for the real product.
+- **The frame calculation can give other results when it is run again:** a Poisson's ratio given without a stiffness was ignored and now sets the shear modulus. Timber with its own stiffness keeps the typical ratio of shear modulus to stiffness of its class; before, it got the formula for isotropic materials, about six times too stiff in shear.
+- Changing stiffness or Poisson's ratio in the card drops a shear modulus stored on its own, because it belonged to the old values. Undo brings it back.
+- A density that is not set no longer passes silently: the card, the result window, the report and the IFC file say that own weight is not counted.
+- **Check older modal results:** before 2.1.1 the modal analysis counted a member material without a density as weightless and did not say so. The mass was too small, so the periods were too short and the base shear as a rule too low: such results were too favourable. Set the density and run the analysis again.
+- Aluminium now has a typical density of 2700 kg/m³, marked as typical like the one of steel or concrete; the card asks to confirm it. Weights and masses of projects with aluminium change where the material has no entry of its own in the project. A density you entered, or left empty in an existing material, stays as it is.
+- A stored result is never recalculated by itself. When the material values are different now, or the result was stored without them, the window, the report and the IFC file say so.
+
+### Structural sizing: floors find their supports
+
+- A long wall under several floors carried only the floor its middle stood under, and the load of the others was lost or went elsewhere. Every floor now counts the wall along its length. Run the sizing commands again.
+- A floor over a lowest storey without columns or walls was taken as lying on the ground, and its load was silently left out. It is now named. A floor on the terrain or on a foundation slab is reported as resting on the ground.
+- `brace_frame` names a floor or roof that finds no support.
+
+### Sheet files from the command line
+
+- PDF and SVG carry open markups and DWG carries the schedules in the document language, as from the window; content a sheet leaves unresolved now exits 1, an empty table is only a warning.
+
+### Importing IFC files
+
+- An IFC import that does not fit into free memory is refused before it starts, with the amount it needs and the amount that is free; one that runs low on the way stops. The project stays as it was. This covers opening, importing into a project, links, re-imports, the command line and the assistant.
+
+### STEP exchange of families
+
+- A family's extrusions and revolutions leave STEP export with true circles and arcs, and its round holes, countersinks and straight pockets as analytic faces. A body that cannot be written exactly is written from facets, and `ddc family-export` says which and why.
+- STEP and glTF export of a family now cut its voids out of the bodies; before, they wrote the bodies whole.
+- A component imported from a STEP assembly places every part where the assembly puts it, each use of a part once.
+
+### Building services
+
+- A radiator or other piece along a wall now stands where its pipes can rise to the mains past doors and windows; a room where none can is named in the reply.
+- The reply of the services layout tells the site connections before its long lists.
+- Where a main from an air unit finds no way for all its grilles or diffusers, a square section is tried as well; air that still does not arrive is named in the reply by room, with the volume and the reason.
+
 ## 2.1.2 (2026-12-25)
 
-**Straight walls under pitched roofs are trimmed to the roof; exceptions are under Known limits.** In an existing project the thin spikes are gone without any edit. A wall gets a new top when it or its roof is edited, for example when you move the wall or change the slope or overhang of the roof, or when a new wall joins it at a corner; one undo takes it back. A top you set by hand stays, and one attached by hand still follows its roof.
+**Straight walls under pitched roofs are trimmed to the roof; exceptions are listed below.** In an existing project the thin spikes are gone without any edit. A wall gets a new top when it or its roof is edited, for example when you move the wall or change the slope or overhang of the roof, or when a new wall joins it at a corner; one undo takes it back. A top you set by hand stays, and one attached by hand still follows its roof.
 
 - Straight walls under a pitched roof no longer shoot up in thin spikes through the roof at their ends and around windows.
 - Straight walls that meet at a corner under a pitched roof follow it to the outer edge of the corner.
 - A straight wall thicker than the pitched roof above it no longer comes out of the roof on its low face.
-- The free end of a straight inner wall that runs out from under a pitched roof now follows the roof instead of standing above it. The top of a straight wall that runs out past the eave in line with a gable wall comes down to the height of the roof edge too, unless most of that line lies outside the roof, other walls go on from its end or another building stands beside it; in an existing project, change the roof's "Offset from level" a little and set it back by hand (not with Undo) to bring such walls to it. Any other wall near the edge of the roof keeps its height past it.
-- A straight wall that touches the edge of a pitched roof from outside is trimmed by it when the wall or the roof is drawn or edited, if the other walls of its house stand under that roof. A facade behind a lower annex, a fire wall, parapets and a top released by hand stay.
+- A thick wall under a pitched roof now ends below the roof surface at its outer face too, so its top can be lower than in 2.1.1. This happens at ordinary roof angles too, when the wall is thick and the roof is thin (measured: 116 mm for a 0.5 m wall under a 0.10 m roof at 45 degrees), and it can be more on steeper roofs. A window or door whose head is within that strip is reported as "opening above wall top", and the model cannot be published to the ERP until you lower the opening or raise the roof. A project from 2.1.1 is affected only after the wall or its roof is edited or a new wall joins it at a corner.
+- The free end of a straight inner wall that runs out from under a pitched roof now follows the roof instead of standing above it. The top of a straight wall that runs out past the eave in line with a gable wall comes down to the height of the roof edge too, unless most of that line lies outside the roof, other walls go on from its end or another building stands beside it; in an existing project, change the roof's "Offset from level" a little and set it back by hand (not with Undo) to bring such walls to it. Any other wall near the edge of the roof keeps its height past it. Where a door, window or opening in the part outside the roof would no longer fit, that part keeps its height.
+- A straight wall that touches the edge of a pitched roof from outside is trimmed by it when the wall or the roof is drawn or edited, if the other walls of its house stand under that roof. A facade behind a lower annex, a fire wall, parapets and a top released by hand stay. With a door, window or opening that would no longer fit, the whole wall keeps its height.
 - A parapet higher than a flat roof keeps its height when the roof is drawn to its axis. In an existing project, change the roof's "Offset from level" a little and set it back by hand (not with Undo), and such walls get their height back.
 - Copings and rainwater pipes no longer float above a pitched roof whose walls it trims.
 - Moving a wall under a finished roof trims the walls that follow it again; before, a gable wall kept the old place of its peak and stood out of the roof.
 - The model check names a straight wall that rises above the roof it is attached to.
 - A wall under a pitched roof keeps the slope of its top in the corners when the project is exported to IFC and read back.
+- Calls of the assistant and of connected AI programs are faster on a level with many walls.
 - On a computer without a graphics card, the live view draws edges of repeated parts smaller than two pixels on screen with fewer lines.
+- On the start screen the update cards are only as tall as their content; before, the row of buttons stretched down the rest of the window. In the update dialog the warning text now stands beside its icon, not over it.
 
 ### Known limits
 
 - In rare cases the exact cut of a wall under a roof fails, and a part of the wall can still show above the roof.
+- The section box does not cut the model in the browser edition yet. The desktop app is affected only where it has to draw with software OpenGL (for example a virtual machine without Vulkan or DirectX 12).
 - A wall that passes under a plain opening in a roof can still stand up through it.
+- Publishing a storey takes longer when its walls are cut by a roof. Measured against 2.1.1 on GitHub runners, medians of six: a storey of 10 test houses 1.2 s → 1.5 s on Windows and 0.29 s → 0.46 s on Ubuntu; 40 houses 2.4 s → 3.7 s and 0.53 s → 1.20 s. Without cut walls the time is unchanged.
 
 ## 2.1.1 (2026-12-24)
 
@@ -166,7 +258,9 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A model more than about 16 km from the origin gets a warning. 3D positions are rounded there, so the picture may shake and 3D snapping, measuring and the glTF export are inexact. **Nothing is moved and the 3D precision is not fixed yet.** Stored coordinates and the IFC export are unchanged.
 - In stepped-back buildings (ziggurat form) the longest escape route of a generated plan can be longer than in 2.1.0. Check the escape routes of such plans.
 - On computers without a graphics card, showing the edges of the model is still slow, though faster than in 2.1.0.
-- On computers without a graphics card, for example virtual machines or remote desktop, the 3D view may pause for a few seconds at the first section cut and when shadows are switched on.
+- On computers without a graphics card, for example virtual machines or remote desktop, the 3D view may pause at the first section cut and when shadows are switched on: for a few seconds in the plain style, for up to about 20 seconds in the realistic style.
+- On Windows, the first picture in the realistic style can take noticeably longer than in 2.1.0; after that, section cuts and shadows work without a pause on a computer with a graphics card.
+- Walls that reach the eaves of a pitched roof or go higher can show spikes above the roof at the corners in 3D.
 - Building services, cable sizes, structure and sprinklers from the program or the assistant are preliminary and need a qualified engineer.
 
 ## 2.1.0 (2026-12-23)

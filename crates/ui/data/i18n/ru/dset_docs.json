@@ -101,6 +101,7 @@
  "dset.audit.outside": "За рамкой: {names}",
  "dset.audit.overlap": "Накладываются: {names}",
  "dset.audit.stamp_empty": "Не заполнено в штампе: {names}",
+ "dset.audit.axis_loose": "Оси, на которых нет ни стены, ни колонны: {names}",
  "dset.audit.build": "Замечания при построении: {names}",
  "dset.warn.rooms_max": "На увеличенных планах показано мокрых помещений: {n}; других размеров не показано: {rest}, это предел одного комплекта",
  "dset.title.foundation": "{level}: план фундаментов",

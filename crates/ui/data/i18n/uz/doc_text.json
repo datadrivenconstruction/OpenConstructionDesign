@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Varaqlarni tahrirlash",
  "api.cmd.write_documents": "Loyiha hujjatlarining matnlari",
  "ai.tool.edit_sheets": "Varaqlarni tahrirlash",
- "ai.tool.write_documents": "Loyiha hujjatlarining matnlari"
+ "ai.tool.write_documents": "Loyiha hujjatlarining matnlari",
+ "doctext.col.paper": "Format",
+ "doctext.pack": "Shablonlar to'plami",
+ "doctext.pack.apply": "Qo'llash",
+ "doctext.pack.done": "Shablonlar to'plami qo'llandi: {name}",
+ "doctext.pack.failed": "Shablonlar to'plami qo'llanmadi: {error}",
+ "doctext.pack.hint": "Mamlakatga mos hujjat sarlavhalari va bo'lim matnlarini o'rnatadi; o'z matnlaringiz saqlanadi",
+ "doctext.pack.none": "Shablonlar to'plamini tanlang",
+ "doctext.sec.register": "Chizmalar"
 }

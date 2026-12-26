@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run.desc": "Koostab hoonest arvutusmudeli, võtab massi varraste tihedustest, plaatidest ja alaliste koormuste juhtudest, leiab esimesed omavõnkevormid ja salvestab arvutuse. Võnkevormid kuvatakse seejärel aknas Projekteerimisväärtused ja 3D-s.",
+ "modal.err.no_mass": "Konstruktsioonil puudub mass: määrake varraste materjalidele tihedus.",
+ "cmd.str.modal_run": "Käivita modaalanalüüs",
+ "modal.done": "Modaalanalüüs: {n} võnkevormi, esimene periood {t} s. Kontrollib pädev insener.",
+ "modal.err.no_members": "Pole midagi analüüsida: hoones pole kandvat posti, tala ega sidet.",
+ "modal.err.no_section": "Kandval elemendil puudub ristlõige või materjal: andke talle mõlemaga tüüp.",
+ "modal.err.other": "Modaalanalüüsi ei saanud käivitada: {why}",
+ "modal.err.unstable": "Konstruktsioon saab vabalt liikuda: sellel pole tugesid või see moodustab mehhanismi. Lisage postide alla vundamendid või ühendage elemendid."
+}

@@ -11,6 +11,25 @@ use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_geom::predicates::point_in_ring;
 use ddc_geom::V2;
 use serde_json::{json, Value as J};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+thread_local! {
+    static SPACE: RefCell<Option<(rows::CacheKey, Rc<Space>)>> = const { RefCell::new(None) };
+}
+
+/// [`space_of`], kept until the model changes: on a large model a build costs seconds.
+pub fn space_shared(ed: &Editor) -> Result<Rc<Space>, String> {
+    let key = rows::cache_key(ed);
+    if let Some(s) = SPACE.with(|c| c.borrow().as_ref().filter(|x| x.0 == key).map(|x| x.1.clone())) {
+        return Ok(s);
+    }
+    let s = Rc::new(space_of(ed)?);
+    // the build may write derived rows: the key is the one the next call will see
+    let key = rows::cache_key(ed);
+    SPACE.with(|c| *c.borrow_mut() = Some((key, s.clone())));
+    Ok(s)
+}
 
 const DEFAULT_LIMIT: usize = ddc_ai::limits::QUERY_DEFAULT.us();
 const DEFAULT_RAY_MAX: f64 = ddc_ai::limits::RAY_DEFAULT.f();

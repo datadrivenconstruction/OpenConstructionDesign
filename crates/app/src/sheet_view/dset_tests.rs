@@ -407,3 +407,22 @@ fn the_dialog_preview_runs_off_the_ui_thread_and_cancels() {
         assert!(crate::shell::tasks_ui::current(&a).is_none(), "the card is gone");
     }
 }
+
+/// A schedule on a sheet counts its rows from one, holds every opening of the model and has no
+/// column that only repeats an id or one phase.
+#[test]
+fn a_printed_schedule_is_numbered_and_holds_what_the_model_has() {
+    let (ed, _) = sample_set(Sample::Office, Stage::Construction, "en");
+    for (key, table) in [("doors", "opening WHERE kind='door'"), ("windows", "opening WHERE kind='window'"), ("rooms", "room")] {
+        let n: i64 = ed.model.sql().query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0)).unwrap();
+        let t = schedule_table(&ed, key).unwrap();
+        assert_eq!(t.rows.len() as i64, n, "{key}");
+        for (k, r) in t.rows.iter().enumerate() {
+            assert_eq!(r[0], (k + 1).to_string(), "{key}");
+            assert_eq!(r.len(), t.header.len(), "{key}");
+        }
+        for gone in ["Phase created", "Phase demolished", "Wall"] {
+            assert!(!t.header.iter().any(|h| h == gone), "{key}: {:?}", t.header);
+        }
+    }
+}

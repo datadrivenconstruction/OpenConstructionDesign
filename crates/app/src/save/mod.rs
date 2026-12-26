@@ -252,8 +252,11 @@ pub(crate) fn save_ifc(a: &mut EditorApp) {
         return;
     }
     match resolve(a) {
+        // written onto the original without a dialog: asked here
         Some(p) => {
-            start(a, p);
+            if crate::file_pick::old_figures_ok() {
+                start(a, p);
+            }
         }
         None => save_ifc_as(a),
     }

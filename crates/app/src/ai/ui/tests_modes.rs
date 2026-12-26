@@ -749,3 +749,44 @@ fn snap_consent_of_a_local_provider_does_not_pass_to_a_remote_one() {
     act(&mut sh.app, Action::SetProfile(1));
     assert!(!on(), "the remote provider was never asked about pictures");
 }
+
+/// The cases of the card's sentence against the gate the session reads: the one-time answer
+/// decides alone; else the project's switch (unset: local providers only) and the answer kept for
+/// the address, which only a provider on this computer does without.
+#[test]
+fn snap_consent_gate_over_project_address_and_one_time_yes() {
+    let mut sh = Shell::new(Lang::En, SIZES[0]);
+    let local = fake::profile();
+    let mut remote = fake::profile();
+    remote.id = "remote".to_string();
+    remote.base_url = "https://api.example.com/v1".to_string();
+    let providers = [local, remote];
+    with(|st| st.profiles = providers.to_vec());
+    // unset first: a written policy cannot be taken back
+    for project in [None, Some(true), Some(false)] {
+        if let Some(on) = project {
+            sh.app.ed.model.set_ai_policy("egress.snapshots", if on { "1" } else { "0" }).unwrap();
+        }
+        for (i, p) in providers.iter().enumerate() {
+            act(&mut sh.app, Action::SetProfile(i));
+            let (key, here) = super::connect::picture_key(p).unwrap();
+            for saved in [None, Some(true), Some(false)] {
+                for once in [None, Some(true), Some(false)] {
+                    sh.app.prefs.ai_pictures.clear();
+                    if let Some(a) = saved {
+                        sh.app.prefs.ai_pictures.insert(key.clone(), a);
+                    }
+                    with(|st| st.once_pictures = None);
+                    act(&mut sh.app, Action::RestartSession);
+                    if let Some(snapshots) = once {
+                        with(|st| st.consent = Some("api.example.com".to_string()));
+                        act(&mut sh.app, Action::ConsentOnce { snapshots });
+                    }
+                    let want = once.unwrap_or_else(|| project.unwrap_or(here) && saved.unwrap_or(here));
+                    let got = with(|st| st.snapshots.load(std::sync::atomic::Ordering::Relaxed));
+                    assert_eq!(got, want, "project {project:?}, local {here}, saved {saved:?}, once {once:?}");
+                }
+            }
+        }
+    }
+}

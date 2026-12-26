@@ -16,10 +16,17 @@
  "mat_texture.tex.image_file": "O un archivo de imagen (PNG, JPEG)",
  "mat_texture.tex.path_hint": "Ruta a una imagen PNG o JPEG",
  "mat_texture.tex.browse": "Examinar…",
+ "mat_texture.tex.normal_map": "Mapa de relieve",
+ "mat_texture.tex.rough_map": "Mapa de rugosidad",
+ "mat_texture.tex.map_remove": "Quitar",
+ "mat_texture.tex.map_tip": "Imagen opcional, colocada como la textura",
  "mat_texture.tex.embed": "Guardar en el proyecto",
  "mat_texture.tex.embed_tip": "Guarda la imagen dentro del archivo del proyecto para que la acompañe",
  "mat_texture.tex.use_image": "Usar imagen",
  "mat_texture.tex.hint": "Se muestra en el estilo Realista con calidad Equilibrada y Máxima. El tamaño está en metros, igual en todos los elementos.",
  "mat_texture.tex.bad_image": "No es una imagen PNG o JPEG legible (como máximo 8192 px por lado)",
- "mat_texture.tex.too_big": "La imagen supera 4 MB: use una ruta de archivo o una imagen más pequeña"
+ "mat_texture.tex.too_big": "La imagen supera 4 MB: use una ruta de archivo o una imagen más pequeña",
+ "mat_texture.tex.tone_map": "Imagen de tono",
+ "mat_texture.tex.tone_size": "Tamaño del tono",
+ "mat_texture.tex.tone_tip": "Una segunda capa de color sobre la textura, con repetición de hasta 2000 m: chorreaduras y variaciones de un muro grande. El blanco no cambia el color."
 }

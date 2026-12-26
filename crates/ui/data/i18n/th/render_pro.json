@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "ความแรงของดวงอาทิตย์",
  "render_pro.sky_strength": "ความแรงของท้องฟ้า",
  "render_pro.turbidity": "หมอกควันในอากาศ",
+ "render_pro.haze_distance": "หมอกตามระยะทาง",
+ "render_pro.mist": "หมอกเรี่ยพื้น",
+ "render_pro.mist_height": "ความสูงของหมอก",
+ "render_pro.water_waves": "ระลอกน้ำ",
  "render_pro.shadow_softness": "ความนุ่มของเงา",
  "render_pro.ao_radius": "ระยะการบดบัง",
  "render_pro.ao_strength": "ความแรงการบดบัง",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "เส้นขอบและขอบคมของโมเดล โหมดอัตโนมัติจะตามสไตล์มุมมอง",
  "render_pro.edges.auto": "อัตโนมัติ",
  "render_pro.edges.on": "เปิด",
- "render_pro.edges.off": "ปิด"
+ "render_pro.edges.off": "ปิด",
+ "render_pro.ground": "พื้นดิน",
+ "render_pro.ground.auto": "อัตโนมัติ",
+ "render_pro.ground.off": "ไม่มี",
+ "render_pro.ground.height": "ที่ระดับความสูง",
+ "render_pro.ground_z": "ระดับพื้นดิน",
+ "render_pro.ground_tip": "พื้นดินที่วาดรอบแบบจำลอง ปิดหรือลดระดับเพื่อดูน้ำและหลุมที่ต่ำกว่าศูนย์"
 }

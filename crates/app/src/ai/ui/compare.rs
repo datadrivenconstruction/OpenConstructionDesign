@@ -3,6 +3,8 @@
 //! The options view: a thin frame over `compare_logic`. It draws the filtered, ranked table and
 //! pushes `Action::ApplyOption`; the model changes only through the Apply path.
 
+use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use super::compare_logic::{self as logic, Dir, Filters, TileSync, Weight};
 use super::kit::{self, space, Button, Tone};
 use super::{Action, Cx};
@@ -240,7 +242,7 @@ fn table(
     egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
         egui::Grid::new("ai_cmp_table")
             .spacing([space::SM, space::XS])
-            .show(ui, |ui| {
+            .show_sided(ui, "ai_cmp_table", |ui| {
                 kit::caption(ui, th, &cat.t("ai.cmp.col.option"));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     kit::caption(ui, th, &cat.t("ai.cmp.col.score"));
@@ -294,7 +296,7 @@ fn table(
                         let show = Button::quiet(&show_text).small().enabled(!els.is_empty());
                         let resp = show.show(ui, th);
                         let resp = if els.is_empty() {
-                            resp.on_disabled_hover_text(cat.t("ai.cmp.show_none"))
+                            resp.why_hover(cat.t("ai.cmp.show_none"))
                         } else {
                             resp.on_hover_text(cat.t("ai.cmp.show_tip"))
                         };

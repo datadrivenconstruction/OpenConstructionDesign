@@ -74,5 +74,19 @@
  "issues.sort.modified": "最近更改",
  "issues.filter.overdue": "仅逾期",
  "issues.filter.anyone": "任何人",
- "tool.remark": "问题变更"
+ "tool.remark": "问题变更",
+ "issues.filter.markups": "标记",
+ "issues.mark.count": "标记（{n}）",
+ "issues.mark.draw": "在打开的图纸上绘制此标记；若已选中问题，标记将归入该问题",
+ "issues.mark.draw_view": "绘制此标记：在平面、剖面、绘图视图或三维视图中单击各点；若已选中问题，标记将归入该问题",
+ "issues.mark.kind.arrow": "箭头",
+ "issues.mark.kind.cloud": "云线",
+ "issues.mark.kind.dim_check": "尺寸复核",
+ "issues.mark.kind.freehand": "手绘",
+ "issues.mark.kind.stamp": "图章",
+ "issues.mark.kind.text": "文字",
+ "issues.mark.need_text": "请先输入标记文字",
+ "issues.mark.only": "带标记",
+ "issues.mark.text": "标记文字",
+ "markup.view.hint": "标记：在平面、剖面、绘图视图或三维中单击各点；按 Enter 或双击放置，按 Esc 取消"
 }

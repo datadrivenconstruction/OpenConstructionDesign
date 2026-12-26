@@ -1,7 +1,7 @@
 {
  "fe.ai.repair": "{n} татгалзсан оролдлогын дараа засагдсан, ойролцоогоор {tokens} токен",
- "ai.fam_offer": "Агент {name} гэр бүлийг санал болгов",
- "ai.fam_offer.open": "Гэр бүлийн редактор дээр нээх",
+ "ai.fam_offer": "Агент {name} бүлийг санал болгов",
+ "ai.fam_offer.open": "Бүлийн редактор дээр нээх",
  "ai.fam_offer.dismiss": "Хаах",
  "fe.ai.badge": "AI",
  "fe.ai.checking": "Шалгаж байна…",

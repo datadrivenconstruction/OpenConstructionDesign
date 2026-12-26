@@ -26,6 +26,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.request
 import zipfile
@@ -38,19 +39,29 @@ SCHEMA = "ddc-perf-ledger/1"
 TEST = "elem::import_bench::imported_file"
 STAGE_TEST = "open_time_of_a_local_file_per_stage"
 HARNESS = os.path.join("crates", "app", "src", "elem", "import_bench.rs")
+VIEW_HARNESS = os.path.join("crates", "app", "src", "elem", "import_bench_view.rs")
+# an older tree takes the import phase only: the view harness follows this tree's internals
+# the view phase is not comparable across trees: off when a before tree is given
+VIEW = True
+VIEW_STUB = """// SPDX-License-Identifier: AGPL-3.0-only
+pub(super) fn view(_: &std::path::Path) {}
+"""
 LINE = re.compile(r"IMPORT-BENCH (\S+) (.*)$")
 STAGES = re.compile(r"OPEN-TIME local: .*?\| (parse .*) \| total ([0-9.]+) s")
 SOFTWARE_NOTE = "software graphics adapter: the gpu_ figures say nothing about a real GPU"
 GEOMETRY = ["elements", "meshes", "triangles"]
 TABLE = GEOMETRY + [
     "ifc_mb", "file_mb", "bytes_per_triangle", "import_ms", "import_read_ms", "import_plan_ms",
-    "import_commit_ms", "import_meshes_ms", "import_prepare_ms", "save_ms", "reopen_ms", "first_frame_ms",
+    "import_commit_ms", "import_kernel_ms", "import_meshes_ms", "import_prepare_ms", "import_read_peak_bytes",
+    "import_plan_peak_bytes", "import_commit_peak_bytes", "import_kernel_peak_bytes", "import_meshes_peak_bytes",
+    "import_prepare_peak_bytes", "import_peak_disk_bytes", "save_ms", "reopen_ms", "first_frame_ms",
     "cold_reopen_ms", "cold_first_frame_ms", "import_peak_memory_bytes", "view_peak_no_gpu_bytes",
     "view_peak_memory_bytes", "orbit_app_p50_ms", "orbit_app_p95_ms", "gpu_orbit_p50_ms", "gpu_orbit_p95_ms",
     "section_move_app_p50_ms", "section_move_app_p95_ms", "snap_p50_ms", "snap_p95_ms",
     "property_of_element_p50_ms", "property_search_ms"]
 # sizes of the generated files, for the estimate made before they are written
 GEN_BYTES = {"services-1m": 28_170_746, "services-10m": 281_665_346, "furniture-100k": 65_490_129,
+             "mixed-200m": 200_385_809, "mixed-20m": 20_041_701,
              "building": 5_300_000, "building-5000km": 5_300_000}
 # rough upper bounds per byte of IFC: the project is kept in up to three copies
 DISK_PER_BYTE, MEMORY_PER_BYTE = 12, 24
@@ -190,6 +201,30 @@ def run_test(exe, cwd, name, env, timeout):
     return text, error
 
 
+class DiskPeak:
+    """Most bytes the disk of `where` lost while the block ran, sampled: the project, its working
+    file, the logs beside them and files without a name."""
+
+    def __init__(self, where, every=0.2):
+        self.where, self.every, self.bytes = where, every, 0
+
+    def __enter__(self):
+        self.stop = threading.Event()
+        self.start = shutil.disk_usage(self.where).used
+
+        def watch():
+            while not self.stop.wait(self.every):
+                self.bytes = max(self.bytes, shutil.disk_usage(self.where).used - self.start)
+
+        self.thread = threading.Thread(target=watch, daemon=True)
+        self.thread.start()
+        return self
+
+    def __exit__(self, *_):
+        self.stop.set()
+        self.thread.join()
+
+
 def drop_caches():
     """True when the file cache of the machine was emptied."""
     if platform.system() != "Linux":
@@ -207,16 +242,21 @@ def measure(case, ifc, tree, exes, timeout, deadline, cold):
         return min(timeout, deadline - time.monotonic())
 
     with tempfile.TemporaryDirectory() as tmp:
-        env = {"DDC_IMPORT_IFC": ifc, "DDC_IMPORT_DDC": os.path.join(tmp, "bench.ddc")}
-        for phase in ("import", "cold", "view"):
+        # the program's temporary files land in `tmp` too and go with it
+        env = {"DDC_IMPORT_IFC": ifc, "DDC_IMPORT_DDC": os.path.join(tmp, "bench.ddc"),
+               "TMPDIR": tmp, "TEMP": tmp, "TMP": tmp}
+        for phase in ("import", "cold", "view") if VIEW else ("import",):
             if phase == "cold" and not (cold and drop_caches()):
                 continue
             if left() <= 0:
                 failed = f"{phase}: the time budget of the run is used up"
                 break
-            text, error = run_test(app, os.path.join(tree, "crates", "app"), TEST,
-                                   {**env, "DDC_IMPORT_PHASE": "view" if phase == "cold" else phase}, left())
+            with DiskPeak(tmp) as disk:
+                text, error = run_test(app, os.path.join(tree, "crates", "app"), TEST,
+                                       {**env, "DDC_IMPORT_PHASE": "view" if phase == "cold" else phase}, left())
             got = parse_lines(text)
+            if phase == "import":
+                got["import_peak_disk_bytes"] = disk.bytes
             if phase == "cold":
                 got = {f"cold_{k}": got[k] for k in ("reopen_model_ms", "reopen_ms", "first_frame_ms") if k in got}
             figures.update(got)
@@ -259,6 +299,8 @@ def too_big(ifc_bytes, work, disk=None, memory=None):
 def overlay(tree):
     """Puts this tree's harness into `tree`, so that a commit from before it can be measured."""
     shutil.copyfile(os.path.join(ROOT, HARNESS), os.path.join(tree, HARNESS))
+    with open(os.path.join(tree, VIEW_HARNESS), "w", encoding="utf-8", newline="\n") as f:
+        f.write(VIEW_STUB)
     mod = os.path.join(tree, os.path.dirname(HARNESS), "mod.rs")
     with open(mod, encoding="utf-8", newline="") as f:
         text = f.read()
@@ -342,6 +384,8 @@ def build_tree(side, tree, work):
 
 
 def run(a):
+    global VIEW
+    VIEW = not a.before
     known = models()
     cases = case_list(a.cases, known)
     deadline = time.monotonic() + a.budget_min * 60 if a.budget_min else float("inf")

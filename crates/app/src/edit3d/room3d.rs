@@ -3,6 +3,7 @@
 //! Drawn 3D bodies of rooms and room separators. A room is a thin translucent pad over its
 //! boundary with a post at its room point whose height is a fraction of the room height; the
 //! full volume stays a pick-only body (`scene3d::rooms`). A separator is a low bar on its line.
+//! Both are drawn only with "rooms in 3D" on: they stand for spaces, not for anything built.
 
 use super::pick::{bar, elev, prism, Cat, Target};
 use super::scene3d::Part;
@@ -46,7 +47,7 @@ pub(super) fn pads(ed: &Editor, level: i64) -> Vec<Part> {
             volume_tag(ROOM_RGB),
         );
         if let Some(mesh) = prism(&rings, PAD, PAD) {
-            p.push(&mesh, 0.0);
+            p.push(&mesh, ed.plan_origin);
         }
         let post = vec![vec![
             (at.0 - POST, at.1 - POST),
@@ -55,7 +56,7 @@ pub(super) fn pads(ed: &Editor, level: i64) -> Vec<Part> {
             (at.0 - POST, at.1 + POST),
         ]];
         if let Some(mesh) = prism(&post, 0.0, (h * 0.2).min(POST_MAX)) {
-            p.push(&mesh, 0.0);
+            p.push(&mesh, ed.plan_origin);
         }
         if !p.is_empty() {
             out.push(p);
@@ -65,15 +66,15 @@ pub(super) fn pads(ed: &Editor, level: i64) -> Vec<Part> {
 }
 
 pub(super) fn seps(ed: &Editor, level: i64) -> Vec<Part> {
-    let Some(code) = code_of("room_sep") else {
+    let Some(code) = code_of("room_sep").filter(|_| ed.rooms3d_pref) else {
         return vec![];
     };
     let m = &ed.model;
     let z = (elev(m, level) - ed.elevation) as f32 + 0.05;
     let mut out = vec![];
     for (id, s) in m.room_seps(level).unwrap_or_default() {
-        let a = Vec3::new(s.a.0 as f32, s.a.1 as f32, z);
-        let b = Vec3::new(s.b.0 as f32, s.b.1 as f32, z);
+        let a = ed.plan_origin.at(s.a.0, s.a.1, z);
+        let b = ed.plan_origin.at(s.b.0, s.b.1, z);
         let (pos, tris) = bar(a, b, 0.06, 0.1, Vec3::Z);
         let mut p = Part::new(
             Target::new(Cat::Ext(code), id),
@@ -124,6 +125,35 @@ mod tests {
         assert!(pads(&ed, ed.level).is_empty(), "off by default");
         ed.rooms3d_pref = true;
         assert_eq!(pads(&ed, ed.level).len(), ed.rooms.len());
+    }
+
+    #[test]
+    fn room_separators_are_off_in_3d_until_asked() {
+        let mut ed = boxed_room();
+        let level = ed.level;
+        ed.model.add_room_sep(&ddc_model::SepSpec { level, a: (4.0, 0.0), b: (4.0, 4.0) }).unwrap();
+        ed.reload().unwrap();
+        assert!(seps(&ed, level).is_empty(), "off by default");
+        ed.rooms3d_pref = true;
+        assert_eq!(seps(&ed, level).len(), 1);
+    }
+
+    #[test]
+    fn rooms_in_3d_switches_the_view_without_a_model_edit() {
+        let mut ed = boxed_room();
+        let level = ed.level;
+        ed.model.add_room_sep(&ddc_model::SepSpec { level, a: (4.0, 0.0), b: (4.0, 4.0) }).unwrap();
+        ed.reload().unwrap();
+        let mut cache = super::super::scene3d::Cache::default();
+        let mut count = |ed: &mut Editor, on: bool| {
+            ed.rooms3d_pref = on;
+            let (scene, _) = super::super::scene3d::compose_with(ed, &mut cache);
+            let drawn = |rgb| scene.meshes.iter().filter(|m| m.tag == volume_tag(rgb)).count();
+            (drawn(ROOM_RGB) > 0, drawn(SEP_RGB) > 0)
+        };
+        assert_eq!(count(&mut ed, false), (false, false));
+        assert_eq!(count(&mut ed, true), (true, true));
+        assert_eq!(count(&mut ed, false), (false, false));
     }
 
     /// A room with a separator across it and a shaft: the drawn bodies that stand for a space.

@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "A lemezen lévő fájl lecserélődik, a saját nem mentett módosításaival együtt.",
+ "ai.save_project.offer": "Menti a(z) {file} projektet?",
+ "ai.save_project.save": "Projekt mentése",
+ "ai.save_project.sent": "A mentés elindult",
  "ai.tool.export_pdf": "Lapok exportálása PDF-be",
  "ai.tool.export_xlsx": "XLSX-fájl exportálása",
- "ai.tool.save_project": "A projekt mentésének felajánlása",
- "ai.save_project.offer": "Menti a(z) {file} projektet?",
- "ai.save_project.note": "A lemezen lévő fájl lecserélődik, a saját nem mentett módosításaival együtt.",
- "ai.save_project.save": "Projekt mentése",
- "ai.save_project.sent": "A mentés elindult"
+ "ai.tool.save_project": "A projekt mentésének felajánlása"
 }

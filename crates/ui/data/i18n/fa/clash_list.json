@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "اعمال اصلاح",
  "clash_list.err.tol": "تلورانس: طول وارد کنید (0 یا بیشتر)، مثلاً 50 یا 2 in",
  "clash_list.sleeve_no_host": "غلاف به یک دیوار یا دال در جفت نیاز دارد",
- "clash_list.err.gap": "فاصله: طول وارد کنید (0 یا بیشتر)، مثلاً 50 یا 2 in"
+ "clash_list.err.gap": "فاصله: طول وارد کنید (0 یا بیشتر)، مثلاً 50 یا 2 in",
+ "clash_list.fix_all": "اصلاح همه موارد مشابه",
+ "clash_list.fix_all_apply": "اصلاح {n}",
+ "clash_list.fix_all_done": "{fixed} از {found} تقاطع در یک مرحله اصلاح شد",
+ "clash_list.fix_all_hint": "اصلاح انتخابی برای همه تقاطع‌های همان سامانه از همان نوع عنصر؛ ابتدا تعداد را می‌بینید و یک واگرد همه را برمی‌گرداند",
+ "clash_list.fix_all_none": "در این گروه چیزی برای اصلاح نیست",
+ "clash_list.fix_all_preview": "{fixable} از {found} تقاطع قابل اصلاح است، {skipped} می‌ماند"
 }

@@ -741,6 +741,47 @@ fn modal_figures_of_the_newest_run_stand_in_the_report_with_the_check_note() {
 }
 
 #[test]
+fn figures_of_a_run_with_other_material_values_are_called_outdated() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l0 = m.add_level("L0", 0.0).unwrap();
+    let t = m.add_member_type("S", &ddc_geom::member::Shape::Rect { b: 0.2, h: 0.2 }, "Steel").unwrap();
+    let c = ddc_model::ColumnSpec {
+        level: l0,
+        top_level: None,
+        member_type: t,
+        structural: true,
+        at: (0.0, 0.0),
+        base_offset: 0.0,
+        top_offset: 3.0,
+        rotation: 0.0,
+        top_at: None,
+    };
+    m.add_column(&c).unwrap();
+    let id = modal_run(&mut m, true);
+    assert!(known(&description(&m), "structure.modal.mass").contains(" materials.run_unknown"));
+    let run = m.calc_run(id).unwrap().unwrap();
+    let with = |materials: serde_json::Value| {
+        let mut r = run.clone();
+        r.stats["materials"] = materials;
+        r
+    };
+    let now = with(serde_json::json!(m.frame_materials().unwrap()));
+    m.add_calc_run(&now, &[]).unwrap();
+    assert!(!known(&description(&m), "structure.modal.mass").contains("materials.run_"));
+    let id = m.add_calc_run(&with(serde_json::json!({ "Steel": [1.0, 1.0, 1.0] })), &[]).unwrap();
+    let d = description(&m);
+    for row in ["structure.modal.mass".to_string(), format!("structure.review.calc.{id}")] {
+        let v = known(&d, &row);
+        assert!(v.contains("materials.run_outdated") && !v.contains("materials.run_no_density"), "{row}: {v}");
+    }
+    let id = m.add_calc_run(&with(serde_json::json!({ "Steel": [1.0, 1.0, 0.0] })), &[]).unwrap();
+    let d = description(&m);
+    for row in ["structure.modal.mass".to_string(), format!("structure.review.calc.{id}")] {
+        assert!(known(&d, &row).contains("materials.run_no_density"), "{row}: {}", known(&d, &row));
+    }
+}
+
+#[test]
 fn modal_figures_say_when_the_run_is_old_or_suspect() {
     let (mut m, _) = building(1).unwrap();
     let id = modal_run(&mut m, true);

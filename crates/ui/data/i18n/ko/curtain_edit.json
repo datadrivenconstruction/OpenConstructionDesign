@@ -48,5 +48,8 @@
  "curtain_edit.cwe.no_line": "선 {line}이 없습니다",
  "curtain_edit.cwe.not_adjacent": "셀이 서로 인접하지 않습니다",
  "curtain_edit.cwe.no_cell": "셀 {cell}이 없습니다",
- "curtain_edit.cwe.door_bottom": "문 패널은 벽 하단까지 닿아야 합니다"
+ "curtain_edit.cwe.door_bottom": "문 패널은 벽 하단까지 닿아야 합니다",
+ "curtain_edit.cw.frame_default": "기본값(알루미늄)",
+ "curtain_edit.cw.frame_material": "프레임 재료",
+ "curtain_edit.cw.frame_material_hint": "멀리언과 프레임의 재료. 기본값은 알루미늄으로 표시합니다"
 }

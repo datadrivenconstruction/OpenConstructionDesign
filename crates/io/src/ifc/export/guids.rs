@@ -100,6 +100,8 @@ fn project_tag(model: &Model) -> String {
 /// Candidate GlobalId of one `ext_ref` row, with its rank (0 = main project, lower is better).
 fn candidate(source: &str, guid: &str, main: &str) -> Option<(u8, String)> {
     if ifc_source(source) {
+        // twins of one GlobalId are linked as `g~...`: one of them writes `g` again
+        let guid = guid.split_once('~').map_or(guid, |x| x.0);
         // `g#1` links (extra pieces of one source element) are not GlobalIds
         return is_global_id(guid).then(|| (if source == main { 0 } else { 1 }, guid.to_string()));
     }
@@ -277,7 +279,8 @@ impl Guids {
                 let (k, g): ((String, String), String) = r.map_err(e)?;
                 if is_global_id(&g) {
                     reserved.insert(g.clone());
-                    parts.entry(k).or_insert(g);
+                    let parent = ddc_model::ifc_guid(&k.0).to_string();
+                    parts.entry((parent, k.1)).or_insert(g);
                 }
             }
         }

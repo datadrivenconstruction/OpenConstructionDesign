@@ -17,5 +17,6 @@
  "railing.select_host": "Escolher anfitrião",
  "railing.edge_gone": "Guardas que ficam no lugar porque o seu bordo já não existe: {n}",
  "railing.length": "Comprimento",
- "stair.deleted_with": "com {n} guarda-corpos associados"
+ "stair.deleted_with": "com {n} guarda-corpos associados",
+ "stair.plan_up": "SOBE"
 }

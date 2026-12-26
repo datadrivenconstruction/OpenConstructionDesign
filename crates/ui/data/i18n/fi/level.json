@@ -9,5 +9,6 @@
  "level.last": "Viimeistä tasoa ei voi poistaa",
  "level.deleted": "Taso poistettu",
  "level.not_empty": "Taso ei ole tyhjä: poista ensin sen elementit",
- "level.err_delete": "Tasoa ei poistettu: {e}"
+ "level.err_delete": "Tasoa ei poistettu: {e}",
+ "level.left_behind": "Ei sovitettu uuteen kerroskorkeuteen: {list}"
 }

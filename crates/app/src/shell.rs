@@ -3,6 +3,7 @@
 //! Editor shell on ddc-ui: title bar (file, undo/redo, plan/3D, palette), command ribbon,
 //! tool options panel, properties, status bar (snap, units, cursor, selection), toasts.
 //! Plan drawing and input live in `plan_view`, 3D in `viewport`; this module only routes commands.
+use crate::off_why::Why as _;
 use crate::editor::{Editor, Sel};
 use crate::opening_tool::OpeningType;
 use crate::plan_view::PlanView;
@@ -302,6 +303,14 @@ pub struct EditorApp {
     scene_links: u64,
     /// Host scene before link groups: changing the link set does not rebuild the host.
     host_base: Option<crate::links_ui::HostBase>,
+    /// The scene read from the view file at start, for the first 3D frame.
+    pub(crate) opening: Option<crate::open::viewcache::Opening>,
+    /// The picture of a large cached opening, paged while the model is only looked at.
+    pub(crate) paged: Option<Box<crate::open::paged::Paged>>,
+    /// Waits for the view file to be written when the program ends.
+    pub(crate) view_write: crate::open::viewcache::Writing,
+    /// A cached picture is up and the model is being composed behind it.
+    pub(crate) warm: Option<crate::open::viewcache::Warm>,
     scene_shown: Option<i64>,
     /// Hide/isolate state the 3D scene was built with.
     scene_vis: crate::isolate::VisKey,
@@ -483,6 +492,9 @@ pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
         &rs.device,
         rs.adapter.get_info().backend != wgpu::Backend::Gl,
     );
+    // banned before anything is compiled: a driver that crashes on these pipelines must not do it again
+    let down = (!crate::gfx::present_path_kept()).then(|| rs.adapter.get_downlevel_capabilities().flags);
+    r.set_placement_cull(&rs.device, down);
     rs.renderer.write().callback_resources.insert(r);
 }
 
@@ -535,14 +547,34 @@ const ROW_CARD: f32 = 82.0;
 const POPUP_MIN_W: f32 = 232.0;
 
 impl EditorApp {
-    pub fn new(mut ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
+    pub fn new(ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
+        #[cfg(test)]
+        crate::layout_contract::own_folder();
+        let rooms3d = Prefs::load().rooms_3d;
+        Self::with_rooms(ed, rs, backend, rooms3d)
+    }
+
+    /// `rooms3d`: the saved preference is part of what the first scene is composed and keyed by;
+    /// applied by the first frame instead it would count as another view and drop the pages.
+    pub(crate) fn with_rooms(mut ed: Editor, rs: Option<&RenderState>, backend: String, rooms3d: bool) -> Self {
         #[cfg(test)]
         crate::layout_contract::own_folder();
         ed.set_mode(crate::wall_tool::Mode::Select);
         crate::clip_tools::reset();
         let mut e3 = crate::edit3d::Edit3d::default();
         e3.cache.inst.enable();
-        let (scene, e3_ext) = crate::edit3d::scene3d::compose_with(&mut ed, &mut e3.cache);
+        // the scene the view file holds follows the style the first frame draws in
+        let style = crate::gfx_ui::opening_style(&ed);
+        ed.rooms3d_pref = rooms3d;
+        ed.big.plants_fine = style == ddc_render::VisualStyle::Realistic;
+        let first = crate::open::viewcache::first_scene(&mut ed, &mut e3.cache);
+        let (scene, e3_ext) = (first.scene, first.targets);
+        // the first 3D frame takes a cached scene as it is instead of composing it again
+        let parts = first.parts;
+        let opening = (first.cached && first.paged.is_none()).then(|| {
+            let stamp = crate::open::viewcache::stamp(&ed);
+            crate::open::viewcache::Opening::new(stamp, scene.clone(), e3_ext.clone(), parts)
+        });
         e3.set_ext(e3_ext);
         if let Some(rs) = rs {
             install_renderer(rs, &scene);
@@ -552,6 +584,10 @@ impl EditorApp {
         let keys2 = ddc_ui::shortcuts2::Keymap::load(&sh.reg, crate::gfx::data_dir().as_deref());
         let mut app = Self {
             keys2,
+            opening,
+            paged: first.paged,
+            view_write: first.writing,
+            warm: None,
             seq: Default::default(),
             hint: None,
             handlers: Default::default(),
@@ -588,6 +624,7 @@ impl EditorApp {
             plan: PlanView::default(),
             view: {
                 let mut v = Viewport::new();
+                v.nav.style = style;
                 v.e3 = e3;
                 v
             },
@@ -665,6 +702,7 @@ impl EditorApp {
             settings_page: 0,
             force_chooser: false,
         };
+        app.prefs.rooms_3d = rooms3d;
         for r in REGISTER {
             r(&mut app);
         }
@@ -1481,6 +1519,7 @@ impl EditorApp {
         crate::drafting_view::window(self, ctx);
         crate::params_ui::window(ctx, &mut self.ed, &mut self.sh.toasts, ru);
         crate::scope_ui::window(ctx, &mut self.ed, ru);
+        crate::loads_ui::window(ctx, &self.sh.cat, &mut self.ed);
         crate::view_gfx_ui::frame(self, ctx);
         // the canvas scale chip opens the view's properties: they show with nothing selected
         if crate::view_props::take_open(ctx) {
@@ -1521,10 +1560,10 @@ impl EditorApp {
         let s = &mut self.sh;
         let taken = if low { crate::foot::clickable(ctx) } else { crate::foot::rects(ctx) };
         let base = d.row + self.chrome.tasks.window_h;
-        // the popup of a newer version stands beside an open panel, never over its buttons
+        // what tells about updates stands beside an open panel, never over its buttons
         let mut screen = ctx.screen_rect();
         let mut room = screen;
-        s.toasts.one_line = s.toasts.live.iter().any(crate::update::is_popup);
+        s.toasts.one_line = s.toasts.live.iter().any(|t| crate::update::is_popup(t) || crate::update::is_note(t));
         if s.toasts.one_line {
             screen.max.x = edge;
             room = egui::Rect::from_min_max(area.min, screen.max);
@@ -1581,7 +1620,7 @@ impl EditorApp {
         load_win::window(self, ctx);
     }
 
-    /// The right edge of the popup's room: that of the plan beside an open panel, else the window's.
+    /// The right edge of the room of the popup and the note about updates: that of the plan beside an open panel, else the window's.
     pub(crate) fn popup_edge(&self, ctx: &egui::Context) -> f32 {
         let right = ctx.screen_rect().right();
         let plan = self.chrome.fold.canvas.filter(|_| !self.chrome.start.open);
@@ -1672,6 +1711,9 @@ impl EditorApp {
         let tight = room.height() < area.height() && room.height() < TIGHT_CARD;
         let pad = if tight { 6.0f32 } else { 24.0 };
         let cat = &self.sh.cat;
+        let rtl = cat.lang.is_rtl();
+        // shaped before layout: the end-of-pass net keeps the width of the unjoined letters
+        let shaped = |s: &str| ddc_ui::rtl::display_for(s, rtl).into_owned();
         let tile = |id: &str| {
             let c = self.sh.reg.get(id);
             let keys = c
@@ -1736,7 +1778,9 @@ impl EditorApp {
                         let scroll = egui::ScrollArea::vertical()
                             .max_height(max_h)
                             .min_scrolled_height(max_h);
-                        scroll.kit_show(ui, |ui| {
+                        // read right to left, lines start on the right and rows run from there
+                        let side = if rtl { egui::Align::Max } else { egui::Align::Min };
+                        scroll.kit_show(ui, |ui| ui.with_layout(egui::Layout::top_down(side), |ui| {
                             ui.spacing_mut().item_spacing.y = 0.0;
                             if !tight {
                                 ui.label(
@@ -1745,11 +1789,7 @@ impl EditorApp {
                                         .color(th.c("text.primary")),
                                 );
                                 ui.add_space(4.0);
-                                ui.label(
-                                    RichText::new(lead.as_str())
-                                        .font(th.font(Role::Body))
-                                        .color(th.c("text.secondary")),
-                                );
+                                widgets::text::state_label(ui, &lead, th.font(Role::Body), th.c("text.secondary"));
                                 ui.add_space(16.0);
                             }
                             let gap = 8.0;
@@ -1758,12 +1798,15 @@ impl EditorApp {
                             let subs: Vec<_> = tiles
                                 .iter()
                                 .map(|(_, _, sub)| {
-                                    ui.painter().layout(
-                                        sub.clone(),
-                                        th.font(Role::Caption),
-                                        th.c("text.secondary"),
-                                        tw - 24.0,
-                                    )
+                                    let (font, color) = (th.font(Role::Caption), th.c("text.secondary"));
+                                    let width = |s: &str| ui.painter().layout_no_wrap(s.to_owned(), font.clone(), color).size().x;
+                                    let text = match rtl {
+                                        true => ddc_ui::rtl::display_wrapped(sub, true, tw - 24.0, width),
+                                        false => sub.clone(),
+                                    };
+                                    let mut job = egui::text::LayoutJob::simple(text, font.clone(), color, tw - 24.0);
+                                    job.halign = side;
+                                    ui.painter().layout_job(job)
                                 })
                                 .collect();
                             let sub_h = subs.iter().map(|g| g.size().y).fold(0.0, f32::max);
@@ -1797,24 +1840,26 @@ impl EditorApp {
                                         r.min + egui::vec2(12.0, if tight { (tile_h - px) / 2.0 } else { 12.0 }),
                                         egui::Vec2::splat(px),
                                     );
+                                    let ic = ddc_ui::widgets::ribbon::mirror(rtl, r, ic);
                                     self.sh.icons.paint(ui, icon, px as u32, ic, th.c("accent"));
                                     let beside = if tight { px + 8.0 } else { 0.0 };
-                                    let tg = widgets::elide(
-                                        ui,
-                                        title,
-                                        th.font(Role::BodyStrong),
-                                        th.c("text.primary"),
-                                        tw - 24.0 - beside,
-                                    );
+                                    // ordered for the card's own language, then cut as `widgets::elide` cuts
+                                    let fmt = egui::TextFormat::simple(th.font(Role::BodyStrong), th.c("text.primary"));
+                                    let mut job = egui::text::LayoutJob::single_section(shaped(title), fmt);
+                                    job.wrap = egui::text::TextWrapping::truncate_at_width((tw - 24.0 - beside).max(1.0));
+                                    let tg = ui.painter().layout_job(job);
+                                    let tx = if rtl { r.right() - 12.0 - beside - tg.size().x } else { r.left() + 12.0 + beside };
                                     let ty = if tight { ((tile_h - tg.size().y) / 2.0).round() } else { 44.0 };
                                     ui.painter().galley(
-                                        r.min + egui::vec2(12.0 + beside, ty),
+                                        egui::pos2(tx, r.top() + ty),
                                         tg,
                                         th.c("text.primary"),
                                     );
+                                    // a right-aligned galley is placed by its right edge
+                                    let sx = if rtl { r.right() - 12.0 } else { r.left() + 12.0 };
                                     if !tight {
                                         ui.painter().galley(
-                                            r.min + egui::vec2(12.0, 64.0),
+                                            egui::pos2(sx, r.top() + 64.0),
                                             sub,
                                             th.c("text.secondary"),
                                         );
@@ -1824,7 +1869,13 @@ impl EditorApp {
                                         widgets::paint_keycaps(
                                             ui.painter(),
                                             th,
-                                            egui::pos2(r.right() - 10.0, r.top() + 22.0),
+                                            egui::pos2(
+                                                match rtl {
+                                                    true => r.left() + 10.0 + widgets::keycaps_width(ui.painter(), th, keys),
+                                                    false => r.right() - 10.0,
+                                                },
+                                                r.top() + 22.0,
+                                            ),
                                             keys,
                                         );
                                     }
@@ -1839,29 +1890,21 @@ impl EditorApp {
                             });
                             ui.add_space(if tight { 4.0 } else { 12.0 - 4.0 * spare });
                             ui.horizontal(|ui| {
-                                if crate::ui_kit::link(ui, tutorial.as_str()).clicked() {
+                                if crate::ui_kit::link_named(ui, &shaped(&tutorial), &tutorial).clicked() {
                                     fire.push("help.tutorial".into());
                                     close = true;
                                 }
                                 ui.label(RichText::new("·").color(th.c("text.disabled")));
-                                if crate::ui_kit::link(ui, start_wall.as_str()).clicked() {
+                                if crate::ui_kit::link_named(ui, &shaped(&start_wall), &start_wall).clicked() {
                                     fire.push("arch.wall".into());
                                     close = true;
                                 }
                             });
                             ui.add_space(16.0 - 6.0 * spare);
-                            ui.label(
-                                RichText::new(recent_title.as_str())
-                                    .font(th.font(Role::Caption))
-                                    .color(th.c("text.secondary")),
-                            );
+                            widgets::text::state_label(ui, &recent_title, th.font(Role::Caption), th.c("text.secondary"));
                             ui.add_space(6.0);
                             if recent.is_empty() {
-                                ui.label(
-                                    RichText::new(recent_empty.as_str())
-                                        .font(th.font(Role::Body))
-                                        .color(th.c("text.disabled")),
-                                );
+                                widgets::text::state_label(ui, &recent_empty, th.font(Role::Body), th.c("text.disabled"));
                             }
                             for path in recent.iter().take(4) {
                                 let (r, resp) = ui.allocate_exact_size(
@@ -1898,11 +1941,15 @@ impl EditorApp {
                             );
                             // keycap hints, left to right
                             let mut x = r.left();
-                            for (keys, what) in hints {
+                            for (keys, what) in &hints {
+                                let at = |x: f32, w: f32| {
+                                    let part = egui::Rect::from_x_y_ranges(x..=x + w, r.y_range());
+                                    ddc_ui::widgets::ribbon::mirror(rtl, r, part)
+                                };
                                 let p = ui.painter();
                                 let kw = widgets::keycaps_width(p, th, keys);
                                 let tg = p.layout_no_wrap(
-                                    what,
+                                    shaped(what),
                                     th.font(Role::Caption),
                                     th.c("text.secondary"),
                                 );
@@ -1911,15 +1958,15 @@ impl EditorApp {
                                 if x + kw + 4.0 + tw > r.right() {
                                     break;
                                 }
-                                widgets::paint_keycaps(p, th, egui::pos2(x + kw, r.center().y), keys);
+                                widgets::paint_keycaps(p, th, egui::pos2(at(x, kw).right(), r.center().y), keys);
                                 p.galley(
-                                    egui::pos2(x + kw + 4.0, r.center().y - tg.size().y / 2.0),
+                                    egui::pos2(at(x + kw + 4.0, tw).left(), r.center().y - tg.size().y / 2.0),
                                     tg,
                                     th.c("text.secondary"),
                                 );
                                 x += kw + 4.0 + tw + 16.0;
                             }
-                        });
+                        }));
                     });
             });
         if close {
@@ -1964,11 +2011,16 @@ impl EditorApp {
             .get(id)
             .map(|c| c.icon.clone())
             .unwrap_or_default();
+        let why = match id {
+            "edit.undo" => crate::tr("off_why.no_undo", &[]),
+            "edit.redo" => crate::tr("off_why.no_redo", &[]),
+            _ => self.sh.ribbon.blocked_reason(&self.sh.reg, id).map_or_else(|| crate::tr("off_why.pick", &[]), str::to_string),
+        };
         let s = &mut self.sh;
-        ui.add_enabled_ui(enabled, |ui| {
-            widgets::icon_button(ui, &mut s.icons, &s.theme, &icon, on, &tip)
+        crate::off_why::greyed(ui, enabled, |ui| {
+            widgets::icon_button_why(ui, &mut s.icons, &s.theme, &icon, on, &tip, &why)
         })
-        .inner
+        .inner.why_text(&why)
     }
 
     /// System / light / dark: the preference, or the OS setting when it is «system».
@@ -2099,6 +2151,7 @@ fn welcome_recent_row(ui: &egui::Ui, th: &Theme, r: egui::Rect, path: &str) {
         .file_name()
         .map_or(path.to_string(), |n| n.to_string_lossy().into_owned());
     let inner = r.shrink2(egui::vec2(pad, 0.0));
+    let rtl = ui.layout().prefer_right_to_left();
     let ng = widgets::elide(
         ui,
         &name,
@@ -2107,8 +2160,9 @@ fn welcome_recent_row(ui: &egui::Ui, th: &Theme, r: egui::Rect, path: &str) {
         inner.width() * 0.6,
     );
     let name_w = ng.size().x;
+    let nx = if rtl { inner.right() - name_w } else { inner.left() };
     ui.painter().galley(
-        egui::pos2(inner.left(), r.center().y - ng.size().y / 2.0),
+        egui::pos2(nx, r.center().y - ng.size().y / 2.0),
         ng,
         th.c("text.primary"),
     );
@@ -2125,7 +2179,7 @@ fn welcome_recent_row(ui: &egui::Ui, th: &Theme, r: egui::Rect, path: &str) {
     let shown = crate::ui_kit::banner::mid_ellipsis(path, |s| width(s) <= room);
     let pg = ui.painter().layout_no_wrap(shown, font.clone(), color);
     ui.painter().galley(
-        egui::pos2(inner.right() - pg.size().x, r.center().y - pg.size().y / 2.0),
+        egui::pos2(if rtl { inner.left() } else { inner.right() - pg.size().x }, r.center().y - pg.size().y / 2.0),
         pg,
         color,
     );
@@ -2148,6 +2202,22 @@ pub(crate) fn import_formats(rvt: bool, dwg: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "gui")]
+    #[test]
+    fn a_kept_present_path_builds_no_culling_for_the_window_or_ai_pictures() {
+        use ddc_render::Renderer;
+        let Ok(rs) = crate::ai::render_off::gpu() else { return };
+        let _one = crate::ai::render_off::one_picture();
+        let culls = || rs.renderer.read().callback_resources.get::<Renderer>().is_some_and(Renderer::placement_culling);
+        crate::gfx::keep_present_path(true);
+        let _app = EditorApp::new(Editor::new_in_memory().unwrap(), Some(&rs), "offscreen".into());
+        let kept = culls();
+        crate::gfx::keep_present_path(false);
+        assert!(!kept, "culling pipelines were built in a safe start");
+        install_renderer(&rs, &ddc_render::Scene::new(vec![]));
+        assert!(culls() || std::env::var("DDC_PLACE_CULL").is_ok_and(|v| v == "0"));
+    }
 
     fn app() -> EditorApp {
         EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into())

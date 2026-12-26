@@ -104,5 +104,13 @@
  "api.cmd.restore_version": "Megőrzött verzió visszaállításának kérése",
  "api.cmd.plan_rooms": "Alaprajzok helyiséglistából, mutatókkal",
  "api.cmd.layout_services": "Az egész épület gépészetének tervezése",
- "api.cmd.place_underlay": "Csatolt kép vagy szkennelt PDF-oldal elhelyezése az alaprajz alá ismert léptékben"
+ "api.cmd.place_underlay": "Csatolt kép vagy szkennelt PDF-oldal elhelyezése az alaprajz alá ismert léptékben",
+ "api.cmd.list_loads": "Az elemek terheinek listája",
+ "api.cmd.list_clashes": "Ütközésvizsgálatok és csoportok listája",
+ "api.cmd.review_clashes": "Ütközés állapota, felelőse és megjegyzése",
+ "api.cmd.convert_coordinates": "Helyzet átszámítása koordináta-rendszerek között, nemzeti rácsokkal és magasságokkal",
+ "api.cmd.journal_read": "Szerkesztési napló: ki, mikor, mit",
+ "api.cmd.run_modal_analysis": "Modálanalízis futtatása",
+ "api.cmd.save_version": "Névvel ellátott verzió megtartása",
+ "api.cmd.site_context": "Telek környezete: szomszédok és térképadatok, távolság hozzájuk, napsütéses és árnyékos órák"
 }

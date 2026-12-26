@@ -1,10 +1,12 @@
 # count, file, method; see check.py
+# paged.rs, paging.rs and viewcache.rs: only a view file starts these, and the page has none (first_scene)
 1 crates/ai/src/convo.rs std::thread::sleep
 1 crates/ai/src/http.rs std::sync::mpsc::Receiver::recv_timeout
 1 crates/ai/src/mcp/rpc.rs std::sync::mpsc::Receiver::recv
 2 crates/ai/src/mcp/rpc.rs std::sync::mpsc::Receiver::recv_timeout
 1 crates/ai/src/mcp/server.rs std::thread::JoinHandle::join
 1 crates/ai/src/mcp/server.rs std::thread::sleep
+1 crates/ai/src/mcp/test_client.rs std::thread::sleep
 1 crates/app/build.rs std::process::id
 2 crates/app/build.rs std::time::SystemTime::now
 1 crates/app/src/ai/apply_job.rs std::thread::sleep
@@ -24,7 +26,12 @@
 1 crates/app/src/gfx_guard.rs std::thread::sleep
 1 crates/app/src/headless_file.rs std::thread::sleep
 1 crates/app/src/links_ui/bench.rs std::thread::Scope::spawn
+1 crates/app/src/links_ui/coord.rs std::thread::sleep
 1 crates/app/src/open/build.rs std::thread::sleep
+1 crates/app/src/open/paged.rs std::thread::spawn
+1 crates/app/src/open/viewcache.rs std::process::id
+1 crates/app/src/open/viewcache.rs std::thread::JoinHandle::join
+1 crates/app/src/open/viewcache.rs std::thread::sleep
 1 crates/app/src/pointcloud.rs std::thread::sleep
 1 crates/app/src/report_shot.rs std::thread::sleep
 1 crates/app/src/save/job.rs std::thread::sleep
@@ -45,6 +52,8 @@
 2 crates/io/src/bridge/run.rs std::thread::sleep
 2 crates/io/src/bridge/run.rs std::thread::spawn
 2 crates/io/src/ifc/import/spool.rs std::thread::JoinHandle::join
+1 crates/io/src/mem_guard.rs std::thread::JoinHandle::join
+1 crates/io/src/mem_guard.rs std::thread::park_timeout
 2 crates/link/src/keeper.rs std::thread::JoinHandle::join
 1 crates/model/src/ai_plan.rs std::thread::sleep
 1 crates/model/src/ai_plan.rs std::time::SystemTime::elapsed
@@ -57,6 +66,6 @@
 1 crates/render/src/chunk_build.rs std::sync::Condvar::wait
 1 crates/render/src/chunk_build.rs std::thread::JoinHandle::join
 1 crates/render/src/chunks.rs std::thread::Scope::spawn
-1 crates/render/src/city/pool.rs std::sync::Condvar::wait
-1 crates/render/src/city/pool.rs std::thread::JoinHandle::join
 1 crates/render/src/renderer.rs std::thread::Scope::spawn
+1 crates/view/src/paging.rs std::sync::mpsc::Receiver::recv
+1 crates/view/src/paging.rs std::thread::spawn

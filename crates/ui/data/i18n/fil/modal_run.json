@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run.desc": "Binubuo ang analytical model mula sa gusali, kinukuha ang mass mula sa density ng mga miyembro, mga slab at mga permanenteng load case, hinahanap ang unang mga natural mode at iniimbak ang pagtakbo. Makikita pagkatapos ang mga mode shape sa window na Mga design value at sa 3D.",
+ "modal.err.no_mass": "Walang mass ang estruktura: bigyan ng density ang mga materyales ng miyembro.",
+ "cmd.str.modal_run": "Patakbuhin ang modal analysis",
+ "modal.done": "Modal analysis: {n} mode, unang period {t} s. Ipasuri sa kuwalipikadong inhinyero.",
+ "modal.err.no_members": "Walang masusuri: walang nagdadala ng kargang kolum, biga o brace ang gusali.",
+ "modal.err.no_section": "May miyembrong nagdadala ng karga na walang seksyon o materyales: bigyan ito ng uri na may dalawa.",
+ "modal.err.other": "Hindi mapatakbo ang modal analysis: {why}",
+ "modal.err.unstable": "Malayang makakagalaw ang istruktura: wala itong suporta o bumubuo ng mekanismo. Magdagdag ng footing sa ilalim ng mga kolum o ikonekta ang mga miyembro."
+}

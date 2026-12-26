@@ -157,5 +157,9 @@
  "ai.tool.edit_phases": "Bearbeite Phasen",
  "ai.tool.self_check": "Prüfe Bilder des Ergebnisses",
  "ai.tool.layout_services": "Plane die Haustechnik",
- "ai.tool.convert_coordinates": "Koordinaten werden umgerechnet"
+ "ai.tool.convert_coordinates": "Koordinaten werden umgerechnet",
+ "ai.tool.set_loads": "Lasten werden gesetzt",
+ "ai.tool.list_loads": "Lasten werden gelesen",
+  "ai.tool.list_clashes": "Kollisionsgruppen werden gelesen",
+  "ai.tool.review_clashes": "Kollisionsprüfung wird vorbereitet"
 }

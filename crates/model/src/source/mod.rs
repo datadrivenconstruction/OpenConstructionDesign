@@ -1354,7 +1354,9 @@ fn added_props<'b>(
         }
     }
     Ok(vals.into_iter().filter_map(move |(f, v)| {
-        base.get(&f).is_none().then_some(FieldDiff {
+        // import bookkeeping, not an edit made here
+        let own = f.strip_prefix("p:").is_some_and(crate::phases::is_import_note);
+        (!own && base.get(&f).is_none()).then_some(FieldDiff {
             field: f,
             base: J::Null,
             mine: v,

@@ -79,5 +79,9 @@
  "features.joint.revolute": "Forgó",
  "features.joint.slider": "Csúszka",
  "features.joint.cylindrical": "Hengeres",
- "features.joint.ball": "Gömbcsukló"
+ "features.joint.ball": "Gömbcsukló",
+ "features.arg.n": "Él sorszáma (0 = leghosszabb)",
+ "features.arg.r0": "Sugár a kezdetnél",
+ "features.arg.r1": "Sugár a végnél",
+ "features.kind.fillet_var": "Változó sugarú lekerekítés"
 }

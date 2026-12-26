@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "In buis, massieve wand",
  "ce.laying.clipped": "Geklemd, open",
  "ce.laying.tray": "Kabelgoot, in de lucht",
- "ce.laying.ground": "In de grond"
+ "ce.laying.ground": "In de grond",
+ "ce.assume.closed_tray": "Gerekend als gesloten kabelgoot: de kleinere, veiligere stromen.",
+ "ce.assume.soil": "Direct in droge grond gelegd. De temperatuur hier is die van de grond.",
+ "ce.resize": "De groep heeft {old} mm², de berekening geeft {new} mm². Er verandert niets tot u het toepast.",
+ "ce.source.model": "De stromen zijn berekend met het eigen thermische model van het programma en moeten door een elektrotechnisch ingenieur worden bevestigd; geen bewijs volgens IEC of DIN. Eigen waarden zijn optioneel. Niet meegenomen: buizen in thermische isolatie, direct zonlicht en harmonischen; daar kan de kabel minder voeren.",
+ "ce.standard": "Kabelstromen",
+ "ce.standard.model": "Eigen thermisch model"
 }

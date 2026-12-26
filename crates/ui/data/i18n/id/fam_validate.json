@@ -32,5 +32,16 @@
  "fam.val.literal_material": "Sebuah badan memiliki material tetap",
  "fam.val.literal_material.hint": "Beri badan parameter material agar finishing dapat diubah.",
  "fam.val.small_body_coarse": "Badan kecil ditampilkan pada tingkat kasar",
- "fam.val.small_body_coarse.hint": "Tampilkan badan kecil hanya pada tingkat detail yang lebih halus."
+ "fam.val.small_body_coarse.hint": "Tampilkan badan kecil hanya pada tingkat detail yang lebih halus.",
+ "fam.val.rule_broken": "Sebuah aturan keluarga tidak terpenuhi",
+ "fam.val.rule_broken.hint": "Ubah parameter yang disebut, atau aturannya jika kebutuhan berubah.",
+ "fam.val.rule_unmeasured": "Sebuah aturan keluarga tidak dapat diperiksa",
+ "fam.val.rule_unmeasured.hint": "Tampilkan bodi yang disebut atau sederhanakan.",
+ "fam.val.rule_pending": "Aturan sedang diperiksa",
+ "ai.check.family_rule": "Keluarga {0}: {1}",
+ "fam.val.rule_placed": "Instans terpasang yang melanggar aturan: {n}",
+ "fam.val.rule_progress": "Aturan keluarga: {done} dari {total}, {s} d",
+ "fam.val.rule_placed_unchecked": "Instans terpasang dengan aturan belum diperiksa: {n}",
+ "fam.val.rule_sampled": "Dinding dan tumpang tindih diperiksa di titik sampel; cacat lebih kecil di antaranya bisa terlewat",
+ "ai.issue.rules_unchecked": "{0} belum diperiksa terhadap aturan keluarga; run_checks melakukannya"
 }

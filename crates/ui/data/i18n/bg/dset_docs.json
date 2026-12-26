@@ -101,6 +101,7 @@
  "dset.audit.outside": "Извън рамката: {names}",
  "dset.audit.overlap": "Лежат един върху друг: {names}",
  "dset.audit.stamp_empty": "Празно в основния надпис: {names}",
+ "dset.audit.axis_loose": "Оси, които не лежат върху стена или колона: {names}",
  "dset.audit.build": "Бележки по чертежа: {names}",
  "dset.warn.rooms_max": "Увеличените планове показват {n} санитарни помещения; още {rest} с други размери са пропуснати, ограничение на един комплект",
  "dset.title.foundation": "План на основите: {level}",

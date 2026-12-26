@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "Rivedi e applica",
+ "ai.kept.apply_tip": "Apre la bozza nella finestra di unione: vedi ogni modifica e gli eventuali conflitti con le modifiche fatte nel frattempo, poi applichi tutto in un solo passaggio annullabile.",
+ "ai.kept.cut_applied.cost": "Il turno si è fermato al limite di spesa. Con «Fallo e basta» viene applicata la parte completata della bozza; alza il limite e premi Continua da qui per costruire il resto.",
+ "ai.kept.cut_applied.other": "Il turno si è fermato a un limite. Con «Fallo e basta» viene applicata la parte completata della bozza; premi Continua da qui per costruire il resto.",
+ "ai.kept.cut_applied.tokens": "Il turno si è fermato al limite di token. Con «Fallo e basta» viene applicata la parte completata della bozza; premi Continua da qui per costruire il resto.",
+ "ai.kept.cut_applied.tool_calls": "Il turno si è fermato al limite di chiamate agli strumenti. Con «Fallo e basta» viene applicata la parte completata della bozza; premi Continua da qui per costruire il resto.",
+ "ai.kept.cut_applied.wall": "Il turno si è fermato al limite di tempo. Con «Fallo e basta» viene applicata la parte completata della bozza; premi Continua da qui per costruire il resto.",
+ "ai.kept.discard": "Scarta",
+ "ai.kept.discard_tip": "Sposta la bozza nella cartella _archive accanto al progetto. Nulla viene eliminato.",
+ "ai.kept.discarded": "La bozza conservata è stata spostata nella cartella _archive accanto al progetto.",
+ "ai.kept.merge_opened": "La bozza conservata è aperta nella finestra di unione: controllala lì e applicala in un solo passaggio annullabile.",
+ "ai.kept.not_applied": "Non è stata applicata prima della chiusura del progetto.",
+ "ai.kept.request": "Richiesta: {text}",
+ "ai.kept.stopped": "Il suo turno si è fermato a {what}.",
+ "ai.kept.title": "Con il progetto è stata conservata una bozza di una sessione precedente: {items} oggetti, {elements} modifiche. {why}",
+ "ai.plan.omitted_why": "Di {total} elementi l'anteprima ne disegna al massimo {max}; la cornice indica dove sono gli altri. Sono nella bozza e vengono costruiti con Applica. Non disegnati: {kinds}."
+}

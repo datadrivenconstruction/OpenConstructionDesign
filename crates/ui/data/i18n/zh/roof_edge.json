@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "轮廓有效",
  "roof_edge.pe.invalid": "轮廓自相交、过小或点数少于 3 个",
  "roof_edge.pe.bad_number": "坐标或凸度不是数字",
- "roof_edge.pe.no_name": "请输入轮廓名称",
- "roof_edge.preset_same": "屋顶已是此形状"
+ "roof_edge.pe.no_name": "请输入轮廓名称"
 }

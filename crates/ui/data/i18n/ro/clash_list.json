@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Aplică remedierea",
  "clash_list.err.tol": "Toleranță: introdu o lungime (0 sau mai mult), de ex. 50 sau 2 in",
  "clash_list.sleeve_no_host": "Manșonul are nevoie de un perete sau de o placă în pereche",
- "clash_list.err.gap": "Interval: introdu o lungime (0 sau mai mult), de ex. 50 sau 2 in"
+ "clash_list.err.gap": "Interval: introdu o lungime (0 sau mai mult), de ex. 50 sau 2 in",
+ "clash_list.fix_all": "Corectează toate la fel",
+ "clash_list.fix_all_apply": "Corectează {n}",
+ "clash_list.fix_all_done": "Corectate {fixed} din {found} intersecții într-un singur pas",
+ "clash_list.fix_all_hint": "Corecția aleasă pentru fiecare intersecție a aceluiași sistem prin același tip de element; vedeți întâi numărul, iar o singură anulare revine la tot",
+ "clash_list.fix_all_none": "Nimic de corectat în acest grup",
+ "clash_list.fix_all_preview": "{fixable} din {found} intersecții pot fi corectate, {skipped} rămân"
 }

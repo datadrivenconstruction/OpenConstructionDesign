@@ -40,5 +40,7 @@
  "click.tip.mixed": "선택한 {n}개의 값이 서로 다릅니다. 여기 입력한 값은 모두에 기록되며, 빈 칸은 아무것도 바꾸지 않습니다.",
  "click.tip.one": "값을 입력하세요: 입력하는 동안 모델에 바로 표시됩니다. Enter 또는 Tab을 누르면 실행 취소 1단계로 확정되고, Esc를 누르면 되돌아갑니다.",
  "click.tip.type": "선택한 {n}개 전체에 다른 유형 지정 (실행 취소 1단계).",
- "click.type": "유형"
+ "click.type": "유형",
+ "click.f.host": "호스트",
+ "click.f.location": "위치선"
 }

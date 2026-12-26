@@ -8,25 +8,8 @@
 use crate::editor::{Editor, Sel};
 use crate::opening_tool::Kind;
 use ddc_geom::{v2, V2};
+pub use ddc_view::select::{combine, BoxMode};
 use std::collections::HashSet;
-
-/// Box mode by on-screen drag direction.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BoxMode {
-    Window,
-    Crossing,
-}
-
-impl BoxMode {
-    /// Left-to-right is window, right-to-left is crossing.
-    pub fn from_drag(x0: f32, x1: f32) -> Self {
-        if x1 >= x0 {
-            BoxMode::Window
-        } else {
-            BoxMode::Crossing
-        }
-    }
-}
 
 /// Element outlines in the plan (world, m).
 pub fn outlines(ed: &Editor, s: Sel) -> Vec<Vec<V2>> {
@@ -175,20 +158,6 @@ pub fn in_box(ed: &Editor, a: V2, b: V2, mode: BoxMode, visible: impl Fn(Sel) ->
             }
         })
         .collect()
-}
-
-/// Ctrl adds to the selection, Shift removes, otherwise replaces.
-pub fn combine(cur: &[Sel], new: &[Sel], ctrl: bool, shift: bool) -> Vec<Sel> {
-    if shift {
-        return cur.iter().copied().filter(|s| !new.contains(s)).collect();
-    }
-    let mut v = if ctrl { cur.to_vec() } else { vec![] };
-    for s in new {
-        if !v.contains(s) {
-            v.push(*s);
-        }
-    }
-    v
 }
 
 /// Walls connected end-to-end to wall `id` (a chain), including it.

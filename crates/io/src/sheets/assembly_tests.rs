@@ -14,9 +14,16 @@ use super::table::Table;
 
 fn words() -> impl Fn(&str) -> String {
     let mut cat: BTreeMap<String, String> = catalog("en");
-    let own: serde_json::Value = serde_json::from_str(include_str!("../../../ui/data/i18n/en/assembly_sheet.json")).unwrap();
-    for (k, v) in own.as_object().unwrap() {
-        cat.insert(k.clone(), v.as_str().unwrap().to_string());
+    let own = [
+        include_str!("../../../ui/data/i18n/en/assembly_sheet.json"),
+        include_str!("../../../ui/data/i18n/en/materials.json"),
+        include_str!("../../../ui/data/i18n/en/view_gfx.json"),
+    ];
+    for text in own {
+        let file: serde_json::Value = serde_json::from_str(text).unwrap();
+        for (k, v) in file.as_object().unwrap() {
+            cat.insert(k.clone(), v.as_str().unwrap().to_string());
+        }
     }
     move |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string())
 }
@@ -333,4 +340,47 @@ type \"A\" W=1m\n";
     };
     let (coarse, fine) = (lines(ddc_model::DetailLevel::Coarse), lines(ddc_model::DetailLevel::Fine));
     assert!(coarse > 0 && fine > coarse, "{coarse} lines coarse, {fine} fine");
+}
+
+#[test]
+fn the_parts_list_says_whose_density_the_mass_comes_from() {
+    let (mut m, _) = building(1).unwrap();
+    let t = words();
+    let ctx = ctx_for(&t, &none);
+    let wall = ids(&m, "wall")[0].clone();
+    let note = |m: &Model| super::assembly::parts_table(m, &assembly_key(&[wall.clone()]), &ctx).unwrap().rows[0][5].clone();
+    let before = note(&m);
+    assert!(!before.is_empty() && !before.contains("(own)"), "{before}");
+    let set = ddc_model::MatSet { key: ddc_model::MatKey::Density, si: Some(1234.0), source: "certificate 7".into() };
+    m.set_material_values("brick", &[set]).unwrap();
+    let after = note(&m);
+    assert_eq!(after, "1234 kg/m³ (own): certificate 7");
+}
+
+#[test]
+fn a_free_solid_gets_a_sheet_with_its_material_and_volume() {
+    use ddc_geom::v2;
+    use ddc_model::{SolidForm, SolidFrame, SolidSection, SolidSpec};
+    let (mut m, _) = building(1).unwrap();
+    let t = words();
+    let ctx = ctx_for(&t, &none);
+    let level = m.level_list().unwrap()[0].0;
+    let square = SolidSection::polygon(vec![v2(0.0, 0.0), v2(0.5, 0.0), v2(0.5, 0.5), v2(0.0, 0.5)]);
+    let id = m
+        .add_solid(&SolidSpec {
+            level,
+            name: "block".into(),
+            void: false,
+            material: "steel;plate".into(),
+            ifc: None,
+            frame: SolidFrame::default(),
+            form: SolidForm::Extrusion { profile: square, start: 0.0, end: 2.0 },
+        })
+        .unwrap();
+    let key: ElKey = ("solid".into(), id);
+    let (sheet, _) = make_assembly_sheet(&mut m, &[key.clone()], &AssemblyOptions::default(), &ctx).unwrap();
+    assert_eq!(m.viewports(sheet).unwrap().len(), 5);
+    let parts = m.assembly_parts(&[key]).unwrap();
+    assert_eq!((parts[0].label.as_str(), parts[0].material.as_str()), ("block", "steel"));
+    assert!((parts[0].volume - 0.5).abs() < 1e-9, "{}", parts[0].volume);
 }

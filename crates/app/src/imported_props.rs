@@ -5,6 +5,7 @@
 //! all in one undo step. Edits land in `prop`, so the source diff carries them as `p:Key` fields
 //! and the IFC patch writes them back to the file.
 
+use crate::off_why::Why as _;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
@@ -202,6 +203,7 @@ pub fn rows_of_in(m: &Model, items: &[Item], u: Units, mark: DecimalMark) -> Vec
     let lists: Vec<Vec<Prop>> = items
         .iter()
         .map(|(k, id)| m.props(k, *id).unwrap_or_default())
+        .map(|l| l.into_iter().filter(|p| !ddc_model::is_import_note(&p.0)).collect())
         .collect();
     common_rows_in(&lists, u, mark)
 }
@@ -329,6 +331,9 @@ fn set_all_w(ed: &mut Editor, items: &[Item], key: &str, v: Sql, unit: &str) -> 
 fn set_groups(ed: &mut Editor, groups: Vec<(Sql, Vec<Item>)>, key: &str, unit: &str) -> Result<bool, Refuse> {
     if groups.iter().all(|g| g.1.is_empty()) {
         return Ok(false);
+    }
+    if ddc_model::is_import_note(key) {
+        return Err(Refuse::Locked);
     }
     let (key, unit) = (key.to_string(), unit.to_string());
     let f = OpFn(Arc::new(move |m: &mut Model| {
@@ -468,7 +473,7 @@ const DERIVED: [&str; 3] = ["IFC.", "Material.", "type."];
 
 /// Whether the row `key` may be removed (a stored property, not a derived one).
 pub fn removable(key: &str) -> bool {
-    !DERIVED.iter().any(|d| key.starts_with(d))
+    !DERIVED.iter().any(|d| key.starts_with(d)) && !ddc_model::is_import_note(key)
 }
 
 /// Whether the row gets the Remove context menu: editable and read-only rows alike.
@@ -726,7 +731,7 @@ fn add_form(ui: &mut egui::Ui, th: &Theme, ed: &mut Editor, items: &[Item], st: 
     let ok = !st.add[1].trim().is_empty();
     ui.add_space(space::XS);
     ui.horizontal(|ui| {
-        go |= ui_kit::primary_button(ui, tr("imported_props.add.apply", &[]), ok).clicked();
+        go |= ui_kit::primary_button(ui, tr("imported_props.add.apply", &[]), ok).why_off("name").clicked();
         if ui_kit::cancel_button(ui, tr("imported_props.add.cancel", &[])).clicked() {
             st.add_open = false;
             st.add = Default::default();

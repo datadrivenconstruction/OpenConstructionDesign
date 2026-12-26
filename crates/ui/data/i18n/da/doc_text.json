@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Redigering af tegningsark",
  "api.cmd.write_documents": "Projektdokumenternes tekster",
  "ai.tool.edit_sheets": "Redigering af tegningsark",
- "ai.tool.write_documents": "Projektdokumenternes tekster"
+ "ai.tool.write_documents": "Projektdokumenternes tekster",
+ "doctext.col.paper": "Format",
+ "doctext.pack": "Skabelonpakke",
+ "doctext.pack.apply": "Anvend",
+ "doctext.pack.done": "Skabelonpakke anvendt: {name}",
+ "doctext.pack.failed": "Skabelonpakke ikke anvendt: {error}",
+ "doctext.pack.hint": "Sætter dokumenttitler og kapiteltekster for landet; dine egne tekster bevares",
+ "doctext.pack.none": "Vælg en skabelonpakke",
+ "doctext.sec.register": "Tegninger"
 }

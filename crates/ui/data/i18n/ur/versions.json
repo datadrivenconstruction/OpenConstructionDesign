@@ -29,5 +29,13 @@
  "versions.why.no_file": "ابھی کوئی محفوظ فائل نہیں: پہلے محفوظ کرنے سے ورژنز رکھے جاتے ہیں",
  "versions.why.opened_read_only": "پروجیکٹ صرف پڑھنے کے لیے کھلا ہے",
  "versions.why.read_only": "فولڈر {folder} صرف پڑھنے کے لیے ہے: وہاں ورژنز نہیں رکھے جا سکتے۔ پروجیکٹ کسی ایسے فولڈر میں محفوظ کریں جہاں لکھ سکیں",
- "versions.why.unsaved": "پہلے اپنی تبدیلیاں محفوظ کریں یا مسترد کریں"
+ "versions.why.unsaved": "پہلے اپنی تبدیلیاں محفوظ کریں یا مسترد کریں",
+ "versions.hint.keep_named": "محفوظ پروجیکٹ کو نام والے ورژن کے طور پر رکھیں؛ چھانٹی اسے کبھی نہیں ہٹاتی",
+ "versions.hint.named": "{name}، مصنف {author}: {message}۔ موازنے کے لیے نشان لگائیں",
+ "versions.keep_named": "نام والا ورژن رکھیں",
+ "versions.message_hint": "کیا بدلا (اختیاری)",
+ "versions.name_failed": "نام والا ورژن نہیں رکھا گیا: {e}",
+ "versions.name_hint": "ورژن کا نام",
+ "versions.named": "ورژن “{name}” رکھ لیا گیا",
+ "versions.why.no_name": "پہلے نام لکھیں"
 }

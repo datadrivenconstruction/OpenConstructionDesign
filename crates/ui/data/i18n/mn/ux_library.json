@@ -20,7 +20,7 @@
  "ux_library.err.write": "Сангийн хавтаст бичих боломжгүй: {why}. Юу ч нэмэгдээгүй.",
  "ux_library.ai_use_family": "«{want}» бүл алга; сангаас {label}-ийг ашиглана уу («{name}» бүл).",
  "ux_library.stage.read": "Файлыг уншиж байна",
- "ux_library.stage.check": "Бүлгүүдийг шалгаж байна",
+ "ux_library.stage.check": "Бүлүүдийг шалгаж байна",
  "ux_library.stage.done": "Шалгасан",
  "ux_library.loading": "{file}: {stage}",
  "ux_library.loading_n": "{file}: {stage} {done}/{total}",

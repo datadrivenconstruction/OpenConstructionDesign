@@ -789,3 +789,108 @@ fn open_path_sweep_volume_unchanged() {
     let l = Form::Sweep { profile: prof, path };
     assert!(close(quantities(&l).unwrap().volume, 0.56, 1e-12));
 }
+
+fn edged(w: f64, h: f64, t: f64, holes: Vec<BulgeRing>, size: f64, top: bool, bottom: bool, sides: bool) -> Form {
+    let rect = vec![v2(0.0, 0.0), v2(w, 0.0), v2(w, h), v2(0.0, h)];
+    Form::Edged {
+        profile: Section { outer: BulgeRing::from_polygon(rect), holes },
+        start: 0.0,
+        end: t,
+        edges: EdgeCut { chamfer: true, size, top, bottom, sides, along: None },
+    }
+}
+
+#[test]
+fn chamfered_boxes_have_the_exact_volume() {
+    let (w, h, t, c) = (1.0, 0.6, 0.4, 0.02);
+    let vol = |f: &Form| quantities(f).unwrap().volume;
+    let top = w * h * t - ((w + h) * c * c - 4.0 / 3.0 * c * c * c);
+    assert!((vol(&edged(w, h, t, vec![], c, true, false, false)) - top).abs() < 1e-9);
+    let sides = t * (w * h - 2.0 * c * c);
+    assert!((vol(&edged(w, h, t, vec![], c, false, false, true)) - sides).abs() < 1e-9);
+    let a0 = w * h - 2.0 * c * c;
+    let p = 2.0 * (w - 2.0 * c) + 2.0 * (h - 2.0 * c) + 4.0 * c * 2f64.sqrt();
+    let k = 8.0 * (std::f64::consts::PI / 8.0).tan();
+    let all = a0 * (t - 2.0 * c) + 2.0 * (a0 * c - p * c * c / 2.0 + k * c * c * c / 3.0);
+    assert!((vol(&edged(w, h, t, vec![], c, true, true, true)) - all).abs() < 1e-9);
+    let hole = BulgeRing::from_polygon(vec![v2(0.2, 0.2), v2(0.5, 0.2), v2(0.5, 0.4), v2(0.2, 0.4)]);
+    let pierced = (w * h - 0.3 * 0.2) * t - (w + h + 0.3 + 0.2) * c * c;
+    assert!((vol(&edged(w, h, t, vec![hole], c, true, false, false)) - pierced).abs() < 1e-9);
+}
+
+#[test]
+fn a_chamfer_too_large_is_refused_with_the_largest() {
+    let e = quantities(&edged(1.0, 0.6, 0.4, vec![], 0.4, false, false, true)).unwrap_err();
+    assert!(e.to_string().contains("the largest is 299"), "{e}");
+    let e = quantities(&edged(1.0, 0.6, 0.4, vec![], 0.3, true, true, false)).unwrap_err();
+    assert!(e.to_string().contains("the largest is 199"), "{e}");
+}
+
+/// Every edge of a closed body is walked once each way, by vertex index.
+fn closed_by_index(m: &Mesh) -> bool {
+    let mut walked = std::collections::HashMap::new();
+    for t in &m.triangles {
+        for k in 0..3 {
+            *walked.entry((t[k], t[(k + 1) % 3])).or_insert(0) += 1;
+        }
+    }
+    walked.iter().all(|(&(a, b), &n)| n == 1 && walked.get(&(b, a)) == Some(&1))
+}
+
+/// The largest size the refusal of a far too large one names, metres.
+fn largest(f: impl Fn(f64) -> Form) -> f64 {
+    let e = quantities(&f(10.0)).unwrap_err().to_string();
+    let v = e.rsplit("the largest is ").next().and_then(|s| s.split(' ').next());
+    v.and_then(|s| s.parse::<f64>().ok()).unwrap_or_else(|| panic!("{e}")) * 1e-3
+}
+
+#[test]
+fn edged_bodies_stay_closed_at_the_largest_size() {
+    let hole = BulgeRing::from_polygon(vec![v2(0.2, 0.2), v2(0.5, 0.2), v2(0.5, 0.4), v2(0.2, 0.4)]);
+    for holes in [vec![], vec![hole]] {
+        // a deep body is limited by its outline, a shallow one by its depth
+        for t in [0.4, 1.2] {
+            for chamfer in [true, false] {
+                let body = |size: f64| {
+                    let mut f = edged(1.0, 0.6, t, holes.clone(), size, true, true, true);
+                    if let Form::Edged { edges, .. } = &mut f {
+                        edges.chamfer = chamfer;
+                    }
+                    f
+                };
+                for size in [0.02, largest(body)] {
+                    let m = mesh(&body(size), &Frame::default(), VIEW_SAG).unwrap();
+                    assert!(closed_by_index(&m), "{} holes, depth {t}, chamfer {chamfer}, size {size}", holes.len());
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_notch_reaching_into_an_opening_is_refused() {
+    let outer = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.55, 1.0), (0.55, 0.5), (0.45, 0.5), (0.45, 1.0), (0.0, 1.0)];
+    let hole = BulgeRing::from_polygon(vec![v2(0.2, 0.2), v2(0.8, 0.2), v2(0.8, 0.4), v2(0.2, 0.4)]);
+    let f = Form::Edged {
+        profile: Section { outer: BulgeRing::from_polygon(outer.iter().map(|&(x, y)| v2(x, y)).collect()), holes: vec![hole] },
+        start: 0.0,
+        end: 0.4,
+        edges: EdgeCut { chamfer: true, size: 0.08, top: true, bottom: false, sides: false, along: None },
+    };
+    let e = quantities(&f).unwrap_err().to_string();
+    assert!(e.contains("the largest is 4"), "{e}");
+}
+
+#[test]
+fn a_small_revolve_is_round_at_the_view_sag() {
+    let f = Form::Revolve {
+        profile: Section::polygon(rect(0.004, 0.0, 0.01, 0.002)),
+        axis_o: v2(0.0, 0.0),
+        axis_d: v2(0.0, 1.0),
+        start: 0.0,
+        end: 2.0 * PI,
+    };
+    let exact = quantities(&f).unwrap().volume;
+    let m = mesh(&f, &Frame::default(), VIEW_SAG).unwrap();
+    assert!(close(m.volume(), exact, 0.01), "{} of {exact}", m.volume());
+}

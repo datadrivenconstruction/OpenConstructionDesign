@@ -4,6 +4,7 @@
 //! or from the library); the element keeps its host and place, one undo step. Below it one row
 //! per nested part (a door's handle or leaf) swaps that part on this element only.
 
+use crate::off_why::Why as _;
 use crate::editor::family_swap::comp_of;
 use crate::editor::Editor;
 use crate::ui_kit;
@@ -54,7 +55,7 @@ pub fn row(ui: &mut egui::Ui, ed: &mut Editor, table: &str, id: i64) {
         }
         ui_kit::kv_dropdown(ui, &label, ("fam_swap.pick", table, id), &mut sel, &items)
             .on_hover_text(tip.clone())
-            .on_disabled_hover_text(tip);
+            .why_hover(tip);
         if sel > 0 {
             picked = list.get(sel - 1).map(|x| x.1.clone());
         }
@@ -177,7 +178,7 @@ fn nest_rows(ui: &mut egui::Ui, ed: &mut Editor, table: &str, id: i64, comp: i64
             }
             ui_kit::kv_dropdown(ui, &label, ("fam_swap.nest", table, id, name.as_str()), &mut sel, &items)
                 .on_hover_text(tip.clone())
-                .on_disabled_hover_text(tip);
+                .why_hover(tip);
             if sel > 0 {
                 picked = list.get(sel - 1).map(|x| (name.clone(), x.1.clone()));
             }

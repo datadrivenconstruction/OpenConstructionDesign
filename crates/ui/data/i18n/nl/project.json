@@ -44,5 +44,19 @@
  "project.orphans.title": "Een werkkopie is bewaard",
  "project.orphans.body": "Na de crash kon een werkkopie van uw wijzigingen niet worden omgezet in een automatische momentopname, bijvoorbeeld omdat de schijf vol is. Er is niets verwijderd: de kopie staat in “{folder}”. Het is een projectbestand: kopieer het elders met de extensie .ddc en open het.",
  "project.orphans.stranded_title": "Een deel van een werkkopie is apart gezet",
- "project.orphans.stranded_body": "Een werkkopie kon niet volledig opzij worden gezet, dus een deel ervan is apart opgeslagen. Er is niets verwijderd. Het hoofdbestand .ddc blijft in de werkmap; deze bestanden horen erbij en bevatten de laatste wijzigingen (verwijder ze niet):\n{paths}\nDe bewaarde werkkopieën staan in:\n{folder}"
+ "project.orphans.stranded_body": "Een werkkopie kon niet volledig opzij worden gezet, dus een deel ervan is apart opgeslagen. Er is niets verwijderd. Het hoofdbestand .ddc blijft in de werkmap; deze bestanden horen erbij en bevatten de laatste wijzigingen (verwijder ze niet):\n{paths}\nDe bewaarde werkkopieën staan in:\n{folder}",
+ "project.repair.title": "Beschadigde getallen in het project",
+ "project.repair.button": "Gerepareerde kopie opslaan…",
+ "project.repair.found": "Deze elementen bevatten een oneindig getal of een waarde die geen getal is: {list}.",
+ "project.repair.plan": "De kopie wordt opgeslagen zonder deze elementen en wat erbij hoort, met een lege geschiedenis voor ongedaan maken. Het oorspronkelijke bestand blijft ongewijzigd.",
+ "project.repair.manual": "Niet automatisch te repareren: {list}.",
+ "project.repair.more": "en nog {count}",
+ "project.repair.name": "{name} (gerepareerd)",
+ "project.repair.done": "Gerepareerde kopie opgeslagen als {name}. Weggelaten: {list}.",
+ "project.repair.failed.title": "Gerepareerde kopie niet opgeslagen",
+ "project.repair.failed.body": "Er is geen kopie geschreven: {detail}. Het oorspronkelijke bestand blijft ongewijzigd.",
+ "project.repair.saved_file": "De kopie wordt van het opgeslagen bestand gemaakt; niet-opgeslagen wijzigingen staan er niet in.",
+ "project.repair.also": "Samen daarmee verwijderd: {list}.",
+ "project.repair.checking": "Beschadigde getallen zoeken…",
+ "project.repair.unchecked": "Getallen in JSON- of tekstvelden en lege optionele velden worden niet gecontroleerd."
 }

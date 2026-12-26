@@ -26,11 +26,18 @@
  "mat_texture.tex.image_file": "Eller en bildfil (PNG, JPEG)",
  "mat_texture.tex.path_hint": "Sökväg till en PNG- eller JPEG-bild",
  "mat_texture.tex.browse": "Bläddra…",
+ "mat_texture.tex.normal_map": "Reliefkarta",
+ "mat_texture.tex.rough_map": "Ojämnhetskarta",
+ "mat_texture.tex.map_remove": "Ta bort",
+ "mat_texture.tex.map_tip": "Valfri bild, läggs som texturen",
  "mat_texture.tex.embed": "Lagra i projektet",
  "mat_texture.tex.embed_tip": "Behåller bilden i projektfilen så att den följer med",
  "mat_texture.tex.use_image": "Använd bild",
  "mat_texture.tex.hint": "Visas i realistisk stil vid balanserad och maximal kvalitet. Storleken anges i meter, lika för alla element.",
  "mat_texture.tex.bad_image": "Det här är inte en läsbar PNG- eller JPEG-bild (högst 8192 px per sida)",
  "mat_texture.tex.too_big": "Bilden är större än 4 MB: använd en sökväg till en fil eller en mindre bild",
- "mat_texture.tex.use_image_off": "Ange först sökvägen till en bildfil"
+ "mat_texture.tex.use_image_off": "Ange först sökvägen till en bildfil",
+ "mat_texture.tex.tone_map": "Tonbild",
+ "mat_texture.tex.tone_size": "Tonstorlek",
+ "mat_texture.tex.tone_tip": "Ett andra färglager över texturen, upprepat upp till 2000 m: ränder och skiftningar på en stor vägg. Vitt lämnar färgen oförändrad."
 }

@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "Otwór nie mieści się w ścianie: {0}",
  "ai.issue.opening_overlap": "Otwór nachodzi na otwór {0}",
  "ai.issue.wall_warning": "Ściana: {0}",
+ "ai.issue.loose_end": "{0}: jeden koniec na niczym już się nie opiera",
+ "ai.issue.not_followed": "{0}: stał na przesuniętej osi i nie przesunął się z nią",
  "ai.issue.cut_warning": "Przycięcie: {0}",
  "ai.issue.room_open": "Pomieszczenie nie jest zamknięte",
  "ai.issue.material_unknown": "Brak materiału o nazwie „{0}” w projekcie: Zastosuj doda nowy z domyślnymi właściwościami",

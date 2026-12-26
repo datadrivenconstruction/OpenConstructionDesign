@@ -4,11 +4,11 @@
  "ai.assumed.live": "charge d'exploitation {v} kN/m²",
  "ai.assumed.roof": "toiture {v} kN/m²",
  "ai.assumed.prelim": "Sans charges de vent, de séisme ni de pont roulant. Préliminaire, un ingénieur doit le vérifier.",
- "ai.assumed.prelim_wind": "Vent {v} kN/m² tel qu'indiqué. Sans charges sismiques ni de pont roulant. Préliminaire, à vérifier par un ingénieur.",
- "ai.assumed.prelim_wind_walls": "Un vent de {v} kN/m² a été indiqué, mais seuls des voiles ont été créés, et les murs ne sont pas vérifiés au vent. Sans charges sismiques ni de pont roulant. Préliminaire, à vérifier par un ingénieur.",
  "ai.assumed.limits": "Couvert : continuité des poutres en béton, porte-à-faux, charges ponctuelles, cadres pour l'effort tranchant, ferraillage du radier selon les travées et les charges. Non couvert : travées très inégales, pointe de moment sur poteau, poinçonnement, flexion des poteaux due aux travées inégales ou au portique, dalle continue sur poutres, soulèvement, sol mou ou hétérogène, voiles sur radier. Un ingénieur doit vérifier. Non vérifiés non plus : l'effort tranchant des radiers, la flèche des dalles, le fluage du bois, l'incendie, la stabilité au vent, les moments des poteaux de rive et d'angle. Les planchers-dalles sur poteaux exigent une vérification au poinçonnement.",
  "ai.assumed.skipped": "Éléments ignorés car déjà ferraillés : {n}. Le dimensionnement d'une version plus ancienne peut être insuffisant : supprimez l'ancien ferraillage et relancez.",
  "ai.assumed.small": "Attention : certains éléments ou semelles sont trop petits pour leur charge ; les notes de la réponse les nomment.",
  "ai.assumed.founded": "Poteaux et murs ignorés car déjà fondés : {n}. Le dimensionnement d'une version plus ancienne peut être trop faible : supprimez les anciennes fondations et relancez.",
- "ai.assumed.lost": "Attention : la charge d'un plancher ou d'une toiture n'a trouvé aucun appui et n'entre dans aucune de ces dimensions ; les notes de la réponse le nomment."
+ "ai.assumed.lost": "Attention : la charge d'un plancher ou d'une toiture n'a trouvé aucun appui et n'entre dans aucune de ces dimensions ; les notes de la réponse le nomment.",
+ "ai.assumed.prelim_wind": "Vent {v} kN/m² tel qu'indiqué. Sans charges sismiques ni de pont roulant. Préliminaire, à vérifier par un ingénieur.",
+ "ai.assumed.prelim_wind_walls": "Un vent de {v} kN/m² a été indiqué, mais seuls des voiles ont été créés, et les murs ne sont pas vérifiés au vent. Sans charges sismiques ni de pont roulant. Préliminaire, à vérifier par un ingénieur."
 }

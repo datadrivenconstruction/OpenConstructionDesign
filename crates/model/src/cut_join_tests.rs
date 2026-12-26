@@ -125,6 +125,29 @@ fn a_partition_ends_under_the_floor_it_reaches_through() {
     assert!((face(&j, "slab", 2, "screed") - 4.9 * 0.06).abs() < 1e-9);
 }
 
+/// The layers of a floor run to the wall over a footing as high as they are: each keeps the
+/// area the model gives it beside the wall, and the footing takes the rest.
+#[test]
+fn a_footing_is_cast_up_to_the_layers_of_the_floor() {
+    let j = join(&[
+        cut("wall", 1, "insulation", [0.0, 0.0, 0.16, 3.0]),
+        cut("wall", 1, "brick", [0.16, 0.0, 0.34, 3.0]),
+        cut("strip_footing", 3, "concrete", [-0.13, -0.5, 0.47, 0.0]),
+        cut("slab", 2, "screed", [0.16, -0.06, 5.0, 0.0]),
+        cut("slab", 2, "insulation", [0.16, -0.1, 5.0, -0.06]),
+        cut("slab", 2, "concrete", [0.16, -0.29, 5.0, -0.1]),
+    ]);
+    assert_eq!(shared(&j, [-0.2, -0.6, 1.0, 0.2]), 0, "a point drawn twice");
+    let free = 5.0 - 0.34;
+    assert!((face(&j, "slab", 2, "screed") - free * 0.06).abs() < 1e-9, "{}", face(&j, "slab", 2, "screed"));
+    assert!((face(&j, "slab", 2, "insulation") - free * 0.04).abs() < 1e-9);
+    let all: f64 = face(&j, "slab", 2, "concrete") + face(&j, "strip_footing", 3, "concrete");
+    assert!((all - (0.6 * 0.5 + (5.0 - 0.47) * 0.19 - (0.47 - 0.34) * 0.1)).abs() < 1e-9, "{all}");
+    assert!(doubled(&j) < 1e-6);
+    // the contour of the concrete is one with that of a wall layer that carries
+    assert!(j.lines.iter().flatten().filter(|l| l.kind == CutEdge::Joint && l.pts.iter().any(|p| p.1 < -1e-6)).all(|l| l.core));
+}
+
 #[test]
 fn nothing_behind_shows_through_a_cut_face() {
     let mut p = floor_in_wall();

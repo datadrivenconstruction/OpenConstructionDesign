@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "Datoteka na disku se zamjenjuje, zajedno s vašim nespremljenim izmjenama.",
+ "ai.save_project.offer": "Spremiti projekt {file}?",
+ "ai.save_project.save": "Spremi projekt",
+ "ai.save_project.sent": "Spremanje je pokrenuto",
  "ai.tool.export_pdf": "Izvoz listova u PDF",
  "ai.tool.export_xlsx": "Izvoz XLSX datoteke",
- "ai.tool.save_project": "Ponuda za spremanje projekta",
- "ai.save_project.offer": "Spremiti projekt {file}?",
- "ai.save_project.note": "Datoteka na disku se zamjenjuje, zajedno s vašim nespremljenim izmjenama.",
- "ai.save_project.save": "Spremi projekt",
- "ai.save_project.sent": "Spremanje je pokrenuto"
+ "ai.tool.save_project": "Ponuda za spremanje projekta"
 }

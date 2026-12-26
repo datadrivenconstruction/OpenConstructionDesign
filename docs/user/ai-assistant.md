@@ -29,16 +29,29 @@ service of its own.
 
 - Ask for one change at a time and read the diff before Apply.
 - Results depend on the model you choose; larger models handle multi-step requests better.
-- An MCP server (local only, `127.0.0.1:47621`, token per client) lets external agents use the
-  same tools, with the same preview and Apply gate. `ddc tool list` prints the catalog.
 
 ## Connecting another program
 
-**Check connection** in the AI settings, or `ddc mcp check`, connects the way a client does and
-says what is wrong and what to do next. For a client that starts a program, give it
-`ddc mcp stdio`; it answers the handshake while the editor is closed.
+Other programs, such as a coding agent, use the same tools over MCP. `ddc tool list` prints the
+catalog.
 
-With the compact tool list (`--compact` or `?tools=compact`) a connected program can send up to 50
-independent calls in one request. A connected program can write the sheets
-as PDF and an .xlsx file without replacing existing files, and set the display units. Saving the
-project is only offered: it happens when you click.
+**With the editor.** Turn on the MCP server in the AI settings. It listens on this machine only
+(`127.0.0.1:47621` unless you choose another port) and asks for its access token. Changes show the
+same preview and wait for Apply. A client that starts a program is given `ddc mcp stdio`: it reads
+the token itself and answers the handshake also while the editor is closed. **Check connection**
+in the AI settings, or `ddc mcp check`, connects the way a client does and says what is wrong and
+what to do next.
+
+A connected program can write the sheets as PDF and an .xlsx file without replacing existing
+files, and set the display units. Saving your open project is only offered: it happens when you
+click.
+
+**Without a window.** Give the client `ddc mcp stdio --compact --project house.ddc`, or
+`--out new.ddc` for an empty project. The tools work on a copy, and changes are saved by
+themselves to `--out` or `house-agent.ddc`; an existing file is not written over, a free name is
+taken. There is no Apply click. A mass deletion is not saved this way, because a person confirms
+it in the editor.
+
+**Shorter tool list.** `--compact` (or `?tools=compact` on the server address) lists the common
+tools and a few that find, describe and call every other one, and runs up to 50 independent calls
+in one request. `--core` (or `?tools=core`) lists ten tools.

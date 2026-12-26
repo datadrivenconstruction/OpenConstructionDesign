@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "Zaustavljeno na: {what}, izostavljeno: {left}.",
+ "ai.stopped.person": "Vi ste zaustavili, izostavljeno: {left}.",
+ "ai.stopped.calls": "ovi pozivi nisu izvršeni: {calls}",
+ "ai.stopped.rest": "ostatak zahtjeva, nije dovršen",
+ "ai.cost.chat_total": "cijeli razgovor: {n} tokena",
+ "ai.cost.price_date": "cijene na dan {date}",
+ "ai.cost.estimated": "Poslužitelj nije javio potrošnju: tokeni se broje prema veličini teksta i cijena se ne prikazuje.",
+ "ai.cost.no_price": "bez cijene",
+ "ai.cost.price_old": "Ove cijene starije su od 90 dana; provjerite ih kod pružatelja usluge.",
+ "ai.settings.price_date": "Cijene na dan",
+ "ai.settings.price_date_bad": "Upišite datum kao GGGG-MM-DD.",
+ "ai.settings.limits_unknown": "Prije svakog zahtjeva njegova se veličina procjenjuje iz teksta koji će se poslati, a odgovor se drži unutar preostaloga. Unaprijed nije poznato kako pružatelj broji tokene, popuste za predmemoriju i druge naknade, pa se ograničenje može malo prekoračiti; prvi zahtjev šalje se čak i ako sam njegov tekst premašuje ograničenje tokena. Bez cijena novčano ograničenje ne zaustavlja ništa; drugi model bez cijena u ograničenje se računa po cijenama glavnog modela."
+}

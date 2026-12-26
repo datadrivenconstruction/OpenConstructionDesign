@@ -1,0 +1,15 @@
+size 1366x900
+scene judge_relief
+quiet
+frames 8
+run view.3d
+frames 8
+run view.gfx_quality
+run view.style_realistic
+sky noon
+cam 3,-3,2 4,0,1.8
+frames 60
+shot near.png
+cam -4,-19,4 7,0,2.5
+frames 60
+shot at20m.png

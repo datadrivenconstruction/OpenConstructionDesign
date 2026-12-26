@@ -133,7 +133,7 @@ pub fn options(ui: &mut egui::Ui, cat: &Catalog, o: &mut Opts, has_above: bool, 
     opt_field::len(ui, &cat.t("core_tools.landing"), &mut o.landing, (0.3, 20.0), u);
     opt_field::len(ui, &cat.t("core_tools.max_run"), &mut o.max_run, (0.5, 200.0), u);
     opt_field::len(ui, &cat.t("opt.base_off"), &mut o.base_off, (-10.0, 50.0), u);
-    ui.add_enabled_ui(has_above, |ui| {
+    crate::off_why::gate(ui, has_above, "no_level_above", |ui| {
         opt_field::toggle(ui, &cat.t("core_tools.to_top"), &mut o.to_top);
     });
     if !o.to_top {

@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "言葉で変更: {only}",
+ "ai.sel_edit.hint": "例: 廊下側に開く",
+ "ai.sel_edit.send": "変更",
+ "ai.sel_edit.cancel": "キャンセル",
+ "ai.sel_edit.no_key": "先に AI モデルを接続してください",
+ "ai.sel_edit.connect": "接続",
+ "ai.sel_edit.busy": "アシスタントはまだ作業中です",
+ "ai.sel_edit.only": "対象のみ: {only}",
+ "ai.sel_edit.only_tip": "アシスタントはこれらの要素だけを変更します。クリックで制限を解除します。",
+ "ai.sel_edit.refused": "変更していません。この編集の対象は {only} のみです。"
+}

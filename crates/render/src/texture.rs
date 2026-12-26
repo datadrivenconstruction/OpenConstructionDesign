@@ -17,6 +17,23 @@ pub const HI_BUDGET_BYTES: u64 = 96 << 20;
 /// System memory (MB) from which the larger side is considered.
 pub const HI_MIN_RAM_MB: u64 = 12_000;
 
+/// Largest layer side: taken only when a picture has that much detail and the whole array stays
+/// inside [`PICTURE_BUDGET_BYTES`].
+pub const LAYER_PX_MAX: u32 = 1024;
+/// Memory the array may take for the sake of sharp pictures (36 layers at the largest side).
+pub const PICTURE_BUDGET_BYTES: u64 = 192 << 20;
+
+/// Side the first `n` layers of `set` are uploaded at on a device that takes `cap`: above it only
+/// for a picture with that detail, never on a device held to `LAYER_PX` (weak cards, the browser).
+pub fn picture_side(cap: u32, set: &TextureSet, n: usize) -> u32 {
+    let sharp = cap >= LAYER_PX_HI && set.layers.iter().take(n).any(|l| l.detail_side() == Some(LAYER_PX_MAX));
+    if sharp && bank_bytes(LAYER_PX_MAX, n) <= PICTURE_BUDGET_BYTES {
+        LAYER_PX_MAX
+    } else {
+        cap
+    }
+}
+
 /// Bytes of a texture array of `layers` layers of `px` with its mip chain.
 pub fn bank_bytes(px: u32, layers: usize) -> u64 {
     u64::from(px) * u64::from(px) * 4 * layers as u64 * 4 / 3
@@ -53,7 +70,10 @@ pub fn target_px() -> u32 {
 /// Layers the shader table holds (`tex_par` in realistic.wgsl).
 pub const MAX_LAYERS: usize = 64;
 /// Rows of the shader table: one per layer, then the colours of `TextureSet::faces`.
-pub const TABLE_ROWS: usize = MAX_LAYERS + MAX_LAYERS / 4;
+pub const TABLE_ROWS: usize = 2 * MAX_LAYERS;
+/// Smallest and largest repeat of a tone picture, metres.
+pub const TONE_MIN_M: f32 = 1.0;
+pub const TONE_MAX_M: f32 = 2000.0;
 /// Smallest and largest tile size accepted, metres.
 pub const SCALE_MIN: f32 = 0.01;
 pub const SCALE_MAX: f32 = 100.0;
@@ -184,9 +204,52 @@ pub struct TexLayer {
     pub roughness: f32,
     /// 0 is a dielectric, 1 a bare metal; the shader reads it in steps of 1/8.
     pub metallic: f32,
+    /// Surface maps made by [`surface_maps`]; `None` costs nothing.
+    pub maps: Option<std::sync::Arc<Vec<u8>>>,
+    /// A picture larger than `LAYER_PX` once more at 512 or 1024 (`with_detail`), for devices
+    /// that take it.
+    pub detail: Option<std::sync::Arc<Vec<u8>>>,
+    /// A second colour layer multiplied over the tile at its own repeat.
+    pub tone: Option<Tone>,
+}
+
+/// A tone picture: `LAYER_PX` square RGBA8, sRGB, and the metres of one repeat.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tone {
+    pub rgba: std::sync::Arc<Vec<u8>>,
+    pub scale_m: f32,
+}
+
+impl Tone {
+    pub fn from_image(w: u32, h: u32, rgba: &[u8], scale_m: f32) -> Option<Tone> {
+        let rgba = std::sync::Arc::new(fit_to_layer(w, h, rgba)?);
+        let scale_m = if scale_m.is_finite() { scale_m.clamp(TONE_MIN_M, TONE_MAX_M) } else { TONE_MAX_M };
+        Some(Tone { rgba, scale_m })
+    }
 }
 
 impl TexLayer {
+    /// Keeps what `from_image` lost: the same picture at the side that holds its detail, up to
+    /// `LAYER_PX_MAX`. `cap` is the side the device takes; at `LAYER_PX` nothing is kept.
+    pub fn with_detail(mut self, w: u32, h: u32, rgba: &[u8], cap: u32) -> TexLayer {
+        let side = w.max(h);
+        // from three quarters of a side on the picture is worth that side
+        if cap > LAYER_PX && side >= LAYER_PX_HI * 3 / 4 {
+            let px = if side >= LAYER_PX_MAX * 3 / 4 { LAYER_PX_MAX } else { LAYER_PX_HI };
+            self.detail = fit_to_side(w, h, rgba, px).map(|mut d| {
+                height_from_brightness(&mut d);
+                std::sync::Arc::new(d)
+            });
+        }
+        self
+    }
+
+    /// Side of `detail`.
+    pub fn detail_side(&self) -> Option<u32> {
+        let n = self.detail.as_ref()?.len();
+        [LAYER_PX_HI, LAYER_PX_MAX].into_iter().find(|&px| n == (px * px * 4) as usize)
+    }
+
     /// A material look: built-in texture `key` tinted to `rgb` (sRGB), with its tile size,
     /// roughness and metallic.
     pub fn look(key: &str, rgb: [u8; 3], scale_m: f32, roughness: f32, metallic: f32) -> Option<TexLayer> {
@@ -197,6 +260,9 @@ impl TexLayer {
             rotation_deg: 0.0,
             roughness: roughness.clamp(0.0, 1.0),
             metallic: if metallic.is_finite() { metallic.clamp(0.0, 1.0) } else { 0.0 },
+            maps: None,
+            detail: None,
+            tone: None,
         })
     }
 
@@ -218,6 +284,9 @@ impl TexLayer {
             rotation_deg: if rotation_deg.is_finite() { rotation_deg } else { 0.0 },
             roughness: roughness.clamp(0.0, 1.0),
             metallic: 0.0,
+            maps: None,
+            detail: None,
+            tone: None,
         })
     }
 
@@ -231,6 +300,9 @@ impl TexLayer {
             rotation_deg: if rotation_deg.is_finite() { rotation_deg } else { 0.0 },
             roughness: rough,
             metallic: 0.0,
+            maps: None,
+            detail: None,
+            tone: None,
         })
     }
 }
@@ -242,9 +314,22 @@ pub struct TextureSet {
     /// Colour (sRGB) whose faces take layer `i` although their tag carries no layer: component
     /// bodies keep the material's colour in the tag (`rgb_layer` in realistic.wgsl).
     pub faces: Vec<Option<[u8; 3]>>,
+    /// Colour (sRGB) the flat styles draw layer `i` in: its material was given one.
+    pub paint: Vec<Option<[u8; 3]>>,
 }
 
+/// `TextureSet::paint` as the shader reads it: colour + 1 (0: the class colour), four layers a row.
+pub type PaintRows = [[u32; 4]; MAX_LAYERS / 4];
+
 impl TextureSet {
+    pub fn paint_rows(&self) -> PaintRows {
+        let mut out: PaintRows = [[0; 4]; MAX_LAYERS / 4];
+        for (i, c) in self.paint.iter().take(MAX_LAYERS).enumerate() {
+            out[i / 4][i % 4] = c.map_or(0, |[r, g, b]| 1 + (u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b)));
+        }
+        out
+    }
+
     /// Shader table: 1/scale, cos, sin, surface. Unused rows are zero. The surface packs
     /// roughness (0..1) and metallic in eighths: roughness + 2 * eighths (`tex_surface` in
     /// realistic.wgsl), so the table keeps its size.
@@ -253,15 +338,99 @@ impl TextureSet {
         let mut out = [[0.0; 4]; TABLE_ROWS];
         for (o, l) in out.iter_mut().zip(&self.layers) {
             let (s, c) = l.rotation_deg.to_radians().sin_cos();
-            *o = [1.0 / clamp_scale(l.scale_m), c, s, pack_surface(l.roughness, l.metallic)];
+            // the shader ripples water: 32 above the packed surface marks its layers
+            let wet = if l.pattern.as_ref().is_some_and(|p| p.0 == "water") { 32.0 } else { 0.0 };
+            *o = [1.0 / clamp_scale(l.scale_m), c, s, pack_surface(l.roughness, l.metallic) + wet];
         }
         for (i, c) in self.faces.iter().take(MAX_LAYERS.min(self.layers.len())).enumerate() {
             if let Some([r, g, b]) = *c {
                 out[MAX_LAYERS + i / 4][i % 4] = (u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b)) as f32 + 1.0;
             }
         }
+        // map slot + 1 of the layers that have maps, in the order the renderer uploads them
+        let with_maps = self.layers.iter().take(MAX_LAYERS).enumerate().filter(|(_, l)| l.maps.is_some());
+        for (slot, (i, _)) in with_maps.enumerate() {
+            out[MAX_LAYERS + MAX_LAYERS / 4 + i / 4][i % 4] = (slot + 1) as f32;
+        }
+        // from row 96 two layers a row: slot + 1 and 1/repeat of the tone picture, which the
+        // renderer uploads after the maps
+        let maps = self.layers.iter().take(MAX_LAYERS).filter(|l| l.maps.is_some()).count();
+        let toned = self.layers.iter().take(MAX_LAYERS).enumerate().filter_map(|(i, l)| Some((i, l.tone.as_ref()?)));
+        for (slot, (i, tone)) in toned.enumerate() {
+            let row = &mut out[MAX_LAYERS + MAX_LAYERS / 2 + i / 2];
+            row[i % 2 * 2] = (maps + slot + 1) as f32;
+            row[i % 2 * 2 + 1] = 1.0 / tone.scale_m;
+        }
         out
     }
+}
+
+/// A picture for [`surface_maps`]: width, height, RGBA8.
+pub type MapSource<'a> = (u32, u32, &'a [u8]);
+
+/// Relief and roughness pictures packed into one `LAYER_PX` square of linear data: red and green
+/// the normal's x and y, blue the roughness, alpha which of the two there are (85 relief,
+/// 170 roughness, 255 both).
+pub fn surface_maps(normal: Option<MapSource>, rough: Option<MapSource>) -> Option<std::sync::Arc<Vec<u8>>> {
+    let px = LAYER_PX as usize;
+    let fit = |src: MapSource| -> Option<Vec<[u8; 2]>> {
+        let (w, h, rgba) = (src.0 as usize, src.1 as usize, src.2);
+        if w == 0 || h == 0 || rgba.len() != w * h * 4 {
+            return None;
+        }
+        let mut out = Vec::with_capacity(px * px);
+        for y in 0..px {
+            let (y0, y1) = span(y, px, h);
+            for x in 0..px {
+                let (x0, x1) = span(x, px, w);
+                let mut acc = [0u32; 2];
+                for sy in y0..y1 {
+                    for sx in x0..x1 {
+                        let i = (sy * w + sx) * 4;
+                        acc[0] += u32::from(rgba[i]);
+                        acc[1] += u32::from(rgba[i + 1]);
+                    }
+                }
+                let n = ((y1 - y0) * (x1 - x0)) as u32;
+                out.push([((acc[0] + n / 2) / n) as u8, ((acc[1] + n / 2) / n) as u8]);
+            }
+        }
+        Some(out)
+    };
+    let (n, r) = (normal.and_then(fit), rough.and_then(fit));
+    let has = u8::from(n.is_some()) + 2 * u8::from(r.is_some());
+    if has == 0 {
+        return None;
+    }
+    let out = (0..px * px)
+        .flat_map(|i| {
+            let xy = n.as_ref().map_or([128, 128], |v| v[i]);
+            [xy[0], xy[1], r.as_ref().map_or(0, |v| v[i][0]), has * 85]
+        })
+        .collect();
+    Some(std::sync::Arc::new(out))
+}
+
+/// Mip levels of linear data: plain means, no sRGB curve.
+pub(crate) fn data_mips(base: &[u8], px: u32) -> Vec<Vec<u8>> {
+    let mut out = vec![base.to_vec()];
+    let mut n = px as usize;
+    while n > 1 {
+        let prev = out.last().map_or(base, |v| v.as_slice());
+        let m = n / 2;
+        let mut next = vec![0u8; m * m * 4];
+        for y in 0..m {
+            for x in 0..m {
+                for c in 0..4 {
+                    let at = |dx: usize, dy: usize| u32::from(prev[((2 * y + dy) * n + 2 * x + dx) * 4 + c]);
+                    next[(y * m + x) * 4 + c] = ((at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1) + 2) / 4) as u8;
+                }
+            }
+        }
+        out.push(next);
+        n = m;
+    }
+    out
 }
 
 /// Roughness and metallic in one float: roughness + 2 * round(metallic * 8).
@@ -375,10 +544,14 @@ fn lut() -> [f32; 256] {
 /// Area average of an RGBA8 image to the layer size (nearest where it grows); None when the
 /// buffer does not match the size.
 pub fn fit_to_layer(w: u32, h: u32, rgba: &[u8]) -> Option<Vec<u8>> {
+    fit_to_side(w, h, rgba, LAYER_PX)
+}
+
+fn fit_to_side(w: u32, h: u32, rgba: &[u8], side: u32) -> Option<Vec<u8>> {
     if w == 0 || h == 0 || rgba.len() != (w as usize) * (h as usize) * 4 {
         return None;
     }
-    let px = LAYER_PX as usize;
+    let px = side as usize;
     let (w, h) = (w as usize, h as usize);
     if w == px && h == px {
         return Some(rgba.to_vec());
@@ -942,11 +1115,19 @@ pub fn height_from_brightness(rgba: &mut [u8]) {
     }
 }
 
-/// The image of `layer` at side `px` (`LAYER_PX` or `LAYER_PX_HI`): a built-in pattern is made
-/// again at that side, any other picture is enlarged with wrap-around bilinear filtering.
+/// The image of `layer` at side `px`: a built-in pattern is made again at that side, a picture
+/// comes from its `detail`, any other is enlarged with wrap-around bilinear filtering.
 pub fn layer_at(layer: &TexLayer, px: u32) -> Vec<u8> {
     if px == LAYER_PX || layer.rgba.len() != (LAYER_PX * LAYER_PX * 4) as usize {
         return layer.rgba.clone();
+    }
+    if let (Some(side), Some(d)) = (layer.detail_side(), &layer.detail) {
+        return match side.cmp(&px) {
+            std::cmp::Ordering::Equal => d.to_vec(),
+            std::cmp::Ordering::Less => enlarge(d, side as usize, px as usize),
+            // a whole factor of two: the area average of a mip level
+            std::cmp::Ordering::Greater => mip_chain(d, side).swap_remove(1),
+        };
     }
     if let Some((key, tint)) = &layer.pattern {
         if let Some(img) = pattern_at(key, *tint, px) {
@@ -1034,6 +1215,22 @@ mod tests {
 
     fn close(a: [f32; 2], b: [f32; 2]) -> bool {
         (a[0] - b[0]).abs() < 1e-4 && (a[1] - b[1]).abs() < 1e-4
+    }
+
+    #[test]
+    fn surface_maps_pack_what_they_have() {
+        assert!(super::surface_maps(None, None).is_none());
+        let px = [200u8, 60, 255, 255];
+        let both = super::surface_maps(Some((1, 1, &px)), Some((1, 1, &px))).unwrap();
+        assert_eq!(&both[..4], &[200, 60, 200, 255]);
+        let rough = super::surface_maps(None, Some((1, 1, &px))).unwrap();
+        assert_eq!(&rough[..4], &[128, 128, 200, 170]);
+        let mut a = super::TexLayer::builtin("brick", None, 0.0).unwrap();
+        let b = a.clone();
+        a.maps = Some(both);
+        let set = super::TextureSet { layers: vec![b, a], faces: vec![None, None], paint: vec![] };
+        let at = super::MAX_LAYERS + super::MAX_LAYERS / 4;
+        assert_eq!(set.params()[at], [0.0, 1.0, 0.0, 0.0]);
     }
 
     #[test]
@@ -1202,6 +1399,7 @@ mod tests {
         let set = TextureSet {
             layers: vec![TexLayer::builtin("brick", Some(0.5), 90.0).unwrap()],
             faces: vec![Some([1, 2, 3])],
+            paint: vec![],
         };
         let p = set.params();
         assert!((p[0][0] - 2.0).abs() < 1e-5);
@@ -1406,6 +1604,42 @@ mod tests {
         let total = (n / 7 + 1) * (n / 7 + 1);
         assert!(same * 100 >= total * 80, "{same} of {total}");
         assert_eq!(hi, generate_with_height_px("brick", LAYER_PX_HI).unwrap(), "deterministic");
+    }
+
+    #[test]
+    fn tone_pictures_get_their_slots_after_the_maps() {
+        let mut a = TexLayer::builtin("concrete", None, 0.0).unwrap();
+        a.maps = surface_maps(None, Some((1, 1, &[9, 9, 9, 255])));
+        let mut b = a.clone();
+        b.maps = None;
+        b.tone = Tone::from_image(1, 1, &[128, 128, 128, 255], 5000.0);
+        a.tone = Tone::from_image(1, 1, &[128, 128, 128, 255], 100.0);
+        let p = TextureSet { layers: vec![b.clone(), a, b], faces: vec![], paint: vec![] }.params();
+        // one surface map, then three tones; 5000 m is held to 2000
+        assert_eq!(p[96], [2.0, 1.0 / TONE_MAX_M, 3.0, 0.01]);
+        assert_eq!(p[97], [4.0, 1.0 / TONE_MAX_M, 0.0, 0.0]);
+        assert_eq!(p[80], [0.0, 1.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn a_picture_keeps_its_detail_up_to_1024_where_the_device_and_memory_take_it() {
+        // one-pixel stripes: any shrinking turns them into an even grey
+        let side = 1024u32;
+        let img: Vec<u8> = (0..side * side).flat_map(|i| if i % 2 == 0 { [0, 0, 0, 255] } else { [255, 255, 255, 255] }).collect();
+        let plain = TexLayer::from_image(side, side, &img, 1.0, 0.0, 0.5).unwrap();
+        let sharp = plain.clone().with_detail(side, side, &img, LAYER_PX_HI);
+        assert_eq!((plain.detail_side(), sharp.detail_side()), (None, Some(LAYER_PX_MAX)));
+        let at = layer_at(&sharp, LAYER_PX_MAX);
+        assert_eq!((at[0], at[4]), (0, 255), "the stripes are gone");
+        assert_eq!(layer_at(&sharp, LAYER_PX_HI).len(), (LAYER_PX_HI * LAYER_PX_HI * 4) as usize);
+        // a weak card or the browser keeps nothing extra
+        assert_eq!(plain.clone().with_detail(side, side, &img, LAYER_PX).detail, None);
+        let set = |l: &TexLayer, n: usize| TextureSet { layers: vec![l.clone(); n], faces: vec![], paint: vec![] };
+        assert_eq!(picture_side(LAYER_PX_HI, &set(&sharp, 4), 4), LAYER_PX_MAX);
+        assert_eq!(picture_side(LAYER_PX_HI, &set(&plain, 4), 4), LAYER_PX_HI);
+        assert_eq!(picture_side(LAYER_PX, &set(&sharp, 4), 4), LAYER_PX);
+        assert_eq!(picture_side(LAYER_PX_HI, &set(&sharp, MAX_LAYERS), MAX_LAYERS), LAYER_PX_HI);
+        assert!(bank_bytes(picture_side(LAYER_PX_HI, &set(&sharp, 36), 36), 36) <= PICTURE_BUDGET_BYTES);
     }
 
     #[test]

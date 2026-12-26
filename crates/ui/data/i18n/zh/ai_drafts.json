@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "审阅并应用",
+ "ai.kept.apply_tip": "在合并窗口中打开草稿：可看到每项更改以及与之后编辑的任何冲突，然后作为一个撤销步骤应用。",
+ "ai.kept.cut_applied.cost": "本轮因达到金额限额而停止。在“直接执行”模式下，草稿中已完成的部分会被应用；按“从此处继续”以生成其余部分。",
+ "ai.kept.cut_applied.other": "本轮因达到限额而停止。在“直接执行”模式下，草稿中已完成的部分会被应用；按“从此处继续”以生成其余部分。",
+ "ai.kept.cut_applied.tokens": "本轮因达到token 限额而停止。在“直接执行”模式下，草稿中已完成的部分会被应用；按“从此处继续”以生成其余部分。",
+ "ai.kept.cut_applied.tool_calls": "本轮因达到工具调用次数限额而停止。在“直接执行”模式下，草稿中已完成的部分会被应用；按“从此处继续”以生成其余部分。",
+ "ai.kept.cut_applied.wall": "本轮因达到时间限额而停止。在“直接执行”模式下，草稿中已完成的部分会被应用；按“从此处继续”以生成其余部分。",
+ "ai.kept.discard": "放弃",
+ "ai.kept.discard_tip": "将草稿移至项目旁的 _archive 文件夹。不会删除任何内容。",
+ "ai.kept.discarded": "保留的草稿已移至项目旁的 _archive 文件夹。",
+ "ai.kept.merge_opened": "保留的草稿已在合并窗口中打开：请在那里检查，并作为一个撤销步骤应用。",
+ "ai.kept.not_applied": "项目关闭前它尚未应用。",
+ "ai.kept.request": "请求：{text}",
+ "ai.kept.stopped": "其本轮在{what}处停止。",
+ "ai.kept.title": "项目中保留了早先会话的草稿：{items} 项，{elements} 处更改。{why}",
+ "ai.plan.omitted_why": "预览在 {total} 个构件中最多绘制 {max} 个；框线标示其余构件的位置。它们在草稿中，应用时生成。未绘制：{kinds}。"
+}

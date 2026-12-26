@@ -1,0 +1,16 @@
+# a house under a cross-gable roof with material colours set, in the shaded 3D style, for before/after pictures
+size 1200x850
+ai-demo file:tests/shots/material-colour/house.json
+ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
+key Escape
+run view.3d
+wait 4
+cam -12,-14,11 6,5,2.5
+frames 30
+shot front.png
+cam 24,-9,8 6,5,3
+frames 30
+shot gable.png

@@ -44,5 +44,19 @@
  "project.orphans.title": "Työkopio säilytettiin",
  "project.orphans.body": "Kaatumisen jälkeen työkopiota muokkauksistasi ei voitu muuttaa automaattitallennukseksi, esimerkiksi koska levy on täynnä. Mitään ei poistettu: kopio on kansiossa ”{folder}”. Se on projektitiedosto: kopioi se muualle .ddc-tunnisteella ja avaa se.",
  "project.orphans.stranded_title": "Osa työkopiosta siirrettiin erilleen",
- "project.orphans.stranded_body": "Työkopiota ei voitu siirtää kokonaan sivuun, joten osa siitä on tallennettu erikseen. Mitään ei poistettu. Päätiedosto .ddc pysyy työkansiossa; nämä tiedostot kuuluvat sille ja sisältävät sen uusimmat muutokset (älä poista niitä):\n{paths}\nSäilytetyt työkopiot ovat kansiossa:\n{folder}"
+ "project.orphans.stranded_body": "Työkopiota ei voitu siirtää kokonaan sivuun, joten osa siitä on tallennettu erikseen. Mitään ei poistettu. Päätiedosto .ddc pysyy työkansiossa; nämä tiedostot kuuluvat sille ja sisältävät sen uusimmat muutokset (älä poista niitä):\n{paths}\nSäilytetyt työkopiot ovat kansiossa:\n{folder}",
+ "project.repair.title": "Vioittuneita lukuja projektissa",
+ "project.repair.button": "Tallenna korjattu kopio…",
+ "project.repair.found": "Nämä elementit sisältävät äärettömän luvun tai arvon, joka ei ole luku: {list}.",
+ "project.repair.plan": "Kopio tallennetaan ilman niitä ja niihin kuuluvia osia, tyhjällä kumoamishistorialla. Alkuperäistä tiedostoa ei muuteta.",
+ "project.repair.manual": "Ei voida korjata automaattisesti: {list}.",
+ "project.repair.more": "ja {count} muuta",
+ "project.repair.name": "{name} (korjattu)",
+ "project.repair.done": "Korjattu kopio tallennettiin nimellä {name}. Pois jätetty: {list}.",
+ "project.repair.failed.title": "Korjattua kopiota ei tallennettu",
+ "project.repair.failed.body": "Kopiota ei kirjoitettu: {detail}. Alkuperäistä tiedostoa ei muuteta.",
+ "project.repair.saved_file": "Kopio tehdään tallennetusta tiedostosta; tallentamattomat muutokset eivät ole siinä.",
+ "project.repair.also": "Niiden mukana poistettiin: {list}.",
+ "project.repair.checking": "Etsitään vioittuneita lukuja…",
+ "project.repair.unchecked": "JSON- tai tekstikenttien sisällä olevia lukuja ja tyhjiä valinnaisia kenttiä ei tarkisteta."
 }

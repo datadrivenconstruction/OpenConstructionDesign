@@ -92,7 +92,7 @@ pub fn family_block(ui: &mut egui::Ui, th: &Theme, c: &Catalog) {
             if let Some(t) = texture(ui.ctx(), m, dark) {
                 ui.add(egui::Image::new((t.id(), Vec2::splat(24.0))));
             }
-            ui.vertical(|ui| {
+            crate::ui_kit::column(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = space::XXS;
                 match url {
                     Some(u) => {

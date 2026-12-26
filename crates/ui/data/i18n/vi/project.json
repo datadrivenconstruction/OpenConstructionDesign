@@ -44,5 +44,19 @@
  "project.orphans.title": "Đã giữ lại một bản sao làm việc",
  "project.orphans.body": "Sau sự cố, bản sao làm việc các thay đổi của bạn không thể chuyển thành ảnh chụp tự động lưu, ví dụ vì ổ đĩa đã đầy. Không có gì bị xóa: bản sao nằm trong “{folder}”. Đây là tệp dự án: hãy sao chép sang nơi khác với phần mở rộng .ddc và mở nó.",
  "project.orphans.stranded_title": "Một phần bản sao làm việc đã được chuyển sang một bên",
- "project.orphans.stranded_body": "Không thể chuyển toàn bộ bản sao làm việc sang một bên, nên một phần được lưu riêng. Không có gì bị xóa. Tệp .ddc chính vẫn nằm trong thư mục làm việc; các tệp này thuộc về nó và chứa các thay đổi mới nhất (đừng xóa):\n{paths}\nCác bản sao làm việc được giữ nằm trong:\n{folder}"
+ "project.orphans.stranded_body": "Không thể chuyển toàn bộ bản sao làm việc sang một bên, nên một phần được lưu riêng. Không có gì bị xóa. Tệp .ddc chính vẫn nằm trong thư mục làm việc; các tệp này thuộc về nó và chứa các thay đổi mới nhất (đừng xóa):\n{paths}\nCác bản sao làm việc được giữ nằm trong:\n{folder}",
+ "project.repair.title": "Có số bị hỏng trong dự án",
+ "project.repair.button": "Lưu bản sao đã sửa…",
+ "project.repair.found": "Các cấu kiện này chứa số vô hạn hoặc giá trị không phải là số: {list}.",
+ "project.repair.plan": "Bản sao được lưu không có chúng và những gì thuộc về chúng, với lịch sử hoàn tác trống. Tệp gốc không thay đổi.",
+ "project.repair.manual": "Không thể tự động sửa: {list}.",
+ "project.repair.more": "và {count} mục nữa",
+ "project.repair.name": "{name} (đã sửa)",
+ "project.repair.done": "Đã lưu bản sao đã sửa thành {name}. Đã bỏ: {list}.",
+ "project.repair.failed.title": "Chưa lưu được bản sao đã sửa",
+ "project.repair.failed.body": "Không có bản sao nào được ghi: {detail}. Tệp gốc không thay đổi.",
+ "project.repair.saved_file": "Bản sao được tạo từ tệp đã lưu; các thay đổi chưa lưu không có trong đó.",
+ "project.repair.also": "Đã xóa cùng với chúng: {list}.",
+ "project.repair.checking": "Đang tìm số bị hỏng…",
+ "project.repair.unchecked": "Số nằm trong trường JSON hoặc văn bản và trường tùy chọn để trống không được kiểm tra."
 }

@@ -16,6 +16,12 @@
  "ai.fix.clash": "解决碰撞",
  "ai.fix.delete": "删除多余元素",
  "ai.fix.edit": "修正数值",
+ "ai.pictures.allow": "允许图片",
+ "ai.pictures.blind": "所用模型无法读取图片：它在看不到结果的情况下工作。",
+ "ai.pictures.body": "{to} 将收到模型中可见内容（包括底图）的图片，用于检查并修正自己的工作。",
+ "ai.pictures.kept": "该回答会针对此地址或代理在所有项目中保存。可在 AI 助手设置中更改。",
+ "ai.pictures.off": "未发送图片：此地址或代理不允许接收图片。可在 AI 助手设置中更改。",
+ "ai.pictures.title": "发送模型图片？",
  "ai.settings.preset.gateway": "模型网关",
  "ai.settings.preset.gateway_sub": "通过通用聊天接口，一个密钥即可使用多个模型。地址已填好；列出模型并选择一个，其价格会一并获取。",
  "ai.unit.count": "个",
@@ -48,7 +54,7 @@
  "ai.consent.project": "用于此项目和此地址",
  "ai.consent.snapshots": "当前平面图或三维视图的快照",
  "ai.consent.snapshots_hint": "快照会包含所有可见内容，包括底图。",
- "ai.consent.snapshots_renders": "不勾选则不发送屏幕截图和自动生成的图片。AI 自行请求的平面图、三维和图纸图片仍会发送。",
+ "ai.consent.snapshots_renders": "勾选后会发送屏幕截图、自动生成的图片，以及 AI 请求的平面图、三维和图纸图片。不勾选，或此地址已保存“否”，则只发送 AI 请求的平面图、三维和图纸图片。无论哪种情况，您附加的文件中的图片和页面都会在 AI 阅读时发送。",
  "ai.consent.stays": "保留在本地的内容",
  "ai.consent.stays_list": "整个项目文件、网格、路径，以及请求之外的数据。",
  "ai.consent.title": "将数据发送到此地址？",
@@ -372,5 +378,7 @@
  "ai.simple.local_none": "在端口 11434 或 1234 上未找到服务器。请启动 Ollama 或 LM Studio，然后重新查找。",
  "ai.simple.local_no_models": "{server} 正在运行，但尚无模型。请在 {server} 中下载模型，然后重新查找。",
  "ai.tool.plan_rooms": "正在布置平面图",
- "ai.tool.place_underlay": "平面图下的扫描"
+ "ai.tool.place_underlay": "平面图下的扫描",
+ "ai.settings.preset.vendor_sub": "地址已填好。请粘贴您的密钥；模型列表由服务商提供。",
+ "ai.tool.underlay_on_sheets": "图纸上的底图"
 }

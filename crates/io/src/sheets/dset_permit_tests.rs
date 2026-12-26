@@ -205,7 +205,7 @@ fn audit(label: &str, mut m: Model, levels: &[i64], per_floor: Counts, lang: &st
         per_floor.doors * levels.len(),
         per_floor.windows * levels.len(),
     );
-    let sched = move |k: &str| match k {
+    let sched = move |k: &str| match k.trim_end_matches("~all") {
         "rooms" => Some(schedule(k, rooms)),
         "doors" => Some(schedule(k, doors)),
         "windows" => Some(schedule(k, windows)),
@@ -278,7 +278,7 @@ fn audit(label: &str, mut m: Model, levels: &[i64], per_floor: Counts, lang: &st
         check!(texts.iter().any(|x| x.contains(&s.name)), "{label} {}: sheet name {:?} missing", s.number, s.name);
         for (_, pl) in m.schedule_places(id).unwrap() {
             let (k, range) = page_key(&pl.schedule);
-            if k == "doors" {
+            if k.trim_end_matches("~all") == "doors" {
                 door_rows += range.map(|r| r.len()).unwrap_or(doors);
             }
         }

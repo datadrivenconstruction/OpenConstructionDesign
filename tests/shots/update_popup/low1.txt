@@ -71,3 +71,8 @@ update-demo toast
 sleep 1000
 frames 6
 shot pinned.png
+reset
+update-demo recent
+sleep 1000
+frames 6
+shot recent.png

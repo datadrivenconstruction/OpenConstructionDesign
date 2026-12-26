@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "{1} m 높이의 {0}이(가) 층 {2}의 상단({3} m) 이상에 있습니다",
  "ai.check.off_level_below": "{0}이(가) 층 {2}보다 {1} m 아래에 있습니다",
  "ai.check.shaft_cuts_nothing": "{0}의 샤프트가 슬래브, 천장, 지붕을 관통하지 않습니다",
- "ai.check.stair_outside_shaft": "계단이 {1} 밖으로 {0} m 나가 있습니다"
+ "ai.check.stair_outside_shaft": "계단이 {1} 밖으로 {0} m 나가 있습니다",
+ "ai.check.motion_skipped": "동작 미검사: {a}. 간섭 검사는 작도된 위치만 다룹니다",
+ "ai.check.motion_unbounded": "동작 미검사: {a}. 수식으로는 이동 범위의 상한을 알 수 없습니다",
+ "ai.check.motion_blocked": "동작이 막힘: {a} × {b}",
+ "ai.check.room_above_storey": "층고 {1} m인 층에서 방 높이가 {0} m입니다",
+ "ai.check.stair_no_arrival": "계단이 바닥 없는 곳에 도착합니다. 가장 가까운 바닥은 {0} m 떨어져 있습니다",
+ "ai.check.wall_in_opening": "벽이 {0} 안에서 끝납니다",
+ "ai.check.grid_clear": "그리드 {0}이(가) 어떤 벽이나 기둥도 지나지 않습니다",
+ "ai.check.grid_not_checked": "그리드를 검사하지 않음: 프로젝트에 가져온 메시가 있습니다",
+ "ai.check.clash_touch": "접촉: {a}와(과) {b}(접촉 길이, 겹침 없음)"
 }

@@ -357,13 +357,19 @@ pub(super) fn all(
             let (dx, dy, dz) = (hi.x - lo.x, hi.y - lo.y, hi.z - lo.z);
             let len = if *kind == "column" { dz } else { dx.max(dy).max(dz) };
             let len = if len.is_finite() { len } else { 0.0 };
+            // the net volume of the model: what a slab or a joint takes from a member is counted once
+            let net = sql
+                .query_row(&format!("SELECT volume FROM member_qty WHERE kind='{kind}' AND ref={id}"), [], |r| r.get::<_, f64>(0))
+                .ok()
+                .filter(|v| v.is_finite() && *v >= 0.0)
+                .unwrap_or(vol);
             let q = [
                 ("Length", 0, len),
                 ("CrossSectionArea", 1, if len > 0.0 { vol / len } else { 0.0 }),
                 ("GrossSurfaceArea", 1, area),
                 ("NetSurfaceArea", 1, area),
                 ("GrossVolume", 2, vol),
-                ("NetVolume", 2, vol),
+                ("NetVolume", 2, net),
             ];
             let rho = *density.entry(mat.clone()).or_insert_with(|| {
                 model.material(mat).ok().and_then(|m| m.spec.density).filter(|d| d.is_finite() && *d > 0.0)
@@ -372,7 +378,7 @@ pub(super) fn all(
                 let unit = *kg_unit.get_or_insert_with(|| {
                     c.s.add("IFCSIUNIT", &[s("*"), s(".MASSUNIT."), s(".KILO."), s(".GRAM.")])
                 });
-                (unit, vol * d)
+                (unit, vol * d, net * d)
             });
             super::qto_kg(c, g, &format!("{table}-qto"), *id, qname, ent, &q, weight);
         }
@@ -532,6 +538,16 @@ pub(super) fn all(
             continue;
         }
         let (class, predefined, object_type, tag) = mesh_class(sql, m.id, &m.category);
+        if class == "IFCBUILDINGELEMENTPROXY" {
+            let from = sql.query_row(
+                "SELECT upper(value) FROM prop WHERE kind='mesh' AND ref=?1 AND key='IFC.Class'",
+                [m.id],
+                |r| r.get::<_, String>(0),
+            );
+            if let Some(from) = from.ok().filter(|f| *f != class) {
+                *c.proxied.entry(from).or_default() += 1;
+            }
+        }
         let ent = element(
             c,
             g,
@@ -670,5 +686,88 @@ mod tests {
         let kg: f64 = w[0].rsplit(',').nth(1).and_then(|v| v.parse().ok()).expect("a number");
         assert!((kg - 0.2 * 0.3 * 5.0 * rho).abs() / kg < 0.01, "{kg} kg, density {rho}");
         assert_eq!(t.matches("IFCQUANTITYWEIGHT('GrossWeight'").count(), 1);
+    }
+
+    #[test]
+    fn a_beam_under_a_slab_gives_its_net_volume() {
+        use ddc_model::{BeamJoin, BeamSpec, Just, LayerSpec, MemberShape, SlabSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let mt = m.add_member_type("B", &MemberShape::Rect { b: 0.3, h: 0.5 }, "Concrete").unwrap();
+        let beam = m
+            .add_beam(&BeamSpec {
+                top_level: None,
+                level: lv,
+                member_type: mt,
+                a: (0.0, 1.0, 3.0),
+                b: (4.0, 1.0, 3.0),
+                bulge: 0.0,
+                yjust: Just::Center,
+                zjust: Just::Center,
+                rotation: 0.0,
+                start_ext: 0.0,
+                end_ext: 0.0,
+                join_start: BeamJoin::Auto,
+                join_end: BeamJoin::Auto,
+            })
+            .unwrap();
+        let st = m.add_slab_type("D", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        m.add_slab(&SlabSpec { level: lv, slab_type: st, offset: 3.0, outer: vec![(0.0, 0.0), (4.0, 0.0), (4.0, 2.0), (0.0, 2.0)], holes: vec![] })
+            .unwrap();
+        let net: f64 = m
+            .sql()
+            .query_row("SELECT volume FROM member_qty WHERE kind='beam' AND ref=?1", [beam], |r| r.get(0))
+            .unwrap();
+        assert!(net < 0.59, "the slab takes its share: {net}");
+        let text = crate::ifc::export_ifc(&m).unwrap();
+        let said: Vec<f64> = text
+            .lines()
+            .filter(|l| l.contains("IFCQUANTITYVOLUME('NetVolume'"))
+            .filter_map(|l| l.split(',').nth(3)?.parse().ok())
+            .collect();
+        assert!(said.iter().any(|v| (v - net).abs() < 1e-3), "{net} not in {said:?}");
+        assert!(!said.iter().any(|v| (v - 0.6).abs() < 1e-3), "the gross beam as net: {said:?}");
+    }
+
+    #[test]
+    fn a_beam_under_a_slab_keeps_its_gross_weight() {
+        use ddc_model::{BeamJoin, BeamSpec, Just, LayerSpec, MemberShape, SlabSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let mt = m.add_member_type("B", &MemberShape::Rect { b: 0.3, h: 0.5 }, "Concrete").unwrap();
+        let beam = m
+            .add_beam(&BeamSpec {
+                top_level: None,
+                level: lv,
+                member_type: mt,
+                a: (0.0, 1.0, 3.0),
+                b: (4.0, 1.0, 3.0),
+                bulge: 0.0,
+                yjust: Just::Center,
+                zjust: Just::Center,
+                rotation: 0.0,
+                start_ext: 0.0,
+                end_ext: 0.0,
+                join_start: BeamJoin::Auto,
+                join_end: BeamJoin::Auto,
+            })
+            .unwrap();
+        let st = m.add_slab_type("D", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        m.add_slab(&SlabSpec { level: lv, slab_type: st, offset: 3.0, outer: vec![(0.0, 0.0), (4.0, 0.0), (4.0, 2.0), (0.0, 2.0)], holes: vec![] })
+            .unwrap();
+        let text = crate::ifc::export_ifc(&m).unwrap();
+        let said = |name: &str| -> f64 {
+            let l = text.lines().find(|l| l.contains(&format!("('{name}'"))).expect("the quantity");
+            l.split(',').nth(3).and_then(|v| v.parse().ok()).expect("a number")
+        };
+        let rho = m.material("Concrete").unwrap().spec.density.expect("concrete density");
+        let net: f64 = m
+            .sql()
+            .query_row("SELECT volume FROM member_qty WHERE kind='beam' AND ref=?1", [beam], |r| r.get(0))
+            .unwrap();
+        for (weight, volume) in [("GrossWeight", 0.3 * 0.5 * 4.0), ("NetWeight", net)] {
+            assert!((said(weight) - volume * rho).abs() < 1.0, "{weight} {} of {volume} m3", said(weight));
+        }
+        assert!(said("NetWeight") < said("GrossWeight"));
     }
 }

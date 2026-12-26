@@ -104,5 +104,13 @@
  "api.cmd.restore_version": "Poproś o przywrócenie zachowanej wersji",
  "api.cmd.plan_rooms": "Rzuty kondygnacji z listy pomieszczeń, ze wskaźnikami",
  "api.cmd.layout_services": "Zaplanuj instalacje całego budynku",
- "api.cmd.place_underlay": "Umieść załączony obraz lub zeskanowaną stronę PDF pod rzutem w znanej skali"
+ "api.cmd.place_underlay": "Umieść załączony obraz lub zeskanowaną stronę PDF pod rzutem w znanej skali",
+ "api.cmd.list_loads": "Lista obciążeń elementów",
+ "api.cmd.list_clashes": "Lista testów i grup kolizji",
+ "api.cmd.review_clashes": "Status, odpowiedzialny i komentarz kolizji",
+ "api.cmd.convert_coordinates": "Przelicz położenie między układami współrzędnych, z siatkami krajowymi i wysokościami",
+ "api.cmd.journal_read": "Dziennik edycji: kto, kiedy, co",
+ "api.cmd.run_modal_analysis": "Uruchom analizę modalną",
+ "api.cmd.save_version": "Zachowaj nazwaną wersję",
+ "api.cmd.site_context": "Otoczenie działki: sąsiedzi i dane mapowe, odległość do nich, godziny słońca i cienia"
 }

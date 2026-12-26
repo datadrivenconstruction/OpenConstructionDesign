@@ -14,6 +14,8 @@
  "job.redo_reimport": "a nagy importálás nem őrződik meg az újrához: importálja újra a fájlt",
  "job.cancel": "Mégse",
  "job.cancelled": "Megszakítva, a modell nem változott",
+ "job.memory.stopped": "Az importálás leállt: fogytán volt a szabad memória. A projekt nem változott. Zárjon be más programokat, majd próbálja újra.",
+ "job.memory.need": "Az importálás nem indult el: körülbelül {need} MB szabad memória kell, {free} MB szabad. A projekt nem változott. Zárjon be más programokat, és próbálja újra.",
  "job.failed": "Sikertelen",
  "job.retry": "Újrapróbálkozás",
  "job.state.failed": "Sikertelen",
@@ -50,5 +52,6 @@
  "ai.stage.family_types": "típusok ellenőrzése",
  "ai.stage.family_connectors": "csatlakozók ellenőrzése",
  "ai.stage.family_tests": "tesztek futtatása",
- "ai.stage.family_limits": "határértékek próbája"
+ "ai.stage.family_limits": "határértékek próbája",
+ "job.title.repair": "Javított másolat mentése"
 }

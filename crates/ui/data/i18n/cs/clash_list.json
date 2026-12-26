@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Použít opravu",
  "clash_list.err.tol": "Tolerance: zadejte délku (0 nebo více), např. 50 nebo 2 in",
  "clash_list.sleeve_no_host": "Pouzdro potřebuje ve dvojici stěnu nebo desku",
- "clash_list.err.gap": "Mezera: zadejte délku (0 nebo více), např. 50 nebo 2 in"
+ "clash_list.err.gap": "Mezera: zadejte délku (0 nebo více), např. 50 nebo 2 in",
+ "clash_list.fix_all": "Opravit všechny takové",
+ "clash_list.fix_all_apply": "Opravit {n}",
+ "clash_list.fix_all_done": "Opraveno {fixed} z {found} křížení v jednom kroku",
+ "clash_list.fix_all_hint": "Zvolená oprava pro každé křížení téhož systému přes stejný typ prvku; nejprve vidíte počet a jedno vrácení zpět zruší vše",
+ "clash_list.fix_all_none": "V této skupině není co opravit",
+ "clash_list.fix_all_preview": "Lze opravit {fixable} z {found} křížení, {skipped} zůstane"
 }

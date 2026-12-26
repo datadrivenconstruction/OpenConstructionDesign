@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "U cijevi, puni zid",
  "ce.laying.clipped": "Pričvršćeno, otvoreno",
  "ce.laying.tray": "Kabelski nosač, u zraku",
- "ce.laying.ground": "U zemlji"
+ "ce.laying.ground": "U zemlji",
+ "ce.assume.closed_tray": "Računato kao zatvoreni kanal: manje, sigurnije struje.",
+ "ce.assume.soil": "Položen izravno u suho tlo. Temperatura ovdje je temperatura tla.",
+ "ce.resize": "Strujni krug ima {old} mm², proračun daje {new} mm². Ništa se ne mijenja dok to ne primijenite.",
+ "ce.source.model": "Struje računa vlastiti toplinski model programa i treba ih potvrditi inženjer elektrotehnike; to nije dokaz prema IEC ni DIN. Vlastite vrijednosti nisu obavezne. Nije obuhvaćeno: cijevi u toplinskoj izolaciji, izravno sunce i harmonici; tamo kabel prenosi manje.",
+ "ce.standard": "Struje kabela",
+ "ce.standard.model": "Vlastiti toplinski model"
 }

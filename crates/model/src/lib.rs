@@ -129,6 +129,7 @@ mod analytical;
 mod analytical_keys;
 mod annot;
 mod measure;
+mod old_figures;
 #[cfg(test)]
 mod test_ru;
 #[cfg(test)]
@@ -145,6 +146,8 @@ pub(crate) mod edge_host;
 mod bulk;
 mod calc_store;
 mod calc_weight;
+mod floor_loads;
+mod load_entry;
 mod changes;
 pub mod checks;
 mod clip;
@@ -157,6 +160,7 @@ mod comp_export;
 mod comp_seen;
 mod components;
 pub mod content_pack;
+pub mod coord;
 mod constraints;
 mod curtain;
 pub mod cut_join;
@@ -185,6 +189,10 @@ mod family_names;
 #[cfg(test)]
 mod family_names_tests;
 mod family_edit;
+mod family_motion;
+#[cfg(test)]
+mod family_motion_tests;
+pub use family_motion::{CompMotion, SwingContacts, SwingBlocked, SwingFound, SwingInput, Unchecked, MOTION_BLOCKED, MOTION_SKIPPED, MOTION_UNBOUNDED, SWING_TEST};
 mod fastload;
 mod file;
 mod find_text;
@@ -212,9 +220,15 @@ pub mod mat_mech;
 mod material_texture;
 pub mod material_look;
 pub mod material_hatch;
+mod calc_outdated;
+pub use calc_outdated::{FrameMaterial, RunValues};
 mod material_rate;
+mod material_values;
 mod material_surface;
 pub use material_rate::{MaterialRate, RATE_UNITS};
+pub use material_values::{
+    check_material_values, material_values_from_json, material_values_to_json, MatKey, MatSet, MatValue,
+};
 pub use material_surface::{MaterialSurface, IOR_MAX, IOR_MIN};
 #[cfg(test)]
 mod material_look_tests;
@@ -233,7 +247,7 @@ mod op_fate;
 mod op_revert;
 mod ops;
 mod opening_comp;
-pub use opening_comp::{counted_rows, OpeningTypeRow};
+pub use opening_comp::{counted_rows, turn_fill, OpeningTypeRow};
 mod ops_apply;
 mod opt_metrics;
 mod options;
@@ -248,6 +262,7 @@ mod phase_dates;
 mod journal_walk;
 pub mod xlsx_rec;
 mod project;
+mod repair;
 mod project_info;
 mod project_logo;
 mod purge;
@@ -256,7 +271,10 @@ mod rebar;
 mod rebar_section;
 pub mod reason;
 mod regen;
+pub use regen::Warm;
 mod layer_core;
+mod level_follow;
+pub use level_follow::Elevations;
 mod roof_auto;
 pub use roof_auto::sync_roof_walls;
 mod roof_rules;
@@ -334,7 +352,7 @@ mod view_gfx;
 mod view_hand;
 mod view_render;
 mod views;
-mod views_axes;
+pub mod views_axes;
 mod views_inner;
 mod views_kept;
 mod area_std;
@@ -450,6 +468,8 @@ pub use topics::{
     TopicImport, TopicQuery, TopicRow, TopicSort, Viewpoint, DOC_MAX as TOPIC_DOC_MAX, PRIORITIES as TOPIC_PRIORITIES,
     SNAPSHOT_MAX, STATUSES as TOPIC_STATUSES,
 };
+pub use floor_loads::{ClipLoad, Gravity, GravityLoad, GravityPart, GravityShape, LoadSync};
+pub use load_entry::{load_key, LoadFilters, LoadPlace, LoadRow, LoadSet, LoadSetDone};
 pub use ai_audit::{set_audit_scrubber, AuditEntry, CHAT_ROWS};
 pub use calc_weight::{RunNote, SlabWeight};
 pub use calc_store::{
@@ -586,6 +606,7 @@ pub use clock::{Clock, FIXED_EPOCH_MS};
 pub use replay::{JournalReplay, ReplayStop};
 pub use ddc_ops;
 pub use imported::{
+    ifc_guid,
     mesh_area_volume, mesh_blobs, put_beam, put_ceiling, put_column, put_roof, ImportedMesh, PropWrite,
     WALL_COMPUTED_MARKER, WALL_IS_EXTERNAL_KEY,
 };
@@ -596,19 +617,20 @@ pub use integrity::Issue;
 pub use mass::{join_priority, FaceClass, Form, MassFace, MassHost, MassMeasure, MassRow, MassSpec, PushGoal};
 pub use mass::{BoolLink, BoolRequest, VoidRequest};
 pub use materials::{
-    is_lib_hatch, material_default_hatch, material_defaults, Material, MaterialSpec,
+    is_lib_hatch, material_default_hatch, material_defaults, typical_density_class, Material, MaterialSpec,
     BUILTIN_MATERIALS, LIB_HATCH_PREFIX, MATERIAL_HATCHES,
 };
 pub use material_texture::{
     is_image_bytes, MaterialTexture, MaterialTextureRow, MeshScope, TextureSource, BUILTIN_TEXTURES,
     TEXTURE_EMBED_MAX,
     TEXTURE_SCALE_MAX, TEXTURE_SCALE_MIN,
+    SurfaceMap, TONE_SCALE_DEFAULT, TONE_SCALE_MAX, TONE_SCALE_MIN,
 };
 pub use mep::replace_mep_run;
 pub use mep::{
     insert_mep_run, is_mep, parse_points, points_text, ClashFix, ClashHit, ClashInput, ClashItem,
     ClashMerge, ClashParams, ClashSide, ClashStatus, ElKey, Fitting, MepClash, MepNetwork, MepNode,
-    MepPlanPrim, MepQty, MepSystem, RunSpec, SizeRow, WorldPort, CLASH_CATS, CLASH_CORE, clash_by_box, clash_cat_of,
+    MepPlanPrim, MepQty, MepSystem, RunSpec, OPEN_JOINT, open_links, with_open_links, SizeRow, WorldPort, CLASH_CATS, CLASH_CORE, clash_by_box, clash_cat_of,
 };
 pub use mep::{clash_model_key, BulkMode, BulkReport, ClashGroup, ClashGroupKey, GroupSide, GIVE_WAY, SLEEVE_STEP};
 pub use mep::{end_heading, with_end_heading, with_length as with_run_length};
@@ -629,6 +651,7 @@ pub use mep::{
 };
 pub use mep::{run_axis_length, NewSize as MepNewSize};
 pub use mep::{MepLimit, MepSize};
+pub use mep::{MepBlocks, MepExit, MepStand};
 pub use mep::{
     cable_mesh, wire_bow, Built as MepBuilt, CABLE_DRAWN_R, CableTrace, Circuit, CircuitDevice, CircuitWire, CircuitIssue, CircuitKind, CircuitReport,
     cable_fill_limit, CableFill, CableFills, CircuitSpec, LayoutPart, MepBuild, NetReq, PanelSchedule, Planned as MepPlanned, RouteFrom, RouteMetrics,
@@ -652,6 +675,7 @@ pub use modify::{
     PatternPreview, SurfaceUp,
 };
 pub use keys::{minted_key, KeySource, KEY_PROP, MINTED_PROP};
+pub use old_figures::{QtyChange, QtyMeasure, Refigured};
 pub use ops::Snapshots;
 pub use ops_apply::{ref_table, OptionApplyError, Receipt, Rejection, WorkerCopy};
 pub use options::{AcceptReport, DesignOption, HiddenByOption, OptionSet};
@@ -663,9 +687,11 @@ pub use params::{
 pub use journal_walk::{JournalWalk, WalkStep};
 pub use phase_dates::{parse_dates, Date, DATES_KEY};
 pub use phases::{
-    find_phase, status_of, std_phase_en, Demolition, ElemPhase, Phase, PhaseFilter, PhaseIndex,
-    PhaseShow, PhaseStatus, ViewKey, ViewPhase, DEFAULT_PHASES, PHASED,
+    find_phase, is_import_note, status_of, std_phase_en, Demolition, ElemPhase, Phase, PhaseFilter, PhaseIndex,
+    PhaseShow, PhaseStatus, ViewKey, ViewPhase, DEFAULT_PHASES, FILE_STATED, PHASED, STATUS_NOT_GIVEN,
+    put_phase_in_batch, phases_in_batch, Renovation,
 };
+pub use repair::{affected_elements, save_repaired_copy, Affected, Repair};
 pub use project::{
     autosave_file, open_project_copy, probe_project, remove_db_files, replace_file,
     save_project_file, LockError, OpenedCopy, ProjectError, ProjectLock, PROJECT_EXT, RENAME_WAIT,
@@ -705,7 +731,7 @@ pub use sketch::{
 pub use slabs::{parse_slope, slope_text, SlabQty, SlabSpec};
 pub use freeform::{FreeformMesh, FreeformQty, FreeformSpec, ShellSide};
 pub use solids::{
-    form_json, form_of, frame_json, put_solid, SolidCut, SolidGroup, SolidIfc, SolidQty, SolidSpec,
+    form_json, form_of, frame_json, put_solid, solid_meshes_placed, SolidCut, SolidGroup, SolidIfc, SolidQty, SolidSpec,
     HOST_KINDS, SOLID_IFC_CLASSES,
 };
 pub use panel_system::{PanelLayout, PanelQty, PanelSystemGeom, PanelSystemSpec};
@@ -742,7 +768,7 @@ pub use view_gfx::{
     GfxOverride, RangeIssue, RuleOp, TemplateField, ViewFilter, ViewFilterSpec, ViewGfx,
     ViewGfxState, ViewPaint, ViewRange, ViewTemplate, GFX_CATEGORIES,
 };
-pub use view_render::{RenderPreset, SunSetting, ViewRender};
+pub use view_render::{Ground, RenderPreset, SunSetting, ViewRender};
 pub use views::{GridAxis, LineClass, PlanView, PlanViewSpec, Side, ViewPrim};
 pub use views_inner::{INNER_CHAIN, RADIUS_CHAIN};
 pub use area_std::{AreaMethod, AreaReport, RoomArea, StoreyArea, UseArea};
@@ -773,6 +799,7 @@ pub(crate) fn derives(kind: &str) -> bool {
     // curtain wall axes bound rooms; panel edits do not move them;
     // grid ops move walls locked to the grid (align_grid / lock_dist_grid)
     [
+        old_figures::RECALC_KIND,
         "wall",
         // split, trim, extend and offset of lines that are not walls
         "line_",
@@ -910,8 +937,12 @@ pub struct Model {
     pub(crate) plant_rank: [std::sync::atomic::AtomicU8; 2],
     /// Asked by long loops (`apply_envelope_with`): `true` ends the work early with `Error::Cancelled`.
     stop: Option<StopProbe>,
+    /// What the `filter:` load targets hit, as last resolved by the app; never stored.
+    pub(crate) load_filters: std::cell::RefCell<LoadFilters>,
     /// Process-wide identity of this open document (`trial::next_serial`).
     pub(crate) serial: u64,
+    /// Which parts the path check has cleared, and at which state of the model.
+    pub(crate) swing_seen: family_motion::Seen,
 }
 
 impl Model {
@@ -924,6 +955,14 @@ impl Model {
     /// away the work saved in it.
     pub(crate) fn open_ours(path: &str) -> Result<Self, Error> {
         Self::open_with(path, true, true)
+    }
+
+    /// Without the guard on bad numbers and the integrity check it sits in: only for the private
+    /// copy that a repair works on (`repair`).
+    pub(crate) fn open_unguarded(path: &str) -> Result<Self, Error> {
+        let db = Connection::open(path)?;
+        db.busy_timeout(std::time::Duration::from_secs(5))?;
+        Self::adopt_conn(db, Some(path), true)
     }
 
     /// Own fresh copy of an already verified file (`PlanCopies::work`): skips the full `quick_check`,
@@ -1113,8 +1152,10 @@ impl Model {
             paint_cache: Default::default(),
             plant_rank: Default::default(),
             stop: None,
+            load_filters: Default::default(),
             serial: trial::next_serial(),
             finite_bg: Default::default(),
+            swing_seen: Default::default(),
         };
         m.adopt_derived()?;
         // last: the triggers above are made on the table, not on the view that hides

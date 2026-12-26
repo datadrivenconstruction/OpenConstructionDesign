@@ -28,8 +28,10 @@ use std::sync::Arc;
 use super::build::{placements, Tf};
 use super::expr::{self, Expr, ANGLE, LENGTH};
 use super::repeat::{self, Chain, Repeat};
+use super::mate;
 use super::rig;
 use super::table::{self, Mode};
+use super::tol;
 use super::{Axis, Built, Family, FamilyError, Hosting, Kind, Lod, Resolved, Value};
 use crate::math::{v2, v3, V3};
 
@@ -284,13 +286,47 @@ pub struct Ext {
     pub origin: Option<[Expr; 3]>,
     pub nests: Vec<Nest>,
     pub groups: Vec<repeat::Group>,
+    pub joints: Vec<super::joint::Joint>,
     /// Nested definitions (`begin … end`).
     pub children: Vec<Arc<Family>>,
+    pub mates: Vec<mate::Mate>,
+    /// Tolerances, chains and surface callouts for the workshop sheet.
+    pub marks: tol::Marks,
+}
+
+impl Family {
+    /// Callouts, datums and frames naming no reference plane or round void of their part, as
+    /// `surface Base.Nope`. A saved family with one still opens; new text may not add one.
+    pub fn unknown_marks(&self) -> Vec<String> {
+        let marks = &self.ext.marks;
+        let named = marks.surfaces.iter().map(|s| ("surface", &s.at));
+        let named = named.chain(marks.datums.iter().map(|d| ("datum", &d.at)));
+        let named = named.chain(marks.frames.iter().map(|g| ("gtol", &g.at)));
+        let has = |f: &Family, n: &str| {
+            f.refs.iter().any(|p| p.name == n)
+                || f.ext.free_refs.iter().any(|p| p.name == n)
+                || f.solids.iter().any(|s| {
+                    s.void && s.name == n && matches!(s.shape, super::Shape::Extrude { profile: super::Profile::Circle(_), .. })
+                })
+        };
+        named
+            .filter(|(_, at)| match at.split_once('.') {
+                None => !has(self, at),
+                // a part whose family a parameter picks is only known once it is placed
+                Some((p, n)) => self.ext.nests.iter().find(|x| x.name == p).is_some_and(|x| match &x.of {
+                    NestOf::Family { family, .. } => self.ext.child(family).is_some_and(|c| !has(c, n)),
+                    NestOf::Param(_) => false,
+                }),
+            })
+            .map(|(what, at)| format!("{what} {at}"))
+            .collect()
+    }
 }
 
 /// Operators parsed by this module.
-pub const STMTS: [&str; 9] = [
-    "refline", "dim", "eq", "align", "angle", "visible", "origin", "nest", "group",
+pub const STMTS: [&str; 16] = [
+    "refline", "dim", "eq", "align", "angle", "visible", "origin", "nest", "group", "joint", "mate",
+    "tolerance", "stack", "surface", "datum", "gtol",
 ];
 
 fn words(rest: &str) -> Vec<String> {
@@ -438,6 +474,9 @@ impl Ext {
             }
             "nest" => self.nests.push(nest(rest)?),
             "group" => self.groups.push(repeat::group(rest)?),
+            "joint" => self.joints.push(super::joint::parse(rest)?),
+            "mate" => self.mates.push(mate::parse(rest)?),
+            "tolerance" | "stack" | "surface" | "datum" | "gtol" => self.marks.stmt(head, rest)?,
             o => return Err(format!("unknown statement '{o}'")),
         }
         Ok(())
@@ -445,6 +484,7 @@ impl Ext {
 
     /// Checks run after the whole text is parsed (`check_names` has already passed).
     pub(super) fn validate(&self, f: &Family) -> Result<(), FamilyError> {
+        self.check_workshop(f)?;
         let err = perr;
         let fixed = |s: &str| f.param(s).is_some() || f.refs.iter().any(|r| r.name == s);
         for n in self
@@ -733,7 +773,76 @@ impl Ext {
                 r.hidden.push(m.clone());
             }
         }
+        r.mated.clear();
+        if !self.mates.is_empty() {
+            r.mated = self.mate_report(f, r)?.places.into_iter().collect();
+        }
         Ok(())
+    }
+
+    /// Mates name nests, tolerances and chains name lengths.
+    fn check_workshop(&self, f: &Family) -> Result<(), FamilyError> {
+        let nest = |n: &str| self.nests.iter().any(|x| x.name == n);
+        for m in &self.mates {
+            for s in [&m.a, &m.b] {
+                if let Some(p) = s.part.as_deref().filter(|p| !nest(p)) {
+                    return Err(perr(&m.label(), format!("no part named {p}")));
+                }
+            }
+        }
+        let size = |who: &str, n: &str| match f.param(n) {
+            Some(p) if p.kind == Kind::Length => Ok(()),
+            _ => Err(perr(who, format!("{n} is not a length parameter"))),
+        };
+        for n in self.marks.tolerances.iter().filter_map(|t| t.param.as_deref()) {
+            size("tolerance", n)?;
+        }
+        for s in &self.marks.stacks {
+            for (n, _) in &s.chain {
+                size(&s.name, n)?;
+                if self.marks.of(n).is_none() {
+                    return Err(perr(&s.name, format!("{n} has no tolerance and there is no general one")));
+                }
+            }
+        }
+        let marked = self.marks.surfaces.iter().map(|s| ("surface", &s.at));
+        let marked = marked.chain(self.marks.datums.iter().map(|d| ("datum", &d.at)));
+        for (what, at) in marked.chain(self.marks.frames.iter().map(|g| ("gtol", &g.at))) {
+            if let Some((p, _)) = at.split_once('.') {
+                if !nest(p) {
+                    return Err(perr(what, format!("no part named {p}")));
+                }
+            }
+        }
+        for g in &self.marks.frames {
+            if let Some(l) = g.datums.iter().find(|l| !self.marks.datums.iter().any(|d| &d.letter == *l)) {
+                return Err(perr("gtol", format!("no datum {l}")));
+            }
+        }
+        Ok(())
+    }
+
+    /// The mates solved for the computed values, each part starting where `at` and `rot` put it.
+    pub fn mate_report(&self, f: &Family, r: &Resolved) -> Result<mate::MateReport, FamilyError> {
+        let nominal = Resolved { mated: Default::default(), ..r.clone() };
+        let mut bodies: Vec<mate::Body> = vec![];
+        let mut child = vec![];
+        let named: Vec<&str> = self.mates.iter().flat_map(|m| [&m.a, &m.b]).filter_map(|s| s.part.as_deref()).collect();
+        // parts in the order they are placed: the first is the one that stays
+        for n in self.nests.iter().filter(|n| named.contains(&n.name.as_str()) && !r.hidden.contains(&n.name)) {
+            if !self.stands_alone(&n.name, &n.pattern) {
+                return Err(perr(&n.name, "a repeated part cannot be mated".into()));
+            }
+            let p = self.nest_place(n, &nominal)?;
+            let mut cr = p.family.resolve(&p.values, &[])?;
+            cr.sag = r.sag;
+            let o = p.family.ext.origin_at(&cr)?;
+            bodies.push(mate::Body { name: n.name.clone(), at: p.at, rot: p.rot });
+            child.push((p.family, cr, o));
+        }
+        let shown = |s: &mate::Side| s.part.as_ref().is_none_or(|p| !r.hidden.contains(p));
+        let mates: Vec<&mate::Mate> = self.mates.iter().filter(|m| shown(&m.a) && shown(&m.b)).collect();
+        mate::solve(f, &nominal, &mates, &bodies, &child)
     }
 
     /// The clauses that place the member `name`: its own, then those of its groups.
@@ -807,8 +916,13 @@ impl Ext {
         Ok(out)
     }
 
+    /// The family and values of every copy of a nest, wherever the copy stands.
+    pub(super) fn nest_values(&self, n: &Nest, r: &Resolved) -> Result<Vec<NestPlace>, FamilyError> {
+        Ok(self.nest_copies(n, r)?.into_iter().map(|c| c.0).collect())
+    }
+
     /// The nest for each copy number, with the placements of that copy.
-    fn nest_copies(&self, n: &Nest, r: &Resolved) -> Result<Vec<(NestPlace, Vec<Tf>)>, FamilyError> {
+    pub(super) fn nest_copies(&self, n: &Nest, r: &Resolved) -> Result<Vec<(NestPlace, Vec<Tf>)>, FamilyError> {
         let chain = self.chain(&n.name, &n.pattern);
         let envs = chain.copies(r).map_err(|msg| FamilyError::Geometry { solid: n.name.clone(), msg })?;
         envs.iter().map(|e| Ok((self.nest_place(n, e)?, placements(chain.patterns(), e, &n.name)?))).collect()
@@ -866,6 +980,7 @@ impl Ext {
             }
             None => 0.0,
         };
+        let (at, rot) = r.mated.get(&n.name).copied().unwrap_or((at, rot));
         Ok(NestPlace {
             name: n.name.clone(),
             family: child,
@@ -993,6 +1108,11 @@ fn append(b: &mut Built, c: &Built, name: &str, tf: &Tf, first: &mut bool) {
     let image = tf.mirrored();
     let base = b.mesh.positions.len() as u32;
     let fi = b.parts.len() as u32;
+    b.starts.extend(c.starts.iter().map(|s| s + b.mesh.triangles.len()));
+    if c.starts.first() != Some(&0) {
+        b.starts.push(b.mesh.triangles.len());
+    }
+    b.starts.sort_unstable();
     b.mesh
         .positions
         .extend(c.mesh.positions.iter().map(|p| tr(*p)));

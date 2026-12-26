@@ -26,11 +26,18 @@
  "mat_texture.tex.image_file": "または画像ファイル (PNG、JPEG)",
  "mat_texture.tex.path_hint": "PNG または JPEG 画像へのパス",
  "mat_texture.tex.browse": "参照…",
+ "mat_texture.tex.normal_map": "凹凸マップ",
+ "mat_texture.tex.rough_map": "粗さマップ",
+ "mat_texture.tex.map_remove": "削除",
+ "mat_texture.tex.map_tip": "任意の画像。テクスチャと同じように貼られます",
  "mat_texture.tex.embed": "プロジェクトに保存",
  "mat_texture.tex.embed_tip": "画像をプロジェクトファイル内に保持し、一緒に移動できるようにします",
  "mat_texture.tex.use_image": "画像を使用",
  "mat_texture.tex.hint": "リアルスタイルのバランスおよび最高品質で表示されます。サイズはメートル単位で、すべての要素で同じです。",
  "mat_texture.tex.bad_image": "読み取り可能な PNG または JPEG 画像ではありません (一辺最大 8192 px)",
  "mat_texture.tex.too_big": "画像が 4 MB を超えています。ファイルパスを使うか、小さい画像を使用してください",
- "mat_texture.tex.use_image_off": "先に画像ファイルのパスを入力してください"
+ "mat_texture.tex.use_image_off": "先に画像ファイルのパスを入力してください",
+ "mat_texture.tex.tone_map": "色調画像",
+ "mat_texture.tex.tone_size": "色調の寸法",
+ "mat_texture.tex.tone_tip": "テクスチャに重ねる2枚目の色の層。最大2000 mで繰り返し、大きな壁の雨だれや色むらを表します。白は色を変えません。"
 }

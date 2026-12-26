@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "Otvor ne stane u zid: {0}",
  "ai.issue.opening_overlap": "Otvor se preklapa s otvorom {0}",
  "ai.issue.wall_warning": "Zid: {0}",
+ "ai.issue.loose_end": "{0}: jedan kraj više ni na čemu ne leži",
+ "ai.issue.not_followed": "{0} je stajao na pomaknutoj osi i nije je pratio",
  "ai.issue.cut_warning": "Rez: {0}",
  "ai.issue.room_open": "Prostorija nije zatvorena",
  "ai.issue.material_unknown": "U projektu nema materijala naziva „{0}“: Primijeni bi dodalo novi sa zadanim svojstvima",

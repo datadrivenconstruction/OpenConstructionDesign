@@ -16,6 +16,12 @@
  "ai.fix.clash": "Selesaikan clash",
  "ai.fix.delete": "Hapus elemen berlebih",
  "ai.fix.edit": "Perbaiki nilai",
+ "ai.pictures.allow": "Izinkan gambar",
+ "ai.pictures.blind": "Model yang dipakai tidak membaca gambar: ia bekerja tanpa melihat hasilnya.",
+ "ai.pictures.body": "{to} akan menerima gambar dari apa yang terlihat di model Anda, termasuk underlay, untuk memeriksa dan memperbaiki pekerjaannya.",
+ "ai.pictures.kept": "Jawaban disimpan untuk alamat atau agen ini di semua proyek. Anda dapat mengubahnya di pengaturan asisten AI.",
+ "ai.pictures.off": "Tidak ada gambar yang dikirim: gambar tidak diizinkan untuk alamat atau agen ini. Anda dapat mengubahnya di pengaturan asisten AI.",
+ "ai.pictures.title": "Kirim gambar model?",
  "ai.settings.preset.gateway": "Gateway model",
  "ai.settings.preset.gateway_sub": "Satu kunci untuk banyak model lewat antarmuka obrolan umum. Alamatnya sudah terisi; tampilkan daftar model dan pilih satu, harganya ikut serta.",
  "ai.unit.count": "buah",
@@ -48,7 +54,7 @@
  "ai.consent.project": "Untuk proyek dan alamat ini",
  "ai.consent.snapshots": "Tangkapan layar denah atau tampilan 3D saat ini",
  "ai.consent.snapshots_hint": "Tangkapan layar menampilkan semua yang terlihat, termasuk underlay.",
- "ai.consent.snapshots_renders": "Tanpa centang, tidak ada tangkapan layar atau gambar otomatis yang dikirim. Gambar denah, 3D, dan lembar yang diminta sendiri oleh AI tetap dikirim.",
+ "ai.consent.snapshots_renders": "Dengan centang, tangkapan layar, gambar otomatis, serta gambar denah, 3D, dan lembar yang diminta AI dikirim. Tanpa centang, atau dengan “tidak” tersimpan untuk alamat ini, hanya gambar denah, 3D, dan lembar yang dimintanya yang dikirim. Dalam kedua kasus, gambar dan halaman berkas yang Anda lampirkan dikirim saat AI membacanya.",
  "ai.consent.stays": "Yang tetap",
  "ai.consent.stays_list": "Seluruh file proyek, mesh, jalur, data di luar permintaan.",
  "ai.consent.title": "Kirim data ke alamat ini?",
@@ -372,5 +378,7 @@
  "ai.simple.local_none": "Tidak ada server di port 11434 atau 1234. Jalankan Ollama atau LM Studio, lalu cari lagi.",
  "ai.simple.local_no_models": "{server} sedang berjalan tetapi belum ada model. Unduh satu di {server}, lalu cari lagi.",
  "ai.tool.plan_rooms": "Menyusun denah lantai",
- "ai.tool.place_underlay": "Pindaian di bawah denah"
+ "ai.tool.place_underlay": "Pindaian di bawah denah",
+ "ai.settings.preset.vendor_sub": "Alamat sudah terisi. Tempel kunci Anda; daftar model berasal dari penyedia.",
+ "ai.tool.underlay_on_sheets": "Gambar latar pada lembar"
 }

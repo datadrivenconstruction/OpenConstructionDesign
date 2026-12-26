@@ -29,5 +29,13 @@
  "versions.why.no_file": "Ingen gemt fil endnu: versioner gemmes fra første gemning",
  "versions.why.opened_read_only": "Projektet er åbnet skrivebeskyttet",
  "versions.why.read_only": "Mappen {folder} er skrivebeskyttet: der kan ingen versioner gemmes der. Gem projektet i en mappe, du kan skrive til",
- "versions.why.unsaved": "Gem eller kassér dine ændringer først"
+ "versions.why.unsaved": "Gem eller kassér dine ændringer først",
+ "versions.hint.keep_named": "Behold det gemte projekt som en navngiven version; udtynding fjerner den aldrig",
+ "versions.hint.named": "{name} af {author}: {message}. Sæt flueben for at sammenligne",
+ "versions.keep_named": "Behold navngiven version",
+ "versions.message_hint": "Hvad der er ændret (valgfrit)",
+ "versions.name_failed": "Den navngivne version blev ikke beholdt: {e}",
+ "versions.name_hint": "Versionsnavn",
+ "versions.named": "Version »{name}« beholdt",
+ "versions.why.no_name": "Skriv først et navn"
 }

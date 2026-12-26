@@ -69,6 +69,17 @@ pub(super) struct Demand {
     pub free: f64,
 }
 
+/// Elastic deflection of the section under the characteristic moment, mm; None for concrete,
+/// whose cracked stiffness is not worked out here.
+pub(super) fn sag_mm(stuff: Stuff, s: &MemberShape, d: &Demand) -> Option<f64> {
+    let e = match stuff {
+        Stuff::Steel => E_STEEL,
+        Stuff::Timber => E_TIMBER,
+        Stuff::Concrete => return None,
+    };
+    Some(5.0 / 48.0 * d.mk * d.bend * d.l * d.l / (e * of_shape(s).iy.max(1e-12)) * 1000.0)
+}
+
 /// How much of a section the demand uses and what governs; above 1 it does not pass.
 pub(super) fn use_of(stuff: Stuff, s: &MemberShape, d: &Demand) -> (f64, &'static str) {
     let p = of_shape(s);

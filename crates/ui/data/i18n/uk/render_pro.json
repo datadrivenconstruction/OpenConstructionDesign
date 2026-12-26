@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "Сила сонця",
  "render_pro.sky_strength": "Сила неба",
  "render_pro.turbidity": "Серпанок повітря",
+ "render_pro.haze_distance": "Серпанок з відстанню",
+ "render_pro.mist": "Приземний туман",
+ "render_pro.mist_height": "Висота туману",
+ "render_pro.water_waves": "Брижі на воді",
  "render_pro.shadow_softness": "М'якість тіней",
  "render_pro.ao_radius": "Радіус оклюзії",
  "render_pro.ao_strength": "Сила оклюзії",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "Контури та гострі ребра моделі. «Авто» слідує стилю виду.",
  "render_pro.edges.auto": "Авто",
  "render_pro.edges.on": "Увімк.",
- "render_pro.edges.off": "Вимк."
+ "render_pro.edges.off": "Вимк.",
+ "render_pro.ground": "Ґрунт",
+ "render_pro.ground.auto": "Авто",
+ "render_pro.ground.off": "Немає",
+ "render_pro.ground.height": "На позначці",
+ "render_pro.ground_z": "Позначка ґрунту",
+ "render_pro.ground_tip": "Намальована земля навколо моделі. Вимкніть або опустіть її, щоб бачити воду та котловани нижче нуля."
 }

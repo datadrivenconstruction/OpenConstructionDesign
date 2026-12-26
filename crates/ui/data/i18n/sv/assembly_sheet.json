@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "Monteringsblad för markeringen",
+ "cmd.view.assembly_sheet.desc": "Skapar ett blad för de markerade elementen: plan, fasader, sektion, totalmått, detaljförteckning och namnruta, i den största skala som får plats.",
+ "asm.col.part": "Del",
+ "asm.done": "Monteringsblad {number} skapat.",
+ "asm.iso": "3D-vy",
+ "asm.mixed": "{n} element",
+ "asm.none": "Markera elementen först.",
+ "asm.parts": "Detaljförteckning",
+ "asm.sheet": "Montage: {what}"
+}

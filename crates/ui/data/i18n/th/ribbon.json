@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "ตัวแปร"
+ "ribbon.split_tip": "ตัวแปร",
+ "ribbon.pin": "เพิ่มไปยังแถบเครื่องมือด่วน",
+ "ribbon.pin_full": "แถบเครื่องมือด่วนเต็มแล้ว ({max} คำสั่ง) โปรดนำออกหนึ่งคำสั่งก่อน",
+ "ribbon.types.door": "ชนิดประตู",
+ "ribbon.types.none": "โครงการนี้ยังไม่มีชนิด",
+ "ribbon.types.wall": "ชนิดผนัง",
+ "ribbon.types.window": "ชนิดหน้าต่าง",
+ "ribbon.unpin": "นำออกจากแถบเครื่องมือด่วน"
 }

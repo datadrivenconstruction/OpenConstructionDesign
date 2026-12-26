@@ -196,5 +196,6 @@
  "wall_ext.exterior": "Dış",
  "wall_ext.interior": "İç",
  "wall_ext.auto": "Otomatik",
- "wall_ext.auto_is": "Otomatik ({side})"
+ "wall_ext.auto_is": "Otomatik ({side})",
+ "settings.density.touch": "Dokunmatik"
 }

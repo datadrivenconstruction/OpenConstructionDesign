@@ -239,8 +239,10 @@ fn read_part_in(path: &Path, p: &FileProgress) -> Result<Vec<Entry>, Option<File
     }
     p.enter(0, 0)?;
     let axes = ddc_io::compimport::Axes { unit: 1.0, y_up: false };
-    let src = ddc_io::compimport::read_path_with(path, axes, &mut |d, n| {
-        p.set(FileStep { stage: 0, done: d, total: n }).is_ok()
+    let src = ddc_io::words::saying_in(crate::ui_lang().code(), || {
+        ddc_io::compimport::read_path_with(path, axes, &mut |d, n| {
+            p.set(FileStep { stage: 0, done: d, total: n }).is_ok()
+        })
     })
     .map_err(|e| if p.is_cancelled() { None } else { Some(FileRefusal::Read(e)) })?;
     p.enter(1, 1)?;

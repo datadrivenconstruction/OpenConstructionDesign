@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "הקובץ בדיסק יוחלף, כולל השינויים שלכם שטרם נשמרו.",
+ "ai.save_project.offer": "לשמור את הפרויקט {file}?",
+ "ai.save_project.save": "שמירת הפרויקט",
+ "ai.save_project.sent": "השמירה החלה",
  "ai.tool.export_pdf": "מייצא את הגיליונות ל-PDF",
  "ai.tool.export_xlsx": "מייצא קובץ XLSX",
- "ai.tool.save_project": "מציע לשמור את הפרויקט",
- "ai.save_project.offer": "לשמור את הפרויקט {file}?",
- "ai.save_project.note": "הקובץ בדיסק יוחלף, כולל השינויים שלכם שטרם נשמרו.",
- "ai.save_project.save": "שמירת הפרויקט",
- "ai.save_project.sent": "השמירה החלה"
+ "ai.tool.save_project": "מציע לשמור את הפרויקט"
 }

@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Kinukulayan ang mga elemento ayon sa estado sa plan at 3D. Ang Reset view ang nag-aalis ng mga kulay.",
  "erp_revs.title": "Mga revision",
  "erp_revs.untold": "Hindi alam ang mga pagkakaiba ng revision na ito.",
- "erp_revs.without": "Walang pagkakaiba ang ERP para sa revision na ito."
+ "erp_revs.without": "Walang pagkakaiba ang ERP para sa revision na ito.",
+ "erp_revs.cost.col.cost": "Δ gastos",
+ "erp_revs.cost.col.position": "Aytem",
+ "erp_revs.cost.hint": "Galing sa ERP ang mga presyo at hindi itinatago sa modelo.",
+ "erp_revs.cost.line": "{name}: dami {qty} {unit}, presyo bawat yunit {rate}",
+ "erp_revs.cost.no_estimate": "Wala pang estimate sa ERP ang proyekto.",
+ "erp_revs.cost.no_price": "walang presyo",
+ "erp_revs.cost.no_route": "Hindi sinasabi ng ERP na ito kung ano ang epekto ng rebisyon sa estimate.",
+ "erp_revs.cost.none": "Walang aytem ng estimate na binabago ng rebisyong ito.",
+ "erp_revs.cost.not_here": "Wala sa modelong ito ang mga elemento ng aytem na ito.",
+ "erp_revs.cost.show_tip": "Pinipili ang mga elemento ng aytem at dinadala sa view.",
+ "erp_revs.cost.title": "Estimate sa ERP",
+ "erp_revs.cost.total": "Pagtatantiya {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Mga aytem na walang presyo sa ERP: {n}.",
+ "erp_revs.cost.variant": "Rebisyon {n}: {after} ({delta} kumpara rito)"
 }

@@ -1651,7 +1651,7 @@ fn state_row(ui: &mut egui::Ui, th: &Theme, p: Phase, title: &str, body: &str) {
             with_icons(&ctx, |ic| ic.paint(ui, icon, icon_size::LG as u32, r, col));
         }
         ui.add_space(space::SM);
-        ui.vertical(|ui| {
+        crate::ui_kit::column(ui, |ui| {
             ui.add(
                 egui::Label::new(
                     RichText::new(title)
@@ -2001,7 +2001,7 @@ pub(crate) fn news_layout_frame(app: &mut EditorApp, ctx: &egui::Context) {
 /// `mark` (the editor corner), `hidden` (after Hide), `first` or `note` (a new user on
 /// the start screen or with a file, no release); ui-shot `update-demo`; start, card, hidden and first open the start window.
 pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
-    if !["toast", "start", "dialog", "news", "card", "mark", "hidden", "first", "note"].contains(&scene) {
+    if !["toast", "start", "dialog", "news", "card", "mark", "hidden", "first", "note", "recent"].contains(&scene) {
         return Err("update-demo toast|start|dialog|news|card|mark|hidden|first|note".into());
     }
     let rel = demo_release();
@@ -2024,7 +2024,10 @@ pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
         (st.popup, st.popup_hidden) = (None, None);
     });
     // start, card, hidden and first are the start window; mark is the editor corner
-    if ["start", "card", "hidden", "first"].contains(&scene) {
+    if scene == "recent" {
+        app.prefs.recent_projects = (1..=9).map(|i| format!("no_such_folder/House {i}.ddc")).collect();
+    }
+    if ["start", "card", "hidden", "first", "recent"].contains(&scene) {
         app.prefs.onboarded = true;
         app.open_start();
     }

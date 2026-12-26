@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "पंक्तियाँ नहीं दिखाई गईं: {n}",
  "sheets.paper.warn_hidden": "\"{title}\": पंक्तियाँ नहीं दिखाई गईं: {n}",
  "sheets.paper.warn_clipped": "\"{title}\": पंक्तियों में पाठ कटा: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": 1:{scale} पर {paper} में शीट का फ़्रेम इसे काट देता है। फ़्रेम में आता है: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": 1:{scale} पर {paper} में शीट का फ़्रेम इसे काट देता है। सूची का कोई पैमाना या कागज़ इसे नहीं समा सकता",
+ "sheets.paper.warn_off_stamp": "\"{title}\": 1:{scale} पर {paper} में टाइटल ब्लॉक इसे ढक देता है। फ़्रेम में आता है: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": 1:{scale} पर {paper} में टाइटल ब्लॉक इसे ढक देता है। सूची का कोई पैमाना या कागज़ इसे नहीं समा सकता",
  "sheets.paper.warn_heavy": "\"{title}\": मॉडल एक दृश्य के लिए बहुत बड़ा है; वस्तुएँ जो छोड़ी गईं या अपने पीछे का भाग नहीं छिपातीं: {n}",
  "sheets.paper.warn_revisions": "पुराने संशोधन नहीं दिखाए गए: {n}",
  "sheets.print.hint": "फ़ील्ड: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · रोका गया",
  "sheets.print.failed": "विफल: {n}",
  "sheets.print.warnings": "फ़िट नहीं हुआ: {n}",
+ "sheets.print.unfilled": "खाली रह गया: {n}",
  "sheets.print.overwrite": "बदली जाने वाली फ़ाइलें: {n}",
  "sheets.print.replace": "बदलें",
  "sheets.print.saved_as": "फ़ाइल उपयोग में है, {path} के नाम से सहेजी गई",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "मुख्य अभियंता",
  "sheets.std.gost.doc_no": "दस्तावेज़ सं.",
  "sheets.std.iso.document_type": "दस्तावेज़ प्रकार",
+ "sheets.std.iso.project": "प्रोजेक्ट",
+ "sheets.std.iso.checker": "जाँचकर्ता",
+ "sheets.std.iso.format": "कागज़",
  "sheets.cloud.hint": "संशोधन बादल: किसी व्यू पर बदलाव के चारों ओर बिंदु क्लिक करें, Enter रखता है, Esc रद्द करता है",
  "sheets.cloud.few": "बादल के लिए 3 या अधिक बिंदु चाहिए",
- "sheets.cloud.no_view": "शीट पर रखे व्यू के ऊपर बादल शुरू करें"
+ "sheets.cloud.no_view": "शीट पर रखे व्यू के ऊपर बादल शुरू करें",
+ "sheets.redline.few": "इस मार्कअप को और बिंदु चाहिए",
+ "sheets.redline.hint": "मार्कअप: शीट पर बिंदु क्लिक करें, Enter या डबल क्लिक से रखें, Esc से रद्द करें",
+ "sheets.redline.need_text": "पहले इश्यू विंडो में मार्कअप का टेक्स्ट लिखें"
 }

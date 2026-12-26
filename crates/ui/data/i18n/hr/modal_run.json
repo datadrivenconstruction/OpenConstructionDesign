@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run.desc": "Gradi proračunski model iz zgrade, uzima masu iz gustoća štapova, ploča i slučajeva stalnog opterećenja, nalazi prve vlastite oblike i sprema proračun. Oblici titranja zatim se prikazuju u prozoru Projektne vrijednosti i u 3D-u.",
+ "modal.err.no_mass": "Konstrukcija nema masu: zadajte gustoću materijalima štapova.",
+ "cmd.str.modal_run": "Pokreni modalnu analizu",
+ "modal.done": "Modalna analiza: oblika: {n}, prvi period {t} s. Neka provjeri ovlašteni inženjer.",
+ "modal.err.no_members": "Nema se što analizirati: zgrada nema nosivi stup, gredu ni dijagonalu.",
+ "modal.err.no_section": "Nosivi element nema presjek ili materijal: dodijelite mu tip s oboje.",
+ "modal.err.other": "Modalnu analizu nije bilo moguće provesti: {why}",
+ "modal.err.unstable": "Konstrukcija se može slobodno gibati: nema oslonce ili čini mehanizam. Dodajte temelje pod stupove ili povežite elemente."
+}

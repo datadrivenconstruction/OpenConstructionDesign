@@ -4,6 +4,7 @@
 //! the name ends in .docx, or an OpenDocument file when it ends in .odt. The command `data.export_documents` asks which ones; the assistant's
 //! card has them chosen.
 
+use crate::off_why::Why as _;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -313,12 +314,12 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
                     ui.add_enabled_ui(!dlg.pack.is_empty(), |ui| {
                         let r = kit::secondary_button(ui, c.t("doctext.pack.apply"));
                         pack = r.clone().on_hover_text(c.t("doctext.pack.hint")).clicked();
-                        r.on_disabled_hover_text(c.t("doctext.pack.none"));
+                        r.why_hover(c.t("doctext.pack.none"));
                     });
                 });
                 let any = dlg.list.iter().any(|d| d.on);
                 kit::dialog_footer(ui, |ui| {
-                    ui.add_enabled_ui(any, |ui| go = kit::primary_click(ui, save_label(c), None));
+                    crate::off_why::gate(ui, any, "pick", |ui| go = kit::primary_click(ui, save_label(c), None));
                     cancel = kit::secondary_button(ui, c.t("dlg.cancel")).clicked();
                 });
             });

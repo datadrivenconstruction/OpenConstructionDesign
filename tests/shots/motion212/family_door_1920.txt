@@ -1,0 +1,6 @@
+size 1920x1080
+joint-demo family door
+wait 3
+joint-demo hold family 0.5
+wait 3
+shot half.png

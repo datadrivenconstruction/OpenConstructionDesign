@@ -9,5 +9,6 @@
  "level.last": "最後のレベルは削除できません",
  "level.deleted": "レベルを削除しました",
  "level.not_empty": "レベルが空ではありません: 先に要素を削除してください",
- "level.err_delete": "レベルを削除できませんでした: {e}"
+ "level.err_delete": "レベルを削除できませんでした: {e}",
+ "level.left_behind": "新しい階高に合わせられていません：{list}"
 }

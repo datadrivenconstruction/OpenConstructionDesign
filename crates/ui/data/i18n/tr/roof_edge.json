@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "Profil geçerli",
  "roof_edge.pe.invalid": "Profil kendini kesiyor, çok küçük veya 3 noktadan az",
  "roof_edge.pe.bad_number": "Bir koordinat veya kabartma sayı değil",
- "roof_edge.pe.no_name": "Bir profil adı girin",
- "roof_edge.preset_same": "Çatı zaten bu biçimde"
+ "roof_edge.pe.no_name": "Bir profil adı girin"
 }

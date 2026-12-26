@@ -29,5 +29,13 @@
  "versions.why.no_file": "Wala pang naka-save na file: mula sa unang save pataas naka-save ang mga bersyon",
  "versions.why.opened_read_only": "Bukas ang proyekto sa read-only na mode",
  "versions.why.read_only": "Read-only ang folder na {folder}: walang bersyong maisasave doon. I-save ang proyekto sa folder na may pahintulot kang magsulat",
- "versions.why.unsaved": "I-save o itapon muna ang mga pagbabago mo"
+ "versions.why.unsaved": "I-save o itapon muna ang mga pagbabago mo",
+ "versions.hint.keep_named": "Itago ang na-save na proyekto bilang pinangalanang bersiyon; hindi ito kailanman aalisin ng pagbabawas",
+ "versions.hint.named": "{name} ni {author}: {message}. Lagyan ng tsek para ikumpara",
+ "versions.keep_named": "Itago ang pinangalanang bersiyon",
+ "versions.message_hint": "Ano ang nagbago (opsiyonal)",
+ "versions.name_failed": "Hindi naitago ang pinangalanang bersiyon: {e}",
+ "versions.name_hint": "Pangalan ng bersiyon",
+ "versions.named": "Naitago ang bersiyong “{name}”",
+ "versions.why.no_name": "Mag-type muna ng pangalan"
 }

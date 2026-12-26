@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "Stoppet ved {what}, udeladt: {left}.",
+ "ai.stopped.person": "Stoppet af dig, udeladt: {left}.",
+ "ai.stopped.calls": "disse kald blev ikke udført: {calls}",
+ "ai.stopped.rest": "resten af anmodningen, den blev ikke færdig",
+ "ai.cost.chat_total": "hele chatten: {n} tokens",
+ "ai.cost.price_date": "priser pr. {date}",
+ "ai.cost.estimated": "Serveren oplyste intet forbrug: tokens tælles efter tekstens størrelse, og der vises ingen pris.",
+ "ai.cost.no_price": "ingen pris",
+ "ai.cost.price_old": "Disse priser er mere end 90 dage gamle; tjek dem hos udbyderen.",
+ "ai.settings.price_date": "Priser pr.",
+ "ai.settings.price_date_bad": "Skriv datoen som ÅÅÅÅ-MM-DD.",
+ "ai.settings.limits_unknown": "Før hver forespørgsel anslås dens størrelse ud fra den tekst, der skal sendes, og svaret holdes inden for det, der er tilbage. Ikke kendt på forhånd: hvordan udbyderen tæller tokens, cacherabatter og andre gebyrer, så en grænse kan overskrides lidt; den første forespørgsel sendes, selv om teksten alene er over tokengrænsen. Uden priser stopper en beløbsgrænse ingenting; en anden model uden priser tæller til grænsen med hovedmodellens pris."
+}

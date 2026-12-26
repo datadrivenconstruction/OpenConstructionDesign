@@ -1,0 +1,4 @@
+size 1366x768
+dim-demo plain
+wait 3
+shot offer.png

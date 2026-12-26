@@ -44,5 +44,19 @@
  "project.orphans.title": "Salinan kerja disimpan",
  "project.orphans.body": "Setelah crash, salinan kerja dari perubahan Anda tidak dapat diubah menjadi snapshot autosimpan, misalnya karena disk penuh. Tidak ada yang dihapus: salinannya ada di “{folder}”. Ini adalah file proyek: salin ke tempat lain dengan ekstensi .ddc lalu buka.",
  "project.orphans.stranded_title": "Sebagian salinan kerja dipindahkan",
- "project.orphans.stranded_body": "Salinan kerja tidak dapat dipindahkan sepenuhnya, sehingga sebagian disimpan terpisah. Tidak ada yang dihapus. File .ddc utama tetap di folder kerja; file-file ini miliknya dan berisi perubahan terbarunya (jangan dihapus):\n{paths}\nSalinan kerja yang disimpan ada di:\n{folder}"
+ "project.orphans.stranded_body": "Salinan kerja tidak dapat dipindahkan sepenuhnya, sehingga sebagian disimpan terpisah. Tidak ada yang dihapus. File .ddc utama tetap di folder kerja; file-file ini miliknya dan berisi perubahan terbarunya (jangan dihapus):\n{paths}\nSalinan kerja yang disimpan ada di:\n{folder}",
+ "project.repair.title": "Angka rusak dalam proyek",
+ "project.repair.button": "Simpan salinan yang diperbaiki…",
+ "project.repair.found": "Elemen berikut berisi angka tak hingga atau nilai yang bukan angka: {list}.",
+ "project.repair.plan": "Salinan disimpan tanpa elemen tersebut beserta yang dimilikinya, dengan riwayat urungkan kosong. Berkas asli tidak diubah.",
+ "project.repair.manual": "Tidak dapat diperbaiki otomatis: {list}.",
+ "project.repair.more": "dan {count} lainnya",
+ "project.repair.name": "{name} (diperbaiki)",
+ "project.repair.done": "Salinan yang diperbaiki disimpan sebagai {name}. Tidak disertakan: {list}.",
+ "project.repair.failed.title": "Salinan yang diperbaiki tidak disimpan",
+ "project.repair.failed.body": "Tidak ada salinan yang ditulis: {detail}. Berkas asli tidak diubah.",
+ "project.repair.saved_file": "Salinan dibuat dari berkas yang tersimpan; perubahan yang belum disimpan tidak disertakan.",
+ "project.repair.also": "Ikut dihapus: {list}.",
+ "project.repair.checking": "Mencari angka yang rusak…",
+ "project.repair.unchecked": "Angka di dalam isian JSON atau teks serta isian opsional yang kosong tidak diperiksa."
 }

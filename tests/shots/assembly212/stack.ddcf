@@ -1,0 +1,39 @@
+family Bearing block
+category generic
+host none
+param H length type 20mm
+type "Standard"
+nest Foot Base at(0, 0, 0)
+nest Spacer Ring at(0.3m, 0, 0)
+nest Cap Lid at(0.6m, 0, 0)
+mate axis Foot.Bore Spacer.Outer
+mate axis Foot.Bore Cap.Bore
+mate flush Foot.Over Spacer.Under
+mate flush Spacer.Over Cap.Under
+tolerance general 0.1mm
+tolerance H 0.02mm
+surface Foot.Under "Ra 1.6"
+surface Cap.Under "Ra 1.6"
+begin
+family Base
+ref Under z = 0mm
+ref Over z = 20mm
+extrude Body rect(-60mm, -40mm, 60mm, 40mm) z(0, 20mm) mat("Aluminium")
+extrude Bore circle(0, 0, 12mm) z(0, 20mm) void
+extrude Fix1 circle(-45mm, 0, 4mm) z(0, 20mm) void
+extrude Fix2 circle(45mm, 0, 4mm) z(0, 20mm) void
+end
+begin
+family Ring
+ref Under z = 0mm
+ref Over z = 8mm
+extrude Outer circle(0, 0, 22mm) z(0, 8mm) mat("Bronze")
+extrude Inner circle(0, 0, 12mm) z(0, 8mm) void
+end
+begin
+family Lid
+ref Under z = 0mm
+ref Over z = 6mm
+extrude Body rect(-30mm, -30mm, 30mm, 30mm) z(0, 6mm) mat("Steel")
+extrude Bore circle(0, 0, 10mm) z(0, 6mm) void
+end

@@ -6,7 +6,7 @@
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::Duration;
 use web_time::Instant;
@@ -17,6 +17,7 @@ use ddc_ai::{Secret, ToolOutcome};
 use ddc_app::ai::headless::LiveProject;
 use serde_json::json;
 
+use crate::served::{self, Files, Saved};
 use crate::{EXIT_FAILED, EXIT_OK};
 
 pub const USAGE: &str = "ddc tool serve [--project <in.ddc>] [--out <out.ddc>] [--force] [--port N] [--token-file <file>]
@@ -29,7 +30,7 @@ when its standard input closes.
   --project     the project to open (a copy); none: an empty project
   --out         when the server stops, every queued write is applied as one undo step and
                 saved here; without it nothing is written. Reads always see the queued writes.
-                While it serves, the work so far is also kept in <out>.unsaved.ddc (named on the
+                While it serves, the work so far is also kept in <out>.unsaved-<process>.ddc (named on the
                 ready line), removed once --out is saved
   --force       replace an --out or --token-file that already exists (also --overwrite)
   --port        loopback port, default 0: any free port
@@ -77,11 +78,15 @@ pub struct ServeArgs {
     pub force: bool,
 }
 
-/// A file a token may replace: nothing, or an earlier token. Anything else is somebody's data.
+/// A file a token may replace: nothing, or an earlier token (32 random bytes in URL-safe
+/// base64). Anything else, an empty file too, is somebody's data.
 fn token_like(f: &Path) -> bool {
     match std::fs::metadata(f) {
         Err(_) => true,
-        Ok(m) => m.len() <= 128 && std::fs::read_to_string(f).is_ok_and(|t| !t.trim().contains(char::is_whitespace)),
+        Ok(m) => {
+            let byte = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
+            m.len() <= 45 && std::fs::read_to_string(f).is_ok_and(|t| t.trim().len() == 43 && t.trim().bytes().all(byte))
+        }
     }
 }
 
@@ -95,21 +100,24 @@ pub(crate) fn can_write(out: &Path) -> Result<(), String> {
         return Err(no("the file is read-only".into()));
     }
     let mut probe = out.as_os_str().to_owned();
-    probe.push(format!(".probe-{}", std::process::id()));
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    probe.push(format!(".probe-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
     let probe = PathBuf::from(probe);
     std::fs::OpenOptions::new().write(true).create_new(true).open(&probe).map_err(|e| no(e.to_string()))?;
     let _ = std::fs::remove_file(&probe);
     Ok(())
 }
 
-/// A name in `dir` nothing has yet: an earlier run's unsaved work is never replaced.
+/// A name in `dir` nothing has yet, with this process in it: an earlier run's unsaved work is
+/// never replaced, and two servers with one `--out` never share or remove each other's file.
 fn unsaved_name(dir: &Path, out: &Path) -> PathBuf {
     let stem = out.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "project".into());
-    let mut p = dir.join(format!("{stem}.unsaved.ddc"));
+    let pid = std::process::id();
+    let mut p = dir.join(format!("{stem}.unsaved-{pid}.ddc"));
     let mut n = 1;
     while p.exists() {
         n += 1;
-        p = dir.join(format!("{stem}.unsaved-{n}.ddc"));
+        p = dir.join(format!("{stem}.unsaved-{pid}-{n}.ddc"));
     }
     p
 }
@@ -187,13 +195,45 @@ fn token(a: &ServeArgs) -> Result<Secret, String> {
     Ok(t)
 }
 
+/// No window here: a call waits while the unsaved work of a large model is copied, so it gets
+/// its whole time to be picked up.
+pub(crate) fn limits() -> McpLimits {
+    let d = McpLimits::default();
+    McpLimits { pickup_wait: d.call_wait, ..d }
+}
+
+/// The answer to a JSON-RPC request written to stdin: an MCP client started the HTTP server.
+fn wrong_server(line: &[u8]) -> Option<serde_json::Value> {
+    let v: serde_json::Value = serde_json::from_slice(line).ok()?;
+    v.get("jsonrpc")?;
+    let id = v.get("id")?;
+    let message = "`ddc tool serve` speaks MCP over HTTP, not over stdin: give the client the command `ddc mcp stdio` (add --out house.ddc to work without the editor window)";
+    eprintln!("ddc tool serve: {message}");
+    Some(json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32600, "message": message}}))
+}
+
 fn stdin_closed() -> Arc<AtomicBool> {
     let flag = Arc::new(AtomicBool::new(false));
     let f = flag.clone();
     let _ = std::thread::Builder::new().name("serve-stdin".into()).spawn(move || {
-        let mut buf = [0u8; 256];
+        let mut buf = [0u8; 4096];
         let mut input = std::io::stdin();
-        while matches!(input.read(&mut buf), Ok(n) if n > 0) {}
+        // the first line, kept to tell a client that speaks MCP here that this is not its server
+        let mut first = Some(Vec::new());
+        while let Ok(n @ 1..) = input.read(&mut buf) {
+            let Some(line) = &mut first else { continue };
+            line.extend_from_slice(&buf[..n]);
+            if let Some(end) = line.iter().position(|b| *b == b'\n') {
+                if let Some(reply) = wrong_server(&line[..end]) {
+                    let mut out = std::io::stdout();
+                    let _ = writeln!(out, "{reply}");
+                    let _ = out.flush();
+                }
+                first = None;
+            } else if line.len() > 1 << 16 {
+                first = None;
+            }
+        }
         f.store(true, Ordering::SeqCst);
     });
     flag
@@ -213,7 +253,7 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
         Err(e) => return fail(e),
     };
     let (tx, rx) = mpsc::channel();
-    let handle = match mcp::serve_with(McpConfig { port: a.port, token }, McpLimits::default(), tx) {
+    let handle = match mcp::serve_with(McpConfig { port: a.port, token }, limits(), tx) {
         Ok(h) => h,
         Err(e) => return fail(format!("cannot listen on 127.0.0.1:{}: {e}", a.port)),
     };
@@ -225,6 +265,8 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
     let _ = out.flush();
     let closed = stdin_closed();
     let mut calls = 0usize;
+    let mut saved_out = Saved::default();
+    let mut said = String::new();
     // writes since the last copy of the unsaved work
     let (mut fresh, mut last) = (0usize, Instant::now());
     while !closed.load(Ordering::SeqCst) {
@@ -242,12 +284,29 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
         if !call.gate.start() {
             continue;
         }
-        let o = match crate::tool::check(&call.name, &call.args) {
-            Ok(()) => live.invoke(&call.name, &call.args),
-            Err(e) => ToolOutcome::error(e),
+        let mut files = Files { input: a.project.as_deref(), out: a.out.as_deref(), force: a.force, saved: &mut saved_out };
+        let before = live.queued();
+        let o = match served::answer(&live, &call.name, &call.args, &mut files) {
+            Some(o) => o,
+            None => match crate::tool::check(&call.name, &call.args) {
+                Ok(()) => {
+                    let mut o = live.invoke(&call.name, &call.args);
+                    if o.is_error {
+                        o.text = served::for_client(&call.name, &o.text);
+                    }
+                    o
+                }
+                Err(e) => ToolOutcome::error(served::for_client(&call.name, &e)),
+            },
         };
         calls += 1;
         let wrote = !o.is_error && ddc_ai::catalog::find(&call.name).is_some_and(|s| matches!(s.kind, Kind::Edit | Kind::Session));
+        // a read of a session changes nothing, a dropped or new item does
+        if live.queued() != before || ddc_ai::catalog::find(&call.name).is_some_and(|s| matches!(s.kind, Kind::Edit) && !o.is_error) {
+            saved_out.current = false;
+        }
+        let mut o = o;
+        served::once(&mut said, &mut o.text);
         let _ = call.reply.send(o);
         if wrote {
             fresh += 1;
@@ -262,11 +321,12 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
     let queued = live.queued();
     let mut recovery = None;
     let (saved, error) = match (&a.out, &mut spare) {
-        (Some(o), Some(spare)) if queued > 0 => {
-            let done = if !a.force && o.exists() {
+        (Some(o), Some(spare)) if queued > 0 || saved_out.stamp.is_some() => {
+            let mut files = Files { input: a.project.as_deref(), out: Some(o), force: a.force, saved: &mut saved_out };
+            let done = if !files.may_write(o) {
                 Err(format!("{} appeared while serving and is kept (--force replaces it)", o.display()))
             } else {
-                live.save_copy(o)
+                files.write(&live, o)
             };
             match done {
                 Ok(()) => {
@@ -304,6 +364,17 @@ mod tests {
 
     fn words(s: &str) -> Vec<OsString> {
         s.split_whitespace().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn a_call_waits_out_a_copy_of_the_unsaved_work() {
+        assert_eq!(limits().pickup_wait, McpLimits::default().call_wait);
+    }
+
+    #[test]
+    fn two_servers_of_one_out_have_their_own_unsaved_file() {
+        let name = unsaved_name(Path::new("no-such-dir"), Path::new("house.ddc"));
+        assert!(name.to_string_lossy().contains(&std::process::id().to_string()), "{}", name.display());
     }
 
     #[test]

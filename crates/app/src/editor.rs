@@ -325,6 +325,8 @@ pub struct Editor {
     pub level: i64,
     pub types: Vec<WallType>,
     pub current_type: usize,
+    /// Joints of the selected part moved for a look; never part of the model.
+    pub(crate) joint_view: crate::joint_preview::JointPreview,
     /// Which line of the wall the drawn points are: centre or one of the two faces.
     pub wall_line: WallLine,
     /// Sideways shift of the drawn wall from the location line, m (positive to the left of a to b).
@@ -379,8 +381,12 @@ pub struct Editor {
     pub(crate) underlays: crate::drawing::sheets::OnSheets,
     /// Grows on every model change (for rebuilding 3D).
     pub revision: u64,
+    /// Tells editors apart for caches keyed by `revision`, which every editor counts from zero.
+    pub(crate) uid: u64,
     /// `levels()` result keyed by (revision, total_changes).
     pub(crate) levels_memo: std::sync::Mutex<Option<((u64, u64), Vec<(i64, String, f64)>)>>,
+    /// Levels of placed schedules that name none, see `placed_scope`.
+    pub(crate) placed_memo: std::sync::Mutex<levels::PlacedMemo>,
     /// Tags and dimensions per level, see `tags_on` and `dims_on`.
     pub(crate) ann_memo: std::sync::Mutex<levels::AnnMemo>,
     /// Constraint badges of the plan, see `constraints_ui::kept_markers`.
@@ -393,6 +399,8 @@ pub struct Editor {
     pub curtain_lines: Vec<(i64, V2, V2)>,
     /// Elevation of the current level: 3D is built from it.
     pub elevation: f64,
+    /// Plan part of the 3D scene's origin (`scene_origin`).
+    pub(crate) plan_origin: crate::scene_origin::SceneOrigin,
     pub cw_defaults: CurtainDefaults,
     /// Model sections and elevations; the "Section" tool; dragging a mark grip.
     pub views: Vec<(i64, ddc_model::SectionSpec)>,
@@ -458,6 +466,8 @@ pub struct Editor {
     /// Heavy edits run on a worker; off (browser build, assistant, headless tests) they run in
     /// place through the same compute and apply code. The desktop shell turns it on.
     pub bg: bool,
+    #[cfg(test)]
+    pub(crate) compose_delay: std::time::Duration,
     undo: Vec<Cmd>,
     redo: Vec<Cmd>,
     /// Entry id of each `undo` / `redo` step, index for index: the `pushes` count that made it.
@@ -629,7 +639,13 @@ impl Editor {
             undo_kept: vec![],
             underlays: Default::default(),
             revision: 0,
+            uid: {
+                static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+                NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            },
+            joint_view: Default::default(),
             levels_memo: Default::default(),
+            placed_memo: Default::default(),
             ann_memo: Default::default(),
             markers_memo: Default::default(),
             rev_top: 0,
@@ -637,6 +653,7 @@ impl Editor {
             slabs: vec![],
             curtain_lines: vec![],
             elevation: 0.0,
+            plan_origin: Default::default(),
             cw_defaults: CurtainDefaults::default(),
             views: vec![],
             mass: None,
@@ -670,6 +687,8 @@ impl Editor {
             heavy: None,
             index_job: Default::default(),
             bg: false,
+            #[cfg(test)]
+            compose_delay: Default::default(),
             undo: vec![],
             redo: vec![],
             undo_ids: vec![],
@@ -692,6 +711,13 @@ impl Editor {
         e.project.mark_clean(&e.model);
         // the wall tool it opens with is its session from the start
         crate::interact::Interaction::refresh(&mut e);
+        Ok(e)
+    }
+
+    /// An editor over a model already loaded, for work without a window; nothing is seeded into it.
+    pub fn over(m: Model) -> Result<Self, ddc_model::Error> {
+        let mut e = Self::new_in_memory()?;
+        e.replace_model(m)?;
         Ok(e)
     }
 
@@ -1433,16 +1459,16 @@ impl Editor {
     }
 
     /// Shaded colours of the finish layers of a wall type.
-    fn wall_finishes(&self, wt: i64) -> Vec<Option<[u8; 3]>> {
+    fn wall_finishes(&self, texl: &crate::mat_tex::Layers, wt: i64) -> Vec<Option<[u8; 3]>> {
         let ms = self.model.wall_type_materials(wt).unwrap_or_default();
-        ms.iter().map(|m| opening_fill::finish_rgb(m)).collect()
+        ms.iter().map(|m| texl.finish(m)).collect()
     }
 
     /// Face tags of the first (right) and the last (left) layer of a wall type; `None` for a
     /// single layer, whose cross faces already look like its sides.
     pub(crate) fn wall_side_tags(&self, texl: &crate::mat_tex::Layers, wt: i64) -> Option<[u32; 2]> {
         let n = self.type_by_id(wt)?.layers.len();
-        let f = (n > 1).then(|| self.wall_finishes(wt))?;
+        let f = (n > 1).then(|| self.wall_finishes(texl, wt))?;
         Some([0, n - 1].map(|l| wall_layer_tag(texl, wt, l, &f)))
     }
 
@@ -2709,13 +2735,15 @@ impl Editor {
         for e in &cut.skipped {
             issues.push(crate::tr("edit_status.diag.cutter", &[("e", e.to_string().as_str())]));
         }
+        // wall and opening bodies are built from their level: the origin is taken off in plan only
+        let origin = self.plan_origin;
         let mesh = |element: u32, tag: u32, m: &ddc_geom::mesh::Mesh| SceneMesh {
             element,
             tag,
             positions: m
                 .positions
                 .iter()
-                .map(|p| [p.x as f32, p.y as f32, p.z as f32])
+                .map(|p| origin.to_scene([p.x, p.y, p.z]).to_array())
                 .collect(),
             triangles: m.triangles.clone(),
         };
@@ -2769,7 +2797,7 @@ impl Editor {
             let layers = arc_cut.as_ref().unwrap_or(&cut.walls[i]);
             let wt = self.walls[i].wall_type;
             let mut wtag = |l: usize| {
-                let f = finishes.entry(wt).or_insert_with(|| self.wall_finishes(wt));
+                let f = finishes.entry(wt).or_insert_with(|| self.wall_finishes(&texl, wt));
                 wall_layer_tag(&texl, wt, l, f)
             };
             // sloped/stepped top: the body's upper vertices sit on the polyline
@@ -2926,14 +2954,15 @@ impl Editor {
                 let flat = ddc_geom::wall_lean::flat_strip(&strips[wi], bulges[wi], o.along, o.width);
                 for m in &mut meshes[start..] {
                     for p in &mut m.positions {
+                        let w = origin.to_world((*p).into());
                         let q = ddc_geom::wall_lean::tilt(
                             &flat,
                             0.0,
                             &leans[wi],
-                            ddc_geom::v3(p[0] as f64, p[1] as f64, p[2] as f64),
+                            ddc_geom::v3(w[0], w[1], w[2]),
                             o.sill,
                         );
-                        *p = [q.x as f32, q.y as f32, q.z as f32];
+                        *p = origin.to_scene([q.x, q.y, q.z]).to_array();
                     }
                 }
             };
@@ -2942,7 +2971,7 @@ impl Editor {
                 continue;
             }
             if !filled && h.half > 0.01 {
-                meshes.extend(opening_fill::meshes(&h, o, el, lod, &self.detail));
+                meshes.extend(opening_fill::meshes(&h, o, el, lod, &self.detail, origin));
                 tilt_from(&mut meshes);
                 continue;
             }
@@ -2957,7 +2986,7 @@ impl Editor {
                     positions: m
                         .positions
                         .iter()
-                        .map(|p| [p.x as f32, p.y as f32, p.z as f32])
+                        .map(|p| origin.to_scene([p.x, p.y, p.z]).to_array())
                         .collect(),
                     triangles: m.triangles,
                 });
@@ -2978,6 +3007,9 @@ impl Editor {
 
 /// Face tag of layer `l` of a wall type: its texture, its finish colour or its library look.
 fn wall_layer_tag(texl: &crate::mat_tex::Layers, wt: i64, l: usize, finishes: &[Option<[u8; 3]>]) -> u32 {
+    if let Some(c) = texl.wall_rgb(wt, l) {
+        return ddc_render::tag_rgb(c, false);
+    }
     let t = texl.wall(wt, l);
     if t != l as u32 {
         return t;

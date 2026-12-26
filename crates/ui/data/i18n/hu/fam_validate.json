@@ -32,5 +32,16 @@
  "fam.val.literal_material": "Egy test rögzített anyaggal rendelkezik",
  "fam.val.literal_material.hint": "Adjon a testnek anyagparamétert, hogy a burkolat módosítható legyen.",
  "fam.val.small_body_coarse": "Egy kis test durva szinten jelenik meg",
- "fam.val.small_body_coarse.hint": "A kis testek csak finomabb részletességi szinten jelenjenek meg."
+ "fam.val.small_body_coarse.hint": "A kis testek csak finomabb részletességi szinten jelenjenek meg.",
+ "fam.val.rule_broken": "A család egyik szabálya nem teljesül",
+ "fam.val.rule_broken.hint": "Módosítson egy megnevezett paramétert, vagy a szabályt, ha az igény változott.",
+ "fam.val.rule_unmeasured": "A család egyik szabályát nem lehetett ellenőrizni",
+ "fam.val.rule_unmeasured.hint": "Jelenítse meg a megnevezett testet, vagy egyszerűsítse.",
+ "fam.val.rule_pending": "A szabályok ellenőrzése folyamatban",
+ "ai.check.family_rule": "Család {0}: {1}",
+ "fam.val.rule_placed": "Szabályt sértő elhelyezett példányok: {n}",
+ "fam.val.rule_progress": "Családszabályok: {done}/{total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Elhelyezett példányok nem ellenőrzött szabályokkal: {n}",
+ "fam.val.rule_sampled": "A falakat és átfedéseket mintapontokban ellenőrizzük; a köztük lévő kisebb hiba rejtve maradhat",
+ "ai.issue.rules_unchecked": "{0} a családszabályok szerint nincs ellenőrizve; ezt a run_checks végzi"
 }

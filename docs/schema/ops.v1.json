@@ -407,6 +407,52 @@
         }
       ]
     },
+    "EdgeAxis": {
+      "enum": [
+        "x",
+        "y"
+      ],
+      "type": "string"
+    },
+    "EdgeSpec": {
+      "additionalProperties": false,
+      "description": "Edges of an extrusion rounded (`size` is the radius) or cut at 45 degrees (`size` is the setback). `top` is the end face at `end`, `bottom` the one at `start`, `sides` the edges along the depth; with none of the three set all edges are taken. `along` keeps only the end edges parallel to that profile axis.",
+      "properties": {
+        "along": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/EdgeAxis"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bottom": {
+          "default": false,
+          "type": "boolean"
+        },
+        "round": {
+          "default": false,
+          "type": "boolean"
+        },
+        "sides": {
+          "default": false,
+          "type": "boolean"
+        },
+        "size": {
+          "$ref": "#/definitions/Len"
+        },
+        "top": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "size"
+      ],
+      "type": "object"
+    },
     "End": {
       "enum": [
         "a",
@@ -611,6 +657,17 @@
           "additionalProperties": false,
           "description": "`twist`: total turn of the profile from start to end; `scale`: profile scale at the path end (1 = none), linear along the path. Both need an open path and a plain profile.",
           "properties": {
+            "frame": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Frame"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Rigid placement: the path points are then in this frame and the profile rides them there, so a sweep with arcs can stand in any plane. Point paths only."
+            },
             "kind": {
               "enum": [
                 "sweep"
@@ -704,6 +761,42 @@
             "b",
             "kind",
             "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An extrusion with edges rounded or cut; one opening at most.",
+          "properties": {
+            "edges": {
+              "$ref": "#/definitions/EdgeSpec"
+            },
+            "end": {
+              "$ref": "#/definitions/Len"
+            },
+            "frame": {
+              "$ref": "#/definitions/Frame"
+            },
+            "kind": {
+              "enum": [
+                "edged"
+              ],
+              "type": "string"
+            },
+            "profile": {
+              "$ref": "#/definitions/Profile"
+            },
+            "start": {
+              "$ref": "#/definitions/Len"
+            }
+          },
+          "required": [
+            "edges",
+            "end",
+            "frame",
+            "kind",
+            "profile",
+            "start"
           ],
           "type": "object"
         }
@@ -2912,6 +3005,80 @@
               "required": [
                 "action",
                 "target"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "description": "Terrain (the topography element): surveyed points with absolute heights, break lines, an outline in plan, patches and building pads.",
+              "properties": {
+                "action": {
+                  "enum": [
+                    "terrain"
+                  ],
+                  "type": "string"
+                },
+                "boundary": {
+                  "items": {
+                    "$ref": "#/definitions/P2"
+                  },
+                  "type": "array"
+                },
+                "breaklines": {
+                  "items": {
+                    "items": {
+                      "$ref": "#/definitions/P3"
+                    },
+                    "type": "array"
+                  },
+                  "type": "array"
+                },
+                "material": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "pads": {
+                  "items": {
+                    "$ref": "#/definitions/TerrainPad"
+                  },
+                  "type": "array"
+                },
+                "points": {
+                  "items": {
+                    "$ref": "#/definitions/P3"
+                  },
+                  "type": "array"
+                },
+                "regions": {
+                  "items": {
+                    "$ref": "#/definitions/TerrainRegion"
+                  },
+                  "type": "array"
+                },
+                "slot": {
+                  "format": "uint32",
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "thickness": {
+                  "$ref": "#/definitions/Len"
+                }
+              },
+              "required": [
+                "action",
+                "boundary",
+                "breaklines",
+                "name",
+                "pads",
+                "points",
+                "regions",
+                "slot",
+                "thickness"
               ],
               "type": "object"
             }
@@ -5402,6 +5569,67 @@
         }
       ]
     },
+    "TerrainPad": {
+      "additionalProperties": false,
+      "description": "A level platform cut into or filled onto a terrain, with embankments of `slope` (run per rise).",
+      "properties": {
+        "elevation": {
+          "$ref": "#/definitions/Len"
+        },
+        "material": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "outline": {
+          "items": {
+            "$ref": "#/definitions/P2"
+          },
+          "type": "array"
+        },
+        "slope": {
+          "format": "double",
+          "type": "number"
+        },
+        "thickness": {
+          "$ref": "#/definitions/Len"
+        }
+      },
+      "required": [
+        "elevation",
+        "material",
+        "name",
+        "outline",
+        "slope",
+        "thickness"
+      ],
+      "type": "object"
+    },
+    "TerrainRegion": {
+      "additionalProperties": false,
+      "description": "A patch of another material on a terrain (path, lawn, beach).",
+      "properties": {
+        "material": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "outline": {
+          "items": {
+            "$ref": "#/definitions/P2"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "material",
+        "name",
+        "outline"
+      ],
+      "type": "object"
+    },
     "Tool": {
       "description": "Second operand of a boolean.",
       "oneOf": [
@@ -7082,6 +7310,146 @@
         ],
         "side": "normal",
         "slot": 37
+      },
+      "geometry.terrain": {
+        "action": "terrain",
+        "boundary": [
+          {
+            "unit": "m",
+            "x": 80.0,
+            "y": 0.0
+          },
+          {
+            "unit": "m",
+            "x": 100.0,
+            "y": 0.0
+          },
+          {
+            "unit": "m",
+            "x": 100.0,
+            "y": 20.0
+          },
+          {
+            "unit": "m",
+            "x": 80.0,
+            "y": 20.0
+          }
+        ],
+        "breaklines": [
+          [
+            {
+              "unit": "m",
+              "x": 80.0,
+              "y": 10.0,
+              "z": 0.0
+            },
+            {
+              "unit": "m",
+              "x": 100.0,
+              "y": 10.0,
+              "z": 0.0
+            }
+          ]
+        ],
+        "material": "earth",
+        "name": "Shore",
+        "op": "geometry",
+        "pads": [
+          {
+            "elevation": {
+              "unit": "m",
+              "v": 3.0
+            },
+            "material": "gravel",
+            "name": "Pad",
+            "outline": [
+              {
+                "unit": "m",
+                "x": 86.0,
+                "y": 15.0
+              },
+              {
+                "unit": "m",
+                "x": 92.0,
+                "y": 15.0
+              },
+              {
+                "unit": "m",
+                "x": 92.0,
+                "y": 18.0
+              },
+              {
+                "unit": "m",
+                "x": 86.0,
+                "y": 18.0
+              }
+            ],
+            "slope": 1.5,
+            "thickness": {
+              "unit": "m",
+              "v": 0.0
+            }
+          }
+        ],
+        "points": [
+          {
+            "unit": "m",
+            "x": 80.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          {
+            "unit": "m",
+            "x": 100.0,
+            "y": 0.0,
+            "z": -2.0
+          },
+          {
+            "unit": "m",
+            "x": 100.0,
+            "y": 20.0,
+            "z": 3.0
+          },
+          {
+            "unit": "m",
+            "x": 80.0,
+            "y": 20.0,
+            "z": 3.0
+          }
+        ],
+        "regions": [
+          {
+            "material": "sand",
+            "name": "Beach",
+            "outline": [
+              {
+                "unit": "m",
+                "x": 82.0,
+                "y": 8.0
+              },
+              {
+                "unit": "m",
+                "x": 98.0,
+                "y": 8.0
+              },
+              {
+                "unit": "m",
+                "x": 98.0,
+                "y": 12.0
+              },
+              {
+                "unit": "m",
+                "x": 82.0,
+                "y": 12.0
+              }
+            ]
+          }
+        ],
+        "slot": 43,
+        "thickness": {
+          "unit": "m",
+          "v": 2.0
+        }
       },
       "geometry.thicken": {
         "action": "thicken",

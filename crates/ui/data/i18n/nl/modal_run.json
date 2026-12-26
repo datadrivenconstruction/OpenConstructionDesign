@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run.desc": "Bouwt het rekenmodel op uit het gebouw, haalt de massa uit de dichtheden van de staven, de vloeren en de permanente belastingsgevallen, bepaalt de eerste eigentrillingsvormen en bewaart de berekening. De trillingsvormen verschijnen daarna in het venster Ontwerpwaarden en in 3D.",
+ "modal.err.no_mass": "De constructie heeft geen massa: geef de staafmaterialen een dichtheid.",
+ "cmd.str.modal_run": "Modale analyse uitvoeren",
+ "modal.done": "Modale analyse: {n} trillingsvormen, eerste periode {t} s. Te controleren door een bevoegde ingenieur.",
+ "modal.err.no_members": "Niets te analyseren: het gebouw heeft geen dragende kolom, balk of schoor.",
+ "modal.err.no_section": "Een dragend element heeft geen doorsnede of materiaal: geef het een type met beide.",
+ "modal.err.other": "De modale analyse kon niet worden uitgevoerd: {why}",
+ "modal.err.unstable": "De constructie kan vrij bewegen: ze heeft geen opleggingen of vormt een mechanisme. Voeg poeren onder de kolommen toe of verbind de elementen."
+}

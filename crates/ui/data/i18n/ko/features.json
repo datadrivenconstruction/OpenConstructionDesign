@@ -79,5 +79,9 @@
  "features.joint.revolute": "회전",
  "features.joint.slider": "슬라이더",
  "features.joint.cylindrical": "원통형",
- "features.joint.ball": "볼"
+ "features.joint.ball": "볼",
+ "features.arg.n": "모서리 번호(0 = 가장 긴 것)",
+ "features.arg.r0": "시작 반지름",
+ "features.arg.r1": "끝 반지름",
+ "features.kind.fillet_var": "가변 모깎기"
 }

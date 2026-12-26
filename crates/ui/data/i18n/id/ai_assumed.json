@@ -4,11 +4,11 @@
  "ai.assumed.live": "beban hidup {v} kN/m²",
  "ai.assumed.roof": "atap {v} kN/m²",
  "ai.assumed.prelim": "Tanpa beban angin, gempa, atau derek. Awal, insinyur harus memeriksanya.",
- "ai.assumed.prelim_wind": "Angin {v} kN/m² sesuai yang diberikan. Tanpa beban gempa atau derek. Hasil awal, harus diperiksa insinyur.",
- "ai.assumed.prelim_wind_walls": "Angin {v} kN/m² diberikan, tetapi hanya dinding geser yang dibuat, dan dinding tidak diperiksa terhadap angin. Tanpa beban gempa atau derek. Hasil awal, harus diperiksa insinyur.",
  "ai.assumed.limits": "Tercakup: kemenerusan balok beton, kantilever, beban terpusat, sengkang geser, tulangan pelat fondasi menurut bentang dan beban. Tidak tercakup: bentang sangat tidak sama, puncak momen di atas kolom, geser pons, lentur kolom akibat bentang tidak sama atau portal, pelat menerus di atas balok, angkat, tanah lunak atau tidak seragam, dinding di atas pelat fondasi. Harus diperiksa insinyur. Juga tidak diperiksa: geser pelat fondasi, lendutan pelat, rangkak kayu, kebakaran, stabilitas terhadap angin, momen pada kolom tepi dan sudut. Pelat datar di atas kolom perlu diperiksa terhadap geser pons.",
  "ai.assumed.skipped": "Elemen dilewati karena sudah bertulangan: {n}. Ukuran dari versi lama mungkin terlalu lemah: hapus tulangan lama lalu jalankan lagi.",
  "ai.assumed.small": "Peringatan: sebagian elemen atau fondasi terlalu kecil untuk bebannya; catatan jawaban menyebutkannya.",
  "ai.assumed.founded": "Kolom dan dinding dilewati karena sudah berfondasi: {n}. Ukuran dari versi lama mungkin terlalu kecil: hapus fondasi lama lalu jalankan lagi.",
- "ai.assumed.lost": "Peringatan: beban sebuah lantai atau atap tidak menemukan tumpuan dan tidak masuk dalam ukuran mana pun; catatan jawaban menyebutkannya."
+ "ai.assumed.lost": "Peringatan: beban sebuah lantai atau atap tidak menemukan tumpuan dan tidak masuk dalam ukuran mana pun; catatan jawaban menyebutkannya.",
+ "ai.assumed.prelim_wind": "Angin {v} kN/m² sesuai yang diberikan. Tanpa beban gempa atau derek. Hasil awal, harus diperiksa insinyur.",
+ "ai.assumed.prelim_wind_walls": "Angin {v} kN/m² diberikan, tetapi hanya dinding geser yang dibuat, dan dinding tidak diperiksa terhadap angin. Tanpa beban gempa atau derek. Hasil awal, harus diperiksa insinyur."
 }

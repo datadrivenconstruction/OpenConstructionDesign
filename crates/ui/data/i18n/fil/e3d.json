@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "Bubong 3D",
  "e3d.grip.mep_stretch": "I-drag para pahabain o paikliin ang run sa huling bahagi nito. Mag-type ng numero para sa haba ng bahagi.",
  "e3d.grip.mep_vertex": "I-drag para ilipat ang puntong ito. Ang Ctrl ay nag-aangat dito, ang numero ay nagtatakda ng distansya.",
- "e3d.grip.mep_move": "I-drag para ilipat ang buong run."
+ "e3d.grip.mep_move": "I-drag para ilipat ang buong run.",
+ "e3d.snap.cloud": "Punto ng scan",
+ "e3d.snap.cloudface": "Mukha ng scan"
 }

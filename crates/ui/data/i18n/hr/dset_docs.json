@@ -101,6 +101,7 @@
  "dset.audit.outside": "Izvan okvira: {names}",
  "dset.audit.overlap": "Leže jedno na drugom: {names}",
  "dset.audit.stamp_empty": "Prazno u naslovnom bloku: {names}",
+ "dset.audit.axis_loose": "Osi koje ne leže ni na jednom zidu ni stupu: {names}",
  "dset.audit.build": "Napomene crteža: {names}",
  "dset.warn.rooms_max": "Povećani tlocrti prikazuju {n} mokrih čvorova; još {rest} drugih veličina je izostavljeno, ograničenje jednog kompleta",
  "dset.title.foundation": "Tlocrt temelja: {level}",

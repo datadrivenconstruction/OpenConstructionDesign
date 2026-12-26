@@ -18,7 +18,7 @@
  "clash.cat.footing": "الأساسات",
  "clash.cat.stair": "السلالم",
  "clash.cat.railing": "الدرابزين",
- "clash.cat.roof": "الأسقف",
+ "clash.cat.roof": "الأسطح",
  "clash.cat.ceiling": "الأسقف المعلقة",
  "clash.cat.comp": "عناصر العائلات",
  "clash.el.duct": "مجرى هواء",
@@ -74,5 +74,11 @@
  "clash.gone": "غير موجود في آخر تشغيل",
  "clash.err.tolerance": "التفاوت: أدخل عددًا بالمليمتر، 0 أو أكثر",
  "clash.err.gap": "الفراغ: أدخل عددًا بالمليمتر، 0 أو أكثر",
- "clash.stale": "تغيّر النموذج أثناء الفحص: النتيجة مُهمَلة، أعد الفحص."
+ "clash.stale": "تغيّر النموذج أثناء الفحص: النتيجة مُهمَلة، أعد الفحص.",
+ "clash.motion.label": "لم تُفحص الحركة",
+ "clash.motion.not_run": "فحص التعارضات يشمل الوضع المرسوم فقط",
+ "clash.motion.unbounded": "صيغته لا تحدّ مسار الحركة",
+ "clash.motion.run": "فحص الحركة",
+ "clash.motion.blocked": "الحركة معاقة",
+ "clash.motion.busy": "فحص الحركة قيد التشغيل"
 }

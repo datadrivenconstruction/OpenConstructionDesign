@@ -196,5 +196,6 @@
  "wall_ext.exterior": "Сырткы",
  "wall_ext.interior": "Ички",
  "wall_ext.auto": "Автоматтык",
- "wall_ext.auto_is": "Автоматтык ({side})"
+ "wall_ext.auto_is": "Автоматтык ({side})",
+ "settings.density.touch": "Сенсордук"
 }

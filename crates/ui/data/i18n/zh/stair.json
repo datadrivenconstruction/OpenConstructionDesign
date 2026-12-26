@@ -17,5 +17,6 @@
  "railing.select_host": "选择主体",
  "railing.edge_gone": "栏杆所依附的边已不存在，保留在原处：{n}",
  "railing.length": "长度",
- "stair.deleted_with": "连同 {n} 个依附栏杆"
+ "stair.deleted_with": "连同 {n} 个依附栏杆",
+ "stair.plan_up": "上"
 }

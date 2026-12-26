@@ -1,0 +1,10 @@
+size 1366x768
+dim-demo small
+run view.3d
+wait 3
+frame-comps
+wait 3
+shot small-rest.png
+dim-demo hold model Width 400
+wait 3
+shot small-drag.png

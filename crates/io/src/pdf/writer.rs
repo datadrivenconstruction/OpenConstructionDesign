@@ -153,6 +153,11 @@ pub(super) fn write_stream(out: &mut Vec<u8>, extra: &str, data: &[u8]) {
     out.extend_from_slice(b"\nendstream");
 }
 
+/// Lines of what a view cuts end where the cut ends and have sharp corners.
+fn square_ends(sheet: &Sheet, layer: usize) -> bool {
+    sheet.layers.get(layer).is_some_and(|l| l.name == "Cut")
+}
+
 pub(super) fn content(sheet: &Sheet, font: Option<&Fonts>, srcs: &[&[u8]]) -> Vec<u8> {
     let mut o = Vec::with_capacity(sheet.items.len() * 48 + 64);
     // From here on all coordinates are in mm.
@@ -169,6 +174,9 @@ pub(super) fn content(sheet: &Sheet, font: Option<&Fonts>, srcs: &[&[u8]]) -> Ve
             }
             if li < n && !opened {
                 writeln!(o, "/OC /L{} BDC", li).unwrap();
+                if square_ends(sheet, li) {
+                    o.extend_from_slice(b"0 J 0 j 4 M\n");
+                }
                 opened = true;
             }
             match it {
@@ -180,6 +188,9 @@ pub(super) fn content(sheet: &Sheet, font: Option<&Fonts>, srcs: &[&[u8]]) -> Ve
             }
         }
         if opened {
+            if square_ends(sheet, li) {
+                o.extend_from_slice(b"1 J 1 j\n");
+            }
             o.extend_from_slice(b"EMC\n");
         }
     }

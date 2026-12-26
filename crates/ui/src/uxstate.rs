@@ -43,6 +43,9 @@ pub struct UxState {
     pub tips_done: bool,
     #[serde(default)]
     pub hud_off: bool,
+    /// The selection card was asked for beside the bar over the selection.
+    #[serde(default)]
+    pub hud_pinned: bool,
     #[serde(default)]
     pub bar_off: bool,
     /// Tips at the right moment: which were shown and the global switch.

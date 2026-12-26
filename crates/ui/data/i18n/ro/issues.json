@@ -74,5 +74,19 @@
  "issues.sort.modified": "Ultima modificare",
  "issues.filter.overdue": "Doar cele întârziate",
  "issues.filter.anyone": "Oricine",
- "tool.remark": "Modificarea sesizării"
+ "tool.remark": "Modificarea sesizării",
+ "issues.filter.markups": "Marcaje de revizie",
+ "issues.mark.count": "Marcaje ({n})",
+ "issues.mark.draw": "Desenează acest marcaj pe planșa deschisă; dacă este aleasă o sesizare, i se atașează",
+ "issues.mark.draw_view": "Desenează acest marcaj: faceți clic pe puncte într-un plan, o secțiune, o vedere de desenare sau vederea 3D; dacă este aleasă o sesizare, i se atașează",
+ "issues.mark.kind.arrow": "Săgeată",
+ "issues.mark.kind.cloud": "Nor",
+ "issues.mark.kind.dim_check": "Verificare cotă",
+ "issues.mark.kind.freehand": "Mână liberă",
+ "issues.mark.kind.stamp": "Ștampilă",
+ "issues.mark.kind.text": "Text",
+ "issues.mark.need_text": "Scrieți mai întâi textul marcajului",
+ "issues.mark.only": "Cu marcaje",
+ "issues.mark.text": "Textul marcajului",
+ "markup.view.hint": "Marcaj: faceți clic pe puncte într-un plan, o secțiune, o vedere de desenare sau 3D; Enter sau dublu clic îl plasează, Esc anulează"
 }

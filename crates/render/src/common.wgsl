@@ -16,6 +16,7 @@ struct U {
     style: vec4<f32>,       // x: style 0 shaded/1 colours/2 hidden lines/3 wireframe/4 x-ray, y: x-ray coverage, z: no fills, w: ortho eye offset
     cats: array<vec4<f32>, 4>, // coverage of categories 0..15 (tag bits 24-27); below 0: a ghost of that opacity
     room: array<vec4<f32>, 13>, // indoors: x panes, y bounced share, z exposure, w share (0 outdoors); per pane (centre, area), (normal, 0)
+    paint: array<vec4<u32>, 16>, // flat-style colour + 1 of each texture layer, four a row
     sun: vec4<f32>,         // xyz: sunlight of the realistic style (linear), w: exposure factor (CPU side)
     post: vec4<f32>,        // x: flags 1 HDR faces, 2 painted sky, 4 reflections, 8 reflections read the frame before; y: bloom share, z: accumulation sample, w: sun radius
     csm: array<mat4x4<f32>, 3>, // sun cascades near to far (`cascades.rs`)
@@ -278,14 +279,52 @@ fn sample_turn(noise: f32) -> f32 {
     return fract(noise + u.post.z * 0.618034);
 }
 
-// Distance haze towards the horizon colour; density 0 (plan, ortho) leaves `c` untouched.
-fn haze(c: vec3<f32>, dist: f32) -> vec3<f32> {
+// Haze towards the horizon colour: by distance (density sky[1].w) and as a ground mist that thins
+// with height (sky[0].w: share per metre at ground level, sky[2].w: height it thins over).
+// Both 0 (plan, ortho) leave `c` untouched.
+fn haze(c: vec3<f32>, dist: f32, z: f32) -> vec3<f32> {
+    var res = c;
     let k = u.sky[1].w;
-    if (k <= 0.0) { return c; }
-    // starts well beyond the camera distance, so the model itself keeps its colours
-    let x = max(dist / max(u.eye.w * 10.0, 1.0) - 0.3, 0.0);
-    let f = 1.0 - exp(-x * x * 3.0 * k);
-    return mix(c, u.sky[1].xyz, clamp(f, 0.0, 0.5));
+    if (k > 0.0) {
+        // starts well beyond the camera distance, so the model itself keeps its colours
+        let x = max(dist / max(u.eye.w * 10.0, 1.0) - 0.3, 0.0);
+        let f = 1.0 - exp(-x * x * 3.0 * k);
+        res = mix(res, u.sky[1].xyz, clamp(f, 0.0, 0.5));
+    }
+    return haze_air(res, dist, z);
+}
+
+// The air the view asks for, on top of the sky's own haze: by distance above 1, and the mist.
+fn haze_air(c: vec3<f32>, dist: f32, z: f32) -> vec3<f32> {
+    var res = c;
+    // above 1 the view's distance haze also counts metres, so it reaches the model itself
+    if (u.live.z > 0.0) { res = mix(res, u.sky[1].xyz, min(1.0 - exp(-u.live.z * dist), 0.85)); }
+    let sigma = u.sky[0].w;
+    if (sigma > 0.0) {
+        // exponential fog integrated along the ray from the eye, in closed form
+        let h = max(u.sky[2].w, 0.1);
+        let a = max(u.eye.z - u.view.w, 0.0) / h;
+        let b = max(z - u.view.w, 0.0) / h;
+        var mean = exp(-a);
+        if (abs(b - a) > 1e-3) { mean = (exp(-a) - exp(-b)) / (b - a); }
+        res = mix(res, u.sky[1].xyz, min(1.0 - exp(-sigma * dist * mean), 0.85));
+    }
+    return res;
+}
+
+// The same air over what is painted behind the model, from `o` along `d`: the open ground as far
+// as it lies, the sky through the whole layer of mist above the eye.
+fn haze_behind(c: vec3<f32>, o: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
+    if (d.z < 0.0) {
+        let t = (u.view.w - o.z) / min(d.z, -1e-5);
+        if (t <= 0.0) { return c; }
+        return haze_air(c, t, u.view.w);
+    }
+    let sigma = u.sky[0].w;
+    if (sigma <= 0.0) { return c; }
+    let h = max(u.sky[2].w, 0.1);
+    let through = sigma * exp(-max(o.z - u.view.w, 0.0) / h) * h / max(d.z, 1e-4);
+    return mix(c, u.sky[1].xyz, min(1.0 - exp(-through), 0.85));
 }
 
 // Lattice hash for value noise: integer cell coordinates, odd multipliers, then a public-domain
@@ -315,10 +354,16 @@ fn painted_sky() -> bool {
     return (u32(u.post.x + 0.5) & 2u) != 0u;
 }
 
+// The view asked for no painted ground (flag 16 of `post.x`).
+fn no_ground() -> bool {
+    return (u32(u.post.x + 0.5) & 16u) != 0u;
+}
+
 // The open ground seen from `o` along `d` (d.z < 0): a plane at the ground level lit like a
 // model face (sky from above, the sun), mottled meadow tones, fading into the horizon haze.
 fn ground_env(o: vec3<f32>, d: vec3<f32>, detail: bool) -> vec3<f32> {
     let far = u.sky[1].xyz;
+    if (no_ground()) { return far; }
     let t = (u.view.w - o.z) / min(d.z, -1e-5);
     if (t <= 0.0) { return far; }
     return ground_at((o + d * t).xy, t, 1.0, 1.0, detail);

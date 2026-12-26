@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Rânduri nearătate: {n}",
  "sheets.paper.warn_hidden": "„{title}”: rânduri nearătate: {n}",
  "sheets.paper.warn_clipped": "„{title}”: text tăiat în rânduri: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": chenarul planșei o taie la 1:{scale} pe {paper}. Încape în chenar la: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": chenarul planșei o taie la 1:{scale} pe {paper}. Nicio scară sau hârtie din listă nu îl cuprinde",
+ "sheets.paper.warn_off_stamp": "\"{title}\": cartușul îl acoperă la 1:{scale} pe {paper}. Încape în chenar la: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": cartușul îl acoperă la 1:{scale} pe {paper}. Nicio scară sau hârtie din listă nu îl cuprinde",
  "sheets.paper.warn_heavy": "„{title}”: model prea mare pentru o singură vedere; obiecte omise sau care nu ascund ce se află în spate: {n}",
  "sheets.paper.warn_revisions": "Revizii mai vechi nearătate: {n}",
  "sheets.print.hint": "Câmpuri: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · oprit",
  "sheets.print.failed": "Eșuat: {n}",
  "sheets.print.warnings": "Nu a încăput: {n}",
+ "sheets.print.unfilled": "Rămas necompletat: {n}",
  "sheets.print.overwrite": "Fișiere care vor fi înlocuite: {n}",
  "sheets.print.replace": "Înlocuiește",
  "sheets.print.saved_as": "Fișierul este în uz, salvat ca {path}",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Proiectant șef",
  "sheets.std.gost.doc_no": "Nr. doc.",
  "sheets.std.iso.document_type": "Tip document",
+ "sheets.std.iso.project": "Proiect",
+ "sheets.std.iso.checker": "Verificat de",
+ "sheets.std.iso.format": "Hârtie",
  "sheets.cloud.hint": "Nor de revizie: faceți clic pe puncte în jurul modificării peste o vedere, Enter îl plasează, Esc anulează",
  "sheets.cloud.few": "Un nor are nevoie de cel puțin 3 puncte",
- "sheets.cloud.no_view": "Începeți norul peste o vedere plasată pe planșă"
+ "sheets.cloud.no_view": "Începeți norul peste o vedere plasată pe planșă",
+ "sheets.redline.few": "Acest marcaj are nevoie de mai multe puncte",
+ "sheets.redline.hint": "Marcaj: faceți clic pe puncte pe planșă, Enter sau dublu clic îl plasează, Esc anulează",
+ "sheets.redline.need_text": "Scrieți mai întâi textul marcajului în fereastra de sesizări"
 }

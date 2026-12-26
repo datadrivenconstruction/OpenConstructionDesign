@@ -17,5 +17,6 @@
  "railing.select_host": "Pilih induk",
  "railing.edge_gone": "Pagar yang dibiarkan di tempat karena tepinya sudah tidak ada: {n}",
  "railing.length": "Panjang",
- "stair.deleted_with": "dengan {n} railing yang melekat"
+ "stair.deleted_with": "dengan {n} railing yang melekat",
+ "stair.plan_up": "NAIK"
 }

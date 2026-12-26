@@ -104,5 +104,13 @@
  "api.cmd.restore_version": "Demander la restauration d'une version conservée",
  "api.cmd.plan_rooms": "Plans d'étage à partir d'une liste de pièces, avec leurs chiffres",
  "api.cmd.layout_services": "Planifier les réseaux de tout le bâtiment",
- "api.cmd.place_underlay": "Placer une image jointe ou une page PDF numérisée sous le plan à une échelle connue"
+ "api.cmd.place_underlay": "Placer une image jointe ou une page PDF numérisée sous le plan à une échelle connue",
+ "api.cmd.list_loads": "Lister les charges des éléments",
+ "api.cmd.list_clashes": "Lister les tests et groupes de conflits",
+ "api.cmd.review_clashes": "Statut, responsable et commentaire des conflits",
+ "api.cmd.convert_coordinates": "Convertir une position entre systèmes de coordonnées, avec grilles nationales et altitudes",
+ "api.cmd.journal_read": "Journal des modifications : qui, quand, quoi",
+ "api.cmd.run_modal_analysis": "Lancer l'analyse modale",
+ "api.cmd.save_version": "Conserver une version nommée",
+ "api.cmd.site_context": "Contexte du site : voisins et données cartographiques, distances, heures de soleil et d'ombre"
 }

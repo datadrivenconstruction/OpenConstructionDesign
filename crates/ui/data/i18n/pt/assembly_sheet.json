@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "Folha de montagem da seleção",
+ "cmd.view.assembly_sheet.desc": "Cria uma folha para os elementos selecionados: planta, alçados, corte, cotas totais, lista de peças e carimbo, na maior escala que couber.",
+ "asm.col.part": "Peça",
+ "asm.done": "Folha de montagem {number} criada.",
+ "asm.iso": "Vista 3D",
+ "asm.mixed": "{n} elementos",
+ "asm.none": "Selecione primeiro os elementos.",
+ "asm.parts": "Lista de peças",
+ "asm.sheet": "Montagem: {what}"
+}

@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! One family type as a file: glTF 2.0 binary (PBR materials, family, type and every parameter
-//! in node extras) and STEP AP214/AP242 (each body a faceted B-rep, colours kept). The body is
-//! the fine level of detail in component coordinates, metres, z up.
+//! in node extras) and STEP AP214/AP242 (colours kept). A STEP body is analytic where its
+//! extrusion or revolution and its cuts have an exact form that passes the checks, else faceted
+//! with a note saying why. The body is the fine level of detail, voids cut, component
+//! coordinates, metres, z up.
 
-use ddc_geom::component::{Family, Lod};
+use ddc_geom::component::{Drilled, Family, Lod};
+use ddc_geom::math::V3;
 use ddc_geom::mesh::Mesh;
-use crate::exact::{build, Ax3, Doc, Node, Part};
+use crate::exact::{build, drill, Ax3, Doc, Face, Node, Part, Surface};
 use crate::gltf::Scene;
 use crate::meshx::Units;
 use crate::step::write::{Schema, WriteOptions};
@@ -14,6 +17,8 @@ use serde_json::{json, Value};
 
 /// A body of the family: name, material text and its own mesh.
 struct Body {
+    /// Index in `Built::parts`.
+    part: u32,
     name: String,
     material: String,
     mesh: Mesh,
@@ -60,7 +65,7 @@ fn bodies(f: &Family, values: &[(String, ddc_geom::component::Value)]) -> Result
             m.face_of.push(0);
         }
         if !m.triangles.is_empty() {
-            out.push(Body { name: p.name.clone(), material: p.material.clone(), mesh: m });
+            out.push(Body { part: k as u32, name: p.name.clone(), material: p.material.clone(), mesh: m });
         }
     }
     if out.is_empty() {
@@ -123,16 +128,181 @@ pub fn glb(f: &Family, ty: Option<&str>) -> Result<Vec<u8>, String> {
     crate::gltf::write_glb(&g)
 }
 
-/// STEP text of the type `ty`: one part per body, faceted B-rep, in `units`.
+/// Chord sag of the fine mesh on a round surface of radius `r`: never under 32 facets a turn.
+fn chord_sag(r: f64) -> f64 {
+    r * (1.0 - (std::f64::consts::PI / 32.0).cos())
+}
+
+/// Chord sag the fine mesh may have against the curved faces of `b`, m.
+fn sag(b: &crate::exact::Body) -> f64 {
+    let r = b.faces.iter().map(|f| match &f.surface {
+        Surface::Cylinder { r, .. } | Surface::Sphere { r, .. } | Surface::Cone { r, .. } => *r,
+        Surface::Torus { major, minor, .. } => major + minor,
+        _ => 0.0,
+    });
+    chord_sag(r.fold(0.0, f64::max))
+}
+
+/// The volume between the facets of `mesh` and the curved faces of `b` they stand for, m3:
+/// signed (what to add to the mesh volume) and unsigned (how much was approximated).
+fn facet_deficit(b: &crate::exact::Body, mesh: &Mesh) -> (f64, f64) {
+    // from `p` to the nearest point of a curved surface, and the radius of the surface there
+    let to = |p: V3, s: &Surface| -> Option<(V3, f64)> {
+        match s {
+            Surface::Cylinder { ax, r } | Surface::Cone { ax, r, .. } => {
+                let q = ax.local(p);
+                let grow = if let Surface::Cone { semi, .. } = s { q.z * semi.tan() } else { 0.0 };
+                let rho = q.x.hypot(q.y);
+                (rho > 1e-12).then(|| (ax.at(q.x / rho * (r + grow), q.y / rho * (r + grow), q.z) - p, r + grow))
+            }
+            Surface::Sphere { ax, r } => {
+                let d = p - ax.o;
+                (d.len() > 1e-12).then(|| (d * (r / d.len()) - d, *r))
+            }
+            Surface::Torus { ax, major, minor } => {
+                let q = ax.local(p);
+                let rho = q.x.hypot(q.y);
+                if rho <= 1e-12 {
+                    return None;
+                }
+                let core = ax.at(q.x / rho * major, q.y / rho * major, 0.0);
+                let d = p - core;
+                (d.len() > 1e-12).then(|| (d * (minor / d.len()) - d, major + minor))
+            }
+            _ => None,
+        }
+    };
+    let flat = |t: &[V3; 3]| {
+        b.faces.iter().any(|f| matches!(&f.surface, Surface::Plane(ax) if t.iter().all(|p| ax.local(*p).z.abs() < 1e-6)))
+    };
+    let (mut signed, mut all) = (0.0, 0.0);
+    for t in &mesh.triangles {
+        let t = t.map(|i| mesh.positions[i as usize]);
+        if flat(&t) {
+            continue;
+        }
+        let [a, b2, c] = t;
+        let n = (b2 - a).cross(c - a);
+        // a boolean splits facets, so a vertex may lie on a chord, up to the sag inside the surface
+        let off = |p: V3, s: &Surface| to(p, s).and_then(|(d, r)| (d.len() <= chord_sag(r.abs()) + 1e-6).then(|| d.len()));
+        // off the surface the facet must also lie along it: a lost cut's wall near a rim does not
+        let along = |s: &Surface| {
+            to((a + b2 + c) * (1.0 / 3.0), s).is_none_or(|(d, _)| {
+                let m = if let Surface::Cone { ax, .. } = s { n - ax.z * n.dot(ax.z) } else { n };
+                m.dot(d).abs() >= (std::f64::consts::PI / 16.0).cos() * m.len() * d.len()
+            })
+        };
+        let near = |f: &Face| {
+            let far = t.iter().try_fold(0.0, |m: f64, p| off(*p, &f.surface).map(|d| m.max(d)))?;
+            (far <= 1e-6 || along(&f.surface)).then_some(far)
+        };
+        let Some((_, f)) = b.faces.iter().filter_map(|f| near(f).map(|d| (d, f))).min_by(|x, y| x.0.total_cmp(&y.0)) else {
+            continue;
+        };
+        // the edge midpoints integrate the quadratic gap between chord and arc
+        let gap: f64 = [(a + b2) * 0.5, (b2 + c) * 0.5, (c + a) * 0.5]
+            .iter()
+            .filter_map(|m| to(*m, &f.surface).map(|(d, _)| d.dot(n)))
+            .sum::<f64>()
+            / 6.0;
+        signed += gap;
+        all += gap.abs();
+    }
+    (signed, all)
+}
+
+/// The exact body against the cuts asked for, the mesh it stands for, and itself written and
+/// read again.
+fn verified(body: &crate::exact::Body, mesh: &Mesh, d: &Drilled) -> Result<(), String> {
+    if let Some(name) = drill::unwitnessed(body, d) {
+        return Err(format!("void '{name}' left no face in it"));
+    }
+    let mut volume = 0.0;
+    let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
+    for t in &mesh.triangles {
+        let [a, b, c] = t.map(|i| mesh.positions[i as usize]);
+        volume += a.dot(b.cross(c)) / 6.0;
+        for p in [a, b, c] {
+            for (k, v) in [p.x, p.y, p.z].into_iter().enumerate() {
+                (lo[k], hi[k]) = (lo[k].min(v), hi[k].max(v));
+            }
+        }
+    }
+    let sag = sag(body);
+    let exact = crate::exact::volume(body).ok_or("its volume cannot be worked out")?;
+    let (deficit, approximated) = facet_deficit(body, mesh);
+    let tol = 0.05 * approximated + 1e-6 * volume.abs() + 1e-12;
+    if (exact - volume - deficit).abs() > tol {
+        return Err(format!("its volume {exact:.9} m3 differs from the mesh {volume:.9} m3"));
+    }
+    let doc = Doc {
+        name: "check".into(),
+        parts: vec![Part { name: "check".into(), body: body.clone(), rgb: None }],
+        roots: vec![Node::leaf("check", Ax3::WORLD, 0)],
+    };
+    let opt = WriteOptions { schema: Schema::Ap242, units: Units::Millimetre, stamp: String::new() };
+    let text = crate::step::write::write(&doc, &opt)?;
+    let (back, warns) = crate::step::read_exact(text.as_bytes())?;
+    let same = back.parts.first().is_some_and(|p| {
+        warns.is_empty()
+            && p.body.histogram() == body.histogram()
+            && crate::exact::volume(&p.body).is_some_and(|v| (v - exact).abs() <= 1e-6 * exact.abs() + 1e-12)
+    });
+    if !same {
+        return Err("it does not read back the same".into());
+    }
+    let (set, _) = crate::step::read_bytes(text.as_bytes(), "check.step", None)?;
+    let (mut a, mut b) = ([f64::MAX; 3], [f64::MIN; 3]);
+    for p in set.parts.iter().flat_map(|p| &p.positions) {
+        for k in 0..3 {
+            (a[k], b[k]) = (a[k].min(p[k]), b[k].max(p[k]));
+        }
+    }
+    if (0..3).any(|k| (a[k] - lo[k]).abs() > sag + 1e-5 || (b[k] - hi[k]).abs() > sag + 1e-5) {
+        return Err("its bounding box differs from the mesh".into());
+    }
+    Ok(())
+}
+
+/// The body to write for `b`: analytic when that is exact and passes the checks, else its
+/// facets and the reason.
+fn brep(b: &Body, form: Option<&Result<Drilled, &'static str>>) -> Result<(crate::exact::Body, Option<String>), String> {
+    let exact = match form {
+        Some(Ok(d)) => drill::drilled(d).and_then(|x| verified(&x, &b.mesh, d).map(|()| x)),
+        Some(Err(why)) => Err(why.to_string()),
+        None => Err("this kind of body has no exact form".into()),
+    };
+    match exact {
+        Ok(x) => Ok((x, None)),
+        Err(why) => {
+            let x = build::polyhedron(&b.mesh).map_err(|e| format!("{}: {e}", b.name))?;
+            let open = if x.closed { "" } else { "; the facets do not close into a solid" };
+            Ok((x, Some(format!("{}: faceted, {why}{open}", b.name))))
+        }
+    }
+}
+
+/// STEP text of the type `ty`: one part per body, in `units`.
 pub fn step(f: &Family, ty: Option<&str>, schema: Schema, units: Units) -> Result<String, String> {
+    step_with_notes(f, ty, schema, units).map(|s| s.0)
+}
+
+/// [`step`] with one note for every body written from facets instead of exact faces.
+pub fn step_with_notes(f: &Family, ty: Option<&str>, schema: Schema, units: Units) -> Result<(String, Vec<String>), String> {
     let (tname, values) = values_of(f, ty)?;
     let bodies = bodies(f, &values)?;
+    let r = f.resolve(&values, &[]).map_err(|e| format!("family {}: {e}", f.name))?;
+    let forms = f.brep_forms(&r, Lod::Fine).unwrap_or_default();
+    let mut notes = vec![];
     let mut doc = Doc { name: f.name.clone(), parts: vec![], roots: vec![] };
     for (i, b) in bodies.iter().enumerate() {
         let (rgb, _, _) = look(&b.material);
+        let form = forms.iter().find(|x| x.part == b.part).map(|x| &x.form);
+        let (body, note) = brep(b, form)?;
+        notes.extend(note);
         doc.parts.push(Part {
             name: b.name.clone(),
-            body: build::polyhedron(&b.mesh).map_err(|e| format!("{}: {e}", b.name))?,
+            body,
             rgb: Some([(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8]),
         });
         doc.roots.push(Node::leaf(&b.name, Ax3::WORLD, i));
@@ -140,7 +310,8 @@ pub fn step(f: &Family, ty: Option<&str>, schema: Schema, units: Units) -> Resul
     if !tname.is_empty() {
         doc.name = format!("{} : {tname}", f.name);
     }
-    crate::step::write::write(&doc, &WriteOptions { schema, units, stamp: String::new() })
+    let text = crate::step::write::write(&doc, &WriteOptions { schema, units, stamp: String::new() })?;
+    Ok((text, notes))
 }
 
 /// Bytes of the file for a definition text and an extension (`glb`, `step`, `stp`): the first
@@ -153,6 +324,10 @@ pub fn file_bytes(def: &str, ext: &str, ty: Option<&str>) -> Result<Vec<u8>, Str
         e => Err(format!("not a 3D file: .{e}")),
     }
 }
+
+#[cfg(test)]
+#[path = "family_export_tests.rs"]
+mod exact_tests;
 
 #[cfg(test)]
 mod tests {

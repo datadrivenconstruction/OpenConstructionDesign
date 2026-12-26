@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "ล็อกระยะระดับ",
  "modify_ops.con.top_to_level": "ด้านบนถึงระดับ",
  "modify_ops.op.pick_offset": "เลือกผนัง องค์ประกอบเส้น หรือพื้น",
+ "modify_ops.line.follow": "ย้ายเส้นกริดไปตรงนั้นไม่ได้: {what} จะเสียหาย ไม่มีอะไรถูกเปลี่ยน",
  "modify_ops.line.not_line": "องค์ประกอบนี้ไม่มีเส้นที่ตัดได้",
  "modify_ops.line.hosted": "องค์ประกอบนี้ตามโฮสต์ ({what}): เปลี่ยนโฮสต์หรือแยกออกก่อน",
  "modify_ops.line.steel": "การเชื่อมต่อเหล็กโครงสร้าง {what} เชื่อมอยู่: ลบการเชื่อมต่อก่อน",

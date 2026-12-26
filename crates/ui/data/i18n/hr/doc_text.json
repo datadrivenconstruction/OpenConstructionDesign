@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Uređivanje listova",
  "api.cmd.write_documents": "Tekstovi projektnih dokumenata",
  "ai.tool.edit_sheets": "Uređivanje listova",
- "ai.tool.write_documents": "Tekstovi projektnih dokumenata"
+ "ai.tool.write_documents": "Tekstovi projektnih dokumenata",
+ "doctext.col.paper": "Format",
+ "doctext.pack": "Paket predložaka",
+ "doctext.pack.apply": "Primijeni",
+ "doctext.pack.done": "Paket predložaka primijenjen: {name}",
+ "doctext.pack.failed": "Paket predložaka nije primijenjen: {error}",
+ "doctext.pack.hint": "Postavlja naslove dokumenata i tekstove poglavlja za državu; vaši vlastiti tekstovi ostaju",
+ "doctext.pack.none": "Odaberite paket predložaka",
+ "doctext.sec.register": "Nacrti"
 }

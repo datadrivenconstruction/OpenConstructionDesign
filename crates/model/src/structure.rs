@@ -1232,6 +1232,7 @@ impl Model {
             if db.execute("DELETE FROM beam WHERE id=?1", [id])? == 0 {
                 return invalid(format!("no such beam {id}"));
             }
+            let inv = crate::recipe::unlink(db, "beam", id, inv)?;
             Ok(((), id, inv))
         })
     }

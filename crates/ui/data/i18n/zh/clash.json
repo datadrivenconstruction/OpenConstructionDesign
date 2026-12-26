@@ -74,5 +74,11 @@
  "clash.gone": "上次运行中未找到",
  "clash.err.tolerance": "公差：请输入毫米数值，0 或更大",
  "clash.err.gap": "间隙：请输入毫米数值，0 或更大",
- "clash.stale": "检查期间模型已更改：结果已丢弃，请重新检查。"
+ "clash.stale": "检查期间模型已更改：结果已丢弃，请重新检查。",
+ "clash.motion.label": "运动未检查",
+ "clash.motion.not_run": "碰撞检查仅涵盖绘制位置",
+ "clash.motion.unbounded": "其公式无法界定运动行程",
+ "clash.motion.run": "检查运动",
+ "clash.motion.blocked": "运动受阻",
+ "clash.motion.busy": "正在检查运动"
 }

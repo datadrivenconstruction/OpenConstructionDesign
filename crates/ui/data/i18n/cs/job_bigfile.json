@@ -14,6 +14,8 @@
  "job.redo_reimport": "velký import se nepodrží pro zpětné vrácení: importujte soubor znovu",
  "job.cancel": "Zrušit",
  "job.cancelled": "Zrušeno, model beze změny",
+ "job.memory.stopped": "Import zastaven: docházela volná paměť. Projekt se nezměnil. Zavřete ostatní programy a zkuste to znovu.",
+ "job.memory.need": "Import nebyl spuštěn: potřebuje asi {need} MB volné paměti, volných je {free} MB. Projekt se nezměnil. Zavřete ostatní programy a zkuste to znovu.",
  "job.failed": "Selhalo",
  "job.retry": "Opakovat",
  "job.state.failed": "Selhalo",
@@ -50,5 +52,6 @@
  "ai.stage.family_types": "kontrola typů",
  "ai.stage.family_connectors": "kontrola připojení",
  "ai.stage.family_tests": "běží testy",
- "ai.stage.family_limits": "zkouška mezních hodnot"
+ "ai.stage.family_limits": "zkouška mezních hodnot",
+ "job.title.repair": "Ukládání opravené kopie"
 }

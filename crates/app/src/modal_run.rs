@@ -78,10 +78,11 @@ fn options(m: &ddc_model::Model) -> RunOptions<'static> {
     RunOptions { modal: Some(spec(m)), ..RunOptions::default() }
 }
 
-/// Newest stored run with mode shapes for this exact solver input.
+/// The newest stored run when it has mode shapes for this exact solver input: windows and
+/// reports show the newest run only, so an older match would leave them on other values.
 fn usable(m: &ddc_model::Model, hash: &str) -> Option<Got> {
-    let id = m.calc_run_for(hash).ok()??;
-    let r = m.calc_run(id).ok()??;
+    let r = m.calc_runs().ok()?.into_iter().next().filter(|r| r.input_hash == hash)?;
+    let id = r.id;
     // a run without its mass parts comes from a version that left out the slabs
     if !r.stats["modal"]["mass"].is_object() || m.calc_blob(id, "modes").ok()?.is_none() {
         return None;
@@ -89,10 +90,16 @@ fn usable(m: &ddc_model::Model, hash: &str) -> Option<Got> {
     Some(Got { id, hash: hash.to_string(), stats: r.stats, fresh: false })
 }
 
+fn filter_keys(filters: &ddc_model::LoadFilters, q: &str) -> Result<Vec<String>, String> {
+    filters.iter().find(|f| f.0 == q).map_or_else(|| Err("the query was not run".to_string()), |f| f.1.clone())
+}
+
 /// Hash of the input a modal run of `m` solves; none when the input is refused before solving.
 pub fn input_hash(m: &ddc_model::Model) -> Option<String> {
+    let filters = m.load_filters();
+    let resolve = |q: &str| filter_keys(&filters, q);
     let o = options(m);
-    let inp = ddc_calc::build_input(m, None).ok()?;
+    let inp = ddc_calc::build_input(m, Some(&resolve)).ok()?;
     if inp.blocking() {
         return None;
     }
@@ -103,10 +110,15 @@ pub fn input_hash(m: &ddc_model::Model) -> Option<String> {
 /// The run behind the command and the `run_modal_analysis` tool: the stored run for the current
 /// input when there is one, else a new run stored now; or the text key of the refusal with why.
 pub fn ensure(m: &ddc_model::Model) -> Result<Got, (&'static str, String)> {
+    if let Some(why) = m.filter_load_failure() {
+        return Err(("modal.err.other", why));
+    }
     if let Some(g) = input_hash(m).and_then(|h| usable(m, &h)) {
         return Ok(g);
     }
-    match ddc_calc::run(m, &options(m)) {
+    let filters = m.load_filters();
+    let resolve = |q: &str| filter_keys(&filters, q);
+    match ddc_calc::run(m, &RunOptions { resolver: Some(&resolve), ..options(m) }) {
         Ok(out) => {
             if out.modal.is_none() {
                 let note = out.issues.iter().find(|i| i.code == "modal_failed").map_or("", |i| i.note.as_str());
@@ -182,11 +194,12 @@ pub fn count_and_period(stats: &serde_json::Value) -> (usize, f64) {
 }
 
 /// The status line after a run: its first period, and why the run is suspect.
-pub fn done_text(r: &ddc_model::CalcRun) -> String {
+pub fn done_text(cat: &ddc_ui::i18n::Catalog, r: &ddc_model::CalcRun) -> String {
+    let num = |v, places| crate::units::fmt_num_lang(v, places, cat.lang);
     let (n, t) = count_and_period(&r.stats);
-    let mut out = crate::tr("modal.done", &[("n", &n.to_string()), ("t", &format!("{t:.3}"))]);
+    let mut out = cat.tf("modal.done", &[("n", &n.to_string()), ("t", &num(t, 3))]);
     for x in r.notes().iter().filter(|x| x.key.starts_with("calc.suspect")) {
-        out = format!("{out} {}", x.fill(&crate::tr(x.key, &[]), &x.names, |t| format!("{t:.1}")));
+        out = format!("{out} {}", x.fill(&cat.t(x.key), &x.names, |t| num(t, 1)));
     }
     out
 }
@@ -200,13 +213,15 @@ fn show(a: &mut EditorApp, mode: Option<usize>, id: i64) {
         v.want = mode;
     });
     if let Ok(Some(r)) = a.ed.model.calc_run(id) {
-        a.ed.say(Severity::Warning, done_text(&r));
+        let text = done_text(&a.sh.cat, &r);
+        a.ed.say(Severity::Warning, text);
     }
 }
 
 /// Runs on the open project (or reuses its stored run for the same input) and shows the shapes;
 /// `mode` (from 0) is the one to show.
 pub fn run_and_show(a: &mut EditorApp, mode: Option<usize>) {
+    a.ed.model.set_load_filters(crate::ai::modify_plan::load_filters(&a.ed));
     match ensure(&a.ed.model) {
         Ok(g) => show(a, mode, g.id),
         Err((key, why)) => a.ed.say(Severity::Refusal, crate::tr(key, &[("why", &why)])),

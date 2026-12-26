@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "{0} kõrgusel {1} m on korruse {2} ({3} m) ülemisest servast kõrgemal või samal tasemel",
  "ai.check.off_level_below": "{0} asub {1} m korruse {2} allpool",
  "ai.check.shaft_cuts_nothing": "Šahti alates {0} ei lõika ükski põrand, lagi ega katus",
- "ai.check.stair_outside_shaft": "Trepp ulatub {0} m kaugusele väljaspool {1}"
+ "ai.check.stair_outside_shaft": "Trepp ulatub {0} m kaugusele väljaspool {1}",
+ "ai.check.motion_skipped": "Liikumist pole kontrollitud: {a}; põrkekontroll hõlmab ainult joonistatud asendit",
+ "ai.check.motion_unbounded": "Liikumist pole kontrollitud: {a}; valem ei piira liikumisteed",
+ "ai.check.motion_blocked": "Liikumine takistatud: {a} × {b}",
+ "ai.check.room_above_storey": "Ruum on {0} m kõrge {1} m kõrgusel korrusel",
+ "ai.check.stair_no_arrival": "Trepp jõuab kohta, kus põrandat pole: lähim põrand on {0} m kaugusel",
+ "ai.check.wall_in_opening": "Sein lõpeb {0} sees",
+ "ai.check.grid_clear": "Telg {0} ei läbi ühtegi seina ega posti",
+ "ai.check.grid_not_checked": "Telgi ei kontrollitud: projektis on imporditud võrgud",
+ "ai.check.clash_touch": "Kokkupuude: {a} ja {b} (kokkupuute pikkus, kattumist pole)"
 }

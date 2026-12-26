@@ -170,5 +170,6 @@
  "fam.type.span": "spændvidde",
  "fam.name.heat_generator": "Varmeproducent",
  "fam.name.cooling_cassette": "Kølekassette",
- "fam.name.water_entry": "Vandindføring"
+ "fam.name.water_entry": "Vandindføring",
+ "fam.name.fire_water_entry": "Brandvandsindføring"
 }

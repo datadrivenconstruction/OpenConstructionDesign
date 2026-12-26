@@ -14,6 +14,8 @@
  "job.redo_reimport": "un'importazione grande non è conservata per ripeti: importa di nuovo il file",
  "job.cancel": "Annulla",
  "job.cancelled": "Annullato, modello invariato",
+ "job.memory.stopped": "Importazione interrotta: la memoria libera stava per esaurirsi. Il progetto è invariato. Chiudi altri programmi e riprova.",
+ "job.memory.need": "Importazione non avviata: servono circa {need} MB di memoria libera, ne sono liberi {free} MB. Il progetto non è cambiato. Chiudi altri programmi e riprova.",
  "job.failed": "Non riuscito",
  "job.retry": "Riprova",
  "job.state.failed": "Non riuscito",
@@ -50,5 +52,6 @@
  "ai.stage.family_types": "controllo dei tipi",
  "ai.stage.family_connectors": "controllo dei connettori",
  "ai.stage.family_tests": "esecuzione delle prove",
- "ai.stage.family_limits": "prova dei limiti"
+ "ai.stage.family_limits": "prova dei limiti",
+ "job.title.repair": "Salvataggio di una copia riparata"
 }

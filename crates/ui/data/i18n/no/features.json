@@ -79,5 +79,9 @@
  "features.joint.revolute": "Dreieledd",
  "features.joint.slider": "Glideledd",
  "features.joint.cylindrical": "Sylindrisk",
- "features.joint.ball": "Kule"
+ "features.joint.ball": "Kule",
+ "features.arg.n": "Kantnummer (0 = lengste)",
+ "features.arg.r0": "Radius ved start",
+ "features.arg.r1": "Radius ved slutt",
+ "features.kind.fillet_var": "Variabel avrunding"
 }

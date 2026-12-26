@@ -4,6 +4,7 @@
 //! DXF export of the edited drawing.
 //! Model edits go through `Editor::run_op`: one window action = one undo step.
 
+use crate::off_why::Why as _;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -844,7 +845,7 @@ fn purge_window(a: &mut EditorApp, ctx: &egui::Context) {
             // destructive: distinct danger button, never on Enter
             ui_kit::dialog_footer(ui, |ui| {
                 let label = cat.tf("data_export.purge.run", &[("n", &n.to_string())]);
-                run = ui_kit::confirm_danger_button(ui, label, n > 0).clicked();
+                run = ui_kit::confirm_danger_button(ui, label, n > 0).why_off("pick").clicked();
                 cancel = ui_kit::cancel_button(ui, cat.t("dlg.cancel")).clicked();
             });
         });

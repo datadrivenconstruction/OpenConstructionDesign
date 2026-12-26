@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! "Level" window: create and edit (name, elevation and storey height in project units).
+use crate::off_why::Why as _;
 use super::EditorApp;
 use crate::editor::Editor;
 use crate::ui_kit as kit;
@@ -305,7 +306,7 @@ pub fn level_form(
                 .error(h_wrong)
                 .error_text(&h_bad)
                 .show(ui, &th);
-            r.response.on_hover_text(&h_tip).on_disabled_hover_text(&h_tip);
+            r.response.on_hover_text(&h_tip).why_hover(&h_tip);
         });
     });
     // other levels will move: said beside the field, not only on hover

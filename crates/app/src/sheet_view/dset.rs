@@ -4,6 +4,7 @@
 //! step that tags rooms, doors and windows, lays the sheets out and fills the title blocks.
 //! A second run updates the same sheets.
 
+use crate::off_why::Why as _;
 use super::props::pick_row;
 use super::*;
 use crate::doc_lang::AsLang;
@@ -307,6 +308,24 @@ pub fn audit_tables(ed: &Editor, ids: &[i64]) -> Result<Vec<io::Finding>, String
     with_ctx_in(ed, doc_lang(&ed.model), None, None, None, |ctx| io::audit_tables(&ed.model, ids, ctx)).map_err(|e| e.0)
 }
 
+/// What is wrong on the sheets just made: the tables, and where the paper or the scale was
+/// asked for (`forced`) whether every view lies inside its frame.
+pub fn audit_made(ed: &Editor, ids: &[i64], forced: bool, lang: Lang) -> Result<Vec<String>, String> {
+    let mut out: Vec<String> = audit_tables(ed, ids)?.iter().map(|f| finding_words(f, lang)).collect();
+    // a set made again keeps the axes it finds: say those the building has left
+    let names = io::loose_axes(&ed.model).map_err(|e| e.0)?;
+    if !names.is_empty() {
+        let f = io::Finding { code: "axis_loose", sheet: String::new(), at: String::new(), count: names.len(), names };
+        out.push(finding_words(&f, lang));
+    }
+    if forced {
+        let views: Vec<i64> = ids.iter().copied().filter(|&id| ed.model.viewports(id).is_ok_and(|v| !v.is_empty())).collect();
+        let r = with_ctx_in(ed, lang, None, None, None, |ctx| io::check_set(&ed.model, &views, ctx)).map_err(|e| e.0)?;
+        out.extend(r.warnings);
+    }
+    Ok(out)
+}
+
 /// A finding of the self-check in words.
 pub fn finding_words(f: &io::Finding, lang: Lang) -> String {
     f.words(&|k: &str| msg_in(lang, k, &[]))
@@ -318,7 +337,7 @@ pub fn mark_prefix(lang: Lang) -> ddc_model::MarkPrefix {
 }
 
 /// Tags the levels the set draws and plans it on `m`; words in the document language `lang`.
-fn tag_and_plan(
+async fn tag_and_plan(
     m: &mut ddc_model::Model,
     o: &DsetOptions,
     lang: Lang,
@@ -337,7 +356,7 @@ fn tag_and_plan(
         text: &text,
         refs: None,
     };
-    Ok(io::plan_drawing_set(m, o, &ctx).map_err(sheet_error)?.plan)
+    Ok(io::plan_drawing_set_stepped(m, o, &ctx).await.map_err(sheet_error)?.plan)
 }
 
 fn tag(m: &mut ddc_model::Model, lang: Lang, axes: bool) -> Result<(), ddc_model::Error> {
@@ -364,7 +383,7 @@ pub fn build_drawing_set(ed: &mut Editor, o: DsetOptions, ui: impl AsLang) -> Re
     let lang = crate::doc_lang::doc_lang_in(&ed.model, ui);
     op_in(ed, ru, move |m| {
         m.atomic("drawing_set", |m| {
-            let p = tag_and_plan(m, &o, lang, &tables, units)?;
+            let p = io::finish(tag_and_plan(m, &o, lang, &tables, units))?;
             m.apply_drawing_set(&p)?;
             Ok(())
         })
@@ -382,15 +401,16 @@ pub(crate) fn start_drawing_set(app: &mut EditorApp, o: DsetOptions, marks: usiz
     let ui = app.sh.cat.lang;
     let ru = ui == Lang::Ru;
     let base = app.ed.model.change_head();
-    let added = Added { marks, rooms: rooms_to_number(&app.ed).unwrap_or(0), axes: app.ed.model.grids().map_or(0, |g| g.len()) };
+    let added = Added { marks, rooms: rooms_to_number(&app.ed).unwrap_or(0), axes: app.ed.model.grids().map_or(0, |g| g.len()), forced: o.scale.is_some() || o.paper.is_some() };
     let axes = o.axes;
-    crate::export_job::start_copy(
+    crate::export_job::start_copy_steps(
         app,
         "dset.dlg.title",
         DSET_STAGES,
         None,
-        move |ed, c| {
-            let tables = set_tables(ed);
+        move |mut ed, c| {
+            let work = async move {
+            let tables = set_tables(&ed);
             let units = lu(ed.tool.units);
             let lang = crate::doc_lang::doc_lang_in(&ed.model, ui);
             // the card shows how many views are done of how many
@@ -399,8 +419,11 @@ pub(crate) fn start_drawing_set(app: &mut EditorApp, o: DsetOptions, marks: usiz
                 card.set_total(total as u64);
                 card.set(done as u64);
             });
-            io::counting(tell, || ed.model.atomic("drawing_set", |m| tag_and_plan(m, &o, lang, &tables, units)))
-                .map_err(|e| err_text(ru, &e))
+            // the copy is thrown away: no transaction around the tags
+            let planned = Counted(io::Counter::new(tell), Box::pin(tag_and_plan(&mut ed.model, &o, lang, &tables, units)));
+            planned.await.map_err(|e| err_text(ru, &e))
+            };
+            Box::pin(Paced(Box::pin(work)))
         },
         move |app, r| write_planned(app, r, base, added, axes, ui),
     )
@@ -413,6 +436,8 @@ struct Added {
     marks: usize,
     rooms: usize,
     axes: usize,
+    /// The paper or the scale was asked for, so it may not hold the views.
+    forced: bool,
 }
 
 fn write_planned(
@@ -465,8 +490,8 @@ fn set_done(app: &mut EditorApp, ru: bool, added: Added, ids: &[i64]) {
     }
     app.sh.toasts.push(Level::Info, m, None);
     let lang = app.sh.cat.lang;
-    let wrong = match audit_tables(&app.ed, ids) {
-        Ok(v) => v.iter().map(|f| finding_words(f, lang)).collect::<Vec<_>>().join("\n"),
+    let wrong = match audit_made(&app.ed, ids, added.forced, lang) {
+        Ok(v) => v.join("\n"),
         Err(e) => e,
     };
     if !wrong.is_empty() {
@@ -659,7 +684,7 @@ fn pens_actions(ui: &mut egui::Ui, app: &mut EditorApp, ru: bool, d: &mut DsetDi
         let r = ui
             .add_enabled_ui(saved, |ui| widgets::Button::secondary(&msg(ru, "pens.edit", &[])).small().show(ui, &th))
             .inner
-            .on_disabled_hover_text(msg(ru, "pens.edit.none", &[]));
+            .why_hover(msg(ru, "pens.edit.none", &[]));
         if r.on_hover_text(msg(ru, "pens.edit.tip", &[])).clicked() {
             if let Ok(Some(p)) = io::pen_set(&app.ed.model, &d.pens) {
                 d.editor = Some(super::pens_ui::PenEditor::of(p));
@@ -914,4 +939,31 @@ pub(super) fn dset_window(
         }
     }
     keep && open
+}
+
+/// The planner's count of views, heard on each poll.
+struct Counted<F>(io::Counter, std::pin::Pin<Box<F>>);
+
+impl<F: std::future::Future> std::future::Future for Counted<F> {
+    type Output = F::Output;
+    fn poll(mut self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<F::Output> {
+        let Counted(count, work) = &mut *self;
+        count.within(|| work.as_mut().poll(cx))
+    }
+}
+
+/// In the browser, gives the frame back once a poll has run [`crate::web_files::FRAME_BUDGET`].
+struct Paced<F>(std::pin::Pin<Box<F>>);
+
+impl<F: std::future::Future> std::future::Future for Paced<F> {
+    type Output = F::Output;
+    fn poll(mut self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<F::Output> {
+        // a desktop job has a thread of its own: no stage is cut and run again there
+        if cfg!(not(target_arch = "wasm32")) {
+            return self.0.as_mut().poll(cx);
+        }
+        let t0 = web_time::Instant::now();
+        let over: io::Over = std::rc::Rc::new(move |attempt: u32| t0.elapsed() >= crate::web_files::FRAME_BUDGET * (1 << attempt.min(16)));
+        io::paced(over, || self.0.as_mut().poll(cx))
+    }
 }

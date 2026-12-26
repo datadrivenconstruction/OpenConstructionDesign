@@ -29,5 +29,13 @@
  "versions.why.no_file": "هنوز فایل ذخیره‌شده‌ای نیست: نسخه‌ها از اولین ذخیره نگه داشته می‌شوند",
  "versions.why.opened_read_only": "پروژه فقط‌خواندنی باز است",
  "versions.why.read_only": "پوشه‌ی {folder} فقط‌خواندنی است: نسخه‌ای نمی‌توان آنجا نگه داشت. پروژه را در پوشه‌ای ذخیره کنید که در آن می‌توانید بنویسید",
- "versions.why.unsaved": "ابتدا تغییرات را ذخیره یا کنار بگذارید"
+ "versions.why.unsaved": "ابتدا تغییرات را ذخیره یا کنار بگذارید",
+ "versions.hint.keep_named": "پروژه ذخیره‌شده را به صورت نسخه نام‌دار نگه دارید؛ کم‌سازی هرگز آن را حذف نمی‌کند",
+ "versions.hint.named": "{name} از {author}: {message}. برای مقایسه علامت بزنید",
+ "versions.keep_named": "نگه‌داشتن نسخه نام‌دار",
+ "versions.message_hint": "چه چیزی تغییر کرد (اختیاری)",
+ "versions.name_failed": "نسخه نام‌دار نگه داشته نشد: {e}",
+ "versions.name_hint": "نام نسخه",
+ "versions.named": "نسخه «{name}» نگه داشته شد",
+ "versions.why.no_name": "ابتدا نامی بنویسید"
 }

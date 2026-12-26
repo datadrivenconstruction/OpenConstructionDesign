@@ -193,5 +193,6 @@
   "one": "# avviso",
   "other": "# avvisi"
  },
- "hint.section.next": "Sezione: scegli la fine della linea, la vista guarda alla sua sinistra · Spazio ribalta vista · Esc scarta il punto"
+ "hint.section.next": "Sezione: scegli la fine della linea, la vista guarda alla sua sinistra · Spazio ribalta vista · Esc scarta il punto",
+ "palette.did_you_mean": "Forse cercavi…"
 }

@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "Cobertura 3D",
  "e3d.grip.mep_stretch": "Arraste para alongar ou encurtar o troço ao longo do último segmento. Escreva um número para o comprimento do segmento.",
  "e3d.grip.mep_vertex": "Arraste para mover este ponto. Ctrl eleva-o; um número define a distância.",
- "e3d.grip.mep_move": "Arraste para mover o troço inteiro."
+ "e3d.grip.mep_move": "Arraste para mover o troço inteiro.",
+ "e3d.snap.cloud": "Ponto do varrimento",
+ "e3d.snap.cloudface": "Face do varrimento"
 }

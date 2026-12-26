@@ -157,5 +157,9 @@
  "ai.tool.edit_phases": "フェーズを編集中",
  "ai.tool.self_check": "結果の画像を確認中",
  "ai.tool.layout_services": "建物設備を配置中",
- "ai.tool.convert_coordinates": "座標を変換"
+ "ai.tool.convert_coordinates": "座標を変換",
+ "ai.tool.set_loads": "荷重を設定中",
+ "ai.tool.list_loads": "荷重を読み取り中",
+  "ai.tool.list_clashes": "干渉グループを読み込み中",
+  "ai.tool.review_clashes": "干渉レビューを準備中"
 }

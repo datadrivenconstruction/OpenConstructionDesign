@@ -506,8 +506,45 @@ pub fn underlay_trace(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
 /// Draft items one detail conversion may make.
 const DETAIL_ITEMS: usize = 25;
 
-/// The drawing's lines, polylines and arcs as detail lines in a level's plan, as Convert to
-/// detail does with an underlay: one draft item per 200 lines, one undo step on Apply.
+/// Names listed per kind of thing a conversion leaves behind.
+const LOST_SHOWN: usize = 20;
+
+/// What of the drawing does not reach the detail items, counted and named; empty when nothing.
+fn not_kept(u: &ddc_io::drawing_model::Underlay, unusable: usize) -> String {
+    let mut layers = std::collections::BTreeMap::<&str, usize>::new();
+    let used = u.lines.iter().map(|l| &l.layer).chain(u.closed.iter().map(|p| &p.layer));
+    for l in used.chain(u.arcs.iter().map(|a| &a.layer)).chain(u.texts.iter().map(|t| &t.layer)) {
+        *layers.entry(l.as_str()).or_default() += 1;
+    }
+    let mut out = vec![];
+    if !layers.is_empty() {
+        let mut names: Vec<String> = layers.iter().take(LOST_SHOWN).map(|(l, n)| format!("{} ({n})", fmt::visible(l))).collect();
+        if layers.len() > LOST_SHOWN {
+            names.push(format!("{} more", layers.len() - LOST_SHOWN));
+        }
+        out.push(format!("detail items have no drawing layer, taken off: {}", names.join(", ")));
+    }
+    if !u.texts.is_empty() {
+        out.push("text fonts, width factors and wrapping widths are not carried".to_string());
+    }
+    if unusable > 0 {
+        out.push(format!("{unusable} text(s) without a usable height or rotation"));
+    }
+    if !u.fills.is_empty() {
+        out.push(format!("{} hatch(es) or solid fill(s)", u.fills.len()));
+    }
+    out.extend(u.unknown.iter().take(LOST_SHOWN).map(|(k, n)| format!("{}: {n}", fmt::visible(k))));
+    if u.unknown.len() > LOST_SHOWN {
+        out.push(format!("{} more kinds of objects", u.unknown.len() - LOST_SHOWN));
+    }
+    if u.paper_skipped > 0 {
+        out.push(format!("{} sheet (paper space) object(s)", u.paper_skipped));
+    }
+    out.join("; ")
+}
+
+/// The drawing's lines, polylines, arcs and texts as detail items in a level's plan, as Convert
+/// to detail does with an underlay: one draft item per 200, one undo step on Apply.
 pub fn underlay_detail(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let (u, name) = underlay_of(c, a)?;
     let off = a["offset"].as_array().map_or([0.0, 0.0], |v| {
@@ -530,14 +567,33 @@ pub fn underlay_detail(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
             .collect();
         items.push(json!({"kind": "line", "points": pts}));
     }
+    let lines = items.len();
+    let level = super::tools_write::level_of(c, a, "level", c.view.level)?;
+    let scale = c.ed.model.anno_scale(ddc_model::AnnoView::Plan(level)).ok().filter(|s| s.is_finite() && *s > 0.0).unwrap_or(100.0);
+    let mut unusable = 0;
+    for t in &u.texts {
+        match crate::drawing::detail::text_note(t) {
+            Some((n, h)) => {
+                let align = match n.align {
+                    ddc_model::TextAlign::Left => "left",
+                    ddc_model::TextAlign::Center => "center",
+                    ddc_model::TextAlign::Right => "right",
+                };
+                items.push(json!({"kind": "text", "at": pt(n.pos), "text": n.text, "rotation": n.rot_deg, "align": align, "height_mm": h * 1000.0 / scale}));
+            }
+            None => unusable += usize::from(!t.text.trim().is_empty()),
+        }
+    }
+    let texts = items.len() - lines;
+    let lost = not_kept(&u, unusable);
     if items.is_empty() {
-        return Err(format!("{name} has no lines to convert"));
+        return Err(format!("{name} has nothing to convert. Not converted: {lost}"));
     }
     // a big drawing goes in as several draft items of at most the per-item count; Apply takes
     // them as one undo step
     let per = ddc_ai::catalog::MAX_CREATE_ITEMS;
     if items.len() > per * DETAIL_ITEMS {
-        return Err(format!("{} lines in {name}, at most {}: convert one PDF page or a smaller drawing", items.len(), per * DETAIL_ITEMS));
+        return Err(format!("{} lines and texts in {name}, at most {}: convert one PDF page or a smaller drawing", items.len(), per * DETAIL_ITEMS));
     }
     let title = a["title"].as_str().filter(|t| !t.trim().is_empty()).map_or_else(|| format!("Detail lines from {name}"), str::to_string);
     let parts = items.len().div_ceil(per);
@@ -553,12 +609,20 @@ pub fn underlay_detail(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         last = Some(super::elem_create::create(c, &args, "anno", cx)?);
     }
     if parts == 1 {
-        return last.ok_or_else(|| "nothing converted".to_string());
+        let mut done = last.ok_or_else(|| "nothing converted".to_string())?;
+        if !lost.is_empty() {
+            done.reply.text = super::modify_cmds::with_field(&done.reply.text, "not_kept", &lost);
+        }
+        return Ok(done);
     }
     let mut o = Out::new(c.max_chars);
-    o.put("lines", &json!(items.len()));
+    o.put("lines", &json!(lines));
+    o.put("texts", &json!(texts));
     o.put("items", &json!(parts));
     o.put("note", &json!(format!("{parts} draft items of at most {per} lines; Apply takes them as one undo step")));
+    if !lost.is_empty() {
+        o.put("not_kept", &json!(lost));
+    }
     Ok(o.finish().into())
 }
 

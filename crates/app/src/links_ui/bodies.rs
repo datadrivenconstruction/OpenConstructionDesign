@@ -201,7 +201,7 @@ fn model_wide(m: &Model, home: i64, out: &mut Out, go: &mut dyn FnMut(usize) -> 
     let level = |of: &HashMap<i64, i64>, id: i64| of.get(&id).copied().unwrap_or(home);
     go(0)?;
     let mut masses = vec![];
-    crate::mass_tools::scene_meshes(m, 0.0, &mut masses);
+    crate::mass_tools::scene_meshes(m, Default::default(), &mut masses);
     let of = levels_of(m, "mass")?;
     for x in &masses {
         if let Some(id) = crate::mass_tools::mass_of_element(m, x.element) {

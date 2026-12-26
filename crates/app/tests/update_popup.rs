@@ -590,6 +590,101 @@ fn update_popup_leaves_the_sample_button_in_sight_in_every_language() {
     }
 }
 
+/// Everything a click can reach that lies under the popup.
+fn under_popup(w: &Win) -> Vec<Rect> {
+    let id = Id::new("ddc.toasts");
+    let popup = w.ctx.memory(|m| m.area_rect(id)).expect("messages");
+    w.ctx.viewport(|v| {
+        let below = v.prev_pass.widgets.layers().filter(|(l, _)| l.id != id).flat_map(|(_, r)| r);
+        let live = below.filter(|r| r.enabled && r.sense.senses_click());
+        live.map(|r| r.interact_rect).filter(|r| r.is_positive() && r.intersects(popup.shrink(0.5))).collect()
+    })
+}
+
+/// The column beside the popup is drawn, and can be clicked, below the popup's top edge.
+fn beside_popup(w: &Win) -> bool {
+    let id = Id::new("ddc.toasts");
+    let popup = w.ctx.memory(|m| m.area_rect(id)).expect("messages");
+    let beside = |r: &Rect| r.is_positive() && r.right() < popup.left() && r.bottom() > popup.top() + space::SM;
+    let click = w.ctx.viewport(|v| {
+        let page = v.prev_pass.widgets.layers().filter(|(l, _)| l.id != id).flat_map(|(_, r)| r);
+        page.filter(|r| r.enabled && r.sense.senses_click()).any(|r| beside(&r.interact_rect))
+    });
+    click && w.seen.iter().any(|(_, r, whole)| *whole && beside(r))
+}
+
+/// Labels of the start page that are whole in the window now.
+fn whole_labels(w: &Win, keys: &[&'static str]) -> Vec<&'static str> {
+    let found = |key: &&str| {
+        let label = w.a.sh.cat.t(key);
+        let shown = ddc_ui::rtl::display(&label).into_owned();
+        w.seen.iter().any(|(t, _, whole)| *whole && (*t == label || *t == shown))
+    };
+    keys.iter().copied().filter(found).collect()
+}
+
+/// Only the column over the popup ends above it; both scroll to their last entry.
+#[test]
+fn update_popup_cuts_only_the_column_it_stands_under() {
+    let _g = alone();
+    stored(NEWER, Freq::Startup, "");
+    let low = ddc_app::win_geom::MIN;
+    let sizes = [(egui::vec2(1366.0, 768.0) / 1.5, 1.5), (egui::vec2(low.0, low.1), 1.0), (egui::vec2(1366.0, 768.0), 1.0)];
+    for lang in [Lang::En, Lang::De, Lang::Ar] {
+        for ((size, scale), recent) in sizes.into_iter().flat_map(|s| [(s, 0), (s, 9)]) {
+            let at = format!("{lang:?}, {size:?}, scale {scale}, {recent} recent");
+            let mut w = Win::start_as(true, lang, scale);
+            w.size = size;
+            w.a.prefs.recent_projects = (0..recent).map(|i| format!("no_such_folder/plan{i}.ddc")).collect();
+            w.a.open_start();
+            w.frames(8);
+            assert!(w.shown(), "{at}: no popup");
+            assert_eq!(whole_labels(&w, &["start.open"]), ["start.open"], "{at}: not in sight");
+            assert_eq!(under_popup(&w), [], "{at}: under the popup");
+            let keys = ["start.new", "start.open", "start.tutorial", "first.start", "start.drop", "start.news_all", "brand.family.academy"];
+            let mut met = std::collections::BTreeSet::new();
+            let mut beside = beside_popup(&w);
+            assert!(beside || scale == 1.0, "{at}: the column beside the popup is cut too");
+            w.frame(vec![Event::PointerMoved(egui::pos2(150.0, 200.0))]);
+            for _ in 0..80 {
+                met.extend(whole_labels(&w, &keys));
+                w.frame(vec![Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: egui::vec2(0.0, -20.0),
+                    modifiers: egui::Modifiers::NONE,
+                }]);
+                assert_eq!(under_popup(&w), [], "{at}: under the popup while scrolling");
+                beside |= beside_popup(&w);
+            }
+            let missed: Vec<_> = keys.iter().filter(|k| !met.contains(*k)).collect();
+            assert!(beside, "{at}: the column beside the popup is cut too");
+            assert!(missed.is_empty(), "{at}: never in sight {missed:?}");
+            // at the end of the page the news end above the popup
+            let news = |r: &Rect| r.left() > 320.0 && r.is_positive() && r.bottom() > size.y / 2.0;
+            let popup = w.ctx.memory(|m| m.area_rect(Id::new("ddc.toasts"))).expect("messages");
+            let cut: Vec<_> = w.seen.iter().filter(|(_, r, whole)| !*whole && news(r) && !popup.contains_rect(*r)).collect();
+            assert!(cut.is_empty(), "{at}: cut at the end {cut:?}");
+        }
+    }
+    // the keyboard brings the last project clear of the popup
+    let mut w = Win::start_as(true, Lang::En, 1.5);
+    w.size = egui::vec2(1366.0, 768.0) / 1.5;
+    w.a.prefs.recent_projects = (0..9).map(|i| format!("no_such_folder/plan{i}.ddc")).collect();
+    w.a.open_start();
+    w.frames(8);
+    w.frame(vec![Event::Key {
+        key: egui::Key::End,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }]);
+    w.frames(40);
+    let last = w.ctx.memory(|m| m.focused()).and_then(|id| w.ctx.read_response(id)).expect("a focused project");
+    assert!(last.interact_rect.contains_rect(last.rect.shrink(1.0)), "{:?} of {:?}", last.interact_rect, last.rect);
+    assert!(under_popup(&w).is_empty());
+}
+
 /// The card of an empty model: New, Open, Import and its two links, whole and clear of the popup.
 fn card_in_sight(w: &Win, at: &str) {
     assert!(w.shown(), "{at}: no popup");
@@ -991,5 +1086,54 @@ fn update_line_fits_the_corner_in_long_languages() {
         PERSON.store(false, SeqCst);
         w.frames(5);
         assert!(note(&w) && told(&w), "{lang:?}: cut in {:?}", w.texts);
+    }
+}
+
+/// The note keeps to the plan as the popup does: the buttons of an open panel stay free.
+#[test]
+fn update_note_never_covers_an_open_panel() {
+    use ddc_app::ai::ui::{card, demo};
+    let _g = alone();
+    for lang in [Lang::En, Lang::De, Lang::Ar] {
+        for place in ["", "at354"] {
+            let at = format!("{lang:?}, assistant {place:?}");
+            left(None, false);
+            for f in ["update_told.txt", "update_notes.json"] {
+                let _ = std::fs::remove_file(folder().join(f));
+            }
+            PERSON.store(true, SeqCst);
+            let mut w = Win::start_as(false, lang, 1.0);
+            PERSON.store(false, SeqCst);
+            w.size = egui::vec2(1366.0, 768.0);
+            if !place.is_empty() {
+                demo::seed(&mut w.a, &format!("{place}:empty")).expect("a conversation");
+            }
+            w.frames(12);
+            assert!(note(&w), "{at}: no note");
+            let r = w.ctx.memory(|m| m.area_rect(Id::new("ddc.toasts"))).expect("messages");
+            let plan = w.a.chrome.fold.canvas.expect("a plan");
+            let (left, right) = (plan.left(), w.size.x - plan.right());
+            assert!(left.max(right) > 200.0, "{at}: no open panel, plan {plan:?}");
+            assert!(right < 60.0 || r.right() <= plan.right(), "{at}: note {r:?} beyond the plan {plan:?}");
+            assert!(left < 60.0 || r.left() >= plan.left(), "{at}: note {r:?} beyond the plan {plan:?}");
+            for key in ["view_props.template", "view_props.fit_label", "empty.props_model.action"] {
+                let label = w.a.sh.cat.t(key);
+                let shown = ddc_ui::rtl::display(&label).into_owned();
+                let free = |t: &Rect| !r.intersects(t.expand(8.0));
+                let found: Vec<_> = w.seen.iter().filter(|(t, ..)| *t == label || *t == shown).collect();
+                assert!(found.iter().any(|(_, t, whole)| *whole && free(t)), "{at}: {key} not free, {found:?}, note {r:?}");
+            }
+            if place.is_empty() {
+                continue;
+            }
+            for k in card::toast_keep() {
+                assert!(!r.intersects(k), "{at}: note {r:?} on {k:?}");
+            }
+            // narrow, and still every word of it and its button
+            assert!(r.width() < 300.0, "{at}: note {r:?}");
+            assert!(lang.is_rtl() || told(&w), "{at}: cut in {:?}", w.texts);
+            w.click_choice(update::CMD_NOTE);
+            assert_eq!(w.a.settings_page, PAGE_ABOUT, "{at}");
+        }
     }
 }

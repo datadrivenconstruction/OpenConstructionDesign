@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Επεξεργασία φύλλων",
  "api.cmd.write_documents": "Κείμενα των εγγράφων του έργου",
  "ai.tool.edit_sheets": "Επεξεργασία φύλλων",
- "ai.tool.write_documents": "Κείμενα των εγγράφων του έργου"
+ "ai.tool.write_documents": "Κείμενα των εγγράφων του έργου",
+ "doctext.col.paper": "Μορφή",
+ "doctext.pack": "Πακέτο προτύπων",
+ "doctext.pack.apply": "Εφαρμογή",
+ "doctext.pack.done": "Εφαρμόστηκε το πακέτο προτύπων: {name}",
+ "doctext.pack.failed": "Το πακέτο προτύπων δεν εφαρμόστηκε: {error}",
+ "doctext.pack.hint": "Ορίζει τους τίτλους εγγράφων και τα κείμενα κεφαλαίων για τη χώρα· τα δικά σας κείμενα παραμένουν",
+ "doctext.pack.none": "Επιλέξτε πακέτο προτύπων",
+ "doctext.sec.register": "Σχέδια"
 }

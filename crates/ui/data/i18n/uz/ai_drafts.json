@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "Ko'rib chiqib qo'llash",
+ "ai.kept.apply_tip": "Qoralamani birlashtirish oynasida ochadi: har bir o'zgarish va keyingi tahrirlar bilan ziddiyatni ko'rasiz, so'ng uni bitta bekor qilish qadami sifatida qo'llaysiz.",
+ "ai.kept.cut_applied.cost": "Aylanish pul chegarasida to'xtadi. “Darhol bajar” rejimida qoralamaning tugallangan qismi qo'llanadi; chegarani oshiring va qolganini qurish uchun “Shu yerdan davom ettirish” ni bosing.",
+ "ai.kept.cut_applied.other": "Aylanish chegarada to'xtadi. “Darhol bajar” rejimida qoralamaning tugallangan qismi qo'llanadi; qolganini qurish uchun “Shu yerdan davom ettirish” ni bosing.",
+ "ai.kept.cut_applied.tokens": "Aylanish token chegarasida to'xtadi. “Darhol bajar” rejimida qoralamaning tugallangan qismi qo'llanadi; qolganini qurish uchun “Shu yerdan davom ettirish” ni bosing.",
+ "ai.kept.cut_applied.tool_calls": "Aylanish vosita chaqiruvlari chegarasida to'xtadi. “Darhol bajar” rejimida qoralamaning tugallangan qismi qo'llanadi; qolganini qurish uchun “Shu yerdan davom ettirish” ni bosing.",
+ "ai.kept.cut_applied.wall": "Aylanish vaqt chegarasida to'xtadi. “Darhol bajar” rejimida qoralamaning tugallangan qismi qo'llanadi; qolganini qurish uchun “Shu yerdan davom ettirish” ni bosing.",
+ "ai.kept.discard": "Tashlab yuborish",
+ "ai.kept.discard_tip": "Qoralamani loyiha yonidagi _archive papkasiga ko'chiradi. Hech narsa o'chirilmaydi.",
+ "ai.kept.discarded": "Saqlangan qoralama loyiha yonidagi _archive papkasiga ko'chirildi.",
+ "ai.kept.merge_opened": "Saqlangan qoralama birlashtirish oynasida ochiq: uni o'sha yerda tekshirib, bitta bekor qilish qadami sifatida qo'llang.",
+ "ai.kept.not_applied": "Loyiha yopilishidan oldin u qo'llanmadi.",
+ "ai.kept.request": "So'rov: {text}",
+ "ai.kept.stopped": "Uning aylanishi to'xtagan joy: {what}.",
+ "ai.kept.title": "Loyiha bilan oldingi seansdagi qoralama saqlangan: {items} ta band, {elements} ta o'zgarish. {why}",
+ "ai.plan.omitted_why": "{total} ta elementdan oldindan ko'rishda ko'pi bilan {max} tasi chiziladi; ramka qolganlari qayerdaligini ko'rsatadi. Ular qoralamada bor va qo'llaganda quriladi. Chizilmadi: {kinds}."
+}

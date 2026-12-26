@@ -658,7 +658,7 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, pats: &mut PatternLib, hats: &mu
     let mut st = STATE.with(|s| std::mem::take(&mut *s.borrow_mut()));
     let th = ddc_ui::theme::of(ui.ctx());
     ui.horizontal_top(|ui| {
-        ui.vertical(|ui| {
+        crate::ui_kit::column(ui, |ui| {
             ui.set_width(LIST_W);
             if let Some(p) = list(ui, &th, ru, &st, pats, hats) {
                 if p != st.pick {
@@ -672,7 +672,7 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, pats: &mut PatternLib, hats: &mu
             ru,
             gen: st.gen,
         };
-        ui.vertical(|ui| match st.pick.clone() {
+        crate::ui_kit::column(ui, |ui| match st.pick.clone() {
             Pick::None => kit::empty_note(ui, t(ru, "draw_quality.lib.pick"), Some(t(ru, "draw_quality.lib.pick.hint").as_str())),
             Pick::Pattern(_) | Pick::NewPattern => pattern_form(ui, &cx, ed, &mut st, pats),
             Pick::Hatch(_) | Pick::NewHatch => hatch_form(ui, &cx, ed, &mut st, hats),
@@ -763,7 +763,7 @@ fn pattern_form(ui: &mut egui::Ui, cx: &Cx, ed: &mut Editor, st: &mut State, pat
         .map(|k| t(&format!("draw_quality.lib.seg.{}", k.key())))
         .collect();
     let kind_refs: Vec<&str> = kinds.iter().map(String::as_str).collect();
-    ui.add_enabled_ui(!locked, |ui| {
+    crate::off_why::gate(ui, !locked, "locked", |ui| {
         let name_label = t("draw_quality.lib.name");
         widgets::prop_row(ui, th, &name_label, |ui| {
             text_field(ui, cx, "pname", &name_label, &mut st.pat.name, "", NAME_W);
@@ -861,7 +861,7 @@ fn hatch_form(ui: &mut egui::Ui, cx: &Cx, ed: &mut Editor, st: &mut State, hats:
     let th = cx.th;
     let ru = cx.ru;
     let t = |k: &str| t(ru, k);
-    ui.add_enabled_ui(!locked, |ui| {
+    crate::off_why::gate(ui, !locked, "locked", |ui| {
         let name_label = t("draw_quality.lib.name");
         widgets::prop_row(ui, th, &name_label, |ui| {
             text_field(ui, cx, "hname", &name_label, &mut st.hat.name, "", NAME_W);

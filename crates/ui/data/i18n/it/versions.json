@@ -29,5 +29,13 @@
  "versions.why.no_file": "Nessun file salvato ancora: le versioni vengono conservate dal primo salvataggio",
  "versions.why.opened_read_only": "Il progetto è aperto in sola lettura",
  "versions.why.read_only": "La cartella {folder} è in sola lettura: lì non si possono conservare versioni. Salva il progetto in una cartella scrivibile",
- "versions.why.unsaved": "Prima salva o scarta le modifiche"
+ "versions.why.unsaved": "Prima salva o scarta le modifiche",
+ "versions.hint.keep_named": "Conserva il progetto salvato come versione con nome; lo sfoltimento non la rimuove mai",
+ "versions.hint.named": "{name} di {author}: {message}. Spunta per confrontare",
+ "versions.keep_named": "Conserva versione con nome",
+ "versions.message_hint": "Cosa è cambiato (facoltativo)",
+ "versions.name_failed": "La versione con nome non è stata conservata: {e}",
+ "versions.name_hint": "Nome della versione",
+ "versions.named": "Versione “{name}” conservata",
+ "versions.why.no_name": "Prima digita un nome"
 }

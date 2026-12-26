@@ -1,0 +1,14 @@
+# A point typed with a point in the number: the value read stands beside it before Enter.
+size 1600x1000
+click-demo wall
+fit
+run arch.wall
+frames 20
+tap 700,959
+type @1.200;-500
+frames 5
+shot point.png
+key ctrl+a
+type 1200<22.5
+frames 5
+shot polar.png

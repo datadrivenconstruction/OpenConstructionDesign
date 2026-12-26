@@ -247,6 +247,7 @@ pub(super) fn write(
     model: &ddc_model::Model,
     base: [u32; 4],
     wall_ext: &BTreeMap<i64, bool>,
+    marks: &BTreeMap<(String, i64), super::phasing::Mark>,
 ) -> Result<(), String> {
     let mut st = model
         .sql()
@@ -345,6 +346,23 @@ pub(super) fn write(
                 ));
         }
     }
+    // the phases are the truth of Status: a stored value of a phased element gives way
+    for ((k, id), m) in marks {
+        if m.set == super::phasing::PHASE_SET {
+            continue;
+        }
+        let key = match k.as_str() {
+            "opening_fill" => "opening",
+            k => k,
+        };
+        let props = by.entry((key.to_string(), *id)).or_default().entry(m.set.to_string()).or_default();
+        // OTHER, NOTKNOWN and free text say nothing about phases: they stay on a new element
+        if m.status == ddc_model::Renovation::New && props.iter().any(|p| p.0 == "Status" && !matches!(&p.1, Value::Text(t) if ddc_model::Renovation::from_ifc(t).is_some())) {
+            continue;
+        }
+        props.retain(|p| p.0 != "Status");
+        props.push(("Status".to_string(), Value::Text(m.status.ifc().to_string()), String::new()));
+    }
     let mut cache = Cache::new();
     // project parameter values, in the set their group names (DDC_Parameters without one)
     let mut pvals = params(c, model, base, &mut cache)?;
@@ -355,7 +373,7 @@ pub(super) fn write(
         let typed = on_type.get(&(k.clone(), id));
         for (set, props) in sets {
             // properties written on the type object (`elem_types`)
-            let props: Vec<_> = props.into_iter().filter(|p| !typed.is_some_and(|t| t.contains(&format!("{set}.{}", p.0)))).collect();
+            let props: Vec<_> = props.into_iter().filter(|p| p.0 == "Status" || !typed.is_some_and(|t| t.contains(&format!("{set}.{}", p.0)))).collect();
             if props.is_empty() {
                 continue;
             }
@@ -425,6 +443,15 @@ fn values(
             };
             let file_ty = vt.filter(|_| !computed).and_then(|m| m.get(&format!("{set}.{n}")));
             let file_typed = file_ty.and_then(|t| as_type(t, v, u));
+            // `PEnum_ElementStatus` is an enumeration, not a label
+            if let (true, "Status", Value::Text(t)) = (kind.is_some(), n.as_str(), v) {
+                if ddc_model::Renovation::from_ifc(t).is_some() {
+                    return Some(c.s.add(
+                        "IFCPROPERTYENUMERATEDVALUE",
+                        &[text(n), s(NONE), format!("(IFCLABEL({}))", text(t)), s(NONE)],
+                    ));
+                }
+            }
             let typed = file_typed.or_else(|| match (kind, v) {
                 (Some(Std::Bool), Value::Integer(i)) => {
                     Some(format!("IFCBOOLEAN({})", if *i != 0 { ".T." } else { ".F." }))

@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "爆炸视图间距",
+ "fsheet.noface": "{at}：没有此名称的面或孔",
+ "fsheet.front": "主视图",
+ "fsheet.side": "侧视图",
+ "fsheet.top": "俯视图",
+ "fsheet.iso": "等轴测图",
+ "fsheet.exploded": "爆炸图",
+ "fsheet.parts": "零件清单",
+ "fsheet.part": "零件",
+ "fsheet.size": "尺寸",
+ "fsheet.holes": "孔",
+ "fsheet.depth": "深度",
+ "fsheet.through": "通孔",
+ "fsheet.tolerances": "公差",
+ "fsheet.general": "一般公差 {t}",
+ "fsheet.worst": "极值法",
+ "fsheet.statistical": "统计法",
+ "fsheet.free": "{part} 未固定：{axes}",
+ "fsheet.repeats": "配合 {mate} 与 {earlier} 重复"
+}

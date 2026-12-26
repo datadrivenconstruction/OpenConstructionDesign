@@ -131,5 +131,6 @@
  "hvac_values.status.read": "Gelezen in de bron",
  "hvac_values.status.user": "Ingevoerd in dit project",
  "hvac_values.symbols": "De symbolen op tekeningen zijn van het programma zelf.",
- "hvac_values.title": "Ontwerpwaarden"
+ "hvac_values.title": "Ontwerpwaarden",
+ "hvac_values.not_verified_note": "Niet getoetst aan de officiële bron. Controleer de lokale voorschriften."
 }

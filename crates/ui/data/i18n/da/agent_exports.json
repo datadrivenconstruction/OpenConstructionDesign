@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "Filen på disken erstattes, også med dine egne ikke-gemte ændringer.",
+ "ai.save_project.offer": "Gem projektet {file}?",
+ "ai.save_project.save": "Gem projekt",
+ "ai.save_project.sent": "Gemning startet",
  "ai.tool.export_pdf": "Eksporterer arkene til PDF",
  "ai.tool.export_xlsx": "Eksporterer en XLSX-fil",
- "ai.tool.save_project": "Tilbyder at gemme projektet",
- "ai.save_project.offer": "Gem projektet {file}?",
- "ai.save_project.note": "Filen på disken erstattes, også med dine egne ikke-gemte ændringer.",
- "ai.save_project.save": "Gem projekt",
- "ai.save_project.sent": "Gemning startet"
+ "ai.tool.save_project": "Tilbyder at gemme projektet"
 }

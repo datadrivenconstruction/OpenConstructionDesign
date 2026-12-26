@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "자격을 갖춘 기술자의 검토 필요",
+ "combo.report.label": "하중 조합",
+ "combo.report.rule": "규칙 {rule}",
+ "combo.state.accidental": "우발",
+ "combo.state.seismic": "지진",
+ "combo.state.sls_char": "사용성 한계상태, 특성 조합",
+ "combo.state.sls_freq": "사용성 한계상태, 빈발 조합",
+ "combo.state.sls_qp": "사용성 한계상태, 준영구 조합",
+ "combo.state.uls": "극한 한계상태"
+}

@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "نہ دکھائی گئی قطاریں: {n}",
  "sheets.paper.warn_hidden": "“{title}”: نہ دکھائی گئی قطاریں: {n}",
  "sheets.paper.warn_clipped": "“{title}”: قطاروں میں متن کٹ گیا: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": 1:{scale} پر {paper} میں شیٹ کا فریم اسے کاٹ دیتا ہے۔ فریم میں سما جاتا ہے: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": 1:{scale} پر {paper} میں شیٹ کا فریم اسے کاٹ دیتا ہے۔ فہرست کا کوئی اسکیل یا کاغذ اسے نہیں سما سکتا",
+ "sheets.paper.warn_off_stamp": "\"{title}\": 1:{scale} پر {paper} میں ٹائٹل بلاک اسے ڈھانپ لیتا ہے۔ فریم میں سما جاتا ہے: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": 1:{scale} پر {paper} میں ٹائٹل بلاک اسے ڈھانپ لیتا ہے۔ فہرست کا کوئی اسکیل یا کاغذ اسے نہیں سما سکتا",
  "sheets.paper.warn_heavy": "“{title}”: ماڈل ایک منظر کے لیے بہت بڑا ہے؛ اشیاء جو نہیں بنائی گئیں یا اپنے پیچھے کو نہیں چھپاتیں: {n}",
  "sheets.paper.warn_revisions": "پرانے ریویژنز نہیں دکھائے گئے: {n}",
  "sheets.print.hint": "فیلڈز: {number}، {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · رک گیا",
  "sheets.print.failed": "ناکام: {n}",
  "sheets.print.warnings": "فٹ نہیں ہوا: {n}",
+ "sheets.print.unfilled": "خالی رہ گیا: {n}",
  "sheets.print.overwrite": "بدلی جانے والی فائلیں: {n}",
  "sheets.print.replace": "بدلیں",
  "sheets.print.saved_as": "فائل استعمال میں تھی، {path} کے نام سے محفوظ",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "چیف انجینئر",
  "sheets.std.gost.doc_no": "دستاویز نمبر",
  "sheets.std.iso.document_type": "دستاویز کی قسم",
+ "sheets.std.iso.project": "پروجیکٹ",
+ "sheets.std.iso.checker": "چیک کنندہ",
+ "sheets.std.iso.format": "کاغذ",
  "sheets.cloud.hint": "نظرثانی بادل: کسی ویو پر تبدیلی کے گرد نقاط کلک کریں، Enter رکھتا ہے، Esc منسوخ کرتا ہے",
  "sheets.cloud.few": "بادل کے لیے کم از کم 3 نقاط چاہئیں",
- "sheets.cloud.no_view": "شیٹ پر رکھے ویو کے اوپر بادل شروع کریں"
+ "sheets.cloud.no_view": "شیٹ پر رکھے ویو کے اوپر بادل شروع کریں",
+ "sheets.redline.few": "اس مارک اپ کو مزید نقطے چاہئیں",
+ "sheets.redline.hint": "مارک اپ: شیٹ پر نقطے کلک کریں، Enter یا ڈبل کلک سے رکھیں، Esc سے منسوخ",
+ "sheets.redline.need_text": "پہلے مسائل ونڈو میں مارک اپ کا متن لکھیں"
 }

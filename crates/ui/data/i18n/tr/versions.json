@@ -29,5 +29,13 @@
  "versions.why.no_file": "Henüz kaydedilmiş dosya yok: sürümler ilk kayıttan itibaren tutulur",
  "versions.why.opened_read_only": "Proje salt okunur açık",
  "versions.why.read_only": "{folder} klasörü salt okunur: burada sürüm tutulamaz. Projeyi yazabileceğiniz bir klasöre kaydedin",
- "versions.why.unsaved": "Önce kaydedin veya değişikliklerinizi silin"
+ "versions.why.unsaved": "Önce kaydedin veya değişikliklerinizi silin",
+ "versions.hint.keep_named": "Kaydedilen projeyi adlandırılmış sürüm olarak sakla; seyreltme onu asla silmez",
+ "versions.hint.named": "{author} tarafından {name}: {message}. Karşılaştırmak için işaretleyin",
+ "versions.keep_named": "Adlandırılmış sürümü sakla",
+ "versions.message_hint": "Ne değişti (isteğe bağlı)",
+ "versions.name_failed": "Adlandırılmış sürüm saklanmadı: {e}",
+ "versions.name_hint": "Sürüm adı",
+ "versions.named": "“{name}” sürümü saklandı",
+ "versions.why.no_name": "Önce bir ad yazın"
 }

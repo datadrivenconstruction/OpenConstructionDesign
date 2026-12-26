@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "شدت خورشید",
  "render_pro.sky_strength": "شدت آسمان",
  "render_pro.turbidity": "غبار هوا",
+ "render_pro.haze_distance": "مه بر حسب فاصله",
+ "render_pro.mist": "مه سطح زمین",
+ "render_pro.mist_height": "ارتفاع مه",
+ "render_pro.water_waves": "موج‌های ریز آب",
  "render_pro.shadow_softness": "نرمی سایه",
  "render_pro.ao_radius": "برد انسداد",
  "render_pro.ao_strength": "شدت انسداد",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "خطوط پیرامون و لبه‌های تیز مدل. حالت خودکار از سبک نما پیروی می‌کند.",
  "render_pro.edges.auto": "خودکار",
  "render_pro.edges.on": "روشن",
- "render_pro.edges.off": "خاموش"
+ "render_pro.edges.off": "خاموش",
+ "render_pro.ground": "زمین",
+ "render_pro.ground.auto": "خودکار",
+ "render_pro.ground.off": "هیچ",
+ "render_pro.ground.height": "در یک ارتفاع",
+ "render_pro.ground_z": "تراز زمین",
+ "render_pro.ground_tip": "زمین نقاشی‌شده پیرامون مدل. برای دیدن آب و گودال‌های زیر صفر آن را خاموش کنید یا پایین ببرید."
 }

@@ -18,12 +18,19 @@ fn num(
     speed: f64,
     range: std::ops::RangeInclusive<f64>,
 ) -> bool {
-    ui.label(name);
+    // the kit's key cell: a plain label longer than the column pushes the units off the panel
+    ui_kit::key(ui, name);
+    let comma = crate::units::ui_decimal_mark() == crate::units::DecimalMark::Comma;
     let r = ui.add(
         egui::DragValue::new(v)
             .speed(speed)
             .range(range)
-            .max_decimals(3),
+            .max_decimals(3)
+            .custom_formatter(move |v, decimals| {
+                let s = egui::emath::format_with_decimals_in_range(v, decimals);
+                if comma { s.replace('.', ",") } else { s }
+            })
+            .custom_parser(crate::loads_ui::parse_number),
     );
     ui.end_row();
     r.drag_stopped() || r.lost_focus()
@@ -177,4 +184,44 @@ pub fn show(ui: &mut egui::Ui, _t: &Tokens, ed: &mut Editor, buf: &mut Buf) -> b
         _ => return false,
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::units::{set_ui_decimal_mark, DecimalMark};
+
+    /// "Neigung, %" widened the key column and cut every unit off the panel; it showed "0.0".
+    #[test]
+    fn a_long_name_keeps_the_panel_width_and_a_german_slope_has_a_comma() {
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        set_ui_decimal_mark(DecimalMark::Comma);
+        let (mut v, mut wide) = (2.5, 0.0);
+        let mut said = vec![];
+        for _ in 0..3 {
+            let out = ctx.run(Default::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    ui.allocate_ui(egui::vec2(220.0, 300.0), |ui| {
+                        ui.set_max_width(220.0);
+                        ui_kit::props(ui, "t", |ui| {
+                            num(ui, "Neigung des ganzen Daches, %", &mut v, 0.1, -100.0..=100.0);
+                        });
+                        wide = ui.min_rect().width();
+                    });
+                });
+            });
+            said = out
+                .shapes
+                .iter()
+                .filter_map(|s| match &s.shape {
+                    egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+                    _ => None,
+                })
+                .collect();
+        }
+        set_ui_decimal_mark(DecimalMark::Point);
+        assert!(wide <= 221.0, "{wide}");
+        assert!(said.iter().any(|t| t == "2,5"), "{said:?}");
+    }
 }

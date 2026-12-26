@@ -39,6 +39,43 @@ const KEYS: &[(&str, &[&str])] = &[
     ("toposolid", &["thickness"]),
 ];
 
+/// Words of the element API a person reads as a list, not as typed text: (name, value written,
+/// label key).
+const CHOICES: &[(&str, &str, &str)] = &[
+    ("location", "center", "opt.wall_line.centre"),
+    ("location", "exterior", "wall_ext.exterior"),
+    ("location", "interior", "wall_ext.interior"),
+];
+
+/// Value names whose text a person writes: shown as it stands.
+pub const FREE_TEXT: &[&str] = &["name", "number"];
+
+/// The (value, label) list of a text value that holds one of fixed words; empty for free values.
+pub fn choices(name: &str) -> Vec<(&'static str, String)> {
+    CHOICES.iter().filter(|c| c.0 == name).map(|c| (c.1, crate::tr(c.2, &[]))).collect()
+}
+
+/// The name of a kind of element as a person reads it, never its table name.
+pub fn kind_title(table: &str) -> String {
+    for key in [format!("phui.kind.{table}"), format!("elem.{table}.many")] {
+        let s = crate::tr(&key, &[]);
+        if s != key && !s.is_empty() {
+            return s;
+        }
+    }
+    table.replace('_', " ")
+}
+
+/// What a railing follows ("stair 5 left", "slab 2 edge", "path") in words.
+pub fn host_title(value: &str) -> String {
+    let mut words = value.split(' ');
+    let kind = words.next().unwrap_or_default();
+    match words.next() {
+        Some(id) => format!("{} #{id}", crate::tr(&format!("elem.{kind}.one"), &[])),
+        None => crate::tr("fam.type.path", &[]),
+    }
+}
+
 /// Field kinds the bar edits in place; others stay in the properties panel.
 const INLINE: &[&str] = &["length", "angle", "number", "int", "text", "level"];
 
@@ -122,7 +159,73 @@ pub fn fields(m: &Model, items: &[(&'static str, i64)]) -> Vec<Field> {
             out.push(Field { name, kind, value });
         }
     }
+    // one straight wall, beam or railing: its length comes first and can be typed
+    if let [(table, id)] = items {
+        if let Some(run) = straight(m, table, *id) {
+            out.insert(0, Field { name: LENGTH, kind: "length", value: Some(fmt_si(run.length())) });
+        }
+    }
     out
+}
+
+/// The typed length of a straight element; its start stays, its end moves.
+pub const LENGTH: &str = "length";
+
+/// A straight element by its two ends in plan, and how the element API writes its end.
+enum Straight {
+    Wall((f64, f64), (f64, f64)),
+    Beam((f64, f64, f64), (f64, f64, f64)),
+    Railing((f64, f64, f64), (f64, f64, f64)),
+}
+
+impl Straight {
+    fn ends(&self) -> ((f64, f64), (f64, f64)) {
+        match *self {
+            Straight::Wall(a, b) => (a, b),
+            Straight::Beam(a, b) | Straight::Railing(a, b) => ((a.0, a.1), (b.0, b.1)),
+        }
+    }
+
+    fn length(&self) -> f64 {
+        let (a, b) = self.ends();
+        (b.0 - a.0).hypot(b.1 - a.1)
+    }
+
+    /// The (name, value) write that makes it `len` metres long in plan.
+    fn end_at(&self, len: f64) -> (&'static str, String) {
+        let (a, b) = self.ends();
+        let k = len / self.length();
+        let (x, y) = (a.0 + (b.0 - a.0) * k, a.1 + (b.1 - a.1) * k);
+        match *self {
+            Straight::Wall(..) => ("b", serde_json::json!([x, y]).to_string()),
+            Straight::Beam(_, b) => ("b", serde_json::json!([x, y, b.2]).to_string()),
+            // a sloped rail keeps its slope
+            Straight::Railing(a, b) => ("path", serde_json::json!([a, (x, y, a.2 + (b.2 - a.2) * k)]).to_string()),
+        }
+    }
+}
+
+/// `None` for arcs, bent paths, railings that follow a host and elements without a plan length.
+fn straight(m: &Model, table: &str, id: i64) -> Option<Straight> {
+    let s = match table {
+        "wall" if m.wall_bulge(id).ok()?.abs() < 1e-9 => {
+            let w = crate::edit3d::grips::wall_spec(m, id).ok()?;
+            Straight::Wall(w.a, w.b)
+        }
+        "beam" => {
+            let b = m.beam(id).ok()?;
+            if b.bulge.abs() > 1e-9 {
+                return None;
+            }
+            Straight::Beam(b.a, b.b)
+        }
+        "railing" if m.railing_follows(id).ok()?.is_none() => match m.railing_path(id).ok()?.as_slice() {
+            &[a, b] => Straight::Railing(a, b),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    (s.length() > 1e-6).then_some(s)
 }
 
 /// Types the selection can take and the one they share (`None`: they differ).
@@ -171,6 +274,20 @@ pub fn types(m: &Model, items: &[(&'static str, i64)]) -> Option<Types> {
 /// The ElemSet steps that write `value` (SI text) to `name` of every element that holds
 /// another value: the very step the assistant's `elem_set` compiles to.
 pub fn set_steps(m: &Model, items: &[(&'static str, i64)], name: &str, value: &str) -> Vec<ToolStep> {
+    if name == LENGTH {
+        let new = ddc_model::num_text::parse_stored(value).filter(|v| *v > 1e-6);
+        return items
+            .iter()
+            .filter_map(|&(table, id)| {
+                let (run, len) = (straight(m, table, id)?, new?);
+                if (run.length() - len).abs() < 1e-9 {
+                    return None;
+                }
+                let (name, value) = run.end_at(len);
+                Some(ToolStep::ElemSet { table, id, name: name.to_string(), value, scope: TypeScope::Auto })
+            })
+            .collect();
+    }
     let mut held: std::collections::HashMap<(&str, i64), Option<String>> = std::collections::HashMap::new();
     for (t, _) in kinds(items) {
         let ids: Vec<i64> = items.iter().filter(|i| i.0 == t).map(|i| i.1).collect();
@@ -540,6 +657,10 @@ pub fn demo(ed: &mut Editor, what: &str) -> Result<(), Error> {
     };
     Ok(())
 }
+
+#[cfg(all(test, feature = "gui"))]
+#[path = "click_words_tests.rs"]
+mod words_tests;
 
 #[cfg(test)]
 #[path = "click_edit_tests.rs"]

@@ -20,6 +20,7 @@ pub struct Preset {
     /// Column filters in the syntax of the filter row.
     pub filters: Vec<(String, String)>,
     pub subtotals: bool,
+    pub scope: schedule::Scope,
 }
 
 /// What a preset shows on a table.
@@ -64,6 +65,7 @@ impl View {
     /// sorting there are replaced, and every one of them can be changed again.
     pub fn apply_preset(&mut self, ed: &Editor, p: &Preset) {
         let tb = schedule::build_in(ed, p.cat, self.lang);
+        self.scope = p.scope.clone();
         let n = tb.cols.len();
         let mut t = TabState::default();
         t.filters = vec![String::new(); n];
@@ -122,6 +124,7 @@ impl View {
                 .filter_map(|(j, f)| key(j).map(|k| (k, f.clone())))
                 .collect(),
             subtotals: t.subtotals,
+            scope: self.scope.clone(),
         }
     }
 }
@@ -151,6 +154,7 @@ mod tests {
             sort: Some(("id".into(), false)),
             filters: vec![],
             subtotals: true,
+            scope: Default::default(),
         };
         let mut v = View::default();
         v.lang = ddc_ui::i18n::Lang::En;
@@ -180,6 +184,7 @@ mod tests {
             sort: Some(("id".into(), false)),
             filters: vec![],
             subtotals: false,
+            scope: Default::default(),
         };
         let l = p.lay(&tb, ed.tool.units);
         assert_eq!(l.ord.len(), n);

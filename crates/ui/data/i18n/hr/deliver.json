@@ -50,8 +50,8 @@
  "deliver.card.after": "Nakon Primijeni zapiši ove datoteke",
  "deliver.card.folder": "u {dir}",
  "deliver.busy": "Datoteke nisu zapisane: druga isporuka još traje. Kad završi, otvorite Datoteka > Crteži i datoteke.",
- "deliver.done.undo_keeps": "Poništavanje ne briše ove datoteke.",
+ "deliver.busy_apply": "Nije primijenjeno: druga isporuka još traje. Primijenite ponovno kad završi.",
  "deliver.card.exists": "{name} postoji: zadržava se, nova datoteka dobiva slobodno ime",
  "deliver.card.replace": "Zamijeni {name}",
- "deliver.busy_apply": "Nije primijenjeno: druga isporuka još traje. Primijenite ponovno kad završi."
+ "deliver.done.undo_keeps": "Poništavanje ne briše ove datoteke."
 }

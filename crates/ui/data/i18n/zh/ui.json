@@ -190,5 +190,6 @@
   "=0": "无警告",
   "other": "# 个警告"
  },
- "hint.section.next": "剖面：拾取线段终点，视图朝向其左侧 · Space 翻转视图 · Esc 放弃该点"
+ "hint.section.next": "剖面：拾取线段终点，视图朝向其左侧 · Space 翻转视图 · Esc 放弃该点",
+ "palette.did_you_mean": "您是不是要找…"
 }
