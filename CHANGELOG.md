@@ -5,6 +5,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.3 (unreleased)
 
+- Ctrl+Z while something is dragged in 3D drops the drag instead of undoing the step before it.
+- Hide and isolate category on a column, beam or roof take that kind only, not everything without a category.
 - Hiding, isolating and showing elements leaves the 3D camera where it is.
 - The right button ends a wall or outline chain drawn in 3D, as on the plan.
 - Restoring a saved 3D view from another level no longer moves the home view.

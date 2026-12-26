@@ -522,6 +522,8 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
     let mut keys = vec![];
     let mut clear_sel = false;
     let mut delete = false;
+    let mut undo_drag = false;
+    let dragging = e.drag.is_some() || e.body.is_some();
     ctx.input_mut(|i| {
         i.events.retain(|ev| match ev {
             egui::Event::Copy if measure_picked => {
@@ -549,6 +551,11 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
                 // so that Backspace erases a digit and Esc returns the size
                 if handle_keys || (joint_esc && *key == K::Escape) {
                     return true;
+                }
+                // undo while something is being dragged takes back the drag, not the step before it
+                if dragging && *key == K::Z && modifiers.command && !modifiers.shift {
+                    undo_drag |= *pressed;
+                    return false;
                 }
                 // Delete and Backspace remove the picked elements when no tool is running
                 if !busy && modifiers.is_none() && matches!(key, K::Delete | K::Backspace) {
@@ -610,6 +617,10 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
         e.set_sel(&mut a.ed, vec![]);
     }
     e.keys.extend(keys);
+    if undo_drag {
+        let e = &mut a.view.e3;
+        (e.drag, e.body, e.typing) = (None, None, None);
+    }
     if delete {
         crate::view_gfx_ui::delete_visible(a);
     }

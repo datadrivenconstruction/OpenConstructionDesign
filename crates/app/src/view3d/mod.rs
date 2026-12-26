@@ -1119,7 +1119,32 @@ fn selected_cats(a: &EditorApp) -> BTreeSet<String> {
         .map(|s| sel_category(&a.ed, *s).to_string())
         .collect()
 }
+/// Columns, beams, roofs and the like have no category of their own: when only such things are
+/// selected, "category" means everything of the same kind, not the whole class of other things.
+fn same_kind(a: &EditorApp) -> Option<Vec<Sel>> {
+    let own = |s: &Sel| matches!(s, Sel::Body(..) | Sel::Ext(..) | Sel::Mass(..));
+    let sel = &a.ed.selection;
+    if sel.is_empty() || !sel.iter().all(own) {
+        return None;
+    }
+    let alike = |x: &Sel, y: &Sel| match (x, y) {
+        (Sel::Body(a, _), Sel::Body(b, _)) => a == b,
+        (Sel::Ext(a, _), Sel::Ext(b, _)) => a == b,
+        (Sel::Mass(..), Sel::Mass(..)) => true,
+        _ => false,
+    };
+    let drawn = a.view.e3.ext.iter().filter_map(|t| t.sel());
+    let mut all: Vec<Sel> = drawn.filter(|x| sel.iter().any(|y| alike(x, y))).collect();
+    all.extend(sel.iter().copied());
+    Some(all)
+}
+
 fn h_hide_cat(a: &mut EditorApp) {
+    if let Some(all) = same_kind(a) {
+        a.plan.b.vis.hide(&all);
+        a.ed.selection.clear();
+        return;
+    }
     let c = selected_cats(a);
     if c.is_empty() {
         return msg(a, "v3d.msg.no_sel");
@@ -1135,6 +1160,10 @@ fn h_hide_cat(a: &mut EditorApp) {
     a.ed.selection.clear();
 }
 fn h_isolate_cat(a: &mut EditorApp) {
+    if let Some(all) = same_kind(a) {
+        a.plan.b.vis.isolate_parts(&a.ed, &all, &[]);
+        return;
+    }
     let c = selected_cats(a);
     if c.is_empty() {
         return msg(a, "v3d.msg.no_sel");
@@ -1154,6 +1183,7 @@ fn h_reveal(a: &mut EditorApp) {
     focus::leave(&mut a.view);
     a.view.nav.temp = None;
     a.view.nav.set_view_hidden(HashSet::new());
+    a.plan.b.vis.reset();
 }
 
 /// Commands of the 3D views (`commands.d/g8.json`).
