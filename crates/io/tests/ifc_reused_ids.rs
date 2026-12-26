@@ -4,6 +4,8 @@
 //! row the import writes under its old id are two elements.
 
 use ddc_io::ifc::{export_ifc, import_ifc, import_plan, plan_bytes};
+use ddc_model::merge::prepare_merge;
+use ddc_model::source::Pick;
 use ddc_model::{source::Policy, CompHost, CompSpec, GridSpec, LayerSpec, Model, SlabSpec, Swing, WallSpec};
 
 fn wall(m: &mut Model, y: f64, height: f64) -> i64 {
@@ -243,28 +245,197 @@ fn a_grid_drawn_here_is_not_taken_for_the_one_deleted_here() {
 /// A new wall of the file keeps its GlobalId on export, whichever row it was given.
 #[test]
 fn a_new_wall_under_a_freed_id_keeps_its_global_id() {
-    let guids = |t: &str| {
-        let mut v: Vec<String> = t
-            .lines()
-            .filter(|l| l.contains("=IFCWALL("))
-            .map(|l| l.split('\'').nth(1).unwrap().to_string())
-            .collect();
-        v.sort();
-        v
-    };
     let mut p = empty();
     let [_, old] = [0.0, 6.0].map(|y| wall(&mut p, y, 3.0));
     let before = export_ifc(&p).unwrap();
     p.delete_wall(old).unwrap();
     wall(&mut p, 9.0, 3.0);
     let after = export_ifc(&p).unwrap();
-    assert_eq!(guids(&after).len(), 2);
-    assert_ne!(guids(&after), guids(&before));
+    assert_eq!(wall_guids(&after).len(), 2);
+    assert_ne!(wall_guids(&after), wall_guids(&before));
 
     let mut m = opened(&before);
     let last = ids(&m, "wall")[1];
     m.delete_wall(last).unwrap();
     read(&mut m, &after);
     assert_eq!(walls(&m), [(0, 3000), (9000, 3000)]);
-    assert_eq!(guids(&export_ifc(&m).unwrap()), guids(&after));
+    assert_eq!(wall_guids(&export_ifc(&m).unwrap()), wall_guids(&after));
+}
+
+/// GlobalIds of the walls in a file, sorted.
+fn wall_guids(text: &str) -> Vec<String> {
+    let mut v: Vec<String> = text
+        .lines()
+        .filter(|l| l.contains("=IFCWALL("))
+        .map(|l| l.split('\'').nth(1).unwrap().to_string())
+        .collect();
+    v.sort();
+    v
+}
+
+struct Dir(std::path::PathBuf);
+
+impl Dir {
+    fn new(name: &str) -> Self {
+        let p = std::env::temp_dir().join(format!("ddc-reused-ids-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&p).unwrap();
+        Dir(p)
+    }
+    fn open(&self, file: &str) -> Model {
+        Model::open(self.0.join(file).to_str().unwrap()).unwrap()
+    }
+}
+
+impl Drop for Dir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A wall deleted here comes back from another copy of the project as the wall of the file.
+fn a_wall_brought_back_by_a_merge(read_between: bool) {
+    let d = Dir::new(if read_between { "merge-read" } else { "merge" });
+    let mut p = empty();
+    [0.0, 20.0, 40.0].map(|y| wall(&mut p, y, 3.0));
+    let file = export_ifc(&p).unwrap();
+    let mut mine = d.open("mine.ddc");
+    read(&mut mine, &file);
+    let guids = wall_guids(&export_ifc(&mine).unwrap());
+    assert_eq!(guids, wall_guids(&file));
+    mine.snapshot_to(d.0.join("theirs.ddc")).unwrap();
+    let last = ids(&mine, "wall")[2];
+    let mut theirs = d.open("theirs.ddc");
+    theirs.set_wall_axis(last, (0.0, 40.0), (6.0, 40.0)).unwrap();
+    drop(theirs);
+    mine.delete_wall(last).unwrap();
+    if read_between {
+        read(&mut mine, &file);
+        assert_eq!(ids(&mine, "wall").len(), 2);
+    }
+    let before = links(&mine);
+
+    let lineage = mine.merge_lineage().unwrap();
+    let prepared = prepare_merge(&lineage, &d.0.join("theirs.ddc"), &d.0.join("work")).unwrap();
+    let plan = mine.merge_preview(&prepared).unwrap();
+    assert_eq!(plan.conflicts.len(), 1, "{:?}", plan.conflicts);
+    mine.merge_apply(&prepared, &plan, &[("wall".to_string(), last, Pick::Theirs)]).unwrap();
+    assert_eq!(walls(&mine), [(0, 3000), (20000, 3000), (40000, 3000)]);
+    assert_eq!(wall_guids(&export_ifc(&mine).unwrap()), guids, "it keeps its GlobalId");
+    mine.undo().unwrap();
+    assert_eq!(links(&mine), before, "one undo");
+    mine.merge_apply(&prepared, &plan, &[("wall".to_string(), last, Pick::Theirs)]).unwrap();
+
+    let old = p.sql().query_row("SELECT max(id) FROM wall", [], |r| r.get::<_, i64>(0)).unwrap();
+    p.sql().execute("UPDATE wall SET height=2.5 WHERE id=?1", [old]).unwrap();
+    read(&mut mine, &export_ifc(&p).unwrap());
+    assert_eq!(walls(&mine), [(0, 3000), (20000, 3000), (40000, 2500)], "the file still knows it");
+}
+
+#[test]
+fn a_wall_brought_back_by_a_merge_is_the_wall_of_the_file() {
+    a_wall_brought_back_by_a_merge(false);
+}
+
+#[test]
+fn a_wall_brought_back_by_a_merge_after_an_import_is_the_wall_of_the_file() {
+    a_wall_brought_back_by_a_merge(true);
+}
+
+/// A project as 2.1.2 left it: the wall drawn under a freed id is still linked as the deleted one.
+#[test]
+fn an_older_project_with_a_wall_drawn_under_a_freed_id() {
+    let mut p = empty();
+    let [_, old] = [0.0, 6.0].map(|y| wall(&mut p, y, 3.0));
+    let before = export_ifc(&p).unwrap();
+    p.sql().execute("UPDATE wall SET height=2.5 WHERE id=?1", [old]).unwrap();
+    let after = export_ifc(&p).unwrap();
+
+    let d = Dir::new("old-drawn");
+    let mut m = d.open("p.ddc");
+    read(&mut m, &before);
+    let last = ids(&m, "wall")[1];
+    m.delete_wall(last).unwrap();
+    assert_eq!(wall(&mut m, 9.0, 3.0), last);
+    m.sql().execute("UPDATE ext_ref SET ref=-ref WHERE ref<0", []).unwrap();
+    m.sql()
+        .execute("UPDATE gid_gen SET ext_upto=(SELECT rowid FROM ext_ref WHERE kind='wall' AND ref=?1) WHERE tbl='wall'", [last])
+        .unwrap();
+    drop(m);
+    let mut m = d.open("p.ddc");
+    for round in 0..2 {
+        read(&mut m, &after);
+        assert_eq!(walls(&m), [(0, 3000), (9000, 3000)], "import {round}");
+    }
+}
+
+/// The other case of the same mark in 2.1.2: the new wall of the file is told by its values.
+#[test]
+fn an_older_project_with_a_wall_of_the_file_under_a_freed_id() {
+    let mut p = empty();
+    let [_, old] = [0.0, 6.0].map(|y| wall(&mut p, y, 3.0));
+    let before = export_ifc(&p).unwrap();
+    p.delete_wall(old).unwrap();
+    let new = wall(&mut p, 9.0, 3.0);
+    let after = export_ifc(&p).unwrap();
+    p.sql().execute("UPDATE wall SET height=2.5 WHERE id=?1", [new]).unwrap();
+    let later = export_ifc(&p).unwrap();
+
+    let d = Dir::new("old-file");
+    let mut m = d.open("p.ddc");
+    read(&mut m, &before);
+    let last = ids(&m, "wall")[1];
+    m.delete_wall(last).unwrap();
+    read(&mut m, &after);
+    let new = ids(&m, "wall")[1];
+    m.sql().execute("DELETE FROM gid_gen WHERE tbl='wall'", []).unwrap();
+    m.sql()
+        .execute(
+            "INSERT INTO gid_gen(tbl,id,gen,top,ext_upto) SELECT 'wall', ref, 1, 1, rowid FROM ext_ref WHERE kind='wall' AND ref=?1",
+            [new],
+        )
+        .unwrap();
+    drop(m);
+    let mut m = d.open("p.ddc");
+    read(&mut m, &later);
+    assert_eq!(walls(&m), [(0, 3000), (9000, 2500)], "the file's change arrives");
+    assert_eq!(wall_guids(&export_ifc(&m).unwrap()), wall_guids(&later));
+}
+
+/// 2.1.2 kept no note of a deleted grid: its link is found before the id is given out again.
+#[test]
+fn an_older_project_with_a_deleted_grid() {
+    let grid = |m: &mut Model, name: &str, x: f64| m.add_grid(&GridSpec::line(name, (x, 0.0), (x, 9.0))).unwrap();
+    let at = |m: &Model| m.sql().query_row("SELECT group_concat(ax) FROM (SELECT ax FROM grid ORDER BY ax)", [], |r| r.get::<_, String>(0)).unwrap();
+    let mut p = empty();
+    let [_, old] = [("1", 0.0), ("2", 5.0)].map(|(n, x)| grid(&mut p, n, x));
+    let before = export_ifc(&p).unwrap();
+    p.sql().execute("UPDATE grid SET ax=6, bx=6 WHERE id=?1", [old]).unwrap();
+    let after = export_ifc(&p).unwrap();
+
+    let d = Dir::new("old-grid");
+    let mut m = d.open("p.ddc");
+    read(&mut m, &before);
+    let last = ids(&m, "grid")[1];
+    m.delete_grid(last).unwrap();
+    m.sql().execute("DELETE FROM gid_gen", []).unwrap();
+    m.sql().execute("UPDATE ext_ref SET ref=-ref WHERE ref<0", []).unwrap();
+    drop(m);
+    let mut m = d.open("p.ddc");
+    assert_eq!(grid(&mut m, "3", 5.0), last);
+    read(&mut m, &after);
+    assert_eq!(at(&m), "0.0,5.0");
+}
+
+#[test]
+fn changes_name_a_deleted_element_by_its_own_id() {
+    let mut p = empty();
+    [0.0, 6.0].map(|y| wall(&mut p, y, 3.0));
+    let file = export_ifc(&p).unwrap();
+    let mut m = opened(&file);
+    let last = ids(&m, "wall")[1];
+    m.delete_wall(last).unwrap();
+    read(&mut m, &file);
+    let source: String = m.sql().query_row("SELECT source FROM ext_ref WHERE kind='wall'", [], |r| r.get(0)).unwrap();
+    let gone: Vec<i64> = m.local_changes(&source, false).unwrap().iter().filter(|c| c.kind == "wall").map(|c| c.id).collect();
+    assert_eq!(gone, [last]);
 }
