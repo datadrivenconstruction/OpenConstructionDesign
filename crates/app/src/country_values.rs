@@ -282,7 +282,7 @@ fn save_office(app: &mut EditorApp) {
         .set_file_name("country-values.json")
         .save_file_then(app, move |app, path| {
             let Some(p) = path else { return };
-            app.country_values.msg = ddc_model::fs::write(&p, text).err().map(|e| e.to_string());
+            app.country_values.msg = ddc_io::fsutil::replace_durably_bytes(&p, text.as_ref()).err();
         });
 }
 
@@ -327,7 +327,7 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut CountryValues, acts: &mut Vec<Act>) 
             w.msg = None;
         }
         let (save, tip) = (cx.cat.t("country.file_save"), cx.cat.t("country.file_save_tip"));
-        let r = ui.add_enabled_ui(data.own > 0, |ui| Button::quiet(&save).tooltip(&tip, "").show(ui, cx.th)).inner;
+        let r = crate::off_why::gate(ui, data.own > 0, "empty", |ui| Button::quiet(&save).tooltip(&tip, "").show(ui, cx.th)).inner;
         if r.clicked() {
             w.file = Some(Office::Save);
         }
@@ -413,7 +413,7 @@ fn row(
             }
         });
         ui.add_space(space::SM);
-        ui.vertical(|ui| {
+        crate::ui_kit::column(ui, |ui| {
             if f.values.is_empty() {
                 ui.add_space(top);
             }

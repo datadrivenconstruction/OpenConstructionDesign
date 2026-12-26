@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use ddc_model::{DsetRef, GridSpec, LayerSpec, Model, WallSpec, DSET_LEVELS};
 use serde_json::Value;
 
-use super::dset::{flow_tables, page_key, page_table, plan_drawing_set, DsetOptions, Region};
+use super::dset::{flow_tables, page_key, page_table, plan_drawing_set, DsetOptions, Part, Region};
 use super::dset_check::check_set;
 use super::dset_fixture::{building, typical_building, Made};
 use super::set::{compose_sheet, export_sheets_pdf, Ctx};
@@ -67,7 +67,7 @@ pub(super) fn schedule(key: &str, n: usize) -> Table {
 /// Model schedules as the editor gives them: one row an element.
 fn tables(made: &Made) -> impl Fn(&str) -> Option<Table> {
     let (r, d, w) = (made.rooms, made.doors, made.windows);
-    move |k: &str| match k {
+    move |k: &str| match k.trim_end_matches("~all") {
         "rooms" => Some(schedule(k, r)),
         "doors" => Some(schedule(k, d)),
         "windows" => Some(schedule(k, w)),
@@ -205,6 +205,29 @@ fn long_schedules_flow_over_sheets_without_loss() {
     assert_eq!(rows["doors"], 200);
 }
 
+/// A short schedule takes the room left under an earlier column before it opens a new sheet.
+#[test]
+fn a_short_schedule_fills_the_foot_of_a_column() {
+    let reg = Region::of("iso", "A3").unwrap();
+    let text = |k: &str| k.to_string();
+    let mut filled = 0;
+    for n in 1..14 {
+        let mut flow: Vec<(String, Table)> = (0..n).map(|i| (format!("t{i}"), schedule("rooms", 16))).collect();
+        flow.push(("short".into(), schedule("doors", 2)));
+        let parts = flow_tables(&flow, &reg, &text);
+        assert_eq!(parts.len(), n + 1);
+        let at = |p: &Part| (p.page, p.pos.0);
+        let short = parts.iter().find(|p| p.key == "short").unwrap();
+        for p in parts.iter().filter(|p| p.key != "short") {
+            filled += (at(short) < at(p)) as usize;
+            let apart = p.pos.1 - p.h >= short.pos.1 - 1e-6 || short.pos.1 - short.h >= p.pos.1 - 1e-6;
+            assert!(apart || at(short) != at(p), "{short:?} lies on {p:?}");
+        }
+        assert!(short.pos.1 - short.h >= reg.frame[1] - 1e-6, "{short:?}");
+    }
+    assert!(filled > 0, "every short schedule went to the end");
+}
+
 /// The GOST title block these tests check (form 3, its fields and its decimal comma); a new set
 /// takes the country's, ISO without one.
 fn gost_options() -> DsetOptions {
@@ -269,6 +292,7 @@ fn three_storey_set_is_complete_and_clean() {
     for &id in &r.ids {
         for (_, p) in r.m.schedule_places(id).unwrap() {
             let (k, range) = page_key(&p.schedule);
+            let k = k.trim_end_matches("~all");
             let n = match range {
                 Some(x) => x.len(),
                 None => sched(k).map(|t| t.rows.len()).unwrap_or(0),
@@ -1524,13 +1548,13 @@ fn curtain_walls_are_scheduled_with_the_windows() {
     let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
     let base = tables(&made);
     let sched = |k: &str| match k {
-        "curtains" => Some(schedule("CW", 3)),
+        "curtains~all" => Some(schedule("CW", 3)),
         _ => base(k),
     };
     let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx_for(&text, &sched)).unwrap();
     let keys: Vec<&str> = p.plan.sheets.iter().flat_map(|s| &s.schedules).map(|s| page_key(&s.key).0).collect();
     let at = |k: &str| keys.iter().position(|x| *x == k).unwrap_or_else(|| panic!("no {k} in {keys:?}"));
-    assert!(at("windows") < at("curtains"), "{keys:?}");
+    assert!(at("windows") < at("curtains~all"), "{keys:?}");
 }
 
 /// Planting within the building is the building's (review of #70): an atrium tree and a green

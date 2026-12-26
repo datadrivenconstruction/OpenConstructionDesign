@@ -3,6 +3,7 @@
 //! Own title block editor: a template's cells in a list and on a live preview, problems in
 //! words, Save and Use through `io::apply_stamp_edit` (the function of the AI tool), JSON files.
 
+use crate::off_why::Why as _;
 use super::props::{pick_row, text_row};
 use super::*;
 use ddc_ui::widgets::{self, NumberField, NumberFormat};
@@ -479,7 +480,7 @@ fn export(d: &mut TplEditor, ru: bool) {
     else {
         return;
     };
-    d.note = Some(match ddc_model::fs::write(&path, d.tpl.to_file()) {
+    d.note = Some(match ddc_io::fsutil::replace_durably_bytes(&path, d.tpl.to_file().as_ref()) {
         Ok(()) => (
             false,
             msg(
@@ -602,7 +603,7 @@ pub(super) fn stamp_tpl_window(
                         })
                         .inner;
                     let r = match &first {
-                        Some(w) => r.on_disabled_hover_text(w),
+                        Some(w) => r.why_hover(w),
                         None => r.on_hover_text(tw(ru, "save_tip")),
                     };
                     if r.clicked() {
@@ -676,7 +677,7 @@ pub(super) fn stamp_tpl_window(
                         })
                         .inner;
                     let r = match &why_add {
-                        Some(w) => r.on_disabled_hover_text(w),
+                        Some(w) => r.why_hover(w),
                         None => r.on_hover_text(tw(ru, "add_tip")),
                     };
                     if r.clicked() {
@@ -688,7 +689,7 @@ pub(super) fn stamp_tpl_window(
                             widgets::Button::quiet(&tw(ru, "remove")).show(ui, &th)
                         })
                         .inner;
-                    if r.on_disabled_hover_text(tw(ru, "pick_cell")).clicked() {
+                    if r.why_hover(tw(ru, "pick_cell")).clicked() {
                         d.remove_cell();
                     }
                 });
@@ -752,7 +753,7 @@ pub(super) fn stamp_tpl_window(
                     let r = if stored {
                         r.on_hover_text(tw(ru, "delete_tip"))
                     } else {
-                        r.on_disabled_hover_text(tw(ru, "not_saved"))
+                        r.why_hover(tw(ru, "not_saved"))
                     };
                     if let (true, Some(s)) = (r.clicked(), &d.stored) {
                         act = Some(io::StampEdit {

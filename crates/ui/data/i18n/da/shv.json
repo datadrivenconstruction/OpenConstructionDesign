@@ -1,4 +1,6 @@
 {
+ "shv.scope_all": "hele bygningen",
+ "shv.scope": "Omfang",
  "shv.plan": "Plan",
  "shv.schedule": "Liste",
  "shv.active_view_drag_the_frame_sides_t": "Aktiv visning · træk rammens sider for at beskære · Esc for at afslutte",

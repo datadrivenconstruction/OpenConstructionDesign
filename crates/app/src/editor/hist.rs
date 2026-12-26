@@ -30,6 +30,7 @@ fn key(c: &Cmd) -> String {
         Cmd::LevelEdit(..) => "hist.level_edit",
         Cmd::LevelDelete(..) => "hist.level_delete",
         Cmd::Xlsx(..) => "hist.bulk",
+        Cmd::Op(f) if crate::project_ui::is_recalc(f) => "requant.recalc",
         Cmd::Op(..) => "hist.modify",
         Cmd::Ext(r) => return format!("tool.{}", r.label),
         Cmd::Underlay(..) => "hist.underlay",

@@ -16,6 +16,8 @@ use std::collections::HashMap;
 /// Width of a value field, points; a roof edge field is narrower.
 const FIELD_W: f32 = 92.0;
 const EDGE_W: f32 = 60.0;
+/// Widest the slim bar grows with its values shown.
+const MORE_W: f32 = 520.0;
 /// Roof edges shown as fields; a roof with more is edited in the properties panel.
 const EDGES_MAX: usize = 8;
 
@@ -23,6 +25,8 @@ const EDGES_MAX: usize = 8;
 #[derive(Default)]
 pub struct Bar {
     key: Option<(u64, u64)>,
+    /// The slim bar shows its values ("more"); closed again by another selection.
+    pub more: bool,
     items: Vec<(&'static str, i64)>,
     kinds: Vec<(&'static str, usize)>,
     fields: Vec<Field>,
@@ -62,15 +66,14 @@ pub fn field_id(name: &str) -> egui::Id {
 }
 
 fn label_of(name: &str) -> String {
+    if name == ce::LENGTH {
+        return tr("quick.hud.length", &[]);
+    }
     tr(&format!("click.f.{name}"), &[])
 }
 
 fn kind_label(t: &str, n: usize) -> String {
-    let key = format!("phui.kind.{t}");
-    let name = match tr(&key, &[]) {
-        s if s == key || s.is_empty() => t.replace('_', " "),
-        s => s,
-    };
+    let name = ce::kind_title(t);
     if n > 1 {
         format!("{name} \u{b7} {n}")
     } else {
@@ -88,6 +91,7 @@ impl Bar {
         }
         let same_sel = self.key.is_some_and(|k| k.0 == key.0);
         self.key = Some(key);
+        self.more &= same_sel;
         self.items = ce::items(&ed.selection);
         self.kinds = ce::kinds(&self.items);
         self.fields = ce::fields(&ed.model, &self.items);
@@ -137,6 +141,9 @@ impl Bar {
 /// Steps for `name` typed as `text` over the selection, or why the text is refused.
 fn steps_for(app: &EditorApp, bar: &Bar, f: &Field, text: &str) -> Result<Vec<crate::ai::modify_plan::ToolStep>, String> {
     let v = ce::to_si(f.kind, text, app.ed.tool.units)?;
+    if f.name == ce::LENGTH && !ddc_model::num_text::parse_stored(&v).is_some_and(|v| v > 1e-6) {
+        return Err(tr("click.err.number", &[]));
+    }
     Ok(ce::set_steps(&app.ed.model, &bar.items, f.name, &v))
 }
 
@@ -191,6 +198,10 @@ impl EditorApp {
         let n = bar.items.len();
         let mixed = f.value.is_none();
         let lid = ui.label(th.rich(Role::Caption, &label).color(th.c("text.secondary"))).id;
+        if f.kind == "text" && !ce::FREE_TEXT.contains(&f.name) {
+            self.click_words(ui, bar, f, &label);
+            return;
+        }
         let key = f.name.to_string();
         let mut buf = bar.bufs.get(&key).cloned().unwrap_or_default();
         let err = bar.err.as_ref().filter(|e| e.0 == key).map(|e| e.1.clone());
@@ -410,6 +421,35 @@ impl EditorApp {
         }
     }
 
+    /// A value made of fixed words: a list with translated labels. Another value (a distance,
+    /// a railing's host) reads in words too; its caption stands before it.
+    fn click_words(&mut self, ui: &mut egui::Ui, bar: &mut Bar, f: &Field, label: &str) {
+        let th = self.sh.theme.clone();
+        let list = ce::choices(f.name);
+        let value = f.value.as_deref();
+        if list.is_empty() {
+            let shown = value.map_or_else(|| "\u{2014}".to_string(), ce::host_title);
+            ui.label(th.rich(Role::Caption, &shown).color(th.c("text.primary")));
+            return;
+        }
+        let names: Vec<&str> = list.iter().map(|o| o.1.as_str()).collect();
+        let at = value.and_then(|v| list.iter().position(|o| o.0 == v));
+        let mut sel = at.unwrap_or(usize::MAX);
+        let other = at.is_none().then(|| match value.and_then(ddc_model::num_text::parse_stored) {
+            Some(v) => crate::units::display_length(v, self.ed.tool.units),
+            None => "\u{2014}".to_string(),
+        });
+        let r = widgets::dropdown_shown(ui, &th, ("ddc.clickbar.words", f.name), &mut sel, &names, Some(110.0), None, None, other.as_deref());
+        let n = bar.items.len().to_string();
+        let r = widgets::rich_tooltip(r, &th, label, &tr(if bar.items.len() > 1 { "click.tip.group" } else { "click.tip.one" }, &[("n", n.as_str())]), "");
+        if r.changed() {
+            if let Some((v, _)) = list.get(sel) {
+                let steps = ce::set_steps(&self.ed.model, &bar.items, f.name, v);
+                self.click_commit(bar, f.name, Some(Ok(steps)));
+            }
+        }
+    }
+
     /// A list of the element API (`ce::picks`): its caption, the options, the written value
     /// through the same steps as a typed one; a mixed or unlisted value shows a dash.
     fn click_pick(&mut self, ui: &mut egui::Ui, bar: &mut Bar, p: &ce::Pick) {
@@ -533,6 +573,24 @@ impl EditorApp {
                 ui.add_space(k::GAP);
                 self.click_actions(ui, &bar, cat_key, out);
             });
+            self.click_values(ui, &mut bar);
+        });
+        self.chrome.rail.click = bar;
+    }
+
+    /// Everything the bar holds under its actions: values, joins, checks, edges, the read-only
+    /// measures, the locks of walls and the list of all commands.
+    fn click_values(&mut self, ui: &mut egui::Ui, bar: &mut Bar) {
+        let rtl = ddc_ui::i18n::rtl();
+        let row = |rtl: bool| {
+            if rtl {
+                egui::Layout::right_to_left(egui::Align::Center).with_main_wrap(true)
+            } else {
+                egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true)
+            }
+        };
+        let row_h = |ui: &egui::Ui| egui::vec2(ui.available_width(), k::BUTTON);
+        {
             let fields = bar.fields.clone();
             if !fields.is_empty() {
                 ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
@@ -540,9 +598,9 @@ impl EditorApp {
                     ui.add_space(k::INSET);
                     for f in &fields {
                         if f.kind == "level" {
-                            self.click_level(ui, &mut bar, f);
+                            self.click_level(ui, bar, f);
                         } else {
-                            self.click_field(ui, &mut bar, f);
+                            self.click_field(ui, bar, f);
                         }
                         ui.add_space(k::INSET);
                     }
@@ -555,7 +613,7 @@ impl EditorApp {
                     ui.spacing_mut().item_spacing.x = k::INSET;
                     ui.add_space(k::INSET);
                     for p in &picks {
-                        self.click_pick(ui, &mut bar, p);
+                        self.click_pick(ui, bar, p);
                         ui.add_space(k::INSET);
                     }
                 });
@@ -565,14 +623,14 @@ impl EditorApp {
                 ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
                     ui.spacing_mut().item_spacing.x = k::INSET;
                     ui.add_space(k::INSET);
-                    self.click_stair_checks(ui, &bar);
+                    self.click_stair_checks(ui, bar);
                 });
             }
             if bar.railing.is_some() || !bar.railing_hosts.is_empty() {
                 ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
                     ui.spacing_mut().item_spacing.x = k::INSET;
                     ui.add_space(k::INSET);
-                    self.click_railing(ui, &bar);
+                    self.click_railing(ui, bar);
                 });
             }
             // a roof's edges get their own row: with the level picker one row outgrows a narrow canvas
@@ -580,14 +638,14 @@ impl EditorApp {
                 ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
                     ui.spacing_mut().item_spacing.x = k::INSET;
                     ui.add_space(k::INSET);
-                    self.click_edges(ui, &mut bar, false);
+                    self.click_edges(ui, bar, false);
                 });
             }
             if bar.eaves.as_ref().is_some_and(|e| e.0.len() <= EDGES_MAX) {
                 ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
                     ui.spacing_mut().item_spacing.x = k::INSET;
                     ui.add_space(k::INSET);
-                    self.click_edges(ui, &mut bar, true);
+                    self.click_edges(ui, bar, true);
                 });
             }
             // why the last value was refused, under the fields, in full
@@ -598,8 +656,50 @@ impl EditorApp {
                 let l = egui::Label::new(th.rich(Role::Caption, &short).color(th.c("error"))).wrap_mode(egui::TextWrapMode::Extend);
                 ui.add(l).on_hover_text(e.as_str());
             }
-        });
-        self.chrome.rail.click = bar;
+            ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
+                ui.spacing_mut().item_spacing.x = k::INSET;
+                ui.add_space(k::INSET);
+                self.click_extras(ui, bar.fields.iter().any(|f| f.name == ce::LENGTH));
+            });
+        }
+    }
+
+    /// Measures that are only read (length, area, thickness), the locks of selected walls and the
+    /// menu with every command of the selection.
+    fn click_extras(&mut self, ui: &mut egui::Ui, typed_length: bool) {
+        let th = self.sh.theme.clone();
+        let u = self.ed.tool.units;
+        if let Some(h) = crate::quick::hud::build(&self.ed) {
+            let various = self.sh.cat.t("quick.various");
+            // a room's name has its own field
+            for f in h.fields.iter().filter(|f| {
+                f.edit.is_none() && f.key != "quick.hud.name" && !(typed_length && f.key == "quick.hud.length")
+            }) {
+                let label = self.sh.cat.t(f.key);
+                ui.label(th.rich(Role::Caption, &label).color(th.c("text.secondary")));
+                let value = crate::quick::hud::text(&f.val, u, false, &various);
+                ui.label(th.rich(Role::Caption, &value).color(th.c("text.primary")));
+                ui.add_space(k::INSET);
+            }
+        }
+        let walls = crate::constraints_ui::selected_walls(&self.ed);
+        let ru = crate::ui_is_ru();
+        let mut lock = None;
+        for kind in crate::constraints_ui::suggest(&self.ed.model, &walls) {
+            let (label, tip) = (crate::constraints_ui::title_lang(ru, kind), crate::constraints_ui::tip_lang(ru, kind));
+            let b = widgets::Button::secondary(&label).small().tooltip(&tip, "");
+            if b.show_icon(ui, &th, &mut self.sh.icons, crate::constraints_ui::icon(kind)).clicked() {
+                lock = Some(kind);
+            }
+        }
+        if let Some(kind) = lock {
+            crate::constraints_ui::add(&mut self.ed, kind);
+        }
+        let all = self.sh.cat.t("quick.hud.all");
+        let r = widgets::Button::quiet(&all).small().show(ui, &th);
+        if r.clicked() {
+            crate::quick::menu::open_at(self, r.rect.left_bottom());
+        }
     }
 
     /// The slim bar: one row of the kind's actions. Type, values, edges and joins are in the
@@ -607,17 +707,35 @@ impl EditorApp {
     pub(super) fn click_bar_slim(&mut self, ui: &mut egui::Ui, cat_key: &str, out: &mut Option<String>) {
         let mut bar = std::mem::take(&mut self.chrome.rail.click);
         bar.refresh(&self.ed);
-        ui.horizontal(|ui| {
-            ui.set_min_height(k::BUTTON);
-            ui.spacing_mut().item_spacing.x = k::INSET;
-            self.click_actions(ui, &bar, cat_key, out);
-            // the values are in the docked properties; when the user folded them, a button, no forced opening
-            if !self.props_expanded() {
-                let th = self.sh.theme.clone();
-                let text = ddc_ui::rtl::display(&self.sh.cat.t("ctxbar.show_props")).into_owned();
-                if ddc_ui::widgets::Button::secondary(&text).show(ui, &th).clicked() {
-                    *out = Some("ui.panel.props_show".into());
+        ui.vertical(|ui| {
+            ui.horizontal(|ui| {
+                ui.set_min_height(k::BUTTON);
+                ui.spacing_mut().item_spacing.x = k::INSET;
+                self.click_actions(ui, &bar, cat_key, out);
+                let tip = self.sh.cat.t("sb.more.title");
+                let chevron = ddc_ui::widgets::button::IconButton::new(ddc_ui::icons::ctl::CHEVRON_DOWN, &tip).selected(bar.more);
+                let ctx = ui.ctx().clone();
+                if widgets::with_icons(&ctx, |icons| chevron.show(ui, &self.sh.theme, icons)).clicked() {
+                    bar.more = !bar.more;
                 }
+                // the values are in the docked properties; when the user folded them, a button, no forced opening
+                if !self.props_expanded() {
+                    let th = self.sh.theme.clone();
+                    let text = ddc_ui::rtl::display(&self.sh.cat.t("ctxbar.show_props")).into_owned();
+                    if ddc_ui::widgets::Button::secondary(&text).show(ui, &th).clicked() {
+                        *out = Some("ui.panel.props_show".into());
+                    }
+                }
+            });
+            if bar.more {
+                ui.set_max_width(MORE_W.min(ui.ctx().screen_rect().width() - 4.0 * k::EDGE));
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing.x = k::INSET;
+                    self.click_kinds(ui, &bar);
+                    ui.add_space(k::GAP);
+                    self.click_type(ui, &mut bar);
+                });
+                self.click_values(ui, &mut bar);
             }
         });
         self.chrome.rail.click = bar;
@@ -650,7 +768,10 @@ impl EditorApp {
                 self.sh.ribbon.blocked_reason(&self.sh.reg, id).map_or_else(|| tr("click.off", &[]), str::to_string)
             };
             if btn_reason(ui, self, r, egui::Id::new(("ctxbar", id.as_str())), &icon, &label, &keys, en, &why) {
-                *out = Some(id.clone());
+                // the bar's assistant button changes selected elements with words, else asks
+                if id != widgets::ribbon::ASK_AI_CMD || !crate::ai::ui::edit_words_open(self, r.left_bottom()) {
+                    *out = Some(id.clone());
+                }
             }
         }
         if flips {

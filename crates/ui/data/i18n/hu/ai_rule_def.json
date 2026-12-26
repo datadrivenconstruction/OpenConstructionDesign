@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "A(z) {0} elem {1} m magasságban a(z) {2} szint tetejénél ({3} m) van vagy fölötte",
  "ai.check.off_level_below": "{0} {1} m-rel a(z) {2} szint alatt van",
  "ai.check.shaft_cuts_nothing": "A(z) {0} aknája nem vág át födémet, mennyezetet vagy tetőt",
- "ai.check.stair_outside_shaft": "A lépcső {0} m-rel a(z) {1} kívül fut"
+ "ai.check.stair_outside_shaft": "A lépcső {0} m-rel a(z) {1} kívül fut",
+ "ai.check.motion_skipped": "A mozgás nincs ellenőrizve: {a}; az ütközésvizsgálat csak a megrajzolt helyzetre terjed ki",
+ "ai.check.motion_unbounded": "A mozgás nincs ellenőrizve: {a}; a képlet nem korlátozza az utat",
+ "ai.check.motion_blocked": "A mozgás akadályozott: {a} × {b}",
+ "ai.check.room_above_storey": "A helyiség {0} m magas egy {1} m-es szinten",
+ "ai.check.stair_no_arrival": "A lépcső padló nélküli helyre érkezik: a legközelebbi padló {0} m-re van",
+ "ai.check.wall_in_opening": "Egy fal a(z) {0} belsejében végződik",
+ "ai.check.grid_clear": "A(z) {0} raszter egyetlen falat vagy oszlopot sem érint",
+ "ai.check.grid_not_checked": "A raszterek nincsenek ellenőrizve: a projekt importált hálókat tartalmaz",
+ "ai.check.clash_touch": "Érintkezés: {a} és {b} (érintkezési hossz, átfedés nélkül)"
 }

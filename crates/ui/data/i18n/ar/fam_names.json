@@ -170,5 +170,6 @@
  "fam.type.span": "بحر",
  "fam.name.heat_generator": "مولّد حرارة",
  "fam.name.cooling_cassette": "كاسيت تبريد",
- "fam.name.water_entry": "مدخل المياه"
+ "fam.name.water_entry": "مدخل المياه",
+ "fam.name.fire_water_entry": "مدخل مياه الإطفاء"
 }

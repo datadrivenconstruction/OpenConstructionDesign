@@ -72,5 +72,16 @@
  "links.changed": "Файлът е променен.",
  "links.changed_toast": "Свързаният файл „{name}“ е променен. Презаредете го в Връзки, когато сте готови.",
  "links.later": "По-късно",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.ghosts": "Призраци в 3D",
+ "diff.ghosts_failed": "Призраците не можаха да се изградят: {e}",
+ "diff.ghosts_working": "Изграждане на призраците…",
+ "diff.hint.ghosts": "Показва добавените и променените елементи като оцветени обвивки, а премахнатите като прекъснати призраци; видовете по-горе определят какво се вижда",
+ "diff.hint.report": "Запазете всяко променено поле и промените в количествата и разходите по материали като XLSX или PDF",
+ "diff.report": "Отчет…",
+ "diff.report_failed": "Сравнението не беше записано: {e}",
+ "diff.report_file": "сравнение на версии",
+ "diff.report_model": "отвореният модел",
+ "diff.report_saved": "Сравнението е записано: {file}",
+ "diff.report_working": "Записване на {file}…"
 }

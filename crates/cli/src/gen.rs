@@ -27,7 +27,7 @@ pub fn run(a: &GenArgs, json_out: bool, quiet: bool) -> (String, i32) {
     let mut r = execute(a, quiet);
     if let (Ok(rep), Some(path)) = (&r, &a.metrics) {
         let text = serde_json::to_string_pretty(&rep.mep).unwrap_or_default();
-        if let Err(e) = std::fs::write(path, text) {
+        if let Err(e) = ddc_io::fsutil::replace_durably_bytes(path, text.as_bytes()) {
             r = Err(("output", format!("cannot write {}: {e}", path.display()), None));
         }
     }

@@ -684,14 +684,16 @@ impl Model {
     pub fn topic_resolve(&self, elems: &mut [TopicElem]) -> Result<usize, Error> {
         let db = self.sql();
         let mut by_ref = db.prepare("SELECT guid FROM ext_ref WHERE kind=?1 AND ref=?2 LIMIT 1")?;
-        let mut by_guid = db.prepare("SELECT kind, ref FROM ext_ref WHERE guid=?1 LIMIT 1")?;
+        let mut by_guid = db.prepare("SELECT kind, ref FROM ext_ref WHERE guid=?1 OR (guid > ?1 || '~' AND guid < ?1 || char(127)) \
+             ORDER BY guid LIMIT 1")?;
         let mut unmatched = 0;
         for e in elems.iter_mut() {
             if e.matched() {
                 if e.guid.is_none() {
                     e.guid = by_ref
-                        .query_row(params![e.table, e.id], |r| r.get(0))
-                        .optional()?;
+                        .query_row(params![e.table, e.id], |r| r.get::<_, String>(0))
+                        .optional()?
+                        .map(|g| crate::ifc_guid(&g).to_string());
                 }
                 continue;
             }

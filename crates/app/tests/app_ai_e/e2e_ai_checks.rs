@@ -431,3 +431,23 @@ fn all_like_refuses_a_finding_that_is_not_a_clash() {
     assert!(err && text.contains("clash findings only"), "{text}");
     assert!(s.plan().is_none());
 }
+
+#[test]
+fn an_edit_that_breaks_a_family_rule_is_said_in_the_same_reply() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.reload().unwrap();
+    let family = json!({"name": "Ledge", "category": "furniture",
+        "params": [{"name": "Depth", "type": "length", "unit": "mm", "default": 50, "scope": "instance"}],
+        "forms": [{"name": "Slab", "extrude": {"rect": [0, 0, "400mm", "Depth"]}, "z": [0, "20mm"]}],
+        "types": [{"name": "Std", "values": {}}],
+        "expect": {"rules": ["rule Depth <= 100mm"]}});
+    let provider = ScriptedProvider::new(script(vec![
+        tool("define_family", json!({"title": "Ledge", "why": "asked for", "family": family})),
+        tool("create_elements", json!({"title": "Ledges", "why": "asked for", "cat": "comp",
+            "items": [{"family": "Ledge", "type": "Std", "at": [1.0, 1.0, 0.0], "values": {"Depth": 0.3}}]})),
+    ]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "place a ledge", Mode::Propose);
+    let said = tool_results(&provider);
+    assert!(said.iter().any(|r| r.0.contains("family_rules") && r.0.contains("Depth <= 100mm")), "{said:?}");
+}

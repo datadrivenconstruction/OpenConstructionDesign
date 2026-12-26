@@ -364,7 +364,7 @@ pub fn window(ctx: &egui::Context, st: &mut PanelUi, cx: &Cx<'_>) {
         sent_open,
         ..
     } = st;
-    Dialog::new("ai.sent", &title, DialogSize::Wide)
+    Dialog::new("ai.sent", &title, DialogSize::Wide).left_to_right("code: the request as sent")
         .open(sent_open)
         .scroll_body()
         .show(ctx, |ui| {

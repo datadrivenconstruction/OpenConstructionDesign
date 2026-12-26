@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "Zatrzymano na: {what}, pominięto: {left}.",
+ "ai.stopped.person": "Zatrzymane przez Ciebie, pominięto: {left}.",
+ "ai.stopped.calls": "tych wywołań nie wykonano: {calls}",
+ "ai.stopped.rest": "reszta prośby, nie została dokończona",
+ "ai.cost.chat_total": "cały czat: {n} tokenów",
+ "ai.cost.price_date": "ceny z dnia {date}",
+ "ai.cost.estimated": "Serwer nie podał zużycia: tokeny są liczone na podstawie rozmiaru tekstu i cena nie jest pokazywana.",
+ "ai.cost.no_price": "brak ceny",
+ "ai.cost.price_old": "Te ceny mają ponad 90 dni; sprawdź je u dostawcy.",
+ "ai.settings.price_date": "Ceny z dnia",
+ "ai.settings.price_date_bad": "Wpisz datę w formacie RRRR-MM-DD.",
+ "ai.settings.limits_unknown": "Przed każdym zapytaniem jego rozmiar jest szacowany na podstawie tekstu do wysłania, a odpowiedź mieści się w tym, co pozostało. Nie wiadomo z góry, jak dostawca liczy tokeny, rabaty za pamięć podręczną i inne opłaty, więc limit może zostać nieznacznie przekroczony; pierwsze zapytanie jest wysyłane, nawet jeśli sam jego tekst przekracza limit tokenów. Bez cen limit kwotowy niczego nie zatrzymuje; drugi model bez cen jest liczony do limitu po cenach modelu głównego."
+}

@@ -7,91 +7,11 @@ use super::boxdrag::ray_line_param;
 use crate::viewport::Viewport;
 use ddc_render::glam::Vec3;
 use ddc_render::{Aabb, HalfSpace};
+pub use ddc_view::section::{snapped, FreePlane, SNAP_DEG};
 use egui::{Pos2, Rect, Sense, Vec2};
 
-/// A dragged turn this close to a quarter turn lands on it, degrees.
-pub const SNAP_DEG: f32 = 3.0;
 /// Screen length of the turn handle's arm, px.
 const ARM_PX: f32 = 70.0;
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FreePlane {
-    /// Unit normal towards the side that is cut away.
-    pub n: Vec3,
-    /// The point the plane was laid on (the pivot of the offset).
-    pub at: Vec3,
-    /// How far the plane stands from `at`, into the model, m.
-    pub offset: f32,
-}
-
-impl FreePlane {
-    pub fn new(at: Vec3, out: Vec3) -> Option<Self> {
-        Some(Self {
-            n: out.try_normalize()?,
-            at,
-            offset: 0.0,
-        })
-    }
-
-    pub fn half_space(&self) -> HalfSpace {
-        HalfSpace {
-            n: self.n,
-            d: self.n.dot(self.at) - self.offset,
-        }
-    }
-
-    /// The point of the plane its handles stand on.
-    pub fn grip(&self) -> Vec3 {
-        self.at - self.n * self.offset
-    }
-
-    /// The other side is cut; the plane stays.
-    pub fn flipped(self) -> Self {
-        Self {
-            n: -self.n,
-            offset: -self.offset,
-            ..self
-        }
-    }
-
-    /// A floor or ceiling face has no angle about the vertical.
-    pub fn turns(&self) -> bool {
-        self.n.truncate().length() > 0.02
-    }
-
-    /// Direction of the normal in plan, degrees from +X, 0..360.
-    pub fn angle(&self) -> f32 {
-        self.n.y.atan2(self.n.x).to_degrees().rem_euclid(360.0)
-    }
-
-    /// Turned about the vertical through the grip so the normal looks at `deg`; the tilt stays.
-    pub fn turned(self, deg: f32) -> Self {
-        let grip = self.grip();
-        let flat = self.n.truncate().length();
-        let (s, c) = deg.to_radians().sin_cos();
-        let n = Vec3::new(c * flat, s * flat, self.n.z).normalize_or(self.n);
-        Self {
-            n,
-            at: grip + n * self.offset,
-            offset: self.offset,
-        }
-    }
-
-    /// The scene's level elevation went up by `dz`: the plane stays in the model.
-    pub fn lower(&mut self, dz: f32) {
-        self.at.z -= dz;
-    }
-}
-
-/// A turn near a quarter turn snaps to it.
-pub fn snapped(deg: f32) -> f32 {
-    let q = (deg / 90.0).round() * 90.0;
-    if (deg - q).abs() <= SNAP_DEG {
-        q.rem_euclid(360.0)
-    } else {
-        deg.rem_euclid(360.0)
-    }
-}
 
 /// The button: waits for a face; again: not after all; with such a plane on the view: it goes.
 pub fn press(v: &mut Viewport) {

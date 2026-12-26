@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Нұсқалар"
+ "ribbon.split_tip": "Нұсқалар",
+ "ribbon.pin": "Жылдам қатынау тақтасына қосу",
+ "ribbon.pin_full": "Жылдам қатынау тақтасы толы ({max} пәрмен). Алдымен біреуін алып тастаңыз.",
+ "ribbon.types.door": "Есік түрлері",
+ "ribbon.types.none": "Бұл жобада әзірге түрлер жоқ",
+ "ribbon.types.wall": "Қабырға түрлері",
+ "ribbon.types.window": "Терезе түрлері",
+ "ribbon.unpin": "Жылдам қатынау тақтасынан алып тастау"
 }

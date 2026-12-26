@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "Arkusz złożeniowy zaznaczenia",
+ "cmd.view.assembly_sheet.desc": "Tworzy jeden arkusz dla zaznaczonych elementów: rzut, elewacje, przekrój, wymiary gabarytowe, wykaz części i tabliczka rysunkowa, w największej skali, która się mieści.",
+ "asm.col.part": "Część",
+ "asm.done": "Utworzono arkusz złożeniowy {number}.",
+ "asm.iso": "Widok 3D",
+ "asm.mixed": "elementów: {n}",
+ "asm.none": "Najpierw zaznacz elementy.",
+ "asm.parts": "Wykaz części",
+ "asm.sheet": "Złożenie: {what}"
+}

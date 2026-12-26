@@ -286,6 +286,9 @@ fn build(
     let t = Instant::now();
     let mut ed = open(&a.file)?;
     step("open", t, steps, progress)?;
+    if ed.model.old_figures() {
+        notes.push(json!({"step": "open", "what": crate::file_pick::OLD_NOTE}));
+    }
     let p = assemble(&mut ed, a, steps, notes, progress, Some(work), depth, brief_bytes, brief, parent, revision_id, created_at)?;
 
     let t = Instant::now();

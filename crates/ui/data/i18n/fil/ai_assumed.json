@@ -4,11 +4,11 @@
  "ai.assumed.live": "live load {v} kN/m²",
  "ai.assumed.roof": "bubong {v} kN/m²",
  "ai.assumed.prelim": "Walang karga ng hangin, lindol, o crane. Paunang, kailangang suriin ng inhinyero.",
- "ai.assumed.prelim_wind": "Hangin {v} kN/m² ayon sa ibinigay. Walang karga ng lindol o crane. Paunang resulta, dapat suriin ng inhinyero.",
- "ai.assumed.prelim_wind_walls": "Ibinigay ang hanging {v} kN/m², pero mga shear wall lang ang nagawa, at hindi sinusuri ang mga pader sa hangin. Walang karga ng lindol o crane. Paunang resulta, dapat suriin ng inhinyero.",
  "ai.assumed.limits": "Sakop: pagkakatuloy ng mga konkretong biga, cantilever, point load, stirrup para sa shear, bakal ng raft ayon sa span at karga. Hindi sakop: lubhang di-pantay na span, rurok ng moment sa ibabaw ng haligi, punching, pagbaluktot ng haligi dahil sa di-pantay na span o frame, slab na tuloy-tuloy sa biga, uplift, malambot o di-pantay na lupa, pader sa raft. Kailangang suriin ng inhinyero. Hindi rin sinuri: shear ng raft, paglundo ng slab, creep ng kahoy, sunog, katatagan laban sa hangin, moment sa mga haligi sa gilid at sulok. Kailangan ng punching check ang mga flat slab sa haligi.",
  "ai.assumed.skipped": "Mga elementong nilaktawan dahil may bakal na: {n}. Maaaring mahina ang sizing ng mas lumang bersyon: burahin ang lumang reinforcement at patakbuhin muli.",
  "ai.assumed.small": "Babala: may mga miyembro o footing na maliit para sa karga nila; pinapangalanan sila ng mga tala ng sagot.",
  "ai.assumed.founded": "Mga haligi at pader na nilaktawan dahil may pundasyon na: {n}. Maaaring maliit ang sizing ng mas lumang bersyon: burahin ang lumang pundasyon at patakbuhin muli.",
- "ai.assumed.lost": "Babala: ang karga ng isang sahig o bubong ay walang nakitang suporta at wala sa alinman sa mga sukat na ito; pinapangalanan ito ng mga tala ng sagot."
+ "ai.assumed.lost": "Babala: ang karga ng isang sahig o bubong ay walang nakitang suporta at wala sa alinman sa mga sukat na ito; pinapangalanan ito ng mga tala ng sagot.",
+ "ai.assumed.prelim_wind": "Hangin {v} kN/m² ayon sa ibinigay. Walang karga ng lindol o crane. Paunang resulta, dapat suriin ng inhinyero.",
+ "ai.assumed.prelim_wind_walls": "Ibinigay ang hanging {v} kN/m², pero mga shear wall lang ang nagawa, at hindi sinusuri ang mga pader sa hangin. Walang karga ng lindol o crane. Paunang resulta, dapat suriin ng inhinyero."
 }

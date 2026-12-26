@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Zastosuj poprawkę",
  "clash_list.err.tol": "Tolerancja: wpisz długość (0 lub więcej), np. 50 lub 2 in",
  "clash_list.sleeve_no_host": "Tuleja wymaga ściany lub płyty stropowej w parze",
- "clash_list.err.gap": "Odstęp: wpisz długość (0 lub więcej), np. 50 lub 2 in"
+ "clash_list.err.gap": "Odstęp: wpisz długość (0 lub więcej), np. 50 lub 2 in",
+ "clash_list.fix_all": "Napraw wszystkie takie",
+ "clash_list.fix_all_apply": "Napraw {n}",
+ "clash_list.fix_all_done": "Naprawiono {fixed} z {found} przecięć w jednym kroku",
+ "clash_list.fix_all_hint": "Wybrana poprawka dla każdego przecięcia tego samego systemu przez ten sam typ elementu; najpierw widać liczbę, a jedno cofnięcie odwraca wszystko",
+ "clash_list.fix_all_none": "W tej grupie nie ma czego naprawiać",
+ "clash_list.fix_all_preview": "Można naprawić {fixable} z {found} przecięć, {skipped} zostaje"
 }

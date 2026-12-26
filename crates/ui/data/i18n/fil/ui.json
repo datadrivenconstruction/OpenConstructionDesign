@@ -193,5 +193,6 @@
   "one": "# babala",
   "other": "# na babala"
  },
- "hint.section.next": "Section: pumili ng dulo ng linya, nakatingin ang view sa kaliwa nito · Space baligtarin ang view · Esc itapon ang punto"
+ "hint.section.next": "Section: pumili ng dulo ng linya, nakatingin ang view sa kaliwa nito · Space baligtarin ang view · Esc itapon ang punto",
+ "palette.did_you_mean": "Ang ibig mo bang sabihin ay…"
 }

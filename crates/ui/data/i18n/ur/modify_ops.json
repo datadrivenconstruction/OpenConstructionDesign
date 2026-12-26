@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "لیول فاصلے کا لاک",
  "modify_ops.con.top_to_level": "اوپر سے لیول تک",
  "modify_ops.op.pick_offset": "دیوار، لائن عنصر یا سلیب منتخب کریں",
+ "modify_ops.line.follow": "گرڈ وہاں منتقل نہیں ہو سکتا: {what} خراب ہو جاتا۔ کچھ نہیں بدلا۔",
  "modify_ops.line.not_line": "اس عنصر میں کوئی کٹنے والی لائن نہیں",
  "modify_ops.line.hosted": "یہ اپنے میزبان ({what}) کی پیروی کرتا ہے: پہلے میزبان بدلیں یا اسے الگ کریں",
  "modify_ops.line.steel": "اسٹیل کنکشن {what} اسے جوڑتا ہے: پہلے کنکشن حذف کریں",

@@ -72,6 +72,50 @@ fn angle(v: f64, unit: &str) -> Option<(f64, &'static str)> {
     })
 }
 
+/// Shorter chords than this make a sampled curve: the input grid would turn it into a zigzag, m.
+const CURVE_CHORD_M: f64 = 0.02;
+
+/// A path polyline with such chords keeps its points to 0.1 um, far below the body tolerance.
+fn fine_curve(o: &mut serde_json::Map<String, J>) -> bool {
+    if !o.contains_key("closed") {
+        return false;
+    }
+    let Some(pts) = o.get("pts").and_then(J::as_array) else {
+        return false;
+    };
+    // a path in space; a flat profile outline has faces to meet and stays on the grid
+    if pts.first().is_none_or(|p| p.get("z").is_none()) {
+        return false;
+    }
+    let at = |p: &J| {
+        let k = p["unit"].as_str().and_then(|u| len(1.0, u).map(|_| u))?;
+        let f = match k {
+            "cm" => 0.01,
+            "mm" => 0.001,
+            "ft" => 0.3048,
+            "in" => 0.0254,
+            _ => 1.0,
+        };
+        Some(["x", "y", "z"].map(|a| p[a].as_f64().unwrap_or(0.0) * f))
+    };
+    let fine = pts.windows(2).any(|w| {
+        let (Some(a), Some(b)) = (at(&w[0]), at(&w[1])) else {
+            return false;
+        };
+        (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt() < CURVE_CHORD_M
+    });
+    if fine {
+        for p in o.get_mut("pts").and_then(J::as_array_mut).into_iter().flatten() {
+            for a in ["x", "y", "z"] {
+                if let Some(v) = p[a].as_f64() {
+                    p[a] = J::from((v * 1e7).round() / 1e7);
+                }
+            }
+        }
+    }
+    fine
+}
+
 fn walk(j: &mut J) {
     match j {
         J::Array(a) => a.iter_mut().for_each(walk),
@@ -93,7 +137,8 @@ fn walk(j: &mut J) {
                     o.insert("unit".into(), J::from(u));
                 }
             }
-            o.values_mut().for_each(walk);
+            let curve = fine_curve(o);
+            o.iter_mut().filter(|(k, _)| !(curve && k.as_str() == "pts")).for_each(|(_, v)| walk(v));
         }
         _ => {}
     }
@@ -188,6 +233,25 @@ mod tests {
                 let q = json!({"v": v, "unit": unit});
                 assert_eq!(walked(q.clone()), q);
             }
+        }
+    }
+
+    #[test]
+    fn a_flat_outline_with_short_edges_stays_on_the_grid() {
+        let mut j = serde_json::json!({"closed": true, "pts": [
+            {"x": 1.000_000_4, "y": 0.0, "unit": "m"}, {"x": 1.005, "y": 0.0, "unit": "m"}]});
+        walk(&mut j);
+        assert_eq!(j["pts"][0]["x"], 1.0);
+    }
+
+    #[test]
+    fn a_radian_value_keeps_its_angle() {
+        for deg in [1.0, 20.0, 30.0, 90.0, 360.0, -45.0] {
+            let r = f64::to_radians(deg);
+            let mut j = serde_json::to_value(crate::Angle::rad(r)).unwrap();
+            walk(&mut j);
+            let a: crate::Angle = serde_json::from_value(j).unwrap();
+            assert!((a.to_rad() - r).abs() < 1e-9, "{deg}: {a:?}");
         }
     }
 

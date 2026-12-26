@@ -88,6 +88,202 @@ fn pump_fills_the_budget_with_the_biggest() {
     assert!(c.frame_stats().polling, "the waiting chunks ask for another frame");
 }
 
+/// Thousands of equal bodies cost one mesh and a row each, not a mesh each.
+#[test]
+fn equal_bodies_take_one_mesh_on_the_gpu() {
+    let Some(rig) = device() else { return };
+    // 5000 posts of 36 triangles within one cell
+    let meshes = (0..5000u32)
+        .map(|e| {
+            let at = Vec3::new((e % 100) as f32 * 0.15, (e / 100) as f32 * 0.3, 0.0);
+            let mut out = box_mesh(&Aabb { min: at, max: at + Vec3::new(0.02, 0.02, 1.0) }, e, 0);
+            for i in 1..3 {
+                let min = at + Vec3::new(0.03 * i as f32, 0.0, 0.0);
+                let b = box_mesh(&Aabb { min, max: min + Vec3::new(0.02, 0.02, 1.0) }, e, 0);
+                let base = out.positions.len() as u32;
+                out.positions.extend(b.positions);
+                out.triangles.extend(b.triangles.iter().map(|t| t.map(|v| v + base)));
+            }
+            out
+        })
+        .collect();
+    let scene = Scene::new(meshes);
+    let held = |shared: bool| {
+        let mut c = Chunks::default();
+        c.cfg.sync_tris = u64::MAX;
+        if shared {
+            c.sync(&rig.device, &scene);
+        } else {
+            c.sync_as(&rig.device, &scene);
+        }
+        (c.residency.used(), c.list.len(), c.total_triangles())
+    };
+    let (apart, apart_chunks, tris) = held(false);
+    let (one, one_chunks, shared_tris) = held(true);
+    println!("5000 equal bodies: {apart} B in {apart_chunks} chunks -> {one} B in {one_chunks} chunks");
+    assert_eq!(shared_tris, tris, "every body is still drawn");
+    assert!(one * 4 < apart, "{one} B against {apart} B");
+    assert!(one_chunks <= apart_chunks + 1, "{one_chunks} chunks against {apart_chunks}");
+}
+
+/// 900 posts of three boxes; `apart` moves a vertex no triangle uses, so no two are equal.
+fn posts(apart: bool) -> Scene {
+    Scene::new(
+        (0..900u32)
+            .map(|e| {
+                let at = Vec3::new((e % 30) as f32 * 0.4, (e / 30) as f32 * 0.4, 0.0);
+                let mut out = SceneMesh { element: e, tag: 0, positions: vec![], triangles: vec![] };
+                for i in 0..3 {
+                    let min = at + Vec3::new(0.08 * i as f32, 0.0, 0.0);
+                    let b = box_mesh(&Aabb { min, max: min + Vec3::new(0.05, 0.05, 1.0) }, e, 0);
+                    let base = out.positions.len() as u32;
+                    out.positions.extend(b.positions);
+                    out.triangles.extend(b.triangles.iter().map(|t| t.map(|v| v + base)));
+                }
+                let z = if apart { 0.001 * e as f32 } else { 0.0 };
+                out.positions.push((at + Vec3::new(0.02, 0.02, z)).to_array());
+                out
+            })
+            .collect(),
+    )
+}
+
+/// Sharing a mesh changes nothing of what is seen, near or far.
+#[test]
+fn shared_bodies_look_like_single_ones_near_and_far() {
+    let look = crate::headless::Look::default();
+    for distance in [4.0f32, 60.0, 600.0] {
+        let cam = crate::camera::OrbitCamera {
+            target: Vec3::new(6.0, 6.0, 0.5),
+            distance,
+            scene_radius: 20.0,
+            ..Default::default()
+        };
+        let draw = |apart| crate::headless::render_rgba(&posts(apart), &cam, (640, 480), &look);
+        let (one, each) = match (draw(false), draw(true)) {
+            (Ok(a), Ok(b)) => (a, b),
+            (Err(e), _) | (_, Err(e)) => return crate::reveal_export::gpu_skipped(&e),
+        };
+        let background = |p: &[u8], rgba: &[u8]| p == &rgba[..4];
+        let drawn = |i: &crate::headless::Image| i.rgba.chunks(4).filter(|p| !background(p, &i.rgba)).count();
+        let differ = one
+            .rgba
+            .chunks(4)
+            .zip(each.rgba.chunks(4))
+            .filter(|(a, b)| a.iter().zip(*b).any(|(x, y)| x.abs_diff(*y) > 32))
+            .count();
+        println!("distance {distance}: {differ} px differ, {} against {} drawn", drawn(&one), drawn(&each));
+        assert!(drawn(&one) * 100 >= drawn(&each) * 98, "distance {distance}: something vanished");
+        assert!(differ * 200 <= 640 * 480, "distance {distance}: {differ} px differ");
+    }
+}
+
+/// While the camera moves over a large model a shared body is skipped and boxed only where a
+/// chunk of single bodies would be.
+#[test]
+fn shared_bodies_are_not_dropped_for_their_size() {
+    let Some(rig) = device() else { return };
+    let frame = |apart: bool, far: f32| {
+        let mut c = Chunks::default();
+        c.cfg.big_tris = 0;
+        c.cfg.sync_tris = u64::MAX;
+        c.sync(&rig.device, &posts(apart));
+        let eye = Vec3::new(-far, 6.0, 1.0);
+        let vp = Mat4::perspective_infinite_reverse_rh(1.0, 1.0, 0.1)
+            * Mat4::look_at_rh(eye, Vec3::new(6.0, 6.0, 0.5), Vec3::Z);
+        c.cull(vp, (1000, 1000), eye, None);
+        c.pump(&rig.device, &rig.queue);
+        c.cull(vp, (1000, 1000), eye, None);
+        let s = c.frame_stats();
+        (s.lod_skipped, s.drawn + s.boxes)
+    };
+    for far in [5.0, 100.0, 1500.0] {
+        let (one, each) = (frame(false, far), frame(true, far));
+        println!("{far} m: (skipped, shown) shared {one:?}, single {each:?}");
+        assert_eq!(one.0 > 0, each.0 > 0, "{far} m");
+        assert_eq!(one.1 > 0, each.1 > 0, "{far} m");
+    }
+}
+
+/// Hundreds of shapes over many cells: sharing stops where the draws of a moving frame would run
+/// out, and a scene already past it is left as it is.
+#[test]
+fn shared_groups_stay_within_the_moving_draw_limit() {
+    let Some(rig) = device() else { return };
+    // 400 shapes of three boxes, 128 copies each
+    let field = |dy: f32| {
+        let mut v = vec![];
+        for shape in 0..400u32 {
+            for k in 0..128u32 {
+                let at = Vec3::new(k as f32 * 20.0 + (shape / 40) as f32 * 0.2, (shape % 40) as f32 * dy, 0.0);
+                let mut out = SceneMesh { element: shape * 128 + k, tag: 0, positions: vec![], triangles: vec![] };
+                for i in 0..3 {
+                    let min = at + Vec3::new(0.04 * i as f32, 0.0, 0.0);
+                    let b = box_mesh(&Aabb { min, max: min + Vec3::new(0.02, 0.02, 1.0 + shape as f32 * 0.02) }, 0, 0);
+                    let base = out.positions.len() as u32;
+                    out.positions.extend(b.positions);
+                    out.triangles.extend(b.triangles.iter().map(|t| t.map(|v| v + base)));
+                }
+                v.push(out);
+            }
+        }
+        Scene::new(v)
+    };
+    let chunks = |scene: &Scene, shared: bool| {
+        let mut c = Chunks::default();
+        c.cfg.sync_tris = 0;
+        if shared {
+            c.sync(&rig.device, scene);
+        } else {
+            c.sync_as(&rig.device, scene);
+        }
+        (c.list.len() as u64, c.cfg.draws_moving)
+    };
+    let near = field(0.3);
+    let ((shared, limit), (single, _)) = (chunks(&near, true), chunks(&near, false));
+    println!("draw chunks: {single} single, {shared} shared, limit {limit}");
+    assert!(shared > single && shared <= limit, "{shared} chunks, limit {limit}");
+}
+
+/// 5000 cells: equal bodies are still shared, the draws stay near what the cells cost and the GPU
+/// memory falls.
+#[test]
+fn sharing_stays_on_past_the_draw_limit() {
+    let Some(rig) = device() else { return };
+    // ten shapes of three boxes, each in 500 cells of its own, 8 copies a cell
+    let mut v = vec![];
+    for e in 0..40_000u32 {
+        let (cell, shape) = (e / 8, e / 4000);
+        let at = Vec3::new((cell % 100) as f32 * 16.0 + 1.0 + (e % 8) as f32, (cell / 100) as f32 * 16.0 + 1.0, 0.0);
+        let mut out = SceneMesh { element: e, tag: 0, positions: vec![], triangles: vec![] };
+        for i in 0..3 {
+            let min = at + Vec3::new(0.2 * i as f32, 0.0, 0.0);
+            let b = box_mesh(&Aabb { min, max: min + Vec3::new(0.1, 0.1, 1.0 + shape as f32 * 0.1) }, 0, 0);
+            let base = out.positions.len() as u32;
+            out.positions.extend(b.positions);
+            out.triangles.extend(b.triangles.iter().map(|t| t.map(|v| v + base)));
+        }
+        v.push(out);
+    }
+    let scene = Scene::new(v);
+    let held = |shared: bool| {
+        let mut c = Chunks::default();
+        c.cfg.sync_tris = u64::MAX;
+        if shared {
+            c.sync(&rig.device, &scene);
+        } else {
+            c.sync_as(&rig.device, &scene);
+        }
+        (c.residency.used(), c.list.len(), c.cfg.draws_moving as usize)
+    };
+    let (apart, apart_chunks, limit) = held(false);
+    let (one, one_chunks, _) = held(true);
+    println!("5000 cells: {apart} B in {apart_chunks} chunks -> {one} B in {one_chunks} chunks");
+    assert!(apart_chunks > limit, "the scene is past the draw limit as it is");
+    assert!(one_chunks <= apart_chunks, "{one_chunks} chunks against {apart_chunks}");
+    assert!(one * 3 < apart, "{one} B against {apart} B");
+}
+
 /// Without threads (the browser) the frames that build ask for the next one; a loaded model asks
 /// for none, so an idle view stays idle.
 #[test]

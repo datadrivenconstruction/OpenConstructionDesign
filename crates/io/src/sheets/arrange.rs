@@ -53,7 +53,16 @@ pub fn view_foot(
     };
     let crop = super::effective_crop(m, v)?;
     let pens = super::sheet_pens(m, s)?.0;
-    let (shows, marks): (Vec<SectionSpec>, PlanMarks) = match v.view {
+    let (shows, marks) = marks_on(m, s, v, ctx)?;
+    let mut f = footprint(d, v.scale, &s.standard, pens.as_ref(), ctx, &v.title, &shows, &marks, crop)?;
+    f.l += more;
+    f.b += more;
+    Ok(f)
+}
+
+/// The section lines and level marks a viewport of sheet `s` carries.
+pub(super) fn marks_on(m: &Model, s: &SheetDef, v: &ViewportDef, ctx: &Ctx) -> Result<(Vec<SectionSpec>, PlanMarks), SheetError> {
+    Ok(match v.view {
         ViewRef::Plan { level, .. } => {
             let z = m.level_list().map_err(me)?.into_iter().find(|l| l.0 == level).map(|l| l.2);
             // only floor and roof plans of a set carry the section and elevation marks
@@ -64,11 +73,7 @@ pub fn view_foot(
             (defs, PlanMarks { levels: z.into_iter().collect(), note: None, north: super::North::of(m, &s.standard, ctx, super::set::north_of_set(s))? })
         }
         ViewRef::View(_) | ViewRef::View3d(_) => (vec![], PlanMarks::default()),
-    };
-    let mut f = footprint(d, v.scale, &s.standard, pens.as_ref(), ctx, &v.title, &shows, &marks, crop)?;
-    f.l += more;
-    f.b += more;
-    Ok(f)
+    })
 }
 
 /// Where elevation 0 lies in a section or elevation on the sheet; None for a plan or a 3D view.

@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "Exportovat gbXML…",
+ "cmd.data.export_gbxml.desc": "Uloží model pro energetickou analýzu jako soubor gbXML 7.03: prostory z místností, plochy se sousedy, okna a dveře, konstrukce s vrstvami a hodnotami U.",
+ "cmd.data.export_idf": "Exportovat IDF…",
+ "cmd.data.export_idf.desc": "Uloží model pro energetickou analýzu jako vstupní soubor EnergyPlus 24.2 (IDF): zóny z místností, plochy se sousedy, okna a dveře, konstrukce s vrstvami.",
+ "energy.cancelled": "Export energetického modelu zrušen, nebyl zapsán žádný soubor",
+ "energy.failed": "Export energetického modelu selhal: {error}",
+ "energy.saved": "Energetický model uložen: {path} ({what})",
+ "energy.saved_notes": "Energetický model uložen: {path} ({what}); poznámek: {n}, první: {first}",
+ "energy.stage.build": "Sestavování energetického modelu",
+ "fmenu.export.gbxml": "Energetický model gbXML (.gbxml)",
+ "fmenu.export.idf": "Energetický model EnergyPlus (.idf)",
+ "api.cmd.export_energy": "Exportovat energetický model do gbXML nebo EnergyPlus"
+}

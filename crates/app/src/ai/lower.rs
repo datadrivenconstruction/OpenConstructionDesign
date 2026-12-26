@@ -141,6 +141,7 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::RenameType { .. } => return Err("a type rename has no v1 form yet".into()),
         ToolAct::Distribute { .. } => return Err("a distribution has no v1 form yet".into()),
         ToolAct::RoomLoads { .. } => return Err("room loads have no v1 form yet".into()),
+        ToolAct::Loads { .. } => return Err("element loads have no v1 form yet".into()),
         ToolAct::CleanOutline { .. } => return Err("an outline clean-up has no v1 form yet".into()),
         ToolAct::JoinGeometry { .. } => return Err("a geometry join has no v1 form yet".into()),
         ToolAct::RenameView { .. } => return Err("a view rename has no v1 form yet".into()),

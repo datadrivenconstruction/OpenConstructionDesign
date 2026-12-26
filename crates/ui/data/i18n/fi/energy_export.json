@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "Vie gbXML…",
+ "cmd.data.export_gbxml.desc": "Tallentaa energia-analyysimallin gbXML 7.03 -tiedostona: tilat huoneista, pinnat naapureineen, ikkunat ja ovet, rakenteet kerroksineen ja U-arvoineen.",
+ "cmd.data.export_idf": "Vie IDF…",
+ "cmd.data.export_idf.desc": "Tallentaa energia-analyysimallin EnergyPlus 24.2 -syöttötiedostona (IDF): vyöhykkeet huoneista, pinnat naapureineen, ikkunat ja ovet, rakenteet kerroksineen.",
+ "energy.cancelled": "Energiamallin vienti peruutettiin, tiedostoa ei kirjoitettu",
+ "energy.failed": "Energiamallin vienti epäonnistui: {error}",
+ "energy.saved": "Energiamalli tallennettu: {path} ({what})",
+ "energy.saved_notes": "Energiamalli tallennettu: {path} ({what}); {n} huomautusta, ensimmäinen: {first}",
+ "energy.stage.build": "Muodostetaan energiamallia",
+ "fmenu.export.gbxml": "gbXML-energiamalli (.gbxml)",
+ "fmenu.export.idf": "EnergyPlus-energiamalli (.idf)",
+ "api.cmd.export_energy": "Vie energiamalli gbXML- tai EnergyPlus-muotoon"
+}

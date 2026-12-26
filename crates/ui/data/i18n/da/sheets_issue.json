@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Rækker ikke vist: {n}",
  "sheets.paper.warn_hidden": "„{title}“: rækker ikke vist: {n}",
  "sheets.paper.warn_clipped": "„{title}“: tekst afskåret i rækker: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": arkets ramme skærer den ved 1:{scale} på {paper}. Passer i rammen ved: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": arkets ramme skærer den ved 1:{scale} på {paper}. Ingen af de angivne målestokke eller papirformater kan rumme det",
+ "sheets.paper.warn_off_stamp": "\"{title}\": titelfeltet dækker den ved 1:{scale} på {paper}. Passer i rammen ved: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": titelfeltet dækker den ved 1:{scale} på {paper}. Ingen af de angivne målestokke eller papirformater kan rumme det",
  "sheets.paper.warn_heavy": "„{title}“: modellen er for stor til én visning; objekter, der mangler eller ikke skjuler noget bag sig: {n}",
  "sheets.paper.warn_revisions": "Ældre revisioner ikke vist: {n}",
  "sheets.print.hint": "Felter: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · stoppet",
  "sheets.print.failed": "Mislykkedes: {n}",
  "sheets.print.warnings": "Passede ikke: {n}",
+ "sheets.print.unfilled": "Står tomt: {n}",
  "sheets.print.overwrite": "Filer der erstattes: {n}",
  "sheets.print.replace": "Erstat",
  "sheets.print.saved_as": "Filen er i brug, gemt som {path}",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Chefingeniør",
  "sheets.std.gost.doc_no": "Dok.nr.",
  "sheets.std.iso.document_type": "Dokumenttype",
+ "sheets.std.iso.project": "Projekt",
+ "sheets.std.iso.checker": "Kontrolleret af",
+ "sheets.std.iso.format": "Papir",
  "sheets.cloud.hint": "Revisionssky: klik punkter omkring ændringen over en visning, Enter placerer den, Esc annullerer",
  "sheets.cloud.few": "En sky kræver mindst 3 punkter",
- "sheets.cloud.no_view": "Start skyen over en visning placeret på arket"
+ "sheets.cloud.no_view": "Start skyen over en visning placeret på arket",
+ "sheets.redline.few": "Denne markering kræver flere punkter",
+ "sheets.redline.hint": "Markering: klik punkter på arket, Enter eller dobbeltklik placerer den, Esc annullerer",
+ "sheets.redline.need_text": "Skriv først markeringsteksten i sagsvinduet"
 }

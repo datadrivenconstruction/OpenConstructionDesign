@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Applica correzione",
  "clash_list.err.tol": "Tolleranza: inserisci una lunghezza (0 o più), es. 50 o 2 in",
  "clash_list.sleeve_no_host": "Il manicotto richiede un muro o un solaio nella coppia",
- "clash_list.err.gap": "Spazio: inserisci una lunghezza (0 o più), es. 50 o 2 in"
+ "clash_list.err.gap": "Spazio: inserisci una lunghezza (0 o più), es. 50 o 2 in",
+ "clash_list.fix_all": "Correggi tutti allo stesso modo",
+ "clash_list.fix_all_apply": "Correggi {n}",
+ "clash_list.fix_all_done": "Corretti {fixed} attraversamenti su {found} in un solo passaggio",
+ "clash_list.fix_all_hint": "La correzione scelta per ogni attraversamento dello stesso sistema attraverso lo stesso tipo di elemento; prima vedi il conteggio e un solo annulla ripristina tutto",
+ "clash_list.fix_all_none": "Nulla da correggere in questo gruppo",
+ "clash_list.fix_all_preview": "{fixable} attraversamenti su {found} possono essere corretti, {skipped} restano"
 }

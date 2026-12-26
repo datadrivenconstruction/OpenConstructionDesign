@@ -32,9 +32,19 @@ on:
         type: choice
         options: [windows, ubuntu]
         default: windows
+      twin:
+        description: second branch run through the same scripts, pictures put side by side
+        default: ''
+      timing:
+        description: also print the frame time per view option (ddc-render, release)
+        default: ''
       name:
         description: artifact name
         default: shots
+      probe:
+        description: instead of pictures, hunt for a --screenshot crash (tools/shot_probe)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -45,11 +55,54 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
   RUST_TOOLCHAIN: "1.95.0"
+  # a panic in a shot names who called
+  RUST_BACKTRACE: "1"
 
 jobs:
-  shots:
-    runs-on: ${{ inputs.os }}-latest
+  probe:
+    if: ${{ inputs.probe }}
+    runs-on: windows-latest
     timeout-minutes: 90
+    env:
+      SCCACHE_GHA_ENABLED: "true"
+      RUSTC_WRAPPER: sccache
+      CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+    steps:
+      - run: git config --global core.autocrlf false
+        timeout-minutes: 2
+      - uses: actions/checkout@v4
+        timeout-minutes: 5
+        with:
+          ref: ${{ inputs.branch }}
+      - name: toolchain
+        timeout-minutes: 10
+        shell: bash
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - uses: mozilla-actions/sccache-action@v0.0.9
+        timeout-minutes: 5
+      - name: build
+        timeout-minutes: 60
+        shell: bash
+        run: |
+          cargo build --release -p ddc-app -p ddc-cli --locked > build.log 2>&1 || { grep -E -A6 '^error' build.log | head -60; echo "::error::did not build"; exit 1; }
+      - name: probe
+        timeout-minutes: 60
+        shell: pwsh
+        env:
+          PROBE_NAME: ${{ inputs.name }}
+        run: ./tools/shot_probe/probe.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        timeout-minutes: 5
+        with:
+          name: ${{ inputs.name }}
+          path: shots/
+          retention-days: 14
+
+  shots:
+    if: ${{ !inputs.probe }}
+    runs-on: ${{ inputs.os }}-latest
+    timeout-minutes: 150
     env:
       SCCACHE_GHA_ENABLED: "true"
       RUSTC_WRAPPER: sccache
@@ -83,7 +136,7 @@ jobs:
         run: |
           cargo build -p ddc-app --locked > build.log 2>&1 || { grep -E -A6 '^error' build.log | head -60; echo "::error::ddc-app did not build"; exit 1; }
       - name: pictures
-        timeout-minutes: 15
+        timeout-minutes: 30
         shell: bash
         env:
           SCRIPTS: ${{ inputs.scripts }}
@@ -116,11 +169,41 @@ jobs:
                   -e "s#^([[:space:]]*shot[[:space:]]+)([^/:]+)\$#\\1$n-\\2#" \
                   -e "s#^([[:space:]]*open[[:space:]]+)([^/:][^:]*)\$#\\1$dir/\\2#"
               } > "$out/$n.txt"
-              rc=0; timeout 240 "$app" --ui-shot "$out/$n.txt" --no-recovery > "$out/$n.log" 2>&1 || rc=$?
+              rc=0; timeout 600 "$app" --ui-shot "$out/$n.txt" --no-recovery > "$out/$n.log" 2>&1 || rc=$?
               [ $rc = 0 ] || echo "$n: exit $rc, see $n.log" | tee -a shots/failed.txt
             done; done
           done
           { echo "### shots"; echo; find shots -name '*.png' | sort > shots/pictures.txt; echo "pictures: $(wc -l < shots/pictures.txt)"; sed 's#^shots/#- #' shots/pictures.txt; echo; echo "failed: $(wc -l < shots/failed.txt)"; cat shots/failed.txt; } >> "$GITHUB_STEP_SUMMARY"
+      - name: the twin and the pictures side by side
+        if: inputs.twin != ''
+        timeout-minutes: 45
+        shell: bash
+        env:
+          TWIN: ${{ inputs.twin }}
+        run: |
+          # however this step ends, later steps must see the branch again
+          got=$(git rev-parse HEAD); trap 'git checkout -q -f "$got"' EXIT
+          cp tools/side_by_side.py "$RUNNER_TEMP/side_by_side.py"
+          git fetch --depth 1 origin "$TWIN" && git checkout -q -f FETCH_HEAD
+          cargo build -p ddc-app --locked > build-twin.log 2>&1 || { grep -E -A6 '^error' build-twin.log | head -60; echo "::error::the twin did not build"; exit 1; }
+          app=target/debug/ddc-app; [ -f "$app.exe" ] && app="$app.exe"
+          mkdir -p shots/twin
+          for f in shots/*.txt; do
+            [ "$f" = shots/failed.txt ] || [ "$f" = shots/pictures.txt ] && continue
+            cp "$f" shots/twin/
+            n=$(basename "$f" .txt)
+            timeout 600 "$app" --ui-shot "$(pwd -W 2>/dev/null || pwd)/shots/twin/$n.txt" --no-recovery > "shots/twin/$n.log" 2>&1 || echo "twin $n failed, see twin/$n.log" | tee -a shots/failed.txt
+          done
+          python -m pip install -q pillow
+          python "$RUNNER_TEMP/side_by_side.py" shots shots/twin shots/pairs
+      - name: frame time per option
+        if: always() && inputs.timing != ''
+        timeout-minutes: 30
+        shell: bash
+        run: |
+          cargo test --release -p ddc-render --locked frame_cost_per_option -- --ignored --nocapture > timing.log 2>&1 || true
+          grep -E 'frame_cost|^error|panicked' timing.log | tee shots/timing.txt
+          cat shots/timing.txt >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         timeout-minutes: 5

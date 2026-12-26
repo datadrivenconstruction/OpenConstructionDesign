@@ -6,6 +6,7 @@
  "modify_ops.op.pick_axis": "Pick an axis: a wall or a line",
  "modify_ops.op.pick_wall": "Pick a wall or a line element, for example a beam, a pipe or a grid line",
  "modify_ops.op.pick_offset": "Pick a wall, a line element or a slab",
+ "modify_ops.line.follow": "The grid cannot be moved there: {what} would be broken. Nothing was changed.",
  "modify_ops.line.not_line": "This element has no line that can be cut",
  "modify_ops.line.hosted": "It follows its host ({what}): change the host or detach it first",
  "modify_ops.line.steel": "Steel connection {what} joins it: delete the connection first",

@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "已在{what}处停止，未包含：{left}。",
+ "ai.stopped.person": "已由您停止，未包含：{left}。",
+ "ai.stopped.calls": "以下调用未执行：{calls}",
+ "ai.stopped.rest": "请求的其余部分，未完成",
+ "ai.cost.chat_total": "整个对话：{n} 个 token",
+ "ai.cost.price_date": "价格截至 {date}",
+ "ai.cost.estimated": "服务器未报告用量：token 数按文本大小估算，不显示价格。",
+ "ai.cost.no_price": "无价格",
+ "ai.cost.price_old": "这些价格已超过 90 天，请向服务商核实。",
+ "ai.settings.price_date": "价格日期",
+ "ai.settings.price_date_bad": "请按 YYYY-MM-DD 格式填写日期。",
+ "ai.settings.limits_unknown": "每次请求前，会根据即将发送的文本估算其大小，并将回复控制在剩余额度内。无法预先得知的有：服务商如何计算 token、缓存折扣及其他费用，因此限额可能略有超出；即使首个请求的文本本身已超过 token 限额，它仍会发送。没有价格时，金额限额不会起任何作用；没有价格的第二模型在限额计算中按主模型的价格计。"
+}

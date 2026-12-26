@@ -142,6 +142,90 @@
     },
     {
       "destructive": false,
+      "id": "list_loads",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "case": {
+            "description": "Only this load case, by name; every case when left out",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "elements": {
+            "description": "Refs such as floor:3 or wall:7; every element when left out",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Stored gravity loads element by element: load case, value, who set it and the tonnes per case. Downwards only.",
+      "surface": "all",
+      "text": "api.cmd.list_loads",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "list_materials",
       "input": {
         "additionalProperties": false,
@@ -205,7 +289,7 @@
           }
         ]
       },
-      "summary": "Project materials: name, color, hatch, density, how many element rows use each and the look (library class) each shows in 3D; then the look library (class, colour, texture, roughness, metallic) and how many elements have no look. Use these exact names in layers and materials; an unknown name is flagged on the plan. A name with a class word (steel S355, glulam GL24h, concrete C30/37, asphalt) shows that class; give every element such a material, never leave it empty.",
+      "summary": "Project materials: name, ref, color, hatch, density, element rows using each and the look (library class) each shows in 3D; then the look library (class, colour, texture, roughness, metallic) and how many elements have no look. Use these exact names in layers and materials; an unknown name is flagged on the plan. A name with a class word (steel S355, glulam GL24h, concrete C30/37, asphalt) shows that class; give every element such a material, never leave it empty.",
       "surface": "all",
       "text": "api.cmd.list_materials",
       "version": 1
@@ -1518,7 +1602,8 @@
               "cat",
               "category",
               "cost",
-              "use"
+              "use",
+              "phase"
             ],
             "type": "string"
           },
@@ -1645,7 +1730,7 @@
       "summary": "Area and volume totals of a target, grouped; group_by cost is the cost estimate, naming materials without a rate.",
       "surface": "all",
       "text": "api.cmd.quantities",
-      "version": 3
+      "version": 4
     },
     {
       "destructive": false,
@@ -1671,6 +1756,14 @@
           "group": {
             "description": "One column to group rows by, with subtotals",
             "type": "string"
+          },
+          "levels": {
+            "description": "Level names to list; none: the whole building",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
           }
         },
         "required": [
@@ -1737,7 +1830,7 @@
       "summary": "Tabular schedule of a category.",
       "surface": "all",
       "text": "api.cmd.schedule",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -1779,6 +1872,14 @@
               "type": "string"
             },
             "maxItems": 3,
+            "type": "array"
+          },
+          "levels": {
+            "description": "Level names to list; none: the whole building",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
             "type": "array"
           },
           "path": {
@@ -1876,7 +1977,7 @@
       "summary": "Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.",
       "surface": "all",
       "text": "api.cmd.export_schedule",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
@@ -2065,6 +2166,10 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "offset": {
+            "description": "Skip this many findings: the next page, as next.offset of the reply gives it",
+            "type": "integer"
+          },
           "rules": {
             "items": {
               "type": "string"
@@ -2107,6 +2212,14 @@
                 "type": "object"
               }
             ]
+          },
+          "severity": {
+            "description": "Least severity listed: error, or warning (with errors); left out: everything",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "type": "string"
           },
           "since": {
             "description": "A checkpoint name from mark_checkpoint, or a token such as c:12: lists only findings the changes after it brought or cleared",
@@ -2175,7 +2288,7 @@
       "summary": "Run deterministic model checks and company rules. Returns findings with references, and which rules ran. Each finding carries cite (rule id, message, table#id elements), title and clause when the project rule has them; summary states what was checked. For does-this-comply or check-against-the-norms questions call this and cite the rule and the elements; never claim compliance without a check. Passing means only that those rules found nothing: it is not proof of code compliance.",
       "surface": "all",
       "text": "api.cmd.run_checks",
-      "version": 2
+      "version": 4
     },
     {
       "destructive": false,
@@ -2263,7 +2376,7 @@
         "properties": {
           "a": {
             "additionalProperties": false,
-            "description": "First group: categories, optionally one level id or refs",
+            "description": "First group: cats, optionally one level id or refs. Cats: duct, pipe, tray, conduit, mep, wall, slab, column, beam, brace, footing, stair, railing, roof, ceiling, comp",
             "properties": {
               "cats": {
                 "items": {
@@ -2275,6 +2388,13 @@
                 "type": "integer"
               },
               "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "sources": {
+                "description": "Linked model names or host; then cats are element kinds, empty = all",
                 "items": {
                   "type": "string"
                 },
@@ -2304,12 +2424,31 @@
                   "type": "string"
                 },
                 "type": "array"
+              },
+              "sources": {
+                "description": "Linked model names or host; then cats are element kinds, empty = all",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
               }
             },
             "required": [
               "cats"
             ],
             "type": "object"
+          },
+          "clearance": {
+            "description": "Across models: required gap, m",
+            "type": "number"
+          },
+          "group_by": {
+            "description": "Across models: element (default), level or system",
+            "type": "string"
+          },
+          "motion": {
+            "description": "Also follow doors and other jointed parts over their travel",
+            "type": "boolean"
           },
           "tolerance": {
             "description": "Metres",
@@ -2379,10 +2518,10 @@
           }
         ]
       },
-      "summary": "Find clashes between two groups of elements.",
+      "summary": "Find clashes between two groups of elements, also across linked models.",
       "surface": "all",
       "text": "api.cmd.clash",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -3237,7 +3376,7 @@
           }
         ]
       },
-      "summary": "Measure on the draft (the scratch copy). kind: distance (between the two reference points), clearance (smallest gap between the two solids, 0 when they touch or cross), height (of `a` above the floor of its level; `b` not needed), length (longest extent or path length of `a`), volume (of `a`). `a` and `b` are element references such as solid:5 or solid:n3 (new in the plan), or a point [x, y, z] in metres for `b`. The reply always has `source`: \"exact\" (kernel solid, mesh or path) or \"bbox\" (estimate from bounding boxes); never quote a number without saying which. Lengths in metres.",
+      "summary": "Measure on the draft. kind: distance (reference points), clearance (smallest solid gap, 0 when touching), height (of `a` above its floor, no `b`), length, volume. `a`, `b`: refs such as solid:5 or solid:n3; `b` may be [x, y, z] m. `source` is exact (kernel solid, mesh, path) or bbox (estimate): always say which.",
       "surface": "all",
       "text": "api.cmd.measure",
       "version": 1
@@ -3307,7 +3446,7 @@
           }
         ]
       },
-      "summary": "Saved measurements of the project (made in plan, section and 3D views): id, view, kind, value with unit, state (live, orphan, unavailable) and the reason when there is no number. Never a zero for a missing number. Lengths in metres, areas in m2, volumes in m3, angles in degrees, slope in percent.",
+      "summary": "Saved measurements: id, view, kind, value, unit, state (live, orphan, unavailable), reason when there is no number (never zero). m, m2, m3, degrees, slope %.",
       "surface": "all",
       "text": "api.cmd.measure_list",
       "version": 1
@@ -3503,13 +3642,21 @@
         "additionalProperties": false,
         "properties": {
           "anchors": {
-            "description": "Points [x, y, z] in metres",
+            "description": "Pins: points or features",
             "items": {
-              "items": {
-                "type": "number"
-              },
-              "maxItems": 3,
-              "type": "array"
+              "oneOf": [
+                {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "type": "array"
+                },
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                }
+              ]
             },
             "maxItems": 64,
             "type": "array"
@@ -3593,10 +3740,10 @@
           }
         ]
       },
-      "summary": "Evaluate a measurement as the model does, the number the person sees in 3D. Give `measure_id` of a saved one, or `kind` with `anchors` ([x, y, z] in metres, two for distance, clear, perimeter edges; three for angle; three or more for area, perimeter, slope). The reply has value, unit, state and reason; a measurement without a number says why. Reading only: nothing is saved and nothing is driven.",
+      "summary": "Value and points of a saved `measure_id`, or of `kind` with `anchors` (measure_save pins); nothing is saved. Clear height: clear, floor:ID@top and @bottom; width: two wall faces; area: room:ID.",
       "surface": "all",
       "text": "api.cmd.measure_eval",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -4348,7 +4495,7 @@
             "type": "string"
           },
           "rel": {
-            "description": "Relation to follow",
+            "description": "Required. hosted_by: door, window, comp; hosts: wall, floor, ceiling; joined_to: wall; bounds_room: wall, room; in_room: wall, door, window, comp; on_grid: wall, grid; constrained_with: wall, grid, level",
             "enum": [
               "hosted_by",
               "hosts",
@@ -6027,7 +6174,7 @@
           }
         ]
       },
-      "summary": "Plan: draw the lines, polylines and arcs of an attached drawing (dxf, dwg, or a vector PDF page) as detail lines in a level's plan, as Convert to detail does with an underlay. A PDF needs its sheet scale: the one found in the file, or `scale` as N of 1:N. `offset` moves them in metres. Draft only: nothing reaches the model before Apply.",
+      "summary": "Plan: draw the lines, polylines, arcs and texts of an attached drawing (dxf, dwg, or a vector PDF page) as detail items in a level's plan, as Convert to detail does with an underlay. A PDF needs its sheet scale: the one found in the file, or `scale` as N of 1:N. `offset` moves them in metres. Tell the user what `not_kept` names. Draft only: nothing reaches the model before Apply.",
       "surface": "all",
       "text": "api.cmd.underlay_detail",
       "version": 1
@@ -7159,7 +7306,7 @@
           }
         ]
       },
-      "summary": "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, edges, mat|material, color, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Values: 500mm, 90deg or formulas. Names in any language; a formula writes [Door width]. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `visible` hides it unless true; `chamfer` bevels extrude ends; `edges` {round: r|chamfer: d|[across, down], on: [top|bottom|side|convex|along(x)|longer(L)]} rounds or cuts edges, a size too big is cut to fit; a body without mat takes one by its name (bolt steel); `bend` rounds sweep corners; a sweep also takes curve arc|spline, bulge per leg, coil [r, pitch, turns] instead of path, up, closed; loft takes smooth 1-3, path [point per outline] instead of z, follow (square to path); revolve axis [x,y,z,dx,dy,dz]; both thick t, side out|in|both, cap first|last|both, open (poly sheet); `tables`: csv \"DN (mm),D (mm),N\\n50,165,4\" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default \"Family:Type\", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.",
+      "summary": "Plan: a family from JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, edges, mat|material, color, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], joints (moving parts):[\"Name hinge|slide moves(forms, nests) at(x,y,z) dir(z) range(0deg,90deg) [rest(v)] [on(Joint)] [drive(expr)]\"], mates:[{flush|axis|distance|angle:[nest.ref, nest.ref], by}], tolerances:[{of, upper, lower, fit}], stacks:[{name, chain}], surfaces:[{at, text}], datums:[{name, at}], frames:[{at, kind, value, datum}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Values: 500mm, 90deg or formulas. Names in any language; a formula writes [Door width]. Connectors on a body, pointing out. A refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `edges` {round: r|chamfer: d|[across, down], on: [top|bottom|side|convex|along(x)|longer(L)]} a size too big is cut to fit; mat defaults by name; a sweep also takes curve arc|spline, bulge per leg, coil [r, pitch, turns] instead of path, up, closed; loft takes smooth 1-3, path [point per outline] instead of z, follow (square to path); revolve axis [x,y,z,dx,dy,dz]; both thick t, side out|in|both, cap first|last|both, open (poly sheet); `tables`: csv \"DN (mm),D (mm),N\\n50,165,4\" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `nests` place `families` (of: a familytype param \"Family:Type\" swaps them). Place via create_type (cat comp, fields.family), create_elements.",
       "surface": "all",
       "text": "api.cmd.define_family",
       "version": 1
@@ -7295,7 +7442,7 @@
           }
         ]
       },
-      "summary": "Plan: create real geometry with geometry operations: {action: solid|mass|boolean|void|reshape|convert|freeform|edit_point|thicken|trim|rebuild|panelize|surface_shell|gridshell|member|member_ends|plate, ...} or {op: pattern, ...}. Forms are extrude, revolve, sweep, loft, swept_blend of profiles (rect, circle, ring, polygon, I, H, tube...). A freeform NURBS surface or shell (roof, canopy, facade) is {action: freeform, level, surface: {by: loft, curves: [{pts: [P3...], fit: through|control|polyline, degree}]} | {by: ruled, a, b} | {by: revolve, profile, axis_a, axis_b, angle} | {by: points, rows: [[P3...]...]} | {by: network, u_curves, v_curves, degree, tolerance} (every u-curve crosses every v-curve) | {by: dome, center, radius, rise} | {by: vault, a, b, span, rise}, thickness, side: normal|reverse|center, trim: {outer, holes} in 0..1 uv}; edit_point moves control point i, j; thicken sets the shell; trim cuts it; rebuild {target, count_u, count_v, degree_u, degree_v} gives a new control net and reports the deviation. A curtain system on a freeform surface is {action: panelize, host, columns, rows, pattern: quad|triangle|diamond, planarize: rounds, mullion: {width, depth}, glass, flat, cold}; columns and rows are {by: count, n} | {by: equal, n} (equal length) | {by: width, width}, rows also {by: heights, heights: [...]} (floor lines); the receipt counts flat, cold- and hot-bent panels. A roof or slab on a freeform surface is {action: surface_shell, host, kind: roof|slab, layers: [{thickness, material, name}], side: normal|reverse|center, openings: [[P2...]] (plan polygons cut through)}; it follows later host edits. A diagrid, gridshell or cable net is {action: gridshell, level, host: {shape: dome, center, radius, rise, oculus} | {shape: vault, a, b, span, rise} | {shape: hypar, center, lx, ly, rise, angle} | {shape: plane, corner, w, h, angle} | {shape: paraboloid, vertex, radius, depth, hub, tilt, azimuth} (dish; stands on its hub ring), kind: diagrid|gridshell|cable_net, pattern: diagrid|triangular|quad_braced|quad, count_u, count_v, supports: base|edges|corners, member: \"CHS 88.9x5\" (catalogue section), edge, node (ball diameter)}. A real beam or brace row is {action: member, level, start, end, section: \"CHS 88.9x5\", role: beam|brace, rotation}; {action: convert, target, to: beam|brace|column} types a straight extrusion solid (section matched or made, material kept); {action: member_ends, target, start, end} moves the ends of a solid, beam, brace or column onto work points (their `axis` in get_element); a plate is {action: plate, level, outline: [P3...], thickness, openings: [[P3...]], material}: flat ones become slabs with holes, upright rectangular ones walls with a void opening per opening. Write lengths as bare numbers in metres and points as [x, y, z] (shortest); an angle is {v, unit}. Repeat a part with {op: pattern}. A boolean works on masses (make operands with action mass) and keeps both (`keep_tool` true), adding a linked result mass. Later operations name the creating op i of `ops` as {by: new, slot: i}. Draft only: nothing reaches the model before Apply.",
+      "summary": "Plan: create real geometry with geometry operations: {action: solid|mass|boolean|void|reshape|convert|freeform|edit_point|thicken|trim|rebuild|panelize|surface_shell|gridshell|member|member_ends|plate, ...} or {op: pattern, ...}. Forms are extrude, edged (an extrude with chamfered or rounded edges: {kind: edged, profile, frame, start, end, edges: {size, round, top, bottom, sides, along: x|y}}; top is the end at `end`, none of top/bottom/sides means all; action reshape gives an existing extruded solid such edges), revolve, sweep, loft, swept_blend of profiles (rect, circle, ring, polygon, I, H, tube...). A freeform NURBS surface or shell (roof, canopy, facade) is {action: freeform, level, surface: {by: loft, curves: [{pts: [P3...], fit: through|control|polyline, degree}]} | {by: ruled, a, b} | {by: revolve, profile, axis_a, axis_b, angle} | {by: points, rows: [[P3...]...]} | {by: network, u_curves, v_curves, degree, tolerance} (every u-curve crosses every v-curve) | {by: dome, center, radius, rise} | {by: vault, a, b, span, rise}, thickness, side: normal|reverse|center, trim: {outer, holes} in 0..1 uv}; edit_point moves control point i, j; thicken sets the shell; trim cuts it; rebuild {target, count_u, count_v, degree_u, degree_v} gives a new control net and reports the deviation. A curtain system on a freeform surface is {action: panelize, host, columns, rows, pattern: quad|triangle|diamond, planarize: rounds, mullion: {width, depth}, glass, flat, cold}; columns and rows are {by: count, n} | {by: equal, n} (equal length) | {by: width, width}, rows also {by: heights, heights: [...]} (floor lines); the receipt counts flat, cold- and hot-bent panels. A roof or slab on a freeform surface is {action: surface_shell, host, kind: roof|slab, layers: [{thickness, material, name}], side: normal|reverse|center, openings: [[P2...]] (plan polygons cut through)}; it follows later host edits. A diagrid, gridshell or cable net is {action: gridshell, level, host: {shape: dome, center, radius, rise, oculus} | {shape: vault, a, b, span, rise} | {shape: hypar, center, lx, ly, rise, angle} | {shape: plane, corner, w, h, angle} | {shape: paraboloid, vertex, radius, depth, hub, tilt, azimuth} (dish; stands on its hub ring), kind: diagrid|gridshell|cable_net, pattern: diagrid|triangular|quad_braced|quad, count_u, count_v, supports: base|edges|corners, member: \"CHS 88.9x5\" (catalogue section), edge, node (ball diameter)}. A real beam or brace row is {action: member, level, start, end, section: \"CHS 88.9x5\", role: beam|brace, rotation}; {action: convert, target, to: beam|brace|column} types a straight extrusion solid (section matched or made, material kept); {action: member_ends, target, start, end} moves the ends of a solid, beam, brace or column onto work points (their `axis` in get_element); a plate is {action: plate, level, outline: [P3...], thickness, openings: [[P3...]], material}: flat ones become slabs with holes, upright rectangular ones walls with a void opening per opening. Write lengths as bare numbers in metres and points as [x, y, z] (shortest); an angle is {v, unit}. Repeat a part with {op: pattern}. A boolean works on masses (make operands with action mass) and keeps both (`keep_tool` true), adding a linked result mass. Later operations name the creating op i of `ops` as {by: new, slot: i}. Draft only: nothing reaches the model before Apply.",
       "surface": "all",
       "text": "api.cmd.create_geometry",
       "version": 1
@@ -7396,7 +7543,7 @@
           }
         ]
       },
-      "summary": "Plan: build geometry with a deterministic script, for many parts (frames, domes, stairs, patterns). Syntax: `local x = 1`, `for i = 1, n do ... end`, `if a then ... end`, `function f(a) return a end`, tables {1, 2} and {k = v}, `--` comments, math.*. No files, network, clock or random. Units in the script are metres and radians; write lengths as len(\"1200 mm\") or mm(1200), angles as deg(30). Stdlib: param(name, default, {min, max}) (bounds of a value with a unit carry a unit too: min = \"2 m\") declares an input the person can change later (default \"12 m\" is a length); vec3(x, y, z) with + - * and :dot :cross :length :unit; translate(v), rot_x/rot_y/rot_z(a), rot(axis, a), m1 * m2, m * v, m * form; profile.rect(w, h), circle(r), ring(ro, ri), chs(d, t), rhs(w, h, t), shs(b, t), i, h, c, t, l(h, b, t), polygon({{x, y}, ...}), named(\"IPE 200\") from the catalog, list(); forms: extrude(prof, a, b) a member from point a to b, sweep(path, prof) with polyline({p, ...}, closed) or arc(centre, r, a0, a1) in plan, revolve(prof, centre, r, angle) a ring sweep, revolve_axis({{r, z}, ...}, a, b, angle) a solid of revolution about the axis a-b (a dome, vase, bulb), loft({{profile = p, at = v}, ...}), transform(form, m); pattern(form, n, m), pattern_linear(form, n, step), pattern_radial(form, n, total_angle, centre) give lists of forms; part(name, form, material) and parts(name, forms, material) make elements; member{from = a, to = b, profile = \"HEA 200\", role = \"column\"} makes one straight member of any section (the role gives its IFC class: column, beam, brace, chord, diagonal...), slab{outline = {{0, 0}, {6, 0}, {6, 4}}, z = 3, thickness = \"200 mm\", holes = {...}} a flat slab with its top at z; group(name, function or list) and define_component(name, forms) + place(comp, at, rot, role) give parts stable keys group/name (a role such as \"blade\" or \"gondola\" also makes the placed group a component of that name, which counts and schedules read); boolean(cut|union|intersect, part, form) turns an extruded part without a material into a mass and adds the tool and the linked result as masses, a rerun cannot change such a part; constrain(coincident|distance|parallel|perpendicular, a, b, value) is checked at once to 1 mm; measure(a, b) or measure(x) reports a length; assert(cond, message). Blocks build whole structures from one options table with shared nodes: tower, space_frame, arch, vault, helix_stair, helix_ramp, fins, bridge, stadium_roof, surface_grid over surf.*, hypar_umbrella, membrane, perforated_panel; end with audit{strict = true} (missed nodes, clashes, floating parts); script_recipes lists their options and worked examples. A script longer than one reply allows (a call cut off as invalid JSON) goes in parts: run_script with more=true for each part but the last. Limits: 2 s CPU, 256 MB, 200000 steps and 20000 elements unless allow_many. Errors come back with line, column and a hint. Apply stores the script as a recipe; rerun_recipe changes its params later. Draft only: nothing reaches the model before Apply.",
+      "summary": "Plan: build geometry with a deterministic script, for many parts (frames, domes, stairs, patterns). Syntax: `local x = 1`, `for i = 1, n do ... end`, `if a then ... end`, `function f(a) return a end`, tables {1, 2} and {k = v}, `--` comments, math.*. No files, network, clock or random. Units in the script are metres and radians; write lengths as len(\"1200 mm\") or mm(1200), angles as deg(30). Stdlib: param(name, default, {min, max}) (bounds of a value with a unit carry a unit too: min = \"2 m\") declares an input the person can change later (default \"12 m\" is a length); vec3(x, y, z) with + - * and :dot :cross :length :unit; translate(v), rot_x/rot_y/rot_z(a), rot(axis, a), m1 * m2, m * v, m * form; profile.rect(w, h), circle(r), ring(ro, ri), chs(d, t), rhs(w, h, t), shs(b, t), i, h, c, t, l(h, b, t), polygon({{x, y}, ...}, {hole, ...}) (a wall with windows is one extrusion), named(\"IPE 200\") from the catalog, list(); forms: extrude(prof, a, b) a member from point a to b, sweep(path, prof) with polyline({p, ...}, closed) or arc(centre, r, a0, a1) in plan, revolve(prof, centre, r, angle) a ring sweep, revolve_axis({{r, z}, ...}, a, b, angle) a solid of revolution about the axis a-b, loft({{profile = p, at = v}, ...}), transform(form, m); chamfer(form, size, which) and fillet(form, radius, which) cut or round the edges of an extrude form (size a number in metres or \"20 mm\"; which = \"all\" (default), \"top\", \"bottom\", \"sides\" (along the depth), \"along x\", \"along y\", \"along z\" in world directions), one opening at most, too large is refused with the largest size; pattern(form, n, m), pattern_linear(form, n, step), pattern_radial(form, n, total_angle, centre) give lists of forms; part(name, form, material) and parts(name, forms, material) make elements; member{from = a, to = b, profile = \"HEA 200\", role = \"column\"} makes one straight member of any section (role = IFC class: column, beam, brace, chord...), slab{outline = {{0, 0}, {6, 0}, {6, 4}}, z = 3, thickness = \"200 mm\", holes = {...}} a flat slab with its top at z; terrain{points = {vec3...}, pads = {{outline, z, slope}}} the ground (hill, shore, pit, sea bed) as real topography; group(name, function or list) and define_component(name, forms) + place(comp, at, rot, role) give parts stable keys group/name (a role such as \"blade\" also makes the group a counted, scheduled component); boolean(cut|union|intersect, part, form) turns an extruded part without a material into a mass and adds the tool and the linked result as masses, a rerun cannot change such a part; constrain(coincident|distance|parallel|perpendicular, a, b, value) is checked at once to 1 mm; measure(a, b) or measure(x) reports a length; assert(cond, message). Blocks build whole structures from one options table with shared nodes: tower, space_frame, arch, vault, helix_stair, helix_ramp, fins, bridge, stadium_roof, surface_grid over surf.*, hypar_umbrella, membrane, perforated_panel; end with audit{strict = true} (missed nodes, clashes, floating parts); script_recipes lists their options and worked examples. A script too long for one reply goes in parts: run_script with more=true for each part but the last. Limits: 2 s CPU, 256 MB, 200000 steps and 20000 elements unless allow_many. Errors come back with line, column and a hint. Apply stores the script as a recipe; rerun_recipe changes its params later. Draft only: nothing reaches the model before Apply.",
       "surface": "all",
       "text": "api.cmd.run_script",
       "version": 2
@@ -7418,6 +7565,10 @@
           "recipe": {
             "description": "Recipe id",
             "type": "integer"
+          },
+          "script": {
+            "description": "Replacement script",
+            "type": "string"
           },
           "title": {
             "description": "Item title, shown to the person",
@@ -7493,10 +7644,10 @@
           }
         ]
       },
-      "summary": "Plan: run a stored geometry recipe again with new params (only the ones that change). Parts with the same key stay; changed extrusions are reshaped in place, other changed parts replaced, vanished parts deleted. Nothing outside the recipe is touched. Parts the person edited or deleted stay as they are (`held` in the diff). The reply is the diff. Draft only: nothing reaches the model before Apply.",
+      "summary": "Plan: rerun a stored recipe with changed params or a new script. Same-key parts stay; changed extrusions are reshaped, other changed parts replaced, vanished ones deleted; nothing else is touched. Parts the person edited or deleted stay (`held`). The reply is the diff. Draft only.",
       "surface": "all",
       "text": "api.cmd.rerun_recipe",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
@@ -10249,6 +10400,218 @@
     },
     {
       "destructive": false,
+      "id": "list_clashes",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "group_by": {
+            "description": "element (default), level or system",
+            "enum": [
+              "element",
+              "level",
+              "system"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "description": "Only groups holding a clash in this status",
+            "enum": [
+              "new",
+              "open",
+              "fixed",
+              "accepted",
+              "check"
+            ],
+            "type": "string"
+          },
+          "test": {
+            "description": "A saved clash test; without it the tests are listed",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Saved clash tests and the groups of one: status, person and comments. The model is not changed.",
+      "surface": "all",
+      "text": "api.cmd.list_clashes",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "review_clashes",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "assignee": {
+            "description": "Who handles it",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "comment": {
+            "description": "Added to the history",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "group": {
+            "description": "Group key from list_clashes",
+            "maxLength": 400,
+            "type": "string"
+          },
+          "group_by": {
+            "description": "As given to list_clashes",
+            "enum": [
+              "element",
+              "level",
+              "system"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "description": "accepted needs why; open takes an acceptance back",
+            "enum": [
+              "open",
+              "accepted"
+            ],
+            "type": "string"
+          },
+          "test": {
+            "description": "A saved clash test",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it is accepted",
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "test",
+          "group"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Draft status, person or comment for one group of clashes. Nothing is saved until the person confirms the card.",
+      "surface": "all",
+      "text": "api.cmd.review_clashes",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "create_issue",
       "input": {
         "additionalProperties": false,
@@ -11662,7 +12025,7 @@
           }
         ]
       },
-      "summary": "Bring back the view as it was before the show, isolate and color tools changed it.",
+      "summary": "Bring back the view as it was before the show, isolate, color and 3D view tools.",
       "surface": "all",
       "text": "api.cmd.reset_view",
       "version": 1
@@ -11674,11 +12037,59 @@
         "additionalProperties": false,
         "properties": {
           "fit": {
-            "description": "Zoom the 3D view so the whole model fits (default true)",
+            "description": "Fit the model (default without look and section)",
             "type": "boolean"
           },
+          "from": {
+            "description": "Eye side",
+            "enum": [
+              "north",
+              "south",
+              "east",
+              "west",
+              "top",
+              "iso"
+            ],
+            "type": "string"
+          },
+          "look": {
+            "description": "Frame: refs (room:7, wall:3), a set (s3) or a filter (level=\"L2\")",
+            "maxLength": 400,
+            "type": "string"
+          },
+          "section": {
+            "additionalProperties": false,
+            "description": "One of box, face, z, off",
+            "properties": {
+              "box": {
+                "description": "Box around look, margin m",
+                "type": "number"
+              },
+              "face": {
+                "description": "Plane on wall:ID@face0|top, floor:ID@top, mass:ID@side",
+                "maxLength": 80,
+                "type": "string"
+              },
+              "flip": {
+                "type": "boolean"
+              },
+              "off": {
+                "type": "boolean"
+              },
+              "turn": {
+                "description": "Degrees about vertical",
+                "type": "number"
+              },
+              "z": {
+                "description": "Cut away above, m",
+                "type": "number"
+              }
+            },
+            "required": [],
+            "type": "object"
+          },
           "section_box": {
-            "description": "Turn the section box around the model on or off",
+            "description": "Model section box on/off",
             "type": "boolean"
           }
         },
@@ -11741,10 +12152,10 @@
           }
         ]
       },
-      "summary": "Open the 3D view and zoom it to fit the model, or turn its section box on or off. The model is not changed.",
+      "summary": "Move the person's 3D camera (look, from), cut by a section, or fit. The model is not changed; reset_view undoes it.",
       "surface": "all",
       "text": "api.cmd.set_3d_view",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -12481,6 +12892,14 @@
             "maxItems": 3,
             "type": "array"
           },
+          "levels": {
+            "description": "Level names to list; none: the whole building",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
           "sort": {
             "additionalProperties": false,
             "description": "Sort by column col, desc for descending",
@@ -12571,7 +12990,7 @@
       "summary": "Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule the person can edit and save to XLSX. Returns row count, groups and totals; the model is not changed.",
       "surface": "all",
       "text": "api.cmd.create_schedule",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -13017,6 +13436,14 @@
             "maxItems": 3,
             "type": "array"
           },
+          "left": {
+            "description": "Instead of by, one door or window: metres to its left as seen from outside",
+            "type": "number"
+          },
+          "right": {
+            "description": "Likewise to its right",
+            "type": "number"
+          },
           "target": {
             "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
             "oneOf": [
@@ -13099,8 +13526,7 @@
         },
         "required": [
           "title",
-          "target",
-          "by"
+          "target"
         ],
         "type": "object"
       },
@@ -13203,7 +13629,7 @@
       "summary": "Plan: move a target by an offset in metres; hosted doors and windows slide along their wall only.",
       "surface": "all",
       "text": "api.cmd.move_elements",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
@@ -20012,6 +20438,274 @@
       "version": 1
     },
     {
+      "destructive": true,
+      "id": "set_loads",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "set: put or change the load on every element of target; delete: take loads off",
+            "enum": [
+              "set",
+              "delete"
+            ],
+            "type": "string"
+          },
+          "add_on_top": {
+            "description": "set: write also where a filter load of the same case already acts; only when the person wants both",
+            "type": "boolean"
+          },
+          "assumption": {
+            "description": "Only for a value you assume yourself: what it rests on, truthfully",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "at": {
+            "description": "point: metres from the start",
+            "type": "number"
+          },
+          "case": {
+            "description": "Load case name; delete: every case when left out",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "category": {
+            "description": "Needed when the case is new",
+            "enum": [
+              "permanent",
+              "imposed_residential",
+              "imposed_office",
+              "imposed_assembly",
+              "imposed_storage",
+              "imposed_roof",
+              "imposed_shopping",
+              "imposed_traffic",
+              "snow"
+            ],
+            "type": "string"
+          },
+          "from": {
+            "description": "line: metres from the start; with to; the whole length when both are left out",
+            "type": "number"
+          },
+          "kind": {
+            "description": "area: slabs; line: walls, beams, braces; point: beams, braces",
+            "enum": [
+              "area",
+              "line",
+              "point"
+            ],
+            "type": "string"
+          },
+          "target": {
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "filter": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "filter"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "set": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "set"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "refs": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 200,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "refs"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "selection": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "to": {
+            "description": "line: metres from the start where the load ends; with from",
+            "type": "number"
+          },
+          "unit": {
+            "description": "Unit of value: area kN/m2 or psf; line kN/m or plf; point kN or lbf",
+            "enum": [
+              "kN/m2",
+              "psf",
+              "kN/m",
+              "plf",
+              "kN",
+              "lbf"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "description": "Downward and above zero, in unit; the person's own, else give assumption",
+            "type": "number"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "target",
+          "action"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: set, change or delete characteristic gravity loads on every element of a target (slab area, wall or beam line, beam point), one undo step, all or nothing. The program fills in no value: take it from the person, or state your own in assumption for them to confirm.",
+      "surface": "all",
+      "text": "api.cmd.set_loads",
+      "version": 1
+    },
+    {
       "destructive": false,
       "id": "place_footings",
       "input": {
@@ -20497,7 +21191,7 @@
       "summary": "Plan: a section for every column and beam from its span and load: floors and roofs are taken down to the beams, columns and walls under them, members of one type, level and span get one size of their own material. Members that pass stay. The reply names old and new sections, what governs and every assumption: repeat them, it is a preliminary sizing, not a code verification. All pass: no_effect.",
       "surface": "all",
       "text": "api.cmd.size_members",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -20644,7 +21338,7 @@
       "summary": "Plan: what keeps a frame of columns and beams from swaying: braces or shear walls on two lines in each direction, through all storeys, clear of doors and windows, and bracing in the plane of a light roof; or a core. Directions that are stiff already and clear-span frames are left out with the reason. Run it after the openings are placed.",
       "surface": "all",
       "text": "api.cmd.brace_frame",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -20813,7 +21507,7 @@
       "summary": "Plan: a foundation under every column and bearing wall that has none, sized from the load that comes down and the soil: pads, strips, combined footings where pads would meet, a raft, or caps on piles. On a terrain the undersides follow the ground. The reply gives loads, sizes and assumptions: preliminary, not a code verification. place_footings makes fixed pads, place_foundation strips and rafts of given size.",
       "surface": "all",
       "text": "api.cmd.size_foundations",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -21104,7 +21798,7 @@
       "summary": "Plan: reinforcement of all concrete beams, columns, slabs, walls and foundations, or of the listed kinds, in one call: bars, stirrups and meshes sized from span and load with the least amounts. Elements that have bars are skipped. The reply gives bars per group, kg and kg/m3, and the assumptions: preliminary, not a code verification.",
       "surface": "all",
       "text": "api.cmd.reinforce_members",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,
@@ -22000,7 +22694,7 @@
           }
         ]
       },
-      "summary": "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture.",
+      "summary": "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture; build_state what: sheets lists them.",
       "surface": "all",
       "text": "api.cmd.edit_sheets",
       "version": 2
@@ -25485,7 +26179,7 @@
           }
         ]
       },
-      "summary": "Plan: save a measurement into a view; Apply writes it in one undo step and measure_list reads it back. Pins by kind: distance, clear, slope two; angle two lines or three points (vertex second); area, perimeter one face or three or more points; volume one element. A pin is a point [x, y, z] in metres or a feature that follows its element: level:ID, room:ID, wall:ID@face0|face1|axis|top|bottom, floor:ID@top|bottom, mass:ID@top|bottom|north|south|east|west or @<face tag>, or wall:ID, floor:ID, mass:ID alone (its bounding box, which carries the volume). The answer names it as measure:ID.",
+      "summary": "Plan: save a measurement into a view; Apply writes it in one undo step. Pins: distance, clear, slope two; angle two lines or three points (vertex second); area, perimeter one face or 3+ points; volume one element. A pin is [x, y, z] m or a feature that follows its element: level:ID, room:ID, wall:ID@face0|face1|axis|top|bottom, floor:ID@top|bottom, mass:ID@top|bottom|north|south|east|west|<face tag>, or wall:ID, floor:ID, mass:ID alone (bounding box, carries the volume). Read back as measure:ID.",
       "surface": "all",
       "text": "api.cmd.measure_save",
       "version": 1
@@ -30624,7 +31318,7 @@
             "type": "string"
           },
           "refs": {
-            "description": "set: elements, such as wall:5, at most 500",
+            "description": "set: elements, such as wall:5, at most 500, or all",
             "items": {
               "maxLength": 40,
               "type": "string"

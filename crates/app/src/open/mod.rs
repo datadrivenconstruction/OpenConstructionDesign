@@ -14,8 +14,10 @@ pub mod gate;
 pub mod known;
 pub mod memory;
 pub mod names;
+pub mod paged;
 pub mod preview;
 pub mod summary;
+pub mod viewcache;
 pub mod window;
 
 use crate::shell::EditorApp;

@@ -1651,7 +1651,7 @@ fn state_row(ui: &mut egui::Ui, th: &Theme, p: Phase, title: &str, body: &str) {
             with_icons(&ctx, |ic| ic.paint(ui, icon, icon_size::LG as u32, r, col));
         }
         ui.add_space(space::SM);
-        ui.vertical(|ui| {
+        crate::ui_kit::column(ui, |ui| {
             ui.add(
                 egui::Label::new(
                     RichText::new(title)

@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "Coordinación",
+ "cmd.data.coordination.desc": "Abra varios modelos juntos en solo lectura, busque colisiones entre ellos y siga cada grupo hasta su decisión.",
+ "whereis.data.coordination": "coordinación, modelo federado, combinar modelos, modelos por disciplina, BCF"
+}

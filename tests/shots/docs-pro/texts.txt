@@ -1,0 +1,9 @@
+size 1366x1000
+scale 1
+doc-house
+frames 4
+doc-demo 1
+wait 2
+frames 6
+shot texts.png
+set-pdf texts-{lang}.pdf

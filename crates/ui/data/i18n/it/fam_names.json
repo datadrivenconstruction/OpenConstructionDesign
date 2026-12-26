@@ -170,5 +170,6 @@
  "fam.type.span": "campata",
  "fam.name.heat_generator": "Generatore di calore",
  "fam.name.cooling_cassette": "Cassetta di raffrescamento",
- "fam.name.water_entry": "Ingresso acqua"
+ "fam.name.water_entry": "Ingresso acqua",
+ "fam.name.fire_water_entry": "Ingresso acqua antincendio"
 }

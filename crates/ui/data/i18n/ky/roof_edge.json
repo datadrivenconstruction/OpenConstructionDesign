@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "Профиль туура",
  "roof_edge.pe.invalid": "Профиль өзүн кесип өтөт, өтө кичине же 3 чекиттен аз",
  "roof_edge.pe.bad_number": "Координата же бүк сан эмес",
- "roof_edge.pe.no_name": "Профилдин атын жазыңыз",
- "roof_edge.preset_same": "Чатыр мурунтан эле ушул формада"
+ "roof_edge.pe.no_name": "Профилдин атын жазыңыз"
 }

@@ -28,5 +28,6 @@
  "elem.roof.rise": "Yükseliş",
  "elem.roof.edit_footprint": "Taban çizgisini düzenle",
  "elem.roof.edit_footprint_tip": "Bu çatının dış hattını düzenle: her kenar eğimini ve saçak çıkıntısını korur. Bitti tek geri alma adımıyla uygular.",
- "elem.roof.edit_footprint_off": "Ekstrüzyon çatının taban çizgisi yoktur: profilini düzenleyin"
+ "elem.roof.edit_footprint_off": "Ekstrüzyon çatının taban çizgisi yoktur: profilini düzenleyin",
+ "elem.roof.overhang": "Saçak, kenar {n}"
 }

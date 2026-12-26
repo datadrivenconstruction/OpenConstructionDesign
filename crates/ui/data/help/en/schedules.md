@@ -18,6 +18,7 @@ A schedule is a live data view of the model: rows are elements of the chosen cat
 - `Ctrl+Alt+5` - "Model + table" interface
 
 ## tips
+- Every schedule names its scope: the whole building (the default), one level or several. «Scope» above the table picks it; a schedule selected on a sheet has the same choice, and XLSX, CSV and PDF files say it. A schedule placed earlier keeps the levels it showed.
 - Quantities come from real geometry: layers, openings and cuts are accounted for.
 - Wall columns include length, height, thickness, plan area and side area.
 - Need conditions ("doors wider than 900")? Use a query: [[topic:query_bulk]].

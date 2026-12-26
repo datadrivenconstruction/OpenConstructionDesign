@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Baguhin gamit ang salita: {only}",
+ "ai.sel_edit.hint": "hal. bumukas papunta sa pasilyo",
+ "ai.sel_edit.send": "Baguhin",
+ "ai.sel_edit.cancel": "Kanselahin",
+ "ai.sel_edit.no_key": "Magkonekta muna ng AI model",
+ "ai.sel_edit.connect": "Ikonekta",
+ "ai.sel_edit.busy": "Gumagana pa ang katulong",
+ "ai.sel_edit.only": "Ito lang: {only}",
+ "ai.sel_edit.only_tip": "Ang mga elementong ito lang ang binabago ng katulong. I-click para alisin ang limitasyon.",
+ "ai.sel_edit.refused": "Hindi binago: limitado ang pag-edit na ito sa {only}."
+}

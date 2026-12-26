@@ -3,6 +3,8 @@
 //! "File → Import → .dxf": placing a drawing on a level (units, origin), the underlay layer
 //! panel with tracing, and the "Drawing → BIM" window (recognition, preview, block rules).
 
+use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
 use std::path::PathBuf;
 
@@ -353,7 +355,7 @@ impl EditorApp {
                         Button::quiet(&crate::tr("dlg.dw.clear", &[])).show(ui, &th)
                     })
                     .inner
-                    .on_disabled_hover_text(crate::tr("dlg.dw.pick_first", &[]));
+                    .why_hover(crate::tr("dlg.dw.pick_first", &[]));
                 if clear.clicked() {
                     form.files.clear();
                     form.msg.clear();
@@ -449,7 +451,7 @@ impl EditorApp {
                         .response
                 })
                 .inner
-                .on_disabled_hover_text(crate::tr("dlg.dw.pdf_only", &[]));
+                .why_hover(crate::tr("dlg.dw.pdf_only", &[]));
             });
             let off_lbl = crate::tr("dlg.dw.offset", &[]);
             kit::labeled_row_id(ui, &off_lbl, |ui, lid| {
@@ -486,7 +488,7 @@ impl EditorApp {
                         Button::quiet(&crate::tr(key, &[])).show(ui, &th)
                     })
                     .inner
-                    .on_disabled_hover_text(crate::tr("dlg.dw.import_first", &[]))
+                    .why_hover(crate::tr("dlg.dw.import_first", &[]))
                     .clicked()
                 };
                 if quiet(ui, "dlg.dw.to_bim_btn") {
@@ -648,7 +650,7 @@ impl EditorApp {
                 let n = ds.pick.as_ref().map_or(0, |p| p.1.len());
                 ui.horizontal(|ui| {
                     ui.label(crate::tr("dlg.dw.picked", &[("n", &n.to_string())]));
-                    ui.add_enabled_ui(n > 0, |ui| {
+                    crate::off_why::gate(ui, n > 0, "pick", |ui| {
                         if Button::secondary(&crate::tr("drawing_kit.apply_picked", &[]))
                             .show(ui, &th)
                             .clicked()
@@ -949,7 +951,7 @@ impl EditorApp {
                 let kinds = [RuleKind::Door, RuleKind::Window, RuleKind::Ignore];
                 let kind_names: Vec<String> = kinds.iter().map(|k| kind_label(*k)).collect();
                 let kind_names: Vec<&str> = kind_names.iter().map(String::as_str).collect();
-                egui::Grid::new("dwg_rules").num_columns(5).show(ui, |ui| {
+                egui::Grid::new("dwg_rules").num_columns(5).show_sided(ui, "dwg_rules", |ui| {
                     let mask_hdr = crate::tr("dlg.dw.rule.mask", &[]);
                     let mask_id = ui.weak(mask_hdr.as_str()).id;
                     ui.weak(crate::tr("dlg.dw.rule.kind", &[]));
@@ -1028,7 +1030,7 @@ impl EditorApp {
                     // Enter stays with the rule fields above
                     let label = crate::tr("dlg.dw.create", &[("n", &n.to_string())]);
                     if kit::primary_button(ui, label, n > 0)
-                        .on_disabled_hover_text(crate::tr("dlg.dw.none_chosen", &[]))
+                        .why_hover(crate::tr("dlg.dw.none_chosen", &[]))
                         .clicked()
                     {
                         accept = true;

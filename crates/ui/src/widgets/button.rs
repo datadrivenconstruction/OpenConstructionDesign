@@ -181,12 +181,16 @@ impl<'a> IconButton<'a> {
 /// Room a leading icon takes in a text button: the glyph and its gap to the label.
 const ICON_W: f32 = icon_size::SM + space::SM;
 
+/// Room the arrow of a menu button takes after the label: a gap and the chevron.
+const ARROW_W: f32 = 2.0 * space::SM;
+
 pub struct Button<'a> {
     label: &'a str,
     variant: Variant,
     size: ControlSize,
     min_w: f32,
     full_width: bool,
+    menu: bool,
     desc: &'a str,
     keys: &'a str,
 }
@@ -203,6 +207,7 @@ impl<'a> Button<'a> {
                 control::BUTTON_MIN_W
             },
             full_width: false,
+            menu: false,
             desc: "",
             keys: "",
         }
@@ -240,6 +245,11 @@ impl<'a> Button<'a> {
         self.full_width = true;
         self
     }
+    /// The button opens a menu: the arrow of a closed list stands after the label.
+    pub fn menu(mut self) -> Self {
+        self.menu = true;
+        self
+    }
     /// Tooltip body and shortcut («Ctrl+K»); the title is the label.
     pub fn tooltip(mut self, desc: &'a str, keys: &'a str) -> Self {
         self.desc = desc;
@@ -255,13 +265,17 @@ impl<'a> Button<'a> {
     /// less is left, instead of cutting the label.
     pub fn width(&self, ui: &Ui, th: &Theme) -> f32 {
         let (text_w, pad) = self.text_w(ui, th);
-        (text_w + 2.0 * pad).max(self.min_w)
+        (text_w + self.arrow_w() + 2.0 * pad).max(self.min_w)
     }
 
     /// Width of the button with a leading icon, as `show_icon` paints it.
     pub fn icon_width(&self, ui: &Ui, th: &Theme) -> f32 {
         let (text_w, pad) = self.text_w(ui, th);
-        (text_w + ICON_W + 2.0 * pad).max(self.min_w)
+        (text_w + ICON_W + self.arrow_w() + 2.0 * pad).max(self.min_w)
+    }
+
+    fn arrow_w(&self) -> f32 {
+        if self.menu { ARROW_W } else { 0.0 }
     }
 
     /// The label's width on one line and the side padding.
@@ -312,7 +326,8 @@ impl<'a> Button<'a> {
         let h = th.control_h(self.size);
         let (text_w, pad) = self.text_w(ui, th);
         let icon_w = if icon.is_some() { ICON_W } else { 0.0 };
-        let want = text_w + icon_w + 2.0 * pad;
+        let arrow_w = self.arrow_w();
+        let want = text_w + icon_w + arrow_w + 2.0 * pad;
         // a wrapping row hands a button that does not fit the rest of the line to the next one
         // instead of squeezing it
         self.break_row_for(ui, want);
@@ -329,7 +344,7 @@ impl<'a> Button<'a> {
         // a label longer than a whole line of a wrapping row takes more lines, never an ellipsis
         let lines = (ui.layout().main_wrap && !self.full_width && want > avail && avail > 40.0)
             .then(|| {
-                let wrap = (avail - icon_w - 2.0 * pad).max(20.0);
+                let wrap = (avail - icon_w - arrow_w - 2.0 * pad).max(20.0);
                 ui.painter().layout(
                     self.label.to_owned(),
                     font.clone(),
@@ -375,6 +390,12 @@ impl<'a> Button<'a> {
         };
         ui.painter()
             .rect(rect, corner, c.fill, line, StrokeKind::Inside);
+        if self.menu {
+            // on a plain button the same ink as the arrow of a dropdown beside it
+            let ink = if enabled && self.variant == Variant::Secondary { s.text_secondary } else { c.text };
+            let at = egui::pos2(rect.right() - pad - ARROW_W / 4.0, rect.center().y);
+            super::field::down_chevron(ui.painter(), at, ink);
+        }
         if let Some(g) = lines {
             let at = egui::pos2(rect.left() + pad + icon_w, rect.center().y - g.size().y / 2.0);
             if let Some((cache, name)) = icon {
@@ -387,9 +408,9 @@ impl<'a> Button<'a> {
             ui.painter().galley(at, g, c.text);
             return resp;
         }
-        let room = (w - icon_w - 2.0 * pad).max(1.0);
+        let room = (w - icon_w - arrow_w - 2.0 * pad).max(1.0);
         let content_w = text_w.min(room) + icon_w;
-        let x0 = (rect.center().x - content_w / 2.0).round();
+        let x0 = (rect.center().x - (content_w + arrow_w) / 2.0).round();
         if let Some((cache, name)) = icon {
             let ic = Rect::from_center_size(
                 egui::pos2(x0 + icon_size::SM / 2.0, rect.center().y),
@@ -532,6 +553,47 @@ mod tests {
         let s = sem(false);
         assert!(colors(s, Variant::Danger, Visual::Rest).fill != colors(s, Variant::Primary, Visual::Rest).fill);
         assert_eq!(colors(s, Variant::DangerText, Visual::Rest).fill, Color32::TRANSPARENT);
+    }
+
+    /// The arrow of a menu button stands between the end of its label and the button's edge,
+    /// whether the label is whole, cut or read from right to left.
+    #[test]
+    fn the_arrow_of_a_menu_button_has_its_own_room() {
+        let mut th = Theme::new(Mode::Light, Density::Compact);
+        let ctx = egui::Context::default();
+        let _ = crate::theme::install_fonts(&ctx);
+        for label in ["All", "Scope: the whole building", "\u{5d4}\u{5d9}\u{5e7}\u{5e3}: \u{5db}\u{5dc} \u{5d4}\u{5de}\u{5d1}\u{5e0}\u{5d4}"] {
+            for short in [0.0, 30.0] {
+                let (mut want, mut got) = (0.0, Rect::NOTHING);
+                let mut frame = || {
+                    ctx.run(egui::RawInput::default(), |ctx| {
+                        let _ = th.apply(ctx);
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            let b = Button::secondary(label).small().menu();
+                            want = b.width(ui, &th);
+                            // a child: the panel itself cannot get narrower than it is
+                            let room = Vec2::new(want - short, 40.0);
+                            got = ui.allocate_ui(room, |ui| b.show(ui, &th).rect).inner;
+                        });
+                    })
+                };
+                let _ = frame();
+                let out = frame();
+                let min = control::BUTTON_MIN_W;
+                assert!((got.width() - (want - short).max(min)).abs() < 0.01, "{label:?} -{short}: {got:?}, asked {want}");
+                let arrow = out.shapes.iter().find_map(|s| match &s.shape {
+                    egui::Shape::Path(p) if p.points.len() == 3 => Some(s.shape.visual_bounding_rect()),
+                    _ => None,
+                });
+                let text = out.shapes.iter().find_map(|s| match &s.shape {
+                    egui::Shape::Text(t) => Some(t.visual_bounding_rect()),
+                    _ => None,
+                });
+                let (arrow, text) = (arrow.expect("no arrow"), text.expect("no label"));
+                assert!(got.contains_rect(arrow) && got.contains_rect(text), "{label:?} -{short}: {got:?} {arrow:?} {text:?}");
+                assert!(text.right() <= arrow.left(), "{label:?} -{short}: {text:?} runs under {arrow:?}");
+            }
+        }
     }
 
     /// An icon button paints exactly `icon_width` wide, and `break_row` (the caller drawing it

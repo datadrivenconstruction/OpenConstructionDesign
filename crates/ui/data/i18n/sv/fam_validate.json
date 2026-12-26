@@ -32,5 +32,16 @@
  "fam.val.literal_material": "En kropp har ett fast material",
  "fam.val.literal_material.hint": "Ge kroppen en materialparameter så att ytskiktet kan ändras.",
  "fam.val.small_body_coarse": "En liten kropp visas på grov nivå",
- "fam.val.small_body_coarse.hint": "Visa små kroppar först på finare detaljnivåer."
+ "fam.val.small_body_coarse.hint": "Visa små kroppar först på finare detaljnivåer.",
+ "fam.val.rule_broken": "En regel för familjen uppfylls inte",
+ "fam.val.rule_broken.hint": "Ändra en nämnd parameter, eller regeln om behovet har ändrats.",
+ "fam.val.rule_unmeasured": "En regel för familjen kunde inte kontrolleras",
+ "fam.val.rule_unmeasured.hint": "Visa den nämnda kroppen eller förenkla den.",
+ "fam.val.rule_pending": "Reglerna kontrolleras",
+ "ai.check.family_rule": "Familj {0}: {1}",
+ "fam.val.rule_placed": "Placerade instanser som bryter mot reglerna: {n}",
+ "fam.val.rule_progress": "Familjeregler: {done} av {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Placerade instanser med okontrollerade regler: {n}",
+ "fam.val.rule_sampled": "Väggar och överlapp kontrolleras i stickprovspunkter; ett mindre fel mellan dem kan missas",
+ "ai.issue.rules_unchecked": "{0} inte kontrollerade mot familjeregler; det gör run_checks"
 }

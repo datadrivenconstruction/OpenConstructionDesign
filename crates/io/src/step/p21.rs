@@ -209,6 +209,7 @@ pub fn parse(b: &[u8], progress: Option<&Progress>) -> Result<Store, String> {
         cur: None,
         st: Store::default(),
         depth: 0,
+        stack: vec![],
         progress,
         count: 0,
         total,
@@ -238,6 +239,8 @@ struct Parser<'a> {
     cur: Option<u64>,
     st: Store,
     depth: usize,
+    /// Parameters of the open lists; a finished list is moved out at its exact size.
+    stack: Vec<P>,
     progress: Option<&'a Progress>,
     count: u64,
     total: u64,
@@ -478,15 +481,16 @@ impl Parser<'_> {
         if self.depth > 200 {
             return Err(self.err("lists nested too deep"));
         }
-        let mut v = vec![];
+        let mark = self.stack.len();
         self.skip()?;
         if self.peek() == Some(b')') {
             self.i += 1;
             self.depth -= 1;
-            return Ok(v);
+            return Ok(vec![]);
         }
         loop {
-            v.push(self.param()?);
+            let p = self.param()?;
+            self.stack.push(p);
             self.skip()?;
             match self.peek() {
                 Some(b',') => self.i += 1,
@@ -501,7 +505,7 @@ impl Parser<'_> {
             }
         }
         self.depth -= 1;
-        Ok(v)
+        Ok(self.stack.drain(mark..).collect())
     }
 
     fn param(&mut self) -> Result<P, String> {

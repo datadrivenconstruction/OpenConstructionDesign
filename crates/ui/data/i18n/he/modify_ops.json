@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "נעילת מרווח מפלסים",
  "modify_ops.con.top_to_level": "עליון למפלס",
  "modify_ops.op.pick_offset": "בחר קיר, אלמנט קו או דף",
+ "modify_ops.line.follow": "אי אפשר להזיז את הציר לשם: {what} היה נהרס. דבר לא השתנה.",
  "modify_ops.line.not_line": "לאלמנט זה אין קו שניתן לחתוך",
  "modify_ops.line.hosted": "הוא עוקב אחר המארח שלו ({what}): שנה את המארח או נתק אותו קודם",
  "modify_ops.line.steel": "חיבור פלדה {what} מחבר אותו: מחק קודם את החיבור",

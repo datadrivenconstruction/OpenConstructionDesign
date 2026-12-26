@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "Phối hợp",
+ "cmd.data.coordination.desc": "Mở nhiều mô hình cùng lúc ở chế độ chỉ đọc, kiểm tra va chạm và theo dõi từng nhóm đến khi có quyết định.",
+ "whereis.data.coordination": "phối hợp, mô hình liên hợp, ghép mô hình, BCF"
+}

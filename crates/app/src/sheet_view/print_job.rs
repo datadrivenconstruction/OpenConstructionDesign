@@ -45,6 +45,8 @@ pub(super) struct OutPlan {
     failures: Vec<String>,
     /// Author and issue date of the project, for the PDF information.
     credit: (String, String),
+    /// Bookmarks and links of the shared PDF.
+    index: io::SetIndex,
     origin: Origin,
     /// The reference drawings of the project the issue was started for.
     under: OnSheets,
@@ -81,8 +83,14 @@ pub(super) fn plan_outputs(ed: &Editor, p: &Print, ids: &[i64], target: &Path) -
             svg: p.svg.then(|| path("svg")),
         });
     }
+    let printed: Vec<i64> = items.iter().map(|i| i.id).collect();
+    let index = io::SetIndex::of(&ed.model, &printed).unwrap_or_else(|e| {
+        failures.push(e.0);
+        io::SetIndex::default()
+    });
     OutPlan {
         items,
+        index,
         single: one_file.then(|| target.to_path_buf()),
         dir,
         total: ids.len(),
@@ -214,6 +222,7 @@ fn free_name(target: &Path) -> PathBuf {
 }
 
 struct Work {
+    id: i64,
     label: String,
     drawing: io::SheetDrawing,
     under: Vec<crate::drawing::sheets::Placed>,
@@ -246,10 +255,11 @@ struct Book {
     tmp: PathBuf,
     target: PathBuf,
     pdf: PdfBook<BufWriter<File>>,
+    index: io::SetIndex,
 }
 
 impl Book {
-    fn open(target: PathBuf, credit: &(String, String)) -> Result<Book, String> {
+    fn open(target: PathBuf, credit: &(String, String), index: io::SetIndex) -> Result<Book, String> {
         let tmp = temp_beside(&target);
         let f = File::create(&tmp).map_err(|e| e.to_string())?;
         let title = target.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -259,7 +269,7 @@ impl Book {
             b
         });
         match pdf {
-            Ok(pdf) => Ok(Book { tmp, target, pdf }),
+            Ok(pdf) => Ok(Book { tmp, target, pdf, index }),
             Err(e) => {
                 let _ = ddc_model::fs::remove_file(&tmp);
                 Err(e)
@@ -277,7 +287,8 @@ impl Book {
         if self.pdf.page_count() == 0 {
             return self.discard();
         }
-        let Book { tmp, target, pdf } = self;
+        let Book { tmp, target, mut pdf, index } = self;
+        index.finish(&mut pdf);
         let closed = pdf.finish().map_err(|e| e.to_string()).and_then(|w| {
             let f = w.into_inner().map_err(|e| e.to_string())?;
             f.sync_all().map_err(|e| e.to_string())
@@ -344,7 +355,7 @@ fn write_sheet(w: &Work, book: &mut Option<Book>, ev: &Sender<Event>) {
         }
         let mut broken = false;
         if let Some(b) = book.as_mut() {
-            if let Err(e) = b.pdf.add_page(&page) {
+            if let Err(e) = b.index.add_page(&mut b.pdf, w.id, &page, &w.drawing.links) {
                 fail(e.to_string());
                 broken = b.pdf.is_broken();
             }
@@ -366,11 +377,11 @@ struct Writer {
 }
 
 impl Writer {
-    fn open(ev: Sender<Event>, cancel: Arc<AtomicBool>, single: Option<PathBuf>, credit: &(String, String)) -> Self {
+    fn open(ev: Sender<Event>, cancel: Arc<AtomicBool>, single: Option<PathBuf>, credit: &(String, String), index: io::SetIndex) -> Self {
         let mut book = None;
         if let Some(target) = single {
             let shown = target.display().to_string();
-            match Book::open(target, credit) {
+            match Book::open(target, credit, index) {
                 Ok(b) => book = Some(b),
                 Err(e) => drop(ev.send(Event::Failed(format!("{shown}: {e}")))),
             }
@@ -407,8 +418,9 @@ fn worker(
     cancel: Arc<AtomicBool>,
     single: Option<PathBuf>,
     credit: (String, String),
+    index: io::SetIndex,
 ) {
-    let mut w = Writer::open(ev, cancel, single, &credit);
+    let mut w = Writer::open(ev, cancel, single, &credit, index);
     while !w.take(rx.recv().ok()) {}
 }
 
@@ -420,6 +432,8 @@ pub(super) struct Outcome {
     replaced: usize,
     failures: Vec<Failure>,
     warnings: Vec<String>,
+    unfilled: Vec<String>,
+    blank: Vec<String>,
     /// Files held by a viewer: written under a different name.
     saved_as: Vec<PathBuf>,
     dir: PathBuf,
@@ -452,6 +466,14 @@ impl Outcome {
 
     pub(super) fn warnings(&self) -> &[String] {
         &self.warnings
+    }
+
+    pub(super) fn unfilled(&self) -> &[String] {
+        &self.unfilled
+    }
+
+    pub(super) fn blank(&self) -> &[String] {
+        &self.blank
     }
 
     pub(super) fn clean(&self) -> bool {
@@ -499,6 +521,7 @@ impl Outcome {
             count("sheets.print.warnings", self.warnings.len()),
             &self.warnings,
         );
+        lines(&mut s, count("sheets.print.unfilled", self.unfilled.len()), &self.unfilled);
         s
     }
 }
@@ -548,6 +571,7 @@ impl PrintJob {
             total,
             failures,
             credit,
+            index,
             origin,
             under,
         } = plan;
@@ -559,12 +583,12 @@ impl PrintJob {
         let mut here = None;
         // writes the PDF files only; the model is not touched
         let spawned = if crate::web_files::in_browser() {
-            here = Some((Writer::open(ev, flag, single, &credit), work));
+            here = Some((Writer::open(ev, flag, single, &credit, index), work));
             Ok(())
         } else {
             crate::jobs::spawn_guarded(
                 "sheet-print",
-                move || worker(work, ev, flag, single, credit),
+                move || worker(work, ev, flag, single, credit, index),
                 move |msg| {
                     let _ = ev_panic.send(Event::Failed(msg));
                     let _ = ev_panic.send(Event::Finished { cancelled: true });
@@ -579,6 +603,8 @@ impl PrintJob {
             replaced,
             failures: failures.into_iter().map(Failure::Text).collect(),
             warnings: vec![],
+            unfilled: vec![],
+            blank: vec![],
             saved_as: vec![],
             dir,
         };
@@ -712,6 +738,8 @@ impl PrintJob {
             Ok(c) => {
                 let warned = c.warnings.iter().map(|w| format!("{}: {w}", item.label));
                 self.out.warnings.extend(warned);
+                self.out.unfilled.extend(c.unfilled.iter().map(|w| format!("{}: {w}", item.label)));
+                self.out.blank.extend(c.unfilled.iter().take(c.blank).map(|w| format!("{}: {w}", item.label)));
                 let win = io::pictures::windows(&ed.model, item.id, &c);
                 let heavy = self.under.warnings(&win).map(|w| format!("{}: {w}", item.label));
                 self.out.warnings.extend(heavy);
@@ -723,6 +751,7 @@ impl PrintJob {
                         io::MarkupOverlay::default()
                     });
                 self.pending = Some(ToWorker::Sheet(Box::new(Work {
+                    id: item.id,
                     label: item.label.clone(),
                     under: crate::drawing::sheets::place(&win, &self.under.list),
                     drawing: c.drawing,
@@ -811,6 +840,8 @@ impl PrintJob {
                 replaced: self.out.replaced,
                 failures: vec![],
                 warnings: vec![],
+                unfilled: vec![],
+                blank: vec![],
                 saved_as: vec![],
                 dir: self.out.dir.clone(),
             },

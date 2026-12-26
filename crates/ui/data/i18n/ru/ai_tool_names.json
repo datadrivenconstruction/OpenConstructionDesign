@@ -157,5 +157,9 @@
  "ai.tool.edit_phases": "Правлю стадии",
  "ai.tool.self_check": "Проверяю изображения результата",
  "ai.tool.layout_services": "Размещаю инженерные системы",
- "ai.tool.convert_coordinates": "Пересчитываю координаты"
+ "ai.tool.convert_coordinates": "Пересчитываю координаты",
+ "ai.tool.set_loads": "Задаю нагрузки",
+ "ai.tool.list_loads": "Читаю нагрузки",
+  "ai.tool.list_clashes": "Читаю группы пересечений",
+  "ai.tool.review_clashes": "Готовлю разбор пересечений"
 }

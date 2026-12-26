@@ -1,0 +1,21 @@
+{
+ "requant.title": "Výměry byly přepočítány",
+ "requant.show": "Zobrazit seznam",
+ "requant.area": "plocha",
+ "requant.volume": "objem",
+ "requant.length": "délka",
+ "requant.surface": "povrch",
+ "requant.perimeter": "obvod",
+ "requant.count": "počet",
+ "requant.line": {
+  "one": "Změnila se # výměra: tato verze ji počítá jinak. Soubor se nezmění, dokud jej neuložíte.",
+  "few": "Změnily se # výměry: tato verze je počítá jinak. Soubor se nezmění, dokud jej neuložíte.",
+  "other": "Změnilo se # výměr: tato verze je počítá jinak. Soubor se nezmění, dokud jej neuložíte."
+ },
+ "requant.old.title": "Staré hodnoty",
+ "requant.old.warn": "Výměry v tomto projektu nespočítala tato verze. Export nebo odeslání ponesou staré hodnoty.",
+ "requant.newer": "Projekt byl spočítán novější verzí. Výměry se zobrazují tak, jak jsou.",
+ "requant.continue": "Pokračovat",
+ "requant.recalc": "Přepočítat",
+ "requant.moved": "Posunuté prvky: {n}"
+}

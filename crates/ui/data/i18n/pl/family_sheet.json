@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Rozsunięcie widoku rozstrzelonego",
+ "fsheet.noface": "{at}: brak powierzchni i otworu o tej nazwie",
+ "fsheet.front": "Widok z przodu",
+ "fsheet.side": "Widok z boku",
+ "fsheet.top": "Widok z góry",
+ "fsheet.iso": "Widok izometryczny",
+ "fsheet.exploded": "Widok rozstrzelony",
+ "fsheet.parts": "Lista części",
+ "fsheet.part": "Część",
+ "fsheet.size": "Rozmiar",
+ "fsheet.holes": "Otwory",
+ "fsheet.depth": "Głębokość",
+ "fsheet.through": "przelotowy",
+ "fsheet.tolerances": "Tolerancje",
+ "fsheet.general": "Tolerancja ogólna {t}",
+ "fsheet.worst": "Najgorszy przypadek",
+ "fsheet.statistical": "Statystycznie",
+ "fsheet.free": "{part} ma swobodę: {axes}",
+ "fsheet.repeats": "Wiązanie {mate} powtarza {earlier}"
+}

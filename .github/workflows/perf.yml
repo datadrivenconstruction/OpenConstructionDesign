@@ -37,6 +37,10 @@ on:
         description: only the pipe and duct router on synthetic storeys (ddc-geom, minutes)
         type: boolean
         default: false
+      family:
+        description: only the family rebuild after one changed value, stage by stage (ddc-geom)
+        type: boolean
+        default: false
       render_time:
         description: only the frame time of the realistic 3D style (software Vulkan)
         type: boolean
@@ -51,6 +55,9 @@ on:
       big_levels:
         description: storeys of that model, 12.6k elements each
         default: "8"
+      view_file:
+        description: "only the view file at these element counts, comma separated (e.g. 90000,775000)"
+        default: ""
       big_import:
         description: >-
           only big imported IFC models (tools/big_bench.py): ids of tools/bigfile_bench/models.json or
@@ -59,6 +66,11 @@ on:
       big_before:
         description: full commit measured in turn with this one on the same machine (with big_import)
         default: ""
+      big_os:
+        description: machine of big_import
+        type: choice
+        options: [ubuntu-latest, windows-latest]
+        default: ubuntu-latest
   workflow_call:
 permissions:
   contents: read
@@ -69,7 +81,7 @@ env:
 jobs:
   perf:
     name: perf budgets (release)
-    if: ${{ !inputs.scale && inputs.ifc_profile == '' && !inputs.big_import }}
+    if: ${{ !inputs.scale && inputs.ifc_profile == '' && !inputs.big_import && !inputs.view_file }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -93,6 +105,15 @@ jobs:
       - name: open time (release)
         if: ${{ inputs.open_time }}
         run: cargo test -q --release -p ddc-io --lib open_time_of_big_files_per_stage -- --nocapture 2>&1 | grep -E "OPEN-TIME|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
+      - name: family rebuild time (release)
+        if: ${{ inputs.family }}
+        timeout-minutes: 45
+        run: |
+          cargo test -q --release --locked -p ddc-geom --lib family_rebuild_time -- --ignored --nocapture 2>&1 | grep -E "FAMDRAG|test result|panicked|^error"; test ${PIPESTATUS[0]} -eq 0
+          # what the window adds each frame of a drag
+          cargo test -q --release --locked -p ddc-app --lib family_drag_frame_time -- --ignored --nocapture 2>&1 | grep -E "FAMDRAG|test result: ok. [1-9]|panicked|^error"; test ${PIPESTATUS[0]} -eq 0
+          # a joint moved by slider or Play among some hundreds of doors
+          cargo test -q --release --locked -p ddc-app --lib joint_frame_time -- --ignored --nocapture 2>&1 | grep -E "JOINT|test result: ok. [1-9]|panicked|^error"; test ${PIPESTATUS[0]} -eq 0
       - name: building services (release)
         if: ${{ inputs.services }}
         run: cargo test -q --release -p ddc-app --test app_ai_e e2e_ai_services -- --nocapture --test-threads 1 2>&1 | tee all.log | grep -E "^MEP-|^layout |^  (.* level [0-9]+ try|loose|clash|open|conduits)|test result|panicked|not named|error"; test ${PIPESTATUS[0]} -eq 0
@@ -166,7 +187,7 @@ jobs:
           nproc; free -m | head -2; grep -m1 "model name" /proc/cpuinfo
           cargo test -q --release --locked -p ddc-app --lib -- --ignored --nocapture --exact elem::big_model::big_model_actions 2>&1 | grep -E "BIG|test result|panicked|^error|^ +-->"; test ${PIPESTATUS[0]} -eq 0
       - name: budgets
-        if: ${{ !inputs.open_time && !inputs.render_time && !inputs.big && !inputs.services && !inputs.router }}
+        if: ${{ !inputs.open_time && !inputs.family && !inputs.render_time && !inputs.big && !inputs.services && !inputs.router }}
         # one run of every budget takes about 17 min on ubuntu-latest, after a 32 min build
         env:
           PERF_DEADLINE_MIN: "100"
@@ -178,7 +199,7 @@ jobs:
   # bench/perf_budget_ledger.jsonl fails; the ledger and a dashboard page are the artifact.
   scale:
     name: scale budget (${{ matrix.os }})
-    if: ${{ !inputs.open_time && !inputs.big_import }}
+    if: ${{ !inputs.open_time && !inputs.big_import && !inputs.view_file }}
     strategy:
       fail-fast: false
       matrix:
@@ -227,6 +248,59 @@ jobs:
             perf_dashboard.html
           if-no-files-found: ignore
 
+  # The view file against the project and GLB, then the application's own bench on the same
+  # project twice: composed as always, and from the view file. Software adapter: GPU times only compare.
+  view-file:
+    name: view file (release)
+    if: ${{ !!inputs.view_file }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 10
+      - name: toolchain
+        timeout-minutes: 10
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        timeout-minutes: 15
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers time
+      - uses: Swatinem/rust-cache@v2
+        timeout-minutes: 10
+        with:
+          shared-key: perf-release
+          cache-workspace-crates: true
+          save-if: false
+      - name: build
+        timeout-minutes: 60
+        run: |
+          cargo test -q --release --locked -p ddc-app --lib --no-run
+          cargo build -q --release --locked -p ddc-app
+      # one size after the other, smallest first: what a small size gave stays if a large one runs out
+      - name: projects, load times and the application bench
+        timeout-minutes: 200
+        env:
+          SIZES: ${{ inputs.view_file }}
+          DDC_VIEW_OUT: ${{ runner.temp }}/view
+          XDG_DATA_HOME: ${{ runner.temp }}/view-data
+        run: |
+          nproc; free -g
+          failed=0
+          for n in ${SIZES//,/ }; do
+            DDC_VIEW_ELEMENTS=$n timeout 80m cargo test -q --release --locked -p ddc-app --lib -- --ignored --nocapture --exact open::viewcache::tests::view_file_at_scale 2>&1 | grep --line-buffered -E "VIEWFILE|test result|panicked|^error|^ +-->"
+            code=${PIPESTATUS[0]}
+            if [ "$code" != 0 ]; then echo "SIZE $n stopped, exit $code"; failed=1; continue; fi
+            f="$RUNNER_TEMP/view/m$n.ddc"
+            run() { echo "$1 m$n"; /usr/bin/time -f "$1 m$n wall_s=%e peak_kb=%M" timeout 20m target/release/ddc-app --bench "$f" --frames "$2" || failed=1; }
+            run COMPOSED 30
+            DDC_BENCH_VIEW_CACHE=1 run VIEW-CACHE-FIRST 1
+            DDC_BENCH_VIEW_CACHE=1 run VIEW-CACHE-SECOND 30
+          done
+          exit $failed
+
   # Large foreign IFC files and generated cases, one JSON line per case and commit. No GPU on the
   # runner: the gpu_ figures come from a software adapter and say nothing about a real one.
   big-plan:
@@ -252,9 +326,10 @@ jobs:
   big-import:
     name: big import (${{ matrix.case }})
     needs: big-plan
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.big_os || 'ubuntu-latest' }}
     # one case per machine; the run inside has its own smaller budget
-    timeout-minutes: 180
+    # Windows: the release builds of both trees alone take about 150 minutes
+    timeout-minutes: ${{ inputs.big_os == 'windows-latest' && 350 || 180 }}
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -263,6 +338,10 @@ jobs:
     env:
       CASE: ${{ matrix.case }}
       BEFORE: ${{ inputs.big_before }}
+    # Windows would take pwsh, where "$VAR" is not the environment variable
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         timeout-minutes: 10
@@ -272,6 +351,7 @@ jobs:
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
       - name: system libraries and room on the disk
+        if: ${{ runner.os == 'Linux' }}
         timeout-minutes: 15
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
@@ -304,19 +384,21 @@ jobs:
           git fetch -q --depth 1 origin "$BEFORE"
           git worktree add -q --detach ../before FETCH_HEAD
       - name: measure
-        timeout-minutes: 150
+        timeout-minutes: ${{ inputs.big_os == 'windows-latest' && 330 || 150 }}
+        shell: bash
         run: |
-          python tools/big_bench.py run --cases "$CASE" --work "$RUNNER_TEMP/big" --budget-min 140 --cold --prune ${BEFORE:+--before ../before}
+          python tools/big_bench.py run --cases "$CASE" --work "$RUNNER_TEMP/big" --budget-min ${{ inputs.big_os == 'windows-latest' && 320 || 140 }} --cold --prune ${BEFORE:+--before ../before}
       - name: lines for what did not finish
         if: ${{ always() }}
         timeout-minutes: 5
+        shell: bash
         run: python tools/big_bench.py close --cases "$CASE" ${BEFORE:+--compare}
       - name: ledger
         if: ${{ always() }}
         timeout-minutes: 10
         uses: actions/upload-artifact@v4
         with:
-          name: big-import-ledger-${{ strategy.job-index }}
+          name: big-import-ledger-${{ runner.os }}-${{ strategy.job-index }}
           path: bench/big_ledger.jsonl
           if-no-files-found: ignore
 

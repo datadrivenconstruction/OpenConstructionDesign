@@ -44,5 +44,19 @@
  "project.orphans.title": "Una copia di lavoro è stata conservata",
  "project.orphans.body": "Dopo l'arresto, una copia di lavoro delle tue modifiche non è stata trasformata in uno snapshot di salvataggio automatico, ad esempio perché il disco è pieno. Non è stato eliminato nulla: la copia si trova in «{folder}». È un file di progetto: copiala altrove con l'estensione .ddc e aprila.",
  "project.orphans.stranded_title": "Parte di una copia di lavoro è stata spostata",
- "project.orphans.stranded_body": "Non è stato possibile spostare completamente una copia di lavoro, quindi una parte è conservata separatamente. Non è stato eliminato nulla. Il file principale .ddc resta nella cartella di lavoro; questi file gli appartengono e contengono le sue ultime modifiche (non eliminarli):\n{paths}\nLe copie di lavoro conservate si trovano in:\n{folder}"
+ "project.orphans.stranded_body": "Non è stato possibile spostare completamente una copia di lavoro, quindi una parte è conservata separatamente. Non è stato eliminato nulla. Il file principale .ddc resta nella cartella di lavoro; questi file gli appartengono e contengono le sue ultime modifiche (non eliminarli):\n{paths}\nLe copie di lavoro conservate si trovano in:\n{folder}",
+ "project.repair.title": "Numeri danneggiati nel progetto",
+ "project.repair.button": "Salva una copia riparata…",
+ "project.repair.found": "Questi elementi contengono un numero infinito o un valore che non è un numero: {list}.",
+ "project.repair.plan": "La copia viene salvata senza di essi e senza ciò che vi appartiene, con la cronologia di annullamento vuota. Il file originale non viene modificato.",
+ "project.repair.manual": "Non riparabili automaticamente: {list}.",
+ "project.repair.more": "e altri {count}",
+ "project.repair.name": "{name} (riparato)",
+ "project.repair.done": "Copia riparata salvata come {name}. Esclusi: {list}.",
+ "project.repair.failed.title": "Copia riparata non salvata",
+ "project.repair.failed.body": "Nessuna copia è stata scritta: {detail}. Il file originale non viene modificato.",
+ "project.repair.saved_file": "La copia è creata dal file salvato; le modifiche non salvate non vi sono incluse.",
+ "project.repair.also": "Rimossi insieme a essi: {list}.",
+ "project.repair.checking": "Ricerca dei numeri danneggiati…",
+ "project.repair.unchecked": "I numeri all’interno di campi JSON o di testo e i campi facoltativi vuoti non vengono controllati."
 }

@@ -3,7 +3,9 @@
 """Manifest `ddc-web-editor/1` of the browser bundle (stdlib only).
 
   assets <dist> [--ui crates/ui]                    on-demand files: i18n/<code>.json (locales other than
-                                                    en/ru, fragments merged) and fonts/<file> (script faces)
+                                                    en, fragments merged), help/<code>.json (its
+                                                    topics) and fonts/<file> (script faces,
+                                                    the second interface face)
   write <dist> --version V --entry ddc-editor.js   every file under <dist> with size and SHA-256
   check <dist>                                      manifest.json against the schema, then each file
   release <dist> --tag vX.Y.Z [--out DIR]           release zip (files + .br/.gz) and latest-web.json feed
@@ -35,11 +37,11 @@ PRECOMPRESS = (".wasm", ".js", ".json", ".ttf")  # the ERP serves these precompr
 MANIFEST = "manifest.json"
 BRIDGE_MAJORS = [1]
 # fetched by the page when the interface language needs them (crates/ui/src/assets.rs), not at start
-ON_DEMAND = ("i18n/", "fonts/")
-# compiled into the browser build: Script::always in crates/ui/src/i18n_fonts.rs, en/ru in crates/ui/build.rs
+ON_DEMAND = ("i18n/", "help/", "fonts/")
+# compiled into the browser build: Script::always in crates/ui/src/i18n_fonts.rs, en in crates/ui/build.rs
 BUILT_IN_FONTS = {"NotoSansSymbols2.ttf", "NotoSansMath.ttf", "NotoSansMono.ttf", "NotoEmoji.ttf",
                   "NotoLanguageNames.ttf"}
-BUILT_IN_LOCALES = {"en", "ru"}
+BUILT_IN_LOCALES = {"en"}
 
 
 def _is(doc, t):
@@ -130,7 +132,14 @@ def assets(dist, ui):
         (dist / rel).write_text(json.dumps(merged, ensure_ascii=False, separators=(",", ":"), sort_keys=True),
                                 encoding="utf-8")
         out.append(rel)
-    for f in sorted((ui / "assets/fonts/i18n").glob("*.ttf")):
+    for d in sorted(p for p in (ui / "data/help").glob("*") if p.is_dir() and p.name not in BUILT_IN_LOCALES):
+        rel = f"help/{d.name}.json"
+        (dist / "help").mkdir(parents=True, exist_ok=True)
+        (dist / rel).write_text(json.dumps({f.name: f.read_text(encoding="utf-8") for f in sorted(d.glob("*.md"))},
+                                           ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        out.append(rel)
+    faces = sorted((ui / "assets/fonts/i18n").glob("*.ttf")) + sorted((ui / "assets/fonts").glob("IBMPlexSans-*.ttf"))
+    for f in faces:
         if f.name in BUILT_IN_FONTS:
             continue
         rel = f"fonts/{f.name}"

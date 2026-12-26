@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Upravit slovy: {only}",
+ "ai.sel_edit.hint": "např. otevírat do chodby",
+ "ai.sel_edit.send": "Upravit",
+ "ai.sel_edit.cancel": "Zrušit",
+ "ai.sel_edit.no_key": "Nejprve připojte model AI",
+ "ai.sel_edit.connect": "Připojit",
+ "ai.sel_edit.busy": "Asistent ještě pracuje",
+ "ai.sel_edit.only": "Pouze: {only}",
+ "ai.sel_edit.only_tip": "Asistent mění jen tyto prvky. Kliknutím omezení zrušíte.",
+ "ai.sel_edit.refused": "Beze změny: tato úprava je omezena na {only}."
+}

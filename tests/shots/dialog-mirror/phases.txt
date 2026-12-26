@@ -1,0 +1,6 @@
+size 1280x800
+office-demo
+fit
+run mgr.phases
+frames 8
+shot mirror_phases.png

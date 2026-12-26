@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "太阳强度",
  "render_pro.sky_strength": "天空强度",
  "render_pro.turbidity": "空气雾度",
+ "render_pro.haze_distance": "随距离的雾霾",
+ "render_pro.mist": "地面薄雾",
+ "render_pro.mist_height": "薄雾高度",
+ "render_pro.water_waves": "水面波纹",
  "render_pro.shadow_softness": "阴影柔和度",
  "render_pro.ao_radius": "遮蔽范围",
  "render_pro.ao_strength": "遮蔽强度",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "模型的轮廓和锐边。自动跟随视图样式。",
  "render_pro.edges.auto": "自动",
  "render_pro.edges.on": "开",
- "render_pro.edges.off": "关"
+ "render_pro.edges.off": "关",
+ "render_pro.ground": "地面",
+ "render_pro.ground.auto": "自动",
+ "render_pro.ground.off": "无",
+ "render_pro.ground.height": "指定高度",
+ "render_pro.ground_z": "地面标高",
+ "render_pro.ground_tip": "模型周围绘制的地面。关闭或降低它即可看到零标高以下的水和基坑。"
 }

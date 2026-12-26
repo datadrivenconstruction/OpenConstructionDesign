@@ -32,5 +32,16 @@
  "fam.val.literal_material": "May nakapirming materyal ang isang body",
  "fam.val.literal_material.hint": "Bigyan ang body ng material parameter para mabago ang finish.",
  "fam.val.small_body_coarse": "Ipinapakita sa magaspang na level ang maliit na body",
- "fam.val.small_body_coarse.hint": "Ipakita lang ang maliliit na body sa mas pinong level ng detalye."
+ "fam.val.small_body_coarse.hint": "Ipakita lang ang maliliit na body sa mas pinong level ng detalye.",
+ "fam.val.rule_broken": "Hindi natutupad ang isang tuntunin ng pamilya",
+ "fam.val.rule_broken.hint": "Baguhin ang binanggit na parameter, o ang tuntunin kung nagbago ang pangangailangan.",
+ "fam.val.rule_unmeasured": "Hindi masuri ang isang tuntunin ng pamilya",
+ "fam.val.rule_unmeasured.hint": "Ipakita ang binanggit na katawan o gawin itong mas simple.",
+ "fam.val.rule_pending": "Sinusuri ang mga tuntunin",
+ "ai.check.family_rule": "Pamilya {0}: {1}",
+ "fam.val.rule_placed": "Mga nakalagay na instance na lumalabag sa tuntunin: {n}",
+ "fam.val.rule_progress": "Mga tuntunin ng pamilya: {done} sa {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Mga nakalagay na instance na hindi nasuri ang tuntunin: {n}",
+ "fam.val.rule_sampled": "Sinusuri ang mga pader at patong sa mga sample na punto; maaaring makaligtaan ang mas maliit na depekto sa pagitan",
+ "ai.issue.rules_unchecked": "{0} hindi nasuri sa mga tuntunin ng pamilya; gagawin ito ng run_checks"
 }

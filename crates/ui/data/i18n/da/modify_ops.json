@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "Låsning af etageafstand",
  "modify_ops.con.top_to_level": "Top til etage",
  "modify_ops.op.pick_offset": "Vælg en væg, et linjeelement eller et dæk",
+ "modify_ops.line.follow": "Modullinjen kan ikke flyttes dertil: {what} ville blive ødelagt. Intet er ændret.",
  "modify_ops.line.not_line": "Dette element har ingen linje, der kan skæres",
  "modify_ops.line.hosted": "Det følger sin vært ({what}): ændr værten eller frigør det først",
  "modify_ops.line.steel": "Stålforbindelse {what} forbinder det: slet forbindelsen først",

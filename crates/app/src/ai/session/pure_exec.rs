@@ -19,7 +19,7 @@ pub struct PureRun {
     head: u64,
     // the core sends to these until it is dropped; the conversation is not used
     _conv: Conversation,
-    _from: mpsc::Receiver<super::FromWorker>,
+    from: mpsc::Receiver<super::FromWorker>,
     _to: mpsc::Sender<super::ToWorker>,
 }
 
@@ -50,7 +50,7 @@ impl PureRun {
             core,
             head,
             _conv: conv,
-            _from: from,
+            from,
             _to: to,
         })
     }
@@ -93,6 +93,24 @@ impl PureRun {
         self.core.plan.items.iter().map(|i| i.title.clone()).collect()
     }
 
+    /// `text` with the refs of queued elements as the ids they have once applied.
+    pub fn real_refs(&self, text: &str) -> String {
+        if let Ok(mut v) = serde_json::from_str::<J>(text) {
+            if crate::ai::said::real_refs(&mut v, &self.core.plan.slot_refs()) {
+                return v.to_string();
+            }
+        }
+        text.to_string()
+    }
+
+    /// Whether a call since the last ask offered the person a file (export, save): nobody is
+    /// here to take the offer.
+    pub fn take_offer(&mut self) -> bool {
+        use super::FromWorker as F;
+        let offers = |m: F| matches!(m, F::ExportOffer { .. } | F::DwgOffer { .. } | F::FamilyExportOffer { .. } | F::SaveOffer { .. } | F::DocsOffer { .. });
+        self.from.try_iter().map(offers).fold(false, |a, b| a | b)
+    }
+
     /// The undo the last call accepted, once.
     pub fn take_history_ask(&mut self) -> Option<crate::ai::history::Ask> {
         self.core.hist_ask.take()
@@ -110,7 +128,7 @@ impl PureRun {
 impl PureRun {
     /// The issue drafts the calls so far sent to the window.
     pub fn issue_drafts(&self) -> Vec<ddc_model::Topic> {
-        self._from
+        self.from
             .try_iter()
             .filter_map(|m| match m {
                 super::FromWorker::IssueDraft(t) => Some(*t),
@@ -121,7 +139,7 @@ impl PureRun {
 
     /// Everything the calls so far sent to the window, in order.
     pub fn sent(&self) -> Vec<super::FromWorker> {
-        self._from.try_iter().collect()
+        self.from.try_iter().collect()
     }
 
     pub fn core_mut(&mut self) -> &mut Core {

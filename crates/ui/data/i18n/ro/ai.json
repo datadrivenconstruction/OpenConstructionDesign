@@ -16,6 +16,12 @@
  "ai.fix.clash": "Rezolvă coliziunea",
  "ai.fix.delete": "Elimină elementele în plus",
  "ai.fix.edit": "Corectează valorile",
+ "ai.pictures.allow": "Permite imagini",
+ "ai.pictures.blind": "Modelul folosit nu citește imagini: lucrează fără să vadă rezultatul.",
+ "ai.pictures.body": "{to} va primi imagini cu ceea ce se vede în modelul dvs., inclusiv fundalurile de referință, pentru a-și verifica și corecta munca.",
+ "ai.pictures.kept": "Răspunsul se păstrează pentru această adresă sau acest agent în toate proiectele. Îl puteți schimba în setările asistentului AI.",
+ "ai.pictures.off": "Nu s-a trimis nicio imagine: imaginile nu sunt permise pentru această adresă sau acest agent. Puteți schimba asta în setările asistentului AI.",
+ "ai.pictures.title": "Trimiteți imagini ale modelului?",
  "ai.settings.preset.gateway": "Gateway de modele",
  "ai.settings.preset.gateway_sub": "O singură cheie pentru multe modele prin interfața de chat comună. Adresa este completată; listează modelele și alege unul, prețurile lui vin odată cu el.",
  "ai.unit.count": "buc",
@@ -48,7 +54,7 @@
  "ai.consent.project": "Pentru acest proiect și această adresă",
  "ai.consent.snapshots": "Capturi ale planului sau vederii 3D curente",
  "ai.consent.snapshots_hint": "O captură arată tot ce este vizibil, inclusiv planurile de fundal.",
- "ai.consent.snapshots_renders": "Fără bifă nu se trimit capturi de ecran și nici imagini automate. Imaginile de plan, 3D și planșe pe care AI-ul le cere singur se trimit totuși.",
+ "ai.consent.snapshots_renders": "Cu bifă se trimit capturile de ecran, imaginile automate și imaginile de plan, 3D și planșe pe care le cere AI-ul. Fără ea, sau cu un „nu” salvat pentru această adresă, se trimit numai imaginile de plan, 3D și planșe cerute. În ambele cazuri, imaginile și paginile din fișierele atașate se trimit când le citește AI-ul.",
  "ai.consent.stays": "Ce rămâne",
  "ai.consent.stays_list": "Întregul fișier de proiect, plasele, traseele, datele din afara cererilor.",
  "ai.consent.title": "Trimiți date la această adresă?",
@@ -372,5 +378,7 @@
  "ai.simple.local_none": "Nu s-a găsit niciun server pe porturile 11434 sau 1234. Porniți Ollama sau LM Studio, apoi căutați din nou.",
  "ai.simple.local_no_models": "{server} rulează, dar nu are încă modele. Descărcați unul în {server}, apoi căutați din nou.",
  "ai.tool.plan_rooms": "Se întocmesc planurile",
- "ai.tool.place_underlay": "Scanare sub plan"
+ "ai.tool.place_underlay": "Scanare sub plan",
+ "ai.settings.preset.vendor_sub": "Adresa este completată. Lipiți cheia; lista de modele vine de la furnizor.",
+ "ai.tool.underlay_on_sheets": "Fundaluri de referință pe planșe"
 }

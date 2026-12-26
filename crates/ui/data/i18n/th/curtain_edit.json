@@ -48,5 +48,8 @@
  "curtain_edit.cwe.no_line": "ไม่มีเส้น {line}",
  "curtain_edit.cwe.not_adjacent": "เซลล์ไม่อยู่ติดกัน",
  "curtain_edit.cwe.no_cell": "ไม่มีเซลล์ {cell}",
- "curtain_edit.cwe.door_bottom": "แผงประตูต้องลงไปถึงด้านล่างของผนัง"
+ "curtain_edit.cwe.door_bottom": "แผงประตูต้องลงไปถึงด้านล่างของผนัง",
+ "curtain_edit.cw.frame_default": "ค่าเริ่มต้น (อะลูมิเนียม)",
+ "curtain_edit.cw.frame_material": "วัสดุวงกบ",
+ "curtain_edit.cw.frame_material_hint": "วัสดุของแนวกรอบและวงกบ ค่าเริ่มต้นแสดงเป็นอะลูมิเนียม"
 }

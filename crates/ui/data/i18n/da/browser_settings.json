@@ -196,5 +196,6 @@
  "wall_ext.exterior": "Udvendig",
  "wall_ext.interior": "Indvendig",
  "wall_ext.auto": "Automatisk",
- "wall_ext.auto_is": "Automatisk ({side})"
+ "wall_ext.auto_is": "Automatisk ({side})",
+ "settings.density.touch": "Berøring"
 }

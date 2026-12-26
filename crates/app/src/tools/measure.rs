@@ -3,6 +3,7 @@
 //! Saved measurements on a plan or section: the same records the 3D tool writes, drawn as the
 //! dimension primitives are (line between the measured points, value at its middle).
 
+use crate::ui_kit::GridExt as _;
 use ddc_geom::V2;
 use ddc_ui::widgets::field::{dropdown_shown, dropdown_want};
 use ddc_ui::widgets::Button;
@@ -601,7 +602,7 @@ pub fn list(ctx: &egui::Context, ed: &mut Editor, salt: &str, views: &[ViewKey])
             let height = th.d().control;
             // only the rows in sight are laid out
             egui::ScrollArea::vertical().max_height(320.0).show_rows(ui, height, rows.len(), |ui, seen| {
-                egui::Grid::new(flag.with("grid")).striped(true).show(ui, |ui| {
+                egui::Grid::new(flag.with("grid")).striped(true).show_sided(ui, flag.with("grid"), |ui| {
                     for r in rows.get(seen).unwrap_or_default() {
                         ui.label(&r.name);
                         ui.label(&r.value);
@@ -609,7 +610,7 @@ pub fn list(ctx: &egui::Context, ed: &mut Editor, salt: &str, views: &[ViewKey])
                         let here = r.at.filter(|_| views.contains(&r.view));
                         let zoom = crate::tr("measure.zoom", &[]);
                         let button = ui.add_enabled_ui(here.is_some(), |ui| whole(Button::secondary(&zoom), ui, &th)).inner;
-                        if button.on_disabled_hover_text(crate::tr("measure.zoom_elsewhere", &[])).clicked() {
+                        if crate::off_why::Why::why_hover(button, crate::tr("measure.zoom_elsewhere", &[])).clicked() {
                             if let Some(at) = here {
                                 ctx.data_mut(|d| d.insert_temp(zoom_id(salt), at));
                             }
@@ -1059,16 +1060,6 @@ mod tests {
         assert!(tool.edit.is_none(), "the first Esc closes the field, the tool stays");
     }
 
-    #[test]
-    fn area_mode_over_a_section_becomes_distance() {
-        let mut tool = MeasureTool::new(crate::edit3d::measure_saved::Mode::Area);
-        tool.fit_section();
-        assert_eq!(tool.mode, crate::edit3d::measure_saved::Mode::Distance);
-        tool = MeasureTool::new(crate::edit3d::measure_saved::Mode::Angle);
-        tool.fit_section();
-        assert_eq!(tool.mode, crate::edit3d::measure_saved::Mode::Angle);
-    }
-
     /// A section has no sides to pick: an angle there is three points, the second the corner.
     #[test]
     fn an_angle_from_points_takes_the_corner_as_the_second() {
@@ -1081,6 +1072,16 @@ mod tests {
         let saved = ed.model.measures_in_view(view).unwrap();
         assert_eq!(saved.len(), 1);
         assert!(matches!(saved[0].value, MeasureValue::Ok(v) if (v - 90.0).abs() < 1e-6), "{:?}", saved[0].value);
+    }
+
+    #[test]
+    fn area_mode_over_a_section_becomes_distance() {
+        let mut tool = MeasureTool::new(crate::edit3d::measure_saved::Mode::Area);
+        tool.fit_section();
+        assert_eq!(tool.mode, crate::edit3d::measure_saved::Mode::Distance);
+        tool = MeasureTool::new(crate::edit3d::measure_saved::Mode::Angle);
+        tool.fit_section();
+        assert_eq!(tool.mode, crate::edit3d::measure_saved::Mode::Angle);
     }
 
     #[test]

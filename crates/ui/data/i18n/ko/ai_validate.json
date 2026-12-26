@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "개구부가 벽에 맞지 않습니다: {0}",
  "ai.issue.opening_overlap": "개구부가 개구부 {0}와 겹칩니다",
  "ai.issue.wall_warning": "벽: {0}",
+ "ai.issue.loose_end": "{0}: 한쪽 끝이 더 이상 어디에도 받쳐지지 않습니다",
+ "ai.issue.not_followed": "{0}은(는) 옮긴 그리드 선 위에 있었지만 따라가지 않았습니다",
  "ai.issue.cut_warning": "자름: {0}",
  "ai.issue.room_open": "룸이 닫혀 있지 않습니다",
  "ai.issue.material_unknown": "프로젝트에 “{0}” 재료가 없습니다: 적용하면 기본 속성의 새 재료가 추가됩니다",

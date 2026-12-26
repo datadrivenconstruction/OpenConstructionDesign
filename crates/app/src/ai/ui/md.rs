@@ -6,6 +6,7 @@
 //! click. The parse is pure (`md_blocks`) and cached per entry, so a long answer costs one parse per
 //! change and off-screen blocks are skipped while drawing.
 
+use crate::ui_kit::GridExt as _;
 use super::kit::{self, space};
 use super::Cx;
 use ddc_ui::theme::Role;
@@ -971,7 +972,7 @@ fn block(ui: &mut Ui, cx: &Cx<'_>, b: &MdBlock, id: (usize, usize)) {
                     egui::Grid::new(("ai.md.grid", id))
                         .striped(true)
                         .spacing(Vec2::new(space::MD, space::XS))
-                        .show(ui, |ui| {
+                        .show_sided(ui, ("ai.md.grid", id), |ui| {
                             for (col, h) in head.iter().enumerate() {
                                 let al = column_align(align, rows, col);
                                 cell(ui, cx, h, al, Role::BodyStrong);

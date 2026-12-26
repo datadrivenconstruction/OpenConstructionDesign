@@ -3,5 +3,11 @@
  "fam_swap.tip": "Sostituisci la famiglia con le sue parti: l'elemento mantiene ospite e posizione, il tipo segue per nome o dimensione. Un solo annullamento.",
  "fam_swap.none_tip": "Nessun'altra famiglia di questa categoria caricata o in libreria",
  "fam_swap.lib": "libreria",
- "fam_swap.none": "questo elemento non ha una famiglia da sostituire"
+ "fam_swap.none": "questo elemento non ha una famiglia da sostituire",
+ "fam_swap.nest_new": "non ancora nidificato",
+ "fam_swap.nest_none_tip": "Nessun'altra parte di questa categoria è nidificata, caricata o integrata",
+ "fam_swap.nest_own": "{target} (questo elemento)",
+ "fam_swap.nest_reset": "Torna alla parte del tipo",
+ "fam_swap.nest_row": "Parte {name}",
+ "fam_swap.nest_tip": "Sostituisci questa parte nidificata solo su questo elemento: il suo tipo e gli altri elementi restano invariati. Un solo passaggio di annullamento."
 }

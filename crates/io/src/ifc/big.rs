@@ -5,6 +5,7 @@
 //! A cancelled or failed job leaves the model untouched: nothing is written before the
 //! plan is complete, and the commit is a single transaction (rolled back on error).
 
+use ddc_model::source::file::{FileStamp, Stat};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -61,6 +62,29 @@ fn unzip_to_temp(path: &Path) -> Result<TempIfc, ImportError> {
 /// [`super::plan_bytes`]: damaged references become report warnings. Stages: read 0–45 %,
 /// plan 45–90 %.
 pub fn plan_file(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> {
+    let size = ddc_model::fs::metadata(path).map_err(io)?.len();
+    if !crate::mem_guard::admit(ctl, crate::mem_guard::ifc_need(size, is_zip_file(path)?)) {
+        return Err(why(ctl, ImportError::Io(CANCELLED.into())));
+    }
+    let _guard = crate::mem_guard::MemoryGuard::watch(ctl);
+    read_and_plan(path, ctl).map_err(|e| why(ctl, e))
+}
+
+/// A stop of the memory guard reads as such, not as a cancel.
+fn why(ctl: &Progress, e: ImportError) -> ImportError {
+    match ctl.shortfall() {
+        Some((need, free)) => ImportError::Io(format!(
+            "the import needs about {need} MB of free memory, {free} MB is free; the project is unchanged"
+        )),
+        None if ctl.out_of_memory() => ImportError::Io(
+            "import stopped: free memory ran low; the project is unchanged".into(),
+        ),
+        None => e,
+    }
+}
+
+fn read_and_plan(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> {
+    let before = ddc_model::source::file::stat_of(path).ok();
     ctl.phase("job.stage.read", 0.0, 0.45);
     let tmp = if is_zip_file(path)? {
         Some(unzip_to_temp(path)?)
@@ -96,14 +120,29 @@ pub fn plan_file(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> 
     }
     let mut pl = pl?;
     drop(f);
+    let mut head = [0u8; 4096];
+    let got = std::fs::File::open(src).and_then(|mut f| std::io::Read::read(&mut f, &mut head)).unwrap_or(0);
+    pl.ours = super::import::written_here(&head[..got]);
     if let Some(s) = sink {
         pl.spool = Some(Arc::new(s.finish().map_err(io)?));
     }
     crate::ifc::laps::mark("spool");
     // identity by content: hashed here, on the worker, not in the commit
     pl.file = super::import::IfcFile::read(path, &|| ctl.is_cancelled());
+    if let (Some(f), Some(b)) = (pl.file.as_mut(), before) {
+        keep_as_read(&mut f.stamp, b, path);
+    }
     crate::ifc::laps::mark("hash");
     Ok(pl)
+}
+
+/// A file edited while it was read keeps the stat from before the read (the watcher hashes it
+/// again) and a hash no file has (an empty one would be adopted): it reads as changed.
+fn keep_as_read(s: &mut FileStamp, before: Stat, path: &Path) {
+    if s.stat != before {
+        s.stat = before;
+        s.hash = format!("moved:{}:{}", before.mtime, path.display());
+    }
 }
 
 /// Bytes of mesh geometry allowed in memory between planner and spool writer: the model's
@@ -189,14 +228,25 @@ pub fn commit_plan_ctl(
     pl: &Plan,
     ctl: &Arc<Progress>,
 ) -> Result<ImportReport, ImportError> {
-    let r = commit_policy_ctl(model, pl, ddc_model::source::Policy::default(), Some(ctl));
+    let _guard = crate::mem_guard::MemoryGuard::watch(ctl);
     if ctl.is_cancelled() {
-        return Err(ImportError::Io(CANCELLED.into()));
+        return Err(why(ctl, ImportError::Io(CANCELLED.into())));
     }
-    r
+    // a stop that comes after the commit must not report an unchanged project
+    commit_policy_ctl(model, pl, ddc_model::source::Policy::default(), Some(ctl))
+        .map_err(|e| why(ctl, e))
 }
 
 fn commit_policy_ctl(
+    model: &mut Model,
+    pl: &Plan,
+    policy: ddc_model::source::Policy,
+    ctl: Option<&Arc<Progress>>,
+) -> Result<ImportReport, ImportError> {
+    super::import::around(model, pl, |model| commit_batch(model, pl, policy, ctl))
+}
+
+fn commit_batch(
     model: &mut Model,
     pl: &Plan,
     policy: ddc_model::source::Policy,
@@ -211,7 +261,8 @@ fn commit_policy_ctl(
     };
     // after the last element the model derives its tables (component bodies and more): that
     // stretch counts what it has built, and a cancel stops it
-    let done = match ctl {
+    let lang = super::import::report_lang(model);
+    let done = crate::words::saying_in(&lang, || match ctl {
         Some(c) => {
             let tell = c.clone();
             let tick: ddc_model::TickFn = Arc::new(move |kind, done, total| {
@@ -228,7 +279,7 @@ fn commit_policy_ctl(
             ddc_model::with_ticks(tick, || ddc_geom::cancel::scope(&c.token(), || run(model)))
         }
         None => run(model),
-    };
+    });
     let sync = done.map_err(|e| ImportError::Model(e.to_string()))?;
     crate::ifc::laps::mark("c_tx_undo");
     let mut rep = pl.report.clone();
@@ -236,18 +287,29 @@ fn commit_policy_ctl(
     Ok(rep)
 }
 
-/// [`plan_file`] then [`commit_plan`] (commit stage 90–100 %).
+/// [`plan_file`] then [`commit_plan`] (commit stage 90–100 %), under the memory guard.
 pub fn import_ifc_path_ctl(
     model: &mut Model,
     path: &Path,
     ctl: &Arc<Progress>,
 ) -> Result<ImportReport, ImportError> {
-    let pl = plan_file(path, ctl)?;
+    import_path_with(model, path, ddc_model::source::Policy::default(), ctl)
+}
+
+pub(super) fn import_path_with(
+    model: &mut Model,
+    path: &Path,
+    policy: ddc_model::source::Policy,
+    ctl: &Arc<Progress>,
+) -> Result<ImportReport, ImportError> {
+    let lang = super::import::report_lang(model);
+    let pl = crate::words::saying_in(&lang, || plan_file(path, ctl))?;
     ctl.phase("job.stage.commit", 0.9, 1.0);
+    let _guard = crate::mem_guard::MemoryGuard::watch(ctl);
     if ctl.is_cancelled() {
-        return Err(ImportError::Io(CANCELLED.into()));
+        return Err(why(ctl, ImportError::Io(CANCELLED.into())));
     }
-    let rep = commit_plan_ctl(model, &pl, ctl)?;
+    let rep = commit_policy_ctl(model, &pl, policy, Some(ctl)).map_err(|e| why(ctl, e))?;
     ctl.finish();
     Ok(rep)
 }
@@ -446,6 +508,71 @@ mod tests {
         let rb = import_ifc_path_ctl(&mut b, &p, &Progress::new()).unwrap();
         assert_eq!(ra, rb);
         let _ = ddc_model::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn an_import_that_would_exhaust_memory_stops_and_changes_nothing() {
+        let file = mesh_file(20, "starved");
+        let mut m = Model::open(":memory:").unwrap();
+        let before = count(&m, "mesh");
+        let ctl = Progress::new();
+        // no machine has this much free: the smallest possible budget
+        ctl.set_memory_floor(u64::MAX);
+        let r = import_ifc_path_ctl(&mut m, &file, &ctl);
+        assert!(r.is_err(), "the import went through");
+        assert!(ctl.out_of_memory());
+        assert_eq!(count(&m, "mesh"), before);
+        let ctl = Progress::new();
+        import_ifc_path_ctl(&mut m, &file, &ctl).unwrap();
+        assert!(!ctl.out_of_memory() && count(&m, "mesh") > before);
+        let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    fn a_file_edited_while_it_was_read_reads_as_changed() {
+        use ddc_model::source::file::{judge, needs_hash, SourceFile, Verdict};
+        let before = Stat { size: 10, mtime: 1_000 };
+        let after = Stat { size: 12, mtime: 2_000 };
+        let mut s = FileStamp { hash: "new".into(), stat: after };
+        keep_as_read(&mut s, before, Path::new("a.ifc"));
+        let stored = SourceFile {
+            content_hash: s.hash,
+            size: s.stat.size,
+            mtime: s.stat.mtime,
+            imported_at: 5,
+            ..Default::default()
+        };
+        assert!(needs_hash(&stored, &after));
+        assert_eq!(judge(&stored, "new", after.mtime), Verdict::Changed);
+    }
+
+    #[test]
+    fn every_path_import_is_refused_without_the_memory_and_changes_nothing() {
+        let file = mesh_file(5, "refused");
+        let mut m = Model::open(":memory:").unwrap();
+        let before = count(&m, "mesh");
+        // the entry the command line, the assistant, links and re-imports go through
+        let r = crate::mem_guard::with_floor(u64::MAX, || {
+            crate::ifc::import_ifc_path(&mut m, &file)
+        });
+        let e = r.expect_err("the import went through").to_string();
+        assert!(e.contains("MB of free memory") && e.contains("MB is free"), "{e}");
+        assert_eq!(count(&m, "mesh"), before);
+        crate::ifc::import_ifc_path(&mut m, &file).unwrap();
+        assert!(count(&m, "mesh") > before);
+        let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    fn a_callers_cancel_switch_stops_the_import() {
+        let file = mesh_file(5, "switched");
+        let mut m = Model::open(":memory:").unwrap();
+        let off = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let ctl = Progress::watching(off);
+        assert!(import_ifc_path_ctl(&mut m, &file, &ctl).is_err());
+        assert_eq!(count(&m, "mesh"), 0);
+        assert!(!ctl.out_of_memory());
+        let _ = std::fs::remove_file(&file);
     }
 
     #[test]

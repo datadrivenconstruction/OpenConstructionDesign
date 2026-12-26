@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use super::declutter::{cut_edges, tag_words, Seg};
 use super::dset::mark_box;
 use super::set::{area_unit, clip_seg, extent_with_pens, Ctx, PlanMarks};
-use super::{data, pen_weights, tag_half, text, Mark, SheetError, CUT, DIMS, GRID, OPEN, PROJ, TAGS};
+use super::{data, pen_weights, tag_half, text, Mark, SheetError, CUT, DETAIL, DIMS, GRID, OPEN, PROJ, TAGS};
 
 /// Gap a tag keeps from other texts and marks, mm.
 const CLEAR: f64 = 0.4;
@@ -49,6 +49,9 @@ struct Sheet {
     walls: Vec<([f64; 2], [f64; 2])>,
     /// Door swings, furniture and steps: a tag stands beside them where it can.
     soft: Vec<([f64; 2], [f64; 2])>,
+    /// Axis and section lines: a tag stands between them where it can, a dash-dot line through
+    /// words is hard to read.
+    axes: Vec<([f64; 2], [f64; 2])>,
     /// The drawing's extent: a tag stays inside it, so the plan keeps its footprint.
     bound: Box4,
 }
@@ -149,6 +152,7 @@ fn sheet_of(marks: &[(Option<usize>, Mark)]) -> Sheet {
         lines: vec![],
         walls: vec![],
         soft: vec![],
+        axes: vec![],
         bound: [
             f64::INFINITY,
             f64::INFINITY,
@@ -161,6 +165,15 @@ fn sheet_of(marks: &[(Option<usize>, Mark)]) -> Sheet {
             continue;
         }
         let b = mark_box(m);
+        // a door swing and the round parts of a symbol are arcs: what they cover is a line too
+        let flat;
+        let m = match m {
+            Mark::Arc { .. } => {
+                flat = m.flat(0.2);
+                &flat
+            }
+            m => m,
+        };
         sh.bound = [
             sh.bound[0].min(b[0]),
             sh.bound[1].min(b[1]),
@@ -177,7 +190,11 @@ fn sheet_of(marks: &[(Option<usize>, Mark)]) -> Sheet {
                     sh.boxes.push(b);
                 }
                 let n = pts.len();
-                if (*layer == OPEN || *layer == PROJ) && n >= 2 {
+                // axes and the dash-dot section lines: the plan is drawn here without its tags
+                if (*layer == GRID || *layer == TAGS) && !*closed && n >= 2 {
+                    sh.axes.extend(pts.windows(2).map(|w| (w[0], w[1])));
+                }
+                if (*layer == OPEN || *layer == PROJ || *layer == DETAIL) && n >= 2 {
                     sh.soft.extend(pts.windows(2).map(|w| (w[0], w[1])));
                 }
                 if (*layer == DIMS || *layer == CUT) && n >= 2 {
@@ -214,6 +231,8 @@ fn in_room(
     const FORM: f64 = 12.0;
     const LINE: f64 = 3.0;
     const LINES_MOST: usize = 6;
+    /// An axis through the words costs more than a door swing, less than a shorter form of the tag.
+    const AXIS: f64 = 10.0;
     let mut bb = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
     for p in rings.iter().flatten() {
         bb = [bb[0].min(p[0]), bb[1].min(p[1]), bb[2].max(p[0]), bb[3].max(p[1])];
@@ -222,7 +241,7 @@ fn in_room(
         return None;
     }
     let near = |v: &[Seg]| -> Vec<Seg> { v.iter().filter(|s| crosses(s, grown(bb, 1.0))).copied().collect() };
-    let (walls, soft) = (near(&sh.walls), near(&sh.soft));
+    let (walls, soft, axes) = (near(&sh.walls), near(&sh.soft), near(&sh.axes));
     let edges: Vec<Seg> = rings.iter().flat_map(|r| (0..r.len()).map(move |k| (r[k], r[(k + 1) % r.len()]))).collect();
     let inside = |p: [f64; 2]| {
         edges
@@ -260,7 +279,8 @@ fn in_room(
             continue;
         }
         let over = soft.iter().filter(|s| crosses(s, b)).take(LINES_MOST).count();
-        let cost = dist + FORM * given_up as f64 + LINE * over as f64;
+        let on_axis = axes.iter().filter(|s| crosses(s, b)).count();
+        let cost = dist + FORM * given_up as f64 + LINE * over as f64 + AXIS * on_axis as f64;
         if best.is_none_or(|b| cost < b.0) {
             best = Some((cost, c, b));
         }
@@ -278,7 +298,7 @@ fn beside(sh: &Sheet, placed: &[Box4], at: [f64; 2], from: f64, (step, near): (f
             let d = r as f64 * step / 2.0;
             let c = [at[0] + d * a.cos(), at[1] + d * a.sin()];
             let b = at_c(c);
-            (sh.free(b, placed) && !sh.soft.iter().any(|s| crosses(s, b))).then_some(c)
+            (sh.free(b, placed) && !sh.soft.iter().chain(&sh.axes).any(|s| crosses(s, b))).then_some(c)
         })
     })
 }
@@ -287,6 +307,7 @@ fn beside(sh: &Sheet, placed: &[Box4], at: [f64; 2], from: f64, (step, near): (f
 /// sit on another text or mark, moved clear: their new head offsets and leaders, by host.
 /// A tag with no free place about its host stays where it is. `rooms` are the outlines of the
 /// rooms by id: a room's tag stays in its room, and the sizes inside the plan give way to it.
+/// `frames` are the model boxes other sheets draw larger: their callout frames are drawn later.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn settle_tags(
     d: &PlanView,
@@ -298,6 +319,7 @@ pub(super) fn settle_tags(
     title: &str,
     views: &[SectionSpec],
     marks: &PlanMarks,
+    frames: &[[f64; 4]],
 ) -> Result<Vec<TagSpec>, SheetError> {
     // sized with the finish words the sheet prints
     let mut shown = d.clone();
@@ -325,9 +347,13 @@ pub(super) fn settle_tags(
     // rooms first: their tags hold the middle of the room, doors and windows fit about them
     tags.sort_by_key(|t| (t.cat != TagCat::Room, t.id));
     let (dr, _) = super::dset::lone_view(&bare, scale, standard, pens, ctx, title, views, marks, false, true, None)?;
-    let sh = sheet_of(&dr.marks);
+    let mut sh = sheet_of(&dr.marks);
     let (sc, mc, s) = dr.transforms[0];
     let tf = |p: (f64, f64)| [sc[0] + (p.0 - mc[0]) / s, sc[1] + (p.1 - mc[1]) / s];
+    for f in frames {
+        let q = [tf((f[0], f[1])), tf((f[2], f[1])), tf((f[2], f[3])), tf((f[0], f[3]))];
+        sh.axes.extend((0..4).map(|k| (q[k], q[(k + 1) % 4])));
+    }
     let th = pen_weights(pens, standard, scale)?.tag;
     let st = &data()["standards"][standard];
     let (unit, sep) = (area_unit(ctx), text(st, "decimal"));
@@ -431,6 +457,15 @@ fn seg_cross(p: ([f64; 2], [f64; 2]), q: ([f64; 2], [f64; 2])) -> bool {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_room_tag_sees_the_arcs_and_symbols_it_would_cover() {
+        let arc = Mark::Arc { c: [5.0, 5.0], r: 4.0, a0: 0.0, a1: 90.0, weight: 0.18, rgb: None, layer: OPEN };
+        let symbol = Mark::Line { pts: vec![[20.0, 20.0], [22.0, 22.0]], closed: false, weight: 0.18, rgb: None, layer: DETAIL };
+        let sh = sheet_of(&[(Some(0), arc), (Some(0), symbol)]);
+        assert!(sh.soft.iter().any(|s| crosses(s, [6.5, 6.5, 9.0, 9.0])), "the swing: {:?}", sh.soft);
+        assert!(sh.soft.iter().any(|s| crosses(s, [20.5, 20.5, 21.5, 21.5])), "the symbol");
+    }
+
     /// A room 12 x 8 mm on paper with a dimension figure over its middle and dimension lines
     /// that leave no place off every line inside it.
     fn room() -> Sheet {
@@ -447,6 +482,7 @@ mod tests {
             lines,
             walls,
             soft: vec![],
+            axes: vec![],
             bound: [-50.0, -50.0, 50.0, 50.0],
         }
     }
@@ -455,7 +491,7 @@ mod tests {
     fn empty(w: f64, h: f64) -> (Sheet, Vec<Vec<[f64; 2]>>) {
         let r = vec![[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]];
         let walls: Vec<Seg> = (0..4).map(|k| (r[k], r[(k + 1) % 4])).collect();
-        (Sheet { boxes: vec![], lines: walls.clone(), walls, soft: vec![], bound: [-50.0, -50.0, 50.0, 50.0] }, vec![r])
+        (Sheet { boxes: vec![], lines: walls.clone(), walls, soft: vec![], axes: vec![], bound: [-50.0, -50.0, 50.0, 50.0] }, vec![r])
     }
 
     fn room_tag() -> ddc_model::Tag {

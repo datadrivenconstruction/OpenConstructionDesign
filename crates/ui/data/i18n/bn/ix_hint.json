@@ -24,7 +24,7 @@
  "ix.hint.edit": "সম্পাদনা",
  "ix.hint.drop": "এখানে ছাড়ুন",
  "ix.hint.distance": "দূরত্ব টাইপ করুন",
- "ix.hint.drag_grip": "গ্রিপ টানুন",
+ "ix.hint.drag_grip": "গ্রিপ টানুন (Shift: সোজা, Alt: মুক্ত)",
  "ix.hint.exact_value": "সঠিক মান টাইপ করুন",
  "ix.hint.apply": "প্রয়োগ করুন",
  "ix.hint.move_vertex": "বিন্দু সরান",

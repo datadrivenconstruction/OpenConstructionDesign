@@ -24,7 +24,7 @@
  "ix.hint.edit": "uredi",
  "ix.hint.drop": "ispusti ovdje",
  "ix.hint.distance": "upišite udaljenost",
- "ix.hint.drag_grip": "povuci hvatište",
+ "ix.hint.drag_grip": "povuci hvatište (Shift: ravno, Alt: slobodno)",
  "ix.hint.exact_value": "upišite točnu vrijednost",
  "ix.hint.apply": "primijeni",
  "ix.hint.move_vertex": "pomakni točku",

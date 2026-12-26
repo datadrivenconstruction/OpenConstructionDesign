@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Variantlar"
+ "ribbon.split_tip": "Variantlar",
+ "ribbon.pin": "Tezkor kirish paneliga qo'shish",
+ "ribbon.pin_full": "Tezkor kirish paneli to'la ({max} buyruq). Avval bittasini olib tashlang.",
+ "ribbon.types.door": "Eshik turlari",
+ "ribbon.types.none": "Bu loyihada hali turlar yo'q",
+ "ribbon.types.wall": "Devor turlari",
+ "ribbon.types.window": "Deraza turlari",
+ "ribbon.unpin": "Tezkor kirish panelidan olib tashlash"
 }

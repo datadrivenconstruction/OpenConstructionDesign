@@ -25,6 +25,7 @@
  "v3d.status.held_budget": "Hindi iginuhit: {v} bahagi: lampas sa frame limit ng GPU na ito",
  "v3d.status.loading": "Nilo-load ang geometry: may bahagi ng modelo na wala pa sa screen",
  "v3d.status.coarse": "Pinasimpleng hugis: {v}: wala sa memory ang eksaktong mesh",
+ "v3d.status.view_only": "Pinasimpleng view lamang: kulang ang bakanteng memorya para mag-edit ({v} GB ang kailangan); naka-save ang mga pagbabago, pati materyales at kulay, at makikita rito pagkabukas muli",
  "v3d.status.index": "Ginagawa ang pick index: wala pang hover, hahanapin sa lahat ang click",
  "v3d.status.refining": "Pinipino ang view: {v} na natitira",
  "v3d.status.families": "Mga pamilyang mas simpleng iginuhit: {v}: lampas sa limitasyon ng tatsulok, buo pa rin ang detalye sa export"

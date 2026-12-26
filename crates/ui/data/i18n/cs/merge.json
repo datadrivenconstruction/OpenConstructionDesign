@@ -72,5 +72,16 @@
  "links.changed": "Soubor se změnil.",
  "links.changed_toast": "Propojený soubor „{name}“ se změnil. Až budete připraveni, načtěte ho znovu v Odkazy.",
  "links.later": "Později",
- "merge.by_key": "Žádná společná historie: prvky se párují podle GlobalId, smazání se nerozpozná."
+ "merge.by_key": "Žádná společná historie: prvky se párují podle GlobalId, smazání se nerozpozná.",
+ "diff.ghosts": "Duchové ve 3D",
+ "diff.ghosts_failed": "Duchy se nepodařilo sestavit: {e}",
+ "diff.ghosts_working": "Sestavování duchů…",
+ "diff.hint.ghosts": "Zobrazit přidané a změněné prvky jako tónované skořepiny a odebrané jako čárkované duchy; co se zobrazí, určují druhy výše",
+ "diff.hint.report": "Uložit všechna změněná pole a změny množství a nákladů podle materiálu jako XLSX nebo PDF",
+ "diff.report": "Sestava…",
+ "diff.report_failed": "Porovnání nebylo uloženo: {e}",
+ "diff.report_file": "porovnání verzí",
+ "diff.report_model": "otevřený model",
+ "diff.report_saved": "Porovnání uloženo: {file}",
+ "diff.report_working": "Zapisování {file}…"
 }

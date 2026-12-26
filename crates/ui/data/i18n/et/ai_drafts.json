@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "Vaata üle ja rakenda",
+ "ai.kept.apply_tip": "Avab mustandi ühendamisaknas: näete iga muudatust ja vastuolusid vahepealsete muudatustega ning rakendate selle ühe tagasivõetava sammuna.",
+ "ai.kept.cut_applied.cost": "Voor peatus kulupiiril. Režiimis „Tee lihtsalt ära“ rakendatakse mustandi valmis osa; tõstke piiri ja vajutage ülejäänu ehitamiseks Jätka siit.",
+ "ai.kept.cut_applied.other": "Voor peatus piiril. Režiimis „Tee lihtsalt ära“ rakendatakse mustandi valmis osa; ülejäänu ehitamiseks vajutage Jätka siit.",
+ "ai.kept.cut_applied.tokens": "Voor peatus märgipiiril. Režiimis „Tee lihtsalt ära“ rakendatakse mustandi valmis osa; ülejäänu ehitamiseks vajutage Jätka siit.",
+ "ai.kept.cut_applied.tool_calls": "Voor peatus tööriistakutsete piiril. Režiimis „Tee lihtsalt ära“ rakendatakse mustandi valmis osa; ülejäänu ehitamiseks vajutage Jätka siit.",
+ "ai.kept.cut_applied.wall": "Voor peatus ajapiiril. Režiimis „Tee lihtsalt ära“ rakendatakse mustandi valmis osa; ülejäänu ehitamiseks vajutage Jätka siit.",
+ "ai.kept.discard": "Loobu mustandist",
+ "ai.kept.discard_tip": "Teisaldab mustandi projekti kõrval asuvasse kausta _archive. Midagi ei kustutata.",
+ "ai.kept.discarded": "Säilitatud mustand teisaldati projekti kõrval asuvasse kausta _archive.",
+ "ai.kept.merge_opened": "Säilitatud mustand on avatud ühendamisaknas: kontrollige seda seal ja rakendage ühe tagasivõetava sammuna.",
+ "ai.kept.not_applied": "Seda ei rakendatud enne projekti sulgemist.",
+ "ai.kept.request": "Päring: {text}",
+ "ai.kept.stopped": "Selle voor peatus kohas {what}.",
+ "ai.kept.title": "Varasema seansi mustand säilitati koos projektiga: {items} objekti, {elements} muudatust. {why}",
+ "ai.plan.omitted_why": "{total} elemendist joonistab eelvaade kõige rohkem {max}; raam näitab, kus on ülejäänud. Need on mustandis ja ehitatakse rakendamisel. Joonistamata: {kinds}."
+}

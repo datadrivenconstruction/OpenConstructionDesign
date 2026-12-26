@@ -4,11 +4,11 @@
  "ai.assumed.live": "hoạt tải {v} kN/m²",
  "ai.assumed.roof": "mái {v} kN/m²",
  "ai.assumed.prelim": "Không có tải gió, động đất hay cầu trục. Sơ bộ, kỹ sư cần kiểm tra.",
- "ai.assumed.prelim_wind": "Gió {v} kN/m² theo giá trị đã cho. Không có tải động đất hay cầu trục. Kết quả sơ bộ, kỹ sư phải kiểm tra.",
- "ai.assumed.prelim_wind_walls": "Đã cho gió {v} kN/m², nhưng chỉ tạo vách cứng, và tường không được kiểm tra chịu gió. Không có tải động đất hay cầu trục. Kết quả sơ bộ, kỹ sư phải kiểm tra.",
  "ai.assumed.limits": "Đã xét: tính liên tục của dầm bê tông, công xôn, tải tập trung, cốt đai chịu cắt, cốt thép móng bè theo nhịp và tải. Chưa xét: nhịp chênh lệch lớn, đỉnh mô men trên cột, chọc thủng, uốn cột do nhịp không đều hoặc khung, sàn liên tục trên dầm, nhổ lên, đất yếu hoặc không đồng nhất, tường trên móng bè. Cần kỹ sư kiểm tra. Cũng chưa kiểm tra: lực cắt của móng bè, độ võng sàn, từ biến của gỗ, cháy, ổn định chống gió, mômen ở cột biên và cột góc. Sàn phẳng trên cột cần kiểm tra chọc thủng.",
  "ai.assumed.skipped": "Cấu kiện bị bỏ qua vì đã có cốt thép: {n}. Kết quả tính của phiên bản cũ có thể không đủ: xóa cốt thép cũ rồi chạy lại.",
  "ai.assumed.small": "Cảnh báo: một số cấu kiện hoặc móng quá nhỏ so với tải; ghi chú trong câu trả lời nêu tên chúng.",
  "ai.assumed.founded": "Cột và tường bị bỏ qua vì đã có móng: {n}. Kết quả tính của phiên bản cũ có thể quá nhỏ: xóa móng cũ rồi chạy lại.",
- "ai.assumed.lost": "Cảnh báo: tải của một sàn hoặc mái không tìm được gối đỡ và không nằm trong kích thước nào; ghi chú trong câu trả lời nêu tên nó."
+ "ai.assumed.lost": "Cảnh báo: tải của một sàn hoặc mái không tìm được gối đỡ và không nằm trong kích thước nào; ghi chú trong câu trả lời nêu tên nó.",
+ "ai.assumed.prelim_wind": "Gió {v} kN/m² theo giá trị đã cho. Không có tải động đất hay cầu trục. Kết quả sơ bộ, kỹ sư phải kiểm tra.",
+ "ai.assumed.prelim_wind_walls": "Đã cho gió {v} kN/m², nhưng chỉ tạo vách cứng, và tường không được kiểm tra chịu gió. Không có tải động đất hay cầu trục. Kết quả sơ bộ, kỹ sư phải kiểm tra."
 }

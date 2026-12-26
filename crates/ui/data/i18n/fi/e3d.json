@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "Katto 3D",
  "e3d.grip.mep_stretch": "Vedä pidentääksesi tai lyhentääksesi linjaa sen viimeisellä osuudella. Kirjoita luku osuuden pituudeksi.",
  "e3d.grip.mep_vertex": "Vedä siirtääksesi tätä pistettä. Ctrl nostaa sen, luku asettaa etäisyyden.",
- "e3d.grip.mep_move": "Vedä siirtääksesi koko linjaa."
+ "e3d.grip.mep_move": "Vedä siirtääksesi koko linjaa.",
+ "e3d.snap.cloud": "Keilauspiste",
+ "e3d.snap.cloudface": "Keilauspinta"
 }

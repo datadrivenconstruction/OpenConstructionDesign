@@ -40,5 +40,7 @@
  "click.tip.mixed": "Magkakaiba ang value ng {n} napili. Ang value na tino-type dito ay isusulat sa lahat ng ito; ang walang lamang field ay walang babaguhin.",
  "click.tip.one": "Mag-type ng value: ipinapakita ito ng model habang nagta-type ka. Ang Enter o Tab ay nagpapanatili nito bilang isang hakbang na undo, ang Esc ay binabawi ito.",
  "click.tip.type": "Ibang type para sa lahat ng {n} napili, bilang isang hakbang na undo.",
- "click.type": "Type"
+ "click.type": "Type",
+ "click.f.host": "Pangunahing elemento",
+ "click.f.location": "Linya ng lokasyon"
 }

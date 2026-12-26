@@ -72,5 +72,16 @@
  "links.changed": "Файл өөрчлөгдсөн.",
  "links.changed_toast": "Холбогдсон «{name}» файл өөрчлөгдсөн. Бэлэн болмогц Холбоосууд хэсгээс дахин ачаална уу.",
  "links.later": "Дараа",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.ghosts": "3D дэх сүүдэр",
+ "diff.ghosts_failed": "Сүүдэр үүсгэж чадсангүй: {e}",
+ "diff.ghosts_working": "Сүүдэр үүсгэж байна…",
+ "diff.hint.ghosts": "Нэмэгдсэн, өөрчлөгдсөн элементийг будсан бүрхүүлээр, устгагдсаныг тасархай сүүдрээр харуулна; дээрх төрлүүд юу харагдахыг тогтооно",
+ "diff.hint.report": "Өөрчлөгдсөн талбар бүр болон материалаарх тоо хэмжээ, өртгийн өөрчлөлтийг XLSX эсвэл PDF болгон хадгалах",
+ "diff.report": "Тайлан…",
+ "diff.report_failed": "Харьцуулалт хадгалагдсангүй: {e}",
+ "diff.report_file": "хувилбарын харьцуулалт",
+ "diff.report_model": "нээлттэй загвар",
+ "diff.report_saved": "Харьцуулалт хадгалагдлаа: {file}",
+ "diff.report_working": "{file} бичиж байна…"
 }

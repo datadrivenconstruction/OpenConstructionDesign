@@ -21,7 +21,7 @@ use crate::ops::Inv;
 use crate::walls::OpeningSpec;
 use crate::{Error, Model};
 
-use super::RunSpec;
+use super::{MepNetwork, RunSpec};
 
 /// Selection categories: MEP runs and structures.
 pub const CLASH_CATS: [&str; 15] = [
@@ -84,7 +84,7 @@ pub fn is_mep(kind: &str) -> bool {
 pub fn is_body(kind: &str) -> bool {
     matches!(
         kind,
-        "opening" | "curtain_wall" | "comp" | "roof" | "ceiling" | "stair" | "railing" | "mesh" | "mass"
+        "opening" | "curtain_wall" | "comp" | "roof" | "ceiling" | "stair" | "railing" | "mesh" | "mass" | "solid"
     ) || is_struct(kind)
 }
 
@@ -187,6 +187,26 @@ impl ClashParams {
             self.tolerance * 1000.0
         )
     }
+}
+
+/// Body of each picked run of `net`, section inflated by `grow`.
+pub(super) fn net_bodies(net: &MepNetwork, grow: f64, pick: impl Fn(i64) -> bool) -> Vec<(i64, Body)> {
+    let mut by: BTreeMap<i64, Vec<(Convex, f64)>> = BTreeMap::new();
+    for (run, piece, s) in net.pieces.iter().chain(&net.fitting_pieces) {
+        if !pick(*run) {
+            continue;
+        }
+        // the clearance is an outline offset (rectangle wider and taller by 2·grow), not a scale
+        let ring = s.envelope().grow(grow.max(0.0)).outline_equal_area(24);
+        let samples = piece.samples(4);
+        for w in samples.windows(2) {
+            let ((p0, f), (p1, _)) = (w[0], w[1]);
+            if (p1 - p0).len() > 1e-9 {
+                by.entry(*run).or_default().push((Convex::segment(&ring, p0, p1, f.side, f.up), 1.0));
+            }
+        }
+    }
+    by.into_iter().map(|(r, p)| (r, Body::new(p))).collect()
 }
 
 /// Bodies of both sides, ready for computation without model access (can run on a thread).
@@ -329,6 +349,27 @@ impl ClashHit {
 }
 
 impl ClashInput {
+    /// Every element of side `a` as triangles in the world.
+    pub(crate) fn soups(&self) -> Vec<(ElKey, Vec<[ddc_geom::math::V3; 3]>)> {
+        self.a
+            .iter()
+            .map(|(k, body)| {
+                let tris = match self.meshes.get(k) {
+                    Some(s) => {
+                        let w = s.world();
+                        let p = |i: u32| {
+                            let q = w.pos[i as usize];
+                            ddc_geom::math::v3(q[0], q[1], q[2])
+                        };
+                        w.tri.iter().map(|t| [p(t[0]), p(t[1]), p(t[2])]).collect()
+                    }
+                    None => body.triangles(),
+                };
+                (k.clone(), tris)
+            })
+            .collect()
+    }
+
     pub fn len(&self) -> usize {
         self.a.len()
     }
@@ -370,11 +411,28 @@ impl ClashInput {
     /// Computation; `progress(done, total)` returning `false` aborts (the result is partial). It
     /// counts the elements of the larger side: one raft against a building is not one long step.
     pub fn run(&self, progress: &dyn Fn(usize, usize) -> bool) -> Vec<ClashHit> {
+        self.run_of(&self.a, &self.b, progress)
+    }
+
+    /// What `body`, standing as element `key`, would meet on side B.
+    pub(super) fn met_by(&self, key: &ElKey, body: Body) -> HashSet<ElKey> {
+        let hits = self.run_of(&[(key.clone(), body)], &self.b, &|_, _| true);
+        hits.into_iter().map(|h| if h.a == *key { h.b } else { h.a }).collect()
+    }
+
+    /// The body of `key` on side B changed.
+    pub(super) fn replace(&mut self, key: &ElKey, body: Body) {
+        if let Some(x) = self.b.iter_mut().find(|x| x.0 == *key) {
+            x.1 = body;
+        }
+    }
+
+    fn run_of(&self, a: &[(ElKey, Body)], b: &[(ElKey, Body)], progress: &dyn Fn(usize, usize) -> bool) -> Vec<ClashHit> {
         // pairs between two looks at `progress`
         const LOOK: usize = 64;
         // bodies of families kept placed on the smaller side
         const KEEP: usize = 256;
-        let (outer, inner) = if self.a.len() >= self.b.len() { (&self.a, &self.b) } else { (&self.b, &self.a) };
+        let (outer, inner) = if a.len() >= b.len() { (a, b) } else { (b, a) };
         let tree = Bvh::build(&inner.iter().map(|x| x.1.aabb).collect::<Vec<_>>());
         let placed: Vec<std::cell::OnceCell<_>> = inner.iter().take(KEEP).map(|_| std::cell::OnceCell::new()).collect();
         let surface = |k: &ElKey| self.meshes.get(k).map(Surface::world);
@@ -1102,25 +1160,7 @@ impl Model {
 
     /// Body of each run (route pieces and fittings), section inflated by `grow`.
     fn run_bodies(&self, grow: f64, pick: impl Fn(i64) -> bool) -> Result<Vec<(i64, Body)>, Error> {
-        let net = self.mep_network(None)?;
-        let mut by: BTreeMap<i64, Vec<(Convex, f64)>> = BTreeMap::new();
-        for (run, piece, s) in net.pieces.iter().chain(&net.fitting_pieces) {
-            if !pick(*run) {
-                continue;
-            }
-            // the clearance is an outline offset (rectangle wider and taller by 2·grow), not a scale
-            let ring = s.envelope().grow(grow.max(0.0)).outline_equal_area(24);
-            let samples = piece.samples(4);
-            for w in samples.windows(2) {
-                let ((p0, f), (p1, _)) = (w[0], w[1]);
-                if (p1 - p0).len() > 1e-9 {
-                    by.entry(*run)
-                        .or_default()
-                        .push((Convex::segment(&ring, p0, p1, f.side, f.up), 1.0));
-                }
-            }
-        }
-        Ok(by.into_iter().map(|(r, p)| (r, Body::new(p))).collect())
+        Ok(net_bodies(&self.mep_network(None)?, grow, pick))
     }
 
     // ---- statuses ----
@@ -1135,7 +1175,28 @@ impl Model {
     /// "Active", "Resolved" → "Active" (it came back), "Reviewed"/"Accepted" are unchanged;
     /// vanished: "Accepted" stays, the rest become "Resolved".
     /// Pairs of other checks are untouched; pairs of deleted elements are forgotten.
+    /// Sets the note of a found pair that has none yet.
+    pub(crate) fn clash_note(&mut self, test: &str, a: &ElKey, b: &ElKey, note: &str) -> Result<(), Error> {
+        let (a, b) = key_order(a, b);
+        self.db.execute(
+            "UPDATE clash_item SET comment=?5 WHERE test=?6 AND ka=?1 AND ia=?2 AND kb=?3 AND ib=?4 AND comment=''",
+            params![a.0, a.1, b.0, b.1, note, test],
+        )?;
+        Ok(())
+    }
+
     pub fn clash_merge(&mut self, test: &str, hits: &[ClashHit]) -> Result<ClashMerge, Error> {
+        self.clash_merge_of(test, hits, &|_, _| true)
+    }
+
+    /// `clash_merge` for a partial run: a stored pair that was not found is resolved only if
+    /// `ran` says the run looked at it.
+    pub(crate) fn clash_merge_of(
+        &mut self,
+        test: &str,
+        hits: &[ClashHit],
+        ran: &dyn Fn(&ElKey, &ElKey) -> bool,
+    ) -> Result<ClashMerge, Error> {
         self.clash_table()?;
         let run: i64 = self.db.query_row(
             "SELECT COALESCE(MAX(last_run),0)+1 FROM clash_item",
@@ -1219,7 +1280,7 @@ impl Model {
             rows.collect::<Result<Vec<_>, _>>()?
         };
         for (a, b, st) in gone {
-            if found.contains(&(a.clone(), b.clone())) {
+            if found.contains(&(a.clone(), b.clone())) || !ran(&a, &b) {
                 continue;
             }
             let next = if st == ClashStatus::Approved.name() {
@@ -1324,6 +1385,12 @@ impl Model {
         } else {
             HashMap::new()
         };
+        // one read for a large ask: a query per imported element is most of the time on a large model
+        let meshes = if keys.iter().filter(|k| k.0 == "mesh").count() > 64 {
+            self.stored_mesh_boxes()?
+        } else {
+            HashMap::new()
+        };
         keys.iter()
             .map(|k| {
                 if is_mep(&k.0) {
@@ -1332,6 +1399,9 @@ impl Model {
                     let kind = if k.0 == "iso_footing" { "footing" } else { k.0.as_str() };
                     Ok(built.get(&(kind, k.1)).copied())
                 } else if is_body(&k.0) {
+                    if let Some(b) = meshes.get(&k.1).filter(|_| k.0 == "mesh") {
+                        return Ok(Some(*b));
+                    }
                     self.body_box(&k.0, k.1)
                 } else {
                     // the editor's table `col` is the structure's `column`
@@ -1340,6 +1410,18 @@ impl Model {
                 }
             })
             .collect()
+    }
+
+    fn stored_mesh_boxes(&self) -> Result<HashMap<i64, Aabb>, Error> {
+        let mut st = self
+            .db
+            .prepare("SELECT mesh,minx,miny,minz,maxx,maxy,maxz FROM mesh_geo WHERE proto IS NOT NULL")?;
+        let rows = st.query_map([], |r| {
+            let lo = v3(r.get(1)?, r.get(2)?, r.get(3)?);
+            let hi = v3(r.get(4)?, r.get(5)?, r.get(6)?);
+            Ok((r.get::<_, i64>(0)?, Aabb::of([lo, hi])))
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// World extents of an element that is not a structure body or a run; `None` when it has
@@ -1358,6 +1440,7 @@ impl Model {
             "stair" => of_meshes(self.stair_meshes(id).unwrap_or_default()),
             "railing" => of_meshes(self.railing_meshes(id).unwrap_or_default()),
             "mass" => of_meshes(self.mass_body(id).map(|b| b.to_mesh()).into_iter().collect()),
+            "solid" => self.stored_box("SELECT x0,y0,z0,x1,y1,z1 FROM solid_qty WHERE solid=?1 AND error IS NULL", id)?,
             // the derived cache holds the world box; a row not built yet is read from the mesh
             "mesh" => match self.stored_box(
                 "SELECT minx,miny,minz,maxx,maxy,maxz FROM mesh_geo WHERE mesh=?1 AND proto IS NOT NULL",
@@ -1656,7 +1739,7 @@ impl Model {
     pub fn apply_clash_fix(&mut self, fix: &ClashFix) -> Result<(), Error> {
         match fix {
             ClashFix::Reroute { run, spec } => {
-                self.jog_buildable(fix)?;
+                self.jog_buildable(fix, &Default::default())?;
                 self.update_mep_run(*run, spec)
             }
             ClashFix::Opening { wall, spec } => self.add_opening(*wall, spec).map(|_| ()),

@@ -40,5 +40,7 @@
  "click.tip.mixed": "Valituilla {n} kohteella on eri arvoja. Tähän kirjoitettu arvo kirjoitetaan kaikkiin; tyhjä kenttä ei muuta mitään.",
  "click.tip.one": "Kirjoita arvo: malli näyttää sen kirjoittaessasi. Enter tai Tab säilyttää sen yhtenä kumoamisvaiheena, Esc peruu sen.",
  "click.tip.type": "Toinen tyyppi kaikille {n} valitulle yhtenä kumoamisvaiheena.",
- "click.type": "Tyyppi"
+ "click.type": "Tyyppi",
+ "click.f.host": "Isäntä",
+ "click.f.location": "Sijaintilinja"
 }

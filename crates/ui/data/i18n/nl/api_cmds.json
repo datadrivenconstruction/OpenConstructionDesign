@@ -104,5 +104,13 @@
  "api.cmd.restore_version": "Vragen om een bewaarde versie te herstellen",
  "api.cmd.plan_rooms": "Plattegronden uit een ruimtelijst, met hun cijfers",
  "api.cmd.layout_services": "Installaties van het hele gebouw plannen",
- "api.cmd.place_underlay": "Een bijgevoegde afbeelding of gescande PDF-pagina op bekende schaal onder de plattegrond leggen"
+ "api.cmd.place_underlay": "Een bijgevoegde afbeelding of gescande PDF-pagina op bekende schaal onder de plattegrond leggen",
+ "api.cmd.list_loads": "Belastingen op elementen weergeven",
+ "api.cmd.list_clashes": "Clashtests en groepen tonen",
+ "api.cmd.review_clashes": "Status, verantwoordelijke en opmerking instellen",
+ "api.cmd.convert_coordinates": "Een positie omrekenen tussen coördinatenstelsels, met nationale grids en hoogten",
+ "api.cmd.journal_read": "Bewerkingslogboek: wie, wanneer, wat",
+ "api.cmd.run_modal_analysis": "Modale analyse uitvoeren",
+ "api.cmd.save_version": "Benoemde versie bewaren",
+ "api.cmd.site_context": "Terreincontext: buren en kaartgegevens, afstanden, zon- en schaduwuren"
 }

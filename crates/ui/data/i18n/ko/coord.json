@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "조정",
+ "cmd.data.coordination.desc": "여러 모델을 읽기 전용으로 함께 열어 간섭을 검사하고 각 그룹을 결정까지 추적합니다.",
+ "whereis.data.coordination": "조정, 통합 모델, 모델 병합, 분야 모델, BCF"
+}

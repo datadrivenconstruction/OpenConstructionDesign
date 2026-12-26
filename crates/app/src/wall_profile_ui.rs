@@ -5,6 +5,7 @@
 //! its points on the preview or type them, start from a rectangle, gable or slope. Apply writes
 //! it as one undo step; "Remove profile" brings the plain rectangle back.
 
+use crate::off_why::Why as _;
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
 use crate::status::Severity;
@@ -227,7 +228,7 @@ fn point_rows(ui: &mut egui::Ui, w: &mut Win, ed: &Editor, cat: &Catalog) {
                 }
                 let off = n <= 3;
                 let tip = cat.t("wprof.remove_pt");
-                let x = ui.add_enabled_ui(!off, |ui| {
+                let x = crate::off_why::gate(ui, !off, "minimum", |ui| {
                     Button::quiet("\u{d7}").small().tooltip(&tip, "").show(ui, &th)
                 });
                 if x.inner.clicked() {
@@ -302,7 +303,7 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, ed: &mut Editor, cat: &Catalog) -> b
         remove = ui
             .add_enabled_ui(w.had, |ui| kit::secondary_button(ui, cat.t("wprof.remove")))
             .inner
-            .on_disabled_hover_text(cat.t("wprof.none"))
+            .why_hover(cat.t("wprof.none"))
             .clicked();
         cancel = kit::cancel_button(ui, cat.t("dlg.cancel")).clicked();
     });

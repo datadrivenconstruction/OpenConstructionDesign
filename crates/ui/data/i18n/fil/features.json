@@ -79,5 +79,9 @@
  "features.joint.revolute": "Revolute",
  "features.joint.slider": "Slider",
  "features.joint.cylindrical": "Cylindrical",
- "features.joint.ball": "Bola"
+ "features.joint.ball": "Bola",
+ "features.arg.n": "Numero ng gilid (0 = pinakamahaba)",
+ "features.arg.r0": "Radius sa simula",
+ "features.arg.r1": "Radius sa dulo",
+ "features.kind.fillet_var": "Nagbabagong fillet"
 }

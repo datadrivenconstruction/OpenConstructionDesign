@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "Şurada durdu: {what}, dışarıda kalan: {left}.",
+ "ai.stopped.person": "Siz durdurdunuz, dışarıda kalan: {left}.",
+ "ai.stopped.calls": "bu çağrılar çalıştırılmadı: {calls}",
+ "ai.stopped.rest": "isteğin kalanı, tamamlanmadı",
+ "ai.cost.chat_total": "tüm sohbet: {n} token",
+ "ai.cost.price_date": "{date} tarihli fiyatlar",
+ "ai.cost.estimated": "Sunucu kullanım bildirmedi: tokenler metin boyutuna göre sayılır ve fiyat gösterilmez.",
+ "ai.cost.no_price": "fiyat yok",
+ "ai.cost.price_old": "Bu fiyatlar 90 günden eski; sağlayıcıdan kontrol edin.",
+ "ai.settings.price_date": "Fiyat tarihi",
+ "ai.settings.price_date_bad": "Tarihi YYYY-AA-GG biçiminde yazın.",
+ "ai.settings.limits_unknown": "Her istekten önce boyutu gönderilecek metinden tahmin edilir ve yanıtı kalan miktarın içinde tutulur. Sağlayıcının tokenleri, önbellek indirimlerini ve diğer ücretleri nasıl saydığı önceden bilinmediği için bir sınır hafifçe aşılabilir; ilk istek, metni tek başına token sınırını aşsa bile gönderilir. Fiyat yoksa para sınırı hiçbir şeyi durdurmaz; fiyatı olmayan ikinci model, sınır için ana modelin fiyatıyla sayılır."
+}

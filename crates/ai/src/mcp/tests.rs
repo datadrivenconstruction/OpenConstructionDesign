@@ -338,6 +338,50 @@ fn unknown_methods_and_tools_are_errors_not_calls() {
     assert_eq!(post(&c, &c.base_headers(note.len()), note).status, 202);
 }
 
+/// A wrong name is answered with a right one, and the `help <topic>` of the tool texts is
+/// readable without the chat's `help` tool.
+#[test]
+fn a_wrong_name_suggests_a_tool_and_a_help_topic_answers() {
+    let (_h, c, seen) = start();
+    let r = c.request("tools/call", json!({"name": "create_element", "arguments": {}})).unwrap().json();
+    let said = r["error"]["message"].as_str().unwrap();
+    assert!(said.starts_with("unknown tool: create_element; did you mean create_elements?"), "{said}");
+    let (d, is_error) = c.tool(tools::DESCRIBE_TOOL, json!({"name": "export_if"}));
+    assert!(is_error && d["error"].as_str().unwrap().contains("did you mean export_ifc?"), "{d}");
+
+    for (tool, args, field) in [
+        (tools::DESCRIBE_TOOL, json!({}), "name"),
+        (tools::FIND_TOOLS, json!({"querry": "wall"}), "query"),
+    ] {
+        let (v, is_error) = c.tool(tool, args);
+        let said = v["error"].as_str().unwrap();
+        assert!(is_error && said.contains(&format!("needs the field {field}, e.g. {{")), "{v}");
+    }
+
+    let note = |v: &J| v["text"].as_str().is_some_and(|t| t.len() > 40);
+    let (v, is_error) = c.tool(tools::USE_TOOL, json!({"name": "help", "arguments": {"topic": "field_notes"}}));
+    assert!(!is_error && note(&v), "{v}");
+    let (v, is_error) = c.tool(tools::FIND_TOOLS, json!({"query": "help field_notes"}));
+    assert!(!is_error && note(&v), "{v}");
+    let r = c.request("resources/read", json!({"uri": "ddc://help/field_notes"})).unwrap().json();
+    assert!(r["result"]["contents"][0]["text"].as_str().is_some_and(|t| t.contains("field_notes")), "{r}");
+    let r = c.request("resources/read", json!({"uri": "ddc://help/no_such_topic_here"})).unwrap().json();
+    assert_eq!(r["error"]["code"], -32002, "{r}");
+    assert_eq!(seen.load(Ordering::SeqCst), 0, "the editor is not asked");
+
+    // every topic a listed tool text sends the agent to
+    for t in tools::list_json().as_array().unwrap() {
+        let text = t["description"].as_str().unwrap();
+        for (at, m) in text.match_indices("help ") {
+            let topic: String = text[at + m.len()..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+            if topic.contains('_') {
+                let (v, is_error) = c.tool(tools::FIND_TOOLS, json!({"query": format!("help {topic}")}));
+                assert!(!is_error, "{}: help {topic}: {v}", t["name"]);
+            }
+        }
+    }
+}
+
 #[test]
 fn only_the_token_opens_the_door() {
     let (_h, c, seen) = start();
@@ -1385,6 +1429,29 @@ fn a_call_the_editor_does_not_take_is_answered_with_the_reason_at_once() {
     assert!(reply["next"].as_str().unwrap().contains("front"), "{reply}");
     let call = rx.recv_timeout(Duration::from_secs(5)).unwrap();
     assert!(!call.gate.start(), "a call that was answered as not taken never runs later");
+}
+
+#[test]
+fn a_batch_the_editor_did_not_take_says_what_was_left_out() {
+    let (tx, _rx) = mpsc::channel();
+    let h = serve_with(
+        McpConfig {
+            port: 0,
+            token: Secret::new(TOKEN),
+        },
+        McpLimits {
+            pickup_wait: Duration::from_millis(300),
+            call_wait: Duration::from_secs(8),
+            ..McpLimits::default()
+        },
+        tx,
+    )
+    .unwrap();
+    let c = Client::new(h.port(), TOKEN);
+    let calls = [json!({"name": "get_context", "arguments": {}}), json!({"name": "get_context", "arguments": {}})];
+    let (_, batch) = batch_of(&c, &calls);
+    let line = batch["stopped"].as_str().unwrap_or_default();
+    assert!(line.starts_with("stopped, left out: get_context (call 0), get_context (call 1)"), "{batch}");
 }
 
 #[test]

@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "ระบายสีองค์ประกอบตามสถานะในผังและ 3 มิติ รีเซ็ตมุมมองจะลบสีออก",
  "erp_revs.title": "การแก้ไข",
  "erp_revs.untold": "ไม่ทราบความแตกต่างของการแก้ไขนี้",
- "erp_revs.without": "ERP ไม่มีความแตกต่างสำหรับการแก้ไขนี้"
+ "erp_revs.without": "ERP ไม่มีความแตกต่างสำหรับการแก้ไขนี้",
+ "erp_revs.cost.col.cost": "Δ ต้นทุน",
+ "erp_revs.cost.col.position": "รายการ",
+ "erp_revs.cost.hint": "ราคามาจาก ERP และไม่เก็บไว้ในโมเดล",
+ "erp_revs.cost.line": "{name}: ปริมาณ {qty} {unit} ราคาต่อหน่วย {rate}",
+ "erp_revs.cost.no_estimate": "โครงการยังไม่มีประมาณราคาใน ERP",
+ "erp_revs.cost.no_price": "ไม่มีราคา",
+ "erp_revs.cost.no_route": "ERP นี้ไม่บอกว่าการแก้ไขมีผลต่อประมาณราคาอย่างไร",
+ "erp_revs.cost.none": "การแก้ไขนี้ไม่เปลี่ยนรายการใดในประมาณราคา",
+ "erp_revs.cost.not_here": "องค์ประกอบของรายการนี้ไม่อยู่ในโมเดลนี้",
+ "erp_revs.cost.show_tip": "เลือกองค์ประกอบของรายการและเลื่อนให้เห็น",
+ "erp_revs.cost.title": "ประมาณราคาใน ERP",
+ "erp_revs.cost.total": "ประมาณราคา {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "รายการที่ไม่มีราคาใน ERP: {n}",
+ "erp_revs.cost.variant": "การแก้ไข {n}: {after} ({delta} เทียบกับฉบับนี้)"
 }

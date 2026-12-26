@@ -9,5 +9,6 @@
  "level.last": "Viimast korrust ei saa kustutada",
  "level.deleted": "Tase kustutatud",
  "level.not_empty": "Tase pole tühi: kustuta kõigepealt selle elemendid",
- "level.err_delete": "Taset ei kustutatud: {e}"
+ "level.err_delete": "Taset ei kustutatud: {e}",
+ "level.left_behind": "Uue korruse kõrgusega ei kohandatud: {list}"
 }

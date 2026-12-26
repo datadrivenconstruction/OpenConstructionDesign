@@ -104,5 +104,13 @@
  "api.cmd.restore_version": "Küsi alles hoitud versiooni taastamist",
  "api.cmd.plan_rooms": "Korruseplaanid ruumide loendist koos näitajatega",
  "api.cmd.layout_services": "Kavanda kogu hoone tehnosüsteemid",
- "api.cmd.place_underlay": "Aseta lisatud pilt või skannitud PDF-leht plaani alla teadaolevas mõõtkavas"
+ "api.cmd.place_underlay": "Aseta lisatud pilt või skannitud PDF-leht plaani alla teadaolevas mõõtkavas",
+ "api.cmd.list_loads": "Loetle elementide koormused",
+  "api.cmd.list_clashes": "Põrkekontrollid ja rühmad",
+  "api.cmd.review_clashes": "Põrgete olek, vastutaja ja kommentaar",
+ "api.cmd.convert_coordinates": "Teisendage asukoht koordinaatsüsteemide vahel riiklike võrkude ja kõrgustega",
+ "api.cmd.journal_read": "Muudatuste logi: kes, millal, mida",
+ "api.cmd.run_modal_analysis": "Käivita modaalanalüüs",
+ "api.cmd.save_version": "Säilitage nimega versioon",
+ "api.cmd.site_context": "Krundi kontekst: naabrid ja kaardiandmed, kaugused, päikese- ja varjutunnid"
 }

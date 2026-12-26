@@ -4,11 +4,11 @@
  "ai.assumed.live": "korisno opterećenje {v} kN/m²",
  "ai.assumed.roof": "krov {v} kN/m²",
  "ai.assumed.prelim": "Bez opterećenja vjetrom, potresom i dizalicom. Okvirno, inženjer to mora provjeriti.",
- "ai.assumed.prelim_wind": "Vjetar {v} kN/m² prema zadanom. Bez potresnih i kranskih opterećenja. Preliminarno, inženjer mora provjeriti.",
- "ai.assumed.prelim_wind_walls": "Zadan je vjetar {v} kN/m², ali izrađeni su samo posmični zidovi, a zidovi se ne provjeravaju na vjetar. Bez potresnih i kranskih opterećenja. Preliminarno, inženjer mora provjeriti.",
  "ai.assumed.limits": "Obuhvaćeno: kontinuitet betonskih greda, konzole, koncentrirane sile, spone za posmik, armatura temeljne ploče prema rasponima i opterećenjima. Nije obuhvaćeno: jako nejednaki rasponi, vršni moment nad stupom, proboj, savijanje stupova od nejednakih raspona ili okvira, ploča kontinuirana preko greda, odizanje, meko ili neujednačeno tlo, zidovi na temeljnoj ploči. Mora provjeriti inženjer. Također se ne provjerava: posmik temeljne ploče, progib ploča, puzanje drva, požar, stabilnost na vjetar, momenti u rubnim i kutnim stupovima. Ravne ploče na stupovima treba provjeriti na proboj.",
  "ai.assumed.skipped": "Preskočeni elementi jer već imaju armaturu: {n}. Dimenzioniranje iz starije verzije može biti preslabo: izbrišite staru armaturu i pokrenite ponovno.",
  "ai.assumed.small": "Upozorenje: neki elementi ili temelji premali su za svoje opterećenje; napomene odgovora ih navode.",
  "ai.assumed.founded": "Preskočeni stupovi i zidovi jer već imaju temelje: {n}. Dimenzioniranje iz starije verzije može biti premalo: izbrišite stare temelje i pokrenite ponovno.",
- "ai.assumed.lost": "Upozorenje: opterećenje ploče ili krova nije našlo oslonac i nije ni u jednoj od ovih dimenzija; napomene odgovora ga navode."
+ "ai.assumed.lost": "Upozorenje: opterećenje ploče ili krova nije našlo oslonac i nije ni u jednoj od ovih dimenzija; napomene odgovora ga navode.",
+ "ai.assumed.prelim_wind": "Vjetar {v} kN/m² prema zadanom. Bez potresnih i kranskih opterećenja. Preliminarno, inženjer mora provjeriti.",
+ "ai.assumed.prelim_wind_walls": "Zadan je vjetar {v} kN/m², ali izrađeni su samo posmični zidovi, a zidovi se ne provjeravaju na vjetar. Bez potresnih i kranskih opterećenja. Preliminarno, inženjer mora provjeriti."
 }

@@ -131,5 +131,6 @@
  "hvac_values.status.read": "Nabasa sa pinagmulan",
  "hvac_values.status.user": "Inilagay sa proyektong ito",
  "hvac_values.symbols": "Ang mga simbolo sa mga drowing ay sa programa mismo.",
- "hvac_values.title": "Mga design value"
+ "hvac_values.title": "Mga design value",
+ "hvac_values.not_verified_note": "Hindi beripikado sa opisyal na pinagmulan. Tingnan ang lokal na regulasyon."
 }

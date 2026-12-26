@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "Coordinamento",
+ "cmd.data.coordination.desc": "Aprire più modelli insieme in sola lettura, cercare le interferenze e seguire ogni gruppo fino alla decisione.",
+ "whereis.data.coordination": "coordinamento, modello federato, unire modelli, modelli disciplinari, BCF"
+}

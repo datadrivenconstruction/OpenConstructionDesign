@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "Teshik devorga sig'maydi: {0}",
  "ai.issue.opening_overlap": "Teshik {0} teshigi bilan ustma-ust tushadi",
  "ai.issue.wall_warning": "Devor: {0}",
+ "ai.issue.loose_end": "{0}: bir uchi endi hech narsaga tayanmaydi",
+ "ai.issue.not_followed": "{0} ko'chirilgan o'qda turgan edi va u bilan ko'chmadi",
  "ai.issue.cut_warning": "Kesish: {0}",
  "ai.issue.room_open": "Xona yopilmagan",
  "ai.issue.material_unknown": "Loyihada “{0}” nomli material yo'q: Qo'llash yangisini standart xususiyatlar bilan qo'shadi",

@@ -10,6 +10,7 @@
 //! singular is reported by the solver and mapped to an `unstable` issue on the node key.
 
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 
 use ddc_fem::{Axes, Combo, Frame, Load as FLoad, LoadCase as FCase, Material, Member, Orient};
 use ddc_fem::{Restraint, Section, Support};
@@ -68,6 +69,8 @@ pub struct CalcInput {
     /// Per solver node: stable key and analytical index.
     pub node_keys: Vec<String>,
     pub an_node: Vec<usize>,
+    /// Per slab panel: the solver nodes it can rest on, found once for all load cases.
+    pub(crate) under: Vec<OnceLock<crate::loads::Under>>,
     /// Per solver member.
     pub segs: Vec<Seg>,
     pub seg_keys: Vec<String>,
@@ -103,22 +106,8 @@ impl CalcInput {
 
 /// E, G and density of a material: the material row, else the class defaults.
 pub fn material_values(model: &Model, name: &str) -> Result<Option<Material>, ddc_model::Error> {
-    let mech = model.material_mech(name)?;
-    let def = ddc_model::mat_mech::mech_defaults(name);
-    let Some(e) = mech.e.or(def.map(|d| d.e)) else {
-        return Ok(None);
-    };
-    let nu = mech.nu.or(def.map(|d| d.nu));
-    let g = match (mech.g, mech.e, nu) {
-        (Some(g), _, _) => g,
-        (None, Some(e), Some(nu)) => e / (2.0 * (1.0 + nu)),
-        _ => match def {
-            Some(d) => d.g,
-            None => return Ok(None),
-        },
-    };
-    let density = model.material(name)?.spec.density.unwrap_or(0.0);
-    Ok(Some(Material { e, g, density }))
+    let v = model.frame_material(name)?;
+    Ok(v.map(|[e, g, density]| Material { e, g, density }))
 }
 
 fn p3(v: ddc_geom::V3) -> P3 {
@@ -196,6 +185,10 @@ pub fn build_input(
             Some(x) => *x,
             None => {
                 let v = material_values(model, &m.material)?.map(|v| {
+                    if v.density <= 0.0 {
+                        let note = format!("density of '{}' is not set, own weight is not counted", m.material);
+                        issues.push(Issue::warn("no_density", m.key.clone(), note));
+                    }
                     mats.push(v);
                     mats.len() - 1
                 });
@@ -358,6 +351,7 @@ pub fn build_input(
         frame,
         node_keys,
         an_node,
+        under: vec![OnceLock::new(); a.panels.len()],
         segs,
         seg_keys,
         member_segs,

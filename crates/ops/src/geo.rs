@@ -112,9 +112,42 @@ pub enum Form {
         twist: Option<Angle>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scale: Option<f64>,
+        /// Rigid placement: the path points are then in this frame and the profile rides them
+        /// there, so a sweep with arcs can stand in any plane. Point paths only.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        frame: Option<Frame>,
     },
     Loft { sections: Vec<Section>, path: Option<Path> },
     SweptBlend { a: Profile, b: Profile, path: Path },
+    /// An extrusion with edges rounded or cut; one opening at most.
+    Edged { profile: Profile, frame: Frame, start: Len, end: Len, edges: EdgeSpec },
+}
+
+/// Edges of an extrusion rounded (`size` is the radius) or cut at 45 degrees (`size` is the
+/// setback). `top` is the end face at `end`, `bottom` the one at `start`, `sides` the edges along
+/// the depth; with none of the three set all edges are taken. `along` keeps only the end edges
+/// parallel to that profile axis.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EdgeSpec {
+    pub size: Len,
+    #[serde(default)]
+    pub round: bool,
+    #[serde(default)]
+    pub top: bool,
+    #[serde(default)]
+    pub bottom: bool,
+    #[serde(default)]
+    pub sides: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub along: Option<EdgeAxis>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EdgeAxis {
+    X,
+    Y,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
@@ -148,6 +181,27 @@ pub struct RoleTag {
 pub enum Tool {
     Ref { of: Ref },
     Form { form: Form },
+}
+
+/// A patch of another material on a terrain (path, lawn, beach).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TerrainRegion {
+    pub name: String,
+    pub material: String,
+    pub outline: Vec<P2>,
+}
+
+/// A level platform cut into or filled onto a terrain, with embankments of `slope` (run per rise).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TerrainPad {
+    pub name: String,
+    pub elevation: Len,
+    pub slope: f64,
+    pub thickness: Len,
+    pub material: String,
+    pub outline: Vec<P2>,
 }
 
 /// Geometry ops (section 4, 9). The result keeps its parameters so a later `Set` re-evaluates.
@@ -274,6 +328,18 @@ pub enum GeoOp {
     /// Move the ends of a member (a straight extrusion solid, beam, brace or column) to
     /// absolute points; a missing end stays. A solid turns about its section centroid line.
     MemberEnds { target: Ref, start: Option<P3>, end: Option<P3> },
+    /// Terrain (the topography element): surveyed points with absolute heights, break lines, an outline in plan, patches and building pads.
+    Terrain {
+        slot: u32,
+        name: String,
+        material: Option<String>,
+        thickness: Len,
+        points: Vec<P3>,
+        breaklines: Vec<Vec<P3>>,
+        boundary: Vec<P2>,
+        regions: Vec<TerrainRegion>,
+        pads: Vec<TerrainPad>,
+    },
 }
 
 /// What row a `geometry.member` makes.
@@ -347,6 +413,7 @@ impl GeoOp {
             GeoOp::Panelize { .. } => Some(Cat::PanelSystem),
             GeoOp::SurfaceShell { .. } => Some(Cat::SurfaceShell),
             GeoOp::Gridshell { .. } => Some(Cat::Gridshell),
+            GeoOp::Terrain { .. } => Some(Cat::Topography),
             GeoOp::Member { role: MemberRole::Beam, .. } => Some(Cat::Beam),
             GeoOp::Member { role: MemberRole::Brace, .. } => Some(Cat::Brace),
             GeoOp::Member { role: MemberRole::GridshellBar, .. } => None,

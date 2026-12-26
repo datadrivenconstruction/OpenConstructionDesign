@@ -4,11 +4,11 @@
  "ai.assumed.live": "nyttelast {v} kN/m²",
  "ai.assumed.roof": "tag {v} kN/m²",
  "ai.assumed.prelim": "Uden vind-, jordskælvs- og kranlast. Foreløbigt, en ingeniør skal kontrollere det.",
- "ai.assumed.prelim_wind": "Vind {v} kN/m² som angivet. Ingen jordskælvs- eller kranlaster. Foreløbigt, en ingeniør skal kontrollere.",
- "ai.assumed.prelim_wind_walls": "Vind {v} kN/m² blev angivet, men der blev kun lavet stabiliserende vægge, og vægge eftervises ikke for vind. Ingen jordskælvs- eller kranlaster. Foreløbigt, en ingeniør skal kontrollere.",
  "ai.assumed.limits": "Dækket: betonbjælkers kontinuitet, udkragninger, punktlaster, bøjler til forskydning, pladefundamentets armering efter fag og laster. Ikke dækket: stærkt uens fag, spidsmomentet over en søjle, gennemlokning, bøjning af søjler fra uens fag eller rammen, plade gennemgående over bjælker, opadrettede reaktioner, blød eller uensartet jord, vægge på pladefundamentet. En ingeniør skal kontrollere. Heller ikke kontrolleret: forskydning i pladefundamenter, pladers nedbøjning, træets krybning, brand, stabilitet mod vind, momenter i kant- og hjørnesøjler. Flade dæk på søjler kræver eftervisning for gennemlokning.",
  "ai.assumed.skipped": "Elementer sprunget over, fordi de allerede har armering: {n}. Dimensionering fra en ældre version kan være for svag: slet den gamle armering, og kør igen.",
  "ai.assumed.small": "Advarsel: nogle bygningsdele eller fundamenter er for små til deres last; svarets noter nævner dem.",
  "ai.assumed.founded": "Søjler og vægge sprunget over, fordi de allerede har fundamenter: {n}. Dimensionering fra en ældre version kan være for lille: slet de gamle fundamenter, og kør igen.",
- "ai.assumed.lost": "Advarsel: lasten fra et dæk eller tag fandt ingen understøtning og indgår i ingen af disse dimensioner; svarets noter nævner det."
+ "ai.assumed.lost": "Advarsel: lasten fra et dæk eller tag fandt ingen understøtning og indgår i ingen af disse dimensioner; svarets noter nævner det.",
+ "ai.assumed.prelim_wind": "Vind {v} kN/m² som angivet. Ingen jordskælvs- eller kranlaster. Foreløbigt, en ingeniør skal kontrollere.",
+ "ai.assumed.prelim_wind_walls": "Vind {v} kN/m² blev angivet, men der blev kun lavet stabiliserende vægge, og vægge eftervises ikke for vind. Ingen jordskælvs- eller kranlaster. Foreløbigt, en ingeniør skal kontrollere."
 }

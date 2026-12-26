@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "квалификациялуу инженердин текшерүүсү",
+ "combo.report.label": "Жүктөмдөрдүн айкалышы",
+ "combo.report.rule": "{rule} эрежеси",
+ "combo.state.accidental": "Авариялык",
+ "combo.state.seismic": "Сейсмикалык",
+ "combo.state.sls_char": "Пайдаланууга жарамдуулук, мүнөздөмөлүк",
+ "combo.state.sls_freq": "Пайдаланууга жарамдуулук, тез-тез",
+ "combo.state.sls_qp": "Пайдаланууга жарамдуулук, квазитуруктуу",
+ "combo.state.uls": "Көтөрүү жөндөмү боюнча чектик абал"
+}

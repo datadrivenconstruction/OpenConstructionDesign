@@ -17,5 +17,6 @@
  "railing.select_host": "Негизин тандоо",
  "railing.edge_gone": "Чети жок болгондуктан ордунда калган перилалар: {n}",
  "railing.length": "Узундугу",
- "stair.deleted_with": "{n} бекитилген перила менен"
+ "stair.deleted_with": "{n} бекитилген перила менен",
+ "stair.plan_up": "ЖОГОРУ"
 }

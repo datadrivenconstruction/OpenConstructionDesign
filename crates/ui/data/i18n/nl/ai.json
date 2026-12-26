@@ -16,6 +16,12 @@
  "ai.fix.clash": "De botsing oplossen",
  "ai.fix.delete": "De overtollige elementen verwijderen",
  "ai.fix.edit": "De waarden corrigeren",
+ "ai.pictures.allow": "Afbeeldingen toestaan",
+ "ai.pictures.blind": "Het gebruikte model leest geen afbeeldingen: het werkt zonder het resultaat te bekijken.",
+ "ai.pictures.body": "{to} krijgt afbeeldingen van wat in uw model zichtbaar is, onderleggers inbegrepen, om het eigen werk te controleren en te verbeteren.",
+ "ai.pictures.kept": "Het antwoord wordt voor dit adres of deze agent in alle projecten bewaard. U kunt het wijzigen in de instellingen van de AI-assistent.",
+ "ai.pictures.off": "Er is geen afbeelding verzonden: afbeeldingen zijn niet toegestaan voor dit adres of deze agent. U kunt dat wijzigen in de instellingen van de AI-assistent.",
+ "ai.pictures.title": "Afbeeldingen van het model verzenden?",
  "ai.settings.preset.gateway": "Modelgateway",
  "ai.settings.preset.gateway_sub": "Eén sleutel voor veel modellen via de gemeenschappelijke chatinterface. Het adres is al ingevuld; toon de modellen en kies er één, de prijzen komen mee.",
  "ai.unit.count": "st",
@@ -48,7 +54,7 @@
  "ai.consent.project": "Voor dit project en dit adres",
  "ai.consent.snapshots": "Momentopnamen van het huidige plattegrond- of 3D-beeld",
  "ai.consent.snapshots_hint": "Een momentopname toont alles wat zichtbaar is, inclusief onderleggers.",
- "ai.consent.snapshots_renders": "Zonder vinkje worden geen schermafbeeldingen en geen automatische beelden verzonden. Beelden van plattegrond, 3D en bladen waar de AI zelf om vraagt, worden toch verzonden.",
+ "ai.consent.snapshots_renders": "Met vinkje worden schermafbeeldingen, automatische beelden en de beelden van plattegrond, 3D en bladen waar de AI om vraagt verzonden. Zonder vinkje, of met een opgeslagen „nee” voor dit adres, worden alleen de gevraagde beelden van plattegrond, 3D en bladen verzonden. In beide gevallen worden afbeeldingen en pagina’s uit bijgevoegde bestanden verzonden wanneer de AI ze leest.",
  "ai.consent.stays": "Wat blijft",
  "ai.consent.stays_list": "Het hele projectbestand, meshes, paden, gegevens buiten de verzoeken.",
  "ai.consent.title": "Gegevens naar dit adres verzenden?",
@@ -372,5 +378,7 @@
  "ai.simple.local_none": "Geen server gevonden op poort 11434 of 1234. Start Ollama of LM Studio en zoek opnieuw.",
  "ai.simple.local_no_models": "{server} draait, maar heeft nog geen modellen. Download er een in {server} en zoek opnieuw.",
  "ai.tool.plan_rooms": "Plattegronden worden ingedeeld",
- "ai.tool.place_underlay": "Scan onder de plattegrond"
+ "ai.tool.place_underlay": "Scan onder de plattegrond",
+ "ai.settings.preset.vendor_sub": "Het adres is ingevuld. Plak uw sleutel; de modellenlijst komt van de aanbieder.",
+ "ai.tool.underlay_on_sheets": "Onderleggers op bladen"
 }

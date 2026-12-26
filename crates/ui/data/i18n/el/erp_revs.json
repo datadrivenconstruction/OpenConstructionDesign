@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Χρωματίζει τα στοιχεία ανά κατάσταση σε κάτοψη και 3D. Η Επαναφορά προβολής αφαιρεί τα χρώματα.",
  "erp_revs.title": "Αναθεωρήσεις",
  "erp_revs.untold": "Οι διαφορές αυτής της αναθεώρησης δεν είναι γνωστές.",
- "erp_revs.without": "Το ERP δεν έχει διαφορές για αυτή την αναθεώρηση."
+ "erp_revs.without": "Το ERP δεν έχει διαφορές για αυτή την αναθεώρηση.",
+ "erp_revs.cost.col.cost": "Δ κόστος",
+ "erp_revs.cost.col.position": "Άρθρο",
+ "erp_revs.cost.hint": "Οι τιμές προέρχονται από το ERP και δεν φυλάσσονται στο μοντέλο.",
+ "erp_revs.cost.line": "{name}: ποσότητα {qty} {unit}, τιμή μονάδας {rate}",
+ "erp_revs.cost.no_estimate": "Το έργο δεν έχει ακόμη προϋπολογισμό στο ERP.",
+ "erp_revs.cost.no_price": "χωρίς τιμή",
+ "erp_revs.cost.no_route": "Αυτό το ERP δεν αναφέρει τι κάνει μια αναθεώρηση στον προϋπολογισμό.",
+ "erp_revs.cost.none": "Αυτή η αναθεώρηση δεν αλλάζει κανένα άρθρο του προϋπολογισμού.",
+ "erp_revs.cost.not_here": "Τα στοιχεία αυτού του άρθρου δεν βρίσκονται σε αυτό το μοντέλο.",
+ "erp_revs.cost.show_tip": "Επιλέγει τα στοιχεία του άρθρου και τα εμφανίζει στην προβολή.",
+ "erp_revs.cost.title": "Προϋπολογισμός στο ERP",
+ "erp_revs.cost.total": "Προϋπολογισμός {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Άρθρα χωρίς τιμή στο ERP: {n}.",
+ "erp_revs.cost.variant": "Αναθεώρηση {n}: {after} ({delta} έναντι αυτής)"
 }

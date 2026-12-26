@@ -160,7 +160,7 @@ impl SceneProvider for RebarProvider {
                 continue;
             }
             let mut p = Part::new(Target::new(Cat::Ext(EXT_REBAR), set), t);
-            p.push(&mesh, ed.elevation);
+            p.push(&mesh, ed.scene_origin());
             out.push(p);
         }
         out
@@ -254,7 +254,7 @@ impl SceneProvider for AnalyticalProvider {
             }
             let m = ddc_geom::rebar::tube(&pts, AXIS_R, 6);
             let mut p = Part::new(Target::new(Cat::Ext(EXT_ANALYTICAL), id), t);
-            p.push(&m, ed.elevation);
+            p.push(&m, ed.scene_origin());
             out.push(p);
         };
         for m in a.members.iter().filter(|m| m.level == level) {

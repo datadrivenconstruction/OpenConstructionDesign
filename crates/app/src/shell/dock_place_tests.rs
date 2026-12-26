@@ -407,3 +407,81 @@ fn the_recent_commands_never_lie_on_the_mouse_hint() {
     assert!(shared > 0, "no window puts the bar and the hint in one column");
     crate::set_ui_lang(Lang::En);
 }
+
+/// The 3D mouse hint gives way to the card of the selection, in every language and window size.
+#[test]
+fn the_mouse_hint_never_lies_on_the_selection_card() {
+    use ddc_ui::i18n::Lang;
+    let mut drawn = 0;
+    for lang in [Lang::En, Lang::Ru, Lang::De] {
+        for (w, h) in [(1280.0, 800.0), (1920.0, 1080.0)] {
+            crate::set_ui_lang(lang);
+            let mut a = crate::layout_contract::app_in(lang);
+            a.prefs.path = None;
+            a.chrome.start.open = false;
+            a.welcome_closed = true;
+            a.chrome.onboard.quiet = true;
+            // the card of the selection stands where the bar over it is hidden
+            a.prefs.ctx_bar = "hidden".into();
+            let made = ddc_io::sheets::dset_fixture::build_unmarked_into(&mut a.ed.model, 2).unwrap();
+            a.ed.reload().unwrap();
+            a.ed.set_level(made.levels[0]);
+            a.plan.fit(&a.ed);
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            run(&mut a, &ctx, w, h, 2);
+            crate::loads_ui::demo(&mut a.ed, "").unwrap();
+            a.run("view.3d");
+            a.run("view.zoom_fit");
+            run(&mut a, &ctx, w, h, 12);
+            let card = a.quick.hud.rect.expect("the card of the selection is drawn");
+            let hint: Option<Option<Rect>> = ctx.data(|d| d.get_temp(egui::Id::new("layout.v3d_hint")));
+            let bar = ctx.memory(|m| m.area_rect(egui::Id::new(crate::click_edit::BAR_AREA)));
+            if let Some(hint) = hint.flatten() {
+                drawn += 1;
+                assert!(!hint.intersects(card), "{lang:?} {w}x{h}: hint {hint:?} on the card {card:?}");
+                assert!(!bar.is_some_and(|b| hint.intersects(b)), "{lang:?} {w}x{h}: hint {hint:?} on the toolbar {bar:?}");
+            }
+        }
+    }
+    assert!(drawn > 0, "the hint found room in no window");
+    crate::set_ui_lang(Lang::En);
+}
+
+/// The 3D mouse hint is timed by what was seen of it: a minute in which it is suppressed costs
+/// nothing, then it stands for twenty seconds and is gone at the next frame.
+#[test]
+fn the_mouse_hint_is_timed_only_while_it_is_on_screen() {
+    let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+    a.prefs.path = None;
+    a.chrome.start.open = false;
+    a.welcome_closed = true;
+    a.chrome.onboard.quiet = true;
+    let made = ddc_io::sheets::dset_fixture::build_unmarked_into(&mut a.ed.model, 2).unwrap();
+    a.ed.reload().unwrap();
+    a.ed.set_level(made.levels[0]);
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    run(&mut a, &ctx, 1600.0, 1000.0, 2);
+    a.run("view.3d");
+    // walking suppresses the hint
+    a.view.nav.walk = Some(crate::view3d::Walk { fly: false, mult: 1.0 });
+    let second = |a: &mut EditorApp, seconds: u32| {
+        for _ in 0..seconds {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1600.0, 1000.0))),
+                time: Some(ctx.input(|i| i.time) + 1.0),
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |c| a.ui(c, None));
+        }
+    };
+    second(&mut a, 60);
+    assert!(a.view.nav.walk.is_some() && !a.view.nav.hint_used, "used up while suppressed");
+    a.view.nav.walk = None;
+    second(&mut a, 15);
+    let drawn: Option<Option<Rect>> = ctx.data(|d| d.get_temp(egui::Id::new("layout.v3d_hint")));
+    assert!(drawn.flatten().is_some() && !a.view.nav.hint_used, "not on screen after the wait");
+    second(&mut a, 12);
+    assert!(a.view.nav.hint_used, "the hint stayed past its time");
+}

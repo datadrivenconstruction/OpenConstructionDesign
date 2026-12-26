@@ -138,9 +138,19 @@ def render_out(m):
     return [("body", ball, "#4F82E3"), ("line", shine, "#ffffff"), ("tube", sun, BLUE, BLUE_HI)] + out_arrow(m), ball, None
 
 
+def coordination(m):
+    """Three models laid over each other."""
+    left, right, front = {
+        16: ("M1.5 1.5H9.5V9.5H1.5Z", "M6.5 1.5H14.5V9.5H6.5Z", "M4.5 6.5H11.5V14.5H4.5Z"),
+        20: ("M1.5 1.5H11.5V11.5H1.5Z", "M8.5 1.5H18.5V11.5H8.5Z", "M5.5 8.5H14.5V18.5H5.5Z"),
+        24: ("M2.5 2.5H14.5V14.5H2.5Z", "M9.5 2.5H21.5V14.5H9.5Z", "M6.5 10.5H17.5V21.5H6.5Z"),
+    }[m]
+    return [("body", left, GLASS), ("body", right, LEFT), ("body", front, AMBER_HI)], front, None
+
+
 GLYPHS = {"model-check": model_check, "assembly-sheet": assembly_sheet, "gbxml-out": gbxml_out,
           "idf-out": idf_out, "check-shield": check_shield, "layout-reset": layout_reset,
-          "render-out": render_out}
+          "render-out": render_out, "coordination": coordination}
 
 
 def svg(name, style, size):

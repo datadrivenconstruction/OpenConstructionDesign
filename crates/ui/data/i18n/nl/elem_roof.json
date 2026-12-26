@@ -28,5 +28,6 @@
  "elem.roof.rise": "Stijging",
  "elem.roof.edit_footprint": "Omtrek bewerken",
  "elem.roof.edit_footprint_tip": "Omtrek van dit dak bewerken: elke rand houdt zijn helling en overstek. Gereed past het toe in één ongedaan-stap.",
- "elem.roof.edit_footprint_off": "Een extrusiedak heeft geen omtrek: bewerk het profiel"
+ "elem.roof.edit_footprint_off": "Een extrusiedak heeft geen omtrek: bewerk het profiel",
+ "elem.roof.overhang": "Overstek, rand {n}"
 }

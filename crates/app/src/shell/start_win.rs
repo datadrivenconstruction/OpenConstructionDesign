@@ -452,6 +452,29 @@ fn reveal_in_folder(path: &Path) {
     }
 }
 
+/// What the popup of a newer version takes from the start page: only the column over it ends above.
+#[derive(Clone, Copy)]
+struct Under {
+    /// Left edge of the popup.
+    left: f32,
+    /// Where the column is cut, in the window.
+    cut: f32,
+    /// Height taken from the window's bottom.
+    room: f32,
+    /// Where the unscrolled page would be cut.
+    end: f32,
+}
+
+impl Under {
+    /// Nothing past the cut is drawn or can be clicked.
+    fn clip(&self, ui: &mut egui::Ui) {
+        let mut r = ui.clip_rect();
+        r.max.y = r.max.y.min(self.cut);
+        ui.set_clip_rect(r);
+        crate::ui_kit::mark_scroll_viewport(ui.ctx(), r);
+    }
+}
+
 impl StartUi {
     /// The text of "what is new" follows the language.
     pub fn drop_news(&mut self) {
@@ -561,17 +584,19 @@ impl EditorApp {
             .show(ctx, |ui| {
                 use crate::ui_kit::KitScroll as _;
                 let popup = self.sh.toasts.live.iter().any(crate::update::is_popup);
-                // the page ends above the popup: no button of it is ever covered
                 let popup_h = widgets::toasts::stack_height_in(ctx, 1, false) + space::XL + self.sh.theme.d().row;
-                let below = if popup { popup_h } else { 0.0 };
-                let page_h = (ui.available_height() - below).max(120.0);
+                let page_h = (ui.available_height() - popup_h).max(120.0);
+                let popup = popup.then(|| Under {
+                    left: ctx.screen_rect().right() - widgets::toasts::STACK_W - space::MD,
+                    cut: ui.cursor().top() + page_h,
+                    room: ui.available_height() - page_h,
+                    end: 0.0,
+                });
                 egui::ScrollArea::vertical()
                     .id_salt("start.scroll")
-                    .max_height(page_h)
                     .auto_shrink([false, false])
                     .kit_show(ui, |ui| {
-                        // where the unscrolled page ends, if the popup shortens it
-                        let end = (false && popup).then(|| ui.cursor().top() + page_h);
+                        let under = popup.map(|u| Under { end: ui.cursor().top() + page_h + u.room, ..u });
                         let avail = ui.available_width();
                         let w = (avail - 48.0).clamp(280.0, 1080.0);
                         let pad = ((avail - w) / 2.0).max(16.0);
@@ -580,7 +605,7 @@ impl EditorApp {
                             ui.add_space(pad);
                             ui.vertical(|ui| {
                                 ui.set_width(w);
-                                if let Some(a) = self.start_body(ui, w, &recent, end) {
+                                if let Some(a) = self.start_body(ui, w, &recent, under) {
                                     act = Some(a);
                                 }
                             });
@@ -669,7 +694,7 @@ impl EditorApp {
         ui: &mut egui::Ui,
         w: f32,
         recent: &[RecentProject],
-        end: Option<f32>,
+        under: Option<Under>,
     ) -> Option<Act> {
         let mut act = None;
         self.start_header(ui, &mut act);
@@ -679,28 +704,45 @@ impl EditorApp {
         if w >= 720.0 {
             let left = 280.0;
             let right = w - left - 24.0;
+            let under = under.filter(|u| ui.cursor().left() + w > u.left);
             ui.horizontal_top(|ui| {
                 ui.vertical(|ui| {
                     ui.set_width(left);
+                    if let Some(u) = under {
+                        u.clip(ui);
+                    }
                     self.start_actions(ui, &mut act);
                 });
                 ui.add_space(space::XL);
                 ui.vertical(|ui| {
                     ui.set_width(right);
-                    self.start_recent(ui, right, recent, end, &mut act);
+                    self.start_recent(ui, right, recent, under, &mut act);
                     ui.add_space(space::XL);
                     self.start_whats_new(ui, &mut act);
+                    // the last entry scrolls clear of the popup
+                    ui.add_space(under.map_or(0.0, |u| u.room));
                 });
             });
+            ui.add_space(space::XL);
+            ui.scope(|ui| {
+                if under.is_some() {
+                    ui.set_max_width(left);
+                }
+                crate::brand::family_block(ui, &self.sh.theme, &self.sh.cat);
+            });
         } else {
+            if let Some(u) = under {
+                u.clip(ui);
+            }
             self.start_actions(ui, &mut act);
             ui.add_space(space::XL);
-            self.start_recent(ui, w, recent, end, &mut act);
+            self.start_recent(ui, w, recent, under, &mut act);
             ui.add_space(space::XL);
             self.start_whats_new(ui, &mut act);
+            ui.add_space(space::XL);
+            crate::brand::family_block(ui, &self.sh.theme, &self.sh.cat);
+            ui.add_space(under.map_or(0.0, |u| u.room));
         }
-        ui.add_space(space::XL);
-        crate::brand::family_block(ui, &self.sh.theme, &self.sh.cat);
         act
     }
 
@@ -945,7 +987,7 @@ impl EditorApp {
         ui: &mut egui::Ui,
         w: f32,
         recent: &[RecentProject],
-        end: Option<f32>,
+        under: Option<Under>,
         act: &mut Option<Act>,
     ) {
         let cols = (((w + space::MD) / (CARD_W + space::MD)).floor() as usize).max(1);
@@ -962,9 +1004,9 @@ impl EditorApp {
                 .inner_margin(egui::Margin::same(space::LG as i8))
                 .show(ui, |ui| {
                     ui.set_width(w - 2.0 * space::LG);
-                    if let Some(end) = end {
+                    if let Some(u) = under {
                         // the button stays in sight without scrolling
-                        let room = (end - ui.cursor().top() - space::LG).max(0.0);
+                        let room = (u.end - ui.cursor().top() - space::LG).max(0.0);
                         ui.set_max_height(room.min(ui.available_height()));
                     }
                     ui.vertical_centered(|ui| {
@@ -1025,7 +1067,9 @@ impl EditorApp {
                         ui.allocate_exact_size(Vec2::new(CARD_W, CARD_H), Sense::hover());
                     let resp = ui.interact(rect, card_id(idx), Sense::click());
                     if scroll_to == Some(idx) {
-                        resp.scroll_to_me(None);
+                        let mut r = rect;
+                        r.max.y += under.map_or(0.0, |u| u.room);
+                        ui.scroll_to_rect(r, None);
                     }
                     let st = self.chrome.start.probe.state(&r.path);
                     let kind = card_kind(st);

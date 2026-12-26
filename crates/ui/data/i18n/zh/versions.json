@@ -29,5 +29,13 @@
  "versions.why.no_file": "尚无已保存的文件：从首次保存起保留版本",
  "versions.why.opened_read_only": "项目以只读方式打开",
  "versions.why.read_only": "文件夹 {folder} 为只读：无法在此保留版本。请将项目保存到可写入的文件夹",
- "versions.why.unsaved": "请先保存或放弃更改"
+ "versions.why.unsaved": "请先保存或放弃更改",
+ "versions.hint.keep_named": "将已保存的项目保留为命名版本；精简时不会删除它",
+ "versions.hint.named": "{name}，作者 {author}：{message}。勾选以进行比较",
+ "versions.keep_named": "保留命名版本",
+ "versions.message_hint": "更改内容（可选）",
+ "versions.name_failed": "命名版本未保留：{e}",
+ "versions.name_hint": "版本名称",
+ "versions.named": "已保留版本“{name}”",
+ "versions.why.no_name": "请先输入名称"
 }

@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "Zámek rozestupu podlaží",
  "modify_ops.con.top_to_level": "Horní hrana k podlaží",
  "modify_ops.op.pick_offset": "Vyberte stěnu, liniový prvek nebo desku",
+ "modify_ops.line.follow": "Osu tam nelze přesunout: poškodilo by se: {what}. Nic se nezměnilo.",
  "modify_ops.line.not_line": "Tento prvek nemá linii, kterou lze přeříznout",
  "modify_ops.line.hosted": "Sleduje svého hostitele ({what}): nejprve změňte hostitele nebo jej odpojte",
  "modify_ops.line.steel": "Ocelový spoj {what} jej spojuje: nejprve spoj smažte",

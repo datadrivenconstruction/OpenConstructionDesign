@@ -963,6 +963,16 @@ pub(crate) fn drop_hosted(db: &Connection, inv: Inv, col: &str, id: i64) -> Resu
     Ok(inv)
 }
 
+/// New text may not name faces its parts lack; what the text before it named stays.
+pub(crate) fn refuse_unknown_marks(f: &Family, old: Option<&str>) -> Result<(), Error> {
+    let had = old.and_then(|d| Family::parse(d).ok()).map(|f| f.unknown_marks()).unwrap_or_default();
+    let new: Vec<String> = f.unknown_marks().into_iter().filter(|m| !had.contains(m)).collect();
+    if new.is_empty() {
+        return Ok(());
+    }
+    invalid(format!("{}: no face or hole of that name", new.join(", ")))
+}
+
 /// Family by text within an open transaction (import): same name and text yields the existing one,
 /// same name with different text yields a new name "Name (2)".
 pub fn family_into(db: &Connection, def: &str) -> Result<i64, Error> {
@@ -1208,6 +1218,7 @@ impl Model {
     pub fn load_family(&mut self, def: &str) -> Result<i64, Error> {
         let def = &ddc_geom::component::parts::embed(def);
         let f = Family::parse(def).map_err(|e| def_err(def, e))?;
+        refuse_unknown_marks(&f, None)?;
         if self.family_id(&f.name)?.is_some() {
             return invalid(format!("component family {} already exists", f.name));
         }
@@ -1250,6 +1261,7 @@ impl Model {
         if old != f.name {
             return invalid("reload_family: the family name must stay the same");
         }
+        refuse_unknown_marks(&f, Some(&self.family_def(id)?))?;
         let comps = self.family_comps(id)?;
         self.keep_joined("comp_family_edit", &comps, |m| m.op("comp_family_edit", |db| {
             let (inv, _) = reload_into(db, id, &f, def, false)?;
@@ -2163,7 +2175,21 @@ impl Model {
         Ok(b)
     }
 
-    fn build_component(&self, id: i64, lod: Lod) -> Result<(Family, Resolved, Built), Error> {
+    /// Every placed part: id, type, its values with the thickness of the wall it stands in, level.
+    pub(crate) fn motion_rows(&self) -> Result<Vec<(i64, i64, String, Option<i64>)>, Error> {
+        let mut st = self.db.prepare("SELECT id, ctype, (comp.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=comp.host_wall), '')), level FROM comp ORDER BY id")?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    pub(crate) fn build_component(&self, id: i64, lod: Lod) -> Result<(Family, Resolved, Built), Error> {
+        let (f, r) = self.resolve_component(id)?;
+        let (b, _) = f.build_lenient_shown(&r, lod).map_err(fam_err)?;
+        Ok((f, r, b))
+    }
+
+    /// The family of instance `id` and its parameter values, without building geometry.
+    pub(crate) fn resolve_component(&self, id: i64) -> Result<(Family, Resolved), Error> {
         let (ctype, vals): (i64, String) = self
             .db
             .query_row(concat!("SELECT ctype, ", "(comp.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=comp.host_wall), ''))", " FROM comp WHERE id=?1"), [id], |r| {
@@ -2175,8 +2201,7 @@ impl Model {
         let (f, tv) = cache.ctype(&self.db, ctype)?;
         let iv = f.assignments(&vals).map_err(fam_err)?;
         let r = f.resolve(&tv, &iv).map_err(fam_err)?;
-        let (b, _) = f.build_lenient_shown(&r, lod).map_err(fam_err)?;
-        Ok(((*f).clone(), r, b))
+        Ok(((*f).clone(), r))
     }
 }
 

@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Spredning i eksploderet visning",
+ "fsheet.noface": "{at}: ingen flade eller hul med det navn",
+ "fsheet.front": "Set forfra",
+ "fsheet.side": "Set fra siden",
+ "fsheet.top": "Set ovenfra",
+ "fsheet.iso": "Isometrisk visning",
+ "fsheet.exploded": "Sprængskitse",
+ "fsheet.parts": "Stykliste",
+ "fsheet.part": "Del",
+ "fsheet.size": "Størrelse",
+ "fsheet.holes": "Huller",
+ "fsheet.depth": "Dybde",
+ "fsheet.through": "gennemgående",
+ "fsheet.tolerances": "Tolerancer",
+ "fsheet.general": "Generel tolerance {t}",
+ "fsheet.worst": "Værste tilfælde",
+ "fsheet.statistical": "Statistisk",
+ "fsheet.free": "{part} er fri: {axes}",
+ "fsheet.repeats": "Samlingen {mate} gentager {earlier}"
+}

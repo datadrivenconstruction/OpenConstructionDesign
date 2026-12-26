@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "I rör, massiv vägg",
  "ce.laying.clipped": "Clipsad, öppen",
  "ce.laying.tray": "Kabelstege, i luft",
- "ce.laying.ground": "I marken"
+ "ce.laying.ground": "I marken",
+ "ce.assume.closed_tray": "Räknat som sluten kabelränna: de mindre, säkrare strömmarna.",
+ "ce.assume.soil": "Förlagd direkt i torr mark. Temperaturen här är markens.",
+ "ce.resize": "Gruppen har {old} mm², beräkningen ger {new} mm². Inget ändras förrän du tillämpar det.",
+ "ce.source.model": "Strömmarna beräknas med programmets egen termiska modell och ska bekräftas av en elingenjör; inget bevis enligt IEC eller DIN. Egna värden är valfria. Omfattas inte: rör i värmeisolering, direkt sol och övertoner; där klarar kabeln mindre.",
+ "ce.standard": "Kabelströmmar",
+ "ce.standard.model": "Egen termisk modell"
 }

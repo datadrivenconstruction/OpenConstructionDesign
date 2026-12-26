@@ -44,5 +44,19 @@
  "project.orphans.title": "A fost păstrată o copie de lucru",
  "project.orphans.body": "După blocaj, o copie de lucru a modificărilor dumneavoastră nu a putut fi transformată într-un instantaneu de salvare automată, de exemplu din cauza spațiului insuficient pe disc. Nu s-a șters nimic: copia se află în „{folder}”. Este un fișier de proiect: copiați-l în alt loc cu extensia .ddc și deschideți-l.",
  "project.orphans.stranded_title": "O parte din copia de lucru a fost mutată separat",
- "project.orphans.stranded_body": "O copie de lucru nu a putut fi mutată complet, deci o parte din ea este stocată separat. Nu s-a șters nimic. Fișierul principal .ddc rămâne în folderul de lucru; aceste fișiere îi aparțin și conțin ultimele sale modificări (nu le ștergeți):\n{paths}\nCopiile de lucru păstrate se află în:\n{folder}"
+ "project.orphans.stranded_body": "O copie de lucru nu a putut fi mutată complet, deci o parte din ea este stocată separat. Nu s-a șters nimic. Fișierul principal .ddc rămâne în folderul de lucru; aceste fișiere îi aparțin și conțin ultimele sale modificări (nu le ștergeți):\n{paths}\nCopiile de lucru păstrate se află în:\n{folder}",
+ "project.repair.title": "Numere deteriorate în proiect",
+ "project.repair.button": "Salvează o copie reparată…",
+ "project.repair.found": "Aceste elemente conțin un număr infinit sau o valoare care nu este număr: {list}.",
+ "project.repair.plan": "Copia se salvează fără ele și fără ce le aparține, cu istoricul de anulare gol. Fișierul original nu este modificat.",
+ "project.repair.manual": "Nu pot fi reparate automat: {list}.",
+ "project.repair.more": "și încă {count}",
+ "project.repair.name": "{name} (reparat)",
+ "project.repair.done": "Copia reparată a fost salvată ca {name}. Omise: {list}.",
+ "project.repair.failed.title": "Copia reparată nu a fost salvată",
+ "project.repair.failed.body": "Nu a fost scrisă nicio copie: {detail}. Fișierul original nu este modificat.",
+ "project.repair.saved_file": "Copia se face din fișierul salvat; modificările nesalvate nu sunt în ea.",
+ "project.repair.also": "Eliminate împreună cu ele: {list}.",
+ "project.repair.checking": "Se caută numere deteriorate…",
+ "project.repair.unchecked": "Numerele din câmpurile JSON sau text și câmpurile opționale goale nu sunt verificate."
 }

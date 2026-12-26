@@ -5,13 +5,13 @@
 //! counter-clockwise.
 
 use super::exec::ModelStep;
-use super::modify_plan::{cat_of_table, levels, JoinMode, ModifyAct, ToolAct, P2};
+use super::modify_plan::{cat_of_table, levels, JoinMode, LoadChange, ModifyAct, ToolAct, P2};
 use super::plan::{ElRef, PlanOp, Targets};
 use super::session::{Core, Done};
 use super::tools_write::{added_of, note_skips, reply, target_of, title_of, why_of};
 use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
-use ddc_model::TagCat;
+use ddc_model::{LoadPlace, LoadSet, TagCat};
 use serde_json::Value as J;
 
 /// Most copies one call makes (`limits::COPIES`, a setting).
@@ -105,7 +105,11 @@ fn add(c: &mut Core, a: &J, cx: &CallCx<'_>, act: ModifyAct) -> Result<Done, Str
     let target = target_of(c, &a["target"]).map_err(|e| bad("target", &e))?;
     // kept per thread: only the problems of this call are reported
     ddc_model::take_follow_problems();
+    super::modify_plan::take_load_answer();
     let mut done = add_op(c, a, cx, PlanOp::Modify { target, act })?;
+    if let Some(t) = super::modify_plan::take_load_answer() {
+        done.reply.text = with_field(&done.reply.text, "loads", &t);
+    }
     if let Some(t) = crate::mep_follow::status_text(&ddc_model::take_follow_problems()) {
         done.reply.text = with_field(&done.reply.text, "network", &t);
     }
@@ -264,8 +268,20 @@ pub fn edit_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         name.as_ref().map(|n| format!(" name {}", super::fmt::text(n))).unwrap_or_default(),
         elevation.map(|z| format!(" elevation {z} m")).unwrap_or_default()
     );
+    let before = c.ed.model.level_elevations().map_err(|e| e.to_string())?;
     let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::EditLevel { id, name, elevation }))?;
     done.reply.text = with_field(&done.reply.text, "level", &said);
+    let left = c.ed.model.storey_leftovers(&before).map_err(|e| e.to_string())?;
+    if !left.is_empty() {
+        let names: Vec<String> = left
+            .iter()
+            .take(20)
+            .map(|(table, id, h, storey)| format!("{}:{id} {h:.2} m in a {storey:.2} m storey", cat_of_table(table)))
+            .collect();
+        let more = left.len().saturating_sub(names.len());
+        let tail = if more > 0 { format!(", and {more} more") } else { String::new() };
+        done.reply.text = with_field(&done.reply.text, "did_not_follow", &format!("{}{tail}", names.join(", ")));
+    }
     Ok(done)
 }
 
@@ -545,6 +561,71 @@ pub fn room_loads(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     Ok(done)
 }
 
+/// Pa, N/m or N per unit, with the kind of load the unit fits.
+const LOAD_UNITS: [(&str, &str, f64); 6] = [
+    ("kN/m2", "area", 1000.0),
+    ("psf", "area", 47.880_259),
+    ("kN/m", "line", 1000.0),
+    ("plf", "line", 14.593_903),
+    ("kN", "point", 1000.0),
+    ("lbf", "point", 4.448_221_6),
+];
+
+fn load_change(a: &J) -> Result<LoadChange, String> {
+    let text = |k: &str| a[k].as_str().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+    let kind = text("kind");
+    match a["action"].as_str() {
+        Some("delete") => return Ok(LoadChange::Delete { case: text("case"), kind }),
+        Some("set") => {}
+        _ => return Err(bad("action", "needs set or delete")),
+    }
+    let kind = kind.ok_or_else(|| bad("kind", "needs area, line or point"))?;
+    let value = a["value"].as_f64().ok_or_else(|| {
+        bad("value", "no load value is filled in by the program: ask the person, or give yours with `assumption`")
+    })?;
+    let unit = text("unit").ok_or_else(|| bad("unit", "name the unit of the value"))?;
+    let (_, fits, to_si) = LOAD_UNITS
+        .iter()
+        .find(|u| u.0 == unit)
+        .ok_or_else(|| bad("unit", "use kN/m2 or psf, kN/m or plf, kN or lbf"))?;
+    if *fits != kind {
+        return Err(bad("unit", &format!("{unit} is a unit of {fits} loads, not of {kind} loads")));
+    }
+    let place = match kind.as_str() {
+        "area" => LoadPlace::Area,
+        "line" => match (a["from"].as_f64(), a["to"].as_f64()) {
+            (None, None) => LoadPlace::Line { span: None },
+            (Some(f), Some(t)) => LoadPlace::Line { span: Some((f, t)) },
+            _ => return Err(bad("from", "give both from and to, or neither for the whole length")),
+        },
+        _ => LoadPlace::Point { x: a["at"].as_f64().ok_or_else(|| bad("at", "metres from the start of the element"))? },
+    };
+    let why = text("assumption");
+    Ok(LoadChange::Set(Box::new(LoadSet {
+        targets: vec![],
+        case: text("case").ok_or_else(|| bad("case", "name the load case"))?,
+        category: text("category"),
+        place,
+        value: value * to_si,
+        src: if why.is_some() { "ai:assumption".into() } else { "manual".into() },
+        why,
+        add: a["add_on_top"].as_bool().unwrap_or(false),
+        filters: vec![],
+    })))
+}
+
+/// Gravity loads of a target's elements: set or delete, all or nothing, one undo step.
+pub fn set_loads(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let target = target_of(c, &a["target"]).map_err(|e| bad("target", &e))?;
+    let change = load_change(a)?;
+    super::modify_plan::take_load_answer();
+    let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::Loads { target, change }))?;
+    if let Some(t) = super::modify_plan::take_load_answer() {
+        done.reply.text = with_field(&done.reply.text, "loads", &t);
+    }
+    Ok(done)
+}
+
 pub fn place_footings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let level = level_arg(c, a, "level")?;
     add_op(c, a, cx, PlanOp::Tool(ToolAct::FootingsUnderColumns { level }))
@@ -797,11 +878,32 @@ fn too_far(by: (f64, f64, f64)) -> bool {
     !(by.0.hypot(by.1).hypot(by.2) <= crate::units::MAX_LEN)
 }
 
+/// `left`/`right` of a door or window as seen from outside, facing its wall, as an offset.
+fn side_step(c: &mut Core, a: &J) -> Result<Option<(f64, f64, f64)>, String> {
+    let (k, d, sign) = match (a["left"].as_f64(), a["right"].as_f64()) {
+        (Some(d), None) => ("left", d, 1.0),
+        (None, Some(d)) => ("right", d, -1.0),
+        (None, None) => return Ok(None),
+        _ => return Err(bad("right", "give left or right, not both")),
+    };
+    if !a["by"].is_null() {
+        return Err(bad(k, "does not go with by"));
+    }
+    let target = target_of(c, &a["target"])?;
+    let keys = c.resolve_target(&target).map_err(|e| e.0)?;
+    let [one] = keys.as_slice() else { return Err(bad(k, "moves one door or window; give by for more")) };
+    let n = matches!(one.cat, "door" | "window" | "opening").then(|| super::rows::outward_of(&c.ed, one.id)).flatten();
+    let n = n.ok_or_else(|| bad(k, "is defined for a door or window in an outer wall; give by [dx, dy] here"))?;
+    // the viewer looks along -n, so their left is n turned a quarter clockwise
+    Ok(Some((n.1 * d * sign, -n.0 * d * sign, 0.0)))
+}
+
 pub fn move_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let by = match numbers(&a["by"]).as_deref() {
+    let side = side_step(c, a)?;
+    let by = match side.map(|s| vec![s.0, s.1, s.2]).or_else(|| numbers(&a["by"])).as_deref() {
         Some([x, y]) => (*x, *y, 0.0),
         Some([x, y, z]) => (*x, *y, *z),
-        _ => return Err(bad("by", "needs [dx, dy] or [dx, dy, dz] in metres")),
+        _ => return Err(bad("by", "needs [dx, dy] or [dx, dy, dz] in metres, or left/right for a door or window")),
     };
     if by.0.hypot(by.1).hypot(by.2) < 1e-9 {
         return Err(bad("by", "a move by zero changes nothing"));

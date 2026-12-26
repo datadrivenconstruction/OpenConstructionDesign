@@ -45,5 +45,5 @@
  "ai.step.why.unknown_tool": "L'IA a appelé un outil qui n'existe pas",
  "ai.step.why.check_too_big": "Contrôle en images ignoré : le modèle fait {n} Mo, la limite est de {max} Mo",
  "ai.step.why.check_no_view": "Contrôle en images ignoré : le bâtiment n'a pas pu être dessiné",
- "ai.step.why.check_no_consent": "Contrôle en images ignoré: vous n’avez pas autorisé les images automatiques du bâtiment"
+ "ai.step.why.check_no_consent": "Contrôle en images ignoré : vous n’avez pas autorisé les images automatiques du bâtiment"
 }

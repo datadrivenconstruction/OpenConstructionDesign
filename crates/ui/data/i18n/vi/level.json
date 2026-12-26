@@ -9,5 +9,6 @@
  "level.last": "Không thể xóa cao độ cuối cùng",
  "level.deleted": "Đã xóa cao độ",
  "level.not_empty": "Cao độ chưa trống: hãy xóa các phần tử trên đó trước",
- "level.err_delete": "Chưa xóa cao độ: {e}"
+ "level.err_delete": "Chưa xóa cao độ: {e}",
+ "level.left_behind": "Chưa điều chỉnh theo chiều cao tầng mới: {list}"
 }

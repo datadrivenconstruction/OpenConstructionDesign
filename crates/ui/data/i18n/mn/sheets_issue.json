@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Харуулаагүй мөр: {n}",
  "sheets.paper.warn_hidden": "“{title}”: харуулаагүй мөр: {n}",
  "sheets.paper.warn_clipped": "“{title}”: мөрөнд текст тасарсан: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": {paper} хуудсанд 1:{scale} масштабаар хүрээ таслана. Хүрээнд багтах нь: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": {paper} хуудсанд 1:{scale} масштабаар хүрээ таслана. Жагсаалтын ямар ч масштаб, цаасанд багтахгүй",
+ "sheets.paper.warn_off_stamp": "\"{title}\": {paper} дээр 1:{scale} масштабт гарчгийн хүснэгт үүнийг халхална. Хүрээнд багтах нь: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": {paper} дээр 1:{scale} масштабт гарчгийн хүснэгт үүнийг халхална. Жагсаалтын ямар ч масштаб, цаасанд багтахгүй",
  "sheets.paper.warn_heavy": "“{title}”: загвар нэг харагдацад хэт том; зурагдаагүй эсвэл ард байгааг халхлахгүй объект: {n}",
  "sheets.paper.warn_revisions": "Хуучин засварууд харуулаагүй: {n}",
  "sheets.print.hint": "Талбарууд: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · зогссон",
  "sheets.print.failed": "Амжилтгүй: {n}",
  "sheets.print.warnings": "Багтсангүй: {n}",
+ "sheets.print.unfilled": "Хоосон үлдсэн: {n}",
  "sheets.print.overwrite": "Солигдох файлууд: {n}",
  "sheets.print.replace": "Солих",
  "sheets.print.saved_as": "Файл ашиглагдаж байна, {path} нэрээр хадгалагдлаа",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Ерөнхий инженер",
  "sheets.std.gost.doc_no": "Баримт №",
  "sheets.std.iso.document_type": "Баримтын төрөл",
+ "sheets.std.iso.project": "Төсөл",
+ "sheets.std.iso.checker": "Шалгасан",
+ "sheets.std.iso.format": "Цаас",
  "sheets.cloud.hint": "Засварын үүл: харагдацын дээр өөрчлөлтийн эргэн тойронд цэг дарна уу, Enter байрлуулна, Esc цуцална",
  "sheets.cloud.few": "Үүлд 3-аас доошгүй цэг хэрэгтэй",
- "sheets.cloud.no_view": "Хуудсан дээр байрлуулсан харагдацын дээр үүлийг эхлүүлнэ үү"
+ "sheets.cloud.no_view": "Хуудсан дээр байрлуулсан харагдацын дээр үүлийг эхлүүлнэ үү",
+ "sheets.redline.few": "Энэ тэмдэглэгээнд дахиад цэг хэрэгтэй",
+ "sheets.redline.hint": "Тэмдэглэгээ: хуудсан дээр цэг товшино уу, Enter эсвэл давхар товшилт байрлуулна, Esc цуцална",
+ "sheets.redline.need_text": "Эхлээд асуудлын цонхонд тэмдэглэгээний текстийг бичнэ үү"
 }

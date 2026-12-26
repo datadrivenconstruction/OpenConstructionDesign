@@ -1,4 +1,5 @@
 {
+ "room.not_enclosed": "Хаагдаагүй",
  "room_status.open": "Өрөө {room} одоо хаалттай биш байна",
  "warn.kind.room_open": "Өрөөнүүд хаалттай биш"
 }

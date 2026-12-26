@@ -5,10 +5,10 @@
  "ai.assumed.roof": "cubierta {v} kN/m²",
  "ai.assumed.prelim": "Sin cargas de viento, sismo ni grúa. Preliminar, un ingeniero debe comprobarlo.",
  "ai.assumed.prelim_wind": "Viento {v} kN/m² según lo indicado. Sin cargas de sismo ni grúa. Preliminar, un ingeniero debe comprobarlo.",
- "ai.assumed.prelim_wind_walls": "Se indicó un viento de {v} kN/m², pero solo se crearon muros de cortante, y los muros no se comprueban a viento. Sin cargas sísmicas ni de grúa. Preliminar, debe revisarlo un ingeniero.",
  "ai.assumed.limits": "Cubierto: continuidad de vigas de hormigón, voladizos, cargas puntuales, estribos para el cortante, armadura de la losa de cimentación según vanos y cargas. No cubierto: vanos muy desiguales, el pico de momento sobre un pilar, punzonamiento, flexión de pilares por vanos desiguales o el pórtico, losas continuas sobre vigas, levantamiento, terreno blando o irregular, muros sobre la losa de cimentación. Debe comprobarlo un ingeniero. Tampoco se comprueban: el cortante de las losas de cimentación, la flecha de las losas, la fluencia de la madera, el fuego, la estabilidad frente al viento, los momentos en pilares de borde y de esquina. Las losas planas sobre pilares requieren comprobar el punzonamiento.",
  "ai.assumed.skipped": "Elementos omitidos porque ya tienen armadura: {n}. El dimensionado de una versión anterior puede ser insuficiente: borre la armadura antigua y vuelva a ejecutar.",
  "ai.assumed.small": "Aviso: algunos elementos o zapatas son pequeños para su carga; las notas de la respuesta los nombran.",
  "ai.assumed.founded": "Pilares y muros omitidos porque ya tienen cimentación: {n}. El dimensionado de una versión anterior puede quedarse corto: borre la cimentación antigua y vuelva a ejecutar.",
- "ai.assumed.lost": "Aviso: la carga de un forjado o cubierta no encontró apoyo y no está en ninguna de estas dimensiones; las notas de la respuesta lo nombran."
+ "ai.assumed.lost": "Aviso: la carga de un forjado o cubierta no encontró apoyo y no está en ninguna de estas dimensiones; las notas de la respuesta lo nombran.",
+ "ai.assumed.prelim_wind_walls": "Se indicó un viento de {v} kN/m², pero solo se crearon muros de cortante, y los muros no se comprueban a viento. Sin cargas sísmicas ni de grúa. Preliminar, debe revisarlo un ingeniero."
 }

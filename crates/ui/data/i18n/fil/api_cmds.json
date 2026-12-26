@@ -104,5 +104,13 @@
  "api.cmd.restore_version": "Humiling na ibalik ang isang naka-save na bersyon",
  "api.cmd.plan_rooms": "Mga plano ng palapag mula sa listahan ng silid, may mga sukat",
  "api.cmd.layout_services": "Iplano ang mga serbisyo ng buong gusali",
- "api.cmd.place_underlay": "Ilagay ang naka-attach na larawan o na-scan na pahina ng PDF sa ilalim ng plano sa kilalang scale"
+ "api.cmd.place_underlay": "Ilagay ang naka-attach na larawan o na-scan na pahina ng PDF sa ilalim ng plano sa kilalang scale",
+ "api.cmd.list_loads": "Ilista ang mga karga sa mga elemento",
+  "api.cmd.list_clashes": "Ilista ang mga pagsusuri at grupo ng banggaan",
+  "api.cmd.review_clashes": "Itakda ang status, tao at komento ng banggaan",
+ "api.cmd.convert_coordinates": "I-convert ang posisyon sa pagitan ng mga coordinate system, kasama ang pambansang grid at taas",
+ "api.cmd.journal_read": "Talaan ng pag-edit: sino, kailan, ano",
+ "api.cmd.run_modal_analysis": "Patakbuhin ang modal analysis",
+ "api.cmd.save_version": "Itago ang pinangalanang bersiyon",
+ "api.cmd.site_context": "Konteksto ng site: mga kapitbahay at datos ng mapa, layo sa mga ito, oras ng araw at anino"
 }

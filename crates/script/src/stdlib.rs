@@ -8,7 +8,7 @@ use std::cell::Cell;
 use std::f64::consts::PI;
 
 use ddc_geom::member::{catalog, Shape as GShape};
-use ddc_ops::{BoolKind, Len, Profile, P2};
+use ddc_ops::{BoolKind, GeoOp, Len, Profile, TerrainPad, TerrainRegion, P2, P3};
 use mlua::{AppDataRefMut, FromLua, Function, Lua, Table, Value, Variadic};
 use serde_json::Value as J;
 
@@ -141,6 +141,18 @@ pub(crate) fn install(lua: &Lua) -> LResult<()> {
 
     f("extrude", lua.create_function(extrude)?)?;
     f(
+        "chamfer",
+        lua.create_function(|_, (form, MLen(size), which): (FormV, MLen, Option<String>)| {
+            edged("chamfer", &form, size, false, which)
+        })?,
+    )?;
+    f(
+        "fillet",
+        lua.create_function(|_, (form, MLen(r), which): (FormV, MLen, Option<String>)| {
+            edged("fillet", &form, r, true, which)
+        })?,
+    )?;
+    f(
         "polyline",
         lua.create_function(|_, (pts, closed): (Vec<V3>, Option<bool>)| {
             path_of("polyline", pts, None, closed.unwrap_or(false))
@@ -165,14 +177,14 @@ pub(crate) fn install(lua: &Lua) -> LResult<()> {
             if (twist != 0.0 || scale != 1.0) && path.closed {
                 return err("sweep: twist and scale need an open path (a closed loop has no end)");
             }
-            Ok(FormV(Shape::Sweep { prof: prof.0, path, twist, scale }))
+            Ok(FormV(Shape::Sweep { prof: prof.0, path, twist, scale, place: None }))
         })?,
     )?;
     f(
         "revolve",
         lua.create_function(|_, (prof, c, r, a): (Prof, V3, f64, f64)| {
             let path = arc("revolve", c, r, 0.0, a)?;
-            Ok(FormV(Shape::Sweep { prof: prof.0, path, twist: 0.0, scale: 1.0 }))
+            Ok(FormV(Shape::Sweep { prof: prof.0, path, twist: 0.0, scale: 1.0, place: None }))
         })?,
     )?;
     f("revolve_axis", lua.create_function(revolve_axis)?)?;
@@ -220,6 +232,7 @@ pub(crate) fn install(lua: &Lua) -> LResult<()> {
         })?,
     )?;
     f("slab", lua.create_function(slab)?)?;
+    f("terrain", lua.create_function(terrain)?)?;
     f("material", lua.create_function(material)?)?;
     f(
         "parts",
@@ -333,6 +346,9 @@ fn param(lua: &Lua, (name, default, range): (String, Value, Option<Table>)) -> L
         // a unit comes only from a text default
         (None, d, None) | (Some(_), d, _) => d.clone(),
     };
+    if let Some(r) = &range {
+        crate::args::only_keys("param", r, &["min", "max"])?;
+    }
     if let (Some(r), Some(x)) = (range, value.as_f64()) {
         let bound = |k: &str| -> LResult<Option<f64>> {
             match r.get::<Value>(k)? {
@@ -543,7 +559,7 @@ fn profiles(lua: &Lua) -> LResult<Table> {
     )?;
     t.set(
         "polygon",
-        lua.create_function(|_, pts: Vec<Vec<f64>>| {
+        lua.create_function(|lua, (pts, holes): (Vec<Vec<f64>>, Value)| {
             if pts.len() < 3
                 || pts
                     .iter()
@@ -557,9 +573,7 @@ fn profiles(lua: &Lua) -> LResult<Table> {
                     pts.len()
                 ));
             }
-            Ok(Prof(Profile::Polygon {
-                pts: pts.iter().map(|p| P2::m(p[0], p[1])).collect(),
-            }))
+            with_holes(lua, pts.iter().map(|p| P2::m(p[0], p[1])).collect(), holes)
         })?,
     )?;
     t.set(
@@ -594,6 +608,64 @@ fn profiles(lua: &Lua) -> LResult<Table> {
     Ok(t)
 }
 
+/// The outline with its openings: `holes` is a list of point lists. An opening that touches,
+/// crosses or leaves the outline or another opening is refused.
+fn with_holes(_: &Lua, outer: Vec<P2>, holes: Value) -> LResult<Prof> {
+    const HOW: &str = "profile.polygon: holes are a list of point lists, e.g. \
+        profile.polygon(outer, {{{1, 1}, {2, 1}, {2, 2}}, {{3, 1}, {4, 1}, {4, 2}}})";
+    let list = match holes {
+        Value::Nil => return Ok(Prof(Profile::Polygon { pts: outer })),
+        Value::Table(t) => t,
+        _ => return err(HOW),
+    };
+    let mut holes = vec![];
+    let mut points = outer.len();
+    for hole in list.clone().sequence_values::<Value>() {
+        let n = holes.len() + 1;
+        let Value::Table(hole) = hole? else { return err(HOW) };
+        let mut ring = vec![];
+        for p in hole.sequence_values::<Value>() {
+            let Value::Table(p) = p? else { return err(HOW) };
+            let xy: Vec<f64> = p.sequence_values::<f64>().collect::<LResult<_>>().map_err(|_| mlua::Error::RuntimeError(HOW.into()))?;
+            if xy.len() != 2 || !xy.iter().all(|x| x.is_finite()) {
+                return err(format!("profile.polygon: hole {n} needs points {{x, y}}"));
+            }
+            ring.push(P2::m(xy[0], xy[1]));
+        }
+        if ring.len() < 3 {
+            return err(format!("profile.polygon: hole {n} needs 3 or more points"));
+        }
+        points += ring.len();
+        if points > MAX_INPUT_POINTS || holes.len() >= MAX_HOLES {
+            return err(format!("profile.polygon: at most {MAX_HOLES} holes and {MAX_INPUT_POINTS} points"));
+        }
+        holes.push(ring);
+    }
+    // a key that is not a number, or a gap, would drop an opening without a word
+    if list.pairs::<Value, Value>().count() != holes.len() {
+        return err(HOW);
+    }
+    if holes.is_empty() {
+        return Ok(Prof(Profile::Polygon { pts: outer }));
+    }
+    let flat = |r: &[P2]| r.iter().map(|p| p.to_m()).map(|a| ddc_geom::v2(a[0], a[1])).collect::<Vec<_>>();
+    let checked = ddc_geom::profile::Profile::new(
+        flat(&outer),
+        holes.iter().map(|h| flat(h)).collect(),
+        ddc_geom::math::Tol::default(),
+    );
+    if let Err(e) = checked {
+        use ddc_geom::profile::ProfileError as E;
+        return err(match e {
+            E::HoleOutside { hole } => {
+                format!("profile.polygon: hole {} touches, crosses or lies outside the outline", hole + 1)
+            }
+            e => format!("profile.polygon: {e}"),
+        });
+    }
+    Ok(Prof(Profile::Rings { outer, holes }))
+}
+
 // ---- forms ----
 
 /// Member from `a` to `b`; profile y points up unless the member is vertical, then +x is x.
@@ -617,6 +689,125 @@ fn extrude(_: &Lua, (prof, a, b, roll): (Prof, V3, V3, Option<MAng>)) -> LResult
         z,
         len: d.len(),
     }))
+}
+
+/// `chamfer` and `fillet`: the extrusion with its edges treated. `which` speaks in world
+/// directions; the form keeps them local, so turning it turns the edges with it.
+fn edged(f: &str, form: &FormV, size: f64, round: bool, which: Option<String>) -> LResult<FormV> {
+    let Shape::Extrude { prof, o, x, z, len } = &form.0 else {
+        return err(match form.0 {
+            Shape::Edged { .. } => format!("{f}: the form has its edges treated already; one call takes them all"),
+            _ => format!("{f}: works on extrude(...) forms; sweep, loft and revolve are not supported yet"),
+        });
+    };
+    let size = pos(f, "size", size)?;
+    let y = z.cross(*x);
+    let (mut top, mut bottom, mut sides, mut along) = (false, false, false, None);
+    let which = which.unwrap_or_else(|| "all".into());
+    match which.as_str() {
+        "all" => (top, bottom, sides) = (true, true, true),
+        "sides" => sides = true,
+        "top" | "bottom" => {
+            if z.z.abs() < 1e-6 {
+                return err(format!("{f}: a level member has no end facing {which}; use \"along x\", \"along y\" or \"all\""));
+            }
+            if (z.z > 0.0) == (which == "top") {
+                top = true;
+            } else {
+                bottom = true;
+            }
+        }
+        "along x" | "along y" | "along z" => {
+            let k = match which.as_str() {
+                "along x" => V3::new(1.0, 0.0, 0.0),
+                "along y" => V3::new(0.0, 1.0, 0.0),
+                _ => UP,
+            };
+            let parallel = |v: V3| v.cross(k).len() < 1e-6;
+            if parallel(*z) {
+                sides = true;
+            } else if parallel(*x) || parallel(y) {
+                (top, bottom) = (true, true);
+                along = Some(if parallel(*x) { ddc_ops::EdgeAxis::X } else { ddc_ops::EdgeAxis::Y });
+            } else {
+                return err(format!("{f}: no edge of this form runs {which}"));
+            }
+        }
+        other => {
+            return err(format!(
+                "{f}: unknown edges \"{other}\"; use \"all\", \"top\", \"bottom\", \"sides\", \"along x\", \"along y\" or \"along z\""
+            ))
+        }
+    }
+    check_edges(f, prof, *len, size, round, [top, bottom, sides], along)?;
+    Ok(FormV(Shape::Edged {
+        prof: prof.clone(),
+        o: *o,
+        x: *x,
+        z: *z,
+        len: *len,
+        edges: ddc_ops::EdgeSpec { size, round, top, bottom, sides, along },
+    }))
+}
+
+/// Refuses at the script line what the kernel would refuse later, for the outlines a script
+/// knows by itself; catalogue sections are checked when the model builds them.
+fn check_edges(
+    f: &str,
+    prof: &Profile,
+    len: f64,
+    size: Len,
+    round: bool,
+    [top, bottom, sides]: [bool; 3],
+    along: Option<ddc_ops::EdgeAxis>,
+) -> LResult<()> {
+    use ddc_geom::arc::BulgeRing;
+    use ddc_geom::gsolid::{mesh, EdgeCut, Form, Frame, Section, VIEW_SAG};
+    let ring = |p: &[P2]| BulgeRing::from_polygon(p.iter().map(|p| ddc_geom::v2(p.to_m()[0], p.to_m()[1])).collect());
+    let circle = |r: f64| BulgeRing {
+        pts: vec![ddc_geom::v2(r, 0.0), ddc_geom::v2(-r, 0.0)],
+        bulges: vec![1.0, 1.0],
+    };
+    let profile = match prof {
+        Profile::Rect { w, h } => {
+            let (w, h) = (w.to_m() / 2.0, h.to_m() / 2.0);
+            Section::polygon([(-w, -h), (w, -h), (w, h), (-w, h)].iter().map(|&(x, y)| ddc_geom::v2(x, y)).collect())
+        }
+        Profile::Circle { r } => Section { outer: circle(r.to_m()), holes: vec![] },
+        Profile::Ring { r_out, r_in } => Section { outer: circle(r_out.to_m()), holes: vec![circle(r_in.to_m())] },
+        Profile::Polygon { pts } => Section { outer: ring(pts), holes: vec![] },
+        Profile::Rings { outer, holes } => Section { outer: ring(outer), holes: holes.iter().map(|h| ring(h)).collect() },
+        _ => return Ok(()),
+    };
+    let edges = EdgeCut {
+        chamfer: !round,
+        size: size.to_m(),
+        top,
+        bottom,
+        sides,
+        along: along.map(|a| match a {
+            ddc_ops::EdgeAxis::X => ddc_geom::component::Axis::X,
+            ddc_ops::EdgeAxis::Y => ddc_geom::component::Axis::Y,
+        }),
+    };
+    // thousands of equal stones ask the same question: one mesh answers them
+    thread_local!(static FITS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default());
+    let form = Form::Edged { profile, start: 0.0, end: len, edges };
+    let key = format!("{form:?}");
+    if FITS.with(|s| s.borrow().contains(&key)) {
+        return Ok(());
+    }
+    if let Err(e) = mesh(&form, &Frame::default(), VIEW_SAG) {
+        return err(format!("{f}: {e}"));
+    }
+    FITS.with(|s| {
+        let mut s = s.borrow_mut();
+        if s.len() >= 1000 {
+            s.clear();
+        }
+        s.insert(key);
+    });
+    Ok(())
 }
 
 fn check_extent(f: &str, p: V3) -> LResult<()> {
@@ -702,18 +893,21 @@ fn loft(lua: &Lua, secs: Vec<Table>) -> LResult<FormV> {
     }
     let mut out = Vec::with_capacity(secs.len());
     for s in secs {
+        crate::args::only_keys("loft", &s, &["profile", "at", "1", "2"])?;
         let p: Value = s.get("profile").or_else(|_| s.get(1))?;
         let p = if p.is_nil() { s.get(1)? } else { p };
         let at: Value = s.get("at")?;
         let at = if at.is_nil() { s.get(2)? } else { at };
         out.push((Prof::from_lua(p, lua)?.0, V3::from_lua(at, lua)?));
     }
-    Ok(FormV(Shape::Loft { secs: out }))
+    Ok(FormV(Shape::Loft { secs: out, place: None }))
 }
 
 /// Points all pattern copies of a whole run may hold together (Rust memory, outside the Lua
 /// limit).
 pub(crate) const MAX_COPY_POINTS: usize = 4_000_000;
+/// Openings one polygon may have; each pair of them is checked against each other.
+const MAX_HOLES: usize = 2_000;
 /// Points one polygon, path or loft may be given.
 const MAX_INPUT_POINTS: usize = 100_000;
 
@@ -809,6 +1003,10 @@ fn member_of(lua: &Lua, t: Table) -> LResult<PartH> {
     let Some(form) = crate::blocks::member_form(&prof, a, b, roll) else {
         return err("member: from and to are the same point");
     };
+    // its material has a default, so the thin-sheet floor of a part is not for a member
+    if !(b.sub(a).len() >= crate::emit::MIN_PART) {
+        return err(format!("member: `{name}` is shorter than 5 mm"));
+    }
     let ifc = crate::blocks::ifc_of(crate::blocks::PartKind::Member, &role);
     let idx = ok(builder(lua)?
         .part(&name, &form, Some(mat), ifc)
@@ -870,6 +1068,114 @@ fn slab(lua: &Lua, t: Option<Table>) -> LResult<PartH> {
     Ok(PartH { idx, a, b, len: th })
 }
 
+const TERRAIN_USE: &str = "terrain: needs points with heights, e.g. terrain{points = {{0, 0, -3}, {40, 0, -3}, {40, 30, 2}, {0, 30, 2}}}";
+
+fn xyz(p: V3) -> P3 {
+    P3::m(p.x, p.y, p.z)
+}
+
+/// A list of plan points `{{x, y}, ...}`.
+fn plan_of(o: &crate::blocks::Opts, k: &'static str) -> LResult<Vec<P2>> {
+    Ok(o.points(k)?.unwrap_or_default().iter().map(|p| P2::m(p.x, p.y)).collect())
+}
+
+/// Most breaklines, regions or pads of one terrain.
+const MAX_TERRAIN_LISTS: usize = 1_000;
+
+/// Counts `n` more points of a terrain against [`MAX_INPUT_POINTS`], all its lists together.
+fn take(total: &mut usize, n: usize) -> LResult<()> {
+    *total += n;
+    if *total > MAX_INPUT_POINTS {
+        return err(format!("terrain: at most {MAX_INPUT_POINTS} points in all its lists together"));
+    }
+    Ok(())
+}
+
+fn few(k: &str, n: usize) -> LResult<()> {
+    if n >= MAX_TERRAIN_LISTS {
+        return err(format!("terrain: at most {MAX_TERRAIN_LISTS} {k}"));
+    }
+    Ok(())
+}
+
+/// `terrain{points, breaklines, outline, regions, pads, thickness, material, name}`: the ground
+/// (hill, shore, pit, sea bed) as the topography element, with contours, sections, cut and fill.
+fn terrain(lua: &Lua, t: Option<Table>) -> LResult<()> {
+    let o = crate::blocks::Opts::new("terrain", t, lua)?;
+    let name = o.text("name", "Terrain")?;
+    let material = o.mat("material", "earth")?;
+    let thickness = o.len_in("thickness", 1.0, 0.01, 1000.0)?;
+    let Some(points) = o.points("points")? else {
+        return err(TERRAIN_USE);
+    };
+    let points: Vec<P3> = points.into_iter().map(xyz).collect();
+    let mut total = 0;
+    take(&mut total, points.len())?;
+    let mut breaklines = vec![];
+    if let Some(bt) = o.table("breaklines")? {
+        for line in bt.sequence_values::<Table>() {
+            few("breaklines", breaklines.len())?;
+            let mut out = vec![];
+            // counted as read: one list repeated many times costs Lua nothing
+            for p in line?.sequence_values::<Value>() {
+                take(&mut total, 1)?;
+                out.push(xyz(crate::blocks::point("terrain", "breaklines", p?)?));
+            }
+            breaklines.push(out);
+        }
+    }
+    let boundary = plan_of(&o, "outline")?;
+    take(&mut total, boundary.len())?;
+    let mut regions = vec![];
+    if let Some(rt) = o.table("regions")? {
+        for r in rt.sequence_values::<Table>() {
+            few("regions", regions.len())?;
+            let r = crate::blocks::Opts::new("terrain region", Some(r?), lua)?;
+            let outline = plan_of(&r, "outline")?;
+            take(&mut total, outline.len())?;
+            regions.push(TerrainRegion {
+                name: r.text("name", "Area")?,
+                material: r.mat("material", "grass")?,
+                outline,
+            });
+            r.done()?;
+        }
+    }
+    let mut pads = vec![];
+    if let Some(pt) = o.table("pads")? {
+        for p in pt.sequence_values::<Table>() {
+            few("pads", pads.len())?;
+            let p = crate::blocks::Opts::new("terrain pad", Some(p?), lua)?;
+            let outline = plan_of(&p, "outline")?;
+            take(&mut total, outline.len())?;
+            pads.push(TerrainPad {
+                name: p.text("name", "Pad")?,
+                elevation: Len::m(p.len("z", 0.0)?),
+                slope: p.num("slope", 1.5, 0.0, 100.0)?,
+                thickness: Len::m(p.len_in("thickness", 0.0, 0.0, 100.0)?),
+                material: p.mat("material", "gravel")?,
+                outline,
+            });
+            p.done()?;
+        }
+    }
+    o.done()?;
+    let title = name.clone();
+    ok(builder(lua)?
+        .terrain(&title, move |slot| GeoOp::Terrain {
+            slot,
+            name,
+            material: Some(material),
+            thickness: Len::m(thickness),
+            points,
+            breaklines,
+            boundary,
+            regions,
+            pads,
+        })
+        .map_err(|e| format!("terrain: {e}")))
+}
+
 /// Deepest list of lists `group` follows; a list that holds itself would never end.
 const MAX_NEST: usize = 32;
 
@@ -899,9 +1205,14 @@ fn collect(lua: &Lua, v: Value, out: &mut Vec<usize>, depth: usize) -> LResult<(
 fn group(lua: &Lua, (name, kids): (String, Value)) -> LResult<GroupH> {
     let mut parts = vec![];
     if let Value::Function(f) = &kids {
+        // one borrow per statement: a second guard alive beside the first panics
         let from = builder(lua)?.parts.len();
+        let made = builder(lua)?.bim.len();
         f.call::<()>(())?;
         parts.extend(from..builder(lua)?.parts.len());
+        for e in &mut builder(lua)?.bim[made..] {
+            e.path.insert(0, name.clone());
+        }
     } else {
         collect(lua, kids, &mut parts, 0)?;
     }
@@ -929,6 +1240,7 @@ fn define_component(lua: &Lua, (name, def): (String, Value)) -> LResult<Comp> {
                 (format!("f{}", i + 1), FormV::from_lua(x, lua)?, None)
             }
             Value::Table(p) => {
+                crate::args::only_keys("define_component", p, &["name", "form", "material"])?;
                 let n: Option<String> = p.get("name")?;
                 let fv: Value = p.get("form")?;
                 let mat: Option<String> = p.get("material")?;

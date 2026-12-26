@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Бөлшектелген көріністің аралығы",
+ "fsheet.noface": "{at}: мұндай атаулы бет не тесік жоқ",
+ "fsheet.front": "Алдыңғы көрініс",
+ "fsheet.side": "Бүйір көрінісі",
+ "fsheet.top": "Үстіңгі көрініс",
+ "fsheet.iso": "Изометриялық көрініс",
+ "fsheet.exploded": "Ажыратылған көрініс",
+ "fsheet.parts": "Бөлшектер тізімі",
+ "fsheet.part": "Бөлшек",
+ "fsheet.size": "Өлшемі",
+ "fsheet.holes": "Тесіктер",
+ "fsheet.depth": "Тереңдігі",
+ "fsheet.through": "тесіп өтетін",
+ "fsheet.tolerances": "Рұқсат шектері",
+ "fsheet.general": "Жалпы рұқсат {t}",
+ "fsheet.worst": "Ең нашар жағдай",
+ "fsheet.statistical": "Статистикалық",
+ "fsheet.free": "{part} бос: {axes}",
+ "fsheet.repeats": "{mate} байланысы {earlier} байланысын қайталайды"
+}

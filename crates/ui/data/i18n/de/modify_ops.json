@@ -6,6 +6,7 @@
  "modify_ops.op.pick_axis": "Achse wählen: eine Wand oder eine Linie",
  "modify_ops.op.pick_wall": "Wand oder Linienelement wählen, zum Beispiel Träger, Rohr oder Achse",
  "modify_ops.op.pick_offset": "Wand, Linienelement oder Decke wählen",
+ "modify_ops.line.follow": "Die Rasterlinie kann nicht dorthin verschoben werden: {what} würde unbrauchbar. Nichts wurde geändert.",
  "modify_ops.line.not_line": "Dieses Element hat keine Linie, die geteilt werden kann",
  "modify_ops.line.hosted": "Es folgt seinem Träger ({what}): diesen ändern oder das Element zuerst lösen",
  "modify_ops.line.steel": "Stahlverbindung {what} hält es: zuerst die Verbindung löschen",

@@ -116,11 +116,19 @@ pub fn write_estimate_xlsx(m: &Model, path: &Path) -> Result<Estimate, String> {
     }
     let ws = wb.add_worksheet();
     ws.set_name("Quantities").map_err(err)?;
-    header(ws, &["Storey", "Material", "Net area m2", "Volume m3", "Mass kg", "Cost", "Note"])?;
+    header(ws, &["Storey", "Material", "Net area m2", "Volume m3", "Mass kg", "Cost", "Note", "Density from", "Rate source"])?;
     for (k, ((storey, material), a)) in agg.iter().enumerate() {
         let r = k as u32 + 1;
         text(ws, r, 0, storey)?;
         text(ws, r, 1, material)?;
+        if a[2] > 0.0 {
+            let (key, source) = m.density_origin(material).map_err(|e| e.to_string())?;
+            let from = key.trim_start_matches("materials.mat.value_").replace("unsourced", "without source");
+            text(ws, r, 7, &if source.is_empty() { from } else { format!("{from}: {source}") })?;
+        }
+        if let Some(source) = m.material_rate_source(material).map_err(|e| e.to_string())? {
+            text(ws, r, 8, &source)?;
+        }
         for (j, v) in a[..3].iter().enumerate() {
             num(ws, r, 2 + j as u16, Some(*v))?;
         }
@@ -209,6 +217,7 @@ pub fn write_estimate_xlsx(m: &Model, path: &Path) -> Result<Estimate, String> {
         ws.set_column_width(0, 16).map_err(err)?;
     }
 
-    crate::fsutil::save_book(&mut wb, path).map_err(err)?;
+    crate::fsutil::replace_durably(path, |p| crate::fsutil::save_book(&mut wb, p).map_err(|e| e.to_string()))
+        .map_err(err)?;
     Ok(est)
 }

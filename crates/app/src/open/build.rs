@@ -350,6 +350,9 @@ pub(crate) fn build_ifc(
     c: &Arc<Progress>,
 ) -> Result<Built, String> {
     let stat = stat_of(&path).map_err(|e| e.to_string())?;
+    // stops the job before the machine runs out; the current project is not touched
+    let _guard = ddc_io::mem_guard::MemoryGuard::watch(c);
+    check(c)?;
     let cdir = cache::dir();
     if let Some(dir) = &cdir {
         if let Some(h) = source_hash(c, dir, &path, stat) {
@@ -365,7 +368,7 @@ pub(crate) fn build_ifc(
     let mut st = Stages::new(&path);
     // before the plan: its mesh spool takes the same share of the free memory
     bound_cache();
-    let pl = ddc_io::ifc::plan_file(&path, c).map_err(|e| e.to_string())?;
+    let pl = ddc_io::words::saying_in(crate::ui_lang().code(), || ddc_io::ifc::plan_file(&path, c)).map_err(|e| e.to_string())?;
     check(c)?;
     st.mark("read");
     let hash = pl.file.as_ref().map(|f| f.stamp.hash.clone());
@@ -382,13 +385,10 @@ pub(crate) fn build_ifc(
     mesh_stage(c, &mut model)?;
     st.mark("meshes");
     c.phase("job.stage.prepare", 0.97, 1.0);
-    super::summary::record(
-        &mut model,
-        &path,
-        rep.skipped.clone(),
-        &rep.warnings,
-        rep.warnings.len(),
-    );
+    let mut notes = ddc_io::words::saying_in(crate::ui_lang().code(), || rep.changes());
+    notes.extend(rep.not_native().into_iter().map(|(class, n, why)| format!("{n} {class}: {why}")));
+    notes.extend(rep.warnings.iter().cloned());
+    super::summary::record(&mut model, &path, rep.skipped.clone(), &notes, notes.len());
     if let (Some(dir), Some(h)) = (&cdir, &hash) {
         remember(c, dir, h, cache::READER_IFC, &path, stat, &model);
     }
@@ -722,6 +722,19 @@ fn failed(a: &mut EditorApp, detail: &str) {
     a.sh.toasts.push(Level::Warning, text, None);
 }
 
+/// The memory guard stopped the job: said in full, and it stays in the log of notices.
+pub(crate) fn starved(a: &mut EditorApp, ctl: &Progress) {
+    let text = match ctl.shortfall() {
+        Some((need, free)) => a.sh.cat.tf(
+            "job.memory.need",
+            &[("need", &need.to_string()), ("free", &free.to_string())],
+        ),
+        None => a.sh.cat.t("job.memory.stopped").to_string(),
+    };
+    a.ed.status = Some(text.clone());
+    a.sh.toasts.push(Level::Warning, text, None);
+}
+
 /// Polls the job: gives it back while it runs, otherwise applies the outcome.
 pub fn finish(a: &mut EditorApp, t: Task) -> Option<Task> {
     match t {
@@ -734,6 +747,7 @@ pub fn finish(a: &mut EditorApp, t: Task) -> Option<Task> {
             };
             match r {
                 Poll::Running => return Some(Task::Build(b)),
+                Poll::Cancelled if b.job.ctl.out_of_memory() => starved(a, &b.job.ctl),
                 Poll::Cancelled => status(a, "job.cancelled"),
                 Poll::Failed(e) => failed(a, &e),
                 Poll::Done(built) => crate::project_ui::hand_built(a, built),
@@ -805,6 +819,18 @@ pub fn adopt(a: &mut EditorApp, b: Built) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_open_without_enough_free_memory_stops_before_it_reads() {
+        let p = std::env::temp_dir().join(format!("ddc-starved-{}.ifc", std::process::id()));
+        std::fs::write(&p, "ISO-10303-21;\n").unwrap();
+        let c = Progress::new();
+        // no machine has this much free: the smallest possible budget
+        c.set_memory_floor(u64::MAX);
+        assert!(build_ifc(p.clone(), Arc::default(), &c).is_err());
+        assert!(c.out_of_memory() && c.is_cancelled());
+        let _ = std::fs::remove_file(&p);
+    }
 
     #[test]
     fn stage_lists_end_with_the_preparation() {

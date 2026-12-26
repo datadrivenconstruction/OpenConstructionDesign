@@ -347,7 +347,7 @@ pub enum MaterialOp {
 
 impl Op {
     /// Every `kind()` value; a test checks the samples cover all of them.
-    pub const KINDS: [&'static str; 44] = [
+    pub const KINDS: [&'static str; 45] = [
         "create",
         "set",
         "set_type",
@@ -372,6 +372,7 @@ impl Op {
         "geometry.member",
         "geometry.member_ends",
         "geometry.plate",
+        "geometry.terrain",
         "constrain",
         "type.duplicate",
         "type.rename",
@@ -422,6 +423,7 @@ impl Op {
                 GeoOp::Member { .. } => "geometry.member",
                 GeoOp::MemberEnds { .. } => "geometry.member_ends",
                 GeoOp::Plate { .. } => "geometry.plate",
+                GeoOp::Terrain { .. } => "geometry.terrain",
             },
             Op::Constrain { .. } => "constrain",
             Op::Type(t) => match t {
@@ -470,6 +472,7 @@ impl Op {
             | Op::Geometry(GeoOp::Gridshell { slot, .. })
             | Op::Geometry(GeoOp::Member { slot, .. })
             | Op::Geometry(GeoOp::Plate { slot, .. })
+            | Op::Geometry(GeoOp::Terrain { slot, .. })
             | Op::Type(TypeOp::Duplicate { slot, .. })
             | Op::Family(FamilyOp::Define { slot, .. })
             | Op::Level(LevelOp::Create { slot, .. })

@@ -104,5 +104,13 @@
  "api.cmd.restore_version": "Saqlangan versiyani tiklashni so'rash",
  "api.cmd.plan_rooms": "Xonalar roʻyxatidan qavat rejalari, koʻrsatkichlari bilan",
  "api.cmd.layout_services": "Butun binoning muhandislik tizimlarini rejalash",
- "api.cmd.place_underlay": "Biriktirilgan rasm yoki skanerlangan PDF sahifani maʼlum masshtabda reja ostiga joylash"
+ "api.cmd.place_underlay": "Biriktirilgan rasm yoki skanerlangan PDF sahifani maʼlum masshtabda reja ostiga joylash",
+ "api.cmd.list_loads": "Elementlardagi yuklar roʻyxati",
+ "api.cmd.list_clashes": "To'qnashuv tekshiruvlari va guruhlari",
+ "api.cmd.review_clashes": "To'qnashuv holati, mas'uli va izohi",
+ "api.cmd.convert_coordinates": "Milliy to'rlar va balandliklar bilan koordinatalar tizimlari orasida holatni o'girish",
+ "api.cmd.journal_read": "Tahrirlar jurnali: kim, qachon, nima",
+ "api.cmd.run_modal_analysis": "Modal tahlilni ishga tushirish",
+ "api.cmd.save_version": "Nomlangan versiyani saqlab qo'yish",
+ "api.cmd.site_context": "Uchastka atrofi: qo'shnilar va xarita ma'lumotlari, ulargacha masofa, quyosh va soya soatlari"
 }

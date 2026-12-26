@@ -198,9 +198,16 @@ mod tests {
     }
 }
 
+/// A class of the structural analysis domain (members, loads, load groups, reactions).
+pub(crate) fn is_structural(class: &str) -> bool {
+    class.starts_with("IFCSTRUCTURAL")
+}
+
 /// The units a file of `schema` can hold: an entity of a class the schema lacks is left out, and
 /// so are the relations that reach it.
 pub(crate) fn for_schema(units: &[Unit], schema: super::IfcSchema) -> Vec<Unit> {
     let fits = |c: &str| !matches!(super::schema_spec::attrs(c, schema.column()), Some(None));
-    units.iter().filter(|u| !u.entity || fits(&u.class)).cloned().collect()
+    // IFC2X3 has other attribute lists for loads and no load case
+    let loads = |c: &str| is_structural(c) && schema == super::IfcSchema::Ifc2x3;
+    units.iter().filter(|u| !u.entity || (fits(&u.class) && !loads(&u.class))).cloned().collect()
 }

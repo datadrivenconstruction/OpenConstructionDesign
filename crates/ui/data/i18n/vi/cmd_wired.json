@@ -216,9 +216,10 @@
  "whereis.view.filters": "Bộ lọc khung nhìn",
  "whereis.arch.solid_extrusion": "Khối đặc",
  "whereis.arch.skylight": "Cửa sổ mái",
- "whereis.arch.roof": "Mái dốc bốn phía, Mái đầu hồi, Mái một dốc",
+ "whereis.arch.roof": "Mái hông, Mái đầu hồi, Mái một dốc, Mái theo đường bao, Đường bao mái",
  "whereis.help.whats_new": "Ghi chú phát hành",
  "whereis.app.tips": "Gợi ý",
  "whereis.app.messages": "Thông báo, Nhật ký thông báo",
- "cmd.app.messages": "Thông báo"
+ "cmd.app.messages": "Thông báo",
+ "whereis.help.licenses": "Phiên bản, Giới thiệu, Bản dựng, Thông tin chương trình"
 }

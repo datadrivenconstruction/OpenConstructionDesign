@@ -120,6 +120,14 @@ fn result_spec(
     prepare(db, &spec, old.map(|o| &o.form))
 }
 
+/// The newest result linked booleans made from the part `id`; `id` itself when there is none.
+pub(crate) fn latest_result(db: &Connection, mut id: i64) -> Result<i64, Error> {
+    while let Some(l) = links(db, "a=?1", id)?.last() {
+        id = l.result;
+    }
+    Ok(id)
+}
+
 /// Before a direct edit of form `id`: a linked result is driven by its operands only.
 pub(crate) fn guard_edit(db: &Connection, id: i64) -> Result<(), Error> {
     if let Some(l) = links(db, "result=?1", id)?.first() {

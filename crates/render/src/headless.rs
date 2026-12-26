@@ -615,6 +615,14 @@ mod tests {
         fx: Option<crate::graphics::FrameFx>,
         /// Daylight of realistic frames, painted behind the model.
         sky: Option<crate::style::SkyPreset>,
+        /// Section box, its turn and the free plane of every view.
+        cut: (Option<Aabb>, f32, Option<crate::HalfSpace>),
+        /// Category coverage (`None`: all shown).
+        cats: Option<[f32; 16]>,
+        /// All views recorded into one submission, as the window does on a split's first frame.
+        together: bool,
+        /// Last change to each view's uniforms.
+        tweak: fn(FrameUniforms) -> FrameUniforms,
         /// What the models are drawn over.
         clear: wgpu::Color,
         _soft: Option<crate::soft_device::Hold>,
@@ -672,12 +680,13 @@ mod tests {
                     &adapter.get_info(),
                 );
                 r.chunks.build_all(&device);
-                Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, clear: wgpu::Color::BLACK, _soft: soft })
+                Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, clear: wgpu::Color::BLACK, cut: (None, 0.0, None), cats: None, together: false, tweak: |u| u, _soft: soft })
             })
         }
 
         /// One app frame: the image of every view, RGBA rows.
         fn frame(&mut self, cams: &[OrbitCamera]) -> Vec<Vec<u8>> {
+            let mut enc = self.device.create_command_encoder(&Default::default());
             for (i, cam) in cams.iter().enumerate() {
                 let (w, h) = self.sizes.get(i).copied().unwrap_or(self.size);
                 let aspect = w as f32 / h as f32;
@@ -687,10 +696,18 @@ mod tests {
                 if let Some(p) = self.sky {
                     u = u.with_sky_preset(p).with_painted_sky(true);
                 }
-                let mut enc = self.device.create_command_encoder(&Default::default());
+                u = u.with_clip(self.cut.0).with_cut(self.cut.1, self.cut.2);
+                if let Some(c) = &self.cats {
+                    u = u.with_categories(c);
+                }
+                u = (self.tweak)(u);
                 self.r.prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
-                self.queue.submit([enc.finish()]);
+                if !self.together {
+                    let done = std::mem::replace(&mut enc, self.device.create_command_encoder(&Default::default()));
+                    self.queue.submit([done.finish()]);
+                }
             }
+            self.queue.submit([enc.finish()]);
             let (w, h) = self.size;
             let row = padded_row(w, 4);
             let bufs: Vec<wgpu::Buffer> = (0..cams.len())
@@ -764,6 +781,289 @@ mod tests {
         let pic = unpadded(&buf, (96, 3), 4);
         assert_eq!(pic.len(), 96 * 3 * 4);
         assert!(pic.chunks(384).zip(1u8..).all(|(r, v)| r.iter().all(|&b| b == v)), "a row holds padding");
+    }
+
+    /// A wall, and 1000 placed boxes behind it with their upper rows showing over its top.
+    fn boxes_behind_a_wall() -> Scene {
+        boxes_behind(&[(-10., 10.)])
+    }
+
+    /// The boxes behind wall pieces standing at these spans of x.
+    fn boxes_behind(wall: &[(f32, f32)]) -> Scene {
+        let block = |element, tag, a: [f32; 3], b: [f32; 3]| SceneMesh {
+            element,
+            tag,
+            positions: (0..8usize).map(|k| [[a, b][k & 1][0], [a, b][k >> 1 & 1][1], [a, b][k >> 2 & 1][2]]).collect(),
+            triangles: vec![
+                [0, 2, 1], [1, 2, 3], [4, 5, 6], [5, 7, 6], [0, 1, 4], [1, 5, 4],
+                [2, 6, 3], [3, 6, 7], [0, 4, 2], [2, 4, 6], [1, 3, 5], [3, 7, 5],
+            ],
+        };
+        let inst: Vec<crate::chunks::Inst> = (0..1000u32)
+            .map(|i| crate::chunks::Inst {
+                m: glam::Mat4::from_translation(Vec3::new(
+                    -8.0 + (i % 10) as f32 * 1.6,
+                    2.0 + (i / 10 % 10) as f32 * 1.7,
+                    (i / 100) as f32 * 0.75,
+                )),
+                element: 100 + i,
+            })
+            .collect();
+        let boxes = crate::chunks::Instanced::new(1, std::sync::Arc::new(block(0, 0, [0.; 3], [0.8, 0.8, 0.5])), inst);
+        let wall = wall.iter().map(|&(a, b)| block(1, 0, [a, 0., 0.], [b, 0.3, 5.5])).collect();
+        Scene::new(wall).with_instanced(vec![boxes])
+    }
+
+    /// An RGB picture as PNG with stored blocks, written for a person to look at: only when the
+    /// check run collects reference files (`DDC_GOLDEN_UPDATE`), and compared with nothing.
+    fn review_png(name: &str, (w, h): (u32, u32), rgba: &[u8]) {
+        if std::env::var_os("DDC_GOLDEN_UPDATE").is_none() {
+            return;
+        }
+        let mut raw = vec![];
+        for row in rgba.chunks(w as usize * 4) {
+            raw.push(0u8);
+            row.chunks(4).for_each(|p| raw.extend_from_slice(&p[..3]));
+        }
+        let mut z = vec![0x78, 0x01];
+        let blocks = raw.chunks(0xffff).count();
+        for (i, b) in raw.chunks(0xffff).enumerate() {
+            z.push(u8::from(i + 1 == blocks));
+            z.extend_from_slice(&(b.len() as u16).to_le_bytes());
+            z.extend_from_slice(&(!(b.len() as u16)).to_le_bytes());
+            z.extend_from_slice(b);
+        }
+        let (a, b) = raw.iter().fold((1u32, 0u32), |(a, b), &v| {
+            let a = (a + u32::from(v)) % 65521;
+            (a, (b + a) % 65521)
+        });
+        z.extend_from_slice(&(b << 16 | a).to_be_bytes());
+        let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+        let head = [&w.to_be_bytes()[..], &h.to_be_bytes(), &[8, 2, 0, 0, 0]].concat();
+        for (kind, data) in [(b"IHDR", head), (b"IDAT", z), (b"IEND", vec![])] {
+            png.extend_from_slice(&(data.len() as u32).to_be_bytes());
+            let part = [&kind[..], &data].concat();
+            let crc = !part.iter().fold(!0u32, |c, &v| (0..8).fold(c ^ u32::from(v), |c, _| c >> 1 ^ 0xedb8_8320 & 0u32.wrapping_sub(c & 1)));
+            png.extend_from_slice(&part);
+            png.extend_from_slice(&crc.to_be_bytes());
+        }
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/review");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(format!("{name}.png")), png).unwrap();
+    }
+
+    /// A red layer 0.3 mm proud of a 60 m wall, seen close: the wall never breaks through it.
+    #[test]
+    fn a_thin_layer_on_a_long_wall_stays_in_front() {
+        let at = |x: f32, z: f32, proud: f32| [x, x * 0.0117 - proud, z];
+        let mut wall = SceneMesh { element: 1, tag: crate::scene::tag_rgb([150, 150, 150], false), ..Default::default() };
+        // vertices every 25 cm: rounding them to any coarser grid moves some past the layer
+        for k in 0..=240 {
+            let x = k as f32 * 0.25 - 30.0;
+            wall.positions.extend([at(x, 0.0, 0.0), at(x, 3.0, 0.0)]);
+        }
+        for k in 0..240u32 {
+            let a = k * 2;
+            wall.triangles.extend([[a, a + 2, a + 3], [a, a + 3, a + 1]]);
+        }
+        let layer = quad_mesh(2, crate::scene::tag_rgb([200, 20, 20], false), [at(-5.0, 0.0, 0.0003), at(5.0, 0.0, 0.0003), at(5.0, 3.0, 0.0003), at(-5.0, 3.0, 0.0003)]);
+        let s = Scene::new(vec![wall, layer]);
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 1.5), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 4.0, scene_radius: 31.0, ..Default::default() };
+        let size = (640, 480);
+        let mut v = match Views::new(&s, 1, size) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        let px = v.frame(std::slice::from_ref(&cam)).remove(0);
+        review_png("thin_layer_60m", size, &px);
+        let grey = (160..320)
+            .flat_map(|y| (40..600).map(move |x| (y * 640 + x) * 4))
+            .filter(|&i| i32::from(px[i]) < i32::from(px[i + 1]) + 40)
+            .count();
+        assert_eq!(grey, 0, "pixels of the wall show through the layer");
+    }
+
+    /// Many boxes seen through narrow gaps, 1x and 4x: culled and unculled agree at rest and in the
+    /// first frame after the camera jumps.
+    #[test]
+    fn placement_culling_keeps_what_shows_through_gaps() {
+        let spans: Vec<(f32, f32)> = (0..10).map(|k| (-10. + 2.0 * k as f32, -8.3 + 2.0 * k as f32)).collect();
+        let s = boxes_behind(&spans);
+        let cam = |yaw: f32| OrbitCamera {
+            target: Vec3::new(0., 4., 2.5),
+            yaw,
+            pitch: 0.1,
+            distance: 24.0,
+            scene_radius: 20.0,
+            ..Default::default()
+        };
+        let size = (200, 120);
+        let make = |culled: bool, samples: u32| {
+            let mut v = Views::new(&s, 1, size).ok()?;
+            v.fx = Some(crate::graphics::FrameFx { samples, ..crate::graphics::FrameFx::from_quality(Quality::High) });
+            (v.r.chunks.cfg.occlusion, v.r.chunks.cfg.occlusion_min_tris) = (true, 0);
+            if culled {
+                v.r.set_placement_cull(&v.device, Some(wgpu::DownlevelFlags::all()));
+            }
+            Some(v)
+        };
+        for samples in [1u32, 4] {
+            let (Some(mut plain), Some(mut culled)) = (make(false, samples), make(true, samples)) else {
+                return gpu_skipped(NO_PICTURE);
+            };
+            let mut shot = |yaw: f32, frames: u32, name: &str| {
+                let at = [cam(yaw)];
+                for _ in 1..frames {
+                    plain.frame(&at);
+                    culled.frame(&at);
+                }
+                let (a, b) = (plain.frame(&at).remove(0), culled.frame(&at).remove(0));
+                let marked: Vec<u8> = a.chunks(4).zip(b.chunks(4)).flat_map(|(x, y)| if x == y { [x[0] / 4, x[1] / 4, x[2] / 4, 255] } else { [255, 0, 255, 255] }).collect();
+                review_png(&format!("cull_{samples}x_{name}_off"), size, &a);
+                review_png(&format!("cull_{samples}x_{name}_on"), size, &b);
+                review_png(&format!("cull_{samples}x_{name}_diff"), size, &marked);
+                assert_eq!(diff(&a, &b), 0, "{samples}x {name}");
+            };
+            let rest = crate::perf::LADDER + 3;
+            shot(-std::f32::consts::FRAC_PI_2, rest, "rest");
+            shot(-0.9, 1, "jump");
+        }
+    }
+
+    /// The renderer with placement culling draws the pictures it draws without, in one view and in
+    /// two of different size, also in the very frame a camera steps aside; the views keep their
+    /// own depth pyramids, and frames that do not test against depth make none.
+    #[test]
+    fn placement_culling_leaves_the_pictures_as_they_are() {
+        let s = boxes_behind_a_wall();
+        let cam = |yaw: f32| OrbitCamera {
+            target: Vec3::new(0., 4., 2.5),
+            yaw,
+            pitch: 0.1,
+            distance: 24.0,
+            scene_radius: 20.0,
+            ..Default::default()
+        };
+        // in front of the wall, and past its end
+        let (front, side) = (cam(-std::f32::consts::FRAC_PI_2), cam(-0.5));
+        // one sample a pixel tests against depth; four cull by the frustum alone
+        for (n, samples) in [(1usize, 1u32), (2, 1), (1, 4), (2, 4)] {
+            let make = |culled: bool, occlusion: bool| {
+                let mut v = Views::new(&s, n, (128, 96)).ok()?;
+                v.sizes = vec![(128, 96), (80, 112)];
+                v.fx = Some(crate::graphics::FrameFx { samples, ..crate::graphics::FrameFx::from_quality(Quality::High) });
+                // without the snapshot of earlier frames: only the placement culling tests against depth
+                (v.r.chunks.cfg.occlusion, v.r.chunks.cfg.occlusion_min_tris) = (occlusion, 0);
+                if culled {
+                    v.r.set_placement_cull(&v.device, Some(wgpu::DownlevelFlags::all()));
+                }
+                Some(v)
+            };
+            let (Some(mut plain), Some(mut culled)) = (make(false, true), make(true, true)) else {
+                return gpu_skipped(NO_PICTURE);
+            };
+            if culled.r.chunks.cull_engine().is_none() {
+                return gpu_skipped("no placement culling on this device");
+            }
+            let same = |plain: &mut Views, culled: &mut Views, cams: &[OrbitCamera], what: &str| {
+                let (a, b) = (plain.frame(cams), culled.frame(cams));
+                for (i, (a, b)) in a.iter().zip(&b).enumerate() {
+                    assert_eq!(diff(a, b), 0, "{n} views at {samples}x, view {i}, {what}");
+                }
+            };
+            let start = [front.clone(), side.clone()];
+            for k in 0..crate::perf::LADDER + 3 {
+                same(&mut plain, &mut culled, &start[..n], &format!("frame {k}"));
+            }
+            // turned a little: drawn again, with what the last frame saw as the early list
+            let mut turned = start.clone();
+            turned.iter_mut().for_each(|c| c.orbit(1.0, 0.0));
+            same(&mut plain, &mut culled, &turned[..n], "turned");
+            turned.iter_mut().for_each(|c| c.orbit(1.0, 0.0));
+            same(&mut plain, &mut culled, &turned[..n], "turned on");
+            let made = culled.r.chunks.cull_engine().map(|g| g.pyramids_made());
+            assert_eq!(made, Some(if samples == 1 { n as u64 } else { 0 }), "a pyramid per view, made once");
+            if n == 1 && samples == 1 {
+                let count = |v: &Views| -> u32 {
+                    let of = |i| v.r.chunks.placement_counts(&v.device, &v.queue, i);
+                    (0..1100).filter_map(of).map(|(early, late)| early + late).sum()
+                };
+                let drawn = count(&culled);
+                assert!(drawn > 0 && drawn < 700, "{drawn} of 1000 placements drawn, most stand behind the wall");
+            }
+            let swapped = [side.clone(), front.clone()];
+            same(&mut plain, &mut culled, &swapped[..n], "stepped aside");
+            same(&mut plain, &mut culled, &swapped[..n], "the frame after");
+
+            // fresh renderers: both start from rest
+            let (Some(mut plain), Some(mut flat)) = (make(false, false), make(true, false)) else {
+                return gpu_skipped(NO_PICTURE);
+            };
+            for k in 0..3 {
+                same(&mut plain, &mut flat, &start[..n], &format!("without depth test, frame {k}"));
+            }
+            let bytes = flat.r.chunks.cull_engine().map(|g| (g.pyramids_made(), g.pyramid_bytes()));
+            assert_eq!(bytes, Some((0, 0)), "no pyramid without the depth test");
+        }
+    }
+
+    /// Culled and unculled pictures agree over many cameras (perspective, orthographic, from
+    /// inside the boxes), section boxes and planes, a selection and a hidden category, on the GPU
+    /// and on the CPU path, also with both views recorded into one submission.
+    #[test]
+    fn placement_culling_hides_nothing_over_cameras_cuts_and_views() {
+        let s = boxes_behind_a_wall();
+        let cam = |k: u32| OrbitCamera {
+            target: Vec3::new(0., [4.0, 10.0, 0.5][k as usize % 3], 2.5),
+            yaw: k as f32 * 0.53,
+            pitch: [0.05, 0.5, 1.35, -0.2][k as usize % 4],
+            distance: [3.0, 14.0, 26.0, 60.0, 9.0][k as usize % 5],
+            scene_radius: 20.0,
+            ortho: k % 7 >= 4,
+            ..Default::default()
+        };
+        let part = Aabb { min: Vec3::new(-5.0, -1.0, -1.0), max: Vec3::new(5.0, 9.0, 3.0) };
+        let plane = crate::HalfSpace { n: Vec3::new(0.6, -0.8, 0.0), d: -2.0 };
+        let cuts = [(None, 0.0, None), (Some(part), 0.0, None), (Some(part), 0.7, None), (None, 0.0, Some(plane))];
+        for down in [wgpu::DownlevelFlags::all(), wgpu::DownlevelFlags::empty()] {
+            for (together, samples) in [(false, 1u32), (true, 1), (false, 4), (true, 4)] {
+                let make = |culled: bool| {
+                    let mut v = Views::new(&s, 2, (128, 96)).ok()?;
+                    (v.r.chunks.cfg.occlusion, v.r.chunks.cfg.occlusion_min_tris) = (true, 0);
+                    v.together = together;
+                    v.fx = Some(crate::graphics::FrameFx { samples, ..crate::graphics::FrameFx::from_quality(Quality::High) });
+                    if culled {
+                        v.r.set_placement_cull(&v.device, Some(down));
+                    }
+                    Some(v)
+                };
+                let (Some(mut plain), Some(mut culled)) = (make(false), make(true)) else {
+                    return gpu_skipped(NO_PICTURE);
+                };
+                for k in 0..24u32 {
+                    let cut = cuts[(k / 3) as usize % cuts.len()];
+                    let selected: std::sync::Arc<[(u32, u32)]> =
+                        if k % 5 == 3 { std::sync::Arc::from([(100, 140), (700, 720)]) } else { std::sync::Arc::from([]) };
+                    let mut cats = [1.0f32; 16];
+                    cats[0] = f32::from(u8::from(k % 11 != 7));
+                    for v in [&mut plain, &mut culled] {
+                        v.cut = cut;
+                        v.cats = Some(cats);
+                        v.r.set_selection(selected.clone());
+                    }
+                    // two cameras near each other, then one far away: lists carried over and replaced
+                    let cams = [cam(k), cam(k + 17)];
+                    for pass in 0..2 {
+                        let mut at = cams.clone();
+                        at.iter_mut().for_each(|c| c.orbit(3.0 * pass as f32, 0.0));
+                        let (a, b) = (plain.frame(&at), culled.frame(&at));
+                        for (i, (a, b)) in a.iter().zip(&b).enumerate() {
+                            assert_eq!(diff(a, b), 0, "{down:?} together {together} {samples}x, camera {k}.{pass}, view {i}");
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// Three quads, elements 1, 3, 5, along x.
@@ -1179,6 +1479,24 @@ mod tests {
         assert!(worst <= 2, "pictures differ by {worst} levels between the two draw orders");
     }
 
+    /// Raising and lowering the samples with glass in view keeps the device: on DX12 the glass
+    /// passes read the multisampled depth, which it must allow (red there as a lost device).
+    #[test]
+    fn glass_in_view_survives_a_change_of_quality() {
+        let (s, cam) = stacked_panes([220, 40, 40], [40, 60, 220]);
+        let Ok(mut v) = Views::new(&s, 1, (96, 96)) else {
+            return gpu_skipped("no adapter");
+        };
+        for samples in [1, 4, 1, 4] {
+            v.fx = Some(crate::graphics::FrameFx { samples, ..crate::graphics::FrameFx::from_quality(Quality::High) });
+            let before = v.r.oit_frames;
+            for _ in 0..crate::perf::LADDER as usize + 3 {
+                v.frame(std::slice::from_ref(&cam));
+            }
+            assert!(v.r.oit_frames > before, "{samples} samples: the glass pass was drawn");
+        }
+    }
+
     /// Two panes across the view, `near` 3 m and `far` 8 m from the eye, seen from above.
     fn stacked_panes(near: [u8; 3], far: [u8; 3]) -> (Scene, OrbitCamera) {
         let pane = |element, rgb, z: f32| SceneMesh {
@@ -1378,7 +1696,7 @@ mod tests {
         let (s, cam) = facing_quad();
         let plain = match render_rgba(&s, &cam, (96, 64), &Look::default()) {
             Ok(i) => i,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         let out = Vec3::new(30f32.to_radians().cos(), 30f32.to_radians().sin(), 0.0);
         let look = Look {
@@ -1438,6 +1756,38 @@ mod tests {
         [i.rgba[k], i.rgba[k + 1], i.rgba[k + 2]]
     }
 
+    /// The flat styles draw a face of a painted layer in its colour, not the class colour.
+    #[test]
+    fn a_painted_layer_shows_in_every_flat_style() {
+        use crate::style::VisualStyle;
+        use crate::texture::{publish, with_layer, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let (mut s, cam) = facing_quad();
+        let mut face = (*s.meshes[0]).clone();
+        face.tag = with_layer(0, 0);
+        s = Scene::new(vec![face]);
+        for style in [VisualStyle::Shaded, VisualStyle::ShadedEdges, VisualStyle::Consistent, VisualStyle::XRay] {
+            let mut seen = vec![];
+            for paint in [None, Some([200, 20, 20])] {
+                let layer = TexLayer::look("concrete", [128, 128, 128], 1.0, 0.8, 0.0).unwrap();
+                publish(TextureSet { layers: vec![layer], faces: vec![None], paint: vec![paint] });
+                let look = Look { style, quality: Quality::Off, ..Look::default() };
+                let img = render_rgba(&s, &cam, (96, 64), &look);
+                publish(TextureSet::default());
+                let img = match img {
+                    Ok(i) => i,
+                    Err(e) => return gpu_skipped(&e),
+                };
+                // off the grid lines through the middle
+                let [r, g, b] = px(&img, 55, 24);
+                seen.push(i32::from(r) - i32::from(g.max(b)));
+            }
+            // x-ray is see-through: the background dilutes the paint
+            let least = if matches!(style, VisualStyle::XRay) { 20 } else { 60 };
+            assert!(seen[0] < 30 && seen[1] > least, "{style:?}: redness without and with paint {seen:?}");
+        }
+    }
+
     #[test]
     fn xray_face_is_even_not_dithered() {
         let (s, cam) = facing_quad();
@@ -1490,7 +1840,7 @@ mod tests {
             shot(vec![wall()], vec![1]),
         ) {
             (Ok(a), Ok(b), Ok(c)) => (a, b, c),
-            _ => return eprintln!("offscreen skipped: no adapter"),
+            _ => return gpu_skipped(NO_PICTURE),
         };
         let at = |i: &Image, p: Vec3| {
             let c = cam.view_proj(1.5) * p.extend(1.0);
@@ -1537,7 +1887,7 @@ mod tests {
             shot(TAG_GLASS, 4, &[(1, 2)]),
         ) {
             (Ok(a), Ok(b), Ok(c), Ok(d)) => (a, b, c, d),
-            _ => return eprintln!("offscreen skipped: no adapter"),
+            _ => return gpu_skipped(NO_PICTURE),
         };
         let c = cam.view_proj(1.5) * Vec3::new(-1.0, 0.0, 0.6).extend(1.0);
         let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 192.0) as usize, ((0.5 - c.y / c.w * 0.5) * 128.0) as usize);
@@ -1911,6 +2261,31 @@ mod tests {
         assert!(diff(&moved, &first) <= 2, "while moving the frame is the plain one");
     }
 
+    /// The crowns' sway must not restart a still frame at every new one.
+    #[test]
+    fn swaying_crowns_do_not_keep_a_still_frame_at_one_sample() {
+        let (s, cam) = box_on_plate();
+        let mut v = match Views::new(&s, 1, (128, 64)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        if !v.r.hdr_available() {
+            return gpu_skipped("the adapter refuses HDR targets");
+        }
+        v.fx = Some(crate::graphics::FrameFx { wind: crate::graphics::WIND_SWAY, ..realistic_fx(8, false) });
+        v.r.accum_cap = None;
+        v.frame(std::slice::from_ref(&cam));
+        let first = v.r.drawn_wind;
+        for _ in 0..crate::perf::LADDER + 8 {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+            v.frame(std::slice::from_ref(&cam));
+            if v.r.accumulated() > 1 {
+                assert_eq!(v.r.drawn_wind, first, "every sample shows the crowns where the first had them");
+            }
+        }
+        assert_eq!(v.r.accumulated(), 8);
+    }
+
     /// The sun's map is drawn once per still frame: the samples move the sun within its disc
     /// for the shading only, so 8 samples cost one shadow pass, not eight.
     #[test]
@@ -2237,7 +2612,7 @@ mod tests {
         let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
         for rgb in [[0xB2, 0x7B, 0x45], [0xB2, 0x7B, 0x40]] {
             crate::grain::mark(rgb);
-            publish(TextureSet { layers: vec![TexLayer::look("wood", rgb, 0.8, 0.6, 0.0).unwrap()], faces: vec![Some(rgb)] });
+            publish(TextureSet { layers: vec![TexLayer::look("wood", rgb, 0.8, 0.6, 0.0).unwrap()], faces: vec![Some(rgb)], paint: vec![] });
             let m = SceneMesh {
                 element: 5,
                 tag: crate::scene::tag_rgb(rgb, false),
@@ -2266,6 +2641,432 @@ mod tests {
         publish(TextureSet::default());
     }
 
+    /// A picture goes round a column by arc and height: its stripes keep one width all round, where
+    /// a projection from the sides would stretch them towards the diagonals and break them there.
+    #[test]
+    fn a_picture_wraps_round_a_column_without_stretching() {
+        use crate::texture::{publish, with_layer, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let (radius, tile) = (1.5_f32, 0.8_f32);
+        // one white and one black half per tile
+        let pic = TexLayer::from_image(2, 1, &[255, 255, 255, 255, 0, 0, 0, 255], tile, 0.0, 0.9).unwrap();
+        publish(TextureSet { layers: vec![pic], faces: vec![None], paint: vec![] });
+        let n = 64u32;
+        let mut m = SceneMesh { element: 5, tag: with_layer(crate::scene::TAG_PANEL, 0), ..Default::default() };
+        for k in 0..n {
+            let a = std::f32::consts::TAU * k as f32 / n as f32;
+            m.positions.extend([[radius * a.cos(), radius * a.sin(), 0.0], [radius * a.cos(), radius * a.sin(), 3.0]]);
+            let (p, q) = (2 * k, 2 * ((k + 1) % n));
+            m.triangles.extend([[p, q, q + 1], [p, q + 1, p + 1]]);
+        }
+        let s = Scene::new(vec![m]);
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 1.5), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 6.0, scene_radius: 3.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (512, 512)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, textures: true, looks: true, ..realistic_fx(1, false) });
+        let px = v.frame(std::slice::from_ref(&cam)).remove(0);
+        publish(TextureSet::default());
+        let vp = cam.view_proj(1.0);
+        // brightness at angle `a` of the side that faces the eye
+        let at = |a: f32| {
+            let c = vp * Vec3::new(radius * a.cos(), radius * a.sin(), 1.5).extend(1.0);
+            let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 512.0) as usize, ((0.5 - c.y / c.w * 0.5) * 512.0) as usize);
+            (0..3).map(|k| i32::from(px[(y * 512 + x) * 4 + k])).sum::<i32>()
+        };
+        // a whole number of tiles goes round
+        let tiles = (std::f32::consts::TAU * radius / tile).round();
+        let angle = |u: f32| std::f32::consts::TAU * u / tiles;
+        let front = -std::f32::consts::FRAC_PI_2;
+        let (mut wrong, mut seen) = (vec![], 0);
+        for k in -(tiles as i32)..tiles as i32 {
+            let (white, black) = (angle(k as f32 + 0.25), angle(k as f32 + 0.75));
+            if (white - front).abs() > 1.1 || (black - front).abs() > 1.1 {
+                continue;
+            }
+            seen += 1;
+            let (w, b) = (at(white), at(black));
+            if w < b + 90 {
+                wrong.push((white, w, b));
+            }
+        }
+        assert!(seen >= 3, "stripes on the side in view: {seen}");
+        assert!(wrong.is_empty(), "white and black where the arc puts them: {wrong:?}");
+    }
+
+    /// Rows of a picture that is not turned lie level round a column: at one height every angle
+    /// shows the same stripe, and the stripes change with the height.
+    #[test]
+    fn rows_lie_level_round_a_column() {
+        use crate::texture::{publish, with_layer, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let (radius, tile) = (1.5_f32, 0.8_f32);
+        // the upper half of the tile white, the lower black
+        let pic = TexLayer::from_image(1, 2, &[255, 255, 255, 255, 0, 0, 0, 255], tile, 0.0, 0.9).unwrap();
+        publish(TextureSet { layers: vec![pic], faces: vec![None], paint: vec![] });
+        let n = 64u32;
+        let mut m = SceneMesh { element: 5, tag: with_layer(crate::scene::TAG_PANEL, 0), ..Default::default() };
+        for k in 0..n {
+            let a = std::f32::consts::TAU * k as f32 / n as f32;
+            m.positions.extend([[radius * a.cos(), radius * a.sin(), 0.0], [radius * a.cos(), radius * a.sin(), 3.0]]);
+            let (p, q) = (2 * k, 2 * ((k + 1) % n));
+            m.triangles.extend([[p, q, q + 1], [p, q + 1, p + 1]]);
+        }
+        let s = Scene::new(vec![m]);
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 1.5), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 6.0, scene_radius: 3.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (512, 512)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, textures: true, looks: true, ..realistic_fx(1, false) });
+        let px = v.frame(std::slice::from_ref(&cam)).remove(0);
+        publish(TextureSet::default());
+        let vp = cam.view_proj(1.0);
+        let lum = |off: f32, z: f32| {
+            let a = -std::f32::consts::FRAC_PI_2 + off;
+            let c = vp * Vec3::new(radius * a.cos(), radius * a.sin(), z).extend(1.0);
+            let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 512.0) as usize, ((0.5 - c.y / c.w * 0.5) * 512.0) as usize);
+            (0..3).map(|k| i32::from(px[(y * 512 + x) * 4 + k])).sum::<i32>()
+        };
+        // middles of the stripes: tile rows 1 and 2, both halves
+        let heights = [1.0, 1.4, 1.8, 2.2].map(|z: f32| (z / tile).floor() * tile);
+        let mut middle = vec![];
+        for z in heights.into_iter().flat_map(|z| [z + 0.25 * tile, z + 0.75 * tile]) {
+            let row: Vec<i32> = (-10..=10).map(|k| lum(k as f32 * 0.08, z)).collect();
+            let white = row.iter().filter(|&&l| l > 200).count();
+            assert!(white == 0 || white == row.len(), "a row at {z} is not level: {row:?}");
+            middle.push(white > 0);
+        }
+        assert!(middle.contains(&true) && middle.contains(&false), "rows change with height: {middle:?}");
+    }
+
+    /// A turned picture still closes round a column: at the back of the atan seam and beside it
+    /// every point shows what the whole number of repeats says.
+    #[test]
+    fn a_turned_picture_closes_round_a_column() {
+        use crate::texture::{publish, with_layer, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let (radius, tile, turn) = (1.5_f32, 0.8_f32, 30.0_f32.to_radians());
+        let pic = TexLayer::from_image(2, 1, &[255, 255, 255, 255, 0, 0, 0, 255], tile, 30.0, 0.9).unwrap();
+        publish(TextureSet { layers: vec![pic], faces: vec![None], paint: vec![] });
+        let n = 64u32;
+        let mut m = SceneMesh { element: 5, tag: with_layer(crate::scene::TAG_PANEL, 0), ..Default::default() };
+        for k in 0..n {
+            let a = std::f32::consts::TAU * k as f32 / n as f32;
+            m.positions.extend([[radius * a.cos(), radius * a.sin(), 0.0], [radius * a.cos(), radius * a.sin(), 3.0]]);
+            let (p, q) = (2 * k, 2 * ((k + 1) % n));
+            m.triangles.extend([[p, q, q + 1], [p, q + 1, p + 1]]);
+        }
+        let s = Scene::new(vec![m]);
+        // the eye looks at the angle where atan2 jumps
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 1.5), yaw: std::f32::consts::PI, pitch: 0.0, distance: 6.0, scene_radius: 3.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (512, 512)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, textures: true, looks: true, ..realistic_fx(1, false) });
+        let px = v.frame(std::slice::from_ref(&cam)).remove(0);
+        publish(TextureSet::default());
+        let vp = cam.view_proj(1.0);
+        let round = std::f32::consts::TAU * radius / tile;
+        let (mx, _) = ((round * turn.cos()).round(), (round * turn.sin()).round());
+        let (mut wrong, mut seen) = (vec![], [0, 0]);
+        for zi in 0..5 {
+            let z = 0.9 + 0.3 * zi as f32;
+            for step in -100..=100 {
+                let off = step as f32 * 0.01;
+                let a = std::f32::consts::PI + off;
+                let theta = if off > 0.0 { a - std::f32::consts::TAU } else { a };
+                let u = (theta / std::f32::consts::TAU * mx - turn.sin() * z / tile).rem_euclid(1.0);
+                // only well inside a stripe
+                if (u - 0.25).abs() > 0.1 && (u - 0.75).abs() > 0.1 {
+                    continue;
+                }
+                let c = vp * Vec3::new(radius * a.cos(), radius * a.sin(), z).extend(1.0);
+                let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 512.0) as usize, ((0.5 - c.y / c.w * 0.5) * 512.0) as usize);
+                let lum: i32 = (0..3).map(|k| i32::from(px[(y * 512 + x) * 4 + k])).sum();
+                seen[usize::from(off > 0.0)] += 1;
+                if (u < 0.5) != (lum > 200) {
+                    wrong.push((off, z, u, lum));
+                }
+            }
+        }
+        assert!(seen[0] > 40 && seen[1] > 40, "both sides of the seam: {seen:?}");
+        assert!(wrong.len() * 50 < seen[0] + seen[1], "{} of {:?} off: {:?}", wrong.len(), seen, &wrong[..wrong.len().min(8)]);
+    }
+
+    /// A flat face of a mesh that also has a rounded part is drawn exactly as on its own.
+    #[test]
+    fn a_partly_rounded_mesh_draws_its_flat_faces_as_before() {
+        use crate::texture::{publish, with_layer, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        publish(TextureSet { layers: vec![TexLayer::builtin("brick", None, 0.0).unwrap()], faces: vec![None], paint: vec![] });
+        let tag = with_layer(crate::scene::TAG_PANEL, 0);
+        // a slope of 45 degrees, where blending by normal and projecting along the fall differ
+        let slope = SceneMesh {
+            element: 1,
+            tag,
+            positions: vec![[0.0, 0.0, 0.0], [4.0, 0.0, 0.0], [4.0, 3.0, 3.0], [0.0, 3.0, 3.0]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let mut tube = SceneMesh { element: 1, tag, ..Default::default() };
+        let n = 24u32;
+        for k in 0..n {
+            let a = std::f32::consts::TAU * k as f32 / n as f32;
+            tube.positions.extend([[6.0 + a.cos(), a.sin(), 0.0], [6.0 + a.cos(), a.sin(), 2.0]]);
+            let (p, q) = (2 * k, 2 * ((k + 1) % n));
+            tube.triangles.extend([[p, q, q + 1], [p, q + 1, p + 1]]);
+        }
+        let mut both = slope.clone();
+        let base = both.positions.len() as u32;
+        both.positions.extend(&tube.positions);
+        both.triangles.extend(tube.triangles.iter().map(|t| t.map(|i| i + base)));
+        let cam = OrbitCamera { target: Vec3::new(3.5, 1.5, 1.2), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.6, distance: 9.0, scene_radius: 6.0, ..Default::default() };
+        let mut shots = vec![];
+        for meshes in [vec![both], vec![slope, tube]] {
+            let mut v = match Views::new(&Scene::new(meshes), 1, (256, 256)) {
+                Ok(v) => v,
+                Err(e) => return gpu_skipped(&e),
+            };
+            v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, textures: true, looks: true, ..realistic_fx(1, false) });
+            shots.push(v.frame(std::slice::from_ref(&cam)).remove(0));
+        }
+        publish(TextureSet::default());
+        let off = shots[0].chunks(4).zip(shots[1].chunks(4)).filter(|(a, b)| a != b).count();
+        assert_eq!(off, 0, "pixels differ from the same faces held apart");
+    }
+
+    fn quad_mesh(element: u32, tag: u32, p: [[f32; 3]; 4]) -> SceneMesh {
+        SceneMesh { element, tag, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]], ..Default::default() }
+    }
+
+    /// Water lies flat as before until the view asks for ripples; with them the same still frame
+    /// breaks into light and dark, and twice the same.
+    #[test]
+    fn water_ripples_are_still_and_only_on_request() {
+        let s = Scene::new(vec![quad_mesh(5, 25, [[-40.0, -40.0, 0.0], [40.0, -40.0, 0.0], [40.0, 40.0, 0.0], [-40.0, 40.0, 0.0]])]);
+        let cam = OrbitCamera { target: Vec3::ZERO, yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.2, distance: 14.0, scene_radius: 57.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (256, 256)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, ..realistic_fx(1, false) });
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        let rough = |px: &[u8]| -> i64 {
+            (100..200).flat_map(|y| (60..190).map(move |x| (y * 256 + x) * 4)).map(|i| i64::from((i32::from(px[i + 1]) - i32::from(px[i + 13])).abs())).sum()
+        };
+        let flat = v.frame(std::slice::from_ref(&cam)).remove(0);
+        v.tweak = |u| u.with_water(1.0);
+        let waves = v.frame(std::slice::from_ref(&cam)).remove(0);
+        let again = v.frame(std::slice::from_ref(&cam)).remove(0);
+        assert_eq!(waves, again, "a still picture repeats");
+        assert!(rough(&waves) > 2 * rough(&flat) + 6_000, "ripples show: {} against {}", rough(&waves), rough(&flat));
+    }
+
+    /// Waves seen nearly flat send some rays down: they must come back up to the sky, not show
+    /// the meadow as green blots in the water. And the waves near the eye stay small.
+    #[test]
+    fn rippled_water_shows_sky_in_small_waves() {
+        let s = Scene::new(vec![quad_mesh(5, 25, [[-60.0, -60.0, 0.0], [60.0, -60.0, 0.0], [60.0, 60.0, 0.0], [-60.0, 60.0, 0.0]])]);
+        let mut v = match Views::new(&s, 1, (256, 256)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, ..realistic_fx(1, false) });
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        v.tweak = |u| u.with_water(1.0);
+        let cam = |pitch: f32| OrbitCamera { target: Vec3::ZERO, yaw: -std::f32::consts::FRAC_PI_2, pitch, distance: 14.0, scene_radius: 85.0, ..Default::default() };
+        let low = v.frame(std::slice::from_ref(&cam(0.09))).remove(0);
+        let green = (150..256usize)
+            .flat_map(|y| (0..256usize).map(move |x| (y * 256 + x) * 4))
+            .filter(|&i| i32::from(low[i + 1]) > i32::from(low[i + 2]) + 6)
+            .count();
+        assert!(green < 40, "{green} pixels of water show the ground");
+
+        let near = v.frame(std::slice::from_ref(&cam(0.2))).remove(0);
+        // how alike two pixels 8 apart along a row are: high for broad blots, near none for ripples
+        let (mut same, mut all) = (0.0_f64, 0.0_f64);
+        for y in 140..190usize {
+            let row: Vec<f64> = (40..216).map(|x| f64::from(near[(y * 256 + x) * 4 + 1])).collect();
+            let mean = row.iter().sum::<f64>() / row.len() as f64;
+            same += row.windows(9).map(|w| (w[0] - mean) * (w[8] - mean)).sum::<f64>() / (row.len() - 8) as f64;
+            all += row.iter().map(|l| (l - mean) * (l - mean)).sum::<f64>() / row.len() as f64;
+        }
+        assert!(all > 0.0 && same / all < 0.3, "broad soft blots: {}", same / all);
+    }
+
+    /// Looking towards a low sun, rippled water carries its glint.
+    #[test]
+    fn rippled_water_glints_towards_the_sun() {
+        let s = Scene::new(vec![quad_mesh(5, 25, [[-60.0, -60.0, 0.0], [60.0, -60.0, 0.0], [60.0, 60.0, 0.0], [-60.0, 60.0, 0.0]])]);
+        let mut v = match Views::new(&s, 1, (256, 256)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, ..realistic_fx(1, false) });
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        // the eye looks along +y, pitched down 0.3; the sun stands ahead at the same height
+        v.tweak = |u| u.with_water(1.0).with_sun_dir(Vec3::new(0.0, 0.3_f32.cos(), 0.3_f32.sin()));
+        let cam = OrbitCamera { target: Vec3::ZERO, yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.3, distance: 14.0, scene_radius: 85.0, ..Default::default() };
+        let px = v.frame(std::slice::from_ref(&cam)).remove(0);
+        let mean = |x0: usize| {
+            let sum: i64 = (108..148usize).flat_map(|y| (x0..x0 + 40).map(move |x| (y * 256 + x) * 4)).map(|i| i64::from(px[i])).sum();
+            sum / 1600
+        };
+        assert!(mean(108) > mean(8) + 20, "glint ahead: {} against {} aside", mean(108), mean(8));
+    }
+
+    /// The mist lies on the ground and on the horizon behind the model, not only on the model.
+    #[test]
+    fn mist_reaches_the_ground_behind_the_model_and_lies_low() {
+        let s = Scene::new(vec![quad_mesh(5, 0, [[-3.0, 0.0, 0.0], [3.0, 0.0, 0.0], [3.0, 0.0, 6.0], [-3.0, 0.0, 6.0]])]);
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 3.0), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.05, distance: 24.0, scene_radius: 8.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (256, 256)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        // two samples: only the HDR path paints the sky and the meadow behind the model
+        v.fx = Some(crate::graphics::FrameFx { edges: false, ..realistic_fx(2, false) });
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        let clear = v.frame(std::slice::from_ref(&cam)).remove(0);
+        v.tweak = |u| u.with_air(1.0, 0.5, 1.5);
+        let mist = v.frame(std::slice::from_ref(&cam)).remove(0);
+        let change = |x: usize, y: usize| (0..3).map(|k| (i32::from(mist[(y * 256 + x) * 4 + k]) - i32::from(clear[(y * 256 + x) * 4 + k])).abs()).sum::<i32>();
+        let vp = cam.view_proj(1.0);
+        let wall = |z: f32| {
+            let c = vp * Vec3::new(0.0, 0.0, z).extend(1.0);
+            change(((c.x / c.w * 0.5 + 0.5) * 256.0) as usize, ((0.5 - c.y / c.w * 0.5) * 256.0) as usize)
+        };
+        // the open ground beside the wall, below the horizon
+        assert!(change(12, 170) > 12, "ground behind the model: {}", change(12, 170));
+        assert!(wall(0.3) > 2 * wall(5.5) && wall(0.3) > 18, "foot {} top {}", wall(0.3), wall(5.5));
+    }
+
+    /// Ground mist greys the foot of a tall wall and leaves its top nearly alone.
+    #[test]
+    fn mist_is_thick_at_the_ground_and_thins_with_height() {
+        let s = Scene::new(vec![quad_mesh(5, 0, [[-10.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 0.0, 30.0], [-10.0, 0.0, 30.0]])]);
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 15.0), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 60.0, scene_radius: 20.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (256, 256)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.fx = Some(crate::graphics::FrameFx { edges: false, ..realistic_fx(1, false) });
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        let clear = v.frame(std::slice::from_ref(&cam)).remove(0);
+        v.tweak = |u| u.with_air(1.0, 1.0, 4.0);
+        let mist = v.frame(std::slice::from_ref(&cam)).remove(0);
+        let vp = cam.view_proj(1.0);
+        let change = |z: f32| {
+            let c = vp * Vec3::new(0.0, 0.0, z).extend(1.0);
+            let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 256.0) as usize, ((0.5 - c.y / c.w * 0.5) * 256.0) as usize);
+            (0..3).map(|k| (i32::from(mist[(y * 256 + x) * 4 + k]) - i32::from(clear[(y * 256 + x) * 4 + k])).abs()).sum::<i32>()
+        };
+        assert!(change(2.0) > change(26.0) + 15, "foot {} top {}", change(2.0), change(26.0));
+    }
+
+    /// A relief map leans the light on a flat white wall one way and then the other; without the
+    /// map the two places look alike.
+    #[test]
+    fn a_relief_map_leans_the_light() {
+        use crate::texture::{publish, surface_maps, with_layer, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let white = [255u8; 8];
+        let mut pic = TexLayer::from_image(2, 1, &white, 4.0, 0.0, 0.9).unwrap();
+        let s = Scene::new(vec![quad_mesh(5, with_layer(crate::scene::TAG_PANEL, 0), [[-4.0, 0.0, 0.0], [4.0, 0.0, 0.0], [4.0, 0.0, 4.0], [-4.0, 0.0, 4.0]])]);
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 2.0), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 9.0, scene_radius: 6.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (256, 256)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, textures: true, looks: true, ..realistic_fx(1, false) });
+        v.sky = Some(crate::style::SkyPreset::Morning);
+        // a sun in front of the wall and well to one side
+        v.tweak = |u| u.with_sun_dir(Vec3::new(0.6, -0.6, 0.5).normalize());
+        let vp = cam.view_proj(1.0);
+        let at = |px: &[u8], x: f32| {
+            let c = vp * Vec3::new(x, 0.0, 2.0).extend(1.0);
+            let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 256.0) as usize, ((0.5 - c.y / c.w * 0.5) * 256.0) as usize);
+            (0..3).map(|k| i32::from(px[(y * 256 + x) * 4 + k])).sum::<i32>()
+        };
+        publish(TextureSet { layers: vec![pic.clone()], faces: vec![None], paint: vec![] });
+        let flat = v.frame(std::slice::from_ref(&cam)).remove(0);
+        assert_eq!(v.r.surface_map_bytes(), 0, "no map, no memory");
+        // left half of the tile leans one way, right half the other
+        pic.maps = surface_maps(Some((2, 1, &[220, 128, 220, 255, 36, 128, 220, 255])), None);
+        publish(TextureSet { layers: vec![pic], faces: vec![None], paint: vec![] });
+        let relief = v.frame(std::slice::from_ref(&cam)).remove(0);
+        assert!(v.r.surface_map_bytes() > 0, "the map is counted");
+        let cfg = v.r.chunks.cfg.gpu_budget;
+        assert_eq!(v.r.chunks.budget(), cfg.saturating_sub(v.r.surface_map_bytes()), "the map comes out of the budget");
+        publish(TextureSet::default());
+        // the middles of the two halves of one tile (4 m, starting at x = 0)
+        let (a, b) = (1.0, 3.0);
+        assert!((at(&flat, a) - at(&flat, b)).abs() < 12, "flat: {} {}", at(&flat, a), at(&flat, b));
+        assert!((at(&relief, a) - at(&relief, b)).abs() > 25, "relief: {} {}", at(&relief, a), at(&relief, b));
+    }
+
+    /// Frame time per option, on the lite and the high level. Run with `--ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn frame_cost_per_option() {
+        use crate::texture::{publish, surface_maps, with_layer, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let mut meshes = vec![
+            quad_mesh(1, 25, [[-40.0, -40.0, 0.0], [40.0, -40.0, 0.0], [40.0, 4.0, 0.0], [-40.0, 4.0, 0.0]]),
+            quad_mesh(2, with_layer(crate::scene::TAG_PANEL, 0), [[-12.0, 4.0, 0.0], [12.0, 4.0, 0.0], [12.0, 4.0, 9.0], [-12.0, 4.0, 9.0]]),
+        ];
+        let n = 64u32;
+        let mut m = SceneMesh { element: 3, tag: with_layer(crate::scene::TAG_PANEL, 0), ..Default::default() };
+        for k in 0..n {
+            let a = std::f32::consts::TAU * k as f32 / n as f32;
+            m.positions.extend([[1.5 * a.cos(), 1.5 * a.sin(), 0.0], [1.5 * a.cos(), 1.5 * a.sin(), 6.0]]);
+            let (p, q) = (2 * k, 2 * ((k + 1) % n));
+            m.triangles.extend([[p, q, q + 1], [p, q + 1, p + 1]]);
+        }
+        meshes.push(m);
+        let s = Scene::new(meshes);
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 2.0), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.2, distance: 14.0, scene_radius: 40.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (1280, 720)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        let plain = TexLayer::builtin("brick", None, 0.0).unwrap();
+        let mut mapped = plain.clone();
+        let data = [160u8, 160, 200, 255];
+        mapped.maps = surface_maps(Some((1, 1, &data)), Some((1, 1, &data)));
+        let high = crate::graphics::FrameFx { materials: true, textures: true, looks: true, ..realistic_fx(1, false) };
+        let lite = crate::graphics::FrameFx { samples: 1, realistic: true, materials: true, textures: true, looks: true, accum: 1, relief: false, ..crate::graphics::FrameFx::from_quality(Quality::Medium) };
+        let options: [(&str, bool, fn(FrameUniforms) -> FrameUniforms); 5] = [
+            ("base", false, |u| u),
+            ("haze_distance=2", false, |u| u.with_air(2.0, 0.0, 8.0)),
+            ("mist=0.5", false, |u| u.with_air(1.0, 0.5, 8.0)),
+            ("waves=1", false, |u| u.with_water(1.0)),
+            ("relief+rough maps", true, |u| u),
+        ];
+        for (level, fx) in [("lite", lite), ("high", high)] {
+            v.fx = Some(fx);
+            for (name, maps, tweak) in options {
+                publish(TextureSet { layers: vec![if maps { mapped.clone() } else { plain.clone() }], faces: vec![None], paint: vec![] });
+                v.tweak = tweak;
+                let mut ms = vec![];
+                for k in 0..25 {
+                    // the eye moves a hair, so every frame is drawn anew
+                    let c = OrbitCamera { yaw: cam.yaw + 0.0005 * k as f32, ..cam.clone() };
+                    let t = web_time::Instant::now();
+                    let _ = v.frame(std::slice::from_ref(&c));
+                    ms.push(t.elapsed().as_secs_f64() * 1000.0);
+                }
+                let mut ms = ms.split_off(5);
+                ms.sort_by(f64::total_cmp);
+                println!("frame_cost {level} {name}: median {:.2} ms (1280x720, {:?} adapter)", ms[ms.len() / 2], v.class);
+            }
+        }
+        publish(TextureSet::default());
+    }
+
     /// Walls of two layers with a window each and wooden posts, all textured: what the finished
     /// reveals and the grain cost. Returns the scene and the frames of the walls.
     fn walled_street() -> (Scene, Vec<(u32, [f32; 3], f32)>) {
@@ -2275,6 +3076,7 @@ mod tests {
         publish(TextureSet {
             layers: vec![look("brick", [0xC0, 0xB0, 0xA0]), look("concrete", inner), look("wood", wood)],
             faces: vec![None, Some(inner), Some(wood)],
+            paint: vec![],
         });
         let (mut meshes, mut frames) = (vec![], vec![]);
         for k in 0..240u32 {

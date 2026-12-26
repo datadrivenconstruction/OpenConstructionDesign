@@ -28,6 +28,8 @@ pub fn anno_fmt(standard: &str, words: Option<&dyn Fn(&str) -> String>) -> AnnoF
     let d = super::data();
     let st = &d["standards"][standard];
     let get = |k: &str, or: &str| st[k].as_str().unwrap_or(or).to_string();
+    // a norm may fix the letters of the compass; its other words follow the document
+    let words = words.filter(|_| st["fixed_compass"].as_bool() != Some(true));
     AnnoFmt {
         sep: get("decimal", "."),
         north: super::std_word(words, standard, "north", &get("spot_north", "N")),

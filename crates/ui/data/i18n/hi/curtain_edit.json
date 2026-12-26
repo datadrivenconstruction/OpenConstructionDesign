@@ -48,5 +48,8 @@
  "curtain_edit.cwe.no_line": "रेखा {line} नहीं है",
  "curtain_edit.cwe.not_adjacent": "कोशिकाएँ आसन्न नहीं हैं",
  "curtain_edit.cwe.no_cell": "कोशिका {cell} नहीं है",
- "curtain_edit.cwe.door_bottom": "दरवाज़े का पैनल दीवार के निचले सिरे तक पहुँचना चाहिए"
+ "curtain_edit.cwe.door_bottom": "दरवाज़े का पैनल दीवार के निचले सिरे तक पहुँचना चाहिए",
+ "curtain_edit.cw.frame_default": "डिफ़ॉल्ट (एल्युमिनियम)",
+ "curtain_edit.cw.frame_material": "फ़्रेम सामग्री",
+ "curtain_edit.cw.frame_material_hint": "मलियन और फ़्रेम की सामग्री; डिफ़ॉल्ट एल्युमिनियम दिखाता है"
 }

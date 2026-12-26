@@ -17,5 +17,6 @@
  "railing.select_host": "Asosini tanlash",
  "railing.edge_gone": "Cheti yo'qolgani uchun joyida qolgan panjaralar: {n}",
  "railing.length": "Uzunlik",
- "stair.deleted_with": "{n} ta tayanchli panjara bilan"
+ "stair.deleted_with": "{n} ta tayanchli panjara bilan",
+ "stair.plan_up": "YUQORIGA"
 }

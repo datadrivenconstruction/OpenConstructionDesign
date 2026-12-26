@@ -246,7 +246,8 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 text: TagText {
                     mark: number,
                     name,
-                    area,
+                    // a room nothing closes has no area, not an area of zero
+                    area: area.filter(|a| *a > 1e-9),
                     finish: None,
                 },
             })
@@ -1006,6 +1007,104 @@ impl Model {
     }
 }
 
+/// `dim.auto` of the chains `dimension_loose_openings` makes: `auto_dimension` replaces its own (1).
+const LOOSE: i64 = 2;
+
+impl Model {
+    /// Opening chains for the walls of `level` whose openings no other dimension refers to: the
+    /// chains round the facades leave partitions out. A repeat brings its earlier chains up to date
+    /// and takes the place of the same dimension from a selected wall; those edited by hand stay.
+    /// The ids of the new dimensions.
+    pub fn dimension_loose_openings(&mut self, level: i64) -> Result<Vec<i64>, Error> {
+        // (id, edited by hand, what it is)
+        let made: Vec<(i64, bool, String)> = {
+            let mut st = self.db.prepare(
+                "SELECT id, COALESCE(annot_hand,0)&1, refs, dx, dy, side, offset, tier FROM dim WHERE level=?1 AND auto=?2 ORDER BY id",
+            )?;
+            let v = st
+                .query_map([level, LOOSE], |r| {
+                    let key = chain_key(&r.get::<_, String>(2)?, [r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?], r.get(7)?);
+                    Ok((r.get(0)?, r.get::<_, i64>(1)? == 1, key))
+                })?
+                .collect::<Result<_, _>>()?;
+            v
+        };
+        let own: BTreeSet<i64> = made.iter().map(|d| d.0).collect();
+        // from the rows, not `dims`: under `hold_derived` a new dimension has no figure yet
+        let held: BTreeSet<i64> = {
+            let mut st = self.db.prepare(&format!("SELECT {} FROM dim WHERE level=?1 ORDER BY id", super::COLS))?;
+            let rows = st.query_map([level], super::read_spec)?.collect::<Result<Vec<_>, _>>()?;
+            rows.into_iter()
+                .filter(|(id, _)| !own.contains(id))
+                .filter_map(|(_, s)| s)
+                .flat_map(|s| s.refs)
+                .filter_map(|r| match r {
+                    DimRef::OpeningEdge { opening, .. } => Some(opening),
+                    _ => None,
+                })
+                .collect()
+        };
+        let loose: Vec<(i64, i64)> = {
+            let mut st = self.db.prepare(
+                "SELECT o.id, o.wall FROM opening o JOIN wall w ON w.id=o.wall WHERE w.level=?1 ORDER BY o.wall, o.id",
+            )?;
+            let v = st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+            v
+        };
+        let mut walls: Vec<i64> = loose.into_iter().filter(|o| !held.contains(&o.0)).map(|o| o.1).collect();
+        walls.dedup();
+        let mut specs = wall_specs(&self.db, level, &walls)?;
+        let mut dealt = dealt_with(&self.db, level, LOOSE)?;
+        dealt.extend(dealt_with(&self.db, level, 0)?);
+        specs.retain(|s| s.refs.iter().any(|r| matches!(r, DimRef::OpeningEdge { .. })) && !dealt.contains(&refs_text(&s.refs)));
+        let key = |s: &DimSpec| chain_key(&refs_text(&s.refs), [s.dir.0, s.dir.1, s.side, s.offset], s.tier);
+        let wanted: BTreeSet<String> = specs.iter().map(&key).collect();
+        let (mut stand, mut stale) = (BTreeSet::new(), vec![]);
+        for (id, _, k) in made.into_iter().filter(|d| !d.1) {
+            if !wanted.contains(&k) || !stand.insert(k) {
+                stale.push(id);
+            }
+        }
+        specs.retain(|s| stand.insert(key(s)));
+        let again: BTreeSet<String> = specs.iter().map(|s| refs_text(&s.refs)).collect();
+        {
+            let mut st = self.db.prepare(
+                "SELECT id, refs FROM dim WHERE level=?1 AND auto=0 AND kind='linear' AND COALESCE(annot_hand,0)&1=0 ORDER BY id",
+            )?;
+            for row in st.query_map([level], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))? {
+                let (id, refs) = row?;
+                if again.contains(&refs) {
+                    stale.push(id);
+                }
+            }
+        }
+        if specs.is_empty() && stale.is_empty() {
+            return Ok(vec![]);
+        }
+        self.op("dim_auto_walls", |db| {
+            let mut inv = Inv::default();
+            for id in stale {
+                inv = inv.restore(db, "dim", "id", id)?;
+                db.execute("DELETE FROM dim WHERE id=?1", [id])?;
+            }
+            let mut ids = vec![];
+            for s in &specs {
+                let id = super::insert(db, s)?;
+                db.execute("UPDATE dim SET auto=?2 WHERE id=?1", [id, LOOSE])?;
+                inv = Inv::default().delete("dim", "id", id).then(inv);
+                ids.push(id);
+            }
+            Ok((ids, level, inv))
+        })
+    }
+}
+
+/// A dimension of a chain as text: the same text, the same line on the drawing.
+fn chain_key(refs: &str, at: [f64; 4], tier: i32) -> String {
+    // a zero may come back from the file without its sign
+    format!("{refs}|{:?}|{tier}", at.map(|x| x + 0.0))
+}
+
 /// New manual dimensions replacing identical old ones.
 pub(super) fn replace_linear(
     db: &Connection,
@@ -1015,7 +1114,7 @@ pub(super) fn replace_linear(
     let mut inv = Inv::default();
     let old: Vec<(i64, String, String, bool)> = {
         let mut st = db.prepare(
-            "SELECT id, kind, refs, COALESCE(annot_hand,0)&1 FROM dim WHERE level=?1 AND auto=0 AND kind<>'tag'",
+            "SELECT id, kind, refs, COALESCE(annot_hand,0)&1 FROM dim WHERE level=?1 AND (auto=0 OR (auto=2 AND COALESCE(annot_hand,0)&1=0)) AND kind<>'tag'",
         )?;
         let v = st
             .query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, i64>(3)? == 1)))?
@@ -1023,7 +1122,7 @@ pub(super) fn replace_linear(
         v
     };
     // what an edited dimension was made from counts as made: its chain is not made again beside it
-    let dealt = dealt_with(db, level, false)?;
+    let dealt = dealt_with(db, level, 0)?;
     let mut ids = vec![];
     let mut seen = BTreeSet::new();
     for s in specs {

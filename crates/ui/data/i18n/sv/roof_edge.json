@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "Profilen är giltig",
  "roof_edge.pe.invalid": "Profilen skär sig själv, är för liten eller har färre än 3 punkter",
  "roof_edge.pe.bad_number": "En koordinat eller bule är inte ett tal",
- "roof_edge.pe.no_name": "Ange ett profilnamn",
- "roof_edge.preset_same": "Taket har redan den här formen"
+ "roof_edge.pe.no_name": "Ange ett profilnamn"
 }

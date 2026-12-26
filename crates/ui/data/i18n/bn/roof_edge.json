@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "প্রোফাইল বৈধ",
  "roof_edge.pe.invalid": "প্রোফাইল নিজেকে ছেদ করে, খুব ছোট বা ৩টির কম বিন্দু",
  "roof_edge.pe.bad_number": "স্থানাঙ্ক বা বাল্জ সংখ্যা নয়",
- "roof_edge.pe.no_name": "প্রোফাইলের নাম লিখুন",
- "roof_edge.preset_same": "ছাদটির আকার ইতিমধ্যেই এমন"
+ "roof_edge.pe.no_name": "প্রোফাইলের নাম লিখুন"
 }

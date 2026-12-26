@@ -479,6 +479,7 @@ pub fn run(model: &Model, o: &RunOptions) -> Result<RunOutcome, CalcError> {
         "edge_slabs": out.edge_slabs,
         "no_density": out.input.no_density,
         "modal": out.modal.as_ref().map(crate::seismic::modal_stats),
+        "materials": model.frame_materials()?,
     });
     let blobs = result_blobs(&out);
     let mut parts: Vec<(&str, &[u8])> = vec![("input", &bytes)];

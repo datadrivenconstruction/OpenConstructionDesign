@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "Otvor se do stěny nevejde: {0}",
  "ai.issue.opening_overlap": "Otvor se překrývá s otvorem {0}",
  "ai.issue.wall_warning": "Stěna: {0}",
+ "ai.issue.loose_end": "{0}: jeden konec už na ničem neleží",
+ "ai.issue.not_followed": "{0} stál na přesunuté ose a nepřesunul se s ní",
  "ai.issue.cut_warning": "Řez: {0}",
  "ai.issue.room_open": "Místnost není uzavřená",
  "ai.issue.material_unknown": "V projektu není materiál „{0}“: Použít přidá nový s výchozími vlastnostmi",

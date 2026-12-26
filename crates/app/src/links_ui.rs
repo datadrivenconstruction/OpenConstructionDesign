@@ -8,6 +8,8 @@
 //! `ed.tool.link_walls` (`sync_snaps`). Loads run in a queue, no more than
 //! `max_loads()` in parallel; the link cache is the `<project>.links` folder next to the project (`cache`).
 
+use crate::off_why::Why as _;
+use crate::scene_origin::SceneOrigin;
 use crate::ui_kit as kit;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -29,6 +31,7 @@ pub mod bench;
 mod bodies;
 pub mod cache;
 mod clash;
+pub mod coord;
 mod derive;
 pub mod load;
 pub mod source;
@@ -49,7 +52,7 @@ pub fn max_loads() -> usize {
 }
 
 /// Source placement: the link position and the host level elevation (f64 bits).
-type PlaceKey = (Transform, u64);
+type PlaceKey = (Transform, [u64; 3]);
 
 /// Links up to this many triangles are cut for the plan on the UI thread (well under 16 ms).
 const INLINE_PLAN_TRIS: usize = 20_000;
@@ -69,7 +72,7 @@ struct Loaded {
     plan: Vec<(V2, V2)>,
     snaps: Vec<SnapWall>,
     /// 3D groups at the last placement: the same `Arc`s while placement and level are unchanged.
-    placed: Mutex<Option<(PlaceKey, Arc<Vec<ddc_render::Instanced>>)>>,
+    placed: Mutex<Option<((PlaceKey, Option<u32>), Arc<Vec<ddc_render::Instanced>>)>>,
     /// Plan cut of a big link running off the UI thread, for this position and cut height.
     plan_job: Option<((Transform, f64), std::sync::mpsc::Receiver<PlanCut>)>,
 }
@@ -86,16 +89,20 @@ impl Loaded {
         }
     }
 
-    /// 3D groups of link `id` at placement `xf` from elevation `z0`; recomputation is matrices only.
-    fn groups(&self, id: i64, xf: &Transform, z0: f64) -> Arc<Vec<ddc_render::Instanced>> {
-        let k = (*xf, z0.to_bits());
+    /// 3D groups of link `id` at placement `xf` in the scene of `o`; recomputation is matrices only.
+    fn groups(&self, id: i64, xf: &Transform, o: SceneOrigin, color: Option<u32>) -> Arc<Vec<ddc_render::Instanced>> {
+        let k = ((*xf, o.key()), color);
         let mut p = self.placed.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((pk, g)) = p.as_ref() {
             if *pk == k {
                 return g.clone();
             }
         }
-        let g = Arc::new(source::place(&self.data.source, id, xf, z0));
+        let mut g = source::place(&self.data.source, id, xf, o);
+        if let Some(rgb) = color {
+            source::tint(&mut g, rgb);
+        }
+        let g = Arc::new(g);
         *p = Some((k, g.clone()));
         g
     }
@@ -135,6 +142,10 @@ pub struct State {
     cache_dir: Option<PathBuf>,
     /// Links whose source hash is recomputed on the next load.
     rehash: HashSet<i64>,
+    /// The coordination checks window.
+    pub coord: coord::window::Win,
+    /// The colour a link is drawn in, when the coordinator gave it one.
+    colors: HashMap<i64, u32>,
 }
 
 impl State {
@@ -228,6 +239,8 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         }
     }
     sync(&mut st, a, ctx);
+    let cache = st.cache_dir.clone();
+    coord::window::frame(a, &mut st.coord, cache, ctx);
     watch::tick(&mut st.watch, &st.list, a, ctx);
     a.links = st;
     if std::mem::take(&mut a.links.arrived) {
@@ -281,6 +294,16 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
     if st.rev != Some(rev) {
         st.rev = Some(rev);
         st.list = a.ed.model.links().unwrap_or_default();
+        let sources = a.ed.model.coord_sources().unwrap_or_default();
+        let colors: HashMap<i64, u32> = st
+            .list
+            .iter()
+            .filter_map(|l| Some((l.id, sources.get(&ddc_model::coord::coord_link_key(l))?.color?)))
+            .collect();
+        if colors != st.colors {
+            st.colors = colors;
+            st.rev3d += 1;
+        }
         let ids: HashSet<i64> = st.list.iter().map(|l| l.id).collect();
         let had = st.loaded.len();
         st.loaded.retain(|id, _| ids.contains(id));
@@ -458,7 +481,7 @@ pub fn groups(st: &State, ed: &Editor) -> Vec<ddc_render::Instanced> {
     let mut out = vec![];
     for l in links.iter().filter(|l| l.visible) {
         if let Some(ld) = st.loaded.get(&l.id) {
-            out.extend(ld.groups(l.id, &l.xf, ed.elevation).iter().cloned());
+            out.extend(ld.groups(l.id, &l.xf, ed.scene_origin(), st.colors.get(&l.id).copied()).iter().cloned());
         }
     }
     out
@@ -508,11 +531,11 @@ pub fn attach(st: &State, ed: &Editor, sc: ddc_render::Scene) -> ddc_render::Sce
 /// Plan hook: section lines of visible links, thin, halftone, over the plan in `rect`.
 pub fn paint_plan(a: &EditorApp, ctx: &egui::Context, rect: egui::Rect, t: &Tokens) {
     let st = &a.links;
-    let shown: Vec<&Loaded> = st
+    let shown: Vec<(&Loaded, Option<u32>)> = st
         .list
         .iter()
         .filter(|l| l.visible)
-        .filter_map(|l| st.loaded.get(&l.id))
+        .filter_map(|l| Some((st.loaded.get(&l.id)?, st.colors.get(&l.id).copied())))
         .collect();
     if shown.is_empty() {
         return;
@@ -524,7 +547,8 @@ pub fn paint_plan(a: &EditorApp, ctx: &egui::Context, rect: egui::Rect, t: &Toke
     let (cx, cy, s) = (a.plan.center.x, a.plan.center.y, a.plan.scale);
     let to_s = |p: V2| egui::pos2(c.x + ((p.x - cx) * s) as f32, c.y - ((p.y - cy) * s) as f32);
     let stroke = egui::Stroke::new(1.0, t.text_dim.gamma_multiply(0.55));
-    for ld in shown {
+    for (ld, color) in shown {
+        let stroke = color.map_or(stroke, |c| egui::Stroke::new(1.0, coord::window::rgb(c)));
         for &(p, q) in &ld.plan {
             let (u, v) = (to_s(p), to_s(q));
             if rect.intersects(egui::Rect::from_two_pos(u, v)) {
@@ -829,8 +853,7 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
                             ui.horizontal(|ui| {
                                 let can = can_apply(refused, &draft, &l.xf);
                                 let label = t("links.apply");
-                                let clicked = ui
-                                    .add_enabled_ui(can, |ui| {
+                                let clicked = crate::off_why::gate(ui, can, if draft == l.xf { "unchanged" } else { "errors" }, |ui| {
                                         if can {
                                             ddc_ui::widgets::Button::primary(&label).show(ui, &th)
                                         } else {
@@ -850,7 +873,7 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
                                 if ui
                                     .add_enabled_ui(can, |ui| kit::secondary_button(ui, clash))
                                     .inner
-                                    .on_disabled_hover_text(t("dlg.links.clash_off"))
+                                    .why_hover(t("dlg.links.clash_off"))
                                     .clicked()
                                 {
                                     acts.push(Act::Clash(l.id));
@@ -862,6 +885,9 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
                         });
                     });
                     st.edit.insert(l.id, (l.xf, draft));
+                }
+                if kit::secondary_button(ui, t("links.coord.title")).clicked() {
+                    st.coord.open = true;
                 }
                 if let Some((lid, found)) = &st.clash {
                     ui.separator();

@@ -25,6 +25,7 @@ fn member(id: i64, pts: &[[f64; 3]]) -> Member {
         radius: None,
         bend: None,
         ecc: false,
+        bearing: true,
     }
 }
 
@@ -78,6 +79,20 @@ fn a_curved_member_without_a_bend_type_is_flagged() {
     let mut kink = member(2, &[[0.0; 3], [5.0, 0.0, 0.0]]);
     kink.radius = Some(0.0);
     assert_eq!(count(&one(|i| i.members.push(kink)), K_BENT), 1);
+}
+
+#[test]
+fn a_bent_or_mitred_tube_or_bar_needs_no_bend_type() {
+    for shape in [Shape::Hollow, Shape::Bar] {
+        for radius in [0.0, 0.05, 8.0] {
+            let i = one(|i| {
+                let mut m = member(1, &[[0.0; 3], [5.0, 0.0, 0.0]]);
+                (m.shape, m.radius) = (shape, Some(radius));
+                i.members.push(m);
+            });
+            assert_eq!(count(&i, K_BENT) + count(&i, K_RADIUS), 0, "{shape:?} {radius}");
+        }
+    }
 }
 
 #[test]
@@ -175,6 +190,7 @@ fn slivers_between_boxes() {
         })
     };
     assert_eq!(count(&mk(0.0), K_SLIVER), 0);
+    assert_eq!(count(&mk(0.000224), K_SLIVER), 0, "the input grid's own gap");
     assert_eq!(count(&mk(0.0005), K_SLIVER), 1);
     assert_eq!(count(&mk(0.002), K_SLIVER), 0);
 }
@@ -558,4 +574,151 @@ fn a_sphere_of_revolution_is_not_a_bent_profile() {
     ))
     .unwrap();
     assert_eq!(left_over(&m, &[K_BENT, K_AXIS]), Vec::<String>::new());
+}
+
+/// Two bodies of 0.2 x 0.2 m: a post, and a bar along x stopping 20 mm short of it.
+fn short_of_the_post(mat: &str, ifc: Option<&str>) -> usize {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let square = || Section::polygon(vec![v2(-0.1, -0.1), v2(0.1, -0.1), v2(0.1, 0.1), v2(-0.1, 0.1)]);
+    let class = ifc.map(|c| crate::solids::SolidIfc::new(c, None).unwrap());
+    let mut post = solid(l, mat, Form::Extrusion { profile: square(), start: 0.0, end: 4.0 });
+    post.ifc = class.clone();
+    m.add_solid(&post).unwrap();
+    let mut bar = beam(l, 0.02, 0.0, 3.98, mat);
+    bar.form = Form::Extrusion { profile: square(), start: 0.0, end: 3.98 };
+    bar.ifc = class;
+    m.add_solid(&bar).unwrap();
+    left_over(&m, &[K_AXIS]).len()
+}
+
+#[test]
+fn axis_miss_is_judged_on_load_bearing_members_only() {
+    // coursed stone, brickwork and finishes are elongated but carry no frame node
+    for mat in ["stone", "brick", "plaster"] {
+        assert_eq!(short_of_the_post(mat, None), 0, "{mat}");
+    }
+    assert_eq!(short_of_the_post("S355", Some("IfcRailing")), 0);
+    // frames: by material, by class
+    for mat in ["S355", "S275", "concrete C30/37", "Glulam GL24h", "timber"] {
+        assert_eq!(short_of_the_post(mat, None), 1, "{mat}");
+    }
+    for class in ["IfcColumn", "IfcBeam", "IfcMember"] {
+        assert_eq!(short_of_the_post("stone", Some(class)), 1, "{class}");
+    }
+}
+
+#[test]
+fn a_rolled_section_is_a_member_and_an_odd_stone_outline_is_not() {
+    let pair = |profile: fn() -> Section, mat: &str| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        m.add_solid(&solid(l, mat, Form::Extrusion { profile: profile(), start: 0.0, end: 4.0 })).unwrap();
+        let mut bar = beam(l, 0.02, 0.0, 3.98, mat);
+        bar.form = Form::Extrusion { profile: profile(), start: 0.0, end: 3.98 };
+        m.add_solid(&bar).unwrap();
+        left_over(&m, &[K_AXIS]).len()
+    };
+    let wedge = || Section::polygon(vec![v2(-0.1, -0.1), v2(0.1, -0.1), v2(0.0, 0.1)]);
+    assert_eq!(pair(wedge, "stone"), 0);
+    assert_eq!(pair(wedge, "sandstone ashlar"), 0);
+    // a grade no list names, in a rolled section
+    assert_eq!(pair(i_section, "E355"), 1);
+    assert_eq!(pair(i_section, "brick"), 0);
+}
+
+#[test]
+fn a_beam_resting_on_a_stone_pier_has_met_its_node() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let square = || Section::polygon(vec![v2(-0.1, -0.1), v2(0.1, -0.1), v2(0.1, 0.1), v2(-0.1, 0.1)]);
+    m.add_solid(&solid(l, "stone", Form::Extrusion { profile: square(), start: 0.0, end: 3.0 })).unwrap();
+    m.add_solid(&beam(l, 0.0, 0.0, 4.0, "S355")).unwrap();
+    // a steel post running past a few centimetres off the same end
+    let mut post = solid(l, "S355", Form::Extrusion { profile: i_section(), start: 0.0, end: 4.0 });
+    post.frame.o = v3(0.0, 0.05, 0.0);
+    m.add_solid(&post).unwrap();
+    assert_eq!(left_over(&m, &[K_AXIS]), Vec::<String>::new());
+}
+
+#[test]
+fn solid_glass_is_glazing_and_not_what_only_has_the_word() {
+    for (material, flagged) in [("glass", 1), ("Laminated glass #9fb4c2", 1), ("Glass wool", 0)] {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let square = Section::polygon(vec![v2(0.0, 0.0), v2(0.4, 0.0), v2(0.4, 0.4), v2(0.0, 0.4)]);
+        let form = Form::Extrusion { profile: square, start: 0.0, end: 3.0 };
+        m.add_solid(&solid(l, material, form)).unwrap();
+        assert_eq!(bent_count(&m, K_GLASS), flagged, "{material}");
+    }
+}
+
+#[test]
+fn fittings_and_machine_parts_are_not_frame_members() {
+    let square = |h: f64| Section::polygon(vec![v2(-h, -h), v2(h, -h), v2(h, h), v2(-h, h)]);
+    // a post and a bar stopping 20 mm short of it: a node missed by a member, nothing for a pin
+    let miss_of = |len: f64, profile: Section| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        column(&mut m, l, 0.0, 0.0);
+        let mut bar = beam(l, 0.02, 0.0, len, "S355");
+        bar.form = Form::Extrusion { profile, start: 0.0, end: len };
+        m.add_solid(&bar).unwrap();
+        left_over(&m, &[K_AXIS]).len()
+    };
+    let miss = |len: f64, half: f64| miss_of(len, square(half));
+    // a stub of a rolled open section is a frame piece however short
+    let angle = [(-0.03, -0.03), (0.03, -0.03), (0.03, -0.024), (-0.024, -0.024), (-0.024, 0.03), (-0.03, 0.03)];
+    assert_eq!(miss_of(0.3, Section::polygon(angle.iter().map(|&(x, y)| v2(x, y)).collect())), 1, "an angle stub");
+    assert_eq!(miss(3.0, 0.02), 1, "a bracing bar");
+    assert_eq!(miss(0.3, 0.008), 0, "a pin");
+    assert_eq!(miss(3.0, 0.004), 0, "a weld bead");
+    // a triangular bead turned round a tube is no rolled section
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let bead = Section::polygon(vec![v2(0.0, 0.0), v2(0.012, 0.0), v2(0.0, 0.012)]);
+    let form = Form::Revolve {
+        profile: bead,
+        axis_o: v2(-0.2, 0.0),
+        axis_d: v2(0.0, 1.0),
+        start: 0.0,
+        end: 2.0 * std::f64::consts::PI,
+    };
+    m.add_solid(&solid(l, "S355", form)).unwrap();
+    assert_eq!(left_over(&m, &[K_BENT, K_RADIUS]), Vec::<String>::new());
+}
+
+#[test]
+fn a_thin_part_of_a_sheet_material_is_buildable_at_any_length() {
+    let rect = |w: f64, h: f64| vec![v2(0.0, 0.0), v2(w, 0.0), v2(w, h), v2(0.0, h)];
+    let tiny = |mat: &str, profile: Section| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        m.add_solid(&solid(l, mat, Form::Extrusion { profile, start: 0.0, end: 3.0 })).unwrap();
+        left_over(&m, &[K_TINY]).len()
+    };
+    let flat = |t: f64| Section::polygon(rect(0.5, t));
+    let tube = |t: f64| {
+        let ring = |a: f64| Section::polygon(vec![v2(-a, -a), v2(a, -a), v2(a, a), v2(-a, a)]).outer;
+        Section { outer: ring(0.025), holes: vec![ring(0.025 - t)] }
+    };
+    assert_eq!(tiny("aluminium", flat(0.0015)), 0, "sheet");
+    assert_eq!(tiny("rubber", flat(0.002)), 0, "gasket");
+    assert_eq!(tiny("aluminium", tube(0.0012)), 0, "hollow profile");
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    m.add_solid(&solid(l, "steel", Form::Extrusion { profile: tube(0.001), start: 0.0, end: 0.03 })).unwrap();
+    assert_eq!(left_over(&m, &[K_TINY]), Vec::<String>::new(), "a bushing");
+    for mat in ["steel", "aluminium", "concrete", ""] {
+        assert_eq!(tiny(mat, flat(0.0002)), 1, "a sliver of a cut, {mat:?}");
+    }
+    for mat in ["concrete", "", "xyz123"] {
+        assert_eq!(tiny(mat, flat(0.003)), 1, "{mat:?}");
+    }
+    for mat in ["EPDM", "neoprene", "PTFE", "Seal rubber", "Brass"] {
+        assert_eq!(tiny(mat, flat(0.002)), 0, "{mat}");
+    }
+    for mat in ["S275", "S460"] {
+        assert_eq!(tiny(mat, tube(0.0015)), 1, "{mat}: walled below catalogue");
+    }
 }

@@ -134,7 +134,7 @@ pub fn mesh_box(m: &SceneMesh) -> Aabb {
 
 /// Meshes are shared (`Arc`): the caller's cache hands out unchanged ones without copying, and
 /// chunks and the index recognise them by pointer.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Scene {
     /// Build number: empty `meshes` always share one address, so the scene cannot be told apart by it.
     serial: u64,

@@ -7,6 +7,7 @@
 //! connection). The run is written by the plan tool's model op (`mep_draw`): one undo step, elbows
 //! and tees come from the network build.
 
+use crate::scene_origin::SceneOrigin;
 use std::sync::Arc;
 
 use ddc_model::{MepDomain, MepHit, MepSnapSet};
@@ -198,8 +199,8 @@ fn typed(s: &str, ed: &Editor) -> Option<Typed> {
     })
 }
 
-fn scene(p: (f64, f64, f64), z0: f64) -> Vec3 {
-    Vec3::new(p.0 as f32, p.1 as f32, (p.2 - z0) as f32)
+fn scene(p: (f64, f64, f64), o: SceneOrigin) -> Vec3 {
+    o.to_scene([p.0, p.1, p.2])
 }
 
 impl Edit3d {
@@ -220,6 +221,7 @@ impl Edit3d {
         let ctrl = ui.input(|i| i.modifiers.command);
         let (fg, bg) = (ov.ink, ov.plate);
         let z0 = ed.elevation;
+        let origin = ed.scene_origin();
         let z = self.mep.elev(ed);
         let last = self.mep.pts.last().copied();
         let ray: Option<Ray> = pointer.map(|p| cam.ray(p));
@@ -230,7 +232,7 @@ impl Edit3d {
         let mut cur: Option<(f64, f64, f64)> = None;
         let mut probes = vec![];
         if let (Some(r), Some(l), true) = (&ray, last, ctrl) {
-            let o = scene(l, z0);
+            let o = scene(l, origin);
             cur = math::ray_line(r, o, Vec3::Z).map(|s| (l.0, l.1, l.2 + s as f64));
         } else if let Some(r) = &ray {
             use SnapKind as K;
@@ -243,7 +245,10 @@ impl Edit3d {
             let on = math::ray_plane(r, Vec3::new(0.0, 0.0, (z - z0) as f32), Vec3::Z).map(|h| h.1);
             probes.extend(body);
             probes.extend(on);
-            cur = point.or(on).map(|p| (p.x as f64, p.y as f64, z));
+            cur = point.or(on).map(|p| {
+                let w = origin.to_world(p);
+                (w[0], w[1], z)
+            });
         }
         if let (Some(c), Some(l), true, false) = (&mut cur, last, shift, ctrl) {
             if (c.0 - l.0).abs() > (c.1 - l.1).abs() {
@@ -262,7 +267,8 @@ impl Edit3d {
         if typed.is_none() {
             for p in probes {
                 let r = (cam.m_per_px(p) * 14.0).max(0.05) as f64;
-                let pm = (p.x as f64, p.y as f64, p.z as f64 + z0);
+                let w = origin.to_world(p);
+                let pm = (w[0], w[1], w[2]);
                 hit = self.mep.hit(ed, pm, r, r.max(0.3));
                 if hit.is_some() {
                     break;
@@ -311,19 +317,19 @@ impl Edit3d {
         }
 
         // preview
-        let mut line: Vec<Vec3> = self.mep.pts.iter().map(|&p| scene(p, z0)).collect();
+        let mut line: Vec<Vec3> = self.mep.pts.iter().map(|&p| scene(p, origin)).collect();
         if let (Some(c), Some(l)) = (cur, self.mep.pts.last().copied()) {
-            let (a, b) = (scene(l, z0), scene((c.0, c.1, if ctrl { c.2 } else { l.2 }), z0));
+            let (a, b) = (scene(l, origin), scene((c.0, c.1, if ctrl { c.2 } else { l.2 }), origin));
             line.push(b);
             let txt = self.typing.clone().map_or_else(|| fmt_len((b - a).length(), ed), |t| format!("{t}▏"));
             paint::dim(painter, cam, a, b, &txt, fg, bg);
             if !ctrl && (c.2 - l.2).abs() > 1e-6 {
-                line.push(scene(c, z0));
+                line.push(scene(c, origin));
             }
         }
         paint::polyline(painter, cam, &line, Stroke::new(3.0, ov.preview));
         if let Some(c) = cur {
-            if let Some(at) = cam.to_screen(scene(c, z0)) {
+            if let Some(at) = cam.to_screen(scene(c, origin)) {
                 let elev = self.mep.z.unwrap_or(0.0);
                 let shown = if ctrl { c.2 - z0 } else { elev };
                 let mut txt = format!("{} {}", self.t("e3d.mep.elev"), fmt_len(shown as f32, ed));

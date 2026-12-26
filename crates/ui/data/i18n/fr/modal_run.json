@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run.desc": "Construit le modèle analytique à partir du bâtiment, tire la masse des masses volumiques des barres, des dalles et des cas de charges permanentes, trouve les premiers modes propres et enregistre le calcul. Les déformées modales s'affichent ensuite dans la fenêtre Valeurs de calcul et en 3D.",
+ "modal.err.no_mass": "La structure n'a pas de masse : donnez une masse volumique aux matériaux des barres.",
+ "cmd.str.modal_run": "Lancer l'analyse modale",
+ "modal.done": "Analyse modale : {n} modes, première période {t} s. À vérifier par un ingénieur qualifié.",
+ "modal.err.no_members": "Rien à analyser : le bâtiment n'a aucun poteau, poutre ou contreventement porteur.",
+ "modal.err.no_section": "Un élément porteur n'a pas de section ou de matériau : attribuez-lui un type qui définit les deux.",
+ "modal.err.other": "L'analyse modale n'a pas pu être exécutée : {why}",
+ "modal.err.unstable": "La structure peut se déplacer librement : elle n'a pas d'appuis ou forme un mécanisme. Ajoutez des semelles sous les poteaux ou reliez les éléments."
+}

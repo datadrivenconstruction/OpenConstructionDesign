@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Сөз менен өзгөртүү: {only}",
+ "ai.sel_edit.hint": "мисалы: коридорду көздөй ачылсын",
+ "ai.sel_edit.send": "Өзгөртүү",
+ "ai.sel_edit.cancel": "Жокко чыгаруу",
+ "ai.sel_edit.no_key": "Адегенде ЖИ моделин туташтырыңыз",
+ "ai.sel_edit.connect": "Туташтыруу",
+ "ai.sel_edit.busy": "Жардамчы дагы эле иштеп жатат",
+ "ai.sel_edit.only": "Гана: {only}",
+ "ai.sel_edit.only_tip": "Жардамчы ушул элементтерди гана өзгөртөт. Чектөөнү алуу үчүн басыңыз.",
+ "ai.sel_edit.refused": "Өзгөртүлгөн жок: бул оңдоо {only} менен чектелген."
+}

@@ -24,7 +24,7 @@
  "ix.hint.edit": "редактирайте",
  "ix.hint.drop": "пуснете тук",
  "ix.hint.distance": "въведете разстоянието",
- "ix.hint.drag_grip": "плъзнете манипулатора",
+ "ix.hint.drag_grip": "плъзнете манипулатора (Shift: право, Alt: свободно)",
  "ix.hint.exact_value": "въведете точната стойност",
  "ix.hint.apply": "приложете",
  "ix.hint.move_vertex": "преместете точката",

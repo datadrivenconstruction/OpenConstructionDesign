@@ -9,6 +9,7 @@ mod big;
 pub mod diff;
 mod export;
 mod foreign;
+mod loads_common;
 mod import;
 mod laps;
 pub mod patch;
@@ -45,7 +46,7 @@ pub use export::{
 };
 pub use validate::{validate_ifc, IfcIssue, IfcReport, RULES};
 pub use import::{
-    import_ifc, import_ifc_file, import_ifc_file_with, import_ifc_path, import_plan, plan,
+    import_ifc, import_ifc_file, import_ifc_file_with, import_ifc_path, import_ifc_path_as, import_plan, plan,
     plan_bytes, product_route_report, route_of, Route, IfcFile, IfcImporter, ImportError, ImportReport, PElem, PEnd, PLevel, PMember,
     PMepLink, PMesh, POpening, PProp, PRailing, PRamp, PSolid, PStair, PType, PVal, PWall, Plan,
 };

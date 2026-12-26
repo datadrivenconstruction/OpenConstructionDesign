@@ -29,5 +29,13 @@
  "versions.why.no_file": "Ainda não há ficheiro guardado: as versões são guardadas a partir da primeira gravação",
  "versions.why.opened_read_only": "O projeto está aberto só para leitura",
  "versions.why.read_only": "A pasta {folder} é só de leitura: não é possível guardar versões aí. Guarde o projeto numa pasta onde possa escrever",
- "versions.why.unsaved": "Guarde ou descarte primeiro as suas alterações"
+ "versions.why.unsaved": "Guarde ou descarte primeiro as suas alterações",
+ "versions.hint.keep_named": "Manter o projeto guardado como versão com nome; a limpeza nunca a remove",
+ "versions.hint.named": "{name} por {author}: {message}. Assinale para comparar",
+ "versions.keep_named": "Guardar versão com nome",
+ "versions.message_hint": "O que mudou (opcional)",
+ "versions.name_failed": "A versão com nome não foi guardada: {e}",
+ "versions.name_hint": "Nome da versão",
+ "versions.named": "Versão “{name}” guardada",
+ "versions.why.no_name": "Escreva primeiro um nome"
 }

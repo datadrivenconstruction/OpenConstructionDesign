@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "Die Öffnung passt nicht in die Wand: {0}",
  "ai.issue.opening_overlap": "Die Öffnung überschneidet Öffnung {0}",
  "ai.issue.wall_warning": "Wand: {0}",
+ "ai.issue.loose_end": "{0}: ein Ende liegt auf nichts mehr auf",
+ "ai.issue.not_followed": "{0} stand auf der verschobenen Rasterlinie und ist nicht mitgegangen",
  "ai.issue.cut_warning": "Ausschnitt: {0}",
  "ai.issue.room_open": "Der Raum ist nicht geschlossen",
  "ai.issue.material_unknown": "Kein Material „{0}“ im Projekt: Anwenden würde ein neues mit Standardeigenschaften anlegen",

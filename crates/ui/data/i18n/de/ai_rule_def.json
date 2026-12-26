@@ -33,5 +33,13 @@
  "ai.check.off_level_above": "{0} liegt bei {1} m auf oder über der Oberkante seines Geschosses {2} ({3} m)",
  "ai.check.off_level_below": "{0} liegt {1} m unter seinem Geschoss {2}",
  "ai.check.shaft_cuts_nothing": "Der Schacht ab {0} schneidet keine Decke, Unterdecke und kein Dach",
- "ai.check.stair_outside_shaft": "Die Treppe ragt {0} m aus {1} heraus"
+ "ai.check.stair_outside_shaft": "Die Treppe ragt {0} m aus {1} heraus",
+ "ai.check.motion_skipped": "Bewegung nicht geprüft: {a}; die Kollisionsprüfung erfasst nur die gezeichnete Stellung",
+ "ai.check.motion_unbounded": "Bewegung nicht geprüft: {a}; die Formel begrenzt den Weg nicht",
+ "ai.check.motion_blocked": "Bewegung blockiert: {a} × {b}",
+ "ai.check.room_above_storey": "Der Raum ist {0} m hoch in einem {1} m hohen Geschoss",
+ "ai.check.stair_no_arrival": "Die Treppe kommt ohne Boden an: der nächste Boden ist {0} m entfernt",
+ "ai.check.wall_in_opening": "Eine Wand endet in {0}",
+ "ai.check.grid_clear": "Achse {0} berührt keine Wand und keine Stütze",
+ "ai.check.grid_not_checked": "Achsen nicht geprüft: Das Projekt enthält importierte Netze"
 }

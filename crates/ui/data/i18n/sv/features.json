@@ -79,5 +79,9 @@
  "features.joint.revolute": "Vridled",
  "features.joint.slider": "Glidled",
  "features.joint.cylindrical": "Cylindrisk",
- "features.joint.ball": "Kula"
+ "features.joint.ball": "Kula",
+ "features.arg.n": "Kantnummer (0 = längsta)",
+ "features.arg.r0": "Radie vid start",
+ "features.arg.r1": "Radie vid slut",
+ "features.kind.fillet_var": "Variabel avrundning"
 }

@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "So‘z bilan o‘zgartirish: {only}",
+ "ai.sel_edit.hint": "masalan: yo‘lak tomonga ochilsin",
+ "ai.sel_edit.send": "O‘zgartirish",
+ "ai.sel_edit.cancel": "Bekor qilish",
+ "ai.sel_edit.no_key": "Avval AI modelini ulang",
+ "ai.sel_edit.connect": "Ulash",
+ "ai.sel_edit.busy": "Yordamchi hali ishlayapti",
+ "ai.sel_edit.only": "Faqat: {only}",
+ "ai.sel_edit.only_tip": "Yordamchi faqat shu elementlarni o‘zgartiradi. Cheklovni olib tashlash uchun bosing.",
+ "ai.sel_edit.refused": "O‘zgartirilmadi: bu tahrir {only} bilan cheklangan."
+}

@@ -6,6 +6,7 @@
 //! The ERP stays the source of prices; this rate is only used where no ERP is linked.
 
 use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::types::Value;
 
 use crate::materials::{insert_spec_ignore, row_id};
 use crate::ops::Inv;
@@ -66,6 +67,16 @@ impl Model {
         })
     }
 
+    /// Where the rate of a material was read from, when somebody cited it: the quoted words or
+    /// the link, with the page. A citation is dropped when the rate or its unit changes.
+    pub fn material_rate_source(&self, name: &str) -> Result<Option<String>, Error> {
+        let Some(id) = row_id(&self.db, name)? else { return Ok(None) };
+        Ok(self.value_source("material", id, "rate")?.and_then(|s| {
+            let what = s.quote.or(s.url)?;
+            Some(s.page.map_or(what.clone(), |p| format!("{what}, p. {p}")))
+        }))
+    }
+
     /// Sets (or with `None` clears) the rate of a material; the row is made when the material so
     /// far exists only as text. One undo step.
     pub fn set_material_rate(&mut self, name: &str, rate: Option<&MaterialRate>) -> Result<(), Error> {
@@ -81,6 +92,18 @@ impl Model {
                     let id = db.last_insert_rowid();
                     (id, Inv::default().delete("material", "id", id))
                 }
+            };
+            let new = (rate.as_ref().map(|r| r.value), rate.as_ref().map(|r| r.unit.clone()));
+            let old: (Option<f64>, Option<String>) =
+                db.query_row("SELECT rate, rate_unit FROM material WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            let inv = if old == new {
+                inv
+            } else {
+                let key = "tbl='material' AND id=?1 AND name='rate'";
+                let cell = [Value::Integer(id)];
+                let inv = inv.then(Inv::default().restore_where(db, "value_source", key, &cell)?);
+                db.execute(&format!("DELETE FROM value_source WHERE {key}"), [id])?;
+                inv
             };
             db.execute(
                 "UPDATE material SET rate=?2, rate_unit=?3 WHERE id=?1",
@@ -127,6 +150,22 @@ impl Model {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cited_rate_loses_its_source_when_the_figure_changes() {
+        let mut m = Model::open(":memory:").unwrap();
+        let rate = |value| Some(MaterialRate { value, unit: "m3".into() });
+        m.set_material_rate("brick", rate(2.0).as_ref()).unwrap();
+        let id = m.material("brick").unwrap().id;
+        let src = crate::value_source::Source { url: None, page: Some(3), quote: Some("offer 7".into()), confidence: None, attachment: None };
+        m.set_value_source("material", id, "rate", Some(&src)).unwrap();
+        m.set_material_rate("brick", rate(2.0).as_ref()).unwrap();
+        assert_eq!(m.material_rate_source("brick").unwrap().as_deref(), Some("offer 7, p. 3"));
+        m.set_material_rate("brick", rate(3.0).as_ref()).unwrap();
+        assert_eq!(m.material_rate_source("brick").unwrap(), None);
+        m.undo().unwrap();
+        assert_eq!(m.material_rate_source("brick").unwrap().as_deref(), Some("offer 7, p. 3"));
+    }
 
     #[test]
     fn a_rate_round_trips_undoes_and_is_checked() {

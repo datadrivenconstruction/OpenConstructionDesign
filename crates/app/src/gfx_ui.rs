@@ -324,6 +324,18 @@ fn cached_probe(saved: &str, id: &str) -> Option<f32> {
 #[cfg(windows)]
 #[cfg_attr(not(feature = "gui"), allow(dead_code))]
 fn system_ram_mb() -> u64 {
+    memory().map_or(0, |m| m.0 >> 20)
+}
+
+/// Physical memory free now, bytes; `None` where the system is not asked.
+#[cfg(windows)]
+pub(crate) fn free_ram() -> Option<u64> {
+    memory().map(|m| m.1)
+}
+
+/// Total and free physical memory, bytes.
+#[cfg(windows)]
+fn memory() -> Option<(u64, u64)> {
     #[repr(C)]
     struct MemoryStatus {
         length: u32,
@@ -353,15 +365,23 @@ fn system_ram_mb() -> u64 {
     };
     // SAFETY: the struct has the documented layout and its length field is set.
     if unsafe { GlobalMemoryStatusEx(&mut m) } == 0 {
-        return 0;
+        return None;
     }
-    m.total_phys >> 20
+    Some((m.total_phys, m.avail_phys))
 }
 
 #[cfg(not(windows))]
 #[cfg_attr(not(feature = "gui"), allow(dead_code))]
 fn system_ram_mb() -> u64 {
     0
+}
+
+#[cfg(not(windows))]
+pub(crate) fn free_ram() -> Option<u64> {
+    let text = std::fs::read_to_string("/proc/meminfo").ok()?;
+    let line = text.lines().find_map(|l| l.strip_prefix("MemAvailable:"))?;
+    let kb: u64 = line.trim().strip_suffix("kB")?.trim().parse().ok()?;
+    Some(kb << 10)
 }
 
 /// Stable number of a style in the project file; `VisualStyle::code` is shared by the lit styles.
@@ -394,6 +414,11 @@ pub fn style_for_project(stored: Option<i64>, current: VisualStyle, first: bool)
     }
 }
 
+/// The style the first 3D frame of the open project takes.
+pub(crate) fn opening_style(ed: &crate::editor::Editor) -> VisualStyle {
+    style_for_project(ed.model.view3d_style_code().ok().flatten(), crate::view3d::Nav::default().style, true)
+}
+
 fn sync_style(a: &mut EditorApp) {
     let work = a.ed.project.work_path();
     let same = a
@@ -417,6 +442,17 @@ fn sync_style(a: &mut EditorApp) {
         a.view.gfx.saved_style = style;
         // a read-only project keeps the style for this session only
         let _ = a.ed.model.set_view3d_style_code(style_code(style));
+    }
+}
+
+impl GfxState {
+    /// The style the open project was last seen with, to put back between two pictures.
+    pub(crate) fn pin(&self) -> (VisualStyle, Option<Option<PathBuf>>) {
+        (self.saved_style, self.loaded_for.clone())
+    }
+
+    pub(crate) fn set_pin(&mut self, p: &(VisualStyle, Option<Option<PathBuf>>)) {
+        (self.saved_style, self.loaded_for) = p.clone();
     }
 }
 

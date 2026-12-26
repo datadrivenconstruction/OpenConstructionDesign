@@ -64,6 +64,7 @@ fn rule(class: &str) -> Option<(Option<&'static str>, usize, bool)> {
         "IFCQUANTITYLENGTH" | "IFCQUANTITYAREA" | "IFCQUANTITYVOLUME" | "IFCQUANTITYCOUNT"
         | "IFCQUANTITYWEIGHT" | "IFCQUANTITYTIME" => (None, 4, false),
         "IFCCLASSIFICATION" | "IFCCLASSIFICATIONREFERENCE" => (None, 4, false),
+        "IFCDERIVEDUNIT" => (None, 3, false),
         "IFCMATERIAL" => (None, 1, false),
         "IFCMATERIALLAYER" => (None, 3, false),
         "IFCMATERIALLAYERSET" => (None, 2, false),

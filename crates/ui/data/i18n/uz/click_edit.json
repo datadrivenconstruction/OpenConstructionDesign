@@ -40,5 +40,7 @@
  "click.tip.mixed": "Tanlangan {n} tasida turli qiymatlar bor. Bu yerda kiritilgan qiymat hammasiga yoziladi; bo'sh maydon hech narsani o'zgartirmaydi.",
  "click.tip.one": "Qiymat kiriting: model uni yozayotganingizda ko'rsatadi. Enter yoki Tab bitta qaytarish qadami sifatida saqlaydi, Esc bekor qiladi.",
  "click.tip.type": "Tanlangan {n} tasi uchun boshqa tur, bitta qaytarish qadami sifatida.",
- "click.type": "Tur"
+ "click.type": "Tur",
+ "click.f.host": "Asos element",
+ "click.f.location": "Joylashtirish chizig'i"
 }

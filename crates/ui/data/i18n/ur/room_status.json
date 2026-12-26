@@ -1,4 +1,5 @@
 {
+ "room.not_enclosed": "گھرا ہوا نہیں",
  "room_status.open": "کمرہ {room} اب بند نہیں ہے",
  "warn.kind.room_open": "کمرے بند نہیں"
 }

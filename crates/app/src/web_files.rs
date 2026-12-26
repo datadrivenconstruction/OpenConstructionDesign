@@ -210,6 +210,10 @@ pub fn saving() -> bool {
 /// Gives `bytes` to the person as the file `name`.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn download(name: &str, bytes: &[u8]) -> Result<(), String> {
+    let ext = std::path::Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or_default();
+    if !crate::file_pick::may_leave(&[ext.to_string()]) {
+        return Err(crate::tr("requant.old.title", &[]));
+    }
     #[cfg(test)]
     if in_browser() {
         GOT.with(|g| g.borrow_mut().push((name.to_string(), bytes.to_vec())));
@@ -221,6 +225,10 @@ pub fn download(name: &str, bytes: &[u8]) -> Result<(), String> {
 
 #[cfg(target_arch = "wasm32")]
 pub fn download(name: &str, bytes: &[u8]) -> Result<(), String> {
+    let ext = std::path::Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or_default();
+    if !crate::file_pick::may_leave(&[ext.to_string()]) {
+        return Err(crate::tr("requant.old.title", &[]));
+    }
     click(name, bytes).map_err(|e| format!("{name}: {e:?}"))
 }
 

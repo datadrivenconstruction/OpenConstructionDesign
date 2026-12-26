@@ -74,5 +74,11 @@
  "clash.gone": "son çalıştırmada bulunamadı",
  "clash.err.tolerance": "Tolerans: mm cinsinden 0 veya daha büyük bir sayı girin",
  "clash.err.gap": "Boşluk: mm cinsinden 0 veya daha büyük bir sayı girin",
- "clash.stale": "Kontrol sırasında model değişti: sonuç atıldı, kontrolü yeniden çalıştırın."
+ "clash.stale": "Kontrol sırasında model değişti: sonuç atıldı, kontrolü yeniden çalıştırın.",
+ "clash.motion.label": "Hareket denetlenmedi",
+ "clash.motion.not_run": "çakışma denetimi yalnızca çizilen konumu kapsar",
+ "clash.motion.unbounded": "formülü hareket yolunu sınırlamıyor",
+ "clash.motion.run": "Hareketi denetle",
+ "clash.motion.blocked": "Hareket engelleniyor",
+ "clash.motion.busy": "Hareket denetimi sürüyor"
 }

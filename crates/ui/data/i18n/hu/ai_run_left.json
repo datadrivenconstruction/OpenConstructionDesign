@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "Megállt itt: {what}, kimaradt: {left}.",
+ "ai.stopped.person": "Ön állította le, kimaradt: {left}.",
+ "ai.stopped.calls": "ezek a hívások nem futottak le: {calls}",
+ "ai.stopped.rest": "a kérés többi része, nem készült el",
+ "ai.cost.chat_total": "teljes csevegés: {n} token",
+ "ai.cost.price_date": "árak ekkori állapot szerint: {date}",
+ "ai.cost.estimated": "A kiszolgáló nem jelzett felhasználást: a tokeneket a szöveg mérete alapján számoljuk, és ár nem jelenik meg.",
+ "ai.cost.no_price": "nincs ár",
+ "ai.cost.price_old": "Ezek az árak 90 napnál régebbiek; ellenőrizze őket a szolgáltatónál.",
+ "ai.settings.price_date": "Árak dátuma",
+ "ai.settings.price_date_bad": "A dátumot ÉÉÉÉ-HH-NN alakban írja be.",
+ "ai.settings.limits_unknown": "Minden kérés előtt a méretét az elküldendő szövegből becsüljük meg, a válasz pedig a megmaradt kereten belül marad. Előre nem ismert, hogyan számolja a szolgáltató a tokeneket, a gyorsítótár-kedvezményeket és az egyéb díjakat, ezért a korlát kissé túlléphető; az első kérés akkor is elküldésre kerül, ha már a szövege meghaladja a tokenkorlátot. Árak nélkül a pénzkorlát semmit sem állít le; az ár nélküli második modell a fő modell árán számít a korlátba."
+}

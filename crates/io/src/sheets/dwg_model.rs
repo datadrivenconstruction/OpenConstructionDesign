@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The model's sheets as one DWG file: the one path of `ddc open --export dwg`, File > Export,
-//! the sheets window and the assistant's `export_dwg`. A sheet is composed with English labels
-//! and metric captions whatever the interface language is, so every door writes the same bytes
+//! the sheets window and the assistant's `export_dwg`. Words and schedules are the caller's
+//! (the document language), never the interface language, so every door writes the same bytes
 //! for the same model. The work is stepwise (one sheet per call) so a window can show phase and
 //! count and stop between two sheets.
 
+use std::collections::HashMap;
 use std::sync::OnceLock;
 
 use ddc_model::{Model, SheetDef};
@@ -15,6 +16,9 @@ use crate::dwg::DwgWriteReport;
 
 /// Why a model cannot be exported as sheets.
 pub const NO_SHEET: &str = "the model has no sheet to write as DWG";
+
+/// Starts a note about something a written sheet leaves empty or unresolved.
+pub const INCOMPLETE: &str = "incomplete: ";
 
 /// The finished file and what the export has to say about it.
 pub struct DwgFile {
@@ -52,8 +56,13 @@ pub fn drawings_left_out(m: &Model) -> Option<String> {
     Some(format!("reference drawings are not written here, print the sheets from the program: {}{more}", first.join(", ")))
 }
 
+/// The sheet words of a language.
+pub type Words = Box<dyn Fn(&str) -> String + Send>;
+
 /// Sheets composed one by one, then written as one file.
 pub struct DwgBuild {
+    words: Option<Words>,
+    tables: HashMap<String, Table>,
     sheets: Vec<(i64, SheetDef)>,
     refs: SheetRefs,
     done: Vec<(SheetDef, SheetDrawing)>,
@@ -68,12 +77,19 @@ impl DwgBuild {
             return Err(NO_SHEET.into());
         }
         let refs = SheetRefs::load(m).map_err(|e| e.to_string())?;
-        Ok(DwgBuild { sheets, refs, done: vec![], notes: drawings_left_out(m).into_iter().collect(), units: LengthUnits::Metric })
+        Ok(DwgBuild { words: None, tables: HashMap::new(), sheets, refs, done: vec![], notes: drawings_left_out(m).into_iter().collect(), units: LengthUnits::Metric })
     }
 
     /// Dimension captions and level marks in these units (default metric).
     pub fn in_units(mut self, units: LengthUnits) -> DwgBuild {
         self.units = units;
+        self
+    }
+
+    /// The words and schedule tables the sheets print (default: English words, no tables).
+    pub fn in_words(mut self, words: Words, tables: HashMap<String, Table>) -> DwgBuild {
+        self.words = Some(words);
+        self.tables = tables;
         self
     }
 
@@ -97,17 +113,20 @@ impl DwgBuild {
         let Some((id, def)) = self.sheets.get(i) else {
             return Ok(true);
         };
-        let none = |_: &str| -> Option<Table> { None };
+        let tables = |k: &str| self.tables.get(k).cloned();
+        let text = |k: &str| self.words.as_ref().map_or_else(|| english(k), |w| w(k));
         let ctx = Ctx {
             units: self.units,
-            schedules: &none,
+            schedules: &tables,
             index: Some((i + 1, self.sheets.len())),
             paper: None,
-            text: &english,
+            text: &text,
             refs: Some(&self.refs),
         };
         let c = print_composed(m, *id, &ctx).map_err(|e| format!("{}: {e}", def.number))?;
         self.notes.extend(c.warnings.iter().map(|w| format!("{}: {w}", def.number)));
+        let note = |(i, w): (usize, &String)| format!("{}{}: {w}", if i < c.blank { "" } else { INCOMPLETE }, def.number);
+        self.notes.extend(c.unfilled.iter().enumerate().map(note));
         self.done.push((def.clone(), c.drawing));
         Ok(self.done.len() == self.sheets.len())
     }

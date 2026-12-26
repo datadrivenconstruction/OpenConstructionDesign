@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Koloruje elementy według stanu w rzucie i 3D. Resetuj widok zdejmuje kolory.",
  "erp_revs.title": "Wersje",
  "erp_revs.untold": "Różnice tej wersji nie są znane.",
- "erp_revs.without": "ERP nie ma różnic dla tej wersji."
+ "erp_revs.without": "ERP nie ma różnic dla tej wersji.",
+ "erp_revs.cost.col.cost": "Δ koszt",
+ "erp_revs.cost.col.position": "Pozycja",
+ "erp_revs.cost.hint": "Ceny pochodzą z ERP i nie są przechowywane w modelu.",
+ "erp_revs.cost.line": "{name}: ilość {qty} {unit}, cena jednostkowa {rate}",
+ "erp_revs.cost.no_estimate": "Projekt nie ma jeszcze kosztorysu w ERP.",
+ "erp_revs.cost.no_price": "brak ceny",
+ "erp_revs.cost.no_route": "Ten ERP nie podaje, jak rewizja wpływa na kosztorys.",
+ "erp_revs.cost.none": "Ta rewizja nie zmienia żadnej pozycji kosztorysu.",
+ "erp_revs.cost.not_here": "Elementów tej pozycji nie ma w tym modelu.",
+ "erp_revs.cost.show_tip": "Zaznacza elementy pozycji i pokazuje je w widoku.",
+ "erp_revs.cost.title": "Kosztorys w ERP",
+ "erp_revs.cost.total": "Kosztorys {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Pozycje bez ceny w ERP: {n}.",
+ "erp_revs.cost.variant": "Rewizja {n}: {after} ({delta} względem tej)"
 }

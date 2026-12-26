@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "배관 내, 단열 없는 벽",
  "ce.laying.clipped": "클립 고정, 노출",
  "ce.laying.tray": "케이블 트레이, 공중",
- "ce.laying.ground": "지중"
+ "ce.laying.ground": "지중",
+ "ce.assume.closed_tray": "밀폐형 트레이로 계산: 더 작고 안전한 전류값입니다.",
+ "ce.assume.soil": "건조한 토양에 직접 매설. 여기의 온도는 토양 온도입니다.",
+ "ce.resize": "회로는 {old} mm²이고 계산 결과는 {new} mm²입니다. 적용하기 전에는 아무것도 바뀌지 않습니다.",
+ "ce.source.model": "전류는 프로그램 자체 열 모델로 계산하며 전기 기술자의 확인이 필요합니다. IEC 또는 DIN 적합성 증명이 아닙니다. 사용자 값은 선택 사항입니다. 다루지 않는 조건: 단열재 속 배관, 직사광선, 고조파. 이 경우 케이블의 허용전류는 더 작습니다.",
+ "ce.standard": "케이블 전류",
+ "ce.standard.model": "자체 열 모델"
 }

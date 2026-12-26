@@ -819,6 +819,34 @@ pub struct PlanState {
     pub origin: HashMap<u32, u32>,
 }
 
+/// Rows of the plan's slots, by the category a reference names.
+pub struct SlotRefs<'a> {
+    plan: &'a PlanState,
+    /// Rows each item made, read once.
+    made: std::cell::RefCell<HashMap<u32, HashSet<ElKey>>>,
+}
+
+impl SlotRefs<'_> {
+    /// The row slot `n` made; `None` when it made another kind of element than `cat`, whose row
+    /// number would name a stranger.
+    pub fn row(&self, cat: &str, n: u32) -> Option<i64> {
+        let id = *self.plan.slots.get(&n)?;
+        let Some(want) = ref_cat(cat).map(table_of).filter(|t| !t.is_empty()) else { return Some(id) };
+        let Some(owner) = self.plan.slot_owner.get(&n) else { return Some(id) };
+        let item = self.plan.items.iter().find(|i| i.id == *owner);
+        if let Some(PlanOp::Create { slot0, items, .. }) = item.map(|i| &i.op) {
+            let new = n.checked_sub(*slot0).and_then(|i| items.get(i as usize));
+            return new.is_none_or(|e| table_of(e.cat()) == want).then_some(id);
+        }
+        let mut all = self.made.borrow_mut();
+        let made = all.entry(*owner).or_insert_with(|| {
+            let steps = self.plan.steps.iter().filter(|s| s.0 == *owner).flat_map(|s| s.1.iter());
+            steps.flat_map(super::exec::created_keys).collect()
+        });
+        (made.is_empty() || made.contains(&(want.to_string(), id))).then_some(id)
+    }
+}
+
 impl PlanState {
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()
@@ -885,6 +913,11 @@ impl PlanState {
             }
         }
         None
+    }
+
+    /// Reads `cat:nK` references of this plan.
+    pub fn slot_refs(&self) -> SlotRefs<'_> {
+        SlotRefs { plan: self, made: Default::default() }
     }
 
     /// Dependencies from slots plus parameters this item writes by name.
@@ -1402,14 +1435,8 @@ pub fn unasked_keys(ed: &Editor, text: &str) -> Vec<Key> {
 /// How many valid keys a refused filter names.
 const KEYS_SHOWN: usize = 60;
 
-/// A filter comparing a key that no element of the model carries would match nothing without a
-/// word: it is refused, naming the keys a filter can read here.
-pub fn check_filter_keys(ed: &Editor, e: &query::Expr) -> Result<(), String> {
-    let mut asked = vec![];
-    query::compared_keys(e, &mut asked);
-    if asked.is_empty() {
-        return Ok(());
-    }
+/// Every key a filter or a `fields` list can name on this model.
+pub fn filter_key_names(ed: &Editor) -> Vec<String> {
     let listed = rows::listed(ed);
     let mut known = query::known_keys(&listed);
     if listed.iter().any(|r| matches!(r.cat, "wall" | "door" | "window" | "opening")) {
@@ -1422,6 +1449,18 @@ pub fn check_filter_keys(ed: &Editor, e: &query::Expr) -> Result<(), String> {
     if listed.iter().any(|r| r.cat == "room") && !known.iter().any(|x| x == rows::ROOM) {
         known.push(rows::ROOM.to_string());
     }
+    known
+}
+
+/// A filter comparing a key that no element of the model carries would match nothing without a
+/// word: it is refused, naming the keys a filter can read here.
+pub fn check_filter_keys(ed: &Editor, e: &query::Expr) -> Result<(), String> {
+    let mut asked = vec![];
+    query::compared_keys(e, &mut asked);
+    if asked.is_empty() {
+        return Ok(());
+    }
+    let known = filter_key_names(ed);
     let bad: Vec<String> = asked.into_iter().filter(|k| !known.contains(k)).collect();
     if bad.is_empty() {
         return Ok(());
@@ -1447,15 +1486,20 @@ pub fn filter_keys(ed: &Editor, text: &str) -> Result<Vec<Key>, PlanError> {
     if !q.set.is_empty() {
         return Err(bad("a filter cannot assign values".into()));
     }
-    check_filter_keys(ed, &q.expr).map_err(PlanError)?;
+    let expr = query::ref_terms(q.expr, text);
+    check_filter_keys(ed, &expr).map_err(PlanError)?;
     let env = query::Env::tool(ed);
-    let f = query::Filter::new(&q.expr, &env);
+    let f = query::Filter::new(&expr, &env);
     let keys: Vec<Key> = rows::listed_for(ed, Some(text))
         .iter()
         .filter(|r| f.test(r))
         .map(rows::key_of)
         .collect();
-    super::readset::note(|r| r.filter(ed.model.sql(), &q.expr, &keys));
+    let found: Vec<(&str, i64)> = keys.iter().map(|k| (k.cat, k.id)).collect();
+    if let Some(why) = query::ambiguous_id(text, &found) {
+        return Err(bad(why));
+    }
+    super::readset::note(|r| r.filter(ed.model.sql(), &expr, &keys));
     Ok(keys)
 }
 
@@ -1500,8 +1544,17 @@ fn id_of(slots: &HashMap<u32, i64>, r: &ElRef) -> Result<i64, PlanError> {
         IdOrNew::New(n) => slots
             .get(&n)
             .copied()
-            .ok_or_else(|| PlanError(format!("no new element n{n} in this plan"))),
+            .ok_or_else(|| PlanError(CmdError::wire(ErrorCode::NotFound, no_new(&r.text(), slots)))),
     }
+}
+
+/// A `cat:nK` no call of this session made, with the numbers that exist.
+pub(super) fn no_new(asked: &str, slots: &HashMap<u32, i64>) -> String {
+    let have = match (slots.keys().min(), slots.keys().max()) {
+        (Some(a), Some(b)) => format!("new ones here are n{a}..n{b}"),
+        _ => "nothing was added here yet".to_string(),
+    };
+    format!("no new element {asked}: {have}; a saved element is cat:ID (query_elements)")
 }
 
 fn param_cat(table: &str, cat: &str) -> String {
@@ -1548,16 +1601,17 @@ fn type_of_table(table: &str) -> Option<(&'static str, &'static str)> {
     })
 }
 
-/// `cat:nK` in a text value with K a slot of this plan becomes `cat:ID`, the row it made.
-fn with_slot_ids(text: &str, slots: &HashMap<u32, i64>) -> String {
+/// `cat:nK` in a text value becomes `cat:ID` where `row` knows the row slot K made as a `cat`.
+pub(super) fn with_slot_ids(text: &str, row: &dyn Fn(&str, u32) -> Option<i64>) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(i) = rest.find(":n") {
         let (head, tail) = rest.split_at(i);
         let digits: String = tail[2..].chars().take_while(char::is_ascii_digit).collect();
-        let named = head.chars().next_back().is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
+        let cat = head.rsplit(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).next().unwrap_or_default();
+        let named = cat.chars().next_back().is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
         out.push_str(head);
-        match digits.parse::<u32>().ok().filter(|_| named).and_then(|n| slots.get(&n)) {
+        match digits.parse::<u32>().ok().filter(|_| named).and_then(|n| row(cat, n)) {
             Some(id) => {
                 out.push_str(&format!(":{id}"));
                 rest = &tail[2 + digits.len()..];
@@ -1584,7 +1638,7 @@ fn compile_assign(
     // a roof's walls or join may name elements of this plan: wall:n4 is the row slot 4 became
     for a in set.iter_mut().filter(|a| matches!(a.key.as_str(), "walls" | "join")) {
         if let query::Val::Lit(text) = &mut a.val {
-            *text = with_slot_ids(text, cx.slots);
+            *text = with_slot_ids(text, &|_, n| cx.slots.get(&n).copied());
         }
     }
     let mut edits: Vec<Edit> = din277_assign(&mut set, &mut defs)?.into_iter().collect();
@@ -1717,7 +1771,7 @@ fn compile_assign(
         let owned: Vec<query::Assign> = fields.into_iter().cloned().collect();
         let field_edits =
             query::assign_edits_in(&cx.ed.model, cx.ed.tool.units, query::NumIn::Tool, &sels, &owned)
-                .map_err(|e| PlanError(e.to_string()))?;
+                .map_err(|e| PlanError(format!("{e}{}", who_can(&e))))?;
         // an opening size passes the checks of the panel: an element that fails is skipped with
         // its reason; when every one fails, the item stops and names the first
         let (kept, refused) = crate::multi_edit::screen_openings(&cx.ed, field_edits);
@@ -1788,6 +1842,20 @@ fn not_settable(m: &ddc_model::Model, k: &Key, key: &str) -> String {
     format!("field {field} cannot be set on {}: use one of {}", k.cat, have.join(", "))
 }
 
+/// What does the thing a refused field asked for.
+fn who_can(e: &query::QErr) -> &'static str {
+    let why = |k: &str| e.args.iter().any(|a| matches!(&a.1, query::QArg::Key(x) if *x == k));
+    if why("query.why.wall_thickness") {
+        " (edit_wall_type resizes the type's layers; list_types cat wall_type)"
+    } else if why("query.why.slab_thickness") {
+        " (edit_type changes the floor type)"
+    } else if e.key == "query.err.cannot_change" {
+        " (a field the model lacks, such as fire_rating, is made with add_param, then set)"
+    } else {
+        ""
+    }
+}
+
 type Routed = HashSet<(ElKey, String)>;
 
 /// Sets the fields the element API holds, one step per element and field; the rest is returned.
@@ -1851,6 +1919,9 @@ fn route_fam_params<'a>(
     out: &mut Vec<ModelStep>,
 ) -> Result<Vec<&'a query::Assign>, PlanError> {
     let mut left = vec![];
+    let mut steps = vec![];
+    // by component and family: the values set, and how the call wrote them
+    let mut changed: std::collections::BTreeMap<(i64, i64), (Vec<(String, String)>, Vec<String>)> = Default::default();
     for a in fields {
         let mut rest = false;
         for k in keys {
@@ -1879,6 +1950,7 @@ fn route_fam_params<'a>(
                     super::fmt::text(&p.name)
                 )));
             };
+            let given = format!("{}={}", p.name, super::fmt::text(text));
             let text = match (p.kind.is_text(), a.val.clone()) {
                 (true, _) => text.clone(),
                 (false, query::Val::Metres(x)) => format!("{x}m"),
@@ -1891,14 +1963,28 @@ fn route_fam_params<'a>(
                     }
                 }
             };
+            let of = changed.entry((k.id, fid)).or_default();
+            of.0.push((p.name.clone(), text.clone()));
+            of.1.push(given);
             let step = super::modify_plan::ToolStep::FamParam { inst: k.id, fid, name: p.name.clone(), text };
-            push(cx, out, ModelStep::Tool { step, expect: vec![] })?;
+            steps.push(ModelStep::Tool { step, expect: vec![] });
             cx.declared.insert(k.el());
             routed.insert((k.el(), a.key.clone()));
         }
         if rest {
             left.push(a);
         }
+    }
+    // before the steps: a pushed step has already changed the copy the rules are read on
+    for ((inst, fid), (values, given)) in changed {
+        let broken = crate::fam_params_ui::rules_broken_by(&cx.ed.model, inst, fid, &values);
+        if !broken.is_empty() {
+            let msg = format!("{}: {}", given.join(", "), broken.join("; "));
+            return Err(PlanError(CmdError::wire(ErrorCode::InvalidArgs, msg)));
+        }
+    }
+    for s in steps {
+        push(cx, out, s)?;
     }
     Ok(left)
 }
@@ -2334,6 +2420,17 @@ pub(super) fn compile_create(
     items: &[NewElem],
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
+    compile_create_in(cx, slot0, items, None, out)
+}
+
+/// [`compile_create`]; `project`: the slabs of the generated project the elements belong to.
+pub(super) fn compile_create_in(
+    cx: &mut CompileCx<'_>,
+    slot0: u32,
+    items: &[NewElem],
+    project: Option<&[i64]>,
+    out: &mut Vec<ModelStep>,
+) -> Result<(), PlanError> {
     let mut i = 0;
     while i < items.len() {
         let same =
@@ -2360,7 +2457,12 @@ pub(super) fn compile_create(
         for e in group {
             standard_type(cx, e, out)?;
         }
-        let step = resolve_group(cx, group)?;
+        let mut step = resolve_group(cx, group)?;
+        if let (Some(own), ModelStep::Add { elem, .. }) = (project, &mut step) {
+            if let NewResolved::Stair(s) = &**elem {
+                **elem = NewResolved::ProjectStair(s.clone(), own.to_vec());
+            }
+        }
         let ids = push(cx, out, step)?;
         if ids.len() != group.len() {
             return Err(PlanError(format!(
@@ -2562,7 +2664,14 @@ pub(super) fn resolve_group(
             } => rooms.push(RoomSpec {
                 level: *level,
                 name: name.clone(),
-                number: number.clone(),
+                number: match number.trim() {
+                    "" => {
+                        let mut used = crate::tools::room::numbers(&cx.ed.model, *level).map_err(|e| PlanError(e.to_string()))?;
+                        used.extend(rooms.iter().filter(|r: &&RoomSpec| r.level == *level).map(|r| r.number.clone()));
+                        crate::tools::room::next_free(&used)
+                    }
+                    _ => number.clone(),
+                },
                 point: *point,
                 height: *height,
             }),
@@ -3400,7 +3509,7 @@ fn counted(table: &str) -> bool {
 
 /// A row that says nothing about its element of `MORE_TABLES`: worked out again after a change
 /// elsewhere, or rewritten with the same numbers up to rounding.
-fn left_as_it_was(r: &ddc_model::RowDiff) -> bool {
+pub(super) fn left_as_it_was(r: &ddc_model::RowDiff) -> bool {
     let Some(owner) = r.owner.as_ref().filter(|o| rows::MORE_TABLES.contains(&o.0.as_str())) else {
         return false;
     };
@@ -3973,10 +4082,18 @@ mod slot_id_tests {
     #[test]
     fn plan_slots_in_a_value_become_the_rows_they_made() {
         let slots: HashMap<u32, i64> = [(5, 41), (7, 43)].into_iter().collect();
-        assert_eq!(with_slot_ids("wall:n5, wall:n7", &slots), "wall:41, wall:43");
-        assert_eq!(with_slot_ids("wall:12, wall:n9", &slots), "wall:12, wall:n9", "no such slot: as written");
-        assert_eq!(with_slot_ids("roof:n5", &slots), "roof:41");
-        assert_eq!(with_slot_ids("none", &slots), "none");
-        assert_eq!(with_slot_ids(":n5", &slots), ":n5", "no category before it");
+        let ids = |t: &str| with_slot_ids(t, &|_, n| slots.get(&n).copied());
+        assert_eq!(ids("wall:n5, wall:n7"), "wall:41, wall:43");
+        assert_eq!(ids("wall:12, wall:n9"), "wall:12, wall:n9", "no such slot: as written");
+        assert_eq!(ids("roof:n5"), "roof:41");
+        assert_eq!(ids("none"), "none");
+        assert_eq!(ids(":n5"), ":n5", "no category before it");
+    }
+
+    #[test]
+    fn a_slot_is_read_only_as_the_kind_it_made() {
+        let kinds = [(5, ("wall", 41)), (6, ("steel_conn", 1))];
+        let row = |cat: &str, n: u32| kinds.iter().find(|k| k.0 == n && k.1 .0 == cat).map(|k| k.1 .1);
+        assert_eq!(with_slot_ids("(steel_conn:n6), steel_conn:n5", &row), "(steel_conn:1), steel_conn:n5");
     }
 }

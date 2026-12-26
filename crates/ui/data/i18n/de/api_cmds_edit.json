@@ -81,5 +81,6 @@
  "api.cmd.brace_frame": "Verbände, Wandscheiben oder ein Kern für ein Tragwerk",
  "api.cmd.size_foundations": "Fundamente unter Stützen und Wänden aus Last und Boden",
  "api.cmd.connect_frame": "Anschlüsse an allen Stabenden eines Tragwerks",
- "api.cmd.reinforce_members": "Bewehrung aller Betonbauteile"
+ "api.cmd.reinforce_members": "Bewehrung aller Betonbauteile",
+ "api.cmd.set_loads": "Lasten auf Bauteilen setzen oder entfernen"
 }

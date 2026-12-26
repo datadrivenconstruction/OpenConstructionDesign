@@ -76,6 +76,10 @@ pub(super) fn snapshot(db: &Connection, clip: &mut Clip) -> Result<(), Error> {
         if let Some(i) = tex {
             images.extend(rows.iter().filter_map(|r| text(&r[i])).map(str::to_string));
         }
+        let maps: Vec<usize> = ["map_normal", "map_rough", "map_tone"].iter().filter_map(|n| cols.iter().position(|c| c == n)).collect();
+        for &i in &maps {
+            images.extend(rows.iter().filter_map(|r| text(&r[i])).map(str::to_string));
+        }
         let mut img_rows = vec![];
         if has_table(db, "material_image")? && !images.is_empty() {
             // the system clipboard holds the whole text: images past the budget are left out
@@ -108,6 +112,14 @@ pub(super) fn snapshot(db: &Connection, clip: &mut Clip) -> Result<(), Error> {
                     if let Some(k) = kind {
                         r[k] = Value::Null;
                     }
+                }
+            }
+        }
+        let kept: BTreeSet<&str> = img_rows.iter().filter_map(|r| text(&r[0])).collect();
+        for &i in &maps {
+            for r in &mut rows {
+                if text(&r[i]).is_some_and(|h| !kept.contains(h)) {
+                    r[i] = Value::Null;
                 }
             }
         }

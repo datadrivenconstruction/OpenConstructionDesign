@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "सुधार लागू करें",
  "clash_list.err.tol": "सहनशीलता: लंबाई लिखें (0 या अधिक), जैसे 50 या 2 in",
  "clash_list.sleeve_no_host": "स्लीव के लिए जोड़े में दीवार या स्लैब चाहिए",
- "clash_list.err.gap": "अंतर: लंबाई लिखें (0 या अधिक), जैसे 50 या 2 in"
+ "clash_list.err.gap": "अंतर: लंबाई लिखें (0 या अधिक), जैसे 50 या 2 in",
+ "clash_list.fix_all": "ऐसे सभी ठीक करें",
+ "clash_list.fix_all_apply": "{n} ठीक करें",
+ "clash_list.fix_all_done": "{found} में से {fixed} क्रॉसिंग एक चरण में ठीक की गईं",
+ "clash_list.fix_all_hint": "एक ही तरह के तत्व से गुज़रने वाली एक ही सिस्टम की हर क्रॉसिंग पर चुना गया समाधान; पहले संख्या दिखती है, और एक बार पूर्ववत करने से सब लौट आता है",
+ "clash_list.fix_all_none": "इस समूह में ठीक करने के लिए कुछ नहीं",
+ "clash_list.fix_all_preview": "{found} में से {fixable} क्रॉसिंग ठीक की जा सकती हैं, {skipped} वैसी ही रहेंगी"
 }

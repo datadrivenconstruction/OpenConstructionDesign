@@ -238,6 +238,10 @@ fn a_project_replaced_during_the_delivery_gets_no_file_of_its_own() {
     build_into(&mut app.ed.model, 2).unwrap();
     app.ed.reload().unwrap();
     app.ed.model.add_level("of the first project", 60.0).unwrap();
+    // the title blocks print these: with both given no sheet has an empty field
+    let mut info = app.ed.model.project_info().unwrap();
+    (info.address, info.client) = ("Main Street 1".into(), "Example Housing Ltd".into());
+    app.ed.model.set_project_info(&info).unwrap();
     let dir = temp_dir("swap");
     let mut r = Review::new(&app, false);
     r.outputs = Outputs::defaults();
@@ -258,7 +262,10 @@ fn a_project_replaced_during_the_delivery_gets_no_file_of_its_own() {
     let pages = pdf.windows(page.len()).filter(|w| w == page).count();
     assert!(pages == sheets && sheets > 2, "{pages} pages of {sheets} sheets");
     match &run.rows()[0].state {
-        State::Done { note: Some(n), .. } => assert!(!n.contains('\n'), "every sheet printed, nothing to report: {n}"),
+        State::Done { note: Some(n), .. } => {
+            assert!(!n.contains('\n'), "every sheet printed, nothing to report: {n}");
+            assert!(!n.contains(".writing-"), "names the folder of the files, not the one they were written in: {n}");
+        }
         s => panic!("{s:?}"),
     }
     let ifc = std::fs::read_to_string(&files(&run, Kind::Ifc)[0]).unwrap();

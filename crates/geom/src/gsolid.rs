@@ -6,6 +6,8 @@
 //! with arcs, Pappus-Guldinus, prismatoid); the mesh serves views, sections and host cuts.
 
 use crate::arc::BulgeRing;
+use crate::component::edges::Rule;
+use crate::component::{edged_prism, Axis};
 use crate::frame3::{self, Smooth};
 use crate::math::{v2, v3, Tol, V2, V3};
 use crate::mesh::Mesh;
@@ -145,6 +147,19 @@ impl Path3 {
     }
 }
 
+/// Edges of an extrusion rounded (`chamfer` false, `size` the radius) or cut at 45 degrees
+/// (`size` the setback). `top` are the edges of the end at `end`, `sides` those along the depth;
+/// `along` keeps only edges running along that local axis.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EdgeCut {
+    pub chamfer: bool,
+    pub size: f64,
+    pub top: bool,
+    pub bottom: bool,
+    pub sides: bool,
+    pub along: Option<Axis>,
+}
+
 /// Solid kind. Angles are radians; profiles lie in the local xy plane of the work plane.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Form {
@@ -153,6 +168,13 @@ pub enum Form {
         profile: Section,
         start: f64,
         end: f64,
+    },
+    /// An extrusion with edges rounded or cut; one opening at most.
+    Edged {
+        profile: Section,
+        start: f64,
+        end: f64,
+        edges: EdgeCut,
     },
     /// Bottom contour at z = 0, top at z = height; linear blend between corresponding points.
     Blend {
@@ -181,7 +203,7 @@ pub enum Form {
 impl Form {
     pub fn kind(&self) -> &'static str {
         match self {
-            Form::Extrusion { .. } => "extrusion",
+            Form::Extrusion { .. } | Form::Edged { .. } => "extrusion",
             Form::Blend { .. } => "blend",
             Form::Revolve { .. } => "revolve",
             Form::Sweep { .. } => "sweep",
@@ -204,6 +226,8 @@ pub enum FormError {
     Path(String),
     /// Solid self-intersects (path joint sharper than the profile radius, etc.).
     SelfIntersect(String),
+    /// The edges cannot be rounded or cut as asked.
+    Edge(String),
 }
 
 impl std::fmt::Display for FormError {
@@ -215,6 +239,7 @@ impl std::fmt::Display for FormError {
             FormError::Axis => f.write_str("axis is degenerate or crosses the profile"),
             FormError::Path(m) => write!(f, "path: {m}"),
             FormError::SelfIntersect(m) => write!(f, "self-intersection: {m}"),
+            FormError::Edge(m) => f.write_str(m),
         }
     }
 }
@@ -456,6 +481,18 @@ pub fn validate(f: &Form) -> Result<(), FormError> {
             check_section(profile)?;
             if !(start.is_finite() && end.is_finite() && end - start > 1e-6) {
                 return Err(FormError::Depth);
+            }
+        }
+        Form::Edged { profile, start, end, edges } => {
+            check_section(profile)?;
+            if !(start.is_finite() && end.is_finite() && end - start > 1e-6) {
+                return Err(FormError::Depth);
+            }
+            if !(edges.size.is_finite() && edges.size > 1e-6) {
+                return Err(FormError::Edge("the size of a chamfer or radius must be positive".into()));
+            }
+            if profile.holes.len() > 1 {
+                return Err(FormError::Edge("edges of a body with several openings cannot be chamfered or rounded".into()));
             }
         }
         Form::Blend {
@@ -1024,6 +1061,20 @@ pub fn mesh(f: &Form, fr: &Frame, sag: f64) -> Result<Mesh, FormError> {
             };
             loft(&[st(*start), st(*end)], Some((c.clone(), c)), false)
         }
+        Form::Edged { profile, start, end, edges } => {
+            let (pos, triangles) = edged(profile, [*start, *end], edges, sag)?;
+            let mut m = Mesh {
+                positions: pos.into_iter().map(w).collect(),
+                face_of: vec![0; triangles.len()],
+                triangles,
+            };
+            if m.volume() < 0.0 {
+                for t in &mut m.triangles {
+                    t.swap(1, 2);
+                }
+            }
+            m
+        }
         Form::Blend {
             bottom,
             top,
@@ -1058,11 +1109,16 @@ pub fn mesh(f: &Form, fr: &Frame, sag: f64) -> Result<Mesh, FormError> {
                 .map(|p| d.cross(*p - *axis_o).abs())
                 .fold(0.0, f64::max);
             let full = full_turn(da);
-            let k = (da / step_for(rmax, sag)).ceil().max(2.0) as usize;
+            // a small turned part stays round: never off its circle by more than 0.5 % of the radius
+            let k = (da / step_for(rmax, sag.min(rmax * 0.005))).ceil().max(2.0) as usize;
             let ao = v3(axis_o.x, axis_o.y, 0.0);
             let ad = v3(d.x, d.y, 0.0);
             let rot = |q: V2, phi: f64| {
                 let p = v3(q.x, q.y, 0.0) - ao;
+                // a point on the axis is the same in every ring, else rounding leaves slivers there
+                if ad.cross(p).len() < 1e-9 {
+                    return w(v3(q.x, q.y, 0.0));
+                }
                 let (c, s) = (phi.cos(), phi.sin());
                 let r = p * c + ad.cross(p) * s + ad * (ad.dot(p) * (1.0 - c));
                 w(ao + r)
@@ -1137,6 +1193,63 @@ pub fn mesh(f: &Form, fr: &Frame, sag: f64) -> Result<Mesh, FormError> {
     Ok(m)
 }
 
+// ---------- edges ----------
+
+/// A size counts as fitting only when nothing had to be cut down.
+const EDGE_FIT: f64 = 1.0 - 1e-9;
+
+/// Triangles of an edged extrusion in local coordinates; a size too big for the body is
+/// refused with the largest one that fits.
+#[allow(clippy::type_complexity)]
+fn edged(s: &Section, z: [f64; 2], e: &EdgeCut, sag: f64) -> Result<(Vec<V3>, Vec<[u32; 3]>), FormError> {
+    let (outer, holes) = oriented(s, sag);
+    let hole: Vec<V2> = holes.first().map(|h| h.iter().rev().copied().collect()).unwrap_or_default();
+    let rings = || std::iter::once(&s.outer).chain(&s.holes);
+    let smooth = |r: &BulgeRing| !r.bulges.is_empty() && r.bulges.iter().all(|b| *b != 0.0);
+    if e.sides && e.along.is_none_or(|a| a == Axis::Z) && rings().any(|r| !smooth(r) && r.bulges.iter().any(|b| *b != 0.0)) {
+        return Err(FormError::Edge(
+            "side edges of an outline with arcs cannot be chamfered or rounded; take the top or bottom edges".into(),
+        ));
+    }
+    let round = [smooth(&s.outer), s.holes.first().is_some_and(smooth)];
+    let seg = if sag < 1e-4 { 96 } else { 32 };
+    let run = |size: f64| {
+        let ru = Rule {
+            chamfer: e.chamfer,
+            a: size,
+            b: size,
+            top: e.top,
+            bottom: e.bottom,
+            side: e.sides,
+            convex: false,
+            along: e.along,
+            longer: 0.0,
+        };
+        edged_prism(&outer, &hole, round, z, &ru, seg)
+    };
+    match run(e.size) {
+        Ok(Some((p, t, fit))) if fit >= EDGE_FIT => return Ok((p, t)),
+        Ok(None) => return Err(FormError::Edge("no edge of the body matches this selection".into())),
+        _ => {}
+    }
+    let (mut lo, mut hi) = (0.0, e.size);
+    for _ in 0..24 {
+        let mid = (lo + hi) / 2.0;
+        if matches!(run(mid), Ok(Some((.., fit))) if fit >= EDGE_FIT) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    let mm = |v: f64| (v * 1e4).floor() / 10.0;
+    Err(FormError::Edge(format!(
+        "{} of {} mm is too large for this body; the largest is {} mm",
+        if e.chamfer { "a chamfer" } else { "a radius" },
+        (e.size * 1e4).round() / 10.0,
+        mm(lo)
+    )))
+}
+
 // ---------- quantities ----------
 
 /// Volume and area: extrusion, revolution, sweep along a polyline are exact (path arcs use
@@ -1155,6 +1268,11 @@ pub fn quantities(f: &Form) -> Result<Qty, FormError> {
                 volume: a * h,
                 area: 2.0 * a + perimeter(profile) * h,
             }
+        }
+        // chamfers of straight edges are flat faces, so the mesh is exact; arcs are faceted
+        Form::Edged { .. } => {
+            let m = mesh(f, &Frame::default(), 1e-5)?;
+            Qty { volume: m.volume(), area: m.area() }
         }
         Form::Blend {
             bottom,

@@ -74,5 +74,11 @@
  "clash.gone": "not found in the last run",
  "clash.err.tolerance": "Tolerance: enter a number of mm, 0 or more",
  "clash.err.gap": "Gap: enter a number of mm, 0 or more",
- "clash.stale": "The model changed during the check: result discarded, run the check again."
+ "clash.stale": "The model changed during the check: result discarded, run the check again.",
+ "clash.motion.label": "Motion not checked",
+ "clash.motion.not_run": "the clash check covers the drawn position only",
+ "clash.motion.unbounded": "its formula gives no bound on the travel",
+ "clash.motion.run": "Check movement",
+ "clash.motion.blocked": "Movement blocked",
+ "clash.motion.busy": "A movement check is running"
 }

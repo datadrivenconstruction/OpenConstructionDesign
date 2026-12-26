@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "Lås för våningsavstånd",
  "modify_ops.con.top_to_level": "Överkant till våning",
  "modify_ops.op.pick_offset": "Välj en vägg, ett linjeelement eller ett bjälklag",
+ "modify_ops.line.follow": "Modullinjen kan inte flyttas dit: {what} skulle förstöras. Inget har ändrats.",
  "modify_ops.line.not_line": "Det här elementet har ingen linje som kan skäras",
  "modify_ops.line.hosted": "Det följer sin värd ({what}): ändra värden eller lossa den först",
  "modify_ops.line.steel": "Stålförbindelse {what} förenar den: ta bort förbindelsen först",

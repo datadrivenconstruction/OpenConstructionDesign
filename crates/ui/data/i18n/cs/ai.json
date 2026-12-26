@@ -16,6 +16,12 @@
  "ai.fix.clash": "Vyřešit kolizi",
  "ai.fix.delete": "Odstranit přebytečné prvky",
  "ai.fix.edit": "Opravit hodnoty",
+ "ai.pictures.allow": "Povolit obrázky",
+ "ai.pictures.blind": "Použitý model nečte obrázky: pracuje, aniž by se podíval na výsledek.",
+ "ai.pictures.body": "{to} bude dostávat obrázky toho, co je ve vašem modelu vidět, včetně podkladů, aby zkontroloval a opravil svou práci.",
+ "ai.pictures.kept": "Odpověď se uchovává pro tuto adresu nebo agenta ve všech projektech. Změnit ji lze v nastavení AI asistenta.",
+ "ai.pictures.off": "Žádný obrázek nebyl odeslán: pro tuto adresu nebo agenta nejsou obrázky povoleny. Změnit to lze v nastavení AI asistenta.",
+ "ai.pictures.title": "Posílat obrázky modelu?",
  "ai.settings.preset.gateway": "Brána modelů",
  "ai.settings.preset.gateway_sub": "Jeden klíč pro mnoho modelů přes společné chatové rozhraní. Adresa je vyplněna; zobrazte modely a vyberte jeden, jeho ceny přijdou s ním.",
  "ai.unit.count": "ks",
@@ -48,7 +54,7 @@
  "ai.consent.project": "Pro tento projekt a adresu",
  "ai.consent.snapshots": "Snímky aktuálního půdorysu nebo 3D pohledu",
  "ai.consent.snapshots_hint": "Snímek ukazuje vše viditelné, včetně podkladů.",
- "ai.consent.snapshots_renders": "Bez zaškrtnutí se neodesílají snímky obrazovky ani automatické obrázky. Obrázky půdorysu, 3D a listů, které si AI sama vyžádá, se přesto odesílají.",
+ "ai.consent.snapshots_renders": "Se zaškrtnutím se odesílají snímky obrazovky, automatické obrázky i obrázky půdorysu, 3D a listů, které si AI vyžádá. Bez něj, nebo s uloženým „ne“ pro tuto adresu, se odesílají jen vyžádané obrázky půdorysu, 3D a listů. V obou případech se obrázky a stránky souborů, které přiložíte, odesílají, když je AI čte.",
  "ai.consent.stays": "Co zůstává",
  "ai.consent.stays_list": "Celý soubor projektu, sítě, trasy, data mimo požadavky.",
  "ai.consent.title": "Odeslat data na tuto adresu?",
@@ -372,5 +378,7 @@
  "ai.simple.local_none": "Na portech 11434 ani 1234 nebyl nalezen žádný server. Spusťte Ollamu nebo LM Studio a hledání opakujte.",
  "ai.simple.local_no_models": "{server} běží, ale zatím nemá žádné modely. Stáhněte si nějaký v aplikaci {server} a hledání opakujte.",
  "ai.tool.plan_rooms": "Navrhují se půdorysy",
- "ai.tool.place_underlay": "Sken pod půdorysem"
+ "ai.tool.place_underlay": "Sken pod půdorysem",
+ "ai.settings.preset.vendor_sub": "Adresa je vyplněna. Vložte svůj klíč; seznam modelů dodá poskytovatel.",
+ "ai.tool.underlay_on_sheets": "Podklady na listech"
 }

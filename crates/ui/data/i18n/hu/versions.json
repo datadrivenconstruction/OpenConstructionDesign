@@ -29,5 +29,13 @@
  "versions.why.no_file": "Még nincs mentett fájl: a verziók az első mentéstől kezdve őrződnek meg",
  "versions.why.opened_read_only": "A projekt csak olvasható módban van megnyitva",
  "versions.why.read_only": "A(z) {folder} mappa csak olvasható: ide nem lehet verziókat megőrizni. Mentse a projektet olyan mappába, amelybe tud írni",
- "versions.why.unsaved": "Előbb mentse vagy vesse el a módosításait"
+ "versions.why.unsaved": "Előbb mentse vagy vesse el a módosításait",
+ "versions.hint.keep_named": "A mentett projekt megtartása névvel ellátott verzióként; a ritkítás soha nem törli",
+ "versions.hint.named": "{name}, szerző: {author}: {message}. Jelölje be az összehasonlításhoz",
+ "versions.keep_named": "Névvel ellátott verzió megtartása",
+ "versions.message_hint": "Mi változott (nem kötelező)",
+ "versions.name_failed": "A névvel ellátott verzió nem maradt meg: {e}",
+ "versions.name_hint": "Verzió neve",
+ "versions.named": "„{name}” verzió megtartva",
+ "versions.why.no_name": "Előbb adjon meg egy nevet"
 }

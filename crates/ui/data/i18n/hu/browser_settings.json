@@ -196,5 +196,6 @@
  "wall_ext.exterior": "Külső",
  "wall_ext.interior": "Belső",
  "wall_ext.auto": "Automatikus",
- "wall_ext.auto_is": "Automatikus ({side})"
+ "wall_ext.auto_is": "Automatikus ({side})",
+ "settings.density.touch": "Érintéses"
 }

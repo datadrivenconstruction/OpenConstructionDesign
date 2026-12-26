@@ -1,0 +1,20 @@
+{
+ "requant.title": "Muling kinalkula ang mga dami",
+ "requant.show": "Ipakita ang listahan",
+ "requant.area": "lawak",
+ "requant.volume": "bolyum",
+ "requant.length": "haba",
+ "requant.surface": "ibabaw",
+ "requant.perimeter": "perimetro",
+ "requant.count": "bilang",
+ "requant.line": {
+  "one": "# dami ang nagbago: iba ang pagkalkula ng bersiyong ito. Hindi magbabago ang file hangga't hindi mo sine-save.",
+  "other": "# na dami ang nagbago: iba ang pagkalkula ng bersiyong ito. Hindi magbabago ang file hangga't hindi mo sine-save."
+ },
+ "requant.old.title": "Lumang mga numero",
+ "requant.old.warn": "Hindi kinalkula ng bersiyong ito ang mga dami ng proyekto. Ang ie-export o ipapadala ay may lumang mga numero.",
+ "requant.newer": "Kinalkula ang proyekto ng mas bagong bersiyon. Ipinapakita ang mga dami kung ano ang mga ito.",
+ "requant.continue": "Magpatuloy",
+ "requant.recalc": "Recalculate",
+ "requant.moved": "Elements moved: {n}"
+}

@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "用文字修改：{only}",
+ "ai.sel_edit.hint": "例如：向走廊方向开启",
+ "ai.sel_edit.send": "修改",
+ "ai.sel_edit.cancel": "取消",
+ "ai.sel_edit.no_key": "请先连接 AI 模型",
+ "ai.sel_edit.connect": "连接",
+ "ai.sel_edit.busy": "助手仍在工作",
+ "ai.sel_edit.only": "仅限：{only}",
+ "ai.sel_edit.only_tip": "助手只修改这些构件。点击可解除限制。",
+ "ai.sel_edit.refused": "未更改：本次编辑仅限于 {only}。"
+}

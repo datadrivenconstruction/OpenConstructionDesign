@@ -101,6 +101,7 @@
  "dset.audit.outside": "Buiten het kader: {names}",
  "dset.audit.overlap": "Liggen op elkaar: {names}",
  "dset.audit.stamp_empty": "Leeg in het titelblok: {names}",
+ "dset.audit.axis_loose": "Stramienlijnen zonder wand of kolom: {names}",
  "dset.audit.build": "Tekeningopmerkingen: {names}",
  "dset.warn.rooms_max": "Uitvergrote plattegronden tonen {n} natte ruimten; nog {rest} van andere afmetingen zijn weggelaten, de limiet van één set",
  "dset.title.foundation": "Funderingsplattegrond {level}",

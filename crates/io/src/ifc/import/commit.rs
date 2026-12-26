@@ -14,7 +14,26 @@ use rusqlite::{params, Connection, OptionalExtension};
 use super::circuits;
 use super::mep_links::{self, StoredPorts};
 use super::source::{self as isrc, RowState};
-use super::{unique, ImportReport, MemberExact, PCompHost, PProp, PVal, Plan};
+use super::{unique, ImportReport, Mark, MemberExact, PCompHost, PElem, PProp, PVal, Plan};
+
+/// Hand and side of an opening with the placement of the family in it.
+struct Stand {
+    side: bool,
+    hinge: bool,
+    comp: i64,
+    rotation: f64,
+    mirror: bool,
+}
+
+fn stand(db: &Connection, opening: i64) -> Result<Option<Stand>, Error> {
+    let sql = "SELECT o.swing_side, o.swing_hinge, c.id, c.rotation, c.mirror FROM opening o \
+               JOIN opening_comp l ON l.opening=o.id JOIN comp c ON c.id=l.comp WHERE o.id=?1";
+    Ok(db
+        .query_row(sql, [opening], |r| {
+            Ok(Stand { side: r.get(0)?, hinge: r.get(1)?, comp: r.get(2)?, rotation: r.get(3)?, mirror: r.get(4)? })
+        })
+        .optional()?)
+}
 
 /// Outcome of linking elements to existing rows.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -116,6 +135,14 @@ struct Linker<'a> {
     zombies: Vec<(&'static str, i64)>,
     /// Counts written elements and names their category; a cancel stops the commit.
     ctl: Option<&'a crate::job::Progress>,
+    /// Phases the file states, the project's phases, and the phase of an element with none.
+    said: &'a HashMap<(&'static str, usize), super::phasing::FilePhase>,
+    phases: Vec<ddc_model::Phase>,
+    rest: i64,
+    /// Mark the new elements the file says nothing about.
+    unstated: bool,
+    /// Rows whose phases changed both in the file and here: the local ones stay.
+    phases_kept: usize,
 }
 
 /// Catalog key naming an element category while it is written.
@@ -273,6 +300,7 @@ impl<'a> Linker<'a> {
         self.tick(kind)?;
         let (table, id) = row;
         let db = self.db;
+        let was = super::phasing::before(db, table, id)?;
         let before = dump(db, "prop", "ref", id, table)?;
         self.snaps.save(db, "prop", "ref", id)?;
         self.merge.ifc_guid(guid, guid);
@@ -286,7 +314,8 @@ impl<'a> Linker<'a> {
         } else {
             self.sync.updated += 1;
         }
-        Ok(())
+        // a mesh row has no phases; a converted element does
+        self.phase_row(kind, index, (table, id), Some(was))
     }
 
     /// Part GlobalIds of an element that the importer folded into one row. Replaced as a set:
@@ -314,6 +343,17 @@ impl<'a> Linker<'a> {
         Ok(())
     }
 
+    fn phase_row(&mut self, kind: &'static str, index: usize, (table, id): (&str, i64), was: Option<super::phasing::Before>) -> Result<(), Error> {
+        // a pinned element keeps its phases, as it keeps everything else
+        let pinned = self.merge.stats.pinned_ids.iter().any(|x| x.0 == table && x.1 == id);
+        let said = self.said.get(&(kind, index)).filter(|_| !pinned);
+        let db = self.db;
+        if super::phasing::row(db, &mut *self.snaps, (table, id), said, was, &self.phases, self.rest, self.unstated)? {
+            self.phases_kept += 1;
+        }
+        Ok(())
+    }
+
     /// After writing row `id` of plan element (kind, index): merge with the last import (or link
     /// a new row), properties, change count.
     fn done(&mut self, kind: &'static str, index: usize, id: i64) -> Result<(), Error> {
@@ -328,6 +368,11 @@ impl<'a> Linker<'a> {
             let ty = ddc_model::put_elem_type(db, kind, name)?;
             ddc_model::put_elem_type_of(db, kind, id, Some(ty))?;
         }
+        // read before the properties are rewritten
+        let was = match &self.pending {
+            Some((k, pid, _)) if *k == kind && *pid == id => Some(super::phasing::before(db, kind, id)?),
+            _ => None,
+        };
         // parameter values held in `pparam_val` are merged one by one in `write_params`
         let theirs = generic_props(db, kind, id, props)?;
         let mine = self
@@ -415,6 +460,7 @@ impl<'a> Linker<'a> {
                 }
             }
         }
+        self.phase_row(kind, index, (kind, id), was)?;
         Ok(())
     }
 
@@ -740,6 +786,141 @@ fn add_materials(db: &Connection, snaps: &mut Snapshots, pl: &Plan) -> Result<()
     Ok(())
 }
 
+/// The `ext_ref` key of every plan element. It is the GlobalId, unless the id is repeated in
+/// this file or was at an earlier import: then `g~named~placed~shape`. An element that cannot
+/// be told apart for certain is new (and reported), never joined to another one's row; the
+/// second value is the keys of those added beside earlier ones, the third the earlier links
+/// they might have been, which therefore stay.
+fn link_keys(
+    elems: &[PElem],
+    linked: &HashMap<String, (String, i64)>,
+) -> (Vec<String>, Vec<String>, HashSet<String>) {
+    let mut owners: HashMap<&str, HashSet<u32>> = HashMap::new();
+    for e in elems.iter().filter(|e| !e.guid.is_empty()) {
+        if let Some(m) = e.mark {
+            owners.entry(&e.guid).or_default().insert(m.id);
+        }
+    }
+    let mut twins_before: HashSet<&str> = HashSet::new();
+    // (guid, named, placed) -> the keys linked for them
+    let mut by_place: HashMap<(&str, &str, &str), Vec<&String>> = HashMap::new();
+    for k in linked.keys() {
+        let mut it = k.split('~');
+        if let (Some(g), Some(named), Some(placed)) = (it.next(), it.next(), it.next()) {
+            twins_before.insert(g);
+            by_place.entry((g, named, placed)).or_default().push(k);
+        }
+    }
+    let mut keys: Vec<String> = elems.iter().map(|e| e.guid.clone()).collect();
+    let mut todo: Vec<(usize, Mark)> = elems
+        .iter()
+        .enumerate()
+        .filter_map(|(i, e)| {
+            let m = e.mark?;
+            let twin = owners.get(e.guid.as_str()).is_some_and(|o| o.len() > 1);
+            (twin || twins_before.contains(e.guid.as_str())).then_some((i, m))
+        })
+        .collect();
+    // key -> the entity that took it
+    let mut taken: HashMap<String, u32> = HashMap::new();
+    let own = |g: &str, m: &Mark| format!("{g}~{:016x}~{:016x}~{:016x}", m.named, m.placed, m.shape);
+    // the very same element
+    todo.retain(|&(i, m)| {
+        let k = own(&elems[i].guid, &m);
+        if !linked.contains_key(&k) || taken.get(&k).is_some_and(|x| *x != m.id) {
+            return true;
+        }
+        taken.insert(k.clone(), m.id);
+        keys[i] = k;
+        false
+    });
+    // only the geometry changed: one element and one link with that name at that place
+    let hex = |m: &Mark| (format!("{:016x}", m.named), format!("{:016x}", m.placed));
+    let mut claims: HashMap<(&str, u64, u64), HashSet<u32>> = HashMap::new();
+    for &(i, m) in &todo {
+        claims.entry((&elems[i].guid, m.named, m.placed)).or_default().insert(m.id);
+    }
+    todo.retain(|&(i, m)| {
+        let g = elems[i].guid.as_str();
+        if claims.get(&(g, m.named, m.placed)).is_none_or(|c| c.len() != 1) {
+            return true;
+        }
+        let (named, placed) = hex(&m);
+        let Some(all) = by_place.get(&(g, named.as_str(), placed.as_str())) else {
+            return true;
+        };
+        let mut free = all.iter().filter(|k| !taken.contains_key(k.as_str()));
+        match (free.next(), free.next()) {
+            (Some(k), None) => {
+                taken.insert(k.to_string(), m.id);
+                keys[i] = k.to_string();
+                false
+            }
+            _ => true,
+        }
+    });
+    let mut unmatched = vec![];
+    let mut unsure: HashSet<&str> = HashSet::new();
+    let mut next: HashMap<String, u32> = HashMap::new();
+    let mut given: HashMap<(String, u32), String> = HashMap::new();
+    for (i, m) in todo {
+        let g = elems[i].guid.as_str();
+        let base = own(g, &m);
+        let k = given.entry((base.clone(), m.id)).or_insert_with(|| {
+            let mut k = base.clone();
+            // exact copies: nothing tells them apart, so nothing can be edited on the wrong one
+            if taken.contains_key(&k) {
+                let n = next.entry(base.clone()).or_default();
+                while taken.contains_key(&k) {
+                    *n += 1;
+                    k = format!("{base}~{n}");
+                }
+            }
+            taken.insert(k.clone(), m.id);
+            if !linked.contains_key(&k) && (linked.contains_key(g) || twins_before.contains(g)) {
+                unmatched.push(k.clone());
+                unsure.insert(g);
+            }
+            k
+        });
+        keys[i] = k.clone();
+    }
+    let held = linked
+        .keys()
+        .filter(|k| !taken.contains_key(k.as_str()) && unsure.contains(k.split('~').next().unwrap_or_default()))
+        .cloned()
+        .collect();
+    (keys, unmatched, held)
+}
+
+/// Elements named one by one in the report of the ones added again.
+const ADDED_AGAIN_SHOWN: usize = 20;
+
+/// Which rows were added beside earlier ones, and what the next import does to those.
+fn added_again(db: &Connection, source: &str, keys: &[String], kept: bool) -> Result<String, Error> {
+    let mut rows = vec![];
+    for k in keys.iter().take(ADDED_AGAIN_SHOWN) {
+        let row: Option<(String, i64)> = db
+            .query_row("SELECT kind, ref FROM ext_ref WHERE source=?1 AND guid=?2", params![source, k], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        if let Some((kind, id)) = row {
+            rows.push(format!("{kind}:{id} (GlobalId {})", ddc_model::ifc_guid(k)));
+        }
+    }
+    if keys.len() > ADDED_AGAIN_SHOWN {
+        rows.push(format!("{} more", keys.len() - ADDED_AGAIN_SHOWN));
+    }
+    let mut text = format!(
+        "repeated GlobalId: {} element(s) could not be matched to the earlier import and are added again: {}",
+        keys.len(),
+        rows.join(", ")
+    );
+    if kept {
+        text.push_str(". The earlier ones are kept this time only: the next import of this file removes those not edited here (when removing deleted elements is on) and keeps the edited ones as a conflict");
+    }
+    Ok(text)
+}
+
 /// Writes the plan; returns the link outcome. Linked rows are merged with the last import of the
 /// source (`policy`: removed elements, mass-change guard), not overwritten.
 pub(in crate::ifc) fn commit_with(
@@ -777,6 +958,9 @@ pub(in crate::ifc) fn commit_with_ctl(
         }
     }
     let merge = Merge::new(&source, policy);
+    let (phases, rest) = ddc_model::phases_in_batch(db)?;
+    let (keys, unmatched, held) = link_keys(&pl.elems, &linked);
+    let kept = !held.is_empty();
     let mut lk = Linker {
         db,
         snaps,
@@ -784,13 +968,14 @@ pub(in crate::ifc) fn commit_with_ctl(
         elems: pl
             .elems
             .iter()
-            .map(|e| ((e.kind, e.index), (e.guid.as_str(), e.props.as_slice())))
+            .zip(&keys)
+            .map(|(e, k)| ((e.kind, e.index), (k.as_str(), e.props.as_slice())))
             .collect(),
         etypes: pl.etypes.iter().map(|t| ((t.kind, t.index), t.name.as_str())).collect(),
         linked,
         parts: pl.elems.iter().map(|e| ((e.kind, e.index), e.parts.as_slice())).collect(),
         guids: pl.elems.iter().map(|e| e.guid.as_str()).collect(),
-        seen: HashSet::new(),
+        seen: held,
         sync: Outcome::default(),
         pending: None,
         merge,
@@ -798,6 +983,11 @@ pub(in crate::ifc) fn commit_with_ctl(
         dead: None,
         zombies: vec![],
         ctl,
+        said: &pl.phases,
+        phases,
+        rest,
+        unstated: super::phasing::leaves_unstated(pl),
+        phases_kept: 0,
     };
 
     let mut lv = vec![];
@@ -908,6 +1098,8 @@ pub(in crate::ifc) fn commit_with_ctl(
     }
     crate::ifc::laps::mark("c_walls");
     let mut opening_ids: HashMap<usize, i64> = HashMap::new();
+    // doors and windows written again, as they stood with their family
+    let mut stood: Vec<(i64, Stand)> = Vec::new();
     for (i, o) in pl.openings.iter().enumerate() {
         if o.width <= 0.0 {
             continue;
@@ -916,6 +1108,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             params![wl[o.wall], o.along, o.width, o.sill, o.height, o.kind, o.swing.0, o.swing.1];
         let id = match lk.existing("opening", i)? {
             Some(id) => {
+                stood.extend(stand(db, id)?.map(|s| (id, s)));
                 exec(
                     db,
                     "UPDATE opening SET wall=?1,along=?2,width=?3,sill=?4,height=?5,kind=?6,swing_side=?7,\
@@ -1168,6 +1361,17 @@ pub(in crate::ifc) fn commit_with_ctl(
             exec(db, "INSERT OR REPLACE INTO opening_comp(opening, comp) VALUES (?1,?2)", params![opening, id])?;
         }
     }
+    // a changed hand or side turns the family the file left standing, as a flip does; a family
+    // the file moved itself is as the file says
+    for (opening, was) in stood {
+        let Some(now) = stand(db, opening)? else { continue };
+        let turned = (now.rotation - was.rotation).rem_euclid(std::f64::consts::TAU);
+        let same = now.mirror == was.mirror && turned.min(std::f64::consts::TAU - turned) < 1e-6;
+        if same && (now.side, now.hinge) != (was.side, was.hinge) {
+            lk.snaps.save(db, "comp", "id", now.comp)?;
+            ddc_model::turn_fill(db, now.comp, now.hinge != was.hinge, now.side != was.side)?;
+        }
+    }
     let mut systems: HashMap<&str, i64> = HashMap::new();
     for (k, m) in pl.meps.iter().enumerate() {
         // a run linked by a previous import is rewritten in place, in its system by name
@@ -1344,7 +1548,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         // a member the model rejects is skipped, not fatal
         match id {
             Ok(id) => lk.done(kind, k, id)?,
-            Err(e) => lk.sync.warnings.push(format!("{kind} skipped: {e}")),
+            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpSkipped", &[("kind", kind), ("why", &e.to_string())])),
         }
     }
     crate::ifc::laps::mark("c_members");
@@ -1364,7 +1568,7 @@ pub(in crate::ifc) fn commit_with_ctl(
                 super::host_voids::commit_roof_holes(db, &mut *lk.snaps, id, holes)?;
                 lk.done("roof", k, id)?
             }
-            Err(e) => lk.sync.warnings.push(format!("roof skipped: {e}")),
+            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpRoofSkipped", &[("why", &e.to_string())])),
         }
     }
     for (k, c) in pl.ceilings.iter().enumerate() {
@@ -1378,7 +1582,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         let ex = lk.existing("ceiling", k)?;
         match ddc_model::put_ceiling(db, &s, ex) {
             Ok(id) => lk.done("ceiling", k, id)?,
-            Err(e) => lk.sync.warnings.push(format!("ceiling skipped: {e}")),
+            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpCeilingSkipped", &[("why", &e.to_string())])),
         }
     }
     for (k, p) in pl.footings.iter().enumerate() {
@@ -1387,7 +1591,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         let ex = lk.existing("iso_footing", k)?;
         match put_footing(db, &s, ex) {
             Ok(id) => lk.done("iso_footing", k, id)?,
-            Err(e) => lk.sync.warnings.push(format!("footing skipped: {e}")),
+            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpFootingSkipped", &[("why", &e.to_string())])),
         }
     }
     for (k, p) in pl.strip_footings.iter().enumerate() {
@@ -1396,7 +1600,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         let ex = lk.existing("strip_footing", k)?;
         match put_strip(db, &s, ex) {
             Ok(id) => lk.done("strip_footing", k, id)?,
-            Err(e) => lk.sync.warnings.push(format!("strip footing skipped: {e}")),
+            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpStripFootingSkipped", &[("why", &e.to_string())])),
         }
     }
     let level_ix = |name: &Option<String>, own: usize| {
@@ -1415,7 +1619,7 @@ pub(in crate::ifc) fn commit_with_ctl(
                 stair_ids[k] = Some(id);
                 lk.done("stair", k, id)?
             }
-            Err(e) => lk.sync.warnings.push(format!("stair skipped: {e}")),
+            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpStairSkipped", &[("why", &e.to_string())])),
         }
     }
     for (k, p) in pl.railings.iter().enumerate() {
@@ -1425,7 +1629,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             let Some(stair) = stair_ids.get(ix).copied().flatten() else {
                 lk.sync
                     .warnings
-                    .push("railing skipped: its stair was not imported".into());
+                    .push(crate::words::said("io.w.ifcImpRailingNoStair", &[]));
                 continue;
             };
             s.host = ddc_model::RailingHost::Stair { stair, side };
@@ -1433,7 +1637,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         let ex = lk.existing("railing", k)?;
         match ddc_model::put_railing(db, &s, ex) {
             Ok(id) => lk.done("railing", k, id)?,
-            Err(e) => lk.sync.warnings.push(format!("railing skipped: {e}")),
+            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpRailingSkipped", &[("why", &e.to_string())])),
         }
     }
     for (k, p) in pl.ramps.iter().enumerate() {
@@ -1447,7 +1651,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         let ex = lk.existing("ramp", k)?;
         match ddc_model::put_ramp(db, &s, ex) {
             Ok(id) => lk.done("ramp", k, id)?,
-            Err(e) => lk.sync.warnings.push(format!("ramp skipped: {e}")),
+            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpRampSkipped", &[("why", &e.to_string())])),
         }
     }
     for (k, p) in pl.solids.iter().enumerate() {
@@ -1456,7 +1660,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         let ex = lk.existing("solid", k)?;
         match ddc_model::put_solid(db, &s, ex) {
             Ok(id) => lk.done("solid", k, id)?,
-            Err(e) => lk.sync.warnings.push(format!("solid skipped: {e}")),
+            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpSolidSkipped", &[("why", &e.to_string())])),
         }
     }
     crate::ifc::laps::mark("c_roofs_solids");
@@ -1514,6 +1718,13 @@ pub(in crate::ifc) fn commit_with_ctl(
     }
     close_rooms(db, pl, &lv, &mut lk.sync.warnings)?;
     lk.bury()?;
+    if lk.phases_kept > 0 {
+        lk.sync.warnings.push(crate::words::said("io.w.ifcImpPhasesKept", &[("n", &lk.phases_kept.to_string())]));
+    }
+    if !unmatched.is_empty() {
+        lk.sync.warnings.push(added_again(db, &lk.source, &unmatched, kept)?);
+    }
+    super::loads::commit(db, &mut *lk.snaps, &lk.source, &pl.loads, &mut lk.sync.warnings)?;
     lk.sync.missing = lk.linked.keys().filter(|g| !lk.seen.contains(*g)).count();
     lk.sync.removed = isrc::finish(db, &mut *lk.snaps, &mut lk.merge, &lk.seen, pl)?;
     lk.sync.kept_local = lk.merge.stats.kept_local;
@@ -1614,7 +1825,7 @@ fn close_rooms(
     };
     let label = |k: usize| {
         let r = &pl.rooms[k];
-        format!("room {} '{}'", r.number, r.name)
+        crate::words::said("io.w.ifcImpRoomName", &[("number", &r.number.to_string()), ("name", &r.name.to_string())])
     };
     let mut closed = 0;
     for (level, ks) in by_level {
@@ -1626,10 +1837,7 @@ fn close_rooms(
         for (&k, c) in ks.iter().zip(closers) {
             let Some(segs) = c else { continue };
             if segs.is_empty() {
-                warnings.push(format!(
-                    "{}: outline lies on walls but is not closed; area 0",
-                    label(k)
-                ));
+                warnings.push(crate::words::said("io.w.ifcImpRoomOpenOnWalls", &[("room", &label(k))]));
                 continue;
             }
             for (a, b) in segs {
@@ -1655,14 +1863,12 @@ fn close_rooms(
         for (&k, c) in added.iter().zip(again) {
             match c {
                 None => closed += 1,
-                Some(_) => warnings.push(format!("{}: outline not closed; area 0", label(k))),
+                Some(_) => warnings.push(crate::words::said("io.w.ifcImpRoomOpen", &[("room", &label(k))])),
             }
         }
     }
     if closed > 0 {
-        warnings.push(format!(
-            "{closed} room(s) closed by separators along the space outline"
-        ));
+        warnings.push(crate::words::said("io.w.ifcImpRoomsClosed", &[("n", &closed.to_string())]));
     }
     Ok(())
 }
@@ -1700,4 +1906,33 @@ fn zones(db: &Connection, lk: &mut Linker, pl: &Plan, room_ids: &[i64]) -> Resul
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod link_key_tests {
+    use super::*;
+
+    fn wall(index: usize, id: u32) -> PElem {
+        PElem {
+            kind: "wall",
+            index,
+            guid: "g".into(),
+            props: vec![],
+            parts: vec![],
+            mark: Some(Mark { id, named: 1, placed: 2, shape: 3 }),
+        }
+    }
+
+    #[test]
+    fn many_exact_copies_of_one_id_are_keyed_in_linear_time() {
+        let elems: Vec<PElem> = (0..20_000).map(|n| wall(n, n as u32 + 1)).collect();
+        let start = web_time::Instant::now();
+        let (first, ..) = link_keys(&elems, &HashMap::new());
+        let linked = first.iter().map(|k| (k.clone(), ("wall".to_string(), 1))).collect();
+        let (again, unmatched, _) = link_keys(&elems, &linked);
+        assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
+        assert_eq!(first, again);
+        assert!(unmatched.is_empty(), "{unmatched:?}");
+        assert_eq!(first.iter().collect::<HashSet<_>>().len(), elems.len());
+    }
 }

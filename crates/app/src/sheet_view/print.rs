@@ -3,6 +3,7 @@
 //! Sheet issue: range, paper, files (single PDF, PDF per sheet, DXF per sheet), preview,
 //! print progress with cancellation. The printing itself lives in `print_job`.
 
+use crate::off_why::Why as _;
 use std::time::Duration;
 
 use super::print_job::{plan_outputs, OutPlan, Outcome, PrintJob};
@@ -201,6 +202,10 @@ pub struct PrintDone {
     pub failures: Vec<String>,
     /// What the files that were written leave out or show differently.
     pub warnings: Vec<String>,
+    /// What the files print empty or unresolved, by sheet.
+    pub unfilled: Vec<String>,
+    /// Those of `unfilled` that are merely empty tables.
+    pub blank: Vec<String>,
     /// The set's PDF as written, under another name when the target was held open.
     pub pdf: Option<std::path::PathBuf>,
     pub report: String,
@@ -253,6 +258,8 @@ impl PrintRun {
             clean: o.clean(),
             failures: o.failure_texts(ru),
             warnings: o.warnings().to_vec(),
+            unfilled: o.unfilled().to_vec(),
+            blank: o.blank().to_vec(),
             pdf: pdf.filter(|_| o.files > 0 && !o.cancelled),
             report: o.report(ru),
         }
@@ -337,7 +344,7 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
         tr(ru, "shv.a_pdf_per_sheet"),
     ];
     let mut mode = usize::from(p.separate);
-    ui.add_enabled_ui(p.pdf, |ui| {
+    crate::off_why::gate(ui, p.pdf, "option", |ui| {
         if widgets::dropdown(ui, &th, "sheet.print.mode", &mut mode, &modes, Some(OPTIONS_W))
             .changed()
         {
@@ -437,7 +444,7 @@ fn controls(
 ) {
     let th = ddc_ui::theme::of(ui.ctx());
     let idle = p.job.is_none() && p.confirm.is_none();
-    ui.add_enabled_ui(idle, |ui| options(ui, ru, p, lists, ids));
+    crate::off_why::gate(ui, idle, "busy", |ui| options(ui, ru, p, lists, ids));
     if !p.msg.is_empty() {
         ui.add_space(space::MD);
         egui::ScrollArea::vertical()
@@ -470,8 +477,7 @@ fn controls(
         ui.add_space(space::SM);
         let label = msg(ru, "sheets.print.cancel", &[]);
         let off = job.is_cancelling();
-        if ui
-            .add_enabled_ui(!off, |ui| Button::secondary(&label).show(ui, &th))
+        if crate::off_why::gate(ui, !off, "busy", |ui| Button::secondary(&label).show(ui, &th))
             .inner
             .clicked()
         {
@@ -520,14 +526,14 @@ fn controls(
                 .add_enabled_ui(!ids.is_empty(), |ui| kit::secondary_button(ui, msg(ru, "sheets.print.dwg", &[])))
                 .inner;
             let tip = msg(ru, if ids.is_empty() { "sheets.print.dwg.none" } else { "sheets.print.dwg.tip" }, &[]);
-            if (if ids.is_empty() { b.on_disabled_hover_text(tip) } else { b.on_hover_text(tip) }).clicked() {
+            if (if ids.is_empty() { b.why_hover(tip) } else { b.on_hover_text(tip) }).clicked() {
                 *dwg = true;
             }
         },
         |ui| {
             let ready = !ids.is_empty() && (p.pdf || p.svg);
             let label = super::msg_n(ru, "sheet_tools.print.save", ids.len() as u64);
-            if kit::primary_button(ui, label, ready).clicked() {
+            if kit::primary_button(ui, label, ready).why_off("pick").clicked() {
                 *go = true;
             }
             if kit::cancel_button(ui, tr(ru, "shv.close")).clicked() {
@@ -782,12 +788,7 @@ fn build_request(ed: &Editor, key: &PreviewKey) -> BuildReq {
         .path()
         .filter(|f| !f.is_empty())
         .map(std::path::PathBuf::from);
-    let mut schedules = std::collections::HashMap::new();
-    for (_, place) in ed.model.schedule_places(key.sheet).unwrap_or_default() {
-        if let Some(t) = super::printed_table(ed, &place.schedule) {
-            schedules.insert(place.schedule, t);
-        }
-    }
+    let schedules = super::sheet_tables(ed, &[key.sheet]);
     BuildReq {
         file,
         sheet: key.sheet,
@@ -960,7 +961,7 @@ fn finished(app: &mut EditorApp, ru: bool, p: &mut Print, o: &Outcome, keep: &mu
         Level::Info
     } else if o.files == 0 {
         Level::Error
-    } else if o.clean() {
+    } else if o.clean() && o.unfilled().is_empty() {
         Level::Success
     } else {
         Level::Warning
@@ -969,7 +970,7 @@ fn finished(app: &mut EditorApp, ru: bool, p: &mut Print, o: &Outcome, keep: &mu
     if wrote_pdf(p, o) {
         crate::help::tutorial::note_wrote(crate::help::tutorial::Wrote::Sheets);
     }
-    if o.clean() && !o.cancelled && o.files > 0 {
+    if o.clean() && o.unfilled().is_empty() && !o.cancelled && o.files > 0 {
         *keep = false;
     } else {
         p.msg = o.report(ru);
@@ -1007,14 +1008,14 @@ pub(super) fn print_window(
     .open(&mut open)
     .show(ctx, |ui| {
         ui.horizontal_top(|ui| {
-            ui.vertical(|ui| {
+            crate::ui_kit::column(ui, |ui| {
                 ui.set_width(OPTIONS_W);
                 controls(ui, ru, p, &lists, &ids, &mut keep, &mut go, &mut dwg);
             });
             ui.add_space(space::MD);
             ui.separator();
             ui.add_space(space::MD);
-            ui.vertical(|ui| preview(ui, ed, ru, p, &ids));
+            crate::ui_kit::column(ui, |ui| preview(ui, ed, ru, p, &ids));
         });
     });
     // window closed during printing: cancel; the window goes away once the thread has cleaned up
@@ -1034,7 +1035,7 @@ pub(super) fn print_window(
             if crate::web_files::in_browser() {
                 Some(crate::web_io::downloads())
             } else {
-                crate::file_pick::Dlg::new().pick_folder()
+                crate::file_pick::Dlg::new().pick_folder().filter(|_| crate::file_pick::old_figures_ok())
             }
         } else {
             let name = match ids.as_slice() {
@@ -1116,8 +1117,9 @@ mod tests {
             marks: vec![(Some(0), fill(Some([200, 40, 30]))), (None, fill(None))],
             transforms: vec![],
             logo: None,
+            links: vec![],
         };
-        let page = build_page(Composed { drawing, placed: vec![], warnings: vec![] });
+        let page = build_page(Composed { drawing, placed: vec![], warnings: vec![], unfilled: vec![], blank: 0 });
         let cols: Vec<Color32> = page
             .prims
             .iter()

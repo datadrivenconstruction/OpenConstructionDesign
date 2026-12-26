@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Tô màu phần tử theo trạng thái trong mặt bằng và 3D. Đặt lại khung nhìn sẽ bỏ màu.",
  "erp_revs.title": "Bản phát hành",
  "erp_revs.untold": "Không biết khác biệt của bản phát hành này.",
- "erp_revs.without": "ERP không có khác biệt nào cho bản phát hành này."
+ "erp_revs.without": "ERP không có khác biệt nào cho bản phát hành này.",
+ "erp_revs.cost.col.cost": "Δ chi phí",
+ "erp_revs.cost.col.position": "Hạng mục",
+ "erp_revs.cost.hint": "Giá lấy từ ERP và không được lưu trong mô hình.",
+ "erp_revs.cost.line": "{name}: khối lượng {qty} {unit}, đơn giá {rate}",
+ "erp_revs.cost.no_estimate": "Dự án chưa có dự toán trong ERP.",
+ "erp_revs.cost.no_price": "không có giá",
+ "erp_revs.cost.no_route": "ERP này không cho biết bản sửa đổi ảnh hưởng thế nào đến dự toán.",
+ "erp_revs.cost.none": "Bản sửa đổi này không thay đổi hạng mục nào của dự toán.",
+ "erp_revs.cost.not_here": "Các phần tử của hạng mục này không có trong mô hình này.",
+ "erp_revs.cost.show_tip": "Chọn các phần tử của hạng mục và đưa vào tầm nhìn.",
+ "erp_revs.cost.title": "Dự toán trong ERP",
+ "erp_revs.cost.total": "Dự toán {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Số hạng mục không có giá trong ERP: {n}.",
+ "erp_revs.cost.variant": "Bản sửa đổi {n}: {after} ({delta} so với bản này)"
 }

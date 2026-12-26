@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Apply and Reject on the draft badge of the canvas, so a closed panel never leaves a draft
 //! without a way out. Both run the same commands as the card, the palette and the keys.
+use crate::off_why::Why as _;
 use super::kit::Button;
 use super::{plan_card, with, Facts};
 use crate::ai::plan::PlanView;
@@ -68,7 +69,7 @@ pub fn row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, apply_off: Option<&str>
                 Pick::Apply => Button::primary(&b.label),
                 Pick::Reject => Button::secondary(&b.label),
             };
-            if btn.small().enabled(b.off.is_none()).tooltip(&tip, &b.keys).show(ui, th).clicked() {
+            if btn.small().enabled(b.off.is_none()).tooltip(&tip, &b.keys).show(ui, th).why_text(&tip).clicked() {
                 pick = Some(b.pick);
             }
         }

@@ -43,6 +43,45 @@ fn ceil(v: f64) -> usize {
     (v - 1e-6).ceil().max(0.0) as usize
 }
 
+/// Rooms whose air does not all arrive, each with the volume that does and a reason. A terminal
+/// (room, side, component, m3/h) counts as cut off with no network and on a branch no unit feeds.
+fn air_short<'a>(
+    rep: &Report,
+    reasons: &BTreeMap<(i64, String), &str>,
+    terminals: impl Iterator<Item = (usize, &'a str, i64, f64)>,
+    room_named: impl Fn(usize) -> String,
+) -> Vec<String> {
+    // by room and side: terminals cut off, all, their air, all air, a reason
+    let mut by: BTreeMap<(usize, &str), (usize, usize, f64, f64, &str)> = BTreeMap::new();
+    for (room, side, id, q) in terminals {
+        let end = (id, "Air".to_string());
+        let e = by.entry((room, side)).or_insert((0, 0, 0.0, 0.0, ""));
+        e.1 += 1;
+        e.3 += q;
+        let unfed = rep.unfed.values().any(|u| u.contains(&end));
+        if unfed || rep.ends.contains(&end) {
+            e.0 += 1;
+            e.2 += q;
+            let other = if unfed { "on a branch no unit feeds" } else { "no run reaches it" };
+            e.4 = reasons.get(&end).copied().unwrap_or(other);
+        }
+    }
+    let mut short: Vec<String> = by
+        .into_iter()
+        .filter(|(_, e)| e.0 > 0)
+        .map(|((room, side), (cut, all, lost, need, why))| {
+            let of = room_named(room);
+            format!("{side} air of {of}: {:.0} of {need:.0} m3/h arrives, {cut} of {all} terminals not connected: {why}", need - lost)
+        })
+        .collect();
+    let more = short.len().saturating_sub(LOW_NAMED);
+    short.truncate(LOW_NAMED);
+    if more > 0 {
+        short.push(format!("air of {more} more rooms or sides does not all arrive"));
+    }
+    short
+}
+
 /// Air unit by flow, m3/h: type, length, width, height.
 fn air_unit(q: f64) -> (&'static str, f64, f64, f64) {
     match q {
@@ -55,9 +94,9 @@ fn air_unit(q: f64) -> (&'static str, f64, f64, f64) {
 
 /// A unit of the plant: family and type, its plan size and height, the flow of its connectors
 /// and the height it hangs at when it goes on a wall.
-struct Unit<'a> {
-    family: &'a str,
-    ty: &'a str,
+struct Unit {
+    family: &'static str,
+    ty: &'static str,
     size: (f64, f64, f64),
     flow: f64,
     what: String,
@@ -247,9 +286,24 @@ impl Run<'_, '_, '_> {
         Ok(Some((zones[k].0, pts)))
     }
 
+    /// Reads the runs that leave a piece, once per type. A type the model lacks is told when the
+    /// piece is placed.
+    fn know(&mut self, p: &Piece, flow: f64) {
+        let key = (p.family, p.ty);
+        if self.b.ways.exits.contains_key(&key) {
+            return;
+        }
+        if let Ok(e) = self.cx.ed.model.mep_exits(p.family, p.ty, flow) {
+            self.b.ways.exits.insert(key, e);
+        }
+    }
+
     /// Stands a unit in the first of `rooms` with the place for it; its index in `puts`.
-    fn unit(&mut self, rooms: &[usize], puts: &mut Vec<Put>, u: Unit<'_>) -> Option<usize> {
+    fn unit(&mut self, rooms: &[usize], puts: &mut Vec<Put>, u: Unit) -> Option<usize> {
         let (w, d, h) = u.size;
+        let stand = u.wall.map_or(Stand::Floor(d), Stand::Hung);
+        let piece = Piece { family: u.family, ty: u.ty, stand };
+        self.know(&piece, u.flow);
         // where the site comes in: the outer walls of the lowest storey, else any wall
         let ground: Vec<usize> = rooms.iter().copied().filter(|i| self.b.rooms[*i].level == 0).collect();
         let mut tries = vec![(false, rooms.to_vec())];
@@ -261,7 +315,7 @@ impl Run<'_, '_, '_> {
             if self.b.rooms[i].drop.unwrap_or(0.0).max(2.4) < h + 0.2 {
                 continue;
             }
-            let fit = Fit { hosted: u.wall.is_some(), outer, riser: u.wall.map(|_| 0.3), ..Fit::default() };
+            let fit = piece.unit_fit(outer);
             if let Some(s) = self.b.spread(i, 1, (w, d), &fit, &[]).first() {
                 hit = Some((i, *s));
                 break;
@@ -460,6 +514,10 @@ impl Run<'_, '_, '_> {
     }
 
     pub(super) fn lay(&mut self) -> Result<(), PlanError> {
+        self.b.ways.blocks = self.cx.ed.model.mep_blocks()?;
+        for f in [&WC, &BASIN, &RADIATOR, &SOCKET, &BOARD] {
+            f.piece.iter().for_each(|p| self.know(p, 0.0));
+        }
         if self.wants("water") || self.wants("drainage") {
             self.fixtures()?;
         }
@@ -535,6 +593,22 @@ impl Run<'_, '_, '_> {
         }
         if power {
             nets.push(Net::new("power", "Power", SystemKind::Power, 0.07, 0.06));
+        }
+        for n in &nets {
+            let mains = &mut self.b.ways.mains;
+            match mains.iter_mut().find(|m| m.0 == n.kind) {
+                Some(m) => m.1 = m.1.max(n.depth),
+                None => mains.push((n.kind, n.depth)),
+            }
+        }
+        // the place kept for a riser is the one it takes with all its load
+        for n in &mut nets {
+            let flow = match n.kind {
+                SystemKind::Heating => heat / (4186.0 * assume::HEAT_DT),
+                SystemKind::ChilledWater => cool / (4186.0 * assume::COOL_DT),
+                _ => continue,
+            };
+            n.half = n.half.max(self.cx.ed.model.mep_run_half(n.kind, flow)?);
         }
         // a unit on its own storey needs no riser
         let own = if parts.iter().all(|p| p.level.is_none()) { 0 } else { nets.iter().filter(|n| n.group == "ventilation").count() };
@@ -680,13 +754,14 @@ impl Run<'_, '_, '_> {
                 let mut on: Vec<usize> =
                     rooms.iter().copied().filter(|i| self.b.rooms[*i].level == li && !self.b.rooms[*i].wet()).collect();
                 on.sort_by_key(|i| plant_rank(&self.b.rooms[*i]));
-                let spot = on.iter().find_map(|i| self.b.along(*i, 1, 0.5, 0.9, true, &near).first().copied());
+                let spot = on.iter().find_map(|i| self.b.spread(*i, 1, (0.5, 0.9), &BOARD, &near).first().copied());
                 match spot.and_then(|s| self.b.on_wall(li, "Distribution Board", "600x800", &s, 1.0)) {
                     Some(spec) => puts.push(Put { spec, room: None, role: "board" }),
                     None => self.rep.not_done.push(format!("power on {}: no wall for a board", self.b.levels[li].name)),
                 }
             }
         }
+        let mut cold_rooms: Vec<String> = vec![];
         // terminals, the wide ceiling ones first
         for (i, n) in needs.iter().enumerate() {
             stopped()?;
@@ -715,6 +790,9 @@ impl Run<'_, '_, '_> {
                 let under: Vec<P> =
                     self.b.levels[li].windows.iter().map(|w| w.0).filter(|w| r.area.clearance(*w) < 0.5).collect();
                 let spots = self.b.spread(i, n.radiators, (1.0, 0.2), &RADIATOR, &under);
+                if spots.len() < n.radiators {
+                    cold_rooms.push(format!("{} ({} of {})", self.b.rooms[i].area.label, spots.len(), n.radiators));
+                }
                 let q = heat / (4186.0 * assume::HEAT_DT) / spots.len().max(1) as f64;
                 for s in &spots {
                     if let Some(mut spec) = self.b.on_wall(li, "Radiator", "1000x500", s, 0.0) {
@@ -730,7 +808,22 @@ impl Run<'_, '_, '_> {
                 }
             }
         }
+        if !cold_rooms.is_empty() {
+            let more = cold_rooms.len().saturating_sub(LOW_NAMED);
+            cold_rooms.truncate(LOW_NAMED);
+            let more = if more > 0 { format!(" and {more} more") } else { String::new() };
+            self.rep.not_done.push(format!(
+                "radiators of {}{more}: no more free wall where their pipes can go up clear of doors, windows and columns",
+                cold_rooms.join(", ")
+            ));
+        }
         let ids = self.place(&puts)?;
+        if tracing() {
+            for (p, id) in puts.iter().zip(&ids).filter(|(p, _)| matches!(p.role, "board" | "radiator" | "socket")) {
+                let s = &p.spec.place;
+                eprintln!("MEP-PUT {} comp:{id} level {} host {:?} at {:.2?}", p.role, s.level, s.host, s.at);
+            }
+        }
         for (i, name, port) in sources {
             if let Some(n) = nets.iter_mut().find(|n| n.name == name) {
                 n.source = Some((ids[i], port.to_string()));
@@ -792,12 +885,21 @@ impl Run<'_, '_, '_> {
         let li = self.b.rooms[room].level;
         let Some(drop) = self.b.rooms[room].drop else { return };
         let pts = self.b.ceiling(room, count, half);
+        if pts.is_empty() && flow > 0.0 {
+            let of = self.room_named(room);
+            self.rep.not_done.push(format!("{role} air of {of}: no place on the ceiling, {flow:.0} m3/h not served"));
+        }
         let share = (flow / pts.len().max(1) as f64 * 1000.0).round() / 1000.0;
         for p in &pts {
             let mut spec = self.b.device(li, family, ty, *p, drop);
             spec.flow = (share > 0.0).then_some(share);
             puts.push(Put { spec, room: Some(room), role });
         }
+    }
+
+    fn room_named(&self, room: usize) -> String {
+        let r = &self.b.rooms[room];
+        format!("{}, {}", r.area.label, self.b.levels[r.level].name)
     }
 
     /// The order the nets are routed in: one after another, but air systems of different storeys
@@ -939,6 +1041,12 @@ impl Run<'_, '_, '_> {
         nets.retain(|n| !left.contains(n.group));
         self.left_open(&ids)?;
         self.unfed(&nets, &puts, &ids)?;
+        let terminals = puts.iter().zip(&ids).filter_map(|(p, id)| match (p.room, p.role) {
+            (Some(room), side @ ("supply" | "extract")) => Some((room, side, *id, p.spec.flow.unwrap_or(0.0))),
+            _ => None,
+        });
+        let short = air_short(&self.rep, &self.reasons, terminals, |r| self.room_named(r));
+        self.rep.not_done.extend(short);
         self.site_points(&nets, &puts, &ids)?;
         self.crossings()?;
         self.rep.rooms = self.b.rooms.iter().filter(|r| !r.core()).count();
@@ -1349,7 +1457,7 @@ pub(super) fn compile(
     }
     let from = out.len();
     let rep = Report { left, ..Report::default() };
-    let mut run = Run { cx, out, b, rep, asked, spec: op.spec.clone(), open: BTreeSet::new(), end, from };
+    let mut run = Run { cx, out, b, rep, asked, spec: op.spec.clone(), open: BTreeSet::new(), reasons: BTreeMap::new(), end, from };
     run.lay()?;
     run.assumptions();
     let rep = run.rep;
@@ -1435,9 +1543,17 @@ pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     let live = crate::ai::tool_progress::current(&c.tools_now);
     let r = with_live(live, || c.add_item(title, why, PlanOp::Mep(MepOp::Layout(Box::new(op))), cx.actor))?;
     let rep = report.lock().map_err(|_| "the layout did not finish")?.clone();
-    let mut out = Out::new(c.max_chars);
-    out.put("item", &json!(r.0));
-    out.put("changes", &json!({"created": r.1 .0, "changed": r.1 .1, "deleted": r.1 .2}));
+    let item = json!(r.0);
+    let changes = json!({"created": r.1 .0, "changed": r.1 .1, "deleted": r.1 .2});
+    Ok(answer(&rep, item, changes, c.max_chars).into())
+}
+
+/// The reply of a layout: what is done and where the site is joined first, then the long
+/// lists, which a short reply cuts; the summary is never cut.
+fn answer(rep: &Report, item: J, changes: J, max: usize) -> fmt::Reply {
+    let mut out = Out::new(max);
+    out.put("item", &item);
+    out.put("changes", &changes);
     out.put("status", &json!(PRELIMINARY));
     if !rep.left.is_empty() {
         out.put("systems_left", &json!({"systems": rep.left, "go_on": GO_ON}));
@@ -1462,18 +1578,6 @@ pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
             json!({"systems": s, "count": n, "at": at})
         })
         .collect();
-    out.put("crossings", &json!(crossed));
-    out.put("rooms", &json!({"total": rep.rooms, "served": rep.served}));
-    out.put("not_done", &json!(rep.not_done));
-    // component ids by system and connector; before the lists, which a short reply cuts
-    out.put("not_connected", &json!(rep.open));
-    if !rep.unfed.is_empty() {
-        let cut: BTreeMap<&str, J> = rep.unfed.iter().map(|(s, e)| (s.as_str(), json!({"ends": e.len(), "at": named(e)}))).collect();
-        out.put("no_source", &json!(cut));
-    }
-    out.list("systems", &rep.systems);
-    out.list("plant", &rep.plant);
-    out.put("assumptions", &json!(rep.assumed));
     let site: Vec<J> = rep
         .site
         .iter()
@@ -1487,7 +1591,76 @@ pub fn layout_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         })
         .collect();
     out.put("site_connections", &json!(site));
+    out.put("crossings", &json!(crossed));
+    out.put("rooms", &json!({"total": rep.rooms, "served": rep.served}));
+    out.list("not_done", &rep.not_done.iter().map(|t| json!(t)).collect::<Vec<J>>());
+    if !rep.unfed.is_empty() {
+        let cut: BTreeMap<&str, J> = rep.unfed.iter().map(|(s, e)| (s.as_str(), json!({"ends": e.len(), "at": named(e)}))).collect();
+        out.put("no_source", &json!(cut));
+    }
+    // component ids by system and connector: the systems that do not fit are named in `omitted`
+    let open: Vec<&str> = rep.open.keys().rev().map(String::as_str).collect();
+    out.put_fit("not_connected", &json!(rep.open), &open);
+    out.list("systems", &rep.systems);
+    out.list("plant", &rep.plant);
+    out.put("assumptions", &json!(rep.assumed));
     out.put("not_drawn", &json!(LEFT));
     out.list("risers", &rep.risers);
-    Ok(out.finish().into())
+    out.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn air_that_does_not_arrive_is_told_by_room_with_its_volume() {
+        let end = |id: i64| (id, "Air".to_string());
+        let mut rep = Report::default();
+        rep.ends = vec![end(1), end(2)];
+        rep.unfed.insert("Extract air".into(), [end(3)].into());
+        let reasons = BTreeMap::from([(end(1), "no run with room for its load")]);
+        let terminals = [(0, "extract", 1, 100.0), (0, "extract", 4, 100.0), (1, "extract", 2, 50.0), (2, "supply", 3, 80.0), (3, "supply", 5, 80.0)];
+        let told = air_short(&rep, &reasons, terminals.into_iter(), |r| format!("room {r}"));
+        assert_eq!(
+            told,
+            [
+                "extract air of room 0: 100 of 200 m3/h arrives, 1 of 2 terminals not connected: no run with room for its load",
+                "extract air of room 1: 0 of 50 m3/h arrives, 1 of 1 terminals not connected: no run reaches it",
+                "supply air of room 2: 0 of 80 m3/h arrives, 1 of 1 terminals not connected: on a branch no unit feeds",
+            ]
+        );
+    }
+
+    /// A layout with many open ends still tells where the site is joined: the lists are cut, the
+    /// summary before them is not.
+    #[test]
+    fn a_long_layout_reply_cuts_its_lists_not_its_summary() {
+        let mut rep = Report { rooms: 40, ..Report::default() };
+        rep.site.push(SitePoint {
+            system: "Cold water".into(),
+            size: "DN50".into(),
+            flow: "2.2 l/s".into(),
+            what: ("comp".into(), 26),
+            level: "Ground floor".into(),
+            at: (41.9, 1.6, 1.2),
+        });
+        for k in 0..30 {
+            rep.open.insert(format!("System {k}"), json!({"Air": (0..40).map(|i| format!("{}", 1000 * k + 7 * i)).collect::<Vec<_>>()}));
+            rep.systems.push(json!({"system": format!("System {k}"), "connected": "1 of 41"}));
+            rep.not_done.push(format!("system {k}: 40 ends without a way"));
+        }
+        let text = answer(&rep, json!(7), json!({"created": 1}), 4000).text;
+        let v: J = serde_json::from_str(&text).unwrap();
+        assert!(text.chars().count() <= 4000, "{}", text.len());
+        assert_eq!(v["site_connections"][0]["size"], "DN50", "{text}");
+        assert_eq!(v["status"], PRELIMINARY);
+        assert_eq!(v["rooms"]["total"], 40);
+        let ends = &v["not_connected"];
+        assert!(ends["cut"]["shortened"].as_array().is_some_and(|a| !a.is_empty()), "{text}");
+        for k in 0..30 {
+            let named = ends[format!("System {k}")]["Air"].as_array().map_or(0, Vec::len);
+            assert!((1..40).contains(&named), "system {k}: {text}");
+        }
+    }
 }

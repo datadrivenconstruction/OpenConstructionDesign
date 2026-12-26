@@ -27,6 +27,12 @@ pub(super) struct MepOut {
     pub comp_ports: BTreeMap<(i64, String), u32>,
     /// Exported cable pieces by circuit, filled by `cables`.
     pub cables: BTreeMap<i64, Vec<u32>>,
+    /// Fitting port -> what it joins: a run end, or (port, run) made on the body of a segment.
+    pub joins: Vec<(u32, Result<(i64, u8), (u32, i64)>)>,
+    /// Segment entity of each run, of every level.
+    pub segments: BTreeMap<i64, u32>,
+    /// Network nodes whose runs join through their fitting.
+    pub fitted: std::collections::BTreeSet<usize>,
 }
 
 /// A connector of a placed component; `system` when a stored link or a touching run joins it
@@ -370,13 +376,16 @@ pub(super) fn runs(
         };
         let num = |v: f64| label(&format!("{v:?}"));
         let sec = spec.section;
-        pset(
-            c,
-            "mep-pset",
-            id,
-            "DDC_MepRun",
-            ent,
-            vec![
+        // an end left open: without it the next import joins it with an elbow
+        let open: Option<String> = model
+            .sql()
+            .query_row(
+                "SELECT CAST(value AS TEXT) FROM prop WHERE kind='mep_run' AND ref=?1 AND key=?2",
+                rusqlite::params![id, ddc_model::OPEN_JOINT],
+                |r| r.get(0),
+            )
+            .ok();
+        let mut fields = vec![
                 ("System", label(&sys.name)),
                 ("SystemKind", label(sys.kind.name())),
                 ("Domain", label(sec.domain.name())),
@@ -402,8 +411,11 @@ pub(super) fn runs(
                     "Caps",
                     label(&format!("{} {}", spec.caps.0 as u8, spec.caps.1 as u8)),
                 ),
-            ],
-        );
+        ];
+        if let Some(ends) = &open {
+            fields.push(("OpenJoint", label(ends)));
+        }
+        pset(c, "mep-pset", id, "DDC_MepRun", ent, fields);
         let length: f64 = spec
             .points
             .windows(2)
@@ -492,11 +504,13 @@ pub(super) fn runs(
             ports.push(port);
         }
         own_ports(c, "mep-nest", id, ent, &ports);
+        st.segments.insert(id, ent);
         st.members.entry(spec.system).or_default().push(ent);
         on_level.insert(id, (spec.system, sec.domain));
         elems.push(ent);
     }
     for (i, f) in net.fittings.iter().enumerate() {
+        let node = net.nodes.iter().position(|n| n.fitting.is_some() && n.at == f.at);
         let Some(&(sys, dom)) = on_level.get(&f.runs[0]) else {
             continue;
         };
@@ -538,6 +552,49 @@ pub(super) fn runs(
                 ),
             ],
         );
+        // what the fitting joins: run ends at its node; a branch off a main and a bend inside a
+        // run join the segment's body, on ports of their own
+        let mut joins: Vec<Result<(i64, u8), i64>> = vec![];
+        match node {
+            Some(n) => {
+                st.fitted.insert(n);
+                for &(run, end) in &net.nodes[n].arms {
+                    if end < 2 {
+                        joins.push(Ok((run, end)));
+                    } else {
+                        joins.extend([Err(run), Err(run)]);
+                    }
+                }
+            }
+            None => joins.extend([Err(f.runs[0]), Err(f.runs[0])]),
+        }
+        let key = (f.runs[0] * 1_000_000 + i as i64) * 16;
+        let kind = systems.get(&sys).map_or("NOTDEFINED", |k| k.kind.ifc());
+        let mut own: Vec<u32> = vec![];
+        for (k, join) in joins.into_iter().enumerate() {
+            let pp = c.point3(f.at.0, f.at.1, f.at.2 - elev);
+            let pax = c.axis3(pp, None);
+            let ppl = c.placement(Some(g.storey_pl), pax);
+            // a port is numbered under what nests it: an import keeps the ids in that order
+            let port = |c: &mut Ctx, tag: &str, key: i64, on: (&str, i64)| {
+                c.child(
+                    "IFCDISTRIBUTIONPORT",
+                    tag,
+                    key,
+                    on,
+                    &format!("{i}:{k}"),
+                    &[s(NONE), r(ppl), s(NONE), s(".SOURCEANDSINK."), s(&format!(".{}.", port_type(dom))), s(&format!(".{kind}."))],
+                )
+            };
+            let mine = port(c, "mep-fit-port", key + k as i64, ("mep-fit", f.runs[0] * 1_000_000 + i as i64));
+            own.push(mine);
+            match join {
+                Ok(end) => st.joins.push((mine, Ok(end))),
+                // the segment may be on a level not written yet: nested in `finish`
+                Err(run) => st.joins.push((mine, Err((port(c, "mep-mid-port", key + k as i64, ("mep-run", run)), run)))),
+            }
+        }
+        own_ports(c, "mep-fit-nest", key, ent, &own);
         st.members.entry(sys).or_default().push(ent);
         elems.push(ent);
     }
@@ -625,7 +682,26 @@ pub(super) fn finish(
         );
     }
     let mut k = 0;
-    for n in &net.nodes {
+    let mut mids: BTreeMap<i64, Vec<u32>> = BTreeMap::new();
+    for (mine, other) in &st.joins {
+        let other = match *other {
+            Ok(end) => st.ports.get(&end).copied(),
+            Err((mid, run)) => st.segments.contains_key(&run).then(|| {
+                mids.entry(run).or_default().push(mid);
+                mid
+            }),
+        };
+        let Some(other) = other else { continue };
+        k += 1;
+        c.rel("IFCRELCONNECTSPORTS", "mep-conn", k, &[r(*mine), r(other), s(NONE)]);
+    }
+    for (run, ports) in mids {
+        own_ports(c, "mep-mid-nest", run, st.segments[&run], &ports);
+    }
+    for (i, n) in net.nodes.iter().enumerate() {
+        if st.fitted.contains(&i) {
+            continue;
+        }
         let ends: Vec<u32> = n
             .arms
             .iter()
@@ -653,7 +729,62 @@ pub(super) fn finish(
             );
         }
     }
+    for (a, b) in open_links(model)? {
+        if let (Some(&a), Some(&b)) = (st.ports.get(&a), st.ports.get(&b)) {
+            k += 1;
+            c.rel("IFCRELCONNECTSPORTS", "mep-conn", k, &[r(a), r(b), s(NONE)]);
+        }
+    }
     Ok(())
+}
+
+/// A run and its end: 0 start, 1 end.
+type RunEnd = (i64, u8);
+
+/// Pairs of run ends an imported file connects with no fitting between them, as it states them.
+/// An end whose partner is gone or was moved away is in no pair: they meet as when imported.
+fn open_links(model: &Model) -> Result<Vec<(RunEnd, RunEnd)>, String> {
+    const MEET: f64 = 1e-3;
+    let e = |x: rusqlite::Error| x.to_string();
+    let mut st = model
+        .sql()
+        .prepare("SELECT r.id, CAST(p.value AS TEXT) FROM mep_run r JOIN prop p ON p.ref=r.id AND p.kind='mep_run' AND p.key=?1 ORDER BY r.id")
+        .map_err(e)?;
+    let rows: Vec<(i64, String)> = st
+        .query_map([ddc_model::OPEN_JOINT], |r| Ok((r.get(0)?, r.get(1)?)))
+        .and_then(Iterator::collect)
+        .map_err(e)?;
+    let mut pairs: BTreeMap<&str, Vec<(RunEnd, (f64, f64, f64))>> = BTreeMap::new();
+    for (run, words) in &rows {
+        let mut links = ddc_model::open_links(words).peekable();
+        if links.peek().is_none() {
+            continue;
+        }
+        let spec = model.mep_run(*run).map_err(|x| x.to_string())?;
+        let (Some(first), Some(last)) = (spec.points.first(), spec.points.last()) else { continue };
+        for (end, pair) in links {
+            pairs.entry(pair).or_default().push(((*run, end), if end == 0 { *first } else { *last }));
+        }
+    }
+    let mut out = vec![];
+    for ends in pairs.values() {
+        // copies of the runs carry the same pair: each end goes with the only other one at its place
+        let partner = |i: usize| {
+            let p = ends[i].1;
+            let mut near = (0..ends.len()).filter(|&j| {
+                let q = ends[j].1;
+                j != i && (p.0 - q.0).powi(2) + (p.1 - q.1).powi(2) + (p.2 - q.2).powi(2) <= MEET * MEET
+            });
+            near.next().filter(|_| near.next().is_none())
+        };
+        for (i, a) in ends.iter().enumerate() {
+            if let Some(j) = partner(i).filter(|&j| i < j && partner(j) == Some(i)) {
+                out.push((a.0, ends[j].0));
+            }
+        }
+    }
+    out.sort_unstable();
+    Ok(out)
 }
 
 /// Electrical circuits as IfcDistributionCircuit: grouped panel and devices, serving the building.
@@ -786,5 +917,37 @@ mod finite_tests {
         let f = finite_part(&m);
         assert_eq!((f.positions.len(), f.triangles.len(), f.face_of.len()), (3, 1, 1));
         assert!(f.positions.iter().all(|p| p.x.is_finite() && p.z.is_finite()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::ifc::step::{compress_guid, hash128};
+    use ddc_model::{MepDomain, MepSection, MepShape, Model, RunSpec, SystemKind};
+
+    /// 2.1.0 wrote no fitting ports; its run end ports are parts 0 and 1 of the run, and a
+    /// fitting at the run must not take those numbers.
+    #[test]
+    fn run_end_ports_keep_the_ids_of_earlier_releases() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let system = m.add_mep_system("SA-1", SystemKind::SupplyAir).unwrap();
+        let section = MepSection::new(MepDomain::Duct, MepShape::Rect { w: 0.4, h: 0.2 });
+        for points in [[(0.0, 0.0, 2.7), (6.0, 0.0, 2.7)], [(6.0, 0.0, 2.7), (6.0, 4.0, 2.7)]] {
+            m.add_mep_run(&RunSpec::new(system, level, section, points.to_vec())).unwrap();
+        }
+        let text = crate::ifc::export_ifc(&m).unwrap();
+        let ids = |class: &str| -> Vec<&str> {
+            let open = format!("={class}('");
+            text.lines().filter_map(|l| l.split_once(&open)?.1.get(..22)).collect()
+        };
+        assert_eq!(ids("IFCDUCTFITTING").len(), 1, "an elbow joins the runs");
+        let ports = ids("IFCDISTRIBUTIONPORT");
+        for run in ids("IFCDUCTSEGMENT") {
+            for end in 0..2 {
+                let want = compress_guid(hash128(&format!("{run}|IFCDISTRIBUTIONPORT#{end}")));
+                assert!(ports.contains(&want.as_str()), "{run} end {end}: {ports:?}");
+            }
+        }
     }
 }

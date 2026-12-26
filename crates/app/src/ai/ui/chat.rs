@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Panel frame: header, context strip, the dialog and the composer pinned under it.
 
+use crate::off_why::Why as _;
 use super::budget;
 use super::card;
 use super::kit::{self, space, Button};
@@ -474,7 +475,7 @@ fn quick_rows(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, can_send: bool, acts: 
         .small()
         .enabled(can_send)
         .tooltip(&cat.t("ai.quick.tip"), "")
-        .show(ui, th)
+        .show(ui, th).why_off("name")
         .clicked()
     {
         st.recall.reset();
@@ -679,7 +680,8 @@ fn input_group(
         let main = f.plan.is_none() && st.consent.is_none() && st.input.trim().is_empty();
         super::asks::actions(ui, st, cx, mode_of(st), main, acts);
         ui.add_space(space::XS);
-    } else if st.chips_at_input && !planned && !f.busy {
+    } else if !f.busy && (st.scope.is_some() && !st.chips_above || st.chips_at_input && !planned) {
+        // the "Only:" limit holds while its plan stands: it stays in sight and can be lifted
         super::ctx_chips::strip(ui, st, cx, hot, acts);
         ui.add_space(space::XS);
     }
@@ -853,6 +855,7 @@ fn body(
         PanelState::LocalOnlyBlocked => local_blocked(ui, cx, acts),
         _ => {}
     }
+    consent::picture_card(ui, st, cx, acts);
     if let Some(p) = pending {
         ui.add_space(space::SM);
         // a new draft opens at its counts line, also under a long conversation; each tab's talk
@@ -1814,6 +1817,42 @@ fn log(
                 });
             }
             Entry::Found(f) => super::found::card(ui, cx, f, i, acts, hot),
+            Entry::Clashes { draft, saved } => {
+                kit::card(ui, th, |ui| {
+                    ui.label(
+                        RichText::new(format!("{} ({})", draft.test, draft.pairs.len()))
+                            .font(th.font(Role::BodyStrong))
+                            .color(th.c("text.primary")),
+                    );
+                    let status = draft.accept.map(|a| cat.t(if a { "clash.status.approved" } else { "clash.status.active" }));
+                    let who = draft.assignee.as_ref().map(|a| format!("{}: {a}", cat.t("links.coord.assignee")));
+                    let said = draft.comment.as_ref().map(|c| format!("{}: {c}", cat.t("clash.comment")));
+                    let why = (!draft.why.is_empty()).then(|| draft.why.clone());
+                    for line in [status, why, who, said].into_iter().flatten() {
+                        ui.add(
+                            egui::Label::new(RichText::new(line).font(th.font(Role::Label)).color(th.c("text.secondary")))
+                                .wrap(),
+                        );
+                    }
+                    match *saved {
+                        None => {
+                            if Button::secondary(&cat.t("clash.save")).small().show(ui, th).clicked() {
+                                acts.push(Action::SaveClashes(i));
+                            }
+                        }
+                        Some(n) => {
+                            let said = match n {
+                                0 => cat.t("links.coord.rerun"),
+                                n => cat.tf("links.coord.saved_n", &[("n", n.to_string().as_str())]),
+                            };
+                            ui.add(
+                                egui::Label::new(RichText::new(said).font(th.font(Role::Label)).color(th.c("text.primary")))
+                                    .wrap(),
+                            );
+                        }
+                    }
+                });
+            }
             Entry::Issue { topic, saved } => {
                 kit::card(ui, th, |ui| {
                     ui.label(
@@ -2295,11 +2334,28 @@ fn meter_row(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     kit::row_wrapped(ui, |ui| {
         super::cost_stop::meter_items(ui, st, cx, acts);
         if let Some(t) = &meter {
-            let tip = super::cost_view::meter_tip(cat, &st.journal.steps);
-            let r = kit::say(ui, th, t, Role::Numeric, "text.secondary");
-            if !tip.is_empty() {
-                r.on_hover_text(tip);
+            let mut tip = super::cost_view::meter_tip(cat, &st.journal.steps);
+            let mut t = t.clone();
+            if st.usage.unpriced {
+                t = format!("{t} \u{b7} {}", cat.t("ai.cost.no_price"));
             }
+            if st.usage.estimated {
+                t = format!("\u{2248} {t}");
+                tip = format!("{tip}\n{}", cat.t("ai.cost.estimated"));
+            }
+            if let Some(date) = &st.price_date {
+                tip = format!("{tip}\n{}", cat.tf("ai.cost.price_date", &[("date", date)]));
+                if ddc_ai::profile::price_is_old(date, &ddc_ai::profile::price_day()) {
+                    tip = format!("{tip}\n{}", cat.t("ai.cost.price_old"));
+                }
+            }
+            let r = kit::say(ui, th, &t, Role::Numeric, "text.secondary");
+            if !tip.is_empty() {
+                r.on_hover_text(tip.trim());
+            }
+        }
+        if let Some(t) = super::cost_view::chat_total(cat, &st.usage) {
+            kit::say(ui, th, &t, Role::Numeric, "text.secondary");
         }
         if let Some(c) = &cap {
             let color = if c.over { "warning" } else { "text.secondary" };

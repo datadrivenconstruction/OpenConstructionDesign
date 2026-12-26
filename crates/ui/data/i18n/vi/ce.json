@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "Trong ống, tường đặc",
  "ce.laying.clipped": "Kẹp, hở",
  "ce.laying.tray": "Máng cáp, treo không khí",
- "ce.laying.ground": "Chôn trong đất"
+ "ce.laying.ground": "Chôn trong đất",
+ "ce.assume.closed_tray": "Tính như máng kín: dòng điện nhỏ hơn, an toàn hơn.",
+ "ce.assume.soil": "Đặt trực tiếp trong đất khô. Nhiệt độ ở đây là nhiệt độ của đất.",
+ "ce.resize": "Mạch có {old} mm², kết quả tính là {new} mm². Không có gì thay đổi cho đến khi bạn áp dụng.",
+ "ce.source.model": "Dòng điện được tính bằng mô hình nhiệt riêng của chương trình, cần kỹ sư điện xác nhận; không phải bằng chứng đáp ứng IEC hay DIN. Giá trị riêng là tùy chọn. Chưa xét: ống trong lớp cách nhiệt, nắng trực tiếp và sóng hài; khi đó cáp tải được ít hơn.",
+ "ce.standard": "Dòng điện cho phép của cáp",
+ "ce.standard.model": "Mô hình nhiệt riêng"
 }

@@ -176,6 +176,9 @@ pub struct ModTool {
     pub held_back: String,
     /// Drafting view: points are not snapped to the (hidden) plan.
     pub free: bool,
+    pub ghost: Ghost,
+    /// A body drag took the cursor past the snap: no marker for a point that is not used.
+    pub unbound: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -412,6 +415,8 @@ impl ModTool {
             trial: Default::default(),
             held_back: String::new(),
             free: false,
+            ghost: Default::default(),
+            unbound: false,
         }
     }
 
@@ -447,6 +452,7 @@ impl ModTool {
             .get(self.snap_idx)
             .copied()
             .filter(|s| s.kind != crate::snap::SnapKind::Free)
+            .filter(|_| !self.unbound)
     }
 
     /// Tab: next candidate under the cursor.
@@ -743,6 +749,7 @@ impl ModTool {
                     .targets
                     .iter()
                     .any(|s| matches!(s, Sel::Mass(_) | Sel::Anno(_)))
+                    || self.targets.len() > TRIAL_MAX
                 {
                     return None;
                 }
@@ -2570,6 +2577,31 @@ fn chip(p: &egui::Painter, at: Pos2, s: &str, t: &Tokens, font: egui::FontId) {
     p.galley(at, g, t.text);
 }
 
+/// Above these sizes a move shows its ghost only: joined followers and the trial run on the
+/// whole selection every step and would stall the drag (the commit still checks everything).
+const FOLLOW_MAX: usize = 200;
+const TRIAL_MAX: usize = 1000;
+
+/// The ghost's outlines, built once per model revision and selection, not every frame.
+#[derive(Clone, Debug, Default)]
+pub struct Ghost(std::sync::Arc<std::sync::Mutex<Option<GhostAt>>>);
+
+type GhostAt = (u64, Vec<Sel>, std::sync::Arc<Vec<Vec<V2>>>);
+
+impl Ghost {
+    pub(crate) fn outlines(&self, ed: &Editor, sel: &[Sel]) -> std::sync::Arc<Vec<Vec<V2>>> {
+        let mut slot = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((rev, of, v)) = slot.as_ref() {
+            if *rev == ed.revision && of == sel {
+                return v.clone();
+            }
+        }
+        let v = std::sync::Arc::new(sel.iter().flat_map(|&s| selection::outlines(ed, s)).collect::<Vec<_>>());
+        *slot = Some((ed.revision, sel.to_vec(), v.clone()));
+        v
+    }
+}
+
 fn draw_ghost(
     p: &egui::Painter,
     ed: &Editor,
@@ -2579,20 +2611,30 @@ fn draw_ghost(
     col: Color32,
 ) {
     for &s in sel {
-        for o in selection::outlines(ed, s) {
-            let pts: Vec<Pos2> = o.iter().map(|&q| to_s(f(q))).collect();
-            if pts.len() < 3 {
-                continue;
-            }
-            p.add(egui::Shape::convex_polygon(
-                pts.clone(),
-                col.gamma_multiply(0.35),
-                Stroke::NONE,
-            ));
-            let mut c = pts.clone();
-            c.push(pts[0]);
-            p.add(egui::Shape::line(c, Stroke::new(1.5, col)));
+        paint_ghost(p, &selection::outlines(ed, s), f, to_s, col);
+    }
+}
+
+fn paint_ghost(
+    p: &egui::Painter,
+    outlines: &[Vec<V2>],
+    f: &dyn Fn(V2) -> V2,
+    to_s: &dyn Fn(V2) -> Pos2,
+    col: Color32,
+) {
+    for o in outlines {
+        let pts: Vec<Pos2> = o.iter().map(|&q| to_s(f(q))).collect();
+        if pts.len() < 3 {
+            continue;
         }
+        p.add(egui::Shape::convex_polygon(
+            pts.clone(),
+            col.gamma_multiply(0.35),
+            Stroke::NONE,
+        ));
+        let mut c = pts.clone();
+        c.push(pts[0]);
+        p.add(egui::Shape::line(c, Stroke::new(1.5, col)));
     }
 }
 
@@ -2638,11 +2680,11 @@ fn draw_tool(
         p.add(egui::Shape::line(pts, Stroke::new(3.0, temp)));
     }
     if let Some(f) = tool.xf(ed) {
-        draw_ghost(p, ed, &tool.targets, &*f, to_s, col);
+        paint_ghost(p, &tool.ghost.outlines(ed, &tool.targets), &*f, to_s, col);
     }
     match (tool.op, tool.pts.as_slice()) {
         (Op::Move | Op::Copy, [p0]) => {
-            if tool.op == Op::Move && !tool.opts.copy {
+            if tool.op == Op::Move && !tool.opts.copy && tool.targets.len() <= FOLLOW_MAX {
                 for (a, b) in followers(ed, &tool.targets, c - *p0) {
                     p.line_segment([to_s(a), to_s(b)], Stroke::new(3.0, col));
                 }

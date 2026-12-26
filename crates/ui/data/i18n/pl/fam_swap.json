@@ -3,5 +3,11 @@
  "fam_swap.tip": "Zastąp rodzinę wraz z częściami: element zachowuje hosta i położenie, typ dobierany jest po nazwie lub rozmiarze. Jeden krok cofania.",
  "fam_swap.none_tip": "Brak innej rodziny tej kategorii w projekcie lub bibliotece",
  "fam_swap.lib": "biblioteka",
- "fam_swap.none": "ten element nie ma rodziny do zastąpienia"
+ "fam_swap.none": "ten element nie ma rodziny do zastąpienia",
+ "fam_swap.nest_new": "jeszcze nie zagnieżdżono",
+ "fam_swap.nest_none_tip": "Żadna inna część tej kategorii nie jest zagnieżdżona, wczytana ani wbudowana",
+ "fam_swap.nest_own": "{target} (ten element)",
+ "fam_swap.nest_reset": "Przywróć część typu",
+ "fam_swap.nest_row": "Część {name}",
+ "fam_swap.nest_tip": "Podmień tę zagnieżdżoną część tylko w tym elemencie: jego typ i pozostałe elementy bez zmian. Jeden krok cofania."
 }

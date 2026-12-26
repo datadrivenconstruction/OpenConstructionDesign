@@ -11,6 +11,20 @@ use ddc_model::{MaterialSpec, Model};
 use super::{list, r, real, s, text, Ctx, NONE};
 
 /// Specs of every material in use (rows and texts without a row), by name.
+pub(super) fn origins(model: &Model) -> Result<BTreeMap<String, String>, String> {
+    let rows = model.materials().map_err(|e| format!("db: {e}"))?;
+    let mut out = BTreeMap::new();
+    for m in rows {
+        let v = model.material_values(&m.spec.name).map_err(|e| format!("db: {e}"))?;
+        let v = &v[ddc_model::MatKey::Density as usize];
+        // only a figure somebody stands behind is named; the others are as they always were
+        let by = if v.given { "own" } else if v.agent { "agent" } else if v.catalogue { "catalogue" } else { continue };
+        let note = if v.source.is_empty() { by.to_string() } else { format!("{by}: {}", v.source) };
+        out.insert(m.spec.name, note);
+    }
+    Ok(out)
+}
+
 pub(super) fn load(model: &Model) -> Result<BTreeMap<String, MaterialSpec>, String> {
     let rows = model.materials().map_err(|e| format!("db: {e}"))?;
     Ok(rows.into_iter().map(|m| (m.spec.name.clone(), m.spec)).collect())
@@ -189,6 +203,13 @@ impl Ctx {
                 "IFCMATERIALPROPERTIES",
                 &[text("Pset_MaterialCommon"), s(NONE), list(&[p]), r(id)],
             );
+            if let Some(from) = self.mat_origin.get(name).cloned() {
+                let p = self.s.add(
+                    "IFCPROPERTYSINGLEVALUE",
+                    &[text("DensitySource"), s(NONE), format!("IFCTEXT({})", text(&from)), s(NONE)],
+                );
+                self.s.add("IFCMATERIALPROPERTIES", &[text("DDC_MaterialOrigin"), s(NONE), list(&[p]), r(id)]);
+            }
         }
         let mut th = vec![];
         if let Some(k) = k {
@@ -392,6 +413,16 @@ mod tests {
         m.sql()
             .execute(&format!("UPDATE material SET {col}={val} WHERE name=?1"), [NAME])
             .unwrap();
+    }
+
+    #[test]
+    fn a_stated_density_says_in_the_file_whose_it_is() {
+        let mut m = model(&spec(None, Some(10.0), None, None));
+        assert!(!export_ifc(&m).unwrap().contains("DDC_MaterialOrigin"));
+        let set = ddc_model::MatSet { key: ddc_model::MatKey::Density, si: Some(20.0), source: "certificate 7".into() };
+        m.set_material_values(NAME, &[set]).unwrap();
+        let t = export_ifc(&m).unwrap();
+        assert!(t.contains("'DDC_MaterialOrigin'") && t.contains("IFCTEXT('own: certificate 7')"));
     }
 
     #[test]

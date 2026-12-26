@@ -101,6 +101,7 @@
  "dset.audit.outside": "A kereten kívül: {names}",
  "dset.audit.overlap": "Egymásra fekszenek: {names}",
  "dset.audit.stamp_empty": "Üres a címtáblában: {names}",
+ "dset.audit.axis_loose": "Falon és oszlopon kívül álló tengelyek: {names}",
  "dset.audit.build": "Rajzi megjegyzések: {names}",
  "dset.warn.rooms_max": "A nagyított alaprajzok {n} vizesblokkot mutatnak; további {rest} más méretű kimaradt, ez egy készlet határa",
  "dset.title.foundation": "{level} alapozási alaprajz",
