@@ -599,6 +599,7 @@ mod tests {
 
     const NO_PICTURE: &str = "no adapter, no device or a failed picture";
     mod edges_tests;
+    mod shadow_tests;
 
     /// Several 3D views on one renderer as the app drives them: every view prepared on its own
     /// slot with a submit of its own, then all composited (as egui paints after all prepares).
@@ -617,6 +618,8 @@ mod tests {
         sky: Option<crate::style::SkyPreset>,
         /// What the models are drawn over.
         clear: wgpu::Color,
+        /// Last change to every view's uniforms.
+        tweak: Option<fn(FrameUniforms) -> FrameUniforms>,
         _soft: Option<crate::soft_device::Hold>,
     }
 
@@ -672,7 +675,7 @@ mod tests {
                     &adapter.get_info(),
                 );
                 r.chunks.build_all(&device);
-                Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, clear: wgpu::Color::BLACK, _soft: soft })
+                Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, clear: wgpu::Color::BLACK, tweak: None, _soft: soft })
             })
         }
 
@@ -686,6 +689,9 @@ mod tests {
                 let mut u = FrameUniforms::new(cam, aspect, None).with_quality(Quality::High);
                 if let Some(p) = self.sky {
                     u = u.with_sky_preset(p).with_painted_sky(true);
+                }
+                if let Some(f) = self.tweak {
+                    u = f(u);
                 }
                 let mut enc = self.device.create_command_encoder(&Default::default());
                 self.r.prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
