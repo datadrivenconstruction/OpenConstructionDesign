@@ -200,7 +200,7 @@ fn check_key(i: &PlanIssue) -> (&'static str, &'static str, Vec<ElKey>) {
 fn critique_all(c: &mut Core) -> (Vec<Finding>, Vec<PlanIssue>) {
     let all = {
         let _s = ddc_model::perf::span("ai.critic.realism");
-        realism::critique(&c.ed.model, &CheckScope::All).unwrap_or_default()
+        realism::faults(&c.ed.model, &CheckScope::All).unwrap_or_default()
     };
     let checks = {
         let _s = ddc_model::perf::span("ai.critic.checks");
@@ -257,7 +257,7 @@ pub fn critic_note(c: &mut Core) -> Option<String> {
             // a cap may have cut this draft's findings behind older ones: ask for them alone
             let _s = ddc_model::perf::span("ai.critic.realism.mine");
             let keys = changed.rows.iter().flat_map(|(t, ids)| ids.iter().map(move |id| (t.clone(), *id)));
-            realism::critique(&c.ed.model, &CheckScope::Elements(keys.collect())).unwrap_or(mine)
+            realism::faults(&c.ed.model, &CheckScope::Elements(keys.collect())).unwrap_or(mine)
         } else {
             mine
         };

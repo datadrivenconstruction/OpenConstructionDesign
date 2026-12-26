@@ -614,8 +614,16 @@ fn resolve_joins(built: &mut [Built], beams: &[(i64, BeamSpec)]) {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Assemblies of all members made by this thread.
+    static BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// All members with joints (columns, then beams by id).
 pub(crate) fn build_all(db: &Connection) -> Result<Vec<Built>, Error> {
+    #[cfg(test)]
+    BUILDS.set(BUILDS.get() + 1);
     let ty = types(db)?;
     let lv = levels(db)?;
     let mut out = vec![];
@@ -653,6 +661,49 @@ pub(crate) fn build_all(db: &Connection) -> Result<Vec<Built>, Error> {
     }
     resolve_joins(&mut out, &beams);
     Ok(out)
+}
+
+/// Location line of a beam (absolute heights) and the depth of its section.
+pub(crate) struct BeamLine {
+    pub id: i64,
+    pub a: V3,
+    pub b: V3,
+    pub arc: bool,
+    pub depth: f64,
+}
+
+pub(crate) fn beam_lines(db: &Connection) -> Result<Vec<BeamLine>, Error> {
+    let mut st = db.prepare(&format!("{BEAM_SEL} ORDER BY id"))?;
+    let rows: Vec<(i64, BeamSpec)> = st.query_map([], beam_row)?.collect::<Result<_, _>>()?;
+    if rows.is_empty() {
+        return Ok(vec![]);
+    }
+    let (ty, lv) = (types(db)?, levels(db)?);
+    let line = |(id, s): (i64, BeamSpec)| {
+        let e = lv.get(&s.level).copied().unwrap_or(0.0);
+        BeamLine {
+            id,
+            a: v3(s.a.0, s.a.1, e + s.a.2),
+            b: v3(s.b.0, s.b.1, e + s.b.2),
+            arc: s.bulge != 0.0,
+            depth: ty.get(&s.member_type).map_or(0.0, |t| t.0.size().1),
+        }
+    };
+    Ok(rows.into_iter().map(line).collect())
+}
+
+/// Plan section, bottom and top of an upright column; None for an inclined one.
+pub(crate) fn column_section(db: &Connection, id: i64) -> Result<Option<(Vec<V2>, f64, f64)>, Error> {
+    let (_, s) = db.query_row(&format!("{COL_SEL} WHERE id=?1"), [id], col_row)?;
+    let Some((sh, _)) = types(db)?.remove(&s.member_type) else {
+        return Ok(None);
+    };
+    let m = column_member(sh, &s, &levels(db)?);
+    let (a, t) = ends(&m);
+    if flat(a) != flat(t) {
+        return Ok(None);
+    }
+    Ok(m.plan_section((a.z + t.z) / 2.0).map(|r| (r, a.z.min(t.z), a.z.max(t.z))))
 }
 
 /// Slab: id, rings, top, layer thicknesses (top to bottom); inclined ones are skipped. `only`
@@ -1294,16 +1345,15 @@ impl Model {
 
     /// A member body after joints (`kind` is column | beam).
     pub fn member_mesh(&self, kind: &str, id: i64) -> Result<Mesh, Error> {
-        member_mesh_db(&self.db, kind, id)
+        // the kept assembly: building every member for each one asked makes a tower quadratic
+        let mesh = |all: &[Built]| all.iter().find(|b| b.kind == kind && b.id == id).map(|b| b.m.mesh());
+        let found = match self.struct_build() {
+            Ok(b) => mesh(&b.members),
+            // a broken footing or truss does not take the members along
+            Err(_) => mesh(&build_all(&self.db)?),
+        };
+        found.ok_or_else(|| Error::Invalid(format!("no such {kind} {id}")))
     }
-}
-
-pub(crate) fn member_mesh_db(db: &Connection, kind: &str, id: i64) -> Result<Mesh, Error> {
-    build_all(db)?
-        .into_iter()
-        .find(|b| b.kind == kind && b.id == id)
-        .map(|b| b.m.mesh())
-        .ok_or_else(|| Error::Invalid(format!("no such {kind} {id}")))
 }
 
 #[cfg(test)]
@@ -1505,6 +1555,30 @@ mod tests {
         near(q.cut, (0.075 - 0.00355) * out, "cope cut");
         near(q.volume, a200 * q.length - q.cut, "cope net");
         m.assert_integrity();
+    }
+
+    /// Drawing asks for the members one by one.
+    #[test]
+    fn member_meshes_one_by_one_share_one_assembly() {
+        let (mut m, l0, l1) = setup();
+        let t = m.add_member_type("D", &Shape::Rect { b: 0.4, h: 0.4 }, "Concrete").unwrap();
+        let specs: Vec<ColumnSpec> = (0..20).map(|i| col(l0, l1, t, (f64::from(i) * 3.0, 0.0))).collect();
+        let ids = m.add_columns(&specs).unwrap();
+        let all: HashMap<i64, Mesh> = m.member_meshes().unwrap().into_iter().map(|x| (x.1, x.3)).collect();
+        BUILDS.set(0);
+        for id in &ids {
+            let one = m.member_mesh("column", *id).unwrap();
+            assert_eq!((&one.positions, &one.triangles), (&all[id].positions, &all[id].triangles));
+        }
+        assert!(BUILDS.get() <= 1, "{} assemblies for {} members", BUILDS.get(), ids.len());
+
+        let mut s = specs[0].clone();
+        s.at = (0.0, 7.0);
+        m.update_column(ids[0], &s).unwrap();
+        let moved = m.member_mesh("column", ids[0]).unwrap();
+        assert!(moved.positions.iter().all(|p| p.y > 6.0), "an edit reaches the mesh");
+        m.undo().unwrap();
+        assert!(m.member_mesh("column", ids[0]).unwrap().positions.iter().all(|p| p.y < 1.0), "undo reaches it too");
     }
 
     #[test]

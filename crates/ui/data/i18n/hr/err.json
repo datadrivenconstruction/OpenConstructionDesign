@@ -46,6 +46,7 @@
  "err.not_found": "element nije pronađen — možda je obrisan; osvježite odabir",
  "err.unsupported": "ova operacija nije dostupna za odabrani element",
  "err.io": "datoteka se nije mogla pročitati ili zapisati — provjerite putanju i dopuštenja",
+ "err.view_only": "projekt je otvoren samo za pregled, ništa nije promijenjeno; ako je neko pitanje otvoreno, najprije odgovorite na njega, a ako se projekt još učitava, pričekajte da se učita",
  "err.internal": "interna pogreška baze modela, ništa nije promijenjeno — spremite kopiju projekta i prijavite problem",
  "menu.import": "Uvezi…",
  "menu.settings": "Postavke…",

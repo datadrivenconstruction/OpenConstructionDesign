@@ -269,8 +269,8 @@ repository (https://github.com/buildingSMART/Sample-Test-Files, revision 5030f65
 International License (https://creativecommons.org/licenses/by/4.0/), as the repository's LICENSE
 file states. Changes: file names lower-cased; the exporting application and organisation names in
 FILE_NAME, IfcApplication, IfcOrganization and IfcPostalAddress replaced with neutral text; the
-model data is unchanged. `style_a_ifc4.ifc` and `style_b_ifc2x3.ifc` in the same folder are
-written by the project (AGPL-3.0).
+model data is unchanged. `style_a_ifc4.ifc`, `style_b_ifc2x3.ifc` and `gable_house_2_1_1.ifc` in
+the same folder are written by the project (AGPL-3.0).
 
 ## Large IFC models for benchmarks (downloaded at run time, not included)
 

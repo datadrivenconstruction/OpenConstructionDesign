@@ -46,6 +46,7 @@
  "err.not_found": "nie znaleziono elementu — mógł zostać usunięty; odśwież zaznaczenie",
  "err.unsupported": "ta operacja nie jest dostępna dla wybranego elementu",
  "err.io": "nie udało się odczytać lub zapisać pliku — sprawdź ścieżkę i uprawnienia",
+ "err.view_only": "projekt jest otwarty tylko do podglądu, nic nie zmieniono; jeśli jest otwarte pytanie, najpierw na nie odpowiedz, a jeśli projekt jeszcze się wczytuje, poczekaj, aż się wczyta",
  "err.internal": "wewnętrzny błąd bazy modelu, nic nie zmieniono — zapisz kopię projektu i zgłoś problem",
  "menu.import": "Importuj…",
  "menu.settings": "Ustawienia…",

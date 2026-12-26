@@ -46,6 +46,7 @@
  "err.not_found": "elementul nu a fost găsit — poate a fost șters; reîmprospătați selecția",
  "err.unsupported": "această operație nu este disponibilă pentru elementul selectat",
  "err.io": "fișierul nu a putut fi citit sau scris — verificați calea și permisiunile",
+ "err.view_only": "proiectul este deschis doar pentru vizualizare, nu s-a modificat nimic; dacă există o întrebare deschisă, răspundeți mai întâi la ea, iar dacă proiectul încă se încarcă, așteptați să se încarce",
  "err.internal": "eroare internă a bazei de date a modelului, nu s-a modificat nimic — salvați o copie a proiectului și raportați problema",
  "menu.import": "Importă…",
  "menu.settings": "Setări…",

@@ -34,6 +34,16 @@ pub const CHUNK_TRIS: usize = 400_000;
 /// A chunk smaller than this many pixels is not drawn; edges — only on chunks larger than `EDGE_PX`.
 pub const LOD_PX: f32 = 1.5;
 pub const EDGE_PX: f32 = 24.0;
+/// A software adapter sets up every line it is given: in the live view an instanced element narrower
+/// than this on screen keeps only [`crate::vpack::SHORT_EDGES`] of its edges ([`Chunks::inst_edge_px`]).
+pub const SOFT_INST_EDGE_PX: f32 = 2.0;
+
+/// The largest axis scale of the placements (`rows`, see [`inst_row`]).
+#[cfg(feature = "gpu")]
+fn widest_scale(rows: &[[f32; 16]]) -> f32 {
+    let len = |r: &[f32; 16], k: usize| Vec3::new(r[k], r[k + 1], r[k + 2]).length_squared();
+    rows.iter().fold(0.0f32, |s, r| s.max(len(r, 0)).max(len(r, 4)).max(len(r, 8))).sqrt()
+}
 
 /// Placement of a repeated body.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1257,6 +1267,8 @@ struct Draw {
     /// Placement mesh level; for a chunk with its own meshes — None.
     level: Option<Arc<ProtoLevel>>,
     edges: bool,
+    /// Too small on screen for all its edges.
+    short: bool,
     prepass: bool,
     dist: f32,
     placed: Placed,
@@ -1370,6 +1382,8 @@ pub struct Chunks {
     reserved: u64,
     motion: Motion,
     pub cfg: PerfConfig,
+    /// Screen size, px, under which an instanced element keeps only a few edges; 0: none does.
+    pub inst_edge_px: f32,
     generation: u64,
     epoch: u64,
     total_tris: u64,
@@ -1435,6 +1449,7 @@ impl Default for Chunks {
             reserved: 0,
             motion: Motion::default(),
             cfg,
+            inst_edge_px: 0.0,
             generation: 0,
             epoch: 0,
             total_tris: 0,
@@ -2191,6 +2206,7 @@ impl Chunks {
         let k = if moving { cfg.moving_scale } else { 1.0 };
         let min_px = if lean { cfg.cull_px * k } else { 0.0 };
         let (mut culled, mut lod, mut occluded) = (0usize, 0usize, 0usize);
+        let edge_px = self.inst_edge_px;
         let mut cands: Vec<(f32, u32)> = vec![];
         let list = &self.list;
         let hot = &self.hot;
@@ -2305,6 +2321,7 @@ impl Chunks {
                                 let prepass = !c.glass && pre < pre_limit;
                                 pre += u64::from(prepass);
                                 visible.push(Draw {
+                                    short: false,
                                     chunk: i,
                                     level: None,
                                     edges,
@@ -2397,7 +2414,14 @@ impl Chunks {
                                 self.residency.set_rank(p.keys[l], size);
                                 let prepass = !c.glass && l != p.box_level && pre < pre_limit;
                                 pre += u64::from(prepass);
+                                // `c.bounds` gives the nearest placement, so none wider is missed
+                                let short = edge_px > 0.0
+                                    && !is_hot
+                                    && edges
+                                    && l == 0
+                                    && perf::px_per_m_near(&vp, &c.bounds, eye, pxf) * p.diag * widest_scale(rows) < edge_px;
                                 visible.push(Draw {
+                                    short,
                                     chunk: i,
                                     level: p.gpu[l].clone(),
                                     edges: edges && l == 0,
@@ -2482,7 +2506,9 @@ impl Chunks {
         self.denied.clear();
         self.refresh_rows(device);
         let last = self.provoke_last;
-        if let Some(w) = &self.workers {
+        // built data the last frames could not upload is not piled up further
+        let room = self.ready.iter().map(Ready::bytes).sum::<u64>() < crate::chunk_build::BUILT_MAX;
+        if let Some(w) = self.workers.as_ref().filter(|_| room) {
             for d in w.take_done() {
                 self.jobs = self.jobs.saturating_sub(1);
                 match d {
@@ -2491,12 +2517,11 @@ impl Chunks {
                             continue;
                         };
                         let c = &mut self.list[i as usize];
-                        if c.job == Some(stamp) {
-                            c.job = None;
-                        }
                         // built before the provoking-vertex change: will be rebuilt
                         if c.stamp == stamp && built.tri.last == last {
                             self.ready.push_back(Ready::Meshes { key, stamp, built });
+                        } else if c.job == Some(stamp) {
+                            c.job = None;
                         }
                     }
                     Done::Protos(v) => {
@@ -2504,11 +2529,10 @@ impl Chunks {
                             let Some(&(pk, l)) = self.proto_res.get(&key) else {
                                 continue;
                             };
-                            if let Some(p) = self.protos.get_mut(&pk) {
+                            if a.last == last {
+                                self.ready.push_back(Ready::Level { key, v: a, l: b });
+                            } else if let Some(p) = self.protos.get_mut(&pk) {
                                 p.job[l] = false;
-                                if a.last == last {
-                                    self.ready.push_back(Ready::Level { key, v: a, l: b });
-                                }
                             }
                         }
                     }
@@ -2519,6 +2543,10 @@ impl Chunks {
         let (mut uploaded, mut deferred) = (0u64, 0usize);
         // deferred by the upload budget alone (the rest waits for a build, which wakes the view)
         let mut held = 0usize;
+        // within the byte limit, up to half of what drawing takes
+        let start = web_time::Instant::now();
+        let pause = self.busy.map(|(t, built, kept)| crate::chunk_build::drawn_time(kept, start.duration_since(t), built));
+        let upload_time = crate::chunk_build::inline_budget(pause.map(|d| (d, web_time::Duration::ZERO)));
         // the biggest on screen first, not in order of build completion
         while let Some(ix) = crate::stream::best_index(
             self.ready
@@ -2526,13 +2554,15 @@ impl Chunks {
                 .map(|r| self.want_rank.get(&r.key()).copied().unwrap_or(0.0)),
         ) {
             let bytes = self.ready[ix].bytes();
-            if !crate::stream::fits(uploaded, bytes, left) {
+            if !crate::stream::fits(uploaded, bytes, left) || (uploaded > 0 && start.elapsed() >= upload_time) {
                 break;
             }
             let Some(r) = self.ready.remove(ix) else {
                 break;
             };
             let key = r.key();
+            // until here the piece counts as being built, so no frame asks for it twice
+            self.job_over(&r);
             let rank = self.want_rank.get(&key).copied().unwrap_or(0.0);
             match self.residency.reserve(bytes, rank) {
                 Some(ev) => self.drop_evicted(&ev),
@@ -2593,6 +2623,15 @@ impl Chunks {
         let first = self.busy.is_none();
         let drawn = self.busy.map(|(t, built, kept)| crate::chunk_build::drawn_time(kept, since.duration_since(t), built));
         let budget = crate::chunk_build::inline_budget(drawn.map(|d| (d, web_time::Duration::ZERO)));
+        let waiting_jobs = self.workers.as_ref().map(Workers::withdraw).unwrap_or_default();
+        for (job, _) in &waiting_jobs {
+            self.mark_job(job, false);
+        }
+        self.jobs = self.jobs.saturating_sub(waiting_jobs.len());
+        // uploaded just now, after `cull` listed it: only the next frame shows it
+        let mut fresh = 0usize;
+        // GPU bytes the tasks given out will need
+        let mut asked = 0u64;
         let mut batch: Vec<ProtoJob> = vec![];
         let mut batch_tris = 0usize;
         for w in wanted {
@@ -2632,13 +2671,22 @@ impl Chunks {
                             }
                         }
                         Src::Meshes(list) => {
-                            if c.job == Some(c.stamp) {
-                                deferred += 1;
+                            if c.gpu.is_some() && c.gpu_stamp == c.stamp {
+                                fresh += 1;
                                 continue;
                             }
                             let est = c.known.unwrap_or_else(|| mesh_est(c.triangles, c.glass));
+                            if c.job == Some(c.stamp) {
+                                asked += est;
+                                deferred += 1;
+                                continue;
+                            }
                             if !self.residency.fits(est, rank) {
                                 self.denied.insert(key);
+                                continue;
+                            }
+                            if asked > 0 && !self.residency.fits(asked + est, rank) {
+                                deferred += 1;
                                 continue;
                             }
                             let waiting = !self.ready.is_empty();
@@ -2657,6 +2705,7 @@ impl Chunks {
                             };
                             self.list[i as usize].job = Some(stamp);
                             self.jobs += 1;
+                            asked += est;
                             if let Some(w) = &self.workers {
                                 w.push(job);
                             }
@@ -2667,6 +2716,10 @@ impl Chunks {
                     let Some(p) = self.protos.get_mut(&pk) else {
                         continue;
                     };
+                    if p.gpu[l].is_some() {
+                        fresh += 1;
+                        continue;
+                    }
                     let waiting = !self.ready.is_empty();
                     if p.job[l] || !self.workers.as_ref().is_some_and(|w| w.has_room(self.jobs, since, budget, waiting, first)) {
                         deferred += 1;
@@ -2681,6 +2734,11 @@ impl Chunks {
                         self.denied.insert(key);
                         continue;
                     }
+                    if asked > 0 && !self.residency.fits(asked + est, rank) {
+                        deferred += 1;
+                        continue;
+                    }
+                    asked += est;
                     p.job[l] = true;
                     batch.push(ProtoJob {
                         key,
@@ -2707,10 +2765,15 @@ impl Chunks {
                 w.push(Job::Protos(batch));
             }
         }
+        for (job, passed) in waiting_jobs {
+            if let Some(job) = self.still_open(job) {
+                self.keep_job(job, passed);
+            }
+        }
         let ev = self.residency.evict();
         self.drop_evicted(&ev);
         self.upload_impostors(device, queue);
-        let pending = self.jobs + self.ready.len() + deferred;
+        let pending = self.jobs + self.ready.len() + deferred + fresh;
         self.frame.pending = pending;
         self.busy = (pending > 0).then(|| (since, since.elapsed(), drawn.unwrap_or_default()));
         self.frame.denied = self.denied.len();
@@ -2720,10 +2783,86 @@ impl Chunks {
         self.frame.gpu_budget = self.residency.budget();
         self.frame.refining = (self.big && !self.motion.settled()) || pending > 0;
         let ladder = self.big && !self.motion.settled();
-        self.frame.polling = ladder || !self.ready.is_empty() || held > 0;
-        // uploads left over have no build that would ask for their frame
-        if held > 0 || !self.ready.is_empty() {
+        // uploads left over, pieces not shown yet and a shelf this frame left alone (its threads have
+        // already woken the view, and sleep while it is full) have no build that would ask for a frame
+        let more = !room || held > 0 || fresh > 0 || !self.ready.is_empty();
+        self.frame.polling = ladder || more;
+        if more {
             crate::perf::wake();
+        }
+    }
+
+    /// The build of `r` is over: a later frame may ask for its piece again.
+    fn job_over(&mut self, r: &Ready) {
+        match *r {
+            Ready::Meshes { key, stamp, .. } => {
+                if let Some(&i) = self.by_key.get(&key) {
+                    let c = &mut self.list[i as usize];
+                    c.job = c.job.filter(|s| *s != stamp);
+                }
+            }
+            Ready::Level { key, .. } => self.mark_level(key, false),
+        }
+    }
+
+    fn mark_level(&mut self, key: u64, on: bool) {
+        if let Some(&(pk, l)) = self.proto_res.get(&key) {
+            if let Some(p) = self.protos.get_mut(&pk) {
+                p.job[l] = on;
+            }
+        }
+    }
+
+    /// Records that the pieces of `job` are being built, or no longer are.
+    fn mark_job(&mut self, job: &Job, on: bool) {
+        match job {
+            Job::Meshes { key, stamp, .. } => {
+                if let Some(&i) = self.by_key.get(key) {
+                    let c = &mut self.list[i as usize];
+                    if on {
+                        c.job = Some(*stamp);
+                    } else {
+                        c.job = c.job.filter(|s| s != stamp);
+                    }
+                }
+            }
+            Job::Protos(v) => {
+                for j in v {
+                    self.mark_level(j.key, on);
+                }
+            }
+        }
+    }
+
+    /// What of a withdrawn `job` is still to be built: not asked for again by this frame, not
+    /// uploaded and not changed since.
+    fn still_open(&self, job: Job) -> Option<Job> {
+        match job {
+            Job::Meshes { key, stamp, last, .. } => {
+                let c = &self.list[*self.by_key.get(&key)? as usize];
+                let open = c.stamp == stamp && c.gpu_stamp != stamp && c.job.is_none() && last == self.provoke_last;
+                (open && !self.denied.contains(&key)).then_some(job)
+            }
+            Job::Protos(mut v) => {
+                v.retain(|j| {
+                    let level = self.proto_res.get(&j.key).and_then(|(pk, l)| Some((self.protos.get(pk)?, *l)));
+                    let open = level.is_some_and(|(p, l)| !p.job[l] && p.gpu[l].is_none());
+                    open && j.last == self.provoke_last && !self.denied.contains(&j.key)
+                });
+                (!v.is_empty()).then_some(Job::Protos(v))
+            }
+        }
+    }
+
+    /// Queues `job` behind what this frame asked for, unless too many frames passed over it.
+    fn keep_job(&mut self, job: Job, passed: u8) {
+        if passed >= crate::chunk_build::PASSED_MAX || self.workers.as_ref().is_none_or(|w| self.jobs >= w.max_jobs()) {
+            return;
+        }
+        self.mark_job(&job, true);
+        self.jobs += 1;
+        if let Some(w) = &self.workers {
+            w.push_passed(job, passed + 1);
         }
     }
 
@@ -3086,7 +3225,7 @@ impl Chunks {
                 }
                 (Some(Gpu::Rows(b, k)), Some(l)) if l.lines.count > 0 => {
                     pass.set_vertex_buffer(1, b.slice(..));
-                    n += l.lines.draw(pass, 0..*k);
+                    n += if d.short { l.lines.draw_short(pass, 0..*k) } else { l.lines.draw(pass, 0..*k) };
                 }
                 _ => {}
             }

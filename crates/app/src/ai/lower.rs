@@ -107,6 +107,9 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::PlaceRooms { .. } => return Err("automatic rooms have no v1 form yet".into()),
         ToolAct::AuthorScene(_) => return Err("an authored scene has no v1 form yet".into()),
         ToolAct::CreateRoom(_) => return Err("a room build has no v1 form yet".into()),
+        // nothing of the model: the picture is laid by whoever applies
+        ToolAct::Picture(_) => return Ok(vec![]),
+        ToolAct::Hand(_) => return Err("a door hand given in words has no v1 form yet".into()),
         ToolAct::FootingsUnderColumns { .. } => {
             return Err("footings under columns have no v1 form yet".into())
         }
@@ -634,12 +637,13 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
             mtype,
             a,
             b,
+            zjust,
         } => NewEl::Beam {
             level: level(*l),
             a: at3(*a),
             b: at3(*b),
             ty: opt_ty(mtype)?,
-            fields: vec![],
+            fields: zjust.map(|z| text("zjust", plan::just_text(z))).into_iter().collect(),
         },
         NewElem::Comp {
             level: l,
@@ -1615,12 +1619,14 @@ fn lift_elem(op: &Op, slots: &HashMap<u32, String>) -> Result<(u32, NewElem), St
             a,
             b,
             ty: t,
+            fields,
             ..
         } => NewElem::Beam {
             level: lift_level(level)?,
             mtype: ty(t, "member_type")?,
             a: xyz(a)?,
             b: xyz(b)?,
+            zjust: Fs(fields).opt_text("zjust")?.map(|w| plan::just_of(&w)).transpose()?,
         },
         NewEl::Component {
             level,

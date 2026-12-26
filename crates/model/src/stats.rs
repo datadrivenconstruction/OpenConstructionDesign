@@ -23,7 +23,7 @@ pub struct Totals {
     pub windows: usize,
     /// Sum of the layer footprint areas of all walls.
     pub wall_plan_area: f64,
-    /// Face area of the walls: axis length times height, minus their doors and windows.
+    /// Face area of the walls under their real tops, minus their doors and windows.
     pub wall_face_area: f64,
     pub door_area: f64,
     pub window_area: f64,
@@ -151,33 +151,169 @@ fn solid_length(def: &str) -> f64 {
     }
 }
 
-/// Face area of one wall: axis length times height, and what is left after its openings.
+/// Side face of one wall along its axis as the wall stands: under a trimmed top, above a raised
+/// bottom. An opening is taken out only where it lies inside the face.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct WallFace {
     pub gross: f64,
     pub net: f64,
+    /// Net face of the core layers: under a roof they may run higher than the finishes.
+    pub core_net: f64,
+    /// Every layer's thickness times its own face, openings not taken out.
+    pub gross_volume: f64,
+    /// Highest point of the wall above its base.
+    pub top: f64,
+    /// Gross face over the axis length.
+    pub mean_height: f64,
 }
 
 const FACE_SQL: &str = "SELECT w.id, w.ax, w.ay, w.bx, w.by, w.bulge, w.height, \
      (SELECT COALESCE(SUM(COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height)),0) \
-     FROM opening o WHERE o.wall=w.id) FROM wall w";
+     FROM opening o WHERE o.wall=w.id), \
+     (SELECT COALESCE(SUM(l.thickness),0) FROM wall_type_layer l WHERE l.wtype=w.wtype), \
+     w.wtype, w.top_profile, w.top_core, \
+     EXISTS(SELECT 1 FROM wall_attach a WHERE a.wall=w.id AND a.side='base') \
+     OR EXISTS(SELECT 1 FROM wall_profile p WHERE p.wall=w.id) FROM wall w";
+
+type Line = Vec<(f64, f64)>;
+
+/// A wall row of [`FACE_SQL`].
+struct FaceRow {
+    id: i64,
+    len: f64,
+    height: f64,
+    openings: f64,
+    thickness: f64,
+    wtype: i64,
+    top: Option<Line>,
+    core: Option<Line>,
+    raised: bool,
+}
+
+/// Area of the unrolled face between `base` and `top` inside `[u0, u1] x [z0, z1]`.
+fn face_area(top: &[(f64, f64)], base: &[(f64, f64)], u: (f64, f64), z: (f64, f64)) -> f64 {
+    let under = |t: &[(f64, f64)]| ddc_geom::top::area_under(t, u.0, u.1, z.0, z.1);
+    (under(top) - under(base)).max(0.0)
+}
 
 impl Model {
-    /// Face area of every wall. The one source for the summary, the AI quantities and the
-    /// elements table.
+    /// Side face of every wall. The one source of wall side areas and real heights for the
+    /// schedules, the takeoff, the elements table, the IFC quantities and the documents.
     pub fn wall_face_areas(&self) -> Result<std::collections::HashMap<i64, WallFace>, Error> {
-        let mut st = self.db.prepare(FACE_SQL)?;
-        let rows = st.query_map([], |r| {
+        let rows = self.face_rows(FACE_SQL, [])?;
+        let mut shapes = crate::cuts::Shapes::default();
+        rows.into_iter().map(|r| Ok((r.id, self.face_of(&r, &mut shapes)?))).collect()
+    }
+
+    /// [`Model::wall_face_areas`] of one wall; `None` when there is no such wall.
+    pub fn wall_face(&self, wall: i64) -> Result<Option<WallFace>, Error> {
+        let rows = self.face_rows(&format!("{FACE_SQL} WHERE w.id=?1"), [wall])?;
+        rows.first().map(|r| self.face_of(r, &mut crate::cuts::Shapes::default())).transpose()
+    }
+
+    fn face_rows(&self, sql: &str, args: impl rusqlite::Params) -> Result<Vec<FaceRow>, Error> {
+        let mut st = self.db.prepare_cached(sql)?;
+        let line = |t: Option<String>| t.as_deref().and_then(crate::walls::parse_top_profile);
+        let rows = st.query_map(args, |r| {
             let g = |i| r.get::<_, f64>(i);
-            let len = ddc_geom::arc::axis_length(
-                ddc_geom::v2(g(1)?, g(2)?),
-                ddc_geom::v2(g(3)?, g(4)?),
-                g(5)?,
-            );
-            let gross = len * g(6)?;
-            Ok((r.get(0)?, WallFace { gross, net: (gross - g(7)?).max(0.0) }))
+            let (a, b) = (ddc_geom::v2(g(1)?, g(2)?), ddc_geom::v2(g(3)?, g(4)?));
+            Ok(FaceRow {
+                id: r.get(0)?,
+                len: ddc_geom::arc::axis_length(a, b, g(5)?),
+                height: g(6)?,
+                openings: g(7)?,
+                thickness: g(8)?,
+                wtype: r.get(9)?,
+                top: line(r.get(10)?),
+                core: line(r.get(11)?),
+                raised: r.get(12)?,
+            })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    fn face_of(&self, w: &FaceRow, shapes: &mut crate::cuts::Shapes) -> Result<WallFace, Error> {
+        let base = match w.raised {
+            true => crate::cuts::base_profile(&self.db, shapes, w.id)?.unwrap_or_default(),
+            false => vec![],
+        };
+        if w.top.is_none() && base.is_empty() {
+            let gross = w.len * w.height;
+            let net = (gross - w.openings).max(0.0);
+            return Ok(WallFace {
+                gross,
+                net,
+                core_net: net,
+                gross_volume: gross * w.thickness,
+                top: w.height,
+                mean_height: w.height,
+            });
+        }
+        let top = w.top.clone().unwrap_or_else(|| vec![(0.0, w.height), (w.len, w.height)]);
+        let ops: Vec<[f64; 5]> = {
+            let mut st = self.db.prepare_cached(
+                "SELECT o.along, o.width, o.sill, o.height, \
+                 COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height) \
+                 FROM opening o WHERE o.wall=?1",
+            )?;
+            let rows = st.query_map([w.id], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?]))?;
+            rows.collect::<Result<_, _>>()?
+        };
+        let low = base.iter().map(|p| p.1).fold(0.0, f64::min);
+        let face = |top: &Line| {
+            let high = top.iter().map(|p| p.1).fold(0.0, f64::max);
+            let gross = face_area(top, &base, (0.0, w.len), (low, high));
+            let cut: f64 = ops
+                .iter()
+                .filter(|o| o[1] * o[3] > 0.0)
+                .map(|&[u, b, z, h, area]| area * face_area(top, &base, (u, u + b), (z, z + h)) / (b * h))
+                .sum();
+            (gross, (gross - cut).max(0.0))
+        };
+        let (gross, net) = face(&top);
+        let mut out = WallFace {
+            gross,
+            net,
+            core_net: net,
+            gross_volume: gross * w.thickness,
+            top: ddc_geom::top::pieces(&top, 0.0, w.len).iter().map(|p| p.1.max(p.3)).fold(0.0, f64::max),
+            mean_height: if w.len > 0.0 { gross / w.len } else { w.height },
+        };
+        if let Some(core) = &w.core {
+            let (core_gross, core_net) = face(core);
+            out.core_net = core_net;
+            let flags = self.wall_core_layers(w.wtype)?;
+            let mut st = self.db.prepare_cached("SELECT thickness FROM wall_type_layer WHERE wtype=?1 ORDER BY pos")?;
+            let layers: Vec<f64> = st.query_map([w.wtype], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            let thick: f64 = layers.iter().zip(flags).filter(|(_, core)| *core).map(|(t, _)| t).sum();
+            out.gross_volume += (core_gross - gross) * thick;
+        }
+        Ok(out)
+    }
+
+    /// Lowest wall base and highest point of the walls and roofs, m; `None` without walls.
+    pub fn built_extent(&self) -> Result<Option<(f64, f64)>, Error> {
+        let faces = self.wall_face_areas()?;
+        let mut st = self.db.prepare(
+            "SELECT w.id, l.elevation+w.base_offset FROM wall w JOIN level l ON l.id=w.level",
+        )?;
+        let bases: Vec<(i64, f64)> =
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        if bases.is_empty() {
+            return Ok(None);
+        }
+        let low = bases.iter().map(|b| b.1).fold(f64::INFINITY, f64::min);
+        let mut high = bases
+            .iter()
+            .map(|(id, z)| z + faces.get(id).map_or(0.0, |f| f.top))
+            .fold(f64::NEG_INFINITY, f64::max);
+        let mut st = self.db.prepare("SELECT id FROM roof")?;
+        let roofs: Vec<i64> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        // a roof that does not build has no height to give
+        for mesh in roofs.into_iter().filter_map(|id| self.roof_mesh(id).ok()) {
+            high = mesh.positions.iter().map(|p| p.z).fold(high, f64::max);
+        }
+        Ok(Some((low, high)))
     }
 
     /// Plan area of every slab, holes taken out, each slab once whatever its layer count.
@@ -688,3 +824,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+#[cfg(test)]
+#[path = "wall_face_tests.rs"]
+mod wall_face_tests;

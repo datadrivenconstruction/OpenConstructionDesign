@@ -991,7 +991,7 @@ fn conflicts(a: &mut EditorApp, ctx: &egui::Context) {
                 let f = c.field.as_str();
                 CfRow {
                     id: c.id,
-                    element: format!("{} {}", cat.t(&format!("src.kind.{}", c.kind)), c.element),
+                    element: format!("{} {}", cat.t(&format!("src.kind.{}", c.kind)), c.element.unsigned_abs()),
                     tip: format!("{}\n{}", c.guid, cat.t(&format!("src.case.{}", c.case.key()))),
                     field: if f == "*" {
                         cat.t(&format!("src.case.{}", c.case.key()))

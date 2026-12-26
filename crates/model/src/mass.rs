@@ -1272,6 +1272,17 @@ fn prepare(db: &Connection, s: &MassSpec, old: Option<&Form>) -> Result<MassSpec
     Ok(s)
 }
 
+/// Removes the boolean and recipe links of a mass that is deleted; returns the inverse.
+pub(crate) fn unlink_deleted(db: &Connection, id: i64) -> Result<Inv, Error> {
+    let inv = bool_link::unlink(db, id, Inv::default())?;
+    crate::recipe::unlink(db, "mass", id, inv)
+}
+
+/// Writes a mass on a bare connection (import): validates it like [`Model::add_mass`].
+pub fn put_mass(db: &Connection, s: &MassSpec, id: Option<i64>) -> Result<i64, Error> {
+    write(db, &prepare(db, s, None)?, id)
+}
+
 fn write(db: &Connection, s: &MassSpec, id: Option<i64>) -> Result<i64, Error> {
     db.execute(
         "INSERT OR REPLACE INTO mass(id,level,name,void,inplace,form) VALUES (?1,?2,?3,?4,?5,?6)",
@@ -1324,7 +1335,10 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
     }
     let dir = v2(bx - ax, by - ay) * (1.0 / len);
     let nrm = v2(-dir.y, dir.x);
-    let lw = bulk.level_walls(db, level)?;
+    let leaning = match crate::walls::effective_lean(db, id, top.is_some())?.is_plain() {
+        true => None,
+        false => Some(bulk.leaning_walls(db, level)?),
+    };
     let top = top
         .as_deref()
         .and_then(crate::walls::parse_top_profile)
@@ -1340,6 +1354,24 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
              AND id NOT IN (SELECT opening FROM opening_shape) ORDER BY id")?
         .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
         .collect::<Result<_, _>>()?;
+    if let Some(w) = leaning.as_ref().and_then(|l| l.get(&id)) {
+        let holes: Vec<ddc_geom::layered::Opening> = ops
+            .iter()
+            .filter(|o| o.1 > 0.0 && o.3 > 0.0)
+            .map(|&(along, width, sill, height)| ddc_geom::layered::Opening { along, width, sill, height })
+            .collect();
+        // the pieces of one layer are one part, as below
+        let mut out: Vec<ElementPart> = vec![];
+        for (k, m) in w.meshes(&holes) {
+            let b = Body::from_mesh(&m, 0);
+            match out.iter_mut().find(|p| p.0 == k as i64) {
+                Some(p) => p.1 = p.1.union(&b, TOL),
+                None => out.push((k as i64, b)),
+            }
+        }
+        return if out.is_empty() { invalid(format!("wall {id}: no footprint")) } else { Ok(out) };
+    }
+    let lw = bulk.level_walls(db, level)?;
     // across the wall: wider than any layer footprint, but only this wall's layers are cut
     let w = len + 10.0;
     let at = |u: f64, s: f64, z: f64| {
@@ -1366,6 +1398,9 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
         }
         if !holes.is_empty() {
             body = body.subtract(&holes, TOL);
+        }
+        for (_, _, r) in lw.fillers.iter().filter(|f| f.0 == id && f.1 == k) {
+            body = body.union(&gm::extrude(r, z0, hmax), TOL);
         }
         if let (Some(t), Some(ax)) = (&top, &arc) {
             body = arc_trim(&body, ax, t, z0, hmax, w);
@@ -1489,6 +1524,7 @@ pub(crate) fn is_void(db: &Connection, kind: &str, id: i64) -> Result<bool, Erro
 #[derive(Default)]
 pub(crate) struct Bulk {
     levels: HashMap<i64, Rc<crate::walls::LevelWalls>>,
+    leaning: HashMap<i64, Rc<HashMap<i64, crate::walls::LeanWall>>>,
     members: Option<HashMap<(String, i64), ddc_geom::mesh::Mesh>>,
     joins: Option<Rc<Vec<JoinRow>>>,
     /// A pass over many elements: every join is read once instead of a query per element.
@@ -1509,6 +1545,15 @@ impl Bulk {
         }
         let l = Rc::new(crate::walls::level_walls(db, level, elev(db, level)?)?);
         self.levels.insert(level, l.clone());
+        Ok(l)
+    }
+
+    fn leaning_walls(&mut self, db: &Connection, level: i64) -> Result<Rc<HashMap<i64, crate::walls::LeanWall>>, Error> {
+        if let Some(l) = self.leaning.get(&level) {
+            return Ok(l.clone());
+        }
+        let l = Rc::new(crate::walls::leaning_walls(db, level, elev(db, level)?)?);
+        self.leaning.insert(level, l.clone());
         Ok(l)
     }
 
@@ -2320,6 +2365,10 @@ fn element_sig(db: &Connection, kind: &str, id: i64) -> Result<String, Error> {
     for q in qs {
         dump(db, q, id, &mut s)?;
     }
+    // a share measured on the upright body of a leaning wall is measured again
+    if kind == "wall" && !crate::walls::effective_lean(db, id, false)?.is_plain() {
+        s.push_str("leans\n");
+    }
     Ok(s)
 }
 
@@ -2423,6 +2472,22 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
         }
     }
     Ok(())
+}
+
+/// Kinds whose body in 3D is cut by joins.
+const CUT_KINDS: [&str; 6] = ["wall", "slab", "roof", "col", "beam", "curtain_wall"];
+
+/// One of `cutters`, components aside, takes material from the element.
+fn takes(db: &Connection, kind: &str, id: i64, cutters: &[(String, i64)], bulk: &mut Bulk) -> Result<bool, Error> {
+    let parts = element_parts_in(db, kind, id, bulk)?;
+    for (k, i) in cutters.iter().filter(|c| c.0 != "comp") {
+        for (_, c) in element_parts_in(db, k, *i, bulk)? {
+            if parts.iter().any(|(_, b)| b.volume() - b.subtract(&c, TOL).volume() > 1e-9) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }
 
 /// Form warnings: orphaned element-to-face bindings.
@@ -3021,6 +3086,32 @@ impl Model {
             return invalid("unjoin: elements are not joined");
         }
         self.write_joins("mass_unjoin", &gone, &[])
+    }
+
+    /// Building elements that a joined element or void form takes material from; the holes
+    /// of placed components are not counted.
+    pub fn cut_by_joins(&self) -> Result<Vec<(String, i64)>, Error> {
+        let db = &self.db;
+        let mut bulk = Bulk::many();
+        let (mut out, mut seen) = (vec![], HashSet::new());
+        for (w, l) in join_rows(db)? {
+            if w.0 == "comp" {
+                continue;
+            }
+            let (kind, id) = if is_void(db, &l.0, l.1)? { w } else { l };
+            if !CUT_KINDS.contains(&kind.as_str()) || !seen.insert((kind.clone(), id)) {
+                continue;
+            }
+            let all = cutters_in(db, &kind, id, &mut bulk)?;
+            // a body that cannot be made is named: its cut is in no file
+            let smaller = takes(db, &kind, id, &all, &mut bulk).unwrap_or(true);
+            not_stopped()?;
+            if smaller {
+                out.push((kind, id));
+            }
+        }
+        out.sort();
+        Ok(out)
     }
 
     /// Joins: (winner, loser).

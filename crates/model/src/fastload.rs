@@ -14,7 +14,8 @@ use rusqlite::{CachedStatement, Connection, Params, Row};
 use crate::{Error, Model, Snapshots};
 
 /// Statement cache entries during a bulk load (the default 16 thrashes on importers).
-pub(crate) const STMT_CACHE: usize = 256;
+const STMT_CACHE: usize = 256;
+const STMT_CACHE_DEFAULT: usize = 16;
 
 /// Page cache of a bulk load, KiB. On a file-backed model SQLite spills dirty pages to the
 /// WAL when it is full, so this caps the import's database memory without extra commits.
@@ -97,6 +98,7 @@ pub fn tune(db: &Connection) -> Result<Saved, Error> {
     if wal {
         db.execute_batch("PRAGMA wal_autocheckpoint=0;")?;
     }
+    db.set_prepared_statement_cache_capacity(STMT_CACHE);
     Ok(saved)
 }
 
@@ -107,6 +109,7 @@ pub fn restore(db: &Connection, s: &Saved) -> Result<(), Error> {
         db.execute_batch(&format!("PRAGMA synchronous={sync};"))?;
     }
     db.execute_batch(&format!("PRAGMA cache_size={};", s.cache_size))?;
+    db.set_prepared_statement_cache_capacity(STMT_CACHE_DEFAULT);
     if let Some(n) = s.autocheckpoint {
         db.execute_batch(&format!("PRAGMA wal_autocheckpoint={n};"))?;
         // a reader (the mesh cache worker) may hold the WAL: the next checkpoint finishes it

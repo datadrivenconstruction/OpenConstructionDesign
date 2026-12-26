@@ -46,6 +46,7 @@
  "err.not_found": "the element was not found — it may have been deleted; refresh the selection",
  "err.unsupported": "this operation is not available for the selected element",
  "err.io": "the file could not be read or written — check the path and permissions",
+ "err.view_only": "the project is open for viewing only, nothing was changed; if a question is open, answer it first, and if the project is still loading, wait until it has loaded",
  "err.internal": "internal model database error, nothing was changed — save a copy of the project and report the problem",
  "menu.import": "Import…",
  "menu.settings": "Settings…",

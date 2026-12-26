@@ -7,6 +7,7 @@ use super::*;
 use std::fmt::Write as _;
 
 mod open_time;
+mod simplified_walls;
 
 const HEAD: &str = "#1=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
 #2=IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);
@@ -936,6 +937,37 @@ fn clipped_wall() -> B {
         ",$,$",
     );
     b
+}
+
+/// The side view of a wall runs out to the bottom at the ends of its body, past the axis: the
+/// wall keeps its slopes instead of coming in as a box.
+#[test]
+fn a_top_that_runs_out_past_the_axis_keeps_its_slopes() {
+    // the side view ends at the bottom of the wall, or below it
+    for past in [0.2, 0.5] {
+        let mut b = B::new();
+        let ax = b.polyline(&[&[0.0, 0.0], &[4.0, 0.0]]);
+        let axr = b.rep("Axis", "Curve2D", &[ax]);
+        let pr = b.rect([2.0, 0.0], 4.0 + 2.0 * past, 0.2);
+        let pos = b.axis3([0.0; 3], None, None);
+        let x = b.extrude(pr, pos, 2.2);
+        let low = 0.2 - past;
+        let side = b.polyline(&[&[-past, low], &[4.0 + past, low], &[2.0, 2.2], &[-past, low]]);
+        let side = b.add(&format!("IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#{side})"));
+        let across = b.axis3([0.0, 1.0, 0.0], Some([0.0, -1.0, 0.0]), Some([1.0, 0.0, 0.0]));
+        let y = b.extrude(side, across, 2.0);
+        let cut = b.add(&format!("IFCBOOLEANRESULT(.INTERSECTION.,#{x},#{y})"));
+        let br = b.rep("Body", "CSG", &[cut]);
+        let pl = b.place([0.0; 3]);
+        b.product("IFCWALL", "gable", pl, &[axr, br], ",$,$");
+        let p = plan_of(&b.finish("IFC4"));
+        assert_eq!(p.walls.len(), 1, "{:?}", p.report);
+        let top = p.walls[0].top.as_deref().expect("a sloped top");
+        for (u, h) in [(0.0, 0.2), (1.0, 1.2), (2.0, 2.2), (3.0, 1.2), (4.0, 0.2)] {
+            let got = ddc_geom::top::height_at(top, u);
+            assert!((got - h).abs() < 1e-5, "{past} m past the axis, at {u} m: {got}, not {h}: {top:?}");
+        }
+    }
 }
 
 #[test]

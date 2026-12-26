@@ -1834,9 +1834,10 @@ fn snap_consent_card_says_what_goes_without_the_tick() {
 
 /// The files under `src/ai` that put a picture into what the model gets, how many places each,
 /// and the words of the card that cover them.
-const PICTURE_PATHS: [(&str, usize, &str); 7] = [
+const PICTURE_PATHS: [(&str, usize, &str); 8] = [
     ("attach.rs", 4, "files you attach"),
     ("fam_facts.rs", 1, "automatic pictures"),
+    ("plan_overlay.rs", 1, "automatic pictures"),
     ("plan_read.rs", 1, "files you attach"),
     ("self_check.rs", 3, "automatic pictures"),
     ("session.rs", 4, "automatic pictures"),

@@ -407,6 +407,41 @@ fn deleted_here_stays_deleted_and_upstream_edit_is_a_conflict() {
     assert_eq!(id_of(&m, "W1"), w1b);
 }
 
+/// SQLite gives the id of the deleted last wall to the new one.
+#[test]
+fn a_new_wall_is_not_taken_for_the_one_deleted_here() {
+    let mut m = Model::open(":memory:").unwrap();
+    let mut d = Doc::new();
+    first(&mut m, &d);
+    let w2 = id_of(&m, "W2");
+    m.delete_wall(w2).unwrap();
+    d.wall("W2").2 = 4.0;
+    d.walls.insert(1, ("W3".into(), 9.0, 3.0));
+    for round in 0..2 {
+        again(&mut m, &d);
+        let w3 = id_of(&m, "W3");
+        assert_eq!((y_of(&m, w3), h_of(&m, w3)), (9.0, 3.0), "import {round}");
+        assert_eq!(q(&m, "SELECT count(*) FROM wall"), 2.0, "import {round}");
+        assert_eq!(m.conflicts(None).unwrap().len(), 1, "import {round}: the change of W2");
+    }
+}
+
+/// The source replaced the wall deleted here by a new one in the same place.
+#[test]
+fn a_new_wall_in_the_place_of_one_deleted_on_both_sides_stays() {
+    let mut m = Model::open(":memory:").unwrap();
+    let mut d = Doc::new();
+    first(&mut m, &d);
+    let w2 = id_of(&m, "W2");
+    m.delete_wall(w2).unwrap();
+    d.wall("W2").0 = "W3".into();
+    for round in 0..2 {
+        again(&mut m, &d);
+        assert!(alive(&m, "wall", id_of(&m, "W3")), "import {round}");
+        assert_eq!(m.conflicts(None).unwrap().len(), 0, "import {round}");
+    }
+}
+
 #[test]
 fn added_on_both_sides_are_kept_apart() {
     let mut m = Model::open(":memory:").unwrap();

@@ -10,7 +10,7 @@ mod commit;
 mod fit;
 mod foreign;
 mod gsolid;
-pub use gsolid::PSolid;
+pub use gsolid::{PMass, PSolid};
 mod host_voids;
 mod matdef;
 mod loads;
@@ -21,12 +21,15 @@ mod phasing;
 mod project;
 mod routes;
 mod props;
+mod roof_exact;
+pub use roof_exact::RoofExtras;
 mod segments;
 mod source;
 pub(crate) mod spool;
 mod elem_types;
 mod library_types;
 mod stairs;
+mod simplified;
 mod surf;
 mod tess;
 mod types;
@@ -34,6 +37,8 @@ pub use routes::{product_route_report, route_of, Route};
 pub use types::{type_drafts, TypeDraft};
 pub(crate) use types::{item_parts, item_parts_with};
 mod uparams;
+mod wall_top;
+pub use wall_top::WallTop;
 
 pub(in crate::ifc) use props::{si_prefix, units as file_units, Units, CLASS_REFS, QSETS, TYPE_GID, TYPE_SETS, TYPE_VALUE, VALUE_TYPES};
 
@@ -611,7 +616,13 @@ pub struct Plan {
     pub members: Vec<PMember>,
     pub roofs: Vec<PRoof>,
     /// Plan rings (counter-clockwise) cut into roofs as host openings: (roof index, ring).
-    pub roof_holes: Vec<(usize, Vec<(f64, f64)>)>,
+    pub roof_holes: Vec<(usize, Vec<(f64, f64)>, bool)>,
+    /// (roof index, what its `DDC_Roof` states beyond the row).
+    pub roof_extras: Vec<(usize, RoofExtras)>,
+    /// (wall index, the top and roof its `DDC_WallTop` states), where the body agrees.
+    pub wall_tops: Vec<(usize, WallTop)>,
+    /// Walls whose `DDC_WallTop` their body does not confirm.
+    pub wall_loose: Vec<usize>,
     pub ceilings: Vec<PCeiling>,
     pub stairs: Vec<PStair>,
     pub ramps: Vec<PRamp>,
@@ -620,6 +631,8 @@ pub struct Plan {
     pub strip_footings: Vec<PStrip>,
     /// Exact generic solids of this exporter, with their IFC class.
     pub solids: Vec<gsolid::PSolid>,
+    /// Mass forms of this exporter.
+    pub masses: Vec<PMass>,
     pub elems: Vec<PElem>,
     /// Types of stairs, railings and curtain walls.
     pub etypes: Vec<PElemType>,
@@ -1880,6 +1893,28 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         }
     }
 
+    // a proxy without the exact form is another program's element and is read as one
+    for (id, ty) in f.iter() {
+        if ty != "IFCBUILDINGELEMENTPROXY" || done.contains(&id) || !props.contains_key(&id) {
+            continue;
+        }
+        let Some(kv) = pset(f, &props, id, "DDC_MassForm").filter(|kv| kv.contains_key("Definition")) else {
+            continue;
+        };
+        let Some(e) = f.get(id) else { continue };
+        let at = storey_of(id).map(|s| (s, pl.levels[s].elevation));
+        let read = product_mesh(&mut rd, e).and_then(|(m, _)| gsolid::mass(e, &kv, at, (&m.p, &m.t)));
+        match read {
+            Ok(m) => {
+                let at = pl.masses.len();
+                link(&mut pl, "mass", at, id, guid_of(id));
+                pl.masses.push(m);
+                done.insert(id);
+            }
+            Err(why) => pl.report.warnings.push(format!("#{id}: {why}")),
+        }
+    }
+
     // grids
     for (id, ty) in f.iter() {
         if ty != "IFCGRID" {
@@ -1940,6 +1975,13 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                         format!("{g}#{k}")
                     };
                     link(&mut pl, "wall", w, id, gk);
+                }
+                if let (&[w], Some(kv)) = (v.0.as_slice(), pset(f, &props, id, wall_top::SET)) {
+                    let own = &pl.walls[w];
+                    match wall_top::stated(own, pl.levels[own.level].elevation, &kv) {
+                        Some(t) => pl.wall_tops.push((w, t)),
+                        None => pl.wall_loose.push(w),
+                    }
                 }
                 wall_ix.insert(id, v);
                 done.insert(id);
@@ -2088,10 +2130,29 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     }
 
     crate::ifc::laps::mark("openings");
+    simplified::note(&mut rd, &mut pl, &wall_ix);
+    crate::ifc::laps::mark("wall_check");
     // slabs, roofs, ceilings, members, spaces, separators
     let mut slab_ix: HashMap<u32, usize> = HashMap::new();
     let mut slab_ent: HashMap<u32, usize> = HashMap::new();
     let mut roof_ent: HashMap<u32, usize> = HashMap::new();
+    let mut lantern_holes: HashSet<u32> = HashSet::new();
+    let ddc_roofs: HashMap<u32, HashMap<String, String>> = props
+        .keys()
+        .filter(|id| f.type_of(**id) == Some("IFCROOF"))
+        .filter_map(|id| Some((*id, pset(f, &props, *id, "DDC_Roof")?)))
+        .collect();
+    let mut checker = roof_exact::Checker {
+        by_guid: ddc_roofs.keys().map(|id| (guid_of(*id), *id)).collect(),
+        roofs: ddc_roofs,
+        storey_of: &storey_of,
+        ctx: &ctx,
+        scratch: None,
+        levels: HashMap::new(),
+        types: HashMap::new(),
+        built: HashMap::new(),
+        checked: HashMap::new(),
+    };
     let mut room_ix: HashMap<u32, usize> = HashMap::new();
     let mut sep_ix: HashMap<u32, usize> = HashMap::new();
     let is_roof_part = |id: u32, e: &Entity| {
@@ -2129,14 +2190,33 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         if ty == "IFCROOF" {
             if let Some(kv) = pset(f, &props, id, "DDC_Roof") {
                 let n = pl.roofs.len();
-                match exact_roof(&rd, &mut pl, &mut slab_ix, st, &ctx, id, &kv) {
-                    Ok(()) => {
+                let exact = checker.check(&mut rd, &mut pl, id, 0).and_then(|note| {
+                    let x = roof_exact::extras(&kv)?;
+                    exact_roof(&rd, &mut pl, &mut slab_ix, st, &ctx, id, &kv)?;
+                    Ok((note, x))
+                });
+                let named = |why: Why| format!("roof '{}' (#{id}): {why}", Rd::arg(&e, 2).as_str().unwrap_or_default());
+                match exact {
+                    Ok((note, mut x)) => {
+                        pl.report.warnings.extend(note.map(named));
+                        x.source = guid_of(id);
+                        for (dormer, ring) in &x.openings {
+                            pl.roof_holes.push((n, ring.clone(), *dormer));
+                        }
+                        // the lantern and its hole come back with the roof
+                        if !x.skylights.is_empty() {
+                            for (w, o) in skylight_windows(f, &props, &filled_by, &slab_voids, id) {
+                                done.insert(w);
+                                lantern_holes.insert(o);
+                            }
+                        }
+                        pl.roof_extras.push((n, x));
                         link(&mut pl, "roof", n, id, guid_of(id));
                         roof_ent.insert(id, n);
                         done.insert(id);
                         continue;
                     }
-                    Err(why) => pl.report.warnings.push(format!("#{id}: {why}")),
+                    Err(why) => pl.report.warnings.push(named(why)),
                 }
             }
             let has_parts = parts_of.get(&id).is_some_and(|ps| {
@@ -2261,7 +2341,11 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                 .get(&id)
                 .and_then(|qs| qs.iter().find_map(|q| quantity(f, q, "Height", scale)));
             let n = pl.rooms.len();
-            let r = space(&mut rd, &mut pl, st, h, e);
+            let own = |q: &&u32| f.get(**q).is_some_and(|x| Rd::arg(x, 2).as_str() == Some("DDC_SpaceQuantities"));
+            let given = props
+                .get(&id)
+                .and_then(|qs| qs.iter().filter(own).find_map(|q| quantity(f, q, "RoomHeight", scale)));
+            let r = space(&mut rd, &mut pl, st, h, given, e);
             if pl.rooms.len() > n {
                 room_ix.insert(id, n);
                 link(&mut pl, "room", n, id, guid_of(id));
@@ -2281,6 +2365,9 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         }
     }
     for (id, h) in slab_voids {
+        if lantern_holes.contains(&id) {
+            continue;
+        }
         let (Some(e), Some(ty)) = (f.get(id), f.type_of(id)) else { continue };
         let hosts: Vec<host_voids::Host> = std::iter::once(h)
             .chain(parts_of.get(&h).into_iter().flatten().copied())
@@ -2731,6 +2818,9 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     crate::ifc::laps::mark("links_types");
     pl.report.levels = pl.levels.len();
     pl.report.wall_types = pl.types.len();
+    // a roof that did not come back as stated drives no wall; its walls then say nothing of a link
+    let roofs: HashSet<&str> = pl.roof_extras.iter().map(|x| x.1.source.as_str()).collect();
+    pl.wall_tops.retain(|t| t.1.roof.as_deref().is_none_or(|r| roofs.contains(r)));
     pl.report.walls = pl.walls.len();
     pl.report.openings = pl.openings.iter().filter(|o| o.width > 0.0).count();
     pl.report.slabs = pl.slabs.len();
@@ -2784,6 +2874,21 @@ fn part_ids(f: &StepFile, kids_of: &HashMap<u32, Vec<u32>>, id: u32) -> Vec<(Str
         *at += 1;
     }
     out
+}
+
+/// (window, opening) of every `DDC_Skylight` lantern standing in an opening of `roof`.
+fn skylight_windows(
+    f: &StepFile,
+    props: &HashMap<u32, Vec<u32>>,
+    filled_by: &HashMap<u32, u32>,
+    voids: &[(u32, u32)],
+    roof: u32,
+) -> Vec<(u32, u32)> {
+    filled_by
+        .iter()
+        .filter(|(window, opening)| voids.contains(&(**opening, roof)) && pset(f, props, **window, "DDC_Skylight").is_some())
+        .map(|(window, opening)| (*window, *opening))
+        .collect()
 }
 
 /// World mesh of a product's body representation.
@@ -3236,11 +3341,13 @@ fn elevation_rings(rd: &mut Rd, e: &Entity, fr: &Frame) -> Vec<(Vec<V3>, V3)> {
 /// Top of a straight wall a→b (bottom at `z0`, flat top at `height`) cut by elevations
 /// extruded across it: the upper edge of the elevations over the wall, (u along the axis, h
 /// above the bottom); `None` when it is flat at `height` or no elevation runs across the wall.
+/// `reach`: the stretch of the axis line the body takes, past the axis ends in corners.
 fn elevation_top(
     a: (f64, f64),
     b: (f64, f64),
     z0: f64,
     height: f64,
+    reach: (f64, f64),
     elevations: &[(Vec<V3>, V3)],
 ) -> Option<Vec<(f64, f64)>> {
     let l = (b.0 - a.0).hypot(b.1 - a.1);
@@ -3270,8 +3377,9 @@ fn elevation_top(
         }
         best
     };
-    let mut us: Vec<f64> = vec![0.0, l];
-    us.extend(rings.iter().flatten().map(|p| p.0).filter(|u| *u > 1e-9 && *u < l - 1e-9));
+    let (u0, u1) = (reach.0.min(0.0), reach.1.max(l));
+    let mut us: Vec<f64> = vec![u0, u1];
+    us.extend(rings.iter().flatten().map(|p| p.0).filter(|u| *u > u0 + 1e-9 && *u < u1 - 1e-9));
     us.sort_by(f64::total_cmp);
     us.dedup_by(|x, y| (*x - *y).abs() < 1e-9);
     // left and right limits at each vertex keep steps in the top
@@ -3287,6 +3395,18 @@ fn elevation_top(
             }
         }
     }
+    // past an axis end the top may run out to the bottom, or below it
+    run_out(&mut prof, |u| u > l + 1e-9);
+    prof.reverse();
+    run_out(&mut prof, |u| u < -1e-9);
+    prof.reverse();
+    // a top flat past an axis end needs no point there
+    while prof.len() > 2 && prof[1].0 < 1e-9 && (prof[0].1 - prof[1].1).abs() < 1e-9 {
+        prof.remove(0);
+    }
+    while prof.len() > 2 && prof[prof.len() - 2].0 > l - 1e-9 && (prof[prof.len() - 1].1 - prof[prof.len() - 2].1).abs() < 1e-9 {
+        prof.pop();
+    }
     if prof.len() < 2
         || prof.iter().any(|p| !(p.1 > 1e-6))
         || prof.iter().all(|p| (p.1 - height).abs() < 1e-9)
@@ -3294,6 +3414,34 @@ fn elevation_top(
         return None;
     }
     Some(straight_runs(prof))
+}
+
+/// Ends a profile whose last points lie `past` the axis and at the bottom where its own slope comes
+/// a hair above the bottom; one that gets there within the axis stays as it is.
+fn run_out(prof: &mut Vec<(f64, f64)>, past: impl Fn(f64) -> bool) {
+    const HAIR: f64 = 1e-4;
+    while let [.., q, p] = prof[..] {
+        if !past(p.0) || p.1 > HAIR - 1e-9 {
+            return;
+        }
+        if q.1 > HAIR {
+            let u = snap(q.0 + (p.0 - q.0) * (q.1 - HAIR) / (q.1 - p.1));
+            if past(u) {
+                prof.pop();
+                prof.push((u, HAIR));
+            }
+            return;
+        }
+        prof.pop();
+    }
+}
+
+/// Stretch of the line a→b that `pts` take, in metres from a.
+fn along(a: (f64, f64), b: (f64, f64), pts: &[V3]) -> (f64, f64) {
+    let l = (b.0 - a.0).hypot(b.1 - a.1);
+    pts.iter()
+        .map(|p| ((p[0] - a.0) * (b.0 - a.0) + (p[1] - a.1) * (b.1 - a.1)) / l)
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), u| (lo.min(u), hi.max(u)))
 }
 
 /// Drops interior points of a profile that lie on a straight run.
@@ -3561,6 +3709,7 @@ fn wall(
         .map(|(o, n)| (fr.apply(o), fr.dir(n)))
         .collect();
     let elevations = elevation_rings(rd, e, &fr);
+    let single = segs.len() == 1;
     let mut ids = vec![];
     for (a, b, bulge) in segs {
         let (top, h) = if bulge == 0.0 && !planes.is_empty() {
@@ -3573,7 +3722,9 @@ fn wall(
                 Err(_) => (None, height),
             }
         } else if bulge == 0.0 && !elevations.is_empty() {
-            match elevation_top(a, b, zmin, height, &elevations) {
+            // several axis pieces share one body: each keeps to its own ends
+            let reach = if single { along(a, b, &pts) } else { (0.0, 0.0) };
+            match elevation_top(a, b, zmin, height, reach, &elevations) {
                 Some(t) => {
                     let h = t.iter().map(|p| p.1).fold(0.0, f64::max);
                     (Some(t), h)
@@ -4214,17 +4365,8 @@ fn exact_member(
     Ok(())
 }
 
-/// Roof row from `DDC_Roof` (our own export); the type comes from its material layer set.
-#[allow(clippy::too_many_arguments)]
-fn exact_roof(
-    rd: &Rd,
-    pl: &mut Plan,
-    type_ix: &mut HashMap<u32, usize>,
-    storey: Option<usize>,
-    ctx: &props::Ctx,
-    id: u32,
-    kv: &HashMap<String, String>,
-) -> Result<(), Why> {
+/// Offset, overhang, fascia and kind stated by `DDC_Roof`.
+fn roof_spec(kv: &HashMap<String, String>) -> Result<(f64, f64, f64, ddc_model::RoofKind), Why> {
     let bad = "bad DDC_Roof";
     let get = |k: &str| kv.get(k).map(String::as_str).ok_or(bad);
     let all = |t: &str| -> Result<Vec<f64>, Why> {
@@ -4276,8 +4418,41 @@ fn exact_roof(
                 depth,
             }
         }
+        "arrow" => {
+            let &[tx, ty, hx, hy, rise] = all(get("Arrow")?)?.as_slice() else {
+                return Err(bad);
+            };
+            let mut ring = vec![];
+            for v in get("Ring")?.split(';').filter(|t| !t.trim().is_empty()) {
+                let &[x, y] = all(v)?.as_slice() else {
+                    return Err(bad);
+                };
+                ring.push((x, y));
+            }
+            ddc_model::RoofKind::Arrow {
+                ring,
+                tail: (tx, ty),
+                head: (hx, hy),
+                rise,
+            }
+        }
         _ => return Err(bad),
     };
+    Ok((offset, overhang, fascia, kind))
+}
+
+/// Roof row from `DDC_Roof` (our own export); the type comes from its material layer set.
+#[allow(clippy::too_many_arguments)]
+fn exact_roof(
+    rd: &Rd,
+    pl: &mut Plan,
+    type_ix: &mut HashMap<u32, usize>,
+    storey: Option<usize>,
+    ctx: &props::Ctx,
+    id: u32,
+    kv: &HashMap<String, String>,
+) -> Result<(), Why> {
+    let (offset, overhang, fascia, kind) = roof_spec(kv)?;
     let st = slab_type_of(rd, pl, type_ix, ctx, id, 0.2, "Roof");
     let level = level_for(pl, storey, 0.0);
     pl.roofs.push(PRoof {
@@ -4734,12 +4909,14 @@ fn curtain(
 }
 
 /// Space: point = placement origin when it lies inside the body profile, else an interior
-/// point of the profile; height from the body, else from the Height quantity.
+/// point of the profile; height from the body, else from the Height quantity. `given`: the height
+/// of a room our own export ended at a roof.
 fn space(
     rd: &mut Rd,
     pl: &mut Plan,
     storey: Option<usize>,
     qty_height: Option<f64>,
+    given: Option<f64>,
     e: &Entity,
 ) -> Result<(), Why> {
     let fr = rd.product_frame(e)?;
@@ -4747,7 +4924,8 @@ fn space(
     // any other body: the room is its floor (lowest horizontal faces) and full height
     let body = match rd.vertical_prism(e) {
         Err("unsupported body" | "non-vertical extrusion") => {
-            product_mesh(rd, e).and_then(|(m, _)| fit::floor(&m))
+            let full = |(r, z0, z1): (_, f64, f64)| (r, z0, given.map_or(z1, |h| z1.max(z0 + h)));
+            product_mesh(rd, e).and_then(|(m, _)| fit::floor(&m)).map(full)
         }
         r => r,
     };
@@ -5139,6 +5317,8 @@ impl crate::Importer for IfcImporter {
 
 #[cfg(test)]
 mod tests_any;
+#[cfg(test)]
+mod tests_roof_rt;
 #[cfg(test)]
 mod tests_storey;
 

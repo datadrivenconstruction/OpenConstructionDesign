@@ -221,7 +221,7 @@ fn category_alias(c: &str) -> Option<&'static str> {
 
 /// Names a slip of letter case or a typo most likely means: same name ignoring case first, then
 /// the nearest by edit distance (at most 2).
-fn nearest<'a>(name: &str, known: &'a [String]) -> Option<&'a String> {
+pub(crate) fn nearest<'a>(name: &str, known: &'a [String]) -> Option<&'a String> {
     let low = name.to_lowercase();
     if let Some(k) = known.iter().find(|k| k.to_lowercase() == low) {
         return Some(k);

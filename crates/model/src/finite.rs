@@ -805,28 +805,24 @@ mod tests {
             db.execute("DELETE FROM meta WHERE key IN (?1, ?2)", [super::WRITER_KEY, super::SEAL_KEY])
                 .unwrap();
         }
-        // every run opens a fresh copy: an open changes the file
-        let time = |src: &Path, tag: &str| -> Duration {
-            (0..3)
-                .map(|i| {
-                    let c = tmp(&format!("{tag}{i}"));
-                    std::fs::copy(src, &c).unwrap();
-                    let t = Instant::now();
-                    let m = Model::open(c.to_str().unwrap()).unwrap();
-                    let d = t.elapsed();
-                    // the file is clean either way
-                    assert_eq!(m.finite_wait(Duration::from_secs(60)), None);
-                    drop(m);
-                    rm(&c);
-                    d
-                })
-                .min()
-                .unwrap()
-        };
-        let fast = time(&sealed, "fast");
-        let slow = time(&foreign, "slow");
-        eprintln!("open of 1.5M rows: sealed {fast:?}, both scans {slow:?}");
-        assert!(fast < slow.mul_f64(0.9), "sealed {fast:?} is not faster than both scans {slow:?}");
+        let mut n = 0;
+        let (slow, fast) = crate::turns::best_in_turns("open of 1.5M rows", ["both scans", "sealed"], 5, |fast| {
+            // every run opens a fresh copy: an open changes the file
+            n += 1;
+            let c = tmp(&format!("big-open{n}"));
+            std::fs::copy(if fast { &sealed } else { &foreign }, &c).unwrap();
+            // a copy still being written to disk slows its open by more than the scan costs
+            std::fs::OpenOptions::new().write(true).open(&c).unwrap().sync_all().unwrap();
+            let t = Instant::now();
+            let m = Model::open(c.to_str().unwrap()).unwrap();
+            let d = t.elapsed();
+            // the file is clean either way
+            assert_eq!(m.finite_wait(Duration::from_secs(60)), None);
+            drop(m);
+            rm(&c);
+            d.as_secs_f64()
+        });
+        assert!(fast < slow * 0.9, "sealed {fast:.3} s is not faster than both scans {slow:.3} s");
         rm(&sealed);
         rm(&foreign);
     }

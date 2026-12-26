@@ -896,8 +896,12 @@ mod tests {
         let ov = Overlay { select: &[], marks: &[] };
         let (img, dim) = render_off::plan_pose(&ed, Units::default(), level, c, p.px_per_m, size, &ov).unwrap();
         // the same view through the path of `--screenshot --view plan`
-        let rs = render_off::gpu().unwrap();
-        let mut app = crate::shell::EditorApp::new(gpu_scene(), Some(&rs), "offscreen".to_string());
+        let (rs, mut app) = {
+            let _one = render_off::one_picture();
+            let rs = crate::shot::own_renderer(&render_off::gpu().unwrap());
+            let app = crate::shell::EditorApp::new(gpu_scene(), Some(&rs), "offscreen".to_string());
+            (rs, app)
+        };
         app.prefs.theme = "light".into();
         app.view3d = false;
         app.ed.set_level(level);

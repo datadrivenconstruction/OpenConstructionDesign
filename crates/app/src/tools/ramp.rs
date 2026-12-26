@@ -54,7 +54,9 @@ fn spec(a: &Active, pts: &[V2]) -> RampSpec {
 pub fn rec(a: &Active, pts: &[V2]) -> Result<Rec, String> {
     let s = spec(a, pts);
     Ok(Rec::new("ramp", move |m| {
-        m.add_ramp(&s)?;
+        let id = m.add_ramp(&s)?;
+        // as a stair: a failed cut leaves the ramp as drawn
+        let _ = m.cut_ramp_well(id, ddc_model::WELL_MARGIN);
         Ok(1)
     }))
 }
