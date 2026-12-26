@@ -5,6 +5,9 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.3 (unreleased)
 
+- Hiding, isolating and showing elements leaves the 3D camera where it is.
+- The right button ends a wall or outline chain drawn in 3D, as on the plan.
+- Restoring a saved 3D view from another level no longer moves the home view.
 - In 3D a typed rotation angle turns the way the ring is pulled, as a typed distance goes the way of its arrow.
 - Hide and isolate work in 3D for columns, beams, ceilings and imported meshes selected on the plan, and for a single curtain panel; saved 3D views keep such elements hidden.
 - In 3D a hidden or isolated-away room is no longer picked by a click or a selection box.

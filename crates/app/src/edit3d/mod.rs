@@ -1733,6 +1733,7 @@ impl Edit3d {
                     };
                     let base = p.plane.origin.z;
                     plan_route::pointer(ed, p, &mut self.plan_last, click);
+                    plan_route::end_chain(ed, p, pointer.is_some() && ui.input(|i| i.pointer.secondary_clicked()));
                     if click && first && plan_route::points(ed) > 0 {
                         self.plan_z = Some(base);
                     }
@@ -1757,6 +1758,7 @@ impl Edit3d {
                 if let Some(p) = self.pointer {
                     let p = wall_pick_pointer(ed, p);
                     plan_route::pointer(ed, p, &mut self.plan_last, click);
+                    plan_route::end_chain(ed, p, pointer.is_some() && ui.input(|i| i.pointer.secondary_clicked()));
                 }
                 crate::tools::options_3d(ui, under_bar(ui.ctx(), rect), ed, view.dark);
             }
@@ -1811,7 +1813,11 @@ impl Edit3d {
                 } else if enter && self.unreadable(false, ed) {
                     // a mistyped length is not an empty Enter: nothing is written
                     self.say_unreadable(ed);
-                } else if enter {
+                } else if enter
+                    || (pointer.is_some()
+                        && ui.input(|i| i.pointer.secondary_clicked())
+                        && self.create.as_ref().is_some_and(|c| !c.pts.is_empty()))
+                {
                     step = self.create.as_mut().map(|c| c.finish(&ctx, &wp));
                 }
                 match step {

@@ -1698,6 +1698,8 @@ impl EditorApp {
         let fine = self.view.nav.style == ddc_render::VisualStyle::Realistic;
         let restyled = self.ed.big.plants_fine != fine;
         self.ed.big.plants_fine = fine;
+        // hiding, isolating and showing are not a new model: the camera stays
+        let only_seen = self.scene_rev == self.ed.revision && self.scene_vis != vkey && self.host_base.is_some() && !self.clash.dirty3d;
         let mut full = self.scene_rev != self.ed.revision
             || restyled
             || self.scene_vis != vkey
@@ -1873,7 +1875,9 @@ impl EditorApp {
                 // the scene numbers elements anew, also at the same revision
                 self.view.sel_cache = Default::default();
                 // the parts of the picture already on screen keep the person's camera
-                if !parts_arrived {
+                if only_seen {
+                    self.view.keep_camera();
+                } else if !parts_arrived {
                     self.view.refit();
                 }
             }

@@ -261,7 +261,10 @@ pub fn apply(a: &mut EditorApp, act: Action) {
             }
             // the level change is already accounted for: the scene shift in `sync` is not repeated
             let e = a.ed.elevation;
-            a.view.nav.elevation = Some(e);
+            let was = a.view.nav.elevation.replace(e);
+            if let (Some(old), Some((home, _))) = (was, &mut a.view.nav.home) {
+                home.target.z -= (e - old) as f32;
+            }
             let hidden = apply_spec(
                 &s,
                 &mut a.view.camera,

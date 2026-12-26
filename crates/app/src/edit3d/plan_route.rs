@@ -125,6 +125,13 @@ pub fn pointer(ed: &mut Editor, p: Pointer, last: &mut Option<[f32; 2]>, click: 
     }
 }
 
+/// The right button ends the chain being drawn, as on the plan.
+pub fn end_chain(ed: &mut Editor, p: Pointer, right: bool) {
+    if right && !ed.chain().is_empty() {
+        ed.input(Input::Click(p, Btn::Right));
+    }
+}
+
 /// A key of the 3D view for the plan tool; `true` when the tool is left (scope back to Idle).
 pub fn key(ed: &mut Editor, k: Key3) -> bool {
     let i = match k {
