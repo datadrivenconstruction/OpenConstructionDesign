@@ -29,7 +29,6 @@ pub(crate) mod spool;
 mod elem_types;
 mod library_types;
 mod stairs;
-mod simplified;
 mod surf;
 mod tess;
 mod types;
@@ -2130,8 +2129,6 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     }
 
     crate::ifc::laps::mark("openings");
-    simplified::note(&mut rd, &mut pl, &wall_ix);
-    crate::ifc::laps::mark("wall_check");
     // slabs, roofs, ceilings, members, spaces, separators
     let mut slab_ix: HashMap<u32, usize> = HashMap::new();
     let mut slab_ent: HashMap<u32, usize> = HashMap::new();
