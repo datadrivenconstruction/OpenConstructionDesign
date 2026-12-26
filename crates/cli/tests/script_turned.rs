@@ -385,17 +385,8 @@ fn cut_bodies_reopen_undo_and_export() {
     let (text, _) = export_ifc_with(&m, &IfcOptions::default()).unwrap();
     let mut back = Model::open(":memory:").unwrap();
     import_ifc(&mut back, text.as_bytes()).unwrap();
-    // signed volume of each imported body
-    let volumes: Vec<f64> = back
-        .imported_meshes(None)
-        .unwrap()
-        .iter()
-        .map(|b| {
-            let p = |i: u32| b.mesh.positions[i as usize];
-            b.mesh.triangles.iter().map(|t| p(t[0]).dot(p(t[1]).cross(p(t[2]))) / 6.0).sum()
-        })
-        .collect();
-    assert!(volumes.iter().any(|v| (v - cut).abs() <= 2e-3), "no body of {cut} in {volumes:?}");
+    // a marked proxy comes back as a mass form, not as an imported mesh
+    near(result_volume(&back), cut, 2e-3, "imported");
 
     let (set, _) = ddc_io::meshx::MeshSet::from_model(&m).unwrap();
     let file = dir.join("cut.stp");
