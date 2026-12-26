@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Oddálit",
  "cmd.view.zoom_out.desc": "Oddálí pohled. Podržením klávesy pokračujete.",
  "settings.nav_touchpad": "Touchpad",
- "settings.nav_touchpad_desc": "Dva prsty posouvají pohled, stažení prstů nebo Ctrl se dvěma prsty mění přiblížení, Alt se dvěma prsty otáčí pohled ve 3D. Kolečko myši pak také posouvá pohled: přiblížení mění Ctrl + kolečko.",
+ "settings.nav_touchpad_desc": "Po zapnutí: dva prsty posouvají pohled, stažení prstů nebo Ctrl se dvěma prsty mění přiblížení, Alt se dvěma prsty otáčí pohled ve 3D. Kolečko myši pak také posouvá pohled: přiblížení mění Ctrl + kolečko.",
  "settings.nav_touchpad_on": "Dva prsty posouvají pohled"
 }

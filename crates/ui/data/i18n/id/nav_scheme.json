@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Perkecil",
  "cmd.view.zoom_out.desc": "Menjauhkan tampilan. Tahan tombol untuk melanjutkan.",
  "settings.nav_touchpad": "Touchpad",
- "settings.nav_touchpad_desc": "Dua jari menggeser tampilan, cubitan atau Ctrl dengan dua jari melakukan zoom, Alt dengan dua jari memutar tampilan di 3D. Roda mouse juga akan menggeser tampilan: zoom dengan Ctrl + roda.",
+ "settings.nav_touchpad_desc": "Saat aktif: dua jari menggeser tampilan, cubitan atau Ctrl dengan dua jari melakukan zoom, Alt dengan dua jari memutar tampilan di 3D. Roda mouse juga akan menggeser tampilan: zoom dengan Ctrl + roda.",
  "settings.nav_touchpad_on": "Dua jari menggeser tampilan"
 }

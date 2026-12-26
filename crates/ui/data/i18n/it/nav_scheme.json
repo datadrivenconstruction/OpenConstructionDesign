@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Zoom indietro",
  "cmd.view.zoom_out.desc": "Allontana la vista. Tenere premuto il tasto per continuare.",
  "settings.nav_touchpad": "Touchpad",
- "settings.nav_touchpad_desc": "Due dita spostano la vista, il pizzico o Ctrl con due dita esegue lo zoom, Alt con due dita ruota la vista in 3D. Anche la rotella del mouse sposta allora la vista: lo zoom si fa con Ctrl + rotella.",
+ "settings.nav_touchpad_desc": "Se attivo: due dita spostano la vista, il pizzico o Ctrl con due dita esegue lo zoom, Alt con due dita ruota la vista in 3D. Anche la rotella del mouse sposta allora la vista: lo zoom si fa con Ctrl + rotella.",
  "settings.nav_touchpad_on": "Due dita spostano la vista"
 }

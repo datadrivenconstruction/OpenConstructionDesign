@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Afastar",
  "cmd.view.zoom_out.desc": "Afasta a vista. Mantenha a tecla pressionada para continuar.",
  "settings.nav_touchpad": "Touchpad",
- "settings.nav_touchpad_desc": "Dois dedos deslocam a vista, o gesto de pinça ou Ctrl com dois dedos dá zoom, Alt com dois dedos gira a vista em 3D. A roda do mouse também desloca a vista nesse caso: use Ctrl + roda para o zoom.",
+ "settings.nav_touchpad_desc": "Se ativado: dois dedos deslocam a vista, o gesto de pinça ou Ctrl com dois dedos dá zoom, Alt com dois dedos gira a vista em 3D. A roda do mouse também desloca a vista nesse caso: use Ctrl + roda para o zoom.",
  "settings.nav_touchpad_on": "Dois dedos deslocam a vista"
 }

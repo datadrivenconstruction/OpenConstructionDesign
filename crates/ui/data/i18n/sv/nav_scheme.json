@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Zooma ut",
  "cmd.view.zoom_out.desc": "För vyn längre bort. Håll tangenten nedtryckt för att fortsätta.",
  "settings.nav_touchpad": "Styrplatta",
- "settings.nav_touchpad_desc": "Två fingrar flyttar vyn, nyp eller Ctrl med två fingrar zoomar, Alt med två fingrar vrider vyn i 3D. Ett mushjul flyttar då också vyn: zooma med Ctrl + hjul.",
+ "settings.nav_touchpad_desc": "När det är på: två fingrar flyttar vyn, nyp eller Ctrl med två fingrar zoomar, Alt med två fingrar vrider vyn i 3D. Ett mushjul flyttar då också vyn: zooma med Ctrl + hjul.",
  "settings.nav_touchpad_on": "Två fingrar flyttar vyn"
 }

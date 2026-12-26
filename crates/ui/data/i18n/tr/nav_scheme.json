@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Uzaklaştır",
  "cmd.view.zoom_out.desc": "Görünümü uzaklaştırır. Sürdürmek için tuşu basılı tutun.",
  "settings.nav_touchpad": "Dokunmatik yüzey",
- "settings.nav_touchpad_desc": "İki parmak görünümü kaydırır, kıstırma veya iki parmakla Ctrl yakınlaştırır, iki parmakla Alt görünümü 3B'de döndürür. Fare tekerleği de o zaman görünümü kaydırır: yakınlaştırmak için Ctrl + tekerlek.",
+ "settings.nav_touchpad_desc": "Açıkken: i̇ki parmak görünümü kaydırır, kıstırma veya iki parmakla Ctrl yakınlaştırır, iki parmakla Alt görünümü 3B'de döndürür. Fare tekerleği de o zaman görünümü kaydırır: yakınlaştırmak için Ctrl + tekerlek.",
  "settings.nav_touchpad_on": "İki parmak görünümü kaydırır"
 }

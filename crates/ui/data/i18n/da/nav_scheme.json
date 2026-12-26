@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Zoom ud",
  "cmd.view.zoom_out.desc": "Flytter visningen længere væk. Hold tasten nede for at fortsætte.",
  "settings.nav_touchpad": "Touchpad",
- "settings.nav_touchpad_desc": "To fingre flytter visningen, knib eller Ctrl med to fingre zoomer, Alt med to fingre drejer visningen i 3D. Et musehjul flytter så også visningen: zoom med Ctrl + hjul.",
+ "settings.nav_touchpad_desc": "Når det er slået til: to fingre flytter visningen, knib eller Ctrl med to fingre zoomer, Alt med to fingre drejer visningen i 3D. Et musehjul flytter så også visningen: zoom med Ctrl + hjul.",
  "settings.nav_touchpad_on": "To fingre flytter visningen"
 }

@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Uitzoomen",
  "cmd.view.zoom_out.desc": "Brengt het beeld verder weg. Houd de toets ingedrukt om door te zoomen.",
  "settings.nav_touchpad": "Touchpad",
- "settings.nav_touchpad_desc": "Twee vingers verschuiven het beeld, knijpen of Ctrl met twee vingers zoomt, Alt met twee vingers draait het beeld in 3D. Een muiswiel verschuift het beeld dan ook: zoom met Ctrl + wiel.",
+ "settings.nav_touchpad_desc": "Indien ingeschakeld: twee vingers verschuiven het beeld, knijpen of Ctrl met twee vingers zoomt, Alt met twee vingers draait het beeld in 3D. Een muiswiel verschuift het beeld dan ook: zoom met Ctrl + wiel.",
  "settings.nav_touchpad_on": "Twee vingers verschuiven het beeld"
 }

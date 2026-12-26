@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Loitonna",
  "cmd.view.zoom_out.desc": "Vie näkymän kauemmas. Jatka pitämällä näppäintä painettuna.",
  "settings.nav_touchpad": "Kosketuslevy",
- "settings.nav_touchpad_desc": "Kaksi sormea siirtää näkymää, nipistys tai Ctrl ja kaksi sormea zoomaa, Alt ja kaksi sormea kiertää näkymää 3D:ssä. Myös hiiren rulla siirtää silloin näkymää: zoomaa painamalla Ctrl + rulla.",
+ "settings.nav_touchpad_desc": "Kun käytössä: kaksi sormea siirtää näkymää, nipistys tai Ctrl ja kaksi sormea zoomaa, Alt ja kaksi sormea kiertää näkymää 3D:ssä. Myös hiiren rulla siirtää silloin näkymää: zoomaa painamalla Ctrl + rulla.",
  "settings.nav_touchpad_on": "Kaksi sormea siirtää näkymää"
 }

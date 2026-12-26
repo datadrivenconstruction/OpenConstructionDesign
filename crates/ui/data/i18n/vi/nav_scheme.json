@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Thu nhỏ",
  "cmd.view.zoom_out.desc": "Đưa khung nhìn ra xa. Giữ phím để tiếp tục.",
  "settings.nav_touchpad": "Bàn di chuột",
- "settings.nav_touchpad_desc": "Hai ngón tay di chuyển khung nhìn, chụm ngón hoặc Ctrl với hai ngón để thu phóng, Alt với hai ngón để xoay khung nhìn trong 3D. Khi đó con lăn chuột cũng di chuyển khung nhìn: thu phóng bằng Ctrl + con lăn.",
+ "settings.nav_touchpad_desc": "Khi bật: hai ngón tay di chuyển khung nhìn, chụm ngón hoặc Ctrl với hai ngón để thu phóng, Alt với hai ngón để xoay khung nhìn trong 3D. Khi đó con lăn chuột cũng di chuyển khung nhìn: thu phóng bằng Ctrl + con lăn.",
  "settings.nav_touchpad_on": "Hai ngón tay di chuyển khung nhìn"
 }

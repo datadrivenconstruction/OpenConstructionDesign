@@ -313,20 +313,31 @@ fn the_arrow_keys_wait_for_a_field_a_nudge_and_the_other_schemes() {
     nav_scheme::set(Scheme::Pro);
 }
 
-/// With the touchpad setting on every scroll moves the view, in lines too as Windows sends them;
-/// Ctrl zooms finely. Alt turns the view wherever the scroll is known to be a touchpad's.
+/// Without the touchpad setting Alt changes nothing: two fingers move the view, a wheel zooms.
 #[test]
-fn a_touchpad_moves_turns_and_zooms() {
-    let mut r = Rig::new(Scheme::Pro);
-    r.frame(vec![Event::PointerMoved(A)]);
-    let (y0, _, t0) = r.cam();
-    r.mods = Modifiers::ALT;
-    wheel(&mut r, Unit::Point, egui::vec2(30.0, 0.0));
-    assert!(r.cam().0 < y0 - 0.1, "Alt with two fingers did not turn the view");
-    let d0 = r.view.camera.distance;
-    wheel(&mut r, Unit::Line, egui::vec2(0.0, 1.0));
-    assert!((r.view.camera.distance * pro::WHEEL_STEP / d0 - 1.0).abs() < 1e-3, "a wheel with Alt zooms");
-    r.mods = Modifiers::NONE;
+fn without_the_touchpad_setting_alt_with_two_fingers_moves_the_view() {
+    let mut moved = vec![];
+    for m in [Modifiers::NONE, Modifiers::ALT] {
+        let mut r = Rig::new(Scheme::Pro);
+        nav_scheme::set_touchpad(false);
+        r.frame(vec![Event::PointerMoved(A)]);
+        idle(&mut r);
+        let was = r.cam();
+        r.mods = m;
+        wheel(&mut r, Unit::Point, egui::vec2(30.0, 8.0));
+        assert_eq!((r.cam().0, r.cam().1), (was.0, was.1), "{m:?}: the view turned");
+        moved.push(r.cam().2 - was.2);
+        let d = r.view.camera.distance;
+        wheel(&mut r, Unit::Line, egui::vec2(0.0, 1.0));
+        assert!((r.view.camera.distance * pro::WHEEL_STEP / d - 1.0).abs() < 1e-3, "{m:?}: a wheel zooms");
+    }
+    assert!(moved[0].length() > 1e-3 && moved[0].distance(moved[1]) < 1e-5, "{moved:?}");
+}
+
+/// With the touchpad setting every scroll moves the view, in lines too as Windows sends them;
+/// Ctrl zooms finely, Alt turns.
+#[test]
+fn with_the_touchpad_setting_two_fingers_move_zoom_and_turn() {
     for s in Scheme::ALL {
         let mut r = Rig::new(s);
         nav_scheme::set_touchpad(true);
@@ -340,10 +351,14 @@ fn a_touchpad_moves_turns_and_zooms() {
         wheel(&mut r, Unit::Line, egui::vec2(0.0, 0.3));
         let k = d / r.view.camera.distance;
         assert!(k > 1.01 && k < 1.1, "{s:?}: a pinch is fine: {k}");
+        r.mods = Modifiers::ALT;
+        let (d, was) = (r.view.camera.distance, r.cam());
+        wheel(&mut r, Unit::Line, egui::vec2(0.75, 0.0));
+        assert!(changed(r.cam().0, was.0), "{s:?}: Alt with two fingers did not turn the view");
+        assert_eq!(r.view.camera.distance, d, "{s:?}: the turn zoomed");
         nav_scheme::set_touchpad(false);
     }
     nav_scheme::set(Scheme::Pro);
-    let _ = t0;
 }
 
 /// The buttons at the edge: a press is some steps, holding one goes on.

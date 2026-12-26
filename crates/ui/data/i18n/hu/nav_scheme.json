@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Kicsinyítés",
  "cmd.view.zoom_out.desc": "Távolabb viszi a nézetet. A folytatáshoz tartsa lenyomva a billentyűt.",
  "settings.nav_touchpad": "Érintőpad",
- "settings.nav_touchpad_desc": "Két ujj mozgatja a nézetet, a csípés vagy a Ctrl két ujjal nagyít és kicsinyít, az Alt két ujjal forgatja a nézetet 3D-ben. Ekkor az egérgörgő is a nézetet mozgatja: nagyítás a Ctrl + görgővel.",
+ "settings.nav_touchpad_desc": "Bekapcsolva: két ujj mozgatja a nézetet, a csípés vagy a Ctrl két ujjal nagyít és kicsinyít, az Alt két ujjal forgatja a nézetet 3D-ben. Ekkor az egérgörgő is a nézetet mozgatja: nagyítás a Ctrl + görgővel.",
  "settings.nav_touchpad_on": "Két ujj mozgatja a nézetet"
 }

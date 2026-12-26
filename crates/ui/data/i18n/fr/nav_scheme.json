@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Zoom arrière",
  "cmd.view.zoom_out.desc": "Éloigne la vue. Maintenez la touche pour continuer.",
  "settings.nav_touchpad": "Pavé tactile",
- "settings.nav_touchpad_desc": "Deux doigts déplacent la vue, le pincement ou Ctrl avec deux doigts zoome, Alt avec deux doigts tourne la vue en 3D. La molette de la souris déplace alors aussi la vue : zoomez avec Ctrl + molette.",
+ "settings.nav_touchpad_desc": "Si activé : deux doigts déplacent la vue, le pincement ou Ctrl avec deux doigts zoome, Alt avec deux doigts tourne la vue en 3D. La molette de la souris déplace alors aussi la vue : zoomez avec Ctrl + molette.",
  "settings.nav_touchpad_on": "Deux doigts déplacent la vue"
 }

@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Pomniejsz",
  "cmd.view.zoom_out.desc": "Oddala widok. Przytrzymaj klawisz, aby kontynuować.",
  "settings.nav_touchpad": "Touchpad",
- "settings.nav_touchpad_desc": "Dwa palce przesuwają widok, szczypanie lub Ctrl z dwoma palcami zmienia powiększenie, Alt z dwoma palcami obraca widok w 3D. Kółko myszy też wtedy przesuwa widok: powiększenie zmienia Ctrl + kółko.",
+ "settings.nav_touchpad_desc": "Po włączeniu: dwa palce przesuwają widok, szczypanie lub Ctrl z dwoma palcami zmienia powiększenie, Alt z dwoma palcami obraca widok w 3D. Kółko myszy też wtedy przesuwa widok: powiększenie zmienia Ctrl + kółko.",
  "settings.nav_touchpad_on": "Dwa palce przesuwają widok"
 }

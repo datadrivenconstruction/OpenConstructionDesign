@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Mag-zoom out",
  "cmd.view.zoom_out.desc": "Inilalayo ang view. Pindutin nang matagal ang key para magpatuloy.",
  "settings.nav_touchpad": "Touchpad",
- "settings.nav_touchpad_desc": "Inililipat ng dalawang daliri ang view, nagzu-zoom ang pag-pinch o Ctrl na may dalawang daliri, at iniikot ng Alt na may dalawang daliri ang view sa 3D. Inililipat din noon ng gulong ng mouse ang view: mag-zoom gamit ang Ctrl + gulong.",
+ "settings.nav_touchpad_desc": "Kapag naka-on: inililipat ng dalawang daliri ang view, nagzu-zoom ang pag-pinch o Ctrl na may dalawang daliri, at iniikot ng Alt na may dalawang daliri ang view sa 3D. Inililipat din noon ng gulong ng mouse ang view: mag-zoom gamit ang Ctrl + gulong.",
  "settings.nav_touchpad_on": "Inililipat ng dalawang daliri ang view"
 }

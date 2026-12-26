@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "縮小",
  "cmd.view.zoom_out.desc": "ビューを遠ざけます。キーを押し続けると続けて縮小します。",
  "settings.nav_touchpad": "タッチパッド",
- "settings.nav_touchpad_desc": "2 本指でビューを移動し、ピンチまたは Ctrl + 2 本指でズーム、3D では Alt + 2 本指でビューを回転します。マウスのホイールもビューの移動になります。ズームは Ctrl + ホイールです。",
+ "settings.nav_touchpad_desc": "オンのとき: 2 本指でビューを移動し、ピンチまたは Ctrl + 2 本指でズーム、3D では Alt + 2 本指でビューを回転します。マウスのホイールもビューの移動になります。ズームは Ctrl + ホイールです。",
  "settings.nav_touchpad_on": "2 本指でビューを移動"
 }

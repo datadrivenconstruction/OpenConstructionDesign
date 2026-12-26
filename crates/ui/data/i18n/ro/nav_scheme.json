@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Micșorare",
  "cmd.view.zoom_out.desc": "Îndepărtează vederea. Țineți tasta apăsată pentru a continua.",
  "settings.nav_touchpad": "Touchpad",
- "settings.nav_touchpad_desc": "Două degete mută vederea, ciupirea sau Ctrl cu două degete schimbă mărirea, Alt cu două degete rotește vederea în 3D. Rotița mouse-ului mută atunci și ea vederea: mărirea se schimbă cu Ctrl + rotiță.",
+ "settings.nav_touchpad_desc": "Când este activat: două degete mută vederea, ciupirea sau Ctrl cu două degete schimbă mărirea, Alt cu două degete rotește vederea în 3D. Rotița mouse-ului mută atunci și ea vederea: mărirea se schimbă cu Ctrl + rotiță.",
  "settings.nav_touchpad_on": "Două degete mută vederea"
 }

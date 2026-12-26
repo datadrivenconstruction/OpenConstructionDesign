@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Verkleinern",
  "cmd.view.zoom_out.desc": "Rückt die Ansicht weiter weg. Taste halten, um weiter zu zoomen.",
  "settings.nav_touchpad": "Touchpad",
- "settings.nav_touchpad_desc": "Zwei Finger verschieben die Ansicht, Auf- oder Zuziehen oder Strg mit zwei Fingern zoomt, Alt mit zwei Fingern dreht in 3D. Auch ein Mausrad verschiebt dann die Ansicht: Zoomen mit Strg + Rad.",
+ "settings.nav_touchpad_desc": "Eingeschaltet: Zwei Finger verschieben die Ansicht, Auf- oder Zuziehen oder Strg mit zwei Fingern zoomt, Alt mit zwei Fingern dreht in 3D. Auch ein Mausrad verschiebt dann die Ansicht: Zoomen mit Strg + Rad.",
  "settings.nav_touchpad_on": "Zwei Finger verschieben die Ansicht"
 }

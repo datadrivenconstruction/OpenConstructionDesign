@@ -156,6 +156,9 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     let mut st = std::mem::take(&mut app.view.nav.zoom);
     let new_frame = st.last != nr;
     st.last = nr;
+    if new_frame {
+        pinch::settle();
+    }
     let asked = std::mem::take(&mut st.ask);
     let to = target(ctx);
     let open = keyboard_free(ctx, to)
@@ -275,12 +278,62 @@ pub fn register(a: &mut EditorApp) {
 
 /// Windows says that a wheel message is a pinch only in the message itself.
 pub mod pinch {
-    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-    static CTRL: AtomicBool = AtomicBool::new(false);
+    use std::collections::VecDeque;
+    use std::sync::Mutex;
 
-    /// The last wheel message came with the Ctrl mark, from the key or from a touchpad pinch.
-    pub fn marked() -> bool {
-        CTRL.load(Relaxed)
+    /// Messages kept while no frame takes them.
+    const CAP: usize = 256;
+
+    /// The Ctrl marks of the wheel messages, one per message, in their order.
+    #[derive(Debug)]
+    pub struct Marks {
+        new: VecDeque<bool>,
+        frame: Vec<bool>,
+    }
+
+    impl Marks {
+        pub const fn new() -> Marks {
+            Marks { new: VecDeque::new(), frame: Vec::new() }
+        }
+
+        pub fn push(&mut self, ctrl: bool) {
+            if self.new.len() == CAP {
+                self.new.pop_front();
+            }
+            self.new.push_back(ctrl);
+        }
+
+        /// The messages since the last frame are those of this one.
+        pub fn settle(&mut self) {
+            self.frame = self.new.drain(..).collect();
+        }
+
+        /// Mark of wheel event `k` of the `n` of this frame; older messages reached no view.
+        pub fn of(&self, k: usize, n: usize) -> bool {
+            (self.frame.len() + k).checked_sub(n).and_then(|i| self.frame.get(i)).copied().unwrap_or(false)
+        }
+    }
+
+    impl Default for Marks {
+        fn default() -> Self {
+            Marks::new()
+        }
+    }
+
+    static MARKS: Mutex<Marks> = Mutex::new(Marks::new());
+
+    fn with<R>(f: impl FnOnce(&mut Marks) -> R) -> R {
+        f(&mut MARKS.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
+    /// Call it once per frame, before the views read the wheel.
+    pub fn settle() {
+        with(Marks::settle)
+    }
+
+    /// Wheel event `k` of the `n` of this frame came with the Ctrl mark, from the key or a pinch.
+    pub fn marked(k: usize, n: usize) -> bool {
+        with(|m| m.of(k, n))
     }
 
     /// The first fields of a window message (`MSG`).
@@ -292,35 +345,52 @@ pub mod pinch {
         w_param: usize,
     }
 
+    /// The Ctrl mark of a wheel message; `None` for every other message.
+    #[cfg(target_os = "windows")]
+    fn mark(m: &Msg) -> Option<bool> {
+        const WM_MOUSEWHEEL: u32 = 0x020A;
+        const WM_MOUSEHWHEEL: u32 = 0x020E;
+        const MK_CONTROL: usize = 0x0008;
+        matches!(m.message, WM_MOUSEWHEEL | WM_MOUSEHWHEEL).then_some(m.w_param & MK_CONTROL != 0)
+    }
+
     /// Reads the mark of a wheel message; the message itself goes on.
     ///
     /// # Safety
     /// `msg` points to a `MSG` for the time of the call.
     #[cfg(target_os = "windows")]
     pub unsafe fn note(msg: *const std::ffi::c_void) {
-        const WM_MOUSEWHEEL: u32 = 0x020A;
-        const WM_MOUSEHWHEEL: u32 = 0x020E;
-        const MK_CONTROL: usize = 0x0008;
         if msg.is_null() {
             return;
         }
         // SAFETY: the caller gives a live message, and these are its first fields.
-        let m = unsafe { &*msg.cast::<Msg>() };
-        if matches!(m.message, WM_MOUSEWHEEL | WM_MOUSEHWHEEL) {
-            CTRL.store(m.w_param & MK_CONTROL != 0, Relaxed);
+        if let Some(ctrl) = mark(unsafe { &*msg.cast::<Msg>() }) {
+            with(|m| m.push(ctrl));
         }
     }
 
     #[cfg(all(test, target_os = "windows"))]
     #[test]
     fn a_wheel_message_with_the_ctrl_mark_is_a_pinch() {
-        let send = |message, w_param| {
-            let m = Msg { _hwnd: std::ptr::null_mut(), message, w_param };
-            unsafe { note((&raw const m).cast()) };
-            marked()
-        };
-        assert!(send(0x020A, 0x0028_0008));
-        assert!(send(0x0200, 0), "another message changes nothing");
-        assert!(!send(0x020A, 0x0028_0000));
+        let of = |message, w_param| mark(&Msg { _hwnd: std::ptr::null_mut(), message, w_param });
+        assert_eq!(of(0x020A, 0x0028_0008), Some(true));
+        assert_eq!(of(0x020E, 0x0028_0000), Some(false));
+        assert_eq!(of(0x0200, 0x0008), None, "a move is no wheel message");
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn every_wheel_event_has_the_mark_of_its_own_message() {
+        let mut m = Marks::new();
+        for c in [true, false, true] {
+            m.push(c);
+        }
+        assert!(!m.of(0, 1), "not of this frame yet");
+        m.settle();
+        assert_eq!([m.of(0, 3), m.of(1, 3), m.of(2, 3)], [true, false, true]);
+        assert_eq!([m.of(0, 2), m.of(1, 2)], [false, true], "the first message went elsewhere");
+        assert!(!m.of(0, 4), "an event without a message has no mark");
+        m.settle();
+        assert!(!m.of(0, 1), "the next frame starts empty");
     }
 }

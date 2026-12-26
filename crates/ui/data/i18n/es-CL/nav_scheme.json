@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Alejar",
  "cmd.view.zoom_out.desc": "Aleja la vista. Mantenga pulsada la tecla para seguir.",
  "settings.nav_touchpad": "Panel táctil",
- "settings.nav_touchpad_desc": "Dos dedos desplazan la vista, el pellizco o Ctrl con dos dedos hace zoom, Alt con dos dedos gira la vista en 3D. La rueda del mouse también desplaza entonces la vista: el zoom se hace con Ctrl + rueda.",
+ "settings.nav_touchpad_desc": "Si está activado: dos dedos desplazan la vista, el pellizco o Ctrl con dos dedos hace zoom, Alt con dos dedos gira la vista en 3D. La rueda del mouse también desplaza entonces la vista: el zoom se hace con Ctrl + rueda.",
  "settings.nav_touchpad_on": "Dos dedos desplazan la vista"
 }

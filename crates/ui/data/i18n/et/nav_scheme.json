@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Vähenda",
  "cmd.view.zoom_out.desc": "Viib vaate kaugemale. Jätkamiseks hoidke klahvi all.",
  "settings.nav_touchpad": "Puuteplaat",
- "settings.nav_touchpad_desc": "Kaks sõrme nihutavad vaadet, näpistus või Ctrl kahe sõrmega suumib, Alt kahe sõrmega pöörab vaadet 3D-s. Ka hiireratas nihutab siis vaadet: suumige Ctrl + rattaga.",
+ "settings.nav_touchpad_desc": "Kui on sees: kaks sõrme nihutavad vaadet, näpistus või Ctrl kahe sõrmega suumib, Alt kahe sõrmega pöörab vaadet 3D-s. Ka hiireratas nihutab siis vaadet: suumige Ctrl + rattaga.",
  "settings.nav_touchpad_on": "Kaks sõrme nihutavad vaadet"
 }

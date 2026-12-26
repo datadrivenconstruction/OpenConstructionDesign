@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Uzoqlashtirish",
  "cmd.view.zoom_out.desc": "Ko‘rinishni uzoqlashtiradi. Davom etish uchun tugmani bosib turing.",
  "settings.nav_touchpad": "Sensorli panel",
- "settings.nav_touchpad_desc": "Ikki barmoq ko‘rinishni suradi, chimdish yoki ikki barmoq bilan Ctrl masshtabni o‘zgartiradi, ikki barmoq bilan Alt ko‘rinishni 3D da aylantiradi. Sichqoncha g‘ildiragi ham bunda ko‘rinishni suradi: masshtab uchun Ctrl + g‘ildirak.",
+ "settings.nav_touchpad_desc": "Yoqilganda: ikki barmoq ko‘rinishni suradi, chimdish yoki ikki barmoq bilan Ctrl masshtabni o‘zgartiradi, ikki barmoq bilan Alt ko‘rinishni 3D da aylantiradi. Sichqoncha g‘ildiragi ham bunda ko‘rinishni suradi: masshtab uchun Ctrl + g‘ildirak.",
  "settings.nav_touchpad_on": "Ikki barmoq ko‘rinishni suradi"
 }

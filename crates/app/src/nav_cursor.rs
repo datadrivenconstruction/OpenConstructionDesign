@@ -136,24 +136,32 @@ fn reads_fingers() -> bool {
 }
 
 /// The wheel of the default scheme, from the events of this frame and not from egui's smoothed
-/// scroll: every notch is one step at once, with Ctrl too. A touchpad scroll pans, with Alt it
-/// turns, a pinch (a small scroll with Ctrl) zooms finely. Shift turns the scroll sideways, as
-/// egui does.
+/// scroll: every notch is one step at once, with Ctrl too. A touchpad scroll pans, a pinch (a
+/// small scroll with Ctrl) zooms finely. Shift turns the scroll sideways, as egui does. With the
+/// touchpad setting there are no notches, and Alt turns.
 fn pro_wheel(i: &egui::InputState) -> WheelNav {
-    let mut n = WheelNav { zoom: i.multi_touch().map_or(1.0, |m| m.zoom_delta), ..Default::default() };
-    let pad = crate::nav_scheme::touchpad();
-    for e in &i.events {
+    let n = wheel_events(&i.events, crate::nav_scheme::touchpad(), crate::nav_keys::pinch::marked);
+    WheelNav { zoom: n.zoom * i.multi_touch().map_or(1.0, |m| m.zoom_delta), ..n }
+}
+
+/// `mark(k, n)`: the system calls wheel event `k` of `n` a pinch.
+fn wheel_events(events: &[egui::Event], pad: bool, mark: impl Fn(usize, usize) -> bool) -> WheelNav {
+    let mut n = WheelNav::default();
+    let all = events.iter().filter(|e| matches!(e, egui::Event::MouseWheel { .. })).count();
+    let mut k = 0;
+    for e in events {
         match e {
             egui::Event::Zoom(z) => n.zoom *= z,
             egui::Event::MouseWheel { unit, delta, modifiers } => {
                 let steps = notches(*unit, *delta, cfg!(target_arch = "wasm32")).filter(|_| !pad);
                 let delta = if *unit == egui::MouseWheelUnit::Point { *delta } else { *delta * LINE_PT };
-                let pinch = modifiers.command || (pad && crate::nav_keys::pinch::marked());
+                let pinch = modifiers.command || (pad && mark(k, all));
+                k += 1;
                 match steps {
-                    Some(k) if modifiers.command || !modifiers.shift => n.zoom *= crate::nav_scheme::pro::WHEEL_STEP.powf(k),
+                    Some(s) if modifiers.command || !modifiers.shift => n.zoom *= crate::nav_scheme::pro::WHEEL_STEP.powf(s),
                     Some(_) => {}
                     None if pinch => n.zoom *= (delta.y / 200.0).exp(),
-                    None if modifiers.alt => n.turn += delta,
+                    None if pad && modifiers.alt => n.turn += delta,
                     None if modifiers.shift => n.pan.x += delta.x + delta.y,
                     None => n.pan += delta,
                 }
@@ -336,6 +344,22 @@ mod tests {
         assert!(n.pan.y != 0.0 && n.zoom == 1.0, "{n:?}");
         let n = nav_of(egui::MouseWheelUnit::Point, false, Some(1.5));
         assert!(n.zoom > 1.4 && n.pan.y != 0.0, "{n:?}");
+    }
+
+    /// Two gestures in one slow frame: each event is read by its own mark.
+    #[test]
+    fn a_scroll_and_a_pinch_in_one_frame_stay_apart() {
+        let ev = |y: f32| egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Line,
+            delta: egui::vec2(0.0, y),
+            modifiers: egui::Modifiers::NONE,
+        };
+        let events = [ev(0.5), ev(0.25)];
+        let n = wheel_events(&events, true, |k, all| (k, all) == (1, 2));
+        assert_eq!(n.pan, egui::vec2(0.0, 0.5 * LINE_PT));
+        assert!((n.zoom - (0.25 * LINE_PT / 200.0).exp()).abs() < 1e-6, "{n:?}");
+        let n = wheel_events(&events, false, |_, _| true);
+        assert!(n.pan == egui::Vec2::ZERO && n.zoom > 1.0, "a wheel has no marks: {n:?}");
     }
 
     #[test]

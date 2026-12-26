@@ -25,6 +25,6 @@
  "cmd.view.zoom_out": "Smanji",
  "cmd.view.zoom_out.desc": "Udaljava pogled. Držite tipku za nastavak.",
  "settings.nav_touchpad": "Dodirna ploča",
- "settings.nav_touchpad_desc": "Dva prsta pomiču pogled, štipanje ili Ctrl s dva prsta zumira, Alt s dva prsta okreće pogled u 3D. Kotačić miša tada također pomiče pogled: zumirajte s Ctrl + kotačić.",
+ "settings.nav_touchpad_desc": "Kad je uključeno: dva prsta pomiču pogled, štipanje ili Ctrl s dva prsta zumira, Alt s dva prsta okreće pogled u 3D. Kotačić miša tada također pomiče pogled: zumirajte s Ctrl + kotačić.",
  "settings.nav_touchpad_on": "Dva prsta pomiču pogled"
 }
