@@ -57,6 +57,7 @@ fn try_step(
         fires: BTreeMap::new(),
         door_fires: BTreeMap::new(),
         given: BTreeSet::new(),
+        own_key: Default::default(),
         ports: BTreeMap::new(),
         storeys: BTreeMap::new(),
     };
@@ -346,6 +347,64 @@ fn a_pinned_run_the_plan_changes_stays_and_is_named() {
     assert_eq!(skips.len(), 1, "{skips:?}");
     assert_eq!(ed.model.mep_run(id).unwrap().section.shape, MepShape::Round { d: 0.2 });
     assert!(ed.model.is_pinned("mep_run", id).unwrap());
+}
+
+fn row_of_ducts(level: i64, d: f64, rows: &[u32]) -> MepBuild {
+    let at = |k: &u32| f64::from(*k) * 4.0;
+    let runs: Vec<RunSpec> = rows.iter().map(|k| duct(level, d, (0.0, at(k), 2.5), (5.0, at(k), 2.5))).collect();
+    net("Revised", &runs)
+}
+
+fn diameter(ed: &Editor, id: i64) -> MepShape {
+    ed.model.mep_run(id).unwrap().section.shape
+}
+
+#[test]
+fn one_refused_rewrite_leaves_all_other_runs_and_the_pinned_one() {
+    let (mut draft, mut real) = (editor(), editor());
+    let l = draft.level;
+    let rows: Vec<u32> = (0..8).collect();
+    let mut was = Recs::new();
+    for ed in [&mut draft, &mut real] {
+        was = sync_net(ed, &Recs::new(), row_of_ducts(l, 0.2, &rows)).0;
+    }
+    let of = ids(&was);
+    let (pinned, forced) = (of[0], of[3]);
+    for ed in [&mut draft, &mut real] {
+        ed.model.pin(&[("mep_run", pinned)]).unwrap();
+        let sql = format!("CREATE TEMP TRIGGER forced BEFORE UPDATE ON mep_run WHEN OLD.id = {forced} BEGIN SELECT RAISE(ABORT, 'forced'); END");
+        ed.model.sql().execute_batch(&sql).unwrap();
+    }
+    let before = all_runs(&real);
+    let mut steps = vec![];
+    let build = row_of_ducts(l, 0.25, &rows);
+    let (now, skips) = step(&mut draft, &was, |cx, sy| sync_mep(cx, &mut steps, sy, [slots::WATER, slots::CIRCUITS], build));
+    assert_eq!(ids(&now), of, "every run keeps its id");
+    assert_eq!(draft.model.mep_runs(None).unwrap(), of);
+    for id in &of {
+        let d = if *id == pinned || *id == forced { 0.2 } else { 0.25 };
+        assert_eq!(diameter(&draft, *id), MepShape::Round { d }, "run {id}");
+    }
+    assert_eq!(skips.len(), 2, "{skips:?}");
+    assert!(skips.iter().any(|s| s.starts_with(&format!("mep_run {forced}:")) && s.contains("could not be updated")), "{skips:?}");
+    applied(&mut real, steps);
+    assert_eq!(all_runs(&real), all_runs(&draft));
+    real.model.undo().unwrap();
+    assert_eq!(all_runs(&real), before);
+}
+
+#[test]
+fn a_pinned_run_the_plan_no_longer_has_stays_and_is_named() {
+    let mut ed = editor();
+    let l = ed.level;
+    let (was, _) = sync_net(&mut ed, &Recs::new(), row_of_ducts(l, 0.2, &[0, 1]));
+    let of = ids(&was);
+    ed.model.pin(&[("mep_run", of[1])]).unwrap();
+    let (now, skips) = sync_net(&mut ed, &was, row_of_ducts(l, 0.2, &[0]));
+    assert_eq!(ids(&now), of);
+    assert_eq!(ed.model.mep_runs(None).unwrap(), of);
+    assert_eq!(skips.len(), 1, "{skips:?}");
+    assert!(skips[0].contains("pinned"), "{skips:?}");
 }
 
 /// Components and beams are written in place by their slot.
@@ -781,11 +840,56 @@ fn an_opening_the_revision_removes_stays_in_a_hand_wall_and_is_named() {
     let asked: BTreeSet<u32> = prev.keys().copied().filter(|rel| *rel != kept_rel && *rel != gone_rel).collect();
     let (recs, skips) = step(&mut ed, &prev, |cx, sy| {
         sy.held.insert(wall);
-        delete_gone(cx, &mut vec![], sy, &asked)
+        delete_gone(cx, &mut vec![], sy, &asked).map(drop)
     });
     let exists = |id: i64| ed.model.sql().query_row("SELECT count(*) FROM opening WHERE id=?1", [id], |r| r.get::<_, i64>(0)).unwrap();
     assert_eq!((exists(kept), exists(gone)), (1, 0), "{skips:?}");
     assert_eq!(recs.get(&kept_rel).map(|r| r.id), Some(kept), "{skips:?}");
     let named = format!("opening {kept}: its wall {wall} was changed by hand: kept although the revision removes it");
     assert_eq!(skips, vec![named]);
+}
+
+/// A wall the revision removes stays while it holds a window or a component changed by hand,
+/// whether the component is still asked for or not.
+#[test]
+fn a_wall_that_goes_stays_while_it_holds_a_hand_edit() {
+    let mut ed = editor();
+    house(&mut ed, 3.0);
+    let prev = load(&ed.model, "P1").unwrap().recs;
+    let one = |ed: &Editor, sql: &str, id: i64| ed.model.sql().query_row(sql, [id], |r| r.get::<_, i64>(0)).unwrap();
+    let rel_of = |table: &str, id: i64| *prev.iter().find(|(_, r)| r.table == table && r.id == id).unwrap().0;
+    let (&window_rel, window) = prev.iter().find(|(_, r)| r.table == "opening").unwrap();
+    let wall = one(&ed, "SELECT wall FROM opening WHERE id=?1", window.id);
+    let other = prev.values().find(|r| r.table == "wall" && r.id != wall).unwrap().id;
+    let comp = prev.values().find(|r| r.table == "comp").unwrap().id;
+    ed.model.sql().execute("UPDATE opening SET width=width-0.05 WHERE id=?1", [window.id]).unwrap();
+    ed.model.sql().execute("UPDATE comp SET host_wall=?2 WHERE id=?1", [comp, other]).unwrap();
+    let gone = [window_rel, rel_of("wall", wall), rel_of("wall", other)];
+    let asked: BTreeSet<u32> = prev.keys().copied().filter(|rel| !gone.contains(rel)).collect();
+    let (_, skips) = step(&mut ed, &prev, |cx, sy| {
+        for r in delete_gone(cx, &mut vec![], sy, &asked)? {
+            delete(cx, &mut vec![], &r)?;
+        }
+        Ok(())
+    });
+    for (table, id) in [("opening", window.id), ("comp", comp), ("wall", wall), ("wall", other)] {
+        let sql = format!("SELECT count(*) FROM {table} WHERE id=?1");
+        assert_eq!(one(&ed, &sql, id), 1, "{table} {id} is gone: {skips:?}");
+    }
+}
+
+#[test]
+fn a_revision_drops_a_terrain_the_model_no_longer_has() {
+    let mut ed = editor();
+    let points = (-12..=24).flat_map(|i| (-12..=16).map(move |j| (f64::from(i) * 5.0, f64::from(j) * 5.0, 0.0))).collect();
+    let topo = ddc_model::TopoSpec { name: "Ground".into(), thickness: 2.0, material: "earth".into(), points, ..Default::default() };
+    ed.model.add_toposolid(&topo).unwrap();
+    let revise = |ed: &mut Editor, input: serde_json::Value| {
+        let op = PlanOp::Project(ProjectOp { input, level: ed.level, slot0: 0, pid: "P1".into() });
+        compiling(ed, |cx| compile_one(cx, &op).map(drop).map_err(|e| e.0))
+    };
+    let on_terrain = json!({"typology": "house", "floors": 2, "services": false, "site": {"terrain": "model", "pad_margin": 0}});
+    revise(&mut ed, on_terrain).unwrap();
+    ed.model.sql().execute("DELETE FROM toposolid", []).unwrap();
+    revise(&mut ed, json!({"typology": "house", "floors": 2, "services": false})).unwrap();
 }

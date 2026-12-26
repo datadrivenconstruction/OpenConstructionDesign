@@ -9,6 +9,7 @@ mod e2e_common;
 
 use ddc_ai::fake::{Script, ScriptedProvider};
 use ddc_ai::Mode;
+use ddc_app::ai::project_plan;
 use ddc_app::editor::Editor;
 use e2e_ai_common::*;
 use e2e_common::{count, dump_except, hash_of, ids};
@@ -585,7 +586,7 @@ fn standpipes_and_sprinklers_survive_each_others_sync() {
     assert!(!sp1.is_empty() && sp1.iter().all(|n| *n > 0), "{first:?}");
     assert!(first.values().all(|n| *n > 0), "a fire system lost its pipes: {first:?}");
     turn(&mut s, &mut ed, "twelve floors", Mode::Propose);
-    apply_and_check(&mut s, &mut ed);
+    apply_revision_and_check(&mut s, &mut ed);
     let second = fire_systems(&ed);
     let sp2 = pipes(&second);
     assert_eq!(sp1.len(), sp2.len(), "{first:?} -> {second:?}");
@@ -599,18 +600,21 @@ fn standpipes_and_sprinklers_survive_each_others_sync() {
 fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     let mut ed = editor();
     let spec = json!({"typology": "apartment_section", "floors": 9});
-    let provider = two_turns(
-        tool("generate_project", json!({"spec": spec})),
-        tool("revise_project", json!({"changes": {"floors": 12}})),
-    );
+    let revise = || vec![tool("revise_project", json!({"changes": {"floors": 12}}))];
+    let done = || vec![Script::Text("done".to_string())];
+    // the revision is asked for twice: declined first, then applied
+    let provider = ScriptedProvider::new(vec![
+        vec![tool("generate_project", json!({"spec": spec}))],
+        done(),
+        revise(),
+        done(),
+        revise(),
+        done(),
+    ]);
     let mut s = start(&mut ed, cfg(provider.clone()));
     turn(&mut s, &mut ed, "make it", Mode::Propose);
     apply_and_check(&mut s, &mut ed);
     let walls9 = ids(&ed.model, "wall");
-    let kept9: Vec<(&str, Vec<i64>)> = ["stair", "shaft", "grid", "roof", "room", "opening"]
-        .into_iter()
-        .map(|t| (t, ids(&ed.model, t)))
-        .collect();
     let stairs9 = count(&ed.model, "stair");
     let levels9 = count(&ed.model, "level");
     assert_eq!(stairs9, stairs_of(&spec));
@@ -628,6 +632,30 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
         assert_eq!(have, count(&ed.model, kind), "every {kind} has a key");
     }
 
+    // a note made by hand on some runs, a pin on others
+    let runs9 = ids(&ed.model, "mep_run");
+    let noted: Vec<i64> = runs9.iter().copied().step_by(40).collect();
+    let pinned: Vec<i64> = runs9.iter().copied().skip(20).step_by(40).collect();
+    for id in &noted {
+        ed.model.set_prop("mep_run", *id, "Note", Some((rusqlite::types::Value::Text("check".into()), ""))).unwrap();
+    }
+    for id in &pinned {
+        ed.model.pin(&[("mep_run", *id)]).unwrap();
+    }
+    ed.reload().unwrap();
+    let before = live_hash(&ed.model);
+    let stand9 = stands(&ed);
+
+    // the guard asks before anything is deleted, and declining leaves the model as it was
+    turn(&mut s, &mut ed, "twelve floors", Mode::Propose);
+    assert!(!s.can_apply(), "the deletion is not asked about");
+    let asked = plan_of(&s);
+    let size = |k: &str| matches!(k, "ai.issue.mass_delete" | "ai.issue.delete_large");
+    assert!(asked.issues.iter().any(|i| size(i.text_key)), "{:?}", asked.issues);
+    s.reject();
+    assert!(s.wait_idle(&mut ed, WAIT));
+    assert_eq!(live_hash(&ed.model), before, "declined, and the model changed");
+
     let t = Instant::now();
     turn(&mut s, &mut ed, "twelve floors", Mode::Propose);
     let results = tool_results(&provider);
@@ -636,7 +664,11 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     let reply = parsed(last);
     assert_eq!(reply["project_id"], "P1", "{reply}");
     let deleted = reply["changes"]["deleted"].as_i64().unwrap();
-    apply_and_check(&mut s, &mut ed);
+    let plan = plan_of(&s);
+    let said = |key: &str| plan.issues.iter().find(|i| i.text_key == key).map(|i| i.args.clone());
+    let counts = said("ai.issue.runs_rebuilt").expect("the question says what happens to the runs");
+    let named = said("ai.issue.runs_noted").map_or_else(String::new, |a| a[0].clone());
+    apply_revision_and_check(&mut s, &mut ed);
     eprintln!(
         "gen1 timing e2e: revise 9 -> 12 storeys {:.0} ms, changes {}",
         t.elapsed().as_secs_f64() * 1000.0,
@@ -644,28 +676,115 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     );
     assert_eq!(count(&ed.model, "stair"), stairs_of(&json!({"typology": "apartment_section", "floors": 12})));
     assert_eq!(count(&ed.model, "roof"), roofs_of(&json!({"typology": "apartment_section", "floors": 12})));
-    let walls12 = ids(&ed.model, "wall");
-    let kept = walls9.iter().filter(|w| walls12.contains(w)).count();
-    assert_eq!(kept, walls9.len(), "every wall of floors 1-9 keeps its id");
-    assert_eq!(deleted, 0, "nothing is deleted and created again");
-    // the roof moves up and the top floor's stairs and shafts reach new levels: in place
-    for (t, before) in &kept9 {
-        let now = ids(&ed.model, t);
-        let lost: Vec<&i64> = before.iter().filter(|i| !now.contains(i)).collect();
-        assert!(lost.is_empty(), "{t} lost ids {lost:?}");
-    }
-    // an element of floors 1-9 keeps its key when floors are added
+    let runs12 = ids(&ed.model, "mep_run");
+    let lost: Vec<i64> = runs9.iter().copied().filter(|i| !runs12.contains(i)).collect();
+    assert_eq!(counts[0], lost.len().to_string(), "{counts:?}");
+    assert_eq!(counts[1], (runs12.len() - runs9.len()).to_string(), "{counts:?}");
+    eprintln!("runs 9 -> 12 storeys: {} stored, {} replaced, {} additional", runs9.len(), counts[0], counts[1]);
+    let gone: Vec<&i64> = pinned.iter().filter(|i| !runs12.contains(i)).collect();
+    assert!(gone.is_empty(), "pinned runs lost: {gone:?}");
+    let unnamed: Vec<&i64> = noted.iter().filter(|i| lost.contains(i) && !named.contains(&format!("{i} ("))).collect();
+    assert!(unnamed.is_empty(), "noted runs lost without being named: {unnamed:?} in {named}");
+    // Lower floors are planned anew for twelve storeys, so some keys of nine are not in that
+    // plan at all. Every key that is keeps its row, without exception.
     let keys12 = generator_keys(&ed);
-    let moved: Vec<_> = keys9
+    let had: std::collections::BTreeSet<(&str, &str)> = keys12.iter().map(|(el, k)| (el.0.as_str(), k.as_str())).collect();
+    let (stay, gone): (Vec<_>, Vec<_>) = keys9
         .iter()
-        .filter(|(el, k)| keys12.get(*el) != Some(*k))
-        .collect();
-    // the old top floor gains its stair and the roof key stays: nothing may change key
+        // a run that is replaced takes its key with it
+        .filter(|(el, _)| el.0 != "mep_run" || keys12.contains_key(*el))
+        .partition(|(el, k)| had.contains(&(el.0.as_str(), k.as_str())));
+    let moved: Vec<_> = stay.iter().filter(|(el, k)| keys12.get(*el) != Some(*k)).collect();
     assert!(moved.is_empty(), "keys changed: {:?}", &moved[..moved.len().min(5)]);
+    // "gone" is judged by the plan of the revised brief, not by what the revision left behind
+    let plan_keys = brief_keys(&ed);
+    for ((kind, _), k) in &keys12 {
+        let planned = matches!(kind.as_str(), "wall" | "opening") && !k.contains("/stair-head-") || k.contains("/fx-");
+        assert!(!planned || plan_keys.contains(k), "{kind} {k} is not a key of the plan");
+    }
+    let dropped: Vec<_> = gone.iter().filter(|(_, k)| plan_keys.contains(*k)).collect();
+    assert!(dropped.is_empty(), "{} elements of the plan lost: {:?}", dropped.len(), &dropped[..dropped.len().min(5)]);
+    // nothing was edited by hand, so no old wall stays beside the new ones
+    let walls: std::collections::BTreeSet<&String> = keys12.iter().filter(|(el, _)| el.0 == "wall").map(|x| x.1).collect();
+    assert_eq!(walls.len() as i64, count(&ed.model, "wall"), "every wall has its own key");
+    // no component is lost along with a wall that goes
+    let comps = ids(&ed.model, "comp");
+    let taken: Vec<_> = stay.iter().filter(|(el, _)| el.0 == "comp" && !comps.contains(&el.1)).collect();
+    assert!(taken.is_empty(), "{} components lost: {:?}", taken.len(), &taken[..taken.len().min(5)]);
+    // the row of a key that is gone is reused in the same place only, or deleted and counted
+    let stand12 = stands(&ed);
+    let mut fate: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+    let (mut removed, mut astray) = (0, vec![]);
+    for (el, k) in &gone {
+        let what = match stand12.get(*el) {
+            None => {
+                removed += 1;
+                "deleted"
+            }
+            Some(now) if stand9[*el].same(now) => "reused",
+            Some(now) => {
+                astray.push(format!("{k}: {:?} -> {now:?}", stand9[*el]));
+                "moved"
+            }
+        };
+        *fate.entry((el.0.as_str(), what)).or_default() += 1;
+    }
+    eprintln!("keys gone at 12 storeys: {fate:?}");
+    assert!(astray.is_empty(), "{} rows reused elsewhere: {:?}", astray.len(), &astray[..astray.len().min(5)]);
+    assert_eq!(deleted, (lost.len() + removed) as i64, "runs and the elements of gone keys");
+    let other = said("ai.issue.delete_other").map_or(0, |a| a[0].parse().unwrap());
+    assert_eq!(other, removed, "the question counts what goes besides the runs");
+    // the roof moves up and the top floor's stairs and shafts reach new levels: in place
+    for t in ["wall", "stair", "shaft", "grid", "roof", "room", "opening"] {
+        let now = ids(&ed.model, t);
+        let went: Vec<&str> = stay.iter().filter(|(el, _)| el.0 == t && !now.contains(&el.1)).map(|x| x.1.as_str()).collect();
+        assert!(went.is_empty(), "{t} lost {went:?}");
+    }
     ed.undo();
+    assert_eq!(live_hash(&ed.model), before, "one undo restores all");
+    assert_eq!(generator_keys(&ed), keys9, "one undo restores the keys");
     assert_eq!(count(&ed.model, "stair"), stairs9);
     assert_eq!(count(&ed.model, "level"), levels9);
     assert_eq!(ids(&ed.model, "wall"), walls9);
+}
+
+/// Where an element stands: level, what it is, its host and its points.
+#[derive(Debug)]
+struct Stand(String, String, i64, Vec<f64>);
+
+impl Stand {
+    fn same(&self, o: &Stand) -> bool {
+        (&self.0, &self.1, self.2) == (&o.0, &o.1, o.2)
+            && self.3.len() == o.3.len()
+            && self.3.iter().zip(&o.3).all(|(a, b)| (a - b).abs() <= 0.1)
+    }
+}
+
+/// Walls, openings and components by (table, element id).
+fn stands(ed: &Editor) -> BTreeMap<(String, i64), Stand> {
+    let sql = "SELECT 'wall', w.id, l.name, '', 0, min(w.ax, w.bx), min(w.ay, w.by), max(w.ax, w.bx), max(w.ay, w.by) \
+               FROM wall w JOIN level l ON l.id=w.level \
+               UNION ALL SELECT 'opening', o.id, l.name, o.kind, o.wall, o.along + o.width / 2, 0, 0, 0 \
+               FROM opening o JOIN wall w ON w.id=o.wall JOIN level l ON l.id=w.level \
+               UNION ALL SELECT 'comp', c.id, l.name, CAST(t.family AS TEXT), 0, c.x, c.y, 0, 0 \
+               FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN level l ON l.id=c.level";
+    let mut st = ed.model.sql().prepare(sql).unwrap();
+    st.query_map([], |r| {
+        let points = (5..9).map(|i| r.get(i)).collect::<Result<Vec<f64>, _>>()?;
+        Ok(((r.get(0)?, r.get(1)?), Stand(r.get(2)?, r.get(3)?, r.get(4)?, points)))
+    })
+    .unwrap()
+    .map(|r| r.unwrap())
+    .collect()
+}
+
+/// Every storey key of the plan the stored brief of P1 builds.
+fn brief_keys(ed: &Editor) -> std::collections::BTreeSet<String> {
+    let sql = "SELECT CAST(value AS TEXT) FROM prop WHERE kind=?1 AND ref=0 AND key='P1|spec'";
+    let head: String = ed.model.sql().query_row(sql, [project_plan::RECIPE], |r| r.get(0)).unwrap();
+    let head: serde_json::Value = serde_json::from_str(&head).unwrap();
+    let built = project_plan::build_on(&ed.model, &head["input"]).unwrap();
+    ddc_gen::project::project_keys(&built.project, 1).all().into_iter().map(String::from).collect()
 }
 
 /// Generator key by (table, element id).
@@ -802,7 +921,7 @@ fn a_revision_names_every_element_changed_since_apply() {
 /// brief, and a revision that changes the programme keeps it instead of refusing.
 #[test]
 fn a_hand_edited_room_is_pinned_and_a_revision_keeps_it() {
-    use ddc_app::ai::project_plan::{self, PinAt};
+    use ddc_app::ai::project_plan::PinAt;
     use ddc_gen::project::locks;
     let rooms = |beds: u32| {
         json!([{"kind": "living", "area": 25}, {"kind": "kitchen", "area": 12},
@@ -846,12 +965,110 @@ fn a_hand_edited_room_is_pinned_and_a_revision_keeps_it() {
     assert!(!err, "{last}");
     let reply = parsed(last);
     assert!(reply["refused_by_locks"].is_null(), "{reply}");
-    apply_and_check(&mut s, &mut ed);
+    apply_revision_and_check(&mut s, &mut ed);
     let now = input(&ed);
     let b = project_plan::build(&now).unwrap();
     assert!(pinned[0].holds(&now, &b.spec, &b.project), "{now}");
     let beds = b.project.storeys[0].rooms.iter().filter(|r| r.kind == ddc_gen::project::RoomKind::Bedroom).count();
     assert_eq!(beds, 2);
+}
+
+#[test]
+fn a_revision_moves_the_door_and_window_fills_with_their_openings() {
+    let rooms = |beds: u32| {
+        json!([{"kind": "living", "area": 25}, {"kind": "kitchen", "area": 12},
+               {"kind": "bedroom", "area": 14, "count": beds}, {"kind": "bath", "area": 5}, {"kind": "wc", "area": 2}])
+    };
+    let mut ed = editor();
+    let provider = two_turns(
+        tool("generate_project", json!({"spec": {"typology": "house", "floors": 1, "rooms": rooms(3)}})),
+        tool("revise_project", json!({"changes": {"rooms": rooms(2)}})),
+    );
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "make it", Mode::Propose);
+    apply_and_check(&mut s, &mut ed);
+    assert!(ed.model.migrate_openings_to_components().unwrap() > 0);
+    // (opening, wall, along, sill) of the filled openings
+    let filled = |ed: &Editor| -> BTreeMap<i64, (i64, i64, i64)> {
+        let sql = "SELECT o.id, o.wall, CAST(o.along*1000 AS INTEGER), CAST(o.sill*1000 AS INTEGER) \
+                   FROM opening_comp l JOIN opening o ON o.id=l.opening";
+        let mut st = ed.model.sql().prepare(sql).unwrap();
+        st.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?, r.get(3)?))))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    let before = filled(&ed);
+    turn(&mut s, &mut ed, "two bedrooms", Mode::Propose);
+    apply_revision_and_check(&mut s, &mut ed);
+    let moved = filled(&ed)
+        .iter()
+        .filter(|(id, now)| before.get(id).is_some_and(|was| was.0 == now.0 && was != *now))
+        .count();
+    assert!(moved > 0, "no filled opening moved along its wall: {before:?}");
+    let sql = "SELECT count(*) FROM opening_comp l JOIN comp c ON c.id=l.comp JOIN opening o ON o.id=l.opening \
+               WHERE abs(c.x-o.along-o.width/2)>0.001 OR abs(c.z-o.sill)>0.001";
+    let off: i64 = ed.model.sql().query_row(sql, [], |r| r.get(0)).unwrap();
+    assert_eq!(off, 0, "fills left behind by their openings");
+}
+
+#[test]
+fn walls_the_roof_retops_are_not_read_as_hand_edits() {
+    let mut ed = editor();
+    let spec = json!({"typology": "house", "floors": 2, "roof": {"kind": "pitched", "slope": 30}});
+    let provider = two_turns(
+        tool("generate_project", json!({"spec": spec})),
+        tool("revise_project", json!({"changes": {"roof": {"slope": 45}}})),
+    );
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "make it", Mode::Propose);
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(project_plan::hand_changed(&ed.model, "P1").unwrap(), Vec::<String>::new());
+    let wall = ids(&ed.model, "wall")[0];
+    let sql = "SELECT ax, ay, bx, by, level, base_offset, height, wtype, offset0, bulge FROM wall WHERE id=?1";
+    let (mut spec, bulge) = ed
+        .model
+        .sql()
+        .query_row(sql, [wall], |r| {
+            let spec = ddc_model::WallSpec {
+                a: (r.get(0)?, r.get(1)?),
+                b: (r.get(2)?, r.get(3)?),
+                level: r.get(4)?,
+                base_offset: r.get(5)?,
+                height: r.get(6)?,
+                wall_type: r.get(7)?,
+                offset0: r.get(8)?,
+            };
+            Ok((spec, r.get(9)?))
+        })
+        .unwrap();
+    spec.height += 0.25;
+    ed.model
+        .apply_edits(&[ddc_model::Edit::Wall { id: wall, spec, bulge }])
+        .unwrap();
+    turn(&mut s, &mut ed, "steeper", Mode::Propose);
+    apply_revision_and_check(&mut s, &mut ed);
+    // the wall edited before the revision is still named, and none the roof retopped
+    assert_eq!(project_plan::hand_changed(&ed.model, "P1").unwrap(), vec![format!("wall:{wall}")]);
+}
+
+#[test]
+fn every_planned_opening_is_built_on_new_and_added_storeys() {
+    let mut ed = editor();
+    let spec = json!({"typology": "house", "floors": 2});
+    let provider = two_turns(
+        tool("generate_project", json!({"spec": spec})),
+        tool("revise_project", json!({"changes": {"floors": 3}})),
+    );
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    for ask in ["two floors", "one more"] {
+        turn(&mut s, &mut ed, ask, Mode::Propose);
+        apply_and_check(&mut s, &mut ed);
+        let input = project_plan::stored(&ed.model).unwrap().last().unwrap().1["input"].clone();
+        let p = project_plan::build(&input).unwrap().project;
+        let planned: usize = p.storeys.iter().chain(&p.basements).map(|s| s.layout.openings.len()).sum();
+        assert_eq!(count(&ed.model, "opening"), planned as i64, "{ask}");
+    }
 }
 
 #[test]
@@ -949,7 +1166,7 @@ fn fewer_floors_delete_the_project_levels_and_more_bring_them_back() {
     let results = tool_results(&provider);
     let (last, err) = results.last().unwrap();
     assert!(!err, "{last}");
-    apply_and_check(&mut s, &mut ed);
+    apply_revision_and_check(&mut s, &mut ed);
     let names9 = level_names(&ed);
     assert_eq!(count(&ed.model, "level"), levels0 + 9, "{names9:?}");
     assert_eq!(
@@ -978,7 +1195,7 @@ fn fewer_floors_delete_the_project_levels_and_more_bring_them_back() {
     let results = tool_results(&provider);
     let (last, err) = results.last().unwrap();
     assert!(!err, "{last}");
-    apply_and_check(&mut s, &mut ed);
+    apply_revision_and_check(&mut s, &mut ed);
     assert_eq!(
         level_names(&ed),
         names12,
@@ -1211,7 +1428,7 @@ fn a_tower_grows_from_40_to_41_to_64_storeys_with_two_stairs_per_storey() {
         turn(&mut s, &mut ed, "more floors", Mode::Propose);
         let (last, err) = tool_results(&provider).last().cloned().unwrap();
         assert!(!err, "{floors} floors refused: {last}");
-        apply_and_check(&mut s, &mut ed);
+        apply_revision_and_check(&mut s, &mut ed);
         let spec = json!({"typology": "office", "floors": floors, "floor_height": 3.6});
         let stairs = count(&ed.model, "stair");
         assert_eq!(stairs, stairs_of(&spec), "{floors} floors: stairs follow the fire rules");

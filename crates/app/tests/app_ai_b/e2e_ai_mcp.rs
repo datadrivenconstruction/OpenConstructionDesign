@@ -1024,13 +1024,24 @@ fn mass_delete_person_ok_and_wipe_always_blocked() {
     assert!(!s.can_apply(), "60 of 80 needs the person");
     let keys: Vec<&str> = plan_of(&s).issues.iter().map(|i| i.text_key).collect();
     assert!(keys.contains(&"ai.issue.mass_delete"), "{keys:?}");
+    // the way out is on the card itself
+    let p = plan_of(&s);
+    assert!(ddc_app::ai::ui::logic::allow_large_offer(&p.issues, &p.main_issues, p.allow_large));
+    let named = |s: &UiSession| {
+        let p = plan_of(s);
+        ddc_app::ai::ui::logic::deletion_count(&p.issues, &p.main_issues)
+    };
+    assert_eq!(named(&s).as_deref(), Some("60"));
     s.allow_large(true);
     assert!(s.wait_idle(&mut ed, WAIT));
+    assert_eq!(named(&s).as_deref(), Some("60"), "still named once ticked");
     apply_and_check(&mut s, &mut ed);
     assert_eq!(count(&ed.model, "wall"), 20);
 
     let mut ed = fixture();
     let (mut s, _) = run(&mut ed, vec![tool("delete_elements", json!({"title": "All", "target": {"filter": "wall"}}))]);
+    let p = plan_of(&s);
+    assert!(!ddc_app::ai::ui::logic::allow_large_offer(&p.issues, &p.main_issues, p.allow_large), "a wipe has no way out");
     s.allow_large(true);
     assert!(s.wait_idle(&mut ed, WAIT));
     assert!(!s.can_apply(), "the wipe stays blocked after Allow large");
