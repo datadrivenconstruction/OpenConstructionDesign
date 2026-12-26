@@ -1939,18 +1939,19 @@ fn parapet_cuts(p: &GProject) -> Vec<ParapetCut> {
 }
 
 /// Applies `parapet_cuts` to the wall group of the top storey.
-fn cut_parapets(p: &GProject, blk: u32, level: i64, parapet: f64, walls: &mut Vec<Want>) {
+fn cut_parapets(p: &GProject, blk: u32, parapet: f64, walls: &mut Vec<Want>) {
     for c in parapet_cuts(p) {
         let rel = slots::block_base(blk) + slots::WALLS + c.wall as u32;
         let Some(w) = walls.iter_mut().find(|w| w.rel == rel) else { continue };
-        let NewElem::Wall { height, wtype, .. } = &mut w.elem else { continue };
+        let NewElem::Wall { level, base_offset, height, wtype, .. } = &mut w.elem else { continue };
         *height -= parapet;
-        let wtype = wtype.clone();
+        // on the wall's own level, so the corners still join the parapet of the other sides
+        let (level, base_offset, wtype) = (*level, *base_offset + *height, wtype.clone());
         for (rel, a, b) in c.runs {
             walls.push(Want {
                 rel,
                 table: "wall",
-                elem: NewElem::Wall { level, a, b, bulge: 0.0, base_offset: 0.0, height: parapet, wtype: wtype.clone() },
+                elem: NewElem::Wall { level, a, b, bulge: 0.0, base_offset, height: parapet, wtype: wtype.clone() },
                 role: Some(WallRole::Exterior),
                 wall_rel: None,
             });
@@ -2870,7 +2871,7 @@ pub fn compile(
         }
         let mut groups = storey_wants(s, arcs, op.slot0, k, level, top, parapet, &types, lower, &mut grid_name)?;
         if parapet > 0.0 && p.storeys.last().is_some_and(|t| std::ptr::eq(t, s)) {
-            cut_parapets(p, k, top, parapet, &mut groups[0]);
+            cut_parapets(p, k, parapet, &mut groups[0]);
         }
         for mut g in groups {
             // the walls of a kept spline wall are its pieces: carried over as they are, never
