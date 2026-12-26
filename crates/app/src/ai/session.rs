@@ -2167,6 +2167,9 @@ impl Core {
         let quick = std::mem::take(&mut self.quick_next) && mode == Mode::Propose && self.scope.is_none();
         let drawing = self.attachments.iter().any(|a| a.shared && (a.kind.is_drawing() || a.kind == ddc_io::attach::Kind::Image));
         let sel = super::tool_hints::selected(&self.view.selection);
+        let generated = self.plan.items.iter().any(|i| matches!(i.op, super::plan::PlanOp::Project(_)))
+            || !super::project_plan::stored(&self.ed.model).is_ok_and(|p| p.is_empty());
+        conv.set_by_hand(!self.ed.walls.is_empty() && !generated);
         conv.preload(super::tool_hints::tools_for(&asked, ddc_ui::i18n::current(), &sel, drawing));
         if plan_file.is_none() && self.scope.is_none() && self.exact_family(&asked, mode) {
             self.after_turn(Ok(TurnEnd::Answered), kept, None);
