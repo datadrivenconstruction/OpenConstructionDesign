@@ -1343,7 +1343,7 @@ impl RenderView {
             .collect();
         Self {
             camera: a.view.camera.clone(),
-            sun: view_sun(&a.view),
+            sun: view_sun(&a.view, a.ed.model.site().map_or(0.0, |s| s.north_deg as f32)),
             elevation: a.ed.elevation as f32,
             shown: Shown { vis, cats_off },
         }
@@ -1352,28 +1352,29 @@ impl RenderView {
 
 /// Towards the sun as the viewport lights the model: the render settings and the sky preset in
 /// the realistic style, else the sun study, else the studio light.
-fn view_sun(v: &crate::viewport::Viewport) -> Option<[f32; 3]> {
+fn view_sun(v: &crate::viewport::Viewport, north_deg: f32) -> Option<[f32; 3]> {
     use ddc_model::SunSetting;
+    let turned = |d: Vec3| ddc_render::renderer::turned_north(d, north_deg).to_array();
     if v.nav.style == ddc_render::VisualStyle::Realistic {
         match &v.settings.sun {
             SunSetting::Place { lat, date, hour, .. } => {
                 let day = crate::render_look::day_of_year(date).unwrap_or(172);
                 let at = ddc_render::sun::SunAt { latitude: *lat as f32, day, hour: *hour as f32 };
-                return at.to_sun().map(|d| d.to_array());
+                return at.to_sun().map(turned);
             }
             SunSetting::Angle { azimuth, altitude } => {
                 let d = crate::render_look::sun_dir(*azimuth, *altitude);
-                return (d.z >= 0.0).then(|| d.to_array());
+                return (d.z >= 0.0).then(|| turned(d));
             }
             SunSetting::Sky => {
                 if let (None, Some(p)) = (v.sun, v.sky) {
-                    return Some(p.to_sun().to_array());
+                    return Some(turned(p.to_sun()));
                 }
             }
         }
     }
     match v.sun {
-        Some(at) => at.to_sun().map(|d| d.to_array()),
+        Some(at) => at.to_sun().map(turned),
         // the light of `FrameUniforms::new`, seen from the model
         None => Some(Vec3::new(-0.62, -0.3, 0.85).normalize().to_array()),
     }
