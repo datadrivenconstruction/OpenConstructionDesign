@@ -873,7 +873,10 @@ fn run(db: &Connection, mut p: Plan, idx: &mut Index) -> Result<Inv, Error> {
         let need = crate::lining::levels(db)?;
         for (l, e) in crate::walls::levels(db)? {
             if need.contains(&l) && !idx.levels.contains_key(&l) {
-                idx.levels.insert(l, LevelCache::load(db, l, e)?);
+                // a level whose walls cannot be built leaves the lining whole, not the edit undone
+                if let Ok(c) = LevelCache::load(db, l, e) {
+                    idx.levels.insert(l, c);
+                }
             }
         }
         crate::roofs::regenerate(db, |l| idx.levels.get(&l).map(|c| &c.pieces))?;

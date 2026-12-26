@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 
 use ddc_geom::poly::{area as signed_area, clip_convex, convex_pieces};
 use ddc_geom::roof::Roof;
-use ddc_geom::shape_edit::{cut_roof, is_convex};
+use ddc_geom::shape_edit::{cut_faces, is_convex};
 use ddc_geom::top::height_at;
 use ddc_geom::{v2, V2};
 use rusqlite::Connection;
@@ -112,7 +112,7 @@ pub(crate) fn area<'a>(
     cores: &[Core],
     pieces: &impl Fn(i64) -> Option<&'a Pieces>,
 ) -> Result<f64, Error> {
-    let mut out = cut.clone();
+    let mut faces = cut.faces.clone();
     let mut joined = db.prepare_cached(
         "SELECT EXISTS(SELECT 1 FROM geom_join WHERE (winner_kind='wall' AND winner=?1 AND loser_kind='roof' AND loser=?2) \
          OR (winner_kind='roof' AND winner=?2 AND loser_kind='wall' AND loser=?1))",
@@ -138,17 +138,17 @@ pub(crate) fn area<'a>(
             let parts = if is_convex(&ring) { vec![ring] } else { convex_pieces(&ring) };
             for part in parts {
                 if c.arc {
-                    out = cut_roof(&out, &part, false);
+                    faces = cut_faces(faces, &part, false);
                     continue;
                 }
                 for s in &strips {
                     let hole = clip_convex(&part, s);
                     if signed_area(&hole).abs() > 1e-9 {
-                        out = cut_roof(&out, &hole, false);
+                        faces = cut_faces(faces, &hole, false);
                     }
                 }
             }
         }
     }
-    Ok(out.quantities().area)
+    Ok(Roof { faces, ..cut.clone() }.quantities().area)
 }

@@ -550,6 +550,18 @@ pub fn cut_dormer(roof: &Roof, hole: &[V2]) -> Roof {
 /// slopes only (dormer), otherwise horizontal faces too; gables are not cut.
 /// A face minus a convex polygon = the union of pieces "outside edge i and inside edges < i".
 pub fn cut_roof(roof: &Roof, hole: &[V2], inclined_only: bool) -> Roof {
+    let mut faces = cut_faces(roof.faces.clone(), hole, inclined_only);
+    // pieces around the cut-out share edges: without welding, T-junctions and false body end faces appear
+    crate::roof_shape::weld(&mut faces, 1e-7);
+    Roof {
+        faces,
+        lines: roof.lines.clone(),
+        eave_z: roof.eave_z,
+    }
+}
+
+/// The faces outside the convex `hole`, not welded: enough for areas, and many cuts in a row stay cheap.
+pub fn cut_faces(from: Vec<RoofFace>, hole: &[V2], inclined_only: bool) -> Vec<RoofFace> {
     let mut h = hole.to_vec();
     if crate::poly::area(&h) < 0.0 {
         h.reverse();
@@ -568,13 +580,13 @@ pub fn cut_roof(roof: &Roof, hole: &[V2], inclined_only: bool) -> Roof {
     };
     let (hlo, hhi) = bb(&mut h.iter().copied());
     let mut faces = vec![];
-    for f in &roof.faces {
+    for f in from {
         let nrm = newell(&f.pts);
         let flat = nrm.x.hypot(nrm.y) <= 1e-9 * nrm.len();
         let (flo, fhi) = bb(&mut f.pts.iter().map(|p| v2(p.x, p.y)));
         let apart = fhi.x <= hlo.x || flo.x >= hhi.x || fhi.y <= hlo.y || flo.y >= hhi.y;
         if !f.sloped || nrm.z.abs() < 1e-12 || (inclined_only && flat) || apart {
-            faces.push(f.clone());
+            faces.push(f);
             continue;
         }
         let p0 = f.pts[0];
@@ -625,13 +637,7 @@ pub fn cut_roof(roof: &Roof, hole: &[V2], inclined_only: bool) -> Roof {
             }
         }
     }
-    // pieces around the cut-out share edges: without welding, T-junctions and false body end faces appear
-    crate::roof_shape::weld(&mut faces, 1e-7);
-    Roof {
-        faces,
-        lines: roof.lines.clone(),
-        eave_z: roof.eave_z,
-    }
+    faces
 }
 
 /// Convex contour (collinear vertices allowed).
