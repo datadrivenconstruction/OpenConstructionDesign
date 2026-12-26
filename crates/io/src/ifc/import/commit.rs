@@ -1010,8 +1010,15 @@ pub(in crate::ifc) fn commit_with_ctl(
     let mut wl = vec![];
     let tops: HashMap<usize, &super::WallTop> = pl.wall_tops.iter().map(|t| (t.0, &t.1)).collect();
     let loose: HashSet<usize> = pl.wall_loose.iter().copied().collect();
-    let was_roof: HashMap<String, i64> =
-        lk.linked.iter().filter(|(_, l)| l.0 == "roof").map(|(g, l)| (g.to_string(), l.1)).collect();
+    // only roofs that still stand: the id of a deleted one may go to another row of this import
+    let standing: HashSet<i64> =
+        db.prepare("SELECT id FROM roof")?.query_map([], |r| r.get::<_, i64>(0))?.collect::<Result<_, _>>()?;
+    let was_roof: HashMap<String, i64> = lk
+        .linked
+        .iter()
+        .filter(|(_, l)| l.0 == "roof" && standing.contains(&l.1))
+        .map(|(g, l)| (g.to_string(), l.1))
+        .collect();
     let mut silent: Vec<(usize, Option<i64>)> = vec![];
     for (i, w) in pl.walls.iter().enumerate() {
         let link = tops.get(&i);
@@ -1792,12 +1799,12 @@ pub(in crate::ifc) fn commit_with_ctl(
         let at = by_source.get(guid.as_str()).copied();
         // a pinned roof stays also when the file brings something else in its place
         let kept = was_roof.get(guid).filter(|_| lk.seen.contains(guid)).copied();
-        // a roof that stays deleted here is dropped at the end of the import
-        let new = at.and_then(|k| ru[k]).filter(|id| !lk.zombies.contains(&("roof", *id)));
-        let roof = match (new, kept) {
+        let roof = match (at.and_then(|k| ru[k]), kept) {
             (None, Some(id)) => db.query_row("SELECT id FROM roof WHERE id=?1", [id], |r| r.get(0)).optional()?,
             (roof, _) => roof,
         };
+        // a roof that stays deleted here is dropped at the end of the import
+        let roof = roof.filter(|id| !lk.zombies.contains(&("roof", *id)));
         // a top changed here since the last import keeps what it is attached to
         let top = t.top.as_deref().map(ddc_model::top_profile_text);
         exec(
