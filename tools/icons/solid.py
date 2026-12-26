@@ -6,6 +6,7 @@ usage: python tools/icons/solid.py [<assets/icons_r>]
 Coordinates are written on the 32 grid and snapped to whole pixels of each master, mirrored
 about the centre; a glyph branches on `g.small` where 16 / 20 px need a simpler drawing."""
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -66,7 +67,13 @@ def element(*names):
     return add
 
 
+def short(m):
+    """Two decimals are a 50th of a pixel: longer numbers only weigh the package."""
+    return num(float(m[0]))
+
+
 def svg_of(m, parts, own="1"):
+    parts = [re.sub(r"-?\d+\.\d{3,}", short, p) for p in parts]
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{m}" height="{m}" viewBox="0 0 {m} {m}"'
             f' fill="none" stroke-linecap="round" stroke-linejoin="round" data-own="{own}">{"".join(parts)}</svg>')
 
