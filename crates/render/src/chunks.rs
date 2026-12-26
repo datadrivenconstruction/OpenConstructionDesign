@@ -2646,7 +2646,7 @@ impl Chunks {
         let ladder = self.big && !self.motion.settled();
         // uploads left over, pieces not shown yet and a shelf this frame left alone (its threads have
         // already woken the view, and sleep while it is full) have no build that would ask for a frame
-        let more = !room || held > 0 || fresh > 0 || !self.ready.is_empty();
+        let more = held > 0 || fresh > 0 || !self.ready.is_empty();
         self.frame.polling = ladder || more;
         if more {
             crate::perf::wake();
