@@ -113,6 +113,11 @@ fn rows(name: &str, mut m: Model) -> Vec<String> {
                 assert!(!svg.contains(&t), "{name} {}: today's date {t} is drawn, so the fingerprint would drift", def.number);
             }
         }
+        if def.number == "A-2" {
+            for line in svg.lines() {
+                println!("SVG|{name}|{line}");
+            }
+        }
         let (h, n) = fingerprint(&svg);
         out.push(format!("{name}\t{}\t{h}\t{n}", def.number));
     }

@@ -157,6 +157,27 @@ def main(argv):
         return 0
     cut = ci_tiers.skips(crate, tier) or ci_tiers.filters(crate, tier)
     o = Outcome()
+    # probe, not for merge: plan sheets and edit times before and after, clippy of the changed crates
+    base = "0ef721dc979d47b1e52568cffa3aa0cd432cf127"
+    before = os.path.join(os.path.dirname(ROOT), "before")
+    env = dict(os.environ, CARGO_TARGET_DIR=os.path.join(ROOT, "target"))
+    subprocess.run(["git", "fetch", "--depth", "1", "origin", base], cwd=ROOT)
+    subprocess.run(["git", "worktree", "add", "--detach", before, base], cwd=ROOT)
+    probes = ("crates/io/tests/golden_sheets.rs", "crates/model/tests/cross_time.rs")
+    for p in probes:
+        with open(os.path.join(ROOT, p), encoding="utf-8") as a, open(os.path.join(before, p), "w", encoding="utf-8") as b:
+            b.write(a.read())
+    for name, where in (("before", before), ("after", ROOT)):
+        print("== side", name, flush=True)
+        subprocess.run(["cargo", "test", "--release", "--locked", "-p", "ddc-io", "--test", "golden_sheets", "--",
+                        "--nocapture", "--test-threads=1", "matches_its_fingerprints"], cwd=where, env=env)
+        subprocess.run(["cargo", "test", "--release", "--locked", "-p", "ddc-model", "--test", "cross_time", "--",
+                        "--nocapture", "--test-threads=1"], cwd=where, env=env)
+    subprocess.run(["rustup", "component", "add", "clippy"], cwd=ROOT)
+    for c in ("ddc-geom", "ddc-model", "ddc-io", "ddc-app"):
+        print("== clippy", c, flush=True)
+        subprocess.run(["cargo", "clippy", "--locked", "-p", c, "--tests", "--color", "never", "--message-format=short"], cwd=ROOT,
+                       stderr=subprocess.STDOUT)
     o.run(["cargo", "test", "-p", crate, "--no-fail-fast", *argv[argv.index("--") + 1:], *(["--", *cut] if cut else [])])
     return report(crate, o, unfinished, timing, out)
 
