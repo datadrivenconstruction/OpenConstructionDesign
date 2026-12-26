@@ -67,7 +67,7 @@ pub(super) struct RowState {
 }
 
 impl RowState {
-    fn col(&self, name: &str) -> Option<&Sql> {
+    pub(super) fn col(&self, name: &str) -> Option<&Sql> {
         self.cols.iter().find(|(c, _)| c == name).map(|(_, v)| v)
     }
 }

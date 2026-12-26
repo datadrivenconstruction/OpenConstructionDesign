@@ -555,6 +555,9 @@ impl<'a> Linker<'a> {
             Some(g) => self.merge.base_value(self.db, g, col)?.as_ref().and_then(ddc_model::source::dec),
             None => None,
         };
+        // no note of the last import: a row that lives on keeps what it has here
+        let here = |f: &str| self.mine.as_ref().filter(|m| lives && m.1 == kind && m.2 == id).and_then(|m| m.3.col(f)).cloned();
+        let was = was.or_else(|| here(col));
         let old = self.old_ids.get(&(on, passing)).map(|o| SqlValue::Integer(*o));
         if let (true, Some(g), false) = (lives, self.guid(kind, index), was == old) {
             // the file moves it to a host deleted here: to the merge its place did not change
@@ -564,11 +567,20 @@ impl<'a> Linker<'a> {
             };
             for f in place {
                 let base = self.merge.base_value(self.db, g, f)?.as_ref().and_then(ddc_model::source::dec);
-                if let Some(v) = base {
+                if let Some(v) = base.or_else(|| here(f)) {
                     exec(self.db, &format!("UPDATE {kind} SET {f}=?2 WHERE id=?1"), params![id, v])?;
                 }
             }
-            self.sync.warnings.push(format!("'{g}' stays where it is: the file moves it to a {on} deleted here"));
+            // a host that is gone as well is a passing id an older version noted, not a move
+            let moved = match &was {
+                Some(SqlValue::Integer(h)) => self
+                    .db
+                    .query_row(&format!("SELECT EXISTS(SELECT 1 FROM {on} WHERE id=?1)"), [h], |r| r.get(0))?,
+                _ => true,
+            };
+            if moved {
+                self.sync.warnings.push(format!("'{g}' stays where it is: the file moves it to a {on} deleted here"));
+            }
         } else if let Some(was) = was {
             exec(self.db, &sql, params![id, was])?;
         }
