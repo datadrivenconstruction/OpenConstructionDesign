@@ -1329,12 +1329,19 @@ fn hand_hosts(m: &Model, sy: &Sync, gone: &[(u32, Rec)]) -> Result<BTreeSet<i64>
     let rows: HashMap<(&str, i64), u64> = sy.prev.recs.values().map(|r| ((r.table.as_str(), r.id), r.row)).collect();
     let sql = "SELECT 'opening', id FROM opening WHERE wall=?1 UNION ALL SELECT 'comp', id FROM comp WHERE host_wall=?1";
     let mut st = m.sql().prepare(sql)?;
+    // the leaf or sash filling an opening has no record: its opening is judged
+    let mut fills = BTreeSet::new();
+    let made = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='opening_comp'";
+    if m.sql().query_row(made, [], |x| x.get::<_, i64>(0))? > 0 {
+        let mut q = m.sql().prepare("SELECT comp FROM opening_comp")?;
+        fills = q.query_map([], |x| x.get::<_, i64>(0))?.collect::<Result<_, _>>()?;
+    }
     let mut out = BTreeSet::new();
     for (_, w) in gone.iter().filter(|g| g.1.table == "wall") {
         let held = st
             .query_map([w.id], |x| Ok((x.get::<_, String>(0)?, x.get::<_, i64>(1)?)))?
             .collect::<Result<Vec<_>, _>>()?;
-        for (table, id) in held {
+        for (table, id) in held.into_iter().filter(|(t, id)| t != "comp" || !fills.contains(id)) {
             let by_hand = match rows.get(&(table.as_str(), id)) {
                 Some(&row) => row != 0 && row_hash(m, &table, id)?.is_some_and(|now| now != row),
                 None => true,

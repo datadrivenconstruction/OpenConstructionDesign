@@ -704,6 +704,9 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     }
     let dropped: Vec<_> = gone.iter().filter(|(_, k)| plan_keys.contains(*k)).collect();
     assert!(dropped.is_empty(), "{} elements of the plan lost: {:?}", dropped.len(), &dropped[..dropped.len().min(5)]);
+    // nothing was edited by hand, so no old wall stays beside the new ones
+    let walls: std::collections::BTreeSet<&String> = keys12.iter().filter(|(el, _)| el.0 == "wall").map(|x| x.1).collect();
+    assert_eq!(walls.len() as i64, count(&ed.model, "wall"), "every wall has its own key");
     // no component is lost along with a wall that goes
     let comps = ids(&ed.model, "comp");
     let taken: Vec<_> = stay.iter().filter(|(el, _)| el.0 == "comp" && !comps.contains(&el.1)).collect();
