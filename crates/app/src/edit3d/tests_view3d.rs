@@ -232,7 +232,8 @@ fn a_typed_distance_counts_with_the_cursor_outside_the_view() {
         r.frame(vec![Event::PointerMoved(from + (to - from) * (k as f32 / 4.0))]);
     }
     r.typed("2000");
-    r.frame(vec![Event::PointerGone]);
+    // off the view, where no ray reaches the model
+    r.frame(vec![Event::PointerMoved(egui::pos2(-40.0, -40.0))]);
     r.key(Key::Enter);
     let s = &r.a.ed.walls[0];
     let moved = s.a.x.hypot(s.a.y);
@@ -254,7 +255,8 @@ fn a_typed_width_that_does_not_fit_is_refused_not_cut() {
     r.pick(Target::new(Cat::Opening, o));
     let at = r.text_at("1200");
     r.click_at(at);
-    r.typed("9000");
+    // narrower than the wall, but not where the window stands
+    r.typed("3600");
     r.key(Key::Enter);
     let width = r.a.ed.opening(o).map(|o| o.width).unwrap();
     assert!((width - 1.2).abs() < 1e-6, "width {width}");
@@ -423,4 +425,115 @@ fn a_typed_angle_turns_the_way_the_ring_is_pulled() {
     let clockwise = d.xform(&down(0.866, -0.5), None, 0.1, 5.0).unwrap();
     let t = d.typed(&clockwise, 45.0);
     assert!((gizmo::Drag::value(&t) + 45.0).abs() < 1e-3, "{t:?}");
+}
+
+#[test]
+fn hide_and_isolate_leave_the_camera_where_it_is() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0)), ((40.0, 0.0), (44.0, 0.0))]);
+    let w = r.walls()[0];
+    let pose = |r: &Rig| (r.a.view.camera.target, r.a.view.camera.distance);
+    let before = pose(&r);
+    for op in ["mod.isolate", "mod.reveal", "mod.hide"] {
+        r.a.ed.selection = vec![Sel::Wall(w)];
+        assert!(r.a.run(op));
+        r.settle();
+        assert_eq!(pose(&r), before, "{op}");
+    }
+}
+
+#[test]
+fn the_right_button_ends_a_wall_chain() {
+    let mut r = Rig::new(&[]);
+    r.a.view.e3.set_tool(Tool::Create(create::Kind::Wall));
+    r.settle();
+    r.click([0.0, 0.0, 0.0]);
+    r.click([4.0, 0.0, 0.0]);
+    assert!(!r.a.ed.chain().is_empty(), "a chain is being drawn");
+    let at = r.screen([4.0, 3.0, 0.0]);
+    r.frame(vec![Event::PointerMoved(at)]);
+    for pressed in [true, false] {
+        r.frame(vec![Event::PointerButton { pos: at, button: PointerButton::Secondary, pressed, modifiers: egui::Modifiers::NONE }]);
+    }
+    r.settle();
+    assert!(r.a.ed.chain().is_empty(), "the chain is over");
+    assert_eq!(r.walls().len(), 1);
+}
+
+#[test]
+fn a_saved_view_restored_from_another_level_keeps_home_in_place() {
+    use crate::view3d::saved::{apply, Action};
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let ground = r.a.ed.level;
+    r.a.ed.run_op(crate::editor::OpFn(std::sync::Arc::new(|m: &mut ddc_model::Model| m.add_level("Up", 3.0).map(|_| ())))).unwrap();
+    r.settle();
+    let up = r.a.ed.levels().into_iter().map(|l| l.0).find(|id| *id != ground).unwrap();
+    r.a.ed.set_level(up);
+    r.settle();
+    apply(&mut r.a, Action::Save("v".into()));
+    let id = r.a.view.nav.current.expect("saved");
+    r.a.ed.set_level(ground);
+    r.settle();
+    r.a.view.nav.home = Some((r.a.view.camera.pose(), r.a.view.camera.ortho));
+    let z = r.a.view.camera.target.z;
+    apply(&mut r.a, Action::Restore(id));
+    r.settle();
+    let home = r.a.view.nav.home.as_ref().unwrap().0.target.z;
+    assert!((home - (z - 3.0)).abs() < 1e-4, "home {home}, was {z} on the level below");
+}
+
+#[test]
+fn ctrl_z_during_a_drag_drops_the_drag_and_nothing_else() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let w = r.walls()[0];
+    r.pick(Target::new(Cat::Wall, w));
+    let ends = |r: &Rig| (r.a.ed.walls[0].a, r.a.ed.walls[0].b);
+    let start = ends(&r);
+    let from = r.screen([1.0, 0.0, 3.0]);
+    let to = r.screen([1.7, 0.0, 3.0]);
+    r.frame(vec![Event::PointerMoved(from)]);
+    r.button(from, true);
+    for k in 1..=4 {
+        r.frame(vec![Event::PointerMoved(from + (to - from) * (k as f32 / 4.0))]);
+    }
+    r.frame(vec![Event::Key { key: Key::Z, physical_key: Some(Key::Z), pressed: true, repeat: false, modifiers: egui::Modifiers::COMMAND }]);
+    assert!(!r.a.view.e3.busy(), "the drag is dropped");
+    r.button(to, false);
+    r.settle();
+    assert_eq!(r.walls(), vec![w], "the wall drawn before the drag stays");
+    assert_eq!(ends(&r), start, "and the release writes nothing");
+    // the next undo takes back the real last step, drawing the wall, and redo brings it back
+    assert!(r.a.run("edit.undo"));
+    r.settle();
+    assert_eq!(r.walls(), Vec::<i64>::new());
+    assert!(r.a.run("edit.redo"));
+    r.settle();
+    assert_eq!(r.walls(), vec![w]);
+    assert_eq!(ends(&r), start);
+}
+
+#[test]
+fn walking_starts_where_the_eye_was() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let eye = r.a.view.camera.eye();
+    assert!(r.a.run("view.walk"));
+    r.settle();
+    assert!(r.a.view.nav.walk.is_some(), "walking");
+    let now = r.a.view.camera.eye();
+    assert!((now - eye).truncate().length() < 0.5, "the eye moved over the plan: {eye} to {now}");
+}
+
+#[test]
+fn hiding_the_category_of_a_column_leaves_the_other_things() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let w = r.walls()[0];
+    let c = r.column((2.0, 2.0));
+    let c2 = r.column((3.0, 2.0));
+    r.settle();
+    r.a.ed.selection = vec![column_sel(c)];
+    assert!(r.a.run("view.hide_cat_3d"));
+    assert_eq!(r.draws(c, w), (false, true));
+    assert_eq!(r.draws(c2, w), (false, true), "every column");
+    assert!(r.a.view.nav.temp.is_none(), "not the whole class of other things");
+    assert!(r.a.run("view.reveal_3d"));
+    assert_eq!(r.draws(c, w), (true, true));
 }
