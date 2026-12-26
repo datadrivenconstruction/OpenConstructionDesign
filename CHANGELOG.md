@@ -9,6 +9,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - An element drawn after an imported one was deleted could take the changes the file made to the deleted one at the next import. It no longer does.
 - A new element of an IFC file could get another GlobalId when the project was exported, if an element had been deleted before. It now keeps its own.
 - An imported element that was deleted and brought back by merging another copy of the project could lose its link to the IFC file and get another GlobalId. It now stays the element of the file.
+- Taking the file's version of a deleted window or door could put it on a new wall, if that wall had got the number of the old one. It now waits for its own wall.
 
 ## 2.1.2 (2026-12-25)
 
