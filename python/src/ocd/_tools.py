@@ -54,7 +54,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "create_level": ("edit", False, False, 1),
     "create_room": ("edit", False, False, 3),
     "create_schedule": ("query", True, False, 1),
-    "create_section": ("edit", False, False, 1),
+    "create_section": ("edit", False, False, 2),
     "create_terrain": ("edit", False, False, 3),
     "create_type": ("edit", False, False, 2),
     "create_views": ("edit", False, False, 2),
@@ -265,7 +265,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "attachments_list": (frozenset([]), frozenset([])),
     "attachments_read": (frozenset(["id"]), frozenset(["id", "page", "pages", "region", "rows"])),
     "author_scene": (frozenset(["title"]), frozenset(["families", "grids", "levels", "program", "roofs", "rooms", "slabs", "structure", "title", "walls", "why"])),
-    "brace_frame": (frozenset(["title"]), frozenset(["kind", "rect", "title", "why"])),
+    "brace_frame": (frozenset(["title"]), frozenset(["kind", "rect", "title", "why", "wind"])),
     "build_state": (frozenset(["what"]), frozenset(["what"])),
     "changeset_abort": (frozenset(["changeset"]), frozenset(["changeset"])),
     "changeset_begin": (frozenset([]), frozenset(["atomic", "title"])),
@@ -287,7 +287,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "convert_meshes": (frozenset(["title"]), frozenset(["keep_source", "level", "meshes", "min_confidence", "title", "why"])),
     "copy_elements": (frozenset(["offsets", "target", "title"]), frozenset(["offsets", "target", "title", "why"])),
     "copy_types_from": (frozenset(["path", "title"]), frozenset(["align", "names", "on_conflict", "path", "title", "why"])),
-    "create_drawing_set": (frozenset(["title"]), frozenset(["axes", "disciplines", "elevations", "empty_levels", "issue", "language", "paper", "pen_set", "pens", "plans", "scale", "schedules", "sections", "stage", "stamp", "standard", "title", "why"])),
+    "create_drawing_set": (frozenset(["title"]), frozenset(["axes", "disciplines", "elevations", "empty_levels", "ifc_schema", "issue", "language", "outputs", "paper", "pen_set", "pens", "plans", "scale", "schedules", "sections", "stage", "stamp", "standard", "title", "why"])),
     "create_elements": (frozenset(["cat", "items", "title"]), frozenset(["cat", "items", "level", "title", "why"])),
     "create_geometry": (frozenset(["ops", "title"]), frozenset(["level", "ops", "title", "why"])),
     "create_grids": (frozenset(["title"]), frozenset(["angle", "origin", "overhang", "title", "why", "x", "y"])),
@@ -295,7 +295,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "create_level": (frozenset(["elevation", "name", "title"]), frozenset(["elevation", "name", "title", "why"])),
     "create_room": (frozenset(["level", "title"]), frozenset(["doors", "height", "level", "name", "polygon", "rect", "title", "use", "why", "windows"])),
     "create_schedule": (frozenset(["cat"]), frozenset(["cat", "classification", "columns", "filters", "group_by", "sort", "subtotals", "title"])),
-    "create_section": (frozenset(["a", "b", "title"]), frozenset(["a", "b", "depth", "flip", "title", "why"])),
+    "create_section": (frozenset(["a", "b", "title"]), frozenset(["a", "b", "depth", "flip", "steps", "title", "why"])),
     "create_terrain": (frozenset(["title"]), frozenset(["boundary", "downhill", "name", "points", "slope", "thickness", "title", "why", "z"])),
     "create_type": (frozenset(["cat", "name", "title"]), frozenset(["cat", "fields", "layers", "name", "title", "why"])),
     "create_views": (frozenset(["action", "title"]), frozenset(["action", "elements", "name", "sheet", "title", "views", "why"])),
@@ -426,7 +426,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "query_topology": (frozenset(["level"]), frozenset(["level", "limit"])),
     "redo_step": (frozenset([]), frozenset([])),
     "regenerate": (frozenset([]), frozenset(["changes", "project", "seed", "title", "variant", "vary", "why"])),
-    "reinforce_members": (frozenset(["title"]), frozenset(["dead", "level", "live", "parts", "roof", "title", "why"])),
+    "reinforce_members": (frozenset(["title"]), frozenset(["dead", "level", "live", "parts", "pile_steel", "roof", "title", "why"])),
     "rename_view": (frozenset(["name", "title", "view"]), frozenset(["name", "title", "view", "why"])),
     "render_3d": (frozenset([]), frozenset(["camera", "max_px", "target"])),
     "render_plan": (frozenset([]), frozenset(["level", "region", "scale", "underlay"])),
@@ -470,8 +470,8 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "set_view_visibility": (frozenset(["category", "title", "view", "visible"]), frozenset(["category", "title", "view", "visible", "why"])),
     "show_elements": (frozenset(["target"]), frozenset(["target"])),
     "site_context": (frozenset([]), frozenset(["day", "month", "point"])),
-    "size_foundations": (frozenset(["title"]), frozenset(["cover", "dead", "kind", "live", "pile_d", "pile_l", "roof", "soil", "title", "why"])),
-    "size_members": (frozenset(["title"]), frozenset(["dead", "level", "live", "roof", "title", "why"])),
+    "size_foundations": (frozenset(["title"]), frozenset(["cover", "dead", "kind", "live", "pile_d", "pile_l", "roof", "soil", "title", "why", "wind", "wind_up"])),
+    "size_members": (frozenset(["title"]), frozenset(["dead", "level", "live", "roof", "title", "why", "wind"])),
     "source_reimport": (frozenset(["title"]), frozenset(["allow_mass_change", "delete_removed", "path", "source", "title", "why"])),
     "split_wall": (frozenset(["target", "title"]), frozenset(["at", "parts", "target", "title", "to", "why"])),
     "stamp_template": (frozenset(["name", "title"]), frozenset(["delete", "name", "select", "template", "title", "why"])),
@@ -744,7 +744,7 @@ class Tools:
         """
         return self._run("author_scene", {"title": title, "families": families, "grids": grids, "levels": levels, "program": program, "roofs": roofs, "rooms": rooms, "slabs": slabs, "structure": structure, "walls": walls, "why": why})
 
-    def brace_frame(self, *, title: str, kind: Literal["auto", "x", "single", "chevron", "v", "core"] | None = None, rect: list[float] | None = None, why: str | None = None) -> Any:
+    def brace_frame(self, *, title: str, kind: Literal["auto", "x", "single", "chevron", "v", "core"] | None = None, rect: list[float] | None = None, why: str | None = None, wind: float | None = None) -> Any:
         """Plan: what keeps a frame of columns and beams from swaying: braces or shear walls on two lines in each direction, through all storeys, clear of doors and windows, and bracing in the plane of a light roof; or a core. Directions that are stiff already and clear-span frames are left out with the reason. Run it after the openings are placed.
 
         Kind: edit; read only: False; registry version 1.
@@ -757,8 +757,11 @@ class Tools:
             rect: core only: [x0, y0, x1, y1] in metres; default near the middle of the
             floors, clear of columns
             why: One-sentence reason, for the history
+            wind: Net wind pressure on the facade in kN/m2, push and suction with their
+            factors, from the user's code or engineer; ask, never guess; none: no wind
+            in the result
         """
-        return self._run("brace_frame", {"title": title, "kind": kind, "rect": rect, "why": why})
+        return self._run("brace_frame", {"title": title, "kind": kind, "rect": rect, "why": why, "wind": wind})
 
     def build_state(self, *, what: Literal["roofs", "views", "sheets"]) -> Any:
         """Roofs (edge slopes in degrees, joins, skylights, fascias, gutters), the section and elevation views, or the sheets with their plans: what the roof, section and sheet commands made.
@@ -807,7 +810,7 @@ class Tools:
         return self._run("changeset_commit", {"changeset": changeset, "variant": variant})
 
     def check_connections(self, *, ids: list[str] | None = None, level: int | None = None, members: list[str] | None = None, params: dict[str, Any] | None = None, selection: bool | None = None, type: Literal["foot_plate", "pinned", "rigid_end_plate", "beam_splice", "column_splice", "truss_gusset", "bracing_gusset", "purlin_cleat", "stair_stringer", "sphere_node", "post_cap", "beam_bracket", "half_lap", "mortise_tenon", "dowel_seat"] | None = None) -> Any:
-        """Rule findings of placed connections (ids, a level or all) or of one proposed connection (type, members, params): fastener spacing, end and edge distances (EN 1993-1-8, EN 1995-1-1, concrete minimums), plate thickness against fastener size, and clashes, each with rule, severity, part and a fix hint. Geometry only, no force check.
+        """Rule findings of placed connections (ids, a level or all) or of one proposed connection (type, members, params): fastener spacing, end and edge distances (steel by NTC 2018, timber by CTE DB SE-M, concrete minimums), plate thickness against fastener size, and clashes, each with rule, severity, part and a fix hint. Geometry only, no force check.
 
         Kind: query; read only: True; registry version 1.
 
@@ -1034,7 +1037,7 @@ class Tools:
         """
         return self._run("copy_types_from", {"path": path, "title": title, "align": align, "names": names, "on_conflict": on_conflict, "why": why})
 
-    def create_drawing_set(self, *, title: str, axes: bool | None = None, disciplines: list[Literal["architecture", "structure", "services"]] | None = None, elevations: bool | None = None, empty_levels: bool | None = None, issue: dict[str, Any] | None = None, language: Literal["ar", "bg", "bn", "cs", "da", "de", "el", "en", "en-GB", "en-US", "es", "es-CL", "es-CO", "es-MX", "et", "fa", "fi", "fil", "fr", "he", "hi", "hr", "hu", "id", "it", "ja", "kk", "ko", "ky", "mn", "nl", "no", "pl", "pt", "pt-BR", "ro", "ru", "sv", "th", "tr", "uk", "ur", "uz", "vi", "zh"] | None = None, paper: Literal["A3", "A2", "A1", "A0", "ANSI A", "ANSI B", "ANSI C", "ANSI D", "ANSI E", "ARCH A", "ARCH B", "ARCH C", "ARCH D", "ARCH E"] | None = None, pen_set: dict[str, Any] | None = None, pens: str | None = None, plans: bool | None = None, scale: int | str | None = None, schedules: bool | None = None, sections: bool | None = None, stage: Literal["basic", "permit", "construction"] | None = None, stamp: dict[str, Any] | None = None, standard: Literal["gost", "iso", "us"] | None = None, why: str | None = None) -> Any:
+    def create_drawing_set(self, *, title: str, axes: bool | None = None, disciplines: list[Literal["architecture", "structure", "services"]] | None = None, elevations: bool | None = None, empty_levels: bool | None = None, ifc_schema: Literal["IFC4X3", "IFC4", "IFC2X3"] | None = None, issue: dict[str, Any] | None = None, language: Literal["ar", "bg", "bn", "cs", "da", "de", "el", "en", "en-GB", "en-US", "es", "es-CL", "es-CO", "es-MX", "et", "fa", "fi", "fil", "fr", "he", "hi", "hr", "hu", "id", "it", "ja", "kk", "ko", "ky", "mn", "nl", "no", "pl", "pt", "pt-BR", "ro", "ru", "sv", "th", "tr", "uk", "ur", "uz", "vi", "zh"] | None = None, outputs: list[Literal["pdf", "ifc"]] | None = None, paper: Literal["A3", "A2", "A1", "A0", "ANSI A", "ANSI B", "ANSI C", "ANSI D", "ANSI E", "ARCH A", "ARCH B", "ARCH C", "ARCH D", "ARCH E"] | None = None, pen_set: dict[str, Any] | None = None, pens: str | None = None, plans: bool | None = None, scale: int | str | None = None, schedules: bool | None = None, sections: bool | None = None, stage: Literal["basic", "permit", "construction"] | None = None, stamp: dict[str, Any] | None = None, standard: Literal["gost", "iso", "us"] | None = None, why: str | None = None) -> Any:
         """Plan: the drawing set of the whole model on numbered sheets: plans with axes, dimensions and tags, sections, elevations, schedules with totals, title blocks, sheet list; stage and disciplines add more. Running it again updates the same sheets and answers what the model has nothing for. After Apply fix what check_drawings finds, then look at each sheet with render_sheet.
 
         Kind: edit; read only: False; registry version 7.
@@ -1045,9 +1048,12 @@ class Tools:
             disciplines: Default those of the stage
             elevations: Four elevations; default true
             empty_levels: Also plans of empty or site-only levels; default false
+            ifc_schema: IFC schema; default IFC4X3
             issue: Revision the sheets are issued with; date default today
             language: Locale of the words on the sheets; default the person's interface
             language
+            outputs: Files written after the person's Apply: pdf (the set in one file),
+            ifc
             paper: Default smallest fit
             pen_set: Own line weights, saved under its name
             pens: Pen set name, iso or gost; default pen_set's, else the title block's
@@ -1062,7 +1068,7 @@ class Tools:
             standard: Default the project's; us: NCS
             why: One-sentence reason, for the history
         """
-        return self._run("create_drawing_set", {"title": title, "axes": axes, "disciplines": disciplines, "elevations": elevations, "empty_levels": empty_levels, "issue": issue, "language": language, "paper": paper, "pen_set": pen_set, "pens": pens, "plans": plans, "scale": scale, "schedules": schedules, "sections": sections, "stage": stage, "stamp": stamp, "standard": standard, "why": why})
+        return self._run("create_drawing_set", {"title": title, "axes": axes, "disciplines": disciplines, "elevations": elevations, "empty_levels": empty_levels, "ifc_schema": ifc_schema, "issue": issue, "language": language, "outputs": outputs, "paper": paper, "pen_set": pen_set, "pens": pens, "plans": plans, "scale": scale, "schedules": schedules, "sections": sections, "stage": stage, "stamp": stamp, "standard": standard, "why": why})
 
     def create_elements(self, *, cat: str, items: list[dict[str, Any]], title: str, level: int | str | None = None, why: str | None = None) -> Any:
         """Plan: create elements of one category. Call describe_category first.
@@ -1190,10 +1196,10 @@ class Tools:
         """
         return self._run("create_schedule", {"cat": cat, "classification": classification, "columns": columns, "filters": filters, "group_by": group_by, "sort": sort, "subtotals": subtotals, "title": title})
 
-    def create_section(self, *, a: list[float], b: list[float], title: str, depth: float | None = None, flip: bool | None = None, why: str | None = None) -> Any:
-        """Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view.
+    def create_section(self, *, a: list[float], b: list[float], title: str, depth: float | None = None, flip: bool | None = None, steps: list[list[float]] | None = None, why: str | None = None) -> Any:
+        """Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view. steps make it jog through rooms on no common line.
 
-        Kind: edit; read only: False; registry version 1.
+        Kind: edit; read only: False; registry version 2.
 
         Args:
             a: Line start [x, y] in metres on the current level
@@ -1201,9 +1207,12 @@ class Tools:
             title: Item title, shown to the person
             depth: View depth in metres (default 4)
             flip: Look to the right of the line instead (default false)
+            steps: Jogs of a stepped section, [[s, d], ...] in metres: from s along a to
+            b on, the cut runs d to the left of the line (negative: right), until the
+            next jog
             why: One-sentence reason, for the history
         """
-        return self._run("create_section", {"a": a, "b": b, "title": title, "depth": depth, "flip": flip, "why": why})
+        return self._run("create_section", {"a": a, "b": b, "title": title, "depth": depth, "flip": flip, "steps": steps, "why": why})
 
     def create_terrain(self, *, title: str, boundary: list[list[float]] | None = None, downhill: float | None = None, name: str | None = None, points: list[list[float]] | None = None, slope: float | None = None, thickness: float | None = None, why: str | None = None, z: float | None = None) -> Any:
         """Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain "model" then sets the building on it.
@@ -1263,7 +1272,7 @@ class Tools:
         return self._run("create_views", {"action": action, "title": title, "elements": elements, "name": name, "sheet": sheet, "views": views, "why": why})
 
     def define_family(self, *, family: dict[str, Any], title: str, why: str | None = None) -> Any:
-        """Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, mat|material, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Lengths, angles: "500mm", "90deg" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `visible` hides it unless true; `chamfer` bevels extrude ends; a body without mat takes one by its name (bolt steel, seal rubber); `bend` rounds sweep corners; `symbols` draw plan lines; `tables`: csv "DN (mm),D (mm),N\\n50,165,4" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default "Family:Type", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.
+        """Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, edges, mat|material, color, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Values: 500mm, 90deg or formulas. Names in any language; a formula writes [Door width]. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `visible` hides it unless true; `chamfer` bevels extrude ends; `edges` {round: r|chamfer: d|[across, down], on: [top|bottom|side|convex|along(x)|longer(L)]} rounds or cuts edges, a size too big is cut to fit; a body without mat takes one by its name (bolt steel); `bend` rounds sweep corners; a sweep also takes curve arc|spline, bulge per leg, coil [r, pitch, turns] instead of path, up, closed; loft takes smooth 1-3, path [point per outline] instead of z, follow (square to path); revolve axis [x,y,z,dx,dy,dz]; both thick t, side out|in|both, cap first|last|both, open (poly sheet); `tables`: csv "DN (mm),D (mm),N\\n50,165,4" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default "Family:Type", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.
 
         Kind: edit; read only: False; registry version 1.
 
@@ -2981,7 +2990,7 @@ class Tools:
         """
         return self._run("regenerate", {"changes": changes, "project": project, "seed": seed, "title": title, "variant": variant, "vary": vary, "why": why})
 
-    def reinforce_members(self, *, title: str, dead: float | None = None, level: str | None = None, live: float | None = None, parts: list[Literal["beams", "columns", "slabs", "walls", "foundations"]] | None = None, roof: float | None = None, why: str | None = None) -> Any:
+    def reinforce_members(self, *, title: str, dead: float | None = None, level: str | None = None, live: float | None = None, parts: list[Literal["beams", "columns", "slabs", "walls", "foundations"]] | None = None, pile_steel: float | None = None, roof: float | None = None, why: str | None = None) -> Any:
         """Plan: reinforcement of all concrete beams, columns, slabs, walls and foundations, or of the listed kinds, in one call: bars, stirrups and meshes sized from span and load with the least amounts. Elements that have bars are skipped. The reply gives bars per group, kg and kg/m3, and the assumptions: preliminary, not a code verification.
 
         Kind: edit; read only: False; registry version 1.
@@ -2993,10 +3002,12 @@ class Tools:
             level: Only the elements of this level (level:3 or its name)
             live: kN/m2 of live load on floors, default 3
             parts: Which concrete elements, default all of them
+            pile_steel: Steel of a bored pile in % of its section, from the user's code
+            or engineer; none: piles get no bars
             roof: kN/m2 on a light roof in all, snow included, default 1.5
             why: One-sentence reason, for the history
         """
-        return self._run("reinforce_members", {"title": title, "dead": dead, "level": level, "live": live, "parts": parts, "roof": roof, "why": why})
+        return self._run("reinforce_members", {"title": title, "dead": dead, "level": level, "live": live, "parts": parts, "pile_steel": pile_steel, "roof": roof, "why": why})
 
     def rename_view(self, *, name: str, title: str, view: str, why: str | None = None) -> Any:
         """Plan: rename a section or elevation.
@@ -3629,7 +3640,7 @@ class Tools:
         """
         return self._run("site_context", {"day": day, "month": month, "point": point})
 
-    def size_foundations(self, *, title: str, cover: float | None = None, dead: float | None = None, kind: Literal["auto", "pad", "raft", "pile_cap"] | None = None, live: float | None = None, pile_d: float | None = None, pile_l: float | None = None, roof: float | None = None, soil: float | None = None, why: str | None = None) -> Any:
+    def size_foundations(self, *, title: str, cover: float | None = None, dead: float | None = None, kind: Literal["auto", "pad", "raft", "pile_cap"] | None = None, live: float | None = None, pile_d: float | None = None, pile_l: float | None = None, roof: float | None = None, soil: float | None = None, why: str | None = None, wind: float | None = None, wind_up: float | None = None) -> Any:
         """Plan: a foundation under every column and bearing wall that has none, sized from the load that comes down and the soil: pads, strips, combined footings where pads would meet, a raft, or caps on piles. On a terrain the undersides follow the ground. The reply gives loads, sizes and assumptions: preliminary, not a code verification. place_footings makes fixed pads, place_foundation strips and rafts of given size.
 
         Kind: edit; read only: False; registry version 1.
@@ -3650,10 +3661,14 @@ class Tools:
             soil: Pressure the soil bears in kPa, default 150; say that it is assumed
             when the brief gives none
             why: One-sentence reason, for the history
+            wind: Net wind pressure on the facade in kN/m2, push and suction with their
+            factors, from the user's code or engineer; ask, never guess; none: no wind
+            in the result
+            wind_up: Net wind suction on light roofs in kN/m2, from the same source
         """
-        return self._run("size_foundations", {"title": title, "cover": cover, "dead": dead, "kind": kind, "live": live, "pile_d": pile_d, "pile_l": pile_l, "roof": roof, "soil": soil, "why": why})
+        return self._run("size_foundations", {"title": title, "cover": cover, "dead": dead, "kind": kind, "live": live, "pile_d": pile_d, "pile_l": pile_l, "roof": roof, "soil": soil, "why": why, "wind": wind, "wind_up": wind_up})
 
-    def size_members(self, *, title: str, dead: float | None = None, level: str | None = None, live: float | None = None, roof: float | None = None, why: str | None = None) -> Any:
+    def size_members(self, *, title: str, dead: float | None = None, level: str | None = None, live: float | None = None, roof: float | None = None, why: str | None = None, wind: float | None = None) -> Any:
         """Plan: a section for every column and beam from its span and load: floors and roofs are taken down to the beams, columns and walls under them, members of one type, level and span get one size of their own material. Members that pass stay. The reply names old and new sections, what governs and every assumption: repeat them, it is a preliminary sizing, not a code verification. All pass: no_effect.
 
         Kind: edit; read only: False; registry version 1.
@@ -3667,8 +3682,11 @@ class Tools:
             live: kN/m2 of live load on floors, default 3
             roof: kN/m2 on a light roof in all, snow included, default 1.5
             why: One-sentence reason, for the history
+            wind: Net wind pressure on the facade in kN/m2, push and suction with their
+            factors, from the user's code or engineer; ask, never guess; none: no wind
+            in the result
         """
-        return self._run("size_members", {"title": title, "dead": dead, "level": level, "live": live, "roof": roof, "why": why})
+        return self._run("size_members", {"title": title, "dead": dead, "level": level, "live": live, "roof": roof, "why": why, "wind": wind})
 
     def source_reimport(self, *, title: str, allow_mass_change: bool | None = None, delete_removed: bool | None = None, path: str | None = None, source: str | None = None, why: str | None = None) -> Any:
         """Re-import an imported source from its file, as Re-import in the Origin panel does: elements nobody edited take the file's values, local edits are kept and clashes become conflicts; one undo step. IFC is read directly, other formats by their installed reader module. source: its name (default the latest); path: another file (default the recorded one). delete_removed deletes elements the file no longer has; allow_mass_change lets it change more than the usual share.
@@ -4176,7 +4194,7 @@ class AsyncTools:
         """
         return await self._run("author_scene", {"title": title, "families": families, "grids": grids, "levels": levels, "program": program, "roofs": roofs, "rooms": rooms, "slabs": slabs, "structure": structure, "walls": walls, "why": why})
 
-    async def brace_frame(self, *, title: str, kind: Literal["auto", "x", "single", "chevron", "v", "core"] | None = None, rect: list[float] | None = None, why: str | None = None) -> Any:
+    async def brace_frame(self, *, title: str, kind: Literal["auto", "x", "single", "chevron", "v", "core"] | None = None, rect: list[float] | None = None, why: str | None = None, wind: float | None = None) -> Any:
         """Plan: what keeps a frame of columns and beams from swaying: braces or shear walls on two lines in each direction, through all storeys, clear of doors and windows, and bracing in the plane of a light roof; or a core. Directions that are stiff already and clear-span frames are left out with the reason. Run it after the openings are placed.
 
         Kind: edit; read only: False; registry version 1.
@@ -4189,8 +4207,11 @@ class AsyncTools:
             rect: core only: [x0, y0, x1, y1] in metres; default near the middle of the
             floors, clear of columns
             why: One-sentence reason, for the history
+            wind: Net wind pressure on the facade in kN/m2, push and suction with their
+            factors, from the user's code or engineer; ask, never guess; none: no wind
+            in the result
         """
-        return await self._run("brace_frame", {"title": title, "kind": kind, "rect": rect, "why": why})
+        return await self._run("brace_frame", {"title": title, "kind": kind, "rect": rect, "why": why, "wind": wind})
 
     async def build_state(self, *, what: Literal["roofs", "views", "sheets"]) -> Any:
         """Roofs (edge slopes in degrees, joins, skylights, fascias, gutters), the section and elevation views, or the sheets with their plans: what the roof, section and sheet commands made.
@@ -4239,7 +4260,7 @@ class AsyncTools:
         return await self._run("changeset_commit", {"changeset": changeset, "variant": variant})
 
     async def check_connections(self, *, ids: list[str] | None = None, level: int | None = None, members: list[str] | None = None, params: dict[str, Any] | None = None, selection: bool | None = None, type: Literal["foot_plate", "pinned", "rigid_end_plate", "beam_splice", "column_splice", "truss_gusset", "bracing_gusset", "purlin_cleat", "stair_stringer", "sphere_node", "post_cap", "beam_bracket", "half_lap", "mortise_tenon", "dowel_seat"] | None = None) -> Any:
-        """Rule findings of placed connections (ids, a level or all) or of one proposed connection (type, members, params): fastener spacing, end and edge distances (EN 1993-1-8, EN 1995-1-1, concrete minimums), plate thickness against fastener size, and clashes, each with rule, severity, part and a fix hint. Geometry only, no force check.
+        """Rule findings of placed connections (ids, a level or all) or of one proposed connection (type, members, params): fastener spacing, end and edge distances (steel by NTC 2018, timber by CTE DB SE-M, concrete minimums), plate thickness against fastener size, and clashes, each with rule, severity, part and a fix hint. Geometry only, no force check.
 
         Kind: query; read only: True; registry version 1.
 
@@ -4466,7 +4487,7 @@ class AsyncTools:
         """
         return await self._run("copy_types_from", {"path": path, "title": title, "align": align, "names": names, "on_conflict": on_conflict, "why": why})
 
-    async def create_drawing_set(self, *, title: str, axes: bool | None = None, disciplines: list[Literal["architecture", "structure", "services"]] | None = None, elevations: bool | None = None, empty_levels: bool | None = None, issue: dict[str, Any] | None = None, language: Literal["ar", "bg", "bn", "cs", "da", "de", "el", "en", "en-GB", "en-US", "es", "es-CL", "es-CO", "es-MX", "et", "fa", "fi", "fil", "fr", "he", "hi", "hr", "hu", "id", "it", "ja", "kk", "ko", "ky", "mn", "nl", "no", "pl", "pt", "pt-BR", "ro", "ru", "sv", "th", "tr", "uk", "ur", "uz", "vi", "zh"] | None = None, paper: Literal["A3", "A2", "A1", "A0", "ANSI A", "ANSI B", "ANSI C", "ANSI D", "ANSI E", "ARCH A", "ARCH B", "ARCH C", "ARCH D", "ARCH E"] | None = None, pen_set: dict[str, Any] | None = None, pens: str | None = None, plans: bool | None = None, scale: int | str | None = None, schedules: bool | None = None, sections: bool | None = None, stage: Literal["basic", "permit", "construction"] | None = None, stamp: dict[str, Any] | None = None, standard: Literal["gost", "iso", "us"] | None = None, why: str | None = None) -> Any:
+    async def create_drawing_set(self, *, title: str, axes: bool | None = None, disciplines: list[Literal["architecture", "structure", "services"]] | None = None, elevations: bool | None = None, empty_levels: bool | None = None, ifc_schema: Literal["IFC4X3", "IFC4", "IFC2X3"] | None = None, issue: dict[str, Any] | None = None, language: Literal["ar", "bg", "bn", "cs", "da", "de", "el", "en", "en-GB", "en-US", "es", "es-CL", "es-CO", "es-MX", "et", "fa", "fi", "fil", "fr", "he", "hi", "hr", "hu", "id", "it", "ja", "kk", "ko", "ky", "mn", "nl", "no", "pl", "pt", "pt-BR", "ro", "ru", "sv", "th", "tr", "uk", "ur", "uz", "vi", "zh"] | None = None, outputs: list[Literal["pdf", "ifc"]] | None = None, paper: Literal["A3", "A2", "A1", "A0", "ANSI A", "ANSI B", "ANSI C", "ANSI D", "ANSI E", "ARCH A", "ARCH B", "ARCH C", "ARCH D", "ARCH E"] | None = None, pen_set: dict[str, Any] | None = None, pens: str | None = None, plans: bool | None = None, scale: int | str | None = None, schedules: bool | None = None, sections: bool | None = None, stage: Literal["basic", "permit", "construction"] | None = None, stamp: dict[str, Any] | None = None, standard: Literal["gost", "iso", "us"] | None = None, why: str | None = None) -> Any:
         """Plan: the drawing set of the whole model on numbered sheets: plans with axes, dimensions and tags, sections, elevations, schedules with totals, title blocks, sheet list; stage and disciplines add more. Running it again updates the same sheets and answers what the model has nothing for. After Apply fix what check_drawings finds, then look at each sheet with render_sheet.
 
         Kind: edit; read only: False; registry version 7.
@@ -4477,9 +4498,12 @@ class AsyncTools:
             disciplines: Default those of the stage
             elevations: Four elevations; default true
             empty_levels: Also plans of empty or site-only levels; default false
+            ifc_schema: IFC schema; default IFC4X3
             issue: Revision the sheets are issued with; date default today
             language: Locale of the words on the sheets; default the person's interface
             language
+            outputs: Files written after the person's Apply: pdf (the set in one file),
+            ifc
             paper: Default smallest fit
             pen_set: Own line weights, saved under its name
             pens: Pen set name, iso or gost; default pen_set's, else the title block's
@@ -4494,7 +4518,7 @@ class AsyncTools:
             standard: Default the project's; us: NCS
             why: One-sentence reason, for the history
         """
-        return await self._run("create_drawing_set", {"title": title, "axes": axes, "disciplines": disciplines, "elevations": elevations, "empty_levels": empty_levels, "issue": issue, "language": language, "paper": paper, "pen_set": pen_set, "pens": pens, "plans": plans, "scale": scale, "schedules": schedules, "sections": sections, "stage": stage, "stamp": stamp, "standard": standard, "why": why})
+        return await self._run("create_drawing_set", {"title": title, "axes": axes, "disciplines": disciplines, "elevations": elevations, "empty_levels": empty_levels, "ifc_schema": ifc_schema, "issue": issue, "language": language, "outputs": outputs, "paper": paper, "pen_set": pen_set, "pens": pens, "plans": plans, "scale": scale, "schedules": schedules, "sections": sections, "stage": stage, "stamp": stamp, "standard": standard, "why": why})
 
     async def create_elements(self, *, cat: str, items: list[dict[str, Any]], title: str, level: int | str | None = None, why: str | None = None) -> Any:
         """Plan: create elements of one category. Call describe_category first.
@@ -4622,10 +4646,10 @@ class AsyncTools:
         """
         return await self._run("create_schedule", {"cat": cat, "classification": classification, "columns": columns, "filters": filters, "group_by": group_by, "sort": sort, "subtotals": subtotals, "title": title})
 
-    async def create_section(self, *, a: list[float], b: list[float], title: str, depth: float | None = None, flip: bool | None = None, why: str | None = None) -> Any:
-        """Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view.
+    async def create_section(self, *, a: list[float], b: list[float], title: str, depth: float | None = None, flip: bool | None = None, steps: list[list[float]] | None = None, why: str | None = None) -> Any:
+        """Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view. steps make it jog through rooms on no common line.
 
-        Kind: edit; read only: False; registry version 1.
+        Kind: edit; read only: False; registry version 2.
 
         Args:
             a: Line start [x, y] in metres on the current level
@@ -4633,9 +4657,12 @@ class AsyncTools:
             title: Item title, shown to the person
             depth: View depth in metres (default 4)
             flip: Look to the right of the line instead (default false)
+            steps: Jogs of a stepped section, [[s, d], ...] in metres: from s along a to
+            b on, the cut runs d to the left of the line (negative: right), until the
+            next jog
             why: One-sentence reason, for the history
         """
-        return await self._run("create_section", {"a": a, "b": b, "title": title, "depth": depth, "flip": flip, "why": why})
+        return await self._run("create_section", {"a": a, "b": b, "title": title, "depth": depth, "flip": flip, "steps": steps, "why": why})
 
     async def create_terrain(self, *, title: str, boundary: list[list[float]] | None = None, downhill: float | None = None, name: str | None = None, points: list[list[float]] | None = None, slope: float | None = None, thickness: float | None = None, why: str | None = None, z: float | None = None) -> Any:
         """Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain "model" then sets the building on it.
@@ -4695,7 +4722,7 @@ class AsyncTools:
         return await self._run("create_views", {"action": action, "title": title, "elements": elements, "name": name, "sheet": sheet, "views": views, "why": why})
 
     async def define_family(self, *, family: dict[str, Any], title: str, why: str | None = None) -> Any:
-        """Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, mat|material, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Lengths, angles: "500mm", "90deg" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `visible` hides it unless true; `chamfer` bevels extrude ends; a body without mat takes one by its name (bolt steel, seal rubber); `bend` rounds sweep corners; `symbols` draw plan lines; `tables`: csv "DN (mm),D (mm),N\\n50,165,4" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default "Family:Type", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.
+        """Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, edges, mat|material, color, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Values: 500mm, 90deg or formulas. Names in any language; a formula writes [Door width]. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `visible` hides it unless true; `chamfer` bevels extrude ends; `edges` {round: r|chamfer: d|[across, down], on: [top|bottom|side|convex|along(x)|longer(L)]} rounds or cuts edges, a size too big is cut to fit; a body without mat takes one by its name (bolt steel); `bend` rounds sweep corners; a sweep also takes curve arc|spline, bulge per leg, coil [r, pitch, turns] instead of path, up, closed; loft takes smooth 1-3, path [point per outline] instead of z, follow (square to path); revolve axis [x,y,z,dx,dy,dz]; both thick t, side out|in|both, cap first|last|both, open (poly sheet); `tables`: csv "DN (mm),D (mm),N\\n50,165,4" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default "Family:Type", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.
 
         Kind: edit; read only: False; registry version 1.
 
@@ -6413,7 +6440,7 @@ class AsyncTools:
         """
         return await self._run("regenerate", {"changes": changes, "project": project, "seed": seed, "title": title, "variant": variant, "vary": vary, "why": why})
 
-    async def reinforce_members(self, *, title: str, dead: float | None = None, level: str | None = None, live: float | None = None, parts: list[Literal["beams", "columns", "slabs", "walls", "foundations"]] | None = None, roof: float | None = None, why: str | None = None) -> Any:
+    async def reinforce_members(self, *, title: str, dead: float | None = None, level: str | None = None, live: float | None = None, parts: list[Literal["beams", "columns", "slabs", "walls", "foundations"]] | None = None, pile_steel: float | None = None, roof: float | None = None, why: str | None = None) -> Any:
         """Plan: reinforcement of all concrete beams, columns, slabs, walls and foundations, or of the listed kinds, in one call: bars, stirrups and meshes sized from span and load with the least amounts. Elements that have bars are skipped. The reply gives bars per group, kg and kg/m3, and the assumptions: preliminary, not a code verification.
 
         Kind: edit; read only: False; registry version 1.
@@ -6425,10 +6452,12 @@ class AsyncTools:
             level: Only the elements of this level (level:3 or its name)
             live: kN/m2 of live load on floors, default 3
             parts: Which concrete elements, default all of them
+            pile_steel: Steel of a bored pile in % of its section, from the user's code
+            or engineer; none: piles get no bars
             roof: kN/m2 on a light roof in all, snow included, default 1.5
             why: One-sentence reason, for the history
         """
-        return await self._run("reinforce_members", {"title": title, "dead": dead, "level": level, "live": live, "parts": parts, "roof": roof, "why": why})
+        return await self._run("reinforce_members", {"title": title, "dead": dead, "level": level, "live": live, "parts": parts, "pile_steel": pile_steel, "roof": roof, "why": why})
 
     async def rename_view(self, *, name: str, title: str, view: str, why: str | None = None) -> Any:
         """Plan: rename a section or elevation.
@@ -7061,7 +7090,7 @@ class AsyncTools:
         """
         return await self._run("site_context", {"day": day, "month": month, "point": point})
 
-    async def size_foundations(self, *, title: str, cover: float | None = None, dead: float | None = None, kind: Literal["auto", "pad", "raft", "pile_cap"] | None = None, live: float | None = None, pile_d: float | None = None, pile_l: float | None = None, roof: float | None = None, soil: float | None = None, why: str | None = None) -> Any:
+    async def size_foundations(self, *, title: str, cover: float | None = None, dead: float | None = None, kind: Literal["auto", "pad", "raft", "pile_cap"] | None = None, live: float | None = None, pile_d: float | None = None, pile_l: float | None = None, roof: float | None = None, soil: float | None = None, why: str | None = None, wind: float | None = None, wind_up: float | None = None) -> Any:
         """Plan: a foundation under every column and bearing wall that has none, sized from the load that comes down and the soil: pads, strips, combined footings where pads would meet, a raft, or caps on piles. On a terrain the undersides follow the ground. The reply gives loads, sizes and assumptions: preliminary, not a code verification. place_footings makes fixed pads, place_foundation strips and rafts of given size.
 
         Kind: edit; read only: False; registry version 1.
@@ -7082,10 +7111,14 @@ class AsyncTools:
             soil: Pressure the soil bears in kPa, default 150; say that it is assumed
             when the brief gives none
             why: One-sentence reason, for the history
+            wind: Net wind pressure on the facade in kN/m2, push and suction with their
+            factors, from the user's code or engineer; ask, never guess; none: no wind
+            in the result
+            wind_up: Net wind suction on light roofs in kN/m2, from the same source
         """
-        return await self._run("size_foundations", {"title": title, "cover": cover, "dead": dead, "kind": kind, "live": live, "pile_d": pile_d, "pile_l": pile_l, "roof": roof, "soil": soil, "why": why})
+        return await self._run("size_foundations", {"title": title, "cover": cover, "dead": dead, "kind": kind, "live": live, "pile_d": pile_d, "pile_l": pile_l, "roof": roof, "soil": soil, "why": why, "wind": wind, "wind_up": wind_up})
 
-    async def size_members(self, *, title: str, dead: float | None = None, level: str | None = None, live: float | None = None, roof: float | None = None, why: str | None = None) -> Any:
+    async def size_members(self, *, title: str, dead: float | None = None, level: str | None = None, live: float | None = None, roof: float | None = None, why: str | None = None, wind: float | None = None) -> Any:
         """Plan: a section for every column and beam from its span and load: floors and roofs are taken down to the beams, columns and walls under them, members of one type, level and span get one size of their own material. Members that pass stay. The reply names old and new sections, what governs and every assumption: repeat them, it is a preliminary sizing, not a code verification. All pass: no_effect.
 
         Kind: edit; read only: False; registry version 1.
@@ -7099,8 +7132,11 @@ class AsyncTools:
             live: kN/m2 of live load on floors, default 3
             roof: kN/m2 on a light roof in all, snow included, default 1.5
             why: One-sentence reason, for the history
+            wind: Net wind pressure on the facade in kN/m2, push and suction with their
+            factors, from the user's code or engineer; ask, never guess; none: no wind
+            in the result
         """
-        return await self._run("size_members", {"title": title, "dead": dead, "level": level, "live": live, "roof": roof, "why": why})
+        return await self._run("size_members", {"title": title, "dead": dead, "level": level, "live": live, "roof": roof, "why": why, "wind": wind})
 
     async def source_reimport(self, *, title: str, allow_mass_change: bool | None = None, delete_removed: bool | None = None, path: str | None = None, source: str | None = None, why: str | None = None) -> Any:
         """Re-import an imported source from its file, as Re-import in the Origin panel does: elements nobody edited take the file's values, local edits are kept and clashes become conflicts; one undo step. IFC is read directly, other formats by their installed reader module. source: its name (default the latest); path: another file (default the recorded one). delete_removed deletes elements the file no longer has; allow_mass_change lets it change more than the usual share.

@@ -3,7 +3,7 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
-## 2.1.3
+## 2.1.3 (unreleased)
 
 - Files written by the command line for other 3D programs (OBJ, STL, STEP, DXF, 3MF, GLB) now hold every body of the 3D view: footings and other foundations, braces, trusses, stairs, railings, ramps, roof edges, panel systems, shells, terrain, components with the doors and windows built from them, and pipe fittings. What a file still leaves out (leaves and panes of plain openings, reinforcement) is named when it is written.
 - The picture drawn by the command line shows the whole project: slabs, roofs, stairs, structure and everything else on all levels. Before, it showed only walls and their openings on one level. While a large building is being drawn, the command says which floor it is at.
@@ -12,8 +12,6 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Mass forms are written to IFC with their body and name, as marked proxy elements. Opening such a file here makes them mass forms again; proxies of other programs are read as before. Conceptual masses carry no quantities. A mass that another element cuts, or that another program moved or reshaped, comes back as a plain body, and a note says so; opened again without the cut, it is one mass form, not two elements.
 - An IFC export names every element it leaves out, also when it is started from the command line or for publishing. Before, only the save window listed them.
 - A leaning or tapering wall leans in exported 3D files and in sections and elevations, with its doors and windows. Before, it was written and drawn upright.
-
-## 2.1.3 (unreleased)
 - The volume of a room under a sloping, dormer or curved roof now ends at the underside of the roof; before, it was the floor area times the room height and went through the roof. Such volumes become smaller in schedules, reports and exports, and everything counted from them, such as the ventilation air of a room, changes with them; in IFC the space has the same body and the same volume. The floor area stays the full area. An existing project shows the new volumes as soon as it is opened.
 - The wall area of a room under a roof in the finishes schedule now ends at the underside of the roof; before, it was the perimeter times the room height. Such areas become smaller, also in existing projects.
 ### Known limits
