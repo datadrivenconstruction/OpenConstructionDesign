@@ -293,6 +293,15 @@ fn taken(e: rusqlite::Error, what: &str, name: &str) -> Error {
 impl Model {
     /// Applies all edits in one transaction; any error (including geometry) rolls everything back.
     pub fn apply_edits(&mut self, edits: &[Edit]) -> Result<(), Error> {
+        self.apply_edits_with(edits, true)
+    }
+
+    /// For a file that states every wall itself (a workbook): no wall follows a floor.
+    pub fn apply_edits_as_stated(&mut self, edits: &[Edit]) -> Result<(), Error> {
+        self.apply_edits_with(edits, false)
+    }
+
+    fn apply_edits_with(&mut self, edits: &[Edit], follow: bool) -> Result<(), Error> {
         self.op("wall_bulk_edit", |db| {
             let mut inv = Inv::default();
             let mut seen = HashSet::new();
@@ -677,15 +686,28 @@ impl Model {
                         changed(n, "curtain wall", *id)?;
                     }
                     Edit::Slab { id, level, slab_type, offset } => {
-                        let moves = crate::floor_follow::plan(db, *id, *level, *offset, &busy, &mut note)?;
+                        let moves = if follow {
+                            crate::floor_follow::plan(db, *id, *level, *offset, &busy, &mut note)?
+                        } else {
+                            vec![]
+                        };
                         for m in moves {
+                            let new = |t: &str, i: i64| news.iter().any(|n| n.0 == t && n.2 == i);
+                            if new("wall", m.wall) {
+                                continue;
+                            }
                             inv = snap(db, inv, &mut seen, "wall", "id", m.wall)?;
                             exec(
                                 db,
                                 "UPDATE wall SET base_offset=?2, height=?3 WHERE id=?1",
                                 params![m.wall, m.base, m.height],
                             )?;
-                            for (o, sill) in m.sills {
+                            // a window the batch adds or sets itself keeps what the batch says
+                            let stated = |o: i64| {
+                                new("opening", o)
+                                    || edits.iter().any(|e| matches!(e, Edit::Opening { id, .. } if *id == o))
+                            };
+                            for (o, sill) in m.sills.into_iter().filter(|s| !stated(s.0)) {
                                 inv = snap(db, inv, &mut seen, "opening", "id", o)?;
                                 exec(db, "UPDATE opening SET sill=?2 WHERE id=?1", params![o, sill])?;
                             }

@@ -17,7 +17,7 @@ use std::sync::{Arc, OnceLock};
 use ddc_app::editor::{Editor, OpFn, Sel};
 use ddc_app::shell::{EditorApp, WIRED};
 use ddc_app::wall_tool::Mode;
-use ddc_model::{CurtainSpec, GridLines, Model, MullionSection, OpeningSpec, WallSpec};
+use ddc_model::{CurtainSpec, GridLines, LayerSpec, Model, MullionSection, OpeningSpec, SlabSpec, WallSpec};
 use ddc_ui::i18n::Lang;
 use e2e_common::{self as ec, Rng, TableRows};
 
@@ -150,6 +150,7 @@ struct Fx {
     walls: Vec<i64>,
     door: i64,
     curtain: i64,
+    floor: i64,
 }
 
 /// Two levels, an 8x6 m ring of four walls on the first, a door in the first wall, a free
@@ -205,10 +206,17 @@ fn fixture() -> Fx {
             top: vec![],
         })
         .unwrap();
+    let layer = LayerSpec { material: "c".into(), thickness: 0.2 };
+    let slab_type = m.add_slab_type("Floor", &[layer]).unwrap();
+    // away from the walls: no other row of the fixture depends on it
+    let outer = vec![(20.0, 0.0), (24.0, 0.0), (24.0, 3.0), (20.0, 3.0)];
+    let floor = m
+        .add_slab(&SlabSpec { level: l1, slab_type, offset: 0.0, outer, holes: vec![] })
+        .unwrap();
     ed.reload().unwrap();
     let mut app = EditorApp::new(ed, None, "test".into());
     app.ed.set_mode(Mode::Select);
-    Fx { app, walls, door, curtain }
+    Fx { app, walls, door, curtain, floor }
 }
 
 /// Fixture element for a selection category; `None` when the fixture has none.
@@ -217,6 +225,7 @@ fn pick(fx: &Fx, cat: &str) -> Option<Sel> {
         "*" | "wall" => Some(Sel::Wall(fx.walls[1])),
         "opening" | "door" => Some(Sel::Opening(fx.door)),
         "curtain" => Some(Sel::Curtain(fx.curtain)),
+        "floor" => Some(Sel::Slab(fx.floor)),
         _ => None,
     }
 }

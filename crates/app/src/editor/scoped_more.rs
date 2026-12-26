@@ -30,6 +30,9 @@ pub(super) const FOLLOWED_MORE: &[&str] = &[
     "room",
     "room_qty",
     "room_sep",
+    "boundary_link",
+    "boundary_link_auto",
+    "sketch",
 ];
 
 const SLAB: &[&str] = &["slab", "slab_vertex", "slab_qty"];
@@ -53,6 +56,18 @@ impl Editor {
                 None => return Ok(false),
             }
         };
+        // a floor's sketch only records its links; another host's sketch shapes geometry
+        let mut kind = self
+            .model
+            .sql()
+            .prepare_cached("SELECT host_kind FROM sketch WHERE rowid=?1")?;
+        for r in ch.ids("sketch") {
+            let k: Option<String> = kind.query_row([r], |r| r.get(0)).optional()?;
+            if k.is_some_and(|k| k != "slab") {
+                return Ok(false);
+            }
+        }
+        drop(kind);
         let slabs = SLAB.iter().any(|t| ch.touched(t));
         if slabs && !self.slabs_free() {
             return Ok(false);

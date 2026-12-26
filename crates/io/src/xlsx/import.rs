@@ -2031,7 +2031,7 @@ fn staged_regions(model: &Model, geo: &[Edit], levels: &[i64]) -> StagedRegions 
         model.snapshot_to(&path).map_err(|e| e.to_string())?;
         let p = path.to_str().ok_or("temp path is not UTF-8")?;
         let mut copy = Model::open_copy(p).map_err(|e| e.to_string())?;
-        copy.apply_edits(geo).map_err(|e| e.to_string())?;
+        copy.apply_edits_as_stated(geo).map_err(|e| e.to_string())?;
         Ok(read(&copy))
     };
     let out = run();
@@ -3985,7 +3985,7 @@ pub fn import_xlsx_keyed(
         Err(_) => edits,
     };
     if !edits.is_empty() {
-        if let Err(e) = model.apply_edits(&edits) {
+        if let Err(e) = model.apply_edits_as_stated(&edits) {
             report.rejected.push(Rejection {
                 sheet: "(model)".into(),
                 row: 0,
