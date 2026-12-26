@@ -242,13 +242,24 @@ pub fn cuts_left_out(model: &Model, source: Option<&str>) -> Result<Vec<String>,
             by.entry(kind).or_default().push(id);
         }
     }
-    let line = |(kind, ids): (String, Vec<i64>)| {
-        let named: Vec<String> = ids.iter().take(NAMED).map(i64::to_string).collect();
-        let more = if ids.len() > NAMED { ", ..." } else { "" };
-        let n = ids.len();
-        format!("{n} {kind} element(s) are whole in the IFC file, the cut by a joined element is left out: {}{more}", named.join(", "))
+    let named = |ids: &[i64]| {
+        let first: Vec<String> = ids.iter().take(NAMED).map(i64::to_string).collect();
+        first.join(", ") + if ids.len() > NAMED { ", ..." } else { "" }
     };
-    Ok(by.into_iter().map(line).collect())
+    let line = |(kind, ids): (String, Vec<i64>)| {
+        format!("{} {kind} element(s) are whole in the IFC file, the cut by a joined element is left out: {}", ids.len(), named(&ids))
+    };
+    let mut out: Vec<String> = by.into_iter().map(line).collect();
+    // an export writes a solid form with its cuts; a write into the source keeps the body it finds there
+    let behind = source.map_or(Ok(vec![]), |s| model.cuts_behind(s)).map_err(|e| e.to_string())?;
+    if !behind.is_empty() {
+        out.push(format!(
+            "{} mass element(s) keep their earlier body in the IFC file, the change of a cut by a void form is left out: {}",
+            behind.len(),
+            named(&behind)
+        ));
+    }
+    Ok(out)
 }
 
 /// Rows of tracked tables that got no entity: what every IFC export, in memory or to a file, reports.

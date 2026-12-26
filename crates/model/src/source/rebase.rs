@@ -38,6 +38,25 @@ pub struct PendingLink {
 /// Base key of the relations an appended element still lacks (ignored by every diff).
 pub(crate) const PENDING: &str = "~link";
 
+/// Base key of the void forms already cut out of a solid form of the file (ignored by every diff).
+const CUTS: &str = "~cuts";
+
+/// The void forms joined to a solid form, as they stand to it; None without one.
+fn cuts_of(db: &rusqlite::Connection, id: i64) -> Result<Option<J>, Error> {
+    let mut st = db.prepare_cached(
+        "SELECT v.form, vl.elevation-sl.elevation FROM geom_join j \
+         JOIN mass s ON s.id=?1 JOIN level sl ON sl.id=s.level \
+         JOIN mass v ON v.id=CASE WHEN j.loser=?1 THEN j.winner ELSE j.loser END \
+         JOIN level vl ON vl.id=v.level \
+         WHERE j.winner_kind='mass' AND j.loser_kind='mass' AND ?1 IN (j.winner, j.loser) AND v.void<>0 \
+         ORDER BY 1, 2",
+    )?;
+    let rows = st
+        .query_map([id], |r| Ok(format!("{}|{:.6}", r.get::<_, String>(0)?, r.get::<_, f64>(1)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok((!rows.is_empty()).then(|| J::String(format!("{:016x}", super::vhash(&json!(rows))))))
+}
+
 fn pending_json(rels: &[String]) -> J {
     J::Array(rels.iter().map(|r| J::String(r.clone())).collect())
 }
@@ -97,6 +116,41 @@ fn held_back(u: &Unwritten, kind: &str, id: i64, field: &str) -> bool {
 }
 
 impl Model {
+    /// Solid forms of `source` whose body in the file lacks a cut by a void form of the project, or
+    /// keeps one the project took away or moved.
+    pub fn cuts_behind(&self, source: &str) -> Result<Vec<i64>, Error> {
+        let parts = self.source_operands(source)?;
+        let mut st = self.db.prepare(
+            "SELECT e.ref, b.vals FROM src_base b JOIN ext_ref e ON e.source=b.source AND e.guid=b.guid \
+             JOIN mass m ON m.id=e.ref WHERE b.source=?1 AND b.kind='mass' AND e.kind='mass' AND m.void=0 \
+             ORDER BY e.ref",
+        )?;
+        let rows = st
+            .query_map([source], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut out = vec![];
+        for (id, text) in rows {
+            let vals = super::parse_fields(&text);
+            if vals.contains_key(GONE) || parts.iter().any(|p| p.2 == id) {
+                continue;
+            }
+            let (now, file) = (cuts_of(&self.db, id)?, vals.get(CUTS));
+            let behind = match (&now, file) {
+                (n, Some(_)) => n.as_ref() != file,
+                (None, None) => false,
+                // a void form beside the body, or in a hole the file has, takes nothing
+                (Some(_), None) => match (self.joined_body("mass", id), self.mass_body(id)) {
+                    (Ok(cut), Ok(own)) => own.volume() - cut.volume() > 1e-9,
+                    _ => true,
+                },
+            };
+            if behind {
+                out.push(id);
+            }
+        }
+        Ok(out)
+    }
+
     /// What to move once the file is in place. `unwritten` are the edits the file could not hold:
     /// they stay changes, one by one, so nothing reads as saved that is not in the file and
     /// nothing saved is written again. `linked`:
@@ -139,9 +193,13 @@ impl Model {
             if held_back(unwritten, table, *id, "") {
                 continue;
             }
-            let Some(vals) = row_fields(&self.db, table, *id)? else {
+            let Some(mut vals) = row_fields(&self.db, table, *id)? else {
                 continue;
             };
+            // without a joined body the write took the whole form
+            if table == "mass" && self.joined_body("mass", *id).is_ok() {
+                vals.extend(cuts_of(&self.db, *id)?.map(|c| (CUTS.to_string(), c)));
+            }
             r.linked.push(WrittenLink {
                 link: link.clone(),
                 id: *id,
