@@ -655,6 +655,33 @@ fn kept_top(db: &Connection, id: i64, w: &super::PWall) -> Result<(bool, bool), 
     Ok((same, same))
 }
 
+/// Link fields of row `id`, inserted for a wall deleted here: those of the last import where the
+/// file does not change them, so that they alone never bring the wall up as a conflict.
+fn dead_link(lk: &mut Linker, index: usize, id: i64, w: &super::PWall, states: bool) -> Result<(), Error> {
+    let db = lk.db;
+    let Some(guid) = lk.guid("wall", index) else { return Ok(()) };
+    let mut was = vec![];
+    for f in ["top_profile", "top_core", "top_auto", "top_roof"] {
+        let Some(v) = lk.merge.base_value(db, guid, f)?.as_ref().and_then(ddc_model::source::dec) else { return Ok(()) };
+        was.push(v);
+    }
+    exec(db, "UPDATE wall SET top_roof=?2 WHERE id=?1", params![id, was[3]])?;
+    if states {
+        return Ok(());
+    }
+    let new: (Option<String>, Option<String>, i64) =
+        db.query_row("SELECT top_profile, top_core, top_auto FROM wall WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+    exec(db, "UPDATE wall SET top_profile=?2, top_core=?3, top_auto=?4 WHERE id=?1", params![id, was[0], was[1], was[2]])?;
+    let (keep_top, keep_link) = kept_top(db, id, w)?;
+    if !keep_top {
+        exec(db, "UPDATE wall SET top_profile=?2 WHERE id=?1", params![id, new.0])?;
+    }
+    if !keep_link {
+        exec(db, "UPDATE wall SET top_core=?2, top_auto=?3, top_roof=NULL WHERE id=?1", params![id, new.1, new.2])?;
+    }
+    Ok(())
+}
+
 /// Properties of the file onto row `id` without a merge; returns the merge fields of the
 /// project parameter values written (for the base).
 fn write_props(
@@ -1028,7 +1055,11 @@ pub(in crate::ifc) fn commit_with_ctl(
                         auto
                     ],
                 )?;
-                db.last_insert_rowid()
+                let id = db.last_insert_rowid();
+                if lk.dead.is_some() {
+                    dead_link(&mut lk, i, id, w, link.is_some() || loose.contains(&i))?;
+                }
+                id
             }
         };
         lk.done("wall", i, id)?;
@@ -1734,7 +1765,9 @@ pub(in crate::ifc) fn commit_with_ctl(
         let at = by_source.get(guid.as_str()).copied();
         // a pinned roof stays also when the file brings something else in its place
         let kept = was_roof.get(guid).filter(|_| lk.seen.contains(guid)).copied();
-        let roof = match (at.and_then(|k| ru[k]), kept) {
+        // a roof that stays deleted here is dropped at the end of the import
+        let new = at.and_then(|k| ru[k]).filter(|id| !lk.zombies.contains(&("roof", *id)));
+        let roof = match (new, kept) {
             (None, Some(id)) => db.query_row("SELECT id FROM roof WHERE id=?1", [id], |r| r.get(0)).optional()?,
             (roof, _) => roof,
         };
