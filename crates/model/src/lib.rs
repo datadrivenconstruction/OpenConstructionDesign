@@ -134,6 +134,9 @@ mod old_figures;
 #[cfg(test)]
 mod test_ru;
 #[cfg(test)]
+#[path = "../../geom/tests/data/turns.rs"]
+mod turns;
+#[cfg(test)]
 mod measure_tests;
 #[cfg(test)]
 mod topics_remarks_tests;
