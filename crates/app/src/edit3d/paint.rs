@@ -38,6 +38,15 @@ pub fn edges(p: &Painter, cam: &Cam, es: &[[Vec3; 2]], s: Stroke, f: impl Fn(Vec
     }
 }
 
+/// [`edges`] of what the view's cut leaves.
+pub fn edges_kept(p: &Painter, cam: &Cam, es: &[[Vec3; 2]], s: Stroke, clip: &ddc_render::Clip) {
+    for e in es.iter().take(MAX_EDGES) {
+        if let Some((a, b)) = clip.segment(e[0], e[1]) {
+            seg(p, cam, a, b, s);
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Glyph {
     /// Point grip (end, vertex, move).

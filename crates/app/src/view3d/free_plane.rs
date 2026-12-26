@@ -93,6 +93,7 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32) -> bo
         let ray = pull.interact_pointer_pos().and_then(|q| v.ray_at(q));
         if let Some(t) = ray.and_then(|r| ray_line_param(&r, p.at, p.n)) {
             v.boxed.hold = true;
+            (v.hovered, v.hover_range) = (None, None);
             let m_per_px = pull_at(v, rect, aspect)
                 .zip(to_screen(v, rect, aspect, p.grip() + p.n))
                 .map_or(0.0, |(a, b)| 1.0 / (b - a).length().max(1e-3));

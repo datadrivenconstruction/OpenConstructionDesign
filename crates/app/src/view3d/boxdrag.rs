@@ -188,6 +188,8 @@ pub struct BoxEditor {
     change: Option<(CutState, CutState)>,
     /// A value is being typed or dragged this frame: its changes stay one step.
     pub hold: bool,
+    /// A handle has been pulled since the box was switched on: the hint has done its work.
+    pub pulled: bool,
     /// Distance typed during the pull.
     pub typed: String,
     /// Where on its face the held handle was taken.
@@ -204,6 +206,7 @@ impl BoxEditor {
 
     pub fn begin(&mut self, face: Face, start: Aabb, t0: f32) {
         self.typed.clear();
+        self.pulled = true;
         self.drag = Some(Drag { face, start, t0 });
     }
 
@@ -471,7 +474,7 @@ pub fn paint(v: &Viewport, ui: &egui::Ui, rect: Rect, aspect: f32, scene: &Scene
             };
             chip(&p, rect, h.screen + Vec2::new(0.0, -32.0), text, ov);
         }
-    } else if v.turn == 0.0 && plane.is_none() && v.free.is_none() && cuts_nothing(b, scene.bounds) {
+    } else if !v.boxed.pulled && v.turn == 0.0 && plane.is_none() && v.free.is_none() && cuts_nothing(b, scene.bounds) {
         if let Some(top) = handles.iter().find(|h| h.face.axis == 2 && h.face.hi) {
             let text = v.nav.t("v3d.box.whole").to_owned();
             chip(&p, rect, top.screen + Vec2::new(0.0, -36.0), text, ov);
@@ -532,6 +535,7 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
     let Some(b0) = v.section_box else {
         v.boxed.clear();
         v.boxed.hover = None;
+        v.boxed.pulled = false;
         return false;
     };
     if v.boxed.active().is_some() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -543,6 +547,9 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
     let turn = v.turn;
     let handles = screen_handles(v, ui.ctx(), rect, aspect, &b);
     v.boxed.placed = handles.clone();
+    if v.boxed.active().is_some() {
+        (v.hovered, v.hover_range) = (None, None);
+    }
     let along = |axis: usize| {
         let mut u = Vec3::ZERO;
         u[axis] = 1.0;

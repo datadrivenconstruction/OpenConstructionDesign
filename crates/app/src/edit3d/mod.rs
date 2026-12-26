@@ -990,6 +990,8 @@ impl Edit3d {
             ray_hits.retain(|h| !ed.joint_view.hides(p, h.point.dot(look.dir)));
         }
         // hover, Tab and click share one list: the status bar filter and pins apply to all
+        // while the cut is pulled nothing under the pointer is offered
+        let pulling = view.boxed.active().is_some() || view.boxed.hold;
         let hits = match &self.drag {
             None | Some(Drag3::Box { .. }) => crate::pick_rules::filter3(ed, ray_hits.clone()),
             // a body not yet moved is still a click: it needs what it was released over
@@ -998,6 +1000,7 @@ impl Edit3d {
             }
             _ => vec![],
         };
+        let hits = if pulling { vec![] } else { hits };
         let hit = crate::pick_rules::choose(&hits, self.cycle);
         self.hover = hit.as_ref().map(|h| h.target);
         self.cursor_pt = hit
@@ -1086,20 +1089,15 @@ impl Edit3d {
                     );
                     paint::edges(&painter, &cam, f, s, |p| x.point(p));
                 }
-                None => paint::edges(&painter, &cam, f, s, |p| p),
+                None => paint::edges_kept(&painter, &cam, f, s, &view.clip()),
             }
         }
         if let Some(h) = &hit {
             if self.tool == Tool::Select || self.tool == Tool::Box || self.tool == Tool::Face {
                 if !sel_bodies.contains(&h.body) {
                     let f = &bodies.feature(h.body, scene).edges;
-                    paint::edges(
-                        &painter,
-                        &cam,
-                        f,
-                        Stroke::new(crate::overlay::OUTLINE_PX, ov.hover),
-                        |p| p,
-                    );
+                    let s = Stroke::new(crate::overlay::OUTLINE_PX, ov.hover);
+                    paint::edges_kept(&painter, &cam, f, s, &view.clip());
                 }
                 if let Some(p) = pointer {
                     let name = self.t(&format!("e3d.cat.{}", h.target.cat.key()));

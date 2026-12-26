@@ -124,6 +124,7 @@ const ACTIONS: &[&str] = &[
     "grip",
     "drop",
     "assert-grips",
+    "assert-no-hover",
     "tap3d",
     "box",
     "seq",
@@ -743,6 +744,11 @@ pub fn run(
             "tap3d" => {
                 let at = app.view.screen_of(point3(s, app.ed.elevation)?).ok_or_else(|| err("that point is not in the 3D view"))?;
                 r.pass(&mut app, vec![vec![egui::Event::PointerMoved(at)], vec![btn(at, true)], vec![btn(at, false)]], 2);
+            }
+            "assert-no-hover" => {
+                if app.view.hovered.is_some() || app.view.e3.hover.is_some() {
+                    return Err(err("something is hovered while a cut handle is held"));
+                }
             }
             "assert-grips" => {
                 let rect = app.view.frame_rect().ok_or_else(|| err("no 3D view"))?;
@@ -1864,6 +1870,31 @@ shot b.png").unwrap_err().contains("line 2"));
         assert!(differ(&out[2], &out[3]) > 1500, "after reopening the box cuts: {}", differ(&out[2], &out[3]));
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    fn nothing_is_hovered_while_a_cut_handle_is_held() {
+        let body = "run view.section_box\nwait 4\ngrip x- in:0.5 hold\nwait 4\nassert-no-hover\ndrop\n";
+        let Some((_, dir)) = on_room("nohover", body) else { return };
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_plane_laid_on_a_face_draws_no_fill_over_it() {
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let _one = crate::ai::render_off::one_picture();
+        for theme in ["light", "dark"] {
+            let dir = std::env::temp_dir().join(format!("ddc_ui_onface_{theme}_{}", std::process::id()));
+            let script = format!(
+                "theme {theme}\nsize 1200x800\nmode rect\nat 0,0\nat 6,4\nkey escape\nmode select\nrun view.3d\nwait 3\nquiet\n\
+                 run view.section_face\ntap3d 3,0,1.5\nwait 4\nsleep 1500\nshot fills.png canvas\n\
+                 run view.section_caps\nwait 4\nsleep 1500\nshot plain.png canvas\n"
+            );
+            let out = run(&rs, "test".into(), &script, &dir).unwrap();
+            let over = differ(&out[0], &out[1]);
+            assert!(over < 100, "{theme}: {over} pixels of fill lie over the face");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 
     #[test]

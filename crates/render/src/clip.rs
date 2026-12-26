@@ -121,6 +121,25 @@ impl Clip {
         self.half_spaces().all(|h| h.keeps(p))
     }
 
+    /// The part of the segment `a`-`b` that is kept.
+    pub fn segment(&self, a: Vec3, b: Vec3) -> Option<(Vec3, Vec3)> {
+        let (mut from, mut to) = (0f32, 1f32);
+        for h in self.half_spaces() {
+            let size = a.abs().max(b.abs()).max_element().max(h.d.abs());
+            let room = h.d + tolerance(size);
+            let (ha, hb) = (h.n.dot(a) - room, h.n.dot(b) - room);
+            if ha > 0.0 && hb > 0.0 {
+                return None;
+            }
+            if ha > 0.0 {
+                from = from.max(ha / (ha - hb));
+            } else if hb > 0.0 {
+                to = to.min(ha / (ha - hb));
+            }
+        }
+        (from <= to).then(|| (a.lerp(b, from), a.lerp(b, to)))
+    }
+
     /// Where a ray that starts in the part cut away enters the kept part.
     pub fn entry(&self, r: &Ray) -> Option<f32> {
         let (mut enter, mut leave) = (0f32, f32::INFINITY);
@@ -207,6 +226,16 @@ fn corners(b: &Aabb) -> [Vec3; 8] {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_segment_is_trimmed_to_the_kept_part() {
+        use super::{Clip, HalfSpace};
+        use glam::Vec3;
+        let clip = Clip { plane: HalfSpace::through(Vec3::X, Vec3::X), ..Clip::default() };
+        let (a, b) = clip.segment(Vec3::ZERO, Vec3::X * 4.0).unwrap();
+        assert!(a == Vec3::ZERO && (b.x - 1.0).abs() < 1e-3, "{a} {b}");
+        assert!(clip.segment(Vec3::X * 2.0, Vec3::X * 4.0).is_none());
+    }
+
     use super::*;
 
     fn unit(max: [f32; 3]) -> Aabb {
