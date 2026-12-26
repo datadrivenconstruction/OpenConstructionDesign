@@ -169,18 +169,17 @@ fn scratch(path: &Path) -> std::io::Result<File> {
     Ok(file)
 }
 
+/// Clock and count stay apart: their sum repeats when a later count meets an earlier clock.
 fn spool_name(pid: u32, nanos: u128, seq: u64) -> String {
-    let stamp = nanos + u128::from(seq);
-    format!("ddc-mesh-spool-{pid}-{stamp}.bin")
+    format!("ddc-mesh-spool-{pid}-{nanos}-{seq}.bin")
 }
 
-/// `ddc-mesh-spool-<pid>-<number>.bin`, and nothing else.
+/// `ddc-mesh-spool-<pid>-<time>-<count>.bin` or, from earlier versions, `<pid>-<number>`.
 fn is_spool(name: &str) -> bool {
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     name.strip_prefix("ddc-mesh-spool-")
         .and_then(|r| r.strip_suffix(".bin"))
-        .and_then(|r| r.split_once('-'))
-        .is_some_and(|(pid, n)| digits(pid) && digits(n))
+        .is_some_and(|r| matches!(r.split('-').count(), 2 | 3) && r.split('-').all(digits))
 }
 
 /// Removes `path` unless a process holds it.
