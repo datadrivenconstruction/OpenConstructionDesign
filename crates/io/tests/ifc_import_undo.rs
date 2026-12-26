@@ -365,9 +365,6 @@ fn every_kind() -> (String, String) {
     for r in ids(&p, "railing") {
         let mut s = p.railing(r).unwrap();
         s.height += 0.1;
-        if let RailingHost::Path(path) = &mut s.host {
-            path.push((4.0, 18.0, 0.0));
-        }
         p.update_railing(r, &s).unwrap();
     }
     ramp.width += 0.2;
@@ -460,6 +457,19 @@ fn the_export_after_an_undone_import_is_the_one_before() {
     assert!(text(&m) == read, "the export after the second import undone");
     m.undo().unwrap();
     assert!(text(&m) == own, "the export after both imports undone");
+}
+
+/// The path of one older railing gets a point in the second file, that of the other loses one.
+#[test]
+fn undo_of_an_import_brings_the_old_path_of_a_railing_back() {
+    let (mut p, level, _) = house();
+    let [short, long] = [vec![(0.0, 15.0, 0.0), (4.0, 15.0, 0.0)], vec![(0.0, 17.0, 0.0), (4.0, 17.0, 0.0), (4.0, 19.0, 0.0)]];
+    let [a, b] = [&short, &long].map(|path| p.add_railing(&RailingSpec::new(level, RailingHost::Path(path.clone()))).unwrap());
+    let first = export_ifc(&p).unwrap();
+    p.set_railing_path(a, &[(0.0, 15.5, 0.0), (4.0, 15.5, 0.0), (4.0, 16.5, 0.0)]).unwrap();
+    p.set_railing_path(b, &[(0.0, 17.5, 0.0), (4.0, 17.5, 0.0)]).unwrap();
+    let second = export_ifc(&p).unwrap();
+    both_imports_undone(&first, &second, &["SELECT * FROM railing", "SELECT railing, idx, x, y, z FROM railing_vertex"]);
 }
 
 /// The railing put on a slab edge here is on it again after the undo, and on none that had none.
