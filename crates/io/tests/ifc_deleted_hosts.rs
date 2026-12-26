@@ -118,7 +118,7 @@ fn first(m: &Model, table: &str) -> i64 {
 
 fn no_host_is_missing(m: &Model) {
     for (col, t) in [("host_wall", "wall"), ("host_slab", "slab"), ("host_ceiling", "ceiling")] {
-        let lost = count(m, &format!("comp WHERE {col} NOT IN (SELECT id FROM {t})"));
+        let lost = count(m, &format!("comp WHERE {col} IS NOT NULL AND {col} NOT IN (SELECT id FROM {t})"));
         assert_eq!(lost, 0, "components on a {t} that is not there");
     }
     let issues = m.check_integrity().unwrap();
