@@ -461,7 +461,7 @@ fn the_right_button_ends_a_wall_chain() {
 
 #[test]
 fn a_saved_view_restored_from_another_level_keeps_home_in_place() {
-    use crate::view3d::saved::{apply, Action};
+    use crate::view3d::{saved::apply, Action};
     let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
     let ground = r.a.ed.level;
     r.a.ed.run_op(crate::editor::OpFn(std::sync::Arc::new(|m: &mut ddc_model::Model| m.add_level("Up", 3.0).map(|_| ())))).unwrap();
