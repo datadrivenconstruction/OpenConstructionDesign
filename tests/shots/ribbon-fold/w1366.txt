@@ -1,0 +1,15 @@
+size 1366x768
+scale 1
+icon-style solid
+tab arch
+frames 20
+shot arch_1366.png
+tab modify
+frames 20
+shot modify_1366.png
+click-demo wall
+key ctrl+a
+frames 10
+tab modify
+frames 20
+shot walls_1366.png
