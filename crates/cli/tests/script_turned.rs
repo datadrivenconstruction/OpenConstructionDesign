@@ -399,6 +399,23 @@ fn cut_bodies_reopen_undo_and_export() {
     let mut back = Model::open(path.to_str().unwrap()).unwrap();
     import_ifc(&mut back, text.as_bytes()).unwrap();
     same(&back, "imported");
+    // the body in the file itself, as another program reads it (without the mark)
+    let foreign = text.replace("'DDC_MassForm'", "'Foreign_Mass'");
+    assert_ne!(foreign, text);
+    let mut other = Model::open(":memory:").unwrap();
+    import_ifc(&mut other, foreign.as_bytes()).unwrap();
+    assert!(other.mass_measures().unwrap().is_empty());
+    // signed volume of each imported body
+    let volumes: Vec<f64> = other
+        .imported_meshes(None)
+        .unwrap()
+        .iter()
+        .map(|b| {
+            let p = |i: u32| b.mesh.positions[i as usize];
+            b.mesh.triangles.iter().map(|t| p(t[0]).dot(p(t[1]).cross(p(t[2]))) / 6.0).sum()
+        })
+        .collect();
+    assert!(volumes.iter().any(|v| (v - cut).abs() <= 2e-3), "no body of {cut} in {volumes:?}");
     drop(back);
     let mut back = Model::open(path.to_str().unwrap()).unwrap();
     same(&back, "imported and reopened");
