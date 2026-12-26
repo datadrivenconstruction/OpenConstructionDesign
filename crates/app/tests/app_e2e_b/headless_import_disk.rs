@@ -136,6 +136,8 @@ fn big_ifc_on_disk_equals_in_memory_and_is_not_slower() {
         "IMPORT-DISK best {td:.0} ms on disk, {tm:.0} ms in memory, ratio {:.3}; disk {tds:.0?} memory {tms:.0?}",
         td / tm
     );
+    // sees a disk path slowed by more than roughly 20 %; a smaller loss passes here and shows
+    // only in the times of the perf workflow (perf.yml)
     assert!(td <= tm * 1.25 + 250.0, "on disk {td} ms vs in memory {tm} ms");
 }
 
