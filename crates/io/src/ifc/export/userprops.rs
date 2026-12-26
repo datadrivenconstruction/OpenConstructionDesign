@@ -340,6 +340,10 @@ pub(super) fn write(
         if k == "wall" && wall_ext.contains_key(id) && c.prod.contains_key(&("wall".to_string(), *id)) {
             continue;
         }
+        // before `entry`: footings carry only this set and have no product to write sets on
+        if m.set == super::phasing::PHASE_SET {
+            continue;
+        }
         let key = match k.as_str() {
             "opening_fill" => "opening",
             k => k,
