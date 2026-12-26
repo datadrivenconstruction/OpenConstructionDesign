@@ -164,7 +164,8 @@ def solid_blend(g):
 
 @glyph("void-blend")
 def void_blend(g):
-    dashed(g, _TAPER, w=2 if g.m < 32 else 4)
+    free(g, _TAPER, "paper")
+    dashed(g, _TAPER)
 
 
 _CUP = [(3, 7), (29, 7), (22, 28), (10, 28)]
