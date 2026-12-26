@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-"""Throwaway. build | run <quality> <rounds> <minutes>: every build once per round, order turned each round."""
+"""Throwaway. build | run <quality> <rounds> <minutes> <size> <set>: every build and mode once per round, order turned each round."""
 import json, os, re, shutil, statistics, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -11,9 +11,21 @@ COMMITS = {"joined": JOINED, "v2.1.2": "0a23952669ad60e5a81d53b024a4e2a550a8ce96
 EXE = ".exe" if os.name == "nt" else ""
 UP = os.path.dirname(b.ROOT)
 BIN = os.path.join(UP, "three_bin")
-BUILDS = ["joined-cullon", "v2.1.2", "v2.0.8", "joined-culloff"]
+# the app starts a software adapter on lean programs (`new_on`), the bench does not: "app" in a name = as the app.
+# v2.0.8 has one kind only. joined-bench differs from joined-app by that alone, joined-culloff-app by culling alone.
+COPIES = {"joined": ["joined-app", "joined-bench", "joined-culloff-app"], "v2.1.2": ["v2.1.2-app"], "v2.0.8": ["v2.0.8"]}
+NEW = "    let mut renderer = Renderer::new(&rig.device, rig.targets(), scene);\n    renderer.set_occlusion("
+NEW_ON = """    let name = std::env::current_exe().ok().and_then(|p| p.file_stem().map(|s| s.to_string_lossy().into_owned()));
+    let lean = name.is_some_and(|n| n.ends_with("-app"));
+    eprintln!("LEAN {lean}");
+    let mut renderer = if lean {
+        Renderer::new_on(&rig.device, rig.targets(), scene, &info)
+    } else {
+        Renderer::new(&rig.device, rig.targets(), scene)
+    };
+    renderer.set_occlusion("""
 RIG = "    renderer.set_occlusion(&rig.device, info.backend != wgpu::Backend::Gl);\n    renderer.set_adapter(&info);\n"
-CULL = """    let on = std::env::current_exe().is_ok_and(|p| p.to_string_lossy().contains("cullon"));
+CULL = """    let on = !std::env::current_exe().is_ok_and(|p| p.to_string_lossy().contains("culloff"));
     renderer.set_placement_cull(&rig.device, on.then_some(rig.down));
     eprintln!("CULLING asked={on} is={}", renderer.chunks.placement_culling());
 """
@@ -24,11 +36,77 @@ DOWN = [("    pub(crate) info: wgpu::AdapterInfo,\n", "    pub(crate) info: wgpu
         ("        info,\n        color,\n", "        info,\n        down,\n        color,\n")]
 
 
-def swap(path, *pairs):
+MARK = """
+/// Throwaway: ends the passes recorded so far, waits for them and says what they took.
+fn mark(device: &wgpu::Device, queue: &wgpu::Queue, enc: &mut wgpu::CommandEncoder, t: &mut std::time::Instant, name: &str) {
+    if std::env::var_os("DDC_PASSES").is_none() {
+        return;
+    }
+    let cpu = t.elapsed();
+    let done = std::mem::replace(enc, device.create_command_encoder(&Default::default()));
+    queue.submit([done.finish()]);
+    let _ = device.poll(wgpu::PollType::Wait);
+    eprintln!("PASS {name} {:.3} {:.3}", cpu.as_secs_f64() * 1e3, t.elapsed().as_secs_f64() * 1e3);
+    *t = std::time::Instant::now();
+}
+
+fn skips(what: &str) -> bool {
+    std::env::var("DDC_SKIP").is_ok_and(|v| v.split(',').any(|x| x == what))
+}
+"""
+CORNER = 'if skips("pixels") { pass.set_scissor_rect(0, 0, 1, 1); }'
+FRAME = """        let ms = t.elapsed().as_secs_f64() * 1000.0;
+        let s = r.chunks.frame_stats();
+        eprintln!("FRAME {ms:.3} {cpu:.3} {:.3} {} {} {} {}", rest.elapsed().as_secs_f64() * 1e3, s.triangles, s.draws, s.occluded, r.frame_samples().unwrap_or(0));
+        (ms, cpu)
+"""
+
+
+def m(name):
+    return f'        mark(device, queue, enc, &mut lap, "{name}");\n'
+
+
+def patch(name, tree):
+    src = os.path.join(tree, "crates", "render", "src")
+    call = "        r.prepare(&self.device, &self.queue, &mut enc, &u, self.size);\n"
+    swap(os.path.join(src, "synth.rs"), (call, call + "        let rest = Instant::now();\n"),
+         ("        (t.elapsed().as_secs_f64() * 1000.0, cpu)\n", FRAME), *([(NEW, NEW_ON)] if name != "v2.0.8" else []), *([(RIG, RIG + CULL), *DOWN] if name == "joined" else []))
+    path = os.path.join(src, "renderer.rs")
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    px = "_" if name == "v2.0.8" else "px"
+    top = "        let started = web_time::Instant::now();\n"
+    shadow = f"        if let (true, Some(({px}, shadow_view))) = (shadow_due, self.shadow_map.as_ref()) {{\n"
+    early = "        self.chunks.run_cull_early(enc);\n"
+    pre = "        {\n            let mut pass = depth_pass(enc, &f.depth1"
+    late, gate, ssao = "        if two_pass {\n", "        if let Some(sources) = &f.gate_bg {\n", "        if ssao {\n"
+    main = '        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {\n            label: Some("ddc-main"),\n'
+    hdr = "        if let (Some(h), Some(p)) = (f.hdr.as_ref(), self.hdr_pipes.as_ref()) {\n"
+    conv = "        if self.accum.converging(self.accum_max) {\n"
+    group = "        pass.set_bind_group(1, &f.main_bg"
+    depth = "            pass.set_pipeline(&self.prepass_pipeline);\n"
+    lines = re.search(r"self\.chunks\.draw_lines\([^;]*\)", text).group(0)
+    joined = name == "joined"
+    pairs = [(top, top + "        let mut lap = std::time::Instant::now();\n"),
+             ("        let occlusion = self.chunks.cfg.occlusion\n", '        let occlusion = !skips("occlusion") && self.chunks.cfg.occlusion\n'),
+             (pre, m("shadow") + pre), (main, m("ssao") + main), ("        drop(pass);\n", "        drop(pass);\n" + m("main")),
+             (hdr, m("oit") + hdr), (conv, m("accum") + conv), (group, f"        {CORNER}\n" + group),
+             (lines, f'if skips("lines") {{ Default::default() }} else {{ {lines} }}')]
+    if joined:
+        pairs += [(early, m("prepare") + early + m("cull-early")), (late, m("prepass") + late), (gate, m("prepass-late") + gate), (ssao, m("gate") + ssao)]
+    else:
+        pairs += [(shadow, m("prepare") + shadow), (ssao, m("prepass") + ssao)]
+    swap(path, *pairs)
+    swap(path, (depth, depth + f"            {CORNER}\n"), times=2 if joined else 1)
+    with open(path, "a", encoding="utf-8", newline="\n") as f:
+        f.write(MARK)
+
+
+def swap(path, *pairs, times=1):
     with open(path, encoding="utf-8", newline="") as f:
         s = f.read().replace("\r\n", "\n")
     for old, new in pairs:
-        if s.count(old) != 1:
+        if s.count(old) != times:
             raise SystemExit(f"{path}: {s.count(old)} times {old!r}")
         s = s.replace(old, new)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -41,13 +119,12 @@ def build():
         tree = os.path.join(UP, "three_" + name)
         subprocess.run(["git", "fetch", "-q", "--depth", "1", "origin", sha], cwd=b.ROOT, check=True)
         subprocess.run(["git", "worktree", "add", "-q", "--detach", tree, "FETCH_HEAD"], cwd=b.ROOT, check=True)
-        if name == "joined":
-            swap(os.path.join(tree, "crates", "render", "src", "synth.rs"), (RIG, RIG + CULL), *DOWN)
+        patch(name, tree)
         t0 = time.time()
         env = {**os.environ, "CARGO_TARGET_DIR": os.path.join(UP, "three_target")}
         subprocess.run(["cargo", "build", "-q", "--release", "--locked", "-p", "ddc-app", "--bin", "ddc-app"], cwd=tree, env=env, check=True)
         made = os.path.join(UP, "three_target", "release", "ddc-app" + EXE)
-        for out in ([name] if name != "joined" else ["joined-cullon", "joined-culloff"]):
+        for out in COPIES[name]:
             shutil.copy2(made, os.path.join(BIN, out + EXE))
         print(f"built {name} {sha} in {(time.time() - t0) / 60:.1f} min", flush=True)
 
@@ -56,46 +133,93 @@ SPLIT = re.compile(r"generate (\d+) ms \| setup (\d+) ms \| settle (\d+) ms \((\
 KEYS = ("generate", "setup", "first_frame_ms", "settle", "gpu_full_ms", "orbit_fps", "still")
 
 
-def once(name, quality, size):
+PLAIN, PASSES = {}, {"DDC_PASSES": "1"}
+BOTH = (("plain", PLAIN), ("passes", PASSES))
+SETS = {
+    "all": [(n, m, e) for n in ("joined-app", "joined-bench", "v2.1.2-app", "v2.0.8") for m, e in BOTH] + [("joined-culloff-app", "plain", PLAIN)],
+    "releases": [(n, m, e) for n in ("joined-app", "v2.0.8") for m, e in BOTH] + [("joined-bench", "plain", PLAIN)],
+    # without pixels nothing hides anything: its partner is the run with occlusion off, same triangles
+    "split": [(n, m, {**PASSES, "DDC_SKIP": m}) for n in ("joined-app", "v2.0.8") for m in ("lines", "occlusion", "pixels,occlusion")],
+}
+ORBIT = 20
+
+
+def frames(text):
+    """One dict per frame: its own line and the passes that came before it."""
+    out, passes = [], {}
+    for line in text.splitlines():
+        w = line.split()
+        if w[:1] == ["PASS"] and len(w) == 4:
+            passes[w[1]] = float(w[3])
+        elif w[:1] == ["FRAME"] and len(w) == 8:
+            ms, cpu, rest = map(float, w[1:4])
+            out.append({"total": ms, "cpu": cpu, **passes, "rest": rest, **dict(zip(("triangles", "draws", "occluded", "samples"), map(int, w[4:])))})
+            passes = {}
+    return out
+
+
+def phases(fr, settle):
+    if len(fr) < settle + 2 * ORBIT + 1:
+        raise ValueError(f"{len(fr)} frames, {settle} of them the first picture")
+    keys = list(dict.fromkeys(k for f in fr for k in f))
+    counts = ("triangles", "draws", "occluded", "samples")
+    first = {k: (max if k in counts else sum)(f.get(k, 0) for f in fr[:settle]) for k in keys}
+    mid = lambda rows: {k: statistics.median(f.get(k, 0) for f in rows) for k in keys}
+    return {"frame1": fr[0], "picture": first, "orbit": mid(fr[settle:settle + ORBIT]), "still": mid(fr[-ORBIT:])}
+
+
+def once(name, quality, size, extra):
     out = os.path.join(BIN, "out.jsonl")
     if os.path.exists(out):
         os.remove(out)
     try:
-        p = subprocess.run([os.path.join(BIN, name + EXE), "--bench", f"synthetic:{size}", "--frames", "20", "--size", "640x360",
-                            "--synthetic-quality", quality, "--bench-jsonl", out], capture_output=True, text=True, timeout=900)
+        p = subprocess.run([os.path.join(BIN, name + EXE), "--bench", f"synthetic:{size}", "--frames", str(ORBIT), "--size", "640x360",
+                            "--synthetic-quality", quality, "--bench-jsonl", out], capture_output=True, text=True, timeout=900, env={**os.environ, **extra})
     except subprocess.TimeoutExpired:
         return None, "over 900 s"
-    said = " ".join(x for x in (p.stdout + p.stderr).splitlines() if x.startswith("CULLING"))
+    text = p.stdout + "\n" + p.stderr
+    said = " ".join(x for x in text.splitlines() if x.startswith(("CULLING", "LEAN")))
     if p.returncode or not os.path.exists(out):
-        return None, f"exit {p.returncode}: {(p.stdout + p.stderr)[-300:]}"
+        return None, f"exit {p.returncode}: {text[-300:]}"
     with open(out, encoding="utf-8") as f:
         r = json.loads(f.read().splitlines()[-1])
-    part = SPLIT.search(p.stdout + p.stderr)
+    part = SPLIT.search(text)
     if not part or r.get("first_frame_ms") is None:
-        return None, f"no split: {(p.stdout + p.stderr)[-300:]}"
+        return None, f"no split: {text[-300:]}"
     split = dict(zip(("generate", "setup", "settle", "settle_frames"), map(int, part.groups())))
-    return {**split, "first_frame_ms": r["first_frame_ms"], **b.render_figures(r), "still": (r.get("still") or {}).get("p50_ms")}, said
+    try:
+        ph = phases(frames(p.stderr), split["settle_frames"])
+    except ValueError as e:
+        return None, str(e)
+    top = {**split, "first_frame_ms": r["first_frame_ms"], **b.render_figures(r), "still": (r.get("still") or {}).get("p50_ms")}
+    return {**top, "phases": ph}, said
 
 
-def run(quality, rounds, minutes, size):
-    t0, got = time.time(), {n: [] for n in BUILDS}
+def run(quality, rounds, minutes, size, which):
+    t0, todo = time.time(), SETS[which]
+    got = {(n, m): [] for n, m, _ in todo}
     for n in range(rounds):
         if n and (time.time() - t0) * (n + 1) / n > minutes * 60:
             print(f"THREE {quality} {size}: stopped after {n} rounds, no time for another")
             break
-        for name in BUILDS if n % 2 == 0 else BUILDS[::-1]:
+        for name, mode, extra in todo if n % 2 == 0 else todo[::-1]:
             t1 = time.time()
-            r, said = once(name, quality, size)
-            print(f"THREE {quality} {size} round {n + 1} {name}: {json.dumps(r)} {said} ({time.time() - t1:.0f} s)", flush=True)
+            r, said = once(name, quality, size, extra)
+            print(f"THREE {quality} {size} round {n + 1} {name} {mode}: {json.dumps(r)} {said} ({time.time() - t1:.0f} s)", flush=True)
             if r:
-                got[name].append(r)
-    for name, rows in got.items():
+                got[name, mode].append(r)
+    for (name, mode), rows in got.items():
+        head = f"THREE {quality} {size} MEDIAN {name:<18} {mode:<16}"
         for k in KEYS:
             v = [x[k] for x in rows if x.get(k)]
             if v:
-                print(f"THREE {quality} {size} MEDIAN {name:<15} {k:<12} {statistics.median(v):10.3f}  scatter {(max(v) - min(v)) / statistics.median(v) * 100:4.0f} %  n={len(v)}")
+                print(f"{head} {k:<14} {statistics.median(v):10.3f}  scatter {(max(v) - min(v)) / statistics.median(v) * 100:4.0f} %  n={len(v)}")
+        for ph in ("frame1", "picture", "orbit", "still") if rows else ():
+            keys = dict.fromkeys(k for x in rows for k in x["phases"][ph])
+            print(f"{head} {ph:<8} " + " ".join(f"{k}={statistics.median(x['phases'][ph].get(k, 0) for x in rows):.1f}" for k in keys))
     return any(len(v) < 2 for v in got.values())
 
 
 if __name__ == "__main__":
-    sys.exit(build() if sys.argv[1] == "build" else run(sys.argv[2], int(sys.argv[3]), float(sys.argv[4]), int(sys.argv[5])))
+    a = sys.argv
+    sys.exit(build() if a[1] == "build" else run(a[2], int(a[3]), float(a[4]), int(a[5]), a[6]))

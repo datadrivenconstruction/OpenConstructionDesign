@@ -37,21 +37,25 @@ jobs:
         with:
           python-version: "3.12"
       - name: build the three commits
-        timeout-minutes: 130
+        timeout-minutes: 60
         run: python tools/three_way_probe.py build
       - name: off, 10 elements
         if: ${{ !cancelled() }}
-        timeout-minutes: 25
-        run: python tools/three_way_probe.py run off 3 20 10
+        timeout-minutes: 20
+        run: python tools/three_way_probe.py run off 3 15 10 all
       - name: off, 20000 elements
         if: ${{ !cancelled() }}
-        timeout-minutes: 50
-        run: python tools/three_way_probe.py run off 3 45 20000
+        timeout-minutes: 75
+        run: python tools/three_way_probe.py run off 2 70 20000 all
+      - name: off, 20000 elements, lines and pixels left out
+        if: ${{ !cancelled() }}
+        timeout-minutes: 55
+        run: python tools/three_way_probe.py run off 2 50 20000 split
       - name: medium, 10 elements
         if: ${{ !cancelled() }}
-        timeout-minutes: 25
-        run: python tools/three_way_probe.py run medium 3 20 10
+        timeout-minutes: 20
+        run: python tools/three_way_probe.py run medium 3 15 10 releases
       - name: medium, 20000 elements
         if: ${{ !cancelled() }}
-        timeout-minutes: 50
-        run: python tools/three_way_probe.py run medium 3 45 20000
+        timeout-minutes: 65
+        run: python tools/three_way_probe.py run medium 2 60 20000 releases
