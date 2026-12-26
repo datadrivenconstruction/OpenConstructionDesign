@@ -46,6 +46,7 @@
  "err.not_found": "het element is niet gevonden — het is mogelijk verwijderd; vernieuw de selectie",
  "err.unsupported": "deze bewerking is niet beschikbaar voor het geselecteerde element",
  "err.io": "het bestand kon niet worden gelezen of geschreven — controleer het pad en de rechten",
+ "err.view_only": "het project is alleen geopend om te bekijken, er is niets gewijzigd; als er een vraag openstaat, beantwoord die eerst, en als het project nog wordt geladen, wacht tot het is geladen",
  "err.internal": "interne fout in de modeldatabase, er is niets gewijzigd — sla een kopie van het project op en meld het probleem",
  "menu.import": "Importeren…",
  "menu.settings": "Instellingen…",

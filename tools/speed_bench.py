@@ -5,6 +5,7 @@
   python tools/speed_bench.py [--runs N] [--out speed.json] [--baseline base/speed.json] [--limit 0.25]
                                [--next next/speed.json]
   python tools/speed_bench.py --selftest
+  python tools/speed_bench.py --measured speed.json   exit 1 unless every metric has a figure
 
 Metrics (median of N runs, release build, one test binary per source, run directly so the peak
 RSS of the child is its own):
@@ -27,6 +28,7 @@ import re
 import statistics
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -47,6 +49,10 @@ UNITS = {
 }
 
 
+BUILD = ["cargo", "test", "--release", "--locked", "--no-run", "--message-format=json",
+         "-p", "ddc-app", "-p", "ddc-io", "--lib", "--test", "perf_gate"]
+
+
 def run_exe(exe, args, env=None):
     """(exit code, output, peak RSS of the child in MB). The child is waited for with wait4."""
     p = subprocess.Popen([exe, *args], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -65,9 +71,7 @@ def run_exe(exe, args, env=None):
 
 def build():
     """{'app': lib test exe, 'gate': perf_gate exe, 'io': ddc-io lib test exe}."""
-    cmd = ["cargo", "test", "--release", "--locked", "--no-run", "--message-format=json",
-           "-p", "ddc-app", "--lib", "--test", "perf_gate", "-p", "ddc-io", "--lib"]
-    p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    p = subprocess.run(BUILD, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if p.returncode:
         print(p.stderr[-3000:])
         raise SystemExit(1)
@@ -154,6 +158,17 @@ def compare(now, base, limit, floor=FLOOR_MS):
     return rows, bad
 
 
+def unmeasured(path):
+    """What has no figure in this speed.json: a run that broke off early measured nothing at all."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            doc = json.load(f)
+        got = {**doc["metrics"], "calib_s": doc["calib_s"]}
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        return [f"nothing was measured: {type(e).__name__}: {e}"]
+    return [f"{k}: not measured" for k in (*UNITS, "calib_s") if not got.get(k)]
+
+
 def next_baseline(doc, base):
     """The document the next run compares with; None when there is no good run yet."""
     return base if doc["compare"]["failures"] else doc
@@ -195,6 +210,15 @@ def selftest():
     good = mk(0.05) | {"compare": {"failures": []}}
     assert next_baseline(good, base) is good
     assert next_baseline(slow | {"compare": {"failures": ["x"]}}, None) is None
+    flags = [x for x in BUILD if x.startswith("--")]
+    assert len(flags) == len(set(flags)), "cargo refuses a flag given twice"
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "speed.json")
+        assert unmeasured(path), "a run without a result file measured nothing"
+        for doc, gone in ((mk(0.05), 0), (slow, 0), (gone, 1), (mk(None), 1), ({"calib_s": None, "metrics": {}}, len(UNITS) + 1), ([], 1)):
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(doc, f)
+            assert len(unmeasured(path)) == gone, (doc, unmeasured(path))
     print("selftest ok")
 
 
@@ -206,7 +230,12 @@ def main():
     ap.add_argument("--next")
     ap.add_argument("--limit", type=float, default=0.25)
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--measured", metavar="FILE")
     a = ap.parse_args()
+    if a.measured:
+        gone = unmeasured(a.measured)
+        print("SPEED BENCH FAILED:\n  " + "\n  ".join(gone) if gone else "every figure was measured")
+        return 1 if gone else 0
     if a.selftest:
         return selftest()
     t0 = time.time()

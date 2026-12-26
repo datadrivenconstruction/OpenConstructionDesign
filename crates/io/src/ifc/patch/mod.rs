@@ -123,6 +123,7 @@ pub struct PatchOutput {
     pub pending_links: Vec<(String, String)>,
     /// Elements of the file whose pending links were tried again in this write.
     pub retried: Vec<String>,
+    /// The model holds nothing the source lacks; false also when an edit cannot be written.
     pub no_changes: bool,
     /// None when the output is a plain copy of the source.
     pub expect: Option<Expect>,
@@ -854,14 +855,16 @@ pub fn patch_file(
     check_shared(model, source)?;
     check_repeated(model, source)?;
     let mut work = gather(model, source)?;
+    let cuts = crate::ifc::cuts_left_out(model, Some(source)).map_err(failed)?;
     if work.is_empty() {
         let bytes = ddc_model::fs::copy(src, out).map_err(failed)?;
         return Ok(PatchOutput {
             stats: ExportStats {
                 bytes,
+                warnings: cuts.clone(),
                 ..Default::default()
             },
-            no_changes: true,
+            no_changes: cuts.is_empty(),
             ..Default::default()
         });
     }
@@ -989,6 +992,7 @@ pub fn patch_file(
             .warnings
             .iter()
             .cloned()
+            .chain(cuts)
             .chain(crate::ifc::weights_unit_note(model, &crate::words::model_lang(model, "en")))
             .collect(),
         element_guids: touched,

@@ -179,6 +179,14 @@ impl Drop for GeneratorToolsScope {
     }
 }
 
+/// Core tools a model worked by hand gets through `load_tools` instead of with every request:
+/// their schemas would leave a long edit no room under the turn limit.
+pub const BUILD_LATE: [&str; 2] = ["generate_project", "revise_project"];
+
+fn late(name: &str) -> bool {
+    BUILD_LATE.contains(&name)
+}
+
 /// A tool the chat may offer and run under the current setting.
 pub fn tool_on(name: &str) -> bool {
     generator_tools() || !GENERATOR_TOOLS.contains(&name)
@@ -809,21 +817,31 @@ pub fn load_order(order: &mut Vec<String>, loaded: &BTreeSet<String>) {
 /// or tool in the order it was loaded. What is loaded mid-chat only appends, so everything sent
 /// before it stays a cached prefix.
 pub fn chat_schemas_in(mode: Mode, images: bool, order: &[String]) -> Vec<ToolSchema> {
+    chat_schemas_late(mode, images, order, false)
+}
+
+/// [`chat_schemas_in`], with [`BUILD_LATE`] left out of the core until loaded when `by_hand`.
+pub fn chat_schemas_late(mode: Mode, images: bool, order: &[String], by_hand: bool) -> Vec<ToolSchema> {
     let ok = |s: &&ToolSpec| catalog::allowed(s, mode, images) && tool_on(s.name);
     let mut out: Vec<ToolSchema> = catalog::catalog()
         .iter()
         .filter(ok)
-        .filter(|s| core().iter().any(|t| t == s.name))
+        .filter(|s| core().iter().any(|t| t == s.name) && !(by_hand && late(s.name)))
         .map(wire)
         .collect();
-    out.push(load_tools_schema(mode, images));
+    let mut load = load_tools_schema(mode, images);
+    let held: Vec<&str> = catalog::catalog().iter().filter(ok).map(|s| s.name).filter(|n| by_hand && late(n)).collect();
+    if !held.is_empty() {
+        load.description.push_str(&format!(" To generate or change a whole building, load under tools: {}.", held.join(", ")));
+    }
+    out.push(load);
     out.push(help_for(mode));
     let active = active_groups();
     for n in order {
         let of_g = active.iter().find(|g| g.name == *n);
         let wanted = |s: &&ToolSpec| match of_g {
             Some(g) => g.tools.iter().any(|t| t == s.name),
-            None => s.name == n.as_str() && group_of(s.name).is_some(),
+            None => s.name == n.as_str() && (group_of(s.name).is_some() || late(s.name)),
         };
         for s in catalog::catalog().iter().filter(ok).filter(wanted) {
             if !out.iter().any(|t| t.name == s.name) {
@@ -1006,7 +1024,7 @@ pub fn meta_call_in(
         for t in singles {
             let ok = |s: &&ToolSpec| catalog::allowed(s, mode, images) && tool_on(s.name);
             // a tool every chat already has needs no loading
-            if let Some(s) = catalog::find(t).filter(ok).filter(|s| group_of(s.name).is_none()) {
+            if let Some(s) = catalog::find(t).filter(ok).filter(|s| group_of(s.name).is_none() && !late(s.name)) {
                 offered.push(s.name);
                 continue;
             }
@@ -1020,6 +1038,15 @@ pub fn meta_call_in(
                 added.push(s.name);
             }
             tools.push(s.name);
+            // one brings the other: a drafted building is repaired by revise_project
+            if late(s.name) {
+                for o in BUILD_LATE.iter().filter(|o| **o != s.name) {
+                    if loaded.insert(o.to_string()) {
+                        added.push(o);
+                        tools.push(o);
+                    }
+                }
+            }
         }
         for g in list {
             let Some(grp) = g.as_str().and_then(|n| active.iter().copied().find(|x| x.name == n)) else {

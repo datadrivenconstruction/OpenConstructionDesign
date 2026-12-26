@@ -46,6 +46,7 @@
  "err.not_found": "Das Element wurde nicht gefunden — es wurde möglicherweise gelöscht; die Auswahl aktualisieren",
  "err.unsupported": "Dieser Vorgang ist für das gewählte Element nicht verfügbar",
  "err.io": "Die Datei konnte nicht gelesen oder geschrieben werden — Pfad und Rechte prüfen",
+ "err.view_only": "Das Projekt ist nur zum Ansehen geöffnet, nichts wurde geändert; falls eine Frage offen ist, diese zuerst beantworten, und falls das Projekt noch lädt, warten, bis es geladen ist",
  "err.internal": "Interner Fehler der Modelldatenbank, nichts wurde geändert — eine Kopie des Projekts speichern und das Problem melden",
  "menu.import": "Importieren…",
  "menu.settings": "Einstellungen…",

@@ -1013,14 +1013,20 @@ fn imported(ed: &Editor, lv: i64) -> Vec<Part> {
         .collect()
 }
 
-/// Rooms of the active level: a volume from outline and height (picking only).
+/// Rooms of the active level: a volume from outline and height, under a roof the body its volume
+/// is measured from (picking only).
 fn rooms(ed: &Editor, lv: i64) -> Vec<Part> {
     if lv != ed.level {
         return vec![];
     }
     let m = &ed.model;
     let mut out = vec![];
+    let mut under = m.room_bodies_rough(lv).unwrap_or_default();
     for r in &ed.rooms {
+        if let Some(body) = under.remove(&r.id) {
+            out.extend(body.map(|b| one(Cat::Room, 0, r.id, &[b], ed.plan_origin)));
+            continue;
+        }
         let h: f64 = m
             .sql()
             .query_row("SELECT height FROM room WHERE id=?1", [r.id], |x| x.get(0))

@@ -38,6 +38,7 @@ impl Model {
                 }
                 out.extend(made);
             }
+            super::openings_clear(db, &out, &[])?;
             Ok(out)
         })
     }

@@ -6,8 +6,11 @@
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{channel, RecvTimeoutError};
+use std::sync::Mutex;
+use std::time::Duration;
 
-use ddc_app::ai_photo::picture;
+use ddc_app::ai_photo::{picture_with, Stage};
 use serde_json::json;
 
 use crate::cmd::{run_job, Job};
@@ -24,6 +27,7 @@ it), drawn as the print sheet is: tags, dimensions and the title block are text,
 PDF (also right to left). --size is the width in pixels
 (256 to 2048 for 3D, 256 to 4096 for a plan; default 1024 for 3D and 1600 for a plan). --out defaults to <project>-3d.png or
 <project>-plan.png beside the project; an existing PNG is replaced, any other file is kept.
+3D work of more than 2 seconds is told on stderr with the floor it is at; --quiet switches that off.
 The project is never changed. Exit 0 written, 2 nothing written.
 ";
 
@@ -126,10 +130,13 @@ fn plan(a: &Args, level: &str) -> Result<Made, String> {
     })
 }
 
-fn solid(a: &Args) -> Result<Made, String> {
-    let p = picture(&a.project, a.yaw, a.pitch, a.size.unwrap_or(1024))?;
-    let legend = p.legend.iter().map(|(n, c, s)| (n.to_string(), format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]), *s)).collect();
-    Ok(Made { png: p.png, w: p.w, h: p.h, legend, covered: Some(p.covered), note: String::new() })
+/// A picture that takes longer says this often what it is doing.
+pub(crate) const EVERY: Duration = Duration::from_secs(2);
+
+/// A line on stderr; a caller that closed it does not lose the picture.
+pub(crate) fn say_err(s: &str) {
+    use std::io::Write;
+    let _ = writeln!(std::io::stderr(), "{s}");
 }
 
 /// The picture of a project as PNG bytes with its size.
@@ -137,14 +144,51 @@ pub(crate) fn png(project: &Path, plan_of: Option<String>, yaw: f32, pitch: f32,
     let a = Args { project: project.to_path_buf(), plan: plan_of, yaw, pitch, size, out: None };
     let made = crate::guarded(|| match &a.plan {
         Some(level) => plan(&a, level),
-        None => solid(&a),
+        None => solid(&a, true),
     });
     crate::export::reset_view();
     let made = made?;
     Ok((made.png, made.w, made.h))
 }
 
-fn work(a: &Args) -> Result<(PathBuf, Made), String> {
+/// Runs `f`; every `every` while it runs, `print` gets the stage `f` told last.
+pub(crate) fn telling<R>(every: Duration, print: &(dyn Fn(&str) + Sync), f: impl FnOnce(&mut dyn FnMut(Stage)) -> R) -> R {
+    let now = Mutex::new(String::from("reading the project"));
+    let (tx, rx) = channel::<()>();
+    std::thread::scope(|s| {
+        // the sender ends with this closure, also when `f` panics: the thread stops then
+        let _tx = tx;
+        let now = &now;
+        s.spawn(move || {
+            while rx.recv_timeout(every) == Err(RecvTimeoutError::Timeout) {
+                let text = now.lock().map(|t| t.clone()).unwrap_or_default();
+                print(&text);
+            }
+        });
+        f(&mut |stage| {
+            if let Ok(mut t) = now.lock() {
+                *t = match stage {
+                    Stage::Floor(i, n, name) => format!("building floor {i} of {n} ({name})"),
+                    Stage::Rest => "building terrain, pipes, components and masses".into(),
+                    Stage::Draw => "drawing the picture".into(),
+                };
+            }
+        })
+    })
+}
+
+fn solid(a: &Args, quiet: bool) -> Result<Made, String> {
+    let print = |s: &str| {
+        if !quiet {
+            say_err(&format!("render: {s}"));
+        }
+    };
+    let p = telling(EVERY, &print, |say| picture_with(&a.project, a.yaw, a.pitch, a.size.unwrap_or(1024), say))?;
+    let legend = p.legend.iter().map(|(n, c, s)| (n.to_string(), format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]), *s)).collect();
+    Ok(Made { png: p.png, w: p.w, h: p.h, legend, covered: Some(p.covered), note: p.left_out })
+}
+
+fn work(a: &Args, quiet: bool) -> Result<(PathBuf, Made), String> {
     if !a.project.is_file() {
         return Err(format!("no project file {}", a.project.display()));
     }
@@ -152,7 +196,7 @@ fn work(a: &Args) -> Result<(PathBuf, Made), String> {
     writable(&out, &a.project)?;
     let made = match &a.plan {
         Some(level) => plan(a, level)?,
-        None => solid(a)?,
+        None => solid(a, quiet)?,
     };
     ddc_io::fsutil::replace_durably_bytes(&out, &made.png).map_err(|e| format!("{}: {e}", out.display()))?;
     Ok((out, made))
@@ -178,7 +222,7 @@ pub fn all_views(project: &Path, dir: &Path) -> Result<(Vec<PathBuf>, Vec<String
     wanted.extend(levels.into_iter().enumerate().map(|(i, l)| view(Some(l), 35.0, format!("plan-{}.png", i + 1))));
     let (mut made, mut failed) = (vec![], vec![]);
     for a in wanted {
-        match crate::guarded(|| work(&a)) {
+        match crate::guarded(|| work(&a, true)) {
             Ok((out, _)) => made.push(out),
             Err(e) => failed.push(match &a.plan {
                 Some(l) => format!("plan of {l}: {e}"),
@@ -196,8 +240,8 @@ pub fn look_dir(name: &str) -> PathBuf {
 }
 
 /// Returns (stdout text, exit code).
-pub fn run(a: &Args, json_out: bool, _quiet: bool) -> (String, i32) {
-    match crate::guarded(|| work(a)) {
+pub fn run(a: &Args, json_out: bool, quiet: bool) -> (String, i32) {
+    match crate::guarded(|| work(a, quiet)) {
         Ok((out, m)) => {
             let what = match &a.plan {
                 Some(l) => format!("plan of {l}"),
@@ -239,6 +283,20 @@ mod tests {
 
     fn words(s: &str) -> Vec<OsString> {
         s.split_whitespace().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn long_work_tells_its_floor_and_short_work_nothing() {
+        let said = Mutex::new(vec![]);
+        let print = |s: &str| said.lock().unwrap().push(s.to_string());
+        assert_eq!(telling(Duration::from_secs(60), &print, |say| { say(Stage::Draw); 7 }), 7);
+        assert!(said.lock().unwrap().is_empty());
+        telling(Duration::from_millis(1), &print, |say| {
+            say(Stage::Floor(12, 60, "L12"));
+            while !said.lock().unwrap().iter().any(|s| s == "building floor 12 of 60 (L12)") {
+                std::thread::yield_now();
+            }
+        });
     }
 
     #[test]

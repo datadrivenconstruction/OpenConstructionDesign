@@ -46,6 +46,7 @@
  "err.not_found": "elementet hittades inte — det kan ha tagits bort; uppdatera markeringen",
  "err.unsupported": "den här operationen är inte tillgänglig för det markerade elementet",
  "err.io": "filen kunde inte läsas eller skrivas — kontrollera sökvägen och behörigheterna",
+ "err.view_only": "projektet är bara öppet för visning, inget ändrades; om en fråga är öppen, svara på den först, och om projektet fortfarande läses in, vänta tills det har lästs in",
  "err.internal": "internt fel i modelldatabasen, inget ändrades — spara en kopia av projektet och rapportera problemet",
  "menu.import": "Importera…",
  "menu.settings": "Inställningar…",

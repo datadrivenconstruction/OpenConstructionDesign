@@ -560,15 +560,20 @@ fn lifts(m: &Model, td: &TakeDown, f: &Frame, level: Option<i64>) -> Vec<(i64, f
         let new = f.swaps.iter().find(|s| s.0 == "beam" && u.ids.contains(&s.1));
         new.map_or(u.h, |s| f.types[s.2].1.size().1)
     };
+    // height of the middle of a beam of depth `h` above its line
+    let mid_up = |u: &Unit, h: f64| match u.ids.first().and_then(|id| m.beam(*id).ok()).map(|b| b.zjust) {
+        Some(Just::Pos) => -h / 2.0,
+        Some(Just::Neg) => h / 2.0,
+        _ => 0.0,
+    };
     let mut out = vec![];
     // top and underside of the slab a level beam touches; an upstand beam has none
     let slab = |i: usize, u: &Unit| {
-        let z = u.pts[0].2;
-        let flat = level.is_none_or(|l| l == u.level) && u.pts.iter().all(|p| (p.2 - z).abs() < 0.01);
-        let centred = u.ids.iter().all(|id| m.beam(*id).is_ok_and(|b| b.zjust == Just::Center));
+        let flat = level.is_none_or(|l| l == u.level) && u.pts.iter().all(|p| (p.2 - u.pts[0].2).abs() < 0.01);
+        let z = u.pts[0].2 + mid_up(u, u.h);
         let mid = u.at(u.len() / 2.0);
         let on_it = td.decks.iter().filter(|d| {
-            flat && centred
+            flat
                 && d.slab.is_some()
                 && (d.by.contains(&i) || at_plan(&d.rings, (mid.0, mid.1), 0.05))
         });
@@ -579,7 +584,7 @@ fn lifts(m: &Model, td: &TakeDown, f: &Frame, level: Option<i64>) -> Vec<(i64, f
     for (i, u) in td.units.iter().enumerate().filter(|(_, u)| u.kind == Kind::Beam && !u.on.is_empty()) {
         if let Some((top, low)) = slab(i, u) {
             let face = if u.stuff == Stuff::Concrete { top } else { low };
-            let v = ((face - depth(u) / 2.0 - u.pts[0].2) * 1000.0).round() / 1000.0;
+            let v = ((face - depth(u) / 2.0 - mid_up(u, depth(u)) - u.pts[0].2) * 1000.0).round() / 1000.0;
             if v.abs() > 0.005 {
                 out.extend(u.ids.iter().map(|id| (*id, v)));
             }
@@ -589,13 +594,14 @@ fn lifts(m: &Model, td: &TakeDown, f: &Frame, level: Option<i64>) -> Vec<(i64, f
         let mut all = true;
         for (s, j, t) in &u.on {
             let o = &td.units[*j];
-            let dz = u.at(*s).2 - o.at(*t).2;
+            let lines = u.at(*s).2 - o.at(*t).2;
+            let dz = lines + mid_up(u, u.h) - mid_up(o, o.h);
             let (flush, top) = ((o.h - u.h) / 2.0, (o.h + u.h) / 2.0);
             if o.kind != Kind::Beam || dz < 0.08 || (dz - top).abs() >= (dz - flush).abs() {
                 all = false;
                 break;
             }
-            let need = (depth(o) + depth(u)) / 2.0 - dz;
+            let need = (depth(o) + depth(u)) / 2.0 - (lines + mid_up(u, depth(u)) - mid_up(o, depth(o)));
             up = Some(up.map_or(need, |v| v.max(need)));
         }
         if let Some(v) = up.filter(|v| all && v.abs() > 0.005) {
@@ -2280,6 +2286,27 @@ mod tests {
             .iter()
             .find(|s| s.0 == table)
             .map(|s| f.types[s.2].1.clone())
+    }
+
+    #[test]
+    fn a_sized_steel_beam_ends_under_the_slab_whatever_part_lies_on_its_line() {
+        let small = MemberShape::Rect { b: 0.1, h: 0.1 };
+        let col = MemberShape::Rect { b: 0.4, h: 0.4 };
+        for just in [Just::Center, Just::Pos] {
+            let mut m = bay(8.0, 8.0, &col, Some(&small));
+            let steel = m.add_member_type("ST", &small, "Steel").unwrap();
+            let ids: Vec<i64> = m.beams_on(m.level_list().unwrap()[0].0).unwrap().into_iter().map(|b| b.0).collect();
+            for id in &ids {
+                let s = BeamSpec { member_type: steel, zjust: just, ..m.beam(*id).unwrap() };
+                m.update_beam(*id, &s).unwrap();
+            }
+            size_frame(&m, None, &Loads::default()).unwrap().0.run(&mut m).unwrap();
+            for id in &ids {
+                let mesh = m.member_mesh("beam", *id).unwrap();
+                let top = mesh.positions.iter().map(|p| p.z).fold(f64::NEG_INFINITY, f64::max);
+                assert!((top - 3.3).abs() < 2e-3, "{just:?}: top at {top}, the slab's underside is at 3.3");
+            }
+        }
     }
 
     #[test]

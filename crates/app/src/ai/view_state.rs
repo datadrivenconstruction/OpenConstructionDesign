@@ -270,6 +270,16 @@ pub fn apply(app: &mut EditorApp, cmd: &ViewCmd) -> Vec<ElKey> {
             ds.touch();
             vec![]
         }
+        ViewCmd::PlaceBeside(p) => {
+            let ds = &mut app.plan.drawings;
+            let held = ds.list.iter().map(|d| (d.name.as_str(), d.level, &d.u));
+            if let Some(p) = super::place_underlay::beside(held, p) {
+                ds.add_underlay(p.underlay.clone(), 1.0, &p.name, None, p.level, crate::drawing::Origin::AsIs, ddc_geom::v2(0.0, 0.0));
+                ds.record_import();
+                crate::far_note::arrived(app);
+            }
+            vec![]
+        }
         ViewCmd::PlaceUnderlay(p) => {
             let (u, level) = (p.underlay.clone(), p.level);
             let ds = &mut app.plan.drawings;

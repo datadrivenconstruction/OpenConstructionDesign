@@ -939,6 +939,7 @@ fn each_job<J: Sync, R: Send>(jobs: &[J], one: impl Fn(&J) -> R + Sync) -> Vec<R
 fn each_job_on<J: Sync, R: Send>(jobs: &[J], extra: usize, one: impl Fn(&J) -> R + Sync) -> Vec<R> {
     let (tick, done) = (crate::tick::current(), std::sync::atomic::AtomicUsize::new(0));
     let total = jobs.len();
+    crate::perf::count("comp.built", total);
     if let Some(t) = &tick {
         t("comp", 0, total as u64);
     }

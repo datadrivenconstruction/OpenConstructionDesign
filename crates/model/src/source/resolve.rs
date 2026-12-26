@@ -125,10 +125,32 @@ pub(crate) fn drop_element(
             db.execute("DELETE FROM slab_vertex WHERE slab=?1", [id])?;
             hosted(db, snaps, "host_slab")?;
         }
+        "roof" => {
+            snaps.save(db, "roof_vertex", "roof", id)?;
+            db.execute("DELETE FROM roof_vertex WHERE roof=?1", [id])?;
+            let walls: Vec<i64> = db
+                .prepare_cached("SELECT id FROM wall WHERE top_roof=?1")?
+                .query_map([id], |r| r.get(0))?
+                .collect::<Result<_, _>>()?;
+            for w in walls {
+                snaps.save(db, "wall", "id", w)?;
+            }
+            db.execute("UPDATE wall SET top_roof=NULL, top_auto=0 WHERE top_roof=?1", [id])?;
+            let inv = crate::roof_edge::drop_roof(db, Inv::default(), id)?;
+            snaps.push(crate::sketch::drop_owned(db, inv, "roof", id)?);
+        }
         "ceiling" => {
             snaps.save(db, "ceiling_vertex", "ceiling", id)?;
             db.execute("DELETE FROM ceiling_vertex WHERE ceiling=?1", [id])?;
             hosted(db, snaps, "host_ceiling")?;
+        }
+        "mass" => {
+            for t in ["mass_paint", "mass_host"] {
+                snaps.save(db, t, "mass", id)?;
+                db.execute(&format!("DELETE FROM {t} WHERE mass=?1"), [id])?;
+            }
+            snaps.push(crate::mass::unlink_deleted(db, id)?);
+            db.execute("DELETE FROM mass_qty WHERE mass=?1", [id])?;
         }
         "solid" => {
             snaps.save(db, "solid_host", "solid", id)?;
@@ -168,7 +190,7 @@ pub(crate) fn drop_element(
 }
 
 fn kind_table(kind: &str) -> Result<&str, Error> {
-    if super::DELETABLE.contains(&kind) {
+    if super::DELETABLE.contains(&kind) || kind == "roof" {
         Ok(kind)
     } else {
         Err(Error::Invalid(format!("cannot delete imported {kind}")))
@@ -309,6 +331,25 @@ fn write_field(
     Ok(true)
 }
 
+/// What the user did to an imported element that a re-import cannot see in its rows, noted in
+/// the base of its last import. Returns the inverse; nothing for an element not imported.
+pub(crate) fn note_linked(db: &Connection, kind: &str, id: i64, field: &str, value: &str) -> Result<Inv, Error> {
+    let links: Vec<(String, String)> = db
+        .prepare_cached("SELECT source, guid FROM ext_ref WHERE kind=?1 AND ref=?2")?
+        .query_map(params![kind, id], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    let mut snaps = Snapshots::new();
+    for (source, guid) in links {
+        let Some(mut base) = load_base(db, &mut Shapes::new(), &source, &guid)? else {
+            continue;
+        };
+        base.vals.insert(field.to_string(), J::String(value.to_string()));
+        snaps.save(db, "src_base", "id", base.row)?;
+        db.execute("UPDATE src_base SET vals=?2 WHERE id=?1", params![base.row, fields_text(&base.vals)])?;
+    }
+    Ok(snaps.into_inv())
+}
+
 /// "Take from file" is deferred: the base field := the current value, so the next import takes
 /// the file's value (here "unchanged").
 fn rebase_field(
@@ -378,9 +419,15 @@ fn recreate(
     }
     if kind == "opening" {
         let host = base.vals.get("wall").and_then(J::as_i64).unwrap_or(0);
-        let n: i64 = db.query_row("SELECT count(*) FROM wall WHERE id=?1", [host], |r| {
-            r.get(0)
-        })?;
+        // the id may be another wall's now: one without a link of this file, or a new one of the
+        // file while the link of the old wall is dead. The next import finds the right wall
+        let n: i64 = db.query_row(
+            "SELECT count(*) FROM wall WHERE id=?1 AND id IN \
+             (SELECT ref FROM ext_ref WHERE source=?2 AND kind='wall') AND NOT EXISTS \
+             (SELECT 1 FROM ext_ref WHERE source=?2 AND kind='wall' AND ref=-?1)",
+            params![host, source],
+            |r| r.get(0),
+        )?;
         if n == 0 {
             return Ok(None);
         }

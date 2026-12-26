@@ -78,8 +78,7 @@ fn spec(cat: Cat, lang: Lang) -> (Vec<Col>, &'static str) {
                 col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
             ],
             "SELECT s.id, CASE s.kind WHEN 'l' THEN 'stair_l' WHEN 'u' THEN 'stair_u' \
-             ELSE 'stair_straight' END, s.width, q.risers, q.treads, q.riser, q.tread, \
-             q.volume + q.landing_volume + q.stringer_volume \
+             ELSE 'stair_straight' END, s.width, q.risers, q.treads, q.riser, q.tread, q.volume \
              FROM stair s LEFT JOIN stair_qty q ON q.stair=s.id WHERE s.level=?1 ORDER BY s.id",
         ),
         Cat::Railings => (
@@ -823,5 +822,23 @@ mod tests {
         let tb = super::super::build(&e, Cat::Columns);
         assert!(matches!(tb.rows[0].vals[3], Val::N(l) if (l - 3.0).abs() < 1e-9), "{:?}", tb.rows[0].vals[3]);
         assert!(matches!(tb.rows[0].vals[4], Val::N(v) if (v - 0.48).abs() < 1e-9), "{:?}", tb.rows[0].vals[4]);
+    }
+
+    #[test]
+    fn a_stair_counts_its_landing_once() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let lv = e.level;
+        let up = e.model.add_level("up", 30.0).unwrap();
+        let mut s = ddc_model::StairSpec::straight(lv, up, (0.0, 0.0), 0.0);
+        s.shape = ddc_model::StairShape::U { left: true, first: None, gap: 0.1 };
+        s.top_offset = -27.0;
+        let id = e.model.add_stair(&s).unwrap();
+        e.reload().unwrap();
+        let q = e.model.stair_quantities(id).unwrap();
+        assert!(q.landing_volume > 0.1, "{q:?}");
+        let tb = super::super::build_in(&e, Cat::Stairs, false);
+        let at = tb.cols.iter().position(|c| c.key == "vol").unwrap();
+        let Val::N(v) = tb.rows.iter().find(|r| r.id == id).unwrap().vals[at] else { panic!("no volume") };
+        assert!((v - q.volume).abs() < 1e-9, "{v}, want {}", q.volume);
     }
 }

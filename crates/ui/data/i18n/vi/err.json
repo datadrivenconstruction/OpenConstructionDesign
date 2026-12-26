@@ -46,6 +46,7 @@
  "err.not_found": "không tìm thấy cấu kiện — có thể đã bị xóa; hãy làm mới vùng chọn",
  "err.unsupported": "thao tác này không khả dụng cho cấu kiện đã chọn",
  "err.io": "không thể đọc hoặc ghi tệp — hãy kiểm tra đường dẫn và quyền truy cập",
+ "err.view_only": "dự án chỉ mở để xem, chưa có gì thay đổi; nếu có câu hỏi đang mở, hãy trả lời trước, còn nếu dự án vẫn đang tải, hãy chờ tải xong",
  "err.internal": "lỗi cơ sở dữ liệu mô hình nội bộ, chưa có gì thay đổi — hãy lưu bản sao dự án và báo lỗi",
  "menu.import": "Nhập…",
  "menu.settings": "Cài đặt…",

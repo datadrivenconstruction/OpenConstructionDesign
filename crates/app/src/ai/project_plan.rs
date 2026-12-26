@@ -978,7 +978,7 @@ fn update(
                 holes: holes.clone(),
             },
         ],
-        NewElem::Beam { level, mtype, a, b } => vec![Edit::Beam {
+        NewElem::Beam { level, mtype, a, b, zjust } => vec![Edit::Beam {
             id,
             spec: ddc_model::BeamSpec {
                 top_level: None,
@@ -988,7 +988,7 @@ fn update(
                 b: *b,
                 bulge: 0.0,
                 yjust: ddc_model::Just::Center,
-                zjust: ddc_model::Just::Center,
+                zjust: zjust.unwrap_or_default(),
                 rotation: 0.0,
                 start_ext: 0.0,
                 end_ext: 0.0,

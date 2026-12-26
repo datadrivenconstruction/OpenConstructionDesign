@@ -8,7 +8,7 @@ use std::cell::Cell;
 use std::f64::consts::PI;
 
 use ddc_geom::member::{catalog, Shape as GShape};
-use ddc_ops::{BoolKind, GeoOp, Len, Profile, TerrainPad, TerrainRegion, P2, P3};
+use ddc_ops::{BoolKind, GeoOp, IfcClass, Len, Profile, TerrainPad, TerrainRegion, P2, P3};
 use mlua::{AppDataRefMut, FromLua, Function, Lua, Table, Value, Variadic};
 use serde_json::Value as J;
 
@@ -240,7 +240,7 @@ pub(crate) fn install(lua: &Lua) -> LResult<()> {
             |lua, (name, forms, mat): (String, Vec<FormV>, Option<String>)| {
                 forms
                     .iter()
-                    .map(|s| make_part(lua, &name, s, mat.clone()))
+                    .map(|s| make_part(lua, &name, s, mat.clone(), None))
                     .collect::<LResult<Vec<_>>>()
             },
         )?,
@@ -939,9 +939,9 @@ fn repeat(lua: &Lua, s: &FormV, n: i64, m: &Mat) -> LResult<Vec<FormV>> {
 
 // ---- parts, groups, components ----
 
-fn make_part(lua: &Lua, name: &str, s: &FormV, mat: Option<String>) -> LResult<PartH> {
+fn make_part(lua: &Lua, name: &str, s: &FormV, mat: Option<String>, ifc: Option<IfcClass>) -> LResult<PartH> {
     let idx = ok(builder(lua)?
-        .part(name, s, mat, None)
+        .part(name, s, mat, ifc)
         .map_err(|e| format!("part: {e}")))?;
     let (a, b) = s.ends();
     Ok(PartH {
@@ -1237,10 +1237,14 @@ fn define_component(lua: &Lua, (name, def): (String, Value)) -> LResult<Comp> {
         let x = x?;
         let item = match &x {
             Value::UserData(u) if u.is::<FormV>() => {
-                (format!("f{}", i + 1), FormV::from_lua(x, lua)?, None)
+                (format!("f{}", i + 1), FormV::from_lua(x, lua)?, None, None)
             }
             Value::Table(p) => {
-                crate::args::only_keys("define_component", p, &["name", "form", "material"])?;
+                crate::args::only_keys(
+                    "define_component",
+                    p,
+                    &["name", "form", "material", "ifc", "class", "predefined", "type"],
+                )?;
                 let n: Option<String> = p.get("name")?;
                 let fv: Value = p.get("form")?;
                 let mat: Option<String> = p.get("material")?;
@@ -1248,6 +1252,7 @@ fn define_component(lua: &Lua, (name, def): (String, Value)) -> LResult<Comp> {
                     n.unwrap_or_else(|| format!("f{}", i + 1)),
                     FormV::from_lua(fv, lua)?,
                     mat,
+                    crate::geo_build::item_ifc(p, i + 1)?,
                 )
             }
             other => {
@@ -1283,9 +1288,9 @@ fn place(lua: &Lua, (c, at, rot, role): (Comp, V3, Option<Value>, Option<String>
     };
     let m = Mat::translate(at).then(&r);
     let mut parts = vec![];
-    for (n, s, mat) in &c.forms {
+    for (n, s, mat, ifc) in &c.forms {
         let s = ok(s.transform(&m).map_err(|e| format!("place: {e}")))?;
-        parts.push(make_part(lua, n, &s, mat.clone())?.idx);
+        parts.push(make_part(lua, n, &s, mat.clone(), ifc.clone())?.idx);
     }
     if let Some(role) = role {
         ok(builder(lua)?.tag(&parts, &role, at).map_err(|e| format!("place: {e}")))?;

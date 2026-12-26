@@ -118,6 +118,7 @@ impl eframe::App for WebApp {
     // eframe reads the pointer in CSS pixels and the layout from the backing store / dpr: a store
     // that is not `css * dpr` moves every cursor ray off the point under it
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        self.app.input_frames.apply(ctx, raw);
         let Some(dpr) = web_sys::window().map(|w| w.device_pixel_ratio()) else { return };
         let css = (f64::from(self.canvas.client_width()), f64::from(self.canvas.client_height()));
         let have = (self.canvas.width(), self.canvas.height());
@@ -288,11 +289,9 @@ impl WebEditor {
                     let ed = if example { example_editor()? } else { Editor::new_in_memory()? };
                     let rs = cc.wgpu_render_state.as_ref();
                     let backend = rs.map(|r| format!("{:?}", r.adapter.get_info().backend)).unwrap_or_default();
-                    let mut app = EditorApp::new(ed, rs, backend);
                     // settings and window places of the last visit, from the browser's own storage
-                    if let Some(t) = crate::web_local::get(crate::prefs::WEB_KEY) {
-                        app.prefs = crate::prefs::Prefs::parse(&t);
-                    }
+                    let saved = crate::web_local::get(crate::prefs::WEB_KEY);
+                    let mut app = EditorApp::with_saved(ed, rs, backend, saved.as_deref());
                     crate::ui_kit::load_dialog_geometry_text(&crate::web_local::get(crate::ui_kit::dialog::WEB_KEY).unwrap_or_default());
                     if !crate::web_stop::hosted() {
                         let store = crate::web_keep::idb::Idb::new(cc.egui_ctx.clone());

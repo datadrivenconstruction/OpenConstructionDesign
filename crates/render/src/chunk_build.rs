@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Off-frame chunk vertex building: worker threads turn shared `Arc<SceneMesh>` into flat
-//! vertices, the frame thread only uploads the finished data to the GPU within the budget. The queue is short
-//! (order is set by frame visibility), stale results are dropped by the receiver using the fingerprint.
+//! vertices, the frame thread only uploads the finished data to the GPU within the budget. Every frame
+//! takes back what has not started and queues it anew in its own order of visibility, so the threads stay
+//! busy through a slow frame; stale results are dropped by the receiver using the fingerprint.
 
 use crate::chunks::{crease_vertices, set_cat, tri_vertices, Inst};
 use crate::scene::{SceneMesh, Vertex};
 use crate::vpack::{bounds, pack_edges, pack_tris, Deq, Stream};
 use glam::Vec3;
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
 /// Chunk mesh, category number and placement of a rare body (vertices are computed during the build,
@@ -197,6 +198,26 @@ pub(crate) enum Done {
     Protos(Vec<(u64, Stream, Stream)>),
 }
 
+impl Done {
+    fn bytes(&self) -> u64 {
+        match self {
+            Done::Meshes { built, .. } => built.bytes(),
+            Done::Protos(v) => v.iter().map(|x| x.1.bytes() + x.2.bytes()).sum(),
+        }
+    }
+}
+
+/// Tasks given out at once with threads: what they can finish during one slow frame.
+const QUEUE_MAX: usize = 256;
+
+/// Built data waiting for a frame, bytes: over it the threads start nothing new. What runs already
+/// may end above it, one task a thread.
+pub(crate) const BUILT_MAX: u64 = 2 << 20;
+
+/// Frames that may pass over a waiting task before it is dropped: one for each other pane of a
+/// split view, whose frame wants other pieces.
+pub(crate) const PASSED_MAX: u8 = 3;
+
 fn run(job: Job) -> Done {
     match job {
         Job::Meshes {
@@ -224,12 +245,18 @@ fn run(job: Job) -> Done {
 
 #[derive(Default)]
 struct Shared {
-    queue: Mutex<VecDeque<Job>>,
+    /// With the number of frames that passed over the task.
+    queue: Mutex<VecDeque<(Job, u8)>>,
     wake: Condvar,
     done: Mutex<Vec<Done>>,
+    /// Bytes in `done`.
+    built: AtomicU64,
+    /// Tasks the threads ran.
+    #[cfg(test)]
+    runs: AtomicU64,
     stop: AtomicBool,
     /// Duration of the last task run in place, microseconds.
-    last_us: std::sync::atomic::AtomicU64,
+    last_us: AtomicU64,
 }
 
 /// Build time of one frame where there are no threads: half of a 60 Hz frame stays for drawing.
@@ -283,8 +310,10 @@ fn worker(s: Arc<Shared>) {
                 if s.stop.load(Ordering::Relaxed) {
                     return;
                 }
-                if let Some(j) = q.pop_front() {
-                    break j;
+                if s.built.load(Ordering::Relaxed) < BUILT_MAX {
+                    if let Some((j, _)) = q.pop_front() {
+                        break j;
+                    }
                 }
                 q = match s.wake.wait(q) {
                     Ok(q) => q,
@@ -294,6 +323,9 @@ fn worker(s: Arc<Shared>) {
         };
         let d = run(job);
         if let Ok(mut out) = s.done.lock() {
+            s.built.fetch_add(d.bytes(), Ordering::Relaxed);
+            #[cfg(test)]
+            s.runs.fetch_add(1, Ordering::Relaxed);
             out.push(d);
         }
         crate::perf::wake();
@@ -327,13 +359,19 @@ impl Workers {
         Self { shared: Arc::default(), alive: 0, threads: vec![] }
     }
 
-    /// Tasks in flight at once with threads.
-    pub fn max_jobs(&self) -> usize {
-        self.alive * 2 + 2
+    /// Threads that never get to a task: the queue stays as the frames leave it.
+    #[cfg(test)]
+    pub(crate) fn stalled() -> Self {
+        Self { shared: Arc::default(), alive: 1, threads: vec![] }
     }
 
-    /// Whether one more task may go out. With threads the queue is short (the next frame decides
-    /// the order). Without (the browser) a task runs inside `push`: the frame takes them for
+    /// Tasks in flight at once with threads.
+    pub fn max_jobs(&self) -> usize {
+        QUEUE_MAX
+    }
+
+    /// Whether one more task may go out. With threads up to `QUEUE_MAX` (the next frame puts those that
+    /// have not started in its own order). Without (the browser) a task runs inside `push`: the frame takes them for
     /// one a frame (`INLINE_FIRST` in the `first` of a build), more while another as long as the
     /// last one still fits `budget`, and no more while built data waits for its upload.
     pub fn has_room(&self, jobs: usize, since: web_time::Instant, budget: web_time::Duration, waiting_upload: bool, first: bool) -> bool {
@@ -346,6 +384,16 @@ impl Workers {
     }
 
     pub fn push(&self, job: Job) {
+        self.push_passed(job, 0);
+    }
+
+    /// Takes back every task that has not started, in order.
+    pub fn withdraw(&self) -> Vec<(Job, u8)> {
+        self.shared.queue.lock().map(|mut q| q.drain(..).collect()).unwrap_or_default()
+    }
+
+    /// Queues a task that `passed` frames in a row did not ask for.
+    pub fn push_passed(&self, job: Job, passed: u8) {
         if self.alive == 0 {
             let t = web_time::Instant::now();
             let d = run(job);
@@ -357,17 +405,45 @@ impl Workers {
             return;
         }
         if let Ok(mut q) = self.shared.queue.lock() {
-            q.push_back(job);
+            q.push_back((job, passed));
             self.shared.wake.notify_one();
         }
     }
 
     pub fn take_done(&self) -> Vec<Done> {
-        self.shared
+        let done = self
+            .shared
             .done
             .lock()
-            .map(|mut d| std::mem::take(&mut *d))
-            .unwrap_or_default()
+            .map(|mut d| {
+                self.shared.built.store(0, Ordering::Relaxed);
+                std::mem::take(&mut *d)
+            })
+            .unwrap_or_default();
+        if !done.is_empty() {
+            // under the queue lock: no thread falls asleep between its look at `built` and the wait
+            let _guard = self.shared.queue.lock();
+            self.shared.wake.notify_all();
+        }
+        done
+    }
+
+    /// Finished tasks no frame has taken yet, and their bytes.
+    #[cfg(test)]
+    pub(crate) fn built(&self) -> (usize, u64) {
+        self.shared.done.lock().map_or((0, 0), |d| (d.len(), d.iter().map(Done::bytes).sum()))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn runs(&self) -> u64 {
+        self.shared.runs.load(Ordering::Relaxed)
+    }
+
+    /// Keys of the chunks whose tasks have not started, in order.
+    #[cfg(test)]
+    pub(crate) fn queued(&self) -> Vec<u64> {
+        let q = self.shared.queue.lock().unwrap();
+        q.iter().filter_map(|(j, _)| if let Job::Meshes { key, .. } = j { Some(*key) } else { None }).collect()
     }
 }
 
@@ -589,6 +665,37 @@ mod tests {
             kept = drawn_time(kept, ms(16), ms(0));
         }
         assert_eq!((kept, budget(kept)), (ms(16), INLINE_FRAME), "one hitch passes");
+    }
+
+    /// Threads go on through a slow frame, but what they built and no frame took stays bounded.
+    #[test]
+    fn threads_pause_on_a_full_shelf_and_go_on_when_it_is_taken() {
+        const JOBS: u64 = 64;
+        let (w, mesh) = (Workers::new(), Arc::new(relief(120, 3)));
+        let list: MeshList = Arc::new(vec![(mesh, 0, None)]);
+        let one = build_meshes(&list, false, 0, false).bytes();
+        assert!(one * JOBS > BUILT_MAX * 3, "{one} bytes a task");
+        for key in 0..JOBS {
+            w.push(Job::Meshes { key, stamp: 1, list: list.clone(), glass: false, crease_limit: 0, last: false });
+        }
+        let most = BUILT_MAX + one * w.threads.len() as u64;
+        assert!(most < one * JOBS, "too few tasks to pass the limit");
+        // until the threads stand still: one task takes far less than the pause
+        let (t, mut runs) = (Instant::now(), 0);
+        while t.elapsed() < Duration::from_secs(120) {
+            std::thread::sleep(Duration::from_secs(2));
+            if std::mem::replace(&mut runs, w.runs()) == w.runs() && w.built().1 >= BUILT_MAX {
+                break;
+            }
+        }
+        let shelf = w.built().1;
+        assert!((BUILT_MAX..=most).contains(&shelf), "{shelf} bytes on the shelf, {most} at most");
+        let (t, mut got) = (Instant::now(), 0);
+        while got < JOBS && t.elapsed() < Duration::from_secs(120) {
+            got += w.take_done().len() as u64;
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(got, JOBS);
     }
 
     #[test]

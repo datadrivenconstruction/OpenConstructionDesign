@@ -616,7 +616,9 @@ fn units_of(m: &Model, heavier: &Heavier) -> Vec<Unit> {
             Ok((bar, r.get(8)?))
         });
     let layers: Vec<(i64, String, f64)> = layers_of(m, "wall_type_layer", "wtype");
+    let faces = m.wall_face_areas().unwrap_or_default();
     for (mut b, height) in walls {
+        let (top, mean) = faces.get(&b.id).map_or((height, height), |f| (f.top, f.mean_height));
         let e = lz(b.level);
         b.a.2 += e;
         b.b.2 += e;
@@ -627,7 +629,7 @@ fn units_of(m: &Model, heavier: &Heavier) -> Vec<Unit> {
         let thick: f64 = mine.iter().map(|l| l.2).sum();
         let g: f64 = mine.iter().map(|l| l.2 * weight(&l.1)).sum();
         let core = mine.iter().max_by(|a, b| a.2.total_cmp(&b.2)).map_or(Stuff::Concrete, |l| stuff(&l.1));
-        out.push(unit_of(Kind::Wall, &b, Section { b: thick, h: height, stuff: core, g: g * height }));
+        out.push(unit_of(Kind::Wall, &b, Section { b: thick, h: top, stuff: core, g: g * mean }));
     }
     out
 }
@@ -1779,6 +1781,18 @@ mod tests {
         assert!(!td.notes.iter().any(|n| n.starts_with("LOAD NOT CARRIED")));
         let spread: f64 = td.units.iter().map(|u| u.spread).sum();
         assert!((spread - 342.0).abs() < 1.0, "{spread}");
+    }
+
+    #[test]
+    fn a_trimmed_wall_weighs_and_stands_as_built() {
+        let (mut m, _, _) = walled(0.2);
+        let id = m.wall_face_areas().unwrap().into_keys().min().unwrap();
+        let wall = |m: &Model| units_of(m, &Heavier::new()).into_iter().find(|u| u.kind == Kind::Wall && u.ids == [id]).unwrap();
+        let full = wall(&m);
+        m.set_wall_top_profile(id, Some(&[(0.0, 1.0), (3.0, 2.5), (6.0, 1.0)])).unwrap();
+        let cut = wall(&m);
+        assert!(near(cut.own, full.own * 1.75 / 3.5), "{} of {}", cut.own, full.own);
+        assert!(near(cut.h, 2.5), "{}", cut.h);
     }
 
     #[test]

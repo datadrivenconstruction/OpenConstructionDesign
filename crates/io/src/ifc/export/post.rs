@@ -30,8 +30,6 @@ pub struct IfcOptions {
     /// Triangles instead of exact advanced bodies (smooth sweeps, tapered extrusions), for
     /// receivers without advanced geometry; the export notes how many bodies it changed.
     pub tessellate: bool,
-    /// Mass forms as IfcBuildingElementProxy with the form kind as ObjectType.
-    pub mass_forms: bool,
     /// Length unit of the file; the writer's metres are rescaled when it is not the metre.
     /// `None`: the project's length unit (the metre when it has none).
     pub length_unit: Option<super::units::LengthUnit>,

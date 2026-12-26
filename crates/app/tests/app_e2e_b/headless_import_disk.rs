@@ -5,8 +5,9 @@
 
 use crate::e2e_common;
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use ddc_app::editor::{Editor, OpFn};
 use ddc_app::headless_file::{self as hf, FileArgs};
@@ -16,6 +17,14 @@ use e2e_common::temp_file;
 const CHILD_ENV: &str = "DDC_IMPORT_DISK_CHILD";
 /// Test binary, allocator, fonts and SQLite: what a tiny import already costs.
 const FIXED_OVERHEAD: u64 = 400 << 20;
+/// Imports timed on each side, always all of them.
+const ROUNDS: usize = 4;
+
+/// The big imports of this file run one after another: each would slow down the other's times.
+fn alone() -> MutexGuard<'static, ()> {
+    static ONE: Mutex<()> = Mutex::new(());
+    ONE.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 fn no_render(_: hf::Loaded, _: &FileArgs) -> Result<serde_json::Value, String> {
     Err("render is not expected here".into())
@@ -89,6 +98,7 @@ fn walls_of(p: &Path) -> Vec<String> {
 
 #[test]
 fn big_ifc_on_disk_equals_in_memory_and_is_not_slower() {
+    let _alone = alone();
     let ifc = big_ifc(3000, "import_disk_eq.ifc");
     let (sm, sd) = (temp_file("import_disk_mem.ddc"), temp_file("import_disk_disk.ddc"));
     let mem = report(&ifc, &temp_file("import_disk_mem.json"), Some(&sm), true);
@@ -107,7 +117,27 @@ fn big_ifc_on_disk_equals_in_memory_and_is_not_slower() {
         assert!(p["ms"].as_f64().unwrap() >= 0.0 && p["peak_memory_bytes"].as_u64().is_some(), "{p}");
     }
     // the bulk transaction stays one commit: disk costs the WAL write only (noise margin)
-    let (tm, td) = (mem["import_ms"].as_f64().unwrap(), disk["import_ms"].as_f64().unwrap());
+    let ms = |r: &serde_json::Value| r["import_ms"].as_f64().unwrap();
+    let (mut tms, mut tds) = (vec![ms(&mem)], vec![ms(&disk)]);
+    let out = temp_file("import_disk_again.json");
+    for round in 1..ROUNDS {
+        // the side that goes first changes, so a machine that slows down costs both the same
+        for in_memory in [round % 2 == 0, round % 2 == 1] {
+            let t = ms(&report(&ifc, &out, None, in_memory));
+            let side = if in_memory { &mut tms } else { &mut tds };
+            side.push(t);
+        }
+    }
+    let best = |v: &[f64]| v.iter().copied().fold(f64::INFINITY, f64::min);
+    let (tm, td) = (best(&tms), best(&tds));
+    // not eprintln!: its text is dropped when the test passes
+    let _ = writeln!(
+        std::io::stderr(),
+        "IMPORT-DISK best {td:.0} ms on disk, {tm:.0} ms in memory, ratio {:.3}; disk {tds:.0?} memory {tms:.0?}",
+        td / tm
+    );
+    // sees a disk path slowed by more than roughly 20 %; a smaller loss passes here and shows
+    // only in the times of the perf workflow (perf.yml)
     assert!(td <= tm * 1.25 + 250.0, "on disk {td} ms vs in memory {tm} ms");
 }
 
@@ -121,6 +151,7 @@ fn big_ifc_import_child() {
 
 #[test]
 fn big_ifc_import_peak_memory_is_bounded_by_the_file() {
+    let _alone = alone();
     let ifc = big_ifc(12000, "import_disk_peak.ifc");
     let size = std::fs::metadata(&ifc).unwrap().len();
     let st = std::process::Command::new(std::env::current_exe().unwrap())

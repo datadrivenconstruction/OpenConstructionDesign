@@ -653,7 +653,7 @@ fn take(ed: &mut Editor) -> Model {
 }
 
 /// Kinds with a 3D body that are no element family, each with its element.
-fn beside_the_families() -> Editor {
+pub(crate) fn beside_the_families() -> Editor {
     use crate::roof_edge_tools::{exec, tests::with_roof, Cmd, Params};
     use ddc_geom::host::{Axes, Host};
     use ddc_geom::{nurbs, panelize};

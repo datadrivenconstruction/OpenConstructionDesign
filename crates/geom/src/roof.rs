@@ -1383,6 +1383,21 @@ impl Roof {
             })
     }
 
+    /// The sloped faces as lids over a room: plan outline, top plane, underside plane (thickness
+    /// `t` along the normal, as `underside_at`).
+    pub fn lids(&self, t: f64) -> Vec<crate::under_roof::Lid> {
+        self.faces
+            .iter()
+            .filter(|f| f.sloped && f.pts.len() >= 3)
+            .map(|f| {
+                let (n, o) = (newell(&f.pts), f.pts[0]);
+                let (a, b) = (-n.x / n.z, -n.y / n.z);
+                let c = o.z - a * o.x - b * o.y;
+                crate::under_roof::Lid { ring: plan(f), top: [a, b, c], under: [a, b, c - t * n.len() / n.z.abs()] }
+            })
+            .collect()
+    }
+
     pub fn top_at(&self, p: V2) -> Option<f64> {
         self.face_at(p).map(|f| plane_z(f, p))
     }

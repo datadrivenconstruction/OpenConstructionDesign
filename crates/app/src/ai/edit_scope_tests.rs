@@ -112,6 +112,23 @@ fn a_change_to_anything_else_is_refused_and_leaves_no_item() {
     }
 }
 
+#[test]
+fn a_door_hand_request_goes_through_under_a_limit() {
+    let (mut ed, walls, doors) = house();
+    let door = |i: usize| format!("door:{}", doors[i]);
+    let flip = json!({"title": "Hinge", "target": {"refs": [door(0)]}, "hinge": "end"});
+    let (items, error, text) = run(&mut ed, Some(vec![("opening".to_string(), doors[0])]), "flip_openings", flip);
+    assert!(!error && items == 1, "{text}");
+
+    let new = json!({"title": "Door", "cat": "door", "items": [{"wall": format!("wall:{}", walls[0]), "along": 4.0, "width": 0.9, "height": 2.1, "sill": 0.0, "hinge": "end"}]});
+    let (items, error, text) = run(&mut ed, Some(vec![("wall".to_string(), walls[0])]), "create_elements", new);
+    assert!(!error && items >= 1, "{text}");
+
+    let both = json!({"title": "Hinges", "each": [{"ref": door(0), "hinge": "end"}, {"ref": door(1), "hinge": "end"}]});
+    let (items, error, text) = run(&mut ed, Some(vec![("opening".to_string(), doors[0])]), "flip_openings", both);
+    assert!(error && items == 0 && text.contains("limited to"), "{items} {text}");
+}
+
 /// Tags and wall rules of the selected element go with it.
 #[test]
 fn a_tagged_element_may_be_deleted_under_its_limit() {

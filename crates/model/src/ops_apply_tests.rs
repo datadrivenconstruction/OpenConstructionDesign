@@ -916,14 +916,13 @@ fn applying_many_solids_is_linear_into_a_full_project() {
     let mut m = model();
     let lv = m.add_level("bench-L1", 0.0).unwrap();
     m.apply_envelope(&many_solids(lv, 1500, 0.0)).unwrap();
-    let time = |m: &mut Model, n: u32| {
+    let (small, big) = crate::turns::best_in_turns("apply solids", ["250", "1000"], 3, |big| {
+        let n = if big { 1000 } else { 250 };
         let t = std::time::Instant::now();
         let r = m.apply_envelope(&many_solids(lv, n, 100.0)).unwrap();
         assert_eq!(r.created.len(), n as usize);
         t.elapsed().as_secs_f64()
-    };
-    let small = time(&mut m, 250);
-    let big = time(&mut m, 1000);
+    });
     // 4x the solids: linear is about 4x; quadratic would be about 16x
     assert!(big < small * 9.0 + 0.5, "250 solids {small:.2} s, 1000 solids {big:.2} s");
     assert!(big < 60.0, "1000 solids took {big:.1} s");

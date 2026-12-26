@@ -195,12 +195,27 @@ pub(crate) fn cut_region(
     z0: f64,
     z1: f64,
 ) -> Result<Cut, Error> {
+    cut_region_but(db, kind, id, host, (z0, z1), &[])
+}
+
+/// [`cut_region`] as if the shafts `but` were not there.
+pub(crate) fn cut_region_but(
+    db: &Connection,
+    kind: &str,
+    id: i64,
+    host: &[Vec<V2>],
+    (z0, z1): (f64, f64),
+    but: &[i64],
+) -> Result<Cut, Error> {
     let Some(outer) = host.first() else {
         return Ok(Cut::default());
     };
     let (lo, hi) = bbox(outer);
     let mut cands: Vec<(&'static str, i64, Vec<V2>)> = vec![];
     for (sid, ring) in crate::shafts::shaft_rings(db, kind, z0, z1)? {
+        if but.contains(&sid) {
+            continue;
+        }
         let (a, b) = bbox(&ring);
         if a.x < hi.x && b.x > lo.x && a.y < hi.y && b.y > lo.y {
             cands.push(("shaft", sid, ring));
@@ -971,6 +986,16 @@ impl Model {
     /// Warnings for cuts and attachments: a skipped opening/shaft (outside the host, breaks
     /// the plan), a slab shape without cuts, a wall whose top does not follow its source.
     pub fn cut_warnings(&self) -> Result<Vec<ElementWarning>, Error> {
+        self.cut_list(true)
+    }
+
+    /// [`Self::cut_warnings`] without the walls that stand through a roof: that pass measures every
+    /// wall against the roofs.
+    pub fn cut_warnings_but_roofs(&self) -> Result<Vec<ElementWarning>, Error> {
+        self.cut_list(false)
+    }
+
+    fn cut_list(&self, roofs: bool) -> Result<Vec<ElementWarning>, Error> {
         let db = &self.db;
         let mut out = vec![];
         let ids = |sql: &str| -> Result<Vec<i64>, Error> {
@@ -1003,7 +1028,10 @@ impl Model {
             }
         }
         out.extend(stale_walls(db)?);
-        out.extend(crate::roofs::rising_walls(db)?);
+        let rising = crate::roofs::rising_walls(db)?;
+        let through = if roofs { crate::roofs::through_roofs(db, &rising)? } else { vec![] };
+        out.extend(rising);
+        out.extend(through);
         out.extend(crate::components::warnings(db)?);
         out.sort_by_key(|w| (w.table, w.id));
         out.dedup();

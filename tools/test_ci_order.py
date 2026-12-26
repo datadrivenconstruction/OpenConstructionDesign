@@ -41,6 +41,10 @@ class Order(unittest.TestCase):
         for name in blocking:
             self.assertFalse(needs(name) & {"generator", "heavy", "uq", "macos-check"}, name)
 
+    def test_the_gate_reads_the_result_of_every_job_it_waits_for(self):
+        self.assertEqual(set(re.findall(r"needs\.([\w-]+)\.result", block("gate-ok"))), needs("gate-ok"))
+        self.assertIn("python-api", needs("gate-ok"))
+
     def test_the_red_of_the_non_blocking_jobs_is_reported(self):
         self.assertEqual(needs("nonblocking"), {"plan", "gate-ok", "generator", "heavy", "uq", "macos-check"})
         self.assertIn("if: ${{ always()", block("nonblocking"))

@@ -46,6 +46,7 @@
  "err.not_found": "az elem nem található — lehet, hogy törölték; frissítsd a kijelölést",
  "err.unsupported": "ez a művelet nem érhető el a kijelölt elemhez",
  "err.io": "a fájlt nem lehetett beolvasni vagy kiírni — ellenőrizd az elérési utat és a jogosultságokat",
+ "err.view_only": "a projekt csak megtekintésre van megnyitva, semmi nem változott; ha van nyitott kérdés, előbb arra válaszolj, ha pedig a projekt még töltődik, várd meg, amíg betöltődik",
  "err.internal": "belső modell-adatbázis-hiba, semmi nem változott — mentsd a projekt másolatát, és jelezd a hibát",
  "menu.import": "Importálás…",
  "menu.settings": "Beállítások…",

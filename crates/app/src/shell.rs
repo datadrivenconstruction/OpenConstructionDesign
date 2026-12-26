@@ -416,6 +416,7 @@ pub struct EditorApp {
     /// Two-letter shortcuts (registry + the user's `shortcuts.json`) and the letter typed so far.
     pub keys2: ddc_ui::shortcuts2::Keymap,
     pub seq: ddc_ui::shortcuts2::Seq,
+    pub input_frames: crate::input_frames::InputFrames,
     /// Tool step hint for this frame: (tool, step) → `hint.<tool>.<step>`.
     pub hint: Option<(String, String)>,
     /// Command handlers registered by tool modules.
@@ -541,8 +542,16 @@ impl EditorApp {
     pub fn new(ed: Editor, rs: Option<&RenderState>, backend: String) -> Self {
         #[cfg(test)]
         crate::layout_contract::own_folder();
-        let rooms3d = Prefs::load().rooms_3d;
+        let rooms3d = Prefs::read().rooms_3d;
         Self::with_rooms(ed, rs, backend, rooms3d)
+    }
+
+    /// `saved`: the settings text of the last visit, as a browser keeps it.
+    pub fn with_saved(ed: Editor, rs: Option<&RenderState>, backend: String, saved: Option<&str>) -> Self {
+        let Some(prefs) = saved.map(Prefs::parse) else { return Self::new(ed, rs, backend) };
+        let mut app = Self::with_rooms(ed, rs, backend, prefs.rooms_3d);
+        app.prefs = prefs;
+        app
     }
 
     /// `rooms3d`: the saved preference is part of what the first scene is composed and keyed by;
@@ -580,6 +589,7 @@ impl EditorApp {
             view_write: first.writing,
             warm: None,
             seq: Default::default(),
+            input_frames: Default::default(),
             hint: None,
             handlers: Default::default(),
             autosave: Default::default(),
@@ -2473,6 +2483,49 @@ mod tests {
         assert!(!a.view3d);
         assert!(!a.run("test.unwired"));
         assert_eq!(a.sh.toasts.live.len(), 1);
+    }
+
+    /// A wall point lands where the button went down and up, though the pointer had moved on
+    /// before the frame was drawn.
+    #[test]
+    fn a_wall_point_is_where_it_was_clicked_in_a_long_frame() {
+        let first_point = |moved_on: bool| {
+            let mut a = app();
+            let ctx = egui::Context::default();
+            frame(&mut a, &ctx, 0.0, vec![]);
+            a.run("arch.wall");
+            let p = egui::pos2(600.0, 450.0);
+            let button = |pressed| egui::Event::PointerButton {
+                pos: p,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            frame(&mut a, &ctx, 0.1, vec![egui::Event::PointerMoved(p)]);
+            let mut events = vec![button(true), button(false)];
+            if moved_on {
+                events.push(egui::Event::PointerMoved(egui::pos2(750.0, 330.0)));
+            }
+            let mut t = 0.2;
+            loop {
+                let mut raw = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 768.0))),
+                    time: Some(t),
+                    events: std::mem::take(&mut events),
+                    ..Default::default()
+                };
+                a.input_frames.apply(&ctx, &mut raw);
+                let _ = ctx.run(raw, |c| a.ui(c, None));
+                t += 0.1;
+                if !a.input_frames.pending() {
+                    break;
+                }
+            }
+            a.ed.wall_draft().points.clone()
+        };
+        let still = first_point(false);
+        assert_eq!(still.len(), 1, "{still:?}");
+        assert_eq!(first_point(true), still);
     }
 
     fn frame(a: &mut EditorApp, ctx: &egui::Context, t: f64, ev: Vec<egui::Event>) {

@@ -142,6 +142,8 @@ pub struct Scene {
     pub items: Vec<NewElem>,
     /// Doors of `items` whose leaf and hinge turn over, so that it opens into its room.
     pub flips: Vec<usize>,
+    /// Doors and windows of `items` whose hinge or side the call named.
+    pub hands: Vec<(usize, super::hand::Hand)>,
 }
 
 /// The level id a placeholder stands for, once the new levels exist.
@@ -193,6 +195,7 @@ struct Opening {
     sill: f64,
     /// The leaf opens into the room, hinged at the start of its edge.
     inward: bool,
+    hand: Option<super::hand::Hand>,
 }
 
 struct Room {
@@ -744,7 +747,11 @@ fn opening_list(o: &J, key: &str, kind: &'static str, path: &str, poly: Option<&
         }
         let offset = number(d, "offset", &path, p);
         let inward = d["swing"] == "in";
-        out.push(Opening { path, kind, edge, offset, width, height, sill, inward });
+        let hand = super::hand::Hand::of(d).unwrap_or_else(|e| {
+            p.add(path.clone(), e);
+            None
+        });
+        out.push(Opening { path, kind, edge, offset, width, height, sill, inward, hand });
     }
     out
 }
@@ -1004,6 +1011,7 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
     let mut placed: Vec<(String, f64, f64, String)> = vec![];
     let mut doors: Vec<(Lv, P2, P2)> = vec![];
     let mut flips: Vec<usize> = vec![];
+    let mut hands = vec![];
     for r in &rooms {
         let n = r.polygon.len();
         for o in &r.openings {
@@ -1061,6 +1069,9 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
             // a leaf opens left of its wall and hangs at the lower end; an outline runs with its room on the left
             if o.inward && matches!(piece.2, Piece::New(_)) && dot(d, line.u) < 0.0 {
                 flips.push(items.len());
+            }
+            if let Some(h) = &o.hand {
+                hands.push((items.len(), h.clone()));
             }
             items.push(NewElem::Opening { wall, along, width: o.width, height: o.height, sill: o.sill, kind: o.kind.to_string() });
         }
@@ -1282,8 +1293,9 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
         };
         if let (Some((lv, storey)), Some((a, b))) = (lv, ends) {
             // no height: the beam carries the floor at the storey's top, so it hangs under it
+            let zjust = z.is_none().then_some(ddc_model::Just::Center);
             let z = z.unwrap_or(storey - floor_depth - beam_depth / 2.0);
-            items.push(NewElem::Beam { level: lv.id(), mtype: None, a: (a.0, a.1, z), b: (b.0, b.1, z) });
+            items.push(NewElem::Beam { level: lv.id(), mtype: None, a: (a.0, a.1, z), b: (b.0, b.1, z), zjust });
         }
     }
     // family instances
@@ -1341,7 +1353,7 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
     notes.extend(lacks(m, &all, &new_levels, &rooms, &doors, &floored, &replaced, &joined));
     let mut replace: Vec<i64> = replaced.into_iter().collect();
     replace.sort_unstable();
-    Ok((Scene { new_levels, replace, slot0, items, flips }, notes))
+    Ok((Scene { new_levels, replace, slot0, items, flips, hands }, notes))
 }
 
 /// Most notes one reply lists.
@@ -1803,7 +1815,11 @@ pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         }
     }
     done.reply.text = with_lacks(&done.reply.text, &notes);
-    Ok(done)
+    let doors: Vec<(i64, bool)> = (0..scene.items.len())
+        .filter(|i| scene.items[*i].cat() == "door")
+        .filter_map(|i| Some((*c.plan.slots.get(&(slot0 + i as u32))?, true)))
+        .collect();
+    Ok(super::hand::with_hands(done, &super::hand::lines(&c.ed.model, &doors)))
 }
 
 /// The card's why with the design checks of a laid-out program, so they are read before Apply.

@@ -37,6 +37,7 @@ pub struct OpeningReq {
     pub width: f64,
     pub height: f64,
     pub sill: f64,
+    pub hand: Option<super::hand::Hand>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -429,7 +430,8 @@ fn opening(o: &J, at: &str, kind: &'static str, presets: &[Preset], poly: &[P2],
     if !(0.3..=6.0).contains(&width) {
         return no("width", "needs 0.3..=6 metres".to_string());
     }
-    Ok(OpeningReq { kind, edge, offset: metres("offset")?, width, height, sill })
+    let hand = super::hand::Hand::of(o).map_err(|e| bad(at, &e))?;
+    Ok(OpeningReq { kind, edge, offset: metres("offset")?, width, height, sill, hand })
 }
 
 /// Reads the call; nothing is written.
@@ -461,7 +463,9 @@ pub fn room_args(c: &Core, a: &J) -> Result<RoomArgs, String> {
 
 pub fn create_room(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let room = room_args(c, a)?;
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::CreateRoom(room)))
+    let before = super::hand::openings(&c.ed.model);
+    let done = add_op(c, a, cx, PlanOp::Tool(ToolAct::CreateRoom(room)))?;
+    Ok(super::hand::report_new(&c.ed.model, &before, done))
 }
 
 #[cfg(test)]
@@ -469,7 +473,7 @@ mod tests {
     use super::*;
 
     fn door(offset: Option<f64>) -> OpeningReq {
-        OpeningReq { kind: "door", edge: 0, offset, width: 0.9, height: 2.1, sill: 0.0 }
+        OpeningReq { kind: "door", edge: 0, offset, width: 0.9, height: 2.1, sill: 0.0, hand: None }
     }
 
     #[test]

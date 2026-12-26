@@ -408,7 +408,7 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
         "floor" => json!({"create": ["outer [[x,y],...]", "holes", level, "offset", "type slab_type ref or name"], "edit": ["type", "level", "offset", "outer [[x,y],...] keeps the id and the holes", "holes", "slope [x, y, rise per m in x, rise per m in y]: 0.02 is 2 percent", "tapers [[gradient m per m, minimum thickness m, [[x,y] drains,..]],...] insulation wedge over the slab, one left out is deleted", "shape {mode varying or constant, vertices [[ring, index, dz],..], points [[x,y,dz],..], lines [[ax,ay,bx,by,dza,dzb],..]} or {drain [x,y,depth]}: elevations of the top in m, none clears"]}),
         "room" => json!({"create": ["point [x,y] inside the room", "name", "number", "height", "kind (office, living, corridor, stair, wc, technical, ...)", level], "edit": ["name", "mark", "height"]}),
         "column" => json!({"create": ["at [x,y]", "type member_type ref or name (a catalogue section such as HEB 300 is added; none: sized for the height)", level, "top_level (with no top_offset either: the level above)", "base_offset", "top_offset", "rotation in degrees, counter-clockwise", "structural", "top_at [x,y] top point of a slanted (V, raked) column"], "edit": ["parameters, type (name or id), own fields: level, top_level, base_offset, top_offset, x, y, rotation in degrees, top_at"]}),
-        "beam" => json!({"create": ["a [x,y,z]", "b [x,y,z] (an end within 0.3 m of a column, beam or wall top lands on it; a beam already there is not placed twice)", "type member_type ref or name (a catalogue section such as IPE 300 is added; none: sized for the span)", level], "edit": ["parameters, type (name or id), own fields: level, top_level (level the end b hangs from, or none; z_end is then measured from it), a, b, z_start, z_end, rotation in degrees, start_ext, end_ext, yjust side_a|center|side_b, zjust bottom|center|top, bulge, join_start, join_end"]}),
+        "beam" => json!({"create": ["a [x,y,z]", "b [x,y,z] (an end within 0.3 m of a column, beam or wall top lands on it; a beam already there is not placed twice)", "zjust bottom|center|top: the part of the depth on the line (none: top for a level beam at a storey's elevation, else center)", "type member_type ref or name (a catalogue section such as IPE 300 is added; none: sized for the span)", level], "edit": ["parameters, type (name or id), own fields: level, top_level (level the end b hangs from, or none; z_end is then measured from it), a, b, z_start, z_end, rotation in degrees, start_ext, end_ext, yjust side_a|center|side_b, zjust bottom|center|top, bulge, join_start, join_end"]}),
         "comp" => json!({"create": ["type comp_type ref or name (list_types shows both; a name two families share needs the ref)", "at [x,y,z]", "rotation in degrees, counter-clockwise", "host wall/floor/ceiling ref", level], "edit": ["parameters (project and family parameters by name: elem_describe comp:ID lists them, a JSON number in a length is metres, a text takes the tool units), replace_type, own fields: level, at, rotation in degrees, mirror"]}),
         "ceiling" => json!({"create": ["outer", "holes", "height above the level", "type slab_type ref or name", level], "edit": ["parameters, type (name or id), own fields: level, outer, holes, height"]}),
         "roof" => json!({"create": ["ring [[x,y],...]", "slope degrees for all edges, none for flat", "overhang", "offset", "type slab_type ref or name", "vault {a, b, profile [[u,z],...], depth, arcs}: the profile stands over a->b (u from a) and is swept depth m to the left of a->b; barrel: a->b across the span, profile [[0,0],[span,0]], arcs [-2*rise/span]", level], "edit": ["parameters, type (name or id), own fields: slope in degrees, slopes per edge, ring, overhang, offset, fascia, level", "form gable, hip, shed, mansard or gambrel: the roof form tools' slopes (30 deg; mansard 70 and 25 deg, gambrel 60 and 25 deg), numbers may follow (hip 35; mansard 70 25 1.5: slope, upper slope, break height m), then slope or slopes in degrees change them", "walls: wall <id>, ... whose tops follow the roof underside in one step, or none", "edges [[fascia or gutter, profile, height shift m, rakes yes or no, shift out m, shift up m], [soffit, drop m, thickness m], [skylight, x, y, width m, length m, curb m],...] sets the whole list, one left out is deleted"]}),
@@ -924,7 +924,15 @@ fn render_plan(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     use super::{render_off, render_req as rq, verify_view as vv};
     let acc = vv::access(c)?;
     let req = rq::parse_plan(a, &c.ed.levels())?;
-    let placed = if a["underlay"].as_bool().unwrap_or(false) { c.placed.clone() } else { vec![] };
+    let mut placed = vec![];
+    if a["underlay"].as_bool().unwrap_or(false) {
+        placed = c.placed.clone();
+        // the draft's own picture, so that the plan can be looked at over it before Apply
+        placed.extend(c.plan.items.iter().filter(|i| i.checked).filter_map(|i| match &i.op {
+            super::plan::PlanOp::Tool(super::modify_plan::ToolAct::Picture(p)) => Some(p.clone()),
+            _ => None,
+        }));
+    }
     let r = render_off::plan_with(&c.ed, c.view.units, &req, &placed)?;
     let (images, facts) = vv::deliver(acc, r.out.image.clone())?;
     audit_render(c, "render_plan", images.first().unwrap_or(&r.out.image), images.is_empty());
@@ -2485,8 +2493,16 @@ fn check_layout(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         *by_rule.entry(f.rule).or_default() += 1;
     }
     let list: Vec<J> = found.iter().take(MAX_FINDINGS).map(lc::Finding::json).collect();
+    let drawn = super::as_drawn::fields(&c.ed.model, level, a)?;
     let mut o = out(c);
     o.put("units", &json!({"length": "m"}));
+    for (key, value) in &drawn {
+        if let Some(rows) = value.as_array() {
+            o.list(key, rows);
+        } else {
+            o.put(key, value);
+        }
+    }
     o.put("total", &json!(found.len()));
     o.put("by_rule", &json!(by_rule));
     o.list("findings", &list);

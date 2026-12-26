@@ -1139,6 +1139,69 @@ fn lone_opening_mirror_stays_hosted_and_turns_its_hand_or_side() {
     assert_eq!(db_hash(&f.m), h);
 }
 
+/// An opening moved or copied onto another one of its wall is refused and nothing changes; past it,
+/// above it, together with it, or away from an overlap the file already had is fine.
+#[test]
+fn an_opening_does_not_land_on_another() {
+    let mut f = fx();
+    let w = f.wall((0.0, 0.0), (10.0, 0.0));
+    let (a, b) = (f.door(w, 1.0), f.door(w, 4.0));
+    let high = f.m.add_opening(w, &OpeningSpec { along: 7.0, width: 0.9, sill: 2.3, height: 0.5, kind: "window".into() }).unwrap();
+    let h = db_hash(&f.m);
+    let on = format!("opening {a} would overlap opening {b}");
+    assert_eq!(f.m.move_elements(&[Target::Opening(a)], (2.5, 0.0)).unwrap_err().to_string(), on);
+    assert!(f.m.copy_elements(&[Target::Opening(a)], &[(3.0, 0.0)]).is_err());
+    assert!(f.m.copy_elements(&[Target::Opening(a)], &[(5.0, 0.0), (5.4, 0.0)]).is_err(), "two copies on each other");
+    assert!(f.m.array_linear(&[Target::Opening(a)], 3, Spacing::Step((0.5, 0.0))).is_err());
+    assert!(f.m.mirror_elements(&[Target::Opening(a)], (3.0, -1.0), (3.0, 1.0), false).is_err());
+    assert_eq!(db_hash(&f.m), h);
+
+    // edge to edge
+    f.m.move_elements(&[Target::Opening(a)], (2.1, 0.0)).unwrap();
+    close(f.along(a).1, 3.1);
+    // both at once: each passes over the other's old place
+    f.m.move_elements(&[Target::Opening(a), Target::Opening(b)], (0.5, 0.0)).unwrap();
+    close(f.along(b).1, 4.5);
+    // under the high window
+    f.m.move_elements(&[Target::Opening(b)], (2.5, 0.0)).unwrap();
+    close(f.along(b).1, f.along(high).1);
+
+    // an overlap saved earlier does not hold the opening in place
+    f.m.sql().execute("UPDATE opening SET along=6.8 WHERE id=?1", [a]).unwrap();
+    f.m.move_elements(&[Target::Opening(a)], (-0.2, 0.0)).unwrap();
+    f.m.move_elements(&[Target::Opening(a)], (-3.0, 0.0)).unwrap();
+    close(f.along(a).1, 3.6);
+}
+
+/// An opening of an arc wall slides along the arc to the place nearest to where it was dragged.
+#[test]
+fn an_opening_slides_along_its_arc_wall() {
+    use std::f64::consts::PI;
+    let mut f = fx();
+    // half circle r = 5 about the origin, counter-clockwise from (5, 0)
+    let w = f.wall((5.0, 0.0), (-5.0, 0.0));
+    f.m.set_wall_bulge(w, 1.0).unwrap();
+    let l = 5.0 * PI;
+    let d = f.door(w, l / 4.0 - 0.45);
+    let h = db_hash(&f.m);
+    // middle of the door at 45 degrees, dragged to the top of the arc
+    let q = 5.0 * 0.5f64.sqrt();
+    f.m.move_elements(&[Target::Opening(d)], (-q, 5.0 - q)).unwrap();
+    assert_eq!(f.along(d).0, w);
+    close(f.along(d).1, l / 2.0 - 0.45);
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), h);
+    // straight off the wall: it stays where it is
+    f.m.move_elements(&[Target::Opening(d)], (q, q)).unwrap();
+    close(f.along(d).1, l / 4.0 - 0.45);
+    // past the wall end, or to the centre of the arc, where no place is nearest
+    let h = db_hash(&f.m);
+    let e = f.m.move_elements(&[Target::Opening(d)], (5.0 - q, -q)).unwrap_err();
+    assert_eq!(e.to_string(), ModifyError::OpeningOutside(d).to_string());
+    assert!(f.m.move_elements(&[Target::Opening(d)], (-q, -q)).is_err());
+    assert_eq!(db_hash(&f.m), h);
+}
+
 #[test]
 fn a_refused_lift_names_the_host_to_lift() {
     use crate::{Anchor, BraceSpec, ColumnSpec, MemberHost};
@@ -1427,4 +1490,155 @@ fn the_move_preview_refuses_what_the_move_refuses() {
     let p = f.m.move_preview(&[Target::Wall(s)], (0.0, 2.0)).unwrap_err().to_string();
     let m = f.m.move_elements(&[Target::Wall(s)], (0.0, 2.0)).unwrap_err().to_string();
     assert_eq!(p, m);
+}
+
+fn member(f: &mut Fx, name: &str, b: f64, h: f64) -> i64 {
+    let had = f.m.sql().query_row("SELECT id FROM member_type WHERE name=?1", [name], |r| r.get(0)).ok();
+    had.unwrap_or_else(|| f.m.add_member_type(name, &crate::MemberShape::Rect { b, h }, "Concrete").unwrap())
+}
+
+/// Column 0.3 x 0.3 from the storey to `z1`.
+fn post(f: &mut Fx, at: P, z1: f64) -> i64 {
+    let mt = member(f, "C", 0.3, 0.3);
+    let s = crate::ColumnSpec {
+        level: f.lv,
+        top_level: None,
+        member_type: mt,
+        structural: true,
+        at,
+        base_offset: 0.0,
+        top_offset: z1,
+        rotation: 0.0,
+        top_at: None,
+    };
+    f.m.add_column(&s).unwrap()
+}
+
+/// Beam 0.2 x 0.4 with its top on the line.
+fn girder(f: &mut Fx, a: P, b: P, z: f64) -> i64 {
+    use crate::{BeamJoin, BeamSpec, Just};
+    let mt = member(f, "B", 0.2, 0.4);
+    let s = BeamSpec {
+        top_level: None,
+        level: f.lv,
+        member_type: mt,
+        a: (a.0, a.1, z),
+        b: (b.0, b.1, z),
+        bulge: 0.0,
+        yjust: Just::Center,
+        zjust: Just::Pos,
+        rotation: 0.0,
+        start_ext: 0.0,
+        end_ext: 0.0,
+        join_start: BeamJoin::Auto,
+        join_end: BeamJoin::Auto,
+    };
+    f.m.add_beam(&s).unwrap()
+}
+
+fn beam_axis(f: &Fx, id: i64) -> (P, P) {
+    let s = f.m.beam(id).unwrap();
+    ((s.a.0, s.a.1), (s.b.0, s.b.1))
+}
+
+/// The beam ends on a moved column go with it; those on other columns, over or under it and
+/// pinned beams stay. One undo puts all back.
+#[test]
+fn beam_ends_follow_a_moved_column() {
+    let mut f = fx();
+    let (c1, c2) = (post(&mut f, (0.0, 0.0), 3.0), post(&mut f, (6.0, 0.0), 3.0));
+    let b = girder(&mut f, (0.0, 0.0), (6.0, 0.0), 3.0);
+    let side = girder(&mut f, (6.0, 0.1), (6.0, 5.0), 3.0);
+    let above = girder(&mut f, (0.0, 0.0), (6.0, 0.0), 6.0);
+    let held = girder(&mut f, (6.0, 0.0), (9.0, 0.0), 3.0);
+    f.m.pin(&[("beam", held)]).unwrap();
+    let h = db_hash(&f.m);
+    f.m.move_elements(&[Target::Column(c2)], (1.0, 0.5)).unwrap();
+    assert_eq!(beam_axis(&f, b), ((0.0, 0.0), (7.0, 0.5)));
+    closep(beam_axis(&f, side).0, (7.0, 0.6));
+    closep(beam_axis(&f, side).1, (6.0, 5.0));
+    assert_eq!(beam_axis(&f, above), ((0.0, 0.0), (6.0, 0.0)));
+    assert_eq!(beam_axis(&f, held), ((6.0, 0.0), (9.0, 0.0)));
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), h);
+    // both columns, or the beam selected with them: it moves as a whole, once
+    f.m.move_elements(&[Target::Column(c1), Target::Column(c2)], (0.0, 2.0)).unwrap();
+    assert_eq!(beam_axis(&f, b), ((0.0, 2.0), (6.0, 2.0)));
+    f.m.move_elements(&[Target::Column(c1), Target::Beam(b), Target::Column(c2)], (0.0, -2.0)).unwrap();
+    assert_eq!(beam_axis(&f, b), ((0.0, 0.0), (6.0, 0.0)));
+    // onto the other column: no beam is left, so the move is refused
+    let h = db_hash(&f.m);
+    assert!(f.m.move_elements(&[Target::Column(c2)], (-6.0, 0.0)).is_err());
+    assert_eq!(db_hash(&f.m), h);
+}
+
+/// A column of the storey above stands on the beam and does not carry it.
+#[test]
+fn a_beam_stays_when_the_column_on_top_of_it_moves() {
+    let mut f = fx();
+    let low = post(&mut f, (0.0, 0.0), 3.0);
+    let up = post(&mut f, (0.0, 0.0), 6.0);
+    let mut s = f.m.column(up).unwrap();
+    s.base_offset = 3.0;
+    f.m.update_column(up, &s).unwrap();
+    let b = girder(&mut f, (0.0, 0.0), (6.0, 0.0), 3.0);
+    f.m.move_elements(&[Target::Column(up)], (0.0, 1.0)).unwrap();
+    assert_eq!(beam_axis(&f, b), ((0.0, 0.0), (6.0, 0.0)));
+    f.m.move_elements(&[Target::Column(low)], (0.0, 1.0)).unwrap();
+    assert_eq!(beam_axis(&f, b), ((0.0, 1.0), (6.0, 0.0)));
+}
+
+/// A beam between walls keeps its line: only its length follows the moved wall. One that lies
+/// along the wall goes with it.
+#[test]
+fn beam_ends_follow_a_moved_wall() {
+    let mut f = fx();
+    let (w, v) = (f.wall((0.0, 0.0), (0.0, 4.0)), f.wall((6.0, 0.0), (6.0, 4.0)));
+    let b = girder(&mut f, (0.0, 2.0), (6.0, 2.0), 3.0);
+    let face = girder(&mut f, (0.0, 3.0), (5.9, 3.0), 3.0);
+    let along = girder(&mut f, (6.0, 0.0), (6.0, 4.0), 3.0);
+    let h = db_hash(&f.m);
+    f.m.move_elements(&[Target::Wall(v)], (1.0, 0.0)).unwrap();
+    closep(beam_axis(&f, b).0, (0.0, 2.0));
+    closep(beam_axis(&f, b).1, (7.0, 2.0));
+    closep(beam_axis(&f, face).1, (6.9, 3.0));
+    assert_eq!(beam_axis(&f, along), ((7.0, 0.0), (7.0, 4.0)));
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), h);
+    // a wall sliding along itself leaves the beam across it alone
+    f.m.move_elements(&[Target::Wall(w)], (0.0, 0.5)).unwrap();
+    closep(beam_axis(&f, b).0, (0.0, 2.0));
+    closep(beam_axis(&f, b).1, (6.0, 2.0));
+}
+
+/// Carried at both ends the beam goes with the move as it is; at one end it is stretched along its
+/// line only while that line crosses the moved wall well.
+#[test]
+fn a_followed_beam_is_never_thrown_along_its_wall() {
+    // in the wall, not quite parallel to it
+    let mut f = fx();
+    let w = f.wall((-1.0, 0.0), (7.0, 0.0));
+    let b = girder(&mut f, (0.0, 0.0), (6.0, 0.05), 3.0);
+    f.m.move_elements(&[Target::Wall(w)], (0.0, 1.0)).unwrap();
+    assert_eq!(beam_axis(&f, b), ((0.0, 1.0), (6.0, 1.05)));
+
+    // one end on the wall, three degrees off it: the end goes with the wall, either way
+    for dy in [-0.5, 0.5] {
+        let mut f = fx();
+        let w = f.wall((-1.0, 0.0), (1.0, 0.0));
+        let e = (6.0 * 3f64.to_radians().cos(), 6.0 * 3f64.to_radians().sin());
+        let b = girder(&mut f, (0.0, 0.0), e, 3.0);
+        f.m.move_elements(&[Target::Wall(w)], (0.0, dy)).unwrap();
+        assert_eq!(beam_axis(&f, b), ((0.0, dy), e));
+    }
+
+    // two walls moved together
+    let mut f = fx();
+    let (w, v) = (f.wall((0.0, 0.0), (0.0, 4.0)), f.wall((6.0, 0.0), (6.0, 4.0)));
+    let b = girder(&mut f, (0.0, 2.0), (6.0, 2.0), 3.0);
+    f.m.move_elements(&[Target::Wall(w), Target::Wall(v)], (1.0, 3.0)).unwrap();
+    assert_eq!(beam_axis(&f, b), ((1.0, 5.0), (7.0, 5.0)));
+    // a wall that slides out from under the end takes it along
+    f.m.move_elements(&[Target::Wall(v)], (0.0, 3.0)).unwrap();
+    assert_eq!(beam_axis(&f, b), ((1.0, 5.0), (7.0, 8.0)));
 }

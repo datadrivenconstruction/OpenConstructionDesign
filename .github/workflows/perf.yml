@@ -71,6 +71,13 @@ on:
         type: choice
         options: [ubuntu-latest, windows-latest]
         default: ubuntu-latest
+      sections:
+        description: only the section sheets of a generated tower on Windows, five runs in a release and in a test build
+        type: boolean
+        default: false
+      sections_before:
+        description: full commit measured in turn with this one on the same machine (with sections)
+        default: ""
   workflow_call:
 permissions:
   contents: read
@@ -81,7 +88,7 @@ env:
 jobs:
   perf:
     name: perf budgets (release)
-    if: ${{ !inputs.scale && inputs.ifc_profile == '' && !inputs.big_import && !inputs.view_file }}
+    if: ${{ !inputs.scale && inputs.ifc_profile == '' && !inputs.big_import && !inputs.view_file && !inputs.sections }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -193,13 +200,47 @@ jobs:
           PERF_DEADLINE_MIN: "100"
         run: python tools/perf_gate.py --runs 3
 
+  sections:
+    name: section sheets of a tower (Windows)
+    if: ${{ inputs.sections == true }}
+    runs-on: windows-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        run: |
+          rustup toolchain install "$env:RUST_TOOLCHAIN" --profile minimal
+          rustup default "$env:RUST_TOOLCHAIN"
+      - name: section sheet times
+        shell: bash
+        env:
+          BEFORE: ${{ inputs.sections_before }}
+        run: |
+          export CARGO_TARGET_DIR="$PWD/target"
+          build() { (cd "$1" && cargo test --locked $2 -p ddc-app --test app_ai_d --no-run --message-format=json | python -c 'import json,sys; print([m["executable"] for m in map(json.loads, sys.stdin) if m.get("executable")][-1])' | tr -d '\r'); }
+          time_of() { (cd "$2/crates/app" && "$3" section_sheet_times_of_the_tower --ignored --nocapture 2>&1 | grep -E "SECTION-TIME|test result|panicked|error|left:|right:" | sed "s/^/$1: /"; test ${PIPESTATUS[0]} -eq 0); }
+          if [ -n "$BEFORE" ]; then
+            git fetch -q --depth 1 origin "$BEFORE"
+            git worktree add -q --detach ../before "$BEFORE"
+          fi
+          for kind in release test; do
+            flag=; [ "$kind" = test ] || flag=--release
+            # both commits build to the same file name: each binary is copied aside
+            cp "$(build . "$flag")" "$RUNNER_TEMP/after-$kind.exe"
+            [ -z "$BEFORE" ] || cp "$(build ../before "$flag")" "$RUNNER_TEMP/before-$kind.exe"
+            for k in 1 2 3 4 5; do
+              [ -z "$BEFORE" ] || time_of "$kind before $k" ../before "$RUNNER_TEMP/before-$kind.exe"
+              time_of "$kind after $k" . "$RUNNER_TEMP/after-$kind.exe"
+            done
+          done
+
   # Synthetic office models of 100k and 250k elements: open, first frame, plan regeneration,
   # selection, memory, IFC export (crates/app elem/scale_budget.rs) and, where an adapter exists,
   # the 3D first frame and orbit frames. More than 10 % worse than the baseline of
   # bench/perf_budget_ledger.jsonl fails; the ledger and a dashboard page are the artifact.
   scale:
     name: scale budget (${{ matrix.os }})
-    if: ${{ !inputs.open_time && !inputs.big_import && !inputs.view_file }}
+    if: ${{ !inputs.open_time && !inputs.big_import && !inputs.view_file && !inputs.sections }}
     strategy:
       fail-fast: false
       matrix:

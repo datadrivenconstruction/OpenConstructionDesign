@@ -1510,6 +1510,13 @@ impl PanelUi {
                 }
             }
         }
+        // before the point and the quick choice are taken: a turn that cannot go keeps them
+        if let Some(Err(e)) = with_session(|s| s.as_mut().map(|u| u.ready_for_turn(&app.ed))) {
+            self.pending = None;
+            self.error = Some(e);
+            self.chat_dirty = true;
+            return;
+        }
         let mut view: ViewCtx = connect::view_ctx(app, self.use_selection);
         ctx_chips::hide(&mut view, self.ctx_off);
         // the files go first on the same channel; the log keeps the person's words only
@@ -1913,8 +1920,10 @@ impl PanelUi {
                         receipt::play_build(&r.ids);
                     }
                 }
+                // pictures alone write no row: op_seq is then the earlier step, whose report and name stay
+                let wrote = op_seq != before_seq;
                 // a reused undo row (after an Undo) belongs to the newer Apply
-                self.after.retain(|a| a.op_seq != op_seq);
+                self.after.retain(|a| !wrote || a.op_seq != op_seq);
                 if has_receipt {
                     self.after.extend(after_check::run(&app.ed.model, op_seq, touched));
                 }
@@ -1934,7 +1943,9 @@ impl PanelUi {
                 } else {
                     app.sh.toasts.push(level, text, None);
                 }
-                name_applied_step(app, op_seq);
+                if wrote {
+                    name_applied_step(app, op_seq);
+                }
             }
             Some(Err(e)) => {
                 self.error = Some(e);
@@ -2669,11 +2680,15 @@ impl PanelUi {
                 })
                 .unwrap_or_default();
                 let ed = &mut app.ed;
+                let before_seq = ed.model.op_top().unwrap_or(0);
                 let r = with_session(|s| s.as_mut().map(|u| u.apply_agent_draft(ed, &actor, rev)));
                 match r {
                     Some(Ok(op_seq)) => {
-                        self.after.retain(|a| a.op_seq != op_seq);
-                        self.after.extend(after_check::run(&app.ed.model, op_seq, touched));
+                        // no new row (pictures alone): the earlier step's report stays
+                        if op_seq != before_seq {
+                            self.after.retain(|a| a.op_seq != op_seq);
+                            self.after.extend(after_check::run(&app.ed.model, op_seq, touched));
+                        }
                         self.chat_dirty = true;
                         let text = app.sh.cat.t("agent_draft.applied");
                         app.sh.toasts.push(Level::Success, text, None);
