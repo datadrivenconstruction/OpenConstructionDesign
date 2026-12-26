@@ -2404,7 +2404,7 @@ impl Chunks {
         let (mut uploaded, mut deferred) = (0u64, 0usize);
         // deferred by the upload budget alone (the rest waits for a build, which wakes the view)
         let mut held = 0usize;
-        // slow frames upload for longer: up to half of what drawing takes
+        // within the byte limit, up to half of what drawing takes
         let start = web_time::Instant::now();
         let pause = self.busy.map(|(t, built, kept)| crate::chunk_build::drawn_time(kept, start.duration_since(t), built));
         let upload_time = crate::chunk_build::inline_budget(pause.map(|d| (d, web_time::Duration::ZERO)));
@@ -2644,9 +2644,11 @@ impl Chunks {
         self.frame.gpu_budget = self.residency.budget();
         self.frame.refining = (self.big && !self.motion.settled()) || pending > 0;
         let ladder = self.big && !self.motion.settled();
-        self.frame.polling = ladder || !self.ready.is_empty() || held > 0 || fresh > 0;
-        // uploads left over and pieces not shown yet have no build that would ask for their frame
-        if held > 0 || fresh > 0 || !self.ready.is_empty() {
+        // uploads left over, pieces not shown yet and a shelf this frame left alone (its threads have
+        // already woken the view, and sleep while it is full) have no build that would ask for a frame
+        let more = !room || held > 0 || fresh > 0 || !self.ready.is_empty();
+        self.frame.polling = ladder || more;
+        if more {
             crate::perf::wake();
         }
     }
