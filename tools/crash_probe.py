@@ -46,7 +46,10 @@ def run(kind, i, args):
     t = time.time()
     with open(log, "w") as f:
         p = subprocess.Popen([BIN, *args], stdout=f, stderr=subprocess.STDOUT, env=ENV)
+        stop = threading.Timer(2400 if kind == "suite" else 300, p.terminate)
+        stop.start()
         _, status, use = os.wait4(p.pid, 0)
+        stop.cancel()
     p.returncode = rc = os.waitstatus_to_exitcode(status)
     text = open(log, errors="replace").read()
     done = set(re.findall(r"^test (\S+)(?: - should panic)? \.\.\. ", text, re.M))
@@ -54,9 +57,10 @@ def run(kind, i, args):
     failed = re.findall(r"^test (\S+) \.\.\. FAILED", text, re.M)
     print(f"RUN {SIDE} {kind} {i} exit {rc} {time.time() - t:.0f} s peak {use.ru_maxrss // 1024} MB "
           f"free at least {low[0]} MB finished {len(done)} {res} failed {failed}")
-    for l in re.findall(r"^STRESS .*", text, re.M):
+    for l in re.findall(r"^STRESS .*", text, re.M)[-1:]:
         print(l)
-    if rc < 0:
+    # -15: stopped here after a hang, no crash
+    if rc < 0 and rc != -15:
         bt = f"{OUT}/{kind}_{i}_gdb.txt"
         for c in glob.glob(TMP + "/cores/core*"):
             print(f"CORE {os.path.getsize(c) >> 20} MB")
@@ -68,14 +72,16 @@ def run(kind, i, args):
             print("OPEN", sorted(n for n in set(names) - done if n.split("::")[-1] + " " in b or n.split("::")[-1] + "::" in b))
             print(b[:7000])
         print(subprocess.run("sudo dmesg | tail -n 5", shell=True, capture_output=True, text=True).stdout)
-    return rc < 0
+    return rc < 0 and rc != -15
 
 
 def left():
     return START + 60 * 60 - time.time()
 
 
-crashed = {"suite": [0, 0], "four": [0, 0], "stress": [0, 0]}
+PHASES = ["free", "create", "cross", "drop"]
+crashed = {k: [0, 0] for k in ["suite", *PHASES]}
+opened = dict.fromkeys(PHASES, 0)
 
 
 def many(kind, args, reserve):
@@ -90,9 +96,19 @@ def many(kind, args, reserve):
 if os.environ["MODE"] == "full":
     many("suite", [], 0)
 else:
-    # four stacks tell enough; the rest of the time counts for nobody
-    while crashed["stress"][0] < 4 and left() > 200:
-        crashed["stress"][0] += run("stress", crashed["stress"][1] + 1, ["device_stress", "--nocapture"])
-        crashed["stress"][1] += 1
+    todo = list(PHASES)
+    while todo and left() > 200:
+        k = todo.pop(0)
+        ENV["STRESS_PHASE"] = k
+        n = crashed[k][1] + 1
+        crashed[k][0] += run(k, n, ["device_stress", "--nocapture"])
+        crashed[k][1] = n
+        got = re.findall(r"^STRESS (\d+) ", open(f"{OUT}/{k}_{n}.txt", errors="replace").read(), re.M)
+        opened[k] += max(map(int, got), default=0)
+        # three stacks of a phase tell enough
+        if crashed[k][0] < 3:
+            todo.append(k)
+    for k in PHASES:
+        print(f"OPENED {SIDE} {os.environ['MODE']} {k}: {crashed[k][0]} crashes in {opened[k]} devices, {crashed[k][1]} runs")
 for k, (x, n) in crashed.items():
     print(f"CRASHES {SIDE} {os.environ['MODE']} {k} {x} of {n}")

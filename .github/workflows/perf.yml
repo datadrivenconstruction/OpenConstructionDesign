@@ -11,7 +11,7 @@ on:
         default: '["open","lock"]'
       sides:
         description: names of the sides, as a JSON list (new, old, prev)
-        default: '["new"]'
+        default: '["new","prev"]'
 permissions:
   contents: read
 env:
@@ -26,6 +26,8 @@ jobs:
         side: ${{ fromJSON(inputs.sides) }}
         copy: ${{ fromJSON(inputs.copies) }}
         mode: ${{ fromJSON(inputs.modes) }}
+        exclude:
+          - { side: prev, mode: lock }
     runs-on: ubuntu-latest
     timeout-minutes: 85
     env:
@@ -47,9 +49,9 @@ jobs:
           esac
           cp tools/crash_probe.py tools/device_stress.rs "$RUNNER_TEMP/"
           git config user.name check && git config user.email check@local
-          git checkout -q "$c" && git merge --no-edit -q a8b4c910992fe0ea576246ad6c269e8a7c7b428d
+          git checkout -q "$c"
           if [ "$MODE" != full ]; then
-            sed -i 's/^    mod glass_tests;$/    mod glass_tests;\n    mod device_stress;/' crates/render/src/headless.rs
+            sed -i 's/^    mod edges_tests;$/    mod device_stress;\n    mod edges_tests;/' crates/render/src/headless.rs
             cp "$RUNNER_TEMP/device_stress.rs" crates/render/src/headless/tests/
             grep -c "mod device_stress" crates/render/src/headless.rs
             git add -A && git commit -qm stress
