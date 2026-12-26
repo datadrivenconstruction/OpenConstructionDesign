@@ -32,9 +32,15 @@ pub struct Found {
 
 /// The one computation behind both ways: in place and on the worker. `None`: stopped.
 pub fn compute(m: &Model) -> Option<Found> {
+    compute_with(m, true)
+}
+
+/// [`compute`], or without the roof pass where it would hold a page that has no worker.
+pub fn compute_with(m: &Model, roofs: bool) -> Option<Found> {
+    let cut = if roofs { Model::cut_warnings } else { Model::cut_warnings_but_roofs };
     let mut warnings = m.wall_warnings().unwrap_or_default();
     let parts: [fn(&Model) -> Result<Vec<ElementWarning>, ddc_model::Error>; 4] = [
-        Model::cut_warnings,
+        cut,
         Model::ramp_warnings,
         Model::zone_warnings,
         Model::bool_warnings,
@@ -88,21 +94,6 @@ impl Bg {
         n("PRAGMA page_count") * n("PRAGMA page_size") > self.large
     }
 
-    /// With no worker to have (browser): true once `key` has rested, so that the edit is drawn first.
-    pub fn rested(&mut self, key: Key) -> bool {
-        let since = self.since(key);
-        let done = since.elapsed() >= CALM;
-        self.want = (!done).then_some((key, since));
-        done
-    }
-
-    fn since(&self, key: Key) -> Instant {
-        match self.want {
-            Some((k, t)) if k == key => t,
-            _ => Instant::now(),
-        }
-    }
-
     /// Nothing is wanted any more; a running check is told to stop.
     pub fn cancel(&mut self) {
         self.want = None;
@@ -119,7 +110,10 @@ impl Bg {
     /// One step towards the check of `key`: its result once it is there. A result of any other
     /// key is dropped. `calm` waits for a pause between edits. `Err`: no worker could be had.
     pub fn step(&mut self, m: &Model, key: Key, calm: bool) -> Result<Option<Found>, ()> {
-        let since = self.since(key);
+        let since = match self.want {
+            Some((k, t)) if k == key => t,
+            _ => Instant::now(),
+        };
         self.want = Some((key, since));
         if let Some(f) = &self.flight {
             if f.key != key {
@@ -383,20 +377,23 @@ pub(crate) mod tests {
         same_as_in_place(&a);
     }
 
-    /// The page has no worker: a check under a roof waits until the edit is on the screen.
+    /// The page has no worker: what stands through a roof is left to the model check there, and the
+    /// other warnings come as before.
     #[test]
-    fn a_wall_through_a_roof_is_told_after_the_edit_is_drawn_in_the_browser() {
-        crate::web_files::play(true);
+    fn the_browser_leaves_the_roof_pass_to_the_model_check() {
         let mut ed = crate::editor::Editor::new_in_memory().unwrap();
         let wall = roofed(&mut ed);
+        ed.model.sql().execute("INSERT INTO zone(name) VALUES('Empty')", []).unwrap();
         let mut a = EditorApp::new(ed, None, "t".into());
         a.ed.reload().unwrap();
+        crate::web_files::play(true);
         a.refresh_warnings();
-        assert!(!told(&a, wall) && a.warnings_stale(), "not in the frame of the edit");
-        std::thread::sleep(CALM + Duration::from_millis(50));
-        a.refresh_warnings();
-        assert!(told(&a, wall) && !a.warnings_stale(), "{:?}", a.warnings.1);
         crate::web_files::play(false);
+        assert_eq!(a.warnings.0, a.ed.cache_key());
+        assert!(!told(&a, wall) && a.warnings.1.iter().any(|w| w.table == "zone"), "{:?}", a.warnings.1);
+        assert!(!a.level_totals.is_empty());
+        let asked = a.ed.model.cut_warnings().unwrap();
+        assert!(asked.iter().any(|w| w.id == wall && w.message.starts_with("stands through roof")), "{asked:?}");
     }
 
     #[test]
