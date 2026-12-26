@@ -121,7 +121,7 @@ fn id_kind(table: &str) -> &str {
 /// The openings the file of `model` holds for its cuts. Fails only on a broken store or a stop.
 pub(in crate::ifc) fn plan(model: &Model) -> Result<Cuts, String> {
     let e = |e: ddc_model::Error| e.to_string();
-    if model.joins().map_err(e)?.iter().all(|(w, _)| w.0 == "comp") {
+    if model.joins().map_err(e)?.iter().all(|(w, _)| w.0 != "never") {
         return Ok(Cuts::default());
     }
     // ids of its own: asking the exporter's store would count an element as written
