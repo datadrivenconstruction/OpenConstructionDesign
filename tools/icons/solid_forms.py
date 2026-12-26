@@ -113,3 +113,14 @@ for _n, _fn in (("extrude", extrude), ("blend", blend), ("revolve", revolve), ("
                 ("swept-blend", swept_blend)):
     form(f"solid-{_n}", _fn, False)
     form(f"void-{_n}", _fn, True)
+
+
+def load_box(g, mat):
+    g.box(0, 0, 0, 15, 15, 8, mat)
+    x, y = g.p(7.5, 7.5, 8)
+    g.mark([(x, y + 2), (x - 7, y - 5), (x - 2.5, y - 5), (x - 2.5, y - 14), (x + 2.5, y - 14), (x + 2.5, y - 5),
+            (x + 7, y - 5)], g.arrow)
+
+
+SMALL["family"] = (rc(2, 8, 14, 15), "M8 11L4 7H7V1H9V7H12Z")
+form("load-family", load_box, False)

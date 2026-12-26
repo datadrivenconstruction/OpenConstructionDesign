@@ -30,14 +30,6 @@ def library(g):
     free(g, [(19, 8), (26, 6), (31, 28), (24, 30)], "ink")
 
 
-@glyph("load-family")
-def load_family(g):
-    g.rect(2, 18, 11, 30, "body")
-    g.rect(11, 18, 21, 30, "body")
-    g.rect(21, 18, 30, 30, "body")
-    g.poly(arrow((16, 20), (0, 1), 8, 9, 3, 18), "act")
-
-
 @glyph("types")
 def types(g):
     g.rect(2, 3, 10, 11, "act")
@@ -217,9 +209,11 @@ def project_params(g):
 
 @glyph("phases")
 def phases(g):
-    g.rect(2, 2, 16, 12, "body")
-    g.rect(8, 12, 24, 20, "soft")
-    g.rect(16, 20, 30, 30, "act")
+    """One schedule card with its three bars stepping along."""
+    g.rect(2, 3, 30, 29, "body")
+    g.rect(5, 7, 17, 12, "ink", radius=False)
+    g.rect(10, 14, 23, 19, "act", radius=False)
+    g.rect(16, 21, 27, 26, "ink", radius=False)
 
 
 @glyph("options")
