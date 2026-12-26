@@ -270,17 +270,24 @@ impl Editor {
             .flat_map(|(&i, w)| [self.wall_box(&self.walls[i]), self.wall_box(w)])
             .collect();
         // joins that can change: edited walls and walls touching their old or new box; their
-        // joins read only walls touching their own boxes
+        // joins read only walls touching their own boxes, and a crossing those of both walls
         let keep: Vec<usize> = (0..n)
             .filter(|&i| rows.contains_key(&i) || probes.iter().any(|p| touch(p, &boxes[i])))
             .collect();
-        let reach: Vec<[f64; 4]> = keep.iter().map(|&i| boxes[i]).collect();
-        let all: Vec<usize> = if keep.is_empty() {
-            vec![]
+        let (keep, all): (Vec<usize>, Vec<usize>) = if keep.is_empty() {
+            (keep, vec![])
         } else {
-            (0..n)
-                .filter(|&i| reach.iter().any(|r| touch(r, &boxes[i])))
-                .collect()
+            let found: Vec<(i64, [f64; 4])> = boxes.iter().enumerate().map(|(i, b)| (i as i64, *b)).collect();
+            let from = keep.iter().map(|&i| i as i64).collect();
+            let (keep, all) = ddc_geom::crossing::reach(&found, from, Tol::default(), |ids| {
+                let ws: Vec<Wall> = ids
+                    .iter()
+                    .map(|&i| rows.get(&(i as usize)).unwrap_or(&self.walls[i as usize]).clone())
+                    .collect();
+                Ok::<_, ddc_model::Error>((self.strips(&ws), ws.iter().map(|w| w.bulge).collect()))
+            })?;
+            let places = |s: BTreeSet<i64>| s.into_iter().map(|i| i as usize).collect();
+            (places(keep), places(all))
         };
         // quantities: walls of the rewritten `wall_qty` rows (the model regenerates a neighbourhood)
         let mut qty: BTreeSet<usize> = BTreeSet::new();

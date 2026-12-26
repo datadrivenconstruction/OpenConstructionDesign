@@ -112,20 +112,18 @@ fn agree(name: &str, walls: &[W], shared: f64, tol: f64) {
     };
     let got = volumes(&t);
     assert_eq!(got.len(), c.walls.len(), "{name}");
-    let mut sum = 0.0;
-    for (g, &w) in got.iter().zip(&c.walls) {
+    let mut lost = 0.0;
+    for ((g, &w), one) in got.iter().zip(&c.walls).zip(walls) {
         let q = qty(&c.m, w);
-        assert!((g - q).abs() < tol, "{name}: wall {w} is {g} in the file, {q} in the quantities");
-        sum += g;
+        let alone = case(std::slice::from_ref(one));
+        let g1 = volumes(&export_ifc_with(&alone.m, &IfcOptions::default()).unwrap().0)[0];
+        // a curved wall leaves in chords, with or without a crossing: compare what each lost
+        let round = g1 - qty(&alone.m, alone.walls[0]);
+        assert!(one.5 != 0.0 || round.abs() < tol, "{name}: wall {w} alone is off by {round}");
+        assert!((g - q - round).abs() < tol, "{name}: wall {w} is {g} in the file, {q} in the quantities, alone off by {round}");
+        lost += g1 - g;
     }
-    let alone: f64 = walls
-        .iter()
-        .map(|w| {
-            let one = case(std::slice::from_ref(w));
-            qty(&one.m, one.walls[0])
-        })
-        .sum();
-    assert!((alone - sum - shared).abs() < 2.0 * tol, "{name}: {alone} alone, {sum} together, {shared} shared");
+    assert!((lost - shared).abs() < 2.0 * tol, "{name}: {lost} lost, {shared} shared");
 }
 
 #[test]

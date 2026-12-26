@@ -244,7 +244,7 @@ impl CatBatch {
             }
             CatEdit::WallType(t) => Ok(upd(self.wall(ed, id)?, |s| s.wall_type = t)),
             CatEdit::WallHeight(h) => {
-                let h = positive(h)?;
+                let h = ed.drawn_height(id, positive(h)?);
                 Ok(upd(self.wall(ed, id)?, |s| s.height = h))
             }
             CatEdit::OpWidth(v) | CatEdit::OpHeight(v) | CatEdit::OpSill(v) => {
@@ -397,6 +397,21 @@ impl CatBatch {
     }
 }
 
+impl Editor {
+    /// Height to store for a typed one. A trimmed wall shows its real top, so that number typed
+    /// back keeps the drawn height and the trim.
+    pub(crate) fn drawn_height(&self, id: i64, typed: f64) -> f64 {
+        // from the model: the schedule of the building lists walls of every level
+        let trimmed = "SELECT height FROM wall WHERE id=?1 AND top_profile IS NOT NULL";
+        let drawn = self.model.sql().query_row(trimmed, [id], |r| r.get::<_, f64>(0)).ok();
+        let shown = drawn.and_then(|_| self.model.wall_face(id).ok().flatten());
+        match (drawn, shown) {
+            (Some(h), Some(f)) if (f.top - typed).abs() < 2e-3 => h,
+            _ => typed,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::Reason;
@@ -524,6 +539,49 @@ mod tests {
         assert!(((e.walls[0].b - e.walls[0].a).len() - len0).abs() < 1e-9);
         assert_eq!(e.undo_len(), u0, "nothing written");
         assert!(e.opening(a).is_some());
+    }
+
+    #[test]
+    fn a_trimmed_wall_shows_its_real_height_and_side_and_keeps_its_top_on_the_same_number() {
+        let (mut e, wall, _) = doors();
+        e.model.set_wall_top_profile(wall, Some(&[(0.0, 2.2), (3.0, 2.6), (6.0, 2.2)])).unwrap();
+        e.reload().unwrap();
+        let tb = build(&e, Cat::Walls);
+        let row = tb.rows.iter().find(|r| r.id == wall).unwrap();
+        let n = |k: &str| match row.vals[tb.cols.iter().position(|c| c.key == k).unwrap()] {
+            crate::schedule::Val::N(v) => v,
+            ref v => panic!("{k}: {v:?}"),
+        };
+        let len = (e.walls[0].b - e.walls[0].a).len();
+        assert!((len - 6.0).abs() < 1e-9);
+        assert!((n("h") - 2.6).abs() < 1e-9, "{}", n("h"));
+        assert!((n("side") - 6.0 * 2.4).abs() < 1e-9, "{}", n("side"));
+        assert!((n("net") - (6.0 * 2.4 - 4.0)).abs() < 1e-9, "{}", n("net"));
+        let u0 = e.undo_len();
+        let same = [cell(Cat::Walls, &e, wall, "h", "2600")];
+        let (o, why) = write_cells_why(&mut e, &tb, &same);
+        assert_eq!((o.done, o.bad, o.unchanged), (0, 0, 1), "{why:?}");
+        crate::schedule::apply_edit(&mut e, &tb, same[0].0, same[0].1, "2600");
+        assert_eq!(e.undo_len(), u0, "the number shown is no edit");
+        assert!(e.model.wall_top_profile(wall).unwrap().is_some());
+        let lower = [cell(Cat::Walls, &e, wall, "h", "2500")];
+        let (o, why) = write_cells_why(&mut e, &tb, &lower);
+        assert_eq!((o.done, o.bad), (1, 0), "{why:?}");
+        assert!((e.model.wall_face_areas().unwrap()[&wall].gross - 15.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_trimmed_wall_of_another_level_keeps_its_top_too() {
+        let (mut e, wall, _) = doors();
+        let mut s = e.wall_specs(&[wall]).unwrap().remove(0);
+        s.level = e.model.add_level("up", 12.0).unwrap();
+        s.height = 9.0;
+        let far = e.model.add_wall(&s).unwrap();
+        e.model.set_wall_top_profile(far, Some(&[(0.0, 2.2), (3.0, 2.6), (6.0, 2.2)])).unwrap();
+        e.reload().unwrap();
+        assert!(e.walls.iter().all(|w| w.id != far), "not on the open level");
+        assert_eq!(e.drawn_height(far, 2.6), 9.0);
+        assert_eq!(e.drawn_height(far, 2.5), 2.5);
     }
 
     #[test]

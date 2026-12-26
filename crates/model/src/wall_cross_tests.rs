@@ -293,6 +293,10 @@ fn a_curved_wall_crossing_a_straight_one_counts_once() {
 }
 
 fn column(f: &mut Fx, at: (f64, f64)) -> i64 {
+    column_up_to(f, at, 3.0)
+}
+
+fn column_up_to(f: &mut Fx, at: (f64, f64), top_offset: f64) -> i64 {
     let member_type = f.m.add_catalog_member_type("R 400x400").unwrap();
     f.m.add_column(&ColumnSpec {
         level: f.level,
@@ -301,7 +305,7 @@ fn column(f: &mut Fx, at: (f64, f64)) -> i64 {
         structural: true,
         at,
         base_offset: 0.0,
-        top_offset: 3.0,
+        top_offset,
         rotation: 0.0,
         top_at: None,
     })
@@ -348,11 +352,29 @@ fn a_column_in_a_crossing_gable_wall_is_taken_once() {
     }
 }
 
+/// A column in the shared square comes off the wall that gives way only outside the square, and
+/// up to the gable, not to the height the wall was drawn with.
+#[test]
+fn a_column_in_the_square_under_a_gable_is_taken_once() {
+    let mut f = fx();
+    let (a, b) = (f.wall(RUN), f.wall(ACROSS));
+    f.m.set_wall_top_profile(a, Some(&[(0.0, 3.0), (4.0, 5.0), (8.0, 3.0)])).unwrap();
+    f.m.set_wall_top_profile(b, Some(&[(0.0, 3.0), (5.0, 4.5), (10.0, 3.0)])).unwrap();
+    column_up_to(&mut f, (4.0, 0.1), 6.0);
+    // the column covers y from -0.1 to 0.3, the square ends at 0.1
+    let (square, beside) = (T * T * (4.5 - 0.3 * T / 4.0), T * T * (4.5 - 0.3 * 0.2));
+    near(f.volume(b), 10.0 * T * 3.75 - square - beside, 1e-7, "square and column once");
+    f.m.assert_integrity();
+    f.same_in_full();
+}
+
 #[test]
 fn a_new_priority_measures_a_joined_wall_anew() {
     let run = |priority: Option<u8>| {
         let mut f = fx();
+        f.m.set_wall_layer_flags(f.kind, 0, true, Some(3)).unwrap();
         let strong = f.m.add_wall_type("Other", &[LayerSpec { material: "Brick".into(), thickness: T }]).unwrap();
+        f.m.set_wall_layer_flags(strong, 0, true, Some(4)).unwrap();
         let (a, b) = (f.wall(RUN), f.typed(ACROSS, strong));
         let c = column(&mut f, (4.0, 2.5));
         f.m.join_geometry(("wall", b), ("col", c)).unwrap();

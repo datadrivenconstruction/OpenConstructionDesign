@@ -50,15 +50,8 @@ pub(crate) type Rows = Vec<Vec<V>>;
 pub(crate) const TYPES_SQL: &str = "SELECT t.id,t.name,COUNT(l.pos),COALESCE(SUM(l.thickness),0) FROM wall_type t \
          LEFT JOIN wall_type_layer l ON l.wtype=t.id GROUP BY t.id ORDER BY t.id";
 
-/// Rows of the QuantitiesSummary sheet; the import recomputes them to check the book's cells.
-pub(crate) const SUMMARY_SQL: &str = "SELECT 'wall', t.name, lv.name, COUNT(*), SUM(x.fp), SUM(x.vol) FROM ( \
-           SELECT w.wtype, w.level, \
-             (SELECT COALESCE(SUM(volume),0) FROM wall_qty q WHERE q.wall=w.id) AS vol, \
-             (SELECT COALESCE(SUM(plan_area),0) FROM wall_qty q WHERE q.wall=w.id) AS fp \
-           FROM wall w) x JOIN wall_type t ON t.id=x.wtype JOIN level lv ON lv.id=x.level \
-           GROUP BY x.wtype, x.level \
-         UNION ALL \
-         SELECT 'slab', t.name, lv.name, COUNT(*), SUM(y.a), SUM(y.v) FROM ( \
+/// Every row of [`summary_rows`] but the walls.
+const SUMMARY_SQL: &str = "SELECT 'slab', t.name, lv.name, COUNT(*), SUM(y.a), SUM(y.v) FROM ( \
            SELECT s.stype, s.level, \
              (SELECT COALESCE(MAX(area),0) FROM slab_qty q WHERE q.slab=s.id) AS a, \
              (SELECT COALESCE(SUM(volume),0) FROM slab_qty q WHERE q.slab=s.id) AS v \
@@ -73,6 +66,35 @@ pub(crate) const SUMMARY_SQL: &str = "SELECT 'wall', t.name, lv.name, COUNT(*), 
            FROM opening o JOIN wall w ON w.id=o.wall JOIN level lv ON lv.id=w.level \
            GROUP BY o.kind, w.level \
          UNION ALL          SELECT 'solid', s.material, COALESCE(lv.name,''), COUNT(*), SUM(q.area), SUM(q.net_volume)            FROM solid s LEFT JOIN level lv ON lv.id=s.level            LEFT JOIN solid_qty q ON q.solid=s.id AND q.error IS NULL WHERE s.void=0            GROUP BY s.material, s.level          UNION ALL          SELECT 'mesh', m.category, COALESCE(lv.name,''), COUNT(*),            SUM(mesh_area(m.positions,m.indices)), SUM(mesh_volume(m.positions,m.indices))            FROM mesh m LEFT JOIN level lv ON lv.id=m.level GROUP BY m.category, m.level          ORDER BY 1,2,3";
+
+/// Rows of the QuantitiesSummary sheet (category, type, level, count, area, volume); the import
+/// recomputes them to check the book's cells. The area of a wall is its side without openings.
+pub(crate) fn summary_rows(model: &Model) -> Result<Rows, String> {
+    let mut rows = query(model, SUMMARY_SQL, 6)?;
+    let faces = model.wall_face_areas().map_err(err)?;
+    let mut st = model
+        .sql()
+        .prepare(
+            "SELECT t.name,lv.name,w.wtype,w.level,w.id,(SELECT COALESCE(SUM(volume),0) FROM wall_qty q WHERE q.wall=w.id) \
+             FROM wall w JOIN wall_type t ON t.id=w.wtype JOIN level lv ON lv.id=w.level",
+        )
+        .map_err(err)?;
+    let mut sums: std::collections::BTreeMap<(String, String, i64, i64), [f64; 3]> = Default::default();
+    let mut it = st.query([]).map_err(err)?;
+    while let Some(r) = it.next().map_err(err)? {
+        let key = || Ok::<_, rusqlite::Error>((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?));
+        let s = sums.entry(key().map_err(err)?).or_default();
+        s[0] += 1.0;
+        s[1] += faces.get(&r.get::<_, i64>(4).map_err(err)?).map_or(0.0, |f| f.net);
+        s[2] += r.get::<_, f64>(5).map_err(err)?;
+    }
+    rows.extend(sums.into_iter().map(|((name, level, ..), s)| {
+        let mut row = vec![V::S("wall".into()), V::S(name), V::S(level)];
+        row.extend(s.map(V::N));
+        row
+    }));
+    Ok(rows)
+}
 
 fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
@@ -726,8 +748,8 @@ pub fn export_xlsx_hooked(
     for fam in fams {
         super::family::write_sheet(&mut wb, model, fam, u, &kept, allowed.family(fam.table))?;
     }
-    // Walls: area = plan footprint of all layers; openings: width x height; rooms: floor area.
-    let summary = query(model, SUMMARY_SQL, 6)?;
+    // Walls: area = side without openings; openings: width x height; rooms: floor area.
+    let summary = summary_rows(model)?;
     sheet(&mut wb, SUMMARY, SUMMARY_COLS, summary, u, &[])?;
     let ws = wb.add_worksheet();
     ws.set_name(INFO).map_err(err)?;

@@ -2071,7 +2071,8 @@ const NEAR_LIMIT: usize = 256;
 /// Recomputes only the neighbourhood of changed walls `dirty` (their rows and `pieces` are replaced).
 /// A joint reads only walls whose frame intersects the wall's frame: a node lies within the frames of all its
 /// participants. So only contributions of walls touching the old and new `dirty` frames change,
-/// and their neighbours suffice to compute them. Returns the layers of replaced walls (without column deduction);
+/// and their neighbours suffice to compute them; walls that cross one of those join in, see
+/// [`ddc_geom::crossing::reach`]. Returns the layers of replaced walls (without column deduction);
 /// None means compute the whole level (arcs, overlaps, a joint error, a large neighbourhood).
 pub(crate) fn regenerate_near(
     db: &Connection,
@@ -2101,27 +2102,37 @@ pub(crate) fn regenerate_near(
     for (id, p) in pieces.iter().filter(|(id, _)| !dirty.contains(id)) {
         if probes.iter().any(|b| boxes_touch(b, &p.bb)) {
             keep.insert(*id);
-            boxes.insert(*id, p.bb);
         }
     }
-    let reach: Vec<[f64; 4]> = keep.iter().map(|id| boxes[id]).collect();
-    let mut all: BTreeSet<i64> = keep.clone();
-    for (id, p) in pieces.iter().filter(|(id, _)| !dirty.contains(id)) {
-        if reach.iter().any(|b| boxes_touch(b, &p.bb)) {
-            all.insert(*id);
+    let found: Vec<(i64, [f64; 4])> = pieces
+        .iter()
+        .filter(|(id, _)| !dirty.contains(id))
+        .map(|(id, p)| (*id, p.bb))
+        .chain(rows.keys().map(|id| (*id, boxes[id])))
+        .collect();
+    let read = |rows: &mut BTreeMap<i64, WallRow>, id: i64| -> Result<WallRow, Error> {
+        if let Some(r) = rows.get(&id) {
+            return Ok(r.clone());
         }
-    }
+        let r = db.prepare_cached(&format!("{WALL_SEL} WHERE id=?1"))?.query_row([id], wall_row)?;
+        rows.insert(id, r.clone());
+        Ok(r)
+    };
+    let (keep, all) = ddc_geom::crossing::reach(&found, keep, tol, |ids| -> Result<_, Error> {
+        let mut out = (vec![], vec![]);
+        for &id in ids {
+            let r = read(&mut rows, id)?;
+            out.0.push(wall_strip(db, &r, elevation)?.0);
+            out.1.push(r.4);
+        }
+        Ok(out)
+    })?;
     if all.len() > NEAR_LIMIT && all.len() * 2 > pieces.len() {
         return Ok(None);
     }
     let mut walls: Vec<WallRow> = Vec::with_capacity(all.len());
     for id in &all {
-        walls.push(match rows.remove(id) {
-            Some(r) => r,
-            None => db
-                .prepare_cached(&format!("{WALL_SEL} WHERE id=?1"))?
-                .query_row([id], wall_row)?,
-        });
+        walls.push(read(&mut rows, *id)?);
     }
     let Ok(lw) = build_walls(db, elevation, &walls, Some(&keep)) else {
         return Ok(None);

@@ -2293,7 +2293,7 @@ pub(crate) fn summary(
     };
     let key = |a: &str, b: &str, c: &str| format!("{a}\u{1}{b}\u{1}{c}");
     let mut cur: HashMap<String, Vec<Option<f64>>> = HashMap::new();
-    for row in super::export::query(model, super::export::SUMMARY_SQL, 6)? {
+    for row in super::export::summary_rows(model)? {
         let t = |i: usize| match row.get(i) {
             Some(V::S(s)) => s.trim().to_string(),
             _ => String::new(),

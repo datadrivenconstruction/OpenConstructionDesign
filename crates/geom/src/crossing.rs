@@ -15,6 +15,7 @@ use crate::math::{v2, v3, Tol, V2};
 use crate::mesh::Mesh;
 use crate::profile::Profile;
 use crate::{poly, top};
+use std::collections::BTreeSet;
 
 /// Plan overlap below which two finished outlines only touch, m².
 const TOUCH: f64 = 1e-6;
@@ -23,6 +24,8 @@ const EMPTY: f64 = 1e-10;
 const Z_EPS: f64 = 1e-6;
 /// How far a cut reaches past the faces it passes, so no face of it lies on one of theirs.
 const PAST: f64 = 0.05;
+/// Beyond the height of any wall.
+const FAR: f64 = 1e5;
 
 /// Height over the plan: `c + x·X + y·Y`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -115,6 +118,19 @@ pub struct Wall<'a> {
     pub foot: Option<Vec<(f64, f64)>>,
 }
 
+/// Where a layer begins and ends: over its axis, straight or curved, between `foot` and `top`
+/// above `base`; without them flat at the base and at `height`.
+pub struct Shape<'a> {
+    pub a: V2,
+    pub dir: V2,
+    pub arc: Option<&'a ArcAxis>,
+    pub base: f64,
+    pub height: f64,
+    pub top: Option<&'a Vec<(f64, f64)>>,
+    /// Followed by straight walls only.
+    pub foot: Option<&'a Vec<(f64, f64)>>,
+}
+
 /// Convex piece of a layer with one plane below and one above.
 struct Part {
     ring: Vec<V2>,
@@ -198,27 +214,41 @@ impl Wall<'_> {
     fn parts(&self) -> Vec<Vec<Part>> {
         let s = self.strip;
         let ax = (self.bulge != 0.0).then(|| ArcAxis::new(s.a, s.b, self.bulge, Tol::default()).ok()).flatten();
-        let foot = self.foot.as_ref().filter(|f| ax.is_none() && !f.is_empty());
         self.rings
             .iter()
             .enumerate()
             .map(|(l, rings)| {
-                let line = self.tops.get(l).and_then(Option::as_ref).filter(|t| !t.is_empty());
+                let shape = Shape {
+                    a: s.a,
+                    dir: s.dir(),
+                    arc: ax.as_ref(),
+                    base: s.base,
+                    height: s.height,
+                    top: self.tops.get(l).and_then(Option::as_ref),
+                    foot: self.foot.as_ref(),
+                };
                 let mut out = vec![];
                 for ring in rings.iter().filter(|r| r.len() >= 3) {
-                    match &ax {
-                        Some(ax) => self.arc_parts(ax, ring, line, &mut out),
-                        None => self.straight_parts(ring, line, foot, &mut out),
-                    }
+                    shape.parts(ring, &mut out);
                 }
                 out
             })
             .collect()
     }
+}
+
+impl Shape<'_> {
+    fn parts(&self, ring: &[V2], out: &mut Vec<Part>) {
+        let line = self.top.filter(|t| !t.is_empty());
+        match self.arc {
+            Some(ax) => self.arc_parts(ax, ring, line, out),
+            None => self.straight_parts(ring, line, self.foot.filter(|f| !f.is_empty()), out),
+        }
+    }
 
     fn straight_parts(&self, ring: &[V2], line: Option<&Vec<(f64, f64)>>, foot: Option<&Vec<(f64, f64)>>, out: &mut Vec<Part>) {
-        let s = self.strip;
-        let (a, d) = (s.a, s.dir());
+        let s = self;
+        let (a, d) = (s.a, s.dir);
         let whole = convex_parts(ring.to_vec());
         if line.is_none() && foot.is_none() {
             let (lo, hi) = (Plane::flat(s.base), Plane::flat(s.base + s.height));
@@ -249,7 +279,7 @@ impl Wall<'_> {
     }
 
     fn arc_parts(&self, ax: &ArcAxis, ring: &[V2], line: Option<&Vec<(f64, f64)>>, out: &mut Vec<Part>) {
-        let s = self.strip;
+        let s = self;
         let us = ring.iter().map(|&p| ax.param_of(p));
         let (u0, u1) = us.fold((f64::MAX, f64::MIN), |m, u| (m.0.min(u), m.1.max(u)));
         for (p, q) in stations(u0, u1, [line, None], ax.radius * 5f64.to_radians()) {
@@ -365,6 +395,47 @@ pub fn pairs(strips: &[Strip], bulges: &[f64], tol: Tol) -> Vec<(usize, usize)> 
         }
     }
     out
+}
+
+/// The walls to measure anew when `keep` changes, and the walls to join for that. A joint reads
+/// the walls whose box touches; a wall that runs through another also reads the joints of that one.
+/// `strips` gives the walls of a list with their bulges.
+pub fn reach<E>(
+    boxes: &[(i64, Bbox)],
+    keep: BTreeSet<i64>,
+    tol: Tol,
+    mut strips: impl FnMut(&[i64]) -> Result<(Vec<Strip>, Vec<f64>), E>,
+) -> Result<(BTreeSet<i64>, BTreeSet<i64>), E> {
+    let near = |set: &BTreeSet<i64>| -> BTreeSet<i64> {
+        let of: Vec<Bbox> = boxes.iter().filter(|b| set.contains(&b.0)).map(|b| b.1).collect();
+        let touch = |a: &Bbox, b: &Bbox| a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+        let met = boxes.iter().filter(|b| of.iter().any(|o| touch(o, &b.1))).map(|b| b.0);
+        met.chain(set.iter().copied()).collect()
+    };
+    // `set` with the walls that cross one of it
+    let mut with_crossed = |set: &BTreeSet<i64>, all: &BTreeSet<i64>| -> Result<BTreeSet<i64>, E> {
+        let ids: Vec<i64> = all.iter().copied().collect();
+        let (s, bulges) = strips(&ids)?;
+        let mut out = set.clone();
+        for (i, j) in pairs(&s, &bulges, tol) {
+            for (k, o) in [(i, j), (j, i)] {
+                if set.contains(&ids[k]) {
+                    out.insert(ids[o]);
+                }
+            }
+        }
+        Ok(out)
+    };
+    let all = near(&keep);
+    let more = with_crossed(&keep, &all)?;
+    if more.len() == keep.len() {
+        // a crossing inside `keep` reads no wall beyond its neighbours
+        return Ok((keep, all));
+    }
+    let all = near(&more);
+    let read = with_crossed(&more, &all)?;
+    let all = near(&read);
+    Ok((more, all))
 }
 
 /// [`pairs`] of straight walls whose joined footprints do overlap: a wall that runs past a corner
@@ -662,8 +733,15 @@ pub fn removed(wall: &Wall, cuts: &[Cut], openings: &[Opening]) -> Vec<(f64, f64
 }
 
 /// Volume the cuts of a layer take from what `pieces` (convex) and the layer `rings` share
-/// between `z0` and `z1`.
-pub fn taken(rings: &[Vec<V2>], pieces: &[Vec<V2>], (z0, z1): (f64, f64), layer: usize, cuts: &[Cut]) -> f64 {
+/// between `z0` and `z1`, inside `shape` where the layer is not a plain prism.
+pub fn taken(
+    rings: &[Vec<V2>],
+    pieces: &[Vec<V2>],
+    (z0, z1): (f64, f64),
+    layer: usize,
+    cuts: &[Cut],
+    shape: Option<&Shape>,
+) -> f64 {
     let mine: Vec<&Cut> = cuts.iter().filter(|c| c.layer == layer).collect();
     if mine.is_empty() || z1 <= z0 {
         return 0.0;
@@ -673,9 +751,18 @@ pub fn taken(rings: &[Vec<V2>], pieces: &[Vec<V2>], (z0, z1): (f64, f64), layer:
         for part in convex_parts(ring.clone()) {
             for p in pieces {
                 let r = poly::clip_convex(&part, p);
-                if r.len() >= 3 && area(&r) > EMPTY {
-                    sum += taken_from(Part { ring: r, lo: Plane::flat(z0), hi: Plane::flat(z1) }, &mine, &[]).1;
+                if r.len() < 3 || area(&r) <= EMPTY {
+                    continue;
                 }
+                let Some(s) = shape else {
+                    sum += taken_from(Part { ring: r, lo: Plane::flat(z0), hi: Plane::flat(z1) }, &mine, &[]).1;
+                    continue;
+                };
+                // what lies outside the heights is left out as a hole is
+                let outside = [(r.clone(), z0 - FAR, z0), (r.clone(), z1, z1 + FAR)];
+                let mut parts = vec![];
+                s.parts(&r, &mut parts);
+                sum += parts.into_iter().map(|p| taken_from(p, &mine, &outside).1).sum::<f64>();
             }
         }
     }
@@ -870,7 +957,7 @@ mod tests {
         assert_eq!((r.len(), r[0].rings.len()), (3, 2), "both sides, under and over");
         assert_eq!(outline_at(&y.rings[0][0], 0, &c[1], 0.2).len(), 1);
         assert_eq!(outline_at(&y.rings[0][0], 0, &c[1], 1.2).len(), 2);
-        near(taken(&y.rings[0], &[vec![v2(3.0, -0.1), v2(5.0, -0.1), v2(5.0, 0.0), v2(3.0, 0.0)]], (0.0, 1.0), 0, &c[1]), 0.02 * 0.5);
+        near(taken(&y.rings[0], &[vec![v2(3.0, -0.1), v2(5.0, -0.1), v2(5.0, 0.0), v2(3.0, 0.0)]], (0.0, 1.0), 0, &c[1], None), 0.02 * 0.5);
     }
 
     #[test]
@@ -957,6 +1044,28 @@ mod tests {
         w.rings = vec![vec![vec![v2(3.9, 0.1), v2(4.1, 0.1), v2(4.1, 5.0), v2(3.9, 5.0)]]];
         assert_eq!(pairs(&[run.clone(), t.clone()], &[], Tol::default()), [(0, 1)]);
         assert!(cuts(&[wall(1, &run), w], &[(0, 1)]).iter().all(Vec::is_empty));
+    }
+
+    /// A wall that ends at one end of a crossing wall changes the joint of that wall only, and
+    /// the wall crossed far away reads it.
+    #[test]
+    fn a_crossing_reads_the_joints_of_both_walls() {
+        let all = [
+            strip((0.0, 0.0), (20.0, 0.0), &[0.2], 0.0, 3.0),
+            strip((15.0, -5.0), (15.0, 5.0), &[0.2], 0.0, 3.0),
+            strip((0.0, 0.0), (0.0, 4.0), &[0.2], 0.0, 3.0),
+            strip((15.0, 5.0), (19.0, 5.0), &[0.2], 0.0, 3.0),
+            strip((40.0, 0.0), (44.0, 0.0), &[0.2], 0.0, 3.0),
+        ];
+        let boxes: Vec<(i64, Bbox)> = all.iter().enumerate().map(|(i, s)| (i as i64, bbox_of(&[s.a, s.b], 0.2))).collect();
+        let run = |keep: &[i64]| {
+            let of = |ids: &[i64]| Ok::<_, ()>((ids.iter().map(|&i| all[i as usize].clone()).collect(), vec![0.0; ids.len()]));
+            let (k, a) = reach(&boxes, keep.iter().copied().collect(), Tol::default(), of).unwrap();
+            (k.into_iter().collect::<Vec<_>>(), a.into_iter().collect::<Vec<_>>())
+        };
+        assert_eq!(run(&[0, 2]), (vec![0, 1, 2], vec![0, 1, 2, 3]));
+        assert_eq!(run(&[2]), (vec![2], vec![0, 2]));
+        assert_eq!(run(&[4]), (vec![4], vec![4]));
     }
 
     #[test]
