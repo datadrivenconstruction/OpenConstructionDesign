@@ -499,6 +499,25 @@ fn ctrl_z_during_a_drag_drops_the_drag_and_nothing_else() {
     r.settle();
     assert_eq!(r.walls(), vec![w], "the wall drawn before the drag stays");
     assert_eq!(ends(&r), start, "and the release writes nothing");
+    // the next undo takes back the real last step, drawing the wall, and redo brings it back
+    assert!(r.a.run("edit.undo"));
+    r.settle();
+    assert_eq!(r.walls(), Vec::<i64>::new());
+    assert!(r.a.run("edit.redo"));
+    r.settle();
+    assert_eq!(r.walls(), vec![w]);
+    assert_eq!(ends(&r), start);
+}
+
+#[test]
+fn walking_starts_where_the_eye_was() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let eye = r.a.view.camera.eye();
+    assert!(r.a.run("view.walk"));
+    r.settle();
+    assert!(r.a.view.nav.walk.is_some(), "walking");
+    let now = r.a.view.camera.eye();
+    assert!((now - eye).truncate().length() < 0.5, "the eye moved over the plan: {eye} to {now}");
 }
 
 #[test]
