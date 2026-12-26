@@ -167,3 +167,15 @@ fn big_ifc_import_peak_memory_is_bounded_by_the_file() {
     let bound = 2 * size + FIXED_OVERHEAD;
     assert!(peak <= bound, "peak {peak} B > 2 x {size} B + {FIXED_OVERHEAD} B; phases {}", r["phases"]);
 }
+
+/// Probe: the comparison measured again and again.
+mod again {
+    #[test]
+    fn turn_01() {
+        super::big_ifc_on_disk_equals_in_memory_and_is_not_slower();
+    }
+    #[test]
+    fn turn_02() {
+        super::big_ifc_on_disk_equals_in_memory_and_is_not_slower();
+    }
+}

@@ -93,7 +93,7 @@ pub fn tune(db: &Connection) -> Result<Saved, Error> {
     if !in_tx {
         db.execute_batch("PRAGMA synchronous=OFF;")?;
     }
-    let kib = CACHE_KIB.load(Ordering::Relaxed);
+    let kib = 64;
     db.execute_batch(&format!("PRAGMA cache_size=-{kib}; PRAGMA cache_spill=ON;"))?;
     if wal {
         db.execute_batch("PRAGMA wal_autocheckpoint=0;")?;
