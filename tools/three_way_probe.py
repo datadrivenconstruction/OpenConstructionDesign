@@ -113,9 +113,9 @@ def swap(path, *pairs, times=1):
         f.write(s)
 
 
-def build(check=False):
+def build(names, check=False):
     os.makedirs(BIN)
-    for name, sha in COMMITS.items():
+    for name, sha in ((n, COMMITS[n]) for n in names):
         tree = os.path.join(UP, "three_" + name)
         subprocess.run(["git", "fetch", "-q", "--depth", "1", "origin", sha], cwd=b.ROOT, check=True)
         subprocess.run(["git", "worktree", "add", "-q", "--detach", tree, "FETCH_HEAD"], cwd=b.ROOT, check=True)
@@ -140,7 +140,7 @@ KEYS = ("generate", "setup", "first_frame_ms", "settle", "gpu_full_ms", "orbit_f
 PLAIN, PASSES = {}, {"DDC_PASSES": "1"}
 BOTH = (("plain", PLAIN), ("passes", PASSES))
 SETS = {
-    "all": [(n, m, e) for n in ("joined-app", "joined-bench", "v2.0.8") for m, e in BOTH] + [("joined-culloff-app", "plain", PLAIN)],
+    "all": [(n, m, e) for n in ("v2.0.8", "joined-app", "joined-culloff-app") for m, e in BOTH] + [("joined-bench", "plain", PLAIN)],
     "releases": [(n, m, e) for n in ("joined-app", "v2.0.8") for m, e in BOTH] + [("joined-bench", "plain", PLAIN)],
     # without pixels nothing hides anything: its partner is the run with occlusion off, same triangles
     "split": [(n, m, {**PASSES, "DDC_SKIP": m}) for n in ("joined-app", "v2.0.8") for m in ("lines", "occlusion", "pixels,occlusion")],
@@ -229,4 +229,4 @@ def run(quality, rounds, minutes, size, which):
 
 if __name__ == "__main__":
     a = sys.argv
-    sys.exit(build(a[1] == "check") if a[1] in ("build", "check") else run(a[2], int(a[3]), float(a[4]), int(a[5]), a[6]))
+    sys.exit(build(a[2:], a[1] == "check") if a[1] in ("build", "check") else run(a[2], int(a[3]), float(a[4]), int(a[5]), a[6]))

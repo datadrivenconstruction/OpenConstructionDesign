@@ -1,5 +1,5 @@
 name: three way probe
-# Throwaway: 3D at 20k elements of the joined branch and two releases, in turn on one machine. Never to land.
+# Throwaway: 3D of the joined branch and v2.0.8, pass by pass, in turn on one machine. Never to land.
 on:
   push:
     branches: [fix/three-way-probe2-213]
@@ -8,45 +8,18 @@ permissions:
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
+defaults:
+  run:
+    shell: bash
 jobs:
-  compile:
-    name: the patched commits compile
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v4
-        timeout-minutes: 10
-      - name: toolchain
-        timeout-minutes: 10
-        run: |
-          rustup toolchain install 1.95.0 --profile minimal
-          rustup default 1.95.0
-      - name: libraries and software adapter
-        if: ${{ runner.os == 'Linux' }}
-        timeout-minutes: 10
-        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
-      - uses: actions/setup-python@v5
-        timeout-minutes: 5
-        with:
-          python-version: "3.12"
-      - name: check the two commits
-        timeout-minutes: 60
-        run: python tools/three_way_probe.py check
-  three:
-    needs: compile
-    name: three way 20k (${{ matrix.os }})
+  build:
+    name: build ${{ matrix.version }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 300
-    defaults:
-      run:
-        shell: bash
+        version: [v2.0.8, joined]
+    runs-on: windows-latest
+    timeout-minutes: 160
     steps:
       - uses: actions/checkout@v4
         timeout-minutes: 10
@@ -55,34 +28,58 @@ jobs:
         run: |
           rustup toolchain install 1.95.0 --profile minimal
           rustup default 1.95.0
-      - name: libraries and software adapter
-        if: ${{ runner.os == 'Linux' }}
-        timeout-minutes: 10
-        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
       - uses: actions/setup-python@v5
         timeout-minutes: 5
         with:
           python-version: "3.12"
-      - name: build the two commits
-        timeout-minutes: 130
-        run: python tools/three_way_probe.py build
+      - name: build
+        timeout-minutes: 120
+        run: python tools/three_way_probe.py build ${{ matrix.version }}
+      - uses: actions/upload-artifact@v4
+        timeout-minutes: 15
+        with:
+          name: bin-${{ matrix.version }}
+          path: ../three_bin/*.exe
+          if-no-files-found: error
+          retention-days: 1
+  measure:
+    name: pass by pass (windows-latest)
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 10
+      - uses: actions/setup-python@v5
+        timeout-minutes: 5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        timeout-minutes: 15
+        with:
+          pattern: bin-*
+          merge-multiple: true
+          path: bin
+      - name: the programs beside the checkout
+        timeout-minutes: 5
+        run: mv bin ../three_bin && ls -l ../three_bin
+      - name: off, 20000 elements
+        if: ${{ !cancelled() }}
+        timeout-minutes: 80
+        run: python tools/three_way_probe.py run off 2 75 20000 all
+      - name: off, 20000 elements, lines and pixels left out
+        if: ${{ !cancelled() }}
+        timeout-minutes: 60
+        run: python tools/three_way_probe.py run off 2 55 20000 split
       - name: off, 10 elements
         if: ${{ !cancelled() }}
         timeout-minutes: 20
-        run: python tools/three_way_probe.py run off 3 15 10 all
-      - name: off, 20000 elements
-        if: ${{ !cancelled() }}
-        timeout-minutes: 75
-        run: python tools/three_way_probe.py run off 3 70 20000 all
-      - name: off, 20000 elements, lines and pixels left out
-        if: ${{ !cancelled() }}
-        timeout-minutes: 55
-        run: python tools/three_way_probe.py run off 3 50 20000 split
+        run: python tools/three_way_probe.py run off 2 15 10 all
       - name: medium, 10 elements
         if: ${{ !cancelled() }}
         timeout-minutes: 20
-        run: python tools/three_way_probe.py run medium 3 15 10 releases
+        run: python tools/three_way_probe.py run medium 2 15 10 releases
       - name: medium, 20000 elements
         if: ${{ !cancelled() }}
         timeout-minutes: 65
-        run: python tools/three_way_probe.py run medium 3 60 20000 releases
+        run: python tools/three_way_probe.py run medium 2 60 20000 releases
