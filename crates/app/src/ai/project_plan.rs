@@ -2889,7 +2889,7 @@ pub fn compile(
 ) -> Result<(), PlanError> {
     let span = ddc_model::perf::span("project.build");
     let b = build_on(&cx.ed.model, &op.input).map_err(PlanError)?;
-    drop(span);
+    std::mem::drop(span);
     stop_here()?;
     // circular facade runs become arc walls before any slot is counted
     let (merged, curved) = super::gen_arcs::merge(&b.project);
@@ -3080,7 +3080,7 @@ pub fn compile(
         }
     }
     super::tool_progress::step("ai.att.req.kind.storeys", floors, floors);
-    drop(span);
+    std::mem::drop(span);
     let span = ddc_model::perf::span("project.roofs_services");
     stop_here()?;
     for r in &last_walls {
@@ -3206,7 +3206,7 @@ pub fn compile(
         "splines": spline_recs,
         "shell": shell_head,
     });
-    drop(span);
+    std::mem::drop(span);
     stop_here()?;
     let _span = ddc_model::perf::span("project.write_values");
     write_values(cx, out, &mut sy, spec, params_changed, &op.pid, &head, &keys)

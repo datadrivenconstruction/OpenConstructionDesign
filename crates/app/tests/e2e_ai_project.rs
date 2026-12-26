@@ -601,7 +601,7 @@ fn say_crossings<E: std::fmt::Debug>(ed: &Editor, found: &[(E, Vec<String>)]) {
     let keys = generator_keys(ed);
     let row = |sql: &str, id: i64| -> Vec<f64> {
         let n = sql.matches(',').count() + 1;
-        let read = |r: &rusqlite::Row| (0..n).map(|i| r.get::<_, f64>(i)).collect();
+        let read = |r: &rusqlite::Row| -> rusqlite::Result<Vec<f64>> { (0..n).map(|i| r.get(i)).collect() };
         ed.model.sql().query_row(sql, [id], read).unwrap_or_default()
     };
     let key = |t: &str, id: i64| keys.get(&(t.to_string(), id)).cloned().unwrap_or_default();
@@ -615,12 +615,19 @@ fn say_crossings<E: std::fmt::Debug>(ed: &Editor, found: &[(E, Vec<String>)]) {
             continue;
         };
         let h = row(wall, host as i64);
+        if h.len() < 5 {
+            out += &format!("{el:?} {args:?}: host {host} not read\n");
+            continue;
+        }
         out += &format!("{el:?} {args:?} along/width/sill/height {:?} key {}\n  host {host} {h:?} key {}\n", &o[1..], key("opening", id), key("wall", host as i64));
         let (a, b) = ((h[1], h[2]), (h[3], h[4]));
         let len = (b.0 - a.0).hypot(b.1 - a.1);
         let d = ((b.0 - a.0) / len, (b.1 - a.1) / len);
         for w in ids(&ed.model, "wall") {
             let x = row(wall, w);
+            if x.len() < 5 {
+                continue;
+            }
             let inside = |p: (f64, f64)| {
                 let u = (p.0 - a.0) * d.0 + (p.1 - a.1) * d.1;
                 let off = ((p.0 - a.0) * d.1 - (p.1 - a.1) * d.0).abs();
