@@ -509,14 +509,26 @@ fn undo_of_an_import_takes_rows_on_free_ids_back() {
     let (first, second) = every_kind();
     let mut m = Model::open(":memory:").unwrap();
     import_ifc(&mut m, first.as_bytes()).unwrap();
+    let wall = *ids(&m, "wall").last().unwrap();
+    m.delete_wall(wall).unwrap();
     for t in TABLES {
         let n = count(&m, t);
         assert!(n > 0, "the first file fills {t}");
         sql(&m, &format!("UPDATE {t} SET rowid=-rowid; UPDATE {t} SET rowid=({n}+1+rowid)*10+1000"));
     }
     let read = |m: &Model| TABLES.map(|t| rows(m, &[&format!("SELECT rowid, * FROM {t}")]));
-    let was = read(&m);
+    let stand = |m: &Model| TABLES.map(|t| rows(m, &[&format!("SELECT rowid FROM {t}")]));
+    let (was, all, old) = (read(&m), project(&m), stand(&m));
+    let top = TABLES.map(|t| m.sql().query_row(&format!("SELECT max(rowid) FROM {t}"), [], |r| r.get::<_, i64>(0)).unwrap());
     import_ifc(&mut m, second.as_bytes()).unwrap();
+    let (new, two) = (stand(&m), project(&m));
+    let hit = (0..TABLES.len())
+        .filter(|&i| {
+            let below = rows(&m, &[&format!("SELECT rowid FROM {} WHERE rowid<={}", TABLES[i], top[i])]).len();
+            below > new[i].iter().filter(|r| old[i].contains(r)).count()
+        })
+        .count();
+    assert!(hit > 1, "the second import writes on free ids of {hit} tables");
     m.undo().unwrap();
     let now = read(&m);
     let left: Vec<String> = (0..TABLES.len())
@@ -524,6 +536,9 @@ fn undo_of_an_import_takes_rows_on_free_ids_back() {
         .map(|i| format!("{}: {} rows, {} before", TABLES[i], now[i].len(), was[i].len()))
         .collect();
     assert!(left.is_empty(), "not as before the import: {left:#?}");
+    same(&project(&m), &all, "the second import undone");
+    import_ifc(&mut m, second.as_bytes()).unwrap();
+    same(&project(&m), &two, "the second import redone");
 }
 
 /// The railing put on a slab edge here is on it again after the undo, and on none that had none.
