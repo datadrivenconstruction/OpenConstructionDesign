@@ -377,6 +377,7 @@ fn other_carriers(m: &Model, inp: &mut Input) {
 /// The model as the critic reads it.
 pub(super) fn collect(m: &Model) -> Result<Input, Error> {
     let mut inp = Input::default();
+    let mut t = std::time::Instant::now();
     inp.ground_z = m
         .db
         .query_row("SELECT MIN(elevation) FROM level", [], |r| r.get::<_, Option<f64>>(0))
@@ -385,6 +386,7 @@ pub(super) fn collect(m: &Model) -> Result<Input, Error> {
     solids(m, &mut inp)?;
     rebar(m, &mut inp);
     stairs(m, &mut inp);
+    super::realism::prof("collect solids+rebar+stairs", &mut t);
     if let Ok((ids, bodies)) = m.structure_bodies() {
         for ((kind, id), b) in ids.iter().zip(&bodies) {
             let (lo, hi) = (b.aabb.min, b.aabb.max);
@@ -398,10 +400,13 @@ pub(super) fn collect(m: &Model) -> Result<Input, Error> {
             }
         }
     }
+    super::realism::prof("collect structure_bodies", &mut t);
     if std::env::var_os("DDC_NO_BUILT").is_none() {
         roofs_and_curtains(m, &mut inp)?;
     }
+    super::realism::prof("collect roofs", &mut t);
     other_carriers(m, &mut inp);
+    super::realism::prof("collect other_carriers", &mut t);
     let levels: Vec<f64> =
         m.db.prepare("SELECT elevation FROM level")?.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
     for (key, b) in &inp.built {
@@ -415,6 +420,7 @@ pub(super) fn collect(m: &Model) -> Result<Input, Error> {
             inp.on_level.insert(key.clone());
         }
     }
+    super::realism::prof("collect on_level", &mut t);
     Ok(inp)
 }
 

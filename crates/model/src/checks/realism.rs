@@ -377,6 +377,7 @@ pub(super) fn near_pairs(boxes: &[[f64; 6]], tol: f64) -> Vec<(usize, usize)> {
     let mut placed = BoxCells::default();
     // all placed boxes, pruned along x only when a box has to scan them
     let mut active: Vec<usize> = vec![];
+    let (mut scans, mut looked) = (0usize, 0usize);
     for (n, &i) in order.iter().enumerate() {
         let x = boxes[i][0];
         // nothing placed before reaches a box without a start along x, nor any box after it
@@ -393,6 +394,10 @@ pub(super) fn near_pairs(boxes: &[[f64; 6]], tol: f64) -> Vec<(usize, usize)> {
                 active.clone()
             }
         };
+        looked += found.len();
+        if found.len() == active.len() {
+            scans += 1;
+        }
         for j in found.into_iter().map(|r| order[r]) {
             if boxes[j][3] + tol >= boxes[i][0] && box_gap(&boxes[i], &boxes[j]) <= tol {
                 out.push((i.min(j), i.max(j)));
@@ -403,6 +408,9 @@ pub(super) fn near_pairs(boxes: &[[f64; 6]], tol: f64) -> Vec<(usize, usize)> {
         }
         placed.add(n, &boxes[i]);
         active.push(n);
+    }
+    if std::env::var_os("DDC_PROF").is_some() {
+        eprintln!("BUILT x1 PROF near_pairs n={} wide={} entries={} looked={looked} scans={scans}", boxes.len(), placed.wide.len(), placed.entries);
     }
     out
 }
@@ -727,7 +735,9 @@ fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
     let n = inp.parts.len();
     let mut boxes: Vec<[f64; 6]> =
         inp.parts.iter().map(|p| p.bbox).chain(inp.built.iter().map(|b| b.1)).collect();
+    let mut t = std::time::Instant::now();
     let mut pairs = near_pairs(&boxes, BUILT_TOL);
+    prof(&format!("floating near_pairs boxes={} pairs={}", boxes.len(), pairs.len()), &mut t);
     let mut held = inp.supports.clone();
     // a cut list would call carried floors floating: then walls and floors only carry the parts
     if pairs.len() >= MAX_PAIRS {
@@ -746,6 +756,7 @@ fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
         let (a, b) = (find(&mut uf, i), find(&mut uf, j));
         uf[a] = b;
     }
+    prof("floating union", &mut t);
     let mut grounded = vec![false; boxes.len()];
     let mut supports = BoxCells::default();
     for (k, s) in held.iter().enumerate() {
@@ -765,6 +776,7 @@ fn rule_floating(inp: &Input, out: &mut Vec<Issue>) {
             grounded[r] = true;
         }
     }
+    prof(&format!("floating supports held={}", held.len()), &mut t);
     let mut comps: HashMap<usize, Vec<usize>> = HashMap::new();
     for i in 0..boxes.len() {
         let r = find(&mut uf, i);
@@ -883,47 +895,74 @@ fn rule_outline(inp: &Input, out: &mut Vec<Issue>) {
     }
 }
 
+pub(super) fn prof(what: &str, t: &mut std::time::Instant) {
+    if std::env::var_os("DDC_PROF").is_some() {
+        eprintln!("BUILT x1 PROF {what} {:.1?}", t.elapsed());
+    }
+    *t = std::time::Instant::now();
+}
+
 /// All pure rules, in the order the person reads them.
 pub fn analyze(inp: &Input) -> Vec<Issue> {
     let mut v = vec![];
     {
         let _s = crate::perf::span("realism.bent");
+        let mut t = std::time::Instant::now();
         rule_bent(inp, &mut v);
+        prof("rule bent", &mut t);
     }
     {
         let _s = crate::perf::span("realism.axis");
+        let mut t = std::time::Instant::now();
         rule_axis(inp, &mut v);
+        prof("rule axis", &mut t);
     }
     {
         let _s = crate::perf::span("realism.tiny");
+        let mut t = std::time::Instant::now();
         rule_tiny(inp, &mut v);
+        prof("rule tiny", &mut t);
     }
     {
         let _s = crate::perf::span("realism.sliver");
+        let mut t = std::time::Instant::now();
         rule_sliver(inp, &mut v);
+        prof("rule sliver", &mut t);
     }
     {
         let _s = crate::perf::span("realism.plate");
+        let mut t = std::time::Instant::now();
         rule_plate(inp, &mut v);
+        prof("rule plate", &mut t);
     }
     {
         let _s = crate::perf::span("realism.bolt");
+        let mut t = std::time::Instant::now();
         rule_bolt(inp, &mut v);
+        prof("rule bolt", &mut t);
     }
     {
         let _s = crate::perf::span("realism.rebar");
+        let mut t = std::time::Instant::now();
         rule_rebar(inp, &mut v);
+        prof("rule rebar", &mut t);
     }
     {
         let _s = crate::perf::span("realism.stair");
+        let mut t = std::time::Instant::now();
         rule_stair(inp, &mut v);
+        prof("rule stair", &mut t);
     }
     {
         let _s = crate::perf::span("realism.floating");
+        let mut t = std::time::Instant::now();
         rule_floating(inp, &mut v);
+        prof("rule floating", &mut t);
     }
+    let mut t = std::time::Instant::now();
     rule_mass(inp, &mut v);
     rule_outline(inp, &mut v);
+    prof("rule mass+outline", &mut t);
     v
 }
 

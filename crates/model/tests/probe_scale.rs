@@ -71,70 +71,23 @@ fn tower(path: &str, storeys: usize, nx: usize, ny: usize) {
 
 #[test]
 fn probe_growth_of_the_new_checks() {
-    use ddc_model::checks::{run_all, run_with_build, CheckScope};
+    use ddc_model::checks::CheckScope;
     let dir = std::env::temp_dir().join(format!("ddc_scale_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let set = |name: &str, off: bool| if off { std::env::set_var(name, "1") } else { std::env::remove_var(name) };
-    for (name, storeys, nx, ny) in [("x1", 12, 1, 1), ("tall4", 48, 1, 1), ("wide4", 12, 2, 2), ("tall16", 192, 1, 1), ("wide16", 12, 4, 4)] {
+    for (name, storeys) in [("tall4", 48), ("tall16", 192)] {
         let out = dir.join(format!("{name}.ddc"));
-        let t = std::time::Instant::now();
-        tower(out.to_str().unwrap(), storeys, nx, ny);
-        _ = writeln!(std::io::stderr(), "BUILT {name}: made in {:.1?}", t.elapsed());
+        tower(out.to_str().unwrap(), storeys, 1, 1);
         let m = ddc_model::Model::open(out.to_str().unwrap()).unwrap();
-        set("DDC_NO_LYING", false);
-        set("DDC_NO_BUILT", false);
-        _ = writeln!(std::io::stderr(), "BUILT {name}: file {} KiB", std::fs::metadata(&out).map_or(0, |f| f.len() / 1024));
-        report(name, &m);
-        for rep in 0..3 {
-            for (label, no_lying, no_built) in [("both", false, false), ("floor-beam only", false, true), ("enclosure only", true, false), ("neither", true, true)] {
-                set("DDC_NO_LYING", no_lying);
-                set("DDC_NO_BUILT", no_built);
-                let t = std::time::Instant::now();
-                ddc_model::checks::realism::critique(&m, &CheckScope::All).unwrap();
-                let critique = t.elapsed();
-                let t = std::time::Instant::now();
-                run_all(&m, Some(&["clashes"]), &CheckScope::All, 100_000).unwrap();
-                let clashes = t.elapsed();
-                let t = std::time::Instant::now();
-                m.cut_warnings().unwrap();
-                let cuts = t.elapsed();
-                let t = std::time::Instant::now();
-                run_with_build(&m, None, &CheckScope::All, 100_000).unwrap();
-                _ = writeln!(std::io::stderr(), "BUILT {name} #{rep} {label}: critique {critique:.1?} clashes {clashes:.1?} cut_warnings {cuts:.1?} whole {:.1?}", t.elapsed());
-            }
+        for (label, off) in [("warm", false), ("built", false), ("no-built", true)] {
+            set("DDC_NO_BUILT", off);
+            set("DDC_PROF", label != "warm");
+            _ = writeln!(std::io::stderr(), "BUILT x1 PROF == {name} {label}");
+            let t = std::time::Instant::now();
+            ddc_model::checks::realism::critique(&m, &CheckScope::All).unwrap();
+            _ = writeln!(std::io::stderr(), "BUILT x1 PROF {name} {label} critique {:.1?}", t.elapsed());
         }
+        set("DDC_PROF", false);
     }
-    // a floor inside the floor of level 1 and a beam 1 m along one of its beams: exactly two new clashes
-    set("DDC_NO_LYING", false);
-    set("DDC_NO_BUILT", false);
-    let out = dir.join("doubled.ddc");
-    tower(out.to_str().unwrap(), 12, 1, 1);
-    let mut m = ddc_model::Model::open(out.to_str().unwrap()).unwrap();
-    let pick = |m: &ddc_model::Model, sql: &str| m.sql().query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
-    let level = pick(&m, "SELECT id FROM level WHERE name='L1'");
-    let slab_type = pick(&m, "SELECT min(id) FROM slab_type");
-    let ct = pick(&m, "SELECT min(id) FROM member_type");
-    {
-        use ddc_model::*;
-        let outer = vec![(10.0, 5.0), (20.0, 5.0), (20.0, 15.0), (10.0, 15.0)];
-        m.add_slab(&SlabSpec { level, slab_type, offset: 0.0, outer, holes: vec![] }).unwrap();
-        m.add_beams(&[BeamSpec {
-            level,
-            member_type: ct,
-            a: (3.0, 1.5, 2.6),
-            b: (10.2, 1.5, 2.6),
-            bulge: 0.0,
-            yjust: Default::default(),
-            zjust: Default::default(),
-            rotation: 0.0,
-            start_ext: 0.0,
-            end_ext: 0.0,
-            join_start: BeamJoin::None,
-            join_end: BeamJoin::None,
-            top_level: None,
-        }])
-        .unwrap();
-    }
-    report("doubled", &m);
     let _ = std::fs::remove_dir_all(&dir);
 }
