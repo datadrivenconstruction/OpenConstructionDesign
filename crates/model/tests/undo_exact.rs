@@ -121,11 +121,6 @@ fn undo_exact_slab_move() {
 }
 
 #[test]
-fn undo_exact_roof_delete() {
-    one_undo("delete", |h| h.m.apply_edits(&[Edit::Delete { table: "roof", id: h.roof }]).unwrap());
-}
-
-#[test]
 fn undo_exact_roof_offset_in_batch() {
     one_undo("offset", |h| h.m.apply_edits(&[Edit::Roof { id: h.roof, offset: 0.5, overhang: 0.3, fascia: 0.0 }]).unwrap());
 }
@@ -176,7 +171,7 @@ fn undo_exact_several_steps_in_a_row() {
     states.push(project(&h.m));
     h.m.update_roof(h.roof, &gable(h.spec.level, h.spec.slab_type, 40.0)).unwrap();
     states.push(project(&h.m));
-    h.m.apply_edits(&[Edit::Delete { table: "roof", id: h.roof }]).unwrap();
+    h.m.delete_roof(h.roof).unwrap();
     let mut out = vec![];
     for (i, was) in states.iter().enumerate().rev() {
         h.m.undo().unwrap();
@@ -199,9 +194,81 @@ fn undo_exact_level_then_wall_in_batch() {
 }
 
 #[test]
-fn undo_exact_level_then_roof_delete_in_batch() {
-    one_undo("batch_level_delete", |h| {
-        let e = [Edit::Level { id: h.top, name: "Roof".into(), elevation: 6.6 }, Edit::Delete { table: "roof", id: h.roof }];
-        h.m.apply_edits(&e).unwrap()
+fn undo_exact_roof_delete() {
+    one_undo("delete", |h| h.m.delete_roof(h.roof).unwrap());
+}
+
+/// Several operations recorded as one step, the roof delete among them.
+#[test]
+fn undo_exact_level_then_roof_delete_in_one_step() {
+    one_undo("step_delete", |h| {
+        let (top, roof) = (h.top, h.roof);
+        h.m.step(|m| {
+            m.apply_edits(&[Edit::Level { id: top, name: "Roof".into(), elevation: 6.6 }])?;
+            m.delete_roof(roof)
+        })
+        .unwrap()
     });
+}
+
+fn draw(seed: &mut u64, n: usize) -> usize {
+    *seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+    ((*seed >> 33) % n as u64) as usize
+}
+
+fn pick(h: &House, seed: &mut u64) -> Edit {
+    let w = h.walls[draw(seed, 4)];
+    let step = draw(seed, 5) as f64 * 0.1 - 0.2;
+    let (a, b, t): ((f64, f64), (f64, f64), i64) = h
+        .m
+        .sql()
+        .query_row("SELECT ax, ay, bx, by, wtype FROM wall WHERE id=?1", [w], |r| Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?), r.get(4)?)))
+        .unwrap();
+    let spec = WallSpec { a, b, level: h.l2, base_offset: 0.0, height: 3.0 + step, wall_type: t, offset0: None };
+    let opening = OpeningSpec { along: 2.0 + step, width: 1.0, height: 1.2, sill: 0.9, kind: "window".into() };
+    match draw(seed, 9) {
+        0 => Edit::Level { id: h.top, name: "Roof".into(), elevation: 6.0 + step * 3.0 },
+        1 => Edit::Level { id: h.l2, name: "L2".into(), elevation: 3.0 + step },
+        2 => Edit::Roof { id: h.roof, offset: step + 0.3, overhang: 0.3, fascia: 0.0 },
+        3 => Edit::Wall { id: w, spec, bulge: 0.0 },
+        4 => Edit::Delete { table: "wall", id: w },
+        5 => Edit::NewWall { spec: WallSpec { a, b: (a.0 + 2.0 + step, a.1 + 2.0), ..spec }, bulge: 0.0 },
+        6 => Edit::NewOpening { wall: w, spec: opening, swing: Swing { side: false, hinge: false } },
+        7 => Edit::NewRoom(RoomSpec { level: h.l2, name: "S".into(), number: "2".into(), point: (2.0 + step, 2.0), height: 2.8 }),
+        _ => Edit::Slab { id: h.slab, level: h.l2, slab_type: h.spec.slab_type, offset: step },
+    }
+}
+
+/// Two to five edits in one step, with undo, redo and undo again.
+#[test]
+fn undo_exact_random_edits_in_one_step() {
+    let (mut out, mut ran) = (vec![], 0);
+    for case in 0..120u64 {
+        let mut seed = case + 1;
+        let mut h = house(&format!("random{case}"));
+        h.m.add_opening(h.walls[0], &OpeningSpec { along: 1.5, width: 0.9, height: 2.1, sill: 0.0, kind: "door".into() }).unwrap();
+        let edits: Vec<Edit> = (0..2 + draw(&mut seed, 4)).map(|_| pick(&h, &mut seed)).collect();
+        let before = project(&h.m);
+        if h.m.apply_edits(&edits).is_ok() {
+            ran += 1;
+            let after = project(&h.m);
+            h.m.undo().unwrap();
+            let mut bad = vec![];
+            differs(&project(&h.m), &before, "undo", "", &mut bad);
+            if bad.is_empty() {
+                h.m.apply_edits(&edits).unwrap();
+                differs(&project(&h.m), &after, "redo", "", &mut bad);
+                h.m.undo().unwrap();
+                differs(&project(&h.m), &before, "undo after redo", "", &mut bad);
+            }
+            if !bad.is_empty() {
+                out.push(format!("case {case} {edits:?}:\n{}", bad.join("\n")));
+            }
+        }
+        let path = h.path.clone();
+        drop(h.m);
+        let _ = std::fs::remove_file(path);
+    }
+    assert!(ran >= 40, "only {ran} cases were valid");
+    assert!(out.is_empty(), "{} of {ran} cases:\n{}", out.len(), out[..out.len().min(4)].join("\n"));
 }
