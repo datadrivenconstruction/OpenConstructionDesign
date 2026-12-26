@@ -979,6 +979,12 @@ impl Model {
         self.cut_list(false)
     }
 
+    /// The walls standing through a roof: what [`Self::cut_warnings_but_roofs`] leaves out.
+    pub fn roof_warnings(&self) -> Result<Vec<ElementWarning>, Error> {
+        let rising = crate::roofs::rising_walls(&self.db)?;
+        crate::roofs::through_roofs(&self.db, &rising)
+    }
+
     fn cut_list(&self, roofs: bool) -> Result<Vec<ElementWarning>, Error> {
         let db = &self.db;
         let mut out = vec![];

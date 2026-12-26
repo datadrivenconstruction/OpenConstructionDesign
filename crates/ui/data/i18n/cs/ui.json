@@ -176,6 +176,7 @@
  "recover.restored": "Model obnoven ze snímku",
  "warn.title": "Upozornění · {n}",
  "warn.none": "Bez upozornění",
+ "warn.roof_later": "Stěny procházející střechou se kontrolují při kontrole modelu",
  "warn.export": "Export…",
  "warn.exported": "Upozornění uložena: {path}",
  "warn.show": "Zobrazit",

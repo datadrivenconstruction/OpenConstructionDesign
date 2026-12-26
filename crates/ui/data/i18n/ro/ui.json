@@ -176,6 +176,7 @@
  "recover.restored": "Model restaurat din copie",
  "warn.title": "Avertismente · {n}",
  "warn.none": "Fără avertismente",
+ "warn.roof_later": "Pereții care trec prin acoperiș sunt verificați la verificarea modelului",
  "warn.export": "Exportă…",
  "warn.exported": "Avertismente salvate: {path}",
  "warn.show": "Arată",

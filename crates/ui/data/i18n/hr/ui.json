@@ -176,6 +176,7 @@
  "recover.restored": "Model vraćen iz snimke",
  "warn.title": "Upozorenja · {n}",
  "warn.none": "Nema upozorenja",
+ "warn.roof_later": "Zidovi koji probijaju krov provjeravaju se provjerom modela",
  "warn.export": "Izvezi…",
  "warn.exported": "Upozorenja spremljena: {path}",
  "warn.show": "Prikaži",

@@ -174,6 +174,7 @@
  "recover.restored": "Naibalik ang model mula sa snapshot",
  "warn.title": "Mga babala · {n}",
  "warn.none": "Walang babala",
+ "warn.roof_later": "Ang mga pader na tumatagos sa bubong ay sinusuri kasama ng pagsusuri ng modelo",
  "warn.export": "I-export…",
  "warn.exported": "Nai-save ang mga babala: {path}",
  "warn.show": "Ipakita",

@@ -377,21 +377,60 @@ pub(crate) mod tests {
         same_as_in_place(&a);
     }
 
-    /// The page has no worker: what stands through a roof is left to the model check there, and the
-    /// other warnings come as before.
-    #[test]
-    fn the_browser_leaves_the_roof_pass_to_the_model_check() {
+    /// A page in the browser: the list, then frames of `ctx` until past the quiet time.
+    fn page(a: &mut EditorApp, ctx: &egui::Context, held: bool) {
+        let pos = egui::pos2(1.0, 1.0);
+        let button = egui::PointerButton::Primary;
+        let press = egui::Event::PointerButton { pos, button, pressed: held, modifiers: Default::default() };
+        crate::web_files::play(true);
+        for _ in 0..2 {
+            ctx.begin_pass(egui::RawInput { events: vec![press.clone()], ..Default::default() });
+            a.refresh_warnings();
+            crate::shell::roof_pass::step(a, ctx);
+            let _ = ctx.end_pass();
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        crate::web_files::play(false);
+    }
+
+    fn page_app() -> (EditorApp, i64) {
         let mut ed = crate::editor::Editor::new_in_memory().unwrap();
         let wall = roofed(&mut ed);
         ed.model.sql().execute("INSERT INTO zone(name) VALUES('Empty')", []).unwrap();
         let mut a = EditorApp::new(ed, None, "t".into());
         a.ed.reload().unwrap();
-        crate::web_files::play(true);
+        (a, wall)
+    }
+
+    #[test]
+    fn the_browser_looks_through_the_roofs_once_the_hands_are_still() {
+        let (mut a, wall) = page_app();
+        let ctx = egui::Context::default();
+        page(&mut a, &ctx, true);
+        assert!(!told(&a, wall) && a.roof_pass.pending(), "a button is held: {:?}", a.warnings.1);
+        assert!(a.warnings.1.iter().any(|w| w.table == "zone") && !a.level_totals.is_empty());
+        a.ed.set_mode(crate::editor::Mode::Wall);
+        page(&mut a, &ctx, false);
+        assert!(!told(&a, wall), "a wall is being drawn");
+        a.ed.set_mode(crate::editor::Mode::Select);
+        page(&mut a, &ctx, false);
+        assert!(told(&a, wall) && !a.roof_pass.pending(), "{:?}", a.warnings.1);
+        assert_eq!(a.warnings.1.len(), a.warn_seen);
+
+        // an edit takes the finding away at once, before any pass
+        a.ed.selection = vec![Sel::Wall(wall)];
+        a.ed.delete_selection();
         a.refresh_warnings();
-        crate::web_files::play(false);
-        assert_eq!(a.warnings.0, a.ed.cache_key());
-        assert!(!told(&a, wall) && a.warnings.1.iter().any(|w| w.table == "zone"), "{:?}", a.warnings.1);
-        assert!(!a.level_totals.is_empty());
+        assert!(!told(&a, wall), "{:?}", a.warnings.1);
+    }
+
+    #[test]
+    fn above_the_limit_the_browser_leaves_the_roofs_to_the_model_check() {
+        let (mut a, wall) = page_app();
+        a.warn_bg.large = 0;
+        page(&mut a, &egui::Context::default(), false);
+        assert!(a.roof_pass.off && !a.roof_pass.pending() && !told(&a, wall), "{:?}", a.warnings.1);
+        assert!(a.warnings.1.iter().any(|w| w.table == "zone") && !a.level_totals.is_empty());
         let asked = a.ed.model.cut_warnings().unwrap();
         assert!(asked.iter().any(|w| w.id == wall && w.message.starts_with("stands through roof")), "{asked:?}");
     }

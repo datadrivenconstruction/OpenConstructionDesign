@@ -182,6 +182,7 @@
  "recover.restored": "استُعيد النموذج من اللقطة",
  "warn.title": "التحذيرات · {n}",
  "warn.none": "لا توجد تحذيرات",
+ "warn.roof_later": "تُفحَص الجدران التي تخترق السقف ضمن فحص النموذج",
  "warn.export": "تصدير…",
  "warn.exported": "حُفظت التحذيرات: {path}",
  "warn.show": "عرض",

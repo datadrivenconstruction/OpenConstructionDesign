@@ -97,6 +97,7 @@ pub(crate) mod faults;
 mod model_state;
 pub(crate) mod warn;
 mod warn_bg;
+mod roof_pass;
 #[cfg(test)]
 mod i18n_lint;
 #[cfg(test)]
@@ -348,6 +349,7 @@ pub struct EditorApp {
     warn_labels: warn::Labels,
     /// The check of a large model on a worker, and the model the shown warnings belong to.
     warn_bg: warn_bg::Bg,
+    roof_pass: roof_pass::Pass,
     warn_serial: u64,
     /// Number of warnings last found, for the toast about new ones.
     warn_seen: usize,
@@ -667,6 +669,7 @@ impl EditorApp {
             warn_uniq: vec![],
             warn_labels: Default::default(),
             warn_bg: Default::default(),
+            roof_pass: Default::default(),
             warn_serial: 0,
             warn_seen: 0,
             warn_file: false,
@@ -1403,6 +1406,7 @@ impl EditorApp {
         crate::level_ask::ui(self, ctx);
         self.watch_finite(ctx);
         self.refresh_warnings();
+        roof_pass::step(self, ctx);
         if let Some(d) = self.warn_bg.wake() {
             ctx.request_repaint_after(d);
         }

@@ -794,7 +794,7 @@ fn gather(a: &mut EditorApp, now: f64) -> View {
         soft: crate::gfx_ui::soft_chip(&a.view.gfx, c),
         gpu: a.backend.clone(),
         faults: faults::counts(&a.faults.list),
-        checking: a.warnings_stale(),
+        checking: a.warnings_stale() || a.roof_pass.pending(),
         pick: a.ed.pick_filter.clone(),
         pinned: a.sel_flags[1],
         msgs: msgs_view(&a.sh.toasts),

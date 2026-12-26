@@ -172,6 +172,7 @@
  "recover.restored": "已从快照恢复模型",
  "warn.title": "警告 · {n}",
  "warn.none": "无警告",
+ "warn.roof_later": "穿出屋顶的墙体在模型检查时核查",
  "warn.export": "导出…",
  "warn.exported": "警告已保存：{path}",
  "warn.show": "显示",

@@ -175,6 +175,7 @@
  "recover.restored": "Modelo restaurado a partir do instantâneo",
  "warn.title": "Avisos · {n}",
  "warn.none": "Nenhum aviso",
+ "warn.roof_later": "Paredes que atravessam um telhado são verificadas na verificação do modelo",
  "warn.export": "Exportar…",
  "warn.exported": "Avisos salvos: {path}",
  "warn.show": "Mostrar",

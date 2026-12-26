@@ -176,6 +176,7 @@
  "recover.restored": "המודל שוחזר מתמונת המצב",
  "warn.title": "אזהרות · {n}",
  "warn.none": "אין אזהרות",
+ "warn.roof_later": "קירות החודרים גג נבדקים בבדיקת המודל",
  "warn.export": "ייצא…",
  "warn.exported": "האזהרות נשמרו: {path}",
  "warn.show": "הצג",

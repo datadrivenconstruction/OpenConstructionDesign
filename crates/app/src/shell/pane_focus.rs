@@ -94,7 +94,7 @@ pub fn apply(ctx: &egui::Context, visible: [bool; 4], modal: bool) {
 
 /// True only while a text field owns the focus (`wants_keyboard_input` is true for any focused
 /// widget in egui 0.32, including the pane landmarks F6 itself focuses).
-fn text_focused(ctx: &egui::Context) -> bool {
+pub(super) fn text_focused(ctx: &egui::Context) -> bool {
     ctx.memory(|m| m.focused())
         .is_some_and(|id| egui::TextEdit::load_state(ctx, id).is_some())
 }
