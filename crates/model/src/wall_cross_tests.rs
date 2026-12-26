@@ -512,3 +512,142 @@ fn stacked_walls_and_walls_that_only_meet_keep_their_figures() {
     near(f.volume(tee), (5.0 - T / 2.0) * T * 3.0, 1e-9, "the stem of the T");
     near(f.volume(over), 4.0 * T * 3.0, 1e-9, "the wall above");
 }
+
+/// Three walls from one point, angles over 90°: together they cover what the plain strips do.
+const NODE: [W; 3] =
+    [((0.0, 0.0), (5.0, 0.0), 0.0, 3.0), ((0.0, 0.0), (-3.0, 3.0), 0.0, 3.0), ((0.0, 0.0), (-3.0, -3.0), 0.0, 3.0)];
+
+fn layered(f: &mut Fx) -> i64 {
+    let layer = |m: &str, t| LayerSpec { material: m.into(), thickness: t };
+    let t = f.m.add_wall_type("Layers", &[layer("Plaster", 0.02), layer("Brick", 0.15), layer("Plaster", 0.03)]).unwrap();
+    for (pos, core, p) in [(0, false, 5), (1, true, 1), (2, false, 5)] {
+        f.m.set_wall_layer_flags(t, pos, core, Some(p)).unwrap();
+    }
+    t
+}
+
+/// Every wall measures what its body does, all of them `want`.
+fn each_as_its_body(f: &Fx, walls: &[i64], want: f64, what: &str) -> Vec<String> {
+    let mut wrong = vec![];
+    let sum: f64 = walls.iter().map(|&w| f.volume(w)).sum();
+    if (sum - want).abs() > 1e-7 {
+        wrong.push(format!("{what}: together {sum}, not {want}"));
+    }
+    for &w in walls {
+        let (q, b) = (f.volume(w), f.body(w));
+        if (q - b).abs() > 1e-6 {
+            wrong.push(format!("{what}: wall {w} measures {q}, its body {b}"));
+        }
+    }
+    wrong
+}
+
+#[test]
+fn a_door_in_the_piece_between_three_walls_is_taken_from_the_wall_that_owns_it() {
+    let acute: [W; 3] =
+        [((0.0, 0.0), (5.0, 0.0), 0.0, 3.0), ((0.0, 0.0), (3.0, 3.0), 0.0, 3.0), ((0.0, 0.0), (0.0, 5.0), 0.0, 3.0)];
+    let mut uneven = NODE;
+    uneven[1].3 = 3.6;
+    let mut wrong = vec![];
+    for (name, node) in [("node", NODE), ("acute", acute), ("uneven", uneven)] {
+        for layers in [false, true] {
+            for host in 0..3 {
+                for along in [0.0, 0.04] {
+                    let mut f = fx();
+                    let kind = if layers { layered(&mut f) } else { f.kind };
+                    let ids = node.map(|w| f.typed(w, kind));
+                    let before = f.rows();
+                    let whole: f64 = ids.iter().map(|&w| f.volume(w)).sum();
+                    if name == "node" && !layers {
+                        near(whole, union(&node), 1e-7, "without a door");
+                    }
+                    f.m.add_opening(ids[host], &hole(along, 0.9, 0.0, 2.1)).unwrap();
+                    let what = format!("{name}, layers {layers}, door in {host} at {along}");
+                    wrong.extend(each_as_its_body(&f, &ids, whole - 0.9 * 2.1 * T, &what));
+                    f.m.assert_integrity();
+                    f.same_in_full();
+                    f.m.undo().unwrap();
+                    assert_eq!(f.rows(), before, "{what}: undone");
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn doors_of_two_walls_in_the_piece_between_three_are_taken_once() {
+    let mut f = fx();
+    let ids = NODE.map(|w| f.wall(w));
+    f.m.add_opening(ids[1], &hole(0.0, 0.9, 0.0, 2.1)).unwrap();
+    f.m.add_opening(ids[2], &hole(0.0, 0.8, 0.5, 2.0)).unwrap();
+    let cut = |w: W, width: f64| {
+        let d = v2(w.1 .0, w.1 .1) * (width / v2(w.1 .0, w.1 .1).len());
+        ring(((0.0, 0.0), (d.x, d.y), 0.0, 0.0), T)
+    };
+    let both = area(&clip_convex(&cut(NODE[1], 0.9), &cut(NODE[2], 0.8))).abs() * (2.1 - 0.5);
+    assert!(both > 1e-3);
+    let want = union(&NODE) - T * (0.9 * 2.1 + 0.8 * 2.0) + both;
+    let wrong = each_as_its_body(&f, &ids, want, "two doors");
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    f.same_in_full();
+}
+
+#[test]
+fn a_door_in_the_piece_between_three_walls_follows_their_tops() {
+    let mut wrong = vec![];
+    for host in 0..3 {
+        let mut f = fx();
+        let kind = layered(&mut f);
+        let ids = NODE.map(|w| f.typed(w, kind));
+        for (k, &w) in ids.iter().enumerate() {
+            let len = f.m.wall_length(w).unwrap();
+            f.m.set_wall_top_profile(w, Some(&[(0.0, 2.6 + 0.1 * k as f64), (len, 3.4)])).unwrap();
+        }
+        let whole: f64 = ids.iter().map(|&w| f.volume(w)).sum();
+        f.m.add_opening(ids[host], &hole(0.0, 0.9, 0.0, 2.1)).unwrap();
+        wrong.extend(each_as_its_body(&f, &ids, whole - 0.9 * 2.1 * T, &format!("door in {host}")));
+        f.same_in_full();
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn a_column_in_the_piece_between_three_walls_is_taken_out() {
+    let square = vec![v2(-0.2, -0.2), v2(0.2, -0.2), v2(0.2, 0.2), v2(-0.2, 0.2)];
+    let mut inside = 0.0;
+    for set in 1..8usize {
+        let on = (0..3).filter(|i| set >> i & 1 == 1);
+        let r = on.fold(square.clone(), |r, i| clip_convex(&r, &ring(NODE[i], T)));
+        if r.len() >= 3 {
+            inside += area(&r).abs() * if set.count_ones() % 2 == 1 { 1.0 } else { -1.0 };
+        }
+    }
+    let mut wrong = vec![];
+    for layers in [false, true] {
+        let mut f = fx();
+        let kind = if layers { layered(&mut f) } else { f.kind };
+        let ids = NODE.map(|w| f.typed(w, kind));
+        let before = f.rows();
+        column(&mut f, (0.0, 0.0));
+        let sum: f64 = ids.iter().map(|&w| f.volume(w)).sum();
+        let want = union(&NODE) - inside * 3.0;
+        if (sum - want).abs() > 1e-7 {
+            wrong.push(format!("layers {layers}: {sum}, not {want}"));
+        }
+        f.m.assert_integrity();
+        f.same_in_full();
+        f.m.undo().unwrap();
+        assert_eq!(f.rows(), before);
+        // a column and a door of another wall that share the piece
+        f.m.add_opening(ids[1], &hole(0.0, 0.9, 0.0, 2.1)).unwrap();
+        let open: f64 = ids.iter().map(|&w| f.volume(w)).sum();
+        column_up_to(&mut f, (0.0, 0.0), 3.0);
+        let less = open - ids.iter().map(|&w| f.volume(w)).sum::<f64>();
+        if !(less > 0.0 && less < inside * 3.0 + 1e-9) {
+            wrong.push(format!("layers {layers}: the column takes {less} beside a door"));
+        }
+        f.same_in_full();
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
