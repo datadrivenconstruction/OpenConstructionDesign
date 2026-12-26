@@ -19,6 +19,7 @@ fn member(id: i64, pts: &[[f64; 3]]) -> Member {
     Member {
         key: key("solid", id),
         shape: Shape::Open,
+        angle: false,
         depth: 0.2,
         axis: pts.to_vec(),
         closed: false,
@@ -670,6 +671,181 @@ fn solid_glass_is_glazing_and_not_what_only_has_the_word() {
     }
 }
 
+fn rect(w: f64, h: f64) -> Section {
+    Section::polygon(vec![v2(-w / 2.0, -h / 2.0), v2(w / 2.0, -h / 2.0), v2(w / 2.0, h / 2.0), v2(-w / 2.0, h / 2.0)])
+}
+
+#[test]
+fn a_full_turn_too_tight_to_bend_is_a_turned_part() {
+    let turned = |pts: &[(f64, f64)], end: f64| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let profile = Section::polygon(pts.iter().map(|&(x, y)| v2(x, y)).collect());
+        let form = Form::Revolve { profile, axis_o: v2(0.0, 0.0), axis_d: v2(0.0, 1.0), start: 0.0, end };
+        m.add_solid(&solid(l, "steel", form)).unwrap();
+        left_over(&m, &[K_BENT, K_RADIUS]).len()
+    };
+    let full = 2.0 * std::f64::consts::PI;
+    let cover = [(0.020, 0.0), (0.060, 0.0), (0.060, 0.006), (0.026, 0.006), (0.026, 0.030), (0.020, 0.030)];
+    let casing = [(0.14, 0.0), (0.24, 0.0), (0.24, 0.008), (0.148, 0.008), (0.148, 0.10), (0.14, 0.10)];
+    assert_eq!(turned(&cover, full), 0, "a turned cover");
+    assert_eq!(turned(&casing, full), 0, "a casing");
+    assert_eq!(turned(&casing, full / 2.0), 1, "a half of it is a bent piece");
+    // a ring the author calls bent keeps its radius, and a large rolled ring its finding
+    let ring = |mat: &str, profile: Section, radius: f64, key: &str| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let form = Form::Revolve { profile, axis_o: v2(-radius, 0.0), axis_d: v2(0.0, 1.0), start: 0.0, end: full };
+        m.add_solid(&solid(l, mat, form)).unwrap();
+        left_over(&m, &[key]).len()
+    };
+    assert_eq!(ring("S355;bent=hot", i_section(), 0.3, K_RADIUS), 1, "bent too tight");
+    assert_eq!(ring("S355", i_section(), 1.9, K_BENT), 1, "an I ring 3.8 m across");
+}
+
+#[test]
+fn a_section_swept_once_round_a_fine_ring_is_a_turned_part() {
+    // an angle for the wall of a hollow body. On a level ring `x` points to the centre and `y` along
+    // the axis; on an upright one `x` runs along the axis and `y` outwards
+    let wall = |x: f64, y: f64| {
+        let (a, b, t) = (x - 0.05, x + 0.05, 0.008);
+        let pts = [(a, y), (b, y), (b, y + t), (a + t, y + t), (a + t, y + 0.1), (a, y + 0.1)];
+        Section::polygon(pts.iter().map(|&(x, y)| v2(x, y)).collect())
+    };
+    // `turns` of 1.0 closes the ring; `upright` stands it in a vertical plane
+    let swept = |mat: &str, profile: Section, r: f64, sides: usize, turns: f64, upright: bool, key: &str| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let n = (sides as f64 * turns).round() as usize;
+        let pts = (0..=n)
+            .map(|i| {
+                let a = 2.0 * std::f64::consts::PI * i as f64 / sides as f64;
+                if upright { v3(0.0, r * a.cos(), 1.0 + r * a.sin()) } else { v3(r * a.cos(), r * a.sin(), 1.0) }
+            })
+            .collect();
+        m.add_solid(&solid(l, mat, Form::Sweep { profile, path: Path3::polyline(pts) })).unwrap();
+        left_over(&m, &[key]).len()
+    };
+    let casing = || wall(0.0, 0.3);
+    assert_eq!(swept("S355", casing(), 0.19, 96, 1.0, false, K_BENT), 0, "a casing");
+    assert_eq!(swept("S355", wall(0.0, 0.0), 0.19, 96, 1.0, true, K_BENT), 0, "a casing on a level axis");
+    assert_eq!(swept("S355", casing(), 0.19, 96, 1.0, true, K_BENT), 1, "0.3 m further out it is a large ring");
+    assert_eq!(swept("S355", casing(), 0.19, 96, 0.7, false, K_BENT), 1, "an opened ring stays judged");
+    assert_eq!(swept("S355", casing(), 0.19, 8, 1.0, false, K_BENT), 1, "an octagon frame is bent");
+    assert_eq!(swept("S355;bent=hot", casing(), 0.19, 96, 1.0, false, K_RADIUS), 1, "bent by its author");
+    // the section carried 0.6 m outwards of a small path is a large ring
+    assert_eq!(swept("S355", wall(-0.6, 0.3), 0.19, 96, 1.0, false, K_BENT), 1, "an offset section");
+    // an angle rolled into a ring and classed as a member is not excused, swept or revolved
+    let pts = (0..=96).map(|i| 2.0 * std::f64::consts::PI * f64::from(i % 96) / 96.0);
+    let path = Path3::polyline(pts.map(|a| v3(0.4 * a.cos(), 0.4 * a.sin(), 1.0)).collect());
+    let ring = Form::Revolve {
+        profile: wall(0.0, 0.0),
+        axis_o: v2(-0.4, 0.0),
+        axis_d: v2(0.0, 1.0),
+        start: 0.0,
+        end: 2.0 * std::f64::consts::PI,
+    };
+    for form in [Form::Sweep { profile: wall(0.0, 0.0), path }, ring] {
+        for (class, want) in [(None, 0), (Some("IfcMember"), 1)] {
+            let mut m = Model::open(":memory:").unwrap();
+            let l = m.add_level("L1", 0.0).unwrap();
+            let mut s = solid(l, "S355", form.clone());
+            s.ifc = class.map(|c| crate::solids::SolidIfc::new(c, None).unwrap());
+            m.add_solid(&s).unwrap();
+            assert_eq!(left_over(&m, &[K_BENT]).len(), want, "{class:?}");
+        }
+    }
+}
+
+#[test]
+fn a_beam_cut_back_to_a_column_face_has_met_its_node() {
+    let beam_from = |x: f64, y: f64| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        m.add_solid(&solid(l, "S355", Form::Extrusion { profile: rect(0.5, 0.3), start: 0.0, end: 4.0 })).unwrap();
+        let mut b = beam(l, x, y, 4.0 - x, "S355");
+        b.form = Form::Extrusion { profile: rect(0.16, 0.16), start: 0.0, end: 4.0 - x };
+        m.add_solid(&b).unwrap();
+        left_over(&m, &[K_AXIS]).len()
+    };
+    assert_eq!(beam_from(0.25, 0.0), 0, "on the face");
+    assert_eq!(beam_from(0.265, 0.0), 0, "room for an end plate");
+    assert_eq!(beam_from(0.265, 0.02), 1, "its line passes the column axis");
+    assert_eq!(beam_from(0.02, 0.0), 1, "drawn short inside the column");
+    // along the column's 0.3 side the face is at 0.15: 140 mm of air is no end plate
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    m.add_solid(&solid(l, "S355", Form::Extrusion { profile: rect(0.5, 0.3), start: 0.0, end: 4.0 })).unwrap();
+    let mut b = solid(l, "S355", Form::Extrusion { profile: rect(0.16, 0.16), start: 0.0, end: 3.0 });
+    b.frame = Frame { o: v3(0.0, 0.29, 3.0), x: v3(-1.0, 0.0, 0.0), y: v3(0.0, 0.0, 1.0), z: v3(0.0, 1.0, 0.0) };
+    m.add_solid(&b).unwrap();
+    assert_eq!(left_over(&m, &[K_AXIS]).len(), 1, "short of the face");
+}
+
+#[test]
+fn a_column_or_mullion_running_on_past_a_joint_misses_nothing() {
+    // an I column ending at 3 m; the strut's axis lies 80 mm lower and starts at `x`
+    let strut = |x: f64, y: f64| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        column(&mut m, l, 0.0, 0.0);
+        let mut b = beam(l, x, y, 3.0, "S355");
+        b.frame.o = v3(x, y, 2.92);
+        b.form = Form::Extrusion { profile: rect(0.14, 0.14), start: 0.0, end: 3.0 };
+        m.add_solid(&b).unwrap();
+        left_over(&m, &[K_AXIS]).len()
+    };
+    assert_eq!(strut(0.0025, 0.0), 0, "stopped on the web face");
+    assert_eq!(strut(0.0025, 0.02), 1, "passing the column axis");
+    assert_eq!(strut(0.02, 0.0), 1, "drawn short of the web");
+    // a mullion standing on the level of its transom's axis
+    let transom = |x: f64| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let form = Form::Extrusion { profile: rect(0.07, 0.07), start: 0.15, end: 3.0 };
+        m.add_solid(&solid(l, "S355", form)).unwrap();
+        let mut b = beam(l, x, 0.0, 1.5, "S355");
+        b.frame.o = v3(x, 0.0, 0.15);
+        b.form = Form::Extrusion { profile: rect(0.07, 0.07), start: 0.0, end: 1.5 };
+        m.add_solid(&b).unwrap();
+        left_over(&m, &[K_AXIS]).len()
+    };
+    assert_eq!(transom(0.035), 0, "stopped at the mullion face");
+    assert_eq!(transom(0.02), 1, "drawn short inside the mullion");
+}
+
+#[test]
+fn members_side_by_side_meet_no_node() {
+    let pair = |w: f64, h: f64, mat: &str, len: f64, at: [f64; 3]| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        for [x, y, z] in [[0.0; 3], at] {
+            let mut s = solid(l, mat, Form::Extrusion { profile: rect(w, h), start: 0.0, end: len });
+            s.frame.o = v3(x, y, z);
+            m.add_solid(&s).unwrap();
+        }
+        left_over(&m, &[K_AXIS]).len()
+    };
+    assert_eq!(pair(0.012, 0.012, "steel", 1.0, [0.03, 0.0, 0.0]), 0, "two handrail bars");
+    assert_eq!(pair(0.16, 0.04, "timber", 5.0, [0.0, 0.04, 0.0]), 0, "one on the other");
+    assert_eq!(pair(0.04, 0.16, "timber", 5.0, [0.04, 0.0, 0.0]), 0, "two lamellas");
+    assert_eq!(pair(0.012, 0.012, "steel", 1.0, [0.03, 0.0, 1.0]), 1, "a splice that misses");
+}
+
+#[test]
+fn faults_past_the_cap_keep_their_note() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let thread = Section::polygon(vec![v2(0.0, 0.0), v2(0.002, 0.0), v2(0.002, 0.002), v2(0.0, 0.002)]);
+    for k in 0..=500 {
+        let mut s = solid(l, "concrete", Form::Extrusion { profile: thread.clone(), start: 0.0, end: 1.0 });
+        s.frame.o = v3(f64::from(k), 0.0, 0.0);
+        m.add_solid(&s).unwrap();
+    }
+    let found = faults(&m, &CheckScope::All).unwrap();
+    assert!(found.iter().any(|f| f.msg_key == "ai.check.more"), "{}", found.len());
+}
+
 #[test]
 fn fittings_and_machine_parts_are_not_frame_members() {
     let square = |h: f64| Section::polygon(vec![v2(-h, -h), v2(h, -h), v2(h, h), v2(-h, h)]);
@@ -690,6 +866,75 @@ fn fittings_and_machine_parts_are_not_frame_members() {
     assert_eq!(miss(3.0, 0.02), 1, "a bracing bar");
     assert_eq!(miss(0.3, 0.008), 0, "a pin");
     assert_eq!(miss(3.0, 0.004), 0, "a weld bead");
+    // the same stub with gussets at its two ends, and a bracing angle with them, miss their node;
+    // lapped face to face on two parts along its length it is a cleat, whatever its length
+    let l_section = || Section::polygon(angle.iter().map(|&(x, y)| v2(x, y)).collect());
+    let slab = |x: (f64, f64), y: (f64, f64), z: (f64, f64)| {
+        let pts = vec![v2(x.0, y.0), v2(x.1, y.0), v2(x.1, y.1), v2(x.0, y.1)];
+        let form = Form::Extrusion { profile: Section::polygon(pts), start: z.0, end: z.1 };
+        let mut s = solid(0, "S355;ecc", form);
+        s.frame.o = v3(0.0, 0.0, 0.0);
+        s
+    };
+    let beside = |len: f64, others: &[((f64, f64), (f64, f64), (f64, f64))]| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        column(&mut m, l, 0.0, 0.0);
+        let mut bar = beam(l, 0.02, 0.0, len, "S355");
+        bar.form = Form::Extrusion { profile: l_section(), start: 0.0, end: len };
+        m.add_solid(&bar).unwrap();
+        for &(x, y, z) in others {
+            let mut s = slab(x, y, z);
+            s.level = l;
+            m.add_solid(&s).unwrap();
+        }
+        let miss = left_over(&m, &[K_AXIS]).len();
+        let listed = left_over(&m, &[K_FIXING]);
+        // the note is no task: a correct cleat leaves the critic nothing to correct
+        let tasks = faults(&m, &CheckScope::All).unwrap();
+        assert!(tasks.iter().all(|f| f.msg_key != K_FIXING), "{tasks:?}");
+        assert_eq!(listed.len(), usize::from(miss == 0), "{listed:?}");
+        assert!(listed.iter().all(|f| f.contains("solid:")), "{listed:?}");
+        miss
+    };
+    let ends = |len: f64| {
+        [((len + 0.02, len + 0.03), (-0.1, 0.1), (2.9, 3.1)), ((0.01, 0.02), (-0.1, 0.1), (2.9, 3.1))]
+    };
+    let under = |len: f64| ((0.02, len + 0.02), (-0.03, 0.07), (2.95, 2.97));
+    let side = |len: f64| ((0.02, len + 0.02), (-0.05, -0.03), (2.97, 3.07));
+    assert_eq!(beside(0.3, &ends(0.3)), 1, "a short member between two parts");
+    assert_eq!(beside(3.0, &ends(3.0)), 1, "a bracing angle");
+    assert_eq!(beside(0.3, &[under(0.3)]), 1, "lapped on one part only");
+    for len in [0.3, 0.6] {
+        assert_eq!(beside(len, &[under(len), side(len)]), 0, "a cleat of {len} m");
+    }
+    // covers, boards and a deck with packing lie on a member: it keeps its node. The column, the
+    // bar and the long beam each stop 20 mm short of the other member
+    type Lap = ((f64, f64), (f64, f64), (f64, f64));
+    let carrying = |profile: Section, len: f64, others: &[Lap]| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        column(&mut m, l, 0.0, 0.0);
+        let mut bar = beam(l, 0.02, 0.0, len, "S355");
+        bar.form = Form::Extrusion { profile, start: 0.0, end: len };
+        m.add_solid(&bar).unwrap();
+        for &(x, y, z) in others {
+            let mut s = slab(x, y, z);
+            s.level = l;
+            m.add_solid(&s).unwrap();
+        }
+        (left_over(&m, &[K_AXIS]).len(), left_over(&m, &[K_FIXING]).len())
+    };
+    let cover = |y: (f64, f64)| ((-0.055, 0.055), y, (0.0, 3.0));
+    let covers = [cover((0.1, 0.11)), cover((-0.11, -0.1))];
+    assert_eq!(carrying(i_section(), 3.0, &covers), (1, 0), "a column with two cover plates");
+    let board = |y: (f64, f64)| ((0.02, 3.02), y, (2.94, 3.06));
+    let boards = [board((0.02, 0.05)), board((-0.05, -0.02))];
+    assert_eq!(carrying(square(0.02), 3.0, &boards), (1, 0), "a bar with boards on both faces");
+    let decked = [((0.02, 3.02), (-0.5, 0.5), (3.1, 3.2)), ((0.02, 3.02), (0.05, 0.06), (2.95, 3.05))];
+    assert_eq!(carrying(i_section(), 3.0, &decked), (1, 0), "a beam with a deck and a packing");
+    let walled = [((0.02, 3.02), (-0.5, 0.5), (3.1, 3.2)), ((0.02, 3.02), (0.05, 0.15), (2.5, 3.5))];
+    assert_eq!(carrying(i_section(), 3.0, &walled), (1, 0), "an edge beam with a deck and a wall");
     // a triangular bead turned round a tube is no rolled section
     let mut m = Model::open(":memory:").unwrap();
     let l = m.add_level("L1", 0.0).unwrap();

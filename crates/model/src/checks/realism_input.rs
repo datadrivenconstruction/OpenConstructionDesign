@@ -10,8 +10,8 @@ use ddc_geom::gsolid::{Form, Frame, Path3, Section};
 use ddc_geom::{v3, V2, V3};
 
 use super::realism::{
-    near_pairs, BendMethod, Bolt, Input, Member, Part, Plate, Rebar, Shape, Stair, AXIS_TOL,
-    MIN_WALL,
+    min_bend_radius, near_pairs, BendMethod, Bolt, Input, Member, Part, Plate, Rebar, Shape, Stair,
+    AXIS_TOL, MIN_WALL,
 };
 use std::collections::HashMap;
 
@@ -24,6 +24,8 @@ const SAG: f64 = 1e-4;
 const MAX_ARC_PTS: usize = 2000;
 /// A joint turning the axis by more than this is a sharp bend, rad.
 const KINK: f64 = 0.5 * std::f64::consts::PI / 180.0;
+/// Largest outside radius of a turned or cast body, m: beyond it a full ring is a rolled one.
+const TURNED_RADIUS_MAX: f64 = 0.5;
 /// An extrusion shorter than this many section depths is a block, not a member.
 const MEMBER_ASPECT: f64 = 3.0;
 /// A frame member spans between nodes. Anything shorter or thinner than this is a piece of a
@@ -75,6 +77,8 @@ pub struct SectionInfo {
     /// Mean wall thickness of a thin-walled section: twice the area over the perimeter.
     pub thin: f64,
     pub centroid: V2,
+    /// Two legs: exactly two adjacent sides of the bounding box are faces of the outline.
+    pub angle: bool,
 }
 
 /// Whether an outline turns both ways, as every rolled open section does.
@@ -90,6 +94,25 @@ fn reentrant(pts: &[V2]) -> bool {
         right |= cross < -tol;
     }
     left && right
+}
+
+/// Whether two adjacent sides of the box of `pts`, and no other, are each mostly one edge.
+fn two_legs(pts: &[V2], lo: V2, hi: V2) -> bool {
+    let (w, h) = (hi.x - lo.x, hi.y - lo.y);
+    let tol = 1e-6 * w.max(h);
+    let edge = |on: &dyn Fn(V2) -> bool, span: &dyn Fn(V2, V2) -> f64, full: f64| {
+        (0..pts.len()).any(|i| {
+            let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+            on(a) && on(b) && span(a, b) >= 0.8 * full
+        })
+    };
+    let dx = |a: V2, b: V2| (a.x - b.x).abs();
+    let dy = |a: V2, b: V2| (a.y - b.y).abs();
+    let bottom = edge(&|p| p.y - lo.y <= tol, &dx, w);
+    let top = edge(&|p| hi.y - p.y <= tol, &dx, w);
+    let left = edge(&|p| p.x - lo.x <= tol, &dy, h);
+    let right = edge(&|p| hi.x - p.x <= tol, &dy, h);
+    (bottom != top) && (left != right)
 }
 
 pub fn section_info(s: &Section) -> Option<SectionInfo> {
@@ -128,7 +151,7 @@ pub fn section_info(s: &Section) -> Option<SectionInfo> {
     } else {
         Shape::Bar
     };
-    Some(SectionInfo { shape, depth: w.max(h), min_side, thin, centroid })
+    Some(SectionInfo { shape, depth: w.max(h), min_side, thin, centroid, angle: two_legs(&pts, lo, hi) })
 }
 
 fn world(f: &Frame, z0: f64, p: V3) -> [f64; 3] {
@@ -221,6 +244,55 @@ fn rodrigues(p: V3, o: V3, k: V3, a: f64) -> V3 {
     o + v * a.cos() + k.cross(v) * a.sin() + k * (k.dot(v) * (1.0 - a.cos()))
 }
 
+/// A full turn of machine size, tighter than a bar bends even hot, is a turned or cast body; one
+/// the author calls bent, or classes as a frame member, is judged as bent.
+fn turned(si: &SectionInfo, t: &Tags, member_class: bool, r: f64) -> bool {
+    !member_class
+        && t.bend.is_none()
+        && r + 0.5 * si.depth <= TURNED_RADIUS_MAX
+        && r < min_bend_radius(si.shape, si.depth, BendMethod::Hot)
+}
+
+/// Radius of the section's centroid where a polyline sweep goes once round a finely faceted
+/// circle: the same body as a full revolve. A coarse polygon is a bent frame.
+fn ring_radius(si: &SectionInfo, path: &Path3) -> Option<f64> {
+    let (first, last) = (*path.pts.first()?, *path.pts.last()?);
+    if path.smooth.is_some() || path.bulges.iter().any(|b| *b != 0.0) || (last - first).len() > 1e-6 {
+        return None;
+    }
+    let p = &path.pts[..path.pts.len() - 1];
+    let n = p.len();
+    if n < 24 {
+        return None;
+    }
+    let (u, v) = (p[n / 3] - p[0], p[2 * n / 3] - p[0]);
+    let w = u.cross(v);
+    if w.len() < 1e-12 {
+        return None;
+    }
+    let c = p[0] + (v.cross(w) * u.dot(u) + w.cross(u) * v.dot(v)) * (0.5 / w.dot(w));
+    let (axis, radius) = (w.normalized(), (p[0] - c).len());
+    let tol = (1e-3 * radius).max(2e-4);
+    let longest = 2.0 * radius * 10f64.to_radians().sin() + tol;
+    let mut turn = 0.0;
+    for i in 0..n {
+        let (a, b) = (p[i] - c, p[(i + 1) % n] - c);
+        if (a.len() - radius).abs() > tol || a.dot(axis).abs() > tol || (b - a).len() > longest {
+            return None;
+        }
+        turn += a.cross(b).dot(axis).atan2(a.dot(b));
+    }
+    if (turn.abs() - 2.0 * std::f64::consts::PI).abs() > 1e-3 {
+        return None;
+    }
+    // the section's frame at the start of the sweep: x to the left of the path, y upwards
+    let t0 = (p[1] - p[0]).normalized();
+    let left = v3(0.0, 0.0, 1.0).cross(t0);
+    let left = if left.len() < 1e-9 { v3(1.0, 0.0, 0.0) } else { left.normalized() };
+    let d = p[0] + left * si.centroid.x + t0.cross(left) * si.centroid.y - c;
+    Some((d - axis * d.dot(axis)).len())
+}
+
 /// Axis of a revolved section: the centroid turned about the revolve axis.
 fn revolve_axis(si: &SectionInfo, o: V2, d: V2, a0: f64, a1: f64) -> Option<(Vec<V3>, f64, bool)> {
     let l = d.len();
@@ -250,13 +322,14 @@ struct Built {
     ext: Option<([f64; 3], [f64; 3])>,
 }
 
-fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part: Part) -> Built {
+fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, member_class: bool, part: Part) -> Built {
     let mut member = None;
     let mut info = None;
     let mut ext = None;
     let mk = |si: &SectionInfo, axis: Vec<[f64; 3]>, closed: bool, radius: Option<f64>| Member {
         key: key.clone(),
         shape: si.shape,
+        angle: si.angle && si.shape == Shape::Open,
         depth: si.depth,
         axis,
         closed,
@@ -279,15 +352,18 @@ fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part
         Form::Sweep { profile, path } => {
             info = section_info(profile);
             if let Some(si) = info {
-                let (axis, radius) = path_axis(path);
-                let w = axis.iter().map(|p| world(frame, z0, *p)).collect();
-                member = Some(mk(&si, w, false, radius));
+                if !ring_radius(&si, path).is_some_and(|r| turned(&si, t, member_class, r)) {
+                    let (axis, radius) = path_axis(path);
+                    let w = axis.iter().map(|p| world(frame, z0, *p)).collect();
+                    member = Some(mk(&si, w, false, radius));
+                }
             }
         }
         Form::Revolve { profile, axis_o, axis_d, start, end } => {
             info = section_info(profile);
             if let Some(si) = info {
-                if let Some((axis, r, closed)) = revolve_axis(&si, *axis_o, *axis_d, *start, *end) {
+                let ring = revolve_axis(&si, *axis_o, *axis_d, *start, *end);
+                if let Some((axis, r, closed)) = ring.filter(|x| !(x.2 && turned(&si, t, member_class, x.1))) {
                     let w = axis.iter().map(|p| world(frame, z0, *p)).collect();
                     member = Some(mk(&si, w, closed, Some(r)));
                 }
@@ -438,7 +514,7 @@ fn solids(m: &Model, inp: &mut Input) -> Result<(), Error> {
         // the class of the name, so that glass wool or foam glass is insulation, not glazing
         let glass = crate::material_look::look_of(&s.material).is_some_and(|l| l.key == "glass");
         let part = Part { key: key.clone(), bbox: q.bbox, min_dim: min_ext, mesh, volume: q.volume, area: q.area, glass, thin_ok: false };
-        let mut b = build(key, &s.form, &s.frame, z0, &tags, part);
+        let mut b = build(key, &s.form, &s.frame, z0, &tags, is_member_class(s.ifc.as_ref()), part);
         if let (Some(mb), Some(si)) = (&mut b.member, &b.info) {
             mb.bearing = load_bearing(s.ifc.as_ref(), &s.material, si, &tags);
         }
@@ -475,6 +551,10 @@ fn comes_thin(material: &str, si: Option<&SectionInfo>, size: f64) -> bool {
 
 /// Whether a linear body carries loads. A class decides; without one (or as a proxy) a frame
 /// material, a bent tag or a thin rolled section does, so stones, bricks and finishes are left out.
+fn is_member_class(ifc: Option<&SolidIfc>) -> bool {
+    ifc.is_some_and(|c| matches!(c.class.as_str(), "IfcColumn" | "IfcBeam" | "IfcMember"))
+}
+
 fn load_bearing(ifc: Option<&SolidIfc>, material: &str, si: &SectionInfo, tags: &Tags) -> bool {
     match ifc.map(|c| c.class.as_str()) {
         Some("IfcColumn" | "IfcBeam" | "IfcMember" | "IfcPile") => return true,
