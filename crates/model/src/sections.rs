@@ -847,6 +847,10 @@ impl Model {
         solids.iter().zip(hides).filter(|(_, h)| *h).for_each(|(s, _)| add(&s.2));
         vb.structural.iter().for_each(|b| add(&b.2));
         vb.parts.iter().flat_map(|p| &p.2).for_each(|(_, b)| add(&b.to_mesh()));
+        // their cut face hides what is behind it, as the one of a prism does
+        if is_cut {
+            vb.parts.iter().flat_map(|p| &p.2).for_each(|(_, b)| tris.extend(cut_faces(b, a, u)));
+        }
         let left = cap.saturating_sub(tris.len());
         comps.faces(&seen_comps, left, &mut tris);
         let fr = Frame {
@@ -1208,6 +1212,35 @@ fn building_extent(prims: &[ViewPrim], site: &std::collections::HashSet<(&'stati
         }
     }
     (bb[0].is_finite() && bb[2] > bb[0] && bb[3] > bb[1]).then_some(bb)
+}
+
+/// Triangles of the face a section along a→u makes in a body, turned to the viewer.
+fn cut_faces(b: &ddc_geom::csg::Body, a: V2, u: V2) -> Vec<[ddc_geom::V3; 3]> {
+    let n = v2(-u.y, u.x);
+    let (lo, hi) = b
+        .polys
+        .iter()
+        .flat_map(|p| &p.pts)
+        .map(|p| n.dot(v2(p.x, p.y) - a))
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), d| (l.min(d), h.max(d)));
+    let Some(d) = cut_depth(lo, hi) else { return vec![] };
+    let o = a + n * d;
+    let mut rings = ddc_geom::mass::vertical_rings(b, o, u);
+    let area = |r: &Vec<V2>| section::signed_area(r);
+    if rings.iter().max_by(|x, y| area(x).abs().total_cmp(&area(y).abs())).is_some_and(|r| area(r) < 0.0) {
+        rings.iter_mut().for_each(|r| r.reverse());
+    }
+    let mut out = vec![];
+    for (outer, holes) in nest(&rings) {
+        let pts: Vec<V2> = outer.iter().chain(holes.iter().flatten()).copied().collect();
+        let at = |i: usize| {
+            let p = o + u * pts[i].x;
+            ddc_geom::v3(p.x, p.y, pts[i].y)
+        };
+        let ts = ddc_geom::mesh_ops::triangulate_region(&outer, &holes).unwrap_or_default();
+        out.extend(ts.into_iter().map(|t| t.map(at)));
+    }
+    out
 }
 
 /// Section outlines: outer ones (counter-clockwise) with their holes.
