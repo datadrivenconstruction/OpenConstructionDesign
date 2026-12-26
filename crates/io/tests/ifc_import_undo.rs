@@ -464,6 +464,60 @@ fn the_export_after_an_undone_import_is_the_one_before() {
     assert!(text(&m) == own, "the export after both imports undone");
 }
 
+/// The newest import taken back as a step alone, and that undone: the project is the one before,
+/// its export too, and one more import of the file makes no second level, type or material.
+#[test]
+fn an_import_taken_back_alone_and_brought_back_leaves_the_project_as_it_was() {
+    let (first, second) = every_kind();
+    let mut m = Model::open(":memory:").unwrap();
+    let shared = ["level", "wall_type", "wall_type_layer", "slab_type", "slab_type_layer", "member_type", "comp_type", "material"];
+    let shared = shared.map(|t| format!("SELECT * FROM {t}"));
+    let shared: Vec<&str> = shared.iter().map(String::as_str).collect();
+    for file in [&first, &second] {
+        let without = project(&m);
+        import_ifc(&mut m, file.as_bytes()).unwrap();
+        let (with, export, types) = (project(&m), text(&m), rows(&m, &shared));
+        let key: String = m.sql().query_row("SELECT source FROM ext_ref LIMIT 1", [], |r| r.get(0)).unwrap();
+        assert_eq!(m.shared_rows_changed(&key).unwrap(), Some(false));
+        let step: i64 = m.sql().query_row("SELECT max(seq) FROM op", [], |r| r.get(0)).unwrap();
+        m.revert_op(step).unwrap();
+        same(&project(&m), &without, "the import taken back alone");
+        m.undo().unwrap();
+        same(&project(&m), &with, "and brought back");
+        assert!(text(&m) == export, "the export is the one before");
+        assert_eq!(m.shared_rows_changed(&key).unwrap(), Some(false));
+        import_ifc(&mut m, file.as_bytes()).unwrap();
+        assert_eq!(rows(&m, &shared), types, "imported once more");
+        m.undo().unwrap();
+    }
+}
+
+/// What was set here on an imported railing outlives another import, and its undo.
+#[test]
+fn another_import_keeps_the_own_properties_and_the_phase_of_a_railing() {
+    let (mut p, level, _) = house();
+    p.add_railing(&RailingSpec::new(level, RailingHost::Path(vec![(0.0, 15.0, 0.0), (4.0, 15.0, 0.0)]))).unwrap();
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, export_ifc(&p).unwrap().as_bytes()).unwrap();
+    let rail = ids(&m, "railing")[0];
+    // not the phase new elements get
+    let phase: i64 = m.sql().query_row("SELECT min(id) FROM phase", [], |r| r.get(0)).unwrap();
+    sql(&m, &format!("INSERT OR REPLACE INTO elem_phase(kind,ref,created,demolished) VALUES ('railing',{rail},{phase},NULL)"));
+    sql(&m, &format!("INSERT INTO prop(kind,ref,key,value,unit) VALUES ('railing',{rail},'Note','keep','')"));
+    let own = |m: &Model| {
+        let prop = format!("SELECT value FROM prop WHERE kind='railing' AND ref={rail} AND key='Note'");
+        let phase = format!("SELECT created, demolished FROM elem_phase WHERE kind='railing' AND ref={rail}");
+        rows(m, &[&prop, &phase])
+    };
+    let was = own(&m);
+    assert_eq!(was.len(), 2);
+    p.add_railing(&RailingSpec::new(level, RailingHost::Path(vec![(0.0, 17.0, 0.0), (4.0, 17.0, 0.0)]))).unwrap();
+    import_ifc(&mut m, export_ifc(&p).unwrap().as_bytes()).unwrap();
+    assert_eq!((own(&m), count(&m, "railing")), (was.clone(), 2));
+    m.undo().unwrap();
+    assert_eq!((own(&m), count(&m, "railing")), (was, 1));
+}
+
 /// The path of one older railing gets a point in the second file, that of the other loses one.
 #[test]
 fn undo_of_an_import_brings_the_old_path_of_a_railing_back() {
