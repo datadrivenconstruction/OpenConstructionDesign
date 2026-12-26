@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+name: link tests probe
+# PROBE, not for merge: app, model and cli tests with the gated features on the idle-frames repair
+on:
+  push:
+    branches: [fix/idle-frames-probe-213]
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  link:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: false
+      - uses: mozilla-actions/sccache-action@v0.0.9
+      - name: tests
+        env:
+          DDC_REQUIRE_GPU: "1"
+          DDC_GOLDEN_REQUIRE: "1"
+        run: |
+          export SCCACHE_GHA_ENABLED=true RUSTC_WRAPPER=sccache
+          export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
+          rc=0
+          run() { echo "== $*"; "$@" > t.log 2>&1 || rc=1; grep -E "^error|panicked|FAILED|^test result: F|\.\.\. FAILED|^failures:|^    [a-z_0-9:]+$|a_kept_read|idle_frames" t.log | head -150; grep -E "^test result" t.log | awk '{p+=$4; f+=$6} END {print "passed", p, "failed", f}'; }
+          run cargo test --locked -p ddc-model --features test-hooks --no-fail-fast
+          run cargo test --locked -p ddc-cli --features link --no-fail-fast
+          run cargo test --locked -p ddc-app --features test-hooks --no-fail-fast
+          exit $rc
