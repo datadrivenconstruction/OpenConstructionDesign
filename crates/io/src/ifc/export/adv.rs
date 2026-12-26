@@ -271,8 +271,8 @@ pub(super) fn face_set(c: &mut Ctx, pos: &[V3], tris: &[[u32; 3]], dz: f64) -> u
 }
 
 /// The form whose body is the drawn `body` of a mass: its own, with the void forms joined to it
-/// cut out. None when something else cuts the mass.
-fn drawn_form(model: &Model, id: i64, sp: &MassSpec, joins: &[Join], body: &MassBody) -> Option<Form> {
+/// cut out, and the body it evaluates to. None when something else cuts the mass.
+fn drawn_form(model: &Model, id: i64, sp: &MassSpec, joins: &[Join], body: &MassBody) -> Option<(Form, MassBody)> {
     let elev = |l: i64| -> Option<f64> {
         model.sql().query_row("SELECT elevation FROM level WHERE id=?1", [l], |r| r.get(0)).ok()
     };
@@ -291,8 +291,9 @@ fn drawn_form(model: &Model, id: i64, sp: &MassSpec, joins: &[Join], body: &Mass
         let b = if dz == 0.0 { v.form } else { Form::Move { base: Box::new(v.form), d: (0.0, 0.0, dz) } };
         form = Form::Bool { op: BoolOp::Subtract, a: Box::new(form), b: Box::new(b) };
     }
-    let (want, got) = (body.volume(), form.eval().ok()?.volume());
-    ((want - got).abs() <= (1e-6 * want.abs()).clamp(1e-9, 1e-6)).then_some(form)
+    let own = form.eval().ok()?.translated(V3 { x: 0.0, y: 0.0, z: elev(sp.level)? });
+    let (want, got) = (body.volume(), own.volume());
+    ((want - got).abs() <= (1e-6 * want.abs()).clamp(1e-9, 1e-6)).then_some((form, own))
 }
 
 /// Mass forms of a level -> IfcBuildingElementProxy with ObjectType = form kind; the polyhedral
@@ -315,6 +316,14 @@ pub(super) fn masses(
         let Ok(body) = model.joined_body("mass", id).or_else(|_| model.mass_body(id)) else {
             c.g.warnings.push(format!("mass {id} '{}': geometry error, not exported", sp.name));
             continue;
+        };
+        if joins.is_none() {
+            *joins = Some(model.joins().map_err(|e| e.to_string())?);
+        }
+        // the import evaluates the form again: the same evaluation splits the faces the same way
+        let (form, body) = match drawn_form(model, id, &sp, joins.as_deref().unwrap_or_default(), &body) {
+            Some((f, own)) => (Some(f), own),
+            None => (None, body),
         };
         let (pos, rings) = body.polygon_rings(1e-7);
         if rings.is_empty() {
@@ -352,10 +361,6 @@ pub(super) fn masses(
             ("InPlace", flag(sp.inplace)),
             ("Use", format!("IFCLABEL({})", text(if sp.inplace { "in-place" } else { "conceptual" }))),
         ];
-        if joins.is_none() {
-            *joins = Some(model.joins().map_err(|e| e.to_string())?);
-        }
-        let form = drawn_form(model, id, &sp, joins.as_deref().unwrap_or_default(), &body);
         if form.is_none() {
             c.g.warnings.push(format!(
                 "mass {id} '{}' is cut by another element: its body is in the file, an import reads it as a plain body",

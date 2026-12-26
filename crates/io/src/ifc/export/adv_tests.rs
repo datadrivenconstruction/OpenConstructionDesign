@@ -362,6 +362,44 @@ fn the_drawn_body_of_a_mass_counts() {
     assert!((volume(&plan.meshes[0]) - want).abs() < 1e-4);
 }
 
+/// Round masses with round void forms, enough faces for the mesh boolean: the untouched file is
+/// read as the same mass.
+#[test]
+fn a_round_mass_with_round_voids_comes_back() {
+    let round = |x: f64, rad: f64, z0: f64, h: f64| Form::Extrude {
+        ring: (0..80)
+            .map(|i| (i as f64 * std::f64::consts::TAU / 80.0).sin_cos())
+            .map(|(s, c)| (x + rad * c, rad * s))
+            .collect(),
+        z0,
+        h,
+        ids: vec![],
+    };
+    for voids in [vec![0.3], vec![-2.1, 2.2]] {
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_level("L1", 0.0).unwrap();
+        let l = m.add_level("L2", 3.5).unwrap();
+        let mut add = |name: &str, void: bool, form: Form| {
+            m.add_mass(&MassSpec { level: l, name: name.into(), void, inplace: false, form }).unwrap()
+        };
+        let id = add("Drum", false, round(0.0, 5.0, 0.0, 6.0));
+        let cuts: Vec<i64> = voids.iter().map(|x| add("Hole", true, round(*x, 1.3, 2.0, 5.0))).collect();
+        for c in cuts {
+            m.join_geometry(("mass", id), ("mass", c)).unwrap();
+        }
+        let body = m.mass_body(id).unwrap();
+        assert!(body.polys.len() * body.polys.len() >= ddc_geom::csg2::MESH_PAIRS, "{}", body.polys.len());
+        let want = m.joined_body("mass", id).unwrap().volume();
+        assert!(want < body.volume() - 1.0);
+        let (t, named) = export_ifc_with(&m, &opts(IfcSchema::Ifc4)).unwrap();
+        assert!(!named.iter().any(|w| w.contains("mass")), "{named:?}");
+        let plan = plan_bytes(t.as_bytes()).unwrap();
+        let got = (plan.masses.len(), plan.meshes.len());
+        assert_eq!(got, (1, 0), "{} voids: {:?}", voids.len(), plan.report.warnings);
+        assert!((plan.masses[0].spec.form.eval().unwrap().volume() - want).abs() < 1e-5);
+    }
+}
+
 /// A mass that is cut in one version of the file and whole in the next stands once in the
 /// project, and undo brings the earlier row back.
 #[test]
