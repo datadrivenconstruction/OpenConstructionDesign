@@ -2012,7 +2012,7 @@ mod tests {
             scene_meshes(&ed.model, crate::scene_origin::SceneOrigin::default(), &mut meshes);
             for m in &meshes {
                 let id = mass_of_element(&ed.model, m.element).unwrap();
-                eprintln!("PIC {what} mesh {id} {:?} {:?}", m.positions, m.indices);
+                eprintln!("PIC {what} mesh {id} {:?} {:?}", m.positions, m.triangles);
             }
             for (id, rings) in plan_sections(&ed.model, 1.0) {
                 eprintln!("PIC {what} plan {id} {:?}", rings.iter().map(|r| r.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>()).collect::<Vec<_>>());
