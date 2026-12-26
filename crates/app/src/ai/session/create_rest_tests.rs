@@ -122,3 +122,38 @@ fn ai_axis_adjustment_matches_the_axis_panel() {
         refused(&mut ed, "analytical_adj", item, why);
     }
 }
+
+/// A beam drawn at a storey's elevation hangs under it, as with the beam tool; one drawn at any
+/// other height, sloped or with its own `zjust` lies on its line as it always did.
+#[test]
+fn ai_beam_at_a_storey_ends_at_its_floor() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let l0 = ed.level;
+    let z0 = ed.model.level_list().unwrap().iter().find(|l| l.0 == l0).unwrap().2;
+    let l1 = ed.model.add_level("Upper", z0 + 3.0).unwrap();
+    ed.model.add_member_type("B 300x500", &ddc_model::MemberShape::Rect { b: 0.3, h: 0.5 }, "Concrete").unwrap();
+    ed.reload().unwrap();
+    for (k, level, za, zb, just, want) in [
+        (0, l0, 3.0, 3.0, None, (2.5, 3.0)),
+        (1, l1, 0.0, 0.0, None, (2.5, 3.0)),
+        (2, l0, 2.6, 2.6, None, (2.35, 2.85)),
+        (3, l0, 3.0, 3.0, Some("center"), (2.75, 3.25)),
+        (4, l0, 3.0, 3.0, Some("bottom"), (3.0, 3.5)),
+        (5, l0, 2.6, 2.6, Some("top"), (2.1, 2.6)),
+    ] {
+        let y = 10.0 * k as f64;
+        let mut item = json!({"a": [0, y, za], "b": [6, y, zb], "level": level, "type": "B 300x500"});
+        if let Some(j) = just {
+            item["zjust"] = json!(j);
+        }
+        let mut r = PureRun::of_editor(&ed, &format!("acr_beam_{k}"));
+        let o = r.call("create_elements", &json!({"title": "t", "cat": "beam", "items": [item]}));
+        assert!(!o.is_error, "{k}: {}", o.text);
+        r.apply(&mut ed, &ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
+        let id: i64 = ed.model.sql().query_row("SELECT max(id) FROM beam", [], |r| r.get(0)).unwrap();
+        let mesh = ed.model.member_mesh("beam", id).unwrap();
+        let (lo, hi) = mesh.positions.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), p| (l.min(p.z), h.max(p.z)));
+        assert!((lo - z0 - want.0).abs() < 1e-6 && (hi - z0 - want.1).abs() < 1e-6, "{k}: {lo}..{hi}, wanted {want:?} over {z0}");
+    }
+    refused(&mut ed, "beam", json!({"a": [0, 90, 3], "b": [6, 90, 3], "zjust": "upper"}), "bottom, center or top");
+}

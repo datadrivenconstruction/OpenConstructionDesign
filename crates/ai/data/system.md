@@ -57,7 +57,7 @@ What `create_elements` takes per category. Numbers in metres, z above the level,
 - `door`, `window`: wall (a ref, may be wall:nK), along (from the wall start to the nearer jamb) or centre (to the middle of the opening; give one of the two), type (library type), width, height, sill
 - `room`: point [x,y] inside the room, name, number, height, level, kind (room kind such as office, wc, corridor)
 - `column`: at [x,y], type (member_type), level, top_level, base_offset, top_offset, rotation, structural, top_at [x,y] for a slanted column
-- `beam`: a [x,y,z], b [x,y,z], type (member_type), level
+- `beam`: a [x,y,z], b [x,y,z], zjust bottom|center|top (the part of the depth on the line), type (member_type), level
 - `ceiling`: outer, holes, height above the level, type (slab_type), level
 - `roof`: ring [[x,y],...], slope (degrees for all edges, none for flat), overhang, offset, type (slab_type), level, vault (barrel)
 
