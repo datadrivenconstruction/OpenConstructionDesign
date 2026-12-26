@@ -12,6 +12,8 @@
 @group(1) @binding(5) var shadow_raw: texture_2d<f32>;
 // seen at every pixel of the pre-pass: x the element, yzw the plane of its face (`fs_seen`)
 @group(1) @binding(7) var id_tex: texture_2d<u32>;
+// how far back an edge can still show (line_gate.wgsl); one empty texel without that pass
+@group(1) @binding(8) var gate_tex: texture_2d<f32>;
 // leaf card pictures (`leaves.rs`): x coverage, y tone; broad-leaf layers 0..2, needles 3
 @group(0) @binding(3) var leaf_tex: texture_2d_array<f32>;
 @group(0) @binding(4) var leaf_smp: sampler;
@@ -573,25 +575,34 @@ fn line_depth(i: VOut, px: f32) -> f32 {
     let z = i.clip.z;
     let ip = vec2<i32>(i.clip.xy);
     let last = vec2<i32>(textureDimensions(depth_tex)) - vec2<i32>(1);
+    let tol = 1e-4 + 1e-6 * max(max(abs(i.world.x), abs(i.world.y)), abs(i.world.z));
+    // the pixel itself first: most hidden lines lie under the face seen there, and then no
+    // neighbour has to be asked for its plane
+    let at = clamp(ip, vec2<i32>(0), last);
+    let seen = textureLoad(id_tex, at, 0);
+    let d = textureLoad(depth_tex, at, 0).x;
+    let id = seen.x;
     var lo = 2.0;
     var hi = 0.0;
     var under = false;
-    let tol = 1e-4 + 1e-6 * max(max(abs(i.world.x), abs(i.world.y)), abs(i.world.z));
+    if (id == i.elem) {
+        lo = min(lo, d);
+        hi = max(hi, d);
+    } else if (id != GROUND_ID) {
+        under = behind_plane(seen, i.world, tol, px);
+    }
     for (var k = 0; k < 9; k = k + 1) {
+        if (k == 4) { continue; }
         let q = clamp(ip + vec2<i32>(k % 3 - 1, k / 3 - 1), vec2<i32>(0), last);
-        let sq = textureLoad(id_tex, q, 0);
-        let e = sq.x;
-        let dq = textureLoad(depth_tex, q, 0).x;
+        let e = textureLoad(id_tex, q, 0).x;
         if (e == i.elem) {
+            let dq = textureLoad(depth_tex, q, 0).x;
             lo = min(lo, dq);
             hi = max(hi, dq);
-        } else if (e != GROUND_ID) {
-            under = under || behind_plane(sq, i.world, tol, px);
+        } else if (!under && e != GROUND_ID) {
+            under = behind_plane(textureLoad(id_tex, q, 0), i.world, tol, px);
         }
     }
-    let at = clamp(ip, vec2<i32>(0), last);
-    let d = textureLoad(depth_tex, at, 0).x;
-    let id = textureLoad(id_tex, at, 0).x;
     if (hi > 0.0) {
         if (z >= d || z >= (2.0 * lo - hi) * 0.9999) { return min(max(z, hi) * 1.00001, 1.0); }
         // an edge on the far side of its own body: its faces hide it
@@ -601,7 +612,6 @@ fn line_depth(i: VOut, px: f32) -> f32 {
     // space, not depth: both sides are f32 world points and a plane from the same pixel, so the
     // error is a few ulp of the coordinates (1 mm at 1 km), whatever the distance, slope or depth
     // format. Anything under a face (a covered bar) is off its plane by its full cover.
-    let seen = textureLoad(id_tex, at, 0);
     let o = bitcast<vec2<f32>>(seen.yz);
     let m = plane_normal(o);
     let off = dot(m, i.world) - bitcast<f32>(seen.w);
@@ -625,10 +635,12 @@ fn fs_line(i: VOut) -> LineOut {
     var o: LineOut;
     // the world size of a pixel along the line, before any branch
     let px = max(length(dpdx(i.world)), length(dpdy(i.world)));
-    o.color = line_ink(i);
-    o.depth = line_depth(i, px);
+    let px_m = length(dpdx(i.world)) + length(dpdy(i.world));
+    // far behind what is seen here: out after one read, before the dear part below
+    let gate = textureLoad(gate_tex, min(vec2<i32>(i.clip.xy), vec2<i32>(textureDimensions(gate_tex)) - vec2<i32>(1)), 0).x;
+    if (i.clip.z >= gate) { o.depth = line_depth(i, px); }
     // the far end is also the cleared depth: a hidden line must not pass where nothing is drawn
-    if (o.depth <= 0.0) { discard; }
+    if (o.depth <= 0.0) { discard; } else { o.color = line_ink_at(i, px_m); }
     return o;
 }
 
@@ -705,6 +717,10 @@ fn ground_px_m(px: vec2<f32>, z: f32) -> f32 {
 // Edges and the ground grid, apart from `shade`: a software adapter runs every branch of the
 // function a fragment is in, so a line must not pay for the materials of a face.
 fn line_ink(i: VOut) -> vec4<f32> {
+    return line_ink_at(i, length(dpdx(i.world)) + length(dpdy(i.world)));
+}
+
+fn line_ink_at(i: VOut, px_m: f32) -> vec4<f32> {
     let p = picked(i);
     let selected = p.x;
     let hovered = p.y;
@@ -721,7 +737,6 @@ fn line_ink(i: VOut) -> vec4<f32> {
         // wireframe and x-ray in the dark theme: light edges over a dark background
         if (dark > 0.5 && u.style.x > 2.5) { c = vec3<f32>(0.78, 0.81, 0.86); }
         // a pixel wider than a few centimetres sees many members: thinner ink, no grey haze
-        let px_m = length(dpdx(i.world)) + length(dpdy(i.world));
         return vec4<f32>(c, mix(0.55, 0.7, dark) * mix(1.0, 0.45, smoothstep(0.03, 0.25, px_m)));
     }
     // ground grid: thin, fades with distance from the look-at point (relative to camera distance)

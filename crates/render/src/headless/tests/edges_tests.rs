@@ -279,3 +279,37 @@ fn short_edges_on_a_software_adapter_stay_close_to_every_line() {
     }
     assert!(moved > 0, "nothing was shortened");
 }
+
+/// Hidden edges leave early on a software adapter: the picture is the same to the last bit, on
+/// thin parts, flush and grazing faces, near and far.
+#[test]
+fn hidden_edges_that_leave_early_change_no_pixel() {
+    use crate::renderer::line_gate::OFF;
+    let (plate, cam) = box_on_plate();
+    let block = crate::synth::generate(&crate::synth::SynthSpec { elements: 2000, ..Default::default() });
+    let mut whole = OrbitCamera::default();
+    whole.fit(&block.bounds.unwrap(), 1.6);
+    let low = OrbitCamera { pitch: 0.03, distance: whole.distance * 0.4, ..whole };
+    let rows = [14.0, 90.0, 420.0].map(row_camera);
+    for (name, scene, cams) in [("plate", &plate, vec![cam]), ("railings", &railings(), rows.to_vec()), ("block", &block, vec![whole, low])] {
+        let Ok(mut v) = Views::new(scene, 1, (640, 360)) else { return gpu_skipped("no picture") };
+        v.r.redraw_at_rest = true;
+        for samples in [1, 4] {
+            v.fx = Some(FrameFx { samples, ..fx(true, true) });
+            for (k, cam) in cams.iter().enumerate() {
+                let mut frame = |off: bool| {
+                    OFF.set(off);
+                    let mut last = vec![];
+                    for _ in 0..3 {
+                        last = v.frame(std::slice::from_ref(cam)).remove(0);
+                    }
+                    OFF.set(false);
+                    last
+                };
+                let (full, early) = (frame(true), frame(false));
+                let n = full.chunks(4).zip(early.chunks(4)).filter(|(a, b)| a != b).count();
+                assert_eq!(n, 0, "{name}, view {k}, {samples} samples: {n} px differ");
+            }
+        }
+    }
+}
