@@ -297,11 +297,6 @@ impl Model {
             let mut inv = Inv::default();
             let mut seen = HashSet::new();
             let mut news: Vec<(&str, &str, i64)> = vec![];
-            let mut tops = vec![];
-            for t in ["level", "wall", "opening", "room", "slab", "curtain_wall", "col", "beam"] {
-                let sql = format!("SELECT COALESCE(MAX(id),0) FROM {t}");
-                tops.push((t, db.query_row(&sql, [], |r| r.get::<_, i64>(0))?));
-            }
             // openings that may have kept a wall top up
             let mut left = vec![];
             let mut marks: Vec<(String, u32, i64)> = vec![];
@@ -781,9 +776,6 @@ impl Model {
             let mut undo = Inv::default();
             for (t, c, id) in news {
                 undo = undo.delete(t, c, id);
-            }
-            for (t, max) in tops {
-                inv.forget_above(t, max);
             }
             inv = trimmed.then(undo).then(inv);
             Ok(((), 0, inv))
