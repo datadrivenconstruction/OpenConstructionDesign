@@ -561,13 +561,56 @@ fn a_join_to_a_roof_deleted_here_is_not_written() {
         let wing = add(&mut src, spec.level, spec.slab_type, 3.0, kind);
         src.join_roof(wing, main).unwrap();
         let t = text(&src, schema);
-        import_ifc(&mut dst, t.as_bytes()).unwrap();
+        let first = import_ifc(&mut dst, t.as_bytes()).unwrap();
         let again = import_ifc(&mut dst, t.as_bytes()).unwrap();
+        assert_eq!(lost(&first.warnings), 1, "{schema:?} {:?}", first.warnings);
+        assert_eq!(lost(&again.warnings), 0, "{schema:?} {:?}", again.warnings);
         let dangling: i64 = dst
             .sql()
             .query_row("SELECT count(*) FROM roof_ext WHERE join_roof IS NOT NULL AND join_roof NOT IN (SELECT id FROM roof)", [], |r| r.get(0))
             .unwrap();
         assert_eq!(dangling, 0, "{schema:?}");
         assert!(!again.warnings.iter().any(|w| w.contains("changed here and in the file")), "{schema:?} {:?}", again.warnings);
+    }
+}
+
+fn lost(warnings: &[String]) -> usize {
+    warnings.iter().filter(|w| w.contains("the join is lost")).count()
+}
+
+fn joins(m: &Model) -> i64 {
+    let sql = "SELECT count(*) FROM roof_ext WHERE join_roof IN (SELECT id FROM roof)";
+    m.sql().query_row(sql, [], |r| r.get(0)).unwrap()
+}
+
+/// A deleted roof taken back from the file is joined to again.
+#[test]
+fn a_join_comes_back_with_the_roof_taken_from_the_file() {
+    for schema in SCHEMAS {
+        let mut src = model(joined);
+        let (main, wing) = (roof_ids(&src)[0], roof_ids(&src)[1]);
+        let t = text(&src, schema);
+        let mut dst = read(&t);
+        assert_eq!(joins(&dst), 1, "{schema:?}");
+        dst.delete_roof(roof_ids(&dst)[0]).unwrap();
+        let first = import_ifc(&mut dst, t.as_bytes()).unwrap();
+        let again = import_ifc(&mut dst, t.as_bytes()).unwrap();
+        assert_eq!((lost(&first.warnings), lost(&again.warnings)), (1, 0), "{schema:?} {:?}", again.warnings);
+
+        src.set_roof_edge_overhangs(main, &[Some(0.5), None, Some(0.5), None]).unwrap();
+        let t = text(&src, schema);
+        import_ifc(&mut dst, t.as_bytes()).unwrap();
+        let picks: Vec<_> = dst.conflicts(None).unwrap().iter().map(|c| (c.id, ddc_model::source::Pick::Theirs)).collect();
+        assert!(!picks.is_empty(), "{schema:?}");
+        dst.resolve_conflicts(&picks).unwrap();
+        let back = import_ifc(&mut dst, t.as_bytes()).unwrap();
+        assert_eq!((roof_ids(&dst).len(), joins(&dst)), (2, 1), "{schema:?} {:?}", back.warnings);
+        let still = import_ifc(&mut dst, t.as_bytes()).unwrap();
+        assert_eq!(joins(&dst), 1, "{schema:?} {:?}", still.warnings);
+
+        // the join counts as written by the file: the file may take it away again
+        src.unjoin_roof(wing).unwrap();
+        let last = import_ifc(&mut dst, text(&src, schema).as_bytes()).unwrap();
+        assert_eq!(joins(&dst), 0, "{schema:?} {:?}", last.warnings);
     }
 }
