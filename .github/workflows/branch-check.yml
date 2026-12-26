@@ -1,6 +1,6 @@
-# Probe, never merged: what the edges cost, cause by cause, on one machine.
+# Probe, never merged: the edge cost test on the join base and with the edge list change, one machine per size.
 name: branch-check
-run-name: edge repair, the picture test and its control (probe)
+run-name: edge cost ratio, join base and edge lists (probe)
 on:
   workflow_dispatch:
 permissions:
@@ -12,25 +12,36 @@ defaults:
   run:
     shell: bash
 jobs:
-  test:
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+  ratio:
+    name: ratio ${{ matrix.w }}x${{ matrix.h }}
+    runs-on: windows-latest
+    timeout-minutes: 110
     strategy:
       fail-fast: false
-      matrix: { os: [windows-latest, ubuntu-latest] }
-    env: { WGPU_BACKEND: "${{ matrix.os == 'windows-latest' && 'dx12' || 'vulkan' }}" }
+      matrix:
+        include: [{ w: 256, h: 128 }, { w: 1600, h: 900 }]
+    env: { DDC_REQUIRE_GPU: "1", DDC_GOLDEN_REQUIRE: "1" }
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
-        with: { ref: 1b77606eaca1c0b55d49ee7bee9194a6b12d6936, fetch-depth: 5 }
+        with: { ref: d4228a1a2fe0b803acc1f960031368826df8927d, path: base }
+      - uses: actions/checkout@v4
+        with: { ref: 73226636cfd11c17f6fd2dbe03a7bde61417bf43, path: lists }
       - run: rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
-      - name: repaired, then the pass before the repair
+      - name: build both, only the size differs from the test
         run: |
-          t() { cargo test --release --locked -p ddc-render --lib edges_tests::hidden_edges_that_leave -- --nocapture > $1.log 2>&1; r=$?; grep -E "px differ|test result|^error|skipped" $1.log || true; return $r; }
-          echo "== repaired"; t new || exit 1
-          grep -q "1 passed" new.log; ! grep -q skipped new.log
-          git checkout -q dc580fad40262cab8ffaa2e590db0e4fa1b83d44 -- crates/render/src/line_gate.wgsl; git diff --cached --stat
-          echo "== control"; if t old; then echo "CONTROL GREEN"; exit 1; fi
-          grep -q "px differ" old.log
+          for d in base lists; do
+            F=$d/crates/render/src/headless/tests/edges_tests.rs
+            N=$(grep -n "fn frame_with_edges_costs_a_bounded_ratio" $F | cut -d: -f1)
+            sed -i "$N,$((N+6))s/(256, 128)/(${{ matrix.w }}, ${{ matrix.h }})/; $N,$((N+6))s/unwrap(), 2.0)/unwrap(), ${{ matrix.w }}.0 \/ ${{ matrix.h }}.0)/" $F
+            sed -n "$((N+2)),$((N+5))p" $F
+            grep -q "Views::new(&s, 1, (${{ matrix.w }}, ${{ matrix.h }}))" $F
+            (cd $d && cargo test -p ddc-render --lib --locked --no-run 2>&1 | tail -2)
+          done
+      - name: measure in turn
+        run: |
+          for d in base lists lists base; do
+            echo "== $d $(git -C $d rev-parse HEAD)"
+            (cd $d && cargo test -p ddc-render --lib --locked -- --exact headless::tests::edges_tests::frame_with_edges_costs_a_bounded_ratio --nocapture 2>&1) | tee out.log | grep -E "budget [0-9]|test result|panicked" || true
+            grep -qE "budget [0-9]" out.log
+          done
