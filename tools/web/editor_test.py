@@ -393,6 +393,13 @@ class T:
             from PIL import Image
 
             p.g.mouse.move(5, 5)
+            # the message about the undo lies over the model until it runs out
+            for _ in range(120):
+                if not any(t["t"].startswith("Undone") for t in p.screen()["texts"]):
+                    break
+                p.g.wait_for_timeout(500)
+            else:
+                raise AssertionError("the message about the undo stays")
             p.settle()
             return Image.open(io.BytesIO(p.g.screenshot(timeout=240_000))).convert("RGB").crop((300, 200, 640, 460))
 
