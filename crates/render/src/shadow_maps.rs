@@ -97,22 +97,30 @@ fn reaches(cam: &[[f32; 4]; 4], boxes: &[Aabb]) -> bool {
 pub(crate) struct Drawn {
     casters: Casters,
     /// The timeline step of the last frame.
-    step: u32,
-    /// The step the maps show, and where it had the elements. A map left alone by a later step
-    /// holds none of the elements that moved in it.
-    shown: (u32, Pose),
+    last: Pose,
+    /// The step the maps show. A map left alone by a later step holds none of the elements that
+    /// moved in it.
+    shown: Pose,
     /// The eye each map was drawn for: the gaps of a leafy crown turn with it (`leaf_cut`).
     eye: [Vec3; MAX_CASCADES],
     /// Some map is older than the frame's camera or timeline asks for.
     pub held: bool,
 }
 
+/// One and the same step: every step has its own array, while its short tag repeats.
+fn same_step(a: &Pose, b: &Pose) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b),
+        _ => a.is_none() && b.is_none(),
+    }
+}
+
 impl Drawn {
     /// A timeline step or a change of style under a still camera. Not the wind: a resting view
     /// keeps the shadow of its crowns.
-    pub fn stale(&self, u: &FrameUniforms) -> bool {
+    pub fn stale(&self, u: &FrameUniforms, pose: &Pose) -> bool {
         let now = Casters::of(u, false);
-        self.step != u.sel_n[3] || now.realistic != self.casters.realistic
+        !same_step(&self.last, pose) || now.realistic != self.casters.realistic
     }
 }
 
@@ -137,9 +145,8 @@ pub(crate) fn plan(
 ) -> Redraw {
     let casters = Casters::of(u, leafy);
     let n = now.csm_far[3] as usize;
-    let step = u.sel_n[3];
-    let playing = drawn.step != step;
-    drawn.step = step;
+    let playing = !same_step(&drawn.last, bodies.pose);
+    drawn.last = bodies.pose.clone();
     drawn.held = false;
     let old = old.filter(|k| k.same_scene(now));
     // the sway of the leaves waits with the rest: at rest it draws no map either
@@ -151,8 +158,7 @@ pub(crate) fn plan(
     let mut redraw = [true; MAX_CASCADES];
     if let Some(k) = old {
         redraw = [false; MAX_CASCADES];
-        let (at, pose) = &drawn.shown;
-        let stepped = if *at == step { Some(vec![]) } else { bodies.moved(pose) };
+        let stepped = if same_step(&drawn.shown, bodies.pose) { Some(vec![]) } else { bodies.moved(&drawn.shown) };
         for i in 0..n {
             let turned = leafy && drawn.eye[i] != eye;
             let moved = k.csm[i] != u.csm[i];
@@ -165,7 +171,7 @@ pub(crate) fn plan(
         }
     }
     drawn.casters = casters;
-    drawn.shown = (step, bodies.pose.clone());
+    drawn.shown = bodies.pose.clone();
     for (e, _) in drawn.eye.iter_mut().zip(redraw).filter(|(_, r)| *r) {
         *e = eye;
     }
@@ -295,10 +301,10 @@ mod tests {
             u.wind = [0.06, 1.0, 0.0, 0.0];
             plan(&mut drawn, STILL, None, &k, &mut u, Vec3::ZERO, leafy, hold, false);
             u.wind[1] = 2.0;
-            assert!(!drawn.stale(&u));
+            assert!(!drawn.stale(&u, &None));
             assert_eq!(plan(&mut drawn, STILL, Some(&k), &k, &mut u, Vec3::ZERO, leafy, hold, false), want, "leaves {leafy}");
             u.tone[3] = 1.0 - u.tone[3];
-            assert!(drawn.stale(&u), "another style");
+            assert!(drawn.stale(&u, &None), "another style");
         }
     }
 
@@ -334,13 +340,11 @@ mod tests {
             let mut drawn = Drawn::default();
             let mut u = FrameUniforms::new(&crate::OrbitCamera::default(), 1.0, None);
             u.csm = k.csm;
-            u.sel_n[3] = 1;
             plan(&mut drawn, Bodies { pose: from, boxes }, None, &k, &mut u, Vec3::ZERO, wind, false, false);
-            u.sel_n[3] = 2;
             u.wind[0] = if wind { 0.06 } else { 0.0 };
-            assert!(drawn.stale(&u));
+            assert!(drawn.stale(&u, to));
             let r = plan(&mut drawn, Bodies { pose: to, boxes }, Some(&k), &k, &mut u, Vec3::ZERO, wind, false, false);
-            assert!(!drawn.stale(&u), "one step, one frame");
+            assert!(!drawn.stale(&u, to), "one step, one frame");
             r
         };
         let b = Some(&boxes[..]);
@@ -361,20 +365,36 @@ mod tests {
         let mut drawn = Drawn::default();
         let mut u = FrameUniforms::new(&crate::OrbitCamera::default(), 1.0, None);
         u.csm = k.csm;
-        let mut frame = |tag, pose: &Pose, now: &ShadowKey| {
-            u.sel_n[3] = tag;
+        let mut frame = |pose: &Pose, now: &ShadowKey| {
             u.csm = now.csm;
             let r = plan(&mut drawn, Bodies { pose, boxes: b }, Some(&k), now, &mut u, Vec3::ZERO, false, false, true);
             (r, drawn.held)
         };
         let far = pose(2, off(0.0, 0.5));
-        assert_eq!(frame(0, &None, &ShadowKey { generation: 9, ..k }), ([true; 3], false), "another scene");
-        assert_eq!(frame(1, &gone, &k), ([false; 3], true));
-        assert_eq!(frame(2, &far, &k), ([false; 3], true));
-        assert_eq!(frame(2, &far, &k), ([false, true, true], false), "the last step against what is drawn");
-        assert_eq!(frame(2, &far, &k), ([false; 3], false));
+        assert_eq!(frame(&None, &ShadowKey { generation: 9, ..k }), ([true; 3], false), "another scene");
+        assert_eq!(frame(&gone, &k), ([false; 3], true));
+        assert_eq!(frame(&far, &k), ([false; 3], true));
+        assert_eq!(frame(&far, &k), ([false, true, true], false), "the last step against what is drawn");
+        assert_eq!(frame(&far, &k), ([false; 3], false));
         let turned = ShadowKey { csm: [cam(1.5, 1.0), k.csm[1], k.csm[2]], ..k };
-        assert_eq!(frame(3, &None, &turned), ([true; 3], false));
+        assert_eq!(frame(&None, &turned), ([true; 3], false));
+        // the tag of a step comes round again
+        let mut play = crate::reveal::AnimState::default();
+        let mut to = |x: f32| {
+            let mut a = [ElemAnim::REST; 4];
+            a[1].offset[0] = x;
+            play.set(Some((&a, &[crate::reveal::ElemTint::NONE; 4])));
+            (play.tag(), play.shown().clone())
+        };
+        let (first, start) = to(0.0);
+        assert_eq!(frame(&start, &ShadowKey { generation: 9, ..k }), ([true; 3], false));
+        let mut end = (first + 1, None);
+        for i in 1..=256 {
+            end = to(i as f32 / 1024.0);
+            assert_eq!(frame(&end.1, &k), ([false; 3], true));
+        }
+        assert_eq!(end.0, first, "a full round");
+        assert_eq!(frame(&end.1, &k), ([true, false, true], false), "after the round");
         assert_eq!(step(&None, &gone, None, false), [true; 3], "no boxes");
         assert_eq!(step(&None, &gone, b, true), [true; 3], "leaves sway in every map");
     }

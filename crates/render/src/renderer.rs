@@ -2702,7 +2702,7 @@ impl Renderer {
             self.shadow_key = None;
         }
         // maps held while the camera moved or the timeline played are drawn once it stops
-        let owed = (self.shadow_drawn.held && !self.chunks.moving()) || self.shadow_drawn.stale(&u);
+        let owed = (self.shadow_drawn.held && !self.chunks.moving()) || self.shadow_drawn.stale(&u, self.anim.state.shown());
         let base_due = self.shadow
             && (owed || self.shadow_base != Some(shadow_base))
             && (live || self.shadow_key.is_none());
