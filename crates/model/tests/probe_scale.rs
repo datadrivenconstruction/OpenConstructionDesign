@@ -81,6 +81,8 @@ fn probe_growth_of_the_new_checks() {
         tower(out.to_str().unwrap(), storeys, nx, ny);
         _ = writeln!(std::io::stderr(), "BUILT {name}: made in {:.1?}", t.elapsed());
         let m = ddc_model::Model::open(out.to_str().unwrap()).unwrap();
+        set("DDC_NO_LYING", false);
+        set("DDC_NO_BUILT", false);
         report(name, &m);
         for rep in 0..3 {
             for (label, no_lying, no_built) in [("both", false, false), ("floor-beam only", false, true), ("enclosure only", true, false), ("neither", true, true)] {
@@ -98,5 +100,37 @@ fn probe_growth_of_the_new_checks() {
             }
         }
     }
+    // a floor inside the floor of level 1 and a beam 1 m along one of its beams: exactly two new clashes
+    set("DDC_NO_LYING", false);
+    set("DDC_NO_BUILT", false);
+    let out = dir.join("doubled.ddc");
+    tower(out.to_str().unwrap(), 12, 1, 1);
+    let mut m = ddc_model::Model::open(out.to_str().unwrap()).unwrap();
+    let pick = |m: &ddc_model::Model, sql: &str| m.sql().query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+    let level = pick(&m, "SELECT id FROM level WHERE name='L1'");
+    let slab_type = pick(&m, "SELECT min(id) FROM slab_type");
+    let ct = pick(&m, "SELECT min(id) FROM member_type");
+    {
+        use ddc_model::*;
+        let outer = vec![(10.0, 5.0), (20.0, 5.0), (20.0, 15.0), (10.0, 15.0)];
+        m.add_slab(&SlabSpec { level, slab_type, offset: 0.0, outer, holes: vec![] }).unwrap();
+        m.add_beams(&[BeamSpec {
+            level,
+            member_type: ct,
+            a: (3.0, 1.5, 2.6),
+            b: (10.2, 1.5, 2.6),
+            bulge: 0.0,
+            yjust: Default::default(),
+            zjust: Default::default(),
+            rotation: 0.0,
+            start_ext: 0.0,
+            end_ext: 0.0,
+            join_start: BeamJoin::None,
+            join_end: BeamJoin::None,
+            top_level: None,
+        }])
+        .unwrap();
+    }
+    report("doubled", &m);
     let _ = std::fs::remove_dir_all(&dir);
 }

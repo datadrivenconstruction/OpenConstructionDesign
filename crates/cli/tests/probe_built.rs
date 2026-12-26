@@ -84,44 +84,9 @@ fn probe_built_parts_on_examples() {
             continue;
         }
         let m = ddc_model::Model::open(out.to_str().unwrap()).unwrap();
-        report(name, &m);
-        let time = |off: bool| {
-            if off {
-                std::env::set_var("DDC_NO_LYING", "1");
-            } else {
-                std::env::remove_var("DDC_NO_LYING");
-            }
-            let t = std::time::Instant::now();
-            ddc_model::checks::run_all(&m, Some(&["clashes"]), &ddc_model::checks::CheckScope::All, 100_000).unwrap();
-            let rule = t.elapsed();
-            let t = std::time::Instant::now();
-            ddc_model::checks::run_with_build(&m, None, &ddc_model::checks::CheckScope::All, 100_000).unwrap();
-            (rule, t.elapsed())
-        };
-        let built = |off: bool| {
-            if off {
-                std::env::set_var("DDC_NO_BUILT", "1");
-            } else {
-                std::env::remove_var("DDC_NO_BUILT");
-            }
-            let t = std::time::Instant::now();
-            ddc_model::checks::realism::critique(&m, &ddc_model::checks::CheckScope::All).unwrap();
-            let critic = t.elapsed();
-            let t = std::time::Instant::now();
-            ddc_model::checks::run_with_build(&m, None, &ddc_model::checks::CheckScope::All, 100_000).unwrap();
-            (critic, t.elapsed())
-        };
-        built(false);
-        for _ in 0..3 {
-            let (with, without) = (built(false), built(true));
-            _ = writeln!(std::io::stderr(), "BUILT {name}: built parts (critique, whole check) with {with:.1?} without {without:.1?}");
-        }
+        std::env::remove_var("DDC_NO_LYING");
         std::env::remove_var("DDC_NO_BUILT");
-        time(false);
-        for _ in 0..3 {
-            let (with, without) = (time(false), time(true));
-            _ = writeln!(std::io::stderr(), "BUILT {name}: clashes rule, whole check with {with:.1?} without {without:.1?}");
-        }
+        report(name, &m);
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
