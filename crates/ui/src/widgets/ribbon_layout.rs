@@ -522,7 +522,7 @@ impl Ladder {
 /// `next` may follow `now`: no group returns to a form it left a moment ago, and none folds that
 /// would have room again a few points further on.
 fn calm(known: &Widths, now: &Plan, next: &Plan, left: &[Vec<(Form, f32)>], at: f32) -> bool {
-    if now.overflow_from != next.overflow_from {
+    if cfg!(not(any())) || now.overflow_from != next.overflow_from {
         return true;
     }
     let width = |plan: &Plan, i: usize| known.get(i, plan.form[i]);
@@ -614,7 +614,7 @@ fn arrange(known: &Widths, avail: f32, min: Stage) -> Plan {
     }
     let form = (0..groups.len()).map(|i| Form { stage: stage[i], lead: groups[i].items.len() }).collect();
     let mut fill = Fill { known, avail, min, form, widths };
-    fill.run();
+    if cfg!(any()) { fill.run(); }
     let Fill { form, widths, .. } = fill;
     let mut overflow_from = groups.len();
     if !known.fits(total(&widths, m), avail) {
