@@ -157,6 +157,40 @@ def main(argv):
         return 0
     cut = ci_tiers.skips(crate, tier) or ci_tiers.filters(crate, tier)
     o = Outcome()
+    # probe, not for merge: plan sheets, edit times on 1,200 walls, one test without its repair, clippy
+    env = dict(os.environ, CARGO_TARGET_DIR=os.path.join(ROOT, "target"))
+    sides = {"after": ROOT}
+    for name, ref in (("before", "0ef721dc979d47b1e52568cffa3aa0cd432cf127"), ("early", "HEAD"),
+                      ("unrepaired", "fb59bf9dfd490262a14bd0c251d94b7bb1566447")):
+        sides[name] = os.path.join(os.path.dirname(ROOT), "side_" + name)
+        subprocess.run(["git", "worktree", "add", "--detach", sides[name], ref], cwd=ROOT, check=True)
+    for p in ("crates/io/tests/golden_sheets.rs", "crates/model/tests/cross_time.rs"):
+        with open(os.path.join(ROOT, p), encoding="utf-8") as a, open(os.path.join(sides["before"], p), "w", encoding="utf-8") as b:
+            b.write(a.read())
+    walls = os.path.join(sides["early"], "crates/model/src/walls.rs")
+    with open(walls, encoding="utf-8") as a:
+        text = a.read()
+    mark = "    let found: Vec<(i64, [f64; 4])> = pieces\n"
+    assert text.count(mark) == 1
+    with open(walls, "w", encoding="utf-8") as a:
+        a.write(text.replace(mark, "    if keep.len() > NEAR_LIMIT && keep.len() * 2 > pieces.len() {\n        return Ok(None);\n    }\n" + mark))
+
+    def side(name, *args):
+        print("== side", name, *args[:4], flush=True)
+        subprocess.run(["cargo", "test", "--locked", *args], cwd=sides[name], env=env, stderr=subprocess.STDOUT)
+
+    for name in ("before", "after"):
+        side(name, "--release", "-p", "ddc-io", "--test", "golden_sheets", "--", "--nocapture", "--test-threads=1", "matches_its_fingerprints")
+    for r in range(2):
+        for name in ("before", "after", "early"):
+            side(name, "--release", "-p", "ddc-model", "--test", "cross_time", "--", "--nocapture", "--test-threads=1")
+    for name in ("unrepaired", "after"):
+        side(name, "-p", "ddc-model", "--lib", "wall_cross_tests")
+    subprocess.run(["rustup", "component", "add", "clippy"], cwd=ROOT)
+    for c in ("ddc-geom", "ddc-model", "ddc-io", "ddc-app"):
+        print("== clippy", c, flush=True)
+        subprocess.run(["cargo", "clippy", "--locked", "-p", c, "--tests", "--color", "never", "--message-format=short"], cwd=ROOT,
+                       stderr=subprocess.STDOUT)
     o.run(["cargo", "test", "-p", crate, "--no-fail-fast", *argv[argv.index("--") + 1:], *(["--", *cut] if cut else [])])
     return report(crate, o, unfinished, timing, out)
 
