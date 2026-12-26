@@ -412,6 +412,15 @@ impl Inv {
         Ok(self)
     }
 
+    /// Drops the restores of `table` rows above `max`, the highest row before the step: undo
+    /// deletes those rows, and a restore taken by a later part of the step would bring one back.
+    pub(crate) fn forget_above(&mut self, table: &str, max: i64) {
+        self.0.retain(|(sql, args)| {
+            let into = sql.strip_prefix("INSERT OR REPLACE INTO ").and_then(|s| s.split_once("(rowid,"));
+            !matches!((into, args.first()), (Some((t, _)), Some(Value::Integer(r))) if t == table && *r > max)
+        });
+    }
+
     /// Values of `cols` the rows of `table` with this id are put back to.
     pub(crate) fn old_rows(&self, table: &str, id: i64, cols: &[&str]) -> Vec<Vec<Value>> {
         let head = format!("INSERT OR REPLACE INTO {table}(");

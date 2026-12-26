@@ -198,6 +198,17 @@ fn undo_exact_roof_delete() {
     one_undo("delete", |h| h.m.delete_roof(h.roof).unwrap());
 }
 
+/// The level edit trims a wall drawn earlier in the same step; undo must not bring it back.
+#[test]
+fn undo_exact_new_wall_then_level_in_batch() {
+    one_undo("batch_new_wall", |h| {
+        let t: i64 = h.m.sql().query_row("SELECT wtype FROM wall WHERE id=?1", [h.walls[0]], |r| r.get(0)).unwrap();
+        let spec = WallSpec { a: (0.0, 0.0), b: (2.0, 2.0), level: h.l2, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+        let e = [Edit::NewWall { spec, bulge: 0.0 }, Edit::Level { id: h.top, name: "Roof".into(), elevation: 6.3 }];
+        h.m.apply_edits(&e).unwrap()
+    });
+}
+
 /// Several operations recorded as one step, the roof delete among them.
 #[test]
 fn undo_exact_level_then_roof_delete_in_one_step() {
