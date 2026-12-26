@@ -3,7 +3,7 @@
 //! An element cut by a void form or a joined column is whole in an IFC file: every
 //! export and every write into the source file names it.
 
-use ddc_io::ifc::patch::{has_changes, patch_file};
+use ddc_io::ifc::patch::{base_rebase, has_changes, patch_file};
 use ddc_io::ifc::{export_ifc_file, export_ifc_with_warnings, import_ifc_file};
 use ddc_model::{BeamSpec, ColumnSpec, CurtainSpec, Form, GridLines, LayerSpec, MullionSection, MassSpec, MemberShape, Model, RoofKind, RoofSpec, SlabSpec, WallSpec};
 use std::path::{Path, PathBuf};
@@ -163,6 +163,40 @@ fn a_void_form_alone_is_no_change_of_the_file() {
     assert!(solid);
 }
 
+fn block(m: &mut Model, level: i64, void: bool, y: f64) -> i64 {
+    let form = match void {
+        true => Form::Cuboid { lo: (2.0, y - 1.0, -1.0), hi: (3.0, y + 3.0, 9.0) },
+        false => Form::Cuboid { lo: (0.0, y, 0.0), hi: (6.0, y + 2.0, 3.0) },
+    };
+    m.add_mass(&MassSpec { level, name: "Block".into(), void, inplace: false, form }).unwrap()
+}
+
+/// Whether there is something to save, whether the write reports no changes, and how many lines
+/// say that a solid form keeps its earlier body.
+fn told(m: &Model, src: &Path) -> (bool, bool, usize) {
+    let key = m.sources().unwrap().remove(0).source;
+    let p = patch_file(m, &key, src, &src.with_file_name("back.ifc"), None).unwrap();
+    let said = p.stats.said();
+    assert!(!said.iter().any(|w| w.contains("mass element(s) are left out")), "{said:?}");
+    assert!(p.will_not.is_empty(), "{:?}", p.will_not);
+    let kept = said.iter().filter(|w| w.contains("mass element(s) keep their earlier body")).count();
+    (has_changes(m, &key, src).unwrap(), p.no_changes, kept)
+}
+
+/// The write over the source, as the program does it.
+fn save(m: &Model, src: &Path) {
+    let key = m.sources().unwrap().remove(0).source;
+    let out = src.with_file_name("out.ifc");
+    let p = patch_file(m, &key, src, &out, None).unwrap();
+    let rebase = base_rebase(m, &key, &p).unwrap();
+    std::fs::copy(&out, src).unwrap();
+    let hash = ddc_model::source::file::hash_file(src, &|| false).unwrap();
+    assert!(m.note_source_written(&key, &hash).unwrap());
+    m.apply_source_rebase(&key, &rebase).unwrap();
+}
+
+const SAVED: (bool, bool, usize) = (false, true, 0);
+
 /// The write into the source cannot cut a solid form it already holds, and says so.
 #[test]
 fn a_void_form_through_a_solid_form_of_the_source_is_named() {
@@ -172,31 +206,65 @@ fn a_void_form_through_a_solid_form_of_the_source_is_named() {
     let mut m = Model::open(":memory:").unwrap();
     import_ifc_file(&mut m, &source(&dir)).unwrap();
     let level = one(&m, "SELECT id FROM level");
-    let form = Form::Cuboid { lo: (0.0, 22.0, 0.0), hi: (6.0, 24.0, 3.0) };
-    m.add_mass(&MassSpec { level, name: "Block".into(), void: false, inplace: false, form }).unwrap();
+    block(&mut m, level, false, 22.0);
     let src = dir.join("solid.ifc");
     std::fs::write(&src, export_ifc_with_warnings(&m).unwrap().0).unwrap();
 
     let mut m = Model::open(":memory:").unwrap();
     import_ifc_file(&mut m, &src).unwrap();
-    let key = m.sources().unwrap().remove(0).source;
-    let block = one(&m, "SELECT ref FROM ext_ref WHERE kind='mass'");
+    let solid = one(&m, "SELECT ref FROM ext_ref WHERE kind='mass'");
     let level = one(&m, "SELECT id FROM level");
-    let form = Form::Cuboid { lo: (2.0, 21.0, -1.0), hi: (3.0, 25.0, 9.0) };
-    let h = m.add_mass(&MassSpec { level, name: "Hole".into(), void: true, inplace: false, form }).unwrap();
-    let told = |m: &Model| {
-        let p = patch_file(m, &key, &src, &dir.join("back.ifc"), None).unwrap();
-        (has_changes(m, &key, &src).unwrap(), p.no_changes, p.will_not.iter().filter(|w| w.0 == "mass").count())
-    };
-    let alone = told(&m);
-    m.join_geometry(("mass", h), ("mass", block)).unwrap();
-    let cut = told(&m);
+    let (h, beside) = (block(&mut m, level, true, 22.0), block(&mut m, level, true, 42.0));
+    let alone = told(&m, &src);
+    m.join_geometry(("mass", beside), ("mass", solid)).unwrap();
+    let missed = told(&m, &src);
+    m.join_geometry(("mass", h), ("mass", solid)).unwrap();
+    let cut = told(&m, &src);
     m.sql().execute("UPDATE wall SET height=3.5", []).unwrap();
-    let beside = told(&m);
+    let edit = told(&m, &src);
+    save(&m, &src);
+    let after = told(&m, &src);
+    m.unjoin_geometry(("mass", h), ("mass", solid)).unwrap();
+    let whole = told(&m, &src);
     let _ = std::fs::remove_dir_all(&dir);
-    assert_eq!(alone, (false, true, 0));
-    assert_eq!(cut, (true, false, 1));
-    assert_eq!(beside, (true, false, 1), "beside an edit that is written");
+    assert_eq!((alone, missed), (SAVED, SAVED));
+    assert_eq!(cut, (false, false, 1));
+    assert_eq!(edit, (true, false, 1), "beside an edit that is written");
+    assert_eq!(after, (false, false, 1), "the file still lacks the cut");
+    assert_eq!(whole, SAVED);
+}
+
+/// A new solid form goes into the source with its cut: nothing is missing and nothing is left to
+/// save, until the cut changes.
+#[test]
+fn a_new_solid_form_written_with_its_cut_is_saved() {
+    let dir = std::env::temp_dir().join(format!("ddc-void-new-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = source(&dir);
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc_file(&mut m, &src).unwrap();
+    let level = m.sql().query_row("SELECT id FROM level", [], |r| r.get(0)).unwrap();
+    let (solid, h) = (block(&mut m, level, false, 22.0), block(&mut m, level, true, 22.0));
+    m.join_geometry(("mass", h), ("mass", solid)).unwrap();
+    let new = told(&m, &src);
+    save(&m, &src);
+    let saved = told(&m, &src);
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc_file(&mut back, &src).unwrap();
+    let id = back.sql().query_row("SELECT id FROM mass", [], |r| r.get(0)).unwrap();
+    let volume = back.mass_body(id).unwrap().volume();
+
+    m.move_mass(h, (1.0, 0.0, 0.0)).unwrap();
+    let moved = told(&m, &src);
+    m.undo().unwrap();
+    let undone = told(&m, &src);
+    m.unjoin_geometry(("mass", h), ("mass", solid)).unwrap();
+    let taken = told(&m, &src);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(new, (true, false, 0));
+    assert_eq!(saved, SAVED);
+    assert!((volume - 30.0).abs() < 1e-3, "the file holds the cut body: {volume}");
+    assert_eq!((moved, undone, taken), ((false, false, 1), SAVED, (false, false, 1)));
 }
 
 #[test]
