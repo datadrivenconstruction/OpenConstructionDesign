@@ -32,5 +32,16 @@
  "fam.val.literal_material": "ایک باڈی کا مواد طے ہے",
  "fam.val.literal_material.hint": "باڈی کو مواد کا پیرامیٹر دیں تاکہ فنش بدل سکے۔",
  "fam.val.small_body_coarse": "ایک چھوٹی باڈی موٹی سطح پر دکھائی جاتی ہے",
- "fam.val.small_body_coarse.hint": "چھوٹی باڈیز صرف باریک سطحِ تفصیل پر دکھائیں۔"
+ "fam.val.small_body_coarse.hint": "چھوٹی باڈیز صرف باریک سطحِ تفصیل پر دکھائیں۔",
+ "fam.val.rule_broken": "فیملی کا ایک قاعدہ پورا نہیں ہوتا",
+ "fam.val.rule_broken.hint": "بتایا گیا کوئی پیرامیٹر بدلیں، یا ضرورت بدلی ہو تو قاعدہ۔",
+ "fam.val.rule_unmeasured": "فیملی کا ایک قاعدہ جانچا نہیں جا سکا",
+ "fam.val.rule_unmeasured.hint": "بتایا گیا جسم دکھائیں یا اسے سادہ کریں۔",
+ "fam.val.rule_pending": "قواعد جانچے جا رہے ہیں",
+ "ai.check.family_rule": "فیملی {0}: {1}",
+ "fam.val.rule_placed": "قواعد توڑنے والے رکھے گئے نمونے: {n}",
+ "fam.val.rule_progress": "فیملی کے قواعد: {total} میں سے {done}، {s} سیکنڈ",
+ "fam.val.rule_placed_unchecked": "رکھے گئے نمونے جن کے قواعد نہیں جانچے گئے: {n}",
+ "fam.val.rule_sampled": "دیواریں اور اوورلیپ نمونہ نقاط پر جانچے جاتے ہیں؛ ان کے درمیان چھوٹا نقص رہ سکتا ہے",
+ "ai.issue.rules_unchecked": "{0} فیملی قواعد کے مطابق نہیں جانچے گئے؛ یہ کام run_checks کرتا ہے"
 }

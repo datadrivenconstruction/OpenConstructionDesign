@@ -170,7 +170,7 @@ pub fn editor(ui: &mut Ui, th: &Theme, cat: &Catalog, s: &mut DepthSettings) -> 
             if widgets::toggle(ui, th, &mut cur.on, &cat.t(disc_full_key(d))).changed() {
                 moved = true;
             }
-            ui.add_enabled_ui(cur.on, |ui| {
+            crate::off_why::gate(ui, cur.on, "option", |ui| {
                 let sel = cur.own.map_or(0, |x| usize::from(depth::clamp(x)));
                 if let Some(i) = widgets::segmented(ui, th, &own_refs, sel) {
                     cur.own = (i > 0).then_some(i as u8);

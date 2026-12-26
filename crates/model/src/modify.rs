@@ -135,6 +135,8 @@ pub enum ModifyError {
     Degenerate(Target),
     #[error("opening {0} would fall outside its wall")]
     OpeningOutside(i64),
+    #[error("opening {0} would overlap opening {1}")]
+    OpeningOverlap(i64, i64),
     #[error("component {0} would fall outside its wall")]
     ComponentOutside(i64),
     #[error("point is not on wall {0}")]
@@ -528,6 +530,12 @@ fn dup_rows(
     Ok(out)
 }
 
+/// Component that fills the opening.
+fn fill_of(db: &Connection, opening: i64) -> Result<Option<i64>, Error> {
+    let sql = "SELECT l.comp FROM opening_comp l JOIN comp c ON c.id=l.comp WHERE l.opening=?1";
+    Ok(db.query_row(sql, [opening], |r| r.get(0)).optional()?)
+}
+
 /// Snapshots all rows of an element and its children before the change.
 fn save(db: &Connection, s: &mut Snapshots, t: Target) -> Result<(), Error> {
     let (table, id) = table_of(t);
@@ -537,6 +545,11 @@ fn save(db: &Connection, s: &mut Snapshots, t: Target) -> Result<(), Error> {
             s.save(db, "opening", "wall", i)?;
             s.save(db, "comp", "host_wall", i)?;
             s.save(db, "wall_profile", "wall", i)?;
+        }
+        Target::Opening(i) => {
+            if let Some(c) = fill_of(db, i)? {
+                s.save(db, "comp", "id", c)?;
+            }
         }
         Target::Curtain(i) => s.save(db, "curtain_panel", "cw", i)?,
         Target::Slab(i) => s.save(db, "slab_vertex", "slab", i)?,
@@ -578,6 +591,8 @@ struct Remap {
     openings: HashMap<i64, i64>,
     cols: HashMap<i64, i64>,
     beams: HashMap<i64, i64>,
+    /// Copied opening -> copy of the component that fills it.
+    fills: HashMap<i64, i64>,
     /// Elements whose edges carry railings: (table, id).
     hosts: HashMap<(&'static str, i64), i64>,
 }
@@ -697,6 +712,31 @@ fn ordered(ts: &[Target]) -> Vec<Target> {
     v
 }
 
+/// Pairs (opening of `ts`, another opening of its wall) that share a part of the wall face.
+fn opening_overlaps(db: &Connection, ts: &[Target]) -> Result<Vec<(i64, i64)>, Error> {
+    let mut out = vec![];
+    for t in ts {
+        let Target::Opening(id) = t else { continue };
+        let mut st = db.prepare_cached(
+            "SELECT o.id FROM opening m JOIN opening o ON o.wall=m.wall AND o.id<>m.id WHERE m.id=?1 \
+             AND o.along < m.along+m.width-1e-6 AND m.along < o.along+o.width-1e-6 \
+             AND o.sill < m.sill+m.height-1e-6 AND m.sill < o.sill+o.height-1e-6 ORDER BY o.id",
+        )?;
+        for o in st.query_map([id], |r| r.get(0))? {
+            out.push((*id, o?));
+        }
+    }
+    Ok(out)
+}
+
+/// Refuses openings of `ts` that now overlap another one and did not `before`.
+pub(crate) fn openings_clear(db: &Connection, ts: &[Target], before: &[(i64, i64)]) -> Result<(), Error> {
+    match opening_overlaps(db, ts)?.into_iter().find(|p| !before.contains(p)) {
+        Some((a, b)) => me(ModifyError::OpeningOverlap(a, b)),
+        None => Ok(()),
+    }
+}
+
 /// Applies `xf` to the elements (or to their copies when `copy`); new elements follow the order of `ts`.
 pub(crate) fn apply(
     db: &Connection,
@@ -706,6 +746,8 @@ pub(crate) fn apply(
     copy: bool,
 ) -> Result<Vec<Target>, Error> {
     let ts = ordered(ts);
+    // copies are checked by the caller, once all are in place
+    let overlaps = if copy { vec![] } else { opening_overlaps(db, &ts)? };
     let mut shifted: Vec<i64> = vec![];
     let walls: Vec<i64> = ts
         .iter()
@@ -730,6 +772,7 @@ pub(crate) fn apply(
     }
     let mut map = Remap::default();
     let mut out = vec![];
+    let mut loaded = vec![];
     if copy {
         crate::datum_xf::watermarks(db, s, &ts)?;
     }
@@ -756,6 +799,12 @@ pub(crate) fn apply(
             let h: Option<i64> =
                 db.query_row("SELECT host_wall FROM comp WHERE id=?1", [c], |r| r.get(0))?;
             if h.is_some_and(|h| walls.contains(&h)) {
+                continue;
+            }
+            // the fill of a selected opening moves with it, once
+            let sql = "SELECT opening FROM opening_comp WHERE comp=?1";
+            let o: Option<i64> = db.query_row(sql, [c], |r| r.get(0)).optional()?;
+            if o.is_some_and(|o| ts.contains(&Target::Opening(o))) {
                 continue;
             }
         }
@@ -787,6 +836,16 @@ pub(crate) fn apply(
                 }
                 Target::Opening(_) => {
                     map.openings.insert(id0, n);
+                    // linked to the new opening by place when the operation ends
+                    if let Some(c) = fill_of(db, id0)? {
+                        let nc = dup_rows(db, "comp", "id", c, &[])?[0].1;
+                        db.execute(
+                            "INSERT INTO prop(kind,ref,key,value,unit) \
+                             SELECT kind,?2,key,value,unit FROM prop WHERE kind='comp' AND ref=?1",
+                            params![c, nc],
+                        )?;
+                        map.fills.insert(n, nc);
+                    }
                 }
                 Target::Column(_) => {
                     map.cols.insert(id0, n);
@@ -935,7 +994,14 @@ pub(crate) fn apply(
         }
         if copy {
             out.push(nt);
+            let ((table, old), (_, new)) = (table_of(t), table_of(nt));
+            loaded.push((table, old, new));
         }
+    }
+    if copy {
+        s.watermark(db, "load")?;
+        crate::floor_loads::copy(db, &loaded)?;
+        crate::stair_well::follow::copied(db, &loaded)?;
     }
     if !shifted.is_empty() {
         s.push(crate::mass::follow_shifted(db, &shifted)?);
@@ -963,6 +1029,9 @@ pub(crate) fn apply(
     let pick = |f: fn(&Target) -> Option<i64>| moved.iter().filter_map(f).collect::<Vec<i64>>();
     let (ws, rs) = (pick(|t| if let Target::Wall(w) = t { Some(*w) } else { None }), pick(|t| if let Target::Roof(r) = t { Some(*r) } else { None }));
     crate::roof_auto::retrim_after_xf(db, s, &ws, &rs)?;
+    if !copy {
+        openings_clear(db, &ts, &overlaps)?;
+    }
     s.push_first(crate::roof_auto::sync_openings(db, Default::default(), None, left)?);
     Ok(out)
 }
@@ -1057,7 +1126,31 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
             )?;
             let w = wall_row(db, wall)?;
             if w.bulge != 0.0 {
-                return me(ModifyError::Unsupported("move along arc", t));
+                if xf.m != [[1.0, 0.0], [0.0, 1.0]] {
+                    return me(ModifyError::Unsupported("rotate/mirror/scale without its arc wall", t));
+                }
+                let Some((ax, o0, o1)) = crate::walls::arc_and_faces(db, wall)? else {
+                    return me(ModifyError::Degenerate(Target::Wall(wall)));
+                };
+                // the place on the arc nearest to where the middle was dragged
+                let to = ax.point_at(along + width / 2.0) + v2(xf.t.0, xf.t.1);
+                if (to - ax.center).len() < 1e-6 {
+                    return me(ModifyError::OpeningOutside(id));
+                }
+                let (x, m) = (ax.param_of(to), ax.opening_margin(width, o0, o1));
+                let na = x - width / 2.0;
+                if na < m - EPS || na + width > ax.length() - m + EPS {
+                    return me(ModifyError::OpeningOutside(id));
+                }
+                db.execute("UPDATE opening SET along=?2 WHERE id=?1", params![id, na])?;
+                let fill = match map.fills.get(&id) {
+                    Some(c) => Some(*c),
+                    None => fill_of(db, id)?,
+                };
+                if let Some(c) = fill {
+                    db.execute("UPDATE comp SET x=?2 WHERE id=?1", params![c, x])?;
+                }
+                return Ok(());
             }
             let d = sub(w.b, w.a);
             let l = len(d);
@@ -1088,6 +1181,16 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
                 "UPDATE opening SET along=?2, swing_hinge=(swing_hinge+?3)%2, swing_side=(swing_side+?4)%2 WHERE id=?1",
                 params![id, na, flip_hinge as i64, flip_side as i64],
             )?;
+            // the door stays the exact mirror image: along the wall a mirrored body, across the
+            // wall axis mirrored and half turned
+            let fill = match map.fills.get(&id) {
+                Some(c) => Some(*c),
+                None => fill_of(db, id)?,
+            };
+            if let Some(c) = fill {
+                db.execute("UPDATE comp SET x=?2 WHERE id=?1", params![c, na + width / 2.0])?;
+                crate::opening_comp::turn_fill(db, c, flip_hinge, flip_side)?;
+            }
         }
         Target::Curtain(id) => {
             let (a, b): (P, P) = db.query_row(
@@ -2090,7 +2193,8 @@ impl Model {
         })
     }
 
-    /// Move by vector `v`.
+    /// Move by vector `v`. Ends of other walls joined to a moved wall and ends of beams on a
+    /// moved column or wall go along.
     pub fn move_elements(&mut self, ts: &[Target], v: P) -> Result<(), Error> {
         // a refused preview is a refused move: the move itself says why
         let left = match self.move_preview(ts, v) {
@@ -2101,8 +2205,10 @@ impl Model {
             m.modify("wall_move", |db, s| {
                 validate(db, ts)?;
                 let joined = joined_ends(db, ts)?;
+                let carried = beams::carried(db, ts)?;
                 apply(db, s, ts, Xf::translate(v), false)?;
-                drag_joined(db, s, &joined, v)
+                drag_joined(db, s, &joined, v)?;
+                beams::follow(db, s, &carried, v)
             })
         })?;
         note_left(&left);
@@ -2211,6 +2317,7 @@ impl Model {
                 "INSERT INTO prop(kind,ref,key,value,unit) SELECT kind,?2,key,value,unit FROM prop WHERE kind='slab' AND ref=?1",
                 params![slab, n],
             )?;
+            crate::stair_well::follow::slab_split(db, slab, n)?;
             save(db, s, t)?;
             write_rings(db, slab, &right)?;
             write_rings(db, n, &left)?;
@@ -2229,6 +2336,7 @@ impl Model {
             for v in vs {
                 out.extend(apply(db, s, ts, Xf::translate(*v), true)?);
             }
+            openings_clear(db, &out, &[])?;
             Ok(out)
         })
     }
@@ -2247,6 +2355,7 @@ impl Model {
                 let held = crate::groups::whole_instances(db, ts, copy)?;
                 let xf = Xf::rotate(c, angle);
                 let out = apply(db, s, ts, xf, copy)?;
+                openings_clear(db, &out, &[])?;
                 crate::groups::note_turn(db, s, &held, &xf)?;
                 Ok(out)
             })
@@ -2267,6 +2376,7 @@ impl Model {
                 let held = crate::groups::whole_instances(db, ts, copy)?;
                 let xf = Xf::mirror(a, b).ok_or(Error::Modify(ModifyError::Parallel))?;
                 let out = apply(db, s, ts, xf, copy)?;
+                openings_clear(db, &out, &[])?;
                 crate::groups::note_turn(db, s, &held, &xf)?;
                 Ok(out)
             })
@@ -2337,6 +2447,7 @@ impl Model {
                     true,
                 )?);
             }
+            openings_clear(db, &out, &[])?;
             Ok(out)
         })
     }
@@ -2366,7 +2477,7 @@ impl Model {
 
     /// Parallel copy of a wall at `dist` to the left (`left`) or right of the axis; an arc is offset concentrically.
     pub fn offset_wall(&mut self, id: i64, dist: f64, left_side: bool) -> Result<i64, Error> {
-        self.modify("wall_offset", |db, _| {
+        self.modify("wall_offset", |db, s| {
             // an offset copy of one arc of the chain would not follow the spline axis
             crate::wall_spline::refuse_piece(db, id)?;
             let w = wall_row(db, id)?;
@@ -2394,6 +2505,8 @@ impl Model {
                 "UPDATE wall SET ax=?2,ay=?3,bx=?4,by=?5 WHERE id=?1",
                 params![n, a.0, a.1, b.0, b.1],
             )?;
+            s.watermark(db, "load")?;
+            crate::floor_loads::copy(db, &[("wall", id, n)])?;
             Ok(n)
         })
     }
@@ -2590,6 +2703,10 @@ fn split_t_in(db: &Connection, s: &mut Snapshots, wall: i64, t: f64) -> Result<i
             .collect::<Result<Vec<_>, _>>()?;
         v
     };
+    s.watermark(db, "load")?;
+    for id in crate::floor_loads::loads_on(db, "wall", wall)? {
+        s.save(db, "load", "id", id)?;
+    }
     let (new, _) = split_in(db, wall, t)?;
     for (d, refs) in dims {
         let mut rs = parse_refs(&refs)?;
@@ -2770,6 +2887,8 @@ mod line_ops;
 mod pattern;
 #[path = "modify_z.rs"]
 mod z;
+#[path = "modify_beams.rs"]
+mod beams;
 pub use line_ops::{Line, LineAt, LINE_KINDS};
 pub use pattern::{
     path_preview, surface_preview, GridDiv, PathCount, PatternFace, PatternPlacement,

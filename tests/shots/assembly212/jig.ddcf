@@ -1,0 +1,37 @@
+family Drill jig
+category generic
+host none
+param A length type 30mm
+param B length type 10mm
+type "Standard"
+nest Base Plate at(0, 0, 0)
+nest Stud Pin at(1m, 1m, 1m)
+mate axis Base.Bore Stud.Shank
+mate flush Base.Over Stud.Foot
+tolerance general 0.2mm
+tolerance A 0.05mm
+tolerance B +0.021mm 0mm H7
+stack Gap A -B
+surface Base.Over "Ra 3.2"
+datum A Base.Under
+datum B Base.West
+gtol Base.Over parallelism 0.04mm datum A
+gtol Base.Bore position 0.1mm datum A B
+begin
+family Plate
+param T length type 10mm
+ref Under z = 0mm
+ref Over z = T
+ref West x = 0mm
+ref East x = 100mm
+extrude Body rect(0, 0, 100mm, 60mm) z(0, T) mat("Steel")
+extrude Bore circle(70mm, 30mm, 5mm) z(0, T) void
+extrude Screw circle(15mm, 15mm, 3mm) z(0, T) void
+extrude Screw2 circle(15mm, 45mm, 3mm) z(0, T) void
+end
+begin
+family Pin
+ref Foot z = 0mm
+ref Side x = -4mm
+extrude Shank circle(0, 0, 4mm) z(0, 40mm) mat("Steel")
+end

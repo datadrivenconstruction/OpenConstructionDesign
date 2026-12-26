@@ -220,5 +220,6 @@
  "whereis.help.whats_new": "Примітки до випуску",
  "whereis.app.tips": "Підказки",
  "whereis.app.messages": "Сповіщення, Журнал повідомлень",
- "cmd.app.messages": "Повідомлення"
+ "cmd.app.messages": "Повідомлення",
+ "whereis.help.licenses": "Версія, Про програму, Збірка, Відомості про програму"
 }

@@ -47,7 +47,7 @@ c.close()
   `with ocd.ChangeSet(c, "title"):` groups writes into one change (aborted if the block raises);
   `ocd.Ops(...)` builds an ops envelope (`docs/schema/ops.v1.json`) for `ops_dry_run` and
   `ops_propose`. These session commands exist only in the editor, not in `ddc tool serve`.
-- **Headless**: `ddc tool serve [--project in.ddc] [--out out.ddc] [--force]` (an existing `--out` is kept unless `--force`; unsaved work is mirrored in `<out>.unsaved.ddc`) prints one ready line with
+- **Headless**: `ddc tool serve [--project in.ddc] [--out out.ddc] [--force]` (an existing `--out` is kept unless `--force`; unsaved work is mirrored in `<out>.unsaved-<process>.ddc`) prints one ready line with
   the port and stops when its standard input closes. Writes queue in the session and later
   reads see them; with `--out` the queue is applied as one undo step and saved there when the
   server stops (`Client.close()` waits for it and raises if saving failed).

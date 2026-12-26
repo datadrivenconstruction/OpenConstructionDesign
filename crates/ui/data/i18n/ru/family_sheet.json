@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Разнесение деталей",
+ "fsheet.noface": "{at}: нет грани или отверстия с таким именем",
+ "fsheet.front": "Вид спереди",
+ "fsheet.side": "Вид сбоку",
+ "fsheet.top": "Вид сверху",
+ "fsheet.iso": "Изометрия",
+ "fsheet.exploded": "Разнесённый вид",
+ "fsheet.parts": "Спецификация деталей",
+ "fsheet.part": "Деталь",
+ "fsheet.size": "Размер",
+ "fsheet.holes": "Отверстия",
+ "fsheet.depth": "Глубина",
+ "fsheet.through": "сквозное",
+ "fsheet.tolerances": "Допуски",
+ "fsheet.general": "Общий допуск {t}",
+ "fsheet.worst": "Худший случай",
+ "fsheet.statistical": "Статистически",
+ "fsheet.free": "{part} не закреплена: {axes}",
+ "fsheet.repeats": "Сопряжение {mate} повторяет {earlier}"
+}

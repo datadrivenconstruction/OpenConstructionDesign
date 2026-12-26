@@ -1,4 +1,5 @@
 {
+ "room.not_enclosed": "Μη κλειστός",
  "room_status.open": "Ο χώρος {room} δεν είναι πια κλειστός",
  "warn.kind.room_open": "Χώροι χωρίς κλειστό περίγραμμα"
 }

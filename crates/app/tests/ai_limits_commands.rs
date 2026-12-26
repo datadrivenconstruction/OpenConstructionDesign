@@ -15,8 +15,10 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use ddc_ai::limits::{default_reach, set_default_reach, set_profile_reach, Reach};
 use ddc_ai::profile::{blank, default_data_dir, load_profiles, profiles_path, save_profiles, Profile};
 use ddc_ai::Limits;
+use ddc_app::ai::modify_cmds::max_copies;
 use ddc_app::ai::ui::connect::{reach_of, MODE_KEY};
 use ddc_app::editor::Editor;
+use ddc_app::prefs::Prefs;
 use ddc_app::shell::EditorApp;
 
 const HOST: &str = "https://assistant.example";
@@ -77,6 +79,7 @@ fn place() -> &'static Place {
 fn reset() {
     set_default_reach(Reach::Normal);
     set_profile_reach(None);
+    ddc_ai::limits::set_overrides([]);
 }
 
 /// The place held for one test, put back at the end.
@@ -212,6 +215,19 @@ fn a_limits_command_is_one_undo_step() {
             });
         }
     }
+}
+
+/// The limits of the settings file hold for the whole process once applied, and the defaults
+/// come back with settings that name none.
+#[test]
+fn ai_limit_settings_apply() {
+    let _own = own(&[]);
+    let p = Prefs::parse("ai.limit.copies=900\nai.limit.terrain_points=1\nai.limit.query_page=5\nai.limit.nope=3\n");
+    p.apply();
+    assert_eq!(max_copies(), 900);
+    assert!(ddc_ai::limits::describe("copy_elements").contains("900"));
+    Prefs::default().apply();
+    assert_eq!(max_copies(), 200);
 }
 
 fn consent(a: &EditorApp, host: &str) -> Option<String> {

@@ -11,7 +11,7 @@ use super::gen_import;
 use super::modify_plan::ToolStep;
 use super::gen_map::{free_grid, layout_items, level_taken, new_level, new_type, type_ref, Bound};
 use super::plan::{
-    compile_create, push, resolve_group, CompileCx, ElRef, IdOrNew, NewElem, PlanError, RoofVault,
+    compile_create_in, push, resolve_group, CompileCx, ElRef, IdOrNew, NewElem, PlanError, RoofVault,
 };
 use super::rel_value::Skip;
 use ddc_gen::project::assembly::{self, Assembly, Use, WallUse};
@@ -25,6 +25,7 @@ use ddc_model::{
     Edit, LayerSpec, Model, OpeningSpec, PVal, ParamSpec, ParamType, RoomSpec, Swing, WallSpec,
 };
 use rusqlite::types::Value;
+use rusqlite::OptionalExtension;
 use serde_json::{json, Value as J};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -317,6 +318,11 @@ pub fn stored(m: &Model) -> Result<Vec<(String, J)>, PlanError> {
     Ok(out)
 }
 
+/// Components the stored project `pid` wrote.
+pub fn comps_of(m: &Model, pid: &str) -> Result<Vec<i64>, PlanError> {
+    Ok(load(m, pid)?.recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect())
+}
+
 /// The stored project and slot that wrote a model row, when a project did.
 pub fn slot_of(m: &Model, table: &str, id: i64) -> Result<Option<(String, u32)>, PlanError> {
     for (pid, _) in stored(m)? {
@@ -541,6 +547,7 @@ fn type_id(
         Err(e) => return Err(e.into()),
     }
     let mut mats: Vec<Edit> = vec![];
+    let mut densities: Vec<(String, f64)> = vec![];
     for l in &a.layers {
         let m = &l.material;
         let fresh = cx.ed.model.material(&m.name)?.id == 0;
@@ -548,11 +555,16 @@ fn type_id(
             let mut spec = ddc_model::material_defaults(&m.name);
             spec.density = Some(m.density);
             spec.conductivity = Some(m.lambda);
+            densities.push((m.name.clone(), m.density));
             mats.push(Edit::Material { name: m.name.clone(), spec });
         }
     }
     if !mats.is_empty() {
         push(cx, out, ModelStep::Edits(mats))?;
+    }
+    for (name, si) in densities {
+        let step = super::modify_plan::ToolStep::CatalogueDensity { name, si };
+        push(cx, out, ModelStep::Tool { step, expect: vec![] })?;
     }
     let layers: Vec<LayerSpec> = a
         .layers
@@ -572,29 +584,110 @@ fn elevation_of(cx: &CompileCx<'_>, level: i64) -> Result<f64, PlanError> {
     Ok(cx.ed.model.sql().query_row(sql, [level], |r| r.get(0))?)
 }
 
-/// The level at this elevation, or a new one under a free name, added to `own`: the levels
-/// the project made, which it renames and deletes as storeys come and go.
-fn level_at(
-    cx: &mut CompileCx<'_>,
-    out: &mut Vec<ModelStep>,
-    elevation: f64,
-    name: &str,
-    own: &mut BTreeSet<i64>,
-) -> Result<i64, PlanError> {
-    let found = cx.ed.model.sql().query_row(
-        "SELECT id FROM level WHERE abs(elevation-?1)<0.001 ORDER BY id LIMIT 1",
-        [elevation],
-        |r| r.get::<_, i64>(0),
-    );
-    match found {
-        Ok(id) => return Ok(id),
-        Err(rusqlite::Error::QueryReturnedNoRows) => {}
-        Err(e) => return Err(e.into()),
+/// The levels of one build: which the project had before, which other projects stand on, which
+/// this build has taken, and which have to move to their storey's new elevation.
+struct LevelPick {
+    ground: i64,
+    own: BTreeSet<i64>,
+    prior: BTreeSet<i64>,
+    foreign: BTreeSet<i64>,
+    claimed: BTreeSet<i64>,
+    /// (level, name, from, to)
+    moves: Vec<(i64, String, f64, f64)>,
+}
+
+impl LevelPick {
+    fn new(m: &Model, pid: &str, ground: i64, head: &J) -> Result<Self, PlanError> {
+        let ids = |v: &J| v.as_array().map(|a| a.iter().filter_map(J::as_i64).collect::<Vec<_>>()).unwrap_or_default();
+        let used = |h: &J| {
+            let mut v = ids(&h["own_levels"]);
+            v.extend(ids(&h["levels"]));
+            v.extend(h["roof"].as_i64());
+            v.extend(h["level"].as_i64());
+            v
+        };
+        Ok(Self {
+            ground,
+            own: ids(&head["own_levels"]).into_iter().collect(),
+            prior: used(head).into_iter().collect(),
+            foreign: stored(m)?.iter().filter(|p| p.0 != pid).flat_map(|p| used(&p.1)).collect(),
+            claimed: BTreeSet::from([ground]),
+            moves: vec![],
+        })
     }
-    let free = ddc_model::free_name(name, |k| format!("{name} ({k})"), |c| level_taken(cx, c))?;
-    let id = new_level(cx, out, &free, elevation)?;
-    own.insert(id);
-    Ok(id)
+
+    /// The level of the storey `name`: the one that already carries the name, brought to the
+    /// elevation when it is the project's or holds nothing; else the level at this elevation,
+    /// else a new one under a free name, added to `own`: the levels the project made, which it
+    /// renames and deletes as storeys come and go.
+    fn at(&mut self, cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, elevation: f64, name: &str) -> Result<i64, PlanError> {
+        let named: Option<(i64, f64)> = {
+            let sql = "SELECT id, elevation FROM level WHERE name=?1 ORDER BY id LIMIT 1";
+            cx.ed.model.sql().query_row(sql, [name], |r| Ok((r.get(0)?, r.get(1)?))).optional()?
+        };
+        if let Some((id, now)) = named.filter(|(id, _)| !self.claimed.contains(id)) {
+            let same = (now - elevation).abs() < 0.001;
+            let ours = self.prior.contains(&id) || cx.ed.model.level_contents(id)?.is_empty();
+            if same || (ours && !self.foreign.contains(&id) && id != self.ground) {
+                if !same {
+                    self.moves.push((id, name.to_string(), now, elevation));
+                }
+                self.claimed.insert(id);
+                return Ok(id);
+            }
+        }
+        let found: Vec<i64> = {
+            let sql = "SELECT id FROM level WHERE abs(elevation-?1)<0.001 ORDER BY id";
+            let mut st = cx.ed.model.sql().prepare(sql)?;
+            let v = st.query_map([elevation], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            v
+        };
+        if let Some(id) = found.into_iter().find(|id| !self.claimed.contains(id)) {
+            self.claimed.insert(id);
+            return Ok(id);
+        }
+        let free = ddc_model::free_name(name, |k| format!("{name} ({k})"), |c| level_taken(cx, c))?;
+        let id = new_level(cx, out, &free, elevation)?;
+        self.own.insert(id);
+        self.claimed.insert(id);
+        Ok(id)
+    }
+
+    /// Levels going up move from the top, then the others from the bottom, so no storey turns
+    /// over on the way and breaks a wall bound to the level above.
+    fn settle(&mut self, cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>) -> Result<(), PlanError> {
+        let mut moves = std::mem::take(&mut self.moves);
+        moves.sort_by(|a, b| {
+            let up = |m: &(i64, String, f64, f64)| m.3 > m.2;
+            up(b).cmp(&up(a)).then(if up(a) { b.2.total_cmp(&a.2) } else { a.2.total_cmp(&b.2) })
+        });
+        for (id, name, _, elevation) in moves {
+            push(cx, out, ModelStep::Edits(vec![Edit::Level { id, name, elevation }]))?;
+            cx.declared.insert(("level".to_string(), id));
+        }
+        Ok(())
+    }
+}
+
+/// Moves the levels. The records nobody touched since Apply take the rows as the move leaves
+/// them: what a level rewrites in the walls on it is not a hand edit.
+fn settle_levels(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, sy: &mut Sync, pick: &mut LevelPick) -> Result<(), PlanError> {
+    if pick.moves.is_empty() {
+        return Ok(());
+    }
+    let mut untouched = vec![];
+    for (rel, r) in sy.prev.recs.iter().filter(|(_, r)| r.row != 0) {
+        if row_hash(&cx.ed.model, &r.table, r.id)? == Some(r.row) {
+            untouched.push(*rel);
+        }
+    }
+    pick.settle(cx, out)?;
+    for rel in untouched {
+        if let Some(r) = sy.prev.recs.get_mut(&rel) {
+            r.row = row_hash(&cx.ed.model, &r.table, r.id)?.unwrap_or(0);
+        }
+    }
+    Ok(())
 }
 
 /// After the elements moved: own levels no storey uses go (a level that holds elements
@@ -693,6 +786,8 @@ struct Sync {
     slot0: u32,
     prev: Stored,
     recs: BTreeMap<u32, Rec>,
+    /// Walls changed by hand since Apply: the revision leaves them, and the openings they hold.
+    held: BTreeSet<i64>,
     /// Slots created or changed now: their rows are hashed at the end.
     fresh: BTreeSet<u32>,
     roles: BTreeMap<u32, WallRole>,
@@ -786,6 +881,14 @@ fn delete(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, r: &Rec) -> Result<(
     Ok(())
 }
 
+/// A rewrite that names no number leaves the one the room has.
+fn kept_number(m: &ddc_model::Model, room: i64, asked: &str) -> String {
+    if !asked.trim().is_empty() {
+        return asked.to_string();
+    }
+    m.sql().query_row("SELECT number FROM room WHERE id=?1", [room], |r| r.get(0)).unwrap_or_default()
+}
+
 /// Changes a stored element to what the builder asks now, in place: the id stays.
 fn update(
     cx: &mut CompileCx<'_>,
@@ -851,7 +954,7 @@ fn update(
             spec: RoomSpec {
                 level: *level,
                 name: name.clone(),
-                number: number.clone(),
+                number: kept_number(&cx.ed.model, id, number),
                 point: *point,
                 height: *height,
             },
@@ -875,7 +978,7 @@ fn update(
                 holes: holes.clone(),
             },
         ],
-        NewElem::Beam { level, mtype, a, b } => vec![Edit::Beam {
+        NewElem::Beam { level, mtype, a, b, zjust } => vec![Edit::Beam {
             id,
             spec: ddc_model::BeamSpec {
                 top_level: None,
@@ -885,7 +988,7 @@ fn update(
                 b: *b,
                 bulge: 0.0,
                 yjust: ddc_model::Just::Center,
-                zjust: ddc_model::Just::Center,
+                zjust: zjust.unwrap_or_default(),
                 rotation: 0.0,
                 start_ext: 0.0,
                 end_ext: 0.0,
@@ -915,6 +1018,20 @@ fn update(
     Ok(id)
 }
 
+/// Slabs the project made or still brings to the plan. One changed by hand is not among them: it
+/// stays where it is, and a stair under it has to open it.
+fn own_slabs(cx: &CompileCx<'_>, sy: &Sync) -> Result<Vec<i64>, PlanError> {
+    let made = |rel: &u32| sy.fresh.contains(rel);
+    let mut out: Vec<i64> =
+        sy.recs.iter().filter(|(rel, r)| r.table == "slab" && made(rel)).map(|(_, r)| r.id).collect();
+    for r in sy.prev.recs.iter().filter(|(rel, r)| r.table == "slab" && !made(rel)).map(|(_, r)| r) {
+        if row_hash(&cx.ed.model, &r.table, r.id)? == Some(r.row) {
+            out.push(r.id);
+        }
+    }
+    Ok(out)
+}
+
 fn flush(
     cx: &mut CompileCx<'_>,
     out: &mut Vec<ModelStep>,
@@ -925,7 +1042,8 @@ fn flush(
         return Ok(());
     };
     let elems: Vec<NewElem> = run.iter().map(|w| w.elem.clone()).collect();
-    compile_create(cx, sy.slot0 + first.rel, &elems, out)?;
+    let slabs = if elems.iter().any(|e| matches!(e, NewElem::GenStair { .. })) { own_slabs(cx, sy)? } else { vec![] };
+    compile_create_in(cx, sy.slot0 + first.rel, &elems, Some(&slabs), out)?;
     for w in run.drain(..) {
         let id = cx.slots.get(&(sy.slot0 + w.rel)).copied().unwrap_or(0);
         let intent = fnv(&format!("{:?}", w.elem));
@@ -1043,6 +1161,10 @@ fn sync_group(
             }
             continue;
         }
+        if held_opening(cx, sy, &w)? {
+            flush(cx, out, sy, &mut run)?;
+            continue;
+        }
         let Some(r) = prev else {
             run.push(w);
             continue;
@@ -1082,6 +1204,76 @@ fn sync_group(
     flush(cx, out, sy, &mut run)
 }
 
+fn held_walls(m: &Model, recs: &BTreeMap<u32, Rec>) -> Result<BTreeSet<i64>, PlanError> {
+    let mut held = BTreeSet::new();
+    for r in recs.values().filter(|r| r.table == "wall" && r.row != 0) {
+        if row_hash(m, "wall", r.id)?.is_some_and(|now| now != r.row) {
+            held.insert(r.id);
+        }
+    }
+    Ok(held)
+}
+
+fn host_of(m: &Model, opening: i64) -> Result<Option<i64>, PlanError> {
+    let sql = "SELECT wall FROM opening WHERE id=?1";
+    Ok(m.sql().query_row(sql, [opening], |r| r.get(0)).optional()?)
+}
+
+/// A wall changed by hand keeps its openings where they are, and takes another of the revision
+/// only where it fits. `true`: nothing is written for this slot, and the card says so.
+fn held_opening(cx: &mut CompileCx<'_>, sy: &mut Sync, w: &Want) -> Result<bool, PlanError> {
+    let NewElem::Opening { along, width, height, sill, kind, .. } = &w.elem else {
+        return Ok(false);
+    };
+    let prev = sy.prev.recs.get(&w.rel).cloned();
+    let at = match &prev {
+        Some(r) => host_of(&cx.ed.model, r.id)?,
+        None => None,
+    };
+    if let (Some(r), Some(wall)) = (&prev, at.filter(|w| sy.held.contains(w))) {
+        if fnv(&format!("{:?}", w.elem)) != r.intent {
+            let why = format!("its wall {wall} was changed by hand: kept where it is");
+            skip(cx, "opening", r.id, &why);
+        }
+        sy.recs.insert(w.rel, r.clone());
+        return Ok(true);
+    }
+    let target = w.wall_rel.and_then(|r| cx.slots.get(&(sy.slot0 + r)).copied());
+    let Some(target) = target.filter(|w| sy.held.contains(w)) else {
+        return Ok(false);
+    };
+    // an opening deleted by hand is named by the caller
+    if prev.is_some() && at.is_none() {
+        return Ok(false);
+    }
+    let asked = OpeningSpec { along: *along, width: *width, sill: *sill, height: *height, kind: kind.clone() };
+    let m = &cx.ed.model;
+    let o = m.snap_opening(target, &asked)?;
+    let sql = "SELECT count(*) FROM opening WHERE wall=?1 AND id<>?2 AND along<?3-1e-6 AND along+width>?4+1e-6 \
+               AND sill<?5-1e-6 AND sill+height>?6+1e-6";
+    let own = prev.as_ref().map_or(0, |r| r.id);
+    let ends = (o.along + o.width, o.sill + o.height);
+    let taken: i64 = m.sql().query_row(sql, rusqlite::params![target, own, ends.0, o.along, ends.1, o.sill], |r| r.get(0))?;
+    if taken == 0 && m.opening_fits(target, &o).is_ok() {
+        return Ok(false);
+    }
+    match prev {
+        Some(r) => {
+            let why = format!("wall {target} was changed by hand and has no room for it there: kept where it is");
+            skip(cx, "opening", r.id, &why);
+            sy.recs.insert(w.rel, r);
+        }
+        None => {
+            let why = format!(
+                "changed by hand, and a new {kind} of the revision, {} mm wide, does not fit it: left out",
+                (width * 1000.0).round() as i64
+            );
+            skip(cx, "wall", target, &why);
+        }
+    }
+    Ok(true)
+}
+
 /// Stored slots the builder no longer asks for: deleted, unless changed by hand since. The slot
 /// of a run says nothing about it: its network decides.
 fn delete_gone(
@@ -1108,7 +1300,17 @@ fn delete_gone(
                 skip(cx, &r.table, r.id, why);
                 sy.recs.insert(rel, r);
             }
-            Some(_) => delete(cx, out, &r)?,
+            Some(_) => {
+                let at = if r.table == "opening" { host_of(&cx.ed.model, r.id)? } else { None };
+                match at.filter(|w| sy.held.contains(w)) {
+                    Some(wall) => {
+                        let why = format!("its wall {wall} was changed by hand: kept although the revision removes it");
+                        skip(cx, "opening", r.id, &why);
+                        sy.recs.insert(rel, r);
+                    }
+                    None => delete(cx, out, &r)?,
+                }
+            }
         }
     }
     Ok(())
@@ -2442,15 +2644,13 @@ pub fn compile(
     let (spec, p) = (&b.spec, &merged);
     let mech = project::mech::design(spec, p).map(|m| project::mech::model::content(p, &m));
     let prev = load(&cx.ed.model, &op.pid)?;
-    let mut own: BTreeSet<i64> = prev.head["own_levels"]
-        .as_array()
-        .map(|a| a.iter().filter_map(J::as_i64).collect())
-        .unwrap_or_default();
+    let mut pick = LevelPick::new(&cx.ed.model, &op.pid, op.level, &prev.head)?;
     let params_changed = prev.head["input"]["params"] != op.input["params"];
     let mut sy = Sync {
         slot0: op.slot0,
         prev,
         recs: BTreeMap::new(),
+        held: BTreeSet::new(),
         fresh: BTreeSet::new(),
         roles: BTreeMap::new(),
         sem: BTreeMap::new(),
@@ -2464,14 +2664,14 @@ pub fn compile(
     let base = elevation_of(cx, op.level)?;
     let mut levels = vec![op.level];
     for s in &p.storeys[1..] {
-        levels.push(level_at(cx, out, base + s.elevation, &s.name, &mut own)?);
+        levels.push(pick.at(cx, out, base + s.elevation, &s.name)?);
     }
-    let roof_level = level_at(cx, out, base + p.roof.elevation, &p.roof.name, &mut own)?;
+    let roof_level = pick.at(cx, out, base + p.roof.elevation, &p.roof.name)?;
     sy.storeys.insert(roof_level, "roof".to_string());
     sy.storeys.extend(levels.iter().enumerate().map(|(k, id)| (*id, k.to_string())));
     let mut down = vec![];
     for s in &p.basements {
-        down.push(level_at(cx, out, base + s.elevation, &s.name, &mut own)?);
+        down.push(pick.at(cx, out, base + s.elevation, &s.name)?);
     }
     // split levels: a level for the lower block of each storey that has one
     let split = p.site.split.as_ref();
@@ -2480,12 +2680,16 @@ pub fn compile(
         let low = match split {
             Some(sp) if sp.pieces(&s.layout.slab, &s.layout.slab_holes).is_some_and(|x| !x.1.is_empty()) => {
                 let name = GSplit::low_name(&s.name);
-                Some((level_at(cx, out, base + s.elevation - sp.drop, &name, &mut own)?, name))
+                Some((pick.at(cx, out, base + s.elevation - sp.drop, &name)?, name))
             }
             _ => None,
         };
         lows.push(low);
     }
+    settle_levels(cx, out, &mut sy, &mut pick)?;
+    sy.held = held_walls(&cx.ed.model, &sy.prev.recs)?;
+    let mut own = std::mem::take(&mut pick.own);
+    let used: Vec<i64> = pick.claimed.iter().copied().collect();
     let sys = structure::system(spec.design.structure);
     let types = project_types(cx, out, spec, p)?;
     let type_of = |u: Use, rev: bool| types.get(&(u, rev)).map_or(0, |t| t.1);
@@ -2716,6 +2920,7 @@ pub fn compile(
         "level": op.level,
         "roof": roof_level,
         "own_levels": own.iter().collect::<Vec<_>>(),
+        "levels": used,
         "splines": spline_recs,
         "shell": shell_head,
     });
@@ -3182,4 +3387,17 @@ fn splines(
         }
     }
     Ok(made_recs)
+}
+
+#[cfg(test)]
+mod kept_number_tests {
+    #[test]
+    fn a_rewrite_without_a_number_keeps_the_rooms_one() {
+        let mut m = ddc_model::Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let spec = ddc_model::RoomSpec { level: lv, name: "R".into(), number: "7".into(), point: (1.0, 1.0), height: 3.0 };
+        let room = m.add_room(&spec).unwrap();
+        assert_eq!(super::kept_number(&m, room, ""), "7");
+        assert_eq!(super::kept_number(&m, room, "8"), "8");
+    }
 }

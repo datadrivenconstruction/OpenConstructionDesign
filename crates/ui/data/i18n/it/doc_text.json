@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Modifica delle tavole",
  "api.cmd.write_documents": "Testi dei documenti di progetto",
  "ai.tool.edit_sheets": "Modifica delle tavole",
- "ai.tool.write_documents": "Testi dei documenti di progetto"
+ "ai.tool.write_documents": "Testi dei documenti di progetto",
+ "doctext.col.paper": "Formato",
+ "doctext.pack": "Pacchetto di modelli",
+ "doctext.pack.apply": "Applica",
+ "doctext.pack.done": "Pacchetto di modelli applicato: {name}",
+ "doctext.pack.failed": "Pacchetto di modelli non applicato: {error}",
+ "doctext.pack.hint": "Imposta titoli dei documenti e testi dei capitoli per il paese; i tuoi testi restano",
+ "doctext.pack.none": "Scegli un pacchetto di modelli",
+ "doctext.sec.register": "Elaborati"
 }

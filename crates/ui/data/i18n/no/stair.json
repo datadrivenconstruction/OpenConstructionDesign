@@ -17,5 +17,6 @@
  "railing.select_host": "Velg vert",
  "railing.edge_gone": "Rekkverk som blir stående fordi kanten deres er borte: {n}",
  "railing.length": "Lengde",
- "stair.deleted_with": "med {n} vertsrekkverk"
+ "stair.deleted_with": "med {n} vertsrekkverk",
+ "stair.plan_up": "OPP"
 }

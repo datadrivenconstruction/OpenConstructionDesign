@@ -15,6 +15,7 @@ use super::tools_write::target_of;
 use crate::editor::Editor;
 use crate::query::{self, Expr, Row};
 use ddc_ai::CallCx;
+use ddc_model::{DimRef, MeasureAnchor};
 use serde_json::{json, Value as J};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
@@ -78,6 +79,25 @@ impl Legend {
     }
 }
 
+/// Camera and section of the 3D view, in model metres.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Look {
+    /// Camera yaw and pitch, radians.
+    pub from: Option<(f32, f32)>,
+    /// Box the camera frames: lowest and highest corner.
+    pub frame: Option<([f64; 3], [f64; 3])>,
+    pub cut: Option<CutAsk>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum CutAsk {
+    Off,
+    /// `turn` in radians about the vertical through the box centre.
+    Box { min: [f64; 3], max: [f64; 3], turn: f32 },
+    /// The side `normal` points to is cut away.
+    Plane { point: [f64; 3], normal: [f64; 3] },
+}
+
 /// What the UI thread does to the view. Keys are live element keys: the copy keeps the ids.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ViewCmd {
@@ -96,12 +116,16 @@ pub enum ViewCmd {
     Reset,
     /// Open 3D, fit the model, and turn the section box on or off (`None`: as it is).
     ThreeD { fit: bool, section_box: Option<bool> },
+    /// Aim the 3D camera and set the section; follows `ThreeD`.
+    Look(Look),
     /// The underlays with these ids: on sheets and in print, and there grey and thin.
     Underlays { ids: Vec<u64>, on: Option<bool>, grey: Option<bool> },
     /// The start screen's Open sample (`help::open_sample`): asks first about unsaved edits.
     OpenSample,
     /// A picture placed under the plan of a level (`place_underlay`).
     PlaceUnderlay(Arc<super::place_underlay::Placed>),
+    /// The same, never in place of another drawing.
+    PlaceBeside(Arc<super::place_underlay::Placed>),
     /// Opens Version history with the question to restore this kept version.
     AskRestore(std::path::PathBuf),
     /// Stores the assistant's modal run in the open project (unless it holds one for the same
@@ -601,20 +625,183 @@ fn color_by(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     Ok(o.finish().into())
 }
 
-/// `set_3d_view`: the 3D panel's zoom to fit and section box, as the cube buttons do.
+/// Yaw and pitch of the eye on a named side, degrees.
+const SIDES: [(&str, f32, f32); 6] = [
+    ("north", 90.0, 0.0),
+    ("south", -90.0, 0.0),
+    ("east", 0.0, 0.0),
+    ("west", 180.0, 0.0),
+    ("top", -90.0, 90.0),
+    ("iso", -125.0, 35.0),
+];
+/// Storey height of the top level, where nothing above gives it, m.
+const TOP_STOREY: f64 = 3.0;
+
+type Bounds = ([f64; 3], [f64; 3]);
+
+/// The box around the elements and rooms of `keys`, and how many of them have a body.
+fn bounds_of(ed: &Editor, keys: &[Key]) -> Result<(Option<Bounds>, usize), String> {
+    let space = super::qspatial::space_shared(ed)?;
+    let want: HashSet<(&str, i64)> = keys.iter().map(|k| (k.cat, k.id)).collect();
+    let levels = ed.levels();
+    let (mut lo, mut hi, mut n) = ([f64::MAX; 3], [f64::MIN; 3], 0);
+    let mut add = |a: [f64; 3], b: [f64; 3]| {
+        for k in 0..3 {
+            (lo[k], hi[k]) = (lo[k].min(a[k]), hi[k].max(b[k]));
+        }
+        n += 1;
+    };
+    for e in space.els.iter().filter(|e| want.contains(&(e.cat, e.id))) {
+        add(e.lo, e.hi);
+    }
+    for r in space.rooms.iter().filter(|r| want.contains(&("room", r.id))) {
+        let Some(z) = levels.iter().find(|l| l.0 == r.level).map(|l| l.2) else { continue };
+        let top = levels.iter().map(|l| l.2).filter(|e| *e > z + 1e-6).fold(f64::MAX, f64::min);
+        let top = if top == f64::MAX { z + TOP_STOREY } else { top };
+        let pts = r.rings.first().into_iter().flatten();
+        let (mut a, mut b) = ([f64::MAX, f64::MAX, z], [f64::MIN, f64::MIN, top]);
+        for &(x, y) in pts {
+            (a[0], a[1]) = (a[0].min(x), a[1].min(y));
+            (b[0], b[1]) = (b[0].max(x), b[1].max(y));
+        }
+        if a[0] <= b[0] {
+            add(a, b);
+        }
+    }
+    Ok(((n > 0).then_some((lo, hi)), n))
+}
+
+/// `look` as a tool target: a frozen set, refs, or else a filter.
+fn look_target(text: &str) -> J {
+    let t = text.trim();
+    if t.strip_prefix('s').is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
+        return json!({"set": t});
+    }
+    let refs: Vec<&str> = t.split([',', ' ']).filter(|r| !r.is_empty()).collect();
+    let is_ref = |r: &&str| r.split_once(':').is_some_and(|(c, i)| !c.is_empty() && i.trim_start_matches('n').parse::<i64>().is_ok());
+    if !refs.is_empty() && refs.iter().all(is_ref) {
+        json!({"refs": refs})
+    } else {
+        json!({"filter": t})
+    }
+}
+
+fn mm(p: [f64; 3]) -> [f64; 3] {
+    p.map(|v| (v * 1e3).round() / 1e3)
+}
+
+/// The section `s` asks for; `look` is the framed box, `from` the eye's side.
+fn cut_of(ed: &Editor, s: &J, look: Option<Bounds>, from: Option<(f32, f32)>) -> Result<CutAsk, String> {
+    let given: Vec<&str> = ["box", "face", "z", "off"].into_iter().filter(|k| !s[*k].is_null()).collect();
+    if given.len() != 1 {
+        return Err("section: give one of box, face, z or off".into());
+    }
+    let turn = s["turn"].as_f64().unwrap_or(0.0).to_radians();
+    let flip = if s["flip"].as_bool() == Some(true) { -1.0 } else { 1.0 };
+    let turned = |n: [f64; 3]| {
+        let (sin, cos) = turn.sin_cos();
+        [(n[0] * cos - n[1] * sin) * flip, (n[0] * sin + n[1] * cos) * flip, n[2] * flip]
+    };
+    Ok(match given[0] {
+        "off" if s["off"].as_bool() == Some(true) => CutAsk::Off,
+        "off" => return Err("section.off: only true".into()),
+        "box" => {
+            let margin = s["box"].as_f64().filter(|m| *m >= 0.0).ok_or("section.box: a margin of 0 m or more")?;
+            let (lo, hi) = look.ok_or("section.box: give look, the elements to box")?;
+            CutAsk::Box { min: lo.map(|v| v - margin), max: hi.map(|v| v + margin), turn: turn as f32 }
+        }
+        "z" => {
+            let z = s["z"].as_f64().ok_or("section.z: a height in metres")?;
+            CutAsk::Plane { point: [0.0, 0.0, z], normal: [0.0, 0.0, flip] }
+        }
+        _ => {
+            let face = &s["face"];
+            let pin = super::form_cmds::pin_of(&ed.model, face).map_err(|e| format!("section.face: {e}"))?;
+            let (point, mut n) = ed
+                .model
+                .feature_plane(&pin)
+                .map_err(|e| e.to_string())?
+                .ok_or("section.face: no flat face there; name a wall face, a floor top or bottom or a mass side")?;
+            // these faces come with the normal of their opposite one, which points into the body
+            if matches!(
+                pin,
+                MeasureAnchor::Dim(DimRef::WallEnd { face: 0, .. } | DimRef::WallLevel { top: false, .. })
+                    | MeasureAnchor::SlabFace { top: false, .. }
+            ) {
+                n = n.map(|v| -v);
+            }
+            // with a side given, the half between the eye and the face goes
+            if let Some((yaw, pitch)) = from {
+                let (sy, cy) = f64::from(yaw).sin_cos();
+                let (sp, cp) = f64::from(pitch).sin_cos();
+                if n[0] * cp * cy + n[1] * cp * sy + n[2] * sp < 0.0 {
+                    n = n.map(|v| -v);
+                }
+            }
+            CutAsk::Plane { point, normal: turned(n) }
+        }
+    })
+}
+
+/// `set_3d_view`: camera, framing and section of the 3D panel, all undone by `reset_view`.
 fn set_3d_view(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let flag = |k: &str| match &a[k] {
         J::Null => Ok(None),
         v => v.as_bool().map(Some).ok_or_else(|| format!("{k}: needs true or false")),
     };
-    let fit = flag("fit")?.unwrap_or(true);
     let section_box = flag("section_box")?;
-    c.send(FromWorker::View(ViewCmd::ThreeD { fit, section_box }));
+    let asked = &a["section"];
+    if section_box.is_some() && !asked.is_null() {
+        return Err("give section or section_box, not both".into());
+    }
+    let from = match &a["from"] {
+        J::Null => None,
+        v => {
+            let side = SIDES.iter().find(|s| v.as_str() == Some(s.0));
+            let side = side.ok_or("from: north, south, east, west, top or iso")?;
+            Some((side.1.to_radians(), side.2.to_radians()))
+        }
+    };
+    let (mut frame, mut found) = (None, 0);
+    if !a["look"].is_null() {
+        let text = a["look"].as_str().ok_or("look: refs, a set or a filter as text")?;
+        let h = hits(c, &look_target(text))?;
+        (frame, found) = bounds_of(&c.ed, &h.keys)?;
+        if frame.is_none() {
+            return Err("look: nothing there has a body to frame".into());
+        }
+    }
+    let cut = match asked {
+        J::Null => None,
+        s => Some(cut_of(&c.ed, s, frame, from)?),
+    };
+    let fit = flag("fit")?.unwrap_or(frame.is_none() && cut.is_none()) && frame.is_none();
     let mut o = Out::new(c.max_chars);
+    if c.windowless {
+        o.put("view_changed", &json!(false));
+        o.put("note", &json!("nothing was shown: this run has no window"));
+        return Ok(o.finish().into());
+    }
+    c.send(FromWorker::View(ViewCmd::ThreeD { fit, section_box }));
     o.put("fit", &json!(fit));
     if let Some(b) = section_box {
         o.put("section_box", &json!(b));
     }
+    if let Some((lo, hi)) = frame {
+        o.put("framed", &json!({"count": found, "min": mm(lo), "max": mm(hi)}));
+    }
+    if let Some(cut) = &cut {
+        let said = match cut {
+            CutAsk::Off => json!("off"),
+            CutAsk::Box { min, max, .. } => json!({"box": [mm(*min), mm(*max)]}),
+            CutAsk::Plane { point, normal } => json!({"point": mm(*point), "cut_away": mm(*normal)}),
+        };
+        o.put("section", &said);
+    }
+    if from.is_some() || frame.is_some() || cut.is_some() {
+        c.send(FromWorker::View(ViewCmd::Look(Look { from, frame, cut })));
+    }
+    o.put("view_changed", &json!(true));
     Ok(o.finish().into())
 }
 

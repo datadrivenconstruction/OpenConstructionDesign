@@ -25,6 +25,7 @@
  "v3d.status.held_budget": "Nedesenat: {v} piese: peste limita de cadre a acestui GPU",
  "v3d.status.loading": "Se încarcă geometria: o parte din model nu este încă pe ecran",
  "v3d.status.coarse": "Forme simplificate: {v}: geometria exactă nu este în memorie",
+ "v3d.status.view_only": "Doar vizualizare simplificată: memorie liberă insuficientă pentru editare (necesari {v} GB); modificările, inclusiv materiale și culori, sunt salvate și apar aici după redeschidere",
  "v3d.status.index": "Indexul de selecție se construiește: fără evidențiere la trecere, clicurile caută în tot",
  "v3d.status.refining": "Se rafinează vederea: au mai rămas {v}",
  "v3d.status.families": "Familii desenate mai simplu: {v}: peste limita de triunghiuri, exporturile păstrează toate detaliile"

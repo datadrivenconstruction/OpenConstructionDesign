@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "Profilen er gyldig",
  "roof_edge.pe.invalid": "Profilen skærer sig selv, er for lille eller har færre end 3 punkter",
  "roof_edge.pe.bad_number": "En koordinat eller buehøjde er ikke et tal",
- "roof_edge.pe.no_name": "Indtast et profilnavn",
- "roof_edge.preset_same": "Taget har allerede denne form"
+ "roof_edge.pe.no_name": "Indtast et profilnavn"
 }

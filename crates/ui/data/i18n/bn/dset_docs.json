@@ -101,6 +101,7 @@
  "dset.audit.outside": "ফ্রেমের বাইরে: {names}",
  "dset.audit.overlap": "একটির উপর আরেকটি: {names}",
  "dset.audit.stamp_empty": "টাইটেল ব্লকে ফাঁকা: {names}",
+ "dset.audit.axis_loose": "যে অক্ষগুলো কোনো দেয়াল বা কলামে নেই: {names}",
  "dset.audit.build": "ড্রয়িং নোট: {names}",
  "dset.warn.rooms_max": "বর্ধিত প্ল্যানে {n} ভেজা ঘর দেখানো হয়েছে; অন্য মাপের আরও {rest} বাদ গেছে, এটি এক সেটের সীমা",
  "dset.title.foundation": "{level} ফাউন্ডেশন প্ল্যান",

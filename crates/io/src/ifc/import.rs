@@ -10,19 +10,26 @@ mod commit;
 mod fit;
 mod foreign;
 mod gsolid;
-pub use gsolid::PSolid;
+pub use gsolid::{PMass, PSolid};
 mod host_voids;
 mod matdef;
+mod loads;
+#[cfg(test)]
+mod tests_loads;
 mod mep_links;
+mod phasing;
 mod project;
 mod routes;
 mod props;
+mod roof_exact;
+pub use roof_exact::RoofExtras;
 mod segments;
 mod source;
 pub(crate) mod spool;
 mod elem_types;
 mod library_types;
 mod stairs;
+mod simplified;
 mod surf;
 mod tess;
 mod types;
@@ -30,6 +37,8 @@ pub use routes::{product_route_report, route_of, Route};
 pub use types::{type_drafts, TypeDraft};
 pub(crate) use types::{item_parts, item_parts_with};
 mod uparams;
+mod wall_top;
+pub use wall_top::WallTop;
 
 pub(in crate::ifc) use props::{si_prefix, units as file_units, Units, CLASS_REFS, QSETS, TYPE_GID, TYPE_SETS, TYPE_VALUE, VALUE_TYPES};
 
@@ -46,6 +55,7 @@ use rusqlite::Connection;
 use super::reader::{Args, Entity, StepError, StepFile, Value};
 
 pub(in crate::ifc) use commit::commit_with_ctl;
+pub(in crate::ifc) use phasing::around;
 pub use mep_links::{PEnd, PMepLink};
 pub use source::IfcFile;
 pub use elem_types::PElemType;
@@ -133,6 +143,12 @@ pub struct ImportReport {
     /// Re-import: locked parameter values the file would change, kept as they are
     /// (table, id, parameter).
     pub locked: Vec<(String, i64, String)>,
+    /// "how the phase was chosen" → count of elements.
+    pub phases: BTreeMap<String, usize>,
+    /// Class → products the file places in no storey, put on one by their height.
+    pub by_height: BTreeMap<String, usize>,
+    /// Places where pipe or duct runs meet with no fitting in the file and are left so.
+    pub open_joints: usize,
     /// File-level problems that did not stop the import (dangling references, duplicate ids).
     pub warnings: Vec<String>,
     /// "TYPE: what" → count of geometry imported approximately.
@@ -153,6 +169,33 @@ impl ImportReport {
             format!("{ty}: {why}")
         };
         *self.skipped.entry(k).or_default() += 1;
+    }
+
+    /// What the import changed without being asked, one counted line each.
+    pub fn changes(&self) -> Vec<String> {
+        let mut v = vec![];
+        let elements = self.walls + self.openings + self.slabs + self.curtain_walls + self.rooms
+            + self.components + self.mep_runs + self.meshes + self.columns + self.beams
+            + self.roofs + self.ceilings + self.stairs + self.ramps + self.railings + self.footings;
+        // metric files are exact decimals of a metre; only the imperial ones are worth a line
+        for (key, metres) in [("io.w.ifcImpInches", 0.0254), ("io.w.ifcImpFeet", 0.3048)] {
+            if (self.length_unit - metres).abs() < 1e-9 {
+                v.push(crate::words::said(key, &[("n", &elements.to_string())]));
+            }
+        }
+        for (class, n) in &self.by_height {
+            v.push(crate::words::said("io.w.ifcImpByHeight", &[("n", &n.to_string()), ("class", class)]));
+        }
+        for (how, n) in &self.phases {
+            v.push(crate::words::said("io.w.ifcImpPhaseLine", &[("n", &n.to_string()), ("how", how)]));
+        }
+        if self.open_joints > 0 {
+            v.push(crate::words::said(
+                "io.w.ifcImpOpenJoints",
+                &[("n", &self.open_joints.to_string()), ("property", ddc_model::OPEN_JOINT)],
+            ));
+        }
+        v
     }
 
     /// Per IFC class: (class, count, reason) of every product not imported as its native
@@ -219,6 +262,98 @@ pub struct PProp {
     pub unit: String,
 }
 
+/// Identity of a product inside its file: the entity, and hashes that survive a reordered file.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Mark {
+    pub id: u32,
+    /// Class, name and tag.
+    pub named: u64,
+    /// World placement, origin and axes.
+    pub placed: u64,
+    /// Geometry of the representation; read only where the GlobalId is repeated.
+    pub shape: u64,
+}
+
+impl Mark {
+    fn of(f: &StepFile, id: u32) -> Self {
+        let text = |i| f.str_at(id, i).unwrap_or_default();
+        let named = format!("{}\0{}\0{}", f.type_of(id).unwrap_or_default(), text(2), text(7));
+        Mark {
+            id,
+            named: super::step::hash128(&named) as u64,
+            placed: 0,
+            shape: 0,
+        }
+    }
+}
+
+/// Hash of an entity and everything it refers to, by content: entity numbers do not count.
+fn shape_hash(f: &StepFile, id: u32, memo: &mut HashMap<u32, u64>, depth: usize) -> u64 {
+    if let Some(h) = memo.get(&id) {
+        return *h;
+    }
+    if depth > 64 {
+        return 0;
+    }
+    memo.insert(id, 0); // a cycle ends here
+    let mut s = f.type_of(id).unwrap_or_default().to_string();
+    if let Some(args) = f.leaf(id) {
+        for v in args.iter() {
+            shape_value(f, v, memo, depth, &mut s);
+        }
+    }
+    let h = super::step::hash128(&s) as u64;
+    memo.insert(id, h);
+    h
+}
+
+fn shape_value(f: &StepFile, v: &Value, memo: &mut HashMap<u32, u64>, depth: usize, s: &mut String) {
+    use std::fmt::Write;
+    match v {
+        Value::Ref(r) => {
+            let h = shape_hash(f, *r, memo, depth + 1);
+            let _ = write!(s, "#{h:x},");
+        }
+        Value::List(l) | Value::Typed(_, l) => {
+            s.push('(');
+            for v in l {
+                shape_value(f, v, memo, depth, s);
+            }
+            s.push(')');
+        }
+        other => {
+            let _ = write!(s, "{other:?},");
+        }
+    }
+}
+
+/// Fills the placement of every mark, and the geometry of those whose GlobalId is repeated.
+/// Returns how many elements repeat another's id.
+fn finish_marks(f: &StepFile, rd: &mut Rd, elems: &mut [PElem]) -> usize {
+    let mut owners: HashMap<&str, HashSet<u32>> = HashMap::new();
+    for e in elems.iter().filter(|e| !e.guid.is_empty()) {
+        if let Some(m) = e.mark {
+            owners.entry(&e.guid).or_default().insert(m.id);
+        }
+    }
+    let repeats = owners.values().map(|v| v.len() - 1).sum();
+    let twins: HashSet<u32> = owners.values().filter(|v| v.len() > 1).flatten().copied().collect();
+    drop(owners);
+    let mut memo = HashMap::new();
+    for m in elems.iter_mut().filter_map(|e| e.mark.as_mut()) {
+        if let Some(fr) = f.get(m.id).and_then(|e| rd.product_frame(e).ok()) {
+            let at: Vec<i64> = [fr.o, fr.x, fr.z].iter().flatten().map(|v| (v * 1e5).round() as i64).collect();
+            m.placed = super::step::hash128(&format!("{at:?}")) as u64;
+        }
+        if twins.contains(&m.id) {
+            if let Some(rep) = f.get(m.id).and_then(|e| Rd::arg(e, 6).as_ref()) {
+                m.shape = shape_hash(f, rep, &mut memo, 0);
+            }
+        }
+    }
+    repeats
+}
+
 /// Plan element `kind`[`index`] from the product with `guid` (empty: none), with its data.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PElem {
@@ -229,6 +364,8 @@ pub struct PElem {
     /// Aggregated parts folded into this element: (part key, GlobalId). The key is the part's
     /// class and its place among the parts of that class, which the exporter reproduces.
     pub parts: Vec<(String, String)>,
+    /// What tells this product from another one with the same GlobalId.
+    pub mark: Option<Mark>,
 }
 
 /// Generic mesh: world positions, triangle indices.
@@ -448,8 +585,16 @@ pub struct PZone {
 
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Plan {
+    /// Phases the file states, by (table, plan index).
+    pub(in crate::ifc) phases: HashMap<(&'static str, usize), phasing::FilePhase>,
+    /// Phase of the elements the file gives no status: a phase name or key, `current`; `None`
+    /// is Existing for another program's file and the current phase for one of ours.
+    pub phase_choice: Option<String>,
+    /// The file was written by this program.
+    pub ours: bool,
     /// Source entities and relations the plan has no place for.
     pub foreign: Vec<crate::ifc::foreign::Unit>,
+    pub loads: loads::PLoads,
     /// Materials with a colour or physical values; they become rows only when the name is new.
     pub materials: Vec<PMaterial>,
     pub levels: Vec<PLevel>,
@@ -471,7 +616,13 @@ pub struct Plan {
     pub members: Vec<PMember>,
     pub roofs: Vec<PRoof>,
     /// Plan rings (counter-clockwise) cut into roofs as host openings: (roof index, ring).
-    pub roof_holes: Vec<(usize, Vec<(f64, f64)>)>,
+    pub roof_holes: Vec<(usize, Vec<(f64, f64)>, bool)>,
+    /// (roof index, what its `DDC_Roof` states beyond the row).
+    pub roof_extras: Vec<(usize, RoofExtras)>,
+    /// (wall index, the top and roof its `DDC_WallTop` states), where the body agrees.
+    pub wall_tops: Vec<(usize, WallTop)>,
+    /// Walls whose `DDC_WallTop` their body does not confirm.
+    pub wall_loose: Vec<usize>,
     pub ceilings: Vec<PCeiling>,
     pub stairs: Vec<PStair>,
     pub ramps: Vec<PRamp>,
@@ -480,6 +631,8 @@ pub struct Plan {
     pub strip_footings: Vec<PStrip>,
     /// Exact generic solids of this exporter, with their IFC class.
     pub solids: Vec<gsolid::PSolid>,
+    /// Mass forms of this exporter.
+    pub masses: Vec<PMass>,
     pub elems: Vec<PElem>,
     /// Types of stairs, railings and curtain walls.
     pub etypes: Vec<PElemType>,
@@ -1628,6 +1781,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         }
         let parts = part_ids(f, &kids_of, id);
         pl.elems.push(PElem {
+            mark: Some(Mark::of(f, id)),
             kind,
             index,
             guid,
@@ -1665,12 +1819,12 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     let elev_mode = storey_elevation_mode(&cand);
     if elev_mode == ElevMode::Attr {
         pl.report.warnings.push(
-            "storeys: placements are flat, levels taken from the Elevation attribute".into(),
+            crate::words::said("io.w.ifcImpStoreysFlat", &[]),
         );
     } else if elev_mode == ElevMode::PlacementWarn {
         pl.report
             .warnings
-            .push("storeys: placement and Elevation disagree, placement used".into());
+            .push(crate::words::said("io.w.ifcImpStoreysDisagree", &[]));
     }
     for (id, placed, attr) in cand {
         let Some(e) = f.get(id) else { continue };
@@ -1689,6 +1843,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
             .map_or_else(|| format!("Level {}", pl.levels.len() + 1), str::to_string);
         storey_ix.insert(id, pl.levels.len());
         pl.elems.push(PElem {
+            mark: None,
             kind: "level",
             index: pl.levels.len(),
             guid: guid_of(id),
@@ -1732,6 +1887,28 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         match gsolid::read(&mut pl, scale, ty, e, &kv, storey_of(id)) {
             Ok(()) => {
                 link(&mut pl, "solid", n, id, guid_of(id));
+                done.insert(id);
+            }
+            Err(why) => pl.report.warnings.push(format!("#{id}: {why}")),
+        }
+    }
+
+    // a proxy without the exact form is another program's element and is read as one
+    for (id, ty) in f.iter() {
+        if ty != "IFCBUILDINGELEMENTPROXY" || done.contains(&id) || !props.contains_key(&id) {
+            continue;
+        }
+        let Some(kv) = pset(f, &props, id, "DDC_MassForm").filter(|kv| kv.contains_key("Definition")) else {
+            continue;
+        };
+        let Some(e) = f.get(id) else { continue };
+        let at = storey_of(id).map(|s| (s, pl.levels[s].elevation));
+        let read = product_mesh(&mut rd, e).and_then(|(m, _)| gsolid::mass(e, &kv, at, (&m.p, &m.t)));
+        match read {
+            Ok(m) => {
+                let at = pl.masses.len();
+                link(&mut pl, "mass", at, id, guid_of(id));
+                pl.masses.push(m);
                 done.insert(id);
             }
             Err(why) => pl.report.warnings.push(format!("#{id}: {why}")),
@@ -1798,6 +1975,13 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                         format!("{g}#{k}")
                     };
                     link(&mut pl, "wall", w, id, gk);
+                }
+                if let (&[w], Some(kv)) = (v.0.as_slice(), pset(f, &props, id, wall_top::SET)) {
+                    let own = &pl.walls[w];
+                    match wall_top::stated(own, pl.levels[own.level].elevation, &kv) {
+                        Some(t) => pl.wall_tops.push((w, t)),
+                        None => pl.wall_loose.push(w),
+                    }
                 }
                 wall_ix.insert(id, v);
                 done.insert(id);
@@ -1932,6 +2116,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                     }
                     // the door/window keeps its own GlobalId, apart from the opening element's
                     pl.elems.push(PElem {
+                        mark: Some(Mark::of(f, x)),
                         kind: "opening_fill",
                         index: n,
                         guid: guid_of(x),
@@ -1945,10 +2130,29 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     }
 
     crate::ifc::laps::mark("openings");
+    simplified::note(&mut rd, &mut pl, &wall_ix);
+    crate::ifc::laps::mark("wall_check");
     // slabs, roofs, ceilings, members, spaces, separators
     let mut slab_ix: HashMap<u32, usize> = HashMap::new();
     let mut slab_ent: HashMap<u32, usize> = HashMap::new();
     let mut roof_ent: HashMap<u32, usize> = HashMap::new();
+    let mut lantern_holes: HashSet<u32> = HashSet::new();
+    let ddc_roofs: HashMap<u32, HashMap<String, String>> = props
+        .keys()
+        .filter(|id| f.type_of(**id) == Some("IFCROOF"))
+        .filter_map(|id| Some((*id, pset(f, &props, *id, "DDC_Roof")?)))
+        .collect();
+    let mut checker = roof_exact::Checker {
+        by_guid: ddc_roofs.keys().map(|id| (guid_of(*id), *id)).collect(),
+        roofs: ddc_roofs,
+        storey_of: &storey_of,
+        ctx: &ctx,
+        scratch: None,
+        levels: HashMap::new(),
+        types: HashMap::new(),
+        built: HashMap::new(),
+        checked: HashMap::new(),
+    };
     let mut room_ix: HashMap<u32, usize> = HashMap::new();
     let mut sep_ix: HashMap<u32, usize> = HashMap::new();
     let is_roof_part = |id: u32, e: &Entity| {
@@ -1986,14 +2190,33 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         if ty == "IFCROOF" {
             if let Some(kv) = pset(f, &props, id, "DDC_Roof") {
                 let n = pl.roofs.len();
-                match exact_roof(&rd, &mut pl, &mut slab_ix, st, &ctx, id, &kv) {
-                    Ok(()) => {
+                let exact = checker.check(&mut rd, &mut pl, id, 0).and_then(|note| {
+                    let x = roof_exact::extras(&kv)?;
+                    exact_roof(&rd, &mut pl, &mut slab_ix, st, &ctx, id, &kv)?;
+                    Ok((note, x))
+                });
+                let named = |why: Why| format!("roof '{}' (#{id}): {why}", Rd::arg(&e, 2).as_str().unwrap_or_default());
+                match exact {
+                    Ok((note, mut x)) => {
+                        pl.report.warnings.extend(note.map(named));
+                        x.source = guid_of(id);
+                        for (dormer, ring) in &x.openings {
+                            pl.roof_holes.push((n, ring.clone(), *dormer));
+                        }
+                        // the lantern and its hole come back with the roof
+                        if !x.skylights.is_empty() {
+                            for (w, o) in skylight_windows(f, &props, &filled_by, &slab_voids, id) {
+                                done.insert(w);
+                                lantern_holes.insert(o);
+                            }
+                        }
+                        pl.roof_extras.push((n, x));
                         link(&mut pl, "roof", n, id, guid_of(id));
                         roof_ent.insert(id, n);
                         done.insert(id);
                         continue;
                     }
-                    Err(why) => pl.report.warnings.push(format!("#{id}: {why}")),
+                    Err(why) => pl.report.warnings.push(named(why)),
                 }
             }
             let has_parts = parts_of.get(&id).is_some_and(|ps| {
@@ -2118,7 +2341,11 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                 .get(&id)
                 .and_then(|qs| qs.iter().find_map(|q| quantity(f, q, "Height", scale)));
             let n = pl.rooms.len();
-            let r = space(&mut rd, &mut pl, st, h, e);
+            let own = |q: &&u32| f.get(**q).is_some_and(|x| Rd::arg(x, 2).as_str() == Some("DDC_SpaceQuantities"));
+            let given = props
+                .get(&id)
+                .and_then(|qs| qs.iter().filter(own).find_map(|q| quantity(f, q, "RoomHeight", scale)));
+            let r = space(&mut rd, &mut pl, st, h, given, e);
             if pl.rooms.len() > n {
                 room_ix.insert(id, n);
                 link(&mut pl, "room", n, id, guid_of(id));
@@ -2138,6 +2365,9 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         }
     }
     for (id, h) in slab_voids {
+        if lantern_holes.contains(&id) {
+            continue;
+        }
         let (Some(e), Some(ty)) = (f.get(id), f.type_of(id)) else { continue };
         let hosts: Vec<host_voids::Host> = std::iter::once(h)
             .chain(parts_of.get(&h).into_iter().flatten().copied())
@@ -2249,6 +2479,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                 comp_ent.insert(id, n);
                 // the properties of the element went to the opening
                 pl.elems.push(PElem {
+                    mark: Some(Mark::of(f, id)),
                     kind: "comp",
                     index: n,
                     guid: kv.get("GlobalId").filter(|g| super::step::is_global_id(g)).cloned().unwrap_or_default(),
@@ -2257,7 +2488,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                 });
             }
             // the opening keeps a plain door or window
-            Err(why) => pl.report.warnings.push(format!("{} #{id}: component not read: {why}", f.type_of(id).unwrap_or_default())),
+            Err(why) => pl.report.warnings.push(crate::words::said("io.w.ifcImpComponentUnread", &[("type", f.type_of(id).unwrap_or_default()), ("id", &id.to_string()), ("why", why)])),
         }
     }
     for (id, ty) in f.iter() {
@@ -2273,6 +2504,9 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                     pl.meps.push(m);
                     run_ent.insert(id, n);
                     link(&mut pl, "mep_run", n, id, guid_of(id));
+                    if let (Some(ends), Some(e)) = (kv.get("OpenJoint"), pl.elems.last_mut()) {
+                        e.props.push(PProp { key: ddc_model::OPEN_JOINT.to_string(), value: PVal::Text(ends.clone()), unit: String::new() });
+                    }
                 }
                 Err(why) => pl.report.skip(ty, why),
             }
@@ -2310,6 +2544,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     }
 
     // network segments of other tools: native runs in the system they are grouped under
+    let mut found: Vec<(u32, PMep)> = vec![];
     for (id, ty) in f.iter() {
         if done.contains(&id) || !ty.ends_with("SEGMENT") {
             continue;
@@ -2340,16 +2575,25 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         match segments::read(&mut rd, e, domain, &name, kind, |z| level_for(&mut pl, st, z)) {
             Ok(mut m) => {
                 m.system_guid = grouped.get(&id).map(|g| guid_of(*g)).unwrap_or_default();
-                let n = pl.meps.len();
-                pl.meps.push(m);
-                run_ent.insert(id, n);
-                link(&mut pl, "mep_run", n, id, guid_of(id));
-                done.insert(id);
+                found.push((id, m));
             }
             Err(why) => {
                 why_native.insert(id, why);
             }
         }
+    }
+    let (open, joints) = segments::open_joints(&found.iter().map(|x| &x.1).collect::<Vec<_>>());
+    pl.report.open_joints = joints;
+    for ((id, m), open) in found.into_iter().zip(open) {
+        let n = pl.meps.len();
+        pl.meps.push(m);
+        run_ent.insert(id, n);
+        link(&mut pl, "mep_run", n, id, guid_of(id));
+        // without it the network would add a fitting the file does not have and cut the run back
+        if let (Some(ends), Some(e)) = (open, pl.elems.last_mut()) {
+            e.props.push(PProp { key: ddc_model::OPEN_JOINT.to_string(), value: PVal::Text(ends), unit: String::new() });
+        }
+        done.insert(id);
     }
 
     stairs::read(
@@ -2554,12 +2798,29 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     };
     pl.mep_links = mep_links::read(&mut rd, &props, &known, &pl.meps, &mut pl.report.warnings);
     pl.report.mep_links = pl.mep_links.len();
+    mep_links::keep_open_links(&mut pl);
     pl.circuits = circuits::read(f, &props, &comp_ent, &mut pl.report.warnings);
     fit_openings(&mut pl);
     pl.etypes = elem_types::collect(f, &typed, &pl.elems);
+    phasing::take(&mut pl);
+    // openings belong to their host, never to a storey
+    let placed: HashSet<&str> = pl.elems.iter().map(|e| e.guid.as_str()).collect();
+    if !placed.is_empty() {
+        for (id, ty) in f.iter() {
+            if is_resource(ty) || ty == "IFCOPENINGELEMENT" || ty.starts_with("IFCREL") || ty.starts_with("IFCPROPERTY") {
+                continue;
+            }
+            if storey_of(id).is_none() && placed.contains(guid_of(id).as_str()) {
+                *pl.report.by_height.entry(ty.to_string()).or_default() += 1;
+            }
+        }
+    }
     crate::ifc::laps::mark("links_types");
     pl.report.levels = pl.levels.len();
     pl.report.wall_types = pl.types.len();
+    // a roof that did not come back as stated drives no wall; its walls then say nothing of a link
+    let roofs: HashSet<&str> = pl.roof_extras.iter().map(|x| x.1.source.as_str()).collect();
+    pl.wall_tops.retain(|t| t.1.roof.as_deref().is_none_or(|r| roofs.contains(r)));
     pl.report.walls = pl.walls.len();
     pl.report.openings = pl.openings.iter().filter(|o| o.width > 0.0).count();
     pl.report.slabs = pl.slabs.len();
@@ -2580,7 +2841,18 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     pl.report.ramps = pl.ramps.len();
     pl.report.railings = pl.railings.len();
     pl.report.footings = pl.footings.len() + pl.strip_footings.len();
-    pl.foreign = foreign::collect(f, &mut rd, &units, &pl);
+    let repeats = finish_marks(f, &mut rd, &mut pl.elems);
+    if repeats > 0 {
+        pl.report.warnings.push(format!(
+            "duplicate GlobalId: {repeats} element(s) repeat another's id; all are imported, the repeats get a new id on export"
+        ));
+    }
+    pl.loads = loads::read(f, &props, &mut pl.report.warnings);
+    let mut kept = vec![];
+    pl.foreign = foreign::collect(f, &mut rd, &units, &pl, &mut kept);
+    kept.sort();
+    kept.dedup();
+    pl.report.warnings.extend(kept);
     Ok(pl)
 }
 
@@ -2602,6 +2874,21 @@ fn part_ids(f: &StepFile, kids_of: &HashMap<u32, Vec<u32>>, id: u32) -> Vec<(Str
         *at += 1;
     }
     out
+}
+
+/// (window, opening) of every `DDC_Skylight` lantern standing in an opening of `roof`.
+fn skylight_windows(
+    f: &StepFile,
+    props: &HashMap<u32, Vec<u32>>,
+    filled_by: &HashMap<u32, u32>,
+    voids: &[(u32, u32)],
+    roof: u32,
+) -> Vec<(u32, u32)> {
+    filled_by
+        .iter()
+        .filter(|(window, opening)| voids.contains(&(**opening, roof)) && pset(f, props, **window, "DDC_Skylight").is_some())
+        .map(|(window, opening)| (*window, *opening))
+        .collect()
 }
 
 /// World mesh of a product's body representation.
@@ -2873,6 +3160,9 @@ fn level_for(pl: &mut Plan, storey: Option<usize>, z: f64) -> usize {
     match best.or(if pl.levels.is_empty() { None } else { Some(0) }) {
         Some(i) => i,
         None => {
+            pl.report
+                .warnings
+                .push("storeys: the file has no usable building storey; elements are put on a new \"Level 1\"".into());
             pl.levels.push(PLevel {
                 name: "Level 1".into(),
                 elevation: 0.0,
@@ -3709,11 +3999,11 @@ fn fit_openings(pl: &mut Plan) {
         let (z0, z1) = (o.sill.max(0.0), (o.sill + o.height).min(top - 1e-9));
         if !(u1 - u0 > 0.01 && z1 - z0 > 0.01) {
             o.width = 0.0;
-            warnings.push(format!("opening{who}: outside its wall, skipped"));
+            warnings.push(crate::words::said("io.w.ifcImpOpeningOutside", &[("who", &who)]));
             continue;
         }
         (o.along, o.width, o.sill, o.height) = (u0, u1 - u0, z0, z1 - z0);
-        warnings.push(format!("opening{who}: past its wall, cut back to the wall"));
+        warnings.push(crate::words::said("io.w.ifcImpOpeningCut", &[("who", &who)]));
     }
     pl.report.warnings.extend(warnings);
 }
@@ -3767,9 +4057,7 @@ fn repaired_profile(
     loop {
         let bad_hole = match ddc_geom::Profile::new(outer.clone(), holes.clone(), tol) {
             Ok(p) => {
-                pl.report.warnings.push(format!(
-                    "#{id}: outline repaired (points cleaned, {dropped} hole(s) dropped)"
-                ));
+                pl.report.warnings.push(crate::words::said("io.w.ifcImpOutlineRepaired", &[("id", &id.to_string()), ("n", &dropped.to_string())]));
                 return Ok(p);
             }
             Err(E::HoleOutside { hole }) => hole,
@@ -4077,17 +4365,8 @@ fn exact_member(
     Ok(())
 }
 
-/// Roof row from `DDC_Roof` (our own export); the type comes from its material layer set.
-#[allow(clippy::too_many_arguments)]
-fn exact_roof(
-    rd: &Rd,
-    pl: &mut Plan,
-    type_ix: &mut HashMap<u32, usize>,
-    storey: Option<usize>,
-    ctx: &props::Ctx,
-    id: u32,
-    kv: &HashMap<String, String>,
-) -> Result<(), Why> {
+/// Offset, overhang, fascia and kind stated by `DDC_Roof`.
+fn roof_spec(kv: &HashMap<String, String>) -> Result<(f64, f64, f64, ddc_model::RoofKind), Why> {
     let bad = "bad DDC_Roof";
     let get = |k: &str| kv.get(k).map(String::as_str).ok_or(bad);
     let all = |t: &str| -> Result<Vec<f64>, Why> {
@@ -4139,8 +4418,41 @@ fn exact_roof(
                 depth,
             }
         }
+        "arrow" => {
+            let &[tx, ty, hx, hy, rise] = all(get("Arrow")?)?.as_slice() else {
+                return Err(bad);
+            };
+            let mut ring = vec![];
+            for v in get("Ring")?.split(';').filter(|t| !t.trim().is_empty()) {
+                let &[x, y] = all(v)?.as_slice() else {
+                    return Err(bad);
+                };
+                ring.push((x, y));
+            }
+            ddc_model::RoofKind::Arrow {
+                ring,
+                tail: (tx, ty),
+                head: (hx, hy),
+                rise,
+            }
+        }
         _ => return Err(bad),
     };
+    Ok((offset, overhang, fascia, kind))
+}
+
+/// Roof row from `DDC_Roof` (our own export); the type comes from its material layer set.
+#[allow(clippy::too_many_arguments)]
+fn exact_roof(
+    rd: &Rd,
+    pl: &mut Plan,
+    type_ix: &mut HashMap<u32, usize>,
+    storey: Option<usize>,
+    ctx: &props::Ctx,
+    id: u32,
+    kv: &HashMap<String, String>,
+) -> Result<(), Why> {
+    let (offset, overhang, fascia, kind) = roof_spec(kv)?;
     let st = slab_type_of(rd, pl, type_ix, ctx, id, 0.2, "Roof");
     let level = level_for(pl, storey, 0.0);
     pl.roofs.push(PRoof {
@@ -4597,12 +4909,14 @@ fn curtain(
 }
 
 /// Space: point = placement origin when it lies inside the body profile, else an interior
-/// point of the profile; height from the body, else from the Height quantity.
+/// point of the profile; height from the body, else from the Height quantity. `given`: the height
+/// of a room our own export ended at a roof.
 fn space(
     rd: &mut Rd,
     pl: &mut Plan,
     storey: Option<usize>,
     qty_height: Option<f64>,
+    given: Option<f64>,
     e: &Entity,
 ) -> Result<(), Why> {
     let fr = rd.product_frame(e)?;
@@ -4610,7 +4924,8 @@ fn space(
     // any other body: the room is its floor (lowest horizontal faces) and full height
     let body = match rd.vertical_prism(e) {
         Err("unsupported body" | "non-vertical extrusion") => {
-            product_mesh(rd, e).and_then(|(m, _)| fit::floor(&m))
+            let full = |(r, z0, z1): (_, f64, f64)| (r, z0, given.map_or(z1, |h| z1.max(z0 + h)));
+            product_mesh(rd, e).and_then(|(m, _)| fit::floor(&m)).map(full)
         }
         r => r,
     };
@@ -4829,11 +5144,14 @@ fn unique(db: &Connection, table: &str, name: &str) -> Result<String, rusqlite::
 
 /// Imports IFC bytes into the model as one undoable operation.
 pub fn import_ifc(model: &mut Model, bytes: &[u8]) -> Result<ImportReport, ImportError> {
-    import_plan(
-        model,
-        plan_bytes(bytes)?,
-        ddc_model::source::Policy::default(),
-    )
+    let lang = report_lang(model);
+    let pl = crate::words::saying_in(&lang, || plan_bytes(bytes))?;
+    import_plan(model, pl, ddc_model::source::Policy::default())
+}
+
+/// The language of an import's report: the model's, else the caller's.
+pub(in crate::ifc) fn report_lang(model: &Model) -> String {
+    crate::words::model_lang(model, &crate::words::saying())
 }
 
 /// Commits a plan as one undo step: a re-import of the same project merges with the last import
@@ -4843,16 +5161,20 @@ pub fn import_plan(
     pl: Plan,
     policy: ddc_model::source::Policy,
 ) -> Result<ImportReport, ImportError> {
-    let sync = model
-        .batch_walls_edit("wall_import_ifc", |db, snaps| {
-            let sync = commit::commit_with(db, snaps, &pl, policy)?;
-            apply_project_info(db, snaps, &pl)?;
-            Ok(sync)
+    phasing::around(model, &pl, |model| {
+        let lang = report_lang(model);
+        let sync = crate::words::saying_in(&lang, || {
+            model.batch_walls_edit("wall_import_ifc", |db, snaps| {
+                let sync = commit::commit_with(db, snaps, &pl, policy)?;
+                apply_project_info(db, snaps, &pl)?;
+                Ok(sync)
+            })
         })
         .map_err(|e| ImportError::Model(e.to_string()))?;
-    let mut rep = pl.report;
-    sync.fill(&mut rep);
-    Ok(rep)
+        let mut rep = pl.report.clone();
+        sync.fill(&mut rep);
+        Ok(rep)
+    })
 }
 
 /// Fills the model's empty project fields from the file inside the import batch (one undo step
@@ -4883,7 +5205,15 @@ pub fn plan_bytes(bytes: &[u8]) -> Result<Plan, ImportError> {
         bytes
     };
     let f = StepFile::parse_tolerant(b)?;
-    plan(&f)
+    let mut pl = plan(&f)?;
+    pl.ours = written_here(b);
+    Ok(pl)
+}
+
+/// The header of the file names this program as its writer.
+pub(in crate::ifc) fn written_here(head: &[u8]) -> bool {
+    let mark = crate::ifc::step::SOFTWARE.as_bytes();
+    head[..head.len().min(4096)].windows(mark.len()).any(|w| w == mark)
 }
 
 pub fn import_ifc_file(model: &mut Model, path: &Path) -> Result<ImportReport, ImportError> {
@@ -4896,17 +5226,34 @@ pub fn import_ifc_file_with(
     path: &Path,
     policy: ddc_model::source::Policy,
 ) -> Result<ImportReport, ImportError> {
-    let stat = ddc_model::source::file::stat_of(path).ok();
-    let b = ddc_model::fs::read(path).map_err(|e| ImportError::Io(e.to_string()))?;
-    let mut pl = plan_bytes(&b)?;
-    pl.file = IfcFile::from_bytes(path, &b, stat);
-    import_plan(model, pl, policy)
+    // streamed and under the memory guard; the browser holds the whole file either way
+    if cfg!(target_arch = "wasm32") {
+        let stat = ddc_model::source::file::stat_of(path).ok();
+        let b = ddc_model::fs::read(path).map_err(|e| ImportError::Io(e.to_string()))?;
+        let lang = report_lang(model);
+        let mut pl = crate::words::saying_in(&lang, || plan_bytes(&b))?;
+        pl.file = IfcFile::from_bytes(path, &b, stat);
+        return import_plan(model, pl, policy);
+    }
+    super::big::import_path_with(model, path, policy, &crate::job::Progress::new())
 }
 
 /// `.ifc` or `.ifczip` (first `.ifc` entry of the archive) into the model, one undo step.
 /// The archive is detected by its signature, so a mislabelled extension still works.
 pub fn import_ifc_path(model: &mut Model, path: &Path) -> Result<ImportReport, ImportError> {
     import_ifc_file(model, path)
+}
+
+/// [`import_ifc_path`] with the phase of the elements the file gives no status
+/// (see [`Plan::phase_choice`]).
+pub fn import_ifc_path_as(model: &mut Model, path: &Path, phase: &str) -> Result<ImportReport, ImportError> {
+    let stat = ddc_model::source::file::stat_of(path).ok();
+    let b = ddc_model::fs::read(path).map_err(|e| ImportError::Io(e.to_string()))?;
+    let lang = report_lang(model);
+    let mut pl = crate::words::saying_in(&lang, || plan_bytes(&b))?;
+    pl.file = IfcFile::from_bytes(path, &b, stat);
+    pl.phase_choice = Some(phase.to_string());
+    import_plan(model, pl, ddc_model::source::Policy::default())
 }
 
 #[cfg(test)]
@@ -4971,6 +5318,8 @@ impl crate::Importer for IfcImporter {
 #[cfg(test)]
 mod tests_any;
 #[cfg(test)]
+mod tests_roof_rt;
+#[cfg(test)]
 mod tests_storey;
 
 #[cfg(test)]
@@ -4978,10 +5327,46 @@ mod tests_children;
 
 #[cfg(test)]
 mod tests_foreign_mep;
+#[cfg(test)]
+mod tests_renovation;
 
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    fn a_door_component_carries_the_mark_of_its_element() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let layers = [ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 }];
+        let wall_type = m.add_wall_type("W", &layers).unwrap();
+        let w = m
+            .add_wall(&ddc_model::WallSpec {
+                a: (0.0, 0.0),
+                b: (8.0, 0.0),
+                level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type,
+                offset0: None,
+            })
+            .unwrap();
+        let json = r#"{"name":"Porthole","category":"window","host":"wall","unit":"mm","params":[
+            {"name":"Width","type":"length","default":1000},{"name":"Height","type":"length","default":1000},
+            {"name":"Sill","type":"length","default":900}],"types":[{"name":"Std","values":{}}],"forms":[
+            {"name":"Opening","extrude":{"circle":[0,500,500]},"z":[-200,200],"dir":"y","void":true},
+            {"name":"Frame","extrude":{"ring":[0,500,500,440]},"z":[-40,40],"dir":"y","material":"Steel"}]}"#;
+        let def = ddc_model::family_compose::prepare_text(json);
+        assert!(def.ok(), "{}", def.problems_text());
+        let family = m.define_family_json(&def.def.to_string()).unwrap().unwrap().0;
+        let ty = m.comp_types(family).unwrap()[0].0;
+        m.add_opening_component(w, ty, 2.0, Default::default()).unwrap();
+        let text = crate::ifc::export_ifc(&m).unwrap();
+        let p = plan(&StepFile::parse(text.as_bytes()).unwrap()).unwrap();
+        let comps: Vec<_> = p.elems.iter().filter(|e| e.kind == "comp").collect();
+        assert_eq!(comps.len(), 1);
+        assert!(comps[0].mark.is_some());
+    }
     use crate::ifc::export_ifc;
     use ddc_model::{Boundary, LayerSpec, OpeningSpec, SepSpec, Swing, WallSpec};
 

@@ -462,7 +462,9 @@ pub fn add_railing(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let (spec, both) = match (a["path"].is_null(), a["stair"].is_null()) {
         (false, true) => {
             let level = level_or_current(c, a)?;
-            let path = points(a, "path", true)?;
+            let mut call = json!({"items": [{"path": a["path"]}]});
+            super::arc_points::expand(&mut call)?;
+            let path = points(&call["items"][0], "path", true)?;
             (RailingSpec::new(level, RailingHost::Path(path)), false)
         }
         (true, false) => {
@@ -689,7 +691,12 @@ pub fn edit_phases(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         }
         _ => {
             let what = format!("the kinds with phases are: {}", PHASED.join(", "));
-            let rows = refs_arg(c, a, "refs", 500, &|t| PHASED.contains(&t), &what)?;
+            let all = a["refs"].as_array().is_some_and(|l| l.len() == 1 && l[0].as_str() == Some("all"));
+            let rows = if all {
+                c.ed.model.phased_elements().map_err(|e| e.to_string())?
+            } else {
+                refs_arg(c, a, "refs", 500, &|t| PHASED.contains(&t), &what)?
+            };
             let created = if a["created"].is_null() { None } else { Some(phase_arg(c, a, "created")?) };
             let demolished = match a["demolished"].as_str() {
                 None if a["demolished"].is_null() => None,
@@ -710,6 +717,7 @@ pub fn edit_phases(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let ix = c.ed.model.phase_index().ok();
     let elements: Vec<J> = touched
         .iter()
+        .take(500)
         .map(|(t, id)| {
             let e = c.ed.model.element_phase(t, *id).ok();
             let name = |p: i64| ix.as_ref().map(|i| i.name(p).to_string());
@@ -795,7 +803,11 @@ pub fn run(m: &mut Model, op: &CoverOp) -> Result<Made, ddc_model::Error> {
             (RailingHost::Stair { stair, .. }, true) => rows("railing", m.add_stair_railings(*stair, spec)?),
             _ => rows("railing", [m.add_railing(spec)?]),
         },
-        CoverOp::Ramp(spec) => rows("ramp", [m.add_ramp(spec)?]),
+        CoverOp::Ramp(spec) => {
+            let id = m.add_ramp(spec)?;
+            let _ = m.cut_ramp_well(id, ddc_model::WELL_MARGIN);
+            rows("ramp", [id])
+        }
         CoverOp::Keynote { code, text } => {
             m.set_keynote(code, text.as_deref())?;
             vec![]

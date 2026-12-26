@@ -5,6 +5,7 @@
 //! A cancelled or failed job leaves the model untouched: nothing is written before the
 //! plan is complete, and the commit is a single transaction (rolled back on error).
 
+use ddc_model::source::file::{FileStamp, Stat};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -43,27 +44,62 @@ impl Drop for TempIfc {
     }
 }
 
-fn unzip_to_temp(path: &Path) -> Result<TempIfc, ImportError> {
+/// A new file at `path` with what `fill` writes, never one that is there already; gone again
+/// when `fill` fails.
+fn temp_ifc(
+    path: PathBuf,
+    fill: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
+) -> std::io::Result<TempIfc> {
+    let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&path)?;
+    let t = TempIfc(path);
+    let done = fill(&mut f);
+    drop(f);
+    done.map(|()| t)
+}
+
+fn unzip_to_temp(path: &Path, nanos: u128) -> Result<TempIfc, ImportError> {
     let bytes = ddc_model::fs::read(path).map_err(io)?;
     let member = super::zip::ifc_member(&bytes).map_err(ImportError::Io)?;
     drop(bytes);
-    let nanos = web_time::SystemTime::now()
-        .duration_since(web_time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    let t = TempIfc(
-        ddc_model::temp_dir().join(format!("ddc-ifczip-{}-{nanos}.ifc", ddc_model::process_id())),
-    );
-    ddc_model::fs::write(&t.0, &member).map_err(io)?;
-    Ok(t)
+    let to = ddc_model::temp_path("ddc-ifczip", ".ifc", nanos);
+    // the browser's own file store: one page, one thread
+    if cfg!(target_arch = "wasm32") {
+        ddc_model::fs::write(&to, &member).map_err(io)?;
+        return Ok(TempIfc(to));
+    }
+    temp_ifc(to, |f| std::io::Write::write_all(f, &member)).map_err(io)
 }
 
 /// Reads and plans `path`, `.ifc` or IFCZIP (safe to run on a worker thread), tolerant like
 /// [`super::plan_bytes`]: damaged references become report warnings. Stages: read 0–45 %,
 /// plan 45–90 %.
 pub fn plan_file(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> {
+    let size = ddc_model::fs::metadata(path).map_err(io)?.len();
+    if !crate::mem_guard::admit(ctl, crate::mem_guard::ifc_need(size, is_zip_file(path)?)) {
+        return Err(why(ctl, ImportError::Io(CANCELLED.into())));
+    }
+    let _guard = crate::mem_guard::MemoryGuard::watch(ctl);
+    read_and_plan(path, ctl).map_err(|e| why(ctl, e))
+}
+
+/// A stop of the memory guard reads as such, not as a cancel.
+fn why(ctl: &Progress, e: ImportError) -> ImportError {
+    match ctl.shortfall() {
+        Some((need, free)) => ImportError::Io(format!(
+            "the import needs about {need} MB of free memory, {free} MB is free; the project is unchanged"
+        )),
+        None if ctl.out_of_memory() => ImportError::Io(
+            "import stopped: free memory ran low; the project is unchanged".into(),
+        ),
+        None => e,
+    }
+}
+
+fn read_and_plan(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> {
+    let before = ddc_model::source::file::stat_of(path).ok();
     ctl.phase("job.stage.read", 0.0, 0.45);
     let tmp = if is_zip_file(path)? {
-        Some(unzip_to_temp(path)?)
+        Some(unzip_to_temp(path, ddc_model::clock_nanos())?)
     } else {
         None
     };
@@ -96,14 +132,29 @@ pub fn plan_file(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> 
     }
     let mut pl = pl?;
     drop(f);
+    let mut head = [0u8; 4096];
+    let got = std::fs::File::open(src).and_then(|mut f| std::io::Read::read(&mut f, &mut head)).unwrap_or(0);
+    pl.ours = super::import::written_here(&head[..got]);
     if let Some(s) = sink {
         pl.spool = Some(Arc::new(s.finish().map_err(io)?));
     }
     crate::ifc::laps::mark("spool");
     // identity by content: hashed here, on the worker, not in the commit
     pl.file = super::import::IfcFile::read(path, &|| ctl.is_cancelled());
+    if let (Some(f), Some(b)) = (pl.file.as_mut(), before) {
+        keep_as_read(&mut f.stamp, b, path);
+    }
     crate::ifc::laps::mark("hash");
     Ok(pl)
+}
+
+/// A file edited while it was read keeps the stat from before the read (the watcher hashes it
+/// again) and a hash no file has (an empty one would be adopted): it reads as changed.
+fn keep_as_read(s: &mut FileStamp, before: Stat, path: &Path) {
+    if s.stat != before {
+        s.stat = before;
+        s.hash = format!("moved:{}:{}", before.mtime, path.display());
+    }
 }
 
 /// Bytes of mesh geometry allowed in memory between planner and spool writer: the model's
@@ -189,14 +240,25 @@ pub fn commit_plan_ctl(
     pl: &Plan,
     ctl: &Arc<Progress>,
 ) -> Result<ImportReport, ImportError> {
-    let r = commit_policy_ctl(model, pl, ddc_model::source::Policy::default(), Some(ctl));
+    let _guard = crate::mem_guard::MemoryGuard::watch(ctl);
     if ctl.is_cancelled() {
-        return Err(ImportError::Io(CANCELLED.into()));
+        return Err(why(ctl, ImportError::Io(CANCELLED.into())));
     }
-    r
+    // a stop that comes after the commit must not report an unchanged project
+    commit_policy_ctl(model, pl, ddc_model::source::Policy::default(), Some(ctl))
+        .map_err(|e| why(ctl, e))
 }
 
 fn commit_policy_ctl(
+    model: &mut Model,
+    pl: &Plan,
+    policy: ddc_model::source::Policy,
+    ctl: Option<&Arc<Progress>>,
+) -> Result<ImportReport, ImportError> {
+    super::import::around(model, pl, |model| commit_batch(model, pl, policy, ctl))
+}
+
+fn commit_batch(
     model: &mut Model,
     pl: &Plan,
     policy: ddc_model::source::Policy,
@@ -211,7 +273,8 @@ fn commit_policy_ctl(
     };
     // after the last element the model derives its tables (component bodies and more): that
     // stretch counts what it has built, and a cancel stops it
-    let done = match ctl {
+    let lang = super::import::report_lang(model);
+    let done = crate::words::saying_in(&lang, || match ctl {
         Some(c) => {
             let tell = c.clone();
             let tick: ddc_model::TickFn = Arc::new(move |kind, done, total| {
@@ -228,7 +291,7 @@ fn commit_policy_ctl(
             ddc_model::with_ticks(tick, || ddc_geom::cancel::scope(&c.token(), || run(model)))
         }
         None => run(model),
-    };
+    });
     let sync = done.map_err(|e| ImportError::Model(e.to_string()))?;
     crate::ifc::laps::mark("c_tx_undo");
     let mut rep = pl.report.clone();
@@ -236,18 +299,29 @@ fn commit_policy_ctl(
     Ok(rep)
 }
 
-/// [`plan_file`] then [`commit_plan`] (commit stage 90–100 %).
+/// [`plan_file`] then [`commit_plan`] (commit stage 90–100 %), under the memory guard.
 pub fn import_ifc_path_ctl(
     model: &mut Model,
     path: &Path,
     ctl: &Arc<Progress>,
 ) -> Result<ImportReport, ImportError> {
-    let pl = plan_file(path, ctl)?;
+    import_path_with(model, path, ddc_model::source::Policy::default(), ctl)
+}
+
+pub(super) fn import_path_with(
+    model: &mut Model,
+    path: &Path,
+    policy: ddc_model::source::Policy,
+    ctl: &Arc<Progress>,
+) -> Result<ImportReport, ImportError> {
+    let lang = super::import::report_lang(model);
+    let pl = crate::words::saying_in(&lang, || plan_file(path, ctl))?;
     ctl.phase("job.stage.commit", 0.9, 1.0);
+    let _guard = crate::mem_guard::MemoryGuard::watch(ctl);
     if ctl.is_cancelled() {
-        return Err(ImportError::Io(CANCELLED.into()));
+        return Err(why(ctl, ImportError::Io(CANCELLED.into())));
     }
-    let rep = commit_plan_ctl(model, &pl, ctl)?;
+    let rep = commit_policy_ctl(model, &pl, policy, Some(ctl)).map_err(|e| why(ctl, e))?;
     ctl.finish();
     Ok(rep)
 }
@@ -448,6 +522,137 @@ mod tests {
         let _ = ddc_model::fs::remove_file(&p);
     }
 
+    /// A folder with `<name>.ifczip` for each name; the member holds the name.
+    fn zips(tag: &str, names: &[&str]) -> (PathBuf, Vec<PathBuf>) {
+        use std::io::Write;
+        let d = std::env::temp_dir().join(format!("ddc-unzip-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let all = names.iter().map(|n| {
+            let mut w = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+            w.start_file("model.ifc", zip::write::SimpleFileOptions::default()).unwrap();
+            w.write_all(n.as_bytes()).unwrap();
+            let p = d.join(format!("{n}.ifczip"));
+            std::fs::write(&p, w.finish().unwrap().into_inner()).unwrap();
+            p
+        });
+        let all = all.collect();
+        (d, all)
+    }
+
+    #[test]
+    fn archives_unpacked_in_one_clock_tick_get_files_of_their_own() {
+        let names = ["one", "two"];
+        let (d, all) = zips("tick", &names);
+        let now = ddc_model::clock_nanos();
+        let gate = &std::sync::Barrier::new(all.len());
+        let got: Vec<_> = std::thread::scope(|s| {
+            let runs: Vec<_> = all
+                .iter()
+                .map(|p| {
+                    s.spawn(move || {
+                        gate.wait();
+                        unzip_to_temp(p, now).map_err(|e| e.to_string())
+                    })
+                })
+                .collect();
+            runs.into_iter().map(|r| r.join().unwrap()).collect()
+        });
+        let got: Vec<TempIfc> = got.into_iter().map(|r| r.expect("unpacked")).collect();
+        assert_ne!(got[0].0, got[1].0, "one file for two archives");
+        for (t, n) in got.iter().zip(names) {
+            assert_eq!(std::fs::read_to_string(&t.0).unwrap(), n);
+        }
+        let left: Vec<PathBuf> = got.iter().map(|t| t.0.clone()).collect();
+        drop(got);
+        assert!(left.iter().all(|p| !p.exists()), "{left:?} stayed");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn unpacking_never_writes_over_a_file_and_leaves_none_after_an_error() {
+        let (d, _) = zips("keep", &[]);
+        let p = d.join("there.ifc");
+        std::fs::write(&p, b"another one's").unwrap();
+        let r = temp_ifc(p.clone(), |f| std::io::Write::write_all(f, b"new"));
+        assert!(r.is_err(), "a file that is there must refuse");
+        assert_eq!(std::fs::read(&p).unwrap(), b"another one's");
+
+        let p = d.join("full.ifc");
+        let r = temp_ifc(p.clone(), |f| {
+            std::io::Write::write_all(f, b"half")?;
+            Err(std::io::Error::other("disk full"))
+        });
+        assert_eq!(r.err().map(|e| e.to_string()).as_deref(), Some("disk full"));
+        assert!(!p.exists(), "half a file stayed");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn an_import_that_would_exhaust_memory_stops_and_changes_nothing() {
+        let file = mesh_file(20, "starved");
+        let mut m = Model::open(":memory:").unwrap();
+        let before = count(&m, "mesh");
+        let ctl = Progress::new();
+        // no machine has this much free: the smallest possible budget
+        ctl.set_memory_floor(u64::MAX);
+        let r = import_ifc_path_ctl(&mut m, &file, &ctl);
+        assert!(r.is_err(), "the import went through");
+        assert!(ctl.out_of_memory());
+        assert_eq!(count(&m, "mesh"), before);
+        let ctl = Progress::new();
+        import_ifc_path_ctl(&mut m, &file, &ctl).unwrap();
+        assert!(!ctl.out_of_memory() && count(&m, "mesh") > before);
+        let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    fn a_file_edited_while_it_was_read_reads_as_changed() {
+        use ddc_model::source::file::{judge, needs_hash, SourceFile, Verdict};
+        let before = Stat { size: 10, mtime: 1_000 };
+        let after = Stat { size: 12, mtime: 2_000 };
+        let mut s = FileStamp { hash: "new".into(), stat: after };
+        keep_as_read(&mut s, before, Path::new("a.ifc"));
+        let stored = SourceFile {
+            content_hash: s.hash,
+            size: s.stat.size,
+            mtime: s.stat.mtime,
+            imported_at: 5,
+            ..Default::default()
+        };
+        assert!(needs_hash(&stored, &after));
+        assert_eq!(judge(&stored, "new", after.mtime), Verdict::Changed);
+    }
+
+    #[test]
+    fn every_path_import_is_refused_without_the_memory_and_changes_nothing() {
+        let file = mesh_file(5, "refused");
+        let mut m = Model::open(":memory:").unwrap();
+        let before = count(&m, "mesh");
+        // the entry the command line, the assistant, links and re-imports go through
+        let r = crate::mem_guard::with_floor(u64::MAX, || {
+            crate::ifc::import_ifc_path(&mut m, &file)
+        });
+        let e = r.expect_err("the import went through").to_string();
+        assert!(e.contains("MB of free memory") && e.contains("MB is free"), "{e}");
+        assert_eq!(count(&m, "mesh"), before);
+        crate::ifc::import_ifc_path(&mut m, &file).unwrap();
+        assert!(count(&m, "mesh") > before);
+        let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    fn a_callers_cancel_switch_stops_the_import() {
+        let file = mesh_file(5, "switched");
+        let mut m = Model::open(":memory:").unwrap();
+        let off = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let ctl = Progress::watching(off);
+        assert!(import_ifc_path_ctl(&mut m, &file, &ctl).is_err());
+        assert_eq!(count(&m, "mesh"), 0);
+        assert!(!ctl.out_of_memory());
+        let _ = std::fs::remove_file(&file);
+    }
+
     #[test]
     fn ifczip_goes_through_the_stream_and_leaves_no_temp() {
         use std::io::Write;
@@ -548,6 +753,29 @@ mod tests {
     }
 
     #[test]
+    fn imports_at_once_each_read_their_own_meshes() {
+        let files: Vec<PathBuf> = (1..=6).map(|k| mesh_file(k * 10, &format!("once{k}"))).collect();
+        let gate = std::sync::Barrier::new(files.len());
+        let run = &|p: &Path| {
+            gate.wait();
+            let pl = plan_file(p, &Progress::new()).unwrap();
+            let mut m = Model::open(":memory:").unwrap();
+            commit_plan(&mut m, &pl).unwrap();
+            m
+        };
+        let got: Vec<Model> = std::thread::scope(|s| {
+            let runs: Vec<_> = files.iter().map(|p| s.spawn(move || run(p))).collect();
+            runs.into_iter().map(|r| r.join().unwrap()).collect()
+        });
+        for (p, m) in files.iter().zip(&got) {
+            let mut alone = Model::open(":memory:").unwrap();
+            import_ifc(&mut alone, &std::fs::read(p).unwrap()).unwrap();
+            same_model(&alone, m, &p.display().to_string());
+            let _ = std::fs::remove_file(p);
+        }
+    }
+
+    #[test]
     fn geometry_held_in_memory_does_not_grow_with_the_file() {
         let budget = ddc_model::Model::bulk_cache_budget();
         ddc_model::Model::set_bulk_cache_budget(16 << 20);
@@ -562,10 +790,10 @@ mod tests {
             let _ = std::fs::remove_file(&p);
         }
         ddc_model::Model::set_bulk_cache_budget(budget);
-        let (one, two, four) = (peaks[0] as f64, peaks[1] as f64, peaks[2] as f64);
-        assert!(two <= one * 1.3 && four <= one * 1.3, "peaks {peaks:?}");
-        // 6000 meshes are ~29 MB of geometry; held at once: the batch-and-queue bound
-        assert!(peaks[2] <= 4 * spool::sizing(16 << 20).0, "{peaks:?}");
+        // how full the queue gets depends on the writer's speed; its bound does not depend on the
+        // file: one batch being filled, the queued ones and the one being written
+        let (batch, depth) = spool::sizing(16 << 20);
+        assert!(peaks.iter().all(|&p| p <= (depth + 2) * batch), "peaks {peaks:?}");
     }
 
     /// Work, not time (a shared runner's clock says nothing): the streamed path runs the stages of

@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "I-export ang gbXML…",
+ "cmd.data.export_gbxml.desc": "Sine-save ang modelo ng pagsusuri ng enerhiya bilang gbXML 7.03 na file: mga space mula sa mga kuwarto, mga surface kasama ang katabi, mga bintana at pinto, mga konstruksiyong may mga layer at U-value.",
+ "cmd.data.export_idf": "I-export ang IDF…",
+ "cmd.data.export_idf.desc": "Sine-save ang modelo ng pagsusuri ng enerhiya bilang input file ng EnergyPlus 24.2 (IDF): mga sona mula sa mga kuwarto, mga surface kasama ang katabi, mga bintana at pinto, mga konstruksiyong may mga layer.",
+ "energy.cancelled": "Kinansela ang pag-export ng modelo ng enerhiya, walang isinulat na file",
+ "energy.failed": "Nabigo ang pag-export ng modelo ng enerhiya: {error}",
+ "energy.saved": "Na-save ang modelo ng enerhiya: {path} ({what})",
+ "energy.saved_notes": "Na-save ang modelo ng enerhiya: {path} ({what}); {n} tala, una: {first}",
+ "energy.stage.build": "Binubuo ang modelo ng enerhiya",
+ "fmenu.export.gbxml": "Modelo ng enerhiya na gbXML (.gbxml)",
+ "fmenu.export.idf": "Modelo ng enerhiya ng EnergyPlus (.idf)",
+ "api.cmd.export_energy": "I-export ang modelo ng enerhiya sa gbXML o EnergyPlus"
+}

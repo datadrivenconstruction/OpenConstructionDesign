@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "Zonsterkte",
  "render_pro.sky_strength": "Luchtsterkte",
  "render_pro.turbidity": "Waas in de lucht",
+ "render_pro.haze_distance": "Waas met de afstand",
+ "render_pro.mist": "Grondmist",
+ "render_pro.mist_height": "Hoogte van de mist",
+ "render_pro.water_waves": "Rimpels op water",
  "render_pro.shadow_softness": "Zachtheid van schaduw",
  "render_pro.ao_radius": "Bereik van occlusie",
  "render_pro.ao_strength": "Sterkte van occlusie",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "Contouren en scherpe randen van het model. Automatisch volgt de weergavestijl.",
  "render_pro.edges.auto": "Automatisch",
  "render_pro.edges.on": "Aan",
- "render_pro.edges.off": "Uit"
+ "render_pro.edges.off": "Uit",
+ "render_pro.ground": "Grond",
+ "render_pro.ground.auto": "Automatisch",
+ "render_pro.ground.off": "Geen",
+ "render_pro.ground.height": "Op een hoogte",
+ "render_pro.ground_z": "Grondniveau",
+ "render_pro.ground_tip": "De geschilderde grond rond het model. Zet deze uit of lager om water en putten onder nul te zien."
 }

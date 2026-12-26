@@ -134,7 +134,7 @@ pub fn mesh_box(m: &SceneMesh) -> Aabb {
 
 /// Meshes are shared (`Arc`): the caller's cache hands out unchanged ones without copying, and
 /// chunks and the index recognise them by pointer.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Scene {
     /// Build number: empty `meshes` always share one address, so the scene cannot be told apart by it.
     serial: u64,
@@ -600,6 +600,7 @@ mod foliage_tests {
 {mesh}
 {}", include_str!("oit.wgsl"))),
             ("oit-resolve", include_str!("oit_resolve.wgsl").to_string()),
+            ("line-gate", include_str!("line_gate.wgsl").to_string()),
         ] {
             let m = naga::front::wgsl::parse_str(&src)
                 .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&src)));

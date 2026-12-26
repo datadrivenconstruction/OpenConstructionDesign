@@ -46,6 +46,15 @@ pub struct DsetViewport {
     pub title: String,
 }
 
+/// `key` as a sheet stores it: rooms, doors and windows of a set list the building and say so.
+fn said_levels(key: &str) -> String {
+    let at = key.find(['#', '@']).unwrap_or(key.len());
+    match &key[..at] {
+        "rooms" | "doors" | "windows" => format!("{}~all{}", &key[..at], &key[at..]),
+        _ => key.to_string(),
+    }
+}
+
 /// A schedule part: `key` as on the sheet (`doors@0-24` for rows 0..24), `pos` its top left,
 /// `max_h` the column height, mm (0: up to the frame).
 #[derive(Clone, Debug, PartialEq)]
@@ -211,7 +220,7 @@ fn apply(m: &mut Model, p: &DsetPlan) -> Result<DsetApplied, Error> {
     };
     for (sh, &id) in p.sheets.iter().zip(&out.sheets) {
         place_views(m, id, sh, &out.views, None)?;
-        let key_of = |s: &DsetSchedule| s.key.replace(DSET_SET, &out.set.to_string());
+        let key_of = |s: &DsetSchedule| said_levels(&s.key.replace(DSET_SET, &out.set.to_string()));
         let mut have = vec![];
         for (sid, p) in m.schedule_places(id)? {
             let max_h = m.schedule_split(sid)?.max_h;
@@ -402,6 +411,18 @@ impl Model {
             let v = st.query_map([lv], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<Vec<(f64, f64)>, _>>()?;
             posts.extend(v);
         }
+        // a building turned on its plot gets axes along its own sides
+        let turn = crate::views_axes::building_turn(walls.iter().map(|w| ((w[0], w[1]), (w[2], w[3]))));
+        if turn != 0.0 {
+            let own = |x: f64, y: f64| crate::views_axes::turned((x, y), -turn);
+            for w in &mut walls {
+                let (a, b) = (own(w[0], w[1]), own(w[2], w[3]));
+                *w = [a.0, a.1, b.0, b.1];
+            }
+            for p in &mut posts {
+                *p = own(p.0, p.1);
+            }
+        }
         let spots: Vec<[f64; 4]> = posts.iter().map(|p| [p.0, p.1, p.0, p.1]).collect();
         let Some(bb) = walls.iter().chain(&spots).fold(None, |b: Option<[f64; 4]>, w| {
             let b = b.unwrap_or([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY]);
@@ -420,6 +441,10 @@ impl Model {
             .filter(|w| (w[1] - w[3]).abs() < 0.01 && (w[0] - w[2]).abs() > 0.01)
             .map(|w| ((w[1] + w[3]) / 2.0, (w[0] - w[2]).abs()))
             .collect();
+        // walls askew to each other have no frame to stand in
+        if turn != 0.0 && (along_x.is_empty() || along_y.is_empty()) {
+            return Ok(0);
+        }
         let mut specs = vec![];
         let (xs, ys): (Vec<f64>, Vec<f64>) = posts.into_iter().unzip();
         for (k, x) in with_posts(axis_lines(&along_y), &xs).into_iter().enumerate() {
@@ -432,6 +457,9 @@ impl Model {
         }
         if specs.is_empty() {
             return Ok(0);
+        }
+        for s in &mut specs {
+            (s.a, s.b) = (crate::views_axes::turned(s.a, turn), crate::views_axes::turned(s.b, turn));
         }
         let n = specs.len();
         self.step(|m| {
@@ -704,7 +732,7 @@ fn apply_assembly(
         m.delete_schedule_place(sid)?;
     }
     for s in &sh.schedules {
-        let pid = m.add_schedule_place(&SchedulePlace { sheet: id, schedule: s.key.clone(), pos: s.pos })?;
+        let pid = m.add_schedule_place(&SchedulePlace { sheet: id, schedule: said_levels(&s.key), pos: s.pos })?;
         if s.max_h > 0.0 {
             m.set_schedule_split(pid, ScheduleSplit { max_h: s.max_h, gap: DEFAULT_COLUMN_GAP })?;
         }

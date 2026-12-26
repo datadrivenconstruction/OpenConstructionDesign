@@ -74,5 +74,11 @@
  "clash.gone": "não encontrado na última execução",
  "clash.err.tolerance": "Tolerância: informe um número em mm, 0 ou mais",
  "clash.err.gap": "Folga: informe um número em mm, 0 ou mais",
- "clash.stale": "O modelo mudou durante a verificação: resultado descartado, execute a verificação novamente."
+ "clash.stale": "O modelo mudou durante a verificação: resultado descartado, execute a verificação novamente.",
+ "clash.motion.label": "Movimento não verificado",
+ "clash.motion.not_run": "a verificação de interferências cobre apenas a posição desenhada",
+ "clash.motion.unbounded": "a fórmula não limita o percurso",
+ "clash.motion.run": "Verificar movimento",
+ "clash.motion.blocked": "Movimento bloqueado",
+ "clash.motion.busy": "Uma verificação de movimento está em andamento"
 }

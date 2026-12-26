@@ -570,7 +570,8 @@ fn fallback_body(c: &mut Ctx, model: &Model, id: i64, sp: &ddc_model::SolidSpec)
     let f = &sp.frame;
     let world = |p: V2, z: f64| f.o + f.x * p.x + f.y * p.y + f.z * z;
     let (corners, kind): (Vec<V3>, &str) = match &sp.form {
-        SolidForm::Extrusion { profile, start, end } if !profile.outer.pts.is_empty() => (
+        SolidForm::Extrusion { profile, start, end } | SolidForm::Edged { profile, start, end, .. }
+            if !profile.outer.pts.is_empty() => (
             profile.outer.pts.iter().flat_map(|p| [world(*p, *start), world(*p, *end)]).collect(),
             "BoundingBox",
         ),

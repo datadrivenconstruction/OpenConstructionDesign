@@ -220,5 +220,6 @@
  "whereis.help.whats_new": "Bilješke o izdanju",
  "whereis.app.tips": "Savjeti",
  "whereis.app.messages": "Obavijesti, Dnevnik poruka",
- "cmd.app.messages": "Poruke"
+ "cmd.app.messages": "Poruke",
+ "whereis.help.licenses": "Verzija, O programu, Izgradnja, Podaci o programu"
 }

@@ -170,5 +170,6 @@
  "fam.type.span": "ava",
  "fam.name.heat_generator": "Soojusallikas",
  "fam.name.cooling_cassette": "Jahutuskassett",
- "fam.name.water_entry": "Veesisend"
+ "fam.name.water_entry": "Veesisend",
+ "fam.name.fire_water_entry": "Tuletõrjevee sisend"
 }

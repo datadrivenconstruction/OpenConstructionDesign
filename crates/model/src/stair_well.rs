@@ -4,18 +4,22 @@
 //! meet them: one shaft per stretch (flight, landing or winder) whose treads have less than the
 //! clear height below the slab underside. The shafts are ordinary elements (edit, move, delete as
 //! any shaft) and they take the slab area and volume off in the quantities. `stair_norm` and
-//! `fit_stair_to_norm` bring a stair to the numbers of the project's country.
+//! `fit_stair_to_norm` bring a stair to the numbers of the project's country. `follow` keeps the
+//! wells with their stairs and ramps after every operation.
 
+use ddc_geom::ramp::{Ramp, RampFlight};
 use ddc_geom::stair::{Shape, Stair, COMFORT, COMFORT_TARGET};
 use ddc_geom::{poly, v2, V2};
 
-use crate::ops::Inv;
-use crate::{Error, Model, ShaftSpec};
+use crate::{Error, Model};
+
+pub(crate) mod follow;
+use follow::Host;
 
 /// Clear height kept over the treads when the country names none, m.
-const CLEAR: f64 = 2.0;
-/// meta key: highest shaft id a stair well was given.
-const WELL_LAST: &str = "stair_well_last_id";
+pub(crate) const CLEAR: f64 = 2.0;
+/// Side clearance the tools leave between a stair or a ramp and the edge of its well, m.
+pub const WELL_MARGIN: f64 = 0.05;
 
 /// Limits of the project's country for a stair (the strictest when several apply).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -113,104 +117,48 @@ fn stretches(st: &Stair, under: f64, top: f64, clear: f64, margin: f64) -> Vec<V
     out
 }
 
+/// [`stretches`] of a ramp: a flight from the point where the head would meet the slab to where
+/// the ramp has come out above it.
+fn ramp_stretches(r: &Ramp, under: f64, top: f64, clear: f64, margin: f64) -> Vec<Vec<V2>> {
+    let mut out = vec![];
+    for f in &r.flights {
+        let rise = f.z1 - f.z0;
+        if rise <= 1e-9 || f.len <= 1e-9 || f.z0 >= top - 1e-6 || f.z1 <= under - clear + 1e-9 {
+            continue;
+        }
+        let at = |z: f64| (z - f.z0) / rise * f.len;
+        let a = at(under - clear).max(0.0) - margin;
+        let b = at(top + r.def.thickness).min(f.len);
+        let part = RampFlight { start: f.start + f.dir * a, dir: f.dir, len: b - a, z0: f.z0, z1: f.z1 };
+        out.push(ccw(part.ring(r.def.width + 2.0 * margin)));
+    }
+    for l in &r.landings {
+        if l.top < top - 1e-6 && under - l.top < clear - 1e-9 {
+            out.push(grow(ccw(l.ring.clone()), margin));
+        }
+    }
+    out
+}
+
 impl Model {
-    /// Opens the slabs over stair `stair` where the head would meet them (clear height from the
-    /// country's `stair.headroom_min`, else 2 m); `margin` widens the opening on the sides, a
-    /// stringer is added to it. Returns the new shafts, one undo step; a stair with nothing over
-    /// it, or whose well is open already (by hand or by an earlier call), changes nothing.
+    /// Opens the slabs and ceilings over stair `stair` where the head would meet them (clear
+    /// height from the country's `stair.headroom_min`, else 2 m); `margin` widens the opening on
+    /// the sides, a stringer is added to it. Returns the new shafts, one undo step; nothing is cut
+    /// where nothing is over the stair or it is open already. From here on the well follows the
+    /// stair and what is built over it, until a hand changes or deletes it.
     pub fn cut_stair_well(&mut self, stair: i64, margin: f64) -> Result<Vec<i64>, Error> {
-        if !(margin.is_finite() && margin >= 0.0) {
-            return Err(Error::Invalid("stair well: margin must be 0 or more".into()));
-        }
-        let st = self.stair_layout(stair)?;
-        let margin_in = margin;
-        let margin = margin + st.stringer.map_or(0.0, |s| s.0);
-        let clear = self.stair_norm("")?.headroom_min.unwrap_or(CLEAR);
-        let slabs: Vec<(i64, i64, f64)> = {
-            let mut q = self.db.prepare("SELECT s.id, s.level, s.offset FROM slab s ORDER BY s.id")?;
-            let v = q
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-                .collect::<Result<Vec<_>, _>>()?;
-            v
-        };
-        let mut specs: Vec<ShaftSpec> = vec![];
-        for (id, level, offset) in slabs {
-            let (top, t) = crate::sketch::slab_top_t(&self.db, id)?;
-            if t <= 0.0 {
-                continue;
-            }
-            let rings = stretches(&st, top - t, top, clear, margin);
-            if rings.is_empty() {
-                continue;
-            }
-            let Some(cut) = crate::cuts::slab_cut(&self.db, id)? else { continue };
-            for ring in rings {
-                let area = poly::area(&ring).abs();
-                if area < 1e-6 {
-                    continue;
-                }
-                // slab left under the stretch after the shafts and openings it has: none, no cut
-                let left: f64 = cut
-                    .pieces
-                    .iter()
-                    .map(|(o, hs)| {
-                        let host: Vec<Vec<V2>> = std::iter::once(o.clone()).chain(hs.iter().cloned()).collect();
-                        crate::cuts::overlap(&host, &ring)
-                    })
-                    .sum();
-                if left <= 1e-6 * area.max(1.0) {
-                    continue;
-                }
-                specs.push(ShaftSpec {
-                    level,
-                    top_level: level,
-                    base_offset: offset - t,
-                    top_offset: offset,
-                    ring: ring.iter().map(|p| (p.x, p.y)).collect(),
-                });
-            }
-        }
-        if specs.is_empty() {
-            return Ok(vec![]);
-        }
-        for s in &specs {
-            crate::shafts::check_shaft(&self.db, s, None)?;
-        }
-        self.op("shaft_add", |db| {
-            // a well id is never given twice, even after its shaft was deleted (SQLite would reuse it)
-            let key = rusqlite::types::Value::Text(WELL_LAST.into());
-            let mut inv = Inv::default()
-                .sql("DELETE FROM meta WHERE key=?1", vec![key.clone()])
-                .restore_where(db, "meta", "key=?1", &[key])?;
-            let mut last: i64 = db.query_row(
-                "SELECT MAX((SELECT COALESCE(MAX(id),0) FROM shaft), COALESCE((SELECT CAST(value AS INTEGER) FROM meta WHERE key=?1),0))",
-                [WELL_LAST],
-                |r| r.get(0),
-            )?;
-            let mut ids = vec![];
-            for s in &specs {
-                last += 1;
-                let id = crate::shafts::write_shaft(db, s, Some(last))?;
-                // the link a later edit of the stair follows: prop(kind, ref=shaft, key)
-                for (k, v) in [("stair", stair as f64), ("margin", margin_in)] {
-                    db.execute(
-                        "INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) VALUES ('stair_well',?1,?2,?3,'')",
-                        rusqlite::params![id, k, v],
-                    )?;
-                }
-                inv = inv
-                    .sql("DELETE FROM prop WHERE kind='stair_well' AND ref=?1", vec![rusqlite::types::Value::Integer(id)])
-                    .delete("shaft_vertex", "shaft", id)
-                    .delete("shaft", "id", id);
-                ids.push(id);
-            }
-            db.execute(
-                "INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)",
-                rusqlite::params![WELL_LAST, last],
-            )?;
-            let first = ids[0];
-            Ok((ids, first, inv))
-        })
+        self.cut_well(Host::stair(stair), margin, None)
+    }
+
+    /// [`Model::cut_stair_well`] that leaves the slabs `but` alone: whoever made them opens them.
+    /// The well follows the stair in the slabs it was cut in, no others.
+    pub fn cut_stair_well_but(&mut self, stair: i64, margin: f64, but: &[i64]) -> Result<Vec<i64>, Error> {
+        self.cut_well(Host::stair(stair), margin, Some(but))
+    }
+
+    /// [`Model::cut_stair_well`] for a ramp.
+    pub fn cut_ramp_well(&mut self, ramp: i64, margin: f64) -> Result<Vec<i64>, Error> {
+        self.cut_well(Host::ramp(ramp), margin, None)
     }
 
     /// Stair limits of the project's country. `typology` ("house", "office", ...) picks the values
@@ -287,15 +235,15 @@ impl Model {
 }
 
 impl Model {
-    /// Shafts this stair's well was cut as, with the margin each was cut with; shafts since
-    /// deleted are not listed.
-    pub(crate) fn stair_wells(&self, stair: i64) -> Result<Vec<(i64, f64)>, Error> {
+    /// Stairs that have a well, with their rise.
+    pub(crate) fn welled_rises(&self) -> Result<Vec<(i64, f64)>, Error> {
         let mut q = self.db.prepare(
-            "SELECT p.ref, m.value FROM prop p JOIN prop m ON m.kind='stair_well' AND m.ref=p.ref AND m.key='margin'              JOIN shaft s ON s.id=p.ref              WHERE p.kind='stair_well' AND p.key='stair' AND p.value=?1 ORDER BY p.ref",
+            "SELECT t.id, b.elevation + t.top_offset - a.elevation - t.base_offset FROM stair t \
+             JOIN level a ON a.id=t.level JOIN level b ON b.id=t.top_level WHERE t.id IN \
+             (SELECT CAST(p.value AS INTEGER) FROM prop p JOIN shaft s ON s.id=p.ref \
+              WHERE p.kind='stair_well' AND p.key='stair') ORDER BY t.id",
         )?;
-        let v = q
-            .query_map([stair as f64], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?)))?
-            .collect::<Result<Vec<_>, _>>()?;
+        let v = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
         Ok(v)
     }
 }

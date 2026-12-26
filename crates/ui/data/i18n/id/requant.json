@@ -1,0 +1,19 @@
+{
+ "requant.title": "Kuantitas dihitung ulang",
+ "requant.show": "Tampilkan daftar",
+ "requant.area": "luas",
+ "requant.volume": "volume",
+ "requant.length": "panjang",
+ "requant.surface": "permukaan",
+ "requant.perimeter": "keliling",
+ "requant.count": "jumlah",
+ "requant.line": {
+  "other": "# kuantitas berubah: versi ini menghitungnya secara berbeda. Berkas tetap seperti semula sampai Anda menyimpan."
+ },
+ "requant.old.title": "Angka lama",
+ "requant.old.warn": "Kuantitas proyek ini tidak dihitung oleh versi ini. Yang Anda ekspor atau kirim memuat angka lama.",
+ "requant.newer": "Proyek ini dihitung oleh versi yang lebih baru. Kuantitas ditampilkan apa adanya.",
+ "requant.continue": "Lanjutkan",
+ "requant.recalc": "Hitung ulang",
+ "requant.moved": "Elemen yang bergeser: {n}"
+}

@@ -50,8 +50,8 @@
  "deliver.card.after": "Na Toepassen deze bestanden schrijven",
  "deliver.card.folder": "naar {dir}",
  "deliver.busy": "Bestanden niet geschreven: een andere oplevering loopt nog. Open daarna Bestand > Tekeningen en bestanden.",
- "deliver.done.undo_keeps": "Ongedaan maken verwijdert deze bestanden niet.",
+ "deliver.busy_apply": "Niet toegepast: een andere oplevering loopt nog. Pas opnieuw toe wanneer die klaar is.",
  "deliver.card.exists": "{name} bestaat: het blijft behouden, het nieuwe bestand krijgt een vrije naam",
  "deliver.card.replace": "{name} vervangen",
- "deliver.busy_apply": "Niet toegepast: een andere oplevering loopt nog. Pas opnieuw toe wanneer die klaar is."
+ "deliver.done.undo_keeps": "Ongedaan maken verwijdert deze bestanden niet."
 }

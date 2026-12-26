@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "verificação por um engenheiro qualificado",
+ "combo.report.label": "Combinação de cargas",
+ "combo.report.rule": "regra {rule}",
+ "combo.state.accidental": "Acidental",
+ "combo.state.seismic": "Sísmica",
+ "combo.state.sls_char": "Serviço, característica",
+ "combo.state.sls_freq": "Serviço, frequente",
+ "combo.state.sls_qp": "Serviço, quase permanente",
+ "combo.state.uls": "Estado limite último"
+}

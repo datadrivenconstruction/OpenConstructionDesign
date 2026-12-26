@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "Coordination",
+ "cmd.data.coordination.desc": "Open several models together read only, check them for clashes and follow each group to its decision.",
+ "whereis.data.coordination": "coordination, federated models, combine models, discipline models, BCF"
+}

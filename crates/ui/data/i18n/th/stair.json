@@ -17,5 +17,6 @@
  "railing.select_host": "เลือกโฮสต์",
  "railing.edge_gone": "ราวกันตกที่คงไว้ที่เดิมเพราะขอบของมันหายไปแล้ว: {n}",
  "railing.length": "ความยาว",
- "stair.deleted_with": "พร้อมราวกันตกที่รองรับ {n} ชิ้น"
+ "stair.deleted_with": "พร้อมราวกันตกที่รองรับ {n} ชิ้น",
+ "stair.plan_up": "ขึ้น"
 }

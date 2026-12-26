@@ -25,6 +25,8 @@ use std::path::Path;
 
 use crate::job::{Progress, CANCELLED};
 use crate::meshx::{srgb8_to_linear, MeshSet, Part, GENERIC};
+use std::borrow::Cow;
+
 use math::Xf;
 use p21::{Store, P};
 use topo::{Mesh, Tess, SOLIDS};
@@ -44,7 +46,7 @@ pub fn read_file(path: &Path, progress: Option<&Progress>) -> Result<(MeshSet, V
         p.set_total(n);
         p.set(n);
     }
-    named(&bytes, &name, progress)
+    named(bytes.into(), &name, progress)
 }
 
 /// Reads STEP text already in memory; `name` prefixes the errors.
@@ -55,10 +57,10 @@ pub fn read_bytes(bytes: &[u8], name: &str, progress: Option<&Progress>) -> Resu
         p.set_total(bytes.len() as u64);
         p.set(bytes.len() as u64);
     }
-    named(bytes, name, progress)
+    named(bytes.into(), name, progress)
 }
 
-fn named(bytes: &[u8], name: &str, progress: Option<&Progress>) -> Result<(MeshSet, Vec<String>), String> {
+fn named(bytes: Cow<'_, [u8]>, name: &str, progress: Option<&Progress>) -> Result<(MeshSet, Vec<String>), String> {
     if progress.is_some_and(|p| p.is_cancelled()) {
         return Err(CANCELLED.into());
     }
@@ -85,11 +87,13 @@ struct Inst {
 
 type Rgba = ([u8; 3], f32);
 
-fn read(bytes: &[u8], progress: Option<&Progress>) -> Result<(MeshSet, Vec<String>), String> {
+fn read(bytes: Cow<'_, [u8]>, progress: Option<&Progress>) -> Result<(MeshSet, Vec<String>), String> {
     if let Some(p) = progress {
         p.phase("job.stage.parse", 0.1, 0.5);
     }
-    let st = p21::parse(bytes, progress)?;
+    let st = p21::parse(&bytes, progress)?;
+    // a file read from disk is not held a second time while its faces are meshed
+    drop(bytes);
     if progress.is_some_and(|p| p.is_cancelled()) {
         return Err(CANCELLED.into());
     }
@@ -189,6 +193,14 @@ fn read(bytes: &[u8], progress: Option<&Progress>) -> Result<(MeshSet, Vec<Strin
         return Err(e);
     }
     Ok((ms, warns))
+}
+
+/// Where every solid of an assembly stands: (solid, metres per unit of its representation, map
+/// of its points in metres). A solid used twice comes twice.
+pub(crate) fn placements(bytes: &[u8]) -> Result<Vec<(u64, f64, Xf)>, String> {
+    let st = p21::parse(bytes, None)?;
+    let (insts, _) = structure(&st, &mut vec![]);
+    Ok(insts.iter().map(|i| (i.solid, i.units.len, i.xf)).collect())
 }
 
 fn mesh_key(solid: u64, u: Units) -> (u64, u64, u64) {

@@ -136,7 +136,13 @@ fn a_generated_house_has_its_walls_trimmed_under_every_roof_preset() {
             let base = elev + spec.offset;
             let g = ed.model.roof_geometry(id).unwrap();
             let walls = roof_walls(&ed, base);
-            checked += reach(&ed, &walls, kind, &|p| g.underside_at(p, 0.2).map(|z| base + z));
+            let thick: f64 = ed
+                .model
+                .sql()
+                .query_row("SELECT SUM(thickness) FROM slab_type_layer WHERE stype=?1", [spec.slab_type], |r| r.get(0))
+                .unwrap();
+            // the geometry is already in absolute z
+            checked += reach(&ed, &walls, kind, &|p| g.underside_at(p, thick));
         }
         assert!(checked > 0, "{kind}: no wall stands under the roof");
     }

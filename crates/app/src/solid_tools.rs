@@ -934,7 +934,8 @@ fn grips(s: &SolidSpec) -> Vec<(Grip, V2)> {
     };
     let mut out = vec![];
     match &s.form {
-        SolidForm::Extrusion { profile, .. } | SolidForm::Revolve { profile, .. } if flat(&f) => {
+        SolidForm::Extrusion { profile, .. } | SolidForm::Edged { profile, .. } | SolidForm::Revolve { profile, .. }
+            if flat(&f) => {
             for (i, q) in profile.outer.pts.iter().enumerate() {
                 out.push((Grip::Outer(i), plan(v3(q.x, q.y, 0.0))));
             }
@@ -967,7 +968,7 @@ fn grips(s: &SolidSpec) -> Vec<(Grip, V2)> {
     if flat(&f)
         && matches!(
             s.form,
-            SolidForm::Extrusion { .. } | SolidForm::Blend { .. } | SolidForm::Revolve { .. }
+            SolidForm::Extrusion { .. } | SolidForm::Edged { .. } | SolidForm::Blend { .. } | SolidForm::Revolve { .. }
         )
     {
         let right = out.iter().map(|g| g.1.x).fold(c.x, f64::max);
@@ -1005,7 +1006,7 @@ fn moved(s: &SolidSpec, g: Grip, from: V2, to: V2) -> SolidSpec {
     let dx = to.x - from.x;
     match (g, &mut s.form) {
         (Grip::Move, _) => s.frame.o = s.frame.o + v3(to.x - from.x, to.y - from.y, 0.0),
-        (Grip::Value, SolidForm::Extrusion { start, end, .. }) => {
+        (Grip::Value, SolidForm::Extrusion { start, end, .. } | SolidForm::Edged { start, end, .. }) => {
             // depth grows toward the end
             let dir = if *end >= *start { 1.0 } else { -1.0 };
             let ne = *end + dir * dx;
@@ -1020,6 +1021,7 @@ fn moved(s: &SolidSpec, g: Grip, from: V2, to: V2) -> SolidSpec {
             *end = *start + sweep;
         }
         (Grip::Outer(i), SolidForm::Extrusion { profile, .. })
+        | (Grip::Outer(i), SolidForm::Edged { profile, .. })
         | (Grip::Outer(i), SolidForm::Revolve { profile, .. }) => {
             if let Some(q) = profile.outer.pts.get_mut(i) {
                 flat2(q, 0.0);
@@ -1178,7 +1180,7 @@ pub fn highlight(ed: &Editor) -> Option<(u32, u32)> {
 /// Meshes of solids on all levels (heights relative to the current level's elevation); voids as ghosts
 /// (selectable in 3D). Voids that 3D does not cut are reported in the problem list.
 pub fn scene_meshes(ed: &Editor, out: &mut Vec<ddc_render::SceneMesh>, issues: &mut Vec<String>) {
-    let (parts, bad) = crate::solid_scene::parts(&ed.model, None, ed.elevation);
+    let (parts, bad) = crate::solid_scene::parts(&ed.model, None, ed.scene_origin());
     for p in parts {
         if p.id < 0 || p.id as u64 >= SOLID_SPAN as u64 {
             continue;
@@ -1312,7 +1314,9 @@ fn degrees(s: &str) -> Option<f64> {
 
 fn bufs(key: (i64, u64), s: &SolidSpec, u: Units) -> Bufs {
     let (a, b) = match &s.form {
-        SolidForm::Extrusion { start, end, .. } => (edit_signed(*start, u), edit_signed(*end, u)),
+        SolidForm::Extrusion { start, end, .. } | SolidForm::Edged { start, end, .. } => {
+            (edit_signed(*start, u), edit_signed(*end, u))
+        }
         SolidForm::Blend { height, .. } => (edit_length(*height, u), String::new()),
         SolidForm::Revolve { start, end, .. } => (
             format!("{:.1}", start.to_degrees()),
@@ -1389,14 +1393,14 @@ pub fn props(ui: &mut egui::Ui, t: &Tokens, ed: &mut Editor, cat: &Catalog) -> b
                 next = Some(s);
             }
             match &spec.form {
-                SolidForm::Extrusion { .. } => {
+                SolidForm::Extrusion { .. } | SolidForm::Edged { .. } => {
                     let a = ui_kit::kv_edit(ui, &cat.t("solid.start"), &mut b.a, ul, &tip)
                         .and_then(|v| signed(&v, u));
                     let e = ui_kit::kv_edit(ui, &cat.t("solid.end"), &mut b.b, ul, &tip)
                         .and_then(|v| signed(&v, u));
                     if a.is_some() || e.is_some() {
                         let mut s = spec.clone();
-                        if let SolidForm::Extrusion { start, end, .. } = &mut s.form {
+                        if let SolidForm::Extrusion { start, end, .. } | SolidForm::Edged { start, end, .. } = &mut s.form {
                             *start = a.unwrap_or(*start);
                             *end = e.unwrap_or(*end);
                         }
@@ -1662,7 +1666,7 @@ fn preview_spec(p: &egui::Painter, s: &SolidSpec, st: Stroke, to_s: &dyn Fn(V2) 
         }
     };
     match &s.form {
-        SolidForm::Extrusion { profile, .. } | SolidForm::Revolve { profile, .. } => {
+        SolidForm::Extrusion { profile, .. } | SolidForm::Edged { profile, .. } | SolidForm::Revolve { profile, .. } => {
             ring_line(p, &profile.outer, st, &at(0.0), to_s)
         }
         SolidForm::Blend {
@@ -2039,7 +2043,7 @@ mod tests {
         e.handle(Event::Key(Key::Tab));
         assert_eq!(selected(), Some(v));
         // a void is a translucent ghost in 3D, selectable there
-        let (parts, bad) = crate::solid_scene::parts(&e.model, None, e.elevation);
+        let (parts, bad) = crate::solid_scene::parts(&e.model, None, e.scene_origin());
         assert!(bad.is_empty());
         assert_eq!(parts.len(), 1);
         assert_eq!(parts[0].tag, crate::solid_scene::TAG_VOID);

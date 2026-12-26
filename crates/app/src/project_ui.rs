@@ -25,8 +25,14 @@ mod drafts_contract;
 #[cfg(test)]
 mod drafts_overwrite_tests;
 mod damaged;
+mod repair;
+pub(crate) use repair::offer as offer_repair;
 mod save_fail;
 mod web_save;
+mod old_figures;
+pub(crate) use old_figures::is_recalc;
+#[cfg(test)]
+pub(crate) use old_figures::layout_figures;
 pub use save_fail::{cause_text, save_fail_view, FailView};
 use save_fail::{Again, SaveFail};
 
@@ -110,6 +116,7 @@ struct OpenJob {
 enum Running {
     Save(SaveJob),
     Open(OpenJob),
+    Repair(repair::RepairJob),
 }
 
 enum Notice {
@@ -132,6 +139,7 @@ pub struct State {
     web_saving: bool,
     prompt: Option<Pending>,
     notice: Option<Notice>,
+    figures: Option<old_figures::Said>,
     after_save: Option<Pending>,
     /// Save all stopped on the family overwrite question: the action waits for its answer.
     after_drafts: Option<Pending>,
@@ -374,6 +382,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     job_window(a, ctx);
     prompt_window(a, ctx);
     notice_window(a, ctx);
+    old_figures::frame(a, ctx);
     update_title(a, ctx);
     if a.project_ui.close_now {
         ctx.request_repaint();
@@ -1024,6 +1033,11 @@ fn poll_job(a: &mut EditorApp) {
             Poll::Cancelled => status(a, "job.cancelled"),
             Poll::Failed(e) => open_failed(a, ProjectError::Model(Error::Invalid(e)), &j),
         },
+        Running::Repair(r) => {
+            if let Some(r) = repair::poll(a, r) {
+                a.project_ui.job = Some(Running::Repair(r));
+            }
+        }
     }
 }
 
@@ -1056,6 +1070,7 @@ fn job_window(a: &EditorApp, ctx: &egui::Context) {
         Running::Save(s) => s.job.view(&[], None),
         // the loading window shows an open from its first frame
         Running::Open(_) => return,
+        Running::Repair(r) => r.job.view(&[], None),
     };
     let (th, c) = (&a.sh.theme, &a.sh.cat);
     let mut stop = false;
@@ -1077,6 +1092,7 @@ fn job_window(a: &EditorApp, ctx: &egui::Context) {
         match r {
             Running::Save(s) => s.job.cancel(),
             Running::Open(j) => j.job.cancel(),
+            Running::Repair(r) => r.job.cancel(),
         }
     }
     ctx.request_repaint_after(Duration::from_millis(100));
@@ -1196,6 +1212,9 @@ pub(crate) fn layout_damaged(
             detail: "file is not a database".into(),
             path,
             since: None,
+            affected: vec![],
+            scan: None,
+            opened: false,
         };
         a.project_ui.notice = Some(Notice::Damaged(dm));
     }

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Help window (F1): topic search on the left, the topic on the right (what it is, steps, keys, tips);
 //! topic commands are buttons that run the command; links to other topics.
+use crate::off_why::Why as _;
 use crate::ui_kit as kit;
 use ddc_ui::commands::os_keys;
 use ddc_ui::help::{Block, Inline, Library, Topic, REQUIRED};
@@ -143,8 +144,7 @@ fn chip(ui: &mut egui::Ui, th: &Theme, p: &ChipParts) -> bool {
     if !row_start && ui.available_rect_before_wrap().width() < whole + keys_w {
         ui.end_row();
     }
-    let resp = ui
-        .add_enabled_ui(p.enabled, |ui| {
+    let resp = crate::off_why::greyed(ui, p.enabled, |ui| {
             widgets::with_icons(&ctx, |icons| {
                 Button::secondary(&p.label)
                     .small()
@@ -152,7 +152,7 @@ fn chip(ui: &mut egui::Ui, th: &Theme, p: &ChipParts) -> bool {
                     .show_icon(ui, th, icons, &p.icon)
             })
         })
-        .inner;
+        .inner.why_text(&p.reason);
     if p.enabled && !p.keys.is_empty() {
         ui.scope(|ui| widgets::keycap(ui, th, &p.keys));
     }
@@ -281,7 +281,7 @@ pub fn show(
             let gaps = ui.spacing().item_spacing.x * 2.0 + 1.0;
             let body_w = (ui.available_width() - list_w - gaps).max(layout::PROP_KEY_MIN);
             ui.horizontal_top(|ui| {
-                ui.vertical(|ui| {
+                crate::ui_kit::column(ui, |ui| {
                     // wide enough for the longest topic title in both languages
                     ui.set_width(list_w);
                     // rows stay out of the topic beside them
@@ -308,7 +308,7 @@ pub fn show(
                         });
                 });
                 ui.separator();
-                ui.vertical(|ui| {
+                crate::ui_kit::column(ui, |ui| {
                     ui.set_width(body_w);
                     egui::ScrollArea::vertical()
                         .id_salt("ddc.help.body")

@@ -2,13 +2,17 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Repeated clashes: grouping by system and element type, and one bulk fix per group (one undo).
 
-use std::collections::HashMap;
+use std::cell::OnceCell;
+use std::collections::{HashMap, HashSet};
 
 use ddc_geom::math::v3;
-use ddc_geom::mep::clash::Aabb;
+use ddc_geom::mep::clash::{Aabb, Body};
 use rusqlite::OptionalExtension;
 
-use super::clash_set::{is_mep, ClashFix, ClashHit, ClashItem, ClashParams, ClashSide, ClashStatus, ElKey};
+use super::clash_set::{
+    cat_of, is_mep, net_bodies, ClashFix, ClashHit, ClashInput, ClashItem, ClashParams, ClashSide, ClashStatus, ElKey,
+    CLASH_CATS,
+};
 use crate::{Error, Model, RunSpec};
 
 /// Sleeve clearance around a pipe of this outer size or less; bigger runs get `SLEEVE_CLEAR`.
@@ -157,6 +161,9 @@ pub fn clash_model_key(k: &ElKey) -> ElKey {
     }
 }
 
+/// Every solid and run a jog is weighed against, read once for a whole group of fixes.
+pub(crate) type JogScene = OnceCell<Option<ClashInput>>;
+
 impl Model {
     /// Table key back to the clash key (`mep_run` 7 -> `pipe` 7).
     pub fn clash_key_of(&self, k: &ElKey) -> Result<ElKey, Error> {
@@ -253,29 +260,83 @@ impl Model {
         Ok(hits)
     }
 
-    /// Refuses a reroute whose network could not be built: stored, it would export no IFC.
+    /// Refuses a reroute whose network could not be built (stored, it would export no IFC),
+    /// and one that makes the clashes no better: into a new element, or as many as before.
     /// A network that already cannot be built is not held against the fix.
-    pub(crate) fn jog_buildable(&self, fix: &ClashFix) -> Result<(), Error> {
+    pub(crate) fn jog_buildable(&self, fix: &ClashFix, scene: &JogScene) -> Result<(), Error> {
         let ClashFix::Reroute { run, spec } = fix else { return Ok(()) };
         let spec = super::dedup_points(spec)?;
         let old = self.mep_run(*run)?;
         let near = self.jog_near(*run, old.system, &spec.points)?;
         let specs: Vec<RunSpec> = near.iter().map(|&id| self.mep_run(id)).collect::<Result<_, _>>()?;
         let ports = self.ports_now()?;
-        let build = |new: Option<&RunSpec>| {
+        let build = |new: Option<&RunSpec>, strict: Option<i64>| {
             let specs = near
                 .iter()
                 .zip(&specs)
                 .map(|(id, s)| new.filter(|_| id == run).unwrap_or(s).clone())
                 .collect();
-            self.network_of(near.clone(), specs, &ports.all).map(|_| ())
+            self.network_of(near.clone(), specs, &ports.all, strict)
         };
-        match build(Some(&spec)) {
-            Err(e) if build(None).is_ok() => Err(Error::Invalid(format!(
-                "jog refused, the new route cannot be built: {e}"
-            ))),
-            _ => Ok(()),
+        // a proposed route is built as drawn, unless the old one could not be either
+        if let Err(e) = build(Some(&spec), Some(*run)) {
+            if build(None, Some(*run)).is_ok() {
+                return Err(Error::Invalid(format!("jog refused, the new route cannot be built: {e}")));
+            }
         }
+        let now = build(None, None);
+        let new = match build(Some(&spec), None) {
+            Ok(n) => n,
+            Err(e) if now.is_ok() => {
+                return Err(Error::Invalid(format!("jog refused, the new route cannot be built: {e}")))
+            }
+            Err(_) => return Ok(()),
+        };
+        let Ok(now) = now else { return Ok(()) };
+        let Some(scene) = scene.get_or_init(|| self.jog_scene()) else { return Ok(()) };
+        let key = (cat_of(old.section.domain).to_string(), *run);
+        // a run joined to it shares the fitting there: no clash
+        let own: HashSet<ElKey> = near
+            .iter()
+            .zip(&specs)
+            .filter(|(id, s)| *id != run && (joined(&old.points, &s.points) || joined(&spec.points, &s.points)))
+            .map(|(id, s)| (cat_of(s.section.domain).to_string(), *id))
+            .collect();
+        let met = |net: &super::MepNetwork| -> HashSet<ElKey> {
+            match net_bodies(net, 0.0, |r| r == *run).pop() {
+                Some((_, body)) => scene.met_by(&key, body).into_iter().filter(|k| !own.contains(k)).collect(),
+                None => HashSet::new(),
+            }
+        };
+        let (before, after) = (met(&now), met(&new));
+        if let Some(k) = after.iter().filter(|k| !before.contains(*k)).min() {
+            return Err(Error::Invalid(format!("jog refused, the new route would run into {}:{}", k.0, k.1)));
+        }
+        if !before.is_empty() && after.len() >= before.len() {
+            return Err(Error::Invalid(format!("jog refused, it clears no clash: {} before and after", before.len())));
+        }
+        Ok(())
+    }
+
+    fn jog_scene(&self) -> Option<ClashInput> {
+        let p = ClashParams {
+            a: ClashSide::cats(&[]),
+            b: ClashSide::cats(&CLASH_CATS),
+            tolerance: 0.01,
+            clearance: false,
+        };
+        self.clash_input(&p).ok()
+    }
+
+    /// The body of run `run` as it is stored now.
+    fn jog_body(&self, run: i64) -> Result<Option<(ElKey, Body)>, Error> {
+        let spec = self.mep_run(run)?;
+        let near = self.jog_near(run, spec.system, &spec.points)?;
+        let specs: Vec<RunSpec> = near.iter().map(|&id| self.mep_run(id)).collect::<Result<_, _>>()?;
+        let ports = self.ports_now()?;
+        let key = (cat_of(spec.section.domain).to_string(), run);
+        let Ok(net) = self.network_of(near, specs, &ports.all, None) else { return Ok(None) };
+        Ok(net_bodies(&net, 0.0, |r| r == run).pop().map(|(_, body)| (key, body)))
     }
 
     /// The runs whose fittings a new route `points` of `run` can change: two joints away, or the
@@ -313,21 +374,24 @@ impl Model {
         Ok(near)
     }
 
-    fn bulk_one(&self, it: &ClashItem, mode: BulkMode, gap: f64) -> Result<ClashFix, Error> {
-        let fix = self.bulk_plan(it, mode, gap)?;
+    fn bulk_one(&self, it: &ClashItem, mode: BulkMode, gap: f64, scene: &JogScene) -> Result<ClashFix, Error> {
+        let fix = self.bulk_plan(it, mode, gap, scene)?;
         // two runs: the run that gives way has been tried already
         if !(is_mep(&it.a.0) && is_mep(&it.b.0)) {
-            self.jog_buildable(&fix)?;
+            self.jog_buildable(&fix, scene)?;
         }
         Ok(fix)
     }
 
-    fn bulk_plan(&self, it: &ClashItem, mode: BulkMode, gap: f64) -> Result<ClashFix, Error> {
+    fn bulk_plan(&self, it: &ClashItem, mode: BulkMode, gap: f64, scene: &JogScene) -> Result<ClashFix, Error> {
+        let two = is_mep(&it.a.0) && is_mep(&it.b.0);
         match mode {
             BulkMode::Sleeve => self.clash_fix_sleeve_sized(it, gap),
+            BulkMode::JogUp if two => self.give_way_in(it, Some(true), gap, scene),
+            BulkMode::JogDown if two => self.give_way_in(it, Some(false), gap, scene),
             BulkMode::JogUp => self.clash_fix_reroute(it, true, gap),
             BulkMode::JogDown => self.clash_fix_reroute(it, false, gap),
-            BulkMode::Jog if is_mep(&it.a.0) && is_mep(&it.b.0) => self.clash_fix_give_way(it, None, gap),
+            BulkMode::Jog if two => self.give_way_in(it, None, gap, scene),
             BulkMode::Jog => self.clash_fix_reroute(it, true, gap),
         }
     }
@@ -499,8 +563,9 @@ impl Model {
     ) -> Result<BulkReport, Error> {
         let hits = self.clash_group_hits(key)?;
         let mut r = BulkReport { found: hits.len(), ..BulkReport::default() };
+        let scene = JogScene::new();
         for h in &hits {
-            match self.bulk_one(&item_of(h), mode, gap) {
+            match self.bulk_one(&item_of(h), mode, gap, &scene) {
                 Ok(_) => r.fixed += 1,
                 Err(e) => r.skipped.push((h.a.clone(), h.b.clone(), e.to_string())),
             }
@@ -530,10 +595,21 @@ impl Model {
             let m = self;
             let hits = m.clash_group_hits(key)?;
             let mut r = BulkReport { found: hits.len(), ..BulkReport::default() };
+            let mut scene = JogScene::new();
             for h in &hits {
-                match m.bulk_one(&item_of(h), mode, gap) {
+                match m.bulk_one(&item_of(h), mode, gap, &scene) {
                     Ok(f) => {
-                        m.apply_clash_fix(&f)?;
+                        if let ClashFix::Reroute { run, spec } = &f {
+                            // weighed already
+                            m.update_mep_run(*run, spec)?;
+                            if let Some(Some(s)) = scene.get_mut() {
+                                if let Some((key, body)) = m.jog_body(*run)? {
+                                    s.replace(&key, body);
+                                }
+                            }
+                        } else {
+                            m.apply_clash_fix(&f)?;
+                        }
                         r.fixed += 1;
                     }
                     Err(e) => r.skipped.push((h.a.clone(), h.b.clone(), e.to_string())),
@@ -557,6 +633,10 @@ impl Model {
     /// or over then under (`None`), inside the ceiling void. Same priority: if it cannot, the
     /// other one tries. The run of higher priority never moves; no room is an error with the reason.
     pub fn clash_fix_give_way(&self, item: &ClashItem, up: Option<bool>, gap: f64) -> Result<ClashFix, Error> {
+        self.give_way_in(item, up, gap, &JogScene::new())
+    }
+
+    fn give_way_in(&self, item: &ClashItem, up: Option<bool>, gap: f64, scene: &JogScene) -> Result<ClashFix, Error> {
         let area = |k: &ElKey| -> Result<f64, Error> {
             let (w, h) = self.mep_run(k.1)?.section.envelope().wh();
             Ok(w * h)
@@ -588,7 +668,6 @@ impl Model {
             let (z0, z1) = (zs.iter().cloned().fold(f64::INFINITY, f64::min), zs.iter().cloned().fold(f64::NEG_INFINITY, f64::max));
             let ob = Aabb::of([v3(item.lo[0], item.lo[1], z0 - oh / 2.0), v3(item.hi[0], item.hi[1], z1 + oh / 2.0)]);
             let fix = self.reroute_around(mover.1, &ob, up, gap)?;
-            self.jog_buildable(&fix)?;
             let m = self.mep_run(mover.1)?;
             let (_, mh) = m.section.envelope().wh();
             let zm = m
@@ -614,6 +693,8 @@ impl Model {
                     )));
                 }
             }
+            // after the void, whose refusal says the heights
+            self.jog_buildable(&fix, scene)?;
             Ok(fix)
         };
         let dirs: &[bool] = match up {

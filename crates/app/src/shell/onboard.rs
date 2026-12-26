@@ -317,7 +317,10 @@ impl EditorApp {
             Some(Act::Density(d)) => self.ob_set(|p| p.density = d.into()),
             Some(Act::Mode(m)) => self.set_ui_mode(m),
             Some(Act::Updates(on)) => self.chrome.onboard.updates = Some(on),
-            Some(Act::Font(f)) => self.ob_set(|p| p.font = f.key().into()),
+            Some(Act::Font(f)) => {
+                f.chosen();
+                self.ob_set(|p| p.font = f.key().into());
+            }
             Some(Act::Scale(s)) => self.ob_set(|p| p.ui_scale = s),
             Some(Act::Lang(l)) => {
                 self.ob_set(|p| p.lang = l);
@@ -720,7 +723,7 @@ impl EditorApp {
                 }
                 let faces = UiFont::ALL;
                 let names: Vec<String> = faces.iter().map(|f| c.t(&format!("theme.font.{}", f.key()))).collect();
-                let face = UiFont::parse(&p.font).unwrap_or_default();
+                let face = UiFont::parse(&p.font).unwrap_or_default().drawn();
                 if let Some(i) = row(ui, &c.t("theme.font"), &names, faces.iter().position(|f| *f == face).unwrap_or(0)) {
                     *act = Some(Act::Font(faces[i]));
                 }
@@ -849,7 +852,7 @@ impl EditorApp {
                 .collect::<Vec<_>>()
                 .join(", ")
         };
-        let face = UiFont::parse(&self.prefs.font).unwrap_or_default();
+        let face = UiFont::parse(&self.prefs.font).unwrap_or_default().drawn();
         let dens = if looks::DENSITIES.contains(&self.prefs.density.as_str()) {
             c.t(&format!("settings.density.{}", self.prefs.density))
         } else {

@@ -101,7 +101,7 @@ fn ddcf_error_positions() {
     let (l, c, m) = err("family A\nddcf 2\n");
     assert_eq!((l, c), (2, 1), "{m}");
     assert!(m.contains("first statement"), "{m}");
-    let (l, c, m) = err("ddcf 4\nfamily A\n");
+    let (l, c, m) = err("ddcf 5\nfamily A\n");
     assert_eq!((l, c), (1, 6), "{m}");
     assert!(m.contains("unsupported format"), "{m}");
     let (l, c, m) = err("family A\nversion 1.0.0\n");
@@ -158,7 +158,7 @@ fn edit(body: &mut Vec<String>, op: u8, a: u32, b: u32) {
             let r = |s: &str| ddcf::rank(s.split_whitespace().next().unwrap_or("#"));
             let (x, y) = (r(&body[k]), r(&body[k + 1]));
             let stmt = |s: &str| !s.trim().is_empty() && !s.trim_start().starts_with('#');
-            let body_rank = |r: u8| (10..=18).contains(&r);
+            let body_rank = |r: u8| (10..=19).contains(&r);
             if stmt(&body[k]) && stmt(&body[k + 1]) && x != y && body_rank(x) && body_rank(y) {
                 body.swap(k, k + 1);
             }

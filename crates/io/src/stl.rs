@@ -58,7 +58,7 @@ pub fn write_binary(set: &MeshSet, units: Units) -> Result<Vec<u8>, String> {
 
 pub fn write_file(set: &MeshSet, units: Units, path: &Path) -> Result<(), String> {
     let b = write_binary(set, units)?;
-    ddc_model::fs::write(path, b).map_err(|e| format!("{}: {e}", path.display()))
+    crate::fsutil::replace_durably_bytes(path, &b).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// The text beside an STL that names its open data sources: `<stem>.credits.txt`.
@@ -72,7 +72,7 @@ pub fn write_credit(path: &Path, credit: &str) -> Result<(), String> {
         return Ok(());
     }
     let p = credit_path(path);
-    ddc_model::fs::write(&p, credit_text(credit)).map_err(|e| format!("{}: {e}", p.display()))
+    crate::fsutil::replace_durably_bytes(&p, credit_text(credit).as_ref()).map_err(|e| format!("{}: {e}", p.display()))
 }
 
 pub fn credit_text(credit: &str) -> String {

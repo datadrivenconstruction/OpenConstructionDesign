@@ -197,5 +197,6 @@
  "wall_ext.exterior": "Vnější",
  "wall_ext.interior": "Vnitřní",
  "wall_ext.auto": "Automaticky",
- "wall_ext.auto_is": "Automaticky ({side})"
+ "wall_ext.auto_is": "Automaticky ({side})",
+ "settings.density.touch": "Dotyková"
 }

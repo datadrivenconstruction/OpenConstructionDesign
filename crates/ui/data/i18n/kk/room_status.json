@@ -1,4 +1,5 @@
 {
+ "room.not_enclosed": "Тұйықталмаған",
  "room_status.open": "{room} бөлмесі енді тұйық емес",
  "warn.kind.room_open": "Бөлмелер тұйық емес"
 }

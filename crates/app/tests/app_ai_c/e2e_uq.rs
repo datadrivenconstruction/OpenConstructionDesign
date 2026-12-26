@@ -21,6 +21,7 @@ use serde_json::{json, Value as J};
 use std::collections::BTreeMap;
 use std::io::Write;
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -436,6 +437,8 @@ struct Tokens {
     cache_write: u64,
     output: u64,
     requests: u64,
+    /// The last request got no answer (what kind, the error): such a task is not measured.
+    unanswered: Option<(&'static str, &'static str)>,
 }
 
 /// The live run, when `UQ_URL`, `UQ_MODEL` and `UQ_KEY` are set; the key stays in the provider
@@ -445,9 +448,42 @@ struct Live {
     profile: Profile,
     key: String,
     prices: Option<[f64; 3]>,
+    /// Stands in for the provider of the profile, in tests of the bench itself.
+    fake: Option<Arc<dyn Provider>>,
+    /// Dollars the run may spend; no request starts that could pass it.
+    cap: f64,
+    /// Dollars spent by every call of this run, in millionths.
+    spent: Arc<AtomicU64>,
+    /// Calls that ended without a usage report and were counted at an upper estimate.
+    estimated: Arc<AtomicU64>,
 }
 
 impl Live {
+    fn fake(provider: Arc<dyn Provider>, prices: Option<[f64; 3]>, cap: f64) -> Live {
+        let profile = ddc_ai::fake::profile();
+        Live { profile, key: String::new(), prices, fake: Some(provider), cap, spent: Default::default(), estimated: Default::default() }
+    }
+
+    fn spent(&self) -> f64 {
+        self.spent.load(Relaxed) as f64 / 1e6
+    }
+
+    /// The whole bill, aborted tasks included.
+    fn total(&self) -> Option<f64> {
+        self.prices.map(|_| self.spent())
+    }
+
+    /// One line of the run; a bench testing itself keeps quiet, CI reads these lines.
+    fn say(&self, line: String) {
+        if self.speaks() {
+            println!("{line}");
+        }
+    }
+
+    fn speaks(&self) -> bool {
+        self.fake.is_none()
+    }
+
     fn from_env() -> Option<Live> {
         let var = |k: &str| std::env::var(k).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
         let (url, model, key) = (var("UQ_URL")?, var("UQ_MODEL")?, var("UQ_KEY")?);
@@ -477,7 +513,8 @@ impl Live {
             [n[0], n[1], n[2]]
         });
         assert!(cap_has_prices(prices, var("UQ_CAP").is_some()), "UQ_CAP needs UQ_PRICES with a price above zero");
-        Some(Live { profile: p, key, prices })
+        let cap = var("UQ_CAP").and_then(|v| v.parse().ok()).unwrap_or(f64::INFINITY);
+        Some(Live { profile: p, key, prices, fake: None, cap, spent: Default::default(), estimated: Default::default() })
     }
 
     /// Dollars: cache writes at 1.25 times the input price, reads at their own share of it.
@@ -489,8 +526,10 @@ impl Live {
     fn provider(&self) -> Arc<Recorder> {
         let host = ddc_ai::consent_key(&self.profile.base_url).ok();
         let guard = ddc_ai::EgressGuard { local_only: false, consented_host: host };
-        let inner = ddc_ai::build_provider(&self.profile, Some(ddc_ai::Secret::new(self.key.clone())), guard)
-            .unwrap_or_else(|e| panic!("the live provider: {e:?}"));
+        let inner = self.fake.clone().unwrap_or_else(|| {
+            ddc_ai::build_provider(&self.profile, Some(ddc_ai::Secret::new(self.key.clone())), guard)
+                .unwrap_or_else(|e| panic!("the live provider: {e:?}"))
+        });
         Arc::new(Recorder {
             inner,
             seen: Mutex::new(vec![]),
@@ -498,6 +537,10 @@ impl Live {
             calls: Mutex::new(vec![]),
             last: Mutex::new(Default::default()),
             prices: self.prices,
+            cap: self.cap,
+            speaks: self.speaks(),
+            spent: self.spent.clone(),
+            estimated: self.estimated.clone(),
         })
     }
 }
@@ -512,14 +555,49 @@ struct Recorder {
     /// Text and finish reason of the last reply, for UQ_TRACE.
     last: Mutex<(String, String)>,
     prices: Option<[f64; 3]>,
+    cap: f64,
+    speaks: bool,
+    spent: Arc<AtomicU64>,
+    estimated: Arc<AtomicU64>,
 }
 
-/// Dollars spent by every live call so far, in millionths: `UQ_CAP` is checked against it after
-/// each call, so one long turn cannot run past the cap.
-static SPENT_MICRO: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// The reason a request gets when the money cap does not let it start.
+const AT_CAP: &str = "UQ_CAP reached";
 
-fn cap_dollars() -> f64 {
-    std::env::var("UQ_CAP").ok().and_then(|v| v.parse().ok()).unwrap_or(f64::INFINITY)
+fn stopped_at_cap(done: usize, planned: usize) -> String {
+    format!("stopped at cap, {done} of {planned} tasks done")
+}
+
+/// Input tokens of a request, taken high: three bytes to a token, a flat figure per image.
+fn input_upper(req: &ChatRequest<'_>) -> u64 {
+    let (mut bytes, mut images) = (0usize, 0u64);
+    for p in req.messages.iter().flat_map(|m| m.parts.iter()) {
+        match p {
+            Part::Text(s) => bytes += s.len(),
+            Part::Image(_) => images += 1,
+            Part::ToolCall { name, args, .. } => bytes += name.len() + args.to_string().len(),
+            Part::ToolResult { content, images: i, .. } => {
+                bytes += content.len();
+                images += i.len() as u64;
+            }
+        }
+    }
+    bytes += req.tools.iter().map(|t| t.name.len() + t.description.len() + t.input_schema.to_string().len()).sum::<usize>();
+    bytes as u64 / 3 + images * 2000
+}
+
+/// The dearest a request can cost: every input token written to the cache, and a full answer.
+fn reserve(prices: Option<[f64; 3]>, input: u64, output: u64) -> f64 {
+    call_cost(prices, [input, 0, input, output])
+}
+
+/// Whether the provider may have billed an answer that ended in `e`, its request having left.
+fn may_be_billed(e: &ProviderError) -> bool {
+    match e {
+        ProviderError::Cancelled | ProviderError::Network(_) | ProviderError::Protocol(_) => true,
+        ProviderError::Http { status, .. } => *status >= 500,
+        _ => false,
+    }
 }
 
 /// A cap on money only works when the prices are there and not all zero (cost would stay 0).
@@ -536,40 +614,64 @@ fn call_cost(prices: Option<[f64; 3]>, u: [u64; 4]) -> f64 {
     ((plain + u[1] as f64 * read + u[2] as f64 * 1.25) * pi + u[3] as f64 * po) / 1e6
 }
 
-fn spent_dollars() -> f64 {
-    SPENT_MICRO.load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e6
+impl Recorder {
+    /// Adds one call's tokens (input, cache read, cache write, output) to the task and the bill.
+    fn book(&self, one: [u64; 4]) {
+        let mut t = self.tokens.lock().unwrap();
+        t.input += one[0];
+        t.cache_read += one[1];
+        t.cache_write += one[2];
+        t.output += one[3];
+        self.calls.lock().unwrap().push(one);
+        self.spent.fetch_add((call_cost(self.prices, one) * 1e6) as u64, Relaxed);
+    }
 }
 
 impl Provider for Recorder {
     fn stream(&self, req: &ChatRequest<'_>, sink: &mut dyn FnMut(StreamEvent) -> Flow) -> Result<(), ProviderError> {
-        if spent_dollars() >= cap_dollars() {
-            return Err(ProviderError::Blocked(format!("UQ_CAP ${:.2} reached", cap_dollars())));
+        // the dearest this call can get: all of its input and a full answer
+        let (sent, longest) = (input_upper(req), u64::from(req.max_output_tokens));
+        let worst = reserve(self.prices, sent, longest);
+        if self.spent.load(Relaxed) as f64 / 1e6 + worst > self.cap {
+            self.tokens.lock().unwrap().unanswered = Some(("cap", AT_CAP));
+            return Err(ProviderError::Blocked(AT_CAP.into()));
         }
         self.seen.lock().unwrap().push(req.messages.to_vec());
         self.tokens.lock().unwrap().requests += 1;
         *self.last.lock().unwrap() = Default::default();
+        let mut used = [0u64; 4];
+        // set once the connection stands and the body leaves: before that nothing is billed
+        let mut left = false;
         let r = self.inner.stream(req, &mut |e| {
             match &e {
                 StreamEvent::TextDelta(t) => self.last.lock().unwrap().0.push_str(t),
                 StreamEvent::Finish(f) => self.last.lock().unwrap().1 = format!("{f:?}"),
                 _ => {}
             }
+            left |= matches!(e, StreamEvent::Sent(_));
             if let StreamEvent::Usage(u) = &e {
-                let mut t = self.tokens.lock().unwrap();
-                t.input += u.input_tokens;
-                t.cache_read += u.cache_read_tokens;
-                t.cache_write += u.cache_write_tokens;
-                t.output += u.output_tokens;
                 let one = [u.input_tokens, u.cache_read_tokens, u.cache_write_tokens, u.output_tokens];
-                self.calls.lock().unwrap().push(one);
-                let micro = (call_cost(self.prices, one) * 1e6) as u64;
-                SPENT_MICRO.fetch_add(micro, std::sync::atomic::Ordering::Relaxed);
+                used = std::array::from_fn(|i| used[i] + one[i]);
+                self.book(one);
             }
             sink(e)
         });
-        if let Err(e) = &r {
-            eprintln!("UQ provider error: {e}");
+        if left && r.as_ref().err().is_some_and(may_be_billed) {
+            // no full usage came: the whole request and a full answer are counted
+            let rest = sent.saturating_sub(used[0]);
+            self.book([rest, 0, rest, longest.saturating_sub(used[3])]);
+            self.estimated.fetch_add(1, Relaxed);
         }
+        // a retry that is answered clears an earlier failure; our own stop of an answer
+        // (time, size, cancel) is the task's failure, not a request without an answer
+        self.tokens.lock().unwrap().unanswered = r.as_ref().err().filter(|e| !matches!(e, ProviderError::Cancelled)).map(|e| {
+            if self.speaks {
+                eprintln!("UQ provider error: {e}");
+            }
+            let account = matches!(e, ProviderError::Auth | ProviderError::NoCredit(_) | ProviderError::KeyLimit(_));
+            let what = if account { "the account was refused" } else { "a request failed" };
+            (what, &*Box::leak(e.to_string().into_boxed_str()))
+        });
         r
     }
 
@@ -1245,13 +1347,7 @@ fn shots(ed: &Editor, id: &str) {
 }
 
 /// The live bench over the real tasks: one ledger line per run.
-fn real_bench(live: &Live, at: u64, rev: &str) {
-    let only: Vec<String> = std::env::var("UQ_ONLY")
-        .unwrap_or_default()
-        .split(',')
-        .map(|x| x.trim().to_string())
-        .filter(|x| !x.is_empty())
-        .collect();
+fn real_bench(live: &Live, at: u64, rev: &str, only: &[String], path: std::path::PathBuf) {
     let t = Instant::now();
     let (mut got, mut max, mut errors, mut steps) = (0usize, 0usize, 0usize, 0u64);
     let mut sum = Tokens::default();
@@ -1259,17 +1355,27 @@ fn real_bench(live: &Live, at: u64, rev: &str) {
     // tasks with every check passed, per area: the success rate the bench publishes
     let mut solved: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
     let mut runs = vec![];
-    let cap = cap_dollars();
-    let mut dropped = vec![];
-    for c in REAL_CASES.iter().filter(|c| only.is_empty() || only.iter().any(|o| o == c.id)) {
-        let spent = live.cost(sum.input, sum.cache_read, sum.cache_write, sum.output);
-        // room for one more task: the dearest so far took a quarter of a dollar
-        if spent.unwrap_or(0.0) + 0.25 > cap {
-            dropped.push(c.id);
-            continue;
+    let picked: Vec<&Real> = REAL_CASES.iter().filter(|c| only.is_empty() || only.iter().any(|o| o == c.id)).collect();
+    let (mut capped, mut refused) = (None, None);
+    for c in &picked {
+        if live.spent() >= live.cap {
+            capped = Some(stopped_at_cap(runs.len(), picked.len()));
+            break;
         }
         let sc = run_real(c, live);
         let tk = sc.tokens;
+        if let Some((what, e)) = tk.unanswered {
+            sum.input += tk.input;
+            sum.cache_read += tk.cache_read;
+            sum.cache_write += tk.cache_write;
+            sum.output += tk.output;
+            if e == AT_CAP {
+                capped = Some(stopped_at_cap(runs.len(), picked.len()));
+            } else {
+                refused = Some(format!("{what} at {}: {e}", c.id));
+            }
+            break;
+        }
         let n = sc.pass.values().filter(|p| **p).count();
         got += n;
         max += sc.pass.len();
@@ -1288,29 +1394,34 @@ fn real_bench(live: &Live, at: u64, rev: &str) {
         sum.requests += tk.requests;
         let cost = live.cost(tk.input, tk.cache_read, tk.cache_write, tk.output);
         let failed: Vec<&str> = sc.pass.iter().filter(|p| !*p.1).map(|p| *p.0).collect();
-        println!("UQ {:<20} {:<7} {n}/{} steps {} out {} ${:.3} {:>6} ms fail {failed:?} {:?}", c.id, c.area, sc.pass.len(), tk.requests, tk.output, cost.unwrap_or(0.0), sc.ms, sc.why);
+        live.say(format!("UQ {:<20} {:<7} {n}/{} steps {} out {} ${:.3} {:>6} ms fail {failed:?} {:?}", c.id, c.area, sc.pass.len(), tk.requests, tk.output, cost.unwrap_or(0.0), sc.ms, sc.why));
         let why: Vec<String> = sc.why.iter().map(|w| w.chars().take(240).collect()).collect();
         runs.push(json!({"id": c.id, "area": c.area, "score": n, "max": sc.pass.len(), "fail": failed, "why": why,
             "ms": sc.ms, "steps": tk.requests, "in": tk.input, "cache_read": tk.cache_read,
             "cache_write": tk.cache_write, "out": tk.output, "cost": cost, "calls": tk.calls.unwrap_or(&[]), "args": tk.args.unwrap_or(&[])}));
     }
-    let cost = live.cost(sum.input, sum.cache_read, sum.cache_write, sum.output);
+    let (cost, estimated) = (live.total(), live.estimated.load(Relaxed));
     let by_area: BTreeMap<&str, String> = areas.iter().map(|(k, v)| (*k, format!("{}/{}", v.0, v.1))).collect();
     let solved: BTreeMap<&str, String> = solved.iter().map(|(k, v)| (*k, format!("{}/{}", v.0, v.1))).collect();
-    println!(
-        "UQ LIVE {} {got}/{max} {by_area:?} solved {solved:?} tool-error cases {errors} steps {steps} in {} cache_read {} out {} cost ${:.3}",
-        live.profile.model, sum.input, sum.cache_read, sum.output, cost.unwrap_or(0.0)
-    );
+    let end = capped.clone().or_else(|| refused.clone());
+    live.say(format!(
+        "UQ LIVE {} {got}/{max} {by_area:?} solved {solved:?} tool-error cases {errors} steps {steps} in {} cache_read {} out {} cost ${:.3} ({estimated} calls estimated) {}",
+        live.profile.model, sum.input, sum.cache_read, sum.output, cost.unwrap_or(0.0), end.as_deref().unwrap_or_default()
+    ));
+    let runs_is_empty = runs.is_empty();
     let line = json!({"at": at, "rev": rev, "set": "real", "provider": "live", "model": live.profile.model,
         "label": std::env::var("UQ_LABEL").unwrap_or_default(), "score": got, "max": max, "areas": by_area, "solved": solved,
-        "dropped": dropped, "tool_error_cases": errors, "steps": steps, "in": sum.input, "cache_read": sum.cache_read,
+        "stopped": end, "estimated_calls": estimated, "tool_error_cases": errors, "steps": steps, "in": sum.input, "cache_read": sum.cache_read,
         "cache_write": sum.cache_write, "out": sum.output, "cost": cost, "ms": t.elapsed().as_millis(), "scenarios": runs});
-    let path = live_ledger();
-    if let Some(d) = path.parent() {
-        let _ = std::fs::create_dir_all(d);
+    // no task answered: there is no score to record, not a score of zero
+    if !runs_is_empty {
+        if let Some(d) = path.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&path).expect("open the live ledger");
+        writeln!(f, "{line}").expect("write the live ledger");
     }
-    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&path).expect("open the live ledger");
-    writeln!(f, "{line}").expect("write the live ledger");
+    assert!(refused.is_none(), "UQ: {}", refused.unwrap_or_default());
 }
 
 #[test]
@@ -1328,10 +1439,6 @@ fn uq_bench() {
     let (mut got, mut max) = (0usize, 0usize);
     let t = Instant::now();
     let live = Live::from_env();
-    if let Some(l) = live.as_ref().filter(|_| std::env::var("UQ_SET").as_deref() != Ok("atomic")) {
-        real_bench(l, at, &rev);
-        return;
-    }
     // UQ_ONLY=id,id runs a subset (live runs cost money)
     let only: Vec<String> = std::env::var("UQ_ONLY")
         .unwrap_or_default()
@@ -1339,11 +1446,34 @@ fn uq_bench() {
         .map(|x| x.trim().to_string())
         .filter(|x| !x.is_empty())
         .collect();
+    if let Some(l) = live.as_ref().filter(|_| std::env::var("UQ_SET").as_deref() != Ok("atomic")) {
+        real_bench(l, at, &rev, &only, live_ledger());
+        return;
+    }
     let mut runs = vec![];
     let mut sum = Tokens::default();
-    for c in CASES.iter().filter(|c| only.is_empty() || only.iter().any(|o| o == c.id)) {
+    let (mut capped, mut refused, mut done) = (None, None, 0usize);
+    let picked: Vec<&Case> = CASES.iter().filter(|c| only.is_empty() || only.iter().any(|o| o == c.id)).collect();
+    for c in &picked {
+        if live.as_ref().is_some_and(|l| l.spent() >= l.cap) {
+            capped = Some(stopped_at_cap(done, picked.len()));
+            break;
+        }
         let sc = run_case(c, live.as_ref());
         let tk = sc.tokens;
+        if let Some((what, e)) = tk.unanswered {
+            sum.input += tk.input;
+            sum.cache_read += tk.cache_read;
+            sum.cache_write += tk.cache_write;
+            sum.output += tk.output;
+            if e == AT_CAP {
+                capped = Some(stopped_at_cap(done, picked.len()));
+            } else {
+                refused = Some(format!("{what} at {}: {e}", c.id));
+            }
+            break;
+        }
+        done += 1;
         sum.input += tk.input;
         sum.cache_read += tk.cache_read;
         sum.cache_write += tk.cache_write;
@@ -1372,21 +1502,26 @@ fn uq_bench() {
     lines.push(json!({"at": at, "rev": rev, "scenario": "TOTAL", "score": got, "max": max,
         "areas": by_area, "ms": t.elapsed().as_millis()}));
     if let Some(l) = &live {
-        let cost = l.cost(sum.input, sum.cache_read, sum.cache_write, sum.output);
-        println!(
-            "UQ LIVE {} {got}/{max} in {} cache_read {} cache_write {} out {} cost ${:.3}",
-            l.profile.model, sum.input, sum.cache_read, sum.cache_write, sum.output, cost.unwrap_or(0.0)
-        );
-        let line = json!({"at": at, "rev": rev, "provider": "live", "model": l.profile.model,
+        let (cost, estimated) = (l.total(), l.estimated.load(Relaxed));
+        let end = capped.clone().or_else(|| refused.clone());
+        l.say(format!(
+            "UQ LIVE {} {got}/{max} in {} cache_read {} cache_write {} out {} cost ${:.3} ({estimated} calls estimated) {}",
+            l.profile.model, sum.input, sum.cache_read, sum.cache_write, sum.output, cost.unwrap_or(0.0), end.as_deref().unwrap_or_default()
+        ));
+        let none = runs.is_empty();
+        let line = json!({"at": at, "rev": rev, "stopped": end, "estimated_calls": estimated, "provider": "live", "model": l.profile.model,
             "label": std::env::var("UQ_LABEL").unwrap_or_default(), "score": got, "max": max, "areas": by_area,
             "in": sum.input, "cache_read": sum.cache_read, "cache_write": sum.cache_write, "out": sum.output,
             "requests": sum.requests, "cost": cost, "ms": t.elapsed().as_millis(), "scenarios": runs});
-        let path = live_ledger();
-        if let Some(d) = path.parent() {
-            let _ = std::fs::create_dir_all(d);
+        if !none {
+            let path = live_ledger();
+            if let Some(d) = path.parent() {
+                let _ = std::fs::create_dir_all(d);
+            }
+            let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&path).expect("open the live ledger");
+            writeln!(f, "{line}").expect("write the live ledger");
         }
-        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&path).expect("open the live ledger");
-        writeln!(f, "{line}").expect("write the live ledger");
+        assert!(refused.is_none(), "UQ: {}", refused.unwrap_or_default());
         return;
     }
     let path = ledger();
@@ -1400,6 +1535,32 @@ fn uq_bench() {
     // the bench measures; it only proves it measured every scenario
     assert_eq!(max, CASES.len() * ORACLES.len());
     assert!(CASES.len() >= 20, "the bench covers every element and edit kind");
+}
+
+#[test]
+fn uq_bench_stops_at_a_refused_account_and_does_not_score_it() {
+    let refusing = |turns| Live::fake(ScriptedProvider::new(turns), None, f64::INFINITY);
+    let no_credit = || vec![Script::Err(ProviderError::NoCredit("balance".into()))];
+    // the real tasks: one answered, the next one refused, a third must not run
+    let only: Vec<String> = REAL_CASES.iter().take(3).map(|c| c.id.to_string()).collect();
+    let live = refusing(vec![vec![Script::Text("ok".into())], no_credit()]);
+    let path = temp_file("uq_refused.jsonl");
+    let _ = std::fs::remove_file(&path);
+    let end = catch_unwind(AssertUnwindSafe(|| real_bench(&live, 0, "test", &only, path.clone())));
+    let why = panic_text(&end.expect_err("a refused account ends the run red"));
+    assert!(why.contains(REAL_CASES[1].id), "{why}");
+    let line: J = serde_json::from_str(std::fs::read_to_string(&path).unwrap().trim()).unwrap();
+    assert_eq!(line["scenarios"].as_array().unwrap().len(), 1, "{line}");
+    assert_eq!(line["max"], line["scenarios"][0]["max"], "{line}");
+    assert!(line["stopped"].as_str().is_some_and(|w| w.contains("refused")), "{line}");
+    // refused at once: nothing is recorded
+    let _ = std::fs::remove_file(&path);
+    let live = refusing(vec![no_credit()]);
+    assert!(catch_unwind(AssertUnwindSafe(|| real_bench(&live, 0, "test", &only, path.clone()))).is_err());
+    assert!(!std::path::Path::new(&path).exists());
+    // the scripted cases run live tell the same
+    let sc = run_case(&CASES[0], Some(&refusing(vec![no_credit()])));
+    assert!(sc.tokens.unanswered.is_some());
 }
 
 /// The `doors_90` start is built through the journal, so one undo restores it.
@@ -1531,4 +1692,94 @@ fn a_cap_needs_prices_above_zero() {
     assert!(cap_has_prices(None, false) && cap_has_prices(Some([0.0; 3]), false), "no cap, no check");
     assert!(!cap_has_prices(None, true) && !cap_has_prices(Some([0.0, 0.0, 0.1]), true));
     assert!(cap_has_prices(Some([3.0, 15.0, 0.1]), true));
+}
+
+/// Output only, a dollar per million tokens: a call that is estimated costs what a full
+/// answer can.
+const TEST_PRICES: Option<[f64; 3]> = Some([0.0, 1.0, 0.0]);
+
+fn first_ids(n: usize) -> Vec<String> {
+    REAL_CASES.iter().take(n).map(|c| c.id.to_string()).collect()
+}
+
+fn last_line(path: &std::path::Path) -> J {
+    let text = std::fs::read_to_string(path).expect("a ledger");
+    serde_json::from_str(text.lines().last().expect("a line")).expect("json")
+}
+
+#[test]
+fn uq_bench_scores_our_own_stop_as_a_failed_task_and_goes_on() {
+    let fake = ScriptedProvider::new(vec![vec![Script::Err(ProviderError::Cancelled)], vec![Script::Text("ok".into())]]);
+    let live = Live::fake(fake.clone(), None, f64::INFINITY);
+    let path = temp_file("uq_cancelled.jsonl");
+    let _ = std::fs::remove_file(&path);
+    real_bench(&live, 0, "test", &first_ids(2), path.clone());
+    assert_eq!(fake.requests().len(), 2);
+    let line = last_line(&path);
+    assert_eq!(line["scenarios"].as_array().map(Vec::len), Some(2), "{line}");
+    assert!(line["stopped"].is_null(), "{line}");
+}
+
+#[test]
+fn uq_bench_counts_the_cost_of_an_aborted_answer() {
+    let fake = ScriptedProvider::new(vec![vec![Script::Err(ProviderError::Cancelled)]]);
+    let live = Live::fake(fake, TEST_PRICES, f64::INFINITY);
+    let path = temp_file("uq_aborted.jsonl");
+    let _ = std::fs::remove_file(&path);
+    real_bench(&live, 0, "test", &first_ids(1), path.clone());
+    // no usage came with the answer: a full one is counted, far above a real short reply
+    assert!(live.spent() >= 0.001, "spent {}", live.spent());
+    let line = last_line(&path);
+    assert_eq!(line["estimated_calls"], 1, "{line}");
+    assert_eq!(line["cost"].as_f64(), live.total(), "{line}");
+}
+
+#[test]
+fn uq_bench_stops_cleanly_at_the_cap_in_the_middle_of_a_task() {
+    // the first request spends the money; the answer to its tool call may not be sent
+    let tool = Script::Tool { name: "no_such_tool".into(), args: json!({}) };
+    let usage = ddc_ai::provider::Usage { output_tokens: 100_000, ..Default::default() };
+    let fake = ScriptedProvider::with_usage(vec![vec![tool], vec![Script::Text("ok".into())]], usage);
+    // under the turn's own token limit, so that the cap is what stops the second request
+    let live = Live::fake(fake.clone(), Some([0.0, 10.0, 0.0]), 0.9);
+    let path = temp_file("uq_capped.jsonl");
+    let _ = std::fs::remove_file(&path);
+    real_bench(&live, 0, "test", &first_ids(3), path.clone());
+    assert_eq!(fake.requests().len(), 1, "nothing is sent past the cap");
+    assert!(!path.exists(), "no task done, no score");
+    assert_eq!(stopped_at_cap(0, 3), "stopped at cap, 0 of 3 tasks done");
+}
+
+#[test]
+fn uq_bench_testing_itself_keeps_out_of_the_ci_summary() {
+    let live = Live::fake(ScriptedProvider::new(vec![]), None, f64::INFINITY);
+    assert!(!live.speaks());
+}
+
+/// A machine with no way to the provider: the request never leaves.
+struct Offline;
+
+impl Provider for Offline {
+    fn stream(&self, _: &ChatRequest<'_>, _: &mut dyn FnMut(StreamEvent) -> Flow) -> Result<(), ProviderError> {
+        Err(ProviderError::Network("dns lookup failed".into()))
+    }
+
+    fn list_models(&self) -> Result<Vec<String>, ProviderError> {
+        Ok(vec![])
+    }
+}
+
+#[test]
+fn uq_bench_books_nothing_for_a_request_that_never_left() {
+    let live = Live::fake(Arc::new(Offline), TEST_PRICES, f64::INFINITY);
+    let path = temp_file("uq_offline.jsonl");
+    let _ = std::fs::remove_file(&path);
+    let end = catch_unwind(AssertUnwindSafe(|| real_bench(&live, 0, "test", &first_ids(1), path.clone())));
+    assert!(end.is_err(), "no answer is a red run");
+    assert_eq!((live.spent(), live.estimated.load(Relaxed)), (0.0, 0));
+}
+
+#[test]
+fn uq_bench_reserves_the_cache_write_surcharge() {
+    assert_eq!(reserve(Some([4.0, 0.0, 0.1]), 1_000_000, 0), 5.0);
 }

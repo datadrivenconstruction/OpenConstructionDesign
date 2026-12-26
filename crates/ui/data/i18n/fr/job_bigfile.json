@@ -14,6 +14,8 @@
  "job.redo_reimport": "un import volumineux n'est pas conservé pour le rétablissement : importez à nouveau le fichier",
  "job.cancel": "Annuler",
  "job.cancelled": "Annulé, modèle inchangé",
+ "job.memory.stopped": "Importation arrêtée : la mémoire libre devenait insuffisante. Le projet est inchangé. Fermez d'autres programmes et réessayez.",
+ "job.memory.need": "Importation non démarrée : il faut environ {need} Mo de mémoire libre, {free} Mo sont libres. Le projet n'a pas été modifié. Fermez d'autres programmes et réessayez.",
  "job.failed": "Échec",
  "job.retry": "Réessayer",
  "job.state.failed": "Échec",
@@ -50,5 +52,6 @@
  "ai.stage.family_types": "vérification des types",
  "ai.stage.family_connectors": "vérification des connecteurs",
  "ai.stage.family_tests": "exécution des tests",
- "ai.stage.family_limits": "essai des limites"
+ "ai.stage.family_limits": "essai des limites",
+ "job.title.repair": "Enregistrement d’une copie réparée"
 }

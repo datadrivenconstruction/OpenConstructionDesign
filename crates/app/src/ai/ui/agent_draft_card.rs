@@ -4,6 +4,7 @@
 //! chat's card; Apply takes the ticked operations into the model as one undo step
 //! (`UiSession::apply_agent_draft`), Discard drops them, and a stale draft asks for a re-check.
 
+use crate::off_why::Why as _;
 use super::kit::{self, space, Button};
 use super::plan_card::{apply_armed, chip, draft_stale, files_row, reason_note, reject_confirm, reject_step};
 use super::plan_card::{Ask, Tone};
@@ -144,7 +145,7 @@ fn buttons(
             if Button::primary(&label)
                 .enabled(apply_armed(why_key))
                 .tooltip(&why, "")
-                .show(ui, th)
+                .show(ui, th).why_off("pick")
                 .clicked()
             {
                 acts.push(Action::ApplyAgentDraft {

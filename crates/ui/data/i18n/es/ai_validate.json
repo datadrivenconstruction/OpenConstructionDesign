@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "La abertura no cabe en el muro: {0}",
  "ai.issue.opening_overlap": "La abertura se superpone con la abertura {0}",
  "ai.issue.wall_warning": "Muro: {0}",
+ "ai.issue.loose_end": "{0}: un extremo ya no se apoya en nada",
+ "ai.issue.not_followed": "{0} estaba sobre el eje movido y no lo siguió",
  "ai.issue.cut_warning": "Corte: {0}",
  "ai.issue.room_open": "La habitación no está cerrada",
  "ai.issue.material_unknown": "No hay ningún material llamado «{0}» en el proyecto: Aplicar añadiría uno nuevo con propiedades predeterminadas",

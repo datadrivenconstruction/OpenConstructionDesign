@@ -1,7 +1,7 @@
 {
  "ai.realism.bent_straight": "{0} is a straight rolled {1} section drawn bent. Rolled profiles are not bent: split it into straight pieces, or mark it bent (bent=cold or bent=hot in the material text) with a radius the section allows.",
  "ai.realism.bend_radius": "{0} is bent to a radius of {1} mm; the section allows no less than {2} mm. Increase the radius, split it into straight pieces, or use hot bending.",
- "ai.realism.axis_miss": "The axis of {0} ends {2} mm from the axis of {1}. Axes meet at a node within 1 mm, or the eccentricity is declared with the ecc tag.",
+ "ai.realism.axis_miss": "The axis of {0} ends {2} mm from the axis of {1}. Axes meet at a node within 1 mm, or the eccentricity is declared with the ecc tag. A cladding or decking board is no frame member: give it the IFC class IfcCovering.",
  "ai.realism.tiny_part": "{0} is {1} mm thick; no part is thinner than 5 mm. Remove it or make it thicker.",
  "ai.realism.sliver_gap": "{0} and {1} are {2} mm apart. A gap under 1 mm is a sliver: make them touch or leave a real gap.",
  "ai.realism.plate_thick": "Plate {0} is {1} mm thick, more than 4 times the thinnest element it joins ({2} mm). Use a thinner plate.",
@@ -13,6 +13,7 @@
  "ai.realism.stirrup": "Rebar {0}: stirrup spacing {1} mm is outside {2} to {3} mm.",
  "ai.realism.stair_riser": "Stair {0}: riser {1} mm is outside {2} to {3} mm.",
  "ai.realism.stair_tread": "Stair {0}: tread {1} mm is outside {2} to {3} mm.",
+ "ai.realism.taken_as_fixing": "Information, not a fault: {0} angle part(s) lie between two larger parts and are read as fixings (cleats), so no node is asked of them: {1}. If one is a frame member, check that its ends meet their nodes.",
  "ai.realism.floating": "{0} (a group of {1} parts) hangs in the air: nothing carries it. Add a support or a connection down to the ground or a structure.",
  "ai.realism.solid_glass": "{0} is glass with a mean thickness of {1} mm ({2} m3 of glass). Glazing is a pane or a shell of 6 to 50 mm: use a panel or shell of a given thickness instead of a solid body.",
  "ai.realism.filled_block": "{0} is a filled block with a mean thickness of {1} m ({2} m3). A building body is made of walls, slabs and shells, not solid blocks: make it hollow or build it from slabs and walls.",

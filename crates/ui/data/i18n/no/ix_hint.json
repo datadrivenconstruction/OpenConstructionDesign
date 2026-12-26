@@ -24,7 +24,7 @@
  "ix.hint.edit": "rediger",
  "ix.hint.drop": "slipp her",
  "ix.hint.distance": "skriv avstanden",
- "ix.hint.drag_grip": "dra i håndtaket",
+ "ix.hint.drag_grip": "dra i håndtaket (Shift: rett, Alt: fritt)",
  "ix.hint.exact_value": "skriv den nøyaktige verdien",
  "ix.hint.apply": "bruk",
  "ix.hint.move_vertex": "flytt punktet",

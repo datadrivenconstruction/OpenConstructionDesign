@@ -125,7 +125,7 @@ impl Core {
 
     pub(super) fn export_ifc_tool(&mut self, args: &J) -> ToolOutcome {
         self.export_file(args, "ifc", |c, tmp, file| {
-            ddc_io::ifc::export_ifc_file(&c.ed.model, tmp, file, None).map(|_| vec![])
+            ddc_io::ifc::export_ifc_file(&c.ed.model, tmp, file, None).map(|s| s.said())
         })
     }
 
@@ -228,6 +228,9 @@ impl Core {
                 if !notes.is_empty() {
                     let shown: Vec<String> = notes.iter().take(NOTES).map(|n| super::fmt::text(n)).collect();
                     fields.extend([("warnings_total", json!(notes.len())), ("warnings", json!(shown))]);
+                }
+                if crate::file_pick::figures_old() {
+                    fields.push(("note", json!(crate::file_pick::OLD_NOTE)));
                 }
                 if self.live_unsaved {
                     fields.push(("unsaved_changes", json!(UNSAVED)));
@@ -339,7 +342,12 @@ fn sheets_pdf(
     if done.files == 0 || !out.is_file() {
         return Err("no sheet was printed".into());
     }
-    Ok(done.warnings.iter().map(short).collect())
+    // what was left empty comes first: the reply's list is cut at its end
+    let left = done.unfilled.iter().map(|w| match done.blank.contains(w) {
+        true => short(w),
+        false => format!("{}{}", ddc_io::sheets::INCOMPLETE, short(w)),
+    });
+    Ok(left.chain(done.warnings.iter().map(short)).collect())
 }
 
 impl Core {

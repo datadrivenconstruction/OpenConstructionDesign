@@ -3,6 +3,7 @@
 //! One scaffold for every dialog and tool window: size classes, remembered geometry, Enter/Esc,
 //! one primary action, quiet secondary and distinct destructive actions, empty, error and
 //! progress states. Colours come from the theme through `egui::Visuals`.
+use crate::off_why::Why as _;
 use ddc_ui::theme::{layout, Role};
 use ddc_ui::widgets::{self, Button};
 use egui::{self, Align2, Id, Key, LayerId, Layout, Order, RichText, Vec2};
@@ -114,7 +115,8 @@ impl<'o> Dialog<'o> {
             hud: size == DialogSize::Hud,
             title_bar: true,
             stable: false,
-            mirrored: false,
+            // the language decides; a window whose content must not turn says `left_to_right`
+            mirrored: crate::flag_lang(false).is_rtl(),
             tall: None,
         }
     }
@@ -171,9 +173,17 @@ impl<'o> Dialog<'o> {
         self
     }
 
-    /// Title on the right, close cross on the left, for a body laid out right to left.
+    /// Right to left: title on the right, close cross on the left, the body's rows from the
+    /// right. Set from the language; only a window that draws in a language of its own calls it.
     pub fn mirrored(mut self, on: bool) -> Self {
         self.mirrored = on;
+        self
+    }
+
+    /// Content that must not turn (a drawing, a number table, a preview, code): the window is
+    /// left to right in every language. `_why` names which of them.
+    pub fn left_to_right(mut self, _why: &'static str) -> Self {
+        self.mirrored = false;
         self
     }
 
@@ -323,11 +333,18 @@ impl<'o> Dialog<'o> {
         let mut measured = None;
         let mut fits_again = false;
         let mut used_h = 0.0f32;
+        // egui paints its grip bottom right: read right to left it is ours, bottom left, where
+        // the corner resizes just as well
+        let grip = (mirrored && resizable && anchor.is_none()).then(|| {
+            let size = ctx.style().visuals.resize_corner_size;
+            ctx.style_mut(|st| st.visuals.resize_corner_size = 0.0);
+            size
+        });
         let resp = win.show(ctx, |ui| {
             measured = Some(ui.available_size());
             set_scope(ui.ctx(), keys);
             // the header lives inside the width the class sets: it never widens the window
-            let body = |ui: &mut egui::Ui| {
+            let content = |ui: &mut egui::Ui| {
                 if let Some((text, closable)) = &header {
                     let (x, f) = dialog_header(ui, text, *closable, mirrored, foldable.then_some(folded));
                     crossed = x;
@@ -346,10 +363,10 @@ impl<'o> Dialog<'o> {
                     // inside the scroll the header is out of the body's min_rect: room_left adds it
                     let above = top - ui.min_rect().top();
                     ui.ctx().data_mut(|d| d.insert_temp(above_id(), above));
-                    let out = egui::ScrollArea::vertical()
+                    let area = egui::ScrollArea::vertical()
                         .auto_shrink([false, !scroll])
-                        .max_height(avail.max(0.0))
-                        .show(ui, add);
+                        .max_height(avail.max(0.0));
+                    let out = scroll_from_side(ui, area, mirrored, add);
                     super::mark_scroll(ui, &out);
                     ui.ctx().data_mut(|d| d.remove_temp::<f32>(above_id()));
                     fits_again = overflowed && out.content_size.y + 0.5 < avail;
@@ -375,6 +392,10 @@ impl<'o> Dialog<'o> {
                     Some(add(ui))
                 }
             };
+            let body = |ui: &mut egui::Ui| match mirrored {
+                true => ui.with_layout(Layout::top_down(egui::Align::Max), content).inner,
+                false => content(ui),
+            };
             let out = match (fixed_w, stable) {
                 (Some(w), true) => locked_width(ui, w, body),
                 (Some(w), false) => {
@@ -392,6 +413,12 @@ impl<'o> Dialog<'o> {
             set_scope(ui.ctx(), Keys::default());
             out
         });
+        if let Some(size) = grip {
+            ctx.style_mut(|st| st.visuals.resize_corner_size = size);
+            if let Some(r) = &resp {
+                left_grip(ctx, r.response.layer_id, r.response.rect, size);
+            }
+        }
         keys_end(ctx, keys);
         if !scroll {
             if let Some(r) = &resp {
@@ -426,6 +453,79 @@ impl<'o> Dialog<'o> {
         }
         resp.map(|r| egui::InnerResponse::new(r.inner.flatten(), r.response))
     }
+}
+
+/// The resize grip in the bottom left corner, egui's three strokes turned over.
+fn left_grip(ctx: &egui::Context, layer: LayerId, window: egui::Rect, size: f32) {
+    let stroke = ctx.style().visuals.window_stroke;
+    let at = window.left_bottom() + Vec2::new(3.0, -3.0);
+    let painter = ctx.layer_painter(layer);
+    let mut w = 2.0;
+    while w <= size {
+        let line = [at + Vec2::new(w, 0.0), at - Vec2::new(0.0, w)];
+        painter.line_segment(line, stroke);
+        w += 4.0;
+    }
+}
+
+/// A kit scroll area. Read right to left its bar stands on the left: egui draws it on the right
+/// only, so the bar's outer margin pushes it across and the content keeps a gutter there.
+fn scroll_from_side<R>(
+    ui: &mut egui::Ui,
+    area: egui::ScrollArea,
+    mirrored: bool,
+    add: impl FnOnce(&mut egui::Ui) -> R,
+) -> egui::scroll_area::ScrollAreaOutput<R> {
+    let plain = ui.spacing().scroll;
+    if !mirrored || !plain.floating {
+        return area.show(ui, add);
+    }
+    let key = ui.id().with("ddc.scroll.gutter");
+    let bar = ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(false);
+    let mut turned = plain;
+    turned.floating_allocated_width = 0.0;
+    turned.bar_outer_margin = (ui.available_width() - plain.bar_width - plain.bar_outer_margin).max(0.0);
+    ui.spacing_mut().scroll = turned;
+    let left = if bar { plain.allocated_width().round() as i8 } else { 0 };
+    let out = area.show(ui, |ui| {
+        // areas inside this one keep their own bars
+        ui.spacing_mut().scroll = plain;
+        let gutter = egui::Margin { left, ..Default::default() };
+        egui::Frame::NONE
+            .inner_margin(gutter)
+            .show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                add(ui)
+            })
+            .inner
+    });
+    ui.spacing_mut().scroll = plain;
+    let over = out.content_size.y > out.inner_rect.height() + 0.5;
+    if over != bar {
+        ui.data_mut(|d| d.insert_temp(key, over));
+        ui.ctx().request_repaint();
+    }
+    out
+}
+
+/// A modal read right to left. It has no width of its own, so it takes the one its body had
+/// last frame (the sizing pass, the first time) and lays the rows out from that right edge.
+fn mirrored_modal<R>(ui: &mut egui::Ui, key: Id, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let Some(width) = ui.data(|d| d.get_temp::<f32>(key)) else {
+        let out = add(ui);
+        let width = ui.min_rect().width();
+        ui.data_mut(|d| d.insert_temp(key, width));
+        ui.ctx().request_repaint();
+        return out;
+    };
+    ui.set_max_width(width);
+    let out = ui.with_layout(Layout::top_down(egui::Align::Max), add).inner;
+    let now = ui.min_rect().width();
+    if now > width + 0.5 {
+        ui.data_mut(|d| d.insert_temp(key, now));
+        ui.ctx().request_repaint();
+    }
+    out
 }
 
 /// Height a dialog body has left under its cursor before the window reaches the room: a list
@@ -484,7 +584,7 @@ pub fn dialog_header(
             widgets::elided_label(ui, title, font, th.c("text.primary"));
         });
         if closable {
-            ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.with_layout(super::from_far_end(ui), |ui| {
                 let tip = crate::tr("dlg.close", &[]);
                 let ctx = ui.ctx().clone();
                 let b = widgets::with_icons(&ctx, |icons| {
@@ -500,7 +600,7 @@ pub fn dialog_header(
                 }
             });
         } else if let Some(folded) = fold {
-            ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.with_layout(super::from_far_end(ui), |ui| {
                 toggled |= crate::shell::panel_fold::chevron_window(ui, &th, title, folded);
             });
         }
@@ -563,14 +663,19 @@ pub fn modal_dialog<R>(
         egui::Popup::close_all(ctx);
         let pass = ctx.cumulative_pass_nr();
         ctx.data_mut(|d| d.insert_temp(opened_id(), pass));
+        ctx.data_mut(|d| d.remove::<f32>(id.with("width")));
     }
+    let mirrored = crate::flag_lang(false).is_rtl();
     let out = egui::Modal::new(id)
         .area(egui::Modal::default_area(id).fade_in(false))
         .backdrop_color(ddc_ui::theme::sem_of(ctx).bg_backdrop)
         .frame(frame)
         .show(ctx, |ui| {
             set_scope(ui.ctx(), keys);
-            let out = add(ui);
+            let out = match mirrored {
+                true => mirrored_modal(ui, id.with("width"), add),
+                false => add(ui),
+            };
             set_scope(ui.ctx(), Keys::default());
             out
         });
@@ -846,7 +951,7 @@ pub fn primary_button(
 ) -> egui::Response {
     let text: egui::WidgetText = text.into();
     let th = ddc_ui::theme::of(ui.ctx());
-    ui.add_enabled_ui(enabled, |ui| Button::primary(text.text()).show(ui, &th))
+    crate::off_why::greyed(ui, enabled, |ui| Button::primary(text.text()).show(ui, &th))
         .inner
 }
 
@@ -859,7 +964,7 @@ fn primary(
     let r = primary_button(ui, text, blocked.is_none());
     match blocked {
         Some(why) => {
-            r.on_disabled_hover_text(why);
+            r.why_hover(why);
             false
         }
         None => {
@@ -888,7 +993,7 @@ pub fn primary_click_tip(
     let r = primary_button(ui, text, blocked.is_none());
     match blocked {
         Some(why) => {
-            r.on_disabled_hover_text(why);
+            r.why_hover(why);
             false
         }
         None if tip.is_empty() => r.clicked(),
@@ -948,7 +1053,7 @@ pub fn confirm_danger_button(
 
 fn danger_with(ui: &mut egui::Ui, text: String, enabled: bool, filled: bool) -> egui::Response {
     let th = ddc_ui::theme::of(ui.ctx());
-    ui.add_enabled_ui(enabled, |ui| {
+    crate::off_why::greyed(ui, enabled, |ui| {
         // egui clicks a focused button on Enter; a Tab-focused Discard must not take it
         let id = ui.next_auto_id();
         if ui.memory(|m| m.has_focus(id)) {
@@ -965,7 +1070,7 @@ fn danger_with(ui: &mut egui::Ui, text: String, enabled: bool, filled: bool) -> 
 pub fn dialog_footer<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     footer_rule(ui);
     ui.horizontal(|ui| {
-        ui.with_layout(Layout::right_to_left(egui::Align::Center), add)
+        ui.with_layout(super::from_far_end(ui), add)
             .inner
     })
     .inner
@@ -997,7 +1102,7 @@ pub fn dialog_footer_split<L, R>(
                     l_out = Some(g.inner);
                 }
             }
-            let g = ui.with_layout(Layout::right_to_left(egui::Align::Center), right);
+            let g = ui.with_layout(super::from_far_end(ui), right);
             (g.inner, g.response.rect.width())
         })
         .inner;
@@ -1023,15 +1128,16 @@ fn footer_rule(ui: &mut egui::Ui) {
 /// footer (right-aligned, first widget on the far right); `add(ui, false)` draws the body.
 /// One closure serves both so they can share the caller's state. Use with `Dialog::stable()`.
 pub fn pinned_footer(ui: &mut egui::Ui, mut add: impl FnMut(&mut egui::Ui, bool)) {
-    ui.with_layout(Layout::bottom_up(egui::Align::Min), |ui| {
+    let mirrored = ui.layout().prefer_right_to_left();
+    let side = if mirrored { egui::Align::Max } else { egui::Align::Min };
+    ui.with_layout(Layout::bottom_up(side), |ui| {
         ui.horizontal(|ui| {
-            ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| add(ui, true));
+            ui.with_layout(super::from_far_end(ui), |ui| add(ui, true));
         });
         ui.separator();
-        ui.with_layout(Layout::top_down(egui::Align::Min), |ui| {
-            let out = egui::ScrollArea::vertical()
-                .auto_shrink([false, false])
-                .show(ui, |ui| add(ui, false));
+        ui.with_layout(Layout::top_down(side), |ui| {
+            let area = egui::ScrollArea::vertical().auto_shrink([false, false]);
+            let out = scroll_from_side(ui, area, mirrored, |ui| add(ui, false));
             super::mark_scroll(ui, &out);
         });
     });

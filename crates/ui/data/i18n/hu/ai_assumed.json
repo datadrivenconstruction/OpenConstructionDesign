@@ -4,11 +4,11 @@
  "ai.assumed.live": "hasznos teher {v} kN/m²",
  "ai.assumed.roof": "tető {v} kN/m²",
  "ai.assumed.prelim": "Szél-, földrengés- és darumunka teher nélkül. Előzetes, mérnöknek ellenőriznie kell.",
- "ai.assumed.prelim_wind": "Szél {v} kN/m² a megadottak szerint. Földrengés- és daruterhek nélkül. Előzetes, mérnöknek ellenőriznie kell.",
- "ai.assumed.prelim_wind_walls": "{v} kN/m² szél volt megadva, de csak merevítő falak készültek, és a falakat szélre nem ellenőrizzük. Földrengés- és daruterhek nélkül. Előzetes, mérnöknek ellenőriznie kell.",
  "ai.assumed.limits": "Kiterjed: vasbeton gerendák folytatólagossága, konzolok, koncentrált terhek, nyírási kengyelek, lemezalap vasalása a nyílások és terhek szerint. Nem terjed ki: erősen eltérő nyílások, nyomatékcsúcs az oszlop felett, átszúródás, oszlopok hajlítása eltérő nyílásokból vagy a keretből, gerendákon folytatólagos födém, felemelkedés, puha vagy egyenetlen talaj, falak a lemezalapon. Mérnöknek ellenőriznie kell. Szintén nem ellenőrzött: a lemezalap nyírása, a födémek lehajlása, a fa kúszása, tűz, szélteherrel szembeni állékonyság, a szélső és sarokpillérek nyomatékai. A pillérekre támaszkodó síklemezeknél átszúródási ellenőrzés szükséges.",
  "ai.assumed.skipped": "Kihagyott elemek, mert már van bennük vasalás: {n}. A régebbi verzió méretezése túl gyenge lehet: törölje a régi vasalást, és futtassa újra.",
  "ai.assumed.small": "Figyelem: egyes elemek vagy alapok túl kicsik a terhükhöz; a válasz megjegyzései megnevezik őket.",
  "ai.assumed.founded": "Kihagyott pillérek és falak, mert már van alapozásuk: {n}. A régebbi verzió méretezése túl kicsi lehet: törölje a régi alapokat, és futtassa újra.",
- "ai.assumed.lost": "Figyelem: egy födém vagy tető terhe nem talált alátámasztást, és egyik méretben sem szerepel; a válasz megjegyzései megnevezik."
+ "ai.assumed.lost": "Figyelem: egy födém vagy tető terhe nem talált alátámasztást, és egyik méretben sem szerepel; a válasz megjegyzései megnevezik.",
+ "ai.assumed.prelim_wind": "Szél {v} kN/m² a megadottak szerint. Földrengés- és daruterhek nélkül. Előzetes, mérnöknek ellenőriznie kell.",
+ "ai.assumed.prelim_wind_walls": "{v} kN/m² szél volt megadva, de csak merevítő falak készültek, és a falakat szélre nem ellenőrizzük. Földrengés- és daruterhek nélkül. Előzetes, mérnöknek ellenőriznie kell."
 }

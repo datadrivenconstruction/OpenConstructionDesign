@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Muunnelmat"
+ "ribbon.split_tip": "Muunnelmat",
+ "ribbon.pin": "Lisää pikakäyttötyökaluriville",
+ "ribbon.pin_full": "Pikakäyttötyökalurivi on täynnä ({max} komentoa). Poista ensin yksi.",
+ "ribbon.types.door": "Ovityypit",
+ "ribbon.types.none": "Tässä projektissa ei ole vielä tyyppejä",
+ "ribbon.types.wall": "Seinätyypit",
+ "ribbon.types.window": "Ikkunatyypit",
+ "ribbon.unpin": "Poista pikakäyttötyökaluriviltä"
 }

@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "Päikese tugevus",
  "render_pro.sky_strength": "Taeva tugevus",
  "render_pro.turbidity": "Õhu udusus",
+ "render_pro.haze_distance": "Vine kauguse järgi",
+ "render_pro.mist": "Maapinnaudu",
+ "render_pro.mist_height": "Udu kõrgus",
+ "render_pro.water_waves": "Veevirvendus",
  "render_pro.shadow_softness": "Varjude pehmus",
  "render_pro.ao_radius": "Oklusiooni ulatus",
  "render_pro.ao_strength": "Oklusiooni tugevus",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "Mudeli kontuurid ja teravad servad. Automaatne järgib vaate stiili.",
  "render_pro.edges.auto": "Automaatne",
  "render_pro.edges.on": "Sees",
- "render_pro.edges.off": "Väljas"
+ "render_pro.edges.off": "Väljas",
+ "render_pro.ground": "Maapind",
+ "render_pro.ground.auto": "Automaatne",
+ "render_pro.ground.off": "Puudub",
+ "render_pro.ground.height": "Kõrgusel",
+ "render_pro.ground_z": "Maapinna kõrgus",
+ "render_pro.ground_tip": "Mudelit ümbritsev maalitud maapind. Lülitage välja või langetage, et näha vett ja süvendeid allpool nulli."
 }

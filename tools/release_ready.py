@@ -5,12 +5,14 @@
   python tools/release_ready.py prepare <owner/repo> <tag> <sha>   before a prebuild: drop its own older draft
   python tools/release_ready.py manifest <tag> <sha> <dir>         write <dir>/BUILD.json of the built files
   python tools/release_ready.py publish <owner/repo> <tag> <sha>   on a tag push
+  python tools/release_ready.py perf <owner/repo> <sha>            ends 1 without a green perf run of the commit
 
 `publish` prints `action=build` when the tag has no release, so that it is built as before, and
 `action=published` after it published the draft. It publishes only a prebuilt draft of exactly this
-commit, lock file, toolchain and workflow, with unbroken checksums, a clean scan and a green FULL ci
-verdict of this commit. Anything else ends 1 and publishes nothing. No command creates a tag.
+commit, lock file, toolchain and workflow, with unbroken checksums, a clean scan, a green FULL ci
+verdict and a green perf run of this commit, and only when the last night of main was checked. Anything else ends 1 and publishes nothing. No command creates a tag.
 """
+import datetime
 import hashlib
 import json
 import os
@@ -21,8 +23,10 @@ import tempfile
 
 import ci_skip
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MANIFEST, SCAN = "BUILD.json", "AV-SCAN.txt"
-REQUIRED_FILES = ("-windows-x64.zip", "-setup.exe", "-linux-x64.tar.gz")
+REQUIRED_FILES = ("-windows-x64.zip", "-setup.exe", "-linux-x64.tar.gz", "-linux-arm64-beta.tar.gz",
+                  "-macos-arm64-beta.tar.gz", "-macos-arm64-beta.dmg", "-macos-x64-beta.tar.gz", "-macos-x64-beta.dmg")
 MARK = re.compile(r"<!-- prebuilt ([0-9a-f]{40}) -->")
 
 
@@ -55,6 +59,11 @@ def manifest(tag, built_from, folder):
     return {"tag": tag, **built_from, "files": files}
 
 
+def missing(files):
+    """The packages of a release that `files` lacks: a job can end green or be switched off without its file."""
+    return [end for end in REQUIRED_FILES if not any(n.endswith(end) for n in files)]
+
+
 def problems(folder, tag, expected):
     """Why the downloaded draft in `folder` must not be published; empty when it may."""
     try:
@@ -67,7 +76,7 @@ def problems(folder, tag, expected):
         return [f"the draft is not complete: {type(e).__name__}: {e}"]
     out = [f"{k}: the draft was built from {made.get(k)!r}, now it is {v!r}"
            for k, v in {"tag": tag, **expected}.items() if made.get(k) != v]
-    out += [f"no file ending in {end}" for end in REQUIRED_FILES if not any(n.endswith(end) for n in files)]
+    out += [f"no file ending in {end}" for end in missing(files)]
     here = set(os.listdir(folder)) - {MANIFEST, SCAN}
     out += [f"{n}: missing" for n in sorted(set(files) - here)]
     out += [f"{n}: not in {MANIFEST}" for n in sorted(here - set(files))]
@@ -82,7 +91,7 @@ def problems(folder, tag, expected):
 
 def release(repo, tag):
     """The one release of the tag, a draft included, or None."""
-    found = [r for r in ci_skip.api(f"repos/{repo}/releases?per_page=100", "") if r["tag_name"] == tag]
+    found = [r for r in api(f"repos/{repo}/releases?per_page=100", "") if r["tag_name"] == tag]
     if len(found) > 1:
         raise Refused(f"{len(found)} releases are named {tag}")
     return found[0] if found else None
@@ -105,12 +114,135 @@ def prepare(repo, tag, sha, run=sh):
         run(["gh", "release", "delete", tag, "-R", repo, "--yes"])
 
 
+def api(path, key):
+    """No answer is no verdict: a refused request must not read as a run that is missing or unchecked."""
+    try:
+        return ci_skip.api(path, key)
+    except (subprocess.SubprocessError, OSError, ValueError) as e:
+        raise Refused(f"not known, GitHub did not answer {path}: {(getattr(e, 'stderr', None) or str(e)).strip()[:200]}") from e
+
+
+def jobs_of(repo, r):
+    """The jobs of a finished attempt never change: with OCD_RUN_CACHE=<dir> they are asked for once."""
+    folder, n = os.environ.get("OCD_RUN_CACHE"), r.get("run_attempt", 1)
+    path = folder and os.path.join(folder, f"{r['id']}-{n}.json")
+    if path and os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    jobs = api(f"repos/{repo}/actions/runs/{r['id']}/jobs?per_page=100", "jobs")
+    if path and jobs and r["status"] == "completed" and all(j["status"] == "completed" and j["run_attempt"] <= n for j in jobs):
+        os.makedirs(folder, exist_ok=True)
+        with open(f"{path}.{os.getpid()}.tmp", "w", encoding="utf-8") as f:
+            json.dump(jobs, f)
+        os.replace(f"{path}.{os.getpid()}.tmp", path)
+    return jobs
+
+
+def ci_units():
+    with open(os.path.join(ROOT, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
+        return ci_skip.units(f.read())
+
+
 def full_verdict(repo, sha):
-    r = ci_skip.main_verdict(["full", repo, sha, os.environ.get("GITHUB_RUN_ID", "0")], ci_skip.find_finished)
+    runs = api(f"repos/{repo}/actions/workflows/ci.yml/runs?head_sha={sha}&per_page=100", "workflow_runs")
+    by_id = {r["id"]: r for r in runs}
+    r = ci_skip.find_finished(runs, lambda i: jobs_of(repo, by_id[i]), sha, os.environ.get("GITHUB_RUN_ID", "0"), "full", ci_units())
     return r[1] if r else None
 
 
-def publish(repo, tag, sha, run=sh, verdict=full_verdict):
+BUDGETS = "perf budgets (release)"
+
+
+def perf_verdict(repo, sha):
+    """Conclusion of the newest perf run of this commit, None without one: ci.yml with tier=perf, or the
+    nightly perf.yml. A perf.yml started by hand can measure something else under the same job name."""
+    found = []
+    for flow, prefix, events in (("ci.yml", "perf budgets / ", ("workflow_dispatch",)), ("perf.yml", "", ("schedule",))):
+        for r in api(f"repos/{repo}/actions/workflows/{flow}/runs?head_sha={sha}&per_page=100", "workflow_runs"):
+            if r["head_sha"] != sha or r["event"] not in events or r["status"] != "completed":
+                continue
+            jobs = [j for j in jobs_of(repo, r)
+                    if j["name"].startswith(prefix)]
+            budgets = [j["conclusion"] for j in jobs if j["name"] == prefix + BUDGETS]
+            if budgets and budgets != ["skipped"]:
+                bad = [j["conclusion"] for j in jobs if j["conclusion"] not in ("success", "skipped")]
+                found.append((r["created_at"], str(bad[0]) if bad else "success"))
+    return max(found)[1] if found else None
+
+
+def need_perf(repo, sha, verdict=perf_verdict):
+    got = verdict(repo, sha)
+    if got != "success":
+        raise Refused(f"no green perf run of {sha} (found: {got}); start ci.yml with tier=perf from "
+                      "a second branch at this commit: on the same branch it cancels a FULL run still going")
+
+
+NIGHTLY = ("ci.yml", "perf.yml", "speed-bench.yml")
+NIGHT_H = 36  # how far back a cancelled or unfinished nightly counts
+LATE_H = 12  # GitHub starts a nightly hours after its cron
+
+
+def did_the_night(repo, flow, source, r, want):
+    """Whether this run finished the work of the nightly `flow`. A run by hand can be a gate or measure something
+    else, and perf.yml has a weekly schedule without the budgets: the jobs tell."""
+    if r["status"] != "completed" or r["conclusion"] not in ("success", "failure"):
+        return False
+    if flow == "speed-bench.yml" or (flow == "ci.yml" and r["event"] == "schedule"):
+        return True
+    jobs = jobs_of(repo, r)
+    if flow == "ci.yml":
+        return ci_skip.is_finished(jobs, "full", want)
+    if source == "perf.yml" and r["event"] != "schedule":
+        return False
+    return any(j["name"] in (BUDGETS, "perf budgets / " + BUDGETS) and j["conclusion"] in ("success", "failure") for j in jobs)
+
+
+def is_weekly(repo, r):
+    """A scheduled perf.yml run that leaves the budgets out is not the nightly."""
+    jobs = jobs_of(repo, r)
+    return [j["conclusion"] for j in jobs if j["name"] == BUDGETS] == ["skipped"]
+
+
+def due(flow, now):
+    """The last time at or before `now` for which the daily cron of this workflow asks."""
+    with open(os.path.join(ROOT, ".github", "workflows", flow), encoding="utf-8") as f:
+        (minute, hour), = re.findall(r"^ +- cron: *['\"](\d+) (\d+) \* \* \*['\"]", f.read(), re.M)
+    at = now.replace(hour=int(hour), minute=int(minute), second=0, microsecond=0)
+    return at if at <= now else at - datetime.timedelta(days=1)
+
+
+def unchecked_nights(repo, now=None, want=None):
+    """Nightlies of main within the last NIGHT_H hours that were cancelled or are unfinished, and the last one due
+    if it has not started, unless a later run did the work: of the same commit on any branch, or on main.
+    A red one was checked: it is not named here."""
+    now, out = now or datetime.datetime.now(datetime.timezone.utc), []
+    since = (now - datetime.timedelta(hours=NIGHT_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if want is None:
+        want = ci_units()
+
+    def runs(flow, query):
+        return [(source, r) for source in ((flow, "ci.yml") if flow == "perf.yml" else (flow,))
+                for r in api(f"repos/{repo}/actions/workflows/{source}/runs?{query}&per_page=100", "workflow_runs")
+                if r["event"] == "workflow_dispatch" or (r["event"] == "schedule" and source == flow)]
+    for flow in NIGHTLY:
+        found = runs(flow, f"branch=main&created=%3E%3D{since}")
+        nights = [r for _, r in found if r["event"] == "schedule" and not (flow == "perf.yml" and is_weekly(repo, r))]
+        at = due(flow, now)
+        cron = at.strftime("%Y-%m-%dT%H:%M:%SZ")
+        if not any(r["created_at"] >= cron for r in nights) and not any(
+                r["created_at"] >= cron and did_the_night(repo, flow, source, r, want) for source, r in found):
+            late = now - at >= datetime.timedelta(hours=LATE_H)
+            out.append(f"{flow}: the nightly due {cron} " + (f"is missing, {LATE_H} h later" if late else "has not started yet"))
+        for r in nights:
+            if r["status"] == "completed" and r["conclusion"] in ("success", "failure"):
+                continue
+            if not any(d["head_sha"] == r["head_sha"] and d["created_at"] > r["created_at"]
+                       and did_the_night(repo, flow, source, d, want) for source, d in runs(flow, f"head_sha={r['head_sha']}")):
+                out.append(f"{flow}: nightly {r['id']} of {r['head_sha'][:9]} is {r['conclusion'] or r['status']}")
+    return out
+
+
+def publish(repo, tag, sha, run=sh, verdict=full_verdict, perf=perf_verdict, nights=unchecked_nights):
     r = release(repo, tag)
     if r is None:
         return "build"
@@ -128,6 +260,12 @@ def publish(repo, tag, sha, run=sh, verdict=full_verdict):
     got = verdict(repo, sha)
     if got != "success":
         raise Refused(f"no green FULL ci run of {sha} (found: {got}); run this job again once there is one")
+    need_perf(repo, sha, perf)
+    open_ = nights(repo)
+    if open_:
+        raise Refused("NOT CHECKED: re-run a cancelled nightly itself (gh run rerun <id>); for a missing one start ci.yml with "
+                      "tier=full, ci.yml with tier=perf or speed-bench.yml on main; run this job once it has finished:\n"
+                      + "\n".join(open_))
     run(["gh", "release", "edit", tag, "-R", repo, "--title", f"OpenConstructionDesign {tag}", "--draft=false",
          "--verify-tag"])
     return "published"
@@ -143,8 +281,13 @@ def main(argv):
             data = manifest(tag, inputs(sha), folder)
             with open(os.path.join(folder, MANIFEST), "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=1)
+            for end in missing(data["files"]):
+                print(f"::warning::no file ending in {end}: the tag will not publish this draft")
         elif cmd == "publish":
             print("action=" + publish(*args))
+        elif cmd == "perf":
+            need_perf(*args)
+            print("perf run: green")
         else:
             raise Refused(f"unknown command {cmd}")
     except Refused as e:

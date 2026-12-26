@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Элементтерді план мен 3D-да күйі бойынша бояйды. Көріністі қалпына келтіру бояуды алып тастайды.",
  "erp_revs.title": "Ревизиялар",
  "erp_revs.untold": "Осы ревизияның айырмашылықтары белгісіз.",
- "erp_revs.without": "ERP-де бұл ревизия үшін айырмашылықтар жоқ."
+ "erp_revs.without": "ERP-де бұл ревизия үшін айырмашылықтар жоқ.",
+ "erp_revs.cost.col.cost": "Δ құн",
+ "erp_revs.cost.col.position": "Позиция",
+ "erp_revs.cost.hint": "Бағалар ERP-ден алынады және модельде сақталмайды.",
+ "erp_revs.cost.line": "{name}: көлемі {qty} {unit}, бірлік бағасы {rate}",
+ "erp_revs.cost.no_estimate": "Жобаның ERP-де әзірге сметасы жоқ.",
+ "erp_revs.cost.no_price": "баға жоқ",
+ "erp_revs.cost.no_route": "Бұл ERP ревизияның сметаға не істейтінін хабарламайды.",
+ "erp_revs.cost.none": "Бұл ревизия сметаның бірде-бір позициясын өзгертпейді.",
+ "erp_revs.cost.not_here": "Бұл позицияның элементтері осы модельде жоқ.",
+ "erp_revs.cost.show_tip": "Позиция элементтерін таңдап, оларды көрініске шығарады.",
+ "erp_revs.cost.title": "ERP-дегі смета",
+ "erp_revs.cost.total": "Смета {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "ERP-де бағасы жоқ позициялар: {n}.",
+ "erp_revs.cost.variant": "{n} ревизиясы: {after} (осыған қарағанда {delta})"
 }

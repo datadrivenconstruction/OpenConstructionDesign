@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "έλεγχος από αρμόδιο μηχανικό",
+ "combo.report.label": "Συνδυασμός φορτίων",
+ "combo.report.rule": "κανόνας {rule}",
+ "combo.state.accidental": "Τυχηματικός",
+ "combo.state.seismic": "Σεισμικός",
+ "combo.state.sls_char": "Λειτουργικότητα, χαρακτηριστικός",
+ "combo.state.sls_freq": "Λειτουργικότητα, συχνός",
+ "combo.state.sls_qp": "Λειτουργικότητα, οιονεί μόνιμος",
+ "combo.state.uls": "Οριακή κατάσταση αστοχίας"
+}

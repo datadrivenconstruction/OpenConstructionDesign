@@ -4,7 +4,7 @@
 //! width, a plate over the compartment limit takes fire walls, corridor ends stay within the
 //! dead-end limit, and stair enclosures are rated.
 
-use ddc_gen::project::{build_project, check_project, fire, nav, parse_spec, GProject, PRole, ProjectSpec, RoomKind};
+use ddc_gen::project::{build_project, check_project, fire, nav, parse_spec, GProject, PRole, PStorey, ProjectSpec, RoomKind};
 use ddc_gen::{FireSep, WallRole};
 use serde_json::{json, Value as J};
 
@@ -58,6 +58,100 @@ fn every_wing_has_a_stair_and_every_stair_shaft_its_flights() {
             assert!(st.len() >= wings && st.len() % wings == 0, "{name}, storey {k}: {} stair(s) in {wings} wings", st.len());
         }
         assert_eq!(fire::exits_missing(&s, &p), Vec::<String>::new(), "{name}");
+    }
+}
+
+/// Our own assumption, not a value of any standard: stairs whose centres are closer than this
+/// can be lost to one fire or one blocked landing, so they count as one way out.
+const ONE_WAY_OUT_WITHIN: f64 = 10.0;
+
+fn middle(poly: &[(f64, f64)]) -> (f64, f64) {
+    let n = poly.len() as f64;
+    (poly.iter().map(|q| q.0).sum::<f64>() / n, poly.iter().map(|q| q.1).sum::<f64>() / n)
+}
+
+/// The stair rooms of a storey, those standing together as one group.
+fn stair_groups(st: &PStorey) -> Vec<Vec<usize>> {
+    let mut groups: Vec<Vec<usize>> = vec![];
+    for i in (0..st.rooms.len()).filter(|&i| st.rooms[i].kind == RoomKind::Stair) {
+        let c = middle(&st.layout.rooms[i].polygon);
+        let near = |g: &Vec<usize>| {
+            g.iter().any(|&j| {
+                let o = middle(&st.layout.rooms[j].polygon);
+                (c.0 - o.0).hypot(c.1 - o.1) < ONE_WAY_OUT_WITHIN
+            })
+        };
+        match groups.iter().position(near) {
+            Some(g) => groups[g].push(i),
+            None => groups.push(vec![i]),
+        }
+    }
+    groups
+}
+
+/// Rooms of the storey (stairs and lifts apart) without a way out.
+fn shut_in(st: &PStorey, k: usize) -> Vec<String> {
+    nav::exit_distances(st, k)
+        .iter()
+        .zip(&st.rooms)
+        .filter(|(d, m)| d.is_none() && !matches!(m.kind, RoomKind::Stair | RoomKind::Lift))
+        .map(|(_, m)| m.number.clone())
+        .collect()
+}
+
+#[test]
+fn every_wing_keeps_a_way_out_when_stairs_standing_together_are_lost() {
+    let data = |s: &str| -> J { serde_json::from_str(s).unwrap() };
+    let form = |t: &str, floors: u32, massing: &str| json!({"typology": t, "floors": floors, "design": {"massing": massing}});
+    // the last value: the longest way with a group lost stays within the travel limit
+    let cases = [
+        ("office_l", json!({"typology": "office", "floors": 4, "design": {"massing": "l", "facade": "fins"}}), true),
+        ("office_u", form("office", 4, "u"), true),
+        ("office_court", form("office", 3, "courtyard"), true),
+        ("data_school", data(include_str!("../data/school.json")), true),
+        ("school_l", form("school", 3, "l"), true),
+        ("school_u", form("school", 3, "u"), true),
+        ("data_block", data(include_str!("../data/apartment_block.json")), true),
+        // one stair a wing far from the other: a way stays, a long one
+        ("data_hotel", data(include_str!("../data/hotel.json")), false),
+        ("hotel_l", form("hotel", 5, "l"), false),
+    ];
+    for (name, brief, short) in cases {
+        let (s, p) = built(brief);
+        assert!(p.copies >= 2, "{name}: {} wing(s)", p.copies);
+        let dead = fire::measure(&s, &p)[0].dead_end;
+        assert!(dead <= s.rules.get("egress.dead_end") + 1e-6, "{name}: dead end of {dead:.1} m on the ground");
+        for (k, st) in p.storeys.iter().enumerate() {
+            assert_eq!(shut_in(st, k), Vec::<String>::new(), "{name}, storey {k}: no way out");
+            if k == 0 {
+                continue;
+            }
+            let groups = stair_groups(st);
+            assert!(groups.len() >= 2, "{name}, storey {k}: {} way(s) out", groups.len());
+            for g in groups {
+                let mut lost = st.clone();
+                for &i in &g {
+                    lost.rooms[i].kind = RoomKind::Technical;
+                }
+                let way = nav::exit_distances(&lost, k);
+                let cut: Vec<&str> = way
+                    .iter()
+                    .enumerate()
+                    .filter(|(r, d)| d.is_none() && !matches!(st.rooms[*r].kind, RoomKind::Stair | RoomKind::Lift))
+                    .map(|(r, _)| st.rooms[r].number.as_str())
+                    .collect();
+                assert!(cut.is_empty(), "{name}, storey {k}: without the stairs of {g:?}, shut in: {cut:?}");
+                let far = way.iter().flatten().fold(0.0_f64, |a, &b| a.max(b));
+                if short {
+                    assert!(far <= s.rules.get("egress.max_travel"), "{name}, storey {k}: {far:.1} m without {g:?}");
+                }
+            }
+        }
+    }
+    // a single bar had the same rooms shut behind the lift
+    let (_, p) = built(json!({"typology": "office", "floors": 9, "lift": true}));
+    for (k, st) in p.storeys.iter().enumerate() {
+        assert_eq!(shut_in(st, k), Vec::<String>::new(), "office_9, storey {k}: no way out");
     }
 }
 

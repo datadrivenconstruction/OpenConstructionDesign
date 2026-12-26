@@ -7,6 +7,7 @@ use super::*;
 use std::fmt::Write as _;
 
 mod open_time;
+mod simplified_walls;
 
 const HEAD: &str = "#1=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
 #2=IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);
@@ -1823,6 +1824,7 @@ type \"Chair\" W=1m
         fills: None,
     });
     pl.elems.push(PElem {
+        mark: None,
         kind: "comp",
         index: 0,
         guid: "0000000000000000000H01".into(),

@@ -1084,3 +1084,70 @@ fn picture_of_a_layered_wall_with_a_door_cut() {
     let img = render_rgba(&scene, &cam, (900, 900), &look).unwrap();
     assert!(!strong(&img.rgba, 1.0), "a face without an outline passes");
 }
+
+/// Triangles as (element, corners to 0.01 mm), in no order.
+fn shapes<'a>(meshes: impl IntoIterator<Item = &'a SceneMesh>) -> Vec<(u32, Vec<[i64; 3]>)> {
+    let mut out: Vec<_> = meshes
+        .into_iter()
+        .flat_map(|m| {
+            m.triangles.iter().map(|t| {
+                let mut c: Vec<[i64; 3]> = t
+                    .iter()
+                    .map(|&i| m.positions[i as usize].map(|v| (f64::from(v) * 1e5).round() as i64))
+                    .collect();
+                c.sort_unstable();
+                (m.element, c)
+            })
+        })
+        .collect();
+    out.sort_unstable();
+    out
+}
+
+/// `base_scene` as a part of a viewer's source.
+fn viewer() -> ddc_view::Viewer {
+    let base = base_scene();
+    ddc_view::Viewer::from_parts(vec![ddc_view::Part {
+        meshes: base.meshes.clone(),
+        instanced: base.instanced.clone(),
+        ..Default::default()
+    }])
+}
+
+#[test]
+fn the_editor_and_a_viewer_fill_the_same_sections() {
+    let ed = Editor::new_in_memory().unwrap();
+    let plane = ddc_render::HalfSpace::through(Vec3::new(1.1, 1.9, 1.0), Vec3::new(1.0, 0.5, 0.0));
+    let bx = Some(aabb([0.1, -2.0, -1.0], [3.1, 2.1, 1.5]));
+    for (turn, bx, plane) in [(0.0, bx, None), (0.4, bx, None), (0.0, None, plane), (0.0, bx, plane)] {
+        let cut = ddc_render::Clip { bx, turn, plane };
+        let mut d = Deco::default();
+        d.set_base(&ed, base_scene());
+        settle_cut(&mut d, &ed, cut);
+        let mut view = viewer();
+        view.cut = cut;
+        let editor = shapes(d.cached_caps().unwrap_or_default().iter().map(|(_, m)| &**m));
+        assert!(!editor.is_empty(), "{cut:?}");
+        assert_eq!(editor, shapes(&view.caps()), "{cut:?}");
+    }
+}
+
+#[test]
+fn the_editor_and_a_viewer_hide_the_same_elements() {
+    let base = base_scene();
+    for gone in [vec![0u32], vec![5], vec![1, 6], vec![0, 1, 5, 6]] {
+        let editor = build(&base, &[], &|e| gone.contains(&e), &[]);
+        let mut view = viewer();
+        view.hide(&gone);
+        let shown = |s: &Scene| {
+            let meshes: Vec<u32> = s.meshes.iter().map(|m| m.element).collect();
+            let placed: Vec<u32> = s
+                .instanced
+                .iter()
+                .flat_map(|g| g.inst.iter().map(|i| i.element))
+                .collect();
+            (meshes, placed)
+        };
+        assert_eq!(shown(&editor), shown(view.scene()), "{gone:?}");
+    }
+}

@@ -1,0 +1,9 @@
+size 1280x800
+joint-demo model slide
+run view.3d
+wait 3
+frame-comps
+wait 3
+joint-demo hold model 0.5
+wait 3
+shot half.png

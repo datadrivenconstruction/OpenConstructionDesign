@@ -32,5 +32,16 @@
  "fam.val.literal_material": "Rungolla on kiinteä materiaali",
  "fam.val.literal_material.hint": "Anna rungolle materiaaliparametri, jotta pinta voi vaihtua.",
  "fam.val.small_body_coarse": "Pieni runko näkyy karkealla tasolla",
- "fam.val.small_body_coarse.hint": "Näytä pienet rungot vain tarkemmilla yksityiskohtaisuuden tasoilla."
+ "fam.val.small_body_coarse.hint": "Näytä pienet rungot vain tarkemmilla yksityiskohtaisuuden tasoilla.",
+ "fam.val.rule_broken": "Perheen sääntö ei täyty",
+ "fam.val.rule_broken.hint": "Muuta mainittua parametria tai sääntöä, jos tarve on muuttunut.",
+ "fam.val.rule_unmeasured": "Perheen sääntöä ei voitu tarkistaa",
+ "fam.val.rule_unmeasured.hint": "Näytä mainittu kappale tai yksinkertaista sitä.",
+ "fam.val.rule_pending": "Sääntöjä tarkistetaan",
+ "ai.check.family_rule": "Perhe {0}: {1}",
+ "fam.val.rule_placed": "Sääntöjä rikkovat sijoitetut ilmentymät: {n}",
+ "fam.val.rule_progress": "Perheiden säännöt: {done}/{total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Sijoitetut ilmentymät, joiden sääntöjä ei tarkistettu: {n}",
+ "fam.val.rule_sampled": "Seinät ja päällekkäisyydet tarkistetaan otantapisteissä; niiden väliin jäävä pienempi virhe voi jäädä huomaamatta",
+ "ai.issue.rules_unchecked": "{0} ei tarkistettu perheiden sääntöjen mukaan; run_checks tekee sen"
 }

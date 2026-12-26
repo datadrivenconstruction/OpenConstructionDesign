@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "โปรไฟล์ถูกต้อง",
  "roof_edge.pe.invalid": "โปรไฟล์ตัดกันเอง เล็กเกินไป หรือมีจุดน้อยกว่า 3 จุด",
  "roof_edge.pe.bad_number": "พิกัดหรือค่าโค้งไม่ใช่ตัวเลข",
- "roof_edge.pe.no_name": "กรอกชื่อโปรไฟล์",
- "roof_edge.preset_same": "หลังคามีรูปทรงนี้อยู่แล้ว"
+ "roof_edge.pe.no_name": "กรอกชื่อโปรไฟล์"
 }

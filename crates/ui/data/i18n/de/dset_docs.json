@@ -101,6 +101,7 @@
  "dset.audit.outside": "Außerhalb des Rahmens: {names}",
  "dset.audit.overlap": "Überlagern sich: {names}",
  "dset.audit.stamp_empty": "Leer im Schriftfeld: {names}",
+ "dset.audit.axis_loose": "Achsen ohne Wand und ohne Stütze: {names}",
  "dset.audit.build": "Hinweise beim Zeichnen: {names}",
  "dset.warn.rooms_max": "Vergrößerte Grundrisse zeigen {n} Nassräume; {rest} weitere mit anderen Maßen fehlen, Grenze eines Plansatzes",
  "dset.title.foundation": "{level} Fundamentplan",

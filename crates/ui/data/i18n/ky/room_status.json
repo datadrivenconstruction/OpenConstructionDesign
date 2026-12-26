@@ -1,4 +1,5 @@
 {
+ "room.not_enclosed": "Тосулган эмес",
  "room_status.open": "{room} бөлмөсү мындан ары тегеректелген эмес",
  "warn.kind.room_open": "Бөлмөлөр тегеректелген эмес"
 }

@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "kontrola oprávněným inženýrem",
+ "combo.report.label": "Kombinace zatížení",
+ "combo.report.rule": "pravidlo {rule}",
+ "combo.state.accidental": "Mimořádná",
+ "combo.state.seismic": "Seizmická",
+ "combo.state.sls_char": "Použitelnost, charakteristická",
+ "combo.state.sls_freq": "Použitelnost, častá",
+ "combo.state.sls_qp": "Použitelnost, kvazistálá",
+ "combo.state.uls": "Mezní stav únosnosti"
+}

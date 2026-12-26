@@ -16,6 +16,12 @@
  "ai.fix.clash": "Giải quyết xung đột",
  "ai.fix.delete": "Xóa các phần tử thừa",
  "ai.fix.edit": "Sửa các giá trị",
+ "ai.pictures.allow": "Cho phép hình ảnh",
+ "ai.pictures.blind": "Mô hình đang dùng không đọc được hình ảnh: nó làm việc mà không xem kết quả.",
+ "ai.pictures.body": "{to} sẽ nhận hình ảnh của những gì hiển thị trong mô hình của bạn, gồm cả bản nền, để kiểm tra và sửa công việc của mình.",
+ "ai.pictures.kept": "Câu trả lời được lưu cho địa chỉ hoặc tác tử này trong mọi dự án. Bạn có thể thay đổi trong cài đặt trợ lý AI.",
+ "ai.pictures.off": "Không gửi hình nào: địa chỉ hoặc tác tử này chưa được phép nhận hình ảnh. Bạn có thể thay đổi trong cài đặt trợ lý AI.",
+ "ai.pictures.title": "Gửi hình ảnh của mô hình?",
  "ai.settings.preset.gateway": "Cổng mô hình",
  "ai.settings.preset.gateway_sub": "Một khóa cho nhiều mô hình qua giao diện trò chuyện chung. Địa chỉ đã được điền sẵn; hãy liệt kê các mô hình và chọn một, giá của mô hình đi kèm.",
  "ai.unit.count": "cái",
@@ -48,7 +54,7 @@
  "ai.consent.project": "Cho dự án và địa chỉ này",
  "ai.consent.snapshots": "Ảnh chụp mặt bằng hoặc góc nhìn 3D hiện tại",
  "ai.consent.snapshots_hint": "Ảnh chụp thể hiện mọi thứ đang hiển thị, kể cả nền bản vẽ.",
- "ai.consent.snapshots_renders": "Không đánh dấu thì không gửi ảnh chụp màn hình và ảnh tự động. Ảnh mặt bằng, 3D và tờ bản vẽ do chính AI yêu cầu vẫn được gửi.",
+ "ai.consent.snapshots_renders": "Có đánh dấu thì ảnh chụp màn hình, ảnh tự động và ảnh mặt bằng, 3D, tờ bản vẽ do AI yêu cầu đều được gửi. Không đánh dấu, hoặc đã lưu “không” cho địa chỉ này, thì chỉ gửi ảnh mặt bằng, 3D, tờ bản vẽ do AI yêu cầu. Trong cả hai trường hợp, hình ảnh và trang của tệp bạn đính kèm được gửi khi AI đọc chúng.",
  "ai.consent.stays": "Dữ liệu ở lại",
  "ai.consent.stays_list": "Toàn bộ tệp dự án, lưới, đường dẫn, dữ liệu ngoài các yêu cầu.",
  "ai.consent.title": "Gửi dữ liệu tới địa chỉ này?",
@@ -372,5 +378,7 @@
  "ai.simple.local_none": "Không tìm thấy máy chủ nào ở cổng 11434 hoặc 1234. Hãy khởi động Ollama hoặc LM Studio, rồi tìm lại.",
  "ai.simple.local_no_models": "{server} đang chạy nhưng chưa có mô hình nào. Hãy tải một mô hình trong {server}, rồi tìm lại.",
  "ai.tool.plan_rooms": "Đang bố trí mặt bằng",
- "ai.tool.place_underlay": "Bản quét dưới mặt bằng"
+ "ai.tool.place_underlay": "Bản quét dưới mặt bằng",
+ "ai.settings.preset.vendor_sub": "Địa chỉ đã được điền. Hãy dán khóa của bạn; danh sách mô hình lấy từ nhà cung cấp.",
+ "ai.tool.underlay_on_sheets": "Hình nền trên bản vẽ"
 }

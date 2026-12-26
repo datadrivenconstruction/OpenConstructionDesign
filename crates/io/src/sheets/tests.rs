@@ -812,3 +812,28 @@ fn sheet_layout_names_are_valid_and_unique() {
     assert_eq!(super::layout_name("1", "a<b>|c", &[]), "1 a_b__c");
     assert_eq!(super::layout_name("1", &"x".repeat(400), &[]).chars().count(), 240);
 }
+
+/// A text that has to shrink is cut only when it does not fit at its least height either.
+#[test]
+fn a_text_shrunk_to_its_cell_is_not_cut() {
+    for s in ["Doc. No.", "Änd.-Nr.", "Document status", "Std. check"] {
+        let whole = text_w(s, 2.5);
+        for k in 0..=200 {
+            let avail = whole * (0.75 + 0.25 * k as f64 / 200.0);
+            let (h, t) = fit_text(s, 2.5, 1.875, avail);
+            assert_eq!(t, s, "{avail} of {whole}");
+            assert!((1.875..=2.5).contains(&h) && text_w(&t, h) <= avail + 1e-6, "{h}");
+        }
+        let (h, t) = fit_text(s, 2.5, 1.875, whole * 0.7);
+        assert!(h == 1.875 && t.ends_with('…') && text_w(&t, h) <= whole * 0.7 + 1e-6, "{t} {h}");
+    }
+    let (_, t) = fit_text("Doc. No.", 2.5, 1.875, 8.5);
+    assert_eq!(t, "Doc. No.");
+}
+
+#[test]
+fn a_standard_with_fixed_words_keeps_them_in_every_language() {
+    let other = |_: &str| "other".to_string();
+    assert_eq!(std_word(Some(&other), "us", "title", "Title"), "Title");
+    assert_eq!(std_word(Some(&other), "iso", "title", "Title"), "other");
+}

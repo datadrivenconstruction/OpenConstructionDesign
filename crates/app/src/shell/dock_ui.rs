@@ -565,6 +565,13 @@ impl EditorApp {
         if sel.is_empty() {
             return;
         }
+        // a row of another level: the plan goes there first
+        let level = self.table.table.as_ref().and_then(|tb| {
+            tb.rows.iter().find(|r| r.sel == sel.first().copied()).and_then(|r| tb.levels.get(&r.id).copied())
+        });
+        if let Some(l) = level {
+            self.ed.set_level(l);
+        }
         self.ed.selection = sel;
         self.run("view.zoom_sel");
     }
@@ -611,7 +618,7 @@ impl EditorApp {
     pub(crate) fn new_schedule(&mut self, cat: crate::schedule::Cat) {
         use crate::schedule::{ui::preset::Preset, views};
         let lang = self.sh.cat.lang;
-        let p = Preset { cat, columns: vec![], group: vec![], sort: None, filters: vec![], subtotals: false };
+        let p = Preset { cat, columns: vec![], group: vec![], sort: None, filters: vec![], subtotals: false, scope: Default::default() };
         let def = views::def_of_preset(&p, &crate::schedule::build_in(&self.ed, cat, lang), &views::default_name(cat, lang));
         match views::create(&mut self.ed, def) {
             Ok(d) => {

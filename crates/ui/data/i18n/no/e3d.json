@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "Tak 3D",
  "e3d.grip.mep_stretch": "Dra for å forlenge eller forkorte løpet langs siste ben. Skriv inn et tall for lengden på benet.",
  "e3d.grip.mep_vertex": "Dra for å flytte dette punktet. Ctrl løfter det, et tall setter avstanden.",
- "e3d.grip.mep_move": "Dra for å flytte hele løpet."
+ "e3d.grip.mep_move": "Dra for å flytte hele løpet.",
+ "e3d.snap.cloud": "Skannepunkt",
+ "e3d.snap.cloudface": "Skanneflate"
 }

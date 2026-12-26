@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "{0} op {1} m ligt op of boven de bovenkant van zijn verdieping {2} ({3} m)",
  "ai.check.off_level_below": "{0} ligt {1} m onder zijn verdieping {2}",
  "ai.check.shaft_cuts_nothing": "De schacht vanaf {0} snijdt geen vloer, plafond of dak",
- "ai.check.stair_outside_shaft": "De trap loopt {0} m buiten {1}"
+ "ai.check.stair_outside_shaft": "De trap loopt {0} m buiten {1}",
+ "ai.check.motion_skipped": "Beweging niet gecontroleerd: {a}; de botsingscontrole dekt alleen de getekende stand",
+ "ai.check.motion_unbounded": "Beweging niet gecontroleerd: {a}; de formule begrenst de baan niet",
+ "ai.check.motion_blocked": "Beweging geblokkeerd: {a} × {b}",
+ "ai.check.room_above_storey": "De ruimte is {0} m hoog in een bouwlaag van {1} m",
+ "ai.check.stair_no_arrival": "De trap komt uit zonder vloer: de dichtstbijzijnde vloer ligt {0} m verder",
+ "ai.check.wall_in_opening": "Een wand eindigt in {0}",
+ "ai.check.grid_clear": "Stramienlijn {0} loopt langs geen enkele wand of kolom",
+ "ai.check.grid_not_checked": "Stramienlijnen niet gecontroleerd: het project bevat geïmporteerde meshes",
+ "ai.check.clash_touch": "Contact: {a} en {b} (contactlengte, geen overlap)"
 }

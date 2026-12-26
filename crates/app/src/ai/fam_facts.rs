@@ -196,6 +196,21 @@ fn ridges(m: &ddc_model::Model, f: &Family) -> Option<J> {
     (!l.is_empty()).then(|| json!(l))
 }
 
+/// The movable parts of a family: name, kind, limits (deg or mm); a placed one is moved with
+/// `values: {"joint:<name>": "45deg"}`.
+fn joints(f: &Family) -> Option<J> {
+    let m = f.motion(&f.resolve(f.types.first().map_or(&[][..], |t| &t.values), &[]).ok()?).ok()?;
+    let show = |j: &ddc_geom::component::Axis3, v: f64| match j.kind {
+        ddc_geom::component::joint::JointKind::Hinge => v.to_degrees().round(),
+        ddc_geom::component::joint::JointKind::Slide => (v * 1000.0).round(),
+    };
+    let row = |j: &ddc_geom::component::Axis3| match j.driven() {
+        true => json!([fmt::text(&j.name), j.kind.name(), "follows"]),
+        false => json!([fmt::text(&j.name), j.kind.name(), show(j, j.min), show(j, j.max)]),
+    };
+    (!m.is_empty()).then(|| json!(m.joints.iter().take(12).map(row).collect::<Vec<_>>()))
+}
+
 fn add_in(c: &Core, name: &str, done: &mut Done, measure: Duration, picture: Duration, expect: Option<&J>) {
     let m = &c.ed.model;
     let Some(f) = m.family_id(name).ok().flatten().and_then(|id| m.family(id).ok()) else { return };
@@ -204,6 +219,9 @@ fn add_in(c: &Core, name: &str, done: &mut Done, measure: Duration, picture: Dur
     let room = c.max_chars.saturating_sub(done.reply.text.chars().count() + shown.chars().count() + SPARE);
     let Some(facts) = (0..=2u8).rev().map(|k| to_json(&fx, k)).find(|j| j.to_string().chars().count() <= room) else { return };
     let mut tail = format!("\"facts\":{facts}{shown}");
+    if let Some(j) = joints(&f) {
+        tail += &format!(",\"joints\":{j}");
+    }
     if let Some(e) = expect {
         tail += &format!(",\"expect\":{}", expect_json(&f, e, measure));
     }

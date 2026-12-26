@@ -227,10 +227,29 @@ pub(super) fn fit_straight(pts: &[V3]) -> Option<Fit> {
     })
 }
 
+/// Volume of a closed triangle body, m3.
+fn closed_volume(m: &tess::Tri) -> f64 {
+    let Some(&o) = m.p.first() else { return 0.0 };
+    let at = |i: u32| {
+        let p = m.p[i as usize];
+        [p[0] - o[0], p[1] - o[1], p[2] - o[2]]
+    };
+    let six: f64 = m
+        .t
+        .iter()
+        .map(|t| {
+            let (a, b, c) = (at(t[0]), at(t[1]), at(t[2]));
+            a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])
+        })
+        .sum();
+    (six / 6.0).abs()
+}
+
 fn fit_stair(
     pl: &mut Plan,
     storey: Option<usize>,
     m: &tess::Tri,
+    lone: bool,
     risers: Option<f64>,
     riser_height: Option<f64>,
     tread: Option<f64>,
@@ -240,6 +259,11 @@ fn fit_stair(
     let h = fit.z1 - fit.z0;
     if !(h > 0.1 && fit.width > 0.3 && fit.run > 0.3) {
         return Err("stair too small to fit");
+    }
+    // a stepped flight fills about half of its box even when solid underneath; a flight the file
+    // states under its stair is a stair whatever its body
+    if lone && closed_volume(m) > 0.8 * fit.width * fit.run * h {
+        return Err("a solid block, not steps");
     }
     let hinted = risers
         .map(f64::round)
@@ -525,7 +549,7 @@ pub(super) fn read(
         let riser_height = Rd::arg(se, 10).as_f64();
         let tread = Rd::arg(se, 11).as_f64().map(|t| t * rd.scale).filter(|t| *t > 0.0);
         let fit = product_mesh(rd, se)
-            .and_then(|(m, _)| fit_stair(pl, storey_of(id), &m, hint, riser_height, tread));
+            .and_then(|(m, _)| fit_stair(pl, storey_of(id), &m, own, hint, riser_height, tread));
         match fit {
             Ok(p) => {
                 let n = pl.stairs.len();
@@ -682,7 +706,7 @@ mod tests {
             t: (0..pts.len() as u32 - 2).map(|i| [i, i + 1, i + 2]).collect(),
             p: pts,
         };
-        let p = fit_stair(&mut pl, Some(0), &m, Some(10.0), None, None).unwrap();
+        let p = fit_stair(&mut pl, Some(0), &m, true, Some(10.0), None, None).unwrap();
         let d = def_of(&pl, p.level, &p.spec, None).layout().unwrap();
         assert_eq!(d.risers, 10);
         assert!((d.z.1 - d.z.0 - 1.7).abs() < 1e-6);
@@ -707,7 +731,7 @@ mod tests {
             p: pts,
         };
         assert_eq!(
-            fit_stair(&mut pl, Some(0), &m, None, None, None).unwrap_err(),
+            fit_stair(&mut pl, Some(0), &m, true, None, None, None).unwrap_err(),
             "fitted stair breaks the comfort rule"
         );
     }

@@ -49,6 +49,7 @@ fn try_step(
         slot0: 0,
         prev: Stored { recs: prev.clone(), ..Stored::default() },
         recs: BTreeMap::new(),
+        held: BTreeSet::new(),
         fresh: BTreeSet::new(),
         roles: BTreeMap::new(),
         sem: BTreeMap::new(),
@@ -99,7 +100,7 @@ fn comp(rel: u32, level: i64, ctype: i64, at: P3) -> Want {
 
 fn beam(rel: u32, level: i64, mtype: i64, z: f64) -> Want {
     let mtype = Some(type_ref("member_type", mtype));
-    let elem = NewElem::Beam { level, mtype, a: (0.0, 0.0, z), b: (5.0, 0.0, z) };
+    let elem = NewElem::Beam { level, mtype, a: (0.0, 0.0, z), b: (5.0, 0.0, z), zjust: Some(ddc_model::Just::Center) };
     Want { rel, table: "beam", elem, role: None, wall_rel: None }
 }
 
@@ -500,6 +501,51 @@ fn a_house_with_higher_storeys_keeps_locks_on_runs_that_changed() {
     assert_eq!(runs, m.mep_runs(None).unwrap(), "one record for every run");
 }
 
+fn block(ed: &mut Editor, floors: u32) {
+    let input = json!({"typology": "apartment_section", "floors": floors});
+    let op = PlanOp::Project(ProjectOp { input, level: ed.level, slot0: 0, pid: "P1".into() });
+    compiling(ed, |cx| compile_one(cx, &op).map(|_| ()).map_err(|e| e.0)).unwrap();
+}
+
+/// The cover of the stair head changed by hand stays at its old height, over the stair of the new
+/// top storey: that stair opens it.
+#[test]
+fn a_stair_of_a_new_storey_opens_the_cover_changed_by_hand() {
+    let mut ed = editor();
+    block(&mut ed, 9);
+    let row = |ed: &Editor, id: i64| -> (i64, f64) {
+        let q = "SELECT level, offset FROM slab WHERE id=?1";
+        ed.model.sql().query_row(q, [id], |r| Ok((r.get(0)?, r.get(1)?))).unwrap()
+    };
+    let q = "SELECT id FROM slab ORDER BY offset DESC LIMIT 1";
+    let cover: i64 = ed.model.sql().query_row(q, [], |r| r.get(0)).unwrap();
+    ed.model.sql().execute("UPDATE slab SET offset=offset-0.01 WHERE id=?1", [cover]).unwrap();
+    let was = row(&ed, cover);
+    assert!(was.1 > 1.0, "not the cover of the stair head: {was:?}");
+    block(&mut ed, 10);
+    assert_eq!(row(&ed, cover), was, "changed by hand: kept");
+    let q = "SELECT CAST(p.value AS INTEGER) FROM prop p JOIN shaft s ON s.id=p.ref \
+             WHERE p.kind='stair_well' AND p.key='stair' AND s.level=?1 AND s.top_offset=?2 LIMIT 1";
+    let stair: i64 = ed.model.sql().query_row(q, rusqlite::params![was.0, was.1], |r| r.get(0)).expect("an opening in the cover");
+    assert!(ed.model.cut_stair_well(stair, 0.05).unwrap().is_empty(), "the stair runs into a closed slab");
+}
+
+/// The stair of a new top storey is added while the cover of the old stair head is still at its
+/// old height: the project moves that cover and opens its slabs itself.
+#[test]
+fn a_block_with_a_storey_more_has_the_shafts_of_one_built_so() {
+    let shafts = |floors: &[u32]| {
+        let mut ed = editor();
+        for n in floors {
+            block(&mut ed, *n);
+        }
+        let q = "SELECT count(*) FROM prop WHERE kind='stair_well' AND key='stair'";
+        let wells: i64 = ed.model.sql().query_row(q, [], |r| r.get(0)).unwrap();
+        (ed.model.shaft_ids().unwrap().len(), wells)
+    };
+    assert_eq!(shafts(&[9, 10]), shafts(&[10]));
+}
+
 /// One item as the draft runs it; its steps.
 fn item(ed: &mut Editor, floors: u32, height: f64) -> Vec<ModelStep> {
     let input = json!({"typology": "house", "floors": floors, "services": true, "floor_height": height});
@@ -562,4 +608,184 @@ fn a_project_created_and_revised_in_one_plan_applies_as_drafted() {
     let mut runs: Vec<i64> = recs.values().filter(|r| r.table == "mep_run").map(|r| r.id).collect();
     runs.sort_unstable();
     assert_eq!(runs, real.model.mep_runs(None).unwrap(), "one record for every run");
+}
+
+/// A higher storey moves the levels and rewrites the walls on them: the revision still changes
+/// those walls, and their openings fit.
+#[test]
+fn a_higher_storey_revises_the_walls_the_level_move_rewrote() {
+    let mut ed = editor();
+    for height in [3.0, 3.3] {
+        let input = json!({"typology": "house", "floors": 2, "services": false, "floor_height": height});
+        let op = PlanOp::Project(ProjectOp { input, level: ed.level, slot0: 0, pid: "P1".into() });
+        let kept = compiling(&mut ed, |cx| compile_one(cx, &op).map(|_| cx.skips.iter().map(|s| s.why.clone()).collect::<Vec<_>>()).map_err(|e| e.0));
+        let kept = kept.unwrap_or_else(|e| panic!("{height}: {e}"));
+        assert!(!kept.iter().any(|w| w.contains("by hand")), "{height}: {kept:?}");
+    }
+}
+
+/// A wall changed by hand before a level move stays the person's own, revision after revision;
+/// every other wall follows, and one Undo takes a revision back with its records.
+#[test]
+fn a_wall_changed_by_hand_stays_across_level_moves() {
+    let revise = |ed: &mut Editor, height: f64| {
+        let input = json!({"typology": "house", "floors": 2, "services": false, "floor_height": height});
+        let op = PlanOp::Project(ProjectOp { input, level: ed.level, slot0: 0, pid: "P1".into() });
+        compiling(ed, |cx| {
+            let steps = compile_one(cx, &op).map_err(|e| e.0).unwrap();
+            let kept: Vec<(String, i64)> = cx.skips.iter().filter(|s| s.why.contains("by hand")).map(|s| (s.cat.clone(), s.id)).collect();
+            (steps, kept)
+        })
+    };
+    let one = |ed: &Editor, sql: &str| ed.model.sql().query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+    let (mut draft, mut real) = (editor(), editor());
+    let first = revise(&mut editor(), 3.0).0;
+    applied(&mut draft, first.clone());
+    applied(&mut real, first);
+    // a wall without openings, so the revised openings have nothing to fit into it
+    let wall = one(&draft, "SELECT min(id) FROM wall WHERE id NOT IN (SELECT wall FROM opening)");
+    let other = one(&draft, &format!("SELECT min(id) FROM wall_type WHERE id<>(SELECT wtype FROM wall WHERE id={wall})"));
+    for ed in [&mut draft, &mut real] {
+        ed.model.set_wall_type(wall, other).unwrap();
+    }
+    let mut before = load(&real.model, "P1").unwrap().recs;
+    for height in [3.3, 3.4] {
+        before = load(&real.model, "P1").unwrap().recs;
+        let (steps, kept) = revise(&mut draft, height);
+        assert_eq!(kept, vec![("wall".to_string(), wall)], "{height}");
+        applied(&mut real, steps);
+        assert_eq!(one(&real, &format!("SELECT wtype FROM wall WHERE id={wall}")), other, "{height}");
+    }
+    assert_ne!(load(&real.model, "P1").unwrap().recs, before);
+    real.undo();
+    assert_eq!(load(&real.model, "P1").unwrap().recs, before);
+    assert_eq!(one(&real, &format!("SELECT wtype FROM wall WHERE id={wall}")), other);
+}
+
+/// One house of two storeys without services, revised to `height`: its steps and what was kept.
+fn house(ed: &mut Editor, height: f64) -> (Vec<ModelStep>, Vec<(String, i64)>) {
+    let input = json!({"typology": "house", "floors": 2, "services": false, "floor_height": height});
+    let op = PlanOp::Project(ProjectOp { input, level: ed.level, slot0: 0, pid: "P1".into() });
+    compiling(ed, |cx| {
+        let steps = compile_one(cx, &op).map_err(|e| e.0).unwrap_or_else(|e| panic!("{height}: {e}"));
+        let kept = cx.skips.iter().filter(|s| s.why.contains("by hand")).map(|s| (s.cat.clone(), s.id)).collect();
+        (steps, kept)
+    })
+}
+
+/// The openings on the walls `walls`, as stored.
+fn openings_on(ed: &Editor, walls: &str) -> String {
+    let sql = format!("SELECT group_concat(id||' '||wall||' '||along||' '||width||' '||sill||' '||height, ';') \
+        FROM (SELECT * FROM opening WHERE wall IN ({walls}) ORDER BY id)");
+    ed.model.sql().query_row(&sql, [], |r| r.get::<_, String>(0)).unwrap()
+}
+
+/// Every wall with an opening is changed by hand, then the storeys get higher twice: their
+/// openings stay where they are and are listed, and one Undo takes a revision back.
+fn openings_stay_with_hand_walls(change: impl Fn(&mut Editor, i64)) {
+    let (mut draft, mut real) = (editor(), editor());
+    let first = house(&mut editor(), 3.0).0;
+    applied(&mut draft, first.clone());
+    applied(&mut real, first);
+    let ids = |ed: &Editor| -> Vec<i64> {
+        let mut st = ed.model.sql().prepare("SELECT DISTINCT wall FROM opening ORDER BY wall").unwrap();
+        let v = st.query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect();
+        v
+    };
+    let walls = ids(&draft);
+    for ed in [&mut draft, &mut real] {
+        for w in &walls {
+            change(ed, *w);
+        }
+    }
+    let list = walls.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
+    let held = openings_on(&real, &list);
+    let mut before = load(&real.model, "P1").unwrap().recs;
+    for height in [3.3, 3.4] {
+        before = load(&real.model, "P1").unwrap().recs;
+        let (steps, kept) = house(&mut draft, height);
+        assert!(kept.iter().any(|k| k.0 == "opening"), "{height}: {kept:?}");
+        applied(&mut real, steps);
+        assert_eq!(openings_on(&real, &list), held, "{height}");
+    }
+    real.undo();
+    assert_eq!(load(&real.model, "P1").unwrap().recs, before);
+    assert_eq!(openings_on(&real, &list), held);
+}
+
+#[test]
+fn openings_stay_with_walls_retyped_by_hand() {
+    openings_stay_with_hand_walls(|ed, wall| {
+        let sql = "SELECT min(id) FROM wall_type WHERE id<>(SELECT wtype FROM wall WHERE id=?1)";
+        let other = ed.model.sql().query_row(sql, [wall], |r| r.get(0)).unwrap();
+        ed.model.set_wall_type(wall, other).unwrap();
+    });
+}
+
+#[test]
+fn openings_stay_with_walls_raised_by_hand() {
+    openings_stay_with_hand_walls(|ed, wall| {
+        let sql = "SELECT ax, ay, bx, by, level, base_offset, height, wtype FROM wall WHERE id=?1";
+        let spec = ed.model.sql().query_row(sql, [wall], |r| {
+            Ok(WallSpec {
+                a: (r.get(0)?, r.get(1)?),
+                b: (r.get(2)?, r.get(3)?),
+                level: r.get(4)?,
+                base_offset: r.get(5)?,
+                height: r.get::<_, f64>(6)? + 0.2,
+                wall_type: r.get(7)?,
+                offset0: None,
+            })
+        });
+        let before = row_hash(&ed.model, "wall", wall).unwrap();
+        ed.model.apply_edits(&[Edit::Wall { id: wall, spec: spec.unwrap(), bulge: 0.0 }]).unwrap();
+        assert_ne!(row_hash(&ed.model, "wall", wall).unwrap(), before, "wall {wall} was not raised");
+    });
+}
+
+#[test]
+fn a_new_opening_goes_into_a_hand_wall_only_where_it_fits() {
+    let mut ed = editor();
+    house(&mut ed, 3.0);
+    let prev = load(&ed.model, "P1").unwrap().recs;
+    let sql = "SELECT id FROM wall WHERE id NOT IN (SELECT wall FROM opening) ORDER BY id LIMIT 1";
+    let wall: i64 = ed.model.sql().query_row(sql, [], |r| r.get(0)).unwrap();
+    let len = ed.model.wall_length(wall).unwrap();
+    let want = |rel: u32, along: f64| Want {
+        rel,
+        table: "opening",
+        elem: NewElem::Opening { wall: type_ref("wall", wall), along, width: 0.6, height: 1.0, sill: 0.9, kind: "window".into() },
+        role: None,
+        wall_rel: Some(900_000),
+    };
+    let (recs, skips) = step(&mut ed, &prev, |cx, sy| {
+        sy.held.insert(wall);
+        cx.slots.insert(900_000, wall);
+        let mut out = vec![];
+        sync_group(cx, &mut out, sy, vec![want(900_001, len - 0.2), want(900_002, 0.2)])
+    });
+    assert!(!recs.contains_key(&900_001), "{skips:?}");
+    assert!(recs.contains_key(&900_002), "{skips:?}");
+    assert!(skips.iter().any(|s| s.starts_with(&format!("wall {wall}: ")) && s.contains("left out")), "{skips:?}");
+}
+
+#[test]
+fn an_opening_the_revision_removes_stays_in_a_hand_wall_and_is_named() {
+    let mut ed = editor();
+    house(&mut ed, 3.0);
+    let prev = load(&ed.model, "P1").unwrap().recs;
+    let on = |id: i64| ed.model.sql().query_row("SELECT wall FROM opening WHERE id=?1", [id], |r| r.get::<_, i64>(0)).unwrap();
+    let openings: Vec<(u32, i64, i64)> = prev.iter().filter(|(_, r)| r.table == "opening").map(|(rel, r)| (*rel, r.id, on(r.id))).collect();
+    let (kept_rel, kept, wall) = openings[0];
+    let &(gone_rel, gone, _) = openings.iter().find(|o| o.2 != wall).unwrap();
+    let asked: BTreeSet<u32> = prev.keys().copied().filter(|rel| *rel != kept_rel && *rel != gone_rel).collect();
+    let (recs, skips) = step(&mut ed, &prev, |cx, sy| {
+        sy.held.insert(wall);
+        delete_gone(cx, &mut vec![], sy, &asked)
+    });
+    let exists = |id: i64| ed.model.sql().query_row("SELECT count(*) FROM opening WHERE id=?1", [id], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!((exists(kept), exists(gone)), (1, 0), "{skips:?}");
+    assert_eq!(recs.get(&kept_rel).map(|r| r.id), Some(kept), "{skips:?}");
+    let named = format!("opening {kept}: its wall {wall} was changed by hand: kept although the revision removes it");
+    assert_eq!(skips, vec![named]);
 }

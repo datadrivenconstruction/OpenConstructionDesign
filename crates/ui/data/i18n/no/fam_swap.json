@@ -3,5 +3,11 @@
  "fam_swap.tip": "Erstatt familien med delene: elementet beholder vert og plassering, typen følger navn eller størrelse. Ett angre-trinn.",
  "fam_swap.none_tip": "Ingen annen familie i denne kategorien er lastet eller i biblioteket",
  "fam_swap.lib": "bibliotek",
- "fam_swap.none": "dette elementet har ingen familie å erstatte"
+ "fam_swap.none": "dette elementet har ingen familie å erstatte",
+ "fam_swap.nest_new": "ikke nøstet ennå",
+ "fam_swap.nest_none_tip": "Ingen annen del i denne kategorien er nøstet, lastet inn eller innebygd",
+ "fam_swap.nest_own": "{target} (dette elementet)",
+ "fam_swap.nest_reset": "Tilbake til delen i typen",
+ "fam_swap.nest_row": "Del {name}",
+ "fam_swap.nest_tip": "Bytt denne nøstede delen bare på dette elementet: typen og de andre elementene blir som før. Ett angretrinn."
 }

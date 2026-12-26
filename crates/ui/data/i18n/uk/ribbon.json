@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Варіанти"
+ "ribbon.split_tip": "Варіанти",
+ "ribbon.pin": "Додати на панель швидкого доступу",
+ "ribbon.pin_full": "Панель швидкого доступу заповнена ({max} команд). Спочатку приберіть одну.",
+ "ribbon.types.door": "Типи дверей",
+ "ribbon.types.none": "У цьому проєкті ще немає типів",
+ "ribbon.types.wall": "Типи стін",
+ "ribbon.types.window": "Типи вікон",
+ "ribbon.unpin": "Прибрати з панелі швидкого доступу"
 }

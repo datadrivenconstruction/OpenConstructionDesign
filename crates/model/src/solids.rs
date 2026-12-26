@@ -8,6 +8,7 @@
 //! area, net, extent), `solid_cut`, `solid_base` (host quantities before void deduction, see
 //! `solids_cut.rs`).
 
+use ddc_geom::component::Axis;
 use ddc_geom::arc::BulgeRing;
 use ddc_geom::gsolid::{self, Form, Frame, Path3, Section};
 use ddc_geom::mesh::Mesh;
@@ -66,6 +67,12 @@ CREATE TABLE IF NOT EXISTS solid_base (
     net_area REAL NOT NULL,
     PRIMARY KEY (kind, ref, pos)
 );
+CREATE TRIGGER IF NOT EXISTS solid_edged_ins AFTER INSERT ON solid
+WHEN CASE WHEN json_valid(NEW.def) THEN json_extract(NEW.def,'$.kind') END='edged'
+BEGIN UPDATE meta SET value=66 WHERE key='min_reader' AND CAST(value AS INTEGER)<66; END;
+CREATE TRIGGER IF NOT EXISTS solid_edged_upd AFTER UPDATE OF def ON solid
+WHEN CASE WHEN json_valid(NEW.def) THEN json_extract(NEW.def,'$.kind') END='edged'
+BEGIN UPDATE meta SET value=66 WHERE key='min_reader' AND CAST(value AS INTEGER)<66; END;
 ";
 
 /// Columns added after the first release of the table (additive, NULL = generic proxy).
@@ -143,16 +150,22 @@ impl SolidIfc {
             .find(|(n, _)| n[3..].eq_ignore_ascii_case(bare))
         else {
             let all: Vec<&str> = SOLID_IFC_CLASSES.iter().map(|x| x.0).collect();
+            let known: Vec<String> = all.iter().map(|x| x[3..].to_string()).collect();
+            let near = crate::family_compose::nearest(bare, &known)
+                .map_or_else(String::new, |x| format!(". Did you mean Ifc{x}?"));
             return invalid(format!(
-                "solid: IFC class {class:?} is not allowed; use one of {}",
+                "solid: IFC class {class:?} is not allowed; use one of {}{near}",
                 all.join(", ")
             ));
         };
         let p = predefined.map(str::trim).filter(|p| !p.is_empty()).unwrap_or("NOTDEFINED");
         let p = p.to_ascii_uppercase();
         if p != "NOTDEFINED" && !types.contains(&p.as_str()) {
+            let known: Vec<String> = types.iter().map(|x| x.to_string()).collect();
+            let near = crate::family_compose::nearest(&p, &known)
+                .map_or_else(String::new, |x| format!(". Did you mean {x}?"));
             return invalid(format!(
-                "solid: {name} has no predefined type {p:?}; use NOTDEFINED or one of {}",
+                "solid: {name} has no predefined type {p:?}; use NOTDEFINED or one of {}{near}",
                 types.join(", ")
             ));
         }
@@ -311,6 +324,11 @@ fn field(v: &Value, k: &str) -> Result<f64, Error> {
     num(v.get(k).unwrap_or(&Value::Null))
 }
 
+/// Why the body of a form cannot be built; it is built once per definition and kept.
+pub(crate) fn body_error(f: &Form) -> Result<(), String> {
+    cut::proto_keyed(f).1.qty.clone().map(|_| ())
+}
+
 pub fn form_json(f: &Form) -> Value {
     match f {
         Form::Extrusion {
@@ -319,6 +337,16 @@ pub fn form_json(f: &Form) -> Value {
             end,
         } => {
             json!({"kind": "extrusion", "profile": section_json(profile), "start": start, "end": end})
+        }
+        Form::Edged { profile, start, end, edges } => {
+            let e = edges;
+            let along = e.along.map(|a| match a {
+                Axis::X => "x",
+                Axis::Y => "y",
+                Axis::Z => "z",
+            });
+            json!({"kind": "edged", "profile": section_json(profile), "start": start, "end": end,
+                "edges": {"chamfer": e.chamfer, "size": e.size, "top": e.top, "bottom": e.bottom, "sides": e.sides, "along": along}})
         }
         Form::Blend {
             bottom,
@@ -364,6 +392,30 @@ pub fn form_of(v: &Value) -> Result<Form, Error> {
             start: field(v, "start")?,
             end: field(v, "end")?,
         },
+        "edged" => {
+            let e = g("edges");
+            let flag = |k: &str| e.get(k).and_then(Value::as_bool).unwrap_or(false);
+            let along = match e.get("along").and_then(Value::as_str) {
+                None => None,
+                Some("x") => Some(Axis::X),
+                Some("y") => Some(Axis::Y),
+                Some("z") => Some(Axis::Z),
+                Some(a) => return invalid(format!("solid: unknown edge direction {a:?}")),
+            };
+            Form::Edged {
+                profile: section_of(g("profile"))?,
+                start: field(v, "start")?,
+                end: field(v, "end")?,
+                edges: ddc_geom::gsolid::EdgeCut {
+                    chamfer: flag("chamfer"),
+                    size: field(e, "size")?,
+                    top: flag("top"),
+                    bottom: flag("bottom"),
+                    sides: flag("sides"),
+                    along,
+                },
+            }
+        }
         "blend" => Form::Blend {
             bottom: ring_of(g("bottom"))?,
             top: ring_of(g("top"))?,
@@ -439,6 +491,19 @@ fn geom_err(e: gsolid::FormError) -> Error {
 
 /// Longest solid name or material text, characters.
 const MAX_TEXT: usize = 200;
+
+/// The row of a new solid and of a material its text names first, with their undo.
+fn insert_new(db: &Connection, s: &SolidSpec, inv: &mut Inv) -> Result<i64, Error> {
+    let id = write(db, s, None)?;
+    *inv = std::mem::take(inv).delete("solid", "id", id);
+    // a new material text gets its row: colour and properties are editable at once
+    let m = &s.material;
+    if !s.void && !m.trim().is_empty() && m.trim() == m && m.chars().count() <= 120 && crate::materials::row_id(db, m)?.is_none() {
+        crate::materials::insert_spec_ignore(db, &crate::materials::material_defaults(m))?;
+        *inv = std::mem::take(inv).delete("material", "id", db.last_insert_rowid());
+    }
+    Ok(id)
+}
 
 pub(crate) fn check(db: &Connection, s: &SolidSpec) -> Result<(), Error> {
     elev(db, s.level)?;
@@ -613,6 +678,7 @@ mod cut;
 mod smooth;
 
 pub(crate) use cut::mesh_of;
+pub use cut::solid_meshes_placed;
 pub(crate) use cut::{prune_hosts, refresh, regenerate, Touched, Wrote};
 
 // ---------- views ----------
@@ -762,15 +828,20 @@ impl Model {
     pub fn add_solid(&mut self, s: &SolidSpec) -> Result<i64, Error> {
         check(&self.db, s)?;
         self.op("solid_add", |db| {
-            let id = write(db, s, None)?;
-            let mut inv = Inv::default().delete("solid", "id", id);
-            // a new material text gets its row: colour and properties are editable at once
-            let m = &s.material;
-            if !s.void && !m.trim().is_empty() && m.trim() == m && m.chars().count() <= 120 && crate::materials::row_id(db, m)?.is_none() {
-                crate::materials::insert_spec_ignore(db, &crate::materials::material_defaults(m))?;
-                inv = inv.delete("material", "id", db.last_insert_rowid());
-            }
+            let mut inv = Inv::default();
+            let id = insert_new(db, s, &mut inv)?;
             Ok((id, id, inv))
+        })
+    }
+
+    /// Several new solids as one operation, so what follows an operation runs once for all of
+    /// them and not once per body. The caller has `check`ed every spec.
+    pub(crate) fn add_solids(&mut self, specs: &[SolidSpec]) -> Result<Vec<i64>, Error> {
+        self.op("solid_add", |db| {
+            let mut inv = Inv::default();
+            let ids = specs.iter().map(|s| insert_new(db, s, &mut inv)).collect::<Result<Vec<_>, _>>()?;
+            let first = ids.first().copied().unwrap_or(0);
+            Ok((ids, first, inv))
         })
     }
 

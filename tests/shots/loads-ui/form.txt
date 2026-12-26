@@ -1,0 +1,6 @@
+size 1280x800
+office-demo
+fit
+loads-demo form
+frames 4
+shot form.png

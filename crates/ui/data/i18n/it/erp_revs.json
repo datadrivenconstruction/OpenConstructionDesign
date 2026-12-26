@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Colora gli elementi per stato in pianta e in 3D. Ripristina vista rimuove i colori.",
  "erp_revs.title": "Revisioni",
  "erp_revs.untold": "Le differenze di questa revisione non sono note.",
- "erp_revs.without": "L'ERP non ha differenze per questa revisione."
+ "erp_revs.without": "L'ERP non ha differenze per questa revisione.",
+ "erp_revs.cost.col.cost": "Δ costo",
+ "erp_revs.cost.col.position": "Voce",
+ "erp_revs.cost.hint": "I prezzi provengono dall'ERP e non sono conservati nel modello.",
+ "erp_revs.cost.line": "{name}: quantità {qty} {unit}, prezzo unitario {rate}",
+ "erp_revs.cost.no_estimate": "Il progetto non ha ancora un computo estimativo nell'ERP.",
+ "erp_revs.cost.no_price": "nessun prezzo",
+ "erp_revs.cost.no_route": "Questo ERP non indica che effetto ha una revisione sul preventivo.",
+ "erp_revs.cost.none": "Questa revisione non modifica alcuna voce del preventivo.",
+ "erp_revs.cost.not_here": "Gli elementi di questa voce non sono in questo modello.",
+ "erp_revs.cost.show_tip": "Seleziona gli elementi della voce e li porta in vista.",
+ "erp_revs.cost.title": "Preventivo nell'ERP",
+ "erp_revs.cost.total": "Preventivo {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Voci senza prezzo nell'ERP: {n}.",
+ "erp_revs.cost.variant": "Revisione {n}: {after} ({delta} rispetto a questa)"
 }

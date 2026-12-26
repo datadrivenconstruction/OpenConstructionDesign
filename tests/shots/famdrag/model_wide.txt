@@ -1,0 +1,13 @@
+size 1920x1080
+dim-demo model
+run view.3d
+wait 3
+frame-comps
+wait 3
+shot rest.png
+dim-demo hold model Width 900
+wait 3
+shot drag.png
+dim-demo hold model Height 1100
+wait 3
+shot height.png

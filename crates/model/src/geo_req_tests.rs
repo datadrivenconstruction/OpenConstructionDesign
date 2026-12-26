@@ -30,6 +30,7 @@ fn meta(level: Option<i64>) -> GeoMeta {
         material: "concrete".into(),
         void: false,
         ifc: None,
+        frame: None,
     }
 }
 
@@ -456,4 +457,53 @@ fn spiral_handrail_stays_upright() {
     assert!(close(top, 0.9 + rise + o / 2.0, 0.02), "{top}");
     m.undo().unwrap();
     assert!(m.solids(None).unwrap().is_empty());
+}
+
+#[test]
+fn a_full_circle_of_two_arcs_is_a_closed_path() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let two = |bulges: Vec<f64>| PathReq::Points {
+        pts: vec![[3.0, 0.0, 0.0], [-3.0, 0.0, 0.0]],
+        bulges,
+        closed: true,
+    };
+    let id = solid_id(m.apply_geo(&sweep(Some(l), rect_mm(200.0, 200.0), two(vec![1.0, 1.0]))).unwrap());
+    let q = m.solid_quantities(id).unwrap().unwrap();
+    let pappus = 0.04 * 2.0 * std::f64::consts::PI * 3.0;
+    assert!(close(q.volume, pappus, pappus * 1e-3), "{}", q.volume);
+    assert!(m.solid_mesh(id).unwrap().is_watertight());
+    // half circle closed by its chord
+    m.apply_geo(&sweep(Some(l), rect_mm(200.0, 200.0), two(vec![1.0, 0.0]))).unwrap();
+    // nothing enclosed: two straight segments, or the same arc there and back
+    for bulges in [vec![], vec![0.0, 0.0], vec![0.5, -0.5]] {
+        assert!(m.plan_geo(&sweep(Some(l), rect_mm(200.0, 200.0), two(bulges.clone()))).is_err(), "{bulges:?}");
+    }
+}
+
+#[test]
+fn a_loft_that_becomes_a_mass_keeps_its_material() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let r = GeoReq::Loft(LoftReq {
+        meta: meta(Some(l)),
+        sections: vec![
+            section(&rect_mm(1000.0, 1000.0), [0.0, 0.0, 0.0]),
+            section(&rect_mm(1500.0, 1500.0), [0.0, 0.0, 2.0]),
+            section(&rect_mm(1000.0, 1000.0), [0.0, 0.0, 4.0]),
+        ],
+        path: None,
+    });
+    let ops = m.journal_len().unwrap();
+    let id = mass_id(m.apply_geo(&r).unwrap());
+    assert_eq!(m.journal_len().unwrap(), ops + 1);
+    let faces = m.mass_faces(id).unwrap();
+    assert!(!faces.is_empty());
+    assert!(faces.iter().all(|f| f.material.as_deref() == Some("concrete")), "{faces:?}");
+    assert_eq!(m.mass_measures().unwrap()[0].material.as_deref(), Some("concrete"));
+    m.undo().unwrap();
+    assert!(m.masses().unwrap().is_empty());
+    // the model has no redo of its own: the editor redoes by running the request again
+    let again = mass_id(m.apply_geo(&r).unwrap());
+    assert_eq!(format!("{:?}", m.mass_faces(again).unwrap()), format!("{faces:?}"));
 }

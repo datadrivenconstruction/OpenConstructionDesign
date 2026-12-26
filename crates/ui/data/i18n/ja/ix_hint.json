@@ -24,7 +24,7 @@
  "ix.hint.edit": "編集",
  "ix.hint.drop": "ここにドロップ",
  "ix.hint.distance": "距離を入力",
- "ix.hint.drag_grip": "グリップをドラッグ",
+ "ix.hint.drag_grip": "グリップをドラッグ （Shift: まっすぐ、Alt: 自由）",
  "ix.hint.exact_value": "正確な値を入力",
  "ix.hint.apply": "適用",
  "ix.hint.move_vertex": "点を移動",

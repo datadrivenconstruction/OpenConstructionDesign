@@ -6,6 +6,7 @@
 //! machine. Requirements read out of the files wait on the "project requirements" card until
 //! the person edits and confirms them.
 
+use crate::off_why::Why as _;
 use super::kit::{self, space, Button, Dialog, DialogSize};
 use super::{Action, Cx, PanelUi};
 use crate::ai::attach::{self, AttachData, Requirements};
@@ -200,7 +201,7 @@ pub fn req_card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Actio
             .small()
             .enabled(!st.attach.req.confirmed)
             .tooltip(&cat.t("ai.att.req.confirm_tip"), "")
-            .show(ui, th)
+            .show(ui, th).why_off("done")
             .clicked()
         {
             acts.push(Action::ReqConfirm);
@@ -221,7 +222,7 @@ pub fn preview(ctx: &egui::Context, st: &mut PanelUi, cx: &Cx<'_>, host: &str, a
     };
     let (th, cat) = (cx.th, cx.cat);
     let mut open = true;
-    Dialog::new("ddc.ai.att.preview", &a.name, DialogSize::Tool)
+    Dialog::new("ddc.ai.att.preview", &a.name, DialogSize::Tool).left_to_right("preview of a file")
         .open(&mut open)
         .scroll_body()
         .show(ctx, |ui| {

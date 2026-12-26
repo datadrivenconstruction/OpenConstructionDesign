@@ -32,5 +32,16 @@
  "fam.val.literal_material": "Un cuerpo tiene un material fijo",
  "fam.val.literal_material.hint": "Dé al cuerpo un parámetro de material para que se pueda cambiar el acabado.",
  "fam.val.small_body_coarse": "Un cuerpo pequeño se muestra en un nivel grueso",
- "fam.val.small_body_coarse.hint": "Muestre los cuerpos pequeños solo en niveles de detalle más finos."
+ "fam.val.small_body_coarse.hint": "Muestre los cuerpos pequeños solo en niveles de detalle más finos.",
+ "fam.val.rule_broken": "No se cumple una regla de la familia",
+ "fam.val.rule_broken.hint": "Cambie un parámetro indicado, o la regla si la necesidad ha cambiado.",
+ "fam.val.rule_unmeasured": "No se pudo comprobar una regla de la familia",
+ "fam.val.rule_unmeasured.hint": "Muestre el cuerpo indicado o simplifíquelo.",
+ "fam.val.rule_pending": "Comprobando las reglas",
+ "ai.check.family_rule": "Familia {0}: {1}",
+ "fam.val.rule_placed": "Ejemplares colocados que incumplen las reglas: {n}",
+ "fam.val.rule_progress": "Reglas de familias: {done} de {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Ejemplares colocados con reglas sin comprobar: {n}",
+ "fam.val.rule_sampled": "Muros y solapes se comprueban en puntos de muestra; un defecto menor entre ellos puede pasar inadvertido",
+ "ai.issue.rules_unchecked": "{0} sin comprobar contra las reglas de familia; lo hace run_checks"
 }

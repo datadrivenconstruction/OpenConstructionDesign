@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Kleurt de elementen naar status in plattegrond en 3D. Weergave resetten haalt de kleuren weg.",
  "erp_revs.title": "Revisies",
  "erp_revs.untold": "De verschillen van deze revisie zijn niet bekend.",
- "erp_revs.without": "Het ERP heeft geen verschillen voor deze revisie."
+ "erp_revs.without": "Het ERP heeft geen verschillen voor deze revisie.",
+ "erp_revs.cost.col.cost": "Δ kosten",
+ "erp_revs.cost.col.position": "Post",
+ "erp_revs.cost.hint": "Prijzen komen uit het ERP en worden niet in het model bewaard.",
+ "erp_revs.cost.line": "{name}: hoeveelheid {qty} {unit}, eenheidsprijs {rate}",
+ "erp_revs.cost.no_estimate": "Het project heeft nog geen begroting in het ERP.",
+ "erp_revs.cost.no_price": "geen prijs",
+ "erp_revs.cost.no_route": "Dit ERP geeft niet aan wat een revisie met de begroting doet.",
+ "erp_revs.cost.none": "Deze revisie wijzigt geen post van de begroting.",
+ "erp_revs.cost.not_here": "De elementen van deze post staan niet in dit model.",
+ "erp_revs.cost.show_tip": "Selecteert de elementen van de post en brengt ze in beeld.",
+ "erp_revs.cost.title": "Begroting in het ERP",
+ "erp_revs.cost.total": "Begroting {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Posten zonder prijs in het ERP: {n}.",
+ "erp_revs.cost.variant": "Revisie {n}: {after} ({delta} ten opzichte van deze)"
 }

@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run.desc": "Crea il modello analitico dall'edificio, ricava la massa dalle densità delle membrature, dai solai e dai casi di carico permanenti, trova i primi modi propri e salva il calcolo. Le forme modali compaiono poi nella finestra Valori di progetto e in 3D.",
+ "modal.err.no_mass": "La struttura non ha massa: assegna una densità ai materiali delle membrature.",
+ "cmd.str.modal_run": "Esegui analisi modale",
+ "modal.done": "Analisi modale: {n} modi, primo periodo {t} s. Verificare con un ingegnere qualificato.",
+ "modal.err.no_members": "Nulla da analizzare: l'edificio non ha pilastri, travi o controventi portanti.",
+ "modal.err.no_section": "Un elemento portante non ha sezione o materiale: assegnagli un tipo che abbia entrambi.",
+ "modal.err.other": "Impossibile eseguire l'analisi modale: {why}",
+ "modal.err.unstable": "La struttura può muoversi liberamente: non ha vincoli o forma un meccanismo. Aggiungi plinti sotto i pilastri o collega gli elementi."
+}

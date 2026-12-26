@@ -170,6 +170,8 @@ pub struct Report {
     /// panel (`None`: no plan); `--apply` is that Apply here.
     pub ask_level: crate::ai::ask_level::AskLevel,
     pub waits: Option<bool>,
+    /// Where the result went when not to `out`.
+    pub saved_to: Option<std::path::PathBuf>,
 }
 
 /// What a person grants besides the Apply.
@@ -181,6 +183,8 @@ pub struct Extras {
     pub accept_unasked: bool,
     /// How much the assistant asks (`--ask-level`); `None`: the project's, else balanced.
     pub ask_level: Option<crate::ai::ask_level::AskLevel>,
+    /// An `out` that appeared during the run is kept; the result goes to a file beside it.
+    pub keep_existing: bool,
 }
 
 /// Opens a copy of `project` (never the file itself), runs `req` on it and, when the plan was
@@ -215,11 +219,30 @@ pub fn run_project_cap(
     }
     let mut r = run_with(&mut ed, req, extras);
     if let (Some(out), true) = (out, r.changed()) {
-        if let Err(e) = ed.save_project_as(out) {
-            r.failed = Some(format!("{}: {e:?}", out.display()));
+        let to = if extras.keep_existing && out.exists() { free_beside(out) } else { out.to_path_buf() };
+        match ed.save_project_as(&to) {
+            Err(e) => r.failed = Some(format!("{}: {e:?}", to.display())),
+            Ok(()) if to != out => {
+                r.saved_to = Some(to.clone());
+                r.failed = Some(format!(
+                    "{} appeared during the run and is kept (--force replaces it); the result is saved in {}",
+                    out.display(),
+                    to.display()
+                ))
+            }
+            Ok(()) => {}
         }
     }
     r
+}
+
+/// `<stem>.new-<process>.ddc` beside `out`, the first such name nothing has.
+fn free_beside(out: &Path) -> std::path::PathBuf {
+    let stem = out.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "project".into());
+    let pid = ddc_model::process_id();
+    let mut names = std::iter::once(format!("{stem}.new-{pid}.ddc")).chain((2u32..).map(|n| format!("{stem}.new-{pid}-{n}.ddc")));
+    let free = names.find(|n| !out.with_file_name(n).exists()).expect("the numbers do not run out");
+    out.with_file_name(free)
 }
 
 impl Report {
@@ -230,24 +253,25 @@ impl Report {
 }
 
 fn open(project: Option<&Path>) -> Result<Editor, String> {
+    open_at(project, ddc_model::clock_nanos())
+}
+
+fn open_at(project: Option<&Path>, nanos: u128) -> Result<Editor, String> {
     let mut ed = Editor::new_in_memory().map_err(|e| format!("editor: {e}"))?;
     ed.reload().map_err(|e| format!("editor: {e}"))?;
     if let Some(src) = project {
-        let copy = ddc_model::temp_dir().join(format!(
-            "ddc_ai_{}_{}.ddc",
-            ddc_model::process_id(),
-            web_time::SystemTime::now()
-                .duration_since(web_time::UNIX_EPOCH)
-                .map_or(0, |d| d.as_nanos())
-        ));
+        let copy = ddc_model::temp_path("ddc_ai", ".ddc", nanos);
         if !src.is_file() {
             return Err(format!("no project file {}: check the path (ddc new makes a project)", src.display()));
         }
-        std::fs::copy(src, &copy).map_err(|e| format!("{}: {e}", src.display()))?;
-        ed.open_project(&copy).map_err(|e| {
-            let _ = std::fs::remove_file(&copy);
-            format!("{}: {e}; open a backup or another .ddc project (ddc info checks a file)", src.display())
-        })?;
+        let opened = std::fs::copy(src, &copy).map_err(|e| format!("{}: {e}", src.display())).and_then(|_| {
+            ed.open_project(&copy).map_err(|e| {
+                format!("{}: {e}; open a backup or another .ddc project (ddc info checks a file)", src.display())
+            })
+        });
+        // the editor works on a file of its own and never reads the copy again
+        ddc_model::remove_db_files(&copy);
+        opened?;
     }
     Ok(ed)
 }
@@ -349,20 +373,32 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
     let budget = req.budget;
     let (failed_at, mut over) = (std::cell::RefCell::new(None::<String>), false);
     let limit_hit = std::cell::Cell::new(None::<&'static str>);
+    let (left, mut guessed, mut last_text) = (std::cell::Cell::new(req.auto_continue), false, 0);
+    let goes_on = |w: &str| matches!(w, "steps" | "tool_calls" | "tokens" | "wall");
     let mut on = |e: UiEvent| {
         match e {
-            UiEvent::Text(x) => r.answer.push_str(&x),
+            UiEvent::Text(x) => {
+                last_text = r.answer.len();
+                r.answer.push_str(&x);
+            }
             UiEvent::Usage(u) => {
                 r.tokens_in = u.session.input_tokens;
                 r.tokens_out = u.session.output_tokens;
                 r.cost = u.cost;
+                guessed = u.estimated || u.unpriced;
                 if budget.zip(u.cost).is_some_and(|(b, c)| c >= b) {
                     over = true;
                     return false;
                 }
             }
             UiEvent::Failed(e) => *failed_at.borrow_mut() = Some(e.to_string()),
-            UiEvent::TurnDone(ddc_ai::TurnEnd::LimitHit(l)) => limit_hit.set(Some(l)),
+            UiEvent::TurnDone(ddc_ai::TurnEnd::LimitHit(l)) => {
+                limit_hit.set(Some(l));
+                // the run goes on by itself: the closing "left out" line would be untrue
+                if goes_on(l) && left.get() > 0 {
+                    r.answer.truncate(last_text);
+                }
+            }
             UiEvent::UndoAsked(seq) => undo_at.set(Some(seq)),
             UiEvent::FamilyDraft { name, text, .. } => {
                 found.retain(|f| f.0 != name);
@@ -373,7 +409,6 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
         true
     };
     let mut say = req.prompt.clone();
-    let mut left = req.auto_continue;
     loop {
         limit_hit.set(None);
         let view = plain_view(ed);
@@ -381,11 +416,10 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
             *failed_at.borrow_mut() = Some(e.to_string());
             break;
         }
-        let goes_on = limit_hit.get().is_some_and(|w| matches!(w, "steps" | "tool_calls" | "tokens" | "wall"));
-        if !goes_on || left == 0 || failed_at.borrow().is_some() {
+        if !limit_hit.get().is_some_and(goes_on) || left.get() == 0 || failed_at.borrow().is_some() {
             break;
         }
-        left -= 1;
+        left.set(left.get() - 1);
         say = crate::ai::ui::connect::CONTINUE_TEXT.to_string();
     }
     let limit_end = limit_hit.get();
@@ -396,6 +430,8 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
     if let Some(c) = r.cost {
         crate::ai::ui::connect::add_spent(&ed.model, c);
     }
+    // counted against the limits, never reported as a price
+    r.cost = r.cost.filter(|_| !guessed);
     if let Some(p) = s.plan() {
         r.items = p.items.iter().map(|i| i.title.clone()).collect();
         r.blocked = p
@@ -421,8 +457,12 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
             if let Some(p) = s.plan() {
                 deletes = run_end::deletes(&ed.model, p);
             }
+            let drafted = s.plan().map(|p| p.compiled.steps.clone());
             match s.apply(ed) {
                 Ok(op) => {
+                    if let Some(Err(e)) = drafted.map(|steps| store_drafted(ed, &steps)) {
+                        failed = Some(format!("apply: {e}"));
+                    }
                     r.applied = Some(op);
                     s.wait_idle(ed, req.turn_timeout);
                 }
@@ -524,6 +564,9 @@ pub fn tool_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::
     };
     let o = run.call(name, args);
     let mut r = ToolReport { text: o.text, is_error: o.is_error, items: run.items(), saved: false };
+    if run.take_offer() && !r.is_error {
+        r.text = not_written(&r.text);
+    }
     let ask = run.take_history_ask().filter(|_| !r.is_error);
     if let Some(ask) = ask {
         use crate::ai::history;
@@ -559,7 +602,8 @@ pub fn tool_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::
         }
     } else if let (Some(out), false, true) = (out, r.is_error, r.items > 0) {
         match apply_and_save(&mut ed, &run, run.compiled(), out) {
-            Ok(()) => r.saved = true,
+            // the next call opens the saved file: give the refs it knows
+            Ok(()) => (r.saved, r.text) = (true, run.real_refs(&r.text)),
             Err(e) => {
                 r.text = e;
                 r.is_error = true;
@@ -625,7 +669,7 @@ fn session_on(ed: &Editor, files: Vec<Arc<crate::ai::attach::AttachData>>) -> Re
 }
 
 /// The pictures `place_underlay` put under the plan, stored in the project beside the drawings it holds.
-fn store_placed(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed>]) -> Result<(), String> {
+pub(super) fn store_placed(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed>]) -> Result<(), String> {
     if placed.is_empty() {
         return Ok(());
     }
@@ -639,17 +683,72 @@ fn store_placed(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed
     ds.persist(&mut ed.model).map(|_| ())
 }
 
+/// The pictures of an applied draft, laid beside what the project holds.
+pub(super) fn store_drafted(ed: &mut Editor, steps: &[crate::ai::exec::ModelStep]) -> Result<(), String> {
+    let (mut ds, _) = crate::drawing::Drawings::for_model(&ed.model, 1, Default::default());
+    let mut new = false;
+    for s in steps {
+        let crate::ai::exec::ModelStep::Picture(p) = s else { continue };
+        let held = ds.list.iter().map(|d| (d.name.as_str(), d.level, &d.u));
+        if let Some(p) = crate::ai::place_underlay::beside(held, p) {
+            ds.add_underlay(p.underlay.clone(), 1.0, &p.name, None, p.level, crate::drawing::Origin::AsIs, ddc_geom::v2(0.0, 0.0));
+            new = true;
+        }
+    }
+    if !new {
+        return Ok(());
+    }
+    ds.persist(&mut ed.model).map(|_| ())
+}
+
 /// The queued items of `run` applied to `ed` as one undo step, recorded as the tool's apply, and
 /// the project saved to `out`.
-fn apply_and_save(
+pub(super) fn apply_and_save(
     ed: &mut Editor,
     run: &crate::ai::session::pure_exec::PureRun,
     compiled: crate::ai::plan::CompiledPlan,
     out: &Path,
 ) -> Result<(), String> {
+    apply_guarded(ed, run, compiled, false, out)
+}
+
+/// `apply_and_save` that, when `guard`ed, saves nothing of a mass deletion.
+fn apply_guarded(
+    ed: &mut Editor,
+    run: &crate::ai::session::pure_exec::PureRun,
+    compiled: crate::ai::plan::CompiledPlan,
+    guard: bool,
+    out: &Path,
+) -> Result<(), String> {
     let titles = run.titles().join("; ");
-    crate::ai::exec::apply(ed, &compiled).map_err(|e| format!("apply: {e:?}"))?;
+    let was = if guard { Some(before_apply(ed)?) } else { None };
+    let head = ed.model.change_head();
+    // pictures alone write no row, and a journal step without one is refused
+    let pictures = crate::ai::exec::pictures_only(&compiled.steps);
+    let done = if pictures {
+        Ok(())
+    } else {
+        crate::ai::exec::apply(ed, &compiled).map(|_| ())
+    };
+    if let Err(e) = done {
+        if let Some(was) = &was {
+            let _ = std::fs::remove_file(was);
+        }
+        return Err(format!("apply: {e:?}"));
+    }
+    let gone = was.map(|was| {
+        let found = mass_gone(&was, head, &ed.model, &compiled);
+        let _ = std::fs::remove_file(&was);
+        found
+    });
+    if let Some(d) = gone.transpose()?.flatten() {
+        return Err(format!(
+            "this deletes {} of {} elements, which a person has to confirm in the editor: take the deletion back with drop_item",
+            d.n, d.of
+        ));
+    }
     store_placed(ed, &run.placed())?;
+    store_drafted(ed, &compiled.steps)?;
     // the step is recorded as an assistant's apply, so a later undo_step knows it
     let e = ddc_model::AuditEntry {
         session: format!("tool-{}", ddc_model::process_id()),
@@ -657,12 +756,49 @@ fn apply_and_save(
         event: "apply".to_string(),
         plan: Some(format!("steps={}", compiled.steps.len())),
         text: crate::ai::plan::audit_text(&titles, ""),
-        op_seq: ed.model.op_top().ok(),
+        op_seq: ed.model.op_top().ok().filter(|_| !pictures),
         status: "ok".to_string(),
         ..ddc_model::AuditEntry::default()
     };
     crate::ai::session::audit_write(&ed.model, &e);
     ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))
+}
+
+/// The project as it is now, in a temporary file the deletions are counted against.
+fn before_apply(ed: &Editor) -> Result<std::path::PathBuf, String> {
+    static COPIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let was = ddc_model::temp_dir().join(format!("ddc_was_{}_{n}.ddc", ddc_model::process_id()));
+    let _ = std::fs::remove_file(&was);
+    ed.model.snapshot_to(&was).map_err(|e| format!("snapshot: {e}"))?;
+    Ok(was)
+}
+
+/// The mass deletion of the applied plan, counted as the card counts it. Surviving row ids say
+/// nothing: a new row may take the id of a deleted one.
+fn mass_gone(
+    was: &Path,
+    head: u64,
+    after: &ddc_model::Model,
+    plan: &crate::ai::plan::CompiledPlan,
+) -> Result<Option<crate::ai::validate::MassDelete>, String> {
+    use crate::ai::plan::{group_diff, split_reused};
+    let reused = plan.steps.iter().flat_map(crate::ai::exec::created_keys).collect();
+    let mut tally = crate::ai::validate::Tally::default();
+    let touched = after.changes_since(head);
+    after
+        .diff_pages(was, &touched, 1000, &mut |raw| tally.add(&split_reused(group_diff(&raw), &reused)))
+        .map_err(|e| format!("the deletions could not be counted, nothing is saved: {e}"))?;
+    Ok(crate::ai::validate::mass_delete_of(after, &tally))
+}
+
+/// An answer that offered a file, said as it is without a window.
+fn not_written(text: &str) -> String {
+    let Ok(mut v) = serde_json::from_str::<serde_json::Value>(text) else { return text.to_string() };
+    let key = if v.get("export").is_some() { "export" } else { "status" };
+    v[key] = "not written".into();
+    v["note"] = "no file is written here: the person picks the file in the editor window; export from there".into();
+    v.to_string()
 }
 
 /// A project kept open between tool calls: what `ddc tool serve` answers MCP clients from.
@@ -691,7 +827,11 @@ impl LiveProject {
         };
         let o = run.call(name, args);
         if run.take_history_ask().is_some() && !o.is_error {
-            return ddc_ai::ToolOutcome::error("history tools take a step back on a file: run them with ddc tool, not in ddc tool serve");
+            return ddc_ai::ToolOutcome::error("history tools take a step back on a saved file: run them with ddc tool, not in ddc tool serve; a queued change is taken back with drop_item and its item number");
+        }
+        let mut o = o;
+        if run.take_offer() && !o.is_error {
+            o.text = not_written(&o.text);
         }
         o
     }
@@ -699,6 +839,16 @@ impl LiveProject {
     /// The queue applied to a copy of the project, saved to `out` through a temporary file.
     /// The session goes on: it can be called again.
     pub fn save_copy(&self, out: &Path) -> Result<(), String> {
+        self.save(out, false)
+    }
+
+    /// `save_copy` where no person can be asked: a mass deletion, which the editor's card holds
+    /// for a click, is refused.
+    pub fn save_unconfirmed(&self, out: &Path) -> Result<(), String> {
+        self.save(out, true)
+    }
+
+    fn save(&self, out: &Path, guard: bool) -> Result<(), String> {
         static COPIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let run = self.run.as_ref().ok_or("the project session is closed")?;
         if self.ed.model.plan_stale(run.compiled().base_head) {
@@ -718,7 +868,7 @@ impl LiveProject {
                 // the copy counts its changes afresh: the plan is of its content, by another count
                 let mut compiled = run.compiled();
                 compiled.base_head = ed.model.change_head();
-                apply_and_save(&mut ed, run, compiled, out)
+                apply_guarded(&mut ed, run, compiled, guard, out)
             });
         let _ = std::fs::remove_file(&copy);
         done
@@ -767,6 +917,9 @@ pub fn calls_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std:
         let before = run.items();
         let o = run.call(name, args);
         let mut r = ToolReport { text: o.text, is_error: o.is_error, items: run.items().saturating_sub(before), saved: false };
+        if run.take_offer() && !r.is_error {
+            r.text = not_written(&r.text);
+        }
         if run.take_history_ask().is_some() && !r.is_error {
             r.is_error = true;
             r.text = "history tools take a step back on a file: run them alone, not in a batch".to_string();
@@ -782,7 +935,10 @@ pub fn calls_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std:
             }
         }
         (Some(out), None) if rep.items > 0 => match apply_and_save(&mut ed, &run, run.compiled(), out) {
-            Ok(()) => rep.saved = true,
+            Ok(()) => {
+                rep.saved = true;
+                rep.calls.iter_mut().for_each(|c| c.text = run.real_refs(&c.text));
+            }
             Err(e) => rep.error = Some(e),
         },
         (Some(out), None) if !run.placed().is_empty() => {
@@ -815,6 +971,46 @@ mod tests {
         assert!(e.contains("damaged") && e.contains("backup") && !e.contains("Damaged("), "{e}");
         let e = open(Some(&dir.join("none.ddc"))).err().expect("a missing file is refused");
         assert!(e.contains("no project file") && !e.contains("os error"), "{e}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn projects_opened_in_one_clock_tick_stay_apart_and_leave_no_copy() {
+        let dir = std::env::temp_dir().join(format!("ddc_open_tick_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let names = ["first", "second"];
+        for n in names {
+            let mut ed = Editor::new_in_memory().unwrap();
+            ed.model.add_level(n, 50.0).unwrap();
+            ed.save_project_as(&dir.join(format!("{n}.ddc"))).unwrap();
+        }
+        let bad = dir.join("bad.ddc");
+        std::fs::write(&bad, b"no project at all").unwrap();
+        let now = ddc_model::clock_nanos();
+        let gate = &std::sync::Barrier::new(2);
+        let dir_of = &dir;
+        // each thread keeps its project open until both have looked
+        let found: Vec<Result<i64, String>> = std::thread::scope(|s| {
+            let runs = names.map(|n| {
+                s.spawn(move || {
+                    gate.wait();
+                    let ed = open_at(Some(&dir_of.join(format!("{n}.ddc"))), now);
+                    gate.wait();
+                    let q = "SELECT count(*) FROM level WHERE name=?1";
+                    ed.map(|ed| {
+                        let k: i64 = ed.model.sql().query_row(q, [n], |r| r.get(0)).unwrap();
+                        k
+                    })
+                })
+            });
+            runs.into_iter().map(|r| r.join().unwrap()).collect()
+        });
+        assert_eq!(found, [Ok(1), Ok(1)], "each project opens with its own content");
+        assert!(open_at(Some(&bad), now).is_err());
+        let pre = format!("ddc_ai-{}-{now}", std::process::id());
+        let all = std::fs::read_dir(std::env::temp_dir()).unwrap().flatten();
+        let left: Vec<_> = all.map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.starts_with(&pre)).collect();
+        assert_eq!(left, Vec::<String>::new(), "copies stayed");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

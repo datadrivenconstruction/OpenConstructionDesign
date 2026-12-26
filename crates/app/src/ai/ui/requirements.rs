@@ -5,6 +5,7 @@
 //! What fails without an automatic fix stays listed for manual work. Passing only says the
 //! listed information is there and well-formed: it is not proof of code compliance.
 
+use crate::off_why::Why as _;
 use super::kit::{self, space, Button, Tone};
 use super::{Action, Cx, Entry, PanelUi};
 use crate::ai::ids_out::{self, Fmt};
@@ -230,12 +231,12 @@ fn view(
         check = Button::secondary(&cat.t("req.check"))
             .small()
             .enabled(stored > 0)
-            .show(ui, th)
+            .show(ui, th).why_off("empty")
             .clicked();
         if Button::quiet(&cat.t("req.export"))
             .small()
             .enabled(report.is_some_and(|r| !r.cats.is_empty()))
-            .show(ui, th)
+            .show(ui, th).why_off("empty")
             .clicked()
         {
             acts.push(Action::Req(Do::Export));
@@ -279,7 +280,7 @@ fn view(
                     .small()
                     .enabled(fixable > 0)
                     .tooltip(&cat.t("req.fix_tip"), "")
-                    .show(ui, th)
+                    .show(ui, th).why_off("empty")
                     .clicked()
                 {
                     acts.push(Action::AskFix(fix_prompt(cat, rep)));
@@ -355,7 +356,7 @@ pub fn card(
         if Button::secondary(&label)
             .small()
             .enabled(!done)
-            .show(ui, th)
+            .show(ui, th).why_off("done")
             .clicked()
         {
             acts.push(Action::Req(Do::Offer(i)));

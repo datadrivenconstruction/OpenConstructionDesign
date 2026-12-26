@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Varianty"
+ "ribbon.split_tip": "Varianty",
+ "ribbon.pin": "Přidat na panel rychlého přístupu",
+ "ribbon.pin_full": "Panel rychlého přístupu je plný ({max} příkazů). Nejprve jeden odeberte.",
+ "ribbon.types.door": "Typy dveří",
+ "ribbon.types.none": "V tomto projektu zatím nejsou žádné typy",
+ "ribbon.types.wall": "Typy stěn",
+ "ribbon.types.window": "Typy oken",
+ "ribbon.unpin": "Odebrat z panelu rychlého přístupu"
 }

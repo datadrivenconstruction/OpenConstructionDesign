@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "gbXML exportálása…",
+ "cmd.data.export_gbxml.desc": "Az energetikai elemzőmodellt gbXML 7.03 fájlként menti: terek a helyiségekből, felületek a szomszédaikkal, ablakok és ajtók, rétegrendek U-értékekkel.",
+ "cmd.data.export_idf": "IDF exportálása…",
+ "cmd.data.export_idf.desc": "Az energetikai elemzőmodellt EnergyPlus 24.2 bemeneti fájlként (IDF) menti: zónák a helyiségekből, felületek a szomszédaikkal, ablakok és ajtók, rétegrendek.",
+ "energy.cancelled": "Az energetikai modell exportálása megszakítva, nem készült fájl",
+ "energy.failed": "Az energetikai modell exportálása sikertelen: {error}",
+ "energy.saved": "Energetikai modell mentve: {path} ({what})",
+ "energy.saved_notes": "Energetikai modell mentve: {path} ({what}); {n} megjegyzés, az első: {first}",
+ "energy.stage.build": "Energetikai modell készítése",
+ "fmenu.export.gbxml": "gbXML energetikai modell (.gbxml)",
+ "fmenu.export.idf": "EnergyPlus energetikai modell (.idf)",
+ "api.cmd.export_energy": "Az energetikai modell exportálása gbXML vagy EnergyPlus formátumba"
+}

@@ -16,6 +16,7 @@ use ddc_render::{Aabb, Ray, Scene, SceneMesh};
 use egui::{Pos2, Rect};
 
 use super::math::{ray_segment, Cam};
+use crate::scene_origin::SceneOrigin;
 use crate::editor::bodies::BodyKind;
 use crate::editor::{Editor, Sel};
 use crate::scene_ids::{AI_PREVIEW, EXT_MASS, EXT_SOLID, EXT_TOPO};
@@ -643,6 +644,9 @@ impl Bodies {
             .map(|g| (g.id, crate::elem::datum::grid_line(g.spec.a, g.spec.b, g.spec.bulge)))
             .collect();
         self.grid_segs.clear();
+        // shifted while still f64, like the grid bodies they sit on
+        let o = ed.scene_origin();
+        let lines: Vec<_> = lines.into_iter().map(|(id, l)| (id, l.into_iter().map(|q| (q.0 - o.x, q.1 - o.y)).collect())).collect();
         self.add_grid_lines(&lines);
     }
 
@@ -976,7 +980,7 @@ impl Bodies {
             let shown = out.by_target.contains_key(&t);
             if let Some(m) = shown.then(|| ed.pick_pane(o)).flatten() {
                 let (mut pos, mut tris) = (vec![], vec![]);
-                push_mesh(&mut pos, &mut tris, &m, 0.0);
+                push_mesh(&mut pos, &mut tris, &m, ed.plan_origin);
                 out.push(Body::own(t, pos, tris, 0));
             }
         }
@@ -1434,12 +1438,12 @@ pub(crate) fn ids(m: &ddc_model::Model, sql: &str, level: i64) -> Vec<i64> {
 }
 
 /// Model mesh (absolute elevations) to scene vertices (from the active level's elevation).
-pub fn push_mesh(pos: &mut Vec<Vec3>, tris: &mut Vec<[u32; 3]>, m: &ddc_geom::mesh::Mesh, z0: f64) {
+pub fn push_mesh(pos: &mut Vec<Vec3>, tris: &mut Vec<[u32; 3]>, m: &ddc_geom::mesh::Mesh, o: SceneOrigin) {
     let base = pos.len() as u32;
     pos.extend(
         m.positions
             .iter()
-            .map(|p| Vec3::new(p.x as f32, p.y as f32, (p.z - z0) as f32)),
+            .map(|p| o.to_scene([p.x, p.y, p.z])),
     );
     tris.extend(m.triangles.iter().map(|t| t.map(|i| i + base)));
 }

@@ -1,13 +1,13 @@
 {
- "cmd.mod.family_cancel": "Гэр бүлийн засварыг цуцлах",
- "cmd.mod.family_edit": "Гэр бүлийг байранд нь засах",
- "cmd.mod.family_finish": "Гэр бүлийн засварыг дуусгах",
+ "cmd.mod.family_cancel": "Бүлийн засварыг цуцлах",
+ "cmd.mod.family_edit": "Бүлийг байранд нь засах",
+ "cmd.mod.family_finish": "Бүлийн засварыг дуусгах",
  "fam_inplace.advanced": "Нарийвчилсан засварлагч",
- "fam_inplace.already": "Гэр бүлийг аль хэдийн засаж байна: эхлээд дуусгах эсвэл цуцална уу",
- "fam_inplace.bar_title": "Гэр бүлийг байранд нь засаж байна",
- "fam_inplace.cancelled": "Гэр бүлийн засварыг цуцалсан",
+ "fam_inplace.already": "Бүлийг аль хэдийн засаж байна: эхлээд дуусгах эсвэл цуцална уу",
+ "fam_inplace.bar_title": "Бүлийг байранд нь засаж байна",
+ "fam_inplace.cancelled": "Бүлийн засварыг цуцалсан",
  "fam_inplace.edit_hint": "Хэсгүүдийг ямар ч хэрэгслээр засаад дуусгана уу: бүх жишээ шинэчлэгдэнэ",
- "fam_inplace.not_editing": "Одоогоор гэр бүл засагдаагүй байна",
- "fam_inplace.one_instance": "Нэг гэр бүлийн жишээг сонгоно уу",
- "fam_inplace.updated": "Гэр бүл бүх жишээнд шинэчлэгдсэн"
+ "fam_inplace.not_editing": "Одоогоор бүл засагдаагүй байна",
+ "fam_inplace.one_instance": "Нэг бүлийн жишээг сонгоно уу",
+ "fam_inplace.updated": "Бүл бүх жишээнд шинэчлэгдсэн"
 }

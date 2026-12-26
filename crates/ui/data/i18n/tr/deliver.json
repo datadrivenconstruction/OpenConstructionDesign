@@ -50,8 +50,8 @@
  "deliver.card.after": "Uygula'dan sonra bu dosyaları yaz",
  "deliver.card.folder": "{dir} klasörüne",
  "deliver.busy": "Dosyalar yazılmadı: başka bir teslim hâlâ sürüyor. Bitince Dosya > Çizimler ve dosyalar'ı açın.",
- "deliver.done.undo_keeps": "Geri al bu dosyaları silmez.",
+ "deliver.busy_apply": "Uygulanmadı: başka bir teslim hâlâ sürüyor. Bitince yeniden uygulayın.",
  "deliver.card.exists": "{name} var: korunur, yeni dosya boş bir ad alır",
  "deliver.card.replace": "{name} dosyasını değiştir",
- "deliver.busy_apply": "Uygulanmadı: başka bir teslim hâlâ sürüyor. Bitince yeniden uygulayın."
+ "deliver.done.undo_keeps": "Geri al bu dosyaları silmez."
 }

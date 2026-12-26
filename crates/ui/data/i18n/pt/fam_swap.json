@@ -3,5 +3,11 @@
  "fam_swap.tip": "Substituir a família com as suas peças: o elemento mantém o hospedeiro e a posição, o tipo segue por nome ou tamanho. Um passo de anular.",
  "fam_swap.none_tip": "Nenhuma outra família desta categoria carregada ou na biblioteca",
  "fam_swap.lib": "biblioteca",
- "fam_swap.none": "este elemento não tem família para substituir"
+ "fam_swap.none": "este elemento não tem família para substituir",
+ "fam_swap.nest_new": "ainda não aninhada",
+ "fam_swap.nest_none_tip": "Nenhuma outra peça desta categoria está aninhada, carregada ou integrada",
+ "fam_swap.nest_own": "{target} (este elemento)",
+ "fam_swap.nest_reset": "Voltar à peça do tipo",
+ "fam_swap.nest_row": "Peça {name}",
+ "fam_swap.nest_tip": "Trocar esta peça aninhada apenas neste elemento: o tipo e os outros elementos mantêm-se. Um só passo de anulação."
 }

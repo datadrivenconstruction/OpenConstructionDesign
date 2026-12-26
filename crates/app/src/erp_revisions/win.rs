@@ -3,6 +3,7 @@
 //! The part of the ERP page: the revisions, the picked one, its added, changed and removed
 //! elements with the colours of the legend, and the steps through them.
 
+use crate::off_why::Why as _;
 use ddc_ui::theme::{space, Role};
 use ddc_ui::widgets::{self, Button, Cell, Column, RowState, Table};
 use egui::{self, Ui};
@@ -42,7 +43,7 @@ fn button(ui: &mut Ui, a: &EditorApp, label: &str, tip: &str, off: Option<&str>)
     });
     match off {
         Some(why) => {
-            r.inner.on_disabled_hover_text(c.t(why));
+            r.inner.why_hover(c.t(why));
             false
         }
         None => r.inner.clicked(),

@@ -12,22 +12,27 @@
 @group(1) @binding(5) var shadow_raw: texture_2d<f32>;
 // seen at every pixel of the pre-pass: x the element, yzw the plane of its face (`fs_seen`)
 @group(1) @binding(7) var id_tex: texture_2d<u32>;
+// how far back an edge can still show (line_gate.wgsl); one empty texel without that pass
+@group(1) @binding(8) var gate_tex: texture_2d<f32>;
 // leaf card pictures (`leaves.rs`): x coverage, y tone; broad-leaf layers 0..2, needles 3
 @group(0) @binding(3) var leaf_tex: texture_2d_array<f32>;
 @group(0) @binding(4) var leaf_smp: sampler;
 
-// packed vertex: 21 bits per axis (high 16 in x/y/z, low 5 in w); chunk origin and step are
-// in the placement row; normal is an octahedron, for a triangle taken from the provoking vertex (flat)
+// packed vertex: 16 bits per axis from the offset of its body and the number of its normal;
+// element, tag, offset, high bits of wide bodies and normals are in the table of the run (`vpack.rs`), chunk origin and
+// step in the placement row; the normal is an octahedron, for a triangle that of the provoking
+// vertex (flat)
 struct VIn {
+    @builtin(vertex_index) vid: u32,
     @location(0) q: vec4<u32>,
-    @location(1) oct: vec2<f32>,
-    @location(2) elem: u32,
-    @location(3) tag: u32,
     @location(4) m0: vec4<f32>,
     @location(5) m1: vec4<f32>,
     @location(6) m2: vec4<f32>,
     @location(7) m3: vec4<f32>,
 };
+@group(3) @binding(0) var vtab: texture_2d<u32>;
+// x: the first texel of this run's table in the page
+@group(3) @binding(1) var<uniform> vtab_at: vec4<u32>;
 struct VOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) world: vec3<f32>,
@@ -57,9 +62,40 @@ fn mix32(x: u32) -> u32 {
     return h ^ (h >> 16u);
 }
 
-fn vpos(q: vec4<u32>) -> vec3<f32> {
-    let lo = vec3<u32>(q.w & 31u, (q.w >> 5u) & 31u, (q.w >> 10u) & 31u);
-    return vec3<f32>((q.xyz << vec3<u32>(5u)) | lo);
+fn vt(i: u32) -> vec4<u32> {
+    let w = textureDimensions(vtab).x;
+    let t = vtab_at.x + i;
+    return textureLoad(vtab, vec2<i32>(i32(t % w), i32(t / w)), 0);
+}
+
+struct Vx { p: vec3<f32>, oct: vec2<f32>, elem: u32, tag: u32 };
+
+// the record of a vertex: the block index gives the first candidate, then forward by first vertex
+fn read_vertex(vid: u32, q: vec4<u32>) -> Vx {
+    let head = vt(0u);
+    let block = vid / 64u;
+    var r = vt(1u + block / 4u)[block % 4u];
+    loop {
+        if (r + 1u >= head.z || vt(head.x + (r + 1u) * 2u).x > vid) { break; }
+        r += 1u;
+    }
+    let rec = vt(head.x + r * 2u);
+    let off = vt(head.x + r * 2u + 1u);
+    let n = vt(head.y + q.w / 4u)[q.w % 4u];
+    let s = vec2<i32>(i32(n << 16u) >> 16u, i32(n) >> 16u);
+    var pos = off.xyz + q.xyz * rec.w;
+    // a body too wide for 16 bits: the high bits per axis, packed one vertex after another (`vpack.rs`)
+    if ((rec.w & 0x80000000u) != 0u) {
+        let n = vec3<u32>(rec.w, rec.w >> 4u, rec.w >> 8u) & vec3<u32>(15u);
+        let bit = off.w + vid * (n.x + n.y + n.z);
+        let w = bit / 32u;
+        let s = bit % 32u;
+        let high = (vt(w / 4u)[w % 4u] >> s) | ((vt((w + 1u) / 4u)[(w + 1u) % 4u] << (31u - s)) << 1u);
+        let h = vec3<u32>(high, high >> n.x, high >> (n.x + n.y)) & ((vec3<u32>(1u) << n) - 1u);
+        pos = off.xyz + (q.xyz | (h << vec3<u32>(16u)));
+    }
+    let p = vec3<f32>(pos);
+    return Vx(p, max(vec2<f32>(s) / 32767.0, vec2<f32>(-1.0)), rec.y, rec.z);
 }
 
 // octahedral normal decoding (published, Cigolle et al. 2014)
@@ -74,16 +110,17 @@ fn unoct(e: vec2<f32>) -> vec3<f32> {
 // instance: in w of the first columns - element id (low 16 bits + 1, high bits)
 fn xform(v: VIn) -> VOut {
     let m = mat4x4<f32>(vec4<f32>(v.m0.xyz, 0.0), vec4<f32>(v.m1.xyz, 0.0), vec4<f32>(v.m2.xyz, 0.0), v.m3);
-    let lp = vpos(v.q);
+    let x = read_vertex(v.vid, v.q);
+    let lp = x.p;
     var w = m * vec4<f32>(lp, 1.0);
-    var e = v.elem;
+    var e = x.elem;
     if (v.m0.w > 0.5) {
         e = (u32(v.m0.w + 0.5) - 1u) | (u32(v.m1.w + 0.5) << 16u);
     }
     // show-as-built: the element's offset moves the vertex (shadows follow)
     w = vec4<f32>(w.xyz + anim_off(e), w.w);
     // wind: crowns sway about their base, more the higher the vertex, each tree in its own phase
-    if (u.wind.x > 0.0 && (v.tag & 0xF0000000u) == 0x50000000u) {
+    if (u.wind.x > 0.0 && (x.tag & 0xF0000000u) == 0x50000000u) {
         let at0 = bitcast<vec3<u32>>(v.m3.xyz);
         let ph = f32(mix32(at0.x ^ mix32(at0.y)) & 1023u) * 0.00614;
         let hh = clamp(lp.z * 0.1, 0.0, 2.0);
@@ -102,17 +139,17 @@ fn xform(v: VIn) -> VOut {
     let det = dot(a, cross(b, c));
     let cof = mat3x3<f32>(cross(b, c), cross(c, a), cross(a, b));
     // the row carries the packing step (~1e-5): the adjugate is small, the length is restored here
-    o.nrm = normalize(cof * unoct(v.oct)) * select(1.0, -1.0, det < 0.0);
+    o.nrm = normalize(cof * unoct(x.oct)) * select(1.0, -1.0, det < 0.0);
     o.snrm = o.nrm;
     o.elem = e;
-    o.tag = v.tag;
+    o.tag = x.tag;
     o.uv = vec2<f32>(-1.0);
     o.face = vec3<f32>(0.0);
-    if (is_card(v.tag)) { o.uv = vec2<f32>(f32((v.tag >> 1u) & 1u), f32((v.tag >> 2u) & 1u)); }
+    if (is_card(x.tag)) { o.uv = vec2<f32>(f32((x.tag >> 1u) & 1u), f32((x.tag >> 2u) & 1u)); }
     let at = bitcast<vec3<u32>>(v.m3.xyz);
     o.seed = mix32(e * 0x9e3779b1u ^ mix32(at.x ^ mix32(at.y ^ mix32(at.z))));
     // hidden category: vertex outside the clip volume - the whole triangle is discarded
-    if (vertex_hidden(v.tag)) { o.clip = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
+    if (vertex_hidden(x.tag)) { o.clip = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
     return o;
 }
 
@@ -122,7 +159,7 @@ fn vs(v: VIn) -> VOut { return xform(v); }
 @vertex
 fn vs_light(v: VIn) -> VOut {
     var o = xform(v);
-    if (!vertex_hidden(v.tag)) { o.clip = u.light_vp * vec4<f32>(o.world, 1.0); }
+    if (!vertex_hidden(o.tag)) { o.clip = u.light_vp * vec4<f32>(o.world, 1.0); }
     return o;
 }
 
@@ -482,7 +519,9 @@ fn fs_ground(i: VOut) -> @location(0) vec4<f32> {
         // the painted meadow itself, opaque: it hides what lies in the ground, loses the sun in
         // shadow and the sky where it is occluded
         if (u.eye.z < u.view.w) { discard; }
-        return vec4<f32>(ground_at(i.world.xy, eye_len(i.world), s, ao, true) * u.tone.x, fade);
+        let t = eye_len(i.world);
+        // the same air as on the walls, or the meadow by the model is a clear disc in the mist
+        return vec4<f32>(haze_air(ground_at(i.world.xy, t, s, ao, true) * u.tone.x, t, i.world.z), fade);
     }
     let k = clamp((1.0 - s) * mix(0.22, 0.38, u.params.x) + (1.0 - ao) * 0.45, 0.0, 0.6);
     // shadow over a light shading of the ground: "over" of two layers in one output
@@ -537,6 +576,16 @@ fn palette(t: u32) -> vec3<f32> {
     }
 }
 
+// a face of a painted material wears its colour in the flat styles, whatever its class
+fn flat_colour(t: u32) -> vec3<f32> {
+    let l = tex_layer(t);
+    if (l > 0u && l <= 64u) {
+        let p = u.paint[(l - 1u) / 4u][(l - 1u) % 4u];
+        if (p > 0u) { return palette(0x40000000u | (p - 1u)); }
+    }
+    return palette(base_tag(t));
+}
+
 fn mark(c0: vec3<f32>, n: vec3<f32>, to_eye: vec3<f32>, selected: bool, hovered: bool, e: u32) -> vec3<f32> {
     // show-as-built recolour: fades from the track colour to the element's own
     let tn = anim_tint(e);
@@ -573,25 +622,34 @@ fn line_depth(i: VOut, px: f32) -> f32 {
     let z = i.clip.z;
     let ip = vec2<i32>(i.clip.xy);
     let last = vec2<i32>(textureDimensions(depth_tex)) - vec2<i32>(1);
+    let tol = 1e-4 + 1e-6 * max(max(abs(i.world.x), abs(i.world.y)), abs(i.world.z));
+    // the pixel itself first: most hidden lines lie under the face seen there, and then no
+    // neighbour has to be asked for its plane
+    let at = clamp(ip, vec2<i32>(0), last);
+    let seen = textureLoad(id_tex, at, 0);
+    let d = textureLoad(depth_tex, at, 0).x;
+    let id = seen.x;
     var lo = 2.0;
     var hi = 0.0;
     var under = false;
-    let tol = 1e-4 + 1e-6 * max(max(abs(i.world.x), abs(i.world.y)), abs(i.world.z));
+    if (id == i.elem) {
+        lo = min(lo, d);
+        hi = max(hi, d);
+    } else if (id != GROUND_ID) {
+        under = behind_plane(seen, i.world, tol, px);
+    }
     for (var k = 0; k < 9; k = k + 1) {
+        if (k == 4) { continue; }
         let q = clamp(ip + vec2<i32>(k % 3 - 1, k / 3 - 1), vec2<i32>(0), last);
-        let sq = textureLoad(id_tex, q, 0);
-        let e = sq.x;
-        let dq = textureLoad(depth_tex, q, 0).x;
+        let e = textureLoad(id_tex, q, 0).x;
         if (e == i.elem) {
+            let dq = textureLoad(depth_tex, q, 0).x;
             lo = min(lo, dq);
             hi = max(hi, dq);
-        } else if (e != GROUND_ID) {
-            under = under || behind_plane(sq, i.world, tol, px);
+        } else if (!under && e != GROUND_ID) {
+            under = behind_plane(textureLoad(id_tex, q, 0), i.world, tol, px);
         }
     }
-    let at = clamp(ip, vec2<i32>(0), last);
-    let d = textureLoad(depth_tex, at, 0).x;
-    let id = textureLoad(id_tex, at, 0).x;
     if (hi > 0.0) {
         if (z >= d || z >= (2.0 * lo - hi) * 0.9999) { return min(max(z, hi) * 1.00001, 1.0); }
         // an edge on the far side of its own body: its faces hide it
@@ -601,7 +659,6 @@ fn line_depth(i: VOut, px: f32) -> f32 {
     // space, not depth: both sides are f32 world points and a plane from the same pixel, so the
     // error is a few ulp of the coordinates (1 mm at 1 km), whatever the distance, slope or depth
     // format. Anything under a face (a covered bar) is off its plane by its full cover.
-    let seen = textureLoad(id_tex, at, 0);
     let o = bitcast<vec2<f32>>(seen.yz);
     let m = plane_normal(o);
     let off = dot(m, i.world) - bitcast<f32>(seen.w);
@@ -625,10 +682,12 @@ fn fs_line(i: VOut) -> LineOut {
     var o: LineOut;
     // the world size of a pixel along the line, before any branch
     let px = max(length(dpdx(i.world)), length(dpdy(i.world)));
-    o.color = line_ink(i);
-    o.depth = line_depth(i, px);
+    let px_m = length(dpdx(i.world)) + length(dpdy(i.world));
+    // far behind what is seen here: out after one read, before the dear part below
+    let gate = textureLoad(gate_tex, min(vec2<i32>(i.clip.xy), vec2<i32>(textureDimensions(gate_tex)) - vec2<i32>(1)), 0).x;
+    if (i.clip.z >= gate) { o.depth = line_depth(i, px); }
     // the far end is also the cleared depth: a hidden line must not pass where nothing is drawn
-    if (o.depth <= 0.0) { discard; }
+    if (o.depth <= 0.0) { discard; } else { o.color = line_ink_at(i, px_m); }
     return o;
 }
 
@@ -638,9 +697,9 @@ fn fs_line(i: VOut) -> LineOut {
 @vertex
 fn vs_ghost(v: VIn) -> VOut {
     var o = xform(v);
-    let t = v.tag & 0xF0007FFFu;
-    let face = v.tag < 0x80000000u && (v.tag & 0xF0000000u) != 0x10000000u && t != 26u && t != 27u;
-    if (face && cat_cov(v.tag) < 0.0) {
+    let t = o.tag & 0xF0007FFFu;
+    let face = o.tag < 0x80000000u && (o.tag & 0xF0000000u) != 0x10000000u && t != 26u && t != 27u;
+    if (face && cat_cov(o.tag) < 0.0) {
         o.clip = u.view_proj * vec4<f32>(o.world, 1.0);
     } else {
         o.clip = vec4<f32>(0.0, 0.0, -1.0, 1.0);
@@ -705,6 +764,10 @@ fn ground_px_m(px: vec2<f32>, z: f32) -> f32 {
 // Edges and the ground grid, apart from `shade`: a software adapter runs every branch of the
 // function a fragment is in, so a line must not pay for the materials of a face.
 fn line_ink(i: VOut) -> vec4<f32> {
+    return line_ink_at(i, length(dpdx(i.world)) + length(dpdy(i.world)));
+}
+
+fn line_ink_at(i: VOut, px_m: f32) -> vec4<f32> {
     let p = picked(i);
     let selected = p.x;
     let hovered = p.y;
@@ -721,7 +784,6 @@ fn line_ink(i: VOut) -> vec4<f32> {
         // wireframe and x-ray in the dark theme: light edges over a dark background
         if (dark > 0.5 && u.style.x > 2.5) { c = vec3<f32>(0.78, 0.81, 0.86); }
         // a pixel wider than a few centimetres sees many members: thinner ink, no grey haze
-        let px_m = length(dpdx(i.world)) + length(dpdy(i.world));
         return vec4<f32>(c, mix(0.55, 0.7, dark) * mix(1.0, 0.45, smoothstep(0.03, 0.25, px_m)));
     }
     // ground grid: thin, fades with distance from the look-at point (relative to camera distance)
@@ -779,7 +841,7 @@ fn shade(i: VOut) -> vec4<f32> {
     if (u.style.x > 0.5 && u.style.x < 1.5) {
         // consistent colours: category colour, slight per-face tint by slope, no shadows
         let k = 0.8 + 0.2 * abs(dot(n, normalize(vec3<f32>(0.35, 0.55, 0.76))));
-        return vec4<f32>(mark(palette(base_tag(i.tag)) * k, n, to_eye, selected, hovered, i.elem), 1.0);
+        return vec4<f32>(mark(flat_colour(i.tag) * k, n, to_eye, selected, hovered, i.elem), 1.0);
     }
 
     // hemisphere (sky/ground) + sun with soft transition and shadow + counter fill light
@@ -788,7 +850,7 @@ fn shade(i: VOut) -> vec4<f32> {
     let sun = wrap * sun_light(i.world, n);
     let fill = max(dot(n, normalize(vec3<f32>(0.6, 0.8, 0.3))), 0.0) * 0.10;
     let amb = u.light_dir.w;
-    var base = palette(base_tag(i.tag)) * tone;
+    var base = flat_colour(i.tag) * tone;
     // an imported service body has no system and so no colour: it still reads apart from a ghost
     if ((i.tag & 0xFF000000u) == 0x08000000u && ghosts_on()) { base = vec3<f32>(0.10, 0.36, 0.42); }
     var ao = ambient_occ_at(i.clip.xy, i.world);
@@ -798,7 +860,7 @@ fn shade(i: VOut) -> vec4<f32> {
     }
     let aoc = ao_bounce(ao, clamp(base, vec3<f32>(0.0), vec3<f32>(1.0)));
     var c = base * ((hemi * amb + fill) * aoc + vec3<f32>(1.0, 0.97, 0.92) * (1.0 - amb) * sun * mix(0.85, 1.0, ao));
-    c = haze(tone_neutral(c), eye_len(i.world));
+    c = haze(tone_neutral(c), eye_len(i.world), i.world.z);
     return vec4<f32>(mark(c, n, to_eye, selected, hovered, i.elem), 1.0);
 }
 

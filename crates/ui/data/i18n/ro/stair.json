@@ -17,5 +17,6 @@
  "railing.select_host": "Alege gazda",
  "railing.edge_gone": "Balustrade rămase pe loc deoarece muchia lor nu mai există: {n}",
  "railing.length": "Lungime",
- "stair.deleted_with": "cu {n} balustrade găzduite"
+ "stair.deleted_with": "cu {n} balustrade găzduite",
+ "stair.plan_up": "URCĂ"
 }

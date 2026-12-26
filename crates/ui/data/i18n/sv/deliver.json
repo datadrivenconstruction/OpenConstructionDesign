@@ -50,8 +50,8 @@
  "deliver.card.after": "Efter Tillämpa, skriv dessa filer",
  "deliver.card.folder": "till {dir}",
  "deliver.busy": "Filerna skrevs inte: en annan leverans pågår fortfarande. Öppna Arkiv > Ritningar och filer när den är klar.",
- "deliver.done.undo_keeps": "Ångra tar inte bort dessa filer.",
+ "deliver.busy_apply": "Inte verkställt: en annan leverans pågår fortfarande. Verkställ igen när den är klar.",
  "deliver.card.exists": "{name} finns: den behålls, den nya filen får ett ledigt namn",
  "deliver.card.replace": "Ersätt {name}",
- "deliver.busy_apply": "Inte verkställt: en annan leverans pågår fortfarande. Verkställ igen när den är klar."
+ "deliver.done.undo_keeps": "Ångra tar inte bort dessa filer."
 }

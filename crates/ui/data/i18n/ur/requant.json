@@ -1,0 +1,20 @@
+{
+ "requant.title": "مقداریں دوبارہ شمار کی گئیں",
+ "requant.show": "فہرست دکھائیں",
+ "requant.area": "رقبہ",
+ "requant.volume": "حجم",
+ "requant.length": "لمبائی",
+ "requant.surface": "سطح",
+ "requant.perimeter": "محیط",
+ "requant.count": "تعداد",
+ "requant.line": {
+  "one": "# مقدار بدل گئی: یہ ورژن اس کا حساب مختلف طرح کرتا ہے۔ محفوظ کرنے تک فائل ویسی ہی رہے گی۔",
+  "other": "# مقداریں بدل گئیں: یہ ورژن ان کا حساب مختلف طرح کرتا ہے۔ محفوظ کرنے تک فائل ویسی ہی رہے گی۔"
+ },
+ "requant.old.title": "پرانے اعداد",
+ "requant.old.warn": "اس منصوبے کی مقداریں اس ورژن نے شمار نہیں کیں۔ برآمد یا بھیجے گئے مواد میں پرانے اعداد ہوں گے۔",
+ "requant.newer": "یہ منصوبہ نئے ورژن سے شمار ہوا ہے۔ مقداریں جوں کی توں دکھائی جاتی ہیں۔",
+ "requant.continue": "جاری رکھیں",
+ "requant.recalc": "Recalculate",
+ "requant.moved": "Elements moved: {n}"
+}

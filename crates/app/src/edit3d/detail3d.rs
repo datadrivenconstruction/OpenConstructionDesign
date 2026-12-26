@@ -16,14 +16,15 @@ use super::pick::{ids, push_mesh, Cat, Target};
 use super::scene3d::{Part, TAG_RAILING};
 use crate::editor::opening_fill::{STEEL, STONE};
 use crate::editor::Editor;
+use crate::scene_origin::SceneOrigin;
 
 pub fn lod(ed: &Editor) -> Lod {
     crate::view_gfx_ui::lod_3d(&ed.model)
 }
 
-fn push(p: &mut Part, d: &Detail, z0: f64) {
+fn push(p: &mut Part, d: &Detail, o: SceneOrigin) {
     for (_, m) in &d.parts {
-        p.push(m, z0);
+        p.push(m, o);
     }
 }
 
@@ -35,14 +36,14 @@ pub fn railing(ed: &Editor, id: i64) -> Option<Part> {
         return None;
     }
     let mut p = Part::new(Target::new(Cat::Railing, id), TAG_RAILING);
-    push(&mut p, &d, ed.elevation);
+    push(&mut p, &d, ed.scene_origin());
     Some(p)
 }
 
 /// Nosings of the stair's treads, added to its body.
 pub fn stair_nosings(ed: &Editor, id: i64, p: &mut Part) {
     if let Ok(s) = ed.model.stair_layout(id) {
-        push(p, &stair::nosings(&s, ed.detail.nosing, lod(ed)), ed.elevation);
+        push(p, &stair::nosings(&s, ed.detail.nosing, lod(ed)), ed.scene_origin());
     }
 }
 
@@ -56,7 +57,8 @@ pub fn section_bar(s: &ddc_model::MemberShape, a: Vec3, b: Vec3, up: Vec3, lod: 
     let mut m = Mesh::default();
     section::bar(&mut m, s, f(a), f(b), f(up), lod);
     let (mut pos, mut tris) = (vec![], vec![]);
-    push_mesh(&mut pos, &mut tris, &m, 0.0);
+    // the mesh is built from scene points already
+    push_mesh(&mut pos, &mut tris, &m, SceneOrigin::default());
     (pos, tris)
 }
 
@@ -247,7 +249,7 @@ pub fn roof_edges(ed: &Editor, lv: i64) -> Vec<Part> {
         for (mat, mesh) in &e.parts {
             let rgb = if *mat == Mat::Stone { STONE } else { STEEL };
             let mut p = Part::new(Target::new(Cat::Roof, id), ddc_render::tag_rgb(rgb, false));
-            p.push(mesh, ed.elevation);
+            p.push(mesh, ed.scene_origin());
             out.push(p);
         }
     }

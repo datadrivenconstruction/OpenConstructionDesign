@@ -1,0 +1,20 @@
+{
+ "requant.title": "Quantités recalculées",
+ "requant.show": "Afficher la liste",
+ "requant.area": "surface",
+ "requant.volume": "volume",
+ "requant.length": "longueur",
+ "requant.surface": "surface extérieure",
+ "requant.perimeter": "périmètre",
+ "requant.count": "nombre",
+ "requant.line": {
+  "one": "# quantité a changé : cette version la calcule autrement. Le fichier reste tel quel jusqu'à l'enregistrement.",
+  "other": "# quantités ont changé : cette version les calcule autrement. Le fichier reste tel quel jusqu'à l'enregistrement."
+ },
+ "requant.old.title": "Anciennes valeurs",
+ "requant.old.warn": "Les quantités de ce projet n'ont pas été calculées par cette version. Ce que vous exportez ou envoyez contient les anciennes valeurs.",
+ "requant.newer": "Ce projet a été calculé par une version plus récente. Ses quantités sont affichées telles quelles.",
+ "requant.continue": "Continuer",
+ "requant.recalc": "Recalculer",
+ "requant.moved": "Éléments déplacés : {n}"
+}

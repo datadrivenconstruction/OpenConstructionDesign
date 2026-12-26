@@ -165,6 +165,7 @@ impl PlanView {
     }
 }
 
+#[derive(Clone)]
 pub(crate) struct WallRow {
     pub(crate) id: i64,
     pub(crate) a: P,
@@ -772,14 +773,19 @@ impl Model {
         let annots = self.dims(spec.level)?;
         let implicit = bbox[0].is_finite() && annots.is_empty();
         let no_annots = annots.is_empty();
+        let mut square = None;
         if !bbox[0].is_finite() {
             bbox = [0.0; 4];
         } else if implicit {
-            prims.extend(dims(walls, &ops_all, bbox));
+            let sq = crate::views_axes::Square::of(walls, &prims, bbox);
+            let mut own = dims(&sq.walls, &ops_all, sq.bbox);
             let flat: Vec<(usize, f64, f64)> = ops_all.iter().map(|(i, o)| (*i, o.along, o.width)).collect();
-            prims.extend(crate::views_inner::opening_chains(walls, &flat, bbox));
-            prims.extend(crate::views_inner::oblique_chains(walls, &flat));
-            prims.extend(self.inner_room_dims(spec.level)?);
+            own.extend(crate::views_inner::opening_chains(&sq.walls, &flat, sq.bbox));
+            own.extend(crate::views_inner::oblique_chains(&sq.walls, &flat));
+            own.extend(self.inner_room_dims(spec.level, sq.turn)?);
+            sq.back(&mut own);
+            prims.extend(own);
+            square = Some(sq);
         }
         prims.extend(annots.into_iter().map(|a| ViewPrim::Annot {
             dim: a.id,
@@ -836,8 +842,8 @@ impl Model {
                 bubbles,
             });
         }
-        if implicit {
-            crate::views_axes::grid_chains(&mut prims, bbox);
+        if let Some(sq) = &square {
+            sq.grid_chains(&mut prims);
         } else if no_annots && !prims.iter().any(|p| matches!(p, ViewPrim::Cut { .. })) {
             // a frame-only level (no walls cut): the axis chains span the grid itself
             let mut gbb = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];

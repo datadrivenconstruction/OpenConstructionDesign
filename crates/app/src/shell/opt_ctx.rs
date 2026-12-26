@@ -4,6 +4,7 @@
 //! its category and count with a clear button, the wall type for walls, isolate, and the Modify
 //! tools with their codes, so a selection never hides them in a tab. Pure decisions
 //! first, drawing after; texts come from the catalog passed in, never from the global language.
+use crate::off_why::Why as _;
 use super::prop_rows::WallVals;
 use super::{browser, tool_opts, type_dialog, type_items};
 use crate::editor::{Editor, Sel};
@@ -143,8 +144,7 @@ fn modify_row(ui: &mut egui::Ui, th: &Theme, icons: &mut IconCache, mods: &[ModB
     let mut run = None;
     for m in mods {
         let on = m.reason.is_none();
-        let resp = ui
-            .add_enabled_ui(on, |ui| {
+        let resp = crate::off_why::greyed(ui, on, |ui| {
                 if captions {
                     return widgets::Button::quiet(&m.label).small().show_icon(ui, th, icons, &m.icon);
                 }
@@ -152,7 +152,7 @@ fn modify_row(ui: &mut egui::Ui, th: &Theme, icons: &mut IconCache, mods: &[ModB
                 r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, on, &m.label));
                 r
             })
-            .inner;
+            .inner.why_text(m.reason.as_deref().unwrap_or_default());
         let reason = m.reason.as_deref().unwrap_or("");
         let resp = widgets::rich_tooltip_reason(resp, th, &m.name, "", &m.code, reason);
         if on && resp.clicked() {
@@ -259,6 +259,7 @@ pub(super) fn selected(
     avail: f32,
     isolate: (&str, &str),
     mods: &[ModBtn],
+    with_type: bool,
 ) -> Out {
     let mut out = Out::default();
     let text = chip_text(c, &ed.selection);
@@ -268,7 +269,7 @@ pub(super) fn selected(
         return out;
     }
     let ids = wall_ids(&ed.selection);
-    if !ids.is_empty() {
+    if with_type && !ids.is_empty() {
         widgets::vdivider(ui, th, th.d().control);
         wall_type(ui, th, c.lang == Lang::Ru, ed, &ids);
     }

@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "导出 gbXML…",
+ "cmd.data.export_gbxml.desc": "将能耗分析模型保存为 gbXML 7.03 文件：由房间生成的空间、带相邻关系的表面、门窗、带各层与 U 值的构造。",
+ "cmd.data.export_idf": "导出 IDF…",
+ "cmd.data.export_idf.desc": "将能耗分析模型保存为 EnergyPlus 24.2 输入文件（IDF）：由房间生成的热区、带相邻关系的表面、门窗、带各层的构造。",
+ "energy.cancelled": "已取消能耗模型导出，未写入任何文件",
+ "energy.failed": "能耗模型导出失败：{error}",
+ "energy.saved": "能耗模型已保存：{path}（{what}）",
+ "energy.saved_notes": "能耗模型已保存：{path}（{what}）；{n} 条备注，第一条：{first}",
+ "energy.stage.build": "正在构建能耗模型",
+ "fmenu.export.gbxml": "gbXML 能耗模型（.gbxml）",
+ "fmenu.export.idf": "EnergyPlus 能耗模型（.idf）",
+ "api.cmd.export_energy": "将能耗模型导出为 gbXML 或 EnergyPlus"
+}

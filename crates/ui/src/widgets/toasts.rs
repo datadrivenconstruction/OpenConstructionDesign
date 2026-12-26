@@ -82,9 +82,20 @@ fn clock_id() -> egui::Id {
 const EXPIRY_SLACK: f64 = 0.02;
 /// Longest step of an unplanned frame (one that came before the asked wait).
 const MAX_STEP: f64 = 0.25;
-/// Rows a toast's message and its details take at most.
+/// Rows an error's message and a toast's details take at most: an error can carry a whole dump.
 pub const TEXT_ROWS: usize = 4;
+/// Rows of any other message: the longest notice of a calculation stands whole.
+pub const NOTE_ROWS: usize = 16;
 pub const DETAIL_ROWS: usize = 3;
+/// Height of a card besides its message: margins, details and one row of buttons.
+const CARD_REST_H: f32 = 108.0;
+
+/// Rows a message may take when `cards` share the height `room`: a tall window shows
+/// [`NOTE_ROWS`], a low one fewer, so that the top card never leaves the window.
+pub fn note_rows(room: f32, cards: usize, row_h: f32) -> usize {
+    let card = (room - MORE_H) / cards.max(1) as f32 - space::SM - CARD_REST_H;
+    ((card / row_h.max(1.0)).floor().max(0.0) as usize).clamp(TEXT_ROWS, NOTE_ROWS)
+}
 
 /// Life to take off the toasts for `elapsed` seconds since the last frame, when that frame
 /// asked to be woken after `asked` seconds: a frame later than that (a stall) counts only
@@ -183,6 +194,7 @@ pub fn show_clear(
         stack_height_in(ctx, shown.len(), q.overflow() > 0),
     );
     let at = corner(screen, bottom, size, keep) - screen.right_bottom();
+    let room = screen.height() + at.y;
     let area = egui::Area::new(egui::Id::new("ddc.toasts"))
         .anchor(Align2::RIGHT_BOTTOM, at + Vec2::new(slide, 0.0))
         .order(crate::z::Z::Toast.order())
@@ -201,6 +213,7 @@ pub fn show_clear(
             for (i, &li) in shown.iter().enumerate() {
                 let t = &q.live[li];
                 let col = super::surface::Tone::of_level(t.level).foreground(th.sem());
+                let mut body_rect = Rect::NOTHING;
                 let r = egui::Frame::popup(ui.style())
                     .inner_margin(egui::Margin::symmetric(space::MD as i8, space::SM as i8))
                     .corner_radius(th.radius("lg"))
@@ -224,15 +237,23 @@ pub fn show_clear(
                             }
                             ui.scope(|ui| {
                                 ui.set_width(CARD_W - ICON_W - CLOSE_W - space::LG);
-                                ui.vertical(|ui| {
+                                let body = ui.vertical(|ui| {
                                     // a choice toast leads with a title, its line explains it
                                     let role = if t.actions.is_empty() { Role::Body } else { Role::BodyStrong };
                                     // a long error is cut to a few rows; the full text is on hover and on Copy
-                                    super::text::wrapped_label(ui, &text, th.font(role), th.c("text.primary"), TEXT_ROWS);
+                                    let row_h = ui.fonts(|f| f.row_height(&th.font(role)));
+                                    let rows = if t.level == Level::Error {
+                                        TEXT_ROWS
+                                    } else {
+                                        note_rows(room, shown.len(), row_h)
+                                    };
+                                    super::text::wrapped_label(ui, &text, th.font(role), th.c("text.primary"), rows);
                                     if let Some(d) = t.details.as_deref().filter(|d| !d.is_empty()) {
                                         super::text::wrapped_label(ui, d, th.font(Role::Caption), th.c("text.secondary"), DETAIL_ROWS);
                                     }
                                 });
+                                body_rect = body.response.rect;
+                                body_rect.max.x = ui.max_rect().right();
                             });
                             let (cr, _) =
                                 ui.allocate_exact_size(Vec2::splat(CLOSE_W), Sense::hover());
@@ -294,6 +315,13 @@ pub fn show_clear(
                     });
                 if r.response.contains_pointer() {
                     hovered = Some(i);
+                    // a click on the text closes a message that goes by itself; an error and a
+                    // choice wait for their own buttons
+                    let passing = t.level != Level::Error && t.actions.is_empty();
+                    let at = ui.input(|x| x.pointer.primary_clicked().then(|| x.pointer.interact_pos()).flatten());
+                    if passing && at.is_some_and(|p| body_rect.contains(p)) {
+                        close = Some(li);
+                    }
                 }
             }
         });
@@ -695,6 +723,10 @@ mod tests {
 
     /// One idle frame at `time`; returns the repaint the frame asked for.
     fn idle_at(ctx: &egui::Context, q: &mut Toasts, time: f64) -> std::time::Duration {
+        idle_with(ctx, q, time, vec![])
+    }
+
+    fn idle_with(ctx: &egui::Context, q: &mut Toasts, time: f64, events: Vec<Event>) -> std::time::Duration {
         let (th, cat) = (
             Theme::new(crate::Mode::Light, crate::Density::Compact),
             Catalog::new(crate::Lang::En),
@@ -702,6 +734,7 @@ mod tests {
         let input = RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1280.0, 720.0))),
             time: Some(time),
+            events,
             ..Default::default()
         };
         let out = ctx.run(input, |c| {
@@ -742,6 +775,84 @@ mod tests {
         assert!(q.live.is_empty(), "expired on the planned frame");
         idle_at(&ctx, &mut q, 4.5);
         assert_eq!(idle_at(&ctx, &mut q, 4.6), std::time::Duration::MAX, "after {d:?}");
+    }
+
+    /// Where the text of the first card stands: left of its close target.
+    fn text_of_first(ctx: &egui::Context) -> egui::Pos2 {
+        let close = ctx.read_response(close_id(0)).expect("close target drawn").rect;
+        egui::pos2(close.left() - 200.0, close.center().y)
+    }
+
+    #[test]
+    fn the_time_of_a_message_stands_still_under_the_pointer() {
+        let ctx = crate::theme::headless_ctx();
+        let mut q = Toasts::default();
+        q.push(Level::Info, "The sheet was saved in the folder of the project", None);
+        for i in 0..40 {
+            idle_at(&ctx, &mut q, f64::from(i) * 0.02);
+        }
+        let on = text_of_first(&ctx);
+        idle_with(&ctx, &mut q, 0.9, vec![Event::PointerMoved(on)]);
+        idle_at(&ctx, &mut q, 1.0);
+        let left = q.live[0].left;
+        for i in 0..60 {
+            idle_at(&ctx, &mut q, 1.0 + f64::from(i));
+        }
+        assert_eq!(q.live[0].left, left, "a minute under the pointer");
+        idle_with(&ctx, &mut q, 60.0, vec![Event::PointerMoved(egui::pos2(5.0, 5.0))]);
+        for i in 0..80 {
+            idle_at(&ctx, &mut q, 60.0 + f64::from(i) * 0.1);
+        }
+        assert!(q.live.is_empty(), "it goes once the pointer is away");
+    }
+
+    #[test]
+    fn three_long_messages_stay_inside_a_low_window() {
+        let (th, cat) = (
+            Theme::new(crate::Mode::Light, crate::Density::Compact),
+            Catalog::new(crate::Lang::En),
+        );
+        let long = "Check this result before use, some loads found no support. ".repeat(20);
+        for h in [600.0, 700.0, 1000.0] {
+            let ctx = crate::theme::headless_ctx();
+            let mut q = Toasts::default();
+            for i in 0..4 {
+                q.push(Level::Warning, format!("{i} {long}"), Some("Undo".into()));
+                q.push_details(Level::Warning, format!("d{i} {long}"), long.clone());
+            }
+            let input = RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1280.0, h))),
+                ..Default::default()
+            };
+            for _ in 0..3 {
+                let _ = ctx.run(input.clone(), |c| {
+                    show(c, &th, &cat, &mut q, 24.0);
+                });
+            }
+            let stack = stack_height_in(&ctx, 3, true);
+            assert!(stack > 200.0 && stack <= h - 24.0 - space::SM, "{stack} in {h}");
+        }
+        assert_eq!(note_rows(850.0, 1, 18.0), NOTE_ROWS);
+        assert_eq!(note_rows(100.0, 3, 18.0), TEXT_ROWS);
+    }
+
+    #[test]
+    fn a_click_on_the_text_closes_a_message_but_no_error_and_no_choice() {
+        use crate::notify::ToastAction;
+        let after = |push: &dyn Fn(&mut Toasts)| {
+            let ctx = crate::theme::headless_ctx();
+            let mut q = Toasts::default();
+            push(&mut q);
+            frames(&ctx, &mut q);
+            let p = text_of_first(&ctx);
+            let (act, _) = click(&ctx, &mut q, p);
+            assert_eq!(act, None);
+            q.live.len()
+        };
+        assert_eq!(after(&|q| q.push(Level::Warning, "Check the loads of the frame before use", None)), 0);
+        assert_eq!(after(&|q| q.push(Level::Error, "The file could not be read to its end", None)), 1);
+        let later = || vec![ToastAction::new("Later", "x.later", false)];
+        assert_eq!(after(&|q| q.push_choice(Level::Info, "A new version is available now", None, later())), 1);
     }
 
     #[test]

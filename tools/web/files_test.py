@@ -227,7 +227,7 @@ def only_the_chosen_language_is_loaded(p):
         p.g.evaluate("(c) => ED.set_locale(c)", code)
         p.g.wait_for_timeout(3500)
         p.shot(f"lang_{code}")
-        got[code] = sorted({m[1] for s in SEEN if (m := re.search(r"/((?:i18n|fonts)/[^/]+)$", s))})
+        got[code] = sorted({m[1] for s in SEEN if (m := re.search(r"/((?:i18n|help|fonts)/[^/]+)$", s))})
     texts = all([f"i18n/{c}.json" in v and sum(x.startswith("i18n/") for x in v) == 1 for c, v in got.items()])
     fonts = all(any(x.startswith("fonts/") for x in v) for c, v in got.items() if c != "de") and not any(x.startswith("fonts/") for x in got["de"])
     p.g.evaluate("ED.set_locale('de')")

@@ -34,6 +34,38 @@ fn p3(p: V3) -> (f64, f64, f64) {
     (p.x, p.y, p.z)
 }
 
+/// Property of a run whose listed ends ("start", "end") meet others with no fitting between them;
+/// present on every run of such a joint, empty where only another run ends on its side.
+pub const OPEN_JOINT: &str = "DDC_Mep.OpenJoint";
+
+/// Words of [`OPEN_JOINT`] beside "start" and "end": `port0:<pair>` at the start and `port1:<pair>`
+/// at the end of the run; the two ends an imported file connects carry the same `<pair>`.
+const OPEN_LINKED: [&str; 2] = ["port0:", "port1:"];
+
+/// The end (0 start, 1 end) and the pair that `word` of [`OPEN_JOINT`] names.
+fn open_link(word: &str) -> Option<(u8, &str)> {
+    (0u8..2).find_map(|end| Some((end, word.strip_prefix(OPEN_LINKED[usize::from(end)])?)))
+}
+
+/// Connections the words of [`OPEN_JOINT`] state: the end of the run and the pair it is in.
+pub fn open_links(words: &str) -> impl Iterator<Item = (u8, &str)> {
+    words.split(',').filter_map(open_link)
+}
+
+/// `words` with exactly these connections.
+pub fn with_open_links(words: &str, links: &[(u8, String)]) -> String {
+    let kept = words.split(',').filter(|w| !w.is_empty() && open_link(w).is_none()).map(str::to_string);
+    let stated = links.iter().map(|(end, pair)| format!("{}{pair}", OPEN_LINKED[usize::from(*end)]));
+    kept.chain(stated).collect::<Vec<_>>().join(",")
+}
+
+/// `words` of a run whose end `gone` went to another run.
+pub(crate) fn without_open_end(words: &str, gone: u8) -> String {
+    let name = ["start", "end"][usize::from(gone)];
+    let stays = |w: &&str| !w.is_empty() && *w != name && open_link(w).is_none_or(|l| l.0 != gone);
+    words.split(',').filter(stays).collect::<Vec<_>>().join(",")
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct RunSpec {
     pub system: i64,
@@ -954,7 +986,7 @@ impl Model {
             .iter()
             .map(|&i| read_run(&self.db, i))
             .collect::<Result<_, _>>()?;
-        self.network_of(ids, specs, ports)
+        self.network_of(ids, specs, ports, None)
     }
 
     /// Systems whose network cannot be built (no room for a fitting, too many branches), with
@@ -985,6 +1017,8 @@ impl Model {
         ids: Vec<i64>,
         specs: Vec<RunSpec>,
         ports: &[WorldPort],
+        // a run whose corners must all be built: none is given up to fit a short leg
+        strict: Option<i64>,
     ) -> Result<MepNetwork, Error> {
         // consecutive coinciding points give zero-length segments: the direction is NaN in all fittings
         let mut pts: Vec<Vec<V3>> = specs.iter().map(|s| dedup_pts(s.pts())).collect();
@@ -1030,13 +1064,26 @@ impl Model {
                 }
             }
         }
+        // runs that meet with an open joint: no node, tap or fitting between them
+        let mut st = self.db.prepare_cached("SELECT ref, CAST(value AS TEXT) FROM prop WHERE kind='mep_run' AND key=?1")?;
+        let open: HashMap<i64, String> = st
+            .query_map([OPEN_JOINT], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        let apart = |run: i64, tag: u8| {
+            let end = match tag {
+                0 => "start",
+                1 => "end",
+                _ => return false,
+            };
+            open.get(&run).is_some_and(|v| v.split(',').any(|x| x == end))
+        };
         // taps: an end of one run at the middle of another in the same system; candidates are
         // ends from grid cells along the run (order j, end as in a full scan)
         let mut splits: Vec<Vec<(usize, V3)>> = vec![vec![]; ids.len()];
         let ends = EndGrid::new(&pts);
         for (i, pi) in pts.iter().enumerate() {
             for (j, end) in ends.near(pi) {
-                if i == j || specs[i].system != specs[j].system {
+                if i == j || specs[i].system != specs[j].system || (apart(ids[j], end) && open.contains_key(&ids[i])) {
                     continue;
                 }
                 let pj = &pts[j];
@@ -1120,7 +1167,11 @@ impl Model {
                 };
                 let (kx, ky, kz) = key(p);
                 let mut found = None;
+                let alone = apart(edges[ei].run, edges[ei].end_tag[end]);
                 'f: for dx in -1..=1 {
+                    if alone {
+                        break;
+                    }
                     for dy in -1..=1 {
                         for dz in -1..=1 {
                             for &n in grid.get(&(kx + dx, ky + dy, kz + dz)).into_iter().flatten() {
@@ -1135,9 +1186,11 @@ impl Model {
                 let n = found.unwrap_or_else(|| {
                     node_pts.push(p);
                     arms.push(vec![]);
-                    grid.entry((kx, ky, kz))
-                        .or_default()
-                        .push(node_pts.len() - 1);
+                    if !alone {
+                        grid.entry((kx, ky, kz))
+                            .or_default()
+                            .push(node_pts.len() - 1);
+                    }
                     node_pts.len() - 1
                 });
                 edges[ei].nodes[end] = n;
@@ -1403,7 +1456,8 @@ impl Model {
         }
         for e in &edges {
             let s = &specs[e.spec];
-            let pieces = route_fitted(&e.pts, &|u| s.radius(u), (e.trim[0], e.trim[1]), e.roll)
+            let route = if strict == Some(e.run) { mep::route_rolled } else { route_fitted };
+            let pieces = route(&e.pts, &|u| s.radius(u), (e.trim[0], e.trim[1]), e.roll)
                 .map_err(|x| {
                     let len: f64 = e.pts.windows(2).map(|w| (w[1] - w[0]).len()).sum();
                     let pts: Vec<String> = e
@@ -1583,7 +1637,7 @@ impl Model {
     }
 
     /// Structure bodies for intersections: walls (arc walls by chords, under their top profile), slabs (with
-    /// openings, no slope), columns and beams (convex, a bent beam in slices).
+    /// openings and shafts, no slope), columns and beams (convex, a bent beam in slices).
     pub(crate) fn structure_bodies(&self) -> Result<Bodies, Error> {
         let (mut ids, mut out) = (vec![], vec![]);
         {
@@ -1710,10 +1764,20 @@ impl Model {
                 }
                 rings[ring as usize].push(v2(x, y));
             }
-            if let Some((outer, holes)) = rings.split_first() {
-                ids.push(("slab", id));
-                out.push(Body::prism_with_holes(outer, holes, top - t, top));
+            if rings.is_empty() {
+                continue;
             }
+            // shafts and sketched openings are out of the slab, as in its mesh and quantities
+            let cut = crate::cuts::cut_region(&self.db, "slab", id, &rings, top - t, top)?;
+            let mut pieces = vec![];
+            for (outer, holes) in &cut.pieces {
+                for (ring, sign) in std::iter::once((outer, 1.0)).chain(holes.iter().map(|h| (h, -1.0))) {
+                    let tris = ddc_geom::poly::convex_pieces(ring);
+                    pieces.extend(tris.iter().map(|c| (Convex::prism(c, top - t, top), sign)));
+                }
+            }
+            ids.push(("slab", id));
+            out.push(Body::new(pieces));
         }
         let arcs: HashMap<i64, V2> = {
             let mut st = self.db.prepare("SELECT id, bx-ax, by-ay FROM beam WHERE bulge<>0")?;
@@ -1968,6 +2032,7 @@ pub use cable::{
     cable_log_csv, AmpTable, CableInput, CableRow, CableRules, Conductor, CurrentSource, Laying, LoadType,
     Standard, RuleFinding, MODEL_NOTE as CABLE_MODEL_NOTE, Sized as CableSized,
 };
+pub use autoroute::{Blocks as MepBlocks, Exit as MepExit, Stand as MepStand};
 pub use autoroute::{LayoutPart, NetReq, Planned, RouteFrom, RouteMetrics, VARIANTS};
 pub use build::{Built, MepBuild, SysRef};
 pub(crate) use circuit::{migrate as migrate_circuits, prune as prune_circuits};

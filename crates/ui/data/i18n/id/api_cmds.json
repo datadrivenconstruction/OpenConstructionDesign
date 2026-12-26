@@ -104,5 +104,13 @@
  "api.cmd.restore_version": "Minta pemulihan versi yang disimpan",
  "api.cmd.plan_rooms": "Denah lantai dari daftar ruang, beserta angkanya",
  "api.cmd.layout_services": "Rencanakan instalasi seluruh bangunan",
- "api.cmd.place_underlay": "Tempatkan gambar lampiran atau halaman PDF hasil pindai di bawah denah pada skala yang diketahui"
+ "api.cmd.place_underlay": "Tempatkan gambar lampiran atau halaman PDF hasil pindai di bawah denah pada skala yang diketahui",
+ "api.cmd.list_loads": "Daftar beban pada elemen",
+ "api.cmd.list_clashes": "Daftar uji dan grup benturan",
+ "api.cmd.review_clashes": "Atur status, penanggung jawab dan komentar benturan",
+ "api.cmd.convert_coordinates": "Konversi posisi antarsistem koordinat, dengan grid nasional dan ketinggian",
+ "api.cmd.journal_read": "Catatan suntingan: siapa, kapan, apa",
+ "api.cmd.run_modal_analysis": "Jalankan analisis modal",
+ "api.cmd.save_version": "Simpan versi bernama",
+ "api.cmd.site_context": "Konteks tapak: tetangga dan data peta, jarak, jam matahari dan bayangan"
 }

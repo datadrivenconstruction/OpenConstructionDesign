@@ -6,13 +6,15 @@
 //! (the tool or the button) brings exactly that back.
 
 use super::sets::Key;
-use super::view_tools::{Legend, ViewCmd};
+use super::view_tools::{CutAsk, Legend, Look, ViewCmd};
 use crate::editor::Sel;
 use crate::isolate::{Part, Temp};
 use crate::shell::EditorApp;
 use crate::view_gfx_ui::GfxLayer;
 use ddc_geom::{v2, V2};
 use ddc_model::ElKey;
+use ddc_render::glam::Vec3;
+use ddc_render::Aabb;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -31,6 +33,15 @@ struct Saved {
     center: V2,
     scale: f64,
     camera: ddc_render::OrbitCamera,
+    view3d: bool,
+    section: Option<i64>,
+    section_box: Option<Aabb>,
+    section_plane: Option<crate::view3d::section_plane::Cut>,
+    free: Option<crate::view3d::free_plane::FreePlane>,
+    turn: f32,
+    caps: bool,
+    level_view: Option<(i64, f64)>,
+    fitted: bool,
 }
 
 struct Tint {
@@ -113,6 +124,15 @@ fn remember(app: &EditorApp) {
                 center: app.plan.center,
                 scale: app.plan.scale,
                 camera: app.view.camera.clone(),
+                view3d: app.view3d,
+                section: app.section,
+                section_box: app.view.section_box,
+                section_plane: app.view.section_plane,
+                free: app.view.free,
+                turn: app.view.turn,
+                caps: app.view.nav.caps,
+                level_view: app.view.nav.level_view,
+                fitted: !app.view.needs_fit(),
             });
         }
     });
@@ -232,7 +252,13 @@ pub fn apply(app: &mut EditorApp, cmd: &ViewCmd) -> Vec<ElKey> {
             color(lg.clone());
             vec![]
         }
+        ViewCmd::Look(l) => {
+            remember(app);
+            look(app, l);
+            vec![]
+        }
         ViewCmd::ThreeD { fit, section_box } => {
+            remember(app);
             three_d(app, *fit, *section_box);
             vec![]
         }
@@ -242,6 +268,16 @@ pub fn apply(app: &mut EditorApp, cmd: &ViewCmd) -> Vec<ElKey> {
                 (d.on_sheets, d.print_grey) = (on.unwrap_or(d.on_sheets), grey.unwrap_or(d.print_grey));
             }
             ds.touch();
+            vec![]
+        }
+        ViewCmd::PlaceBeside(p) => {
+            let ds = &mut app.plan.drawings;
+            let held = ds.list.iter().map(|d| (d.name.as_str(), d.level, &d.u));
+            if let Some(p) = super::place_underlay::beside(held, p) {
+                ds.add_underlay(p.underlay.clone(), 1.0, &p.name, None, p.level, crate::drawing::Origin::AsIs, ddc_geom::v2(0.0, 0.0));
+                ds.record_import();
+                crate::far_note::arrived(app);
+            }
             vec![]
         }
         ViewCmd::PlaceUnderlay(p) => {
@@ -277,6 +313,47 @@ fn three_d(app: &mut EditorApp, fit: bool, section_box: Option<bool>) {
     }
     if fit {
         app.view.refit();
+    }
+}
+
+/// Model metres to the scene (heights are from the level elevation there), then camera and cut.
+/// No undo step of its own: `reset` is the one step back.
+fn look(app: &mut EditorApp, l: &Look) {
+    app.view3d = true;
+    app.section = None;
+    let o = app.ed.scene_origin();
+    let at = |p: [f64; 3]| o.to_scene(p);
+    if let Some(cut) = &l.cut {
+        let v = &mut app.view;
+        (v.section_box, v.section_plane, v.free, v.turn) = (None, None, None, 0.0);
+        v.nav.level_view = None;
+        v.boxed.clear();
+        match cut {
+            CutAsk::Off => {}
+            CutAsk::Box { min, max, turn } => {
+                v.section_box = Some(Aabb { min: at(*min), max: at(*max) });
+                v.turn = *turn;
+                v.nav.caps = true;
+            }
+            CutAsk::Plane { point, normal } => {
+                let n = Vec3::from(normal.map(|v| v as f32));
+                v.free = crate::view3d::free_plane::FreePlane::new(at(*point), n);
+                v.nav.caps = true;
+            }
+        }
+    }
+    app.view.nav.anim = None;
+    app.view.nav.walk = None;
+    let cam = &mut app.view.camera;
+    if let Some((yaw, pitch)) = l.from {
+        (cam.yaw, cam.pitch) = (yaw, pitch);
+    }
+    if let Some((lo, hi)) = l.frame {
+        let far = cam.scene_radius;
+        // a square frame fits whatever the window's shape is
+        cam.fit(&Aabb { min: at(lo), max: at(hi) }, 1.0);
+        cam.scene_radius = cam.scene_radius.max(far);
+        app.view.keep_camera();
     }
 }
 
@@ -322,6 +399,21 @@ pub fn reset(app: &mut EditorApp) {
     app.plan.center = v.center;
     app.plan.scale = v.scale;
     app.view.camera = v.camera;
+    app.view3d = v.view3d;
+    app.section = v.section;
+    app.view.section_box = v.section_box;
+    app.view.section_plane = v.section_plane;
+    app.view.free = v.free;
+    app.view.turn = v.turn;
+    app.view.nav.caps = v.caps;
+    app.view.nav.level_view = v.level_view;
+    app.view.boxed.clear();
+    // a fit still pending would move the camera just restored
+    if v.fitted {
+        app.view.keep_camera();
+    } else {
+        app.view.refit();
+    }
 }
 
 /// Another project: the kept view belongs to the old one and is dropped, not restored.

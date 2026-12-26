@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "החל תיקון",
  "clash_list.err.tol": "סובלנות: הזן אורך (0 או יותר), למשל 50 או 2 in",
  "clash_list.sleeve_no_host": "שרוול דורש קיר או רצפה בזוג",
- "clash_list.err.gap": "רווח: הזן אורך (0 או יותר), למשל 50 או 2 in"
+ "clash_list.err.gap": "רווח: הזן אורך (0 או יותר), למשל 50 או 2 in",
+ "clash_list.fix_all": "תקן את כל הדומים",
+ "clash_list.fix_all_apply": "תקן {n}",
+ "clash_list.fix_all_done": "תוקנו {fixed} מתוך {found} חציות בצעד אחד",
+ "clash_list.fix_all_hint": "התיקון שנבחר לכל חצייה של אותה מערכת דרך אותו סוג אלמנט; הכמות מוצגת תחילה, וביטול אחד מחזיר הכול",
+ "clash_list.fix_all_none": "אין מה לתקן בקבוצה זו",
+ "clash_list.fix_all_preview": "ניתן לתקן {fixable} מתוך {found} חציות, {skipped} נשארות"
 }

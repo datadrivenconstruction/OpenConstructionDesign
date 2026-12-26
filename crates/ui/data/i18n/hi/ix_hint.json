@@ -24,7 +24,7 @@
  "ix.hint.edit": "संपादित करें",
  "ix.hint.drop": "यहाँ छोड़ें",
  "ix.hint.distance": "दूरी लिखें",
- "ix.hint.drag_grip": "ग्रिप खींचें",
+ "ix.hint.drag_grip": "ग्रिप खींचें (Shift: सीधा, Alt: मुक्त)",
  "ix.hint.exact_value": "सटीक मान लिखें",
  "ix.hint.apply": "लागू करें",
  "ix.hint.move_vertex": "बिंदु खिसकाएँ",

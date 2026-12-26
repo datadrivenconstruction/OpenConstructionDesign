@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Изменить словами: {only}",
+ "ai.sel_edit.hint": "например: открывать в коридор",
+ "ai.sel_edit.send": "Изменить",
+ "ai.sel_edit.cancel": "Отмена",
+ "ai.sel_edit.no_key": "Сначала подключите модель ИИ",
+ "ai.sel_edit.connect": "Подключить",
+ "ai.sel_edit.busy": "Помощник ещё работает",
+ "ai.sel_edit.only": "Только: {only}",
+ "ai.sel_edit.only_tip": "Помощник меняет только эти элементы. Нажмите, чтобы снять ограничение.",
+ "ai.sel_edit.refused": "Не изменено: эта правка ограничена элементами {only}."
+}

@@ -152,6 +152,7 @@ impl Backend for Patch {
             );
         Ok(WritePlan {
             nothing_to_write: unchanged,
+            warnings: if unchanged { ddc_io::ifc::cuts_left_out(snap, Some(&self.source.key))? } else { vec![] },
             ..Default::default()
         })
     }
@@ -274,6 +275,37 @@ mod tests {
             .iter()
             .any(|r| r.reason == "ifc_patch.fallback.source_changed"));
         assert!(o.report.warnings.iter().any(|w| w.contains("fell back")));
+    }
+
+    /// Nothing is written for a cut the file cannot hold, and the report says so.
+    #[test]
+    fn a_save_over_the_source_names_a_cut_it_does_not_write() {
+        use ddc_model::{Form, LayerSpec, MassSpec, WallSpec};
+        let d = std::env::temp_dir().join(format!("ddc-o6-app-cut-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let wall_type = m.add_wall_type("W", &[LayerSpec { material: "concrete".into(), thickness: 0.3 }]).unwrap();
+        m.add_wall(&WallSpec { a: (0.0, 3.0), b: (10.0, 3.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+            .unwrap();
+        let (src, db) = (d.join("a.ifc"), d.join("work.ddc"));
+        fs::write(&src, ddc_io::ifc::export_ifc(&m).unwrap()).unwrap();
+        let mut m = Model::open(db.to_str().unwrap()).unwrap();
+        ddc_io::ifc::import_ifc_file(&mut m, &src).unwrap();
+        let key = m.sources().unwrap().remove(0).source;
+        let one = |m: &Model, q: &str| m.sql().query_row(q, [], |r| r.get::<_, i64>(0)).unwrap();
+        let (w, level) = (one(&m, "SELECT id FROM wall"), one(&m, "SELECT id FROM level"));
+        let form = Form::Cuboid { lo: (2.0, 2.0, -1.0), hi: (3.0, 4.0, 2.0) };
+        let h = m.add_mass(&MassSpec { level, name: "Hole".into(), void: true, inplace: false, form }).unwrap();
+        m.join_geometry(("mass", h), ("wall", w)).unwrap();
+        drop(m);
+        let was = fs::read(&src).unwrap();
+        let o = save(db, src.clone(), &src, &key, true);
+        assert_eq!(fs::read(&src).unwrap(), was);
+        let named = o.report.warnings.iter().filter(|w| w.contains("the cut by a joined element is left out")).count();
+        assert_eq!(named, 1, "{:?}", o.report.warnings);
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]

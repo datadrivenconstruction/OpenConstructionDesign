@@ -24,7 +24,7 @@
  "ix.hint.edit": "düzenle",
  "ix.hint.drop": "buraya bırak",
  "ix.hint.distance": "mesafeyi yaz",
- "ix.hint.drag_grip": "tutamacı sürükle",
+ "ix.hint.drag_grip": "tutamacı sürükle (Shift: düz, Alt: serbest)",
  "ix.hint.exact_value": "tam değeri yaz",
  "ix.hint.apply": "uygula",
  "ix.hint.move_vertex": "noktayı taşı",

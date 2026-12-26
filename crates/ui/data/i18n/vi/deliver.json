@@ -50,8 +50,8 @@
  "deliver.card.after": "Sau khi Áp dụng, ghi các tệp này",
  "deliver.card.folder": "vào {dir}",
  "deliver.busy": "Chưa ghi tệp: một lần bàn giao khác vẫn đang chạy. Khi xong, hãy mở Tệp > Bản vẽ và tệp.",
- "deliver.done.undo_keeps": "Hoàn tác không xóa các tệp này.",
+ "deliver.busy_apply": "Chưa áp dụng: một lần bàn giao khác vẫn đang chạy. Hãy áp dụng lại khi xong.",
  "deliver.card.exists": "{name} đã tồn tại: được giữ lại, tệp mới nhận tên còn trống",
  "deliver.card.replace": "Thay thế {name}",
- "deliver.busy_apply": "Chưa áp dụng: một lần bàn giao khác vẫn đang chạy. Hãy áp dụng lại khi xong."
+ "deliver.done.undo_keeps": "Hoàn tác không xóa các tệp này."
 }

@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "डिस्क की फ़ाइल बदल दी जाएगी, आपके बिना सहेजे बदलावों सहित।",
+ "ai.save_project.offer": "प्रोजेक्ट {file} सहेजें?",
+ "ai.save_project.save": "प्रोजेक्ट सहेजें",
+ "ai.save_project.sent": "सहेजना शुरू हुआ",
  "ai.tool.export_pdf": "शीटें PDF में निर्यात की जा रही हैं",
  "ai.tool.export_xlsx": "XLSX फ़ाइल निर्यात की जा रही है",
- "ai.tool.save_project": "प्रोजेक्ट सहेजने का प्रस्ताव दिया जा रहा है",
- "ai.save_project.offer": "प्रोजेक्ट {file} सहेजें?",
- "ai.save_project.note": "डिस्क की फ़ाइल बदल दी जाएगी, आपके बिना सहेजे बदलावों सहित।",
- "ai.save_project.save": "प्रोजेक्ट सहेजें",
- "ai.save_project.sent": "सहेजना शुरू हुआ"
+ "ai.tool.save_project": "प्रोजेक्ट सहेजने का प्रस्ताव दिया जा रहा है"
 }

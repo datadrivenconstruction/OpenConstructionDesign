@@ -3,6 +3,7 @@
 //! The project's money limit in the AI panel: the meter with its quick edit, and the card shown
 //! when a turn was not sent because the limit leaves no room for it.
 
+use crate::off_why::Why as _;
 use super::kit::{self, space, Button};
 use super::{Action, Cx, PanelUi};
 use crate::ai::cost_guard::{self, Stop};
@@ -119,7 +120,7 @@ fn edit(ui: &mut Ui, cx: &Cx<'_>, cap: Option<f64>, id: egui::Id, acts: &mut Vec
                 .show(ui, th)
         })
         .inner;
-    let b = if value.is_none() { b.on_disabled_hover_text(reason) } else { b };
+    let b = if value.is_none() { b.why_hover(reason) } else { b };
     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
     if let Some(v) = value.filter(|_| b.clicked() || enter) {
         acts.push(Action::SetCostCap(v));
@@ -175,7 +176,7 @@ fn draw(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
             let b = ui
                 .add_enabled_ui(!waiting, |ui| Button::secondary(&label).small().tooltip(&tip, "").show(ui, th))
                 .inner;
-            let b = if waiting { b.on_disabled_hover_text(cat.t("ai.cost_limit.raise_busy")) } else { b };
+            let b = if waiting { b.why_hover(cat.t("ai.cost_limit.raise_busy")) } else { b };
             if !waiting && b.clicked() {
                 acts.push(Action::RaiseCostCap);
             }

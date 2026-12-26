@@ -48,5 +48,8 @@
  "curtain_edit.cwe.no_line": "Nema linije {line}",
  "curtain_edit.cwe.not_adjacent": "Ćelije nisu susjedne",
  "curtain_edit.cwe.no_cell": "Nema ćelije {cell}",
- "curtain_edit.cwe.door_bottom": "Panel vrata mora doseći dno zida"
+ "curtain_edit.cwe.door_bottom": "Panel vrata mora doseći dno zida",
+ "curtain_edit.cw.frame_default": "Zadano (aluminij)",
+ "curtain_edit.cw.frame_material": "Materijal okvira",
+ "curtain_edit.cw.frame_material_hint": "Materijal stupića, prečki i okvira; zadano prikazuje aluminij"
 }

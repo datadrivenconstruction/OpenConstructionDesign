@@ -196,5 +196,6 @@
  "wall_ext.exterior": "ภายนอก",
  "wall_ext.interior": "ภายใน",
  "wall_ext.auto": "อัตโนมัติ",
- "wall_ext.auto_is": "อัตโนมัติ ({side})"
+ "wall_ext.auto_is": "อัตโนมัติ ({side})",
+ "settings.density.touch": "สัมผัส"
 }

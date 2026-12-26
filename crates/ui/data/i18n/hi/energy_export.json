@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "gbXML निर्यात करें…",
+ "cmd.data.export_gbxml.desc": "ऊर्जा विश्लेषण मॉडल को gbXML 7.03 फ़ाइल के रूप में सहेजता है: कमरों से स्पेस, पड़ोसियों सहित सतहें, खिड़कियाँ और दरवाज़े, परतों और U-मान वाली संरचनाएँ।",
+ "cmd.data.export_idf": "IDF निर्यात करें…",
+ "cmd.data.export_idf.desc": "ऊर्जा विश्लेषण मॉडल को EnergyPlus 24.2 इनपुट फ़ाइल (IDF) के रूप में सहेजता है: कमरों से ज़ोन, पड़ोसियों सहित सतहें, खिड़कियाँ और दरवाज़े, परतों वाली संरचनाएँ।",
+ "energy.cancelled": "ऊर्जा मॉडल निर्यात रद्द, कोई फ़ाइल नहीं लिखी गई",
+ "energy.failed": "ऊर्जा मॉडल निर्यात विफल: {error}",
+ "energy.saved": "ऊर्जा मॉडल सहेजा गया: {path} ({what})",
+ "energy.saved_notes": "ऊर्जा मॉडल सहेजा गया: {path} ({what}); {n} टिप्पणियाँ, पहली: {first}",
+ "energy.stage.build": "ऊर्जा मॉडल बन रहा है",
+ "fmenu.export.gbxml": "gbXML ऊर्जा मॉडल (.gbxml)",
+ "fmenu.export.idf": "EnergyPlus ऊर्जा मॉडल (.idf)",
+ "api.cmd.export_energy": "ऊर्जा मॉडल को gbXML या EnergyPlus में निर्यात करें"
+}

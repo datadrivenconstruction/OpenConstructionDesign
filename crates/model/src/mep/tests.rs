@@ -294,6 +294,45 @@ fn clash_count_on_known_scene() {
     assert!(close(hits[2].volume, area * 0.2, 1e-9));
 }
 
+/// A riser inside a shaft or a floor opening crosses no concrete: only the one beside them clashes,
+/// and one wider than the shaft clashes with the rest of the slab.
+#[test]
+fn a_riser_in_a_shaft_or_floor_opening_is_no_clash() {
+    let (mut m, l) = model();
+    let up = m.add_level("L2", 3.0).unwrap();
+    let top = m.add_level("L3", 6.0).unwrap();
+    let st = m.add_slab_type("S400", &[LayerSpec { material: "Concrete".into(), thickness: 0.4 }]).unwrap();
+    let rect = |x0: f64, y0: f64, x1: f64, y1: f64| vec![(x0, y0), (x1, y0), (x1, y1), (x0, y1)];
+    let slab = m
+        .add_slab(&SlabSpec { level: up, slab_type: st, offset: 0.0, outer: rect(0.0, 0.0, 12.0, 4.0), holes: vec![] })
+        .unwrap();
+    let s = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    let riser = |m: &mut Model, x: f64, w: f64| {
+        let sec = Section::new(Domain::Duct, Shape::Rect { w, h: 0.3 });
+        m.add_mep_run(&RunSpec::new(s, l, sec, vec![(x, 2.0, 0.5), (x, 2.0, 5.0)])).unwrap()
+    };
+    let in_shaft = riser(&mut m, 3.0, 0.4);
+    let in_hole = riser(&mut m, 6.0, 0.4);
+    let beside = riser(&mut m, 9.0, 0.4);
+    let struck = |m: &Model| m.mep_clashes(None, 1e-6).unwrap().into_iter().map(|c| (c.run, c.volume)).collect::<Vec<_>>();
+    assert_eq!(struck(&m).iter().map(|c| c.0).collect::<Vec<_>>(), [in_shaft, in_hole, beside]);
+
+    m.add_shaft(&crate::ShaftSpec { level: l, top_level: top, base_offset: 0.0, top_offset: 0.0, ring: rect(2.7, 1.7, 3.3, 2.3) }).unwrap();
+    let ring: Vec<V2> = rect(5.7, 1.7, 6.3, 2.3).into_iter().map(|p| v2(p.0, p.1)).collect();
+    let line = |k: usize| ddc_geom::sketch::SketchCurve::Line { a: ring[k], b: ring[(k + 1) % 4] };
+    let sketch = ddc_geom::sketch::Sketch { curves: (0..4).map(line).collect() };
+    m.add_host_opening(crate::OpeningHost::Slab(slab), &sketch, false).unwrap();
+    let hits = struck(&m);
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    assert_eq!(hits[0].0, beside);
+    assert!(close(hits[0].1, 0.4 * 0.3 * 0.4, 1e-9), "{hits:?}");
+
+    // 0.8 m wide in a 0.6 m shaft: 0.1 m on each side is still in the slab
+    let wide = riser(&mut m, 3.0, 0.8);
+    let v = struck(&m).into_iter().find(|c| c.0 == wide).map(|c| c.1);
+    assert!(v.is_some_and(|v| close(v, 0.2 * 0.3 * 0.4, 1e-9)), "{v:?}");
+}
+
 #[test]
 fn riser_plan_symbols_and_section() {
     let mut m = Model::open(":memory:").unwrap();

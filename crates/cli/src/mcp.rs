@@ -4,16 +4,16 @@
 //! The check is the same code as the button in the editor's AI settings.
 
 use std::ffi::OsString;
-use std::io;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use ddc_ai::mcp::check::{self, local_token, stored_settings};
-use ddc_ai::mcp::stdio::run_following;
 
 use crate::{EXIT_FAILED, EXIT_OK, EXIT_PARTIAL};
 
 pub const USAGE: &str = "ddc mcp check [--port N] [--wait S] [--json]
 ddc mcp stdio [--port N] [--core | --compact]
+ddc mcp stdio (--project <in.ddc> | --out <new.ddc>) [--compact | --core]   (--compact recommended)
 
 check  Does what an AI client does when it connects to the editor, step by step: is something
        listening, is it the editor's server, does the stored token fit, the handshake, the tool
@@ -26,8 +26,14 @@ stdio  The editor's MCP server for an AI client that starts a program and speaks
        stdout: give it the command `ddc mcp stdio`. It reads the current token itself (so a renewed
        token needs no change in the client), answers the handshake at once even while the editor
        is closed, and then offers one tool, connection_status, that says what is wrong. The tools
-       of the editor appear when it runs. --core lists ten tools, --compact the core tools and
+       of the editor appear when it runs. A second tool, open_project_file, takes a path and serves
+       the whole list on that file without the editor. --core lists ten tools, --compact the core tools and
        find_tools, describe_tool, use_tool.
+       With --project or --out no editor is needed: the same tools work on a copy of the project
+       (--out alone: a new empty one). The handshake is answered at once, and changes are saved by
+       themselves to --out (default <project>-agent.ddc beside the project). An existing file is
+       never written: a free name is taken. request_apply saves at once; a mass deletion is not
+       saved without the editor, where a person confirms it.
 ";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -43,6 +49,9 @@ pub struct McpArgs {
     pub wait: u64,
     pub compact: bool,
     pub core: bool,
+    /// Either of these: no editor, the catalog works on the file in this process.
+    pub project: Option<PathBuf>,
+    pub out: Option<PathBuf>,
 }
 
 /// `rest` is what follows `mcp`; gives the arguments, `--json` and `--quiet`.
@@ -53,7 +62,7 @@ pub fn parse(rest: &[OsString]) -> Result<(McpArgs, bool, bool), String> {
         Some("stdio") => Action::Stdio,
         _ => return Err("mcp: say what to do: ddc mcp check, or ddc mcp stdio (ddc mcp --help)".into()),
     };
-    let mut a = McpArgs { action, port: None, wait: 15, compact: false, core: false };
+    let mut a = McpArgs { action, port: None, wait: 15, compact: false, core: false, project: None, out: None };
     let (mut json, mut quiet) = (false, false);
     while let Some(w) = words.next() {
         match w.as_str() {
@@ -61,6 +70,8 @@ pub fn parse(rest: &[OsString]) -> Result<(McpArgs, bool, bool), String> {
             "--quiet" | "-q" => quiet = true,
             "--compact" if action == Action::Stdio => a.compact = true,
             "--core" if action == Action::Stdio => a.core = true,
+            "--project" if action == Action::Stdio => a.project = Some(words.next().ok_or("mcp: --project needs a file")?.into()),
+            "--out" | "-o" if action == Action::Stdio => a.out = Some(words.next().ok_or("mcp: --out needs a file")?.into()),
             "--port" => {
                 let v = words.next().ok_or("mcp: --port needs a number")?;
                 a.port = Some(
@@ -106,10 +117,12 @@ pub fn run(a: &McpArgs, json_out: bool, _quiet: bool) -> (String, i32) {
 
 /// Runs the bridge until stdin closes; nothing but protocol lines goes to stdout.
 pub fn stdio(a: &McpArgs) -> i32 {
-    let port = port_of(a);
-    let (stdin, stdout) = (io::stdin(), io::stdout());
-    match run_following(port, a.compact, a.core, &local_token, &mut stdin.lock(), &mut stdout.lock()) {
-        Ok(()) => EXIT_OK,
+    if a.project.is_some() || a.out.is_some() {
+        return crate::local::run(a);
+    }
+    match crate::local::bridge(port_of(a), a) {
+        Ok(true) => EXIT_OK,
+        Ok(false) => EXIT_FAILED,
         Err(e) => {
             eprintln!("mcp stdio: {e}");
             EXIT_FAILED

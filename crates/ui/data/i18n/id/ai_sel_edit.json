@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Ubah dengan kata: {only}",
+ "ai.sel_edit.hint": "mis. membuka ke arah koridor",
+ "ai.sel_edit.send": "Ubah",
+ "ai.sel_edit.cancel": "Batal",
+ "ai.sel_edit.no_key": "Hubungkan model AI dulu",
+ "ai.sel_edit.connect": "Hubungkan",
+ "ai.sel_edit.busy": "Asisten masih bekerja",
+ "ai.sel_edit.only": "Hanya: {only}",
+ "ai.sel_edit.only_tip": "Asisten hanya mengubah elemen ini. Klik untuk mencabut batasan.",
+ "ai.sel_edit.refused": "Tidak diubah: suntingan ini terbatas pada {only}."
+}

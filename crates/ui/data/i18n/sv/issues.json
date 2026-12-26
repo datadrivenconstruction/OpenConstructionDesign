@@ -74,5 +74,19 @@
  "issues.sort.modified": "Senaste ändring",
  "issues.filter.overdue": "Endast försenade",
  "issues.filter.anyone": "Vem som helst",
- "tool.remark": "Ändring av ärende"
+ "tool.remark": "Ändring av ärende",
+ "issues.filter.markups": "Markeringar",
+ "issues.mark.count": "Markeringar ({n})",
+ "issues.mark.draw": "Rita den här markeringen på det öppna bladet; med ett ärende valt läggs den till det ärendet",
+ "issues.mark.draw_view": "Rita den här markeringen: klicka punkter i en plan, en sektion, en ritvy eller 3D-vyn; med ett ärende valt läggs den till det ärendet",
+ "issues.mark.kind.arrow": "Pil",
+ "issues.mark.kind.cloud": "Moln",
+ "issues.mark.kind.dim_check": "Måttkontroll",
+ "issues.mark.kind.freehand": "Frihand",
+ "issues.mark.kind.stamp": "Stämpel",
+ "issues.mark.kind.text": "Text",
+ "issues.mark.need_text": "Skriv markeringstexten först",
+ "issues.mark.only": "Med markeringar",
+ "issues.mark.text": "Markeringstext",
+ "markup.view.hint": "Markering: klicka punkter i en plan, en sektion, en ritvy eller 3D; Enter eller dubbelklick placerar den, Esc avbryter"
 }

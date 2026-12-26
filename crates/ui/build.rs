@@ -138,12 +138,12 @@ fn i18n_all(root: &str) -> String {
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
     codes.sort();
-    // feature external-assets (browser build): only en and ru are compiled in, the rest arrive as
+    // feature external-assets (browser build): only en is compiled in, the rest arrive as
     // bundle files (src/assets.rs)
     let external = env::var_os("CARGO_FEATURE_EXTERNAL_ASSETS").is_some();
     let mut s = String::from("pub const I18N_ALL: &[(&str, &[(&str, &str)])] = &[\n");
     for c in codes {
-        if external && c != "en" && c != "ru" {
+        if external && c != "en" {
             s += &format!("    ({c:?}, &[]),\n");
             continue;
         }
@@ -174,7 +174,13 @@ fn help_all(root: &str) -> String {
     codes.sort();
     let mut s = String::from("pub const HELP_ALL: &[(&str, &[(&str, &str)])] = &[
 ");
+    // as in `i18n_all`: the browser build fetches the translations
+    let external = env::var_os("CARGO_FEATURE_EXTERNAL_ASSETS").is_some();
     for c in codes {
+        if external && c != "en" {
+            s += &format!("    ({c:?}, &[]),\n");
+            continue;
+        }
         let items: String = list_ext(&format!("{root}/{c}"), "md")
             .iter()
             .map(|f| format!("({:?}, {}), ", f.rsplit('/').next().unwrap_or(f), include(f)))

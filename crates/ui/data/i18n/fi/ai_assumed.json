@@ -4,11 +4,11 @@
  "ai.assumed.live": "hyötykuorma {v} kN/m²",
  "ai.assumed.roof": "katto {v} kN/m²",
  "ai.assumed.prelim": "Ilman tuuli-, maanjäristys- ja nosturikuormia. Alustava, insinöörin on tarkistettava.",
- "ai.assumed.prelim_wind": "Tuuli {v} kN/m² annetun mukaan. Ei maanjäristys- eikä nosturikuormia. Alustava, insinöörin on tarkistettava.",
- "ai.assumed.prelim_wind_walls": "Tuuli {v} kN/m² annettiin, mutta vain jäykistäviä seiniä tehtiin, eikä seiniä tarkisteta tuulelle. Ei maanjäristys- eikä nosturikuormia. Alustava, insinöörin on tarkistettava.",
  "ai.assumed.limits": "Katettu: betonipalkkien jatkuvuus, ulokkeet, pistekuormat, leikkaushaat, pohjalaatan raudoitus jänteiden ja kuormien mukaan. Ei katettu: hyvin eripituiset jänteet, momenttihuippu pilarin kohdalla, lävistys, pilarien taivutus eripituisista jänteistä tai kehästä, palkkien yli jatkuva laatta, nostovoima, pehmeä tai epätasainen maaperä, seinät pohjalaatalla. Insinöörin on tarkistettava. Myöskään ei tarkisteta: pohjalaatan leikkausta, laattojen taipumaa, puun virumista, paloa, vakavuutta tuulta vastaan, reuna- ja nurkkapilarien momentteja. Pilarilaatat on tarkistettava lävistykselle.",
  "ai.assumed.skipped": "Ohitetut osat, koska niissä on jo raudoitus: {n}. Vanhemman version mitoitus voi olla liian heikko: poista vanha raudoitus ja aja uudelleen.",
  "ai.assumed.small": "Varoitus: jotkin osat tai anturat ovat kuormalleen liian pieniä; vastauksen huomautukset nimeävät ne.",
  "ai.assumed.founded": "Ohitetut pilarit ja seinät, koska niillä on jo perustukset: {n}. Vanhemman version mitoitus voi olla liian pieni: poista vanhat perustukset ja aja uudelleen.",
- "ai.assumed.lost": "Varoitus: laatan tai katon kuorma ei löytänyt tukea eikä ole missään näistä mitoista; vastauksen huomautukset nimeävät sen."
+ "ai.assumed.lost": "Varoitus: laatan tai katon kuorma ei löytänyt tukea eikä ole missään näistä mitoista; vastauksen huomautukset nimeävät sen.",
+ "ai.assumed.prelim_wind": "Tuuli {v} kN/m² annetun mukaan. Ei maanjäristys- eikä nosturikuormia. Alustava, insinöörin on tarkistettava.",
+ "ai.assumed.prelim_wind_walls": "Tuuli {v} kN/m² annettiin, mutta vain jäykistäviä seiniä tehtiin, eikä seiniä tarkisteta tuulelle. Ei maanjäristys- eikä nosturikuormia. Alustava, insinöörin on tarkistettava."
 }

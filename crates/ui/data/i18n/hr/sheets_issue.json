@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Redaka nije prikazano: {n}",
  "sheets.paper.warn_hidden": "„{title}”: redaka nije prikazano: {n}",
  "sheets.paper.warn_clipped": "„{title}”: tekst skraćen u retcima: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": okvir lista reže ga u mjerilu 1:{scale} na {paper}. Stane u okvir uz: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": okvir lista reže ga u mjerilu 1:{scale} na {paper}. Ne stane ni u jedno navedeno mjerilo ni format",
+ "sheets.paper.warn_off_stamp": "\"{title}\": sastavnica ga prekriva u mjerilu 1:{scale} na {paper}. Stane u okvir uz: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": sastavnica ga prekriva u mjerilu 1:{scale} na {paper}. Ne stane ni u jedno navedeno mjerilo ni format",
  "sheets.paper.warn_heavy": "„{title}”: model je prevelik za jedan pogled; objekti koji nedostaju ili ne skrivaju ono iza sebe: {n}",
  "sheets.paper.warn_revisions": "Starije revizije nisu prikazane: {n}",
  "sheets.print.hint": "Polja: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · zaustavljeno",
  "sheets.print.failed": "Nije uspjelo: {n}",
  "sheets.print.warnings": "Nije stalo: {n}",
+ "sheets.print.unfilled": "Ostalo prazno: {n}",
  "sheets.print.overwrite": "Datoteka koje će biti zamijenjene: {n}",
  "sheets.print.replace": "Zamijeni",
  "sheets.print.saved_as": "Datoteka je u upotrebi, spremljeno kao {path}",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Glavni projektant",
  "sheets.std.gost.doc_no": "Br. dok.",
  "sheets.std.iso.document_type": "Vrsta dokumenta",
+ "sheets.std.iso.project": "Projekt",
+ "sheets.std.iso.checker": "Provjerio",
+ "sheets.std.iso.format": "Papir",
  "sheets.cloud.hint": "Revizijski oblak: kliknite točke oko promjene iznad pogleda, Enter ga postavlja, Esc odustaje",
  "sheets.cloud.few": "Oblak treba barem 3 točke",
- "sheets.cloud.no_view": "Započnite oblak iznad pogleda postavljenog na list"
+ "sheets.cloud.no_view": "Započnite oblak iznad pogleda postavljenog na list",
+ "sheets.redline.few": "Ova oznaka treba više točaka",
+ "sheets.redline.hint": "Oznaka: klikajte točke na listu, Enter ili dvoklik je postavlja, Esc odustaje",
+ "sheets.redline.need_text": "Najprije upišite tekst oznake u prozoru problema"
 }

@@ -9,5 +9,6 @@
  "level.last": "Hindi maaaring burahin ang huling level",
  "level.deleted": "Nabura ang level",
  "level.not_empty": "Hindi walang laman ang level: burahin muna ang mga elemento nito",
- "level.err_delete": "Hindi nabura ang level: {e}"
+ "level.err_delete": "Hindi nabura ang level: {e}",
+ "level.left_behind": "Hindi naiakma sa bagong taas ng palapag: {list}"
 }

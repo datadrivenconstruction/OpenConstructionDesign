@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Varianter"
+ "ribbon.split_tip": "Varianter",
+ "ribbon.pin": "Lägg till i snabbåtkomstfältet",
+ "ribbon.pin_full": "Snabbåtkomstfältet är fullt ({max} kommandon). Ta bort ett först.",
+ "ribbon.types.door": "Dörrtyper",
+ "ribbon.types.none": "Inga typer i det här projektet ännu",
+ "ribbon.types.wall": "Väggtyper",
+ "ribbon.types.window": "Fönstertyper",
+ "ribbon.unpin": "Ta bort från snabbåtkomstfältet"
 }

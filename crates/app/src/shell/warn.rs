@@ -3,6 +3,7 @@
 //! Element warnings: icon in properties, marker on the plan, a 4 s toast
 //! for new ones, a list window grouped by type with "Show" and CSV export; a blocking
 //! model error is a modal window. The "Model" block in properties shows per-level totals.
+use crate::off_why::Why as _;
 use super::{warn_bg, EditorApp};
 use crate::editor::Sel;
 use crate::ui_kit as kit;
@@ -306,12 +307,15 @@ impl EditorApp {
             );
             self.sh.toasts.push(Level::Warning, msg, None);
         }
+        if tell {
+            crate::project_ui::offer_repair(self);
+        }
     }
 
-    /// The check of `key`: in place, or for a large model from a worker (`None` until it is done).
+    /// The check of `key`: in place, or for a slow one from a worker (`None` until it is done).
     fn check_model(&mut self, key: warn_bg::Key) -> Option<warn_bg::Found> {
         let m = &self.ed.model;
-        if self.ed.bg && self.warn_bg.is_large(m) {
+        if self.ed.bg && (warn_bg::has_roof(m) || self.warn_bg.is_large(m)) {
             let same = self.warn_serial == m.serial();
             if !same {
                 // another model: its elements must not show the old model's warnings
@@ -330,7 +334,7 @@ impl EditorApp {
             }
         }
         self.warn_bg.cancel();
-        warn_bg::compute(m)
+        warn_bg::compute_with(m, !crate::web_files::in_browser())
     }
 
     /// The shown warnings are older than the model; the check of the newest state is on its way.
@@ -370,7 +374,7 @@ impl EditorApp {
                     act = Some(1);
                 }
                 if kit::danger_button(ui, c.t("warn.block.delete"), has)
-                    .on_disabled_hover_text(c.t("dlg.warn.no_elements"))
+                    .why_hover(c.t("dlg.warn.no_elements"))
                     .clicked()
                 {
                     act = Some(0);
@@ -378,7 +382,7 @@ impl EditorApp {
                 if ui
                     .add_enabled_ui(has, |ui| kit::secondary_button(ui, c.t("warn.show")))
                     .inner
-                    .on_disabled_hover_text(c.t("dlg.warn.no_elements"))
+                    .why_hover(c.t("dlg.warn.no_elements"))
                     .clicked()
                 {
                     act = Some(2);
@@ -524,7 +528,7 @@ impl EditorApp {
                     export = ui
                         .add_enabled_ui(!stale, |ui| ddc_ui::widgets::Button::secondary(&c.t("warn.export")).show(ui, th))
                         .inner
-                        .on_disabled_hover_text(c.t("gen.checking"))
+                        .why_hover(c.t("gen.checking"))
                         .clicked();
                 });
             });
@@ -622,7 +626,8 @@ impl EditorApp {
         // one group per category the model holds: its count, then the sums it has
         for c in &cats {
             ui_kit::props_at(ui, &format!("tot.{}", c.key), kw, |ui| {
-                ui_kit::kv_num(ui, &crate::tr(&format!("type_dialog.warn.cat.{}", c.key), &[]), c.count.to_string());
+                let name = crate::tr(&format!("type_dialog.warn.cat.{}", c.key), &[]);
+                ui_kit::wrapping_keys(|| ui_kit::kv_num(ui, &name, c.count.to_string()));
                 let m = |k: &str| crate::tr(&format!("type_dialog.warn.m.{k}"), &[]);
                 if c.length > 0.0 {
                     ui_kit::kv_num(ui, &m("length"), crate::unit_text::len_sum_ui_d(c.length, d));
@@ -774,6 +779,62 @@ mod tests {
         };
         assert!(super::super::faults::select_fault(&mut a.ed, &f));
         assert_eq!(a.ed.selection, vec![Sel::Room(room)]);
+    }
+
+    /// Every category name of the model summary is read whole in every language and panel width,
+    /// and its count stands clear of it.
+    #[test]
+    fn model_summary_names_are_whole_in_every_language() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut a = EditorApp::new(ed, None, "t".into());
+        a.refresh_warnings();
+        a.level_totals.truncate(1);
+        a.level_totals[0].categories = ddc_model::SUMMARY_CATEGORIES
+            .iter()
+            .map(|c| CategoryTotal { key: c.0, count: 4711, ..Default::default() })
+            .collect();
+        let t = crate::shell::tokens(&a.sh.theme);
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut wrapped = 0;
+        for lang in ddc_ui::i18n::Lang::ALL {
+            crate::with_test_locale(*lang, || {
+                for w in [240.0, ui_kit::PROPS_W, 320.0, 400.0] {
+                    let mut shapes = vec![];
+                    for _ in 0..2 {
+                        let raw = egui::RawInput {
+                            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w, 4000.0))),
+                            ..Default::default()
+                        };
+                        shapes = ctx
+                            .run(raw, |ctx| {
+                                ctx.data_mut(|d| d.remove::<Vec<ui_kit::KeyRow>>(ui_kit::key_log_id()));
+                                let _ = a.sh.theme.apply(ctx);
+                                egui::CentralPanel::default().show(ctx, |ui| a.model_totals(ui, &t));
+                            })
+                            .shapes;
+                    }
+                    let names = ctx.data(|d| d.get_temp::<Vec<ui_kit::KeyRow>>(ui_kit::key_log_id())).unwrap_or_default();
+                    assert_eq!(names.len(), ddc_model::SUMMARY_CATEGORIES.len(), "{} {w}", lang.code());
+                    let counts: Vec<egui::Rect> = shapes
+                        .iter()
+                        .filter_map(|s| match &s.shape {
+                            egui::Shape::Text(x) if x.galley.text() == "4711" => {
+                                Some(egui::Rect::from_min_size(x.pos, x.galley.size()))
+                            }
+                            _ => None,
+                        })
+                        .collect();
+                    assert_eq!(counts.len(), names.len(), "{} {w}: one count per name", lang.code());
+                    for (name, r, lines, cut) in &names {
+                        wrapped += usize::from(*lines > 1);
+                        assert!(!cut && r.right() <= w, "{} {w}: {name:?} is cut", lang.code());
+                        let hit = counts.iter().any(|c| c.intersects(r.shrink(0.5)));
+                        assert!(!hit, "{} {w}: a count lies on {name:?}", lang.code());
+                    }
+                }
+            });
+        }
+        assert!(wrapped > 0, "no name was too long for its column: the test shows nothing");
     }
 
     #[test]

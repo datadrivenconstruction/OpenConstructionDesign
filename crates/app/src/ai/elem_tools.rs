@@ -10,6 +10,7 @@ use super::plan::PlanOp;
 use super::session::{Core, Done};
 use super::sets::{norm_cat, table_of};
 use crate::elem::{by_table, Cap, Family};
+use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
 use ddc_model::{Driven, Error, ParamOrigin, ParamRow, PartDim, PartScope, TypeScope};
 use serde_json::{json, Value as J};
@@ -60,7 +61,9 @@ pub(super) fn elem_of(c: &Core, a: &J) -> Result<(&'static Family, i64), String>
         .ok_or_else(|| format!("unknown element kind: {}", fmt::text(word)))?;
     let n = n.trim();
     let id = match n.strip_prefix('n').map(str::parse::<u32>) {
-        Some(Ok(slot)) => *c.plan.slots.get(&slot).ok_or_else(|| format!("no new element n{slot}"))?,
+        Some(Ok(slot)) => *c.plan.slots.get(&slot).ok_or_else(|| {
+            CmdError::wire(ErrorCode::NotFound, super::plan::no_new(&format!("{word}:n{slot}"), &c.plan.slots))
+        })?,
         _ => n.parse::<i64>().map_err(|_| bad_id(n))?,
     };
     Ok((f, id))
@@ -227,7 +230,23 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             let have: Vec<String> = rows.iter().filter(|r| r.editable).map(|r| fmt::text(&r.name)).collect();
             let have = ddc_ai::contract::words(&have);
             let route = crate::elem::api::route_why(f.table, &name).map(|w| format!(" ({w})")).unwrap_or_default();
-            format!("{}:{id} has no parameter {}{route}; elem_describe lists them: {have}", f.table, fmt::text(&name))
+            let n = fmt::text(&name);
+            // where no other tool holds this meaning, the parameter can be made
+            let computed = super::rows::ROW_ONLY.contains(&ddc_ai::names::key(&name).as_str());
+            if computed && route.is_empty() {
+                return format!("{n} is computed by the program from the model, filters only read it; elem_describe lists what can be set on {}:{id}: {have}", f.table);
+            }
+            let make = if route.is_empty() {
+                let ptype = super::plan::param_kind(&value, c.ed.tool.units).0;
+                // a door's or window's parameters are bound to its kind, not to "opening"
+                let opening = (f.table == "opening").then(|| c.ed.model.opening_kind(id).ok()).flatten();
+                let cat = opening.unwrap_or_else(|| f.table.to_string());
+                let add = serde_json::json!({"title": format!("Add {n}"), "name": n, "ptype": ptype, "cats": [cat]});
+                format!(" (expected: {ptype}); to make it: add_param {add}")
+            } else {
+                String::new()
+            };
+            format!("{}:{id} has no parameter {n}{route}{make}; elem_describe lists them: {have}", f.table)
         })?;
     if !row.editable {
         let why = if row.formula { "it is computed by a family formula".to_string() } else { crate::elem::api::read_only_why(f.table, &name) };

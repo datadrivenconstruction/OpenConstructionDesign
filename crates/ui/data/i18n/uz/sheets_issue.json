@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Ko'rsatilmagan qatorlar: {n}",
  "sheets.paper.warn_hidden": "\"{title}\": ko'rsatilmagan qatorlar: {n}",
  "sheets.paper.warn_clipped": "\"{title}\": qatorlardagi matn kesilgan: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": {paper} varagʻida 1:{scale} masshtabda ramka uni kesib qoʻyadi. Ramkaga sigʻadi: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": {paper} varagʻida 1:{scale} masshtabda ramka uni kesib qoʻyadi. Roʻyxatdagi hech bir masshtab yoki qogʻozga sigʻmaydi",
+ "sheets.paper.warn_off_stamp": "\"{title}\": {paper} varagʻida 1:{scale} masshtabda asosiy yozuv uni yopib turadi. Ramkaga sigʻadi: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": {paper} varagʻida 1:{scale} masshtabda asosiy yozuv uni yopib turadi. Roʻyxatdagi hech bir masshtab yoki qogʻozga sigʻmaydi",
  "sheets.paper.warn_heavy": "\"{title}\": model bitta ko‘rinish uchun juda katta; chizilmagan yoki orqasidagini yashirmaydigan obyektlar: {n}",
  "sheets.paper.warn_revisions": "Ko'rsatilmagan eski reviziyalar: {n}",
  "sheets.print.hint": "Maydonlar: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · to'xtatildi",
  "sheets.print.failed": "Bajarilmadi: {n}",
  "sheets.print.warnings": "Sig'madi: {n}",
+ "sheets.print.unfilled": "Boʻsh qoldi: {n}",
  "sheets.print.overwrite": "Almashtiriladigan fayllar: {n}",
  "sheets.print.replace": "Almashtirish",
  "sheets.print.saved_as": "Fayl band, {path} sifatida saqlandi",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Bosh muhandis",
  "sheets.std.gost.doc_no": "Hujjat №",
  "sheets.std.iso.document_type": "Hujjat turi",
+ "sheets.std.iso.project": "Loyiha",
+ "sheets.std.iso.checker": "Tekshirdi",
+ "sheets.std.iso.format": "Qog'oz",
  "sheets.cloud.hint": "Tahrir bulut belgisi: ko‘rinish ustida o‘zgarish atrofidagi nuqtalarni bosing, Enter joylaydi, Esc bekor qiladi",
  "sheets.cloud.few": "Bulutga kamida 3 nuqta kerak",
- "sheets.cloud.no_view": "Bulutni varaqqa joylangan ko‘rinish ustida boshlang"
+ "sheets.cloud.no_view": "Bulutni varaqqa joylangan ko‘rinish ustida boshlang",
+ "sheets.redline.few": "Bu belgilashga ko'proq nuqta kerak",
+ "sheets.redline.hint": "Belgilash: varaqda nuqtalarni bosing, Enter yoki ikki marta bosish joylashtiradi, Esc bekor qiladi",
+ "sheets.redline.need_text": "Avval muammolar oynasida belgilash matnini kiriting"
 }

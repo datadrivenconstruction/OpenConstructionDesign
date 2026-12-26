@@ -102,7 +102,9 @@ fn stamp_fields(standard: &str, ru: bool) -> Vec<(&'static str, &'static str)> {
             f("legal_owner", "shv.fld.iso.legal_owner"),
             f("department", "shv.fld.iso.department"),
             f("tech_ref", "shv.fld.iso.tech_ref"),
+            f("project", "sheets.stamp_tpl.cap.project"),
             f("creator", "shv.fld.iso.creator"),
+            f("checker", "shv.fld.iso.checker"),
             f("approver", "shv.fld.iso.approver"),
             f("document_type", "shv.fld.iso.document_type"),
             f("status", "shv.fld.iso.status"),
@@ -189,6 +191,16 @@ pub(super) fn props_window(
                         text_row(ui, th, label, &format!("sheet.props.f.{k}"), v, hint, false);
                     }
                 });
+                if p.def.fields.contains_key(ddc_io::sheets::FAMILY_FIELD) {
+                    let key = ddc_io::sheets::EXPLODE_FIELD;
+                    let mut spread = p.def.fields.get(key).and_then(|v| v.parse().ok()).unwrap_or(1.0_f64);
+                    ui.horizontal(|ui| {
+                        ui.label(msg(ru, "fsheet.explode", &[]));
+                        if ui.add(egui::Slider::new(&mut spread, 0.0..=3.0).max_decimals(2)).changed() {
+                            p.def.fields.insert(key.into(), format!("{spread:.2}"));
+                        }
+                    });
+                }
                 widgets::section(ui, th, tr(ru, "shv.revisions"), |ui| {
                     revisions_block(ui, th, ru, p);
                 });

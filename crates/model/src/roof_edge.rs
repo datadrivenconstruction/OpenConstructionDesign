@@ -1272,9 +1272,14 @@ impl Model {
             }
             let mut e = ext(db, roof)?.unwrap_or((vec![], 0.0, None));
             f(&mut e);
-            let inv = Inv::default()
+            let mut inv = Inv::default()
                 .delete("roof_ext", "roof", roof)
                 .restore(db, "roof_ext", "roof", roof)?;
+            if kind == "roof_join" {
+                // a deleted target clears the column too: only this tells a join removed by hand
+                let off = if e.2.is_none() { "1" } else { "" };
+                inv = crate::source::note_linked(db, "roof", roof, "~join.off", off)?.then(inv);
+            }
             db.execute(
                 "INSERT OR REPLACE INTO roof_ext(roof, bulges, w0, join_roof) VALUES (?1,?2,?3,?4)",
                 params![roof, serde_json::to_string(&e.0)?, e.1, e.2],

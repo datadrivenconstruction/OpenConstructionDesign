@@ -244,17 +244,23 @@ const CANCELLED = { cancelled: true };
 const GONE = { gone: true };
 
 const BUSY_TEXT = {
-  ar: { open: "جارٍ قراءة الملفات ({n} من {total}): {name}", load: "جارٍ تحميل النموذج…", build: "جارٍ إنشاء الحزمة…", check: "جارٍ فحص الحزمة… {pct}%", send: "جارٍ الإرسال إلى ERP…",
+  ar: { editor: "جارٍ تنزيل المحرر… {pct}%", start: "جارٍ تشغيل المحرر…", stopped: "أُلغي تحميل المحرر.", retry: "إعادة المحاولة",
+    open: "جارٍ قراءة الملفات ({n} من {total}): {name}", load: "جارٍ تحميل النموذج…", build: "جارٍ إنشاء الحزمة…", check: "جارٍ فحص الحزمة… {pct}%", send: "جارٍ الإرسال إلى ERP…",
     cancel: "إلغاء", wait: "لا يمكن إيقاف هذه الخطوة؛ ستنتهي بعد لحظات.", cancelledOpen: "أُلغي فتح المشروع. أعد تحميل الصفحة لفتحه.", cancelledSave: "أُلغي الحفظ. تبقى التعديلات على هذه الشاشة وتُحفظ مع التعديل التالي." },
-  de: { open: "Dateien werden gelesen ({n} von {total}): {name}", load: "Modell wird geladen …", build: "Paket wird erstellt …", check: "Paket wird geprüft … {pct} %", send: "Senden an das ERP …",
+  de: { editor: "Editor wird geladen … {pct} %", start: "Editor wird gestartet …", stopped: "Das Laden des Editors wurde abgebrochen.", retry: "Erneut versuchen",
+    open: "Dateien werden gelesen ({n} von {total}): {name}", load: "Modell wird geladen …", build: "Paket wird erstellt …", check: "Paket wird geprüft … {pct} %", send: "Senden an das ERP …",
     cancel: "Abbrechen", wait: "Dieser Schritt lässt sich nicht stoppen; er endet gleich.", cancelledOpen: "Das Öffnen wurde abgebrochen. Seite neu laden, um das Projekt zu öffnen.", cancelledSave: "Das Speichern wurde abgebrochen. Die Änderungen bleiben auf diesem Bildschirm und werden mit der nächsten Änderung gespeichert." },
-  en: { open: "Reading files ({n} of {total}): {name}", load: "Loading the model…", build: "Building the package…", check: "Checking the package… {pct}%", send: "Sending to the ERP…",
+  en: { editor: "Downloading the editor… {pct}%", start: "Starting the editor…", stopped: "Loading the editor was cancelled.", retry: "Try again",
+    open: "Reading files ({n} of {total}): {name}", load: "Loading the model…", build: "Building the package…", check: "Checking the package… {pct}%", send: "Sending to the ERP…",
     cancel: "Cancel", wait: "This step cannot be stopped; it ends in a moment.", cancelledOpen: "Opening was cancelled. Reload the page to open the project.", cancelledSave: "Saving was cancelled. The edits stay on this screen and are saved with the next change." },
-  es: { open: "Leyendo archivos ({n} de {total}): {name}", load: "Cargando el modelo…", build: "Creando el paquete…", check: "Comprobando el paquete… {pct} %", send: "Enviando al ERP…",
+  es: { editor: "Descargando el editor… {pct} %", start: "Iniciando el editor…", stopped: "Se canceló la carga del editor.", retry: "Reintentar",
+    open: "Leyendo archivos ({n} de {total}): {name}", load: "Cargando el modelo…", build: "Creando el paquete…", check: "Comprobando el paquete… {pct} %", send: "Enviando al ERP…",
     cancel: "Cancelar", wait: "Este paso no se puede detener; termina en un momento.", cancelledOpen: "Se canceló la apertura. Recargue la página para abrir el proyecto.", cancelledSave: "Se canceló el guardado. Los cambios siguen en esta pantalla y se guardan con el próximo cambio." },
-  ja: { open: "ファイルを読み込み中（{n}/{total}）：{name}", load: "モデルを読み込み中…", build: "パッケージを作成中…", check: "パッケージを確認中… {pct}%", send: "ERP に送信中…",
+  ja: { editor: "エディターをダウンロード中… {pct}%", start: "エディターを起動中…", stopped: "エディターの読み込みをキャンセルしました。", retry: "再試行",
+    open: "ファイルを読み込み中（{n}/{total}）：{name}", load: "モデルを読み込み中…", build: "パッケージを作成中…", check: "パッケージを確認中… {pct}%", send: "ERP に送信中…",
     cancel: "キャンセル", wait: "この手順は止められません。まもなく終わります。", cancelledOpen: "プロジェクトを開く操作をキャンセルしました。ページを再読み込みして開き直してください。", cancelledSave: "保存をキャンセルしました。編集内容はこの画面に残り、次の変更時に保存されます。" },
-  ru: { open: "Чтение файлов ({n} из {total}): {name}", load: "Загрузка модели…", build: "Сборка пакета…", check: "Проверка пакета… {pct} %", send: "Отправка в ERP…",
+  ru: { editor: "Загрузка редактора… {pct} %", start: "Запуск редактора…", stopped: "Загрузка редактора отменена.", retry: "Повторить",
+    open: "Чтение файлов ({n} из {total}): {name}", load: "Загрузка модели…", build: "Сборка пакета…", check: "Проверка пакета… {pct} %", send: "Отправка в ERP…",
     cancel: "Отмена", wait: "Этот шаг нельзя остановить; он закончится через миг.", cancelledOpen: "Открытие отменено. Перезагрузите страницу, чтобы открыть проект.", cancelledSave: "Сохранение отменено. Правки остаются на экране и сохранятся при следующем изменении." },
 };
 const busyText = (locale) => BUSY_TEXT[String(locale || "en").toLowerCase().split(/[-_]/)[0]] || BUSY_TEXT.en;
@@ -548,22 +554,161 @@ function aiReply(m, call, tools) {
   }
 }
 
+const loading = { got: 0, total: 0, locked: false, watch: new Set(), abort: null };
+let manifestAsked = null;
+/** The bundle's manifest, asked once; a failed answer is asked again next time. */
+function bundleManifest() {
+  manifestAsked ??= fetch(new URL("./manifest.json", import.meta.url), { credentials: "omit" })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null)
+    .then((m) => {
+      if (!m) manifestAsked = null;
+      return m;
+    });
+  return manifestAsked;
+}
+
 // The wasm is fetched and compiled while it streams (instantiateStreaming, the wasm is served as
 // application/wasm). A host that imports this module may call `preload()` as soon as the page shows
 // the editor's place, so the download overlaps the ERP's own start-up instead of following it.
+/** For the host, ahead of mount(). A Cancel on the loading card is not the host's error. */
 export function preload() {
-  wasmReady ??= init({ module_or_path: new URL("./ddc_web_editor_bg.wasm", import.meta.url) });
-  wasmReady.catch(() => {
-    wasmReady = null; // a failed fetch is tried again by mount()
+  const ready = startLoad();
+  const { signal } = loading.abort ?? {};
+  return ready.catch((e) => {
+    if (!signal?.aborted) throw e;
   });
+}
+
+function startLoad() {
+  if (!wasmReady) {
+    loading.abort = new AbortController();
+    loading.got = loading.total = 0;
+    loading.locked = false;
+    wasmReady = loadWasm(loading.abort.signal);
+    wasmReady.catch(() => {
+      wasmReady = null; // a failed fetch is tried again by mount()
+    });
+  }
   return wasmReady;
+}
+
+async function loadWasm(signal) {
+  const url = new URL("./ddc_web_editor_bg.wasm", import.meta.url);
+  bundleManifest().then((m) => {
+    loading.total = m?.files?.find((f) => f.path === "ddc_web_editor_bg.wasm")?.bytes || 0;
+    loading.watch.forEach((paint) => paint());
+  });
+  let r = null;
+  try {
+    r = await fetch(url, { signal });
+  } catch (e) {
+    if (signal.aborted) throw e;
+  }
+  // no readable stream here: the loader fetches by itself, without a percentage
+  if (!r?.ok || !r.body?.pipeThrough) {
+    loading.locked = true; // the loader's own fetch cannot be stopped
+    loading.watch.forEach((paint) => paint());
+    return init({ module_or_path: url });
+  }
+  const counted = r.body.pipeThrough(
+    new TransformStream({
+      transform(chunk, out) {
+        loading.got += chunk.length;
+        loading.watch.forEach((paint) => paint());
+        out.enqueue(chunk);
+      },
+    }),
+  );
+  return init({ module_or_path: new Response(counted, { headers: { "content-type": "application/wasm" } }) });
+}
+
+/** The editor's place says what it waits for: phase, percentage, Cancel, then Try again. */
+function loadCard(element, abort) {
+  const locale = globalThis.document?.documentElement?.lang || globalThis.navigator?.language || "en";
+  const t = busyText(locale);
+  let box = null, label, bar, button, again = null;
+  const paint = () => {
+    if (!box || again) return;
+    const all = loading.total;
+    const starting = all > 0 && loading.got >= all;
+    const pct = all ? Math.min(100, Math.floor((loading.got / all) * 100)) : 0;
+    label.textContent = starting ? t.start : t.editor.replace("{pct}", String(pct));
+    const locked = starting || loading.locked;
+    if (starting || !all) bar.removeAttribute("value");
+    else bar.setAttribute("value", String(pct));
+    button.setAttribute("aria-disabled", String(locked));
+    button.setAttribute("title", locked ? t.wait : t.cancel);
+    button.style.opacity = locked ? "0.55" : "1";
+  };
+  const show = () => {
+    box = document.createElement("div");
+    box.setAttribute("role", "status");
+    box.setAttribute("aria-live", "polite");
+    box.setAttribute("dir", isRtl(locale) ? "rtl" : "ltr");
+    box.style.cssText = "max-width:560px;margin:16px auto;padding:12px 16px;box-sizing:border-box;background:#fff;color:#222;border:1px solid #888;border-radius:6px;font:14px sans-serif;display:flex;flex-wrap:wrap;gap:8px;align-items:center";
+    label = document.createElement("div");
+    label.style.cssText = "flex:1 1 100%;overflow-wrap:anywhere";
+    bar = document.createElement("progress");
+    bar.setAttribute("max", "100");
+    bar.style.cssText = "flex:1 1 200px;min-width:120px;height:12px";
+    button = document.createElement("button");
+    button.setAttribute("type", "button");
+    button.textContent = t.cancel;
+    button.style.cssText = "min-width:44px;min-height:44px;padding:6px 16px;font:inherit;cursor:pointer";
+    button.addEventListener("click", () => {
+      if (again) again();
+      else if (!loading.locked && !(loading.total && loading.got >= loading.total)) abort();
+    });
+    box.append(label, bar, button);
+    element.appendChild(box);
+    paint();
+  };
+  const timer = setTimeout(show, busyMs());
+  loading.watch.add(paint);
+  return {
+    retry() {
+      if (!box) show();
+      return new Promise((resolve) => {
+        again = resolve;
+        label.textContent = t.stopped;
+        bar.remove();
+        button.textContent = t.retry;
+        button.setAttribute("title", t.retry);
+        button.setAttribute("aria-disabled", "false");
+        button.style.opacity = "1";
+      });
+    },
+    end() {
+      clearTimeout(timer);
+      loading.watch.delete(paint);
+      box?.remove();
+    },
+  };
+}
+
+async function loadEditor(element) {
+  for (;;) {
+    const ready = startLoad();
+    const { signal } = loading.abort;
+    const card = loadCard(element, () => loading.abort.abort());
+    try {
+      await ready;
+      return;
+    } catch (e) {
+      if (!signal.aborted) throw e;
+      await card.retry();
+    } finally {
+      card.end();
+    }
+  }
 }
 
 export async function mount(element, host) {
   const post = (msg, transfer) => host.post({ bridge: BRIDGE, ...msg }, transfer);
   // first message, before the wasm loads: the host may refuse at once
   post({ type: "ready", versions: [BRIDGE], editor: { name: NAME, version: VERSION } });
-  await preload();
+  await loadEditor(element);
 
   const canvas = document.createElement("canvas");
   canvas.id = `ddc-editor-${++seq}`;
@@ -952,20 +1097,19 @@ export async function mount(element, host) {
 
   // locale catalogs and script fonts come from this bundle when the language needs them; each is
   // checked against the bundle's manifest. A file that does not arrive leaves English / Latin faces.
-  const manifest = fetch(new URL("./manifest.json", import.meta.url), { credentials: "omit" })
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null);
+  const manifest = bundleManifest();
   async function loadAsset(path) {
     const f = (await manifest)?.files?.find((x) => x.path === path && x.load === "on_demand");
-    if (!f) return;
     try {
-      const r = await fetch(new URL(`./${path}`, import.meta.url), { credentials: "omit" });
-      if (!r.ok) return;
-      const bytes = new Uint8Array(await r.arrayBuffer());
-      if (st.gone || bytes.length !== f.bytes || (await sha256Hex(bytes)) !== f.sha256) return;
-      ed.add_asset(path, bytes);
+      const r = f && (await fetch(new URL(`./${path}`, import.meta.url), { credentials: "omit" }));
+      const bytes = r?.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+      const good = !!bytes && bytes.length === f.bytes && (await sha256Hex(bytes)) === f.sha256;
+      if (st.gone) return;
+      if (good) ed.add_asset(path, bytes);
+      else ed.asset_failed?.(path);
     } catch {
-      // offline or unmounted: the fallback stays
+      // offline: the fallback stays, and nothing waits for this file
+      if (!st.gone) ed.asset_failed?.(path);
     }
   }
   ed.on_assets((json) => JSON.parse(json).forEach(loadAsset));

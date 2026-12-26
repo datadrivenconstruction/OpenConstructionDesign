@@ -25,6 +25,8 @@ struct Guard {
     ops: u64,
     line: u32,
     limit: Option<LimitKind>,
+    /// A Cancel or time box of the caller's `ddc_geom::cancel` scope stopped the run.
+    cancelled: bool,
     mem_peak: usize,
 }
 
@@ -259,7 +261,7 @@ fn limit_error(kind: LimitKind, line: u32, opts: &RunOpts) -> ScriptError {
         line: line.max(1),
         col: 1,
         message,
-        hint: hint::limit(kind, opts.limits.allow_many, ELEMENTS_HARD),
+        hint: hint::limit(kind, opts.limits.allow_many, ELEMENTS_HARD, l.ops),
         log: vec![],
     }
 }
@@ -345,6 +347,9 @@ pub(crate) fn run(src: &str, opts: &RunOpts) -> Result<ScriptRun, ScriptError> {
             let k = g.limit.unwrap_or(LimitKind::Ops);
             return stop(&mut g, k);
         }
+        if g.cancelled {
+            return Err(mlua::Error::RuntimeError("cancelled".into()));
+        }
         match dbg.event() {
             DebugEvent::Line => {
                 g.ops += 1;
@@ -359,6 +364,10 @@ pub(crate) fn run(src: &str, opts: &RunOpts) -> Result<ScriptRun, ScriptError> {
                 }
             }
             _ => {
+                if ddc_geom::cancel::requested() {
+                    g.cancelled = true;
+                    return Err(mlua::Error::RuntimeError("cancelled".into()));
+                }
                 g.mem_peak = g.mem_peak.max(lua.used_memory());
                 let credit = lua.app_data_ref::<Builder>().map(|b| b.cpu_credit).unwrap_or_default();
                 if thread_cpu().saturating_sub(cpu0).saturating_sub(credit) > cpu_max {
@@ -382,6 +391,16 @@ pub(crate) fn run(src: &str, opts: &RunOpts) -> Result<ScriptRun, ScriptError> {
         e.log = b.log.clone();
         e
     };
+    if g.cancelled {
+        return Err(printed(ScriptError {
+            kind: ErrorKind::Runtime,
+            line: g.line.max(1),
+            col: 1,
+            message: "cancelled".into(),
+            hint: String::new(),
+            log: vec![],
+        }));
+    }
     if let Some(k) = g.limit.or(b.limit) {
         return Err(printed(limit_error(k, g.line, opts)));
     }
@@ -392,7 +411,8 @@ pub(crate) fn run(src: &str, opts: &RunOpts) -> Result<ScriptRun, ScriptError> {
         return Err(printed(hint::map_error(&e, src, g.line)));
     }
     let declared: Vec<&str> = b.params.iter().map(|p| p.name.as_str()).collect();
-    if let Some(k) = b.params_in.keys().find(|k| !declared.contains(&k.as_str())) {
+    let unknown = b.params_in.keys().find(|k| !declared.contains(&k.as_str()));
+    if let Some(k) = unknown.filter(|_| !opts.shared_params) {
         return Err(printed(ScriptError {
             kind: ErrorKind::Param,
             line: 1,

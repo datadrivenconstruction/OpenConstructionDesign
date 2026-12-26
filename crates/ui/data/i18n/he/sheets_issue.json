@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "שורות שלא מוצגות: {n}",
  "sheets.paper.warn_hidden": "“{title}”: שורות שלא מוצגות: {n}",
  "sheets.paper.warn_clipped": "“{title}”: טקסט נחתך בשורות: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": מסגרת הגיליון חותכת אותו ב־1:{scale} על {paper}. נכנס למסגרת ב: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": מסגרת הגיליון חותכת אותו ב־1:{scale} על {paper}. אף קנה מידה או נייר מהרשימה אינו מכיל אותו",
+ "sheets.paper.warn_off_stamp": "\"{title}\": כותרת הגיליון מכסה אותו ב-1:{scale} על {paper}. נכנס למסגרת ב: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": כותרת הגיליון מכסה אותו ב-1:{scale} על {paper}. אף קנה מידה או נייר מהרשימה אינו מכיל אותו",
  "sheets.paper.warn_heavy": "“{title}”: המודל גדול מדי לתצוגה אחת; עצמים שהושמטו או שאינם מסתירים את מה שמאחוריהם: {n}",
  "sheets.paper.warn_revisions": "גרסאות ישנות שלא מוצגות: {n}",
  "sheets.print.hint": "שדות: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · הופסק",
  "sheets.print.failed": "נכשל: {n}",
  "sheets.print.warnings": "לא נכנס: {n}",
+ "sheets.print.unfilled": "נותר ריק: {n}",
  "sheets.print.overwrite": "קבצים שיוחלפו: {n}",
  "sheets.print.replace": "החלפה",
  "sheets.print.saved_as": "הקובץ בשימוש, נשמר בשם {path}",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "מהנדס ראשי",
  "sheets.std.gost.doc_no": "מס' מסמך",
  "sheets.std.iso.document_type": "סוג מסמך",
+ "sheets.std.iso.project": "פרויקט",
+ "sheets.std.iso.checker": "נבדק על ידי",
+ "sheets.std.iso.format": "נייר",
  "sheets.cloud.hint": "ענן גרסה: לחצו נקודות סביב השינוי מעל תצוגה, Enter ממקם, Esc מבטל",
  "sheets.cloud.few": "ענן צריך 3 נקודות או יותר",
- "sheets.cloud.no_view": "התחילו את הענן מעל תצוגה שממוקמת בגיליון"
+ "sheets.cloud.no_view": "התחילו את הענן מעל תצוגה שממוקמת בגיליון",
+ "sheets.redline.few": "סימון זה צריך נקודות נוספות",
+ "sheets.redline.hint": "סימון: לחץ נקודות על הגיליון, Enter או לחיצה כפולה מציבים, Esc מבטל",
+ "sheets.redline.need_text": "הקלד קודם את טקסט הסימון בחלון הליקויים"
 }

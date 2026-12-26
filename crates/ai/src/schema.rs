@@ -315,6 +315,79 @@ impl Schema {
         }
     }
 
+    /// The schema of one argument of an object.
+    pub(crate) fn field(&self, name: &str) -> Option<&Schema> {
+        match self {
+            Schema::Obj(fields) => fields.iter().find(|f| f.0 == name).map(|f| &f.1),
+            _ => None,
+        }
+    }
+
+    /// What a value of this shape is, in words, with its description (where units are stated).
+    pub(crate) fn expects(&self) -> String {
+        match self {
+            Schema::Any => "any value".into(),
+            Schema::Str | Schema::StrMax(_) => "a string".into(),
+            Schema::Num | Schema::Geo => "a number".into(),
+            Schema::Int { .. } => "a whole number".into(),
+            Schema::Bool => "true or false".into(),
+            Schema::Enum(values) => format!("one of {}", values.join(", ")),
+            Schema::Arr { item, .. } => format!("a list, each item {}", item.expects()),
+            Schema::Obj(fields) => {
+                let names: Vec<&str> = fields.iter().map(|f| f.0).collect();
+                format!("an object with {}", names.join(", "))
+            }
+            Schema::Map | Schema::Shown(_) => "an object".into(),
+            Schema::OneOf(options) => options.iter().map(Schema::expects).collect::<Vec<_>>().join(", or "),
+            Schema::Opt(inner) => inner.expects(),
+            Schema::Desc(text, inner) => {
+                // enough for the unit and an example, never a whole manual
+                let short: String = text.chars().take(160).collect();
+                format!("{} ({short})", inner.expects())
+            }
+        }
+    }
+
+    /// The smallest arguments of this shape, filled with example values: what an error shows.
+    pub fn sample(&self, name: &str) -> J {
+        match self {
+            Schema::Obj(fields) => {
+                J::Object(fields.iter().filter(|f| !f.1.is_optional()).map(|f| (f.0.to_string(), f.1.sample(f.0))).collect())
+            }
+            Schema::Opt(inner) | Schema::Shown(inner) | Schema::Desc(_, inner) => inner.sample(name),
+            Schema::OneOf(options) => match (name, options.iter().find(|o| matches!(o, Schema::Obj(f) if f.iter().any(|f| f.0 == "refs")))) {
+                ("target", Some(_)) => json!({"refs": ["wall:12"]}),
+                _ => options.first().map_or(J::Null, |o| o.sample(name)),
+            },
+            Schema::Arr { item, min, .. } => {
+                let one = match (name, &**item) {
+                    ("items", Schema::Map) => json!({"a": [0, 0], "b": [4, 0]}),
+                    ("a" | "b" | "at" | "point", _) => return json!([0, 0]),
+                    _ => item.sample(name),
+                };
+                J::Array(vec![one; min.unwrap_or(1).max(1)])
+            }
+            Schema::Map => match name {
+                "set" => json!({"height": 2.8}),
+                _ => json!({}),
+            },
+            Schema::Enum(values) => json!(values.first()),
+            Schema::Int { min, .. } => json!(min.unwrap_or(1).max(1)),
+            Schema::Num | Schema::Geo => json!(1.0),
+            Schema::Bool => json!(true),
+            Schema::Any | Schema::Str | Schema::StrMax(_) => json!(match name {
+                "cat" | "category" => "wall",
+                "filter" => "door:*",
+                "ref" | "refs" => "wall:12",
+                "wall" => "wall:12",
+                "level" => "Level 1",
+                "title" => "What this changes",
+                "why" => "Why",
+                _ => name,
+            }),
+        }
+    }
+
     /// The error text goes back to the model, so it names the exact field.
     pub fn validate(&self, v: &J) -> Result<(), String> {
         self.check(v, "args")

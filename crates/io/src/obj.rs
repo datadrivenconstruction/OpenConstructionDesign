@@ -115,8 +115,8 @@ pub fn write_file(set: &MeshSet, path: &Path, o: ObjOptions, credit: &str) -> Re
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| "materials.mtl".into());
     let (obj, mtl) = write(set, &mtl_name, o)?;
-    ddc_model::fs::write(path, credited(obj, credit)).map_err(|e| format!("{}: {e}", path.display()))?;
-    ddc_model::fs::write(&mtl_path, mtl).map_err(|e| format!("{}: {e}", mtl_path.display()))
+    crate::fsutil::replace_durably_bytes(path, credited(obj, credit).as_ref()).map_err(|e| format!("{}: {e}", path.display()))?;
+    crate::fsutil::replace_durably_bytes(&mtl_path, mtl.as_ref()).map_err(|e| format!("{}: {e}", mtl_path.display()))
 }
 
 /// MTL text into `(name, linear rgba)`.

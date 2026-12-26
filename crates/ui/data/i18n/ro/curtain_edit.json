@@ -48,5 +48,8 @@
  "curtain_edit.cwe.no_line": "Nu există linia {line}",
  "curtain_edit.cwe.not_adjacent": "Celulele nu sunt adiacente",
  "curtain_edit.cwe.no_cell": "Nu există celula {cell}",
- "curtain_edit.cwe.door_bottom": "Un panou de ușă trebuie să ajungă la baza peretelui"
+ "curtain_edit.cwe.door_bottom": "Un panou de ușă trebuie să ajungă la baza peretelui",
+ "curtain_edit.cw.frame_default": "Implicit (aluminiu)",
+ "curtain_edit.cw.frame_material": "Materialul tâmplăriei",
+ "curtain_edit.cw.frame_material_hint": "Materialul montanților și al ramei; Implicit arată aluminiu"
 }

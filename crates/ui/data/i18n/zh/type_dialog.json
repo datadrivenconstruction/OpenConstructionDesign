@@ -162,7 +162,7 @@
  "type_dialog.warn.cat.plate": "板",
  "type_dialog.warn.cat.footing": "独立基础",
  "type_dialog.warn.cat.strip_footing": "条形基础",
- "type_dialog.warn.cat.raft": "筏板基础",
+ "type_dialog.warn.cat.raft": "基础底板",
  "type_dialog.warn.cat.stair": "楼梯",
  "type_dialog.warn.cat.ramp": "坡道",
  "type_dialog.warn.cat.railing": "栏杆",

@@ -3,7 +3,7 @@
 //! The camera and render settings of a view (`ddc_model::ViewRender`) in the frame of the
 //! realistic style: the sun, the air, the picture settings and the lens.
 
-use ddc_model::{RenderPreset, SunSetting, ViewRender};
+use ddc_model::{Ground, RenderPreset, SunSetting, ViewRender};
 use ddc_render::grade::{Grade, ToneCurve};
 use ddc_render::{glam::Vec3, FrameUniforms, OrbitCamera, SkyPreset};
 
@@ -62,7 +62,31 @@ pub fn apply(u: FrameUniforms, r: &ViewRender, sky: Option<SkyPreset>) -> FrameU
         atm.sun_radius *= r.shadow_softness.max(0.0) as f32;
         u = u.with_atmosphere(atm);
     }
-    u.with_grade(&grade(r)).with_occlusion(r.ao_radius as f32, r.ao_strength as f32)
+    let u = match r.ground {
+        Ground::Auto => u,
+        Ground::Off => u.without_ground(),
+        Ground::Height(z) => u.with_ground_at(z as f32),
+    };
+    u.with_grade(&grade(r))
+        .with_occlusion(r.ao_radius as f32, r.ao_strength as f32)
+        .with_air(r.haze_distance as f32, r.mist as f32, r.mist_height as f32)
+        .with_water(r.water_waves as f32)
+}
+
+/// `--render "k=v ..."` of the command line: the words of the ui-shot `render` step, checked.
+pub fn words_arg(words: Option<&str>) -> Result<Option<String>, String> {
+    let Some(w) = words else { return Ok(None) };
+    if w.starts_with("--") {
+        return Err("--render: expected words such as \"ev=0.5 ground=off\"".into());
+    }
+    parse_words(&ViewRender::default(), w).map_err(|e| format!("--render {e}"))?;
+    Ok(Some(w.to_string()))
+}
+
+/// As [`words_arg`], from the whole command line.
+pub fn render_arg(argv: &[String]) -> Result<Option<String>, String> {
+    let Some(i) = argv.iter().position(|s| s == "--render") else { return Ok(None) };
+    words_arg(Some(argv.get(i + 1).map_or("--", String::as_str)))
 }
 
 /// Settings from `key=value` words (`ev=1 white=4500 curve=aces sun=270/8 dof=6/2 preset=final`;
@@ -85,6 +109,7 @@ pub fn parse_words(now: &ViewRender, words: &str) -> Result<ViewRender, String> 
             "auto" => r.auto_exposure = v == "on",
             "white" => r.white_k = n(v)?,
             "curve" => r.curve = v.to_string(),
+            "ground" => r.ground = Ground::parse(v).ok_or_else(|| format!("{k}: auto|off|height in metres"))?,
             "contrast" => r.contrast = n(v)?,
             "saturation" => r.saturation = n(v)?,
             "vignette" => r.vignette = n(v)?,
@@ -92,6 +117,10 @@ pub fn parse_words(now: &ViewRender, words: &str) -> Result<ViewRender, String> 
             "sun_strength" => r.sun_strength = n(v)?,
             "sky_strength" => r.sky_strength = n(v)?,
             "haze" => r.turbidity = Some(n(v)?),
+            "haze_distance" => r.haze_distance = n(v)?,
+            "mist" => r.mist = n(v)?,
+            "mist_height" => r.mist_height = n(v)?,
+            "waves" => r.water_waves = n(v)?,
             "softness" => r.shadow_softness = n(v)?,
             "ao_radius" => r.ao_radius = n(v)?,
             "ao_strength" => r.ao_strength = n(v)?,
@@ -178,6 +207,18 @@ mod tests {
     }
 
     #[test]
+    fn air_and_water_reach_the_frame() {
+        let u = FrameUniforms::new(&OrbitCamera::default(), 1.0, None).with_sky_preset(SkyPreset::Noon);
+        let r = parse_words(&ViewRender::default(), "haze_distance=2 mist=0.5 mist_height=4 waves=1").unwrap();
+        let a = apply(u, &r, Some(SkyPreset::Noon));
+        assert!((a.sky[1][3] - 2.0 * u.sky[1][3]).abs() < 1e-6 && a.sky[0][3] > 0.0 && a.sky[2][3] == 4.0);
+        assert_eq!(a.live[1], 1.0);
+        assert!((a.live[2] - 0.001).abs() < 1e-7, "haze reaches the model");
+        let same = apply(u, &ViewRender::default(), Some(SkyPreset::Noon));
+        assert_eq!((same.sky, same.live), (u.sky, u.live), "the default keeps the frame");
+    }
+
+    #[test]
     fn presets_trade_samples() {
         let fx = ddc_render::graphics::FrameFx::from_quality(ddc_render::Quality::High);
         let at = |p| preset_fx(&ViewRender { preset: p, ..ViewRender::default() }, fx);
@@ -198,6 +239,30 @@ mod tests {
         assert!(on.edges && on.contour && on.id_edges);
         assert_eq!((with(None, on), with(None, off)), (on, off));
         assert_eq!((with(Some(true), off), with(Some(false), on)), (on, off));
+    }
+
+    #[test]
+    fn the_render_flag_is_checked_before_anything_is_painted() {
+        let a = |v: &[&str]| render_arg(&v.iter().map(|x| x.to_string()).collect::<Vec<_>>());
+        assert_eq!(a(&["ddc"]), Ok(None));
+        assert_eq!(a(&["ddc", "--render", "ev=1 ground=off"]), Ok(Some("ev=1 ground=off".into())));
+        assert!(a(&["ddc", "--render"]).is_err());
+        assert!(a(&["ddc", "--render", "--size"]).is_err());
+        assert!(a(&["ddc", "--render", "glow=1"]).unwrap_err().starts_with("--render "));
+    }
+
+    #[test]
+    fn ground_words_reach_the_frame() {
+        let u = FrameUniforms::new(&OrbitCamera::default(), 1.0, None);
+        let ground = |w: &str| {
+            let r = parse_words(&ViewRender::default(), w).unwrap();
+            apply(u, &r, None).view
+        };
+        assert_eq!(ground("ground=auto"), u.view);
+        assert_eq!(ground("ground=off"), u.without_ground().view);
+        assert_eq!(ground("ground=-3.5"), u.with_ground_at(-3.5).view);
+        assert_ne!(ground("ground=off"), u.view);
+        assert!(parse_words(&ViewRender::default(), "ground=sea").is_err());
     }
 
     #[test]

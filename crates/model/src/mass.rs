@@ -30,9 +30,66 @@ pub(crate) const TOL: Tol = Tol {
     angle: 1e-9,
 };
 
+/// Oldest format that reads a [`Form::Placed`].
+pub(crate) const TURNED_READER: i64 = 65;
+/// SQL test for a form history that holds one.
+pub(crate) const IS_TURNED: &str = r#"(instr(form,'"k":"placed"')>0 OR instr(form,'"k":"solid"')>0)"#;
+
+/// Oldest format that reads a chamfered or rounded body inside a [`Form::Solid`].
+const EDGED_READER: i64 = 66;
+const IS_EDGED: &str = r#"instr(form,'"kind":"edged"')>0"#;
+
+fn edged_claim_sql() -> String {
+    let v = EDGED_READER;
+    format!("UPDATE meta SET value={v} WHERE key='min_reader' AND CAST(value AS INTEGER)<{v}")
+}
+
+/// Schema step 65: a file that comes to hold a turned form raises its `min_reader`, since an
+/// older build cannot read that form. Triggers, so that every way a row arrives makes the claim.
+pub(crate) fn turned_migrate(db: &Connection) -> Result<(), Error> {
+    let when = IS_TURNED.replace("form,", "NEW.form,");
+    let claim = format!("BEGIN {}; END", turned_claim_sql());
+    db.execute_batch(&format!(
+        "CREATE TRIGGER IF NOT EXISTS mass_turned_new AFTER INSERT ON mass WHEN {when} {claim};
+         CREATE TRIGGER IF NOT EXISTS mass_turned_set AFTER UPDATE OF form ON mass WHEN {when} {claim};"
+    ))?;
+    let when = IS_EDGED.replace("form,", "NEW.form,");
+    let claim = format!("BEGIN {}; END", edged_claim_sql());
+    db.execute_batch(&format!(
+        "CREATE TRIGGER IF NOT EXISTS mass_edged_new AFTER INSERT ON mass WHEN {when} {claim};
+         CREATE TRIGGER IF NOT EXISTS mass_edged_set AFTER UPDATE OF form ON mass WHEN {when} {claim};"
+    ))?;
+    Ok(())
+}
+
+fn turned_claim_sql() -> String {
+    let v = TURNED_READER;
+    format!("UPDATE meta SET value={v} WHERE key='min_reader' AND CAST(value AS INTEGER)<{v}")
+}
+
+/// Claims [`TURNED_READER`] for a file that already holds turned forms.
+pub(crate) fn turned_claim(db: &Connection) -> Result<(), Error> {
+    db.execute(&format!("{} AND EXISTS(SELECT 1 FROM mass WHERE {IS_TURNED})", turned_claim_sql()), [])?;
+    db.execute(&format!("{} AND EXISTS(SELECT 1 FROM mass WHERE {IS_EDGED})", edged_claim_sql()), [])?;
+    Ok(())
+}
+
 /// Form construction history (coordinates are from the form level, meters).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Form {
+    /// A solid body in its own frame (revolve, sweep, extrusion with holes), so that it can cut
+    /// and be cut; the same surface as the solid element of that form.
+    Solid {
+        def: ddc_geom::gsolid::Form,
+        frame: ddc_geom::gsolid::Frame,
+    },
+    /// `base` turned as one rigid body: its axes become x, y and x × y, its origin `o`.
+    Placed {
+        base: Box<Form>,
+        o: (f64, f64, f64),
+        x: (f64, f64, f64),
+        y: (f64, f64, f64),
+    },
     Cuboid {
         lo: (f64, f64, f64),
         hi: (f64, f64, f64),
@@ -384,6 +441,7 @@ impl Form {
             | Form::Shell { base, .. }
             | Form::Offset { base, .. }
             | Form::Move { base, .. }
+            | Form::Placed { base, .. }
             | Form::SplitFace { base, .. }
             | Form::PushTo { base, .. }
             | Form::Blends { base, .. }
@@ -410,6 +468,8 @@ impl Form {
             Form::Offset { .. } => "offset",
             Form::SplitFace { .. } => "split_face",
             Form::Move { .. } => "move",
+            Form::Placed { .. } => "placed",
+            Form::Solid { .. } => "solid",
             Form::PushTo { .. } => "push_to",
             Form::Blends { .. } => "blends",
             Form::Draft { .. } => "draft",
@@ -428,6 +488,7 @@ impl Form {
     /// jump to the neighbouring face; it is left without a face.
     pub fn inherit(&mut self, old: &Form) {
         match (self, old) {
+            (Form::Placed { base, .. }, Form::Placed { base: o, .. }) => base.inherit(o),
             (
                 Form::Extrude { ring, ids, .. },
                 Form::Extrude {
@@ -545,6 +606,11 @@ impl Form {
             Ok(b.map_err(ge)?.tagged(op))
         };
         match self {
+            Form::Solid { def, frame } => {
+                let mesh = ddc_geom::gsolid::mesh(def, frame, 1e-4)
+                    .map_err(|e| Error::Invalid(format!("solid: {e}")))?;
+                prim(Ok(Body::from_mesh(&mesh, 2)), next)
+            }
             Form::Cuboid { lo, hi } => {
                 let (lo, hi) = (t3(*lo), t3(*hi));
                 if !(hi.x > lo.x && hi.y > lo.y && hi.z > lo.z) {
@@ -600,6 +666,16 @@ impl Form {
                     return invalid("bool: result is empty");
                 }
                 Ok(out)
+            }
+            Form::Placed { base, o, x, y } => {
+                let b = base.eval_at(next)?;
+                *next += 1;
+                let (o, x, y) = (t3(*o), t3(*x), t3(*y));
+                let unit = |v: V3| (v.dot(v) - 1.0).abs() < 1e-6;
+                if !(o.x.is_finite() && o.y.is_finite() && o.z.is_finite() && unit(x) && unit(y) && x.dot(y).abs() < 1e-6) {
+                    return invalid("placed: the axes must be two unit vectors at right angles");
+                }
+                Ok(b.placed(o, x, y, x.cross(y)))
             }
             Form::Move { base, d } => {
                 let b = base.eval_at(next)?;
@@ -795,6 +871,10 @@ impl Form {
                 json!({"k":"offset","base":b(base),"faces":faces,"d":d})
             }
             Form::Move { base, d } => json!({"k":"move","base":b(base),"d":[d.0,d.1,d.2]}),
+            Form::Solid { def, frame } => json!({"k":"solid","def":crate::solids::form_json(def),
+                "plane":crate::solids::frame_json(frame)}),
+            Form::Placed { base, o, x, y } => json!({"k":"placed","base":b(base),
+                "o":[o.0,o.1,o.2],"x":[x.0,x.1,x.2],"y":[y.0,y.1,y.2]}),
             Form::SplitFace { base, face, at, n } => {
                 json!({"k":"split_face","base":b(base),"face":face,"at":[at.0,at.1,at.2],"n":[n.0,n.1,n.2]})
             }
@@ -997,6 +1077,16 @@ impl Form {
                 d: f("d")?,
                 keys: keys()?,
             },
+            "solid" => Form::Solid {
+                def: crate::solids::form_of(v.get("def").ok_or_else(bad)?)?,
+                frame: crate::solids::frame_of(v.get("plane").ok_or_else(bad)?)?,
+            },
+            "placed" => Form::Placed {
+                base: sub("base")?,
+                o: v.get("o").and_then(pt3).ok_or_else(bad)?,
+                x: v.get("x").and_then(pt3).ok_or_else(bad)?,
+                y: v.get("y").and_then(pt3).ok_or_else(bad)?,
+            },
             "move" => Form::Move {
                 base: sub("base")?,
                 d: v.get("d").and_then(pt3).ok_or_else(bad)?,
@@ -1182,6 +1272,17 @@ fn prepare(db: &Connection, s: &MassSpec, old: Option<&Form>) -> Result<MassSpec
     Ok(s)
 }
 
+/// Removes the boolean and recipe links of a mass that is deleted; returns the inverse.
+pub(crate) fn unlink_deleted(db: &Connection, id: i64) -> Result<Inv, Error> {
+    let inv = bool_link::unlink(db, id, Inv::default())?;
+    crate::recipe::unlink(db, "mass", id, inv)
+}
+
+/// Writes a mass on a bare connection (import): validates it like [`Model::add_mass`].
+pub fn put_mass(db: &Connection, s: &MassSpec, id: Option<i64>) -> Result<i64, Error> {
+    write(db, &prepare(db, s, None)?, id)
+}
+
 fn write(db: &Connection, s: &MassSpec, id: Option<i64>) -> Result<i64, Error> {
     db.execute(
         "INSERT OR REPLACE INTO mass(id,level,name,void,inplace,form) VALUES (?1,?2,?3,?4,?5,?6)",
@@ -1234,7 +1335,10 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
     }
     let dir = v2(bx - ax, by - ay) * (1.0 / len);
     let nrm = v2(-dir.y, dir.x);
-    let lw = bulk.level_walls(db, level)?;
+    let leaning = match crate::walls::effective_lean(db, id, top.is_some())?.is_plain() {
+        true => None,
+        false => Some(bulk.leaning_walls(db, level)?),
+    };
     let top = top
         .as_deref()
         .and_then(crate::walls::parse_top_profile)
@@ -1250,6 +1354,24 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
              AND id NOT IN (SELECT opening FROM opening_shape) ORDER BY id")?
         .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
         .collect::<Result<_, _>>()?;
+    if let Some(w) = leaning.as_ref().and_then(|l| l.get(&id)) {
+        let holes: Vec<ddc_geom::layered::Opening> = ops
+            .iter()
+            .filter(|o| o.1 > 0.0 && o.3 > 0.0)
+            .map(|&(along, width, sill, height)| ddc_geom::layered::Opening { along, width, sill, height })
+            .collect();
+        // the pieces of one layer are one part, as below
+        let mut out: Vec<ElementPart> = vec![];
+        for (k, m) in w.meshes(&holes) {
+            let b = Body::from_mesh(&m, 0);
+            match out.iter_mut().find(|p| p.0 == k as i64) {
+                Some(p) => p.1 = p.1.union(&b, TOL),
+                None => out.push((k as i64, b)),
+            }
+        }
+        return if out.is_empty() { invalid(format!("wall {id}: no footprint")) } else { Ok(out) };
+    }
+    let lw = bulk.level_walls(db, level)?;
     // across the wall: wider than any layer footprint, but only this wall's layers are cut
     let w = len + 10.0;
     let at = |u: f64, s: f64, z: f64| {
@@ -1276,6 +1398,9 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
         }
         if !holes.is_empty() {
             body = body.subtract(&holes, TOL);
+        }
+        for (_, _, r) in lw.fillers.iter().filter(|f| f.0 == id && f.1 == k) {
+            body = body.union(&gm::extrude(r, z0, hmax), TOL);
         }
         if let (Some(t), Some(ax)) = (&top, &arc) {
             body = arc_trim(&body, ax, t, z0, hmax, w);
@@ -1399,6 +1524,7 @@ pub(crate) fn is_void(db: &Connection, kind: &str, id: i64) -> Result<bool, Erro
 #[derive(Default)]
 pub(crate) struct Bulk {
     levels: HashMap<i64, Rc<crate::walls::LevelWalls>>,
+    leaning: HashMap<i64, Rc<HashMap<i64, crate::walls::LeanWall>>>,
     members: Option<HashMap<(String, i64), ddc_geom::mesh::Mesh>>,
     joins: Option<Rc<Vec<JoinRow>>>,
     /// A pass over many elements: every join is read once instead of a query per element.
@@ -1419,6 +1545,15 @@ impl Bulk {
         }
         let l = Rc::new(crate::walls::level_walls(db, level, elev(db, level)?)?);
         self.levels.insert(level, l.clone());
+        Ok(l)
+    }
+
+    fn leaning_walls(&mut self, db: &Connection, level: i64) -> Result<Rc<HashMap<i64, crate::walls::LeanWall>>, Error> {
+        if let Some(l) = self.leaning.get(&level) {
+            return Ok(l.clone());
+        }
+        let l = Rc::new(crate::walls::leaning_walls(db, level, elev(db, level)?)?);
+        self.leaning.insert(level, l.clone());
         Ok(l)
     }
 
@@ -1596,9 +1731,10 @@ fn faces_of(db: &Connection, id: i64, b: &Body) -> Result<Vec<MassFace>, Error> 
                 .polys
                 .iter()
                 .filter(|p| p.tag == tag)
-                .fold(v3(0., 0., 0.), |s, p| s + p.plane.n * p.area())
-                .normalized(),
+                .fold(v3(0., 0., 0.), |s, p| s + p.plane.n * p.area()),
         };
+        // a face that closes on itself (a whole body under one tag) has no direction: zero, not NaN
+        let n = if n.len() > 1e-9 { n.normalized() } else { v3(0., 0., 0.) };
         let material = st.query_row(params![id, tag], |r| r.get(0)).optional()?;
         out.push(MassFace {
             tag,
@@ -2229,6 +2365,10 @@ fn element_sig(db: &Connection, kind: &str, id: i64) -> Result<String, Error> {
     for q in qs {
         dump(db, q, id, &mut s)?;
     }
+    // a share measured on the upright body of a leaning wall is measured again
+    if kind == "wall" && !crate::walls::effective_lean(db, id, false)?.is_plain() {
+        s.push_str("leans\n");
+    }
     Ok(s)
 }
 
@@ -2334,6 +2474,22 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
     Ok(())
 }
 
+/// Kinds whose body in 3D is cut by joins.
+const CUT_KINDS: [&str; 6] = ["wall", "slab", "roof", "col", "beam", "curtain_wall"];
+
+/// One of `cutters`, components aside, takes material from the element.
+fn takes(db: &Connection, kind: &str, id: i64, cutters: &[(String, i64)], bulk: &mut Bulk) -> Result<bool, Error> {
+    let parts = element_parts_in(db, kind, id, bulk)?;
+    for (k, i) in cutters.iter().filter(|c| c.0 != "comp") {
+        for (_, c) in element_parts_in(db, k, *i, bulk)? {
+            if parts.iter().any(|(_, b)| b.volume() - b.subtract(&c, TOL).volume() > 1e-9) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
 /// Form warnings: orphaned element-to-face bindings.
 pub(crate) fn warnings(db: &Connection) -> Result<Vec<crate::walls::ElementWarning>, Error> {
     let rows: Vec<(String, i64, i64, u32)> = db
@@ -2406,9 +2562,18 @@ pub(crate) fn follow_shifted(db: &Connection, ids: &[i64]) -> Result<Inv, Error>
 
 impl Model {
     pub fn add_mass(&mut self, s: &MassSpec) -> Result<i64, Error> {
+        self.add_mass_painted(s, "")
+    }
+
+    /// A new form with every face painted `material` (empty: unpainted), as one undo step.
+    pub(crate) fn add_mass_painted(&mut self, s: &MassSpec, material: &str) -> Result<i64, Error> {
         let s = &prepare(&self.db, s, None)?;
+        let faces = if material.is_empty() { Default::default() } else { s.form.eval()?.tags() };
         self.op("mass_add", |db| {
             let id = write(db, s, None)?;
+            for face in &faces {
+                db.execute("INSERT INTO mass_paint VALUES (?1,?2,?3)", params![id, *face, material])?;
+            }
             let inv = Inv::default()
                 .delete("mass_paint", "mass", id)
                 .delete("mass", "id", id);
@@ -2921,6 +3086,32 @@ impl Model {
             return invalid("unjoin: elements are not joined");
         }
         self.write_joins("mass_unjoin", &gone, &[])
+    }
+
+    /// Building elements that a joined element or void form takes material from; the holes
+    /// of placed components are not counted.
+    pub fn cut_by_joins(&self) -> Result<Vec<(String, i64)>, Error> {
+        let db = &self.db;
+        let mut bulk = Bulk::many();
+        let (mut out, mut seen) = (vec![], HashSet::new());
+        for (w, l) in join_rows(db)? {
+            if w.0 == "comp" {
+                continue;
+            }
+            let (kind, id) = if is_void(db, &l.0, l.1)? { w } else { l };
+            if !CUT_KINDS.contains(&kind.as_str()) || !seen.insert((kind.clone(), id)) {
+                continue;
+            }
+            let all = cutters_in(db, &kind, id, &mut bulk)?;
+            // a body that cannot be made is named: its cut is in no file
+            let smaller = takes(db, &kind, id, &all, &mut bulk).unwrap_or(true);
+            not_stopped()?;
+            if smaller {
+                out.push((kind, id));
+            }
+        }
+        out.sort();
+        Ok(out)
     }
 
     /// Joins: (winner, loser).

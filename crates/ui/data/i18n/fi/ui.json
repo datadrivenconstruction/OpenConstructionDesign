@@ -193,5 +193,6 @@
   "one": "# varoitus",
   "other": "# varoitusta"
  },
- "hint.section.next": "Leikkaus: valitse viivan loppu, näkymä katsoo sen vasemmalle puolelle · Välilyönti käännä näkymä · Esc hylkää piste"
+ "hint.section.next": "Leikkaus: valitse viivan loppu, näkymä katsoo sen vasemmalle puolelle · Välilyönti käännä näkymä · Esc hylkää piste",
+ "palette.did_you_mean": "Tarkoititko…"
 }

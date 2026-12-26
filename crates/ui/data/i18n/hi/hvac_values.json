@@ -131,5 +131,6 @@
  "hvac_values.status.read": "स्रोत में पढ़ा गया",
  "hvac_values.status.user": "इस प्रोजेक्ट में दर्ज",
  "hvac_values.symbols": "ड्रॉइंग के प्रतीक प्रोग्राम के अपने हैं।",
- "hvac_values.title": "डिज़ाइन मान"
+ "hvac_values.title": "डिज़ाइन मान",
+ "hvac_values.not_verified_note": "आधिकारिक स्रोत से सत्यापित नहीं। स्थानीय नियम जाँचें।"
 }

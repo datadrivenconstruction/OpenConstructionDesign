@@ -1,4 +1,6 @@
 {
+ "shv.scope_all": "teljes épület",
+ "shv.scope": "Hatókör",
  "shv.plan": "Alaprajz",
  "shv.schedule": "Kimutatás",
  "shv.active_view_drag_the_frame_sides_t": "Aktív nézet · húzza a keret oldalait a kivágáshoz · Esc a kilépéshez",

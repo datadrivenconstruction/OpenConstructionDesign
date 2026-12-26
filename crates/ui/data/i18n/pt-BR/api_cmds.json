@@ -91,5 +91,8 @@
  "api.cmd.list_boundary_links": "Listar as arestas do contorno e as paredes que seguem",
  "api.cmd.plan_rooms": "Plantas a partir de uma lista de ambientes, com seus números",
  "api.cmd.layout_services": "Planejar as instalações de todo o edifício",
- "api.cmd.place_underlay": "Colocar uma imagem anexada ou uma página PDF digitalizada sob a planta em uma escala conhecida"
+ "api.cmd.place_underlay": "Colocar uma imagem anexada ou uma página PDF digitalizada sob a planta em uma escala conhecida",
+ "api.cmd.list_loads": "Listar as cargas dos elementos",
+  "api.cmd.list_clashes": "Listar testes e grupos de interferências",
+  "api.cmd.review_clashes": "Status, responsável e comentário de interferências"
 }

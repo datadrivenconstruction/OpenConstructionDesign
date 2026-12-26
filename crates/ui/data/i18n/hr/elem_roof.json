@@ -28,5 +28,6 @@
  "elem.roof.rise": "Uspon",
  "elem.roof.edit_footprint": "Uredi obris",
  "elem.roof.edit_footprint_tip": "Uredi obris ovog krova: svaki rub zadržava nagib i strehu. Gotovo ga primjenjuje u jednom koraku poništavanja.",
- "elem.roof.edit_footprint_off": "Krov ekstruzijom nema obris: uredite njegov profil"
+ "elem.roof.edit_footprint_off": "Krov ekstruzijom nema obris: uredite njegov profil",
+ "elem.roof.overhang": "Prepust, brid {n}"
 }

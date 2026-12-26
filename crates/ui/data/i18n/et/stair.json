@@ -17,5 +17,6 @@
  "railing.select_host": "Vali alus",
  "railing.edge_gone": "Piirded, mis jäid paigale, sest nende serva enam pole: {n}",
  "railing.length": "Pikkus",
- "stair.deleted_with": "koos {n} kinnitatud piirdega"
+ "stair.deleted_with": "koos {n} kinnitatud piirdega",
+ "stair.plan_up": "ÜLES"
 }

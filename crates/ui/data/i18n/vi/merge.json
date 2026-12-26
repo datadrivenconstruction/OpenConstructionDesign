@@ -72,5 +72,16 @@
  "links.changed": "Tệp đã thay đổi.",
  "links.changed_toast": "Tệp liên kết “{name}” đã thay đổi. Hãy tải lại trong Liên kết khi sẵn sàng.",
  "links.later": "Để sau",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.ghosts": "Bóng mờ trong 3D",
+ "diff.ghosts_failed": "Không tạo được bóng mờ: {e}",
+ "diff.ghosts_working": "Đang tạo bóng mờ…",
+ "diff.hint.ghosts": "Hiện phần tử thêm mới và đã sửa bằng vỏ tô màu, phần tử đã xóa bằng bóng nét đứt; các loại ở trên quyết định nội dung hiển thị",
+ "diff.hint.report": "Lưu mọi trường đã đổi cùng thay đổi khối lượng và chi phí theo vật liệu thành XLSX hoặc PDF",
+ "diff.report": "Báo cáo…",
+ "diff.report_failed": "Không lưu được kết quả so sánh: {e}",
+ "diff.report_file": "so sánh phiên bản",
+ "diff.report_model": "mô hình đang mở",
+ "diff.report_saved": "Đã lưu kết quả so sánh: {file}",
+ "diff.report_working": "Đang ghi {file}…"
 }

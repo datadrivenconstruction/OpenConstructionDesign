@@ -5,6 +5,7 @@
 //! only on an explicit tick, user paths are masked unless ticked; nothing is ever sent.
 //! A crash of the previous run is announced once at the next start.
 
+use crate::off_why::Why as _;
 use crate::shell::EditorApp;
 use crate::ui_kit::{self as kit, DialogSize};
 use crate::ai::ui::kit::Button;
@@ -319,7 +320,7 @@ pub fn write_bundle(root: &Path, b: &Bundle) -> Result<PathBuf, String> {
     let res = (|| {
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         for (name, bytes) in &b.files {
-            std::fs::write(dir.join(name), bytes).map_err(|e| format!("{name}: {e}"))?;
+            ddc_io::fsutil::replace_durably_bytes(&dir.join(name), bytes.as_ref()).map_err(|e| format!("{name}: {e}"))?;
         }
         Ok(())
     })();
@@ -615,7 +616,7 @@ fn window(app: &EditorApp, ctx: &egui::Context, st: &mut State) -> Option<Act> {
             }
             ui.add_space(space::SM);
             section(ui, th, &c.t("update_check.rep.options"));
-            ui.add_enabled_ui(shot.is_some(), |ui| {
+            crate::off_why::gate(ui, shot.is_some(), "empty", |ui| {
                 option(ui, th, &mut form.with_shot, &c.t("report.opt.shot"), &c.t("update_check.rep.shot.note"));
             });
             option(ui, th, &mut form.with_model, &attach_label(c, *model_size), &c.t("report.opt.model.note"));
@@ -654,7 +655,7 @@ fn window(app: &EditorApp, ctx: &egui::Context, st: &mut State) -> Option<Act> {
                 let copy = Button::secondary(&c.t("report.copy"))
                     .enabled(form.ready())
                     .tooltip(&c.t("report.blocked"), "")
-                    .show(ui, th);
+                    .show(ui, th).why_off("name");
                 if copy.clicked() {
                     act = Some(Act::Copy);
                 }

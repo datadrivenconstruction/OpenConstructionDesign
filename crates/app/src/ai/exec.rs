@@ -26,6 +26,9 @@ pub enum NewResolved {
     Ceiling(CeilingSpec),
     Roof(RoofSpec),
     Stair(StairSpec),
+    /// A stair of a generated project and the project's slabs: it has shafts of its own in them,
+    /// and while it is being revised they may still stand at their old heights.
+    ProjectStair(StairSpec, Vec<i64>),
     Mep(RunSpec),
     /// The wall and the height of its solid first row, 0 for none.
     Curtain(CurtainSpec, f64),
@@ -63,6 +66,8 @@ pub enum NewResolved {
 
 #[derive(Clone)]
 pub enum ModelStep {
+    /// Changes no rows: whoever applies the plan lays the picture, so a draft left out lays none.
+    Picture(std::sync::Arc<super::place_underlay::Placed>),
     Edits(Vec<Edit>),
     Walls {
         specs: Vec<WallSpec>,
@@ -269,7 +274,10 @@ fn script_rows(
             m.recipe_add(&rec, &parts)?;
         }
         Some(id) => {
-            m.recipe_update(id, &item.params_json, &item.hash, version, &item.gone, &parts, &item.refit)?
+            m.recipe_update(id, &item.params_json, &item.hash, version, &item.gone, &parts, &item.refit)?;
+            if m.recipe(id)?.is_some_and(|r| r.script != item.script) {
+                m.recipe_set_script(id, &item.script)?;
+            }
         }
     }
     Ok(r.created
@@ -326,8 +334,12 @@ fn add_one(m: &mut Model, e: &NewResolved) -> Result<i64, Error> {
         NewResolved::Roof(s) => m.add_roof(s),
         NewResolved::Stair(s) => {
             let id = m.add_stair(s)?;
-            // the same well as the hand tool cuts (tools/stair.rs WELL_MARGIN)
-            let _ = m.cut_stair_well(id, 0.05);
+            let _ = m.cut_stair_well(id, ddc_model::WELL_MARGIN);
+            Ok(id)
+        }
+        NewResolved::ProjectStair(s, own) => {
+            let id = m.add_stair(s)?;
+            let _ = m.cut_stair_well_but(id, ddc_model::WELL_MARGIN, own);
             Ok(id)
         }
         NewResolved::Mep(s) => m.add_mep_run(s),
@@ -440,6 +452,7 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
         m.settle_owed()?;
     }
     Ok(match s {
+        ModelStep::Picture(_) => vec![],
         ModelStep::Edits(e) => {
             apply_edits_as_panel(m, e)?;
             vec![]
@@ -466,7 +479,10 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
         },
         ModelStep::Add { elem, .. } => vec![add_one(m, elem)?],
         ModelStep::Delete { table, id } => {
-            delete(m, table, *id)?;
+            // the well of a stair deleted a step before went with it
+            if *table != "shaft" || m.shaft_ids()?.contains(id) {
+                delete(m, table, *id)?;
+            }
             vec![]
         }
         ModelStep::Retype { table, ids, ty } => {
@@ -548,7 +564,7 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
             .collect::<Result<_, _>>()?,
         ModelStep::Update { id, elem } => {
             match &**elem {
-                NewResolved::Stair(s) => m.update_stair(*id, s)?,
+                NewResolved::Stair(s) | NewResolved::ProjectStair(s, _) => m.update_stair(*id, s)?,
                 NewResolved::Shaft(s) => m.update_shaft(*id, s)?,
                 NewResolved::Grid(s) => m.update_grid(*id, s)?,
                 NewResolved::Railing(s) => m.update_railing(*id, s)?,
@@ -630,7 +646,7 @@ pub fn created_keys(s: &ModelStep) -> Vec<ElKey> {
             NewResolved::Room(_) => "room",
             NewResolved::Ceiling(_) => "ceiling",
             NewResolved::Roof(_) => "roof",
-            NewResolved::Stair(_) => "stair",
+            NewResolved::Stair(_) | NewResolved::ProjectStair(..) => "stair",
             NewResolved::Mep(_) => "mep_run",
             NewResolved::Curtain(..) => "curtain_wall",
             NewResolved::Shaft(_) => "shaft",
@@ -770,6 +786,12 @@ pub fn apply_merge_verified(
     check: &mut dyn FnMut(&mut Editor, i64) -> Result<(), AiError>,
 ) -> Result<Option<AiError>, AiError> {
     apply_merge_verified_src(ed, p, merge, None, check)
+}
+
+/// A plan of pictures alone writes no row of the model, and a journal step without one is
+/// refused: whoever applies only lays them.
+pub fn pictures_only(steps: &[ModelStep]) -> bool {
+    !steps.is_empty() && steps.iter().all(|s| matches!(s, ModelStep::Picture(_)))
 }
 
 /// Parameter cells the plan writes: (table, id, parameter), once each, in plan order.
@@ -938,6 +960,9 @@ pub fn apply_merge_verified_src(
     src: Option<ddc_model::ValueSrc>,
     check: &mut dyn FnMut(&mut Editor, i64) -> Result<(), AiError>,
 ) -> Result<Option<AiError>, AiError> {
+    if pictures_only(&p.steps) {
+        return Ok(None);
+    }
     let (pending, op) = apply_begin(ed, p, merge, src)?;
     let step = ddc_model::perf::span("editor.run_op.model");
     let wrote = crate::editor::op_write(&mut ed.model, &op);
@@ -1072,6 +1097,23 @@ mod tests {
         let now = m.shaft_ids().unwrap();
         assert_eq!(now.len(), 1);
         assert!(m.shaft_ring(now[0]).unwrap().iter().all(|p| p.0 > 4.0));
+    }
+
+    /// A project opens its own slabs, a slab drawn by hand over its stair is opened for it.
+    #[test]
+    fn a_project_stair_cuts_only_the_slabs_the_project_did_not_make() {
+        use ddc_model::{LayerSpec, SlabSpec, StairSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let l1 = m.add_level("L1", 0.0).unwrap();
+        let l2 = m.add_level("L2", 3.0).unwrap();
+        let t = m.add_slab_type("S200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let ring = vec![(-1.0, -1.0), (9.0, -1.0), (9.0, 9.0), (-1.0, 9.0)];
+        let slab = m.add_slab(&SlabSpec { level: l2, slab_type: t, offset: 0.0, outer: ring, holes: vec![] }).unwrap();
+        let spec = StairSpec::straight(l1, l2, (1.0, 1.0), 0.0);
+        add_one(&mut m, &NewResolved::ProjectStair(spec.clone(), vec![slab])).unwrap();
+        assert!(m.shaft_ids().unwrap().is_empty(), "the project's own slab");
+        add_one(&mut m, &NewResolved::ProjectStair(spec, vec![])).unwrap();
+        assert_eq!(m.shaft_ids().unwrap().len(), 1, "a slab of someone else");
     }
 
     fn box_form(w: f64, z0: f64, z1: f64) -> serde_json::Value {

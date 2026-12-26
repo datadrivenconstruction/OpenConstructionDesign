@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "Védőcsőben, tömör fal",
  "ce.laying.clipped": "Bilincselve, szabadon",
  "ce.laying.tray": "Kábeltálcán, szabadon",
- "ce.laying.ground": "Talajban"
+ "ce.laying.ground": "Talajban",
+ "ce.assume.closed_tray": "Zárt tálcaként számolva: a kisebb, biztonságosabb áramértékek.",
+ "ce.assume.soil": "Közvetlenül száraz talajba fektetve. Az itt megadott hőmérséklet a talajé.",
+ "ce.resize": "Az áramkör {old} mm², a számítás {new} mm²-t ad. Semmi nem változik, amíg nem alkalmazza.",
+ "ce.source.model": "Az áramértékeket a program saját hőmodellje számolja, villamosmérnöknek kell megerősítenie; nem IEC vagy DIN szerinti igazolás. Saját értékek megadása nem kötelező. Nem terjed ki: hőszigetelésben lévő csövek, közvetlen napsütés és felharmonikusok; ott a kábel kevesebbet visz.",
+ "ce.standard": "Kábelek terhelhetősége",
+ "ce.standard.model": "Saját hőmodell"
 }

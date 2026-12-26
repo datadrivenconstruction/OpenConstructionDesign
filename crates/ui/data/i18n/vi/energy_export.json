@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "Xuất gbXML…",
+ "cmd.data.export_gbxml.desc": "Lưu mô hình phân tích năng lượng thành tệp gbXML 7.03: không gian từ các phòng, bề mặt kèm phần tử liền kề, cửa sổ và cửa đi, cấu tạo với các lớp và giá trị U.",
+ "cmd.data.export_idf": "Xuất IDF…",
+ "cmd.data.export_idf.desc": "Lưu mô hình phân tích năng lượng thành tệp đầu vào EnergyPlus 24.2 (IDF): vùng từ các phòng, bề mặt kèm phần tử liền kề, cửa sổ và cửa đi, cấu tạo với các lớp.",
+ "energy.cancelled": "Đã hủy xuất mô hình năng lượng, không ghi tệp nào",
+ "energy.failed": "Xuất mô hình năng lượng thất bại: {error}",
+ "energy.saved": "Đã lưu mô hình năng lượng: {path} ({what})",
+ "energy.saved_notes": "Đã lưu mô hình năng lượng: {path} ({what}); {n} lưu ý, đầu tiên: {first}",
+ "energy.stage.build": "Đang dựng mô hình năng lượng",
+ "fmenu.export.gbxml": "Mô hình năng lượng gbXML (.gbxml)",
+ "fmenu.export.idf": "Mô hình năng lượng EnergyPlus (.idf)",
+ "api.cmd.export_energy": "Xuất mô hình năng lượng ra gbXML hoặc EnergyPlus"
+}

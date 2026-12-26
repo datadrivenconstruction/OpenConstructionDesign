@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "समन्वय",
+ "cmd.data.coordination.desc": "कई मॉडल एक साथ केवल पढ़ने के लिए खोलें, टकराव जाँचें और हर समूह को निर्णय तक ले जाएँ।",
+ "whereis.data.coordination": "समन्वय, संयुक्त मॉडल, मॉडल जोड़ना, BCF"
+}

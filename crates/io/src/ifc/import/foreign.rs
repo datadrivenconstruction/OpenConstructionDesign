@@ -6,30 +6,40 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use super::loads;
 use super::props::Units;
 use super::{Plan, Rd};
 use crate::ifc::foreign::{ser, Unit, CLASSES};
+use crate::ifc::loads_common::ACTIONS;
 use crate::ifc::reader::{refs_of, StepFile, Value};
 use crate::ifc::step::is_global_id;
 
 /// Most entities one property set or classification may pull in.
 const MAX_CLOSURE: usize = 400;
 
-pub(super) fn collect(f: &StepFile, rd: &mut Rd, u: &Units, pl: &Plan) -> Vec<Unit> {
+/// Structural load entities kept when no row was made of them.
+fn structural(class: &str) -> bool {
+    ACTIONS.contains(&class) || matches!(class, "IFCSTRUCTURALLOADGROUP" | "IFCSTRUCTURALLOADCASE")
+}
+
+pub(super) fn collect(f: &StepFile, rd: &mut Rd, u: &Units, pl: &Plan, warnings: &mut Vec<String>) -> Vec<Unit> {
+    let si = loads::units(f, u.length);
     let k = [u.length, u.area, u.volume];
     let guid = |id: u32| f.str_at(id, 0).filter(|g| is_global_id(g)).map(str::to_string);
     let tok = |id: u32| guid(id).map(|g| format!("#G{g}"));
     let mut known: HashSet<&str> = pl.elems.iter().map(|e| e.guid.as_str()).collect();
     known.extend([pl.project_guid.as_str(), pl.site_guid.as_str(), pl.building_guid.as_str()]);
     known.extend(pl.meps.iter().map(|m| m.system_guid.as_str()));
+    known.extend(pl.loads.done.iter().map(String::as_str));
     let mine: BTreeMap<u32, String> = f
         .iter()
-        .filter(|(_, c)| CLASSES.contains(c))
+        .filter(|(_, c)| CLASSES.contains(c) || structural(c))
         .filter_map(|(id, _)| guid(id).map(|g| (id, g)))
         .filter(|(_, g)| !known.contains(g.as_str()))
         .collect();
 
     let mut out = vec![];
+    let mut shapes = 0usize;
     for (&id, g) in &mine {
         let (Some(e), Some(class)) = (f.get(id), f.type_of(id)) else { continue };
         let a = f.args(id);
@@ -40,6 +50,7 @@ pub(super) fn collect(f: &StepFile, rd: &mut Rd, u: &Units, pl: &Plan) -> Vec<Un
         let frame = place.and_then(|_| rd.product_frame(e).ok()).map(|fr| {
             [fr.o[0], fr.o[1], fr.o[2], fr.x[0], fr.x[1], fr.x[2], fr.z[0], fr.z[1], fr.z[2]]
         });
+        let mut ents = vec![];
         let args: Vec<String> = a
             .iter()
             .enumerate()
@@ -47,6 +58,17 @@ pub(super) fn collect(f: &StepFile, rd: &mut Rd, u: &Units, pl: &Plan) -> Vec<Un
             .map(|(i, v)| {
                 if i == 5 && place.is_some() {
                     return "#P".to_string();
+                }
+                if ACTIONS.contains(&class) {
+                    // the shape needs contexts and topology of the source file
+                    if i == 6 {
+                        shapes += usize::from(*v != Value::Null);
+                        return "$".to_string();
+                    }
+                    if let (7, Value::Ref(load)) = (i, v) {
+                        ents = closure(f, *load, k, Some((&si, &mut *warnings)));
+                        return "#L1".to_string();
+                    }
                 }
                 let mut v = v.clone();
                 // the site's reference elevation is a plain length
@@ -58,7 +80,10 @@ pub(super) fn collect(f: &StepFile, rd: &mut Rd, u: &Units, pl: &Plan) -> Vec<Un
                 ser(&v, &mut |_| None, k)
             })
             .collect();
-        out.push(Unit { key: g.clone(), entity: true, class: class.to_string(), args, frame, ents: vec![] });
+        out.push(Unit { key: g.clone(), entity: true, class: class.to_string(), args, frame, ents });
+    }
+    if shapes > 0 {
+        warnings.push(crate::words::said("io.w.ifcLoadShapesLeft", &[("n", &shapes.to_string())]));
     }
 
     let objects = |ids: Vec<u32>| -> Vec<u32> { ids.into_iter().filter(|i| guid(*i).is_some()).collect() };
@@ -108,7 +133,10 @@ pub(super) fn collect(f: &StepFile, rd: &mut Rd, u: &Units, pl: &Plan) -> Vec<Un
                 let Some(group) = a.get(6).and_then(Value::as_ref) else { continue };
                 let items = objects(refs_of(a.get(4)));
                 let Some(t) = tok(group) else { continue };
-                if items.is_empty() || !mine.contains_key(&group) {
+                // a group made into a row keeps its source GlobalId: the kept actions stay in it
+                let row = pl.loads.groups.contains(&group);
+                let items: Vec<u32> = items.into_iter().filter(|i| !row || mine.contains_key(i)).collect();
+                if items.is_empty() || !(row || mine.contains_key(&group)) {
                     continue;
                 }
                 let ty = ser(&a[5], &mut |_| None, k);
@@ -146,9 +174,23 @@ pub(super) fn collect(f: &StepFile, rd: &mut Rd, u: &Units, pl: &Plan) -> Vec<Un
                 }
                 (vec![name, desc, list(&items), "#L1".to_string()], Some(cls))
             }
+            "IFCRELCONNECTSSTRUCTURALACTIVITY" => {
+                let (Some(on), Some(action)) = (a[4].as_ref(), a[5].as_ref()) else { continue };
+                if !mine.contains_key(&action) {
+                    continue;
+                }
+                // an element comes back under its GlobalId; an analysis member is not kept
+                let element = f.type_of(on).is_some_and(|c| !c.starts_with("IFCSTRUCTURAL"));
+                let (Some(on_tok), Some(t)) = (tok(on).filter(|_| element), tok(action)) else {
+                    let title = |i: u32| f.str_at(i, 2).filter(|n| !n.is_empty()).map_or(format!("#{i}"), str::to_string);
+                    warnings.push(crate::words::said("io.w.ifcLoadUnattached", &[("name", &title(action)), ("member", &title(on))]));
+                    continue;
+                };
+                (vec![name, desc, on_tok, t], None)
+            }
             _ => continue,
         };
-        let ents = root.map(|r| closure(f, r, k)).unwrap_or_default();
+        let ents = root.map(|r| closure(f, r, k, None)).unwrap_or_default();
         let key = guid(rid).unwrap_or_else(|| format!("#{rid}"));
         out.push(Unit { key, entity: false, class: class.to_string(), args, frame: None, ents });
     }
@@ -157,7 +199,12 @@ pub(super) fn collect(f: &StepFile, rd: &mut Rd, u: &Units, pl: &Plan) -> Vec<Un
 
 /// `root` and what it refers to (not objects of the file, units, owner history): class and
 /// arguments of each, `root` first. A reference between them is `#L<n>`.
-fn closure(f: &StepFile, root: u32, k: [f64; 3]) -> Vec<(String, Vec<String>)> {
+fn closure(
+    f: &StepFile,
+    root: u32,
+    k: [f64; 3],
+    mut load: Option<(&loads::Units, &mut Vec<String>)>,
+) -> Vec<(String, Vec<String>)> {
     let mut order = vec![root];
     let mut at: HashMap<u32, usize> = HashMap::from([(root, 1)]);
     let mut rows = vec![];
@@ -181,6 +228,11 @@ fn closure(f: &StepFile, root: u32, k: [f64; 3]) -> Vec<(String, Vec<String>)> {
             };
             if let Some(x) = x {
                 *v = Value::Real(x);
+            }
+        }
+        if let Some((si, warnings)) = load.as_mut() {
+            if !loads::to_si(&class, &mut a, si) {
+                warnings.push(crate::words::said("io.w.ifcLoadValuesUnscaled", &[("name", &class)]));
             }
         }
         let row: Vec<String> = a

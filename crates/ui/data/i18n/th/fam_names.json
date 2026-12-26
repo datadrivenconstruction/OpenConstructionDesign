@@ -170,5 +170,6 @@
  "fam.type.span": "ช่วง",
  "fam.name.heat_generator": "เครื่องกำเนิดความร้อน",
  "fam.name.cooling_cassette": "คาสเซ็ตทำความเย็น",
- "fam.name.water_entry": "จุดรับน้ำเข้า"
+ "fam.name.water_entry": "จุดรับน้ำเข้า",
+ "fam.name.fire_water_entry": "จุดรับน้ำดับเพลิง"
 }

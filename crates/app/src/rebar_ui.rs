@@ -5,6 +5,8 @@
 //! analytics display, its warnings, element supports/offsets, and JSON export.
 //! Edits go through `Editor::run_op` (one action is one undo step); lengths in windows are mm.
 
+use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -23,6 +25,7 @@ use crate::editor::{OpFn, Sel};
 use crate::scene_ids::EXT_REBAR;
 use crate::shell::EditorApp;
 use crate::status::Severity;
+use crate::units::fmt_num;
 
 fn t(key: &str) -> String {
     #[cfg(test)]
@@ -519,7 +522,7 @@ fn pick_bar(ctx: &egui::Context, ru: bool, hs: &[(String, i64)], any_selected: b
     let open = crate::tr_lang(ru, "rebar_pick.pick.open", &[]);
     let cancel = crate::tr_lang(ru, "rebar_pick.pick.cancel", &[]);
     corner_bar(ctx, "rebar.pick_bar", ready, &line, &keys, |ui, th| {
-        if crate::ui_kit::primary_button(ui, open, ready).clicked() {
+        if crate::ui_kit::primary_button(ui, open, ready).why_off("pick").clicked() {
             out = BarOut::Open;
         }
         if Button::quiet(&cancel).show(ui, th).clicked() {
@@ -561,7 +564,7 @@ pub(crate) fn corner_bar(
                 // the banner lays its icon and content in a row: the lines stack in a column
                 // beside the icon, or they run side by side past the bar's width
                 let icon = ddc_ui::theme::icon_size::SM + ui.spacing().item_spacing.x;
-                ui.vertical(|ui| {
+                crate::ui_kit::column(ui, |ui| {
                     ui.set_width((width - 2.0 * space::MD - icon).max(0.0));
                     let s = th.sem();
                     ui.label(th.rich(Role::BodyStrong, line).color(s.text_primary));
@@ -1123,7 +1126,7 @@ fn schedule_window(app: &mut EditorApp, ctx: &egui::Context) -> bool {
     let mut place = false;
     let rows = app.ed.model.rebar_schedule(None).unwrap_or_default();
     let issues = app.ed.model.rebar_issues().unwrap_or_default();
-    crate::ui_kit::Dialog::new("rebar.schedule", t("rebar.schedule"), crate::ui_kit::DialogSize::Wide)
+    crate::ui_kit::Dialog::new("rebar.schedule", t("rebar.schedule"), crate::ui_kit::DialogSize::Wide).left_to_right("number table")
         .open(&mut open)
         .show(ctx, |ui| {
             let o = schedule_ui(ui, &rows, &issues);
@@ -1170,7 +1173,7 @@ fn schedule_ui(ui: &mut egui::Ui, rows: &[RebarRow], issues: &[(i64, &'static st
                 egui::Grid::new("r1.sched")
                     .striped(true)
                     .num_columns(11)
-                    .show(ui, |ui| {
+                    .show_sided(ui, "r1.sched", |ui| {
                         for k in [
                             "rebar.col.mark",
                             "rebar.col.shape",
@@ -1195,10 +1198,10 @@ fn schedule_ui(ui: &mut egui::Ui, rows: &[RebarRow], issues: &[(i64, &'static st
                             ui.label(r.dims.as_str());
                             ui.label(r.hooks.as_str());
                             ui.label(r.count.to_string());
-                            ui.label(format!("{:.3}", r.length));
-                            ui.label(format!("{:.2}", r.total_length));
-                            ui.label(format!("{:.3}", r.unit_mass));
-                            ui.label(format!("{:.1}", r.weight));
+                            ui.label(fmt_num(r.length, 3));
+                            ui.label(fmt_num(r.total_length, 2));
+                            ui.label(fmt_num(r.unit_mass, 3));
+                            ui.label(fmt_num(r.weight, 1));
                             ui.end_row();
                         }
                     });
@@ -1207,7 +1210,7 @@ fn schedule_ui(ui: &mut egui::Ui, rows: &[RebarRow], issues: &[(i64, &'static st
             let w: f64 = rows.iter().map(|r| r.weight).sum();
             ui.label(crate::tr(
                 "rebar.schedule.total",
-                &[("n", &n.to_string()), ("kg", &format!("{w:.1}"))],
+                &[("n", &n.to_string()), ("kg", &fmt_num(w, 1))],
             ));
     }
     if !issues.is_empty() {
@@ -1494,6 +1497,43 @@ mod tests {
         let o = frame(&[]);
         assert!(!o.grid, "no column grid for an empty schedule");
         assert!(!o.place && !o.csv, "nothing clicked in a still frame");
+    }
+
+    #[test]
+    fn the_schedule_takes_the_decimal_mark_of_the_language() {
+        let row = RebarRow {
+            mark: "1".into(),
+            shape: "straight",
+            d: 0.012,
+            grade: "B500".into(),
+            dims: String::new(),
+            hooks: String::new(),
+            count: 2,
+            length: 1.234,
+            total_length: 2.47,
+            unit_mass: 0.888,
+            weight: 2.2,
+        };
+        for (ru, want) in [(false, ["1.234", "2.47", "0.888", "2.2"]), (true, ["1,234", "2,47", "0,888", "2,2"])] {
+            crate::with_test_lang(ru, || {
+                let ctx = egui::Context::default();
+                ctx.set_fonts(ddc_ui::theme::font_definitions());
+                let mut seen = vec![];
+                for _ in 0..3 {
+                    let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            schedule_ui(ui, std::slice::from_ref(&row), &[]);
+                        });
+                        seen = crate::web_probe::painted(ctx);
+                    });
+                }
+                for w in want {
+                    assert!(seen.iter().any(|p| p.text == w), "{w} is not in the schedule");
+                }
+                let total = seen.iter().any(|p| p.text.contains(want[3]) && p.text != want[3]);
+                assert!(total, "the total has no {}", want[3]);
+            });
+        }
     }
 
     #[test]

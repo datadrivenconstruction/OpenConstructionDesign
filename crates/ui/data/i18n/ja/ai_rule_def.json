@@ -33,5 +33,13 @@
  "ai.check.off_level_above": "{0} は {1} m にあり、レベル {2} の上端 ({3} m) 以上です",
  "ai.check.off_level_below": "{0} はレベル {2} より {1} m 下にあります",
  "ai.check.shaft_cuts_nothing": "{0} からのシャフトはスラブ、天井、屋根のどれも切っていません",
- "ai.check.stair_outside_shaft": "階段が {1} から {0} m はみ出しています"
+ "ai.check.stair_outside_shaft": "階段が {1} から {0} m はみ出しています",
+ "ai.check.motion_skipped": "動作は未チェック: {a}。干渉チェックは作図された位置のみが対象です",
+ "ai.check.motion_unbounded": "動作は未チェック: {a}。式から移動量の上限が定まりません",
+ "ai.check.motion_blocked": "動作が妨げられています: {a} × {b}",
+ "ai.check.room_above_storey": "階高 {1} m の階で部屋の高さが {0} m です",
+ "ai.check.stair_no_arrival": "階段の到着位置に床がありません。最も近い床は {0} m 先です",
+ "ai.check.wall_in_opening": "壁が {0} の内側で終わっています",
+ "ai.check.grid_clear": "通り芯 {0} はどの壁や柱も通りません",
+ "ai.check.grid_not_checked": "通り芯は未確認です: プロジェクトに読み込んだメッシュがあります"
 }

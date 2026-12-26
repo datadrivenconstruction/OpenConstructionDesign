@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Robbantott nézet széthúzása",
+ "fsheet.noface": "{at}: nincs ilyen nevű lap vagy furat",
+ "fsheet.front": "Elölnézet",
+ "fsheet.side": "Oldalnézet",
+ "fsheet.top": "Felülnézet",
+ "fsheet.iso": "Izometrikus nézet",
+ "fsheet.exploded": "Robbantott nézet",
+ "fsheet.parts": "Darabjegyzék",
+ "fsheet.part": "Alkatrész",
+ "fsheet.size": "Méret",
+ "fsheet.holes": "Furatok",
+ "fsheet.depth": "Mélység",
+ "fsheet.through": "átmenő",
+ "fsheet.tolerances": "Tűrések",
+ "fsheet.general": "Általános tűrés {t}",
+ "fsheet.worst": "Legrosszabb eset",
+ "fsheet.statistical": "Statisztikai",
+ "fsheet.free": "{part} szabad: {axes}",
+ "fsheet.repeats": "A(z) {mate} kényszer ezt ismétli: {earlier}"
+}

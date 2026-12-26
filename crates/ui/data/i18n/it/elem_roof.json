@@ -28,5 +28,6 @@
  "elem.roof.rise": "Salita",
  "elem.roof.edit_footprint": "Modifica perimetro",
  "elem.roof.edit_footprint_tip": "Modifica il perimetro di questo tetto: ogni bordo mantiene pendenza e sporto. Fine lo applica in un solo annullamento.",
- "elem.roof.edit_footprint_off": "Un tetto per estrusione non ha perimetro: modificane il profilo"
+ "elem.roof.edit_footprint_off": "Un tetto per estrusione non ha perimetro: modificane il profilo",
+ "elem.roof.overhang": "Sporto, bordo {n}"
 }

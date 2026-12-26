@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "Coördinatie",
+ "cmd.data.coordination.desc": "Meerdere modellen samen alleen-lezen openen, op clashes controleren en elke groep tot een besluit volgen.",
+ "whereis.data.coordination": "coördinatie, gefedereerd model, modellen combineren, aspectmodellen, BCF"
+}

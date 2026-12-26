@@ -384,6 +384,15 @@ fn main() -> Result<(), String> {
     // file associations are set only by an explicit request, never at start
     let argv: Vec<String> = std::env::args().collect();
     ddc_app::console::attach(&argv);
+    let timing_file = argv
+        .iter()
+        .position(|s| s == "--timing-json")
+        .and_then(|i| argv.get(i + 1))
+        .cloned();
+    if timing_file.is_some() || argv.iter().any(|s| s == "--timing") {
+        ddc_app::shot_timing::start();
+    }
+    let timing_done = || ddc_app::shot_timing::report(timing_file.as_deref(), ddc_app::perf_bench::since_start_ms());
     if let Some(code) = ddc_app::os_assoc::handle_cli(&argv) {
         std::process::exit(code);
     }
@@ -407,6 +416,9 @@ fn main() -> Result<(), String> {
             let code = ddc_app::headless_file::run(&fa, &mut |l, fa| {
                 render_loaded(l, fa, safe, &mut log)
             });
+            if let Err(e) = timing_done() {
+                eprintln!("error: {e}");
+            }
             std::process::exit(code);
         }
         Ok(None) => {}
@@ -454,14 +466,16 @@ fn main() -> Result<(), String> {
             ddc_app::video_badge::set(Some(vec![t.to_owned()]));
         }
         ddc_app::shot_press::set_screenshot_mode(true);
+        let span = ddc_app::shot_timing::span("gpu.open");
         let (pick, desc, ..) = pick_backend(a.safe, &mut log)?;
         let rs = ddc_app::shot::render_state(pick)?;
+        drop(span);
         let text = std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?;
         let base = std::path::Path::new(f).parent().unwrap_or(std::path::Path::new("."));
         for p in ddc_app::ui_shot::run(&rs, desc, &text, base)? {
             println!("ui-shot: {}", p.display());
         }
-        return Ok(());
+        return timing_done();
     }
     // `--reveal-out` renders without a window, like `--screenshot`
     let reveal_headless = ddc_app::reveal::wants_headless(&argv).unwrap_or_else(|e| {
@@ -469,7 +483,8 @@ fn main() -> Result<(), String> {
         std::process::exit(2);
     });
     if a.screenshot.is_some() || reveal_headless {
-        return screenshot(&a, a.screenshot.as_deref().unwrap_or_default(), &mut log);
+        screenshot(&a, a.screenshot.as_deref().unwrap_or_default(), &mut log)?;
+        return timing_done();
     }
     if !a.demo {
         // an explicit choice of back end is not second-guessed
@@ -524,6 +539,7 @@ fn main() -> Result<(), String> {
             guarded: guard.is_some(),
         };
         let lost2 = gfx::LostFlag::default();
+        gfx::keep_present_path(gfx::present_path_only(a.safe, rung, resets));
         // the first project's default names follow the language the window will open in
         ddc_app::set_ui_lang(ddc_app::prefs::Prefs::load().startup_lang(
             &std::env::args().collect::<Vec<_>>(),
@@ -772,6 +788,7 @@ fn fit_fresh_window(ctx: &egui::Context) {
 
 impl eframe::App for Window {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        self.0.input_frames.apply(ctx, raw);
         ddc_app::plan_view::tab_guard(&self.0, ctx, raw);
     }
 
@@ -1124,8 +1141,11 @@ fn draw_section_scene(ed: &mut Editor) -> Result<(), String> {
 /// Render one window frame offscreen and save it as PNG.
 fn screenshot(a: &Args, out: &str, log: &mut StartupLog) -> Result<(), String> {
     ddc_app::shot_press::set_screenshot_mode(true);
+    let span = ddc_app::shot_timing::span("gpu.open");
     let (pick, desc, ..) = pick_backend(a.safe, log)?;
     let rs = ddc_app::shot::render_state(pick)?;
+    drop(span);
+    let span = ddc_app::shot_timing::span("open");
     // default names are seeded below in the language the shot shows, the same rule as the window
     let argv: Vec<String> = std::env::args().collect();
     let saved = ddc_app::prefs::Prefs::load();
@@ -1192,10 +1212,17 @@ fn screenshot(a: &Args, out: &str, log: &mut StartupLog) -> Result<(), String> {
     }
     ed.status = None; // scene setup is not a user action: no toast in the shot
     let walls = ed.walls.len();
+    drop(span);
+    let span = ddc_app::shot_timing::span("app.init");
     let mut app = EditorApp::new(ed, Some(&rs), desc.clone());
+    drop(span);
     app.reveal_motion = ddc_app::reveal::motion_arg(&std::env::args().collect::<Vec<_>>())?;
     app.view3d = a.view3d;
     ddc_app::gfx_ui::apply_cli(&mut app, &std::env::args().collect::<Vec<_>>());
+    app.view.render_words = ddc_app::render_look::render_arg(&std::env::args().collect::<Vec<_>>())?;
+    if app.view.render_words.is_some() && !a.view3d && a.reveal_out.is_none() {
+        return Err("--render changes the 3D still: add --view 3d".into());
+    }
     app.prefs.theme = if a.theme.is_empty() {
         "light".into()
     } else {
@@ -1506,6 +1533,7 @@ fn render_loaded(
     let (pick, desc, ..) = pick_backend(safe, log)?;
     let rs = ddc_app::shot::render_state(pick)?;
     let gpu_open_ms = (t.elapsed().as_secs_f64() * 1e5).round() / 100.0;
+    ddc_app::shot_timing::add("gpu.open", gpu_open_ms);
     let mut v = ddc_app::report_shot::render(l, fa, &rs, desc)?;
     v["gpu_open_ms"] = gpu_open_ms.into();
     v["since_start_ms"] = ddc_app::perf_bench::since_start_ms().into();

@@ -130,7 +130,7 @@ const TRACKED: &[(&str, &[&str])] = &[
 ];
 
 /// Tables whose rows reach the file as generic proxies, not as their own class.
-const PROXY: [&str; 2] = ["mesh", "solid"];
+const PROXY: [&str; 3] = ["mesh", "solid", "mass"];
 
 /// Export kind and row of a GlobalId request, for the ones that carry the row in the kind text.
 fn normal_kind(kind: &str, id: i64) -> Option<(String, i64)> {
@@ -205,23 +205,112 @@ fn fills(model: &Model) -> Result<HashMap<i64, i64>, String> {
     rows.collect::<Result<_, _>>().map_err(e)
 }
 
+impl ExportStats {
+    /// The warnings with a line per kind of element that is not in the file, for a report that
+    /// does not list `not_written` itself.
+    pub fn said(&self) -> Vec<String> {
+        [self.warnings.clone(), left_out(&self.not_written)].concat()
+    }
+}
+
+/// One line per kind of element an export left out.
+pub(super) fn left_out(rows: &[NotExported]) -> Vec<String> {
+    let mut count: BTreeMap<&str, usize> = BTreeMap::new();
+    for r in rows {
+        *count.entry(&r.table).or_default() += 1;
+    }
+    count.iter().map(|(t, n)| format!("{n} {} element(s) are left out of the IFC file", t.replace('_', " "))).collect()
+}
+
+/// One line per kind of element whose body in the file lacks the cut of an element or void form
+/// joined to it: what every IFC export and every write into a source file reports. With `source`
+/// the elements that only other sources hold are not counted. Fails only when it was stopped.
+pub fn cuts_left_out(model: &Model, source: Option<&str>) -> Result<Vec<String>, String> {
+    const NAMED: usize = 20;
+    let cut = match model.cut_by_joins() {
+        Ok(c) => c,
+        Err(e @ ddc_model::Error::Cancelled) => return Err(e.to_string()),
+        Err(e) => return Ok(vec![format!("cuts by joined elements left out of the IFC file could not be listed: {e}")]),
+    };
+    let elsewhere = |kind: &str, id: i64| {
+        let q = "SELECT COUNT(*) > 0 AND SUM(source = ?3) = 0 FROM ext_ref WHERE kind = ?1 AND ref = ?2";
+        source.is_some_and(|s| model.sql().query_row(q, (kind, id, s), |r| r.get(0)).unwrap_or(false))
+    };
+    let mut by: BTreeMap<String, Vec<i64>> = BTreeMap::new();
+    for (kind, id) in cut {
+        if !elsewhere(&kind, id) {
+            by.entry(kind).or_default().push(id);
+        }
+    }
+    let line = |(kind, ids): (String, Vec<i64>)| {
+        let named: Vec<String> = ids.iter().take(NAMED).map(i64::to_string).collect();
+        let more = if ids.len() > NAMED { ", ..." } else { "" };
+        let n = ids.len();
+        format!("{n} {kind} element(s) are whole in the IFC file, the cut by a joined element is left out: {}{more}", named.join(", "))
+    };
+    Ok(by.into_iter().map(line).collect())
+}
+
+/// Rows of tracked tables that got no entity: what every IFC export, in memory or to a file, reports.
+pub(super) fn not_written(model: &Model, g: &Guids) -> Result<Vec<NotExported>, String> {
+    let mut out = vec![];
+    each_tracked(model, g, &fills(model)?, &mut |table, id, guid| {
+        if guid.is_none() {
+            out.push(NotExported { table: table.to_string(), id });
+        }
+    })?;
+    Ok(out)
+}
+
+/// Every row of the tracked tables with the GlobalId it was written under.
+fn each_tracked<'g>(
+    model: &Model,
+    g: &'g Guids,
+    fills: &HashMap<i64, i64>,
+    see: &mut dyn FnMut(&'static str, i64, Option<&'g str>),
+) -> Result<(), String> {
+    let kinds: HashSet<&str> = TRACKED.iter().flat_map(|(_, k)| k.iter().copied()).collect();
+    let mut issued: HashMap<(String, i64), &'g str> = HashMap::new();
+    for (kind, id, guid) in g.issued() {
+        if let Some(k) = normal_kind(kind, id).filter(|k| kinds.contains(k.0.as_str())) {
+            issued.entry(k).or_insert(guid);
+        }
+    }
+    // a void only cuts other masses: it is no element
+    let voids: HashSet<i64> = {
+        let e = |e: rusqlite::Error| format!("db: {e}");
+        let mut st = model.sql().prepare("SELECT id FROM mass WHERE void <> 0").map_err(e)?;
+        let ids = st.query_map([], |r| r.get(0)).map_err(e)?;
+        ids.collect::<Result<_, _>>().map_err(e)?
+    };
+    for (table, kinds) in TRACKED {
+        for id in table_ids(model, table)? {
+            if *table == "mass" && voids.contains(&id) {
+                continue;
+            }
+            // the component of a door or window is in the file as that door or window
+            let door = fills.get(&id).filter(|_| *table == "comp");
+            if door.is_some_and(|o| ["door", "window"].iter().any(|k| issued.contains_key(&(k.to_string(), *o)))) {
+                continue;
+            }
+            let hit = kinds.iter().find_map(|k| issued.get(&((*k).to_string(), id)));
+            see(*table, id, hit.copied());
+        }
+    }
+    Ok(())
+}
+
 fn stats_of(model: &Model, g: &Guids, bytes: u64) -> Result<ExportStats, String> {
     let mut out = ExportStats {
         bytes,
         ..Default::default()
     };
-    // only the kinds of the tracked tables are looked up below
-    let tracked: HashSet<&str> = TRACKED.iter().flat_map(|(_, k)| k.iter().copied()).collect();
-    let mut issued: HashMap<(String, i64), &str> = HashMap::new();
     out.all_guids.reserve_exact(g.issued().count());
     let fills = fills(model)?;
     for (kind, id, guid) in g.issued() {
         // the component of a door states its own id as a property; no entity has it
         if kind != "comp" || !fills.contains_key(&id) {
             out.all_guids.push(guid.to_string());
-        }
-        if let Some(k) = normal_kind(kind, id).filter(|k| tracked.contains(k.0.as_str())) {
-            issued.entry(k).or_insert(guid);
         }
     }
     out.all_guids.sort();
@@ -237,37 +326,24 @@ fn stats_of(model: &Model, g: &Guids, bytes: u64) -> Result<ExportStats, String>
         let ids = st.query_map([], |r| r.get(0)).map_err(e)?;
         ids.collect::<Result<_, _>>().map_err(e)?
     };
-    for (table, kinds) in TRACKED {
-        for id in table_ids(model, table)? {
-            // the component of a door or window is in the file as that door or window
-            let door = fills.get(&id).filter(|_| *table == "comp");
-            if door.is_some_and(|o| ["door", "window"].iter().any(|k| issued.contains_key(&(k.to_string(), *o)))) {
-                continue;
-            }
-            let hit = kinds
-                .iter()
-                .find_map(|k| issued.get(&((*k).to_string(), id)));
-            let Some(guid) = hit else {
-                out.not_written.push(NotExported {
-                    table: (*table).to_string(),
-                    id,
-                });
-                continue;
-            };
-            *out.written.entry((*table).to_string()).or_default() += 1;
-            out.elements += 1;
-            if PROXY.contains(table) && !(*table == "solid" && classed.contains(&id)) {
-                out.proxies += 1;
-            }
-            if g.is_imported(guid) {
-                out.ids_kept += 1;
-            } else {
-                out.ids_new += 1;
-            }
-            out.element_guids.push((*guid).to_string());
+    each_tracked(model, g, &fills, &mut |table, id, guid| {
+        let Some(guid) = guid else {
+            out.not_written.push(NotExported { table: table.to_string(), id });
+            return;
+        };
+        *out.written.entry(table.to_string()).or_default() += 1;
+        out.elements += 1;
+        if PROXY.contains(&table) && !(table == "solid" && classed.contains(&id)) {
+            out.proxies += 1;
         }
-    }
-    out.warnings = g.warnings.clone();
+        if g.is_imported(guid) {
+            out.ids_kept += 1;
+        } else {
+            out.ids_new += 1;
+        }
+        out.element_guids.push(guid.to_string());
+    })?;
+    out.warnings = [g.warnings.clone(), cuts_left_out(model, None)?].concat();
     out.ids_conflict = out
         .warnings
         .iter()
@@ -311,7 +387,7 @@ pub fn export_ifc_file(
 
 /// [`export_ifc_file`] with the schema, element types, common property sets and header of
 /// `opts`: the same result as [`super::export_ifc_with`], written to a file. No step holds the
-/// file in memory: the body streams to a `.part` file, the post-pass reads it back through a
+/// file in memory: the body streams to a side file of its own, the post-pass reads it back through a
 /// streamed index and writes line by line to a temp file beside `path`, which becomes `path`
 /// only when it is complete and checked. `ctl` shows each step and is heard between and in them.
 pub fn export_ifc_file_with(
@@ -332,7 +408,11 @@ fn export_file_steps(
     opts: &super::post::IfcOptions,
     on_step: &mut dyn FnMut(&'static str),
 ) -> Result<ExportStats, String> {
-    let tmp = ["part", "kept", "post", "unit"].map(|x| PathBuf::from(format!("{}.{x}", path.display())));
+    // behind a link the side files belong beside the real file: a rename cannot cross volumes
+    let real = crate::fsutil::resolve(path)?;
+    let path = real.as_path();
+    crate::fsutil::sweep_leftovers(path);
+    let tmp = ["part", "kept", "post", "unit"].map(|x| crate::fsutil::own_path(path, x));
     let done = post_steps(model, path, file_name, &ctl, opts, &tmp, on_step);
     for t in &tmp {
         let _ = ddc_model::fs::remove_file(t);
@@ -459,7 +539,7 @@ fn post_steps(
         c.set_bytes(true);
     }
     check_step_file(fin, ctl.as_ref())?;
-    ddc_model::fs::rename(fin, path).map_err(|e| e.to_string())?;
+    crate::fsutil::commit_part(fin, path).map_err(|e| e.to_string())?;
     stats.bytes = ddc_model::fs::metadata(path).map_err(|e| e.to_string())?.len();
     Ok(stats)
 }
@@ -846,11 +926,40 @@ mod tests {
     }
 
     fn temps_left(dir: &Path) -> Vec<String> {
-        ["part", "kept", "post", "unit"]
-            .iter()
-            .filter(|x| dir.join(format!("m.ifc.{x}")).exists())
-            .map(|x| x.to_string())
+        ddc_model::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|n| n != "m.ifc")
             .collect()
+    }
+
+    #[test]
+    fn a_persons_files_beside_the_export_survive_it() {
+        let (m, _) = model();
+        let dir = std::env::temp_dir().join(format!("ddc-sv3-theirs-{}", std::process::id()));
+        let _ = ddc_model::fs::remove_dir_all(&dir);
+        ddc_model::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("m.ifc");
+        let theirs = ["part", "kept", "post", "unit"].map(|x| dir.join(format!("m.ifc.{x}")));
+        for f in &theirs {
+            ddc_model::fs::write(f, "theirs").unwrap();
+        }
+        let intact = || theirs.iter().all(|f| ddc_model::fs::read_to_string(f).is_ok_and(|t| t == "theirs"));
+        let o = at(IfcSchema::Ifc4, Some(super::super::units::LengthUnit::Millimetre));
+        export_ifc_file_with(&m, &p, "m.ifc", None, &o).unwrap();
+        assert!(intact());
+        ddc_model::fs::write(&p, "old").unwrap();
+        let c = Progress::new();
+        export_file_steps(&m, &p, "m.ifc", Some(c.clone()), &o, &mut |s| {
+            if s == "check" {
+                c.cancel();
+            }
+        })
+        .unwrap_err();
+        assert_eq!(ddc_model::fs::read_to_string(&p).unwrap(), "old");
+        assert!(intact());
+        assert_eq!(ddc_model::fs::read_dir(&dir).unwrap().count(), 5, "nothing of the export is left");
+        let _ = ddc_model::fs::remove_dir_all(&dir);
     }
 
     #[test]

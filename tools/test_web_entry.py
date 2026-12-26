@@ -3,6 +3,7 @@
 """Bundle entry ddc-editor.js against the ERP bridge ddc-web-bridge/1: every message it posts passes
 the contract schema, and it behaves as the host expects (python -m unittest tools/test_web_entry.py).
 Needs node; the wasm module and the page are stand-ins (tools/web/entry_harness.mjs)."""
+import hashlib
 import json
 import shutil
 import subprocess
@@ -27,7 +28,7 @@ class WebEntry(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         out = subprocess.run(["node", str(WEB / "entry_harness.mjs"), str(WEB / "entry.js")],
-                             capture_output=True, text=True, encoding="utf-8", timeout=300, check=True).stdout
+                             capture_output=True, encoding="utf-8", timeout=300, check=True).stdout
         cls.runs = {r["name"]: r for r in json.loads(out)}
 
     def types(self, name):
@@ -51,6 +52,41 @@ class WebEntry(unittest.TestCase):
         self.assertEqual(self.calls("edit", "load_package"), [[30]])
         self.assertEqual(self.calls("view", "load_model"), [[10]])
         self.assertEqual(self.calls("edit", "init"), [["ddc_web_editor_bg.wasm"]], "wasm beside the entry")
+
+    def test_the_editor_download_shows_percentage_and_can_be_cancelled(self):
+        card = self.runs["download"]["card"]
+        first, cancelled = card["seen"][:2]
+        self.assertEqual((first["value"], first["button"]), ("25", "Cancel"), "2 of the manifest's 8 bytes")
+        self.assertIn("25%", first["label"])
+        self.assertEqual(cancelled["button"], "Try again")
+        self.assertFalse(card["mountedAfterCancel"])
+        self.assertEqual((card["mounted"], card["tries"], card["gone"]), (True, 2, True), "retried, mounted, card removed")
+        self.assertNotEqual(card["hostLoad"], "rejected", "a Cancel is not the host's unhandled error")
+
+    def test_a_file_that_cannot_be_had_is_told_to_the_editor(self):
+        failed = {c[0] for c in self.calls("assets", "asset_failed")}
+        self.assertEqual(failed, {"fonts/NotoSansSC.ttf", "i18n/xx.json", "i18n/none.json"})
+
+    def test_the_site_page_tells_the_editor_too(self):
+        # the page's own functions, with a stand-in fetch: one file arrives, one is offline, one is damaged
+        page = (WEB / "site.html").read_text(encoding="utf-8")
+        part = page[page.index("  async function bytesOf("):page.index("  try {\n    const sample")]
+        script = """
+const at = (p) => p, sha = "%s", said = [];
+const manifest = Promise.resolve({ files: ["ok", "off", "bad", "gone"].map((path) => ({ path, load: "on_demand", sha256: sha })) });
+const answer = { ok: "abc", bad: "abd" };
+globalThis.fetch = async (p) => {
+  if (p === "off") throw new Error("offline");
+  return p in answer ? new Response(answer[p]) : new Response("", { status: 404 });
+};
+console.warn = () => {};
+const ed = { add_asset: (p, b) => said.push(["add", p, b.length]), asset_failed: (p) => said.push(["failed", p]) };
+%s
+for (const p of ["ok", "off", "bad", "gone", "unknown"]) await asset(ed, p);
+console.log(JSON.stringify(said));
+""" % (hashlib.sha256(b"abc").hexdigest(), part)
+        out = subprocess.run(["node", "--input-type=module", "-"], input=script, capture_output=True, encoding="utf-8", timeout=60, check=True).stdout
+        self.assertEqual(json.loads(out), [["add", "ok", 3]] + [["failed", p] for p in ("off", "bad", "gone", "unknown")])
 
     def test_the_project_keeps_its_name_after_the_load(self):
         for name, load in [("edit", "load_package"), ("view", "load_model")]:
@@ -490,6 +526,16 @@ class WebEntry(unittest.TestCase):
         self.assertEqual(json.loads(contract.read_text(encoding="utf-8")), SCHEMA)
         for m in json.loads((WEB / "web-bridge.example.json").read_text(encoding="utf-8")):
             self.assertEqual(errors(m), [], m["type"])
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class WebDemo(unittest.TestCase):
+    def test_the_first_picture_waits_for_the_languages_texts_and_script_face(self):
+        out = subprocess.run(["node", str(WEB / "demo_harness.mjs"), str(WEB / "demo.html")],
+                             capture_output=True, encoding="utf-8", timeout=120, check=True).stdout
+        run = json.loads(out)
+        self.assertEqual(run["log"], ["i18n/ar.json", "fonts/NotoSansArabic.ttf", "shown"])
+        self.assertEqual(run["fetched"].count("manifest.json"), 1)
 
 
 if __name__ == "__main__":

@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "Tệp trên đĩa sẽ bị thay thế, kể cả những thay đổi chưa lưu của bạn.",
+ "ai.save_project.offer": "Lưu dự án {file}?",
+ "ai.save_project.save": "Lưu dự án",
+ "ai.save_project.sent": "Đã bắt đầu lưu",
  "ai.tool.export_pdf": "Đang xuất các tờ bản vẽ sang PDF",
  "ai.tool.export_xlsx": "Đang xuất tệp XLSX",
- "ai.tool.save_project": "Đang đề nghị lưu dự án",
- "ai.save_project.offer": "Lưu dự án {file}?",
- "ai.save_project.note": "Tệp trên đĩa sẽ bị thay thế, kể cả những thay đổi chưa lưu của bạn.",
- "ai.save_project.save": "Lưu dự án",
- "ai.save_project.sent": "Đã bắt đầu lưu"
+ "ai.tool.save_project": "Đang đề nghị lưu dự án"
 }

@@ -170,8 +170,15 @@ impl<'a> Out<'a> {
             .frame
             .filter(|_| u.args.iter().any(|a| a == "#P"))
             .map(|fr| self.placement(fr));
-        let args: Option<Vec<String>> = u.args.iter().map(|a| self.arg(a, 0, place)).collect();
-        let Some(args) = args else { return };
+        // resources of an entity (a load of a kept action) go before it
+        let base = self.next;
+        let rows: Option<Vec<Vec<String>>> =
+            u.ents.iter().map(|(_, row)| row.iter().map(|a| self.arg(a, base, None)).collect()).collect();
+        let args: Option<Vec<String>> = u.args.iter().map(|a| self.arg(a, base, place)).collect();
+        let (Some(args), Some(rows)) = (args, rows) else { return };
+        for ((class, _), row) in u.ents.iter().zip(&rows) {
+            self.add(class, row);
+        }
         let id = self.next;
         self.next += 1;
         let mut all = vec![format!("'{}'", u.key), NONE.to_string()];
@@ -204,6 +211,11 @@ impl<'a> Out<'a> {
             .map(|(_, a)| a.iter().map(|x| self.arg(x, base, None)).collect())
             .collect();
         let (Some(mut args), Some(mut rows)) = (args, rows) else { return };
+        // both ends are single references, not member lists
+        if u.class == "IFCRELCONNECTSSTRUCTURALACTIVITY" {
+            self.rooted(u, &args);
+            return;
+        }
         let ix = if u.class == "IFCRELAGGREGATES" { 3 } else { 2 };
         let Some(list) = args.get(ix) else { return };
         let mut members: Vec<u32> = list
@@ -251,6 +263,10 @@ impl<'a> Out<'a> {
             self.put(id, c, row);
         }
         self.next = base + u.ents.len() as u32;
+        self.rooted(u, &args);
+    }
+
+    fn rooted(&mut self, u: &Unit, args: &[String]) {
         let id = self.next;
         self.next += 1;
         let g = if is_global_id(&u.key) && !self.ids.contains_key(&u.key) {
@@ -260,7 +276,7 @@ impl<'a> Out<'a> {
         };
         self.ids.insert(g.clone(), id);
         let mut all = vec![format!("'{g}'"), NONE.to_string()];
-        all.extend(args);
+        all.extend_from_slice(args);
         self.put(id, &u.class, &all);
     }
 

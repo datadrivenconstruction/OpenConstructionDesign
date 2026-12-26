@@ -4,6 +4,8 @@
 //! scale range, checked as typed with the reason beside every refused value. Save, Delete,
 //! Export and Import call the same `ddc_io::sheets` functions as the assistant's `pen_set`.
 
+use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use super::*;
 use ddc_io::sheets::{PenIssue, PenRow, PenSet, PEN_ROWS_MAX, PEN_TEXT_COLS, PEN_WEIGHT_COLS};
 use ddc_ui::widgets::{self, Button};
@@ -136,7 +138,7 @@ pub fn export(app: &mut EditorApp, set: &PenSet, ru: bool) {
         .save_file_then(app, move |app, path| {
             let Some(p) = path else { return };
             let shown = p.display().to_string();
-            match ddc_model::fs::write(&p, text) {
+            match ddc_io::fsutil::replace_durably_bytes(&p, text.as_ref()) {
                 Ok(()) => app.sh.toasts.push(Level::Info, msg(ru, "pens.exported", &[("path", &shown)]), None),
                 Err(e) => {
                     let e = e.to_string();
@@ -238,7 +240,7 @@ fn table_ui(ui: &mut egui::Ui, ru: bool, e: &mut PenEditor, issues: &[PenIssue])
     ui.add_space(space::SM);
     let n = e.set.rows.len();
     egui::ScrollArea::horizontal().id_salt("pens.table").show(ui, |ui| {
-        egui::Grid::new("pens.grid").striped(true).spacing([space::SM, space::XS]).show(ui, |ui| {
+        egui::Grid::new("pens.grid").striped(true).spacing([space::SM, space::XS]).show_sided(ui, "pens.grid", |ui| {
             // a header wraps inside its column: a long word of another language never widens the table
             let head = |ui: &mut egui::Ui, key: &str| {
                 ui.scope(|ui| {
@@ -291,7 +293,7 @@ fn table_ui(ui: &mut egui::Ui, ru: bool, e: &mut PenEditor, issues: &[PenIssue])
                 let want = btn.width(ui, &th);
                 let btn = btn.min_width(want);
                 let r = ui.add_enabled_ui(!one, |ui| btn.show(ui, &th)).inner;
-                let r = r.on_disabled_hover_text(msg(ru, "pens.row.remove.one", &[]));
+                let r = r.why_hover(msg(ru, "pens.row.remove.one", &[]));
                 if r.on_hover_text(msg(ru, "pens.row.remove.tip", &[])).clicked() {
                     remove = Some(i);
                 }
@@ -308,7 +310,7 @@ fn table_ui(ui: &mut egui::Ui, ru: bool, e: &mut PenEditor, issues: &[PenIssue])
     let r = ui
         .add_enabled_ui(!full, |ui| Button::secondary(&msg(ru, "pens.row.add", &[])).small().show(ui, &th))
         .inner
-        .on_disabled_hover_text(msg(ru, "pens.row.add.full", &[("max", &max)]));
+        .why_hover(msg(ru, "pens.row.add.full", &[("max", &max)]));
     if r.on_hover_text(msg(ru, "pens.row.add.tip", &[])).clicked() {
         e.add_row();
         changed = true;
@@ -329,7 +331,7 @@ pub(super) fn pens_window(
     let (mut save_now, mut delete_now, mut export_now) = (false, false, false);
     let issues = e.issues(&app.ed.model);
     let title = msg(ru, "pens.title", &[]);
-    kit::Dialog::new("pen_sets", title, kit::DialogSize::Wide).open(&mut open).show(ctx, |ui| {
+    kit::Dialog::new("pen_sets", title, kit::DialogSize::Wide).left_to_right("number table").open(&mut open).show(ctx, |ui| {
         let th = ddc_ui::theme::of(ui.ctx());
         ui.label(RichText::new(msg(ru, "pens.note", &[])).color(th.sem().text_secondary));
         ui.add_space(space::SM);
@@ -361,7 +363,7 @@ pub(super) fn pens_window(
             ui,
             |ui| {
                 let r = kit::danger_button(ui, msg(ru, "pens.delete", &[]), e.old.is_some())
-                    .on_disabled_hover_text(msg(ru, "pens.delete.new", &[]));
+                    .why_hover(msg(ru, "pens.delete.new", &[]));
                 if r.on_hover_text(msg(ru, "pens.delete.tip", &[])).clicked() {
                     e.confirm_delete = true;
                 }
@@ -377,7 +379,7 @@ pub(super) fn pens_window(
                 let r = ui
                     .add_enabled_ui(blocked.is_none(), |ui| kit::secondary_button(ui, msg(ru, "pens.export", &[])))
                     .inner
-                    .on_disabled_hover_text(why);
+                    .why_hover(why);
                 if r.on_hover_text(msg(ru, "pens.export.tip", &[])).clicked() {
                     export_now = true;
                 }

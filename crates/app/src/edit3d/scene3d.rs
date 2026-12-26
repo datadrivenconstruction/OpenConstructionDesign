@@ -23,6 +23,7 @@ use super::math::{f3, rotate3, v3};
 use super::pick::{bar, elev, ids, prism, push_mesh, shape_wh, Cat, Target};
 use crate::editor::levels::OTHER_LEVEL;
 use crate::editor::Editor;
+use crate::scene_origin::SceneOrigin;
 pub use crate::scene_ids::{EXT_BASE, EXT_END};
 
 /// Shader palette tags (`palette` in mesh.wgsl: 5-11 are special, `TAG_RGB | color` is a custom
@@ -78,9 +79,9 @@ impl Part {
         }
     }
 
-    /// Add a model mesh (absolute elevations).
-    pub fn push(&mut self, m: &ddc_geom::mesh::Mesh, z0: f64) {
-        push_mesh(&mut self.pos, &mut self.tris, m, z0);
+    /// Add a model mesh (world coordinates).
+    pub fn push(&mut self, m: &ddc_geom::mesh::Mesh, o: SceneOrigin) {
+        push_mesh(&mut self.pos, &mut self.tris, m, o);
     }
 
     pub fn is_empty(&self) -> bool {
@@ -188,6 +189,8 @@ static BUILTIN: [Builtin; 14] = [
             "wall",
             "wall_type_layer",
             "level",
+            // the roof colour follows the deck material
+            "material",
         ],
     ),
     b(
@@ -333,8 +336,9 @@ pub fn parts(ed: &Editor, level: i64, drawn: bool, pick_only: bool) -> Vec<(Part
 /// Part builds kept between frames (lives in `Edit3d`).
 #[derive(Default)]
 pub struct Cache {
-    /// (active level, its elevation): a different one means rebuild everything (numbers and z are baked into the meshes).
-    key: Option<(i64, u64)>,
+    /// (active level, its elevation, view settings the providers read): a different one means
+    /// rebuild everything (numbers and z are baked into the meshes).
+    key: Option<(i64, [u64; 3], bool, u64)>,
     head: Option<u64>,
     /// (provider, level) to part meshes and their bounds.
     parts: HashMap<(&'static str, i64), Vec<(Arc<SceneMesh>, Aabb, Target)>>,
@@ -361,6 +365,18 @@ pub struct Cache {
 }
 
 impl Cache {
+    /// Takes over what was composed on a copy of the model at its change `head`, the feed of
+    /// instanced meshes with it: its groups are what the composed parts leave out.
+    pub(crate) fn adopt(&mut self, mut built: Cache, head: u64) {
+        // a reload asked for meanwhile is still owed
+        if self.inst.owes_reload() {
+            built.inst.invalidate();
+        }
+        let epoch = self.slot_epoch;
+        *self = built;
+        (self.slot_epoch, self.head) = (epoch + 1, Some(head));
+    }
+
     /// The part of another level the ray hits first (scene frame of the build): ray parameter,
     /// its own level and target. A roof stands above its level, often above the next level's
     /// elevation, so the hit height alone does not tell where it belongs.
@@ -473,6 +489,11 @@ pub fn compose(ed: &mut Editor) -> (Scene, Vec<Target>) {
 
 /// Scene of all levels plus the active level's part targets (element `EXT_BASE + k` maps to `targets[k]`).
 pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
+    // a test's stand-in for a model that takes long to build from nothing
+    #[cfg(test)]
+    if c.head.is_none() {
+        std::thread::sleep(ed.compose_delay);
+    }
     // roofs, columns, beams, ceilings and meshes are drawn by the providers below, not by the editor scene;
     // solids too (repeated ones as instances), so their provider is always connected here
     if !provided("solid") {
@@ -495,7 +516,7 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
         c.at.retain(|k, _| k.0 != "mesh");
     }
     let ed: &Editor = ed;
-    let key = (ed.level, ed.elevation.to_bits());
+    let key = (ed.level, ed.scene_origin().key(), ed.rooms3d_pref, ed.detail.nosing.to_bits());
     if c.key != Some(key) || c.targets.len() > (crate::scene_ids::SPAN / 2) as usize {
         c.slot.clear();
         c.slot_epoch += 1;
@@ -592,7 +613,7 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
                 };
                 let Some(tag) = tag else { continue };
                 // imported meshes take the material of the element or of its category
-                let table = material_table(*t).filter(|_| !texl.is_empty());
+                let table = material_table(*t).filter(|_| !texl.is_empty() && !overridden(m.tag, tag));
                 if let Some(parts) = table.and_then(|tb| texl.split(tb, t.id, m, tag)) {
                     for p in parts {
                         boxes.push(mesh_box(&p));
@@ -630,7 +651,7 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
                 let t = q.target;
                 let tag = if *lv == cur { Some(q.tag) } else { gfx.part_tag(t, q.tag) };
                 let Some(tag) = tag else { continue };
-                let table = material_table(t).filter(|_| !texl.is_empty());
+                let table = material_table(t).filter(|_| !texl.is_empty() && !overridden(q.tag, tag));
                 let tag = match table {
                     Some(tb) => {
                         let p = q.plain();
@@ -681,7 +702,7 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
     }
     let map = super::mesh_inst::MapKey {
         active: cur,
-        z0: ed.elevation,
+        origin: ed.scene_origin(),
         levels: levels.clone(),
         epoch: c.slot_epoch,
     };
@@ -694,6 +715,11 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
         Scene::from_parts(meshes, boxes).with_instanced(inst),
         c.targets.clone(),
     )
+}
+
+/// The view settings gave the body a colour of its own, which goes before the material's.
+fn overridden(own: u32, shown: u32) -> bool {
+    shown != own && shown & ddc_render::TAG_RGB != 0
 }
 
 /// Table whose material a part shows: the element's own table (solids, footings, free forms and
@@ -737,33 +763,34 @@ pub fn filter(vis: &crate::isolate::Vis, ed: &Editor, sc: Scene, targets: &[Targ
 
 // ---- built-in providers ----
 
-fn one(cat: Cat, tag: u32, id: i64, ms: &[ddc_geom::mesh::Mesh], z0: f64) -> Part {
+fn one(cat: Cat, tag: u32, id: i64, ms: &[ddc_geom::mesh::Mesh], o: SceneOrigin) -> Part {
     let mut p = Part::new(Target::new(cat, id), tag);
     for m in ms {
-        p.push(m, z0);
+        p.push(m, o);
     }
     p
 }
 
 /// Roof faces take the colour of their deck finish (top layer of the type) when it is one.
-fn roof_tag(m: &ddc_model::Model, id: i64) -> u32 {
+fn roof_tag(m: &ddc_model::Model, texl: &crate::mat_tex::Layers, id: i64) -> u32 {
     let sql = "SELECT l.material FROM roof r JOIN slab_type_layer l ON l.stype=r.stype \
                WHERE r.id=?1 ORDER BY l.pos LIMIT 1";
     m.sql()
         .query_row(sql, [id], |r| r.get::<_, String>(0))
         .ok()
-        .and_then(|s| crate::editor::opening_fill::finish_rgb(&s))
+        .and_then(|s| texl.finish(&s))
         .map_or(TAG_ROOF, |c| ddc_render::tag_rgb(c, false))
 }
 
 fn roofs(ed: &Editor, lv: i64) -> Vec<Part> {
     let m = &ed.model;
+    let texl = crate::mat_tex::layers(ed);
     let mut out: Vec<Part> = ids(m, "SELECT id FROM roof WHERE level=?1", lv)
         .into_iter()
         .filter_map(|id| {
             m.roof_mesh_open(id)
                 .ok()
-                .map(|ms| one(Cat::Roof, roof_tag(m, id), id, &[ms], ed.elevation))
+                .map(|ms| one(Cat::Roof, roof_tag(m, &texl, id), id, &[ms], ed.scene_origin()))
         })
         .collect();
     out.extend(super::detail3d::roof_edges(ed, lv));
@@ -778,7 +805,7 @@ fn stairs(ed: &Editor, lv: i64) -> Vec<Part> {
             let mut p = m
                 .stair_meshes(id)
                 .ok()
-                .map(|ms| one(Cat::Stair, TAG_STAIR, id, &ms, ed.elevation))?;
+                .map(|ms| one(Cat::Stair, TAG_STAIR, id, &ms, ed.scene_origin()))?;
             super::detail3d::stair_nosings(ed, id, &mut p);
             Some(p)
         })
@@ -793,7 +820,7 @@ fn railings(ed: &Editor, lv: i64) -> Vec<Part> {
             super::detail3d::railing(ed, id).or_else(|| {
                 m.railing_meshes(id)
                     .ok()
-                    .map(|ms| one(Cat::Railing, TAG_RAILING, id, &ms, ed.elevation))
+                    .map(|ms| one(Cat::Railing, TAG_RAILING, id, &ms, ed.scene_origin()))
             })
         })
         .collect()
@@ -818,7 +845,7 @@ fn ceilings(ed: &Editor, lv: i64) -> Vec<Part> {
             .ok()
             .and_then(|rings| prism(&rings, elev(m, lv) + h, t.unwrap_or(0.02)));
         if let Some(mesh) = mesh {
-            out.push(one(Cat::Ceiling, TAG_CEILING, id, &[mesh], ed.elevation));
+            out.push(one(Cat::Ceiling, TAG_CEILING, id, &[mesh], ed.scene_origin()));
         }
     }
     out
@@ -853,7 +880,7 @@ fn columns(ed: &Editor, lv: i64) -> Vec<Part> {
     for id in ids(m, "SELECT id FROM col WHERE level=?1", lv) {
         if exact {
             if let Ok(mesh) = m.member_mesh("column", id) {
-                out.push(one(Cat::Column, TAG_MEMBER, id, &[mesh], z0));
+                out.push(one(Cat::Column, TAG_MEMBER, id, &[mesh], ed.scene_origin()));
                 continue;
             }
         }
@@ -863,8 +890,8 @@ fn columns(ed: &Editor, lv: i64) -> Vec<Part> {
         let top = c.top_at.unwrap_or(c.at);
         let (w, h) = sizes.get(&c.member_type).copied().unwrap_or((0.3, 0.3));
         let up = Vec3::new(c.rotation.cos() as f32, c.rotation.sin() as f32, 0.0);
-        let a = Vec3::new(c.at.0 as f32, c.at.1 as f32, zb as f32);
-        let b = Vec3::new(top.0 as f32, top.1 as f32, zt as f32);
+        let a = ed.plan_origin.at(c.at.0, c.at.1, zb as f32);
+        let b = ed.plan_origin.at(top.0, top.1, zt as f32);
         // the section's depth runs across the rotation direction, as the block's did
         let (pos, tris) = match shapes.get(&c.member_type) {
             Some(s) => super::detail3d::section_bar(s, a, b, (b - a).normalize_or(Vec3::Z).cross(up), lod),
@@ -881,14 +908,14 @@ fn columns(ed: &Editor, lv: i64) -> Vec<Part> {
 }
 
 /// Beam bar from its section: `rotation` about the axis and the `yjust`/`zjust` justifications.
-pub fn beam_bar(bm: &ddc_model::BeamSpec, e: f64, w: f64, h: f64) -> (Vec<Vec3>, Vec<[u32; 3]>) {
-    let (a, b, up) = beam_frame(bm, e, w, h);
+pub fn beam_bar(bm: &ddc_model::BeamSpec, o: SceneOrigin, e: f64, w: f64, h: f64) -> (Vec<Vec3>, Vec<[u32; 3]>) {
+    let (a, b, up) = beam_frame(bm, o, e, w, h);
     bar(a, b, w as f32, h as f32, up)
 }
 
 /// Ends of a beam's body (the axis shifted by its justification) and the section's up.
-pub fn beam_frame(bm: &ddc_model::BeamSpec, e: f64, w: f64, h: f64) -> (Vec3, Vec3, Vec3) {
-    let p = |q: (f64, f64, f64)| Vec3::new(q.0 as f32, q.1 as f32, (q.2 + e) as f32);
+pub fn beam_frame(bm: &ddc_model::BeamSpec, o: SceneOrigin, e: f64, w: f64, h: f64) -> (Vec3, Vec3, Vec3) {
+    let p = |q: (f64, f64, f64)| o.at(q.0, q.1, (q.2 + e) as f32);
     let (a, b) = (p(bm.a), p(bm.b));
     let (axis, zero) = super::grips::roll_frame(a, b);
     let up = v3(rotate3(f3(zero), [0.0; 3], f3(axis), bm.rotation)).normalize_or(Vec3::Z);
@@ -912,7 +939,7 @@ fn beams(ed: &Editor, lv: i64) -> Vec<Part> {
     for id in ids(m, "SELECT id FROM beam WHERE level=?1", lv) {
         if exact {
             if let Ok(mesh) = m.member_mesh("beam", id) {
-                out.push(one(Cat::Beam, TAG_MEMBER, id, &[mesh], z0));
+                out.push(one(Cat::Beam, TAG_MEMBER, id, &[mesh], ed.scene_origin()));
                 continue;
             }
         }
@@ -921,10 +948,10 @@ fn beams(ed: &Editor, lv: i64) -> Vec<Part> {
         let (w, h) = sizes.get(&bm.member_type).copied().unwrap_or((0.2, 0.4));
         let (pos, tris) = match shapes.get(&bm.member_type) {
             Some(s) => {
-                let (a, b, up) = beam_frame(&bm, e, w, h);
+                let (a, b, up) = beam_frame(&bm, ed.plan_origin, e, w, h);
                 super::detail3d::section_bar(s, a, b, up, lod)
             }
-            None => beam_bar(&bm, e, w, h),
+            None => beam_bar(&bm, ed.plan_origin, e, w, h),
         };
         out.push(Part {
             target: Target::new(Cat::Beam, id),
@@ -976,20 +1003,26 @@ fn imported(ed: &Editor, lv: i64) -> Vec<Part> {
                 ),
                 x.id,
                 std::slice::from_ref(&x.mesh),
-                ed.elevation,
+                ed.scene_origin(),
             )
         })
         .collect()
 }
 
-/// Rooms of the active level: a volume from outline and height (picking only).
+/// Rooms of the active level: a volume from outline and height, under a roof the body its volume
+/// is measured from (picking only).
 fn rooms(ed: &Editor, lv: i64) -> Vec<Part> {
     if lv != ed.level {
         return vec![];
     }
     let m = &ed.model;
     let mut out = vec![];
+    let mut under = m.room_bodies_rough(lv).unwrap_or_default();
     for r in &ed.rooms {
+        if let Some(body) = under.remove(&r.id) {
+            out.extend(body.map(|b| one(Cat::Room, 0, r.id, &[b], 0.0)));
+            continue;
+        }
         let h: f64 = m
             .sql()
             .query_row("SELECT height FROM room WHERE id=?1", [r.id], |x| x.get(0))
@@ -1000,7 +1033,7 @@ fn rooms(ed: &Editor, lv: i64) -> Vec<Part> {
             .map(|ring| ring.iter().map(|p| (p.x, p.y)).collect())
             .collect();
         if let Some(mesh) = prism(&rings, 0.0, h) {
-            out.push(one(Cat::Room, 0, r.id, &[mesh], 0.0));
+            out.push(one(Cat::Room, 0, r.id, &[mesh], ed.plan_origin));
         }
     }
     out
@@ -1456,13 +1489,13 @@ mod tests {
                 .fold((f32::MAX, f32::MIN), |a, q| (a.0.min(q.z), a.1.max(q.z)));
             hi - lo
         };
-        let (p0, _) = beam_bar(&spec, 0.0, 0.2, 0.4);
+        let (p0, _) = beam_bar(&spec, SceneOrigin::default(), 0.0, 0.2, 0.4);
         assert!((zspan(&p0) - 0.4).abs() < 1e-4);
         let rolled = ddc_model::BeamSpec {
             rotation: std::f64::consts::FRAC_PI_2,
             ..spec.clone()
         };
-        let (p1, _) = beam_bar(&rolled, 0.0, 0.2, 0.4);
+        let (p1, _) = beam_bar(&rolled, SceneOrigin::default(), 0.0, 0.2, 0.4);
         assert!(
             (zspan(&p1) - 0.2).abs() < 1e-4,
             "rolled 90°: width is vertical"
@@ -1471,7 +1504,7 @@ mod tests {
             zjust: ddc_model::Just::Pos,
             ..spec
         };
-        let (p2, _) = beam_bar(&low, 0.0, 0.2, 0.4);
+        let (p2, _) = beam_bar(&low, SceneOrigin::default(), 0.0, 0.2, 0.4);
         let top = p2.iter().map(|q| q.z).fold(f32::MIN, f32::max);
         assert!((top - 3.0).abs() < 1e-4, "line at the top face");
     }

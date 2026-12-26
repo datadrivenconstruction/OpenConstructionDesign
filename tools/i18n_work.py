@@ -20,6 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "crates/ui/data/i18n"
+UNTRANSLATED = Path(__file__).with_name("i18n_untranslated.txt")
 SRC_RE = re.compile(r"\{(\w+)\}")
 # Locales that need more plural categories than en's one/other (CLDR).
 PLURALS = {
@@ -196,6 +197,33 @@ def cmd_apply(a):
     sys.exit(1 if bad else 0)
 
 
+def pairs_of(p):
+    """The top-level (key, value) pairs of a file as written, doubled keys included."""
+    if not p.exists():
+        return []
+    return list(json.loads(p.read_text(encoding="utf-8"), object_pairs_hook=list))
+
+
+def doubled(files):
+    """(key, first file, second file) for every key written more than once."""
+    seen, out = {}, []
+    for p in files:
+        for k, _ in pairs_of(p):
+            if k in seen:
+                out.append((k, seen[k], p.name))
+            seen[k] = p.name
+    return out
+
+
+def is_variant(loc):
+    return "-" in loc  # falls back to its base language, partial by design
+
+
+def untranslated():
+    """Keys that may still be missing; the list only shrinks."""
+    return set(UNTRANSLATED.read_text(encoding="utf-8").split()) if UNTRANSLATED.exists() else set()
+
+
 def cmd_check(a):
     en, _ = load_en()
     errs = 0
@@ -203,7 +231,16 @@ def cmd_check(a):
     for d in sorted(p for p in DATA.iterdir() if p.is_dir()):
         if d.name not in known:
             print(f"{d.name}: not a registered locale"); errs += 1
-    for loc in known - {"en"}:
+    allowed = untranslated()
+    for loc in sorted(known):
+        files = [p if loc == "en" else target(loc, n) for n, p in sources()]
+        for k, first, second in doubled(files):
+            print(f"{loc}: {k}: doubled in {first} and {second}"); errs += 1
+    for loc in sorted(known - {"en"}):
+        if not is_variant(loc):
+            for k in diff(loc, en)[0]:
+                if k not in allowed:
+                    print(f"{loc}: {k}: missing"); errs += 1
         for k, v in locale_keys(loc).items():
             if k not in en:
                 print(f"{loc}: {k}: not in en"); errs += 1

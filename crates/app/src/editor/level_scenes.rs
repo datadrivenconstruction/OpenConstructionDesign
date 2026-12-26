@@ -26,6 +26,7 @@ struct Basis {
     height: u64,
     providers: bool,
     textures: u64,
+    origin: [u64; 3],
 }
 
 #[derive(Debug)]
@@ -166,6 +167,13 @@ fn dirty(ed: &Editor, by: &HashMap<i64, Storey>, own: Option<&Own>, ch: &Changes
 impl LevelScenes {
     /// Marks the bodies the model left behind since the last call; returns the 3D paint.
     /// Before any level switch: the graphics cache is tied to the revision.
+    /// See `Big::rebase`.
+    pub(crate) fn rebase(&mut self, head: u64) {
+        if self.head.is_some() {
+            self.head = Some(head);
+        }
+    }
+
     pub(super) fn sync(&mut self, ed: &Editor) -> Arc<GfxLayer> {
         let gfx = crate::view_gfx_ui::layer(ed, ddc_model::ViewKey::ThreeD);
         let basis = Basis {
@@ -174,6 +182,7 @@ impl LevelScenes {
             height: ed.height.to_bits(),
             providers: ed.scene_providers,
             textures: crate::mat_tex::layers(ed).fingerprint(),
+            origin: ed.plan_origin.key(),
         };
         let head = ed.model.change_head();
         // a draft inside a transaction may roll back and the journal would not say so

@@ -4,6 +4,7 @@
 //! elements, glass with a transparent tag), plan picking, the "Curtain wall" tool, property
 //! edits. Undo is the model journal (`Model::undo`), redo is the `Cmd` commands.
 
+use crate::scene_origin::SceneOrigin;
 use super::levels::OTHER_LEVEL;
 use super::{Cmd, Editor, Sel};
 use ddc_geom::cut::Cutter;
@@ -98,7 +99,7 @@ fn cw_hit(c: &CurtainItem, p: V2, r: f64) -> Option<(Sel, f64)> {
     (d <= r).then_some((Sel::Curtain(c.id), d))
 }
 
-pub(super) struct Loaded {
+pub(crate) struct Loaded {
     pub curtains: Vec<CurtainItem>,
     pub slabs: Vec<SlabItem>,
     pub lines: Vec<(i64, V2, V2)>,
@@ -111,7 +112,7 @@ pub fn slabs_of(m: &Model, level: i64) -> (Vec<SlabItem>, f64) {
     (l.slabs, l.elevation)
 }
 
-pub(super) fn load(m: &Model, level: i64) -> Loaded {
+pub(crate) fn load(m: &Model, level: i64) -> Loaded {
     let db = m.sql();
     let elevation: f64 = db
         .query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| {
@@ -290,7 +291,7 @@ fn to_scene(
     tag: u32,
     m: &ddc_geom::mesh::Mesh,
     tris: &[usize],
-    dz: f64,
+    origin: SceneOrigin,
 ) -> SceneMesh {
     let mut map = std::collections::HashMap::new();
     let mut positions = vec![];
@@ -300,7 +301,7 @@ fn to_scene(
             m.triangles[t].map(|i| {
                 *map.entry(i).or_insert_with(|| {
                     let p = m.positions[i as usize];
-                    positions.push([p.x as f32, p.y as f32, (p.z - dz) as f32]);
+                    positions.push(origin.to_scene([p.x, p.y, p.z]).to_array());
                     positions.len() as u32 - 1
                 })
             })
@@ -322,7 +323,7 @@ fn block(
     u: [f64; 3],
     v: [f64; 3],
     n: [f64; 3],
-    dz: f64,
+    origin: SceneOrigin,
 ) -> SceneMesh {
     let mut positions = vec![];
     for k in 0..8 {
@@ -332,7 +333,7 @@ fn block(
             ((k >> 2) & 1) as f64 - 0.5,
         );
         let p = |i: usize| o[i] + s * u[i] + r * v[i] + q * n[i];
-        positions.push([p(0) as f32, p(1) as f32, (p(2) - dz) as f32]);
+        positions.push(origin.to_scene([p(0), p(1), p(2)]).to_array());
     }
     let quads = [
         [0, 2, 3, 1],
@@ -471,7 +472,7 @@ impl Editor {
     /// Meshes of curtain walls (mullions as one element, each panel its own) and of the level's slabs.
     pub(super) fn cw_meshes(&self, out: &mut Vec<SceneMesh>, issues: &mut Vec<String>) {
         let (starts, slab0) = self.cw_starts();
-        let dz = self.elevation;
+        let origin = self.scene_origin();
         for (c, &e0) in self.curtains.iter().zip(&starts) {
             let l = &c.layout;
             let m = l.mesh();
@@ -484,7 +485,7 @@ impl Editor {
                     None => bars.push(t),
                 }
             }
-            out.push(to_scene(e0, self.frame_tag(c.id), &m, &bars, dz));
+            out.push(to_scene(e0, self.frame_tag(c.id), &m, &bars, origin));
             for (k, (tris, cell)) in by_panel.iter().zip(&l.layout.cells).enumerate() {
                 let kind = l.panels.get(k).map_or(PanelKind::Glazed, |p| p.kind);
                 let e = e0 + 1 + k as u32;
@@ -494,7 +495,7 @@ impl Editor {
                     PanelKind::Solid => TAG_PANEL,
                     PanelKind::Door => TAG_DOOR,
                 };
-                out.push(to_scene(e, tag, &m, tris, dz));
+                out.push(to_scene(e, tag, &m, tris, origin));
                 if matches!(kind, PanelKind::Window | PanelKind::Door) {
                     // the sash frame along the clean cell outline
                     let n = cell.net;
@@ -512,7 +513,7 @@ impl Editor {
                         (o + fv, fu, v - fv * 2.0),
                         (o + u - fu + fv, fu, v - fv * 2.0),
                     ] {
-                        out.push(block(e, TAG_WINDOW, a(oo), a(uu), a(vv), a(nr), dz));
+                        out.push(block(e, TAG_WINDOW, a(oo), a(uu), a(vv), a(nr), origin));
                     }
                 }
             }
@@ -524,7 +525,7 @@ impl Editor {
             match cut.map_or_else(|| crate::solid_tools::slab_mesh(self, s.id, issues), Ok) {
                 Ok(m) => {
                     let all: Vec<usize> = (0..m.triangles.len()).collect();
-                    let sm = to_scene(slab0 + i as u32, TAG_SLAB, &m, &all, dz);
+                    let sm = to_scene(slab0 + i as u32, TAG_SLAB, &m, &all, origin);
                     match texl.split("slab", s.id, &sm, TAG_SLAB) {
                         Some(parts) => out.extend(parts),
                         None => out.push(SceneMesh {
@@ -558,7 +559,7 @@ impl Editor {
             match self.model.roof_mesh_open(id) {
                 Ok(m) => {
                     let all: Vec<usize> = (0..m.triangles.len()).collect();
-                    let rm = to_scene(OTHER_LEVEL, TAG_SLAB, &m, &all, dz);
+                    let rm = to_scene(OTHER_LEVEL, TAG_SLAB, &m, &all, origin);
                     match texl.split("roof", id, &rm, TAG_SLAB) {
                         Some(parts) => out.extend(parts),
                         None => out.push(SceneMesh {
@@ -606,7 +607,7 @@ impl Editor {
                 },
             };
             let all: Vec<usize> = (0..m.triangles.len()).collect();
-            out.push(to_scene(e, tag, &m, &all, dz));
+            out.push(to_scene(e, tag, &m, &all, origin));
         }
     }
 

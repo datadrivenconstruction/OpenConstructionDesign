@@ -25,6 +25,7 @@
  "v3d.status.held_budget": "未绘制：{v} 个部件：超出此 GPU 的帧限制",
  "v3d.status.loading": "正在加载几何：模型的一部分尚未显示在屏幕上",
  "v3d.status.coarse": "简化几何：{v}：精确网格不在内存中",
+ "v3d.status.view_only": "仅简化视图：可用内存不足，无法编辑（需要 {v} GB）；更改（包括材质和颜色）已保存，重新打开后在此显示",
  "v3d.status.index": "拾取索引正在构建：暂无悬停，点击将搜索全部内容",
  "v3d.status.refining": "正在细化视图：剩余 {v}",
  "v3d.status.families": "简化绘制的族：{v}：超过三角形上限，导出保留全部细节"

@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "malakali muhandis tekshiruvi",
+ "combo.report.label": "Yuklar kombinatsiyasi",
+ "combo.report.rule": "{rule} qoidasi",
+ "combo.state.accidental": "Avariyaviy",
+ "combo.state.seismic": "Seysmik",
+ "combo.state.sls_char": "Foydalanishga yaroqlilik, xarakteristik",
+ "combo.state.sls_freq": "Foydalanishga yaroqlilik, tez-tez",
+ "combo.state.sls_qp": "Foydalanishga yaroqlilik, kvazidoimiy",
+ "combo.state.uls": "Chegaraviy holat (ULS)"
+}

@@ -18,5 +18,6 @@
  "mep3d.no_wall_type": "duvar tipi yok",
  "mep3d.demo.supply": "Besleme S1",
  "mep3d.demo.heating": "Isıtma",
- "mep3d.demo.power": "Güç"
+ "mep3d.demo.power": "Güç",
+ "mep3d.simplified": "3B görünümde sadeleştirilmiş çizildi (üçgen sınırı üzerinde): {n}. Dışa aktarımlar tüm ayrıntıyı korur."
 }

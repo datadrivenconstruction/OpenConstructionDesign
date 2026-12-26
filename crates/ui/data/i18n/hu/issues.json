@@ -74,5 +74,19 @@
  "issues.sort.modified": "Utolsó módosítás",
  "issues.filter.overdue": "Csak a lejártak",
  "issues.filter.anyone": "Bárki",
- "tool.remark": "Probléma módosítása"
+ "tool.remark": "Probléma módosítása",
+ "issues.filter.markups": "Jelölések",
+ "issues.mark.count": "Jelölések ({n})",
+ "issues.mark.draw": "Rajzolja ezt a jelölést a megnyitott lapra; ha probléma van kiválasztva, ahhoz csatlakozik",
+ "issues.mark.draw_view": "Rajzolja ezt a jelölést: kattintson pontokat alaprajzon, metszeten, rajzi nézetben vagy 3D nézetben; ha probléma van kiválasztva, ahhoz csatlakozik",
+ "issues.mark.kind.arrow": "Nyíl",
+ "issues.mark.kind.cloud": "Felhő",
+ "issues.mark.kind.dim_check": "Méretellenőrzés",
+ "issues.mark.kind.freehand": "Szabadkézi",
+ "issues.mark.kind.stamp": "Bélyegző",
+ "issues.mark.kind.text": "Szöveg",
+ "issues.mark.need_text": "Előbb írja be a jelölés szövegét",
+ "issues.mark.only": "Jelölésekkel",
+ "issues.mark.text": "Jelölés szövege",
+ "markup.view.hint": "Jelölés: kattintson pontokat alaprajzon, metszeten, rajzi nézetben vagy 3D-ben; Enter vagy dupla kattintás helyezi el, Esc megszakítja"
 }

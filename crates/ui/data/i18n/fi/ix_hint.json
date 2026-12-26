@@ -24,7 +24,7 @@
  "ix.hint.edit": "muokkaa",
  "ix.hint.drop": "pudota tähän",
  "ix.hint.distance": "kirjoita etäisyys",
- "ix.hint.drag_grip": "vedä kahvaa",
+ "ix.hint.drag_grip": "vedä kahvaa (Shift: suoraan, Alt: vapaasti)",
  "ix.hint.exact_value": "kirjoita tarkka arvo",
  "ix.hint.apply": "käytä",
  "ix.hint.move_vertex": "siirrä pistettä",

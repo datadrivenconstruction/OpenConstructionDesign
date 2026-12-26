@@ -394,8 +394,8 @@ pub(crate) fn ctx(table: &str) -> Ctx {
     let free_wall = fx.ed.model.add_wall(&spec).unwrap();
     // an axis is edited with the analytical model shown, as in the app
     fx.ed.hosted.analytical = table == "analytical_adj";
-    // a room has a drawn 3D body only with "rooms in 3D" on
-    fx.ed.rooms3d_pref = table == "room";
+    // rooms and separators have a drawn 3D body only with "rooms in 3D" on
+    fx.ed.rooms3d_pref = matches!(table, "room" | "room_sep");
     // and an axis or a reference plane only with grids shown in 3D
     if matches!(table, "grid" | "ref_plane") {
         fx.ed.model.set_view_category_visible(ddc_model::ViewKey::ThreeD, "grid", true).unwrap();

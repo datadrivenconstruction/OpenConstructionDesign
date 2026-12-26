@@ -146,6 +146,20 @@ fn foot_plates_named_for_several_columns_give_one_each() {
     assert!(conns.iter().all(|c| c.1.kind.key() == "foot_plate" && c.1.members.len() == 1));
 }
 
+#[test]
+fn a_repeated_call_with_named_members_places_nothing_twice() {
+    let (mut ed, _, cols, _) = gazebo();
+    let members: Vec<String> = cols.iter().map(|c| format!("column:{c}")).collect();
+    let plates = |m: &[String]| tool("connect_members", json!({"title": "Bases", "type": "foot_plate", "members": m}));
+    let (mut s, p) = run(&mut ed, vec![plates(&members[..2]), plates(&members), plates(&members)]);
+    let r = tool_results(&p);
+    assert_eq!(r.iter().map(|x| x.1).collect::<Vec<_>>(), [false, false, true], "{r:?}");
+    assert!(r[1].0.contains("\"skipped\":2"), "{}", r[1].0);
+    assert!(r[2].0.contains("already there"), "{}", r[2].0);
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(ed.model.steel_conns().unwrap().len(), cols.len());
+}
+
 /// A glulam beam on a timber post and a precast beam seated on a concrete column.
 fn mixed() -> (Editor, i64, Vec<i64>, Vec<i64>) {
     let mut ed = Editor::new_in_memory().unwrap();

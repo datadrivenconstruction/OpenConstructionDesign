@@ -142,6 +142,9 @@ impl<'a> Facts<'a> {
                         format!("{head}: {by}, {date}")
                     }
                 };
+                let weight = i.lacks_weight.then_some("materials.run_no_density");
+                let warnings = i.values.warning().into_iter().chain(weight).chain(i.origin.iter().copied());
+                let value = warnings.fold(value, |v, k| format!("{v}; {}", self.t(k)));
                 let label = format!("{}: {}", self.t("calc.review.label"), self.t(&format!("calc.review.kind.{kind}")));
                 Row { id: format!("{section}.review.{}", i.scope), label, fact: Fact::Known(value), cells: vec![] }
             })
@@ -160,6 +163,9 @@ impl<'a> Facts<'a> {
         for n in run.notes() {
             let names: Vec<String> = n.names.iter().map(|x| self.material(x)).collect();
             note = format!("{note} {}", n.fill(&self.t(n.key), &names, |t| self.num(t, 1)));
+        }
+        for k in self.m.calc_run_warnings(run).map_err(me)? {
+            note = format!("{note} {}", self.t(k));
         }
         let row = |id: &str, key: &str, v: String| Row {
             id: format!("{section}.modal.{id}"),
@@ -462,10 +468,7 @@ fn building(f: &Facts) -> Result<Vec<Row>, SheetError> {
     let n = if levels.is_empty() { String::new() } else { levels.len().to_string() };
     let size = f.m.building_bbox().map_err(me)?;
     let size = size.map_or(String::new(), |b| format!("{} × {}", f.metres(b[2] - b[0]), f.metres(b[3] - b[1])));
-    let top = span(&f.rows(
-        "SELECT MIN(l.elevation+w.base_offset), MAX(l.elevation+w.base_offset+w.height) \
-         FROM wall w JOIN level l ON l.id=w.level",
-    )?);
+    let top = f.m.built_extent().map_err(me)?;
     Ok(vec![
         f.asked("building.use", f.t("doctext.use")),
         f.known("building.storeys", f.t("doctext.storeys"), n),

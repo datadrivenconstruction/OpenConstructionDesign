@@ -43,6 +43,8 @@ mod layout_fold;
 #[cfg(test)]
 mod layout_panel_fold;
 #[cfg(test)]
+mod export_coverage_tests;
+#[cfg(test)]
 mod ux_esc_steps_tests;
 #[cfg(test)]
 mod ux_open_a_tests;
@@ -50,6 +52,8 @@ mod ux_open_a_tests;
 mod layout_looks_tests;
 #[cfg(test)]
 mod hand_accept_tests;
+#[cfg(test)]
+mod hurried_tests;
 #[cfg(test)]
 mod qa_app_layout;
 #[cfg(test)]
@@ -61,6 +65,7 @@ mod ux29e_tests;
 pub mod annot_text;
 pub mod area_plan_ui;
 pub mod doc_lang;
+mod mem_trim;
 pub mod safe_file;
 pub mod bigfile;
 pub mod boundary_link_ui;
@@ -74,6 +79,10 @@ pub mod far_note;
 mod far_note_tests;
 pub mod family_part_ask;
 pub mod family_make;
+mod dim_drag;
+mod dim_look;
+mod grip;
+pub(crate) mod joint_preview;
 pub mod collab;
 pub mod console;
 pub mod constraints_ui;
@@ -84,6 +93,7 @@ pub mod ctx_menu;
 pub mod data_ui;
 pub mod depth_ui;
 pub mod scope_ui;
+pub mod loads_ui;
 pub mod deliver;
 pub mod issues_ui;
 pub mod remarks;
@@ -138,6 +148,7 @@ pub mod energy_export;
 pub mod grid_set;
 pub mod grid_set_ui;
 pub mod grips;
+pub mod input_frames;
 pub mod interact;
 pub mod headless_file;
 pub mod build_record;
@@ -162,7 +173,9 @@ pub mod layer_split;
 pub mod mat_anchor;
 pub mod logo_ui;
 pub mod mat_tex;
-pub mod measure_api;
+#[cfg(test)]
+mod material_colour_tests;
+pub use ddc_view::measure as measure_api;
 pub mod mep3d;
 pub mod circuit_edit;
 pub mod mep_browser;
@@ -178,6 +191,7 @@ pub mod modal_run;
 pub mod room_loads;
 pub mod mep_follow;
 pub mod mesh_tools;
+mod off_why;
 pub mod outline_cleanup;
 pub mod modify_opts;
 pub mod modify_tools;
@@ -213,6 +227,7 @@ pub mod plan_crop;
 pub mod plan_hud;
 pub mod plan_range;
 pub mod plan_view;
+mod plan_body_drag;
 pub mod wire_plan;
 pub mod room_label_fit;
 pub mod room_finish;
@@ -241,6 +256,11 @@ pub mod roof_edge_tools;
 pub mod roof_edge_ui;
 pub mod save;
 pub mod scene_ids;
+pub mod scene_origin;
+#[cfg(test)]
+mod scene_origin_casts_tests;
+#[cfg(test)]
+mod scene_origin_twin_tests;
 pub mod schedule;
 pub mod steel_text;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
@@ -261,6 +281,7 @@ pub mod sheet_view;
 pub mod shell;
 pub mod report_shot;
 pub mod shot;
+pub mod shot_timing;
 pub mod video_badge;
 pub mod shot_press;
 pub mod shot_scenes;

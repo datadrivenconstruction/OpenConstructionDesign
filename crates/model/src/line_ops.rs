@@ -53,6 +53,7 @@ fn why<T>(key: &'static str, what: impl Into<String>) -> Result<T, Error> {
 pub(super) fn why_text(key: &str, what: &str) -> String {
     match key {
         "not_line" => format!("{what} has no line axis that can be cut"),
+        "follow" => format!("the grid move would break {what}: nothing was changed"),
         "hosted" => format!("it follows its host ({what}): change the host or detach it first"),
         "steel" => format!("it is joined by steel connection {what}: delete the connection first"),
         "load" => "it carries loads or analysis settings: remove them first".into(),
@@ -679,7 +680,6 @@ fn refuse_split(db: &Connection, t: Target) -> Result<(), Error> {
     if matches!(table, "beam" | "brace") {
         for (tb, col, key, err) in [
             ("steel_conn", "members", format!("{table}:{id}"), "steel"),
-            ("load", "target", format!("m:{table}:{id}"), "load"),
             ("an_override", "target", format!("m:{table}:{id}"), "load"),
         ] {
             if !crate::rebar::has_table(db, tb)? {
@@ -893,6 +893,25 @@ fn copy_sides(
     dup_side(db, s, "geom_join", ("winner_kind", "winner"), k)?;
     dup_side(db, s, "geom_join", ("loser_kind", "loser"), k)?;
     dup_side(db, s, "rebar_cover", ("host_kind", "host"), k)?;
+    if table == "mep_run" {
+        // the start stays with the first part, the end goes to the second: the cut itself is joined
+        let words: Option<String> = db
+            .query_row(
+                "SELECT CAST(value AS TEXT) FROM prop WHERE kind='mep_run' AND ref=?1 AND key=?2",
+                params![id, crate::mep::OPEN_JOINT],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(words) = words {
+            s.save(db, "prop", "ref", id)?;
+            for (row, gone) in [(id, 1), (new, 0)] {
+                db.execute(
+                    "UPDATE prop SET value=?3 WHERE kind='mep_run' AND ref=?1 AND key=?2",
+                    params![row, crate::mep::OPEN_JOINT, crate::mep::without_open_end(&words, gone)],
+                )?;
+            }
+        }
+    }
     let phased = crate::phases::PHASED.contains(&table);
     if phased && !has_row(db, "elem_phase", "kind=?1 AND ref=?2", &[&table, &id])? {
         // no row means the first phase; without its own row the copy would get the current one
@@ -1160,6 +1179,11 @@ fn split_at_in(
             .ok_or(Error::Modify(ModifyError::NotFound(t)))?,
     };
     let nt = target(table, new)?;
+    s.watermark(db, "load")?;
+    for l in crate::floor_loads::loads_on(db, table, id)? {
+        s.save(db, "load", "id", l)?;
+    }
+    crate::floor_loads::split(db, table, id, new, f, total)?;
     match table {
         "curtain_wall" => {
             let (c1, p1) = curtain_part(db, id, &l, (0.0, f))?;

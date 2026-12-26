@@ -101,6 +101,7 @@
  "dset.audit.outside": "За межами рамки: {names}",
  "dset.audit.overlap": "Накладаються: {names}",
  "dset.audit.stamp_empty": "Порожньо в штампі: {names}",
+ "dset.audit.axis_loose": "Осі, на яких немає ні стіни, ні колони: {names}",
  "dset.audit.build": "Примітки до креслень: {names}",
  "dset.warn.rooms_max": "На збільшених планах санвузлів: {n}; ще {rest} інших розмірів пропущено, це межа одного комплекту",
  "dset.title.foundation": "План фундаментів {level}",

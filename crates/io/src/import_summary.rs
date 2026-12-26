@@ -142,7 +142,7 @@ impl ImportSummary {
                 .chain(&r.approximated)
                 .map(|(k, n)| (k.clone(), *n)),
         );
-        let notes: Vec<String> = r.warnings.iter().chain(&r.fallback_log).cloned().collect();
+        let notes: Vec<String> = r.changes().into_iter().chain(r.warnings.iter().cloned()).chain(r.fallback_log.iter().cloned()).collect();
         s.set_notes(&notes, notes.len());
         s
     }

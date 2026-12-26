@@ -1,0 +1,20 @@
+{
+ "requant.title": "A mennyiségek újraszámolva",
+ "requant.show": "Lista megjelenítése",
+ "requant.area": "terület",
+ "requant.volume": "térfogat",
+ "requant.length": "hossz",
+ "requant.surface": "felszín",
+ "requant.perimeter": "kerület",
+ "requant.count": "darab",
+ "requant.line": {
+  "one": "# mennyiség változott: ez a verzió másképp számolja. A fájl a mentésig változatlan marad.",
+  "other": "# mennyiség változott: ez a verzió másképp számolja őket. A fájl a mentésig változatlan marad."
+ },
+ "requant.old.title": "Régi értékek",
+ "requant.old.warn": "A projekt mennyiségeit nem ez a verzió számolta. Az exportált vagy elküldött adat a régi értékeket tartalmazza.",
+ "requant.newer": "A projektet újabb verzió számolta. A mennyiségek változatlanul jelennek meg.",
+ "requant.continue": "Folytatás",
+ "requant.recalc": "Újraszámítás",
+ "requant.moved": "Elmozdított elemek: {n}"
+}

@@ -44,5 +44,6 @@
  "api.cmd.replace_text": "Buscar y reemplazar texto en el modelo",
  "api.cmd.place_viewport": "Mover, reescalar o centrar una vista en una lámina",
  "api.cmd.check_drawings": "Comprobar los planos con el modelo",
- "api.cmd.dimension_view": "Cotas de altura y ancho en un corte o fachada"
+ "api.cmd.dimension_view": "Cotas de altura y ancho en un corte o fachada",
+ "api.cmd.set_loads": "Asignar o quitar cargas en elementos"
 }

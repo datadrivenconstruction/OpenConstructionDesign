@@ -1,0 +1,20 @@
+{
+ "requant.title": "Mängderna har räknats om",
+ "requant.show": "Visa listan",
+ "requant.area": "area",
+ "requant.volume": "volym",
+ "requant.length": "längd",
+ "requant.surface": "yta",
+ "requant.perimeter": "omkrets",
+ "requant.count": "antal",
+ "requant.line": {
+  "one": "# mängd har ändrats: den här versionen räknar annorlunda. Filen är oförändrad tills du sparar.",
+  "other": "# mängder har ändrats: den här versionen räknar annorlunda. Filen är oförändrad tills du sparar."
+ },
+ "requant.old.title": "Gamla värden",
+ "requant.old.warn": "Mängderna i projektet har inte räknats av den här versionen. Det du exporterar eller skickar har de gamla värdena.",
+ "requant.newer": "Projektet har räknats av en nyare version. Mängderna visas som de är.",
+ "requant.continue": "Fortsätt",
+ "requant.recalc": "Räkna om",
+ "requant.moved": "Flyttade element: {n}"
+}

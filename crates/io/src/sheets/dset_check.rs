@@ -41,6 +41,8 @@ pub struct DsetReport {
     pub hatches: usize,
     /// «sheet: message» of the sheet build: rows or texts that did not fit, a missing pen set.
     pub warnings: Vec<String>,
+    /// «sheet: what» is printed empty or unresolved.
+    pub unfilled: Vec<String>,
 }
 
 fn hit(a: [f64; 4], b: [f64; 4], shrink: f64) -> bool {
@@ -96,6 +98,7 @@ pub fn check_set(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<DsetReport, SheetE
         };
         let comp = compose_sheet(m, id, &c)?;
         rep.warnings.extend(comp.warnings.iter().map(|w| format!("{}: {w}", s.number)));
+        rep.unfilled.extend(comp.unfilled.iter().map(|w| format!("{}: {w}", s.number)));
         let reg = Region::of(&s.standard, &s.paper)?;
         let mut boxes: Vec<(String, [f64; 4])> = vec![];
         let mut vp = 0;

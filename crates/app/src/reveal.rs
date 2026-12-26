@@ -1064,11 +1064,22 @@ pub fn export_frames(
     cut: &ddc_render::Clip,
     mode: CamMode,
     samples: u32,
+    look: Option<&ddc_model::ViewRender>,
 ) -> Result<Exported, String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let (path, stuck) = camera_path_of(mode, scene, tl, cam, size.0 as f32 / size.1.max(1) as f32, cut.box_bounds().as_ref());
+    let aspect = size.0 as f32 / size.1.max(1) as f32;
+    let (path, stuck) = camera_path_of(mode, scene, tl, cam, aspect, cut.box_bounds().as_ref());
     let cams = |f: u32| path[(f as usize).min(path.len() - 1)].clone();
+    let lit = |u: ddc_render::renderer::FrameUniforms, cam: &ddc_render::OrbitCamera| match look {
+        Some(r) => {
+            let dof = r.dof.map(|(f, n)| (f as f32, n as f32));
+            crate::render_look::apply(u.with_style(ddc_render::VisualStyle::Realistic), r, None)
+                .with_lens(cam, aspect, r.vertical_correction, dof)
+        }
+        None => u,
+    };
     let mut r = ddc_render::reveal_export::render_timeline(scene, tl, &cams, size)?;
+    r.set_look(&lit);
     r.set_samples(samples);
     r.set_cut(*cut);
     let badge = crate::video_badge::lines();
@@ -1290,13 +1301,25 @@ pub fn export_cli(
         cam.fit(&bd, size.0 as f32 / size.1.max(1) as f32);
     }
     let cut = a.view.clip();
+    // `--render`: the frames are lit by the realistic style with these settings
+    let look = match a.view.render_words.as_deref() {
+        Some(w) => {
+            let own = a.ed.model.view_gfx(ddc_model::ViewKey::ThreeD).map(|s| s.effective.render).unwrap_or_default();
+            Some(crate::render_look::parse_words(&own, w)?)
+        }
+        None => None,
+    };
+    if let Some(r) = &look {
+        crate::render_look::set_lens(&mut cam, r);
+    }
+    let look = look.as_ref();
     if !video {
-        return export_frames(&scene, &tl, &cam, size, out, only, span, &cut, cam_mode, samples);
+        return export_frames(&scene, &tl, &cam, size, out, only, span, &cut, cam_mode, samples, look);
     }
     let stem = out.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let frames = out.with_file_name(format!("{stem}.frames"));
     let _ = std::fs::remove_dir_all(&frames);
-    let n = export_frames(&scene, &tl, &cam, size, &frames, only, span, &cut, cam_mode, samples)?;
+    let n = export_frames(&scene, &tl, &cam, size, &frames, only, span, &cut, cam_mode, samples, look)?;
     encode(&frames, fps, out)?;
     Ok(n)
 }

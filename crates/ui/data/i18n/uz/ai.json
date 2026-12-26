@@ -16,6 +16,12 @@
  "ai.fix.clash": "To'qnashuvni bartaraf etish",
  "ai.fix.delete": "Ortiqcha elementlarni olib tashlash",
  "ai.fix.edit": "Qiymatlarni to'g'rilash",
+ "ai.pictures.allow": "Rasmlarga ruxsat berish",
+ "ai.pictures.blind": "Ishlatilayotgan model rasm o‘qimaydi: natijaga qaramasdan ishlaydi.",
+ "ai.pictures.body": "{to} o‘z ishini tekshirib tuzatish uchun modelingizda ko‘rinib turganlarning rasmlarini oladi, tagliklar bilan birga.",
+ "ai.pictures.kept": "Javob ushbu manzil yoki agent uchun barcha loyihalarda saqlanadi. Uni AI yordamchi sozlamalarida o‘zgartirish mumkin.",
+ "ai.pictures.off": "Rasm yuborilmadi: ushbu manzil yoki agent uchun rasmlarga ruxsat yo‘q. Buni AI yordamchi sozlamalarida o‘zgartirish mumkin.",
+ "ai.pictures.title": "Model rasmlari yuborilsinmi?",
  "ai.settings.preset.gateway": "Modellar shlyuzi",
  "ai.settings.preset.gateway_sub": "Umumiy chat interfeysi orqali ko‘p modelga bitta kalit. Manzil to‘ldirilgan; modellar ro‘yxatini chiqarib, birini tanlang, uning narxlari birga keladi.",
  "ai.unit.count": "dona",
@@ -48,7 +54,7 @@
  "ai.consent.project": "Ushbu loyiha va manzil uchun",
  "ai.consent.snapshots": "Joriy plan yoki 3D ko'rinishning suratlari",
  "ai.consent.snapshots_hint": "Surat ko'rinadigan hamma narsani, tagkadrlar bilan birga ko'rsatadi.",
- "ai.consent.snapshots_renders": "Belgi qo‘yilmasa, skrinshotlar va avtomatik rasmlar yuborilmaydi. AI o‘zi so‘ragan reja, 3D va varaq rasmlari baribir yuboriladi.",
+ "ai.consent.snapshots_renders": "Belgi qo‘yilsa, skrinshotlar, avtomatik rasmlar va AI so‘ragan reja, 3D va varaq rasmlari yuboriladi. Belgisiz yoki bu manzil uchun “yo‘q” saqlangan bo‘lsa, faqat so‘ralgan reja, 3D va varaq rasmlari yuboriladi. Ikkala holatda ham biriktirgan fayllaringizning rasmlari va sahifalari AI ularni o‘qiganda yuboriladi.",
  "ai.consent.stays": "Nima qoladi",
  "ai.consent.stays_list": "Butun loyiha fayli, mesh'lar, yo'llar, so'rovlardan tashqaridagi ma'lumotlar.",
  "ai.consent.title": "Ma'lumot bu manzilga yuborilsinmi?",
@@ -372,5 +378,7 @@
  "ai.simple.local_none": "11434 yoki 1234-portda server topilmadi. Ollama yoki LM Studio'ni ishga tushiring, so'ng qayta qidiring.",
  "ai.simple.local_no_models": "{server} ishlamoqda, lekin hali modellari yo'q. {server} ichida bittasini yuklab oling, so'ng qayta qidiring.",
  "ai.tool.plan_rooms": "Qavat rejalari tuzilmoqda",
- "ai.tool.place_underlay": "Reja ostidagi skan"
+ "ai.tool.place_underlay": "Reja ostidagi skan",
+ "ai.settings.preset.vendor_sub": "Manzil to'ldirilgan. Kalitingizni qo'ying; modellar ro'yxati provayderdan keladi.",
+ "ai.tool.underlay_on_sheets": "Varaqlardagi tagyotiqlar"
 }

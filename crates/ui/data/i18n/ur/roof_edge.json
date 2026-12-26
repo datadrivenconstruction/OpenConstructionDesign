@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "پروفائل درست ہے",
  "roof_edge.pe.invalid": "پروفائل خود کو کاٹتا ہے، بہت چھوٹا ہے یا 3 سے کم نقطے ہیں",
  "roof_edge.pe.bad_number": "کوآرڈینیٹ یا بلج عدد نہیں",
- "roof_edge.pe.no_name": "پروفائل کا نام لکھیں",
- "roof_edge.preset_same": "چھت پہلے ہی اسی شکل کی ہے"
+ "roof_edge.pe.no_name": "پروفائل کا نام لکھیں"
 }

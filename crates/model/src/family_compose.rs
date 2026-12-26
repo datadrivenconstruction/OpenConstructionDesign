@@ -87,9 +87,9 @@ pub const MAX_LISTED: usize = 30;
 /// Rounds of the check: each one finds one problem and sets its item aside.
 pub const MAX_ROUNDS: usize = 40;
 
-const LIST_KEYS: [&str; 13] = [
+const LIST_KEYS: [&str; 20] = [
     "params", "refs", "constraints", "forms", "types", "tests", "connectors", "symbols", "lookup", "nests", "families",
-    "tables", "groups",
+    "tables", "groups", "joints", "mates", "tolerances", "stacks", "surfaces", "datums", "frames",
 ];
 
 pub(crate) fn problem(p: &mut Prepared, path: impl Into<String>, code: &str, msg: impl Into<String>, fix: Option<String>) {
@@ -221,7 +221,7 @@ fn category_alias(c: &str) -> Option<&'static str> {
 
 /// Names a slip of letter case or a typo most likely means: same name ignoring case first, then
 /// the nearest by edit distance (at most 2).
-fn nearest<'a>(name: &str, known: &'a [String]) -> Option<&'a String> {
+pub(crate) fn nearest<'a>(name: &str, known: &'a [String]) -> Option<&'a String> {
     let low = name.to_lowercase();
     if let Some(k) = known.iter().find(|k| k.to_lowercase() == low) {
         return Some(k);
@@ -1010,7 +1010,10 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
         }
         None => {
             for (path, n) in out {
-                problem(p, path, "unit", format!("{n} has no unit"), Some(NO_UNIT_FIX.into()));
+                // a number in the wrong place of an outline reads as one without a unit
+                let usage = path.rsplit('/').find_map(ddc_geom::component::signature);
+                let fix = usage.map_or_else(|| NO_UNIT_FIX.to_string(), |u| format!("{NO_UNIT_FIX}; written as {u}"));
+                problem(p, path, "unit", format!("{n} has no unit"), Some(fix));
             }
         }
     }

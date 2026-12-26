@@ -13,7 +13,7 @@
  "annot.menu.dim_point_add": "Añadir un punto aquí",
  "annot.menu.dim_point_del": "Quitar el punto más cercano",
  "annot.menu.dim_delete": "Eliminar este tramo",
- "annot.menu.need_two": "Selecciona dos o más etiquetas (con Mayús) para alinearlas",
+ "annot.menu.need_two": "Seleccione dos o más etiquetas (con Mayús) para alinearlas",
  "annot.menu.nothing_to_reset": "Cada etiqueta seleccionada está donde la puso el programa",
  "annot.menu.no_bend": "Ninguna etiqueta seleccionada tiene la línea quebrada",
  "annot.menu.no_text_shift": "El texto ya está sobre su línea",

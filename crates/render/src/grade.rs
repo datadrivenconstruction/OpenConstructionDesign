@@ -195,6 +195,24 @@ impl FrameUniforms {
         self
     }
 
+    /// Haze of the view; after the sky. `distance` scales the sky's haze with distance (1 as the
+    /// sky has it, starting far beyond the camera), each step above 1 adds 1 part in 1000 per metre
+    /// from the eye; `mist` 0..1 is a ground mist thinning over `height_m` metres.
+    pub fn with_air(mut self, distance: f32, mist: f32, height_m: f32) -> Self {
+        self.sky[1][3] *= distance.max(0.0);
+        self.live[2] = (distance - 1.0).max(0.0) * 0.001;
+        let mist = mist.clamp(0.0, 1.0);
+        self.sky[0][3] = mist * 0.08;
+        self.sky[2][3] = if mist > 0.0 { height_m.max(0.1) } else { 0.0 };
+        self
+    }
+
+    /// Ripples on water, 0 flat as before to 1.
+    pub fn with_water(mut self, waves: f32) -> Self {
+        self.live[1] = waves.clamp(0.0, 1.0);
+        self
+    }
+
     /// The lens of a perspective camera: with `vertical` the vertical lines of the model stay
     /// vertical (the camera looks level, the picture shifts to keep the target in place); `dof`
     /// is the focus distance in metres and the f-number, blurring over the accumulated samples.

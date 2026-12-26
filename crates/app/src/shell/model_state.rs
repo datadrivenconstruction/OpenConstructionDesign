@@ -3,6 +3,7 @@
 //! "Model state" on top of the lists of errors and warnings: faults, checks, AI values nobody
 //! verified and, with the ERP link on, what blocks publishing. The checks run on a copy off the
 //! UI thread; their result belongs to one revision of one project and says so once it is old.
+use crate::off_why::Why as _;
 use super::faults::{self, Counts};
 use super::EditorApp;
 use crate::ai::ui::checks::{self, Summary};
@@ -144,7 +145,7 @@ pub fn section(ui: &mut Ui, th: &ddc_ui::Theme, c: &Catalog, v: &View) -> Option
                 let b = ui.add_enabled_ui(ready.is_ok(), |ui| b.show(ui, th)).inner;
                 let b = match ready {
                     Ok(()) => b.on_hover_text(tip("ms.show.tip")),
-                    Err(why) => b.on_disabled_hover_text(ddc_ui::rtl::display(why).into_owned()),
+                    Err(why) => b.why_hover(ddc_ui::rtl::display(why).into_owned()),
                 };
                 if b.clicked() {
                     act = Some(Act::Show);

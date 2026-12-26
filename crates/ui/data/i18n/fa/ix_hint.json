@@ -24,7 +24,7 @@
  "ix.hint.edit": "ویرایش",
  "ix.hint.drop": "اینجا رها کنید",
  "ix.hint.distance": "فاصله را تایپ کنید",
- "ix.hint.drag_grip": "کشیدن دستگیره",
+ "ix.hint.drag_grip": "کشیدن دستگیره (Shift: مستقیم، Alt: آزاد)",
  "ix.hint.exact_value": "مقدار دقیق را تایپ کنید",
  "ix.hint.apply": "اعمال",
  "ix.hint.move_vertex": "جابه‌جایی نقطه",

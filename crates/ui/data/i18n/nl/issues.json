@@ -74,5 +74,19 @@
  "issues.sort.modified": "Laatste wijziging",
  "issues.filter.overdue": "Alleen verlopen",
  "issues.filter.anyone": "Iedereen",
- "tool.remark": "Issue-wijziging"
+ "tool.remark": "Issue-wijziging",
+ "issues.filter.markups": "Markeringen",
+ "issues.mark.count": "Markeringen ({n})",
+ "issues.mark.draw": "Deze markering op het geopende blad tekenen; als een issue is gekozen, wordt ze daaraan toegevoegd",
+ "issues.mark.draw_view": "Deze markering tekenen: klik punten aan in een plattegrond, doorsnede, tekenweergave of de 3D-weergave; als een issue is gekozen, wordt ze daaraan toegevoegd",
+ "issues.mark.kind.arrow": "Pijl",
+ "issues.mark.kind.cloud": "Wolk",
+ "issues.mark.kind.dim_check": "Maatcontrole",
+ "issues.mark.kind.freehand": "Vrije hand",
+ "issues.mark.kind.stamp": "Stempel",
+ "issues.mark.kind.text": "Tekst",
+ "issues.mark.need_text": "Typ eerst de tekst van de markering",
+ "issues.mark.only": "Met markeringen",
+ "issues.mark.text": "Tekst van de markering",
+ "markup.view.hint": "Markering: klik punten aan in een plattegrond, doorsnede, tekenweergave of 3D; Enter of dubbelklik plaatst haar, Esc annuleert"
 }

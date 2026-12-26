@@ -126,6 +126,8 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
     let opts = Rc::new(crate::save::job::exchange(schema));
     let draft = Rc::new(RefCell::new(None));
     let (d1, d2, o1, o2, n2, n3) = (draft.clone(), draft, opts.clone(), opts, name.clone(), name.clone());
+    let lost = Rc::new(std::cell::Cell::new(0));
+    let lost2 = lost.clone();
     let steps: Vec<Step> = vec![
         Box::new(move |a: &mut EditorApp, _: &crate::jobs::Progress| {
             *d1.borrow_mut() = Some(ddc_io::ifc::export_ifc_draft(&a.ed.model, &o1)?);
@@ -134,6 +136,7 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
         Box::new(move |_a: &mut EditorApp, _: &crate::jobs::Progress| {
             let d = d2.borrow_mut().take().ok_or("no draft")?;
             let (text, warnings) = ddc_io::ifc::finish_ifc_draft(d, &o2)?;
+            lost2.set(warnings.iter().filter(|w| w.contains("left out")).count());
             for x in &warnings {
                 eprintln!("IFC: {x}");
             }
@@ -145,6 +148,9 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
             crate::help::tutorial::note_wrote(crate::help::tutorial::Wrote::Ifc);
         }
         a.ed.status = Some(match done {
+            Ok(()) if lost.get() > 0 => {
+                a.sh.cat.tf("mx.partial", &[("fmt", "IFC"), ("n", &lost.get().to_string()), ("path", &n3)])
+            }
             Ok(()) => a.sh.cat.tf("data_export.web.saved", &[("file", &n3)]),
             Err(e) => a.sh.cat.tf("mx.failed", &[("fmt", "IFC"), ("error", &e)]),
         });
@@ -210,6 +216,10 @@ pub fn saving() -> bool {
 /// Gives `bytes` to the person as the file `name`.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn download(name: &str, bytes: &[u8]) -> Result<(), String> {
+    let ext = std::path::Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or_default();
+    if !crate::file_pick::may_leave(&[ext.to_string()]) {
+        return Err(crate::tr("requant.old.title", &[]));
+    }
     #[cfg(test)]
     if in_browser() {
         GOT.with(|g| g.borrow_mut().push((name.to_string(), bytes.to_vec())));
@@ -221,6 +231,10 @@ pub fn download(name: &str, bytes: &[u8]) -> Result<(), String> {
 
 #[cfg(target_arch = "wasm32")]
 pub fn download(name: &str, bytes: &[u8]) -> Result<(), String> {
+    let ext = std::path::Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or_default();
+    if !crate::file_pick::may_leave(&[ext.to_string()]) {
+        return Err(crate::tr("requant.old.title", &[]));
+    }
     click(name, bytes).map_err(|e| format!("{name}: {e:?}"))
 }
 

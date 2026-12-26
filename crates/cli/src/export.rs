@@ -412,8 +412,14 @@ pub fn write_from(
             Format::Svg => svg_sheets(m, out, &tmp, force),
             Format::Pdf => {
                 let (sheets, warns) = compose_sheets(m)?;
-                let pages: Vec<_> = sheets.iter().map(|(_, s)| s.to_pdf_sheet()).collect();
-                let bytes = ddc_io::pdf::export_pdf(&pages).map_err(|e| e.to_string())?;
+                let ids: Vec<i64> = sheets.iter().map(|s| s.0).collect();
+                let mut index = ddc_io::sheets::SetIndex::of(m, &ids).map_err(|e| e.to_string())?;
+                let mut book = ddc_io::pdf::PdfBook::new(vec![]).map_err(|e| e.to_string())?;
+                for (id, _, s, page) in &sheets {
+                    index.add_page(&mut book, *id, page, &s.links).map_err(|e| e.to_string())?;
+                }
+                index.finish(&mut book);
+                let bytes = book.finish().map_err(|e| e.to_string())?;
                 std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
                 Ok(warns)
             }
@@ -422,7 +428,7 @@ pub fn write_from(
                 if sheets.is_empty() {
                     return Err(NO_SHEET.into());
                 }
-                let f = ddc_io::sheets::model_to_dwg_in(m, sheets, sheet_units(m))?;
+                let f = dwg_of(m, sheets)?;
                 std::fs::write(&tmp, f.bytes).map_err(|e| e.to_string())?;
                 Ok(f.notes)
             }
@@ -511,6 +517,13 @@ pub static VIEW_LEVEL: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(
 
 /// Sheets made for `--view`: the only ones written.
 static VIEW_SHEETS: std::sync::Mutex<Option<Vec<i64>>> = std::sync::Mutex::new(None);
+
+/// Forgets the view and picture width of an earlier export in the same process.
+pub(crate) fn reset_view() {
+    *VIEW_LEVEL.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *VIEW_SHEETS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *PICTURE_WIDTH.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
 
 /// Reads `plan:<level>` of `--view`.
 pub fn parse_view(v: &str) -> Result<String, String> {
@@ -604,9 +617,61 @@ fn export_sheet_list(m: &Model) -> Result<Vec<(i64, ddc_model::SheetDef)>, Strin
 
 const NO_SHEET: &str = "the model has no sheet to write: svg, pdf and dwg export sheets, not views. Pass --auto-sheets (one plan per level) or --view plan:<level>, or add a sheet in the editor, save, and run again";
 
-type Composed = (Vec<(ddc_model::SheetDef, ddc_io::sheets::SheetDrawing)>, Vec<String>);
+type Composed = (Vec<(i64, ddc_model::SheetDef, ddc_io::sheets::SheetDrawing, ddc_io::pdf::Sheet)>, Vec<String>);
 
-/// Every sheet composed to a print sheet, with the compose warnings.
+/// The warning for something sheet `number` prints empty; one that is not merely an empty table
+/// makes the export partial.
+fn left_note(blank: bool, number: &str, what: &str) -> String {
+    format!("{}{number}: {what}", if blank { "" } else { ddc_io::sheets::INCOMPLETE })
+}
+
+#[cfg(feature = "ai")]
+fn dwg_of(m: &Model, sheets: Vec<(i64, ddc_model::SheetDef)>) -> Result<ddc_io::sheets::DwgFile, String> {
+    let ids: Vec<i64> = sheets.iter().map(|s| s.0).collect();
+    let (words, tables) = ddc_app::sheet_view::dwg_words(&sheet_editor(m)?, &ids);
+    let mut b = ddc_io::sheets::DwgBuild::new(m, sheets)?.in_units(sheet_units(m)).in_words(words, tables);
+    while !b.step(m)? {}
+    b.finish()
+}
+
+#[cfg(not(feature = "ai"))]
+fn dwg_of(m: &Model, sheets: Vec<(i64, ddc_model::SheetDef)>) -> Result<ddc_io::sheets::DwgFile, String> {
+    ddc_io::sheets::model_to_dwg_in(m, sheets, sheet_units(m))
+}
+
+/// The editor over a private copy of `m`, in the units of this export: sheets written here are
+/// composed by the same code as the window's.
+#[cfg(feature = "ai")]
+fn sheet_editor(m: &Model) -> Result<ddc_app::editor::Editor, String> {
+    let copy = m.worker_copy().map_err(|e| e.to_string())?.open().map_err(|e| e.to_string())?;
+    let mut ed = ddc_app::editor::Editor::over(copy).map_err(|e| e.to_string())?;
+    ed.tool.units = match sheet_units(m) {
+        ddc_io::sheets::LengthUnits::Imperial => ddc_app::units::Units::Imperial,
+        ddc_io::sheets::LengthUnits::Metric => ddc_app::units::Units::Metric,
+    };
+    Ok(ed)
+}
+
+#[cfg(feature = "ai")]
+fn compose_sheets(m: &Model) -> Result<Composed, String> {
+    let sheets = export_sheet_list(m)?;
+    if sheets.is_empty() {
+        return Err(NO_SHEET.into());
+    }
+    let ids: Vec<i64> = sheets.iter().map(|s| s.0).collect();
+    let mut warns: Vec<String> = ddc_io::sheets::drawings_left_out(m).into_iter().collect();
+    let mut out = vec![];
+    for (&id, p) in ids.iter().zip(ddc_app::sheet_view::export_pages(&sheet_editor(m)?, &ids)?) {
+        warns.extend(p.unfilled.iter().enumerate().map(|(i, w)| left_note(i < p.blank, &p.def.number, w)));
+        warns.extend(p.warnings.iter().map(|w| format!("{}: {w}", p.def.number)));
+        let page = p.page();
+        out.push((id, p.def, p.drawing, page));
+    }
+    Ok((out, warns))
+}
+
+/// A build without the editor crate: English sheet words and no project schedules.
+#[cfg(not(feature = "ai"))]
 fn compose_sheets(m: &Model) -> Result<Composed, String> {
     use ddc_io::sheets::{Ctx, SheetRefs};
     let sheets = export_sheet_list(m)?;
@@ -619,6 +684,7 @@ fn compose_sheets(m: &Model) -> Result<Composed, String> {
     let catalog: Vec<serde_json::Value> = [
         include_str!("../../ui/data/i18n/en/sheets_issue.json"),
         include_str!("../../ui/data/i18n/en/dset.json"),
+        include_str!("../../ui/data/i18n/en/names.json"),
     ]
     .iter()
     .filter_map(|t| serde_json::from_str(t).ok())
@@ -642,8 +708,10 @@ fn compose_sheets(m: &Model) -> Result<Composed, String> {
             refs: Some(&refs),
         };
         let c = ddc_io::sheets::print_composed(m, *id, &ctx).map_err(|e| format!("{}: {e}", def.number))?;
+        warns.extend(c.unfilled.iter().enumerate().map(|(i, w)| left_note(i < c.blank, &def.number, w)));
         warns.extend(c.warnings.iter().map(|w| format!("{}: {w}", def.number)));
-        out.push((def.clone(), c.drawing));
+        let page = c.drawing.to_pdf_sheet();
+        out.push((*id, def.clone(), c.drawing, page));
     }
     Ok((out, warns))
 }
@@ -657,22 +725,21 @@ fn svg_sheets(m: &Model, out: &Path, first: &Path, force: bool) -> Result<Vec<St
     let beside = |number: &str, name: &str| {
         out.with_file_name(file_name("{stem}-{number}", number, name, "svg").replace("{stem}", &stem))
     };
-    let others: Vec<PathBuf> = sheets.iter().skip(1).map(|(d, _)| beside(&d.number, &d.name)).collect();
+    let others: Vec<PathBuf> = sheets.iter().skip(1).map(|(_, d, ..)| beside(&d.number, &d.name)).collect();
     let others: Vec<&Path> = others.iter().map(|p| p.as_path()).collect();
     check_new(out, &others, force)?;
     let picture_px = *PICTURE_WIDTH.lock().map_err(|e| e.to_string())?;
-    for (i, (def, sheet)) in sheets.iter().enumerate() {
+    for (i, (_, def, _, page)) in sheets.iter().enumerate() {
         let o = ddc_io::svg::Options {
             title: format!("{} {}", def.number, def.name).trim().to_string(),
             ..Default::default()
         };
         if let (0, Some(px)) = (i, picture_px) {
-            let page = sheet.to_pdf_sheet();
-            let img = ddc_io::pdf::picture(&page, f64::from(px) / page.width_mm.max(1.0));
+            let img = ddc_io::pdf::picture(page, f64::from(px) / page.width_mm.max(1.0));
             std::fs::write(first, ddc_io::svg::png(&img)?).map_err(|e| e.to_string())?;
             break;
         }
-        let svg = ddc_io::svg::write(&sheet.to_pdf_sheet(), &o)?;
+        let svg = ddc_io::svg::write(page, &o)?;
         if i == 0 {
             std::fs::write(first, svg).map_err(|e| e.to_string())?;
         } else {
@@ -725,6 +792,61 @@ mod fit_tests {
         }
     }
 
+    /// A plan too large for the paper at the scale asked for is said, and what is proposed
+    /// does hold it.
+    #[test]
+    fn a_view_the_frame_cuts_is_named_with_what_fits() {
+        let dir = std::env::temp_dir().join(format!("ddc-cli-frame-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("a.pdf");
+        let cut = |m: &Model| write(m, Format::Pdf, &out, true).unwrap().into_iter().find(|w| w.contains("cuts it at") || w.contains("covers it at"));
+        for (w, h) in [(30.0, 20.0), (15.0, 11.0), (9.0, 12.0)] {
+            let (mut m, lv) = box_model(w, h);
+            let mut tpl = ddc_model::SheetDef::new("A-101", "Plan");
+            tpl.paper = "A3".into();
+            m.add_plan_sheet_set("Plans", &tpl, &[lv], 50.0, (210.0, 160.0)).unwrap();
+            let Some(said) = cut(&m) else {
+                assert!(w < 30.0, "a 30 m plan at 1:50 is cut on A3");
+                continue;
+            };
+            let (sheet, def) = export_sheet_list(&m).unwrap().remove(0);
+            let (view, was) = m.viewports(sheet).unwrap().remove(0);
+            for fit in said.rsplit_once("at: ").expect("something fits").1.split(", ") {
+                let (mut s, mut v) = (def.clone(), was.clone());
+                match fit.strip_prefix("1:") {
+                    Some(d) => v.scale = d.parse().unwrap(),
+                    None => s.paper = fit.into(),
+                }
+                m.update_sheet(sheet, &s).unwrap();
+                m.update_viewport(view, &v).unwrap();
+                assert_eq!(cut(&m), None, "{w} x {h} m: proposed {fit} does not hold the plan");
+            }
+        }
+        let (mut m, lv) = box_model(3000.0, 2000.0);
+        m.add_plan_sheet_set("Plans", &ddc_model::SheetDef::new("A-101", "Plan"), &[lv], 50.0, (400.0, 300.0)).unwrap();
+        let said = cut(&m).expect("cut");
+        assert!(said.ends_with("No listed scale or paper holds it"), "{said}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A plan that lies inside the frame and under the title block is said to be under it.
+    #[test]
+    fn a_view_under_the_title_block_is_said_to_be_under_it() {
+        let dir = std::env::temp_dir().join(format!("ddc-cli-stamp-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut said = vec![];
+        // half a metre is 10 mm on the sheet: one of these heights is too tall to stand above the block
+        for i in 0..11 {
+            let (mut m, lv) = box_model(14.0, 7.0 + 0.5 * f64::from(i));
+            let mut tpl = ddc_model::SheetDef::new("A-101", "Plan");
+            tpl.paper = "A3".into();
+            m.add_plan_sheet_set("Plans", &tpl, &[lv], 50.0, (210.0, 160.0)).unwrap();
+            said.extend(write(&m, Format::Pdf, &dir.join("a.pdf"), true).unwrap());
+        }
+        let _ = std::fs::remove_dir_all(dir);
+        assert!(said.iter().any(|w| w.contains("the title block covers it at 1:50 on A3")), "{said:?}");
+    }
+
     #[test]
     fn mesh_formats_name_the_open_data_of_the_model() {
         use ddc_io::meshx::Units;
@@ -751,5 +873,62 @@ mod fit_tests {
         std::fs::remove_file(&stl).unwrap();
         assert!(write(&m, Format::Stl(Units::Metre), &stl, false).unwrap_err().contains("a.credits.txt"));
         let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[cfg(all(test, feature = "ai"))]
+mod sheet_words_tests {
+    use super::*;
+    use ddc_model::{LayerSpec, OpeningSpec, SchedulePlace, SheetDef, WallSpec};
+
+    /// A file written from the command line prints the schedules and headings the window prints.
+    #[test]
+    fn exported_sheets_carry_the_schedules_and_their_headings() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = m.add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+        let s = WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        let wall = m.add_wall(&s).unwrap();
+        m.add_opening(wall, &OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() }).unwrap();
+        let sheet = m.add_sheet(&SheetDef::new("A-601", "Doors")).unwrap();
+        m.add_schedule_place(&SchedulePlace { sheet, schedule: "doors#total".into(), pos: (20.0, 250.0) }).unwrap();
+        let dir = std::env::temp_dir().join(format!("ddc-cli-words-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("a.svg");
+        write(&m, Format::Svg, &out, true).unwrap();
+        let svg = std::fs::read_to_string(&out).unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+        assert!(!svg.contains("no data") && !svg.contains("doors#total"), "the door table is empty on the sheet");
+        for raw in [">dset.", ">doctext.", ">type_dialog.", ">data_export."] {
+            assert!(!svg.contains(raw), "a text key instead of words: {raw}");
+        }
+        assert!(svg.contains(">900<"), "the door width is not in the table");
+    }
+}
+
+#[cfg(test)]
+mod unfilled_tests {
+    use super::*;
+    use ddc_model::{SchedulePlace, SheetDef};
+
+    /// A table with nothing to list is named and the export succeeds; one that cannot be made
+    /// is not a success.
+    #[test]
+    fn an_empty_table_is_named_and_an_unknown_one_is_not_a_success() {
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_level("L1", 0.0).unwrap();
+        let sheet = m.add_sheet(&SheetDef::new("A-601", "Doors")).unwrap();
+        m.add_schedule_place(&SchedulePlace { sheet, schedule: "doors".into(), pos: (20.0, 250.0) }).unwrap();
+        let dir = std::env::temp_dir().join(format!("ddc-cli-empty-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let warns = write(&m, Format::Pdf, &dir.join("a.pdf"), true).unwrap();
+        assert!(warns.iter().any(|w| w.starts_with("A-601: ")), "{warns:?}");
+        let exit = |w: Vec<String>| crate::exit_of(&[crate::Step::pass("export:pdf", web_time::Instant::now(), None, w)]);
+        assert_eq!(exit(warns), crate::EXIT_OK);
+        m.add_schedule_place(&SchedulePlace { sheet, schedule: "no such table".into(), pos: (20.0, 150.0) }).unwrap();
+        let warns = write(&m, Format::Pdf, &dir.join("a.pdf"), true).unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+        assert!(warns.iter().any(|w| w.starts_with("incomplete: A-601: ")), "{warns:?}");
+        assert_eq!(exit(warns), crate::EXIT_PARTIAL);
     }
 }

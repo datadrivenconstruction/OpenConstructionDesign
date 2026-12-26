@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "ڈسک کی فائل بدل دی جائے گی، آپ کی غیر محفوظ تبدیلیوں سمیت۔",
+ "ai.save_project.offer": "پروجیکٹ {file} محفوظ کریں؟",
+ "ai.save_project.save": "پروجیکٹ محفوظ کریں",
+ "ai.save_project.sent": "محفوظ کرنا شروع ہو گیا",
  "ai.tool.export_pdf": "شیٹس PDF میں برآمد ہو رہی ہیں",
  "ai.tool.export_xlsx": "XLSX فائل برآمد ہو رہی ہے",
- "ai.tool.save_project": "پروجیکٹ محفوظ کرنے کی پیشکش",
- "ai.save_project.offer": "پروجیکٹ {file} محفوظ کریں؟",
- "ai.save_project.note": "ڈسک کی فائل بدل دی جائے گی، آپ کی غیر محفوظ تبدیلیوں سمیت۔",
- "ai.save_project.save": "پروجیکٹ محفوظ کریں",
- "ai.save_project.sent": "محفوظ کرنا شروع ہو گیا"
+ "ai.tool.save_project": "پروجیکٹ محفوظ کرنے کی پیشکش"
 }
