@@ -1185,12 +1185,55 @@ impl MainSet {
 }
 
 #[cfg(feature = "gpu")]
+/// One WGSL source and, on GL, a module of its own for every lean `Feat`: wgpu's GL backend keys a
+/// linked program by module and entry point, not by the override constants, so through a shared
+/// module a later set gets the first set's program back (a section box that clips nothing).
+struct Module {
+    full: wgpu::ShaderModule,
+    label: &'static str,
+    /// Kept only where lean sets need their own module.
+    source: Option<String>,
+    lean: std::sync::Mutex<std::collections::HashMap<Feat, wgpu::ShaderModule>>,
+}
+
+#[cfg(feature = "gpu")]
+impl Module {
+    fn new(device: &wgpu::Device, label: &'static str, source: String) -> Self {
+        let per_feat = cfg!(target_arch = "wasm32") || is_gl(device);
+        let kept = per_feat.then(|| source.clone());
+        let full = Self::make(device, label, source);
+        Self { full, label, source: kept, lean: Default::default() }
+    }
+
+    fn make(device: &wgpu::Device, label: &str, source: String) -> wgpu::ShaderModule {
+        device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some(label),
+            source: wgpu::ShaderSource::Wgsl(source.into()),
+        })
+    }
+
+    /// The module to build the programs of `feat` from.
+    fn of(&self, device: &wgpu::Device, feat: Feat) -> wgpu::ShaderModule {
+        match &self.source {
+            Some(source) if feat != Feat::FULL => self
+                .lean
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .entry(feat)
+                .or_insert_with(|| Self::make(device, self.label, source.clone()))
+                .clone(),
+            _ => self.full.clone(),
+        }
+    }
+}
+
+#[cfg(feature = "gpu")]
 pub struct Renderer {
     sets: Vec<MainSet>,
     failed_samples: Vec<(u32, wgpu::TextureFormat)>,
     /// The last `ensure_set` found its programs still being linked (browser only).
     linking: bool,
-    shader: wgpu::ShaderModule,
+    shader: Module,
     main_layout: wgpu::PipelineLayout,
     /// Of the depth programs, for every `Feat`: one layout, so a rebuilt set cannot drift from the first.
     depth_layout: wgpu::PipelineLayout,
@@ -1219,7 +1262,7 @@ pub struct Renderer {
     line_gate: line_gate::LineGate,
     /// Frames whose glass went through `oit` (tests).
     pub(crate) oit_frames: u64,
-    real_module: Option<(Looks, wgpu::ShaderModule)>,
+    real_module: Option<(Looks, Module)>,
     /// Extras to compile in whatever the level, for measurements.
     pub(crate) looks: Option<Looks>,
     limits: Limits,
@@ -1404,7 +1447,7 @@ impl Renderer {
                 source: wgpu::ShaderSource::Wgsl(format!("{common}\n{body}").into()),
             })
         };
-        let shader = module("ddc-mesh", include_str!("mesh.wgsl"));
+        let shader = Module::new(device, "ddc-mesh", format!("{common}\n{}", include_str!("mesh.wgsl")));
         let post = module("ddc-post", include_str!("post.wgsl"));
         let frag = wgpu::ShaderStages::FRAGMENT;
         let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
@@ -1549,7 +1592,8 @@ impl Renderer {
         let bloom0_layout = pl(&[&frame_bgl, &layouts.bloom0]);
         let present_layout = pl(&[&frame_bgl, &layouts.present]);
         let tri = wgpu::PrimitiveTopology::TriangleList;
-        let [shadow_p, prepass_p, ground_p] = depth_programs(&depth_only, &shader, start);
+        let start_module = shader.of(device, start);
+        let [shadow_p, prepass_p, ground_p] = depth_programs(&depth_only, &start_module, start);
         let ssao_p = P {
             feat: Feat::FULL,
             layout: &ssao_layout,
@@ -1581,7 +1625,7 @@ impl Renderer {
         // compiled here with the rest, side by side, instead of one by one on that frame
         let mut batch = vec![shadow_p, prepass_p, ground_p, ssao_p, comp_p];
         for s in WARM_SAMPLES {
-            batch.extend(MainSet::descs(&main_layout, &shader, s, FRAME, start));
+            batch.extend(MainSet::descs(&main_layout, &start_module, s, FRAME, start));
         }
         let mut warm_sets = vec![];
         let (shadow_pipeline, prepass_pipeline, prepass_ground, ssao_pipeline, composite_pipeline);
@@ -1886,7 +1930,7 @@ impl Renderer {
     /// Puts another shader in place for the pipelines still to be built; returns the old one.
     #[cfg(test)]
     pub(crate) fn swap_shader(&mut self, m: wgpu::ShaderModule) -> wgpu::ShaderModule {
-        std::mem::replace(&mut self.shader, m)
+        std::mem::replace(&mut self.shader.full, m)
     }
 
     /// Glass target sets made so far, and whether the current view holds one.
@@ -2178,7 +2222,7 @@ impl Renderer {
         let feat = self.feat;
         let built = crate::prelink::staged(&format!("set {samples} {format:?} {feat:?}"), || {
             scoped(device, wgpu::ErrorFilter::Validation, || {
-                MainSet::build(device, &self.main_layout, &self.shader, samples, format, feat)
+                MainSet::build(device, &self.main_layout, &self.shader.of(device, feat), samples, format, feat)
             })
         });
         let Some((set, ok)) = built else {
@@ -2246,7 +2290,8 @@ impl Renderer {
     fn build_geo(&self, device: &wgpu::Device, feat: Feat) -> Geo {
         #[cfg(test)]
         self.geo_builds.set(self.geo_builds.get() + 1);
-        let ps = depth_programs(&self.depth_layout, &self.shader, feat);
+        let shader = self.shader.of(device, feat);
+        let ps = depth_programs(&self.depth_layout, &shader, feat);
         let built = build_parallel(device, &ps).unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect());
         let [shadow, prepass, ground]: [wgpu::RenderPipeline; 3] =
             built.try_into().unwrap_or_else(|_| unreachable!("three descriptors"));
@@ -2254,10 +2299,10 @@ impl Renderer {
             .sets
             .iter()
             .map(|old| {
-                let mut set = MainSet::build(device, &self.main_layout, &self.shader, old.samples, old.format, feat);
+                let mut set = MainSet::build(device, &self.main_layout, &shader, old.samples, old.format, feat);
                 // a set still on other looks is left without: `ensure_real` builds it when it is drawn
                 if let (Some(_), Some((_, module))) = (&old.real, self.real_module.as_ref().filter(|m| m.0 == old.looks)) {
-                    let (faces, glass) = real_pipelines(device, &self.real_layout, module, old.samples, old.format, feat);
+                    let (faces, glass) = real_pipelines(device, &self.real_layout, &module.of(device, feat), old.samples, old.format, feat);
                     (set.real, set.real_glass, set.looks) = (Some(faces), glass, old.looks);
                 }
                 set
@@ -2275,7 +2320,7 @@ impl Renderer {
                     let faces = P {
                         feat: self.feat,
                         layout: &self.main_layout,
-                        module: &self.shader,
+                        module: &self.shader.of(device, self.feat),
                         entry: ("vs_ghost", Some("fs_ghost")),
                         mesh: true,
                         topology: wgpu::PrimitiveTopology::TriangleList,
@@ -2316,12 +2361,7 @@ impl Renderer {
                 include_str!("mesh.wgsl"),
                 include_str!("realistic.wgsl")
             ));
-            let (m, ok) = scoped(device, wgpu::ErrorFilter::Validation, || {
-                device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                    label: Some("ddc-realistic"),
-                    source: wgpu::ShaderSource::Wgsl(src.into()),
-                })
-            });
+            let (m, ok) = scoped(device, wgpu::ErrorFilter::Validation, || Module::new(device, "ddc-realistic", src));
             if !ok {
                 self.limits.realistic = false;
                 self.health.realistic_failed = true;
@@ -2336,7 +2376,7 @@ impl Renderer {
         let feat = self.feat;
         let built = crate::prelink::staged(&format!("real {samples} {format:?} {feat:?}"), || {
             scoped(device, wgpu::ErrorFilter::Validation, || {
-                real_pipelines(device, &self.real_layout, module, samples, format, feat)
+                real_pipelines(device, &self.real_layout, &module.of(device, feat), samples, format, feat)
             })
         });
         // shaded until the programs are linked
