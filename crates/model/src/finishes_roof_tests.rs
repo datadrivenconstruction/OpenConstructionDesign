@@ -80,3 +80,33 @@ fn rooms_no_roof_reaches_into_keep_perimeter_times_height() {
     check(&house(3.0, None), 2.0 * (9.8 + 7.8) * 3.0);
     check(&house(2.5, Some((10.0, 3.0, gable()))), 2.0 * (9.8 + 7.8) * 2.5);
 }
+
+/// The second room of a region has no quantities of its own, so no walls either.
+#[test]
+fn a_second_room_in_the_same_walls_counts_no_wall_twice() {
+    let mut m = house(6.0, Some((10.0, 3.0, gable())));
+    let level = m.level_list().unwrap()[0].0;
+    m.add_room(&RoomSpec { level, name: "Attic".into(), number: "2".into(), point: (2.0, 2.0), height: 6.0 }).unwrap();
+    let f = m.room_finishes(&PackSet::shipped().resolve("generic").unwrap()).unwrap();
+    let (c, k) = eave(35.0);
+    let want = 2.0 * 9.8 * (c + 0.1 * k) + 2.0 * 7.8 * (c + 2.05 * k);
+    assert_eq!(f.len(), 2);
+    assert!((f[0].wall_area - want).abs() < 1e-3, "the first room: {} vs {want}", f[0].wall_area);
+    assert_eq!((f[1].floor_area, f[1].wall_area), (0.0, 0.0), "the second room");
+}
+
+/// A roof that only touches a room leaves a curved wall its true length, not that of its chords.
+#[test]
+fn a_curved_wall_keeps_its_length_under_a_roof() {
+    let (c, k) = eave(35.0);
+    let h = c + 0.1 * k + 1e-5;
+    let mut m = house(h, Some((10.0, 3.0, gable())));
+    let south: i64 = m.db.query_row("SELECT min(id) FROM wall", [], |r| r.get(0)).unwrap();
+    m.set_wall_bulge(south, -0.2).unwrap();
+    let level = m.level_list().unwrap()[0].0;
+    assert!(m.room_bodies(level).unwrap().values().any(Option::is_some), "the roof reaches into the room");
+    let f = m.room_finishes(&PackSet::shipped().resolve("generic").unwrap()).unwrap();
+    let full = m.room_quantities(f[0].room).unwrap().unwrap().perimeter * h;
+    let less = full - f[0].wall_area;
+    assert!((-1e-6..2e-4).contains(&less), "{less} m2 less than {full}");
+}
