@@ -855,7 +855,7 @@ impl EditorApp {
         let float = spot == Spot::Float;
         let mut moved: Option<dock_place::Moved> = None;
         // a tool that takes a family: its pictures lead the panel, the view's rows wait
-        let picking = !erp && self.family_picker(ui, true);
+        let picking = self.family_picker(ui, true);
         let (ed, edit) = (&mut self.ed, &mut self.edit);
         let (th, c) = (&self.sh.theme, &self.sh.cat);
         let icons = &mut self.sh.icons;

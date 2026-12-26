@@ -276,6 +276,22 @@ fn the_menu_without_loaded_families_lists_the_library_and_a_click_takes_it() {
 }
 
 #[test]
+fn the_picker_opens_with_the_tool_also_when_properties_are_closed() {
+    let mut h = Hand::new();
+    h.a.prefs.props_open = false;
+    h.settle(20);
+    assert!(rect_of(&h.ctx, "search").is_none(), "closed without a tool");
+    h.ribbon("arch.window");
+    h.settle(20);
+    assert!(rect_of(&h.ctx, "search").is_some(), "seen at once");
+    assert!(!h.a.prefs.props_open, "the setting stays");
+    h.key(Key::Escape, Modifiers::NONE);
+    h.key(Key::Escape, Modifiers::NONE);
+    h.settle(20);
+    assert!(rect_of(&h.ctx, "search").is_none(), "closed again with the tool");
+}
+
+#[test]
 fn a_family_the_project_has_is_neither_listed_twice_nor_overwritten() {
     let mut m = ddc_model::Model::open(":memory:").unwrap();
     let def = ddc_model::library_source("Fixed Window").unwrap();

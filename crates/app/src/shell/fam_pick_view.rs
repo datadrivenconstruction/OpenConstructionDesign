@@ -46,6 +46,17 @@ fn of_type(m: &ddc_model::Model, ctype: i64) -> Option<(String, String)> {
         .ok()
 }
 
+/// The families the running tool takes; `None` without such a tool.
+fn tool_scope(ed: &mut Editor) -> Option<Scope> {
+    if ed.opening_mode {
+        return match ed.otool.ty.kind {
+            crate::opening_tool::Kind::Void => None,
+            k => Some(Scope::of_opening(k.model_name())),
+        };
+    }
+    ed.model_tool_mut().and_then(|a| crate::tools::family_scope(a.kind))
+}
+
 fn context(ed: &mut Editor) -> Option<Context> {
     if ed.opening_mode {
         let ty = ed.otool.ty;
@@ -395,6 +406,15 @@ fn list_ui(
 }
 
 impl EditorApp {
+    /// Opens Properties when a tool that takes a family starts, so the picker is seen at once.
+    pub(super) fn family_reveal(&mut self) {
+        let scope = tool_scope(&mut self.ed);
+        if scope != self.chrome.dock.family_tool {
+            self.chrome.dock.family_tool = scope;
+            self.chrome.dock.family_open = scope.is_some();
+        }
+    }
+
     /// The picker section of the Properties panel, for the running tool (`tool`) or for the
     /// selected element; true when it is shown.
     pub(super) fn family_picker(&mut self, ui: &mut egui::Ui, tool: bool) -> bool {

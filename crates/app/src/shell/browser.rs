@@ -12,6 +12,7 @@ use super::replace_type;
 use super::type_dialog::{self, Fam, TypeDraft};
 use super::EditorApp;
 use crate::editor::{Editor, Sel};
+use crate::tools::component::Pick;
 use crate::units::Units;
 use ddc_model::Model;
 use ddc_ui::theme::Role;
@@ -638,6 +639,8 @@ pub enum Act {
     System(i64),
     /// Element and the level on which it is visible.
     Select(Sel, Option<i64>),
+    /// A library family the project has not loaded: index into its group's `picks`.
+    Lib(usize),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1116,6 +1119,30 @@ struct Group {
     icon: &'static str,
     rows: Vec<Flat>,
     shown: Vec<u32>,
+    picks: Vec<Pick>,
+}
+
+/// The built-in and own families the project has not loaded, by category, and what a drag of
+/// each row carries (its first type).
+fn library_nodes(ed: &Editor, c: &Catalog) -> (Vec<Node>, Vec<Pick>) {
+    let items = crate::fam_pick::list(&ed.model, ed.cache_key(), crate::fam_pick::Scope::All);
+    let (mut nodes, mut picks): (Vec<Node>, Vec<Pick>) = (vec![], vec![]);
+    for it in items.iter().filter(|i| i.type_id.is_none()) {
+        if picks.iter().any(|p| p.family == it.family) {
+            continue;
+        }
+        let Some(def) = it.def.clone() else { continue };
+        let head = super::library_win::category_label(c, it.category.name());
+        if nodes.last().is_none_or(|n| n.label != head) {
+            nodes.push(node(head, "", Act::None, vec![]));
+        }
+        let leaf = node(super::library_win::family_label(c, &it.family), c.t("fam_pick.not_loaded"), Act::Lib(picks.len()), vec![]);
+        if let Some(n) = nodes.last_mut() {
+            n.kids.push(leaf);
+        }
+        picks.push(Pick { family: it.family.clone(), ty: it.ty.clone(), def: Some(def.to_string()) });
+    }
+    (nodes, picks)
 }
 
 type TreeKey = (u64, i64, usize, Lang);
@@ -1149,8 +1176,10 @@ fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
         ("browser.group.rooms", "room", rooms),
         ("browser.group.core", "room", core_elements(ed)),
     ];
+    let (library, mut picks) = library_nodes(ed, c);
     lists
         .into_iter()
+        .chain([("settings.lib_open", "component", library)])
         .enumerate()
         .map(|(salt, (title, icon, nodes))| {
             let title_hit = !q.trim().is_empty() && c.t(title).to_lowercase().contains(&q.trim().to_lowercase());
@@ -1166,13 +1195,14 @@ fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
                 icon,
                 rows,
                 shown: vec![],
+                picks: if title == "settings.lib_open" { std::mem::take(&mut picks) } else { vec![] },
             }
         })
         .collect()
 }
 
 /// What to do after a click in the tree.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 enum Do {
     Edit(Act),
     /// All instances of the type: in the project (true) or in the view.
@@ -1180,6 +1210,8 @@ enum Do {
     Replace(Act),
     Select(Act),
     Delete(Act),
+    /// Starts the Component tool with a library family.
+    Arm(Pick),
 }
 
 /// Tree navigation keys.
@@ -1396,7 +1428,17 @@ fn draw_rows(
         let at = g.shown[k];
         let f = &g.rows[at as usize];
         let r = row_rect(k);
-        let resp = ui.interact(r, base.with(at), egui::Sense::click());
+        let dragged = matches!(f.act, Act::Lib(_));
+        let sense = if dragged { egui::Sense::click_and_drag() } else { egui::Sense::click() };
+        let resp = ui.interact(r, base.with(at), sense);
+        if let Act::Lib(i) = f.act {
+            if let Some(pick) = g.picks.get(i) {
+                resp.dnd_set_drag_payload(pick.clone());
+                if resp.double_clicked() {
+                    *out = Some(Do::Arm(pick.clone()));
+                }
+            }
+        }
         let fg = ddc_ui::widgets::paint_state(ui, th, r, &resp, is_selected(f.act, sel));
         let branch = f.span > 1;
         // a type with no instances is greyed: it is a candidate for purge
@@ -1454,7 +1496,7 @@ fn draw_rows(
         if !branch && matches!(f.act, Act::Select(..)) && resp.clicked() {
             *out = Some(Do::Select(f.act));
         }
-        if !branch && f.act != Act::Empty && resp.double_clicked() {
+        if !branch && !dragged && f.act != Act::Empty && resp.double_clicked() {
             *out = Some(Do::Edit(f.act));
         }
         menu(&resp, f.act, c, th, out);
@@ -1464,7 +1506,7 @@ fn draw_rows(
 
 fn menu(r: &egui::Response, act: Act, c: &Catalog, th: &Theme, out: &mut Option<Do>) {
     use crate::ctx_menu::{self, item_icon};
-    if matches!(act, Act::None | Act::Empty) {
+    if matches!(act, Act::None | Act::Empty | Act::Lib(_)) {
         return;
     }
     r.context_menu(|ui| match act {
@@ -1525,7 +1567,7 @@ fn menu(r: &egui::Response, act: Act, c: &Catalog, th: &Theme, out: &mut Option<
                 ui.close();
             }
         }
-        Act::None | Act::Empty => {}
+        Act::None | Act::Empty | Act::Lib(_) => {}
     });
 }
 
@@ -1637,6 +1679,7 @@ pub fn lane_c(
             ed.status = Some(c.tf("browser.selected", &[("what", what.as_str())]));
         }
         Some(Do::Replace(act)) => replace_type::open(act),
+        Some(Do::Arm(pick)) => crate::tools::component::arm_with(ed, &pick, c.lang),
         Some(Do::Select(act)) => select_row(ed, act),
         Some(Do::Delete(act)) => {
             // no level switch: an empty zone has no level
@@ -2491,6 +2534,15 @@ mod tests {
                 .unwrap();
         }
         ed
+    }
+
+    #[test]
+    fn a_new_project_still_offers_the_library_families_to_drag() {
+        let ed = Editor::new_in_memory().unwrap();
+        let c = Catalog::new(Lang::En);
+        let (nodes, picks) = library_nodes(&ed, &c);
+        assert!(!nodes.is_empty() && nodes.iter().all(|n| n.kids.iter().all(|k| matches!(k.act, Act::Lib(_)))));
+        assert!(picks.iter().any(|p| p.family == "Fixed Window" && p.def.is_some()));
     }
 
     /// A new project lists no families (its seeded types are not in use); script members show

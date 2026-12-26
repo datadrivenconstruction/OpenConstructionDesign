@@ -38,7 +38,6 @@ pub fn catalog_names(kind: Kind) -> Vec<String> {
     let pick = |pre: &str| -> Vec<String> {
         all.iter()
             .filter(|c| c.0.starts_with(pre))
-            .take(6)
             .map(|c| c.0.to_string())
             .collect()
     };

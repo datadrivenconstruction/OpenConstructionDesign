@@ -26,6 +26,10 @@ pub fn head<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
 pub struct DockUi {
     pub(super) peek_browser: bool,
     peek_props: bool,
+    /// The running tool takes a family: Properties, with the picker, stand open whatever their
+    /// setting says. The scope it was opened for; closing the panel lasts until the next tool.
+    pub(super) family_tool: Option<crate::fam_pick::Scope>,
+    pub(super) family_open: bool,
     /// Drawn expanded in the last frame (not folded, not on a rail, not unplaced).
     shown_browser: bool,
     shown_props: bool,
@@ -248,7 +252,7 @@ impl EditorApp {
         }
         self.chrome.dock.auto_props = auto_rail;
         let open = self.prefs.props_open;
-        let full = expanded(open, auto_rail, self.chrome.dock.peek_props);
+        let full = self.chrome.dock.family_open || expanded(open, auto_rail, self.chrome.dock.peek_props);
         let side = rail_side(Which::Props, place.spot);
         let k = if place.spot.sided() { self.dock_motion(ctx, "ddc-props", full) } else { f32::from(u8::from(full)) };
         if k > 0.0 && (k < 1.0 || !full) {
@@ -348,7 +352,7 @@ impl EditorApp {
     /// The right dock is drawn in full, not as a rail.
     pub(crate) fn props_expanded(&self) -> bool {
         let d = &self.chrome.dock;
-        !self.chrome_clean() && expanded(self.prefs.props_open, d.auto_props, d.peek_props)
+        !self.chrome_clean() && (d.family_open || expanded(self.prefs.props_open, d.auto_props, d.peek_props))
     }
 
     /// Unfolds the right dock, also from a rail or the clean screen.
@@ -364,6 +368,7 @@ impl EditorApp {
     pub(crate) fn fold_props(&mut self) {
         self.prefs.props_open = false;
         self.chrome.dock.peek_props = false;
+        self.chrome.dock.family_open = false;
         self.prefs.save();
     }
 
@@ -421,6 +426,10 @@ fn h_browser(app: &mut EditorApp) {
 fn h_props(app: &mut EditorApp) {
     let woke = app.wake();
     let d = &mut app.chrome.dock;
+    // shown for the tool only: the key closes it and leaves the setting alone
+    if std::mem::take(&mut d.family_open) && !woke && !expanded(app.prefs.props_open, d.auto_props, d.peek_props) {
+        return;
+    }
     (app.prefs.props_open, d.peek_props) =
         toggle(app.prefs.props_open, d.auto_props, d.peek_props, woke);
     app.prefs.save();
