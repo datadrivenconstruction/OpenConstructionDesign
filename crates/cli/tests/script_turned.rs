@@ -382,11 +382,34 @@ fn cut_bodies_reopen_undo_and_export() {
     near(result_volume(&m), cut, 1e-9, "reopened");
     assert!(old >= 65, "an older build cannot read a solid mass");
 
+    // position of the cut body as drawn here
+    let result = m.mass_measures().unwrap().iter().map(|x| x.mass).max().unwrap();
+    let (lo, hi) = m.mass(result).unwrap().form.eval().unwrap().bbox().unwrap();
+    let drawn = [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z];
+    // one mass form and no mesh, with the volume and the place of the original
+    let same = |b: &Model, what: &str| {
+        let (volume, _, at) = form(b);
+        near(volume, cut, 2e-3, what);
+        assert!((0..6).all(|i| (at[i] - drawn[i]).abs() <= 2e-3), "{what}: {at:?} against {drawn:?}");
+        assert!(b.imported_meshes(None).unwrap().is_empty(), "{what}: a mesh besides the form");
+    };
+
     let (text, _) = export_ifc_with(&m, &IfcOptions::default()).unwrap();
-    let mut back = Model::open(":memory:").unwrap();
+    let path = dir.join("back.ddc");
+    let mut back = Model::open(path.to_str().unwrap()).unwrap();
     import_ifc(&mut back, text.as_bytes()).unwrap();
-    // a marked proxy comes back as a mass form, not as an imported mesh
-    near(result_volume(&back), cut, 2e-3, "imported");
+    same(&back, "imported");
+    drop(back);
+    let mut back = Model::open(path.to_str().unwrap()).unwrap();
+    same(&back, "imported and reopened");
+    back.add_level("L9", 9.0).unwrap();
+    back.undo().unwrap();
+    same(&back, "after an undo");
+
+    let (again, _) = export_ifc_with(&back, &IfcOptions::default()).unwrap();
+    let mut third = Model::open(":memory:").unwrap();
+    import_ifc(&mut third, again.as_bytes()).unwrap();
+    same(&third, "exported again");
 
     let (set, _) = ddc_io::meshx::MeshSet::from_model(&m).unwrap();
     let file = dir.join("cut.stp");
