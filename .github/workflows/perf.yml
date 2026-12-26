@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        part: [auto-lite, balanced, quality, trees-realistic, load]
+        part: [auto-lite, balanced-quality, picture]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 110
     defaults:
@@ -33,15 +33,14 @@ jobs:
       - name: software adapter
         if: ${{ runner.os == 'Linux' }}
         timeout-minutes: 10
-        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
       - name: build each commit
-        timeout-minutes: 35
+        timeout-minutes: 60
         env:
-          COMMITS: main=a8b4c910992fe0ea576246ad6c269e8a7c7b428d edges=1b77606eaca1c0b55d49ee7bee9194a6b12d6936 repair=09e67810f5c50f1dac2bf21f92a74ee119bbd848
-          LOAD: main=a8b4c910992fe0ea576246ad6c269e8a7c7b428d fill=60e5ce0de451f7f877d77b1dc03cb5dabc1182be
+          COMMITS: main=a8b4c910992fe0ea576246ad6c269e8a7c7b428d edges=1b77606eaca1c0b55d49ee7bee9194a6b12d6936 repair=90f3636b860e384777d9be32217d9cd7c318d43e
         run: |
           export CARGO_TARGET_DIR="$PWD/target"; mkdir -p ../bin
-          [ "${{ matrix.part }}" = load ] && COMMITS="$LOAD"
+          P=ddc-render; X=window_probe; [ "${{ matrix.part }}" = picture ] && { P=ddc-app; X=pic_probe; }
           for c in $COMMITS; do
             n=${c%%=*}; git fetch -q --depth 1 origin "${c#*=}"; git worktree add -q --detach "../$n" FETCH_HEAD
             cat > "../$n/crates/render/examples/window_probe.rs" <<'R'
@@ -104,7 +103,7 @@ jobs:
               println!("LOAD {tag} {} {look} first={first} all={:.0}ms/{n}", level.key(), t.elapsed().as_secs_f64() * 1000.0);
               for drag in 1..=2 {
                   for moving in [true, false] {
-                      let v: Vec<String> = (0..if moving { frames } else { frames / 2 })
+                      let v: Vec<String> = (0..if moving { frames } else { 8 })
                           .map(|_| {
                               if moving {
                                   cam.orbit(0.5, 0.0);
@@ -116,22 +115,106 @@ jobs:
                   }
               }
           }
+
+          /// Repaints of a still realistic view with the settings of the window, and the picture on screen.
+          pub fn window_picture(scene: &Scene, size: (u32, u32), tag: &str, out: &str, b: wgpu::Backends) {
+              use crate::graphics::{frame_fx, resolve, AdapterFacts, Adaptive, Budgets, Limits, PerfLevel, WIND_SWAY};
+              let style = VisualStyle::Realistic;
+              let mut rig = pollster::block_on(rig(b, size, Quality::High, style)).unwrap();
+              let tex = rig.device.create_texture(&wgpu::TextureDescriptor {
+                  label: None,
+                  size: wgpu::Extent3d { width: size.0, height: size.1, depth_or_array_layers: 1 },
+                  mip_level_count: 1,
+                  sample_count: 1,
+                  dimension: wgpu::TextureDimension::D2,
+                  format: RIG_COLOR,
+                  usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+                  view_formats: &[],
+              });
+              rig.color = tex.create_view(&Default::default());
+              let class = crate::perf::GpuClass::of(rig.info.device_type);
+              let tier = resolve(PerfLevel::Balanced, &AdapterFacts { class, ..Default::default() }, None, false);
+              let mut ladder = Adaptive::new(Budgets::of(tier, class));
+              let mut r = Renderer::new(&rig.device, rig.targets(), scene);
+              r.set_occlusion(&rig.device, rig.info.backend != wgpu::Backend::Gl);
+              r.set_adapter(&rig.info);
+              let mut cam = OrbitCamera::default();
+              cam.fit(&scene.bounds.unwrap(), size.0 as f32 / size.1 as f32);
+              let row = crate::headless::padded_row(size.0, 4);
+              for k in 0..40 {
+                  let rung = ladder.frame(16.0, false);
+                  let mut fx = frame_fx(style, ladder.budgets(), &rung, &Limits::default(), false);
+                  fx.wind = WIND_SWAY;
+                  r.set_fx(Some(fx.with_still_sun(false, true).with_full_still(false)));
+                  let n = r.redraws();
+                  let ms = rig.frame(&mut r, &cam).0;
+                  let buf = rig.device.create_buffer(&wgpu::BufferDescriptor { label: None, size: u64::from(row * size.1), usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ, mapped_at_creation: false });
+                  let mut enc = rig.device.create_command_encoder(&Default::default());
+                  enc.copy_texture_to_buffer(tex.as_image_copy(), wgpu::TexelCopyBufferInfo { buffer: &buf, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None } }, tex.size());
+                  rig.queue.submit([enc.finish()]);
+                  buf.slice(..).map_async(wgpu::MapMode::Read, |_| ());
+                  let _ = rig.device.poll(wgpu::PollType::Wait);
+                  let px = crate::headless::unpadded(&buf.slice(..).get_mapped_range(), size, 4);
+                  let mean = px.chunks(4).map(|p| 0.2126 * f64::from(p[0]) + 0.7152 * f64::from(p[1]) + 0.0722 * f64::from(p[2])).sum::<f64>() / (px.len() / 4) as f64;
+                  println!("PICTURE {tag} frame={k} ms={ms:.0} drawn={} samples={} due={} brightness={mean:.3}", r.redraws() - n, r.accumulated(), r.accumulating());
+                  if k == 0 || k == 39 {
+                      std::fs::write(format!("{out}_{k}.rgba"), px).unwrap();
+                  }
+              }
+          }
           R
+            if [ $P = ddc-app ]; then
+              mkdir -p "../$n/crates/app/examples"
+              cat > "../$n/crates/app/examples/pic_probe.rs" <<'R'
+          use ddc_render::{is_foliage, wgpu, Scene};
+          fn main() {
+              let a: Vec<String> = std::env::args().collect();
+              let scene: Scene = ddc_app::gfx_bench::example();
+              println!("SCENE meshes={} groups={} leaves={}", scene.meshes.len(), scene.instanced.len(), scene.meshes.iter().any(|m| is_foliage(m.tag)) || scene.instanced.iter().any(|g| is_foliage(g.proto.tag)));
+              let b = if cfg!(windows) { wgpu::Backends::DX12 } else { wgpu::Backends::VULKAN };
+              ddc_render::synth::window_picture(&scene, (960, 600), &a[1], &a[2], b);
+          }
+          R
+              cat >> "../$n/crates/app/src/gfx_bench.rs" <<'R'
+
+          pub fn example() -> Scene {
+              let brief = serde_json::from_str(include_str!("../../io/contract/examples/brief.de-residential.json")).unwrap();
+              let (mut ed, _) = crate::link::gen::build(&brief).unwrap_or_else(|_| panic!("the example house"));
+              crate::edit3d::scene3d::compose(&mut ed).0
+          }
+          R
+            fi
             rm -rf target/release/.fingerprint/ddc-* target/release/examples
-            (cd "../$n" && cargo build -q --release --locked -p ddc-render --example window_probe) || { echo "NOT BUILT $n"; exit 1; }
-            mv "target/release/examples/window_probe$EXE" "../bin/$n$EXE"
+            (cd "../$n" && cargo build -q --release --locked -p $P --example $X) || { echo "NOT BUILT $n"; exit 1; }
+            mv "target/release/examples/$X$EXE" "../bin/$n$EXE"
           done
           sha256sum ../bin/*
       - name: frames
         timeout-minutes: 65
         run: |
+          if [ "${{ matrix.part }}" = picture ]; then
+            mkdir -p pics
+            for n in main edges repair; do timeout 1200 "../bin/$n$EXE" $n "pics/$n" 2>&1 | grep -E "SCENE|PICTURE|panic" || echo "$n no result"; done
+            python3 - <<'Q' || python - <<'Q2'
+          import glob,struct,zlib
+          for f in glob.glob("pics/*.rgba"):
+              d=open(f,"rb").read(); w,h=960,600
+              raw=b"".join(b"\0"+d[y*w*4:(y+1)*w*4] for y in range(h)); c=lambda t,b: struct.pack(">I",len(b))+t+b+struct.pack(">I",zlib.crc32(t+b))
+              open(f[:-5]+".png","wb").write(b"\x89PNG\r\n\x1a\n"+c(b"IHDR",struct.pack(">IIBBBBB",w,h,8,6,0,0,0))+c(b"IDAT",zlib.compress(raw,9))+c(b"IEND",b""))
+          Q
+          print("no python3")
+          Q2
+            exit 0
+          fi
           case "${{ matrix.part }}" in
-            auto-lite) V="auto:shaded lite:shaded"; N="main edges repair"; E=20000; F=12;;
-            balanced) V="balanced:shaded"; N="main edges repair"; E=20000; F=12;;
-            quality) V="quality:shaded"; N="main edges repair"; E=20000; F=12;;
-            trees-realistic) V="balanced:trees balanced:realistic"; N="main edges repair"; E=20000; F=8;;
-            load) V="auto:shaded balanced:shaded"; N="main fill"; E=100000; F=2;;
+            auto-lite) V="auto lite";;
+            balanced-quality) V="balanced quality";;
           esac
-          for t in 1 2; do for v in $V; do for n in $N; do
-            timeout 900 "../bin/$n$EXE" "$n" $E "${v%%:*}" "${v#*:}" $F 2>&1 | grep -E "WINDOW|LOAD|FRAMES|panic" | sed "s/^/$t /" || echo "$t $n $v no result"
-          done; done; [ "${{ matrix.part }}" = load ] && break; done; true
+          for t in 1 2; do for v in $V; do for n in main edges repair; do
+            timeout 900 "../bin/$n$EXE" "$n" 20000 $v shaded 4 2>&1 | grep -E "WINDOW|LOAD|FRAMES|panic" | sed "s/^/$t /" || echo "$t $n $v no result"
+          done; done; done; true
+      - uses: actions/upload-artifact@v4
+        if: ${{ matrix.part == 'picture' }}
+        with:
+          name: pictures-${{ matrix.os }}
+          path: pics/*.png
