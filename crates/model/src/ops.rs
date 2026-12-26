@@ -196,14 +196,7 @@ impl Snapshots {
         for key in keys {
             let was: Option<Value> =
                 db.query_row("SELECT value FROM meta WHERE key=?1", [key], |r| r.get(0)).optional()?;
-            let key = Value::Text(key.clone());
-            inv = match was {
-                Some(v) => inv.sql(
-                    "INSERT INTO meta(key,value) VALUES (?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-                    vec![key, v],
-                ),
-                None => inv.sql("DELETE FROM meta WHERE key=?1", vec![key]),
-            };
+            inv = inv.meta(key, was);
         }
         let rest = std::mem::take(&mut self.0);
         self.0 = inv.then(rest);
@@ -329,6 +322,18 @@ impl Inv {
 
     pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+
+    /// The setting `key` of `meta` as it was; `None`: there was none.
+    pub(crate) fn meta(self, key: &str, was: Option<Value>) -> Self {
+        let key = Value::Text(key.into());
+        match was {
+            Some(v) => self.sql(
+                "INSERT INTO meta(key,value) VALUES (?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                vec![key, v],
+            ),
+            None => self.sql("DELETE FROM meta WHERE key=?1", vec![key]),
+        }
     }
 
     pub fn then(mut self, mut other: Inv) -> Self {
