@@ -117,7 +117,7 @@ fn a_door_hand_request_goes_through_under_a_limit() {
     let (mut ed, walls, doors) = house();
     let door = |i: usize| format!("door:{}", doors[i]);
     let flip = json!({"title": "Hinge", "target": {"refs": [door(0)]}, "hinge": "end"});
-    let (items, error, text) = run(&mut ed, Some(vec![("door".to_string(), doors[0])]), "flip_openings", flip);
+    let (items, error, text) = run(&mut ed, Some(vec![("opening".to_string(), doors[0])]), "flip_openings", flip);
     assert!(!error && items == 1, "{text}");
 
     let new = json!({"title": "Door", "cat": "door", "items": [{"wall": format!("wall:{}", walls[0]), "along": 4.0, "width": 0.9, "height": 2.1, "sill": 0.0, "hinge": "end"}]});
@@ -125,7 +125,7 @@ fn a_door_hand_request_goes_through_under_a_limit() {
     assert!(!error && items >= 1, "{text}");
 
     let both = json!({"title": "Hinges", "each": [{"ref": door(0), "hinge": "end"}, {"ref": door(1), "hinge": "end"}]});
-    let (items, error, text) = run(&mut ed, Some(vec![("door".to_string(), doors[0])]), "flip_openings", both);
+    let (items, error, text) = run(&mut ed, Some(vec![("opening".to_string(), doors[0])]), "flip_openings", both);
     assert!(error && items == 0 && text.contains("limited to"), "{items} {text}");
 }
 
