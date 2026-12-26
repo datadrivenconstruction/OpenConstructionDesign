@@ -3,7 +3,7 @@
 //! Walls that follow a roof still do after our own IFC file is imported.
 
 use ddc_geom::{mesh_fit::Fit, v2};
-use ddc_io::ifc::{export_ifc_with, import_ifc, IfcOptions, IfcSchema};
+use ddc_io::ifc::{export_ifc_with, import_ifc, import_plan, plan_bytes, IfcOptions, IfcSchema};
 use ddc_model::{LayerSpec, Model, OpeningSpec, RoofKind, RoofSpec, WallSpec};
 
 const SCHEMAS: [IfcSchema; 2] = [IfcSchema::Ifc4, IfcSchema::Ifc2x3];
@@ -191,6 +191,12 @@ fn again(m: &mut Model, text: &str) {
     import_ifc(m, text.as_bytes()).unwrap();
 }
 
+/// As [`again`], and what the file no longer has is deleted.
+fn again_deleting(m: &mut Model, text: &str) {
+    let policy = ddc_model::source::Policy { delete_removed: true, ..Default::default() };
+    import_plan(m, plan_bytes(text.as_bytes()).unwrap(), policy).unwrap();
+}
+
 /// A file as another program or an earlier version would write it: it states no wall links.
 fn silent(text: &str) -> String {
     text.replace("'DDC_WallTop'", "'XXX_WallTop'")
@@ -286,7 +292,7 @@ fn walls_stay_on_a_roof_edited_here_that_the_file_no_longer_has() {
         let (roof, before) = (roof_of(&back), links(&back));
         assert!(linked(&back) > 0, "{schema:?}: linked at first");
         back.sql().execute("UPDATE roof SET fascia=0.1 WHERE id=?1", [roof]).unwrap();
-        again(&mut back, &silent(&other_roof(&t)));
+        again_deleting(&mut back, &silent(&other_roof(&t)));
         assert_eq!(roof_of(&back), roof, "{schema:?}: the edited roof stays");
         assert_eq!(links(&back), before, "{schema:?}");
     }
@@ -338,9 +344,7 @@ fn walls_stay_on_a_roof_made_here_from_a_mesh() {
             assert_eq!(roof_of(&back), roof, "{schema:?}, import {i}: the converted roof stays");
             for w in [1, 3] {
                 let now = &links(&back)[w];
-                assert_eq!(now.3, want[w].3, "{schema:?}, import {i}, wall {w}");
-                // once the file has the roof too, its mode for the wall may be taken
-                assert!(i > 2 || now.0 == want[w].0, "{schema:?}, import {i}, wall {w}: {:?}", now.0);
+                assert_eq!(now, &want[w], "{schema:?}, import {i}, wall {w}");
             }
         }
     }
@@ -360,8 +364,7 @@ fn a_top_kept_against_the_file_keeps_its_roof() {
         // another program changed the body of the same wall
         m.set_wall_top_profile(walls[1], Some(&[(0.0, 2.6), (8.0, 2.8)])).unwrap();
         again(&mut back, &silent(&text(&m, schema)));
-        let now = links(&back)[1].clone();
-        assert_eq!((now.0, now.3), (want.0, want.3), "{schema:?}");
+        assert_eq!(links(&back)[1], want, "{schema:?}");
     }
 }
 
@@ -371,7 +374,10 @@ fn a_deleted_roof_lets_its_walls_go_until_it_is_back() {
         let t = text(&house(true).0, schema);
         let mut back = read(&t);
         assert!(linked(&back) > 0, "{schema:?}: linked at first");
+        let before = links(&back);
         again(&mut back, &silent(&other_roof(&t)));
+        assert_eq!(links(&back), before, "{schema:?}: a missing roof is only reported");
+        again_deleting(&mut back, &silent(&other_roof(&t)));
         assert_eq!(linked(&back), 0, "{schema:?}: the roof was deleted");
         again(&mut back, &t);
         assert_eq!(linked(&back), linked(&read(&t)), "{schema:?}: the roof is back");
