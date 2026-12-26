@@ -199,7 +199,14 @@ fn again_deleting(m: &mut Model, text: &str) {
 
 /// A file as another program or an earlier version would write it: it states no wall links.
 fn silent(text: &str) -> String {
-    text.replace("'DDC_WallTop'", "'XXX_WallTop'")
+    // unhooked from the walls, not renamed: a set of another name would be new properties of the wall
+    let ends: Vec<String> =
+        text.lines().filter(|l| l.contains("'DDC_WallTop'")).filter_map(|l| Some(format!(",{});", l.split('=').next()?))).collect();
+    let hook = |l: &str| l.contains("=IFCRELDEFINESBYPROPERTIES(") && ends.iter().any(|e| l.trim_end().ends_with(e.as_str()));
+    let kept: Vec<&str> = text.lines().filter(|l| !hook(l)).collect();
+    assert_eq!(text.lines().count() - kept.len(), ends.len(), "every set was tied to its wall");
+    assert!(!ends.is_empty(), "the file states links");
+    kept.join("\n") + "\n"
 }
 
 fn release_second(m: &mut Model) {
@@ -411,7 +418,12 @@ fn a_wall_deleted_here_stays_deleted_without_a_conflict() {
                 for round in 0..2 {
                     let r = import_ifc(&mut back, file.as_bytes()).unwrap();
                     assert_eq!(links(&back).len(), 3, "{schema:?}, wall {wall}, import {round}");
-                    assert_eq!(r.conflicts, 0, "{schema:?}, wall {wall}, import {round}");
+                    let what: Vec<String> = {
+                        let mut st = back.sql().prepare("SELECT kind || ' ' || field || ': ' || theirs FROM src_conflict").unwrap();
+                        let rows = st.query_map([], |r| r.get(0)).unwrap();
+                        rows.map(Result::unwrap).collect()
+                    };
+                    assert_eq!(r.conflicts, 0, "{schema:?}, wall {wall}, import {round}: {what:?}");
                 }
             }
         }
