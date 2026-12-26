@@ -236,6 +236,28 @@ local function box(x0, y0, z0, x1, y1, z1, m, name)
   cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
   part(name or "box", extrude(profile.rect(x1 - x0, y1 - y0), V(cx, cy, z0), V(cx, cy, z1)), m)
 end
+-- base plates on the floor; painted lines stop short of them
+local FEET = {}
+local function floor_line(x0, y0, x1, y1)
+  local along = x1 - x0 > y1 - y0
+  local from, to = along and x0 or y0, along and x1 or y1
+  local cuts = {}
+  for _, f in ipairs(FEET) do
+    if f[1] + 0.11 > x0 and f[1] - 0.11 < x1 and f[2] + 0.11 > y0 and f[2] - 0.11 < y1 then
+      cuts[#cuts + 1] = along and f[1] or f[2]
+    end
+  end
+  table.sort(cuts)
+  cuts[#cuts + 1] = to + 0.11
+  for _, c in ipairs(cuts) do
+    local stop = c - 0.11
+    if stop - from > 0.02 then
+      if along then box(from, y0, 0, stop, y1, 0.005, YELLOW, "floor marking")
+      else box(x0, from, 0, x1, stop, 0.005, YELLOW, "floor marking") end
+    end
+    from = math.max(from, c + 0.11)
+  end
+end
 -- painted concrete plinth with a chamfered top edge
 local function plinth(x0, y0, x1, y1, h)
   local c = 0.025
@@ -245,10 +267,10 @@ local function plinth(x0, y0, x1, y1, h)
     {profile = profile.rect(x1 - x0 - 2 * c, y1 - y0 - 2 * c), at = at + V(0, 0, c)}}), PLINTH)
   -- yellow edge marking on the floor around it
   local g, w = 0.09, 0.05
-  box(x0 - g - w, y0 - g - w, 0, x1 + g + w, y0 - g, 0.005, YELLOW, "floor marking")
-  box(x0 - g - w, y1 + g, 0, x1 + g + w, y1 + g + w, 0.005, YELLOW, "floor marking")
-  box(x0 - g - w, y0 - g, 0, x0 - g, y1 + g, 0.005, YELLOW, "floor marking")
-  box(x1 + g, y0 - g, 0, x1 + g + w, y1 + g, 0.005, YELLOW, "floor marking")
+  floor_line(x0 - g - w, y0 - g - w, x1 + g + w, y0 - g)
+  floor_line(x0 - g - w, y1 + g, x1 + g + w, y1 + g + w)
+  floor_line(x0 - g - w, y0 - g, x0 - g, y1 + g)
+  floor_line(x1 + g, y0 - g, x1 + g + w, y1 + g)
 end
 local function bar(a, b, w, h, m, name) -- rectangular section from a to b
   a, b = long(a, b)
@@ -1073,6 +1095,14 @@ local Yce, Ycr, Ycf, Ybe, Ybf = 4.9, 5.75, 6.15, 4.9, 5.3 -- nozzle rows
 local BY, BZ0, BZ1 = 7.20, 0.42, 2.45
 local B1X, B2X = 6.05, 7.45
 local PX0, PX1 = 1.95, 2.72 -- fixed and pressure plate faces
+local TRAY_X, TRAY_Y = {0.50, 3.27, 5.18, 7.0, 9.96}, 2.99 -- tray posts: clear of the plinths and the valve wheel at x 0.75
+-- goal posts: x, front y, back y; the front post at x 5.45 also carries the pipe rack beside it
+local GOALS = {{1.42, 4.45, 6.53}, {3.30, 4.45, 6.53}, {5.45, 4.36, 6.53}}
+for _, x in ipairs(TRAY_X) do FEET[#FEET + 1] = {x, TRAY_Y} end
+for _, g in ipairs(GOALS) do
+  FEET[#FEET + 1] = {g[1], g[2]}
+  FEET[#FEET + 1] = {g[1], g[3]}
+end
 local function gully(x, y, z) -- z: top of the plinth it is set in
   z = z or 0
   box(x - 0.13, y - 0.13, z, x + 0.13, y + 0.13, z + 0.004, GALV, "gully frame")
@@ -1494,11 +1524,12 @@ if stage == 6 then
 -- supports --------------------------------------------------------------------------------
 -- goal posts over the heat pump headers
 local GZ = 3.68
-for _, x in ipairs{1.42, 3.30, 5.45} do
-  post(x, 4.45, GZ)
-  post(x, 6.53, GZ)
-  channel(V(x, 4.38, GZ + 0.006), V(x, 6.60, GZ + 0.006))
-  for _, q in ipairs{{4.45, 1}, {6.53, -1}} do
+for _, g in ipairs(GOALS) do
+  local x, front, back = g[1], g[2], g[3]
+  post(x, front, GZ)
+  post(x, back, GZ)
+  channel(V(x, x == 5.45 and 4.365 or 4.38, GZ + 0.006), V(x, 6.60, GZ + 0.006))
+  for _, q in ipairs{{front, 1}, {back, -1}} do
     bar(V(x, q[1], GZ - 0.30), V(x, q[1] + q[2] * 0.30, GZ), 0.035, 0.035, GALV, "knee brace")
   end
 end
@@ -1511,9 +1542,9 @@ hanger(V(4.6, Ybe, 3.38), X, 125, GZ)
 hanger(V(1.42, Ycr, 2.68), X, 100, GZ)
 hanger(V(3.30, Ycr, 2.68), X, 100, GZ)
 -- goal posts carrying the long runs to the pump sets
-for _, q in ipairs{{3.76, 4.95, 4.90}, {4.34, 5.65, 5.10}} do -- the second row passes in front of the heat pump
+for _, q in ipairs{{3.76, 4.95, 4.90}, {4.34, false, 5.10}} do -- the second row rests on the goal post at x 5.45
   local y = q[1]
-  post(q[2], y, 3.68)
+  if q[2] then post(q[2], y, 3.68) end
   post(8.45, y, 3.68)
   channel(V(q[3], y, 3.686), V(8.50, y, 3.686))
   hanger(V(5.25, y, 3.38), Y, 125, 3.68)
@@ -1545,8 +1576,8 @@ local function tray(a, b, w)
 end
 local TY = P2Y + 0.30
 if not plan then tray(V(0.0, TY, 2.62), V(10.2, TY, 2.62), 0.30) end
-for _, x in ipairs{0.74, 3.27, 5.18, 7.0, 9.96} do -- feet clear of the plinths
-  post(x, TY + 0.24, 2.60)
+for _, x in ipairs(TRAY_X) do
+  post(x, TRAY_Y, 2.60)
   channel(V(x, TY + 0.27, 2.5739), V(x, TY - 0.19, 2.5739)) -- the tray rungs rest on it
 end
 for _, x in ipairs{P1[1], P1[2], P2[1], P2[2]} do
