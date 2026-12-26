@@ -218,6 +218,7 @@ const DERIVED: &[&str] = &[
     "slab_qty",
     "member_qty",
     "roof_qty",
+    "roof_core_qty",
     "struct_qty",
     "struct_issue",
     "ceiling_qty",

@@ -469,7 +469,9 @@ pub fn cut_opening(roof: &Roof, o: &Opening) -> Result<Cut, ShapeError> {
 
 /// Inserts into face edges the vertices of other faces that lie on them (removes T-junctions).
 pub fn weld(faces: &mut [RoofFace], eps: f64) {
-    let all: Vec<V3> = faces.iter().flat_map(|f| f.pts.iter().copied()).collect();
+    // by x, each with its place in the faces, so that ties keep the order of the faces
+    let mut all: Vec<(usize, V3)> = faces.iter().flat_map(|f| f.pts.iter().copied()).enumerate().collect();
+    all.sort_by(|p, q| p.1.x.total_cmp(&q.1.x));
     for f in faces.iter_mut() {
         let n = f.pts.len();
         let mut out = Vec::with_capacity(n);
@@ -481,19 +483,21 @@ pub fn weld(faces: &mut [RoofFace], eps: f64) {
             if l2 < eps * eps {
                 continue;
             }
-            let mut mids: Vec<(f64, V3)> = all
+            let (lo, hi) = (a.x.min(b.x) - 2.0 * eps, a.x.max(b.x) + 2.0 * eps);
+            let near = all.partition_point(|p| p.1.x < lo)..all.partition_point(|p| p.1.x <= hi);
+            let mut mids: Vec<(f64, usize, V3)> = all[near]
                 .iter()
-                .filter_map(|&p| {
+                .filter_map(|&(k, p)| {
                     let t = (p - a).dot(d) / l2;
                     if t * l2.sqrt() <= eps || (1.0 - t) * l2.sqrt() <= eps {
                         return None;
                     }
-                    ((p - (a + d * t)).len() <= eps).then_some((t, p))
+                    ((p - (a + d * t)).len() <= eps).then_some((t, k, p))
                 })
                 .collect();
-            mids.sort_by(|x, y| x.0.total_cmp(&y.0));
-            mids.dedup_by(|x, y| (x.1 - y.1).len() <= eps);
-            out.extend(mids.into_iter().map(|m| m.1));
+            mids.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
+            mids.dedup_by(|x, y| (x.2 - y.2).len() <= eps);
+            out.extend(mids.into_iter().map(|m| m.2));
         }
         f.pts = out;
     }

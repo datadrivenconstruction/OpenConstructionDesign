@@ -996,7 +996,7 @@ pub(crate) const WALL_OPENINGS_SQL: &str =
     "SELECT id,along,width,sill,height FROM opening WHERE wall=?1 ORDER BY id";
 
 /// A wall's openings in id order: (id, geometry).
-fn wall_openings(db: &Connection, wall: i64) -> Result<Vec<(i64, Opening)>, Error> {
+pub(crate) fn wall_openings(db: &Connection, wall: i64) -> Result<Vec<(i64, Opening)>, Error> {
     let mut st = db.prepare_cached(WALL_OPENINGS_SQL)?;
     let rows = st.query_map([wall], |r| {
         Ok((

@@ -557,6 +557,7 @@ pub(crate) fn reattach_soft(db: &Connection, id: i64, mut inv: Inv) -> Result<In
 /// `pieces`: the wall footprints of a level.
 pub(crate) fn regenerate<'a>(db: &Connection, pieces: impl Fn(i64) -> Option<&'a crate::walls::Pieces>) -> Result<(), Error> {
     db.execute("DELETE FROM roof_qty", [])?;
+    db.execute("DELETE FROM roof_core_qty WHERE roof NOT IN (SELECT id FROM roof)", [])?;
     let cores = crate::lining::cores(db)?;
     for id in ids(db, "SELECT id FROM roof WHERE ?1=?1 ORDER BY id", 0)? {
         // a roof that cannot be built stays without quantities (shown in problems) and does not
@@ -569,12 +570,14 @@ pub(crate) fn regenerate<'a>(db: &Connection, pieces: impl Fn(i64) -> Option<&'a
         let layers = layers(db, s.slab_type)?;
         let total: f64 = layers.iter().map(|l| l.1).sum();
         let structure = crate::layer_core::roof_structure_depth(db, s.slab_type)?;
-        let lined = if cores.is_empty() || structure > total - 1e-9 {
-            whole
+        let holes = if cores.is_empty() || structure > total - 1e-9 {
+            vec![]
         } else {
             let full = geometry_of(db, id, &s).unwrap_or_else(|_| g.clone());
-            crate::lining::area(db, id, &g, &full, (structure, total), &cores, &pieces)?
+            crate::lining::holes(db, id, &full, (structure, total), &cores, &pieces)?
         };
+        let lined = crate::lining::area(g, &holes, whole);
+        crate::lining::store(db, id, &holes)?;
         let mut above = 0.0;
         for (pos, (mat, t)) in layers.into_iter().enumerate() {
             let area = if above > structure - 1e-9 { lined } else { whole };
@@ -843,7 +846,8 @@ impl Model {
 pub(crate) fn mesh_db(db: &Connection, id: i64) -> Result<Mesh, Error> {
     let s = load(db, id)?;
     let t: f64 = layers(db, s.slab_type)?.iter().map(|l| l.1).sum();
-    Ok(cut_geometry(db, id, &s)?.mesh(t))
+    let structure = crate::layer_core::roof_structure_depth(db, s.slab_type)?;
+    crate::lining::body(db, id, cut_geometry(db, id, &s)?, (structure, t))
 }
 
 #[cfg(test)]

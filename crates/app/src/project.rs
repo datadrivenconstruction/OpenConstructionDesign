@@ -41,6 +41,7 @@ const DERIVED: [&str; 23] = [
     "member_qty",
     "railing_qty",
     "roof_qty",
+    "roof_core_qty",
     "room_qty",
     "slab_qty",
     "solid_qty",

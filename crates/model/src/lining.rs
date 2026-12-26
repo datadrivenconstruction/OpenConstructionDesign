@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The layers a roof has below its structure stop at the wall cores that stand in them: the core
-//! goes on up to the structure (`wall.top_core`) and is counted in the wall.
+//! goes on up to the structure (`wall.top_core`) and is counted in the wall. The cut-outs are worked
+//! out once per recompute and kept in `roof_core_qty`; quantities and every body of the roof (view,
+//! section, joint, export) read them there.
 
 use std::collections::BTreeSet;
 
+use ddc_geom::arc::ArcAxis;
+use ddc_geom::mesh::Mesh;
 use ddc_geom::poly::{area as signed_area, clip_convex, convex_pieces};
 use ddc_geom::roof::Roof;
-use ddc_geom::shape_edit::{cut_faces, is_convex};
+use ddc_geom::shape_edit::{is_convex, split_faces};
 use ddc_geom::top::height_at;
-use ddc_geom::{v2, V2};
-use rusqlite::Connection;
+use ddc_geom::{v2, Tol, V2};
+use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::walls::Pieces;
 use crate::Error;
@@ -21,10 +25,13 @@ pub(crate) struct Core {
     level: i64,
     a: V2,
     b: V2,
-    arc: bool,
+    bulge: f64,
     /// Elevation of the wall's bottom.
     base: f64,
-    roof: Option<i64>,
+    /// When it was built and demolished, as places in the list of phases.
+    life: (usize, Option<usize>),
+    /// (from, to, bottom, top) of its openings along the axis.
+    open: Vec<[f64; 4]>,
     top: Vec<(f64, f64)>,
     layers: Vec<bool>,
 }
@@ -39,7 +46,7 @@ pub(crate) fn levels(db: &Connection) -> Result<BTreeSet<i64>, Error> {
 pub(crate) fn cores(db: &Connection) -> Result<Vec<Core>, Error> {
     let rows: Vec<(Core, i64)> = db
         .prepare_cached(
-            "SELECT w.id, w.level, w.ax, w.ay, w.bx, w.by, w.bulge, l.elevation + w.base_offset, w.top_roof, w.wtype \
+            "SELECT w.id, w.level, w.ax, w.ay, w.bx, w.by, w.bulge, l.elevation + w.base_offset, w.wtype \
              FROM wall w JOIN level l ON l.id=w.level WHERE w.top_core IS NOT NULL ORDER BY w.id",
         )?
         .query_map([], |r| {
@@ -48,84 +55,161 @@ pub(crate) fn cores(db: &Connection) -> Result<Vec<Core>, Error> {
                 level: r.get(1)?,
                 a: v2(r.get(2)?, r.get(3)?),
                 b: v2(r.get(4)?, r.get(5)?),
-                arc: r.get::<_, f64>(6)? != 0.0,
+                bulge: r.get(6)?,
                 base: r.get(7)?,
-                roof: r.get(8)?,
+                life: (0, None),
+                open: vec![],
                 top: vec![],
                 layers: vec![],
             };
-            Ok((core, r.get(9)?))
+            Ok((core, r.get(8)?))
         })?
         .collect::<Result<_, _>>()?;
     let mut out = vec![];
+    if rows.is_empty() {
+        return Ok(out);
+    }
+    let phases = crate::phases::load_phases(db)?;
+    let mut shaped = db.prepare_cached("SELECT EXISTS(SELECT 1 FROM opening_shape WHERE opening=?1)")?;
     for (c, wtype) in rows {
         if let Some((top, layers)) = crate::layer_core::core_top(db, c.wall, wtype)?.parts() {
-            out.push(Core { top, layers, ..c });
+            let mut open = vec![];
+            for (id, o) in crate::walls::wall_openings(db, c.wall)? {
+                // an opening of another shape leaves some core beside it up to its top
+                if !shaped.query_row([id], |r| r.get::<_, bool>(0))? {
+                    open.push([o.along, o.along + o.width, o.sill, o.sill + o.height]);
+                }
+            }
+            let life = life(db, &phases, "wall", c.wall)?;
+            out.push(Core { top, layers, open, life, ..c });
         }
     }
     Ok(out)
 }
 
+/// The phases an element is built and demolished in, as places in the list.
+fn life(db: &Connection, phases: &[crate::Phase], kind: &str, id: i64) -> Result<(usize, Option<usize>), Error> {
+    let row: Option<(i64, Option<i64>)> = db
+        .prepare_cached("SELECT created, demolished FROM elem_phase WHERE kind=?1 AND ref=?2")?
+        .query_row(params![kind, id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
+    let at = |p: i64| phases.iter().position(|x| x.id == p);
+    Ok(row.map_or((0, None), |(c, d)| (at(c).unwrap_or(0), d.and_then(at))))
+}
+
+/// The wall stands under the roof to the roof's end. A roof has one quantity, that of its last
+/// state: a wall demolished earlier has left the lining whole.
+fn outlives(wall: (usize, Option<usize>), roof: (usize, Option<usize>)) -> bool {
+    match (wall.1, roof.1) {
+        (None, None) => true,
+        (Some(_), None) => false,
+        // built in the phase that takes the roof away, a wall never met it, unless the roof is as new
+        (w, Some(r)) => (wall.0 < r || wall.0 <= roof.0) && w.map_or(true, |w| w >= r),
+    }
+}
+
 impl Core {
-    /// Convex plan strips across the wall where its core reaches through the lining of `roof`.
-    fn strips(&self, roof: &Roof, (structure, total): (f64, f64)) -> Vec<Vec<V2>> {
-        /// Beyond the ends and faces of any wall.
-        const FAR: f64 = 100.0;
-        let (d, len) = (self.b - self.a, (self.b - self.a).len());
-        let mut out = vec![];
-        if len < 1e-9 {
-            return out;
-        }
-        let (d, side) = (d * (1.0 / len), v2(-d.y, d.x) * (FAR / len));
-        let mut us: Vec<f64> = self.top.iter().map(|p| p.0.clamp(0.0, len)).chain([0.0, len]).collect();
+    /// Stretches (from, to) along the axis where the core stands in the lining of `roof`.
+    fn stretches(&self, roof: &Roof, (structure, total): (f64, f64), len: f64, at: impl Fn(f64) -> V2) -> Vec<(f64, f64)> {
+        let mut us: Vec<f64> = self.top.iter().map(|p| p.0).chain([0.0, len]).collect();
+        us.extend(self.open.iter().flat_map(|o| [o[0], o[1]]));
+        us.iter_mut().for_each(|u| *u = u.clamp(0.0, len));
         us.sort_by(f64::total_cmp);
         us.dedup_by(|x, y| (*x - *y).abs() < 1e-9);
+        let mut out: Vec<(f64, f64)> = vec![];
         for w in us.windows(2) {
             let mid = (w[0] + w[1]) / 2.0;
-            let (p, z) = (self.a + d * mid, self.base + height_at(&self.top, mid));
+            let (p, h) = (at(mid), height_at(&self.top, mid));
             let (Some(finish), Some(under), Some(top)) =
                 (roof.underside_at(p, total), roof.underside_at(p, structure), roof.top_at(p))
             else {
                 continue;
             };
             // a core over this roof belongs to another one
-            if z <= (finish + under) / 2.0 || z > top + 1e-6 {
+            if self.base + h <= (finish + under) / 2.0 || self.base + h > top + 1e-6 {
                 continue;
             }
-            let from = self.a + d * if w[0] <= 0.0 { -FAR } else { w[0] };
-            let to = self.a + d * if w[1] >= len { len + FAR } else { w[1] };
-            out.push(vec![from - side, to - side, to + side, from + side]);
+            // an opening up to the top of the core leaves nothing of it in the lining
+            let high = height_at(&self.top, w[0] + 1e-9).max(height_at(&self.top, w[1] - 1e-9));
+            if self.open.iter().any(|o| o[0] <= mid && mid <= o[1] && self.base + o[2] < finish && o[3] > high - 1e-6) {
+                continue;
+            }
+            match out.last_mut() {
+                Some(l) if (l.1 - w[0]).abs() < 1e-9 => l.1 = w[1],
+                _ => out.push((w[0], w[1])),
+            }
+        }
+        out
+    }
+
+    /// The stretches as convex plan pieces across the wall, open at its ends for the joints there.
+    fn strips(&self, roof: &Roof, depth: (f64, f64)) -> Vec<Vec<V2>> {
+        /// Beyond the ends and faces of any wall.
+        const FAR: f64 = 100.0;
+        if self.bulge != 0.0 {
+            let Ok(ax) = ArcAxis::new(self.a, self.b, self.bulge, Tol::default()) else { return vec![] };
+            return self.sectors(roof, depth, &ax, FAR);
+        }
+        let len = (self.b - self.a).len();
+        if len < 1e-9 {
+            return vec![];
+        }
+        let d = (self.b - self.a) * (1.0 / len);
+        let side = v2(-d.y, d.x) * FAR;
+        let strip = |(from, to): (f64, f64)| {
+            let from = self.a + d * if from <= 0.0 { -FAR } else { from };
+            let to = self.a + d * if to >= len { len + FAR } else { to };
+            vec![from - side, to - side, to + side, from + side]
+        };
+        self.stretches(roof, depth, len, |u| self.a + d * u).into_iter().map(strip).collect()
+    }
+
+    /// The same for an arc wall: sectors of its circle, narrow enough to be convex.
+    fn sectors(&self, roof: &Roof, depth: (f64, f64), ax: &ArcAxis, far: f64) -> Vec<Vec<V2>> {
+        let (len, reach) = (ax.length(), ax.radius + far);
+        // the joints at the ends reach no further than this along the axis, nor round to the other end
+        let spare = (std::f64::consts::TAU * ax.radius - len).max(0.0) / 2.0;
+        let more = spare.min(2.0).min(ax.radius * std::f64::consts::FRAC_PI_4);
+        let mut out = vec![];
+        for (from, to) in self.stretches(roof, depth, len, |u| ax.point_at(u)) {
+            let from = if from <= 0.0 { -more } else { from };
+            let to = if to >= len { len + more } else { to };
+            let n = ((to - from) / (ax.radius * std::f64::consts::FRAC_PI_4)).ceil().max(1.0) as usize;
+            let step = (to - from) / n as f64;
+            for k in 0..n {
+                let ray = |u: f64| ax.center + (ax.point_at(u) - ax.center) * (reach / ax.radius);
+                let u = from + step * k as f64;
+                out.push(vec![ax.center, ray(u), ray(u + step)]);
+            }
         }
         out
     }
 }
 
-/// Area of the layers below the structure of roof `id`: `cut` (its body with openings) without the
-/// cores in them. `whole` is the roof without openings; `depth`: down to the structure's underside
-/// and down to the finish.
-pub(crate) fn area<'a>(
+/// Convex plan outlines, counter-clockwise, of the cores in the lining of roof `id`. `whole` is the
+/// roof without openings; `depth`: down to the structure's underside and down to the finish.
+pub(crate) fn holes<'a>(
     db: &Connection,
     id: i64,
-    cut: &Roof,
     whole: &Roof,
     depth: (f64, f64),
     cores: &[Core],
     pieces: &impl Fn(i64) -> Option<&'a Pieces>,
-) -> Result<f64, Error> {
-    let mut faces = cut.faces.clone();
+) -> Result<Vec<Vec<V2>>, Error> {
+    let mut out = vec![];
     let mut joined = db.prepare_cached(
         "SELECT EXISTS(SELECT 1 FROM geom_join WHERE (winner_kind='wall' AND winner=?1 AND loser_kind='roof' AND loser=?2) \
          OR (winner_kind='roof' AND winner=?2 AND loser_kind='wall' AND loser=?1))",
     )?;
+    let own = life(db, &crate::phases::load_phases(db)?, "roof", id)?;
     for c in cores {
         let Some(p) = pieces(c.level).and_then(|p| p.get(&c.wall)) else { continue };
-        let strips = if c.arc { vec![] } else { c.strips(whole, depth) };
-        let apart = if c.arc { c.roof != Some(id) } else { strips.is_empty() };
-        if apart {
+        if !outlives(c.life, own) {
             continue;
         }
+        let strips = c.strips(whole, depth);
         // a joint made by hand takes the shared part out by itself
-        if joined.query_row([c.wall, id], |r| r.get::<_, bool>(0))? {
+        if strips.is_empty() || joined.query_row([c.wall, id], |r| r.get::<_, bool>(0))? {
             continue;
         }
         let is_core = |k: usize| c.layers.get(k) == Some(&true);
@@ -136,19 +220,71 @@ pub(crate) fn area<'a>(
                 ring.reverse();
             }
             let parts = if is_convex(&ring) { vec![ring] } else { convex_pieces(&ring) };
-            for part in parts {
-                if c.arc {
-                    faces = cut_faces(faces, &part, false);
-                    continue;
-                }
+            for part in &parts {
                 for s in &strips {
-                    let hole = clip_convex(&part, s);
-                    if signed_area(&hole).abs() > 1e-9 {
-                        faces = cut_faces(faces, &hole, false);
+                    let hole = clip_convex(part, s);
+                    if signed_area(&hole) > 1e-9 {
+                        out.push(hole);
                     }
                 }
             }
         }
     }
-    Ok(Roof { faces, ..cut.clone() }.quantities().area)
+    Ok(out)
+}
+
+/// Area of a layer below the structure: the roof `g` of area `whole` without the `holes`.
+pub(crate) fn area(g: Roof, holes: &[Vec<V2>], whole: f64) -> f64 {
+    if holes.is_empty() {
+        return whole;
+    }
+    let (_, inside) = split(&g, holes);
+    // cores that overlap count once: what one has cut is gone for the next
+    let taken = Roof { faces: inside, ..g };
+    whole - taken.quantities().area
+}
+
+/// The faces of `g` outside and inside the holes, not welded.
+fn split(g: &Roof, holes: &[Vec<V2>]) -> (Vec<ddc_geom::roof::RoofFace>, Vec<ddc_geom::roof::RoofFace>) {
+    let mut inside = vec![];
+    let outside = holes.iter().fold(g.faces.clone(), |f, h| split_faces(f, h, false, &mut inside));
+    (outside, inside)
+}
+
+/// Keeps the cut-outs of a roof; a row that stays as it was is not written, so nothing is redrawn.
+pub(crate) fn store(db: &Connection, id: i64, holes: &[Vec<V2>]) -> Result<(), Error> {
+    if holes.is_empty() {
+        db.prepare_cached("DELETE FROM roof_core_qty WHERE roof=?1")?.execute([id])?;
+        return Ok(());
+    }
+    let ring = |h: &Vec<V2>| h.iter().map(|p| format!("{} {}", p.x, p.y)).collect::<Vec<_>>().join(";");
+    let text = holes.iter().map(ring).collect::<Vec<_>>().join("|");
+    db.prepare_cached(
+        "INSERT INTO roof_core_qty VALUES (?1,?2) ON CONFLICT(roof) DO UPDATE SET holes=excluded.holes WHERE holes<>excluded.holes",
+    )?
+    .execute(params![id, text])?;
+    Ok(())
+}
+
+fn stored(db: &Connection, id: i64) -> Vec<Vec<V2>> {
+    // a file of an older version opened for reading has no such table: its roof is whole, as its quantities
+    let text: Option<String> = db
+        .prepare_cached("SELECT holes FROM roof_core_qty WHERE roof=?1")
+        .and_then(|mut st| st.query_row([id], |r| r.get(0)))
+        .ok();
+    let point = |p: &str| p.split_once(' ').and_then(|(x, y)| Some(v2(x.parse().ok()?, y.parse().ok()?)));
+    text.map_or(vec![], |t| t.split('|').map(|h| h.split(';').filter_map(point).collect()).collect())
+}
+
+/// Body of roof `id` of shape `g`: down to the finish, and only to the structure over the cores.
+pub(crate) fn body(db: &Connection, id: i64, g: Roof, (structure, total): (f64, f64)) -> Result<Mesh, Error> {
+    let holes = stored(db, id);
+    if holes.is_empty() {
+        return Ok(g.mesh(total));
+    }
+    let (mut faces, inside) = split(&g, &holes);
+    let lined = faces.len();
+    faces.extend(inside);
+    ddc_geom::roof_shape::weld(&mut faces, 1e-7);
+    Ok(Roof { faces, ..g }.mesh_by(|i| if i < lined { total } else { structure }))
 }

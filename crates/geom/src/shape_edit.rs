@@ -560,8 +560,13 @@ pub fn cut_roof(roof: &Roof, hole: &[V2], inclined_only: bool) -> Roof {
     }
 }
 
-/// The faces outside the convex `hole`, not welded: enough for areas, and many cuts in a row stay cheap.
-pub fn cut_faces(from: Vec<RoofFace>, hole: &[V2], inclined_only: bool) -> Vec<RoofFace> {
+/// The faces outside the convex `hole`, not welded.
+fn cut_faces(from: Vec<RoofFace>, hole: &[V2], inclined_only: bool) -> Vec<RoofFace> {
+    split_faces(from, hole, inclined_only, &mut vec![])
+}
+
+/// As `cut_faces`; what lies inside the hole goes to `inside`. Many cuts in a row stay cheap.
+pub fn split_faces(from: Vec<RoofFace>, hole: &[V2], inclined_only: bool, inside: &mut Vec<RoofFace>) -> Vec<RoofFace> {
     let mut h = hole.to_vec();
     if crate::poly::area(&h) < 0.0 {
         h.reverse();
@@ -610,7 +615,8 @@ pub fn cut_faces(from: Vec<RoofFace>, hole: &[V2], inclined_only: bool) -> Vec<R
         };
         let whole = pieces.len() == 1;
         for pl in &pieces {
-            if crate::poly::area(&crate::poly::clip_convex(pl, &h)).abs() <= 1e-12 {
+            let mut within = crate::poly::clip_convex(pl, &h);
+            if crate::poly::area(&within).abs() <= 1e-12 {
                 if whole {
                     faces.push(f.clone());
                 } else {
@@ -618,6 +624,8 @@ pub fn cut_faces(from: Vec<RoofFace>, hole: &[V2], inclined_only: bool) -> Vec<R
                 }
                 continue;
             }
+            within.dedup_by(|x, y| (*x - *y).len() < 1e-12);
+            inside.push(face(&within));
             for i in 0..m {
                 let (a, b) = (h[i], h[(i + 1) % m]);
                 let d = b - a;

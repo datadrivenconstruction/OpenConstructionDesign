@@ -38,8 +38,6 @@ const INERT: &[&str] = &[
     // joints only constrain; a drive moves `comp` rows, which regenerate as usual
     "asm_joint",
     "elem_type",
-    "elem_phase",
-    "phase",
     "view_phase",
     "prop",
     "param",
@@ -110,6 +108,7 @@ const DERIVED: &[&str] = &[
     "slab_qty",
     "member_qty",
     "roof_qty",
+    "roof_core_qty",
     "struct_qty",
     "struct_issue",
     "ceiling_qty",
@@ -560,6 +559,8 @@ struct Plan {
     moved: BTreeSet<i64>,
     /// Changed columns, old and new position: the affected walls take their deduction anew.
     col_hits: Vec<([f64; 4], (f64, f64))>,
+    /// A phase changed: which walls stand in a roof's lining is asked anew.
+    lining: bool,
     room_levels: BTreeSet<i64>,
     rooms: BTreeSet<i64>,
     /// Slabs with changed rows.
@@ -609,7 +610,7 @@ impl Plan {
             if inert(t) {
                 continue;
             }
-            if ids.contains(&crate::changes::WHOLE) {
+            if ids.contains(&crate::changes::WHOLE) && t != "elem_phase" {
                 // a batch too long for the tracker to list: connections rebuild only where their
                 // key changed, so all of them (and those with issues left) stand for the list
                 if t != "steel_conn" {
@@ -638,6 +639,15 @@ impl Plan {
                 "railing" => p.rails.extend(ids),
                 "railing_vertex" => points.extend(ids),
                 "steel_conn" => p.conns.extend(ids),
+                // a demolished wall gives the roof its lining back
+                "phase" => p.lining = true,
+                "elem_phase" => {
+                    let mut kind = db.prepare_cached("SELECT kind FROM elem_phase WHERE rowid=?1")?;
+                    for id in ids {
+                        let k: Option<String> = kind.query_row([id], |r| r.get(0)).optional()?;
+                        p.lining |= k.map_or(true, |k| k == "wall" || k == "roof");
+                    }
+                }
                 _ => return Ok(None),
             }
         }
@@ -869,7 +879,7 @@ fn run(db: &Connection, mut p: Plan, idx: &mut Index) -> Result<Inv, Error> {
         let walls: Vec<&[WallLayer]> = layers.iter().map(|l| &l[..]).collect();
         crate::structure::apply(db, &mut built, &plans, &walls, &sub, &cut, Some(&p.redo))?;
     }
-    if geo_changed && exists(db, "roof")? {
+    if (geo_changed || p.lining) && exists(db, "roof")? {
         let need = crate::lining::levels(db)?;
         for (l, e) in crate::walls::levels(db)? {
             if need.contains(&l) && !idx.levels.contains_key(&l) {

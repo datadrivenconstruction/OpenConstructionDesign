@@ -179,6 +179,7 @@ static BUILTIN: [Builtin; 14] = [
         &[
             "roof",
             "roof_vertex",
+            "roof_core_qty",
             "slab_type",
             "slab_type_layer",
             "shaft",
