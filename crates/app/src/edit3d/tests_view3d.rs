@@ -478,3 +478,41 @@ fn a_saved_view_restored_from_another_level_keeps_home_in_place() {
     let home = r.a.view.nav.home.as_ref().unwrap().0.target.z;
     assert!((home - (z - 3.0)).abs() < 1e-4, "home {home}, was {z} on the level below");
 }
+
+#[test]
+fn ctrl_z_during_a_drag_drops_the_drag_and_nothing_else() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let w = r.walls()[0];
+    r.pick(Target::new(Cat::Wall, w));
+    let ends = |r: &Rig| (r.a.ed.walls[0].a, r.a.ed.walls[0].b);
+    let start = ends(&r);
+    let from = r.screen([1.0, 0.0, 3.0]);
+    let to = r.screen([1.7, 0.0, 3.0]);
+    r.frame(vec![Event::PointerMoved(from)]);
+    r.button(from, true);
+    for k in 1..=4 {
+        r.frame(vec![Event::PointerMoved(from + (to - from) * (k as f32 / 4.0))]);
+    }
+    r.frame(vec![Event::Key { key: Key::Z, physical_key: Some(Key::Z), pressed: true, repeat: false, modifiers: egui::Modifiers::COMMAND }]);
+    assert!(!r.a.view.e3.busy(), "the drag is dropped");
+    r.button(to, false);
+    r.settle();
+    assert_eq!(r.walls(), vec![w], "the wall drawn before the drag stays");
+    assert_eq!(ends(&r), start, "and the release writes nothing");
+}
+
+#[test]
+fn hiding_the_category_of_a_column_leaves_the_other_things() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let w = r.walls()[0];
+    let c = r.column((2.0, 2.0));
+    let c2 = r.column((3.0, 2.0));
+    r.settle();
+    r.a.ed.selection = vec![column_sel(c)];
+    assert!(r.a.run("view.hide_cat_3d"));
+    assert_eq!(r.draws(c, w), (false, true));
+    assert_eq!(r.draws(c2, w), (false, true), "every column");
+    assert!(r.a.view.nav.temp.is_none(), "not the whole class of other things");
+    assert!(r.a.run("view.reveal_3d"));
+    assert_eq!(r.draws(c, w), (true, true));
+}
