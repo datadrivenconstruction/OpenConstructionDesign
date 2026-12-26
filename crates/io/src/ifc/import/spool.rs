@@ -70,7 +70,7 @@ impl Sink {
             #[cfg(test)]
             slow: slow.clone(),
         };
-        let (tx, rx) = sync_channel::<Vec<Item>>(depth);
+        let (tx, rx) = sync_channel::<Vec<Item>>(depth + 6);
         let queued = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let q = queued.clone();
         let writer = std::thread::Builder::new()
