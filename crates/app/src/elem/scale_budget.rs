@@ -156,6 +156,15 @@ fn measure(target: usize, nx: usize, ny: usize, reps: usize, ui: bool) -> Value 
         .collect();
 
     phase("select", t0);
+    // PROBE: frames with a whole storey of walls selected, so the kept reads are full
+    if let Host::App(b) = &mut host {
+        b.a.ed.selection = b.a.ed.walls.iter().map(|w| Sel::Wall(w.id)).collect();
+        for _ in 0..3 {
+            b.frame();
+        }
+        b.a.ed.selection.clear();
+    }
+    let ed = host.ed();
     // IFC export of the whole model, streamed to a file
     let ifc = dir.join("scale.ifc");
     let t = Instant::now();
