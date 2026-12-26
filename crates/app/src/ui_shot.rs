@@ -123,6 +123,7 @@ const ACTIONS: &[&str] = &[
     "drag-at",
     "grip",
     "drop",
+    "assert-grips",
     "tap3d",
     "box",
     "seq",
@@ -341,6 +342,7 @@ fn grip_at(v: &crate::viewport::Viewport, which: &str) -> Option<egui::Pos2> {
     let rect = v.frame_rect()?;
     let aspect = rect.width() / rect.height();
     match which {
+        "boxturn" => None,
         "plane" => crate::view3d::free_plane::pull_at(v, rect, aspect),
         "turn" => crate::view3d::free_plane::knob_at(v, rect, aspect),
         _ => {
@@ -349,7 +351,8 @@ fn grip_at(v: &crate::viewport::Viewport, which: &str) -> Option<egui::Pos2> {
             let hi = c.next()? == '+';
             let face = crate::view3d::boxdrag::Face { axis, hi };
             let b = v.section_box()?;
-            crate::view3d::boxdrag::screen_handles(v, rect, aspect, &b).into_iter().find(|h| h.face == face).map(|h| h.screen)
+            v.section_box()?;
+            v.boxed.placed.iter().find(|h| h.face == face).map(|h| h.screen)
         }
     }
 }
@@ -708,7 +711,9 @@ pub fn run(
                     ("active", Some(c)) => format!("{}{}", ["x", "y", "z"][c.face.axis], if c.face.hi { "+" } else { "-" }),
                     _ => which.to_string(),
                 };
-                let from = grip_at(&app.view, &which).ok_or_else(|| err("that handle is not on the view"))?;
+                let turn_field = || r.ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("layout.v3d_turn"))).map(|f| f.center());
+                let from = if which == "boxturn" { turn_field() } else { grip_at(&app.view, &which) };
+                let from = from.ok_or_else(|| err("that handle is not on the view"))?;
                 let to = if let Some(f) = by.strip_prefix("in:") {
                     // num-lint: script numbers, never typed into the UI
                     let f = f.parse::<f32>().map_err(|_| err("in:F"))?;
@@ -738,6 +743,19 @@ pub fn run(
             "tap3d" => {
                 let at = app.view.screen_of(point3(s, app.ed.elevation)?).ok_or_else(|| err("that point is not in the 3D view"))?;
                 r.pass(&mut app, vec![vec![egui::Event::PointerMoved(at)], vec![btn(at, true)], vec![btn(at, false)]], 2);
+            }
+            "assert-grips" => {
+                let rect = app.view.frame_rect().ok_or_else(|| err("no 3D view"))?;
+                let placed = &app.view.boxed.placed;
+                if placed.len() != 6 {
+                    return Err(err(&format!("{} of 6 box handles", placed.len())));
+                }
+                for (k, h) in placed.iter().enumerate() {
+                    let apart = placed.iter().skip(k + 1).all(|o| o.screen.distance(h.screen) >= 30.0);
+                    if !apart || !crate::view3d::boxdrag::free_spot(&r.ctx, rect, h.screen) {
+                        return Err(err(&format!("the {:?} handle at {:?} is covered", h.face, h.screen)));
+                    }
+                }
             }
             "drop" => {
                 let at = held.take().ok_or_else(|| err("nothing is held"))?;
@@ -1813,12 +1831,49 @@ shot b.png").unwrap_err().contains("line 2"));
         assert!(cut(0, 1) > 1500, "section plane: {}", cut(0, 1));
         assert!(cut(1, 2) > 1500, "flip: {}", cut(1, 2));
         assert!(cut(0, 3) < 300, "plane off: {}", cut(0, 3));
-        assert!(cut(0, 4) > 1500, "face plane: {}", cut(0, 4));
+        assert!(cut(0, 4) < 1500, "a plane laid on a face keeps that face: {}", cut(0, 4));
         assert!(cut(4, 5) > 500, "face plane pulled: {}", cut(4, 5));
         assert!(cut(0, 6) < 300, "face plane off: {}", cut(0, 6));
         assert!(cut(0, 7) > 1500, "typed distance: {}", cut(0, 7));
         assert!(cut(7, 8) < 300, "Enter keeps what was typed: {}", cut(7, 8));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn no_box_handle_lies_under_a_panel_at_laptop_size() {
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let _one = crate::ai::render_off::one_picture();
+        let dir = std::env::temp_dir().join(format!("ddc_ui_clear_{}", std::process::id()));
+        let script = "size 1366x768\nmode rect\nat 0,0\nat 8,5\nkey escape\nmode select\nrun view.3d\nwait 3\n\
+            run view.section_box\nwait 4\nassert-grips\nzoom 2.5\nwait 4\nassert-grips\n";
+        run(&rs, "test".into(), script, &dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_turned_box_and_a_reopened_project_still_cut_by_the_pointer() {
+        let file = std::env::temp_dir().join(format!("ddc_ui_reopen_{}.ddc", std::process::id()));
+        let at = file.to_string_lossy().replace('\\', "/");
+        let body = format!(
+            "run view.section_box\nwait 4\ngrip x+ in:0.5\nwait 4\nshot cut.png canvas\n\
+             grip boxturn 40,0\nwait 4\nshot turned.png canvas\nrun view.section_box\nsave {at}\nopen {at}\nrun view.3d\nwait 4\nquiet\n\
+             shot again.png canvas\nrun view.section_box\nwait 4\ngrip z+ in:0.6\nwait 4\nshot recut.png canvas\n"
+        );
+        let Some((out, dir)) = on_room("reopen", &body) else { return };
+        assert!(differ(&out[0], &out[1]) > 800, "turning the box changes the cut: {}", differ(&out[0], &out[1]));
+        assert!(differ(&out[2], &out[3]) > 1500, "after reopening the box cuts: {}", differ(&out[2], &out[3]));
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_file(&file);
+    }
+
+    #[test]
+    fn a_pull_moves_in_whole_steps_by_zoom() {
+        use crate::view3d::boxdrag::{pull_step, stepped};
+        assert_eq!(pull_step(0.0004), 0.001);
+        assert_eq!(pull_step(0.004), 0.01);
+        assert_eq!(pull_step(0.03), 0.1);
+        assert!((stepped(2.609_224, 0.01) - 2.61).abs() < 1e-6);
+        assert!((stepped(8.400_001, 0.001) - 8.4).abs() < 1e-6);
     }
 
     #[test]

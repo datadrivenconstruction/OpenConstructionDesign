@@ -290,7 +290,8 @@ pub fn show(
     // navigation hint: until the first action in this view (an armed tool is one)
     v.nav.hint_used |= v.modelling;
     v.nav.hint_waits = false;
-    if !v.nav.hint_used && empty.is_none() {
+    // in section mode the section's own hint is the only one
+    if !v.nav.hint_used && empty.is_none() && v.section_box.is_none() && v.free.is_none() {
         let acted = ui.rect_contains_pointer(rect)
             && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
         let seen = hint_seen(&ctx);
@@ -729,7 +730,8 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
                 for k in 0..3 {
                     let p = if hi { &mut b.max } else { &mut b.min };
                     let off = if k == 2 { elevation } else { 0.0 };
-                    let mut x = p[k] as f64 + off;
+                    // the float's noise is not a value: a tenth of a millimetre at most
+                    let mut x = ((p[k] as f64 + off) * 1e4).round() / 1e4;
                     let drag = length_drag(&mut x, u, lim).range(-lim..=lim);
                     let r = ui.add_sized([ctl * 3.0, ctl], drag);
                     typing |= r.has_focus() || r.dragged();
@@ -748,6 +750,7 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
             let mut deg = f64::from(v.turn.to_degrees());
             let drag = crate::ui_kit::angle_drag(&mut deg, 180.0);
             let r = ui.add_sized([ctl * 3.0, ctl], drag);
+            ui.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_turn"), r.rect));
             typing |= r.has_focus() || r.dragged();
             if r.changed() {
                 v.turn = (deg as f32).to_radians();

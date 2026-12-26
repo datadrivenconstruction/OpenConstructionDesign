@@ -1191,6 +1191,18 @@ impl Edit3d {
                 if matches!(g.axis, Axis3::Plane(_)) || matches!(g.role, grips::Role3::Plan(_)) {
                     continue;
                 }
+                // a dimension across a section handle would hide what there is to take
+                let near = view.section_box().is_some()
+                    && cam.to_screen(g.pos).zip(cam.to_screen(g.anchor)).is_some_and(|(a, b)| {
+                        view.boxed.placed.iter().any(|h| {
+                            let ab = b - a;
+                            let t = ((h.screen - a).dot(ab) / ab.length_sq().max(1.0)).clamp(0.0, 1.0);
+                            (a + ab * t).distance(h.screen) < 48.0
+                        })
+                    });
+                if near {
+                    continue;
+                }
                 let v = g.value(g.pos);
                 let angle = matches!(g.axis, Axis3::Ring { .. });
                 let txt = if self.edit_dim.as_ref() == Some(&g.role) {

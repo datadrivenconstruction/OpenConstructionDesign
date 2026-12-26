@@ -93,7 +93,12 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32) -> bo
         let ray = pull.interact_pointer_pos().and_then(|q| v.ray_at(q));
         if let Some(t) = ray.and_then(|r| ray_line_param(&r, p.at, p.n)) {
             v.boxed.hold = true;
-            v.change_cut(|v| v.free = Some(FreePlane { offset: -t, ..p }));
+            let m_per_px = pull_at(v, rect, aspect)
+                .zip(to_screen(v, rect, aspect, p.grip() + p.n))
+                .map_or(0.0, |(a, b)| 1.0 / (b - a).length().max(1e-3));
+            let exact = ui.input(|i| i.modifiers.shift);
+            let offset = if exact { -t } else { super::boxdrag::stepped(-t, super::boxdrag::pull_step(m_per_px)) };
+            v.change_cut(|v| v.free = Some(FreePlane { offset, ..p }));
         }
     }
     if p.turns() {
@@ -161,7 +166,8 @@ pub fn paint(v: &Viewport, ui: &egui::Ui, rect: Rect, aspect: f32) {
         painter.line_segment([at, k], egui::Stroke::new(2.0, pal.selection));
         knob(k, Vec2::ZERO);
     }
-    knob(at, step);
+    let hot = pointer.is_some_and(|m| m.distance(at) <= super::boxdrag::HIT_PX * 0.5);
+    super::boxdrag::arrow(&painter, at, step, hot, pal.selection);
 }
 
 #[cfg(test)]

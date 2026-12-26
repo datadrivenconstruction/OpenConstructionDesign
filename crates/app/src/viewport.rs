@@ -447,7 +447,12 @@ impl Viewport {
             )
             .with_quality(self.nav.quality(Quality::High))
             .with_clip(self.section_box)
-            .with_cut(self.turn, self.free.map(|p| p.half_space()))
+            // 2 mm onto the kept side: a plane laid on a face must not flicker with it
+            .with_cut(self.turn, self.free.map(|p| {
+                let mut h = p.half_space();
+                h.d += 0.002 * h.n.length();
+                h
+            }))
             .with_style(self.nav.drawn_style())
             .with_categories(&cov)
             .with_caps_hidden(self.nav.deco.caps_hidden());
