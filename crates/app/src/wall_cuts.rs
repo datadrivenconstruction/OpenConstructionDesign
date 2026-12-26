@@ -698,7 +698,7 @@ mod tests {
         let ops = vec![vec![Opening { along: 2.0, width: 0.9, sill, height: 1.2 }]];
         let off = WallCuts { on: false, ..Default::default() };
         [c, &off].map(|c| {
-            let w = c.get(&[s.clone()], &[[None, None]], &ops, vec![], height, tol);
+            let w = c.get(std::slice::from_ref(&s), &[[None, None]], &ops, vec![], height, tol);
             let b = (*w.walls[0][0][0]).as_ref().expect("the piece is cut");
             let some = |l: &'_ [(f64, f64)]| !l.is_empty();
             let voids = &c.voids(voids.to_vec());
@@ -801,7 +801,7 @@ mod tests {
         let raised = Strip { base: 0.2, ..s.clone() };
         let high = Strip { height: 3.2, ..s.clone() };
         let win = |along, sill| vec![Opening { along, width: 0.9, sill, height: 1.2 }];
-        let rings = |s: &Strip, b: f64| ddc_geom::arc::arc_walls_with(&[s.clone()], &[b], &[[None, None]], tol).expect("one arc wall").rings.remove(0);
+        let rings = |s: &Strip, b: f64| ddc_geom::arc::arc_walls_with(std::slice::from_ref(s), &[b], &[[None, None]], tol).expect("one arc wall").rings.remove(0);
         let outline = |s: &Strip| layer_footprints(s, &plain_pieces(s), 0, tol).expect("one wall");
         // its top as a neighbour would leave it: one end drawn in
         let drawn_in = |s: &Strip, by: f64| Strip { b: v2(s.b.x - by, s.b.y), ..s.clone() };

@@ -148,9 +148,11 @@ fn rail() -> Sweep {
     Sweep { profile: rect_profile(0.05, 0.1, 1.0, false), s0: 0.5, s1: 4.0, reveal: false, left: true }
 }
 
+type MeshBits = (u32, u32, Vec<[u32; 3]>, Vec<[u32; 3]>);
+
 /// The scene as numbers: element, tag, position bits and triangles of each mesh in order, and
 /// what the build had to say.
-fn exact(ed: &Editor) -> (Vec<(u32, u32, Vec<[u32; 3]>, Vec<[u32; 3]>)>, Vec<String>) {
+fn exact(ed: &Editor) -> (Vec<MeshBits>, Vec<String>) {
     let (s, issues) = ed.scene_report();
     let bits = |m: &ddc_render::SceneMesh| m.positions.iter().map(|p| p.map(f32::to_bits)).collect();
     (s.meshes.iter().map(|m| (m.element, m.tag, bits(m), m.triangles.clone())).collect(), issues)
