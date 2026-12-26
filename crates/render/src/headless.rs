@@ -2230,6 +2230,8 @@ mod tests {
     /// plain sample, which is the frame a fresh renderer draws: nothing changes while moving.
     #[test]
     fn a_still_realistic_frame_gathers_samples_then_rests() {
+        // other tests publish textures, and a live still starts over on new ones by design: take their turn
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
         let (s, cam) = box_on_plate();
         let mut v = match Views::new(&s, 1, (128, 64)) {
             Ok(v) => v,
