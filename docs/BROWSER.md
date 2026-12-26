@@ -55,7 +55,8 @@ are saved with the next change. Where a worker cannot start, the same check runs
 2 MiB slices. The card speaks English, German, Spanish, Arabic, Japanese and Russian (other
 languages: English). Drawing uses WebGL2, or WebGPU where the browser has it. On a touch device without
 a mouse, trackpad or pen the editor opens view only (`tools/web/device.js`, one rule for every page) and says
-so in a line with an "Edit anyway" button; the size of the window or screen does not count. The database itself refuses every write in that mode, with one
+so in a line with an "Edit anyway" button; the size of the window or screen does not count. The build writes
+that file into `ddc-editor.js`, so a host needs no further file for it. The database itself refuses every write in that mode, with one
 exception for a person who may edit the project: the touch sheet.
 
 The touch sheet appears at the bottom when elements are selected. It lists their properties (common

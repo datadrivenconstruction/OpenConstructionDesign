@@ -53,7 +53,7 @@ const T = {
 const SAME = { nb: "no", nn: "no", iw: "he", tl: "fil" };
 
 /** The line at the bottom of `parent`; `onEdit` runs when the person chooses to edit all the same. */
-export function lookOnlyNote(parent, { lang = "en", dark = false, onEdit }) {
+export function lookOnlyNote(parent, { lang = "en", dark = false, onEdit, onClose }) {
   const base = String(lang || "en").toLowerCase().split(/[-_]/)[0];
   const code = SAME[base] || base;
   const [said, edit, close] = T[code] || T.en;
@@ -75,7 +75,7 @@ export function lookOnlyNote(parent, { lang = "en", dark = false, onEdit }) {
     });
     return b;
   };
-  box.append(text, button(edit, edit, "background:#2f6fde;color:#fff", onEdit), button("×", close, "min-width:44px;background:transparent;color:inherit"));
+  box.append(text, button(edit, edit, "background:#2f6fde;color:#fff", onEdit), button("×", close, "min-width:44px;background:transparent;color:inherit", onClose));
   parent.appendChild(box);
   return box;
 }

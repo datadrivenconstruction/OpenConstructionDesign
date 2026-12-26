@@ -7,9 +7,10 @@ import { readFileSync } from "node:fs";
 const html = readFileSync(process.argv[2], "utf8");
 const script = html.split('<script type="module">')[1].split("</script>")[0]
   .replace(/import\(`\.\/\$\{at\("ddc_web_editor\.js"\)\}`\)/, "globalThis.__glue")
-  .replace(/import\(`\.\/\$\{at\("device\.js"\)\}`\)/, "globalThis.__device");
+  .replace(/import\(`\.\/\$\{at\("device\.js"\)\}`\)/, "globalThis.__device()");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = [];
+let view = null;
 const made = {};
 const element = (id) => (made[id] ??= {
   id, style: {}, lastChild: {}, textContent: "", children: [], setAttribute() {}, focus() {}, remove() {},
@@ -22,12 +23,14 @@ class WebEditor {
   async start() {}
   set_locale() { this.ask("i18n/ar.json"); }
   add_asset(p) { log.push(p); if (p === "i18n/ar.json") this.ask("fonts/NotoSansArabic.ttf"); }
-  set_ai_host() {} load_model() {} set_project_name() {} set_view_only() {} on_select() {}
+  set_ai_host() {} load_model() {} set_project_name() {} set_view_only(v) { view = v; } on_select() {}
   revision() { return 0; }
   levels() { return '{"levels":[],"current":0}'; }
   first_frame_ms() { return 1; }
 }
-globalThis.__device = import(new URL("./device.js", import.meta.url));
+// further arguments: "no-rule" = the bundle lacks device.js, "touch" = a touch screen without a mouse
+globalThis.__device = () => import(new URL(process.argv.includes("no-rule") ? "./missing.js" : "./device.js", import.meta.url));
+if (process.argv.includes("touch")) Object.defineProperty(globalThis.navigator, "maxTouchPoints", { value: 5, configurable: true });
 globalThis.__glue = { default: async () => {}, WebEditor };
 globalThis.document = { getElementById: element, documentElement: {} };
 globalThis.window = {};
@@ -55,5 +58,5 @@ globalThis.fetch = async (url) => {
 };
 await import(`data:text/javascript,${encodeURIComponent(script)}`);
 for (let t = 0; t < 200 && !(log.includes("shown") && log.includes("fonts/NotoSansArabic.ttf")); t++) await sleep(10);
-console.log(JSON.stringify({ log, fetched }));
+console.log(JSON.stringify({ log, fetched, view }));
 process.exit(0);

@@ -395,6 +395,13 @@ class T:
                 assert not p.ev("window.ddc.ed.view_only()") and note.count() == 0, f"{name}: Edit anyway did not turn editing on"
             assert not p.errors, f"{name}: {p.errors[:3]}"
             ctx.close()
+        # a page newer than its bundle: the rule's file is missing
+        ctx = self.browser.new_context(viewport={"width": 1280, "height": 720})
+        ctx.route("**/device.js*", lambda r: r.fulfill(status=404))
+        p = Page(ctx, f"{base}/?lang=en", self.ext)
+        p.g.wait_for_function("window.ddc && window.ddc.started", timeout=240_000)
+        assert not p.ev("window.ddc.ed.view_only()"), "without device.js a mouse still edits"
+        ctx.close()
 
     def run(self):
         names = sorted(n for n in dir(self) if re.match(r"web_\d", n))

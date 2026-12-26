@@ -16,7 +16,8 @@
   // ?view forces view-only, ?edit forces editing (default: device.js);
   // #m=... is a shared read-only model (share.js), opened in view-only mode
   import init, { WebEditor } from "./pkg/ddc_web_editor.js";
-  import { lookOnly, lookOnlyNote } from "./device.js";
+  // without the file the editor starts all the same
+  const { lookOnly = () => navigator.maxTouchPoints > 0 && !matchMedia("(any-pointer: fine)").matches, lookOnlyNote = () => {} } = await import("./device.js").catch(() => ({}));
   const q = new URLSearchParams(location.search);
   const t0 = performance.now();
   const wasm = await init();

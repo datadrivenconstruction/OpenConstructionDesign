@@ -1,5 +1,5 @@
 // Drives tools/web/entry.js with a stand-in wasm module and page, prints what it posted and called
-// as JSON (binary fields as "<n bytes>"). Run by tools/test_web_entry.py: node entry_harness.mjs <entry.js>
+// as JSON (binary fields as "<n bytes>"). Run by tools/test_web_entry.py: node entry_harness.mjs <ddc-editor.js>
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -200,7 +200,6 @@ async function answerFiles(h, posted, from) {
 const entry = process.argv[2];
 const dir = mkdtempSync(join(tmpdir(), "ddc-entry-"));
 copyFileSync(entry, join(dir, "ddc-editor.js"));
-copyFileSync(new URL("./device.js", import.meta.url), join(dir, "device.js"));
 writeFileSync(join(dir, "ddc_web_editor.js"), FAKE);
 // the bundle folder: a manifest with two on-demand files, one of them altered after hashing
 const hex = async (b) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -686,7 +685,7 @@ out.push(await run(mount, "touch_view", 700, async ({ h, ed, posted, el }) => {
   return { shown, wrote: calls.filter((c) => c === "touch_set" || c === "touch_remark").length, allowed, saves: posted.filter((m) => m.type === "save" || m.type === "dirty").length, back };
 }));
 
-const lookNote = (el) => el.children.find((c) => c.attrs.role === "status" && c.children.length === 3 && c.children[1].tag === "button");
+const lookNote = (el) => el.children.find((c) => c.attrs.role === "status" && !c.removed && c.children.length === 3 && c.children[1].tag === "button");
 out.push(await run(mount, "touch_wide", 1400, async ({ h, ed, posted, el }) => {
   h.post(open("edit", true, true));
   await answerFiles(h, posted, 0);
@@ -697,6 +696,26 @@ out.push(await run(mount, "touch_wide", 1400, async ({ h, ed, posted, el }) => {
   const note = !!lookNote(el);
   h.unmount();
   return { shown, allowed, note };
+}));
+
+out.push(await run(mount, "look_sheet", 700, async ({ h, ed, posted, el }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  const seen = () => lookNote(el)?.style.display;
+  const pick = (keys) => ed.select(JSON.stringify(keys.map((element_key) => ({ element_key }))));
+  ed.sheet = { n: 1, remark: "seen", rows: ROWS };
+  const r = { first: seen() };
+  pick(["b1/s01/wall"]);
+  r.withSheet = [!!region(el), seen()];
+  h.post({ bridge: 1, type: "settings", locale: "es", theme: "dark" });
+  r.settings = [lookNote(el)?.children[1].textContent, seen()];
+  pick([]);
+  r.after = [!!region(el), seen()];
+  lookNote(el)?.children[2].fire("click");
+  h.post({ bridge: 1, type: "settings", locale: "de", theme: "light" });
+  r.closed = !lookNote(el);
+  h.unmount();
+  return r;
 }));
 
 for (const [name, mode] of [["anyway", "edit"], ["anyway_view", "view"]]) {

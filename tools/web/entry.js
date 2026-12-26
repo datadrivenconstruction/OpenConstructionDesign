@@ -945,6 +945,7 @@ export async function mount(element, host) {
     if (!want) {
       st.sheet?.box.remove();
       st.sheet = null;
+      showLook();
       return;
     }
     const t = touchText(st.loc);
@@ -1070,6 +1071,12 @@ export async function mount(element, host) {
     box.appendChild(say);
     element.appendChild(box);
     st.sheet = sheet;
+    showLook();
+  }
+
+  /** The view-only line gives way to the touch sheet: it would lie over the rows. */
+  function showLook() {
+    if (st.look) st.look.style.display = st.sheet ? "none" : "flex";
   }
 
   /** The touch sheet wrote a value or a remark: it is a draft edit like any other. */
@@ -1514,7 +1521,8 @@ export async function mount(element, host) {
       if (st.open && !st.loading) applyMode();
       drawSheet();
     };
-    st.look = lookOnlyNote(element, { lang: st.loc, dark: st.dark, onEdit });
+    st.look = lookOnlyNote(element, { lang: st.loc, dark: st.dark, onEdit, onClose: () => (st.lookClosed = true) });
+    showLook();
   }
 
   /** Open again while edits wait to be saved: the model stays. After a revision made from this very
@@ -1776,6 +1784,11 @@ export async function mount(element, host) {
         case "settings":
           st.loc = msg.locale || "en";
           st.dark = msg.theme === "dark";
+          if (st.look && !st.lookClosed) {
+            st.look.remove();
+            st.look = null;
+            sayLookOnly();
+          }
           drawSheet();
           ed.set_locale(msg.locale || "en");
           ed.set_theme(msg.theme === "dark" ? "dark" : "light");

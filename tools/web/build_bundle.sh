@@ -64,7 +64,7 @@ else
   echo "== wasm-opt not found: the wasm stays as wasm-bindgen wrote it"
 fi
 
-sed "s/__VERSION__/$version/" "$WEB/entry.js" > "$STAGE/ddc-editor.js"
+"$PY" "$WEB/bundle_manifest.py" entry "$STAGE/ddc-editor.js" --version "$version"
 cp "$WEB/share.js" "$WEB/ifc_worker.js" "$WEB/device.js" "$STAGE/"  # share link + open own IFC (demo/viewer pages)
 "$PY" "$WEB/bundle_manifest.py" assets "$STAGE" --ui "$ROOT/crates/ui"
 "$PY" "$WEB/bundle_manifest.py" write "$STAGE" --version "$version" --entry ddc-editor.js

@@ -8,6 +8,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -27,8 +28,12 @@ def errors(msg):
 class WebEntry(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        out = subprocess.run(["node", str(WEB / "entry_harness.mjs"), str(WEB / "entry.js")],
-                             capture_output=True, encoding="utf-8", timeout=300, check=True).stdout
+        # the entry as a bundle delivers it, with no device.js beside it
+        with tempfile.TemporaryDirectory() as tmp:
+            entry = Path(tmp) / "ddc-editor.js"
+            bm.main(["entry", str(entry), "--version", "0.0.0"])
+            out = subprocess.run(["node", str(WEB / "entry_harness.mjs"), str(entry)],
+                                 capture_output=True, encoding="utf-8", timeout=300, check=True).stdout
         cls.runs = {r["name"]: r for r in json.loads(out)}
 
     def types(self, name):
@@ -320,6 +325,12 @@ console.log(JSON.stringify(said));
         r = self.runs["anyway_view"]
         self.assertEqual((r.get("note"), r["after"], r["saved"]), (None, True, False), "nobody edits without the right to")
 
+    def test_the_view_only_line_gives_way_to_the_touch_sheet(self):
+        r = self.runs["look_sheet"]
+        self.assertEqual((r["first"], r["withSheet"], r["after"]), ("flex", [True, "none"], [False, "flex"]))
+        self.assertEqual(r["settings"], ["Editar de todos modos", "none"], "new language, still behind the sheet")
+        self.assertTrue(r["closed"], "a closed line stays closed")
+
     def test_a_wide_screen_has_no_touch_sheet(self):
         r = self.runs["touch_wide"]
         self.assertEqual((r["shown"], r["allowed"]), (False, False))
@@ -539,6 +550,8 @@ console.log(JSON.stringify(said));
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class LookOnly(unittest.TestCase):
+    STAND_IN = 'lookOnly = () => navigator.maxTouchPoints > 0 && !matchMedia("(any-pointer: fine)").matches'
+
     def test_only_touch_without_any_fine_pointer_opens_view_only(self):
         # touch points, any-pointer fine, main pointer fine, window width, view only
         cases = {"mouse 1366": (0, 1, 1, 1366, 0), "mouse 683": (0, 1, 1, 683, 0), "touch laptop": (10, 1, 1, 1280, 0),
@@ -555,6 +568,10 @@ console.log(JSON.stringify(said));"""
         for page in ("index.html", "site.html", "demo.html", "entry.js"):
             text = (WEB / page).read_text(encoding="utf-8")
             self.assertIn("lookOnly()", text, page)
+            if page != "entry.js":  # the bundle may lack the file: the same rule stands in
+                self.assertEqual(text.count(self.STAND_IN), 1, page)
+                self.assertRegex(text, r'device\.js"?\)?\}?`?"?\)\.catch\(\(\) => \(\{\}\)\)', page)
+                text = text.replace(self.STAND_IN, "")
             self.assertNotRegex(text, r"innerWidth\s*<|pointer: *(fine|coarse)|screen\.(width|height)", page)
 
 
@@ -566,6 +583,14 @@ class WebDemo(unittest.TestCase):
         run = json.loads(out)
         self.assertEqual(run["log"], ["i18n/ar.json", "fonts/NotoSansArabic.ttf", "shown"])
         self.assertEqual(run["fetched"].count("manifest.json"), 1)
+
+    def test_a_bundle_without_the_device_rule_still_starts(self):
+        for touch in ([], ["touch"]):
+            out = subprocess.run(["node", str(WEB / "demo_harness.mjs"), str(WEB / "demo.html"), "no-rule", *touch],
+                                 capture_output=True, encoding="utf-8", timeout=120, check=True).stdout
+            run = json.loads(out)
+            self.assertIn("shown", run["log"])
+            self.assertEqual(run["view"], bool(touch))
 
 
 if __name__ == "__main__":

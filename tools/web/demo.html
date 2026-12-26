@@ -192,7 +192,7 @@
     };
     const wasm = fetchBytes(at("ddc_web_editor_bg.wasm"), size, (g, n) => { w = [g, n]; progress(); });
     const model = fetchBytes(`${project}?v=${V}`, 0, (g, n) => { m = [g, n]; progress(); }).then((b) => b.arrayBuffer());
-    const glue = import(`./${at("ddc_web_editor.js")}`), device = import(`./${at("device.js")}`);
+    const glue = import(`./${at("ddc_web_editor.js")}`), device = import(`./${at("device.js")}`).catch(() => ({}));
     const bytes = await wasm; await model;
     enter(1);
     const { default: init, WebEditor } = await glue;
@@ -207,7 +207,8 @@
     enter(3); await paint();
     ed.load_model(new Uint8Array(await model));
     ed.set_project_name(t.name);
-    const { lookOnly, lookOnlyNote } = await device;
+    // a bundle of another version may lack the file: the editor starts all the same
+    const { lookOnly = () => navigator.maxTouchPoints > 0 && !matchMedia("(any-pointer: fine)").matches, lookOnlyNote = () => {} } = await device;
     const small = lookOnly();
     ed.set_view_only(small);
     rev0 = ed.revision();

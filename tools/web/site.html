@@ -82,7 +82,8 @@
 
   try {
     const sample = q.has("new") ? null : fetch(`${project}?v=${V}`).then((r) => (r.ok ? r.arrayBuffer() : null), () => null);
-    const { lookOnly, lookOnlyNote } = await import(`./${at("device.js")}`);
+    // a bundle of another version may lack the file: the editor starts all the same
+    const { lookOnly = () => navigator.maxTouchPoints > 0 && !matchMedia("(any-pointer: fine)").matches, lookOnlyNote = () => {} } = await import(`./${at("device.js")}`).catch(() => ({}));
     const { default: init, WebEditor } = await import(`./${at("ddc_web_editor.js")}`);
     await init({ module_or_path: wasm() });
     $("ttl").textContent = "Starting the editor…";
