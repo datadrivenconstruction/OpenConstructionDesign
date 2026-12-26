@@ -379,7 +379,13 @@ class T:
         ctx = self.context({"width": 900, "height": 620})
         ctx.add_init_script("localStorage.setItem('ddc.prefs', 'gfx_level=balanced\\n')")
         p = self.demo(ctx)
+        # a screen this low is taken for a tablet, which only shows the model
+        p.ev("window.ddc.ed.set_view_only(false)")
         p.act(lambda: p.key("Control+3"))
+
+        def edit(js, want):
+            got = p.ev(js)
+            assert got == want, f"{js}: {got!r}"
 
         def maps():
             t = p.ev("window.ddc.ed.shadow_probe()")
@@ -423,8 +429,8 @@ class T:
             # an edit and its undo draw every map anew, for the same model
             for _ in range(2):
                 p.act(lambda: p.ev("window.ddc.ed.select_wall(0)"))
-                p.act(lambda: p.ev("window.ddc.ed.move_selection(0.5, 0.5)"))
-                p.act(lambda: p.ev("window.ddc.ed.run_command('edit.undo')"))
+                p.act(lambda: edit("window.ddc.ed.move_selection(0.5, 0.5)", ""))
+                p.act(lambda: edit("window.ddc.ed.run_command('edit.undo')", True))
                 p.key("Escape")
             want, fresh = middle(), exact()
             print(f"    {name}: (redraws, maps) {before} turned {after} edited {fresh}", flush=True)
