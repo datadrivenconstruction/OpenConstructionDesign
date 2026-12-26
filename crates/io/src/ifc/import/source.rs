@@ -511,7 +511,7 @@ pub(super) fn finish(
     if let Some(f) = &pl.file {
         stamp_db(db, &source, &f.stamp, None)?;
     }
-    note_shared_base(db, &source)?;
+    note_shared_base(db, snaps, &source)?;
     Ok(deleted.len())
 }
 
