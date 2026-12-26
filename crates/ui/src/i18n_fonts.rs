@@ -24,14 +24,16 @@ pub enum Script {
     Math,
     /// Box drawing and block elements (the text caret); always loaded.
     Blocks,
-    /// Monochrome emoji in user text; always loaded.
+    /// Monochrome emoji in user text; the browser build fetches it for the first one on screen.
     Emoji,
+    /// The few emoji the interface itself draws; the browser build carries them in place of `Emoji`.
+    Marks,
     /// Letters of the language names, so the language list reads in every language; always loaded.
     Names,
 }
 
 impl Script {
-    pub const ALL: [Script; 14] = [
+    pub const ALL: [Script; 15] = [
         Script::Arabic,
         Script::Hebrew,
         Script::Devanagari,
@@ -45,6 +47,7 @@ impl Script {
         Script::Math,
         Script::Blocks,
         Script::Emoji,
+        Script::Marks,
         Script::Names,
     ];
 
@@ -64,6 +67,7 @@ impl Script {
             Script::Math => "ddc.i18n.math",
             Script::Blocks => "ddc.i18n.blocks",
             Script::Emoji => "ddc.i18n.emoji",
+            Script::Marks => "ddc.i18n.marks",
             Script::Names => "ddc.i18n.names",
         }
     }
@@ -84,13 +88,14 @@ impl Script {
             Script::Math => "NotoSansMath.ttf",
             Script::Blocks => "NotoSansMono.ttf",
             Script::Emoji => "NotoEmoji.ttf",
+            Script::Marks => "NotoEmojiMarks.ttf",
             Script::Names => "NotoLanguageNames.ttf",
         }
     }
 
     /// Loaded in every language; the browser build carries only these inside.
     pub fn always(self) -> bool {
-        matches!(self, Script::Symbols | Script::Math | Script::Blocks | Script::Emoji | Script::Names)
+        always(cfg!(feature = "external-assets")).contains(&self)
     }
 
     /// Nothing more to wait for: the bytes are in, or the browser build could not fetch them.
@@ -127,6 +132,7 @@ impl Script {
             Script::Math => include_bytes!("../assets/fonts/i18n/NotoSansMath.ttf"),
             Script::Blocks => include_bytes!("../assets/fonts/i18n/NotoSansMono.ttf"),
             Script::Emoji => include_bytes!("../assets/fonts/i18n/NotoEmoji.ttf"),
+            Script::Marks => include_bytes!("../assets/fonts/i18n/NotoEmojiMarks.ttf"),
             Script::Names => include_bytes!("../assets/fonts/i18n/NotoLanguageNames.ttf"),
         }
     }
@@ -137,11 +143,17 @@ impl Script {
             Script::Symbols => include_bytes!("../assets/fonts/i18n/NotoSansSymbols2.ttf"),
             Script::Math => include_bytes!("../assets/fonts/i18n/NotoSansMath.ttf"),
             Script::Blocks => include_bytes!("../assets/fonts/i18n/NotoSansMono.ttf"),
-            Script::Emoji => include_bytes!("../assets/fonts/i18n/NotoEmoji.ttf"),
+            Script::Marks => include_bytes!("../assets/fonts/i18n/NotoEmojiMarks.ttf"),
             Script::Names => include_bytes!("../assets/fonts/i18n/NotoLanguageNames.ttf"),
             _ => &[],
         }
     }
+}
+
+/// Faces of every language; `web`: the emoji face (half a megabyte packed) stays outside.
+fn always(web: bool) -> [Script; 5] {
+    let emoji = if web { Script::Marks } else { Script::Emoji };
+    [Script::Symbols, Script::Math, Script::Blocks, emoji, Script::Names]
 }
 
 /// Scripts the interface in `lang` needs beyond DDC Sans.
@@ -158,7 +170,7 @@ pub fn scripts_for(lang: Lang) -> Vec<Script> {
         Lang::Ko => vec![Script::Korean],
         _ => vec![],
     };
-    v.extend([Script::Symbols, Script::Math, Script::Blocks, Script::Emoji, Script::Names]);
+    v.extend(always(cfg!(feature = "external-assets")));
     v
 }
 
@@ -172,7 +184,7 @@ fn bit(s: Script) -> u16 {
     1 << Script::ALL.iter().position(|x| *x == s).unwrap_or(0)
 }
 
-/// Faces that may draw a letter DDC Sans lacks, best first; empty for other characters.
+/// Faces that may draw a letter or an emoji DDC Sans lacks, best first; empty for other characters.
 fn faces_of(c: char) -> &'static [Script] {
     match c as u32 {
         0x0590..=0x05FF | 0xFB1D..=0xFB4F => &[Script::Hebrew],
@@ -186,6 +198,7 @@ fn faces_of(c: char) -> &'static [Script] {
         0x3000..=0x303F | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF => {
             &[Script::ChineseSc, Script::Japanese, Script::Korean]
         }
+        0x2139 | 0x2300..=0x23FF | 0x2600..=0x27BF | 0x2B00..=0x2BFF | 0x3297 | 0x3299 | 0x1F000..=0x1FAFF => &[Script::Emoji],
         _ => &[],
     }
 }
@@ -488,6 +501,33 @@ mod tests {
         assert_eq!(wanted(vec!['ア', '幅'], 0, 0, 0), jp, "kana names the face that has both");
         assert_eq!(wanted(vec!['幅'], sc, sc, sc), sc | jp, "arrived and lacks the letter: the next one");
         assert_eq!(wanted(vec!['幅'], 0, jp, jp), sc, "the Japanese face failed: the next one is not blocked");
+    }
+
+    /// The browser build: the emoji the interface draws are inside, any other one brings the full face.
+    #[test]
+    fn the_browser_build_carries_the_interface_emoji_and_fetches_the_rest() {
+        assert!(always(false).contains(&Script::Emoji) && !always(false).contains(&Script::Marks));
+        assert!(always(true).contains(&Script::Marks) && !always(true).contains(&Script::Emoji));
+        let has = |s: Script, c: char| {
+            let f = ttf_parser::Face::parse(s.embedded(), 0).unwrap();
+            f.glyph_index(c).and_then(|g| f.glyph_hor_advance(g))
+        };
+        let inside = |c: char| always(true).into_iter().any(|s| has(s, c).is_some());
+        for c in UI_MARKS {
+            assert!(inside(c), "U+{:04X}", c as u32);
+        }
+        for c in ['\u{1f512}', '\u{1f513}'] {
+            assert_eq!(has(Script::Marks, c), has(Script::Emoji, c), "U+{:04X}", c as u32);
+        }
+        for &l in Lang::ALL {
+            let lost: String = shipped_text(l)
+                .chars()
+                .filter(|c| faces_of(*c) == [Script::Emoji] && has(Script::Emoji, *c).is_some() && !inside(*c))
+                .collect();
+            assert_eq!(lost, "", "{}: emoji of the interface texts belong in NotoEmojiMarks", l.code());
+        }
+        assert_eq!(wanted(vec!['\u{1f600}'], 0, 0, 0), bit(Script::Emoji));
+        assert_eq!(wanted(vec!['\u{1f600}'], 0, bit(Script::Emoji), bit(Script::Emoji)), 0, "asked for once");
     }
 
     #[test]

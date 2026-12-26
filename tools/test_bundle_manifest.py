@@ -57,11 +57,12 @@ class BundleManifest(unittest.TestCase):
             (ui / "data/help" / code).mkdir(parents=True)
             (ui / "data/help" / code / "walls.md").write_text(f"# {code} wäll\n", encoding="utf-8")
         (ui / "assets/fonts/i18n").mkdir(parents=True)
-        for f in ["NotoSansSC.ttf", "NotoEmoji.ttf"]:
+        for f in ["NotoSansSC.ttf", "NotoEmoji.ttf", "NotoEmojiMarks.ttf"]:
             (ui / "assets/fonts/i18n" / f).write_bytes(b"ttf")
         for f in ["DDCSans-Regular.ttf", "IBMPlexSans-Regular.ttf"]:
             (ui / "assets/fonts" / f).write_bytes(b"ttf")
-        self.assertEqual(bm.assets(self.dist, ui), ["i18n/de.json", "i18n/ru.json", "help/de.json", "fonts/NotoSansSC.ttf",
+        self.assertEqual(bm.assets(self.dist, ui), ["i18n/de.json", "i18n/ru.json", "help/de.json", "fonts/NotoEmoji.ttf",
+                                                     "fonts/NotoSansSC.ttf",
                                                      "fonts/IBMPlexSans-Regular.ttf"])
         self.assertEqual(json.loads((self.dist / "help/de.json").read_text(encoding="utf-8")), {"walls.md": "# de wäll\n"})
         self.assertEqual(json.loads((self.dist / "i18n/de.json").read_text(encoding="utf-8")), {"k": "b", "x": "1"})

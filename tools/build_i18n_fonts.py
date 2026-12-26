@@ -6,6 +6,7 @@
 Usage:  python tools/build_i18n_fonts.py fetch [SRC_DIR] [NAME..]   download the pinned sources (~40 MB)
         python tools/build_i18n_fonts.py build [SRC_DIR] [NAME..]   instantiate Regular (wght 400), subset, write TTFs
         python tools/build_i18n_fonts.py names                      the letters of the language names, from the built TTFs
+        python tools/build_i18n_fonts.py marks                      the emoji the interface draws, from the built NotoEmoji
         python tools/build_i18n_fonts.py shaping [SRC_DIR]          the five script faces WITH layout tables, for the PDF writer
 Needs fonttools (MIT): pip install fonttools. SRC_DIR defaults to target/i18n_font_src (untracked).
 
@@ -201,7 +202,30 @@ def names(src=None, only=()):
     print(f"NotoLanguageNames: {os.path.getsize(dst)} bytes, {len(out.getBestCmap())} code points")
 
 
+# locks of the property rows; joiners and variation signs draw nothing
+MARKS = [0x200D, 0x20E3, 0xFE0F, 0x1F512, 0x1F513]
+
+
+def marks(src=None, only=()):
+    """The browser build carries these and fetches the whole emoji face on demand."""
+    from fontTools import subset
+    from fontTools.ttLib import TTFont
+
+    f = TTFont(os.path.join(OUT, "NotoEmoji.ttf"), recalcTimestamp=False)
+    opt = subset.Options()
+    opt.layout_features = []
+    opt.glyph_names = False
+    opt.notdef_outline = True
+    opt.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14]
+    sub = subset.Subsetter(opt)
+    sub.populate(unicodes=MARKS)
+    sub.subset(f)
+    dst = os.path.join(OUT, "NotoEmojiMarks.ttf")
+    f.save(dst)
+    print(f"NotoEmojiMarks: {os.path.getsize(dst)} bytes, {len(f.getBestCmap())} code points")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "build"
     src = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "target", "i18n_font_src")
-    {"fetch": fetch, "build": build, "names": names, "shaping": shaping}[cmd](src, tuple(sys.argv[3:]))
+    {"fetch": fetch, "build": build, "names": names, "marks": marks, "shaping": shaping}[cmd](src, tuple(sys.argv[3:]))
