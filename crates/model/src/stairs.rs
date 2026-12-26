@@ -534,6 +534,10 @@ pub fn put_stair(db: &Connection, s: &StairSpec, id: Option<i64>) -> Result<i64,
 pub fn put_railing(db: &Connection, s: &RailingSpec, id: Option<i64>) -> Result<i64, Error> {
     spec_railing(db, s)?;
     if let Some(old) = id {
+        // the pin triggers watch only its level once it has a host
+        if crate::groups::is_pinned_in(db, "railing", old)? {
+            return Err(Error::Invalid(format!("{}: railing {old}", crate::groups::PINNED_MSG)));
+        }
         db.execute("DELETE FROM railing_vertex WHERE railing=?1", [old])?;
         db.execute("DELETE FROM railing_host WHERE railing=?1", [old])?;
     }
