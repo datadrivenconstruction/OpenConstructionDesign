@@ -492,6 +492,28 @@ fn an_import_taken_back_alone_and_brought_back_leaves_the_project_as_it_was() {
     }
 }
 
+/// A changed build-up gets a type of its own; the same file read again uses that one.
+#[test]
+fn a_changed_type_is_made_once_however_often_its_file_is_read() {
+    let (mut p, level, _) = house();
+    let slab_type = p.add_slab_type("S", &[LayerSpec { material: "Concrete".into(), thickness: 0.25 }]).unwrap();
+    p.add_slab(&SlabSpec { level, slab_type, offset: 0.0, outer: ring(0.0, 0.0, 12.0, 4.0), holes: vec![] }).unwrap();
+    let first = export_ifc(&p).unwrap();
+    sql(&p, "UPDATE wall_type_layer SET thickness=0.3; UPDATE slab_type_layer SET thickness=0.3");
+    let second = export_ifc(&p).unwrap();
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, first.as_bytes()).unwrap();
+    let old = (count(&m, "wall_type"), count(&m, "slab_type"));
+    import_ifc(&mut m, second.as_bytes()).unwrap();
+    let types = ["SELECT * FROM wall_type", "SELECT * FROM slab_type", "SELECT id, wtype FROM wall", "SELECT id, stype FROM slab"];
+    let once = rows(&m, &types);
+    assert_eq!((count(&m, "wall_type"), count(&m, "slab_type")), (old.0 + 1, old.1 + 1));
+    for _ in 0..2 {
+        import_ifc(&mut m, second.as_bytes()).unwrap();
+        assert_eq!(rows(&m, &types), once);
+    }
+}
+
 /// What was set here on an imported railing outlives another import, and its undo.
 #[test]
 fn another_import_keeps_the_own_properties_and_the_phase_of_a_railing() {
@@ -580,7 +602,7 @@ fn undo_of_an_import_takes_rows_on_free_ids_back() {
     let (was, all, old) = (read(&m), project(&m), stand(&m));
     let top = TABLES.map(|t| m.sql().query_row(&format!("SELECT max(rowid) FROM {t}"), [], |r| r.get::<_, i64>(0)).unwrap());
     import_ifc(&mut m, second.as_bytes()).unwrap();
-    let (new, two) = (stand(&m), project(&m));
+    let (new, two) = (stand(&m), untimed(&m));
     let hit = (0..TABLES.len())
         .filter(|&i| {
             let below = rows(&m, &[&format!("SELECT rowid FROM {} WHERE rowid<={}", TABLES[i], top[i])]).len();
@@ -597,7 +619,7 @@ fn undo_of_an_import_takes_rows_on_free_ids_back() {
     assert!(left.is_empty(), "not as before the import: {left:#?}");
     same(&project(&m), &all, "the second import undone");
     import_ifc(&mut m, second.as_bytes()).unwrap();
-    same(&project(&m), &two, "the second import redone");
+    same(&untimed(&m), &two, "the second import redone");
 }
 
 /// The railing put on a slab edge here is on it again after the undo, and on none that had none.
@@ -713,11 +735,21 @@ fn undo_of_an_import_takes_two_zones_of_one_id_back() {
 /// Tables an undone import may leave changed, each with the reason.
 const NOT_CONTENT: &[(&str, &str)] = &[("op", "the undo log itself")];
 
-/// Columns left out of the comparison, each with its reason; the rows still count.
-const NOT_COMPARED: &[(&str, &str, &str)] = &[("src_batch", "at", "the second an import ran, a redo runs later")];
+/// The second an import ran: undo brings it back, a redo reads the file later. Left out of the
+/// comparison with a redo alone; the rows still count.
+const RUN_AT: &[(&str, &str)] = &[("src_batch", "at"), ("src_file", "first_import"), ("src_file", "imported_at")];
 
 /// Rows of every table of the project but [`NOT_CONTENT`]; an empty table is as good as none.
 fn project(m: &Model) -> BTreeMap<String, Vec<String>> {
+    project_but(m, &[])
+}
+
+/// [`project`] for the comparison of an import with its redo.
+fn untimed(m: &Model) -> BTreeMap<String, Vec<String>> {
+    project_but(m, RUN_AT)
+}
+
+fn project_but(m: &Model, skip: &[(&str, &str)]) -> BTreeMap<String, Vec<String>> {
     let tables: Vec<String> = m
         .sql()
         .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
@@ -733,7 +765,7 @@ fn project(m: &Model) -> BTreeMap<String, Vec<String>> {
             let mut st = m.sql().prepare("SELECT name FROM pragma_table_info(?1)").unwrap();
             let names = st.query_map([&t], |r| r.get::<_, String>(0)).unwrap().map(|c| c.unwrap());
             let cols: Vec<String> = names
-                .filter(|c| !NOT_COMPARED.iter().any(|n| n.0 == t && n.1 == c))
+                .filter(|c| !skip.iter().any(|n| n.0 == t && n.1 == c))
                 .map(|c| format!("\"{c}\""))
                 .collect();
             let all = rows(m, &[&format!("SELECT {} FROM \"{t}\"", cols.join(","))]);
@@ -777,19 +809,20 @@ fn undo_of_an_import_leaves_no_trace() {
     let mut m = Model::open(":memory:").unwrap();
     let empty = project(&m);
     read(&mut m, &first);
-    let one = project(&m);
+    let (mut one, one_read) = (project(&m), untimed(&m));
     let missing: Vec<&str> = FILLED.into_iter().filter(|t| !one.contains_key(*t)).collect();
     assert!(missing.is_empty(), "the first file fills no {missing:?}");
     m.undo().unwrap();
     same(&project(&m), &empty, "the first import undone");
     read(&mut m, &first);
-    same(&project(&m), &one, "the first import redone");
+    same(&untimed(&m), &one_read, "the first import redone");
+    one = project(&m);
     read(&mut m, &second);
-    let two = project(&m);
+    let two = untimed(&m);
     m.undo().unwrap();
     same(&project(&m), &one, "the second import undone");
     read(&mut m, &second);
-    same(&project(&m), &two, "the second import redone");
+    same(&untimed(&m), &two, "the second import redone");
 }
 
 /// Elements drawn before an import, between two of them and edited since stay as they are.
