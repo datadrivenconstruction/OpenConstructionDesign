@@ -662,8 +662,13 @@ pub(crate) fn through_roofs(db: &Connection, told: &[crate::ElementWarning]) -> 
                 + e.top.as_ref().map_or(e.height, |t| ddc_geom::top::height_at(t, u * len));
             let along = v2(n.y, -n.x);
             for (id, roof, t, ..) in near.iter().copied() {
-                let (Some(z), Some(under)) = (roof.surface_at(p), roof.underside_at(p, *t)) else { continue };
-                if e.base > under - 0.05 || top - z <= 0.05 || worst.is_some_and(|w| top - z <= w.0) {
+                let Some(z) = roof.surface_at(p) else { continue };
+                if top - z <= 0.05 || worst.is_some_and(|w| top - z <= w.0) {
+                    continue;
+                }
+                // asked last: the underside costs far more, and a wall trimmed to its roof never gets here
+                let Some(under) = roof.underside_at(p, *t) else { continue };
+                if e.base > under - 0.05 {
                     continue;
                 }
                 // the ends too: at the corner of a hole both sides of one wall lie on its edge
