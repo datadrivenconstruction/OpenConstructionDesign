@@ -10,12 +10,15 @@ use web_time::Instant;
 
 /// Quiet time after an edit or a gesture before the pass.
 const CALM: Duration = Duration::from_millis(250);
+/// How soon to look again while the hands are busy: often enough, without redrawing all the time.
+const BUSY: Duration = Duration::from_secs(1);
 
 #[derive(Default)]
 pub(crate) struct Pass {
     /// The model state the shown list is complete for.
     done: Option<warn_bg::Key>,
-    want: Option<(warn_bg::Key, Instant)>,
+    /// The state that waits, and since when the hands are still (`None` while busy).
+    want: Option<(warn_bg::Key, Option<Instant>)>,
     /// Roof findings in the shown list.
     pub(super) shown: usize,
     /// Roof findings of the last pass, `None` before the first.
@@ -67,12 +70,17 @@ pub(super) fn step(app: &mut EditorApp, ctx: &egui::Context) {
         app.roof_pass.settle(key, 0, roofed);
         return;
     }
+    if busy(app, ctx) {
+        app.roof_pass.want = Some((key, None));
+        ctx.request_repaint_after(BUSY);
+        return;
+    }
     let now = Instant::now();
     let since = match app.roof_pass.want {
-        Some((k, t)) if k == key && !busy(app, ctx) => t,
+        Some((k, Some(t))) if k == key => t,
         _ => now,
     };
-    app.roof_pass.want = Some((key, since));
+    app.roof_pass.want = Some((key, Some(since)));
     let still = now - since;
     if still < CALM {
         ctx.request_repaint_after(CALM - still);
