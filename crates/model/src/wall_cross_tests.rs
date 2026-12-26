@@ -7,7 +7,7 @@ use ddc_geom::poly::{area, clip_convex};
 use ddc_geom::wall_edit::EndPrefs;
 use ddc_geom::{v2, V2};
 
-use crate::{ColumnSpec, LayerSpec, Model, OpeningSpec, RoofKind, RoofSpec, WallSpec};
+use crate::{ColumnSpec, LayerSpec, Model, OpeningSpec, RoofKind, RoofSpec, SlabSpec, WallSide, WallSpec};
 
 const T: f64 = 0.2;
 
@@ -392,6 +392,29 @@ fn a_new_priority_measures_a_joined_wall_anew() {
     alone.m.join_geometry(("wall", b), ("col", c)).unwrap();
     near(after.1, alone.volume(b), 1e-7, "the other is whole, less its column");
     near(run(None).1 .1, before.1, 1e-12, "nothing changed");
+}
+
+/// The wall that runs through stands on a slab: a slope of the slab changes no wall row, but what
+/// the joined wall keeps.
+#[test]
+fn a_sloped_slab_under_the_other_wall_measures_a_joined_wall_anew() {
+    let mut f = fx();
+    let (a, b) = (f.wall(RUN), f.wall(ACROSS));
+    let slab_type = f.m.add_slab_type("S", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+    let outer = vec![(-1.0, -1.0), (9.0, -1.0), (9.0, 1.0), (-1.0, 1.0)];
+    let slab = f.m.add_slab(&SlabSpec { level: f.level, slab_type, offset: 0.0, outer, holes: vec![] }).unwrap();
+    f.m.attach_wall_to_slab(a, WallSide::Base, slab).unwrap();
+    let c = column(&mut f, (4.0, 2.5));
+    f.m.join_geometry(("wall", b), ("col", c)).unwrap();
+    // 10 m of wall less the column and the height both walls have at the crossing
+    let kept = |shared: f64| 10.0 * T * 3.0 - 0.4 * T * 3.0 - T * T * shared;
+    near(f.volume(b), kept(3.0), 1e-7, "flat slab");
+    f.m.set_slab_slope(slab, Some(ddc_geom::slope::Plane { p0: v2(0.0, 0.0), gx: 0.1, gy: 0.0 })).unwrap();
+    let stored = f.volume(b);
+    f.m.db.execute("DELETE FROM join_cache", []).unwrap();
+    crate::regen::full(&f.m.db).unwrap();
+    near(stored, f.volume(b), 1e-9, "stored and measured in full");
+    near(stored, kept(2.6), 1e-7, "sloped slab");
 }
 
 #[test]
