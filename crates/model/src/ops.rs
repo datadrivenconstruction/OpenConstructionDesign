@@ -1316,6 +1316,121 @@ mod snapshot_mark_tests {
 }
 
 #[cfg(test)]
+mod note_cost_tests {
+    use super::{log, merge_ops, Inv, Meta};
+    use crate::Model;
+    use rusqlite::types::Value;
+
+    /// Properties of many kinds under shared ids, with gaps in the row numbers.
+    fn with_props() -> Model {
+        let m = Model::open(":memory:").unwrap();
+        for k in 0..40 {
+            for kind in ["wall", "slab", "Wall", "opening", "project", "", "\u{441}\u{442}\u{435}\u{43d}\u{430}"] {
+                for key in ["a", "b"] {
+                    m.db.execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES (?1,?2,?3,1.5,'m')", (kind, k % 9, format!("{key}{k}")))
+                        .unwrap();
+                }
+            }
+        }
+        m.db.execute_batch("DELETE FROM prop WHERE rowid%7=0").unwrap();
+        m
+    }
+
+    /// The undo note of the properties under an id holds the same rows in the same order as one
+    /// taken by the id alone, those of other kinds with that id too.
+    #[test]
+    fn the_note_of_properties_holds_every_kind_with_the_id() {
+        let m = with_props();
+        let top: i64 = m.db.query_row("SELECT max(rowid) FROM prop", [], |r| r.get(0)).unwrap();
+        let mut found = 0;
+        for id in -1..11 {
+            for max in [0, 1, top / 2, top, i64::MAX] {
+                let args = [Value::Integer(id), Value::Integer(max)];
+                let by_id = Inv::default().restore_where(&m.db, "prop", "ref=?1 AND rowid<=?2", &args).unwrap();
+                let note = Inv::default().restore_upto(&m.db, "prop", "ref", id, max).unwrap();
+                assert_eq!(note.0, by_id.0, "id {id}, rows up to {max}");
+                found += note.0.len();
+            }
+        }
+        assert!(found > 500, "{found}");
+        let empty = Model::open(":memory:").unwrap();
+        empty.db.execute_batch("DELETE FROM prop").unwrap();
+        assert!(Inv::default().restore_upto(&empty.db, "prop", "ref", 1, 9).unwrap().is_empty());
+    }
+
+    /// The work of one such note does not grow with the properties of other elements.
+    #[test]
+    fn the_note_of_properties_reads_only_the_rows_of_the_id() {
+        let steps = |rows: i64| {
+            let m = Model::open(":memory:").unwrap();
+            m.db.execute(
+                "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM n WHERE i<?1) \
+                 INSERT INTO prop(kind,ref,key,value,unit) SELECT 'wall', i/4, 'k'||(i%4), 1, '' FROM n",
+                [rows],
+            )
+            .unwrap();
+            let count = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+            let seen = count.clone();
+            m.db.progress_handler(1, Some(move || {
+                seen.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                false
+            }))
+            .unwrap();
+            let note = Inv::default().restore_upto(&m.db, "prop", "ref", 5, i64::MAX).unwrap();
+            m.db.progress_handler(0, None::<fn() -> bool>).unwrap();
+            assert_eq!(note.0.len(), 4);
+            count.load(std::sync::atomic::Ordering::Relaxed)
+        };
+        let (few, many) = (steps(400), steps(40_000));
+        assert!(many < few * 2, "{few} steps among 400 rows, {many} among 40000");
+    }
+
+    /// A step's row is written once, with a stamp of its own, and is the row the trigger made.
+    #[test]
+    fn a_step_is_written_once_and_stamped_as_by_the_trigger() {
+        let mut m = Model::open(":memory:").unwrap();
+        let n = |m: &Model, q: &str| -> i64 { m.db.query_row(q, [], |r| r.get(0)).unwrap() };
+        let changes = |m: &Model| n(m, "SELECT total_changes()");
+        let start = n(&m, "SELECT coalesce(max(seq),0) FROM op");
+        let inv = |k: i64| Inv::default().sql("DELETE FROM level WHERE id=?1", vec![Value::Integer(k)]);
+        let meta = || Meta { name: Some("n"), old: Some(1.0), new: Some(2.0) };
+
+        let was = changes(&m);
+        log(&m.db, "wall_a", 7, meta(), &inv(1)).unwrap();
+        assert_eq!(changes(&m) - was, 1, "one write for a step");
+        // the insert without a stamp, as any other writer makes it
+        const PLAIN: &str = "INSERT INTO op(element,kind,name,old,new,inv,actor,ts) \
+             SELECT element,kind,name,old,new,inv,actor,ts FROM op ORDER BY seq DESC LIMIT 1";
+        let was = changes(&m);
+        m.db.execute(PLAIN, []).unwrap();
+        assert_eq!(changes(&m) - was, 2, "the trigger still stamps other writers");
+        let alike = |m: &Model| {
+            n(m, "SELECT count(DISTINCT quote(element)||quote(kind)||quote(name)||quote(old)||quote(new)||quote(inv)||quote(actor)||quote(title)||quote(why)||quote(src)) \
+                  FROM (SELECT * FROM op ORDER BY seq DESC LIMIT 2)")
+        };
+        assert_eq!(alike(&m), 1);
+
+        let was = changes(&m);
+        merge_ops(&mut m.db, "wall_m", start).unwrap();
+        assert_eq!(changes(&m) - was, 3, "two steps go, one comes");
+        assert_eq!(n(&m, "SELECT count(*) FROM op") - start, 1);
+        m.db.execute(PLAIN, []).unwrap();
+        assert_eq!(alike(&m), 1);
+
+        // merged with a later step, the merged row gets a new stamp
+        let old = n(&m, "SELECT stamp FROM op ORDER BY seq DESC LIMIT 1");
+        log(&m.db, "wall_b", 8, meta(), &inv(2)).unwrap();
+        merge_ops(&mut m.db, "wall_m", start).unwrap();
+        assert_ne!(n(&m, "SELECT stamp FROM op ORDER BY seq DESC LIMIT 1"), old);
+        for _ in 0..20 {
+            log(&m.db, "wall_c", 9, meta(), &inv(3)).unwrap();
+        }
+        assert_eq!(n(&m, "SELECT count(*) FROM op WHERE typeof(stamp)<>'integer'"), 0);
+        assert_eq!(n(&m, "SELECT count(*)-count(DISTINCT stamp) FROM op"), 0);
+    }
+}
+
+#[cfg(test)]
 mod sec_undo_tests {
     use super::inv_sql_allowed;
     use crate::{Error, Model};
