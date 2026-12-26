@@ -686,7 +686,6 @@ fn host_of(db: &Connection, opening: i64) -> Result<i64, Error> {
     )
 }
 
-/// Processing order: hosts before dimensions, so dimensions see the new ids.
 /// The targets of a move: a linked boolean result stands for the parts that drive it.
 fn with_parts(db: &Connection, ts: &[Target]) -> Result<Vec<Target>, Error> {
     let mass = |t: &Target| if let Target::Mass(i) = t { Some(*i) } else { None };
@@ -698,6 +697,7 @@ fn with_parts(db: &Connection, ts: &[Target]) -> Result<Vec<Target>, Error> {
     Ok(ts.iter().copied().filter(|t| mass(t).is_none()).chain(parts.into_iter().map(Target::Mass)).collect())
 }
 
+/// Processing order: hosts before dimensions, so dimensions see the new ids.
 fn ordered(ts: &[Target]) -> Vec<Target> {
     let rank = |t: &Target| match t {
         Target::Dim(_) => 3,
