@@ -22,7 +22,7 @@ jobs:
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
-        with: { ref: 8df5223b9c8b7b036792c2157a83e9407d51a3b4, fetch-depth: 5 }
+        with: { ref: 1b77606eaca1c0b55d49ee7bee9194a6b12d6936, fetch-depth: 5 }
       - run: rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
       - if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
