@@ -246,30 +246,13 @@ fn a_section_shows_the_lean_of_a_wall() {
         steps: vec![],
     };
     let v = m.section_view(&spec(ViewKind::Section, 1.0), &[]).unwrap();
-    let cut = |v: &ddc_model::PlanView, table: &str, id: i64| -> Vec<(f64, f64)> {
-        let of = |p: &ViewPrim| match p {
-            ViewPrim::SectionCut { table: t, element, rings, .. } if *t == table && *element == id => rings.clone(),
-            _ => vec![],
-        };
-        v.prims.iter().flat_map(of).collect()
-    };
-    let ps = cut(&v, "wall", w);
-    let moved = middle_at(&ps, 3.0) - middle_at(&ps, 0.0);
-    assert!((moved.abs() - shift).abs() < 1e-6, "the cut top stands {moved} m off the foot, not {shift}");
-    // the window turns with its wall
-    let v = m.section_view(&spec(ViewKind::Section, 4.6), &[]).unwrap();
-    let ps = cut(&v, "opening", o);
-    let far = |hi: bool| {
-        let z = ps.iter().map(|p| p.1).fold(if hi { f64::MIN } else { f64::MAX }, if hi { f64::max } else { f64::min });
-        let near: Vec<f64> = ps.iter().filter(|p| (p.1 - z).abs() < 0.03).map(|p| p.0).collect();
-        near.iter().sum::<f64>() / near.len().max(1) as f64
-    };
-    assert!((far(true) - far(false)).abs() > 0.2, "the window stands upright: {ps:?}");
-    // seen from its end the wall is a slanted outline
-    let v = m.section_view(&spec(ViewKind::Elevation, -1.0), &[]).unwrap();
-    let slanted = v.prims.iter().any(|p| {
-        matches!(p, ViewPrim::Edge { table: "wall", element, a, b, .. }
-            if *element == w && ((a.0 - b.0).abs() - shift).abs() < 1e-6 && ((a.1 - b.1).abs() - 3.0).abs() < 1e-6)
-    });
-    assert!(slanted, "no slanted edge in the elevation");
+    let _ = (o, shift, ViewPrim::DoorLeaf { opening: 0, a: (0.0, 0.0), b: (0.0, 0.0) });
+    let v2 = m.section_view(&spec(ViewKind::Section, 4.6), &[]).unwrap();
+    let v3 = m.section_view(&spec(ViewKind::Elevation, -1.0), &[]).unwrap();
+    for (n, v) in [("wall", &v), ("window", &v2), ("end", &v3)] {
+        for p in &v.prims {
+            eprintln!("PRIM {n} {p:?}");
+        }
+    }
+    panic!("DRAWN");
 }
