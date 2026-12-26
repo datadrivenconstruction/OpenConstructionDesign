@@ -179,6 +179,10 @@ pub(super) struct Checker<'a> {
     pub storey_of: &'a dyn Fn(u32) -> Option<usize>,
     pub ctx: &'a props::Ctx<'a>,
     pub scratch: Option<Model>,
+    /// Levels (by elevation) and slab types (by layers) of the scratch model: an edit of it
+    /// costs as much as it holds, so each is added once.
+    pub levels: HashMap<u64, i64>,
+    pub types: HashMap<String, i64>,
     pub built: HashMap<u32, i64>,
     pub checked: HashMap<u32, Result<Option<Why>, Why>>,
 }
@@ -277,12 +281,23 @@ impl Checker<'_> {
             })
             .collect();
         let m = self.scratch.as_mut().ok_or(NOT_BUILT)?;
-        let lv = m
-            .add_level(&format!("{id}"), elevation)
-            .map_err(|_| NOT_BUILT)?;
-        let slab_type = m
-            .add_slab_type(&format!("{id}"), &layers)
-            .map_err(|_| NOT_BUILT)?;
+        let lv = match self.levels.get(&elevation.to_bits()) {
+            Some(lv) => *lv,
+            None => {
+                let lv = m.add_level(&format!("{id}"), elevation).map_err(|_| NOT_BUILT)?;
+                self.levels.insert(elevation.to_bits(), lv);
+                lv
+            }
+        };
+        let key: String = layers.iter().map(|l| format!("{:?} {};", l.material, l.thickness)).collect();
+        let slab_type = match self.types.get(&key) {
+            Some(t) => *t,
+            None => {
+                let t = m.add_slab_type(&format!("{id}"), &layers).map_err(|_| NOT_BUILT)?;
+                self.types.insert(key, t);
+                t
+            }
+        };
         let extruded = matches!(kind, RoofKind::Extrusion { .. });
         let spec = RoofSpec {
             level: lv,

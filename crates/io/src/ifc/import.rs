@@ -1965,6 +1965,8 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         storey_of: &storey_of,
         ctx: &ctx,
         scratch: None,
+        levels: HashMap::new(),
+        types: HashMap::new(),
         built: HashMap::new(),
         checked: HashMap::new(),
     };
