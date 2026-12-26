@@ -18,7 +18,7 @@ use ddc_geom::component::{thumb, Family, Hosting, Lod, Value};
 use ddc_ui::theme::{icon_size, space, stroke, Role};
 use ddc_ui::widgets::{self, Cell, Column, RowState, Table, TextField, Tone};
 use ddc_ui::{Catalog, Theme};
-use egui::{self, Align, Layout};
+use egui::{self, Layout};
 use crate::ui_kit::KitScroll;
 
 /// Width of the count column of the source and category lists.

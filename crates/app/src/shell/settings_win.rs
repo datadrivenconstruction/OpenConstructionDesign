@@ -12,7 +12,7 @@ use ddc_ui::theme::{space, Role, SCALE_STEPS};
 const ICON_SM: f32 = ddc_ui::theme::icon_size::SM;
 use ddc_ui::widgets::{self, shell_kit};
 use ddc_ui::{Catalog, Lang, Theme};
-use egui::{self, Align, Layout, RichText, Sense, UiBuilder, Vec2};
+use egui::{self, RichText, Sense, UiBuilder, Vec2};
 
 /// Share of the body kept for the control side of a row; the label column takes the rest.
 /// A share, not a fixed width: the window grows to the workspace size, its controls with it.
