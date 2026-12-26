@@ -182,15 +182,41 @@ NIGHT_H = 36  # how far back a cancelled or unfinished nightly counts
 LATE_H = 12  # GitHub starts a nightly hours after its cron
 
 
+MEASURED = "every figure was measured"  # the step of speed-bench.yml
+
+
+def measured(jobs):
+    return any(s["name"] == MEASURED and s["conclusion"] == "success" for j in jobs for s in j.get("steps") or ())
+
+
+def all_ran(jobs):
+    """Every long job of a nightly ci run ended green or red. By name only: the ci.yml of its commit can have
+    another number of them than the one here."""
+    done = {j["name"] for j in jobs if j["conclusion"] in ("success", "failure")}
+    long = {j["name"] for j in jobs if j["name"].startswith(("build ", "test ", "generator ", "timing and heavy "))}
+    kinds = (("test ", "(windows-latest)"), ("test ", "(ubuntu-latest)"), ("generator ", ""), ("timing and heavy ", ""))
+    return "gate ok" in done and long <= done and all(any(n.startswith(a) and n.endswith(b) for n in done) for a, b in kinds)
+
+
+def build_failed(jobs):
+    """A red build left its tests out: a red result, not an unchecked night. A cancelled job is no result."""
+    ends = [(j["name"], j["conclusion"]) for j in jobs]
+    return any(n.startswith("build ") and c == "failure" for n, c in ends) and all(c != "cancelled" for _, c in ends)
+
+
 def did_the_night(repo, flow, source, r, want):
     """Whether this run finished the work of the nightly `flow`. A run by hand can be a gate or measure something
     else, and perf.yml has a weekly schedule without the budgets: the jobs tell."""
     if r["status"] != "completed" or r["conclusion"] not in ("success", "failure"):
         return False
-    if flow == "speed-bench.yml" or (flow == "ci.yml" and r["event"] == "schedule"):
-        return True
     jobs = jobs_of(repo, r)
+    if flow == "speed-bench.yml":
+        return measured(jobs)
     if flow == "ci.yml":
+        if r["event"] == "schedule":  # it leaves the long jobs out when the commit already has a full run
+            return all_ran(jobs) or any(
+                d["status"] == "completed" and d["conclusion"] in ("success", "failure") and all_ran(jobs_of(repo, d))
+                for d in api(f"repos/{repo}/actions/workflows/ci.yml/runs?head_sha={r['head_sha']}&per_page=100", "workflow_runs"))
         return ci_skip.is_finished(jobs, "full", want)
     if source == "perf.yml" and r["event"] != "schedule":
         return False
@@ -211,11 +237,15 @@ def due(flow, now):
     return at if at <= now else at - datetime.timedelta(days=1)
 
 
-def unchecked_nights(repo, now=None, want=None):
-    """Nightlies of main within the last NIGHT_H hours that were cancelled or are unfinished, and the last one due
-    if it has not started, unless a later run did the work: of the same commit on any branch, or on main.
-    A red one was checked: it is not named here."""
-    now, out = now or datetime.datetime.now(datetime.timezone.utc), []
+def unchecked_nights(repo, sha, now=None, want=None):
+    """(what blocks, what is only named) among the nightlies of main of the last NIGHT_H hours.
+
+    Blocks: one that was cancelled or ended without its jobs, or that is not there LATE_H after its cron, unless a
+    later run did the work: of the same commit on any branch, or on main. One still running or not started yet is
+    only named when the nightly before it was complete in that time. A red one was checked: it is not here, or
+    only named when its build failed and the release commit `sha` has its own green FULL run. A speed bench without
+    figures cannot be repeated on a commit whose bench is broken: a later one of `sha` with all figures replaces it."""
+    now, bad, open_ = now or datetime.datetime.now(datetime.timezone.utc), [], []
     since = (now - datetime.timedelta(hours=NIGHT_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
     if want is None:
         want = ci_units()
@@ -226,20 +256,33 @@ def unchecked_nights(repo, now=None, want=None):
                 if r["event"] == "workflow_dispatch" or (r["event"] == "schedule" and source == flow)]
     for flow in NIGHTLY:
         found = runs(flow, f"branch=main&created=%3E%3D{since}")
-        nights = [r for _, r in found if r["event"] == "schedule" and not (flow == "perf.yml" and is_weekly(repo, r))]
+        nights = sorted((r for _, r in found if r["event"] == "schedule" and not (flow == "perf.yml" and is_weekly(repo, r))),
+                        key=lambda r: r["created_at"])
+        before = False  # whether the nightly before this one was complete
+        for r in nights:
+            ok = did_the_night(repo, flow, flow, r, want) or any(
+                d["head_sha"] == r["head_sha"] and d["created_at"] > r["created_at"] and did_the_night(repo, flow, source, d, want)
+                for source, d in runs(flow, f"head_sha={r['head_sha']}"))
+            if not ok and flow == "ci.yml" and r["conclusion"] == "failure" and build_failed(jobs_of(repo, r)) \
+                    and full_verdict(repo, sha) == "success":
+                open_.append(f"{flow}: nightly {r['id']} of {r['head_sha'][:9]} is red: its build failed, tests left out")
+                ok = True
+            if not ok and flow == "speed-bench.yml" and r["conclusion"] in ("success", "failure"):
+                ok = any(d["created_at"] > r["created_at"] and did_the_night(repo, flow, source, d, want)
+                         for source, d in runs(flow, f"head_sha={sha}"))
+            if not ok:
+                running = r["status"] != "completed"
+                state = r["status"] if running else r["conclusion"] + ("" if r["conclusion"] == "cancelled" else ", without its " + ("figures" if flow == "speed-bench.yml" else "jobs"))
+                (open_ if running and before else bad).append(f"{flow}: nightly {r['id']} of {r['head_sha'][:9]} is {state}")
+            before = ok
         at = due(flow, now)
         cron = at.strftime("%Y-%m-%dT%H:%M:%SZ")
         if not any(r["created_at"] >= cron for r in nights) and not any(
                 r["created_at"] >= cron and did_the_night(repo, flow, source, r, want) for source, r in found):
             late = now - at >= datetime.timedelta(hours=LATE_H)
-            out.append(f"{flow}: the nightly due {cron} " + (f"is missing, {LATE_H} h later" if late else "has not started yet"))
-        for r in nights:
-            if r["status"] == "completed" and r["conclusion"] in ("success", "failure"):
-                continue
-            if not any(d["head_sha"] == r["head_sha"] and d["created_at"] > r["created_at"]
-                       and did_the_night(repo, flow, source, d, want) for source, d in runs(flow, f"head_sha={r['head_sha']}")):
-                out.append(f"{flow}: nightly {r['id']} of {r['head_sha'][:9]} is {r['conclusion'] or r['status']}")
-    return out
+            (open_ if before and not late else bad).append(
+                f"{flow}: the nightly due {cron} " + (f"is missing, {LATE_H} h later" if late else "has not started yet"))
+    return bad, open_
 
 
 def publish(repo, tag, sha, run=sh, verdict=full_verdict, perf=perf_verdict, nights=unchecked_nights):
@@ -261,11 +304,14 @@ def publish(repo, tag, sha, run=sh, verdict=full_verdict, perf=perf_verdict, nig
     if got != "success":
         raise Refused(f"no green FULL ci run of {sha} (found: {got}); run this job again once there is one")
     need_perf(repo, sha, perf)
-    open_ = nights(repo)
-    if open_:
+    unchecked, open_ = nights(repo, sha)
+    for line in open_:
+        print(f"::warning::does not stop the release: {line}", file=sys.stderr)
+    if unchecked:
         raise Refused("NOT CHECKED: re-run a cancelled nightly itself (gh run rerun <id>); for a missing one start ci.yml with "
-                      "tier=full, ci.yml with tier=perf or speed-bench.yml on main; run this job once it has finished:\n"
-                      + "\n".join(open_))
+                      "tier=full, ci.yml with tier=perf or speed-bench.yml on main. Run this job again once that run has finished; a re-run that is still "
+                      "running is enough when the nightly before it was complete:\n"
+                      + "\n".join(unchecked))
     run(["gh", "release", "edit", tag, "-R", repo, "--title", f"OpenConstructionDesign {tag}", "--draft=false",
          "--verify-tag"])
     return "published"
