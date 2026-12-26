@@ -90,11 +90,18 @@ fn hiding_and_showing_wake_a_resting_view() {
 
 #[test]
 fn a_selection_wakes_a_resting_view() {
-    let e = TOWER_ELEMENT as u32;
-    wakes("selected", 0.0, |v| v.r.set_selection(vec![(e, e + 1)].into()));
+    // as the window does: one range goes with the frame, several are looked up in the set
+    const E: u32 = TOWER_ELEMENT as u32;
+    let one: fn(FrameUniforms) -> FrameUniforms = |u| u.with_ranges(Some((E, E + 1)), None);
+    wakes("one selected", 0.0, |v| {
+        v.tweak = Some(one);
+        v.r.set_selection(vec![(E, E + 1)].into());
+    });
+    let two = || -> std::sync::Arc<[(u32, u32)]> { vec![(E - 2, E - 1), (E, E + 1)].into() };
+    wakes("two selected", 0.0, |v| v.r.set_selection(two()));
     let Some(mut v) = windy(&site(ALL)) else { return };
     let plain = rested(&mut v, &view(0.0), "plain");
-    v.r.set_selection(vec![(e, e + 1)].into());
+    v.r.set_selection(two());
     rested(&mut v, &view(0.0), "selected");
     v.r.set_selection(vec![].into());
     assert_eq!(pixels_off(&plain, &rested(&mut v, &view(0.0), "cleared")), 0);
