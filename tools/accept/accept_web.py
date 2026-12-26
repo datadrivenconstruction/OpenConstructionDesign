@@ -280,9 +280,8 @@ with sync_playwright() as p:
             here = grips()
             if n not in here:
                 continue
-            a, other = here[n], here[n[0] + ("+" if n[1] == "-" else "-")]
             before = still()
-            pull(a, (a[0] + (other[0] - a[0]) * .6, a[1] + (other[1] - a[1]) * .6))
+            pull(here[n][:2], here[n][2:])
             after = still()
             if n == "x-":
                 shot("sec_2_side_pulled")

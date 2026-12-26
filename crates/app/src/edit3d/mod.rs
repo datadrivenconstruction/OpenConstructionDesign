@@ -1136,6 +1136,9 @@ impl Edit3d {
             let Some(at) = cam.to_screen(g.pos) else {
                 continue;
             };
+            if view.boxed.covers(at) {
+                continue;
+            }
             let resp = ui
                 .interact(
                     Rect::from_center_size(at, Vec2::splat(14.0)),
@@ -1278,7 +1281,7 @@ impl Edit3d {
             } else {
                 pointer
             };
-            if let (Some(p), true) = (at, hot.is_some() || active) {
+            if let (Some(p), true) = (at, active || hot.is_some() && at.is_some_and(|p| !view.boxed.covers(p))) {
                 let resp = ui.interact(
                     Rect::from_center_size(p, Vec2::splat(16.0)),
                     ui.id().with("e3d_gizmo"),

@@ -676,14 +676,20 @@ impl WebEditor {
         })
     }
 
-    /// Where the section handles are drawn, JSON `{"x-": [x, y], ..., "plane": [x, y]}`, points.
+    /// Where the section handles are drawn, JSON
+    /// `{"x-": [x, y, x1, y1], ..., "plane": [x, y]}`, points; `x1, y1` is where a pull of 60 % of
+    /// the box along the arrow ends.
     pub fn section_grips(&self) -> Result<String, JsValue> {
         self.with(|a| {
             let v = &a.view;
             let mut out = serde_json::Map::new();
             for h in &v.boxed.placed {
                 let name = format!("{}{}", ["x", "y", "z"][h.face.axis], if h.face.hi { "+" } else { "-" });
-                out.insert(name, serde_json::json!([h.screen.x, h.screen.y]));
+                let Some(b) = v.section_box() else { continue };
+                let axis = h.face.axis;
+                let way = if h.face.hi { -0.6 } else { 0.6 } * (b.max[axis] - b.min[axis]);
+                let to = h.screen + h.axis_px * way;
+                out.insert(name, serde_json::json!([h.screen.x, h.screen.y, to.x, to.y]));
             }
             if let Some(r) = v.frame_rect() {
                 if let Some(q) = crate::view3d::free_plane::pull_at(v, r, r.width() / r.height()) {

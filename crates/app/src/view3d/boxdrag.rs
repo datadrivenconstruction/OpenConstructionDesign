@@ -204,6 +204,11 @@ impl BoxEditor {
         self.drag.map(|d| d.t0)
     }
 
+    /// A box handle stands at `p`: whatever else is there gives way to it.
+    pub fn covers(&self, p: Pos2) -> bool {
+        self.placed.iter().any(|h| (h.screen - p).abs().max_elem() <= HIT_PX * 0.5 + 6.0)
+    }
+
     pub fn begin(&mut self, face: Face, start: Aabb, t0: f32) {
         self.typed.clear();
         self.pulled = true;
@@ -422,6 +427,29 @@ pub fn stepped(x: f32, step: f32) -> f32 {
     ((f64::from(x) / f64::from(step)).round() * f64::from(step)) as f32
 }
 
+/// Half the side of the square an arrow fills when it is grown under the pointer.
+pub const ARROW_REACH_PX: f32 = 29.0;
+
+/// Where a note of `size` about the handle at `at` stands: above, below or beside it, the first
+/// place that is inside the view and on no handle.
+fn hint_spot(rect: Rect, at: Pos2, size: Vec2, handles: &[HandlePos]) -> Pos2 {
+    let inner = rect.shrink(8.0);
+    let gap = Vec2::splat(ARROW_REACH_PX + 4.0) + size * 0.5;
+    let fit = |c: Pos2| (c - size * 0.5).clamp(inner.min, (inner.max - size).max(inner.min)) + size * 0.5;
+    let free = |c: Pos2| {
+        let r = Rect::from_center_size(c, size);
+        !handles.iter().any(|h| r.intersects(Rect::from_center_size(h.screen, Vec2::splat(ARROW_REACH_PX * 2.0))))
+    };
+    (0..6)
+        .flat_map(|k| {
+            let far = k as f32 * 30.0;
+            [(0.0, -1.0), (0.0, 1.0), (1.0, 0.0), (-1.0, 0.0), (1.0, -1.0), (-1.0, -1.0)]
+                .map(|(x, y): (f32, f32)| fit(at + Vec2::new(x * (gap.x + far), y * (gap.y + far))))
+        })
+        .find(|&c| free(c))
+        .unwrap_or_else(|| fit(at - Vec2::new(0.0, gap.y)))
+}
+
 /// A short note on a chip that reads over any model.
 fn chip(p: &egui::Painter, rect: Rect, at: Pos2, text: String, ov: &crate::overlay::Palette) {
     let galley = p.layout(text, egui::FontId::proportional(14.0), ov.selection, 340.0);
@@ -434,8 +462,14 @@ fn chip(p: &egui::Painter, rect: Rect, at: Pos2, text: String, ov: &crate::overl
     p.galley(min + Vec2::new(8.0, 5.0), galley, ov.selection);
 }
 
+/// Where the hint of the last frame stood (layout checks).
+pub fn hint_id() -> egui::Id {
+    egui::Id::new("layout.v3d_hint")
+}
+
 /// The box over the model: frame, arrows, and what the person has to know about it.
 pub fn paint(v: &Viewport, ui: &egui::Ui, rect: Rect, aspect: f32, scene: &Scene, b: &Aabb) {
+    ui.ctx().data_mut(|d| d.remove::<Rect>(hint_id()));
     let p = ui.painter_at(rect);
     let ov = crate::overlay::pal(v.dark);
     let corner = |i: usize| {
@@ -484,7 +518,11 @@ pub fn paint(v: &Viewport, ui: &egui::Ui, rect: Rect, aspect: f32, scene: &Scene
     } else if !v.boxed.pulled && v.turn == 0.0 && plane.is_none() && v.free.is_none() && cuts_nothing(b, scene.bounds) {
         if let Some(top) = handles.iter().find(|h| h.face.axis == 2 && h.face.hi) {
             let text = v.nav.t("v3d.box.whole").to_owned();
-            chip(&p, rect, top.screen + Vec2::new(0.0, -36.0), text, ov);
+            let galley = p.layout(text.clone(), egui::FontId::proportional(14.0), ov.selection, 340.0);
+            let size = galley.size() + Vec2::new(16.0, 10.0);
+            let at = hint_spot(rect, top.screen, size, &handles);
+            ui.ctx().data_mut(|d| d.insert_temp(hint_id(), Rect::from_center_size(at, size)));
+            chip(&p, rect, at, text, ov);
         }
     }
 }
@@ -541,6 +579,7 @@ fn snap_targets(scene: &Scene, axis: usize) -> Vec<f32> {
 pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene: &Scene) -> bool {
     let Some(b0) = v.section_box else {
         v.boxed.clear();
+        v.boxed.placed.clear();
         v.boxed.hover = None;
         v.boxed.pulled = false;
         return false;

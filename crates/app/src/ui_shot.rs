@@ -339,6 +339,16 @@ fn pair_of(s: &Step, arg: &str) -> Result<(f64, f64), String> {
     Ok((x, y))
 }
 
+/// The screen way from a box handle to the opposite face, along the axis its arrow shows.
+fn inward(v: &crate::viewport::Viewport, which: &str) -> Option<egui::Vec2> {
+    let mut c = which.chars();
+    let axis = "xyz".find(c.next()?)?;
+    let sign = if c.next()? == '+' { -1.0 } else { 1.0 };
+    let b = v.section_box()?;
+    let h = v.boxed.placed.iter().find(|h| h.face.axis == axis && (h.face.hi == (sign < 0.0)))?;
+    Some(h.axis_px * (sign * (b.max[axis] - b.min[axis])))
+}
+
 /// Where the named section handle is drawn in the 3D view of the last frame.
 fn grip_at(v: &crate::viewport::Viewport, which: &str) -> Option<egui::Pos2> {
     let rect = v.frame_rect()?;
@@ -719,9 +729,7 @@ pub fn run(
                 let to = if let Some(f) = by.strip_prefix("in:") {
                     // num-lint: script numbers, never typed into the UI
                     let f = f.parse::<f32>().map_err(|_| err("in:F"))?;
-                    let other: String = which.chars().map(|c| match c { '+' => '-', '-' => '+', c => c }).collect();
-                    let other = grip_at(&app.view, &other).ok_or_else(|| err("the opposite handle is not on the view"))?;
-                    from + (other - from) * f
+                    from + inward(&app.view, &which).ok_or_else(|| err("no box handle"))? * f
                 } else if let Some(px) = by.strip_prefix("n:") {
                     // num-lint: script numbers, never typed into the UI
                     let px = px.parse::<f32>().map_err(|_| err("n:PX"))?;
@@ -731,6 +739,7 @@ pub fn run(
                     let (dx, dy) = pair_of(s, by)?;
                     from + egui::vec2(dx as f32, dy as f32)
                 };
+                let before = app.view.section_box();
                 r.pass(&mut app, vec![vec![egui::Event::PointerMoved(from)], vec![btn(from, true)]], 2);
                 for k in 1..=12 {
                     let p = from + (to - from) * (k as f32 / 12.0);
@@ -739,7 +748,11 @@ pub fn run(
                 if which.len() == 2 && app.view.boxed.active().is_none() {
                     return Err(err(&format!("the press at {from:?} did not take the {which} handle")));
                 }
-                if w.next() == Some("hold") {
+                let hold = w.next() == Some("hold");
+                if !hold && by.starts_with("in:") && which.len() == 2 && app.view.section_box() == before {
+                    return Err(err(&format!("the pull of the {which} handle moved nothing")));
+                }
+                if hold {
                     held = Some(to);
                 } else {
                     r.pass(&mut app, vec![vec![btn(to, false)]], 2);
@@ -766,6 +779,11 @@ pub fn run(
                     let apart = placed.iter().skip(k + 1).all(|o| o.screen.distance(h.screen) >= 30.0);
                     if !apart || !crate::view3d::boxdrag::free_spot(&r.ctx, rect, h.screen) {
                         return Err(err(&format!("the {:?} handle at {:?} is covered", h.face, h.screen)));
+                    }
+                    let arrow = egui::Rect::from_center_size(h.screen, egui::Vec2::splat(crate::view3d::boxdrag::ARROW_REACH_PX * 2.0));
+                    let hint = r.ctx.data(|d| d.get_temp::<egui::Rect>(crate::view3d::boxdrag::hint_id()));
+                    if hint.is_some_and(|t| t.intersects(arrow)) {
+                        return Err(err(&format!("the hint lies on the {:?} handle", h.face)));
                     }
                 }
             }
@@ -1899,6 +1917,27 @@ shot b.png").unwrap_err().contains("line 2"));
             let out = run(&rs, "test".into(), &script, &dir).unwrap();
             let over = differ(&out[0], &out[1]);
             assert!(over < 100, "{theme}: {over} pixels of fill lie over the face");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
+    /// A selected wall puts its own grips and toolbar behind the arrows; the panel stands beside
+    /// them. Every arrow still takes the first press: a script pull fails if it moves nothing.
+    #[test]
+    fn every_arrow_takes_the_first_press_over_a_selected_wall_and_beside_the_panel() {
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let _one = crate::ai::render_off::one_picture();
+        for size in ["1366x768", "1000x700", "1600x1000"] {
+            let dir = std::env::temp_dir().join(format!("ddc_ui_press_{size}_{}", std::process::id()));
+            let mut script = format!(
+                "size {size}\nmode rect\nat 0,0\nat 6,4\nkey escape\nmode select\nrun view.3d\nwait 3\nquiet\n\
+                 tap3d 3,0,1.5\nrun view.section_box\nwait 4\nassert-grips\n"
+            );
+            for f in ["x-", "x+", "y-", "y+", "z-", "z+"] {
+                script += &format!("grip {f} in:0.4\nwait 4\nrun edit.undo\nwait 4\n");
+            }
+            script += "shot end.png canvas\n";
+            run(&rs, "test".into(), &script, &dir).unwrap_or_else(|e| panic!("{size}: {e}"));
             let _ = std::fs::remove_dir_all(&dir);
         }
     }
