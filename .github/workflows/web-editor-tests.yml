@@ -39,7 +39,7 @@ jobs:
       - name: fonts and texts that arrive later (ddc-ui with external-assets)
         timeout-minutes: 15
         run: |
-          cargo test --locked -q -p ddc-ui --no-default-features --features external-assets --lib -- web_tests assets::
+          cargo test --locked -q -p ddc-ui --features external-assets --lib -- web_tests assets::
       - name: build bundle
         timeout-minutes: 40
         env:
