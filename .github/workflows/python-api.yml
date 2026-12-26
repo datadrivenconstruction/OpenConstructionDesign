@@ -1,7 +1,8 @@
 name: python-api
 # The Python package `ocd`: offline tests on the oldest and newest Python, then the same client
-# against a headless `ddc tool serve` built from this commit.
+# against a headless `ddc tool serve` built from this commit. Also called by ci.yml (the gate).
 on:
+  workflow_call:
   push:
     branches: [main, "fix/python-api-*"]
     paths: ["python/**", "crates/cli/**", "crates/ai/src/mcp/**", "crates/ai/tests/data/commands.v1.json", "crates/app/src/ai/headless.rs", ".github/workflows/python-api.yml"]
@@ -11,7 +12,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: python-api-${{ github.event.pull_request.number || github.ref }}
+  # called from ci.yml the names below are those of the caller: a gate shares its group with no other run
+  group: python-api-${{ github.workflow == 'python-api' && (github.event.pull_request.number || github.ref) || github.run_id }}
   cancel-in-progress: true
 env:
   CARGO_TERM_COLOR: always
