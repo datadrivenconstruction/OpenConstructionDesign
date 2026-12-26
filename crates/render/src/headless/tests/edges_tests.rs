@@ -295,23 +295,25 @@ fn hidden_edges_that_leave_early_change_no_pixel() {
     let mut slab = prism(Vec3::new(20.0, 8.0, 0.3), 4);
     slab.positions.iter_mut().for_each(|p| (p[1], p[2]) = (p[1] - 4.0, p[2] - 0.15));
     let slab = Scene::new(vec![slab]);
-    let above = OrbitCamera {
+    let above = [0.4, 1.1, -0.7].map(|turn| OrbitCamera {
         target: Vec3::new(0.0, -2.0, 1.5),
-        yaw: -std::f32::consts::FRAC_PI_2 + 0.4,
+        yaw: -std::f32::consts::FRAC_PI_2 + turn,
         pitch: 1.2,
         distance: 16.0,
         scene_radius: 120.0,
         ..Default::default()
-    };
+    });
     let small = (640, 360);
     for (name, scene, cams, size) in [
         ("plate", &plate, vec![cam], small),
         ("railings", &railings(), rows.to_vec(), small),
         ("block", &block, vec![whole, low], small),
-        ("slab in the ground", &slab, vec![above], (1280, 720)),
+        ("slab in the ground", &slab, above.to_vec(), (1280, 720)),
     ] {
         let Ok(mut v) = Views::new(scene, 1, size) else { return gpu_skipped("no picture") };
         v.r.redraw_at_rest = true;
+        // dark lines past an outline would not show on black
+        v.clear = wgpu::Color::WHITE;
         for samples in [1, 4] {
             v.fx = Some(FrameFx { samples, ..fx(true, true) });
             for (k, cam) in cams.iter().enumerate() {
