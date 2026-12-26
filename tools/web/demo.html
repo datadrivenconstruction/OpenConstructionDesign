@@ -192,7 +192,7 @@
     };
     const wasm = fetchBytes(at("ddc_web_editor_bg.wasm"), size, (g, n) => { w = [g, n]; progress(); });
     const model = fetchBytes(`${project}?v=${V}`, 0, (g, n) => { m = [g, n]; progress(); }).then((b) => b.arrayBuffer());
-    const glue = import(`./${at("ddc_web_editor.js")}`);
+    const glue = import(`./${at("ddc_web_editor.js")}`), device = import(`./${at("device.js")}`);
     const bytes = await wasm; await model;
     enter(1);
     const { default: init, WebEditor } = await glue;
@@ -207,8 +207,9 @@
     enter(3); await paint();
     ed.load_model(new Uint8Array(await model));
     ed.set_project_name(t.name);
-    const touch = navigator.maxTouchPoints > 0 && !matchMedia("(pointer: fine)").matches;
-    ed.set_view_only(touch || innerWidth < 900);
+    const { lookOnly, lookOnlyNote } = await device;
+    const small = lookOnly();
+    ed.set_view_only(small);
     rev0 = ed.revision();
     // the canvas has no text for screen readers: the page reads the project, the level and the selection aloud
     const live = $("live");
@@ -235,6 +236,7 @@
     addEventListener("pagehide", keep);
     window.ddc = { ed, started: true, ms: Math.round(performance.now() - t0) };
     $("ddc").classList.add("on"); $("load").classList.add("off"); $("ddc").focus();
+    if (small) lookOnlyNote(document.body, { lang, dark: matchMedia("(prefers-color-scheme: dark)").matches, onEdit: () => ed.set_view_only(false) });
     setTimeout(() => $("load").remove(), 400);
   } catch (e) {
     clearInterval(tick);

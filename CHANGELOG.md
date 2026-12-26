@@ -26,6 +26,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The assistant's check results count clashes by pair of kinds, list them by cause and page with `offset`; a generated project reports the air flows and service clashes of the built model.
 - The assistant refuses a family value that breaks the family's own rule, no longer reads one new element of a plan as another of the same number, and names the drawings of a large project in its answer.
 - Texts of several paragraphs in a drawing become notes with the same line breaks.
+- Browser editor: a computer with a mouse or trackpad edits at every window size, browser zoom and display scaling; before, a window under 900 pixels wide opened view only without saying so. Tablets and phones without one still open view only, now with a line that says so and an "Edit anyway" button.
 
 ### AI agents (MCP and `ddc`)
 

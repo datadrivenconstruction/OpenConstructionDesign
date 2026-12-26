@@ -193,15 +193,20 @@ class T:
         top = max(c for c, _ in colours) / (mid.size[0] * mid.size[1])
         return len(colours), top
 
-    # ---- the checks
-    def web_1a_demo_project_loads_with_progress_to_the_end(self):
-        path, want = self.sample()
-        ctx = self.context()
-        site = self.tmp / "site"
+    def app_page(self, page="site.html"):
+        """A folder with one of the site pages, the bundle and the sample project; returns its address."""
+        path, _ = self.sample()
+        site = self.tmp / page.split(".")[0]
         site.mkdir(exist_ok=True)
         version = json.loads((self.pkg / "manifest.json").read_text(encoding="utf-8"))["version"]
-        (site / "index.html").write_text((WEB / "site.html").read_text(encoding="utf-8").replace("__VERSION__", str(version)), encoding="utf-8")
-        srv, base = serve({"/": site, "/editor/": self.pkg, "/samples/housing.ddc": path})
+        (site / "index.html").write_text((WEB / page).read_text(encoding="utf-8").replace("__VERSION__", str(version)), encoding="utf-8")
+        return serve({"/": site, "/editor/": self.pkg, "/samples/housing.ddc": path})[1]
+
+    # ---- the checks
+    def web_1a_demo_project_loads_with_progress_to_the_end(self):
+        want = self.sample()[1]
+        ctx = self.context()
+        base = self.app_page()
         g = ctx.new_page()
         errors = []
         g.on("console", lambda m: errors.append(m.text[:300]) if m.type == "error" else None)
@@ -231,7 +236,6 @@ class T:
         got = json.loads(g.evaluate("window.ddc.ed.counts()"))
         assert got == want and got.get("wall", 0) > 0, (got, want)
         assert not errors, errors
-        srv.shutdown()
         ctx.close()
 
     def web_1b_demo_model_is_drawn_without_console_errors(self):
@@ -365,6 +369,33 @@ class T:
         big.unlink()
 
     # ---- run
+    def web_6_a_mouse_edits_at_any_size_and_touch_alone_only_looks(self):
+        """The online demo page: editing with a mouse whatever the size, a line with a way out on touch alone."""
+        base = self.app_page("demo.html")
+        # touch emulation takes the mouse away, so the page is told of the trackpad beside the touch screen
+        mixed = "const mq = matchMedia.bind(window); window.matchMedia = (q) => (q === '(any-pointer: fine)' ? { matches: true } : q === '(pointer: fine)' ? { matches: false } : mq(q));"
+        #         width, height, touch only, main pointer coarse beside a trackpad
+        cases = [(1366, 768, 0, 0), (1280, 720, 0, 0), (1536, 864, 0, 0), (960, 540, 0, 0), (683, 768, 0, 0), (1180, 820, 0, 1), (1180, 820, 1, 0), (390, 844, 1, 0)]
+        for w, h, touch, coarse in cases:
+            size = {"width": w, "height": h}
+            ctx = self.browser.new_context(viewport=size, screen=size, has_touch=bool(touch or coarse), is_mobile=bool(touch))
+            if coarse:
+                ctx.add_init_script(mixed)
+            p = Page(ctx, f"{base}/?lang=en", self.ext)
+            p.g.wait_for_function("window.ddc && window.ddc.started", timeout=240_000)
+            p.ev("window.ddc.ed.watch_screen(true)")
+            p.settle()
+            name = f"{w}x{h}{' touch' if touch else ' main pointer coarse' if coarse else ''}"
+            self.shot(p, "device_" + name.replace(" ", "_"))
+            note = p.g.get_by_text("Edit anyway")
+            assert p.ev("window.ddc.ed.view_only()") == bool(touch), f"{name}: view only is {not touch}"
+            assert note.count() == touch, f"{name}: the line is there {note.count()} times"
+            if touch:
+                note.tap()
+                assert not p.ev("window.ddc.ed.view_only()") and note.count() == 0, f"{name}: Edit anyway did not turn editing on"
+            assert not p.errors, f"{name}: {p.errors[:3]}"
+            ctx.close()
+
     def run(self):
         names = sorted(n for n in dir(self) if re.match(r"web_\d", n))
         print("==== tests of ddc-web-editor ====", flush=True)

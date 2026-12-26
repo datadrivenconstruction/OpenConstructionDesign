@@ -82,6 +82,7 @@
 
   try {
     const sample = q.has("new") ? null : fetch(`${project}?v=${V}`).then((r) => (r.ok ? r.arrayBuffer() : null), () => null);
+    const { lookOnly, lookOnlyNote } = await import(`./${at("device.js")}`);
     const { default: init, WebEditor } = await import(`./${at("ddc_web_editor.js")}`);
     await init({ module_or_path: wasm() });
     $("ttl").textContent = "Starting the editor…";
@@ -92,8 +93,9 @@
     ed.set_locale(q.get("lang") || store.get() || "en");
     const model = await sample;
     if (model) ed.load_model(new Uint8Array(model));
-    const touch = navigator.maxTouchPoints > 0 && !matchMedia("(pointer: fine)").matches;
-    ed.set_view_only(touch || innerWidth < 900);
+    const small = lookOnly();
+    ed.set_view_only(small);
+    if (small) lookOnlyNote(document.body, { lang: ed.locale(), onEdit: () => ed.set_view_only(false) });
     const keep = () => { try { store.set(ed.locale()); } catch { /* the editor stopped */ } };
     addEventListener("pagehide", keep);
     document.addEventListener("visibilitychange", keep);

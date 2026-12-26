@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync(process.argv[2], "utf8");
 const script = html.split('<script type="module">')[1].split("</script>")[0]
-  .replace(/import\(`\.\/\$\{at\("ddc_web_editor\.js"\)\}`\)/, "globalThis.__glue");
+  .replace(/import\(`\.\/\$\{at\("ddc_web_editor\.js"\)\}`\)/, "globalThis.__glue")
+  .replace(/import\(`\.\/\$\{at\("device\.js"\)\}`\)/, "globalThis.__device");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = [];
 const made = {};
@@ -26,6 +27,7 @@ class WebEditor {
   levels() { return '{"levels":[],"current":0}'; }
   first_frame_ms() { return 1; }
 }
+globalThis.__device = import(new URL("./device.js", import.meta.url));
 globalThis.__glue = { default: async () => {}, WebEditor };
 globalThis.document = { getElementById: element, documentElement: {} };
 globalThis.window = {};
@@ -33,7 +35,6 @@ globalThis.location = { search: "?lang=ar", reload() {} };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = () => {};
 globalThis.matchMedia = () => ({ matches: false });
-globalThis.innerWidth = 1400;
 globalThis.requestAnimationFrame = (f) => setTimeout(f, 5);
 const body = new Uint8Array([123, 125]);
 const sha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", body))].map((x) => x.toString(16).padStart(2, "0")).join("");

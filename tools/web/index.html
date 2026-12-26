@@ -13,9 +13,10 @@
 <canvas id="ddc"></canvas>
 <script type="module">
   // ?empty starts without the DE example; ?webgpu uses WebGPU instead of WebGL2;
-  // ?view forces view-only, ?edit forces editing (default: view-only on touch or small screens);
+  // ?view forces view-only, ?edit forces editing (default: device.js);
   // #m=... is a shared read-only model (share.js), opened in view-only mode
   import init, { WebEditor } from "./pkg/ddc_web_editor.js";
+  import { lookOnly, lookOnlyNote } from "./device.js";
   const q = new URLSearchParams(location.search);
   const t0 = performance.now();
   const wasm = await init();
@@ -23,9 +24,9 @@
   window.ddc = { ed, wasm, t_init: performance.now() - t0 };
   try {
     await ed.start("ddc", !q.has("empty") && !location.hash.startsWith("#m="), q.has("webgpu"));
-    const small = Math.min(screen.width, screen.height) < 820;
-    const touch = navigator.maxTouchPoints > 0 && !matchMedia("(pointer: fine)").matches;
-    ed.set_view_only(q.has("view") || (!q.has("edit") && (touch || small)));
+    const small = !q.has("view") && !q.has("edit") && lookOnly();
+    ed.set_view_only(q.has("view") || small);
+    if (small && !location.hash.startsWith("#m=")) lookOnlyNote(document.body, { lang: navigator.language, onEdit: () => ed.set_view_only(false) });
     const { mount } = await import("./pkg/share.js");
     window.ddc.share = await mount(ed, { drop: q.has("view") || q.has("demo"), worker: "./ifc_worker.js" });
     window.ddc.started = true;
