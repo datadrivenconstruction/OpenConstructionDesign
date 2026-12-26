@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+name: render test times probe
+# PROBE, not for merge: each render test alone on the Windows software adapter, then and now
+on:
+  push:
+    branches: [fix/render-time-probe-213]
+jobs:
+  times:
+    name: times ${{ matrix.of }}
+    runs-on: windows-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { of: head, ref: bd6fe9046f883520cfeb2816266b1f613f6acb6c }
+          - { of: v2.1.2, ref: 0a23952669ad60e5a81d53b024a4e2a550a8ce96 }
+    env:
+      CARGO_INCREMENTAL: 0
+      DDC_REQUIRE_GPU: "1"
+      DDC_GOLDEN_REQUIRE: "1"
+      RUSTC_BOOTSTRAP: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+      - name: toolchain
+        shell: bash
+        run: rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-windows-latest-libs
+          save-if: false
+      - name: build
+        timeout-minutes: 30
+        run: cargo test --locked --no-run -p ddc-render --lib
+      - name: one test at a time
+        timeout-minutes: 115
+        run: cargo test --locked -p ddc-render --lib -- --test-threads=1 -Z unstable-options --report-time
