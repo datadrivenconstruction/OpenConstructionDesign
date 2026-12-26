@@ -13,8 +13,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        part: [edges, big]
+        os: [windows-latest]
+        part: [n20, n100, mem]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
     defaults:
@@ -45,36 +45,83 @@ jobs:
               let spec = synth::SynthSpec { elements: a[2].parse().unwrap(), tris_per_element: 100, ..Default::default() };
               let scene = synth::generate(&spec);
               let b = if cfg!(windows) { wgpu::Backends::DX12 } else { wgpu::Backends::VULKAN };
-              let r = synth::bench_on(&scene, (640, 360), 3, Quality::Medium, b).unwrap();
+              let r = synth::bench_on(&scene, (a[3].parse().unwrap(), a[4].parse().unwrap()), 3, Quality::Medium, b).unwrap();
               println!("FRAMES {} n={} first={:.0} settle={:.0}ms/{} moving={:.0} still={:.0} cpu={:.0} draws={} tris={} | {}", a[1], a[2],
                   r.first_frame_ms, r.settle_ms, r.settle_frames, r.moving.p50_ms, r.still.p50_ms, r.moving.cpu_p50_ms,
                   r.moving.last.draws, r.moving.last.triangles, r.adapter);
           }
           R
             s="../t$k/crates/render/src/synth.rs"
-            sed -i 's|^            n += 1;|            n += 1; { let s = r.chunks.frame_stats(); if n < 4 \|\| n % 10 == 0 \|\| !s.refining { eprintln!("TRACE n={n} t={:.0} ms={ms:.0} pending={} drawn={}/{} tris={} up={} gpu={}MB denied={} big={} refining={}", t.elapsed().as_secs_f64() * 1000.0, s.pending, s.drawn, s.chunks, s.triangles, s.uploaded_bytes, s.gpu_bytes >> 20, s.denied, s.big, s.refining); } }|' "$s"
+            sed -i 's|^            n += 1;|            n += 1; { let s = r.chunks.frame_stats(); if n < 21 \|\| n % 10 == 0 \|\| !s.refining { eprintln!("TRACE n={n} t={:.0} ms={ms:.0} pending={} drawn={}/{} tris={} up={} gpu={}MB denied={} big={} refining={}", t.elapsed().as_secs_f64() * 1000.0, s.pending, s.drawn, s.chunks, s.triangles, s.uploaded_bytes, s.gpu_bytes >> 20, s.denied, s.big, s.refining); } }|' "$s"
             sed -i 's|^    renderer.set_fx(fx);|    let fx = fx.or_else(\|\| std::env::var("EDGES").ok().map(\|e\| { let mut f = FrameFx::from_quality(quality); f.edges = e == "all"; f.contour = e != "none"; f }));\n    renderer.set_fx(fx);|' "$s"
             grep -c "TRACE n=" "$s"; grep -c 'var("EDGES")' "$s"
+            python - "$s" <<'P'
+          import sys
+          p=sys.argv[1]; s=open(p,encoding="utf-8",newline="").read().replace("\r\n","\n")
+          def sub(a,b):
+              global s
+              assert s.count(a)>=1,a
+              s=s.replace(a,b,1)
+          sub("usage: wgpu::TextureUsages::RENDER_ATTACHMENT,","usage: if format == RIG_COLOR { wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC } else { wgpu::TextureUsages::RENDER_ATTACHMENT },")
+          sub("    let still = phase_split(","    rig.save_picture();\n    let still = phase_split(")
+          s+="""
+          impl Rig {
+              fn save_picture(&self) {
+                  let Ok(path) = std::env::var("PICTURE") else { return };
+                  let (w, h) = self.size;
+                  let row = (w * 4).next_multiple_of(256);
+                  let b = self.device.create_buffer(&wgpu::BufferDescriptor { label: None, size: u64::from(row * h), usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ, mapped_at_creation: false });
+                  let mut enc = self.device.create_command_encoder(&Default::default());
+                  enc.copy_texture_to_buffer(self.color.texture().as_image_copy(), wgpu::TexelCopyBufferInfo { buffer: &b, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: Some(h) } }, wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 });
+                  self.queue.submit([enc.finish()]);
+                  b.slice(..).map_async(wgpu::MapMode::Read, |_| {});
+                  let _ = self.device.poll(wgpu::PollType::Wait);
+                  std::fs::write(path, &b.slice(..).get_mapped_range()[..]).unwrap();
+              }
+          }
+          """
+          open(p,"w",encoding="utf-8",newline="").write(s)
+          P
+            # no unit of the version before is taken for this one's
+            rm -rf target/release/.fingerprint/ddc-* target/release/examples
             (cd "../t$k" && cargo build -q --release --locked -p ddc-render --example frames_probe)
             # every tree builds to the same file name
             cp target/release/examples/frames_probe* "../bin/" 2>/dev/null; mv ../bin/frames_probe$EXE "../bin/p$k$EXE"
           done
+          sha256sum ../bin/p*
         env:
-          COMMITS: e456a0f8df549dbd3564fe225ad99b5b3b0a50a8 e36ef3df93df139ce688eca34267ec9d00cc88ba 63e824c8f7af6f7340d6cb5159bd331d6ee49e37 0a23952669ad60e5a81d53b024a4e2a550a8ce96
+          COMMITS: a8b4c910992fe0ea576246ad6c269e8a7c7b428d 3ccc3075a1bb6b1e938c8165d64611a7785404f6
           EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
-      - name: edges on and off in turn
-        if: ${{ matrix.part == 'edges' }}
-        timeout-minutes: 50
+      - name: loading, frame by frame
+        timeout-minutes: 85
         env:
-          EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
+          EXE: .exe
+          PART: ${{ matrix.part }}
         run: |
-          for t in 1 2; do for k in 1 2 3 4; do for e in all contour none; do
-            EDGES=$e timeout 200 "../bin/p$k$EXE" "commit$k-$e" 20000 2>/dev/null || echo "FRAMES commit$k-$e no result, exit $?"
-          done; done; done
-      - name: refinement of 100k elements, frame by frame
-        if: ${{ matrix.part == 'big' }}
-        timeout-minutes: 50
-        env:
-          EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
-        run: |
-          for k in 1 2 3 4; do echo "== commit$k"; timeout 600 "../bin/p$k$EXE" "commit$k" 100000 2>&1 || echo "FRAMES commit$k n=100000 no result, exit $?"; done
+          case $PART in
+            n20) A="20000 640 360"; T="1 2 3";;
+            n100) A="100000 640 360"; T="1";;
+            mem) A="250000 160 90"; T="1";;
+          esac
+          for t in $T; do for k in 1 2; do
+            echo "== commit$k $PART $t"
+            PICTURE="pic$k.raw" python - "../bin/p$k$EXE" "commit$k" $A <<'P'
+          import subprocess, sys, ctypes, ctypes.wintypes as w
+          class C(ctypes.Structure):
+              _fields_ = [("cb", w.DWORD), ("faults", w.DWORD)] + [(n, ctypes.c_size_t) for n in ("peak", "ws", "a", "b", "c", "d", "page", "peakpage")]
+          p = subprocess.Popen(sys.argv[1:])
+          try:
+              p.wait(2300)
+          except subprocess.TimeoutExpired:
+              print("TIMEOUT"); p.kill(); p.wait()
+          c = C(); c.cb = ctypes.sizeof(c)
+          f = ctypes.windll.psapi.GetProcessMemoryInfo; f.argtypes = [w.HANDLE, ctypes.POINTER(C), w.DWORD]
+          f(int(p._handle), ctypes.byref(c), c.cb)
+          print(f"MEMORY {sys.argv[2]} peak={c.peak / 2**20:.1f} MB peak_private={c.peakpage / 2**20:.1f} MB exit={p.returncode}", flush=True)
+          P
+          done; done
+          python - <<'P'
+          import os
+          a, b = (open(f"pic{k}.raw", "rb").read() if os.path.exists(f"pic{k}.raw") else b"" for k in (1, 2))
+          print("PICTURES", len(a), len(b), "differing bytes", sum(x != y for x, y in zip(a, b)), "largest", max((abs(x - y) for x, y in zip(a, b)), default=None))
+          P
