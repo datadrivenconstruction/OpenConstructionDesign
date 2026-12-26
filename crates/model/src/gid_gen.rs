@@ -21,14 +21,76 @@ pub(crate) const TABLE: &str = "CREATE TABLE IF NOT EXISTS gid_gen(tbl TEXT NOT 
     id INTEGER NOT NULL, gen INTEGER NOT NULL, top INTEGER NOT NULL, \
     ext_upto INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(tbl, id));";
 
-/// Highest rowid of the source links (`ext_ref`) the id holds now.
-fn ext_upto(db: &Connection, t: &str, id: i64) -> Result<i64, Error> {
+/// Last source link (`ext_ref`) there is.
+pub(crate) fn last_link(db: &Connection) -> Result<i64, Error> {
+    Ok(db.prepare_cached("SELECT coalesce(max(rowid), 0) FROM ext_ref")?.query_row([], |r| r.get(0))?)
+}
+
+/// Links to rows that do not exist: (rowid, source, guid, row). `source` None: of every source;
+/// `of`: the tables to look at.
+pub(crate) fn links_without_row(
+    db: &Connection,
+    source: Option<&str>,
+    of: impl Fn(&str) -> bool,
+) -> Result<Vec<(i64, String, String, i64)>, Error> {
+    let kinds: Vec<String> = db
+        .prepare_cached("SELECT DISTINCT kind FROM ext_ref WHERE ?1 IS NULL OR source=?1")?
+        .query_map([source], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let mut out = vec![];
+    for kind in kinds {
+        let table = if kind == "opening_fill" { "opening" } else { kind.as_str() };
+        if !of(table) {
+            continue;
+        }
+        // project, site and building are linked without a row
+        let has_rows: bool = db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info(?1) WHERE name='id')",
+            [table],
+            |r| r.get(0),
+        )?;
+        if !has_rows {
+            continue;
+        }
+        let mut st = db.prepare(&format!(
+            "SELECT rowid, source, guid, ref FROM ext_ref WHERE (?1 IS NULL OR source=?1) AND kind=?2 \
+             AND ref>0 AND ref NOT IN (SELECT id FROM \"{table}\")"
+        ))?;
+        for r in st.query_map(params![source, kind], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))? {
+            out.push(r?);
+        }
+    }
+    Ok(out)
+}
+
+/// Links of the rows an operation deleted keep the id only as a negative number, their
+/// conflicts too: the id may go to the next new row, which is another element.
+pub(crate) fn release_links(db: &Connection, touch: &crate::changes::Touch, mut inv: Inv) -> Result<Inv, Error> {
+    for (rowid, source, guid, id) in links_without_row(db, None, |t| touch.deleted(&[t]))? {
+        db.prepare_cached("UPDATE ext_ref SET ref=-ref WHERE rowid=?1")?.execute([rowid])?;
+        let old = [Value::Integer(rowid), Value::Integer(id), Value::Integer(-id)];
+        inv = inv.sql("UPDATE ext_ref SET ref=?2 WHERE rowid=?1 AND ref=?3", old.to_vec());
+        let conflicts: Vec<i64> = db
+            .prepare_cached("SELECT id FROM src_conflict WHERE source=?1 AND guid=?2 AND ref=?3")?
+            .query_map(params![source, guid, id], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        for c in conflicts {
+            db.prepare_cached("UPDATE src_conflict SET ref=-ref WHERE id=?1")?.execute([c])?;
+            let old = [Value::Integer(c), Value::Integer(id), Value::Integer(-id)];
+            inv = inv.sql("UPDATE src_conflict SET ref=?2 WHERE id=?1 AND ref=?3", old.to_vec());
+        }
+    }
+    Ok(inv)
+}
+
+/// Highest rowid among the source links of the id that are no newer than `before`.
+fn ext_upto(db: &Connection, t: &str, id: i64, before: i64) -> Result<i64, Error> {
     let fill = if t == "opening" { "opening_fill" } else { t };
     Ok(db
         .prepare_cached(
-            "SELECT coalesce(max(rowid), 0) FROM ext_ref WHERE ref=?2 AND kind IN (?1, ?3)",
+            "SELECT coalesce(max(rowid), 0) FROM ext_ref WHERE ref=?2 AND kind IN (?1, ?3) AND rowid<=?4",
         )?
-        .query_row(params![t, id, fill], |r| r.get(0))?)
+        .query_row(params![t, id, fill, before], |r| r.get(0))?)
 }
 
 fn alive(db: &Connection, t: &str, id: i64) -> Result<bool, Error> {
@@ -41,8 +103,8 @@ fn alive(db: &Connection, t: &str, id: i64) -> Result<bool, Error> {
 
 /// After an operation, by the row journal (`ddc_dirty`, before `phases::settle` empties it):
 /// an id the operation leaves empty is marked vacant; a row new under a vacant id takes the next
-/// generation.
-pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
+/// generation. `links`: [`last_link`] when the operation began, later ones are of the new rows.
+pub(crate) fn settle(db: &Connection, mut inv: Inv, links: i64) -> Result<Inv, Error> {
     // (deleted, the current row was inserted as a new one)
     let mut fate: BTreeMap<(String, i64), (bool, bool)> = BTreeMap::new();
     {
@@ -98,7 +160,7 @@ pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
                 db.prepare_cached(
                     "UPDATE gid_gen SET gen=?3, top=?3, ext_upto=?4 WHERE tbl=?1 AND id=?2",
                 )?
-                .execute(params![t, id, top + 1, ext_upto(db, &t, id)?])?;
+                .execute(params![t, id, top + 1, ext_upto(db, &t, id, links)?])?;
             }
             Some((g, _)) if g >= 0 && deleted && !alive(db, &t, id)? => {
                 inv = back(inv)?;
