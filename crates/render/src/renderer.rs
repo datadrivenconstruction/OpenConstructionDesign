@@ -1170,6 +1170,9 @@ pub struct Renderer {
     paint_seen: u64,
     paint: crate::texture::PaintRows,
     anchor_seen: u64,
+    /// Newer texture and anchor sets are left unread: an offscreen picture that keeps being
+    /// overtaken finishes on the ones it has.
+    pub(crate) hold_published: bool,
     /// Meshes of the last scene whose round bodies are not yet looked for.
     round_src: Option<(Vec<std::sync::Arc<crate::scene::SceneMesh>>, Vec<crate::chunks::Instanced>)>,
     round_cache: crate::round::RoundCache,
@@ -1623,6 +1626,7 @@ impl Renderer {
             paint_seen: 0,
             paint: [[0; 4]; crate::texture::MAX_LAYERS / 4],
             anchor_seen: 0,
+            hold_published: false,
             round_src: Some((scene.meshes.clone(), scene.instanced.clone())),
             round_cache: Default::default(),
             points_next: None,
@@ -2565,14 +2569,14 @@ impl Renderer {
         if tex_on {
             // once seen, images stay decoded: several views must not flip it back and forth
             crate::texture::set_wanted(true);
-            if let Some((rev, set)) = crate::texture::current(self.tex_seen) {
+            if let Some((rev, set)) = crate::texture::current(self.tex_seen).filter(|_| !self.hold_published) {
                 self.tex_seen = rev;
                 let ok = self.tex.load(device, queue, &set);
                 self.chunks.set_reserved(self.tex.map_bytes);
                 self.health.textures_failed = !ok;
                 self.unrest();
             }
-            if let Some((rev, set)) = crate::anchor::current(self.anchor_seen) {
+            if let Some((rev, set)) = crate::anchor::current(self.anchor_seen).filter(|_| !self.hold_published) {
                 self.anchor_seen = rev;
                 self.tex.set_anchors(device, queue, &set);
                 self.unrest();
@@ -2614,7 +2618,7 @@ impl Renderer {
         }
         let mut u = (*u).with_selection_set(self.sel.ranges(), self.sel.generation()).with_jitter(self.nudge.0, self.nudge.1, full);
         u.sel_n[3] = self.anim.state.tag();
-        if let Some((rev, set)) = crate::texture::current(self.paint_seen) {
+        if let Some((rev, set)) = crate::texture::current(self.paint_seen).filter(|_| !self.hold_published) {
             self.paint_seen = rev;
             self.paint = set.paint_rows();
             self.unrest();
@@ -3094,6 +3098,11 @@ impl Renderer {
     /// As `accumulating`, for any pane of a split view, not only the one prepared last.
     pub fn accumulating_any(&self) -> bool {
         self.accumulating() || self.parked.values().any(|v| v.accum.converging(v.accum_max))
+    }
+
+    /// Revisions of the published texture, paint and anchor sets this renderer has read.
+    pub(crate) fn published_seen(&self) -> [u64; 3] {
+        [self.tex_seen, self.paint_seen, self.anchor_seen]
     }
 
     /// Samples averaged into the current view's frame (1 off the accumulation path).

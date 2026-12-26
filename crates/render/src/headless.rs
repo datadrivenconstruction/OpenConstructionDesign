@@ -351,6 +351,16 @@ fn on_own_device<T>(draw: impl FnOnce(&wgpu::Device, &wgpu::Queue, &wgpu::Adapte
     })
 }
 
+/// Publications a picture starts over for before it keeps the sets it has.
+const MAX_RESTARTS: u32 = 8;
+
+#[cfg(test)]
+thread_local! {
+    /// Called before each pass with its number and the restarts so far, to publish mid-picture.
+    static PASS_HOOK: std::cell::Cell<Option<fn(u32, u32)>> = const { std::cell::Cell::new(None) };
+    static LAST_SAMPLES: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 /// The scene from `cam` into RGBA pixels on the caller's device: the renderer of the window,
 /// no window. Two passes, so effects that settle over a frame have settled; a realistic frame
 /// then gathers `look.frames` samples.
@@ -494,9 +504,19 @@ fn render_bytes_on(
     };
     // samples start once the view has settled (`perf::LADDER` still frames)
     let most = if look.realistic { 2 + crate::perf::LADDER + 8 + look.frames.max(1) } else { 2 };
-    for pass_no in 0..most {
+    // a set published meanwhile starts the samples over, so it also starts the passes over
+    let (mut seen, mut restarts, mut pass_no) = (renderer.published_seen(), 0, 0);
+    while pass_no < most {
+        #[cfg(test)]
+        if let Some(hook) = PASS_HOOK.get() {
+            hook(pass_no, restarts);
+        }
         let mut enc = device.create_command_encoder(&Default::default());
         renderer.prepare(device, queue, &mut enc, &u, (w, h));
+        if renderer.published_seen() != seen {
+            (seen, pass_no, restarts) = (renderer.published_seen(), 0, restarts + 1);
+            renderer.hold_published = restarts >= MAX_RESTARTS;
+        }
         let last = pass_no + 1 == most || (pass_no >= 1 && !renderer.accumulating());
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -549,9 +569,12 @@ fn render_bytes_on(
         device
             .poll(wgpu::PollType::Wait)
             .map_err(|e| format!("poll: {e}"))?;
+        #[cfg(test)]
+        LAST_SAMPLES.set(renderer.accumulated());
         if last {
             break;
         }
+        pass_no += 1;
     }
     let slice = readback.slice(..);
     slice.map_async(wgpu::MapMode::Read, |_| {});
@@ -1647,6 +1670,38 @@ mod tests {
             1.0,
         );
         (s, cam)
+    }
+
+    fn publish_red(pass: u32, restarts: u32) {
+        use crate::texture::{publish, TexLayer, TextureSet};
+        // late, and once: the old pass budget had too few passes left for all the samples
+        if pass == 30 && restarts <= 1 {
+            let layer = TexLayer::look("concrete", [128, 128, 128], 1.0, 0.8, 0.0).unwrap();
+            publish(TextureSet { layers: vec![layer], faces: vec![None], paint: vec![Some([200, 20, 20])] });
+        }
+    }
+
+    #[test]
+    fn a_picture_overtaken_by_new_textures_still_gets_all_its_samples() {
+        use crate::texture::{publish, with_layer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        publish(TextureSet::default());
+        let (mut s, cam) = facing_quad();
+        let mut face = (*s.meshes[0]).clone();
+        face.tag = with_layer(0, 0);
+        s = Scene::new(vec![face]);
+        let look = Look { realistic: true, frames: 32, ..Look::default() };
+        crate::headless::PASS_HOOK.set(Some(publish_red));
+        let img = render_rgba(&s, &cam, (96, 64), &look);
+        crate::headless::PASS_HOOK.set(None);
+        publish(TextureSet::default());
+        let img = match img {
+            Ok(i) => i,
+            Err(e) => return gpu_skipped(&e),
+        };
+        let p = &img.rgba[(32 * 96 + 48) * 4..];
+        assert!(p[0] > p[1].saturating_add(40), "the late paint is in the picture: {:?}", &p[..3]);
+        assert_eq!(crate::headless::LAST_SAMPLES.get(), 32, "every sample was taken after it");
     }
 
     #[test]
