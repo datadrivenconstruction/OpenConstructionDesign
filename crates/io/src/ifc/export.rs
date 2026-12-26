@@ -125,13 +125,11 @@ struct Ctx {
     mat_sets: BTreeMap<Vec<(String, String)>, u32>,
     /// Context of the material style representations.
     mat_ctx: u32,
-    /// Quantity set entity -> its name, and (product, set name) of every set written, so the
-    /// sets a file brought are not written twice beside the computed ones.
-    qto_name: HashMap<u32, String>,
-    qto_done: HashSet<(u32, String)>,
-    /// Quantity names (as written) of every quantity set entity, and of every product.
-    qto_items: HashMap<u32, Vec<String>>,
-    qto_names_on: HashMap<u32, HashSet<String>>,
+    /// Quantity set entity -> the names of its quantities, and product -> its quantity sets, so
+    /// the sets a file brought are not written twice beside the computed ones. Names are
+    /// [`Step`]'s interned ones: a `String` per element and name weighs on a large export.
+    qto_items: HashMap<u32, Box<[u32]>>,
+    qto_sets_on: HashMap<u32, Vec<u32>>,
     /// Elements whose type-only sets (`IFC.TypeSets`) went on their kept type object.
     type_sets_on_type: HashSet<(String, i64)>,
     /// Class of each product entity of a model row.
@@ -143,6 +141,14 @@ struct Ctx {
 }
 
 impl Ctx {
+    /// Whether a quantity set of product `ent` already holds a quantity of this written name.
+    fn has_quantity(&self, ent: u32, name: &str) -> bool {
+        let (Some(sets), Some(k)) = (self.qto_sets_on.get(&ent), self.s.quantity_text_id(name)) else {
+            return false;
+        };
+        sets.iter().any(|q| self.qto_items.get(q).is_some_and(|names| names.contains(&k)))
+    }
+
     fn point3(&mut self, x: f64, y: f64, z: f64) -> u32 {
         self.s.add("IFCCARTESIANPOINT", &[reals(&[x, y, z])])
     }
@@ -189,22 +195,19 @@ impl Ctx {
         phasing::restore_attrs(self, name, kind, id, &mut a);
         let ent = self.s.add(name, &a);
         if name == "IFCELEMENTQUANTITY" {
-            self.qto_name.insert(ent, label.to_string());
             let items = rest.get(1).map_or("", |x| x.trim_matches(|ch| ch == '(' || ch == ')'));
             let names = items
                 .split(',')
                 .filter_map(|x| x.trim().strip_prefix('#')?.parse::<u32>().ok())
-                .filter_map(|q| self.s.quantity_name(q).map(str::to_string))
+                .filter_map(|q| self.s.quantity_name_id(q))
                 .collect();
             self.qto_items.insert(ent, names);
         } else if name == "IFCRELDEFINESBYPROPERTIES" {
             let set = rest.get(1).and_then(|x| x.strip_prefix('#')?.parse::<u32>().ok());
-            if let Some(q) = set.and_then(|q| self.qto_name.get(&q)).cloned() {
+            if let Some(q) = set.filter(|q| self.qto_items.contains_key(q)) {
                 let owners = rest.first().map_or("", |x| x.trim_matches(|ch| ch == '(' || ch == ')'));
-                let names = set.and_then(|q| self.qto_items.get(&q)).cloned().unwrap_or_default();
                 for o in owners.split(',').filter_map(|x| x.trim().strip_prefix('#')?.parse::<u32>().ok()) {
-                    self.qto_done.insert((o, q.clone()));
-                    self.qto_names_on.entry(o).or_default().extend(names.iter().cloned());
+                    self.qto_sets_on.entry(o).or_default().push(q);
                 }
             }
         }
@@ -489,10 +492,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         mat_sets: BTreeMap::new(),
         mat_ent: BTreeMap::new(),
         mat_ctx: 0,
-        qto_name: HashMap::new(),
-        qto_done: HashSet::new(),
         qto_items: HashMap::new(),
-        qto_names_on: HashMap::new(),
+        qto_sets_on: HashMap::new(),
         type_sets_on_type: HashSet::new(),
         fill_of: BTreeMap::new(),
         class_of: HashMap::new(),

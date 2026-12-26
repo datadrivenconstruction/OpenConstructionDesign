@@ -397,10 +397,8 @@ pub(super) fn write(
             }
             if qs.is_some_and(|q| q.contains(&set)) {
                 // an IFC2X3 BaseQuantities set holds the standard ones the export writes itself
-                let props: Vec<_> = match (set.as_str(), c.qto_names_on.get(&ent)) {
-                    ("BaseQuantities", Some(done)) => props.into_iter().filter(|p| !done.contains(&text(&p.0))).collect(),
-                    _ => props,
-                };
+                let base_set = set == "BaseQuantities";
+                let props: Vec<_> = props.into_iter().filter(|p| !(base_set && c.has_quantity(ent, &text(&p.0)))).collect();
                 // a set the export computed keeps its own; what the file measured beyond it
                 // goes in a second set of the same name that the post pass merges
                 if !props.is_empty() {
