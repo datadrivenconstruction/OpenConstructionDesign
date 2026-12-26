@@ -176,7 +176,7 @@ jobs:
 
   # Synthetic office models of 100k and 250k elements: open, first frame, plan regeneration,
   # selection, memory, IFC export (crates/app elem/scale_budget.rs) and, where an adapter exists,
-  # the 3D first frame and orbit frames. More than 10 % worse than the baseline of
+  # the full 3D picture and orbit frames. More than 10 % worse than the baseline of
   # bench/perf_budget_ledger.jsonl or than the commit measured in turn on the same machine fails;
   # the ledger and a dashboard page are the artifact. One size per machine: a pair takes twice as long.
   scale:
@@ -221,7 +221,8 @@ jobs:
           AB_REF: ${{ inputs.ab_ref || (github.event.schedule == '40 5 * * 0' && '8b5ee24cd3085bfaf115f25cb5d346989ecfed7f') || (!inputs.set_baseline && 'last-release') || '' }}
         run: |
           export PYTHONIOENCODING=utf-8
-          flags=--render
+          # one 3D scene per system, its size is chosen in tools/perf_budget.py
+          flags=; if [ "${{ matrix.size }}" != 250000 ]; then flags=--render; fi
           if [ "${{ inputs.set_baseline }}" = true ]; then flags="$flags --set-baseline"; fi
           python tools/perf_budget.py $flags --sizes "${{ matrix.size }}" ${AB_REF:+--ab-ref "$AB_REF"} --dashboard perf_dashboard.html
       - name: ledger and dashboard

@@ -9,7 +9,8 @@
 
 Per size it runs the ignored test `elem::scale_budget::scale_budget_line` of crates/app (open, first
 frame of the window, plan regeneration, selection latency, memory, save, IFC export) and, with
---render, `ddc-app --bench synthetic:N` (GPU or software first frame, orbit frames). Every run appends
+--render, `ddc-app --bench synthetic:N` with the scene size of RENDER_SIZE (start to the full picture,
+orbit frames; also of the --ab-ref commit). Every run appends
 one line per size to the ledger (JSONL, one record per run, never rewritten). The verdict compares
 each metric with the newest `"baseline": true` record of the same size; more than 10 % worse fails
 (exit 1). Times are divided by the machine-speed calibration of the same run (`calib_secs`) and their
@@ -20,7 +21,7 @@ a main run, committed with the ledger.
 --ab-ref also measures another commit in turn with this one on the same machine (this, other, other,
 this). Both comparisons are printed and either one fails the run: the pair is blind to a slow creep over
 many releases, the baseline to a machine the calibration does not describe. A pair that was asked for and
-could not be made, and with --render a 3D first frame or orbit that was not measured, fail as well.
+could not be made, and with --render a full 3D picture or orbit that was not measured, fail as well.
 """
 import argparse
 import html
@@ -51,8 +52,14 @@ METRICS = {
     "ifc_export_ms": ("ms", True, True),
     "peak_memory_mb": ("MB", True, False),
     "gpu_first_frame_ms": ("ms", True, True),
+    "gpu_full_ms": ("ms", True, True),
     "orbit_fps": ("fps", False, True),
 }
+RENDERED = ("gpu_first_frame_ms", "gpu_full_ms", "orbit_fps")
+# elements of the 3D scene: the software renderer of Linux needs about 20 s for a frame of 100k, and some
+# 77 frames for the full picture
+RENDER_SIZE, RENDER_SIZE_DEFAULT = {"Windows": 100_000}, 20_000
+SETTLE_MAX = 2000  # frames after which the bench stops waiting for the full picture (crates/render/src/synth.rs)
 
 
 def flatten(line):
@@ -88,6 +95,8 @@ def judge(base, cur):
     rows = []
     bc, cc = base.get("calib_secs") if base else None, cur.get("calib_secs")
     bm, cm = (flatten(base) if base else {}), flatten(cur)
+    if base and base.get("render_elements", base.get("target")) != cur.get("render_elements", cur.get("target")):
+        bm = {k: v for k, v in bm.items() if k not in RENDERED}  # another scene is no reference
     for name in METRICS:
         if name not in cm:
             if name in bm:
@@ -189,12 +198,29 @@ def cargo_line(size, reps, cwd=ROOT, target="target"):
     return json.loads(m[-1])
 
 
-def render_once(size, frames):
-    """One `ddc-app --bench synthetic:N` of the release build; None where no adapter is available."""
+def release_exe(tree=ROOT, target="target"):
+    """The release build of ddc-app; that of another tree is built here."""
+    if tree != ROOT:
+        subprocess.run(["cargo", "build", "-q", "--release", "--locked", "-p", "ddc-app"], cwd=tree, check=True,
+                       stderr=subprocess.PIPE, text=True, env={**os.environ, "CARGO_TARGET_DIR": os.path.join(ROOT, target)})
+    return os.path.join(ROOT, target, "release", "ddc-app" + (".exe" if os.name == "nt" else ""))
+
+
+def render_figures(r):
+    """What is kept of one line of `ddc-app --bench`: from the start to the full picture, and the orbit."""
+    p50 = (r.get("moving") or {}).get("p50_ms") or 0
+    cold, first, settle = (r.get(k) for k in ("cold_first_frame_ms", "first_frame_ms", "settle_ms"))
+    # the first frame of a large model is nearly empty: its parts follow while the picture settles
+    whole = settle and (r.get("settle_frames") or 0) < SETTLE_MAX and None not in (cold, first)
+    return {"gpu_first_frame_ms": cold, "gpu_full_ms": cold - first + settle if whole else None,
+            "orbit_fps": 1000 / p50 if p50 else None, "render_adapter": r.get("adapter")}
+
+
+def render_once(size, frames, exe):
+    """One `ddc-app --bench synthetic:N` of the release build `exe`; None where no adapter is available."""
     out = os.path.join(ROOT, "target", f"render_bench_{size}.jsonl")
     if os.path.exists(out):
         os.remove(out)
-    exe = os.path.join(ROOT, "target", "release", "ddc-app" + (".exe" if os.name == "nt" else ""))
     try:
         p = subprocess.run([exe, "--bench", f"synthetic:{size}", "--frames", str(frames), "--size", "640x360",
                             "--bench-jsonl", out], cwd=ROOT, capture_output=True, text=True, timeout=600)
@@ -204,42 +230,44 @@ def render_once(size, frames):
     if p.returncode or not os.path.exists(out):
         print(f"render bench {size}: exit {p.returncode}: {(p.stdout + p.stderr)[-400:]}")
         return None
-    r = json.loads(open(out, encoding="utf-8").read().splitlines()[-1])
-    p50 = (r.get("moving") or {}).get("p50_ms") or 0
-    return {"gpu_first_frame_ms": r.get("cold_first_frame_ms"), "orbit_fps": 1000 / p50 if p50 else None,
-            "render_adapter": r.get("adapter")}
+    with open(out, encoding="utf-8") as f:
+        return render_figures(json.loads(f.read().splitlines()[-1]))
 
 
-def render_line(size, frames=20, runs=5, budget_s=900):
-    """Median of up to `runs` render benches (stops when `budget_s` is used up); `orbit_noise` is the
-    spread of the orbit rate relative to its median, which widens the limit for that metric."""
-    t0, got = time.time(), []
-    while len(got) < runs and (not got or time.time() - t0 < budget_s):
-        r = render_once(size, frames)
-        if not r:
+def render_lines(size, exes, frames=20, runs=5, budget_s=900):
+    """Per build in `exes` the median of up to `runs` render benches, measured in turn (stops when `budget_s`
+    for each is used up), or None; `orbit_noise` is the spread of the orbit rate relative to its median, which
+    widens the limit for that metric."""
+    t0, got, live = time.time(), [[] for _ in exes], list(range(len(exes)))
+    for n in range(runs):
+        if n and time.time() - t0 >= budget_s * len(exes):
             break
-        got.append(r)
-    if not got:
-        return None
-    return aggregate_render(got)
+        for i in live[:] if n % 2 == 0 else live[::-1]:
+            r = render_once(size, frames, exes[i])
+            if r:
+                got[i].append(r)
+            else:
+                live.remove(i)
+    return [{**aggregate_render(g), "render_elements": size} if g else None for g in got]
 
 
 def aggregate_render(got):
     import statistics
     fps = [g["orbit_fps"] for g in got if g.get("orbit_fps")]
-    first = [g["gpu_first_frame_ms"] for g in got if g.get("gpu_first_frame_ms")]
     out = {"render_adapter": got[0].get("render_adapter"), "render_runs": len(got)}
     if fps:
         med = statistics.median(fps)
         out["orbit_fps"] = round(med, 2)
         out["orbit_noise"] = round((max(fps) - min(fps)) / med, 3) if len(fps) > 1 and med else 0.0
-    if first:
-        out["gpu_first_frame_ms"] = round(statistics.median(first), 1)
+    for k in ("gpu_first_frame_ms", "gpu_full_ms"):
+        ms = [g[k] for g in got if g.get(k)]
+        if ms:
+            out[k] = round(statistics.median(ms), 1)
     return out
 
 
 def not_rendered(size, line):
-    gone = [k for k in ("gpu_first_frame_ms", "orbit_fps") if line.get(k) is None]
+    gone = [k for k in ("gpu_full_ms", "orbit_fps") if line.get(k) is None]
     return [f"{size}: {', '.join(gone)} NOT MEASURED (see `render bench` above)"] if gone else []
 
 
@@ -395,8 +423,20 @@ def main(argv=None):
                 line["target"] = size
                 line["os"] = platform.system()
             if a.render:
-                line.update({k: v for k, v in (render_line(size) or {}).items() if v is not None})
-                missing += not_rendered(size, line)
+                scene = RENDER_SIZE.get(platform.system(), RENDER_SIZE_DEFAULT)
+                exes = [release_exe()]
+                if size in ab:
+                    try:
+                        exes.append(release_exe(ref_dir, "target_ref"))
+                    except FAILED as e:
+                        missing.append(f"{scene}: {name} 3D NOT COMPARED: {why(e)}")
+                mine, *other = render_lines(scene, exes)
+                line.update(mine or {})
+                missing += not_rendered(scene, line)
+                if other:
+                    ab[size][1].update(other[0] or {})
+                    ab[size][2].update(mine or {})
+                    missing += [x.replace("NOT MEASURED", f"NOT MEASURED for {name}") for x in not_rendered(scene, other[0] or {})]
             lines.append(line)
         return run_check(lines, a.ledger, a.set_baseline, a.dashboard, ab, missing)
     return run_check(lines, a.ledger, a.set_baseline, a.dashboard)

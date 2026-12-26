@@ -137,10 +137,10 @@ class Ledger(unittest.TestCase):
         self.assertIn("open_ms +25% (baseline 1000.0, now 1500.0, limit +20%)", out)
 
     def test_what_was_not_measured_fails(self):
-        self.assertEqual(b.not_rendered(5, line(gpu_first_frame_ms=10.0, orbit_fps=2.0)), [])
-        self.assertIn("orbit_fps NOT MEASURED", b.not_rendered(5, line(gpu_first_frame_ms=10.0))[0])
+        self.assertEqual(b.not_rendered(5, line(gpu_full_ms=10.0, orbit_fps=2.0)), [])
+        self.assertIn("orbit_fps NOT MEASURED", b.not_rendered(5, line(gpu_full_ms=10.0))[0])
         gone = b.not_rendered(100000, line())
-        self.assertIn("gpu_first_frame_ms, orbit_fps NOT MEASURED", gone[0])
+        self.assertIn("gpu_full_ms, orbit_fps NOT MEASURED", gone[0])
         self.assertEqual(self.verdict(line(), line(), missing=gone)[0], 1)
 
     def test_a_figure_of_the_baseline_that_is_missing_now_fails_and_is_named(self):
@@ -151,7 +151,7 @@ class Ledger(unittest.TestCase):
         self.assertEqual(self.verdict({**line(), "open_ms": None}, line())[0], 0)
         self.assertIn("class=gone", b.dashboard([{**line(), "baseline": True}, {**line(), "open_ms": None}], {}))
 
-    def measured(self, *args, scale_test=True, render=None, broken=None, old=None, tag="v1.2.3"):
+    def measured(self, *args, scale_test=True, render=None, exe=None, broken=None, old=None, tag="v1.2.3"):
         """main() with cargo and git replaced: exit code, output, trees in the order they ran."""
         trees = []
 
@@ -161,7 +161,8 @@ class Ledger(unittest.TestCase):
                 raise SystemExit("scale test failed")
             return line(size, open_ms=1000.0 + len(trees))
         with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as out, \
-                mock.patch.object(b, "cargo_line", cargo), mock.patch.object(b, "render_line", lambda size: render), \
+                mock.patch.object(b, "cargo_line", cargo), mock.patch.object(b, "render_lines", render or (lambda size, exes: [None] * len(exes))), \
+                mock.patch.object(b, "release_exe", exe or (lambda *a: "exe")), \
                 mock.patch.object(b, "ab_worktree", old or (lambda ref: "other" if scale_test else None)), \
                 mock.patch.object(b, "last_release", tag if callable(tag) else lambda: tag), mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}):
             code = b.main(["--sizes", "100000", "--ledger", os.path.join(d, "l"), "--dashboard", os.path.join(d, "h"), *args])
@@ -192,7 +193,60 @@ class Ledger(unittest.TestCase):
 
     def test_a_render_bench_without_a_result_fails(self):
         self.assertEqual(self.measured("--render")[0], 1)
-        self.assertEqual(self.measured("--render", render={"gpu_first_frame_ms": 9.0, "orbit_fps": 3.0})[0], 0)
+        full = {"gpu_full_ms": 9.0, "orbit_fps": 3.0}
+        self.assertEqual(self.measured("--render", render=lambda size, exes: [full])[0], 0)
+        self.assertEqual(self.measured("--render", render=lambda size, exes: [{"gpu_first_frame_ms": 9.0, "orbit_fps": 3.0}])[0], 1)
+
+    def test_the_3d_part_is_compared_with_the_same_scene_of_the_other_commit(self):
+        full = {"gpu_full_ms": 1000.0, "orbit_fps": 3.0, "render_elements": 20000}
+        def got(other, mine=full):
+            asked = []
+            code, out, _, recs = self.measured("--render", "--ab-ref", "last-release",
+                                               render=lambda size, exes: asked.append((size, len(exes))) or [mine, other])
+            self.assertEqual(asked[0][1], 2)
+            return code, out, recs
+        with mock.patch.object(b.platform, "system", lambda: "Linux"):
+            code, out, recs = got(full)
+            self.assertEqual((code, recs[0]["render_elements"], recs[0]["target"]), (0, 20000, 100000))
+            self.assertIn("gpu_full_ms +30% (v1.2.3 1000.0, now 1300.0", got(full, {**full, "gpu_full_ms": 1300.0})[1])
+            for other in (None, {**full, "orbit_fps": None}):
+                code, out, _ = got(other)
+                self.assertEqual(code, 1)
+                self.assertRegex(out, r"20000: .*orbit_fps NOT MEASURED for v1.2.3")
+            def no_build(*a):
+                if a:
+                    raise subprocess.CalledProcessError(101, "cargo", stderr="does not build")
+                return "exe"
+            code, out, _, _ = self.measured("--render", "--ab-ref", "x", exe=no_build, render=lambda size, exes: [full])
+            self.assertEqual(code, 1)
+            self.assertIn("20000: x 3D NOT COMPARED", out)
+
+    def test_another_scene_size_is_no_reference(self):
+        old, new = line(gpu_full_ms=10.0, orbit_fps=30.0), line(gpu_full_ms=90.0, orbit_fps=3.0, render_elements=20000)
+        self.assertEqual([status(b.judge(old, new))[k] for k in ("gpu_full_ms", "orbit_fps", "open_ms")], ["none", "none", "ok"])
+        same = {**new, "gpu_full_ms": 100.0}
+        self.assertEqual(status(b.judge(new, same))["gpu_full_ms"], "worse")
+        self.assertEqual(status(b.judge({**old, "target": 5}, {**new, "render_elements": 5}))["orbit_fps"], "worse")
+
+    def test_the_full_picture_counts_not_the_first_frame(self):
+        r = {"cold_first_frame_ms": 1500.0, "first_frame_ms": 1000.0, "settle_ms": 236000.0, "settle_frames": 77, "moving": {"p50_ms": 500.0}}
+        self.assertEqual([b.render_figures(r)[k] for k in ("gpu_full_ms", "orbit_fps")], [236500.0, 2.0])
+        for gone in ({"settle_frames": b.SETTLE_MAX}, {"settle_ms": None}):
+            self.assertIsNone(b.render_figures({**r, **gone})["gpu_full_ms"])
+        with open(os.path.join(b.ROOT, "crates", "render", "src", "synth.rs"), encoding="utf-8") as f:
+            self.assertIn(f"const MAX: u32 = {b.SETTLE_MAX};", f.read())
+
+    def test_the_builds_render_in_turn_and_one_that_fails_drops_out(self):
+        ran = []
+        def once(size, frames, exe):
+            ran.append(exe)
+            return None if exe == "bad" else {"gpu_full_ms": 5.0, "orbit_fps": 2.0}
+        with mock.patch.object(b, "render_once", once):
+            both = b.render_lines(7, ["a", "b"], runs=3)
+            self.assertEqual(("".join(ran), [x["render_runs"] for x in both], both[0]["render_elements"]), ("abbaab", [3, 3], 7))
+            ran.clear()
+            self.assertIsNone(b.render_lines(7, ["a", "bad"], runs=3)[1])
+            self.assertEqual(ran, ["a", "bad", "a", "a"])
 
     def test_the_last_release_is_the_newest_tag_of_another_commit(self):
         rows = ["a1 refs/tags/v2.9.0", "a2 refs/tags/v2.10.0", "a3 refs/tags/v2.10.0^{}", "a4 refs/tags/v2.11.0-web.1", "a5 refs/tags/v2.8.9"]
