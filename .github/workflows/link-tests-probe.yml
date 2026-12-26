@@ -2,7 +2,7 @@ name: link tests probe
 # PROBE, not for merge: the tests behind features that no job runs, before and after the repair
 on:
   push:
-    branches: [fix/unrun-tests-probe-213]
+    branches: [fix/frame-budget-probe-213]
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
@@ -27,12 +27,11 @@ jobs:
         with:
           save-if: false
       - uses: mozilla-actions/sccache-action@v0.0.9
-      - name: tests behind test-hooks, run by no job
+      - name: statements of an idle frame, 2.1.2 then 2.1.1
         run: |
           export SCCACHE_GHA_ENABLED=true RUSTC_WRAPPER=sccache
-          git checkout -q 0a23952669ad60e5a81d53b024a4e2a550a8ce96
-          rc=0
-          cargo test --locked -p ddc-app --features test-hooks --test frame_budget 2>&1 | tee a.log | grep -E "^test |^running|^test result|panicked|^error" || true
-          cargo test --locked -p ddc-io --features test-hooks,link --no-fail-fast --test ifc_patch_golden --test ifc_patch_parts 2>&1 | tee b.log | grep -E "FAILED|^running|^test result|panicked|^error" || true
-          if grep -qE "FAILED|^error" a.log b.log; then rc=1; fi
-          exit $rc
+          for sha in 0a23952669ad60e5a81d53b024a4e2a550a8ce96 ccd52f67ced9d1638b54b764f11c8725caacc1ef; do
+            git checkout -q $sha
+            echo "== $sha"
+            cargo test --locked -p ddc-app --features test-hooks --test frame_budget -- --test-threads 1 2>&1 | grep -E -A45 "^test |^running|panicked|test result|^error" | cut -c1-300 || true
+          done
