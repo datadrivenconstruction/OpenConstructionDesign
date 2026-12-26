@@ -313,6 +313,46 @@ fn joint_outline(piece: &[V2], loc: &impl Fn(V2) -> (f64, f64)) -> Option<Vec<(f
     (ring.len() >= 3).then_some(ring)
 }
 
+/// Plan of an opening [u0, u1] in a wall between the faces `v0` and `v1`, in the frame of the wall:
+/// past the faces, except where a joint piece of the wall stands beside one. `None` if none does.
+fn beside_joint(
+    pieces: &[(usize, &Vec<V2>)],
+    loc: &impl Fn(V2) -> (f64, f64),
+    (u0, u1): (f64, f64),
+    (v0, v1): (f64, f64),
+) -> Option<Vec<(f64, f64)>> {
+    let side = |face: f64, out: f64| -> (bool, Vec<(f64, f64)>) {
+        let strip = [v2(u0, face.min(out)), v2(u1, face.min(out)), v2(u1, face.max(out)), v2(u0, face.max(out))];
+        let mut on: Vec<(f64, f64)> = vec![];
+        for (_, piece) in pieces {
+            let ring: Vec<V2> = piece.iter().map(|&p| loc(p)).map(|q| v2(q.0, q.1)).collect();
+            let r = ddc_geom::poly::clip_convex(&ring, &strip);
+            if r.len() >= 3 && ddc_geom::poly::area(&r).abs() > 1e-9 {
+                on.push(r.iter().fold((f64::MAX, f64::MIN), |m, p| (m.0.min(p.x), m.1.max(p.x))));
+            }
+        }
+        on.sort_by(|a, b| a.0.total_cmp(&b.0));
+        on.dedup_by(|b, a| b.0 <= a.1 + 1e-6 && { a.1 = a.1.max(b.1); true });
+        let (mut pts, mut from) = (vec![(u0, out)], false);
+        for &(a, b) in &on {
+            if a > u0 + 1e-6 {
+                pts.extend([(a, out), (a, face)]);
+            } else {
+                pts[0] = (u0, face);
+            }
+            from = b >= u1 - 1e-6;
+            if !from {
+                pts.extend([(b, face), (b, out)]);
+            }
+        }
+        pts.push((u1, if from { face } else { out }));
+        (!on.is_empty(), pts)
+    };
+    let ((low, mut ring), (high, back)) = (side(v0, v0 - OVERCUT), side(v1, v1 + OVERCUT));
+    ring.extend(back.into_iter().rev());
+    (low || high).then_some(ring)
+}
+
 /// Removes repeated and collinear vertices.
 fn simplify(mut ring: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
     let near = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9;
@@ -1311,18 +1351,17 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     let wpl = wpl_of(&mut c);
                     let ax = c.axis3(p, ox);
                     let opl = c.placement(Some(wpl), ax);
-                    let p2 = c.point2(0.0, oy);
-                    let pos2 = c.s.add("IFCAXIS2PLACEMENT2D", &[r(p2), s(NONE)]);
-                    let rect = c.s.add(
-                        "IFCRECTANGLEPROFILEDEF",
-                        &[
-                            s(".AREA."),
-                            s(NONE),
-                            r(pos2),
-                            real(width),
-                            real(od),
-                        ],
-                    );
+                    let own = if arc.is_none() { &joints[i][..] } else { &[] };
+                    let rect = if let Some(ring) = beside_joint(own, &loc, (along, along + width), (off0, off0 + total)) {
+                        let mut pts: Vec<u32> = ring.iter().map(|q| c.point2(q.0 - oc.0, q.1 - oc.1)).collect();
+                        pts.push(pts[0]);
+                        let poly = c.s.add("IFCPOLYLINE", &[list(&pts)]);
+                        c.s.add("IFCARBITRARYCLOSEDPROFILEDEF", &[s(".AREA."), s(NONE), r(poly)])
+                    } else {
+                        let p2 = c.point2(0.0, oy);
+                        let pos2 = c.s.add("IFCAXIS2PLACEMENT2D", &[r(p2), s(NONE)]);
+                        c.s.add("IFCRECTANGLEPROFILEDEF", &[s(".AREA."), s(NONE), r(pos2), real(width), real(od)])
+                    };
                     let o3 = c.point3(0.0, 0.0, 0.0);
                     let sax = c.axis3(o3, None);
                     let sol = c.s.add(

@@ -546,10 +546,13 @@ fn each_as_its_body(f: &Fx, walls: &[i64], want: f64, what: &str) -> Vec<String>
 fn a_door_in_the_piece_between_three_walls_is_taken_from_the_wall_that_owns_it() {
     let acute: [W; 3] =
         [((0.0, 0.0), (5.0, 0.0), 0.0, 3.0), ((0.0, 0.0), (3.0, 3.0), 0.0, 3.0), ((0.0, 0.0), (0.0, 5.0), 0.0, 3.0)];
+    let (c30, s30) = (30f64.to_radians().cos(), 30f64.to_radians().sin());
+    let mut sharp = acute;
+    (sharp[1].1, sharp[2].1) = ((5.0 * c30, 5.0 * s30), (5.0 * s30, 5.0 * c30));
     let mut uneven = NODE;
     uneven[1].3 = 3.6;
     let mut wrong = vec![];
-    for (name, node) in [("node", NODE), ("acute", acute), ("uneven", uneven)] {
+    for (name, node) in [("node", NODE), ("acute", acute), ("sharp", sharp), ("uneven", uneven)] {
         for layers in [false, true] {
             for host in 0..3 {
                 for along in [0.0, 0.04] {
