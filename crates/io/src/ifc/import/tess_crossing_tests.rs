@@ -175,8 +175,13 @@ fn a_curved_wall_leaves_without_the_space_of_the_one_it_crosses() {
 fn the_piece_between_three_walls_leaves_with_its_wall_and_without_the_door() {
     let sloped = |z: f64| vec![(0.0, z), (4.0, 3.4), (4.3, 3.4)];
     let mut wrong = vec![];
-    for tops in [false, true] {
-        let ends = [(5.0, 0.0), (-3.0, 3.0), (-3.0, -3.0)];
+    let (c30, s30) = (30f64.to_radians().cos(), 30f64.to_radians().sin());
+    let wide = [(5.0, 0.0), (-3.0, 3.0), (-3.0, -3.0)];
+    // 30 degrees between neighbours, and one such gap opposite a third wall
+    let sharp = [(5.0, 0.0), (5.0 * c30, 5.0 * s30), (5.0 * s30, 5.0 * c30)];
+    let one_sharp = [(5.0, 0.0), (5.0 * c30, 5.0 * s30), (-5.0, 0.0)];
+    let cases = [("wide", wide), ("sharp", sharp), ("one sharp", one_sharp)];
+    for (name, ends, tops) in cases.into_iter().flat_map(|(n, e)| [(n, e, false), (n, e, true)]) {
         let walls: Vec<W> = ends
             .into_iter()
             .enumerate()
@@ -195,9 +200,20 @@ fn the_piece_between_three_walls_leaves_with_its_wall_and_without_the_door() {
                 let q: f64 =
                     c.m.sql().query_row("SELECT SUM(volume) FROM wall_qty WHERE wall=?1", [w], |r| r.get(0)).unwrap();
                 if (g - q).abs() > 1e-5 {
-                    wrong.push(format!("tops {tops}, door {door:?}: wall {w} is {g} in the file, {q} in the quantities"));
+                    wrong.push(format!("{name}, tops {tops}, door {door:?}: wall {w} is {g} in the file, {q} in the quantities"));
                 }
             }
+            let mut back = Model::open(":memory:").unwrap();
+            crate::ifc::import_ifc(&mut back, t.as_bytes()).unwrap();
+            let read = |m: &Model| -> Vec<(f64, f64)> {
+                let mut st = m.sql().prepare("SELECT along,width FROM opening").unwrap();
+                let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+                rows.collect::<Result<_, _>>().unwrap()
+            };
+            for (i, o) in read(&c.m).iter().zip(read(&back)) {
+                assert!((i.0 - o.0).abs() < 1e-6 && (i.1 - o.1).abs() < 1e-6, "{name}: door {i:?} comes back as {o:?}");
+            }
+            assert_eq!(read(&back).len(), door.iter().count(), "{name}: doors read back");
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
