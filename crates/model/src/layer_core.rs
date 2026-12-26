@@ -67,6 +67,11 @@ impl CoreTop {
             _ => top,
         }
     }
+
+    /// The core's own top and which layers it is for.
+    pub(crate) fn parts(self) -> Option<(Vec<(f64, f64)>, Vec<bool>)> {
+        self.0
+    }
 }
 
 pub(crate) fn core_top(db: &Connection, wall: i64, wtype: i64) -> Result<CoreTop, Error> {

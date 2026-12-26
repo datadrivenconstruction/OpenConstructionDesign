@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Roofs (schema 13): from an outline with a slope per edge (hip, gable, shed, mansard) or by
 //! extruding a profile; layers are a slab type (thickness along the slope normal).
-//! `roof_qty` is derived: the true area and volume of each layer (area × thickness).
+//! `roof_qty` is derived: the true area and volume of each layer (area × thickness); a lining
+//! stops at the wall cores that stand in it (`lining`).
 //! A wall top is attached to the roof underside (`wall.top_roof`): the top profile is recomputed
 //! in the same operation as the roof edit or the attachment.
 
@@ -553,8 +554,10 @@ pub(crate) fn reattach_soft(db: &Connection, id: i64, mut inv: Inv) -> Result<In
     Ok(inv)
 }
 
-pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
+/// `pieces`: the wall footprints of a level.
+pub(crate) fn regenerate<'a>(db: &Connection, pieces: impl Fn(i64) -> Option<&'a crate::walls::Pieces>) -> Result<(), Error> {
     db.execute("DELETE FROM roof_qty", [])?;
+    let cores = crate::lining::cores(db)?;
     for id in ids(db, "SELECT id FROM roof WHERE ?1=?1 ORDER BY id", 0)? {
         // a roof that cannot be built stays without quantities (shown in problems) and does not
         // block edits of other elements
@@ -562,11 +565,23 @@ pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
         let Ok(g) = cut_geometry(db, id, &s).or_else(|_| geometry_of(db, id, &s)) else {
             continue;
         };
-        let q = g.quantities();
-        for (pos, (mat, t)) in layers(db, s.slab_type)?.into_iter().enumerate() {
+        let whole = g.quantities().area;
+        let layers = layers(db, s.slab_type)?;
+        let total: f64 = layers.iter().map(|l| l.1).sum();
+        let structure = crate::layer_core::roof_structure_depth(db, s.slab_type)?;
+        let lined = if cores.is_empty() || structure > total - 1e-9 {
+            whole
+        } else {
+            let full = geometry_of(db, id, &s).unwrap_or_else(|_| g.clone());
+            crate::lining::area(db, id, &g, &full, (structure, total), &cores, &pieces)?
+        };
+        let mut above = 0.0;
+        for (pos, (mat, t)) in layers.into_iter().enumerate() {
+            let area = if above > structure - 1e-9 { lined } else { whole };
+            above += t;
             db.execute(
                 "INSERT INTO roof_qty VALUES (?1,?2,?3,?4,?5)",
-                params![id, pos as i64, mat, q.area, q.area * t],
+                params![id, pos as i64, mat, area, area * t],
             )?;
         }
     }

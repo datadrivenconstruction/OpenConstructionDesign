@@ -9,6 +9,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Under a roof with a lining, the core of a curved wall reaches the roof structure in 3D, and sections show each wall layer at its own height.
 - Where three or more walls of different heights meet, the small infill between them goes up to the tallest one, in 3D and in the quantities.
 - Under a roof whose covering is as thick as its lining or thicker, such as tiles over insulation and plasterboard, a wall ends below the lining; before, its core ran through the insulation up to the covering. In an existing project the wall gets the new top, and a smaller volume, when it or its roof is edited.
+- The lining of a roof is no longer counted where the core of a wall passes through it up to the roof structure; before, that part was counted in the roof and in the wall. The area and volume of the lining get smaller in an existing project with its next edit.
 
 ## 2.1.2 (2026-12-25)
 

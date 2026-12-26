@@ -265,6 +265,11 @@ impl LevelCache {
             overlaps: r.overlaps,
         }
     }
+
+    fn load(db: &Connection, level: i64, elevation: f64) -> Result<Self, Error> {
+        let w = crate::walls::level_walls(db, level, elevation)?;
+        Ok(Self { env: envelope(&w.pieces), overlaps: !w.overlaps.is_empty(), pieces: w.pieces })
+    }
 }
 
 fn envelope(pieces: &Pieces) -> Option<([f64; 4], f64, f64)> {
@@ -508,7 +513,7 @@ fn full_in(db: &Connection, idx: Option<&mut Index>, sync: bool) -> Result<Inv, 
     let st = crate::perf::span("regen.full.structure");
     let (members, joins, slabs) = crate::structure::regenerate(db, &layers, &fresh)?;
     drop(st);
-    crate::roofs::regenerate(db)?;
+    crate::roofs::regenerate(db, |l| levels.iter().find(|r| r.polys.0 == l).map(|r| &r.pieces))?;
     let recs: Vec<MemberRec> = if idx.is_some() {
         members
             .iter()
@@ -865,7 +870,13 @@ fn run(db: &Connection, mut p: Plan, idx: &mut Index) -> Result<Inv, Error> {
         crate::structure::apply(db, &mut built, &plans, &walls, &sub, &cut, Some(&p.redo))?;
     }
     if geo_changed && exists(db, "roof")? {
-        crate::roofs::regenerate(db)?;
+        let need = crate::lining::levels(db)?;
+        for (l, e) in crate::walls::levels(db)? {
+            if need.contains(&l) && !idx.levels.contains_key(&l) {
+                idx.levels.insert(l, LevelCache::load(db, l, e)?);
+            }
+        }
+        crate::roofs::regenerate(db, |l| idx.levels.get(&l).map(|c| &c.pieces))?;
     }
     let inv = if ext {
         if built.is_empty() {
@@ -1014,11 +1025,7 @@ fn load_levels(db: &Connection, idx: &mut Index, hits: &[([f64; 4], (f64, f64))]
         // a sloped or stepped bottom or top may pass the row's own: a storey of slack
         let (Some(lo), Some(hi)) = (lo.map(|z| e + z - 3.0), hi.map(|z| e + z + 3.0)) else { continue };
         if hits.iter().any(|(_, z)| z.0 <= hi && lo <= z.1) {
-            let w = crate::walls::level_walls(db, l, e)?;
-            idx.levels.insert(
-                l,
-                LevelCache { env: envelope(&w.pieces), overlaps: !w.overlaps.is_empty(), pieces: w.pieces },
-            );
+            idx.levels.insert(l, LevelCache::load(db, l, e)?);
         }
     }
     Ok(())

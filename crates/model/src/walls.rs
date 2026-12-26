@@ -1271,7 +1271,8 @@ pub(crate) struct Piece {
     /// `wall_qty` rows before column deduction.
     pub rows: Vec<(i64, i64, String, f64, f64)>,
     pub layers: Vec<WallLayer>,
-    pub fillers: Vec<Vec<ddc_geom::V2>>,
+    /// Joint fillers with the layer they belong to.
+    pub fillers: Vec<(usize, Vec<ddc_geom::V2>)>,
     pub faces: Vec<ArcFace>,
 }
 
@@ -1283,7 +1284,7 @@ pub(crate) fn pieces_polys(level: i64, elevation: f64, pieces: &Pieces) -> Level
     let rings = pieces
         .values()
         .flat_map(|p| p.layers.iter().flat_map(|l| l.2.iter().cloned()));
-    let fillers = pieces.values().flat_map(|p| p.fillers.iter().cloned());
+    let fillers = pieces.values().flat_map(|p| p.fillers.iter().map(|f| f.1.clone()));
     (
         level,
         elevation,
@@ -1846,9 +1847,9 @@ fn build_walls(
             None => area * strips[w].height,
         };
     }
-    for (poly, (w, _)) in fillers {
+    for (poly, (w, l)) in fillers {
         if let Some(p) = pieces.get_mut(&walls[w].0) {
-            p.fillers.push(poly.clone());
+            p.fillers.push((l, poly.clone()));
         }
         polys.push(poly);
     }

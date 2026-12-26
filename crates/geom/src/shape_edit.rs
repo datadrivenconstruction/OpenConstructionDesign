@@ -635,7 +635,7 @@ pub fn cut_roof(roof: &Roof, hole: &[V2], inclined_only: bool) -> Roof {
 }
 
 /// Convex contour (collinear vertices allowed).
-pub(crate) fn is_convex(r: &[V2]) -> bool {
+pub fn is_convex(r: &[V2]) -> bool {
     let n = r.len();
     let mut sign = 0.0;
     for i in 0..n {
