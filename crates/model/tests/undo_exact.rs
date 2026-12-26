@@ -205,3 +205,23 @@ fn undo_exact_level_then_roof_delete_in_batch() {
         h.m.apply_edits(&e).unwrap()
     });
 }
+
+#[test]
+fn undo_exact_new_wall_then_level_in_batch() {
+    one_undo("batch_new_wall", |h| {
+        let t: i64 = h.m.sql().query_row("SELECT wtype FROM wall WHERE id=?1", [h.walls[0]], |r| r.get(0)).unwrap();
+        let spec = WallSpec { a: (0.0, 0.0), b: (2.0, 2.0), level: h.l2, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+        let e = [Edit::NewWall { spec, bulge: 0.0 }, Edit::Level { id: h.top, name: "Roof".into(), elevation: 6.3 }];
+        h.m.apply_edits(&e).unwrap()
+    });
+}
+
+#[test]
+fn undo_exact_new_wall_then_roof_in_batch() {
+    one_undo("batch_new_wall_roof", |h| {
+        let t: i64 = h.m.sql().query_row("SELECT wtype FROM wall WHERE id=?1", [h.walls[0]], |r| r.get(0)).unwrap();
+        let spec = WallSpec { a: (0.0, 0.0), b: (2.0, 2.0), level: h.l2, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+        let e = [Edit::NewWall { spec, bulge: 0.0 }, Edit::Roof { id: h.roof, offset: 0.4, overhang: 0.3, fascia: 0.0 }];
+        h.m.apply_edits(&e).unwrap()
+    });
+}
