@@ -22,7 +22,12 @@ const LINKS: &str = "SELECT source, guid, kind, ref FROM ext_ref";
 fn rows(m: &Model, queries: &[&str]) -> Vec<String> {
     let mut out = vec![];
     for q in queries {
-        let mut st = m.sql().prepare(q).unwrap();
+        let mut st = match m.sql().prepare(q) {
+            Ok(st) => st,
+            // some tables are made with their first row
+            Err(e) if e.to_string().contains("no such table") => continue,
+            Err(e) => panic!("{q}: {e}"),
+        };
         let n = st.column_count();
         let v = st.query_map([], |r| (0..n).map(|i| r.get::<_, Value>(i)).collect::<Result<Vec<_>, _>>()).unwrap();
         out.extend(v.map(|r| format!("{q}: {:?}", r.unwrap())));
