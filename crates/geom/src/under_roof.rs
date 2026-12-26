@@ -121,7 +121,50 @@ fn pieces(ring: &[V2]) -> Vec<Vec<V2>> {
 /// Convex piece of a roof face: its plan box, its outline and the plane of the underside.
 type Face = ([f64; 4], Vec<V2>, Plane);
 
-/// Puts the faces of one roof over a cell. A cell they cover without a gap becomes one cell a
+/// Whether two convex pieces share no more than an edge.
+fn apart(a: &[V2], b: &[V2]) -> bool {
+    let beside = |a: &[V2], b: &[V2]| {
+        (0..a.len()).any(|i| {
+            let d = a[(i + 1) % a.len()] - a[i];
+            let l = d.len();
+            l > 0.0 && b.iter().all(|&q| d.cross(q - a[i]) <= THIN * l)
+        })
+    };
+    beside(a, b) || beside(b, a)
+}
+
+/// The faces of one roof in layers, in each of which no face lies over another. Nearly every roof
+/// is one layer; a shell bent past the vertical has more. `true` marks a face that turns left:
+/// those come first, so the sides of a bent shell stay whole.
+fn layers(mut faces: Vec<(bool, Face)>) -> Vec<Vec<Face>> {
+    faces.sort_by_key(|f| !f.0);
+    let corners: Vec<V2> = faces.iter().flat_map(|(_, f)| [v2(f.0[0], f.0[1]), v2(f.0[2], f.0[3])]).collect();
+    let mut tiles = Tiles::new(&boxed(&corners), ((faces.len() as f64).sqrt() as usize).clamp(1, 256));
+    let mut layer: Vec<usize> = Vec::with_capacity(faces.len());
+    let mut out: Vec<Vec<Face>> = vec![];
+    for (i, (_, f)) in faces.iter().enumerate() {
+        let mut taken = vec![];
+        let cols = tiles.span(f.0[0] - tiles.o.x, f.0[2] - tiles.o.x);
+        for y in tiles.span(f.0[1] - tiles.o.y, f.0[3] - tiles.o.y) {
+            for x in cols.clone() {
+                let near = &mut tiles.lists[y * tiles.n + x];
+                let over = near.iter().filter(|&&j| meet(&faces[j].1 .0, &f.0) && !apart(&faces[j].1 .1, &f.1));
+                taken.extend(over.map(|&j| layer[j]));
+                near.push(i);
+            }
+        }
+        let own = (0..out.len()).find(|l| !taken.contains(l)).unwrap_or(out.len());
+        layer.push(own);
+        if own == out.len() {
+            out.push(vec![]);
+        }
+        out[own].push(f.clone());
+    }
+    out
+}
+
+/// Puts one layer of a roof over a cell; its faces do not lie over each other, so their areas in
+/// the cell add up to the cell only where they leave no gap. A cell they cover without a gap becomes one cell a
 /// face; one covered in part is halved until few faces are left over it, so the number of cells
 /// grows with the faces and not with their square.
 fn cover(cell: Cell, faces: &[&Face], depth: u32, out: &mut Vec<Cell>, cut: &mut bool) {
@@ -218,7 +261,7 @@ pub fn under_roof(rings: &[Vec<V2>], floor: f64, h: f64, roofs: &[impl AsRef<[Li
     let local = |p: &Plane| [p[0], p[1], at(p, o) - floor];
     let (outer, holes): (Vec<V2>, Vec<Vec<V2>>) = (shift(outer), holes.iter().map(|r| shift(r)).collect());
     let room = boxed(&rings[0]);
-    // the faces of each roof as convex pieces
+    // the faces of each roof as convex pieces, layer by layer
     let mut faces: Vec<Vec<Face>> = vec![];
     for roof in roofs {
         let near: Vec<Lid> = roof
@@ -231,7 +274,11 @@ pub fn under_roof(rings: &[Vec<V2>], floor: f64, h: f64, roofs: &[impl AsRef<[Li
         let reaches = |l: &Lid| l.ring.iter().any(|&p| at(&l.under, p) < h - THIN);
         if near.iter().any(reaches) && above_floor(&outer, &near) {
             let low = near.iter().filter(|l| reaches(l));
-            faces.push(low.flat_map(|l| pieces(&l.ring).into_iter().map(move |p| (boxed(&p), p, l.under))).collect());
+            let turned = low.flat_map(|l| {
+                let left = area(&l.ring) > 0.0;
+                pieces(&l.ring).into_iter().map(move |p| (left, (boxed(&p), p, l.under)))
+            });
+            faces.extend(layers(turned.collect()));
         }
     }
     if faces.is_empty() {
@@ -246,8 +293,8 @@ pub fn under_roof(rings: &[Vec<V2>], floor: f64, h: f64, roofs: &[impl AsRef<[Li
     };
     let mut cells: Vec<Cell> = first.into_iter().map(|ring| Cell { ring, top: [0.0, 0.0, h] }).collect();
     let mut cut = false;
-    for roof in &faces {
-        let all: Vec<&Face> = roof.iter().collect();
+    for layer in &faces {
+        let all: Vec<&Face> = layer.iter().collect();
         let mut next = Vec::with_capacity(cells.len() + all.len());
         for cell in cells {
             cover(cell, &all, 0, &mut next, &mut cut);
