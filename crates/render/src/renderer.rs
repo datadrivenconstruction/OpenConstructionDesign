@@ -2853,8 +2853,7 @@ impl Renderer {
             && (owed || self.shadow_base != Some(shadow_base))
             && (live || self.shadow_key.is_none());
         // the running foliage time is no change of the picture: it would restart the still at every frame
-        let mut timeless = u;
-        timeless.wind[1] = 0.0;
+        let timeless = u;
         let rest = (
             bytemuck::bytes_of(&timeless).to_vec(),
             size,
