@@ -605,6 +605,14 @@ def reds(size, rows, base, cur, against):
                    for r in rows if r[4] == "worse"]
 
 
+def mixed_start(rows, base, line):
+    """Says under the table that a 3D baseline came from another start of the bench; the verdicts stay."""
+    was, now = (base or {}).get("render_start") or "full", line.get("render_start")
+    both = [r[0] for r in rows if ("gpu" in r[0] or "orbit" in r[0]) and None not in (r[1], r[2])]
+    return f"\nMIXED: {', '.join(both)}: baseline with the bench start '{was}', now '{now}'; a gain here is no proof of one" \
+        if both and now and was != now else ""
+
+
 def run_check(lines, ledger_path, set_baseline, dash, ab=None, missing=(), notes=()):
     """`ab`: size -> (name of the other commit, its line, the line of this tree), measured in turn.
     `missing`: what was to be measured and was not."""
@@ -615,7 +623,7 @@ def run_check(lines, ledger_path, set_baseline, dash, ab=None, missing=(), notes
         size = line["target"]
         base = baseline_of(ledger, size, line.get("os"))
         rows = verdicts[size] = judge(base, line)
-        text.append(table(size, rows))
+        text.append(table(size, rows) + mixed_start(rows, base, line))
         bad += reds(size, rows, base, line, "baseline")
         if size in (ab or {}):
             name, ref, cur = ab[size]

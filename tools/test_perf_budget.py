@@ -466,6 +466,13 @@ class Ledger(unittest.TestCase):
         self.assertIn("gpu_full_ms is RED with the old start and not with the app's: old 5000.0 -> 8000.0 (+60 %), app 5000.0 -> 5200.0 (+4 %, ok)", said)
         self.assertEqual(said.count("RED"), 1)
 
+    def test_a_3d_baseline_of_the_old_start_is_named_as_mixed_and_still_judged(self):
+        base = {**line(), "render_elements": 20000, "orbit_fps": 2.0}
+        code, out = self.verdict(base, {**base, "render_start": "app", "orbit_fps": 1.0})
+        self.assertEqual((code, "MIXED: orbit_fps: baseline with the bench start 'full', now 'app'" in out), (1, True), out)
+        for b0, now in ((base, base), ({**base, "render_start": "app"}, {**base, "render_start": "app"}), (line(), {**base, "render_start": "app"})):
+            self.assertNotIn("MIXED", self.verdict(b0, now)[1])
+
     def test_a_release_bench_starts_as_its_own_app_does(self):
         def tree(d, shell, synth):
             for path, text in ((("app", "src", "shell.rs"), shell), (("render", "src", "synth.rs"), synth)):
