@@ -35,7 +35,7 @@ pub mod source;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
-mod tests_fed;
+pub(crate) mod tests_fed;
 mod watch;
 
 pub use derive::{LINK_ELEMENT, LINK_TAG, PLAN_CUT};

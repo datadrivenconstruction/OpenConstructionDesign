@@ -725,6 +725,33 @@ pub(crate) mod tests {
         }
     }
 
+    /// A footing alone is a body of the model: OBJ carries it.
+    #[test]
+    fn a_footing_reaches_the_obj_file() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L0", 0.0).unwrap();
+        let id = m
+            .add_footing(&ddc_model::FootingSpec {
+                level,
+                column: None,
+                at: (1.0, 2.0),
+                rotation: 0.0,
+                round: false,
+                steps: vec![ddc_model::FootingStep { w: 1.2, l: 1.4, h: 0.5 }],
+                top_offset: 0.0,
+                material: "Concrete".into(),
+            })
+            .unwrap();
+        let (set, warns) = MeshSet::from_model(&m).unwrap();
+        let part = set.parts.iter().find(|p| p.key == format!("iso_footing:{id}"));
+        let part = part.unwrap_or_else(|| panic!("no footing among {} bodies, warnings {warns:?}", set.parts.len()));
+        assert_eq!(part.level.as_deref(), Some("L0"));
+        let (lo, hi) = set.bbox().unwrap();
+        assert!((hi[0] - lo[0] - 1.2).abs() < 1e-9 && (hi[1] - lo[1] - 1.4).abs() < 1e-9 && (hi[2] - lo[2] - 0.5).abs() < 1e-9);
+        let (obj, _) = crate::obj::write(&set, "m.mtl", crate::obj::ObjOptions { units: Units::Metre, y_up: false }).unwrap();
+        assert!(obj.lines().any(|l| l.starts_with("f ")), "no face in the file");
+    }
+
     #[test]
     fn push_drops_bad_triangles_and_counts() {
         let mut s = two_cubes();
