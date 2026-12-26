@@ -1406,3 +1406,124 @@ fn a_gable_house_in_a_garden_is_trimmed_and_its_trees_keep_clear() {
         }
     }
 }
+
+
+// straight to the process's stderr: the harness hides the output of a test that passes
+macro_rules! say {
+    ($($a:tt)*) => {{
+        let line = format!($($a)*) + "\n";
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
+    }};
+}
+
+/// Diagnostic only: what one undo of the stairs revision leaves different.
+#[test]
+fn diag_stairs_undo() {
+    let mut ed = editor();
+    let spec = json!({"typology": "house", "floors": 2, "roof": {"kind": "pitched", "slope": 30}});
+    let provider = two_turns(
+        tool("generate_project", json!({"spec": spec})),
+        tool("revise_project", json!({"changes": {"floor_height": 3.3, "roof": {"slope": 35}}})),
+    );
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "make it", Mode::Propose);
+    apply_and_check(&mut s, &mut ed);
+    turn(&mut s, &mut ed, "taller floors", Mode::Propose);
+    if !plan_of(&s).unreviewed.is_empty() || s.redraft().is_some() {
+        let rev = s.plan_rev();
+        s.review(Some(rev));
+        assert!(s.wait_idle(&mut ed, WAIT));
+    }
+    if !s.can_apply() {
+        s.allow_large(true);
+        assert!(s.wait_idle(&mut ed, WAIT));
+    }
+    assert!(s.can_apply(), "cannot apply: {:?}", plan_of(&s).issues);
+    let before = diag_undo_rows(&ed);
+    s.apply(&mut ed).unwrap();
+    assert!(s.wait_idle(&mut ed, WAIT));
+    ed.undo();
+    let after = diag_undo_rows(&ed);
+    let empty = (vec![], vec![]);
+    let names: std::collections::BTreeSet<&String> = before.keys().chain(after.keys()).collect();
+    let mut total = 0;
+    for t in names {
+        let (cols, was) = before.get(t).unwrap_or(&empty);
+        let (now_cols, now) = after.get(t).unwrap_or(&empty);
+        let cols = if cols.is_empty() { now_cols } else { cols };
+        let mut extra = now.clone();
+        let mut missing = vec![];
+        for row in was {
+            match extra.iter().position(|x| x.1 == row.1) {
+                Some(i) => {
+                    extra.swap_remove(i);
+                }
+                None => missing.push(row.clone()),
+            }
+        }
+        if missing.is_empty() && extra.is_empty() {
+            continue;
+        }
+        extra.sort();
+        total += 1;
+        say!("UNDO {t}: gone={} new={} rows {} -> {}", missing.len(), extra.len(), was.len(), now.len());
+        for (n, (id, row)) in missing.iter().enumerate() {
+            let pair = extra.iter().position(|x| x.0 == *id).map(|i| extra.remove(i));
+            if n >= 40 {
+                continue;
+            }
+            match pair {
+                Some((_, new)) => {
+                    let cells: Vec<String> = cols
+                        .iter()
+                        .zip(row.iter().zip(&new))
+                        .filter(|(_, (a, b))| a != b)
+                        .map(|(c, (a, b))| format!("{c}: {a} -> {b}"))
+                        .collect();
+                    say!("UNDO {t} row {id} [{}] {}", row[..row.len().min(3)].join("|"), cells.join("; "));
+                }
+                None => say!("UNDO {t} row {id} gone {}", row.join("|")),
+            }
+        }
+        for (id, row) in extra.iter().take(40) {
+            say!("UNDO {t} row {id} new {}", row.join("|"));
+        }
+    }
+    say!("UNDO tables that differ: {total}");
+}
+
+/// Table -> column names and (rowid, cells); rowid 0 where a table has none.
+#[allow(clippy::type_complexity)]
+fn diag_undo_rows(ed: &Editor) -> std::collections::BTreeMap<String, (Vec<String>, Vec<(i64, Vec<String>)>)> {
+    let db = ed.model.sql();
+    let mut out = std::collections::BTreeMap::new();
+    for t in crate::e2e_common::tables(&ed.model) {
+        if NOT_MODEL.contains(&t.as_str()) || t == "join_cache" {
+            continue;
+        }
+        let filter = if t == "meta" {
+            format!(" WHERE key<>'project_uid' AND {}", ddc_model::META_WITHOUT_STAMP)
+        } else {
+            String::new()
+        };
+        let (mut q, first) = match db.prepare(&format!("SELECT rowid, * FROM \"{t}\"{filter}")) {
+            Ok(q) => (q, 1),
+            Err(_) => (db.prepare(&format!("SELECT * FROM \"{t}\"{filter}")).unwrap(), 0),
+        };
+        let cols: Vec<String> = q.column_names().skip(first).map(String::from).collect();
+        let n = q.column_count();
+        let mut rows = q.query([]).unwrap();
+        let mut v = vec![];
+        while let Some(r) = rows.next().unwrap() {
+            let id = if first == 1 { r.get(0).unwrap() } else { 0 };
+            let cells = (first..n)
+                .map(|i| format!("{:?}", r.get::<_, rusqlite::types::Value>(i).unwrap()))
+                .collect();
+            v.push((id, cells));
+        }
+        if !v.is_empty() {
+            out.insert(t, (cols, v));
+        }
+    }
+    out
+}
