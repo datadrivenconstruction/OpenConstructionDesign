@@ -4,7 +4,7 @@
 //! solid rows with their semantic IFC class. A product that does not fit (foreign units, no
 //! storey, a class no solid takes, a bad definition) is left to the other import paths.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use ddc_geom::{v3, V3};
 use ddc_model::{Form, MassSpec, SolidFrame, SolidIfc, SolidSpec, SOLID_IFC_CLASSES};
@@ -25,24 +25,38 @@ pub struct PMass {
     pub spec: MassSpec,
 }
 
-/// Volume, centroid, box and surface of a closed set of triangles.
-fn extent(tris: impl Iterator<Item = [V3; 3]>) -> Option<(f64, V3, V3, V3, f64)> {
-    let (mut o, mut vol, mut mom) = (None, 0.0, v3(0.0, 0.0, 0.0));
-    let mut area = 0.0;
-    let (mut lo, mut hi) = (v3(f64::MAX, f64::MAX, f64::MAX), v3(f64::MIN, f64::MIN, f64::MIN));
+/// Largest distance of a corner of one body from the edges of the other, metres: the rounding of
+/// the file.
+const SAME: f64 = 1e-4;
+
+/// Volume and centroid of a closed set of triangles.
+fn extent(tris: &[[V3; 3]]) -> Option<(f64, V3)> {
+    let o = tris.first()?[0];
+    let (mut vol, mut mom) = (0.0, v3(0.0, 0.0, 0.0));
     for t in tris {
-        let o = *o.get_or_insert(t[0]);
         let [a, b, c] = t.map(|p| p - o);
         let d = a.cross(b).dot(c) / 6.0;
         vol += d;
-        area += (b - a).cross(c - a).len() / 2.0;
         mom = mom + (a + b + c) * (d / 4.0);
-        for p in t {
-            lo = v3(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z));
-            hi = v3(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z));
-        }
     }
-    (vol.abs() > 1e-12).then(|| (vol.abs(), o.unwrap_or(lo) + mom * (1.0 / vol), lo, hi, area))
+    (vol.abs() > 1e-12).then(|| (vol.abs(), o + mom * (1.0 / vol)))
+}
+
+/// Every end of the edges `of` lies on an edge of `on`.
+fn corners_on(of: &[[V3; 2]], on: &[[V3; 2]]) -> bool {
+    let cell = |p: V3| [p.x, p.y, p.z].map(|c| (c / SAME).round() as i64);
+    let ends: HashSet<[i64; 3]> = on.iter().flatten().map(|p| cell(*p)).collect();
+    let mut seen = HashSet::new();
+    of.iter().flatten().all(|p| {
+        let k = cell(*p);
+        ends.contains(&k)
+            || !seen.insert(k)
+            || on.iter().any(|[a, b]| {
+                let d = *b - *a;
+                let t = ((*p - *a).dot(d) / d.dot(d).max(1e-18)).clamp(0.0, 1.0);
+                (*a + d * t - *p).len() < SAME
+            })
+    })
 }
 
 /// Mass from the values `kv` of the `DDC_MassForm` set of the proxy `e` on the storey with that
@@ -58,15 +72,21 @@ pub(super) fn mass(
     let def: serde_json::Value = serde_json::from_str(kv.get("Definition").ok_or(bad)?).map_err(|_| bad)?;
     let form = Form::from_json(&def).map_err(|_| bad)?;
     let body = form.eval().map_err(|_| bad)?.translated(v3(0.0, 0.0, elev));
-    let fans = body.polys.iter().flat_map(|p| (2..p.pts.len()).map(|i| [p.pts[0], p.pts[i - 1], p.pts[i]]));
+    let fans: Vec<[V3; 3]> =
+        body.polys.iter().flat_map(|p| (2..p.pts.len()).map(|i| [p.pts[0], p.pts[i - 1], p.pts[i]])).collect();
+    let (pts, rings) = body.polygon_rings(1e-7);
+    let edges: Vec<[V3; 2]> = rings
+        .iter()
+        .flat_map(|r| (0..r.len()).map(|i| [pts[r[i] as usize], pts[r[(i + 1) % r.len()] as usize]]))
+        .collect();
     let at = |i: u32| drawn.0.get(i as usize).map(|p| v3(p[0], p[1], p[2]));
-    let tris = drawn.1.iter().filter_map(|t| Some([at(t[0])?, at(t[1])?, at(t[2])?]));
-    // another program may have moved or reshaped the proxy and kept the set: its body counts
-    let (Some(a), Some(b)) = (extent(fans), extent(tris)) else { return Err(bad) };
-    let near = |p: V3, q: V3| (p - q).len() < 1e-3;
-    // 0.01 mm over the surface; an opening cut there shows in the surface before the volume
-    let skin = 1e-5 * a.4;
-    if !near(a.1, b.1) || !near(a.2, b.2) || !near(a.3, b.3) || (a.0 - b.0).abs() > skin || (a.4 - b.4).abs() > skin {
+    let tris: Vec<[V3; 3]> = drawn.1.iter().filter_map(|t| Some([at(t[0])?, at(t[1])?, at(t[2])?])).collect();
+    let sides: Vec<[V3; 2]> = tris.iter().flat_map(|[a, b, c]| [[*a, *b], [*b, *c], [*c, *a]]).collect();
+    // another program may have moved, cut or reshaped the proxy and kept the set: its body counts.
+    // Any cut makes a new corner or takes one away, however large the mass is
+    let (Some(a), Some(b)) = (extent(&fans), extent(&tris)) else { return Err(bad) };
+    let same = (a.0 - b.0).abs() <= 1e-4 * body.area() && (a.1 - b.1).len() < 1e-3;
+    if !same || !corners_on(&sides, &edges) || !corners_on(&edges, &sides) {
         return Err("the body of a mass was changed by another program: read as a plain body");
     }
     let spec = MassSpec {
@@ -163,6 +183,36 @@ pub(super) fn read(
 #[cfg(test)]
 mod tests {
     use super::plane;
+
+    /// A small pocket, a hole and a cut corner are seen on a large body.
+    #[test]
+    fn a_small_cut_moves_a_corner_off_the_edges() {
+        use super::{corners_on, Form, V3};
+        use ddc_geom::v3;
+        use ddc_model::BoolOp;
+        let edges = |f: &Form| -> Vec<[V3; 2]> {
+            let (p, rings) = f.eval().unwrap().polygon_rings(1e-7);
+            rings
+                .iter()
+                .flat_map(|r| (0..r.len()).map(|i| [p[r[i] as usize], p[r[(i + 1) % r.len()] as usize]]))
+                .collect()
+        };
+        let cube = |lo: (f64, f64, f64), hi: (f64, f64, f64)| Form::Cuboid { lo, hi };
+        let tower = cube((0.0, 0.0, 0.0), (40.0, 40.0, 100.0));
+        let whole = edges(&tower);
+        assert!(corners_on(&whole, &whole));
+        let shifted: Vec<[V3; 2]> = whole.iter().map(|e| e.map(|p| p + v3(1e-6, 0.0, 0.0))).collect();
+        assert!(corners_on(&shifted, &whole));
+        for (lo, hi) in [
+            ((20.0, 20.0, 99.9), (20.1, 20.1, 101.0)),
+            ((20.0, -1.0, 50.0), (20.1, 41.0, 50.1)),
+            ((39.9, 39.9, 99.9), (41.0, 41.0, 101.0)),
+        ] {
+            let cut = Form::Bool { op: BoolOp::Subtract, a: Box::new(tower.clone()), b: Box::new(cube(lo, hi)) };
+            let cut = edges(&cut);
+            assert!(!corners_on(&cut, &whole) || !corners_on(&whole, &cut), "{lo:?}");
+        }
+    }
 
     #[test]
     fn plane_reads_twelve_numbers_and_refuses_the_rest() {
