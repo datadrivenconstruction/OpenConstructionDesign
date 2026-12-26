@@ -1624,6 +1624,14 @@ fn a_gable_house_in_a_garden_is_trimmed_and_its_trees_keep_clear() {
     }
 }
 
+// straight to the process's stderr: the harness hides the output of a test that passes
+macro_rules! say {
+    ($($a:tt)*) => {{
+        let line = format!($($a)*) + "\n";
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
+    }};
+}
+
 /// Diagnostic only: what one undo of the stairs revision leaves different.
 #[test]
 fn diag_stairs_undo() {
@@ -1674,7 +1682,7 @@ fn diag_stairs_undo() {
         }
         extra.sort();
         total += 1;
-        eprintln!("UNDO {t}: gone={} new={} rows {} -> {}", missing.len(), extra.len(), was.len(), now.len());
+        say!("UNDO {t}: gone={} new={} rows {} -> {}", missing.len(), extra.len(), was.len(), now.len());
         for (n, (id, row)) in missing.iter().enumerate() {
             let pair = extra.iter().position(|x| x.0 == *id).map(|i| extra.remove(i));
             if n >= 40 {
@@ -1688,16 +1696,16 @@ fn diag_stairs_undo() {
                         .filter(|(_, (a, b))| a != b)
                         .map(|(c, (a, b))| format!("{c}: {a} -> {b}"))
                         .collect();
-                    eprintln!("UNDO {t} row {id} [{}] {}", row[..row.len().min(3)].join("|"), cells.join("; "));
+                    say!("UNDO {t} row {id} [{}] {}", row[..row.len().min(3)].join("|"), cells.join("; "));
                 }
-                None => eprintln!("UNDO {t} row {id} gone {}", row.join("|")),
+                None => say!("UNDO {t} row {id} gone {}", row.join("|")),
             }
         }
         for (id, row) in extra.iter().take(40) {
-            eprintln!("UNDO {t} row {id} new {}", row.join("|"));
+            say!("UNDO {t} row {id} new {}", row.join("|"));
         }
     }
-    eprintln!("UNDO tables that differ: {total}");
+    say!("UNDO tables that differ: {total}");
 }
 
 /// Table -> column names and (rowid, cells); rowid 0 where a table has none.
