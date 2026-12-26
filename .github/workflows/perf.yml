@@ -9,13 +9,14 @@ env:
   CARGO_INCREMENTAL: "0"
 jobs:
   frames:
-    name: frames (${{ matrix.os }})
+    name: ${{ matrix.part }} (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        part: [edges, big]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 75
+    timeout-minutes: 100
     defaults:
       run:
         shell: bash
@@ -50,19 +51,30 @@ jobs:
                   r.moving.last.draws, r.moving.last.triangles, r.adapter);
           }
           R
+            s="../t$k/crates/render/src/synth.rs"
+            sed -i 's|^            n += 1;|            n += 1; { let s = r.chunks.frame_stats(); if n < 4 \|\| n % 10 == 0 \|\| !s.refining { eprintln!("TRACE n={n} t={:.0} ms={ms:.0} pending={} drawn={}/{} tris={} up={} gpu={}MB denied={} big={} refining={}", t.elapsed().as_secs_f64() * 1000.0, s.pending, s.drawn, s.chunks, s.triangles, s.uploaded_bytes, s.gpu_bytes >> 20, s.denied, s.big, s.refining); } }|' "$s"
+            sed -i 's|^    renderer.set_fx(fx);|    let fx = fx.or_else(\|\| std::env::var("EDGES").ok().map(\|e\| { let mut f = FrameFx::from_quality(quality); f.edges = e == "all"; f.contour = e != "none"; f }));\n    renderer.set_fx(fx);|' "$s"
+            grep -c "TRACE n=" "$s"; grep -c 'var("EDGES")' "$s"
             (cd "../t$k" && cargo build -q --release --locked -p ddc-render --example frames_probe)
             # every tree builds to the same file name
             cp target/release/examples/frames_probe* "../bin/" 2>/dev/null; mv ../bin/frames_probe$EXE "../bin/p$k$EXE"
           done
         env:
-          COMMITS: e36ef3df93df139ce688eca34267ec9d00cc88ba 63e824c8f7af6f7340d6cb5159bd331d6ee49e37 0a23952669ad60e5a81d53b024a4e2a550a8ce96
+          COMMITS: e456a0f8df549dbd3564fe225ad99b5b3b0a50a8 e36ef3df93df139ce688eca34267ec9d00cc88ba 63e824c8f7af6f7340d6cb5159bd331d6ee49e37 0a23952669ad60e5a81d53b024a4e2a550a8ce96
           EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
-      - name: frames in turn
-        timeout-minutes: 25
+      - name: edges on and off in turn
+        if: ${{ matrix.part == 'edges' }}
+        timeout-minutes: 50
         env:
           EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
         run: |
-          for n in 5000 20000; do for t in 1 2; do for k in 1 2 3; do
-            timeout 150 "../bin/p$k$EXE" "commit$k" $n || echo "FRAMES commit$k n=$n no result, exit $?"
+          for t in 1 2; do for k in 1 2 3 4; do for e in all contour none; do
+            EDGES=$e timeout 200 "../bin/p$k$EXE" "commit$k-$e" 20000 2>/dev/null || echo "FRAMES commit$k-$e no result, exit $?"
           done; done; done
-          for k in 1 2 3; do timeout 200 "../bin/p$k$EXE" "commit$k" 100000 || echo "FRAMES commit$k n=100000 no result, exit $?"; done
+      - name: refinement of 100k elements, frame by frame
+        if: ${{ matrix.part == 'big' }}
+        timeout-minutes: 50
+        env:
+          EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
+        run: |
+          for k in 1 2 3 4; do echo "== commit$k"; timeout 600 "../bin/p$k$EXE" "commit$k" 100000 2>&1 || echo "FRAMES commit$k n=100000 no result, exit $?"; done
