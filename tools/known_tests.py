@@ -157,6 +157,74 @@ def main(argv):
         return 0
     cut = ci_tiers.skips(crate, tier) or ci_tiers.filters(crate, tier)
     o = Outcome()
+    # probe, not for merge: plan sheets, edit times on 1,200 walls, tests without their repair
+    if crate == "ddc-geom":
+        import hashlib
+        import json
+        import shutil
+        env = dict(os.environ, CARGO_TARGET_DIR=os.path.join(ROOT, "target"))
+        env.pop("RUSTC_WRAPPER", None)
+        up = os.path.dirname(ROOT)
+        sides = {"after": ROOT}
+        for name, ref in (("before", "0ef721dc979d47b1e52568cffa3aa0cd432cf127"), ("early", "HEAD"),
+                          ("unrepaired", "3d1066a210a2477d714d12d8a4aa7c016de1ef5c")):
+            sides[name] = os.path.join(up, "side_" + name)
+            subprocess.run(["git", "worktree", "add", "--detach", sides[name], ref], cwd=ROOT, check=True)
+        for p in ("crates/io/tests/golden_sheets.rs", "crates/model/tests/cross_time.rs"):
+            shutil.copyfile(os.path.join(ROOT, p), os.path.join(sides["before"], p))
+        walls = os.path.join(sides["early"], "crates/model/src/walls.rs")
+        with open(walls, encoding="utf-8") as a:
+            text = a.read()
+        mark = "    let found: Vec<(i64, [f64; 4])> = pieces\n"
+        assert text.count(mark) == 1
+        with open(walls, "w", encoding="utf-8") as a:
+            a.write(text.replace(mark, "    if keep.len() > NEAR_LIMIT && keep.len() * 2 > pieces.len() {\n        return Ok(None);\n    }\n" + mark))
+        seen = {}
+
+        def build(name, what, *args):
+            """Compiles the side's own sources and keeps its program apart: the sides share one
+            target folder, where cargo takes the program of one side for that of another."""
+            for top, _, files in os.walk(os.path.join(sides[name], "crates")):
+                for f in files:
+                    os.utime(os.path.join(top, f))
+            r = subprocess.run(["cargo", "test", "--locked", "--no-run", "--message-format=json", *args], cwd=sides[name], env=env,
+                               stdout=subprocess.PIPE, text=True)
+            exes, own = [], False
+            for line in r.stdout.splitlines():
+                m = json.loads(line) if line.startswith("{") else {}
+                if m.get("reason") == "compiler-artifact":
+                    if m["target"]["name"] == "ddc_model" and not m["fresh"] and m["target"]["src_path"].startswith(sides[name] + os.sep):
+                        own = True
+                    if m.get("executable"):
+                        exes.append(m["executable"])
+            assert r.returncode == 0 and len(exes) == 1 and own, (name, what, r.returncode, exes, own)
+            to = os.path.join(up, f"{what}_{name}")
+            shutil.copy2(exes[0], to)
+            with open(to, "rb") as a:
+                h = hashlib.sha256(a.read()).hexdigest()[:16]
+            assert h not in seen, (name, what, h, seen[h])
+            seen[h] = (name, what)
+            print("== built", name, what, h, flush=True)
+
+        def side(name, what, crate_dir, *args):
+            print("== side", name, what, flush=True)
+            subprocess.run([os.path.join(up, f"{what}_{name}"), *args], cwd=os.path.join(sides[name], crate_dir), env=env,
+                           stderr=subprocess.STDOUT)
+
+        for name in ("before", "after"):
+            build(name, "sheets", "--release", "-p", "ddc-io", "--test", "golden_sheets")
+            side(name, "sheets", "crates/io", "--nocapture", "--test-threads=1", "matches_its_fingerprints")
+        for name in ("before", "after", "early"):
+            build(name, "time", "--release", "-p", "ddc-model", "--test", "cross_time")
+        for r in range(3):
+            for name in ("before", "after", "early"):
+                side(name, "time", "crates/model", "--nocapture", "--test-threads=1")
+        for name in ("unrepaired", "after"):
+            build(name, "cross", "-p", "ddc-model", "--lib")
+            side(name, "cross", "crates/model", "wall_cross_tests")
+        for top, _, files in os.walk(os.path.join(ROOT, "crates")):
+            for f in files:
+                os.utime(os.path.join(top, f))
     o.run(["cargo", "test", "-p", crate, "--no-fail-fast", *argv[argv.index("--") + 1:], *(["--", *cut] if cut else [])])
     return report(crate, o, unfinished, timing, out)
 
