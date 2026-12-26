@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Recorrer: WASD: moverse, E/Q: subir/bajar, mouse: mirar, Mayús: más rápido, [ ]: velocidad, G: volar, Esc: salir",
  "v3d.fly.hud": "Volar: WASD: avanzar según la vista, E/Q: subir/bajar, mouse: mirar, Mayús: más rápido, [ ]: velocidad, G: recorrer, Esc: salir",
  "v3d.walk.speed": "velocidad",
+ "v3d.box.whole": "Aún no se ha cortado nada: arrastre una flecha en una cara de la caja.",
  "v3d.box.title": "Caja de sección",
  "v3d.box.min": "Desde (X, Y, Z)",
  "v3d.box.max": "Hasta (X, Y, Z)",

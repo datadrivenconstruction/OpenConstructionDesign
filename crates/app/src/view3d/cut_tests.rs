@@ -202,3 +202,15 @@ fn zoom_to_fit_frames_the_kept_side() {
     );
     assert!((e.min - model().min).length() < 1e-3, "{e:?}");
 }
+
+/// Switched on with nothing selected the box cuts nothing, which the panel has to say.
+#[test]
+fn a_box_around_the_whole_model_is_told_apart_from_a_cut() {
+    let mut a = app();
+    assert!(a.run("view.section_box"));
+    let b = a.view.section_box.unwrap();
+    assert!(super::boxdrag::cuts_nothing(&b, a.scene.bounds));
+    let mut in_model = b;
+    in_model.max.z = 1.0;
+    assert!(!super::boxdrag::cuts_nothing(&in_model, a.scene.bounds));
+}

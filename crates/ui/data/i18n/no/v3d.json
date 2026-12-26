@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Gå: WASD – flytt, E/Q – opp/ned, mus – se rundt, Shift – raskere, [ ] – fart, G – fly, Esc – avslutt",
  "v3d.fly.hud": "Fly: WASD – langs visningen, E/Q – opp/ned, mus – se rundt, Shift – raskere, [ ] – fart, G – gå, Esc – avslutt",
  "v3d.walk.speed": "fart",
+ "v3d.box.whole": "Ingenting er kuttet ennå: dra i en pil på en av boksens sider.",
  "v3d.box.title": "Snittboks",
  "v3d.box.min": "Fra (X, Y, Z)",
  "v3d.box.max": "Til (X, Y, Z)",

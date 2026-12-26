@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Yurish: WASD — harakat, E/Q — yuqoriga/pastga, sichqoncha — qarash, Shift — tezroq, [ ] — tezlik, G — uchish, Esc — chiqish",
  "v3d.fly.hud": "Uchish: WASD — ko'rish yo'nalishi bo'yicha, E/Q — yuqoriga/pastga, sichqoncha — qarash, Shift — tezroq, [ ] — tezlik, G — yurish, Esc — chiqish",
  "v3d.walk.speed": "tezlik",
+ "v3d.box.whole": "Hozircha hech narsa kesilmadi: qutining biror yog‘idagi strelkani torting.",
  "v3d.box.title": "Kesim qutisi",
  "v3d.box.min": "Dan (X, Y, Z)",
  "v3d.box.max": "Gacha (X, Y, Z)",

@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Kõnni: WASD — liigu, E/Q — üles/alla, hiir — vaata, Shift — kiiremini, [ ] — kiirus, G — lenda, Esc — välju",
  "v3d.fly.hud": "Lenda: WASD — vaate suunas, E/Q — üles/alla, hiir — vaata, Shift — kiiremini, [ ] — kiirus, G — kõnni, Esc — välju",
  "v3d.walk.speed": "kiirus",
+ "v3d.box.whole": "Midagi pole veel lõigatud: lohistage kasti küljel olevat noolt.",
  "v3d.box.title": "Lõikekast",
  "v3d.box.min": "Algus (X, Y, Z)",
  "v3d.box.max": "Kuni (X, Y, Z)",

@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Chodzenie: WASD — ruch, E/Q — w górę/w dół, mysz — rozglądanie, Shift — szybciej, [ ] — prędkość, G — lot, Esc — wyjście",
  "v3d.fly.hud": "Lot: WASD — w kierunku widoku, E/Q — w górę/w dół, mysz — rozglądanie, Shift — szybciej, [ ] — prędkość, G — chodzenie, Esc — wyjście",
  "v3d.walk.speed": "prędkość",
+ "v3d.box.whole": "Nic jeszcze nie przycięto: przeciągnij strzałkę na jednej ze ścian ramki.",
  "v3d.box.title": "Pudło przekroju",
  "v3d.box.min": "Od (X, Y, Z)",
  "v3d.box.max": "Do (X, Y, Z)",

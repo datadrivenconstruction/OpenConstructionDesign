@@ -29,6 +29,7 @@
  "v3d.walk.hud": "歩行: WASD — 移動、E/Q — 上下、マウス — 視線、Shift — 高速、[ ] — 速度、G — 飛行、Esc — 終了",
  "v3d.fly.hud": "飛行: WASD — 視線方向に移動、E/Q — 上下、マウス — 視線、Shift — 高速、[ ] — 速度、G — 歩行、Esc — 終了",
  "v3d.walk.speed": "速度",
+ "v3d.box.whole": "まだ何も切断されていません。ボックスの面の矢印をドラッグしてください。",
  "v3d.box.title": "断面ボックス",
  "v3d.box.min": "始点 (X, Y, Z)",
  "v3d.box.max": "終点 (X, Y, Z)",

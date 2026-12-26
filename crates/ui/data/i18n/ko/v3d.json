@@ -29,6 +29,7 @@
  "v3d.walk.hud": "걷기: WASD — 이동, E/Q — 위/아래, 마우스 — 시선, Shift — 빠르게, [ ] — 속도, G — 비행, Esc — 종료",
  "v3d.fly.hud": "비행: WASD — 시선 방향 이동, E/Q — 위/아래, 마우스 — 시선, Shift — 빠르게, [ ] — 속도, G — 걷기, Esc — 종료",
  "v3d.walk.speed": "속도",
+ "v3d.box.whole": "아직 잘린 것이 없습니다. 상자 면의 화살표를 끌어 주세요.",
  "v3d.box.title": "단면 상자",
  "v3d.box.min": "시작 (X, Y, Z)",
  "v3d.box.max": "끝 (X, Y, Z)",

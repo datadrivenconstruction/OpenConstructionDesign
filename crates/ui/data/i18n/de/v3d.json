@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Gehen: WASD — bewegen, E/Q — hoch/runter, Maus — schauen, Shift — schneller, [ ] — Tempo, G — fliegen, Esc — beenden",
  "v3d.fly.hud": "Fliegen: WASD — in Blickrichtung, E/Q — hoch/runter, Maus — schauen, Shift — schneller, [ ] — Tempo, G — gehen, Esc — beenden",
  "v3d.walk.speed": "Tempo",
+ "v3d.box.whole": "Noch nichts geschnitten: ziehen Sie an einem Pfeil auf einer Seite des Schnittkastens.",
  "v3d.box.title": "Schnittbox",
  "v3d.box.min": "Von (X, Y, Z)",
  "v3d.box.max": "Bis (X, Y, Z)",

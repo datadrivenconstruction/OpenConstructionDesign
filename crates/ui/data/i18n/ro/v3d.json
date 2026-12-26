@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Plimbare: WASD — deplasare, E/Q — sus/jos, mouse — privire, Shift — mai rapid, [ ] — viteză, G — zbor, Esc — ieșire",
  "v3d.fly.hud": "Zbor: WASD — pe direcția vederii, E/Q — sus/jos, mouse — privire, Shift — mai rapid, [ ] — viteză, G — plimbare, Esc — ieșire",
  "v3d.walk.speed": "viteză",
+ "v3d.box.whole": "Încă nu este tăiat nimic: trageți o săgeată de pe o față a casetei.",
  "v3d.box.title": "Casetă de secțiune",
  "v3d.box.min": "De la (X, Y, Z)",
  "v3d.box.max": "Până la (X, Y, Z)",

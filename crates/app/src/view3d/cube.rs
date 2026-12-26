@@ -609,7 +609,10 @@ pub fn show(
                     let b = Nav::frame_target(None, scene.focus, scene.bounds, v.clip());
                     v.nav.fit_animated_in(&mut v.camera, b, aspect, rect);
                 }
-                _ => v.change_cut(|v| v.toggle_section_box(scene.focus.or(scene.bounds))),
+                _ => {
+                    let b = super::boxdrag::selected_bounds(v, scene).or(scene.focus).or(scene.bounds);
+                    v.change_cut(|v| v.toggle_section_box(b));
+                }
             }
         }
     }

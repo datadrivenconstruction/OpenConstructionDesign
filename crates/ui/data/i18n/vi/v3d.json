@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Đi bộ: WASD — di chuyển, E/Q — lên/xuống, chuột — nhìn, Shift — nhanh hơn, [ ] — tốc độ, G — bay, Esc — thoát",
  "v3d.fly.hud": "Bay: WASD — theo hướng nhìn, E/Q — lên/xuống, chuột — nhìn, Shift — nhanh hơn, [ ] — tốc độ, G — đi bộ, Esc — thoát",
  "v3d.walk.speed": "tốc độ",
+ "v3d.box.whole": "Chưa có gì bị cắt: hãy kéo mũi tên trên một mặt của hộp.",
  "v3d.box.title": "Hộp mặt cắt",
  "v3d.box.min": "Từ (X, Y, Z)",
  "v3d.box.max": "Đến (X, Y, Z)",

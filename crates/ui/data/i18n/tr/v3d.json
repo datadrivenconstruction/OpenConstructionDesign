@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Yürüyüş: WASD — hareket, E/Q — yukarı/aşağı, fare — bakış, Shift — hızlı, [ ] — hız, G — uç, Esc — çık",
  "v3d.fly.hud": "Uçuş: WASD — bakış yönünde, E/Q — yukarı/aşağı, fare — bakış, Shift — hızlı, [ ] — hız, G — yürüyüş, Esc — çık",
  "v3d.walk.speed": "hız",
+ "v3d.box.whole": "Henüz hiçbir şey kesilmedi: kutunun bir yüzündeki oku sürükleyin.",
  "v3d.box.title": "Kesit kutusu",
  "v3d.box.min": "Başlangıç (X, Y, Z)",
  "v3d.box.max": "Bitiş (X, Y, Z)",

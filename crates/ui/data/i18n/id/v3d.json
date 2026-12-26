@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Jalan: WASD — bergerak, E/Q — naik/turun, mouse — melihat, Shift — lebih cepat, [ ] — kecepatan, G — terbang, Esc — keluar",
  "v3d.fly.hud": "Terbang: WASD — sepanjang pandangan, E/Q — naik/turun, mouse — melihat, Shift — lebih cepat, [ ] — kecepatan, G — jalan, Esc — keluar",
  "v3d.walk.speed": "kecepatan",
+ "v3d.box.whole": "Belum ada yang terpotong: tarik panah pada salah satu sisi kotak.",
  "v3d.box.title": "Kotak potongan",
  "v3d.box.min": "Dari (X, Y, Z)",
  "v3d.box.max": "Ke (X, Y, Z)",

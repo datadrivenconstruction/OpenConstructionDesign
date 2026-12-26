@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Walk: WASD — move, E/Q — up/down, mouse — look, Shift — faster, [ ] — speed, G — fly, Esc — exit",
  "v3d.fly.hud": "Fly: WASD — along view, E/Q — up/down, mouse — look, Shift — faster, [ ] — speed, G — walk, Esc — exit",
  "v3d.walk.speed": "speed",
+ "v3d.box.whole": "Nothing is cut yet: pull an arrow on a face of the box.",
  "v3d.box.title": "Section box",
  "v3d.box.min": "From (X, Y, Z)",
  "v3d.box.max": "To (X, Y, Z)",

@@ -1033,10 +1033,7 @@ impl EditorApp {
                 self.sh.toasts.push(Level::Info, msg, None);
             }
             "view.section_box" => {
-                let b = self
-                    .ed
-                    .highlight()
-                    .and_then(|r| self.scene.bounds_of(r))
+                let b = crate::view3d::boxdrag::selected_bounds(&self.view, &self.scene)
                     .or(self.scene.focus)
                     .or(self.scene.bounds);
                 self.view.change_cut(|v| v.toggle_section_box(b));

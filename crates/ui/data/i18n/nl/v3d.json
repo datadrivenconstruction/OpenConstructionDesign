@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Lopen: WASD — bewegen, E/Q — omhoog/omlaag, muis — kijken, Shift — sneller, [ ] — snelheid, G — vliegen, Esc — verlaten",
  "v3d.fly.hud": "Vliegen: WASD — langs de blik, E/Q — omhoog/omlaag, muis — kijken, Shift — sneller, [ ] — snelheid, G — lopen, Esc — verlaten",
  "v3d.walk.speed": "snelheid",
+ "v3d.box.whole": "Er is nog niets afgesneden: sleep een pijl op een vlak van de box.",
  "v3d.box.title": "Doorsnedekader",
  "v3d.box.min": "Van (X, Y, Z)",
  "v3d.box.max": "Tot (X, Y, Z)",

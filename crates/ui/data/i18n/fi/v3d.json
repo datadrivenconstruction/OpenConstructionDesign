@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Kävely: WASD — liiku, E/Q — ylös/alas, hiiri — katso, Shift — nopeammin, [ ] — nopeus, G — lento, Esc — poistu",
  "v3d.fly.hud": "Lento: WASD — näkymän suuntaan, E/Q — ylös/alas, hiiri — katso, Shift — nopeammin, [ ] — nopeus, G — kävely, Esc — poistu",
  "v3d.walk.speed": "nopeus",
+ "v3d.box.whole": "Mitään ei ole vielä leikattu: vedä nuolta laatikon jollakin sivulla.",
  "v3d.box.title": "Leikkauslaatikko",
  "v3d.box.min": "Alkuun (X, Y, Z)",
  "v3d.box.max": "Loppuun (X, Y, Z)",

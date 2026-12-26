@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Hodanje: WASD — kretanje, E/Q — gore/dolje, miš — pogled, Shift — brže, [ ] — brzina, G — let, Esc — izlaz",
  "v3d.fly.hud": "Let: WASD — po smjeru pogleda, E/Q — gore/dolje, miš — pogled, Shift — brže, [ ] — brzina, G — hodanje, Esc — izlaz",
  "v3d.walk.speed": "brzina",
+ "v3d.box.whole": "Još ništa nije odrezano: povucite strelicu na jednoj strani okvira.",
  "v3d.box.title": "Okvir presjeka",
  "v3d.box.min": "Od (X, Y, Z)",
  "v3d.box.max": "Do (X, Y, Z)",

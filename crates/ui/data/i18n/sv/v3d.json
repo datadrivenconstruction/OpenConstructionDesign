@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Gå: WASD — förflytta, E/Q — upp/ner, mus — titta, Shift — snabbare, [ ] — hastighet, G — flyg, Esc — avsluta",
  "v3d.fly.hud": "Flyg: WASD — längs vyn, E/Q — upp/ner, mus — titta, Shift — snabbare, [ ] — hastighet, G — gå, Esc — avsluta",
  "v3d.walk.speed": "hastighet",
+ "v3d.box.whole": "Inget är beskuret ännu: dra i en pil på en av lådans sidor.",
  "v3d.box.title": "Sektionsbox",
  "v3d.box.min": "Från (X, Y, Z)",
  "v3d.box.max": "Till (X, Y, Z)",

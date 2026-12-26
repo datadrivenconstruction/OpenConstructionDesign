@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Marche : ZQSD — déplacer, E/A — monter/descendre, souris — regarder, Maj — plus vite, [ ] — vitesse, G — voler, Échap — quitter",
  "v3d.fly.hud": "Vol : ZQSD — selon la vue, E/A — monter/descendre, souris — regarder, Maj — plus vite, [ ] — vitesse, G — marcher, Échap — quitter",
  "v3d.walk.speed": "vitesse",
+ "v3d.box.whole": "Rien n’est encore coupé : tirez une flèche sur une face de la boîte.",
  "v3d.box.title": "Boîte de coupe",
  "v3d.box.min": "Depuis (X, Y, Z)",
  "v3d.box.max": "Jusqu'à (X, Y, Z)",

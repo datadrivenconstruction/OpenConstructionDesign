@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Caminhar: WASD — mover, E/Q — subir/descer, mouse — olhar, Shift — mais rápido, [ ] — velocidade, G — voar, Esc — sair",
  "v3d.fly.hud": "Voar: WASD — no sentido da vista, E/Q — subir/descer, mouse — olhar, Shift — mais rápido, [ ] — velocidade, G — caminhar, Esc — sair",
  "v3d.walk.speed": "velocidade",
+ "v3d.box.whole": "Nada foi cortado ainda: arraste uma seta numa face da caixa.",
  "v3d.box.title": "Caixa de seção",
  "v3d.box.min": "De (X, Y, Z)",
  "v3d.box.max": "Até (X, Y, Z)",

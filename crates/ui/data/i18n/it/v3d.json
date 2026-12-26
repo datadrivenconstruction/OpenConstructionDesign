@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Cammina: WASD — muoviti, E/Q — su/giù, mouse — guarda, Shift — più veloce, [ ] — velocità, G — vola, Esc — esci",
  "v3d.fly.hud": "Volo: WASD — lungo la vista, E/Q — su/giù, mouse — guarda, Shift — più veloce, [ ] — velocità, G — cammina, Esc — esci",
  "v3d.walk.speed": "velocità",
+ "v3d.box.whole": "Non è ancora tagliato nulla: trascinare una freccia su una faccia del riquadro.",
  "v3d.box.title": "Box di sezione",
  "v3d.box.min": "Da (X, Y, Z)",
  "v3d.box.max": "A (X, Y, Z)",

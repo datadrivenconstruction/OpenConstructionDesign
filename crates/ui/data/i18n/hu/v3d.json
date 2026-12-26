@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Séta: WASD — mozgás, E/Q — fel/le, egér — nézés, Shift — gyorsabban, [ ] — sebesség, G — repülés, Esc — kilépés",
  "v3d.fly.hud": "Repülés: WASD — a nézet irányában, E/Q — fel/le, egér — nézés, Shift — gyorsabban, [ ] — sebesség, G — séta, Esc — kilépés",
  "v3d.walk.speed": "sebesség",
+ "v3d.box.whole": "Még nincs semmi elvágva: húzzon meg egy nyilat a doboz egyik oldalán.",
  "v3d.box.title": "Metszetdoboz",
  "v3d.box.min": "Ettől (X, Y, Z)",
  "v3d.box.max": "Eddig (X, Y, Z)",

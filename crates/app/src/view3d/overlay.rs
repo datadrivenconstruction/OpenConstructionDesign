@@ -761,6 +761,13 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
         }
     }
     v.section_box = Some(b);
+    // switched on around the whole model the box changes nothing on screen
+    if let Some(b) = v.section_box.filter(|_| v.turn == 0.0 && plane.is_none() && v.free.is_none()) {
+        if super::boxdrag::cuts_nothing(&b, scene.bounds) {
+            let t = v.nav.t("v3d.box.whole").to_owned();
+            ui.add(egui::Label::new(egui::RichText::new(t).color(ui.visuals().warn_fg_color)).wrap());
+        }
+    }
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = space::SM;
         let caps = v.nav.t("v3d.box.caps").to_owned();
@@ -775,7 +782,7 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
             &sel_tip,
         );
         if pick.clicked() {
-            let sel: Option<Aabb> = v.highlight.and_then(|r| scene.bounds_of(r));
+            let sel = super::boxdrag::selected_bounds(v, scene);
             if let Some(s) = sel.or(scene.bounds) {
                 let pad = ddc_render::glam::Vec3::splat(0.3);
                 v.section_box = Some(Aabb {

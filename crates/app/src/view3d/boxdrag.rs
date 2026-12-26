@@ -300,6 +300,22 @@ pub fn sync_undo(v: &mut Viewport, ed: &mut crate::editor::Editor) -> bool {
     }
 }
 
+/// Union of the selected elements' bounds.
+pub fn selected_bounds(v: &Viewport, scene: &Scene) -> Option<Aabb> {
+    let mut all = Aabb::EMPTY;
+    for r in v.sel_set.iter() {
+        if let Some(b) = scene.bounds_of(*r) {
+            all.union(&b);
+        }
+    }
+    (!all.is_empty()).then_some(all)
+}
+
+/// The box holds the whole model: it is on and nothing is cut, which has to be said.
+pub fn cuts_nothing(b: &Aabb, model: Option<Aabb>) -> bool {
+    model.is_some_and(|m| (0..3).all(|k| b.min[k] <= m.min[k] && b.max[k] >= m.max[k]))
+}
+
 /// Model bounds along an axis (snap targets).
 fn snap_targets(scene: &Scene, axis: usize) -> Vec<f32> {
     scene

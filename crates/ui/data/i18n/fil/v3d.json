@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Lakad: WASD — gumalaw, E/Q — pataas/pababa, mouse — tumingin, Shift — mas mabilis, [ ] — bilis, G — lipad, Esc — lumabas",
  "v3d.fly.hud": "Lipad: WASD — sa direksyon ng view, E/Q — pataas/pababa, mouse — tumingin, Shift — mas mabilis, [ ] — bilis, G — lakad, Esc — lumabas",
  "v3d.walk.speed": "bilis",
+ "v3d.box.whole": "Wala pang napuputol: hilahin ang arrow sa isang mukha ng kahon.",
  "v3d.box.title": "Kahon ng seksyon",
  "v3d.box.min": "Mula sa (X, Y, Z)",
  "v3d.box.max": "Hanggang (X, Y, Z)",

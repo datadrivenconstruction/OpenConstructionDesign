@@ -29,6 +29,7 @@
  "v3d.walk.hud": "Chůze: WASD — pohyb, E/Q — nahoru/dolů, myš — rozhlížení, Shift — rychleji, [ ] — rychlost, G — let, Esc — konec",
  "v3d.fly.hud": "Let: WASD — vpřed podle pohledu, E/Q — nahoru/dolů, myš — rozhlížení, Shift — rychleji, [ ] — rychlost, G — chůze, Esc — konec",
  "v3d.walk.speed": "rychlost",
+ "v3d.box.whole": "Zatím není nic oříznuto: táhněte šipku na některé stěně kvádru.",
  "v3d.box.title": "Řezný box",
  "v3d.box.min": "Od (X, Y, Z)",
  "v3d.box.max": "Do (X, Y, Z)",

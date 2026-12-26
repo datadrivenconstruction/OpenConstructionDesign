@@ -329,9 +329,14 @@ pub fn render_rgba(
 
 /// Runs `draw` on a device opened for it alone.
 fn on_own_device<T>(draw: impl FnOnce(&wgpu::Device, &wgpu::Queue, &wgpu::AdapterInfo) -> Result<T, String>) -> Result<T, String> {
+    on_device_of(wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY), draw)
+}
+
+/// `on_own_device` on one of `backends`.
+fn on_device_of<T>(backends: wgpu::Backends, draw: impl FnOnce(&wgpu::Device, &wgpu::Queue, &wgpu::AdapterInfo) -> Result<T, String>) -> Result<T, String> {
     pollster::block_on(async {
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
+            backends,
             flags: wgpu::InstanceFlags::empty(),
             ..Default::default()
         });
@@ -3302,6 +3307,35 @@ mod tests {
         let a = render_rgba(&with, &cam, (96, 96), &Look::default()).unwrap();
         let b = render_rgba(&without, &cam, (96, 96), &Look::default()).unwrap();
         assert!(apart(&a.rgba, &b.rgba) > 100, "the shaded style draws it");
+    }
+
+    /// The window of a software adapter starts lean; a cut switched on later must still cut, in
+    /// every style and on both kinds of backend (GL keys a linked program without the constants).
+    #[test]
+    fn a_lean_start_still_cuts_on_every_backend() {
+        use crate::style::VisualStyle as S;
+        let scene = Scene::new(vec![
+            block(1, [150, 160, 130], [-6.0, -6.0, -0.2], [6.0, 6.0, 0.0]),
+            block(2, [180, 90, 60], [-2.0, -1.0, 0.0], [0.0, 1.0, 2.4]),
+        ]);
+        let cam = OrbitCamera { target: glam::Vec3::new(0.0, 0.0, 0.8), distance: 11.0, scene_radius: 8.0, ..Default::default() };
+        for backends in [wgpu::Backends::PRIMARY, wgpu::Backends::GL] {
+            for style in [S::ShadedEdges, S::Shaded, S::Realistic, S::Consistent, S::HiddenLine, S::Wireframe, S::XRay] {
+                let shot = |clip| {
+                    on_device_of(backends, |device, queue, info| {
+                        let mut slow = info.clone();
+                        slow.device_type = wgpu::DeviceType::Cpu;
+                        let look = Look { clip, style, ..Look::default() };
+                        render_rgba_on(device, queue, &slow, &scene, &cam, (160, 120), &look)
+                    })
+                };
+                let Some(whole) = gpu_or_skip(shot(None)) else { break };
+                // everything above 0.2 m goes, so the block is gone and the floor stays
+                let cut = shot(Some([-6.5, -6.5, -1.0, 6.5, 6.5, 0.2])).unwrap();
+                let changed = whole.rgba.chunks(4).zip(cut.rgba.chunks(4)).filter(|(a, b)| a.iter().zip(*b).any(|(x, y)| x.abs_diff(*y) > 12)).count();
+                assert!(changed > 60, "{backends:?} {style:?}: the box cut {changed} pixels");
+            }
+        }
     }
 
     /// The lean programs of a view draw what the full ones draw.
