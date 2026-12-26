@@ -203,6 +203,8 @@ pub fn render_timeline<'a>(
     size: (u32, u32),
 ) -> Result<TimelineRender<'a>, String> {
     pollster::block_on(async {
+        #[cfg(test)]
+        let creating = crate::test_env::one_device_at_a_time();
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
             flags: wgpu::InstanceFlags::empty(),
@@ -217,6 +219,8 @@ pub fn render_timeline<'a>(
             .request_device(&wgpu::DeviceDescriptor::default())
             .await
             .map_err(|e| format!("no device: {e}"))?;
+        #[cfg(test)]
+        drop(creating);
         let tex = |format, usage| {
             device.create_texture(&wgpu::TextureDescriptor {
                 label: None,
