@@ -571,6 +571,22 @@ pub fn fmt_num_lang(v: f64, d: usize, lang: Lang) -> String {
     ddc_ui::widgets::field::format_number(v, d, NumberFormat::for_lang(lang))
 }
 
+/// Decimals, at most three, that show `v` without a trailing zero.
+pub fn decimals_of(v: f64) -> usize {
+    (0..3).find(|&d| (v - fmt_fixed(v, d).parse::<f64>().unwrap_or(v)).abs() < 5e-4).unwrap_or(3)
+}
+
+/// A typed length as it was read: like [`display_length_lang`], but a fraction is never rounded away.
+pub fn read_length_lang(m: f64, u: Units, lang: Lang) -> String {
+    match u {
+        Units::Metric => {
+            let n = fmt_num_lang(m * 1000.0, decimals_of(m * 1000.0), lang);
+            format!("{n}\u{a0}{}", crate::tr_str_in(lang, "unit_fmt.unit.mm"))
+        }
+        Units::Imperial => display_length_lang(m, u, lang),
+    }
+}
+
 /// Plain fixed-point text (no grouping) with the decimal mark of `mark`, for editable fields.
 pub fn fmt_fixed_mark(v: f64, d: usize, mark: DecimalMark) -> String {
     let s = fmt_fixed(v, d);
@@ -742,6 +758,16 @@ pub fn ui_decimal_mark() -> DecimalMark {
 
 pub fn set_ui_decimal_mark(m: DecimalMark) {
     UI_MARK.with(|c| c.set(Some(m)));
+}
+
+/// A number at its full stored precision in the decimal mark `mark`, without digit groups, as
+/// an edited field shows it and [`parse_locale_number`] reads it back.
+pub fn fmt_full(v: f64, mark: DecimalMark) -> String {
+    let s = v.to_string();
+    match mark {
+        DecimalMark::Comma => s.replace('.', ","),
+        DecimalMark::Point => s,
+    }
 }
 
 thread_local! {

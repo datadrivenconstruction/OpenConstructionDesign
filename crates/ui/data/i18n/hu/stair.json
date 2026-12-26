@@ -17,5 +17,6 @@
  "railing.select_host": "Hordozó elem kijelölése",
  "railing.edge_gone": "Helyben maradt korlátok, mert az élük megszűnt: {n}",
  "railing.length": "Hossz",
- "stair.deleted_with": "{n} hozzá tartozó korláttal"
+ "stair.deleted_with": "{n} hozzá tartozó korláttal",
+ "stair.plan_up": "FEL"
 }

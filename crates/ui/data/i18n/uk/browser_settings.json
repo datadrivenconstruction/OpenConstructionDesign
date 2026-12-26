@@ -198,5 +198,6 @@
  "wall_ext.exterior": "Зовнішня",
  "wall_ext.interior": "Внутрішня",
  "wall_ext.auto": "Автоматично",
- "wall_ext.auto_is": "Автоматично ({side})"
+ "wall_ext.auto_is": "Автоматично ({side})",
+ "settings.density.touch": "Сенсорна"
 }

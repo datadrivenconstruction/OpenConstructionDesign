@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "বৈকল্পিকসমূহ"
+ "ribbon.split_tip": "বৈকল্পিকসমূহ",
+ "ribbon.pin": "দ্রুত অ্যাক্সেস টুলবারে যোগ করুন",
+ "ribbon.pin_full": "দ্রুত অ্যাক্সেস টুলবার ভরে গেছে ({max}টি কমান্ড)। আগে একটি সরান।",
+ "ribbon.types.door": "দরজার ধরন",
+ "ribbon.types.none": "এই প্রকল্পে এখনো কোনো ধরন নেই",
+ "ribbon.types.wall": "দেয়ালের ধরন",
+ "ribbon.types.window": "জানালার ধরন",
+ "ribbon.unpin": "দ্রুত অ্যাক্সেস টুলবার থেকে সরান"
 }

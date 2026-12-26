@@ -170,5 +170,6 @@
  "fam.type.span": "دهانه",
  "fam.name.heat_generator": "مولد حرارت",
  "fam.name.cooling_cassette": "کاست سرمایشی",
- "fam.name.water_entry": "ورودی آب"
+ "fam.name.water_entry": "ورودی آب",
+ "fam.name.fire_water_entry": "ورودی آب آتش‌نشانی"
 }

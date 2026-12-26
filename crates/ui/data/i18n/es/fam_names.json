@@ -170,5 +170,6 @@
  "fam.type.span": "vano",
  "fam.name.heat_generator": "Generador de calor",
  "fam.name.cooling_cassette": "Casete de refrigeración",
- "fam.name.water_entry": "Acometida de agua"
+ "fam.name.water_entry": "Acometida de agua",
+ "fam.name.fire_water_entry": "Acometida de agua contra incendios"
 }

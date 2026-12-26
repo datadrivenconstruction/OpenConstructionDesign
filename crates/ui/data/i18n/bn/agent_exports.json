@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "ডিস্কের ফাইলটি প্রতিস্থাপিত হবে, আপনার অসংরক্ষিত পরিবর্তনসহ।",
+ "ai.save_project.offer": "{file} প্রকল্পটি সংরক্ষণ করবেন?",
+ "ai.save_project.save": "প্রকল্প সংরক্ষণ করুন",
+ "ai.save_project.sent": "সংরক্ষণ শুরু হয়েছে",
  "ai.tool.export_pdf": "শিটগুলো PDF-এ রপ্তানি করা হচ্ছে",
  "ai.tool.export_xlsx": "একটি XLSX ফাইল রপ্তানি করা হচ্ছে",
- "ai.tool.save_project": "প্রকল্প সংরক্ষণের প্রস্তাব দেওয়া হচ্ছে",
- "ai.save_project.offer": "{file} প্রকল্পটি সংরক্ষণ করবেন?",
- "ai.save_project.note": "ডিস্কের ফাইলটি প্রতিস্থাপিত হবে, আপনার অসংরক্ষিত পরিবর্তনসহ।",
- "ai.save_project.save": "প্রকল্প সংরক্ষণ করুন",
- "ai.save_project.sent": "সংরক্ষণ শুরু হয়েছে"
+ "ai.tool.save_project": "প্রকল্প সংরক্ষণের প্রস্তাব দেওয়া হচ্ছে"
 }

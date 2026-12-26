@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "Lỗ mở không vừa trong tường: {0}",
  "ai.issue.opening_overlap": "Lỗ mở chồng lên lỗ mở {0}",
  "ai.issue.wall_warning": "Tường: {0}",
+ "ai.issue.loose_end": "{0}: một đầu không còn tựa lên gì nữa",
+ "ai.issue.not_followed": "{0} nằm trên trục đã dời và không đi theo",
  "ai.issue.cut_warning": "Cắt: {0}",
  "ai.issue.room_open": "Phòng chưa khép kín",
  "ai.issue.material_unknown": "Không có vật liệu tên “{0}” trong dự án: Áp dụng sẽ thêm một vật liệu mới với thuộc tính mặc định",

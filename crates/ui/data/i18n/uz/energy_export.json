@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "gbXML eksport qilish…",
+ "cmd.data.export_gbxml.desc": "Energetik tahlil modelini gbXML 7.03 fayli sifatida saqlaydi: xonalardan hajmlar, qo'shnilari bilan yuzalar, deraza va eshiklar, qatlamlari va U qiymatlari bilan konstruksiyalar.",
+ "cmd.data.export_idf": "IDF eksport qilish…",
+ "cmd.data.export_idf.desc": "Energetik tahlil modelini EnergyPlus 24.2 kirish fayli (IDF) sifatida saqlaydi: xonalardan zonalar, qo'shnilari bilan yuzalar, deraza va eshiklar, qatlamli konstruksiyalar.",
+ "energy.cancelled": "Energetik modelni eksport qilish bekor qilindi, fayl yozilmadi",
+ "energy.failed": "Energetik modelni eksport qilib bo'lmadi: {error}",
+ "energy.saved": "Energetik model saqlandi: {path} ({what})",
+ "energy.saved_notes": "Energetik model saqlandi: {path} ({what}); {n} ta izoh, birinchisi: {first}",
+ "energy.stage.build": "Energetik model yaratilmoqda",
+ "fmenu.export.gbxml": "gbXML energetik modeli (.gbxml)",
+ "fmenu.export.idf": "EnergyPlus energetik modeli (.idf)",
+ "api.cmd.export_energy": "Energetik modelni gbXML yoki EnergyPlus formatiga eksport qilish"
+}

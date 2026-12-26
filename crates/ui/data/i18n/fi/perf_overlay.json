@@ -25,6 +25,7 @@
  "v3d.status.held_budget": "Ei piirretty: {v} osaa: yli tämän näytönohjaimen kehysrajan",
  "v3d.status.loading": "Geometria latautuu: osa mallista ei ole vielä näkyvissä",
  "v3d.status.coarse": "Yksinkertaistetut muodot: {v}: tarkkaa verkkoa ei ole muistissa",
+ "v3d.status.view_only": "Vain yksinkertaistettu näkymä: vapaa muisti ei riitä muokkaamiseen (tarvitaan {v} GB); muutokset, myös materiaalit ja värit, tallentuvat ja näkyvät tässä uudelleen avaamisen jälkeen",
  "v3d.status.index": "Osoitusindeksi rakentuu: ei vielä osoitusta, napsautukset etsivät kaikkialta",
  "v3d.status.refining": "Tarkennetaan näkymää: {v} jäljellä",
  "v3d.status.families": "Yksinkertaisemmin piirretyt perheet: {v}: kolmioraja ylittyy, viennit säilyttävät kaikki yksityiskohdat"

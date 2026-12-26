@@ -103,6 +103,15 @@ pub fn crease_normals(positions: &[[f32; 3]], triangles: &[[u32; 3]], cos: f32) 
     changed.then_some(out)
 }
 
+/// True when smoothing bent at least one corner of the triangle away from its face normal.
+pub fn is_smoothed(positions: &[[f32; 3]], t: &[u32; 3], n: &[Vec3; 3]) -> bool {
+    let p = t.map(|i| Vec3::from(positions[i as usize]));
+    let face = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
+    // a flat face has corner normals equal to its own but for rounding (0.06 degrees); a gentler
+    // turn than that is still a curved surface, and all of it must share its corner normals
+    n.iter().any(|c| c.cross(face).length_squared() > 1e-6)
+}
+
 /// The tag of a smooth shaded face (the shader reads the interpolated normal).
 pub fn smooth_tag(tag: u32) -> u32 {
     tag | TAG_SMOOTH

@@ -361,6 +361,24 @@ fn typing_a_length_moves_the_end_and_the_joined_run_follows() {
     assert_eq!(m.mep_run(b).unwrap().points[0], (5.0, 0.0, 3.0));
 }
 
+#[test]
+fn a_riser_moved_in_plan_keeps_the_column_vertical() {
+    let (mut m, l) = model();
+    let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+    let ids: Vec<i64> = [(0.0, 3.0), (3.0, 6.0), (6.0, 9.0)]
+        .iter()
+        .map(|&(a, b)| m.add_mep_run(&pipe(cw, l, vec![(0.0, 0.0, a), (0.0, 0.0, (a + b) / 2.0), (0.0, 0.0, b)])).unwrap())
+        .collect();
+    let branch = m.add_mep_run(&pipe(cw, l, vec![(0.0, 0.0, 9.0), (3.0, 0.0, 9.0)])).unwrap();
+    m.move_elements(&[crate::Target::MepRun(ids[1])], (0.0, 0.3)).unwrap();
+    for id in ids {
+        let p = m.mep_run(id).unwrap().points;
+        assert!(p.iter().all(|q| close(q.0, 0.0, 1e-6) && close(q.1, 0.3, 1e-6)), "{id}: {p:?}");
+    }
+    let p = m.mep_run(branch).unwrap().points;
+    assert!(close(p[0].1, 0.3, 1e-6) && close(p[1].1, 0.0, 1e-6), "{p:?}");
+}
+
 /// Every row of every table but the history, without stamps and unique ids.
 fn everything(m: &Model) -> Vec<(String, Vec<String>)> {
     let strings = |sql: &str| -> Vec<String> {

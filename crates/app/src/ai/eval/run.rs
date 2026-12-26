@@ -107,6 +107,7 @@ pub fn live_provider(profile_file: &Path) -> Result<(Profile, Arc<dyn Provider>)
         max_output_tokens: 8192,
         price_in_per_mtok: pf["prices"]["input"].as_f64(),
         price_out_per_mtok: pf["prices"]["output"].as_f64(),
+        price_date: None,
         executor: None,
         reach: None,
         effort: Default::default(),

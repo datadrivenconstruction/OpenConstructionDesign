@@ -42,6 +42,44 @@ fn a_material_is_edited_by_elem_set_as_the_materials_window_saves_it() {
 }
 
 #[test]
+fn given_values_of_a_material_go_through_elem_set_with_their_source() {
+    let mut fx = fixture();
+    let id = fx.ed.model.add_material(&ddc_model::material_defaults("Doc steel")).unwrap();
+    let target = format!("material:{id}");
+    let read = |m: &Model| m.material_values("Doc steel").unwrap();
+    let all = r#"{"e_gpa": 210, "poisson": 0.3, "yield_mpa": 235, "source": "certificate 7"}"#;
+    let v = set_undo(&mut fx.ed, &target, "calc_values", all, read).1;
+    assert_eq!((v[0].si, v[2].si), (Some(210e9), Some(235e6)));
+    assert!(v[..3].iter().all(|v| v.agent && !v.given && v.source == "certificate 7"));
+    // another number beside the listed source takes no source with it
+    let put = |m: &mut Model, v: &str| {
+        crate::elem::api::set(m, "material", id, "calc_values", v, &ddc_model::TypeScope::All).unwrap()
+    };
+    put(&mut fx.ed.model, all);
+    let mut back = ddc_model::material_values_to_json(&read(&fx.ed.model));
+    back["e_gpa"] = json!(200);
+    put(&mut fx.ed.model, &back.to_string());
+    let after = read(&fx.ed.model);
+    assert_eq!((after[0].source.as_str(), after[2].source.as_str()), ("", "certificate 7"));
+    fx.ed.model.undo().unwrap();
+    fx.ed.model.undo().unwrap();
+    // the typical density the row starts with: stored by the agent it stays unconfirmed
+    let confirm = set_undo(&mut fx.ed, &target, "calc_values", r#"{"density_kg_m3": 7850}"#, read);
+    assert_eq!((confirm.0[3].si, confirm.0[3].given), (Some(7850.0), false));
+    assert_eq!((confirm.1[3].si, confirm.1[3].given, confirm.1[3].agent), (Some(7850.0), false, true));
+    // its own listed text back confirms nothing
+    let own = ddc_model::material_values_to_json(&read(&fx.ed.model)).to_string();
+    let head = fx.ed.model.change_head();
+    crate::elem::api::set(&mut fx.ed.model, "material", id, "calc_values", &own, &ddc_model::TypeScope::All).unwrap();
+    assert_eq!(fx.ed.model.change_head(), head);
+    // a value in the wrong unit is refused with the range
+    let mut r = PureRun::of_editor(&fx.ed, "doc_edit");
+    let args = json!({"title": "t", "ref": target, "name": "calc_values", "value": r#"{"yield_mpa": 235000000}"#});
+    let o = r.call("elem_set", &args);
+    assert!(o.is_error && o.text.contains("not plausible"), "{}", o.text);
+}
+
+#[test]
 fn a_sheet_and_its_viewport_are_edited_by_elem_set_as_the_sheet_view_writes_them() {
     let mut fx = fixture();
     let m = &mut fx.ed.model;

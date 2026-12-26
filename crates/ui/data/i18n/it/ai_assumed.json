@@ -4,11 +4,11 @@
  "ai.assumed.live": "carico variabile {v} kN/m²",
  "ai.assumed.roof": "copertura {v} kN/m²",
  "ai.assumed.prelim": "Senza carichi da vento, sisma o gru. Preliminare, un ingegnere deve verificarlo.",
- "ai.assumed.prelim_wind": "Vento {v} kN/m² come indicato. Senza carichi sismici o di carroponte. Preliminare, un ingegnere deve verificare.",
- "ai.assumed.prelim_wind_walls": "È stato indicato un vento di {v} kN/m², ma sono stati creati solo setti, e i muri non vengono verificati al vento. Senza carichi sismici o di carroponte. Preliminare, un ingegnere deve verificare.",
  "ai.assumed.limits": "Coperto: continuità delle travi in calcestruzzo, sbalzi, carichi concentrati, staffe per il taglio, armatura della platea secondo campate e carichi. Non coperto: campate molto disuguali, picco di momento sul pilastro, punzonamento, flessione dei pilastri da campate disuguali o dal telaio, solaio continuo sulle travi, sollevamento, terreno soffice o disomogeneo, pareti sulla platea. Deve verificare un ingegnere. Non verificati anche: il taglio delle platee, la freccia dei solai, la viscosità del legno, l'incendio, la stabilità al vento, i momenti nei pilastri di bordo e d'angolo. Le solette piane su pilastri richiedono la verifica a punzonamento.",
  "ai.assumed.skipped": "Elementi saltati perché hanno già le armature: {n}. Il dimensionamento di una versione precedente può essere insufficiente: eliminare le vecchie armature ed eseguire di nuovo.",
  "ai.assumed.small": "Attenzione: alcuni elementi o plinti sono troppo piccoli per il loro carico; li indicano le note della risposta.",
  "ai.assumed.founded": "Pilastri e pareti saltati perché hanno già le fondazioni: {n}. Il dimensionamento di una versione precedente può essere insufficiente: eliminare le vecchie fondazioni ed eseguire di nuovo.",
- "ai.assumed.lost": "Attenzione: il carico di un solaio o di una copertura non ha trovato appoggio e non è in nessuna di queste dimensioni; lo indicano le note della risposta."
+ "ai.assumed.lost": "Attenzione: il carico di un solaio o di una copertura non ha trovato appoggio e non è in nessuna di queste dimensioni; lo indicano le note della risposta.",
+ "ai.assumed.prelim_wind": "Vento {v} kN/m² come indicato. Senza carichi sismici o di carroponte. Preliminare, un ingegnere deve verificare.",
+ "ai.assumed.prelim_wind_walls": "È stato indicato un vento di {v} kN/m², ma sono stati creati solo setti, e i muri non vengono verificati al vento. Senza carichi sismici o di carroponte. Preliminare, un ingegnere deve verificare."
 }

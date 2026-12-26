@@ -9,5 +9,6 @@
  "level.last": "Posljednja razina ne može se obrisati",
  "level.deleted": "Razina obrisana",
  "level.not_empty": "Razina nije prazna: prvo obrišite njezine elemente",
- "level.err_delete": "Razina nije obrisana: {e}"
+ "level.err_delete": "Razina nije obrisana: {e}",
+ "level.left_behind": "Nije prilagođeno novoj visini etaže: {list}"
 }

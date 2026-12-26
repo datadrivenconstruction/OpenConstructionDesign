@@ -3,6 +3,7 @@
 //! View graphics in the application: cache of resolved graphics per view (`layer`), drawing of overrides
 //! and hatches, ribbon commands and windows: visibility and graphics (VV), templates, materials, object styles.
 
+use crate::off_why::Why as _;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -24,6 +25,7 @@ mod mat_mesh_ui;
 pub(crate) mod mat_swatch;
 mod mat_color_mode;
 mod mat_texture_ui;
+mod mat_values_ui;
 pub(crate) mod materials_win;
 mod rule_value;
 mod template_win;
@@ -938,7 +940,7 @@ pub(crate) fn primary(ui: &mut egui::Ui, enabled: bool, text: &str) -> bool {
     ui.add_enabled(
         enabled,
         egui::Button::new(egui::RichText::new(text).color(color)).fill(fill),
-    )
+    ).why_off("unchanged")
     .clicked()
 }
 

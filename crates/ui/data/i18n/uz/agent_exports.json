@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "Diskdagi fayl almashtiriladi, o‘zingizning saqlanmagan o‘zgarishlaringiz bilan birga.",
+ "ai.save_project.offer": "{file} loyihasi saqlansinmi?",
+ "ai.save_project.save": "Loyihani saqlash",
+ "ai.save_project.sent": "Saqlash boshlandi",
  "ai.tool.export_pdf": "Varaqlar PDFga eksport qilinmoqda",
  "ai.tool.export_xlsx": "XLSX fayli eksport qilinmoqda",
- "ai.tool.save_project": "Loyihani saqlash taklif qilinmoqda",
- "ai.save_project.offer": "{file} loyihasi saqlansinmi?",
- "ai.save_project.note": "Diskdagi fayl almashtiriladi, o‘zingizning saqlanmagan o‘zgarishlaringiz bilan birga.",
- "ai.save_project.save": "Loyihani saqlash",
- "ai.save_project.sent": "Saqlash boshlandi"
+ "ai.tool.save_project": "Loyihani saqlash taklif qilinmoqda"
 }

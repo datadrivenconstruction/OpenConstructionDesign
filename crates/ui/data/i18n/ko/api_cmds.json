@@ -104,5 +104,13 @@
  "api.cmd.restore_version": "보관된 버전 복원 요청",
  "api.cmd.plan_rooms": "방 목록으로 만든 평면도와 수치",
  "api.cmd.layout_services": "건물 전체 설비 계획",
- "api.cmd.place_underlay": "첨부한 그림이나 스캔한 PDF 페이지를 알려진 축척으로 평면도 아래에 배치"
+ "api.cmd.place_underlay": "첨부한 그림이나 스캔한 PDF 페이지를 알려진 축척으로 평면도 아래에 배치",
+ "api.cmd.list_loads": "요소의 하중 목록",
+ "api.cmd.list_clashes": "간섭 검사와 그룹 목록",
+ "api.cmd.review_clashes": "간섭 상태, 담당자, 의견 설정",
+ "api.cmd.convert_coordinates": "국가 격자와 높이를 포함해 좌표계 간 위치 변환",
+ "api.cmd.journal_read": "편집 기록: 누가, 언제, 무엇을",
+ "api.cmd.run_modal_analysis": "모드 해석 실행",
+ "api.cmd.save_version": "이름 있는 버전 보관",
+ "api.cmd.site_context": "대지 주변 정보: 인접 건물과 지도 데이터, 거리, 일조 및 그림자 시간"
 }

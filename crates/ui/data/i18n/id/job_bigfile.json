@@ -14,6 +14,8 @@
  "job.redo_reimport": "impor besar tidak disimpan untuk ulangi: impor file ini lagi",
  "job.cancel": "Batal",
  "job.cancelled": "Dibatalkan, model tidak berubah",
+ "job.memory.stopped": "Impor dihentikan: memori bebas menipis. Proyek tidak berubah. Tutup program lain lalu coba lagi.",
+ "job.memory.need": "Impor tidak dimulai: diperlukan sekitar {need} MB memori bebas, tersedia {free} MB. Proyek tidak berubah. Tutup program lain lalu coba lagi.",
  "job.failed": "Gagal",
  "job.retry": "Coba lagi",
  "job.state.failed": "Gagal",
@@ -50,5 +52,6 @@
  "ai.stage.family_types": "memeriksa tipe",
  "ai.stage.family_connectors": "memeriksa konektor",
  "ai.stage.family_tests": "menjalankan uji",
- "ai.stage.family_limits": "mencoba batas"
+ "ai.stage.family_limits": "mencoba batas",
+ "job.title.repair": "Menyimpan salinan yang diperbaiki"
 }

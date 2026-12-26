@@ -157,7 +157,7 @@
  "view_gfx.hatch.stone": "石材网格",
  "view_gfx.hatch.stipple": "点画",
  "view_gfx.hatch.glass": "玻璃线",
- "view_gfx.grid.hidden_3d": "在三维视图中隐藏。要显示:{win},{cat}",
+ "view_gfx.grid.hidden_3d": "在三维视图中隐藏。要显示：{win}，{cat}",
  "view_gfx.delete.kept_hidden": "在此视图中隐藏,已保留并取消选择:{n}",
  "view_gfx.flt.bad_value": "无法识别规则值:请输入数字,可选带单位",
  "view_gfx.name_taken": "该名称已被占用",

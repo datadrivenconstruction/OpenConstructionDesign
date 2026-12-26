@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "Ekspor gbXML…",
+ "cmd.data.export_gbxml.desc": "Menyimpan model analisis energi sebagai berkas gbXML 7.03: ruang dari ruangan, permukaan beserta tetangganya, jendela dan pintu, konstruksi dengan lapisan dan nilai U.",
+ "cmd.data.export_idf": "Ekspor IDF…",
+ "cmd.data.export_idf.desc": "Menyimpan model analisis energi sebagai berkas masukan EnergyPlus 24.2 (IDF): zona dari ruangan, permukaan beserta tetangganya, jendela dan pintu, konstruksi dengan lapisan.",
+ "energy.cancelled": "Ekspor model energi dibatalkan, tidak ada berkas yang ditulis",
+ "energy.failed": "Ekspor model energi gagal: {error}",
+ "energy.saved": "Model energi disimpan: {path} ({what})",
+ "energy.saved_notes": "Model energi disimpan: {path} ({what}); {n} catatan, yang pertama: {first}",
+ "energy.stage.build": "Membuat model energi",
+ "fmenu.export.gbxml": "Model energi gbXML (.gbxml)",
+ "fmenu.export.idf": "Model energi EnergyPlus (.idf)",
+ "api.cmd.export_energy": "Ekspor model energi ke gbXML atau EnergyPlus"
+}

@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "پلان اور 3D میں عناصر کو حالت کے مطابق رنگ دیتا ہے۔ ویو ری سیٹ رنگ ہٹاتا ہے۔",
  "erp_revs.title": "ریویژنز",
  "erp_revs.untold": "اس ریویژن کے فرق معلوم نہیں۔",
- "erp_revs.without": "ERP کے پاس اس ریویژن کے فرق نہیں ہیں۔"
+ "erp_revs.without": "ERP کے پاس اس ریویژن کے فرق نہیں ہیں۔",
+ "erp_revs.cost.col.cost": "Δ لاگت",
+ "erp_revs.cost.col.position": "مد",
+ "erp_revs.cost.hint": "قیمتیں ERP سے آتی ہیں اور ماڈل میں نہیں رکھی جاتیں۔",
+ "erp_revs.cost.line": "{name}: مقدار {qty} {unit}، فی اکائی نرخ {rate}",
+ "erp_revs.cost.no_estimate": "اس پروجیکٹ کا ERP میں ابھی کوئی تخمینہ نہیں۔",
+ "erp_revs.cost.no_price": "کوئی قیمت نہیں",
+ "erp_revs.cost.no_route": "یہ ERP نہیں بتاتا کہ ریویژن تخمینے پر کیا اثر ڈالتا ہے۔",
+ "erp_revs.cost.none": "یہ ریویژن تخمینے کی کوئی مد نہیں بدلتا۔",
+ "erp_revs.cost.not_here": "اس مد کے عناصر اس ماڈل میں نہیں۔",
+ "erp_revs.cost.show_tip": "مد کے عناصر منتخب کر کے نظر کے سامنے لاتا ہے۔",
+ "erp_revs.cost.title": "ERP میں تخمینہ",
+ "erp_revs.cost.total": "تخمینہ {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "ERP میں بغیر قیمت والی مدیں: {n}۔",
+ "erp_revs.cost.variant": "ریویژن {n}: {after} (اس کے مقابلے {delta})"
 }

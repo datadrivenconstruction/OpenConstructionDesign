@@ -497,11 +497,10 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
             c.t("theme.font.plex"),
             c.t("theme.font.system"),
         ];
-        let mut sel = UiFont::ALL
-            .iter()
-            .position(|x| x.key() == p.font)
-            .unwrap_or(0);
+        let drawn = UiFont::parse(&p.font).unwrap_or_default().drawn();
+        let mut sel = UiFont::ALL.iter().position(|x| *x == drawn).unwrap_or(0);
         if drop_down(ui, th, "theme.font", &c.t(FONT.0), &mut sel, &names) {
+            UiFont::ALL[sel].chosen();
             p.font = UiFont::ALL[sel].key().into();
         }
     });

@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "Tom 3D",
  "e3d.grip.mep_stretch": "Oxirgi qismi bo'ylab trassani uzaytirish yoki qisqartirish uchun torting. Qism uzunligini kiritish uchun raqam yozing.",
  "e3d.grip.mep_vertex": "Bu nuqtani siljitish uchun torting. Ctrl uni ko'taradi, raqam masofani belgilaydi.",
- "e3d.grip.mep_move": "Butun trassani siljitish uchun torting."
+ "e3d.grip.mep_move": "Butun trassani siljitish uchun torting.",
+ "e3d.snap.cloud": "Skan nuqtasi",
+ "e3d.snap.cloudface": "Skan yuzasi"
 }

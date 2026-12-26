@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "To'xtagan joy: {what}, qolib ketdi: {left}.",
+ "ai.stopped.person": "Siz to'xtatdingiz, qolib ketdi: {left}.",
+ "ai.stopped.calls": "bu chaqiruvlar bajarilmadi: {calls}",
+ "ai.stopped.rest": "so'rovning qolgan qismi, u tugallanmadi",
+ "ai.cost.chat_total": "butun suhbat: {n} token",
+ "ai.cost.price_date": "{date} holatiga narxlar",
+ "ai.cost.estimated": "Server sarfni bildirmadi: tokenlar matn hajmi bo'yicha sanaladi va narx ko'rsatilmaydi.",
+ "ai.cost.no_price": "narx yo'q",
+ "ai.cost.price_old": "Bu narxlar 90 kundan eski; ularni provayderdan tekshiring.",
+ "ai.settings.price_date": "Narxlar sanasi",
+ "ai.settings.price_date_bad": "Sanani YYYY-OO-KK ko'rinishida yozing.",
+ "ai.settings.limits_unknown": "Har bir so'rovdan oldin uning hajmi yuboriladigan matn bo'yicha baholanadi va javob qolgan miqdor ichida saqlanadi. Provayder tokenlarni, kesh chegirmalarini va boshqa to'lovlarni qanday hisoblashi oldindan ma'lum emas, shuning uchun chegaradan biroz oshib ketish mumkin; birinchi so'rov matnining o'zi token chegarasidan oshsa ham yuboriladi. Narxlarsiz pul chegarasi hech narsani to'xtatmaydi; narxi yo'q ikkinchi model chegaraga asosiy model narxida hisoblanadi."
+}

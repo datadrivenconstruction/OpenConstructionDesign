@@ -183,7 +183,7 @@ mod tests {
             cat: Cat::Walls,
             cols,
             rows,
-            row_phase: vec![None; 5],
+            row_phase: vec![None; 5], levels: Default::default(), scope: Default::default(),
             phases: vec![],
         }
     }

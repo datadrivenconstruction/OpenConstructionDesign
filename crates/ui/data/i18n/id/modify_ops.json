@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "Kunci jarak level",
  "modify_ops.con.top_to_level": "Atas ke level",
  "modify_ops.op.pick_offset": "Pilih dinding, elemen garis, atau pelat",
+ "modify_ops.line.follow": "Grid tidak dapat dipindah ke sana: {what} akan rusak. Tidak ada yang diubah.",
  "modify_ops.line.not_line": "Elemen ini tidak memiliki garis yang dapat dipotong",
  "modify_ops.line.hosted": "Elemen ini mengikuti inangnya ({what}): ubah inang atau lepaskan terlebih dahulu",
  "modify_ops.line.steel": "Sambungan baja {what} menghubungkannya: hapus sambungan terlebih dahulu",

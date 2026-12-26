@@ -4,6 +4,7 @@
 //! sheet was dropped by a tool that re-saved the book, damaged, or never written. Every differing
 //! cell then replaces the model value, so the preview shows a warning card and Apply waits for an
 //! explicit tick that holds for one report only: any re-read asks again.
+use crate::off_why::Why as _;
 use super::xlsx_issues::{IssueAction, IssueCard, IssueKind, Msg, Slot};
 use super::xlsx_win::XlsxPreview;
 use ddc_io::xlsx::Report;
@@ -92,7 +93,7 @@ pub(super) fn missing_off(ui: &mut egui::Ui, ru: bool) -> egui::Response {
     let r = ui
         .add_enabled_ui(false, |ui| ddc_ui::widgets::checkbox(ui, &th, &mut off, label))
         .inner;
-    r.on_disabled_hover_text(crate::tr_str(ru, "xlsx_delete.no_base_reason"))
+    r.why_hover(crate::tr_str(ru, "xlsx_delete.no_base_reason"))
 }
 
 /// The user's tick, for tests of other features that read books without a baseline.

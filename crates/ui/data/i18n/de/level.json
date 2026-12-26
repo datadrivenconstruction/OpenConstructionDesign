@@ -9,5 +9,6 @@
  "level.last": "Das letzte Geschoss kann nicht gelöscht werden",
  "level.deleted": "Geschoss gelöscht",
  "level.not_empty": "Geschoss ist nicht leer: zuerst seine Elemente löschen",
- "level.err_delete": "Geschoss nicht gelöscht: {e}"
+ "level.err_delete": "Geschoss nicht gelöscht: {e}",
+ "level.left_behind": "Nicht an die neue Geschosshöhe angepasst: {list}"
 }

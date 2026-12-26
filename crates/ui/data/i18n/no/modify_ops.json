@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "Låst etasjeavstand",
  "modify_ops.con.top_to_level": "Topp til etasje",
  "modify_ops.op.pick_offset": "Velg en vegg, et linjeelement eller et dekke",
+ "modify_ops.line.follow": "Aksen kan ikke flyttes dit: {what} ville blitt ødelagt. Ingenting er endret.",
  "modify_ops.line.not_line": "Dette elementet har ingen linje som kan kuttes",
  "modify_ops.line.hosted": "Det følger verten sin ({what}): endre verten eller løsne den først",
  "modify_ops.line.steel": "Stålforbindelse {what} binder den: slett forbindelsen først",

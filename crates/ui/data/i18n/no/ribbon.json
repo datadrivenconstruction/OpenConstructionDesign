@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Varianter"
+ "ribbon.split_tip": "Varianter",
+ "ribbon.pin": "Legg til på verktøylinjen for hurtigtilgang",
+ "ribbon.pin_full": "Verktøylinjen for hurtigtilgang er full ({max} kommandoer). Fjern en først.",
+ "ribbon.types.door": "Dørtyper",
+ "ribbon.types.none": "Ingen typer i dette prosjektet ennå",
+ "ribbon.types.wall": "Veggtyper",
+ "ribbon.types.window": "Vindustyper",
+ "ribbon.unpin": "Fjern fra verktøylinjen for hurtigtilgang"
 }

@@ -50,8 +50,8 @@
  "deliver.card.after": "Após Aplicar, gravar estes ficheiros",
  "deliver.card.folder": "em {dir}",
  "deliver.busy": "Ficheiros não escritos: ainda decorre outra entrega. Quando terminar, abra Ficheiro > Desenhos e ficheiros.",
- "deliver.done.undo_keeps": "Anular não elimina estes ficheiros.",
+ "deliver.busy_apply": "Não aplicado: ainda decorre outra entrega. Aplique novamente quando terminar.",
  "deliver.card.exists": "{name} existe: é mantido, o novo ficheiro recebe um nome livre",
  "deliver.card.replace": "Substituir {name}",
- "deliver.busy_apply": "Não aplicado: ainda decorre outra entrega. Aplique novamente quando terminar."
+ "deliver.done.undo_keeps": "Anular não elimina estes ficheiros."
 }

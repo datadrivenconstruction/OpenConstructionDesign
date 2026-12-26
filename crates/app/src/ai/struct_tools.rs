@@ -16,7 +16,7 @@ use super::session::{Core, Done};
 use super::struct_brace::{core, stiffen, Found};
 use super::struct_cross::clear;
 use super::struct_load::{
-    at_plan, hull, layers_of, line_weight, ring_area, take_down, take_down_with, Heavier, Kind,
+    at_plan, covered, hull, layers_of, line_weight, ring_area, take_down, take_down_with, Heavier, Kind,
     Loads, TakeDown, Unit, NOT_CARRIED,
 };
 use super::struct_size as size;
@@ -109,11 +109,13 @@ pub struct Frame {
 
 /// What the reply tells besides the created elements.
 #[derive(Debug, Default)]
-struct Report {
+pub(super) struct Report {
     /// Results, one line per group.
     lines: Vec<String>,
     assumed: Vec<String>,
-    notes: Vec<String>,
+    pub(super) notes: Vec<String>,
+    /// Forces, reactions and deflections per group, with units.
+    forces: Vec<String>,
     /// Concrete volume by host kind, m3.
     volume: BTreeMap<&'static str, f64>,
     /// Elements left alone because they have bars.
@@ -255,6 +257,11 @@ impl Auto {
     }
 
     fn work(&self, m: &Model) -> Result<(Frame, Report), String> {
+        if matches!(self, Auto::Size { .. } | Auto::Found { .. } | Auto::Rebar { .. }) {
+            if let Some(why) = m.filter_load_failure() {
+                return Err(why);
+            }
+        }
         match self {
             Auto::Size { level, loads, .. } => size_frame(m, *level, loads),
             Auto::Brace {
@@ -284,10 +291,18 @@ impl Auto {
 }
 
 fn assumed(l: &Loads) -> Vec<String> {
+    // what every slab has stored is not named as a number the sizing assumed
+    let held = |bit: u8| l.stored & bit != 0 && l.given & bit == 0;
+    let dead = if held(1) {
+        "the permanent load stored on every slab".to_string()
+    } else {
+        format!("{:.1} kN/m2 finishes and partitions", l.dead)
+    };
+    let live = if held(2) { "the imposed load stored on every slab".to_string() } else { format!("{:.1} kN/m2 live load", l.live) };
     vec![
         format!(
-            "floors: own weight + {:.1} kN/m2 finishes and partitions + {:.1} kN/m2 live load; light roofs {:.1} kN/m2 in all; factor {:.2} on all loads for strength",
-            l.dead, l.live, l.roof, l.factor
+            "floors: own weight + {dead} + {live}; light roofs {:.1} kN/m2 in all; factor {:.2} on all loads for strength",
+            l.roof, l.factor
         ),
         "loads go to the nearest support and down the frame, beams as simple spans; floor load lies on a beam as the floor nearest to it (triangles and trapezoids of two-way bays), moment, shear and deflection follow that shape and the point loads; spans filled almost evenly (long one-way bays) take their highest load over the whole length; no earthquake or crane loads".to_string(),
         "columns take the reactions of simple spans, with no moment from unequal spans; where one element runs over a support, or separate concrete beams go on in line over a column, wall or girder, the support takes more by the support moment of the loads (a quarter for two equal spans) and the spans shear more; added once per floor, the sum on the soil stays the real load. Uplift (a negative reaction) is not checked".to_string(),
@@ -483,6 +498,8 @@ fn size_pass(
         section.2 = material.clone();
         let same = section.1.text() == shape.text();
         let keeps = same || (0.45..=1.0).contains(&now.0);
+        let chosen = if keeps && now.0 <= 1.0 { shape } else { &section.1 };
+        rep.forces.push(forces_of(&what, names.get(&g.level).map_or("", |n| n.as_str()), g.column, st, chosen, demands));
         if keeps && now.0 <= 1.0 {
             say(format!("{what}: {name} stays, {} {:.0} %", now.1, now.0 * 100.0));
             continue;
@@ -589,21 +606,51 @@ fn lifts(m: &Model, td: &TakeDown, f: &Frame, level: Option<i64>) -> Vec<(i64, f
     out
 }
 
-fn brace_frame_of(m: &Model, pattern: &str, rect: Option<Option<(P2, P2)>>, given: Option<f64>) -> Result<(Frame, Report), String> {
-    let loads = Loads { wind: given, ..Loads::default() };
+pub(super) fn brace_frame_of(
+    m: &Model,
+    pattern: &str,
+    rect: Option<Option<(P2, P2)>>,
+    given: Option<f64>,
+) -> Result<(Frame, Report), String> {
+    let loads = Loads {
+        wind: given,
+        ..Loads::default()
+    };
     let td = take_down(m, &loads);
     let ext = wind::Ext::of(&td);
-    let Found { braces, walls, doors, notes } = match rect {
-        Some(r) => core(&td, r)?,
-        None => stiffen(m, &td, pattern)?,
+    let Found {
+        braces,
+        walls,
+        doors,
+        notes,
+    } = match rect {
+        Some(r) => core(&td, r).map_err(|why| lost_first(&td.notes, why))?,
+        None => stiffen(m, &td, pattern).map_err(|why| lost_first(&td.notes, why))?,
     };
     if braces.is_empty() && walls.is_empty() {
-        return Err(format!("nothing to add: {}", notes.join("; ")));
+        return Err(lost_first(
+            &td.notes,
+            format!("nothing to add: {}", notes.join("; ")),
+        ));
     }
     let z = levels(m);
     let lz = |l: i64| z.get(&l).copied().unwrap_or(0.0);
-    let (mut out, mut rep) = (Frame::default(), Report { notes, ..Default::default() });
-    let long = |b: &(P, P, i64, Stuff, bool)| ((b.1 .0 - b.0 .0).powi(2) + (b.1 .1 - b.0 .1).powi(2) + (b.1 .2 - b.0 .2).powi(2)).sqrt();
+    let lost = td
+        .notes
+        .iter()
+        .filter(|n| n.starts_with(NOT_CARRIED))
+        .cloned();
+    let notes = lost.chain(notes).collect();
+    let (mut out, mut rep) = (
+        Frame::default(),
+        Report {
+            notes,
+            ..Default::default()
+        },
+    );
+    let long = |b: &(P, P, i64, Stuff, bool)| {
+        ((b.1 .0 - b.0 .0).powi(2) + (b.1 .1 - b.0 .1).powi(2) + (b.1 .2 - b.0 .2).powi(2)).sqrt()
+    };
     for roof in [false, true] {
         for st in [Stuff::Steel, Stuff::Timber] {
             let mine: Vec<_> = braces.iter().filter(|b| b.4 == roof && (b.3 == st)).collect();
@@ -674,8 +721,12 @@ fn levels(m: &Model) -> HashMap<i64, f64> {
 }
 
 /// Height of the terrain at a point, the highest of those there.
-fn ground(m: &Model, at: P2) -> Option<f64> {
-    let z = m.toposolids().ok()?.into_iter().filter_map(|t| m.topo_built_shared(t.0).ok()?.tin.z_at(v2(at.0, at.1)));
+pub(super) fn ground(m: &Model, at: P2) -> Option<f64> {
+    let z = m
+        .toposolids()
+        .ok()?
+        .into_iter()
+        .filter_map(|t| m.topo_built_shared(t.0).ok()?.tin.z_at(v2(at.0, at.1)));
     z.reduce(f64::max)
 }
 
@@ -753,7 +804,7 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
     let bays = if q > 0.0 { wind::braced(m) } else { vec![] };
     let turned = |u: &Unit| ext.as_ref().filter(|_| q > 0.0).map_or(0.0, |e| wind::push_pull(e, q, &bays, (u.pts[0].0, u.pts[0].1), u.pts[0].2));
     // only what surely stands there holds a lift: the frame and its floors, no finishes, no roofing
-    let bare = Loads { dead: 0.0, live: 0.0, roof: 0.0, ..*loads };
+    let bare = Loads { dead: 0.0, live: 0.0, roof: 0.0, own_only: true, ..*loads };
     let weights = (q > 0.0).then(|| (take_down(m, &bare), take_down(m, &Loads { roof: 1.0, ..bare })));
     let lifted = |u: &Unit| {
         let Some((own, roofed)) = &weights else { return 0.0 };
@@ -872,6 +923,20 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
             let level = bases[0].level;
             let edge = round_to((cover - t).max(0.0), 0.05);
             let (edge_width, edge_depth) = if edge >= 0.1 { (0.5, edge) } else { (0.0, 0.0) };
+            // a slab on grade already there fills the same space as the raft
+            let under: Vec<i64> = sql_rows(
+                m,
+                &format!(
+                    "SELECT s.id FROM slab s JOIN level l ON l.id=s.level WHERE l.elevation+s.offset>{} AND l.elevation+s.offset<={} ORDER BY s.id",
+                    foot - t,
+                    foot + 0.05
+                ),
+                |r| r.get(0),
+            );
+            if !under.is_empty() {
+                let which = under.iter().map(|i| format!("slab {i}")).collect::<Vec<_>>().join(", ");
+                rep.notes.push(format!("the raft overlaps {which}, so that concrete is counted twice: delete the slab on grade, or lower the raft and lengthen the columns"));
+            }
             out.rafts.push(RaftSpec { level, ring, thickness: t, edge_width, edge_depth, top_offset: foot - lz(level), material: CONCRETE.into() });
             rep.assumed.push("raft thickness: support spacing / 14, 0.3 m at least".into());
         }
@@ -1260,11 +1325,21 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads, pil
                     if !free("wall", *id) {
                         continue;
                     }
-                    let (mm, s) = size::mesh((0.0015 * u.b).max(0.00039));
+                    // bars and cover belong to the concrete layer, not to the whole build-up
+                    let runs = m.wall_concrete(*id).unwrap_or_default();
+                    let thick = match runs[..] {
+                        [] => u.b,
+                        [(_, own)] => own,
+                        _ => {
+                            rep.notes.push(format!("wall:{id} has several concrete layers and none is marked as the load-bearing one: no bars were made for it"));
+                            continue;
+                        }
+                    };
+                    let (mm, s) = size::mesh((0.0015 * thick).max(0.00039));
                     let mm = mm.max(10);
                     out.bars.push(Bars { host: ("wall", *id), mm, layout: area(Faces::Both, s) });
-                    lines.push(format!("wall {:.0} mm: mesh D{mm} at {:.0} mm on both faces", u.b * 1e3, s * 1e3));
-                    *rep.volume.entry("wall").or_default() += u.b * u.h * u.len();
+                    lines.push(format!("wall {:.0} mm: mesh D{mm} at {:.0} mm on both faces", thick * 1e3, s * 1e3));
+                    *rep.volume.entry("wall").or_default() += thick * u.h * u.len();
                 }
                 _ => {}
             }
@@ -1562,6 +1637,18 @@ fn short_ids(text: &str) -> String {
     format!("{}{}{}", &text[..from], all.iter().map(|x| format!("\"{x}\"")).collect::<Vec<_>>().join(","), &text[from + len..])
 }
 
+/// A load that reaches no support is on the unsafe side: said before all else.
+fn lost(note: &str) -> bool {
+    note.starts_with(NOT_CARRIED) || note.contains("NOT carried") || note.contains("NOT in this sizing")
+}
+
+/// The notes of a reply: lost loads first and never cut, then overloads, eight lines in all.
+fn shown(mut v: Vec<String>) -> Vec<String> {
+    v.sort_by_key(|n| (!n.starts_with(NOT_CARRIED), !lost(n), !too_small(n)));
+    let keep = v.iter().filter(|n| lost(n)).count().max(8);
+    cut(v, keep)
+}
+
 /// Lines of a list, at most `n` with the count of the rest.
 fn cut(mut v: Vec<String>, n: usize) -> Vec<String> {
     if v.len() > n {
@@ -1580,7 +1667,7 @@ pub(super) fn assumed_loads(auto: &Auto) -> Vec<(&'static str, f64)> {
     };
     let v: Vec<(&'static str, f64)> = [("dead", l.dead, 1u8), ("live", l.live, 2), ("roof", l.roof, 4)]
         .into_iter()
-        .filter(|x| l.given & x.2 == 0)
+        .filter(|x| (l.given | l.stored) & x.2 == 0)
         .map(|x| (x.0, x.1))
         .collect();
     v
@@ -1663,12 +1750,34 @@ fn assumed_text(auto: &Auto) -> String {
     }
 }
 
+/// The largest of each over the members of one group.
+fn forces_of(what: &str, level: &str, column: bool, stuff: Stuff, s: &MemberShape, demands: &[size::Demand]) -> String {
+    let max = |f: fn(&size::Demand) -> f64| demands.iter().map(f).fold(0.0, f64::max);
+    if column {
+        return format!("{level}: {what}: N = reaction at the foot = {:.0} kN, M = {:.1} kNm", max(|d| d.n), max(|d| d.m));
+    }
+    let sag = demands.iter().filter_map(|d| size::sag_mm(stuff, s, d)).fold(None, |a: Option<f64>, x| Some(a.map_or(x, |a| a.max(x))));
+    let sag = sag.map_or("deflection not calculated for concrete".to_string(), |x| format!("deflection {x:.1} mm"));
+    format!("{level}: {what}: M = {:.1} kNm, V = reaction at the end of a span (a support between two spans takes both) = {:.1} kN, {sag}", max(|d| d.m), max(|d| d.v))
+}
+
+/// Said wherever a filter load acts: earlier versions left these loads out of every result.
+pub(super) fn filter_note(n: usize) -> String {
+    format!("{n} load(s) entered on a filter act in this result; versions before 2.1.2 left them out, so sizes from those versions must be run again and checked by an engineer")
+}
+
 fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String> {
     let none = |why: String| CmdError::wire(ErrorCode::NoEffect, why);
+    let mut auto = auto;
+    if let Auto::Size { loads, .. } | Auto::Found { loads, .. } | Auto::Rebar { loads, .. } = &mut auto {
+        c.ed.model.set_load_filters(super::modify_plan::load_filters(&c.ed));
+        loads.stored = covered(&c.ed.model);
+    }
     let (_, mut rep) = auto.work(&c.ed.model).map_err(none)?;
     let sized = !matches!(auto, Auto::Join { .. });
     let limits = limited(&auto);
     let founded = matches!(auto, Auto::Found { .. });
+    let takes_floor_loads = matches!(auto, Auto::Size { .. } | Auto::Found { .. } | Auto::Rebar { .. });
     let before: HashSet<i64> = sql_rows(&c.ed.model, "SELECT id FROM rebar_set", |r| r.get(0))
         .into_iter()
         .collect();
@@ -1713,8 +1822,16 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
             &done.reply.text[1..]
         );
     }
+    let filtered = c.ed.model.filter_loads_acting();
     let mut put = |k: &str, v: J| done.reply.text = with_json(&done.reply.text, k, &v);
     put("result", json!(cut(rep.lines, 16)));
+    if takes_floor_loads && filtered > 0 {
+        put("filter_loads", json!(filter_note(filtered)));
+    }
+    if !rep.forces.is_empty() {
+        put("load_case", json!("one case with all assumed loads on at once (own weight, finishes, live, roof, wind where given): M, V, N and reactions are design values with the load factor, deflection is without it"));
+        put("forces", json!(cut(rep.forces, 16)));
+    }
     if !rep.volume.is_empty() {
         let mut kg: BTreeMap<&str, f64> = BTreeMap::new();
         for r in c.ed.model.rebar_set_schedule(None).unwrap_or_default().iter().filter(|r| !before.contains(&r.set)) {
@@ -1735,9 +1852,7 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
     }
     put("engineer_check", super::review_reply::fresh());
     if !rep.notes.is_empty() {
-        rep.notes
-            .sort_by_key(|n| (!n.starts_with(NOT_CARRIED), !too_small(n)));
-        put("notes", json!(cut(rep.notes, lost.max(8))));
+        put("notes", json!(shown(rep.notes)));
     }
     if sized && lost > 0 {
         let why = "Check, not ok: the load of a floor or roof is in none of these sizes.";
@@ -2041,6 +2156,44 @@ mod tests {
     }
 
     #[test]
+    fn struct_a_raft_names_the_slab_it_overlaps() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let mt = m.add_member_type("C", &MemberShape::Rect { b: 0.3, h: 0.3 }, "Concrete").unwrap();
+        let ring = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)];
+        for &at in &ring {
+            m.add_columns(&[ddc_model::ColumnSpec {
+                level: lv,
+                top_level: None,
+                member_type: mt,
+                structural: true,
+                at,
+                base_offset: 0.0,
+                top_offset: 3.0,
+                rotation: 0.0,
+                top_at: None,
+            }])
+            .unwrap();
+        }
+        let st = m.add_slab_type("S", &[LayerSpec { material: "Concrete".into(), thickness: 0.35 }]).unwrap();
+        let slab = m
+            .add_slab(&ddc_model::SlabSpec { level: lv, slab_type: st, offset: 0.0, outer: ring, holes: vec![] })
+            .unwrap();
+        let (_, rep) = found(&m, "raft", 200.0, 0.8, (0.6, 12.0), &Loads::default()).unwrap();
+        assert!(rep.notes.iter().any(|n| n.contains(&format!("overlaps slab {slab}"))), "{:?}", rep.notes);
+    }
+
+    #[test]
+    fn struct_forces_come_with_units_and_deflection() {
+        let d = size::Demand { l: 4.0, m: 15.0, v: 15.0, mk: 10.0, bend: 1.0, ..Default::default() };
+        let said = forces_of("1 beam over 4.0 m", "L1", false, Stuff::Timber, &MemberShape::Rect { b: 0.1, h: 0.2 }, &[d]);
+        assert_eq!(said, "L1: 1 beam over 4.0 m: M = 15.0 kNm, V = reaction at the end of a span (a support between two spans takes both) = 15.0 kN, deflection 22.7 mm");
+        let c = size::Demand { column: true, n: 420.0, ..Default::default() };
+        let said = forces_of("4 columns", "L1", true, Stuff::Concrete, &MemberShape::Rect { b: 0.3, h: 0.3 }, &[c]);
+        assert!(said.contains("reaction at the foot = 420 kN"), "{said}");
+    }
+
+    #[test]
     fn an_outline_grows_by_its_margin() {
         let r = grown(&[(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)], 0.5);
         assert_eq!(r, vec![(-0.5, -0.5), (6.5, -0.5), (6.5, 4.5), (-0.5, 4.5)]);
@@ -2321,6 +2474,23 @@ mod tests {
         let l0 = m.level_list().unwrap()[0].0;
         square(&mut m, t, &[((20.0, 0.0), 3.5)], l0);
         assert_eq!(run(&m).unwrap().1.skipped, 4);
+    }
+
+    #[test]
+    fn a_lost_load_is_said_first_and_never_cut() {
+        let mut v: Vec<String> = (0..20).map(|i| format!("note {i}")).collect();
+        v.extend((0..10).map(|i| format!("{i} t of stored load finds no support and is NOT carried")));
+        let out = shown(v);
+        assert_eq!(out.len(), 11);
+        assert!(out[..10].iter().all(|n| n.contains("NOT carried")), "{out:?}");
+        assert_eq!(out[10], "and 20 more");
+    }
+
+    #[test]
+    fn stored_loads_are_not_named_as_assumed() {
+        let said = assumed(&Loads { stored: 3, ..Loads::default() }).remove(0);
+        assert!(!said.contains("1.5 kN/m2 finishes") && !said.contains("3.0 kN/m2 live"), "{said}");
+        assert!(assumed(&Loads::default())[0].contains("3.0 kN/m2 live load"));
     }
 
     #[test]

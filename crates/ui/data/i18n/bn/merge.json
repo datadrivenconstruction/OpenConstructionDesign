@@ -72,5 +72,16 @@
  "links.changed": "ফাইলটি বদলেছে।",
  "links.changed_toast": "লিংক করা ফাইল \"{name}\" বদলেছে। প্রস্তুত হলে Links-এ এটি রিলোড করুন।",
  "links.later": "পরে",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.ghosts": "3D-তে ছায়ারূপ",
+ "diff.ghosts_failed": "ছায়ারূপ তৈরি করা যায়নি: {e}",
+ "diff.ghosts_working": "ছায়ারূপ তৈরি হচ্ছে…",
+ "diff.hint.ghosts": "যোগ ও পরিবর্তিত উপাদান রঙিন খোলস হিসেবে এবং অপসারিতগুলো ড্যাশ ছায়ারূপ হিসেবে দেখান; উপরের ধরনগুলো ঠিক করে কী দেখা যাবে",
+ "diff.hint.report": "প্রতিটি পরিবর্তিত ফিল্ড এবং উপকরণ অনুযায়ী পরিমাণ ও খরচের পরিবর্তন XLSX বা PDF হিসেবে সংরক্ষণ করুন",
+ "diff.report": "প্রতিবেদন…",
+ "diff.report_failed": "তুলনা সংরক্ষণ হয়নি: {e}",
+ "diff.report_file": "সংস্করণ তুলনা",
+ "diff.report_model": "খোলা মডেল",
+ "diff.report_saved": "তুলনা সংরক্ষিত: {file}",
+ "diff.report_working": "{file} লেখা হচ্ছে…"
 }

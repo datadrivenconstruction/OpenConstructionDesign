@@ -77,14 +77,15 @@ fn reduced_motion_and_pause_show_the_still_extreme() {
 fn the_real_period_is_slowed_or_sped_by_a_power_of_ten_and_labelled() {
     let (shown, rate) = playback(0.25);
     assert!((shown - 2.5).abs() < 1e-12 && (rate - 0.1).abs() < 1e-15);
-    assert_eq!(rate_text(rate), "\u{00d7}0.1");
+    assert_eq!(rate_text(rate, Lang::En), "\u{00d7}0.1");
+    assert_eq!(rate_text(rate, Lang::De), "\u{00d7}0,1");
     let (shown, rate) = playback(0.03);
     assert!((shown - 3.0).abs() < 1e-9 && (rate - 0.01).abs() < 1e-15);
     let (shown, rate) = playback(4.0);
     assert!((shown - 4.0).abs() < 1e-12 && rate == 1.0);
     let (shown, rate) = playback(25.0);
     assert!((shown - 2.5).abs() < 1e-12 && rate == 10.0);
-    assert_eq!(rate_text(rate), "\u{00d7}10");
+    assert_eq!(rate_text(rate, Lang::En), "\u{00d7}10");
     assert_eq!(playback(0.0), (SWING_S, 1.0));
     // One shown swing is one real swing: phase at t on screen = phase at t * rate in reality.
     let (shown, rate) = playback(0.4);
@@ -135,7 +136,7 @@ fn the_rest_outline_is_dark_on_the_light_theme_and_light_on_the_dark() {
 #[test]
 fn the_window_says_in_every_language_what_a_modal_run_leaves_out() {
     use ddc_model::RunNote;
-    use ddc_ui::i18n::{Catalog, Lang};
+    use ddc_ui::i18n::Catalog;
     let note = |key: &'static str, t, names: &[&str]| RunNote { key, t, names: names.iter().map(|s| s.to_string()).collect() };
     let all = [
         note("calc.modal.old_mass", None, &[]),
@@ -152,6 +153,47 @@ fn the_window_says_in_every_language_what_a_modal_run_leaves_out() {
         for (g, e) in got.iter().zip(&en) {
             assert!(!g.contains("calc.") && !g.contains('{') && (l.code().starts_with("en") || g != e), "{}: {g}", l.code());
         }
-        assert!(got[1].contains("12.3") && got[4].contains("12.3") && got[3].contains("Zz9, Zz8"), "{}", l.code());
+        let n = fmt_num_lang(12.34, 1, l);
+        assert!(got[1].contains(&n) && got[4].contains(&n) && got[3].contains("Zz9, Zz8"), "{}", l.code());
+    }
+}
+
+/// German writes 64,8 t and 0,500 s, English 64.8 t and 0.500 s.
+#[test]
+fn the_figures_of_the_shapes_take_the_decimal_mark_of_the_language() {
+    use ddc_ui::i18n::Catalog;
+    let lost = [ddc_model::RunNote { key: "calc.suspect_lost", t: Some(64.8), names: vec![] }];
+    for (lang, t, f, x, n) in
+        [(Lang::En, "T 0.500", "f 2.00", "X 80.0\u{a0}%", "64.8 t"), (Lang::De, "T 0,500", "f 2,00", "X 80,0\u{a0}%", "64,8 t")]
+    {
+        let cat = Catalog::new(lang);
+        let line = mode_text(&cat, &two_modes(), 0);
+        assert!(line.contains(t) && line.contains(f) && line.contains(x), "{line}");
+        let note = &notes_text(&cat, &lost)[0];
+        assert!(note.contains(n), "{note}");
+    }
+}
+
+/// The closed list is as wide as its figures; where the window is narrower they stand below it.
+#[test]
+fn the_list_of_shapes_shows_its_figures_whole() {
+    use ddc_ui::i18n::Catalog;
+    let cat = Catalog::new(Lang::De);
+    let shapes = Some(Arc::new(two_modes()));
+    let whole = mode_text(&cat, &two_modes(), 0);
+    for width in [700.0, 260.0] {
+        let p = crate::layout_contract::probe("t.shapes", |c| {
+            let th = ddc_ui::theme::of(c);
+            let size = egui::vec2(width + 40.0, 300.0);
+            crate::ui_kit::Dialog::new("t.shapes", "T", crate::ui_kit::DialogSize::Wide).size(size).min_size(egui::vec2(200.0, 100.0)).show(c, |ui| {
+                ui.set_width(width);
+                let cx = crate::hvac_values::Cx { cat: &cat, th: &th, units: crate::units::Units::Metric };
+                block(ui, &cx, &shapes);
+            });
+        });
+        let one_line = |s: &String| s.replace('\n', " ") == whole;
+        let drawn = p.spans.iter().filter(|s| one_line(&s.0)).count();
+        let cut = p.elided.iter().filter(|s| one_line(s)).count();
+        assert!(drawn > cut, "{width}: {drawn} drawn, {cut} cut, {:?}", p.elided);
     }
 }

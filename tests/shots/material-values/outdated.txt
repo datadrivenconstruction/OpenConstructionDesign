@@ -1,0 +1,12 @@
+# A modal run whose material got other values afterwards: the Design values window says so.
+size 1280x900
+scale 1
+doc-house
+frames 4
+run str.footing_all
+frames 4
+run str.modal_run
+frames 12
+material-values {"e_gpa": 20}
+frames 12
+shot outdated.png

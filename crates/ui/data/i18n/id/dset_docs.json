@@ -101,6 +101,7 @@
  "dset.audit.outside": "Di luar bingkai: {names}",
  "dset.audit.overlap": "Saling bertumpuk: {names}",
  "dset.audit.stamp_empty": "Kosong pada blok judul: {names}",
+ "dset.audit.axis_loose": "As yang tidak berada pada dinding atau kolom mana pun: {names}",
  "dset.audit.build": "Catatan gambar: {names}",
  "dset.warn.rooms_max": "Denah detail menampilkan {n} ruang basah; {rest} lainnya dengan ukuran berbeda dilewati, batas satu set",
  "dset.title.foundation": "Denah pondasi {level}",

@@ -116,8 +116,25 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     ed.reload().unwrap();
     let mut s = start(&mut ed, cfg(p.clone()));
     let view = view_of(&ed);
+    // the phases go out with their times (process-wide: H01 and H11 add up)
+    ddc_model::perf::enable(true);
     s.send_turn(&mut ed, brief.clone(), view, Mode::Propose).unwrap();
-    assert!(s.wait_idle(&mut ed, LONG), "the turn did not finish");
+    let idle = s.wait_idle(&mut ed, LONG);
+    // on a slow computer the nodes take more than one call: the reply says so, as to a model
+    for _ in 0..8 {
+        if !idle || !tool_results(&p).last().is_some_and(|r| r.0.contains("\"left\"")) {
+            break;
+        }
+        p.push(vec![tool("connect_members", json!({"title": connect_title}))]);
+        p.push(vec![Script::Text("Built.".into())]);
+        let view = view_of(&ed);
+        s.send_turn(&mut ed, "go on".into(), view, Mode::Propose).unwrap();
+        assert!(s.wait_idle(&mut ed, LONG), "the next turn did not finish");
+    }
+    let times: Vec<String> = s.tool_log().iter().map(|c| c.line()).collect();
+    say(&format!("{file} calls: {}", times.join("; ")));
+    say(&format!("{file} turn phases: {}", all_phases()));
+    assert!(idle, "the turn did not finish");
     let mut answer = String::new();
     let mut refused = vec![];
     for e in s.drain_events() {
@@ -129,19 +146,16 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     }
     assert!(refused.is_empty(), "{refused:?}");
     let results = tool_results(&p);
-    assert_eq!(results.len(), 5, "{results:?}");
+    assert!(results.len() >= 5, "{results:?}");
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     assert!(results[0].0.contains("steel_frame") && results[0].0.contains("connect_members"), "{}", results[0].0);
 
     mem_note(file, &format!("turn done; {}", model_sizes(&s, &ed)));
     let plan = plan_of(&s);
     let issues: Vec<_> = plan.issues.iter().chain(&plan.main_issues).cloned().collect();
-    // the phases of the Apply go out with its times (process-wide: H01 and H11 add up)
-    ddc_model::perf::enable(true);
     let seq = apply_and_check(&mut s, &mut ed);
     mem_note(file, "applied");
-    let line = format!("{file} apply phases: {}\n", phases());
-    let _ = std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
+    say(&format!("{file} apply phases: {}", all_phases()));
     let receipts = vec![WriteReceipt::build(&plan.diff, &plan.qty, &issues, seq as u64, true, &case.id)];
     drop(s);
 

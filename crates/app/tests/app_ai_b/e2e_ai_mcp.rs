@@ -1191,11 +1191,15 @@ fn applying_an_agent_draft_leaves_the_wall_end_remark() {
 /// A rig on a saved project in a folder of its own, with a sheet that prints with a warning and
 /// display units stored after the save, unlike what the editor shows.
 fn on_a_saved_project(tag: &str) -> (Rig, std::path::PathBuf) {
+    saved_rig(tag, ScriptedProvider::new(vec![]))
+}
+
+fn saved_rig(tag: &str, chat: Arc<ScriptedProvider>) -> (Rig, std::path::PathBuf) {
     let home = std::env::temp_dir().join(format!("ddc_mcp_files_{tag}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&home);
     std::fs::create_dir_all(&home).unwrap();
     let file = home.join("house.ddc");
-    let r = Rig::with(cfg(ScriptedProvider::new(vec![])), move |ed, _| {
+    let r = Rig::with(cfg(chat), move |ed, _| {
         let mut sheet = ddc_model::SheetDef::new("A-101", "Plan");
         sheet.fields.insert("stamp_template".into(), "gone".into());
         ed.model.add_sheet(&sheet).unwrap();
@@ -1232,6 +1236,101 @@ fn file_exports_answer_in_the_stored_units_and_tell_unsaved_work() {
     assert!(reply.get("unsaved_changes").is_none(), "{reply}");
     drop(r);
     let _ = std::fs::remove_dir_all(&home);
+}
+
+/// The walls an IFC export of the project holds.
+fn ifc_walls(home: &std::path::Path, file: &str) -> usize {
+    let text = std::fs::read_to_string(home.join("house.exports").join(file)).unwrap();
+    text.lines().filter(|l| l.contains("IFCWALL(") || l.contains("IFCWALLSTANDARDCASE(")).count()
+}
+
+/// The agent's own count includes its draft; a file never does, and the answer says so.
+#[test]
+fn an_agent_sees_its_draft_and_is_told_an_export_lacks_it() {
+    let (mut r, home) = on_a_saved_project("journey");
+    let (reply, _) = r.call("create_elements", new_wall(9.0));
+    assert_eq!(reply["status"], "pending_user", "{reply}");
+    let (info, _) = r.call("project_info", json!({}));
+    assert_eq!(info["counts"]["walls"], 2, "{info}");
+    assert_eq!(info["draft_view"], true, "{info}");
+
+    let (out, _) = r.call("export_ifc", json!({"file": "before.ifc"}));
+    assert_eq!(out["status"], "exported", "{out}");
+    assert!(out["not_in_file"].as_str().is_some_and(|t| t.contains("request_apply")), "{out}");
+    assert_eq!(ifc_walls(&home, "before.ifc"), 1);
+    let (bad, is_error) = r.call("export_pdf", json!({"file": "z.pdf", "sheets": ["Z-9"]}));
+    assert!(is_error && bad.to_string().contains("request_apply"), "{bad}");
+
+    r.apply(ACTOR).unwrap();
+    let (out, _) = r.call("export_ifc", json!({"file": "after.ifc"}));
+    assert!(out.get("not_in_file").is_none(), "{out}");
+    assert_eq!(ifc_walls(&home, "after.ifc"), 2);
+    drop(r);
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// Another connection's waiting draft is named too: the file lacks it.
+#[test]
+fn an_export_names_the_draft_of_another_connection() {
+    let (mut r, home) = on_a_saved_project("twoagents");
+    r.call_b("create_elements", new_wall(9.0));
+    let (out, _) = r.call("export_ifc", json!({"file": "other.ifc"}));
+    assert!(out["not_in_file"].as_str().is_some_and(|t| t.contains("another connection")), "{out}");
+    assert!(out.get("draft").is_none(), "{out}");
+    assert_eq!(ifc_walls(&home, "other.ifc"), 1);
+    drop(r);
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// What waits on the chat's card is the person's: no agent count and no file holds it.
+#[test]
+fn an_agents_export_leaves_the_chats_waiting_card_out() {
+    let chat = ScriptedProvider::new(script(vec![tool("create_elements", new_wall(20.0))]));
+    let (mut r, home) = saved_rig("chatcard", chat);
+    turn(&mut r.session, &mut r.ed, "go", Mode::Propose);
+    assert!(r.session.plan().is_some(), "the chat's card waits");
+    let (info, _) = r.call("project_info", json!({}));
+    assert_eq!(info["counts"]["walls"], 1, "{info}");
+    let (out, _) = r.call("export_ifc", json!({"file": "chat.ifc"}));
+    assert_eq!(out["status"], "exported", "{out}");
+    let said = out["not_in_file"].as_str().unwrap();
+    assert!(said.contains("chat") && out.get("draft").is_none(), "{out}");
+    assert_eq!(ifc_walls(&home, "chat.ifc"), 1);
+    assert!(r.session.plan().is_some(), "the card is still there");
+    drop(r);
+    let _ = std::fs::remove_dir_all(&home);
+}
+
+/// A size that reads like another unit is named with the likely value; the write still queues.
+#[test]
+fn a_five_millimetre_wall_is_queued_with_a_unit_warning() {
+    let mut r = Rig::new();
+    let (reply, _) = r.call("create_elements", new_wall(9.0));
+    assert!(reply.get("size_warnings").is_none(), "{reply}");
+    let tiny = json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 12], "b": [0.006, 12]}]});
+    let (reply, is_error) = r.call("create_elements", tiny);
+    assert!(!is_error && reply["status"] == "pending_user", "{reply}");
+    let said = reply["size_warnings"][0].as_str().unwrap();
+    assert!(said.contains("0.006 m long") && said.contains("did you mean 6 m"), "{said}");
+    let (reply, _) = r.call("create_elements", new_wall(15.0));
+    assert!(reply.get("size_warnings").is_none(), "an old finding is not repeated: {reply}");
+}
+
+/// A door given in millimetres is refused with the likely value; a slab type a fifth of a
+/// millimetre thick and a proposed tiny wall each queue with the warning.
+#[test]
+fn odd_openings_types_and_proposals_are_warned_about() {
+    let mut r = Rig::new();
+    let door = json!({"title": "Door", "cat": "door", "items": [{"wall": format!("wall:{}", r.wall), "along": 1.0, "width": 900}]});
+    let (reply, is_error) = r.call("create_elements", door);
+    assert!(is_error && reply.to_string().contains("did you mean 0.9 m"), "{reply}");
+    let thin = json!({"title": "Slab type", "cat": "slab_type", "items": [{"name": "Thin", "thickness": 0.0002, "material": "concrete"}]});
+    let (reply, _) = r.call("create_elements", thin);
+    assert!(reply["size_warnings"].to_string().contains("slab type"), "{reply}");
+    ddc_app::ops_exec::link();
+    let env = r.ed.wall_envelope(&[(ddc_geom::v2(0.0, 20.0), ddc_geom::v2(0.006, 20.0))]).expect("a wall envelope");
+    let (reply, _) = r.call("ops_propose", json!({"envelope": serde_json::to_value(&env).unwrap()}));
+    assert!(reply["findings"].to_string().contains("0.006 m long"), "{reply}");
 }
 
 #[test]

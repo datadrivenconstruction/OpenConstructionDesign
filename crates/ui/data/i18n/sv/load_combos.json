@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "kontrolleras av en behörig konstruktör",
+ "combo.report.label": "Lastkombination",
+ "combo.report.rule": "regel {rule}",
+ "combo.state.accidental": "Exceptionell",
+ "combo.state.seismic": "Seismisk",
+ "combo.state.sls_char": "Bruksgräns, karakteristisk",
+ "combo.state.sls_freq": "Bruksgräns, frekvent",
+ "combo.state.sls_qp": "Bruksgräns, kvasipermanent",
+ "combo.state.uls": "Brottgränstillstånd"
+}

@@ -400,12 +400,12 @@ fn the_3d_end_grip_keeps_the_corner() {
     let id = ed.walls[0].id;
     let other = ed.walls[1].id;
     let target = crate::edit3d::pick::Target { cat: crate::edit3d::pick::Cat::Wall, id, sub: 0 };
-    let g = grips_of(&ed.model, 0.0, target)
+    let g = grips_of(&ed.model, crate::scene_origin::SceneOrigin::level(0.0), target)
         .into_iter()
         .find(|g| matches!(&g.role, Role3::Plan(p) if p.role == crate::grips::Role::End(1)))
         .expect("the end grip");
     let to = g.pos + ddc_render::glam::Vec3::new(0.5, 0.0, 0.0);
-    ed.run_op(crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| apply(m, 0.0, &g, to)))).unwrap();
+    ed.run_op(crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| apply(m, crate::scene_origin::SceneOrigin::level(0.0), &g, to)))).unwrap();
     let (end, start) = (wall_ends(&ed, id).1, wall_ends(&ed, other).0);
     assert!((end - v2(4.5, 0.0)).len() < 1e-6 && (start - end).len() < 1e-9, "{end:?} {start:?}");
 }
@@ -629,7 +629,7 @@ fn a_3d_wall_end_drag_keeps_the_walls_direction() {
         let mut ed = editor_with(&[((0.0, 0.0), (b.x, b.y))]);
         let id = ed.walls[0].id;
         let z = ed.elevation;
-        let g = grips_of(&ed.model, z, Target::new(Cat::Wall, id))
+        let g = grips_of(&ed.model, crate::scene_origin::SceneOrigin::level(z), Target::new(Cat::Wall, id))
             .into_iter()
             .find(|g| matches!(&g.role, Role3::Plan(p) if p.role == crate::grips::Role::End(1)))
             .expect("end grip");
@@ -641,7 +641,7 @@ fn a_3d_wall_end_drag_keeps_the_walls_direction() {
             let p = crate::edit3d::grip_to(&g, &ray, None, false, 0.0, false).expect("on the plane");
             let mut hold = crate::angle_aid::Aim::default();
             let at = crate::edit3d::aim_grip(&ed, &g, p, m * 8.0, &mut hold, None, 0.0);
-            apply(&mut ed.model, z, &g, at).unwrap();
+            apply(&mut ed.model, crate::scene_origin::SceneOrigin::level(z), &g, at).unwrap();
             let w = crate::edit3d::grips::wall_spec(&ed.model, id).unwrap();
             let d = v2(w.b.0 - w.a.0, w.b.1 - w.a.1);
             assert!(cross(d, dir(23.0)).abs() < 1e-4 * d.len(), "{name} across {across_px} px: turned to {d:?}");
@@ -697,5 +697,77 @@ fn a_3d_floor_outline_closes_on_its_first_point_despite_the_pull() {
         let hit = wp.hit(&ray).expect("on the plane");
         let got = c.aim(&ed, &wp, hit, r, false);
         assert_eq!(got, hit, "{name}: the pull moved the closing point");
+    }
+}
+
+/// A wall end dragged well beside its line, but by a small angle, does not tilt the wall; with
+/// the ortho switch off, Shift locks it at any angle.
+#[test]
+fn a_wall_end_stays_on_its_line_unless_the_cursor_is_clearly_off() {
+    for (deg, shift) in [(9.0, false), (-13.0, false), (35.0, true)] {
+        let mut ed = editor_with(&[((0.0, 0.0), (4.0, 0.0))]);
+        let id = ed.walls[0].id;
+        let _ = grab(&mut ed, id, crate::grips::Role::End(1));
+        ed.tool.ortho_flip = shift;
+        let to = dir(deg) * 6.0;
+        ed.handle(Event::Move(to));
+        ed.handle(Event::Release(to));
+        let (a, b) = wall_ends(&ed, id);
+        assert!(
+            cross(b - a, v2(1.0, 0.0)).abs() < 1e-9 && b.x > 4.5,
+            "{deg} deg, Shift {shift}: the wall turned, {a:?} {b:?}"
+        );
+    }
+}
+
+/// Two rooms in one closed plan: the partition dragged sideways and a corner end dragged out
+/// keep the walls joined and every room with an area.
+#[test]
+fn dragged_walls_keep_the_rooms_of_a_closed_plan() {
+    let mut ed = editor_with(&[
+        ((0.0, 0.0), (8.0, 0.0)),
+        ((8.0, 0.0), (8.0, 4.0)),
+        ((8.0, 4.0), (0.0, 4.0)),
+        ((0.0, 4.0), (0.0, 0.0)),
+        ((4.0, 0.0), (4.0, 4.0)),
+    ]);
+    let rooms: Vec<i64> = [2.0, 6.0]
+        .iter()
+        .map(|&x| {
+            let spec = ddc_model::RoomSpec {
+                level: ed.level,
+                name: "R".into(),
+                number: format!("{x}"),
+                point: (x, 2.0),
+                height: 3.0,
+            };
+            ed.model.add_room(&spec).unwrap()
+        })
+        .collect();
+    ed.reload().unwrap();
+    let area = |ed: &Editor, id| ed.model.room_quantities(id).unwrap().map_or(0.0, |q| q.area);
+    let before: Vec<f64> = rooms.iter().map(|&r| area(&ed, r)).collect();
+    let (right, partition) = (ed.walls[1].id, ed.walls[4].id);
+    for (wall, role, by) in [
+        (partition, crate::grips::Role::Move, v2(1.0, 0.0)),
+        (right, crate::grips::Role::End(1), v2(0.2, 1.0)),
+    ] {
+        let u0 = ed.undo_len();
+        let g = grab(&mut ed, wall, role);
+        ed.handle(Event::Move(g.pos + by));
+        ed.handle(Event::Release(g.pos + by));
+        assert_eq!(ed.undo_len(), u0 + 1, "one undo step per drag");
+    }
+    let after: Vec<f64> = rooms.iter().map(|&r| area(&ed, r)).collect();
+    assert!(after[0] > before[0] && after[1] > 1.0, "{before:?} {after:?}");
+    for w in &ed.walls {
+        for e in [w.a, w.b] {
+            let joined = ed.walls.iter().any(|o| {
+                let d = o.b - o.a;
+                let t = ((e - o.a).dot(d) / d.dot(d)).clamp(0.0, 1.0);
+                o.id != w.id && (e - (o.a + d * t)).len() < 1e-6
+            });
+            assert!(joined, "wall {} hangs free at {e:?}", w.id);
+        }
     }
 }

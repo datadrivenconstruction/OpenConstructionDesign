@@ -114,6 +114,11 @@ use crate::Error;
 /// 64 - hand placement of annotations `dim.annot_*` and `view_hand` (additive; `annot::hand_migrate`,
 /// `view_hand::migrate`). A dimension edited by hand raises the file's `min_reader` to
 /// [`HAND_READER`]: the auto-dimensioning of an older build would delete it without a word.
+/// 65 - turned mass forms and solid bodies as masses (`mass.form` kinds `placed`, `solid`; no new column, `mass::turned_migrate`). A file
+/// that holds one raises its `min_reader` to `mass::TURNED_READER`.
+/// 66 - solids with chamfered or rounded edges (`def.kind` "edged"; no new table or column). Such
+/// a solid raises the file's `min_reader` to 66, by trigger: an older build cannot read its form.
+/// 67 (`mesh_body`) belongs to another branch: one number, one meaning.
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
 ///
 /// Forward compatibility: `meta.min_reader` is the oldest format whose build may open and edit
@@ -128,7 +133,7 @@ use crate::Error;
 pub(crate) const STEPS: &[i64] = &[
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
     27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
-    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64,
+    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66,
 ];
 pub(crate) const VERSION: i64 = max_step(STEPS);
 /// Oldest format allowed to open files of this build (`meta.min_reader`); see the rules above.
@@ -513,6 +518,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::ai_option::migrate(&tx)?;
     crate::mass::bool_link::migrate(&tx)?;
     crate::groups::migrate_locks(&tx)?;
+    crate::level_follow::migrate(&tx)?;
     crate::calc_store::migrate(&tx)?;
     crate::topics::migrate(&tx)?;
     crate::value_src::migrate(&tx)?;
@@ -533,6 +539,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::structure::migrate_beam_top(&tx)?;
     crate::annot::hand_migrate(&tx)?;
     crate::view_hand::migrate(&tx)?;
+    crate::mass::turned_migrate(&tx)?;
     tx.execute(
         // no write when unchanged: a copy opened for a staged Add stays row for row its source
         "INSERT INTO meta(key, value) VALUES ('schema_version', ?1) \
@@ -552,6 +559,13 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
         )?;
         // the claim above must not take back the one hand edits already made
         crate::annot::hand_claim(&tx)?;
+        crate::mass::turned_claim(&tx)?;
+        // and the one a solid with edged form made
+        tx.execute(
+            "UPDATE meta SET value=66 WHERE key='min_reader' AND CAST(value AS INTEGER)<66 \
+             AND EXISTS(SELECT 1 FROM solid WHERE CASE WHEN json_valid(def) THEN json_extract(def,'$.kind') END='edged')",
+            [],
+        )?;
     }
     tx.commit()?;
     Ok(())

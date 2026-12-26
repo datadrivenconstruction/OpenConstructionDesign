@@ -12,6 +12,14 @@ use rusqlite::{params, Connection, OptionalExtension};
 use crate::ops::Inv;
 use crate::{BeamSpec, CeilingSpec, ColumnSpec, Error, Model, RoofSpec};
 
+/// The GlobalId of an `ext_ref` key: elements that share one are linked as `g~hash~...`.
+pub fn ifc_guid(key: &str) -> &str {
+    match key.split_once('~') {
+        Some((g, rest)) if g.len() == 22 && rest.split('~').next().is_some_and(|h| h.len() == 16) => g,
+        _ => key,
+    }
+}
+
 /// Checked column insert (`id` = Some: replace that row in place).
 pub fn put_column(db: &Connection, s: &ColumnSpec, id: Option<i64>) -> Result<i64, Error> {
     crate::structure::check_column(db, s)?;
@@ -145,7 +153,7 @@ impl Model {
             .query_row(
                 "SELECT source, guid FROM ext_ref WHERE kind=?1 AND ref=?2 ORDER BY guid LIMIT 1",
                 params![kind, id],
-                |r| Ok((r.get(0)?, r.get(1)?)),
+                |r| Ok((r.get(0)?, ifc_guid(&r.get::<_, String>(1)?).to_string())),
             )
             .optional()?)
     }

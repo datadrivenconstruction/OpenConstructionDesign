@@ -9,5 +9,6 @@
  "level.last": "Den sista nivån kan inte tas bort",
  "level.deleted": "Nivå borttagen",
  "level.not_empty": "Nivån är inte tom: ta först bort dess element",
- "level.err_delete": "Nivån togs inte bort: {e}"
+ "level.err_delete": "Nivån togs inte bort: {e}",
+ "level.left_behind": "Inte anpassat till den nya våningshöjden: {list}"
 }

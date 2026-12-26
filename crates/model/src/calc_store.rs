@@ -1177,18 +1177,7 @@ impl Model {
         }
         let (name, m) = (name.to_string(), *m);
         self.op("material_mech", move |db| {
-            let (id, inv) = match crate::materials::row_id(db, &name)? {
-                Some(id) => (id, Inv::default().restore(db, "material", "id", id)?),
-                None => {
-                    if crate::materials::usage(db, &name)?.is_empty() {
-                        return bad("material", &format!("no material '{name}'"));
-                    }
-                    let spec = crate::materials::material_defaults(&name);
-                    crate::materials::insert_spec_ignore(db, &spec)?;
-                    let id = db.last_insert_rowid();
-                    (id, Inv::default().delete("material", "id", id))
-                }
-            };
+            let (id, inv) = crate::material_values::row_for_values(db, &name)?;
             db.execute(
                 "UPDATE material SET e_mod=?1, g_mod=?2, poisson=?3, fy=?4, alpha_t=?5 \
                  WHERE id=?6",

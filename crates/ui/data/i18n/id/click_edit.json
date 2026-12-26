@@ -40,5 +40,7 @@
  "click.tip.mixed": "{n} yang dipilih memiliki nilai berbeda. Nilai yang diketik di sini akan ditulis ke semuanya; kolom kosong tidak mengubah apa pun.",
  "click.tip.one": "Ketik nilai: model menampilkannya saat Anda mengetik. Enter atau Tab menyimpannya sebagai satu langkah urungkan, Esc membatalkannya.",
  "click.tip.type": "Tipe lain untuk semua {n} yang dipilih, sebagai satu langkah urungkan.",
- "click.type": "Tipe"
+ "click.type": "Tipe",
+ "click.f.host": "Induk",
+ "click.f.location": "Garis penempatan"
 }

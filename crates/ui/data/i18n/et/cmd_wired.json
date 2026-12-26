@@ -220,5 +220,6 @@
  "whereis.help.whats_new": "Versiooniteated",
  "whereis.app.tips": "Vihjed",
  "whereis.app.messages": "Teavitused, Teadete logi",
- "cmd.app.messages": "Teated"
+ "cmd.app.messages": "Teated",
+ "whereis.help.licenses": "Versioon, Teave, Build, Programmi andmed"
 }

@@ -104,5 +104,13 @@
  "api.cmd.restore_version": "Yêu cầu khôi phục một phiên bản đã lưu",
  "api.cmd.plan_rooms": "Mặt bằng từ danh sách phòng, kèm số liệu",
  "api.cmd.layout_services": "Lập kế hoạch hệ thống kỹ thuật toàn tòa nhà",
- "api.cmd.place_underlay": "Đặt ảnh đính kèm hoặc trang PDF đã quét dưới mặt bằng theo tỷ lệ đã biết"
+ "api.cmd.place_underlay": "Đặt ảnh đính kèm hoặc trang PDF đã quét dưới mặt bằng theo tỷ lệ đã biết",
+ "api.cmd.list_loads": "Liệt kê tải trọng trên cấu kiện",
+ "api.cmd.list_clashes": "Liệt kê kiểm tra và nhóm va chạm",
+ "api.cmd.review_clashes": "Đặt trạng thái, người phụ trách và ghi chú",
+ "api.cmd.convert_coordinates": "Chuyển đổi vị trí giữa các hệ tọa độ, gồm lưới quốc gia và cao độ",
+ "api.cmd.journal_read": "Nhật ký chỉnh sửa: ai, khi nào, việc gì",
+ "api.cmd.run_modal_analysis": "Chạy phân tích dao động riêng",
+ "api.cmd.save_version": "Giữ phiên bản có tên",
+ "api.cmd.site_context": "Bối cảnh khu đất: công trình lân cận và dữ liệu bản đồ, khoảng cách tới chúng, số giờ nắng và bóng đổ"
 }

@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "تباعد العرض المفكك",
+ "fsheet.noface": "{at}: لا يوجد وجه أو ثقب بهذا الاسم",
+ "fsheet.front": "منظر أمامي",
+ "fsheet.side": "منظر جانبي",
+ "fsheet.top": "منظر علوي",
+ "fsheet.iso": "منظر متساوي القياس",
+ "fsheet.exploded": "منظر مفكك",
+ "fsheet.parts": "قائمة الأجزاء",
+ "fsheet.part": "الجزء",
+ "fsheet.size": "المقاس",
+ "fsheet.holes": "الثقوب",
+ "fsheet.depth": "العمق",
+ "fsheet.through": "نافذ",
+ "fsheet.tolerances": "التفاوتات",
+ "fsheet.general": "التفاوت العام {t}",
+ "fsheet.worst": "أسوأ حالة",
+ "fsheet.statistical": "إحصائي",
+ "fsheet.free": "{part} حر: {axes}",
+ "fsheet.repeats": "الربط {mate} يكرر {earlier}"
+}

@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "Koordinace",
+ "cmd.data.coordination.desc": "Otevřete několik modelů společně jen pro čtení, zkontrolujte kolize a dotáhněte každou skupinu k rozhodnutí.",
+ "whereis.data.coordination": "koordinace, sdružený model, spojit modely, profesní modely, BCF"
+}

@@ -297,13 +297,14 @@ fn doors_windows_and_rooms_of_a_vector_pdf_plan_are_traced_with_its_walls() {
 }
 
 /// Convert to detail through the assistant: every line, polyline and arc of the attached
-/// drawing becomes one detail line in the plan, a draft until Apply, one undo step.
+/// drawing becomes one detail line in the plan and every text a note, a draft until Apply, one
+/// undo step.
 #[test]
 fn a_drawing_becomes_detail_lines_and_applies() {
     let (mut ed, _, _) = editor();
     let doc = ddc_io::dxf::read_bytes(sample_plan_text(0).as_bytes()).unwrap();
     let u = ddc_io::drawing_model::Underlay::from_dxf_auto(&doc).0;
-    let want = u.lines.len() + u.closed.iter().filter(|p| p.pts.len() >= 2).count() + u.arcs.len();
+    let want = u.lines.len() + u.closed.iter().filter(|p| p.pts.len() >= 2).count() + u.arcs.len() + u.texts.iter().filter(|t| !t.text.trim().is_empty()).count();
     assert!(want > 0);
     let provider = ScriptedProvider::new(script(vec![
         tool("underlay_detail", json!({"title": "Detail from the plan", "id": 7, "offset": [100.0, 0.0]})),
@@ -525,7 +526,7 @@ fn a_big_drawing_becomes_detail_lines_in_parts_and_one_undo_step() {
     let big = format!("{}{}{}", &text[..cut], extra, &text[cut..]);
     let doc = ddc_io::dxf::read_bytes(big.as_bytes()).unwrap();
     let u = ddc_io::drawing_model::Underlay::from_dxf_auto(&doc).0;
-    let want = u.lines.len() + u.closed.iter().filter(|p| p.pts.len() >= 2).count() + u.arcs.len();
+    let want = u.lines.len() + u.closed.iter().filter(|p| p.pts.len() >= 2).count() + u.arcs.len() + u.texts.iter().filter(|t| !t.text.trim().is_empty()).count();
     assert!(want > 400, "{want}");
     let d = attach::from_bytes("big.dxf", big.into_bytes(), 9).unwrap();
     let provider = ScriptedProvider::new(script(vec![tool("underlay_detail", json!({"title": "Detail", "id": 9}))]));
@@ -539,4 +540,71 @@ fn a_big_drawing_becomes_detail_lines_in_parts_and_one_undo_step() {
     assert_eq!(count(&ed.model, "anno") as usize, want);
     ed.undo();
     assert_eq!(count(&ed.model, "anno"), 0, "one undo step");
+}
+
+fn pairs(p: &[(i32, &str)]) -> String {
+    p.iter().map(|(c, v)| format!("{c}\n{v}\n")).collect()
+}
+
+/// Texts of every kind in a drawing of our own (mm): TEXT, MTEXT, a block attribute, a
+/// dimension's text, an attribute of a block the file lacks, and a dimension with no picture.
+fn drawing_of_texts() -> String {
+    let text = |layer: &str, x: &str, y: &str, h: &str, value: &str| pairs(&[(8, layer), (10, x), (20, y), (40, h), (1, value)]);
+    let attrib = |y: &str, value: &str| {
+        pairs(&[(0, "ATTRIB"), (8, "A-TAGS"), (10, "4000"), (20, y), (40, "200"), (1, value), (2, "MARK"), (70, "0"), (0, "SEQEND")])
+    };
+    let insert = |block: &str| pairs(&[(0, "INSERT"), (8, "A-TAGS"), (66, "1"), (2, block), (10, "4000"), (20, "0")]);
+    let block = |name: &str, body: String| {
+        pairs(&[(0, "BLOCK"), (8, "0"), (2, name), (70, "0"), (10, "0"), (20, "0")]) + &body + &pairs(&[(0, "ENDBLK")])
+    };
+    pairs(&[(0, "SECTION"), (2, "HEADER"), (9, "$INSUNITS"), (70, "4"), (0, "ENDSEC"), (0, "SECTION"), (2, "BLOCKS")])
+        + &block("TAG", pairs(&[(0, "LINE"), (8, "0"), (10, "0"), (20, "0"), (11, "100"), (21, "0")]))
+        + &block("*D1", pairs(&[(0, "MTEXT")]) + &text("0", "500", "600", "180", "3000"))
+        + &pairs(&[(0, "ENDSEC"), (0, "SECTION"), (2, "ENTITIES"), (0, "TEXT")])
+        + &text("A-TEXT", "1000", "2000", "250", "Hall")
+        + &pairs(&[(50, "30"), (0, "MTEXT")])
+        + &text("A-NOTES", "2000", "3000", "300", "Line one\\PLine two")
+        + &insert("TAG")
+        + &attrib("5000", "D-12")
+        + &insert("NOT-THERE")
+        + &attrib("6000", "D-13")
+        + &pairs(&[(0, "DIMENSION"), (8, "A-DIMS"), (2, "*D1"), (0, "DIMENSION"), (8, "A-DIMS"), (0, "ENDSEC"), (0, "EOF")])
+}
+
+/// No text of a drawing is left out in silence: each becomes a detail note with its place, height
+/// and rotation, and what detail items cannot hold is counted and named in the reply.
+#[test]
+fn the_texts_of_a_drawing_become_notes_and_the_rest_is_named() {
+    let (mut ed, _, _) = editor();
+    let d = attach::from_bytes("texts.dxf", drawing_of_texts().into_bytes(), 5).unwrap();
+    let provider = ScriptedProvider::new(script(vec![tool("underlay_detail", json!({"title": "Detail", "id": 5}))]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    s.set_attachments(vec![Arc::new(d)], vec![]);
+    turn(&mut s, &mut ed, "convert the attached drawing to detail", Mode::Propose);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{results:?}");
+    let lost = parsed(&results[0].0)["not_kept"].as_str().unwrap_or_default().to_string();
+    for named in ["A-TEXT (1)", "A-NOTES (1)", "DIMENSION: 1", "INSERT (block not in the file): 1"] {
+        assert!(lost.contains(named), "{named}: {lost}");
+    }
+    apply_and_check(&mut s, &mut ed);
+    let notes: Vec<(String, f64, f64, f64, f64)> = ed
+        .model
+        .annos(ddc_model::AnnoView::Plan(ed.level))
+        .unwrap()
+        .into_iter()
+        .filter_map(|a| match a.shape {
+            ddc_model::AnnoShape::Text(n) => Some((n.text, n.pos.0, n.pos.1, n.rot_deg, a.text.height_mm)),
+            _ => None,
+        })
+        .collect();
+    let mut said: Vec<&str> = notes.iter().map(|n| n.0.as_str()).collect();
+    said.sort_unstable();
+    assert_eq!(said, ["3000", "D-12", "D-13", "Hall", "Line one\nLine two"], "{notes:?}");
+    let scale = ed.model.anno_scale(ddc_model::AnnoView::Plan(ed.level)).unwrap();
+    let hall = notes.iter().find(|n| n.0 == "Hall").unwrap();
+    assert!((hall.3 - 30.0).abs() < 1e-6 && (hall.4 * scale / 1000.0 - 0.25).abs() < 1e-6, "{hall:?}");
+    // the drawing places the baseline, the note its top: one text height apart, along the turn
+    let away = (hall.1 - 1.0).hypot(hall.2 - 2.0);
+    assert!(away <= 0.25 + 1e-6, "{hall:?}");
 }

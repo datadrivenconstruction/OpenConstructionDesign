@@ -196,5 +196,6 @@
  "wall_ext.exterior": "Exterior",
  "wall_ext.interior": "Interior",
  "wall_ext.auto": "Automático",
- "wall_ext.auto_is": "Automático ({side})"
+ "wall_ext.auto_is": "Automático ({side})",
+ "settings.density.touch": "Tátil"
 }

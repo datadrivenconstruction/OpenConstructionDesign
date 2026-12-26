@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Paftaları düzenleme",
  "api.cmd.write_documents": "Proje belgelerinin metinleri",
  "ai.tool.edit_sheets": "Paftaları düzenleme",
- "ai.tool.write_documents": "Proje belgelerinin metinleri"
+ "ai.tool.write_documents": "Proje belgelerinin metinleri",
+ "doctext.col.paper": "Biçim",
+ "doctext.pack": "Şablon paketi",
+ "doctext.pack.apply": "Uygula",
+ "doctext.pack.done": "Şablon paketi uygulandı: {name}",
+ "doctext.pack.failed": "Şablon paketi uygulanmadı: {error}",
+ "doctext.pack.hint": "Ülkeye göre belge başlıklarını ve bölüm metinlerini ayarlar; kendi metinleriniz kalır",
+ "doctext.pack.none": "Bir şablon paketi seçin",
+ "doctext.sec.register": "Çizimler"
 }

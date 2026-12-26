@@ -196,5 +196,6 @@
  "wall_ext.exterior": "Utsida",
  "wall_ext.interior": "Insida",
  "wall_ext.auto": "Automatisk",
- "wall_ext.auto_is": "Automatisk ({side})"
+ "wall_ext.auto_is": "Automatisk ({side})",
+ "settings.density.touch": "Pekskärm"
 }

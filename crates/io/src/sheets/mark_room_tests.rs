@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 use ddc_geom::v2;
-use ddc_model::{GridSpec, Model, SectionSpec, SheetDef, SolidForm, SolidFrame, SolidSection, SolidSpec, ViewKind, ViewRef, ViewportDef};
+use ddc_model::{GridSpec, LayerSpec, Model, SectionSpec, SheetDef, SolidForm, SolidFrame, SolidSection, SolidSpec, ViewKind, ViewRef, ViewportDef, WallSpec};
 
 use super::*;
 use crate::sheets::set::{compose_sheet, Ctx};
@@ -162,4 +162,38 @@ fn the_sections_of_a_set_run_through_a_building() {
     let along: Vec<f64> = m.view_defs().unwrap().into_iter().map(|(_, s)| s).filter(|s| s.kind == ViewKind::Section && (s.a.1 - s.b.1).abs() < 1e-6).map(|s| s.a.1).collect();
     assert_eq!(along.len(), 1);
     assert!((along[0] - 4.5).abs() < 1e-6, "the middle bay of the larger building, not {}", along[0]);
+}
+
+/// The same two buildings turned: the yard stays open in their own axes, wide as their boxes in
+/// the model's axes reach over it.
+#[test]
+fn the_sections_of_turned_buildings_run_through_a_building() {
+    use crate::sheets::dset::add_default_views;
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("Ground", 0.0).unwrap();
+    m.add_level("Roof", 6.0).unwrap();
+    let wt = m.add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+    let (sn, cs) = 30f64.to_radians().sin_cos();
+    let at = |x: f64, y: f64| (x * cs - y * sn, x * sn + y * cs);
+    for (y0, y1) in [(0.0, 8.0), (17.0, 23.0)] {
+        let c = [at(0.0, y0), at(12.0, y0), at(12.0, y1), at(0.0, y1), at(0.0, y0)];
+        for p in c.windows(2) {
+            let s = WallSpec { a: p[0], b: p[1], level, base_offset: 0.0, height: 6.0, wall_type: wt, offset0: None };
+            m.add_wall(&s).unwrap();
+        }
+    }
+    for (label, y) in [("A", 0.0), ("B", 8.0), ("C", 17.0), ("D", 23.0)] {
+        m.add_grid(&GridSpec::line(label, at(-2.0, y), at(14.0, y))).unwrap();
+    }
+    assert!(add_default_views(&mut m).unwrap() > 0);
+    let back = |p: (f64, f64)| (p.0 * cs + p.1 * sn, p.1 * cs - p.0 * sn);
+    let along: Vec<f64> = m
+        .view_defs()
+        .unwrap()
+        .into_iter()
+        .filter(|(_, s)| s.kind == ViewKind::Section && (back(s.a).1 - back(s.b).1).abs() < 1e-6)
+        .map(|(_, s)| back(s.a).1)
+        .collect();
+    assert_eq!(along.len(), 1);
+    assert!((along[0] - 4.0).abs() < 0.2, "the middle bay of the larger building, not {}", along[0]);
 }

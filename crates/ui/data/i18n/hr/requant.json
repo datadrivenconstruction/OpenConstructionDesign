@@ -1,0 +1,21 @@
+{
+ "requant.title": "Količine su ponovno izračunate",
+ "requant.show": "Prikaži popis",
+ "requant.area": "površina",
+ "requant.volume": "volumen",
+ "requant.length": "duljina",
+ "requant.surface": "oplošje",
+ "requant.perimeter": "opseg",
+ "requant.count": "broj",
+ "requant.line": {
+  "one": "Promijenjena je # količina: ova je verzija računa drukčije. Datoteka ostaje ista dok je ne spremite.",
+  "few": "Promijenjene su # količine: ova ih verzija računa drukčije. Datoteka ostaje ista dok je ne spremite.",
+  "other": "Promijenjeno je # količina: ova ih verzija računa drukčije. Datoteka ostaje ista dok je ne spremite."
+ },
+ "requant.old.title": "Stare vrijednosti",
+ "requant.old.warn": "Količine u ovom projektu nije izračunala ova verzija. Izvoz i slanje nose stare vrijednosti.",
+ "requant.newer": "Projekt je izračunala novija verzija. Količine se prikazuju kakve jesu.",
+ "requant.continue": "Nastavi",
+ "requant.recalc": "Ponovno izračunaj",
+ "requant.moved": "Pomaknuti elementi: {n}"
+}

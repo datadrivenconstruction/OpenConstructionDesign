@@ -16,6 +16,12 @@
  "ai.fix.clash": "Rozwiąż kolizję",
  "ai.fix.delete": "Usuń nadmiarowe elementy",
  "ai.fix.edit": "Popraw wartości",
+ "ai.pictures.allow": "Zezwól na obrazy",
+ "ai.pictures.blind": "Używany model nie czyta obrazów: pracuje, nie widząc wyniku.",
+ "ai.pictures.body": "{to} będzie otrzymywać obrazy tego, co widać w Twoim modelu, łącznie z podkładami, aby sprawdzać i poprawiać swoją pracę.",
+ "ai.pictures.kept": "Odpowiedź jest zachowywana dla tego adresu lub agenta we wszystkich projektach. Można ją zmienić w ustawieniach asystenta AI.",
+ "ai.pictures.off": "Nie wysłano obrazu: obrazy nie są dozwolone dla tego adresu lub agenta. Można to zmienić w ustawieniach asystenta AI.",
+ "ai.pictures.title": "Wysyłać obrazy modelu?",
  "ai.settings.preset.gateway": "Brama modeli",
  "ai.settings.preset.gateway_sub": "Jeden klucz do wielu modeli przez wspólny interfejs czatu. Adres jest już wpisany; wyświetl modele i wybierz jeden, jego ceny dołączą automatycznie.",
  "ai.unit.count": "szt.",
@@ -48,7 +54,7 @@
  "ai.consent.project": "Dla tego projektu i adresu",
  "ai.consent.snapshots": "Zrzuty bieżącego rzutu lub widoku 3D",
  "ai.consent.snapshots_hint": "Zrzut pokazuje wszystko, co widać, także podkłady.",
- "ai.consent.snapshots_renders": "Bez zaznaczenia nie są wysyłane zrzuty ekranu ani obrazy automatyczne. Obrazy rzutu, 3D i arkuszy, o które AI sama poprosi, są mimo to wysyłane.",
+ "ai.consent.snapshots_renders": "Z zaznaczeniem są wysyłane zrzuty ekranu, obrazy automatyczne oraz obrazy rzutu, 3D i arkuszy, o które prosi AI. Bez niego albo przy zapisanym „nie” dla tego adresu są wysyłane tylko żądane obrazy rzutu, 3D i arkuszy. W obu przypadkach obrazy i strony z dołączonych plików są wysyłane, gdy AI je czyta.",
  "ai.consent.stays": "Co zostaje u Ciebie",
  "ai.consent.stays_list": "Cały plik projektu, siatki, ścieżki, dane poza zapytaniami.",
  "ai.consent.title": "Wysłać dane na ten adres?",
@@ -372,5 +378,7 @@
  "ai.simple.local_none": "Nie znaleziono serwera na portach 11434 ani 1234. Uruchom Ollama lub LM Studio, a następnie wyszukaj ponownie.",
  "ai.simple.local_no_models": "{server} działa, ale nie ma jeszcze modeli. Pobierz model w {server}, a następnie wyszukaj ponownie.",
  "ai.tool.plan_rooms": "Układanie rzutów",
- "ai.tool.place_underlay": "Skan pod rzutem"
+ "ai.tool.place_underlay": "Skan pod rzutem",
+ "ai.settings.preset.vendor_sub": "Adres jest już wpisany. Wklej swój klucz; listę modeli podaje dostawca.",
+ "ai.tool.underlay_on_sheets": "Podkłady na arkuszach"
 }

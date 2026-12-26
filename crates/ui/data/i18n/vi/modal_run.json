@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run.desc": "Dựng mô hình tính toán từ công trình, lấy khối lượng từ khối lượng riêng của các cấu kiện thanh, các sàn và các trường hợp tĩnh tải, tìm các dạng dao động riêng đầu tiên và lưu kết quả. Sau đó các dạng dao động hiển thị trong cửa sổ Giá trị thiết kế và trong 3D.",
+ "modal.err.no_mass": "Kết cấu không có khối lượng: hãy gán khối lượng riêng cho vật liệu của cấu kiện.",
+ "cmd.str.modal_run": "Chạy phân tích dao động riêng",
+ "modal.done": "Phân tích dao động riêng: {n} dạng, chu kỳ đầu tiên {t} giây. Cần kỹ sư đủ năng lực kiểm tra.",
+ "modal.err.no_members": "Không có gì để phân tích: công trình không có cột, dầm hay giằng chịu lực.",
+ "modal.err.no_section": "Một cấu kiện chịu lực không có tiết diện hoặc vật liệu: hãy gán loại có cả hai.",
+ "modal.err.other": "Không chạy được phân tích dao động riêng: {why}",
+ "modal.err.unstable": "Kết cấu có thể chuyển động tự do: không có gối tựa hoặc tạo thành cơ cấu. Hãy thêm móng dưới cột hoặc liên kết các cấu kiện."
+}

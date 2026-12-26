@@ -94,8 +94,32 @@ fn advice(hint: String, args: Option<J>) -> Option<Repair> {
     Some(Repair { hint, args })
 }
 
-/// One fault: what to say, and the call without it when the mend is certain.
-fn mend(schema: &Schema, args: &J, err: &str) -> Option<Repair> {
+/// What a list or object looks like, so a missing one is not asked for by its kind alone.
+fn shape(s: &Schema, depth: usize) -> String {
+    match bare(s) {
+        Schema::Num | Schema::Geo | Schema::Int { .. } => "number".into(),
+        Schema::Str | Schema::StrMax(_) => "\"text\"".into(),
+        Schema::Bool => "true".into(),
+        Schema::Arr { item, .. } if depth < 2 => match bare(item) {
+            Schema::Num | Schema::Geo => "[number, number]".into(),
+            _ => format!("[{}]", shape(item, depth + 1)),
+        },
+        Schema::Obj(fields) if depth < 2 => {
+            let needed = |f: &&(&str, Schema)| !matches!(f.1, Schema::Opt(_));
+            let mut shown: Vec<_> = fields.iter().filter(needed).collect();
+            if shown.is_empty() {
+                shown = fields.iter().take(4).collect();
+            }
+            let parts: Vec<String> = shown.iter().map(|f| format!("\"{}\": {}", f.0, shape(&f.1, depth + 1))).collect();
+            format!("{{{}}}", parts.join(", "))
+        }
+        _ => "{...}".into(),
+    }
+}
+
+/// One fault: what to say, and the call without it when the mend is certain. `guessed` is set
+/// when the call holds a word picked only to find the faults after it.
+fn mend(schema: &Schema, args: &J, err: &str, guessed: &mut bool) -> Option<Repair> {
     let (path, what) = err.split_once(": ")?;
     let ptr = pointer(path)?;
     let field = path.strip_prefix("args.").unwrap_or(path);
@@ -113,6 +137,7 @@ fn mend(schema: &Schema, args: &J, err: &str) -> Option<Repair> {
             let (up, key) = ptr.rsplit_once('/')?;
             let mut call = args.clone();
             let first = J::from(*list.first()?);
+            *guessed |= list.len() > 1;
             call.pointer_mut(up)?.as_object_mut()?.insert(key.to_string(), first);
             return advice(format!("{}: {all}", fixed::missing(field)), Some(call));
         }
@@ -129,7 +154,11 @@ fn mend(schema: &Schema, args: &J, err: &str) -> Option<Repair> {
             Some(Schema::Obj(_) | Schema::Map) => " (object)",
             _ => "",
         };
-        return advice(format!("{}{kind}", fixed::missing(field)), None);
+        let like = match spec.map(bare) {
+            Some(s @ (Schema::Arr { .. } | Schema::Obj(_))) => format!(", like {}", shape(s, 0)),
+            _ => String::new(),
+        };
+        return advice(format!("{}{kind}{like}", fixed::missing(field)), None);
     }
     if let Some(rest) = what.strip_prefix("unknown field ") {
         let (bad, note) = rest.split_once("; ").unwrap_or((rest, ""));
@@ -171,14 +200,17 @@ fn mend(schema: &Schema, args: &J, err: &str) -> Option<Repair> {
 
 /// What to change in a call the schema refused with `err` (`<path>: <what>`).
 pub fn repair(schema: &Schema, args: &J, err: &str) -> Option<Repair> {
-    let mut step = mend(schema, args, err)?;
+    // the example of a right call is for the reader: it is no part of the fault
+    let err = err.split_once("; call shape: ").map_or(err, |(fault, _)| fault);
+    let mut guessed = false;
+    let mut step = mend(schema, args, err, &mut guessed)?;
     let mut hints = vec![step.hint.clone()];
     for _ in 0..ROUNDS {
         let Some(call) = step.args.take() else { break };
         let Err(next) = schema.validate(&call) else {
-            return advice(hints.join("; "), sendable(call));
+            return advice(hints.join("; "), sendable(call).filter(|_| !guessed));
         };
-        let Some(s) = mend(schema, &call, &next) else { break };
+        let Some(s) = mend(schema, &call, &next, &mut guessed) else { break };
         step = s;
         if !hints.contains(&step.hint) {
             hints.push(step.hint.clone());
@@ -257,6 +289,16 @@ mod tests {
         let r = mended(json!({"title": "N", "kind": "pined", "spans": spans}));
         assert_eq!(r.args, None);
         assert!(r.hint.contains("use pinned") && r.hint.len() < 200, "{}", r.hint);
+    }
+
+    #[test]
+    fn the_call_shape_behind_a_fault_is_no_part_of_the_field_name() {
+        let s = crate::schema::obj(vec![("items", crate::schema::num())]);
+        let bad = serde_json::json!({ "itmes": 1 });
+        let err = format!("{}; call shape: {{\"items\":1}}", s.validate(&bad).unwrap_err());
+        let r = repair(&s, &bad, &err).unwrap();
+        assert_eq!(r.hint, "rename field itmes to items");
+        assert_eq!(r.args, Some(serde_json::json!({ "items": 1 })));
     }
 
     #[test]

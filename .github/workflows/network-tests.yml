@@ -1,7 +1,4 @@
 name: network-tests
-# Tests that need a publisher's server, by hand only and never part of the gate. They fail both
-# with "not reached, nothing was compared" and with "wrong result"; the same comparison without
-# the network is in the required tests.
 on:
   workflow_dispatch:
 permissions:
@@ -10,21 +7,40 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
   RUST_TOOLCHAIN: "1.95.0"
+  PREVIEW_BASE: "1.5.0"
 
 jobs:
-  network:
-    name: Published grids from their own servers
+  clippy:
+    name: clippy (warnings allowed)
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: toolchain
+        shell: bash
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal -c clippy
           rustup default "$RUST_TOOLCHAIN"
-      - uses: Swatinem/rust-cache@v2
-      - name: tests
+      - name: system libraries
         run: |
-          set -o pipefail
-          cargo test -p ddc-io --lib --locked network_set -- --ignored --nocapture 2>&1 | tee run.log
-          grep -qE "test result: ok. [1-9]" run.log
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: clippy
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: clippy
+        shell: bash
+        run: |
+          cargo clippy -p ddc-ui -p ddc-app --all-targets --locked --keep-going --color never --message-format=short 2> clippy.txt || { grep -E '^[^ ]+: error|^error' clippy.txt | head -n 200; exit 1; }
+          {
+            echo "### clippy warnings (not blocking yet)"
+            echo '```'
+            grep -E '^(warning|error)' clippy.txt | sed -E 's/^[^ ]+ //' | sort | uniq -c | sort -rn | head -n 60
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep -cE '^[^ ]+: warning' clippy.txt || true
+      - name: warnings in the changed files
+        if: always()
+        shell: bash
+        run: grep -E '^crates/(app/(src/(update|update_dialog|main|ui_shot)\.rs|src/shell\.rs|src/foot\.rs|src/shell/(start_win|onboard|panels|settings_win)\.rs|tests/)|ui/src/(notify|widgets/toasts))' clippy.txt || echo none

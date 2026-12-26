@@ -5,6 +5,8 @@
 //! step, results as room parameters that schedules list. The command `mep.room_loads` only opens
 //! the window at that button.
 
+use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use std::sync::{Arc, Mutex};
 
 use ddc_model::room_loads::{LoadParamNames, LoadsWritten, RoomLoad};
@@ -128,6 +130,9 @@ pub(crate) fn section(
     }
     if let Some((scope, state, hash)) = rv.structural.clone() {
         cx.text(ui, &cat.t("calc.review.kind.structural"), s.text_primary);
+        for key in &rv.warnings {
+            crate::ui_kit::warn_note(ui, cat.t(key));
+        }
         review_block(ui, cx, &state, rv, acts, &scope, Some(hash));
     }
     crate::mode_shapes::block(ui, cx, &rv.modes);
@@ -160,6 +165,7 @@ pub(crate) struct ReviewUi {
     pub(crate) reason: String,
     /// The newest structural run: its scope, status and result hash.
     pub(crate) structural: Option<(String, ddc_model::ReviewState, String)>,
+    pub(crate) warnings: Vec<&'static str>,
     /// Mode shapes of the newest structural run.
     pub(crate) modes: Option<std::sync::Arc<crate::mode_shapes::Shapes>>,
 }
@@ -205,7 +211,7 @@ fn review_block(
         let tip = if ok { cat.t("calc.review.mark_tip") } else { cat.t("calc.review.mark_off") };
         let label = cat.t("calc.review.mark");
         let hit = ui.add_enabled_ui(ok, |ui| ddc_ui::widgets::Button::primary(&label).tooltip(&tip, "").show(ui, th));
-        if hit.inner.clicked() {
+        if hit.inner.why_text(&tip).clicked() {
             let (by, date, scope, hash) = (rv.by.trim().to_string(), today(), scope.to_string(), hash.clone());
             acts.push(crate::hvac_values::op(move |m| {
                 let h = match &hash {
@@ -228,7 +234,7 @@ fn review_block(
             let tip = if ok { cat.t("calc.review.clear_tip") } else { cat.t("calc.review.clear_off") };
             let label = cat.t("calc.review.clear");
             let hit = ui.add_enabled_ui(ok, |ui| ddc_ui::widgets::Button::secondary(&label).tooltip(&tip, "").show(ui, th));
-            if hit.inner.clicked() {
+            if hit.inner.why_text(&tip).clicked() {
                 let (by, why, date, scope) = (rv.by.trim().to_string(), rv.reason.trim().to_string(), today(), scope.to_string());
                 rv.reason.clear();
                 acts.push(crate::hvac_values::op(move |m| {
@@ -276,7 +282,7 @@ fn table(ui: &mut egui::Ui, cx: &crate::hvac_values::Cx, w: &LoadsWritten) {
         cat.t("room_loads.col.per_area"),
         cat.t("room_loads.col.cooling"),
     ];
-    egui::Grid::new("room_loads.table").striped(true).num_columns(head.len()).show(ui, |ui| {
+    egui::Grid::new("room_loads.table").striped(true).num_columns(head.len()).show_sided(ui, "room_loads.table", |ui| {
         for h in &head {
             ui.strong(h);
         }

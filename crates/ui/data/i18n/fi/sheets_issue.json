@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Rivejä ei näytetä: {n}",
  "sheets.paper.warn_hidden": "”{title}”: rivejä ei näytetä: {n}",
  "sheets.paper.warn_clipped": "”{title}”: teksti leikattu riveillä: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": arkin kehys leikkaa sen mittakaavassa 1:{scale} koossa {paper}. Mahtuu kehykseen: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": arkin kehys leikkaa sen mittakaavassa 1:{scale} koossa {paper}. Mikään luettelon mittakaava tai paperi ei riitä",
+ "sheets.paper.warn_off_stamp": "\"{title}\": nimiö peittää sen mittakaavassa 1:{scale} koolla {paper}. Mahtuu kehykseen: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": nimiö peittää sen mittakaavassa 1:{scale} koolla {paper}. Mikään luettelon mittakaava tai paperi ei riitä",
  "sheets.paper.warn_heavy": "”{title}”: malli on liian suuri yhteen näkymään; kohteet, jotka puuttuvat tai eivät peitä takanaan olevaa: {n}",
  "sheets.paper.warn_revisions": "Vanhempia revisioita ei näytetä: {n}",
  "sheets.print.hint": "Kentät: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · pysäytetty",
  "sheets.print.failed": "Epäonnistui: {n}",
  "sheets.print.warnings": "Ei mahtunut: {n}",
+ "sheets.print.unfilled": "Jäi tyhjäksi: {n}",
  "sheets.print.overwrite": "Korvattavat tiedostot: {n}",
  "sheets.print.replace": "Korvaa",
  "sheets.print.saved_as": "Tiedosto on käytössä, tallennettu nimellä {path}",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Pääsuunnittelija",
  "sheets.std.gost.doc_no": "Asiakirjan nro",
  "sheets.std.iso.document_type": "Asiakirjalaji",
+ "sheets.std.iso.project": "Hanke",
+ "sheets.std.iso.checker": "Tarkistanut",
+ "sheets.std.iso.format": "Paperi",
  "sheets.cloud.hint": "Revisiopilvi: napsauta pisteitä muutoksen ympärille näkymän päällä, Enter sijoittaa, Esc peruu",
  "sheets.cloud.few": "Pilvi tarvitsee vähintään 3 pistettä",
- "sheets.cloud.no_view": "Aloita pilvi arkille sijoitetun näkymän päältä"
+ "sheets.cloud.no_view": "Aloita pilvi arkille sijoitetun näkymän päältä",
+ "sheets.redline.few": "Tämä merkintä tarvitsee lisää pisteitä",
+ "sheets.redline.hint": "Merkintä: napsauta pisteitä arkilla, Enter tai kaksoisnapsautus sijoittaa sen, Esc peruuttaa",
+ "sheets.redline.need_text": "Kirjoita ensin merkinnän teksti ongelmaikkunaan"
 }

@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Сөзбен өзгерту: {only}",
+ "ai.sel_edit.hint": "мысалы: дәлізге қарай ашылсын",
+ "ai.sel_edit.send": "Өзгерту",
+ "ai.sel_edit.cancel": "Бас тарту",
+ "ai.sel_edit.no_key": "Алдымен ЖИ моделін қосыңыз",
+ "ai.sel_edit.connect": "Қосу",
+ "ai.sel_edit.busy": "Көмекші әлі жұмыс істеп жатыр",
+ "ai.sel_edit.only": "Тек: {only}",
+ "ai.sel_edit.only_tip": "Көмекші тек осы элементтерді өзгертеді. Шектеуді алу үшін басыңыз.",
+ "ai.sel_edit.refused": "Өзгертілмеді: бұл түзету {only} элементтерімен шектелген."
+}

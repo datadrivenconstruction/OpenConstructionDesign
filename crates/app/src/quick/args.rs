@@ -9,7 +9,7 @@ use crate::editor::{Editor, OpFn};
 use crate::shell::EditorApp;
 use crate::tools::Kind;
 use crate::tr_str;
-use crate::units::{display_length_lang, fmt_num_lang, ui_decimal_mark, DecimalMark, Units};
+use crate::units::{fmt_num_lang, read_length_lang, ui_decimal_mark, DecimalMark, Units};
 use ddc_ui::i18n::Lang;
 use crate::wall_tool::Mode;
 use ddc_ui::cmdargs::{Args, Unit};
@@ -290,7 +290,7 @@ pub fn preview_in(app: &EditorApp, id: &str, q: &str, mark: DecimalMark) -> Stri
     let mut bad = vec![];
     let labelled = |parts: &mut Vec<String>, key: &str, v: Option<f64>| {
         if let Some(v) = v {
-            parts.push(format!("{} {}", c.t(key), display_length_lang(v, u, c.lang)));
+            parts.push(format!("{} {}", c.t(key), read_length_lang(v, u, c.lang)));
         }
     };
     if is_wall_cmd(id) {
@@ -329,7 +329,7 @@ pub fn preview_in(app: &EditorApp, id: &str, q: &str, mark: DecimalMark) -> Stri
                     .length_or_zero(i, metric)
                     .map_or_else(
                         || num_text(&a, i, ru, metric),
-                        |m| display_length_lang(m, u, crate::units::lang_of(ru)),
+                        |m| read_length_lang(m, u, crate::units::lang_of(ru)),
                     ),
             });
         }
@@ -902,6 +902,17 @@ mod tests {
     fn preview_lang(a: &mut EditorApp, lang: Lang, mark: DecimalMark, id: &str, q: &str) -> String {
         a.sh.cat = ddc_ui::i18n::Catalog::new(lang);
         preview_in(a, id, q, mark)
+    }
+
+    /// A fraction of a millimetre is not rounded away: `1.200` shows as 1,2 mm, not as 1 mm.
+    #[test]
+    fn a_door_width_with_a_point_is_shown_as_read() {
+        let mut a = app();
+        a.ed.tool.units = Units::Metric;
+        let p = preview_lang(&mut a, Lang::De, DecimalMark::Comma, "arch.door", "door 900.5");
+        assert!(p.contains("900,5\u{a0}mm"), "{p}");
+        let p = preview_lang(&mut a, Lang::De, DecimalMark::Comma, "arch.door", "door 900");
+        assert!(p.contains("900\u{a0}mm"), "{p}");
     }
 
     #[test]

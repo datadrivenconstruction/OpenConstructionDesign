@@ -53,19 +53,28 @@
   }
 
   // the texts and the script font of the chosen language, each only when it is needed; a file that
-  // does not arrive leaves English
-  async function asset(ed, path) {
-    const f = (await manifest)?.files?.find((x) => x.path === path && x.load === "on_demand");
-    if (!f) return;
+  // does not arrive leaves English, and the editor is told so that it can say it
+  async function bytesOf(path) {
     try {
-      const r = await fetch(at(path));
-      if (!r.ok) return;
+      const f = (await manifest)?.files?.find((x) => x.path === path && x.load === "on_demand");
+      const r = f && (await fetch(at(path)));
+      if (!r?.ok) return null;
       const bytes = new Uint8Array(await r.arrayBuffer());
       if (globalThis.crypto?.subtle) {
         const sum = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-        if ([...sum].map((b) => b.toString(16).padStart(2, "0")).join("") !== f.sha256) return;
+        if ([...sum].map((b) => b.toString(16).padStart(2, "0")).join("") !== f.sha256) return null;
       }
-      ed.add_asset(path, bytes);
+      return bytes;
+    } catch (e) {
+      console.warn(`${path}: ${e}`);
+      return null;
+    }
+  }
+  async function asset(ed, path) {
+    const bytes = await bytesOf(path);
+    try {
+      if (bytes) ed.add_asset(path, bytes);
+      else ed.asset_failed?.(path);
     } catch (e) {
       console.warn(`${path}: ${e}`);
     }

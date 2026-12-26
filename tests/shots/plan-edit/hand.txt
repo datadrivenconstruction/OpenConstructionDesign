@@ -1,0 +1,27 @@
+# Editing a drawn plan by hand: a wall end pulled slightly off its line stays straight and the
+# joined walls follow; snap marks show only while drawing.
+size 1366x900
+scale 1
+mode rect
+at 0,0
+at 8,5
+mode wall
+at 4,0
+at 4,5
+key Escape
+mode select
+fit
+frames 4
+shot plan_drawn.png
+# the partition is picked and dragged sideways, then the right wall is picked and its end pulled a little aside
+at 4,1.5
+drag-at 4,1.5 5,1.5 12
+frames 4
+shot plan_partition_moved.png
+at 8,2
+drag-at 8,5 8.4,6.5 12
+frames 4
+shot plan_end_pulled.png
+hover 0,0
+frames 4
+shot plan_hover.png

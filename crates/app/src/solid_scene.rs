@@ -4,6 +4,7 @@
 //! ghost), depth/height/angle handles, a work plane on a face. Glue with the 3D scene and
 //! handle providers lives in `solid_scene_edit3d.rs` (module `solid_edit3d`, installed in `edit3d::register`).
 
+use crate::scene_origin::SceneOrigin;
 use ddc_geom::frame3::{self, GripKey, GripMove};
 use ddc_geom::gsolid::{Form, Frame};
 use ddc_geom::{v2, v3, V2, V3};
@@ -24,7 +25,7 @@ pub struct Part {
 }
 
 /// Solids of a level (`None` — all levels) and solids whose mesh could not be built.
-pub fn parts(m: &Model, level: Option<i64>, z0: f64) -> (Vec<Part>, Vec<(i64, String)>) {
+pub fn parts(m: &Model, level: Option<i64>, o: SceneOrigin) -> (Vec<Part>, Vec<(i64, String)>) {
     let Ok(all) = m.solids(level) else {
         return (vec![], vec![]);
     };
@@ -39,7 +40,7 @@ pub fn parts(m: &Model, level: Option<i64>, z0: f64) -> (Vec<Part>, Vec<(i64, St
                 pos: mesh
                     .positions
                     .iter()
-                    .map(|p| [p.x as f32, p.y as f32, (p.z - z0) as f32])
+                    .map(|p| o.to_scene([p.x, p.y, p.z]).to_array())
                     .collect(),
                 tris: mesh.triangles.clone(),
             }),
@@ -190,7 +191,8 @@ pub fn grips3(s: &SolidSpec, dz: f64) -> Vec<Grip> {
             profile,
             start,
             end,
-        } => {
+        }
+        | Form::Edged { profile, start, end, .. } => {
             let c = centroid(&profile.outer.pts);
             let anchor = at(c, 0.0);
             vec![
@@ -324,13 +326,13 @@ pub fn apply(s: &SolidSpec, h: Handle, v: f64) -> Option<SolidSpec> {
     }
     let mut s = s.clone();
     match (h, &mut s.form) {
-        (Handle::Start, Form::Extrusion { start, end, .. }) => {
+        (Handle::Start, Form::Extrusion { start, end, .. } | Form::Edged { start, end, .. }) => {
             if (*end - v).abs() < 1e-3 {
                 return None;
             }
             *start = v;
         }
-        (Handle::End, Form::Extrusion { start, end, .. }) => {
+        (Handle::End, Form::Extrusion { start, end, .. } | Form::Edged { start, end, .. }) => {
             if (v - *start).abs() < 1e-3 {
                 return None;
             }

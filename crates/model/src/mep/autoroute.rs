@@ -26,6 +26,9 @@ use super::riser_join::{foot_of, join_riser, reach_span, stack_of, with_foot, Jo
 use super::{arc_len, arc_points, invalid, read_run, RunSpec, WorldPort};
 use crate::{Error, Model, OpeningSpec};
 
+mod exits;
+pub use exits::{Blocks, Exit, Stand};
+
 /// Number of route variants: shortest, fewest fittings, along the grid axes.
 pub const VARIANTS: usize = 3;
 /// Gap kept to structure and other runs, m.
@@ -146,8 +149,11 @@ pub struct NetReq {
     /// Power: the cables, set by the planner; they size conduits and trays.
     pub(crate) cabling: Option<carrier::Cabling>,
     /// Rectangular ducts up to 0.3 m high, three times as wide as high; set by the planner where
-    /// a round main finds no way.
+    /// a round main finds no way. With `square` they are up to 0.4 m high, which needs 0.5 m
+    /// clear under the structure.
     pub(crate) flat: bool,
+    /// Flat ducts as narrow in plan as they are high, for a way a wide one does not have.
+    pub(crate) square: bool,
 }
 
 impl NetReq {
@@ -171,6 +177,7 @@ impl NetReq {
             easy_turns: false,
             cabling: None,
             flat: false,
+            square: false,
         }
     }
 }
@@ -528,23 +535,66 @@ fn hang_circuits(build: &mut MepBuild, specs: Vec<CircuitSpec>, failed: &[(i64, 
 
 /// Plans of a power network at most: each sizes the carriers for the cables of the one before.
 /// Sections only grow, so it settles; a carrier still overfilled is named by the cable fill check.
-const SIZING_ROUNDS: u32 = 3;
+const SIZING_ROUNDS: u32 = 8;
+/// From this plan on every circuit gets the room of one step more, not only those that outgrew it.
+const AHEAD_FROM: u32 = 3;
+
+/// The plan of the last sizing round: `plan` tells whether its cables outgrew their carriers and
+/// wants one more. A round that meets the end of the time leaves the plan before it whole.
+fn settle<T>(mut plan: impl FnMut(u32) -> Result<(T, bool), Error>) -> Result<T, Error> {
+    let (mut best, mut grown) = plan(1)?;
+    for round in 2..=SIZING_ROUNDS {
+        if !grown {
+            break;
+        }
+        // the owner's end is this round's too, met here without the owner hearing it
+        let day = web_time::Instant::now() + std::time::Duration::from_secs(86_400);
+        let own = ddc_geom::cancel::current().unwrap_or_default().part(day);
+        match ddc_geom::cancel::scope(&own, || plan(round)) {
+            Ok(next) if !own.heard() => (best, grown) = next,
+            Err(e) if !own.heard() => return Err(e),
+            _ => break,
+        }
+    }
+    Ok(best)
+}
 
 /// Takes the raised sections of the planned circuits into the cables the carriers are sized for;
-/// whether any grew.
-fn carry_grown(req: &mut NetReq, specs: &mut [CircuitSpec], build: &MepBuild) -> bool {
+/// whether any outgrew them. The next plan runs elsewhere and may ask for one step more, so the
+/// carriers get room for it, but a circuit alone in a conduit gets no tray for that.
+fn carry_grown(req: &mut NetReq, specs: &mut [CircuitSpec], build: &MepBuild, sections: &[f64], round: u32) -> bool {
     let mut grown = false;
     for (_, c) in &build.circuits {
         let Some(k) = specs.iter().position(|s| c.devices.first().is_some_and(|d| s.devices.contains(d))) else { continue };
-        if c.cable > specs[k].cable {
-            specs[k].cable = c.cable;
-            if let Some(a) = req.cabling.as_mut().and_then(|x| x.areas.get_mut(k)) {
-                *a = carrier::cable_area(c.cable, c.poles);
-            }
-            grown = true;
+        specs[k].cable = specs[k].cable.max(c.cable);
+        let Some(a) = req.cabling.as_mut().and_then(|x| x.areas.get_mut(k)) else { continue };
+        let now = carrier::cable_area(c.cable, c.poles);
+        let outgrown = now > *a + 1e-6;
+        if outgrown || round >= AHEAD_FROM {
+            let next = sections.iter().find(|x| **x > c.cable + 1e-9).map(|x| carrier::cable_area(*x, c.poles));
+            let alike = |n: &f64| carrier::carrier(*n).domain == carrier::carrier(now).domain;
+            *a = a.max(next.filter(alike).unwrap_or(now));
+            grown |= outgrown;
         }
     }
     grown
+}
+
+/// Whether the board (the target of no circuit) is among the targets no run reached.
+fn board_lost(failed: &[usize], of: &[Option<usize>]) -> bool {
+    failed.iter().any(|i| of[*i].is_none())
+}
+
+/// What a plan of a storey leaves without power, to compare two: a target counts one, the board
+/// as much as a full circuit more.
+fn left_dark(failed: &[usize], of: &[Option<usize>]) -> usize {
+    failed.len() + if board_lost(failed, of) { PER_CIRCUIT } else { 0 }
+}
+
+/// Whether plan `a` serves more of the request than `b`.
+fn serves_more(req: &NetReq, a: &Tree, b: &Tree) -> bool {
+    let lost = |t: &Tree| req.cabling.as_ref().map_or(t.failed.len(), |c| left_dark(&t.failed, &c.of));
+    lost(a) < lost(b)
 }
 
 /// `f` of every index below `n`, in order, on as many threads as the kernel uses. Workers see the
@@ -753,7 +803,7 @@ fn riser_size(
         peak: p.riser.1,
         port: 0.0,
         count: p.riser.2,
-        cables: req.cabling.as_ref().map_or(0.0, |c| c.riser),
+        cables: req.cabling.as_ref().map_or(0.0, |c| c.in_riser()),
     })?;
     // never narrower than what runs into it; a flat main is wider than its riser
     Ok(if !req.flat && half(&own.0) < half(&trunk.0) { trunk } else { own })
@@ -819,14 +869,23 @@ fn size_for(req: &NetReq, l: Load) -> Result<(Section, Option<PipeMaterial>, Opt
                     Shape::Round { d }
                 }
                 (true, size, _) => {
+                    // a branch no higher than a flat duct stays round: the way kept free at its
+                    // connector is as wide as the connector, not as a square from corner to corner
+                    let round = ROUND_DUCT_MM.iter().map(|d| *d as f64 / 1000.0).find(|d| {
+                        std::f64::consts::PI * d * d / 4.0 >= area && *d >= l.port
+                    });
                     let h = match req.flat {
+                        true if req.square => (area.sqrt() / 0.05).ceil().clamp(4.0, 8.0) * 0.05,
                         true => ((area / 3.0).sqrt() / 0.05).ceil().clamp(4.0, 6.0) * 0.05,
                         false => 0.2f64.max(l.port.min(0.4)),
                     };
                     let w = size.map(|s| s / 1000.0).unwrap_or_else(|| {
                         ((area / h / 0.05).ceil() * 0.05).max(0.1).max(l.port)
                     });
-                    Shape::Rect { w, h }
+                    match round.filter(|d| req.flat && size.is_none() && *d <= h + 1e-9) {
+                        Some(d) => Shape::Round { d },
+                        None => Shape::Rect { w, h },
+                    }
                 }
             };
             let mut sec = Section::new(Domain::Duct, shape);
@@ -1065,8 +1124,8 @@ impl Model {
         Self::or_flat(site, known, before, req, &bodies, best)
     }
 
-    /// `best`, or the same network as flat ducts where that serves more of the targets: a round
-    /// main takes its whole diameter from a low storey.
+    /// `best`, or the same network in another section where that serves more of the targets: flat
+    /// (a round main takes its whole diameter from a low storey), then in a layout square.
     fn or_flat(
         site: &mut Site,
         known: &Known,
@@ -1075,17 +1134,28 @@ impl Model {
         bodies: &[Obstacle],
         best: Result<(MepBuild, RouteMetrics), Error>,
     ) -> Result<(MepBuild, RouteMetrics), Error> {
-        let missed = best.as_ref().map_or(req.to.len(), |b| b.1.failed.len());
         let free = req.size.is_none() && req.plenum.is_none() && req.friction.is_none() && !req.rect;
-        let Some(mut flat_site) = before.filter(|_| missed > 0 && free) else { return best };
-        let flat = NetReq { rect: true, flat: true, ..req.clone() };
-        match Self::plan_clear(&mut flat_site, known, &flat, (bodies, bodies), false) {
-            Ok(f) if f.1.failed.len() < missed => {
-                *site = flat_site;
-                Ok(f)
+        let Some(before) = before.filter(|_| free) else { return best };
+        // a layout has one way more: its main from a single connector cannot be helped by a second
+        let shapes: &[bool] = if req.part.is_some() { &[false, true] } else { &[false] };
+        let mut best = best;
+        for &square in shapes {
+            let missed = best.as_ref().map_or(req.to.len(), |b| b.1.failed.len());
+            if missed == 0 {
+                break;
             }
-            _ => best,
+            let mut tried = before.clone();
+            let flat = NetReq { rect: true, flat: true, square, ..req.clone() };
+            match Self::plan_clear(&mut tried, known, &flat, (bodies, bodies), false) {
+                Ok(f) if f.1.failed.len() < missed => {
+                    *site = tried;
+                    best = Ok(f);
+                }
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                _ => {}
+            }
         }
+        best
     }
 
     fn read_site(&self) -> Result<Site, Error> {
@@ -1160,7 +1230,8 @@ impl Model {
                     let (u0, u1) = (along.max(s0), (along + width).min(s0 + seg));
                     if u1 - u0 > 1e-9 {
                         let at = |u: f64| w[0] + (w[1] - w[0]) * ((u - s0) / seg);
-                        let ofp = clash::wall_footprint(at(u0), at(u1), t + 0.4, off - 0.2);
+                        // as far before the opening on either side of the wall
+                        let ofp = clash::wall_footprint(at(u0), at(u1), t + 0.4, off);
                         obstacles.push(Obstacle {
                             ring: ofp,
                             z0: z0 + sill,
@@ -2139,8 +2210,24 @@ impl Model {
                 let far = Rules { far_first: true, ..rules.clone() };
                 let _s = crate::perf::span("mep.tree_again");
                 let t = route3d::route_tree(&ix, &far, &source, &targets, &mut others.clone());
-                if t.failed.len() < tree.failed.len() {
+                if serves_more(req, &t, &tree) {
                     tree = t;
+                }
+            }
+            // a storey whose board hangs on nothing is dark: the board goes before the main then
+            let board = |t: &Tree| req.cabling.as_ref().is_some_and(|c| board_lost(&t.failed, &c.of));
+            if sized && board(&tree) {
+                for bend_cost in [rules.bend_cost, table.variants[1].bend_cost] {
+                    stop()?;
+                    let first = Rules { far_first: true, bend_cost, ..rules.clone() };
+                    let _s = crate::perf::span("mep.tree_again");
+                    let t = route3d::route_tree_sized(&ix, &first, &source, &targets, &mut others.clone(), sizing);
+                    if serves_more(req, &t, &tree) {
+                        tree = t;
+                    }
+                    if !board(&tree) {
+                        break;
+                    }
                 }
             }
             stop()?;
@@ -2149,7 +2236,7 @@ impl Model {
                 let free = Rules { shun: 1.0, ..rules.clone() };
                 let _s = crate::perf::span("mep.tree_again");
                 let t = route3d::route_tree(&ix, &free, &source, &targets, &mut others);
-                if t.failed.len() < tree.failed.len() {
+                if serves_more(req, &t, &tree) {
                     tree = t;
                 }
             }
@@ -2446,17 +2533,15 @@ impl Model {
         feeder: Option<(&str, (f64, f64), bool)>,
     ) -> Result<Planned, Error> {
         let (mut req, mut specs) = self.power_request(panel, devices, level, variant, part, feeder)?;
-        let mut round = 1;
-        loop {
+        let sections = self.cable_rules()?.sections.clone();
+        settle(|round| {
             let mut out = self.mep_plan_net(&req)?;
             hang_circuits(&mut out.build, specs.clone(), &out.metrics.failed);
             self.size_planned(&mut out.build)?;
             // the carriers were sized for the cables as they were: thicker ones plan them again
-            if round == SIZING_ROUNDS || !carry_grown(&mut req, &mut specs, &out.build) {
-                return Ok(out);
-            }
-            round += 1;
-        }
+            let grown = carry_grown(&mut req, &mut specs, &out.build, &sections, round);
+            Ok((out, grown))
+        })
     }
 
     /// The boards of several storeys with their devices (board, devices, level, part), all on the
@@ -2475,8 +2560,8 @@ impl Model {
             reqs.push(req);
             circuits.push(specs);
         }
-        let mut round = 1;
-        loop {
+        let sections = self.cable_rules()?.sections.clone();
+        settle(|round| {
             let (mut build, notes) = self.mep_plan_layout(&reqs, &[])?;
             for (specs, m) in circuits.iter().zip(&notes) {
                 if let Ok(m) = m {
@@ -2486,13 +2571,13 @@ impl Model {
             self.size_planned(&mut build)?;
             let mut grown = false;
             for (req, specs) in reqs.iter_mut().zip(&mut circuits) {
-                grown |= carry_grown(req, specs, &build);
+                grown |= carry_grown(req, specs, &build, &sections, round);
             }
-            if round == SIZING_ROUNDS || !grown {
-                return Ok((build, notes));
+            if std::env::var_os("DDC_LAYOUT_TRACE").is_some() {
+                eprintln!("MEP-SIZING round {round}: cables outgrew their carriers {grown}");
             }
-            round += 1;
-        }
+            Ok(((build, notes), grown))
+        })
     }
 
     /// The request of a board for its devices, and their circuits.
@@ -3054,6 +3139,66 @@ mod sleeve_tests {
         // level just under it, or beside it: no cut and no error
         assert_eq!(slab_cut(&s, v3(1.0, 1.0, 2.9), v3(9.0, 1.0, 2.9), rad, 0.1), Ok(None));
         assert_eq!(slab_cut(&s, v3(-1.0, 1.0, 3.1), v3(-1.0, 7.0, 3.1), rad, 0.1), Ok(None));
+    }
+}
+
+#[cfg(test)]
+mod board_tests {
+    use super::*;
+
+    /// The board is target 0, the others hang on two circuits.
+    #[test]
+    fn a_joined_board_is_worth_more_than_another_target() {
+        let of: Vec<Option<usize>> = std::iter::once(None).chain((0..40).map(|i| Some(i / 20))).collect();
+        let dark = |failed: &[usize]| left_dark(failed, &of);
+        assert!(dark(&[7]) < dark(&[0]), "one socket lost for the board");
+        assert!(dark(&[]) < dark(&[7]) && dark(&[0]) < dark(&[0, 7]));
+        assert!(dark(&[0]) < dark(&(1..=20).collect::<Vec<_>>()), "but not half the storey");
+        assert!(board_lost(&[3, 0], &of) && !board_lost(&[3], &of));
+        let tree = |failed: &[usize]| Tree { failed: failed.to_vec(), ..Tree::default() };
+        let mut req = NetReq::new("Power", SystemKind::Power, 1, RouteFrom::Riser { x: 0.0, y: 0.0 });
+        assert!(serves_more(&req, &tree(&[0]), &tree(&[1, 2])), "a net without a board counts its ends");
+        req.cabling = Some(carrier::Cabling { of: of.clone(), ..carrier::Cabling::default() });
+        assert!(!serves_more(&req, &tree(&[0]), &tree(&[1, 2])) && serves_more(&req, &tree(&[1, 2]), &tree(&[0])));
+    }
+
+    /// A board and its main may leave the riser at two places: between them pass the feeders of the
+    /// other storeys and every circuit of this one.
+    #[test]
+    fn a_riser_has_room_for_the_circuits_between_a_board_and_its_main() {
+        let mut req = NetReq::new("Power", SystemKind::Power, 1, RouteFrom::Riser { x: 0.0, y: 0.0 });
+        req.part = Some(LayoutPart { riser: (0.0, 20_000.0, 5), ..LayoutPart::default() });
+        let areas = vec![carrier::cable_area(4.0, 1); 17];
+        let one = carrier::cable_area(16.0, 3);
+        let c = carrier::Cabling { of: vec![None], feeder: one, riser: 4.0 * one, areas };
+        let (circuits, all) = (c.areas.iter().sum::<f64>(), c.all());
+        req.cabling = Some(c);
+        let trunk = size_for(&req, Load { cables: all, ..Load::default() }).unwrap();
+        let (w, h) = riser_size(&req, trunk).unwrap().0.shape.wh();
+        assert!(circuits + 4.0 * one <= carrier::cable_fill_limit() * w * h * 1e6 + 1e-6, "{w} x {h}");
+    }
+
+    /// Time that ends in a later round costs that round, not the plan that stood before it.
+    #[test]
+    fn a_sizing_round_out_of_time_leaves_the_plan_before_it() {
+        use ddc_geom::cancel::{requested, scope, Token};
+        let soon = || Token::new().part(web_time::Instant::now() + std::time::Duration::from_millis(40));
+        let until_told = |at: u32| {
+            settle(move |round| {
+                while round == at && !requested() {
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
+                if round == at { Err(Error::Cancelled) } else { Ok((round, true)) }
+            })
+        };
+        let t = soon();
+        assert_eq!(scope(&t, || until_told(3)).unwrap(), 2);
+        assert!(!t.heard(), "the owner takes the plan as whole");
+        let t = soon();
+        assert!(scope(&t, || until_told(1)).is_err() && t.heard(), "no plan yet: the end is the owner's");
+        assert_eq!(settle(|round| Ok((round, true))).unwrap(), SIZING_ROUNDS);
+        assert_eq!(settle(|round| Ok((round, round < 3))).unwrap(), 3);
+        assert!(settle(|round| if round == 1 { Ok((round, true)) } else { Err(Error::NothingToUndo) }).is_err());
     }
 }
 

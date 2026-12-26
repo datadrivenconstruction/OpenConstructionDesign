@@ -104,5 +104,13 @@
  "api.cmd.restore_version": "בקש לשחזר גרסה שמורה",
  "api.cmd.plan_rooms": "תוכניות קומה מרשימת חדרים, עם הנתונים שלהן",
  "api.cmd.layout_services": "תכנון המערכות של הבניין כולו",
- "api.cmd.place_underlay": "הצבת תמונה מצורפת או עמוד PDF סרוק מתחת לתוכנית בקנה מידה ידוע"
+ "api.cmd.place_underlay": "הצבת תמונה מצורפת או עמוד PDF סרוק מתחת לתוכנית בקנה מידה ידוע",
+ "api.cmd.list_loads": "רשימת העומסים על רכיבים",
+ "api.cmd.list_clashes": "רשימת בדיקות וקבוצות התנגשות",
+ "api.cmd.review_clashes": "קביעת מצב, אחראי והערה להתנגשויות",
+ "api.cmd.convert_coordinates": "המר מיקום בין מערכות קואורדינטות, כולל רשתות לאומיות וגבהים",
+ "api.cmd.journal_read": "יומן עריכה: מי, מתי, מה",
+ "api.cmd.run_modal_analysis": "הרץ ניתוח מודאלי",
+ "api.cmd.save_version": "שמור גרסה בעלת שם",
+ "api.cmd.site_context": "הקשר האתר: שכנים ונתוני מפה, המרחק אליהם, שעות שמש וצל"
 }

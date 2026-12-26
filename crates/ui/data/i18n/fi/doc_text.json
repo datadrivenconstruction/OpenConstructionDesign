@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Piirustusarkkien muokkaus",
  "api.cmd.write_documents": "Projektiasiakirjojen tekstit",
  "ai.tool.edit_sheets": "Piirustusarkkien muokkaus",
- "ai.tool.write_documents": "Projektiasiakirjojen tekstit"
+ "ai.tool.write_documents": "Projektiasiakirjojen tekstit",
+ "doctext.col.paper": "Koko",
+ "doctext.pack": "Mallipaketti",
+ "doctext.pack.apply": "Käytä",
+ "doctext.pack.done": "Mallipaketti otettu käyttöön: {name}",
+ "doctext.pack.failed": "Mallipakettia ei otettu käyttöön: {error}",
+ "doctext.pack.hint": "Asettaa asiakirjojen otsikot ja lukujen tekstit maan mukaan; omat tekstisi säilyvät",
+ "doctext.pack.none": "Valitse mallipaketti",
+ "doctext.sec.register": "Piirustukset"
 }

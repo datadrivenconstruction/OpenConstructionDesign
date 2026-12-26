@@ -179,6 +179,14 @@ fn the_request_stays_in_its_token_budget() {
 }
 
 #[test]
+fn recipe_syntax_is_sent_when_it_is_needed() {
+    let sent = |ask: &Ask| format!("{:?}", messages(ask)[0]).contains("Recipes and rights");
+    assert!(!sent(&ask()));
+    assert!(sent(&Ask { brief: "a desk, and add a recipe for it".into(), ..ask() }));
+    assert!(sent(&Ask { base: Some("ddcf 3\nlicense CC0-1.0\nauthor \"A\"\nfamily Desk".into()), ..ask() }));
+}
+
+#[test]
 fn edits_must_fit_exactly_once() {
     let t = "a\nb\nb\n";
     let e = |old: &str, new: &str| format!("<<<<\n{old}\n====\n{new}\n>>>>");

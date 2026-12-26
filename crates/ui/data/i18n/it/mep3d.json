@@ -18,5 +18,6 @@
  "mep3d.no_wall_type": "nessun tipo di muro",
  "mep3d.demo.supply": "Mandata S1",
  "mep3d.demo.heating": "Riscaldamento",
- "mep3d.demo.power": "Forza motrice"
+ "mep3d.demo.power": "Forza motrice",
+ "mep3d.simplified": "Disegnati in forma semplificata nella vista 3D (oltre il limite di triangoli): {n}. Le esportazioni mantengono tutto il dettaglio."
 }

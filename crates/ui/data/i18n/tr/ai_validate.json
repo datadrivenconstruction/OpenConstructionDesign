@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "Açıklık duvara sığmıyor: {0}",
  "ai.issue.opening_overlap": "Açıklık {0} numaralı açıklıkla çakışıyor",
  "ai.issue.wall_warning": "Duvar: {0}",
+ "ai.issue.loose_end": "{0}: bir ucu artık hiçbir şeye oturmuyor",
+ "ai.issue.not_followed": "{0} taşınan aksın üzerindeydi ve onunla gitmedi",
  "ai.issue.cut_warning": "Kesme: {0}",
  "ai.issue.room_open": "Oda kapalı değil",
  "ai.issue.material_unknown": "Projede \"{0}\" adlı malzeme yok: Uygula varsayılan özelliklerle yeni bir tane ekler",

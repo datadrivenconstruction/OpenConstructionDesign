@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Варианти"
+ "ribbon.split_tip": "Варианти",
+ "ribbon.pin": "Добави към лентата за бърз достъп",
+ "ribbon.pin_full": "Лентата за бърз достъп е пълна ({max} команди). Първо премахнете една.",
+ "ribbon.types.door": "Типове врати",
+ "ribbon.types.none": "В този проект още няма типове",
+ "ribbon.types.wall": "Типове стени",
+ "ribbon.types.window": "Типове прозорци",
+ "ribbon.unpin": "Премахни от лентата за бърз достъп"
 }

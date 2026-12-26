@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Ret med ord: {only}",
+ "ai.sel_edit.hint": "f.eks. åbne ud mod gangen",
+ "ai.sel_edit.send": "Ret",
+ "ai.sel_edit.cancel": "Annuller",
+ "ai.sel_edit.no_key": "Tilslut først en AI-model",
+ "ai.sel_edit.connect": "Tilslut",
+ "ai.sel_edit.busy": "Assistenten arbejder stadig",
+ "ai.sel_edit.only": "Kun: {only}",
+ "ai.sel_edit.only_tip": "Assistenten ændrer kun disse elementer. Klik for at ophæve begrænsningen.",
+ "ai.sel_edit.refused": "Ikke ændret: denne redigering er begrænset til {only}."
+}

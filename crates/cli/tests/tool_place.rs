@@ -135,3 +135,14 @@ fn a_stair_out_of_its_shaft_is_named_in_the_reply() {
     let out = p.tool(0, Some(2), "create_elements", stair(6.0));
     assert!(out.contains("[stair_outside_shaft]"), "{out}");
 }
+
+/// `edit_sheets` is the one way the chat, `ddc tool` and MCP place a schedule.
+#[test]
+fn a_schedule_placed_by_the_sheet_tool_names_its_levels() {
+    let p = Project::new("sheet-keys", None);
+    p.tool(0, Some(1), "edit_sheets", json!({"title": "Schedules", "sheet": "A-900", "views": ["walls", "components", "columns"]}));
+    let m = Model::open(&s(&p.file(1))).unwrap();
+    let mut st = m.sql().prepare("SELECT schedule FROM sheet_schedule ORDER BY schedule").unwrap();
+    let keys: Vec<String> = st.query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect();
+    assert_eq!(keys, ["columns~all", "components~all", "walls~all"]);
+}

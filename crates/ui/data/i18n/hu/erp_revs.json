@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Az elemeket állapot szerint színezi alaprajzon és 3D-ben. A nézet visszaállítása eltávolítja a színeket.",
  "erp_revs.title": "Revíziók",
  "erp_revs.untold": "Ennek a revíziónak a különbségei nem ismertek.",
- "erp_revs.without": "Az ERP-ben nincs különbség ehhez a revízióhoz."
+ "erp_revs.without": "Az ERP-ben nincs különbség ehhez a revízióhoz.",
+ "erp_revs.cost.col.cost": "Δ költség",
+ "erp_revs.cost.col.position": "Tétel",
+ "erp_revs.cost.hint": "Az árak az ERP-ből származnak, és nem tárolódnak a modellben.",
+ "erp_revs.cost.line": "{name}: mennyiség {qty} {unit}, egységár {rate}",
+ "erp_revs.cost.no_estimate": "A projektnek még nincs költségvetése az ERP-ben.",
+ "erp_revs.cost.no_price": "nincs ár",
+ "erp_revs.cost.no_route": "Ez az ERP nem adja meg, mit tesz egy revízió a költségvetéssel.",
+ "erp_revs.cost.none": "Ez a revízió nem módosítja a költségvetés egyetlen tételét sem.",
+ "erp_revs.cost.not_here": "Ennek a tételnek az elemei nincsenek ebben a modellben.",
+ "erp_revs.cost.show_tip": "Kijelöli a tétel elemeit, és megjeleníti őket a nézetben.",
+ "erp_revs.cost.title": "Költségvetés az ERP-ben",
+ "erp_revs.cost.total": "Költségvetés {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Ár nélküli tételek az ERP-ben: {n}.",
+ "erp_revs.cost.variant": "{n}. revízió: {after} ({delta} ehhez képest)"
 }

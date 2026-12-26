@@ -132,6 +132,18 @@ fn solid(a: &Args) -> Result<Made, String> {
     Ok(Made { png: p.png, w: p.w, h: p.h, legend, covered: Some(p.covered), note: String::new() })
 }
 
+/// The picture of a project as PNG bytes with its size.
+pub(crate) fn png(project: &Path, plan_of: Option<String>, yaw: f32, pitch: f32, size: Option<u32>) -> Result<(Vec<u8>, u32, u32), String> {
+    let a = Args { project: project.to_path_buf(), plan: plan_of, yaw, pitch, size, out: None };
+    let made = crate::guarded(|| match &a.plan {
+        Some(level) => plan(&a, level),
+        None => solid(&a),
+    });
+    crate::export::reset_view();
+    let made = made?;
+    Ok((made.png, made.w, made.h))
+}
+
 fn work(a: &Args) -> Result<(PathBuf, Made), String> {
     if !a.project.is_file() {
         return Err(format!("no project file {}", a.project.display()));
@@ -142,8 +154,45 @@ fn work(a: &Args) -> Result<(PathBuf, Made), String> {
         Some(level) => plan(a, level)?,
         None => solid(a)?,
     };
-    std::fs::write(&out, &made.png).map_err(|e| format!("{}: {e}", out.display()))?;
+    ddc_io::fsutil::replace_durably_bytes(&out, &made.png).map_err(|e| format!("{}: {e}", out.display()))?;
     Ok((out, made))
+}
+
+/// The pictures to judge a model by: 3D from two opposite corners and the plan of every level,
+/// written into `dir`. Returns the files made and what could not be drawn.
+pub fn all_views(project: &Path, dir: &Path) -> Result<(Vec<PathBuf>, Vec<String>), String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let levels: Vec<String> = crate::guarded(|| {
+        let l = crate::load::load(project)?;
+        Ok(l.model.level_list().map_err(|e| e.to_string())?.into_iter().map(|l| l.1).collect())
+    })?;
+    let view = |plan: Option<String>, yaw: f32, name: String| Args {
+        project: project.to_path_buf(),
+        plan,
+        yaw,
+        pitch: 30.0,
+        size: None,
+        out: Some(dir.join(name)),
+    };
+    let mut wanted = vec![view(None, 35.0, "3d-front.png".into()), view(None, 215.0, "3d-back.png".into())];
+    wanted.extend(levels.into_iter().enumerate().map(|(i, l)| view(Some(l), 35.0, format!("plan-{}.png", i + 1))));
+    let (mut made, mut failed) = (vec![], vec![]);
+    for a in wanted {
+        match crate::guarded(|| work(&a)) {
+            Ok((out, _)) => made.push(out),
+            Err(e) => failed.push(match &a.plan {
+                Some(l) => format!("plan of {l}: {e}"),
+                None => format!("3D: {e}"),
+            }),
+        }
+    }
+    *VIEW_LEVEL.lock().map_err(|e| e.to_string())? = None;
+    Ok((made, failed))
+}
+
+/// Where the pictures of `name` go when no folder is given: never the result folder.
+pub fn look_dir(name: &str) -> PathBuf {
+    std::env::temp_dir().join(format!("ddc_look_{}_{name}", std::process::id()))
 }
 
 /// Returns (stdout text, exit code).

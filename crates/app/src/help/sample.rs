@@ -496,7 +496,7 @@ fn view_sheets(
     for (key, pos) in SCHEDULES.into_iter().zip([(20.0, 400.0), (310.0, 400.0), (20.0, 230.0)]) {
         m.add_schedule_place(&SchedulePlace {
             sheet,
-            schedule: key.into(),
+            schedule: format!("{key}~all"),
             pos,
         })?;
     }
@@ -642,7 +642,7 @@ mod tests {
             keys.extend(m.schedule_places(id).unwrap().into_iter().map(|(_, p)| p.schedule));
         }
         keys.sort();
-        assert_eq!(keys, ["doors", "rooms", "windows"]);
+        assert_eq!(keys, ["doors~all", "rooms~all", "windows~all"]);
         assert!(m.sheets().unwrap().len() >= 5, "plans, elevations, section, schedules");
         // each placed schedule has rows of the sample, not the "no data" line
         let ed = sample_editor(m);

@@ -32,5 +32,16 @@
  "fam.val.literal_material": "Un corpo ha un materiale fisso",
  "fam.val.literal_material.hint": "Assegna al corpo un parametro di materiale, così la finitura può cambiare.",
  "fam.val.small_body_coarse": "Un corpo piccolo è mostrato a un livello grossolano",
- "fam.val.small_body_coarse.hint": "Mostra i corpi piccoli solo ai livelli di dettaglio più fini."
+ "fam.val.small_body_coarse.hint": "Mostra i corpi piccoli solo ai livelli di dettaglio più fini.",
+ "fam.val.rule_broken": "Una regola della famiglia non è rispettata",
+ "fam.val.rule_broken.hint": "Modificare un parametro indicato, o la regola se l'esigenza è cambiata.",
+ "fam.val.rule_unmeasured": "Impossibile verificare una regola della famiglia",
+ "fam.val.rule_unmeasured.hint": "Mostrare il corpo indicato o semplificarlo.",
+ "fam.val.rule_pending": "Verifica delle regole in corso",
+ "ai.check.family_rule": "Famiglia {0}: {1}",
+ "fam.val.rule_placed": "Istanze posizionate che violano le regole: {n}",
+ "fam.val.rule_progress": "Regole delle famiglie: {done} di {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Istanze posizionate con regole non verificate: {n}",
+ "fam.val.rule_sampled": "Pareti e sovrapposizioni sono verificate in punti campione; un difetto più piccolo tra essi può sfuggire",
+ "ai.issue.rules_unchecked": "{0} non verificati rispetto alle regole di famiglia; lo fa run_checks"
 }

@@ -1,6 +1,7 @@
 name: web-editor-tests
 # The browser editor bundle in a real Chromium (tools/web/editor_test.py): demo project, click on an
-# element, plan and 3D, project tree, AI panel, big file. Called by ci.yml (the gate) and by hand;
+# element, plan and 3D, project tree, AI panel, big file. Beside it the acceptance that a browser
+# release must pass (tools/accept/accept_web.py), on the same bundle. Called by ci.yml (the gate) and by hand;
 # a push to a fix/web-editor-tests-* branch runs it alone (a new workflow cannot be dispatched
 # before it is on main).
 on:
@@ -14,8 +15,8 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
 jobs:
-  browser:
-    name: web editor in a browser
+  bundle:
+    name: web editor bundle
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -46,11 +47,23 @@ jobs:
           python3 -m pip install -q brotli
           bash tools/web/build_bundle.sh
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: web-editor-bundle
           path: dist/web-editor
+          include-hidden-files: true
+          if-no-files-found: error
           retention-days: 3
+  browser:
+    name: web editor in a browser
+    needs: bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-editor-bundle
+          path: dist/web-editor
       - name: browser
         run: |
           pip install -q playwright pillow
@@ -63,4 +76,28 @@ jobs:
         with:
           name: web-editor-shots
           path: ${{ runner.temp }}/shots
+          retention-days: 14
+  acceptance:
+    name: web acceptance
+    needs: bundle
+    # the machine of the acceptance of a published browser release: it has Chrome
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-editor-bundle
+          path: dist/web-editor
+      - name: packages
+        timeout-minutes: 5
+        run: pip install -q playwright==1.66.1 pynacl==1.6.2 ifcopenshell==0.9.0.post1
+      - name: acceptance of the browser edition (accept_web.py)
+        timeout-minutes: 20
+        run: python3 -u tools/accept/accept_web.py gate dist/web-editor "$RUNNER_TEMP/accept"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-acceptance-shots
+          path: ${{ runner.temp }}/accept
           retention-days: 14

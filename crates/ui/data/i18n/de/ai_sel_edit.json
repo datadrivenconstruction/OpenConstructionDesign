@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Mit Worten ändern: {only}",
+ "ai.sel_edit.hint": "z. B. zum Flur hin öffnen",
+ "ai.sel_edit.send": "Ändern",
+ "ai.sel_edit.cancel": "Abbrechen",
+ "ai.sel_edit.no_key": "Zuerst ein KI-Modell verbinden",
+ "ai.sel_edit.connect": "Verbinden",
+ "ai.sel_edit.busy": "Der Assistent arbeitet noch",
+ "ai.sel_edit.only": "Nur: {only}",
+ "ai.sel_edit.only_tip": "Der Assistent ändert nur diese Elemente. Klicken hebt die Beschränkung auf.",
+ "ai.sel_edit.refused": "Nicht geändert: Diese Bearbeitung ist auf {only} beschränkt."
+}

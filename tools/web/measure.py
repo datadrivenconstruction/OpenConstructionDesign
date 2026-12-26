@@ -173,7 +173,7 @@ def main():
                     await new Promise((r) => setTimeout(r, 500));
                     return got.sort();
                 }""")
-                out["on_demand_bytes"] = sum(f.stat().st_size for d in ("i18n", "fonts") for f in (PKG / d).glob("*"))
+                out["on_demand_bytes"] = sum(f.stat().st_size for d in ("i18n", "help", "fonts") for f in (PKG / d).glob("*"))
             page.wait_for_timeout(1000)
             if shot:
                 page.screenshot(path=shot)

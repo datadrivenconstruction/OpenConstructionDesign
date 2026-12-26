@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "Koordinasi",
+ "cmd.data.coordination.desc": "Buka beberapa model sekaligus hanya-baca, periksa benturan dan ikuti setiap grup sampai ada keputusan.",
+ "whereis.data.coordination": "koordinasi, model gabungan, gabungkan model, BCF"
+}

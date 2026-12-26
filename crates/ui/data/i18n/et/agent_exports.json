@@ -1,9 +1,9 @@
 {
+ "ai.save_project.note": "Kettal olev fail asendatakse, koos teie enda salvestamata muudatustega.",
+ "ai.save_project.offer": "Kas salvestada projekt {file}?",
+ "ai.save_project.save": "Salvesta projekt",
+ "ai.save_project.sent": "Salvestamine algas",
  "ai.tool.export_pdf": "Lehtede eksportimine PDF-i",
  "ai.tool.export_xlsx": "XLSX-faili eksportimine",
- "ai.tool.save_project": "Pakutakse projekti salvestamist",
- "ai.save_project.offer": "Kas salvestada projekt {file}?",
- "ai.save_project.note": "Kettal olev fail asendatakse, koos teie enda salvestamata muudatustega.",
- "ai.save_project.save": "Salvesta projekt",
- "ai.save_project.sent": "Salvestamine algas"
+ "ai.tool.save_project": "Pakutakse projekti salvestamist"
 }

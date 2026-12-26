@@ -24,7 +24,7 @@
  "ix.hint.edit": "szerkesztés",
  "ix.hint.drop": "ejtse ide",
  "ix.hint.distance": "távolság megadása",
- "ix.hint.drag_grip": "fogópont húzása",
+ "ix.hint.drag_grip": "fogópont húzása (Shift: egyenesen, Alt: szabadon)",
  "ix.hint.exact_value": "pontos érték megadása",
  "ix.hint.apply": "alkalmaz",
  "ix.hint.move_vertex": "pont mozgatása",

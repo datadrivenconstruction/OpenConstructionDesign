@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "Exportă gbXML…",
+ "cmd.data.export_gbxml.desc": "Salvează modelul de analiză energetică ca fișier gbXML 7.03: spații din încăperi, suprafețe cu vecinii lor, ferestre și uși, alcătuiri cu straturi și valori U.",
+ "cmd.data.export_idf": "Exportă IDF…",
+ "cmd.data.export_idf.desc": "Salvează modelul de analiză energetică ca fișier de intrare EnergyPlus 24.2 (IDF): zone din încăperi, suprafețe cu vecinii lor, ferestre și uși, alcătuiri cu straturi.",
+ "energy.cancelled": "Exportul modelului energetic a fost anulat, nu s-a scris niciun fișier",
+ "energy.failed": "Exportul modelului energetic a eșuat: {error}",
+ "energy.saved": "Model energetic salvat: {path} ({what})",
+ "energy.saved_notes": "Model energetic salvat: {path} ({what}); {n} note, prima: {first}",
+ "energy.stage.build": "Se construiește modelul energetic",
+ "fmenu.export.gbxml": "Model energetic gbXML (.gbxml)",
+ "fmenu.export.idf": "Model energetic EnergyPlus (.idf)",
+ "api.cmd.export_energy": "Exportați modelul energetic în gbXML sau EnergyPlus"
+}

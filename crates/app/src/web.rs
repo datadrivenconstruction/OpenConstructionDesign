@@ -504,14 +504,14 @@ impl WebEditor {
     }
 
     /// UI language by locale code (`de`, `ru-RU`; unknown gives English). A language other than
-    /// en/ru shows English until its bundle files arrive (`on_assets`, `add_asset`).
+    /// en shows English until its bundle files arrive (`on_assets`, `add_asset`).
     pub fn set_locale(&self, code: &str) -> Result<(), JsValue> {
         let lang = ddc_ui::i18n::Lang::from_code(code);
         self.with(|a| a.set_lang(lang))
     }
 
     /// `cb(paths_json)` after a frame that needed bundle files not loaded yet (`i18n/<code>.json`,
-    /// `fonts/<file>`); the page fetches each, checks it against the manifest and calls `add_asset`.
+    /// `help/<code>.json`, `fonts/<file>`); the page fetches each, checks it against the manifest and calls `add_asset`.
     /// Paths asked before the callback was set come with the next frame.
     pub fn on_assets(&self, cb: js_sys::Function) {
         self.host.borrow_mut().on_assets = Some(cb);
@@ -528,11 +528,24 @@ impl WebEditor {
                 !n.is_empty() && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
             })
         };
-        if !ok("i18n/", ".json") && !ok("fonts/", ".ttf") {
+        if !ok("i18n/", ".json") && !ok("help/", ".json") && !ok("fonts/", ".ttf") {
             return Err(err(format!("{path}: not a bundle asset")));
         }
         ddc_ui::assets::add(path, bytes.to_vec());
-        self.with(|a| a.set_lang(a.sh.cat.lang))
+        self.with(|a| {
+            a.set_lang(a.sh.cat.lang);
+            // read in English while the file was on its way
+            crate::help::texts_arrived();
+            a.chrome.start.drop_news();
+        })
+    }
+
+    /// A bundle file asked for through `on_assets` could not be fetched: a next font is not held up.
+    pub fn asset_failed(&self, path: &str) {
+        ddc_ui::assets::fail(path);
+        if let Some(ctx) = self.host.borrow().ctx.clone() {
+            ctx.request_repaint();
+        }
     }
 
     /// Code of the interface language: the page keeps it for the next visit.

@@ -101,6 +101,7 @@
  "dset.audit.outside": "فریم سے باہر: {names}",
  "dset.audit.overlap": "ایک دوسرے پر پڑے ہیں: {names}",
  "dset.audit.stamp_empty": "ٹائٹل بلاک میں خالی: {names}",
+ "dset.audit.axis_loose": "وہ محور جو کسی دیوار یا ستون پر نہیں: {names}",
  "dset.audit.build": "ڈرائنگ کے نوٹس: {names}",
  "dset.warn.rooms_max": "بڑے پلانز {n} باتھ روم وغیرہ دکھاتے ہیں؛ دوسرے سائز کے مزید {rest} چھوڑ دیے گئے، ایک سیٹ کی حد",
  "dset.title.foundation": "{level} فاؤنڈیشن پلان",

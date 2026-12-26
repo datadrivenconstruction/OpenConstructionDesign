@@ -40,8 +40,8 @@ const TITLE_MM: f64 = 9.0;
 const EDGE: f64 = 0.01;
 const LB: f64 = 2.204_622_621_8;
 /// The eye of the isometric view: from the south-west, down at the angle of the true isometric.
-const ISO_YAW: f64 = -3.0 * std::f64::consts::FRAC_PI_4;
-const ISO_PITCH: f64 = 0.615_479_708_670_387_4;
+pub(super) const ISO_YAW: f64 = -3.0 * std::f64::consts::FRAC_PI_4;
+pub(super) const ISO_PITCH: f64 = 0.615_479_708_670_387_4;
 
 fn me(e: ddc_model::Error) -> SheetError {
     SheetError(e.to_string())
@@ -181,16 +181,19 @@ pub(super) fn parts_table(m: &Model, rest: &str, ctx: &Ctx) -> Result<Table, She
     let h = |k: &str| t(&format!("dset.col.{k}"));
     let sep = t("dset.area.decimal");
     let keys = parse_assembly_key(rest)?;
-    let mut by: BTreeMap<(String, String), (BTreeSet<ElKey>, f64, f64, bool)> = BTreeMap::new();
+    let mut by: BTreeMap<(String, String), (BTreeSet<ElKey>, f64, f64, bool, BTreeSet<String>)> = BTreeMap::new();
     for p in m.assembly_parts(&keys).map_err(me)? {
         let name = part_name(&p.table, &p.label, t);
-        let kg = density(m, &p.material)?.map(|d| d * p.volume);
+        let d = density(m, &p.material)?;
+        let kg = d.map(|d| d * p.volume);
+        let note = d.and_then(|d| crate::words::density_note(m, &p.material, d, ctx.units == LengthUnits::Imperial, t));
         let e = by.entry((name, p.material.trim().to_lowercase())).or_default();
         e.0.insert((p.table.clone(), p.id));
         e.1 += p.volume;
         e.2 += kg.unwrap_or(0.0);
         // a row whose material has no density, or none at all, has no mass
         e.3 |= kg.is_none() && p.volume > 0.0;
+        e.4.extend(note);
     }
     let imperial = ctx.units == LengthUnits::Imperial;
     let mass = |kg: f64| -> String {
@@ -201,7 +204,7 @@ pub(super) fn parts_table(m: &Model, rest: &str, ctx: &Ctx) -> Result<Table, She
         format!("{v:.1}").replace('.', &sep)
     };
     let (mut rows, mut volume, mut kg, mut unknown) = (vec![], 0.0, 0.0, false);
-    for ((name, material), (who, vol, m_kg, no_mass)) in by {
+    for ((name, material), (who, vol, m_kg, no_mass, notes)) in by {
         volume += vol;
         kg += m_kg;
         unknown |= no_mass;
@@ -209,11 +212,11 @@ pub(super) fn parts_table(m: &Model, rest: &str, ctx: &Ctx) -> Result<Table, She
             true => String::new(),
             false => super::dset_content::material_name(&material),
         };
-        rows.push(vec![name, shown, who.len().to_string(), u.qty(vol, 3), if no_mass { String::new() } else { mass(m_kg) }]);
+        rows.push(vec![name, shown, who.len().to_string(), u.qty(vol, 3), if no_mass { String::new() } else { mass(m_kg) }, notes.into_iter().collect::<Vec<_>>().join("; ")]);
     }
     let n = keys.len();
     if rows.len() > 1 {
-        rows.push(vec![t("dset.total"), String::new(), n.to_string(), u.qty(volume, 3), if unknown { String::new() } else { mass(kg) }]);
+        rows.push(vec![t("dset.total"), String::new(), n.to_string(), u.qty(volume, 3), if unknown { String::new() } else { mass(kg) }, String::new()]);
     }
     Ok(Table {
         title: t("asm.parts"),
@@ -223,6 +226,7 @@ pub(super) fn parts_table(m: &Model, rest: &str, ctx: &Ctx) -> Result<Table, She
             h("count"),
             u.head(h("volume"), 3),
             format!("{}, {}", h("mass"), if imperial { "lb" } else { "kg" }),
+            t("view_gfx.mat.density"),
         ],
         rows,
         swatches: vec![],
@@ -258,6 +262,15 @@ enum Room {
 pub fn plan_assembly(m: &Model, keys: &[ElKey], opt: &AssemblyOptions, ctx: &Ctx) -> Result<AssemblyPlan, SheetError> {
     let keys = parse_assembly_key(&assembly_key(keys))?;
     let key = assembly_key(&keys);
+    // a sheet of these made before families had their own layout stays as it was made
+    let kept = m.sheets().map_err(me)?.iter().any(|(_, s)| {
+        s.fields.get(ddc_model::ASSEMBLY_FIELD) == Some(&key) && !s.fields.contains_key(super::family_sheet::FAMILY_FIELD)
+    });
+    if !kept {
+        if let Some(s) = super::family_sheet::subject(m, &keys)? {
+            return super::family_sheet::plan(m, &s, key, opt, ctx);
+        }
+    }
     let text = ctx.text;
     let bx = m
         .assembly_box(&keys)

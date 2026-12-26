@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Độ giãn hình chiếu tách rời",
+ "fsheet.noface": "{at}: không có mặt hoặc lỗ nào tên này",
+ "fsheet.front": "Hình chiếu đứng",
+ "fsheet.side": "Hình chiếu cạnh",
+ "fsheet.top": "Hình chiếu bằng",
+ "fsheet.iso": "Hình chiếu trục đo",
+ "fsheet.exploded": "Hình tháo rời",
+ "fsheet.parts": "Danh mục chi tiết",
+ "fsheet.part": "Chi tiết",
+ "fsheet.size": "Kích thước",
+ "fsheet.holes": "Lỗ",
+ "fsheet.depth": "Chiều sâu",
+ "fsheet.through": "xuyên suốt",
+ "fsheet.tolerances": "Dung sai",
+ "fsheet.general": "Dung sai chung {t}",
+ "fsheet.worst": "Trường hợp xấu nhất",
+ "fsheet.statistical": "Thống kê",
+ "fsheet.free": "{part} còn tự do: {axes}",
+ "fsheet.repeats": "Ràng buộc {mate} lặp lại {earlier}"
+}

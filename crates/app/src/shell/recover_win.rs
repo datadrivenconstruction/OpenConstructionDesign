@@ -3,6 +3,8 @@
 //! Autosave and recovery: model snapshots by time and edit count,
 //! a status bar indicator, a settings window, the "Recovery" dialog at startup and
 //! crash capture (the panic hook writes a note, the shell flushes a snapshot).
+use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use super::recover_rows::{self as rows, Danger, Ev, ListState, Nav};
 use super::EditorApp;
 use crate::jobs::{Job, Poll};
@@ -1488,13 +1490,13 @@ impl EditorApp {
             // answer to that question only
             let left = |ui: &mut egui::Ui| match pending {
                 None => {
-                    if kit::danger_button(ui, c.t("recover.archive_move"), any)
+                    if kit::danger_button(ui, c.t("recover.archive_move"), any).why_off("empty")
                         .on_hover_text(c.t("recover.archive_tip"))
                         .clicked()
                     {
                         left_ev = Some(Ev::Ask(Danger::ArchiveOne));
                     }
-                    if kit::danger_button(ui, c.t("recover.discard_all"), any)
+                    if kit::danger_button(ui, c.t("recover.discard_all"), any).why_off("empty")
                         .on_hover_text(c.t("recover.discard_tip"))
                         .clicked()
                     {
@@ -1519,7 +1521,7 @@ impl EditorApp {
             kit::dialog_footer_split(ui, left, |ui| {
                 // replaces the open model: a click only, Enter just lands focus here
                 let restore = kit::primary_button(ui, c.t("recover.restore"), good)
-                    .on_disabled_hover_text(c.t("recover.damaged"));
+                    .why_hover(c.t("recover.damaged"));
                 if focus_restore {
                     restore.request_focus();
                 }
@@ -1538,7 +1540,7 @@ impl EditorApp {
                         Button::secondary(&c.t("recover.compare")).show(ui, th)
                     })
                     .inner
-                    .on_disabled_hover_text(c.t("recover.damaged"));
+                    .why_hover(c.t("recover.damaged"));
                 if compare.clicked() {
                     act = Some(1);
                 }
@@ -1657,13 +1659,17 @@ impl EditorApp {
                 egui::Grid::new("ddc.autosave.grid")
                     .num_columns(2)
                     .spacing([space::LG, space::MD])
-                    .show(ui, |ui| {
+                    .show_form(ui, "ddc.autosave.grid", |ui| {
                         let mut host = |ui: &mut egui::Ui,
                                         keys: [&'static str; 2],
                                         add: &mut dyn FnMut(&mut egui::Ui)| {
-                            ui.label(c.t(keys[0])).on_hover_text(c.t(keys[1]));
-                            ui.horizontal(|ui| add(ui));
-                            ui.end_row();
+                            kit::form_row(ui, |ui, name| {
+                                if name {
+                                    ui.label(c.t(keys[0])).on_hover_text(c.t(keys[1]));
+                                } else {
+                                    ui.horizontal(|ui| add(ui));
+                                }
+                            });
                         };
                         let r = kit::autosave_section(ui, th, c, p, on, &mut host);
                         changed |= r.changed;
@@ -1672,8 +1678,7 @@ impl EditorApp {
                     });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    now = ui
-                        .add_enabled_ui(p.autosave, |ui| {
+                    now = crate::off_why::gate(ui, p.autosave, "option", |ui| {
                             Button::secondary(&c.t("autosave.now")).show(ui, th)
                         })
                         .inner

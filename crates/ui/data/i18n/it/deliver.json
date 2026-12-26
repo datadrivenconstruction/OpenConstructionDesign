@@ -50,8 +50,8 @@
  "deliver.card.after": "Dopo Applica, scrivi questi file",
  "deliver.card.folder": "in {dir}",
  "deliver.busy": "File non scritti: un'altra consegna è ancora in corso. Al termine, apri File > Disegni e file.",
- "deliver.done.undo_keeps": "Annulla non elimina questi file.",
+ "deliver.busy_apply": "Non applicato: un'altra consegna è ancora in corso. Applica di nuovo al termine.",
  "deliver.card.exists": "{name} esiste: viene conservato, il nuovo file riceve un nome libero",
  "deliver.card.replace": "Sostituisci {name}",
- "deliver.busy_apply": "Non applicato: un'altra consegna è ancora in corso. Applica di nuovo al termine."
+ "deliver.done.undo_keeps": "Annulla non elimina questi file."
 }

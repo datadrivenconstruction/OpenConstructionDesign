@@ -1,4 +1,5 @@
 {
+ "room.not_enclosed": "Tidak tertutup",
  "room_status.open": "Ruangan {room} tidak lagi tertutup",
  "warn.kind.room_open": "Ruangan tidak tertutup"
 }

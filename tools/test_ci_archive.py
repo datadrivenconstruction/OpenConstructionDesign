@@ -267,7 +267,8 @@ class Cut(unittest.TestCase):
 
 class Matrix(unittest.TestCase):
     OLD = {"ddc-bridge-proto", "ddc-model", "ddc-geom", "ddc-solver", "ddc-io", "ddc-render", "ddc-ui", "ddc-ai",
-           "ddc-ops", "ddc-fem", "ddc-calc", "ddc-cli", "ddc-script", "ddc-link", "bigfile-bench", "ddc-app"}
+           "ddc-ops", "ddc-fem", "ddc-calc", "ddc-cli", "ddc-script", "ddc-link", "bigfile-bench", "ddc-app",
+           "ddc-view"}
 
     def crates(self, builds, os_):
         return {c.rstrip("!").partition("+")[0] for b in builds if b["os"] == os_ for c in b["crates"].split()}

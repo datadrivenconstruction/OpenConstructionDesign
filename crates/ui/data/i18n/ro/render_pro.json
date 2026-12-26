@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "Intensitatea soarelui",
  "render_pro.sky_strength": "Intensitatea cerului",
  "render_pro.turbidity": "Ceața aerului",
+ "render_pro.haze_distance": "Ceață în funcție de distanță",
+ "render_pro.mist": "Ceață la sol",
+ "render_pro.mist_height": "Înălțimea ceții",
+ "render_pro.water_waves": "Încrețirea apei",
  "render_pro.shadow_softness": "Moliciunea umbrelor",
  "render_pro.ao_radius": "Raza ocluziunii",
  "render_pro.ao_strength": "Intensitatea ocluziunii",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "Contururile și muchiile ascuțite ale modelului. Automat urmează stilul vederii.",
  "render_pro.edges.auto": "Automat",
  "render_pro.edges.on": "Pornit",
- "render_pro.edges.off": "Oprit"
+ "render_pro.edges.off": "Oprit",
+ "render_pro.ground": "Teren",
+ "render_pro.ground.auto": "Automat",
+ "render_pro.ground.off": "Fără",
+ "render_pro.ground.height": "La o cotă",
+ "render_pro.ground_z": "Cota terenului",
+ "render_pro.ground_tip": "Solul pictat din jurul modelului. Dezactivați-l sau coborâți-l pentru a vedea apa și gropile sub zero."
 }

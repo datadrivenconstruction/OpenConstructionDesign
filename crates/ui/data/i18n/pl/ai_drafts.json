@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "Przejrzyj i zastosuj",
+ "ai.kept.apply_tip": "Otwiera szkic w oknie scalania: widać każdą zmianę i każdy konflikt z późniejszymi edycjami, potem stosujesz go jako jeden krok cofania.",
+ "ai.kept.cut_applied.cost": "Tura zatrzymała się na limicie kwotowym. W trybie „Po prostu zrób” ukończona część szkicu jest stosowana; podnieś limit i naciśnij Kontynuuj od tego miejsca, aby zbudować resztę.",
+ "ai.kept.cut_applied.other": "Tura zatrzymała się na limicie. W trybie „Po prostu zrób” ukończona część szkicu jest stosowana; naciśnij Kontynuuj od tego miejsca, aby zbudować resztę.",
+ "ai.kept.cut_applied.tokens": "Tura zatrzymała się na limicie tokenów. W trybie „Po prostu zrób” ukończona część szkicu jest stosowana; naciśnij Kontynuuj od tego miejsca, aby zbudować resztę.",
+ "ai.kept.cut_applied.tool_calls": "Tura zatrzymała się na limicie wywołań narzędzi. W trybie „Po prostu zrób” ukończona część szkicu jest stosowana; naciśnij Kontynuuj od tego miejsca, aby zbudować resztę.",
+ "ai.kept.cut_applied.wall": "Tura zatrzymała się na limicie czasu. W trybie „Po prostu zrób” ukończona część szkicu jest stosowana; naciśnij Kontynuuj od tego miejsca, aby zbudować resztę.",
+ "ai.kept.discard": "Odrzuć",
+ "ai.kept.discard_tip": "Przenosi szkic do folderu _archive obok projektu. Nic nie jest usuwane.",
+ "ai.kept.discarded": "Zachowany szkic przeniesiono do folderu _archive obok projektu.",
+ "ai.kept.merge_opened": "Zachowany szkic jest otwarty w oknie scalania: sprawdź go tam i zastosuj jako jeden krok cofania.",
+ "ai.kept.not_applied": "Nie zastosowano go przed zamknięciem projektu.",
+ "ai.kept.request": "Prośba: {text}",
+ "ai.kept.stopped": "Jego tura zatrzymała się na: {what}.",
+ "ai.kept.title": "Z projektem zachowano szkic z wcześniejszej sesji: pozycji: {items}, zmian: {elements}. {why}",
+ "ai.plan.omitted_why": "Z {total} elementów podgląd rysuje najwyżej {max}; ramka pokazuje, gdzie są pozostałe. Są w szkicu i powstaną po zastosowaniu. Nie narysowano: {kinds}."
+}

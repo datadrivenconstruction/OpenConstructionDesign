@@ -3,5 +3,11 @@
  "fam_swap.tip": "Thay họ cùng các bộ phận: phần tử giữ vật chủ và vị trí, kiểu được chọn theo tên hoặc kích thước. Một bước hoàn tác.",
  "fam_swap.none_tip": "Không có họ khác cùng loại đã nạp hoặc trong thư viện",
  "fam_swap.lib": "thư viện",
- "fam_swap.none": "phần tử này không có họ để thay"
+ "fam_swap.none": "phần tử này không có họ để thay",
+ "fam_swap.nest_new": "chưa lồng",
+ "fam_swap.nest_none_tip": "Không có chi tiết nào khác thuộc hạng mục này đã lồng, đã nạp hoặc có sẵn",
+ "fam_swap.nest_own": "{target} (phần tử này)",
+ "fam_swap.nest_reset": "Trở về chi tiết của loại",
+ "fam_swap.nest_row": "Chi tiết {name}",
+ "fam_swap.nest_tip": "Chỉ đổi chi tiết lồng này trên phần tử này: loại và các phần tử khác giữ nguyên. Một bước hoàn tác."
 }

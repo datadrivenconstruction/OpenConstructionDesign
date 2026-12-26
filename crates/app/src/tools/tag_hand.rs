@@ -5,6 +5,7 @@
 //! Shift adds to the selection and the selected tags move together. Reset, align and delete work
 //! on the selection, each as one undo step. Placement made here is kept by a rebuilt drawing set.
 
+use crate::off_why::Why as _;
 use crate::editor::{Editor, OpFn};
 use crate::ui_kit::Tokens;
 use ddc_geom::{v2, V2};
@@ -20,6 +21,9 @@ pub enum TagDrag {
     Heads(V2, V2),
     /// The elbow of one tag: tag id, press point, current point.
     Elbow(i64, V2, V2),
+    /// An untagged room's automatic label: room, press point, current point, label centre. The
+    /// drop makes it a room tag placed by hand, which can be sent back like any tag.
+    Label(i64, V2, V2, V2),
 }
 
 /// Selected tags of the plan and their drag.
@@ -152,7 +156,7 @@ impl TagSel {
 
     pub fn moved(&mut self, p: V2) {
         match &mut self.drag {
-            Some(TagDrag::Heads(_, to)) | Some(TagDrag::Elbow(_, _, to)) => *to = p,
+            Some(TagDrag::Heads(_, to) | TagDrag::Elbow(_, _, to) | TagDrag::Label(_, _, to, _)) => *to = p,
             None => {}
         }
     }
@@ -179,6 +183,31 @@ impl TagSel {
                 };
                 let off = (to.x - t.anchor.0, to.y - t.anchor.1);
                 run(ed, move |m| m.set_tag_elbow(id, Some(off)).map(|_| 1))
+            }
+            Some(TagDrag::Label(room, from, to, centre)) => {
+                let d = to - from;
+                if d.len() < 1e-9 {
+                    return Ok(false);
+                }
+                // a tag's offset counts from the room's placed point, not from where the label was drawn
+                let (px, py): (f64, f64) = ed
+                    .model
+                    .sql()
+                    .query_row("SELECT px, py FROM room WHERE id=?1", [room], |r| Ok((r.get(0)?, r.get(1)?)))
+                    .map_err(|e| crate::tr("dims.err", &[("e", &e.to_string())]))?;
+                let off = (centre.x + d.x - px, centre.y + d.y - py);
+                let spec = ddc_model::TagSpec {
+                    level: self.level.unwrap_or(ed.level),
+                    host: ddc_model::TagHost::Room(room),
+                    offset: off,
+                    leader: false,
+                };
+                // marked as placed by hand, or a rebuilt drawing set moves it again
+                run(ed, move |m| {
+                    let ids = m.add_tags(&[spec])?;
+                    m.move_tag(ids[0], off)?;
+                    Ok(ids.len())
+                })
             }
             None => Ok(false),
         }
@@ -223,6 +252,12 @@ impl TagSel {
 /// Selection frames, elbow grips and the ghost of a drag in progress.
 pub fn draw_selected(p: &egui::Painter, ed: &Editor, s: &TagSel, to_s: &dyn Fn(V2) -> Pos2, t: &Tokens) {
     let col = t.ov().hover;
+    // a dragged room label has no tag yet: its frame follows the hand
+    if let Some(TagDrag::Label(room, from, to, _)) = s.drag {
+        if let Some(r) = crate::plan_view::room_label_rect(p.ctx(), room) {
+            p.rect_stroke(r.translate(to_s(to) - to_s(from)), 2.0, Stroke::new(1.5, col), egui::StrokeKind::Outside);
+        }
+    }
     for id in &s.ids {
         let Some(tag) = s.tag(ed, *id) else {
             continue;
@@ -322,7 +357,7 @@ pub fn menu(
                 ui.set_min_width(220.0);
                 let mut row = |ui: &mut egui::Ui, key: &str, why: &str, ok: bool, tone: MenuTone, a: Act| {
                     let resp = menu_item(ui, &th, &crate::tr(key, &[]), "", tone, ok);
-                    let resp = if ok || why.is_empty() { resp } else { resp.on_disabled_hover_text(crate::tr(why, &[])) };
+                    let resp = if ok || why.is_empty() { resp } else { resp.why_hover(crate::tr(why, &[])) };
                     if ok {
                         focus_row(ui, &resp);
                         if resp.clicked() {

@@ -14,6 +14,8 @@
  "job.redo_reimport": "una importación grande no se conserva para rehacer: importe el archivo de nuevo",
  "job.cancel": "Cancelar",
  "job.cancelled": "Cancelado, el modelo no ha cambiado",
+ "job.memory.stopped": "Importación detenida: quedaba poca memoria libre. El proyecto no ha cambiado. Cierre otros programas e inténtelo de nuevo.",
+ "job.memory.need": "La importación no se inició: necesita unos {need} MB de memoria libre y hay {free} MB. El proyecto no ha cambiado. Cierre otros programas y vuelva a intentarlo.",
  "job.failed": "Error",
  "job.retry": "Reintentar",
  "job.state.failed": "Error",
@@ -50,5 +52,6 @@
  "ai.stage.family_types": "comprobando los tipos",
  "ai.stage.family_connectors": "comprobando los conectores",
  "ai.stage.family_tests": "ejecutando las pruebas",
- "ai.stage.family_limits": "probando los límites"
+ "ai.stage.family_limits": "probando los límites",
+ "job.title.repair": "Guardando una copia reparada"
 }

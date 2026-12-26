@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Задаргаа зургийн зай",
+ "fsheet.noface": "{at}: ийм нэртэй гадаргуу, нүх алга",
+ "fsheet.front": "Урд талын харагдац",
+ "fsheet.side": "Хажуугийн харагдац",
+ "fsheet.top": "Дээрээс харах",
+ "fsheet.iso": "Изометр харагдац",
+ "fsheet.exploded": "Задаргаа харагдац",
+ "fsheet.parts": "Эд ангийн жагсаалт",
+ "fsheet.part": "Эд анги",
+ "fsheet.size": "Хэмжээ",
+ "fsheet.holes": "Нүхнүүд",
+ "fsheet.depth": "Гүн",
+ "fsheet.through": "нэвт",
+ "fsheet.tolerances": "Хүлцэл",
+ "fsheet.general": "Ерөнхий хүлцэл {t}",
+ "fsheet.worst": "Хамгийн муу тохиолдол",
+ "fsheet.statistical": "Статистик",
+ "fsheet.free": "{part} чөлөөтэй: {axes}",
+ "fsheet.repeats": "{mate} холбоос {earlier}-г давтаж байна"
+}

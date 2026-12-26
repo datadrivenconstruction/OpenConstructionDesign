@@ -45,7 +45,15 @@ impl Model {
         if let Some((_, k)) = self.recipe_of(kind, id)? {
             return Ok(Some((k, KeySource::Script)));
         }
-        if let Some((_, guid)) = self.ext_guid(kind, id)? {
+        let link = self
+            .sql()
+            .query_row(
+                "SELECT guid FROM ext_ref WHERE kind=?1 AND ref=?2 ORDER BY guid LIMIT 1",
+                params![kind, id],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()?;
+        if let Some(guid) = link {
             return Ok(Some((guid, KeySource::Imported)));
         }
         Ok(prop(MINTED_PROP)?.map(|k| (k, KeySource::Minted)))

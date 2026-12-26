@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Javítás alkalmazása",
  "clash_list.err.tol": "Tűrés: adjon meg hosszt (0 vagy több), pl. 50 vagy 2 in",
  "clash_list.sleeve_no_host": "A hüvelyhez a párban fal vagy födém kell",
- "clash_list.err.gap": "Hézag: adjon meg hosszt (0 vagy több), pl. 50 vagy 2 in"
+ "clash_list.err.gap": "Hézag: adjon meg hosszt (0 vagy több), pl. 50 vagy 2 in",
+ "clash_list.fix_all": "Mind javítása, ami ilyen",
+ "clash_list.fix_all_apply": "{n} javítása",
+ "clash_list.fix_all_done": "{found} keresztezésből {fixed} javítva egy lépésben",
+ "clash_list.fix_all_hint": "A választott javítás ugyanazon rendszer minden, azonos elemtípuson átmenő keresztezésére; előbb látja a darabszámot, és egy visszavonás mindent visszaállít",
+ "clash_list.fix_all_none": "Ebben a csoportban nincs mit javítani",
+ "clash_list.fix_all_preview": "{found} keresztezésből {fixable} javítható, {skipped} marad"
 }

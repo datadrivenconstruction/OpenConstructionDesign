@@ -59,6 +59,7 @@ pub struct FrameUniforms {
     pub clip_min: [f32; 4],
     pub clip_max: [f32; 4],
     /// xy: frame size (pixels), z: occlusion frame divisor, w: ground level.
+    /// Before `Renderer::prepare`, z and w carry the ground asked for (`with_ground_at`).
     pub view: [f32; 4],
     /// x: visual style (`VisualStyle::code`), y: face coverage fraction in x-ray,
     /// z > 0.5: section fills are not drawn, w: ortho virtual-eye offset backward.
@@ -68,6 +69,8 @@ pub struct FrameUniforms {
     pub cats: [[f32; 4]; 4],
     /// Daylight indoors (`room::Room`): panes, bounced share, exposure, on; then two rows per pane.
     pub room: [[f32; 4]; crate::room::ROWS],
+    /// Colour + 1 of each painted texture layer (`TextureSet::paint_rows`). Set by `Renderer::prepare`.
+    pub paint: crate::texture::PaintRows,
     /// Sunlight of the realistic style, linear RGB; w: exposure factor of the sky in use
     /// (`with_atmosphere`), applied by `Renderer::prepare`.
     pub sun: [f32; 4],
@@ -125,6 +128,11 @@ pub const POST_SSR: u32 = 4;
 /// Flag in `FrameUniforms::post[0]`: a moving frame has no earlier samples, so its reflections read the
 /// frame before it, moved onto this one with `FrameUniforms::prev_vp`.
 pub const POST_LIVE: u32 = 8;
+/// Flag in `FrameUniforms::post[0]`: no painted ground, what lies below the grade is seen.
+pub const POST_NO_GROUND: u32 = 16;
+/// `FrameUniforms::view[2]` before `prepare`: what ground was asked for.
+const GROUND_OFF: f32 = -1.0;
+const GROUND_AT: f32 = -2.0;
 /// Bloom levels of a moving frame; a still frame builds the whole chain.
 const LIVE_BLOOM_LEVELS: usize = 4;
 
@@ -237,6 +245,7 @@ impl FrameUniforms {
             style: [0.0, 0.45, 0.0, cam.eye_offset()],
             cats: [[1.0; 4]; 4],
             room: [[0.0; 4]; crate::room::ROWS],
+            paint: [[0; 4]; crate::texture::MAX_LAYERS / 4],
             sun: [crate::sky::SUN_DEFAULT[0], crate::sky::SUN_DEFAULT[1], crate::sky::SUN_DEFAULT[2], 1.0],
             post: [0.0, 0.0, 0.0, crate::accum::SUN_RADIUS],
             csm: [Mat4::IDENTITY.to_cols_array_2d(); crate::cascades::MAX_CASCADES],
@@ -349,6 +358,19 @@ impl FrameUniforms {
         self.tone[1] = 0.0;
         self.with_atmosphere(p.atmosphere())
     }
+    /// No painted ground in this frame.
+    pub fn without_ground(mut self) -> Self {
+        self.view[2] = GROUND_OFF;
+        self
+    }
+
+    /// The painted ground at `z` metres instead of the level the model stands on.
+    pub fn with_ground_at(mut self, z: f32) -> Self {
+        self.view[2] = GROUND_AT;
+        self.view[3] = z;
+        self
+    }
+
     /// The frame output paints the sky (and the sun's disc) behind the model instead of leaving
     /// it transparent for the window's own background; only frames of the accumulation path.
     pub fn with_painted_sky(mut self, on: bool) -> Self {
@@ -501,9 +523,8 @@ fn srgb_linear(rgb: [u8; 3]) -> [f32; 4] {
 }
 
 #[cfg(feature = "gpu")]
-// compressed vertex (`vpack`): 21 bits per axis in u16x4, octahedral normal, element, tag
-const VATTR: [wgpu::VertexAttribute; 4] =
-    wgpu::vertex_attr_array![0 => Uint16x4, 1 => Snorm16x2, 2 => Uint32, 3 => Uint32];
+// compressed vertex (`vpack`): x, y, z inside the cluster and the normal number; the rest is in the run table
+const VATTR: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![0 => Uint16x4];
 #[cfg(feature = "gpu")]
 const IATTR: [wgpu::VertexAttribute; 4] =
     wgpu::vertex_attr_array![4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4];
@@ -890,7 +911,7 @@ fn is_dx12(device: &wgpu::Device) -> bool {
 
 #[cfg(feature = "gpu")]
 /// Runs `f` inside an error scope; false means the device rejected what it made.
-fn scoped<T>(device: &wgpu::Device, filter: wgpu::ErrorFilter, f: impl FnOnce() -> T) -> (T, bool) {
+pub(crate) fn scoped<T>(device: &wgpu::Device, filter: wgpu::ErrorFilter, f: impl FnOnce() -> T) -> (T, bool) {
     device.push_error_scope(filter);
     let v = f();
     let ok = pollster::block_on(device.pop_error_scope()).is_none();
@@ -1139,11 +1160,19 @@ pub struct Renderer {
     linking: bool,
     shader: wgpu::ShaderModule,
     main_layout: wgpu::PipelineLayout,
+    /// Of the depth programs, for every `Feat`: one layout, so a rebuilt set cannot drift from the first.
+    depth_layout: wgpu::PipelineLayout,
     /// The main layout plus the texture group; only the realistic pipeline uses it.
     real_layout: wgpu::PipelineLayout,
     tex: crate::texture_gpu::TextureBank,
     tex_seen: u64,
+    /// Revision and rows of the painted layers: the flat styles need them without any picture.
+    paint_seen: u64,
+    paint: crate::texture::PaintRows,
     anchor_seen: u64,
+    /// Meshes of the last scene whose round bodies are not yet looked for.
+    round_src: Option<(Vec<std::sync::Arc<crate::scene::SceneMesh>>, Vec<crate::chunks::Instanced>)>,
+    round_cache: crate::round::RoundCache,
     /// Point clouds: the points of the next frame and their GPU copy.
     points_next: Option<crate::points::PointFrame>,
     points: crate::points::PointPass,
@@ -1190,12 +1219,15 @@ pub struct Renderer {
     accum_max: u32,
     /// Fewest samples a converging frame stops at on this adapter (software rasteriser).
     pub(crate) accum_cap: Option<u32>,
+    /// A fixed shift of the whole picture, output pixels (`set_nudge`).
+    nudge: (f32, f32),
     /// Sun shadows are drawn (by the quality of the last frame).
     pub shadow: bool,
     uniforms: wgpu::Buffer,
     bind_group: wgpu::BindGroup,
     /// Group 0 layout: re-creating the selection texture rebuilds `bind_group` with it.
     frame_bgl: wgpu::BindGroupLayout,
+    no_groups: NoGroups,
     /// The whole selection (`selset`), uploaded on change.
     sel: crate::selset::SelGpu,
     /// Show-as-built animation state (`reveal`); idle while no timeline is set.
@@ -1218,6 +1250,11 @@ pub struct Renderer {
     /// What the last frame drew: uniforms (camera, style, section box), size, chunk generation
     /// and uploads, selection generation.
     rest_key: Option<RestKey>,
+    /// Foliage time of the still frame being gathered.
+    still_wind: f32,
+    /// Foliage time of the last frame drawn.
+    #[cfg(test)]
+    pub(crate) drawn_wind: f32,
     /// Frames actually drawn (the resting ones skipped are not counted).
     redraws: u64,
     /// Sun shadow maps drawn.
@@ -1247,6 +1284,7 @@ struct ViewState {
     hiz: Option<crate::hiz::HizCapture>,
     last_cam: Option<(Mat4, Vec3)>,
     rest_key: Option<RestKey>,
+    still_wind: f32,
     motion: crate::perf::Motion,
     fx: Option<FrameFx>,
     /// The frame's bind groups hold this view's own shadow map.
@@ -1295,6 +1333,14 @@ fn occlusion_allowed(u: &FrameUniforms, ground: f32) -> bool {
         && u.style[0] <= 2.5
         && u.eye[2] > ground
         && u.cats.iter().flatten().all(|&c| c == 0.0 || c >= 1.0)
+}
+
+#[cfg(feature = "gpu")]
+/// Placements are tested against depth only where the pre-pass holds every sample of the picture:
+/// it has one sample a pixel, so a multisampled frame, moving or still, could lose what covers
+/// only some samples of a pixel. Such frames are culled by the frustum alone.
+fn placement_occlusion(depth_usable: bool, samples: u32) -> bool {
+    depth_usable && samples == 1
 }
 
 #[cfg(feature = "gpu")]
@@ -1454,10 +1500,13 @@ impl Renderer {
                 push_constant_ranges: &[],
             })
         };
-        let depth_only = pl(&[&frame_bgl]);
-        let main_layout = pl(&[&frame_bgl, &layouts.main]);
         let tex = crate::texture_gpu::TextureBank::empty(device);
-        let real_layout = pl(&[&frame_bgl, &layouts.main, &tex.bgl]);
+        // every mesh program reads the vertex table of its run at group 3, so the groups below it
+        // are part of every layout
+        let no_groups = NoGroups::new(device);
+        let depth_only = pl(&[&frame_bgl, &no_groups.empty_bgl, &no_groups.empty_bgl, &no_groups.table_bgl]);
+        let main_layout = pl(&[&frame_bgl, &layouts.main, &tex.bgl, &no_groups.table_bgl]);
+        let real_layout = pl(&[&frame_bgl, &layouts.main, &tex.bgl, &no_groups.table_bgl]);
         let ssao_layout = pl(&[&frame_bgl, &layouts.ssao]);
         let comp_layout = pl(&[&frame_bgl, &layouts.comp]);
         let bloom_layout = pl(&[&frame_bgl, &layouts.bloom]);
@@ -1567,10 +1616,15 @@ impl Renderer {
             linking: false,
             shader,
             main_layout,
+            depth_layout: depth_only,
             real_layout,
             tex,
             tex_seen: 0,
+            paint_seen: 0,
+            paint: [[0; 4]; crate::texture::MAX_LAYERS / 4],
             anchor_seen: 0,
+            round_src: Some((scene.meshes.clone(), scene.instanced.clone())),
+            round_cache: Default::default(),
             points_next: None,
             points: crate::points::PointPass::new(),
             cut: {
@@ -1606,10 +1660,12 @@ impl Renderer {
             accum: Default::default(),
             accum_max: 1,
             accum_cap: None,
+            nudge: (0.0, 0.0),
             shadow: true,
             uniforms,
             bind_group,
             frame_bgl,
+            no_groups,
             sel,
             chunks,
             bounds: scene.bounds,
@@ -1619,6 +1675,9 @@ impl Renderer {
             shadow_key: None,
             shadow_base: None,
             rest_key: None,
+            still_wind: 0.0,
+            #[cfg(test)]
+            drawn_wind: 0.0,
             redraws: 0,
             shadow_draws: 0,
             work: Work::default(),
@@ -1661,6 +1720,7 @@ impl Renderer {
                     hiz: self.hiz.is_some().then(|| crate::hiz::HizCapture::new(device)),
                     last_cam: None,
                     rest_key: None,
+                    still_wind: 0.0,
                     motion: Default::default(),
                     fx: self.fx,
                     shadow_map: None,
@@ -1683,6 +1743,7 @@ impl Renderer {
             hiz: std::mem::replace(&mut self.hiz, next.hiz),
             last_cam: self.last_cam.take(),
             rest_key: self.rest_key.take(),
+            still_wind: self.still_wind,
             motion,
             fx: std::mem::replace(&mut self.fx, next.fx),
             shadow_map: std::mem::replace(&mut self.shadow_map, next.shadow_map),
@@ -1697,6 +1758,7 @@ impl Renderer {
         self.frame = next.frame;
         self.last_cam = next.last_cam;
         self.rest_key = next.rest_key;
+        self.still_wind = next.still_wind;
         self.bg_epoch = next.bg_epoch;
         self.view = slot;
         // the selection texture was re-created while this view was parked
@@ -1753,6 +1815,7 @@ impl Renderer {
     /// Drops the targets of a 3D view that is gone.
     pub fn forget_view(&mut self, slot: u32) {
         self.parked.remove(&slot);
+        self.chunks.forget_cull_view(slot);
     }
 
     /// The view `prepare` drew last.
@@ -1821,6 +1884,12 @@ impl Renderer {
 
     /// Occlusion culling from the depth snapshot of earlier frames (needs non-blocking buffer
     /// readback: not for GL).
+    /// Shifts every following frame by a part of a pixel; a picture averaged from a grid of
+    /// shifts has the edges of a larger one and needs no larger targets.
+    pub fn set_nudge(&mut self, dx: f32, dy: f32) {
+        self.nudge = (dx, dy);
+    }
+
     pub fn set_occlusion(&mut self, device: &wgpu::Device, on: bool) {
         self.chunks.cfg.occlusion = on;
         if on && self.hiz.is_none() {
@@ -1866,6 +1935,7 @@ impl Renderer {
     /// New scene: only chunks with changed content are uploaded to the GPU.
     pub fn set_scene(&mut self, device: &wgpu::Device, scene: &Scene) {
         self.chunks.sync(device, scene);
+        self.round_src = Some((scene.meshes.clone(), scene.instanced.clone()));
         self.cut.set(device, &scene.cut_lines);
         self.bounds = scene.bounds;
         self.grade = scene.grade();
@@ -1875,6 +1945,11 @@ impl Renderer {
     /// Depth snapshot of a previous frame usable for a camera `vp` (city layer refinement).
     pub fn occlusion_snapshot(&self, vp: &Mat4) -> Option<&crate::perf::HiZ> {
         self.hiz.as_ref().and_then(|h| h.usable(vp))
+    }
+
+    /// GPU bytes of the materials' relief and roughness maps; 0 when no material has one.
+    pub fn surface_map_bytes(&self) -> u64 {
+        self.tex.map_bytes
     }
 
     /// Every edge line on any adapter, as pictures that are kept are drawn (export, video, report).
@@ -1892,6 +1967,19 @@ impl Renderer {
         // GL takes flat values from the last vertex of a triangle, the others — from the first
         self.chunks
             .set_provoke_last(info.backend == wgpu::Backend::Gl);
+    }
+
+    /// Placement culling by what the adapter can do (`Adapter::get_downlevel_capabilities`):
+    /// compute frustum + depth-pyramid culling with indirect draws, or CPU frustum culling
+    /// without compute or on a device opened with too small limits (WebGL2, GL). `DDC_PLACE_CULL=0` or None keeps every placement drawn.
+    pub fn set_placement_cull(&mut self, device: &wgpu::Device, down: Option<wgpu::DownlevelFlags>) {
+        let off = std::env::var("DDC_PLACE_CULL").is_ok_and(|v| v == "0");
+        self.chunks.enable_placement_cull(device, down.filter(|_| !off));
+    }
+
+    /// Placement culling is set up (on the GPU or the CPU path).
+    pub fn placement_culling(&self) -> bool {
+        self.chunks.placement_culling()
     }
 
     /// Scene instances: each matrix draws the whole mesh once more (the basis for instancing).
@@ -2118,12 +2206,7 @@ impl Renderer {
     fn build_geo(&self, device: &wgpu::Device, feat: Feat) -> Geo {
         #[cfg(test)]
         self.geo_builds.set(self.geo_builds.get() + 1);
-        let depth_only = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: None,
-            bind_group_layouts: &[&self.frame_bgl],
-            push_constant_ranges: &[],
-        });
-        let ps = depth_programs(&depth_only, &self.shader, feat);
+        let ps = depth_programs(&self.depth_layout, &self.shader, feat);
         let built = build_parallel(device, &ps).unwrap_or_else(|| ps.iter().map(|&p| build_pipeline(device, p)).collect());
         let [shadow, prepass, ground]: [wgpu::RenderPipeline; 3] =
             built.try_into().unwrap_or_else(|_| unreachable!("three descriptors"));
@@ -2485,6 +2568,7 @@ impl Renderer {
             if let Some((rev, set)) = crate::texture::current(self.tex_seen) {
                 self.tex_seen = rev;
                 let ok = self.tex.load(device, queue, &set);
+                self.chunks.set_reserved(self.tex.map_bytes);
                 self.health.textures_failed = !ok;
                 self.unrest();
             }
@@ -2495,6 +2579,13 @@ impl Renderer {
             }
         }
         let tex_on = tex_on && self.tex.layers > 0;
+        // looked for only once pictures are shown: other styles pay nothing
+        if let Some((meshes, instanced)) = self.round_src.take_if(|_| tex_on) {
+            let rounds = self.round_cache.find(&meshes, &instanced);
+            if self.tex.set_rounds(device, queue, &rounds) {
+                self.unrest();
+            }
+        }
         let ghosts = u.has_ghosts() && self.ensure_ghost(device, set);
         // ready before motion needs it: compiling during a drag would hitch
         if key.samples > 1 && !self.chunks.moving() {
@@ -2510,7 +2601,10 @@ impl Renderer {
         // the open ground lies at the site level in every style, so a building stands on its shadow;
         // a section box or an eye below it keeps the plane under the whole model
         let site = !u.is_cut() && u.eye[2] > self.grade;
-        let ground = if site { self.grade } else { self.bounds.map_or(0.0, |b| b.min.z.min(0.0)) } - 0.012;
+        let auto = if site { self.grade } else { self.bounds.map_or(0.0, |b| b.min.z.min(0.0)) };
+        let (wanted, height) = (u.view[2], u.view[3]);
+        let painted = wanted != GROUND_OFF;
+        let ground = if wanted == GROUND_AT { height } else { auto } - 0.012;
         let sel_new = self.sel.sync(device, queue);
         let anim_new = self.anim.sync(device, queue);
         if sel_new || anim_new {
@@ -2518,8 +2612,14 @@ impl Renderer {
             self.sel_epoch += 1;
             self.bg_epoch = self.sel_epoch;
         }
-        let mut u = (*u).with_selection_set(self.sel.ranges(), self.sel.generation());
+        let mut u = (*u).with_selection_set(self.sel.ranges(), self.sel.generation()).with_jitter(self.nudge.0, self.nudge.1, full);
         u.sel_n[3] = self.anim.state.tag();
+        if let Some((rev, set)) = crate::texture::current(self.paint_seen) {
+            self.paint_seen = rev;
+            self.paint = set.paint_rows();
+            self.unrest();
+        }
+        u.paint = self.paint;
         let l = Vec3::from_slice(&u.light_dir[..3]);
         let inv_vp = Mat4::from_cols_array_2d(&u.inv_view_proj);
         u.light_vp = self
@@ -2533,6 +2633,8 @@ impl Renderer {
         // haze is a perspective cue: none in an orthographic view
         if u.style[3] > 0.0 {
             u.sky[1][3] = 0.0;
+            u.sky[0][3] = 0.0;
+            u.live[2] = 0.0;
         }
         u.look = edge_look(size.1, fx.ao != crate::graphics::AoMode::Off);
         // soft penumbra only where the shadow map is large enough to pay for it
@@ -2549,6 +2651,9 @@ impl Renderer {
             if fx.reflections {
                 flags |= POST_SSR;
             }
+        }
+        if !painted {
+            flags |= POST_NO_GROUND;
         }
         u.post[0] = flags as f32;
         u.post[1] = if key.hdr && fx.bloom { crate::accum::BLOOM_STRENGTH * u.grade_bloom() } else { 0.0 };
@@ -2610,6 +2715,7 @@ impl Renderer {
         // the window size, not the scaled one: a scale step must not change the level of detail
         self.chunks.cull(vp, full, eye, hiz_now);
         self.chunks.pump(device, queue);
+        self.chunks.flush_tables(queue, self.view);
         // while a large model is moving — no corner occlusion and no shadow recomputation
         let lean = self.chunks.is_big() && self.chunks.moving();
         let ssao = u.params[2] > 0.5 && !lean;
@@ -2630,8 +2736,11 @@ impl Renderer {
         let live = fx.shadows_live && (!self.chunks.is_big() || self.chunks.settled());
         // the map stands for another plain sun or content: a change, not a sample
         let base_due = self.shadow && self.shadow_base != Some(shadow_base) && (live || self.shadow_key.is_none());
+        // the running foliage time is no change of the picture: it would restart the still at every frame
+        let mut timeless = u;
+        timeless.wind[1] = 0.0;
         let rest = (
-            bytemuck::bytes_of(&u).to_vec(),
+            bytemuck::bytes_of(&timeless).to_vec(),
             size,
             self.chunks.generation(),
             self.chunks.upload_epoch(),
@@ -2658,6 +2767,12 @@ impl Renderer {
         self.points_drawn = self.points.rev();
         let same = self.rest_key.as_ref() == Some(&rest) && !points_new && !oit_new;
         self.rest_key = Some(rest);
+        // every sample of a still shows the crowns where its first one had them
+        if same {
+            u.wind[1] = self.still_wind;
+        } else {
+            self.still_wind = u.wind[1];
+        }
         // a full idle frame is already on screen: the same passes over the whole model would give the same pixels
         // every view keeps its own frame, so a resting pane is never drawn again; on the
         // accumulation path the still frame gathers samples up to `accum_max` first
@@ -2726,6 +2841,10 @@ impl Renderer {
             // a map not redrawn this frame is read with the cameras it was drawn with
             (u.csm, u.csm_far) = (k.csm, k.csm_far);
         }
+        #[cfg(test)]
+        {
+            self.drawn_wind = u.wind[1];
+        }
         queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&u));
         if shadow_due && u.csm_far[3] > 1.5 {
             self.ensure_cascade_groups(device, u.csm_far[3] as usize);
@@ -2751,6 +2870,14 @@ impl Renderer {
         let pipes = &self.sets[set];
         // the pre-pass and the main pass
         let mut work = Work { passes: 2, ..Work::default() };
+        // placements: vertices moved by show-as-built offsets or wind leave every box, so all are drawn then
+        let still = u.sel_n[3] & 0xFF_FFFF == 0 && u.wind[0] <= 0.0;
+        let exact_vp = Mat4::from_cols_array_2d(&u.view_proj);
+        self.chunks.set_cull_view(self.view);
+        let hide = placement_occlusion(occlusion, key.samples);
+        self.chunks.cull_placements(device, queue, exact_vp, size, hide, still);
+        let two_pass = self.chunks.placement_cull_gpu();
+        self.chunks.run_cull_early(enc);
         if let (true, Some((px, shadow_view))) = (shadow_due, self.shadow_map.as_ref()) {
             work.passes += 1;
             let n = u.csm_far[3] as u32;
@@ -2770,12 +2897,14 @@ impl Renderer {
                     }
                     pass.set_viewport((i as u32 * px) as f32, 0.0, *px as f32, *px as f32, 0.0, 1.0);
                     pass.set_bind_group(0, group, &[]);
+                    self.no_groups.bind_depth(&mut pass);
                     work.shadow += self.chunks.draw_opaque(&mut pass, true);
                 }
             } else {
                 let mut pass = depth_pass(enc, shadow_view, None);
                 pass.set_pipeline(&self.shadow_pipeline);
                 pass.set_bind_group(0, &self.bind_group, &[]);
+                self.no_groups.bind_depth(&mut pass);
                 work.shadow += self.chunks.draw_opaque(&mut pass, true);
             }
         }
@@ -2783,10 +2912,28 @@ impl Renderer {
             let mut pass = depth_pass(enc, &f.depth1, Some(&f.seen));
             pass.set_pipeline(&self.prepass_pipeline);
             pass.set_bind_group(0, &self.bind_group, &[]);
+            self.no_groups.bind_depth(&mut pass);
             work.prepass = self.chunks.draw_prepass(&mut pass);
-            // ground in depth: occlusion at wall bases and a silhouette outline on it
-            pass.set_pipeline(&self.prepass_ground);
-            pass.draw(0..6, 0..1);
+            // ground in depth: occlusion at wall bases and a silhouette outline on it; with placement
+            // culling it comes after the pyramid: the ground is not always drawn opaque, so it hides nothing
+            if !two_pass && painted {
+                pass.set_pipeline(&self.prepass_ground);
+                pass.draw(0..6, 0..1);
+            }
+        }
+        if two_pass {
+            // what was hidden last frame and shows now: tested against this frame's depth, drawn on top
+            work.passes += 1;
+            self.chunks.run_cull_late(device, enc, &f.depth1);
+            let mut pass = depth_pass_load(enc, &f.depth1, &f.seen);
+            pass.set_pipeline(&self.prepass_pipeline);
+            pass.set_bind_group(0, &self.bind_group, &[]);
+            self.no_groups.bind_depth(&mut pass);
+            work.prepass += self.chunks.draw_prepass_late(&mut pass);
+            if painted {
+                pass.set_pipeline(&self.prepass_ground);
+                pass.draw(0..6, 0..1);
+            }
         }
         if ssao {
             work.passes += 1;
@@ -2837,6 +2984,8 @@ impl Renderer {
         });
         pass.set_bind_group(0, &self.bind_group, &[]);
         pass.set_bind_group(1, &f.main_bg[wk], &[]);
+        pass.set_bind_group(2, &self.tex.bg, &[]);
+        pass.set_bind_group(3, &self.no_groups.table.group, &[0]);
         let xray = u.style[0] > 3.5;
         let faces = if xray { &pipes.xray } else { pipes.real.as_ref().filter(|_| real).unwrap_or(&pipes.mesh) };
         if let Some(ghost) = pipes.ghost.as_ref().filter(|_| ghosts) {
@@ -2846,20 +2995,17 @@ impl Renderer {
                 + self.chunks.draw_glass(&mut pass);
         }
         pass.set_pipeline(faces);
-        if real {
-            pass.set_bind_group(2, &self.tex.bg, &[]);
-        }
         work.faces = self.chunks.draw_opaque(&mut pass, false) + self.chunks.draw_impostors(&mut pass);
         pass.set_pipeline(if xray { &pipes.xray_lines } else { &pipes.lines });
         // the drawing aids stay out of a picture
         work.lines = self.chunks.draw_lines(&mut pass, fx.edges, !fx.realistic && !ghosts);
         self.points.draw(&mut pass, key.samples, key.format());
-        if q != Quality::Off {
+        if q != Quality::Off && painted {
             pass.set_pipeline(&pipes.ground);
             pass.draw(0..6, 0..1);
         }
         if self.chunks.has_glass() && !oit {
-            // the realistic HDR glass keeps its sun glint above white (group 2 is bound with `real`)
+            // the realistic HDR glass keeps its sun glint above white (group 2 holds the material pictures)
             let glass = pipes.real_glass.as_ref().filter(|_| real && !xray).unwrap_or(&pipes.glass);
             pass.set_pipeline(glass);
             work.glass = self.chunks.draw_glass(&mut pass);
@@ -2871,6 +3017,8 @@ impl Renderer {
             let groups = [&self.bind_group, &f.main_bg[wk]];
             let glass = std::cell::Cell::new(0);
             self.oit.draw(&self.oit_view, enc, (&f.msaa_depth, &f.color), (key.samples, key.format()), groups, |p| {
+                p.set_bind_group(2, &self.tex.bg, &[]);
+                p.set_bind_group(3, &self.no_groups.table.group, &[0]);
                 glass.set(glass.get() + self.chunks.draw_glass(p));
             });
             work.passes += 2;
@@ -2941,6 +3089,11 @@ impl Renderer {
     /// frames go out as one sample.
     pub fn hdr_available(&self) -> bool {
         self.hdr_pipes.is_some()
+    }
+
+    /// As `accumulating`, for any pane of a split view, not only the one prepared last.
+    pub fn accumulating_any(&self) -> bool {
+        self.accumulating() || self.parked.values().any(|v| v.accum.converging(v.accum_max))
     }
 
     /// Samples averaged into the current view's frame (1 off the accumulation path).
@@ -3049,6 +3202,56 @@ fn color_pass<'a>(
 }
 
 #[cfg(feature = "gpu")]
+/// Stand-ins for the groups a mesh program does not use, and for the vertex table of the draws
+/// without vertices (the ground).
+struct NoGroups {
+    empty_bgl: wgpu::BindGroupLayout,
+    empty_bg: wgpu::BindGroup,
+    table_bgl: wgpu::BindGroupLayout,
+    table: crate::vpack::Page,
+}
+
+#[cfg(feature = "gpu")]
+impl NoGroups {
+    fn new(device: &wgpu::Device) -> Self {
+        let empty_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: None, entries: &[] });
+        let empty_bg = device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &empty_bgl, entries: &[] });
+        let table_bgl = crate::vpack::table_layout(device);
+        // a new texture reads as zeros
+        let starts = crate::vpack::table_starts(device);
+        let table = crate::vpack::Page::new(device, &table_bgl, &starts, (1, 1), 1);
+        Self { empty_bgl, empty_bg, table_bgl, table }
+    }
+
+    fn bind_depth(&self, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_bind_group(1, &self.empty_bg, &[]);
+        pass.set_bind_group(2, &self.empty_bg, &[]);
+        pass.set_bind_group(3, &self.table.group, &[0]);
+    }
+}
+
+#[cfg(feature = "gpu")]
+/// Depth pass that keeps what the previous depth pass wrote.
+fn depth_pass_load<'a>(
+    enc: &'a mut wgpu::CommandEncoder,
+    view: &'a wgpu::TextureView,
+    seen: &'a wgpu::TextureView,
+) -> wgpu::RenderPass<'a> {
+    let keep = wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store };
+    enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("ddc-depth-late"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: seen, resolve_target: None, ops: keep })],
+        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+            view,
+            depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store }),
+            stencil_ops: None,
+        }),
+        timestamp_writes: None,
+        occlusion_query_set: None,
+    })
+}
+
+#[cfg(feature = "gpu")]
 fn depth_pass<'a>(
     enc: &'a mut wgpu::CommandEncoder,
     view: &'a wgpu::TextureView,
@@ -3081,9 +3284,43 @@ fn depth_pass<'a>(
     })
 }
 
+#[cfg(all(test, feature = "gpu"))]
+mod placement_tests {
+    #[test]
+    fn a_multisampled_frame_is_not_tested_against_depth() {
+        use super::placement_occlusion as of;
+        assert!(of(true, 1) && !of(false, 1));
+        assert!(!of(true, 4) && !of(true, 2));
+    }
+}
+
 #[cfg(all(test, feature = "gpu", not(target_arch = "wasm32")))]
 mod feat_tests {
     use super::{Feat, Renderer, Scene};
+
+    /// Every set of model programs links; a rejected one is reported in the device's own words.
+    #[test]
+    fn the_model_programs_of_every_feature_set_link() {
+        let rig = crate::synth::rig(crate::synth::env_backends(), (16, 16), crate::renderer::Quality::Off, Default::default());
+        let rig = match pollster::block_on(rig) {
+            Ok(r) => r,
+            Err(e) => return crate::reveal_export::gpu_skipped(&e),
+        };
+        let device = &rig.device;
+        let r = Renderer::new(device, rig.targets(), &Scene::new(Vec::new()));
+        let mut bad = Vec::new();
+        for cut in [true, false] {
+            for sun in [2, 1, 0] {
+                let feat = Feat { cut, sun };
+                device.push_error_scope(wgpu::ErrorFilter::Validation);
+                drop(r.build_geo(device, feat));
+                if let Some(e) = pollster::block_on(device.pop_error_scope()) {
+                    bad.push(format!("{feat:?}: {e}"));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
 
     /// The frame of the first cut, or of switching shadows on, links nothing on a graphics card.
     #[test]

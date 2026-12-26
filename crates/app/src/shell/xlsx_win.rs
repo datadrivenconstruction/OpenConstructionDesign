@@ -4,6 +4,8 @@
 //! applying (added / changed / deleted, cell list, errors with addresses like `Sheet!A1`).
 //! Live link: while the window is open the workbook is polled once a second; once it is saved
 //! the preview is rebuilt, no wizard. Unknown columns become parameter suggestions.
+use crate::off_why::Why as _;
+use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -1187,10 +1189,10 @@ fn linked_footer(ui: &mut egui::Ui, lang: Lang, busy: bool) -> [bool; 3] {
     kit::dialog_footer(ui, |ui| {
         // Enter stays with the model: this panel sits beside the viewport
         let r = kit::primary_button(ui, l(lang, "xlw.synchronize"), !busy);
-        out[0] = r.on_disabled_hover_text(l(lang, "xlw.export_running")).clicked();
+        out[0] = r.why_hover(l(lang, "xlw.export_running")).clicked();
         let r = ui.add_enabled_ui(!busy, |ui| kit::secondary_button(ui, l(lang, "xlw.export_again"))).inner;
         let r = r.on_hover_text(l(lang, "xlw.rewrite_the_workbook_from_the_mode"));
-        out[1] = r.on_disabled_hover_text(l(lang, "xlw.export_running")).clicked();
+        out[1] = r.why_hover(l(lang, "xlw.export_running")).clicked();
         out[2] = kit::cancel_button(ui, l(lang, "xlw.close")).clicked();
     });
     out
@@ -1254,7 +1256,7 @@ fn footer_tail(
                 let r = ui
                     .add_enabled_ui(!busy, |ui| ddc_ui::widgets::checkbox(ui, &th, &mut v, label))
                     .inner;
-                if r.on_hover_text(tip).on_disabled_hover_text(tip).changed() {
+                if r.on_hover_text(tip).why_hover(tip).changed() {
                     flipped = Some(v);
                 }
             }
@@ -1707,7 +1709,7 @@ impl EditorApp {
                 ui.add(egui::Label::new(t("xlcell.intro")).wrap());
                 ui.add_space(SP_SM);
                 egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
-                    egui::Grid::new("xlcell_notes").striped(true).show(ui, |ui| {
+                    egui::Grid::new("xlcell_notes").striped(true).show_sided(ui, "xlcell_notes", |ui| {
                         for h in ["xlcell.col_sheet", "xlcell.col_row", "xlcell.col_col", "xlcell.col_id", "xlcell.col_what"] {
                             ui.label(RichText::new(t(h)).strong());
                         }
@@ -2272,7 +2274,7 @@ impl EditorApp {
                 if idle { "xlsx_preview" } else { PREVIEW_WORK_GEOM },
                 title,
                 class,
-            )
+            ).left_to_right("number table preview")
                 .id(win_id)
                 .size(if idle {
                     [super::xlsx_idle::width(idle), 0.0]
@@ -2508,7 +2510,7 @@ impl EditorApp {
                                         let room = (ui.available_width() - tail)
                                             .max(ddc_ui::theme::control::CHECK);
                                         // all its rows refused: shown, never tickable
-                                        ui.add_enabled_ui(!p.blocked(), |ui| {
+                                        crate::off_why::gate(ui, !p.blocked(), "errors", |ui| {
                                             ui.set_max_width(room);
                                             let on = &mut p.accept;
                                             ddc_ui::widgets::checkbox(ui, &cth, on, &what);
@@ -2617,7 +2619,7 @@ impl EditorApp {
                                         (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Space))
                                     });
                                     let r = match why {
-                                        Some(w) => r.on_disabled_hover_text(w),
+                                        Some(w) => r.why_hover(w),
                                         None => r,
                                     };
                                     let click = pointer_click(r.clicked(), en, sp);
@@ -2633,7 +2635,7 @@ impl EditorApp {
                                 // blocking errors are listed on click; matches are decided in the table
                                 let r = kit::primary_button(ui, text, !busy && nerr > 0);
                                 let r = match why {
-                                    Some(w) => r.on_disabled_hover_text(w),
+                                    Some(w) => r.why_hover(w),
                                     None => r,
                                 };
                                 if r.clicked() {
@@ -2641,7 +2643,7 @@ impl EditorApp {
                                 }
                             }
                             (FK::Sync, Role::Primary) => {
-                                if kit::primary_button(ui, text, !busy).clicked() {
+                                if kit::primary_button(ui, text, !busy).why_off("busy").clicked() {
                                     reload = true;
                                 }
                             }
@@ -2650,15 +2652,15 @@ impl EditorApp {
                                 let r = ui
                                     .add_enabled_ui(!busy, |ui| kit::secondary_button(ui, l(lang, "xlw.synchronize")))
                                     .inner;
-                                if r.on_hover_text(tip).on_disabled_hover_text(tip).clicked() {
+                                if r.on_hover_text(tip).why_hover(tip).clicked() {
                                     reload = true;
                                 }
                             }
                             (FK::DeleteMissing, _) => {
                                 // quiet, click only: turns the flag on, the list is rebuilt
                                 let tip = l(lang, "xlw.not_in_book_tip");
-                                let r = kit::danger_button(ui, text, !busy);
-                                if r.on_hover_text(tip).on_disabled_hover_text(tip).clicked() {
+                                let r = kit::danger_button(ui, text, !busy).why_off("busy");
+                                if r.on_hover_text(tip).why_hover(tip).clicked() {
                                     reload |= set_delete_missing(&mut pv, true);
                                 }
                             }

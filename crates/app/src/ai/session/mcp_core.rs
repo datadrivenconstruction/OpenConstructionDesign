@@ -78,11 +78,21 @@ impl Core {
             } else if agent_only || !self.hot_of(&actor) {
                 self.finish_burst();
             }
+            // never the chat's switch: the project's saved yes, and where the window keeps an
+            // answer for this agent, that answer too
+            let pictures = pictures
+                && self.agent_pictures.as_ref().map_or(true, |a| {
+                    let key = super::super::picture_consent::agent_key(&call.client);
+                    super::super::picture_consent::allowed(a, &key, false)
+                });
+            self.agent = Some(fmt::text(&call.client));
+            self.batch_left = 0;
             self.drafts.in_mcp = true;
             let chat = std::mem::replace(&mut self.allow_snapshots, Arc::new(AtomicBool::new(pictures)));
             let mut out = self.agent_outcome(&call.name, &call.args, &actor, Caller::Agent);
             self.allow_snapshots = chat;
             self.drafts.in_mcp = false;
+            self.agent = None;
             // renders are not behind the switch: an agent without the yes still gets none
             if !pictures && !out.images.is_empty() {
                 out.images.clear();
@@ -127,6 +137,7 @@ impl Core {
             mcp_tools::split_handle(raw)
         };
         let args = registry::spread_shared(name, &args).unwrap_or(args);
+        let args = registry::find(name).and_then(|c| catalog::aliased(c.spec, &args)).unwrap_or(args);
         // agents may ask for images whatever the chat profile says
         let cmd = match registry::gate_as(name, &args, caller, ceiling, true) {
             Ok(c) => c,
@@ -149,12 +160,12 @@ impl Core {
                 mcp_tools::REQUEST_APPLY => self.request_apply(actor),
                 mcp_tools::OPS_DRY_RUN => self.ops_dry_run(actor, &args),
                 mcp_tools::OPS_PROPOSE => self.ops_propose(actor, &args),
-                mcp_tools::PROJECT_INFO => self.project_info(),
+                mcp_tools::PROJECT_INFO => self.draft_seen(actor, |c| c.project_info()),
                 mcp_tools::JOURNAL_READ => self.journal_read(&args),
-                mcp_tools::EXPORT_IFC => self.export_ifc_tool(&args),
-                mcp_tools::EXPORT_ENERGY => self.export_energy_tool(&args),
-                mcp_tools::EXPORT_PDF => self.export_pdf_tool(&args),
-                mcp_tools::EXPORT_XLSX => self.export_xlsx_tool(&args),
+                mcp_tools::EXPORT_IFC => self.export_applied(actor, |c| c.export_ifc_tool(&args)),
+                mcp_tools::EXPORT_ENERGY => self.export_applied(actor, |c| c.export_energy_tool(&args)),
+                mcp_tools::EXPORT_PDF => self.export_applied(actor, |c| c.export_pdf_tool(&args)),
+                mcp_tools::EXPORT_XLSX => self.export_applied(actor, |c| c.export_xlsx_tool(&args)),
                 mcp_tools::SAVE_PROJECT => self.save_project_tool(),
                 mcp_tools::PLAN_STATUS => self.plan_status(actor),
                 other => CmdError::from_text(&format!("unknown tool: {other}")).outcome(),

@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Cambiar con palabras: {only}",
+ "ai.sel_edit.hint": "p. ej. que abra hacia el pasillo",
+ "ai.sel_edit.send": "Cambiar",
+ "ai.sel_edit.cancel": "Cancelar",
+ "ai.sel_edit.no_key": "Conecte primero un modelo de IA",
+ "ai.sel_edit.connect": "Conectar",
+ "ai.sel_edit.busy": "El asistente sigue trabajando",
+ "ai.sel_edit.only": "Solo: {only}",
+ "ai.sel_edit.only_tip": "El asistente cambia solo estos elementos. Haga clic para quitar el límite.",
+ "ai.sel_edit.refused": "Sin cambios: esta edición se limita a {only}."
+}

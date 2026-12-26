@@ -216,9 +216,10 @@
  "whereis.view.filters": "Nézetszűrők",
  "whereis.arch.solid_extrusion": "Tömör forma",
  "whereis.arch.skylight": "Tetőablak",
- "whereis.arch.roof": "Csonkolt nyeregtető, nyeregtető, félnyeregtető",
+ "whereis.arch.roof": "Kontyolt tető, Nyeregtető, Félnyeregtető, Tető alaprajz szerint, Tető körvonala",
  "whereis.help.whats_new": "Kiadási jegyzetek",
  "whereis.app.tips": "Tippek",
  "whereis.app.messages": "Értesítések, üzenetnapló",
- "cmd.app.messages": "Üzenetek"
+ "cmd.app.messages": "Üzenetek",
+ "whereis.help.licenses": "Verzió, Névjegy, Build, Programinformáció"
 }

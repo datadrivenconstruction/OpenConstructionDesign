@@ -297,7 +297,7 @@ pub fn frame(app: &EditorApp, ctx: &egui::Context) {
     let c = &app.sh.cat;
     let mut open = true;
     let mut close = false;
-    kit::Dialog::new("licenses", c.t("about.licenses.title"), DialogSize::Tool)
+    kit::Dialog::new("licenses", c.t("about.licenses.title"), DialogSize::Tool).left_to_right("preview of licence texts")
         .open(&mut open)
         .stable()
         .show(ctx, |ui| {

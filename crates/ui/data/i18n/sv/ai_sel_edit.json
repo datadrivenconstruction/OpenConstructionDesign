@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Ändra med ord: {only}",
+ "ai.sel_edit.hint": "t.ex. öppna mot korridoren",
+ "ai.sel_edit.send": "Ändra",
+ "ai.sel_edit.cancel": "Avbryt",
+ "ai.sel_edit.no_key": "Anslut en AI-modell först",
+ "ai.sel_edit.connect": "Anslut",
+ "ai.sel_edit.busy": "Assistenten arbetar fortfarande",
+ "ai.sel_edit.only": "Endast: {only}",
+ "ai.sel_edit.only_tip": "Assistenten ändrar bara dessa element. Klicka för att häva begränsningen.",
+ "ai.sel_edit.refused": "Oförändrat: denna redigering är begränsad till {only}."
+}

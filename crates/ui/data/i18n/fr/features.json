@@ -79,5 +79,9 @@
  "features.joint.revolute": "Pivot",
  "features.joint.slider": "Glissière",
  "features.joint.cylindrical": "Cylindrique",
- "features.joint.ball": "Rotule"
+ "features.joint.ball": "Rotule",
+ "features.arg.n": "Numéro d'arête (0 = la plus longue)",
+ "features.arg.r0": "Rayon au début",
+ "features.arg.r1": "Rayon à la fin",
+ "features.kind.fillet_var": "Congé variable"
 }

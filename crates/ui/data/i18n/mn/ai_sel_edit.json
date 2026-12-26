@@ -1,0 +1,12 @@
+{
+ "ai.sel_edit.title": "Үгээр өөрчлөх: {only}",
+ "ai.sel_edit.hint": "ж: коридор руу онгойдог болго",
+ "ai.sel_edit.send": "Өөрчлөх",
+ "ai.sel_edit.cancel": "Цуцлах",
+ "ai.sel_edit.no_key": "Эхлээд AI загвар холбоно уу",
+ "ai.sel_edit.connect": "Холбох",
+ "ai.sel_edit.busy": "Туслах ажиллаж байна",
+ "ai.sel_edit.only": "Зөвхөн: {only}",
+ "ai.sel_edit.only_tip": "Туслах зөвхөн эдгээр элементийг өөрчилнө. Хязгаарыг арилгахын тулд дарна уу.",
+ "ai.sel_edit.refused": "Өөрчлөөгүй: энэ засвар {only}-аар хязгаарлагдсан."
+}

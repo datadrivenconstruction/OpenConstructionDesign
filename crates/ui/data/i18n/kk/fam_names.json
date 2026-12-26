@@ -170,5 +170,6 @@
  "fam.type.span": "аралық",
  "fam.name.heat_generator": "Жылу генераторы",
  "fam.name.cooling_cassette": "Салқындату кассетасы",
- "fam.name.water_entry": "Су кірісі"
+ "fam.name.water_entry": "Су кірісі",
+ "fam.name.fire_water_entry": "Өрт суының кірмесі"
 }

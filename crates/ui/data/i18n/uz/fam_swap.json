@@ -3,5 +3,11 @@
  "fam_swap.tip": "Oilani qismlari bilan almashtirish: element asos va joyini saqlaydi, tur nomi yoki o'lchami bo'yicha tanlanadi. Bitta bekor qilish qadami.",
  "fam_swap.none_tip": "Bu toifadagi boshqa oila yuklanmagan va kutubxonada yo'q",
  "fam_swap.lib": "kutubxona",
- "fam_swap.none": "bu elementda almashtiriladigan oila yo'q"
+ "fam_swap.none": "bu elementda almashtiriladigan oila yo'q",
+ "fam_swap.nest_new": "hali ichiga joylanmagan",
+ "fam_swap.nest_none_tip": "Bu toifada ichiga joylangan, yuklangan yoki o'rnatilgan boshqa detal yo'q",
+ "fam_swap.nest_own": "{target} (shu element)",
+ "fam_swap.nest_reset": "Turning detaliga qaytish",
+ "fam_swap.nest_row": "{name} detali",
+ "fam_swap.nest_tip": "Ichiga joylangan bu detalni faqat shu elementda almashtirish: uning turi va boshqa elementlar o'zgarmaydi. Bitta bekor qilish qadami."
 }

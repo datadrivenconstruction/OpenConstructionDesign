@@ -50,8 +50,8 @@
  "deliver.card.after": "După Aplică, scrie aceste fișiere",
  "deliver.card.folder": "în {dir}",
  "deliver.busy": "Fișierele nu au fost scrise: o altă livrare este încă în curs. Când se termină, deschideți Fișier > Desene și fișiere.",
- "deliver.done.undo_keeps": "Anularea nu șterge aceste fișiere.",
+ "deliver.busy_apply": "Neaplicat: o altă livrare este încă în curs. Aplicați din nou când se termină.",
  "deliver.card.exists": "{name} există: se păstrează, fișierul nou primește un nume liber",
  "deliver.card.replace": "Înlocuiește {name}",
- "deliver.busy_apply": "Neaplicat: o altă livrare este încă în curs. Aplicați din nou când se termină."
+ "deliver.done.undo_keeps": "Anularea nu șterge aceste fișiere."
 }

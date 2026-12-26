@@ -17,5 +17,6 @@
  "railing.select_host": "Επιλογή στοιχείου",
  "railing.edge_gone": "Κιγκλιδώματα που έμειναν στη θέση τους επειδή η ακμή τους δεν υπάρχει πια: {n}",
  "railing.length": "Μήκος",
- "stair.deleted_with": "με {n} φιλοξενούμενα κιγκλιδώματα"
+ "stair.deleted_with": "με {n} φιλοξενούμενα κιγκλιδώματα",
+ "stair.plan_up": "ΠΑΝΩ"
 }

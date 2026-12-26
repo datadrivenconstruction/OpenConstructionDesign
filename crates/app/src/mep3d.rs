@@ -8,6 +8,7 @@
 //! not by list position), in the upper range; unchanged meshes are the same `Arc`s, so GPU chunks
 //! and the scene index recompute only what was touched.
 
+use crate::scene_origin::SceneOrigin;
 use crate::editor::levels::OTHER_LEVEL;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::ui_kit;
@@ -145,8 +146,8 @@ struct Axis {
 #[derive(Debug, Default)]
 pub struct Big {
     head: Option<u64>,
-    /// Level, height and one-level mode the scene was built for.
-    key: Option<(i64, u64, bool)>,
+    /// Level, scene origin and one-level mode the scene was built for.
+    key: Option<(i64, [u64; 3], bool)>,
     /// Architecture with stable numbers and the bounds of its meshes.
     arch: Vec<Arc<SceneMesh>>,
     arch_boxes: Vec<Aabb>,
@@ -178,12 +179,14 @@ pub struct Big {
     pub instanced_meshes: std::collections::HashSet<i64>,
     /// Plants at fine detail (the realistic style; set by the shell).
     pub plants_fine: bool,
+    /// Elements of the meshes of a cached scene, until the first compose.
+    pub(crate) cached: HashMap<u32, Sel>,
     /// Component meshes of every level, built once: a scene of another level only places them.
     comp_src: Option<Arc<CompSrc>>,
     /// Per system: the bodies and height `mep` was placed from, and the body of each mesh.
-    mep_src: HashMap<i64, (Arc<Vec<ddc_model::MepBody>>, u64, Vec<usize>)>,
-    /// Height the cables were placed at.
-    cables_dz: Option<u64>,
+    mep_src: HashMap<i64, (Arc<Vec<ddc_model::MepBody>>, [u64; 3], Vec<usize>)>,
+    /// Scene origin the cables were placed by.
+    cables_at: Option<[u64; 3]>,
     /// Bodies of the levels that are not active.
     pub(crate) storeys: crate::editor::level_scenes::LevelScenes,
     /// Model change and level `plan_sync` read the outlines at.
@@ -230,6 +233,26 @@ impl Big {
         }
     }
 
+    /// The caches were filled on a copy of the model; `head` is the same state in the model's own
+    /// change journal.
+    pub(crate) fn rebase(&mut self, head: u64) {
+        for h in [&mut self.head, &mut self.bodies_head, &mut self.axes_head] {
+            if h.is_some() {
+                *h = Some(head);
+            }
+        }
+        if let Some(p) = &mut self.plan_head {
+            p.0 = head;
+        }
+        if let Some(src) = self.comp_src.as_mut().and_then(Arc::get_mut) {
+            src.head = head;
+        }
+        if let Ok(mut p) = self.plan.lock() {
+            *p = None;
+        }
+        self.storeys.rebase(head);
+    }
+
     /// Families the 3D view draws at a coarser level than asked: over the triangle limit.
     pub fn simplified(&self) -> &[String] {
         self.comp_src.as_ref().map_or(&[], |s| &s.simplified)
@@ -239,14 +262,14 @@ impl Big {
     pub(crate) fn arch_due(&self, ed: &Editor) -> bool {
         let Some(h) = self.head else { return true };
         let ch = ed.model.changes_since(h);
-        self.key != Some((ed.level, ed.elevation.to_bits(), ed.scene_one_level))
+        self.key != Some((ed.level, ed.scene_origin().key(), ed.scene_one_level))
             || ch.all
             || ch.rows.keys().any(|t| !NON_ARCH.contains(&t.as_str()))
     }
 
     /// Model change, level and elevation bits of the last scene.
     pub(crate) fn built_at(&self) -> Option<(u64, i64, u64)> {
-        Some((self.head?, self.key?.0, self.key?.1))
+        Some((self.head?, self.key?.0, self.key?.1[2]))
     }
 
     fn lang(&self) -> Lang {
@@ -274,10 +297,9 @@ impl Big {
     }
 
     pub fn sel_of(&self, e: u32) -> Option<Sel> {
-        match e {
+        let built = match e {
             _ if (ARCH_BASE..ARCH_BASE + SPAN).contains(&e) => {
-                let &(s, k) = self.aslots.back.get((e - ARCH_BASE) as usize)?;
-                Some(match s {
+                self.aslots.back.get((e - ARCH_BASE) as usize).map(|&(s, k)| match s {
                     Sel::Curtain(id) if k > 0 => Sel::Panel(id, k - 1),
                     x => x,
                 })
@@ -293,7 +315,8 @@ impl Big {
                 .get((e - COMP_BASE) as usize)
                 .map(|&id| Sel::Comp(id)),
             _ => None,
-        }
+        };
+        built.or_else(|| self.cached.get(&e).copied())
     }
 
     /// Plan outlines: a run is strips along axis segments, a component is a 0.3 m square.
@@ -548,14 +571,14 @@ fn stable_arch(
     (out, boxes, kept)
 }
 
-fn to_scene(mesh: &ddc_geom::mesh::Mesh, element: u32, tag: u32, dz: f64) -> SceneMesh {
+fn to_scene(mesh: &ddc_geom::mesh::Mesh, element: u32, tag: u32, origin: SceneOrigin) -> SceneMesh {
     SceneMesh {
         element,
         tag,
         positions: mesh
             .positions
             .iter()
-            .map(|p| [p.x as f32, p.y as f32, (p.z - dz) as f32])
+            .map(|p| origin.to_scene([p.x, p.y, p.z]).to_array())
             .collect(),
         triangles: mesh.triangles.clone(),
     }
@@ -566,6 +589,8 @@ fn to_scene(mesh: &ddc_geom::mesh::Mesh, element: u32, tag: u32, dz: f64) -> Sce
 pub fn scene(ed: &mut Editor) -> Scene {
     let t0 = Instant::now();
     let mut big = std::mem::take(&mut ed.big);
+    // the numbers given from here on are this compose's own
+    big.cached.clear();
     let ch = match big.head {
         Some(h) => ed.model.changes_since(h),
         None => ddc_model::Changes {
@@ -575,7 +600,7 @@ pub fn scene(ed: &mut Editor) -> Scene {
     };
     // a one-level scene (`scene_one_level`, the preview) leaves out what other levels own
     let one = ed.scene_one_level;
-    let key = (ed.level, ed.elevation.to_bits(), one);
+    let key = (ed.level, ed.scene_origin().key(), one);
     let fresh = ch.all || big.key != Some(key);
     let mut tm = Timing::default();
 
@@ -653,7 +678,7 @@ pub fn scene(ed: &mut Editor) -> Scene {
             }
         }
         big.axes_head = Some(head);
-        let (level, dz) = (ed.level, ed.elevation);
+        let (level, origin) = (ed.level, ed.scene_origin());
         if big.bodies_head != Some(head) {
             big.bodies.clear();
             big.bodies_head = Some(head);
@@ -683,7 +708,7 @@ pub fn scene(ed: &mut Editor) -> Scene {
                 .clone();
             // the same bodies at the same height keep every mesh whose number and colour stay:
             // a change of level renumbers only the runs of the level left and the level entered
-            let src = big.mep_src.remove(sys).filter(|(b, z, _)| Arc::ptr_eq(b, &bodies) && *z == dz.to_bits());
+            let src = big.mep_src.remove(sys).filter(|(b, z, _)| Arc::ptr_eq(b, &bodies) && *z == origin.key());
             let mut prior: HashMap<usize, (Arc<SceneMesh>, Aabb)> = match (src, old) {
                 (Some((_, _, of)), Some((m, bx))) => of.into_iter().zip(m.into_iter().zip(bx)).collect(),
                 _ => HashMap::new(),
@@ -708,7 +733,7 @@ pub fn scene(ed: &mut Editor) -> Scene {
                         boxes.push(bx);
                     }
                     None => {
-                        let m = Arc::new(to_scene(&b.mesh, element, tag, dz));
+                        let m = Arc::new(to_scene(&b.mesh, element, tag, origin));
                         boxes.push(mesh_box(&m));
                         out.push(m);
                     }
@@ -717,7 +742,7 @@ pub fn scene(ed: &mut Editor) -> Scene {
             }
             if !out.is_empty() {
                 big.mep.insert(*sys, (out, boxes));
-                big.mep_src.insert(*sys, (bodies, dz.to_bits(), of));
+                big.mep_src.insert(*sys, (bodies, origin.key(), of));
             }
         }
         tm.systems_rebuilt = dirty.len();
@@ -739,7 +764,7 @@ pub fn scene(ed: &mut Editor) -> Scene {
     }
     if fresh || !src_ok {
         big.comps = match &big.comp_src {
-            Some(src) => comp_place(&ed.model, src, (ed.level, one), ed.elevation, &mut big.cslots, &mut big.comp_at),
+            Some(src) => comp_place(&ed.model, src, (ed.level, one), ed.scene_origin(), &mut big.cslots, &mut big.comp_at),
             None => {
                 big.comp_at.clear();
                 vec![]
@@ -754,13 +779,13 @@ pub fn scene(ed: &mut Editor) -> Scene {
     let span = ddc_model::perf::span("compose.cables");
     if one {
         // cables are no level's own parts
-        (big.cables, big.cables_dz) = (Default::default(), None);
+        (big.cables, big.cables_at) = (Default::default(), None);
     } else if ch.all
-        || big.cables_dz != Some(ed.elevation.to_bits())
+        || big.cables_at != Some(ed.scene_origin().key())
         || ["elec_cable", "elec_circuit", "view_gfx", "view_template"].iter().any(|t| ch.touched(t))
     {
-        big.cables = cable_meshes(&ed.model, ed.elevation);
-        big.cables_dz = Some(ed.elevation.to_bits());
+        big.cables = cable_meshes(&ed.model, ed.scene_origin());
+        big.cables_at = Some(ed.scene_origin().key());
     }
     drop(span);
 
@@ -789,7 +814,7 @@ pub fn scene(ed: &mut Editor) -> Scene {
 
 /// Cable pieces of the circuits as scene bodies, not selectable; none when the 3D view hides
 /// the `elec_cable` category.
-pub fn cable_meshes(m: &Model, dz: f64) -> (Vec<Arc<SceneMesh>>, Vec<Aabb>) {
+pub fn cable_meshes(m: &Model, origin: SceneOrigin) -> (Vec<Arc<SceneMesh>>, Vec<Aabb>) {
     let hidden = m
         .view_paint(ddc_model::ViewKey::ThreeD)
         .is_ok_and(|p| p.hidden_cats.iter().any(|c| c == "elec_cable"));
@@ -799,7 +824,7 @@ pub fn cable_meshes(m: &Model, dz: f64) -> (Vec<Arc<SceneMesh>>, Vec<Aabb>) {
     let mut out = vec![];
     for (_, t) in m.circuit_cables(None).unwrap_or_default() {
         let mesh = ddc_model::cable_mesh(&t.points);
-        out.push(Arc::new(to_scene(&mesh, OTHER_LEVEL, with_cat(tag_rgb(CABLE_RGB, false), cat_index("mep")), dz)));
+        out.push(Arc::new(to_scene(&mesh, OTHER_LEVEL, with_cat(tag_rgb(CABLE_RGB, false), cat_index("mep")), origin)));
     }
     let boxes = out.iter().map(|m| mesh_box(m)).collect();
     (out, boxes)
@@ -916,7 +941,7 @@ fn comp_place(
     m: &Model,
     src: &CompSrc,
     (level, one): (i64, bool),
-    dz: f64,
+    origin: SceneOrigin,
     slots: &mut Slots,
     at: &mut HashMap<i64, V2>,
 ) -> Vec<Instanced> {
@@ -936,7 +961,7 @@ fn comp_place(
             Vec4::new(f(0), f(4), f(8), 0.0),
             Vec4::new(f(1), f(5), f(9), 0.0),
             Vec4::new(f(2), f(6), f(10), 0.0),
-            Vec4::new(f(3), f(7), (r[11] - dz) as f32, 1.0),
+            origin.to_scene([r[3], r[7], r[11]]).extend(1.0),
         );
         let element = if here.contains(id) {
             at.insert(*id, v2(r[3], r[7]));
@@ -1006,7 +1031,8 @@ fn comp_meshes(
     }
     if by.len() <= 1 {
         let tag = by.keys().next().copied().unwrap_or(tag_rgb(COMP_RGB, false));
-        return vec![to_scene(mesh, 0, tag, 0.0)];
+        // a prototype in its own frame: placements carry the origin
+        return vec![to_scene(mesh, 0, tag, SceneOrigin::default())];
     }
     by.into_iter()
         .map(|(tag, tris)| {
@@ -1393,8 +1419,8 @@ pub fn grips(ed: &Editor) -> Vec<crate::grips3d::Grip> {
     let Some(a) = ed.big.axes.get(id) else {
         return vec![];
     };
-    let dz = ed.elevation;
-    let p = |q: &(f64, f64, f64)| Vec3::new(q.0 as f32, q.1 as f32, (q.2 - dz) as f32);
+    let o = ed.scene_origin();
+    let p = |q: &(f64, f64, f64)| o.to_scene([q.0, q.1, q.2]);
     let mut v: Vec<Grip> = a
         .points
         .iter()
@@ -1419,19 +1445,19 @@ pub fn ends(ed: &Editor) -> Vec<Vec3> {
     let [Sel::Mep(id)] = ed.selection.as_slice() else {
         return vec![];
     };
-    let dz = ed.elevation;
+    let o = ed.scene_origin();
     ed.big.axes.get(id).map_or(vec![], |a| {
         [a.points.first(), a.points.last()]
             .into_iter()
             .flatten()
-            .map(|q| Vec3::new(q.0 as f32, q.1 as f32, (q.2 - dz) as f32))
+            .map(|q| o.to_scene([q.0, q.1, q.2]))
             .collect()
     })
 }
 
 /// Grip snap points: nearby ends of other runs (by scene index); never its own.
 pub fn snaps(ed: &Editor, index: Option<&crate::spatial::Index>, near: Vec3, r: f32) -> Vec<Vec3> {
-    let dz = ed.elevation;
+    let o = ed.scene_origin();
     let own = match ed.selection.as_slice() {
         [Sel::Mep(id)] => Some(*id),
         _ => None,
@@ -1452,7 +1478,7 @@ pub fn snaps(ed: &Editor, index: Option<&crate::spatial::Index>, near: Vec3, r: 
         .filter_map(|i| ed.big.axes.get(&i))
         .flat_map(|a| [a.points.first(), a.points.last()])
         .flatten()
-        .map(|q| Vec3::new(q.0 as f32, q.1 as f32, (q.2 - dz) as f32))
+        .map(|q| o.to_scene([q.0, q.1, q.2]))
         .filter(|q| q.distance(near) <= r)
         .collect()
 }

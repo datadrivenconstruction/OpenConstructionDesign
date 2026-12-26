@@ -216,9 +216,10 @@
  "whereis.view.filters": "Filtri vista",
  "whereis.arch.solid_extrusion": "Forma solida",
  "whereis.arch.skylight": "Lucernario",
- "whereis.arch.roof": "Tetto a padiglione, Tetto a due falde, Tetto a falda unica",
+ "whereis.arch.roof": "Tetto a padiglione, Tetto a capanna, Tetto a una falda, Tetto da perimetro, Contorno del tetto",
  "whereis.help.whats_new": "Note di rilascio",
  "whereis.app.tips": "Suggerimenti",
  "whereis.app.messages": "Notifiche, Registro messaggi",
- "cmd.app.messages": "Messaggi"
+ "cmd.app.messages": "Messaggi",
+ "whereis.help.licenses": "Versione, Informazioni, Build, Informazioni sul programma"
 }

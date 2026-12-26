@@ -79,5 +79,9 @@
  "features.joint.revolute": "Айлануучу",
  "features.joint.slider": "Слайдер",
  "features.joint.cylindrical": "Цилиндрдик",
- "features.joint.ball": "Шар"
+ "features.joint.ball": "Шар",
+ "features.arg.n": "Кырдын номери (0 = эң узуну)",
+ "features.arg.r0": "Башындагы радиус",
+ "features.arg.r1": "Аягындагы радиус",
+ "features.kind.fillet_var": "Өзгөрмө жумуруланы"
 }

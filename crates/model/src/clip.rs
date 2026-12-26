@@ -794,6 +794,8 @@ pub struct Clip {
     pub unsupported: Vec<(String, i64)>,
     /// Group definition: dependent elements deliberately removed from it.
     pub except: Vec<(String, i64)>,
+    /// Loads on the elements taken: a cut deletes the rows, the paste brings them back.
+    pub loads: Vec<crate::floor_loads::ClipLoad>,
     /// Material rows, their images and mesh materials by name; used by a paste into another project.
     pub materials: Vec<(String, ClipRows)>,
 }
@@ -877,6 +879,7 @@ impl Clip {
             "schema": self.schema,
             "unsupported": self.unsupported.iter().map(|r| json!([r.0, r.1])).collect::<Vec<_>>(),
             "except": self.except.iter().map(|r| json!([r.0, r.1])).collect::<Vec<_>>(),
+            "loads": self.loads,
             "instances": self.instances.iter().map(|i| json!({
                 "group": i.group, "def": i.def, "level": i.level, "at": [i.at.0, i.at.1],
                 "rot": i.rot, "mirror": i.mirror,
@@ -1049,6 +1052,10 @@ impl Clip {
             schema: body.get("schema").and_then(J::as_i64).unwrap_or(0),
             unsupported: pairs("unsupported")?,
             except: pairs("except")?,
+            loads: match body.get("loads") {
+                Some(v) => serde_json::from_value(v.clone()).ok()?,
+                None => vec![],
+            },
             instances: body
                 .get("instances")?
                 .as_array()?
@@ -1369,7 +1376,8 @@ fn closure(
             .collect::<Result<Vec<_>, _>>()?;
         for (id, refs, auto) in rows {
             let t: Vec<(&str, i64)> = refs.split(';').flat_map(ref_targets).collect();
-            if auto == 0 && !t.is_empty() && t.iter().all(|(k, i)| contains(&set, k, *i)) {
+            // the chains round the facades (1) are made anew, never copied
+            if auto != 1 && !t.is_empty() && t.iter().all(|(k, i)| contains(&set, k, *i)) {
                 set.entry("dim").or_default().insert(id);
             }
         }
@@ -1620,6 +1628,7 @@ pub(crate) fn snapshot_except(
     clip.base_level = base_of(&clip, items);
     draw_ghost(&mut clip);
     mat::snapshot(db, &mut clip)?;
+    clip.loads = crate::floor_loads::read(db, |t, i| contains(&set, t, i))?;
     if o.relations {
         crate::groups::snapshot_instances(db, &mut clip, &set)?;
     }
@@ -2270,6 +2279,18 @@ impl<'a> Paster<'a> {
     }
 
     /// Update snapshot row `old` in place of live `new` without creating a copy.
+    /// (table, old id, new id) of everything placed.
+    pub(crate) fn pairs(&self) -> Vec<(&str, i64, i64)> {
+        self.map.iter().flat_map(|(t, m)| m.iter().map(move |(a, b)| (t.as_str(), *a, *b))).collect()
+    }
+
+    /// `pairs` without the elements that were there before the paste.
+    pub(crate) fn new_pairs(&self) -> Vec<(&str, i64, i64)> {
+        let mut v = self.pairs();
+        v.retain(|p| !self.existing.contains(&(p.0.to_string(), p.1)));
+        v
+    }
+
     pub(crate) fn prefill(&mut self, t: &str, old: i64, new: i64) {
         self.map.entry(t.to_string()).or_default().insert(old, new);
         self.existing.insert((t.to_string(), old));
@@ -3306,7 +3327,9 @@ fn paste_in(
     p.run(snaps)?;
     p.lift_terrains()?;
     p.paste_mesh_materials()?;
-    crate::groups::paste_instances(db, clip, &p, o)?;
+    let left = crate::floor_loads::insert(db, &clip.loads, &p.pairs())?;
+    crate::groups::paste_instances(db, snaps, clip, &p, o)?;
+    p.report.skipped.extend(left);
     Ok(p.report)
 }
 
@@ -3361,7 +3384,8 @@ impl Model {
             // a file of an earlier release has no place for the layer roles
             crate::wall_edit::ensure(&self.db)?;
         }
-        let tables = write_tables(&self.db)?;
+        let mut tables = write_tables(&self.db)?;
+        tables.push("load");
         self.batch_in("wall_paste", &tables, |db, s| {
             let mut all = PasteReport::default();
             for o in opts {

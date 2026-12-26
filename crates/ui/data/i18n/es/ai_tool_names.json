@@ -157,5 +157,9 @@
  "ai.tool.edit_phases": "Editando fases",
  "ai.tool.self_check": "Revisando imágenes del resultado",
  "ai.tool.layout_services": "Trazando las instalaciones",
- "ai.tool.convert_coordinates": "Convirtiendo coordenadas"
+ "ai.tool.convert_coordinates": "Convirtiendo coordenadas",
+ "ai.tool.set_loads": "Asignando cargas",
+ "ai.tool.list_loads": "Leyendo cargas",
+  "ai.tool.list_clashes": "Leyendo grupos de colisiones",
+  "ai.tool.review_clashes": "Preparando la revisión de colisiones"
 }

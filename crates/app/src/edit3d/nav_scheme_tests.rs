@@ -647,8 +647,8 @@ fn a_selected_component_dragged_by_the_left_button_moves_in_one_step() {
     let id = r.ed.model.add_component(&ddc_model::CompSpec::at(r.ed.level, ctype, 3.0, 2.0)).unwrap();
     r.ed.reload().unwrap();
     r.with_scene();
-    // on the table top: a ray to a point under it may pass beside the legs
-    let at = r.screen(3.0, 2.0, 0.74);
+    // on the table top (a ray under it may pass beside the legs), off the middle: the height arrow ends there
+    let at = r.screen(3.45, 2.2, 0.74);
     let n = drag_selected(&mut r, at, egui::vec2(90.0, 0.0));
     assert_eq!(n, 1);
     let (x, y) = comp_xy(&r, id);
@@ -690,4 +690,50 @@ fn a_left_drag_with_a_3d_tool_armed_never_orbits() {
         r.drag(PointerButton::Primary, Modifiers::NONE, |_| {});
         assert_eq!(r.cam(), before, "{s:?}");
     }
+}
+
+/// A left drag that starts on an element which is not selected frames as one from empty space
+/// does: it moves nothing and leaves the camera alone.
+#[test]
+fn a_drag_from_an_unselected_element_frames_and_moves_nothing() {
+    let mut r = Rig::new(Scheme::Pro);
+    r.ed.set_mode(crate::wall_tool::Mode::Rect);
+    r.ed.handle(crate::wall_tool::Event::Press(ddc_geom::v2(-20.0, 2.0)));
+    r.ed.handle(crate::wall_tool::Event::Release(ddc_geom::v2(26.0, 30.0)));
+    r.ed.set_mode(crate::wall_tool::Mode::Select);
+    r.ed.selection.clear();
+    let (scene, ext) = super::scene3d::compose(&mut r.ed);
+    let cats = crate::view3d::scene::categories(&r.ed, &scene);
+    r.scene = scene.with_cats(cats);
+    r.view.e3.set_ext(ext);
+    for _ in 0..8 {
+        r.frame(vec![]);
+    }
+    // the camera looks at a point of the near wall: the middle of the view is on it
+    r.view.camera.target = Vec3::new(3.0, 2.0, 1.0);
+    r.view.camera.distance = 25.0;
+    r.view.nav.anim = None;
+    for _ in 0..4 {
+        r.frame(vec![]);
+    }
+    let on = Pos2::new(800.0, 500.0);
+    let ends = |ed: &Editor| ed.walls.iter().map(|w| (w.a, w.b)).collect::<Vec<_>>();
+    let (before, cam, undo) = (ends(&r.ed), r.cam(), r.ed.undo_len());
+    r.frame(vec![Event::PointerMoved(on)]);
+    r.frame(vec![Rig::btn(on, PointerButton::Primary, true, Modifiers::NONE)]);
+    for k in 1..=4 {
+        r.frame(vec![Event::PointerMoved(on + egui::vec2(60.0, 40.0) * k as f32)]);
+        assert!(matches!(r.view.e3.drag, Some(Drag3::Box { .. })), "no selection frame from an element");
+    }
+    r.frame(vec![Rig::btn(on + egui::vec2(240.0, 160.0), PointerButton::Primary, false, Modifiers::NONE)]);
+    r.frame(vec![]);
+    assert!(r.view.e3.drag.is_none(), "the frame ends on release");
+    r.ed.selection.clear();
+    assert_eq!((ends(&r.ed), r.cam(), r.ed.undo_len()), (before, cam, undo));
+    // the same point clicked does select: the drag did start on the element
+    r.frame(vec![Event::PointerMoved(on)]);
+    r.frame(vec![Rig::btn(on, PointerButton::Primary, true, Modifiers::NONE)]);
+    r.frame(vec![Rig::btn(on, PointerButton::Primary, false, Modifiers::NONE)]);
+    r.frame(vec![]);
+    assert_eq!(r.ed.selection.len(), 1, "no element under the point");
 }

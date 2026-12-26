@@ -32,5 +32,16 @@
  "fam.val.literal_material": "某个实体使用了固定材料",
  "fam.val.literal_material.hint": "请为实体设置材料参数，以便更改饰面。",
  "fam.val.small_body_coarse": "小实体在粗略层次上显示",
- "fam.val.small_body_coarse.hint": "仅在较精细的详细程度层级显示小实体。"
+ "fam.val.small_body_coarse.hint": "仅在较精细的详细程度层级显示小实体。",
+ "fam.val.rule_broken": "族的一条规则未满足",
+ "fam.val.rule_broken.hint": "请修改所列参数；若需求已改变，请修改规则。",
+ "fam.val.rule_unmeasured": "无法检查族的一条规则",
+ "fam.val.rule_unmeasured.hint": "请显示所列实体或将其简化。",
+ "fam.val.rule_pending": "正在检查规则",
+ "ai.check.family_rule": "族 {0}: {1}",
+ "fam.val.rule_placed": "违反规则的已放置实例: {n}",
+ "fam.val.rule_progress": "族规则：{done}/{total}，{s} 秒",
+ "fam.val.rule_placed_unchecked": "规则未检查的已放置实例: {n}",
+ "fam.val.rule_sampled": "墙厚和重叠在采样点上检查；采样点之间更小的缺陷可能被遗漏",
+ "ai.issue.rules_unchecked": "{0} 未按族规则检查；可用 run_checks 检查"
 }

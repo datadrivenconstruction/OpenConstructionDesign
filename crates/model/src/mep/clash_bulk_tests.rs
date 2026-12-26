@@ -342,7 +342,8 @@ fn riser_into_a_duct_by_a_wall() -> (Model, i64) {
     let wt = m
         .add_wall_type("W200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }])
         .unwrap();
-    let wall = WallSpec { a: (0.37, -2.0), b: (0.37, 2.0), level: l, base_offset: 0.0, height: 3.2, wall_type: wt, offset0: None };
+    // past the bend of the riser, which would else stand in it as well: a second clash
+    let wall = WallSpec { a: (0.62, -2.0), b: (0.62, 2.0), level: l, base_offset: 0.0, height: 3.2, wall_type: wt, offset0: None };
     m.add_wall(&wall).unwrap();
     let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
     let mut add = |pts: Vec<(f64, f64, f64)>| {
@@ -370,18 +371,10 @@ fn riser_into_a_duct_by_a_wall() -> (Model, i64) {
     (m, duct)
 }
 
-/// The wall cuts the elbow at the riser (reported on the riser) and the duct after it.
-fn duct_by_the_wall(m: &Model, duct: i64) -> ClashItem {
-    let p = ClashParams { a: ClashSide::cats(&["duct"]), b: ClashSide::cats(&["wall"]), ..Default::default() };
-    let h = m.clash_find(&p).unwrap();
-    assert_eq!(h.len(), 2, "{h:?}");
-    super::item_of(h.iter().find(|h| h.a.1 == duct).unwrap())
-}
-
 #[test]
 fn a_jog_whose_route_cannot_be_built_is_refused_and_nothing_is_stored() {
     let (mut m, duct) = riser_into_a_duct_by_a_wall();
-    let item = duct_by_the_wall(&m, duct);
+    let item = one_crossing(&m, "duct", "wall");
     let fix = m.clash_fix_reroute(&item, true, 0.05).unwrap();
     let (points, top) = (m.mep_run(duct).unwrap().points, m.op_top().unwrap());
     let e = m.apply_clash_fix(&fix).unwrap_err().to_string();
@@ -391,26 +384,25 @@ fn a_jog_whose_route_cannot_be_built_is_refused_and_nothing_is_stored() {
     // the bulk fix of the group counts it as skipped, with the reason
     let key = m.clash_group_key(&item.a, &item.b).unwrap();
     let r = m.clash_bulk_preview(&key, BulkMode::Jog, 0.05).unwrap();
-    assert_eq!((r.found, r.fixed), (2, 0), "{r:?}");
-    assert!(r.skipped.iter().any(|s| s.2.contains("cannot be built")), "{r:?}");
+    assert_eq!((r.found, r.fixed), (1, 0), "{r:?}");
+    assert!(r.skipped[0].2.contains("cannot be built"), "{r:?}");
     assert!(m.clash_bulk_apply(&key, BulkMode::Jog, 0.05).is_err());
     assert_eq!(m.mep_run(duct).unwrap().points, points);
 }
 
 #[test]
 fn a_stored_route_that_cannot_be_built_is_reported_by_the_clash_check() {
-    let (mut m, duct) = riser_into_a_duct_by_a_wall();
-    let item = duct_by_the_wall(&m, duct);
-    let ClashFix::Reroute { spec, .. } = m.clash_fix_reroute(&item, true, 0.05).unwrap() else { panic!() };
-    // as a file saved by an earlier release holds it
-    m.update_mep_run(duct, &spec).unwrap();
+    let (m, duct) = riser_into_a_duct_by_a_wall();
+    // turned back on itself, as an import may leave it: no corner to give up, no fitting fits
+    let back = crate::mep::points_text(&[(0.0, 0.0, 2.7), (4.0, 0.0, 2.7), (2.0, 0.0, 2.7)]);
+    m.db.execute("UPDATE mep_run SET points=?2 WHERE id=?1", rusqlite::params![duct, back]).unwrap();
     assert!(m.mep_network(None).is_err());
     for rule in ["clashes", "mep_networks"] {
         let found = crate::checks::run_all(&m, Some(&[rule]), &crate::checks::CheckScope::All, 100).unwrap();
         let hit = found.iter().find(|f| f.msg_key == "mep.issue.network");
         let hit = hit.unwrap_or_else(|| panic!("{rule}: {found:?}"));
         assert_eq!(hit.severity, crate::checks::Severity::Error, "{rule}");
-        assert!(hit.args.iter().any(|a| a.1.contains("too short for bends")), "{rule}: {hit:?}");
+        assert!(hit.args.iter().any(|a| a.1.contains("reversal")), "{rule}: {hit:?}");
     }
 }
 
@@ -427,4 +419,22 @@ fn a_fall_in_the_system_puts_every_run_of_it_in_the_jog_check() {
     let points = m.mep_run(mover).unwrap().points;
     let near = m.jog_near(mover, sw, &points).unwrap();
     assert_eq!(near, vec![mover, falling]);
+}
+
+#[test]
+fn a_jog_that_only_trades_one_clash_for_another_is_refused() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+    let wall = m.add_wall_type("W200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+    m.add_wall(&WallSpec { a: (3.0, -1.0), b: (3.0, 1.0), level: l, base_offset: 0.0, height: 3.0, wall_type: wall, offset0: None }).unwrap();
+    let run = pipe(&mut m, cw, l, vec![(0.0, 0.0, 2.9), (6.0, 0.0, 2.9)]);
+    // a slab just over the wall: the only way over runs through it
+    let slab = m.add_slab_type("S", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+    m.add_slab(&SlabSpec { level: l, slab_type: slab, offset: 3.25, outer: vec![(0.0, -1.0), (6.0, -1.0), (6.0, 1.0), (0.0, 1.0)], holes: vec![] }).unwrap();
+    let hit = m.mep_crossings().unwrap().into_iter().find(|h| h.a.0 == "wall" || h.b.0 == "wall").unwrap();
+    let fix = m.clash_fix_reroute(&super::item_of(&hit), true, 0.05).unwrap();
+    let e = m.apply_clash_fix(&fix).unwrap_err().to_string();
+    assert!(e.contains("jog refused"), "{e}");
+    assert_eq!(m.mep_run(run).unwrap().points.len(), 2);
 }

@@ -79,5 +79,9 @@
  "features.joint.revolute": "Engsel",
  "features.joint.slider": "Geser",
  "features.joint.cylindrical": "Silindris",
- "features.joint.ball": "Bola"
+ "features.joint.ball": "Bola",
+ "features.arg.n": "Nomor tepi (0 = terpanjang)",
+ "features.arg.r0": "Radius di awal",
+ "features.arg.r1": "Radius di akhir",
+ "features.kind.fillet_var": "Fillet variabel"
 }

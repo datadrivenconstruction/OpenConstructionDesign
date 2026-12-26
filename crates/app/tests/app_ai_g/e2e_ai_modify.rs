@@ -743,3 +743,59 @@ fn repeat_storey_reports_its_copies_as_created() {
     let refs = r["created"].as_array().map_or(0, Vec::len);
     assert!(refs > 0, "the reply names what was made: {r}");
 }
+
+fn grid_y(ed: &Editor, name: &str) -> (f64, f64) {
+    let sql = "SELECT ay, by FROM grid WHERE name=?1";
+    ed.model.sql().query_row(sql, [name], |r| Ok((r.get(0)?, r.get(1)?))).unwrap()
+}
+
+/// The whole building mirrored takes its grids along; a part of it names the grids it stood on.
+#[test]
+fn a_mirrored_building_takes_its_grids_and_a_part_names_them() {
+    let build = || {
+        let (mut ed, ids) = fixture();
+        ed.model.add_grid_row("A", (0.0, 0.0), (10.0, 0.0), (0.0, 1.0), 1).unwrap();
+        (ed, ids)
+    };
+    for (target, moved) in [(json!({"all": true}), true), (target(&[1]), false)] {
+        let (mut ed, _) = build();
+        let level: i64 = ed.model.sql().query_row("SELECT level FROM wall LIMIT 1", [], |r| r.get(0)).unwrap();
+        let sheet = ed.model.add_drafting("Detail", 20.0).unwrap();
+        let line = ddc_model::AnnoShape::Line { pts: vec![(0.0, 0.0), (1.0, 0.0)], closed: false };
+        let note = ed.model.add_anno(ddc_model::AnnoView::Plan(level), &line, None, None).unwrap();
+        let detail = ed.model.add_anno(ddc_model::AnnoView::Drafting(sheet), &line, None, None).unwrap();
+        let data = |ed: &ddc_app::editor::Editor, id: i64| -> String {
+            ed.model.sql().query_row("SELECT data FROM anno WHERE id=?1", [id], |r| r.get(0)).unwrap()
+        };
+        let (plan_was, detail_was) = (data(&ed, note), data(&ed, detail));
+        let args = json!({"title": "Mirror", "target": target, "a": [0.0, 20.0], "b": [10.0, 20.0]});
+        let (mut s, provider) = run(&mut ed, vec![tool("mirror_elements", args)]);
+        let results = tool_results(&provider);
+        assert!(!results[0].1, "{}", results[0].0);
+        apply_and_check(&mut s, &mut ed);
+        assert_eq!(data(&ed, detail), detail_was, "a detail's note stays on its sheet");
+        assert_eq!(data(&ed, note) != plan_was, moved, "only a whole mirror takes the plan note");
+        let y = grid_y(&ed, "A");
+        if moved {
+            assert!((y.0 - 40.0).abs() < 1e-6 && (y.1 - 40.0).abs() < 1e-6, "{y:?} {}", results[0].0);
+        } else {
+            assert!(y == (0.0, 0.0) && results[0].0.contains("grid stayed"), "{y:?} {}", results[0].0);
+        }
+    }
+}
+
+/// `along` is the nearer jamb; `centre` names the middle of the opening.
+#[test]
+fn a_door_given_by_its_centre_has_its_jamb_half_a_width_before_it() {
+    let (mut ed, ids) = fixture();
+    let items = json!([{"wall": r(ids[0]), "centre": 5.0, "width": 0.9}, {"wall": r(ids[0]), "along": 1.0, "width": 0.9}]);
+    let args = json!({"title": "Doors", "cat": "door", "items": items});
+    let (mut s, provider) = run(&mut ed, vec![tool("create_elements", args)]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1 && !results[0].0.contains("ignored_fields"), "{}", results[0].0);
+    apply_and_check(&mut s, &mut ed);
+    let mut st = ed.model.sql().prepare("SELECT along FROM opening ORDER BY along").unwrap();
+    let along: Vec<f64> = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+    assert_eq!(along.len(), 2);
+    assert!((along[0] - 1.0).abs() < 1e-9 && (along[1] - 4.55).abs() < 1e-9, "{along:?}");
+}

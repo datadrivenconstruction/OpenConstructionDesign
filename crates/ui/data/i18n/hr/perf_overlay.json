@@ -25,6 +25,7 @@
  "v3d.status.held_budget": "Nije nacrtano: {v} dijelova: preko limita okvira ove grafičke kartice",
  "v3d.status.loading": "Učitavanje geometrije: dio modela još nije na zaslonu",
  "v3d.status.coarse": "Pojednostavljeni oblici: {v}: točna mreža nije u memoriji",
+ "v3d.status.view_only": "Samo pojednostavljeni prikaz: nema dovoljno slobodne memorije za uređivanje (potrebno {v} GB); izmjene, uključujući materijale i boje, spremljene su i ovdje se vide nakon ponovnog otvaranja",
  "v3d.status.index": "Indeks za odabir se gradi: još nema prelaska mišem, klikovi traže sve",
  "v3d.status.refining": "Poboljšavanje pogleda: preostalo {v}",
  "v3d.status.families": "Jednostavnije nacrtane obitelji: {v}: iznad ograničenja trokuta, izvozi zadržavaju sve detalje"

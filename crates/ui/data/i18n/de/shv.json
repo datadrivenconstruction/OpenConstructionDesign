@@ -1,4 +1,6 @@
 {
+ "shv.scope_all": "ganzes Gebäude",
+ "shv.scope": "Umfang",
  "shv.plan": "Grundriss",
  "shv.schedule": "Liste",
  "shv.active_view_drag_the_frame_sides_t": "Aktive Ansicht · Rahmenseiten ziehen zum Zuschneiden · Esc zum Beenden",

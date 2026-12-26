@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "gbXML برآمد کریں…",
+ "cmd.data.export_gbxml.desc": "توانائی تجزیہ ماڈل کو gbXML 7.03 فائل کے طور پر محفوظ کرتا ہے: کمروں سے اسپیسز، پڑوسیوں سمیت سطحیں، کھڑکیاں اور دروازے، تہوں اور U قدروں والی ساختیں۔",
+ "cmd.data.export_idf": "IDF برآمد کریں…",
+ "cmd.data.export_idf.desc": "توانائی تجزیہ ماڈل کو EnergyPlus 24.2 ان پٹ فائل (IDF) کے طور پر محفوظ کرتا ہے: کمروں سے زونز، پڑوسیوں سمیت سطحیں، کھڑکیاں اور دروازے، تہوں والی ساختیں۔",
+ "energy.cancelled": "توانائی ماڈل کی برآمد منسوخ، کوئی فائل نہیں لکھی گئی",
+ "energy.failed": "توانائی ماڈل کی برآمد ناکام: {error}",
+ "energy.saved": "توانائی ماڈل محفوظ: {path} ({what})",
+ "energy.saved_notes": "توانائی ماڈل محفوظ: {path} ({what})؛ {n} نوٹس، پہلا: {first}",
+ "energy.stage.build": "توانائی ماڈل بن رہا ہے",
+ "fmenu.export.gbxml": "gbXML توانائی ماڈل (.gbxml)",
+ "fmenu.export.idf": "EnergyPlus توانائی ماڈل (.idf)",
+ "api.cmd.export_energy": "توانائی ماڈل gbXML یا EnergyPlus میں برآمد کریں"
+}

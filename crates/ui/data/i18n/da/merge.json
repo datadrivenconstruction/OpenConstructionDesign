@@ -72,5 +72,16 @@
  "links.changed": "Filen er ændret.",
  "links.changed_toast": "Den linkede fil „{name}“ er ændret. Genindlæs den under Links, når det passer.",
  "links.later": "Senere",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.ghosts": "Skygger i 3D",
+ "diff.ghosts_failed": "Skyggerne kunne ikke bygges: {e}",
+ "diff.ghosts_working": "Bygger skyggerne…",
+ "diff.hint.ghosts": "Vis tilføjede og ændrede elementer som tonede skaller og fjernede som stiplede skygger; kategorierne ovenfor vælger, hvad der vises",
+ "diff.hint.report": "Gem hvert ændret felt og ændringerne i mængder og omkostninger pr. materiale som XLSX eller PDF",
+ "diff.report": "Rapport…",
+ "diff.report_failed": "Sammenligningen blev ikke gemt: {e}",
+ "diff.report_file": "versionssammenligning",
+ "diff.report_model": "den åbne model",
+ "diff.report_saved": "Sammenligning gemt: {file}",
+ "diff.report_working": "Skriver {file}…"
 }

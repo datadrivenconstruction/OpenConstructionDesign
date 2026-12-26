@@ -129,6 +129,16 @@ fn backup_into(
     Ok(())
 }
 
+/// Copy of `src`, which is only read, into the private file `work`; its content is not checked.
+pub(crate) fn private_copy(
+    src: &Path,
+    work: &Path,
+    on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
+) -> Result<(), Error> {
+    let db = Connection::open_with_flags(src, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    backup_into(&db, work, false, on_step)
+}
+
 /// A log left beside the target would replay over the new file: merge it into the old file
 /// first. Failing here stops the save with the old file intact.
 fn settle_log(dst: &Path) -> Result<(), Error> {
@@ -387,7 +397,9 @@ impl Model {
         let tmp = file::tmp_path(dst);
         let mut res = backup_into(&self.db, &tmp, true, &mut *on_step)
             .and_then(|_| crate::ai_audit::strip_for_copy(&tmp, keep_journal))
-            .and_then(|_| crate::finite::stamp_writer(&Connection::open(&tmp)?).map(drop));
+            .and_then(|_| crate::finite::stamp_writer(&Connection::open(&tmp)?).map(drop))
+            // the source may hold changes, or an upgrade, newer than its stored checksum
+            .and_then(|_| file::stamp_checksum(&tmp));
         // in the page SQLite keeps its files apart from the page's store: the bytes cross over
         #[cfg(target_arch = "wasm32")]
         {

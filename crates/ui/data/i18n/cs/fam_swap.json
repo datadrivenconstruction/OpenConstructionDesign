@@ -3,5 +3,11 @@
  "fam_swap.tip": "Nahradit rodinu i s díly: prvek si ponechá hostitele a polohu, typ se vybere podle názvu nebo velikosti. Jeden krok zpět.",
  "fam_swap.none_tip": "Žádná jiná rodina této kategorie není načtena ani v knihovně",
  "fam_swap.lib": "knihovna",
- "fam_swap.none": "tento prvek nemá rodinu k nahrazení"
+ "fam_swap.none": "tento prvek nemá rodinu k nahrazení",
+ "fam_swap.nest_new": "zatím nevnořeno",
+ "fam_swap.nest_none_tip": "Žádný jiný díl této kategorie není vnořený, načtený ani vestavěný",
+ "fam_swap.nest_own": "{target} (tento prvek)",
+ "fam_swap.nest_reset": "Zpět na díl typu",
+ "fam_swap.nest_row": "Díl {name}",
+ "fam_swap.nest_tip": "Vyměnit tento vnořený díl jen u tohoto prvku: jeho typ a ostatní prvky zůstanou. Jeden krok zpět."
 }

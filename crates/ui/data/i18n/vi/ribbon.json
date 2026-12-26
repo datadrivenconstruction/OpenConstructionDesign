@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Biến thể"
+ "ribbon.split_tip": "Biến thể",
+ "ribbon.pin": "Thêm vào thanh công cụ truy cập nhanh",
+ "ribbon.pin_full": "Thanh công cụ truy cập nhanh đã đầy ({max} lệnh). Hãy gỡ bớt một lệnh trước.",
+ "ribbon.types.door": "Loại cửa đi",
+ "ribbon.types.none": "Dự án này chưa có loại nào",
+ "ribbon.types.wall": "Loại tường",
+ "ribbon.types.window": "Loại cửa sổ",
+ "ribbon.unpin": "Gỡ khỏi thanh công cụ truy cập nhanh"
 }

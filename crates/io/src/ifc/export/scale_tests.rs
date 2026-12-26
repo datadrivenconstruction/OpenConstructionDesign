@@ -219,13 +219,14 @@ fn digest_of(text: impl std::io::BufRead, mut bytes: u64) -> Sums {
 /// other counts, the hash is only comparable on one build). A deliberate change of the exporter's output
 /// changes these numbers: update them in the same commit and say why.
 /// 2.1.1 adds one line: the IfcSIUnit of mass in the unit assignment; later ids move up by one.
+/// 2.1.2 leaves Axis and RefDirection out together and writes member weights from the model quantities.
 #[test]
 fn the_sample_export_is_the_one_the_exporter_wrote_before_the_speed_fixes() {
     let m = office(1_500, 8, 6);
     let (lines, bytes, ordered, multiset) = digest(&m, 1_500);
     assert_eq!(
         (lines, bytes, ordered.as_str(), multiset),
-        (69_223, 4_404_443, "23d7c8936eb510d5", 10_440_273_219_927_416_091),
+        (69_223, 4_396_610, "b03c7660c5990f5c", 7_942_767_534_396_386_633),
     );
 }
 
@@ -264,7 +265,7 @@ fn the_mass_unit_is_all_that_changed_in_the_sample_export() {
     let (lines, bytes, ordered, multiset) = digest_of(old.as_bytes(), old.len() as u64);
     assert_eq!(
         (lines, bytes, ordered.as_str(), multiset),
-        (69_222, 4_404_390, "61f9f843bba41654", 6_524_792_651_122_610_390),
+        (69_222, 4_396_557, "9882b2a56c69ef8b", 15_334_709_238_838_528_338),
     );
 }
 

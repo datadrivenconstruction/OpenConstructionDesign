@@ -74,5 +74,11 @@
  "clash.gone": "ikke funnet i siste kjøring",
  "clash.err.tolerance": "Toleranse: skriv inn et antall mm, 0 eller mer",
  "clash.err.gap": "Avstand: skriv inn et antall mm, 0 eller mer",
- "clash.stale": "Modellen ble endret under kontrollen: resultatet forkastet, kjør kontrollen på nytt."
+ "clash.stale": "Modellen ble endret under kontrollen: resultatet forkastet, kjør kontrollen på nytt.",
+ "clash.motion.label": "Bevegelse ikke kontrollert",
+ "clash.motion.not_run": "kollisjonskontrollen dekker bare den tegnede stillingen",
+ "clash.motion.unbounded": "formelen begrenser ikke banen",
+ "clash.motion.run": "Kontroller bevegelse",
+ "clash.motion.blocked": "Bevegelse blokkert",
+ "clash.motion.busy": "Bevegelseskontroll pågår"
 }

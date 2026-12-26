@@ -14,6 +14,8 @@
  "job.redo_reimport": "en stor import sparas inte för att göra om: importera filen igen",
  "job.cancel": "Avbryt",
  "job.cancelled": "Avbrutet, modellen oförändrad",
+ "job.memory.stopped": "Importen stoppades: det lediga minnet höll på att ta slut. Projektet är oförändrat. Stäng andra program och försök igen.",
+ "job.memory.need": "Importen startades inte: den behöver cirka {need} MB ledigt minne, {free} MB är ledigt. Projektet är oförändrat. Stäng andra program och försök igen.",
  "job.failed": "Misslyckades",
  "job.retry": "Försök igen",
  "job.state.failed": "Misslyckades",
@@ -50,5 +52,6 @@
  "ai.stage.family_types": "kontrollerar typerna",
  "ai.stage.family_connectors": "kontrollerar anslutningarna",
  "ai.stage.family_tests": "kör testerna",
- "ai.stage.family_limits": "provar gränserna"
+ "ai.stage.family_limits": "provar gränserna",
+ "job.title.repair": "Sparar en reparerad kopia"
 }

@@ -79,5 +79,9 @@
  "features.joint.revolute": "旋转",
  "features.joint.slider": "滑动",
  "features.joint.cylindrical": "圆柱",
- "features.joint.ball": "球"
+ "features.joint.ball": "球",
+ "features.arg.n": "边编号（0 = 最长）",
+ "features.arg.r0": "起点半径",
+ "features.arg.r1": "终点半径",
+ "features.kind.fillet_var": "变半径圆角"
 }

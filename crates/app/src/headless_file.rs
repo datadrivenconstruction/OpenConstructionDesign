@@ -51,6 +51,9 @@ ddc-app --file <path> [options]     run on a real file without a window
   --style <key>         3D look: shaded, shaded_plain, realistic, consistent, hidden_line,
                         wireframe or xray (default: the style saved in the project)
   --bg white|transparent|#rrggbb   3D background (default white)
+  --render \"k=v ...\"    render settings of the realistic style over the view's own, not saved:
+                        the words of the ui-shot render step (ev=0.5 ground=off ...). With
+                        --reveal-out the frames are lit by the realistic style
   --camera EX,EY,EZ[:TX,TY,TZ]   3D eye and target in model metres (default: the whole
                         model from the south-west)
   --turntable <n>       n frames (2..720) of one turn around the model (around the target
@@ -60,6 +63,14 @@ ddc-app --file <path> [options]     run on a real file without a window
                         curtain, slab, pipe, duct, tray, conduit, mep, col, beam, roof, comp,
                         other. The networks share one 3D category (mep), and col, beam, roof,
                         comp share other, so hiding one hides its group
+  --timing              also --screenshot without --file and --ui-shot: time per step on stderr
+                        (open, gpu.open, meshes, frame.ui, frame.upload, frame.gpu_wait, png, ...);
+                        --timing-json FILE writes the same as JSON
+  --shots <list.json>   many images from one load, with --screenshot: a JSON array, one object per
+                        image; keys are the flags without dashes (camera, sun, sky, style, bg,
+                        size, view, supersample, turntable, hide-cat, render) and \"out\" (a path beside
+                        the list; without it <screenshot>_001.png). Flags of the command line
+                        are the defaults. One line of progress per image; Ctrl+C stops
   --supersample <1-4>   paint that many times larger each way and average down
   --sun LAT,DAY,HOUR    3D sun of that latitude, day of the year and solar hour (12 is
                         noon) instead of the studio light; below the horizon only sky light
@@ -173,6 +184,8 @@ pub struct FileArgs {
     pub export_sheets: Option<PathBuf>,
     /// Units of .stl/.obj exports (`--mesh-units m|mm`, metres by default).
     pub mesh_units: ddc_io::meshx::Units,
+    /// `--shots FILE`: more than one image from one load (`report_shot::frames`).
+    pub shots: Vec<crate::report_shot::Frame>,
 }
 
 /// Export extensions `--export` takes.
@@ -236,21 +249,13 @@ pub fn parse(argv: &[String]) -> Result<Option<FileArgs>, String> {
                 .ok_or_else(|| format!("--ifc-schema {s}: expected IFC2X3, IFC4 or IFC4X3"))?,
         ),
     };
-    let view = get("--view")?.unwrap_or_else(|| "plan".into());
-    if !crate::report_shot::accepts_view(&view) {
-        return Err(format!(
-            "--view {view}: expected plan, 3d, section, both, all, section:N, elevation:S or the name of a saved 3D view"
-        ));
-    }
-    let look = crate::report_shot::Look::from_args(&get)?;
-    look.check(&view)?;
-    let size = match get("--size")? {
-        None => crate::report_shot::SIZE,
-        Some(s) => s
-            .split_once('x')
-            .and_then(|(w, h)| Some((w.parse::<u32>().ok()?, h.parse::<u32>().ok()?)))
-            .filter(|(w, h)| *w > 0 && *h > 0)
-            .ok_or_else(|| format!("--size {s}: expected WxH"))?,
+    let crate::report_shot::Frame { view, size, look, .. } = crate::report_shot::frame_args(&get)?;
+    let shots = match get("--shots")? {
+        None => vec![],
+        Some(list) => {
+            let shot = get("--screenshot")?.ok_or("--shots needs --screenshot for the frames without their own \"out\"")?;
+            crate::report_shot::frames(Path::new(&list), Path::new(&shot), &get)?
+        }
     };
     let mesh_units = match get("--mesh-units")? {
         None => ddc_io::meshx::Units::Metre,
@@ -275,6 +280,7 @@ pub fn parse(argv: &[String]) -> Result<Option<FileArgs>, String> {
         ifc_schema,
         export_sheets: path(get("--export-sheets")?),
         mesh_units,
+        shots,
     }))
 }
 
@@ -314,10 +320,11 @@ impl Phases {
     }
 
     /// Written into the report at once, so a failing later step still leaves the earlier ones.
-    fn mark(&mut self, phase: &str, rep: &mut serde_json::Map<String, Value>) {
+    fn mark(&mut self, phase: &'static str, rep: &mut serde_json::Map<String, Value>) {
         let (t, peak) = (ms(self.at), peak_memory());
         let mib = peak.map_or("?".into(), |b| format!("{:.1}", b as f64 / 1048576.0));
         eprintln!("phase {phase}: {t} ms, peak {mib} MiB");
+        crate::shot_timing::add(phase, t);
         self.list.push(json!({ "phase": phase, "ms": t, "peak_memory_bytes": peak }));
         rep.insert("phases".into(), Value::Array(self.list.clone()));
         self.at = Instant::now();
@@ -467,7 +474,8 @@ fn ifc_warnings(r: &ddc_io::ifc::ImportReport) -> Vec<Value> {
     r.not_native()
         .into_iter()
         .map(|(class, count, why)| json!({ "class": class, "count": count, "problem": why }))
-        .chain(r.warnings.iter().map(|w| json!({ "problem": w })))
+        .chain(r.approximated.iter().map(|(what, n)| json!({ "class": what, "count": n, "problem": "approximated" })))
+        .chain(r.changes().into_iter().chain(r.warnings.iter().cloned()).map(|w| json!({ "problem": w })))
         .collect()
 }
 
@@ -636,7 +644,7 @@ fn export_one(
                 ddc_io::gltf::write_glb_file(&x.gltf, out)?;
             } else {
                 let text = ddc_io::gltf::write_gltf(&x.gltf)?;
-                std::fs::write(out, text).map_err(|e| format!("{}: {e}", out.display()))?;
+                ddc_io::fsutil::replace_durably_bytes(out, text.as_ref()).map_err(|e| format!("{}: {e}", out.display()))?;
             }
             v["nodes"] = json!(x.gltf.nodes.len());
             v["meshes"] = json!(x.gltf.meshes.len());
@@ -653,7 +661,8 @@ fn export_one(
                 return Err(format!("--export {}: {}", out.display(), done.report));
             }
             v["sheets"] = json!(ids.len());
-            vec![]
+            let mark = |w: &String| if done.blank.contains(w) { w.clone() } else { format!("{}{w}", ddc_io::sheets::INCOMPLETE) };
+            done.unfilled.iter().map(mark).collect()
         }
         "xlsx" => {
             ddc_io::xlsx::export_xlsx(&ed.model, out)?;
@@ -661,7 +670,7 @@ fn export_one(
         }
         "csv" => {
             let text = ddc_io::table_csv::csv_full(&ed.model)?;
-            std::fs::write(out, text).map_err(|e| format!("{}: {e}", out.display()))?;
+            ddc_io::fsutil::replace_durably_bytes(out, text.as_ref()).map_err(|e| format!("{}: {e}", out.display()))?;
             vec![]
         }
         e if crate::mesh_io::Fmt::of_ext(e).is_some() => {
@@ -716,7 +725,7 @@ fn export_sheets(ed: &Editor, dir: &Path) -> Result<Value, String> {
         .filter(|n| n.to_ascii_lowercase().ends_with(".pdf"))
         .collect();
     files.sort();
-    Ok(json!({"dir": dir.display().to_string(), "ms": ms(t), "files": files, "report": done.report}))
+    Ok(json!({"dir": dir.display().to_string(), "ms": ms(t), "files": files, "incomplete": done.unfilled.iter().filter(|w| !done.blank.contains(w)).collect::<Vec<_>>(), "empty": done.blank, "report": done.report}))
 }
 
 /// Shots the render step skipped (`render.skipped`) join the report's `skipped`.
@@ -761,6 +770,7 @@ fn execute(
     .filter_map(|(f, p)| Some((f, p.as_deref()?)))
     .collect();
     outs.extend(a.exports.iter().map(|p| ("--export", p.as_path())));
+    outs.extend(a.shots.iter().map(|f| ("--shots", f.out.as_path())));
     let mut inputs: Vec<&Path> = vec![&a.file];
     inputs.extend(a.underlay.as_deref());
     inputs.extend(a.import_xlsx.as_deref());
@@ -939,7 +949,7 @@ pub fn report_parse_error(argv: &[String], err: &str) {
     let text = serde_json::to_string_pretty(&v).unwrap_or_default();
     match at("--report-json").filter(|p| p.as_str() != "-" && !p.starts_with("--")) {
         Some(p) if !same_file(Path::new(p), Path::new(&file)) => {
-            if let Err(e) = std::fs::write(p, &text) {
+            if let Err(e) = ddc_io::fsutil::replace_durably_bytes(p.as_ref(), text.as_bytes()) {
                 eprintln!("report: {p}: {e}");
             }
         }
@@ -952,7 +962,7 @@ fn emit(a: &FileArgs, v: &Value) {
     // a report aimed at the input goes to stdout: the input file is never overwritten
     match &a.report {
         Some(p) if !same_file(p, &a.file) => {
-            if let Err(e) = std::fs::write(p, &text) {
+            if let Err(e) = ddc_io::fsutil::replace_durably_bytes(p.as_ref(), text.as_bytes()) {
                 eprintln!("report: {}: {e}", p.display());
             }
         }

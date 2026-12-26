@@ -24,7 +24,7 @@
  "ix.hint.edit": "edit",
  "ix.hint.drop": "letakkan di sini",
  "ix.hint.distance": "ketik jarak",
- "ix.hint.drag_grip": "seret gagang",
+ "ix.hint.drag_grip": "seret gagang (Shift: lurus, Alt: bebas)",
  "ix.hint.exact_value": "ketik nilai persis",
  "ix.hint.apply": "terapkan",
  "ix.hint.move_vertex": "pindahkan titik",

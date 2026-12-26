@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Farvelægger elementerne efter status i plan og 3D. Nulstil visning fjerner farverne.",
  "erp_revs.title": "Revisioner",
  "erp_revs.untold": "Forskellene for denne revision er ukendte.",
- "erp_revs.without": "ERP har ingen forskelle for denne revision."
+ "erp_revs.without": "ERP har ingen forskelle for denne revision.",
+ "erp_revs.cost.col.cost": "Δ omkostning",
+ "erp_revs.cost.col.position": "Post",
+ "erp_revs.cost.hint": "Priserne kommer fra ERP og gemmes ikke i modellen.",
+ "erp_revs.cost.line": "{name}: mængde {qty} {unit}, enhedspris {rate}",
+ "erp_revs.cost.no_estimate": "Projektet har endnu intet overslag i ERP.",
+ "erp_revs.cost.no_price": "ingen pris",
+ "erp_revs.cost.no_route": "Dette ERP oplyser ikke, hvad en revision gør ved overslaget.",
+ "erp_revs.cost.none": "Denne revision ændrer ingen post i overslaget.",
+ "erp_revs.cost.not_here": "Elementerne i denne post findes ikke i denne model.",
+ "erp_revs.cost.show_tip": "Vælger postens elementer og bringer dem i syne.",
+ "erp_revs.cost.title": "Overslag i ERP",
+ "erp_revs.cost.total": "Overslag {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Poster uden pris i ERP: {n}.",
+ "erp_revs.cost.variant": "Revision {n}: {after} ({delta} i forhold til denne)"
 }

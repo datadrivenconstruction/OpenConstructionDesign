@@ -1,0 +1,19 @@
+# walls with windows under a cross-gable roof, close to the wall tops, for before/after pictures
+size 1200x850
+ai-demo file:tests/shots/roof-spikes/house.json
+ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
+key Escape
+run view.3d
+wait 4
+cam 19,-6,8 11,3,4
+frames 30
+shot gable-east.png
+cam -5,18,8 3,10,4
+frames 30
+shot gable-north.png
+cam 9,-8,8 8,2,3.5
+frames 30
+shot eave-south.png

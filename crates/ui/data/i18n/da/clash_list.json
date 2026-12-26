@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Anvend rettelse",
  "clash_list.err.tol": "Tolerance: angiv en længde (0 eller mere), fx 50 eller 2 in",
  "clash_list.sleeve_no_host": "Muffe kræver en væg eller plade i parret",
- "clash_list.err.gap": "Mellemrum: angiv en længde (0 eller mere), fx 50 eller 2 in"
+ "clash_list.err.gap": "Mellemrum: angiv en længde (0 eller mere), fx 50 eller 2 in",
+ "clash_list.fix_all": "Ret alle som denne",
+ "clash_list.fix_all_apply": "Ret {n}",
+ "clash_list.fix_all_done": "Rettede {fixed} af {found} krydsninger i ét trin",
+ "clash_list.fix_all_hint": "Den valgte rettelse for hver krydsning af samme system gennem samme elementtype; du ser antallet først, og én fortrydelse ruller alt tilbage",
+ "clash_list.fix_all_none": "Intet at rette i denne gruppe",
+ "clash_list.fix_all_preview": "{fixable} af {found} krydsninger kan rettes, {skipped} bliver"
 }

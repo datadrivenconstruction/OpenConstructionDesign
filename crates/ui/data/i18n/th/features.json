@@ -79,5 +79,9 @@
  "features.joint.revolute": "หมุน",
  "features.joint.slider": "สไลเดอร์",
  "features.joint.cylindrical": "ทรงกระบอก",
- "features.joint.ball": "ลูกบอล"
+ "features.joint.ball": "ลูกบอล",
+ "features.arg.n": "หมายเลขขอบ (0 = ยาวที่สุด)",
+ "features.arg.r0": "รัศมีที่จุดเริ่ม",
+ "features.arg.r1": "รัศมีที่จุดปลาย",
+ "features.kind.fillet_var": "ลบมุมมนแบบแปรผัน"
 }

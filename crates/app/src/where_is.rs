@@ -20,7 +20,7 @@ pub const VOCAB: &[&str] = &[
     "mod.array", "mod.measure", "mod.align", "mod.pin", "mod.select_similar", "mod.change_type",
     "mgr.object_styles", "mgr.materials", "mgr.params", "mgr.purge", "mgr.coords", "mgr.links",
     "mgr.import_cad", "mgr.import_pdf", "mgr.phases", "mgr.units", "mgr.snaps", "mgr.workplane",
-    "mgr.keymap", "data.table", "data.export_xlsx", "data.export_ifc", "data.clash",
+    "mgr.keymap", "data.table", "data.export_xlsx", "data.export_ifc", "data.clash", "data.coordination",
     "data.check", "data.compare", "data.classify", "ann.dim", "ann.tag", "ann.text",
     "ann.cloud", "ann.region", "ann.detail_line", "ann.spot_elev", "app.history",
     "view.detail_level", "mgr.design_options", "view.drafting_open", "view.elevation", "view.filters",

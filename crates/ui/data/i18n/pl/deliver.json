@@ -50,8 +50,8 @@
  "deliver.card.after": "Po zastosowaniu zapisz te pliki",
  "deliver.card.folder": "do {dir}",
  "deliver.busy": "Plików nie zapisano: trwa inne wydanie. Po jego zakończeniu otwórz Plik > Rysunki i pliki.",
- "deliver.done.undo_keeps": "Cofnięcie nie usuwa tych plików.",
+ "deliver.busy_apply": "Nie zastosowano: trwa inne wydanie. Zastosuj ponownie po jego zakończeniu.",
  "deliver.card.exists": "{name} istnieje: zostaje, a nowy plik otrzyma wolną nazwę",
  "deliver.card.replace": "Zastąp {name}",
- "deliver.busy_apply": "Nie zastosowano: trwa inne wydanie. Zastosuj ponownie po jego zakończeniu."
+ "deliver.done.undo_keeps": "Cofnięcie nie usuwa tych plików."
 }

@@ -196,5 +196,6 @@
  "wall_ext.exterior": "Mặt ngoài",
  "wall_ext.interior": "Mặt trong",
  "wall_ext.auto": "Tự động",
- "wall_ext.auto_is": "Tự động ({side})"
+ "wall_ext.auto_is": "Tự động ({side})",
+ "settings.density.touch": "Cảm ứng"
 }

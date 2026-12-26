@@ -44,5 +44,19 @@
  "project.orphans.title": "Egy munkamásolat megmaradt",
  "project.orphans.body": "Összeomlás után a szerkesztéseinek munkamásolatából nem lehetett automatikus mentési pillanatkép, például mert megtelt a lemez. Semmi nem lett törölve: a másolat itt van: „{folder}”. Ez egy projektfájl: másolja máshová .ddc kiterjesztéssel, és nyissa meg.",
  "project.orphans.stranded_title": "A munkamásolat egy részét félrehelyezték",
- "project.orphans.stranded_body": "Egy munkamásolatot nem lehetett teljesen félrehelyezni, ezért annak egy része külön van tárolva. Semmi nem lett törölve. A fő .ddc fájl a munkamappában marad; ezek a fájlok hozzá tartoznak, és a legutóbbi változásait tartalmazzák (ne törölje őket):\n{paths}\nA megtartott munkamásolatok itt vannak:\n{folder}"
+ "project.orphans.stranded_body": "Egy munkamásolatot nem lehetett teljesen félrehelyezni, ezért annak egy része külön van tárolva. Semmi nem lett törölve. A fő .ddc fájl a munkamappában marad; ezek a fájlok hozzá tartoznak, és a legutóbbi változásait tartalmazzák (ne törölje őket):\n{paths}\nA megtartott munkamásolatok itt vannak:\n{folder}",
+ "project.repair.title": "Sérült számok a projektben",
+ "project.repair.button": "Javított másolat mentése…",
+ "project.repair.found": "Ezek az elemek végtelen számot vagy nem szám értéket tartalmaznak: {list}.",
+ "project.repair.plan": "A másolat ezek és a hozzájuk tartozók nélkül, üres visszavonási előzményekkel menthető. Az eredeti fájl nem változik.",
+ "project.repair.manual": "Automatikusan nem javítható: {list}.",
+ "project.repair.more": "és még {count}",
+ "project.repair.name": "{name} (javított)",
+ "project.repair.done": "A javított másolat mentve: {name}. Kihagyva: {list}.",
+ "project.repair.failed.title": "A javított másolat nincs mentve",
+ "project.repair.failed.body": "Nem készült másolat: {detail}. Az eredeti fájl nem változik.",
+ "project.repair.saved_file": "A másolat a mentett fájlból készül; a nem mentett módosítások nincsenek benne.",
+ "project.repair.also": "Velük együtt eltávolítva: {list}.",
+ "project.repair.checking": "Sérült számok keresése…",
+ "project.repair.unchecked": "A JSON- és szövegmezőkben lévő számokat és az üres nem kötelező mezőket a program nem ellenőrzi."
 }

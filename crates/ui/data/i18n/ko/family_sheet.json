@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "분해도 간격",
+ "fsheet.noface": "{at}: 해당 이름의 면이나 구멍이 없습니다",
+ "fsheet.front": "정면도",
+ "fsheet.side": "측면도",
+ "fsheet.top": "평면도",
+ "fsheet.iso": "등각 투상도",
+ "fsheet.exploded": "분해도",
+ "fsheet.parts": "부품표",
+ "fsheet.part": "부품",
+ "fsheet.size": "크기",
+ "fsheet.holes": "구멍",
+ "fsheet.depth": "깊이",
+ "fsheet.through": "관통",
+ "fsheet.tolerances": "공차",
+ "fsheet.general": "일반 공차 {t}",
+ "fsheet.worst": "최악 조건",
+ "fsheet.statistical": "통계적",
+ "fsheet.free": "{part}이(가) 고정되지 않음: {axes}",
+ "fsheet.repeats": "메이트 {mate}이(가) {earlier}을(를) 반복함"
+}

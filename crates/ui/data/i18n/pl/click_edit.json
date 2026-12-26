@@ -40,5 +40,7 @@
  "click.tip.mixed": "Zaznaczone {n} mają różne wartości. Wpisana tu wartość zostanie zapisana we wszystkich; puste pole nic nie zmienia.",
  "click.tip.one": "Wpisz wartość: model pokazuje ją w trakcie pisania. Enter lub Tab zachowuje ją jako jeden krok cofnięcia, Esc ją cofa.",
  "click.tip.type": "Inny typ dla wszystkich {n} zaznaczonych, jako jeden krok cofnięcia.",
- "click.type": "Typ"
+ "click.type": "Typ",
+ "click.f.host": "Element nadrzędny",
+ "click.f.location": "Linia położenia"
 }

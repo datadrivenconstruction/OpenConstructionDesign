@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "Blokada rozstawu kondygnacji",
  "modify_ops.con.top_to_level": "Góra do kondygnacji",
  "modify_ops.op.pick_offset": "Wskaż ścianę, element liniowy lub płytę",
+ "modify_ops.line.follow": "Nie można przesunąć tam osi: uszkodzeniu uległby element {what}. Nic nie zmieniono.",
  "modify_ops.line.not_line": "Ten element nie ma linii, którą można przeciąć",
  "modify_ops.line.hosted": "Podąża za swoim elementem nadrzędnym ({what}): najpierw zmień element nadrzędny lub go odłącz",
  "modify_ops.line.steel": "Połączenie stalowe {what} go łączy: najpierw usuń połączenie",

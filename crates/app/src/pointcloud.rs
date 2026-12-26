@@ -6,6 +6,7 @@
 //! [`frame_for`] every frame; it reselects octree nodes only when the camera, the section box or
 //! a setting changed enough to matter.
 
+use crate::off_why::Why as _;
 use std::sync::{Arc, Mutex};
 
 use ddc_io::pointcloud::{Aabb, Cloud, ColorMode, Format, Octree, PointCloudRef};
@@ -1206,7 +1207,7 @@ fn pinned(ui: &mut egui::Ui, cat: &ddc_ui::Catalog, th: &ddc_ui::Theme, st: &mut
                 },
             );
             let l = if r.view.cancelling { cat.t("job.cancelling") } else { cat.t("pointcloud.cancel") };
-            let b = ui.add_enabled_ui(!r.view.cancelling, |ui| {
+            let b = crate::off_why::gate(ui, !r.view.cancelling, "busy", |ui| {
                 Button::secondary(&l).min_width(cw).tooltip(&r.tip, "").show(ui, th)
             });
             if b.inner.clicked() {
@@ -1249,7 +1250,7 @@ fn body(
         })
         .inner;
     if busy {
-        r.on_disabled_hover_text(busy_tip);
+        r.why_hover(busy_tip);
     } else if r.clicked() {
         *pick = true;
     }
@@ -1442,7 +1443,7 @@ fn work(
         .add_enabled_ui(any, |ui| Button::secondary(&l).tooltip(&t, "").show(ui, th))
         .inner;
     if !any {
-        r.on_disabled_hover_text(cat.t("pointcloud.dev_no_cloud"));
+        r.why_hover(cat.t("pointcloud.dev_no_cloud"));
     } else if r.clicked() {
         set_floor_pick(!picking);
     }
@@ -1473,9 +1474,9 @@ fn work(
         .add_enabled_ui(any && !busy, |ui| Button::primary(&run).tooltip(&tip, "").show(ui, th))
         .inner;
     if !any {
-        r.on_disabled_hover_text(cat.t("pointcloud.dev_no_cloud"));
+        r.why_hover(cat.t("pointcloud.dev_no_cloud"));
     } else if busy {
-        r.on_disabled_hover_text(cat.t("pointcloud.busy"));
+        r.why_hover(cat.t("pointcloud.busy"));
     } else if r.clicked() {
         act.measure = true;
     }

@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "Qavatlar oralig'ini qulflash",
  "modify_ops.con.top_to_level": "Yuqori - qavatgacha",
  "modify_ops.op.pick_offset": "Devor, chiziqli element yoki plitani tanlang",
+ "modify_ops.line.follow": "O'qni u yerga ko'chirib bo'lmaydi: {what} buzilar edi. Hech narsa o'zgarmadi.",
  "modify_ops.line.not_line": "Bu elementda kesiladigan chiziq yo'q",
  "modify_ops.line.hosted": "U o'z tayanchiga ergashadi ({what}): avval tayanchni o'zgartiring yoki ajrating",
  "modify_ops.line.steel": "Po'lat birikma {what} uni bog'laydi: avval birikmani o'chiring",

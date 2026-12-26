@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "বিস্ফোরিত দৃশ্যের ব্যবধান",
+ "fsheet.noface": "{at}: এই নামের কোনো তল বা ছিদ্র নেই",
+ "fsheet.front": "সম্মুখ দৃশ্য",
+ "fsheet.side": "পার্শ্ব দৃশ্য",
+ "fsheet.top": "উপরের দৃশ্য",
+ "fsheet.iso": "আইসোমেট্রিক দৃশ্য",
+ "fsheet.exploded": "বিচ্ছিন্ন দৃশ্য",
+ "fsheet.parts": "যন্ত্রাংশ তালিকা",
+ "fsheet.part": "যন্ত্রাংশ",
+ "fsheet.size": "আকার",
+ "fsheet.holes": "ছিদ্র",
+ "fsheet.depth": "গভীরতা",
+ "fsheet.through": "এপার-ওপার",
+ "fsheet.tolerances": "টলারেন্স",
+ "fsheet.general": "সাধারণ টলারেন্স {t}",
+ "fsheet.worst": "সবচেয়ে প্রতিকূল অবস্থা",
+ "fsheet.statistical": "পরিসংখ্যানগত",
+ "fsheet.free": "{part} মুক্ত: {axes}",
+ "fsheet.repeats": "সংযোগ {mate} পুনরাবৃত্তি করে {earlier}"
+}

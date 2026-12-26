@@ -1196,6 +1196,35 @@ pub(crate) fn plane_z(f: &RoofFace, p: V2) -> f64 {
     o.z - (n.x * (p.x - o.x) + n.y * (p.y - o.y)) / n.z
 }
 
+/// Vertical thickness of a face of thickness `t` along its normal.
+fn drop_of(f: &RoofFace, t: f64) -> f64 {
+    let n = newell(&f.pts);
+    t * n.len() / n.z.abs()
+}
+
+/// The offset surface of a roof whose top is the lower (or upper) envelope of its planes.
+struct Mitre {
+    /// offset planes z = a·x + b·y + c
+    planes: Vec<[f64; 3]>,
+    /// the top is the lower envelope (ridges and breaks), else the upper one (valleys)
+    lower: bool,
+}
+
+impl Mitre {
+    fn z(&self, k: usize, p: V2) -> f64 {
+        let [a, b, c] = self.planes[k];
+        a * p.x + b * p.y + c
+    }
+
+    fn at(&self, p: V2) -> f64 {
+        let all = (0..self.planes.len()).map(|k| self.z(k, p));
+        match self.lower {
+            true => all.fold(f64::MAX, f64::min),
+            false => all.fold(f64::MIN, f64::max),
+        }
+    }
+}
+
 pub(crate) fn plan(f: &RoofFace) -> Vec<V2> {
     f.pts.iter().map(|p| v2(p.x, p.y)).collect()
 }
@@ -1309,6 +1338,27 @@ impl Roof {
         q
     }
 
+    /// Volume of each layer, top to bottom: area × thickness, or for a mitred roof the difference
+    /// of the bodies built down to each layer face.
+    pub fn layer_volumes(&self, thickness: &[f64]) -> Vec<f64> {
+        let area = self.quantities().area;
+        let (mut down, mut above) = (0.0, 0.0);
+        thickness
+            .iter()
+            .map(|&t| {
+                down += t;
+                if self.mitre(down).is_none() {
+                    above = area * down;
+                    return area * t;
+                }
+                let v = self.mesh(down).volume();
+                let layer = v - above;
+                above = v;
+                layer
+            })
+            .collect()
+    }
+
     /// Elevation of the roof's top surface over `p`; None outside its sloped faces.
     pub fn surface_at(&self, p: V2) -> Option<f64> {
         self.face_at(p).map(|f| plane_z(f, p))
@@ -1337,11 +1387,52 @@ impl Roof {
         self.face_at(p).map(|f| plane_z(f, p))
     }
 
-    /// Roof underside (thickness `t` along the normal): top − t/cos θ of the face.
-    pub fn underside_at(&self, p: V2, t: f64) -> Option<f64> {
-        self.face_at(p).map(|f| {
+    /// Where faces of unequal slope meet, the underside is mitred: the offset planes run on to
+    /// their intersection. None (each face dropped on its own) when all drops are equal, which
+    /// gives the same surface, or when the top is neither all ridges nor all valleys.
+    fn mitre(&self, t: f64) -> Option<Mitre> {
+        let sloped: Vec<&RoofFace> = self.faces.iter().filter(|f| f.sloped).collect();
+        let first = drop_of(sloped.first()?, t);
+        if sloped
+            .iter()
+            .all(|f| (drop_of(f, t) - first).abs() < 1e-9 * t.max(1.0))
+        {
+            return None;
+        }
+        let fits = |sign: f64| {
+            sloped.iter().all(|f| {
+                f.pts.iter().all(|v| {
+                    sloped
+                        .iter()
+                        .all(|g| sign * (plane_z(g, v2(v.x, v.y)) - v.z) >= -1e-6)
+                })
+            })
+        };
+        let lower = fits(1.0);
+        if !lower && !fits(-1.0) {
+            return None;
+        }
+        let mut planes: Vec<[f64; 3]> = vec![];
+        for f in sloped {
             let n = newell(&f.pts);
-            plane_z(f, p) - t * n.len() / n.z.abs()
+            let (o, a, b) = (f.pts[0], -n.x / n.z, -n.y / n.z);
+            let p = [a, b, o.z - a * o.x - b * o.y - drop_of(f, t)];
+            if !planes
+                .iter()
+                .any(|q| (0..3).all(|k| (p[k] - q[k]).abs() < 1e-7))
+            {
+                planes.push(p);
+            }
+        }
+        Some(Mitre { planes, lower })
+    }
+
+    /// Roof underside (thickness `t` along the normal): the bottom of [`Roof::mesh`].
+    pub fn underside_at(&self, p: V2, t: f64) -> Option<f64> {
+        let f = self.face_at(p)?;
+        Some(match self.mitre(t) {
+            Some(m) => m.at(p),
+            None => plane_z(f, p) - drop_of(f, t),
         })
     }
 
@@ -1374,6 +1465,9 @@ impl Roof {
     /// outline), so they must not be joined. At a ridge or valley with different slopes the path along the seam takes the
     /// intersection of the offset planes of both faces.
     pub fn underside_runs(&self, a: V2, b: V2, t: f64) -> Vec<Vec<(f64, f64)>> {
+        if let Some(m) = self.mitre(t) {
+            return self.mitred_runs(&m, a, b);
+        }
         let rings: Vec<Vec<V2>> = self.faces.iter().filter(|f| f.sloped).map(plan).collect();
         let mut ts = vec![0.0, 1.0];
         for r in &rings {
@@ -1508,10 +1602,158 @@ impl Roof {
         runs
     }
 
-    /// Roof body of thickness `t` along the normal: top, bottom (each face dropped by t/cos θ), and
-    /// vertical walls over every plan edge where the two sides differ in thickness (outline ends, and
-    /// hips/valleys between faces of different slope), so the body is closed for any slopes.
+    /// `underside_runs` of a mitred underside: linear between outline crossings and the lines
+    /// where two offset planes meet.
+    fn mitred_runs(&self, m: &Mitre, a: V2, b: V2) -> Vec<Vec<(f64, f64)>> {
+        let rings: Vec<Vec<V2>> = self.faces.iter().filter(|f| f.sloped).map(plan).collect();
+        let (d, l) = (b - a, (b - a).len());
+        let mut ts = vec![0.0, 1.0];
+        for r in &rings {
+            ts.extend(poly::crossings(a, b, std::slice::from_ref(r)));
+            for &v in r {
+                let s = (v - a).dot(d) / d.dot(d).max(1e-30);
+                if s > 1e-9 && s < 1.0 - 1e-9 && (a + d * s - v).len() < 1e-9 {
+                    ts.push(s);
+                }
+            }
+        }
+        for i in 0..m.planes.len() {
+            for k in i + 1..m.planes.len() {
+                let (u, v) = (m.z(i, a) - m.z(k, a), m.z(i, b) - m.z(k, b));
+                if u * v < 0.0 {
+                    ts.push(u / (u - v));
+                }
+            }
+        }
+        ts.sort_by(f64::total_cmp);
+        ts.dedup_by(|x, y| (*x - *y).abs() < 1e-12);
+        let mut runs: Vec<Vec<(f64, f64)>> = vec![];
+        let mut open = false;
+        for w in ts.windows(2) {
+            if self.face_at(a + d * ((w[0] + w[1]) / 2.0)).is_none() {
+                open = false;
+                continue;
+            }
+            if !open {
+                runs.push(vec![(w[0] * l, m.at(a + d * w[0]))]);
+                open = true;
+            }
+            if let Some(run) = runs.last_mut() {
+                run.push((w[1] * l, m.at(a + d * w[1])));
+            }
+        }
+        runs
+    }
+
+    /// The closed body under an envelope roof: the top faces, the bottom cut into the cells of
+    /// the offset planes, and walls hung from the outline.
+    fn mitred_mesh(&self, cells: &Mitre) -> Mesh {
+        let mut m = Mesh::default();
+        let mut ids: HashMap<(i64, i64, i64), u32> = HashMap::new();
+        let mut id = |m: &mut Mesh, p: V3| {
+            let k = |v: f64| (v * 1e6).round() as i64;
+            *ids.entry((k(p.x), k(p.y), k(p.z))).or_insert_with(|| {
+                m.positions.push(p);
+                (m.positions.len() - 1) as u32
+            })
+        };
+        let mut top: Vec<([u32; 3], u32)> = vec![];
+        let mut bottom: Vec<u32> = vec![];
+        for (fi, f) in self.faces.iter().enumerate().filter(|f| f.1.sloped) {
+            let pl = plan(f);
+            for tr in poly::triangulate(&pl) {
+                let t = tr.map(|i| id(&mut m, f.pts[i]));
+                top.push((t, fi as u32));
+                m.triangles.push(t);
+                m.face_of.push(fi as u32);
+                for k in 0..cells.planes.len() {
+                    let mut piece: Vec<V3> = tr.map(|i| v3(pl[i].x, pl[i].y, 0.0)).to_vec();
+                    for h in (0..cells.planes.len()).filter(|&h| h != k) {
+                        let sign = if cells.lower { 1.0 } else { -1.0 };
+                        piece = clip_by(&piece, |p| {
+                            let p = v2(p.x, p.y);
+                            let d = sign * (cells.z(h, p) - cells.z(k, p));
+                            // two planes tie along a hip, a triangle edge: rounding noise
+                            // there would invent points on it
+                            if d.abs() < 1e-9 {
+                                0.0
+                            } else {
+                                d
+                            }
+                        });
+                    }
+                    // the tie line itself is no piece
+                    let flat: Vec<V2> = piece.iter().map(|p| v2(p.x, p.y)).collect();
+                    if flat.len() < 3 || poly::area(&flat).abs() < 1e-9 {
+                        continue;
+                    }
+                    let mut ring: Vec<u32> = vec![];
+                    for p in piece {
+                        let v = id(&mut m, v3(p.x, p.y, cells.z(k, v2(p.x, p.y))));
+                        if ring.last() != Some(&v) && ring.first() != Some(&v) {
+                            ring.push(v);
+                        }
+                    }
+                    if ring.len() < 3 {
+                        continue;
+                    }
+                    for i in 1..ring.len() - 1 {
+                        m.triangles.push([ring[0], ring[i + 1], ring[i]]);
+                        m.face_of.push(fi as u32);
+                        bottom.extend([ring[0], ring[i + 1], ring[i]]);
+                    }
+                }
+            }
+        }
+        bottom.sort_unstable();
+        bottom.dedup();
+        let directed: std::collections::HashSet<(u32, u32)> = top
+            .iter()
+            .flat_map(|(t, _)| [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])])
+            .collect();
+        for (t, fi) in &top {
+            for (i, k) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+                if directed.contains(&(k, i)) {
+                    continue;
+                }
+                let (a, b) = (m.positions[i as usize], m.positions[k as usize]);
+                let d = v2(b.x - a.x, b.y - a.y);
+                let l = d.len();
+                let mut chain: Vec<(f64, u32)> = bottom
+                    .iter()
+                    .filter_map(|&v| {
+                        let p = m.positions[v as usize];
+                        let w = v2(p.x - a.x, p.y - a.y);
+                        let s = w.dot(d) / (l * l).max(1e-30);
+                        let on = (w - d * s).len() < 1e-5 && s * l > -1e-5 && (s - 1.0) * l < 1e-5;
+                        on.then_some((s * l, v))
+                    })
+                    .collect();
+                chain.sort_by(|x, y| x.0.total_cmp(&y.0));
+                // side view of the wall strip: top start, the bottom chain, top end
+                let mut ring = vec![(0.0, i)];
+                ring.extend(chain);
+                ring.push((l, k));
+                let side: Vec<V2> = ring
+                    .iter()
+                    .map(|&(s, v)| v2(s, m.positions[v as usize].z))
+                    .collect();
+                for tr in poly::triangulate(&side) {
+                    m.triangles.push(tr.map(|j| ring[j].1));
+                    m.face_of.push(*fi);
+                }
+            }
+        }
+        m
+    }
+
+    /// Roof body of thickness `t` along the normal: top, bottom and walls. The bottom is each
+    /// face dropped by t/cos θ; folds of unequal slope are mitred (`mitre`). Where they cannot be
+    /// (ridges and valleys mixed), vertical walls close the steps, so the body is always closed.
     pub fn mesh(&self, t: f64) -> Mesh {
+        if let Some(cells) = self.mitre(t) {
+            return self.mitred_mesh(&cells);
+        }
         let mut m = Mesh::default();
         let key = |p: V3| {
             let k = |v: f64| (v * 1e7).round() as i64;
@@ -2092,5 +2334,173 @@ mod eave_tests {
         let r = f.build_eaves(&[None, Some(1.0), None, None]).unwrap();
         assert!(near(extent(&r), [-0.5, -0.5, 11.0, 6.5]), "{:?}", extent(&r));
         assert_eq!(f.build_eaves(&[Some(-0.1), None, None, None]), Err(RoofError::BadOverhang));
+    }
+}
+
+#[cfg(test)]
+mod mitre_tests {
+    use super::*;
+
+    fn vault(segments: usize, rise: f64) -> Roof {
+        let profile = (0..=segments)
+            .map(|i| {
+                let a = std::f64::consts::PI * i as f64 / segments as f64;
+                (4.0 - 4.0 * a.cos(), rise * a.sin())
+            })
+            .collect();
+        Extrusion {
+            a: v2(0.0, 0.0),
+            b: v2(8.0, 0.0),
+            profile,
+            depth: 6.0,
+        }
+        .build(3.0)
+        .unwrap()
+    }
+
+    /// z of the lowest triangle of the mesh above a plan point.
+    fn ray(m: &Mesh, p: V2) -> f64 {
+        let mut low = f64::MAX;
+        for t in &m.triangles {
+            let [a, b, c] = t.map(|i| m.positions[i as usize]);
+            let (u, v) = (v2(b.x - a.x, b.y - a.y), v2(c.x - a.x, c.y - a.y));
+            let det = u.cross(v);
+            if det.abs() < 1e-12 {
+                continue;
+            }
+            let w = p - v2(a.x, a.y);
+            let (s, q) = (w.cross(v) / det, u.cross(w) / det);
+            if s >= -1e-9 && q >= -1e-9 && s + q <= 1.0 + 1e-9 {
+                low = low.min(a.z + s * (b.z - a.z) + q * (c.z - a.z));
+            }
+        }
+        low
+    }
+
+    /// Distance from the underside point to the top surface of a convex roof.
+    fn thickness_at(r: &Roof, p: V2, z: f64) -> f64 {
+        r.faces
+            .iter()
+            .map(|f| {
+                let n = newell(&f.pts);
+                (plane_z(f, p) - z) * n.z.abs() / n.len()
+            })
+            .fold(f64::MAX, f64::min)
+    }
+
+    #[test]
+    fn a_vault_has_one_thickness_across_its_folds() {
+        let t = 0.25;
+        for segments in [4, 8, 24] {
+            let r = vault(segments, 4.0);
+            let m = r.mesh(t);
+            assert!(m.is_watertight(), "{segments} segments");
+            for i in 0..=400 {
+                let p = v2(0.001 + 7.998 * i as f64 / 400.0, 3.0);
+                let z = r.underside_at(p, t).unwrap();
+                assert!(
+                    (thickness_at(&r, p, z) - t).abs() < 1e-9,
+                    "{segments} {p:?}"
+                );
+                assert!(
+                    (ray(&m, p) - z).abs() < 1e-3,
+                    "{segments} {p:?} {} {z}",
+                    ray(&m, p)
+                );
+            }
+            // the line query of the wall trim reads the same surface
+            for (u, z) in r.underside_along(v2(0.001, 3.0), v2(7.999, 3.0), t) {
+                let p = v2(0.001 + u, 3.0);
+                assert!(
+                    (r.underside_at(p, t).unwrap() - z).abs() < 1e-6,
+                    "{segments} {u}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_volume_of_a_mitred_body_is_top_minus_underside() {
+        let (r, t) = (vault(8, 4.0), 0.25);
+        // independent of the mesh: integral of top − underside across the profile × depth
+        let n = 40_000;
+        let area: f64 = (0..n)
+            .map(|i| {
+                let p = v2(8.0 * (i as f64 + 0.5) / n as f64, 3.0);
+                (r.top_at(p).unwrap() - r.underside_at(p, t).unwrap()) * 8.0 / n as f64
+            })
+            .sum();
+        assert!((r.mesh(t).volume() - area * 6.0).abs() < 1e-4);
+        let layers = r.layer_volumes(&[0.05, 0.2]);
+        assert!((layers.iter().sum::<f64>() - r.mesh(t).volume()).abs() < 1e-9);
+        assert!(layers.iter().all(|v| *v > 0.0));
+    }
+
+    #[test]
+    fn facets_shorter_than_their_offset_leave_a_clean_body() {
+        // steep springing, many facets, very thick roof
+        for (segments, t) in [(64, 0.25), (24, 1.5), (8, 2.5)] {
+            let r = vault(segments, 7.0);
+            let m = r.mesh(t);
+            assert!(m.is_watertight(), "{segments} {t}");
+            assert!(m.volume() > 0.0);
+            for i in 1..80 {
+                let p = v2(8.0 * i as f64 / 80.0, 3.0);
+                assert!(
+                    r.underside_at(p, t).unwrap() < r.top_at(p).unwrap(),
+                    "{segments} {t} {p:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn mansard_and_gambrel_roofs_are_mitred_and_hip_roofs_left_alone() {
+        use crate::roof_shape::{preset, Preset};
+        let ring = [v2(0.0, 0.0), v2(10.0, 0.0), v2(10.0, 8.0), v2(0.0, 8.0)];
+        let t = 0.25;
+        let build = |p: Preset| {
+            let (slopes, mansard) = preset(&ring, p, 70.0, Some(25.0), 1.5);
+            Footprint {
+                ring: ring.to_vec(),
+                slopes,
+                base_z: 3.0,
+                overhang: 0.3,
+                mansard,
+            }
+            .build()
+            .unwrap()
+        };
+        for p in [Preset::Mansard, Preset::Gambrel] {
+            let r = build(p);
+            assert!(r.mitre(t).is_some(), "{}", p.name());
+            let m = r.mesh(t);
+            assert!(m.is_watertight(), "{}", p.name());
+            for i in 0..=30 {
+                for k in 0..=24 {
+                    let q = v2(10.0 * i as f64 / 30.0, 8.0 * k as f64 / 24.0);
+                    let z = r.underside_at(q, t).unwrap();
+                    assert!((thickness_at(&r, q, z) - t).abs() < 1e-9);
+                    assert!((ray(&m, q) - z).abs() < 1e-3, "{} {q:?}", p.name());
+                }
+            }
+        }
+        for p in [Preset::Gable, Preset::Hip, Preset::Shed] {
+            assert!(build(p).mitre(t).is_none(), "{}", p.name());
+        }
+    }
+
+    #[test]
+    fn equal_drops_are_not_mitred() {
+        let r = Extrusion {
+            a: v2(0.0, 0.0),
+            b: v2(8.0, 0.0),
+            profile: vec![(0.0, 0.0), (4.0, 3.0), (8.0, 0.0)],
+            depth: 6.0,
+        }
+        .build(3.0)
+        .unwrap();
+        assert!(r.mitre(0.25).is_none());
+        assert_eq!(r.layer_volumes(&[0.25]), vec![r.quantities().area * 0.25]);
     }
 }

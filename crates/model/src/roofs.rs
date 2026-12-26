@@ -563,10 +563,12 @@ pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
             continue;
         };
         let q = g.quantities();
-        for (pos, (mat, t)) in layers(db, s.slab_type)?.into_iter().enumerate() {
+        let ls = layers(db, s.slab_type)?;
+        let volumes = g.layer_volumes(&ls.iter().map(|l| l.1).collect::<Vec<_>>());
+        for (pos, ((mat, _), v)) in ls.into_iter().zip(volumes).enumerate() {
             db.execute(
                 "INSERT INTO roof_qty VALUES (?1,?2,?3,?4,?5)",
-                params![id, pos as i64, mat, q.area, q.area * t],
+                params![id, pos as i64, mat, q.area, v],
             )?;
         }
     }

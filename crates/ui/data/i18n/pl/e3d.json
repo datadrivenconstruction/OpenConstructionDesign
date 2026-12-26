@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "Dach 3D",
  "e3d.grip.mep_stretch": "Przeciągnij, aby wydłużyć lub skrócić trasę na jej ostatnim odcinku. Wpisz liczbę, aby ustawić długość odcinka.",
  "e3d.grip.mep_vertex": "Przeciągnij, aby przesunąć ten punkt. Ctrl podnosi go, liczba ustawia odległość.",
- "e3d.grip.mep_move": "Przeciągnij, aby przesunąć całą trasę."
+ "e3d.grip.mep_move": "Przeciągnij, aby przesunąć całą trasę.",
+ "e3d.snap.cloud": "Punkt skanu",
+ "e3d.snap.cloudface": "Ściana w skanie"
 }

@@ -617,6 +617,7 @@ jobs:
             crates/gen/tests/golden_projects.json
             crates/gen/bench/baseline.json
             crates/ai/tests/data/commands.v1.json
+            docs/schema/ops.v1.json
             crates/render/tests/golden/
       - uses: actions/upload-artifact@v4
         if: always()

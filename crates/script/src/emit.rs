@@ -11,11 +11,13 @@ use ddc_ops::{
 };
 use serde_json::{Map, Value as J};
 
-use crate::values::{FormV, Shape, V3};
+use crate::values::{FormV, Mat, Shape, V3};
 use crate::{LimitKind, Measure, ParamOut, PartOut};
 
 /// Smallest part a realistic model holds, metres.
 pub(crate) const MIN_PART: f64 = 0.005;
+/// A part that says its material may be as short as the sheet it is cut from (gasket, shim).
+const MIN_SHEET: f64 = 0.0005;
 const LOG_LINES: usize = 200;
 const LOG_CHARS: usize = 500;
 
@@ -31,6 +33,8 @@ pub(crate) struct Builder {
     pub level: Option<Ref>,
     pub ops: Vec<Op>,
     pub parts: Vec<PartRec>,
+    /// `Op::Create` rows (walls, openings, rooms...): keyed like parts, but they have no solid.
+    pub bim: Vec<PartRec>,
     pub params_in: Map<String, J>,
     pub params: Vec<ParamOut>,
     pub measures: Vec<Measure>,
@@ -79,6 +83,15 @@ fn dir(v: V3) -> Dir3 {
     }
 }
 
+/// The frame `m` turns the model axes into, with its origin at `m * at`.
+fn frame(m: &Mat, at: V3) -> Frame {
+    Frame {
+        origin: p3(m.point(at)),
+        x: dir(m.dir(V3::new(1.0, 0.0, 0.0))),
+        z: dir(m.dir(V3::new(0.0, 0.0, 1.0))),
+    }
+}
+
 /// The wire form of a script form; coordinates absolute, metres.
 pub(crate) fn wire_form(f: &FormV) -> Form {
     match &f.0 {
@@ -92,7 +105,19 @@ pub(crate) fn wire_form(f: &FormV) -> Form {
             start: Len::m(0.0),
             end: Len::m(r9(*len)),
         },
-        Shape::Sweep { prof, path, twist, scale } => Form::Sweep {
+        Shape::Edged { prof, o, x, z, len, edges } => Form::Edged {
+            profile: prof.clone(),
+            frame: Frame {
+                origin: p3(*o),
+                x: dir(*x),
+                z: dir(*z),
+            },
+            start: Len::m(0.0),
+            end: Len::m(r9(*len)),
+            edges: *edges,
+        },
+        Shape::Sweep { prof, path, twist, scale, place } => Form::Sweep {
+            frame: place.map(|m| frame(&m, V3::new(0.0, 0.0, 0.0))),
             twist: (*twist != 0.0).then(|| ddc_ops::Angle::rad(r12(*twist))),
             scale: ((*scale - 1.0).abs() > 1e-12).then(|| r12(*scale)),
             profile: prof.clone(),
@@ -102,16 +127,12 @@ pub(crate) fn wire_form(f: &FormV) -> Form {
                 closed: path.closed,
             },
         },
-        Shape::Loft { secs } => Form::Loft {
+        Shape::Loft { secs, place } => Form::Loft {
             sections: secs
                 .iter()
                 .map(|(p, at)| Section {
                     profile: p.clone(),
-                    frame: Frame {
-                        origin: p3(*at),
-                        x: Dir3::X,
-                        z: Dir3::Z,
-                    },
+                    frame: frame(&place.unwrap_or(Mat::ID), *at),
                 })
                 .collect(),
             path: None,
@@ -119,11 +140,13 @@ pub(crate) fn wire_form(f: &FormV) -> Form {
         // profile frame: x radial, y along the axis
         Shape::Revolve { prof, a, b, x, angle } => {
             let y = b.sub(*a).unit().unwrap_or(V3::new(0.0, 0.0, 1.0));
+            // only the axis line counts: a far second point keeps its direction on the 0.1 mm grid
+            let far = a.add(y.scale(b.sub(*a).len().max(1.0)));
             Form::Revolve {
                 profile: prof.clone(),
                 frame: Frame { origin: p3(*a), x: dir(*x), z: dir(x.cross(y)) },
                 axis_a: p3(*a),
-                axis_b: p3(*b),
+                axis_b: p3(far),
                 // degrees keep a full turn at exactly 360 (radians rounded to 12 places exceed 2π)
                 angle: ddc_ops::Angle::deg(r12(angle.to_degrees())),
             }
@@ -172,9 +195,10 @@ impl Builder {
     ) -> Result<usize, String> {
         check_name(name)?;
         let len = f.length();
-        if !(len >= MIN_PART) {
+        let floor = if material.is_some() { MIN_SHEET } else { MIN_PART };
+        if !(len >= floor) {
             return Err(format!(
-                "part `{name}` is {:.1} mm long; parts shorter than 5 mm are not built",
+                "part `{name}` is {:.1} mm long; parts shorter than 5 mm are not built without a material (0.5 mm with one)",
                 len * 1000.0
             ));
         }
@@ -251,6 +275,17 @@ impl Builder {
         Ok(self.parts.len() - 1)
     }
 
+    /// The topography element, keyed like a part; `make` takes its slot.
+    pub fn terrain(&mut self, name: &str, make: impl FnOnce(u32) -> GeoOp) -> Result<(), String> {
+        check_name(name)?;
+        self.count()?;
+        let slot = self.ops.len() as u32;
+        self.push_op(Op::Geometry(make(slot)));
+        self.geo.push(crate::audit::geo_terrain());
+        self.parts.push(PartRec { name: name.to_string(), path: vec![], slot });
+        Ok(())
+    }
+
     /// Surface values of a material row (`material.set_surface`).
     pub fn material_surface(
         &mut self,
@@ -271,16 +306,13 @@ impl Builder {
     }
 
     pub fn boolean(&mut self, kind: BoolKind, a: usize, tool: &FormV) -> Result<(), String> {
-        if !matches!(tool.0, Shape::Extrude { .. }) {
-            return Err("the second argument must be an extrusion: extrude(profile, a, b)".into());
-        }
         let (slot, name) = (self.parts[a].slot, self.parts[a].name.clone());
         // the model's linked boolean works on masses and keeps both operands: the part
         // becomes a mass, the tool a second mass, and the result a third that follows them
         let (made, material) = match &self.ops[slot as usize] {
             Op::Geometry(GeoOp::Solid {
                 level,
-                form: form @ Form::Extrude { .. },
+                form,
                 material,
                 ..
             }) => (
@@ -293,11 +325,6 @@ impl Builder {
                 // a mass has no body material: it moves to the faces, and the result inherits it
                 material.clone().filter(|m| !m.trim().is_empty()),
             ),
-            Op::Geometry(GeoOp::Solid { .. }) => {
-                return Err(format!(
-                    "part `{name}` is not a plain extrusion: booleans work on extruded parts only"
-                ))
-            }
             _ => (None, None),
         };
         self.count()?;
@@ -348,6 +375,7 @@ impl Builder {
         let mut seen: HashMap<String, u32> = HashMap::new();
         self.parts
             .iter()
+            .chain(&self.bim)
             .map(|p| {
                 let mut base = p.path.join("/");
                 if !base.is_empty() {

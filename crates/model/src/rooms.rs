@@ -546,6 +546,7 @@ impl Model {
         check(&self.db, r)?;
         self.op("room_update", |db| {
             let inv = Inv::default().restore(db, "room", "id", id)?;
+            let inv = crate::level_follow::mark_typed(db, id, r.height, inv)?;
             let n = db.execute(
                 "UPDATE room SET level=?2,name=?3,number=?4,px=?5,py=?6,height=?7 WHERE id=?1",
                 params![id, r.level, r.name, r.number, r.point.0, r.point.1, r.height],

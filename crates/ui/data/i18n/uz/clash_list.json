@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Tuzatishni qo'llash",
  "clash_list.err.tol": "Tolerans: uzunlik kiriting (0 yoki undan ko'p), masalan 50 yoki 2 dyuym",
  "clash_list.sleeve_no_host": "Gilza juftlikda devor yoki plita talab qiladi",
- "clash_list.err.gap": "Oraliq: uzunlik kiriting (0 yoki undan ko'p), masalan 50 yoki 2 dyuym"
+ "clash_list.err.gap": "Oraliq: uzunlik kiriting (0 yoki undan ko'p), masalan 50 yoki 2 dyuym",
+ "clash_list.fix_all": "Bunday hammasini tuzatish",
+ "clash_list.fix_all_apply": "{n} tasini tuzatish",
+ "clash_list.fix_all_done": "{found} ta kesishmadan {fixed} tasi bir qadamda tuzatildi",
+ "clash_list.fix_all_hint": "Bir xil tizimning bir xil element turidan o'tadigan har bir kesishmasi uchun tanlangan tuzatish; avval sonini ko'rasiz va bitta bekor qilish hammasini qaytaradi",
+ "clash_list.fix_all_none": "Bu guruhda tuzatadigan narsa yo'q",
+ "clash_list.fix_all_preview": "{found} ta kesishmadan {fixable} tasini tuzatish mumkin, {skipped} tasi qoladi"
 }

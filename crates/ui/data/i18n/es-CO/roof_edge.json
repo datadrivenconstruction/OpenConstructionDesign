@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "El perfil es válido",
  "roof_edge.pe.invalid": "El perfil se corta a sí mismo, es demasiado pequeño o tiene menos de 3 puntos",
  "roof_edge.pe.bad_number": "Una coordenada o un abombamiento no es un número",
- "roof_edge.pe.no_name": "Introduzca un nombre de perfil",
- "roof_edge.preset_same": "La cubierta ya tiene esta forma"
+ "roof_edge.pe.no_name": "Introduzca un nombre de perfil"
 }

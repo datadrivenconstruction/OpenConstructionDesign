@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "Koordinacija",
+ "cmd.data.coordination.desc": "Otvorite više modela zajedno samo za čitanje, provjerite kolizije i pratite svaku skupinu do odluke.",
+ "whereis.data.coordination": "koordinacija, federirani model, spajanje modela, BCF"
+}

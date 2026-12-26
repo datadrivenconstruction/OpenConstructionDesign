@@ -4,6 +4,7 @@
 //! direction and a chip with size and system. The selected equipment shows them, and all of it
 //! while networks are worked on (`Nav::ports`, `Nav::ports_all`).
 
+use crate::scene_origin::SceneOrigin;
 use ddc_model::WorldPort;
 use ddc_render::glam::Vec3;
 use egui::{Color32, Pos2, Rect, Shape, Stroke, Vec2};
@@ -37,8 +38,8 @@ pub struct Drawn {
 }
 
 /// Where a connector stands in the scene, its z from the open level.
-fn scene_at(p: &WorldPort, z0: f64) -> Vec3 {
-    Vec3::new(p.at.0 as f32, p.at.1 as f32, (p.at.2 - z0) as f32)
+fn scene_at(p: &WorldPort, o: SceneOrigin) -> Vec3 {
+    o.to_scene([p.at.0, p.at.1, p.at.2])
 }
 
 /// Connectors to show: those of the selection, then the others that are `seen`, the nearest to
@@ -53,7 +54,7 @@ fn wanted(ed: &Editor, all: bool, eye: Vec3, seen: impl Fn(&WorldPort) -> bool) 
         }
     }
     if all {
-        let far = |p: &WorldPort| (scene_at(p, ed.elevation) - eye).length_squared();
+        let far = |p: &WorldPort| (scene_at(p, ed.scene_origin()) - eye).length_squared();
         let mut rest = ed.model.component_ports(None).unwrap_or_default();
         rest.retain(|p| !picked.contains(&p.comp) && seen(p));
         rest.sort_by(|a, b| far(a).total_cmp(&far(b)));
@@ -110,11 +111,11 @@ fn place(tip: Pos2, away: Vec2, size: Vec2, view: Rect, taken: &[Rect]) -> Optio
 }
 
 /// Everything the layer paints this frame; `measure` gives the size of a chip.
-fn lay_out(ports: &[WorldPort], cam: &Cam, z0: f64, near: Option<Pos2>, dark: bool, ink: Color32, text: impl Fn(&WorldPort) -> String, measure: impl Fn(&str) -> Vec2) -> Vec<Drawn> {
+fn lay_out(ports: &[WorldPort], cam: &Cam, o: SceneOrigin, near: Option<Pos2>, dark: bool, ink: Color32, text: impl Fn(&WorldPort) -> String, measure: impl Fn(&str) -> Vec2) -> Vec<Drawn> {
     let mut out: Vec<Drawn> = ports
         .iter()
         .filter_map(|p| {
-            let (at, d) = (scene_at(p, z0), p.dir);
+            let (at, d) = (scene_at(p, o), p.dir);
             let dir = Vec3::new(d.0 as f32, d.1 as f32, d.2 as f32).try_normalize()?;
             let size = p.size as f32;
             let len = (size.max(p.height.unwrap_or(0.0) as f32) * ARROW.0).clamp(ARROW.1, ARROW.2);
@@ -155,7 +156,7 @@ pub(super) fn show(painter: &egui::Painter, view: &Viewport, ed: &Editor, cam: &
     let Some(all) = layer(&view.nav, tool, busy) else { return };
     let clip = super::section_box(view);
     let ports = wanted(ed, all, cam.eye, |p| {
-        let q = scene_at(p, ed.elevation);
+        let q = scene_at(p, ed.scene_origin());
         Target::from_sel(Sel::Comp(p.comp)).is_some_and(|t| bodies.of(t).is_some())
             && cam.to_screen(q).is_some_and(|s| cam.rect.contains(s))
             && clip.is_none_or(|b| q.cmpge(b.min).all() && q.cmple(b.max).all())
@@ -163,7 +164,7 @@ pub(super) fn show(painter: &egui::Painter, view: &Viewport, ed: &Editor, cam: &
     let ov = crate::overlay::pal(view.dark);
     let font = egui::FontId::proportional(ddc_ui::theme::type_size::LABEL);
     let measure = |t: &str| painter.layout_no_wrap(t.to_string(), font.clone(), ov.ink).size() + Vec2::new(8.0, 4.0);
-    let out = lay_out(&ports, cam, ed.elevation, near, view.dark, ov.ink, |p| text_of(p, ed, ru), measure);
+    let out = lay_out(&ports, cam, ed.scene_origin(), near, view.dark, ov.ink, |p| text_of(p, ed, ru), measure);
     for d in &out {
         let s = Stroke::new(2.0, d.color);
         painter.add(Shape::closed_line(d.outline.clone(), s));
@@ -208,7 +209,7 @@ mod tests {
     fn drawn(ed: &Editor, all: bool, dist: f32) -> Vec<Drawn> {
         let (c, id) = (cam(dist), |_: &WorldPort| true);
         let p = wanted(ed, all, c.eye, id);
-        lay_out(&p, &c, 0.0, None, false, Color32::BLACK, |p| text_of(p, ed, false), |t| Vec2::new(7.0 * t.chars().count() as f32, 18.0)) // design-lint: data
+        lay_out(&p, &c, SceneOrigin::default(), None, false, Color32::BLACK, |p| text_of(p, ed, false), |t| Vec2::new(7.0 * t.chars().count() as f32, 18.0)) // design-lint: data
     }
 
     #[test]

@@ -101,6 +101,7 @@
  "dset.audit.outside": "Жақтаудан тыс: {names}",
  "dset.audit.overlap": "Бір-біріне түскен: {names}",
  "dset.audit.stamp_empty": "Атау блогында бос: {names}",
+ "dset.audit.axis_loose": "Ешбір қабырғада да, бағанада да жатпайтын осьтер: {names}",
  "dset.audit.build": "Сызба ескертулері: {names}",
  "dset.warn.rooms_max": "Ірілендірілген жоспарларда {n} дымқыл бөлме көрсетілген; басқа өлшемдегі тағы {rest} қалып қойды, бұл бір жиынның шегі",
  "dset.title.foundation": "{level} іргетас жоспары",

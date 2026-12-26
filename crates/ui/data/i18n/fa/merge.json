@@ -72,5 +72,16 @@
  "links.changed": "فایل تغییر کرده است.",
  "links.changed_toast": "فایل پیوندی «{name}» تغییر کرده است. وقتی آماده بودید در بخش پیوندها دوباره بارگذاری کنید.",
  "links.later": "بعداً",
- "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected."
+ "merge.by_key": "No common history: elements are matched by GlobalId, deletions are not detected.",
+ "diff.ghosts": "سایه‌ها در سه‌بعدی",
+ "diff.ghosts_failed": "سایه‌ها ساخته نشدند: {e}",
+ "diff.ghosts_working": "در حال ساخت سایه‌ها…",
+ "diff.hint.ghosts": "عناصر افزوده و تغییریافته به صورت پوسته رنگی و حذف‌شده‌ها به صورت سایه خط‌چین نمایش داده می‌شوند؛ دسته‌های بالا تعیین می‌کنند چه چیزی دیده شود",
+ "diff.hint.report": "همه فیلدهای تغییریافته و تغییرات مقدار و هزینه بر اساس مصالح را به صورت XLSX یا PDF ذخیره کنید",
+ "diff.report": "گزارش…",
+ "diff.report_failed": "مقایسه ذخیره نشد: {e}",
+ "diff.report_file": "مقایسه نسخه‌ها",
+ "diff.report_model": "مدل باز",
+ "diff.report_saved": "مقایسه ذخیره شد: {file}",
+ "diff.report_working": "در حال نوشتن {file}…"
 }

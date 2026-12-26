@@ -1,4 +1,6 @@
 {
+ "shv.scope_all": "건물 전체",
+ "shv.scope": "범위",
  "shv.plan": "평면",
  "shv.schedule": "일람표",
  "shv.active_view_drag_the_frame_sides_t": "활성 뷰 · 프레임 가장자리를 드래그해 자르기 · Esc로 종료",

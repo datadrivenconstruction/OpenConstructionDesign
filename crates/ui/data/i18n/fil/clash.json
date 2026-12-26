@@ -74,5 +74,11 @@
  "clash.gone": "hindi nakita sa huling takbo",
  "clash.err.tolerance": "Tolerance: maglagay ng numero sa mm, 0 o higit pa",
  "clash.err.gap": "Gap: maglagay ng numero sa mm, 0 o higit pa",
- "clash.stale": "Nagbago ang model habang sinusuri: itinapon ang resulta; patakbuhin ulit ang pagsusuri."
+ "clash.stale": "Nagbago ang model habang sinusuri: itinapon ang resulta; patakbuhin ulit ang pagsusuri.",
+ "clash.motion.label": "Hindi nasuri ang galaw",
+ "clash.motion.not_run": "ang iginuhit na posisyon lang ang saklaw ng pagsusuri ng banggaan",
+ "clash.motion.unbounded": "walang hangganan sa galaw ang pormula nito",
+ "clash.motion.run": "Suriin ang galaw",
+ "clash.motion.blocked": "Nahaharangan ang galaw",
+ "clash.motion.busy": "Tumatakbo ang pagsusuri ng galaw"
 }

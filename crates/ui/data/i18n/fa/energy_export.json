@@ -1,0 +1,14 @@
+{
+ "cmd.data.export_gbxml": "برون‌بری gbXML…",
+ "cmd.data.export_gbxml.desc": "مدل تحلیل انرژی را به صورت فایل gbXML 7.03 ذخیره می‌کند: فضاها از اتاق‌ها، سطوح با همسایه‌هایشان، پنجره‌ها و درها، ساختارها با لایه‌ها و مقدارهای U.",
+ "cmd.data.export_idf": "برون‌بری IDF…",
+ "cmd.data.export_idf.desc": "مدل تحلیل انرژی را به صورت فایل ورودی EnergyPlus 24.2 (IDF) ذخیره می‌کند: ناحیه‌ها از اتاق‌ها، سطوح با همسایه‌هایشان، پنجره‌ها و درها، ساختارها با لایه‌ها.",
+ "energy.cancelled": "برون‌بری مدل انرژی لغو شد، فایلی نوشته نشد",
+ "energy.failed": "برون‌بری مدل انرژی ناموفق بود: {error}",
+ "energy.saved": "مدل انرژی ذخیره شد: {path} ({what})",
+ "energy.saved_notes": "مدل انرژی ذخیره شد: {path} ({what})؛ {n} یادداشت، نخست: {first}",
+ "energy.stage.build": "در حال ساخت مدل انرژی",
+ "fmenu.export.gbxml": "مدل انرژی gbXML (.gbxml)",
+ "fmenu.export.idf": "مدل انرژی EnergyPlus (.idf)",
+ "api.cmd.export_energy": "برون‌بری مدل انرژی به gbXML یا EnergyPlus"
+}

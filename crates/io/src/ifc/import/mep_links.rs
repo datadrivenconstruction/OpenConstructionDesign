@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use ddc_model::{Error, Snapshots};
 use rusqlite::{params, Connection, OptionalExtension};
 
-use super::{PMep, Plan, Rd};
+use super::{PMep, PVal, Plan, Rd};
 use crate::ifc::reader::StepFile;
 
 /// How far a port may lie from its run end in the file, m.
@@ -55,9 +55,12 @@ pub(super) struct Known<'a> {
 
 enum Side {
     End(PEnd),
-    Derived,
+    /// a port of this fitting
+    Derived(u32),
     Bad(&'static str),
 }
+
+const NOT_AT_END: &str = "the port is not at an end of its segment";
 
 /// Distance between a port at `p` and the ends of a run; the nearer end if within [`END_TOL`].
 fn run_end(m: &PMep, p: [f64; 3]) -> Option<u8> {
@@ -181,7 +184,7 @@ pub(super) fn read(
             return Side::Bad("the port is not nested in an element");
         };
         if known.fittings.contains(&parent) {
-            return Side::Derived;
+            return Side::Derived(parent);
         }
         if let Some(&run) = known.runs.get(&parent) {
             let m = &meps[run];
@@ -192,7 +195,7 @@ pub(super) fn read(
             };
             return match end {
                 Some(end) => Side::End(PEnd::Run { run, end }),
-                None => Side::Bad("the port is not at an end of its segment"),
+                None => Side::Bad(NOT_AT_END),
             };
         }
         if let Some(&comp) = known.comps.get(&parent) {
@@ -211,15 +214,20 @@ pub(super) fn read(
     };
     let mut out: Vec<PMepLink> = vec![];
     let mut skipped: BTreeMap<&'static str, (usize, u32)> = BTreeMap::new();
-    let mut derived = 0usize;
+    // run ends by the fitting they are connected to
+    let mut through: BTreeMap<u32, Vec<PEnd>> = BTreeMap::new();
     for (rel, a, b) in rels {
         let (sa, sb) = (side(rd, a), side(rd, b));
         let mut bad = |why: &'static str| {
             skipped.entry(why).or_insert((0, rel)).0 += 1;
         };
         match (sa, sb) {
+            (Side::Derived(fit), Side::End(x @ PEnd::Run { .. }))
+            | (Side::End(x @ PEnd::Run { .. }), Side::Derived(fit)) => through.entry(fit).or_default().push(x),
+            // a branch joins the body of its main
+            (Side::Derived(_), Side::Bad(NOT_AT_END)) | (Side::Bad(NOT_AT_END), Side::Derived(_)) => {}
             (Side::Bad(w), _) | (_, Side::Bad(w)) => bad(w),
-            (Side::Derived, _) | (_, Side::Derived) => derived += 1,
+            (Side::Derived(_), _) | (_, Side::Derived(_)) => {}
             (Side::End(x), Side::End(y)) => {
                 if x == y {
                     bad("a port is connected to itself");
@@ -235,11 +243,17 @@ pub(super) fn read(
         }
     }
     for (why, (n, first)) in skipped {
-        warnings.push(format!(
-            "IfcRelConnectsPorts: {n} connection(s) skipped, {why} (first: #{first})"
-        ));
+        warnings.push(crate::words::said("io.w.ifcImpPortsSkipped", &[("n", &n.to_string()), ("why", &why.to_string()), ("id", &first.to_string())]));
     }
-    let _ = derived; // connections of fittings follow from the runs
+    for ends in through.into_values() {
+        let Some((first, rest)) = ends.split_first() else { continue };
+        for x in rest {
+            let (a, b) = (first.clone(), x.clone());
+            if a != b && !out.iter().any(|l| (l.a == a && l.b == b) || (l.a == b && l.b == a)) {
+                out.push(PMepLink { a, b });
+            }
+        }
+    }
     out
 }
 
@@ -321,6 +335,47 @@ impl DevicePortSink for StoredPorts<'_> {
             }
         }
         Ok(true)
+    }
+}
+
+/// Two run ends the file connects port to port with no fitting: the network keeps them apart, so
+/// the connection is written to their open joint and the export can state it again.
+pub(super) fn keep_open_links(pl: &mut Plan) {
+    let mut open: HashMap<usize, usize> = HashMap::new();
+    for (i, e) in pl.elems.iter().enumerate() {
+        if e.kind == "mep_run" && e.props.iter().any(|p| p.key == ddc_model::OPEN_JOINT) {
+            open.insert(e.index, i);
+        }
+    }
+    let is_open = |pl: &Plan, run: &usize, end: u8| {
+        let Some(e) = open.get(run).map(|i| &pl.elems[*i]) else { return false };
+        let word = if end == 0 { "start" } else { "end" };
+        e.props.iter().any(|p| {
+            p.key == ddc_model::OPEN_JOINT && matches!(&p.value, PVal::Text(v) if v.split(',').any(|x| x == word))
+        })
+    };
+    let mut linked: HashMap<usize, Vec<(u8, String)>> = HashMap::new();
+    for l in &pl.mep_links {
+        if let (PEnd::Run { run: a, end: x }, PEnd::Run { run: b, end: y }) = (&l.a, &l.b) {
+            if is_open(pl, a, *x) && is_open(pl, b, *y) {
+                // named by its two ends: the same in every file that states it
+                let mut ends = [(a, x), (b, y)].map(|(run, end)| format!("{}/{end}", pl.elems[open[run]].guid));
+                ends.sort_unstable();
+                let pair = format!("{:016x}", ddc_model::fnv1a(ends.join("|").as_bytes()));
+                linked.entry(*a).or_default().push((*x, pair.clone()));
+                linked.entry(*b).or_default().push((*y, pair));
+            }
+        }
+    }
+    // words an earlier export wrote give way to what the ports of this file say
+    for (run, i) in open {
+        let mut links = linked.remove(&run).unwrap_or_default();
+        links.sort_unstable();
+        for p in &mut pl.elems[i].props {
+            if let (true, PVal::Text(v)) = (p.key == ddc_model::OPEN_JOINT, &mut p.value) {
+                *v = ddc_model::with_open_links(v, &links);
+            }
+        }
     }
 }
 
@@ -406,30 +461,22 @@ pub(super) fn apply(
             ) => {
                 let name = pl.meps[*run].system.as_str();
                 let Some(&sys) = systems.get(name).or_else(|| systems.get(system.as_str())) else {
-                    warnings.push(format!(
-                        "connector {connector}: system '{name}' was not imported, link skipped"
-                    ));
+                    warnings.push(crate::words::said("io.w.ifcImpConnectorNoSystem", &[("connector", &connector.to_string()), ("name", name)]));
                     continue;
                 };
                 match sink.link(db, comp_ids[*comp], connector, sys, *flow) {
                     Ok(true) => stored += 1,
                     Ok(false) => unsupported += 1,
-                    Err(e) => warnings.push(format!("connector {connector}: link skipped: {e}")),
+                    Err(e) => warnings.push(crate::words::said("io.w.ifcImpConnectorSkipped", &[("connector", &connector.to_string()), ("why", &e.to_string())])),
                 }
             }
         }
     }
     if apart > 0 {
-        warnings.push(format!(
-            "{apart} run connection(s) in the file join ends that are not at the same point; \
-             the model joins only runs that meet, so they stay apart"
-        ));
+        warnings.push(crate::words::said("io.w.ifcImpRunsApart", &[("n", &apart.to_string())]));
     }
     if unsupported > 0 {
-        warnings.push(format!(
-            "{unsupported} component connection(s) read from the file were not stored: \
-             this model keeps no component links"
-        ));
+        warnings.push(crate::words::said("io.w.ifcImpLinksNotStored", &[("n", &unsupported.to_string())]));
     }
     stored
 }

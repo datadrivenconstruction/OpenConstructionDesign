@@ -1,0 +1,10 @@
+{
+ "cmd.str.modal_run.desc": "Construiește modelul de calcul din clădire, ia masa din densitățile barelor, din plăci și din cazurile de încărcare permanente, determină primele moduri proprii și salvează calculul. Formele modurilor apar apoi în fereastra Valori de proiectare și în 3D.",
+ "modal.err.no_mass": "Structura nu are masă: atribuiți o densitate materialelor barelor.",
+ "cmd.str.modal_run": "Rulează analiza modală",
+ "modal.done": "Analiză modală: {n} moduri, prima perioadă {t} s. De verificat de un inginer atestat.",
+ "modal.err.no_members": "Nimic de analizat: clădirea nu are stâlp, grindă sau contravântuire portantă.",
+ "modal.err.no_section": "Un element portant nu are secțiune sau material: dați-i un tip cu ambele.",
+ "modal.err.other": "Analiza modală nu a putut rula: {why}",
+ "modal.err.unstable": "Structura se poate mișca liber: nu are reazeme sau formează un mecanism. Adăugați fundații sub stâlpi sau legați elementele."
+}

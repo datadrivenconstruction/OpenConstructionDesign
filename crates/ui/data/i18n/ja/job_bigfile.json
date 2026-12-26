@@ -14,6 +14,8 @@
  "job.redo_reimport": "大きな取り込みはやり直し用に保持されません。ファイルを再度取り込んでください",
  "job.cancel": "キャンセル",
  "job.cancelled": "キャンセルしました。モデルは変更されていません",
+ "job.memory.stopped": "インポートを中止しました: 空きメモリが不足しました。プロジェクトは変更されていません。他のプログラムを閉じて、もう一度お試しください。",
+ "job.memory.need": "インポートを開始しませんでした。約 {need} MB の空きメモリが必要ですが、空きは {free} MB です。プロジェクトは変更されていません。他のプログラムを閉じて、もう一度お試しください。",
  "job.failed": "失敗",
  "job.retry": "再試行",
  "job.state.failed": "失敗",
@@ -50,5 +52,6 @@
  "ai.stage.family_types": "タイプを確認中",
  "ai.stage.family_connectors": "接続口を確認中",
  "ai.stage.family_tests": "テストを実行中",
- "ai.stage.family_limits": "上限と下限を確認中"
+ "ai.stage.family_limits": "上限と下限を確認中",
+ "job.title.repair": "修復したコピーを保存中"
 }

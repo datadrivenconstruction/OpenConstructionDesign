@@ -16,6 +16,12 @@
  "ai.fix.clash": "Ratkaise törmäys",
  "ai.fix.delete": "Poista ylimääräiset elementit",
  "ai.fix.edit": "Korjaa arvot",
+ "ai.pictures.allow": "Salli kuvat",
+ "ai.pictures.blind": "Käytössä oleva malli ei lue kuvia: se työskentelee katsomatta tulosta.",
+ "ai.pictures.body": "{to} saa kuvia siitä, mitä mallissasi näkyy, pohjakuvat mukaan lukien, tarkistaakseen ja korjatakseen työnsä.",
+ "ai.pictures.kept": "Vastaus säilytetään tälle osoitteelle tai agentille kaikissa projekteissa. Voit muuttaa sitä tekoälyavustajan asetuksissa.",
+ "ai.pictures.off": "Kuvaa ei lähetetty: kuvia ei ole sallittu tälle osoitteelle tai agentille. Voit muuttaa tämän tekoälyavustajan asetuksissa.",
+ "ai.pictures.title": "Lähetetäänkö mallista kuvia?",
  "ai.settings.preset.gateway": "Mallien yhdyskäytävä",
  "ai.settings.preset.gateway_sub": "Yksi avain monille malleille yhteisen chat-rajapinnan kautta. Osoite on täytetty; listaa mallit ja valitse yksi, sen hinnat tulevat mukana.",
  "ai.unit.count": "kpl",
@@ -48,7 +54,7 @@
  "ai.consent.project": "Tälle projektille ja osoitteelle",
  "ai.consent.snapshots": "Kuvakaappaukset nykyisestä pohjapiirroksesta tai 3D-näkymästä",
  "ai.consent.snapshots_hint": "Kuvakaappaus näyttää kaiken näkyvän, pohjapiirrokset mukaan lukien.",
- "ai.consent.snapshots_renders": "Ilman rastia ei lähetetä näyttökuvia eikä automaattisia kuvia. Tekoälyn itse pyytämät pohja-, 3D- ja piirustuslehtikuvat lähetetään silti.",
+ "ai.consent.snapshots_renders": "Rastin kanssa lähetetään näyttökuvat, automaattiset kuvat sekä tekoälyn pyytämät pohja-, 3D- ja piirustuslehtikuvat. Ilman rastia tai jos tälle osoitteelle on tallennettu ”ei”, lähetetään vain pyydetyt pohja-, 3D- ja piirustuslehtikuvat. Kummassakin tapauksessa liittämiesi tiedostojen kuvat ja sivut lähetetään, kun tekoäly lukee ne.",
  "ai.consent.stays": "Mikä jää",
  "ai.consent.stays_list": "Koko projektitiedosto, verkot, polut ja pyyntöjen ulkopuoliset tiedot.",
  "ai.consent.title": "Lähetetäänkö tiedot tähän osoitteeseen?",
@@ -372,5 +378,7 @@
  "ai.simple.local_none": "Palvelinta ei löytynyt porteista 11434 tai 1234. Käynnistä Ollama tai LM Studio ja hae uudelleen.",
  "ai.simple.local_no_models": "{server} on käynnissä, mutta siinä ei ole vielä malleja. Lataa malli kohteessa {server} ja hae uudelleen.",
  "ai.tool.plan_rooms": "Laaditaan pohjaratkaisuja",
- "ai.tool.place_underlay": "Skannaus pohjapiirustuksen alla"
+ "ai.tool.place_underlay": "Skannaus pohjapiirustuksen alla",
+ "ai.settings.preset.vendor_sub": "Osoite on täytetty. Liitä avaimesi; malliluettelo tulee palveluntarjoajalta.",
+ "ai.tool.underlay_on_sheets": "Pohjakuvat arkeilla"
 }

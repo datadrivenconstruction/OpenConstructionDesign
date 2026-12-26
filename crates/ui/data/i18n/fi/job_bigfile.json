@@ -14,6 +14,8 @@
  "job.redo_reimport": "suurta tuontia ei säilytetä kumottavaksi: tuo tiedosto uudelleen",
  "job.cancel": "Peruuta",
  "job.cancelled": "Peruttu, malli ennallaan",
+ "job.memory.stopped": "Tuonti keskeytettiin: vapaa muisti oli loppumassa. Projekti on ennallaan. Sulje muita ohjelmia ja yritä uudelleen.",
+ "job.memory.need": "Tuontia ei aloitettu: se tarvitsee noin {need} Mt vapaata muistia, vapaana on {free} Mt. Projekti ei muuttunut. Sulje muita ohjelmia ja yritä uudelleen.",
  "job.failed": "Epäonnistui",
  "job.retry": "Yritä uudelleen",
  "job.state.failed": "Epäonnistui",
@@ -50,5 +52,6 @@
  "ai.stage.family_types": "tarkistetaan tyyppejä",
  "ai.stage.family_connectors": "tarkistetaan liittimiä",
  "ai.stage.family_tests": "ajetaan testejä",
- "ai.stage.family_limits": "kokeillaan rajoja"
+ "ai.stage.family_limits": "kokeillaan rajoja",
+ "job.title.repair": "Tallennetaan korjattua kopiota"
 }

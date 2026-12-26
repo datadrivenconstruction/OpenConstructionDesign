@@ -81,5 +81,6 @@
  "api.cmd.brace_frame": "Bracing, shear walls or a core for a frame",
  "api.cmd.size_foundations": "Foundations under columns and walls from load and soil",
  "api.cmd.connect_frame": "Connections at every member end of a frame",
- "api.cmd.reinforce_members": "Reinforcement of all concrete members"
+ "api.cmd.reinforce_members": "Reinforcement of all concrete members",
+ "api.cmd.set_loads": "Set or remove loads on elements"
 }

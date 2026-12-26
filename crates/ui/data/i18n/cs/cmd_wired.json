@@ -216,9 +216,10 @@
  "whereis.view.filters": "Filtry pohledu",
  "whereis.arch.solid_extrusion": "Plné těleso",
  "whereis.arch.skylight": "Střešní okno",
- "whereis.arch.roof": "Valbová střecha, sedlová střecha, pultová střecha",
+ "whereis.arch.roof": "Valbová střecha, Sedlová střecha, Pultová střecha, Střecha podle půdorysu, Obrys střechy",
  "whereis.help.whats_new": "Poznámky k vydání",
  "whereis.app.tips": "Tipy",
  "whereis.app.messages": "Oznámení, Protokol zpráv",
- "cmd.app.messages": "Zprávy"
+ "cmd.app.messages": "Zprávy",
+ "whereis.help.licenses": "Verze, O programu, Sestavení, Informace o programu"
 }

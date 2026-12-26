@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Baris tidak ditampilkan: {n}",
  "sheets.paper.warn_hidden": "\"{title}\": baris tidak ditampilkan: {n}",
  "sheets.paper.warn_clipped": "\"{title}\": teks terpotong di baris: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": bingkai lembar memotongnya pada 1:{scale} di {paper}. Muat dalam bingkai pada: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": bingkai lembar memotongnya pada 1:{scale} di {paper}. Tidak ada skala atau kertas dalam daftar yang memuatnya",
+ "sheets.paper.warn_off_stamp": "\"{title}\": blok judul menutupinya pada 1:{scale} di {paper}. Muat dalam bingkai pada: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": blok judul menutupinya pada 1:{scale} di {paper}. Tidak ada skala atau kertas dalam daftar yang memuatnya",
  "sheets.paper.warn_heavy": "\"{title}\": model terlalu besar untuk satu tampilan; objek yang tidak digambar atau tidak menutupi yang di belakangnya: {n}",
  "sheets.paper.warn_revisions": "Revisi lama tidak ditampilkan: {n}",
  "sheets.print.hint": "Kolom: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · dihentikan",
  "sheets.print.failed": "Gagal: {n}",
  "sheets.print.warnings": "Tidak muat: {n}",
+ "sheets.print.unfilled": "Dibiarkan kosong: {n}",
  "sheets.print.overwrite": "File yang akan diganti: {n}",
  "sheets.print.replace": "Ganti",
  "sheets.print.saved_as": "File sedang digunakan, disimpan sebagai {path}",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Kepala insinyur",
  "sheets.std.gost.doc_no": "No. dok.",
  "sheets.std.iso.document_type": "Jenis dokumen",
+ "sheets.std.iso.project": "Proyek",
+ "sheets.std.iso.checker": "Diperiksa oleh",
+ "sheets.std.iso.format": "Kertas",
  "sheets.cloud.hint": "Awan revisi: klik titik di sekitar perubahan di atas tampilan, Enter menempatkan, Esc membatalkan",
  "sheets.cloud.few": "Awan memerlukan 3 titik atau lebih",
- "sheets.cloud.no_view": "Mulai awan di atas tampilan yang ditempatkan di lembar"
+ "sheets.cloud.no_view": "Mulai awan di atas tampilan yang ditempatkan di lembar",
+ "sheets.redline.few": "Markup ini memerlukan lebih banyak titik",
+ "sheets.redline.hint": "Markup: klik titik-titik pada lembar, Enter atau klik ganda menempatkannya, Esc membatalkan",
+ "sheets.redline.need_text": "Ketik dahulu teks markup di jendela isu"
 }

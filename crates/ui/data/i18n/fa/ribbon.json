@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "گونه‌ها"
+ "ribbon.split_tip": "گونه‌ها",
+ "ribbon.pin": "افزودن به نوار دسترسی سریع",
+ "ribbon.pin_full": "نوار دسترسی سریع پر است ({max} فرمان). ابتدا یکی را بردارید.",
+ "ribbon.types.door": "انواع در",
+ "ribbon.types.none": "هنوز نوعی در این پروژه نیست",
+ "ribbon.types.wall": "انواع دیوار",
+ "ribbon.types.window": "انواع پنجره",
+ "ribbon.unpin": "برداشتن از نوار دسترسی سریع"
 }

@@ -74,5 +74,19 @@
  "issues.sort.modified": "Son değişiklik",
  "issues.filter.overdue": "Yalnızca gecikenler",
  "issues.filter.anyone": "Herkes",
- "tool.remark": "Sorun değişikliği"
+ "tool.remark": "Sorun değişikliği",
+ "issues.filter.markups": "İşaretlemeler",
+ "issues.mark.count": "İşaretlemeler ({n})",
+ "issues.mark.draw": "Bu işaretlemeyi açık paftaya çizin; bir sorun seçiliyse ona eklenir",
+ "issues.mark.draw_view": "Bu işaretlemeyi çizin: planda, kesitte, çizim görünümünde veya 3B görünümde noktalara tıklayın; bir sorun seçiliyse ona eklenir",
+ "issues.mark.kind.arrow": "Ok",
+ "issues.mark.kind.cloud": "Bulut",
+ "issues.mark.kind.dim_check": "Ölçü kontrolü",
+ "issues.mark.kind.freehand": "Serbest el",
+ "issues.mark.kind.stamp": "Damga",
+ "issues.mark.kind.text": "Metin",
+ "issues.mark.need_text": "Önce işaretleme metnini yazın",
+ "issues.mark.only": "İşaretlemeli",
+ "issues.mark.text": "İşaretleme metni",
+ "markup.view.hint": "İşaretleme: planda, kesitte, çizim görünümünde veya 3B'de noktalara tıklayın; Enter veya çift tık yerleştirir, Esc iptal eder"
 }

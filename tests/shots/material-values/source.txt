@@ -1,0 +1,10 @@
+# Material card with a long source of the values, at the narrow window: all of it can be read.
+size 1280x900
+scale 1
+doc-house
+frames 4
+material-values {"e_gpa": 31.5, "poisson": 0.2, "source": "Certificate 7 of the supplier, page 12, table of the mean values, issued for the ground floor and the foundation of building A"}
+frames 4
+material-card
+frames 20
+shot source.png

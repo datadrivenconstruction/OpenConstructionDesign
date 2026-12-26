@@ -1,0 +1,216 @@
+{
+ "prompt": "A long house under a gable roof",
+ "calls": [
+  [
+   "create_elements",
+   {
+    "title": "Walls",
+    "cat": "wall",
+    "items": [
+     {
+      "a": [
+       0,
+       0
+      ],
+      "b": [
+       36,
+       0
+      ],
+      "height": 9.0
+     },
+     {
+      "a": [
+       36,
+       0
+      ],
+      "b": [
+       36,
+       7
+      ],
+      "height": 9.0
+     },
+     {
+      "a": [
+       36,
+       7
+      ],
+      "b": [
+       0,
+       7
+      ],
+      "height": 9.0
+     },
+     {
+      "a": [
+       0,
+       7
+      ],
+      "b": [
+       0,
+       0
+      ],
+      "height": 9.0
+     }
+    ]
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Roof",
+    "cat": "roof",
+    "items": [
+     {
+      "ring": [
+       [
+        0,
+        0
+       ],
+       [
+        36,
+        0
+       ],
+       [
+        36,
+        7
+       ],
+       [
+        0,
+        7
+       ]
+      ],
+      "offset": 3.0,
+      "slope": 40,
+      "overhang": 0.4
+     }
+    ]
+   }
+  ],
+  [
+   "update_elements",
+   {
+    "title": "Roof form",
+    "target": {
+     "refs": [
+      "roof:n5"
+     ]
+    },
+    "set": {
+     "slopes": [
+      40,
+      null,
+      40,
+      null
+     ]
+    }
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Windows",
+    "cat": "window",
+    "items": [
+     {
+      "wall": "wall:n1",
+      "along": 3.0,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n1",
+      "along": 8.0,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n1",
+      "along": 13.0,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n1",
+      "along": 18.0,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n1",
+      "along": 23.0,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n1",
+      "along": 28.0,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n1",
+      "along": 33.0,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n3",
+      "along": 3.0,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n3",
+      "along": 8.0,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n3",
+      "along": 13.0,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n3",
+      "along": 18.0,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n3",
+      "along": 23.0,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n3",
+      "along": 28.0,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     },
+     {
+      "wall": "wall:n3",
+      "along": 33.0,
+      "width": 1.0,
+      "height": 1.1,
+      "sill": 0.8
+     }
+    ]
+   }
+  ]
+ ]
+}

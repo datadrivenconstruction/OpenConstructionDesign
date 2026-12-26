@@ -79,5 +79,9 @@
  "features.joint.revolute": "Обертальний",
  "features.joint.slider": "Повзунок",
  "features.joint.cylindrical": "Циліндричний",
- "features.joint.ball": "Кульовий"
+ "features.joint.ball": "Кульовий",
+ "features.arg.n": "Номер ребра (0 = найдовше)",
+ "features.arg.r0": "Радіус на початку",
+ "features.arg.r1": "Радіус наприкінці",
+ "features.kind.fillet_var": "Змінне скруглення"
 }

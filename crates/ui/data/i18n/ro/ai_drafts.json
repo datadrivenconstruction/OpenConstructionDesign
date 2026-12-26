@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "Verifică și aplică",
+ "ai.kept.apply_tip": "Deschide ciorna în fereastra de îmbinare: vedeți fiecare modificare și orice conflict cu editările făcute între timp, apoi o aplicați într-un singur pas de anulare.",
+ "ai.kept.cut_applied.cost": "Tura s-a oprit la limita de cost. În modul „Fă direct”, partea terminată a ciornei este aplicată; măriți limita și apăsați Continuă de aici pentru a construi restul.",
+ "ai.kept.cut_applied.other": "Tura s-a oprit la o limită. În modul „Fă direct”, partea terminată a ciornei este aplicată; apăsați Continuă de aici pentru a construi restul.",
+ "ai.kept.cut_applied.tokens": "Tura s-a oprit la limita de tokeni. În modul „Fă direct”, partea terminată a ciornei este aplicată; apăsați Continuă de aici pentru a construi restul.",
+ "ai.kept.cut_applied.tool_calls": "Tura s-a oprit la limita de apeluri de instrumente. În modul „Fă direct”, partea terminată a ciornei este aplicată; apăsați Continuă de aici pentru a construi restul.",
+ "ai.kept.cut_applied.wall": "Tura s-a oprit la limita de timp. În modul „Fă direct”, partea terminată a ciornei este aplicată; apăsați Continuă de aici pentru a construi restul.",
+ "ai.kept.discard": "Renunță",
+ "ai.kept.discard_tip": "Mută ciorna în folderul _archive de lângă proiect. Nu se șterge nimic.",
+ "ai.kept.discarded": "Ciorna păstrată a fost mutată în folderul _archive de lângă proiect.",
+ "ai.kept.merge_opened": "Ciorna păstrată este deschisă în fereastra de îmbinare: verificați-o acolo și aplicați-o într-un singur pas de anulare.",
+ "ai.kept.not_applied": "Nu a fost aplicată înainte de închiderea proiectului.",
+ "ai.kept.request": "Cerere: {text}",
+ "ai.kept.stopped": "Tura ei s-a oprit la {what}.",
+ "ai.kept.title": "O ciornă dintr-o sesiune anterioară a fost păstrată cu proiectul: {items} elemente de listă, {elements} modificări. {why}",
+ "ai.plan.omitted_why": "Din {total} elemente, previzualizarea desenează cel mult {max}; chenarul arată unde sunt celelalte. Ele sunt în ciornă și se construiesc la Aplică. Nedesenate: {kinds}."
+}

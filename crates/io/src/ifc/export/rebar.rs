@@ -157,7 +157,7 @@ fn condition(c: &mut Ctx, rel: AnRelease) -> u32 {
     )
 }
 
-fn topo(c: &mut Ctx, ctx: u32, kind: &str, item: u32) -> u32 {
+pub(super) fn topo(c: &mut Ctx, ctx: u32, kind: &str, item: u32) -> u32 {
     let rep = c.s.add(
         "IFCTOPOLOGYREPRESENTATION",
         &[r(ctx), text("Reference"), text(kind), list(&[item])],
@@ -181,11 +181,13 @@ pub(super) fn analysis(
     parent: u32,
     building: u32,
 ) -> Result<(), String> {
+    let mut view = super::loads::View::default();
     if !model.has_analysis_input().map_err(|e| format!("analytical: {e}"))? {
         return Ok(());
     }
     let a = model.analytical().map_err(|e| format!("analytical: {e}"))?;
     if a.members.is_empty() {
+        super::loads::write(c, model, &view)?;
         return Ok(());
     }
     let ref_ctx = c.s.add(
@@ -230,6 +232,9 @@ pub(super) fn analysis(
             &format!("N{}", i + 1),
             &[s(NONE), r(pl), r(pds), applied, s(NONE)],
         );
+        if let Some(key) = a.node_keys.get(i) {
+            view.items.insert(key.clone(), vec![e]);
+        }
         pts.push(pt);
         verts.push(vp);
         conns.push(e);
@@ -292,6 +297,8 @@ pub(super) fn analysis(
                 ],
             );
             items.push(e);
+            view.items.entry(m.key.clone()).or_default().push(e);
+            view.spans.entry(m.key.clone()).or_default().push((p, q));
             let start = (j == 0).then(|| cond(m.release.0));
             let end = (j + 2 == n).then(|| cond(m.release.1));
             connect(c, e, w[0], start);
@@ -338,10 +345,14 @@ pub(super) fn analysis(
             &[s(NONE), r(pl), r(pds), s(".SHELL."), real(p.thickness)],
         );
         items.push(e);
+        view.items.entry(p.key.clone()).or_default().push(e);
         for &n in p.nodes.iter().chain(&p.inner) {
             connect(c, e, n, None);
         }
     }
+    view.place = Some((ref_ctx, shared));
+    let groups = super::loads::write(c, model, &view)?;
+    let loaded_by = if groups.is_empty() { s(NONE) } else { list(&groups) };
     let m = c.rooted(
         "IFCSTRUCTURALANALYSISMODEL",
         "an-model",
@@ -351,7 +362,7 @@ pub(super) fn analysis(
             s(NONE),
             s(".LOADING_3D."),
             s(NONE),
-            s(NONE),
+            loaded_by,
             s(NONE),
             r(shared),
         ],

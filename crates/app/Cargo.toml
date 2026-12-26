@@ -17,6 +17,7 @@ required-features = ["desktop"]
 web-time.workspace = true
 ddc-geom = { path = "../geom" }
 ddc-render = { path = "../render", default-features = false }
+ddc-view = { path = "../view", default-features = false }
 ddc-model = { path = "../model" }
 ddc-ops = { path = "../ops" }
 ddc-ai = { path = "../ai" }

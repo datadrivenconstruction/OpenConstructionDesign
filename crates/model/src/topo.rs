@@ -764,6 +764,7 @@ impl Model {
                 db.execute(&format!("DELETE FROM {t} WHERE topo=?1"), [id])?;
             }
             db.execute("DELETE FROM prop WHERE kind='toposolid' AND ref=?1", [id])?;
+            let inv = crate::recipe::unlink(db, "toposolid", id, inv)?;
             Ok(((), id, inv))
         })
     }

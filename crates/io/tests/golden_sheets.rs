@@ -86,6 +86,7 @@ fn catalog() -> BTreeMap<String, String> {
     for s in [
         include_str!("../../ui/data/i18n/en/dset.json"),
         include_str!("../../ui/data/i18n/en/sheets_issue.json"),
+        include_str!("../../ui/data/i18n/en/data_export.json"),
     ] {
         let v: serde_json::Value = serde_json::from_str(s).unwrap();
         for (k, v) in v.as_object().unwrap() {

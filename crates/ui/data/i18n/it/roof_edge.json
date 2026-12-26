@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "Il profilo è valido",
  "roof_edge.pe.invalid": "Il profilo si autointerseca, è troppo piccolo o ha meno di 3 punti",
  "roof_edge.pe.bad_number": "Una coordinata o un'alzata non è un numero",
- "roof_edge.pe.no_name": "Inserisci un nome per il profilo",
- "roof_edge.preset_same": "La copertura ha già questa forma"
+ "roof_edge.pe.no_name": "Inserisci un nome per il profilo"
 }

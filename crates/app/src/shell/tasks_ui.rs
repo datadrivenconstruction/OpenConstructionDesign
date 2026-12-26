@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Long tasks: status bar pill and the stage window. Under 0.3 s nothing shows, then the status
 //! bar with cancel; after 10 s, or on a click, the window with stages, remaining time, cancel.
+use crate::off_why::Why as _;
 use super::EditorApp;
 use crate::jobs::{
     calm_visible, stage_index, CalmIn, Ended, JobEnd, JobView, CALM_SHOW_AFTER,
@@ -256,7 +257,11 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
         crate::web_files::pump(app);
     }
     app.ed.index_step();
-    if app.ed.big.storeys.busy() || (app.ed.bg && app.ed.index_job.pending()) {
+    let paging = app.paged.as_ref().is_some_and(|p| p.loading());
+    let view_file = app.view_write.view().is_some() || app.opening.as_ref().is_some_and(|o| o.view().is_some());
+    // the frame that starts the warm build has to come; its end wakes the window itself
+    let warm = app.warm.as_ref().is_some_and(|w| w.asked() || w.view().is_some());
+    if paging || view_file || warm || app.ed.big.storeys.busy() || (app.ed.bg && app.ed.index_job.pending()) {
         ctx.request_repaint_after(Duration::from_millis(50));
     }
     if app.ed.heavy.is_some() {
@@ -297,7 +302,7 @@ pub fn pill(ui: &mut egui::Ui, th: &Theme, c: &Catalog, v: &JobView, keep: f32) 
                 !v.cancelling,
                 egui::Button::new(RichText::new(display(&c.t("job.cancel"))).font(th.font(Role::Caption)))
                     .frame(false),
-            )
+            ).why_off("busy")
             .clicked()
     {
         act = Some(PillAct::Cancel);
@@ -550,7 +555,7 @@ pub(crate) fn body(
             } else {
                 c.t("job.cancel")
             };
-            let r = ui.add_enabled_ui(!v.cancelling, |ui| {
+            let r = crate::off_why::gate(ui, !v.cancelling, "busy", |ui| {
                 Button::secondary(&label).min_width(CANCEL_W).show(ui, th)
             });
             if r.inner.clicked() {

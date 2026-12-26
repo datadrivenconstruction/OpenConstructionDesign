@@ -32,5 +32,16 @@
  "fam.val.literal_material": "একটি বডির উপকরণ স্থির",
  "fam.val.literal_material.hint": "বডিকে একটি উপকরণ প্যারামিটার দিন, যাতে ফিনিশ বদলাতে পারে।",
  "fam.val.small_body_coarse": "একটি ছোট বডি মোটা স্তরে দেখানো হয়",
- "fam.val.small_body_coarse.hint": "ছোট বডি শুধু সূক্ষ্মতর বিবরণের স্তরে দেখান।"
+ "fam.val.small_body_coarse.hint": "ছোট বডি শুধু সূক্ষ্মতর বিবরণের স্তরে দেখান।",
+ "fam.val.rule_broken": "ফ্যামিলির একটি নিয়ম মানা হয়নি",
+ "fam.val.rule_broken.hint": "উল্লেখিত কোনো প্যারামিটার বদলান, অথবা প্রয়োজন বদলালে নিয়মটি বদলান।",
+ "fam.val.rule_unmeasured": "ফ্যামিলির একটি নিয়ম যাচাই করা যায়নি",
+ "fam.val.rule_unmeasured.hint": "উল্লেখিত বডিটি দেখান বা সেটিকে সরল করুন।",
+ "fam.val.rule_pending": "নিয়মগুলো যাচাই করা হচ্ছে",
+ "ai.check.family_rule": "ফ্যামিলি {0}: {1}",
+ "fam.val.rule_placed": "নিয়ম ভাঙা বসানো উপাদান: {n}",
+ "fam.val.rule_progress": "ফ্যামিলির নিয়ম: {total}টির মধ্যে {done}টি, {s} সে",
+ "fam.val.rule_placed_unchecked": "বসানো উপাদান যাদের নিয়ম যাচাই হয়নি: {n}",
+ "fam.val.rule_sampled": "দেয়াল ও ওভারল্যাপ নমুনা বিন্দুতে যাচাই হয়; বিন্দুগুলোর মাঝের ছোট ত্রুটি বাদ পড়তে পারে",
+ "ai.issue.rules_unchecked": "{0} ফ্যামিলির নিয়মে যাচাই হয়নি; run_checks তা করে"
 }

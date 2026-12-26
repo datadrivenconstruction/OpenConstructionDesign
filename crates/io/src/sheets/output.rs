@@ -33,14 +33,15 @@ fn tr(text: Text, key: &str) -> String {
 }
 
 /// Project field → title-block cell per profile: (profile, cell, project field).
-const PROJECT_MAP: [(&str, &str, &str); 14] = [
+const PROJECT_MAP: [(&str, &str, &str); 15] = [
     ("gost", "object", "name"),
     ("iso", "legal_owner", "client"),
     ("iso", "department", "organization"),
     ("iso", "tech_ref", "number"),
     ("iso", "creator", "author"),
     ("iso", "approver", "approver"),
-    ("iso", "document_type", "name"),
+    ("iso", "project", "name"),
+    ("iso", "checker", "checker"),
     ("iso", "status", "status"),
     ("gost", "organization", "organization"),
     ("gost", "designation", "number"),
@@ -74,6 +75,11 @@ pub fn stamp_from_project(
         .filter(|(k, _)| !AUTO_CELLS.contains(&k.as_str()))
         .map(|(k, v)| (k.clone(), v.clone()))
         .collect();
+    // the address stands with the name: this block has no cell of its own for it
+    let filled = |k: &str| project.get(k).map(|v| v.trim()).filter(|v| !v.is_empty());
+    if let (true, Some(name), Some(at)) = (standard == "iso", filled("name"), filled("address")) {
+        out.entry("project".into()).or_insert_with(|| format!("{name}, {}", at.lines().map(str::trim).collect::<Vec<_>>().join(", ")));
+    }
     for (st, cell, key) in PROJECT_MAP {
         if st == standard {
             if let Some(v) = project.get(key) {
@@ -180,20 +186,26 @@ fn material_swatch(material: &str, scale: f64) -> Swatch {
     Swatch::Hatch { angles, step }
 }
 
-fn sheet_list(m: &Model, set: Option<i64>, text: Text) -> Result<Table, SheetError> {
-    let title = tr(text, "sheet_list");
+/// The sheets the list `key` names, in its order; None: another table, or a set that is gone.
+pub(super) fn listed_sheets(m: &Model, key: &str) -> Result<Option<Vec<(i64, SheetDef)>>, SheetError> {
+    if key == SHEET_LIST {
+        return m.sheets().map(Some).map_err(me);
+    }
+    let Some(set) = key.strip_prefix("sheet_list:").and_then(|t| t.parse::<i64>().ok()) else {
+        return Ok(None);
+    };
+    let sets = m.sheet_sets().map_err(me)?;
+    let Some(s) = sets.into_iter().find(|s| s.0 == set) else {
+        return Ok(None);
+    };
     let all = m.sheets().map_err(me)?;
-    let sheets: Vec<(i64, SheetDef)> = match set {
-        None => all,
-        Some(id) => {
-            let sets = m.sheet_sets().map_err(me)?;
-            let Some(s) = sets.into_iter().find(|s| s.0 == id) else {
-                return Ok(no_set(title, text));
-            };
-            s.2.iter()
-                .filter_map(|i| all.iter().find(|a| a.0 == *i).cloned())
-                .collect()
-        }
+    Ok(Some(s.2.iter().filter_map(|i| all.iter().find(|a| a.0 == *i).cloned()).collect()))
+}
+
+fn sheet_list(m: &Model, key: &str, text: Text) -> Result<Table, SheetError> {
+    let title = tr(text, "sheet_list");
+    let Some(sheets) = listed_sheets(m, key)? else {
+        return Ok(no_set(title, text));
     };
     let mut rows = vec![];
     for (id, d) in &sheets {
@@ -262,14 +274,8 @@ pub(super) fn builtin_table(
         .filter(|s| *s > 0.0)
         .fold(f64::INFINITY, f64::min);
     let scale = if smallest.is_finite() { smallest } else { 0.0 };
-    if key == SHEET_LIST {
-        return sheet_list(m, None, text).map(Some);
-    }
-    if let Some(set) = key.strip_prefix("sheet_list:") {
-        return match set.parse::<i64>() {
-            Ok(id) => sheet_list(m, Some(id), text).map(Some),
-            Err(_) => Ok(Some(no_set(tr(text, "sheet_list"), text))),
-        };
+    if key == SHEET_LIST || key.starts_with("sheet_list:") {
+        return sheet_list(m, key, text).map(Some);
     }
     if let Some(t) = super::report::table(m, key, ctx.units, text)? {
         return Ok(Some(t));
@@ -357,7 +363,15 @@ fn centered(pen: &mut Pen, c: [f64; 2], h: f64, s: &str) {
 
 /// Mark circle: a placed view — view number above the line and sheet number below it; an unplaced one —
 /// only the view name.
-fn head(pen: &mut Pen, c: [f64; 2], name: &str, rf: Option<&ViewPlacement>) {
+fn head(pen: &mut Pen, links: &mut Vec<super::SheetLink>, c: [f64; 2], name: &str, rf: Option<&ViewPlacement>) {
+    if let Some(p) = rf {
+        links.push(super::SheetLink {
+            view: pen.vp,
+            rect: [c[0] - HEAD_R, c[1] - HEAD_R, 2.0 * HEAD_R, 2.0 * HEAD_R],
+            sheet: p.sheet,
+            viewport: Some(p.viewport),
+        });
+    }
     pen.line(arc_pts(c, HEAD_R, 0.0, 360.0), true, MARK_WEIGHT, TAGS);
     let inner = HEAD_R * 1.7;
     match rf {
@@ -473,6 +487,7 @@ fn past_band(p: [f64; 2], dir: [f64; 2], rel: [f64; 4], band: [f64; 4]) -> f64 {
 #[allow(clippy::too_many_arguments)]
 fn draw_mark(
     pen: &mut Pen,
+    links: &mut Vec<super::SheetLink>,
     spec: &SectionSpec,
     line: &[[f64; 2]],
     rf: Option<&ViewPlacement>,
@@ -559,7 +574,7 @@ fn draw_mark(
                 let tip = add(p, look, 6.0);
                 pen.line(vec![p, tip], false, MARK_WEIGHT, TAGS);
                 triangle(pen, tip, add(p, look, 3.5), out, 1.0);
-                head(pen, add(p, out, HEAD_R + 1.5), &spec.name, rf);
+                head(pen, links, add(p, out, HEAD_R + 1.5), &spec.name, rf);
             }
         }
         ViewKind::Elevation => {
@@ -584,7 +599,7 @@ fn draw_mark(
                 [c[0] + HEAD_R * a.cos(), c[1] + HEAD_R * a.sin()]
             }));
             pen.fill(vec![ring], 0, TAGS);
-            head(pen, c, &spec.name, rf);
+            head(pen, links, c, &spec.name, rf);
         }
     }
 }
@@ -682,7 +697,7 @@ fn marks_on(
         };
         for (spec, rf) in marks.iter().filter(|m| m.0.kind == kind) {
             let line: Vec<[f64; 2]> = ddc_model::section_steps::path(spec).into_iter().map(tf).collect();
-            draw_mark(&mut pen, spec, &line, *rf, &wt, &dash, crop, band);
+            draw_mark(&mut pen, &mut dr.links, spec, &line, *rf, &wt, &dash, crop, band);
         }
         super::declutter::break_dashes(&mut dr.marks, k, from);
         // a corner stays whole on a text too: without it the line would seem to run on

@@ -155,6 +155,9 @@ pub fn clear(dir: &Path) -> u64 {
         }
     }
     let _ = std::fs::remove_file(dir.join(INDEX));
+    if let Some(views) = dir.parent().map(|p| p.join("view_cache")) {
+        freed += super::viewcache::clear(&views);
+    }
     freed
 }
 
