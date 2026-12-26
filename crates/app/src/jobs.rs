@@ -803,7 +803,8 @@ mod tests {
                     continue;
                 }
                 let name = p.file_name().unwrap().to_string_lossy().into_owned();
-                if !name.ends_with(".rs") || name == "jobs.rs" || name.ends_with("_tests.rs") {
+                // a measuring test only: the perf pair copies that file into older trees, so it stands alone
+                if !name.ends_with(".rs") || ["jobs.rs", "scale_budget.rs"].contains(&name.as_str()) || name.ends_with("_tests.rs") {
                     continue;
                 }
                 let text = std::fs::read_to_string(&p).unwrap();

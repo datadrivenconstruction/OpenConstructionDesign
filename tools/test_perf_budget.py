@@ -253,6 +253,19 @@ class Ledger(unittest.TestCase):
             step = f.read().split("- name: scale budget\n")[1].split("- name:")[0]
         self.assertGreaterEqual(int(re.search(r"timeout-minutes: (\d+)", step)[1]), b.STEP_MIN + 10)
 
+    def test_a_3d_part_that_does_not_fit_any_more_is_not_measured_and_red(self):
+        full, asked = {"gpu_full_ms": 9.0, "orbit_fps": 3.0}, []
+        for used, scenes in ((100, [20000, 100000]), (200, [100000]), (230, [])):
+            asked.clear()
+            with mock.patch.object(b.platform, "system", lambda: "Windows"), mock.patch.object(b, "SAVE_RULE_OPEN", None), \
+                    mock.patch.object(b, "STARTED", b.time.time() - 60 * used):
+                code, out, _, recs = self.measured("--render", "--ab-ref", "last-release",
+                                                   render=lambda size, exes: asked.append(size) or [full] * len(exes))
+            self.assertEqual((asked, code, len(recs)), (scenes, int(used > 100), 1), out)
+            self.assertEqual("20000: v1.2.3 3D NOT COMPARED: no time left" in out, used > 100)
+            self.assertEqual("20000: gpu_full_ms, orbit_fps NOT MEASURED" in out, used > 100)
+            self.assertEqual("100000: gpu_full_ms, orbit_fps NOT MEASURED" in out, used > 200)
+
     def test_the_two_commits_take_turns_and_the_baseline_gets_one_plain_run(self):
         code, out, trees, recs = self.measured("--ab-ref", "last-release")
         self.assertEqual((code, trees), (0, ["this", "other", "other", "this"] * 2))
@@ -348,6 +361,14 @@ class Ledger(unittest.TestCase):
                 mock.patch.object(b, "render_lines", lambda size, exes: asked.append(size) or [wide, wide]):
             self.assertEqual((b.render_judged(7, ["a", "b"], ["this", "v"], None, notes), asked), ([wide, wide], [7]))
         self.assertIn("no time for a second set", notes[-1])
+        # open against the baseline and a loss in the pair: the loss stays
+        scattered = {"orbit_fps": 0.79, "orbit_samples": [0.95, 0.80, 0.79, 0.70, 0.66], "calib_secs": 0.03, "calib_secs_now": 0.03}
+        sets = [[less, still], [side(0.99, 1.0), still]]
+        asked.clear()
+        with mock.patch.object(b, "render_lines", lambda size, exes: asked.append(size) or sets[len(asked) - 1]):
+            got = b.render_judged(7, ["a", "b"], ["this", "v"], scattered, [])
+        self.assertEqual((len(asked), got[0]["orbit_samples"]), (1, [0.8, 0.81]))
+        self.assertEqual(status(b.judge(scattered, {**less, "calib_secs": 0.03}))["orbit_fps"], "open")
         alone = {**wide, "orbit_fps": 1.0}
         for base, sets in (({"orbit_fps": 1.0, "calib_secs": 0.03, "calib_secs_now": 0.03}, 2), ({"orbit_fps": 0.5, "calib_secs": 0.03, "calib_secs_now": 0.03}, 1), (None, 1)):
             asked.clear()

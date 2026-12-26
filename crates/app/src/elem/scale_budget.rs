@@ -44,22 +44,30 @@ impl PrivatePeak {
     }
 
     fn bytes(self) -> Option<u64> {
-        /// PROCESS_MEMORY_COUNTERS: `sizes[7]` is PeakPagefileUsage.
+        /// PROCESS_MEMORY_COUNTERS: `rest[5]` is PeakPagefileUsage. Same fields as in headless_file.rs.
         #[repr(C)]
         struct Counters {
             cb: u32,
             page_faults: u32,
-            sizes: [usize; 8],
+            peak_working_set: usize,
+            working_set: usize,
+            rest: [usize; 6],
         }
         #[link(name = "kernel32")]
         extern "system" {
             fn GetCurrentProcess() -> isize;
             fn K32GetProcessMemoryInfo(h: isize, c: *mut Counters, cb: u32) -> i32;
         }
-        let mut c = Counters { cb: std::mem::size_of::<Counters>() as u32, page_faults: 0, sizes: [0; 8] };
+        let mut c = Counters {
+            cb: std::mem::size_of::<Counters>() as u32,
+            page_faults: 0,
+            peak_working_set: 0,
+            working_set: 0,
+            rest: [0; 6],
+        };
         // SAFETY: `c` is a properly sized, writable PROCESS_MEMORY_COUNTERS.
         let ok = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, c.cb) };
-        (ok != 0 && c.sizes[7] > 0).then_some(c.sizes[7] as u64)
+        (ok != 0 && c.rest[5] > 0).then_some(c.rest[5] as u64)
     }
 }
 

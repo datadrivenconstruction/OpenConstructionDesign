@@ -77,6 +77,8 @@ SAVE_RULE_OPEN = "Windows"
 SCALE_TEST = os.path.join("crates", "app", "src", "elem", "scale_budget.rs")
 STEP_MIN = 240  # nothing new is started that would end later: perf.yml cuts the step off at 250
 STARTED = time.time()
+# Upper bounds of the 3D parts: the other build and two sides of 15 min, each with its last run of up to 10
+RENDER_MIN, OWN_MIN = 70, 25
 # 3D scene of the pair. The software renderer of Linux needs about 20 s for a frame of 100k elements and
 # some 77 frames for the full picture, so 100k is measured on Windows only.
 PAIR_SCENE = 20_000
@@ -350,7 +352,8 @@ def render_judged(scene, exes, names, base, notes):
     say("set 1", got)
     pairs = [(base, {**(got[0] or {}), "calib_secs": base.get("calib_secs_now")})] if base else []
     pairs += [(x, got[0]) for x in got[1:]]
-    if not any(b and c and b.get("orbit_fps") and c.get("orbit_fps") and orbit_by_range("orbit_fps", b, c)[0] == "open" for b, c in pairs):
+    states = [r[4] for b, c in pairs if b and c for r in judge(b, c) if r[0] == "orbit_fps"]
+    if "open" not in states or "worse" in states:  # a red of set 1 is never measured away
         return got
     now = time.time()
     if (now - STARTED + now - t0) / 60 > STEP_MIN:
@@ -359,6 +362,14 @@ def render_judged(scene, exes, names, base, notes):
     again = render_lines(scene, exes)
     say("set 2 for the orbit", again)
     return [x and {**x, **{k: (y or {}).get(k) for k in ORBIT}} for x, y in zip(got, again)]
+
+
+def too_late(minutes, what, notes):
+    used = (time.time() - STARTED) / 60
+    if used + minutes <= STEP_MIN:
+        return False
+    notes.append(f"{what}: no time to measure it, {used:.0f} of {STEP_MIN} min used, up to {minutes} needed")
+    return True
 
 
 def orbit_baseline(ledger_path, line, scene):
@@ -583,21 +594,24 @@ def main(argv=None):
                 line["os"] = platform.system()
             if a.render:
                 scene = PAIR_SCENE
-                exes = [release_exe()]
-                if size in ab:
+                exes, late = [release_exe()], too_late(RENDER_MIN, f"{PAIR_SCENE} elements in 3D", notes)
+                if size in ab and not late:
                     try:
                         exes.append(release_exe(ref_dir, "target_ref"))
                     except FAILED as e:
                         missing.append(f"{scene}: {name} 3D NOT COMPARED: {why(e)}")
-                mine, *other = render_judged(scene, exes, ["this tree", name], orbit_baseline(a.ledger, line, scene), notes)
+                mine, *other = [None] if late else render_judged(scene, exes, ["this tree", name], orbit_baseline(a.ledger, line, scene), notes)
                 line.update(mine or {})
                 missing += not_rendered(scene, line)
                 if other:
                     ab[size][1].update(other[0] or {})
                     ab[size][2].update(mine or {})
                     missing += [x.replace("NOT MEASURED", f"NOT MEASURED for {name}") for x in not_rendered(scene, other[0] or {})]
+                if late and size in ab:
+                    missing.append(f"{scene}: {name} 3D NOT COMPARED: no time left")
                 if platform.system() == OWN_SCENE_OS:
-                    own = render_judged(OWN_SCENE, exes[:1], ["this tree"], orbit_baseline(a.ledger, line, OWN_SCENE), notes)[0] or {}
+                    own = {} if too_late(OWN_MIN, f"{OWN_SCENE} elements in 3D", notes) else \
+                        render_judged(OWN_SCENE, exes[:1], ["this tree"], orbit_baseline(a.ledger, line, OWN_SCENE), notes)[0] or {}
                     line.update({k: own[old] for old, k in AT_100K.items() if old in own})
                     missing += not_rendered(OWN_SCENE, own)
             lines.append(line)
