@@ -858,12 +858,29 @@ impl WallEnds {
         }))
     }
 
-    /// Volume of the section `pieces` between the heights `z` above the wall base inside layer `pos`.
-    fn overlap(&self, pos: i64, rings: &[Vec<V2>], pieces: &[Vec<V2>], z: (f64, f64)) -> f64 {
-        let top = match (&self.core, self.is_core.get(pos as usize)) {
+    fn top_of(&self, pos: i64) -> &Vec<(f64, f64)> {
+        match (&self.core, self.is_core.get(pos as usize)) {
             (Some(c), Some(true)) => c,
             _ => &self.top,
-        };
+        }
+    }
+
+    /// Layer `pos` of the wall standing on `z`.
+    fn shape(&self, pos: i64, z: f64) -> ddc_geom::crossing::Shape<'_> {
+        ddc_geom::crossing::Shape {
+            a: self.a,
+            dir: self.dir,
+            arc: self.arc.as_ref(),
+            base: z,
+            height: 0.0,
+            top: Some(self.top_of(pos)),
+            foot: Some(&self.base),
+        }
+    }
+
+    /// Volume of the section `pieces` between the heights `z` above the wall base inside layer `pos`.
+    fn overlap(&self, pos: i64, rings: &[Vec<V2>], pieces: &[Vec<V2>], z: (f64, f64)) -> f64 {
+        let top = self.top_of(pos);
         let (lo, hi) = (z.0.min(z.1), z.0.max(z.1));
         let [top, base] = [top, &self.base].map(|l| ddc_geom::top::clamped(l, lo, hi));
         let under = |r: &[V2], line: &[(f64, f64)]| match &self.arc {
@@ -1062,7 +1079,7 @@ pub(crate) fn apply(
     if !plans.is_empty() {
         let mut shapes = crate::cuts::Shapes::default();
         let mut ends: HashMap<i64, Option<WallEnds>> = HashMap::new();
-        for (wall, pos, rings, z0, z1) in walls.iter().copied().flatten() {
+        for (wall, pos, rings, z0, z1, crossed) in walls.iter().copied().flatten() {
             let wb = rings.iter().map(|r| bbox(r)).fold(
                 [f64::MAX, f64::MAX, f64::MIN, f64::MIN],
                 |a, b| {
@@ -1084,6 +1101,15 @@ pub(crate) fn apply(
                 let v = match &ends[wall] {
                     Some(e) => e.overlap(*pos, rings, pieces, (zr.0 - z0, zr.1 - z0)) * ratio,
                     None => region_overlap(rings, pieces) * ratio * z_overlap(*zr, (*z0, *z1)),
+                };
+                // where another wall runs through, this one has nothing left to give
+                let v = match crossed.is_empty() {
+                    true => v,
+                    false => {
+                        let shape = ends[wall].as_ref().map(|e| e.shape(*pos, *z0));
+                        let both = if shape.is_some() { *zr } else { (zr.0.max(*z0), zr.1.min(*z1)) };
+                        v - ddc_geom::crossing::taken(rings, pieces, both, *pos as usize, crossed, shape.as_ref()) * ratio
+                    }
                 };
                 if v > 0.0 {
                     db.prepare_cached(

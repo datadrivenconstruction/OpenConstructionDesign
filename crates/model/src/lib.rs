@@ -373,6 +373,9 @@ pub mod din277;
 mod finishes;
 #[cfg(test)]
 mod finishes_roof_tests;
+mod wall_cross;
+#[cfg(test)]
+mod wall_cross_tests;
 mod wall_edit;
 mod zones;
 pub use wall_edit::{put_layer_roles, WallChange, WallExtras};

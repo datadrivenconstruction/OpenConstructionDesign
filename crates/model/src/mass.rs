@@ -1389,7 +1389,7 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
         v3(p.x, p.y, z)
     };
     let mut out = vec![];
-    for (_, k, rings, z0, _) in lw.layers.iter().filter(|l| l.0 == id) {
+    for (_, k, rings, z0, _, crossed) in lw.layers.iter().filter(|l| l.0 == id) {
         let (k, z0) = (*k, *z0);
         let top = match (&core_top, usize::try_from(k).ok().and_then(|k| core.get(k))) {
             (Some(c), Some(true)) => Some(c),
@@ -1434,6 +1434,13 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
             ring.dedup_by(|p, q| (*p - *q).len() < 1e-9);
             let keep = gm::prism(&ring, v3(nrm.x, nrm.y, 0.0) * (2.0 * w));
             body = body.boolean(&keep, BoolOp::Intersect, TOL);
+        }
+        for c in crossed {
+            let p = match c.is_flat() {
+                true => gm::extrude(&c.ring, c.lo.c, c.hi.c - c.lo.c),
+                false => Body::from_mesh(&c.mesh(), 0),
+            };
+            body = body.subtract(&p, TOL);
         }
         for &(along, width, sill, oh) in &ops {
             if width <= 0.0 || oh <= 0.0 {
@@ -2339,6 +2346,20 @@ fn dump(db: &Connection, sql: &str, id: i64, out: &mut String) -> Result<(), Err
     Ok(())
 }
 
+/// The other walls of the level that may run through wall `id`, by the boxes of their axes, with
+/// their types.
+fn walls_near(db: &Connection, id: i64) -> Result<Vec<(i64, i64)>, Error> {
+    // more than a wall is thick; an arc stays within its chord times its bulge
+    let sql = "WITH b AS (SELECT id,wtype,min(ax,bx)-p AS x0,max(ax,bx)+p AS x1,min(ay,by)-p AS y0,max(ay,by)+p AS y1 \
+               FROM (SELECT *,2.0+abs(bulge)*(abs(bx-ax)+abs(by-ay)) AS p FROM wall \
+               WHERE level=(SELECT level FROM wall WHERE id=?1))) \
+               SELECT o.id,o.wtype FROM b AS w JOIN b AS o ON o.id<>w.id AND o.x0<=w.x1 AND w.x0<=o.x1 AND o.y0<=w.y1 AND w.y0<=o.y1 \
+               WHERE w.id=?1 ORDER BY o.id";
+    let mut st = db.prepare_cached(sql)?;
+    let ids = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    Ok(ids)
+}
+
 /// Source data of an element's solid (everything it depends on), for the cut cache key.
 fn element_sig(db: &Connection, kind: &str, id: i64, shapes: &mut crate::cuts::Shapes) -> Result<String, Error> {
     let mut s = format!("{kind}:{id}\n");
@@ -2381,11 +2402,26 @@ fn element_sig(db: &Connection, kind: &str, id: i64, shapes: &mut crate::cuts::S
         dump(db, q, id, &mut s)?;
     }
     if kind == "wall" {
+        // which wall gives way where two run through each other; the word sets earlier figures apart
+        s.push_str("crossed\n");
+        for t in ["wall_layer_flag", "wall_join", "wall_stack"] {
+            if crate::wall_edit::has_table(db, t)? {
+                dump(db, &format!("SELECT * FROM {t} ORDER BY 1,2"), id, &mut s)?;
+            }
+        }
         // the bottom comes from a slab or a profile; "core, bottom" sets apart what earlier versions kept
         let base = crate::cuts::base_profile(db, shapes, id)?;
         let wtype: Option<i64> = db.query_row("SELECT wtype FROM wall WHERE id=?1", [id], |r| r.get(0)).optional()?;
         let core = wtype.map(|t| crate::layer_core::wall_core(db, t)).transpose()?;
         s.push_str(&format!("core, bottom|{core:?}|{base:?}\n"));
+        // a wall that runs through this one takes less above a raised bottom, and its core more
+        // than its finish under a roof
+        for (w, wtype) in walls_near(db, id)? {
+            s.push_str(&format!("core of {w}|{:?}\n", crate::layer_core::wall_core(db, wtype)?));
+            if let Some(b) = crate::cuts::base_profile(db, shapes, w)? {
+                s.push_str(&format!("bottom of {w}|{b:?}\n"));
+            }
+        }
     }
     // a share measured on the upright body of a leaning wall is measured again
     if kind == "wall" && !crate::walls::effective_lean(db, id, false)?.is_plain() {

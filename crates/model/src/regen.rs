@@ -267,7 +267,7 @@ impl LevelCache {
 
 fn envelope(pieces: &Pieces) -> Option<([f64; 4], f64, f64)> {
     let mut out: Option<([f64; 4], f64, f64)> = None;
-    for (_, _, rings, z0, z1) in pieces.values().flat_map(|p| &p.layers) {
+    for (_, _, rings, z0, z1, _) in pieces.values().flat_map(|p| &p.layers) {
         for r in rings.iter().filter(|r| !r.is_empty()) {
             let b = bbox(r);
             out = Some(match out {

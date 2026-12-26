@@ -5,6 +5,9 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.3 (unreleased)
 
+- Walls that run through each other are no longer counted twice: quantities, 3D, plans, sections and IFC export give the shared space to one wall. The layer of higher priority stays, then the higher wall, then the one drawn first, over the height both have. Wall volumes of such projects become smaller. Walls taken out of the joints, leaning walls and stacked wall types are not cut.
+- Where three or more walls meet at a point, the piece between them follows the raised or lowered bottom of its wall, and under a lined roof the top of its layer. Net wall volumes at such points change slightly in existing projects, also where no walls cross.
+- An opening in the wall that stays is open through the wall it crosses; an opening in the other wall no longer cuts the one that stays.
 - **Side areas of walls under a roof get smaller in existing projects.** The side area is now the area of the built wall, under its trimmed top and above a raised bottom, in the summary, the wall schedule, the estimate, the elements for the ERP, the IFC quantities and the answers of the assistant. Before, it was the length times the drawn height, up to several times too much for walls drawn high and trimmed by the roof. An opening is taken out only where it lies inside the wall. Check estimates that price such walls by area. Walls without a trimmed top or raised bottom keep their numbers.
 - The wall schedule shows the real height of a trimmed wall, member sizing takes its real weight, and the building height in the building data and in the description is that of the built walls and roofs.
 - **The area of walls in the quantities summary of the workbook (xlsx) is now their side area without openings**; before, it was the area they take in plan, about a fifteenth of it for a common wall. A book exported by an earlier version lists these cells as differences when it is imported; nothing in the project changes.
@@ -12,15 +15,12 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - IFC: the gross volume of a wall with a trimmed top or raised bottom is that of the built wall. Before, it came from the drawn height, and on gable walls it could be smaller than the net volume.
 - **Net volumes of walls with columns change in existing projects, and with joined columns they get larger.** A column joined to a wall was taken out of the wall's volume twice; now it comes off once, joined or not, and only up to the trimmed top of a wall under a roof, in the schedules, the estimate, the workbook, the elements for the ERP and IFC. The figures change with the first recalculation or edit.
 - **A wall joined with a beam, a slab or another element keeps its real shape in existing projects.** Its core under a lined roof ended at the lining, and a raised or lowered bottom was ignored, so its 3D body was wrong and its net volume slightly off. The volume now also follows when the slab under the wall gets a slope.
-
-
 - A schedule on a sheet that names no level now lists the same level in the app and in `ddc`, whichever level is open, and its title says which; component schedules list all levels.
 - A colour set on a material now shows in 3D on walls, slabs, ceilings, roofs, stairs, columns, beams and railings, in the shaded styles too, and in glTF export. Ducts and pipes keep their system colour.
 - Room separators are no longer drawn in 3D as red bars along floors unless "rooms in 3D" is on.
 - Switching "rooms in 3D" now updates the 3D view at once.
 - Roofs with the default roofing or membrane finish are a lighter grey in 3D and no longer look black.
 - A realistic view at rest now gathers all its samples, in the window and in scripted screenshots: smoother edges and shadows without the fine dot pattern. Before, the swaying of the crowns restarted the picture at every frame; the crowns now sway while something in the view moves and stand still while it rests.
-- A wall under a pitched roof keeps the slope of its top in the corners when the project is exported to IFC and read back.
 - Moving a grid line takes the beam, brace and truss ends, deck and raft corners and free footings on its crossings along, and railings on a deck edge with them. A move that would leave a member without length or a deck crossing itself is refused as a whole and names the elements.
 - Footings, rafts, braces and trusses are in the quantities by material, so their concrete is in the concrete total. Sizing a raft under a slab on grade says that the two overlap.
 - The IFC export gives beams and columns the net volume of the model, so concrete shared with a slab is no longer counted twice in their quantities. The bodies are unchanged.

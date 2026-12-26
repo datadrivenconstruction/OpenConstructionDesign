@@ -28,6 +28,11 @@ impl LeftOut {
     pub fn is_empty(&self) -> bool {
         self.pairs.is_empty() && self.walls.is_empty()
     }
+
+    /// The pairs, and `(i, i)` for a wall that stands alone.
+    pub fn all_pairs(&self) -> Vec<(usize, usize)> {
+        self.pairs.iter().copied().chain(self.walls.iter().map(|w| (w.0, w.0))).collect()
+    }
 }
 
 /// `layered::join_with` that always gives every wall an outline.
