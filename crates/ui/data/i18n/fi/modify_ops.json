@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "Luiska, jossa on tasanteita tai käännöksiä, ei ole yksi viiva",
  "modify_ops.line.vertical": "Sillä ei ole pituutta pohjapiirroksessa",
  "modify_ops.line.curved": "Se on kaari: vain suorat viivat voidaan kohdistaa",
+ "modify_ops.line.bool_shared": "Tämän kappaleen osa muotoilee myös kohdetta {what}: valitse molemmat ja siirrä ne yhdessä",
  "modify_ops.line.already": "Se päättyy jo siihen",
  "modify_ops.line.no_cross": "Valitut viivat eivät kohtaa",
  "modify_ops.line.at_end": "Leikkaus on päässä: valitse piste viivalta",

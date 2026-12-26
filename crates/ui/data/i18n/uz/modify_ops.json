@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "Maydonchalari yoki burilishlari bor pandus bitta chiziq emas",
  "modify_ops.line.vertical": "Uning rejada uzunligi yo'q",
  "modify_ops.line.curved": "Bu yoy: faqat to'g'ri chiziqlarni tekislash mumkin",
+ "modify_ops.line.bool_shared": "Bu jismning bir qismi {what} shaklini ham belgilaydi: ikkalasini tanlang va birga suring",
  "modify_ops.line.already": "U allaqachon shu yerda tugaydi",
  "modify_ops.line.no_cross": "Tanlangan chiziqlar kesishmaydi",
  "modify_ops.line.at_end": "Kesish uchida: chiziqda nuqta tanlang",

@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "Una rampa con pianerottoli o svolte non è una linea sola",
  "modify_ops.line.vertical": "Non ha lunghezza in pianta",
  "modify_ops.line.curved": "È un arco: si possono allineare solo linee rette",
+ "modify_ops.line.bool_shared": "Una parte di questo corpo dà forma anche a {what}: selezionare entrambi e spostarli insieme",
  "modify_ops.line.already": "Termina già lì",
  "modify_ops.line.no_cross": "Le linee scelte non si incontrano",
  "modify_ops.line.at_end": "Il taglio è a un'estremità: scegli un punto sulla linea",

@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "لینڈنگز یا موڑوں والا ریمپ ایک لائن نہیں ہے",
  "modify_ops.line.vertical": "پلان میں اس کی لمبائی نہیں ہے",
  "modify_ops.line.curved": "یہ ایک آرک ہے: صرف سیدھی لائنیں سیدھ میں لائی جا سکتی ہیں",
+ "modify_ops.line.bool_shared": "اس جسم کا ایک حصہ {what} کو بھی شکل دیتا ہے: دونوں کو منتخب کریں اور ساتھ منتقل کریں",
  "modify_ops.line.already": "یہ پہلے ہی وہیں ختم ہوتی ہے",
  "modify_ops.line.no_cross": "چنی گئی لائنیں نہیں ملتیں",
  "modify_ops.line.at_end": "کٹ ایک سرے پر ہے: لائن پر ایک نقطہ چنیں",

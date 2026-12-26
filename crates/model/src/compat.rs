@@ -230,6 +230,10 @@ fn downgrade(db: &mut Connection, rel: &Release) -> Result<ReleaseCopyReport, Er
         }
         dropped.push(Dropped { table: "mass".into(), column: Some("turned form".into()), rows: n });
     }
+    // the earlier release knows no link with a deleted part
+    if target.tables.contains_key("mass_bool") {
+        tx.execute("DELETE FROM mass_bool WHERE a=0 OR b=0", [])?;
+    }
     // an undo step that writes a dropped table or column would fail in the earlier release
     let mut touched = n > 0;
     for d in &dropped {

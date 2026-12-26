@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "Rampa z spocznikami lub zakrętami nie jest jedną linią",
  "modify_ops.line.vertical": "Nie ma długości w rzucie",
  "modify_ops.line.curved": "To łuk: wyrównywać można tylko linie proste",
+ "modify_ops.line.bool_shared": "Część tej bryły kształtuje też {what}: zaznacz obie i przesuń je razem",
  "modify_ops.line.already": "Już się tam kończy",
  "modify_ops.line.no_cross": "Wskazane linie się nie przecinają",
  "modify_ops.line.at_end": "Cięcie jest na końcu: wskaż punkt na linii",

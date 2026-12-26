@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "רמפה עם מפלסים או פניות אינה קו אחד",
  "modify_ops.line.vertical": "לאלמנט אין אורך בתוכנית",
  "modify_ops.line.curved": "זהו קשת: ניתן ליישר רק קווים ישרים",
+ "modify_ops.line.bool_shared": "חלק מהגוף הזה מעצב גם את {what}: בחרו את שניהם והזיזו אותם יחד",
  "modify_ops.line.already": "הוא כבר מסתיים שם",
  "modify_ops.line.no_cross": "הקווים שנבחרו אינם נפגשים",
  "modify_ops.line.at_end": "החיתוך נמצא בקצה: בחר נקודה על הקו",

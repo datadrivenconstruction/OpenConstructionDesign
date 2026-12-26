@@ -15,9 +15,9 @@ use rusqlite::types::Value;
 use rusqlite::{params, Connection};
 use std::collections::{HashMap, HashSet};
 
-use super::{elev, element_body, prepare, read, sync_hosts, world, write, Form, MassSpec, TOL};
+use super::{elev, element_body, moved, prepare, read, sync_hosts, world, write, Form, MassSpec, TOL};
 use crate::ops::{Inv, Snapshots};
-use crate::{ElementWarning, Error, Model};
+use crate::{ElementWarning, Error, Model, ModifyError};
 
 const DDL: &str = "CREATE TABLE IF NOT EXISTS mass_bool(result INTEGER PRIMARY KEY, \
     op TEXT NOT NULL, a INTEGER NOT NULL, b INTEGER NOT NULL)";
@@ -34,10 +34,13 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
 macro_rules! mass_operands_sql {
     () => {
         "SELECT p.id FROM mass p JOIN mass_bool l ON p.id IN (l.a,l.b) \
-         WHERE EXISTS(SELECT 1 FROM mass WHERE id=l.result) AND EXISTS(SELECT 1 FROM mass WHERE id=l.a) \
-         AND EXISTS(SELECT 1 FROM mass WHERE id=l.b)"
+         WHERE EXISTS(SELECT 1 FROM mass WHERE id=l.result)"
     };
 }
+
+/// Stands in a link for a part that was deleted: its last shape lives on in the result's tree.
+/// No row has this id, so no new form can take the place.
+pub(crate) const GONE: i64 = 0;
 
 /// Volume below this (m^3) means a void does not reach its host.
 const EMPTY_VOLUME: f64 = 1e-9;
@@ -102,7 +105,20 @@ fn result_spec(
     if a == b {
         return Err(Error::Invalid("boolean: operands must be two different forms".into()));
     }
-    let (sa, sb) = (read(db, a)?, read(db, b)?);
+    let part = |id: i64| match (id, old) {
+        // a deleted part: its shape in the tree, already on the level of the result
+        (GONE, Some(o)) => {
+            let form = tree_part(&o.form, id == a)
+                .ok_or_else(|| Error::Invalid("boolean: a part is gone and not in the tree".into()))?;
+            Ok(MassSpec { void: false, form, ..o.clone() })
+        }
+        _ => read(db, id),
+    };
+    let (sa, sb) = (part(a)?, part(b)?);
+    if old.is_none() {
+        no_voids(db, a)?;
+        no_voids(db, b)?;
+    }
     if sa.void || sb.void {
         return Err(Error::Invalid(
             "boolean: void forms cut hosts; combine solid forms only".into(),
@@ -133,6 +149,31 @@ fn result_spec(
     prepare(db, &spec, old.map(|o| &o.form))
 }
 
+/// Part `a` (`first`) or `b` of the boolean at the root of a tree.
+fn tree_part(f: &Form, first: bool) -> Option<Form> {
+    match f {
+        Form::Bool { a, b, .. } => Some(if first { (**a).clone() } else { (**b).clone() }),
+        Form::Move { base, d } => tree_part(base, first).map(|p| moved(p, *d)),
+        _ => None,
+    }
+}
+
+/// A void is joined to its form, not part of its shape: the result of a boolean would lose it.
+fn no_voids(db: &Connection, id: i64) -> Result<(), Error> {
+    let n: i64 = db.query_row(
+        "SELECT count(*) FROM geom_join g JOIN mass v ON v.id=g.winner \
+         WHERE g.winner_kind='mass' AND v.void<>0 AND g.loser_kind='mass' AND g.loser=?1",
+        [id],
+        |r| r.get(0),
+    )?;
+    match n {
+        0 => Ok(()),
+        _ => Err(Error::Invalid(format!(
+            "boolean: form {id} has a void cut into it and the result would lose it; do the boolean first, then cut the void into the result"
+        ))),
+    }
+}
+
 /// The newest result linked booleans made from the part `id`; `id` itself when there is none.
 pub(crate) fn latest_result(db: &Connection, mut id: i64) -> Result<i64, Error> {
     while let Some(l) = links(db, "a=?1", id)?.last() {
@@ -157,50 +198,130 @@ pub(crate) fn guard_edit(db: &Connection, id: i64) -> Result<(), Error> {
 /// After operand `id` was written: recompute the results that use it (and theirs) in the same
 /// operation. A result that would become empty or invalid fails the whole edit.
 pub(crate) fn follow(db: &Connection, id: i64, inv: Inv) -> Result<Inv, Error> {
-    follow_at(db, id, inv, 0)
+    follow_all(db, &[id], inv)
 }
 
-fn follow_at(db: &Connection, id: i64, mut inv: Inv, depth: usize) -> Result<Inv, Error> {
-    let deps = links(db, "a=?1 OR b=?1", id)?;
-    if deps.is_empty() {
-        return Ok(inv);
+/// [`follow`] of a batch: every result once, after the parts it is made of. The caller holds
+/// snapshots of the rows `ids` themselves.
+pub(crate) fn follow_all(db: &Connection, ids: &[i64], mut inv: Inv) -> Result<Inv, Error> {
+    let mut changed: HashSet<i64> = ids.iter().copied().collect();
+    let (mut todo, mut up) = (Vec::<BoolLink>::new(), ids.to_vec());
+    while let Some(id) = up.pop() {
+        for l in links(db, "a=?1 OR b=?1", id)? {
+            if !todo.contains(&l) {
+                up.push(l.result);
+                todo.push(l);
+            }
+        }
     }
-    if depth > 64 {
-        return Err(Error::Invalid("boolean: chain of linked results too deep".into()));
-    }
-    for l in deps {
+    while !todo.is_empty() {
+        let ready = |l: &BoolLink| !todo.iter().any(|x| x.result == l.a || x.result == l.b);
+        let Some(k) = todo.iter().position(ready) else {
+            return Err(Error::Invalid("boolean: linked results use each other".into()));
+        };
+        let l = todo.remove(k);
+        if !changed.contains(&l.a) && !changed.contains(&l.b) {
+            continue;
+        }
         let old = read(db, l.result)?;
         let s = result_spec(db, l.op, l.a, l.b, Some(&old), &old.name)
             .map_err(|e| Error::Invalid(format!("linked result {}: {e}", l.result)))?;
         if s == old {
             continue;
         }
-        inv = inv.restore(db, "mass", "id", l.result)?;
+        if !ids.contains(&l.result) {
+            inv = inv.restore(db, "mass", "id", l.result)?;
+        }
         write(db, &s, Some(l.result))?;
         inv = sync_hosts(db, l.result, inv)?;
-        inv = follow_at(db, l.result, inv, depth + 1)?;
+        changed.insert(l.result);
     }
     Ok(inv)
 }
 
-/// Form `id` is deleted: links that use it go; a result keeps its last tree as a plain form.
-pub(crate) fn unlink(db: &Connection, id: i64, mut inv: Inv) -> Result<Inv, Error> {
-    for col in ["result", "a", "b"] {
-        inv = inv.restore(db, "mass_bool", col, id)?;
-        db.execute(&format!("DELETE FROM mass_bool WHERE {col}=?1"), [id])?;
+/// The forms to shift so that `ids` move: a linked result moves by its parts, and by itself for a
+/// part that lives on in its tree only. A part that shapes a body left behind is refused.
+pub(crate) fn movable(db: &Connection, ids: &[i64]) -> Result<Vec<i64>, Error> {
+    let (mut out, mut parts, mut results) = (vec![], vec![], HashSet::new());
+    let mut seen = HashSet::new();
+    let mut stack: Vec<i64> = ids.iter().rev().copied().collect();
+    while let Some(id) = stack.pop() {
+        if !seen.insert(id) {
+            continue;
+        }
+        let own = links(db, "result=?1", id)?;
+        let Some(l) = own.first() else {
+            out.push(id);
+            continue;
+        };
+        results.insert(id);
+        if l.a == GONE || l.b == GONE {
+            out.push(id);
+        }
+        for p in [l.b, l.a].into_iter().filter(|p| *p != GONE) {
+            parts.push(p);
+            stack.push(p);
+        }
+    }
+    for p in parts.into_iter().filter(|p| !ids.contains(p)) {
+        if let Some(l) = links(db, "a=?1 OR b=?1", p)?.iter().find(|l| !results.contains(&l.result)) {
+            let mut other = l.result;
+            while let Some(u) = links(db, "a=?1 OR b=?1", other)?.first() {
+                other = u.result;
+            }
+            return Err(Error::Modify(ModifyError::Line("bool_shared", format!("mass {other}"))));
+        }
+    }
+    Ok(out)
+}
+
+/// Shifts the part of the linked result `id` that was deleted; false when it has both parts.
+/// The result is recomputed by [`follow_all`] once the other part has moved too.
+pub(crate) fn shift_gone(db: &Connection, id: i64, d: (f64, f64, f64)) -> Result<bool, Error> {
+    let own = links(db, "result=?1", id)?;
+    let Some(l) = own.first().filter(|l| l.a == GONE || l.b == GONE) else {
+        return Ok(false);
+    };
+    let mut s = read(db, id)?;
+    let lost = |f: &Form, first: bool| {
+        tree_part(f, first).ok_or_else(|| Error::Invalid(format!("form {id}: its tree has no boolean")))
+    };
+    let (a, b) = (lost(&s.form, true)?, lost(&s.form, false)?);
+    let part = |f: Form, gone: bool| Box::new(if gone { moved(f, d) } else { f });
+    s.form = Form::Bool { op: l.op, a: part(a, l.a == GONE), b: part(b, l.b == GONE) };
+    write(db, &s, Some(id))?;
+    Ok(true)
+}
+
+/// Form `id` is deleted. A result keeps its last tree and, while one part is left, its link: the
+/// other part stays hidden behind it. A result inside a chain takes the parts only it uses along.
+pub(crate) fn unlink(db: &Connection, id: i64, mut inv: Inv, chain: bool) -> Result<Inv, Error> {
+    let chain = chain || !links(db, "a=?1 OR b=?1", id)?.is_empty();
+    let own = links(db, "result=?1", id)?;
+    inv = inv.restore_where(db, "mass_bool", "result=?1 OR a=?1 OR b=?1", &[Value::Integer(id)])?;
+    db.execute("DELETE FROM mass_bool WHERE result=?1 OR (a=?1 AND b=?2) OR (a=?2 AND b=?1)", [id, GONE])?;
+    db.execute("UPDATE mass_bool SET a=?2 WHERE a=?1", [id, GONE])?;
+    db.execute("UPDATE mass_bool SET b=?2 WHERE b=?1", [id, GONE])?;
+    if chain {
+        for p in own.iter().flat_map(|l| [l.a, l.b]).filter(|p| *p != GONE) {
+            if links(db, "a=?1 OR b=?1", p)?.is_empty() {
+                inv = super::remove(db, p, inv, true)?;
+            }
+        }
     }
     Ok(inv)
 }
 
 /// Copies made together keep their links: (table, old id, new id) of one copy. A copied result
-/// without copies of both parts stays a plain form.
+/// without copies of its parts stays a plain form.
 pub(crate) fn copied(db: &Connection, s: &mut Snapshots, made: &[(&str, i64, i64)]) -> Result<(), Error> {
     let map: HashMap<i64, i64> = made.iter().filter(|m| m.0 == "mass").map(|m| (m.1, m.2)).collect();
-    if map.len() < 3 {
+    if map.len() < 2 {
         return Ok(());
     }
+    let part = |id: i64| if id == GONE { Some(GONE) } else { map.get(&id).copied() };
     for l in links(db, "result>=?1", i64::MIN)? {
-        if let (Some(r), Some(a), Some(b)) = (map.get(&l.result), map.get(&l.a), map.get(&l.b)) {
+        if let (Some(r), Some(a), Some(b)) = (map.get(&l.result), part(l.a), part(l.b)) {
             db.execute(
                 "INSERT INTO mass_bool(result,op,a,b) VALUES (?1,?2,?3,?4)",
                 params![r, l.op.name(), a, b],
@@ -253,6 +374,9 @@ impl Model {
     pub fn bool_warnings(&self) -> Result<Vec<ElementWarning>, Error> {
         let mut out = vec![];
         for l in links(&self.db, "result>=?1", i64::MIN)? {
+            if l.a == GONE || l.b == GONE {
+                continue;
+            }
             let (sa, sb) = (read(&self.db, l.a)?, read(&self.db, l.b)?);
             let (wa, wb) = (world(&self.db, &sa)?, world(&self.db, &sb)?);
             if !prefers_mesh(wa.polys.len(), wb.polys.len()) {
@@ -306,6 +430,12 @@ impl Model {
             form: r.form.clone(),
         };
         let spec = prepare(&self.db, &spec, None)?;
+        if r.host.0 == "mass" && self.mass_operands()?.contains(&r.host.1) {
+            return Err(Error::Invalid(format!(
+                "void: form {} is a hidden part of a boolean; cut the void into the result",
+                r.host.1
+            )));
+        }
         let host = element_body(&self.db, &r.host.0, r.host.1)?;
         let cut = host.intersect(&world(&self.db, &spec)?, TOL);
         if cut.is_empty() || cut.volume().abs() <= EMPTY_VOLUME {
@@ -566,7 +696,7 @@ mod tests {
     fn direct_edit_refused_release_and_delete_unlink() {
         let (mut m, _, a, b) = setup();
         let r = m.apply_boolean(&req(BoolOp::Subtract, a, b)).unwrap();
-        let e = m.move_mass(r, (1.0, 0.0, 0.0)).unwrap_err().to_string();
+        let e = m.update_mass(r, &m.mass(a).unwrap()).unwrap_err().to_string();
         assert!(e.contains("edit an operand"), "{e}");
         m.release_boolean(r).unwrap();
         assert!(m.boolean_link(r).unwrap().is_none());
@@ -574,9 +704,9 @@ mod tests {
         m.undo().unwrap();
         m.undo().unwrap();
         assert!(m.boolean_link(r).unwrap().is_some());
-        // deleting an operand keeps the result with its last tree
+        // deleting an operand keeps the result with its last tree, still driven by the other one
         m.delete_mass(b).unwrap();
-        assert!(m.boolean_link(r).unwrap().is_none());
+        assert_eq!(m.boolean_link(r).unwrap().map(|l| (l.a, l.b)), Some((a, GONE)));
         assert!(near(vol(&m, r), 45.0));
         m.undo().unwrap();
         assert_eq!(m.boolean_dependents(b).unwrap(), vec![r]);
@@ -657,23 +787,26 @@ mod tests {
     }
 
     #[test]
-    fn move_linked_result_refused() {
+    fn move_linked_result_moves_its_operands() {
         let (mut m, _lv, a, b) = setup();
         let r = m.apply_boolean(&req(BoolOp::Subtract, a, b)).unwrap();
-        let before = m.mass(r).unwrap();
+        let before = [a, b, r].map(|i| m.mass(i).unwrap());
         let n = ops(&m);
-        let e = m
-            .move_elements(&[crate::Target::Mass(r)], (1.0, 0.0))
-            .unwrap_err()
-            .to_string();
-        assert!(e.contains("release the link"), "{e}");
-        let e = m
-            .lift_elements(&[crate::Target::Mass(r)], 1.0)
-            .unwrap_err()
-            .to_string();
-        assert!(e.contains("release the link"), "{e}");
-        assert_eq!(m.mass(r).unwrap(), before);
-        assert_eq!(ops(&m), n);
+        let low = |m: &Model, id: i64| {
+            let p = m.mass_body(id).unwrap().bbox().unwrap().0;
+            (p.x, p.y, p.z)
+        };
+        m.move_elements(&[crate::Target::Mass(r)], (1.0, 0.0)).unwrap();
+        m.lift_elements(&[crate::Target::Mass(r)], 1.0).unwrap();
+        // selected together with a part, that part still moves once
+        m.move_masses(&[r, a], (0.0, 2.0, 0.0)).unwrap();
+        assert_eq!(ops(&m), n + 3, "each move is one undo step");
+        assert_eq!([a, b, r].map(|i| low(&m, i)), [(1., 2., 1.), (2., 3., 0.), (1., 2., 1.)]);
+        assert!(near(vol(&m, r), 45.0), "{}", vol(&m, r));
+        for _ in 0..3 {
+            m.undo().unwrap();
+        }
+        assert_eq!([a, b, r].map(|i| m.mass(i).unwrap()), before);
         // after release the result is an ordinary form again
         m.release_boolean(r).unwrap();
         m.move_elements(&[crate::Target::Mass(r)], (1.0, 0.0)).unwrap();

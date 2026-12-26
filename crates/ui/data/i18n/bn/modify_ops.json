@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "ল্যান্ডিং বা বাঁক সহ র‍্যাম্প একটি লাইন নয়",
  "modify_ops.line.vertical": "প্ল্যানে এর কোনো দৈর্ঘ্য নেই",
  "modify_ops.line.curved": "এটি একটি আর্ক: শুধু সরল লাইন সারিবদ্ধ করা যায়",
+ "modify_ops.line.bool_shared": "এই বস্তুর একটি অংশ {what}-কেও আকার দেয়: দুটিই নির্বাচন করে একসঙ্গে সরান",
  "modify_ops.line.already": "এটি ইতিমধ্যে সেখানেই শেষ হয়",
  "modify_ops.line.no_cross": "বেছে নেওয়া লাইনগুলো মেলে না",
  "modify_ops.line.at_end": "কাটটি শেষ প্রান্তে: লাইনের উপর একটি বিন্দু বেছে নিন",

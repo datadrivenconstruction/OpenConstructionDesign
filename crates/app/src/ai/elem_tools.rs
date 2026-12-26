@@ -110,7 +110,8 @@ pub(crate) fn boolean_facts(m: &ddc_model::Model, table: &str, id: i64) -> Optio
     let mut v = serde_json::Map::new();
     if let Some(l) = m.boolean_link(id).ok().flatten() {
         v.insert("op".into(), json!(l.op.name()));
-        v.insert("parts".into(), json!([format!("mass:{}", l.a), format!("mass:{}", l.b)]));
+        let parts: Vec<String> = [l.a, l.b].iter().filter(|p| m.mass(**p).is_ok()).map(|p| format!("mass:{p}")).collect();
+        v.insert("parts".into(), json!(parts));
         v.insert("edit".into(), json!("edit a part by its ref, this result follows"));
     }
     let of: Vec<String> = m.boolean_dependents(id).ok()?.iter().map(|r| format!("mass:{r}")).collect();

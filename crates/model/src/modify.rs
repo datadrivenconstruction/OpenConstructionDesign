@@ -687,6 +687,17 @@ fn host_of(db: &Connection, opening: i64) -> Result<i64, Error> {
 }
 
 /// Processing order: hosts before dimensions, so dimensions see the new ids.
+/// The targets of a move: a linked boolean result stands for the parts that drive it.
+fn with_parts(db: &Connection, ts: &[Target]) -> Result<Vec<Target>, Error> {
+    let mass = |t: &Target| if let Target::Mass(i) = t { Some(*i) } else { None };
+    let ids: Vec<i64> = ts.iter().filter_map(mass).collect();
+    if ids.is_empty() {
+        return Ok(ts.to_vec());
+    }
+    let parts = crate::mass::bool_link::movable(db, &ids)?;
+    Ok(ts.iter().copied().filter(|t| mass(t).is_none()).chain(parts.into_iter().map(Target::Mass)).collect())
+}
+
 fn ordered(ts: &[Target]) -> Vec<Target> {
     let rank = |t: &Target| match t {
         Target::Dim(_) => 3,
@@ -745,7 +756,7 @@ pub(crate) fn apply(
     xf: Xf,
     copy: bool,
 ) -> Result<Vec<Target>, Error> {
-    let ts = ordered(ts);
+    let ts = if copy { ordered(ts) } else { ordered(&with_parts(db, ts)?) };
     // copies are checked by the caller, once all are in place
     let overlaps = if copy { vec![] } else { opening_overlaps(db, &ts)? };
     let mut shifted: Vec<i64> = vec![];
@@ -2258,7 +2269,7 @@ impl Model {
                 crate::groups::whole_instances(db, ts, false)?;
             }
             let mut shifted = vec![];
-            for &t in &ordered(ts) {
+            for &t in &ordered(&with_parts(db, ts)?) {
                 save(db, s, t)?;
                 match t {
                     Target::Solid(id) => crate::solids::lift(db, id, dz)?,

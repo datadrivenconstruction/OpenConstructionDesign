@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "참이나 꺾임이 있는 경사로는 하나의 선이 아닙니다",
  "modify_ops.line.vertical": "평면상 길이가 없습니다",
  "modify_ops.line.curved": "호입니다. 직선만 정렬할 수 있습니다",
+ "modify_ops.line.bool_shared": "이 형상의 일부가 {what}의 형태도 만듭니다: 둘 다 선택하여 함께 이동하세요",
  "modify_ops.line.already": "이미 그 지점에서 끝납니다",
  "modify_ops.line.no_cross": "지정한 선들이 만나지 않습니다",
  "modify_ops.line.at_end": "절단 지점이 끝에 있습니다. 선 위의 점을 지정하세요",

@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "Алаңшалары немесе бұрылыстары бар пандус бір сызық емес",
  "modify_ops.line.vertical": "Оның планда ұзындығы жоқ",
  "modify_ops.line.curved": "Бұл доға: тек түзу сызықтарды туралауға болады",
+ "modify_ops.line.bool_shared": "Бұл дененің бір бөлігі {what} пішінін де анықтайды: екеуін де таңдап, бірге жылжытыңыз",
  "modify_ops.line.already": "Ол сонда already аяқталады",
  "modify_ops.line.no_cross": "Таңдалған сызықтар қиылыспайды",
  "modify_ops.line.at_end": "Кесу ұшында: сызықтан нүкте таңдаңыз",

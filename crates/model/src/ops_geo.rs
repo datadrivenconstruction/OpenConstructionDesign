@@ -767,14 +767,17 @@ fn paint(m: &mut Model, run: &mut Run, target: &Ref, material: &str) -> Result<(
     if material.trim().is_empty() {
         return Err(bad_value("geometry.paint: the material name is empty"));
     }
-    let id = resolve_as(m, run, target, Cat::Mass)?;
+    let id = latest_result(&m.db, resolve_as(m, run, target, Cat::Mass)?)?;
     paint_all(m, id, material)?;
     run.receipt.changed.push(Ref::id(Cat::Mass, id));
     Ok(())
 }
 
 fn void(m: &mut Model, run: &mut Run, host: &Ref, form: &Form) -> Result<(), Fail> {
-    let (cat, id) = resolve(m, run, host)?;
+    let (cat, mut id) = resolve(m, run, host)?;
+    if cat == Cat::Mass {
+        id = latest_result(&m.db, id)?;
+    }
     let t = table(cat).filter(|t| VOID_HOSTS.contains(t)).ok_or_else(|| {
         bad_ref(format!("{} cannot host a void (wall, slab, roof, column, beam, mass)", host.label()))
     })?;

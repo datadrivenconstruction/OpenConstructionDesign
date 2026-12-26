@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "Hindi iisang linya ang ramp na may landing o liko",
  "modify_ops.line.vertical": "Walang haba sa plano ang elementong ito",
  "modify_ops.line.curved": "Arko ito: tuwid na linya lang ang maaaring i-align",
+ "modify_ops.line.bool_shared": "May bahagi ng katawang ito na humuhubog din sa {what}: piliin ang dalawa at ilipat nang magkasama",
  "modify_ops.line.already": "Doon na ito nagtatapos",
  "modify_ops.line.no_cross": "Hindi nagtatagpo ang mga napiling linya",
  "modify_ops.line.at_end": "Nasa dulo ang hiwa: pumili ng punto sa linya",

@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "Uma rampa com patamares ou mudanças de direção não é uma linha",
  "modify_ops.line.vertical": "Não tem comprimento em planta",
  "modify_ops.line.curved": "É um arco: só linhas retas podem ser alinhadas",
+ "modify_ops.line.bool_shared": "Uma parte deste corpo também dá forma a {what}: selecione ambos e mova-os juntos",
  "modify_ops.line.already": "Já termina aí",
  "modify_ops.line.no_cross": "As linhas escolhidas não se cruzam",
  "modify_ops.line.at_end": "O corte está numa extremidade: escolha um ponto na linha",

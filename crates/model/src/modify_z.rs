@@ -6,7 +6,7 @@
 
 use rusqlite::{params, Connection, OptionalExtension};
 
-use super::{apply, ordered, table_of, validate, Target};
+use super::{apply, ordered, table_of, validate, with_parts, Target};
 use crate::{Error, Model};
 
 type P3 = (f64, f64, f64);
@@ -47,7 +47,7 @@ impl Model {
 /// Raises freshly made copies by `dz`.
 fn rise(db: &Connection, s: &mut crate::ops::Snapshots, made: &[Target], dz: f64) -> Result<(), Error> {
     let mut shifted = vec![];
-    for &t in &ordered(made) {
+    for &t in &ordered(&with_parts(db, made)?) {
         match t {
             Target::Solid(id) => crate::solids::lift(db, id, dz)?,
             Target::Mass(id) => {

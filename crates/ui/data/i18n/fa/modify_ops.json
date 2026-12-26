@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "رمپ با پاگرد یا پیچ یک خط نیست",
  "modify_ops.line.vertical": "در پلان طولی ندارد",
  "modify_ops.line.curved": "این یک کمان است: فقط خطوط راست را می‌توان تراز کرد",
+ "modify_ops.line.bool_shared": "بخشی از این جسم به {what} هم شکل می‌دهد: هر دو را انتخاب کنید و با هم جابه‌جا کنید",
  "modify_ops.line.already": "از قبل همان‌جا تمام می‌شود",
  "modify_ops.line.no_cross": "خطوط انتخاب‌شده همدیگر را قطع نمی‌کنند",
  "modify_ops.line.at_end": "برش در یک انتها است: نقطه‌ای روی خط انتخاب کنید",

@@ -1275,8 +1275,31 @@ fn prepare(db: &Connection, s: &MassSpec, old: Option<&Form>) -> Result<MassSpec
 
 /// Removes the boolean and recipe links of a mass that is deleted; returns the inverse.
 pub(crate) fn unlink_deleted(db: &Connection, id: i64) -> Result<Inv, Error> {
-    let inv = bool_link::unlink(db, id, Inv::default())?;
+    let inv = bool_link::unlink(db, id, Inv::default(), false)?;
     crate::recipe::unlink(db, "mass", id, inv)
+}
+
+/// Deletes a form with what hangs on it; `chain`: it goes with a result inside a chain of booleans.
+fn remove(db: &Connection, id: i64, mut inv: Inv, chain: bool) -> Result<Inv, Error> {
+    for t in ["mass", "mass_paint", "mass_host"] {
+        let col = if t == "mass" { "id" } else { "mass" };
+        inv = inv.restore(db, t, col, id)?;
+        db.execute(&format!("DELETE FROM {t} WHERE {col}=?1"), [id])?;
+    }
+    inv = bool_link::unlink(db, id, inv, chain)?;
+    inv = crate::recipe::unlink(db, "mass", id, inv)?;
+    // derived rows: `regenerate` recomputes them on undo; restoring by rowid
+    // would overwrite rows of other forms that the recompute renumbered
+    db.execute("DELETE FROM mass_qty WHERE mass=?1", [id])?;
+    Ok(inv)
+}
+
+/// `f` shifted by `d`; shifts add up in one step of the history.
+fn moved(f: Form, d: (f64, f64, f64)) -> Form {
+    match f {
+        Form::Move { base, d: d0 } => Form::Move { base, d: (d0.0 + d.0, d0.1 + d.1, d0.2 + d.2) },
+        f => Form::Move { base: Box::new(f), d },
+    }
 }
 
 /// Writes a mass on a bare connection (import): validates it like [`Model::add_mass`].
@@ -2613,20 +2636,14 @@ pub(crate) fn shift_in(db: &Connection, id: i64, d: (f64, f64, f64)) -> Result<I
     if ![d.0, d.1, d.2].iter().all(|v| v.is_finite()) {
         return invalid("move mass: offset");
     }
+    if bool_link::shift_gone(db, id, d)? {
+        return Ok(Inv::default());
+    }
     // a linked result is driven by its operands; moving it directly would be undone silently
     bool_link::guard_edit(db, id)?;
     let mut s = read(db, id)?;
     let old = s.form.clone();
-    s.form = match s.form {
-        Form::Move { base, d: d0 } => Form::Move {
-            base,
-            d: (d0.0 + d.0, d0.1 + d.1, d0.2 + d.2),
-        },
-        f => Form::Move {
-            base: Box::new(f),
-            d,
-        },
-    };
+    s.form = moved(s.form, d);
     let s = prepare(db, &s, Some(&old))?;
     write(db, &s, Some(id))?;
     sync_hosts(db, id, Inv::default())
@@ -2635,11 +2652,7 @@ pub(crate) fn shift_in(db: &Connection, id: i64, d: (f64, f64, f64)) -> Result<I
 /// After a batch moved the forms `ids` with `shift_in`: recompute the boolean results that use
 /// them once, so a batch moving both operands never sees a half-moved pair.
 pub(crate) fn follow_shifted(db: &Connection, ids: &[i64]) -> Result<Inv, Error> {
-    let mut inv = Inv::default();
-    for &id in ids {
-        inv = bool_link::follow(db, id, inv)?;
-    }
-    Ok(inv)
+    bool_link::follow_all(db, ids, Inv::default())
 }
 
 impl Model {
@@ -2716,38 +2729,31 @@ impl Model {
         Ok(f.eval()?.translated(v3(0., 0., elev(&self.db, s.level)?)))
     }
 
-    /// Translates a form (one operation; face- and floor-hosted elements move with it).
+    /// Translates a form (one operation; face- and floor-hosted elements move with it). A linked
+    /// boolean result moves by its parts.
     pub fn move_mass(&mut self, id: i64, d: (f64, f64, f64)) -> Result<(), Error> {
-        if ![d.0, d.1, d.2].iter().all(|v| v.is_finite()) {
-            return invalid("move mass: offset");
-        }
-        let mut s = self.mass(id)?;
-        s.form = match s.form {
-            Form::Move { base, d: d0 } => Form::Move {
-                base,
-                d: (d0.0 + d.0, d0.1 + d.1, d0.2 + d.2),
-            },
-            f => Form::Move {
-                base: Box::new(f),
-                d,
-            },
-        };
-        self.update_mass(id, &s)
+        self.move_masses(&[id], d)
+    }
+
+    /// [`Self::move_mass`] of several forms as one operation: a part of two of them moves once.
+    pub fn move_masses(&mut self, ids: &[i64], d: (f64, f64, f64)) -> Result<(), Error> {
+        let all = bool_link::movable(&self.db, ids)?;
+        let first = ids.first().copied().unwrap_or(0);
+        self.op("mass_edit", |db| {
+            let mut inv = Inv::default();
+            for &id in &all {
+                inv = inv.restore(db, "mass", "id", id)?;
+            }
+            for &id in &all {
+                inv = inv.then(shift_in(db, id, d)?);
+            }
+            Ok(((), first, inv.then(follow_shifted(db, &all)?)))
+        })
     }
 
     pub fn delete_mass(&mut self, id: i64) -> Result<(), Error> {
         self.op("mass_delete", |db| {
-            let mut inv = Inv::default();
-            for t in ["mass", "mass_paint", "mass_host"] {
-                let col = if t == "mass" { "id" } else { "mass" };
-                inv = inv.restore(db, t, col, id)?;
-                db.execute(&format!("DELETE FROM {t} WHERE {col}=?1"), [id])?;
-            }
-            inv = bool_link::unlink(db, id, inv)?;
-            inv = crate::recipe::unlink(db, "mass", id, inv)?;
-            // derived rows: `regenerate` recomputes them on undo; restoring by rowid
-            // would overwrite rows of other forms that the recompute renumbered
-            db.execute("DELETE FROM mass_qty WHERE mass=?1", [id])?;
+            let inv = remove(db, id, Inv::default(), false)?;
             Ok(((), id, inv))
         })
     }
@@ -2755,6 +2761,8 @@ impl Model {
     /// Boolean operation on two forms of one level: `a` gets the history `a op b`, `b` is deleted;
     /// one undo step.
     pub fn combine_masses(&mut self, a: i64, b: i64, op: BoolOp) -> Result<(), Error> {
+        // deleting the result `b` would bring its parts back beside the new form
+        bool_link::guard_edit(&self.db, b)?;
         let (sa, sb) = (self.mass(a)?, self.mass(b)?);
         if a == b || sa.level != sb.level {
             return invalid("forms must differ and share a level");

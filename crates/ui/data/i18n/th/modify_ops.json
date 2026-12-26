@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "ทางลาดที่มีชานพักหรือการหักมุมไม่ใช่เส้นเดียว",
  "modify_ops.line.vertical": "ไม่มีความยาวในผัง",
  "modify_ops.line.curved": "เป็นส่วนโค้ง: จัดแนวได้เฉพาะเส้นตรง",
+ "modify_ops.line.bool_shared": "ส่วนหนึ่งของรูปทรงนี้ใช้สร้าง {what} ด้วย: เลือกทั้งสองแล้วย้ายพร้อมกัน",
  "modify_ops.line.already": "ปลายอยู่ตรงนั้นแล้ว",
  "modify_ops.line.no_cross": "เส้นที่เลือกไม่มาบรรจบกัน",
  "modify_ops.line.at_end": "จุดตัดอยู่ที่ปลาย: เลือกจุดบนเส้น",

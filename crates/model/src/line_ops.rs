@@ -63,6 +63,7 @@ pub(super) fn why_text(key: &str, what: &str) -> String {
         "curtain_edit" => "the grid of this curtain wall was edited by hand: reset it first".into(),
         "curtain_panel" => format!("the {what} of this curtain wall would be cut or lost"),
         "rule" => format!("constraint {what} holds it: remove the constraint first"),
+        "bool_shared" => format!("a part of this body also shapes {what}: select both and move them together"),
         "ramp_landing" => "a ramp with landings or turns is not one line".into(),
         "vertical" => "it has no length in plan".into(),
         "curved" => "it is an arc: only straight lines can be aligned".into(),

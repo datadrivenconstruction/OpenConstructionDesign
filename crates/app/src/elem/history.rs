@@ -214,6 +214,7 @@ pub fn boolean_ties(m: &Model, id: i64) -> Vec<(i64, String)> {
     parts
         .into_iter()
         .chain(results)
+        // a deleted part is no longer there to go to
         .filter_map(|x| m.mass(x).ok().map(|s| (x, s.name)))
         .collect()
 }

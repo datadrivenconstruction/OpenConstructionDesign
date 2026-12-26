@@ -11,6 +11,7 @@ use rusqlite::{params_from_iter, types::Value, Connection, OptionalExtension};
 use serde_json::{json, Value as J};
 
 use crate::annot::{parse_ref, refs_text, DimRef};
+use crate::mass::bool_link::GONE;
 use crate::mass::{Form, JoinRow};
 use crate::ops::{from_json, to_json, Inv, Snapshots};
 use crate::{Error, Model};
@@ -385,7 +386,7 @@ const SPECS: &[Spec] = &[
         owns: &[("mass", "mass")],
         ..B
     },
-    // both parts and the result, or the copied result is a plain form
+    // the result and every part it still has, or the copied result is a plain form
     Spec {
         t: "mass_bool",
         owns: &[("result", "mass"), ("a", "mass"), ("b", "mass")],
@@ -1524,7 +1525,7 @@ fn read_table(db: &Connection, s: &Spec, set: &IdSet, o: SnapOpts) -> Result<Cli
         }
         if s.t == "mass_bool" {
             let own: Vec<usize> = s.owns.iter().filter_map(|o| cols.iter().position(|c| c == o.0)).collect();
-            rows.retain(|r| own.iter().all(|i| int(&r[*i]).is_some_and(|v| contains(set, "mass", v))));
+            rows.retain(|r| own.iter().all(|i| int(&r[*i]).is_some_and(|v| v == GONE || contains(set, "mass", v))));
         }
     }
     Ok(ClipRows { cols, rows })
@@ -2826,6 +2827,9 @@ impl<'a> Paster<'a> {
             for (c, parent) in s.owns {
                 let Some(i) = at(c) else { continue };
                 let Some(old) = int(&v[i]) else { continue };
+                if s.t == "mass_bool" && old == GONE {
+                    continue;
+                }
                 match self.resolve_owner(parent, old)? {
                     Some(n) => v[i] = Value::Integer(n),
                     None if required(c) || matches!(s.t, "railing" | "mass_bool") => {

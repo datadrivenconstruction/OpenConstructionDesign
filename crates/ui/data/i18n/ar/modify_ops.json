@@ -20,6 +20,7 @@
  "modify_ops.line.ramp_landing": "المنحدر ذو البسطات أو المنعطفات ليس خطاً واحداً",
  "modify_ops.line.vertical": "ليس له طول في المسقط",
  "modify_ops.line.curved": "إنه قوس: لا تُحاذى إلا الخطوط المستقيمة",
+ "modify_ops.line.bool_shared": "جزء من هذا الجسم يشكّل أيضًا {what}: حدّد الاثنين وانقلهما معًا",
  "modify_ops.line.already": "ينتهي هناك بالفعل",
  "modify_ops.line.no_cross": "الخطوط المحددة لا تلتقي",
  "modify_ops.line.at_end": "القطع عند طرف: حدد نقطة على الخط",

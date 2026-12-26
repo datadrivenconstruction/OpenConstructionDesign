@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "Een helling met bordessen of bochten is geen enkele lijn",
  "modify_ops.line.vertical": "Het heeft geen lengte in plattegrond",
  "modify_ops.line.curved": "Het is een boog: alleen rechte lijnen kunnen worden uitgelijnd",
+ "modify_ops.line.bool_shared": "Een deel van dit lichaam vormt ook {what}: selecteer beide en verplaats ze samen",
  "modify_ops.line.already": "Het eindigt daar al",
  "modify_ops.line.no_cross": "De gekozen lijnen komen niet samen",
  "modify_ops.line.at_end": "De snede ligt aan een eind: kies een punt op de lijn",

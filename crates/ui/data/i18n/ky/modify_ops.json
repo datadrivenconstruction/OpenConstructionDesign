@@ -45,6 +45,7 @@
  "modify_ops.line.ramp_landing": "Аянттары жана бурулуштары бар пандус бир сызык эмес",
  "modify_ops.line.vertical": "Пландын узундугу жок",
  "modify_ops.line.curved": "Бул аркалуу: сызыктуу гана элементтер тегизделет",
+ "modify_ops.line.bool_shared": "Бул нерсенин бир бөлүгү {what} формасын да аныктайт: экөөнү тең тандап, чогуу жылдырыңыз",
  "modify_ops.line.already": "Ал мурунтан ушул жерде бүтөт",
  "modify_ops.line.no_cross": "Тандалган сызыктар кесилишпейт",
  "modify_ops.line.at_end": "Кесүү учунда: сызыктан чекит тандаңыз",
