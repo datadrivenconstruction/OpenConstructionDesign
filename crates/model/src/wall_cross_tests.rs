@@ -417,6 +417,60 @@ fn a_sloped_slab_under_the_other_wall_measures_a_joined_wall_anew() {
     near(stored, kept(2.6), 1e-7, "sloped slab");
 }
 
+/// Which layer of the other wall is its core follows from the conductivity of its materials, and
+/// the core ends higher under a roof than the finish.
+#[test]
+fn another_core_of_the_other_wall_measures_a_joined_wall_anew() {
+    let mut f = fx();
+    f.m.set_wall_layer_flags(f.kind, 0, true, Some(3)).unwrap();
+    let layer = |name: &str, thickness: f64| LayerSpec { material: name.into(), thickness };
+    let lined = f.m.add_wall_type("Lined", &[layer("Fill", 0.2), layer("Block", 0.1)]).unwrap();
+    let (a, b) = (f.typed(RUN, lined), f.wall(ACROSS));
+    let gable = |low: f64| [(0.0, low), (4.0, low + 0.5), (8.0, low)];
+    f.m.set_wall_top_profile(a, Some(&gable(2.4))).unwrap();
+    let core: String = f.m.db.query_row("SELECT top_profile FROM wall WHERE id=?1", [a], |r| r.get(0)).unwrap();
+    f.m.set_wall_top_profile(a, Some(&gable(1.9))).unwrap();
+    f.m.db.execute("UPDATE wall SET top_core=?1 WHERE id=?2", rusqlite::params![core, a]).unwrap();
+    let c = column(&mut f, (4.0, 2.5));
+    f.m.join_geometry(("wall", b), ("col", c)).unwrap();
+    crate::regen::full(&f.m.db).unwrap();
+    let was = f.volume(b);
+    f.m.db.execute("INSERT OR IGNORE INTO material(name) VALUES ('Fill')", []).unwrap();
+    f.m.db.execute("UPDATE material SET conductivity=0.03 WHERE name='Fill'", []).unwrap();
+    crate::regen::full(&f.m.db).unwrap();
+    let kept = f.volume(b);
+    f.m.db.execute("DELETE FROM join_cache", []).unwrap();
+    crate::regen::full(&f.m.db).unwrap();
+    // 0.1 m less of the other wall reaches 0.5 m higher
+    near(f.volume(b) - was, 0.1 * T * 0.5, 1e-7, "the thinner layer is the core now");
+    near(kept, f.volume(b), 1e-9, "stored and measured in full");
+}
+
+/// The piece between three walls follows the bottom of the wall that owns it, in both figures.
+#[test]
+fn the_piece_between_three_walls_goes_down_with_its_wall() {
+    let mut wrong = vec![];
+    for low in [-0.5, 0.0, 0.5] {
+        let mut f = fx();
+        let ends = [(5.0, 0.0), (-3.0, 3.0), (-3.0, -3.0)];
+        let walls = ends.map(|e| f.wall(((0.0, 0.0), e, 0.0, 3.0)));
+        if low != 0.0 {
+            for w in walls {
+                let len = f.m.wall_length(w).unwrap();
+                let outer = vec![(0.0, low), (len, low), (len, 3.0), (0.0, 3.0)];
+                f.m.set_wall_profile(w, Some(&ddc_geom::sketch::ElevationProfile { outer, holes: vec![] })).unwrap();
+            }
+        }
+        for w in walls {
+            let want = f.foot(w) * (3.0 - low);
+            if (f.volume(w) - want).abs() > 1e-7 || (f.body(w) - want).abs() > 1e-6 {
+                wrong.push(format!("bottom {low}, wall {w}: {} and {}, not {want}", f.volume(w), f.body(w)));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 #[test]
 fn editing_one_wall_measures_the_others_anew() {
     let mut f = fx();
