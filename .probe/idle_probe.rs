@@ -6,7 +6,6 @@ use ddc_app::shell::xlsx_win::XlsxPreview;
 use ddc_app::shell::EditorApp;
 use ddc_app::update::{self, Freq};
 use ddc_model::{query_count, WallSpec};
-use std::collections::BTreeMap;
 use std::time::Instant;
 
 fn seeded(k: usize) -> Editor {
@@ -44,70 +43,38 @@ fn frame(a: &mut EditorApp, ctx: &egui::Context, t: &mut f64, events: Vec<egui::
     (query_count::count() - before, ms, delay)
 }
 
-fn idle(tag: &str, a: &mut EditorApp, ctx: &egui::Context, t: &mut f64) {
-    for _ in 0..5 {
-        frame(a, ctx, t, vec![]);
-    }
-    let (mut ms, mut counts, mut delay) = (Vec::new(), Vec::new(), 0.0);
-    let mut sql: BTreeMap<String, u32> = BTreeMap::new();
-    for i in 0..30 {
-        let (n, m, d) = frame(a, ctx, t, vec![]);
-        ms.push(m);
-        counts.push(n);
-        delay = d;
-        if i == 29 {
-            for s in query_count::take_log() {
-                *sql.entry(s.split_whitespace().collect::<Vec<_>>().join(" ")).or_default() += 1;
-            }
-        }
-    }
-    ms.sort_by(f64::total_cmp);
-    counts.sort_unstable();
-    println!("IDLE {tag}: sql/frame min {} max {}; frame ms median {:.2} max {:.2}; next repaint in {delay:.3e} s", counts[0], counts[29], ms[15], ms[29]);
-    for (s, n) in sql {
-        println!("SQL {tag}: {n}x {s}");
-    }
-}
-
 #[test]
 fn probe() {
     let dir = std::env::temp_dir().join(format!("ddc_idle_probe_{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
     std::env::set_var("APPDATA", &dir);
     update::set_freq(Freq::Never);
-    for k in [3usize, 70, 157] {
-        let mut ed = Some(seeded(k));
-        // the panels as the test sets them, then one thing off at a time
-        for (name, ai, xlsx) in [("all", true, true), ("no-xlsx", true, false), ("no-ai", false, true), ("plain", false, false)] {
-            let mut a = EditorApp::new(ed.take().unwrap_or_else(|| seeded(k)), None, "test".into());
-            a.prefs.browser_open = true;
-            a.prefs.props_open = true;
-            a.prefs.ai_panel_open = ai;
-            a.chrome.start.open = false;
-            if xlsx {
-                let mut pv = XlsxPreview::linked(std::path::Path::new("frame_budget.xlsx"), false);
-                pv.synced = false;
-                a.xlsx = Some(pv);
+    for (name, ai, selected) in [("ai panel, nothing selected", true, false), ("ai panel, wall selected", true, true), ("no ai panel", false, false)] {
+        let mut a = EditorApp::new(seeded(3), None, "test".into());
+        a.prefs.browser_open = true;
+        a.prefs.props_open = true;
+        a.prefs.ai_panel_open = ai;
+        a.chrome.start.open = false;
+        if selected {
+            a.ed.selection = vec![Sel::Wall(a.ed.walls[0].id)];
+        }
+        let ctx = egui::Context::default();
+        let mut t = 0.0;
+        // does the window keep asking for frames: at frame 10, 100, 400 and after 30 s
+        for i in 1..=401 {
+            if i == 401 {
+                t += 30.0;
             }
-            let walls = a.ed.walls.len();
-            let wall = a.ed.walls[0].id;
-            let ctx = egui::Context::default();
-            let mut t = 0.0;
-            let tag = format!("{walls} walls, {name}");
-            idle(&format!("{tag}, nothing selected"), &mut a, &ctx, &mut t);
-            a.ed.selection = vec![Sel::Wall(wall)];
-            idle(&format!("{tag}, wall selected"), &mut a, &ctx, &mut t);
-            frame(&mut a, &ctx, &mut t, vec![egui::Event::PointerMoved(egui::pos2(800.0, 500.0))]);
-            idle(&format!("{tag}, hover"), &mut a, &ctx, &mut t);
-            if k == 3 && name == "all" {
-                std::env::set_var("SQLBT", "1");
-                println!("BACKTRACES {tag}");
-                frame(&mut a, &ctx, &mut t, vec![]);
-                std::env::remove_var("SQLBT");
+            let (n, _, d) = frame(&mut a, &ctx, &mut t, vec![]);
+            if [2, 10, 100, 400, 401].contains(&i) {
+                println!("REPAINT {name}: frame {i} sql {n}, next in {d:.3e} s, causes {:?}", ctx.repaint_causes());
             }
-            if k > 70 && name == "all" {
-                break;
-            }
+        }
+        if !ai || selected {
+            println!("BACKTRACES {name}");
+            std::env::set_var("SQLBT", "1");
+            frame(&mut a, &ctx, &mut t, vec![]);
+            std::env::remove_var("SQLBT");
         }
     }
 }
