@@ -14,7 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        part: [parts]
+        part: [parts, limit]
+        exclude:
+          - {os: ubuntu-latest, part: limit}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
     defaults:
@@ -33,6 +35,7 @@ jobs:
         timeout-minutes: 10
         run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers
       - name: build each commit
+        if: ${{ matrix.part == 'parts' }}
         timeout-minutes: 35
         run: |
           export CARGO_TARGET_DIR="$PWD/target"; mkdir -p ../bin; k=0
@@ -40,10 +43,12 @@ jobs:
             k=$((k+1)); git fetch -q --depth 1 origin "$c"; git worktree add -q --detach "../t$k" FETCH_HEAD
             cat > "../t$k/crates/render/examples/frames_probe.rs" <<'R'
           use ddc_render::{synth, wgpu, Quality};
+          use ddc_render::headless::{render_rgba, Look}; // PIC
           fn main() {
               let a: Vec<String> = std::env::args().collect();
               let spec = synth::SynthSpec { elements: a[2].parse().unwrap(), tris_per_element: 100, ..Default::default() };
               let scene = synth::generate(&spec);
+              if a[3] == "pic" { let mut c = ddc_render::OrbitCamera::default(); c.fit(&scene.bounds.unwrap(), 640.0 / 360.0); for (n, q) in [Quality::Medium, Quality::High].into_iter().enumerate() { for turn in [0.0, 90.0] { c.orbit(turn, 0.0); let i = render_rgba(&scene, &c, (640, 360), &Look { quality: q, ..Look::default() }).unwrap(); let h = i.rgba.iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x100000001b3)); println!("PICTURE {} q={n} turn={turn} {h:016x}", a[1]); } } return; } // PIC
               let b = if cfg!(windows) { wgpu::Backends::DX12 } else { wgpu::Backends::VULKAN };
               let r = synth::bench_on(&scene, (640, 360), 5, if a[3] == "off" { Quality::Off } else { Quality::Medium }, b).unwrap();
               println!("FRAMES {} n={} first={:.0} settle={:.0}ms/{} moving={:.0} still={:.0} cpu={:.0} draws={} tris={} | {}", a[1], a[2],
@@ -51,6 +56,7 @@ jobs:
                   r.moving.last.draws, r.moving.last.triangles, r.adapter);
           }
           R
+            [ $k -gt 1 ] || sed -i '/\/\/ PIC$/d' "../t$k/crates/render/examples/frames_probe.rs"
             s="../t$k/crates/render/src/synth.rs"
             sed -i 's|^            n += 1;|            n += 1; { let s = r.chunks.frame_stats(); if n < 4 \|\| n % 10 == 0 \|\| !s.refining { eprintln!("TRACE n={n} t={:.0} ms={ms:.0} pending={} drawn={}/{} tris={} up={} gpu={}MB denied={} big={} refining={}", t.elapsed().as_secs_f64() * 1000.0, s.pending, s.drawn, s.chunks, s.triangles, s.uploaded_bytes, s.gpu_bytes >> 20, s.denied, s.big, s.refining); } }|' "$s"
             sed -i 's|^    renderer.set_fx(fx);|    let fx = fx.or_else(\|\| std::env::var("EDGES").ok().map(\|e\| { let mut f = FrameFx::from_quality(quality); f.edges = e == "all"; f.contour = e != "none"; f }));\n    renderer.set_fx(fx);|' "$s"
@@ -67,7 +73,7 @@ jobs:
           done
           sha256sum ../bin/p*
         env:
-          COMMITS: 63e824c8f7af6f7340d6cb5159bd331d6ee49e37 a01a7aeb0dc14e824265b210e35ee7267c1775fe 198bdcd38ee7378d15ec4819d3a8993845bc00f4 31b1b7e9c3c4175ecab7cf73eb63e1f516799730 786e69869bdad48c24d857d0104d106e43e0bc31 aecf7e7efecf3fa7ace1be8988f68c968594bc92 ef50c07fa4e52b79a44d5f991196e5d796a64a03 9779afe4f6f4239315d4a301e9901c7ac4ba2a3d e1752f10ef16739a625c0cafcbee80ff5ea3d3ea 4c31d2a570443e736a953c76497854478201af16 515aef03d00a31ca4719ff184d5c57cf25bd205e b9d46c13556a1ea93b1f45228e64ae1cd4d5f581 32ce49ed0398a043718b45fbb4fa908220b49863
+          COMMITS: 63e824c8f7af6f7340d6cb5159bd331d6ee49e37 a8b4c910992fe0ea576246ad6c269e8a7c7b428d dc580fad40262cab8ffaa2e590db0e4fa1b83d44 0439391e752c4d1755f4dc69e77c8fd0be04f758
           EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: parts of the frame, edges off
         if: ${{ matrix.part == 'parts' }}
@@ -75,10 +81,27 @@ jobs:
         env:
           EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
         run: |
-          for t in 1 2; do [ $t = 1 ] || [ "$RUNNER_OS" = Windows ] || break
-          for k in $(seq 1 13); do for v in medium one off; do
-            [ $v != off ] || [ "$RUNNER_OS" = Windows ] || continue
+          for t in 1 2 3; do
+          for k in 1 2 3 4; do for v in medium off; do
             echo "== commit$k $v $t"
-            unset CASCADES; [ $v = one ] && export CASCADES=1
             EDGES=none timeout 200 "../bin/p$k$EXE" "commit$k-$v" 20000 $v 2>&1 | grep -E "PART|FRAMES|panic" || echo "FRAMES commit$k-$v no result"
           done; done; done
+          for k in 2 3 4; do timeout 400 "../bin/p$k$EXE" "commit$k" 20000 pic 2>&1 | grep -E "PICTURE|panic" || echo "PICTURE commit$k no result"; done
+      - name: the cascade time test alone, main and repair in turn
+        if: ${{ matrix.part == 'limit' }}
+        timeout-minutes: 80
+        run: |
+          T=headless::tests::cascades_keep_the_frame_time_within_budget; mkdir -p ../bin
+          export CARGO_TARGET_DIR="$PWD/target"
+          for c in main=a8b4c910992fe0ea576246ad6c269e8a7c7b428d repair=0439391e752c4d1755f4dc69e77c8fd0be04f758; do
+            n=${c%%=*}; git fetch -q --depth 1 origin "${c#*=}"; git worktree add -q --detach "../$n" FETCH_HEAD
+            sed -i 's|^        // below a millisecond the timer noise is larger than the work|        eprintln!("RATIO two={two:.2} one={one:.2} x{:.3} limit x{budget} {}", two / one, info.adapter);|' "../$n/crates/render/src/headless.rs"
+            grep -c 'RATIO two' "../$n/crates/render/src/headless.rs"
+            rm -rf target/debug/.fingerprint/ddc-*
+            (cd "../$n" && cargo test -q -p ddc-render --lib --locked --no-run --message-format=json | grep -o '"executable":"[^"]*"' | tail -1 | cut -d'"' -f4 > "../bin/$n.txt")
+            cp "$(sed 's|\\\\|/|g' "../bin/$n.txt")" "../bin/$n.exe"
+          done
+          sha256sum ../bin/*.exe
+          for t in 1 2 3 4 5 6; do for n in main repair; do
+            (cd "../$n/crates/render" && "$GITHUB_WORKSPACE/../bin/$n.exe" --exact $T --nocapture --test-threads=1 2>&1) | grep -E "RATIO|test result" | sed "s/^/$t $n /"
+          done; done
