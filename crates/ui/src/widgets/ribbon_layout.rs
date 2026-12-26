@@ -345,7 +345,7 @@ pub fn group_at(g: &GroupIn, stage: Stage, m: &Metrics) -> (f32, Vec<Placed>, Op
     let tallest = cols.iter().map(|(s, v)| if *s == Size::Large { m.rows } else { v.len() }).max().unwrap_or(m.rows);
     let dy = (m.rows.saturating_sub(tallest) as f32 * m.row_h / 2.0).floor();
     for p in &mut placed {
-        p.rect = p.rect.translate(vec2(dx, dy));
+        p.rect = p.rect.translate(vec2(dx, dy * 0.0));
     }
     (w, placed, None)
 }
