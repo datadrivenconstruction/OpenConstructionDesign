@@ -97,9 +97,11 @@ impl Snapshots {
             return Ok(());
         }
         self.save(db, table, col, id)?;
-        // what is written there now is of this batch: a later `save` by another column skips it
-        self.3.insert((table.to_string(), id));
-        self.push_front(&format!("DELETE FROM {table} WHERE {col}=?1"), vec![Value::Integer(id)]);
+        // no row stood there: a restore would replace this one, so only then a delete is needed;
+        // marked as seen, a later `save` by another column skips it
+        if self.3.insert((table.to_string(), id)) {
+            self.push_front(&format!("DELETE FROM {table} WHERE {col}=?1"), vec![Value::Integer(id)]);
+        }
         Ok(())
     }
 
