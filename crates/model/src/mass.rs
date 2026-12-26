@@ -1672,6 +1672,11 @@ fn cutters_in(
     Ok(out)
 }
 
+/// A joined element, a void form or a component may take something from the solid form.
+pub(crate) fn has_cutters(db: &Connection, id: i64) -> Result<bool, Error> {
+    Ok(!cutters_in(db, "mass", id, &mut Bulk::default())?.is_empty())
+}
+
 /// Parts of all solids cutting the element.
 fn cutter_parts(db: &Connection, kind: &str, id: i64) -> Result<Vec<Body>, Error> {
     cutter_parts_in(db, kind, id, &mut Bulk::default())
