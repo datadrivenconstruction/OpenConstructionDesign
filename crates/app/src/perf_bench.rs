@@ -98,7 +98,8 @@ pub fn headless_line(run: &Run, r: &BenchReport) -> Value {
     let mut m = base("headless", run);
     let cold = run.pre_ms + r.device_ms + r.setup_ms + r.first_frame_ms;
     let extra = json!({
-        "adapter": r.adapter, "backend": r.backend, "device_ms": r2(r.device_ms),
+        "adapter": r.adapter, "backend": r.backend, "start": r.start.name(), "lean_programs": r.lean_programs,
+        "placement_culling": r.placement_culling, "device_ms": r2(r.device_ms),
         "setup_ms": r2(r.setup_ms), "first_frame_ms": r2(r.first_frame_ms),
         "cold_first_frame_ms": r2(cold), "settle_ms": r2(r.settle_ms),
         "settle_frames": r.settle_frames, "moving": phase_json(&r.moving),
@@ -302,6 +303,7 @@ mod tests {
         let v = headless_line(&run, &r);
         assert_eq!(v["cold_first_frame_ms"], 65.0);
         assert_eq!(v["mode"], "headless");
+        assert_eq!(v["start"], "app");
         for k in ["p50_ms", "p95_ms", "cpu_p50_ms", "gpu_wait_p50_ms"] {
             assert!(v["moving"].get(k).is_some(), "{k}");
         }

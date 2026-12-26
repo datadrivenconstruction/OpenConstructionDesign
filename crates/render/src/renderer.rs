@@ -2032,6 +2032,11 @@ impl Renderer {
         self.chunks.enable_placement_cull(device, down.filter(|_| !off));
     }
 
+    /// The model programs in use leave out what the view does not need (`new_on`).
+    pub fn lean_programs(&self) -> bool {
+        self.feat != Feat::FULL
+    }
+
     /// Placement culling is set up (on the GPU or the CPU path).
     pub fn placement_culling(&self) -> bool {
         self.chunks.placement_culling()
