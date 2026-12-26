@@ -511,6 +511,15 @@ impl GridExt for egui::Grid {
     }
 }
 
+/// Nothing stands in the current line of a row yet, whichever side it runs from.
+pub fn at_row_start(ui: &egui::Ui) -> bool {
+    let (at, room) = (ui.cursor(), ui.max_rect());
+    match ui.layout().prefer_right_to_left() {
+        true => at.right() >= room.right() - 0.5,
+        false => at.left() <= room.left() + 0.5,
+    }
+}
+
 /// Side of a window its lines start from.
 pub fn text_side(ui: &egui::Ui) -> egui::Align {
     if ui.layout().prefer_right_to_left() { egui::Align::Max } else { egui::Align::Min }

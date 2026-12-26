@@ -749,9 +749,16 @@ fn elevation(ui: &mut egui::Ui, st: &mut Win, cols: &Cols, ru: bool) {
         [Pos2::new(rect.left() + PAD, y0), Pos2::new(x1, y0)],
         Stroke::new(1.0, cols.dim),
     );
+    let mut above: Option<f32> = None;
     for pl in Plane::ALL {
         let z = pl.get(&r);
         let y = sc.y(z);
+        // two planes at one height: the second name goes under the line
+        let side = match above {
+            Some(up) if (y - up).abs() < font.size => Align2::LEFT_TOP,
+            _ => Align2::LEFT_BOTTOM,
+        };
+        above = Some(y);
         let hot = st.grab == Some(pl);
         let (c, w) = if pl == Plane::Cut {
             (cols.cut, 2.0)
@@ -764,7 +771,7 @@ fn elevation(ui: &mut egui::Ui, st: &mut Win, cols: &Cols, ru: bool) {
         );
         painter.text(
             Pos2::new(rect.left() + PAD, y),
-            Align2::LEFT_BOTTOM,
+            side,
             t(ru, &format!("draw_quality.plane.{}", pl.key())),
             font.clone(),
             c,

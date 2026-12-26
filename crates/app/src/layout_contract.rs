@@ -53,6 +53,8 @@ pub(crate) struct Control {
 pub(crate) struct Probe {
     /// Window rect without the frame margin.
     pub inner: Option<egui::Rect>,
+    /// The id of that window.
+    pub own: Option<egui::Id>,
     pub controls: Vec<Control>,
     /// Text of every galley that was cut with an ellipsis.
     pub elided: Vec<String>,
@@ -95,6 +97,9 @@ pub(crate) struct Probe {
 pub(crate) struct Line {
     pub text: String,
     pub rect: egui::Rect,
+    /// Each row from its first letter on: a text flowing after another in a wrapped row counts
+    /// the room before it in `rect`.
+    pub ink: Vec<egui::Rect>,
     /// Rows the galley broke into (1 for a single line).
     pub rows: usize,
     /// The area the galley's container lays out in (its clip less egui's clip margin).
@@ -136,6 +141,13 @@ fn lines(s: &egui::Shape, (clip, view): (egui::Rect, egui::Rect), out: &mut Vec<
             text: t.galley.text().to_string(),
             // a centred or right-aligned galley starts left of its anchor
             rect: t.galley.rect.translate(t.pos.to_vec2()),
+            ink: (t.galley.rows.iter())
+                .filter_map(|r| {
+                    let x = r.pos.x + r.glyphs.first()?.pos.x;
+                    let own = egui::Rect::from_min_max(egui::pos2(x, r.pos.y), r.rect().max);
+                    Some(own.translate(t.pos.to_vec2()))
+                })
+                .collect(),
             rows: t.galley.rows.len(),
             clip,
             view,
@@ -281,6 +293,7 @@ pub(crate) fn pass_on(
         let m = ctx.style().spacing.window_margin;
         seen = Probe::default();
         seen.screen = Some(screen);
+        seen.own = Some(id);
         seen.user = ctx.data(|d| d.get_temp::<Vec<String>>(crate::ui_kit::user_text_id()))
             .unwrap_or_default();
         seen.scrolls = ctx
@@ -351,6 +364,7 @@ pub(crate) fn pass_on(
             seen.shapes.push(c.shape.clone());
             seen.clips.push((c.shape.visual_bounding_rect(), c.clip_rect.shrink(margin)));
         }
+        turned::name_shaped(&mut seen);
         // the shapes come in paint order, layers included: a text under an opaque fill painted
         // later (a dialog over a panel) does not show and belongs to no row there
         for (i, l) in seen.lines.iter_mut().enumerate() {
@@ -793,7 +807,11 @@ fn links_list(lang: Lang, n: usize) {
             .fold(0.0, f32::max);
         assert!((lowest - btn.bottom()).abs() < 1.0, "{tag}: Add is the footer");
         assert!(win.bottom() - btn.bottom() <= 24.0, "{tag}: footer sits at the bottom");
-        assert!(btn.right() > win.right() - 24.0, "{tag}: Add is right-aligned");
+        let far = match ddc_ui::i18n::rtl() {
+            true => btn.left() - win.left(),
+            false => win.right() - btn.right(),
+        };
+        assert!(far < 24.0, "{tag}: Add stands at the far end");
     }
 }
 
@@ -956,6 +974,7 @@ fn xlsx_preview_footer(lang: Lang) {
         p = pass_on(&ctx, &mut th, id, SCREEN, vec![], &mut frame);
     }
     let tag = format!("xlsx_preview footer {lang:?}");
+    turned::note(&tag, &p);
     let win = p.inner.unwrap_or_else(|| panic!("{tag}: window not drawn"));
     let foot = named(&p, cancel).unwrap_or_else(|| panic!("{tag}: no {cancel:?}")).rect;
     let under = win.bottom() - foot.bottom();
@@ -2297,7 +2316,7 @@ fn number_cut_sideways_is_excused_only_by_a_sideways_scroll() {
     let line = |x0: f32, x1: f32| Line {
         text: "12.00".into(),
         rect: r(x0, 60.0, x1, 76.0),
-        rows: 1,
+        ink: vec![], rows: 1,
         clip: view,
         view,
         mid: 68.0,
@@ -3789,11 +3808,13 @@ fn button<'a>(p: &'a Probe, tag: &str, label: &str) -> &'a Control {
         .unwrap_or_else(|| panic!("{tag}: no {label:?} button in {:?}", p.controls))
 }
 
-/// The buttons exist, sit apart, and follow `labels` from the far right to the left.
+/// The buttons exist, sit apart, and follow `labels` from the far right to the left; from the
+/// far left to the right where the interface is read from the right.
 fn assert_footer(tag: &str, p: &Probe, labels: &[String]) {
     let rects: Vec<egui::Rect> = labels.iter().map(|l| button(p, tag, l).rect).collect();
     for (w, l) in rects.windows(2).zip(labels.iter().skip(1)) {
-        assert!(w[1].max.x <= w[0].min.x + EPS, "{tag}: {l:?} is not left of its neighbour");
+        let (near, far) = if ddc_ui::i18n::rtl() { (w[0], w[1]) } else { (w[1], w[0]) };
+        assert!(near.max.x <= far.min.x + EPS, "{tag}: {l:?} is not left of its neighbour");
     }
 }
 

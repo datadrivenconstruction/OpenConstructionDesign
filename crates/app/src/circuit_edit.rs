@@ -497,10 +497,16 @@ fn pick(ui: &mut egui::Ui, cx: &Cx, salt: &str, label: &str, cur: usize, items: 
         if name {
             ui.label(label);
         } else {
-            widgets::dropdown(ui, th, ("ce", salt), &mut i, &refs, Some(th.d().row * PICK_W));
+            widgets::dropdown(ui, th, ("ce", salt), &mut i, &refs, Some((th.d().row * PICK_W).min(ui.available_width())));
         }
     });
     i
+}
+
+/// A remark on the row above it, on a row of its own: the next name starts in its column.
+fn note(ui: &mut egui::Ui, cx: &Cx, text: String) {
+    ui.add(egui::Label::new(RichText::new(text).color(cx.th.sem().text_secondary)).wrap());
+    ui.end_row();
 }
 
 fn form(
@@ -554,7 +560,7 @@ fn form(
                 // turned, the value is drawn first: the name's id is last frame's
                 TextField::new(&mut d.spec.name)
                     .id_salt(("ce_name", d.id))
-                    .width(th.d().row * NAME_W)
+                    .width((th.d().row * NAME_W).min(ui.available_width()))
                     .labelled_by(ui.data(|m| m.get_temp(key)).unwrap_or(key), &lbl)
                     .show(ui, th);
             }
@@ -593,7 +599,7 @@ fn form(
         let i = pick(ui, cx, "laying", &cat.t("ce.f.laying"), cur, &names);
         d.spec.laying = rules.laying[i].id.clone();
         if let Some(k) = assumed(std, &d.spec) {
-            ui.add(egui::Label::new(RichText::new(cat.t(k)).color(th.sem().text_secondary)).wrap());
+            note(ui, cx, cat.t(k));
         }
 
         num(ui, cx, "ambient", &cat.t("ce.f.ambient"), &mut d.spec.ambient_c, 0, (-40.0, 100.0), "°C");
@@ -606,11 +612,11 @@ fn form(
             if !grouped_by_count(rules, std, &d.spec, row.report.grouped) {
                 text = format!("{text} {}", cat.t("ce.assume.basis"));
             }
-            ui.add(egui::Label::new(RichText::new(text).color(th.sem().text_secondary)).wrap());
+            note(ui, cx, text);
         } else if let Some(k) = alone(&d.spec) {
             // nothing is known about the company of a cable that has no route
             let k = if row.report.length > 0.0 { k } else { "ce.assume.unrouted" };
-            ui.add(egui::Label::new(RichText::new(cat.t(k)).color(th.sem().text_secondary)).wrap());
+            note(ui, cx, cat.t(k));
         }
         num(ui, cx, "breaker", &cat.t("ce.f.breaker"), &mut d.spec.breaker, 0, (1.0, 6300.0), "A");
         num(ui, cx, "cable", &cat.t("ce.f.cable"), &mut d.spec.cable, 1, (0.5, 1000.0), "mm²");
