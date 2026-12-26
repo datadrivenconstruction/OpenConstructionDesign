@@ -43,6 +43,44 @@ fn path(m: &Model) -> Path {
     v.collect::<Result<_, _>>().unwrap()
 }
 
+fn conflicts(m: &Model) -> Vec<String> {
+    let mut st = m.sql().prepare("SELECT kind || ' ' || field FROM src_conflict ORDER BY id").unwrap();
+    let v = st.query_map([], |r| r.get(0)).unwrap();
+    v.collect::<Result<_, _>>().unwrap()
+}
+
+/// Properties and phases of the railings.
+fn data(m: &Model) -> Vec<String> {
+    let mut out = vec![];
+    for q in [
+        "SELECT key || '=' || coalesce(value,'') || ' ' || unit FROM prop WHERE kind='railing' ORDER BY ref, key",
+        "SELECT 'phase ' || created || ' ' || coalesce(demolished,'') FROM elem_phase WHERE kind='railing' ORDER BY ref",
+    ] {
+        let mut st = m.sql().prepare(q).unwrap();
+        out.extend(st.query_map([], |r| r.get::<_, String>(0)).unwrap().map(|r| r.unwrap()));
+    }
+    out
+}
+
+#[test]
+fn a_railing_put_on_a_floor_edge_keeps_its_properties_and_phase() {
+    let (p, _) = source(FAR.to_vec());
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, export_ifc(&p).unwrap().as_bytes()).unwrap();
+    // not the phase new elements get
+    let phase: i64 = m.sql().query_row("SELECT min(id) FROM phase", [], |r| r.get(0)).unwrap();
+    let rail = one(&m, "railing");
+    m.sql()
+        .execute("INSERT OR REPLACE INTO elem_phase(kind, ref, created, demolished) VALUES ('railing', ?1, ?2, NULL)", [rail, phase])
+        .unwrap();
+    let was = data(&m);
+    assert!(was.len() > 1 && was.iter().any(|r| r.starts_with("phase ")), "{was:?}");
+    put_on_edge(&mut m);
+    assert_eq!(data(&m), was);
+    m.undo().unwrap();
+    assert_eq!(data(&m), was);
+}
+
 #[test]
 fn a_railing_put_on_a_floor_edge_stays_on_it_after_another_import() {
     let (mut p, _) = source(FAR.to_vec());
@@ -81,7 +119,7 @@ fn a_railing_moved_by_the_file_too_stays_on_its_edge_with_a_warning() {
     p.set_railing_path(rail, &[(0.0, 16.0, 0.0), (4.0, 16.0, 0.0)]).unwrap();
     let r = import_ifc(&mut m, export_ifc(&p).unwrap().as_bytes()).unwrap();
     assert_eq!((host(&m), path(&m)), (on.clone(), at.clone()));
-    assert_eq!(r.conflicts, 1);
+    assert_eq!(r.conflicts, 1, "{:?}", conflicts(&m));
     assert!(r.warnings.iter().any(|w| w.contains("it stays on the edge")), "{:?}", r.warnings);
     m.undo().unwrap();
     assert_eq!((host(&m), path(&m)), (on, at));
@@ -106,7 +144,7 @@ fn a_railing_the_file_moves_off_its_edge_leaves_it_with_a_warning() {
     p.set_railing_path(rail, &FAR).unwrap();
     let r = import_ifc(&mut m, export_ifc(&p).unwrap().as_bytes()).unwrap();
     assert_eq!((host(&m), path(&m)), (vec![], FAR.to_vec()));
-    assert_eq!(r.conflicts, 0);
+    assert_eq!(r.conflicts, 0, "{:?}", conflicts(&m));
     assert!(r.warnings.iter().any(|w| w.contains("it no longer follows the edge")), "{:?}", r.warnings);
     m.undo().unwrap();
     assert_eq!((host(&m), path(&m)), (on, before));

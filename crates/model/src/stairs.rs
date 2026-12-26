@@ -338,7 +338,8 @@ fn write_railing_as(db: &Connection, s: &RailingSpec, row: Option<i64>) -> Resul
         _ => s.level,
     };
     db.execute(
-        "INSERT INTO railing(id,level,stair,side,height,post_spacing,baluster_spacing,post,baluster,rail_w,rail_h,material) \
+        // over the old row: a delete would take the element's properties and phase with it
+        "INSERT OR REPLACE INTO railing(id,level,stair,side,height,post_spacing,baluster_spacing,post,baluster,rail_w,rail_h,material) \
          VALUES (?12,?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
         params![
             level,
@@ -535,7 +536,6 @@ pub fn put_railing(db: &Connection, s: &RailingSpec, id: Option<i64>) -> Result<
     if let Some(old) = id {
         db.execute("DELETE FROM railing_vertex WHERE railing=?1", [old])?;
         db.execute("DELETE FROM railing_host WHERE railing=?1", [old])?;
-        db.execute("DELETE FROM railing WHERE id=?1", [old])?;
     }
     write_railing_as(db, s, id)
 }
