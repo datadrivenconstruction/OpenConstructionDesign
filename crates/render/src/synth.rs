@@ -251,9 +251,37 @@ pub struct Phase {
     pub last: FrameStats,
 }
 
+/// How a bench starts the renderer.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Start {
+    /// As the 3D window does (`install_renderer` of the app): programs for the adapter, placement culling.
+    #[default]
+    App,
+    /// The full programs on every adapter and no placement culling.
+    Full,
+}
+
+impl Start {
+    /// `DDC_BENCH_START=full` asks for the second way.
+    fn from_env() -> Self {
+        if std::env::var("DDC_BENCH_START").is_ok_and(|v| v == "full") { Self::Full } else { Self::App }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::App => "app",
+            Self::Full => "full",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct BenchReport {
     pub adapter: String,
+    pub start: Start,
+    /// What the renderer really runs on, read back from it.
+    pub lean_programs: bool,
+    pub placement_culling: bool,
     /// `vulkan`, `dx12`, `gl`, ...
     pub backend: String,
     /// Instance, adapter and device.
@@ -308,6 +336,7 @@ pub(crate) struct Rig {
     pub(crate) device: wgpu::Device,
     pub(crate) queue: wgpu::Queue,
     pub(crate) info: wgpu::AdapterInfo,
+    down: wgpu::DownlevelFlags,
     color: wgpu::TextureView,
     depth: wgpu::TextureView,
     pub(crate) size: (u32, u32),
@@ -343,6 +372,7 @@ pub(crate) async fn rig(
         .await
         .map_err(|e| format!("no device: {e}"))?;
     let info = adapter.get_info();
+    let down = adapter.get_downlevel_capabilities().flags;
     let view = |format| {
         device
             .create_texture(&wgpu::TextureDescriptor {
@@ -366,6 +396,7 @@ pub(crate) async fn rig(
         device,
         queue,
         info,
+        down,
         color,
         depth,
         size: (w, h),
@@ -461,6 +492,7 @@ pub fn bench(
         VisualStyle::default(),
         None,
         env_backends(),
+        Start::from_env(),
     ))
 }
 
@@ -480,6 +512,7 @@ pub fn bench_on(
         VisualStyle::default(),
         None,
         backends,
+        Start::from_env(),
     ))
 }
 
@@ -570,9 +603,11 @@ pub fn bench_fx(
         style,
         Some(fx),
         env_backends(),
+        Start::from_env(),
     ))
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn bench_async(
     scene: &Scene,
     (w, h): (u32, u32),
@@ -581,15 +616,20 @@ async fn bench_async(
     style: VisualStyle,
     fx: Option<FrameFx>,
     backends: wgpu::Backends,
+    start: Start,
 ) -> Result<BenchReport, String> {
     let t_dev = Instant::now();
     let rig = rig(backends, (w, h), quality, style).await?;
     let info = rig.info.clone();
     let device_ms = t_dev.elapsed().as_secs_f64() * 1000.0;
     let t0 = Instant::now();
-    let mut renderer = Renderer::new(&rig.device, rig.targets(), scene);
+    let mut renderer = match start {
+        Start::App => Renderer::new_on(&rig.device, rig.targets(), scene, &info),
+        Start::Full => Renderer::new(&rig.device, rig.targets(), scene),
+    };
     renderer.set_occlusion(&rig.device, info.backend != wgpu::Backend::Gl);
     renderer.set_adapter(&info);
+    renderer.set_placement_cull(&rig.device, (start == Start::App).then_some(rig.down));
     renderer.redraw_at_rest = true;
     renderer.set_fx(fx);
     let setup_ms = t0.elapsed().as_secs_f64() * 1000.0;
@@ -614,6 +654,9 @@ async fn bench_async(
     Ok(BenchReport {
         adapter: format!("{} ({:?})", info.name, info.backend),
         backend: format!("{:?}", info.backend).to_lowercase(),
+        start,
+        lean_programs: renderer.lean_programs(),
+        placement_culling: renderer.placement_culling(),
         first_frame_ms,
         device_ms,
         setup_ms,
@@ -644,6 +687,25 @@ mod tests {
             v.extend(g.inst.iter().map(|i| i.element));
         }
         v
+    }
+
+    /// The bench measures what the window draws with; the full programs only when asked for.
+    #[test]
+    fn the_bench_starts_as_the_window_does() {
+        let scene = generate(&spec(200));
+        let run = |start| {
+            let (q, style) = (Quality::Off, VisualStyle::default());
+            pollster::block_on(bench_async(&scene, (96, 64), 1, q, style, None, wgpu::Backends::PRIMARY, start))
+        };
+        let app = match run(Start::App) {
+            Ok(r) => r,
+            Err(e) => return eprintln!("offscreen skipped: {e}"),
+        };
+        let full = run(Start::Full).expect("the same adapter");
+        let made = pollster::block_on(rig(wgpu::Backends::PRIMARY, (96, 64), Quality::Off, VisualStyle::default()));
+        let cpu = made.expect("the same adapter").info.device_type == wgpu::DeviceType::Cpu;
+        assert_eq!((app.start, app.lean_programs, app.placement_culling), (Start::App, cpu, true), "{}", app.adapter);
+        assert_eq!((full.start, full.lean_programs, full.placement_culling), (Start::Full, false, false));
     }
 
     /// Work of a settled frame of `scene` and the main-pass pipelines built for it.

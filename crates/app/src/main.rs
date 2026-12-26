@@ -8,7 +8,8 @@
 //! Scripted UI shots: ddc-app --ui-shot script.txt (steps in ui_shot.rs)
 //! Graphics modes: ddc-app --screenshot out.png --style KEY --gfx-level KEY; ddc-app --gfx-bench FILE|synthetic:N [--gfx-csv OUT] [--frames N] [--size WxH]
 //! Large-model benchmark: ddc-app --synthetic N [--synthetic-tris T] [--synthetic-quality off|medium|high] [--frames N] [--size WxH]
-//! Bench of any model: ddc-app --bench FILE|synthetic:N [--bench-window] [--bench-jsonl OUT] (see perf_bench.rs)
+//! Bench of any model: ddc-app --bench FILE|synthetic:N [--bench-window] [--bench-jsonl OUT] (see perf_bench.rs);
+//!   DDC_BENCH_START=full measures the full 3D programs without placement culling instead of the window's own start
 
 // release builds on Windows are window programs; see `ddc_app::console` for the command line
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -344,11 +345,12 @@ fn bench_scene(
         ddc_app::perf_bench::append(p, &line)?;
     }
     println!(
-        "synthetic: {} | {}x{} | {elements} elements | {:.1} M tris | {q:?}",
+        "synthetic: {} | {}x{} | {elements} elements | {:.1} M tris | {q:?} | start {}",
         r.adapter,
         a.size.0,
         a.size.1,
-        r.moving.last.total_triangles as f64 / 1e6
+        r.moving.last.total_triangles as f64 / 1e6,
+        r.start.name()
     );
     println!(
         "generate {gen_ms:.0} ms | setup {:.0} ms | settle {:.0} ms ({} frames)",
