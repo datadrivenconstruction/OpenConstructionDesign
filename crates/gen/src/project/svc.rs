@@ -248,7 +248,7 @@ pub struct SvcPort {
 type Local = (&'static str, SvcSys, (f64, f64, f64), (f64, f64, f64), f64, f64);
 
 /// The built-in library, as the model keeps it.
-const LIBRARY: &str = include_str!("../../../model/data/library.ddcf");
+use ddc_geom::component::LIBRARY;
 
 /// What the services need of a library type at its default instance: the connectors in the
 /// family frame with their flow (l/s) or load (W) from the type, whether the board is a

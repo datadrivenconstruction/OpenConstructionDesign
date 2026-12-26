@@ -164,11 +164,17 @@ impl UiFont {
     }
 }
 
-const SANS: [&[u8]; 3] = [
-    include_bytes!("../assets/fonts/DDCSans-Regular.ttf"),
-    include_bytes!("../assets/fonts/DDCSans-Medium.ttf"),
-    include_bytes!("../assets/fonts/DDCSans-SemiBold.ttf"),
-];
+/// Not a const: that would copy the bytes of the static into this crate again.
+fn sans() -> [&'static [u8]; 3] {
+    [
+        include_bytes!("../assets/fonts/DDCSans-Regular.ttf"),
+        include_bytes!("../assets/fonts/DDCSans-Medium.ttf"),
+        #[cfg(not(feature = "external-assets"))]
+        include_bytes!("../assets/fonts/DDCSans-SemiBold.ttf"),
+        #[cfg(feature = "external-assets")]
+        ddc_geom::component::SEMIBOLD,
+    ]
+}
 
 /// Regular, medium and semibold of IBM Plex Sans.
 #[cfg(not(feature = "external-assets"))]
@@ -232,9 +238,9 @@ pub fn font_definitions_for_lang(face: UiFont, lang: crate::i18n::Lang) -> egui:
     // Only our own faces: the toolkit's built-in fonts are not compiled in (`default_fonts` off).
     let mut fd = egui::FontDefinitions::empty();
     let bytes = match face {
-        UiFont::Sans => SANS,
-        UiFont::Plex => plex().unwrap_or(SANS),
-        UiFont::System => system_faces().copied().unwrap_or(SANS),
+        UiFont::Sans => sans(),
+        UiFont::Plex => plex().unwrap_or_else(sans),
+        UiFont::System => system_faces().copied().unwrap_or_else(sans),
     };
     let data: [(&str, &'static [u8]); 3] = [
         (W_REGULAR, bytes[0]),

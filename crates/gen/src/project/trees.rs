@@ -8,10 +8,7 @@
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-use ddc_geom::component::Family;
-
-// gen cannot depend on ddc-model (model sits above gen), so read the same library file.
-const LIBRARY: &str = include_str!("../../../model/data/library.ddcf");
+use ddc_geom::component::{Family, LIBRARY};
 
 const MIXES: &str = include_str!("../../data/tree_mix.json");
 

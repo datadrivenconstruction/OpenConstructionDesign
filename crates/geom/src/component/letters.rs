@@ -10,7 +10,8 @@ use super::{ex, split_top, unquote, Resolved};
 use crate::math::{v2, V2};
 use crate::poly;
 
-const FONT: &[u8] = include_bytes!("../../../ui/assets/fonts/DDCSans-SemiBold.ttf");
+/// The browser build's interface draws with these bytes too (`ddc-ui`): one copy, so a static.
+pub static SEMIBOLD: &[u8] = include_bytes!("../../../ui/assets/fonts/DDCSans-SemiBold.ttf");
 
 /// Most characters of one line.
 pub const MAX_CHARS: usize = 200;
@@ -176,7 +177,7 @@ impl ttf_parser::OutlineBuilder for Pen {
 /// The line `text` with its middle at 0, capitals `height` high, no wider than `width`; `steps`
 /// chords for each curve of the font.
 pub(super) fn regions(text: &str, height: f64, width: Option<f64>, steps: usize) -> Result<Vec<Region>, String> {
-    let face = ttf_parser::Face::parse(FONT, 0).map_err(|e| format!("letters: {e}"))?;
+    let face = ttf_parser::Face::parse(SEMIBOLD, 0).map_err(|e| format!("letters: {e}"))?;
     let cap = f64::from(face.capital_height().unwrap_or(1400).max(1));
     if !(height.is_finite() && height > 1e-6) {
         return Err(format!("letters: the height of a capital must be above 0, got {height}"));

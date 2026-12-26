@@ -23,7 +23,8 @@ use super::svc;
 use super::{GProject, ProjectSpec, RoomTags};
 use crate::project::why::Why;
 
-const LIBRARY: &str = include_str!("../../../../model/data/library.ddcf");
+use ddc_geom::component::LIBRARY;
+
 const DATA: &str = include_str!("../../../data/datacenter.json");
 const EPS: f64 = 1e-9;
 

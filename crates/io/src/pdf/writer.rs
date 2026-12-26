@@ -497,7 +497,8 @@ pub fn export_pdf(sheets: &[Sheet]) -> Result<Vec<u8>, super::PdfError> {
     export_pdf_with_fonts(sheets, Some(EMBEDDED_FONT), &refs)
 }
 
-pub const EMBEDDED_FONT: &[u8] = include_bytes!("../../assets/fonts/NotoSans-Regular.ttf");
+/// A static: a const is copied into every crate that reads it.
+pub static EMBEDDED_FONT: &[u8] = include_bytes!("../../assets/fonts/NotoSans-Regular.ttf");
 
 /// Sheet export: one sheet — one page. OCGs are shared by the document, unique by name
 /// (visibility is taken from the first sheet with such a layer). `font` — TrueType data;

@@ -26,8 +26,7 @@ use crate::ops::Inv;
 use crate::views::{LineClass, ViewPrim};
 use crate::{Error, Model};
 
-/// Built-in library: families separated by a `---` line.
-pub const LIBRARY: &str = include_str!("../data/library.ddcf");
+pub use ddc_geom::component::LIBRARY;
 
 /// Texts of the built-in library families.
 pub fn library_sources() -> Vec<&'static str> {

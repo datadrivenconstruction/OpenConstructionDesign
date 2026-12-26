@@ -128,6 +128,10 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
 pub(crate) use build::edged_prism;
+pub use letters::SEMIBOLD;
+
+/// Built-in library: families separated by a `---` line. One static for the crates that read it.
+pub static LIBRARY: &str = include_str!("../../model/data/library.ddcf");
 pub use build::{booleans_made, plant_of, plant_part, Axis3, Built, Exact, Fault, Frame, Lod, Motion, Outline, Part, HOST, NOT_CUT};
 pub use build::{Base, BrepForm, CutTool, Cutter, Drilled};
 use repeat::Repeat;
