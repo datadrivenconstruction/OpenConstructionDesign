@@ -213,6 +213,10 @@ impl Model {
                 )?;
             }
             let mut inv = Inv::default();
+            // up to 2.1.2 an undone import left the layer functions of its types under their ids
+            if crate::wall_edit::has_table(db, "wall_layer_flag")? {
+                db.execute("DELETE FROM wall_layer_flag WHERE wtype=?1", [id])?;
+            }
             if roles.iter().take(layers.len()).any(Option::is_some) {
                 crate::wall_edit::ensure(db)?;
                 for (pos, role) in roles.iter().take(layers.len()).enumerate() {

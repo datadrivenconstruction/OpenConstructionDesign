@@ -104,8 +104,32 @@ impl Unit {
     }
 }
 
-/// The units of `source`, replacing what an earlier import of it left.
-pub(crate) fn store(db: &Connection, source: &str, units: &[Unit]) -> rusqlite::Result<()> {
+/// The units of `source`, replacing what an earlier import of it left; undo brings that back.
+pub(crate) fn store(
+    db: &Connection,
+    snaps: &mut ddc_model::Snapshots,
+    source: &str,
+    units: &[Unit],
+) -> Result<(), ddc_model::Error> {
+    let old: Vec<i64> = {
+        let mut st = db.prepare("SELECT rowid, key, body FROM ifc_foreign WHERE source=?1 ORDER BY rowid")?;
+        let mut rows = st.query([source])?;
+        let mut ids = vec![];
+        let mut same = true;
+        while let Some(r) = rows.next()? {
+            let (key, body): (String, String) = (r.get(1)?, r.get(2)?);
+            same = same && units.get(ids.len()).is_some_and(|u| u.key == key && u.to_json() == body);
+            ids.push(r.get(0)?);
+        }
+        if same && ids.len() == units.len() {
+            return Ok(());
+        }
+        ids
+    };
+    snaps.watermark(db, "ifc_foreign")?;
+    for row in old {
+        snaps.save(db, "ifc_foreign", "rowid", row)?;
+    }
     db.execute("DELETE FROM ifc_foreign WHERE source=?1", [source])?;
     for u in units {
         db.execute(
