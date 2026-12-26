@@ -175,12 +175,16 @@ fn a_room_isolated_away_takes_no_click() {
 #[test]
 fn a_mistyped_length_and_enter_write_no_floor() {
     let mut r = Rig::new(&[]);
+    // on the level itself the plan's floor tool runs; the 3D one draws on a raised plane
+    let (level, z) = (r.a.ed.level, r.a.ed.scene_elevation());
+    let e = &mut r.a.view.e3;
+    (e.plane, e.plane_user, e.plane_elev) = (WorkPlane::level(level, 1.0), true, z);
     r.a.view.e3.set_tool(Tool::Create(create::Kind::Floor));
     r.settle();
     for p in [[0.0, 0.0, 0.0], [4.0, 0.0, 0.0], [4.0, 3.0, 0.0]] {
-        r.click(p);
+        r.click([p[0], p[1], 1.0]);
     }
-    let at = r.screen([0.0, 3.0, 0.0]);
+    let at = r.screen([0.0, 3.0, 1.0]);
     r.frame(vec![Event::PointerMoved(at)]);
     r.typed("3..5");
     r.key(Key::Enter);
@@ -293,7 +297,8 @@ impl Rig {
     fn column(&mut self, at: (f64, f64)) -> i64 {
         let level = self.a.ed.level;
         let m = &mut self.a.ed.model;
-        let member_type = m.add_catalog_member_type("R 400x400").unwrap();
+        let had = m.member_types().unwrap().into_iter().find(|t| t.1 == "R 400x400").map(|t| t.0);
+        let member_type = had.unwrap_or_else(|| m.add_catalog_member_type("R 400x400").unwrap());
         let id = m
             .add_column(&ddc_model::ColumnSpec {
                 level,
@@ -412,9 +417,10 @@ fn a_typed_minus_distance_holds_while_the_cursor_is_away() {
         for _ in 0..=extra {
             r.frame(vec![Event::PointerGone]);
         }
+        assert!(r.a.view.e3.busy(), "the drag holds: {}", r.status());
         r.key(Key::Enter);
         let s = &r.a.ed.walls[0];
-        assert!((s.a.x.min(s.b.x) + 2.0).abs() < 1e-4, "{} frames: {:?}", extra + 1, (s.a, s.b));
+        assert!((s.a.x.min(s.b.x) + 2.0).abs() < 1e-4, "{} frames: {:?} busy {} {:?}", extra + 1, (s.a, s.b), r.a.view.e3.busy(), r.status());
     }
 }
 
@@ -448,7 +454,8 @@ fn the_right_button_ends_a_wall_chain() {
     r.settle();
     r.click([0.0, 0.0, 0.0]);
     r.click([4.0, 0.0, 0.0]);
-    assert!(!r.a.ed.chain().is_empty(), "a chain is being drawn");
+    let (mode, status) = (r.a.ed.tool.mode, r.status());
+    assert!(!r.a.ed.chain().is_empty(), "a chain is being drawn: walls {:?}, {mode:?}, {status:?}", r.walls());
     let at = r.screen([4.0, 3.0, 0.0]);
     r.frame(vec![Event::PointerMoved(at)]);
     for pressed in [true, false] {
@@ -469,6 +476,7 @@ fn a_saved_view_restored_from_another_level_keeps_home_in_place() {
     let up = r.a.ed.levels().into_iter().map(|l| l.0).find(|id| *id != ground).unwrap();
     r.a.ed.set_level(up);
     r.settle();
+    r.a.view.nav.level_view = Some((up, 1.2));
     apply(&mut r.a, Action::Save("v".into()));
     let id = r.a.view.nav.current.expect("saved");
     r.a.ed.set_level(ground);
