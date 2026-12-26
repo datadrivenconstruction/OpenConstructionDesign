@@ -107,7 +107,8 @@ pub(crate) const TABLES: [&str; 6] = [
 ];
 
 /// Element kinds deleted by a re-import when the source no longer contains them.
-pub const DELETABLE: [&str; 14] = [
+pub const DELETABLE: [&str; 15] = [
+    "mass",
     "solid",
     "wall",
     "opening",

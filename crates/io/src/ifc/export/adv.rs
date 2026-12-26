@@ -16,7 +16,7 @@ use super::post::{IfcOptions, IfcSchema};
 use super::{list, qto, r, real, reals, s, solids, text, Ctx, Geo, NONE};
 
 /// A pair of joined elements: (kind, id) twice.
-type Join = ((String, i64), (String, i64));
+pub(super) type Join = ((String, i64), (String, i64));
 
 thread_local! {
     /// Bodies with an exact form written as triangles in this export.
@@ -292,21 +292,21 @@ fn drawn_form(model: &Model, id: i64, sp: &MassSpec, joins: &[Join], body: &Mass
         form = Form::Bool { op: BoolOp::Subtract, a: Box::new(form), b: Box::new(b) };
     }
     let (want, got) = (body.volume(), form.eval().ok()?.volume());
-    ((want - got).abs() <= 1e-6 * want.abs().max(1.0)).then_some(form)
+    ((want - got).abs() <= (1e-6 * want.abs()).clamp(1e-9, 1e-6)).then_some(form)
 }
 
 /// Mass forms of a level -> IfcBuildingElementProxy with ObjectType = form kind; the polyhedral
 /// body as IfcPolygonalFaceSet, one face per body face. `DDC_MassForm` marks the proxy as a mass
-/// and holds its exact form for the own import.
+/// and holds its exact form for the own import. `joins`: read once, with the first mass.
 pub(super) fn masses(
     c: &mut Ctx,
     model: &Model,
     level: i64,
     elev: f64,
     g: &Geo,
+    joins: &mut Option<Vec<Join>>,
     out: &mut Vec<u32>,
 ) -> Result<(), String> {
-    let joins = model.joins().map_err(|e| e.to_string())?;
     for id in model.masses().map_err(|e| e.to_string())? {
         let sp = model.mass(id).map_err(|e| e.to_string())?;
         if sp.level != level || sp.void {
@@ -352,7 +352,10 @@ pub(super) fn masses(
             ("InPlace", flag(sp.inplace)),
             ("Use", format!("IFCLABEL({})", text(if sp.inplace { "in-place" } else { "conceptual" }))),
         ];
-        let form = drawn_form(model, id, &sp, &joins, &body);
+        if joins.is_none() {
+            *joins = Some(model.joins().map_err(|e| e.to_string())?);
+        }
+        let form = drawn_form(model, id, &sp, joins.as_deref().unwrap_or_default(), &body);
         if form.is_none() {
             c.g.warnings.push(format!(
                 "mass {id} '{}' is cut by another element: its body is in the file, an import reads it as a plain body",

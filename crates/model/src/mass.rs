@@ -1182,6 +1182,11 @@ fn prepare(db: &Connection, s: &MassSpec, old: Option<&Form>) -> Result<MassSpec
     Ok(s)
 }
 
+/// Removes the boolean links of a mass that is deleted; returns the inverse.
+pub(crate) fn unlink_bools(db: &Connection, id: i64) -> Result<Inv, Error> {
+    bool_link::unlink(db, id, Inv::default())
+}
+
 /// Writes a mass on a bare connection (import): validates it like [`Model::add_mass`].
 pub fn put_mass(db: &Connection, s: &MassSpec, id: Option<i64>) -> Result<i64, Error> {
     write(db, &prepare(db, s, None)?, id)

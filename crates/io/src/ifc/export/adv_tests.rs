@@ -322,6 +322,78 @@ fn masses_come_back_as_masses() {
     }
 }
 
+/// Masses of a file in another unit come back; a body changed by another program counts more
+/// than the kept mark, and so does the body of a mass another element cuts.
+#[test]
+fn the_drawn_body_of_a_mass_counts() {
+    use crate::ifc::LengthUnit;
+    let mut m = Model::open(":memory:").unwrap();
+    m.add_level("L1", 0.0).unwrap();
+    let l = m.add_level("L2", 3.5).unwrap();
+    let id = mass(&mut m, l);
+    for unit in [LengthUnit::Millimetre, LengthUnit::Foot, LengthUnit::Inch] {
+        let o = IfcOptions { length_unit: Some(unit), ..opts(IfcSchema::Ifc4) };
+        let (t, _) = export_ifc_with(&m, &o).unwrap();
+        let plan = plan_bytes(t.as_bytes()).unwrap();
+        assert_eq!((plan.masses.len(), plan.meshes.len()), (1, 0), "{unit:?}: {:?}", plan.report.warnings);
+        assert_eq!(plan.masses[0].spec.form, m.mass(id).unwrap().form, "{unit:?}");
+    }
+    let (t, _) = export_ifc_with(&m, &opts(IfcSchema::Ifc4)).unwrap();
+    let json = |x: f64, h: f64| Form::Cuboid { lo: (x, 0.0, 0.0), hi: (x + 2.0, 3.0, h) }.to_json().to_string();
+    for (x, h) in [(1.0, 4.0), (0.0, 4.5)] {
+        let other = t.replace(&json(0.0, 4.0), &json(x, h));
+        assert_ne!(other, t);
+        let plan = plan_bytes(other.as_bytes()).unwrap();
+        assert_eq!((plan.masses.len(), plan.meshes.len()), (0, 1));
+        assert!(plan.report.warnings.iter().any(|w| w.contains("changed by another program")), "{:?}", plan.report.warnings);
+        assert!((volume(&plan.meshes[0]) - 24.0).abs() < 1e-6);
+    }
+    let wt = m.add_wall_type("W", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }]).unwrap();
+    let wall = m
+        .add_wall(&WallSpec { a: (-1.0, 1.0), b: (5.0, 1.0), level: l, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+        .unwrap();
+    m.join_geometry(("mass", id), ("wall", wall)).unwrap();
+    let want = m.joined_body("mass", id).unwrap().volume();
+    assert!(want < 23.0, "the wall cuts the mass: {want}");
+    let (t, named) = export_ifc_with(&m, &opts(IfcSchema::Ifc4)).unwrap();
+    assert!(named.iter().any(|w| w.contains("is cut by another element")), "{named:?}");
+    let plan = plan_bytes(t.as_bytes()).unwrap();
+    assert_eq!((plan.masses.len(), plan.meshes.len()), (0, 1));
+    assert!((volume(&plan.meshes[0]) - want).abs() < 1e-4);
+}
+
+/// A mass that is cut in one version of the file and whole in the next stands once in the
+/// project, and undo brings the earlier row back.
+#[test]
+fn a_mass_cut_and_whole_again_is_one_element() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let id = mass(&mut m, l);
+    let wt = m.add_wall_type("W", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }]).unwrap();
+    let wall = m
+        .add_wall(&WallSpec { a: (-1.0, 1.0), b: (5.0, 1.0), level: l, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+        .unwrap();
+    let whole = export_ifc_with(&m, &opts(IfcSchema::Ifc4)).unwrap().0;
+    m.join_geometry(("mass", id), ("wall", wall)).unwrap();
+    let cut = export_ifc_with(&m, &opts(IfcSchema::Ifc4)).unwrap().0;
+    let rows = |m: &Model| (m.masses().unwrap().len(), m.imported_meshes(None).unwrap().len());
+    let mut back = Model::open(":memory:").unwrap();
+    let read = |back: &mut Model, t: &str| crate::ifc::import_ifc(back, t.as_bytes()).map(|_| ()).unwrap();
+    read(&mut back, &cut);
+    assert_eq!(rows(&back), (0, 1));
+    read(&mut back, &whole);
+    assert_eq!(rows(&back), (1, 0), "the plain body goes");
+    read(&mut back, &cut);
+    assert_eq!(rows(&back), (0, 1), "the mass goes");
+    back.undo().unwrap();
+    assert_eq!(rows(&back), (1, 0));
+    back.undo().unwrap();
+    assert_eq!(rows(&back), (0, 1));
+    back.undo().unwrap();
+    assert_eq!(rows(&back), (0, 0));
+    assert!(back.check_integrity().unwrap().is_empty());
+}
+
 /// Closed box of edge `n` cells of size `h`, each side an n x n grid of triangle pairs.
 fn grid_box(n: u32, h: f64) -> (Vec<V3>, Vec<[u32; 3]>) {
     let mut ids: HashMap<[u32; 3], u32> = HashMap::new();

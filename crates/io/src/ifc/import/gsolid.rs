@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 
-use ddc_geom::v3;
+use ddc_geom::{v3, V3};
 use ddc_model::{Form, MassSpec, SolidFrame, SolidIfc, SolidSpec, SOLID_IFC_CLASSES};
 
 use super::{Entity, Plan, Rd, Why};
@@ -25,17 +25,47 @@ pub struct PMass {
     pub spec: MassSpec,
 }
 
-/// Mass from the values `kv` of the `DDC_MassForm` set of the proxy `e`.
-pub(super) fn mass(scale: f64, e: &Entity, kv: &HashMap<String, String>, storey: Option<usize>) -> Result<PMass, Why> {
-    // the set holds metres; a file in other units was rewritten by another tool
-    if (scale - 1.0).abs() > 1e-12 {
-        return Err("DDC_MassForm in a file not in metres");
+/// Volume, centroid and box of a closed set of triangles.
+fn extent(tris: impl Iterator<Item = [V3; 3]>) -> Option<(f64, V3, V3, V3)> {
+    let (mut o, mut vol, mut mom) = (None, 0.0, v3(0.0, 0.0, 0.0));
+    let (mut lo, mut hi) = (v3(f64::MAX, f64::MAX, f64::MAX), v3(f64::MIN, f64::MIN, f64::MIN));
+    for t in tris {
+        let o = *o.get_or_insert(t[0]);
+        let [a, b, c] = t.map(|p| p - o);
+        let d = a.cross(b).dot(c) / 6.0;
+        vol += d;
+        mom = mom + (a + b + c) * (d / 4.0);
+        for p in t {
+            lo = v3(lo.x.min(p.x), lo.y.min(p.y), lo.z.min(p.z));
+            hi = v3(hi.x.max(p.x), hi.y.max(p.y), hi.z.max(p.z));
+        }
     }
-    let level = storey.ok_or("DDC_MassForm outside a storey")?;
+    (vol.abs() > 1e-12).then(|| (vol.abs(), o.unwrap_or(lo) + mom * (1.0 / vol), lo, hi))
+}
+
+/// Mass from the values `kv` of the `DDC_MassForm` set of the proxy `e` on the storey with that
+/// index and elevation. `drawn`: the body of the proxy in metres, as (points, triangles).
+pub(super) fn mass(
+    e: &Entity,
+    kv: &HashMap<String, String>,
+    storey: Option<(usize, f64)>,
+    drawn: (&[[f64; 3]], &[[u32; 3]]),
+) -> Result<PMass, Why> {
+    let (level, elev) = storey.ok_or("DDC_MassForm outside a storey")?;
     let bad = "bad DDC_MassForm";
     let def: serde_json::Value = serde_json::from_str(kv.get("Definition").ok_or(bad)?).map_err(|_| bad)?;
     let form = Form::from_json(&def).map_err(|_| bad)?;
-    form.eval().map_err(|_| bad)?;
+    let body = form.eval().map_err(|_| bad)?.translated(v3(0.0, 0.0, elev));
+    let fans = body.polys.iter().flat_map(|p| (2..p.pts.len()).map(|i| [p.pts[0], p.pts[i - 1], p.pts[i]]));
+    let at = |i: u32| drawn.0.get(i as usize).map(|p| v3(p[0], p[1], p[2]));
+    let tris = drawn.1.iter().filter_map(|t| Some([at(t[0])?, at(t[1])?, at(t[2])?]));
+    // another program may have moved or reshaped the proxy and kept the set: its body counts
+    let (Some(a), Some(b)) = (extent(fans), extent(tris)) else { return Err(bad) };
+    let near = |p: V3, q: V3| (p - q).len() < 1e-3;
+    let skin = 1e-4 * body.area().max(1e-6);
+    if !near(a.1, b.1) || !near(a.2, b.2) || !near(a.3, b.3) || (a.0 - b.0).abs() > skin {
+        return Err("the body of a mass was changed by another program: read as a plain body");
+    }
     let spec = MassSpec {
         level: 0,
         name: Rd::arg(e, 2).as_str().unwrap_or_default().to_string(),

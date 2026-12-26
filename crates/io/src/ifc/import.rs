@@ -1749,7 +1749,9 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
             continue;
         };
         let Some(e) = f.get(id) else { continue };
-        match gsolid::mass(scale, e, &kv, storey_of(id)) {
+        let at = storey_of(id).map(|s| (s, pl.levels[s].elevation));
+        let read = product_mesh(&mut rd, e).and_then(|(m, _)| gsolid::mass(e, &kv, at, (&m.p, &m.t)));
+        match read {
             Ok(m) => {
                 link(&mut pl, "mass", pl.masses.len(), id, guid_of(id));
                 pl.masses.push(m);

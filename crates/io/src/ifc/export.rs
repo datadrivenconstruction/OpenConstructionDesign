@@ -694,6 +694,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let mut waiting = opening_fill::Waiting::load(model)?;
     let mut solid_voids: Vec<solids::PendingVoid> = vec![];
     let mut solid_asm = solids::Assemblies::default();
+    let mut mass_joins = None;
     let net = model.mep_network(None).map_err(|e| e.to_string())?;
     let extra = extra::prepare(model)?;
     let struct_bodies = structure::load(model)?;
@@ -1443,7 +1444,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         lap.to("ifc.c.freeform");
         freeform::freeforms(&mut c, model, *lid, &g, &mut elems)?;
         lap.to("ifc.c.masses");
-        adv::masses(&mut c, model, *lid, *elev, &g, &mut elems)?;
+        adv::masses(&mut c, model, *lid, *elev, &g, &mut mass_joins, &mut elems)?;
         lap.to("ifc.c.panel");
         panel_system::panel_systems(&mut c, model, *lid, *elev, &g, &mut elems)?;
         lap.to("ifc.c.shells");
