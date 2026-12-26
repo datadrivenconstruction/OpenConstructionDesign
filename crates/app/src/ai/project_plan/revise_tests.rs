@@ -840,7 +840,7 @@ fn an_opening_the_revision_removes_stays_in_a_hand_wall_and_is_named() {
     let asked: BTreeSet<u32> = prev.keys().copied().filter(|rel| *rel != kept_rel && *rel != gone_rel).collect();
     let (recs, skips) = step(&mut ed, &prev, |cx, sy| {
         sy.held.insert(wall);
-        delete_gone(cx, &mut vec![], sy, &asked)
+        delete_gone(cx, &mut vec![], sy, &asked).map(drop)
     });
     let exists = |id: i64| ed.model.sql().query_row("SELECT count(*) FROM opening WHERE id=?1", [id], |r| r.get::<_, i64>(0)).unwrap();
     assert_eq!((exists(kept), exists(gone)), (1, 0), "{skips:?}");
