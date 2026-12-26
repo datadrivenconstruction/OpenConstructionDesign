@@ -600,6 +600,7 @@ mod foliage_tests {
 {mesh}
 {}", include_str!("oit.wgsl"))),
             ("oit-resolve", include_str!("oit_resolve.wgsl").to_string()),
+            ("line-gate", include_str!("line_gate.wgsl").to_string()),
         ] {
             let m = naga::front::wgsl::parse_str(&src)
                 .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&src)));
