@@ -6,6 +6,7 @@
 
 use crate::off_why::Why as _;
 use crate::ai::ui::kit::{self, space, Button, Tone};
+use crate::shell::form_pic::{Pic, WAIT_FRAMES};
 use crate::shell::report_win::{encode_png, fit};
 use crate::remarks::{self, Cmd};
 use crate::shell::EditorApp;
@@ -19,7 +20,6 @@ use ddc_model::{
 };
 use ddc_render::glam::Vec3;
 use ddc_render::Aabb;
-use ddc_ui::i18n_fonts::Faces;
 use ddc_ui::notify::Level;
 use ddc_ui::theme::Role;
 use ddc_ui::widgets::{self, TextField};
@@ -29,9 +29,9 @@ use std::cell::RefCell;
 
 pub const LIST_COMMAND: &str = "data.issues";
 pub const NEW_COMMAND: &str = "data.issue_new";
+const FORM_KEY: &str = "ag4.issue_new";
 
 const SHOT_MAX_PX: usize = 1280;
-const SHOT_WAIT_FRAMES: u32 = 30;
 /// Frames between list reloads while the window is open (own edits reload at once).
 const RELOAD_EVERY: u32 = 30;
 const PLAN_FOV: f64 = std::f64::consts::FRAC_PI_4;
@@ -146,6 +146,7 @@ struct State {
     form_snap: bool,
     tried: bool,
     shot: Option<Vec<u8>>,
+    pic: Pic,
     view: Option<Viewpoint>,
     /// Markup filter: 0 every issue, 1 issues with markups, then one kind of `MarkupKind::ALL`.
     mark: usize,
@@ -478,6 +479,10 @@ fn select_linked(app: &mut EditorApp, t: &Topic, frame: bool) -> bool {
 
 // ---- screenshot ----
 
+fn ask_shot(ctx: &egui::Context) {
+    ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::new(IssueShot)));
+}
+
 fn take_shot(ctx: &egui::Context) -> Option<Vec<u8>> {
     let img = ctx.input(|i| {
         i.raw.events.iter().find_map(|e| match e {
@@ -510,26 +515,29 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     }
     if matches!(st.stage, Stage::Form) {
         form_window(app, ctx, &mut st);
+        let got = st.pic.step(ctx, FORM_KEY, || ask_shot(ctx), || take_shot(ctx));
+        if got.is_some() && matches!(st.stage, Stage::Form) {
+            st.form_snap = true;
+            st.shot = got;
+            st.view = camera_now(app, st.screen_h);
+        }
     }
     ST.with(|s| *s.borrow_mut() = st);
 }
 
-/// The dialog opens only after the capture, so it is not in the picture.
+/// The dialog opens only after the capture, so it is not in the picture; `Pic` when a font is missing.
 fn capture(app: &EditorApp, ctx: &egui::Context, st: &mut State) {
     let Stage::Capture(n) = st.stage else {
         return;
     };
-    let faces = if n == 0 { ddc_ui::i18n_fonts::faces(ctx) } else { Faces::Ready };
-    if faces == Faces::Loading {
-        return ctx.request_repaint_after(std::time::Duration::from_millis(100));
-    }
-    // rather no picture than one with boxes in place of letters
-    let lost = faces == Faces::Failed;
-    if n == 0 && !lost {
-        ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::new(IssueShot)));
+    if n == 0 {
+        st.pic = Pic::at_open(ctx);
+        if st.pic == Pic::Done {
+            ask_shot(ctx);
+        }
     }
     let got = take_shot(ctx);
-    if got.is_some() || lost || n >= SHOT_WAIT_FRAMES {
+    if got.is_some() || st.pic != Pic::Done || n >= WAIT_FRAMES {
         st.form_snap = got.is_some();
         st.shot = got;
         st.view = camera_now(app, st.screen_h);
@@ -606,6 +614,7 @@ fn form_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
         let th = &app.sh.theme;
         let title_err = st.tried && st.form_title.trim().is_empty();
         let have_shot = st.shot.is_some();
+        let pic = st.pic.line(c);
         let due_err = !due_ok(&st.form_due);
         let n = st.draft.elements.len().to_string();
         let prios: Vec<String> = TOPIC_PRIORITIES
@@ -622,7 +631,7 @@ fn form_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
             draft,
             ..
         } = st;
-        kit::Dialog::new("ag4.issue_new", &c.t("issues.new.title"), DialogSize::Form)
+        kit::Dialog::new(FORM_KEY, &c.t("issues.new.title"), DialogSize::Form)
             .open(&mut open)
             .show(ctx, |ui| {
                 let lt = c.t("issues.field.title");
@@ -669,6 +678,9 @@ fn form_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
                 crate::off_why::gate(ui, have_shot, "empty", |ui| {
                     widgets::checkbox(ui, th, form_snap, &c.t("issues.new.snapshot"));
                 });
+                if let Some(line) = &pic {
+                    kit::caption(ui, th, line);
+                }
                 kit::caption(ui, th, &c.t("issues.new.view_note"));
                 crate::ui_kit::dialog_footer(ui, |ui| {
                     if Button::primary(&c.t("issues.new.create")).show(ui, th).clicked() {
@@ -689,9 +701,11 @@ fn form_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
         create_issue(app, st);
         st.stage = Stage::Idle;
         st.shot = None;
+        st.pic = Pic::Done;
     } else if !open {
         st.stage = Stage::Idle;
         st.shot = None;
+        st.pic = Pic::Done;
     }
 }
 

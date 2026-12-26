@@ -625,6 +625,18 @@ fn locked_width<R>(ui: &mut egui::Ui, w: f32, add: impl FnOnce(&mut egui::Ui) ->
     out
 }
 
+/// Leaves the dialog `key` out of this frame's picture; its fields keep their focus and take keys.
+pub fn unpaint(ctx: &egui::Context, key: &str) {
+    let layer = LayerId::new(Order::Middle, Id::new(("ddc.dialog", key)));
+    ctx.graphics_mut(|g| {
+        if let Some(list) = g.get_mut(layer) {
+            for i in 0..list.all_entries().len() {
+                list.reset_shape(egui::layers::ShapeIdx(i));
+            }
+        }
+    });
+}
+
 /// Saves geometry only when a pointer gesture changed it, so a click never writes the position
 /// a window merely opened at.
 fn remember_if_moved(ctx: &egui::Context, id: Id, key: &str, now: [f32; 4]) {

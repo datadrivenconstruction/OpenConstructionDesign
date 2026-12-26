@@ -77,6 +77,7 @@ pub(crate) mod prop_rows;
 pub mod recover_rows;
 pub mod recover_win;
 pub mod report_win;
+pub(crate) mod form_pic;
 pub mod licenses_win;
 pub mod looks_ui;
 pub mod mode_layout;

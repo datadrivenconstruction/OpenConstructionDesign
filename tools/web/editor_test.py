@@ -406,6 +406,76 @@ class T:
         assert len(asks) == n, "a font that has arrived is not fetched again"
         srv.shutdown()
 
+    def web_8_a_form_opens_at_once_while_its_picture_waits_for_a_font(self):
+        path, _ = self.sample()
+        site = self.tmp / "site8"
+        site.mkdir(exist_ok=True)
+        version = json.loads((self.pkg / "manifest.json").read_text(encoding="utf-8"))["version"]
+        (site / "index.html").write_text((WEB / "site.html").read_text(encoding="utf-8").replace("__VERSION__", str(version)), encoding="utf-8")
+        srv, base = serve({"/": site, "/editor/": self.pkg, "/samples/housing.ddc": path})
+        wait_line, lost_line = "loading\u2026", "The view could not be captured just now."
+
+        def page():
+            ctx, held = self.context(), []
+            ctx.route("**/NotoEmoji.ttf*", lambda r: held.append(r))  # neither answered nor refused
+            p = Page(ctx, f"{base}/?project=samples/housing.ddc", self.ext)
+            p.g.wait_for_function("window.ddc && window.ddc.started", timeout=240_000)
+            p.ev("window.ddc.ed.watch_screen(true)")
+            p.act(lambda: p.click_at(*[p.settle()["walls"][0][k] for k in "xy"]))
+            return p, held
+
+        def until(p, what, ok, limit):
+            end = time.time() + limit
+            while not ok({t["t"] for t in p.screen()["texts"]}):
+                assert time.time() < end, f"{what}\n{p.dump(p.screen())}"
+                p.g.wait_for_timeout(100)
+
+        def command(p, name):
+            p.act(lambda: p.key("Control+k"))
+            p.act(lambda: p.g.keyboard.type(name))
+            p.g.keyboard.press("Enter")
+
+        def emoji(p, held):
+            p.ev("window.ddc.ed.set_project_name('\\u{1F600} Haus')")
+            until(p, "the emoji asked for no font", lambda _: held, 20)
+
+        # the font comes late: the form is there at once, takes text, and gets its picture
+        p, held = page()
+        p.act(lambda: p.key("Control+k"))
+        p.act(lambda: p.g.keyboard.type("New issue from selection"))
+        emoji(p, held)
+        p.g.keyboard.press("Enter")
+        until(p, "the new issue did not open while its picture waits", lambda t: {"Title", "Create issue", wait_line} <= t, 5)
+        t = p.find(p.screen(), "Title")
+        p.click_at(t["x"] + 60, t["y"] + t["h"] + 16)
+        p.g.keyboard.type("Crack")
+        until(p, "the form takes no text while it waits", lambda t: "Crack" in t, 5)
+        self.shot(p, "issue_picture_waits")
+        held.pop().continue_()
+        until(p, "the font came, the picture did not", lambda t: "Create issue" in t and wait_line not in t, 20)
+        s = p.settle()
+        assert p.find(s, "Crack") and not p.find(s, lost_line), p.dump(s)
+        self.shot(p, "issue_picture_taken")
+        p.act(lambda: p.click_text("Create issue"))
+        command(p, "Issues")
+        until(p, "the issue has no picture", lambda t: any("has a saved view" in x and x.endswith("snapshot") for x in t), 10)
+        self.shot(p, "issue_with_picture")
+        p.g.context.close()
+
+        # the font never comes: the report opens at once and says that it has no picture
+        p, held = page()
+        p.act(lambda: p.key("Control+k"))
+        p.act(lambda: p.g.keyboard.type("Report a problem"))
+        emoji(p, held)
+        p.g.keyboard.press("Enter")
+        until(p, "the report did not open while its picture waits", lambda t: {"What happened", wait_line} <= t, 5)
+        until(p, "the report does not say that it has no picture", lambda t: lost_line in t and wait_line not in t, 25)
+        s = p.settle()
+        assert p.find(s, "What happened") and not p.find(s, "window.png"), p.dump(s)
+        self.shot(p, "report_without_picture")
+        p.g.context.close()
+        srv.shutdown()
+
     def run(self):
         names = sorted(n for n in dir(self) if re.match(r"web_\d", n))
         print("==== tests of ddc-web-editor ====", flush=True)

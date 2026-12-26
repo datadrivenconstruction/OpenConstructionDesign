@@ -106,7 +106,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A leaning or tapering wall leans in exported 3D files and in sections and elevations, with its doors and windows. Before, it was written and drawn upright.
 - The volume of a room under a sloping, dormer or curved roof now ends at the underside of the roof; before, it was the floor area times the room height and went through the roof. Such volumes become smaller in schedules, reports and exports, and everything counted from them, such as the ventilation air of a room, changes with them; in IFC the space has the same body and the same volume. The floor area stays the full area. An existing project shows the new volumes as soon as it is opened.
 - The wall area of a room under a roof in the finishes schedule now ends at the underside of the roof; before, it was the perimeter times the room height. Such areas become smaller, also in existing projects.
-- The browser edition is about 0.8 MB smaller to download. The colour emoji font is fetched the first time a text needs it; if that fails, it is asked for again.
+- The browser edition fetches its emoji font only when a text first needs it; if that fails, it asks for it again. A new issue or problem report opens at once meanwhile and says when it has no picture.
 ### Known limits
 - Where two roofs overlap and are not joined, the lower one ends the room, even where it runs on inside the house.
 - Importing a file again no longer slows down with the square of the number of elements.

@@ -6,10 +6,10 @@
 //! A crash of the previous run is announced once at the next start.
 
 use crate::off_why::Why as _;
+use crate::shell::form_pic::{Pic, WAIT_FRAMES};
 use crate::shell::EditorApp;
 use crate::ui_kit::{self as kit, DialogSize};
 use crate::ai::ui::kit::Button;
-use ddc_ui::i18n_fonts::Faces;
 use ddc_ui::notify::Level;
 use ddc_ui::theme::{space, Role};
 use ddc_ui::widgets::checkbox;
@@ -22,9 +22,9 @@ use web_time::{SystemTime, UNIX_EPOCH};
 const SEEN: &str = "crash_announced.txt";
 const CRASH_CAP: usize = 64 * 1024;
 const SHOT_MAX_PX: usize = 1600;
-const SHOT_WAIT_FRAMES: u32 = 30;
 const MASK: &str = "<user>";
 pub const COMMAND: &str = "app.report";
+const FORM_KEY: &str = "report";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Form {
@@ -392,6 +392,7 @@ struct State {
     checked: bool,
     form: Form,
     shot: Option<Vec<u8>>,
+    pic: Pic,
     crash: Option<String>,
     error: Option<String>,
     /// Save was pressed with the required field empty: show the inline error.
@@ -439,6 +440,10 @@ fn reports_root(app: &EditorApp) -> PathBuf {
         .map_or_else(ddc_model::temp_dir, |d| d.join("reports"))
 }
 
+fn ask_shot(ctx: &egui::Context) {
+    ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::new(ReportShot)));
+}
+
 fn take_shot(ctx: &egui::Context) -> Option<Vec<u8>> {
     let img = ctx.input(|i| {
         i.raw.events.iter().find_map(|e| match e {
@@ -481,19 +486,15 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     match st.stage {
         Stage::Idle => {}
         Stage::Capture(n) => {
-            // the window opens only after the capture, so it is not in the picture
-            let faces = if n == 0 { ddc_ui::i18n_fonts::faces(ctx) } else { Faces::Ready };
-            // rather no picture than one with boxes in place of letters
-            let lost = faces == Faces::Failed;
-            if n == 0 && faces == Faces::Ready {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::new(
-                    ReportShot,
-                )));
+            // the window opens only after the capture, so it is not in the picture; `Pic` when a font is missing
+            if n == 0 {
+                st.pic = Pic::at_open(ctx);
+                if st.pic == Pic::Done {
+                    ask_shot(ctx);
+                }
             }
             let got = take_shot(ctx);
-            if faces == Faces::Loading {
-                ctx.request_repaint_after(std::time::Duration::from_millis(100));
-            } else if got.is_some() || lost || n >= SHOT_WAIT_FRAMES {
+            if got.is_some() || st.pic != Pic::Done || n >= WAIT_FRAMES {
                 st.shot = got;
                 st.form = Form {
                     with_shot: st.shot.is_some(),
@@ -529,6 +530,13 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             Some(Act::Save) => save(app, &mut st),
             None => {}
         },
+    }
+    if matches!(st.stage, Stage::Open) {
+        let got = st.pic.step(ctx, FORM_KEY, || ask_shot(ctx), || take_shot(ctx));
+        if got.is_some() {
+            st.form.with_shot = true;
+            st.shot = got;
+        }
     }
     ST.with(|s| *s.borrow_mut() = st);
 }
@@ -587,6 +595,7 @@ pub(crate) fn layout_frame(app: &EditorApp, ctx: &egui::Context) {
         crash: Some("crash".into()),
         model_size: Some(3 << 20),
         error: Some("error".into()),
+        pic: Pic::Lost,
         ..State::default()
     };
     let _ = window(app, ctx, &mut st);
@@ -598,6 +607,7 @@ fn window(app: &EditorApp, ctx: &egui::Context, st: &mut State) -> Option<Act> {
     let mut open = true;
     let th: &Theme = &app.sh.theme;
     let preview = report_text(&st.form, &facts(app), st.crash.as_deref());
+    let pic = st.pic.line(c);
     let State {
         form,
         shot,
@@ -607,7 +617,7 @@ fn window(app: &EditorApp, ctx: &egui::Context, st: &mut State) -> Option<Act> {
         crash,
         ..
     } = st;
-    kit::Dialog::new("report", c.t("report.title"), DialogSize::Form)
+    kit::Dialog::new(FORM_KEY, c.t("report.title"), DialogSize::Form)
         .open(&mut open)
         .show(ctx, |ui| {
             let missing = *tried && !form.ready();
@@ -625,6 +635,9 @@ fn window(app: &EditorApp, ctx: &egui::Context, st: &mut State) -> Option<Act> {
             crate::off_why::gate(ui, shot.is_some(), "empty", |ui| {
                 option(ui, th, &mut form.with_shot, &c.t("report.opt.shot"), &c.t("update_check.rep.shot.note"));
             });
+            if let Some(line) = &pic {
+                caption(ui, th, line);
+            }
             option(ui, th, &mut form.with_model, &attach_label(c, *model_size), &c.t("report.opt.model.note"));
             option(ui, th, &mut form.with_paths, &c.t("report.opt.paths"), &c.t("update_check.rep.paths.note"));
             caption(ui, th, &c.t("update_check.rep.keys.note"));
