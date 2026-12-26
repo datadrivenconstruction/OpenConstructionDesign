@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 # PROBE, not for merge: the ddc-model tests again and again; a test over its limit gets the stacks printed
 import collections, os, re, signal, subprocess, sys, threading, time
 
