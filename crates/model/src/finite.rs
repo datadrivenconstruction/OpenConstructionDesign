@@ -827,4 +827,93 @@ mod tests {
         rm(&sealed);
         rm(&foreign);
     }
+
+    /// Probe, not for main: every sample of the open time goes to the log.
+    #[test]
+    fn seal_probe() {
+        use std::io::Write as _;
+        let say = |s: String| {
+            let _ = writeln!(std::io::stderr(), "SEAL-PROBE {s}");
+        };
+        let ms = |d: Duration| (d.as_secs_f64() * 1e4).round() / 10.0;
+        let foreign_of = |sealed: &Path, tag: &str| {
+            let f = tmp(tag);
+            std::fs::copy(sealed, &f).unwrap();
+            Connection::open(&f)
+                .unwrap()
+                .execute("DELETE FROM meta WHERE key IN (?1, ?2)", [super::WRITER_KEY, super::SEAL_KEY])
+                .unwrap();
+            f
+        };
+        let one = |src: &Path, sync: bool| -> f64 {
+            let c = tmp("probe-c");
+            std::fs::copy(src, &c).unwrap();
+            if sync {
+                std::fs::OpenOptions::new().write(true).open(&c).unwrap().sync_all().unwrap();
+            }
+            let t = Instant::now();
+            let m = Model::open(c.to_str().unwrap()).unwrap();
+            let d = t.elapsed();
+            assert_eq!(m.finite_wait(Duration::from_secs(60)), None);
+            drop(m);
+            rm(&c);
+            ms(d)
+        };
+        let t = Instant::now();
+        let three = saved("probe-3", 1_500_000);
+        say(format!("fixture three columns {} ms, {} bytes", ms(t.elapsed()), std::fs::metadata(&three).unwrap().len()));
+        // the columns of the table `wall`
+        let t = Instant::now();
+        let (work, seven) = (tmp("probe-7w"), tmp("probe-7"));
+        {
+            let m = Model::open(work.to_str().unwrap()).unwrap();
+            m.sql()
+                .execute_batch(
+                    "CREATE TABLE probe_big(id INTEGER PRIMARY KEY, level INTEGER NOT NULL, wtype INTEGER NOT NULL,
+                       ax REAL NOT NULL, ay REAL NOT NULL, bx REAL NOT NULL, by REAL NOT NULL,
+                       base_offset REAL NOT NULL, height REAL NOT NULL, offset0 REAL);
+                     WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i < 800000)
+                     INSERT INTO probe_big SELECT i, i%9, i%5, i*0.51, i*0.27, i*0.51+4.2, i*0.27, 0.1, 2.8, -0.15 FROM c;",
+                )
+                .unwrap();
+            m.save_project_to(&seven, &mut |_, _| Ok(())).unwrap();
+        }
+        rm(&work);
+        say(format!("fixture seven columns {} ms, {} bytes", ms(t.elapsed()), std::fs::metadata(&seven).unwrap().len()));
+        for (name, sealed) in [("three", &three), ("seven", &seven)] {
+            let foreign = foreign_of(sealed, "probe-f");
+            {
+                let db = Connection::open(&foreign).unwrap();
+                for _ in 0..3 {
+                    let t = Instant::now();
+                    crate::file::quick(&db).unwrap();
+                    let q = t.elapsed();
+                    let t = Instant::now();
+                    assert!(super::first_non_finite(&db).unwrap().is_none());
+                    say(format!("{name} parts quick {} scan {}", ms(q), ms(t.elapsed())));
+                }
+            }
+            if name == "three" {
+                for _ in 0..4 {
+                    let a: Vec<f64> = (0..3).map(|_| one(sealed, false)).collect();
+                    let b: Vec<f64> = (0..3).map(|_| one(&foreign, false)).collect();
+                    say(format!("{name} old sealed {a:?} both {b:?}"));
+                }
+            }
+            for sync in [false, true] {
+                let mut s = [vec![], vec![], vec![]];
+                for i in 0..12 {
+                    for k in 0..3 {
+                        // the order turns, so no side always runs first
+                        let k = (i + k) % 3;
+                        s[k].push(one(if k == 0 { sealed } else { &foreign }, sync));
+                    }
+                }
+                say(format!("{name} turns sync {sync} sealed {:?} both {:?} both again {:?}", s[0], s[1], s[2]));
+            }
+            rm(&foreign);
+        }
+        rm(&three);
+        rm(&seven);
+    }
 }
