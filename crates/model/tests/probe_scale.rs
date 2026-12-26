@@ -83,6 +83,7 @@ fn probe_growth_of_the_new_checks() {
         let m = ddc_model::Model::open(out.to_str().unwrap()).unwrap();
         set("DDC_NO_LYING", false);
         set("DDC_NO_BUILT", false);
+        _ = writeln!(std::io::stderr(), "BUILT {name}: file {} KiB", std::fs::metadata(&out).map_or(0, |f| f.len() / 1024));
         report(name, &m);
         for rep in 0..3 {
             for (label, no_lying, no_built) in [("both", false, false), ("floor-beam only", false, true), ("enclosure only", true, false), ("neither", true, true)] {
@@ -95,8 +96,11 @@ fn probe_growth_of_the_new_checks() {
                 run_all(&m, Some(&["clashes"]), &CheckScope::All, 100_000).unwrap();
                 let clashes = t.elapsed();
                 let t = std::time::Instant::now();
+                m.cut_warnings().unwrap();
+                let cuts = t.elapsed();
+                let t = std::time::Instant::now();
                 run_with_build(&m, None, &CheckScope::All, 100_000).unwrap();
-                _ = writeln!(std::io::stderr(), "BUILT {name} #{rep} {label}: critique {critique:.1?} clashes {clashes:.1?} whole {:.1?}", t.elapsed());
+                _ = writeln!(std::io::stderr(), "BUILT {name} #{rep} {label}: critique {critique:.1?} clashes {clashes:.1?} cut_warnings {cuts:.1?} whole {:.1?}", t.elapsed());
             }
         }
     }
