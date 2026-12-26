@@ -130,7 +130,10 @@ fn sheet_file(name: &str, used: &mut Vec<String>) -> String {
 
 fn temp_dir(nanos: u128) -> Result<PathBuf, PubError> {
     let d = ddc_model::temp_path("ddc-publish", "", nanos);
-    std::fs::create_dir_all(&d).map_err(|e| PubError { kind: "output", msg: format!("{}: {e}", d.display()), details: None })?;
+    // the folder itself must be new: another package's folder is never shared
+    std::fs::create_dir_all(ddc_model::temp_dir())
+        .and_then(|()| std::fs::create_dir(&d))
+        .map_err(|e| PubError { kind: "output", msg: format!("{}: {e}", d.display()), details: None })?;
     Ok(d)
 }
 

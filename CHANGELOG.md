@@ -5,7 +5,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.3 (unreleased)
 
-- Several IFC files read at the same moment no longer stop each other, in rare cases, with the message "File exists".
+- Several IFC or IFCZIP files read at the same moment no longer stop each other or mix, in rare cases; the same holds for temporary copies while projects are saved, published to the ERP or opened by `ddc ai`, and the last ones are now removed.
 
 ## 2.1.1 (2026-12-24)
 

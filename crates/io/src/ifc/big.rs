@@ -43,12 +43,13 @@ impl Drop for TempIfc {
     }
 }
 
-/// A file at `path` with what `fill` writes; gone again when that fails.
+/// A new file at `path` with what `fill` writes, never one that is there already; gone again
+/// when `fill` fails.
 fn temp_ifc(
     path: PathBuf,
     fill: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
 ) -> std::io::Result<TempIfc> {
-    let mut f = std::fs::File::create(&path)?;
+    let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&path)?;
     let t = TempIfc(path);
     let done = fill(&mut f);
     drop(f);

@@ -241,11 +241,14 @@ fn open_at(project: Option<&Path>, nanos: u128) -> Result<Editor, String> {
         if !src.is_file() {
             return Err(format!("no project file {}: check the path (ddc new makes a project)", src.display()));
         }
-        std::fs::copy(src, &copy).map_err(|e| format!("{}: {e}", src.display()))?;
-        ed.open_project(&copy).map_err(|e| {
-            let _ = std::fs::remove_file(&copy);
-            format!("{}: {e}; open a backup or another .ddc project (ddc info checks a file)", src.display())
-        })?;
+        let opened = std::fs::copy(src, &copy).map_err(|e| format!("{}: {e}", src.display())).and_then(|_| {
+            ed.open_project(&copy).map_err(|e| {
+                format!("{}: {e}; open a backup or another .ddc project (ddc info checks a file)", src.display())
+            })
+        });
+        // the editor works on a file of its own and never reads the copy again
+        ddc_model::remove_db_files(&copy);
+        opened?;
     }
     Ok(ed)
 }

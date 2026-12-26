@@ -381,9 +381,13 @@ pub fn clock_nanos() -> u128 {
         .map_or(0, |d| d.as_nanos())
 }
 
-/// A path in the temp folder: `<prefix>-<pid>-<nanos><suffix>`.
+/// A path in the temp folder no other call of this process gets:
+/// `<prefix>-<pid>-<nanos>-<count><suffix>` (the clock alone repeats within one tick).
 pub fn temp_path(prefix: &str, suffix: &str, nanos: u128) -> std::path::PathBuf {
-    temp_dir().join(format!("{prefix}-{}-{nanos}{suffix}", process_id()))
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let n = SEQ.fetch_add(1, Ordering::Relaxed);
+    temp_dir().join(format!("{prefix}-{}-{nanos}-{n}{suffix}", process_id()))
 }
 
 /// `recv_timeout`; in the browser nothing else runs meanwhile and the std call panics, so only
