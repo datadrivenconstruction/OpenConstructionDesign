@@ -151,3 +151,37 @@ fn a_picture_shows_slabs_and_stairs() {
     assert!((hi - 3.0).abs() < 0.01, "the upper slab is not drawn: top at {hi}");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+#[test]
+fn cost_of_a_picture_of_a_tower() {
+    use crate::elem::big_model::{count, storey, types};
+    let hwm = || {
+        std::fs::read_to_string("/proc/self/status").unwrap_or_default().lines().find(|l| l.starts_with("VmHWM")).unwrap_or("").to_string()
+    };
+    let d = dir("cost");
+    let mut out = vec![];
+    for n in [1usize, 20, 60] {
+        let mut m = ddc_model::Model::open(":memory:").unwrap();
+        let ty = types(&mut m);
+        for k in 0..n {
+            let lv = m.add_level(&format!("L{k}"), k as f64 * 3.5).unwrap();
+            storey(&mut m, lv, ty, 6, 4);
+        }
+        let file = d.join(format!("t{n}.ddc"));
+        m.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
+        let elements = count(&m);
+        drop(m);
+        let base = hwm();
+        for _ in 0..3 {
+            let t = std::time::Instant::now();
+            let s = crate::ai_photo::scene_of(&file).unwrap();
+            let build = t.elapsed().as_millis();
+            let tris: usize = s.meshes.iter().map(|m| m.triangles.len()).sum();
+            drop(s);
+            let t = std::time::Instant::now();
+            let _ = crate::ai_photo::picture(&file, 35.0, 25.0, 1024).unwrap();
+            out.push(format!("COST storeys {n} elements {elements} triangles {tris} scene {build} ms, whole picture {} ms, before {base}, after {}", t.elapsed().as_millis(), hwm()));
+        }
+    }
+    panic!("{}", out.join("\n"));
+}
