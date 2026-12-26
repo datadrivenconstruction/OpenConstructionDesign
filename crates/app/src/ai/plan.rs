@@ -1891,13 +1891,19 @@ fn has_field(m: &ddc_model::Model, k: &Key, key: &str) -> bool {
 /// The parameter kind a value reads as, and the same in words.
 pub(super) fn param_kind(value: &str, u: Units) -> (&'static str, &'static str) {
     let v = value.trim();
+    // either decimal mark: only the kind is asked here, not the value
+    let unit = match ddc_model::parse_invariant(v) {
+        Some(_) => Some(String::new()),
+        None => ddc_ui::numparse::quantity(v).map(|q| q.1),
+    };
+    let unit = unit.as_deref();
     if v.parse::<i64>().is_ok() {
         ("int", "a whole number")
-    } else if v.parse::<f64>().is_ok() {
+    } else if unit == Some("") {
         ("number", "a number without a unit")
     } else if matches!(v, "yes" | "no" | "true" | "false") {
         ("yesno", "yes or no")
-    } else if query::tool_metres("height", v, u).is_some() {
+    } else if unit.is_some_and(|x| ddc_ui::numparse::metres_per(x).is_some()) || query::tool_metres("height", v, u).is_some() {
         ("length", "a length, written with its unit or in project units")
     } else {
         ("text", "text")
@@ -3837,6 +3843,27 @@ mod tests {
         assert_eq!(type_cat("nonsense_type"), None);
     }
     use ddc_model::{CellDiff, RowDiff};
+
+    #[test]
+    fn a_value_reads_as_the_same_kind_with_either_decimal_mark() {
+        let cases = [
+            ("5", "int"),
+            ("-3", "int"),
+            ("1.5", "number"),
+            ("1,5", "number"),
+            ("-0,25", "number"),
+            ("1e-3", "number"),
+            ("1.5 m", "length"),
+            ("1,5 m", "length"),
+            ("yes", "yesno"),
+            ("nan", "text"),
+            ("inf", "text"),
+            ("oak", "text"),
+        ];
+        for (v, kind) in cases {
+            assert_eq!(param_kind(v, Units::Metric).0, kind, "{v}");
+        }
+    }
 
     #[test]
     fn block_of_fifty_reserves_runs_not_slots() {
