@@ -49,3 +49,6 @@ opt-level = 3
 inherits = "release"
 overflow-checks = true
 debug-assertions = true
+
+[profile.test]
+opt-level = 2
