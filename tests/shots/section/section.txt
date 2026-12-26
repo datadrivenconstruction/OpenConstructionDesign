@@ -11,7 +11,7 @@ quiet
 run view.section_box
 wait 4
 shot 1_box_on.png
-grip x+ in:0.45 hold
+grip x- in:0.45 hold
 wait 4
 shot 2_side_pulled.png
 drop

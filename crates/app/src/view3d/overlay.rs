@@ -198,6 +198,8 @@ pub fn show(
             });
         rects.push(r.response.rect);
         box_rect = Some(r.response.rect);
+        // the strip of recent commands stands above the panel, not under it
+        crate::foot::note_rect(&ctx, r.response.rect);
     }
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_box"), box_rect));
 
