@@ -14,7 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        part: [auto-lite, balanced-quality]
+        part: [auto-lite, balanced-quality, picture]
+        exclude:
+          - { os: windows-latest, part: picture }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 110
     defaults:
@@ -37,10 +39,11 @@ jobs:
       - name: build each commit
         timeout-minutes: 60
         env:
-          COMMITS: edges=1b77606eaca1c0b55d49ee7bee9194a6b12d6936 repair=90f3636b860e384777d9be32217d9cd7c318d43e steps=cf65cdf346ea93b45a519d8a992363d36ec89504
+          COMMITS: edges=1b77606eaca1c0b55d49ee7bee9194a6b12d6936 steps=3eba09d962613fd0b0f738a7776f92d100823f7c
         run: |
           export CARGO_TARGET_DIR="$PWD/target"; mkdir -p ../bin
           P=ddc-render; X=window_probe; [ "${{ matrix.part }}" = picture ] && { P=ddc-app; X=pic_probe; }
+          [ $P = ddc-app ] && COMMITS="maps=cf65cdf346ea93b45a519d8a992363d36ec89504 ${COMMITS#* }"
           for c in $COMMITS; do
             n=${c%%=*}; git fetch -q --depth 1 origin "${c#*=}"; git worktree add -q --detach "../$n" FETCH_HEAD
             cat > "../$n/crates/render/examples/window_probe.rs" <<'R'
@@ -135,7 +138,8 @@ jobs:
               let v: Vec<String> = (0..14u32)
                   .map(|k| {
                       r.set_reveal(Some((&tl.sample(20 + k)[..], &tl.sample_tint(20 + k)[..])));
-                      one(&mut r, &cam, false)
+                      let s = one(&mut r, &cam, false);
+                      format!("{s}/{}", r.work().shadow)
                   })
                   .collect();
               println!("PLAY {tag} {} {look} {}", level.key(), v.join(" "));
@@ -157,10 +161,18 @@ jobs:
                   .map(|k| {
                       let f = 10 + 5 * k;
                       r.set_reveal(Some((&tl.sample(f)[..], &tl.sample_tint(f)[..])));
-                      one(&mut r, &cam, false)
+                      let s = one(&mut r, &cam, false);
+                      format!("{s}/{}", r.work().shadow)
                   })
                   .collect();
               println!("SERIES {tag} {} {look} {}", level.key(), v.join(" "));
+              let v: Vec<String> = (0..3)
+                  .map(|_| {
+                      let s = one(&mut r, &cam, false);
+                      format!("{s}/{}", r.work().shadow)
+                  })
+                  .collect();
+              println!("STOPPED {tag} {} {look} {}", level.key(), v.join(" "));
           }
 
           /// Repaints of a still realistic view with the settings of the window, and the picture on screen.
@@ -210,6 +222,8 @@ jobs:
               }
           }
           R
+            sed -i '0,/\.with_categories(&self\.cats);/s//.with_categories(\&self.cats);\n        let u = if std::env::var("MEADOW").is_ok_and(|v| !v.is_empty()) { u.with_sky_preset(crate::style::SkyPreset::Noon).with_painted_sky(true) } else { u };/' "../$n/crates/render/src/synth.rs"
+            grep -c MEADOW "../$n/crates/render/src/synth.rs"
             [ $n = steps ] && sed -i 's|//BOXES|r.set_element_boxes(scene.serial(), scene.element_boxes());|' "../$n/crates/render/src/synth.rs"
             if [ $P = ddc-app ]; then
               mkdir -p "../$n/crates/app/examples"
@@ -242,7 +256,7 @@ jobs:
         run: |
           if [ "${{ matrix.part }}" = picture ]; then
             mkdir -p pics
-            for n in main edges repair; do timeout 1200 "../bin/$n$EXE" $n "pics/$n" 2>&1 | grep -E "SCENE|PICTURE|panic" || echo "$n no result"; done
+            for n in maps steps; do for m in "" 1; do MEADOW=$m timeout 1200 "../bin/$n$EXE" $n$m "pics/$n$m" 2>&1 | grep -E "SCENE|PICTURE|panic" || echo "$n$m no result"; done; done
             "$(command -v python3 || command -v python)" - <<'Q'
           import glob,struct,zlib
           for f in glob.glob("pics/*.rgba"):
@@ -256,8 +270,8 @@ jobs:
             auto-lite) V="auto:shaded lite:shaded balanced:trees";;
             balanced-quality) V="balanced:shaded quality:shaded";;
           esac
-          for t in 1 2; do for v in $V; do for n in edges repair steps; do
-            timeout 900 "../bin/$n$EXE" "$n" 20000 "${v%:*}" "${v#*:}" 4 2>&1 | grep -E "WINDOW|LOAD|FRAMES|PLAY|SERIES|panic" | sed "s/^/$t /" || echo "$t $n $v no result"
+          for t in 1 2; do for v in $V; do for n in edges steps; do
+            timeout 900 "../bin/$n$EXE" "$n" 20000 "${v%:*}" "${v#*:}" 4 2>&1 | grep -E "WINDOW|LOAD|FRAMES|PLAY|SERIES|STOPPED|panic" | sed "s/^/$t /" || echo "$t $n $v no result"
           done; done; done; true
       - uses: actions/upload-artifact@v4
         if: ${{ matrix.part == 'picture' }}
