@@ -1501,7 +1501,7 @@ fn diag_undo_rows(ed: &Editor) -> std::collections::BTreeMap<String, (Vec<String
             Ok(q) => (q, 1),
             Err(_) => (db.prepare(&format!("SELECT * FROM \"{t}\"{filter}")).unwrap(), 0),
         };
-        let cols: Vec<String> = q.column_names().iter().skip(first).map(|c| c.to_string()).collect();
+        let cols: Vec<String> = q.column_names().skip(first).map(String::from).collect();
         let n = q.column_count();
         let mut rows = q.query([]).unwrap();
         let mut v = vec![];
