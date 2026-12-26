@@ -630,7 +630,8 @@ pub fn unpaint(ctx: &egui::Context, key: &str) {
     let layer = LayerId::new(Order::Middle, Id::new(("ddc.dialog", key)));
     ctx.graphics_mut(|g| {
         if let Some(list) = g.get_mut(layer) {
-            for i in 0..list.all_entries().len() {
+            let n = list.all_entries().len();
+            for i in 0..n {
                 list.reset_shape(egui::layers::ShapeIdx(i));
             }
         }
