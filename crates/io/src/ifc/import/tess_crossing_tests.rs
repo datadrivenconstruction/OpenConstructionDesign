@@ -5,7 +5,7 @@
 
 use super::Rd;
 use crate::ifc::reader::StepFile;
-use crate::ifc::{export_ifc_with, validate_ifc, IfcOptions};
+use crate::ifc::{export_ifc_with, validate_ifc, IfcOptions, IfcSchema};
 use ddc_geom::csg::Body;
 use ddc_geom::mesh::Mesh;
 use ddc_geom::{v3, Tol};
@@ -79,11 +79,19 @@ struct Case {
 type W = ((f64, f64), (f64, f64), f64, f64, Vec<(f64, f64)>, f64);
 
 fn case(walls: &[W]) -> Case {
+    ranked(walls, 1)
+}
+
+/// The same with the priority of the plaster; the brick has 1.
+fn ranked(walls: &[W], plaster: u8) -> Case {
     let mut m = Model::open(":memory:").unwrap();
     let level = m.add_level("L0", 0.5).unwrap();
     let layer = |n: &str, t| LayerSpec { material: n.into(), thickness: t };
     let wall_type = m.add_wall_type("W", &[layer("Plaster", 0.05), layer("Brick", 0.15)]).unwrap();
     m.set_wall_layer_flags(wall_type, 1, true, Some(1)).unwrap();
+    if plaster != 1 {
+        m.set_wall_layer_flags(wall_type, 0, false, Some(plaster)).unwrap();
+    }
     let ids = walls
         .iter()
         .map(|w| {
@@ -103,7 +111,10 @@ fn case(walls: &[W]) -> Case {
 
 /// The file bodies agree with the quantities, and those lost `shared` by crossing.
 fn agree(name: &str, walls: &[W], shared: f64, tol: f64) {
-    let c = case(walls);
+    agree_in(name, case(walls), walls, shared, tol);
+}
+
+fn agree_in(name: &str, c: Case, walls: &[W], shared: f64, tol: f64) {
     let t = export_ifc_with(&c.m, &IfcOptions::default()).unwrap().0;
     let rep = validate_ifc(t.as_bytes());
     assert!(rep.is_clean(), "{name}: {}", rep.brief(12));
@@ -144,4 +155,20 @@ fn a_curved_wall_leaves_without_the_space_of_the_one_it_crosses() {
     let across = ((4.0, -5.0), (4.0, 5.0), 0.0, 3.0, vec![], 0.0);
     let arc = ((0.0, 0.0), (8.0, 0.0), 0.0, 3.0, vec![], 0.2);
     agree("arc", &[across, arc], 0.12, 5e-3);
+}
+
+/// Over a lower wall the taller one loses its plaster for part of its height and keeps its brick
+/// whole: one body of cut and whole layers, valid in every schema.
+#[test]
+fn a_wall_cut_in_one_layer_only_is_valid_in_every_schema() {
+    let walls =
+        [((0.0, 0.0), (8.0, 0.0), 0.0, 3.0, vec![], 0.0), ((4.0, -5.0), (4.0, 5.0), 0.0, 2.0, vec![], 0.0)];
+    let c = ranked(&walls, 4);
+    for schema in [IfcSchema::Ifc2x3, IfcSchema::Ifc4, IfcSchema::Ifc4x3] {
+        let t = export_ifc_with(&c.m, &IfcOptions { schema, ..Default::default() }).unwrap().0;
+        assert!(t.contains("=IFCCSGSOLID("), "{schema:?}: a whole layer beside a cut one");
+        let rep = validate_ifc(t.as_bytes());
+        assert!(rep.is_clean(), "{schema:?}: {}", rep.brief(12));
+    }
+    agree_in("one layer", c, &walls, 0.08, 1e-6);
 }
