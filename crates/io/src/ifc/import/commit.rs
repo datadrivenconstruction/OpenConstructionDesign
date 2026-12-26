@@ -572,7 +572,7 @@ impl<'a> Linker<'a> {
 
     /// Whether the path the file gave row `id` just now differs from the one of the last import.
     fn path_changed_in_file(&mut self, kind: &'static str, index: usize, id: i64) -> Result<bool, Error> {
-        let theirs = isrc::kids_text(self.db, kind, id)?.map(serde_json::Value::String);
+        let theirs = ddc_model::source::kids_text(self.db, kind, id)?.map(serde_json::Value::String);
         let was = match self.guid(kind, index) {
             Some(g) => self.merge.base_value(self.db, g, "kids")?,
             None => None,
