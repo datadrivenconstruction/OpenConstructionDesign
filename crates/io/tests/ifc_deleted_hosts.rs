@@ -172,10 +172,9 @@ fn a_wall_deleted_here_takes_its_components_along() {
     deleted_host_stays_deleted("wall", 1);
 }
 
-/// The file does not say which ceiling a component hangs on: it is free after the import.
 #[test]
-fn a_ceiling_deleted_here_is_no_conflict_for_what_hung_on_it() {
-    deleted_host_stays_deleted("ceiling", 3);
+fn a_ceiling_deleted_here_takes_its_components_along() {
+    deleted_host_stays_deleted("ceiling", 1);
 }
 
 /// A roof hosts no components: what stands on it is free.
@@ -211,6 +210,11 @@ fn a_new_component_on_a_wall_deleted_here_does_not_come() {
     a_new_one_on_a_deleted_host("wall");
 }
 
+#[test]
+fn a_new_component_on_a_ceiling_deleted_here_does_not_come() {
+    a_new_one_on_a_deleted_host("ceiling");
+}
+
 /// The file changed a component that went with its host: that is a conflict, and it names the change only.
 fn a_changed_one_on_a_deleted_host(kind: &'static str) {
     let mut p = Project::new(kind);
@@ -237,6 +241,11 @@ fn a_change_of_a_component_on_a_slab_deleted_here_is_listed_alone() {
 #[test]
 fn a_change_of_a_component_on_a_wall_deleted_here_is_listed_alone() {
     a_changed_one_on_a_deleted_host("wall");
+}
+
+#[test]
+fn a_change_of_a_component_on_a_ceiling_deleted_here_is_listed_alone() {
+    a_changed_one_on_a_deleted_host("ceiling");
 }
 
 /// A component moved here to the other host outlives its first one.
@@ -335,4 +344,84 @@ fn a_component_the_file_moves_to_a_slab_deleted_here_stays() {
 #[test]
 fn a_component_the_file_moves_to_a_wall_deleted_here_stays() {
     one_moved_to_a_deleted_host_stays("wall");
+}
+
+#[test]
+fn a_component_without_a_known_ceiling_is_not_deleted() {
+    one_without_a_known_host_is_not_deleted("ceiling");
+}
+
+#[test]
+fn a_component_the_file_moves_to_a_ceiling_deleted_here_stays() {
+    one_moved_to_a_deleted_host_stays("ceiling");
+}
+
+#[test]
+fn a_component_moved_to_another_ceiling_stays() {
+    a_moved_one_stays("ceiling");
+}
+
+/// The file as a program that knows no hosts on ceilings writes it.
+fn without_hosts(text: &str) -> String {
+    let blank = |l: &str| match (l.contains("('Host',") || l.contains("('HostKind',"), l.find("IFCLABEL('")) {
+        (true, Some(at)) => {
+            let (head, tail) = l.split_at(at + "IFCLABEL('".len());
+            format!("{head}{}", &tail[tail.find('\'').unwrap()..])
+        }
+        _ => l.to_string(),
+    };
+    text.lines().map(blank).collect::<Vec<_>>().join("\n")
+}
+
+fn places(m: &Model) -> Vec<[i64; 3]> {
+    let mut ids = m.components(None).unwrap();
+    ids.sort_unstable();
+    let mm = |x: f64| (x * 1000.0).round() as i64;
+    ids.iter().map(|id| m.component_quantities(*id).unwrap().placement.origin).map(|p| [mm(p.0), mm(p.1), mm(p.2)]).collect()
+}
+
+#[test]
+fn a_component_hangs_on_its_ceiling_after_the_file_and_follows_it() {
+    let p = Project::new("ceiling");
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, p.file().as_bytes()).unwrap();
+    assert_eq!(count(&m, "comp WHERE host_ceiling IS NOT NULL"), 3);
+    assert_eq!(places(&m), places(&p.m));
+    let traces = "prop WHERE kind='comp' AND (key LIKE '%Host%' OR value LIKE '%Host%' OR key='IFC.ValueTypes')";
+    assert_eq!(count(&m, traces), 0, "the host is no property of the component");
+
+    let (host, before, was) = (first(&m, "ceiling"), dump(&m), places(&m));
+    let row = "SELECT level, stype, height FROM ceiling WHERE id=?1";
+    let (level, slab_type, height): (i64, i64, f64) =
+        m.sql().query_row(row, [host], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+    let outer = m.ceiling_rings(host).unwrap().remove(0);
+    m.update_ceiling(host, &CeilingSpec { level, slab_type, height: height + 0.3, outer, holes: vec![] }).unwrap();
+    let risen: Vec<i64> = places(&m).iter().zip(&was).map(|(a, b)| a[2] - b[2]).collect();
+    assert_eq!(risen, [300, 300, 0], "what hangs on the ceiling goes with it");
+    m.undo().unwrap();
+    assert_eq!((dump(&m), places(&m)), (before.clone(), was.clone()));
+
+    delete(&mut m, "ceiling", host);
+    assert_eq!(count(&m, "comp"), 1, "it goes with the ceiling");
+    m.undo().unwrap();
+    assert_eq!((dump(&m), places(&m)), (before, was), "one step brings both back");
+}
+
+#[test]
+fn a_file_that_names_no_ceiling_host_leaves_the_component_free() {
+    let p = Project::new("ceiling");
+    let bare = without_hosts(&p.file());
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, bare.as_bytes()).unwrap();
+    assert_eq!(count(&m, "comp WHERE host_ceiling IS NULL"), 3);
+    assert_eq!(places(&m), places(&p.m), "at the same place");
+
+    // the file learns the host, then loses it again: taken over both times, no conflict
+    for (t, free) in [(p.file(), 0), (bare, 3)] {
+        let r = import_ifc(&mut m, t.as_bytes()).unwrap();
+        assert_eq!(count(&m, "comp WHERE host_ceiling IS NULL"), free);
+        assert_eq!((r.conflicts, count(&m, "src_conflict")), (0, 0));
+        assert_eq!(places(&m), places(&p.m));
+        no_host_is_missing(&m);
+    }
 }
