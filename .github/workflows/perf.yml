@@ -39,6 +39,6 @@ jobs:
             cp "$(sed 's|\\\\|/|g' "../bin/$n.txt")" "../bin/$n.exe"
           done
           for t in 1 2 3 4 5 6 7 8; do for n in main repair; do
-            (cd "../$n/crates/render" && "$GITHUB_WORKSPACE/../bin/$n.exe" --exact $T --nocapture --test-threads=1 2>&1) | grep -E "TRACE|RATIO|vs one|test result" | sed "s/^/$t $n /"
+            (cd "../$n/crates/render" && "$GITHUB_WORKSPACE/../bin/$n.exe" --exact $T --nocapture --test-threads=1 2>&1) | grep -E "TRACE|RATIO|vs one|test result" | sed "s/^/$t $n /" || true
           done; done
-          [ "${{ matrix.n }}" != 1 ] || (cd ../repair/crates/render && ../../../bin/repair.exe shadow_ --test-threads=1 2>&1 | tail -n 40)
+          [ "${{ matrix.n }}" != 1 ] || (cd ../repair/crates/render && ../../../bin/repair.exe shadow_ --test-threads=1 2>&1 | tail -n 60) || true
