@@ -15,18 +15,10 @@ jobs:
           fetch-depth: 0
       - name: toolchain
         run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
-      - name: profile the second import
+      - name: statements of the second import
         run: |
-          sudo apt-get update -q && sudo apt-get install -y -q linux-tools-common "linux-tools-$(uname -r)" >/dev/null
-          sudo sysctl -q kernel.perf_event_paranoid=-1
-          export CARGO_PROFILE_RELEASE_DEBUG=1 CARGO_PROFILE_RELEASE_STRIP=false
-          cargo test --release --locked -p ddc-io --lib --no-run 2>&1 | tee build.log | tail -n 3
-          bin=$(grep -o '(target/release/deps/ddc_io-[0-9a-f]*)' build.log | tr -d '()')
-          perf record -F 499 -e cpu-clock --call-graph=dwarf,16384 -o perf.data -- "$bin" timing_of_a_thousand --nocapture | tee timing.log
-          { echo "== self"; perf report -i perf.data --no-children -g none --percent-limit 2 2>/dev/null
-            echo "== with callees"; perf report -i perf.data --children -g none --percent-limit 8 2>/dev/null
-            echo "== callers of the hottest"; perf report -i perf.data --no-children -G -g caller,flat --percent-limit 8 2>/dev/null | head -150
-          } >> timing.log
+          set -o pipefail
+          cargo test --release --locked -p ddc-io --features ddc-model/sql-count --lib timing_of_a_thousand -- --nocapture 2>&1 | grep -E "^(TIMING|WORK|SQL|error|test result)|^ *-->" | tee timing.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

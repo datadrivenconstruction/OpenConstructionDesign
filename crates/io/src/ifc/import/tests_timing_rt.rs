@@ -32,9 +32,16 @@ fn measure(n: i32) {
         let t = std::time::Instant::now();
         import_ifc(&mut back, text.as_bytes()).unwrap();
         let first = t.elapsed().as_millis();
+        back.count_sql().unwrap();
+        ddc_model::sql_count::take();
+        ddc_model::sql_count::top(0);
         let t = std::time::Instant::now();
         import_ifc(&mut back, text.as_bytes()).unwrap();
         let again = t.elapsed().as_millis();
+        println!("WORK {:?}", ddc_model::sql_count::take());
+        for (us, runs, sql) in ddc_model::sql_count::top(25) {
+            println!("SQL ms={} runs={runs} :: {}", us / 1000, sql.split_whitespace().collect::<Vec<_>>().join(" "));
+        }
         let roofs: i64 = back.sql().query_row("SELECT count(*) FROM roof", [], |r| r.get(0)).unwrap();
         line += &format!(" | run {run}: export_ms={out} import_ms={first} reimport_ms={again} bytes={} roofs={roofs}", text.len());
     }
