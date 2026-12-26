@@ -97,6 +97,8 @@ pub mod ribbon {
     pub const TITLE_PAD_X: f32 = 8.0;
     /// Trailing menu of groups that do not fit even collapsed.
     pub const OVERFLOW_W: f32 = 72.0;
+    /// Label of a group's "More" list before the text is measured.
+    pub const MORE_LABEL_W: f32 = 32.0;
     /// Inset of the band from the window edges.
     pub const EDGE: f32 = 8.0;
     /// Key tip badge height.

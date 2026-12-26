@@ -83,6 +83,8 @@ pub struct Metrics {
     pub launcher_w: f32,
     pub title_pad_x: f32,
     pub overflow_w: f32,
+    /// Label width of the "More" list of a group that shows only its most used buttons.
+    pub more_label_w: f32,
 }
 
 impl Default for Metrics {
@@ -106,6 +108,7 @@ impl Default for Metrics {
             launcher_w: k::LAUNCHER_W,
             title_pad_x: k::TITLE_PAD_X,
             overflow_w: k::OVERFLOW_W,
+            more_label_w: k::MORE_LABEL_W,
         }
     }
 }
@@ -179,11 +182,50 @@ pub fn wrap2(words: &[f32], space: f32, split_btn: bool, m: &Metrics) -> Wrap {
     best.expect("two or more words")
 }
 
+/// The commands a designer reaches for all day, per tab, the most used first, whatever group
+/// they are in. The tab of a selection shares the list of Modify.
+pub const DAILY: [(&str, &[&str]); 4] = [
+    (
+        "arch",
+        &[
+            "arch.wall", "arch.door", "arch.window", "arch.column", "arch.floor", "arch.roof", "arch.ceiling",
+            "arch.stair", "arch.room", "arch.grid", "arch.level", "arch.component",
+        ],
+    ),
+    (
+        "struct",
+        &[
+            "str.beam", "str.column", "str.slab", "str.footing", "str.rebar", "str.wall", "str.grid", "str.level",
+            "str.strip_footing", "str.raft", "str.brace",
+        ],
+    ),
+    (
+        "systems",
+        &[
+            "mep.duct", "mep.pipe", "mep.light", "mep.equipment", "mep.terminal", "mep.fixture", "mep.device",
+            "mep.fitting", "mep.tray", "mep.conduit", "mep.connect",
+        ],
+    ),
+    (
+        "modify",
+        &[
+            "mod.move", "mod.copy", "mod.rotate", "mod.mirror", "mod.trim", "mod.align", "mod.offset", "mod.delete",
+        ],
+    ),
+];
+
+/// Place of a command in its list of [`DAILY`].
+pub fn daily(id: &str) -> Option<u8> {
+    DAILY.iter().find_map(|d| d.1.iter().position(|x| *x == id)).map(|at| at as u8)
+}
+
 /// One command as the layout sees it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ItemIn {
     pub size: Size,
     pub priority: u8,
+    /// Place in [`DAILY`]: these commands stand outside the "More" lists before any other.
+    pub daily: Option<u8>,
     pub split: bool,
     /// One-line label width (medium buttons).
     pub label_w: f32,
@@ -245,9 +287,18 @@ pub struct GroupOut {
     /// Buttons; empty when collapsed (the drop-down is `collapsed_rect`).
     pub items: Vec<Placed>,
     pub collapsed_rect: Option<Rect>,
+    /// The "More" list of a group too wide to show whole: it holds the buttons not in `items`.
+    pub more: Option<Rect>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+impl GroupOut {
+    /// Commands of a group of `n` that stand in its drop-down or its "More" list.
+    pub fn hidden(&self, n: usize) -> Vec<usize> {
+        (0..n).filter(|i| self.items.iter().all(|p| p.item != *i)).collect()
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Layout {
     pub groups: Vec<GroupOut>,
     /// Groups from this index on did not fit even collapsed and go to the trailing menu.
@@ -302,6 +353,24 @@ fn title_need(g: &GroupIn, m: &Metrics) -> f32 {
 
 /// Group content at a stage: frame width and the buttons, x from the frame's left edge.
 pub fn group_at(g: &GroupIn, stage: Stage, m: &Metrics) -> (f32, Vec<Placed>, Option<Rect>) {
+    let (w, items, collapsed, _) = group_form(g, Form { stage, lead: g.items.len() }, m);
+    (w, items, collapsed)
+}
+
+/// What a group shows: every button at `stage`, or only its `lead` most used ones.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Form {
+    stage: Stage,
+    lead: usize,
+}
+
+/// Fewest buttons a "More" list is worth.
+const MORE_MIN: usize = 2;
+
+type Formed = (f32, Vec<Placed>, Option<Rect>, Option<Rect>);
+
+fn group_form(g: &GroupIn, f: Form, m: &Metrics) -> Formed {
+    let stage = f.stage;
     if stage == Stage::Collapsed {
         // a drop-down with a caption is never as narrow as an icon-only pair
         let bw = (g.collapsed_w + 2.0 * m.large_pad_x)
@@ -309,10 +378,23 @@ pub fn group_at(g: &GroupIn, stage: Stage, m: &Metrics) -> (f32, Vec<Placed>, Op
             .ceil();
         let w = bw + 2.0 * m.group_pad_x;
         let r = Rect::from_min_size(pos2(m.group_pad_x, 0.0), vec2(bw, m.band_h));
-        return (w, vec![], Some(r));
+        return (w, vec![], Some(r), None);
     }
-    let sizes: Vec<Size> = g.items.iter().map(|it| effective(it, stage)).collect();
+    let shown: Vec<usize> = if f.lead < g.items.len() {
+        let mut by_use: Vec<usize> = (0..g.items.len()).collect();
+        by_use.sort_by_key(|&i| (g.items[i].daily.unwrap_or(u8::MAX), g.items[i].priority, i));
+        by_use.truncate(f.lead);
+        by_use.sort_unstable();
+        by_use
+    } else {
+        (0..g.items.len()).collect()
+    };
+    let sizes: Vec<Size> = shown.iter().map(|&i| effective(&g.items[i], stage)).collect();
     let cols = columns(&sizes, m.rows);
+    let more_w = (m.medium_pad_l + m.medium_icon + m.medium_gap + m.more_label_w + m.medium_pad_r).ceil();
+    // under the last medium buttons while their column has a free row, else in its own column
+    let more_joins = cols.last().is_some_and(|(s, v)| *s == Size::Medium && v.len() < m.rows);
+    let mut more = None;
     let mut placed = Vec::new();
     let mut x = 0.0;
     for (ci, (s, idx)) in cols.iter().enumerate() {
@@ -321,8 +403,13 @@ pub fn group_at(g: &GroupIn, stage: Stage, m: &Metrics) -> (f32, Vec<Placed>, Op
         }
         let cw = idx
             .iter()
-            .map(|&i| button_w(&g.items[i], *s, m))
+            .map(|&i| button_w(&g.items[shown[i]], *s, m))
             .fold(0.0, f32::max);
+        let joined = f.lead < g.items.len() && more_joins && ci + 1 == cols.len();
+        let cw = if joined { cw.max(more_w) } else { cw };
+        if joined {
+            more = Some(Rect::from_min_size(pos2(x, idx.len() as f32 * m.row_h), vec2(cw, m.row_h)));
+        }
         for (row, &i) in idx.iter().enumerate() {
             let rect = if *s == Size::Large {
                 Rect::from_min_size(pos2(x, 0.0), vec2(cw, m.band_h))
@@ -330,12 +417,17 @@ pub fn group_at(g: &GroupIn, stage: Stage, m: &Metrics) -> (f32, Vec<Placed>, Op
                 Rect::from_min_size(pos2(x, row as f32 * m.row_h), vec2(cw, m.row_h))
             };
             placed.push(Placed {
-                item: i,
+                item: shown[i],
                 size: *s,
                 rect,
             });
         }
         x += cw;
+    }
+    if f.lead < g.items.len() && more.is_none() {
+        x += m.col_gap;
+        more = Some(Rect::from_min_size(pos2(x, 0.0), vec2(more_w, m.row_h)));
+        x += more_w;
     }
     let content = x + 2.0 * m.group_pad_x;
     let w = content.max(title_need(g, m)).ceil();
@@ -344,7 +436,7 @@ pub fn group_at(g: &GroupIn, stage: Stage, m: &Metrics) -> (f32, Vec<Placed>, Op
     for p in &mut placed {
         p.rect = p.rect.translate(vec2(dx, 0.0));
     }
-    (w, placed, None)
+    (w, placed, None, more.map(|r| r.translate(vec2(dx, 0.0))))
 }
 
 fn total(widths: &[f32], m: &Metrics) -> f32 {
@@ -377,15 +469,119 @@ fn step_key(g: &GroupIn, s: Stage) -> f32 {
     }
 }
 
-/// Adaptive ribbon layout for `avail` points. Collapse steps (one group, one stage) run in
-/// [`step_key`] order until the band fits; then width is given back, most important group first,
-/// without any group ending larger than a more important one. `min` raises the starting stage
-/// (small-buttons mode). Groups that still do not fit collapsed go to the trailing menu.
+/// Adaptive ribbon layout for `avail` points; it depends on the arguments only. No group stays
+/// folded that would fit. `min` raises the starting stage (small-buttons mode). Groups that do
+/// not fit collapsed go to the trailing menu. [`Ladder`] answers for many widths at once.
 pub fn layout(groups: &[GroupIn], avail: f32, min: Stage, m: &Metrics) -> Layout {
+    Ladder::new(groups, min, m).at(groups, avail, m)
+}
+
+/// Points of width within which no group folds and opens again: a window dragged by single
+/// points does not flicker.
+const CALM: f32 = 8.0;
+
+/// The arrangements of a band over all widths, each with the width it starts at.
+#[derive(Clone, Debug, Default)]
+pub struct Ladder(Vec<(f32, Plan)>);
+
+impl Ladder {
+    pub fn new(groups: &[GroupIn], min: Stage, m: &Metrics) -> Ladder {
+        let known = Widths { groups, m, of: Default::default(), next: Default::default() };
+        let mut left: Vec<Vec<(Form, f32)>> = vec![vec![]; groups.len()];
+        let mut at = 0.0;
+        known.next.set(f32::INFINITY);
+        let mut steps = vec![(at, arrange(&known, at, min))];
+        while known.next.get() < f32::INFINITY {
+            at = known.next.replace(f32::INFINITY);
+            let now = &steps[steps.len() - 1].1;
+            let mut plan = arrange(&known, at, min);
+            if !calm(&known, now, &plan, &left, at) {
+                plan = opened(&known, now, at, min);
+                known.next.set(known.next.get().min(at + 1.0));
+            }
+            if plan == *now {
+                continue;
+            }
+            for (i, left) in left.iter_mut().enumerate() {
+                if plan.form[i] != now.form[i] {
+                    left.retain(|l| at - l.1 <= CALM);
+                    left.push((now.form[i], at));
+                }
+            }
+            steps.push((at, plan));
+        }
+        Ladder(steps)
+    }
+
+    pub fn at(&self, groups: &[GroupIn], avail: f32, m: &Metrics) -> Layout {
+        let n = self.0.partition_point(|s| s.0 <= avail).max(1);
+        self.0.get(n - 1).map(|(_, plan)| place(groups, plan, m)).unwrap_or_default()
+    }
+}
+
+/// `next` may follow `now`: no group returns to a form it left a moment ago, and none folds that
+/// would have room again a few points further on.
+fn calm(known: &Widths, now: &Plan, next: &Plan, left: &[Vec<(Form, f32)>], at: f32) -> bool {
+    if now.overflow_from != next.overflow_from {
+        return true;
+    }
+    let width = |plan: &Plan, i: usize| known.get(i, plan.form[i]);
+    let used = total(&(0..left.len()).map(|i| width(next, i)).collect::<Vec<_>>(), known.m);
+    (0..left.len()).filter(|&i| now.form[i] != next.form[i]).all(|i| {
+        let back = left[i].iter().any(|l| l.0 == next.form[i] && at - l.1 <= CALM);
+        let gain = width(now, i) - width(next, i);
+        !back && (gain <= 0.0 || used + gain > at + CALM)
+    })
+}
+
+/// `now` with every group opened that fits in `avail` points, nothing folded.
+fn opened(known: &Widths, now: &Plan, avail: f32, min: Stage) -> Plan {
+    let form = now.form.clone();
+    let widths = (0..form.len()).map(|i| known.get(i, form[i])).collect();
+    let mut fill = Fill { known, avail, min, form, widths };
+    fill.open();
+    Plan { form: fill.form, ..now.clone() }
+}
+
+/// How the groups stand from one width on.
+#[derive(Clone, Debug, PartialEq)]
+struct Plan {
+    form: Vec<Form>,
+    step: Vec<Stage>,
+    overflow_from: usize,
+}
+
+/// Widths of the groups in every form asked for, each measured once per layout.
+struct Widths<'a> {
+    groups: &'a [GroupIn],
+    m: &'a Metrics,
+    of: std::cell::RefCell<std::collections::HashMap<(usize, u8, usize), f32>>,
+    /// The next width at which anything can change: the least one asked for and not given.
+    next: std::cell::Cell<f32>,
+}
+
+impl Widths<'_> {
+    fn get(&self, i: usize, f: Form) -> f32 {
+        let key = (i, f.stage as u8, f.lead);
+        *self.of.borrow_mut().entry(key).or_insert_with(|| group_form(&self.groups[i], f, self.m).0)
+    }
+
+    fn fits(&self, need: f32, avail: f32) -> bool {
+        if need > avail {
+            self.next.set(self.next.get().min(need));
+        }
+        need <= avail
+    }
+}
+
+/// The arrangement for exactly `avail` points. Collapse steps (one group, one stage) run in
+/// [`step_key`] order until the band fits; then [`Fill`] gives the free width back.
+fn arrange(known: &Widths, avail: f32, min: Stage) -> Plan {
+    let (groups, m) = (known.groups, known.m);
     let min = min.min(Stage::IconOnly);
     let mut stage: Vec<Stage> = vec![min; groups.len()];
     let mut step = stage.clone();
-    let width_of = |i: usize, s: Stage| group_at(&groups[i], s, m).0;
+    let width_of = |i: usize, s: Stage| known.get(i, Form { stage: s, lead: groups[i].items.len() });
     let mut widths: Vec<f32> = (0..groups.len()).map(|i| width_of(i, stage[i])).collect();
     let mut steps: Vec<(usize, Stage)> = (0..groups.len())
         .flat_map(|i| Stage::ALL[1..].iter().map(move |&s| (i, s)))
@@ -397,7 +593,7 @@ pub fn layout(groups: &[GroupIn], avail: f32, min: Stage, m: &Metrics) -> Layout
             .then(b.cmp(&a))
     });
     for (i, s) in steps {
-        if total(&widths, m) <= avail {
+        if known.fits(total(&widths, m), avail) {
             break;
         }
         if step[i] >= s || !groups[i].allows(s) {
@@ -416,34 +612,186 @@ pub fn layout(groups: &[GroupIn], avail: f32, min: Stage, m: &Metrics) -> Layout
         stage[i] = s;
         widths[i] = w;
     }
-    let mut cap = min;
-    for i in shrink_order(groups).into_iter().rev() {
-        let ok = |s: &&Stage| **s >= cap && **s < stage[i] && groups[i].allows(**s);
-        for &s in Stage::ALL.iter().filter(ok) {
-            let w = width_of(i, s);
-            if total(&widths, m) - widths[i] + w <= avail {
-                stage[i] = s;
-                widths[i] = w;
+    let form = (0..groups.len()).map(|i| Form { stage: stage[i], lead: groups[i].items.len() }).collect();
+    let mut fill = Fill { known, avail, min, form, widths };
+    fill.run();
+    let Fill { form, widths, .. } = fill;
+    let mut overflow_from = groups.len();
+    if !known.fits(total(&widths, m), avail) {
+        overflow_from = fitting(known, &widths, avail);
+    }
+    Plan { form, step, overflow_from }
+}
+
+/// Hands the free width of the band out again after the collapse steps.
+struct Fill<'a> {
+    known: &'a Widths<'a>,
+    avail: f32,
+    min: Stage,
+    form: Vec<Form>,
+    widths: Vec<f32>,
+}
+
+impl Fill<'_> {
+    /// Commands come back by use over all groups: a rank of every group before the next rank,
+    /// the more important group first. Rarely used groups open last.
+    fn run(&mut self) {
+        let mut order = shrink_order(self.known.groups);
+        order.reverse();
+        order.retain(|&i| !self.known.groups[i].low_use);
+        // some group had to fold: the room is given out anew, by command and not by group
+        if (0..self.form.len()).any(|i| self.folded(i)) {
+            for &i in &order {
+                let lead = self.known.groups[i].items.len();
+                let folded = Form { stage: Stage::Collapsed, lead };
+                let w = self.known.get(i, folded);
+                if lead > 1 && w < self.widths[i] {
+                    self.form[i] = folded;
+                    self.widths[i] = w;
+                }
+            }
+        }
+        // the daily commands first, in their order over all groups and in the narrowest form
+        let mut daily: Vec<(u8, usize)> = (order.iter())
+            .flat_map(|&i| self.known.groups[i].items.iter().filter_map(move |it| Some((it.daily?, i))))
+            .collect();
+        daily.sort_unstable();
+        let mut count = vec![0; self.form.len()];
+        for &(_, i) in &daily {
+            count[i] += 1;
+            if !self.narrowest(i, count[i]) {
                 break;
             }
         }
-        cap = cap.max(stage[i]);
+        // then with large buttons, the group of the most used command first
+        for &(_, i) in &daily {
+            self.enlarge_lead(i);
+        }
+        // then the main tool of every group, then the rest of all groups by their rank: one fixed
+        // order, cut off where the room ends
+        let tops = order.iter().map(|&i| (i, self.known.groups[i].priority()));
+        let rest = (1..=9).flat_map(|r| order.iter().map(move |&i| (i, r)));
+        for (i, rank) in tops.chain(rest).collect::<Vec<_>>() {
+            let shown = |it: &&ItemIn| it.daily.is_some() || it.priority <= rank;
+            let n = self.known.groups[i].items.iter().filter(shown).count();
+            if !self.lead(i, n) {
+                break;
+            }
+        }
+        self.open();
     }
-    let mut overflow_from = groups.len();
-    if total(&widths, m) > avail {
-        overflow_from = fitting(&widths, avail, m);
+
+    /// Opens every folded group that fits whole and enlarges the open ones, the rare groups last.
+    fn open(&mut self) {
+        let mut order = shrink_order(self.known.groups);
+        order.reverse();
+        let (rare, order): (Vec<usize>, Vec<usize>) =
+            order.into_iter().partition(|&i| self.known.groups[i].low_use);
+        // a larger stage can be narrower (restacked buttons), so what it frees is offered again
+        loop {
+            let before = self.form.clone();
+            order.iter().for_each(|&i| self.whole(i));
+            order.iter().for_each(|&i| self.enlarge(i));
+            if self.form == before {
+                break;
+            }
+        }
+        for &i in &rare {
+            self.whole(i);
+            self.enlarge(i);
+        }
     }
-    place(groups, &stage, &step, overflow_from, m)
+
+    /// A group shown whole goes back to the first stage that fits.
+    fn enlarge(&mut self, i: usize) {
+        if !self.folded(i) {
+            self.stage(i, self.form[i].stage);
+        }
+    }
+
+    fn take(&mut self, i: usize, f: Form) -> bool {
+        let w = self.known.get(i, f);
+        let fits = self.known.fits(total(&self.widths, self.known.m) - self.widths[i] + w, self.avail);
+        if fits {
+            self.form[i] = f;
+            self.widths[i] = w;
+        }
+        fits
+    }
+
+    fn folded(&self, i: usize) -> bool {
+        self.form[i].stage == Stage::Collapsed || self.form[i].lead < self.known.groups[i].items.len()
+    }
+
+    /// All buttons of group `i` at the first stage before `end` that fits.
+    fn stage(&mut self, i: usize, end: Stage) -> bool {
+        let lead = self.known.groups[i].items.len();
+        let (min, groups) = (self.min, self.known.groups);
+        Stage::ALL
+            .into_iter()
+            .filter(|&s| s >= min && s < end && groups[i].allows(s))
+            .any(|stage| self.take(i, Form { stage, lead }))
+    }
+
+    /// Opens a folded group when all of it fits.
+    fn whole(&mut self, i: usize) {
+        if self.folded(i) {
+            self.stage(i, Stage::Collapsed);
+        }
+    }
+
+    /// The `n` most used buttons of a folded group, the rest in its "More" list; false when the
+    /// room ended before the last of them.
+    fn lead(&mut self, i: usize, n: usize) -> bool {
+        let len = self.known.groups[i].items.len();
+        if n == 0 || !self.folded(i) {
+            return true;
+        }
+        if n + MORE_MIN > len {
+            return self.stage(i, Stage::Collapsed);
+        }
+        let have = if self.form[i].stage == Stage::Collapsed { 0 } else { self.form[i].lead };
+        let stage = if have == 0 { self.min } else { self.form[i].stage };
+        (have + 1..=n).all(|lead| self.take(i, Form { stage, lead }))
+    }
+
+    /// The `n` most used buttons of a folded group in the narrowest labelled form.
+    fn narrowest(&mut self, i: usize, n: usize) -> bool {
+        let len = self.known.groups[i].items.len();
+        let lead = if n + MORE_MIN > len { len } else { n };
+        if !self.folded(i) {
+            return true;
+        }
+        let (min, known) = (self.min, self.known);
+        let forms = Stage::ALL.into_iter().filter(|&s| s >= min && s != Stage::Collapsed && known.groups[i].allows(s));
+        let narrow = forms
+            .map(|stage| Form { stage, lead })
+            .min_by(|a, b| known.get(i, *a).total_cmp(&known.get(i, *b)));
+        narrow.is_some_and(|f| self.take(i, f))
+    }
+
+    /// The buttons a partly shown group has, at the first stage that fits.
+    fn enlarge_lead(&mut self, i: usize) {
+        let now = self.form[i];
+        if now.stage == Stage::Collapsed {
+            return;
+        }
+        let (min, groups) = (self.min, self.known.groups);
+        Stage::ALL
+            .into_iter()
+            .filter(|&s| s >= min && s < now.stage && groups[i].allows(s))
+            .any(|stage| self.take(i, Form { stage, lead: now.lead }));
+    }
 }
 
 /// Groups `[..n]` that fit beside the trailing menu.
-fn fitting(widths: &[f32], avail: f32, m: &Metrics) -> usize {
-    let room = avail - m.overflow_w - m.group_gap;
+fn fitting(known: &Widths, widths: &[f32], avail: f32) -> usize {
+    let m = known.m;
     let mut used = 0.0;
     let mut n = 0;
     for (i, w) in widths.iter().enumerate() {
         let next = used + if i > 0 { m.group_gap } else { 0.0 } + w;
-        if next > room {
+        if !known.fits(next + m.overflow_w + m.group_gap, avail) {
             break;
         }
         used = next;
@@ -452,54 +800,20 @@ fn fitting(widths: &[f32], avail: f32, m: &Metrics) -> usize {
     n
 }
 
-/// Every group's widest input over the shipped languages: `sets[l][g]` is group `g` measured in
-/// language `l` (same commands, same order). Stages chosen on it hold in every language.
-pub fn widest(sets: &[Vec<GroupIn>]) -> Vec<GroupIn> {
-    let mut out = sets.first().cloned().unwrap_or_default();
-    for set in sets.iter().skip(1) {
-        for (o, g) in out.iter_mut().zip(set) {
-            o.title_w = o.title_w.max(g.title_w);
-            o.collapsed_w = o.collapsed_w.max(g.collapsed_w);
-            for (a, b) in o.items.iter_mut().zip(&g.items) {
-                a.label_w = a.label_w.max(b.label_w);
-                a.large_w = a.large_w.max(b.large_w);
-            }
-        }
-    }
-    out
-}
-
-/// As [`layout`], with the stages chosen on `basis` (see [`widest`]) and the buttons measured
-/// from `groups`: at one window width every language draws each group at the same stage, and a
-/// shorter language is not padded to the longer one. `basis` is never narrower than `groups`.
-pub fn layout_by(
-    basis: &[GroupIn],
-    groups: &[GroupIn],
-    avail: f32,
-    min: Stage,
-    m: &Metrics,
-) -> Layout {
-    let b = layout(basis, avail, min, m);
-    let stage: Vec<Stage> = b.groups.iter().map(|g| g.stage).collect();
-    let step: Vec<Stage> = b.groups.iter().map(|g| g.step).collect();
-    place(groups, &stage, &step, b.overflow_from, m)
-}
-
 /// Frames and buttons of groups `[..overflow_from]` at their stages, left to right.
 fn place(
     groups: &[GroupIn],
-    stage: &[Stage],
-    step: &[Stage],
-    overflow_from: usize,
+    Plan { form, step, overflow_from }: &Plan,
     m: &Metrics,
 ) -> Layout {
+    let overflow_from = *overflow_from;
     let mut out = Vec::new();
     let mut x = 0.0;
     for (i, g) in groups.iter().enumerate().take(overflow_from) {
-        let (w, items, collapsed_rect) = group_at(g, stage[i], m);
+        let (w, items, collapsed_rect, more) = group_form(g, form[i], m);
         let shift = vec2(x, 0.0);
         out.push(GroupOut {
-            stage: stage[i],
+            stage: form[i].stage,
             step: step[i],
             x,
             w,
@@ -511,6 +825,7 @@ fn place(
                 })
                 .collect(),
             collapsed_rect: collapsed_rect.map(|r| r.translate(shift)),
+            more: more.map(|r| r.translate(shift)),
         });
         x += w + m.group_gap;
     }
@@ -717,6 +1032,7 @@ mod tests {
         ItemIn {
             size,
             priority: prio,
+            daily: None,
             split: false,
             label_w,
             large_w: wrap2(&[label_w], 4.0, false, &m).w,
@@ -862,6 +1178,8 @@ mod tests {
         assert!(g0.items[1..].iter().all(|p| p.size == Size::Small));
     }
 
+    /// A rare group takes no room a group in use needs: it is open beside a reduced one only
+    /// where folding it would not make the other whole, or would for less than [`CALM`] points.
     #[test]
     fn low_use_group_collapses_before_any_label_goes() {
         let m = Metrics::default();
@@ -890,11 +1208,89 @@ mod tests {
             // the low-use group is never icon-only, whatever the width
             assert!(matches!(l.groups[1].stage, Stage::Full | Stage::Collapsed), "w {w}");
             collapsed |= l.groups[1].stage == Stage::Collapsed;
-            if l.groups[0].stage > Stage::Full {
-                assert_eq!(l.groups[1].stage, Stage::Collapsed, "w {w}: label lost first");
+            if l.groups[0].stage > Stage::Full && l.groups[1].stage == Stage::Full {
+                let whole = group_at(&gs[0], Stage::Full, &m).0;
+                let folded = group_at(&gs[1], Stage::Collapsed, &m).0;
+                assert!(whole + m.group_gap + folded > w - CALM, "w {w}: label lost first");
             }
         }
         assert!(collapsed);
+    }
+
+    /// Point by point over all widths: nothing overflows the band, no folded group would fit, and
+    /// none returns to the form it had a few points before.
+    #[test]
+    fn a_ladder_fits_and_does_not_flicker() {
+        let m = Metrics::default();
+        let gs: Vec<GroupIn> = (0..7u8)
+            .map(|g| {
+                let button = |i: u8| {
+                    let size = if i == 0 { Size::Large } else { Size::Medium };
+                    it(size, 1 + (g + i) % 6, 30.0 + f32::from((g * 31 + i * 17) % 47))
+                };
+                grp((0..3 + g % 4 * 2).map(button).collect())
+            })
+            .collect();
+        let ladder = Ladder::new(&gs, Stage::Full, &m);
+        let mut runs: Vec<Vec<((Stage, usize), f32)>> = vec![vec![]; gs.len()];
+        for w in (0..12_000).map(|w| w as f32 * 0.25) {
+            let l = ladder.at(&gs, w, &m);
+            if w % 250.0 == 0.0 {
+                assert_eq!(l, layout(&gs, w, Stage::Full, &m), "w {w}");
+            }
+            if l.overflow_from < gs.len() {
+                continue;
+            }
+            assert!(l.width <= w, "w {w}: {}", l.width);
+            for (i, g) in l.groups.iter().enumerate() {
+                if g.items.len() < gs[i].items.len() {
+                    for s in Stage::ALL.into_iter().filter(|&s| s != Stage::Collapsed && gs[i].allows(s)) {
+                        let need = group_at(&gs[i], s, &m).0 - g.w;
+                        assert!(l.width + need > w, "w {w}: group {i} folded, {s:?} fits");
+                    }
+                }
+                let now = (g.stage, g.items.len());
+                if runs[i].last().is_some_and(|r| r.0 == now) {
+                    continue;
+                }
+                if let [.., before, (_, since)] = runs[i][..] {
+                    assert!(before.0 != now || w - since > CALM, "w {w}: group {i} back at {now:?}");
+                }
+                runs[i].push((now, w));
+            }
+        }
+        assert!(runs.iter().all(|r| r.len() > 1));
+    }
+
+    /// Daily commands take the small labelled form and stay outside while the others, of their
+    /// own group or another, are in the "More" lists.
+    #[test]
+    fn daily_commands_go_into_the_more_list_last() {
+        let m = Metrics::default();
+        let group = |first: u8| {
+            let button = |i: u8| ItemIn {
+                daily: (i < 2).then_some(first + i),
+                ..it(if i < 2 { Size::Large } else { Size::Medium }, 2 + i % 3, 60.0)
+            };
+            grp((0..8).map(button).collect())
+        };
+        let gs = vec![group(0), group(2)];
+        let whole = layout(&gs, 10_000.0, Stage::Full, &m).width;
+        let small = Form { stage: Stage::NoLarge, lead: 2 };
+        let least = gs.iter().map(|g| group_form(g, small, &m).0).sum::<f32>() + m.group_gap;
+        assert!(least < whole);
+        let (mut large, mut medium) = (false, false);
+        for w in (least as usize + 1)..=(whole as usize + 1) {
+            let l = layout(&gs, w as f32, Stage::Full, &m);
+            for g in &l.groups {
+                for i in 0..2 {
+                    let p = g.items.iter().find(|p| p.item == i).unwrap_or_else(|| panic!("w {w}: {i} hidden"));
+                    large |= p.size == Size::Large;
+                    medium |= p.size == Size::Medium;
+                }
+            }
+        }
+        assert!(large && medium, "both forms are used");
     }
 
     #[test]
