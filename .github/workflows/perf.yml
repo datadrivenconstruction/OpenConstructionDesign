@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest]
-        part: [n20, n100, mem]
+        part: [n100, mem]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
     defaults:
@@ -85,6 +85,12 @@ jobs:
           """
           open(p,"w",encoding="utf-8",newline="").write(s)
           P
+            # the same repair with less built data waiting: 8 MB as it is, then 4 and 2
+            case $k in
+              3) sed -i 's/BUILT_MAX: u64 = 8 << 20/BUILT_MAX: u64 = 4 << 20/' "../t$k/crates/render/src/chunk_build.rs";;
+              4) sed -i 's/BUILT_MAX: u64 = 8 << 20/BUILT_MAX: u64 = 2 << 20/' "../t$k/crates/render/src/chunk_build.rs";;
+            esac
+            grep -n "BUILT_MAX: u64" "../t$k/crates/render/src/chunk_build.rs" || true
             # no unit of the version before is taken for this one's
             rm -rf target/release/.fingerprint/ddc-* target/release/examples
             (cd "../t$k" && cargo build -q --release --locked -p ddc-render --example frames_probe)
@@ -93,7 +99,7 @@ jobs:
           done
           sha256sum ../bin/p*
         env:
-          COMMITS: a8b4c910992fe0ea576246ad6c269e8a7c7b428d 3ccc3075a1bb6b1e938c8165d64611a7785404f6
+          COMMITS: a8b4c910992fe0ea576246ad6c269e8a7c7b428d 3ccc3075a1bb6b1e938c8165d64611a7785404f6 3ccc3075a1bb6b1e938c8165d64611a7785404f6 3ccc3075a1bb6b1e938c8165d64611a7785404f6
           EXE: ${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: loading, frame by frame
         timeout-minutes: 85
@@ -104,9 +110,10 @@ jobs:
           case $PART in
             n20) A="20000 640 360"; T="1 2 3";;
             n100) A="100000 640 360"; T="1";;
-            mem) A="250000 160 90"; T="1";;
+            mem) A="250000 160 90"; T="1 2 3";;
           esac
-          for t in $T; do for k in 1 2; do
+          for t in $T; do for k in 1 2 3 4; do
+            [ $PART.$k.$t != n100.1.1 ] || continue
             echo "== commit$k $PART $t"
             PICTURE="pic$k.raw" python - "../bin/p$k$EXE" "commit$k" $A <<'P'
           import subprocess, sys, ctypes, ctypes.wintypes as w
@@ -125,6 +132,8 @@ jobs:
           done; done
           python - <<'P'
           import os
-          a, b = (open(f"pic{k}.raw", "rb").read() if os.path.exists(f"pic{k}.raw") else b"" for k in (1, 2))
-          print("PICTURES", len(a), len(b), "differing bytes", sum(x != y for x, y in zip(a, b)), "largest", max((abs(x - y) for x, y in zip(a, b)), default=None))
+          pics = {k: open(f"pic{k}.raw", "rb").read() for k in (1, 2, 3, 4) if os.path.exists(f"pic{k}.raw")}
+          first = min(pics)
+          for k, b in pics.items():
+              print("PICTURES", first, k, len(b), "differing bytes", sum(x != y for x, y in zip(pics[first], b)) + abs(len(b) - len(pics[first])))
           P
