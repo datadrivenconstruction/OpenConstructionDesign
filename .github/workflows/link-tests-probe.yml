@@ -1,0 +1,38 @@
+name: link tests probe
+# PROBE, not for merge: the tests behind features that no job runs, before and after the repair
+on:
+  push:
+    branches: [fix/gen-country-probe-213]
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  link:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: false
+      - uses: mozilla-actions/sccache-action@v0.0.9
+      - name: ddc-cli with link, repaired then as in 2.1.2
+        run: |
+          export SCCACHE_GHA_ENABLED=true RUSTC_WRAPPER=sccache
+          echo "== repaired"
+          cargo test --locked -p ddc-cli --features link --no-fail-fast 2>&1 | tee after.log | grep -E "^test .*FAILED|^test result|panicked|Running|error" || true
+          git checkout -q 0a23952669ad60e5a81d53b024a4e2a550a8ce96
+          echo "== 2.1.2"
+          cargo test --locked -p ddc-cli --features link --no-fail-fast 2>&1 | tee before.log | grep -E "^test .*FAILED|^test result|panicked|Running|error" || true
+          grep -q "fields_the_generator_cannot_use_are_listed_never_dropped ... ok" after.log
