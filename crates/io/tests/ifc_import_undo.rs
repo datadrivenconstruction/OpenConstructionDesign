@@ -624,6 +624,9 @@ fn undo_of_an_import_takes_two_zones_of_one_id_back() {
 /// Tables an undone import may leave changed, each with the reason.
 const NOT_CONTENT: &[(&str, &str)] = &[("op", "the undo log itself")];
 
+/// Columns left out of the comparison, each with its reason; the rows still count.
+const NOT_COMPARED: &[(&str, &str, &str)] = &[("src_batch", "at", "the second an import ran, a redo runs later")];
+
 /// Rows of every table of the project but [`NOT_CONTENT`]; an empty table is as good as none.
 fn project(m: &Model) -> BTreeMap<String, Vec<String>> {
     let tables: Vec<String> = m
@@ -637,7 +640,16 @@ fn project(m: &Model) -> BTreeMap<String, Vec<String>> {
     tables
         .into_iter()
         .filter(|t| !NOT_CONTENT.iter().any(|n| n.0 == t))
-        .map(|t| (t.clone(), rows(m, &[&format!("SELECT * FROM \"{t}\"")])))
+        .map(|t| {
+            let mut st = m.sql().prepare("SELECT name FROM pragma_table_info(?1)").unwrap();
+            let names = st.query_map([&t], |r| r.get::<_, String>(0)).unwrap().map(|c| c.unwrap());
+            let cols: Vec<String> = names
+                .filter(|c| !NOT_COMPARED.iter().any(|n| n.0 == t && n.1 == c))
+                .map(|c| format!("\"{c}\""))
+                .collect();
+            let all = rows(m, &[&format!("SELECT {} FROM \"{t}\"", cols.join(","))]);
+            (t, all)
+        })
         .filter(|(_, rows)| !rows.is_empty())
         .collect()
 }
