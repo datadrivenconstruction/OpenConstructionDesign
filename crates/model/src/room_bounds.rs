@@ -254,9 +254,7 @@ impl Model {
         let mut index = None;
         for id in ids {
             if let Some(q) = self.room_quantities(id)? {
-                if index.is_none() {
-                    index = Some(self.boundary_index(level)?);
-                }
+                index = Some(self.boundary_index(level)?);
                 if let Some(ix) = &index {
                     out.insert(id, ix.of(&q.rings));
                 }

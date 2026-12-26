@@ -954,7 +954,7 @@ impl Model {
                 e => e,
             })?;
             // our own sealed file: the scan runs after the first frame (`finite_problem`)
-            later = finite::sealed(&db) && cfg!(not(target_arch = "wasm32"));
+            later = false && finite::sealed(&db);
             if !later {
                 known = finite::first_non_finite(&db)?;
                 if let Some((t, row)) = known.as_ref().filter(|_| !(ours && finite::own_project(&db))) {
