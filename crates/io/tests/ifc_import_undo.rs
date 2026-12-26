@@ -830,6 +830,8 @@ fn undo_of_an_import_leaves_no_trace() {
     one = project(&m);
     read(&mut m, &second);
     let two = untimed(&m);
+    let masses = rows(&m, &["SELECT name FROM mass"]);
+    assert!(masses.len() == 2 && masses[1].contains("Tower"), "the second file changes the first mass: {masses:?}");
     m.undo().unwrap();
     same(&project(&m), &one, "the second import undone");
     read(&mut m, &second);
