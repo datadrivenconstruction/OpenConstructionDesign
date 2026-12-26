@@ -298,34 +298,18 @@ fn walls_stay_on_a_roof_edited_here_that_the_file_no_longer_has() {
     }
 }
 
-/// Four walls under a roof that slopes one way, as a single plate.
-fn shed() -> Model {
-    let mut m = Model::open(":memory:").unwrap();
-    let level = m.add_level("L1", 0.0).unwrap();
-    let slab_type = m.add_slab_type("Roof", &[LayerSpec { material: "Timber".into(), thickness: 0.2 }]).unwrap();
-    let wall_type = m.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
-    let p = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
-    for i in 0..4 {
-        let s = WallSpec { level, wall_type, a: p[i], b: p[(i + 1) % 4], base_offset: 0.0, height: 3.0, offset0: None };
-        m.add_wall(&s).unwrap();
-    }
-    let kind = RoofKind::Footprint { ring: p.to_vec(), slopes: vec![Some(20.0), None, None, None], mansard: None };
-    m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.4, fascia: 0.0, kind }).unwrap();
-    assert!(linked(&m) > 0, "linked at first");
-    m
-}
-
 #[test]
 fn walls_stay_on_a_roof_made_here_from_a_mesh() {
     for schema in SCHEMAS {
-        let t = text(&shed(), schema);
+        // two slopes in one body, moved off what the file states of them: no roof is read from it
+        let t = text(&house(false).0, schema);
         let as_mesh = raise(&t, "IFCROOF", 1.0);
         let mut back = read(&as_mesh);
         assert_eq!(linked(&back), 0, "{schema:?}: the roof is a mesh");
         let meshes = back.mesh_ids(None, None).unwrap();
         assert_eq!(meshes.len(), 1, "{schema:?}: the roof is a mesh");
         let ring = vec![v2(-0.4, -0.4), v2(10.4, -0.4), v2(10.4, 8.4), v2(-0.4, 8.4)];
-        let fit = Fit::Roof { ring, eave: 0, slope_deg: 20.0, base_z: 4.0, thickness: 0.2 };
+        let fit = Fit::Roof { ring, eave: 0, slope_deg: 20.0, base_z: 4.5, thickness: 0.2 };
         let made = back.convert_meshes(&[(meshes[0], fit)], false).unwrap();
         assert_eq!(made.done.first().map(|c| c.table), Some("roof"), "{schema:?}: {:?}", made.failed);
         let roof = made.done[0].id;
@@ -369,18 +353,19 @@ fn a_top_kept_against_the_file_keeps_its_roof() {
 }
 
 #[test]
-fn a_deleted_roof_lets_its_walls_go_until_it_is_back() {
+fn a_roof_missing_from_the_file_stays_with_its_walls() {
     for schema in SCHEMAS {
         let t = text(&house(true).0, schema);
         let mut back = read(&t);
         assert!(linked(&back) > 0, "{schema:?}: linked at first");
         let before = links(&back);
         again(&mut back, &silent(&other_roof(&t)));
-        assert_eq!(links(&back), before, "{schema:?}: a missing roof is only reported");
+        assert_eq!(links(&back), before, "{schema:?}: reported only");
+        // an import deletes no roof, also when told to delete what is missing
         again_deleting(&mut back, &silent(&other_roof(&t)));
-        assert_eq!(linked(&back), 0, "{schema:?}: the roof was deleted");
+        assert_eq!(links(&back), before, "{schema:?}: told to delete");
         again(&mut back, &t);
-        assert_eq!(linked(&back), linked(&read(&t)), "{schema:?}: the roof is back");
+        assert_eq!(links(&back), before, "{schema:?}: the roof is back");
     }
 }
 
