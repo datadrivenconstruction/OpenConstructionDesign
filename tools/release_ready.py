@@ -90,7 +90,7 @@ def problems(folder, tag, expected):
 
 def release(repo, tag):
     """The one release of the tag, a draft included, or None."""
-    found = [r for r in ci_skip.api(f"repos/{repo}/releases?per_page=100", "") if r["tag_name"] == tag]
+    found = [r for r in api(f"repos/{repo}/releases?per_page=100", "") if r["tag_name"] == tag]
     if len(found) > 1:
         raise Refused(f"{len(found)} releases are named {tag}")
     return found[0] if found else None
@@ -113,8 +113,40 @@ def prepare(repo, tag, sha, run=sh):
         run(["gh", "release", "delete", tag, "-R", repo, "--yes"])
 
 
+def api(path, key):
+    """No answer is no verdict: a refused request must not read as a run that is missing or unchecked."""
+    try:
+        return ci_skip.api(path, key)
+    except (subprocess.SubprocessError, OSError, ValueError) as e:
+        raise Refused(f"not known, GitHub did not answer {path}: {(getattr(e, 'stderr', None) or str(e)).strip()[:200]}") from e
+
+
+def jobs_of(repo, r):
+    """The jobs of a finished attempt never change: with OCD_RUN_CACHE=<dir> they are asked for once."""
+    folder, n = os.environ.get("OCD_RUN_CACHE"), r.get("run_attempt", 1)
+    path = folder and os.path.join(folder, f"{r['id']}-{n}.json")
+    if path and os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    jobs = api(f"repos/{repo}/actions/runs/{r['id']}/jobs?per_page=100", "jobs")
+    if path and jobs and r["status"] == "completed" and all(j["status"] == "completed" and j["run_attempt"] <= n for j in jobs):
+        os.makedirs(folder, exist_ok=True)
+        with open(f"{path}.{os.getpid()}.tmp", "w", encoding="utf-8") as f:
+            json.dump(jobs, f)
+        os.replace(f"{path}.{os.getpid()}.tmp", path)
+    return jobs
+
+
+def ci_units():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
+        return ci_skip.units(f.read())
+
+
 def full_verdict(repo, sha):
-    r = ci_skip.main_verdict(["full", repo, sha, os.environ.get("GITHUB_RUN_ID", "0")], ci_skip.find_finished)
+    runs = api(f"repos/{repo}/actions/workflows/ci.yml/runs?head_sha={sha}&per_page=100", "workflow_runs")
+    by_id = {r["id"]: r for r in runs}
+    r = ci_skip.find_finished(runs, lambda i: jobs_of(repo, by_id[i]), sha, os.environ.get("GITHUB_RUN_ID", "0"), "full", ci_units())
     return r[1] if r else None
 
 
@@ -126,10 +158,10 @@ def perf_verdict(repo, sha):
     nightly perf.yml. A perf.yml started by hand can measure something else under the same job name."""
     found = []
     for flow, prefix, events in (("ci.yml", "perf budgets / ", ("workflow_dispatch",)), ("perf.yml", "", ("schedule",))):
-        for r in ci_skip.api(f"repos/{repo}/actions/workflows/{flow}/runs?head_sha={sha}&per_page=100", "workflow_runs"):
+        for r in api(f"repos/{repo}/actions/workflows/{flow}/runs?head_sha={sha}&per_page=100", "workflow_runs"):
             if r["head_sha"] != sha or r["event"] not in events or r["status"] != "completed":
                 continue
-            jobs = [j for j in ci_skip.api(f"repos/{repo}/actions/runs/{r['id']}/jobs?per_page=100", "jobs")
+            jobs = [j for j in jobs_of(repo, r)
                     if j["name"].startswith(prefix)]
             budgets = [j["conclusion"] for j in jobs if j["name"] == prefix + BUDGETS]
             if budgets and budgets != ["skipped"]:
@@ -156,7 +188,7 @@ def did_the_night(repo, flow, source, r, want):
         return False
     if flow == "speed-bench.yml" or (flow == "ci.yml" and r["event"] == "schedule"):
         return True
-    jobs = ci_skip.api(f"repos/{repo}/actions/runs/{r['id']}/jobs?per_page=100", "jobs")
+    jobs = jobs_of(repo, r)
     if flow == "ci.yml":
         return ci_skip.is_finished(jobs, "full", want)
     if source == "perf.yml" and r["event"] != "schedule":
@@ -166,7 +198,7 @@ def did_the_night(repo, flow, source, r, want):
 
 def is_weekly(repo, r):
     """A scheduled perf.yml run that leaves the budgets out is not the nightly."""
-    jobs = ci_skip.api(f"repos/{repo}/actions/runs/{r['id']}/jobs?per_page=100", "jobs")
+    jobs = jobs_of(repo, r)
     return [j["conclusion"] for j in jobs if j["name"] == BUDGETS] == ["skipped"]
 
 
@@ -177,13 +209,11 @@ def unchecked_nights(repo, now=None, want=None):
     now, out = now or datetime.datetime.now(datetime.timezone.utc), []
     since = (now - datetime.timedelta(hours=NIGHT_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
     if want is None:
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        with open(os.path.join(root, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
-            want = ci_skip.units(f.read())
+        want = ci_units()
 
     def runs(flow, query):
         return [(source, r) for source in ((flow, "ci.yml") if flow == "perf.yml" else (flow,))
-                for r in ci_skip.api(f"repos/{repo}/actions/workflows/{source}/runs?{query}&per_page=100", "workflow_runs")
+                for r in api(f"repos/{repo}/actions/workflows/{source}/runs?{query}&per_page=100", "workflow_runs")
                 if r["event"] == "workflow_dispatch" or (r["event"] == "schedule" and source == flow)]
     for flow in NIGHTLY:
         found = runs(flow, f"branch=main&created=%3E%3D{since}")

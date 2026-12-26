@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -211,6 +212,26 @@ class Publish(unittest.TestCase):
         lost, done = self.row(1, 2, "cancelled"), self.row(2, 3, "success", event="workflow_dispatch")
         self.assertTrue(self.nights("speed-bench.yml", [("speed-bench.yml", lost)], {}))
         self.assertEqual(self.nights("speed-bench.yml", [("speed-bench.yml", lost), ("speed-bench.yml", done)], {}), [])
+
+    def test_a_refused_request_is_not_known_and_neither_a_missing_nor_a_checked_night(self):
+        no = subprocess.CalledProcessError(1, "gh", stderr="gh: API rate limit exceeded (HTTP 403)")
+        now, night = datetime.datetime(2027, 1, 10, 12, tzinfo=datetime.timezone.utc), self.row(1, 1, "cancelled")
+        for answers in ([no], [[night], no]):
+            with mock.patch.object(ci_skip, "api", side_effect=answers), self.assertRaisesRegex(rr.Refused, "not known.*HTTP 403"):
+                rr.unchecked_nights("o/r", now, fx.WANT)
+        for ask in (rr.full_verdict, rr.perf_verdict, rr.release):
+            with mock.patch.object(ci_skip, "api", side_effect=no), self.assertRaisesRegex(rr.Refused, "not known"):
+                ask("o/r", SHA)
+
+    def test_only_the_jobs_of_a_finished_attempt_are_kept(self):
+        job = {"name": "a", "status": "completed", "conclusion": "success", "run_attempt": 1}
+        run = {"id": 7, "run_attempt": 1, "status": "completed"}
+        with mock.patch.dict(os.environ, {"OCD_RUN_CACHE": os.path.join(self.folder, "cache")}):
+            for r, jobs, asked in ((run, [{**job, "status": "in_progress"}], 2), (run, [{**job, "run_attempt": 2}], 2), (run, [], 2),
+                                   ({**run, "status": "in_progress"}, [job], 2), (run, [job], 1), ({**run, "run_attempt": 2}, [job], 1)):
+                with mock.patch.object(ci_skip, "api", return_value=jobs) as api:
+                    self.assertEqual([rr.jobs_of("o/r", r), rr.jobs_of("o/r", r)], [jobs, jobs])
+                self.assertEqual(api.call_count, asked)
 
     def test_every_workflow_with_a_schedule_is_a_night_that_publish_asks_for(self):
         flows = os.path.join(rr.__file__, "..", "..", ".github", "workflows")
