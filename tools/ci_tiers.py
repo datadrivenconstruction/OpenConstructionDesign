@@ -20,7 +20,7 @@ GENERATOR_CRATES = {"ddc-gen"}
 # units of tools/ci_shard.py that run whole in the heavy tier and not in the fast one
 HEAVY_UNITS = {
     "ddc-app": {"lib:ai_tower", "lib:qa", "lib:layout", "app_ai_b", "app_ai_b:h01_tower", "app_ai_b:h11_tower",
-                "frame_budget", "perf_gate", "plan_hover_cost", "idle_repaint"},
+                "perf_gate", "plan_hover_cost", "idle_repaint"},
 }
 
 
