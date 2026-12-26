@@ -41,6 +41,9 @@ pub struct Sink {
     #[cfg(test)]
     path: PathBuf,
     writes: Arc<std::sync::atomic::AtomicUsize>,
+    /// Milliseconds each write takes on top, for the test of a slow disk.
+    #[cfg(test)]
+    slow: Arc<std::sync::atomic::AtomicU64>,
     /// Most bytes waiting in memory at once (the batch being filled plus the queue), for tests.
     peak: Arc<std::sync::atomic::AtomicUsize>,
     queued: Arc<std::sync::atomic::AtomicUsize>,
@@ -57,7 +60,14 @@ impl Sink {
         let path = ddc_model::temp_dir().join(spool_name(ddc_model::process_id(), nanos, seq));
         let file = scratch(&path)?;
         let writes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let out = Counted { file: file.try_clone()?, writes: writes.clone() };
+        #[cfg(test)]
+        let slow = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let out = Counted {
+            file: file.try_clone()?,
+            writes: writes.clone(),
+            #[cfg(test)]
+            slow: slow.clone(),
+        };
         let (tx, rx) = sync_channel::<Vec<Item>>(depth);
         let queued = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let q = queued.clone();
@@ -75,6 +85,8 @@ impl Sink {
             #[cfg(test)]
             path,
             writes,
+            #[cfg(test)]
+            slow,
             peak: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
             queued,
         })
@@ -214,11 +226,17 @@ pub fn sweep(dir: &Path) -> usize {
 struct Counted {
     file: File,
     writes: Arc<std::sync::atomic::AtomicUsize>,
+    #[cfg(test)]
+    slow: Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl Write for Counted {
     fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
         self.writes.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        #[cfg(test)]
+        std::thread::sleep(std::time::Duration::from_millis(
+            self.slow.load(std::sync::atomic::Ordering::Relaxed),
+        ));
         self.file.write(b)
     }
 
@@ -328,6 +346,25 @@ mod tests {
         (p, (0..60).map(|j| j % 50).collect())
     }
 
+    /// A disk slower than the planner fills the queue to its bound and no further.
+    #[test]
+    fn a_slow_writer_holds_the_planner_at_the_queue_bound() {
+        let budget = 8 << 20;
+        let (batch, depth) = sizing(budget);
+        let mut s = Sink::new(budget).unwrap();
+        s.slow.store(30, std::sync::atomic::Ordering::Relaxed);
+        // ~24 batches of 24 KB meshes
+        let n = 24 * batch / 24_000;
+        for _ in 0..n {
+            s.push(vec![[1.0; 3]; 1000], vec![]);
+        }
+        let peak = s.peak_bytes();
+        assert!(peak <= (depth + 2) * batch, "{peak} of {batch} x {depth}");
+        // the planner did run ahead: the queue was full
+        assert!(peak > (depth + 1) * batch, "{peak} of {batch} x {depth}");
+        assert_eq!(s.finish().unwrap().offs.len(), n);
+    }
+
     #[test]
     fn spooled_bytes_equal_row_bytes() {
         let mut s = Sink::new(1).unwrap();
@@ -359,9 +396,9 @@ mod tests {
             peak
         };
         let (a, b) = (held(20_000), held(80_000));
-        // 4x the meshes: at most the batch-and-queue bound, never 4x
-        assert!(b as f64 <= a as f64 * 1.3, "{a} -> {b}");
-        assert!(b <= 4 * sizing(8 << 20).0, "{b}");
+        // fill levels follow the writer's speed; the bound does not follow the mesh count
+        let (batch, depth) = sizing(8 << 20);
+        assert!(a.max(b) <= (depth + 2) * batch, "{a} -> {b}");
     }
 
     /// The child process exits with a sink open: nothing closes it but the system.
