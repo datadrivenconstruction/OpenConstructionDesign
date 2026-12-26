@@ -311,10 +311,6 @@ thread_local! {
     pub(crate) static MOVED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// Ends a restore statement in memory with the order its image was taken in; the journal drops it.
-const STAMP: &str = "/*taken ";
-static TAKEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
 #[derive(Default)]
 pub(crate) struct Inv(Vec<(String, Vec<Value>)>);
 
@@ -397,9 +393,8 @@ impl Inv {
             .collect::<Vec<_>>()
             .join(",");
         let sql = format!(
-            "INSERT OR REPLACE INTO {table}({}) VALUES ({ph}){STAMP}{}*/",
-            cols.join(","),
-            TAKEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            "INSERT OR REPLACE INTO {table}({}) VALUES ({ph})",
+            cols.join(",")
         );
         let rows = st.query_map(params_from_iter(args.iter()), |r| {
             (0..n)
@@ -426,28 +421,10 @@ impl Inv {
         self.0.iter().filter_map(row).collect()
     }
 
-    /// Parts of one step list their snapshots of a row in either order, and undo replays top to
-    /// bottom: the last restore of a row takes the image saved first, the state before the step.
     pub(crate) fn encode(&self) -> String {
-        // (table, rowid) -> (stamp and place of the oldest image, place of the last restore)
-        let mut rows = std::collections::HashMap::new();
-        for (i, (sql, args)) in self.0.iter().enumerate() {
-            let (Some((head, taken)), Some(Value::Integer(r))) = (sql.split_once(STAMP), args.first()) else {
-                continue;
-            };
-            let Some((table, _)) = head.split_once('(') else { continue };
-            let taken: u64 = taken.trim_end_matches("*/").parse().unwrap_or(u64::MAX);
-            let row = rows.entry((table, *r)).or_insert((taken, i, i));
-            if taken < row.0 {
-                (row.0, row.1) = (taken, i);
-            }
-            row.2 = i;
-        }
-        let first: std::collections::HashMap<usize, usize> = rows.values().map(|r| (r.2, r.1)).collect();
-        let items = (0..self.0.len()).map(|i| {
-            let (s, a) = &self.0[*first.get(&i).unwrap_or(&i)];
+        let items = self.0.iter().map(|(s, a)| {
             J::Array(vec![
-                J::String(s.split_once(STAMP).map_or(s.as_str(), |x| x.0).to_string()),
+                J::String(s.clone()),
                 J::Array(a.iter().map(to_json).collect()),
             ])
         });
