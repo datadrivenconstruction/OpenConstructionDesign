@@ -2,7 +2,11 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Wall finishes of a room under a roof end at the roof's underside.
 
+use ddc_geom::mesh::Mesh;
+use ddc_geom::v3;
+
 use crate::checks::norm_pack::PackSet;
+use crate::finishes::side_area;
 use crate::{LayerSpec, Model, RoofKind, RoofSpec, RoomSpec, WallSpec};
 
 /// Roof build-up, m.
@@ -109,4 +113,69 @@ fn a_curved_wall_keeps_its_length_under_a_roof() {
     let full = m.room_quantities(f[0].room).unwrap().unwrap().perimeter * h;
     let less = full - f[0].wall_area;
     assert!((-1e-6..2e-4).contains(&less), "{less} m2 less than {full}");
+}
+
+/// The roof cuts off a strip thinner than a hair along the eaves.
+#[test]
+fn a_hair_thin_strip_along_a_wall_adds_no_wall() {
+    let (c, k) = eave(35.0);
+    let h = c + 0.1 * k + 1e-5;
+    let m = house(h, Some((10.0, 3.0, gable())));
+    let want = 2.0 * (9.8 + 7.8) * h;
+    check(&m, want);
+}
+
+#[test]
+fn walls_around_a_core_inside_the_room_count_once() {
+    let (c, k) = eave(35.0);
+    let h = c + 0.1 * k + 1e-5;
+    let mut m = house(h, Some((10.0, 3.0, gable())));
+    let level = m.level_list().unwrap()[0].0;
+    let wall_type: i64 = m.db.query_row("SELECT min(wtype) FROM wall", [], |r| r.get(0)).unwrap();
+    let p = [(6.0, 2.0), (9.0, 2.0), (9.0, 5.0), (6.0, 5.0)];
+    for i in 0..4 {
+        m.add_wall(&WallSpec { a: p[i], b: p[(i + 1) % 4], level, base_offset: 0.0, height: 6.0, wall_type, offset0: None }).unwrap();
+    }
+    let f = m.room_finishes(&PackSet::shipped().resolve("generic").unwrap()).unwrap();
+    let want = (2.0 * (9.8 + 7.8) + 4.0 * 3.2) * h;
+    assert!((f[0].wall_area - want).abs() < 1e-3, "walls {} vs {want}", f[0].wall_area);
+}
+
+/// Closed prisms 3 m high over the cells of a grid, side by side with all their inner faces;
+/// `void` is the cell left out.
+fn prisms(xs: &[f64], ys: &[f64], void: Option<(usize, usize)>) -> Mesh {
+    let mut m = Mesh::default();
+    for i in 0..xs.len() - 1 {
+        for j in (0..ys.len() - 1).filter(|&j| void != Some((i, j))) {
+            let o = m.positions.len() as u32;
+            let ring = [(xs[i], ys[j]), (xs[i + 1], ys[j]), (xs[i + 1], ys[j + 1]), (xs[i], ys[j + 1])];
+            for z in [0.0, 3.0] {
+                m.positions.extend(ring.map(|(x, y)| v3(x, y, z)));
+            }
+            let mut quad = |q: [u32; 4]| {
+                let f = m.face_of.last().map_or(0, |f| f + 1);
+                m.triangles.extend([[q[0], q[1], q[2]], [q[0], q[2], q[3]]].map(|t| t.map(|v| v + o)));
+                m.face_of.extend([f, f]);
+            };
+            quad([3, 2, 1, 0]);
+            quad([4, 5, 6, 7]);
+            for k in 0..4 {
+                quad([k, (k + 1) % 4, (k + 1) % 4 + 4, k + 4]);
+            }
+        }
+    }
+    m
+}
+
+/// Inner faces a hundredth of a millimetre from a wall, along the outline and beside a hole.
+#[test]
+fn inner_faces_of_the_body_beside_a_wall_are_no_walls() {
+    let hair = 1.4e-5;
+    let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+    let got = side_area(&prisms(&[0.0, 10.0], &[0.0, 8.0 - hair, 8.0], None), std::slice::from_ref(&outer));
+    assert!((got - 36.0 * 3.0).abs() < 1e-3, "along the outline: {got}");
+    let hole = vec![(3.0, 3.0), (3.0, 6.0), (6.0, 6.0), (6.0, 3.0)];
+    let body = prisms(&[0.0, 3.0, 6.0, 6.0 + hair, 10.0], &[0.0, 3.0, 6.0, 8.0], Some((1, 1)));
+    let got = side_area(&body, &[outer, hole]);
+    assert!((got - 48.0 * 3.0).abs() < 1e-3, "beside a hole: {got}");
 }

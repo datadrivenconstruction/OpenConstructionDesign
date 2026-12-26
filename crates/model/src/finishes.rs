@@ -109,7 +109,7 @@ fn outline_length(rings: &[Vec<(f64, f64)>]) -> f64 {
 
 /// Area of the upright faces of `body` that stand on the outline; a step of the roof inside the
 /// room is none of its walls.
-fn side_area(body: &Mesh, rings: &[Vec<(f64, f64)>]) -> f64 {
+pub(crate) fn side_area(body: &Mesh, rings: &[Vec<(f64, f64)>]) -> f64 {
     let on_outline = |p: V2| {
         rings.iter().any(|r| {
             (0..r.len()).any(|i| {
