@@ -433,7 +433,7 @@ fn probe_walls_generated() {
     for name in ["examples/apartment_block", "crates/io/contract/examples/brief.de-residential"] {
         let text = std::fs::read_to_string(dir.join(format!("{name}.json"))).unwrap();
         let brief: serde_json::Value = serde_json::from_str(&text).unwrap();
-        let out = std::env::temp_dir().join(format!("probe_walls_{name}_{}.ddc", std::process::id()));
+        let out = std::env::temp_dir().join(format!("probe_walls_{}_{}.ddc", name.rsplit('/').next().unwrap(), std::process::id()));
         match ddc_app::link::gen::generate(&brief, &out) {
             Ok(_) => probe_walls(name, &ddc_model::Model::open(out.to_str().unwrap()).unwrap()),
             Err(e) => say(format!("WALLS {name}: not generated: {e}")),
