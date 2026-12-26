@@ -410,7 +410,7 @@ pub(super) fn near_pairs(boxes: &[[f64; 6]], tol: f64) -> Vec<(usize, usize)> {
         active.push(n);
     }
     if std::env::var_os("DDC_PROF").is_some() {
-        eprintln!("BUILT x1 PROF near_pairs n={} wide={} entries={} looked={looked} scans={scans}", boxes.len(), placed.wide.len(), placed.entries);
+        _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("BUILT x1 PROF near_pairs n={} wide={} entries={} looked={looked} scans={scans}\n", boxes.len(), placed.wide.len(), placed.entries));
     }
     out
 }
@@ -897,7 +897,7 @@ fn rule_outline(inp: &Input, out: &mut Vec<Issue>) {
 
 pub(super) fn prof(what: &str, t: &mut std::time::Instant) {
     if std::env::var_os("DDC_PROF").is_some() {
-        eprintln!("BUILT x1 PROF {what} {:.1?}", t.elapsed());
+        _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("BUILT x1 PROF {what} {:.1?}\n", t.elapsed()));
     }
     *t = std::time::Instant::now();
 }

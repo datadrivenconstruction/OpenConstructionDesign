@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 // Probe only: how the two new checks grow with the model.
-include!("probe_common.rs");
+include!("../../model/tests/probe_common.rs");
 
 /// `storeys` storeys of nx x ny blocks, 40 x 24 m each, side by side.
 fn tower(path: &str, storeys: usize, nx: usize, ny: usize) {
