@@ -1,6 +1,6 @@
 name: branch-check
 run-name: scale budget peak memory by phase (probe)
-# probe, never merged: the 250k scale budget on Linux, one job, commit after commit, peak memory after each phase
+# probe, never merged: the 250k scale budget on Windows per commit, peak memory after each phase
 on:
   workflow_dispatch:
     inputs:
@@ -18,8 +18,12 @@ env:
   RUST_TOOLCHAIN: "1.95.0"
 jobs:
   scale:
-    name: peak by phase
-    runs-on: ubuntu-latest
+    name: peak ${{ matrix.sha }}
+    strategy:
+      fail-fast: false
+      matrix:
+        sha: ${{ fromJSON(inputs.shas) }}
+    runs-on: windows-latest
     timeout-minutes: 180
     defaults:
       run:
@@ -27,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          ref: ${{ matrix.sha }}
       - name: toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
@@ -37,18 +41,11 @@ jobs:
           python-version: "3.12"
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: perf-ubuntu-latest
+          shared-key: perf-windows-latest
           save-if: false
-      - name: libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev
       - name: measure
         run: |
           export PYTHONIOENCODING=utf-8
-          for sha in $(python -c 'import json,sys; print(" ".join(json.loads(sys.argv[1])))' '${{ inputs.shas }}'); do
-          echo "=== SHA $sha"
-          git checkout -q -f "$sha"
           sed -i 's/eprintln!("SCALE-PHASE {name} at {:.1} s", t0.elapsed().as_secs_f64());/eprintln!("SCALE-PHASE {name} at {:.1} s peak {:?}", t0.elapsed().as_secs_f64(), crate::headless_file::peak_memory());/' crates/app/src/elem/scale_budget.rs
           python - <<'PY'
           # peak and working set at each export step where the peak rose by 8 MiB or more
@@ -57,13 +54,21 @@ jobs:
           a = "fn to(&mut self, name: &'static str) {\n"
           if a in s:
               mark = """
+          #[repr(C)]
+          struct Pmc { cb: u32, faults: u32, peak: usize, now: usize, rest: [usize; 6] }
+          extern "system" {
+              fn GetCurrentProcess() -> isize;
+              fn K32GetProcessMemoryInfo(p: isize, c: *mut Pmc, n: u32) -> i32;
+          }
           static LAST: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-          let s = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
-          let kb = |k: &str| s.lines().find(|l| l.starts_with(k)).and_then(|l| l.split_whitespace().nth(1)).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
-          let (peak, now) = (kb("VmHWM:") << 10, kb("VmRSS:") << 10);
-          if peak >= LAST.load(std::sync::atomic::Ordering::Relaxed) + (8 << 20) {
-              LAST.store(peak, std::sync::atomic::Ordering::Relaxed);
-              eprintln!("SCALE-PHASE lap before {name}: peak {} now {}", peak >> 20, now >> 20);
+          let mut c: Pmc = unsafe { std::mem::zeroed() };
+          c.cb = std::mem::size_of::<Pmc>() as u32;
+          unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, c.cb) };
+          static SEEN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+          if c.peak >= LAST.load(std::sync::atomic::Ordering::Relaxed) + (8 << 20) || c.now.abs_diff(SEEN.load(std::sync::atomic::Ordering::Relaxed)) >= (32 << 20) {
+              SEEN.store(c.now, std::sync::atomic::Ordering::Relaxed);
+              LAST.store(c.peak, std::sync::atomic::Ordering::Relaxed);
+              eprintln!("SCALE-PHASE lap before {name}: peak {} now {}", c.peak >> 20, c.now >> 20);
           }
           """
               open(p, 'w', encoding='utf-8').write(s.replace(a, a + mark, 1))
@@ -74,10 +79,16 @@ jobs:
           u = open(U, encoding='utf-8').read()
           e += """
           pub(crate) fn probe_mem(tag: &str) {
-              let s = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
-              let kb = |k: &str| s.lines().find(|l| l.starts_with(k)).and_then(|l| l.split_whitespace().nth(1)).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
-              let (peak, now) = (kb("VmHWM:") << 10, kb("VmRSS:") << 10);
-              eprintln!("SCALE-PHASE step {tag}: peak {} now {}", peak >> 20, now >> 20);
+              #[repr(C)]
+              struct Pmc { cb: u32, faults: u32, peak: usize, now: usize, rest: [usize; 6] }
+              extern "system" {
+                  fn GetCurrentProcess() -> isize;
+                  fn K32GetProcessMemoryInfo(p: isize, c: *mut Pmc, n: u32) -> i32;
+              }
+              let mut c: Pmc = unsafe { std::mem::zeroed() };
+              c.cb = std::mem::size_of::<Pmc>() as u32;
+              unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, c.cb) };
+              eprintln!("SCALE-PHASE step {tag}: peak {} now {}", c.peak >> 20, c.now >> 20);
           }
           """
           at = e.index('userprops::write(&mut c, model,')
@@ -92,6 +103,5 @@ jobs:
           open(U, 'w', encoding='utf-8').write(u)
           PY
           git diff --numstat
-          python tools/perf_budget.py --sizes "${{ inputs.size }}" 2>&1 | tee run.log || true
+          python tools/perf_budget.py --render --sizes "${{ inputs.size }}" 2>&1 | tee run.log || true
           grep -q "SCALE-PHASE ifc at .* peak" run.log
-          done
