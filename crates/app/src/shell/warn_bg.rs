@@ -409,10 +409,10 @@ pub(crate) mod tests {
         page(&mut a, &ctx, true);
         assert!(!told(&a, wall) && a.roof_pass.pending(), "a button is held: {:?}", a.warnings.1);
         assert!(a.warnings.1.iter().any(|w| w.table == "zone") && !a.level_totals.is_empty());
-        a.ed.set_mode(crate::editor::Mode::Wall);
+        a.ed.set_mode(crate::wall_tool::Mode::Wall);
         page(&mut a, &ctx, false);
         assert!(!told(&a, wall), "a wall is being drawn");
-        a.ed.set_mode(crate::editor::Mode::Select);
+        a.ed.set_mode(crate::wall_tool::Mode::Select);
         page(&mut a, &ctx, false);
         assert!(told(&a, wall) && !a.roof_pass.pending(), "{:?}", a.warnings.1);
         assert_eq!(a.warnings.1.len(), a.warn_seen);
