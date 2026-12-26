@@ -283,6 +283,7 @@ fn a_mass_drawn_here_is_not_taken_for_the_one_deleted_here() {
     for round in 0..2 {
         read(&mut m, &after);
         assert_eq!(names(&m), whole, "import {round} does not rename the mass drawn here");
+        assert!(!links(&m).iter().any(|l| l.1 == "mass" && l.2 == last), "import {round} links it to nothing");
     }
     for _ in 0..2 {
         m.undo().unwrap();
