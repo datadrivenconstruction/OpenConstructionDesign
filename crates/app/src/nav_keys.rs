@@ -88,8 +88,8 @@ pub fn take(ctx: &egui::Context, resp: &egui::Response) -> Option<(f32, bool)> {
         if resp.hovered() {
             c.last = Some(resp.id);
         }
-        let due = d.get_temp::<Due>(due_id()).filter(|w| w.pass == pass && w.to == resp.id)?;
-        d.remove_temp::<Due>(due_id());
+        let due = d.get_temp::<Option<Due>>(due_id()).flatten().filter(|w| w.pass == pass && w.to == resp.id)?;
+        d.insert_temp(due_id(), None::<Due>);
         Some((due.notches, due.centre))
     })
 }
@@ -218,11 +218,9 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     }
     app.view.nav.zoom = st;
     ctx.data_mut(|d| {
-        d.remove_temp::<Due>(due_id());
         let notches = keys + asked;
-        if let (Some(to), true) = (to, notches != 0.0) {
-            d.insert_temp(due_id(), Due { pass, to, notches, centre: asked != 0.0 });
-        }
+        let due = to.filter(|_| notches != 0.0).map(|to| Due { pass, to, notches, centre: asked != 0.0 });
+        d.insert_temp(due_id(), due);
     });
 }
 
