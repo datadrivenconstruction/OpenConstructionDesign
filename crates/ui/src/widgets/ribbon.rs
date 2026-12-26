@@ -505,6 +505,7 @@ struct TypeMenu {
     cmd: String,
     caption: String,
     none: String,
+    hint: String,
     items: Vec<TypeChoice>,
 }
 
@@ -1324,6 +1325,11 @@ impl Ribbon {
             cmd: cmd.to_string(),
             caption: cat.t(&format!("ribbon.types.{kind}")),
             none: cat.t("ribbon.types.none"),
+            hint: cat.t(match kind {
+                "door" => "fam_pick.search_door",
+                "window" => "fam_pick.search_window",
+                _ => "type_pick.pick.search",
+            }),
             items: self.types.get(cmd).cloned().unwrap_or_default(),
         }
     }
@@ -2008,7 +2014,7 @@ fn type_section(ui: &mut Ui, th: &Theme, ty: &TypeMenu, w: f32, rtl: bool) -> Op
     if ty.items.len() >= super::type_pick::SEARCH_MIN_ITEMS {
         let edit = egui::TextEdit::singleline(&mut query)
             .id(search)
-            .hint_text("\u{2315}")
+            .hint_text(crate::rtl::display(&ty.hint).into_owned())
             .desired_width(w);
         if ui.add(edit).changed() {
             ui.data_mut(|d| d.insert_temp(search, query.clone()));
@@ -2021,6 +2027,8 @@ fn type_section(ui: &mut Ui, th: &Theme, ty: &TypeMenu, w: f32, rtl: bool) -> Op
     egui::ScrollArea::vertical()
         .id_salt(("ribbon.types", &ty.cmd))
         .max_height(room)
+        // a popup offers a scroll area its least height unless told
+        .min_scrolled_height(room)
         .show(ui, |ui| {
             let mut group = "";
             for t in &ty.items {

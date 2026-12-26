@@ -218,6 +218,8 @@ struct Line<'a> {
     second: String,
     /// `second` is a size.
     size: bool,
+    /// How many sizes; 0 on the plain row.
+    count: usize,
     /// The project does not have the family: a ring.
     ring: bool,
 }
@@ -236,11 +238,20 @@ fn row(ui: &mut egui::Ui, th: &Theme, cat: &ddc_ui::Catalog, it: &Item, line: Li
         job.halign = if rtl { egui::Align::RIGHT } else { egui::Align::LEFT };
         ui.fonts(|f| f.layout_job(job))
     };
-    let top = galley(ui, ddc_ui::rtl::display(&line.name).into_owned(), s.text_primary, 2);
+    let mut top = galley(ui, ddc_ui::rtl::display(&line.name).into_owned(), s.text_primary, 2);
+    // a name of two lines takes the count behind it, so every row keeps one height
+    let tall = top.rows.len() > 1 && !line.size;
+    if tall {
+        let both = galley(ui, ddc_ui::rtl::display(&format!("{}  \u{b7}  {}", line.name, line.count)).into_owned(), s.text_primary, 2);
+        if !both.elided {
+            top = both;
+        }
+    }
     // a size reads left to right in every language
     let second = if line.size { ddc_ui::rtl::display_for(&line.second, false) } else { ddc_ui::rtl::display(&line.second) };
-    let low = galley(ui, second.into_owned(), s.text_secondary, 1);
-    let high = (top.size().y + low.size().y + 2.0 * space::XS).max(ROW_H);
+    let low = galley(ui, if tall { String::new() } else { second.into_owned() }, s.text_secondary, 1);
+    let below = if tall { 0.0 } else { low.size().y };
+    let high = (top.size().y + below + 2.0 * space::XS).max(ROW_H);
     let (rect, resp) = ui.allocate_exact_size(vec2(w, high), Sense::click());
     note(ui, line.key, rect);
     if on {
@@ -277,7 +288,7 @@ fn row(ui: &mut egui::Ui, th: &Theme, cat: &ddc_ui::Catalog, it: &Item, line: Li
             ui.painter().rect_filled(img, th.radius("lg"), s.bg_hover);
         }
     }
-    let y = rect.center().y - (top.size().y + low.size().y) / 2.0;
+    let y = rect.center().y - (top.size().y + below) / 2.0;
     // a right-aligned galley is placed by its right edge
     let x = if rtl { place(lead, room) + room } else { place(lead, room) };
     let under = y + top.size().y;
@@ -416,7 +427,7 @@ fn list_ui(
             ui.spacing_mut().item_spacing = vec2(space::XS, space::XXS);
             if let Some((it, on)) = plain {
                 let key = if scope == Scope::Door { "fam_pick.simple_door" } else { "fam_pick.simple_window" };
-                let line = Line { key: "simple", name: cat.t(key), second: it.size_short(u, cat.lang), size: true, ring: false };
+                let line = Line { key: "simple", name: cat.t(key), second: it.size_short(u, cat.lang), size: true, count: 0, ring: false };
                 if query.is_empty() && row(ui, th, cat, it, line, on) {
                     out = Some(Out::Simple);
                 }
@@ -433,6 +444,7 @@ fn list_ui(
                     name: family_label(cat, &it.family),
                     second: cat.plural("fam_pick.sizes", (f.end - f.start) as u64),
                     size: false,
+                    count: f.end - f.start,
                     ring: it.type_id.is_none(),
                 };
                 if row(ui, th, cat, it, line, on) {

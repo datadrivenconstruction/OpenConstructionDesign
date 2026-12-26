@@ -1025,8 +1025,9 @@ impl EditorApp {
                         ed.status = Some(crate::tr("edst.not_changed", &[("e", &e)]));
                     }
                 }
-                crate::fam_swap_ui::row(ui, ed, "opening", o.id);
+                // next to the type it changes, above the type's parameters
                 self.family_picker(ui, false);
+                crate::fam_swap_ui::row(ui, &mut self.ed, "opening", o.id);
             }
             let (ed, edit) = (&mut self.ed, &mut self.edit);
             let (th, c) = (&self.sh.theme, &self.sh.cat);

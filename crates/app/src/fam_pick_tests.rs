@@ -194,6 +194,8 @@ fn place_exchange_undo(cmd: &str, first: (&str, &str), second: (&str, &str)) {
     h.choose(first.0, &label(first));
     h.plan(3.0, 0.0);
     h.select_opening();
+    let shown = rect_of(&h.ctx, "search").is_some_and(|(_, sides, whole)| sides && whole);
+    assert!(shown, "a selected element offers the families without scrolling");
     let depth = h.a.ed.undo_depth();
     h.choose(second.0, &label(second));
     assert_eq!(h.opening(), (second.0.to_string(), second.1.to_string()));
@@ -305,6 +307,9 @@ fn shown(h: &Hand, scope: Scope) -> (usize, usize) {
         })
     };
     assert!(whole("simple"), "the plain fill leads the list");
+    if scope == Scope::Window {
+        assert!(whole("roof"), "the line about roof windows is seen with the list");
+    }
     (families.iter().filter(|f| whole(f)).count(), families.len())
 }
 
