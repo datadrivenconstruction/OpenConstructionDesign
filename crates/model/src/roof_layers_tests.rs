@@ -4,7 +4,7 @@
 
 use ddc_geom::top::height_at;
 
-use crate::{LayerSpec, Model, RoofKind, RoofSpec, SectionSpec, ViewKind, ViewPrim, WallSpec};
+use crate::{material_defaults, LayerSpec, MaterialSpec, Model, RoofKind, RoofSpec, SectionSpec, ViewKind, ViewPrim, WallSpec};
 
 /// Highest point of the cut of each wall material at x = 5.
 fn cut_tops(m: &Model) -> [f64; 2] {
@@ -80,9 +80,24 @@ fn a_waterproof_slab_is_the_structure_of_its_roof() {
     }
 }
 
+/// An imported material has a row without values; its class still tells insulation.
+#[test]
+fn insulation_whose_row_has_no_conductivity_is_no_structure() {
+    let layers = [("Roofing membrane", 0.01), ("Mineral Wool", 0.2), ("Concrete", 0.18)];
+    let mut m = Model::open(":memory:").unwrap();
+    for (name, _) in layers {
+        m.add_material(&MaterialSpec { conductivity: None, ..material_defaults(name) }).unwrap();
+    }
+    let lift = core_over_finish_in(m, &layers);
+    assert!(lift.abs() < 1e-6, "the core stands {lift} m above the underside of the slab");
+}
+
 /// How far the core of a wall under a hipped roof of these layers stands above its finish.
 fn core_over_finish(roof: &[(&str, f64)]) -> f64 {
-    let mut m = Model::open(":memory:").unwrap();
+    core_over_finish_in(Model::open(":memory:").unwrap(), roof)
+}
+
+fn core_over_finish_in(mut m: Model, roof: &[(&str, f64)]) -> f64 {
     let level = m.add_level("L0", 0.0).unwrap();
     let layer = |n: &str, t: f64| LayerSpec { material: n.into(), thickness: t };
     let slab_type = m.add_slab_type("Roof", &roof.iter().map(|l| layer(l.0, l.1)).collect::<Vec<_>>()).unwrap();
