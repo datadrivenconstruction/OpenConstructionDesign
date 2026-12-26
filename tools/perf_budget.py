@@ -511,12 +511,15 @@ def start_like_app(tree):
     """Lets the bench of a release start as its own app does. True when that app has a start of its own."""
     shell, synth = (os.path.join(tree, "crates", *p) for p in (("app", "src", "shell.rs"), ("render", "src", "synth.rs")))
     with open(shell, encoding="utf-8") as f:
-        if "Renderer::new_on(" not in f.read():
-            return False
+        app = f.read()
+    if "Renderer::new_on(" not in app:
+        return False
     with open(synth, encoding="utf-8") as f:
         text = f.read()
     if BENCH_START in text:
         return True
+    if "set_placement_cull(" in app:
+        raise ValueError("its app culls placements, which its bench cannot do yet")
     if text.count(OLD_RIG) != 1:
         raise ValueError(f"its bench starts the renderer in {text.count(OLD_RIG)} places")
     with open(synth, "w", encoding="utf-8", newline="\n") as f:

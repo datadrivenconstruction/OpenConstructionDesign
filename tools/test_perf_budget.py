@@ -486,8 +486,10 @@ class Ledger(unittest.TestCase):
             read = tree(d, "Renderer::new_on(", b.OLD_RIG)
             self.assertEqual((b.start_like_app(d), read()), (True, b.APP_RIG))
             self.assertEqual((b.start_like_app(d), read()), (True, b.APP_RIG))
-            tree(d, "Renderer::new_on(", "")
-            self.assertRaises(ValueError, b.start_like_app, d)
+            for shell, synth in (("Renderer::new_on(", ""), ("Renderer::new_on( set_placement_cull(", b.OLD_RIG)):
+                read = tree(d, shell, synth)
+                self.assertRaises(ValueError, b.start_like_app, d)
+                self.assertEqual(read(), synth)
 
     def test_the_last_release_is_the_newest_tag_of_another_commit(self):
         rows = ["a1 refs/tags/v2.9.0", "a2 refs/tags/v2.10.0", "a3 refs/tags/v2.10.0^{}", "a4 refs/tags/v2.11.0-web.1", "a5 refs/tags/v2.8.9"]
