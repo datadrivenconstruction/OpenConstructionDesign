@@ -134,6 +134,44 @@ fn hip_shed_and_mansard_roofs() {
     }
 }
 
+/// Where faces of unequal slope meet, their undersides run on to their own crossing, which is not
+/// below the fold of the roof's top.
+#[test]
+fn rooms_under_unequal_slopes_end_at_the_mitred_underside() {
+    let cos = |deg: f64| deg.to_radians().cos();
+    let tan = |deg: f64| deg.to_radians().tan();
+    // the lower of c + k·d and e + m·d, times the width p - q·d of the strip at d, from a to b
+    let volume = |[c, k]: [f64; 2], [e, m]: [f64; 2], [p, q]: [f64; 2], a: f64, b: f64| {
+        let part = |c: f64, k: f64, a: f64, b: f64| {
+            let f = |d: f64| c * p * d + (k * p - c * q) * d * d / 2.0 - k * q * d * d * d / 3.0;
+            f(b) - f(a)
+        };
+        let s = (e - c) / (k - m);
+        assert!(a < s && s < b && k > m, "the planes cross in the room");
+        part(c, k, a, s) + part(e, m, s, b)
+    };
+    // d is the distance from the nearest eave; the rectangle at d is 2·(10 - 2d) + 2·(8 - 2d) around
+    let fold = 1.5 / tan(70.0);
+    let steep = [3.0 - T / cos(70.0), tan(70.0)];
+    let flat = [4.5 - fold * tan(25.0) - T / cos(25.0), tan(25.0)];
+    let mansard = RoofKind::Footprint { ring: rect(10.0, 8.0), slopes: vec![Some(70.0); 4], mansard: Some((1.5, Some(25.0))) };
+    // d is the distance from the steep eave, the strip is as long as the room
+    let near_side = [3.0 - T / cos(45.0), 1.0];
+    let far_side = [3.0 - T / cos(25.0) + 8.0 * tan(25.0), -tan(25.0)];
+    let gable = slopes(rect(10.0, 8.0), [Some(45.0), None, Some(25.0), None]);
+    for (name, kind, want) in [
+        ("mansard", mansard, volume(steep, flat, [36.0, 8.0], 0.1, 4.0)),
+        ("unequal gable", gable, volume(near_side, far_side, [9.8, 0.0], 0.1, 7.9)),
+    ] {
+        let mut f = house(6.0);
+        f.roof(kind);
+        near(f.volume(), want, 1e-6, name);
+        let body = f.m.room_bodies(f.level).unwrap().remove(&f.room).flatten().unwrap();
+        assert!(body.is_watertight(), "{name}: the body is open");
+        near(body.volume(), want, 1e-4, &format!("{name}, the body"));
+    }
+}
+
 #[test]
 fn an_opening_in_the_roof_keeps_the_height_and_a_second_roof_covers_it() {
     let mut f = house(6.0);
