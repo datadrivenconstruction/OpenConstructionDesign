@@ -94,7 +94,7 @@ impl Drop for TableMemo {
     }
 }
 
-fn has_table(db: &Connection, name: &str) -> Result<bool, Error> {
+pub(crate) fn has_table(db: &Connection, name: &str) -> Result<bool, Error> {
     if let Some(known) = TABLE_MEMO.with_borrow(|t| t.as_ref().and_then(|m| m.get(name).copied())) {
         return Ok(known);
     }
@@ -127,12 +127,21 @@ pub(crate) fn ensure(db: &Connection) -> Result<(), Error> {
 }
 
 /// Stores the function of layers of a new wall type by position (`None` stores nothing); core
-/// and priority stay at their defaults.
-pub fn put_layer_roles(db: &Connection, wtype: i64, roles: &[Option<crate::LayerFn>]) -> Result<(), Error> {
-    if roles.iter().all(Option::is_none) {
+/// and priority stay at their defaults. What an earlier type left under the id goes.
+pub fn put_layer_roles(
+    db: &Connection,
+    snaps: &mut crate::Snapshots,
+    wtype: i64,
+    roles: &[Option<crate::LayerFn>],
+) -> Result<(), Error> {
+    if roles.iter().any(Option::is_some) {
+        ensure(db)?;
+    } else if !has_table(db, "wall_layer_flag")? {
         return Ok(());
     }
-    ensure(db)?;
+    snaps.watermark(db, "wall_layer_flag")?;
+    snaps.save(db, "wall_layer_flag", "wtype", wtype)?;
+    db.execute("DELETE FROM wall_layer_flag WHERE wtype=?1", [wtype])?;
     for (pos, role) in roles.iter().enumerate() {
         if let Some(role) = role {
             db.execute(

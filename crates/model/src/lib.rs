@@ -544,7 +544,10 @@ pub use boundary_link::{
     LinkedEdge,
 };
 pub use annot_text::AnnoBatchItem;
-pub use edge_host::{host_kind as railing_host_kind, take_loose_railings, Anchor as EdgeAnchor, EdgeHost};
+pub use edge_host::{
+    host_kind as railing_host_kind, put_back_on_edge, railing_on_edge, take_loose_railings, Anchor as EdgeAnchor,
+    EdgeHost, RailingOnEdge,
+};
 pub use bulk::{new_level_ref, Edit};
 pub use find_text::{
     find_spans, replace_report, replaced_text, FindField, FindHit, FindOpts, HitKey, ReplaceReport,

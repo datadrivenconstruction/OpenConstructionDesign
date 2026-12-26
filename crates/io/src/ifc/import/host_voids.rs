@@ -337,8 +337,7 @@ pub(super) fn commit_roof_ext(
     join: Option<i64>,
 ) -> Result<(), Error> {
     if x.arcs.is_some() || join.is_some() {
-        snaps.watermark(db, "roof_ext")?;
-        snaps.save(db, "roof_ext", "roof", roof)?;
+        snaps.save_over(db, "roof_ext", "roof", roof)?;
         let (bulges, w0) = x.arcs.clone().unwrap_or_default();
         ddc_model::put_roof_ext(db, roof, &bulges, w0, join)?;
         mark(db, snaps, "roof_ext", roof)?;
