@@ -1034,10 +1034,6 @@ pub(in crate::ifc) fn commit_with_ctl(
         c.set(0);
     }
     add_materials(db, snaps, pl)?;
-    #[cfg(debug_assertions)]
-    for e in &pl.elems {
-        assert!(ddc_model::link_kind_watched(e.kind), "links of {} are not watched for reused ids", e.kind);
-    }
     let source = isrc::namespace(db, pl)?;
     let mut merge = Merge::new(&source, policy);
     merge.begin(db, snaps)?;

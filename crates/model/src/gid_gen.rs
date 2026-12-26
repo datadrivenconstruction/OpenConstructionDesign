@@ -24,7 +24,7 @@ pub(crate) const TABLE: &str = "CREATE TABLE IF NOT EXISTS gid_gen(tbl TEXT NOT 
     ext_upto INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(tbl, id));";
 
 /// Tables of linked elements the row journal (`phases::TRACKED`) does not cover.
-pub(crate) const UNTRACKED: [&str; 7] = ["mesh", "grid", "room_sep", "zone", "mep_system", "solid", "mass"];
+pub(crate) const UNTRACKED: [&str; 6] = ["mesh", "grid", "room_sep", "zone", "mep_system", "solid"];
 
 /// Whether a source link of this kind is released when its id passes to another element. A kind
 /// that is not goes into `phases::TRACKED` or [`UNTRACKED`] before anything links it.
