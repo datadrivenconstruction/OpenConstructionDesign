@@ -152,7 +152,8 @@ fn a_ramp_takes_its_slope_in_percent() {
         spec.top_offset = 0.5;
         spec.slope = 0.1;
         spec.width = 1.5;
-        m.add_ramp(&spec).unwrap();
+        let id = m.add_ramp(&spec).unwrap();
+        m.cut_ramp_well(id, ddc_model::WELL_MARGIN).unwrap();
     });
     assert_eq!(reply["ramp"]["slope_pct"], json!(10.0), "{reply}");
     let (mut ed, _) = fixture();

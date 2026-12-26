@@ -320,7 +320,7 @@ pub mod shell_elem;
 pub mod source;
 mod stairs;
 mod stair_well;
-pub use stair_well::StairNorm;
+pub use stair_well::{StairNorm, WELL_MARGIN};
 #[cfg(test)]
 mod stair_well_tests;
 mod stats;

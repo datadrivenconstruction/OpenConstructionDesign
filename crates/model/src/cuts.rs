@@ -195,12 +195,27 @@ pub(crate) fn cut_region(
     z0: f64,
     z1: f64,
 ) -> Result<Cut, Error> {
+    cut_region_but(db, kind, id, host, (z0, z1), &[])
+}
+
+/// [`cut_region`] as if the shafts `but` were not there.
+pub(crate) fn cut_region_but(
+    db: &Connection,
+    kind: &str,
+    id: i64,
+    host: &[Vec<V2>],
+    (z0, z1): (f64, f64),
+    but: &[i64],
+) -> Result<Cut, Error> {
     let Some(outer) = host.first() else {
         return Ok(Cut::default());
     };
     let (lo, hi) = bbox(outer);
     let mut cands: Vec<(&'static str, i64, Vec<V2>)> = vec![];
     for (sid, ring) in crate::shafts::shaft_rings(db, kind, z0, z1)? {
+        if but.contains(&sid) {
+            continue;
+        }
         let (a, b) = bbox(&ring);
         if a.x < hi.x && b.x > lo.x && a.y < hi.y && b.y > lo.y {
             cands.push(("shaft", sid, ring));

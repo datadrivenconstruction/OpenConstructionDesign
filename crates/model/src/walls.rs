@@ -142,17 +142,6 @@ impl Model {
         if name.trim().is_empty() || !elevation.is_finite() {
             return invalid("level needs a name and a finite elevation");
         }
-        let welled = self.welled_rises()?;
-        // with a well to cut anew it is all or nothing: a rolled back transaction leaves no step
-        // to redo; inside an open one its owner rolls back
-        if !welled.is_empty() && self.db.is_autocommit() {
-            return self.atomic("level_edit", |m| m.write_level(id, name, elevation, &welled));
-        }
-        self.write_level(id, name, elevation, &welled)
-    }
-
-    fn write_level(&mut self, id: i64, name: &str, elevation: f64, welled: &[(i64, f64)]) -> Result<(), Error> {
-        let start = self.op_top()?;
         self.op("level_edit", |db| {
             if !exists(db, "level", id)? {
                 return invalid("no such level");
@@ -190,9 +179,7 @@ impl Model {
             let inv = crate::structure::follow_levels(db, inv)?;
             let inv = crate::level_follow::follow(db, &before, inv)?;
             Ok(((), id, inv))
-        })?;
-        self.recut_wells(welled)?;
-        crate::ops::merge_ops(&mut self.db, "level_edit", start)
+        })
     }
 
     pub fn add_wall_type(&mut self, name: &str, layers: &[LayerSpec]) -> Result<i64, Error> {

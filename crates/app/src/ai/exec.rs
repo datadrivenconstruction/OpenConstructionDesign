@@ -332,13 +332,12 @@ fn add_one(m: &mut Model, e: &NewResolved) -> Result<i64, Error> {
         NewResolved::Roof(s) => m.add_roof(s),
         NewResolved::Stair(s) => {
             let id = m.add_stair(s)?;
-            // the same well as the hand tool cuts (tools/stair.rs WELL_MARGIN)
-            let _ = m.cut_stair_well(id, 0.05);
+            let _ = m.cut_stair_well(id, ddc_model::WELL_MARGIN);
             Ok(id)
         }
         NewResolved::ProjectStair(s, own) => {
             let id = m.add_stair(s)?;
-            let _ = m.cut_stair_well_but(id, 0.05, own);
+            let _ = m.cut_stair_well_but(id, ddc_model::WELL_MARGIN, own);
             Ok(id)
         }
         NewResolved::Mep(s) => m.add_mep_run(s),
@@ -477,7 +476,10 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
         },
         ModelStep::Add { elem, .. } => vec![add_one(m, elem)?],
         ModelStep::Delete { table, id } => {
-            delete(m, table, *id)?;
+            // the well of a stair deleted a step before went with it
+            if *table != "shaft" || m.shaft_ids()?.contains(id) {
+                delete(m, table, *id)?;
+            }
             vec![]
         }
         ModelStep::Retype { table, ids, ty } => {
