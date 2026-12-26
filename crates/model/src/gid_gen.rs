@@ -7,7 +7,8 @@
 //! a delete and insert within one operation is a rewrite of the same element. The counter moves
 //! in the operation's own entry, so undo restores it exactly.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
+use std::sync::Mutex;
 
 use rusqlite::{params, types::Value, Connection, OptionalExtension};
 
@@ -16,19 +17,113 @@ use crate::Error;
 
 /// `top`: the highest generation ever given under the id; `gen`: that of the current row, -1
 /// while no row holds the id;
-/// `ext_upto`: `ext_ref` rows of the id up to this rowid name an earlier element, not this one.
+/// `ext_upto`: `ext_ref` rows of the id up to this rowid name an earlier element, not this one
+/// (written by older versions, which could count a link of this one; now such links are released).
 pub(crate) const TABLE: &str = "CREATE TABLE IF NOT EXISTS gid_gen(tbl TEXT NOT NULL, \
     id INTEGER NOT NULL, gen INTEGER NOT NULL, top INTEGER NOT NULL, \
     ext_upto INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(tbl, id));";
 
-/// Highest rowid of the source links (`ext_ref`) the id holds now.
-fn ext_upto(db: &Connection, t: &str, id: i64) -> Result<i64, Error> {
-    let fill = if t == "opening" { "opening_fill" } else { t };
-    Ok(db
+/// Tables of linked elements the row journal (`phases::TRACKED`) does not cover.
+pub(crate) const UNTRACKED: [&str; 7] = ["mesh", "grid", "room_sep", "zone", "mep_system", "solid", "mass"];
+
+/// Whether a source link of this kind is released when its id passes to another element. A kind
+/// that is not goes into `phases::TRACKED` or [`UNTRACKED`] before anything links it.
+pub fn link_kind_watched(kind: &str) -> bool {
+    let table = if kind == "opening_fill" { "opening" } else { kind };
+    // project, site and building are linked without a row
+    matches!(kind, "project" | "site" | "building")
+        || crate::phases::TRACKED.contains(&table)
+        || UNTRACKED.contains(&table)
+}
+
+/// Rows of [`UNTRACKED`] tables a source link names although they are gone: an older version
+/// deleted them without a note in `gid_gen`. Read once when a project is opened.
+pub(crate) fn vacant_links(db: &Connection) -> Result<HashSet<(String, i64)>, Error> {
+    let mut case = String::new();
+    for t in UNTRACKED {
+        let there: bool = db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1)",
+            [t],
+            |r| r.get(0),
+        )?;
+        if there {
+            case += &format!(" WHEN '{t}' THEN ref NOT IN (SELECT id FROM {t})");
+        }
+    }
+    if case.is_empty() {
+        return Ok(HashSet::new());
+    }
+    let mut st = db.prepare(&format!("SELECT kind, ref FROM ext_ref WHERE ref>0 AND CASE kind{case} ELSE 0 END"))?;
+    let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    Ok(v)
+}
+
+/// Links of a source to rows that do not exist: (rowid, guid).
+pub(crate) fn links_without_row(db: &Connection, source: &str) -> Result<Vec<(i64, String)>, Error> {
+    let kinds: Vec<String> = db
+        .prepare_cached("SELECT DISTINCT kind FROM ext_ref WHERE source=?1")?
+        .query_map([source], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let mut out = vec![];
+    for kind in kinds {
+        let table = if kind == "opening_fill" { "opening" } else { kind.as_str() };
+        // project, site and building are linked without a row
+        let has_rows: bool = db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info(?1) WHERE name='id')",
+            [table],
+            |r| r.get(0),
+        )?;
+        if !has_rows {
+            continue;
+        }
+        let mut st = db.prepare(&format!(
+            "SELECT rowid, guid FROM ext_ref WHERE source=?1 AND kind=?2 \
+             AND ref>0 AND ref NOT IN (SELECT id FROM \"{table}\")"
+        ))?;
+        for r in st.query_map(params![source, kind], |r| Ok((r.get(0)?, r.get(1)?)))? {
+            out.push(r?);
+        }
+    }
+    Ok(out)
+}
+
+/// Links to the `fresh` rows (table, id) that this operation did not write name the elements which
+/// had the ids before: they keep the id only as a negative number, their conflicts too.
+fn release_links(
+    db: &Connection,
+    fresh: &HashSet<(String, i64)>,
+    written: &HashSet<i64>,
+    mut inv: Inv,
+) -> Result<Inv, Error> {
+    let ids: HashSet<i64> = fresh.iter().map(|x| x.1).collect();
+    let ids = serde_json::to_string(&ids)?;
+    let links: Vec<(i64, String, String, String, i64)> = db
         .prepare_cached(
-            "SELECT coalesce(max(rowid), 0) FROM ext_ref WHERE ref=?2 AND kind IN (?1, ?3)",
+            "SELECT rowid, source, guid, kind, ref FROM ext_ref \
+             WHERE ref IN (SELECT value FROM json_each(?1)) AND ref>0",
         )?
-        .query_row(params![t, id, fill], |r| r.get(0))?)
+        .query_map([ids], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
+        .collect::<Result<_, _>>()?;
+    // no AND in the WHERE: the rollback of an AI batch reads the row key from it
+    let back = |t: &str, key: &str| format!("UPDATE {t} SET ref=CASE ref WHEN ?3 THEN ?2 ELSE ref END WHERE {key}=?1");
+    for (rowid, source, guid, kind, id) in links {
+        let table = if kind == "opening_fill" { "opening".to_string() } else { kind };
+        if written.contains(&rowid) || !fresh.contains(&(table, id)) {
+            continue;
+        }
+        let args = |row: i64| vec![Value::Integer(row), Value::Integer(id), Value::Integer(-id)];
+        db.prepare_cached("UPDATE ext_ref SET ref=-ref WHERE rowid=?1")?.execute([rowid])?;
+        inv = inv.sql(&back("ext_ref", "rowid"), args(rowid));
+        let conflicts: Vec<i64> = db
+            .prepare_cached("SELECT id FROM src_conflict WHERE source=?1 AND guid=?2 AND ref=?3")?
+            .query_map(params![source, guid, id], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        for c in conflicts {
+            db.prepare_cached("UPDATE src_conflict SET ref=-ref WHERE id=?1")?.execute([c])?;
+            inv = inv.sql(&back("src_conflict", "id"), args(c));
+        }
+    }
+    Ok(inv)
 }
 
 fn alive(db: &Connection, t: &str, id: i64) -> Result<bool, Error> {
@@ -41,8 +136,14 @@ fn alive(db: &Connection, t: &str, id: i64) -> Result<bool, Error> {
 
 /// After an operation, by the row journal (`ddc_dirty`, before `phases::settle` empties it):
 /// an id the operation leaves empty is marked vacant; a row new under a vacant id takes the next
-/// generation.
-pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
+/// generation, and the source links the id had are released. `start`: `changes::tx_mark` when the
+/// operation began.
+pub(crate) fn settle(
+    db: &Connection,
+    mut inv: Inv,
+    tracker: &Mutex<crate::changes::Tracker>,
+    start: Option<(u64, usize)>,
+) -> Result<Inv, Error> {
     // (deleted, the current row was inserted as a new one)
     let mut fate: BTreeMap<(String, i64), (bool, bool)> = BTreeMap::new();
     {
@@ -77,6 +178,20 @@ pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
             }
         }
     }
+    // the same for the tables without a row journal
+    let made = crate::changes::tx_made(tracker);
+    let gone = crate::changes::touch_of(tracker);
+    for (t, ids) in crate::changes::tx_rows(tracker, start, &UNTRACKED) {
+        let deletes = gone.deleted(&[t.as_str()]);
+        for id in ids {
+            let new = made.contains(&(t.clone(), id));
+            if new || deletes {
+                let there = alive(db, &t, id)?;
+                fate.insert((t.clone(), id), (!there, new && there));
+            }
+        }
+    }
+    let mut fresh: HashSet<(String, i64)> = HashSet::new();
     for ((t, id), (deleted, new)) in fate {
         if !deleted && !new {
             continue;
@@ -92,13 +207,18 @@ pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
                 .restore_where(db, "gid_gen", "tbl=?1 AND id=?2", &key)
         };
         // one key lookup for a plain new row; whether a row holds the id only when it matters
+        // `vacant` holds only what no row of `gid_gen` tells
+        let have = have.or_else(|| {
+            (new && crate::changes::was_vacant(tracker, &t, id)).then_some((-1, 0))
+        });
         match have {
             Some((-1, top)) if new && alive(db, &t, id)? => {
                 inv = back(inv)?;
                 db.prepare_cached(
-                    "UPDATE gid_gen SET gen=?3, top=?3, ext_upto=?4 WHERE tbl=?1 AND id=?2",
+                    "INSERT OR REPLACE INTO gid_gen(tbl, id, gen, top, ext_upto) VALUES (?1,?2,?3,?3,0)",
                 )?
-                .execute(params![t, id, top + 1, ext_upto(db, &t, id)?])?;
+                .execute(params![t, id, top + 1])?;
+                fresh.insert((t, id));
             }
             Some((g, _)) if g >= 0 && deleted && !alive(db, &t, id)? => {
                 inv = back(inv)?;
@@ -113,7 +233,11 @@ pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
             _ => {}
         }
     }
-    Ok(inv)
+    if fresh.is_empty() {
+        return Ok(inv);
+    }
+    let written = crate::changes::tx_rows(tracker, start, &["ext_ref"]).remove("ext_ref").unwrap_or_default();
+    release_links(db, &fresh, &written, inv)
 }
 
 #[cfg(test)]
@@ -139,6 +263,14 @@ mod tests {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .ok()
+    }
+
+    #[test]
+    fn every_kind_with_a_source_link_is_watched_for_reused_ids() {
+        let all = crate::source::record::TRACKED.iter().chain(&crate::source::DELETABLE);
+        let missing: Vec<_> = all.filter(|k| !super::link_kind_watched(k)).collect();
+        assert!(missing.is_empty(), "in neither phases::TRACKED nor gid_gen::UNTRACKED: {missing:?}");
+        assert!(!super::link_kind_watched("view_template"));
     }
 
     #[test]

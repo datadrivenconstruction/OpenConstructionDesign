@@ -88,6 +88,14 @@ impl Snapshots {
         self.0 .0.insert(0, (sql.to_string(), args));
     }
 
+    /// Before `table WHERE col=id` is written over or anew: undo deletes what stands there, then
+    /// restores what stood there. For tables whose key is no growing row number.
+    pub fn save_over(&mut self, db: &Connection, table: &str, col: &str, id: i64) -> Result<(), Error> {
+        self.save(db, table, col, id)?;
+        self.push_front(&format!("DELETE FROM {table} WHERE {col}=?1"), vec![Value::Integer(id)]);
+        Ok(())
+    }
+
     /// Rows of `table` inserted after this call are deleted by undo (before any restores):
     /// for tables outside the batch's list. Once per table per batch.
     pub fn watermark(&mut self, db: &Connection, table: &str) -> Result<(), Error> {
@@ -553,7 +561,7 @@ impl Model {
         let inv = crate::xlsx_rec::prune(&tx, rec_mark, inv)?;
         // the cascade of phases/parameters of deleted rows and the phase of new elements, in the same entry
         // generations of reused ids, before `phases::settle` empties the row journal
-        let inv = crate::gid_gen::settle(&tx, inv)?;
+        let inv = crate::gid_gen::settle(&tx, inv, &self.tracker, start)?;
         let inv = crate::phases::settle(&tx, inv)?;
         drop(passes);
         // regeneration overrides (fallback geometry behind hosts) are undone first

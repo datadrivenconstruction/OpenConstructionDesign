@@ -80,6 +80,7 @@ pub mod swing;
 pub mod taper;
 pub mod top;
 pub mod topo;
+pub mod under_roof;
 pub mod wall_edit;
 pub mod wall_lean;
 pub mod wall_spline;

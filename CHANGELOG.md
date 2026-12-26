@@ -90,6 +90,34 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The reply of the services layout tells the site connections before its long lists.
 - Where a main from an air unit finds no way for all its grilles or diffusers, a square section is tried as well; air that still does not arrive is named in the reply by room, with the volume and the reason.
 
+- Files written by the command line for other 3D programs (OBJ, STL, STEP, DXF, 3MF, GLB) now hold every body of the 3D view: footings and other foundations, braces, trusses, stairs, railings, ramps, roof edges, panel systems, shells, terrain, components with the doors and windows built from them, and pipe fittings. What a file still leaves out (leaves and panes of plain openings, reinforcement) is named when it is written.
+- The picture drawn by the command line shows the whole project: slabs, roofs, stairs, structure and everything else on all levels. Before, it showed only walls and their openings on one level. While a large building is being drawn, the command says which floor it is at.
+- A tall building with many columns and beams is built in 3D and in the picture of the command line much faster: they are worked out once for the whole building, not again for each column and beam.
+- An IFC export and a save into the original IFC file name every wall, slab, roof, column, beam and curtain wall that stands whole in the file although a void form or a joined element cuts it in the project. Before, the cut was left out without a word. The assistant's IFC export passes on everything the file lacks too.
+- Mass forms are written to IFC with their body and name, as marked proxy elements. Opening such a file here makes them mass forms again; proxies of other programs are read as before. Conceptual masses carry no quantities. A mass that another element cuts, or that another program moved or reshaped, comes back as a plain body, and a note says so; opened again without the cut, it is one mass form, not two elements.
+- An IFC export names every element it leaves out, also when it is started from the command line or for publishing. Before, only the save window listed them.
+- A leaning or tapering wall leans in exported 3D files and in sections and elevations, with its doors and windows. Before, it was written and drawn upright.
+- The volume of a room under a sloping, dormer or curved roof now ends at the underside of the roof; before, it was the floor area times the room height and went through the roof. Such volumes become smaller in schedules, reports and exports, and everything counted from them, such as the ventilation air of a room, changes with them; in IFC the space has the same body and the same volume. The floor area stays the full area. An existing project shows the new volumes as soon as it is opened.
+- The wall area of a room under a roof in the finishes schedule now ends at the underside of the roof; before, it was the perimeter times the room height. Such areas become smaller, also in existing projects.
+### Known limits
+- Where two roofs overlap and are not joined, the lower one ends the room, even where it runs on inside the house.
+- Importing a file again no longer slows down with the square of the number of elements.
+- A flat or vaulted roof, a roof with openings or dormers, a joined roof and a roof with skylights now come back as such from our own IFC file.
+- When the roof body in an IFC file differs from the roof our properties state, the body is kept and the import says so.
+- A vaulted roof, or one with skylights or openings, in a file written by 2.1.x now comes in as an editable mesh with a warning: such files do not state these parts.
+- A roof join you removed by hand stays removed when the file is imported again; one removed before 2.1.3 may come back once.
+- A wall that follows a roof still follows it after our own IFC file is imported, and a wall released from its roof by hand stays released. Files from other programs and from earlier versions keep fixed wall tops, as before.
+- A wall deleted in the project together with its windows, doors or other parts no longer comes up as a conflict when the same IFC file is imported again.
+- The same holds for a slab deleted together with the components on it: they stay deleted, and none is left without its slab. A component that the file moves to a wall or slab deleted in the project stays where it is, and the import says so.
+- After an IFC file was read again, an element deleted in the project could come back, and undo followed by another import could make a second copy of it. A new element of the file could also be mistaken for the deleted one and take its values or be removed. Each now stays what it is, also when another project is read again through a bridge.
+- An element drawn in a later step than the deletion of an imported one could take the changes the file made to the deleted one at the next import. It no longer does.
+- A new element of an IFC file could get another GlobalId when the project was exported, if an element had been deleted before. It now keeps its own.
+- An imported element that was deleted and brought back by merging another copy of the project could lose its link to the IFC file and get another GlobalId. It now stays the element of the file.
+- Undoing a repeated import of an IFC file could make the project, site, building and levels lose their link to the file and get other GlobalIds in the next export. They now keep them.
+- Undoing the import of an IFC file left its zones in the project, and undoing a repeated import kept the changed name and rooms of a zone. Both are now taken back.
+- Taking the file's version of a deleted window or door could put it on a new wall, if that wall had got the number of the old one. It now waits for its own wall.
+- In projects from 2.1.2 or earlier where a new element took the number of a deleted imported one, not every mix-up can be told apart afterwards: an imported element edited there may no longer follow its IFC file, the next import can still change a grid, zone, room separator, system or mesh that was drawn there, and rolling back an old AI step that deleted a mesh or grid brings it back without its link to the file.
+- In a section, a cut column, beam, roof, stair, solid or imported body hides what stands behind it. Before, lines behind it were drawn across its cut face.
 ## 2.1.2 (2026-12-25)
 
 **Straight walls under pitched roofs are trimmed to the roof; exceptions are listed below.** In an existing project the thin spikes are gone without any edit. A wall gets a new top when it or its roof is edited, for example when you move the wall or change the slope or overhang of the roof, or when a new wall joins it at a corner; one undo takes it back. A top you set by hand stays, and one attached by hand still follows its roof.
@@ -116,6 +144,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A wall that passes under a plain opening in a roof can still stand up through it.
 - Publishing a storey takes longer when its walls are cut by a roof. Measured against 2.1.1 on GitHub runners, medians of six: a storey of 10 test houses 1.2 s → 1.5 s on Windows and 0.29 s → 0.46 s on Ubuntu; 40 houses 2.4 s → 3.7 s and 0.53 s → 1.20 s. Without cut walls the time is unchanged.
 
+- Several IFC or IFCZIP files read at the same moment no longer stop each other or mix, in rare cases; the same holds for temporary copies while projects are saved, published to the ERP or opened by `ddc ai`, and the last ones are now removed.
 ## 2.1.1 (2026-12-24)
 
 **Please check members, foundations and reinforcement that were sized with 2.0.7, 2.0.8 or 2.1.0.** Sections and footings could come out too small, and reinforcement too weak. This concerns timber beams and columns, steel beams without a slab on them, inner columns under beams that run over supports and their footings, round concrete columns, pads, strip and combined footings, pile caps, rafts, and the stirrups and top bars of concrete beams. The update changes no size and no bar that is already in a project. To redo them, delete the old foundations and reinforcement, then run member sizing, foundation sizing and reinforcement again: columns and walls that have a foundation, and elements that have bars, are skipped. Have the result checked by an engineer.

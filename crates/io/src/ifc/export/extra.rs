@@ -486,6 +486,47 @@ pub(super) fn all(
                 ]);
             }
         }
+        if let Some((bulges, w0, join)) = model.roof_ext(id).map_err(e)? {
+            if !bulges.is_empty() || w0 != 0.0 {
+                let v: Vec<String> = std::iter::once(w0).chain(bulges).map(num).collect();
+                fields.push(("Arcs", ftext(&v.join(" "))));
+            }
+            if let Some(target) = join {
+                fields.push(("Join", ftext(c.g.get("roof", target).trim_matches('\''))));
+            }
+        }
+        if let Ok(eaves) = model.roof_edge_overhangs(id) {
+            if eaves.iter().any(Option::is_some) {
+                let v: Vec<String> = eaves.into_iter().map(opt).collect();
+                fields.push(("Eaves", ftext(&v.join(" "))));
+            }
+        }
+        let mut holes: Vec<(bool, Vec<(f64, f64)>)> = model
+            .host_openings(ddc_model::OpeningHost::Roof(id))
+            .map_err(e)?
+            .into_iter()
+            .map(|o| (o.dormer, o.ring))
+            .collect();
+        // shafts are not written as elements: what they cut out of the roof is its opening
+        holes.extend(model.roof_shaft_rings(id).unwrap_or_default().into_iter().map(|r| (false, r)));
+        let openings: Vec<String> = holes
+            .iter()
+            .map(|(dormer, ring)| {
+                let ring: Vec<String> = ring.iter().map(|p| format!("{} {}", num(p.0), num(p.1))).collect();
+                format!("{} {}", u8::from(*dormer), ring.join(" "))
+            })
+            .collect();
+        if !openings.is_empty() {
+            fields.push(("Openings", ftext(&openings.join("|"))));
+        }
+        let mut lanterns = vec![];
+        for k in model.skylights(id).map_err(e)? {
+            let k = model.skylight(k).map_err(e)?;
+            lanterns.push([k.center.0, k.center.1, k.width, k.length, k.curb].map(num).join(" "));
+        }
+        if !lanterns.is_empty() {
+            fields.push(("Skylights", ftext(&lanterns.join("|"))));
+        }
         pset(c, "roof-pset", id, "DDC_Roof", ent, fields);
         if let Some(m) = mesh.as_ref() {
             let (gross, plan) = upper_areas(m);

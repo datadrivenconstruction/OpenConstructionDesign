@@ -632,7 +632,7 @@ fn export_one(
             let o = IfcOptions { schema, ..Default::default() };
             let st = ddc_io::ifc::export_ifc_file_with(&ed.model, out, &name, None, &o)?;
             v["schema"] = json!(schema.header_name());
-            st.warnings
+            st.said()
         }
         "glb" | "gltf" => {
             let title = title_of(ed, &a.file);

@@ -17,7 +17,8 @@ use crate::{Error, Model};
 pub const PACKAGE_FORMAT: &str = "ddc-change-package/1";
 
 /// Kinds whose rows without a source link count as added.
-pub const TRACKED: [&str; 20] = [
+pub const TRACKED: [&str; 21] = [
+    "mass",
     "solid",
     "wall",
     "opening",

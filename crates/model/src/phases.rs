@@ -557,7 +557,8 @@ pub(crate) const TRACKED: [&str; 35] = [
 pub(crate) fn track(db: &Connection) -> Result<(), Error> {
     let mut sql = String::from(
         "CREATE TEMP TABLE IF NOT EXISTS ddc_dirty(seq INTEGER PRIMARY KEY, tbl TEXT NOT NULL, \
-         id INTEGER NOT NULL, ev TEXT NOT NULL);",
+         id INTEGER NOT NULL, ev TEXT NOT NULL);\
+         CREATE INDEX IF NOT EXISTS temp.ddc_dirty_prop ON ddc_dirty(id) WHERE tbl='prop';",
     );
     for t in TRACKED {
         sql += &format!(

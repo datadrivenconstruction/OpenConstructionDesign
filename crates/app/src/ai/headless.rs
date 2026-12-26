@@ -253,24 +253,25 @@ impl Report {
 }
 
 fn open(project: Option<&Path>) -> Result<Editor, String> {
+    open_at(project, ddc_model::clock_nanos())
+}
+
+fn open_at(project: Option<&Path>, nanos: u128) -> Result<Editor, String> {
     let mut ed = Editor::new_in_memory().map_err(|e| format!("editor: {e}"))?;
     ed.reload().map_err(|e| format!("editor: {e}"))?;
     if let Some(src) = project {
-        let copy = ddc_model::temp_dir().join(format!(
-            "ddc_ai_{}_{}.ddc",
-            ddc_model::process_id(),
-            web_time::SystemTime::now()
-                .duration_since(web_time::UNIX_EPOCH)
-                .map_or(0, |d| d.as_nanos())
-        ));
+        let copy = ddc_model::temp_path("ddc_ai", ".ddc", nanos);
         if !src.is_file() {
             return Err(format!("no project file {}: check the path (ddc new makes a project)", src.display()));
         }
-        std::fs::copy(src, &copy).map_err(|e| format!("{}: {e}", src.display()))?;
-        ed.open_project(&copy).map_err(|e| {
-            let _ = std::fs::remove_file(&copy);
-            format!("{}: {e}; open a backup or another .ddc project (ddc info checks a file)", src.display())
-        })?;
+        let opened = std::fs::copy(src, &copy).map_err(|e| format!("{}: {e}", src.display())).and_then(|_| {
+            ed.open_project(&copy).map_err(|e| {
+                format!("{}: {e}; open a backup or another .ddc project (ddc info checks a file)", src.display())
+            })
+        });
+        // the editor works on a file of its own and never reads the copy again
+        ddc_model::remove_db_files(&copy);
+        opened?;
     }
     Ok(ed)
 }
@@ -940,6 +941,46 @@ mod tests {
         assert!(e.contains("damaged") && e.contains("backup") && !e.contains("Damaged("), "{e}");
         let e = open(Some(&dir.join("none.ddc"))).err().expect("a missing file is refused");
         assert!(e.contains("no project file") && !e.contains("os error"), "{e}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn projects_opened_in_one_clock_tick_stay_apart_and_leave_no_copy() {
+        let dir = std::env::temp_dir().join(format!("ddc_open_tick_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let names = ["first", "second"];
+        for n in names {
+            let mut ed = Editor::new_in_memory().unwrap();
+            ed.model.add_level(n, 50.0).unwrap();
+            ed.save_project_as(&dir.join(format!("{n}.ddc"))).unwrap();
+        }
+        let bad = dir.join("bad.ddc");
+        std::fs::write(&bad, b"no project at all").unwrap();
+        let now = ddc_model::clock_nanos();
+        let gate = &std::sync::Barrier::new(2);
+        let dir_of = &dir;
+        // each thread keeps its project open until both have looked
+        let found: Vec<Result<i64, String>> = std::thread::scope(|s| {
+            let runs = names.map(|n| {
+                s.spawn(move || {
+                    gate.wait();
+                    let ed = open_at(Some(&dir_of.join(format!("{n}.ddc"))), now);
+                    gate.wait();
+                    let q = "SELECT count(*) FROM level WHERE name=?1";
+                    ed.map(|ed| {
+                        let k: i64 = ed.model.sql().query_row(q, [n], |r| r.get(0)).unwrap();
+                        k
+                    })
+                })
+            });
+            runs.into_iter().map(|r| r.join().unwrap()).collect()
+        });
+        assert_eq!(found, [Ok(1), Ok(1)], "each project opens with its own content");
+        assert!(open_at(Some(&bad), now).is_err());
+        let pre = format!("ddc_ai-{}-{now}", std::process::id());
+        let all = std::fs::read_dir(std::env::temp_dir()).unwrap().flatten();
+        let left: Vec<_> = all.map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.starts_with(&pre)).collect();
+        assert_eq!(left, Vec::<String>::new(), "copies stayed");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

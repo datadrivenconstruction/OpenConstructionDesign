@@ -689,6 +689,19 @@ impl Model {
         load(&self.db, id)
     }
 
+    /// Plan pieces of the shafts that cut this roof.
+    pub fn roof_shaft_rings(&self, id: i64) -> Result<Vec<Vec<(f64, f64)>>, Error> {
+        let s = load(&self.db, id)?;
+        let g = open_geometry(&self.db, id, &s)?;
+        let t: f64 = layers(&self.db, s.slab_type)?.iter().map(|l| l.1).sum();
+        Ok(crate::shafts::shaft_pieces(&self.db)?
+            .into_iter()
+            .filter(|(_, pieces, z0, z1)| shaft_hits(&g, pieces, t, *z0, *z1))
+            .flat_map(|(_, pieces, ..)| pieces)
+            .map(|p| p.iter().map(|v| (v.x, v.y)).collect())
+            .collect())
+    }
+
     /// Roof geometry with cutouts (openings, dormers, shafts).
     pub fn roof_geometry(&self, id: i64) -> Result<Roof, Error> {
         cut_geometry(&self.db, id, &load(&self.db, id)?)

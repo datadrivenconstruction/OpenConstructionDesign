@@ -1629,6 +1629,77 @@ pub(crate) fn leaning_section(
     Ok(Some(polys))
 }
 
+/// A leaning or tapering wall as every body of it is built: its strip, footprints per layer at
+/// the base and, where the join holds there, at the top.
+pub(crate) struct LeanWall {
+    strip: Strip,
+    bulge: f64,
+    lean: Lean,
+    base: Vec<Vec<ddc_geom::arc::BulgeRing>>,
+    top: Option<Vec<Vec<ddc_geom::arc::BulgeRing>>>,
+}
+
+impl LeanWall {
+    /// (layer, mesh) in world coordinates minus the holes `ops`: what the 3D view draws.
+    pub(crate) fn meshes(&self, ops: &[Opening]) -> Vec<(usize, ddc_geom::mesh::Mesh)> {
+        ddc_geom::wall_lean::ring_meshes(&self.strip, self.bulge, &self.lean, &self.base, self.top.as_deref(), ops, Tol::default())
+    }
+}
+
+/// The leaning walls of a level by id; the joins count every wall of it.
+pub(crate) fn leaning_walls(db: &Connection, level: i64, elevation: f64) -> Result<std::collections::HashMap<i64, LeanWall>, Error> {
+    let walls: Vec<WallRow> = {
+        let mut st = db.prepare_cached(&format!("{WALL_SEL} WHERE level=?1 ORDER BY id"))?;
+        let rows = st.query_map([level], wall_row)?;
+        rows.collect::<Result<_, _>>()?
+    };
+    let leans: Vec<Lean> = walls
+        .iter()
+        .map(|w| effective_lean(db, w.0, w.5.is_some()))
+        .collect::<Result<_, _>>()?;
+    if leans.iter().all(Lean::is_plain) {
+        return Ok(Default::default());
+    }
+    let mut strips = vec![];
+    for w in &walls {
+        strips.push(wall_strip(db, w, elevation)?.0);
+    }
+    let bulges: Vec<f64> = walls.iter().map(|w| w.4).collect();
+    let ids: Vec<i64> = walls.iter().map(|w| w.0).collect();
+    let prefs = crate::wall_edit::join_prefs(db, &ids)?;
+    let mut base = join_walls(&strips, &bulges, &prefs, Tol::default())
+        .map_err(|e| Error::Geom(format!("walls at their base: {e}")))?
+        .walls
+        .rings;
+    let (tops, top_b) = ddc_geom::wall_lean::top_strips(&strips, &bulges, &leans);
+    let mut top = join_walls(&tops, &top_b, &prefs, Tol::default()).ok().map(|j| j.walls.rings);
+    let mut out = std::collections::HashMap::new();
+    for (i, strip) in strips.into_iter().enumerate().filter(|(i, _)| !leans[*i].is_plain()) {
+        let wall = LeanWall {
+            strip,
+            bulge: bulges[i],
+            lean: leans[i],
+            base: std::mem::take(&mut base[i]),
+            top: top.as_mut().map(|t| std::mem::take(&mut t[i])),
+        };
+        out.insert(ids[i], wall);
+    }
+    Ok(out)
+}
+
+/// Ids of the walls whose body leans or tapers.
+pub(crate) fn leaning_ids(db: &Connection) -> Result<Vec<i64>, Error> {
+    let mut st = db.prepare_cached("SELECT id FROM wall WHERE top_profile IS NULL AND (lean<>0 OR top_scale<>1) ORDER BY id")?;
+    let ids: Vec<i64> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    let mut out = vec![];
+    for id in ids {
+        if !effective_lean(db, id, false)?.is_plain() {
+            out.push(id);
+        }
+    }
+    Ok(out)
+}
+
 /// The joint of these walls and the quantities of those in `keep` (None means all).
 fn build_walls(
     db: &Connection,

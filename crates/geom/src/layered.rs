@@ -469,8 +469,29 @@ pub fn set_threads(n: usize) {
     THREADS.store(n, std::sync::atomic::Ordering::Relaxed);
 }
 
+thread_local! {
+    static FORCED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Runs `f` with the loops of this thread on `n` threads, past the budget of the process: for
+/// tests and measurements, which must not change the count of the threads beside them.
+pub fn on_threads<R>(n: usize, f: impl FnOnce() -> R) -> R {
+    struct Restore(usize);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            FORCED.set(self.0);
+        }
+    }
+    let _restore = Restore(FORCED.replace(n));
+    f()
+}
+
 /// Current kernel thread count.
 pub fn threads() -> usize {
+    match FORCED.get() {
+        0 => {}
+        n => return n,
+    }
     match THREADS.load(std::sync::atomic::Ordering::Relaxed) {
         0 => std::env::var("DDC_THREADS")
             .ok()

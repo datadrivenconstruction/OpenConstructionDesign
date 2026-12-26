@@ -28,7 +28,7 @@ use crate::units::{active_units, DecimalMark, Units};
 use crate::ui_kit::Tokens;
 
 pub mod bench;
-mod bodies;
+pub(crate) mod bodies;
 pub mod cache;
 mod clash;
 pub mod coord;
@@ -38,7 +38,7 @@ pub mod source;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
-mod tests_fed;
+pub(crate) mod tests_fed;
 mod watch;
 
 pub use derive::{LINK_ELEMENT, LINK_TAG, PLAN_CUT};

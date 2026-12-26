@@ -52,6 +52,10 @@ pub(crate) struct Tracker {
     /// Tables written / deleted from in the open transaction (for gating per-op passes).
     tx_tables: HashSet<Arc<str>>,
     tx_deleted: HashSet<Arc<str>>,
+    /// Rows the open transaction inserted into tables without a row journal.
+    tx_made: HashSet<(String, i64)>,
+    /// Ids a deleted element of an older version left linked (`gid_gen::vacant_links`).
+    pub(crate) vacant: HashSet<(String, i64)>,
     /// `[start, end)` of the commits that wrote an undo step (an `op` row), oldest first.
     steps: Vec<(u64, u64)>,
     /// Numbers of another tracker (another session of the file) mean nothing here.
@@ -195,6 +199,7 @@ impl Tracker {
         });
         self.tx_tables.clear();
         self.tx_deleted.clear();
+        self.tx_made.clear();
         let start = self.head();
         let step = pending.iter().any(|(t, _)| &**t == "op");
         let mut seen: HashSet<&Arc<str>> = HashSet::new();
@@ -234,6 +239,7 @@ impl Tracker {
         self.pending.clear();
         self.tx_tables.clear();
         self.tx_deleted.clear();
+        self.tx_made.clear();
     }
     fn push(&mut self, t: Arc<str>, rowid: i64) {
         if self.log.len() >= WINDOW {
@@ -392,6 +398,9 @@ pub(crate) fn install(db: &mut rusqlite::Connection) -> rusqlite::Result<Arc<Mut
         }
         if let Ok(mut g) = h.lock() {
             g.note(table, rowid, matches!(a, Action::SQLITE_DELETE));
+            if matches!(a, Action::SQLITE_INSERT) && crate::gid_gen::UNTRACKED.contains(&table) {
+                g.tx_made.insert((table.to_string(), rowid));
+            }
         }
         row_written();
     }))?;
@@ -445,6 +454,15 @@ pub(crate) fn dirty_after(
 /// Where the open transaction stands: its number and the rows it has written so far.
 pub(crate) fn tx_mark(t: &Mutex<Tracker>) -> Option<(u64, usize)> {
     t.lock().ok().map(|g| (g.txn, g.pending.len()))
+}
+
+/// Rows the open transaction inserted into the tables of `gid_gen::UNTRACKED`.
+pub(crate) fn tx_made(t: &Mutex<Tracker>) -> HashSet<(String, i64)> {
+    t.lock().map_or_else(|_| HashSet::new(), |g| g.tx_made.clone())
+}
+
+pub(crate) fn was_vacant(t: &Mutex<Tracker>, table: &str, id: i64) -> bool {
+    t.lock().is_ok_and(|g| !g.vacant.is_empty() && g.vacant.contains(&(table.to_string(), id)))
 }
 
 /// Rows of `tables` the open transaction wrote after `mark` ([`tx_mark`]).
