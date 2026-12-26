@@ -100,7 +100,7 @@ fn is_convex(r: &[V2]) -> bool {
 }
 
 /// Convex counter-clockwise pieces of a ring.
-fn pieces(ring: &[V2]) -> Vec<Vec<V2>> {
+pub(crate) fn pieces(ring: &[V2]) -> Vec<Vec<V2>> {
     let mut r = ring.to_vec();
     if area(&r) < 0.0 {
         r.reverse();
