@@ -1809,6 +1809,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             Err(e) => lk.sync.warnings.push(format!("stair skipped: {e}")),
         }
     }
+    let mut on_edge = vec![];
     for (k, p) in pl.railings.iter().enumerate() {
         let mut s = p.spec.clone();
         s.level = lv[p.level];
@@ -1830,17 +1831,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             Ok(id) => {
                 let moved = edge.is_some() && lk.path_changed_in_file("railing", k, id)?;
                 lk.done("railing", k, id)?;
-                let Some(edge) = edge else { continue };
-                let kept = ddc_model::put_back_on_edge(db, id, &edge)?;
-                if moved || !kept {
-                    let what = if kept {
-                        "the file moves this railing, it stays on the edge it was put on here"
-                    } else {
-                        "the file moves this railing, it no longer follows the edge it was put on here"
-                    };
-                    let guid = lk.guid("railing", k).unwrap_or_default().to_string();
-                    lk.sync.warnings.push(format!("'{guid}': {what}"));
-                }
+                on_edge.extend(edge.map(|e| (k, id, e, moved)));
             }
             Err(e) => lk.sync.warnings.push(format!("railing skipped: {e}")),
         }
@@ -1858,6 +1849,16 @@ pub(in crate::ifc) fn commit_with_ctl(
             Ok(id) => lk.done("ramp", k, id)?,
             Err(e) => lk.sync.warnings.push(format!("ramp skipped: {e}")),
         }
+    }
+    // every host is written now: the edge is compared as the file leaves it
+    for (k, id, edge, moved) in on_edge {
+        let what = match ddc_model::put_back_on_edge(db, id, &edge)? {
+            Some(true) if moved => "the file moves this railing, it stays on the edge it was put on here",
+            Some(_) => continue,
+            None => "the file moves this railing, it no longer follows the edge it was put on here",
+        };
+        let guid = lk.guid("railing", k).unwrap_or_default();
+        lk.sync.warnings.push(format!("'{guid}': {what}"));
     }
     for (k, p) in pl.solids.iter().enumerate() {
         let mut s = p.spec.clone();
