@@ -149,7 +149,7 @@ fn the_visible_box_leaves_out_aids_hidden_kinds_and_the_site() {
         positions: vec![[x, 0., 0.], [x + 1., 1., h]],
         triangles: vec![],
     };
-    let meshes = vec![at(1, 0, 0., 3.), at(2, 0, 10., 3.), at(3, TAG_AXIS_LINE, 90., 3.), at(4, 0, 40., 3.), at(77, 0, 900., 5.)];
+    let meshes = vec![at(1, 0, 0., 3.), at(2, 0, 10., 3.), at(3, crate::scene::TAG_AXIS_LINE, 90., 3.), at(4, 0, 40., 3.), at(77, 0, 900., 5.)];
     let boxes = meshes.iter().map(mesh_box_of).collect();
     let s = Scene::from_parts(meshes.into_iter().map(Arc::new).collect(), boxes).with_cats(vec![1, 1, 1, 2, 1]);
     let x = |b: Option<Aabb>| b.map(|b| (b.min.x, b.max.x));
