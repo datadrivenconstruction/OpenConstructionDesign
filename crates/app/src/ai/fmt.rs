@@ -300,13 +300,23 @@ impl Out {
     /// (`cut` in it says which); what still does not fit sheds the keys of `drop` in that
     /// order, each named in `omitted` as `k.key`, so the rest still arrives.
     pub fn put_fit(&mut self, k: &str, v: &J, drop: &[&str]) -> &mut Self {
+        self.fit(k, v, drop, AFTER_FIT)
+    }
+
+    /// [`Out::put_fit`] for the last field of a reply: nothing follows, so no room is held back
+    /// and the fields put before it cannot be crowded out by it.
+    pub fn put_fit_last(&mut self, k: &str, v: &J, drop: &[&str]) -> &mut Self {
+        self.fit(k, v, drop, 0)
+    }
+
+    fn fit(&mut self, k: &str, v: &J, drop: &[&str], after: usize) -> &mut Self {
         let mut v = v.clone();
         let key = chars(k) + 4;
         let mut f = 0;
         let clean = sanitize(&v, &mut f);
         if clean.is_object() && chars(&clean.to_string()) + key > self.room() {
             // room stays for the fields that follow; with less than the floor, keys are shed
-            let room = self.room().saturating_sub(key + AFTER_FIT);
+            let room = self.room().saturating_sub(key + after);
             let cut = (room >= FIT_FLOOR).then(|| ddc_ai::cut_json(&clean.to_string(), room)).flatten();
             if let Some(cut) = cut.and_then(|s| serde_json::from_str(&s).ok()) {
                 v = cut;

@@ -241,13 +241,13 @@ fn revise_applied(c: &mut Core, a: &J, cx: &CallCx<'_>, pid: Option<&str>) -> Re
     if !refused.is_empty() {
         o.put("refused_by_locks", &J::from(refused));
     }
-    put_project(&mut o, &b, &c.ed.model, &pid);
     o.put("depth_estimate", &depth_estimate(c, &b));
     o.put("ms", &json!(ms(t)));
     if !super::mep_gate::is_on_now(&c.ed.model) {
         o.put("notice", &super::mep_gate::notice());
     }
     o.put("note", &json!(ddc_gen::SCHEMATIC_NOTE));
+    put_project(&mut o, &b, &c.ed.model, &pid);
     Ok(o.finish().into())
 }
 
@@ -298,7 +298,7 @@ fn put_project(o: &mut Out, b: &project_plan::Built, m: &ddc_model::Model, pid: 
         // uncut and never shed: the gates above do not cover it
         o.put("service_clashes", &json!(n));
     }
-    o.put_fit("project", &summary, SHED);
+    o.put_fit_last("project", &summary, SHED);
 }
 
 /// Air flows as the terminals `comps` of the project carry them in the built model, in place of the designed ones, and
@@ -440,7 +440,6 @@ pub(super) fn generate_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<D
     if let Some(r) = &refined {
         o.put("refined", r);
     }
-    put_project(&mut o, &b, &c.ed.model, &pid);
     o.put("depth_estimate", &depth_estimate(c, &b));
     o.put("created", &json!(created(c, added.0)));
     o.put(
@@ -463,6 +462,7 @@ pub(super) fn generate_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<D
         o.put("notice", &super::mep_gate::notice());
     }
     o.put("note", &json!(ddc_gen::SCHEMATIC_NOTE));
+    put_project(&mut o, &b, &c.ed.model, &pid);
     Ok(o.finish().into())
 }
 
@@ -547,13 +547,13 @@ pub(super) fn revise_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Don
     if !refused.is_empty() {
         o.put("refused_by_locks", &J::from(refused));
     }
-    put_project(&mut o, &b, &c.ed.model, &own);
     o.put("depth_estimate", &depth_estimate(c, &b));
     o.put("ms", &json!(ms(t)));
     if !super::mep_gate::is_on_now(&c.ed.model) {
         o.put("notice", &super::mep_gate::notice());
     }
     o.put("note", &json!(ddc_gen::SCHEMATIC_NOTE));
+    put_project(&mut o, &b, &c.ed.model, &own);
     Ok(o.finish().into())
 }
 
