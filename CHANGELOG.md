@@ -7,7 +7,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 - Files written by the command line for other 3D programs (OBJ, STL, STEP, DXF, 3MF, GLB) now hold every body of the 3D view: footings and other foundations, braces, trusses, stairs, railings, ramps, roof edges, panel systems, shells, terrain, components with the doors and windows built from them, and pipe fittings. What a file still leaves out (leaves and panes of plain openings, reinforcement) is named when it is written.
 - An IFC export names every element it leaves out, such as mass forms, also when it is started from the command line or for publishing. Before, only the save window listed them.
-- The picture drawn by the command line shows the whole project: slabs, roofs, stairs, structure and everything else on all levels. Before, it showed only walls and their openings on one level.
+- The picture drawn by the command line shows the whole project: slabs, roofs, stairs, structure and everything else on all levels. Before, it showed only walls and their openings on one level. Very tall buildings take longer to draw because all floors are drawn; the command says which floor it is at.
 - A leaning or tapering wall leans in exported 3D files and in sections and elevations, with its doors and windows. Before, it was written and drawn upright.
 
 ## 2.1.2 (2026-12-25)

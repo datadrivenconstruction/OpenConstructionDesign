@@ -179,7 +179,12 @@ fn a_picture_shows_slabs_and_stairs() {
     let d = dir("picture");
     let file = d.join("p.ddc");
     ed.model.snapshot_to(&file).unwrap();
-    let p = crate::ai_photo::picture(&file, 35.0, 30.0, 640).unwrap();
+    let mut told = vec![];
+    let p = crate::ai_photo::picture_with(&file, 35.0, 30.0, 640, &mut |s| told.push(format!("{s:?}"))).unwrap();
+    let floors: Vec<&String> = told.iter().filter(|s| s.starts_with("Floor")).collect();
+    let n = ed.levels().len();
+    assert_eq!(floors.len(), n, "{told:?}");
+    assert!(floors[n - 1].starts_with(&format!("Floor({n}, {n}, ")) && told.last().unwrap() == "Draw", "{told:?}");
     if let Ok(out) = std::env::var("DDC_PICTURE_OUT") {
         std::fs::write(out, &p.png).unwrap();
     }

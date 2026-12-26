@@ -266,9 +266,25 @@ fn category(kind: &str) -> u8 {
     NAMES.iter().position(|n| *n == name).unwrap_or(0) as u8
 }
 
+/// What the making of a picture is at.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Stage<'a> {
+    /// Number from 1, count and name of the floor.
+    Floor(u64, u64, &'a str),
+    /// Elements built for all floors at once.
+    Rest,
+    Draw,
+}
+
 /// Every body of the project, one mesh an element, coloured by [`NAMES`].
-fn whole(ed: &mut crate::editor::Editor) -> Result<Scene, String> {
-    let items = crate::links_ui::bodies::collect(ed, &mut |_, _, _| true).map_err(|e| e.to_string())?;
+fn whole(ed: &mut crate::editor::Editor, say: &mut dyn FnMut(Stage)) -> Result<Scene, String> {
+    use crate::links_ui::bodies;
+    let items = bodies::collect(ed, &mut |i, total, name| {
+        let floors = total - bodies::PARTS;
+        say(if i < floors { Stage::Floor(i + 1, floors, name) } else { Stage::Rest });
+        true
+    })
+    .map_err(|e| e.to_string())?;
     let m = &ed.model;
     let doors = crate::gltf_export::door_components(m).map_err(|e| e.to_string())?;
     let kinds: std::collections::HashMap<i64, String> = {
@@ -301,11 +317,16 @@ fn whole(ed: &mut crate::editor::Editor) -> Result<Scene, String> {
 
 /// The 3D scene of a project file, built on a private copy (the file is not touched).
 pub fn scene_of(project: &Path) -> Result<Scene, String> {
-    Ok(scene_and_rest(project)?.0)
+    scene_of_with(project, &mut |_| {})
+}
+
+/// [`scene_of`] that tells each stage before it starts.
+pub fn scene_of_with(project: &Path, say: &mut dyn FnMut(Stage)) -> Result<Scene, String> {
+    Ok(scene_and_rest(project, say)?.0)
 }
 
 /// [`scene_of`] and a sentence on what the scene leaves out; empty: nothing.
-fn scene_and_rest(project: &Path) -> Result<(Scene, String), String> {
+fn scene_and_rest(project: &Path, say: &mut dyn FnMut(Stage)) -> Result<(Scene, String), String> {
     if !project.is_file() {
         return Err(format!("no project file {}", project.display()));
     }
@@ -319,7 +340,7 @@ fn scene_and_rest(project: &Path) -> Result<(Scene, String), String> {
     }
     let opened = ed.open_project(&copy);
     let scene = opened.map_err(|e| e.to_string()).and_then(|_| {
-        let scene = whole(&mut ed)?;
+        let scene = whole(&mut ed, say)?;
         let bars: i64 = ed.model.sql().query_row("SELECT COUNT(*) FROM rebar_set", [], |r| r.get(0)).map_err(|e| e.to_string())?;
         let rest = if bars > 0 { format!("{bars} reinforcement set(s) are not drawn") } else { String::new() };
         Ok((scene, rest))
@@ -414,7 +435,13 @@ pub struct Picture {
 /// The project seen from a compass angle and an elevation, drawn on the CPU: no window, no GPU.
 /// `width` is clamped to 256 to `MAX_SIDE`; the height is 5:8 of it.
 pub fn picture(project: &Path, yaw: f32, pitch: f32, width: u32) -> Result<Picture, String> {
-    let (scene, left_out) = scene_and_rest(project)?;
+    picture_with(project, yaw, pitch, width, &mut |_| {})
+}
+
+/// [`picture`] that tells each stage before it starts.
+pub fn picture_with(project: &Path, yaw: f32, pitch: f32, width: u32, say: &mut dyn FnMut(Stage)) -> Result<Picture, String> {
+    let (scene, left_out) = scene_and_rest(project, say)?;
+    say(Stage::Draw);
     let w = width.clamp(256, MAX_SIDE);
     let size = (w, ((w as f32 * 0.625).round() as u32).max(16));
     let cam = camera(&scene, yaw, pitch, size.0 as f32 / size.1 as f32).ok_or("the project has no 3D geometry to show")?;
