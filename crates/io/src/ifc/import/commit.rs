@@ -114,6 +114,8 @@ struct Linker<'a> {
     dead: Option<(String, &'static str, i64)>,
     /// Rows inserted for elements that stay deleted here; dropped at the end.
     zombies: Vec<(&'static str, i64)>,
+    /// The id a row of `zombies` had before it was deleted here.
+    old_ids: HashMap<(&'static str, i64), i64>,
     /// Counts written elements and names their category; a cancel stops the commit.
     ctl: Option<&'a crate::job::Progress>,
 }
@@ -461,6 +463,7 @@ impl<'a> Linker<'a> {
                         &theirs,
                     )? {
                         self.zombies.push((kind, id));
+                        self.old_ids.insert((kind, id), stale.abs());
                         return Ok(());
                     }
                 }
@@ -542,7 +545,7 @@ impl<'a> Linker<'a> {
         id: i64,
         host: Option<(&'static str, &str, i64)>,
     ) -> Result<(), Error> {
-        let Some((_, col, passing)) = host.filter(|h| self.zombies.contains(&(h.0, h.2))) else {
+        let Some((on, col, passing)) = host.filter(|h| self.zombies.contains(&(h.0, h.2))) else {
             return self.done(kind, index, id);
         };
         // a row that lives on was moved to another host here, and the merge keeps that one
@@ -552,7 +555,21 @@ impl<'a> Linker<'a> {
             Some(g) => self.merge.base_value(self.db, g, col)?.as_ref().and_then(ddc_model::source::dec),
             None => None,
         };
-        if let Some(was) = was {
+        let old = self.old_ids.get(&(on, passing)).map(|o| SqlValue::Integer(*o));
+        if let (true, Some(g), false) = (lives, self.guid(kind, index), was == old) {
+            // the file moves it to a host deleted here: to the merge its place did not change
+            let place: &[&str] = match kind {
+                "comp" => &["level", "x", "y", "z", "rotation", "mirror", "host_wall", "host_slab"],
+                _ => &["wall", "along"],
+            };
+            for f in place {
+                let base = self.merge.base_value(self.db, g, f)?.as_ref().and_then(ddc_model::source::dec);
+                if let Some(v) = base {
+                    exec(self.db, &format!("UPDATE {kind} SET {f}=?2 WHERE id=?1"), params![id, v])?;
+                }
+            }
+            self.sync.warnings.push(format!("'{g}' stays where it is: the file moves it to a {on} deleted here"));
+        } else if let Some(was) = was {
             exec(self.db, &sql, params![id, was])?;
         }
         self.done(kind, index, id)?;
@@ -962,6 +979,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         mine: None,
         dead: None,
         zombies: vec![],
+        old_ids: HashMap::new(),
         ctl,
     };
 
