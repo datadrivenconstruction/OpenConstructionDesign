@@ -32,7 +32,7 @@ class StackWatch(unittest.TestCase):
                 mock.patch.object(stack_watch.shutil, "which", return_value="gdb"), \
                 mock.patch.object(stack_watch.subprocess, "run", side_effect=OSError("refused")) as run:
             stack_watch.stacks(1)
-        self.assertEqual(run.call_count, 2)
+        self.assertEqual(run.call_count, 3)  # the command itself and both under it
 
 
 if __name__ == "__main__":
