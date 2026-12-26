@@ -310,7 +310,6 @@ fn undo_exact_random_edits_in_one_step() {
 }
 
 #[test]
-#[ignore = "nightly: many more seeds"]
 fn undo_exact_random_edits_long() {
     random_steps(161..3001);
 }
