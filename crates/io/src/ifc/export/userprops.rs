@@ -241,6 +241,20 @@ fn one_as(
 
 type Sets = BTreeMap<String, Vec<(String, Value, String)>>;
 
+/// The phases are the truth of Status: a stored value of a phased element gives way.
+fn phase_status(sets: &mut Sets, m: &super::phasing::Mark) {
+    if m.set == super::phasing::PHASE_SET {
+        return;
+    }
+    let props = sets.entry(m.set.to_string()).or_default();
+    // OTHER, NOTKNOWN and free text say nothing about phases: they stay on a new element
+    if m.status == ddc_model::Renovation::New && props.iter().any(|p| p.0 == "Status" && !matches!(&p.1, Value::Text(t) if ddc_model::Renovation::from_ifc(t).is_some())) {
+        return;
+    }
+    props.retain(|p| p.0 != "Status");
+    props.push(("Status".to_string(), Value::Text(m.status.ifc().to_string()), String::new()));
+}
+
 /// One property set per (element, set name) from the model's `prop` rows.
 pub(super) fn write(
     c: &mut Ctx,
@@ -263,15 +277,14 @@ pub(super) fn write(
                 x.get::<_, String>(4)?,
             ))
         })
-        .or_else(db)?
-        .collect::<Result<Vec<_>, _>>()
         .or_else(db)?;
     let mut by: BTreeMap<(String, i64), Sets> = BTreeMap::new();
     let mut qsets: BTreeMap<(String, i64), Vec<String>> = BTreeMap::new();
     let mut classes: BTreeMap<(String, i64), Classes> = BTreeMap::new();
     let mut vtypes: BTreeMap<(String, i64), BTreeMap<String, String>> = BTreeMap::new();
     let mut on_type: BTreeMap<(String, i64), Vec<String>> = BTreeMap::new();
-    for (k, id, key, v, u) in rows {
+    for row in rows {
+        let (k, id, key, v, u) = row.or_else(db)?;
         let (k, id) = carrier(c, k, id);
         if key == crate::ifc::import::TYPE_SETS {
             if let (Value::Text(t), true) = (&v, c.type_sets_on_type.contains(&(k.clone(), id))) {
@@ -322,32 +335,12 @@ pub(super) fn write(
         }
         props.push((name.to_string(), v, u));
     }
-    // one Pset_WallCommon per wall: IsExternal is merged into it, replacing a stored value
-    for (id, ext) in wall_ext {
-        if !c.prod.contains_key(&("wall".to_string(), *id)) {
+    // phased walls wait for their turn below: Status follows the computed IsExternal
+    for ((k, id), m) in marks {
+        if k == "wall" && wall_ext.contains_key(id) && c.prod.contains_key(&("wall".to_string(), *id)) {
             continue;
         }
-        let props = by
-            .entry(("wall".to_string(), *id))
-            .or_default()
-            .entry(WALL_COMMON.to_string())
-            .or_default();
-        props.retain(|x| x.0 != IS_EXTERNAL);
-        props.push((IS_EXTERNAL.to_string(), Value::Integer(i64::from(*ext)), String::new()));
-        if super::ext_walls::explicit(model, *id).is_none() {
-            by.entry(("wall".to_string(), *id))
-                .or_default()
-                .entry(super::ext_walls::COMPUTED_SET.to_string())
-                .or_default()
-                .push((
-                    super::ext_walls::COMPUTED_NAME.to_string(),
-                    Value::Integer(i64::from(*ext)),
-                    String::new(),
-                ));
-        }
-    }
-    // the phases are the truth of Status: a stored value of a phased element gives way
-    for ((k, id), m) in marks {
+        // before `entry`: footings carry only this set and have no product to write sets on
         if m.set == super::phasing::PHASE_SET {
             continue;
         }
@@ -355,18 +348,43 @@ pub(super) fn write(
             "opening_fill" => "opening",
             k => k,
         };
-        let props = by.entry((key.to_string(), *id)).or_default().entry(m.set.to_string()).or_default();
-        // OTHER, NOTKNOWN and free text say nothing about phases: they stay on a new element
-        if m.status == ddc_model::Renovation::New && props.iter().any(|p| p.0 == "Status" && !matches!(&p.1, Value::Text(t) if ddc_model::Renovation::from_ifc(t).is_some())) {
-            continue;
-        }
-        props.retain(|p| p.0 != "Status");
-        props.push(("Status".to_string(), Value::Text(m.status.ifc().to_string()), String::new()));
+        phase_status(by.entry((key.to_string(), *id)).or_default(), m);
     }
     let mut cache = Cache::new();
     // project parameter values, in the set their group names (DDC_Parameters without one)
     let mut pvals = params(c, model, base, &mut cache)?;
-    for ((k, id), sets) in by {
+    // Elements in key order, each wall's computed flag joined to its sets only when its turn
+    // comes: the sets of every wall together are hundreds of megabytes on a large model.
+    let walls: Vec<(i64, bool)> = wall_ext
+        .iter()
+        .filter(|(id, _)| c.prod.contains_key(&("wall".to_string(), **id)))
+        .map(|(id, ext)| (*id, *ext))
+        .collect();
+    let mut walls = walls.into_iter().peekable();
+    let mut by = by.into_iter().peekable();
+    loop {
+        let next_wall = walls.peek().map(|w| ("wall", w.0));
+        let next_stored = by.peek().map(|((k, id), _)| (k.as_str(), *id));
+        let wall_turn = match (next_wall, next_stored) {
+            (None, None) => break,
+            (Some(w), Some(b)) => w <= b,
+            (w, _) => w.is_some(),
+        };
+        let stored = if !wall_turn || next_stored == next_wall { by.next() } else { None };
+        let ((k, id), sets) = match walls.next_if(|_| wall_turn) {
+            Some((id, ext)) => {
+                let mut sets = stored.map(|x| x.1).unwrap_or_default();
+                wall_sets(&mut sets, model, id, ext);
+                if let Some(m) = marks.get(&("wall".to_string(), id)) {
+                    phase_status(&mut sets, m);
+                }
+                (("wall".to_string(), id), sets)
+            }
+            None => match stored {
+                Some(x) => x,
+                None => break,
+            },
+        };
         let ent = target(c, &k, id);
         let qs = qsets.get(&(k.clone(), id));
         let vt = vtypes.get(&(k.clone(), id));
@@ -420,6 +438,22 @@ pub(super) fn write(
         c.rel("IFCRELDEFINESBYPROPERTIES", &format!("{gk}-rel"), id, &[list(&[ent]), r(s)]);
     }
     depth(c, model)
+}
+
+/// One Pset_WallCommon per wall: IsExternal is merged into it, replacing a stored value.
+fn wall_sets(sets: &mut Sets, model: &ddc_model::Model, id: i64, ext: bool) {
+    let props = sets.entry(WALL_COMMON.to_string()).or_default();
+    props.retain(|x| x.0 != IS_EXTERNAL);
+    props.push((IS_EXTERNAL.to_string(), Value::Integer(i64::from(ext)), String::new()));
+    if super::ext_walls::explicit(model, id).is_none() {
+        sets.entry(super::ext_walls::COMPUTED_SET.to_string())
+            .or_default()
+            .push((
+                super::ext_walls::COMPUTED_NAME.to_string(),
+                Value::Integer(i64::from(ext)),
+                String::new(),
+            ));
+    }
 }
 
 /// The property entities of one set of an element (`vt`: the value types its file gave).
