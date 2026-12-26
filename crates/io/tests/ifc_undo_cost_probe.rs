@@ -4,9 +4,11 @@
 
 use std::time::Instant;
 
+use ddc_geom::component::gen::{window, WindowKind};
 use ddc_io::ifc::{export_ifc, import_plan, plan_bytes};
 use ddc_model::{
-    source::Policy, FootingSpec, FootingStep, LayerSpec, Model, RailingHost, RailingSpec, RampSpec, StairSpec, WallSpec,
+    source::Policy, FootingSpec, FootingStep, LayerSpec, Model, RailingHost, RailingSpec, RampSpec, StairSpec, Swing,
+    WallSpec,
 };
 
 fn source() -> Model {
@@ -20,7 +22,12 @@ fn source() -> Model {
             WallSpec { a: (x, y), b: (x + 4.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }
         })
         .collect();
-    m.add_walls(&walls).unwrap();
+    let walls = m.add_walls(&walls).unwrap();
+    let family = m.load_family(&window(WindowKind::Fixed)).unwrap();
+    let ctype = m.comp_types(family).unwrap()[0].0;
+    for &w in &walls[..3000] {
+        m.add_opening_component(w, ctype, 2.0, Swing::default()).unwrap();
+    }
     for k in 0..300 {
         let y = 1000.0 + k as f64 * 5.0;
         let stair = m.add_stair(&StairSpec::straight(level, top, (0.0, y), 0.0)).unwrap();
