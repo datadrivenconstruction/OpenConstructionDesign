@@ -43,6 +43,8 @@ mod schema_guard;
 mod ramps;
 mod rebar;
 mod roof_edge;
+#[cfg(test)]
+mod room_roof_tests;
 pub(super) mod sink;
 mod solids;
 mod spline_walls;
@@ -2807,6 +2809,7 @@ fn spaces(
     let sp_bounds = ddc_model::perf::span("ifc.sp.bounds");
     let bounds = model.room_boundaries_on_level(level).map_err(|e| e.to_string())?;
     drop(sp_bounds);
+    let under = model.room_bodies(level).map_err(|e| e.to_string())?;
     let mut out = vec![];
     for (id, name, number, px, py, h) in rows {
         let q = model.room_quantities(id).map_err(|e| e.to_string())?;
@@ -2818,12 +2821,18 @@ fn spaces(
                 "room {id} ({name}): not enclosed, exported as an IfcSpace without a body and area"
             ));
         }
-        let pds = match &q {
-            Some(q) => {
+        let pds = match (&q, under.get(&id)) {
+            // a roof lowers the room: the body its volume is measured from
+            (Some(_), Some(Some(m))) => {
+                let mut m = m.clone();
+                m.positions.iter_mut().for_each(|p| (p.x, p.y) = (p.x - px, p.y - py));
+                r(structure::body(c, g, &m, 0.0))
+            }
+            (Some(q), None) => {
                 let prof = profile_def(c, &q.rings, (px, py));
                 r(swept(c, g, prof, c.dir_z, h))
             }
-            None => s(NONE),
+            _ => s(NONE),
         };
         let sp = c.rooted(
             "IFCSPACE",
@@ -2853,6 +2862,10 @@ fn spaces(
             c.room_rings.insert(id, q.rings);
         }
         qto(c, g, "space-qto", id, "Qto_SpaceBaseQuantities", sp, &ql);
+        if under.contains_key(&id) {
+            // the body ends at the roof; the height the room was given comes back from here
+            qto(c, g, "space-height-qto", id, "DDC_SpaceQuantities", sp, &[("RoomHeight", 0, h)]);
+        }
         // second-level boundaries: bounding walls (physical) and separators (virtual)
         for (k, b) in bounds.get(&id).into_iter().flatten().copied().enumerate() {
             let (el, kind, ext) = match b {

@@ -17,7 +17,7 @@ use ddc_model::{Model, StripAxis, StructBody, SPLINE_TOL};
 
 use super::{list, r, real, reals, s, text, Ctx, Geo, NONE, Q};
 
-fn body(c: &mut Ctx, g: &Geo, m: &Mesh, elev: f64) -> u32 {
+pub(super) fn body(c: &mut Ctx, g: &Geo, m: &Mesh, elev: f64) -> u32 {
     let rep = tess(c, g, &[m], elev);
     c.s.add(
         "IFCPRODUCTDEFINITIONSHAPE",

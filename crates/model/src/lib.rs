@@ -271,6 +271,9 @@ mod roof_ends_tests;
 #[cfg(test)]
 mod roof_wall_tips_tests;
 mod room_bounds;
+mod room_roof;
+#[cfg(test)]
+mod room_roof_tests;
 mod rooms;
 pub mod floor_plan;
 pub mod house_program;
@@ -340,6 +343,8 @@ mod views_kept;
 mod area_std;
 pub mod din277;
 mod finishes;
+#[cfg(test)]
+mod finishes_roof_tests;
 mod wall_edit;
 mod zones;
 pub use wall_edit::{put_layer_roles, WallChange};
@@ -807,6 +812,9 @@ pub(crate) fn derives(kind: &str) -> bool {
         "mate_connectors",
         "material_edit",
         "material_replace",
+        // roofs on surfaces cover walls and rooms; an edit of the surface moves them
+        "shell_",
+        "freeform_",
     ]
     .iter()
     .any(|p| kind.starts_with(p))
@@ -1094,6 +1102,10 @@ impl Model {
         if check && !read_only {
             mesh_edit::drop_merged_quantities(&db)?;
         }
+        if !read_only {
+            // copies too: the copy of a project that cannot be written has the old volumes
+            room_roof::renew_volumes(&db, false);
+        }
         if let (Some(p), true) = (path, check) {
             stage::clean_stale_stages(p);
         }
@@ -1120,6 +1132,9 @@ impl Model {
         // last: the triggers above are made on the table, not on the view that hides
         if check && read_only {
             mesh_edit::hide_merged_quantities(&m.db)?;
+        }
+        if read_only {
+            room_roof::renew_volumes(&m.db, true);
         }
         Ok(m)
     }

@@ -2142,7 +2142,11 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                 .get(&id)
                 .and_then(|qs| qs.iter().find_map(|q| quantity(f, q, "Height", scale)));
             let n = pl.rooms.len();
-            let r = space(&mut rd, &mut pl, st, h, e);
+            let own = |q: &&u32| f.get(**q).is_some_and(|x| Rd::arg(x, 2).as_str() == Some("DDC_SpaceQuantities"));
+            let given = props
+                .get(&id)
+                .and_then(|qs| qs.iter().filter(own).find_map(|q| quantity(f, q, "RoomHeight", scale)));
+            let r = space(&mut rd, &mut pl, st, h, given, e);
             if pl.rooms.len() > n {
                 room_ix.insert(id, n);
                 link(&mut pl, "room", n, id, guid_of(id));
@@ -4621,12 +4625,14 @@ fn curtain(
 }
 
 /// Space: point = placement origin when it lies inside the body profile, else an interior
-/// point of the profile; height from the body, else from the Height quantity.
+/// point of the profile; height from the body, else from the Height quantity. `given`: the height
+/// of a room our own export ended at a roof.
 fn space(
     rd: &mut Rd,
     pl: &mut Plan,
     storey: Option<usize>,
     qty_height: Option<f64>,
+    given: Option<f64>,
     e: &Entity,
 ) -> Result<(), Why> {
     let fr = rd.product_frame(e)?;
@@ -4634,7 +4640,8 @@ fn space(
     // any other body: the room is its floor (lowest horizontal faces) and full height
     let body = match rd.vertical_prism(e) {
         Err("unsupported body" | "non-vertical extrusion") => {
-            product_mesh(rd, e).and_then(|(m, _)| fit::floor(&m))
+            let full = |(r, z0, z1): (_, f64, f64)| (r, z0, given.map_or(z1, |h| z1.max(z0 + h)));
+            product_mesh(rd, e).and_then(|(m, _)| fit::floor(&m)).map(full)
         }
         r => r,
     };
