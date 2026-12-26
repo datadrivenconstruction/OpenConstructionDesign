@@ -820,7 +820,7 @@ impl EditorApp {
             ui,
             th,
             &mut s.icons,
-            "template",
+            "new-project",
             &new_label,
             &new_sub,
             "Ctrl+N",
