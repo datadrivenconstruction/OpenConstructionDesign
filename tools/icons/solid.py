@@ -9,7 +9,7 @@ import math
 import sys
 from pathlib import Path
 
-MASTERS = (16, 24, 32)
+MASTERS = (16, 20, 24, 32)
 # (light, dark). act: result or active part; soft: a large result; red: deleting; faded: a cut-off end;
 # body: the original; ink: tools and contours.
 TONES = {
@@ -17,6 +17,7 @@ TONES = {
     "act_rim": ("#1E448F", "#BDD2FF"),
     "soft": ("#B9D0F7", "#35528A"),
     "faded": ("#B4BCC9", "#636D80"),
+    "joined": ("#8DAEEC", "#4A70B4"),
     "paper": ("#FFFFFF", "#1D2025"),
     "body": ("#D5DCE6", "#4B566A"),
     "ink": ("#3A4354", "#D3DAE6"),
@@ -24,7 +25,8 @@ TONES = {
     "red_rim": ("#80261F", "#F5A39C"),
 }
 GLYPHS = {}
-CONTOUR = {"body": "ink", "soft": "act"}  # pale fills keep a contour at every size
+MONO = set()
+CONTOUR = {"body": "ink", "soft": "act", "joined": "act"}  # pale fills keep a contour at every size
 
 
 def glyph(*names):
@@ -32,6 +34,16 @@ def glyph(*names):
         for n in names:
             GLYPHS[n] = fn
         return fn
+
+    return add
+
+
+def mono(name):
+    """A one-ink glyph (currentColor): the app paints it in the caller's colour, in every style."""
+
+    def add(fn):
+        MONO.add(name)
+        return glyph(name)(fn)
 
     return add
 
@@ -158,6 +170,7 @@ def draw(name, m, dark):
 
 def write(root):
     import solid_modify  # noqa: F401  (registers its glyphs)
+    import solid_start  # noqa: F401
 
     root = Path(root)
     for style, dark in (("solid_light", False), ("solid_dark", True)):
@@ -165,6 +178,10 @@ def write(root):
             (root / style / str(m)).mkdir(parents=True, exist_ok=True)
             for name in GLYPHS:
                 (root / style / str(m) / f"{name}.svg").write_text(draw(name, m, dark), encoding="utf-8")
+    for style in ("lines", "lines_active"):
+        for m in (16, 20, 24, 32):
+            for name in MONO:
+                (root / style / str(m) / f"{name}.svg").write_text(draw(name, m, False), encoding="utf-8")
     print(len(GLYPHS), "glyphs written")
 
 

@@ -41,7 +41,9 @@ fn style_pack_is_embedded_whole_and_complete() {
         "every svg under assets/icons_r is embedded"
     );
     assert!(r_names().len() >= 130, "{}", r_names().len());
-    assert_eq!(crate::fragments::ICONS_R.len(), r_names().len() * 14);
+    // the own drawings add a Solid 20 master, light and dark
+    let with_20 = r_names().iter().filter(|n| svg_themed(Direction::Solid, 20, n, false).is_some()).count();
+    assert_eq!(crate::fragments::ICONS_R.len(), r_names().len() * 14 + with_20 * 2);
     let mut missing = Vec::new();
     for n in r_names() {
         for m in [16, 20, 24, 32] {
@@ -356,7 +358,12 @@ fn own_solid_icons_keep_the_drawing_rules() {
         for (m, off, soft) in [(16u32, 0.5f32, 0.55f32), (24, 1.0, 0.5), (32, 1.0, 0.35)] {
             for (dark, bg) in [(false, [247.0f32, 248.0, 250.0]), (true, [29.0, 32.0, 37.0])] {
                 let svg = svg_themed(Direction::Solid, m, n, dark).unwrap();
+                // a one-ink glyph is painted in the caller's colour: no contrast of its own
                 if !svg.contains("data-own") {
+                    continue;
+                }
+                assert_eq!(master_for_name(Direction::Solid, 20, n), 20, "{n}: own drawing without a 20 master");
+                if is_mono(svg) {
                     continue;
                 }
                 own += 1;

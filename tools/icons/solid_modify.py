@@ -115,7 +115,7 @@ def split(g):
 @glyph("scale")
 def scale(g):
     g.rect(2, 16, 16, 30, "body")
-    a = arrow((0, 0), (1, 0), 7, 8, 2.6, 20)
+    a = arrow((0, 0), (1, 0), 7, 8, 2.6, 16)  # stops short of the box
     k = math.sqrt(0.5)
     tip = (29, 3)
     g.poly([(tip[0] + (x + y) * k, tip[1] + (y - x) * k) for x, y in a], "act")
@@ -159,7 +159,7 @@ def delete(g):
 
 @glyph("join")
 def join(g):
-    g.poly([(2, 2), (20, 2), (20, 12), (30, 12), (30, 30), (12, 30), (12, 20), (2, 20)], "soft")
+    g.poly([(2, 2), (20, 2), (20, 12), (30, 12), (30, 30), (12, 30), (12, 20), (2, 20)], "joined")
 
 
 @glyph("cut-geom")
@@ -295,9 +295,14 @@ def filter_(g):
 
 @glyph("why")
 def why(g):
-    g.disc(16, 16, 14, "body")
+    g.poly([(2, 2), (30, 2), (30, 24), (14, 24), (6, 30), (8, 24), (2, 24)], "body")
+    question(g, -3)
+
+
+def question(g, lift=0):
     k = g.m / 32
     w = {16: 1.5, 20: 2, 24: 2.5, 32: 3}[g.m]
-    q = [(12, 12), (13, 9), (16, 8), (19, 9), (20, 12), (19, 15), (16, 17), (16, 19)]
+    q = [(x, y + lift) for x, y in
+         [(12, 12), (13, 9), (16, 8), (19, 9), (20, 12), (19, 15), (16, 17), (16, 19)]]
     g.line([[(x * k, y * k) for x, y in q]], "ink", w)
-    g.path(f"M{16 * k - w / 2} {24 * k - w / 2}h{w}v{w}h-{w}Z", g.tone("ink"))
+    g.path(f"M{16 * k - w / 2} {(24 + lift) * k - w / 2}h{w}v{w}h-{w}Z", g.tone("ink"))
