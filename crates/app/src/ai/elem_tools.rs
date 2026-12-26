@@ -230,7 +230,23 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             let have: Vec<String> = rows.iter().filter(|r| r.editable).map(|r| fmt::text(&r.name)).collect();
             let have = ddc_ai::contract::words(&have);
             let route = crate::elem::api::route_why(f.table, &name).map(|w| format!(" ({w})")).unwrap_or_default();
-            format!("{}:{id} has no parameter {}{route}; elem_describe lists them: {have}", f.table, fmt::text(&name))
+            let n = fmt::text(&name);
+            // where no other tool holds this meaning, the parameter can be made
+            let computed = super::rows::ROW_ONLY.contains(&ddc_ai::names::key(&name).as_str());
+            if computed && route.is_empty() {
+                return format!("{n} is computed by the program from the model, filters only read it; elem_describe lists what can be set on {}:{id}: {have}", f.table);
+            }
+            let make = if route.is_empty() {
+                let ptype = super::plan::param_kind(&value, c.ed.tool.units).0;
+                // a door's or window's parameters are bound to its kind, not to "opening"
+                let opening = (f.table == "opening").then(|| c.ed.model.opening_kind(id).ok()).flatten();
+                let cat = opening.unwrap_or_else(|| f.table.to_string());
+                let add = serde_json::json!({"title": format!("Add {n}"), "name": n, "ptype": ptype, "cats": [cat]});
+                format!(" (expected: {ptype}); to make it: add_param {add}")
+            } else {
+                String::new()
+            };
+            format!("{}:{id} has no parameter {n}{route}{make}; elem_describe lists them: {have}", f.table)
         })?;
     if !row.editable {
         let why = if row.formula { "it is computed by a family formula".to_string() } else { crate::elem::api::read_only_why(f.table, &name) };

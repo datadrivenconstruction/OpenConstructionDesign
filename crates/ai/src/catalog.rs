@@ -3825,7 +3825,12 @@ pub fn validate(s: &ToolSpec, args: &J) -> Result<(), String> {
             Some(h) => format!("{e}; {}", h.2),
             None => e,
         };
-        format!("{e}; call shape: {}", input.sample(""))
+        // the argument at fault: what it takes, so the next call need not guess
+        let at = e.strip_prefix("args.").map(|r| r.split(['.', ':', '[']).next().unwrap_or(r).to_string());
+        // a refused choice already lists the choices
+        let at = at.filter(|_| !e.contains("expected one of "));
+        let takes = at.and_then(|n| input.field(&n).map(|f| format!("; {n} takes {}", f.expects())));
+        format!("{e}{}; call shape: {}", takes.unwrap_or_default(), input.sample(""))
     })
 }
 
@@ -4879,6 +4884,53 @@ mod tests {
         }
         let e = validate(spec("delete_elements"), &json!({"title": "x", "refs": ["wall:1"]})).unwrap_err();
         assert!(e.contains(r#""target":{"refs":["wall:12"]}"#), "{e}");
+    }
+
+    /// A value of the wrong JSON type for a shape; None where every type is taken.
+    fn wrong(s: &crate::schema::Schema) -> Option<J> {
+        use crate::schema::Schema as S;
+        match s {
+            S::Any => None,
+            S::Num | S::Geo | S::Int { .. } | S::Bool => Some(json!("x")),
+            S::Opt(inner) | S::Desc(_, inner) => wrong(inner),
+            // one of several shapes: a value that none of them takes
+            S::OneOf(options) => {
+                [json!(true), json!("x"), json!(1.5)].into_iter().find(|v| options.iter().all(|o| o.validate(v).is_err()))
+            }
+            _ => Some(json!(true)),
+        }
+    }
+
+    /// Every changing tool, every argument: left out (if required) and of the wrong type, the
+    /// refusal names it, says what it takes and shows a valid call.
+    #[test]
+    fn every_changing_tool_names_the_argument_it_refuses() {
+        let mut seen = 0;
+        for s in catalog().iter().filter(|s| s.tier() > Tier::T0Read) {
+            let input = (s.input)();
+            let crate::schema::Schema::Obj(fields) = &input else { panic!("{}: not an object", s.name) };
+            let shape = input.sample("");
+            let told = |args: &J, name: &str| {
+                let e = validate(s, args).expect_err(&format!("{} {name} {args}", s.name));
+                assert!(e.starts_with(&format!("args.{name}")), "{}: {e}", s.name);
+                let takes = e.contains(&format!("; {name} takes ")) || e.contains("expected one of ");
+                assert!(takes, "{}: {e}", s.name);
+                assert!(e.contains("call shape: {"), "{}: {e}", s.name);
+            };
+            for (name, field) in fields {
+                let mut args = shape.clone();
+                if args.as_object_mut().is_some_and(|o| o.remove(*name).is_some()) {
+                    told(&args, name);
+                }
+                if let Some(v) = wrong(field) {
+                    let mut args = shape.clone();
+                    args[*name] = v;
+                    told(&args, name);
+                }
+            }
+            seen += 1;
+        }
+        assert!(seen > 100, "{seen}");
     }
 
     #[test]

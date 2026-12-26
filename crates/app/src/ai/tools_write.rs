@@ -214,6 +214,21 @@ fn lit(v: &J) -> String {
     }
 }
 
+/// A name that is not there was matched in lower case: the refusal keeps the caller's spelling,
+/// which is what the parameter would be called once it is made.
+fn respelled<'a>(mut e: String, names: impl Iterator<Item = &'a String>) -> String {
+    if !e.contains("has no field or parameter") {
+        return e;
+    }
+    for name in names {
+        let (was, is) = (fmt::text(&query::canon(name)), fmt::text(name));
+        for pattern in ["parameter {} (", r#""name":"{}""#, r#""Add {}""#] {
+            e = e.replace(&pattern.replace("{}", &was), &pattern.replace("{}", &is));
+        }
+    }
+    e
+}
+
 fn assign_of(
     c: &Core,
     defs: &[ddc_model::ParamDef],
@@ -467,7 +482,9 @@ fn update_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         .filter(|(k, _)| plan::find_param(&defs, k).is_none())
         .map(|(k, v)| (k.clone(), v.clone()))
         .collect();
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::Assign { target, set }, cx.actor)?;
+    let added = c
+        .add_item(title_of(a), why_of(a), PlanOp::Assign { target, set }, cx.actor)
+        .map_err(|e| respelled(e, set_arg.keys()))?;
     let mut out = added_of(added, vec![]);
     let left: Vec<i64> = c.plan.skips.get(&out.id).map(|l| l.iter().map(|s| s.id).collect()).unwrap_or_default();
     let elems: Vec<(String, i64)> = named

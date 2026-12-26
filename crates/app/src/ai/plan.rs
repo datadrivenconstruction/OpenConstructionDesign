@@ -1773,7 +1773,7 @@ fn compile_assign(
         let owned: Vec<query::Assign> = fields.into_iter().cloned().collect();
         let field_edits =
             query::assign_edits_in(&cx.ed.model, cx.ed.tool.units, query::NumIn::Tool, &sels, &owned)
-                .map_err(|e| PlanError(format!("{e}{}", who_can(&e))))?;
+                .map_err(|e| PlanError(refused_field(&cx.ed.model, cx.ed.tool.units, &keys, &owned, &e)))?;
         // an opening size passes the checks of the panel: an element that fails is skipped with
         // its reason; when every one fails, the item stops and names the first
         let (kept, refused) = crate::multi_edit::screen_openings(&cx.ed, field_edits);
@@ -1842,6 +1842,88 @@ fn not_settable(m: &ddc_model::Model, k: &Key, key: &str) -> String {
     let rows = crate::elem::api::describe(m, k.table(), k.id).unwrap_or_default();
     let have: Vec<String> = rows.iter().filter(|r| r.editable).map(|r| super::fmt::text(&r.name)).collect();
     format!("field {field} cannot be set on {}: use one of {}", k.cat, have.join(", "))
+}
+
+/// Why an assignment was refused: a name none of the elements has is missing, with how to make
+/// it; "cannot be changed" is said only of a field that is there.
+fn refused_field(m: &ddc_model::Model, u: Units, keys: &[Key], set: &[query::Assign], e: &query::QErr) -> String {
+    let named = |a: &&query::Assign| {
+        e.args.iter().any(|x| matches!(&x.1, query::QArg::Text(t) if *t == a.key))
+    };
+    match set.iter().find(named) {
+        Some(a) if e.key == "query.err.cannot_change" && super::rows::ROW_ONLY.contains(&a.key.as_str()) => {
+            format!("{e}: {} is computed by the program from the model, filters only read it", super::fmt::text(&a.key))
+        }
+        Some(a) if e.key == "query.err.cannot_change" && !keys.iter().any(|k| has_field(m, k, &a.key)) => {
+            missing_field(m, u, keys, a)
+        }
+        _ => format!("{e}{}", who_can(e)),
+    }
+}
+
+fn has_field(m: &ddc_model::Model, k: &Key, key: &str) -> bool {
+    let table = k.table();
+    let name = ddc_ai::names::key(key);
+    query::FIELDS.contains(&key)
+        || super::rows::ROW_ONLY.contains(&key)
+        || matches!(key, "along" | "lean" | "top_scale" | "material")
+        || crate::elem::fields::derived(table, key).is_some()
+        || crate::elem::api::route_why(table, key).is_some()
+        || crate::elem::api::describe(m, table, k.id)
+            .unwrap_or_default()
+            .iter()
+            .any(|r| ddc_ai::names::key(&r.name) == name)
+}
+
+/// The parameter kind a value reads as, and the same in words.
+pub(super) fn param_kind(value: &str, u: Units) -> (&'static str, &'static str) {
+    let v = value.trim();
+    if v.parse::<i64>().is_ok() {
+        ("int", "a whole number")
+    } else if v.parse::<f64>().is_ok() {
+        ("number", "a number without a unit")
+    } else if matches!(v, "yes" | "no" | "true" | "false") {
+        ("yesno", "yes or no")
+    } else if query::tool_metres("height", v, u).is_some() {
+        ("length", "a length, written with its unit or in project units")
+    } else {
+        ("text", "text")
+    }
+}
+
+fn missing_field(m: &ddc_model::Model, u: Units, keys: &[Key], a: &query::Assign) -> String {
+    let mut cats: Vec<String> = vec![];
+    for k in keys {
+        let mut cat = param_cat(k.table(), k.cat);
+        if cat == "opening" {
+            cat = m.opening_kind(k.id).unwrap_or(cat);
+        }
+        if !cats.contains(&cat) {
+            cats.push(cat);
+        }
+    }
+    let (ptype, takes) = match &a.val {
+        query::Val::Metres(_) => param_kind("1 m", u),
+        query::Val::Rel(..) => param_kind("1.5", u),
+        query::Val::Lit(t) => param_kind(t, u),
+    };
+    let name = super::fmt::text(&a.key);
+    let example = serde_json::json!({"title": format!("Add {name}"), "name": name, "ptype": ptype, "cats": cats});
+    let have: Vec<String> = keys
+        .first()
+        .and_then(|k| crate::elem::api::describe(m, k.table(), k.id).ok())
+        .unwrap_or_default()
+        .iter()
+        .filter(|r| r.editable)
+        .take(12)
+        .map(|r| super::fmt::text(&r.name))
+        .collect();
+    format!(
+        "{} has no field or parameter {name} (expected: {takes}). Nothing was changed. Make it first: \
+         add_param {example}, then set it again. Fields you can set here: {}",
+        cats.join(", "),
+        have.join(", ")
+    )
 }
 
 /// What does the thing a refused field asked for.
