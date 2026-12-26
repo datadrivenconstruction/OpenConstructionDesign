@@ -32,6 +32,18 @@ class Order(unittest.TestCase):
             for h in range(5):
                 self.assertTrue(preview_tag.in_window(start + timedelta(hours=h)), (month, h))
 
+    def test_no_other_run_can_push_a_nightly_out_of_its_group(self):
+        flows = os.path.join(ROOT, ".github", "workflows")
+        nightly = 0
+        for name in sorted(os.listdir(flows)):
+            with open(os.path.join(flows, name), encoding="utf-8") as f:
+                text = f.read()
+            group = re.search(r"^concurrency:\n(?:  #.*\n)*  group: (.*)", text, re.M)
+            if group and re.search(r"^    - cron:", text, re.M):
+                nightly += 1
+                self.assertIn("github.event_name == 'schedule' && 'night' ||", group[1], name)
+        self.assertGreater(nightly, 1)
+
     def test_non_blocking_jobs_wait_for_the_blocking_builds_and_still_run_when_one_is_red(self):
         blocking = needs("gate-ok")
         for name in ("generator", "heavy", "uq", "macos-check"):

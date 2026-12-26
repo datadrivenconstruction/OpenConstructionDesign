@@ -24,7 +24,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # the nightly has its own group: GitHub drops a waiting run of a group when a newer one arrives
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'schedule' && 'night' || github.event.pull_request.number || github.ref }}
   # a run on main always finishes, so main has a verdict
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 env:
