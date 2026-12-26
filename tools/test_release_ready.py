@@ -17,7 +17,7 @@ import ci_skip
 import release_ready as rr
 import test_ci_skip as fx
 
-SHA, OTHER, TAG = "a" * 40, "b" * 40, "v9.9.9"
+SHA, OTHER, RELEASE, TAG = "a" * 40, "b" * 40, "d" * 40, "v9.9.9"
 FILES = tuple("x" + end for end in rr.REQUIRED_FILES)
 
 
@@ -156,7 +156,7 @@ class Publish(unittest.TestCase):
         said = io.StringIO()
         with contextlib.redirect_stderr(said):
             self.assertEqual(self.publish(nights=([], ["ci.yml: runs"])), "published")
-        self.assertIn("::warning::not checked yet, does not stop the release: ci.yml: runs", said.getvalue())
+        self.assertIn("::warning::does not stop the release: ci.yml: runs", said.getvalue())
 
     def nights(self, *args):
         """The lines that block, when nothing is only named."""
@@ -176,7 +176,7 @@ class Publish(unittest.TestCase):
             return [r for source, r in rows if source == part.split("/")[5]
                     and (r["head_sha"] == sha[1] if sha else r["head_branch"] == "main" and r["created_at"] >= since[1])]
         with mock.patch.object(ci_skip, "api", api), mock.patch.object(rr, "NIGHTLY", (flow,)):
-            return rr.unchecked_nights("o/r", datetime.datetime(2027, 1, 10, hour, 30, tzinfo=datetime.timezone.utc), fx.WANT)
+            return rr.unchecked_nights("o/r", RELEASE, datetime.datetime(2027, 1, 10, hour, 30, tzinfo=datetime.timezone.utc), fx.WANT)
 
     @staticmethod
     def row(i, hour, end, sha=SHA, event="schedule", branch="main"):
@@ -249,6 +249,24 @@ class Publish(unittest.TestCase):
         by_hand = at(self.row(2, 9, "success", OTHER, "workflow_dispatch", "any"), "09T12")
         self.assertEqual([len(x) for x in both(lost, by_hand)], [0, 1])
 
+    def test_a_night_with_a_failed_build_is_red_and_does_not_block_a_green_release_commit(self):
+        skipped = [fx.job("gate ok", "failure"), fx.job("build ddc-app (windows-latest)", "failure"),
+                   fx.job("test ${{ matrix.crate }} (${{ matrix.os }})", "skipped")]
+        night, coming = ("ci.yml", self.row(1, 2, "failure")), ("ci.yml", self.row(5, 3, None, OTHER))
+        own = ("ci.yml", {**fx.run(3), **self.row(3, 1, "success", RELEASE, "workflow_dispatch", "any")})
+        def both(*rows, night_jobs=skipped, own_jobs=fx.full()):
+            with mock.patch.object(ci_skip, "units", return_value=fx.WANT):
+                return self.both("ci.yml", rows, {1: night_jobs, 3: own_jobs})
+        blocks, named = both(night, own)
+        self.assertEqual((blocks, len(named)), ([], 1))
+        self.assertIn("nightly 1 of aaaaaaaaa is red: its build failed", named[0])
+        self.assertEqual([len(x) for x in both(night, coming, own)], [0, 2])
+        red = [{**j, "conclusion": "failure"} if j["name"] == "gate ok" else j for j in fx.full()]
+        for got in (both(night), both(night, own, own_jobs=red), both(night, own, own_jobs=fx.gate()),
+                    both(night, own, night_jobs=skipped + [fx.job("build libs (ubuntu-latest)", "cancelled")])):
+            self.assertEqual([len(x) for x in got], [1, 0])
+            self.assertIn("without its jobs", got[0][0])
+
     def test_every_nightly_has_one_daily_cron(self):
         now = datetime.datetime(2027, 1, 10, 12, tzinfo=datetime.timezone.utc)
         for flow in rr.NIGHTLY:
@@ -265,7 +283,7 @@ class Publish(unittest.TestCase):
         now, night = datetime.datetime(2027, 1, 10, 12, tzinfo=datetime.timezone.utc), self.row(1, 1, "cancelled")
         for answers in ([no], [[night], no]):
             with mock.patch.object(ci_skip, "api", side_effect=answers), self.assertRaisesRegex(rr.Refused, "not known.*HTTP 403"):
-                rr.unchecked_nights("o/r", now, fx.WANT)
+                rr.unchecked_nights("o/r", RELEASE, now, fx.WANT)
         for ask in (rr.full_verdict, rr.perf_verdict, rr.release):
             with mock.patch.object(ci_skip, "api", side_effect=no), self.assertRaisesRegex(rr.Refused, "not known"):
                 ask("o/r", SHA)

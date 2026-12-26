@@ -191,6 +191,12 @@ def all_ran(jobs):
     return "gate ok" in done and long <= done and all(any(n.startswith(a) and n.endswith(b) for n in done) for a, b in kinds)
 
 
+def build_failed(jobs):
+    """A red build left its tests out: a red result, not an unchecked night. A cancelled job is no result."""
+    ends = [(j["name"], j["conclusion"]) for j in jobs]
+    return any(n.startswith("build ") and c == "failure" for n, c in ends) and all(c != "cancelled" for _, c in ends)
+
+
 def did_the_night(repo, flow, source, r, want):
     """Whether this run finished the work of the nightly `flow`. A run by hand can be a gate or measure something
     else, and perf.yml has a weekly schedule without the budgets: the jobs tell."""
@@ -224,12 +230,13 @@ def due(flow, now):
     return at if at <= now else at - datetime.timedelta(days=1)
 
 
-def unchecked_nights(repo, now=None, want=None):
+def unchecked_nights(repo, sha, now=None, want=None):
     """(what blocks, what is only named) among the nightlies of main of the last NIGHT_H hours.
 
     Blocks: one that was cancelled or ended without its jobs, or that is not there LATE_H after its cron, unless a
     later run did the work: of the same commit on any branch, or on main. One still running or not started yet is
-    only named when the nightly before it was complete in that time. A red one was checked: it is not here."""
+    only named when the nightly before it was complete in that time. A red one was checked: it is not here, or
+    only named when its build failed and the release commit `sha` has its own green FULL run."""
     now, bad, open_ = now or datetime.datetime.now(datetime.timezone.utc), [], []
     since = (now - datetime.timedelta(hours=NIGHT_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
     if want is None:
@@ -248,6 +255,10 @@ def unchecked_nights(repo, now=None, want=None):
             ok = did_the_night(repo, flow, flow, r, want) or any(
                 d["head_sha"] == r["head_sha"] and d["created_at"] > r["created_at"] and did_the_night(repo, flow, source, d, want)
                 for source, d in runs(flow, f"head_sha={r['head_sha']}"))
+            if not ok and flow == "ci.yml" and r["conclusion"] == "failure" and build_failed(jobs_of(repo, r)) \
+                    and full_verdict(repo, sha) == "success":
+                open_.append(f"{flow}: nightly {r['id']} of {r['head_sha'][:9]} is red: its build failed, tests left out")
+                ok = True
             if not ok:
                 running = r["status"] != "completed"
                 state = r["status"] if running else r["conclusion"] + ("" if r["conclusion"] == "cancelled" else ", without its jobs")
@@ -282,12 +293,13 @@ def publish(repo, tag, sha, run=sh, verdict=full_verdict, perf=perf_verdict, nig
     if got != "success":
         raise Refused(f"no green FULL ci run of {sha} (found: {got}); run this job again once there is one")
     need_perf(repo, sha, perf)
-    unchecked, open_ = nights(repo)
+    unchecked, open_ = nights(repo, sha)
     for line in open_:
-        print(f"::warning::not checked yet, does not stop the release: {line}", file=sys.stderr)
+        print(f"::warning::does not stop the release: {line}", file=sys.stderr)
     if unchecked:
         raise Refused("NOT CHECKED: re-run a cancelled nightly itself (gh run rerun <id>); for a missing one start ci.yml with "
-                      "tier=full, ci.yml with tier=perf or speed-bench.yml on main; run this job once it has finished:\n"
+                      "tier=full, ci.yml with tier=perf or speed-bench.yml on main. Run this job again once that run has finished; a re-run that is still "
+                      "running is enough when the nightly before it was complete:\n"
                       + "\n".join(unchecked))
     run(["gh", "release", "edit", tag, "-R", repo, "--title", f"OpenConstructionDesign {tag}", "--draft=false",
          "--verify-tag"])
