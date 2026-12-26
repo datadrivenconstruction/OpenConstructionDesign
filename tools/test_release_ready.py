@@ -2,9 +2,11 @@
 # SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 """Tests of tools/release_ready.py: python tools/test_release_ready.py"""
 import contextlib
+import datetime
 import io
 import json
 import os
+import re
 import shutil
 import tempfile
 import unittest
@@ -63,10 +65,11 @@ class Publish(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
-    def publish(self, world=None, sha=SHA, verdict="success", perf="success"):
+    def publish(self, world=None, sha=SHA, verdict="success", perf="success", nights=()):
         self.world = world or World(folder=self.folder)
         with mock.patch.object(ci_skip, "api", return_value=self.world.releases):
-            return rr.publish("o/r", TAG, sha, run=self.world.run, verdict=lambda *_: verdict, perf=lambda *_: perf)
+            return rr.publish("o/r", TAG, sha, run=self.world.run, verdict=lambda *_: verdict, perf=lambda *_: perf,
+                              nights=lambda *_: list(nights))
 
     def refused(self, why, **kw):
         with self.assertRaisesRegex(rr.Refused, why):
@@ -146,6 +149,42 @@ class Publish(unittest.TestCase):
     def test_without_a_green_perf_run_nothing_is_published(self):
         for perf in ("failure", "cancelled", None):
             self.refused("no green perf run", perf=perf)
+
+    def test_a_night_that_was_not_checked_stops_the_publishing_and_is_named(self):
+        self.refused("(?s)NOT CHECKED.*perf.yml: no nightly", nights=["perf.yml: no nightly since x"])
+
+    def test_a_cancelled_or_missing_night_counts_until_a_run_of_its_commit_has_finished(self):
+        now = datetime.datetime(2027, 1, 10, 12, tzinfo=datetime.timezone.utc)
+
+        def row(i, hour, end, sha=SHA, event="schedule"):
+            return {"id": i, "created_at": f"2027-01-10T{hour:02}:00:00Z", "head_sha": sha, "event": event,
+                    "status": "completed" if end else "in_progress", "conclusion": end}
+
+        def got(*rows):
+            asked = []
+            with mock.patch.object(ci_skip, "api", lambda path, key: asked.append(path) or list(rows)), \
+                    mock.patch.object(rr, "NIGHTLY", ("ci.yml",)):
+                out = rr.unchecked_nights("o/r", now)
+            self.assertIn("created=%3E%3D2027-01-09T00:00:00Z", asked[0])
+            return out
+        self.assertEqual(got(row(1, 1, "success")), [])
+        self.assertEqual(got(row(1, 1, "failure")), [])  # red, but checked
+        self.assertIn("no nightly since 2027-01-09", got()[0])
+        self.assertIn("no nightly since", got(row(1, 1, "success", event="push"))[0])
+        self.assertIn("nightly 1 of", got(row(1, 1, "cancelled"))[0])
+        self.assertIn("is in_progress", got(row(1, 1, None))[0])
+        self.assertEqual(got(row(1, 1, "cancelled"), row(2, 3, "success", event="workflow_dispatch")), [])
+        self.assertTrue(got(row(1, 1, "cancelled"), row(2, 3, "success", OTHER, "workflow_dispatch")))
+        self.assertTrue(got(row(1, 4, "cancelled"), row(2, 3, "success", event="workflow_dispatch")))
+
+    def test_every_workflow_with_a_schedule_is_a_night_that_publish_asks_for(self):
+        flows = os.path.join(rr.__file__, "..", "..", ".github", "workflows")
+        crons = set()
+        for name in os.listdir(os.path.abspath(flows)):
+            with open(os.path.join(os.path.abspath(flows), name), encoding="utf-8") as f:
+                if re.search(r"^ +- cron:", f.read(), re.M):
+                    crons.add(name)
+        self.assertEqual(crons, set(rr.NIGHTLY))
 
     def test_the_perf_run_is_found_by_the_names_of_its_jobs(self):
         def got(ci=(), nightly=()):

@@ -10,8 +10,9 @@
 `publish` prints `action=build` when the tag has no release, so that it is built as before, and
 `action=published` after it published the draft. It publishes only a prebuilt draft of exactly this
 commit, lock file, toolchain and workflow, with unbroken checksums, a clean scan, a green FULL ci
-verdict and a green perf run of this commit. Anything else ends 1 and publishes nothing. No command creates a tag.
+verdict and a green perf run of this commit, and only when the last night of main was checked. Anything else ends 1 and publishes nothing. No command creates a tag.
 """
+import datetime
 import hashlib
 import json
 import os
@@ -144,7 +145,29 @@ def need_perf(repo, sha, verdict=perf_verdict):
                       "a second branch at this commit: on the same branch it cancels a FULL run still going")
 
 
-def publish(repo, tag, sha, run=sh, verdict=full_verdict, perf=perf_verdict):
+NIGHTLY = ("ci.yml", "perf.yml", "speed-bench.yml")
+NIGHT_H = 36  # GitHub starts a nightly up to 11 h late
+
+
+def unchecked_nights(repo, now=None):
+    """Nightlies of main within the last NIGHT_H hours that were cancelled or never started and have no
+    finished run of the same commit after them. A red one was checked: it is not named here."""
+    now, out = now or datetime.datetime.now(datetime.timezone.utc), []
+    since = (now - datetime.timedelta(hours=NIGHT_H)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for flow in NIGHTLY:
+        runs = [r for r in ci_skip.api(f"repos/{repo}/actions/workflows/{flow}/runs?branch=main&created=%3E%3D{since}"
+                                       "&per_page=100", "workflow_runs") if r["event"] in ("schedule", "workflow_dispatch")]
+        done = [r for r in runs if r["status"] == "completed" and r["conclusion"] in ("success", "failure")]
+        nights = [r for r in runs if r["event"] == "schedule"]
+        if not nights and not done:
+            out.append(f"{flow}: no nightly since {since}")
+        for r in nights:
+            if r not in done and not any(d["head_sha"] == r["head_sha"] and d["created_at"] > r["created_at"] for d in done):
+                out.append(f"{flow}: nightly {r['id']} of {r['head_sha'][:9]} is {r['conclusion'] or r['status']}")
+    return out
+
+
+def publish(repo, tag, sha, run=sh, verdict=full_verdict, perf=perf_verdict, nights=unchecked_nights):
     r = release(repo, tag)
     if r is None:
         return "build"
@@ -163,6 +186,10 @@ def publish(repo, tag, sha, run=sh, verdict=full_verdict, perf=perf_verdict):
     if got != "success":
         raise Refused(f"no green FULL ci run of {sha} (found: {got}); run this job again once there is one")
     need_perf(repo, sha, perf)
+    open_ = nights(repo)
+    if open_:
+        raise Refused("NOT CHECKED, start it again on the same commit and run this job once it has finished:\n"
+                      + "\n".join(open_))
     run(["gh", "release", "edit", tag, "-R", repo, "--title", f"OpenConstructionDesign {tag}", "--draft=false",
          "--verify-tag"])
     return "published"
