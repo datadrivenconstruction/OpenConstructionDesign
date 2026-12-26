@@ -1,0 +1,48 @@
+name: three way probe
+# Throwaway: 3D at 20k elements of the joined branch and two releases, in turn on one machine. Never to land.
+on:
+  push:
+    branches: [fix/three-way-probe-213]
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+jobs:
+  three:
+    name: three way 20k (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 300
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 10
+      - name: toolchain
+        timeout-minutes: 10
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal
+          rustup default 1.95.0
+      - name: libraries and software adapter
+        if: ${{ runner.os == 'Linux' }}
+        timeout-minutes: 10
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
+      - uses: actions/setup-python@v5
+        timeout-minutes: 5
+        with:
+          python-version: "3.12"
+      - name: build the three commits
+        timeout-minutes: 130
+        run: python tools/three_way_probe.py build
+      - name: with effects as the perf check draws
+        timeout-minutes: 110
+        run: python tools/three_way_probe.py run medium 5 100
+      - name: without effects, nearer to the app without a graphics card
+        if: ${{ !cancelled() }}
+        timeout-minutes: 45
+        run: python tools/three_way_probe.py run off 3 38
