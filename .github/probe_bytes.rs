@@ -25,7 +25,7 @@ fn probe_bytes() {
         build("office20k.ocd", 20_000);
         let mut m = build("props.ocd", 3_000);
         let keys: Vec<String> = (0..12).map(|i| format!("Custom_Set{}.Note{i}", i % 3)).collect();
-        for kind in ["wall", "slab", "column"] {
+        for kind in ["wall", "slab", "col"] {
             let ids: Vec<i64> = {
                 let mut q = m.sql().prepare(&format!("SELECT id FROM \"{kind}\" ORDER BY id")).unwrap();
                 let r = q.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
