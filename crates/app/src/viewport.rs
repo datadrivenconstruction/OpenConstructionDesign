@@ -259,7 +259,7 @@ impl Viewport {
         ddc_render::Clip {
             bx: self.section_box,
             turn: self.turn,
-            plane: self.free.map(|p| p.half_space()),
+            plane: self.free.map(|p| p.drawn_half_space()),
         }
     }
 
@@ -447,12 +447,7 @@ impl Viewport {
             )
             .with_quality(self.nav.quality(Quality::High))
             .with_clip(self.section_box)
-            // 2 mm onto the kept side: a plane laid on a face must not flicker with it
-            .with_cut(self.turn, self.free.map(|p| {
-                let mut h = p.half_space();
-                h.d += 0.002 * h.n.length();
-                h
-            }))
+            .with_cut(self.turn, self.free.map(|p| p.drawn_half_space()))
             .with_style(self.nav.drawn_style())
             .with_categories(&cov)
             .with_caps_hidden(self.nav.deco.caps_hidden());

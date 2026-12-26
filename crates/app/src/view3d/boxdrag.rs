@@ -323,7 +323,7 @@ const SLOTS: [(f32, f32); 17] = [
 /// Half the room a handle needs around its centre, px.
 const CLEAR_PX: f32 = 16.0;
 /// Two handles never stand closer than this, px.
-const APART_PX: f32 = 40.0;
+const APART_PX: f32 = 52.0;
 
 /// The point of `face` at `slot`, in the scene.
 fn on_face(b: &Aabb, face: Face, slot: (f32, f32), turn: f32) -> Vec3 {
