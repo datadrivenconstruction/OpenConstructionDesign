@@ -79,10 +79,18 @@ fn cost_of_a_large_import() {
     let policy = Policy { delete_removed: false, allow_mass_change: true };
     let comps = |t: &str| t.matches("=IFCWINDOW(").count();
     let mut out = format!("windows {} and {}, bytes {} and {}\n", comps(&first), comps(&second), first.len(), second.len());
-    for round in 0..4 {
+    // the last three with a free id beside every row of the tables an import rewrites
+    for round in 0..7 {
         let path = std::env::temp_dir().join(format!("undo_cost_{}_{round}.ddc", std::process::id()));
         let mut m = Model::open(path.to_str().unwrap()).unwrap();
         for (what, file) in [("first", &first), ("same", &first), ("changed", &second)] {
+            if round > 3 && what == "changed" {
+                for t in ["ext_part", "ifc_foreign", "prop", "railing_vertex"] {
+                    m.sql()
+                        .execute_batch(&format!("UPDATE {t} SET rowid=-rowid; UPDATE {t} SET rowid=-2*rowid"))
+                        .unwrap();
+                }
+            }
             let plan = plan_bytes(file.as_bytes()).unwrap();
             let t = Instant::now();
             import_plan(&mut m, plan, policy).unwrap();
