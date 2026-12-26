@@ -56,15 +56,15 @@ class Judge(unittest.TestCase):
             self.assertEqual(status(b.judge(line(), more))["peak_memory_mb"], "worse", calib)
 
     def test_orbit_fps_is_better_when_higher(self):
-        base = line(orbit_fps=30.0)
-        self.assertEqual(status(b.judge(base, line(orbit_fps=26.0)))["orbit_fps"], "worse")
-        self.assertEqual(status(b.judge(base, line(orbit_fps=45.0)))["orbit_fps"], "ok")
+        base = line(render_elements=20000, orbit_fps=30.0)
+        self.assertEqual(status(b.judge(base, line(render_elements=20000, orbit_fps=26.0)))["orbit_fps"], "worse")
+        self.assertEqual(status(b.judge(base, line(render_elements=20000, orbit_fps=45.0)))["orbit_fps"], "ok")
 
     def test_orbit_noise_widens_the_limit(self):
-        base = line(orbit_fps=30.0)
-        self.assertEqual(status(b.judge(base, line(orbit_fps=24.0)))["orbit_fps"], "worse")
-        self.assertEqual(status(b.judge(base, line(orbit_fps=24.0, orbit_noise=0.2)))["orbit_fps"], "ok")
-        self.assertEqual(status(b.judge(base, line(orbit_fps=15.0, orbit_noise=0.2)))["orbit_fps"], "worse")
+        base = line(render_elements=20000, orbit_fps=30.0)
+        self.assertEqual(status(b.judge(base, line(render_elements=20000, orbit_fps=24.0)))["orbit_fps"], "worse")
+        self.assertEqual(status(b.judge(base, line(render_elements=20000, orbit_fps=24.0, orbit_noise=0.2)))["orbit_fps"], "ok")
+        self.assertEqual(status(b.judge(base, line(render_elements=20000, orbit_fps=15.0, orbit_noise=0.2)))["orbit_fps"], "worse")
 
     def test_render_runs_are_reduced_to_the_median_with_their_spread(self):
         got = [{"orbit_fps": f, "gpu_first_frame_ms": 100.0 + f, "render_adapter": "x"} for f in (10.0, 12.0, 11.0, 30.0, 9.0)]
@@ -73,7 +73,7 @@ class Judge(unittest.TestCase):
         self.assertAlmostEqual(out["orbit_noise"], (30.0 - 9.0) / 11.0, places=2)
 
     def test_paired_runs_take_the_best_value_and_ignore_the_machine(self):
-        ref = b.best([line(open_ms=100.0, orbit_fps=10.0), line(open_ms=90.0, orbit_fps=12.0)])
+        ref = b.best([line(open_ms=100.0, render_elements=20000, orbit_fps=10.0), line(open_ms=90.0, render_elements=20000, orbit_fps=12.0)])
         self.assertEqual((ref["open_ms"], ref["orbit_fps"], ref["calib_secs"]), (90.0, 12.0, 1.0))
         same = b.best([line(open_ms=95.0), line(open_ms=96.0)])
         self.assertNotIn("worse", status(b.judge(ref, same)).values())
@@ -221,12 +221,32 @@ class Ledger(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn("20000: x 3D NOT COMPARED", out)
 
-    def test_another_scene_size_is_no_reference(self):
-        old, new = line(gpu_full_ms=10.0, orbit_fps=30.0), line(gpu_full_ms=90.0, orbit_fps=3.0, render_elements=20000)
-        self.assertEqual([status(b.judge(old, new))[k] for k in ("gpu_full_ms", "orbit_fps", "open_ms")], ["none", "none", "ok"])
-        same = {**new, "gpu_full_ms": 100.0}
-        self.assertEqual(status(b.judge(new, same))["gpu_full_ms"], "worse")
-        self.assertEqual(status(b.judge({**old, "target": 5}, {**new, "render_elements": 5}))["orbit_fps"], "worse")
+    def test_figures_of_100k_are_compared_only_with_100k(self):
+        old = line(gpu_first_frame_ms=10.0, orbit_fps=30.0)  # a baseline from before render_elements
+        new = line(render_elements=20000, gpu_first_frame_ms=90.0, orbit_fps=3.0, gpu_first_frame_100k_ms=10.0, orbit_100k_fps=20.0)
+        got = status(b.judge(old, new))
+        self.assertEqual([got[k] for k in ("gpu_first_frame_ms", "orbit_fps", "gpu_first_frame_100k_ms", "orbit_100k_fps")],
+                         ["none", "none", "ok", "worse"])
+        self.assertEqual(status(b.judge(old, {**new, "orbit_noise_100k": 0.2}))["orbit_100k_fps"], "ok")
+        self.assertEqual(status(b.judge(old, {**new, "orbit_noise": 0.2}))["orbit_100k_fps"], "worse")
+        self.assertEqual(status(b.judge(old, {**new, "orbit_100k_fps": None}))["orbit_100k_fps"], "gone")
+
+    def test_windows_also_needs_100k_of_this_tree_and_every_run_names_what_3d_leaves_out(self):
+        full = {"gpu_full_ms": 9.0, "orbit_fps": 3.0, "render_elements": 20000}
+        for system, own, code in (("Windows", full, 0), ("Windows", None, 1), ("Linux", None, 0)):
+            asked = []
+            def render(size, exes):
+                asked.append((size, len(exes)))
+                return [own] if size == 100000 else [full, full]
+            with mock.patch.object(b.platform, "system", lambda: system):
+                got, out, _, recs = self.measured("--render", "--ab-ref", "last-release", render=render)
+            self.assertEqual(got, code, (system, own))
+            self.assertEqual(asked, [(20000, 2)] + [(100000, 1)] * (system == "Windows"))
+            self.assertEqual(recs[0].get("gpu_full_100k_ms"), own and 9.0)
+            self.assertEqual("100000: gpu_full_ms, orbit_fps NOT MEASURED" in out, code == 1)
+            self.assertIn("250000 elements: not measured in 3D", out)
+            self.assertEqual("100000 elements: not measured in 3D" in out, system == "Linux")
+        self.assertIn("250000 elements: not measured in 3D", self.measured()[1])
 
     def test_the_full_picture_counts_not_the_first_frame(self):
         r = {"cold_first_frame_ms": 1500.0, "first_frame_ms": 1000.0, "settle_ms": 236000.0, "settle_frames": 77, "moving": {"p50_ms": 500.0}}

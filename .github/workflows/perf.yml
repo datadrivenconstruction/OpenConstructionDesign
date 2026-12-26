@@ -221,7 +221,7 @@ jobs:
           AB_REF: ${{ inputs.ab_ref || (github.event.schedule == '40 5 * * 0' && '8b5ee24cd3085bfaf115f25cb5d346989ecfed7f') || (!inputs.set_baseline && 'last-release') || '' }}
         run: |
           export PYTHONIOENCODING=utf-8
-          # one 3D scene per system, its size is chosen in tools/perf_budget.py
+          # the 3D scenes have their own sizes (tools/perf_budget.py): once per system is enough
           flags=; if [ "${{ matrix.size }}" != 250000 ]; then flags=--render; fi
           if [ "${{ inputs.set_baseline }}" = true ]; then flags="$flags --set-baseline"; fi
           python tools/perf_budget.py $flags --sizes "${{ matrix.size }}" ${AB_REF:+--ab-ref "$AB_REF"} --dashboard perf_dashboard.html

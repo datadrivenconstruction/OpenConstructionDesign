@@ -9,8 +9,8 @@
 
 Per size it runs the ignored test `elem::scale_budget::scale_budget_line` of crates/app (open, first
 frame of the window, plan regeneration, selection latency, memory, save, IFC export) and, with
---render, `ddc-app --bench synthetic:N` with the scene size of RENDER_SIZE (start to the full picture,
-orbit frames; also of the --ab-ref commit). Every run appends
+--render, `ddc-app --bench synthetic:N` (start to the full picture, orbit frames) with 20k
+elements, also of the --ab-ref commit, and on Windows with 100k of this tree alone. Every run appends
 one line per size to the ledger (JSONL, one record per run, never rewritten). The verdict compares
 each metric with the newest `"baseline": true` record of the same size; more than 10 % worse fails
 (exit 1). Times are divided by the machine-speed calibration of the same run (`calib_secs`) and their
@@ -54,16 +54,33 @@ METRICS = {
     "gpu_first_frame_ms": ("ms", True, True),
     "gpu_full_ms": ("ms", True, True),
     "orbit_fps": ("fps", False, True),
+    "gpu_first_frame_100k_ms": ("ms", True, True),
+    "gpu_full_100k_ms": ("ms", True, True),
+    "orbit_100k_fps": ("fps", False, True),
 }
-RENDERED = ("gpu_first_frame_ms", "gpu_full_ms", "orbit_fps")
-# elements of the 3D scene: the software renderer of Linux needs about 20 s for a frame of 100k, and some
-# 77 frames for the full picture
-RENDER_SIZE, RENDER_SIZE_DEFAULT = {"Windows": 100_000}, 20_000
+# 3D scene of the pair. The software renderer of Linux needs about 20 s for a frame of 100k elements and
+# some 77 frames for the full picture, so 100k is measured on Windows only.
+PAIR_SCENE = 20_000
+# This tree alone: v2.1.2 needs over 600 s for it. From the first release with a 100k figure on, 100k has
+# to be a pair again on Windows (list_213).
+OWN_SCENE, OWN_SCENE_OS = 100_000, "Windows"
+AT_100K = {"gpu_first_frame_ms": "gpu_first_frame_100k_ms", "gpu_full_ms": "gpu_full_100k_ms",
+           "orbit_fps": "orbit_100k_fps", "orbit_noise": "orbit_noise_100k"}
 SETTLE_MAX = 2000  # frames after which the bench stops waiting for the full picture (crates/render/src/synth.rs)
+
+
+def at_100k(line):
+    return {AT_100K.get(k, k): v for k, v in line.items()}
+
+
+def by_scene(line):
+    """Ledger lines without `render_elements` drew as many elements as the model has."""
+    return at_100k(line) if "render_elements" not in line and line.get("target") == OWN_SCENE else line
 
 
 def flatten(line):
     """The metrics of one measured line (test line plus optional render line merged in)."""
+    line = by_scene(line)
     out = {k: line.get(k) for k in METRICS if k not in ("peak_memory_mb",)}
     pm = line.get("peak_memory_bytes")
     out["peak_memory_mb"] = None if pm is None else pm / 1048576
@@ -80,8 +97,9 @@ def scaled(name, value, calib):
 
 def limit_of(name, base, cur):
     """The part of the base value a metric may be worse by."""
-    if name == "orbit_fps":  # a software-rendered orbit is noisy: twice the spread of either run
-        return max(LIMIT, 2 * (cur.get("orbit_noise") or 0), 2 * (base.get("orbit_noise") or 0))
+    if METRICS[name][0] == "fps":  # a software-rendered orbit is noisy: twice the spread of either run
+        noise = "orbit_noise" if name == "orbit_fps" else AT_100K["orbit_noise"]
+        return max(LIMIT, *(2 * (by_scene(x).get(noise) or 0) for x in (cur, base)))
     bc, cc = base.get("calib_secs"), cur.get("calib_secs")
     if not METRICS[name][2] or not bc or not cc:
         return LIMIT
@@ -95,8 +113,6 @@ def judge(base, cur):
     rows = []
     bc, cc = base.get("calib_secs") if base else None, cur.get("calib_secs")
     bm, cm = (flatten(base) if base else {}), flatten(cur)
-    if base and base.get("render_elements", base.get("target")) != cur.get("render_elements", cur.get("target")):
-        bm = {k: v for k, v in bm.items() if k not in RENDERED}  # another scene is no reference
     for name in METRICS:
         if name not in cm:
             if name in bm:
@@ -117,9 +133,9 @@ def judge(base, cur):
 
 
 def table(size, rows, against="baseline"):
-    lines = [f"{size} elements against {against}", f"{'metric':<20} {'before':>12} {'now':>12} {'change':>8}  verdict"]
+    lines = [f"{size} elements against {against}", f"{'metric':<24} {'before':>12} {'now':>12} {'change':>8}  verdict"]
     for name, b, c, ch, st in rows:
-        lines.append(f"{name:<20} {'-' if b is None else format(b, '.1f'):>12} {'-' if c is None else format(c, '.1f'):>12} "
+        lines.append(f"{name:<24} {'-' if b is None else format(b, '.1f'):>12} {'-' if c is None else format(c, '.1f'):>12} "
                      f"{'-' if ch is None else format(ch * 100, '+.0f') + '%':>8}  "
                      + {"ok": "ok", "worse": "REGRESSION", "none": "no baseline", "gone": "NOT MEASURED"}[st])
     return "\n".join(lines)
@@ -271,6 +287,12 @@ def not_rendered(size, line):
     return [f"{size}: {', '.join(gone)} NOT MEASURED (see `render bench` above)"] if gone else []
 
 
+def without_3d(sizes, system):
+    """Said in every run: the sizes nobody may read as checked in 3D."""
+    return [f"{n} elements: not measured in 3D" for n in sorted({OWN_SCENE, 250_000, *sizes})
+            if n != PAIR_SCENE and (n, system) != (OWN_SCENE, OWN_SCENE_OS)]
+
+
 def best(lines):
     """One line of the best value of every metric over `lines` (calibration neutral: paired runs)."""
     flat = [flatten(x) for x in lines]
@@ -349,7 +371,7 @@ def reds(size, rows, base, cur, against):
             f"limit {'+' if METRICS[r[0]][1] else '-'}{limit_of(r[0], base, cur) * 100:.0f}%)" for r in rows if r[4] == "worse"]
 
 
-def run_check(lines, ledger_path, set_baseline, dash, ab=None, missing=()):
+def run_check(lines, ledger_path, set_baseline, dash, ab=None, missing=(), notes=()):
     """`ab`: size -> (name of the other commit, its line, the line of this tree), measured in turn.
     `missing`: what was to be measured and was not."""
     ledger = read_ledger(ledger_path)
@@ -374,7 +396,7 @@ def run_check(lines, ledger_path, set_baseline, dash, ab=None, missing=()):
     if dash:
         with open(dash, "w", encoding="utf-8") as f:
             f.write(dashboard(ledger + new, verdicts))
-    summary = "\n\n".join(text)
+    summary = "\n\n".join([*text, *(["\n".join(notes)] if notes else [])])
     print(summary)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
@@ -423,7 +445,7 @@ def main(argv=None):
                 line["target"] = size
                 line["os"] = platform.system()
             if a.render:
-                scene = RENDER_SIZE.get(platform.system(), RENDER_SIZE_DEFAULT)
+                scene = PAIR_SCENE
                 exes = [release_exe()]
                 if size in ab:
                     try:
@@ -437,8 +459,13 @@ def main(argv=None):
                     ab[size][1].update(other[0] or {})
                     ab[size][2].update(mine or {})
                     missing += [x.replace("NOT MEASURED", f"NOT MEASURED for {name}") for x in not_rendered(scene, other[0] or {})]
+                if platform.system() == OWN_SCENE_OS:
+                    own = render_lines(OWN_SCENE, exes[:1])[0] or {}
+                    line.update({k: own[old] for old, k in AT_100K.items() if old in own})
+                    missing += not_rendered(OWN_SCENE, own)
             lines.append(line)
-        return run_check(lines, a.ledger, a.set_baseline, a.dashboard, ab, missing)
+        return run_check(lines, a.ledger, a.set_baseline, a.dashboard, ab, missing,
+                         without_3d([x["target"] for x in lines], platform.system()))
     return run_check(lines, a.ledger, a.set_baseline, a.dashboard)
 
 
