@@ -921,8 +921,33 @@ fn is_dx12(device: &wgpu::Device) -> bool {
 pub(crate) fn scoped<T>(device: &wgpu::Device, filter: wgpu::ErrorFilter, f: impl FnOnce() -> T) -> (T, bool) {
     device.push_error_scope(filter);
     let v = f();
-    let ok = pollster::block_on(device.pop_error_scope()).is_none();
-    (v, ok)
+    let refused = pollster::block_on(device.pop_error_scope());
+    if let Some(e) = &refused {
+        say(false, &format!("the graphics device refused: {e}"));
+    }
+    (v, refused.is_none())
+}
+
+#[cfg(all(feature = "gpu", target_arch = "wasm32"))]
+#[wasm_bindgen::prelude::wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = console, js_name = error)]
+    fn console_error(text: &str);
+    #[wasm_bindgen(js_namespace = console, js_name = warn)]
+    fn console_warn(text: &str);
+}
+
+#[cfg(feature = "gpu")]
+/// The reason behind a refusal, where support can read it: the browser console, else stderr.
+fn say(error: bool, text: &str) {
+    #[cfg(target_arch = "wasm32")]
+    if error {
+        console_error(text)
+    } else {
+        console_warn(text)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    eprintln!("[gfx] {}{text}", if error { "error: " } else { "" });
 }
 
 #[cfg(feature = "gpu")]
@@ -1594,7 +1619,11 @@ impl Renderer {
             prepass_ground = build_pipeline(device, ground_p);
             composite_pipeline = build_pipeline(device, comp_p);
         }
-        let base_ok = pollster::block_on(device.pop_error_scope()).is_none();
+        let refused = pollster::block_on(device.pop_error_scope());
+        if let Some(e) = &refused {
+            say(true, &format!("3D is unavailable, the graphics device refused the programs: {e}"));
+        }
+        let base_ok = refused.is_none();
         let hdr_pipes = if base_ok {
             let l = HdrLayouts { resolve: &resolve_layout, bloom0: &bloom0_layout, bloom: &bloom_layout, present: &present_layout };
             hdr_pipelines(device, &post, l, t)
@@ -2544,6 +2573,7 @@ impl Renderer {
                         self.unrest();
                         return;
                     }
+                    say(true, "3D is unavailable: no program set for this view was accepted");
                     self.health.usable = false;
                     return;
                 }

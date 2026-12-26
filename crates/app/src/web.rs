@@ -664,6 +664,17 @@ impl WebEditor {
         self.with(|a| a.ed.delete_selection())
     }
 
+    /// What the plan waits for, so that a test acts on state and not on time, JSON
+    /// `{"armed": bool, "arc": bool, "points": n, "typed": text, "status": text or null}`.
+    pub fn input_state(&self) -> Result<String, JsValue> {
+        self.with(|a| {
+            let draft = a.ed.wall_draft();
+            serde_json::json!({"armed": a.ed.tool_armed(), "arc": a.ed.tool.arc, "points": draft.points.len(),
+                "typed": draft.input, "status": a.ed.status})
+            .to_string()
+        })
+    }
+
     /// Wall start/end of wall `id`, JSON `[x0, y0, x1, y1]`, or null.
     pub fn wall_line(&self, id: f64) -> Result<String, JsValue> {
         self.with(|a| {

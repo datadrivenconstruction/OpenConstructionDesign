@@ -526,6 +526,11 @@ fn discrete_gpu(_: Option<&RenderState>) -> bool {
 }
 
 
+/// The letters that made a command are not typing for the tool it armed.
+fn drop_typed(ctx: &egui::Context) {
+    ctx.input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Text(_))));
+}
+
 /// Letters typed right after a Ctrl/Alt combo belong to what that combo opened (or to a browser
 /// shortcut the page did not get), never to a two-letter command.
 const AFTER_COMBO_S: f64 = 0.3;
@@ -1207,9 +1212,12 @@ impl EditorApp {
                 if shift_chord {
                     if let Some(id) = crate::quick::chord(self, key, modifiers) {
                         self.run(&id);
+                        drop_typed(ctx);
                     }
                 } else if !typing && !windowed && self.seq_ready() && !held && !after_combo(ctx, now) {
-                    self.seq_key(physical_key.unwrap_or(key), now);
+                    if self.seq_key(physical_key.unwrap_or(key), now) {
+                        drop_typed(ctx);
+                    }
                 }
                 continue;
             }
@@ -1257,21 +1265,30 @@ impl EditorApp {
             && self.quick.keys_ui.capture.is_none()
     }
 
-    fn seq_key(&mut self, key: egui::Key, now: f64) {
+    /// True when the character `key` types belongs to the code, not to the plan: a sequence
+    /// fired, or a letter was taken as part of one while nothing else is reading typing.
+    fn seq_key(&mut self, key: egui::Key, now: f64) -> bool {
         use ddc_ui::shortcuts2::SeqEvent;
         match self.seq.key(&self.keys2, key, now) {
-            Some(SeqEvent::Pending(c)) => self.sh.echo = format!("{c}…"),
+            Some(SeqEvent::Pending(c)) => {
+                self.sh.echo = format!("{c}…");
+                // a running modify session keeps its option letters
+                return !self.ed.is_busy();
+            }
             Some(SeqEvent::Fired(id)) => {
                 self.sh.echo.clear();
                 self.run(&id);
+                return true;
             }
             Some(SeqEvent::NoMatch(m)) => {
                 self.sh.echo = format!("{m} ?");
                 let t = ddc_ui::shortcuts2::unknown_message(&self.sh.cat, &self.keys2, &m);
                 self.sh.toasts.push(ddc_ui::notify::Level::Info, t, None);
+                return !self.ed.is_busy();
             }
             Some(SeqEvent::Timeout) | None => {}
         }
+        false
     }
 
     /// Status bar (`status_bar`): drawing aids and cursor · step hint · view and save state.
@@ -2657,6 +2674,117 @@ mod tests {
             repeat: false,
             modifiers: egui::Modifiers::NONE,
         }
+    }
+
+    /// A window sends the typed character with its key: the "a" of WA must not reach the armed
+    /// wall tool, where "a" switches to arcs.
+    #[test]
+    fn typed_letters_of_a_command_do_not_reach_the_tool_it_arms() {
+        let text = |s: &str| egui::Event::Text(s.into());
+        for one_frame in [false, true] {
+            let mut a = app();
+            a.ed.set_mode(Mode::Select);
+            let ctx = egui::Context::default();
+            frame(&mut a, &ctx, 0.0, vec![]);
+            let w = vec![letter(egui::Key::W), text("w")];
+            let second = vec![letter(egui::Key::A), text("a")];
+            if one_frame {
+                frame(&mut a, &ctx, 0.1, [w, second].concat());
+            } else {
+                frame(&mut a, &ctx, 0.1, w);
+                frame(&mut a, &ctx, 0.2, second);
+            }
+            assert_eq!(a.ed.wall_mode(), Mode::Polyline, "one frame: {one_frame}");
+            assert!(!a.ed.tool.arc, "straight walls, one frame: {one_frame}");
+            assert!(a.ed.wall_draft().input.is_empty(), "one frame: {one_frame}");
+            // the same letter typed afterwards is the tool's own
+            frame(&mut a, &ctx, 0.5, vec![text("a")]);
+            assert!(a.ed.tool.arc, "one frame: {one_frame}");
+        }
+    }
+
+    /// Codes may be typed in capitals: the "M" of MV must not switch on "midpoints only".
+    #[test]
+    fn the_first_letter_of_a_command_is_not_typing_for_the_plan() {
+        let mut a = app();
+        a.ed.set_mode(Mode::Select);
+        let ctx = egui::Context::default();
+        frame(&mut a, &ctx, 0.0, vec![]);
+        frame(&mut a, &ctx, 0.1, vec![letter(egui::Key::M), egui::Event::Text("M".into())]);
+        assert!(a.ed.tool.snap_state.over.is_none());
+        frame(&mut a, &ctx, 0.2, vec![letter(egui::Key::V), egui::Event::Text("V".into())]);
+        assert!(a.ed.tool.snap_state.over.is_none());
+    }
+
+    /// Every two-letter command leaves its tool as the ribbon does, in a Latin and in a
+    /// non-Latin layout, and no typed character is left in the frame for anything it armed.
+    #[test]
+    fn every_two_letter_command_arms_like_the_ribbon() {
+        let state = |a: &EditorApp| {
+            format!(
+                "{:?} {:?} arc={} input={:?} opening={} 3d={}",
+                a.active_command(),
+                a.ed.wall_mode(),
+                a.ed.tool.arc,
+                a.ed.wall_draft().input,
+                a.ed.opening_mode,
+                a.view3d
+            )
+        };
+        let mut table = vec![];
+        let probe = app();
+        for first in ('A'..='Z').chain('0'..='9') {
+            for (seq, id) in probe.keys2.starting_with(first) {
+                // files and projects open system dialogs
+                if !["file.", "data.", "project.", "mgr.", "import", "export", "xlsx", "print"].iter().any(|p| id.contains(p)) {
+                    table.push((seq.to_string(), id.to_string()));
+                }
+            }
+        }
+        assert!(table.iter().any(|(s, _)| s == "WA"), "{table:?}");
+        drop(probe);
+        // Each comparison has its own thread: a command may leave a window open in thread state
+        // (the analytical model), and that window would take the next sequence's keys.
+        let compare = |seq: &str, id: &str, latin: bool| {
+            // a command that asks for a file answers "cancelled" instead of opening a dialog
+            crate::file_pick::script_picks(vec![]);
+            let want = std::thread::scope(|s| {
+                s.spawn(|| {
+                    crate::file_pick::script_picks(vec![]);
+                    let mut a = app();
+                    a.ed.set_mode(Mode::Select);
+                    let ctx = egui::Context::default();
+                    frame(&mut a, &ctx, 0.0, vec![]);
+                    a.run(id);
+                    frame(&mut a, &ctx, 0.1, vec![]);
+                    state(&a)
+                })
+                .join()
+                .unwrap()
+            });
+            let mut a = app();
+            a.ed.set_mode(Mode::Select);
+            let ctx = egui::Context::default();
+            frame(&mut a, &ctx, 0.0, vec![]);
+            for (n, ch) in seq.chars().enumerate() {
+                let key = egui::Key::from_name(&ch.to_string()).unwrap_or_else(|| panic!("{seq}"));
+                // the second letter of a non-Latin layout: the letter on the A key of a Cyrillic one
+                let typed = if latin { ch.to_lowercase().to_string() } else { "\u{444}".to_string() };
+                frame(&mut a, &ctx, 0.1 * (n + 1) as f64, vec![letter(key), egui::Event::Text(typed)]);
+            }
+            let left = ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Text(_))));
+            frame(&mut a, &ctx, 0.4, vec![]);
+            let got = state(&a);
+            (left || want != got).then(|| format!("{seq} {id} latin={latin} text_left={left}: {got} / ribbon {want}"))
+        };
+        let mut wrong = vec![];
+        for (seq, id) in &table {
+            for latin in [true, false] {
+                let one = std::thread::scope(|s| s.spawn(|| compare(seq, id, latin)).join().unwrap());
+                wrong.extend(one);
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 
     /// Two letters within 800 ms run the command; a late second letter does not.
