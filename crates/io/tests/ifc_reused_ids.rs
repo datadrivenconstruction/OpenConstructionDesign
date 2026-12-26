@@ -4,7 +4,7 @@
 //! row the import writes under its old id are two elements.
 
 use ddc_io::ifc::{export_ifc, import_ifc, import_plan, plan_bytes};
-use ddc_model::{source::Policy, CompHost, CompSpec, LayerSpec, Model, SlabSpec, Swing, WallSpec};
+use ddc_model::{source::Policy, CompHost, CompSpec, GridSpec, LayerSpec, Model, SlabSpec, Swing, WallSpec};
 
 fn wall(m: &mut Model, y: f64, height: f64) -> i64 {
     let level = m.sql().query_row("SELECT id FROM level", [], |r| r.get(0)).unwrap();
@@ -182,4 +182,89 @@ fn a_deleted_wall_leaves_no_window_link_behind() {
     assert_eq!(links(&m), 0, "deleted here");
     read(&mut m, &file);
     assert_eq!((ids(&m, "wall").len(), ids(&m, "comp").len(), links(&m)), (0, 0, 0));
+}
+
+/// Every link of the project: (guid, kind, row).
+fn links(m: &Model) -> Vec<(String, String, i64)> {
+    let mut st = m.sql().prepare("SELECT guid, kind, ref FROM ext_ref ORDER BY guid").unwrap();
+    let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().collect::<Result<_, _>>().unwrap();
+    v
+}
+
+/// A wall drawn here after the last one of the file was deleted takes its id, not its identity.
+#[test]
+fn a_wall_drawn_here_is_not_taken_for_the_one_deleted_here() {
+    let mut p = empty();
+    let [_, old] = [0.0, 6.0].map(|y| wall(&mut p, y, 3.0));
+    let before = export_ifc(&p).unwrap();
+    p.sql().execute("UPDATE wall SET height=2.5 WHERE id=?1", [old]).unwrap();
+    let after = export_ifc(&p).unwrap();
+
+    let mut m = opened(&before);
+    let (last, whole) = (ids(&m, "wall")[1], links(&m));
+    m.delete_wall(last).unwrap();
+    assert_eq!(wall(&mut m, 9.0, 3.0), last, "the id is free again");
+    for round in 0..2 {
+        read(&mut m, &after);
+        assert_eq!(walls(&m), [(0, 3000), (9000, 3000)], "import {round}");
+    }
+    for _ in 0..4 {
+        m.undo().unwrap();
+    }
+    assert_eq!(links(&m), whole, "the deleted wall is back under its own link");
+    read(&mut m, &before);
+    assert_eq!(walls(&m), [(0, 3000), (6000, 3000)]);
+}
+
+/// The same for a kind of element without id generations.
+#[test]
+fn a_grid_drawn_here_is_not_taken_for_the_one_deleted_here() {
+    let grid = |m: &mut Model, name: &str, x: f64| m.add_grid(&GridSpec::line(name, (x, 0.0), (x, 9.0))).unwrap();
+    let at = |m: &Model| -> Vec<f64> {
+        let mut st = m.sql().prepare("SELECT ax FROM grid ORDER BY ax").unwrap();
+        let v = st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+        v
+    };
+    let mut p = empty();
+    let [_, old] = [("1", 0.0), ("2", 5.0)].map(|(n, x)| grid(&mut p, n, x));
+    let before = export_ifc(&p).unwrap();
+    p.sql().execute("UPDATE grid SET ax=6, bx=6 WHERE id=?1", [old]).unwrap();
+    let after = export_ifc(&p).unwrap();
+
+    let mut m = opened(&before);
+    assert_eq!(at(&m), [0.0, 5.0]);
+    let last = ids(&m, "grid")[1];
+    m.delete_grid(last).unwrap();
+    assert_eq!(grid(&mut m, "3", 5.0), last, "the id is free again");
+    read(&mut m, &after);
+    assert_eq!(at(&m), [0.0, 5.0], "the grid drawn here does not move with the file's");
+}
+
+/// A new wall of the file keeps its GlobalId on export, whichever row it was given.
+#[test]
+fn a_new_wall_under_a_freed_id_keeps_its_global_id() {
+    let guids = |t: &str| {
+        let mut v: Vec<String> = t
+            .lines()
+            .filter(|l| l.contains("=IFCWALL("))
+            .map(|l| l.split('\'').nth(1).unwrap().to_string())
+            .collect();
+        v.sort();
+        v
+    };
+    let mut p = empty();
+    let [_, old] = [0.0, 6.0].map(|y| wall(&mut p, y, 3.0));
+    let before = export_ifc(&p).unwrap();
+    p.delete_wall(old).unwrap();
+    wall(&mut p, 9.0, 3.0);
+    let after = export_ifc(&p).unwrap();
+    assert_eq!(guids(&after).len(), 2);
+    assert_ne!(guids(&after), guids(&before));
+
+    let mut m = opened(&before);
+    let last = ids(&m, "wall")[1];
+    m.delete_wall(last).unwrap();
+    read(&mut m, &after);
+    assert_eq!(walls(&m), [(0, 3000), (9000, 3000)]);
+    assert_eq!(guids(&export_ifc(&m).unwrap()), guids(&after));
 }
