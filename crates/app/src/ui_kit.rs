@@ -511,7 +511,52 @@ impl GridExt for egui::Grid {
     }
 }
 
-/// Layout of a row filled from its far end: the button first, the field takes the rest.
+/// Side of a window its lines start from.
+pub fn text_side(ui: &egui::Ui) -> egui::Align {
+    if ui.layout().prefer_right_to_left() { egui::Align::Max } else { egui::Align::Min }
+}
+
+/// The column left over in a row laid out by [`from_far_end`]: its lines start from the near side.
+pub fn column_left_over<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<R> {
+    let side = if ui.layout().prefer_right_to_left() { egui::Align::Min } else { egui::Align::Max };
+    ui.with_layout(egui::Layout::top_down(side), add)
+}
+
+/// `ui.columns` in reading order: read right to left the first column stands on the right and
+/// its lines start there (egui's own columns always run from the left).
+pub fn columns<R>(ui: &mut egui::Ui, n: usize, add: impl FnOnce(&mut [egui::Ui]) -> R) -> R {
+    if !ui.layout().prefer_right_to_left() {
+        return ui.columns(n, add);
+    }
+    let gap = ui.spacing().item_spacing.x;
+    let room = ui.available_rect_before_wrap();
+    let w = (room.width() - gap * (n as f32 - 1.0)) / n as f32;
+    let layout = egui::Layout::top_down_justified(egui::Align::Max);
+    let mut cols: Vec<egui::Ui> = (0..n)
+        .map(|i| {
+            let right = room.right() - i as f32 * (w + gap);
+            let rect = egui::Rect::from_x_y_ranges((right - w)..=right, room.y_range());
+            let mut col = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(layout));
+            col.set_width(w);
+            col
+        })
+        .collect();
+    let out = add(&mut cols);
+    let h = cols.iter().map(|c| c.min_size().y).fold(0.0, f32::max);
+    ui.advance_cursor_after_rect(egui::Rect::from_min_size(room.min, egui::vec2(room.width(), h)));
+    out
+}
+
+/// Layout of a row filled from the side its lines start from.
+pub fn from_near_end(ui: &egui::Ui) -> egui::Layout {
+    match ui.layout().prefer_right_to_left() {
+        true => egui::Layout::right_to_left(egui::Align::Center),
+        false => egui::Layout::left_to_right(egui::Align::Center),
+    }
+}
+
+/// Layout of a row filled from its far end: the button first, the field takes the rest. Asked
+/// again inside such a row it turns back to the near side.
 pub fn from_far_end(ui: &egui::Ui) -> egui::Layout {
     match ui.layout().prefer_right_to_left() {
         true => egui::Layout::left_to_right(egui::Align::Center),

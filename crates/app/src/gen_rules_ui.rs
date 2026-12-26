@@ -536,7 +536,7 @@ fn variants_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
     };
     let nf = NumberFormat::for_lang(cat.lang);
     let mut pick = None;
-    ui.columns(vars.len(), |cols| {
+    crate::ui_kit::columns(ui, vars.len(), |cols| {
         for (i, (ui, v)) in cols.iter_mut().zip(&vars).enumerate() {
             ui.push_id(("gen_rules.var", i), |ui| {
                 kit::section_title(ui, cat.tf("gen.variant", &[("n", &(i + 1).to_string())]));

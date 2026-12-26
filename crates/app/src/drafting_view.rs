@@ -464,7 +464,7 @@ impl Ctl<'_> {
     fn row(&mut self, ui: &mut egui::Ui, d: &DraftingDef, sc: f64, n: usize) {
         let h = self.th.d().control;
         let w = ui.available_width();
-        let right = egui::Layout::right_to_left(egui::Align::Center);
+        let right = crate::ui_kit::from_far_end(ui);
         ui.allocate_ui_with_layout(egui::vec2(w, h), right, |ui| {
             if self.confirm == Some(d.id) {
                 self.ask(ui, d, n);
@@ -476,7 +476,7 @@ impl Ctl<'_> {
                 self.acts.push(Act::Open(d.id));
             }
             self.scale(ui, d.id, sc);
-            let left = egui::Layout::left_to_right(egui::Align::Center);
+            let left = crate::ui_kit::from_far_end(ui);
             ui.with_layout(left, |ui| self.name(ui, d, n));
         });
     }
@@ -497,7 +497,7 @@ impl Ctl<'_> {
             "drafting_view.delete_ask",
             &[("name", &d.name), ("n", &n.to_string())],
         );
-        let left = egui::Layout::left_to_right(egui::Align::Center);
+        let left = crate::ui_kit::from_far_end(ui);
         ui.with_layout(left, |ui| {
             widgets::elided_label(ui, &ask, th.font(Role::Body), th.sem().text_primary)
         });

@@ -129,7 +129,7 @@ pub(crate) fn conflict_table(
     };
     let inset = |r: Rect| r.shrink2(Vec2::new(d.pad_x, 0.0));
 
-    ui.vertical(|ui| {
+    crate::ui_kit::column(ui, |ui| {
         ui.spacing_mut().item_spacing = Vec2::ZERO;
         let (head, _) = ui.allocate_exact_size(Vec2::new(w, d.row), Sense::hover());
         for (i, r) in cell_rects(head).into_iter().enumerate() {

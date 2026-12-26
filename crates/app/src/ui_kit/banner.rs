@@ -103,7 +103,7 @@ pub fn banner_closable<R>(
                 });
                 let inner = add(ui);
                 if closable {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
                         let tip = crate::tr("dlg.close", &[]);
                         let b = widgets::with_icons(&ctx, |icons| {
                             widgets::icon_button(ui, icons, th, "close", false, &tip)

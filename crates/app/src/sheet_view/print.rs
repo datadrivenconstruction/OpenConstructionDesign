@@ -580,7 +580,7 @@ fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, ids: &[i64])
         {
             p.page = step_page(p.page, pages, 1);
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
             fit = widgets::glyph_button(ui, "zoom-fit", true, &tip("sheets.print.fit")).clicked();
             ui.label(
                 RichText::new(format!("{:.0} %", p.zoom * 100.0))

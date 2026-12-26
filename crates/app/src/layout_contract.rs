@@ -27,6 +27,8 @@ use crate::shell::EditorApp;
 use ddc_ui::{Catalog, Density, Lang, Mode, Theme};
 use egui::{self, accesskit};
 
+mod turned;
+
 /// Screen of the headless frames; dialogs open centred at their class size.
 const SCREEN: (f32, f32) = (1600.0, 1000.0);
 const EPS: f32 = 0.5;
@@ -227,6 +229,7 @@ pub(crate) fn probe_on(
     for _ in 0..FRAMES {
         seen = pass_on(&ctx, &mut th, id, screen, vec![], &mut frame);
     }
+    turned::note("", &seen);
     seen
 }
 
@@ -676,6 +679,10 @@ pub(crate) fn dump(tag: &str, p: &Probe, bad: &[String]) -> String {
 }
 
 pub(crate) fn assert_contract(tag: &str, p: &Probe, strict: bool) {
+    // the run read from the right collects its own faults; labels stand on the other side there
+    if turned::note(tag, p) {
+        return;
+    }
     let bad = violations(p, strict);
     if !bad.is_empty() {
         eprintln!("{}", dump(tag, p, &bad));
@@ -1152,6 +1159,9 @@ fn app_neutral(lang: Lang) -> EditorApp {
 /// The dialog must speak the language it was given, whatever the global flag says (it starts
 /// as Russian): English shows no Cyrillic in a control, Russian shows some.
 fn assert_language(tag: &str, p: &Probe, lang: Lang) {
+    if turned::note(tag, p) {
+        return;
+    }
     let any = p.controls.iter().any(|c| has_cyrillic(&c.label));
     match lang {
         Lang::Ru => {

@@ -523,7 +523,7 @@ impl EditorApp {
                     count = format!("{count} \u{b7} {}", c.t("gen.checking"));
                 }
                 ui.label(RichText::new(count).color(th.c("text.secondary")));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
                     // a file must not hold the list of an older state
                     export = ui
                         .add_enabled_ui(!stale, |ui| ddc_ui::widgets::Button::secondary(&c.t("warn.export")).show(ui, th))

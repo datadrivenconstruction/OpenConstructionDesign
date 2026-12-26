@@ -144,7 +144,7 @@ fn spec_block(
     };
     ui.horizontal(|ui| {
         ui.add_space(space::MD);
-        ui.vertical(|ui| {
+        crate::ui_kit::column(ui, |ui| {
             kit::caption(ui, th, &cat.tf("ids.applies", &[("what", &s.applies_to)]));
             if let Some(n) = note {
                 kit::caption(ui, th, &n);

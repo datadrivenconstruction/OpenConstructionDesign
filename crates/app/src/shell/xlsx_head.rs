@@ -275,7 +275,7 @@ fn badge(ui: &mut egui::Ui, text: &str, col: egui::Color32) {
 pub fn strip(ui: &mut egui::Ui, st: &HeadState, ru: bool) {
     let th = ddc_ui::theme::of(ui.ctx());
     ui.horizontal(|ui| {
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
             if st.stale {
                 badge(ui, &crate::tr_lang(ru, "xlw.hd_stale", &[]), th.c("warning"));
             }
@@ -286,7 +286,7 @@ pub fn strip(ui: &mut egui::Ui, st: &HeadState, ru: bool) {
                 let col = if st.link == Link::Watched { th.c("success") } else { th.c("accent") };
                 badge(ui, &crate::tr_lang(ru, k, &[]), col);
             }
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
                 crate::ui_kit::name_with_tip(ui, &st.name, &st.full, true);
             });
         });

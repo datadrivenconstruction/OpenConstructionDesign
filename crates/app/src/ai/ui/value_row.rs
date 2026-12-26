@@ -236,7 +236,7 @@ fn one(
     let above = (w > room).then(|| {
         ui.horizontal_top(|ui| {
             ui.add_space(lead);
-            ui.vertical(|ui| ui.add(name().wrap())).inner
+            crate::ui_kit::column(ui, |ui| ui.add(name().wrap())).inner
         })
         .inner
     });

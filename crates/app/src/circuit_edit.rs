@@ -341,7 +341,7 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut CircuitEdit, acts: &mut Vec<Act>) {
         crate::ui_kit::empty_note(ui, cat.t("ce.empty"), Some(&cat.t("ce.empty_hint")));
         return;
     }
-    ui.columns(2, |cols| {
+    crate::ui_kit::columns(ui, 2, |cols| {
         let [left, right] = cols else { return };
         egui::ScrollArea::vertical().id_salt("ce_list").show(left, |ui| {
             for r in rows.iter() {

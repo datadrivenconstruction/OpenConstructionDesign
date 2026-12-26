@@ -148,7 +148,7 @@ fn cat_block(
         let text = reqbook::line_text(cat, l);
         ui.horizontal(|ui| {
             ui.add_space(space::MD);
-            ui.vertical(|ui| hot_row(ui, (th, cat), &text, None, l.elements(), acts, hot));
+            crate::ui_kit::column(ui, |ui| hot_row(ui, (th, cat), &text, None, l.elements(), acts, hot));
         });
     }
 }

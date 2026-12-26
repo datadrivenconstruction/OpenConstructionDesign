@@ -665,7 +665,7 @@ fn show(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
                 {
                     check_confident(&mut st.rows, st.min_conf);
                 }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
                     let before = (st.min_conf * 100.0).round();
                     let mut pct = before;
                     let cap = tr("mesh_tools.min_conf");

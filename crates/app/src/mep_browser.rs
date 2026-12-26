@@ -72,7 +72,7 @@ fn op(f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'st
 }
 
 fn right(ui: &mut egui::Ui, text: String) {
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+    ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
         ui.label(text);
     });
 }
@@ -350,7 +350,7 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, acts: &mut Vec<Act>) {
     if w.sel.is_none_or(|s| !all.iter().any(|c| c.system == s)) {
         w.sel = all.first().map(|c| c.system);
     }
-    ui.columns(2, |cols| {
+    crate::ui_kit::columns(ui, 2, |cols| {
         let [left, right_col] = cols else {
             return;
         };
@@ -535,7 +535,7 @@ fn detail(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, c: &MepSystemCheck, ac
             let (sys, t) = (c.system, w.ins_m);
             acts.push(op(move |m| m.mep_set_system_insulation(sys, t)));
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
             if crate::ui_kit::danger_button(ui, cat.t("mep.browser.delete"), true).clicked() {
                 w.confirm = delete_step(w.confirm, Some(Ask::Open(c.system))).0;
             }

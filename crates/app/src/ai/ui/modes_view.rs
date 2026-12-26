@@ -407,7 +407,7 @@ fn centered<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     let pad = ((ui.available_width() - w) / 2.0).max(0.0);
     ui.horizontal(|ui| {
         ui.add_space(pad);
-        ui.vertical(|ui| {
+        crate::ui_kit::column(ui, |ui| {
             ui.set_width(w);
             add(ui)
         })

@@ -533,7 +533,7 @@ fn rows(
             kit::fixed_cell(ui, th.d().control, |ui| {
                 widgets::form::label(ui, th, &(i + 1).to_string(), th.d().control);
             });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
                 let can_delete = phases.len() > 1;
                 let tip = crate::tr_str(ru, if can_delete { "phui.delete_tip" } else { "phui.delete_last" });
                 let del = crate::off_why::gate(ui, can_delete, "minimum", |ui| {
@@ -569,7 +569,7 @@ fn rows(
                         act = Some(Act::Current(id));
                     }
                 }
-                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
                     let mut end = false;
                     if let Some(r) = st.rename.as_mut().filter(|r| r.id == id) {
                         let o = TextField::new(&mut r.buf)
@@ -629,7 +629,7 @@ fn add_row(
     let name = st.new_name.trim().to_string();
     let why = name.is_empty().then_some(crate::tr_str(ru, "phui.name_needed"));
     ui.horizontal(|ui| {
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
             let text = crate::tr_str(ru, "phui.add");
             // Enter that ends a rename must not also add a phase
             let add = if renaming {
@@ -640,7 +640,7 @@ fn add_row(
             if add {
                 act = Some(Act::Add(name.clone()));
             }
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
                 TextField::new(&mut st.new_name)
                     .labelled_by(
                         egui::Id::new("ux56d.new_phase.lbl"),

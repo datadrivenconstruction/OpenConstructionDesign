@@ -591,7 +591,7 @@ pub fn window(
         let mut share = None;
         ui.horizontal(|ui| {
             kit::section_title(ui, tr("params_list.list_title"));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
                 let r = Button::secondary(tr("params_list.shared_menu")).show(ui, &th);
                 egui::Popup::menu(&r).show(|ui| {
                     let rows = [

@@ -819,7 +819,7 @@ impl EditorApp {
                         let w = (ui.available_width() - tools).max(0.0);
                         ui.allocate_ui_with_layout(
                             egui::vec2(w, kth.d().row),
-                            egui::Layout::right_to_left(egui::Align::Center),
+                            crate::ui_kit::from_far_end(ui),
                             |ui| {
                                 let n = widgets::field::format_number(on as f64, 0, nf);
                                 let m = widgets::field::format_number(all as f64, 0, nf);

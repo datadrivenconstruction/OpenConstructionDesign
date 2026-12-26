@@ -327,7 +327,7 @@ fn revisions_block(ui: &mut egui::Ui, th: &Theme, ru: bool, p: &mut Props) {
         text_row(ui, th, tr(ru, "shv.date"), "sheet.props.r.date", &mut r.date, "", false);
         text_row(ui, th, tr(ru, "shv.description"), "sheet.props.r.desc", &mut r.description, "", false);
         text_row(ui, th, tr(ru, "shv.by"), "sheet.props.r.by", &mut r.author, "", false);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
             let ctx = ui.ctx().clone();
             let tip = tr(ru, "sheet_props.rev.delete");
             let hit = widgets::with_icons(&ctx, |icons| {

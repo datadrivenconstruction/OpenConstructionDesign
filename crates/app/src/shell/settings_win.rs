@@ -235,7 +235,7 @@ fn row(
     let label_w = (ui.available_width() - control_w - ui.spacing().item_spacing.x).max(0.0);
     let line = th.d().control;
     ui.horizontal_top(|ui| {
-        ui.vertical(|ui| {
+        crate::ui_kit::column(ui, |ui| {
             ui.set_width(label_w);
             // the title's first line is centred in a band one control high, the band the
             // controls at the right are centred in; a long title wraps below that line
@@ -266,7 +266,7 @@ fn row(
         let mut side = ui.new_child(
             UiBuilder::new()
                 .max_rect(band)
-                .layout(Layout::right_to_left(Align::Center)),
+                .layout(crate::ui_kit::from_far_end(ui)),
         );
         side.set_min_height(line);
         side.spacing_mut().interact_size.y = line;
@@ -1230,7 +1230,9 @@ fn nav_row(
     let (r, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 30.0), Sense::click());
     let fg = widgets::paint_state(ui, th, r, &resp, on);
     let px = ddc_ui::theme::icon_size::MD;
-    let ic = egui::Rect::from_center_size(r.left_center() + Vec2::new(16.0, 0.0), Vec2::splat(px));
+    let turned = ui.layout().prefer_right_to_left();
+    let icon_x = if turned { r.right() - 16.0 } else { r.left() + 16.0 };
+    let ic = egui::Rect::from_center_size(egui::pos2(icon_x, r.center().y), Vec2::splat(px));
     icons.paint(ui, &widgets::icon_name(icon, on), px as u32, ic, fg);
     let font = th.font(if on { Role::BodyStrong } else { Role::Body });
     let col = if on {
@@ -1239,7 +1241,8 @@ fn nav_row(
         th.c("text.primary")
     };
     let g = shell_kit::elided(ui, text, font, col, r.width() - 40.0);
-    let pos = r.left_center() + Vec2::new(32.0, -g.size().y / 2.0);
+    let x = if turned { r.right() - 32.0 - g.size().x } else { r.left() + 32.0 };
+    let pos = egui::pos2(x, r.center().y - g.size().y / 2.0);
     ui.painter().galley(pos, g, col);
     resp
 }
@@ -1285,14 +1288,14 @@ impl EditorApp {
                 let title_h = ui.fonts(|f| f.row_height(&th.font(Role::DialogTitle)));
                 // the close icon button is the tallest item (control + 4, ui widgets::icon_button)
                 let row = egui::vec2(ui.available_width(), (th.d().control + 4.0).max(title_h));
-                let centred = egui::Layout::left_to_right(egui::Align::Center);
+                let centred = crate::ui_kit::from_near_end(ui);
                 ui.allocate_ui_with_layout(row, centred, |ui| {
                     let title = RichText::new(c.t("settings.title"))
                         .font(th.font(Role::DialogTitle))
                         .color(th.c("text.primary"));
                     crate::ui_kit::caption_on_line(ui, title, &th.font(Role::Body));
                     ui.add_space(space::LG);
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
                         let tip = c.t("settings.close");
                         let ctx = ui.ctx().clone();
                         let x = widgets::with_icons(&ctx, |icons| {
@@ -1329,7 +1332,7 @@ impl EditorApp {
             let head = ui.cursor().top() - ui.min_rect().top();
             let h = body_height(total_h, head, ui.style().spacing.window_margin.sum().y);
             ui.horizontal_top(|ui| {
-                ui.vertical(|ui| {
+                crate::ui_kit::column(ui, |ui| {
                     ui.set_width(nav_w);
                     let s = &mut self.sh;
                     for (i, (key, icon)) in PAGES.iter().enumerate() {
@@ -1342,7 +1345,7 @@ impl EditorApp {
                     }
                 });
                 ui.add_space(space::MD);
-                ui.vertical(|ui| {
+                crate::ui_kit::column(ui, |ui| {
                     ui.set_width(body_w);
                     let th = self.sh.theme.clone();
                     // a short page ends the window under its last row; past the cap it scrolls

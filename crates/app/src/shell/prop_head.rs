@@ -147,7 +147,7 @@ pub fn header_card(
             r,
             th.c("text.secondary"),
         );
-        ui.vertical(|ui| {
+        crate::ui_kit::column(ui, |ui| {
             // name and id sit on one baseline: a row as tall as the name, both bottom-aligned
             let row_h = ui.fonts(|f| f.row_height(&th.font(Role::BodyStrong)));
             let row = egui::Layout::left_to_right(egui::Align::Max);
