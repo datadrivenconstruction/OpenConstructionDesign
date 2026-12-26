@@ -101,25 +101,6 @@ fn level_facts(c: &Core, a: &J) -> Option<Result<J, String>> {
     })
 }
 
-/// How form `id` stands in linked booleans: only the last result is listed, its parts are edited
-/// by their own ref and the result follows.
-pub(crate) fn boolean_facts(m: &ddc_model::Model, table: &str, id: i64) -> Option<J> {
-    if table != "mass" {
-        return None;
-    }
-    let mut v = serde_json::Map::new();
-    if let Some(l) = m.boolean_link(id).ok().flatten() {
-        v.insert("op".into(), json!(l.op.name()));
-        v.insert("parts".into(), json!([format!("mass:{}", l.a), format!("mass:{}", l.b)]));
-        v.insert("edit".into(), json!("edit a part by its ref, this result follows"));
-    }
-    let of: Vec<String> = m.boolean_dependents(id).ok()?.iter().map(|r| format!("mass:{r}")).collect();
-    if !of.is_empty() {
-        v.insert("part_of".into(), json!(of));
-    }
-    (!v.is_empty()).then_some(J::Object(v))
-}
-
 pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if let Some(w) = super::mep_net_tools::system_of(a) {
         return super::mep_net_tools::describe(c, w?, cx);
@@ -169,9 +150,6 @@ pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     }
     if let (true, Ok(q)) = (f.table == "comp", m.component_quantities(id)) {
         o.put("volume_m3", &fmt::qty(q.volume));
-    }
-    if let Some(v) = boolean_facts(m, f.table, id) {
-        o.put("boolean", &v);
     }
     o.put("edit_by_parts", &json!(matches!(f.edit_parts, Cap::Yes(_))));
     o.list("params", &params);

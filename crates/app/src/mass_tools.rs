@@ -139,13 +139,13 @@ fn mass_meshes(
 }
 
 /// Meshes of all solid masses of the model relative to elevation `z0` of the current level (voids are not
-/// drawn, they show through the cuts, and the parts of a boolean are in its result); masses are shown after the cuts.
+/// drawn, they show through the cuts); masses are shown after the cuts.
 pub fn scene_meshes(model: &Model, origin: SceneOrigin, meshes: &mut Vec<Arc<SceneMesh>>) {
-    let (Ok(ids), Ok(parts)) = (model.masses(), model.mass_operands()) else {
+    let Ok(ids) = model.masses() else {
         return;
     };
     for (k, id) in ids.into_iter().enumerate() {
-        if !parts.contains(&id) && model.mass(id).is_ok_and(|s| !s.void) {
+        if model.mass(id).is_ok_and(|s| !s.void) {
             meshes.extend(
                 mass_meshes(model, k, id, None, None, origin)
                     .into_iter()
@@ -155,15 +155,12 @@ pub fn scene_meshes(model: &Model, origin: SceneOrigin, meshes: &mut Vec<Arc<Sce
     }
 }
 
-/// Sections of all masses (and voids, not the parts of a boolean) by the plan plane at world
-/// elevation `z`: (mass, outlines).
+/// Sections of all masses (and voids) by the plan plane at world elevation `z`: (mass, outlines).
 pub fn plan_sections(model: &Model, z: f64) -> Vec<(i64, Vec<Vec<V2>>)> {
-    let parts = model.mass_operands().unwrap_or_default();
     model
         .masses()
         .unwrap_or_default()
         .into_iter()
-        .filter(|id| !parts.contains(id))
         .filter_map(|id| {
             let rs = ddc_geom::mass::section_rings(&shown_body(model, id)?, z);
             (!rs.is_empty()).then_some((id, rs))
@@ -1704,9 +1701,6 @@ pub fn apply_preview(ed: &Editor, meshes: &mut Vec<Arc<SceneMesh>>, shown: &mut 
         let lo = slot_base(k);
         let hi = lo + (1 << FACE_BITS);
         meshes.retain(|m| m.element < lo || m.element >= hi);
-        if body.is_none() && ed.model.mass_operands().is_ok_and(|p| p.contains(&id)) {
-            return;
-        }
         meshes.extend(
             mass_meshes(&ed.model, k, id, body, paint, ed.scene_origin())
                 .into_iter()

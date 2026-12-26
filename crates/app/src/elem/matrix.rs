@@ -115,7 +115,6 @@ const NOT_ELEMENTS: &[(&str, &str)] = &[
     ("railing_host", "relation of a railing to its host"),
     ("mass_paint", "part of a mass"),
     ("mass_host", "relation of a mass"),
-    ("mass_bool", "relation of a mass"),
     ("solid_host", "relation of a solid"),
     ("host_opening", "cut of its host, edited by the sketch tools"),
     ("raft_vertex", "part of a raft"),

@@ -3300,15 +3300,13 @@ impl Model {
     }
 
     /// Volume, surface and the main material of every solid form: the one with the most painted
-    /// face area, none when nothing is painted. Void forms and the parts of a linked boolean are no
-    /// quantity; a broken history
+    /// face area, none when nothing is painted. Void forms are no quantity; a broken history
     /// skips its form.
     pub fn mass_measures(&self) -> Result<Vec<MassMeasure>, Error> {
         let mut out = vec![];
-        let parts = self.mass_operands()?;
         for id in self.masses()? {
             let Ok(spec) = self.mass(id) else { continue };
-            if spec.void || parts.contains(&id) {
+            if spec.void {
                 continue;
             }
             let Ok(b) = world(&self.db, &spec) else { continue };
@@ -3328,12 +3326,10 @@ impl Model {
 
     /// Form schedule by floors (levels inside the form).
     pub fn mass_schedule(&self) -> Result<Vec<MassRow>, Error> {
-        let mut st = self.db.prepare(concat!(
+        let mut st = self.db.prepare(
             "SELECT q.mass,m.name,q.level,l.name,q.area,q.perimeter FROM mass_qty q \
-             JOIN mass m ON m.id=q.mass JOIN level l ON l.id=q.level WHERE m.id NOT IN (",
-            crate::mass_operands_sql!(),
-            ") ORDER BY q.mass,l.elevation"
-        ))?;
+             JOIN mass m ON m.id=q.mass JOIN level l ON l.id=q.level ORDER BY q.mass,l.elevation",
+        )?;
         let rows: Vec<(i64, String, i64, String, f64, f64)> = st
             .query_map([], |r| {
                 Ok((

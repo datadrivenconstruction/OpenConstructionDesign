@@ -288,12 +288,12 @@ pub(crate) fn sync_fill(db: &Connection, opening: i64, o: &OpeningSpec) -> Resul
 }
 
 /// SQL condition on the rows of `table` that count as elements: the component of a door or window
-/// is counted as its opening, not a second time, and the parts of a linked boolean as its result.
+/// is counted as its opening, not a second time.
 pub fn counted_rows(table: &str) -> &'static str {
-    match table {
-        "comp" => "id NOT IN (SELECT comp FROM opening_comp)",
-        "mass" => concat!("id NOT IN (", crate::mass_operands_sql!(), ")"),
-        _ => "1",
+    if table == "comp" {
+        "id NOT IN (SELECT comp FROM opening_comp)"
+    } else {
+        "1"
     }
 }
 

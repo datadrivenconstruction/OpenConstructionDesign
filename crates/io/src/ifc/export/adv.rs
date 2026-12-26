@@ -308,10 +308,9 @@ pub(super) fn masses(
     joins: &mut Option<Vec<Join>>,
     out: &mut Vec<u32>,
 ) -> Result<(), String> {
-    let parts = model.mass_operands().map_err(|e| e.to_string())?;
     for id in model.masses().map_err(|e| e.to_string())? {
         let sp = model.mass(id).map_err(|e| e.to_string())?;
-        if sp.level != level || sp.void || parts.contains(&id) {
+        if sp.level != level || sp.void {
             continue;
         }
         let Ok(body) = model.joined_body("mass", id).or_else(|_| model.mass_body(id)) else {

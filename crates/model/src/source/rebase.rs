@@ -108,12 +108,7 @@ impl Model {
         linked: &[(String, i64, String)],
     ) -> Result<SourceRebase, Error> {
         let mut r = SourceRebase::default();
-        let parts = self.source_operands(source)?;
-        r.gone.extend(parts.iter().map(|p| p.0.clone()));
         for c in self.local_changes(source, false)? {
-            if c.kind == "mass" && parts.iter().any(|p| p.2 == c.id) {
-                continue;
-            }
             match c.change {
                 ChangeKind::Edited => {
                     let fields: Vec<_> = c

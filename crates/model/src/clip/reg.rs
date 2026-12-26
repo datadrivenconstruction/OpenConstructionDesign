@@ -215,6 +215,7 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("ai_option_merge", "merged marks of AI options, not content"),
     ("ai_chat", "chat of the assistant, not content"),
     ("d_ltype", "linetype definitions, looked up by name; not copied with a layer"),
+    ("mass_bool", "a copied result is a plain form; operands are not copied with it"),
     ("design_option", "project level"),
     ("design_option_set", "project level"),
     ("option_member", "project level"),

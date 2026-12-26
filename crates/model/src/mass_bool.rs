@@ -11,12 +11,10 @@
 use ddc_geom::csg::{Body, BoolOp};
 use ddc_geom::csg2::prefers_mesh;
 use ddc_geom::csg_check::{checked_boolean_noted, BoolReason};
-use rusqlite::types::Value;
 use rusqlite::{params, Connection};
-use std::collections::{HashMap, HashSet};
 
 use super::{elev, element_body, prepare, read, sync_hosts, world, write, Form, MassSpec, TOL};
-use crate::ops::{Inv, Snapshots};
+use crate::ops::Inv;
 use crate::{ElementWarning, Error, Model};
 
 const DDL: &str = "CREATE TABLE IF NOT EXISTS mass_bool(result INTEGER PRIMARY KEY, \
@@ -26,17 +24,6 @@ const DDL: &str = "CREATE TABLE IF NOT EXISTS mass_bool(result INTEGER PRIMARY K
 pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     db.execute_batch(DDL)?;
     Ok(())
-}
-
-/// SQL sub-select of the forms that are parts of a living linked boolean: its result stands for
-/// them in every view, list, quantity and export. A link with a part or its result gone hides none.
-#[macro_export]
-macro_rules! mass_operands_sql {
-    () => {
-        "SELECT p.id FROM mass p JOIN mass_bool l ON p.id IN (l.a,l.b) \
-         WHERE EXISTS(SELECT 1 FROM mass WHERE id=l.result) AND EXISTS(SELECT 1 FROM mass WHERE id=l.a) \
-         AND EXISTS(SELECT 1 FROM mass WHERE id=l.b)"
-    };
 }
 
 /// Volume below this (m^3) means a void does not reach its host.
@@ -192,33 +179,7 @@ pub(crate) fn unlink(db: &Connection, id: i64, mut inv: Inv) -> Result<Inv, Erro
     Ok(inv)
 }
 
-/// Copies made together keep their links: (table, old id, new id) of one copy. A copied result
-/// without copies of both parts stays a plain form.
-pub(crate) fn copied(db: &Connection, s: &mut Snapshots, made: &[(&str, i64, i64)]) -> Result<(), Error> {
-    let map: HashMap<i64, i64> = made.iter().filter(|m| m.0 == "mass").map(|m| (m.1, m.2)).collect();
-    if map.len() < 3 {
-        return Ok(());
-    }
-    for l in links(db, "result>=?1", i64::MIN)? {
-        if let (Some(r), Some(a), Some(b)) = (map.get(&l.result), map.get(&l.a), map.get(&l.b)) {
-            db.execute(
-                "INSERT INTO mass_bool(result,op,a,b) VALUES (?1,?2,?3,?4)",
-                params![r, l.op.name(), a, b],
-            )?;
-            s.push_front("DELETE FROM mass_bool WHERE result=?1", vec![Value::Integer(*r)]);
-        }
-    }
-    Ok(())
-}
-
 impl Model {
-    /// Forms that are parts of a living linked boolean ([`mass_operands_sql`]).
-    pub fn mass_operands(&self) -> Result<HashSet<i64>, Error> {
-        let mut st = self.db.prepare_cached(mass_operands_sql!())?;
-        let ids = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
-        Ok(ids)
-    }
-
     /// Result body of a boolean request without writing (preview before apply).
     pub fn preview_boolean(&self, r: &BoolRequest) -> Result<Body, Error> {
         let s = result_spec(&self.db, r.op, r.a, r.b, None, "")?;

@@ -274,13 +274,14 @@ fn rows_of(m: &Model, pick: &Pick) -> Vec<(Option<i64>, i64)> {
         },
         Pick::Mesh(c) => ("mesh", Some(c.as_str())),
     };
-    let filter = match cat {
-        Some(_) => "category=?1",
-        None => ddc_model::counted_rows(table),
+    let filter = if cat.is_some() {
+        " WHERE category=?1"
+    } else {
+        ""
     };
     let run = |cols: &str| -> rusqlite::Result<Vec<(Option<i64>, i64)>> {
         let mut st = db.prepare(&format!(
-            "SELECT {cols} FROM {table} WHERE {filter} ORDER BY id LIMIT {SELECT_MAX}"
+            "SELECT {cols} FROM {table}{filter} ORDER BY id LIMIT {SELECT_MAX}"
         ))?;
         let map = |r: &rusqlite::Row| -> rusqlite::Result<(Option<i64>, i64)> {
             if cols == "id" {

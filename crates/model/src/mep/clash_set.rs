@@ -910,8 +910,7 @@ impl Model {
             if !asked || !crate::mesh_edit::has_table(&self.db, table)? {
                 continue;
             }
-            let part = if table == "mass" { crate::counted_rows(table) } else { "1" };
-            let mut st = self.db.prepare(&format!("SELECT id, level FROM {table} WHERE {part}"))?;
+            let mut st = self.db.prepare(&format!("SELECT id, level FROM {table}"))?;
             for x in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))? {
                 let (id, l) = x?;
                 if sides.iter().any(|s| s.takes(kind, id, Some(l))) {

@@ -338,12 +338,8 @@ const SPECS: &[Spec] = &[
         ifc: "IfcBuildingElementProxy",
         disc: "other",
         tkey: "mass",
-        sql: concat!(
-            "SELECT m.id, m.level, m.name, 'mass', NULL, NULL, NULL, NULL, NULL, NULL, \
-              NULL,NULL,NULL,NULL,NULL,NULL FROM mass m WHERE m.id NOT IN (",
-            ddc_model::mass_operands_sql!(),
-            ") ORDER BY m.id"
-        ),
+        sql: "SELECT m.id, m.level, m.name, 'mass', NULL, NULL, NULL, NULL, NULL, NULL, \
+              NULL,NULL,NULL,NULL,NULL,NULL FROM mass m ORDER BY m.id",
     },
     Spec {
         cat: "mesh",
