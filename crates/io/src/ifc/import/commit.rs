@@ -117,6 +117,8 @@ struct Linker<'a> {
     dead: Option<(String, &'static str, i64)>,
     /// Rows inserted for elements that stay deleted here; dropped at the end.
     zombies: Vec<(&'static str, i64)>,
+    /// The id a row of `zombies` had before it was deleted here.
+    old_ids: HashMap<(&'static str, i64), i64>,
     /// Counts written elements and names their category; a cancel stops the commit.
     ctl: Option<&'a crate::job::Progress>,
 }
@@ -141,6 +143,17 @@ fn kind_key(kind: &str) -> &'static str {
 }
 
 impl<'a> Linker<'a> {
+    fn guid(&self, kind: &'static str, index: usize) -> Option<&'a str> {
+        self.elems.get(&(kind, index)).map(|e| e.0).filter(|g| !g.is_empty())
+    }
+
+    /// What the file says of a wall field that is not written with its row.
+    fn wall_base(&mut self, index: usize, id: i64, field: &str, value: serde_json::Value) {
+        if let Some(g) = self.guid("wall", index) {
+            self.merge.base_only(g, "wall", id, field, value);
+        }
+    }
+
     fn tick(&self, kind: &str) -> Result<(), Error> {
         let Some(c) = self.ctl else { return Ok(()) };
         c.add(1);
@@ -307,6 +320,25 @@ impl<'a> Linker<'a> {
         Ok(Some(id))
     }
 
+    /// Keeps the link `guid` has now: undo deletes the row that is about to replace it.
+    fn save_link(&mut self, guid: &str) -> Result<(), Error> {
+        if !self.linked.contains_key(guid) {
+            return Ok(());
+        }
+        let row: Option<i64> = self
+            .db
+            .query_row(
+                "SELECT rowid FROM ext_ref WHERE source=?1 AND guid=?2",
+                params![self.source, guid],
+                |r| r.get(0),
+            )
+            .optional()?;
+        match row {
+            Some(row) => self.snaps.save(self.db, "ext_ref", "rowid", row),
+            None => Ok(()),
+        }
+    }
+
     /// Links plan element (kind, index) to row `id` without data (levels, door/window fillers).
     fn link_only(&mut self, kind: &'static str, index: usize, id: i64) -> Result<(), Error> {
         let Some((guid, _)) = self.elems.get(&(kind, index)).copied() else {
@@ -316,6 +348,7 @@ impl<'a> Linker<'a> {
             return Ok(());
         }
         self.seen.insert(guid.to_string());
+        self.save_link(guid)?;
         exec(
             self.db,
             "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,?3,?4)",
@@ -506,6 +539,7 @@ impl<'a> Linker<'a> {
                         &theirs,
                     )? {
                         self.zombies.push((kind, id));
+                        self.old_ids.insert((kind, id), stale.abs());
                         return Ok(());
                     }
                 }
@@ -532,6 +566,7 @@ impl<'a> Linker<'a> {
                     }
                     _ => {
                         if !guid.is_empty() {
+                            self.save_link(guid)?;
                             exec(
                                 db,
                                 "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,?3,?4)",
@@ -578,31 +613,94 @@ impl<'a> Linker<'a> {
         Ok(())
     }
 
+    /// [`Self::done`] of a row on `host` (table, column of the row, id). A host that stays deleted
+    /// here has only a passing id: the row is compared under the id of the last import.
+    fn done_on_host(
+        &mut self,
+        kind: &'static str,
+        index: usize,
+        id: i64,
+        host: Option<(&'static str, &str, i64)>,
+    ) -> Result<(), Error> {
+        let Some((on, col, passing)) = host.filter(|h| self.zombies.contains(&(h.0, h.2))) else {
+            return self.done(kind, index, id);
+        };
+        // a row that lives on was moved to another host here, and the merge keeps that one
+        let lives = self.pending.is_some();
+        let sql = format!("UPDATE {kind} SET {col}=?2 WHERE id=?1");
+        let was = match self.guid(kind, index) {
+            Some(g) => self.merge.base_value(self.db, g, col)?.as_ref().and_then(ddc_model::source::dec),
+            None => None,
+        };
+        // no note of the last import: a row that lives on keeps what it has here
+        let here = |f: &str| self.mine.as_ref().filter(|m| lives && m.1 == kind && m.2 == id).and_then(|m| m.3.col(f)).cloned();
+        let was = was.or_else(|| here(col));
+        let old = self.old_ids.get(&(on, passing)).map(|o| SqlValue::Integer(*o));
+        if let (true, Some(g), false) = (lives, self.guid(kind, index), was == old) {
+            // the file moves it to a host deleted here: to the merge its place did not change
+            let place: &[&str] = match kind {
+                "comp" => &["level", "x", "y", "z", "rotation", "mirror", "host_wall", "host_slab"],
+                _ => &["wall", "along"],
+            };
+            for f in place {
+                let base = self.merge.base_value(self.db, g, f)?.as_ref().and_then(ddc_model::source::dec);
+                if let Some(v) = base.or_else(|| here(f)) {
+                    exec(self.db, &format!("UPDATE {kind} SET {f}=?2 WHERE id=?1"), params![id, v])?;
+                }
+            }
+            // a host that is gone as well is a passing id an older version noted, not a move
+            let moved = match &was {
+                Some(SqlValue::Integer(h)) => self
+                    .db
+                    .query_row(&format!("SELECT EXISTS(SELECT 1 FROM {on} WHERE id=?1)"), [h], |r| r.get(0))?,
+                _ => true,
+            };
+            if moved {
+                self.sync.warnings.push(format!("'{g}' stays where it is: the file moves it to a {on} deleted here"));
+            }
+        } else if let Some(was) = was {
+            exec(self.db, &sql, params![id, was])?;
+        }
+        self.done(kind, index, id)?;
+        if !lives {
+            // `bury` finds the row by its host
+            exec(self.db, &sql, params![id, passing])?;
+        }
+        Ok(())
+    }
+
     /// Drops the rows inserted for elements that stay deleted here (with their children,
-    /// properties and, for a wall, its openings).
+    /// properties and what stands on them).
     fn bury(&mut self) -> Result<(), Error> {
         let db = self.db;
         for (kind, id) in std::mem::take(&mut self.zombies) {
-            if kind == "wall" {
-                // what stands on a wall that stays deleted goes with it: no host left dangling,
-                // and no link left that a later row with the same id could be mistaken for
-                for (table, host) in [("opening", "wall"), ("comp", "host_wall")] {
-                    let ids = format!("SELECT id FROM {table} WHERE {host}=?1");
-                    exec(
-                        db,
-                        &format!("DELETE FROM prop WHERE kind='{table}' AND ref IN ({ids})"),
-                        [id],
-                    )?;
-                    exec(
-                        db,
-                        &format!("DELETE FROM ext_ref WHERE source=?2 AND kind='{table}' AND ref IN ({ids})"),
-                        params![id, self.source],
-                    )?;
-                    exec(db, &format!("DELETE FROM {table} WHERE {host}=?1"), [id])?;
-                }
+            // what stands on a host that stays deleted goes with it: no host left dangling,
+            // and no link left that a later row with the same id could be mistaken for
+            let standing: &[(&str, &str)] = match kind {
+                "wall" => &[("opening", "wall"), ("comp", "host_wall")],
+                "slab" => &[("comp", "host_slab")],
+                _ => &[],
+            };
+            for (table, host) in standing {
+                let ids = format!("SELECT id FROM {table} WHERE {host}=?1");
+                exec(
+                    db,
+                    &format!("DELETE FROM prop WHERE kind='{table}' AND ref IN ({ids})"),
+                    [id],
+                )?;
+                exec(
+                    db,
+                    &format!("DELETE FROM ext_ref WHERE source=?2 AND kind='{table}' AND ref IN ({ids})"),
+                    params![id, self.source],
+                )?;
+                exec(db, &format!("DELETE FROM opening_comp WHERE {table} IN ({ids})"), [id])?;
+                exec(db, &format!("DELETE FROM {table} WHERE {host}=?1"), [id])?;
             }
             for (table, col) in children(kind) {
                 exec(db, &format!("DELETE FROM {table} WHERE {col}=?1"), [id])?;
+            }
+            if matches!(kind, "opening" | "comp") {
+                exec(db, &format!("DELETE FROM opening_comp WHERE {kind}=?1"), [id])?;
             }
             exec(
                 db,
@@ -681,6 +779,50 @@ fn generic_props(
         out.push((p.key.clone(), sql_value(&p.value), p.unit.clone()));
     }
     Ok(out)
+}
+
+/// Whether wall `id` keeps its top and its roof link when the file states no link for `w`: both
+/// while the body agrees with them, neither when it does not; a wall without a link takes the top.
+fn kept_top(db: &Connection, id: i64, w: &super::PWall) -> Result<(bool, bool), Error> {
+    let mut st = db.prepare_cached(
+        "SELECT top_profile, top_core FROM wall WHERE id=?1 AND top_profile IS NOT NULL \
+         AND (top_auto=1 OR top_roof IS NOT NULL OR top_core IS NOT NULL)",
+    )?;
+    let now: Option<(String, Option<String>)> = st.query_row([id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+    let Some((top, core)) = now else { return Ok((false, true)) };
+    let lines: Vec<_> = [Some(top), core].into_iter().flatten().filter_map(|t| ddc_model::parse_top_profile(&t)).collect();
+    let lines: Vec<&[(f64, f64)]> = lines.iter().map(Vec::as_slice).collect();
+    let flat = [(0.0, w.height)];
+    let length = (w.b.0 - w.a.0).hypot(w.b.1 - w.a.1);
+    let same = super::wall_top::same(&lines, &[w.top.as_deref().unwrap_or(&flat)], length);
+    Ok((same, same))
+}
+
+/// Link fields of row `id`, inserted for a wall deleted here: those of the last import where the
+/// file does not change them, so that they alone never bring the wall up as a conflict.
+fn dead_link(lk: &mut Linker, index: usize, id: i64, w: &super::PWall, states: bool) -> Result<(), Error> {
+    let db = lk.db;
+    let Some(guid) = lk.guid("wall", index) else { return Ok(()) };
+    let mut was = vec![];
+    for f in ["top_profile", "top_core", "top_auto", "top_roof"] {
+        let Some(v) = lk.merge.base_value(db, guid, f)?.as_ref().and_then(ddc_model::source::dec) else { return Ok(()) };
+        was.push(v);
+    }
+    exec(db, "UPDATE wall SET top_roof=?2 WHERE id=?1", params![id, was[3]])?;
+    if states {
+        return Ok(());
+    }
+    let new: (Option<String>, Option<String>, i64) =
+        db.query_row("SELECT top_profile, top_core, top_auto FROM wall WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+    exec(db, "UPDATE wall SET top_profile=?2, top_core=?3, top_auto=?4 WHERE id=?1", params![id, was[0], was[1], was[2]])?;
+    let (keep_top, keep_link) = kept_top(db, id, w)?;
+    if !keep_top {
+        exec(db, "UPDATE wall SET top_profile=?2 WHERE id=?1", params![id, new.0])?;
+    }
+    if !keep_link {
+        exec(db, "UPDATE wall SET top_core=?2, top_auto=?3, top_roof=NULL WHERE id=?1", params![id, new.1, new.2])?;
+    }
+    Ok(())
 }
 
 /// Properties of the file onto row `id` without a merge; returns the merge fields of the
@@ -893,6 +1035,8 @@ pub(in crate::ifc) fn commit_with_ctl(
     }
     add_materials(db, snaps, pl)?;
     let source = isrc::namespace(db, pl)?;
+    let mut merge = Merge::new(&source, policy);
+    merge.begin(db, snaps)?;
     let mut linked = HashMap::new();
     {
         let mut st = db.prepare("SELECT guid, kind, ref FROM ext_ref WHERE source=?1")?;
@@ -910,7 +1054,6 @@ pub(in crate::ifc) fn commit_with_ctl(
     if !linked.is_empty() {
         exec(db, "CREATE INDEX IF NOT EXISTS import_prop_ref ON prop(ref)", [])?;
     }
-    let merge = Merge::new(&source, policy);
     let mut lk = Linker {
         db,
         snaps,
@@ -931,6 +1074,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         mine: None,
         dead: None,
         zombies: vec![],
+        old_ids: HashMap::new(),
         ctl,
     };
 
@@ -967,6 +1111,7 @@ pub(in crate::ifc) fn commit_with_ctl(
     ] {
         if !g.is_empty() {
             lk.seen.insert(g.clone());
+            lk.save_link(g)?;
             exec(
                 db,
                 "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,?3,0)",
@@ -988,14 +1133,42 @@ pub(in crate::ifc) fn commit_with_ctl(
 
     crate::ifc::laps::mark("c_setup");
     let mut wl = vec![];
+    let tops: HashMap<usize, &super::WallTop> = pl.wall_tops.iter().map(|t| (t.0, &t.1)).collect();
+    let loose: HashSet<usize> = pl.wall_loose.iter().copied().collect();
+    // only roofs that still stand: the id of a deleted one may go to another row of this import
+    let standing: HashSet<i64> =
+        db.prepare("SELECT id FROM roof")?.query_map([], |r| r.get::<_, i64>(0))?.collect::<Result<_, _>>()?;
+    let was_roof: HashMap<String, i64> = lk
+        .linked
+        .iter()
+        .filter(|(_, l)| l.0 == "roof" && standing.contains(&l.1))
+        .map(|(g, l)| (g.to_string(), l.1))
+        .collect();
+    let mut silent: Vec<(usize, Option<i64>)> = vec![];
     for (i, w) in pl.walls.iter().enumerate() {
-        let top = w.top.as_deref().map(ddc_model::top_profile_text);
+        let link = tops.get(&i);
+        let top = link.map_or(w.top.as_deref(), |t| t.top.as_deref()).map(ddc_model::top_profile_text);
+        let core = link.and_then(|t| t.core.as_deref()).map(ddc_model::top_profile_text);
+        let auto = link.map_or(0, |t| t.auto);
+        let mut before: Option<(i64, Option<String>, Option<i64>)> = None;
         let id = match lk.existing("wall", i)? {
             Some(id) => {
+                let was = db.query_row("SELECT top_auto, top_core, top_roof FROM wall WHERE id=?1", [id], |r| {
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+                })?;
+                // a file that states no link takes one away only together with the top it gave
+                let states = link.is_some() || loose.contains(&i);
+                let (keep_top, keep_link) = if states { (false, false) } else { kept_top(db, id, w)? };
+                if keep_link {
+                    silent.push((i, was.2));
+                }
+                before = Some(was);
                 exec(
                     db,
                     "UPDATE wall SET level=?2,wtype=?3,ax=?4,ay=?5,bx=?6,by=?7,base_offset=?8,height=?9,\
-                     offset0=?10,axis_kind=?11,bulge=?12,top_profile=?13 WHERE id=?1",
+                     offset0=?10,axis_kind=?11,bulge=?12,top_profile=CASE WHEN ?16 THEN top_profile ELSE ?13 END,\
+                     top_core=CASE WHEN ?17 THEN top_core ELSE ?14 END,top_auto=CASE WHEN ?17 THEN top_auto ELSE ?15 END,\
+                     top_roof=CASE WHEN ?18 THEN top_roof END WHERE id=?1",
                     params![
                         id,
                         lv[w.level],
@@ -1009,7 +1182,12 @@ pub(in crate::ifc) fn commit_with_ctl(
                         w.offset0,
                         (w.bulge != 0.0) as i64,
                         w.bulge,
-                        top
+                        top,
+                        core,
+                        auto,
+                        keep_top,
+                        keep_link,
+                        keep_link || link.is_some_and(|t| t.roof.is_some())
                     ],
                 )?;
                 id
@@ -1017,8 +1195,8 @@ pub(in crate::ifc) fn commit_with_ctl(
             None => {
                 exec(
                     db,
-                    "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,offset0,axis_kind,bulge,top_profile) \
-                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
+                    "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,offset0,axis_kind,bulge,top_profile,\
+                     top_core,top_auto) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)",
                     params![
                         lv[w.level],
                         ty[w.wall_type],
@@ -1031,13 +1209,36 @@ pub(in crate::ifc) fn commit_with_ctl(
                         w.offset0,
                         (w.bulge != 0.0) as i64,
                         w.bulge,
-                        top
+                        top,
+                        core,
+                        auto
                     ],
                 )?;
-                db.last_insert_rowid()
+                let id = db.last_insert_rowid();
+                if lk.dead.is_some() {
+                    dead_link(&mut lk, i, id, w, link.is_some() || loose.contains(&i))?;
+                }
+                id
             }
         };
         lk.done("wall", i, id)?;
+        if silent.last().is_some_and(|l| l.0 == i) {
+            // the file says nothing of the link: what it said before stays the base
+            for (f, none) in [("top_auto", SqlValue::Integer(0)), ("top_core", SqlValue::Null), ("top_roof", SqlValue::Null)] {
+                let old = match lk.guid("wall", i) {
+                    Some(g) => lk.merge.base_value(db, g, f)?,
+                    None => None,
+                };
+                lk.wall_base(i, id, f, old.unwrap_or_else(|| ddc_model::source::enc(&none)));
+            }
+        } else if let Some((auto, core, roof)) = before {
+            // a top kept against the file keeps its mode, its core and its roof
+            exec(
+                db,
+                "UPDATE wall SET top_auto=?2, top_core=?3, top_roof=?4 WHERE id=?1 AND top_profile IS NOT ?5",
+                params![id, auto, core, roof, top],
+            )?;
+        }
         wl.push(id);
     }
     crate::ifc::laps::mark("c_walls");
@@ -1069,7 +1270,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             }
         };
         opening_ids.insert(i, id);
-        lk.done("opening", i, id)?;
+        lk.done_on_host("opening", i, id, Some(("wall", "wall", wl[o.wall])))?;
         lk.link_only("opening_fill", i, id)?;
         // the IfcDoorType / IfcWindowType of the fill names the opening's type
         if let (Some(name), "door" | "window") = (lk.etypes.get(&("opening_fill", i)).copied(), o.kind.as_str()) {
@@ -1293,7 +1494,8 @@ pub(in crate::ifc) fn commit_with_ctl(
                 db.last_insert_rowid()
             }
         };
-        lk.done("comp", k, id)?;
+        let host = wall.map(|w| ("wall", "host_wall", w)).or(slab.map(|s| ("slab", "host_slab", s)));
+        lk.done_on_host("comp", k, id, host)?;
         comp_ids.push(id);
         if let Some(opening) = c.fills.and_then(|o| opening_ids.get(&o)) {
             lk.snaps.watermark(db, "opening_comp")?;
@@ -1339,6 +1541,7 @@ pub(in crate::ifc) fn commit_with_ctl(
                 // the system keeps its GlobalId in the next export
                 if super::super::step::is_global_id(&m.system_guid) {
                     lk.seen.insert(m.system_guid.clone());
+                    lk.save_link(&m.system_guid)?;
                     db.execute(
                         "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,'mep_system',?3)",
                         params![lk.source, m.system_guid, s],
@@ -1754,6 +1957,38 @@ pub(in crate::ifc) fn commit_with_ctl(
             mesh_material(db, &mut *lk.snaps, id, mat)?;
         }
     }
+    // after the roofs and meshes: either may take the place of the other
+    for (i, t) in &pl.wall_tops {
+        let Some(guid) = &t.roof else { continue };
+        let at = by_source.get(guid.as_str()).copied();
+        // a pinned roof stays also when the file brings something else in its place
+        let kept = was_roof.get(guid).filter(|_| lk.seen.contains(guid)).copied();
+        let roof = match (at.and_then(|k| ru[k]), kept) {
+            (None, Some(id)) => db.query_row("SELECT id FROM roof WHERE id=?1", [id], |r| r.get(0)).optional()?,
+            (roof, _) => roof,
+        };
+        // a roof that stays deleted here is dropped at the end of the import
+        let roof = roof.filter(|id| !lk.zombies.contains(&("roof", *id)));
+        // a top changed here since the last import keeps what it is attached to
+        let top = t.top.as_deref().map(ddc_model::top_profile_text);
+        exec(
+            db,
+            "UPDATE wall SET top_roof=?2, top_auto=CASE WHEN ?2 IS NULL THEN 0 ELSE top_auto END \
+             WHERE id=?1 AND top_auto=?3 AND top_profile IS ?4",
+            params![wl[*i], roof, t.auto, top],
+        )?;
+        lk.wall_base(*i, wl[*i], "top_roof", ddc_model::source::enc(&roof.map_or(SqlValue::Null, SqlValue::Integer)));
+    }
+    // the base of a kept link ends with its roof; the link itself goes when the roof is deleted
+    let gone: HashSet<i64> = was_roof.iter().filter(|(g, _)| !lk.seen.contains(*g)).map(|r| *r.1).collect();
+    for (i, before) in silent {
+        let Some(roof) = before else { continue };
+        let now: Option<i64> = db.query_row("SELECT top_roof FROM wall WHERE id=?1", [wl[i]], |r| r.get(0))?;
+        if now.is_none() || gone.contains(&roof) {
+            lk.wall_base(i, wl[i], "top_roof", ddc_model::source::enc(&SqlValue::Null));
+            lk.wall_base(i, wl[i], "top_auto", ddc_model::source::enc(&SqlValue::Integer(0)));
+        }
+    }
     crate::ifc::laps::mark("c_meshes");
     if !pl.project_props.is_empty() {
         lk.snaps.save(db, "prop", "ref", 0)?;
@@ -1919,6 +2154,9 @@ fn close_rooms(
 
 /// Zones of the imported rooms; a zone linked by an earlier import of the source is updated.
 fn zones(db: &Connection, lk: &mut Linker, pl: &Plan, room_ids: &[i64]) -> Result<(), Error> {
+    if !pl.zones.is_empty() {
+        lk.snaps.watermark(db, "zone")?;
+    }
     for z in &pl.zones {
         let linked: Option<i64> = db
             .query_row(
@@ -1929,6 +2167,8 @@ fn zones(db: &Connection, lk: &mut Linker, pl: &Plan, room_ids: &[i64]) -> Resul
             .optional()?;
         let id = match linked {
             Some(id) => {
+                lk.snaps.save(db, "zone", "id", id)?;
+                lk.snaps.save(db, "zone_room", "zone", id)?;
                 db.execute("UPDATE zone SET name=?2 WHERE id=?1", params![id, z.name])?;
                 db.execute("DELETE FROM zone_room WHERE zone=?1", [id])?;
                 id
@@ -1939,10 +2179,12 @@ fn zones(db: &Connection, lk: &mut Linker, pl: &Plan, room_ids: &[i64]) -> Resul
             }
         };
         for r in z.rooms.iter().filter_map(|r| room_ids.get(*r)) {
+            lk.snaps.save_over(db, "zone_room", "room", *r)?;
             db.execute("INSERT OR REPLACE INTO zone_room(room,zone) VALUES (?1,?2)", params![r, id])?;
         }
         if super::super::step::is_global_id(&z.guid) {
             lk.seen.insert(z.guid.clone());
+            lk.save_link(&z.guid)?;
             db.execute(
                 "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,'zone',?3)",
                 params![lk.source, z.guid, id],

@@ -358,6 +358,8 @@ impl Ctx<'_> {
             .filter(|s| !s.is_empty())
             .unwrap_or(ty);
         match ty {
+            // a link of the model, not a property: neither its values nor their types stay
+            "IFCPROPERTYSET" if name == super::wall_top::SET => {}
             "IFCPROPERTYSET" => {
                 for p in Rd::refs_at(pe, 4) {
                     self.prop(o, name, p, 0);

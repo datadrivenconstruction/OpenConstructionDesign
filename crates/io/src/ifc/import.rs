@@ -32,6 +32,8 @@ pub use routes::{product_route_report, route_of, Route};
 pub use types::{type_drafts, TypeDraft};
 pub(crate) use types::{item_parts, item_parts_with};
 mod uparams;
+mod wall_top;
+pub use wall_top::WallTop;
 
 pub(in crate::ifc) use props::{si_prefix, units as file_units, Units, CLASS_REFS, QSETS, TYPE_GID, TYPE_SETS, TYPE_VALUE, VALUE_TYPES};
 
@@ -476,6 +478,10 @@ pub struct Plan {
     pub roof_holes: Vec<(usize, Vec<(f64, f64)>, bool)>,
     /// (roof index, what its `DDC_Roof` states beyond the row).
     pub roof_extras: Vec<(usize, RoofExtras)>,
+    /// (wall index, the top and roof its `DDC_WallTop` states), where the body agrees.
+    pub wall_tops: Vec<(usize, WallTop)>,
+    /// Walls whose `DDC_WallTop` their body does not confirm.
+    pub wall_loose: Vec<usize>,
     pub ceilings: Vec<PCeiling>,
     pub stairs: Vec<PStair>,
     pub ramps: Vec<PRamp>,
@@ -1827,6 +1833,13 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                     };
                     link(&mut pl, "wall", w, id, gk);
                 }
+                if let (&[w], Some(kv)) = (v.0.as_slice(), pset(f, &props, id, wall_top::SET)) {
+                    let own = &pl.walls[w];
+                    match wall_top::stated(own, pl.levels[own.level].elevation, &kv) {
+                        Some(t) => pl.wall_tops.push((w, t)),
+                        None => pl.wall_loose.push(w),
+                    }
+                }
                 wall_ix.insert(id, v);
                 done.insert(id);
             }
@@ -2631,6 +2644,9 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     crate::ifc::laps::mark("links_types");
     pl.report.levels = pl.levels.len();
     pl.report.wall_types = pl.types.len();
+    // a roof that did not come back as stated drives no wall; its walls then say nothing of a link
+    let roofs: HashSet<&str> = pl.roof_extras.iter().map(|x| x.1.source.as_str()).collect();
+    pl.wall_tops.retain(|t| t.1.roof.as_deref().is_none_or(|r| roofs.contains(r)));
     pl.report.walls = pl.walls.len();
     pl.report.openings = pl.openings.iter().filter(|o| o.width > 0.0).count();
     pl.report.slabs = pl.slabs.len();

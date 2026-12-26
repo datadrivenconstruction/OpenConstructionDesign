@@ -1029,7 +1029,8 @@ impl Model {
                 guid,
                 ifc_guid: base.ifc.clone(),
                 kind,
-                id: id.unwrap_or(0),
+                // the link of a deleted element may hold its id as a negative number
+                id: id.unwrap_or(0).abs(),
                 change,
                 fields,
             });

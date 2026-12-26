@@ -1129,6 +1129,10 @@ impl Model {
         groups::pin_triggers(&db)?;
         mep::clash_track(&db)?;
         let tracker = changes::install(&mut db)?;
+        let vacant = gid_gen::vacant_links(&db)?;
+        if let Ok(mut t) = tracker.lock() {
+            t.vacant = vacant;
+        }
         let mut m = Self {
             db,
             tracker,

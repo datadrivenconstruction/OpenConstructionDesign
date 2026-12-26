@@ -80,6 +80,9 @@ struct WallRow {
     top: Option<Vec<(f64, f64)>>,
     /// Top of the core layers (roof structure underside); None - as `top`.
     top_core: Option<Vec<(f64, f64)>>,
+    /// Roof the top follows, and `wall.top_auto`.
+    top_roof: Option<i64>,
+    top_auto: i64,
     /// Bottom edge (u, rise above the base) when attached to a slab; None — flat.
     base: Option<Vec<(f64, f64)>>,
     lean: Lean,
@@ -712,6 +715,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         let all = model.wall_regions_many(&ids).unwrap_or_default();
         ids.into_iter().zip(all).collect()
     };
+    let any_roof: bool = sql.query_row("SELECT EXISTS(SELECT 1 FROM roof)", [], |x| x.get(0)).or_else(db)?;
     for (lid, lname, elev) in &levels {
         lap.to("ifc.lvl.head");
         c.s.alive()?;
@@ -739,7 +743,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         let walls: Vec<WallRow> = {
             let mut st = sql
                 .prepare(
-                    "SELECT id,wtype,ax,ay,bx,by,base_offset,height,offset0,bulge,top_profile,lean,top_scale,top_core \
+                    "SELECT id,wtype,ax,ay,bx,by,base_offset,height,offset0,bulge,top_profile,lean,top_scale,top_core,top_roof,top_auto \
                      FROM wall WHERE level=?1 ORDER BY id",
                 )
                 .or_else(db)?;
@@ -762,6 +766,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                             .get::<_, Option<String>>(13)?
                             .as_deref()
                             .and_then(ddc_model::parse_top_profile),
+                        top_roof: x.get(14)?,
+                        top_auto: x.get::<_, Option<i64>>(15)?.unwrap_or(0),
                         base: None,
                         lean: Lean::new(x.get(11)?, x.get(12)?),
                     })
@@ -1379,6 +1385,21 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 w.id,
                 &[list(&[wall]), r(eq)],
             );
+            // which roof the wall follows; the import takes it only while the body agrees
+            if arc.is_none() && (w.top_roof.is_some() || (w.top_auto == 2 && any_roof)) {
+                let label = |v: &str| format!("IFCTEXT({})", text(v));
+                let axis = [w.a.x, w.a.y, w.b.x, w.b.y, *elev + w.base_offset].map(|v| format!("{v:?}")).join(" ");
+                let mut fields = vec![("Auto", label(&w.top_auto.to_string())), ("Axis", label(&axis))];
+                if let Some(id) = w.top_roof {
+                    fields.push(("Roof", label(c.g.get("roof", id).trim_matches('\''))));
+                }
+                for (name, line) in [("Top", &w.top), ("Core", &w.top_core)] {
+                    if let Some(t) = line {
+                        fields.push((name, label(&ddc_model::top_profile_text(t))));
+                    }
+                }
+                mep::pset(&mut c, "wall-top-pset", w.id, "DDC_WallTop", wall, fields);
+            }
             elems.push(wall);
             elems.extend(fills);
         }

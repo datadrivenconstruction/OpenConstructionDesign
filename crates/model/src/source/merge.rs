@@ -205,7 +205,62 @@ impl Merge {
             for t in TABLES {
                 snaps.watermark(db, t)?;
             }
+            self.release_ids(db, snaps)?;
             self.began = true;
+        }
+        Ok(())
+    }
+
+    /// A link to a row deleted here keeps its id only as a negative number: SQLite gives the id
+    /// of a deleted last row to the next new one, which would then pass for the deleted element.
+    fn release_ids(&mut self, db: &Connection, snaps: &mut Snapshots) -> Result<(), Error> {
+        let mut gone = crate::gid_gen::links_without_row(db, &self.source)?;
+        // up to 2.1.2 a new row took a freed id without releasing its links, and the mark could
+        // cover the new row's own link: that one is told by values equal to the last import
+        let doubtful: Vec<(i64, String, String, i64)> = db
+            .prepare(
+                "SELECT e.rowid, e.guid, e.kind, e.ref FROM ext_ref e JOIN gid_gen g ON g.id=e.ref \
+                 AND g.tbl=CASE e.kind WHEN 'opening_fill' THEN 'opening' ELSE e.kind END \
+                 WHERE e.source=?1 AND e.ref>0 AND g.gen>0 AND e.rowid<=g.ext_upto \
+                 ORDER BY e.kind='opening_fill', e.rowid DESC",
+            )?
+            .query_map([&self.source], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+            .collect::<Result<_, _>>()?;
+        let mut own: HashSet<(String, i64)> = HashSet::new();
+        for (rowid, guid, kind, id) in doubtful {
+            if kind == "opening_fill" {
+                // the filling goes with its opening
+                if !own.contains(&("opening".to_string(), id)) {
+                    gone.push((rowid, guid));
+                }
+                continue;
+            }
+            let same = match self.old_of(db, &guid, &kind)? {
+                Some(base) if !own.contains(&(kind.clone(), id)) => {
+                    current_fields(db, &kind, id, &base.names())?.is_some_and(|now| diff(&base, &now).is_empty())
+                }
+                _ => false,
+            };
+            if !same {
+                gone.push((rowid, guid));
+                continue;
+            }
+            let row: i64 = db.query_row("SELECT rowid FROM gid_gen WHERE tbl=?1 AND id=?2", params![kind, id], |r| r.get(0))?;
+            snaps.save(db, "gid_gen", "rowid", row)?;
+            db.execute("UPDATE gid_gen SET ext_upto=0 WHERE rowid=?1", [row])?;
+            own.insert((kind, id));
+        }
+        for (rowid, guid) in gone {
+            snaps.save(db, "ext_ref", "rowid", rowid)?;
+            db.prepare_cached("UPDATE ext_ref SET ref=-abs(ref) WHERE rowid=?1")?.execute([rowid])?;
+            let conflicts: Vec<i64> = db
+                .prepare_cached("SELECT id FROM src_conflict WHERE source=?1 AND guid=?2 AND ref>0")?
+                .query_map(params![self.source, guid], |r| r.get(0))?
+                .collect::<Result<_, _>>()?;
+            for c in conflicts {
+                snaps.save(db, "src_conflict", "id", c)?;
+                db.prepare_cached("UPDATE src_conflict SET ref=-abs(ref) WHERE id=?1")?.execute([c])?;
+            }
         }
         Ok(())
     }
