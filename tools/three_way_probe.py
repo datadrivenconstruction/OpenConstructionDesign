@@ -6,7 +6,7 @@ import json, os, shutil, statistics, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import perf_budget as b
 
-JOINED = "fbfcb527e813bcc2a0312c777a2b6970f7e26cab"
+JOINED = "4fe9f89138fbc5f4539878e294bc9a20f14cc899"
 COMMITS = {"joined": JOINED, "v2.1.2": "0a23952669ad60e5a81d53b024a4e2a550a8ce96", "v2.0.8": "8b5ee24cd3085bfaf115f25cb5d346989ecfed7f"}
 EXE = ".exe" if os.name == "nt" else ""
 UP = os.path.dirname(b.ROOT)
