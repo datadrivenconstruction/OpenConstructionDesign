@@ -918,6 +918,44 @@ fn floors_in_each_other_and_beams_along_each_other_are_clashes() {
     assert!(found.contains(&pair("beam", first, along)), "{found:?}");
     b.m.join_geometry(("slab", left), ("slab", over)).unwrap();
     assert_eq!(b.run("clashes").len(), 2, "{:?}", b.run("clashes"));
+    b.m.join_geometry(("beam", first), ("beam", along)).unwrap();
+    assert_eq!(b.run("clashes").len(), 1, "{:?}", b.run("clashes"));
+
+    // drawn again from the other end, and the same floor again from another level
+    beam(&mut b.m, (10.0, 2.0), (5.0, 2.0));
+    assert_eq!(b.run("clashes").len(), 2, "{:?}", b.run("clashes"));
+    let l2 = b.m.add_level("L2", 3.0).unwrap();
+    let outer = vec![(5.0, 0.0), (10.0, 0.0), (10.0, 8.0), (5.0, 8.0)];
+    b.m.add_slab(&crate::SlabSpec { level: l2, slab_type: stype, offset: 0.1, outer, holes: vec![] }).unwrap();
+    assert_eq!(b.run("clashes").len(), 4, "{:?}", b.run("clashes"));
+    // twins side by side that overlap by a rounding
+    beam(&mut b.m, (0.0, 5.0), (6.0, 5.0));
+    beam(&mut b.m, (0.0, 5.1999), (6.0, 5.1999));
+    assert_eq!(b.run("clashes").len(), 4, "{:?}", b.run("clashes"));
+}
+
+/// A 1 cm seam is the drawing at any angle and around a corner; 30 cm is two floors in one place.
+#[test]
+fn a_floor_seam_is_judged_by_its_width_not_by_the_box_around_it() {
+    let found = |first: &[(f64, f64)], second: &[(f64, f64)], turn: f64| {
+        let mut b = base();
+        let layer = [LayerSpec { material: "Concrete".into(), thickness: 0.2 }];
+        let stype = b.m.add_slab_type("S200", &layer).unwrap();
+        let (sin, cos) = f64::sin_cos(turn);
+        for ring in [first, second] {
+            let outer = ring.iter().map(|p| (p.0 * cos - p.1 * sin, p.0 * sin + p.1 * cos)).collect();
+            b.m.add_slab(&crate::SlabSpec { level: b.level, slab_type: stype, offset: 0.0, outer, holes: vec![] }).unwrap();
+        }
+        b.run("clashes").len()
+    };
+    let turn = std::f64::consts::FRAC_PI_4;
+    let left = [(0.0, 0.0), (5.0, 0.0), (5.0, 8.0), (0.0, 8.0)];
+    let right = |from: f64| [(from, 0.0), (10.0, 0.0), (10.0, 8.0), (from, 8.0)];
+    assert_eq!(found(&left, &right(4.99), turn), 0);
+    assert_eq!(found(&left, &right(4.7), turn), 1);
+    let notched = [(0.0, 0.0), (10.0, 0.0), (10.0, 4.0), (5.0, 4.0), (5.0, 8.0), (0.0, 8.0)];
+    let inset = [(4.99, 3.99), (10.0, 3.99), (10.0, 8.0), (4.99, 8.0)];
+    assert_eq!(found(&notched, &inset, 0.0), 0);
 }
 
 #[test]
