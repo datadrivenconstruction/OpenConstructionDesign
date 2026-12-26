@@ -42,3 +42,11 @@ jobs:
           run cargo test --locked -p ddc-cli --features link --no-fail-fast
           run cargo test --locked -p ddc-app --features test-hooks --no-fail-fast
           exit $rc
+      - name: red without the invalidation
+        if: ${{ !cancelled() }}
+        run: |
+          export SCCACHE_GHA_ENABLED=true RUSTC_WRAPPER=sccache
+          export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
+          sed -i '/kept\.answers\.clear();/d' crates/model/src/read_cache.rs
+          cargo test --locked -p ddc-model --features test-hooks --lib a_kept_read 2>&1 | grep -E "^error|^test |^test result" | head
+          cargo test --locked -p ddc-app --features test-hooks --test kept_reads 2>&1 | grep -E "^error|^test |^test result" | head
