@@ -119,6 +119,7 @@ pub mod sql_count {
 
 mod ai_audit;
 mod gid_gen;
+pub use gid_gen::link_kind_watched;
 mod ai_revert;
 mod assembly;
 /// Tool refusal by path: root `Refusal` is the AI revert one, `Fix` the checks one.

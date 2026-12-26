@@ -24,7 +24,17 @@ pub(crate) const TABLE: &str = "CREATE TABLE IF NOT EXISTS gid_gen(tbl TEXT NOT 
     ext_upto INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(tbl, id));";
 
 /// Tables of linked elements the row journal (`phases::TRACKED`) does not cover.
-pub(crate) const UNTRACKED: [&str; 6] = ["mesh", "grid", "room_sep", "zone", "mep_system", "solid"];
+pub(crate) const UNTRACKED: [&str; 7] = ["mesh", "grid", "room_sep", "zone", "mep_system", "solid", "mass"];
+
+/// Whether a source link of this kind is released when its id passes to another element. A kind
+/// that is not goes into `phases::TRACKED` or [`UNTRACKED`] before anything links it.
+pub fn link_kind_watched(kind: &str) -> bool {
+    let table = if kind == "opening_fill" { "opening" } else { kind };
+    // project, site and building are linked without a row
+    matches!(kind, "project" | "site" | "building")
+        || crate::phases::TRACKED.contains(&table)
+        || UNTRACKED.contains(&table)
+}
 
 /// Rows of [`UNTRACKED`] tables a source link names although they are gone: an older version
 /// deleted them without a note in `gid_gen`. Read once when a project is opened.
@@ -253,6 +263,14 @@ mod tests {
                 Ok((r.get(0)?, r.get(1)?))
             })
             .ok()
+    }
+
+    #[test]
+    fn every_kind_with_a_source_link_is_watched_for_reused_ids() {
+        let all = crate::source::record::TRACKED.iter().chain(&crate::source::DELETABLE);
+        let missing: Vec<_> = all.filter(|k| !super::link_kind_watched(k)).collect();
+        assert!(missing.is_empty(), "in neither phases::TRACKED nor gid_gen::UNTRACKED: {missing:?}");
+        assert!(!super::link_kind_watched("view_template"));
     }
 
     #[test]

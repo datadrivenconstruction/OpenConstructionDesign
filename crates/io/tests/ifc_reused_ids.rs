@@ -6,7 +6,9 @@
 use ddc_io::ifc::{export_ifc, import_ifc, import_plan, plan_bytes};
 use ddc_model::merge::prepare_merge;
 use ddc_model::source::Pick;
-use ddc_model::{source::Policy, CompHost, CompSpec, GridSpec, LayerSpec, Model, SlabSpec, Swing, WallSpec};
+use ddc_model::{
+    source::Policy, CompHost, CompSpec, Form, GridSpec, LayerSpec, MassSpec, Model, SlabSpec, Swing, WallSpec,
+};
 
 fn wall(m: &mut Model, y: f64, height: f64) -> i64 {
     let level = m.sql().query_row("SELECT id FROM level", [], |r| r.get(0)).unwrap();
@@ -250,6 +252,48 @@ fn a_grid_drawn_here_is_not_taken_for_the_one_deleted_here() {
     assert_eq!(grid(&mut m, "3", 5.0), last, "the id is free again");
     read(&mut m, &after);
     assert_eq!(at(&m), [0.0, 5.0], "the grid drawn here does not move with the file's");
+}
+
+/// The mass drawn here equals the deleted one, so nothing but the link tells them apart.
+#[test]
+fn a_mass_drawn_here_is_not_taken_for_the_one_deleted_here() {
+    let mass = |m: &mut Model, name: &str, x: f64| {
+        let level = m.sql().query_row("SELECT id FROM level", [], |r| r.get(0)).unwrap();
+        let form = Form::Cuboid { lo: (x, 0.0, 0.0), hi: (x + 2.0, 3.0, 4.0) };
+        m.add_mass(&MassSpec { level, name: name.into(), void: false, inplace: false, form }).unwrap()
+    };
+    let names = |m: &Model| -> Vec<(i64, String)> {
+        let mut st = m.sql().prepare("SELECT id, name FROM mass ORDER BY id").unwrap();
+        let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap();
+        v
+    };
+    let mut p = empty();
+    let [_, old] = [("Base", 0.0), ("Tower", 5.0)].map(|(n, x)| mass(&mut p, n, x));
+    let before = export_ifc(&p).unwrap();
+    p.sql().execute("UPDATE mass SET name='Tower of the file' WHERE id=?1", [old]).unwrap();
+    let after = export_ifc(&p).unwrap();
+
+    let mut m = opened(&before);
+    let (whole, own) = (names(&m), links(&m));
+    assert_eq!(whole.iter().map(|x| x.1.as_str()).collect::<Vec<_>>(), ["Base", "Tower"]);
+    let last = whole[1].0;
+    m.delete_mass(last).unwrap();
+    assert_eq!(mass(&mut m, "Tower", 5.0), last, "the id is free again");
+    let drawn = links(&m);
+    for round in 0..2 {
+        read(&mut m, &after);
+        assert_eq!(names(&m), whole, "import {round} does not rename the mass drawn here");
+    }
+    for _ in 0..2 {
+        m.undo().unwrap();
+    }
+    assert_eq!((names(&m), links(&m)), (whole.clone(), drawn), "both imports undone");
+    for _ in 0..2 {
+        m.undo().unwrap();
+    }
+    assert_eq!((names(&m), links(&m)), (whole.clone(), own), "the deleted mass is back under its own link");
+    read(&mut m, &after);
+    assert_eq!(names(&m), [whole[0].clone(), (last, "Tower of the file".into())]);
 }
 
 /// A new wall of the file keeps its GlobalId on export, whichever row it was given.
