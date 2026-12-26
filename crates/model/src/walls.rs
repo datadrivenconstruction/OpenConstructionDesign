@@ -1615,7 +1615,12 @@ fn build_walls(
     } = join_walls(&strips, &bulges, &prefs, tol).map_err(geom)?;
     let lost: Vec<i64> = undrawn.iter().map(|&i| walls[i].0).collect();
     reject_undrawn(db, &lost)?;
-    let crossed = crate::wall_cross::crossed(db, &ids, &strips, &bulges, &joined, &overlaps)?;
+    // only kept walls read their crossings: the warnings keep none
+    let crossed = if keep.is_some_and(|k| k.is_empty()) {
+        Default::default()
+    } else {
+        crate::wall_cross::crossed(db, &ids, &strips, &bulges, &joined, &overlaps)?
+    };
     let leans: Vec<Lean> = walls
         .iter()
         .map(|w| effective_lean(db, w.0, w.5.is_some()))
