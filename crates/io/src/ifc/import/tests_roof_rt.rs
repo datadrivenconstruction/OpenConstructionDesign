@@ -701,3 +701,21 @@ fn a_join_removed_by_hand_stays_removed_when_its_target_comes_back() {
         assert_eq!(got, (0, 2, 0), "{schema:?} {:?} {:?}", first.warnings, back.warnings);
     }
 }
+
+#[test]
+fn undo_of_a_repeated_import_does_not_bring_a_removed_join_back() {
+    for schema in SCHEMAS {
+        let mut src = model(joined);
+        let main = roof_ids(&src)[0];
+        let mut dst = read(&text(&src, schema));
+        let ids = roof_ids(&dst);
+        dst.unjoin_roof(ids[1]).unwrap();
+        src.set_roof_edge_overhangs(main, &[Some(0.5), None, Some(0.5), None]).unwrap();
+        let t = text(&src, schema);
+        import_ifc(&mut dst, t.as_bytes()).unwrap();
+        dst.undo().unwrap();
+        assert_eq!(joins(&dst), 0, "{schema:?} after undo");
+        import_ifc(&mut dst, t.as_bytes()).unwrap();
+        assert_eq!(joins(&dst), 0, "{schema:?} imported again");
+    }
+}
