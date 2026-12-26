@@ -4,7 +4,8 @@
 //! at once in a turning view, exactly as in a renderer that never drew anything before.
 
 use super::*;
-use crate::graphics::FrameFx;
+use crate::graphics::{FrameFx, WIND_SWAY};
+use crate::renderer::WIND_AT;
 use crate::reveal::{ElemAnim, ElemTint};
 use crate::style::VisualStyle;
 use crate::sun::SunAt;
@@ -34,7 +35,11 @@ fn view(turn: f32) -> OrbitCamera {
 
 /// `cpu`: with the savings of a software adapter.
 fn views(s: &Scene, cpu: bool) -> Option<Views> {
-    let mut v = Views::new(s, 1, (240, 160)).ok()?;
+    panes(s, 1, cpu)
+}
+
+fn panes(s: &Scene, n: usize, cpu: bool) -> Option<Views> {
+    let mut v = Views::new(s, n, (240, 160)).ok()?;
     v.r.set_cpu(cpu);
     v.fx = Some(FrameFx { samples: 1, cascades: 2, ..FrameFx::from_quality(Quality::High) });
     Some(v)
@@ -191,17 +196,21 @@ fn a_kept_picture_while_the_view_turns_has_full_shadows() {
 /// for one more frame, and is drawn in it.
 #[test]
 fn a_turning_view_draws_only_the_maps_that_changed() {
-    for cpu in [false, true] {
+    // the window's frames always carry wind
+    for (cpu, wind) in [(false, 0.0), (true, 0.0), (false, WIND_SWAY), (true, WIND_SWAY)] {
         let (Some(mut v), Some(mut fresh)) = (views(&site(ALL), cpu), views(&site(ALL), cpu)) else {
             return gpu_skipped("no picture");
         };
+        for w in [&mut v, &mut fresh] {
+            w.fx = w.fx.map(|f| FrameFx { wind, ..f });
+        }
         shot(&mut v, 0.0);
         assert_eq!(v.r.shadow_maps(), 2, "the first frame draws both");
         for k in 1..=4 {
             shot(&mut v, k as f32 * 0.5);
         }
         let turning = v.r.shadow_maps() - 2;
-        assert_eq!(turning, if cpu { 0 } else { 4 }, "software {cpu}");
+        assert_eq!(turning, if cpu { 0 } else { 4 }, "software {cpu}, wind {wind}");
         assert_eq!(v.r.owes_shadows(), cpu, "a held map asks for its frame");
         let rest = shot(&mut v, 2.0);
         assert_eq!(v.r.shadow_maps() - 2 - turning, u64::from(cpu), "drawn once at rest");
@@ -209,4 +218,91 @@ fn a_turning_view_draws_only_the_maps_that_changed() {
         shot(&mut v, 2.0);
         assert_eq!(v.r.shadow_maps() - 2 - turning, u64::from(cpu), "and not again");
     }
+}
+
+/// The site with the tower in leaves.
+fn grove() -> Scene {
+    let mut s = site(ALL);
+    for m in s.meshes.iter_mut().filter(|m| m.element as usize == TOWER_ELEMENT) {
+        std::sync::Arc::make_mut(m).tag = crate::scene::tag_foliage([60, 120, 40]);
+    }
+    s
+}
+
+/// Leaves sway: every map follows them while the view turns.
+#[test]
+fn a_swaying_crown_takes_its_shadow_along() {
+    for cpu in [false, true] {
+        let (Some(mut v), Some(mut fresh)) = (views(&grove(), cpu), views(&grove(), cpu)) else {
+            return gpu_skipped("no picture");
+        };
+        for w in [&mut v, &mut fresh] {
+            w.fx = w.fx.map(|f| FrameFx { wind: WIND_SWAY, ..f });
+        }
+        for k in 0..4 {
+            WIND_AT.set(Some(k as f32));
+            shot(&mut v, k as f32 * 0.5);
+        }
+        assert_eq!(v.r.shadow_maps(), 8, "software {cpu}: both maps in each frame");
+        WIND_AT.set(Some(4.0));
+        let got = shot(&mut v, 2.0);
+        assert_eq!(pixels_off(&got, &shot(&mut fresh, 2.0)), 0, "software {cpu}");
+        WIND_AT.set(None);
+    }
+}
+
+/// The timeline and the style change the shadow under a still camera too.
+#[test]
+fn a_still_view_shows_a_changed_shadow() {
+    let gone = |v: &mut Views| {
+        let mut a = [ElemAnim { offset: [0.0; 3], alpha: 1.0 }; 8];
+        a[TOWER_ELEMENT].alpha = 0.0;
+        v.r.set_reveal(Some((&a, &[ElemTint::NONE; 8])));
+    };
+    let realistic = |v: &mut Views| v.fx = v.fx.map(|f| FrameFx { realistic: true, bloom: false, ..f });
+    let changes: [(&str, &dyn Fn(&mut Views)); 2] = [("phase", &gone), ("realistic", &realistic)];
+    for (what, change) in changes {
+        let (Some(mut v), Some(mut fresh)) = (views(&site(ALL), false), views(&site(ALL), false)) else {
+            return gpu_skipped("no picture");
+        };
+        for _ in 0..3 {
+            shot(&mut v, 18.0);
+        }
+        let drawn = v.r.shadow_maps();
+        change(&mut v);
+        change(&mut fresh);
+        let got = shot(&mut v, 18.0);
+        assert_eq!(v.r.shadow_maps(), drawn + 2, "{what}: both maps are drawn");
+        assert_eq!(pixels_off(&got, &shot(&mut fresh, 18.0)), 0, "{what}");
+        shot(&mut v, 18.0);
+        assert_eq!(v.r.shadow_maps(), drawn + 2, "{what}: once");
+    }
+}
+
+/// Each pane owes its own maps: the one that turned is exact in its next frame at rest, beside a
+/// still pane and after another pane was drawn alone.
+#[test]
+fn a_pane_that_stops_is_exact_beside_another() {
+    let (Some(mut v), Some(mut fresh)) = (panes(&site(ALL), 2, true), panes(&site(ALL), 2, true)) else {
+        return gpu_skipped("no picture");
+    };
+    let still = view(-90.0);
+    for turn in [0.0, 60.0, 120.0] {
+        v.frame(&[view(turn), still.clone()]);
+    }
+    let got = v.frame(&[view(120.0), still.clone()]);
+    let want = fresh.frame(&[view(120.0), still.clone()]);
+    for (pane, (a, b)) in got.iter().zip(&want).enumerate() {
+        assert_eq!(pixels_off(a, b), 0, "pane {pane}");
+    }
+    shot(&mut v, 180.0);
+    assert!(v.r.owes_shadows(), "the turned pane is left with an older map");
+    v.r.select_view(&v.device, 1);
+    v.r.set_fx(v.fx);
+    let mut enc = v.device.create_command_encoder(&Default::default());
+    let u = FrameUniforms::new(&still, 1.5, None).with_quality(Quality::High);
+    v.r.prepare(&v.device, &v.queue, &mut enc, &u, v.size);
+    v.queue.submit([enc.finish()]);
+    let back = shot(&mut v, 180.0);
+    assert_eq!(pixels_off(&back, &shot(&mut fresh, 180.0)), 0, "back in the turned pane");
 }

@@ -39,6 +39,17 @@ struct Casters {
     realistic: bool,
 }
 
+impl Casters {
+    /// The window's wind clock always runs; it moves nothing where no leaves are.
+    fn of(u: &FrameUniforms, leafy: bool) -> Self {
+        Self {
+            timeline: u.sel_n[3],
+            wind: if leafy && u.wind[0] > 0.0 { [u.wind[0], u.wind[1]] } else { [0.0; 2] },
+            realistic: u.tone[3] > 0.5,
+        }
+    }
+}
+
 /// The atlas as it was last drawn.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Drawn {
@@ -47,6 +58,15 @@ pub(crate) struct Drawn {
     eye: [Vec3; MAX_CASCADES],
     /// Some map is older than the frame's camera asks for.
     pub held: bool,
+}
+
+impl Drawn {
+    /// A timeline step or a change of style under a still camera. Not the wind: a resting view
+    /// keeps the shadow of its crowns.
+    pub fn stale(&self, u: &FrameUniforms) -> bool {
+        let now = Casters::of(u, false);
+        (now.timeline, now.realistic) != (self.casters.timeline, self.casters.realistic)
+    }
 }
 
 /// How this frame treats the maps: `redraw` per map; `u.csm` holds the cameras to read them with.
@@ -63,11 +83,7 @@ pub(crate) fn plan(
     leafy: bool,
     hold: bool,
 ) -> Redraw {
-    let casters = Casters {
-        timeline: u.sel_n[3],
-        wind: if u.wind[0] > 0.0 { [u.wind[0], u.wind[1]] } else { [0.0; 2] },
-        realistic: u.tone[3] > 0.5,
-    };
+    let casters = Casters::of(u, leafy);
     let n = now.csm_far[3] as usize;
     let old = old.filter(|k| n > 1 && k.same_scene(now) && drawn.casters == casters);
     let mut redraw = [true; MAX_CASCADES];
@@ -199,6 +215,24 @@ mod tests {
         assert_eq!(next(&key(1.0, 5.0), Vec3::X, true, false), ([true, true, false], false, 1.0));
         assert_eq!(next(&key(1.0, 5.0), Vec3::ZERO, true, false), ([false; 3], false, 1.0));
         assert_eq!(next(&key(1.0, 5.0), Vec3::X, true, true), ([false; 3], true, 1.0));
+    }
+
+    /// The wind clock counts where leaves are, and never makes a resting view draw its maps.
+    #[test]
+    fn the_wind_moves_only_leaves() {
+        for (leafy, hold, want) in [(false, false, [false; 3]), (true, false, [true; 3]), (true, true, [true; 3])] {
+            let k = key(1.0, 5.0);
+            let mut drawn = Drawn::default();
+            let mut u = FrameUniforms::new(&crate::OrbitCamera::default(), 1.0, None);
+            u.csm = k.csm;
+            u.wind = [0.06, 1.0, 0.0, 0.0];
+            plan(&mut drawn, None, &k, &mut u, Vec3::ZERO, leafy, hold);
+            u.wind[1] = 2.0;
+            assert!(!drawn.stale(&u));
+            assert_eq!(plan(&mut drawn, Some(&k), &k, &mut u, Vec3::ZERO, leafy, hold), want, "leaves {leafy}");
+            u.tone[3] = 1.0 - u.tone[3];
+            assert!(drawn.stale(&u), "another style");
+        }
     }
 
     #[test]

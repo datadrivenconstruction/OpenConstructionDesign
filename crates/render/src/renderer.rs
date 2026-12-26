@@ -209,8 +209,18 @@ pub fn with_cat(tag: u32, cat: u8) -> u32 {
     (tag & !CAT_MASK) | (u32::from(cat & 15) << CAT_SHIFT)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Stands for the wind clock: two pictures of one moment.
+    pub(crate) static WIND_AT: std::cell::Cell<Option<f32>> = const { std::cell::Cell::new(None) };
+}
+
 /// Seconds since the first call, wrapped to keep the sine's argument small.
 fn wind_time() -> f32 {
+    #[cfg(test)]
+    if let Some(t) = WIND_AT.get() {
+        return t;
+    }
     static T0: std::sync::OnceLock<web_time::Instant> = std::sync::OnceLock::new();
     (T0.get_or_init(web_time::Instant::now).elapsed().as_secs_f32()) % 600.0
 }
@@ -2679,7 +2689,7 @@ impl Renderer {
             self.shadow_key = None;
         }
         // maps held while the camera moved are drawn once it stops
-        let owed = self.shadow_drawn.held && !self.chunks.moving();
+        let owed = (self.shadow_drawn.held && !self.chunks.moving()) || self.shadow_drawn.stale(&u);
         let base_due = self.shadow
             && (owed || self.shadow_base != Some(shadow_base))
             && (live || self.shadow_key.is_none());
