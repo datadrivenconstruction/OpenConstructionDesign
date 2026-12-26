@@ -482,7 +482,7 @@ fn assemble(
         let target = work.ok_or_else(no_work)?.join("model.ifc");
         let o = ddc_io::ifc::IfcOptions { schema: ddc_io::ifc::IfcSchema::Ifc4x3, timestamp: None, ..Default::default() };
         let st = ddc_io::ifc::export_ifc_file_with(&ed.model, &target, "model.ifc", None, &o).map_err(|e| PubError { kind: "output", msg: format!("model.ifc: {e}"), details: None })?;
-        for w in st.warnings.iter().take(50) {
+        for w in st.said().iter().take(50) {
             notes.push(json!({"step": "ifc", "what": w}));
         }
         ifc_bytes = Some(std::fs::read(&target).map_err(|e| internal(e.to_string()))?);

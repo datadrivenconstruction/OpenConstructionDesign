@@ -2260,6 +2260,10 @@ fn element_sig(db: &Connection, kind: &str, id: i64) -> Result<String, Error> {
     for q in qs {
         dump(db, q, id, &mut s)?;
     }
+    // a share measured on the upright body of a leaning wall is measured again
+    if kind == "wall" && !crate::walls::effective_lean(db, id, false)?.is_plain() {
+        s.push_str("leans\n");
+    }
     Ok(s)
 }
 

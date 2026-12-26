@@ -37,6 +37,11 @@ fn sizes(file: &Path) -> ([usize; 3], Vec<String>) {
     ed.open_project(file).unwrap();
     let glb = MeshSet::from_gltf(&crate::gltf_export::build(&mut ed, "t").unwrap().gltf).triangle_count();
     let (ifc, said) = ddc_io::ifc::export_ifc_with(&ed.model, &Default::default()).unwrap();
+    // a file names what it leaves out as the export in memory does
+    let out = file.with_extension("ifc");
+    let st = ddc_io::ifc::export_ifc_file_with(&ed.model, &out, "t.ifc", None, &Default::default()).unwrap();
+    let lost = |v: &[String]| v.iter().filter(|w| w.contains("left out")).cloned().collect::<Vec<_>>();
+    assert_eq!(lost(&st.said()), lost(&said));
     let bodies = ifc.lines().filter(|l| l.contains("IFCSHAPEREPRESENTATION(") && l.contains("'Body'")).count();
     let s = crate::ai_photo::scene_of(file).unwrap();
     let drawn = s.meshes.iter().map(|m| m.triangles.len()).sum::<usize>()
@@ -91,6 +96,23 @@ fn every_kind_of_the_3d_view_is_exported_or_named() {
         gaps.extend(lost.into_iter().map(|o| format!("{t}: {o}")));
     }
     assert!(gaps.is_empty(), "left out without a word:\n{}", gaps.join("\n"));
+}
+
+/// `--export` to an IFC file reports what the file lacks.
+#[test]
+fn an_exported_ifc_file_names_what_it_lacks() {
+    let c = crate::elem::matrix::ctx("mass");
+    let d = dir("ifc_file");
+    let (file, out, rep) = (d.join("p.ddc"), d.join("p.ifc"), d.join("rep.json"));
+    c.ed.model.snapshot_to(&file).unwrap();
+    let argv = ["ddc-app", "--file", file.to_str().unwrap(), "--export", out.to_str().unwrap(), "--report-json", rep.to_str().unwrap()]
+        .map(String::from);
+    let a = crate::headless_file::parse(&argv).unwrap().unwrap();
+    assert_eq!(crate::headless_file::run(&a, &mut |_, _| Ok(serde_json::Value::Null)), 0);
+    let said = std::fs::read_to_string(&rep).unwrap();
+    let mass_in_file = std::fs::read_to_string(&out).unwrap().contains("DDC_MassForm");
+    assert!(mass_in_file || said.contains("mass element(s) are left out"), "{said}");
+    let _ = std::fs::remove_dir_all(&d);
 }
 
 /// The leaf of a door and the pane of a window: in the file, or named.

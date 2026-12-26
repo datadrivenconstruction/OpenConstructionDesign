@@ -254,7 +254,7 @@ fn mass_forms_are_opt_in_proxies_with_polygonal_bodies() {
     mass(&mut m, l);
     let (t, named) = export_ifc_with(&m, &opts(IfcSchema::Ifc4)).unwrap();
     assert_eq!(count(&t, "IFCPOLYGONALFACESET"), 0, "off by default");
-    assert!(named.iter().any(|w| w.contains("1 mass form(s) are left out")), "{named:?}");
+    assert!(named.iter().any(|w| w.contains("1 mass element(s) are left out")), "{named:?}");
     let on = IfcOptions {
         mass_forms: true,
         ..opts(IfcSchema::Ifc4)
