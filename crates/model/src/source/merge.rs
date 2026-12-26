@@ -892,6 +892,10 @@ impl Merge {
             if !self.policy.delete_removed || !DELETABLE.contains(&k.as_str()) {
                 continue;
             }
+            // a file holds a void form only with a cut it makes
+            if crate::mass::is_void(db, &k, id)? {
+                continue;
+            }
             // the base stays: a removed pin will cause deletion on the next import
             if self.blocked_by_pin(db, &k, id)? {
                 continue;

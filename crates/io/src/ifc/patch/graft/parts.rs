@@ -37,6 +37,7 @@ pub(super) fn data_set(kind: &str) -> Option<&'static str> {
         "stair" => Some("DDC_Stair"),
         "ramp" => Some("DDC_Ramp"),
         "railing" => Some("DDC_Railing"),
+        super::CUT => Some(crate::ifc::export::cuts::FORM_SET),
         _ => None,
     }
 }

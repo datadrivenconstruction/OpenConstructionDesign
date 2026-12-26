@@ -793,6 +793,9 @@ pub(in crate::ifc) fn commit_with_ctl(
             linked.insert(g, v);
         }
     }
+    let mut last_cuts = super::cuts::last(db, &source)?;
+    // after an undone import nothing is linked, and the cuts of the file are new again
+    last_cuts.retain(|(h, b)| linked.contains_key(h) && linked.contains_key(b));
     let merge = Merge::new(&source, policy);
     let mut lk = Linker {
         db,
@@ -1549,6 +1552,7 @@ pub(in crate::ifc) fn commit_with_ctl(
     }
     close_rooms(db, pl, &lv, &mut lk.sync.warnings)?;
     lk.bury()?;
+    super::cuts::commit(db, &mut *lk.snaps, &lk.source, pl, &lk.elems, &last_cuts, &mut lk.sync.warnings)?;
     lk.sync.missing = lk.linked.keys().filter(|g| !lk.seen.contains(*g)).count();
     lk.sync.removed = isrc::finish(db, &mut *lk.snaps, &mut lk.merge, &lk.seen, pl)?;
     lk.sync.kept_local = lk.merge.stats.kept_local;

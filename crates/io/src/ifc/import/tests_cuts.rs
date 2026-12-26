@@ -1,0 +1,337 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! A cut by a joined column or void form is an opening of the file with the exact body, and comes
+//! back as the join.
+use super::*;
+use crate::ifc::export::cuts::{Mark, FORM_SET};
+use crate::ifc::patch::{base_rebase, check_patched, has_changes, patch_file};
+use crate::ifc::{export_ifc_with_warnings, validate_ifc};
+use ddc_model::{BeamSpec, ColumnSpec, Form, LayerSpec, MassSpec, MemberShape, SlabSpec, WallSpec};
+use std::path::PathBuf;
+
+/// (what cuts, what is cut)
+const PAIRS: [(&str, &str); 7] =
+    [("mass", "wall"), ("mass", "slab"), ("mass", "col"), ("mass", "beam"), ("col", "wall"), ("col", "slab"), ("col", "beam")];
+
+fn house() -> Model {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 1.5).unwrap();
+    let lay = |t: f64, name: &str| LayerSpec { material: name.into(), thickness: t };
+    let wall_type = m.add_wall_type("W", &[lay(0.2, "concrete"), lay(0.1, "insulation")]).unwrap();
+    let slab_type = m.add_slab_type("S", &[lay(0.05, "screed"), lay(0.2, "concrete")]).unwrap();
+    let member_type = m.add_member_type("C", &MemberShape::Rect { b: 0.4, h: 0.4 }, "concrete").unwrap();
+    let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)];
+    m.add_wall(&WallSpec { a: (0.0, 3.0), b: (10.0, 3.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }).unwrap();
+    m.add_slab(&SlabSpec { level, slab_type, offset: 0.0, outer, holes: vec![] }).unwrap();
+    m.add_column(&ColumnSpec {
+        level,
+        top_level: None,
+        member_type,
+        structural: true,
+        at: (5.0, 3.0),
+        base_offset: -0.5,
+        top_offset: 8.0,
+        rotation: 0.0,
+        top_at: None,
+    })
+    .unwrap();
+    m.add_beam(&BeamSpec { level, member_type, a: (1.0, 3.0, 4.0), b: (9.0, 3.0, 4.0), ..Default::default() }).unwrap();
+    m
+}
+
+fn one(m: &Model, q: &str) -> i64 {
+    m.sql().query_row(q, [], |r| r.get(0)).unwrap()
+}
+
+fn count(m: &Model, table: &str) -> i64 {
+    one(m, &format!("SELECT count(*) FROM {table}"))
+}
+
+fn first(m: &Model, kind: &str) -> i64 {
+    one(m, &format!("SELECT min(id) FROM {kind}"))
+}
+
+/// A void form a metre long from `x`, through everything on the axis of the wall.
+fn hole(m: &mut Model, x: f64) -> i64 {
+    let form = Form::Cuboid { lo: (x, 2.0, -1.0), hi: (x + 1.0, 4.0, 5.0) };
+    let level = first(m, "level");
+    m.add_mass(&MassSpec { level, name: "Niche".into(), void: true, inplace: false, form }).unwrap()
+}
+
+fn join(m: &mut Model, by: &str, kind: &str) -> ((String, i64), (String, i64)) {
+    let tool = match by {
+        "mass" => hole(m, if kind == "col" { 4.7 } else { 2.0 }),
+        _ => first(m, by),
+    };
+    let host = first(m, kind);
+    m.join_geometry((by, tool), (kind, host)).unwrap();
+    ((by.into(), tool), (kind.into(), host))
+}
+
+fn reader(f: &StepFile, scale: f64) -> Rd<'_> {
+    Rd { f, scale, angle: 1.0, frames: HashMap::new(), maps: HashMap::new(), fine: Default::default() }
+}
+
+fn volume(rd: &mut Rd, id: u32) -> f64 {
+    let f = rd.f;
+    let mut ids = vec![id];
+    for (i, t) in f.iter() {
+        if t == "IFCRELAGGREGATES" && f.get(i).is_some_and(|e| Rd::arg(e, 4).as_ref() == Some(id)) {
+            ids.extend(Rd::refs(f.get(i).unwrap(), 5));
+        }
+    }
+    ids.iter()
+        .filter_map(|p| product_mesh(rd, f.get(*p)?).ok())
+        .map(|(m, _)| {
+            let v = |i: u32| m.p[i as usize];
+            m.t.iter().map(|t| dot(v(t[0]), cross(v(t[1]), v(t[2]))) / 6.0).sum::<f64>().abs()
+        })
+        .sum()
+}
+
+/// (GlobalId, GlobalId of the host, volume) of the openings that stand for a cut, sorted.
+fn cuts_in(text: &str, scale: f64) -> Vec<(String, String, f64)> {
+    let f = StepFile::parse_tolerant(text.as_bytes()).unwrap();
+    let mut rd = reader(&f, scale);
+    let guid = |id: u32| Rd::arg(f.get(id).unwrap(), 0).as_str().unwrap_or_default().to_string();
+    let mut out = vec![];
+    for (i, t) in f.iter() {
+        if t != "IFCRELVOIDSELEMENT" {
+            continue;
+        }
+        let e = f.get(i).unwrap();
+        let (host, op) = (Rd::arg(e, 4).as_ref().unwrap(), Rd::arg(e, 5).as_ref().unwrap());
+        if Rd::arg(f.get(op).unwrap(), 7).as_str().and_then(Mark::parse).is_some() {
+            out.push((guid(op), guid(host), volume(&mut rd, op)));
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out
+}
+
+fn whole(text: &str, guid: &str) -> f64 {
+    let f = StepFile::parse_tolerant(text.as_bytes()).unwrap();
+    let id = f.iter().find(|(i, t)| !t.starts_with("IFCREL") && f.get(*i).is_some_and(|e| Rd::arg(e, 0).as_str() == Some(guid))).unwrap().0;
+    volume(&mut reader(&f, 1.0), id)
+}
+
+fn read(text: &str) -> Model {
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, text.as_bytes()).unwrap();
+    m
+}
+
+fn near(a: f64, b: f64) -> bool {
+    (a - b).abs() <= 1e-3 * b.abs().max(1e-6)
+}
+
+fn left_out(w: &[String]) -> Vec<&String> {
+    w.iter().filter(|w| w.contains("left out")).collect()
+}
+
+#[test]
+fn a_cut_is_an_opening_with_its_exact_body_and_comes_back_as_the_join() {
+    let mut bad = vec![];
+    for (by, kind) in PAIRS {
+        let mut m = house();
+        let bare = m.joined_body(kind, first(&m, kind)).unwrap().volume();
+        let (_, host) = join(&mut m, by, kind);
+        let net = m.joined_body(kind, host.1).unwrap().volume();
+        assert!(net < bare - 1e-3, "{by} {kind}: the case cuts nothing");
+        let (text, said) = export_ifc_with_warnings(&m).unwrap();
+        let cuts = cuts_in(&text, 1.0);
+        let mut note = |ok: bool, what: String| {
+            if !ok {
+                bad.push(format!("{by} {kind}: {what}"));
+            }
+        };
+        note(left_out(&said).is_empty(), format!("{said:?}"));
+        note(cuts.len() == 1, format!("openings {cuts:?}"));
+        let report = validate_ifc(text.as_bytes());
+        note(report.is_clean(), report.brief(5));
+        let Some((_, guid, _)) = cuts.first() else { continue };
+        let full = whole(&text, guid);
+        let taken: f64 = cuts.iter().map(|c| c.2).sum();
+        note(near(full, bare), format!("body {full} for {bare}"));
+        note(near(full - taken, net), format!("{full} - {taken} for {net}"));
+
+        let back = read(&text);
+        note(count(&back, "geom_join") == 1, format!("joins {}", count(&back, "geom_join")));
+        note(count(&back, "mass") == i64::from(by == "mass"), format!("forms {}", count(&back, "mass")));
+        for t in ["opening", "mesh", "solid", "comp"] {
+            note(count(&back, t) == 0, format!("{t}: {}", count(&back, t)));
+        }
+        note(count(&back, kind) == 1, format!("{} {kind}", count(&back, kind)));
+        let again = back.joined_body(kind, first(&back, kind)).unwrap().volume();
+        note(near(again, net), format!("read back {again} for {net}"));
+        let (second, _) = export_ifc_with_warnings(&back).unwrap();
+        let ids = |v: &[(String, String, f64)]| v.iter().map(|c| c.0.clone()).collect::<Vec<_>>();
+        note(ids(&cuts_in(&second, 1.0)) == ids(&cuts), "another GlobalId in the second export".into());
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Two elements that cut one place: the pieces do not overlap and do not hang on which join came first.
+#[test]
+fn overlapping_cuts_are_counted_once_in_any_order_of_the_joins() {
+    let mut m = house();
+    let (a, b, wall) = (hole(&mut m, 4.5), first(&m, "col"), first(&m, "wall"));
+    let made: Vec<Vec<(String, String, f64)>> = [[("mass", a), ("col", b)], [("col", b), ("mass", a)]]
+        .into_iter()
+        .map(|tools| {
+            for t in tools {
+                m.join_geometry(t, ("wall", wall)).unwrap();
+            }
+            let text = export_ifc_with_warnings(&m).unwrap().0;
+            let cuts = cuts_in(&text, 1.0);
+            let net = m.joined_body("wall", wall).unwrap().volume();
+            let taken: f64 = cuts.iter().map(|c| c.2).sum();
+            assert!(near(whole(&text, &cuts[0].1) - taken, net), "{cuts:?} for {net}");
+            for t in tools {
+                m.unjoin_geometry(t, ("wall", wall)).unwrap();
+            }
+            cuts
+        })
+        .collect();
+    assert_eq!(made[0].len(), made[1].len());
+    for (a, b) in made[0].iter().zip(&made[1]) {
+        assert!(a.0 == b.0 && a.1 == b.1 && near(a.2, b.2), "{a:?} {b:?}");
+    }
+}
+
+/// A body another program changed is no longer the cut of the join: it is an opening of the wall.
+#[test]
+fn a_changed_cut_is_read_as_an_opening_and_said() {
+    let mut m = house();
+    join(&mut m, "mass", "wall");
+    let text = export_ifc_with_warnings(&m).unwrap().0;
+    let at = text.find("DDC_CUT|").unwrap();
+    let end = at + text[at..].find('\'').unwrap();
+    let mut mark: Vec<String> = text[at..end].split('|').map(str::to_string).collect();
+    mark[4] = format!("{:.4}", mark[4].parse::<f64>().unwrap() + 0.1);
+    let text = format!("{}{}{}", &text[..at], mark.join("|"), &text[end..]);
+    let mut back = Model::open(":memory:").unwrap();
+    let rep = import_ifc(&mut back, text.as_bytes()).unwrap();
+    assert_eq!((count(&back, "geom_join"), count(&back, "mass"), count(&back, "opening")), (0, 0, 1));
+    assert!(rep.warnings.iter().any(|w| w.contains("changed by another program")), "{:?}", rep.warnings);
+}
+
+struct Fx {
+    dir: PathBuf,
+    src: PathBuf,
+    m: Model,
+    key: String,
+}
+
+impl Fx {
+    fn new(tag: &str, text: &str) -> Fx {
+        let dir = std::env::temp_dir().join(format!("ddc-cuts-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("a.ifc");
+        std::fs::write(&src, text).unwrap();
+        let mut m = Model::open(":memory:").unwrap();
+        import_ifc_file(&mut m, &src).unwrap();
+        let key = m.sources().unwrap().remove(0).source;
+        Fx { dir, src, m, key }
+    }
+
+    /// Writes the changes over the source as a save does; the text of the new source.
+    fn save(&mut self) -> String {
+        assert!(has_changes(&self.m, &self.key, &self.src).unwrap(), "no changes seen");
+        let out = self.dir.join("out.ifc");
+        let p = patch_file(&self.m, &self.key, &self.src, &out, None).unwrap();
+        assert!(!p.no_changes);
+        assert!(left_out(&p.stats.said()).is_empty() && p.will_not.is_empty(), "{:?} {:?}", p.stats.said(), p.will_not);
+        check_patched(&out, p.expect.as_ref().unwrap(), None).unwrap();
+        let r = base_rebase(&self.m, &self.key, &p).unwrap();
+        std::fs::copy(&out, &self.src).unwrap();
+        let hash = ddc_model::source::file::hash_file(&self.src, &|| false).unwrap();
+        assert!(self.m.note_source_written(&self.key, &hash).unwrap());
+        self.m.apply_source_rebase(&self.key, &r).unwrap();
+        assert!(!has_changes(&self.m, &self.key, &self.src).unwrap(), "changes left after the save");
+        let text = std::fs::read_to_string(&self.src).unwrap();
+        let report = validate_ifc(text.as_bytes());
+        assert!(report.is_clean(), "{}", report.brief(5));
+        text
+    }
+
+    fn import(&mut self) {
+        import_ifc_file(&mut self.m, &self.src).unwrap();
+    }
+}
+
+impl Drop for Fx {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+#[test]
+fn a_save_over_the_source_writes_changes_and_removes_the_opening_of_a_cut() {
+    let source = export_ifc_with_warnings(&house()).unwrap().0;
+    for (by, kind) in PAIRS {
+        let mut f = Fx::new(&format!("save-{by}-{kind}"), &source);
+        let (tool, host) = join(&mut f.m, by, kind);
+        let net = f.m.joined_body(kind, host.1).unwrap().volume();
+        let text = f.save();
+        let made = cuts_in(&text, 1.0);
+        assert_eq!(made.len(), 1, "{by} {kind}: {made:?}");
+        assert!(near(whole(&text, &made[0].1) - made[0].2, net), "{by} {kind}: {made:?} for {net}");
+        let back = read(&text);
+        assert_eq!((count(&back, "geom_join"), count(&back, "opening"), count(&back, "mesh")), (1, 0, 0), "{by} {kind}");
+        let again = back.joined_body(kind, first(&back, kind)).unwrap().volume();
+        assert!(near(again, net), "{by} {kind}: read back {again} for {net}");
+
+        // the project that wrote the file reads it
+        f.import();
+        assert_eq!((count(&f.m, "geom_join"), count(&f.m, "mass")), (1, i64::from(by == "mass")), "{by} {kind}");
+        assert!(!has_changes(&f.m, &f.key, &f.src).unwrap(), "{by} {kind}: changes after the read");
+
+        // the form is made smaller: the same opening with another body
+        if by == "mass" {
+            let mut s = f.m.mass(tool.1).unwrap();
+            let Form::Cuboid { lo, hi } = s.form else { panic!() };
+            s.form = Form::Cuboid { lo, hi: (hi.0 - 0.6, hi.1, hi.2) };
+            f.m.update_mass(tool.1, &s).unwrap();
+            let net = f.m.joined_body(kind, host.1).unwrap().volume();
+            let text = f.save();
+            let now = cuts_in(&text, 1.0);
+            assert_eq!((now.len(), &now[0].0), (1, &made[0].0), "{by} {kind}");
+            assert!(near(whole(&text, &now[0].1) - now[0].2, net), "{by} {kind}: {now:?} for {net}");
+            let back = read(&text);
+            let form = one(&back, "SELECT id FROM mass");
+            assert_eq!(back.mass(form).unwrap().form, s.form, "{by} {kind}");
+        }
+
+        f.m.unjoin_geometry((by, tool.1), (kind, host.1)).unwrap();
+        let text = f.save();
+        assert!(cuts_in(&text, 1.0).is_empty() && !text.contains(FORM_SET) && !text.contains("DDC_CUT"), "{by} {kind}: the opening stays");
+        assert_eq!(count(&read(&text), "geom_join"), 0, "{by} {kind}");
+        f.import();
+        assert_eq!((count(&f.m, "geom_join"), count(&f.m, "mass")), (0, i64::from(by == "mass")), "{by} {kind}");
+    }
+}
+
+/// The file loses the opening: the join goes. A join taken away here stays away.
+#[test]
+fn a_join_follows_the_file_and_an_edit_here() {
+    let mut m = house();
+    let bare = export_ifc_with_warnings(&m).unwrap().0;
+    join(&mut m, "col", "wall");
+    let cut = export_ifc_with_warnings(&m).unwrap().0;
+
+    let mut f = Fx::new("follow", &cut);
+    assert_eq!(count(&f.m, "geom_join"), 1);
+    let (w, c) = (first(&f.m, "wall"), first(&f.m, "col"));
+    f.m.unjoin_geometry(("col", c), ("wall", w)).unwrap();
+    std::fs::write(&f.src, format!("{cut}\n")).unwrap();
+    f.import();
+    assert_eq!(count(&f.m, "geom_join"), 0, "a join taken away here came back");
+
+    let mut f = Fx::new("lost", &cut);
+    std::fs::write(&f.src, &bare).unwrap();
+    f.import();
+    assert_eq!(count(&f.m, "geom_join"), 0, "the join stays though the file has no cut");
+    assert_eq!((count(&f.m, "wall"), count(&f.m, "col")), (1, 1));
+}

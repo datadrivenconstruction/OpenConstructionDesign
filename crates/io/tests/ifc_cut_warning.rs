@@ -1,12 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! An element cut by a void form or a joined column is whole in an IFC file: every
-//! export and every write into the source file names it.
+//! A roof or curtain wall cut by a void form or a joined column is whole in an IFC file: every
+//! export and every write into the source file names it. Walls, slabs, columns and beams carry the
+//! cut as an opening and are not named.
 
 use ddc_io::ifc::patch::{has_changes, patch_file};
 use ddc_io::ifc::{export_ifc_file, export_ifc_with_warnings, import_ifc_file};
 use ddc_model::{BeamSpec, ColumnSpec, CurtainSpec, Form, GridLines, LayerSpec, MullionSection, MassSpec, MemberShape, Model, RoofKind, RoofSpec, SlabSpec, WallSpec};
 use std::path::{Path, PathBuf};
+
+/// What becomes of a cut in the file.
+enum Cut {
+    Written,
+    Named,
+    /// Nothing is cut.
+    None,
+}
 
 fn source(dir: &Path) -> PathBuf {
     let mut m = Model::open(":memory:").unwrap();
@@ -76,16 +85,16 @@ fn an_ifc_file_names_the_elements_whose_cut_it_lacks() {
     let mut bad = vec![];
     // a wall standing on the slab takes nothing from it
     for (by, kind, cut) in [
-        ("void", "wall", true),
-        ("void", "slab", true),
-        ("void", "roof", true),
-        ("void", "col", true),
-        ("void", "beam", true),
-        ("col", "wall", true),
-        ("col", "slab", true),
-        ("col", "roof", true),
-        ("col", "beam", true),
-        ("wall", "slab", false),
+        ("void", "wall", Cut::Written),
+        ("void", "slab", Cut::Written),
+        ("void", "roof", Cut::Named),
+        ("void", "col", Cut::Written),
+        ("void", "beam", Cut::Written),
+        ("col", "wall", Cut::Written),
+        ("col", "slab", Cut::Written),
+        ("col", "roof", Cut::Named),
+        ("col", "beam", Cut::Written),
+        ("wall", "slab", Cut::None),
     ] {
         let mut m = Model::open(":memory:").unwrap();
         import_ifc_file(&mut m, &src).unwrap();
@@ -97,13 +106,17 @@ fn an_ifc_file_names_the_elements_whose_cut_it_lacks() {
         m.join_geometry(tool, (kind, el)).unwrap();
         let (now, none) = said(&m, &src);
         let named = |v: &Vec<String>| v.len() == 1 && v[0].starts_with(&format!("1 {kind} ")) && v[0].ends_with(&format!(": {el}"));
-        let good = if cut { now.iter().all(named) && !none } else { now.iter().all(Vec::is_empty) && none };
+        let good = match cut {
+            Cut::Named => now.iter().all(named) && !none,
+            Cut::Written => now.iter().all(Vec::is_empty) && !none,
+            Cut::None => now.iter().all(Vec::is_empty) && none,
+        };
         if !good {
             bad.push(format!("{by} {kind} {el}: {now:?}, no changes {none}"));
         }
 
         // beside an edit that is written
-        if (by, kind) == ("void", "wall") {
+        if (by, kind) == ("void", "roof") {
             m.sql().execute("UPDATE wall SET height=3.5 WHERE id=?1", [el]).unwrap();
             let key = m.sources().unwrap().remove(0).source;
             assert!(has_changes(&m, &key, &src).unwrap());
@@ -120,7 +133,7 @@ fn an_ifc_file_names_the_elements_whose_cut_it_lacks() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// A save into one source does not name an element that only another source holds.
+/// A save into one source neither names nor writes the cut of an element only another source holds.
 #[test]
 fn a_cut_in_another_source_is_not_named() {
     let dir = std::env::temp_dir().join(format!("ddc-cut-other-{}", std::process::id()));
@@ -134,9 +147,15 @@ fn a_cut_in_another_source_is_not_named() {
         .add_wall(&WallSpec { a: (0.0, 13.0), b: (10.0, 13.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
         .unwrap();
     m.sql().execute("INSERT INTO ext_ref(source, guid, kind, ref) VALUES ('other', '0000000000000000000009', 'wall', ?1)", [w]).unwrap();
-    let form = Form::Cuboid { lo: (2.0, 12.0, -1.0), hi: (3.0, 14.0, 2.0) };
+    let slab_type = one(&m, "SELECT id FROM slab_type");
+    let ring = vec![(0.0, 11.0), (10.0, 11.0), (10.0, 15.0), (0.0, 15.0)];
+    let kind = RoofKind::Footprint { ring, slopes: vec![Some(30.0), None, Some(30.0), None], mansard: None };
+    let r = m.add_roof(&RoofSpec { level, slab_type, offset: 5.0, overhang: 0.3, fascia: 0.0, kind }).unwrap();
+    m.sql().execute("INSERT INTO ext_ref(source, guid, kind, ref) VALUES ('other', '0000000000000000000008', 'roof', ?1)", [r]).unwrap();
+    let form = Form::Cuboid { lo: (2.0, 12.0, -1.0), hi: (3.0, 14.0, 9.0) };
     let h = m.add_mass(&MassSpec { level, name: "Hole".into(), void: true, inplace: false, form }).unwrap();
     m.join_geometry(("mass", h), ("wall", w)).unwrap();
+    m.join_geometry(("mass", h), ("roof", r)).unwrap();
     let ([full, file, back], none) = said(&m, &src);
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!((full.len(), file.len()), (1, 1), "{full:?} {file:?}");

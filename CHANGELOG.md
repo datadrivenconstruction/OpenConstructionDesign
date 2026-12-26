@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## Unreleased
+
+- A wall, slab, column or beam that a void form or a joined element cuts is cut in the IFC file too: the cut is an opening with the exact body, the element itself keeps its parameters, and the net quantities follow. Opening the file here brings the cut back as a cut, not as an opening of its own; a save into the original file adds, changes or removes it. Roofs and curtain walls are still named as whole.
+
 ## 2.1.3
 
 - Files written by the command line for other 3D programs (OBJ, STL, STEP, DXF, 3MF, GLB) now hold every body of the 3D view: footings and other foundations, braces, trusses, stairs, railings, ramps, roof edges, panel systems, shells, terrain, components with the doors and windows built from them, and pipe fittings. What a file still leaves out (leaves and panes of plain openings, reinforcement) is named when it is written.

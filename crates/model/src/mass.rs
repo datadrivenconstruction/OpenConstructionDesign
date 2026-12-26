@@ -21,6 +21,9 @@ use crate::ops::Inv;
 use crate::{CurtainSpec, Error, GridLines, LineSections, Model, MullionSection, RoofKind};
 use crate::{RoofSpec, SlabSpec, WallSpec};
 
+mod pieces;
+pub use pieces::{CutPiece, CutPieces};
+
 fn invalid<T>(m: impl Into<String>) -> Result<T, Error> {
     Err(Error::Invalid(m.into()))
 }
@@ -2985,9 +2988,9 @@ impl Model {
         self.write_joins("mass_unjoin", &gone, &[])
     }
 
-    /// Building elements that a joined element or void form takes material from; the holes
-    /// of placed components are not counted.
-    pub fn cut_by_joins(&self) -> Result<Vec<(String, i64)>, Error> {
+    /// Building elements, those of `skip` aside, that a joined element or void form takes
+    /// material from; the holes of placed components are not counted.
+    pub fn cut_by_joins(&self, skip: &[&str]) -> Result<Vec<(String, i64)>, Error> {
         let db = &self.db;
         let mut bulk = Bulk::many();
         let (mut out, mut seen) = (vec![], HashSet::new());
@@ -2996,7 +2999,7 @@ impl Model {
                 continue;
             }
             let (kind, id) = if is_void(db, &l.0, l.1)? { w } else { l };
-            if !CUT_KINDS.contains(&kind.as_str()) || !seen.insert((kind.clone(), id)) {
+            if !CUT_KINDS.contains(&kind.as_str()) || skip.contains(&kind.as_str()) || !seen.insert((kind.clone(), id)) {
                 continue;
             }
             let all = cutters_in(db, &kind, id, &mut bulk)?;

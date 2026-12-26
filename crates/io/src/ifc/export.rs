@@ -19,6 +19,7 @@ use super::step::{list, r, real, reals, text, Step};
 mod adv;
 mod classify_auto;
 mod covers;
+pub(super) mod cuts;
 pub(super) mod comp_types;
 mod elem_types;
 mod library_types;
@@ -95,6 +96,8 @@ struct Ctx {
     /// IfcMaterial by name: written once, shared by every element that names it.
     mat_ids: BTreeMap<String, u32>,
     g: guids::Guids,
+    /// (table, row) -> volume its openings for cuts by joined elements take away.
+    cut_vol: HashMap<(String, i64), f64>,
     /// (`prop` table, row) -> exported product, for the property sets of `userprops`.
     prod: BTreeMap<(String, i64), u32>,
     /// Outline of every enclosed room written: outer ring, then holes.
@@ -360,7 +363,7 @@ pub fn export_ifc_with_warnings(model: &Model) -> Result<(String, Vec<String>), 
     let lang = crate::words::model_lang(model, "en");
     g.warnings.extend(crate::ifc::weights_unit_note(model, &lang));
     let missing = sink::not_written(model, &g)?;
-    g.warnings.extend(sink::cuts_left_out(model, None)?);
+    g.warnings.extend(sink::cuts_not_in(model, None, &g.cuts_lost)?);
     g.warnings.extend(sink::left_out(&missing));
     let text = step.finish("model.ifc");
     // Every real written passes through here: NaN/inf must never reach a file.
@@ -456,6 +459,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         roof_ent: BTreeMap::new(),
         mat_ids: BTreeMap::new(),
         g: guids::Guids::load(model)?,
+        cut_vol: HashMap::new(),
         prod: BTreeMap::new(),
         room_rings: BTreeMap::new(),
         elem_parts: BTreeMap::new(),
@@ -698,6 +702,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let mut mass_joins = None;
     let net = model.mep_network(None).map_err(|e| e.to_string())?;
     let extra = extra::prepare(model)?;
+    lap.to("ifc.cuts");
+    let cut = cuts::plan(model)?;
+    c.cut_vol = cut.volumes();
     let struct_bodies = structure::load(model)?;
     let mut mep_out = mep::MepOut {
         devices: mep::device_ports(model, &net)?,
@@ -1487,6 +1494,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     library_types::write(&mut c, model, &layer_sets)?;
     // void hosts may sit on other levels: relate after all levels
     solids::relate_voids(&mut c, &solid_voids);
+    let places: HashMap<i64, (u32, f64)> = levels.iter().zip(&storey_pls).map(|(l, p)| (l.0, (*p, l.2))).collect();
+    let lost = cuts::write(&mut c, model, &cut, body_ctx, &places)?;
+    c.g.cuts_lost = [cut.failed, lost].concat();
     let level_ids: Vec<i64> = levels.iter().map(|l| l.0).collect();
     solids::assemblies(&mut c, &solid_asm, &level_ids, &storey_pls, &mut storey_walls);
     comp_types::write(&mut c, model, &comp_type_out)?;
@@ -2108,7 +2118,7 @@ fn qto(c: &mut Ctx, g: &Geo, kind: &str, id: i64, name: &str, el: u32, q: &[Q]) 
 /// `qto` with the weight in kg as `GrossWeight` and `NetWeight` (the mass unit entity, the
 /// value), for an element whose material has a density.
 #[allow(clippy::too_many_arguments)]
-fn qto_kg(c: &mut Ctx, g: &Geo, kind: &str, id: i64, name: &str, el: u32, q: &[Q], kg: Option<(u32, f64)>) {
+fn qto_kg(c: &mut Ctx, g: &Geo, kind: &str, id: i64, name: &str, el: u32, q: &[Q], kg: Option<(u32, f64, f64)>) {
     let ents = ["IFCQUANTITYLENGTH", "IFCQUANTITYAREA", "IFCQUANTITYVOLUME"];
     let mut ql: Vec<u32> = q
         .iter()
@@ -2119,8 +2129,8 @@ fn qto_kg(c: &mut Ctx, g: &Geo, kind: &str, id: i64, name: &str, el: u32, q: &[Q
             )
         })
         .collect();
-    if let Some((unit, w)) = kg.filter(|k| k.1.is_finite() && k.1 > 0.0) {
-        for n in ["GrossWeight", "NetWeight"] {
+    if let Some((unit, gross, net)) = kg.filter(|k| k.1.is_finite() && k.1 > 0.0) {
+        for (n, w) in [("GrossWeight", gross), ("NetWeight", net)] {
             ql.push(c.s.add("IFCQUANTITYWEIGHT", &[text(n), s(NONE), r(unit), real(w), s(NONE)]));
         }
     }

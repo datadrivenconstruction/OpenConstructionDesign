@@ -6,6 +6,7 @@
 //! the highest id. Anything uncertain returns [`PatchError::Doubt`] with no output kept: the caller
 //! rewrites to a copy instead and says so. A doubt never replaces the source itself.
 
+mod cuts;
 mod graft;
 mod lines;
 mod props;
@@ -167,6 +168,8 @@ struct Work {
     pub added: Vec<(String, i64)>,
     /// Elements already in the file that lack a link an earlier save could not write.
     pub relink: Vec<PendingLink>,
+    /// Openings for cuts by joined elements.
+    pub cuts: cuts::Sync,
 }
 
 impl Work {
@@ -177,6 +180,7 @@ impl Work {
             && self.types.is_empty()
             && self.added.is_empty()
             && self.relink.is_empty()
+            && self.cuts.is_empty()
     }
 }
 
@@ -385,9 +389,19 @@ fn fills_opening(model: &Model, comp: i64) -> Result<bool, PatchError> {
         .map_err(failed)
 }
 
-fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
-    let mut w = Work::default();
+/// A void form: the file holds it only with the openings it makes ([`cuts`]).
+fn is_void(model: &Model, kind: &str, id: i64) -> Result<bool, PatchError> {
+    let q = "SELECT void<>0 FROM mass WHERE id=?1";
+    let void = || model.sql().query_row(q, [id], |r| r.get(0)).optional().map_err(failed);
+    Ok(kind == "mass" && void()?.unwrap_or(false))
+}
+
+fn gather(model: &Model, source: &str, src: &Path, ctl: Option<&Arc<Progress>>) -> Result<Work, PatchError> {
+    let mut w = Work { cuts: cuts::sync(model, source, src, ctl)?, ..Default::default() };
     for c in model.local_changes(source, true).map_err(failed)? {
+        if is_void(model, &c.kind, c.id)? {
+            continue;
+        }
         let guid = c.ifc_guid.clone().unwrap_or_else(|| c.guid.clone());
         match c.change {
             // the door or window of its opening, which is listed by itself
@@ -591,7 +605,7 @@ pub fn has_changes_with(
 ) -> Result<bool, PatchError> {
     check_source(model, source, src, ctl)?;
     check_shared(model, source)?;
-    Ok(!gather(model, source)?.is_empty())
+    Ok(!gather(model, source, src, ctl)?.is_empty())
 }
 
 /// How the base moves once `p` is in the source's place, read from the model it was written from.
@@ -819,8 +833,8 @@ pub fn patch_file(
     }
     check_source(model, source, src, ctl)?;
     check_shared(model, source)?;
-    let mut work = gather(model, source)?;
-    let cuts = crate::ifc::cuts_left_out(model, Some(source)).map_err(failed)?;
+    let mut work = gather(model, source, src, ctl)?;
+    let cuts = std::mem::take(&mut work.cuts.left_out);
     if work.is_empty() {
         let bytes = ddc_model::fs::copy(src, out).map_err(failed)?;
         return Ok(PatchOutput {
@@ -856,6 +870,7 @@ pub fn patch_file(
         }
         seeds.push(id);
     }
+    seeds.extend(work.cuts.gone.iter().filter_map(|g| ix.rooted.get(g).copied()));
     let removed_products;
     {
         let guids = ix.guid_by_id();
@@ -897,13 +912,15 @@ pub fn patch_file(
         && work.added.is_empty()
         && work.props.is_empty()
         && work.relink.is_empty()
+        && work.cuts.is_empty()
     {
         None
     } else {
         Some(units_of(src, ctl)?)
     };
     if let Some(u) = &u {
-        if !work.geom.is_empty() || !work.added.is_empty() || !work.relink.is_empty() {
+        let cut = !work.cuts.fresh.is_empty() || !work.cuts.changed.is_empty();
+        if !work.geom.is_empty() || !work.added.is_empty() || !work.relink.is_empty() || cut {
             graft::run(model, &ix, src, out, u, &mut work, &mut o, ctl)?;
         }
     }

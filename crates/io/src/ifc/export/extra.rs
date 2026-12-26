@@ -357,13 +357,14 @@ pub(super) fn all(
             let (dx, dy, dz) = (hi.x - lo.x, hi.y - lo.y, hi.z - lo.z);
             let len = if *kind == "column" { dz } else { dx.max(dy).max(dz) };
             let len = if len.is_finite() { len } else { 0.0 };
+            let net = (vol - c.cut_vol.get(&(table.to_string(), *id)).copied().unwrap_or(0.0)).max(0.0);
             let q = [
                 ("Length", 0, len),
                 ("CrossSectionArea", 1, if len > 0.0 { vol / len } else { 0.0 }),
                 ("GrossSurfaceArea", 1, area),
                 ("NetSurfaceArea", 1, area),
                 ("GrossVolume", 2, vol),
-                ("NetVolume", 2, vol),
+                ("NetVolume", 2, net),
             ];
             let rho = *density.entry(mat.clone()).or_insert_with(|| {
                 model.material(mat).ok().and_then(|m| m.spec.density).filter(|d| d.is_finite() && *d > 0.0)
@@ -372,7 +373,7 @@ pub(super) fn all(
                 let unit = *kg_unit.get_or_insert_with(|| {
                     c.s.add("IFCSIUNIT", &[s("*"), s(".MASSUNIT."), s(".KILO."), s(".GRAM.")])
                 });
-                (unit, vol * d)
+                (unit, vol * d, net * d)
             });
             super::qto_kg(c, g, &format!("{table}-qto"), *id, qname, ent, &q, weight);
         }

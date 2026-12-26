@@ -16,7 +16,7 @@ use ddc_io::ifc::patch::{
 };
 use ddc_io::ifc::{export_ifc, import_ifc_file};
 use ddc_model::{
-    MepDomain, MepSection, MepShape, Model, RailingHost, RailingSpec, RampSpec, RunSpec,
+    Form, MassSpec, MepDomain, MepSection, MepShape, Model, RailingHost, RailingSpec, RampSpec, RunSpec,
     StairSpec, SystemKind,
 };
 
@@ -367,6 +367,34 @@ fn new_stair_with_flights_patched_not_rewritten() {
     let out = f.output();
     assert!(new_of(&f.text, &out, "IFCSTAIR").is_empty());
     assert!(new_of(&f.text, &out, "IFCSTAIRFLIGHT").is_empty());
+}
+
+/// A void form in a wall of another program's file in millimetres: one opening more, the wall's own
+/// lines untouched, and the same cut when the file is read.
+#[test]
+fn a_cut_goes_into_a_file_of_another_program() {
+    for s in ["IFC2X3", SCHEMAS[0], SCHEMAS[1]] {
+        let mut f = setup("cut", s);
+        let level = f.level("L1");
+        let form = Form::Cuboid { lo: (0.0, 3.0, 0.5), hi: (2.0, 4.0, 1.5) };
+        let h = f.m.add_mass(&MassSpec { level, name: "Niche".into(), void: true, inplace: false, form }).unwrap();
+        let wall = |m: &Model| m.sql().query_row("SELECT id FROM wall", [], |r| r.get::<_, i64>(0)).unwrap();
+        let w = wall(&f.m);
+        f.m.join_geometry(("mass", h), ("wall", w)).unwrap();
+        let want = f.m.joined_body("wall", w).unwrap().volume();
+        assert!((want - (4.0 * 2.8 - 1.0) * 0.25).abs() < 1e-3, "{s}: {want}");
+        let p = f.done();
+        assert!(p.will_not.is_empty(), "{s}: {:?}", p.will_not);
+        let out = f.output();
+        assert_refs_valid(&out);
+        assert!(lost(&f.text, &out).is_empty(), "{s}: {:?}", lost(&f.text, &out));
+        assert_eq!((count(&out, "IFCOPENINGELEMENT"), count(&out, "IFCRELVOIDSELEMENT")), (1, 1), "{s}");
+        let back = f.reread();
+        let n = |t: &str| back.sql().query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get::<_, i64>(0)).unwrap();
+        assert_eq!((n("geom_join"), n("mass"), n("opening"), n("mesh")), (1, 1, 0, 0), "{s}");
+        let got = back.joined_body("wall", wall(&back)).unwrap().volume();
+        assert!((got - want).abs() < 1e-3 * want, "{s}: {got} for {want}");
+    }
 }
 
 #[test]

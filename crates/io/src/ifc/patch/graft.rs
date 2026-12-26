@@ -5,7 +5,7 @@
 //! along, so an element's place in the world does not depend on the source's spatial placements.
 //! Exporter output is in metres and radians: lengths are converted to the file's units here.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -46,9 +46,11 @@ const PART_AT: &str = "^";
 /// Tables a patch does not add to: they change the file's structure, not one element.
 const NO_ADD: [&str; 2] = ["grid", "curtain_wall"];
 const STOREY: &str = "IFCBUILDINGSTOREY";
+/// Kind of an edit of an opening that stands for a cut by a joined element.
+const CUT: &str = "cut";
 
 /// Geometry and data entities valid in IFC2X3 with the exporter's attribute layout.
-const X3_ENTITIES: [&str; 27] = [
+const X3_ENTITIES: [&str; 30] = [
     "IFCSIUNIT",
     "IFCCARTESIANPOINT",
     "IFCDIRECTION",
@@ -76,6 +78,9 @@ const X3_ENTITIES: [&str; 27] = [
     "IFCPROPERTYSET",
     "IFCPROPERTYSINGLEVALUE",
     "IFCELEMENTQUANTITY",
+    "IFCFACE",
+    "IFCCLOSEDSHELL",
+    "IFCFACETEDBREP",
 ];
 
 /// Data entities whose IFC2X3 form is the exporter's with the later attributes cut off: the
@@ -126,7 +131,10 @@ const LENGTHS: [(&str, &[usize]); 10] = [
     ("IFCMATERIALLAYER", &[1]),
 ];
 
-const NO_LENGTHS: [&str; 39] = [
+const NO_LENGTHS: [&str; 42] = [
+    "IFCFACE",
+    "IFCCLOSEDSHELL",
+    "IFCFACETEDBREP",
     "IFCPOLYGONALFACESET",
     "IFCINDEXEDPOLYGONALFACE",
     "IFCINDEXEDPOLYGONALFACEWITHVOIDS",
@@ -860,6 +868,11 @@ fn with_railings(
     Ok(())
 }
 
+/// Kind an edit is reported under.
+fn shown(kind: &str) -> &str {
+    if kind == CUT { "opening" } else { kind }
+}
+
 /// One product line of the file with new placement and shape from the export.
 fn edit_one(
     tx: &mut Tx<'_>,
@@ -944,6 +957,10 @@ fn edit_one(
     if e.renamed {
         args[2] = a[2].to_vec();
     }
+    // the Tag states what the body measures
+    if e.kind == CUT && fa.len() > 7 && a.len() > 7 {
+        args[7] = a[7].to_vec();
+    }
     // Tag and PredefinedType follow the shape of a stair or ramp
     if matches!(file_ty, "IFCSTAIR" | "IFCRAMP") {
         for i in 7..fa.len().min(a.len()) {
@@ -959,7 +976,7 @@ fn edit_one(
     follow_storey(tx, file_id, ex_id, &e.guid, o)?;
     o.stale.insert(file_id);
     o.edited += 1;
-    o.count(&e.kind, &e.guid);
+    o.count(shown(&e.kind), &e.guid);
     Ok(true)
 }
 
@@ -1198,6 +1215,14 @@ pub(super) fn run(
     }
 
     let mut edits = std::mem::take(&mut work.geom);
+    let cuts = std::mem::take(&mut work.cuts);
+    edits.extend(cuts.changed.iter().map(|c| GeomEdit {
+        guid: c.guid.clone(),
+        kind: CUT.into(),
+        id: -1,
+        renamed: true,
+        place_only: false,
+    }));
     with_dependents(ix, &mut edits);
     with_railings(model, ix, &ex, &mut edits)?;
     edits.retain(|e| {
@@ -1232,6 +1257,8 @@ pub(super) fn run(
     if !levels.is_empty() {
         add_storeys(&mut tx, src, &levels, o, ctl)?;
     }
+    // void forms (row, GlobalId) the written openings carry: the next read finds the same rows
+    let mut forms: BTreeSet<(i64, String)> = BTreeSet::new();
     for e in &edits {
         let Some(&file_id) = ix.rooted.get(&e.guid) else {
             // a moved door: its opening is edited too and brings the door along
@@ -1265,16 +1292,31 @@ pub(super) fn run(
         } else {
             edit_one(&mut tx, e, file_id, ex_id, &p.ty, &p.args, o)?
         };
+        if done && e.kind == CUT {
+            forms.extend(cuts.changed.iter().filter(|c| c.guid == e.guid).filter_map(|c| c.form.clone()));
+        }
         if let Some(set) = parts::data_set(&e.kind).filter(|_| done && !e.place_only) {
             parts::sync_set(&tx, src, file_id, ex_id, set, o, ctl)?;
         }
     }
+
+    // after the new elements: a cut is written only into an element of the file
+    let cut_of: HashMap<&str, &super::cuts::Put> = cuts.fresh.iter().map(|c| (c.guid.as_str(), c)).collect();
+    fresh.extend(cuts.fresh.iter().map(|c| (CUT.to_string(), CUT.to_string(), -1, c.guid.clone())));
 
     // ids first, so elements that point at each other (opening and filler) resolve in any order
     let mut planned: Vec<(String, String, u32, u32, i64)> = vec![];
     // parts of new elements: GlobalId, export id, file id, export id of the whole, its table and row
     let mut parts: Vec<(String, u32, u32, u32, String, i64)> = vec![];
     for (table, link, row, g) in fresh {
+        let cut = cut_of.get(g.as_str()).filter(|_| link == CUT);
+        if let Some(c) = cut {
+            let in_file = ix.rooted.get(&c.host).is_some_and(|h| !o.remove.contains(h));
+            if !in_file && !o.new_guids.contains(&c.host) {
+                o.warnings.push(format!("{} {}: its cut by a joined element is not written, the element is not in the file", c.row.0, c.row.1));
+                continue;
+            }
+        }
         let Some(&ex_id) = ex.rooted.get(&g) else {
             o.deny(&table, row, "", REASON_EXPORT);
             continue;
@@ -1303,7 +1345,11 @@ pub(super) fn run(
         let n = o.alloc();
         tx.map.insert(ex_id, n);
         o.new_guids.insert(g.clone());
-        o.linked.push((link, row, g.clone()));
+        match cut {
+            // a cut has no row of its own
+            Some(c) => forms.extend(c.form.clone()),
+            None => o.linked.push((link, row, g.clone())),
+        }
         for (pg, k) in named {
             let pn = o.alloc();
             tx.map.insert(k, pn);
@@ -1312,6 +1358,7 @@ pub(super) fn run(
         }
         planned.push((table, g, ex_id, n, row));
     }
+    o.linked.extend(forms.into_iter().map(|(id, g)| ("mass".to_string(), id, g)));
     for (table, g, ex_id, n, _) in &planned {
         let ent = ex
             .ent(*ex_id)
@@ -1320,7 +1367,7 @@ pub(super) fn run(
         let args = tx.root_args(&ty, ent.args, o)?;
         o.put(*n, &ty, &args);
         o.added += 1;
-        o.count(table, g);
+        o.count(shown(table), g);
     }
     for (g, ex_id, n, ..) in &parts {
         let ent = ex

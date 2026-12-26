@@ -224,21 +224,28 @@ pub(super) fn left_out(rows: &[NotExported]) -> Vec<String> {
 
 /// One line per kind of element whose body in the file lacks the cut of an element or void form
 /// joined to it: what every IFC export and every write into a source file reports. With `source`
-/// the elements that only other sources hold are not counted. Fails only when it was stopped.
+/// the elements that only other sources hold are not counted.
 pub fn cuts_left_out(model: &Model, source: Option<&str>) -> Result<Vec<String>, String> {
+    cuts_not_in(model, source, &super::cuts::plan(model)?.failed)
+}
+
+/// An element that other sources hold and `source` does not.
+pub(in crate::ifc) fn only_elsewhere(model: &Model, source: &str, kind: &str, id: i64) -> bool {
+    let q = "SELECT COUNT(*) > 0 AND SUM(source = ?3) = 0 FROM ext_ref WHERE kind = ?1 AND ref = ?2";
+    model.sql().query_row(q, (kind, id, source), |r| r.get(0)).unwrap_or(false)
+}
+
+/// [`cuts_left_out`] with the elements `lost` whose opening could not be made.
+pub(in crate::ifc) fn cuts_not_in(model: &Model, source: Option<&str>, lost: &[(String, i64)]) -> Result<Vec<String>, String> {
     const NAMED: usize = 20;
-    let cut = match model.cut_by_joins() {
-        Ok(c) => c,
+    let cut = match model.cut_by_joins(&super::cuts::OPENED) {
+        Ok(c) => [c, lost.to_vec()].concat(),
         Err(e @ ddc_model::Error::Cancelled) => return Err(e.to_string()),
         Err(e) => return Ok(vec![format!("cuts by joined elements left out of the IFC file could not be listed: {e}")]),
     };
-    let elsewhere = |kind: &str, id: i64| {
-        let q = "SELECT COUNT(*) > 0 AND SUM(source = ?3) = 0 FROM ext_ref WHERE kind = ?1 AND ref = ?2";
-        source.is_some_and(|s| model.sql().query_row(q, (kind, id, s), |r| r.get(0)).unwrap_or(false))
-    };
     let mut by: BTreeMap<String, Vec<i64>> = BTreeMap::new();
     for (kind, id) in cut {
-        if !elsewhere(&kind, id) {
+        if !source.is_some_and(|s| only_elsewhere(model, s, &kind, id)) {
             by.entry(kind).or_default().push(id);
         }
     }
@@ -343,7 +350,7 @@ fn stats_of(model: &Model, g: &Guids, bytes: u64) -> Result<ExportStats, String>
         }
         out.element_guids.push(guid.to_string());
     })?;
-    out.warnings = [g.warnings.clone(), cuts_left_out(model, None)?].concat();
+    out.warnings = [g.warnings.clone(), cuts_not_in(model, None, &g.cuts_lost)?].concat();
     out.ids_conflict = out
         .warnings
         .iter()

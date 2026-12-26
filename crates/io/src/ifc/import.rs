@@ -7,6 +7,8 @@
 
 mod circuits;
 mod commit;
+pub(in crate::ifc) mod cuts;
+pub use cuts::PCut;
 mod fit;
 mod foreign;
 mod gsolid;
@@ -482,6 +484,10 @@ pub struct Plan {
     pub solids: Vec<gsolid::PSolid>,
     /// Mass forms of this exporter.
     pub masses: Vec<PMass>,
+    /// Openings of this exporter that stand for a cut by a joined element or void form.
+    pub cuts: Vec<PCut>,
+    /// GlobalIds of such openings that are read as openings: the file or its body changed.
+    pub open_cuts: Vec<String>,
     pub elems: Vec<PElem>,
     /// Types of stairs, railings and curtain walls.
     pub etypes: Vec<PElemType>,
@@ -1862,6 +1868,27 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     crate::ifc::laps::mark("curtains");
     // openings; those voiding a slab or roof are cut once the hosts are read
     let mut slab_voids: Vec<(u32, u32)> = vec![];
+    // cuts by joined elements in hosts that are read further down
+    let mut late_cuts: Vec<(u32, u32, cuts::Read)> = vec![];
+    let mut void_forms: HashSet<String> = HashSet::new();
+    let mut products: Option<HashSet<String>> = None;
+    let mut known = |g: &str| {
+        products
+            .get_or_insert_with(|| f.iter().filter(|(_, t)| !is_resource(t)).map(|(i, _)| guid_of(i)).collect())
+            .contains(g)
+    };
+    let mut take_cut = |pl: &mut Plan, id: u32, hosts: &[(&'static str, usize)], cut: cuts::Read| {
+        if let Some(form) = cut.form.filter(|_| void_forms.insert(cut.by.clone())) {
+            let at = pl.masses.len();
+            link(pl, "mass", at, id, cut.by.clone());
+            if let Some(el) = pl.elems.last_mut() {
+                // the values of the opening are no values of the form
+                el.props.clear();
+            }
+            pl.masses.push(form);
+        }
+        pl.cuts.extend(hosts.iter().map(|h| PCut { host: *h, by: cut.by.clone(), opening: guid_of(id) }));
+    };
     // doors and windows of this exporter that carry the component filling the opening
     let mut filled: Vec<(u32, usize, HashMap<String, String>)> = vec![];
     for (id, ty) in f.iter() {
@@ -1870,6 +1897,25 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         }
         let Some(e) = f.get(id) else { continue };
         let host = voids.get(&id).copied();
+        match host.and_then(|h| Some((h, cuts::read(&mut rd, &props, &pl.levels, id, e, &mut known)?))) {
+            Some((h, Ok(cut))) => {
+                let at: Vec<_> = wall_ix.get(&h).into_iter().flat_map(|w| &w.0).map(|k| ("wall", *k)).collect();
+                if !at.is_empty() {
+                    take_cut(&mut pl, id, &at, cut);
+                    continue;
+                }
+                if !f.type_of(h).is_some_and(is_wall) {
+                    late_cuts.push((id, h, cut));
+                    continue;
+                }
+                pl.open_cuts.push(guid_of(id));
+            }
+            Some((_, Err(why))) => {
+                pl.report.warnings.push(format!("#{id}: {why}"));
+                pl.open_cuts.push(guid_of(id));
+            }
+            None => {}
+        }
         let Some((wis, _, base_z)) = host.and_then(|h| wall_ix.get(&h)) else {
             let slab_or_roof =
                 |h: &u32| f.type_of(*h).is_some_and(|t| is_slab(t) || t == "IFCROOF");
@@ -2159,6 +2205,23 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         };
         if let Err(why) = r {
             pl.report.skip(ty, why);
+        }
+    }
+    let members: HashMap<String, (&'static str, usize)> = match late_cuts.is_empty() {
+        true => HashMap::new(),
+        false => pl.elems.iter().filter(|e| matches!(e.kind, "col" | "beam")).map(|e| (e.guid.clone(), (e.kind, e.index))).collect(),
+    };
+    for (id, h, cut) in late_cuts {
+        let at = slab_ent.get(&h).map(|k| ("slab", *k)).or_else(|| members.get(&guid_of(h)).copied());
+        if let Some(at) = at {
+            take_cut(&mut pl, id, &[at], cut);
+            continue;
+        }
+        pl.open_cuts.push(guid_of(id));
+        if f.type_of(h).is_some_and(|t| is_slab(t) || t == "IFCROOF") {
+            slab_voids.push((id, h));
+        } else {
+            pl.report.skip(f.type_of(id).unwrap_or_default(), "host is not a wall (not cut)");
         }
     }
     for (id, h) in slab_voids {
@@ -4994,6 +5057,8 @@ impl crate::Importer for IfcImporter {
 
 #[cfg(test)]
 mod tests_any;
+#[cfg(test)]
+mod tests_cuts;
 #[cfg(test)]
 mod tests_storey;
 
