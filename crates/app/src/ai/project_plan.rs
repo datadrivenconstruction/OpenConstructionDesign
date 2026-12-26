@@ -1310,14 +1310,28 @@ fn held_opening(cx: &mut CompileCx<'_>, sy: &mut Sync, w: &Want) -> Result<bool,
     Ok(true)
 }
 
+/// A wall goes after the storeys are synced while it still holds a component of the plan:
+/// deleted first, it would take the component with it.
+fn holds_kept(m: &Model, sy: &Sync, wall: i64, asked: &BTreeSet<u32>) -> Result<bool, PlanError> {
+    for (_, r) in sy.prev.recs.iter().filter(|(rel, r)| r.table == "comp" && asked.contains(rel)) {
+        let sql = "SELECT host_wall FROM comp WHERE id=?1";
+        let host: Option<Option<i64>> = m.sql().query_row(sql, [r.id], |x| x.get(0)).optional()?;
+        if host.flatten() == Some(wall) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Stored slots the builder no longer asks for: deleted, unless changed by hand since. The slot
-/// of a run says nothing about it: its network decides.
+/// of a run says nothing about it: its network decides. Returns the walls still to delete.
 fn delete_gone(
     cx: &mut CompileCx<'_>,
     out: &mut Vec<ModelStep>,
     sy: &mut Sync,
     asked: &BTreeSet<u32>,
-) -> Result<(), PlanError> {
+) -> Result<Vec<Rec>, PlanError> {
+    let mut last = vec![];
     let mut gone: Vec<(u32, Rec)> = sy
         .prev
         .recs
@@ -1353,12 +1367,13 @@ fn delete_gone(
                         skip(cx, "opening", r.id, &why);
                         sy.recs.insert(rel, r);
                     }
+                    None if r.table == "wall" && holds_kept(&cx.ed.model, sy, r.id, asked)? => last.push(r),
                     None => delete(cx, out, &r)?,
                 }
             }
         }
     }
-    Ok(())
+    Ok(last)
 }
 
 /// A railing slot still asked for whose stored railing stands on a stair that goes: the slot may
@@ -1889,8 +1904,8 @@ fn places(p: &GProject) -> BTreeMap<u32, (u32, Place)> {
             put(block + slots::ROOMS + i as u32, "room".to_string(), r.polygon.clone(), None);
         }
         for (i, f) in l.fixtures.iter().enumerate() {
-            let kind = format!("{} {}", f.family, f.ty);
-            put(slots::fixture_base(k) + i as u32, kind, vec![f.at], f.wall);
+            // another size of a family is the same element resized
+            put(slots::fixture_base(k) + i as u32, f.family.to_string(), vec![f.at], f.wall);
         }
     }
     out
@@ -2897,7 +2912,7 @@ pub fn compile(
         asked.insert(slots::TERRAIN);
     }
     // before the levels move: a wall that goes would be left upside down under a lowered roof
-    delete_gone(cx, out, &mut sy, &asked)?;
+    let last_walls = delete_gone(cx, out, &mut sy, &asked)?;
     settle_levels(cx, out, &mut sy, &mut pick)?;
     let mut own = std::mem::take(&mut pick.own);
     let used: Vec<i64> = pick.claimed.iter().copied().collect();
@@ -3007,6 +3022,9 @@ pub fn compile(
             }
             sync_group(cx, out, &mut sy, g)?;
         }
+    }
+    for r in &last_walls {
+        delete(cx, out, r)?;
     }
     // wings and corner halls each carry their own roof after the main one
     let roof_at = |rel: u32, ring: Vec<(f64, f64)>, offset: f64, r: &ddc_gen::project::PRoof, edges: Vec<Option<f64>>| Want {

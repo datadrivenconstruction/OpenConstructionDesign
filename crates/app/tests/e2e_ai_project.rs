@@ -696,6 +696,10 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
         .partition(|(el, k)| had.contains(&(el.0.as_str(), k.as_str())));
     let moved: Vec<_> = stay.iter().filter(|(el, k)| keys12.get(*el) != Some(*k)).collect();
     assert!(moved.is_empty(), "keys changed: {:?}", &moved[..moved.len().min(5)]);
+    // no component is lost along with a wall that goes
+    let comps = ids(&ed.model, "comp");
+    let taken: Vec<_> = stay.iter().filter(|(el, _)| el.0 == "comp" && !comps.contains(&el.1)).collect();
+    assert!(taken.is_empty(), "{} components lost: {:?}", taken.len(), &taken[..taken.len().min(5)]);
     // the row of a key that is gone is reused in the same place only, or deleted and counted
     let stand12 = stands(&ed);
     let mut fate: BTreeMap<(&str, &str), usize> = BTreeMap::new();
@@ -751,8 +755,8 @@ fn stands(ed: &Editor) -> BTreeMap<(String, i64), Stand> {
                FROM wall w JOIN level l ON l.id=w.level \
                UNION ALL SELECT 'opening', o.id, l.name, o.kind, o.wall, o.along + o.width / 2, 0, 0, 0 \
                FROM opening o JOIN wall w ON w.id=o.wall JOIN level l ON l.id=w.level \
-               UNION ALL SELECT 'comp', c.id, l.name, CAST(c.ctype AS TEXT), 0, c.x, c.y, 0, 0 \
-               FROM comp c JOIN level l ON l.id=c.level";
+               UNION ALL SELECT 'comp', c.id, l.name, CAST(t.family AS TEXT), 0, c.x, c.y, 0, 0 \
+               FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN level l ON l.id=c.level";
     let mut st = ed.model.sql().prepare(sql).unwrap();
     st.query_map([], |r| {
         let points = (5..9).map(|i| r.get(i)).collect::<Result<Vec<f64>, _>>()?;
