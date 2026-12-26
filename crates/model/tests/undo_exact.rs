@@ -185,3 +185,23 @@ fn undo_exact_several_steps_in_a_row() {
     let _ = std::fs::remove_file(&h.path);
     assert!(out.is_empty(), "{}", out.join("\n"));
 }
+
+/// The level edit trims the walls before the wall edit of the same step saves its row.
+#[test]
+fn undo_exact_level_then_wall_in_batch() {
+    one_undo("batch_level_wall", |h| {
+        let w = h.walls[1];
+        let t: i64 = h.m.sql().query_row("SELECT wtype FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
+        let spec = WallSpec { a: (8.0, 0.0), b: (8.0, 6.0), level: h.l2, base_offset: 0.0, height: 2.9, wall_type: t, offset0: None };
+        let e = [Edit::Level { id: h.top, name: "Roof".into(), elevation: 6.6 }, Edit::Wall { id: w, spec, bulge: 0.0 }];
+        h.m.apply_edits(&e).unwrap()
+    });
+}
+
+#[test]
+fn undo_exact_level_then_roof_delete_in_batch() {
+    one_undo("batch_level_delete", |h| {
+        let e = [Edit::Level { id: h.top, name: "Roof".into(), elevation: 6.6 }, Edit::Delete { table: "roof", id: h.roof }];
+        h.m.apply_edits(&e).unwrap()
+    });
+}
