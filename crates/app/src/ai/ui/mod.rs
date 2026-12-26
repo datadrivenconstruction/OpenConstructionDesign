@@ -1510,6 +1510,13 @@ impl PanelUi {
                 }
             }
         }
+        // before the point and the quick choice are taken: a turn that cannot go keeps them
+        if let Some(Err(e)) = with_session(|s| s.as_mut().map(|u| u.ready_for_turn(&app.ed))) {
+            self.pending = None;
+            self.error = Some(e);
+            self.chat_dirty = true;
+            return;
+        }
         let mut view: ViewCtx = connect::view_ctx(app, self.use_selection);
         ctx_chips::hide(&mut view, self.ctx_off);
         // the files go first on the same channel; the log keeps the person's words only

@@ -160,6 +160,8 @@ pub enum ToWorker {
         text: String,
         view: ViewCtx,
         mode: Mode,
+        /// The live head the copy must hold, or the turn does not run.
+        need: u64,
     },
     SetChecked(Vec<(u32, bool)>),
     /// The re-import this item belongs to did not land: it leaves the card.
@@ -221,6 +223,8 @@ pub enum ToWorker {
         call: McpCall,
         /// The project's saved yes to pictures: all a connected agent goes by.
         pictures: bool,
+        /// The live head the call was made at: a copy older than this may not answer it.
+        need: u64,
     },
     /// The person's picture answers for external agents, ahead of their calls.
     SetAgentPictures(super::picture_consent::Answers),
@@ -279,6 +283,7 @@ pub enum FromWorker {
     /// One model step of the turn, for the step feed and the journal export.
     Step(ddc_ai::StepRecord),
     Audit(AuditEntry),
+    /// With `NeedSync`, that one goes first: who sends again on reading the error gets a new copy.
     Failed(AiError),
     Idle,
     /// The worker started a turn by itself (`replan::auto_text`): busy until its `Idle`.
@@ -1224,8 +1229,8 @@ impl Core {
                     .and_then(|_| self.ed.reload().map_err(AiError::from));
                 if let Err(u) = undone {
                     self.broken = true;
-                    self.send(FromWorker::Failed(u));
                     self.send(FromWorker::NeedSync);
+                    self.send(FromWorker::Failed(u));
                 }
                 self.plan.slots = slots;
                 self.plan.slot_owner.retain(|_, owner| *owner != id);
@@ -1347,8 +1352,8 @@ impl Core {
             };
             if let Err(e) = back {
                 self.broken = true;
-                self.send(FromWorker::Failed(e));
                 self.send(FromWorker::NeedSync);
+                self.send(FromWorker::Failed(e));
             }
         });
     }
@@ -1788,14 +1793,14 @@ impl Core {
                     self.send(FromWorker::AutoTurn);
                     let view = self.view.clone();
                     let mode = super::replan::AUTO_MODE;
-                    self.deferred.push_front(ToWorker::Turn { text, view, mode });
+                    self.deferred.push_front(ToWorker::Turn { text, view, mode, need: self.live_head });
                 }
                 self.send(FromWorker::Synced { head });
                 self.publish_shown();
             }
             Err(e) => {
-                self.send(FromWorker::Failed(e));
                 self.send(FromWorker::NeedSync);
+                self.send(FromWorker::Failed(e));
                 self.publish_shown();
             }
         }
@@ -1819,12 +1824,15 @@ impl Core {
         }
         // a copy without the Apply's records is not the live model: never promote it
         let promote = ddc_model::perf::span("worker.applied.promote");
-        if let Err(e) = res.and_then(|()| self.copies.promote_work(&self.ed.model)) {
-            self.send(FromWorker::Failed(e.into()));
-            self.send(FromWorker::NeedSync);
+        match res.and_then(|()| self.copies.promote_work(&self.ed.model)) {
+            Ok(()) => self.live_head = head,
+            // the head stays behind: what needs the applied model waits for the fresh copy
+            Err(e) => {
+                self.send(FromWorker::NeedSync);
+                self.send(FromWorker::Failed(e.into()));
+            }
         }
         drop(promote);
-        self.live_head = head;
         self.copy_head = self.ed.model.change_head();
         self.base_seq = self.ed.model.op_top().unwrap_or(self.base_seq);
         self.baseline = None;
@@ -2355,7 +2363,7 @@ impl Core {
             self.send(FromWorker::Text(crate::tr("ai.ask.deciding", &[])));
             self.send(FromWorker::AutoTurn);
             let (text, view) = (super::ask_level::DECIDE_TEXT.to_string(), self.view.clone());
-            self.deferred.push_front(ToWorker::Turn { text, view, mode: Mode::Propose });
+            self.deferred.push_front(ToWorker::Turn { text, view, mode: Mode::Propose, need: self.live_head });
             return;
         }
         // a live edit came in while the turn ran (`drain_inbox`): its replan turn starts now,
@@ -2364,7 +2372,7 @@ impl Core {
             self.send(FromWorker::AutoTurn);
             let view = self.view.clone();
             let mode = super::replan::AUTO_MODE;
-            self.deferred.push_front(ToWorker::Turn { text, view, mode });
+            self.deferred.push_front(ToWorker::Turn { text, view, mode, need: self.live_head });
             return;
         }
         self.send(FromWorker::Idle);
@@ -2481,7 +2489,12 @@ impl Core {
             self.finish_burst();
         }
         match m {
-            ToWorker::Turn { text, view, mode } => {
+            ToWorker::Turn { need, .. } if self.live_head < need => {
+                // the refresh sent ahead of this turn failed and has told the person why
+                self.audit("turn_error", None, Some("the model copy is out of date".into()), "failed");
+                self.send(FromWorker::Idle);
+            }
+            ToWorker::Turn { text, view, mode, .. } => {
                 self.script_parts.clear();
                 self.turn(text, view, mode, conv)
             }
@@ -2582,7 +2595,7 @@ impl Core {
             }
             ToWorker::View(view) => self.set_view(view),
             ToWorker::File { project, unsaved } => (self.live_file, self.live_unsaved) = (project, unsaved),
-            ToWorker::Mcp { call, pictures } => self.on_mcp(call, pictures),
+            ToWorker::Mcp { call, pictures, need } => self.on_mcp(call, pictures, need),
             ToWorker::McpCut => self.drop_groups("revoked"),
             ToWorker::AgentDiscard(actor) => {
                 self.drafts.ack += 1;
@@ -2640,8 +2653,8 @@ impl Core {
         });
         self.broken = res.is_err();
         if let Err(e) = res {
-            self.send(FromWorker::Failed(e));
             self.send(FromWorker::NeedSync);
+            self.send(FromWorker::Failed(e));
         }
         self.publish();
     }
@@ -3004,6 +3017,8 @@ pub struct UiSession {
     usage: Option<UsageTotals>,
     wake: Arc<OnceLock<egui::Context>>,
     head: u64,
+    /// The live head of the newest copy sent: the worker has it once `head` reaches this.
+    asked: u64,
     plan: Option<Arc<PlanView>>,
     /// When the card last arrived: the agent changes' countdown runs from there.
     plan_at: Instant,
@@ -3186,6 +3201,7 @@ impl UiSession {
             usage: None,
             wake,
             head,
+            asked: head,
             plan: None,
             plan_at: Instant::now(),
             busy: true,
@@ -3356,9 +3372,7 @@ impl UiSession {
         if self.busy {
             return Err(AiError::Busy);
         }
-        if ed.model.plan_stale(self.head) && !self.sync_out {
-            self.send_sync(ed);
-        }
+        self.ready_for_turn(ed)?;
         self.cancel.reset();
         self.busy = true;
         self.partial = None;
@@ -3371,8 +3385,19 @@ impl UiSession {
         self.track.clear();
         self.asks += 1;
         self.last_ask = ddc_model::value_src::prompt_summary(&text);
-        self.send(ToWorker::Turn { text, view, mode });
+        self.send(ToWorker::Turn { text, view, mode, need: self.asked });
         Ok(())
+    }
+
+    /// Sends the copy the next turn needs; an error means that the turn cannot be sent now.
+    pub fn ready_for_turn(&mut self, ed: &Editor) -> Result<(), AiError> {
+        if self.busy {
+            return Ok(());
+        }
+        if self.force_sync && !self.sync_out {
+            return self.try_sync(ed);
+        }
+        self.sync_if_stale(ed)
     }
 
     fn acked_send(&mut self, m: ToWorker) {
@@ -3505,27 +3530,39 @@ impl UiSession {
     /// Whatever the call does, its writes wait in the connection's draft for the person. The
     /// draft is drawn on the current model, or Apply would refuse it as stale.
     pub fn mcp(&mut self, ed: &Editor, call: McpCall) {
+        self.agent_call(ed, call, None);
+    }
+
+    fn agent_call(&mut self, ed: &Editor, call: McpCall, view: Option<ViewCtx>) {
         self.tell_file(ed);
-        self.sync_if_stale(ed);
+        let need = match self.sync_if_stale(ed) {
+            Ok(()) => self.asked,
+            // no copy could be made, and the one the worker has is not enough
+            Err(e) => {
+                self.events.push_back(UiEvent::Failed(e));
+                ed.model.change_head()
+            }
+        };
+        if let Some(v) = view {
+            self.send(ToWorker::View(v));
+        }
         self.agent_out += 1;
         // never the chat's switch: its yes, or a local chat provider, is not this agent's
         let pictures = super::ui::connect::snapshots_on(&ed.model);
-        self.send(ToWorker::Mcp { call, pictures });
+        self.send(ToWorker::Mcp { call, pictures, need });
     }
 
-    fn sync_if_stale(&mut self, ed: &Editor) {
-        if ed.model.plan_stale(self.head) && !self.sync_out {
-            self.send_sync(ed);
+    /// A refresh on its way does not count for a change made after it was sent.
+    fn sync_if_stale(&mut self, ed: &Editor) -> Result<(), AiError> {
+        if ed.model.plan_stale(self.asked) {
+            self.try_sync(ed)?;
         }
+        Ok(())
     }
 
     /// What the agent reads must be the current model and what the person sees now.
     pub fn mcp_call(&mut self, ed: &Editor, call: McpCall, view: Option<ViewCtx>) {
-        self.sync_if_stale(ed);
-        if let Some(v) = view {
-            self.send(ToWorker::View(v));
-        }
-        self.mcp(ed, call);
+        self.agent_call(ed, call, view);
     }
 
     pub fn set_agent_pictures(&self, answers: super::picture_consent::Answers) {
@@ -4237,6 +4274,7 @@ impl UiSession {
         self.audit_apply(ed, "user", Some(op_seq), &p.compiled, "ok", text, &by);
         self.head = ed.model.change_head();
         self.trim_after_apply = true;
+        self.asked = self.head;
         // a failed read leaves the copy short of the records: a fresh copy replaces it
         let stamped = stamp.and_then(|(before, src)| match before.changed(&ed.model) {
             Ok(cells) => (!cells.is_empty()).then_some((cells, src)),
@@ -4261,20 +4299,29 @@ impl UiSession {
     }
 
     fn send_sync(&mut self, ed: &Editor) {
+        if let Err(e) = self.try_sync(ed) {
+            self.events.push_back(UiEvent::Failed(e));
+        }
+    }
+
+    fn try_sync(&mut self, ed: &Editor) -> Result<(), AiError> {
         match source_of(ed, self.memory) {
             Ok(source) => {
                 self.sync_out = true;
                 self.force_sync = false;
                 self.next_sync = Some(Instant::now() + SYNC_GAP);
+                self.asked = ed.model.change_head();
                 self.send(ToWorker::Sync {
                     source,
-                    head: ed.model.change_head(),
+                    head: self.asked,
+                    // since the last copy known to be in: one still on its way may fail
                     changes: Some(ed.model.plan_changes(self.head)),
                 });
+                Ok(())
             }
             Err(e) => {
                 self.next_sync = Some(Instant::now() + SYNC_RETRY);
-                self.events.push_back(UiEvent::Failed(e));
+                Err(e)
             }
         }
     }
@@ -4405,16 +4452,19 @@ impl UiSession {
                 self.events.push_back(UiEvent::Preparing { done, total })
             }
             FromWorker::Synced { head } => {
-                self.head = head;
+                // a second copy of the same state can land after an Apply has moved the head on
+                self.head = self.head.max(head);
                 if let Some(p) = self.plan.as_ref().filter(|_| self.sync_out) {
                     // the recompiled card follows this message: its rows are compared with these
                     self.track.on_synced(crate::ai::ui::plan_delta::keyed(&p.items, &p.diff));
                     self.events.push_back(UiEvent::Replanned);
                 }
-                self.sync_out = false;
+                self.asked = self.asked.max(head);
+                self.sync_out = self.head < self.asked;
             }
             FromWorker::NeedSync => {
                 self.sync_out = false;
+                self.asked = self.head;
                 self.next_sync = Some(Instant::now() + SYNC_RETRY);
                 self.force_sync = true;
             }
@@ -4907,6 +4957,8 @@ fn applied_seq(
 mod bigmodel_tests;
 #[cfg(test)]
 mod partial_tests;
+#[cfg(test)]
+mod late_sync_tests;
 
 #[cfg(test)]
 mod opening_type_name_tests;

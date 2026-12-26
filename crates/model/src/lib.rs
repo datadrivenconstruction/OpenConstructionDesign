@@ -983,6 +983,14 @@ pub struct Model {
     pub(crate) swing_seen: family_motion::Seen,
 }
 
+impl Drop for Model {
+    /// SQLite rolls an open transaction back while it closes, after `rusqlite` has already
+    /// freed the hooks: the rollback hook has to be gone before that.
+    fn drop(&mut self) {
+        let _ = self.db.rollback_hook(None::<fn()>);
+    }
+}
+
 impl Model {
     pub fn open(path: &str) -> Result<Self, Error> {
         Self::open_with(path, true, false)
