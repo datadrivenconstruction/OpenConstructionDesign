@@ -1637,7 +1637,7 @@ impl Model {
     }
 
     /// Structure bodies for intersections: walls (arc walls by chords, under their top profile), slabs (with
-    /// openings, no slope), columns and beams (convex, a bent beam in slices).
+    /// openings and shafts, no slope), columns and beams (convex, a bent beam in slices).
     pub(crate) fn structure_bodies(&self) -> Result<Bodies, Error> {
         let (mut ids, mut out) = (vec![], vec![]);
         {
@@ -1764,10 +1764,20 @@ impl Model {
                 }
                 rings[ring as usize].push(v2(x, y));
             }
-            if let Some((outer, holes)) = rings.split_first() {
-                ids.push(("slab", id));
-                out.push(Body::prism_with_holes(outer, holes, top - t, top));
+            if rings.is_empty() {
+                continue;
             }
+            // shafts and sketched openings are out of the slab, as in its mesh and quantities
+            let cut = crate::cuts::cut_region(&self.db, "slab", id, &rings, top - t, top)?;
+            let mut pieces = vec![];
+            for (outer, holes) in &cut.pieces {
+                for (ring, sign) in std::iter::once((outer, 1.0)).chain(holes.iter().map(|h| (h, -1.0))) {
+                    let tris = ddc_geom::poly::convex_pieces(ring);
+                    pieces.extend(tris.iter().map(|c| (Convex::prism(c, top - t, top), sign)));
+                }
+            }
+            ids.push(("slab", id));
+            out.push(Body::new(pieces));
         }
         let arcs: HashMap<i64, V2> = {
             let mut st = self.db.prepare("SELECT id, bx-ax, by-ay FROM beam WHERE bulge<>0")?;

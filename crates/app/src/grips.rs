@@ -1293,7 +1293,15 @@ pub fn write(m: &mut Model, c: &Change) -> Result<(), Error> {
         Change::Ceiling(id, s) => m.update_ceiling(*id, s),
         Change::SlabSlope(id, p) => m.set_slab_slope(*id, Some(*p)),
         Change::Roof(id, s) => m.update_roof(*id, s),
-        Change::Column(id, s) => m.update_column(*id, s),
+        Change::Column(id, s) => {
+            // only the move grip changes the place; a move takes the beams on the column along
+            let was = m.column(*id)?.at;
+            let d = (s.at.0 - was.0, s.at.1 - was.1);
+            match d.0.hypot(d.1) > 1e-9 {
+                true => m.move_elements(&[ddc_model::Target::Column(*id)], d),
+                false => m.update_column(*id, s),
+            }
+        }
         Change::Beam(id, s) => m.update_beam(*id, s),
         Change::Stair(id, s) => m.update_stair(*id, s),
         Change::Railing(id, p) => m.set_railing_path(*id, p),

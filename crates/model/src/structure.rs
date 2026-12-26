@@ -663,6 +663,49 @@ pub(crate) fn build_all(db: &Connection) -> Result<Vec<Built>, Error> {
     Ok(out)
 }
 
+/// Location line of a beam (absolute heights) and the depth of its section.
+pub(crate) struct BeamLine {
+    pub id: i64,
+    pub a: V3,
+    pub b: V3,
+    pub arc: bool,
+    pub depth: f64,
+}
+
+pub(crate) fn beam_lines(db: &Connection) -> Result<Vec<BeamLine>, Error> {
+    let mut st = db.prepare(&format!("{BEAM_SEL} ORDER BY id"))?;
+    let rows: Vec<(i64, BeamSpec)> = st.query_map([], beam_row)?.collect::<Result<_, _>>()?;
+    if rows.is_empty() {
+        return Ok(vec![]);
+    }
+    let (ty, lv) = (types(db)?, levels(db)?);
+    let line = |(id, s): (i64, BeamSpec)| {
+        let e = lv.get(&s.level).copied().unwrap_or(0.0);
+        BeamLine {
+            id,
+            a: v3(s.a.0, s.a.1, e + s.a.2),
+            b: v3(s.b.0, s.b.1, e + s.b.2),
+            arc: s.bulge != 0.0,
+            depth: ty.get(&s.member_type).map_or(0.0, |t| t.0.size().1),
+        }
+    };
+    Ok(rows.into_iter().map(line).collect())
+}
+
+/// Plan section, bottom and top of an upright column; None for an inclined one.
+pub(crate) fn column_section(db: &Connection, id: i64) -> Result<Option<(Vec<V2>, f64, f64)>, Error> {
+    let (_, s) = db.query_row(&format!("{COL_SEL} WHERE id=?1"), [id], col_row)?;
+    let Some((sh, _)) = types(db)?.remove(&s.member_type) else {
+        return Ok(None);
+    };
+    let m = column_member(sh, &s, &levels(db)?);
+    let (a, t) = ends(&m);
+    if flat(a) != flat(t) {
+        return Ok(None);
+    }
+    Ok(m.plan_section((a.z + t.z) / 2.0).map(|r| (r, a.z.min(t.z), a.z.max(t.z))))
+}
+
 /// Slab: id, rings, top, layer thicknesses (top to bottom); inclined ones are skipped. `only`
 /// restricts to these slabs (by ascending id).
 pub(crate) fn flat_slabs(

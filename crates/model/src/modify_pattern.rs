@@ -452,6 +452,7 @@ impl Model {
                 xf.t = add(xf.t, (p.pos[0] - p0.pos[0], p.pos[1] - p0.pos[1]));
                 out.extend(apply(db, s, ts, xf, true)?);
             }
+            super::openings_clear(db, &out, &[])?;
             Ok(out)
         })
     }
@@ -501,6 +502,7 @@ impl Model {
                 }
                 out.extend(copies);
             }
+            super::openings_clear(db, &out, &[])?;
             Ok(out)
         })
     }

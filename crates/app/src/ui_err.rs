@@ -3,7 +3,7 @@
 //! Human-readable status/toast texts: model and io error messages (English `Display`) become
 //! «what happened + what to do» from `err.*` keys, internal ids are dropped.
 
-/// One known error: `Display` text matcher → i18n key (`err.<key>` with `{msg}`/`{a}`/`{b}`).
+/// One known error: `Display` text matcher → i18n key (`err.<key>`, or a full key, with `{msg}`/`{a}`/`{b}`).
 fn classify(e: &str) -> Option<(&'static str, Vec<(&'static str, String)>)> {
     let s = e.trim();
     let num_pair = |s: &str| -> Vec<String> {
@@ -54,6 +54,9 @@ fn classify(e: &str) -> Option<(&'static str, Vec<(&'static str, String)>)> {
             "opening_outside"
         };
         return Some((key, vec![]));
+    }
+    if let Some((_, other)) = s.split_once(" would overlap opening ") {
+        return Some(("sketch_edit.pe_overlap", vec![("other", other.to_string())]));
     }
     if s.starts_with("point is not on wall") {
         return Some(("off_wall", vec![]));
@@ -150,7 +153,7 @@ pub fn humanize(status: &str, ru: bool) -> String {
         })
         .collect();
     let refs: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
-    let body = crate::tr(&format!("err.{key}"), &refs);
+    let body = if key.contains('.') { crate::tr(key, &refs) } else { crate::tr(&format!("err.{key}"), &refs) };
     match head {
         Some(h) if !h.is_empty() => format!("{h}: {body}"),
         _ => body,
@@ -241,6 +244,8 @@ mod tests {
             true,
         );
         assert!(!s.contains("12") && !s.contains("would fall"), "{s}");
+        let s = humanize("x: opening 12 would overlap opening 15", true);
+        assert_eq!(s, format!("x: {}", crate::tr("sketch_edit.pe_overlap", &[("other", "15")])));
         let s = humanize("file schema version 40 is newer than supported 29", true);
         assert!(
             s.contains("40") && s.contains("29") && !s.contains("schema"),
