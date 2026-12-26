@@ -374,6 +374,18 @@ pub fn temp_dir() -> std::path::PathBuf {
     }
 }
 
+/// Nanoseconds since 1970, the clock of [`temp_path`].
+pub fn clock_nanos() -> u128 {
+    web_time::SystemTime::now()
+        .duration_since(web_time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos())
+}
+
+/// A path in the temp folder: `<prefix>-<pid>-<nanos><suffix>`.
+pub fn temp_path(prefix: &str, suffix: &str, nanos: u128) -> std::path::PathBuf {
+    temp_dir().join(format!("{prefix}-{}-{nanos}{suffix}", process_id()))
+}
+
 /// `recv_timeout`; in the browser nothing else runs meanwhile and the std call panics, so only
 /// what is already there is taken.
 pub fn recv_timeout<T>(
