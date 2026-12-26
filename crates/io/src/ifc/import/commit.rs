@@ -281,25 +281,6 @@ impl<'a> Linker<'a> {
         Ok(Some(id))
     }
 
-    /// Keeps the link `guid` has now: undo deletes the row that is about to replace it.
-    fn save_link(&mut self, guid: &str) -> Result<(), Error> {
-        if !self.linked.contains_key(guid) {
-            return Ok(());
-        }
-        let row: Option<i64> = self
-            .db
-            .query_row(
-                "SELECT rowid FROM ext_ref WHERE source=?1 AND guid=?2",
-                params![self.source, guid],
-                |r| r.get(0),
-            )
-            .optional()?;
-        match row {
-            Some(row) => self.snaps.save(self.db, "ext_ref", "rowid", row),
-            None => Ok(()),
-        }
-    }
-
     /// Links plan element (kind, index) to row `id` without data (levels, door/window fillers).
     fn link_only(&mut self, kind: &'static str, index: usize, id: i64) -> Result<(), Error> {
         let Some((guid, _)) = self.elems.get(&(kind, index)).copied() else {
@@ -309,7 +290,6 @@ impl<'a> Linker<'a> {
             return Ok(());
         }
         self.seen.insert(guid.to_string());
-        self.save_link(guid)?;
         exec(
             self.db,
             "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,?3,?4)",
@@ -510,7 +490,6 @@ impl<'a> Linker<'a> {
                     }
                     _ => {
                         if !guid.is_empty() {
-                            self.save_link(guid)?;
                             exec(
                                 db,
                                 "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,?3,?4)",
@@ -1049,7 +1028,6 @@ pub(in crate::ifc) fn commit_with_ctl(
     ] {
         if !g.is_empty() {
             lk.seen.insert(g.clone());
-            lk.save_link(g)?;
             exec(
                 db,
                 "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,?3,0)",
@@ -1479,7 +1457,6 @@ pub(in crate::ifc) fn commit_with_ctl(
                 // the system keeps its GlobalId in the next export
                 if super::super::step::is_global_id(&m.system_guid) {
                     lk.seen.insert(m.system_guid.clone());
-                    lk.save_link(&m.system_guid)?;
                     db.execute(
                         "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,'mep_system',?3)",
                         params![lk.source, m.system_guid, s],
@@ -2081,7 +2058,6 @@ fn zones(db: &Connection, lk: &mut Linker, pl: &Plan, room_ids: &[i64]) -> Resul
         }
         if super::super::step::is_global_id(&z.guid) {
             lk.seen.insert(z.guid.clone());
-            lk.save_link(&z.guid)?;
             db.execute(
                 "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,'zone',?3)",
                 params![lk.source, z.guid, id],
