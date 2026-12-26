@@ -1,5 +1,5 @@
 name: perf
-# Throwaway: cost of one frame of the synthetic 3D bench per commit, on one machine. Never to land.
+# Throwaway: frames of the synthetic model with the settings of the app window, on one machine. Never to land.
 on:
   workflow_dispatch:
 permissions:
@@ -8,37 +8,130 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
 jobs:
-  limit:
-    name: limit ${{ matrix.n }}
+  frames:
+    name: ${{ matrix.part }} (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3]
-    runs-on: windows-latest
-    timeout-minutes: 100
+        os: [ubuntu-latest, windows-latest]
+        part: [auto-lite, balanced, quality, trees-realistic, load]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 110
     defaults:
       run:
         shell: bash
+    env:
+      EXE: ${{ matrix.os == 'windows-latest' && '.exe' || '' }}
     steps:
       - uses: actions/checkout@v4
-      - run: rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
-      - name: the cascade time test alone, main and repair in turn
-        timeout-minutes: 90
+        timeout-minutes: 10
+      - name: toolchain
+        timeout-minutes: 10
         run: |
-          T=headless::tests::cascades_keep_the_frame_time_within_budget; mkdir -p ../bin
-          echo "CPU $PROCESSOR_IDENTIFIER x$NUMBER_OF_PROCESSORS"
-          export CARGO_TARGET_DIR="$PWD/target"
-          for c in main=a8b4c910992fe0ea576246ad6c269e8a7c7b428d repair=9a9fe408017e554cb34cfc7f4f67b2b9c0bfad30; do
+          rustup toolchain install 1.95.0 --profile minimal
+          rustup default 1.95.0
+      - name: software adapter
+        if: ${{ runner.os == 'Linux' }}
+        timeout-minutes: 10
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends mesa-vulkan-drivers
+      - name: build each commit
+        timeout-minutes: 35
+        env:
+          COMMITS: main=a8b4c910992fe0ea576246ad6c269e8a7c7b428d edges=1b77606eaca1c0b55d49ee7bee9194a6b12d6936 repair=09e67810f5c50f1dac2bf21f92a74ee119bbd848
+          LOAD: main=a8b4c910992fe0ea576246ad6c269e8a7c7b428d fill=60e5ce0de451f7f877d77b1dc03cb5dabc1182be
+        run: |
+          export CARGO_TARGET_DIR="$PWD/target"; mkdir -p ../bin
+          [ "${{ matrix.part }}" = load ] && COMMITS="$LOAD"
+          for c in $COMMITS; do
             n=${c%%=*}; git fetch -q --depth 1 origin "${c#*=}"; git worktree add -q --detach "../$n" FETCH_HEAD
-            h="../$n/crates/render/src/headless.rs"
-            sed -i 's|^        // below a millisecond the timer noise is larger than the work|        eprintln!("RATIO two={two:.2} one={one:.2} x{:.3} limit x{budget}", two / one);|' "$h"
-            sed -i 's|^    let total = t0.elapsed().as_secs_f64();|&\n    if let Some(n) = cascades { eprintln!("TRACE maps={n} {}", laps.iter().map(\|l\| format!("{l:.0}")).collect::<Vec<_>>().join(" ")); }|; s|^    let t0 = Instant::now();|&\n    let mut laps: Vec<f64> = vec![];|; s|^        // slight orbit so the frames are not identical|        let lap = Instant::now();|; 1,300s|^            .map_err(.e. format!("poll: {e}"))?;|&\n        laps.push(lap.elapsed().as_secs_f64() * 1000.0);|' "$h"
-            git -C "../$n" diff | grep "^[+]" 
-            rm -rf target/release/.fingerprint/ddc-*
-            (cd "../$n" && cargo test -q --release -p ddc-render --lib --locked --no-run --message-format=json | grep -o '"executable":"[^"]*"' | tail -1 | cut -d'"' -f4 > "../bin/$n.txt")
-            cp "$(sed 's|\\\\|/|g' "../bin/$n.txt")" "../bin/$n.exe"
+            cat > "../$n/crates/render/examples/window_probe.rs" <<'R'
+          use ddc_render::{synth, wgpu};
+          fn main() {
+              let a: Vec<String> = std::env::args().collect();
+              let spec = synth::SynthSpec { elements: a[2].parse().unwrap(), tris_per_element: 100, ..Default::default() };
+              let b = if cfg!(windows) { wgpu::Backends::DX12 } else { wgpu::Backends::VULKAN };
+              synth::window_probe(synth::generate(&spec), (640, 360), &a[1], &a[3], &a[4], a[5].parse().unwrap(), b);
+          }
+          R
+            cat >> "../$n/crates/render/src/synth.rs" <<'R'
+
+          /// The order of settings of the app window: gfx_ui.rs `frame`, then viewport.rs.
+          pub fn window_probe(mut scene: Scene, size: (u32, u32), tag: &str, level: &str, look: &str, frames: u32, b: wgpu::Backends) {
+              use crate::graphics::{frame_fx, resolve, AdapterFacts, Adaptive, Budgets, Limits, PerfLevel, WIND_SWAY};
+              if look == "trees" {
+                  for m in scene.meshes.iter_mut().step_by(20) {
+                      Arc::make_mut(m).tag = crate::scene::tag_foliage([60, 120, 40]);
+                  }
+              }
+              let style = if look == "realistic" { VisualStyle::Realistic } else { VisualStyle::ShadedEdges };
+              let rig = pollster::block_on(rig(b, size, Quality::High, style)).unwrap();
+              let class = crate::perf::GpuClass::of(rig.info.device_type);
+              let level = PerfLevel::parse(level).unwrap();
+              let tier = resolve(level, &AdapterFacts { class, ..Default::default() }, None, false);
+              let mut ladder = Adaptive::new(Budgets::of(tier, class));
+              let mut r = Renderer::new(&rig.device, rig.targets(), &scene);
+              r.set_occlusion(&rig.device, rig.info.backend != wgpu::Backend::Gl);
+              r.set_adapter(&rig.info);
+              let mut cam = OrbitCamera::default();
+              cam.fit(&scene.bounds.unwrap(), size.0 as f32 / size.1 as f32);
+              println!("WINDOW {tag} level={} tier={tier:?} look={look} class={class:?} {}", level.key(), rig.info.name);
+              let mut last = 16.0f64;
+              let mut one = |r: &mut Renderer, cam: &OrbitCamera, moving: bool| {
+                  let rung = ladder.frame(last as f32, moving);
+                  let mut fx = frame_fx(style, ladder.budgets(), &rung, &Limits::default(), moving);
+                  fx.wind = WIND_SWAY;
+                  fx = fx.with_still_sun(moving, style.effects());
+                  if level != PerfLevel::Speed {
+                      fx = fx.with_full_still(moving);
+                  }
+                  r.set_fx(Some(fx));
+                  last = rig.frame(r, cam).0;
+                  format!("{last:.0}{}{}", if fx.shadows_live && fx.shadow_px > 0 { "s" } else { "" }, if fx.edges { "e" } else { "" })
+              };
+              let t = Instant::now();
+              let mut first = String::new();
+              let mut n = 0;
+              while n < 1000 {
+                  let s = one(&mut r, &cam, false);
+                  n += 1;
+                  if n == 1 {
+                      first = s;
+                  }
+                  if !r.chunks.frame_stats().refining {
+                      break;
+                  }
+              }
+              println!("LOAD {tag} {} {look} first={first} all={:.0}ms/{n}", level.key(), t.elapsed().as_secs_f64() * 1000.0);
+              for drag in 1..=2 {
+                  for moving in [true, false] {
+                      let v: Vec<String> = (0..if moving { frames } else { frames / 2 })
+                          .map(|_| {
+                              if moving {
+                                  cam.orbit(0.5, 0.0);
+                              }
+                              one(&mut r, &cam, moving)
+                          })
+                          .collect();
+                      println!("FRAMES {tag} {} {look} drag{drag} {} {}", level.key(), if moving { "moving" } else { "still" }, v.join(" "));
+                  }
+              }
+          }
+          R
+            rm -rf target/release/.fingerprint/ddc-* target/release/examples
+            (cd "../$n" && cargo build -q --release --locked -p ddc-render --example window_probe) || { echo "NOT BUILT $n"; exit 1; }
+            mv "target/release/examples/window_probe$EXE" "../bin/$n$EXE"
           done
-          for t in 1 2 3 4 5 6 7 8; do for n in main repair; do
-            (cd "../$n/crates/render" && "$GITHUB_WORKSPACE/../bin/$n.exe" --exact $T --nocapture --test-threads=1 2>&1) | grep -E "TRACE|RATIO|vs one|test result" | sed "s/^/$t $n /" || true
-          done; done
-          [ "${{ matrix.n }}" != 1 ] || (cd ../repair/crates/render && ../../../bin/repair.exe shadow_ --test-threads=1 2>&1 | tail -n 60) || true
+          sha256sum ../bin/*
+      - name: frames
+        timeout-minutes: 65
+        run: |
+          case "${{ matrix.part }}" in
+            auto-lite) V="auto:shaded lite:shaded"; N="main edges repair"; E=20000; F=12;;
+            balanced) V="balanced:shaded"; N="main edges repair"; E=20000; F=12;;
+            quality) V="quality:shaded"; N="main edges repair"; E=20000; F=12;;
+            trees-realistic) V="balanced:trees balanced:realistic"; N="main edges repair"; E=20000; F=8;;
+            load) V="auto:shaded balanced:shaded"; N="main fill"; E=100000; F=2;;
+          esac
+          for t in 1 2; do for v in $V; do for n in $N; do
+            timeout 900 "../bin/$n$EXE" "$n" $E "${v%%:*}" "${v#*:}" $F 2>&1 | grep -E "WINDOW|LOAD|FRAMES|panic" | sed "s/^/$t /" || echo "$t $n $v no result"
+          done; done; [ "${{ matrix.part }}" = load ] && break; done; true
