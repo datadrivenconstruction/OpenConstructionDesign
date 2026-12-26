@@ -1323,37 +1323,6 @@ fn holds_kept(m: &Model, sy: &Sync, wall: i64, asked: &BTreeSet<u32>) -> Result<
     Ok(false)
 }
 
-/// Walls of `gone` holding an opening or component made or changed by hand: deleting the wall
-/// would take it along.
-fn hand_hosts(m: &Model, sy: &Sync, gone: &[(u32, Rec)]) -> Result<BTreeSet<i64>, PlanError> {
-    let rows: HashMap<(&str, i64), u64> = sy.prev.recs.values().map(|r| ((r.table.as_str(), r.id), r.row)).collect();
-    let sql = "SELECT 'opening', id FROM opening WHERE wall=?1 UNION ALL SELECT 'comp', id FROM comp WHERE host_wall=?1";
-    let mut st = m.sql().prepare(sql)?;
-    // the leaf or sash filling an opening has no record: its opening is judged
-    let mut fills = BTreeSet::new();
-    let made = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='opening_comp'";
-    if m.sql().query_row(made, [], |x| x.get::<_, i64>(0))? > 0 {
-        let mut q = m.sql().prepare("SELECT comp FROM opening_comp")?;
-        fills = q.query_map([], |x| x.get::<_, i64>(0))?.collect::<Result<_, _>>()?;
-    }
-    let mut out = BTreeSet::new();
-    for (_, w) in gone.iter().filter(|g| g.1.table == "wall") {
-        let held = st
-            .query_map([w.id], |x| Ok((x.get::<_, String>(0)?, x.get::<_, i64>(1)?)))?
-            .collect::<Result<Vec<_>, _>>()?;
-        for (table, id) in held.into_iter().filter(|(t, id)| t != "comp" || !fills.contains(id)) {
-            let by_hand = match rows.get(&(table.as_str(), id)) {
-                Some(&row) => row != 0 && row_hash(m, &table, id)?.is_some_and(|now| now != row),
-                None => true,
-            };
-            if by_hand {
-                out.insert(w.id);
-            }
-        }
-    }
-    Ok(out)
-}
-
 /// Stored slots the builder no longer asks for: deleted, unless changed by hand since. The slot
 /// of a run says nothing about it: its network decides. Returns the walls still to delete.
 fn delete_gone(
@@ -1374,7 +1343,6 @@ fn delete_gone(
     let order = |t: &str| DELETE_ORDER.iter().position(|d| *d == t).unwrap_or(99);
     gone.sort_by_key(|g| order(&g.1.table));
     // read before anything goes: a deleted wall re-joins its neighbours, which is no hand edit
-    let hosts = hand_hosts(&cx.ed.model, sy, &gone)?;
     let mut stand = vec![];
     for (rel, r) in gone {
         if let Some(now) = row_hash(&cx.ed.model, &r.table, r.id)? {
@@ -1397,11 +1365,6 @@ fn delete_gone(
                     Some(wall) => {
                         let why = format!("its wall {wall} was changed by hand: kept although the revision removes it");
                         skip(cx, "opening", r.id, &why);
-                        sy.recs.insert(rel, r);
-                    }
-                    None if r.table == "wall" && hosts.contains(&r.id) => {
-                        let why = "holds an element made or changed by hand: kept although the revision removes it";
-                        skip(cx, "wall", r.id, why);
                         sy.recs.insert(rel, r);
                     }
                     None if r.table == "wall" && holds_kept(&cx.ed.model, sy, r.id, asked)? => last.push(r),
@@ -2889,11 +2852,8 @@ pub fn compile(
     let keys = key_map(p, pid_number(&op.pid).max(1) as u32);
     let mut own_key = BTreeSet::new();
     if !prev.recs.is_empty() {
-        // an old brief that no longer builds (its terrain is gone) costs only the reuse by place
-        let was = match build_on(&cx.ed.model, &prev.head["input"]) {
-            Ok(was) => places(&super::gen_arcs::merge(&was.project).0),
-            Err(_) => BTreeMap::new(),
-        };
+        let was = build_on(&cx.ed.model, &prev.head["input"]).map_err(PlanError)?;
+        let was = places(&super::gen_arcs::merge(&was.project).0);
         let moved = by_key(&cx.ed.model, &prev, &keys, &was, &places(p))?;
         (prev.recs, own_key) = (moved.recs, moved.own_key);
     }
