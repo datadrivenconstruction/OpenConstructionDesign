@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 p='crates/model/src/lib.rs'
 s=open(p,encoding='utf-8').read()
 a='    fn hit(sql: &str) {\n'

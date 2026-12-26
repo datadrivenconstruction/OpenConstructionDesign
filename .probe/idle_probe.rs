@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! PROBE, not for merge: what an idle frame runs, how long it takes, whether it asks for more.
 use ddc_app::editor::{Editor, Sel};
 use ddc_app::shell::xlsx_win::XlsxPreview;
