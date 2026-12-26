@@ -208,7 +208,7 @@ impl Done {
 }
 
 /// Tasks given out at once with threads: what they can finish during one slow frame.
-const QUEUE_MAX: usize = 256;
+const QUEUE_MAX: usize = 6;
 
 /// Built data waiting for a frame, bytes: over it the threads start nothing new. What runs already
 /// may end above it, one task a thread.
@@ -310,7 +310,7 @@ fn worker(s: Arc<Shared>) {
                 if s.stop.load(Ordering::Relaxed) {
                     return;
                 }
-                if s.built.load(Ordering::Relaxed) < BUILT_MAX {
+                if s.built.load(Ordering::Relaxed) < u64::MAX {
                     if let Some((j, _)) = q.pop_front() {
                         break j;
                     }

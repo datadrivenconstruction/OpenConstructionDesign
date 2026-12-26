@@ -2532,7 +2532,7 @@ impl Chunks {
                             }
                         }
                         Src::Meshes(list) => {
-                            if c.gpu.is_some() && c.gpu_stamp == c.stamp {
+                            if false && c.gpu.is_some() && c.gpu_stamp == c.stamp {
                                 fresh += 1;
                                 continue;
                             }
