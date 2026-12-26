@@ -312,10 +312,14 @@ impl EditorApp {
         }
     }
 
-    /// The check of `key`: in place, or for a large model from a worker (`None` until it is done).
+    /// The check of `key`: in place, or for a slow one from a worker (`None` until it is done). The
+    /// browser has none: there a check under a roof waits until the edit is drawn.
     fn check_model(&mut self, key: warn_bg::Key) -> Option<warn_bg::Found> {
         let m = &self.ed.model;
-        if self.ed.bg && self.warn_bg.is_large(m) {
+        let roof = warn_bg::has_roof(m);
+        let worker = self.ed.bg && (roof || self.warn_bg.is_large(m));
+        let later = !worker && roof && crate::web_files::in_browser();
+        if worker || later {
             let same = self.warn_serial == m.serial();
             if !same {
                 // another model: its elements must not show the old model's warnings
@@ -329,7 +333,11 @@ impl EditorApp {
             if key.0 == u64::MAX {
                 return None;
             }
-            if let Ok(found) = self.warn_bg.step(m, key, same) {
+            if later {
+                if !self.warn_bg.rested(key) {
+                    return None;
+                }
+            } else if let Ok(found) = self.warn_bg.step(m, key, same) {
                 return found;
             }
         }
