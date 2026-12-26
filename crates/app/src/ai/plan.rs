@@ -796,6 +796,8 @@ pub struct PlanState {
     pub steps: Vec<(u32, Vec<ModelStep>)>,
     pub declared: HashMap<u32, HashSet<ElKey>>,
     pub skips: HashMap<u32, Vec<Skip>>,
+    /// Of each project item: how many runs it took away and how many it drew.
+    pub redrawn: HashMap<u32, (usize, usize)>,
     /// Connections a step could not take along; `Model::torn_runs` tells which still stand open.
     pub torn: Vec<ddc_model::Torn>,
     pub variants: Vec<VariantInfo>,
@@ -1066,6 +1068,17 @@ pub struct CompileCx<'a> {
     pub declared: HashSet<ElKey>,
     /// Elements the item left out with the reason; the rest of the item still applies.
     pub skips: Vec<Skip>,
+}
+
+/// The runs before a project item compiles; None for every other item.
+pub(super) fn runs_of(ed: &Editor, op: &PlanOp) -> Option<HashSet<i64>> {
+    matches!(op, PlanOp::Project(_)).then(|| ed.model.mep_runs(None).unwrap_or_default().into_iter().collect())
+}
+
+/// (taken away, drawn) since [`runs_of`].
+pub(super) fn redrawn(ed: &Editor, before: &HashSet<i64>) -> Option<(usize, usize)> {
+    let now: HashSet<i64> = ed.model.mep_runs(None).ok()?.into_iter().collect();
+    Some((before.difference(&now).count(), now.difference(before).count()))
 }
 
 /// Compiles and executes one item on the scratch copy; a failure leaves the copy as it was.
@@ -3245,6 +3258,7 @@ fn replay_with(
     st.steps.clear();
     st.declared.clear();
     st.skips.clear();
+    st.redrawn.clear();
     st.torn.clear();
     let mut done: HashSet<u32> = HashSet::new();
     let mut slots = std::mem::take(&mut st.slots);
@@ -3284,6 +3298,7 @@ fn replay_with(
             skips: vec![],
         };
         let head = cx.ed.model.change_head();
+        let runs = runs_of(cx.ed, &it.op);
         let ((res, reads), torn) = ddc_model::with_deferred_follow(|| super::readset::record(|| compile_one(&mut cx, &it.op)));
         st.torn.extend(torn);
         match res {
@@ -3322,6 +3337,9 @@ fn replay_with(
                 let skips = std::mem::take(&mut cx.skips);
                 if !skips.is_empty() {
                     st.skips.insert(it.id, skips);
+                }
+                if let Some(n) = runs.and_then(|before| redrawn(cx.ed, &before)) {
+                    st.redrawn.insert(it.id, n);
                 }
                 st.steps.push((it.id, steps));
                 st.declared.insert(it.id, declared);

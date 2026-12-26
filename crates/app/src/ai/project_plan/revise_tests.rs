@@ -348,6 +348,64 @@ fn a_pinned_run_the_plan_changes_stays_and_is_named() {
     assert!(ed.model.is_pinned("mep_run", id).unwrap());
 }
 
+fn row_of_ducts(level: i64, d: f64, rows: &[u32]) -> MepBuild {
+    let at = |k: &u32| f64::from(*k) * 4.0;
+    let runs: Vec<RunSpec> = rows.iter().map(|k| duct(level, d, (0.0, at(k), 2.5), (5.0, at(k), 2.5))).collect();
+    net("Revised", &runs)
+}
+
+fn diameter(ed: &Editor, id: i64) -> MepShape {
+    ed.model.mep_run(id).unwrap().section.shape
+}
+
+#[test]
+fn one_refused_rewrite_leaves_all_other_runs_and_the_pinned_one() {
+    let (mut draft, mut real) = (editor(), editor());
+    let l = draft.level;
+    let rows: Vec<u32> = (0..8).collect();
+    let mut was = Recs::new();
+    for ed in [&mut draft, &mut real] {
+        was = sync_net(ed, &Recs::new(), row_of_ducts(l, 0.2, &rows)).0;
+    }
+    let of = ids(&was);
+    let (pinned, forced) = (of[0], of[3]);
+    for ed in [&mut draft, &mut real] {
+        ed.model.pin(&[("mep_run", pinned)]).unwrap();
+        let sql = format!("CREATE TEMP TRIGGER forced BEFORE UPDATE ON mep_run WHEN OLD.id = {forced} BEGIN SELECT RAISE(ABORT, 'forced'); END");
+        ed.model.sql().execute_batch(&sql).unwrap();
+    }
+    let before = all_runs(&real);
+    let mut steps = vec![];
+    let build = row_of_ducts(l, 0.25, &rows);
+    let (now, skips) = step(&mut draft, &was, |cx, sy| sync_mep(cx, &mut steps, sy, [slots::WATER, slots::CIRCUITS], build));
+    assert_eq!(ids(&now), of, "every run keeps its id");
+    assert_eq!(draft.model.mep_runs(None).unwrap(), of);
+    for id in &of {
+        let d = if *id == pinned || *id == forced { 0.2 } else { 0.25 };
+        assert_eq!(diameter(&draft, *id), MepShape::Round { d }, "run {id}");
+    }
+    assert_eq!(skips.len(), 2, "{skips:?}");
+    assert!(skips.iter().any(|s| s.starts_with(&format!("mep_run {forced}:")) && s.contains("could not be updated")), "{skips:?}");
+    applied(&mut real, steps);
+    assert_eq!(all_runs(&real), all_runs(&draft));
+    real.model.undo().unwrap();
+    assert_eq!(all_runs(&real), before);
+}
+
+#[test]
+fn a_pinned_run_the_plan_no_longer_has_stays_and_is_named() {
+    let mut ed = editor();
+    let l = ed.level;
+    let (was, _) = sync_net(&mut ed, &Recs::new(), row_of_ducts(l, 0.2, &[0, 1]));
+    let of = ids(&was);
+    ed.model.pin(&[("mep_run", of[1])]).unwrap();
+    let (now, skips) = sync_net(&mut ed, &was, row_of_ducts(l, 0.2, &[0]));
+    assert_eq!(ids(&now), of);
+    assert_eq!(ed.model.mep_runs(None).unwrap(), of);
+    assert_eq!(skips.len(), 1, "{skips:?}");
+    assert!(skips[0].contains("pinned"), "{skips:?}");
+}
+
 /// Components and beams are written in place by their slot.
 #[test]
 fn a_higher_storey_keeps_its_two_equal_fixtures_and_its_beam() {

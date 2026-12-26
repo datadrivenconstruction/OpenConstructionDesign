@@ -198,6 +198,47 @@ pub fn torn_issues(m: &Model, torn: &[Torn], allow_large: bool) -> (Vec<PlanIssu
     (out, many)
 }
 
+/// What the question about a mass deletion adds for a project revision: the generated runs it
+/// replaces and draws besides, those edited by hand (named) or pinned, and what else goes.
+/// `deleted` is every element the plan deletes. Other deletions keep the ordinary text alone.
+pub fn run_issues(st: &PlanState, deleted: usize) -> Vec<PlanIssue> {
+    let (mut gone, mut drawn, mut pinned, mut hand) = (0usize, 0usize, 0usize, 0usize);
+    let mut noted: Vec<String> = vec![];
+    for it in st.items.iter().filter(|it| it.checked) {
+        let Some(&(g, d)) = st.redrawn.get(&it.id) else { continue };
+        (gone, drawn) = (gone + g, drawn + d);
+        for s in st.skips.get(&it.id).into_iter().flatten().filter(|s| s.cat == "mep_run") {
+            if s.why.starts_with(super::project_plan::REPLACED) {
+                let edits = s.why.split_once("go with it: ").map_or("", |x| x.1);
+                noted.push(format!("{} ({edits})", s.id));
+            } else if s.why.starts_with("changed by hand") {
+                hand += 1;
+            } else if s.why.starts_with("pinned") {
+                pinned += 1;
+            }
+        }
+    }
+    let warn = |text_key, args| PlanIssue { level: IssueLevel::Warn, item: None, el: None, text_key, args, names: vec![] };
+    let mut out = vec![];
+    // fewer new runs than old ones is a removal, which "rebuilt" would hide
+    if gone > 0 && drawn >= gone {
+        let counts = [gone, drawn - gone, noted.len() + hand, pinned].map(|n| n.to_string()).to_vec();
+        out.push(warn("ai.issue.runs_rebuilt", counts));
+        if deleted > gone {
+            out.push(warn("ai.issue.delete_other", vec![(deleted - gone).to_string()]));
+        }
+    }
+    if !noted.is_empty() {
+        let more = noted.len().saturating_sub(SHOWN);
+        noted.truncate(SHOWN);
+        if more > 0 {
+            noted.push(format!("+{more}"));
+        }
+        out.push(warn("ai.issue.runs_noted", vec![noted.join(", ")]));
+    }
+    out
+}
+
 /// Card warnings for the elements the plan's items skipped.
 pub fn skip_issues(st: &PlanState) -> Vec<PlanIssue> {
     let mut out = vec![];
@@ -295,6 +336,63 @@ mod tests {
         assert!(param_value(ParamType::Int, Some(PVal::Int(3)), '*', "1.5", u).is_err());
         assert!(go(ParamType::Area, 1.0, '-', "2").is_err());
         assert!(param_value(ParamType::Number, None, '+', "1", u).is_err());
+    }
+
+    #[test]
+    fn the_question_counts_replaced_and_additional_runs_apart() {
+        let st = |redrawn: Option<(usize, usize)>| {
+            let mut st = PlanState::default();
+            st.items.push(super::super::plan::PlanItem {
+                id: 1,
+                title: String::new(),
+                why: String::new(),
+                op: super::super::plan::PlanOp::Delete { target: super::super::plan::Targets::Refs(vec![]) },
+                checked: true,
+                depends_on: vec![],
+                actor: String::new(),
+                conflict: None,
+                sets: Default::default(),
+            });
+            st.redrawn.extend(redrawn.map(|n| (1, n)));
+            st
+        };
+        let said = |redrawn, deleted| {
+            run_issues(&st(redrawn), deleted).into_iter().map(|i| (i.text_key, i.args.join(" "))).collect::<Vec<_>>()
+        };
+        // a revision alone
+        assert_eq!(said(Some((333, 483)), 333), [("ai.issue.runs_rebuilt", "333 150 0 0".to_string())]);
+        // a deletion outside a revision keeps the ordinary text
+        assert_eq!(said(None, 200), []);
+        // both: each number is named apart
+        assert_eq!(
+            said(Some((333, 483)), 350),
+            [("ai.issue.runs_rebuilt", "333 150 0 0".to_string()), ("ai.issue.delete_other", "17".to_string())]
+        );
+        // fewer drawn than taken away is a removal
+        assert_eq!(said(Some((300, 100)), 300), []);
+    }
+
+    #[test]
+    fn only_so_many_noted_runs_are_named_one_by_one() {
+        let mut st = PlanState::default();
+        st.items.push(super::super::plan::PlanItem {
+            id: 1,
+            title: String::new(),
+            why: String::new(),
+            op: super::super::plan::PlanOp::Delete { target: super::super::plan::Targets::Refs(vec![]) },
+            checked: true,
+            depends_on: vec![],
+            actor: String::new(),
+            conflict: None,
+            sets: Default::default(),
+        });
+        st.redrawn.insert(1, (30, 30));
+        let why = format!("{} or removed; its edits made by hand go with it: pin", super::super::project_plan::REPLACED);
+        let noted = (0..SHOWN as i64 + 3).map(|id| Skip { cat: "mep_run".into(), id, why: why.clone() });
+        st.skips.insert(1, noted.collect());
+        let v = run_issues(&st, 30);
+        assert_eq!(v[1].text_key, "ai.issue.runs_noted");
+        assert!(v[1].args[0].ends_with(", +3"), "{}", v[1].args[0]);
     }
 
     #[test]

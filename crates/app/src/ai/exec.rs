@@ -415,15 +415,36 @@ fn delete(m: &mut Model, table: &str, id: i64) -> Result<(), Error> {
     }
 }
 
-/// The edits in order. An opening that stays on its wall goes through `update_opening`, the
-/// call of the Properties rows, so its door or window fill follows it as it does by hand.
+/// The edits in order. A rewritten opening goes through `update_opening`, the call of the
+/// Properties rows, so its door or window fill follows it as it does by hand.
 fn apply_edits_as_panel(m: &mut Model, edits: &[Edit]) -> Result<(), Error> {
     let host = |m: &Model, id: i64| -> Option<i64> {
         m.sql().query_row("SELECT wall FROM opening WHERE id=?1", [id], |r| r.get(0)).ok()
     };
     let by_panel = |m: &Model, e: &Edit| matches!(e, Edit::Opening { id, wall, .. } if host(m, *id) == Some(*wall));
-    if !edits.iter().any(|e| by_panel(&*m, e)) {
+    let standing = |m: &Model, e: &Edit| matches!(e, Edit::Opening { id, .. } if host(m, *id).is_some());
+    if !edits.iter().any(|e| standing(&*m, e)) {
         return m.apply_edits(edits);
+    }
+    // a wall that changes, or an opening that goes to another: all of it first, or an opening is
+    // checked against a wall that is not yet its host; the panel call then moves the fill
+    if edits.iter().any(|e| matches!(e, Edit::Wall { .. }) || (standing(&*m, e) && !by_panel(&*m, e))) {
+        let panel: Vec<(i64, _)> = edits
+            .iter()
+            .filter(|e| standing(&*m, e))
+            .filter_map(|e| match e {
+                Edit::Opening { id, spec, .. } => Some((*id, spec.clone())),
+                _ => None,
+            })
+            .collect();
+        m.apply_edits(edits)?;
+        for (id, spec) in panel {
+            // one the same step deletes is gone by now
+            if host(m, id).is_some() {
+                m.update_opening(id, &spec)?;
+            }
+        }
+        return Ok(());
     }
     let mut batch: Vec<Edit> = vec![];
     for e in edits {
