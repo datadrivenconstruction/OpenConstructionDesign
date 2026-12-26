@@ -79,7 +79,7 @@ fn free_ids(db: &Connection, table: &str, max: i64) -> Result<Vec<(i64, i64)>, E
         if id > next {
             out.push((next, id - 1));
         }
-        next = id + 1;
+        next = id.saturating_add(1);
     }
     Ok(out)
 }
@@ -1281,6 +1281,8 @@ mod sec_undo_tests {
             Ok(())
         })
         .unwrap();
+        let held = m.revert_check(step).unwrap();
+        assert_eq!(held, crate::op_revert::RevertCheck::Conflict("room_sep".into()));
         assert!(m.revert_op(step).is_err());
         let ax: f64 = m.db.query_row("SELECT ax FROM room_sep WHERE id=2", [], |r| r.get(0)).unwrap();
         assert_eq!(ax, 5.0);
