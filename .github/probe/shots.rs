@@ -80,10 +80,31 @@ fn glazed() -> Scene {
     Scene::shared(s.meshes).with_instanced(inst)
 }
 
+/// A row of slats and a pair of slabs, all 8 mm apart, bars crossing behind both 1.5 m deeper:
+/// from the cameras of `gap_*` a gap is narrower than a pixel and only bars and sky lie behind it.
+fn gaps() -> Scene {
+    let mut e = 500;
+    let (mut slats, mut bars, mut fins) = (vec![], vec![], vec![]);
+    for i in 0..150 {
+        slats.push(Vec3::new(i as f32 * 0.15 - 11.2, 0.0, 14.0));
+    }
+    for i in 0..80 {
+        bars.push(Vec3::new(0.0, 1.5, i as f32 * 0.25 + 4.0));
+        fins.push(Vec3::new(i as f32 * 0.28 - 11.2, 1.9, 14.0));
+    }
+    let pair = |e, x: f32| block(e, Vec3::new(x, -4.0, 4.5), Vec3::new(x + 5.0, -3.8, 9.5));
+    Scene::new(vec![pair(301, -5.008), pair(302, 0.0)]).with_instanced(vec![
+        group(1, Vec3::new(0.142, 0.08, 8.0), slats, &mut e),
+        group(2, Vec3::new(24.0, 0.1, 0.1), bars, &mut e),
+        group(3, Vec3::new(0.06, 0.2, 20.0), fins, &mut e),
+    ])
+}
+
 fn main() {
     let dir = std::env::args().nth(1).unwrap();
     let cam = |target: Vec3, yaw: f32, pitch: f32, distance: f32| OrbitCamera { target, yaw, pitch, distance, scene_radius: 120.0, ..Default::default() };
-    let (thin, covered, glazed) = (thin(), covered(), glazed());
+    let (thin, covered, glazed, gaps) = (thin(), covered(), glazed(), gaps());
+    let high = Vec3::new(0., 0., 13.);
     let many = synth::generate(&synth::SynthSpec { elements: 3000, tris_per_element: 100, ..Default::default() });
     let b: Aabb = many.bounds.unwrap();
     let mut far = OrbitCamera::default();
@@ -108,6 +129,10 @@ fn main() {
         ("box_many", &many, far),
         ("glass_front", &glazed, cam(mid, face, 0.25, 18.0)),
         ("glass_top", &glazed, cam(mid, face + 0.4, 1.2, 16.0)),
+        ("gap_slats_far", &gaps, cam(high, face + 0.07, 0.03, 60.0)),
+        ("gap_slats_slant", &gaps, cam(high, face + 0.2, 0.12, 95.0)),
+        ("gap_pair", &gaps, cam(Vec3::new(0., -3.9, 7.), face + 0.012, 0.05, 14.0)),
+        ("gap_pair_far", &gaps, cam(Vec3::new(0., -3.9, 7.), face + 0.004, 0.02, 40.0)),
         ("box_glass", &glazed, cam(mid, face + 0.4, 0.5, 18.0)),
     ];
     for (name, scene, cam) in views {

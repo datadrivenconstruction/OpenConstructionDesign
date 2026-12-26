@@ -21,7 +21,7 @@ def fn(s, name, new):
 def patch(kind, t):
     r = t + "/crates/render/src/"
     if os.path.exists(r + "line_gate.rs"):
-        edit(r + "line_gate.rs", [("    #[cfg(not(test))]\n    false\n", '    #[cfg(not(test))]\n    std::env::var_os("PROBE_NO_GATE").is_some()\n')])
+        edit(r + "line_gate.rs", [("    #[cfg(not(test))]\n    false\n", '    #[cfg(not(test))]\n    {\n        let off = std::env::var_os("PROBE_NO_GATE").is_some();\n        static SAY: std::sync::Once = std::sync::Once::new();\n        SAY.call_once(|| println!("SWITCH early exit pass: {}", if off { "OFF" } else { "ON" }));\n        off\n    }\n')])
     if kind == "main":
         edit(r + "renderer.rs", [
             ('module("ddc-mesh", include_str!("mesh.wgsl"))', 'module("ddc-mesh", &probe_mesh())'),
@@ -153,6 +153,31 @@ def png(p, w, h, d):
     ch = lambda t, x: struct.pack(">I", len(x)) + t + x + struct.pack(">I", zlib.crc32(t + x))
     open(p, "wb").write(b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + ch(b"IDAT", zlib.compress(raw, 9)) + ch(b"IEND", b""))
 
+def zoom(a, b, out):
+    """main | repaired | difference, eight times enlarged about the moved pixels."""
+    os.makedirs(out, exist_ok=True)
+    for f in sorted(os.listdir(a)):
+        w, h, x = ppm(a + "/" + f)
+        _, _, y = ppm(b + "/" + f)
+        hit = [k // 3 for k in range(0, len(x), 3) if x[k:k + 3] != y[k:k + 3]] if x != y else []
+        seen = []
+        for k in hit:
+            cx, cy = min(max(k % w, 24), w - 24), min(max(k // w, 16), h - 16)
+            if len(seen) == 6 or any(abs(cx - p) < 40 and abs(cy - q) < 26 for p, q in seen):
+                continue
+            seen.append((cx, cy))
+            rows = bytearray()
+            for v in range(cy - 16, cy + 16):
+                line = bytearray()
+                for s in (x, y, None):
+                    for u in range(cx - 24, cx + 24):
+                        i = (v * w + u) * 3
+                        c = s[i:i + 3] if s else bytes(min(255, 4 * abs(p - q)) for p, q in zip(x[i:i + 3], y[i:i + 3]))
+                        line += bytes(c) * 8
+                    line += bytes([255, 0, 0]) * 4
+                rows += bytes(line) * 8
+            png("%s/%s_%d_%d.png" % (out, f[:-4], cx, cy), (48 * 8 + 4) * 3, 32 * 8, bytes(rows))
+
 def compare(a, b, out):
     os.makedirs(out, exist_ok=True)
     for f in sorted(os.listdir(a)):
@@ -165,4 +190,4 @@ def compare(a, b, out):
         png("%s/%s_after.png" % (out, f[:-4]), w, h, y)
 
 if __name__ == "__main__":
-    {"patch": patch, "shaders": shaders, "compare": compare}[sys.argv[1]](*sys.argv[2:])
+    {"patch": patch, "shaders": shaders, "compare": compare, "zoom": zoom}[sys.argv[1]](*sys.argv[2:])

@@ -10,13 +10,14 @@ one() { # name program edges [switch=value ...]
 }
 S=$2; W=$3; H=$4
 v() { one "$1" main "$3" PROBE_ALL=1 "PROBE_MESH=$B/sh/$2.wgsl"; }
-list="parent first main all gate nodepth noreads neither nothing repair join joincull joinlists parent-off first-off all-off gate-off flatseen-off oldsun-off joincull-off"
+list="parent first main all before gate nodepth noreads neither nothing repair join joincull joinlists parent-off first-off all-off gate-off flatseen-off oldsun-off joincull-off"
 back=""; for k in $list; do back="$k $back"; done
 t=0
 while [ $t -lt "${TURNS:-2}" ]; do
   t=$((t+1)); if [ $((t%2)) = 1 ]; then o=$list; else o=$back; fi
   for k in $o; do case $k in
     parent|first) one $k $k 1 X=1;;
+    before) one $k before 1 PROBE_ALL=1;;
     gate) one $k gate 1 PROBE_ALL=1;;
     gate-off) one $k gate 0 PROBE_ALL=1;;
     parent-off) one $k parent 0 X=1;;
