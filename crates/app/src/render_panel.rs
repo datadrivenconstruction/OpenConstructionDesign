@@ -175,13 +175,6 @@ fn rows_in(ui: &mut egui::Ui, now: &ViewRender) -> Option<ViewRender> {
         changed |= num(ui, "focus", focus, 0.1, 1000.0, 2, 0.5, "m");
         changed |= num(ui, "aperture", f, 1.0, 32.0, 1, 0.5, "f/");
     }
-    // export
-    let (mut w, mut h, mut dpi) = (f64::from(r.export_px.0), f64::from(r.export_px.1), f64::from(r.dpi));
-    if num(ui, "width", &mut w, 64.0, 16384.0, 0, 16.0, "px") | num(ui, "height", &mut h, 64.0, 16384.0, 0, 16.0, "px") | num(ui, "dpi", &mut dpi, 36.0, 1200.0, 0, 1.0, "dpi") {
-        r.export_px = (w.round() as u32, h.round() as u32);
-        r.dpi = dpi.round() as u32;
-        changed = true;
-    }
     changed.then(|| r.clamped())
 }
 
@@ -203,6 +196,30 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey) {
     if let Some(r) = next {
         if let Err(e) = ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.set_view_render(v, r.clone())))) {
             ed.status = Some(crate::tr("view_props.refused", &[("why", &e.to_string())]));
+        }
+    }
+}
+
+#[cfg(test)]
+mod export_field_tests {
+    use super::*;
+
+    #[test]
+    fn no_field_offers_a_picture_export_that_does_not_exist() {
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let input = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 4000.0))), ..Default::default() };
+        let out = ctx.run(input, |c| {
+            egui::CentralPanel::default().show(c, |ui| {
+                ui_kit::props(ui, "render_pro", |ui| {
+                    rows(ui, &ViewRender::default());
+                });
+            });
+        });
+        let drawn = format!("{:?}", out.shapes);
+        assert!(drawn.contains(&tr("sun_strength")), "the rows are drawn");
+        for key in ["width", "height", "dpi"] {
+            assert!(!drawn.contains(&tr(key)), "{key}");
         }
     }
 }
