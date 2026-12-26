@@ -610,6 +610,32 @@ mod tests {
     }
 
     #[test]
+    fn a_mark_the_plan_does_not_show_is_neither_drawn_nor_clicked() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (5.0, 0.0))]);
+        let (low, wall_type) = (ed.walls[0].id, ed.walls[0].wall_type);
+        let level = ed.model.add_level("L2", 3.0).unwrap();
+        let spec = WallSpec { a: (0.0, 4.0), b: (5.0, 4.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        let high = ed.model.add_wall(&spec).unwrap();
+        for w in [low, high] {
+            ed.model.add_constraint(&ConstraintSpec { kind: ConstraintKind::LockLength, walls: vec![w], value: None }).unwrap();
+        }
+        ed.reload().unwrap();
+        let all = markers(&ed.model);
+        let at = |w: i64| all.iter().find(|m| m.wall == w).unwrap().at;
+        ed.tool.radius = 0.1;
+        // the wall of the storey above
+        assert_eq!(shown(&ed, &all).iter().map(|m| m.wall).collect::<Vec<_>>(), vec![low]);
+        assert!(!click(&mut ed, at(high)));
+        // outside the crop region of the view
+        let v = ddc_model::ViewKey::Plan(ed.level);
+        ed.model.set_view_crop(v, Some([10.0, 10.0, 20.0, 20.0])).unwrap();
+        assert!(shown(&ed, &all).is_empty());
+        assert!(!click(&mut ed, at(low)));
+        assert_eq!(ed.model.constraints().unwrap().len(), 2);
+    }
+
+    #[test]
     fn the_marks_switch_is_kept_with_the_view() {
         let path = std::env::temp_dir().join(format!("ocd-marks-{}.ocd", std::process::id()));
         let path = path.to_str().unwrap();
