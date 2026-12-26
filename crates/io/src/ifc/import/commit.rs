@@ -1520,16 +1520,18 @@ pub(in crate::ifc) fn commit_with_ctl(
         // a target that stays deleted here goes with `bury`: nothing may name its row
         let found = join.is_some();
         let join = join.filter(|t| !lk.zombies.contains(&("roof", *t)));
+        // the join was last lost to the very target stated now: it is here again (deleted here and
+        // taken back). A target merely new in the file is `stated_part`'s work.
+        let was_lost = x.join.is_some()
+            && lk.merge.base_value(db, guid, "~join.lost")?.as_ref().and_then(|v| v.as_str()) == x.join.as_deref();
         if !pinned {
             // warned once: the base notes the target the join was last lost to
             let lost = x.join.as_deref().filter(|_| join.is_none()).unwrap_or_default();
-            if !lost.is_empty() && lk.merge.base_value(db, guid, "~join.lost")?.as_ref().and_then(|v| v.as_str()) != Some(lost) {
+            if !lost.is_empty() && !was_lost {
                 lk.sync.warnings.push(format!("'{guid}': the roof it is joined to was not written, the join is lost"));
             }
             lk.merge.base_only(guid, "roof", id, "~join.lost", serde_json::Value::String(lost.into()));
         }
-        // a target without a link from before: new in the file, or deleted here and taken back
-        let new_target = x.join.as_ref().is_some_and(|g| !lk.linked.contains_key(g));
         let was = lk.merge.base_value(db, guid, "~ext.here")?;
         let holes: Vec<_> = pl.roof_holes.iter().filter(|h| h.0 == *k).map(|h| (&h.1, h.2)).collect();
         lk.stated_part(
@@ -1553,7 +1555,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             EXT_HERE,
             |db, snaps| super::host_voids::commit_roof_ext(db, snaps, id, x, join),
         )?;
-        if let Some(target) = join.filter(|_| new_target && !pinned) {
+        if let Some(target) = join.filter(|_| was_lost && !pinned) {
             lk.join_again(guid, id, x, target, was)?;
         }
         lk.stated_part(

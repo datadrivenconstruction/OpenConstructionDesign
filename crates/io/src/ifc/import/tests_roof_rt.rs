@@ -644,3 +644,20 @@ fn a_second_import_grows_with_the_roofs_not_their_square() {
     let (small, big) = (steps(40), steps(160));
     assert!(big < 6 * small, "steps: {small} for 40 roofs, {big} for 160");
 }
+
+/// A join removed by hand stays removed when the file moves it to a roof new in the file.
+#[test]
+fn a_join_removed_here_stays_when_the_file_joins_a_new_roof() {
+    for schema in SCHEMAS {
+        let mut src = model(joined);
+        let (main, wing) = (roof_ids(&src)[0], roof_ids(&src)[1]);
+        let mut dst = read(&text(&src, schema));
+        dst.unjoin_roof(roof_ids(&dst)[1]).unwrap();
+        let spec = src.roof(main).unwrap();
+        let other = add(&mut src, spec.level, spec.slab_type, 3.0, spec.kind.clone());
+        src.join_roof(wing, other).unwrap();
+        let got = import_ifc(&mut dst, text(&src, schema).as_bytes()).unwrap();
+        let kept = got.warnings.iter().filter(|w| w.contains("changed here and in the file")).count();
+        assert_eq!((joins(&dst), kept, lost(&got.warnings)), (0, 1, 0), "{schema:?} {:?}", got.warnings);
+    }
+}
