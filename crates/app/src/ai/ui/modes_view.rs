@@ -317,7 +317,7 @@ fn chip(ui: &mut Ui, th: &ddc_ui::Theme, b: Button<'_>) -> bool {
     let b = b.small();
     // what is left of this row, not the whole width a wrapping layout reports
     let left = ui.available_size_before_wrap().x;
-    if left < b.width(ui, th) && ui.cursor().min.x > ui.min_rect().left() {
+    if left < b.width(ui, th) && !crate::ui_kit::at_row_start(ui) {
         ui.end_row();
     }
     b.show(ui, th).clicked()

@@ -380,7 +380,8 @@ fn paint_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, s: &RowSpec) -> (egui::Respo
         .layout_no_wrap("0000".to_owned(), num.clone(), egui::Color32::PLACEHOLDER)
         .size()
         .x;
-    let x0 = rect.left() + space::SM;
+    let turned = ui.layout().prefer_right_to_left();
+    let x0 = if turned { rect.right() - space::SM - step_w } else { rect.left() + space::SM };
     let step_rect = egui::Rect::from_min_max(
         egui::pos2(x0, rect.top()),
         egui::pos2(x0 + step_w, rect.bottom()),
@@ -393,16 +394,16 @@ fn paint_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, s: &RowSpec) -> (egui::Respo
         th.c(s.style.step_ink),
         egui::Align::Max,
     );
-    let body = egui::Rect::from_min_max(
-        egui::pos2(step_rect.right() + space::SM, rect.top()),
-        egui::pos2((rect.right() - space::SM).max(step_rect.right() + space::SM), rect.bottom()),
-    );
+    let (from, to) = match turned {
+        true => (rect.left() + space::SM, step_rect.left() - space::SM),
+        false => (step_rect.right() + space::SM, rect.right() - space::SM),
+    };
+    let body = egui::Rect::from_x_y_ranges(from..=to.max(from), rect.y_range());
     let mut cut = false;
     let mut badge_hot = false;
-    ui.scope_builder(
-        egui::UiBuilder::new()
-            .max_rect(body)
-            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    // a child of its own: a scope would set the next row back to the middle of this one
+    let row = egui::UiBuilder::new().max_rect(body).layout(crate::ui_kit::from_near_end(ui));
+    ui.new_child(row).scope(
         |ui| {
             ui.spacing_mut().item_spacing.x = space::XS;
             if let Some(b) = s.ai {
@@ -423,7 +424,7 @@ fn paint_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, s: &RowSpec) -> (egui::Respo
                 s.text,
                 th.font(Role::Body),
                 th.c(s.style.ink),
-                egui::Align::Min,
+                crate::ui_kit::text_side(ui),
             );
         },
     );

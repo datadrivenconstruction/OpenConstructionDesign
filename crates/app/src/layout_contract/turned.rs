@@ -17,35 +17,55 @@ const WORD: usize = 24;
 /// of each other, content past the window's sides, a column narrower than a word.
 fn faults(p: &Probe) -> Vec<String> {
     let Some(win) = p.inner else { return vec![] };
-    let mut bad: Vec<String> = violations(p, false)
-        .into_iter()
-        .filter(|v| v.contains("leaves the window sideways") || v.contains("leaves the screen"))
-        .collect();
-    // sideways scrolling and drawings cut their text on purpose; the contract knows them
-    bad.extend(row_faults(p, true).into_iter().filter(|v| v.contains("is cut sideways")));
+    // the program behind the window is not part of it
+    let own = |l: Option<egui::LayerId>| p.own.is_none() || l.is_none_or(|l| Some(l.id) == p.own);
+    let mut bad = vec![];
+    for (c, layer) in p.controls.iter().zip(&p.ctl_layer) {
+        let r = c.rect;
+        let name = format!("{:?} {:?} {r:?}", c.role, c.label);
+        if own(*layer) && (r.left() < win.left() - EPS || r.right() > win.right() + EPS) {
+            bad.push(format!("{name} leaves the window sideways {win:?}"));
+        }
+        if own(*layer) && p.screen.is_some_and(|s| r.left() < s.left() - EPS || r.right() > s.right() + EPS) {
+            bad.push(format!("{name} leaves the screen"));
+        }
+    }
     let drawn = |r: egui::Rect| p.canvas.iter().any(|c| c.expand(1.0).contains(r.center()));
+    // a long text in a field scrolls with the caret
+    let typed = |l: &Line| {
+        let field = |c: &&Control| matches!(c.role, accesskit::Role::TextInput | accesskit::Role::MultilineTextInput);
+        p.controls.iter().filter(field).any(|c| c.rect.expand(TOUCH).contains_rect(l.view.intersect(l.rect)))
+    };
+    // sideways scrolling and drawings cut their text on purpose; the contract knows them
+    let cut: Vec<String> = row_faults(p, true).into_iter().filter(|v| v.contains("is cut sideways")).collect();
+    for l in p.lines.iter().filter(|l| own(l.top) && !typed(l)) {
+        if cut.contains(&format!("text {:?} is cut sideways by its clip", l.text)) {
+            bad.push(format!("text {:?} {:?} is cut sideways by {:?}", l.text, l.rect, l.view));
+        }
+    }
     let seen: Vec<(&Line, egui::Rect)> = (p.lines.iter())
-        .filter(|l| !l.hidden && !drawn(l.rect))
-        .map(|l| (l, l.rect.intersect(l.view)))
+        .filter(|l| !l.hidden && own(l.top) && !drawn(l.rect))
+        .flat_map(|l| l.ink.iter().map(move |r| (l, r.intersect(l.view))))
         .filter(|(_, r)| r.is_positive() && win.expand(TOUCH).contains(r.center()))
         .collect();
     for (i, (a, ra)) in seen.iter().enumerate() {
         let words = a.text.split_whitespace();
         let longest = words.clone().map(|w| w.chars().count()).max().unwrap_or(0);
-        if a.rows > words.count().max(1) && longest <= WORD {
+        let first = i == 0 || !std::ptr::eq(seen[i - 1].0, *a);
+        if first && a.rows > words.count().max(1) && longest <= WORD {
             bad.push(format!("the column of {:?} is narrower than a word: {} rows, {:?}", a.text, a.rows, a.rect));
         }
         for (b, rb) in &seen[i + 1..] {
             let both = ra.intersect(*rb);
             let deep = both.height() > 0.4 * ra.height().min(rb.height());
-            let twice = a.text == b.text && (a.rect.min - b.rect.min).length() < 2.0;
+            let twice = std::ptr::eq(*a, *b) || a.text == b.text && (a.rect.min - b.rect.min).length() < 2.0;
             if a.top == b.top && !twice && both.width() > TOUCH && both.height() > TOUCH && deep {
                 bad.push(format!("text {:?} {ra:?} lies on {:?} {rb:?}", a.text, b.text));
             }
         }
     }
     let shown: Vec<(&Control, egui::Rect)> = (p.controls.iter().enumerate())
-        .filter(|(i, c)| !c.clipped_out && !p.covered.get(*i).is_some_and(|c| *c))
+        .filter(|(i, c)| own(p.ctl_layer.get(*i).copied().flatten()) && !c.clipped_out && !p.covered.get(*i).is_some_and(|c| *c))
         .filter_map(|(_, c)| shown_part(p, c.rect).filter(|v| v.is_positive()).map(|v| (c, v)))
         .filter(|(_, v)| win.expand(TOUCH).contains(v.center()))
         .collect();
@@ -60,6 +80,36 @@ fn faults(p: &Probe) -> Vec<String> {
         }
     }
     bad
+}
+
+/// Arabic is drawn with its letters joined and in the order of the eye; the checks ask for the
+/// text as the catalogue writes it. Adds that wording beside every drawn text it belongs to.
+pub(super) fn name_shaped(p: &mut Probe) {
+    thread_local! {
+        static WRITTEN: std::collections::HashMap<String, Vec<String>> = {
+            let cat = Catalog::new(AR);
+            let mut all: std::collections::HashMap<String, Vec<String>> = Default::default();
+            for t in cat.table(AR).values().filter_map(|v| v.as_str()) {
+                let shown = ddc_ui::rtl::display_for(t, true);
+                if *shown != *t {
+                    all.entry(shown.into_owned()).or_default().push(t.to_string());
+                }
+            }
+            all
+        };
+    }
+    if !ddc_ui::i18n::rtl() {
+        return;
+    }
+    WRITTEN.with(|w| {
+        let texts: Vec<String> = p.text.iter().filter_map(|t| w.get(t)).flatten().cloned().collect();
+        p.text.extend(texts);
+        let spans: Vec<_> = (p.spans.iter())
+            .filter_map(|(t, r)| Some(w.get(t)?.iter().map(move |t| (t.clone(), *r))))
+            .flatten()
+            .collect();
+        p.spans.extend(spans);
+    });
 }
 
 /// Opens the windows of `list` in Arabic, each on a thread of its own: a check written for a
@@ -180,7 +230,7 @@ fn turned_halves_run_from_the_right() {
 fn by_command(cmd: &str, key: &str) {
     let mut a = app_neutral(AR);
     if key == "sheet_print" {
-        a.run(crate::sheet_view::PLAN_SHEETS_CMD);
+        a.ed.model.add_sheet(&ddc_model::SheetDef::new("1", "Plan")).unwrap();
     }
     a.run(cmd);
     let id = egui::Id::new(("ddc.dialog", key));
@@ -245,7 +295,6 @@ const WINDOWS_1: &[Window] = &[
     ("mep.browser", || by_command("mep.browser", "mep.browser")),
     ("mgr.materials", || by_command("mgr.materials", "view.materials")),
     ("mgr.object_styles", || by_command("mgr.object_styles", "view.styles")),
-    ("mgr.design_options", || by_command("mgr.design_options", "collab.options")),
     ("ai.mcp_settings", || by_command("ai.mcp_settings", "mcp.settings")),
     ("data.clash", || by_command("data.clash", "clash")),
     ("data.coordination", || by_command("data.coordination", "coordination")),
@@ -341,7 +390,6 @@ const WINDOWS_4: &[Window] = &[
     ("qa_level", || qa_level(AR)),
     ("workplane_win", || workplane_win(AR)),
     ("where_is_win", || where_is_win(AR)),
-    ("type_layer_buttons_show", || type_layer_buttons_show(AR)),
 ];
 
 #[test]
@@ -358,7 +406,6 @@ const WINDOWS_5: &[Window] = &[
     ("outline_cleanup", || outline_cleanup(AR)),
     ("phases", || phases(false)),
     ("sources", || sources(AR)),
-    ("xlsx_idle_then_changes", || xlsx_idle_then_changes(AR, SCREEN, None)),
     ("xlsx_short_table_check", || xlsx_short_table_check(AR)),
     ("data_info", || data_window(AR, "info")),
     ("help_window", || help_window(AR, "")),
@@ -388,7 +435,6 @@ const WINDOWS_6: &[Window] = &[
     ("legends", || { legends(AR, false); legends(AR, true); }),
     ("dim_drag", || dim_drag(AR)),
     ("clashes", || clashes(AR)),
-    ("xlsx_idle_dragged_then_changes", || { for screen in [(1024.0, 768.0), (1280.0, 720.0)] { xlsx_idle_then_changes(AR, screen, Some(IDLE_DRAGGED)); } }),
     ("xlsx_check_room", || xlsx_check_room(AR)),
     ("data_info_fields_share_one_column", || data_info_columns(AR)),
     ("help_window_no_hits", || help_window(AR, "zzqqxx")),

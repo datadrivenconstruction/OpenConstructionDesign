@@ -128,9 +128,8 @@ impl<'a> Button<'a> {
         // the enabled scope is a child Ui, so the wrapping row never sees the whole width:
         // start the next line here when the label would not fit the rest of this one
         if ui.layout().main_wrap
-            && ui.cursor().left() > ui.max_rect().left() + 0.5
-            && inner.width(ui, th)
-                > ui.max_rect().right().min(ui.clip_rect().right()) - ui.cursor().left()
+            && !crate::ui_kit::at_row_start(ui)
+            && inner.width(ui, th) > ui.available_rect_before_wrap().intersect(ui.clip_rect()).width()
         {
             ui.end_row();
         }
