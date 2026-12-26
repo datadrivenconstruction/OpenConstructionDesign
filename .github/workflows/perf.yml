@@ -6,6 +6,8 @@ name: perf
 on:
   schedule:
     - cron: '40 1 * * *'
+    # the scale budget in turn with v2.0.8: a creep too slow for the nightly pair with the last release
+    - cron: '40 5 * * 0'
   workflow_dispatch:
     inputs:
       ifc_profile:
@@ -17,9 +19,9 @@ on:
         default: false
       sizes:
         description: scale budget sizes, comma separated
-        default: '100000,250000'
+        default: ''
       ab_ref:
-        description: branch measured alternately with this one on the same runner (its verdict decides; empty = ledger baseline)
+        description: branch, commit or last-release measured in turn with this one on the same runner, besides the ledger baseline
         default: ''
       set_baseline:
         description: scale budget run is recorded as the new baseline (main only)
@@ -88,7 +90,7 @@ env:
 jobs:
   perf:
     name: perf budgets (release)
-    if: ${{ !inputs.scale && inputs.ifc_profile == '' && !inputs.big_import && !inputs.view_file && !inputs.sections }}
+    if: ${{ !inputs.scale && inputs.ifc_profile == '' && !inputs.big_import && !inputs.view_file && !inputs.sections && github.event.schedule != '40 5 * * 0' }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -236,17 +238,19 @@ jobs:
 
   # Synthetic office models of 100k and 250k elements: open, first frame, plan regeneration,
   # selection, memory, IFC export (crates/app elem/scale_budget.rs) and, where an adapter exists,
-  # the 3D first frame and orbit frames. More than 10 % worse than the baseline of
-  # bench/perf_budget_ledger.jsonl fails; the ledger and a dashboard page are the artifact.
+  # the full 3D picture and orbit frames. More than 10 % worse than the baseline of
+  # bench/perf_budget_ledger.jsonl or than the commit measured in turn on the same machine fails;
+  # the ledger and a dashboard page are the artifact. One size per machine: a pair takes twice as long.
   scale:
-    name: scale budget (${{ matrix.os }})
-    if: ${{ !inputs.open_time && !inputs.big_import && !inputs.view_file && !inputs.sections }}
+    name: scale budget (${{ matrix.os }}, ${{ matrix.size }})
+    if: ${{ inputs.scale || (!inputs.open_time && !inputs.services && !inputs.router && !inputs.render_time && !inputs.big && !inputs.big_import && !inputs.view_file && !inputs.sections && inputs.ifc_profile == '') }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        size: ${{ fromJSON(inputs.sizes && format('["{0}"]', inputs.sizes) || '["100000", "250000"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 220
+    timeout-minutes: 330
     defaults:
       run:
         shell: bash
@@ -273,17 +277,21 @@ jobs:
         timeout-minutes: 60
         run: cargo build -q --release --locked -p ddc-app
       - name: scale budget
-        timeout-minutes: 160
+        timeout-minutes: 250
+        env:
+          # 8b5ee24cd is v2.0.8 with the scale test
+          AB_REF: ${{ inputs.ab_ref || (github.event.schedule == '40 5 * * 0' && '8b5ee24cd3085bfaf115f25cb5d346989ecfed7f') || (!inputs.set_baseline && 'last-release') || '' }}
         run: |
           export PYTHONIOENCODING=utf-8
-          flags=--render
+          # the 3D scenes have their own sizes (tools/perf_budget.py): once per system is enough
+          flags=; if [ "${{ matrix.size }}" != 250000 ]; then flags=--render; fi
           if [ "${{ inputs.set_baseline }}" = true ]; then flags="$flags --set-baseline"; fi
-          python tools/perf_budget.py $flags --sizes "${{ inputs.sizes || '100000,250000' }}" ${{ inputs.ab_ref && format('--ab-ref {0}', inputs.ab_ref) || '' }} --dashboard perf_dashboard.html
+          python tools/perf_budget.py $flags --sizes "${{ matrix.size }}" ${AB_REF:+--ab-ref "$AB_REF"} --dashboard perf_dashboard.html
       - name: ledger and dashboard
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: perf-budget-${{ matrix.os }}
+          name: perf-budget-${{ matrix.os }}-${{ strategy.job-index }}
           path: |
             bench/perf_budget_ledger.jsonl
             perf_dashboard.html
