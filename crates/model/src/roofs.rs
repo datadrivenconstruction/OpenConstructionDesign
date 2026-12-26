@@ -522,6 +522,11 @@ struct Upright {
 }
 
 impl Upright {
+    /// Highest the top gets anywhere along the wall.
+    fn peak(&self) -> f64 {
+        self.base + self.top.as_ref().map_or(self.height, |t| t.iter().fold(0.0, |m, p| p.1.max(m)))
+    }
+
     fn length(&self) -> f64 {
         let chord = (self.b - self.a).len();
         let half_angle = 2.0 * self.bulge.atan();
@@ -601,8 +606,8 @@ pub(crate) fn through_roofs(db: &Connection, told: &[crate::ElementWarning]) -> 
     if roofs.is_empty() {
         return Ok(vec![]);
     }
-    // id, shape, thickness and the plan box of its faces
-    let built: Vec<(i64, Roof, f64, V2, V2)> = roofs
+    // id, shape, thickness, the plan box of its faces and their heights
+    let built: Vec<(i64, Roof, f64, V2, V2, f64, f64)> = roofs
         .into_iter()
         .filter_map(|id| {
             let s = load(db, id).ok()?;
@@ -610,10 +615,12 @@ pub(crate) fn through_roofs(db: &Connection, told: &[crate::ElementWarning]) -> 
             // with its openings and shafts: what stands in a hole does not stand through
             let roof = cut_geometry(db, id, &s).ok()?;
             let (mut lo, mut hi) = (v2(f64::MAX, f64::MAX), v2(f64::MIN, f64::MIN));
+            let (mut low, mut high) = (f64::MAX, f64::MIN);
             for q in roof.faces.iter().flat_map(|f| &f.pts) {
                 (lo, hi) = (v2(lo.x.min(q.x), lo.y.min(q.y)), v2(hi.x.max(q.x), hi.y.max(q.y)));
+                (low, high) = (low.min(q.z), high.max(q.z));
             }
-            Some((id, roof, t, lo, hi))
+            Some((id, roof, t, lo, hi, low, high))
         })
         .collect();
     let mut out = vec![];
@@ -629,10 +636,14 @@ pub(crate) fn through_roofs(db: &Connection, told: &[crate::ElementWarning]) -> 
         let mut worst: Option<(f64, i64, f64)> = None;
         // an arc stays within its own length of either end
         let reach = if e.bulge == 0.0 { 0.0 } else { len };
+        // by height first: the storeys below a roof are not walked point by point
+        let peak = e.peak();
         let near: Vec<_> = built
             .iter()
             .filter(|r| {
-                e.a.x.min(e.b.x) - reach <= r.4.x
+                peak > r.5
+                    && e.base <= r.6 + r.2
+                    && e.a.x.min(e.b.x) - reach <= r.4.x
                     && e.a.x.max(e.b.x) + reach >= r.3.x
                     && e.a.y.min(e.b.y) - reach <= r.4.y
                     && e.a.y.max(e.b.y) + reach >= r.3.y

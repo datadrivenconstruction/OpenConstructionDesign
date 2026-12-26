@@ -973,3 +973,21 @@ fn near_pairs_of_stacked_storeys_are_all_found() {
     found.sort_unstable();
     assert_eq!(found, all);
 }
+
+/// Cutting walls off by height first must leave the list as it was: a wall of a lower storey that
+/// reaches the roof, and one that clears only the eaves of a sloped roof.
+#[test]
+fn walls_from_any_storey_and_over_the_low_side_of_a_slope_are_still_reported() {
+    let mut h = house();
+    let slopes = vec![Some(15.0), None, None, None];
+    h.roof(crate::RoofKind::Footprint { ring: RING.to_vec(), slopes, mansard: None });
+    let below = h.m.add_level("B1", -6.0).unwrap();
+    let from_below = h.wall((2.0, 0.5), (8.0, 0.5), 11.0, 0.0);
+    h.m.sql().execute("UPDATE wall SET level=?1, top_profile=NULL, top_roof=NULL, top_auto=2 WHERE id=?2", [below, from_below]).unwrap();
+    let _short_below = h.wall((2.0, 1.5), (8.0, 1.5), 3.0, -6.0);
+    let over_the_eave = h.wall((2.0, 0.3), (8.0, 0.3), 5.0, 0.0);
+    h.m.sql().execute("UPDATE wall SET top_profile=NULL, top_roof=NULL, top_auto=2 WHERE id=?1", [over_the_eave]).unwrap();
+    let mut found = through(&h.m);
+    found.sort_unstable();
+    assert_eq!(found, [("wall", from_below), ("wall", over_the_eave)]);
+}
