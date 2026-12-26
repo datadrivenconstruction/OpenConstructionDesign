@@ -17,6 +17,10 @@ on:
       tier:
         description: "gate (default), full, or perf (only the perf budgets: every other long job is skipped)"
         default: gate
+      leave_out_generator_and_timing:
+        description: "full only: leave out the generator and timing jobs, which block nothing; such a run is never the FULL verdict of a release"
+        type: boolean
+        default: false
       dry_run:
         description: "print the preview tag that would be created; create nothing"
         type: boolean
@@ -244,7 +248,7 @@ jobs:
     # after the blocking builds, so that it takes no machine from them; a red build does not stop it
     needs: [plan, build, clippy, wasm, release-budgets]
     # nightly, a full manual run, or a pull request with the label `gen`
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && (needs.plan.outputs.full == 'true' || contains(github.event.pull_request.labels.*.name, 'gen')) }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && inputs.leave_out_generator_and_timing != true && (needs.plan.outputs.full == 'true' || contains(github.event.pull_request.labels.*.name, 'gen')) }}
     continue-on-error: true
     runs-on: windows-latest
     timeout-minutes: 120
@@ -273,7 +277,7 @@ jobs:
   heavy:
     name: timing and heavy ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (${{ matrix.os }}, non-blocking)
     needs: [plan, build, clippy, wasm, release-budgets]
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true' && inputs.leave_out_generator_and_timing != true }}
     continue-on-error: true
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
@@ -514,7 +518,10 @@ jobs:
       - shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/ci_skip.py nonblocking "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" | tee -a "$GITHUB_STEP_SUMMARY"
+          LEFT_OUT: ${{ inputs.leave_out_generator_and_timing }}
+        run: |
+          [ "$LEFT_OUT" != true ] || echo "Generator and timing jobs: NOT CHECKED, left out by input. This run is no FULL verdict for a release." | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 tools/ci_skip.py nonblocking "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Nightly preview: only a scheduled run on main (or a dry run by hand, which creates nothing).
   # Needs the gate green and a commit without a preview tag; then takes the next free
