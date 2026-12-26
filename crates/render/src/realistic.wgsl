@@ -283,7 +283,7 @@ fn glossy(r: vec3<f32>, n: vec3<f32>, rough: f32, px: vec2<f32>) -> vec3<f32> {
 // steps; where it passes just behind a surface, that pixel of the earlier samples' mean is the
 // mirror image (radiance; the sky or ground behind a half-covered pixel added). w: share found
 // on screen (fades at the frame's edges), the rest is left to the sky.
-fn ssr(p: vec3<f32>, n: vec3<f32>, r: vec3<f32>, px: vec2<f32>) -> vec4<f32> {
+fn ssr(p: vec3<f32>, n: vec3<f32>, r: vec3<f32>, px: vec2<f32>, pane: bool) -> vec4<f32> {
     let dist = eye_len(p);
     let reach = max(dist, 4.0) * 1.5;
     let j = hash21(px * 0.731 + vec2<f32>(ssr_seed() * 7.0, 11.0));
@@ -324,7 +324,10 @@ fn ssr(p: vec3<f32>, n: vec3<f32>, r: vec3<f32>, px: vec2<f32>) -> vec4<f32> {
                 let tp = clamp(vec2<i32>(puv * dims), vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1));
                 let m = textureLoad(prev_tex, tp, 0);
                 let o = world_at(sp, 1.0);
-                let back = sky_env(o, normalize(world_at(sp, 0.5) - o), false);
+                let bd = normalize(world_at(sp, 0.5) - o);
+                var back = sky_env(o, bd, false);
+                // no meadow is painted there: a pane mirrors the surroundings the picture has
+                if (pane && !painted_sky()) { back = sky_dir(bd); }
                 let rad = m.rgb / max(u.tone.x, 1e-4) + back * (1.0 - clamp(m.a, 0.0, 1.0));
                 // the frame before has nothing past its own rim: the picture fades out towards it
                 let edge = edge_fade(sp / u.view.xy) * select(1.0, edge_fade(puv), ssr_live());
@@ -567,7 +570,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     if (rough < 0.6 && ssr_on()) {
         // a glossy finish blurs its mirror image: each sample turns the ray a little
         let rr = glossy(r, n, rough, i.clip.xy);
-        let hit = ssr(i.world, n, rr, i.clip.xy);
+        let hit = ssr(i.world, n, rr, i.clip.xy, false);
         env = mix(env_at(i.world, rr), hit.rgb, hit.w);
     }
     // a room's surfaces mirror the room, not the sky behind its walls
@@ -618,7 +621,7 @@ fn fs_glass_real(i: VOut) -> @location(0) vec4<f32> {
     let r = reflect(-v, normalize(n + tilt * 0.035));
     var env = env_at(i.world, r);
     if (ssr_on()) {
-        let hit = ssr(i.world, n, r, i.clip.xy);
+        let hit = ssr(i.world, n, r, i.clip.xy, true);
         env = mix(env, hit.rgb, hit.w);
     }
     // a low sun sets a whole stretch of a facade aglow, not just its one mirror point
