@@ -15,6 +15,7 @@ MAT = {  # top, left (middle), right (darkest), edge
     "glass": ("#DCEBFA", "#A9CBEE", "#7FA9D8", "#557FB0"),
     "green": ("#BFE0B4", "#86BC79", "#5E9457", "#487540"),
     "act": ("#9DBEF5", "#5C8EE0", "#3670D6", "#1E448F"),
+    "ghost": ("#FFFFFF", "#E6EEFD", "#CFDDF9", "#3670D6"),
 }
 
 
@@ -28,7 +29,7 @@ class Iso:
         self.m, self.dark, self.ox, self.oy = m, dark, ox, oy
         self.k = m / 32
         self.dx = self.dy = 0
-        self.halo, self.body, self.seen, self.boxes = [], [], [], []
+        self.halo, self.body, self.seen, self.boxes, self.faces = [], [], [], [], []
 
     def mat(self, name):
         top, left, right, edge = MAT[name]
@@ -45,6 +46,7 @@ class Iso:
         flat_ = [self.p(*q) for q in pts3]
         self.seen += flat_
         d = self.d(flat_)
+        self.faces.append(d)
         if contour:
             self.halo.append(d)
         self.put(d, fill, flat_)
@@ -99,6 +101,14 @@ class Iso:
         self.face([(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], left, contour)
         self.face([(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)], right, contour)
         self.face([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], top, contour)
+
+    def mark(self, pts, fill):
+        """A flat shape in screen space (32 grid) on the body: the tool's arrow."""
+        self.seen += pts
+        d = self.d(pts)
+        self.halo.append(d)
+        self.body.append(f'<path d="{d}" fill="{fill}" stroke="{MAT["act"][3] if not self.dark else "#BDD2FF"}"/>')
+        self.boxes.append([(0, 0, 32, 32)])
 
     def parts(self):
         ink = [] if self.dark else [f'<path d="{"".join(self.halo)}" stroke="{INK}" stroke-width="2" fill="{INK}"/>']

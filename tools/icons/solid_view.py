@@ -45,11 +45,13 @@ def elevation(g):
 
 @glyph("section")
 def section(g):
-    """The elevation's building cut open: walls and slabs in blue, empty rooms."""
-    g.rect(4, 2, 28, 28, "act")
-    boxes = [(8, 6, 24, 14), (8, 18, 24, 28)] if g.small else [(7, 5, 25, 14), (7, 17, 25, 28)]
-    fill(g, "paper", boxes)
-    fill(g, "ink", [(0, 28, 32, 30)])
+    """A building with the cut line through it, both ends showing the view direction."""
+    g.poly([(16, 2), (26, 11), (26, 30), (6, 30), (6, 11)], "body")
+    y = g.s(21)
+    w = 2 if g.m < 32 else 3
+    g.path(f"M{g.s(1)} {y}H{g.s(31)}V{y + w}H{g.s(1)}Z", g.tone("act"))
+    for x in (1, 21):
+        _free(g, [(x, 21), (x + 5, 12), (x + 10, 21)], "act")
 
 
 @glyph("3d-view")
@@ -347,10 +349,10 @@ def legend_place(g):
 
 @glyph("revision-issue")
 def revision_issue(g):
+    """A sheet with the revision triangle, amber like every revision mark."""
     g.poly([(4, 2), (20, 2), (28, 10), (28, 30), (4, 30)], "body")
-    _free(g, [(16, 10), (26, 27), (6, 27)], "act")
-    if not g.small:
-        _free(g, [(16, 16), (21, 24.5), (11, 24.5)], "paper")
+    _free(g, [(16, 9), (27, 28), (5, 28)], "amber_rim")
+    _free(g, [(16, 13), (24.5, 26), (7.5, 26)], "amber")
 
 
 @glyph("table")
@@ -601,9 +603,11 @@ def _capsule(x0, y0, x1, y1):
 
 @glyph("warning")
 def warning(g):
-    _free(g, [(14, 2), (18, 2), (31, 29), (1, 29)], "ink")
-    _free(g, [(16, 6), (27.5, 27), (4.5, 27)], "body")
-    fill(g, "ink", [(14, 12, 18, 20), (14, 22, 18, 26)])
+    """Amber, its own signal colour beside red; the tip is a point at every size."""
+    _free(g, [(16, 0), (32, 30), (0, 30)], "amber_rim")
+    _free(g, [(16, 4), (29, 28), (3, 28)], "amber")
+    g.path(f"M{g.s(14)} {g.s(11)}H{g.s(18)}V{g.s(20)}H{g.s(14)}Z"
+           f"M{g.s(14)} {g.s(22)}H{g.s(18)}V{g.s(26)}H{g.s(14)}Z", "#3A2A00")
 
 
 # ---- graphics presets ------------------------------------------------------

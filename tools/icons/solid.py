@@ -23,6 +23,8 @@ TONES = {
     "ink": ("#3A4354", "#D3DAE6"),
     "red": ("#C4453D", "#E5675E"),
     "red_rim": ("#80261F", "#F5A39C"),
+    "amber": ("#F0A81E", "#F5BB45"),
+    "amber_rim": ("#8A5A00", "#FFDD99"),
 }
 GLYPHS = {}
 MONO = set()
@@ -192,6 +194,7 @@ def draw(name, m, dark):
 def write(root):
     import solid_annotate  # noqa: F401
     import solid_arch  # noqa: F401
+    import solid_forms  # noqa: F401
     import solid_iso  # noqa: F401
     import solid_modify  # noqa: F401  (registers its glyphs)
     import solid_site  # noqa: F401

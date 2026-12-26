@@ -124,7 +124,7 @@ def spot_elev(g):
 
 @glyph("spot-coord")
 def spot_coord(g):
-    fill(g, "ink", [(14, 2, 18, 30), (2, 14, 30, 18)])
+    fill(g, "ink", [(15, 1, 17, 31), (1, 15, 31, 17)])
     ring(g, 16, 16, 10, 6 if g.small else 7, "act")
 
 
