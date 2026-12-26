@@ -101,7 +101,12 @@ impl EditorApp {
     pub(super) fn bar_grip(&mut self, ui: &mut egui::Ui, bp: BarPrefs, bounds: Rect) -> Option<BarPrefs> {
         let th = self.sh.theme.clone();
         let tip = self.sh.cat.t("ctxbar.grip_tip");
-        let r = widgets::icon_button(ui, &mut self.sh.icons, &th, "dock-side", false, &tip);
+        // in a slot as high as the bar's buttons, so the smaller grip is centred on them
+        let r = ui
+            .allocate_ui_with_layout(vec2(0.0, k::BUTTON), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                widgets::icon_button(ui, &mut self.sh.icons, &th, "dock-side", false, &tip)
+            })
+            .inner;
         let drag = ui.interact(r.rect, r.id.with("drag"), Sense::drag());
         let ctx = ui.ctx().clone();
         let mut out = None;
