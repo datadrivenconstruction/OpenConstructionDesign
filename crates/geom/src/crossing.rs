@@ -7,6 +7,10 @@
 //! Layers rank by priority (the lower number stays), then by height, then by the wall drawn first.
 //! A layer is cut by the whole prism of every layer above it in rank, so any number of walls may
 //! meet at a point, and an opening of the wall that stays is open through the others too.
+//!
+//! The piece between three or more walls belongs to one of them, and an opening of any of them may
+//! reach into it: [`opened`] is what such an opening takes from the others, [`displaced`] what
+//! its own wall is then spared.
 
 use crate::arc::ArcAxis;
 use crate::grid::{bbox_of, Bbox, BoxGrid};
@@ -696,6 +700,80 @@ fn taken_from(part: Part, cuts: &[&Cut], holes: &[Hole]) -> (f64, f64) {
     (foot, volume)
 }
 
+/// Plan ring of an opening of a straight wall, over the whole thickness.
+fn opening_ring(s: &Strip, o: &Opening) -> Vec<V2> {
+    let v1 = s.offset0 + s.layers.iter().map(|l| l.thickness).sum::<f64>();
+    let at = |u: f64, w: f64| s.a + s.dir() * u + s.normal() * w;
+    let (u0, u1) = (o.along, o.along + o.width);
+    ccw(vec![at(u0, s.offset0), at(u1, s.offset0), at(u1, v1), at(u0, v1)])
+}
+
+/// Joint fillers and the straight walls whose band comes near them: (filler, wall).
+pub fn beside_fillers(strips: &[Strip], bulges: &[f64], fillers: &[Vec<V2>], tol: Tol) -> Vec<(usize, usize)> {
+    if fillers.is_empty() {
+        return vec![];
+    }
+    let whole = |s: &Strip| Opening { along: 0.0, width: s.length(), sill: 0.0, height: 0.0 };
+    let boxes: Vec<Bbox> = strips.iter().map(|s| bbox_of(&opening_ring(s, &whole(s)), tol.length)).collect();
+    let grid = BoxGrid::new(&boxes);
+    let (mut out, mut near) = (vec![], vec![]);
+    for (k, f) in fillers.iter().enumerate() {
+        let b = bbox_of(f, tol.length);
+        grid.query(&b, &mut near);
+        let met = |i: &usize| {
+            let a = &boxes[*i];
+            a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3]
+        };
+        out.extend(near.iter().filter(|&&i| bulges.get(i).is_none_or(|b| *b == 0.0)).filter(|i| met(*i)).map(|&i| (k, i)));
+    }
+    out
+}
+
+/// The opening `o` of the straight wall `s` reaches into the plan `ring`.
+pub fn reaches(s: &Strip, o: &Opening, ring: &[V2]) -> bool {
+    let hole = opening_ring(s, o);
+    let both = |p: Vec<V2>| {
+        let r = poly::clip_convex(&p, &hole);
+        if r.len() < 3 { 0.0 } else { area(&r) }
+    };
+    convex_parts(ring.to_vec()).into_iter().map(both).sum::<f64>() > TOUCH
+}
+
+/// What the opening `o` of the straight wall `from` takes from each layer of `other`.
+pub fn opened(from: &Wall, o: &Opening, other: &Wall) -> Vec<Cut> {
+    let ring = opening_ring(from.strip, o);
+    let b = bbox_of(&ring, PAST);
+    let bb = [v2(b[0], b[1]), v2(b[2], b[1]), v2(b[2], b[3]), v2(b[0], b[3])];
+    let z = from.strip.base + o.sill;
+    let hole = [Part { ring, lo: Plane::flat(z), hi: Plane::flat(z + o.height) }];
+    let mut out = vec![];
+    for (l, parts) in other.parts().iter().enumerate() {
+        take(parts, l, &hole, from.id, &bb, &mut out);
+    }
+    out
+}
+
+/// By how much the full box of the opening `o`, its area times the thickness, is more than what
+/// it takes from each layer of its own straight wall: the rest stands in other walls or in none.
+pub fn displaced(wall: &Wall, o: &Opening) -> Vec<f64> {
+    let s = wall.strip;
+    let ring = opening_ring(s, o);
+    let (z0, z1) = (s.base + o.sill, s.base + o.sill + o.height);
+    let parts = wall.parts().into_iter().enumerate();
+    parts
+        .zip(&s.layers)
+        .map(|((layer, parts), l)| {
+            let face = match wall.tops.get(layer).and_then(Option::as_ref) {
+                Some(t) => top::area_under(t, o.along, o.along + o.width, o.sill, o.sill + o.height),
+                None => o.width * o.height,
+            };
+            let (lo, hi) = (Plane::flat(z0), Plane::flat(z1));
+            let cut = Cut { layer, wall: wall.id, ring: ring.clone(), lo, hi, through: (false, false) };
+            face * l.thickness - parts.into_iter().map(|p| taken_from(p, &[&cut], &[]).1).sum::<f64>()
+        })
+        .collect()
+}
+
 /// What the cuts take from each layer: plan area at the foot of the wall, and volume outside
 /// the wall's own openings.
 pub fn removed(wall: &Wall, cuts: &[Cut], openings: &[Opening]) -> Vec<(f64, f64)> {
@@ -711,10 +789,7 @@ pub fn removed(wall: &Wall, cuts: &[Cut], openings: &[Opening]) -> Vec<(f64, f64
         .map(|o| {
             let ring = match &ax {
                 Some(ax) => ax.opening_ring(o.along, o.width, 0.0, ax.radius + wide).to_vec(),
-                None => {
-                    let at = |u: f64, w: f64| s.a + s.dir() * u + s.normal() * w;
-                    vec![at(o.along, -wide), at(o.along + o.width, -wide), at(o.along + o.width, wide), at(o.along, wide)]
-                }
+                None => opening_ring(s, o),
             };
             (ccw(ring), s.base + o.sill, s.base + o.sill + o.height)
         })

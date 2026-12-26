@@ -302,6 +302,17 @@ fn outlines_of(s: &Strip, fp: &[Vec<Vec<V2>>]) -> Result<Vec<Vec<(f64, f64)>>, S
     Ok(vec![simplify(ring)])
 }
 
+/// The piece between three or more walls in the frame of the wall that owns it.
+fn joint_outline(piece: &[V2], loc: &impl Fn(V2) -> (f64, f64)) -> Option<Vec<(f64, f64)>> {
+    let ccw = ddc_geom::poly::area(piece) > 0.0;
+    let mut ring: Vec<(f64, f64)> = piece.iter().map(|&p| loc(p)).collect();
+    if !ccw {
+        ring.reverse();
+    }
+    let ring = simplify(ring);
+    (ring.len() >= 3).then_some(ring)
+}
+
 /// Removes repeated and collinear vertices.
 fn simplify(mut ring: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
     let near = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9;
@@ -913,6 +924,11 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             let rows = st.query_map([lid], |x| x.get(0)).or_else(db)?;
             rows.collect::<Result<_, _>>().or_else(db)?
         };
+        // the pieces between three or more walls, each with the layer it belongs to
+        let mut joints: Vec<Vec<(usize, &Vec<V2>)>> = vec![vec![]; walls.len()];
+        for (ring, o) in joined.fillers.iter().zip(&joined.filler_owners) {
+            joints[o.0].push((o.1, ring));
+        }
         let mut spline_ent: BTreeMap<i64, u32> = BTreeMap::new();
         let mut elems = vec![];
         for (i, w) in walls.iter().enumerate() {
@@ -976,7 +992,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 let core = if split { model.wall_core_layers(w.wtype).unwrap_or_default() } else { vec![] };
                 for (l, rings) in joined.rings[i].iter().enumerate() {
                     let is_core = core.get(l) == Some(&true);
-                    for ring in rings {
+                    let own = joints[i].iter().filter(|j| j.0 == l);
+                    let own: Vec<BulgeRing> = own.map(|j| BulgeRing::from_polygon(j.1.clone())).collect();
+                    for ring in rings.iter().chain(&own) {
                         let flat = ring.tessellate(CHORD_SAG);
                         if arc.is_some() {
                             // the arcs stay exact, the prisms are taken out of the body
@@ -999,7 +1017,11 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 for (k, layer) in joined.rings[i].iter().enumerate() {
                     let fp: Vec<Vec<Vec<V2>>> =
                         vec![layer.iter().map(|r| r.tessellate(CHORD_SAG)).collect()];
-                    for ring in outlines_of(st, &fp)? {
+                    let mut rings = outlines_of(st, &fp)?;
+                    for (_, piece) in joints[i].iter().filter(|j| j.0 == k) {
+                        rings.extend(joint_outline(piece, &loc));
+                    }
+                    for ring in rings {
                         let mut pts: Vec<u32> = ring.iter().map(|q| c.point2(q.0, q.1)).collect();
                         pts.push(pts[0]);
                         let curve = c.s.add("IFCPOLYLINE", &[list(&pts)]);
@@ -1023,7 +1045,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     .map(|l| l.iter().map(|r| r.tessellate(CHORD_SAG)).collect())
                     .collect();
                 let mut out = vec![];
-                for ring in outlines_of(st, &fp)? {
+                let mut rings = outlines_of(st, &fp)?;
+                rings.extend(joints[i].iter().flat_map(|j| joint_outline(j.1, &loc)));
+                for ring in rings {
                     let mut pts: Vec<u32> = ring.iter().map(|q| c.point2(q.0, q.1)).collect();
                     pts.push(pts[0]);
                     out.push(c.s.add("IFCPOLYLINE", &[list(&pts)]));

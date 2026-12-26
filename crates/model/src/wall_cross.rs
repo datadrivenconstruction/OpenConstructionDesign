@@ -8,12 +8,19 @@ use ddc_geom::crossing::{self, Cut, Wall};
 use ddc_geom::layered::{Opening, Strip};
 use ddc_geom::Tol;
 use rusqlite::Connection;
+use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{Error, Model};
 
-/// The crossings of a level: the cuts of every wall, and the walls that have any.
+/// The crossings of a level: the cuts of every wall, and the walls that have any. The openings
+/// that reach into the piece between three or more walls cut like a wall does.
 pub(crate) struct Crossed<'a> {
+    /// Those of crossing walls first, `through` of them, then those of openings.
     pub cuts: Vec<Vec<Cut>>,
+    through: Vec<usize>,
+    /// Openings that reach into a joint piece, with their wall.
+    doors: Vec<(usize, Opening)>,
     walls: Vec<Wall<'a>>,
     /// Place in `walls` of each wall of the level.
     at: Vec<Option<usize>>,
@@ -23,8 +30,61 @@ impl Crossed<'_> {
     /// Plan area at the foot and volume that each layer of wall `i` gives up outside its openings.
     pub fn removed(&self, i: usize, openings: &[Opening]) -> Option<Vec<(f64, f64)>> {
         let w = &self.walls[self.at[i]?];
-        (!self.cuts[i].is_empty()).then(|| crossing::removed(w, &self.cuts[i], openings))
+        let (cuts, n) = (&self.cuts[i], self.through[i]);
+        if cuts.is_empty() {
+            return None;
+        }
+        let mut out = crossing::removed(w, cuts, openings);
+        if n < cuts.len() {
+            // an opening leaves the plan area as it is
+            for (o, plan) in out.iter_mut().zip(crossing::removed(w, &cuts[..n], openings)) {
+                o.0 = plan.0;
+            }
+        }
+        Some(out)
     }
+
+    /// Volume the openings of other walls at a joint take from wall `i`.
+    pub fn taken_by_doors(&self, i: usize, openings: &[Opening]) -> Option<f64> {
+        let (cuts, n) = (&self.cuts[i], self.through[i]);
+        let w = &self.walls[self.at[i].filter(|_| n < cuts.len())?];
+        let sum = |c: &[Cut]| crossing::removed(w, c, openings).iter().map(|v| v.1).sum::<f64>();
+        Some(sum(cuts) - sum(&cuts[..n]))
+    }
+
+    /// What the openings of wall `i` do not take from its layers though their full box is counted.
+    pub fn displaced(&self, i: usize) -> Option<Vec<f64>> {
+        let w = &self.walls[self.at[i]?];
+        let own = self.doors.iter().filter(|d| d.0 == i).map(|d| crossing::displaced(w, &d.1));
+        own.reduce(|a, b| a.iter().zip(&b).map(|(x, y)| x + y).collect())
+    }
+}
+
+/// An opening that reaches into the piece between walls, and the walls beside that piece.
+struct Door {
+    wall: usize,
+    opening: Opening,
+    others: BTreeSet<usize>,
+}
+
+fn doors(db: &Connection, ids: &[i64], strips: &[Strip], bulges: &[f64], joined: &Walls) -> Result<Vec<Door>, Error> {
+    let beside = crossing::beside_fillers(strips, bulges, &joined.fillers, Tol::default());
+    let mut found: BTreeMap<(usize, i64), Door> = BTreeMap::new();
+    let mut openings: BTreeMap<usize, Vec<(i64, Opening)>> = BTreeMap::new();
+    for near in beside.chunk_by(|a, b| a.0 == b.0) {
+        for &(f, w) in near {
+            if let Entry::Vacant(e) = openings.entry(w) {
+                e.insert(crate::walls::plain_openings(db, ids[w])?);
+            }
+            for (id, o) in &openings[&w] {
+                if o.width > 0.0 && o.height > 0.0 && crossing::reaches(&strips[w], o, &joined.fillers[f]) {
+                    let door = found.entry((w, *id)).or_insert(Door { wall: w, opening: *o, others: BTreeSet::new() });
+                    door.others.extend(near.iter().map(|n| n.1).filter(|&n| n != w));
+                }
+            }
+        }
+    }
+    Ok(found.into_values().collect())
 }
 
 /// The crossings of a level, in the order of `ids`. `joined` is the finished joint of `strips`,
@@ -38,16 +98,19 @@ pub(crate) fn crossed<'a>(
     joined: &Walls,
     left_out: &[(usize, usize)],
 ) -> Result<Crossed<'a>, Error> {
-    let mut out = Crossed { cuts: vec![vec![]; ids.len()], walls: vec![], at: vec![None; ids.len()] };
+    let n = ids.len();
+    let mut out = Crossed { cuts: vec![vec![]; n], through: vec![0; n], doors: vec![], walls: vec![], at: vec![None; n] };
     let mut pairs = crossing::pairs(strips, bulges, Tol::default());
     pairs.retain(|&(i, j)| {
         let left = |p: &(usize, usize)| [(i, j), (j, i), (i, i), (j, j)].contains(p);
         !left_out.iter().any(left) && !joined.rings[i].is_empty() && !joined.rings[j].is_empty()
     });
-    if pairs.is_empty() {
+    let doors = doors(db, ids, strips, bulges, joined)?;
+    if pairs.is_empty() && doors.is_empty() {
         return Ok(out);
     }
     let mut met: Vec<usize> = pairs.iter().flat_map(|p| [p.0, p.1]).collect();
+    met.extend(doors.iter().flat_map(|d| d.others.iter().copied().chain([d.wall])));
     met.sort_unstable();
     met.dedup();
     let met_ids: Vec<i64> = met.iter().map(|&i| ids[i]).collect();
@@ -95,12 +158,24 @@ pub(crate) fn crossed<'a>(
             },
         });
     }
-    let pairs: Vec<(usize, usize)> = pairs.iter().filter_map(|&(i, j)| Some((at[i]?, at[j]?))).collect();
-    let found = crossing::cuts(&walls, &pairs);
+    let placed: Vec<(usize, usize)> = pairs.iter().filter_map(|&(i, j)| Some((at[i]?, at[j]?))).collect();
+    let found = crossing::cuts(&walls, &placed);
     for (i, k) in at.iter().enumerate() {
         if let Some(k) = k {
             out.cuts[i] = found[*k].clone();
+            out.through[i] = out.cuts[i].len();
         }
+    }
+    for d in doors {
+        let Some(from) = at[d.wall] else { continue };
+        for i in d.others {
+            // in a crossing the rank decides whose opening goes through
+            let crosses = pairs.contains(&(i.min(d.wall), i.max(d.wall)));
+            if let Some(k) = at[i].filter(|_| !crosses) {
+                out.cuts[i].extend(crossing::opened(&walls[from], &d.opening, &walls[k]));
+            }
+        }
+        out.doors.push((d.wall, d.opening));
     }
     (out.walls, out.at) = (walls, at);
     Ok(out)

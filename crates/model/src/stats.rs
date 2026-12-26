@@ -331,7 +331,8 @@ impl Model {
                 out.extend(ids.iter().map(|id| (*id, faces[id].gross_volume)));
                 continue;
             };
-            for (wall, _, _, _, volume) in walls.rows {
+            let rows = walls.rows.iter().map(|r| (r.0, r.4));
+            for (wall, volume) in rows.chain(walls.opened) {
                 if let Some(v) = out.get_mut(&wall) {
                     *v += volume;
                 }

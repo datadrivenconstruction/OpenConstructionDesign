@@ -1032,6 +1032,16 @@ fn shaped_in(db: &Connection, wall: i64) -> Result<Vec<i64>, Error> {
     Ok(v)
 }
 
+/// Openings of a wall that are plain boxes.
+pub(crate) fn plain_openings(db: &Connection, wall: i64) -> Result<Vec<(i64, Opening)>, Error> {
+    let mut os = wall_openings(db, wall)?;
+    if !os.is_empty() {
+        let shaped = shaped_in(db, wall)?;
+        os.retain(|o| !shaped.contains(&o.0));
+    }
+    Ok(os)
+}
+
 type WallRow = (i64, i64, [f64; 6], Option<f64>, f64, Option<String>);
 
 /// The top profile after editing axis a->b (and, if given, bulge/heights), before writing to the database.
@@ -1271,8 +1281,9 @@ pub(crate) struct LevelWalls {
     /// Wall ids by index.
     pub ids: Vec<i64>,
     pub layers: Vec<WallLayer>,
-    /// Joint fillers: (owner wall, its layer, plan ring); as high as the owner.
-    pub fillers: Vec<(i64, i64, Vec<ddc_geom::V2>)>,
+    /// By wall: what openings at a joint take from it, less what its own do not take from it
+    /// though their full box is counted.
+    pub opened: Vec<(i64, f64)>,
     /// The same per wall (a joint filler belongs to its owner), for partial recompute.
     pub pieces: Pieces,
 }
@@ -1285,7 +1296,10 @@ pub(crate) struct Piece {
     /// `wall_qty` rows before column deduction.
     pub rows: Vec<(i64, i64, String, f64, f64)>,
     pub layers: Vec<WallLayer>,
-    pub fillers: Vec<Vec<ddc_geom::V2>>,
+    /// Joint pieces the wall owns, with their layer; they end the rings of that layer too.
+    pub fillers: Vec<(usize, Vec<ddc_geom::V2>)>,
+    /// Offsets of the two faces from the axis.
+    pub band: (f64, f64),
     pub faces: Vec<ArcFace>,
 }
 
@@ -1296,8 +1310,13 @@ pub(crate) type Pieces = std::collections::BTreeMap<i64, Piece>;
 pub(crate) fn pieces_polys(level: i64, elevation: f64, pieces: &Pieces) -> LevelPolys {
     let rings = pieces
         .values()
-        .flat_map(|p| p.layers.iter().flat_map(|l| l.2.iter().cloned()));
-    let fillers = pieces.values().flat_map(|p| p.fillers.iter().cloned());
+        .flat_map(|p| {
+            p.layers.iter().flat_map(|l| {
+                let own = p.fillers.iter().filter(|f| f.0 as i64 == l.1).count();
+                l.2[..l.2.len() - own].iter().cloned()
+            })
+        });
+    let fillers = pieces.values().flat_map(|p| p.fillers.iter().map(|f| f.1.clone()));
     (
         level,
         elevation,
@@ -1586,7 +1605,9 @@ fn build_walls(
     let mut tops = vec![];
     let mut polys = vec![];
     let mut faces = vec![];
-    let mut layers = vec![];
+    let mut layers: Vec<WallLayer> = vec![];
+    let mut first_layer = vec![0; strips.len()];
+    let mut opened = vec![];
     let mut pieces = Pieces::new();
     for (i, s) in strips.iter().enumerate() {
         if !wanted(walls[i].0) {
@@ -1597,6 +1618,8 @@ fn build_walls(
         }
         let piece = pieces.entry(walls[i].0).or_default();
         piece.bb = wall_box(s, bulges[i], tol);
+        piece.band = (s.offset0, s.offset0 + s.layers.iter().map(|l| l.thickness).sum::<f64>());
+        first_layer[i] = layers.len();
         let fp = &joined.rings[i];
         polys.extend(fp.iter().flatten().map(|r| r.tessellate(CHORD_SAG)));
         for (k, rings) in fp.iter().enumerate() {
@@ -1732,12 +1755,21 @@ fn build_walls(
             }
         }
         // what a wall running through this one keeps; a wall that could not be measured stays at zero
-        if let Some(gone) = crossed.removed(i, &ops).filter(|_| q.iter().any(|lq| lq.plan_area > 0.0)) {
+        let measured = q.iter().any(|lq| lq.plan_area > 0.0);
+        if let Some(gone) = crossed.removed(i, &ops).filter(|_| measured) {
             for (lq, (area, volume)) in q.iter_mut().zip(gone) {
                 lq.plan_area -= area;
                 lq.volume -= volume;
             }
         }
+        // an opening that reaches into a joint piece takes from this wall only what stands there
+        if let Some(spared) = crossed.displaced(i).filter(|_| measured) {
+            opened.push((walls[i].0, -spared.iter().sum::<f64>()));
+            for (lq, volume) in q.iter_mut().zip(spared) {
+                lq.volume += volume;
+            }
+        }
+        opened.extend(crossed.taken_by_doors(i, &ops).filter(|_| measured).map(|v| (walls[i].0, v)));
         qtys.push(q);
         tops.push(top);
     }
@@ -1788,12 +1820,19 @@ fn build_walls(
             None => area * strips[w].height,
         };
     }
-    let mut owned = vec![];
     for (poly, (w, l)) in fillers {
-        if let Some(p) = pieces.get_mut(&walls[w].0) {
-            p.fillers.push(poly.clone());
+        // the layer is whole with its joint pieces, wound as its other rings
+        if let Some(layer) = layers.get_mut(first_layer[w] + l).filter(|x| (x.0, x.1) == (walls[w].0, l as i64)) {
+            let ccw = |r: &[ddc_geom::V2]| ddc_geom::profile::signed_area(r) > 0.0;
+            let mut ring = poly.clone();
+            if layer.2.first().is_some_and(|r| ccw(r) != ccw(&ring)) {
+                ring.reverse();
+            }
+            layer.2.push(ring);
         }
-        owned.push((walls[w].0, l as i64, poly.clone()));
+        if let Some(p) = pieces.get_mut(&walls[w].0) {
+            p.fillers.push((l, poly.clone()));
+        }
         polys.push(poly);
     }
     let axes = AxisIndex::new(&strips);
@@ -1862,7 +1901,7 @@ fn build_walls(
         undrawn,
         ids: walls.iter().map(|w| w.0).collect(),
         layers,
-        fillers: owned,
+        opened,
         pieces,
     })
 }

@@ -1381,9 +1381,6 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
         if !holes.is_empty() {
             body = body.subtract(&holes, TOL);
         }
-        for (_, _, r) in lw.fillers.iter().filter(|f| f.0 == id && f.1 == k) {
-            body = body.union(&gm::extrude(r, z0 + low, hmax - low), TOL);
-        }
         if let (Some(t), Some(ax)) = (top, &arc) {
             body = arc_trim(&body, ax, t, z0, hmax, w);
         } else if top.is_some() || base.is_some() {
@@ -1410,15 +1407,20 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
             };
             body = body.subtract(&p, TOL);
         }
+        // a joint piece may reach past the faces of the wall, its openings do not
+        let (s0, s1) = match lw.pieces.get(&id) {
+            Some(p) if p.fillers.iter().any(|f| f.0 as i64 == k) => p.band,
+            _ => (-w, w),
+        };
         for &(along, width, sill, oh) in &ops {
             if width <= 0.0 || oh <= 0.0 {
                 continue;
             }
             let r = [
-                at(along, -w, 0.0),
-                at(along + width, -w, 0.0),
-                at(along + width, w, 0.0),
-                at(along, w, 0.0),
+                at(along, s0, 0.0),
+                at(along + width, s0, 0.0),
+                at(along + width, s1, 0.0),
+                at(along, s1, 0.0),
             ];
             let r2: Vec<V2> = match &arc {
                 Some(ax) => ax.opening_ring(along, width, 0.0, ax.radius + w).to_vec(),
@@ -2360,8 +2362,8 @@ fn element_sig(db: &Connection, kind: &str, id: i64, shapes: &mut crate::cuts::S
         dump(db, q, id, &mut s)?;
     }
     if kind == "wall" {
-        // which wall gives way where two run through each other; the word sets earlier figures apart
-        s.push_str("crossed\n");
+        // which wall gives way where two run through each other; the words set earlier figures apart
+        s.push_str("crossed, openings at joints\n");
         for t in ["wall_layer_flag", "wall_join", "wall_stack"] {
             if crate::wall_edit::has_table(db, t)? {
                 dump(db, &format!("SELECT * FROM {t} ORDER BY 1,2"), id, &mut s)?;
