@@ -235,86 +235,58 @@ pub(super) fn clash_grade(volume: f64, lo: [f64; 3], hi: [f64; 3]) -> (Severity,
 }
 
 /// Floors that lie in each other and beams that lie along one another. Where a floor or a beam
-/// meets a wall, a column or a roof is how it is carried, so those pairs are not asked; the
-/// copies the duplicates rule reports are left to it.
-fn lying_in_each_other(m: &Model, scope: &CheckScope) -> Result<Vec<ClashHit>, Error> {
-    // a floor seam or two beams touching within this are the drawing, not doubled material
+/// meets a wall, a column or a roof is how it is carried, so those pairs are not asked; identical
+/// copies are the duplicates rule's.
+fn lying_in_each_other(m: &Model) -> Result<Vec<ClashHit>, Error> {
+    // narrower than this in plan, two floor outlines only miss each other by the drawing
     const LAP: f64 = 0.05;
-    const SIDE: f64 = 0.01;
     // shorter than this, two beams on one line only meet at their joint
     const ALONG: f64 = 0.1;
-    // side a is what the scope names, side b the whole model
-    let find = |cat: &str| -> Result<Vec<ClashHit>, Error> {
-        let mut a = ClashSide::cats(&[cat]);
-        match scope {
-            CheckScope::All => {}
-            CheckScope::Level(l) => a.level = Some(*l),
-            CheckScope::Elements(list) => {
-                let only: Vec<ElKey> = list.iter().filter(|k| k.0 == cat).cloned().collect();
-                if only.is_empty() {
-                    return Ok(vec![]);
-                }
-                a.only = Some(only);
-            }
-        }
-        m.clash_find(&ClashParams { a, b: ClashSide::cats(&[cat]), tolerance: 0.02, ..ClashParams::default() })
+    let same = |cat: &str| ClashParams {
+        a: ClashSide::cats(&[cat]),
+        b: ClashSide::cats(&[cat]),
+        tolerance: 0.02,
+        ..ClashParams::default()
+    };
+    let mut out = vec![];
+    let mut st = m.db.prepare("SELECT x, y FROM slab_vertex WHERE slab=?1 ORDER BY ring, idx")?;
+    let mut outline = |id: i64| -> Result<Vec<(f64, f64)>, Error> {
+        let rows = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        let ring = rows.collect::<Result<_, _>>()?;
+        Ok(ring)
     };
     let mut joined = m.db.prepare(
-        "SELECT EXISTS(SELECT 1 FROM geom_join WHERE winner_kind=?1 AND loser_kind=?1 \
-         AND ((winner=?2 AND loser=?3) OR (winner=?3 AND loser=?2)))",
+        "SELECT EXISTS(SELECT 1 FROM geom_join WHERE winner_kind='slab' AND loser_kind='slab' \
+         AND ((winner=?1 AND loser=?2) OR (winner=?2 AND loser=?1)))",
     )?;
-    let mut is_joined = |kind: &str, a: i64, b: i64| joined.query_row(rusqlite::params![kind, a, b], |r| r.get::<_, bool>(0));
-    let mut out = vec![];
-    // what the duplicates rule groups by: the level and the outer outline to 1 mm
-    let mut level = m.db.prepare("SELECT level FROM slab WHERE id=?1")?;
-    let mut ring = m.db.prepare("SELECT printf('%.3f,%.3f', x, y) FROM slab_vertex WHERE slab=?1 AND ring=0 ORDER BY idx")?;
-    let mut outline = |id: i64| -> Result<(i64, Vec<String>), Error> {
-        let l = level.query_row([id], |r| r.get(0))?;
-        let rows = ring.query_map([id], |r| r.get(0))?;
-        let points = rows.collect::<Result<_, _>>()?;
-        Ok((l, points))
-    };
-    for h in find("slab")? {
-        let (high, long) = (h.hi[2] - h.lo[2], (h.hi[0] - h.lo[0]).max(h.hi[1] - h.lo[1]));
-        // area over length is the width of a seam at any angle; a box around it is not
-        if high <= SIDE || h.volume / (high * long) <= LAP {
+    for h in m.clash_find(&same("slab"))? {
+        if h.hi[0] - h.lo[0] <= LAP || h.hi[1] - h.lo[1] <= LAP {
             continue;
         }
-        if is_joined("slab", h.a.1, h.b.1)? || outline(h.a.1)? == outline(h.b.1)? {
+        if joined.query_row([h.a.1, h.b.1], |r| r.get::<_, bool>(0))? || outline(h.a.1)? == outline(h.b.1)? {
             continue;
         }
         out.push(h);
     }
-    let mut st = m.db.prepare(
-        "SELECT level, printf('%.3f,%.3f,%.3f,%.3f,%.3f,%.3f', ax, ay, az, bx, by, bz), \
-         ax, ay, az, bx, by, bz FROM beam WHERE id=?1 AND bulge=0",
-    )?;
-    let mut axis = |id: i64| {
-        st.query_row([id], |r| {
-            let same: (i64, String) = (r.get(0)?, r.get(1)?);
-            let a: [f64; 3] = [r.get(2)?, r.get(3)?, r.get(4)?];
-            let b: [f64; 3] = [r.get(5)?, r.get(6)?, r.get(7)?];
-            Ok((same, a, b))
-        })
-        .ok()
+    let mut st = m.db.prepare("SELECT ax, ay, az, bx, by, bz FROM beam WHERE id=?1 AND bulge=0")?;
+    let mut axis = |id: i64| -> Option<([f64; 3], [f64; 3])> {
+        st.query_row([id], |r| Ok(([r.get(0)?, r.get(1)?, r.get(2)?], [r.get(3)?, r.get(4)?, r.get(5)?]))).ok()
     };
-    for h in find("beam")? {
-        let (Some((one, a, b)), Some((two, c, d))) = (axis(h.a.1), axis(h.b.1)) else { continue };
+    for h in m.clash_find(&same("beam"))? {
+        let (Some((a, b)), Some((c, d))) = (axis(h.a.1), axis(h.b.1)) else { continue };
         let sub = |p: [f64; 3], q: [f64; 3]| [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
         let dot = |p: [f64; 3], q: [f64; 3]| p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
         let (u, v) = (sub(b, a), sub(d, c));
         let (lu, lv) = (dot(u, u).sqrt(), dot(v, v).sqrt());
-        if one == two || lu < 1e-3 || lv < 1e-3 || dot(u, v).abs() < 0.9999 * lu * lv {
+        if lu < 1e-3 || lv < 1e-3 || dot(u, v).abs() < 0.9999 * lu * lv {
+            continue;
+        }
+        let near = |p: [f64; 3], q: [f64; 3]| dot(sub(p, q), sub(p, q)) < 1e-6;
+        if (near(a, c) && near(b, d)) || (near(a, d) && near(b, c)) {
             continue;
         }
         let (t0, t1) = (dot(sub(c, a), u) / lu, dot(sub(d, a), u) / lu);
-        let along = t0.max(t1).min(lu) - t0.min(t1).max(0.0);
-        if along <= ALONG || is_joined("beam", h.a.1, h.b.1)? {
-            continue;
-        }
-        // the height they share, without what a slope adds to the box
-        let high = h.hi[2] - h.lo[2] - along * u[2].abs() / lu;
-        if high > SIDE && h.volume / (along * high) > SIDE {
+        if t0.max(t1).min(lu) - t0.min(t1).max(0.0) > ALONG {
             out.push(h);
         }
     }
@@ -394,13 +366,14 @@ impl CheckRule for Clashes {
                 Measure::new(h.volume, 0.0, "m3"),
             );
         }
-        // a sink of its own: many doubled floors must not use up the cap of the stairs and runs
-        s.done();
-        let mut s = Sink::new(out, self.id());
-        for h in lying_in_each_other(m, scope)? {
+        for h in lying_in_each_other(m)? {
+            let (a, b) = (model_key(&h.a), model_key(&h.b));
+            if !(w.has(&a.0, a.1) || w.has(&b.0, b.1)) || w.level.is_some_and(|l| h.level.is_some_and(|hit| l != hit)) {
+                continue;
+            }
             s.add(
                 Severity::Warning,
-                vec![model_key(&h.a), model_key(&h.b)],
+                vec![a, b],
                 Some(h.at()),
                 "ai.check.clash",
                 vec![("a", h.a.0.clone()), ("b", h.b.0.clone())],
@@ -408,8 +381,6 @@ impl CheckRule for Clashes {
                 Measure::new(h.volume, 0.0, "m3"),
             );
         }
-        s.done();
-        let mut s = Sink::new(out, self.id());
         for (stair, slab, at, clear) in stair_hits(m, &w)? {
             s.add(
                 Severity::Warning,
