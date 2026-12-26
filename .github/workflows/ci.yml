@@ -395,6 +395,14 @@ jobs:
           set -o pipefail
           cargo test --locked --release -p ddc-app --test release_budgets -- --nocapture 2>&1 | tee budget.log | tail -n 20
           grep -q "^test release::conflict_check_budget ... ok" budget.log
+      # the gate runs a fixed short seed list; the long one runs in full and nightly runs
+      - name: undo after random multi-edit steps (long seed list)
+        if: needs.plan.outputs.full == 'true'
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --locked --release -p ddc-model --test undo_exact -- --ignored 2>&1 | tee undo.log | tail -n 40
+          grep -q "^test undo_exact_random_edits_long ... ok" undo.log
 
   uq:
     name: uq quality bench (advisory)

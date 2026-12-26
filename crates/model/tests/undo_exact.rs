@@ -14,6 +14,7 @@ struct House {
     walls: [i64; 4],
     slab: i64,
     roof: i64,
+    room: i64,
     spec: RoofSpec,
 }
 
@@ -32,13 +33,13 @@ fn house(name: &str) -> House {
         let w = WallSpec { a: pts[i], b: pts[(i + 1) % 4], level: l2, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
         m.add_wall(&w).unwrap()
     });
-    m.add_room(&RoomSpec { level: l2, name: "R".into(), number: "1".into(), point: (4.0, 3.0), height: 3.0 }).unwrap();
+    let room = m.add_room(&RoomSpec { level: l2, name: "R".into(), number: "1".into(), point: (4.0, 3.0), height: 3.0 }).unwrap();
     let st = m.add_slab_type("roof", &[LayerSpec { material: "tile".into(), thickness: 0.2 }]).unwrap();
     let slab = m.add_slab(&SlabSpec { level: l2, slab_type: st, offset: 0.0, outer: pts.to_vec(), holes: vec![] }).unwrap();
     let spec = gable(top, st, 30.0);
     let roof = m.add_roof(&spec).unwrap();
     m.set_roof_walls(roof, &walls).unwrap();
-    House { m, path, l2, top, far, walls, slab, roof, spec }
+    House { m, path, l2, top, far, walls, slab, roof, room, spec }
 }
 
 fn gable(level: i64, slab_type: i64, slope: f64) -> RoofSpec {
@@ -227,7 +228,7 @@ fn draw(seed: &mut u64, n: usize) -> usize {
     ((*seed >> 33) % n as u64) as usize
 }
 
-fn pick(h: &House, seed: &mut u64) -> Edit {
+fn pick(h: &House, door: i64, seed: &mut u64) -> Edit {
     let w = h.walls[draw(seed, 4)];
     let step = draw(seed, 5) as f64 * 0.1 - 0.2;
     let (a, b, t): ((f64, f64), (f64, f64), i64) = h
@@ -237,7 +238,7 @@ fn pick(h: &House, seed: &mut u64) -> Edit {
         .unwrap();
     let spec = WallSpec { a, b, level: h.l2, base_offset: 0.0, height: 3.0 + step, wall_type: t, offset0: None };
     let opening = OpeningSpec { along: 2.0 + step, width: 1.0, height: 1.2, sill: 0.9, kind: "window".into() };
-    match draw(seed, 9) {
+    match draw(seed, 13) {
         0 => Edit::Level { id: h.top, name: "Roof".into(), elevation: 6.0 + step * 3.0 },
         1 => Edit::Level { id: h.l2, name: "L2".into(), elevation: 3.0 + step },
         2 => Edit::Roof { id: h.roof, offset: step + 0.3, overhang: 0.3, fascia: 0.0 },
@@ -246,32 +247,51 @@ fn pick(h: &House, seed: &mut u64) -> Edit {
         5 => Edit::NewWall { spec: WallSpec { a, b: (a.0 + 2.0 + step, a.1 + 2.0), ..spec }, bulge: 0.0 },
         6 => Edit::NewOpening { wall: w, spec: opening, swing: Swing { side: false, hinge: false } },
         7 => Edit::NewRoom(RoomSpec { level: h.l2, name: "S".into(), number: "2".into(), point: (2.0 + step, 2.0), height: 2.8 }),
+        8 => Edit::Delete { table: "opening", id: door },
+        9 => Edit::DeleteRoom(h.room),
+        10 => Edit::SlabBoundary { id: h.slab, outer: vec![(0.0, 0.0), (8.0 + step, 0.0), (8.0 + step, 6.0), (0.0, 6.0)], holes: vec![] },
+        11 => Edit::Delete { table: "slab", id: h.slab },
         _ => Edit::Slab { id: h.slab, level: h.l2, slab_type: h.spec.slab_type, offset: step },
     }
 }
 
-/// Two to five edits in one step, with undo, redo and undo again.
-#[test]
-fn undo_exact_random_edits_in_one_step() {
-    let (mut out, mut ran) = (vec![], 0);
-    for case in 0..120u64 {
-        let mut seed = case + 1;
+/// One undo step: the edits, then the roof delete when asked.
+fn run(m: &mut Model, edits: &[Edit], drop_roof: Option<i64>) -> Result<(), Error> {
+    m.step(|m| {
+        m.apply_edits(edits)?;
+        drop_roof.map_or(Ok(()), |r| m.delete_roof(r))
+    })
+    .map(|_| ())
+}
+
+/// Two to five edits in one step, with undo, redo and undo again, for each seed.
+fn random_steps(seeds: std::ops::Range<u64>) {
+    let (mut out, mut ran, total) = (vec![], 0, seeds.end - seeds.start);
+    for case in seeds {
+        let mut seed = case;
         let mut h = house(&format!("random{case}"));
-        h.m.add_opening(h.walls[0], &OpeningSpec { along: 1.5, width: 0.9, height: 2.1, sill: 0.0, kind: "door".into() }).unwrap();
-        let edits: Vec<Edit> = (0..2 + draw(&mut seed, 4)).map(|_| pick(&h, &mut seed)).collect();
+        let door = h.m.add_opening(h.walls[0], &OpeningSpec { along: 1.5, width: 0.9, height: 2.1, sill: 0.0, kind: "door".into() }).unwrap();
+        let edits: Vec<Edit> = (0..2 + draw(&mut seed, 4)).map(|_| pick(&h, door, &mut seed)).collect();
+        let drop_roof = (draw(&mut seed, 4) == 0).then_some(h.roof);
         let before = project(&h.m);
-        if h.m.apply_edits(&edits).is_ok() {
+        if run(&mut h.m, &edits, drop_roof).is_ok() {
             ran += 1;
             let after = project(&h.m);
             h.m.undo().unwrap();
             let mut bad = vec![];
             differs(&project(&h.m), &before, "undo", "", &mut bad);
             if bad.is_empty() {
-                h.m.apply_edits(&edits).unwrap();
+                run(&mut h.m, &edits, drop_roof).unwrap();
                 differs(&project(&h.m), &after, "redo", "", &mut bad);
                 h.m.undo().unwrap();
                 differs(&project(&h.m), &before, "undo after redo", "", &mut bad);
             }
+            if !bad.is_empty() {
+                out.push(format!("case {case} roof deleted {} {edits:?}:\n{}", drop_roof.is_some(), bad.join("\n")));
+            }
+        } else {
+            let mut bad = vec![];
+            differs(&project(&h.m), &before, "refused step", "", &mut bad);
             if !bad.is_empty() {
                 out.push(format!("case {case} {edits:?}:\n{}", bad.join("\n")));
             }
@@ -280,6 +300,17 @@ fn undo_exact_random_edits_in_one_step() {
         drop(h.m);
         let _ = std::fs::remove_file(path);
     }
-    assert!(ran >= 40, "only {ran} cases were valid");
+    assert!(ran * 4 >= total, "only {ran} of {total} cases were valid");
     assert!(out.is_empty(), "{} of {ran} cases:\n{}", out.len(), out[..out.len().min(4)].join("\n"));
+}
+
+#[test]
+fn undo_exact_random_edits_in_one_step() {
+    random_steps(1..161);
+}
+
+#[test]
+#[ignore = "nightly: many more seeds"]
+fn undo_exact_random_edits_long() {
+    random_steps(161..3001);
 }
