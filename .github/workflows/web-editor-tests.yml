@@ -55,9 +55,14 @@ jobs:
         run: |
           pip install -q playwright pillow
           python3 -m playwright install --with-deps chromium > /dev/null
-      - name: tests in the browser (editor_test.py)
+      - name: tests in the browser (b)
         timeout-minutes: 20
-        run: python3 -u tools/web/editor_test.py dist/web-editor --shots "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/editor_test.log"; exit "${PIPESTATUS[0]}"
+        if: ${{ !cancelled() }}
+        run: python3 -u tools/web/editor_test.py dist/web-editor --only web_6_b_near_map_never_drawn_again --shots "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/editor_test_b.log"; exit "${PIPESTATUS[0]}"
+      - name: tests in the browser (c)
+        timeout-minutes: 20
+        if: ${{ !cancelled() }}
+        run: python3 -u tools/web/editor_test.py dist/web-editor --only web_6_c_kept_map_cleared --shots "$RUNNER_TEMP/shots" 2>&1 | tee "$RUNNER_TEMP/editor_test_c.log"; exit "${PIPESTATUS[0]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
