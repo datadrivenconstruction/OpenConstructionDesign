@@ -70,7 +70,7 @@ pub(super) fn step(app: &mut EditorApp, ctx: &egui::Context) {
         app.roof_pass.settle(key, 0, roofed);
         return;
     }
-    if busy(app, ctx) {
+    if false && busy(app, ctx) {
         app.roof_pass.want = Some((key, None));
         ctx.request_repaint_after(BUSY);
         return;
