@@ -1,43 +1,126 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! What ties a floor to the walls around and on it.
+//! A floor follows the walls its edges were drawn along; walls standing on it follow its height.
 
-use crate::{Edit, LayerSpec, Model, SlabSpec, WallSide, WallSpec};
+use crate::{Edit, LayerSpec, Model, OpeningSpec, SlabSpec, WallSide, WallSpec};
 
-#[test]
-fn a_floor_drawn_along_walls_is_tied_to_nothing() {
+const RECT: [(f64, f64); 4] = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+
+struct Room {
+    m: Model,
+    lv: i64,
+    wt: i64,
+    st: i64,
+    walls: Vec<i64>,
+}
+
+fn room() -> Room {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
     let layer = |t| LayerSpec { material: "c".into(), thickness: t };
     let wt = m.add_wall_type("w", &[layer(0.2)]).unwrap();
     let st = m.add_slab_type("f", &[layer(0.2)]).unwrap();
-    let c = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
-    let walls: Vec<i64> = (0..4)
-        .map(|k| {
-            let s = WallSpec { a: c[k], b: c[(k + 1) % 4], level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
-            m.add_wall(&s).unwrap()
-        })
-        .collect();
-    // as the floor tool makes it: the outline only
-    let slab = m.add_slab(&SlabSpec { level: lv, slab_type: st, offset: 0.0, outer: c.to_vec(), holes: vec![] }).unwrap();
-    assert!(m.boundary_links(crate::SketchHost::Slab(slab)).unwrap().is_empty());
+    let mut r = Room { m, lv, wt, st, walls: vec![] };
+    r.walls = (0..4).map(|k| r.wall(RECT[k], RECT[(k + 1) % 4])).collect();
+    r
+}
 
-    let before = m.slab_rings(slab).unwrap();
-    m.set_wall_axis(walls[1], (7.0, 0.0), (7.0, 4.0)).unwrap();
-    assert_eq!(m.slab_rings(slab).unwrap(), before, "the outline stays when the wall moves");
+impl Room {
+    fn wall(&mut self, a: (f64, f64), b: (f64, f64)) -> i64 {
+        let s = WallSpec { a, b, level: self.lv, base_offset: 0.0, height: 3.0, wall_type: self.wt, offset0: None };
+        self.m.add_wall(&s).unwrap()
+    }
+    fn slab(&mut self, outer: &[(f64, f64)]) -> i64 {
+        let s = SlabSpec { level: self.lv, slab_type: self.st, offset: 0.0, outer: outer.to_vec(), holes: vec![] };
+        self.m.add_slab(&s).unwrap()
+    }
+    fn offset(&mut self, slab: i64, offset: f64) {
+        let e = Edit::Slab { id: slab, level: self.lv, slab_type: self.st, offset };
+        self.m.apply_edits(&[e]).unwrap();
+    }
+    /// (base offset, height) of a wall.
+    fn z(&self, wall: i64) -> (f64, f64) {
+        let q = "SELECT base_offset, height FROM wall WHERE id=?1";
+        self.m.sql().query_row(q, [wall], |r| Ok((round(r.get(0)?), round(r.get(1)?)))).unwrap()
+    }
+    fn sill(&self, opening: i64) -> f64 {
+        let q = "SELECT sill FROM opening WHERE id=?1";
+        self.m.sql().query_row(q, [opening], |r| Ok(round(r.get(0)?))).unwrap()
+    }
+    fn open(&mut self, wall: i64, kind: &str, sill: f64, height: f64) -> i64 {
+        let o = OpeningSpec { along: 1.0, width: 0.9, sill, height, kind: kind.into() };
+        self.m.add_opening(wall, &o).unwrap()
+    }
+    fn links(&self, slab: i64) -> usize {
+        self.m.boundary_links(crate::SketchHost::Slab(slab)).unwrap().len()
+    }
+}
 
-    // a lowered floor takes no wall with it
-    let lower = |m: &mut Model, offset| {
-        m.apply_edits(&[Edit::Slab { id: slab, level: lv, slab_type: st, offset }]).unwrap();
-    };
-    lower(&mut m, -0.5);
-    assert_eq!(m.wall_base_profile(walls[0]).unwrap(), None);
+fn round(v: f64) -> f64 {
+    (v * 1e6).round() / 1e6
+}
 
-    // only a wall attached by hand follows
-    m.attach_wall_to_slab(walls[0], WallSide::Base, slab).unwrap();
-    let base = m.wall_base_profile(walls[0]).unwrap();
-    assert!(base.is_some());
-    lower(&mut m, -0.8);
-    assert_ne!(m.wall_base_profile(walls[0]).unwrap(), base);
-    assert_eq!(m.wall_base_profile(walls[2]).unwrap(), None);
+#[test]
+fn a_floor_drawn_along_walls_follows_them() {
+    let mut r = room();
+    let slab = r.slab(&RECT);
+    assert_eq!(r.links(slab), 4);
+    let before = r.m.slab_rings(slab).unwrap();
+    r.m.set_wall_axis(r.walls[1], (7.0, 0.0), (7.0, 4.0)).unwrap();
+    let after = r.m.slab_rings(slab).unwrap();
+    assert!(after[0].iter().filter(|p| (p.0 - 7.0).abs() < 1e-9).count() == 2, "{after:?}");
+    r.m.undo().unwrap();
+    assert_eq!(r.m.slab_rings(slab).unwrap(), before);
+}
+
+#[test]
+fn an_edge_off_the_wall_or_between_two_walls_is_not_linked() {
+    let mut r = room();
+    let inset = r.slab(&[(0.5, 0.5), (5.5, 0.5), (5.5, 3.5), (0.5, 3.5)]);
+    assert_eq!(r.links(inset), 0);
+    r.wall((0.0, 0.0), (6.0, 0.0));
+    let twice = r.slab(&RECT);
+    assert_eq!(r.links(twice), 3, "the doubled wall is ambiguous");
+}
+
+#[test]
+fn walls_on_a_floor_follow_its_height() {
+    let mut r = room();
+    let slab = r.slab(&RECT);
+    let door = r.open(r.walls[0], "door", 0.0, 2.1);
+    let window = r.open(r.walls[2], "window", 0.9, 1.2);
+    r.offset(slab, -0.5);
+    for &w in &r.walls {
+        assert_eq!(r.z(w), (-0.5, 3.5));
+    }
+    assert_eq!((r.sill(door), r.sill(window)), (0.0, 1.4));
+    r.m.undo().unwrap();
+    assert_eq!((r.z(r.walls[0]), r.sill(window)), ((0.0, 3.0), 0.9));
+    // a redo repeats the edit
+    r.offset(slab, -0.5);
+    assert_eq!((r.z(r.walls[0]), r.sill(window)), ((-0.5, 3.5), 1.4));
+}
+
+#[test]
+fn a_wall_whose_opening_would_not_fit_stays() {
+    let mut r = room();
+    let slab = r.slab(&RECT);
+    r.open(r.walls[0], "door", 0.0, 2.8);
+    r.open(r.walls[2], "window", 0.3, 1.2);
+    r.offset(slab, 0.5);
+    assert_eq!(r.z(r.walls[0]), (0.0, 3.0), "the door would be taller than the wall");
+    assert_eq!(r.z(r.walls[2]), (0.0, 3.0), "the sill would be below the floor");
+    assert_eq!(r.z(r.walls[1]), (0.5, 2.5));
+}
+
+#[test]
+fn attached_and_partly_standing_walls_are_left_to_themselves() {
+    let mut r = room();
+    let slab = r.slab(&RECT);
+    let out = r.wall((3.0, 2.0), (9.0, 2.0));
+    r.m.attach_wall_to_slab(r.walls[0], WallSide::Base, slab).unwrap();
+    r.offset(slab, -0.5);
+    assert_eq!(r.z(r.walls[0]), (0.0, 3.0));
+    assert_eq!(r.z(out), (0.0, 3.0));
+    assert_eq!(r.z(r.walls[1]), (-0.5, 3.5));
 }
