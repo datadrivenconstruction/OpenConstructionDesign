@@ -36,7 +36,6 @@ impl ShadowKey {
 /// What else moves or hides casters in the shadow pass.
 #[derive(Clone, Copy, Default, PartialEq)]
 struct Casters {
-    timeline: u32,
     wind: [f32; 2],
     realistic: bool,
 }
@@ -45,7 +44,6 @@ impl Casters {
     /// The window's wind clock always runs; it moves nothing where no leaves are.
     fn of(u: &FrameUniforms, leafy: bool) -> Self {
         Self {
-            timeline: u.sel_n[3],
             wind: if leafy && u.wind[0] > 0.0 { [u.wind[0], u.wind[1]] } else { [0.0; 2] },
             realistic: u.tone[3] > 0.5,
         }
@@ -98,11 +96,14 @@ fn reaches(cam: &[[f32; 4]; 4], boxes: &[Aabb]) -> bool {
 #[derive(Clone, Default)]
 pub(crate) struct Drawn {
     casters: Casters,
-    /// A map left alone by a step holds none of the elements that moved in it.
-    pose: Pose,
+    /// The timeline step of the last frame.
+    step: u32,
+    /// The step the maps show, and where it had the elements. A map left alone by a later step
+    /// holds none of the elements that moved in it.
+    shown: (u32, Pose),
     /// The eye each map was drawn for: the gaps of a leafy crown turn with it (`leaf_cut`).
     eye: [Vec3; MAX_CASCADES],
-    /// Some map is older than the frame's camera asks for.
+    /// Some map is older than the frame's camera or timeline asks for.
     pub held: bool,
 }
 
@@ -111,7 +112,7 @@ impl Drawn {
     /// keeps the shadow of its crowns.
     pub fn stale(&self, u: &FrameUniforms) -> bool {
         let now = Casters::of(u, false);
-        (now.timeline, now.realistic) != (self.casters.timeline, self.casters.realistic)
+        self.step != u.sel_n[3] || now.realistic != self.casters.realistic
     }
 }
 
@@ -120,6 +121,8 @@ pub(crate) type Redraw = [bool; MAX_CASCADES];
 
 /// `old`: the key the atlas was drawn with. `hold`: while only the camera moves the near maps stay
 /// as they are, and what they miss is read from the last map, which covers everything visible.
+/// `lazy`: under a still camera timeline steps that follow one another leave every map as it is;
+/// the first frame without a new step draws them.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn plan(
     drawn: &mut Drawn,
@@ -130,20 +133,31 @@ pub(crate) fn plan(
     eye: Vec3,
     leafy: bool,
     hold: bool,
+    lazy: bool,
 ) -> Redraw {
     let casters = Casters::of(u, leafy);
     let n = now.csm_far[3] as usize;
-    let others = Casters { timeline: casters.timeline, ..drawn.casters };
-    let old = old.filter(|k| n > 1 && k.same_scene(now) && others == casters);
-    let stepped = if drawn.casters == casters { Some(vec![]) } else { old.and_then(|_| bodies.moved(&drawn.pose)) };
-    let mut redraw = [true; MAX_CASCADES];
+    let step = u.sel_n[3];
+    let playing = drawn.step != step;
+    drawn.step = step;
     drawn.held = false;
-    if let (Some(k), Some(stepped)) = (old, stepped) {
+    let old = old.filter(|k| k.same_scene(now));
+    // the sway of the leaves waits with the rest: at rest it draws no map either
+    if lazy && playing && drawn.casters.realistic == casters.realistic && old.is_some_and(|k| k.light_vp == now.light_vp && k.csm == now.csm) {
+        drawn.held = true;
+        return [false; MAX_CASCADES];
+    }
+    let old = old.filter(|_| n > 1 && drawn.casters == casters);
+    let mut redraw = [true; MAX_CASCADES];
+    if let Some(k) = old {
         redraw = [false; MAX_CASCADES];
+        let (at, pose) = &drawn.shown;
+        let stepped = if *at == step { Some(vec![]) } else { bodies.moved(pose) };
         for i in 0..n {
             let turned = leafy && drawn.eye[i] != eye;
             let moved = k.csm[i] != u.csm[i];
-            redraw[i] = if hold { moved && i + 1 == n } else { moved || turned } || reaches(&k.csm[i], &stepped);
+            let behind = stepped.as_ref().is_none_or(|b| reaches(&k.csm[i], b));
+            redraw[i] = behind || if hold { moved && i + 1 == n } else { moved || turned };
             if !redraw[i] {
                 drawn.held |= moved || turned;
                 u.csm[i] = k.csm[i];
@@ -151,7 +165,7 @@ pub(crate) fn plan(
         }
     }
     drawn.casters = casters;
-    drawn.pose = bodies.pose.clone();
+    drawn.shown = (step, bodies.pose.clone());
     for (e, _) in drawn.eye.iter_mut().zip(redraw).filter(|(_, r)| *r) {
         *e = eye;
     }
@@ -247,9 +261,9 @@ mod tests {
         let mut u = FrameUniforms::new(&crate::OrbitCamera::default(), 1.0, None);
         let first = key(1.0, 5.0);
         u.csm = first.csm;
-        assert_eq!(plan(&mut drawn, STILL, None, &first, &mut u, Vec3::ZERO, leafy, hold), [true; MAX_CASCADES]);
+        assert_eq!(plan(&mut drawn, STILL, None, &first, &mut u, Vec3::ZERO, leafy, hold, false), [true; MAX_CASCADES]);
         u.csm = now.csm;
-        let r = plan(&mut drawn, STILL, Some(&first), now, &mut u, eye, leafy, hold);
+        let r = plan(&mut drawn, STILL, Some(&first), now, &mut u, eye, leafy, hold, false);
         (r, drawn.held, u.csm[0][0][0])
     }
 
@@ -279,10 +293,10 @@ mod tests {
             let mut u = FrameUniforms::new(&crate::OrbitCamera::default(), 1.0, None);
             u.csm = k.csm;
             u.wind = [0.06, 1.0, 0.0, 0.0];
-            plan(&mut drawn, STILL, None, &k, &mut u, Vec3::ZERO, leafy, hold);
+            plan(&mut drawn, STILL, None, &k, &mut u, Vec3::ZERO, leafy, hold, false);
             u.wind[1] = 2.0;
             assert!(!drawn.stale(&u));
-            assert_eq!(plan(&mut drawn, STILL, Some(&k), &k, &mut u, Vec3::ZERO, leafy, hold), want, "leaves {leafy}");
+            assert_eq!(plan(&mut drawn, STILL, Some(&k), &k, &mut u, Vec3::ZERO, leafy, hold, false), want, "leaves {leafy}");
             u.tone[3] = 1.0 - u.tone[3];
             assert!(drawn.stale(&u), "another style");
         }
@@ -321,11 +335,11 @@ mod tests {
             let mut u = FrameUniforms::new(&crate::OrbitCamera::default(), 1.0, None);
             u.csm = k.csm;
             u.sel_n[3] = 1;
-            plan(&mut drawn, Bodies { pose: from, boxes }, None, &k, &mut u, Vec3::ZERO, wind, false);
+            plan(&mut drawn, Bodies { pose: from, boxes }, None, &k, &mut u, Vec3::ZERO, wind, false, false);
             u.sel_n[3] = 2;
             u.wind[0] = if wind { 0.06 } else { 0.0 };
             assert!(drawn.stale(&u));
-            let r = plan(&mut drawn, Bodies { pose: to, boxes }, Some(&k), &k, &mut u, Vec3::ZERO, wind, false);
+            let r = plan(&mut drawn, Bodies { pose: to, boxes }, Some(&k), &k, &mut u, Vec3::ZERO, wind, false, false);
             assert!(!drawn.stale(&u), "one step, one frame");
             r
         };
@@ -343,6 +357,24 @@ mod tests {
             assert_eq!(step(&from, &to, b, false), want, "{what}");
         }
         let gone = pose(1, off(0.0, 0.0));
+        // steps in a row wait for the first frame without one; a turned camera does not wait
+        let mut drawn = Drawn::default();
+        let mut u = FrameUniforms::new(&crate::OrbitCamera::default(), 1.0, None);
+        u.csm = k.csm;
+        let mut frame = |tag, pose: &Pose, now: &ShadowKey| {
+            u.sel_n[3] = tag;
+            u.csm = now.csm;
+            let r = plan(&mut drawn, Bodies { pose, boxes: b }, Some(&k), now, &mut u, Vec3::ZERO, false, false, true);
+            (r, drawn.held)
+        };
+        let far = pose(2, off(0.0, 0.5));
+        assert_eq!(frame(0, &None, &ShadowKey { generation: 9, ..k }), ([true; 3], false), "another scene");
+        assert_eq!(frame(1, &gone, &k), ([false; 3], true));
+        assert_eq!(frame(2, &far, &k), ([false; 3], true));
+        assert_eq!(frame(2, &far, &k), ([false, true, true], false), "the last step against what is drawn");
+        assert_eq!(frame(2, &far, &k), ([false; 3], false));
+        let turned = ShadowKey { csm: [cam(1.5, 1.0), k.csm[1], k.csm[2]], ..k };
+        assert_eq!(frame(3, &None, &turned), ([true; 3], false));
         assert_eq!(step(&None, &gone, None, false), [true; 3], "no boxes");
         assert_eq!(step(&None, &gone, b, true), [true; 3], "leaves sway in every map");
     }

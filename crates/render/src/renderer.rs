@@ -1802,7 +1802,7 @@ impl Renderer {
         self.redraws
     }
 
-    /// A map older than the camera asks for is on screen: the next frame at rest draws it.
+    /// A map older than the camera or the timeline asks for is on screen: the next frame at rest draws it.
     #[cfg(test)]
     pub(crate) fn owes_shadows(&self) -> bool {
         self.shadow_drawn.held
@@ -2701,7 +2701,7 @@ impl Renderer {
             self.shadow_drawn.held = false;
             self.shadow_key = None;
         }
-        // maps held while the camera moved are drawn once it stops
+        // maps held while the camera moved or the timeline played are drawn once it stops
         let owed = (self.shadow_drawn.held && !self.chunks.moving()) || self.shadow_drawn.stale(&u);
         let base_due = self.shadow
             && (owed || self.shadow_base != Some(shadow_base))
@@ -2798,11 +2798,12 @@ impl Renderer {
         let mut redraw = [false; crate::cascades::MAX_CASCADES];
         if shadow_due {
             // pictures that are kept (`set_all_edges`) never read an older map
-            let hold = self.cpu && self.chunks.moving() && self.chunks.inst_edge_px > 0.0;
+            let lazy = self.cpu && self.chunks.inst_edge_px > 0.0;
+            let hold = lazy && self.chunks.moving();
             let old = self.shadow_key.as_ref();
             let boxes = self.elem_boxes.as_ref().filter(|(s, _)| *s == self.scene_serial).map(|(_, b)| &b[..]);
             let bodies = crate::shadow_maps::Bodies { pose: self.anim.state.shown(), boxes };
-            redraw = crate::shadow_maps::plan(&mut self.shadow_drawn, bodies, old, &shadow_now, &mut u, eye, self.leafy, hold);
+            redraw = crate::shadow_maps::plan(&mut self.shadow_drawn, bodies, old, &shadow_now, &mut u, eye, self.leafy, hold, lazy);
             self.shadow_key = Some(crate::shadow_maps::ShadowKey { csm: u.csm, ..shadow_now });
             self.shadow_base = Some(crate::shadow_maps::ShadowKey { csm: u.csm, ..shadow_base });
         } else if let Some(k) = self.shadow_key.filter(|k| k.csm_far[3] > 1.5) {

@@ -320,6 +320,45 @@ fn a_timeline_step_draws_only_the_maps_it_changes() {
     }
 }
 
+/// On a software adapter a playing timeline draws no shadow map; the first frame after its last
+/// step has the picture of a renderer that starts there, and the next ones draw none.
+#[test]
+fn a_playing_timeline_draws_its_shadows_once_it_stops() {
+    for cascades in [1, 2] {
+        let s = site(ALL);
+        let (Some(mut v), Some(mut fresh)) = (views(&s, true), views(&s, true)) else {
+            return gpu_skipped("no picture");
+        };
+        for w in [&mut v, &mut fresh] {
+            w.fx = w.fx.map(|f| FrameFx { cascades, ..f });
+        }
+        for _ in 0..crate::perf::LADDER + 3 {
+            shot(&mut v, 18.0);
+        }
+        let step = |w: &mut Views, z: f32| {
+            let mut a = [ElemAnim::REST; 8];
+            a[TOWER_ELEMENT].offset[2] = z;
+            w.r.set_reveal(Some((&a, &[ElemTint::NONE; 8])));
+        };
+        let drawn = v.r.shadow_draws();
+        for z in [3.0, 6.0, 9.0] {
+            step(&mut v, z);
+            shot(&mut v, 18.0);
+        }
+        assert_eq!(v.r.shadow_draws(), drawn, "{cascades} maps, playing");
+        assert!(v.r.owes_shadows());
+        let got = shot(&mut v, 18.0);
+        assert_eq!(v.r.shadow_draws(), drawn + 1, "{cascades} maps, stopped");
+        step(&mut fresh, 9.0);
+        for _ in 0..crate::perf::LADDER + 3 {
+            shot(&mut fresh, 18.0);
+        }
+        assert_eq!(pixels_off(&got, &shot(&mut fresh, 18.0)), 0, "{cascades} maps");
+        shot(&mut v, 18.0);
+        assert_eq!((v.r.shadow_draws(), v.r.owes_shadows()), (drawn + 1, false), "{cascades} maps, once");
+    }
+}
+
 /// Each pane owes its own maps: the one that turned is exact in its next frame at rest, beside a
 /// still pane and after another pane was drawn alone.
 #[test]
