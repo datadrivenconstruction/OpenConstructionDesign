@@ -356,7 +356,14 @@ pub fn screen_handles(v: &Viewport, ctx: &egui::Context, rect: Rect, aspect: f32
         let free = |p: Pos2, out: &[HandlePos]| free_spot(ctx, rect, p) && out.iter().all(|o| o.screen.distance(p) >= APART_PX);
         // a held handle stays where it was taken
         let held = v.boxed.active() == Some(face);
-        let slots: &[(f32, f32)] = if held { std::slice::from_ref(&v.boxed.slot) } else { &SLOTS };
+        // a face out of the picture keeps its arrow at the edge, not somewhere across the model
+        let slots: &[(f32, f32)] = if held {
+            std::slice::from_ref(&v.boxed.slot)
+        } else if rect.contains(h.screen) {
+            &SLOTS
+        } else {
+            &SLOTS[..1]
+        };
         let found = slots.iter().find_map(|&slot| {
             let at = on_face(b, face, slot, v.turn);
             let p = to_screen(&v.camera, rect, aspect, at)?;

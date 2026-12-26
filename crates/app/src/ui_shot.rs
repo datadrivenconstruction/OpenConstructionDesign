@@ -125,6 +125,7 @@ const ACTIONS: &[&str] = &[
     "drop",
     "assert-grips",
     "assert-no-hover",
+    "away",
     "tap3d",
     "box",
     "seq",
@@ -735,6 +736,9 @@ pub fn run(
                     let p = from + (to - from) * (k as f32 / 12.0);
                     r.pass(&mut app, vec![vec![egui::Event::PointerMoved(p)]], 1);
                 }
+                if which.len() == 2 && app.view.boxed.active().is_none() {
+                    return Err(err(&format!("the press at {from:?} did not take the {which} handle")));
+                }
                 if w.next() == Some("hold") {
                     held = Some(to);
                 } else {
@@ -745,6 +749,8 @@ pub fn run(
                 let at = app.view.screen_of(point3(s, app.ed.elevation)?).ok_or_else(|| err("that point is not in the 3D view"))?;
                 r.pass(&mut app, vec![vec![egui::Event::PointerMoved(at)], vec![btn(at, true)], vec![btn(at, false)]], 2);
             }
+            // the pointer leaves the window: nothing is hovered in the next picture
+            "away" => r.pass(&mut app, vec![vec![egui::Event::PointerGone]], 3),
             "assert-no-hover" => {
                 if app.view.hovered.is_some() || app.view.e3.hover.is_some() {
                     return Err(err("something is hovered while a cut handle is held"));
@@ -1828,7 +1834,7 @@ shot b.png").unwrap_err().contains("line 2"));
             run view.section_plane\nwait 4\nshot plane.png canvas\n\
             run view.section_flip\nwait 4\nshot flipped.png canvas\n\
             run view.section_plane\nwait 4\nshot off.png canvas\n\
-            run view.section_face\ntap3d 3,0,1.5\nwait 4\nshot face.png canvas\n\
+            run view.section_face\ntap3d 3,0,1.5\naway\nwait 4\nshot face.png canvas\n\
             grip plane n:120\nwait 4\nshot face_pulled.png canvas\n\
             run view.section_face\nwait 4\nshot face_off.png canvas\n\
             run view.section_box\nwait 4\ngrip z+ in:0.05 hold\ntype 2500\nsleep 1500\nshot typed.png canvas\nkey enter\ndrop\nsleep 1500\nshot kept.png canvas\n";
@@ -1851,7 +1857,7 @@ shot b.png").unwrap_err().contains("line 2"));
         let _one = crate::ai::render_off::one_picture();
         let dir = std::env::temp_dir().join(format!("ddc_ui_clear_{}", std::process::id()));
         let script = "size 1366x768\nmode rect\nat 0,0\nat 8,5\nkey escape\nmode select\nrun view.3d\nwait 3\n\
-            run view.section_box\nwait 4\nassert-grips\nzoom 2.5\nwait 4\nassert-grips\n";
+            run view.section_box\nwait 4\nassert-grips\nzoom 2.5\nwait 4\nassert-grips\nshot end.png canvas\n";
         run(&rs, "test".into(), script, &dir).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1887,7 +1893,7 @@ shot b.png").unwrap_err().contains("line 2"));
             let dir = std::env::temp_dir().join(format!("ddc_ui_onface_{theme}_{}", std::process::id()));
             let script = format!(
                 "theme {theme}\nsize 1200x800\nmode rect\nat 0,0\nat 6,4\nkey escape\nmode select\nrun view.3d\nwait 3\nquiet\n\
-                 run view.section_face\ntap3d 3,0,1.5\nwait 4\nsleep 1500\nshot fills.png canvas\n\
+                 run view.section_face\ntap3d 3,0,1.5\naway\nwait 4\nsleep 1500\nshot fills.png canvas\n\
                  run view.section_caps\nwait 4\nsleep 1500\nshot plain.png canvas\n"
             );
             let out = run(&rs, "test".into(), &script, &dir).unwrap();
