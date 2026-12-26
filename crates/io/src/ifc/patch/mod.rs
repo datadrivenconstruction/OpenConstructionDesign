@@ -385,6 +385,12 @@ fn fills_opening(model: &Model, comp: i64) -> Result<bool, PatchError> {
         .map_err(failed)
 }
 
+/// A void form only cuts: it is no element of the file.
+fn is_void(model: &Model, id: i64) -> Result<bool, PatchError> {
+    let q = "SELECT EXISTS(SELECT 1 FROM mass WHERE id=?1 AND void<>0)";
+    model.sql().query_row(q, [id], |r| r.get(0)).map_err(failed)
+}
+
 fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
     let mut w = Work::default();
     for c in model.local_changes(source, true).map_err(failed)? {
@@ -392,6 +398,7 @@ fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
         match c.change {
             // the door or window of its opening, which is listed by itself
             ChangeKind::AddedLocally if c.kind == "comp" && fills_opening(model, c.id)? => {}
+            ChangeKind::AddedLocally if c.kind == "mass" && is_void(model, c.id)? => {}
             ChangeKind::AddedLocally => w.added.push((c.kind, c.id)),
             ChangeKind::DeletedLocally => w.deleted.push(guid),
             ChangeKind::Edited => {
