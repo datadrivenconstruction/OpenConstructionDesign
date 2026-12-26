@@ -1976,6 +1976,23 @@ fn by_key(
     // walls first: an opening is reused only on the row of its old host
     gone.sort_by_key(|g| (g.1.table != "wall", g.0));
     let mut own_key = BTreeSet::new();
+    let mut why: BTreeMap<String, usize> = BTreeMap::new();
+    for (rel, r) in &gone {
+        if r.table != "comp" {
+            continue;
+        }
+        let line = match old.get(rel) {
+            None => "no old place".to_string(),
+            Some((floor, was)) => {
+                let same: Vec<u32> = new.iter().filter(|(_, (f, is))| f == floor && was.same(is)).map(|(to, _)| *to).collect();
+                let free = same.iter().filter(|to| !recs.contains_key(*to)).count();
+                let key = same.iter().filter(|to| keys.contains_key(*to)).count();
+                format!("{} host={} same={} free={free} keyed={key}", was.kind, was.host.is_some(), same.len())
+            }
+        };
+        *why.entry(line).or_default() += 1;
+    }
+    eprintln!("GONE comps: {why:?}; records {} kept-by-key {}", s.recs.len(), recs.len());
     for (rel, r) in gone {
         let same = old.get(&rel).and_then(|(floor, was)| {
             let host = was.host.map(|h| s.recs.get(&h).map(|x| x.id));

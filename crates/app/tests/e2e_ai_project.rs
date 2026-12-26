@@ -645,6 +645,8 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     ed.reload().unwrap();
     let before = live_hash(&ed.model);
     let stand9 = stands(&ed);
+    let all9 = diag_all(&ed);
+    let names9 = diag_comp_names(&ed);
 
     // the guard asks before anything is deleted, and declining leaves the model as it was
     turn(&mut s, &mut ed, "twelve floors", Mode::Propose);
@@ -700,6 +702,7 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     let comps = ids(&ed.model, "comp");
     let taken: Vec<_> = stay.iter().filter(|(el, _)| el.0 == "comp" && !comps.contains(&el.1)).collect();
     assert!(taken.is_empty(), "{} components lost: {:?}", taken.len(), &taken[..taken.len().min(5)]);
+||||||| base
     // the row of a key that is gone is reused in the same place only, or deleted and counted
     let stand12 = stands(&ed);
     let mut fate: BTreeMap<(&str, &str), usize> = BTreeMap::new();
@@ -1082,13 +1085,21 @@ fn stairs_shafts_grids_and_the_roof_change_in_place() {
         .unwrap()
     };
     let rows_before: Vec<Vec<String>> = tables.iter().map(|t| rows(&ed, t)).collect();
+    let all = diag_all(&ed);
     turn(&mut s, &mut ed, "taller floors", Mode::Propose);
     let results = tool_results(&provider);
     let (last, err) = results.last().unwrap();
     assert!(!err, "{last}");
     let reply = parsed(last);
-    assert_eq!(reply["changes"]["deleted"], 0, "{reply}");
-    apply_and_check(&mut s, &mut ed);
+    let names = diag_comp_names(&ed);
+    s.allow_large(true);
+    assert!(s.wait_idle(&mut ed, WAIT));
+    s.apply(&mut ed).unwrap();
+    assert!(s.wait_idle(&mut ed, WAIT));
+    diag_names("taller", &names, &diag_comp_names(&ed));
+    
+    diag_lost("taller", &all, &diag_all(&ed));
+    assert_eq!(reply["changes"]["deleted"], 0, "{:?}", reply["changes"]);
     for (k, t) in tables.iter().enumerate() {
         assert_eq!(ids(&ed.model, t), before[k], "{t} ids");
     }
@@ -1601,5 +1612,59 @@ fn a_gable_house_in_a_garden_is_trimmed_and_its_trees_keep_clear() {
             let d = seg(p, *a, *b);
             assert!(d > r + 0.2, "tree {t}: crown {r:.2} m reaches wall {w} {d:.2} m away");
         }
+    }
+}
+
+/// id -> row text, by table.
+fn diag_all(ed: &Editor) -> BTreeMap<&'static str, BTreeMap<i64, String>> {
+    let tables = ["wall", "opening", "comp", "slab", "room", "stair", "shaft", "grid", "roof", "col", "curtain_wall", "railing", "elec_circuit"];
+    let mut out = BTreeMap::new();
+    for t in tables {
+        let Ok(mut st) = ed.model.sql().prepare(&format!("SELECT * FROM {t} ORDER BY id")) else { continue };
+        let n = st.column_count();
+        let rows = st
+            .query_map([], |r| {
+                let text = (0..n).map(|i| format!("{:?}", r.get_ref(i).unwrap())).collect::<Vec<_>>().join(";");
+                Ok((r.get(0)?, text))
+            })
+            .unwrap()
+            .map(|r| r.unwrap())
+            .collect();
+        out.insert(t, rows);
+    }
+    out
+}
+
+fn diag_lost(what: &str, a: &BTreeMap<&'static str, BTreeMap<i64, String>>, b: &BTreeMap<&'static str, BTreeMap<i64, String>>) {
+    for (t, rows) in a {
+        let lost: Vec<&String> = rows.iter().filter(|(i, _)| !b[t].contains_key(i)).map(|x| x.1).collect();
+        if !lost.is_empty() {
+            let short: Vec<String> = lost.iter().take(2).map(|x| x.chars().take(220).collect()).collect();
+            eprintln!("LOST {what} {t}: {} of {} {short:?}", lost.len(), rows.len());
+        }
+    }
+}
+
+/// Comp id -> (family and type, key or "-", row text).
+fn diag_comp_names(ed: &Editor) -> BTreeMap<i64, (String, String, String)> {
+    let sql = "SELECT c.id, f.name || ' ' || t.name, COALESCE((SELECT CAST(value AS TEXT) FROM prop p WHERE p.kind='comp' AND p.ref=c.id AND p.key=?1), '-'), \
+               l.name || ' ' || c.x || ',' || c.y || ' host ' || IFNULL(c.host, '-') FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family JOIN level l ON l.id=c.level";
+    let Ok(mut st) = ed.model.sql().prepare(sql) else {
+        let sql = sql.replace(" || ' host ' || IFNULL(c.host, '-')", "");
+        let mut st = ed.model.sql().prepare(&sql).unwrap();
+        return st.query_map([ddc_model::KEY_PROP], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?, r.get(3)?)))).unwrap().map(|r| r.unwrap()).collect();
+    };
+    st.query_map([ddc_model::KEY_PROP], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?, r.get(3)?)))).unwrap().map(|r| r.unwrap()).collect()
+}
+
+fn diag_names(what: &str, a: &BTreeMap<i64, (String, String, String)>, b: &BTreeMap<i64, (String, String, String)>) {
+    let mut of: BTreeMap<(&str, bool), (usize, &str, &str)> = BTreeMap::new();
+    for (i, x) in a.iter().filter(|(i, _)| !b.contains_key(i)) {
+        let e = of.entry((x.0.as_str(), x.1 == "-")).or_insert((0, x.1.as_str(), x.2.as_str()));
+        e.0 += 1;
+        let _ = i;
+    }
+    for ((name, unkeyed), (n, key, row)) in of {
+        eprintln!("NAMES {what} {name} unkeyed={unkeyed}: {n} e.g. {key} @ {row}");
     }
 }
