@@ -2057,6 +2057,9 @@ fn close_rooms(
 
 /// Zones of the imported rooms; a zone linked by an earlier import of the source is updated.
 fn zones(db: &Connection, lk: &mut Linker, pl: &Plan, room_ids: &[i64]) -> Result<(), Error> {
+    if !pl.zones.is_empty() {
+        lk.snaps.watermark(db, "zone")?;
+    }
     for z in &pl.zones {
         let linked: Option<i64> = db
             .query_row(
@@ -2067,6 +2070,8 @@ fn zones(db: &Connection, lk: &mut Linker, pl: &Plan, room_ids: &[i64]) -> Resul
             .optional()?;
         let id = match linked {
             Some(id) => {
+                lk.snaps.save(db, "zone", "id", id)?;
+                lk.snaps.save(db, "zone_room", "zone", id)?;
                 db.execute("UPDATE zone SET name=?2 WHERE id=?1", params![id, z.name])?;
                 db.execute("DELETE FROM zone_room WHERE zone=?1", [id])?;
                 id
@@ -2077,6 +2082,7 @@ fn zones(db: &Connection, lk: &mut Linker, pl: &Plan, room_ids: &[i64]) -> Resul
             }
         };
         for r in z.rooms.iter().filter_map(|r| room_ids.get(*r)) {
+            lk.snaps.save_over(db, "zone_room", "room", *r)?;
             db.execute("INSERT OR REPLACE INTO zone_room(room,zone) VALUES (?1,?2)", params![r, id])?;
         }
         if super::super::step::is_global_id(&z.guid) {

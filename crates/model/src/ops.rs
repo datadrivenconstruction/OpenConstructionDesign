@@ -88,6 +88,14 @@ impl Snapshots {
         self.0 .0.insert(0, (sql.to_string(), args));
     }
 
+    /// Before `table WHERE col=id` is written over or anew: undo deletes what stands there, then
+    /// restores what stood there. For tables whose key is no growing row number.
+    pub fn save_over(&mut self, db: &Connection, table: &str, col: &str, id: i64) -> Result<(), Error> {
+        self.save(db, table, col, id)?;
+        self.push_front(&format!("DELETE FROM {table} WHERE {col}=?1"), vec![Value::Integer(id)]);
+        Ok(())
+    }
+
     /// Rows of `table` inserted after this call are deleted by undo (before any restores):
     /// for tables outside the batch's list. Once per table per batch.
     pub fn watermark(&mut self, db: &Connection, table: &str) -> Result<(), Error> {
