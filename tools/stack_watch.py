@@ -31,13 +31,18 @@ def descendants(root):
 
 
 def stacks(root):
+    # the deadline is inside sudo: this user cannot kill what root runs, and a test is stopped while gdb is on it
+    root_run = ["sudo", "-n", "timeout", "-k", "5"]
     if not shutil.which("gdb"):
-        subprocess.run(["sudo", "-n", "apt-get", "install", "-y", "--no-install-recommends", "gdb"], timeout=180)
+        subprocess.run([*root_run, "180", "apt-get", "install", "-y", "--no-install-recommends", "gdb"])
     for pid in descendants(root):
         print(f"--- stack_watch: threads of process {pid}", flush=True)
-        # libtest names each thread after its test, so a hung test is named here
-        subprocess.run(["sudo", "-n", "gdb", "-p", str(pid), "-batch", "-ex", "set pagination off",
-                        "-ex", "thread apply all bt 40"], timeout=120)
+        # the frames name the test function; libtest's thread name is cut at 15 characters
+        try:
+            subprocess.run([*root_run, "60", "gdb", "-p", str(pid), "-batch", "-ex", "set pagination off",
+                            "-ex", "thread apply all bt 40"])
+        except (OSError, subprocess.SubprocessError) as e:
+            print(f"stack_watch: no stacks of {pid}: {e}", flush=True)
 
 
 def main(argv):
