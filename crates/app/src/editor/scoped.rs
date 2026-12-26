@@ -15,7 +15,7 @@ use crate::snap::SnapWall;
 use ddc_geom::{Tol, V2};
 use ddc_model::Model;
 use rusqlite::OptionalExtension;
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// Tables the scoped wall reload follows; others go to `scoped_more::FOLLOWED_MORE` or take
 /// the full reload. `room_qty`: a wall edit regenerates the rooms of its level, and
@@ -270,17 +270,24 @@ impl Editor {
             .flat_map(|(&i, w)| [self.wall_box(&self.walls[i]), self.wall_box(w)])
             .collect();
         // joins that can change: edited walls and walls touching their old or new box; their
-        // joins read only walls touching their own boxes
+        // joins read only walls touching their own boxes, and a crossing those of both walls
         let keep: Vec<usize> = (0..n)
             .filter(|&i| rows.contains_key(&i) || probes.iter().any(|p| touch(p, &boxes[i])))
             .collect();
-        let reach: Vec<[f64; 4]> = keep.iter().map(|&i| boxes[i]).collect();
-        let all: Vec<usize> = if keep.is_empty() {
-            vec![]
+        let (keep, all): (Vec<usize>, Vec<usize>) = if keep.is_empty() {
+            (keep, vec![])
         } else {
-            (0..n)
-                .filter(|&i| reach.iter().any(|r| touch(r, &boxes[i])))
-                .collect()
+            let found: Vec<(i64, [f64; 4])> = boxes.iter().enumerate().map(|(i, b)| (i as i64, *b)).collect();
+            let from = keep.iter().map(|&i| i as i64).collect();
+            let (keep, all) = ddc_geom::crossing::reach(&found, from, Tol::default(), |ids| {
+                let ws: Vec<Wall> = ids
+                    .iter()
+                    .map(|&i| rows.get(&(i as usize)).unwrap_or(&self.walls[i as usize]).clone())
+                    .collect();
+                Ok::<_, ddc_model::Error>((self.strips(&ws), ws.iter().map(|w| w.bulge).collect()))
+            })?;
+            let places = |s: BTreeSet<i64>| s.into_iter().map(|i| i as usize).collect();
+            (places(keep), places(all))
         };
         // quantities: walls of the rewritten `wall_qty` rows (the model regenerates a neighbourhood)
         let mut qty: BTreeSet<usize> = BTreeSet::new();
@@ -324,7 +331,7 @@ impl Editor {
             // the level joined before and the walls outside `all` did not change: a join of
             // `all` that holds means the join of the level holds
             let (rings, j) = if arcs {
-                let Some(r) = arc_rings(&strips, &bulges, &prefs, strips.len()) else {
+                let Some((r, true)) = arc_rings(&strips, &bulges, &prefs, strips.len()) else {
                     return Ok(false);
                 };
                 (Some(r), None)
@@ -336,11 +343,15 @@ impl Editor {
             };
             let z = self.elevation + crate::plan_range::range(self).cut;
             let cut = cut_walls(&self.model);
+            let rel = crate::plan_range::range(self).cut;
+            let mut crossed: HashMap<usize, Vec<Vec<V2>>> =
+                super::crossed_outlines(&self.model, &ids, &strips, &bulges, &prefs, rel).into_iter().collect();
             for &i in &keep {
                 let k = all.binary_search(&i).expect("keep is part of all");
-                let fp = cut_plan(&self.model, cut.as_ref(), cur[k].id, z).unwrap_or_else(|| match &rings {
-                    Some(r) => r[k].clone(),
-                    None => wall_footprint(&strips[k], j.as_ref(), k),
+                let fp = cut_plan(&self.model, cut.as_ref(), cur[k].id, z).unwrap_or_else(|| match (crossed.remove(&k), &rings) {
+                    (Some(c), _) => c,
+                    (None, Some(r)) => r[k].clone(),
+                    (None, None) => wall_footprint(&strips[k], j.as_ref(), k),
                 });
                 plan.push((i, fp));
             }

@@ -13,11 +13,12 @@ use ddc_geom::csg::{ftag, tag_op, Body, BoolOp, LOCAL_BITS};
 use ddc_geom::poly;
 use ddc_geom::{mass as gm, v2, v3, Tol, V2, V3};
 use rusqlite::{params, Connection, OptionalExtension};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 use serde_json::{json, Value};
 
 use crate::ops::Inv;
+use crate::structure::ColumnCut;
 use crate::{CurtainSpec, Error, GridLines, LineSections, Model, MullionSection, RoofKind};
 use crate::{RoofSpec, SlabSpec, WallSpec};
 
@@ -1295,12 +1296,13 @@ fn member_kind(kind: &str) -> &str {
 /// world coordinates.
 pub type ElementPart = (i64, Body);
 
-/// Wall layer solids: the layer footprint after joints from bottom to top, top by profile, minus openings.
+/// Wall layer solids: the layer footprint after joints from bottom to top, each under its own top
+/// (core or finish) and above the raised bottom, minus openings.
 fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPart>, Error> {
-    type Row = (i64, f64, f64, f64, f64, f64, f64, Option<String>);
-    let (level, ax, ay, bx, by, h, bulge, top): Row = db
+    type Row = (i64, f64, f64, f64, f64, f64, f64, Option<String>, Option<String>, i64);
+    let (level, ax, ay, bx, by, h, bulge, top, top_core, wtype): Row = db
         .query_row(
-            "SELECT level,ax,ay,bx,by,height,bulge,top_profile FROM wall WHERE id=?1",
+            "SELECT level,ax,ay,bx,by,height,bulge,top_profile,top_core,wtype FROM wall WHERE id=?1",
             [id],
             |r| {
                 Ok((
@@ -1312,6 +1314,8 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
                     r.get(5)?,
                     r.get(6)?,
                     r.get(7)?,
+                    r.get(8)?,
+                    r.get(9)?,
                 ))
             },
         )
@@ -1325,16 +1329,22 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
     let dir = v2(bx - ax, by - ay) * (1.0 / len);
     let nrm = v2(-dir.y, dir.x);
     let lw = bulk.level_walls(db, level)?;
-    let top = top
-        .as_deref()
-        .and_then(crate::walls::parse_top_profile)
-        .filter(|t| !t.is_empty());
+    let line = |t: Option<String>| t.as_deref().and_then(crate::walls::parse_top_profile).filter(|t| !t.is_empty());
+    let finish_top = line(top);
+    let core_top = line(top_core).filter(|_| finish_top.is_some());
+    let core = match core_top {
+        Some(_) => crate::layer_core::wall_core(db, wtype)?,
+        None => vec![],
+    };
+    let base = match bulge == 0.0 {
+        true => crate::cuts::base_profile(db, &mut bulk.shapes, id)?.filter(|b| !b.is_empty()),
+        false => None,
+    };
+    let low = base.iter().flatten().fold(0.0, |m: f64, p| m.min(p.1));
     let arc = (bulge != 0.0)
         .then(|| ddc_geom::arc::ArcAxis::new(a, v2(bx, by), bulge, ddc_geom::Tol::default()).ok())
         .flatten();
-    let hmax = top
-        .as_ref()
-        .map_or(h, |t| t.iter().map(|p| p.1).fold(h, f64::max));
+    let hmax = finish_top.iter().chain(&core_top).flatten().map(|p| p.1).fold(h, f64::max);
     let ops: Vec<(f64, f64, f64, f64)> = db
         .prepare_cached("SELECT along,width,sill,height FROM opening WHERE wall=?1 \
              AND id NOT IN (SELECT opening FROM opening_shape) ORDER BY id")?
@@ -1347,8 +1357,12 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
         v3(p.x, p.y, z)
     };
     let mut out = vec![];
-    for (_, k, rings, z0, _) in lw.layers.iter().filter(|l| l.0 == id) {
+    for (_, k, rings, z0, _, crossed) in lw.layers.iter().filter(|l| l.0 == id) {
         let (k, z0) = (*k, *z0);
+        let top = match (&core_top, usize::try_from(k).ok().and_then(|k| core.get(k))) {
+            (Some(c), Some(true)) => Some(c),
+            _ => finish_top.as_ref(),
+        };
         let mut rings: Vec<Vec<V2>> = rings.iter().filter(|r| r.len() >= 3).cloned().collect();
         rings.sort_by(|p, q| poly::area(q).abs().total_cmp(&poly::area(p).abs()));
         let Some(first) = rings.first() else {
@@ -1357,7 +1371,7 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
         let sign = poly::area(first) > 0.0;
         let (mut body, mut holes) = (Body::default(), Body::default());
         for r in &rings {
-            let p = gm::extrude(r, z0, hmax);
+            let p = gm::extrude(r, z0 + low, hmax - low);
             if (poly::area(r) > 0.0) == sign {
                 body = body.union(&p, TOL);
             } else {
@@ -1367,24 +1381,34 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
         if !holes.is_empty() {
             body = body.subtract(&holes, TOL);
         }
-        if let (Some(t), Some(ax)) = (&top, &arc) {
+        for (_, _, r) in lw.fillers.iter().filter(|f| f.0 == id && f.1 == k) {
+            body = body.union(&gm::extrude(r, z0 + low, hmax - low), TOL);
+        }
+        if let (Some(t), Some(ax)) = (top, &arc) {
             body = arc_trim(&body, ax, t, z0, hmax, w);
-        } else if let Some(t) = &top {
-            // keep what is under the top polyline (heights over the wall base)
+        } else if top.is_some() || base.is_some() {
+            // keep what is between the bottom and top polylines (heights over the wall base)
             let (u0, u1) = (-len - 10.0, 2.0 * len + 10.0);
-            let mut ring = vec![at(u0, -w, z0 - 1.0), at(u1, -w, z0 - 1.0)];
-            ring.push(at(u1, -w, z0 + t.last().map_or(h, |p| p.1)));
-            ring.extend(t.iter().rev().map(|p| at(p.0, -w, z0 + p.1)));
-            ring.push(at(u0, -w, z0 + t.first().map_or(h, |p| p.1)));
+            let edge = |l: &[(f64, f64)]| -> Vec<V3> {
+                let ends = (l.first().map_or(0.0, |p| p.1), l.last().map_or(0.0, |p| p.1));
+                let mut v = vec![at(u0, -w, z0 + ends.0)];
+                v.extend(l.iter().map(|p| at(p.0, -w, z0 + p.1)));
+                v.push(at(u1, -w, z0 + ends.1));
+                v
+            };
+            let mut ring = edge(base.as_deref().unwrap_or(&[(0.0, -1.0)]));
+            let flat = [(0.0, h)];
+            ring.extend(edge(top.map_or(&flat[..], |t| t.as_slice())).into_iter().rev());
             ring.dedup_by(|p, q| (*p - *q).len() < 1e-9);
             let keep = gm::prism(&ring, v3(nrm.x, nrm.y, 0.0) * (2.0 * w));
             body = body.boolean(&keep, BoolOp::Intersect, TOL);
-        } else if hmax > h + 1e-12 {
-            body = body.boolean(
-                &gm::cuboid(v3(-1e5, -1e5, z0 - 1.0), v3(1e5, 1e5, z0 + h)),
-                BoolOp::Intersect,
-                TOL,
-            );
+        }
+        for c in crossed {
+            let p = match c.is_flat() {
+                true => gm::extrude(&c.ring, c.lo.c, c.hi.c - c.lo.c),
+                false => Body::from_mesh(&c.mesh(), 0),
+            };
+            body = body.subtract(&p, TOL);
         }
         for &(along, width, sill, oh) in &ops {
             if width <= 0.0 || oh <= 0.0 {
@@ -1491,6 +1515,7 @@ pub(crate) struct Bulk {
     levels: HashMap<i64, Rc<crate::walls::LevelWalls>>,
     members: Option<HashMap<(String, i64), ddc_geom::mesh::Mesh>>,
     joins: Option<Rc<Vec<JoinRow>>>,
+    shapes: crate::cuts::Shapes,
     /// A pass over many elements: every join is read once instead of a query per element.
     many: bool,
 }
@@ -2213,7 +2238,7 @@ fn cache_key(form: &str, level: f64, zs: &[f64]) -> String {
 
 /// Form floors (only changed forms, by history and elevation key) and the volumes of elements
 /// cut by joins.
-pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
+pub(crate) fn regenerate(db: &Connection, taken: &[ColumnCut]) -> Result<(), Error> {
     db.execute(
         "DELETE FROM mass_qty WHERE mass NOT IN (SELECT id FROM mass)",
         [],
@@ -2257,7 +2282,7 @@ pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
             params![id, key],
         )?;
     }
-    join_quantities(db)
+    join_quantities(db, taken)
 }
 
 /// Query rows as text (for the cache key); parameter `?1` is the id, if the query has one.
@@ -2279,8 +2304,22 @@ fn dump(db: &Connection, sql: &str, id: i64, out: &mut String) -> Result<(), Err
     Ok(())
 }
 
+/// The other walls of the level that may run through wall `id`, by the boxes of their axes, with
+/// their types.
+fn walls_near(db: &Connection, id: i64) -> Result<Vec<(i64, i64)>, Error> {
+    // more than a wall is thick; an arc stays within its chord times its bulge
+    let sql = "WITH b AS (SELECT id,wtype,min(ax,bx)-p AS x0,max(ax,bx)+p AS x1,min(ay,by)-p AS y0,max(ay,by)+p AS y1 \
+               FROM (SELECT *,2.0+abs(bulge)*(abs(bx-ax)+abs(by-ay)) AS p FROM wall \
+               WHERE level=(SELECT level FROM wall WHERE id=?1))) \
+               SELECT o.id,o.wtype FROM b AS w JOIN b AS o ON o.id<>w.id AND o.x0<=w.x1 AND w.x0<=o.x1 AND o.y0<=w.y1 AND w.y0<=o.y1 \
+               WHERE w.id=?1 ORDER BY o.id";
+    let mut st = db.prepare_cached(sql)?;
+    let ids = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    Ok(ids)
+}
+
 /// Source data of an element's solid (everything it depends on), for the cut cache key.
-fn element_sig(db: &Connection, kind: &str, id: i64) -> Result<String, Error> {
+fn element_sig(db: &Connection, kind: &str, id: i64, shapes: &mut crate::cuts::Shapes) -> Result<String, Error> {
     let mut s = format!("{kind}:{id}\n");
     dump(db, "SELECT id,elevation FROM level ORDER BY id", id, &mut s)?;
     let qs: &[&str] = match kind {
@@ -2320,6 +2359,28 @@ fn element_sig(db: &Connection, kind: &str, id: i64) -> Result<String, Error> {
     for q in qs {
         dump(db, q, id, &mut s)?;
     }
+    if kind == "wall" {
+        // which wall gives way where two run through each other; the word sets earlier figures apart
+        s.push_str("crossed\n");
+        for t in ["wall_layer_flag", "wall_join", "wall_stack"] {
+            if crate::wall_edit::has_table(db, t)? {
+                dump(db, &format!("SELECT * FROM {t} ORDER BY 1,2"), id, &mut s)?;
+            }
+        }
+        // the bottom comes from a slab or a profile; "core, bottom" sets apart what earlier versions kept
+        let base = crate::cuts::base_profile(db, shapes, id)?;
+        let wtype: Option<i64> = db.query_row("SELECT wtype FROM wall WHERE id=?1", [id], |r| r.get(0)).optional()?;
+        let core = wtype.map(|t| crate::layer_core::wall_core(db, t)).transpose()?;
+        s.push_str(&format!("core, bottom|{core:?}|{base:?}\n"));
+        // a wall that runs through this one takes less above a raised bottom, and its core more
+        // than its finish under a roof
+        for (w, wtype) in walls_near(db, id)? {
+            s.push_str(&format!("core of {w}|{:?}\n", crate::layer_core::wall_core(db, wtype)?));
+            if let Some(b) = crate::cuts::base_profile(db, shapes, w)? {
+                s.push_str(&format!("bottom of {w}|{b:?}\n"));
+            }
+        }
+    }
     Ok(s)
 }
 
@@ -2345,11 +2406,48 @@ fn levels_changed(db: &Connection) -> Result<bool, Error> {
     Ok(old.is_some())
 }
 
+/// What columns took out of one wall layer: those joined to the wall and the others.
+#[derive(Default)]
+struct ColumnPart {
+    joined: f64,
+    free: f64,
+}
+
+/// [`ColumnPart`] by wall and layer.
+struct WallColumns(BTreeMap<i64, BTreeMap<i64, ColumnPart>>);
+
+impl WallColumns {
+    fn read(db: &Connection, taken: &[ColumnCut]) -> Result<Self, Error> {
+        let mut out: BTreeMap<i64, BTreeMap<i64, ColumnPart>> = BTreeMap::new();
+        if taken.is_empty() {
+            return Ok(Self(out));
+        }
+        let pairs: HashSet<(i64, i64)> = db
+            .prepare(
+                "SELECT winner, loser FROM geom_join WHERE winner_kind='col' AND loser_kind='wall' \
+                 UNION SELECT loser, winner FROM geom_join WHERE winner_kind='wall' AND loser_kind='col'",
+            )?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        for t in taken {
+            let part = out.entry(t.wall).or_default().entry(t.pos).or_default();
+            match pairs.contains(&(t.col, t.wall)) {
+                true => part.joined += t.volume,
+                false => part.free += t.volume,
+            }
+        }
+        Ok(Self(out))
+    }
+}
+
 /// Volumes of join losers are reduced by the cut part, per layer (quantities of walls,
 /// floors, roofs and members have just been fully recomputed). CSG runs only for
 /// changed pairs: layer fractions are kept in `join_cache`, keyed by the element's source data and
 /// that of its cutting solids.
-fn join_quantities(db: &Connection) -> Result<(), Error> {
+///
+/// `taken` is what upright columns took out of the walls before: a column joined to its wall is
+/// in the join already and is put back first.
+fn join_quantities(db: &Connection, taken: &[ColumnCut]) -> Result<(), Error> {
     let mut targets: Vec<(String, i64)> = vec![];
     let mut seen: HashSet<(String, i64)> = HashSet::new();
     for (w, l) in join_rows(db)? {
@@ -2368,6 +2466,16 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
             params![c.0, c.1],
         )?;
     }
+    let mut columns = WallColumns::read(db, taken)?;
+    // the wall stays whole where it cuts the column
+    for (wall, layers) in columns.0.iter().filter(|(w, _)| !seen.contains(&("wall".to_string(), **w))) {
+        for (pos, c) in layers.iter().filter(|(_, c)| c.joined > 0.0) {
+            db.execute(
+                "UPDATE wall_qty SET volume=volume+?1 WHERE wall=?2 AND pos=?3",
+                params![c.joined, wall, pos],
+            )?;
+        }
+    }
     let mut bulk = Bulk::many();
     for (kind, id) in targets {
         not_stopped()?;
@@ -2378,9 +2486,9 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
             "col" | "beam" => "UPDATE member_qty SET volume=volume*?1 WHERE ref=?2 AND kind=?3",
             _ => continue,
         };
-        let mut src = element_sig(db, &kind, id)?;
+        let mut src = element_sig(db, &kind, id, &mut bulk.shapes)?;
         for (k, i) in cutters_in(db, &kind, id, &mut bulk)? {
-            src.push_str(&element_sig(db, &k, i)?);
+            src.push_str(&element_sig(db, &k, i, &mut bulk.shapes)?);
         }
         let key = cache_key(&src, 0.0, &[]);
         let hit: Option<(String, String)> = db
@@ -2390,7 +2498,7 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()?;
-        let ratios: Vec<(i64, f64)> = match hit {
+        let mut ratios: Vec<(i64, f64)> = match hit {
             Some((k, r)) if k == key => serde_json::from_str(&r).unwrap_or_default(),
             _ => {
                 let (Ok(plain), Ok(cut)) = (
@@ -2398,6 +2506,8 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
                     joined_parts_in(db, &kind, id, &mut bulk),
                 ) else {
                     not_stopped()?;
+                    // no ratio is applied, so none may be kept
+                    db.execute("DELETE FROM join_cache WHERE kind=?1 AND ref=?2", params![kind, id])?;
                     continue;
                 };
                 let r: Vec<(i64, f64)> = plain
@@ -2415,6 +2525,17 @@ fn join_quantities(db: &Connection) -> Result<(), Error> {
                 r
             }
         };
+        if kind == "wall" {
+            for (pos, c) in columns.0.remove(&id).unwrap_or_default() {
+                let left = ratios.iter().find(|r| r.0 == pos).map_or(1.0, |r| r.1);
+                // the ratio is of the wall before any column; a column without a join comes off after it
+                db.execute(
+                    "UPDATE wall_qty SET volume=max(0.0,(volume+?1)*?2-?3) WHERE wall=?4 AND pos=?5",
+                    params![c.joined + c.free, left, c.free, id, pos],
+                )?;
+                ratios.retain(|r| r.0 != pos);
+            }
+        }
         for (pos, r) in ratios {
             match kind.as_str() {
                 "col" | "beam" => db.execute(sql, params![r, id, member_kind(&kind)])?,

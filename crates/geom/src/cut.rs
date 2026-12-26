@@ -165,6 +165,25 @@ fn cell_area(pts: &[V2], cell: &[u32]) -> f64 {
     s * 0.5
 }
 
+/// The cutters whose box meets the prism `footprint` × [zb, zt], in their order: [`cut_prism`] reads
+/// no others.
+pub fn live_cutters<'a>(footprint: &[V2], zb: f64, zt: f64, cutters: &[&'a Cutter], tol: Tol) -> Vec<&'a Cutter> {
+    let fb = bbox_of(footprint, tol.length);
+    cutters
+        .iter()
+        .copied()
+        .filter(|c| {
+            let cb = bbox_of(&c.ring, 0.0);
+            c.z1 > zb + tol.length
+                && c.z0 < zt - tol.length
+                && cb[0] <= fb[2]
+                && cb[2] >= fb[0]
+                && cb[1] <= fb[3]
+                && cb[3] >= fb[1]
+        })
+        .collect()
+}
+
 /// Cuts the cutters out of the prism `footprint` × [zb, zt]. The footprint is convex, any orientation.
 pub fn cut_prism(
     footprint: &[V2],
@@ -200,20 +219,7 @@ pub fn cut_prism(
         }
     }
 
-    let fb = bbox_of(&fp, tol.length);
-    let live: Vec<&Cutter> = cutters
-        .iter()
-        .copied()
-        .filter(|c| {
-            let cb = bbox_of(&c.ring, 0.0);
-            c.z1 > zb + tol.length
-                && c.z0 < zt - tol.length
-                && cb[0] <= fb[2]
-                && cb[2] >= fb[0]
-                && cb[1] <= fb[3]
-                && cb[3] >= fb[1]
-        })
-        .collect();
+    let live = live_cutters(&fp, zb, zt, cutters, tol);
 
     let mut plan = Plan {
         pts: fp.clone(),
@@ -465,11 +471,36 @@ pub fn cut_walls(
     fillers: &[Filler],
     tol: Tol,
 ) -> Cuts {
+    let (walls, fillers, skipped) = cut_walls_by(strips, footprints, openings, slabs, fillers, tol, |_, ring, zb, zt, cs| cut_prism(ring, zb, zt, cs, tol));
+    Cuts { walls, fillers, skipped }
+}
+
+/// [`cut_walls`] with the cut of a piece left to `cut`: its wall (`None` for a filler), outline,
+/// bottom, top and the valid cutters near it. Returns the pieces, the fillers, the dropped cutters.
+#[allow(clippy::type_complexity)]
+pub fn cut_walls_by<T: Send>(
+    strips: &[Strip],
+    footprints: &[Vec<Vec<Profile>>],
+    openings: &[Vec<Opening>],
+    slabs: &[Cutter],
+    fillers: &[Filler],
+    tol: Tol,
+    cut: impl Fn(Option<usize>, &[V2], f64, f64, &[&Cutter]) -> T + Sync,
+) -> (Vec<Vec<Vec<T>>>, Vec<T>, Vec<CutError>) {
     let mut skipped = vec![];
     let mut cutters: Vec<Cutter> = vec![];
+    // an opening belongs to its wall: where two walls run through each other it is no hole of the other
+    let mut owner: Vec<Option<usize>> = vec![];
+    let crossed = crate::crossing::overlapping(strips, footprints, tol);
+    let foreign = |wall: Option<usize>, owner: Option<usize>| {
+        wall.zip(owner).is_some_and(|(i, k)| crossed.contains(&(i.min(k), i.max(k))))
+    };
     for (k, c) in slabs.iter().enumerate() {
         match check_cutter(k, c) {
-            Ok(()) => cutters.push(c.clone()),
+            Ok(()) => {
+                cutters.push(c.clone());
+                owner.push(None);
+            }
             Err(e) => skipped.push(e),
         }
     }
@@ -482,6 +513,7 @@ pub fn cut_walls(
                 && o.height > 0.0;
             if ok {
                 cutters.push(opening_cutter(s, o));
+                owner.push(Some(i));
             } else {
                 skipped.push(CutError::BadOpening {
                     strip: i,
@@ -492,10 +524,10 @@ pub fn cut_walls(
     }
     let boxes: Vec<Bbox> = cutters.iter().map(|c| bbox_of(&c.ring, 0.0)).collect();
     let grid = BoxGrid::new(&boxes);
-    let one = |ring: &[V2], zb: f64, zt: f64, cand: &mut Vec<usize>| {
+    let one = |wall: Option<usize>, ring: &[V2], zb: f64, zt: f64, cand: &mut Vec<usize>| {
         grid.query(&bbox_of(ring, tol.length), cand);
-        let cs: Vec<&Cutter> = cand.iter().map(|&k| &cutters[k]).collect();
-        cut_prism(ring, zb, zt, &cs, tol)
+        let cs: Vec<&Cutter> = cand.iter().filter(|&&k| !foreign(wall, owner[k])).map(|&k| &cutters[k]).collect();
+        cut(wall, ring, zb, zt, &cs)
     };
     let idx: Vec<usize> = (0..strips.len().min(footprints.len())).collect();
     let walls = crate::layered::par_map(&idx, |&i| {
@@ -506,7 +538,7 @@ pub fn cut_walls(
             .map(|layer| {
                 layer
                     .iter()
-                    .map(|p| one(&p.outer, s.base, s.base + s.height, &mut cand))
+                    .map(|p| one(Some(i), &p.outer, s.base, s.base + s.height, &mut cand))
                     .collect()
             })
             .collect()
@@ -514,13 +546,9 @@ pub fn cut_walls(
     let mut cand = vec![];
     let fillers = fillers
         .iter()
-        .map(|f| one(&f.ring, f.zb, f.zt, &mut cand))
+        .map(|f| one(None, &f.ring, f.zb, f.zt, &mut cand))
         .collect();
-    Cuts {
-        walls,
-        fillers,
-        skipped,
-    }
+    (walls, fillers, skipped)
 }
 
 #[cfg(test)]

@@ -992,9 +992,7 @@ fn volume_of(db: &Connection, kind: &str, id: i64) -> Result<f64, Error> {
             "' AND ref=?1"
         ),
         "beam" => "SELECT COALESCE(SUM(volume),0) FROM member_qty WHERE kind='beam' AND ref=?1",
-        "stair" => {
-            "SELECT COALESCE(SUM(volume+landing_volume+stringer_volume),0) FROM stair_qty WHERE stair=?1"
-        }
+        "stair" => "SELECT COALESCE(SUM(volume),0) FROM stair_qty WHERE stair=?1",
         "railing" => "SELECT COALESCE(SUM(volume),0) FROM railing_qty WHERE railing=?1",
         "comp" => "SELECT COALESCE(SUM(volume),0) FROM comp_qty WHERE comp=?1",
         "ramp" => return crate::ramps::volume(db, id),
@@ -2087,5 +2085,25 @@ mod tests {
         m.demolish(&[("col", c)], new).unwrap();
         let d = m.demolition(new).unwrap();
         assert!((d.volume - 0.75).abs() < 1e-9, "{d:?}");
+    }
+
+    /// A U stair with stringers and a spiral with a post: landing, stringers and post count once.
+    #[test]
+    fn a_demolished_stair_has_the_volume_of_the_stair() {
+        let (mut m, lv, _) = model();
+        let up = m.add_level("L2", 3.0).unwrap();
+        let (ex, _, new) = ids(&m);
+        m.set_current_phase(ex).unwrap();
+        let mut u = crate::StairSpec::straight(lv, up, (0.0, 0.0), 0.0);
+        u.shape = crate::StairShape::U { left: true, first: None, gap: 0.1 };
+        u.stringer = Some((0.05, 0.3));
+        let mut s = crate::StairSpec::straight(lv, up, (8.0, 0.0), 0.0);
+        s.shape = crate::StairShape::Spiral { radius: 1.4, core: 0.1, turn: 4.5 };
+        (s.max_riser, s.post) = (0.2, true);
+        let made = [m.add_stair(&u).unwrap(), m.add_stair(&s).unwrap()];
+        let want: f64 = made.iter().map(|id| m.stair_quantities(*id).unwrap().volume).sum();
+        m.demolish(&made.map(|id| ("stair", id)), new).unwrap();
+        let got = m.demolition(new).unwrap().volume;
+        assert!((got - want).abs() < 1e-9, "{got}, want {want}");
     }
 }

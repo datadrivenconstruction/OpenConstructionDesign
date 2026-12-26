@@ -1340,7 +1340,7 @@ impl Model {
             "SELECT id,along,width,sill,height,kind FROM opening WHERE wall=?1 ORDER BY along, id",
         )?;
         for (lv, _, elev) in &levels {
-            let (walls, joined) = load_walls(db, *lv, *elev, tol)?;
+            let (walls, joined, crossed) = load_walls(db, *lv, *elev, tol)?;
             for (i, w) in walls.iter().enumerate() {
                 let base = elev + w.base_offset;
                 let straight = w.arc.is_none();
@@ -1419,20 +1419,30 @@ impl Model {
                             _ => vec![(r, top.clone())],
                         };
                         for (ring, top) in parts {
-                            push(
-                                Prism {
-                                    rings: vec![ring],
-                                    bottom: bottom.clone(),
-                                    top,
-                                    voids: voids.clone(),
-                                },
-                                w.id,
-                                &w.mats[l],
-                                &mut prisms,
-                                "wall",
-                            );
-                            if !wedges.is_empty() {
-                                arc_voids.push((prisms.len() - 1, wedges.clone()));
+                            // where another wall runs through, only what is left of the layer
+                            for rest in ddc_geom::crossing::rest(&ring, l, &crossed[i]) {
+                                if rest.rings.is_empty() {
+                                    continue;
+                                }
+                                let end = |p: Option<ddc_geom::crossing::Plane>, own: &Zfn| match p {
+                                    Some(p) => Zfn { z: p.c, grad: v2(p.x, p.y), ..Zfn::default() },
+                                    None => own.clone(),
+                                };
+                                push(
+                                    Prism {
+                                        rings: rest.rings,
+                                        bottom: end(rest.lo, &bottom),
+                                        top: end(rest.hi, &top),
+                                        voids: voids.clone(),
+                                    },
+                                    w.id,
+                                    &w.mats[l],
+                                    &mut prisms,
+                                    "wall",
+                                );
+                                if !wedges.is_empty() {
+                                    arc_voids.push((prisms.len() - 1, wedges.clone()));
+                                }
                             }
                         }
                     }

@@ -5029,3 +5029,7 @@ mod tests {
 #[cfg(test)]
 #[path = "tess_family_tests.rs"]
 mod family_tests;
+
+#[cfg(test)]
+#[path = "tess_crossing_tests.rs"]
+mod crossing_tests;

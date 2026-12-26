@@ -269,7 +269,7 @@ impl LevelCache {
 
 fn envelope(pieces: &Pieces) -> Option<([f64; 4], f64, f64)> {
     let mut out: Option<([f64; 4], f64, f64)> = None;
-    for (_, _, rings, z0, z1) in pieces.values().flat_map(|p| &p.layers) {
+    for (_, _, rings, z0, z1, _) in pieces.values().flat_map(|p| &p.layers) {
         for r in rings.iter().filter(|r| !r.is_empty()) {
             let b = bbox(r);
             out = Some(match out {
@@ -579,7 +579,7 @@ fn full_in(db: &Connection, idx: Option<&mut Index>, sync: bool) -> Result<Inv, 
     drop(st);
     let layers: Vec<&[WallLayer]> = levels.iter().map(|l| &l.layers[..]).collect();
     let st = crate::perf::span("regen.full.structure");
-    let (members, joins, slabs) = crate::structure::regenerate(db, &layers, &fresh)?;
+    let (members, joins, slabs, taken) = crate::structure::regenerate(db, &layers, &fresh)?;
     drop(st);
     crate::roofs::regenerate(db)?;
     let recs: Vec<MemberRec> = if idx.is_some() {
@@ -606,7 +606,7 @@ fn full_in(db: &Connection, idx: Option<&mut Index>, sync: bool) -> Result<Inv, 
     crate::solids::regenerate(db)?;
     drop(st);
     let st = crate::perf::span("regen.full.mass_annot");
-    crate::mass::regenerate(db)?;
+    crate::mass::regenerate(db, &taken)?;
     crate::annot::regenerate(db)?;
     crate::measure::regenerate(db)?;
     drop(st);

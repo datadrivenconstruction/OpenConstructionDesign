@@ -162,7 +162,7 @@ pub struct Joined {
     /// Filler polygons at nodes of 3+ walls.
     pub fillers: Vec<Vec<V2>>,
     /// Owner of each filler (wall, layer): the highest-priority layer at the node,
-    /// ties broken by the lower wall index. Its area counts toward the owner's quantities.
+    /// ties broken by the higher wall, then the lower wall index. Its area counts toward the owner's quantities.
     pub filler_owners: Vec<(usize, usize)>,
 }
 
@@ -349,19 +349,53 @@ pub const REACH_K: f64 = 4.0;
 /// `join` with join overrides: disallow (the end joins neither at a corner, nor at a T, nor at a 3+ node),
 /// corner type for two walls (butt / miter / square), overshoot limit at an acute angle.
 pub fn join_with(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Result<Joined, JoinError> {
+    join_all(strips, prefs, tol).map_err(Faults::first)
+}
+
+/// A joint that cannot be built, with the wall ends of its node (none when the fault is of one wall).
+#[derive(Debug)]
+pub(crate) struct Fault {
+    pub err: JoinError,
+    pub ends: Vec<(usize, bool)>,
+}
+
+/// All faults of a join in a fixed order; never empty.
+#[derive(Debug)]
+pub(crate) struct Faults(pub Vec<Fault>);
+
+impl From<JoinError> for Faults {
+    fn from(err: JoinError) -> Self {
+        Faults(vec![Fault { err, ends: vec![] }])
+    }
+}
+
+impl Faults {
+    pub fn first(mut self) -> JoinError {
+        self.0.swap_remove(0).err
+    }
+}
+
+/// Walls one above the other share no height: they neither meet at a node nor carry each other's ends.
+fn stacked(x: &Strip, y: &Strip, tol: Tol) -> bool {
+    let under = |lo: &Strip, hi: &Strip| lo.base + lo.height <= hi.base + tol.length;
+    x.height > tol.length && y.height > tol.length && (under(x, y) || under(y, x))
+}
+
+/// `join_with` that reports every node it cannot solve, not only the first.
+pub(crate) fn join_all(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Result<Joined, Faults> {
     for (i, s) in strips.iter().enumerate() {
         let finite = [s.a.x, s.a.y, s.b.x, s.b.y, s.offset0, s.base, s.height]
             .iter()
             .all(|v| v.is_finite())
             && s.layers.iter().all(|l| l.thickness.is_finite());
         if !finite {
-            return Err(JoinError::NonFinite { strip: i });
+            return Err(JoinError::NonFinite { strip: i }.into());
         }
         if s.length() <= tol.length {
-            return Err(JoinError::ZeroLength { strip: i });
+            return Err(JoinError::ZeroLength { strip: i }.into());
         }
         if s.layers.is_empty() {
-            return Err(JoinError::NoLayers { strip: i });
+            return Err(JoinError::NoLayers { strip: i }.into());
         }
     }
     let point = |i: usize, at_b: bool| if at_b { strips[i].b } else { strips[i].a };
@@ -394,39 +428,84 @@ pub fn join_with(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Result<Join
         }
         let node = point(ends[k].0, ends[k].1);
         end_grid.query(&end_boxes[k], &mut cand);
-        let group: Vec<usize> = cand
-            .iter()
-            .copied()
-            .filter(|&m| {
-                m >= k
-                    && !used[m]
-                    && !free(m)
-                    && (point(ends[m].0, ends[m].1) - node).len() <= tol.length
-            })
-            .collect();
+        let mut group: Vec<usize> = vec![];
+        for &m in &cand {
+            if m >= k
+                && !used[m]
+                && !free(m)
+                && (point(ends[m].0, ends[m].1) - node).len() <= tol.length
+                && !group.iter().any(|&g| stacked(&strips[ends[g].0], &strips[ends[m].0], tol))
+            {
+                group.push(m);
+            }
+        }
         group.iter().for_each(|&m| used[m] = true);
         groups.push(group);
     }
 
-    let solve = |group: &Vec<usize>| -> Result<NodeOut, JoinError> {
+    // An end alone at its node may be half of a corner that both walls run past; its other half is
+    // among the walls it lies in (end `m` of wall `j` is `2j` or `2j + 1`).
+    let mut single = vec![false; ends.len()];
+    for g in groups.iter().filter(|g| g.len() == 1 && !free(g[0])) {
+        single[g[0]] = true;
+    }
+    let mut nodes: Vec<(Vec<usize>, Option<V2>)> = Vec::with_capacity(groups.len());
+    let mut taken = vec![false; ends.len()];
+    for g in groups {
+        let k = g[0];
+        if taken[k] {
+            continue;
+        }
+        let mut other = None;
+        if single[k] {
+            hosts.query(&end_boxes[k], &mut cand);
+            other = cand
+                .iter()
+                .filter(|&&j| j != ends[k].0)
+                .flat_map(|&j| [2 * j, 2 * j + 1])
+                .filter(|&m| m > k && single[m] && !taken[m])
+                .find_map(|m| Some((m, passed_corner(strips, ends[k], ends[m], tol)?)));
+        }
+        match other {
+            Some((m, x)) => {
+                taken[m] = true;
+                nodes.push((vec![k, m], Some(x)));
+            }
+            None => nodes.push((g, None)),
+        }
+    }
+
+    let solve = |(group, corner): &(Vec<usize>, Option<V2>)| -> Result<NodeOut, JoinError> {
         let mut cand = vec![];
+        let ends_of: Vec<(usize, bool)> = group.iter().map(|&m| ends[m]).collect();
+        if let (Some(x), [e, f]) = (*corner, &ends_of[..]) {
+            // the two run on past `x` and must not host each other; a wall running through it still does
+            hosts.query(&bbox_of(&[x], tol.length), &mut cand);
+            cand.retain(|&j| j != e.0 && j != f.0);
+            let out = solve_node(strips, &cand, &ends_of, x, tol)?;
+            let [pe, pf] = corner_prefs(strips, [*e, *f], [pref(*e), pref(*f)], &out, tol);
+            return Ok(corner_override(strips, *e, *f, pe, pf, x, tol, out));
+        }
         let node = point(ends[group[0]].0, ends[group[0]].1);
         hosts.query(&end_boxes[group[0]], &mut cand);
-        let ends_of: Vec<(usize, bool)> = group.iter().map(|&m| ends[m]).collect();
         if group.len() == 1 && free(group[0]) {
             return Ok(NodeOut {
                 caps: vec![],
                 cuts: vec![],
                 filler: None,
+                corner: false,
             });
         }
         let out = solve_node(strips, &cand, &ends_of, node, tol)?;
         Ok(match ends_of[..] {
-            [e, f] => corner_override(strips, e, f, pref(e), pref(f), node, tol, out),
+            [e, f] => {
+                let [pe, pf] = corner_prefs(strips, [e, f], [pref(e), pref(f)], &out, tol);
+                corner_override(strips, e, f, pe, pf, node, tol, out)
+            }
             _ => out,
         })
     };
-    let outs: Vec<Result<NodeOut, JoinError>> = par_map(&groups, solve);
+    let outs: Vec<Result<NodeOut, JoinError>> = par_map(&nodes, solve);
 
     let mut caps: Vec<[Vec<Option<Cap>>; 2]> = strips
         .iter()
@@ -435,8 +514,15 @@ pub fn join_with(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Result<Join
     let mut cuts: Vec<Cut> = vec![];
     let mut fillers = vec![];
     let mut filler_owners = vec![];
-    for o in outs {
-        let o = o?;
+    let mut faults = vec![];
+    for ((group, _), o) in nodes.iter().zip(outs) {
+        let o = match o {
+            Ok(o) => o,
+            Err(err) => {
+                faults.push(Fault { err, ends: group.iter().map(|&m| ends[m]).collect() });
+                continue;
+            }
+        };
         for (i, at_b, c) in o.caps {
             caps[i][at_b as usize] = c;
         }
@@ -445,6 +531,9 @@ pub fn join_with(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Result<Join
             fillers.push(f);
             filler_owners.push(owner);
         }
+    }
+    if !faults.is_empty() {
+        return Err(Faults(faults));
     }
     let pieces = build_pieces(strips, &caps, &cuts, tol)?;
     Ok(Joined {
@@ -459,6 +548,8 @@ struct NodeOut {
     caps: Vec<(usize, bool, Vec<Option<Cap>>)>,
     cuts: Vec<Cut>,
     filler: Option<(Vec<V2>, (usize, usize))>,
+    /// A corner of two walls, not two ends at a wall that runs on.
+    corner: bool,
 }
 
 static THREADS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -512,7 +603,7 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec
 }
 
 /// Wall bounding box over the extreme faces, expanded by the tolerance.
-fn strip_box(s: &Strip, tol: Tol) -> Bbox {
+pub(crate) fn strip_box(s: &Strip, tol: Tol) -> Bbox {
     let bounds = s.bounds();
     let (lo, hi) = (bounds[0], bounds[bounds.len() - 1]);
     let n = s.normal();
@@ -533,6 +624,7 @@ fn solve_node(
         caps: vec![],
         cuts: vec![],
         filler: None,
+        corner: false,
     };
     if group.len() == 1 {
         let (i, at_b) = group[0];
@@ -560,22 +652,10 @@ fn solve_node(
         out.caps = cs;
         return Ok(out);
     }
-    let mut node_ends: Vec<End> = group
-        .iter()
-        .map(|&(i, at_b)| end_frame(strips, i, at_b))
-        .collect();
-    node_ends.sort_by(|x, y| {
-        let (ax, ay) = (x.t.y.atan2(x.t.x), y.t.y.atan2(y.t.x));
-        ax.partial_cmp(&ay).unwrap_or(Ordering::Equal)
-    });
+    let node_ends = node_frames(strips, group);
     let n = node_ends.len();
     if n == 2 && node_ends[0].t.cross(node_ends[1].t).abs() > tol.angle {
-        let (e, f) = (&node_ends[0], &node_ends[1]);
-        let ([ce, cf], fill) = corner_caps(strips, e, f, node, tol)?;
-        out.caps.push((e.strip, e.at_b, ce));
-        out.caps.push((f.strip, f.at_b, cf));
-        out.filler = fill.map(|r| (r, filler_owner(strips, &node_ends)));
-        return Ok(out);
+        return corner_node(strips, &node_ends, node, tol);
     }
     // left[j]: face smax of end j meets face smin of the next end counterclockwise.
     let mut left = Vec::with_capacity(n);
@@ -624,6 +704,78 @@ fn solve_node(
         }
     }
     Ok(out)
+}
+
+/// The ends of a node counterclockwise.
+fn node_frames(strips: &[Strip], group: &[(usize, bool)]) -> Vec<End> {
+    let mut out: Vec<End> = group
+        .iter()
+        .map(|&(i, at_b)| end_frame(strips, i, at_b))
+        .collect();
+    out.sort_by(|x, y| {
+        let (ax, ay) = (x.t.y.atan2(x.t.x), y.t.y.atan2(y.t.x));
+        ax.partial_cmp(&ay).unwrap_or(Ordering::Equal)
+    });
+    out
+}
+
+/// Corner of the two ends `ends`; `node` is the crossing of their axes.
+fn corner_node(strips: &[Strip], ends: &[End], node: V2, tol: Tol) -> Result<NodeOut, JoinError> {
+    let (e, f) = (&ends[0], &ends[1]);
+    let ([ce, cf], fill) = corner_caps(strips, e, f, node, tol)?;
+    Ok(NodeOut {
+        caps: vec![(e.strip, e.at_b, ce), (f.strip, f.at_b, cf)],
+        cuts: vec![],
+        filler: fill.map(|r| (r, filler_owner(strips, ends))),
+        corner: true,
+    })
+}
+
+/// Settings of the two ends of a corner. With none chosen, a wall that covers the height of the
+/// other and more runs through it: a mitre leaves a notch where only that wall stands. Two walls
+/// of several layers keep the corner their layers turn.
+fn corner_prefs(
+    strips: &[Strip],
+    ends: [(usize, bool); 2],
+    chosen: [Option<EndPrefs>; 2],
+    out: &NodeOut,
+    tol: Tol,
+) -> [Option<EndPrefs>; 2] {
+    let [s, t] = ends.map(|e| &strips[e.0]);
+    if !out.corner || chosen.iter().any(Option::is_some) || (s.layers.len() > 1 && t.layers.len() > 1) {
+        return chosen;
+    }
+    let covers = |x: &Strip, y: &Strip| {
+        x.base <= y.base + tol.length
+            && x.base + x.height >= y.base + y.height - tol.length
+            && x.height > y.height + tol.length
+    };
+    let through = Some(EndPrefs { kind: JoinKind::Butt, allowed: true });
+    match (covers(s, t), covers(t, s)) {
+        (true, false) => [through, None],
+        (false, true) => [None, through],
+        _ => chosen,
+    }
+}
+
+/// The corner that both ends run past, each ending inside the other wall: the crossing of the axes.
+/// Taken as two T joins, each end would be cut at the other wall's face and the corner left empty.
+fn passed_corner(strips: &[Strip], e: (usize, bool), f: (usize, bool), tol: Tol) -> Option<V2> {
+    if stacked(&strips[e.0], &strips[f.0], tol) {
+        return None;
+    }
+    let point = |(i, at_b): (usize, bool)| if at_b { strips[i].b } else { strips[i].a };
+    let (fe, ff) = (end_frame(strips, e.0, e.1), end_frame(strips, f.0, f.1));
+    let (pe, pf) = (point(e), point(f));
+    let x = intersect(pe, fe.t, pf, ff.t, tol.angle)?;
+    let past = |p: V2, own: &End, other: &End| {
+        let (run, off) = ((x - p).dot(own.t), (p - x).dot(other.n));
+        run > tol.length
+            && run < strips[own.strip].length() - tol.length
+            && off >= other.smin - tol.length
+            && off <= other.smax + tol.length
+    };
+    (past(pe, &fe, &ff) && past(pf, &ff, &fe)).then_some(x)
 }
 
 type CornerOut = ([Vec<Option<Cap>>; 2], Option<Vec<V2>>);
@@ -747,7 +899,8 @@ fn corner_override(
     out
 }
 
-/// Owner of a node filler: the most important layer, ties broken by lower indices.
+/// Owner of a node filler: the most important layer, ties broken by the higher wall (the filler is
+/// as high as its owner), then by lower indices.
 fn filler_owner(strips: &[Strip], ends: &[End]) -> (usize, usize) {
     ends.iter()
         .flat_map(|e| {
@@ -757,7 +910,10 @@ fn filler_owner(strips: &[Strip], ends: &[End]) -> (usize, usize) {
                 .enumerate()
                 .map(move |(h, l)| (l.priority, e.strip, h))
         })
-        .min_by(|x, y| y.0.cmp(&x.0).then(x.1.cmp(&y.1)).then(x.2.cmp(&y.2)))
+        .min_by(|x, y| {
+            let h = |s: usize| strips[s].height;
+            y.0.cmp(&x.0).then(h(y.1).total_cmp(&h(x.1))).then(x.1.cmp(&y.1)).then(x.2.cmp(&y.2))
+        })
         .map(|(_, s, h)| (s, h))
         .unwrap_or((ends[0].strip, 0))
 }
@@ -1103,6 +1259,9 @@ fn tee(
             Some((e, s)) if e == j => s,
             _ => &strips[j],
         };
+        if stacked(own, host, tol) {
+            continue;
+        }
         let (d, n) = (host.dir(), host.normal());
         let rel = node - host.a;
         let along = rel.x * d.x + rel.y * d.y;
@@ -1394,6 +1553,54 @@ mod tests {
             wall(v2(5., 0.), v2(9., 0.), &[0.3]),
         ];
         assert!((plan_area(&s) - 9.0 * 0.3).abs() < 1e-12);
+    }
+
+    /// Both walls past the corner, at any bend and with layers: outline by outline the corner of
+    /// the same walls drawn exactly to it.
+    #[test]
+    fn a_corner_both_walls_run_past_is_solved_as_the_exact_one() {
+        let tol = Tol::default();
+        for (la, lb) in [(vec![0.2], vec![0.2]), (vec![0.38], vec![0.2]), (vec![0.02, 0.2, 0.02], vec![0.02, 0.1])] {
+            for deg in [40.0_f64, 90.0, 135.0, -70.0] {
+                let d = v2(deg.to_radians().cos(), deg.to_radians().sin());
+                let rings = |p: f64, q: f64| {
+                    let s = [wall(v2(-p, 0.), v2(5., 0.), &la), wall(d * -q, d * 5.0, &lb)];
+                    let j = join(&s, tol).unwrap();
+                    let of = |i: usize| layer_footprints(&s[i], &j.pieces[i], i, tol).unwrap();
+                    [of(0), of(1)].into_iter().flatten().flatten().flat_map(|p| p.outer).collect::<Vec<V2>>()
+                };
+                let exact = rings(0.0, 0.0);
+                for (p, q) in [(0.01, 0.01), (0.03, 0.05), (0.06, 0.02)] {
+                    let got = rings(p, q);
+                    assert_eq!(got.len(), exact.len());
+                    let far = got.iter().zip(&exact).map(|(a, b)| (*a - *b).len()).fold(0.0, f64::max);
+                    assert!(far < 1e-9, "{la:?} {lb:?} {deg}: past by {p} and {q}: {far}");
+                }
+            }
+        }
+    }
+
+    /// Two walls that end inside a third one running through their crossing are T joins at it, not a
+    /// corner inside it: the outlines are those of the exact drawing.
+    #[test]
+    fn walls_that_run_past_a_corner_inside_a_third_wall_stop_at_it() {
+        let tol = Tol::default();
+        let rings = |past: f64| {
+            let d = v2(1.0, 1.0) * 0.5_f64.sqrt();
+            let s = [
+                wall(v2(-5., 0.), v2(5., 0.), &[0.2]),
+                wall(v2(0., 4.), v2(0., -past), &[0.1]),
+                wall(d * 5.0, d * -past, &[0.1]),
+            ];
+            let j = join(&s, tol).unwrap();
+            let of = |i: usize| layer_footprints(&s[i], &j.pieces[i], i, tol).unwrap();
+            (0..3).flat_map(of).flatten().flat_map(|p| p.outer).collect::<Vec<V2>>()
+        };
+        let (exact, got) = (rings(0.0), rings(0.04));
+        assert_eq!(got.len(), exact.len());
+        let far = got.iter().zip(&exact).map(|(a, b)| (*a - *b).len()).fold(0.0, f64::max);
+        assert!(far < 1e-9, "{far}");
+        assert!(got[4..].iter().all(|p| p.y > 0.1 - 1e-9), "{got:?}");
     }
 
     #[test]
