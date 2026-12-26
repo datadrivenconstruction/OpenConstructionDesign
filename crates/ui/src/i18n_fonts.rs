@@ -300,7 +300,11 @@ fn ask_again(ctx: &egui::Context, lost: &[char]) {
     for s in Script::ALL.into_iter().filter(|s| lost.iter().any(|c| faces_of(*c).contains(s))) {
         let path = crate::assets::font_path(s.file());
         match crate::assets::failed_for(&path) {
-            Some(t) if t >= ASK_AGAIN => crate::assets::retry(&path),
+            Some(t) if t >= ASK_AGAIN => {
+                crate::assets::retry(&path);
+                // this runs at the end of a pass; the page takes the request in the next one
+                ctx.request_repaint();
+            }
             Some(t) => ctx.request_repaint_after(ASK_AGAIN - t),
             None => {}
         }
@@ -672,29 +676,32 @@ mod web_tests {
         let ctx = egui::Context::default();
         crate::rtl_pass::install(&ctx);
         let pass = |ctx: &egui::Context, t: &str| {
-            let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            let out = ctx.run(egui::RawInput::default(), |ctx| {
                 if crate::theme::install_fonts(ctx) {
                     egui::CentralPanel::default().show(ctx, |ui| _ = ui.label(t));
                 }
             });
+            out.viewport_output[&egui::ViewportId::ROOT].repaint_delay
         };
         let has = |ctx: &egui::Context| ctx.fonts(|f| f.has_glyph(&crate::typo::font(crate::typo::Role::Body), '\u{1f600}'));
-        (0..4).for_each(|_| pass(&ctx, "Width \u{1f512}"));
+        (0..4).for_each(|_| _ = pass(&ctx, "Width \u{1f512}"));
         assert_eq!((asks(), faces(&ctx)), (0, Faces::Ready), "the lock is inside");
-        (0..4).for_each(|_| pass(&ctx, "\u{1f600}"));
+        (0..4).for_each(|_| _ = pass(&ctx, "\u{1f600}"));
         assert_eq!((asks(), faces(&ctx)), (1, Faces::Loading));
         crate::assets::fail(&path);
-        (0..3).for_each(|_| pass(&ctx, "\u{1f600}"));
+        (0..3).for_each(|_| _ = pass(&ctx, "\u{1f600}"));
         assert_eq!((asks(), faces(&ctx)), (1, Faces::Failed), "not in every frame");
         std::thread::sleep(ASK_AGAIN * 2);
-        (0..3).for_each(|_| pass(&ctx, "\u{1f600}"));
+        let next = pass(&ctx, "\u{1f600}");
+        assert_eq!((asks(), next), (2, std::time::Duration::ZERO), "an idle page draws once more to send the request");
+        (0..3).for_each(|_| _ = pass(&ctx, "\u{1f600}"));
         assert_eq!((asks(), faces(&ctx)), (2, Faces::Loading));
         let file = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/fonts/i18n/NotoEmoji.ttf");
         crate::assets::add(&path, std::fs::read(file).unwrap());
-        (0..3).for_each(|_| pass(&ctx, "\u{1f600}"));
+        (0..3).for_each(|_| _ = pass(&ctx, "\u{1f600}"));
         assert!(has(&ctx) && faces(&ctx) == Faces::Ready);
         let other = egui::Context::default();
-        (0..2).for_each(|_| pass(&other, "Width"));
+        (0..2).for_each(|_| _ = pass(&other, "Width"));
         assert!(has(&other), "a later font set has it from the start");
     }
 
