@@ -19,9 +19,11 @@ const TOWER_ELEMENT: usize = 5;
 type Bodies<'a> = &'a [(Vec3, Vec3)];
 const ALL: Bodies = &[POST, BLOCK, TOWER, PLATE];
 
-/// A post and a block near the eye and a tower the near map does not reach.
+/// A post and a block near the eye and a tower the near map does not reach, of category 1.
 fn site(bodies: Bodies) -> Scene {
-    post_on_site(bodies).0
+    let mut s = post_on_site(bodies).0;
+    s.cats = s.meshes.iter().map(|m| u8::from(m.element as usize == TOWER_ELEMENT)).collect();
+    s
 }
 
 fn view(turn: f32) -> OrbitCamera {
@@ -102,7 +104,7 @@ fn another_style_or_category_shows_while_the_view_turns() {
     shows_while_turning("category", |v| {
         v.tweak = Some(|u| {
             let mut c = [1.0; 16];
-            c[0] = 0.5;
+            c[1] = 0.0;
             u.with_categories(&c)
         });
     });
