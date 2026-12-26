@@ -838,6 +838,44 @@ fn undo_of_an_import_leaves_no_trace() {
     same(&untimed(&m), &two, "the second import redone");
 }
 
+/// One file read three times leaves as many rows in every table as read once; undo and redo of each
+/// reading give the tables of that moment.
+#[test]
+fn a_file_read_three_times_makes_every_element_once() {
+    // the record of the imports themselves: one row for each
+    const PER_IMPORT: [&str; 1] = ["src_batch"];
+    let counts = |m: &Model| -> BTreeMap<String, usize> {
+        let mut all = project(m);
+        all.retain(|t, _| !PER_IMPORT.contains(&t.as_str()));
+        all.into_iter().map(|(t, rows)| (t, rows.len())).collect()
+    };
+    let (first, second) = every_kind();
+    for (what, file) in [("first", first), ("second", second)] {
+        let mut m = Model::open(":memory:").unwrap();
+        let mut states = vec![(project(&m), untimed(&m))];
+        let mut once = BTreeMap::new();
+        for n in 1..=3 {
+            import_ifc(&mut m, file.as_bytes()).unwrap();
+            let now = counts(&m);
+            if n == 1 {
+                let missing: Vec<&str> = FILLED.into_iter().filter(|t| what == "first" && !now.contains_key(*t)).collect();
+                assert!(missing.is_empty(), "the file fills no {missing:?}");
+                once = now;
+            } else {
+                assert_eq!(now, once, "rows of the {what} file, read {n} times");
+            }
+            states.push((project(&m), untimed(&m)));
+        }
+        for n in (1..=3).rev() {
+            m.undo().unwrap();
+            same(&project(&m), &states[n - 1].0, &format!("the {what} file, reading {n} undone"));
+            import_ifc(&mut m, file.as_bytes()).unwrap();
+            same(&untimed(&m), &states[n].1, &format!("the {what} file, reading {n} redone"));
+            m.undo().unwrap();
+        }
+    }
+}
+
 /// Elements drawn before an import, between two of them and edited since stay as they are.
 #[test]
 fn undo_of_an_import_keeps_what_was_drawn_or_edited_here() {
