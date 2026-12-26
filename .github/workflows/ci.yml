@@ -106,6 +106,7 @@ jobs:
       - run: python tools/readme_paths.py
       - run: python tools/test_known_tests.py
       - run: python tools/test_ci_archive.py
+      - run: python tools/test_stack_watch.py
       - run: python tools/test_ci_skip.py
       - run: python tools/test_perf_gate.py
       - run: python tools/test_perf_budget.py
@@ -229,7 +230,12 @@ jobs:
           fill: ${{ matrix.group == 'libs' }}
       - name: test shard
         shell: bash
-        run: python tools/ci_archive.py run ${{ matrix.group }} ${{ matrix.shard }} --dir ci-archive --tier fast
+        # ddc-model is in libs-any: a shard still running after 30 min (the job is cut at 40) prints its
+        # threads' stacks, so a hang names itself. Linux only: the libs-any shards on Windows are not covered
+        run: |
+          watch=
+          if [ "${{ matrix.group }}" = libs-any ] && [ "$RUNNER_OS" = Linux ]; then watch="python tools/stack_watch.py 1800 --"; fi
+          $watch python tools/ci_archive.py run ${{ matrix.group }} ${{ matrix.shard }} --dir ci-archive --tier fast
       - name: commands that hung
         if: always()
         shell: bash
