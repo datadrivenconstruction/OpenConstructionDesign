@@ -545,7 +545,7 @@ impl Model {
         let inv = crate::xlsx_rec::prune(&tx, rec_mark, inv)?;
         // the cascade of phases/parameters of deleted rows and the phase of new elements, in the same entry
         // generations of reused ids, before `phases::settle` empties the row journal
-        let inv = crate::gid_gen::settle(&tx, inv, &self.tracker, start)?;
+        let inv = crate::gid_gen::settle(&tx, inv)?;
         let inv = crate::phases::settle(&tx, inv)?;
         drop(passes);
         // regeneration overrides (fallback geometry behind hosts) are undone first
