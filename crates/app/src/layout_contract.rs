@@ -3293,6 +3293,7 @@ fn data_window(lang: Lang, which: &str) {
     assert_contract(&tag, &p, false);
     // item names are model data (seed names may follow the global language), not dialog text
     let chrome = Probe {
+        own: None,
         inner: p.inner,
         controls: p.controls.iter().filter(|c| c.role != accesskit::Role::CheckBox).cloned().collect(),
         elided: vec![],
