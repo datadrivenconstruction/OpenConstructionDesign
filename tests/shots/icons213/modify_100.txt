@@ -1,0 +1,18 @@
+# Modify tab, context menu and command search at 100 %.
+size 1600x900
+scale 1
+icon-style solid
+click-demo wall
+key ctrl+a
+frames 10
+tab modify
+frames 20
+shot ribbon100.png
+drag 800,520 0,0 2 r
+frames 20
+shot context100.png
+key escape
+key ctrl+k
+type mirror
+frames 20
+shot search100.png

@@ -211,6 +211,10 @@ pub fn master_for_dir(dir: Direction, px: u32) -> u32 {
 /// own 32 master when the set draws one (no 24 master stretched to 32).
 pub fn master_for_name(dir: Direction, px: u32, name: &str) -> u32 {
     let m = master_for_dir(dir, px);
+    // the own Solid drawings bring a 20 master; the rest of the set has none yet
+    if dir == Direction::Solid && (20..24).contains(&px) && svg_themed(dir, 20, name, false).is_some() {
+        return 20;
+    }
     let lines = matches!(dir, Direction::Lines | Direction::LinesActive);
     if lines && px >= 28 && svg_themed(dir, 32, name, false).is_some() {
         32
@@ -403,7 +407,7 @@ pub fn rasterize_as(
 /// A Solid file in its own colours (light or dark file); the mask layers are its coverage in white.
 fn rasterize_solid(name: &str, px: u32, layer: Layer) -> Result<ColorImage, IconError> {
     let dark = matches!(layer, Layer::Colour(true) | Layer::Gray(true));
-    let svg = svg_themed(Direction::Solid, master_for_dir(Direction::Solid, px), name, dark)
+    let svg = svg_themed(Direction::Solid, master_for_name(Direction::Solid, px, name), name, dark)
         .ok_or_else(|| IconError::Unknown(name.into()))?;
     let img = render_svg(svg, px).map_err(|e| match e {
         IconError::Parse(_, m) => IconError::Parse(name.into(), m),

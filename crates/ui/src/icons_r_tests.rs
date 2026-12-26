@@ -41,7 +41,9 @@ fn style_pack_is_embedded_whole_and_complete() {
         "every svg under assets/icons_r is embedded"
     );
     assert!(r_names().len() >= 130, "{}", r_names().len());
-    assert_eq!(crate::fragments::ICONS_R.len(), r_names().len() * 14);
+    // the own drawings add a Solid 20 master, light and dark
+    let with_20 = r_names().iter().filter(|n| svg_themed(Direction::Solid, 20, n, false).is_some()).count();
+    assert_eq!(crate::fragments::ICONS_R.len(), r_names().len() * 14 + with_20 * 2);
     let mut missing = Vec::new();
     for n in r_names() {
         for m in [16, 20, 24, 32] {
@@ -341,4 +343,78 @@ fn tune_tracks_stop_at_their_knobs() {
         }
     }
     assert!(bad.is_empty(), "{bad:?}");
+}
+
+/// The limits of tools/icons/RULES.md on the own drawings (`data-own`), both themes.
+#[test]
+fn own_solid_icons_keep_the_drawing_rules() {
+    fn lum(c: [f32; 3]) -> f32 {
+        let f = |v: f32| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
+        0.2126 * f(c[0] / 255.0) + 0.7152 * f(c[1] / 255.0) + 0.0722 * f(c[2] / 255.0)
+    }
+    let mut bad = Vec::new();
+    let mut own = 0;
+    for n in r_names() {
+        for (m, off, soft) in [(16u32, 0.5f32, 0.55f32), (24, 1.0, 0.5), (32, 1.0, 0.35)] {
+            for (dark, bg) in [(false, [247.0f32, 248.0, 250.0]), (true, [29.0, 32.0, 37.0])] {
+                let svg = svg_themed(Direction::Solid, m, n, dark).unwrap();
+                // a one-ink glyph is painted in the caller's colour: no contrast of its own
+                if !svg.contains("data-own") {
+                    continue;
+                }
+                assert_eq!(master_for_name(Direction::Solid, 20, n), 20, "{n}: own drawing without a 20 master");
+                if is_mono(svg) {
+                    continue;
+                }
+                own += 1;
+                let img = rasterize_as(Direction::Solid, n, m, Layer::Colour(dark)).unwrap();
+                let s = m as usize;
+                let ink = |x: isize, y: isize| {
+                    (0..s as isize).contains(&x)
+                        && (0..s as isize).contains(&y)
+                        && img.pixels[y as usize * s + x as usize].a() > 127
+                };
+                let (mut x0, mut y0, mut x1, mut y1) = (s, s, 0, 0);
+                let (mut drawn, mut half, mut edge, mut seen) = (0, 0, 0, 0);
+                for (i, p) in img.pixels.iter().enumerate() {
+                    let (x, y, a) = (i % s, i / s, p.a());
+                    drawn += usize::from(a > 40);
+                    half += usize::from(a > 40 && a < 215);
+                    if a <= 127 {
+                        continue;
+                    }
+                    (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x + 1), y1.max(y + 1));
+                    let (xi, yi) = (x as isize, y as isize);
+                    if ink(xi - 1, yi) && ink(xi + 1, yi) && ink(xi, yi - 1) && ink(xi, yi + 1) {
+                        continue;
+                    }
+                    edge += 1;
+                    // premultiplied pixel over the panel
+                    let rest = 1.0 - f32::from(a) / 255.0;
+                    let c = [p.r(), p.g(), p.b()];
+                    let over = [0, 1, 2].map(|k| f32::from(c[k]) + bg[k] * rest);
+                    let (u, v) = (lum(over), lum(bg));
+                    seen += usize::from((u.max(v) + 0.05) / (u.min(v) + 0.05) >= 3.0);
+                }
+                let half_m = m as f32 / 2.0;
+                let (dx, dy) = ((x0 + x1) as f32 / 2.0 - half_m, (y0 + y1) as f32 / 2.0 - half_m);
+                let checks = [
+                    // a material object has a path per lit face
+                    ("paths", svg.matches("<path ").count() <= if svg.contains(r#"data-own="material""#) { 16 } else { 10 }),
+                    ("centre", dx.abs() <= off && dy.abs() <= off),
+                    ("crisp", half as f32 <= soft * drawn as f32),
+                    ("contrast", seen as f32 >= 0.6 * edge as f32),
+                    // a silhouette on the canvas border is a cut-off one
+                    ("margin", m < 32 || (x0 > 0 && y0 > 0 && x1 < s && y1 < s)),
+                ];
+                for (what, ok) in checks {
+                    if !ok {
+                        bad.push(format!("{n}@{m} dark={dark}: {what} (off {dx},{dy})"));
+                    }
+                }
+            }
+        }
+    }
+    assert!(own >= 31 * 6, "own drawings found: {own}");
+    assert!(bad.is_empty(), "{bad:#?}");
 }

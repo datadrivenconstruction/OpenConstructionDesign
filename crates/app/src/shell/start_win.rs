@@ -820,7 +820,7 @@ impl EditorApp {
             ui,
             th,
             &mut s.icons,
-            "template",
+            "new-project",
             &new_label,
             &new_sub,
             "Ctrl+N",
@@ -1725,7 +1725,7 @@ mod tests {
     fn start_lists_one_new_action() {
         let src = include_str!("start_win.rs");
         let code = src.split("#[cfg(test)]").next().unwrap_or(src);
-        let rows = code.matches("\"template\",").count();
+        let rows = code.matches("\"new-project\",").count();
         assert_eq!(rows, 1, "one New project row");
         assert!(!code.contains("start.templates"), "no second template section");
         assert!(!code.contains("Act::New(None)"));
