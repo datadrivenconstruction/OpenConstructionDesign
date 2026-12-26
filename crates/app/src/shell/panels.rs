@@ -1019,6 +1019,7 @@ impl EditorApp {
                 let pick = TypePick::new(("fam_type.props", o.id), &items, cur)
                     .texts(type_items::texts(ru))
                     .hover(c.t("fam_type.props_tip"))
+                    .width(ui.available_width())
                     .show(ui, th);
                 if let Some(Pick::Id(t)) = pick {
                     if let Err(e) = ed.set_opening_type(o.id, t) {

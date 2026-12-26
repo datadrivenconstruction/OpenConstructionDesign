@@ -24,3 +24,9 @@ key escape
 ribbon arch.door
 frames 60
 shot door-picker.png
+at 3,0
+key escape
+key escape
+at 3,0
+frames 30
+shot door-selected.png

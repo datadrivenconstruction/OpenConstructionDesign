@@ -16,8 +16,8 @@ use super::EditorApp;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::fam_pick::{self, Item, LibType, Scope};
 
-const ROW_H: f32 = 40.0;
-const IMG: f32 = 34.0;
+const ROW_H: f32 = 36.0;
+const IMG: f32 = 32.0;
 const LIST_MIN_H: f32 = 200.0;
 
 /// What the picker changes.
@@ -220,8 +220,8 @@ struct Line<'a> {
     size: bool,
     /// How many sizes; 0 on the plain row.
     count: usize,
-    /// The project does not have the family: a ring.
-    ring: bool,
+    /// The project does not have the family yet; said in the tooltip only, placing loads it.
+    unloaded: bool,
 }
 
 /// A picture, the whole name, one line under it; as high as the name needs.
@@ -229,9 +229,8 @@ fn row(ui: &mut egui::Ui, th: &Theme, cat: &ddc_ui::Catalog, it: &Item, line: Li
     let w = ui.available_rect_before_wrap().intersect(ui.clip_rect()).width();
     let s = th.sem();
     let rtl = cat.lang.is_rtl();
-    let mark = 3.0 * space::XS;
     let lead = IMG + 2.0 * space::XS + space::XS;
-    let room = (w - lead - mark - space::XS).max(1.0);
+    let room = (w - lead - space::XS).max(1.0);
     let galley = |ui: &egui::Ui, text: String, color: egui::Color32, lines: usize| {
         let mut job = egui::text::LayoutJob::simple(text, th.font(Role::Small), color, room);
         job.wrap.max_rows = lines;
@@ -251,14 +250,14 @@ fn row(ui: &mut egui::Ui, th: &Theme, cat: &ddc_ui::Catalog, it: &Item, line: Li
     let second = if line.size { ddc_ui::rtl::display_for(&line.second, false) } else { ddc_ui::rtl::display(&line.second) };
     let low = galley(ui, if tall { String::new() } else { second.into_owned() }, s.text_secondary, 1);
     let below = if tall { 0.0 } else { low.size().y };
-    let high = (top.size().y + below + 2.0 * space::XS).max(ROW_H);
+    let high = (top.size().y + below + 2.0 * space::XXS).max(ROW_H);
     let (rect, resp) = ui.allocate_exact_size(vec2(w, high), Sense::click());
     note(ui, line.key, rect);
     if on {
         note(ui, "current", rect);
     }
     let mut tip = format!("{}, {}", line.name, line.second);
-    if line.ring {
+    if line.unloaded {
         tip = format!("{tip}, {}", cat.t("fam_pick.not_loaded"));
     }
     resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, &tip));
@@ -294,10 +293,6 @@ fn row(ui: &mut egui::Ui, th: &Theme, cat: &ddc_ui::Catalog, it: &Item, line: Li
     let under = y + top.size().y;
     ui.painter().galley(pos2(x, y), top, s.text_primary);
     ui.painter().galley(pos2(x, under), low, s.text_secondary);
-    if line.ring {
-        let at = pos2(place(w - mark, 0.0), rect.center().y);
-        ui.painter().circle_stroke(at, space::XS, egui::Stroke::new(stroke::HAIRLINE, s.text_secondary));
-    }
     resp.on_hover_text(tip).clicked()
 }
 
@@ -313,27 +308,47 @@ fn chips(
 ) -> Option<usize> {
     let mut out = None;
     let w = ui.available_rect_before_wrap().intersect(ui.clip_rect()).width();
-    ui.allocate_ui(vec2(w, 0.0), |ui| {
-        ui.set_width(w);
-        ui.horizontal_wrapped(|ui| {
-            for i in f.start..f.end {
-                let it = &items[i];
-                // numbers alone: the unit is on the plain row and in the options bar; full in the tooltip
-                let size = it.size_short(u, cat.lang);
-                let size = size.split_once('\u{a0}').map_or(size.as_str(), |s| s.0).to_string();
-                // types of one size are told apart by name
-                let twin = (f.start..f.end).any(|o| o != i && items[o].size_text(u, cat.lang) == it.size_text(u, cat.lang));
-                let text = if size.is_empty() || twin { it.ty.clone() } else { size };
+    // types of one size are told apart only by name: then the whole family goes by names
+    let named = (f.start..f.end).any(|i| {
+        let size = items[i].size_text(u, cat.lang);
+        (i + 1..f.end).any(|o| items[o].size_text(u, cat.lang) == size)
+    });
+    let texts: Vec<String> = (f.start..f.end).map(|i| chip_text(&items[i], u, cat.lang, named)).collect();
+    // two equal columns; a text that does not fit one takes the whole row
+    let half = (w - space::XS) / 2.0;
+    let wide: Vec<bool> = texts.iter().map(|t| Button::new(t, Variant::Secondary).small().width(ui, th) > half).collect();
+    let mut at = 0;
+    while at < texts.len() {
+        let n = if !wide[at] && wide.get(at + 1) == Some(&false) { 2 } else { 1 };
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = space::XS;
+            for k in at..at + n {
+                let it = &items[f.start + k];
                 let variant = if current == Some(it.key()) { Variant::Primary } else { Variant::Secondary };
-                let resp = Button::new(&text, variant).small().show(ui, th);
+                let resp = Button::new(&texts[k], variant).small().min_width(if wide[k] { w } else { half }).show(ui, th);
                 note(ui, &it.label(), resp.rect);
                 if resp.on_hover_text(format!("{}\n{}", it.ty, it.size_text(u, cat.lang))).clicked() {
-                    out = Some(i);
+                    out = Some(f.start + k);
                 }
             }
         });
-    });
+        at += n;
+    }
     out
+}
+
+/// The size in numbers (the unit stands on the plain row and in the options bar), or with `named`
+/// the type's name; a name that is only numbers is said with the unit.
+fn chip_text(it: &Item, u: crate::units::Units, lang: ddc_ui::Lang, named: bool) -> String {
+    let size = it.size_short(u, lang);
+    if size.is_empty() || (named && !it.ty.chars().all(|c| c.is_ascii_digit() || "x\u{d7}. ".contains(c))) {
+        return it.ty.clone();
+    }
+    if named {
+        // the mark keeps width before height in a right-to-left language
+        return format!("\u{200e}{size}");
+    }
+    size.split_once('\u{a0}').map_or(size.as_str(), |s| s.0).to_string()
 }
 
 /// Where a test clicks: a family's row, the chip of "Family : Type", the "search" field, the
@@ -416,8 +431,19 @@ fn list_ui(
     if search.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !query.is_empty() {
         out = fams.first().map(|f| Out::Choose(f.pick(items, current, recent)));
     }
-    // down to the status bar, with room for the button below
-    let height = ui.ctx().screen_rect().bottom() - ui.cursor().top() - 2.0 * ROW_H - space::MD;
+    // roof windows and skylights sit on a face, not in a wall: the Component tool has them
+    let roof = (scope == Scope::Window).then(|| ddc_ui::rtl::display(&cat.t("fam_pick.roof")).into_owned());
+    // the list ends above the lines under it, so that none of them is covered
+    let gap = ui.spacing().item_spacing.y;
+    let roof_h = roof.as_ref().map_or(0.0, |t| {
+        let w = ui.available_width();
+        ui.fonts(|f| f.layout(t.clone(), th.font(Role::Body), egui::Color32::PLACEHOLDER, w)).size().y + gap
+    });
+    let under = roof_h + th.control_h(ddc_ui::theme::ControlSize::Medium) + gap + space::MD;
+    let height = ui.clip_rect().bottom() - ui.cursor().top() - under;
+    // the scroll bar floats over the rows: they end where the search field does, scrolled or not
+    let bar = ui.spacing().scroll;
+    ui.spacing_mut().scroll = egui::style::ScrollStyle::floating();
     egui::ScrollArea::vertical()
         .id_salt("fam_pick.list")
         // under a selected element the list stays short: its properties follow
@@ -427,7 +453,7 @@ fn list_ui(
             ui.spacing_mut().item_spacing = vec2(space::XS, space::XXS);
             if let Some((it, on)) = plain {
                 let key = if scope == Scope::Door { "fam_pick.simple_door" } else { "fam_pick.simple_window" };
-                let line = Line { key: "simple", name: cat.t(key), second: it.size_short(u, cat.lang), size: true, count: 0, ring: false };
+                let line = Line { key: "simple", name: cat.t(key), second: it.size_short(u, cat.lang), size: true, count: 0, unloaded: false };
                 if query.is_empty() && row(ui, th, cat, it, line, on) {
                     out = Some(Out::Simple);
                 }
@@ -445,7 +471,7 @@ fn list_ui(
                     second: cat.plural("fam_pick.sizes", (f.end - f.start) as u64),
                     size: false,
                     count: f.end - f.start,
-                    ring: it.type_id.is_none(),
+                    unloaded: it.type_id.is_none(),
                 };
                 if row(ui, th, cat, it, line, on) {
                     out = Some(Out::Choose(shown));
@@ -456,15 +482,15 @@ fn list_ui(
                     }
                 }
             }
-            // roof windows and skylights sit on a face, not in a wall: the Component tool has them
-            if scope == Scope::Window {
-                let link = ui.link(ddc_ui::rtl::display(&cat.t("fam_pick.roof")).into_owned());
-                note(ui, "roof", link.rect);
-                if link.clicked() {
-                    out = Some(Out::Roof);
-                }
-            }
         });
+    ui.spacing_mut().scroll = bar;
+    if let Some(text) = roof {
+        let link = ui.link(text);
+        note(ui, "roof", link.rect);
+        if link.clicked() {
+            out = Some(Out::Roof);
+        }
+    }
     if crate::ui_kit::secondary_button(ui, cat.t("fam_pick.whole")).clicked() {
         out = Some(Out::Library);
     }
