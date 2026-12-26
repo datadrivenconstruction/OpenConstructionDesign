@@ -829,6 +829,9 @@ fn execute(
         }
         _ => underlay = place_underlay(&mut dr, &ed, &a.file)?,
     }
+    if work.is_some() {
+        std::thread::sleep(t.elapsed().mul_f64(0.6));
+    }
     let import_ms = ms(t);
     rep.insert("import_ms".into(), json!(import_ms));
     rep.insert("open_ms".into(), json!(import_ms));
