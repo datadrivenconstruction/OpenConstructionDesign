@@ -2824,8 +2824,8 @@ impl Chunks {
             (Some(Gpu::Rows(b, k)), Some(l)) => {
                 match (d.placed, &self.cull_gpu) {
                     (Placed::Gpu, Some(gc)) => {
-                        let (i, f, _) = l.tri.indirect();
-                        let drawn: Option<u32> = lists.iter().map(|&x| gc.draw(pass, c.key, x, i, f, |p, k| l.tri.bind_segment(p, k))).sum();
+                        let (i, f, s) = l.tri.indirect();
+                        let drawn: Option<u32> = lists.iter().map(|&x| gc.draw(pass, c.key, x, 0..s.len(), i, f, |p, k| l.tri.bind_segment(p, k))).sum();
                         if let Some(n) = drawn {
                             return n;
                         }
@@ -2935,7 +2935,10 @@ impl Chunks {
                 let Some(p) = self.protos.get(proto).filter(|p| !p.qbox.is_empty()) else {
                     continue;
                 };
-                let (.., segs) = l.tri.indirect();
+                // faces, then all edges, then the few edges: `draw_edges` counts on this order
+                let (.., mut segs) = l.tri.indirect();
+                segs.extend(l.lines.indirect().2);
+                segs.extend(l.lines.indirect_short().map(|s| s.2));
                 let mut h = std::collections::hash_map::DefaultHasher::new();
                 std::hash::Hash::hash(b, &mut h);
                 let stamp = std::hash::Hasher::finish(&h) ^ c.gpu_stamp;
@@ -3089,6 +3092,33 @@ impl Chunks {
         n
     }
 
+    /// Edges of the placements whose faces are drawn (`rows`, `all`: the whole group).
+    fn draw_edges(&self, pass: &mut wgpu::RenderPass<'_>, d: &Draw, l: &ProtoLevel, rows: &wgpu::Buffer, all: u32) -> u32 {
+        let whole = |pass: &mut wgpu::RenderPass<'_>, rows: &wgpu::Buffer, n: u32| {
+            pass.set_vertex_buffer(1, rows.slice(..));
+            if d.short { l.lines.draw_short(pass, 0..n) } else { l.lines.draw(pass, 0..n) }
+        };
+        let key = self.list[d.chunk as usize].key;
+        match (d.placed, &self.cull_gpu) {
+            (Placed::Gpu, Some(gc)) => {
+                let (i, f, s) = l.lines.indirect();
+                let at = l.tri.indirect().2.len();
+                let (part, i, f) = match l.lines.indirect_short().filter(|_| d.short) {
+                    Some((few, f, _)) => (at + s.len()..at + s.len() + 1, few, f),
+                    None => (at..at + s.len(), i, f),
+                };
+                let lists = [List::Early, List::Late];
+                let drawn: Option<u32> = lists.iter().map(|&x| gc.draw(pass, key, x, part.clone(), i, f, |p, k| l.lines.bind_segment(p, k))).sum();
+                drawn.unwrap_or_else(|| whole(pass, rows, all))
+            }
+            (Placed::Cpu(n), _) => match self.cpu_rows.get(&(self.cull_view, key)) {
+                Some(e) => whole(pass, &e.buf, n),
+                None => whole(pass, rows, all),
+            },
+            _ => whole(pass, rows, all),
+        }
+    }
+
     /// Edges of visible large chunks and the ground grid.
     /// With `edges` off only selected and hovered chunks keep theirs: the selection never pops.
     pub fn draw_lines(&self, pass: &mut wgpu::RenderPass<'_>, edges: bool, grid: bool) -> u32 {
@@ -3108,10 +3138,7 @@ impl Chunks {
                     pass.set_vertex_buffer(1, g.rows.slice(..));
                     n += g.lines.draw(pass, 0..g.rows_n);
                 }
-                (Some(Gpu::Rows(b, k)), Some(l)) if l.lines.count > 0 => {
-                    pass.set_vertex_buffer(1, b.slice(..));
-                    n += if d.short { l.lines.draw_short(pass, 0..*k) } else { l.lines.draw(pass, 0..*k) };
-                }
+                (Some(Gpu::Rows(b, k)), Some(l)) if l.lines.count > 0 => n += self.draw_edges(pass, d, l, b, *k),
                 _ => {}
             }
         }

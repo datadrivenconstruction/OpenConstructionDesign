@@ -318,8 +318,15 @@ mod gpu {
         pub n: u32,
         /// Mesh box in the rows' own space.
         pub local: Aabb,
-        /// Indexed segments of the drawn level: (index count, first index, base vertex).
+        /// Indexed segments of the drawn level: (index count, first index, base vertex). They may be
+        /// of several index buffers: `draw` takes the part that belongs to one.
         pub segs: &'a [(u32, u32, u32)],
+    }
+
+    /// Bytes of a group's records, early and late. Never for fewer than four segments: a level with
+    /// edges and one without take turns as the camera moves, and a new group forgets what it saw.
+    fn args_size(segs: usize) -> u64 {
+        2 * segs.max(4) as u64 * ARG_BYTES
     }
 
     struct Group {
@@ -702,7 +709,7 @@ mod gpu {
             let fresh = self
                 .groups
                 .get(&key)
-                .is_none_or(|x| x.stamp != g.stamp || x.n != g.n || x.segs.len() != g.segs.len());
+                .is_none_or(|x| x.stamp != g.stamp || x.n != g.n || x.args.size() < args_size(g.segs.len()));
             if fresh {
                 // no memory for the lists: the group is drawn whole, as without culling
                 let (grp, ok) = scoped(device, wgpu::ErrorFilter::OutOfMemory, || self.group(device, queue, &g));
@@ -752,7 +759,7 @@ mod gpu {
             let cnt = buf("ddc-cull-count", 8, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC);
             let args = buf(
                 "ddc-cull-args",
-                2 * g.segs.len() as u64 * ARG_BYTES,
+                args_size(g.segs.len()),
                 wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::INDIRECT | wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC,
             );
             let uni = buf("ddc-cull-group", std::mem::size_of::<GroupU>() as u64, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST);
@@ -817,18 +824,20 @@ mod gpu {
             }
         }
 
-        /// Draws one list of a prepared group; the caller sets the pipeline. `bind` sets what the
-        /// `k`th segment reads (its vertices and their table), so each segment is its own draw.
+        /// Draws the segments `part` of one list of a prepared group; the caller sets the pipeline.
+        /// `bind` sets what the `k`th of them reads (its vertices and their table), so each segment
+        /// is its own draw.
         pub fn draw(
             &self,
             pass: &mut wgpu::RenderPass<'_>,
             key: u64,
             list: List,
+            part: std::ops::Range<usize>,
             index: &wgpu::Buffer,
             format: wgpu::IndexFormat,
             bind: impl Fn(&mut wgpu::RenderPass<'_>, usize),
         ) -> Option<u32> {
-            let g = self.groups.get(&(self.view, key)).filter(|g| g.used == self.frame)?;
+            let g = self.groups.get(&(self.view, key)).filter(|g| g.used == self.frame && part.end <= g.segs.len())?;
             let segs = g.segs.len() as u64;
             let (rows, at) = match list {
                 List::Early => (&g.out_e, 0),
@@ -836,11 +845,11 @@ mod gpu {
             };
             pass.set_vertex_buffer(1, rows.slice(..));
             pass.set_index_buffer(index.slice(..), format);
-            for k in 0..segs {
-                bind(pass, k as usize);
-                pass.draw_indexed_indirect(&g.args, at + k * ARG_BYTES);
+            for (k, s) in part.clone().enumerate() {
+                bind(pass, k);
+                pass.draw_indexed_indirect(&g.args, at + s as u64 * ARG_BYTES);
             }
-            Some(segs as u32)
+            Some(part.len() as u32)
         }
 
         /// Gives back the buffers of groups and the pyramids not used for a while; returns the keys

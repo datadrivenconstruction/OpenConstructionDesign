@@ -1011,6 +1011,11 @@ impl StreamGpu {
         1
     }
 
+    /// [`StreamGpu::indirect`] of the few edges of [`Stream::short`]; None: it draws them all.
+    pub(crate) fn indirect_short(&self) -> Option<(&wgpu::Buffer, wgpu::IndexFormat, (u32, u32, u32))> {
+        self.short.as_ref().map(|(few, n)| (few, wgpu::IndexFormat::Uint16, (*n, 0, 0)))
+    }
+
     /// Draws the stream; the placements buffer (slot 1) is set by the caller.
     pub(crate) fn draw(&self, pass: &mut wgpu::RenderPass<'_>, inst: std::ops::Range<u32>) -> u32 {
         if self.count == 0 || inst.is_empty() {

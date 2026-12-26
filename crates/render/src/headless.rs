@@ -1066,6 +1066,57 @@ mod tests {
         }
     }
 
+    /// Edges come from the culled lists too: a body flush with the face that covers it shows its
+    /// outline on that face, and a selected body behind the wall looks the same, culled or not.
+    #[test]
+    fn placement_culling_keeps_the_edges_of_flush_and_selected_bodies() {
+        let block = |element, a: Vec3, b: Vec3| SceneMesh {
+            element,
+            tag: 0,
+            positions: (0..8usize).map(|k| [[a, b][k & 1].x, [a, b][k >> 1 & 1].y, [a, b][k >> 2 & 1].z]).collect(),
+            triangles: vec![
+                [0, 2, 1], [1, 2, 3], [4, 5, 6], [5, 7, 6], [0, 1, 4], [1, 5, 4],
+                [2, 6, 3], [3, 6, 7], [0, 4, 2], [2, 4, 6], [1, 3, 5], [3, 7, 5],
+            ],
+        };
+        // fronts in the wall's face, just under it, and far behind it
+        let inst = (0..192u32).map(|i| crate::chunks::Inst {
+            m: glam::Mat4::from_translation(Vec3::new((i % 16) as f32 * 1.2 - 9.5, [0.0, 0.02, 3.0][(i / 64) as usize], (i / 16 % 4) as f32 * 1.3 + 0.2)),
+            element: 100 + i,
+        });
+        let boxes = crate::chunks::Instanced::new(1, std::sync::Arc::new(block(0, Vec3::ZERO, Vec3::new(0.7, 0.2, 0.8))), inst.collect());
+        let s = Scene::new(vec![block(1, Vec3::new(-10., 0., 0.), Vec3::new(10., 0.3, 5.5))]).with_instanced(vec![boxes]);
+        let cam = |yaw: f32| OrbitCamera { target: Vec3::new(0., 0., 2.7), yaw, pitch: 0.15, distance: 16.0, scene_radius: 14.0, ..Default::default() };
+        let face = -std::f32::consts::FRAC_PI_2;
+        for (down, samples) in [(wgpu::DownlevelFlags::all(), 1u32), (wgpu::DownlevelFlags::all(), 4), (wgpu::DownlevelFlags::empty(), 1)] {
+            let make = |culled: bool| {
+                let mut v = Views::new(&s, 1, (320, 180)).ok()?;
+                (v.r.chunks.cfg.occlusion, v.r.chunks.cfg.occlusion_min_tris) = (true, 0);
+                v.fx = Some(crate::graphics::FrameFx { samples, ..crate::graphics::FrameFx::from_quality(Quality::High) });
+                if culled {
+                    v.r.set_placement_cull(&v.device, Some(down));
+                }
+                Some(v)
+            };
+            let (Some(mut plain), Some(mut culled)) = (make(false), make(true)) else {
+                return gpu_skipped(NO_PICTURE);
+            };
+            for (few, sel) in [(false, false), (false, true), (true, true)] {
+                for v in [&mut plain, &mut culled] {
+                    v.r.chunks.inst_edge_px = if few { 1e4 } else { 0.0 };
+                    v.r.set_selection(if sel { std::sync::Arc::from([(105, 106), (240, 244)]) } else { std::sync::Arc::from([]) });
+                }
+                for (k, yaw) in [face, face + 0.5, face - 0.9, -face].into_iter().enumerate() {
+                    for pass in 0..2 {
+                        let at = [cam(yaw)];
+                        let (a, b) = (plain.frame(&at).remove(0), culled.frame(&at).remove(0));
+                        assert_eq!(diff(&a, &b), 0, "{down:?} {samples}x, few {few}, selected {sel}, camera {k}.{pass}");
+                    }
+                }
+            }
+        }
+    }
+
     /// Three quads, elements 1, 3, 5, along x.
     fn three_quads() -> Scene {
         let quad = |element: u32, x: f32| SceneMesh {

@@ -599,7 +599,7 @@ struct O { @builtin(position) c: vec4<f32>, @location(0) @interpolate(flat) id: 
                 }
                 let mut p = self.pass(&mut enc, &view, clear);
                 for (key, ..) in &self.groups {
-                    assert!(gc.draw(&mut p, *key, list, &self.cube_i, wgpu::IndexFormat::Uint16, |p, _| p.set_vertex_buffer(0, self.cube_v.slice(..))).is_some());
+                    assert!(gc.draw(&mut p, *key, list, 0..1, &self.cube_i, wgpu::IndexFormat::Uint16, |p, _| p.set_vertex_buffer(0, self.cube_v.slice(..))).is_some());
                 }
             }
             self.read(enc)
