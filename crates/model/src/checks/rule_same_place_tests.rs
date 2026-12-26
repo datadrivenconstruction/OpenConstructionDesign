@@ -169,7 +169,7 @@ fn walls_that_are_cut_or_never_there_together_are_silent() {
 fn a_wall_within_an_opening_shares_no_volume() {
     let mut s = site();
     let host = s.wall((0.0, 0.0), (5.0, 0.0));
-    s.opening(host, "opening", 1.0, 2.0, 2.5);
+    s.opening(host, "void", 1.0, 2.0, 2.5);
     s.tall((1.0, 0.0), (3.0, 0.0), s.low, 2.5);
     assert_eq!(s.found(), []);
 }
@@ -201,14 +201,12 @@ fn a_wall_standing_in_a_door_is_told() {
         told,
         "2 cm into the width"
     );
-    assert_eq!(
-        at_door((2.2, 0.0), (2.7, 0.0)),
-        told,
-        "along, in the opening"
-    );
     assert_eq!(at_door((1.9, 0.0), (1.9, 2.0)), [], "flush with the reveal");
     assert_eq!(at_door((2.45, 0.2), (2.45, 2.0)), [], "clear of the face");
     assert_eq!(at_door((2.0, 0.2), (2.9, 0.2)), [], "a second leaf");
+    // along, in the opening: its part above the head is in the host body too
+    let both = [("ai.check.wall_overlap", 2), ("ai.check.wall_in_door", 2)];
+    assert_eq!(at_door((2.2, 0.0), (2.7, 0.0)), both);
 }
 
 #[test]
