@@ -496,7 +496,11 @@ impl Model {
         let inv = crate::groups::after_op(&tx, inv)?;
         // outline edges linked to walls follow them in the same step
         let touch = crate::changes::touch_of(&self.tracker);
-        let inv = crate::boundary_link::after_op(&tx, &touch, inv)?;
+        let linked = ["wall", "slab_vertex"];
+        let written = crate::changes::tx_rows(&self.tracker, start, &linked);
+        let mut blocked = vec![];
+        let inv = crate::boundary_link::after_op(&tx, &touch, &written, &mut blocked, inv)?;
+        self.floor_follow.blocked.extend(blocked);
         // and the hosts the passes above moved: a floor linked to walls, a form, a group copy
         let rows = crate::changes::tx_rows(&self.tracker, followed, &crate::edge_host::WATCH);
         let inv = crate::edge_host::after_op(&tx, &rows, crate::derives(kind), inv)?;

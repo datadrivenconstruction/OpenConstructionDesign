@@ -17,5 +17,13 @@
  "boundary_link.accepted": "Edges accepted: they stay in place as ordinary edges",
  "boundary_link.failed": "Could not apply",
  "boundary_link.lost": "source wall deleted",
- "boundary_link.blocked": "cannot follow the wall"
+ "boundary_link.blocked": "cannot follow the wall",
+ "cmd.ctx.floor.link_walls": "Link edges to walls",
+ "boundary_link.none_on_walls": "No edge of this floor lies on a wall",
+ "boundary_link.confirm_walls": "Edges on walls: {n}. Run the command again to link them",
+ "boundary_link.linked_walls": "Edges linked to walls: {n}",
+ "boundary_link.follow.moved": "Walls moved with the floor: {n}",
+ "boundary_link.follow.partial": "Only partly on the floor, not moved: {walls}",
+ "boundary_link.follow.kept": "Not moved, an opening or a drawn top would not fit: {walls}",
+ "boundary_link.follow.blocked": "Floor {slab} cannot follow wall {wall}: its outline would be invalid"
 }

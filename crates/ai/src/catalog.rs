@@ -942,7 +942,7 @@ fn edit_groups() -> Schema {
     ])
 }
 
-pub const LINK_ACTIONS: [&str; 3] = ["link", "unlink", "accept_lost"];
+pub const LINK_ACTIONS: [&str; 4] = ["link", "unlink", "accept_lost", "link_walls"];
 
 fn sketch_host() -> Schema {
     desc("The outline's element: floor:ID, roof:ID, ceiling:ID or shaft:ID", str_max(40))
@@ -953,7 +953,7 @@ fn edit_boundary_links() -> Schema {
         ("title", title()),
         ("why", why()),
         ("host", sketch_host()),
-        ("action", desc("link: the straight edges (or edges) parallel to one of walls follow the nearest at their present distance, as Pick walls, Whole loop and Re-pick do; unlink: edges (all when left out) stop following; accept_lost: edges whose wall was deleted become free edges", enum_(&LINK_ACTIONS))),
+        ("action", desc("link: the straight edges (or edges) parallel to one of walls follow the nearest at their present distance, as Pick walls, Whole loop and Re-pick do; unlink: edges (all when left out) stop following; accept_lost: edges whose wall was deleted become free edges; link_walls: floor edges that already lie on a wall axis or face of its level follow that wall", enum_(&LINK_ACTIONS))),
         ("edges", opt(desc("Edge indices from list_boundary_links", arr_max(int(), 200)))),
         ("walls", opt(desc("link: wall:ID of the walls to follow", arr_max(str_max(40), 200)))),
     ])

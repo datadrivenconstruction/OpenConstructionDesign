@@ -323,6 +323,7 @@ impl Model {
                 )?;
                 let id = db.last_insert_rowid();
                 write_rings(db, id, p)?;
+                inv = crate::floor_follow::link_new(db, inv, id, s.level)?;
                 inv = inv
                     .delete("slab_vertex", "slab", id)
                     .delete("slab", "id", id);

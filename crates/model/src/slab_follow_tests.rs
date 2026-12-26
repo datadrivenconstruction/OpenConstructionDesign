@@ -124,3 +124,54 @@ fn attached_and_partly_standing_walls_are_left_to_themselves() {
     assert_eq!(r.z(out), (0.0, 3.0));
     assert_eq!(r.z(r.walls[1]), (-0.5, 3.5));
 }
+
+#[test]
+fn an_older_floor_is_linked_on_request_in_one_step() {
+    let mut r = room();
+    let slab = r.slab(&RECT);
+    r.m.unlink_boundary_edges(crate::SketchHost::Slab(slab), &[]).unwrap();
+    assert_eq!(r.m.slab_edges_on_walls(slab).unwrap().len(), 4);
+    assert_eq!(r.m.link_slab_to_walls(slab).unwrap(), 4);
+    assert_eq!(r.links(slab), 4);
+    assert!(r.m.link_slab_to_walls(slab).is_err(), "nothing left to link");
+    r.m.undo().unwrap();
+    assert_eq!(r.links(slab), 0);
+}
+
+#[test]
+fn a_deleted_wall_leaves_the_edge_and_takes_its_link() {
+    let mut r = room();
+    let slab = r.slab(&RECT);
+    let before = r.m.slab_rings(slab).unwrap();
+    r.m.delete_wall(r.walls[1]).unwrap();
+    assert_eq!((r.links(slab), r.m.slab_rings(slab).unwrap()), (3, before));
+    assert!(r.m.boundary_warnings(r.lv).unwrap().is_empty());
+    r.m.undo().unwrap();
+    assert_eq!(r.links(slab), 4);
+}
+
+#[test]
+fn an_outline_that_would_cross_itself_is_refused_and_named() {
+    let mut r = room();
+    let slab = r.slab(&RECT);
+    let before = r.m.slab_rings(slab).unwrap();
+    r.m.take_floor_follow();
+    r.m.set_wall_axis(r.walls[1], (-1.0, 0.0), (-1.0, 4.0)).unwrap();
+    assert_eq!(r.m.slab_rings(slab).unwrap(), before);
+    assert!(r.m.take_floor_follow().blocked.contains(&(slab, r.walls[1])));
+}
+
+#[test]
+fn an_outline_moved_off_its_walls_lets_go_of_them() {
+    let mut r = room();
+    let slab = r.slab(&RECT);
+    let far: Vec<(f64, f64)> = RECT.iter().map(|p| (p.0 + 20.0, p.1)).collect();
+    r.m.set_slab_boundary(slab, &far, &[]).unwrap();
+    assert_eq!(r.links(slab), 0);
+    r.m.set_wall_axis(r.walls[1], (7.0, 0.0), (7.0, 4.0)).unwrap();
+    assert_eq!(r.m.slab_rings(slab).unwrap()[0].len(), 4);
+    assert!(r.m.slab_rings(slab).unwrap()[0].iter().all(|p| p.0 >= 20.0));
+    r.m.undo().unwrap();
+    r.m.undo().unwrap();
+    assert_eq!(r.links(slab), 4);
+}

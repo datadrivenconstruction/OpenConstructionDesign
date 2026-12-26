@@ -121,6 +121,8 @@ pub enum LinkAct {
     /// The edges stop following; empty: all.
     Unlink(Vec<usize>),
     AcceptLost,
+    /// Floor edges lying on walls follow them.
+    OnWalls,
 }
 
 /// An act with no element target: levels and automatic rooms.
@@ -984,6 +986,12 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
                 LinkAct::AcceptLost => {
                     m.accept_lost_edges(*host)?;
                 }
+                LinkAct::OnWalls => {
+                    let ddc_model::SketchHost::Slab(id) = *host else {
+                        return Err(Error::Invalid("only a floor links to the walls under it".into()));
+                    };
+                    m.link_slab_to_walls(id)?;
+                }
             }
             Ok(vec![])
         }
@@ -1462,6 +1470,9 @@ fn links_step(cx: &mut CompileCx<'_>, host: ddc_model::SketchHost, act: &LinkAct
         }
         LinkAct::AcceptLost if !now.iter().any(|x| x.state == ddc_model::LinkState::SourceLost) => {
             return Err(none("nothing to change: no edge has lost its wall".into()))
+        }
+        LinkAct::OnWalls if !matches!(host, ddc_model::SketchHost::Slab(i) if m.slab_edges_on_walls(i).is_ok_and(|l| !l.is_empty())) => {
+            return Err(none("nothing to change: no unlinked floor edge lies on a wall".into()))
         }
         _ => {}
     }

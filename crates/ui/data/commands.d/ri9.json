@@ -58,5 +58,20 @@
   "context": [
    "floor"
   ]
+ },
+ {
+  "id": "ctx.floor.link_walls",
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": null,
+  "surfaces": [
+   "R"
+  ],
+  "stage": "Mx",
+  "group": "profile",
+  "context": [
+   "floor"
+  ]
  }
 ]

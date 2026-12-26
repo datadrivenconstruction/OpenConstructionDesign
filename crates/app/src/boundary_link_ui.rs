@@ -32,6 +32,7 @@ pub fn register(app: &mut EditorApp) {
     app.register_command("sketch.link_repick", |a| in_sketch(a, arm_repick));
     app.register_command("ctx.floor.link_unlink", |a| floor(a, false));
     app.register_command("ctx.floor.link_accept", |a| floor(a, true));
+    app.register_command("ctx.floor.link_walls", link_walls);
 }
 
 fn in_sketch(a: &mut EditorApp, f: fn(&mut SketchMode) -> Result<&'static str, &'static str>) {
@@ -227,6 +228,63 @@ fn floor(a: &mut EditorApp, accept: bool) {
         Ok(()) => crate::tr(ok, &[]),
         Err(e) => format!("{}: {e}", crate::tr("boundary_link.failed", &[])),
     });
+}
+
+thread_local! {
+    /// Floor and edge count shown by the last «Link edges to walls», waiting for the second run.
+    static ASKED: std::cell::Cell<Option<(i64, usize)>> = const { std::cell::Cell::new(None) };
+}
+
+/// Old floors get their links on request: the first run says how many edges, the second links.
+fn link_walls(a: &mut EditorApp) {
+    let ed = &mut a.ed;
+    let Some(id) = ed.selection.iter().find_map(|s| match s {
+        Sel::Slab(i) => Some(*i),
+        _ => None,
+    }) else {
+        ed.status = Some(crate::tr("boundary_link.need_floor", &[]));
+        return;
+    };
+    let n = ed.model.slab_edges_on_walls(id).map_or(0, |l| l.len());
+    let asked = ASKED.replace(None);
+    if n == 0 {
+        ed.status = Some(crate::tr("boundary_link.none_on_walls", &[]));
+        return;
+    }
+    if asked != Some((id, n)) {
+        ASKED.set(Some((id, n)));
+        ed.status = Some(crate::tr("boundary_link.confirm_walls", &[("n", &n.to_string())]));
+        return;
+    }
+    let f = move |m: &mut ddc_model::Model| m.link_slab_to_walls(id).map(|_| ());
+    ed.status = Some(match ed.run_op(OpFn(Arc::new(f))) {
+        Ok(()) => crate::tr("boundary_link.linked_walls", &[("n", &n.to_string())]),
+        Err(e) => format!("{}: {e}", crate::tr("boundary_link.failed", &[])),
+    });
+}
+
+/// Adds to the status line what followed floors and walls.
+pub fn follow_note(status: &mut Option<String>, m: &mut ddc_model::Model) {
+    let f = m.take_floor_follow();
+    if f.is_empty() {
+        return;
+    }
+    let ids = |v: &[i64]| v.iter().map(|i| format!("#{i}")).collect::<Vec<_>>().join(", ");
+    let mut parts: Vec<String> = status.take().into_iter().filter(|s| !s.is_empty()).collect();
+    if !f.moved.is_empty() {
+        parts.push(crate::tr("boundary_link.follow.moved", &[("n", &f.moved.len().to_string())]));
+    }
+    if !f.partial.is_empty() {
+        parts.push(crate::tr("boundary_link.follow.partial", &[("walls", &ids(&f.partial))]));
+    }
+    if !f.kept.is_empty() {
+        parts.push(crate::tr("boundary_link.follow.kept", &[("walls", &ids(&f.kept))]));
+    }
+    for (slab, wall) in &f.blocked {
+        let args = [("slab", &*format!("#{slab}")), ("wall", &*format!("#{wall}"))];
+        parts.push(crate::tr("boundary_link.follow.blocked", &args));
+    }
+    *status = Some(parts.join(" \u{b7} "));
 }
 
 /// Link marks in sketch mode: a short tick across a linked edge, warning colour and a note

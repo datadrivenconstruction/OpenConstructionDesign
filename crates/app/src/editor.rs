@@ -2132,6 +2132,8 @@ impl Editor {
         let watch = ddc_model::perf::span("editor.run_op.room_watch");
         let dups = crate::room_watch::snapshot(&self.model);
         drop(watch);
+        // what an undone or redone step followed is not news
+        self.model.take_floor_follow();
         OpBefore { h, dups }
     }
 
@@ -2147,6 +2149,7 @@ impl Editor {
         }
         let mut note = crate::mep_follow::status_text(&w.follow);
         crate::room_watch::note(&mut note, &self.model, &dups);
+        crate::boundary_link_ui::follow_note(&mut note, &mut self.model);
         let r = if crate::mep3d::only_mep(&self.model, h) {
             self.revision += 1;
             // fittings follow their runs

@@ -1,4 +1,5 @@
 {
+ "cmd.ctx.floor.link_walls.short": "К стенам",
  "cmd.ctx.floor.link_accept.short": "Принять кромки",
  "cmd.data.merge_file.short": "Слить с файлом…",
  "cmd.e3d.wp_ref.short": "По опорной плоскости",

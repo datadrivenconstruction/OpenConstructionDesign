@@ -141,6 +141,8 @@ mod ddcf_library_tests;
 mod ddcf_library2_tests;
 mod annot_text;
 mod boundary_link;
+mod floor_follow;
+pub use floor_follow::FloorFollow;
 pub(crate) mod edge_host;
 mod bulk;
 mod calc_store;
@@ -910,6 +912,7 @@ pub struct Model {
     pub(crate) plant_rank: [std::sync::atomic::AtomicU8; 2],
     /// Asked by long loops (`apply_envelope_with`): `true` ends the work early with `Error::Cancelled`.
     stop: Option<StopProbe>,
+    floor_follow: FloorFollow,
     /// Process-wide identity of this open document (`trial::next_serial`).
     pub(crate) serial: u64,
 }
@@ -1113,6 +1116,7 @@ impl Model {
             paint_cache: Default::default(),
             plant_rank: Default::default(),
             stop: None,
+            floor_follow: Default::default(),
             serial: trial::next_serial(),
             finite_bg: Default::default(),
         };

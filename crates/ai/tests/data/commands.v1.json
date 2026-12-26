@@ -22951,11 +22951,12 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "description": "link: the straight edges (or edges) parallel to one of walls follow the nearest at their present distance, as Pick walls, Whole loop and Re-pick do; unlink: edges (all when left out) stop following; accept_lost: edges whose wall was deleted become free edges",
+            "description": "link: the straight edges (or edges) parallel to one of walls follow the nearest at their present distance, as Pick walls, Whole loop and Re-pick do; unlink: edges (all when left out) stop following; accept_lost: edges whose wall was deleted become free edges; link_walls: floor edges that already lie on a wall axis or face of its level follow that wall",
             "enum": [
               "link",
               "unlink",
-              "accept_lost"
+              "accept_lost",
+              "link_walls"
             ],
             "type": "string"
           },

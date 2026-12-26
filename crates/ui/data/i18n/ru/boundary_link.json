@@ -17,5 +17,13 @@
  "boundary_link.accepted": "Кромки приняты: остаются на месте как обычные",
  "boundary_link.failed": "Не удалось применить",
  "boundary_link.lost": "исходная стена удалена",
- "boundary_link.blocked": "не может следовать за стеной"
+ "boundary_link.blocked": "не может следовать за стеной",
+ "cmd.ctx.floor.link_walls": "Привязать рёбра к стенам",
+ "boundary_link.none_on_walls": "Ни одно ребро этого перекрытия не лежит на стене",
+ "boundary_link.confirm_walls": "Рёбер на стенах: {n}. Повторите команду, чтобы привязать их",
+ "boundary_link.linked_walls": "Рёбер привязано к стенам: {n}",
+ "boundary_link.follow.moved": "Стен переместилось вместе с перекрытием: {n}",
+ "boundary_link.follow.partial": "Лишь частично на перекрытии, не перемещены: {walls}",
+ "boundary_link.follow.kept": "Не перемещены, не поместится проём или нарисованный верх: {walls}",
+ "boundary_link.follow.blocked": "Перекрытие {slab} не может следовать за стеной {wall}: контур стал бы недопустимым"
 }
