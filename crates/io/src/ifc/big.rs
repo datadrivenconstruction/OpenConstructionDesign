@@ -99,8 +99,10 @@ fn why(ctl: &Progress, e: ImportError) -> ImportError {
 /// its own text. Small pages, so that a miss in the smaller cache reads little.
 fn stream_options(size: u64) -> StreamOptions {
     let full = StreamOptions::default();
-    let page = full.page.min(64 << 10);
-    let text = (size / 4).clamp(8 << 20, (full.page * full.pages) as u64) as usize;
+    let most = (full.page * full.pages) as u64;
+    let text = (size / 4).clamp(8 << 20, most) as usize;
+    // a file that fills the whole cache keeps the full pages: fewer of them to search
+    let page = if size / 4 >= most { full.page } else { full.page.min(64 << 10) };
     let leaves = (size / 16).clamp(2 << 20, full.leaves as u64) as usize;
     StreamOptions { page, pages: text / page, leaves, tolerant: true, ..full }
 }
