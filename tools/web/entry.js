@@ -1097,9 +1097,8 @@ export async function mount(element, host) {
 
   // locale catalogs and script fonts come from this bundle when the language needs them; each is
   // checked against the bundle's manifest. A file that does not arrive leaves English / Latin faces.
-  const manifest = bundleManifest();
   async function loadAsset(path) {
-    const f = (await manifest)?.files?.find((x) => x.path === path && x.load === "on_demand");
+    const f = (await bundleManifest())?.files?.find((x) => x.path === path && x.load === "on_demand");
     try {
       const r = f && (await fetch(new URL(`./${path}`, import.meta.url), { credentials: "omit" }));
       const bytes = r?.ok ? new Uint8Array(await r.arrayBuffer()) : null;

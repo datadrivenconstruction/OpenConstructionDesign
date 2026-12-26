@@ -5,7 +5,7 @@
 //! reaches the person's screen or the live model.
 
 use super::render_req::{self as rq, Legend, PlanReq, Render3d, Size, Target};
-use super::session::{encode_png, open_editor, view_rect};
+use super::session::{encode_png, open_editor, view_rect, NO_FACE};
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
 use crate::units::Units;
@@ -16,6 +16,7 @@ use ddc_ai::ImageData;
 use ddc_geom::v2;
 use ddc_render::glam::Vec3;
 use ddc_render::Aabb;
+use ddc_ui::i18n_fonts::Faces;
 use egui::{self, Align2, Color32, FontId};
 use crate::RenderState;
 use std::cell::RefCell;
@@ -313,6 +314,7 @@ fn capture_clean(
     let _marks = super::ui::point_marks::hide();
     let stop = || ddc_geom::cancel::check().map_err(|e| e.to_string());
     stop()?;
+    let lost = std::cell::Cell::new(false);
     let canvas = |app: &mut EditorApp, dim: (u32, u32), frames: usize, step: &mut dyn FnMut(&mut EditorApp, &egui::Context, usize, egui::Rect)| {
         let ctx = egui::Context::default();
         let mut seen = None;
@@ -324,6 +326,7 @@ fn capture_clean(
                 seen = Some(r);
             }
         });
+        lost.set(ddc_ui::i18n_fonts::faces(&ctx) != Faces::Ready);
         (px, seen)
     };
     let big = (want.0 + PAD.0, want.1 + PAD.1);
@@ -342,6 +345,9 @@ fn capture_clean(
         stop()?;
         dim = (shifted(dim.0, off.0), shifted(dim.1, off.1));
         (px, seen) = canvas(app, dim, 8, &mut step);
+    }
+    if lost.get() {
+        return Err(NO_FACE.into());
     }
     let r = seen.ok_or("the view has no canvas")?;
     let (x0, y0) = (r.min.x.max(0.0) as u32, r.min.y.max(0.0) as u32);

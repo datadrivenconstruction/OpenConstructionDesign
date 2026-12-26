@@ -14,7 +14,7 @@ type Hook = Arc<dyn Fn(&str) + Send + Sync>;
 struct Reg {
     files: BTreeMap<String, &'static [u8]>,
     asked: BTreeSet<String>,
-    failed: BTreeSet<String>,
+    failed: BTreeMap<String, web_time::Instant>,
     hook: Option<Hook>,
 }
 
@@ -71,19 +71,24 @@ pub fn add(path: &str, bytes: Vec<u8>) {
 /// The page could not fetch `path`: whoever waits for it stops waiting. It is asked again only
 /// after `retry`.
 pub fn fail(path: &str) {
-    reg().lock().unwrap_or_else(|e| e.into_inner()).failed.insert(path.to_owned());
+    reg().lock().unwrap_or_else(|e| e.into_inner()).failed.insert(path.to_owned(), web_time::Instant::now());
 }
 
 /// A failed `path` is wanted again: the next `get` asks for it. One on its way is left alone.
 pub fn retry(path: &str) {
     let mut r = reg().lock().unwrap_or_else(|e| e.into_inner());
-    if r.failed.remove(path) {
+    if r.failed.remove(path).is_some() {
         r.asked.remove(path);
     }
 }
 
 pub fn failed(path: &str) -> bool {
-    reg().lock().unwrap_or_else(|e| e.into_inner()).failed.contains(path)
+    failed_for(path).is_some()
+}
+
+/// How long ago the page gave up on `path`; `None` when it did not.
+pub fn failed_for(path: &str) -> Option<std::time::Duration> {
+    reg().lock().unwrap_or_else(|e| e.into_inner()).failed.get(path).map(|t| t.elapsed())
 }
 
 /// Where requests go; paths asked before the hook was set are sent to it at once.
@@ -99,12 +104,17 @@ pub fn set_hook(hook: impl Fn(&str) + Send + Sync + 'static) {
     }
 }
 
+/// Tests that set the hook take turns.
+#[cfg(test)]
+pub(crate) static HOOK_TURN: Mutex<()> = Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn asks_once_then_serves_what_arrives() {
+        let _turn = HOOK_TURN.lock().unwrap_or_else(|e| e.into_inner());
         let seen = Arc::new(Mutex::new(Vec::<String>::new()));
         let path = "i18n/test-asks-once.json";
         assert!(get(path).is_none(), "nothing before the hook");

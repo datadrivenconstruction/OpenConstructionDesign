@@ -9,6 +9,7 @@ use crate::off_why::Why as _;
 use crate::shell::EditorApp;
 use crate::ui_kit::{self as kit, DialogSize};
 use crate::ai::ui::kit::Button;
+use ddc_ui::i18n_fonts::Faces;
 use ddc_ui::notify::Level;
 use ddc_ui::theme::{space, Role};
 use ddc_ui::widgets::checkbox;
@@ -481,13 +482,18 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
         Stage::Idle => {}
         Stage::Capture(n) => {
             // the window opens only after the capture, so it is not in the picture
-            if n == 0 {
+            let faces = if n == 0 { ddc_ui::i18n_fonts::faces(ctx) } else { Faces::Ready };
+            // rather no picture than one with boxes in place of letters
+            let lost = faces == Faces::Failed;
+            if n == 0 && faces == Faces::Ready {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::new(
                     ReportShot,
                 )));
             }
             let got = take_shot(ctx);
-            if got.is_some() || n >= SHOT_WAIT_FRAMES {
+            if faces == Faces::Loading {
+                ctx.request_repaint_after(std::time::Duration::from_millis(100));
+            } else if got.is_some() || lost || n >= SHOT_WAIT_FRAMES {
                 st.shot = got;
                 st.form = Form {
                     with_shot: st.shot.is_some(),

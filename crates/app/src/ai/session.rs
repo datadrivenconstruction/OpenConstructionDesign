@@ -31,6 +31,7 @@ use ddc_gen::Generator;
 use ddc_model::checks::{CheckRule, Finding, RuleDef};
 use ddc_model::{AuditEntry, CopyStore, MemCopies, Model, PlanCopies};
 use ddc_render::Aabb;
+use ddc_ui::i18n_fonts::Faces;
 use serde_json::{json, Value as J};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
@@ -69,6 +70,8 @@ thread_local! {
     static SESSION: ThreadOwned<Option<UiSession>> = const { ThreadOwned::new(None) };
     static VIEW_RECT: Cell<Option<egui::Rect>> = const { Cell::new(None) };
     static SHOTS: RefCell<Vec<PendingShot>> = const { RefCell::new(Vec::new()) };
+    /// The picture waits for the letters on screen to have their fonts (browser build).
+    static SHOT_HELD: Cell<bool> = const { Cell::new(false) };
 }
 
 /// `Display` of a provider failure, with the wait the server asked for when it named one.
@@ -4676,6 +4679,9 @@ impl Drop for UiSession {
 
 struct ShotTag;
 
+/// Said to the model instead of a picture with boxes in place of letters.
+pub(super) const NO_FACE: &str = "no picture: the font of a character on screen could not be loaded; try again in a few seconds";
+
 struct PendingShot {
     max_px: u32,
     reply: mpsc::Sender<Result<ImageData, String>>,
@@ -4732,10 +4738,23 @@ pub fn pump(app: &mut crate::shell::EditorApp, ctx: &egui::Context) {
                     .map(|(max_px, reply)| PendingShot { max_px, reply }),
             )
         });
-        ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::new(
-            ShotTag,
-        )));
-        ctx.request_repaint();
+        SHOT_HELD.set(true);
+    }
+    if SHOT_HELD.get() {
+        match ddc_ui::i18n_fonts::faces(ctx) {
+            Faces::Ready => {
+                SHOT_HELD.set(false);
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::new(ShotTag)));
+                ctx.request_repaint();
+            }
+            Faces::Loading => ctx.request_repaint_after(Duration::from_millis(100)),
+            Faces::Failed => {
+                SHOT_HELD.set(false);
+                for shot in SHOTS.with(|q| std::mem::take(&mut *q.borrow_mut())) {
+                    let _ = shot.reply.send(Err(NO_FACE.into()));
+                }
+            }
+        }
     }
     let image = ctx.input(|i| {
         i.raw.events.iter().find_map(|e| match e {

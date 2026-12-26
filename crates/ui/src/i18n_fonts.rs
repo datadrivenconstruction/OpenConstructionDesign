@@ -100,11 +100,15 @@ impl Script {
 
     /// Nothing more to wait for: the bytes are in, or the browser build could not fetch them.
     fn settled(self) -> bool {
+        self.failed() || self.bytes().is_some()
+    }
+
+    fn failed(self) -> bool {
         #[cfg(feature = "external-assets")]
-        if !self.always() && crate::assets::failed(&crate::assets::font_path(self.file())) {
-            return true;
-        }
-        self.bytes().is_some()
+        let failed = !self.always() && crate::assets::failed(&crate::assets::font_path(self.file()));
+        #[cfg(not(feature = "external-assets"))]
+        let failed = false;
+        failed
     }
 
     /// Font bytes; `None` while the browser build still waits for the bundle file.
@@ -171,6 +175,11 @@ pub fn scripts_for(lang: Lang) -> Vec<Script> {
         _ => vec![],
     };
     v.extend(always(cfg!(feature = "external-assets")));
+    // once here it belongs to every font set, those of offscreen pictures included
+    #[cfg(feature = "external-assets")]
+    if crate::assets::has(&crate::assets::font_path(Script::Emoji.file())) {
+        v.push(Script::Emoji);
+    }
     v
 }
 
@@ -221,18 +230,80 @@ pub(crate) fn extra(ctx: &egui::Context) -> u16 {
 /// `theme::install_fonts_for` installs at the next pass.
 pub(crate) fn miss(ctx: &egui::Context, drawn: &std::collections::BTreeSet<char>) {
     if drawn.is_empty() {
+        note(ctx, Faces::Ready);
         return;
     }
     let had = extra(ctx);
     let id = crate::typo::font(crate::typo::Role::Body);
     let lost: Vec<char> = ctx.fonts(|f| drawn.iter().copied().filter(|c| !f.has_glyph(&id, *c)).collect());
+    #[cfg(feature = "external-assets")]
+    ask_again(ctx, &lost);
     let asked = scripts_for(crate::i18n::current()).into_iter().fold(had, |m, s| m | bit(s));
     let settled =
         Script::ALL.into_iter().filter(|s| asked & bit(*s) != 0 && s.settled()).fold(0, |m, s| m | bit(s));
-    let want = wanted(lost, had, asked, settled);
+    let want = wanted(lost.clone(), had, asked, settled);
+    let failed = Script::ALL.into_iter().filter(|s| s.failed()).fold(0, |m, s| m | bit(s));
+    note(ctx, state_of(&lost, (asked | want) & !settled, failed));
     if want != had {
         ctx.data_mut(|d| d.insert_temp(extra_id(), want));
         ctx.request_repaint();
+    }
+}
+
+/// Whether every letter on screen has its face; a picture of the window is taken only when `Ready`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Faces {
+    Ready,
+    Loading,
+    /// The page could not fetch a face, or it took too long: some letters show as boxes.
+    Failed,
+}
+
+/// The longest a picture waits for a face.
+const FACE_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+/// A face that could not be fetched is asked for again this much later while its letters show.
+#[cfg(feature = "external-assets")]
+const ASK_AGAIN: std::time::Duration = std::time::Duration::from_millis(if cfg!(test) { 60 } else { 10_000 });
+
+fn faces_id() -> egui::Id {
+    egui::Id::new("ddc.fonts.faces")
+}
+
+fn note(ctx: &egui::Context, now: Faces) {
+    let was = ctx.data(|d| d.get_temp::<(Faces, web_time::Instant)>(faces_id()));
+    if was.map_or(Faces::Ready, |w| w.0) != now {
+        ctx.data_mut(|d| d.insert_temp(faces_id(), (now, web_time::Instant::now())));
+    }
+}
+
+/// The letters of the last pass.
+pub fn faces(ctx: &egui::Context) -> Faces {
+    match ctx.data(|d| d.get_temp::<(Faces, web_time::Instant)>(faces_id())) {
+        Some((Faces::Loading, since)) if since.elapsed() > FACE_WAIT => Faces::Failed,
+        Some((f, _)) => f,
+        None => Faces::Ready,
+    }
+}
+
+/// `coming`: faces on their way.
+fn state_of(lost: &[char], coming: u16, failed: u16) -> Faces {
+    let any = |mask: u16| lost.iter().any(|c| faces_of(*c).iter().any(|s| mask & bit(*s) != 0));
+    match (any(coming), any(failed)) {
+        (true, _) => Faces::Loading,
+        (_, true) => Faces::Failed,
+        _ => Faces::Ready,
+    }
+}
+
+#[cfg(feature = "external-assets")]
+fn ask_again(ctx: &egui::Context, lost: &[char]) {
+    for s in Script::ALL.into_iter().filter(|s| lost.iter().any(|c| faces_of(*c).contains(s))) {
+        let path = crate::assets::font_path(s.file());
+        match crate::assets::failed_for(&path) {
+            Some(t) if t >= ASK_AGAIN => crate::assets::retry(&path),
+            Some(t) => ctx.request_repaint_after(ASK_AGAIN - t),
+            None => {}
+        }
     }
 }
 
@@ -519,15 +590,60 @@ mod tests {
         for c in ['\u{1f512}', '\u{1f513}'] {
             assert_eq!(has(Script::Marks, c), has(Script::Emoji, c), "U+{:04X}", c as u32);
         }
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         for &l in Lang::ALL {
-            let lost: String = shipped_text(l)
+            let mut text = shipped_text(l);
+            for e in std::fs::read_dir(root.join("data/help").join(l.code())).into_iter().flatten().flatten() {
+                text.push_str(&std::fs::read_to_string(e.path()).unwrap_or_default());
+            }
+            let lost: String = text
                 .chars()
                 .filter(|c| faces_of(*c) == [Script::Emoji] && has(Script::Emoji, *c).is_some() && !inside(*c))
                 .collect();
             assert_eq!(lost, "", "{}: emoji of the interface texts belong in NotoEmojiMarks", l.code());
         }
+        let escape = regex::Regex::new(r"\\u\{([0-9a-fA-F_]{4,6})\}").unwrap();
+        // where the tests at the end of a file begin; a `mod x_tests;` line is not that
+        let tests = regex::Regex::new(r"\n#\[cfg\((all\()?test\b[^\n]*\n(pub(\(crate\))? )?mod \w+ \{").unwrap();
+        let (mut dirs, mut read) = (vec![root.join("..")], 0);
+        while let Some(d) = dirs.pop() {
+            for e in std::fs::read_dir(d).unwrap().flatten() {
+                let (p, name) = (e.path(), e.file_name().to_string_lossy().into_owned());
+                if p.is_dir() {
+                    if !matches!(name.as_str(), "tests" | "target" | "data" | "benches" | "examples") {
+                        dirs.push(p);
+                    }
+                    continue;
+                }
+                if !name.ends_with(".rs") || name.ends_with("tests.rs") || name.starts_with("test") {
+                    continue;
+                }
+                let src = std::fs::read_to_string(&p).unwrap_or_default().replace("\r\n", "\n");
+                read += 1;
+                let code = &src[..tests.find(&src).map_or(src.len(), |m| m.start())];
+                for line in code.lines().filter(|l| !l.trim_start().starts_with("//")) {
+                    let written = escape.captures_iter(line).filter_map(|c| char::from_u32(u32::from_str_radix(&c[1].replace('_', ""), 16).ok()?));
+                    for c in line.chars().chain(written) {
+                        let lost = faces_of(c) == [Script::Emoji] && has(Script::Emoji, c).is_some() && !inside(c);
+                        assert!(!lost, "{}: U+{:04X} belongs in NotoEmojiMarks: {line}", p.display(), c as u32);
+                    }
+                }
+            }
+        }
+        assert!(read > 300, "only {read} sources");
         assert_eq!(wanted(vec!['\u{1f600}'], 0, 0, 0), bit(Script::Emoji));
         assert_eq!(wanted(vec!['\u{1f600}'], 0, bit(Script::Emoji), bit(Script::Emoji)), 0, "asked for once");
+    }
+
+    #[test]
+    fn a_picture_waits_for_a_face_on_its_way_and_knows_a_lost_one() {
+        let (e, sc, jp) = (bit(Script::Emoji), bit(Script::ChineseSc), bit(Script::Japanese));
+        let smile = ['\u{1f600}'];
+        assert_eq!(state_of(&[], e, e), Faces::Ready);
+        assert_eq!(state_of(&smile, e, 0), Faces::Loading);
+        assert_eq!(state_of(&smile, 0, e), Faces::Failed);
+        assert_eq!(state_of(&smile, 0, sc), Faces::Ready, "no face has it: nothing to wait for");
+        assert_eq!(state_of(&['幅'], jp, sc), Faces::Loading, "the next face may still bring it");
     }
 
     #[test]
@@ -536,5 +652,56 @@ mod tests {
             let n = s.bytes().map_or(0, <[u8]>::len);
             assert!(n <= 3 * 1024 * 1024, "{s:?} is {n} bytes");
         }
+    }
+}
+
+#[cfg(all(test, feature = "external-assets"))]
+mod web_tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+
+    /// An emoji typed offline: a box, asked for again a little later, drawn once its face is here.
+    #[test]
+    fn an_emoji_brings_its_face_and_a_failed_fetch_is_repeated() {
+        let _turn = crate::assets::HOOK_TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let path = crate::assets::font_path(Script::Emoji.file());
+        let asked = Arc::new(Mutex::new(Vec::<String>::new()));
+        let a = asked.clone();
+        crate::assets::set_hook(move |p| a.lock().unwrap().push(p.to_owned()));
+        let asks = || asked.lock().unwrap().iter().filter(|p| **p == path).count();
+        let ctx = egui::Context::default();
+        crate::rtl_pass::install(&ctx);
+        let pass = |ctx: &egui::Context, t: &str| {
+            let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                if crate::theme::install_fonts(ctx) {
+                    egui::CentralPanel::default().show(ctx, |ui| _ = ui.label(t));
+                }
+            });
+        };
+        let has = |ctx: &egui::Context| ctx.fonts(|f| f.has_glyph(&crate::typo::font(crate::typo::Role::Body), '\u{1f600}'));
+        (0..4).for_each(|_| pass(&ctx, "Width \u{1f512}"));
+        assert_eq!((asks(), faces(&ctx)), (0, Faces::Ready), "the lock is inside");
+        (0..4).for_each(|_| pass(&ctx, "\u{1f600}"));
+        assert_eq!((asks(), faces(&ctx)), (1, Faces::Loading));
+        crate::assets::fail(&path);
+        (0..3).for_each(|_| pass(&ctx, "\u{1f600}"));
+        assert_eq!((asks(), faces(&ctx)), (1, Faces::Failed), "not in every frame");
+        std::thread::sleep(ASK_AGAIN * 2);
+        (0..3).for_each(|_| pass(&ctx, "\u{1f600}"));
+        assert_eq!((asks(), faces(&ctx)), (2, Faces::Loading));
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/fonts/i18n/NotoEmoji.ttf");
+        crate::assets::add(&path, std::fs::read(file).unwrap());
+        (0..3).for_each(|_| pass(&ctx, "\u{1f600}"));
+        assert!(has(&ctx) && faces(&ctx) == Faces::Ready);
+        let other = egui::Context::default();
+        (0..2).for_each(|_| pass(&other, "Width"));
+        assert!(has(&other), "a later font set has it from the start");
+    }
+
+    /// The semibold face comes from ddc-geom here: the same bytes as the desktop's.
+    #[test]
+    fn the_shared_semibold_is_the_interface_face() {
+        let file = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/fonts/DDCSans-SemiBold.ttf");
+        assert!(ddc_geom::component::SEMIBOLD == std::fs::read(file).unwrap());
     }
 }

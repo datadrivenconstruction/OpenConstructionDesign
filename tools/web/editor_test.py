@@ -365,6 +365,47 @@ class T:
         big.unlink()
 
     # ---- run
+    def web_7_an_emoji_fetches_its_font_again_after_a_failed_try(self):
+        ctx, off, asks = self.context(), [True], []
+
+        def font(r):
+            asks.append(r.request.url)
+            return r.abort() if off[0] else r.continue_()
+
+        ctx.route("**/NotoEmoji.ttf*", font)
+        # the site page: it has the loader of on-demand files, the test page has none
+        path, _ = self.sample()
+        site = self.tmp / "site7"
+        site.mkdir(exist_ok=True)
+        version = json.loads((self.pkg / "manifest.json").read_text(encoding="utf-8"))["version"]
+        (site / "index.html").write_text((WEB / "site.html").read_text(encoding="utf-8").replace("__VERSION__", str(version)), encoding="utf-8")
+        srv, base = serve({"/": site, "/editor/": self.pkg, "/samples/housing.ddc": path})
+        p = Page(ctx, f"{base}/?project=samples/housing.ddc", self.ext)
+        p.g.wait_for_function("window.ddc && window.ddc.started", timeout=240_000)
+        p.ev("window.ddc.ed.watch_screen(true)")
+        p.settle()
+        assert asks == [], "the start fetched the emoji font"
+        p.ev("window.ddc.ed.set_project_name('\\u{1F600}\\u{1F3D7} Haus')")
+
+        def wait(what, ok, limit):
+            end = time.time() + limit
+            while not ok():
+                assert time.time() < end, f"{what}: {len(asks)} requests\n{p.dump(p.screen())}"
+                p.g.wait_for_timeout(200)
+
+        wait("the emoji asked for no font", lambda: asks, 20)
+        self.shot(p, "emoji_offline")
+        off[0], n = False, len(asks)
+        with p.g.expect_response("**/NotoEmoji.ttf*", timeout=40_000) as got:
+            wait("the failed font was not asked for again", lambda: len(asks) > n, 40)
+        assert got.value.ok, got.value.status
+        p.settle()
+        self.shot(p, "emoji_drawn")
+        n = len(asks)
+        p.g.wait_for_timeout(12_000)
+        assert len(asks) == n, "a font that has arrived is not fetched again"
+        srv.shutdown()
+
     def run(self):
         names = sorted(n for n in dir(self) if re.match(r"web_\d", n))
         print("==== tests of ddc-web-editor ====", flush=True)
