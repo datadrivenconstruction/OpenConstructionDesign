@@ -136,8 +136,6 @@ def build(group, out, tier, specs):
         manifest[crate] = {"pkg": pkg, "exes": exes, "bins": bins, "here": here}
         # the rest of what the crate's job built and checked before
         rest = [["cargo", "build", "-p", crate, "--all-targets", "--locked", *fa]] if crate not in ci_shard.WEIGHTS else []
-        if crate == "ddc-cli":
-            rest.append(["cargo", "test", "-p", "ddc-cli", "--locked", "--test", "help_build"])
         for c in rest:
             print("+ " + " ".join(c), flush=True)
             if subprocess.run(c, cwd=ROOT).returncode != 0:
@@ -161,6 +159,12 @@ def build(group, out, tier, specs):
             for exe, args in calls(manifest[crate], [(crate, "crate", None)], crate, tier):
                 run_binary(o, manifest[crate], exe, args)
             red |= bool(known_tests.report(crate, o, unfinished, timing))
+        if crate == "ddc-cli":
+            # last: it replaces target/debug/ddc, which the tests above start, by the build without link
+            c = ["cargo", "test", "-p", "ddc-cli", "--locked", "--test", "help_build"]
+            print("+ " + " ".join(c), flush=True)
+            if subprocess.run(c, cwd=ROOT).returncode != 0:
+                failed.append(" ".join(c))
     with open(os.path.join(out, group + ".json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f)
     print(f"packing {group}: {len(files)} paths", flush=True)
