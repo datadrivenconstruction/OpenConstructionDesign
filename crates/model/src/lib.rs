@@ -251,6 +251,7 @@ mod op_fate;
 mod op_revert;
 mod ops;
 mod opening_comp;
+mod opening_hand;
 pub use opening_comp::{counted_rows, turn_fill, OpeningTypeRow};
 mod ops_apply;
 mod opt_metrics;
@@ -736,6 +737,7 @@ pub use rebar::{
 };
 pub use roof_edge::{Body as EdgeBody, SkylightSpec, SweepHost, SweepSpec, TaperSpec};
 pub use roofs::{RoofKind, RoofQuantities, RoofSpec, EAVE_MAX};
+pub use opening_hand::{HandSite, OpeningFrame, OpeningHand, HAND_SIDES};
 pub use rooms::{region_holder, room_closers, Boundary, RoomQty, RoomSpec, SepSpec};
 pub use sections::{compass_elevations_around, SectionSpec, ViewKind, COMPASS};
 pub use shafts::{CeilingSpec, ShaftCut, ShaftSpec};

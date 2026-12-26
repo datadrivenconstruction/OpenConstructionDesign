@@ -52,9 +52,9 @@ Told to start: choose, say what you assumed.
 
 ## Fields of frequent categories
 What `create_elements` takes per category. Numbers in metres, z above the level, `level` is the current level when left out, `type` is a ref or a name from `list_types`.
-- `wall`: a [x,y], b [x,y], level, height (3.0), base_offset (0), type (wall_type)
-- `floor`: outer [[x,y],...], holes, level, offset, type (slab_type)
-- `door`, `window`: wall (a ref, may be wall:nK), along (from the wall start to the nearer jamb) or centre (to the middle of the opening; give one of the two), type (library type), width, height, sill
+- `wall`: a [x,y], b [x,y], level, height (3.0), base_offset (0), type (wall_type), bulge (tan of a quarter of the arc angle, > 0 counter-clockwise)
+- `floor`: outer [[x,y],...], holes, level, offset, type (slab_type); in outer, ring, holes and a railing path {"arc": [x,y]} between two points curves that edge through it
+- `door`, `window`: wall (a ref, may be wall:nK), along (from the wall start to the nearer jamb) or centre (to the middle of the opening; give one of the two), type (library type), width, height, sill, hinge (the jamb: north/south/east/west, or start/end of the wall), opens_into (room number or name, outside, or a side)
 - `room`: point [x,y] inside the room, name, number, height, level, kind (room kind such as office, wc, corridor)
 - `column`: at [x,y], type (member_type), level, top_level, base_offset, top_offset, rotation, structural, top_at [x,y] for a slanted column
 - `beam`: a [x,y,z], b [x,y,z], zjust bottom|center|top (the part of the depth on the line), type (member_type), level

@@ -1182,7 +1182,7 @@ impl Core {
         };
         let touched = self.ed.model.changes_since(head);
         // a valid call that writes nothing is reported, never kept as an empty item
-        if touched.is_empty() {
+        if touched.is_empty() && !matches!(op, PlanOp::Tool(super::modify_plan::ToolAct::Picture(_))) {
             self.plan.slots = slots;
             self.plan.slot_owner.retain(|_, owner| *owner != id);
             self.audit_as(
@@ -1578,14 +1578,11 @@ impl Core {
         // no visible change means no undo step: the run_op would have nothing to record; a
         // verified mark is a real step the card does not list as a row (value_src is not diffed)
         let marks_only = !touched.all && touched.rows.contains_key(ddc_model::value_src::TABLE);
-        let compiled = if diff.is_empty() && !marks_only {
-            CompiledPlan {
-                base_head: self.live_head,
-                steps: Arc::new(vec![]),
-            }
-        } else {
-            self.plan.compiled(self.live_head)
-        };
+        let mut compiled = self.plan.compiled(self.live_head);
+        if diff.is_empty() && !marks_only {
+            // a drafted picture is no row of the diff and is still to be laid
+            compiled.steps = Arc::new(compiled.steps.iter().filter(|s| matches!(s, super::exec::ModelStep::Picture(_))).cloned().collect());
+        }
         let mut main_issues = if self.target == catalog::Target::Main {
             vec![]
         } else {
@@ -3405,6 +3402,15 @@ impl UiSession {
         self.send(m);
     }
 
+    /// The pictures of an applied draft go under the plan, beside what is there.
+    fn lay_pictures(&mut self, applied: &plan::CompiledPlan) {
+        for s in applied.steps.iter() {
+            if let super::exec::ModelStep::Picture(p) = s {
+                self.events.push_back(UiEvent::View(super::view_tools::ViewCmd::PlaceBeside(p.clone())));
+            }
+        }
+    }
+
     /// Apply stays off until the worker confirms it recompiled with these ticks.
     pub fn set_checked(&mut self, list: Vec<(u32, bool)>) {
         self.acked_send(ToWorker::SetChecked(list));
@@ -3882,8 +3888,15 @@ impl UiSession {
         let ru = crate::ui_is_ru();
         // the agent's own prompt never reaches the app: the record names the draft instead
         let src = self.source_of(&p.items, &format!("{actor}#{}", d.number), "");
-        match super::apply_verify::apply_verified_src(ed, &p.compiled, None, Some(src), &shown, &audit, ru) {
-            Ok(None) => {}
+        // pictures alone write no row: there is nothing to verify, they are laid below
+        let pictures = super::exec::pictures_only(&p.compiled.steps);
+        let wrote = if pictures {
+            Ok(None)
+        } else {
+            super::apply_verify::apply_verified_src(ed, &p.compiled, None, Some(src), &shown, &audit, ru)
+        };
+        match wrote {
+            Ok(None) => self.lay_pictures(&p.compiled),
             Ok(Some(e)) => self.events.push_back(UiEvent::Failed(e)),
             Err(e) => {
                 let status = if matches!(e, AiError::Stale | AiError::Diverged(_)) {
@@ -3912,7 +3925,8 @@ impl UiSession {
             text.map(|t| format!("{t}\n")).unwrap_or_default(),
             d.number
         ));
-        self.audit_apply(ed, "user", Some(op_seq), &p.compiled, "ok", text, &by);
+        let step = (!pictures).then_some(op_seq);
+        self.audit_apply(ed, "user", step, &p.compiled, "ok", text, &by);
         self.agent_draft_done(ed, actor, d.number);
         Ok(op_seq)
     }
@@ -4169,7 +4183,7 @@ impl UiSession {
         // read before the write: a failed read after the commit must not undo the bookkeeping
         let top = ed.model.op_top()?;
         let mut job = ApplyJob { p: p.clone(), by, top, stamp: None, begun: Err(AiError::Stale), write: None };
-        if self.stale {
+        if self.stale || super::exec::pictures_only(&p.compiled.steps) {
             return Ok(job);
         }
         // checked against the base copy the card was diffed with; no copy: refused
@@ -4219,7 +4233,10 @@ impl UiSession {
     ) -> Result<i64, AiError> {
         let _s = ddc_model::perf::span("apply.total");
         let ApplyJob { p, by, top, stamp, begun, write } = job;
+        // nothing to write: the pictures are laid below, unless the model moved on
+        let pictures = !self.stale && super::exec::pictures_only(&p.compiled.steps);
         let res = match (begun, write, done) {
+            (Err(_), None, None) if pictures => Ok(None),
             (Err(e), _, _) => Err(e),
             (Ok(b), Some(w), Some(done)) => {
                 let r = super::apply_verify::finish(ed, b.pending, &w, done, &p.compiled, &b.audit, b.ru);
@@ -4236,7 +4253,7 @@ impl UiSession {
             _ => Err(AiError::Internal("the Apply lost its write".to_string())),
         };
         match res {
-            Ok(None) => {}
+            Ok(None) => self.lay_pictures(&p.compiled),
             Ok(Some(e)) => self.events.push_back(UiEvent::Failed(e)),
             Err(AiError::Diverged(t)) => {
                 // the draft stays; a new copy re-previews it against the model as it is now
@@ -4271,7 +4288,9 @@ impl UiSession {
             .collect::<Vec<_>>()
             .join("; ");
         let text = plan::audit_text(&title, &why);
-        self.audit_apply(ed, "user", Some(op_seq), &p.compiled, "ok", text, &by);
+        // no model step, so none for a later undo_step to find: undoing the drawing takes it back
+        let step = (!pictures).then_some(op_seq);
+        self.audit_apply(ed, "user", step, &p.compiled, "ok", text, &by);
         self.head = ed.model.change_head();
         self.trim_after_apply = true;
         self.asked = self.head;

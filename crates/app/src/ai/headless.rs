@@ -457,8 +457,12 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
             if let Some(p) = s.plan() {
                 deletes = run_end::deletes(&ed.model, p);
             }
+            let drafted = s.plan().map(|p| p.compiled.steps.clone());
             match s.apply(ed) {
                 Ok(op) => {
+                    if let Some(Err(e)) = drafted.map(|steps| store_drafted(ed, &steps)) {
+                        failed = Some(format!("apply: {e}"));
+                    }
                     r.applied = Some(op);
                     s.wait_idle(ed, req.turn_timeout);
                 }
@@ -665,7 +669,7 @@ fn session_on(ed: &Editor, files: Vec<Arc<crate::ai::attach::AttachData>>) -> Re
 }
 
 /// The pictures `place_underlay` put under the plan, stored in the project beside the drawings it holds.
-fn store_placed(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed>]) -> Result<(), String> {
+pub(super) fn store_placed(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed>]) -> Result<(), String> {
     if placed.is_empty() {
         return Ok(());
     }
@@ -679,9 +683,27 @@ fn store_placed(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed
     ds.persist(&mut ed.model).map(|_| ())
 }
 
+/// The pictures of an applied draft, laid beside what the project holds.
+pub(super) fn store_drafted(ed: &mut Editor, steps: &[crate::ai::exec::ModelStep]) -> Result<(), String> {
+    let (mut ds, _) = crate::drawing::Drawings::for_model(&ed.model, 1, Default::default());
+    let mut new = false;
+    for s in steps {
+        let crate::ai::exec::ModelStep::Picture(p) = s else { continue };
+        let held = ds.list.iter().map(|d| (d.name.as_str(), d.level, &d.u));
+        if let Some(p) = crate::ai::place_underlay::beside(held, p) {
+            ds.add_underlay(p.underlay.clone(), 1.0, &p.name, None, p.level, crate::drawing::Origin::AsIs, ddc_geom::v2(0.0, 0.0));
+            new = true;
+        }
+    }
+    if !new {
+        return Ok(());
+    }
+    ds.persist(&mut ed.model).map(|_| ())
+}
+
 /// The queued items of `run` applied to `ed` as one undo step, recorded as the tool's apply, and
 /// the project saved to `out`.
-fn apply_and_save(
+pub(super) fn apply_and_save(
     ed: &mut Editor,
     run: &crate::ai::session::pure_exec::PureRun,
     compiled: crate::ai::plan::CompiledPlan,
@@ -701,7 +723,14 @@ fn apply_guarded(
     let titles = run.titles().join("; ");
     let was = if guard { Some(before_apply(ed)?) } else { None };
     let head = ed.model.change_head();
-    if let Err(e) = crate::ai::exec::apply(ed, &compiled) {
+    // pictures alone write no row, and a journal step without one is refused
+    let pictures = crate::ai::exec::pictures_only(&compiled.steps);
+    let done = if pictures {
+        Ok(())
+    } else {
+        crate::ai::exec::apply(ed, &compiled).map(|_| ())
+    };
+    if let Err(e) = done {
         if let Some(was) = &was {
             let _ = std::fs::remove_file(was);
         }
@@ -719,6 +748,7 @@ fn apply_guarded(
         ));
     }
     store_placed(ed, &run.placed())?;
+    store_drafted(ed, &compiled.steps)?;
     // the step is recorded as an assistant's apply, so a later undo_step knows it
     let e = ddc_model::AuditEntry {
         session: format!("tool-{}", ddc_model::process_id()),
@@ -726,7 +756,7 @@ fn apply_guarded(
         event: "apply".to_string(),
         plan: Some(format!("steps={}", compiled.steps.len())),
         text: crate::ai::plan::audit_text(&titles, ""),
-        op_seq: ed.model.op_top().ok(),
+        op_seq: ed.model.op_top().ok().filter(|_| !pictures),
         status: "ok".to_string(),
         ..ddc_model::AuditEntry::default()
     };

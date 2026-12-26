@@ -482,6 +482,9 @@ fn check_layout() -> Schema {
     obj(vec![
         ("level", opt(desc("Level id, level:ID or full name; none: every level", one_of(vec![int(), str_()])))),
         ("min_width", opt(desc("Narrowest room width in metres; default 1.2", num()))),
+        ("inventory", opt(desc("Also list rooms with areas, how every door opens, and counts per level, to compare with a drawing", bool_()))),
+        ("expect", opt(desc("The drawing's room schedule; the answer lists what differs", arr_max(obj(vec![("room", str_max(100)), ("area", num())]), 200)))),
+        ("tolerance", opt(desc("Square metres an area may differ; default 0.05", num()))),
     ])
 }
 
@@ -1019,12 +1022,23 @@ fn demolish_elements() -> Schema {
     ])
 }
 
+const OPENS_INTO: &str = "Where the leaf opens: a room (number, name or room:ID), outside, or north/south/east/west";
+
+fn hinge_word() -> Schema {
+    desc("The jamb that holds the hinges: north/south/east/west (that side of the opening), or start/end of the wall", enum_(&["north", "south", "east", "west", "start", "end"]))
+}
+
 fn flip_openings() -> Schema {
+    let hinge = || opt(hinge_word());
+    let into = || opt(desc(OPENS_INTO, str_max(100)));
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("target", target()),
-        ("flip", desc("hand: hinge side; facing: the side the door opens to", enum_(&["hand", "facing"]))),
+        ("target", opt(target())),
+        ("flip", opt(desc("Toggle, hand: hinge side; facing: the side the door opens to", enum_(&["hand", "facing"])))),
+        ("hinge", hinge()),
+        ("opens_into", into()),
+        ("each", opt(desc("Many at once, instead of target", arr_max(obj(vec![("ref", str_max(40)), ("hinge", hinge()), ("opens_into", into())]), 200)))),
     ])
 }
 
@@ -1332,6 +1346,9 @@ fn place_underlay() -> Schema {
             ("at", desc("Where that pixel goes, [x, y] in metres; the picture turns about it", arr_max(num(), 2))),
         ])))),
         ("rotation", opt(desc("Degrees counterclockwise about the anchor; default 0", num()))),
+        ("compare", opt(desc("Also compare the level with the picture", bool_()))),
+        ("plan", opt(desc("With compare: your reading of the picture in metres", plan_reading()))),
+        ("tolerance", opt(desc("With compare: metres a wall or opening may be off; default 0.15", num()))),
     ])
 }
 
@@ -1368,23 +1385,25 @@ fn place_rooms() -> Schema {
     ])
 }
 
-const AUTHOR_SCENE_HELP: &str = "Plan: building or part. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are shared wall axes; door/window on edge i (i to i+1), offset = centre from i.";
+const AUTHOR_SCENE_HELP: &str = "Plan: building or part. Levels by name: existing merges (replace clears), new needs elevation. One level: items default to it. Rooms share wall axes; door/window on edge i (i to i+1), offset = centre from i.";
 
 fn author_scene() -> Schema {
     let lv = || opt(str_max(80));
     let ring = || arr_max(pair(num()), 64);
     let at = || pair(num());
-    let opening = || {
-        opt(arr_max(
-            obj(vec![
-                ("edge", int_range(0, 63)),
-                ("offset", opt(num())),
-                ("width", opt(num())),
-                ("height", opt(num())),
-                ("sill", opt(num())),
-            ]),
-            16,
-        ))
+    let opening = |hands: bool| {
+        let mut fields = vec![
+            ("edge", int_range(0, 63)),
+            ("offset", opt(num())),
+            ("width", opt(num())),
+            ("height", opt(num())),
+            ("sill", opt(num())),
+        ];
+        if hands {
+            fields.push(("hinge", opt(str_())));
+            fields.push(("opens_into", opt(str_())));
+        }
+        opt(arr_max(obj(fields), 16))
     };
     obj(vec![
         ("title", title()),
@@ -1411,11 +1430,11 @@ fn author_scene() -> Schema {
                 obj(vec![
                     ("level", lv()),
                     ("name", opt(str_max(80))),
-                    ("use", opt(desc("living, bath, office, ...", str_max(40)))),
+                    ("use", opt(str_max(40))),
                     ("polygon", ring()),
                     ("height", opt(num())),
-                    ("doors", opening()),
-                    ("windows", opening()),
+                    ("doors", opening(true)),
+                    ("windows", opening(false)),
                 ]),
                 200,
             )),
@@ -1461,6 +1480,8 @@ fn create_room() -> Schema {
             ("preset", opt(desc(presets, enum_(names)))),
             ("width", opt(desc("Width in metres instead of the preset's", num()))),
             ("offset", opt(desc(what, num()))),
+            ("hinge", opt(hinge_word())),
+            ("opens_into", opt(desc(OPENS_INTO, str_max(100)))),
         ])
     };
     let at = "Centre distance in metres from the edge's first point; default the edge's middle; kept 0.25 m clear of both corners";
@@ -2041,16 +2062,20 @@ fn underlay_detail() -> Schema {
 
 pub const PLAN_FROM_IMAGE: &str = "plan_from_image";
 
-const PLAN_FROM_IMAGE_HELP: &str = "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing, never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall); what does not fit comes back as check. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m, or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned PDF page is read as a picture, with `scale` and where the scan lies on the sheet. Room labels you read may go in as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`. Draft only: nothing reaches the model before Apply.";
+const PLAN_FROM_IMAGE_HELP: &str = "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing, never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall); what does not fit comes back as check. In plan give each door its hinge and opens_into, each room its printed area, and always furniture, stairs, terraces and railings ([] when none), each row with a confidence; what is left out or unsure comes back in check. A picture is laid under the plan and differences listed: tell the person them before saying done. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m, or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned PDF page is read as a picture, with `scale` and where the scan lies on the sheet. Room labels you read may go in as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`. Draft only: nothing reaches the model before Apply.";
 
 fn plan_reading() -> Schema {
     let list = |what, item| opt(desc(what, arr_max(item, 400)));
     let chains = || opt(arr_max(arr_max(num(), 100), 8));
     obj(vec![
         ("walls", desc("[x0, y0, x1, y1, thickness] along wall axes; a wall runs on through its openings", arr_max(arr_max(num(), 5), 400))),
-        ("doors", list("[x, y, width]: centre on the wall axis", arr_max(num(), 3))),
+        ("doors", list("[x, y, width, hinge, opens_into, confidence]: centre on the wall axis; hinge the north, south, east or west jamb; opens_into a room name or side", arr_max(one_of(vec![num(), str_max(100)]), 6))),
         ("windows", list("[x, y, width]: centre on the wall axis", arr_max(num(), 3))),
-        ("rooms", list("[name, x, y]", arr_max(one_of(vec![str_max(100), num()]), 3))),
+        ("rooms", list("[name, x, y, area_m2, confidence]", arr_max(one_of(vec![str_max(100), num()]), 5))),
+        ("furniture", list("Required, [] when none: [family, x, y, rotation_deg, confidence, type]", arr_max(one_of(vec![str_max(100), num()]), 6))),
+        ("stairs", list("Required, [] when none: [x0, y0, x1, y1, width, confidence], from the bottom of the flight up", arr_max(num(), 6))),
+        ("terraces", list("Required, [] when none: {outer: [[x, y] or {arc: [x, y]}, ...], confidence}", map())),
+        ("railings", list("Required, [] when none: {path: [[x, y] or {arc: [x, y]}, ...], confidence}", map())),
         ("dims", opt(desc("Printed dimension chains between wall axes that start at the origin, each a list of mm", obj(vec![("x", chains()), ("y", chains())])))),
     ])
 }
@@ -3446,7 +3471,7 @@ static CATALOG: &[ToolSpec] = &[
     read(ATTACHMENTS_READ, ATTACHMENTS_READ_HELP, attachments_read).at_version(2),
     read("query_relations", "Relations of one element: hosted_by, hosts, joined_to (L/T/X with end), bounds_room, in_room, on_grid, constrained_with. Lengths in metres. Rows sorted by category then id, cut to limit (default 20); `more` counts the rest.", query_relations).at_version(2),
     read("query_topology", "Wall graph of one level (nodes, edges, open ends) and room adjacency through shared walls. Lengths in metres. Each list is cut to limit (default 50); `*_more` counts the rest.", query_topology),
-    read("check_layout", "Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. Metres.", check_layout).at_version(2),
+    read("check_layout", "Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. inventory and expect check the model against a drawing and its room schedule. Metres.", check_layout).at_version(3),
     read("plan_rooms", PLAN_ROOMS_HELP, plan_rooms),
     read("get_plan", "The current plan: items, exact differences, issues.", no_args).as_kind(Kind::Session),
     read("list_generators", "Available generators. Their results are schematic starting points with valid geometry, never a checked or code-compliant design.", no_args),
@@ -3459,7 +3484,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("create_elements", "Plan: create elements of one category. Call describe_category first.", create_elements).plan_item().at_version(3),
     propose(UNDERLAY_TRACE, UNDERLAY_TRACE_HELP, underlay_trace).plan_item(),
     propose(UNDERLAY_DETAIL, UNDERLAY_DETAIL_HELP, underlay_detail).plan_item(),
-    propose(PLAN_FROM_IMAGE, PLAN_FROM_IMAGE_HELP, plan_from_image).plan_item().at_version(2),
+    propose(PLAN_FROM_IMAGE, PLAN_FROM_IMAGE_HELP, plan_from_image).plan_item().at_version(3),
     propose("delete_elements", "Plan: delete a target.", delete_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("create_type", "Plan: add a type to a category with a name and optional fields. Check list_types first so a copy is not made.", create_type).plan_item().at_version(2),
     propose("add_param", "Plan: add a parameter.", add_param).plan_item(),
@@ -3505,7 +3530,7 @@ static CATALOG: &[ToolSpec] = &[
     read("reset_view", "Bring back the view as it was before the show, isolate, color and 3D view tools.", no_args).as_kind(Kind::View),
     read("set_3d_view", "Move the person's 3D camera (look, from), cut by a section, or fit. The model is not changed; reset_view undoes it.", set_3d_view).as_kind(Kind::View).at_version(2),
     read("underlay_on_sheets", "List the placed underlays (drawings under the plan) with their sheet switch, or switch them on sheets and in print, lines and pictures together. The model is not changed.", underlay_on_sheets).as_kind(Kind::View),
-    read("place_underlay", "Place an attached picture (png, jpg or a scanned PDF page) under the plan of a level at a known scale, to compare the model with a drawing. Give width_m, or calibrate with length_m; anchor puts one picture pixel at a model point. The model is not changed; render_plan with underlay true shows the plan over it.", place_underlay).as_kind(Kind::View),
+    read("place_underlay", "Place an attached picture (png, jpg or a scanned PDF page) under the plan of a level at a known scale, to compare the model with a drawing. Give width_m, or calibrate with length_m; anchor puts one picture pixel at a model point. The model is not changed; render_plan with underlay true shows the plan over it. compare true returns our plan in blue over the picture, in tiles to look at before saying done, with the differences marked and listed (also for a model built by hand): against plan (your reading of the picture, as for plan_from_image), else against the walls, doors and windows read from the picture.", place_underlay).as_kind(Kind::View).at_version(2),
     read("open_sample", "Open the built-in sample house as a new untitled project: two storeys, sheets with plans, elevations, a section and schedules, three issues, rated materials. Unsaved edits are asked about first; files on disk are not changed.", no_args).as_kind(Kind::View),
     // point clouds: references beside the model; the model is not changed
     read("pointcloud_list", "Point clouds (scans): index, file, points, visibility, placement with pivot, color; floor and ceiling heights found; plan slice state. RCP/RCS: export E57.", no_args).as_kind(Kind::View),
@@ -3543,7 +3568,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("paste_elements", "Plan: copy elements and paste them in the same position, offset, or onto other levels with their dependents; what cannot be placed is listed under skipped. `created` lists the copies.", paste_elements).plan_item(),
     propose("pin_elements", "Plan: pin or unpin a target: any element the model can pin, a level too (level:3, ids from list_levels; a pinned level keeps its elevation and cannot be deleted). Elements already in that state are left out; all of them: no_effect.", pin_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("demolish_elements", "Plan: mark a target demolished in a phase: the elements stay in the model, shown dashed, with their nested openings and hung parts. The phase defaults to the active view's. Refused when an element is created in a later phase.", demolish_elements).plan_item().with_effect(Effect::Overwrites),
-    propose("flip_openings", "Plan: flip the hinge side or the facing of doors and windows in the target.", flip_openings).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("flip_openings", "Plan: hinge side and swing of doors and windows. Say where they shall be (hinge, opens_into; or each [{ref, hinge, opens_into}]), or flip to toggle. Replies with how each one now opens.", flip_openings).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("repeat_storey", "Plan: copy one storey onto count new levels.", repeat_storey).plan_item(),
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),
@@ -3557,9 +3582,9 @@ static CATALOG: &[ToolSpec] = &[
     propose("convert_meshes", "Plan: turn imported meshes into native elements by their best fit; the rest stay meshes.", convert_meshes).plan_item().with_effect(Effect::Overwrites),
     propose(CREATE_VIEWS, CREATE_VIEWS_HELP, create_views).plan_item().at_version(2),
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment, or lock alone; lock with refs locks one parameter on many elements. In a family text use the source statement instead.", set_value_source).plan_item().at_version(3).with_effect(Effect::Overwrites),
-    propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(4),
+    propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(5),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(3),
-    propose("create_room", CREATE_ROOM_HELP, create_room).plan_item().at_version(3),
+    propose("create_room", CREATE_ROOM_HELP, create_room).plan_item().at_version(4),
     propose("annotate_plans", "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls and other tags, with a leader when moved. Nothing new: no_effect. Printed sheets: create_drawing_set.", annotate_plans).plan_item().at_version(3),
     propose("room_loads", "Plan: heating and cooling load of every room (or the listed ones) from walls, windows, roof, ground, outdoor air and people at the design temperatures; written as room parameters Heating load, Cooling load, Heating load per area, Outdoor air. Missing outdoor temperatures: no_effect.", room_loads).plan_item(),
     propose("set_loads", "Plan: set, change or delete characteristic gravity loads on every element of a target (slab area, wall or beam line, beam point), one undo step, all or nothing. The program fills in no value: take it from the person, or state your own in assumption for them to confirm.", set_loads).plan_item().with_effect(Effect::Overwrites),
@@ -3637,7 +3662,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("edit_circuit", "Plan: edit a circuit of a panel; the voltage and power factor follow poles and load type. Only the values given change.", edit_circuit).plan_item().with_effect(Effect::Overwrites),
     propose("add_room_separator", "Plan: a room separator, a line that closes a room where there is no wall; coordinates in metres on a level. The answer lists the level's separators.", add_room_separator).plan_item(),
     propose("verify_values", "Plan: mark the values the assistant wrote as checked by a person, on given elements (and their types) or all with all: true. None unverified: no_effect.", verify_values).plan_item().with_effect(Effect::Overwrites),
-    propose("add_railing", "Plan: a railing along a path of points in metres (z above the level), or on a stair's edge (stair, side left, right or both); height in metres, default 0.9.", add_railing).plan_item(),
+    propose("add_railing", "Plan: a railing along a path of points in metres (z above the level), or on a stair's edge (stair, side left, right or both); height in metres, default 0.9.", add_railing).plan_item().at_version(2),
     propose("add_ramp", "Plan: a ramp along an axis of points in metres, up to a top level or a rise in metres, with its slope in percent (default 8.33, 1:12). The answer says whether it builds and names the problem.", add_ramp).plan_item(),
     propose("edit_phases", "Plan: add or rename a phase, or set the phase of building and of demolition of elements; demolished none clears it. Unknown phase names the phases.", edit_phases).plan_item().with_effect(Effect::Overwrites),
     read("panel_schedule", "Circuits of a panel: devices, load, current, breaker, cable, length, voltage drop and findings, with totals and a table in the person's language.", panel_schedule).at_version(2),
@@ -3941,7 +3966,7 @@ fn add_railing() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("path", opt(desc("Points [x, y] or [x, y, z] in metres, 2 to 500; z is above the level", arr_max(arr_max(num(), 3), 500)))),
+        ("path", opt(desc("Points [x, y] or [x, y, z] in metres, 2 to 500; z is above the level; {arc: [x, y]} between two points curves through it", arr_max(one_of(vec![arr_max(num(), 3), map()]), 500)))),
         ("stair", opt(desc("Instead of a path: stair:ID, the railing follows its edge", str_max(40)))),
         ("side", opt(desc("With stair: left, right or both (default both), as seen going up", str_max(10)))),
         ("level", opt(desc("With path: level:ID or the exact name; default the current level", str_max(80)))),
