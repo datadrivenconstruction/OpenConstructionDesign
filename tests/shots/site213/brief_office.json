@@ -1,0 +1,107 @@
+{
+ "schema": "ddc-brief/1",
+ "brief_id": "d687671c-a6c3-4a73-8aa1-230664a927be",
+ "project_id": "746402cb-14a8-430c-b3b9-9c6908fa75d7",
+ "version": 3,
+ "name": "Office",
+ "country": "DE",
+ "locale": "en",
+ "norm_pack": "de",
+ "depth_level": "D2",
+ "use": {
+  "category": "office",
+  "detail": "Five-storey office"
+ },
+ "site": {
+  "plot": {
+   "type": "Polygon",
+   "coordinates": [
+    [
+     [
+      12.37,
+      51.34
+     ],
+     [
+      12.370575,
+      51.34
+     ],
+     [
+      12.370575,
+      51.340162
+     ],
+     [
+      12.37,
+      51.340162
+     ],
+     [
+      12.37,
+      51.34
+     ]
+    ]
+   ]
+  },
+  "setbacks_m": {
+   "front": 3.0,
+   "side": 3.0,
+   "rear": 3.0
+  },
+  "max_floors": 5
+ },
+ "massing": {
+  "floors_above": 5,
+  "floors_below": 0,
+  "floor_height_m": 3.6,
+  "footprint": {
+   "width_m": 70.0,
+   "depth_m": 24.0
+  },
+  "lift": true
+ },
+ "programme": {
+  "spaces": [
+   {
+    "kind": "open_space",
+    "name": "Open space",
+    "count": 6
+   },
+   {
+    "kind": "office",
+    "name": "Office",
+    "count": 4
+   },
+   {
+    "kind": "meeting",
+    "name": "Meeting",
+    "count": 2
+   },
+   {
+    "kind": "lobby",
+    "name": "Lobby"
+   },
+   {
+    "kind": "wc",
+    "name": "WC",
+    "count": 2
+   },
+   {
+    "kind": "technical",
+    "name": "Technical"
+   }
+  ]
+ },
+ "structure": {
+  "system": "concrete_frame",
+  "foundation": "raft"
+ },
+ "envelope": {
+  "roof": "flat"
+ },
+ "quality_level": "standard",
+ "budget": {
+  "amount": 4500000,
+  "currency": "EUR",
+  "includes_vat": true,
+  "cost_groups": "DIN 276 KG 300+400"
+ },
+ "provenance": {}
+}

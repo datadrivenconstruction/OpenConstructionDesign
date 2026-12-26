@@ -1,0 +1,13 @@
+size 1600x1000
+scale 2
+open office.ddc
+level Level 1
+fit
+frames 10
+quiet
+mode select
+shot none.png
+at 36,0
+point 1100,900
+frames 12
+shot wall.png
