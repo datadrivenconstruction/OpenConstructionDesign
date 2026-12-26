@@ -562,10 +562,10 @@ mod tests {
             let _ = std::fs::remove_file(&p);
         }
         ddc_model::Model::set_bulk_cache_budget(budget);
-        let (one, two, four) = (peaks[0] as f64, peaks[1] as f64, peaks[2] as f64);
-        assert!(two <= one * 1.3 && four <= one * 1.3, "peaks {peaks:?}");
-        // 6000 meshes are ~29 MB of geometry; held at once: the batch-and-queue bound
-        assert!(peaks[2] <= 4 * spool::sizing(16 << 20).0, "{peaks:?}");
+        // how full the queue gets depends on the writer's speed; its bound does not depend on the
+        // file: one batch being filled, the queued ones and the one being written
+        let (batch, depth) = spool::sizing(16 << 20);
+        assert!(peaks.iter().all(|&p| p <= (depth + 2) * batch), "peaks {peaks:?}");
     }
 
     /// Work, not time (a shared runner's clock says nothing): the streamed path runs the stages of
