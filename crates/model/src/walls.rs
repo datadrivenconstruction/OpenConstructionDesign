@@ -2118,6 +2118,11 @@ pub(crate) fn regenerate_near(
             keep.insert(*id);
         }
     }
+    // most of the level anyway: not worth a look at what crosses what
+    let most = |n: usize| n > NEAR_LIMIT && n * 2 > pieces.len();
+    if most(keep.len()) {
+        return Ok(None);
+    }
     let found: Vec<(i64, [f64; 4])> = pieces
         .iter()
         .filter(|(id, _)| !dirty.contains(id))
@@ -2141,7 +2146,7 @@ pub(crate) fn regenerate_near(
         }
         Ok(out)
     })?;
-    if all.len() > NEAR_LIMIT && all.len() * 2 > pieces.len() {
+    if most(all.len()) {
         return Ok(None);
     }
     let mut walls: Vec<WallRow> = Vec::with_capacity(all.len());
