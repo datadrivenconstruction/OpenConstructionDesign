@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Warnings and level totals of a large model on a worker over a copy of the model. One worker
-//! at a time: an edit stops the running one, and the next starts when it has ended.
+//! Warnings and level totals of a model too slow for the frame (large, or with a roof), on a
+//! worker over a copy of the model. One worker at a time: an edit stops the running one, and the next starts when it has ended.
 use ddc_model::{ElementWarning, LevelTotals, Model};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
@@ -17,6 +17,11 @@ const CALM: Duration = Duration::from_millis(250);
 const LOOK: Duration = Duration::from_millis(100);
 /// Model size from which the check runs on a worker, bytes.
 const LARGE: i64 = 4 << 20;
+
+/// Under a roof every wall is measured against it: too slow for the frame in a small model too.
+pub fn has_roof(m: &Model) -> bool {
+    m.sql().query_row("SELECT EXISTS(SELECT 1 FROM roof)", [], |r| r.get(0)).unwrap_or(false)
+}
 
 /// What one check finds.
 #[derive(Debug, PartialEq)]
@@ -83,6 +88,21 @@ impl Bg {
         n("PRAGMA page_count") * n("PRAGMA page_size") > self.large
     }
 
+    /// With no worker to have (browser): true once `key` has rested, so that the edit is drawn first.
+    pub fn rested(&mut self, key: Key) -> bool {
+        let since = self.since(key);
+        let done = since.elapsed() >= CALM;
+        self.want = (!done).then_some((key, since));
+        done
+    }
+
+    fn since(&self, key: Key) -> Instant {
+        match self.want {
+            Some((k, t)) if k == key => t,
+            _ => Instant::now(),
+        }
+    }
+
     /// Nothing is wanted any more; a running check is told to stop.
     pub fn cancel(&mut self) {
         self.want = None;
@@ -99,10 +119,7 @@ impl Bg {
     /// One step towards the check of `key`: its result once it is there. A result of any other
     /// key is dropped. `calm` waits for a pause between edits. `Err`: no worker could be had.
     pub fn step(&mut self, m: &Model, key: Key, calm: bool) -> Result<Option<Found>, ()> {
-        let since = match self.want {
-            Some((k, t)) if k == key => t,
-            _ => Instant::now(),
-        };
+        let since = self.since(key);
         self.want = Some((key, since));
         if let Some(f) = &self.flight {
             if f.key != key {
@@ -156,7 +173,7 @@ impl Bg {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::editor::Sel;
     use crate::shell::EditorApp;
@@ -306,6 +323,80 @@ mod tests {
         a.show_warning("wall", walls[1]);
         assert_ne!(a.ed.status.as_deref(), Some(said.as_str()));
         assert_eq!(a.ed.selection, vec![Sel::Wall(walls[1])]);
+    }
+
+    /// A roof over a wall that stands through it, in a model far below the size of a large one.
+    pub(crate) fn roofed(ed: &mut crate::editor::Editor) -> i64 {
+        let t = ed.types[1].id;
+        let layer = [ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 }];
+        let slab_type = ed.model.add_slab_type("Roof probe", &layer).unwrap();
+        let wall = ddc_model::WallSpec {
+            a: (2.0, 2.0),
+            b: (8.0, 2.0),
+            level: ed.level,
+            base_offset: 0.0,
+            height: 5.0,
+            wall_type: t,
+            offset0: None,
+        };
+        let id = ed.model.add_wall(&wall).unwrap();
+        let profile = vec![(0.0, 0.0), (11.0, 0.0)];
+        let kind = ddc_model::RoofKind::Extrusion { a: (-0.5, -0.5), b: (10.5, -0.5), profile, depth: 7.0 };
+        let roof = ddc_model::RoofSpec { level: ed.level, slab_type, offset: 3.0, overhang: 0.5, fascia: 0.0, kind };
+        ed.model.add_roof(&roof).unwrap();
+        ed.model
+            .sql()
+            .execute("UPDATE wall SET top_profile=NULL, top_roof=NULL, top_auto=2, top_core=NULL WHERE id=?1", [id])
+            .unwrap();
+        id
+    }
+
+    pub(crate) fn told(a: &EditorApp, wall: i64) -> bool {
+        a.warnings.1.iter().any(|w| w.id == wall && w.message.starts_with("stands through roof"))
+    }
+
+    #[test]
+    fn a_wall_through_a_roof_is_told_from_a_worker_also_in_a_small_model() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let wall = roofed(&mut ed);
+        let mut a = EditorApp::new(ed, None, "t".into());
+        a.ed.reload().unwrap();
+        a.ed.bg = true;
+        assert!(!a.warn_bg.is_large(&a.ed.model));
+        a.refresh_warnings();
+        assert_ne!(a.warnings.0, a.ed.cache_key(), "the frame does not wait for the check");
+        settle(&mut a);
+        assert!(told(&a, wall), "{:?}", a.warnings.1);
+        same_as_in_place(&a);
+
+        a.ed.selection = vec![Sel::Wall(wall)];
+        a.ed.delete_selection();
+        settle(&mut a);
+        assert!(!told(&a, wall), "{:?}", a.warnings.1);
+
+        // back and away again while the check of the wall is on its way: it is never shown
+        a.ed.undo();
+        a.refresh_warnings();
+        a.ed.redo();
+        settle(&mut a);
+        assert!(!told(&a, wall), "{:?}", a.warnings.1);
+        same_as_in_place(&a);
+    }
+
+    /// The page has no worker: a check under a roof waits until the edit is on the screen.
+    #[test]
+    fn a_wall_through_a_roof_is_told_after_the_edit_is_drawn_in_the_browser() {
+        crate::web_files::play(true);
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let wall = roofed(&mut ed);
+        let mut a = EditorApp::new(ed, None, "t".into());
+        a.ed.reload().unwrap();
+        a.refresh_warnings();
+        assert!(!told(&a, wall) && a.warnings_stale(), "not in the frame of the edit");
+        std::thread::sleep(CALM + Duration::from_millis(50));
+        a.refresh_warnings();
+        assert!(told(&a, wall) && !a.warnings_stale(), "{:?}", a.warnings.1);
+        crate::web_files::play(false);
     }
 
     #[test]
