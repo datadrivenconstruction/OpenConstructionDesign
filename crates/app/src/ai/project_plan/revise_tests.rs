@@ -57,6 +57,7 @@ fn try_step(
         fires: BTreeMap::new(),
         door_fires: BTreeMap::new(),
         given: BTreeSet::new(),
+        own_key: Default::default(),
         ports: BTreeMap::new(),
         storeys: BTreeMap::new(),
     };
@@ -839,11 +840,56 @@ fn an_opening_the_revision_removes_stays_in_a_hand_wall_and_is_named() {
     let asked: BTreeSet<u32> = prev.keys().copied().filter(|rel| *rel != kept_rel && *rel != gone_rel).collect();
     let (recs, skips) = step(&mut ed, &prev, |cx, sy| {
         sy.held.insert(wall);
-        delete_gone(cx, &mut vec![], sy, &asked)
+        delete_gone(cx, &mut vec![], sy, &asked).map(drop)
     });
     let exists = |id: i64| ed.model.sql().query_row("SELECT count(*) FROM opening WHERE id=?1", [id], |r| r.get::<_, i64>(0)).unwrap();
     assert_eq!((exists(kept), exists(gone)), (1, 0), "{skips:?}");
     assert_eq!(recs.get(&kept_rel).map(|r| r.id), Some(kept), "{skips:?}");
     let named = format!("opening {kept}: its wall {wall} was changed by hand: kept although the revision removes it");
     assert_eq!(skips, vec![named]);
+}
+
+/// A wall the revision removes stays while it holds a window or a component changed by hand,
+/// whether the component is still asked for or not.
+#[test]
+fn a_wall_that_goes_stays_while_it_holds_a_hand_edit() {
+    let mut ed = editor();
+    house(&mut ed, 3.0);
+    let prev = load(&ed.model, "P1").unwrap().recs;
+    let one = |ed: &Editor, sql: &str, id: i64| ed.model.sql().query_row(sql, [id], |r| r.get::<_, i64>(0)).unwrap();
+    let rel_of = |table: &str, id: i64| *prev.iter().find(|(_, r)| r.table == table && r.id == id).unwrap().0;
+    let (&window_rel, window) = prev.iter().find(|(_, r)| r.table == "opening").unwrap();
+    let wall = one(&ed, "SELECT wall FROM opening WHERE id=?1", window.id);
+    let other = prev.values().find(|r| r.table == "wall" && r.id != wall).unwrap().id;
+    let comp = prev.values().find(|r| r.table == "comp").unwrap().id;
+    ed.model.sql().execute("UPDATE opening SET width=width-0.05 WHERE id=?1", [window.id]).unwrap();
+    ed.model.sql().execute("UPDATE comp SET host_wall=?2 WHERE id=?1", [comp, other]).unwrap();
+    let gone = [window_rel, rel_of("wall", wall), rel_of("wall", other)];
+    let asked: BTreeSet<u32> = prev.keys().copied().filter(|rel| !gone.contains(rel)).collect();
+    let (_, skips) = step(&mut ed, &prev, |cx, sy| {
+        for r in delete_gone(cx, &mut vec![], sy, &asked)? {
+            delete(cx, &mut vec![], &r)?;
+        }
+        Ok(())
+    });
+    for (table, id) in [("opening", window.id), ("comp", comp), ("wall", wall), ("wall", other)] {
+        let sql = format!("SELECT count(*) FROM {table} WHERE id=?1");
+        assert_eq!(one(&ed, &sql, id), 1, "{table} {id} is gone: {skips:?}");
+    }
+}
+
+#[test]
+fn a_revision_drops_a_terrain_the_model_no_longer_has() {
+    let mut ed = editor();
+    let points = (-12..=24).flat_map(|i| (-12..=16).map(move |j| (f64::from(i) * 5.0, f64::from(j) * 5.0, 0.0))).collect();
+    let topo = ddc_model::TopoSpec { name: "Ground".into(), thickness: 2.0, material: "earth".into(), points, ..Default::default() };
+    ed.model.add_toposolid(&topo).unwrap();
+    let revise = |ed: &mut Editor, input: serde_json::Value| {
+        let op = PlanOp::Project(ProjectOp { input, level: ed.level, slot0: 0, pid: "P1".into() });
+        compiling(ed, |cx| compile_one(cx, &op).map(drop).map_err(|e| e.0))
+    };
+    let on_terrain = json!({"typology": "house", "floors": 2, "services": false, "site": {"terrain": "model", "pad_margin": 0}});
+    revise(&mut ed, on_terrain).unwrap();
+    ed.model.sql().execute("DELETE FROM toposolid", []).unwrap();
+    revise(&mut ed, json!({"typology": "house", "floors": 2, "services": false})).unwrap();
 }
