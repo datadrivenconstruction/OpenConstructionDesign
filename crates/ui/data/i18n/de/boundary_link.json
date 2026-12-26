@@ -17,5 +17,13 @@
  "boundary_link.accepted": "Kanten übernommen: Sie bleiben an ihrer Position als gewöhnliche Kanten",
  "boundary_link.failed": "Konnte nicht angewendet werden",
  "boundary_link.lost": "Ausgangswand gelöscht",
- "boundary_link.blocked": "kann der Wand nicht folgen"
+ "boundary_link.blocked": "kann der Wand nicht folgen",
+ "cmd.ctx.floor.link_walls": "Kanten an Wände binden",
+ "boundary_link.none_on_walls": "Keine Kante dieser Decke liegt auf einer Wand",
+ "boundary_link.confirm_walls": "Kanten auf Wänden: {n}. Befehl erneut ausführen, um sie zu binden",
+ "boundary_link.linked_walls": "An Wände gebundene Kanten: {n}",
+ "boundary_link.follow.moved": "Mit der Decke verschobene Wände: {n}",
+ "boundary_link.follow.partial": "Stehen nur teilweise auf der Decke, nicht verschoben: {walls}",
+ "boundary_link.follow.kept": "Nicht verschoben, eine Öffnung oder eine gezeichnete Oberkante würde nicht passen: {walls}",
+ "boundary_link.follow.blocked": "Decke {slab} kann Wand {wall} nicht folgen: der Umriss wäre ungültig"
 }

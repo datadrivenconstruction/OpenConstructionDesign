@@ -464,7 +464,7 @@ sketch.link_loop | P | - | ? | ? | todo |
 sketch.link_unlink | P | - | ? | ? | todo |
 sketch.link_repick | P | - | ? | ? | todo |
 ctx.floor.link_unlink | P R | floor | ? | ? | todo |
-ctx.floor.link_walls | P R | floor | ? | ? | todo |
+ctx.floor.link_walls | P R | floor | ? | ? | run |
 ctx.floor.link_accept | P R | floor | ? | ? | todo |
 props.param_lock | P | - | ? | ? | todo |
 file.ifc_replace_original | P A | - | ? | ? | todo |

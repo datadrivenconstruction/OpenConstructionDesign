@@ -17,5 +17,13 @@
  "boundary_link.accepted": "قُبلت الحواف: تبقى في مكانها كحواف عادية",
  "boundary_link.failed": "تعذّر التطبيق",
  "boundary_link.lost": "الجدار المصدر محذوف",
- "boundary_link.blocked": "لا يستطيع تتبع الجدار"
+ "boundary_link.blocked": "لا يستطيع تتبع الجدار",
+ "cmd.ctx.floor.link_walls": "ربط الحواف بالجدران",
+ "boundary_link.none_on_walls": "لا توجد حافة لهذه الأرضية على جدار",
+ "boundary_link.confirm_walls": "الحواف على الجدران: {n}. نفّذ الأمر مرة أخرى لربطها",
+ "boundary_link.linked_walls": "الحواف المربوطة بالجدران: {n}",
+ "boundary_link.follow.moved": "الجدران التي تحركت مع الأرضية: {n}",
+ "boundary_link.follow.partial": "على الأرضية جزئيًا فقط، لم تُنقل: {walls}",
+ "boundary_link.follow.kept": "لم تُنقل لأن فتحة أو قمة مرسومة لن تتسع: {walls}",
+ "boundary_link.follow.blocked": "لا يمكن للأرضية {slab} اتباع الجدار {wall}: سيصبح المخطط غير صالح"
 }

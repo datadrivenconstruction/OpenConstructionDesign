@@ -17,5 +17,13 @@
  "boundary_link.accepted": "エッジを受け入れました。通常のエッジとしてその位置に残ります",
  "boundary_link.failed": "適用できませんでした",
  "boundary_link.lost": "元の壁が削除されました",
- "boundary_link.blocked": "壁に追従できません"
+ "boundary_link.blocked": "壁に追従できません",
+ "cmd.ctx.floor.link_walls": "辺を壁にリンク",
+ "boundary_link.none_on_walls": "この床の辺はどの壁上にもありません",
+ "boundary_link.confirm_walls": "壁上の辺: {n}。もう一度実行するとリンクします",
+ "boundary_link.linked_walls": "壁にリンクした辺: {n}",
+ "boundary_link.follow.moved": "床と一緒に移動した壁: {n}",
+ "boundary_link.follow.partial": "床に一部だけ載っているため移動していません: {walls}",
+ "boundary_link.follow.kept": "開口部または手描きの上端が収まらないため移動していません: {walls}",
+ "boundary_link.follow.blocked": "床 {slab} は壁 {wall} に追従できません: 輪郭が無効になります"
 }

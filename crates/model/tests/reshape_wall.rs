@@ -278,6 +278,6 @@ fn room_dimension_and_slab_after_a_pull_are_as_after_moving_the_wall() {
     // one metre more of a box whose clear depth is under 4 m
     assert!(after.0 - before.0 > 3.7 && after.0 - before.0 < 4.05, "{before:?} {after:?}");
     assert!((after.0 - whole.0).abs() < 1e-9 && (after.1 - whole.1).abs() < 1e-9, "{after:?} {whole:?}");
-    // a slab does not follow walls, moved or pulled
-    assert!((after.2 - 5.0).abs() < 1e-9 && (whole.2 - 5.0).abs() < 1e-9, "{after:?} {whole:?}");
+    // the floor was drawn along the walls, so it follows them, moved or pulled
+    assert!((after.2 - 6.0).abs() < 1e-9 && (whole.2 - 6.0).abs() < 1e-9, "{after:?} {whole:?}");
 }

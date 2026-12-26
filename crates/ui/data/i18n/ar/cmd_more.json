@@ -1,4 +1,5 @@
 {
+ "cmd.ctx.floor.link_walls.short": "ربط بالجدران",
  "cmd.ctx.floor.link_accept.short": "قبول الحواف",
  "cmd.data.merge_file.short": "دمج ملف…",
  "cmd.e3d.wp_ref.short": "من مستوى مرجعي",

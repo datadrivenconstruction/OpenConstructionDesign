@@ -1,4 +1,5 @@
 {
+ "cmd.ctx.floor.link_walls.short": "An Wände binden",
  "cmd.ctx.floor.link_accept.short": "Kanten übernehmen",
  "cmd.data.merge_file.short": "Datei zusammenführen…",
  "cmd.e3d.wp_ref.short": "Aus Bezugsebene",

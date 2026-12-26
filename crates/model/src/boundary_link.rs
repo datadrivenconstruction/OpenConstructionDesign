@@ -540,7 +540,9 @@ fn resync(db: &Connection, inv: Inv, id: i64) -> Result<Inv, Error> {
                 continue;
             };
             let taken: Vec<usize> = keep.iter().map(|k| k.link.edge).collect();
-            if let Some(i) = find_edge(&new, (p, u), e.link.edge, &taken) {
+            if let Some(i) = find_edge(&new, (p, u), e.link.edge, &taken)
+                .filter(|&i| alongside(db, e.link.wall, &new.curves[i]))
+            {
                 e.link.edge = i;
                 keep.push(e);
             }
@@ -556,6 +558,19 @@ fn resync(db: &Connection, inv: Inv, id: i64) -> Result<Inv, Error> {
     }
     write_links(db, "slab", id, &keep)?;
     Ok(mine.then(inv))
+}
+
+/// Does the edge run beside the wall itself, not only along its line?
+fn alongside(db: &Connection, wall: i64, c: &SketchCurve) -> bool {
+    let q = "SELECT ax, ay, bx - ax, by - ay FROM wall WHERE id=?1";
+    let Ok((a, d)) = db.query_row(q, [wall], |r| {
+        Ok((v2(r.get(0)?, r.get(1)?), v2(r.get(2)?, r.get(3)?)))
+    }) else {
+        return false;
+    };
+    let at = |p: V2| (p - a).dot(d) / d.dot(d);
+    let (s, t) = (at(c.start()), at(c.end()));
+    s.max(t) > TOL && s.min(t) < 1.0 - TOL
 }
 
 /// Links made by the program, with the sketch they index: the edges stay where they are.

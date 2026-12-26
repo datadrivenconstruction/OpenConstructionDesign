@@ -1,4 +1,5 @@
 {
+ "cmd.ctx.floor.link_walls.short": "壁にリンク",
  "cmd.ctx.floor.link_accept.short": "エッジを受け入れ",
  "cmd.data.merge_file.short": "ファイルを統合…",
  "cmd.e3d.wp_ref.short": "基準面から",
