@@ -18,6 +18,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Undoing a repeated import of an IFC file could make the project, site, building and levels lose their link to the file and get other GlobalIds in the next export. They now keep them.
 - Undoing the import of an IFC file left its zones in the project, and undoing a repeated import kept the changed name and rooms of a zone. Both are now taken back.
 - Undoing the import of an IFC file also left its stairs, railings, ramps, footings and braces in the project, so another import of the file made a second one of each. Undo now takes them back. What an older version left behind stays until you delete it.
+- Undoing a repeated import of an IFC file left the window or door part the changed file had given to an older opening. Undo now takes it off again.
 - Undoing a repeated import of an IFC file now also brings back the content of the file kept for the next export, the floor edge a railing was put on and the layer functions of wall types.
 - Importing an IFC file again removed the properties added here to its railings and moved those railings to the current phase. Both are now kept, also when a railing is put on a floor edge or taken off it.
 - Taking the file's version of a deleted window or door could put it on a new wall, if that wall had got the number of the old one. It now waits for its own wall.
