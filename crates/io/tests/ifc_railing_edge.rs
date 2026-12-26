@@ -148,3 +148,47 @@ fn a_railing_outlives_a_floor_the_file_drops_and_is_on_it_again_after_an_undo() 
     m.undo().unwrap();
     assert_eq!((host(&m), path(&m)), (on, at));
 }
+
+/// A file whose railing runs along the floor, imported and the railing put on that edge here;
+/// then the file moves the floor by 1 m and gives the railing the path `with` makes of its old one.
+fn floor_and_railing_moved(with: impl Fn(Path) -> Path) -> (Model, Vec<String>, [(usize, Path); 2]) {
+    let (p, _) = source(FAR.to_vec());
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, export_ifc(&p).unwrap().as_bytes()).unwrap();
+    put_on_edge(&mut m);
+
+    let (mut p, rail) = source(path(&m));
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, export_ifc(&p).unwrap().as_bytes()).unwrap();
+    put_on_edge(&mut m);
+    let before = (host(&m).len(), path(&m));
+    p.move_elements(&[Target::Slab(one(&p, "slab"))], (0.0, -1.0)).unwrap();
+    let new = with(path(&p));
+    p.set_railing_path(rail, &new).unwrap();
+    let r = import_ifc(&mut m, export_ifc(&p).unwrap().as_bytes()).unwrap();
+    (m, r.warnings, [before, (1, new)])
+}
+
+#[test]
+fn a_railing_the_file_moves_together_with_its_floor_stays_on_the_edge() {
+    let (mut m, warnings, [before, new]) = floor_and_railing_moved(|p| p.iter().map(|q| (q.0, q.1 - 1.0, q.2)).collect());
+    let now = path(&m);
+    assert_eq!((host(&m).len(), now.len()), (1, new.1.len()));
+    for (a, b) in now.iter().zip(&new.1) {
+        assert!((a.0 - b.0).abs() < 1e-6 && (a.1 - b.1).abs() < 1e-6 && (a.2 - b.2).abs() < 1e-6, "{now:?}");
+    }
+    assert!(!warnings.iter().any(|w| w.contains("railing")), "{warnings:?}");
+    m.undo().unwrap();
+    assert_eq!((host(&m).len(), path(&m)), before);
+}
+
+/// Beside the moved edge by 5 mm, or along half of it only.
+#[test]
+fn a_railing_the_file_puts_beside_the_moved_edge_leaves_it_with_a_warning() {
+    for (dy, part) in [(-1.005, 1.0), (-1.0, 0.5)] {
+        let (m, warnings, [_, new]) =
+            floor_and_railing_moved(|p| p.iter().map(|q| (q.0 * part, q.1 + dy, q.2)).collect());
+        assert_eq!((host(&m), path(&m).len()), (vec![], new.1.len()), "{dy} {part}");
+        assert!(warnings.iter().any(|w| w.contains("it no longer follows the edge")), "{warnings:?}");
+    }
+}
