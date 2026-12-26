@@ -3,7 +3,7 @@
 //! Operation journal. Design choice: an operation stores inverse SQL commands (JSON) rather than
 //! old/new pairs, so undo is uniform across all tables; row snapshots are taken by `Inv::restore`.
 
-use rusqlite::{params_from_iter, types::Value, Connection, Savepoint, Transaction};
+use rusqlite::{params_from_iter, types::Value, Connection, OptionalExtension, Savepoint, Transaction};
 use serde_json::Value as J;
 
 use crate::{Error, Model};
@@ -186,6 +186,27 @@ impl Snapshots {
                 )
                 .then(rest);
         }
+        Ok(())
+    }
+
+    /// Before the settings `keys` of `meta` are written: undo puts them back by key, as the ids of
+    /// that table are given out outside the journal too.
+    pub(crate) fn save_meta(&mut self, db: &Connection, keys: &[String]) -> Result<(), Error> {
+        let mut inv = Inv::default();
+        for key in keys {
+            let was: Option<Value> =
+                db.query_row("SELECT value FROM meta WHERE key=?1", [key], |r| r.get(0)).optional()?;
+            let key = Value::Text(key.clone());
+            inv = match was {
+                Some(v) => inv.sql(
+                    "INSERT INTO meta(key,value) VALUES (?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                    vec![key, v],
+                ),
+                None => inv.sql("DELETE FROM meta WHERE key=?1", vec![key]),
+            };
+        }
+        let rest = std::mem::take(&mut self.0);
+        self.0 = inv.then(rest);
         Ok(())
     }
 
@@ -981,7 +1002,6 @@ impl Model {
 
 /// Puts `inv` before the undo commands of the last operation.
 fn join_top(db: &Connection, inv: &Inv) -> Result<(), Error> {
-    use rusqlite::OptionalExtension;
     let top: Option<(i64, String)> = db
         .query_row("SELECT seq, inv FROM op ORDER BY seq DESC LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?)))
         .optional()?;
