@@ -200,3 +200,33 @@ fn waiting_builds_follow_the_newest_view() {
     frame_to(&mut c, &rig, ahead);
     assert_eq!(queued(&c), first);
 }
+
+/// Uploads left over fill the memory limit, so the frame leaves finished builds with the threads.
+/// If none of the leftovers is of use any more, that frame still asks for the next one.
+#[test]
+fn a_frame_that_leaves_builds_behind_asks_for_the_next() {
+    let Some(rig) = device() else { return };
+    let mut c = Chunks::default();
+    let keys = all_ready(&mut c, &rig.device);
+    c.workers = Some(crate::chunk_build::Workers::stalled());
+    c.cfg.upload_per_frame = u64::MAX;
+    let key = keys[0];
+    let chunk = &c.list[c.by_key[&key] as usize];
+    let Src::Meshes(list) = &chunk.src else { panic!("a chunk of meshes") };
+    let (list, glass, last, outdated) = (list.clone(), chunk.glass, c.provoke_last, chunk.stamp.wrapping_add(1));
+    c.ready.clear();
+    let mut bytes = 0;
+    while bytes < crate::chunk_build::BUILT_MAX {
+        let r = Ready::Meshes { key, stamp: outdated, built: build_meshes(&list, glass, usize::MAX, last) };
+        bytes += r.bytes();
+        c.ready.push_back(r);
+    }
+    let wakes = || crate::perf::WAKES.with(std::cell::Cell::get);
+    let before = wakes();
+    c.pump(&rig.device, &rig.queue);
+    assert!(c.ready.is_empty() && !on_gpu(&c, &keys).contains(&true), "outdated pieces are dropped");
+    assert!(c.frame_stats().polling && wakes() > before, "the next frame takes the builds");
+    let before = wakes();
+    c.pump(&rig.device, &rig.queue);
+    assert!(!c.frame_stats().polling && wakes() == before, "and is the last one asked for");
+}
