@@ -5,7 +5,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.3 (unreleased)
 
-- Importing a file again no longer slows down with the square of the number of elements: properties are found by index.
+- Importing a file again no longer slows down with the square of the number of elements.
 - A flat or vaulted roof, a roof with openings or dormers, a joined roof and a roof with skylights now come back as such from our own IFC file.
 - When the roof body in an IFC file differs from the roof our properties state, the body is kept and the import says so.
 - A vaulted roof, or one with skylights or openings, in a file written by 2.1.x now comes in as an editable mesh with a warning: such files do not state these parts.

@@ -887,6 +887,12 @@ pub(in crate::ifc) fn commit_with_ctl(
             linked.insert(g, v);
         }
     }
+    // a re-import saves the properties of each linked number whatever their kind: without an
+    // index every save scans the table. It lives only for this commit; an error or a cancel
+    // rolls it back with everything else
+    if !linked.is_empty() {
+        exec(db, "CREATE INDEX IF NOT EXISTS import_prop_ref ON prop(ref)", [])?;
+    }
     let merge = Merge::new(&source, policy);
     let mut lk = Linker {
         db,
@@ -1725,6 +1731,7 @@ pub(in crate::ifc) fn commit_with_ctl(
     lk.sync.conflicts = lk.merge.stats.conflicts;
     lk.sync.locked = std::mem::take(&mut lk.merge.stats.locked);
     crate::ifc::laps::mark("c_finish");
+    exec(db, "DROP INDEX IF EXISTS import_prop_ref", [])?;
     Ok(lk.sync)
 }
 

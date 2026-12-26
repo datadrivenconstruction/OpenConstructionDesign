@@ -232,8 +232,6 @@ CREATE TABLE IF NOT EXISTS mesh(id INTEGER PRIMARY KEY, level INTEGER, category 
     name TEXT NOT NULL, positions BLOB NOT NULL, indices BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS prop(kind TEXT NOT NULL, ref INTEGER NOT NULL, key TEXT NOT NULL,
     value, unit TEXT NOT NULL, PRIMARY KEY(kind, ref, key));
--- snapshots take the properties of a number whatever their kind
-CREATE INDEX IF NOT EXISTS prop_ref ON prop(ref);
 CREATE TABLE IF NOT EXISTS wall_qty(wall INTEGER NOT NULL, pos INTEGER NOT NULL, material TEXT NOT NULL,
     plan_area REAL NOT NULL, volume REAL NOT NULL, PRIMARY KEY(wall, pos));
 

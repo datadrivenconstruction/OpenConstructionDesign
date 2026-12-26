@@ -615,6 +615,11 @@ fn a_join_comes_back_with_the_roof_taken_from_the_file() {
     }
 }
 
+fn import_index(m: &Model) -> i64 {
+    let sql = "SELECT count(*) FROM sqlite_master WHERE name='import_prop_ref'";
+    m.sql().query_row(sql, [], |r| r.get(0)).unwrap()
+}
+
 /// The second import of 4N roofs walks about four times the rows of N, not sixteen.
 #[test]
 fn a_second_import_grows_with_the_roofs_not_their_square() {
@@ -639,7 +644,15 @@ fn a_second_import_grows_with_the_roofs_not_their_square() {
         dst.count_sql().unwrap();
         ddc_model::sql_count::take();
         import_ifc(&mut dst, t.as_bytes()).unwrap();
-        ddc_model::sql_count::take().steps
+        let steps = ddc_model::sql_count::take().steps;
+        assert_eq!(import_index(&dst), 0);
+        // and none is left by a cancelled one
+        let ctl = crate::job::Progress::new();
+        ctl.cancel();
+        let pl = super::plan_bytes(t.as_bytes()).unwrap();
+        assert!(crate::ifc::commit_plan_ctl(&mut dst, &pl, &ctl).is_err());
+        assert_eq!(import_index(&dst), 0);
+        steps
     };
     let (small, big) = (steps(40), steps(160));
     assert!(big < 6 * small, "steps: {small} for 40 roofs, {big} for 160");
