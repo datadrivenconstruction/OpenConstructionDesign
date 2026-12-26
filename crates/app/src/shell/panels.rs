@@ -1026,7 +1026,10 @@ impl EditorApp {
                     }
                 }
                 crate::fam_swap_ui::row(ui, ed, "opening", o.id);
+                self.family_picker(ui, false);
             }
+            let (ed, edit) = (&mut self.ed, &mut self.edit);
+            let (th, c) = (&self.sh.theme, &self.sh.cat);
             ui_kit::group_title(ui, &c.t("props.instance"));
             ui_kit::props(ui, "sel", |ui| {
                 for (k, name) in ["props.width", "props.height", "props.sill"]
@@ -1256,7 +1259,8 @@ impl EditorApp {
                 crate::imported_props::show(ui, th, ed);
             }
             ui_kit::hint(ui, c.t("props.hint.body"));
-        } else if !crate::elem::stairs::props(ui, ed)
+        } else if !picking
+            && !crate::elem::stairs::props(ui, ed)
             && !crate::elem::fitting::props(ui, ed)
             && !crate::elem::show(ui, ed)
             && !crate::cw_props::show(ui, t, ed, &mut self.cwedit)
@@ -1276,13 +1280,16 @@ impl EditorApp {
             }
         }
         if view_below {
-            view_act = crate::view_props::panel(ui, ed, view_key, &shown);
-            crate::render_panel::panel(ui, ed, view_key);
+            view_act = crate::view_props::panel(ui, &mut self.ed, view_key, &shown);
+            crate::render_panel::panel(ui, &mut self.ed, view_key);
         }
         if export {
             self.xlsx_export();
         }
-        self.family_picker(ui, false);
+        // a selected door or window has it next to its type, above
+        if !matches!(self.ed.selection.as_slice(), [Sel::Opening(_)]) {
+            self.family_picker(ui, false);
+        }
         let ru = self.sh.cat.lang == Lang::Ru;
         crate::keynote_ui::props(ui, &mut self.ed, ru);
         crate::phase_ui::props(ui, &mut self.ed, ru);

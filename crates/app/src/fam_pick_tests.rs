@@ -266,7 +266,8 @@ fn the_menu_without_loaded_families_lists_the_library_and_a_click_takes_it() {
     }
     let first = list(&h.a.ed.model, h.a.ed.cache_key(), Scope::Window)[0].clone();
     let r = ddc_ui::widgets::ribbon::button_rect(&h.ctx, "arch.window").unwrap();
-    h.click(egui::pos2(r.center().x, r.bottom() - 6.0));
+    // a small button has its caret at the side
+    h.click(egui::pos2(r.right() - 6.0, r.center().y));
     h.settle(6);
     let id = id_of(&first);
     let row = ddc_ui::widgets::ribbon::button_rect(&h.ctx, &format!("arch.window#type{id}"))
@@ -354,6 +355,25 @@ fn a_typed_width_applies_to_the_chosen_family_which_the_next_tool_takes_again() 
     h.ribbon("arch.window");
     h.settle(10);
     assert_eq!(rect_of(&h.ctx, "current").map(|r| r.0), rect_of(&h.ctx, "Fixed Window").map(|r| r.0));
+}
+
+#[test]
+fn arrows_and_enter_take_a_family_from_the_search_field_and_escape_leaves() {
+    let mut h = Hand::new();
+    h.ribbon("arch.window");
+    h.settle(20);
+    let (search, ..) = rect_of(&h.ctx, "search").expect("the picker is shown");
+    h.click(search.center());
+    h.frame_m(vec![Event::Text("Fixed".into())], Modifiers::NONE);
+    h.settle(3);
+    h.key(Key::ArrowDown, Modifiers::NONE);
+    h.key(Key::Enter, Modifiers::NONE);
+    let like = h.a.ed.otool.ty.like.expect("Enter takes the row the arrow went to");
+    assert_eq!(crate::fam_pick::held(Some(like)).map(|l| l.family), Some("Fixed Window".into()));
+    h.key(Key::Escape, Modifiers::NONE);
+    h.key(Key::Escape, Modifiers::NONE);
+    h.key(Key::Escape, Modifiers::NONE);
+    assert!(!h.a.ed.opening_mode, "Escape ends the tool");
 }
 
 #[test]

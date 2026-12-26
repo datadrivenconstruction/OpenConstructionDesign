@@ -90,6 +90,18 @@ impl Item {
         .collect();
         v.join(" x ")
     }
+
+    /// As `size_text` with the unit named once, for a narrow place: `1,600×800×750 mm`.
+    pub fn size_short(&self, u: Units, lang: ddc_ui::Lang) -> String {
+        let full = self.size_text(u, lang);
+        let parts: Vec<&str> = full.split(" x ").collect();
+        let numbers = |p: &&str| p.split_once('\u{a0}').map_or(p.to_string(), |q| q.0.to_string());
+        let joined = parts.iter().map(numbers).collect::<Vec<_>>().join("\u{d7}");
+        match parts.last().and_then(|p| p.split_once('\u{a0}')) {
+            Some((_, unit)) => format!("{joined}\u{a0}{unit}"),
+            None => joined,
+        }
+    }
 }
 
 /// The `uid` line of a family text: the same family under another name.

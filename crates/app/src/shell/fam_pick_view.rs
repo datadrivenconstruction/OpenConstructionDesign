@@ -7,6 +7,7 @@
 use std::sync::Arc;
 
 use ddc_ui::theme::{space, stroke, Role};
+use ddc_ui::widgets::{Button, Variant};
 use ddc_ui::{widgets, Theme};
 use egui::{pos2, vec2, Rect, Sense};
 
@@ -215,14 +216,32 @@ struct Line<'a> {
     key: &'a str,
     name: String,
     second: String,
+    /// `second` is a size.
+    size: bool,
     /// The project does not have the family: a ring.
     ring: bool,
 }
 
-/// A picture, the whole name, one line under it.
+/// A picture, the whole name, one line under it; as high as the name needs.
 fn row(ui: &mut egui::Ui, th: &Theme, cat: &ddc_ui::Catalog, it: &Item, line: Line, on: bool) -> bool {
     let w = ui.available_rect_before_wrap().intersect(ui.clip_rect()).width();
-    let (rect, resp) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::click());
+    let s = th.sem();
+    let rtl = cat.lang.is_rtl();
+    let mark = 3.0 * space::XS;
+    let lead = IMG + 2.0 * space::XS + space::XS;
+    let room = (w - lead - mark - space::XS).max(1.0);
+    let galley = |ui: &egui::Ui, text: String, color: egui::Color32, lines: usize| {
+        let mut job = egui::text::LayoutJob::simple(text, th.font(Role::Small), color, room);
+        job.wrap.max_rows = lines;
+        job.halign = if rtl { egui::Align::RIGHT } else { egui::Align::LEFT };
+        ui.fonts(|f| f.layout_job(job))
+    };
+    let top = galley(ui, ddc_ui::rtl::display(&line.name).into_owned(), s.text_primary, 2);
+    // a size reads left to right in every language
+    let second = if line.size { ddc_ui::rtl::display_for(&line.second, false) } else { ddc_ui::rtl::display(&line.second) };
+    let low = galley(ui, second.into_owned(), s.text_secondary, 1);
+    let high = (top.size().y + low.size().y + 2.0 * space::XS).max(ROW_H);
+    let (rect, resp) = ui.allocate_exact_size(vec2(w, high), Sense::click());
     note(ui, line.key, rect);
     if on {
         note(ui, "current", rect);
@@ -238,7 +257,6 @@ fn row(ui: &mut egui::Ui, th: &Theme, cat: &ddc_ui::Catalog, it: &Item, line: Li
     if resp.gained_focus() {
         resp.scroll_to_me(None);
     }
-    let s = th.sem();
     let (fill, edge) = if on {
         (s.selection_bg, s.accent)
     } else if resp.hovered() || resp.has_focus() {
@@ -248,29 +266,17 @@ fn row(ui: &mut egui::Ui, th: &Theme, cat: &ddc_ui::Catalog, it: &Item, line: Li
     };
     let width = if on { stroke::HAIRLINE * 2.0 } else { stroke::HAIRLINE };
     ui.painter().rect(rect, th.radius("lg"), fill, egui::Stroke::new(width, edge), egui::StrokeKind::Inside);
-    let rtl = cat.lang.is_rtl();
     // `x` runs from the leading edge
     let place = |x: f32, width: f32| if rtl { rect.right() - x - width } else { rect.left() + x };
     let img = Rect::from_min_size(pos2(place(space::XS, IMG), rect.center().y - IMG / 2.0), vec2(IMG, IMG));
     match fam_pick::texture(ui.ctx(), it) {
         Some(t) => {
-            ui.painter().image(t.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), egui::Color32::WHITE);
+            ui.painter().image(t.id(), img, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), egui::Color32::WHITE); // design-lint: data
         }
         None => {
             ui.painter().rect_filled(img, th.radius("lg"), s.bg_hover);
         }
     }
-    let mark = 3.0 * space::XS;
-    let lead = IMG + 2.0 * space::XS + space::XS;
-    let room = (w - lead - mark - space::XS).max(1.0);
-    let galley = |text: &str, color: egui::Color32, lines: usize| {
-        let mut job = egui::text::LayoutJob::simple(ddc_ui::rtl::display(text).into_owned(), th.font(Role::Small), color, room);
-        job.wrap.max_rows = lines;
-        job.halign = if rtl { egui::Align::RIGHT } else { egui::Align::LEFT };
-        ui.fonts(|f| f.layout_job(job))
-    };
-    let top = galley(&line.name, s.text_primary, 2);
-    let low = galley(&line.second, s.text_secondary, 1);
     let y = rect.center().y - (top.size().y + low.size().y) / 2.0;
     // a right-aligned galley is placed by its right edge
     let x = if rtl { place(lead, room) + room } else { place(lead, room) };
@@ -287,6 +293,7 @@ fn row(ui: &mut egui::Ui, th: &Theme, cat: &ddc_ui::Catalog, it: &Item, line: Li
 /// The sizes of the chosen family, wrapped; the current one is marked.
 fn chips(
     ui: &mut egui::Ui,
+    th: &Theme,
     cat: &ddc_ui::Catalog,
     u: crate::units::Units,
     items: &[Item],
@@ -300,12 +307,16 @@ fn chips(
         ui.horizontal_wrapped(|ui| {
             for i in f.start..f.end {
                 let it = &items[i];
-                let size = it.size_text(u, cat.lang);
-                // millimetres once: two chips fit one line of the panel
-                let text = if size.is_empty() { it.ty.clone() } else { size.replace(" mm x ", "\u{d7}") };
-                let resp = ui.selectable_label(current == Some(it.key()), ddc_ui::rtl::display(&text).into_owned());
+                // numbers alone: the unit is on the plain row and in the options bar; full in the tooltip
+                let size = it.size_short(u, cat.lang);
+                let size = size.split_once('\u{a0}').map_or(size.as_str(), |s| s.0).to_string();
+                // types of one size are told apart by name
+                let twin = (f.start..f.end).any(|o| o != i && items[o].size_text(u, cat.lang) == it.size_text(u, cat.lang));
+                let text = if size.is_empty() || twin { it.ty.clone() } else { size };
+                let variant = if current == Some(it.key()) { Variant::Primary } else { Variant::Secondary };
+                let resp = Button::new(&text, variant).small().show(ui, th);
                 note(ui, &it.label(), resp.rect);
-                if resp.on_hover_text(&it.ty).clicked() {
+                if resp.on_hover_text(format!("{}\n{}", it.ty, it.size_text(u, cat.lang))).clicked() {
                     out = Some(i);
                 }
             }
@@ -355,6 +366,7 @@ fn list_ui(
     current: Option<(&str, &str)>,
     recent: &[String],
     plain: Option<(&Item, bool)>,
+    tall: bool,
 ) -> Option<Out> {
     let mut out = None;
     let mut categories: Vec<&str> = items.iter().map(|i| i.category.name()).collect();
@@ -367,21 +379,14 @@ fn list_ui(
     }
     if categories.len() > 1 {
         let all = cat.t("complib.all");
-        let shown = if category.is_empty() { all.clone() } else { category_label(cat, &category) };
-        egui::ComboBox::from_id_salt("fam_pick.category")
-            .width(ui.available_width())
-            .selected_text(shown)
-            .show_ui(ui, |ui| {
-                let mut choice = category.clone();
-                ui.selectable_value(&mut choice, String::new(), all);
-                for c in &categories {
-                    ui.selectable_value(&mut choice, c.to_string(), category_label(cat, c));
-                }
-                if choice != category {
-                    category = choice;
-                    ui.data_mut(|d| d.insert_temp(cat_key, category.clone()));
-                }
-            });
+        let names: Vec<String> = std::iter::once(all).chain(categories.iter().map(|c| category_label(cat, c))).collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let mut at = categories.iter().position(|c| *c == category).map_or(0, |i| i + 1);
+        let width = Some(ui.available_width());
+        if widgets::field::dropdown(ui, th, "fam_pick.category", &mut at, &names, width).changed() {
+            category = at.checked_sub(1).map_or(String::new(), |i| categories[i].to_string());
+            ui.data_mut(|d| d.insert_temp(cat_key, category.clone()));
+        }
     }
     let key = egui::Id::new("fam_pick.query");
     let mut query: String = ui.data(|d| d.get_temp(key)).unwrap_or_default();
@@ -404,13 +409,14 @@ fn list_ui(
     let height = ui.ctx().screen_rect().bottom() - ui.cursor().top() - 2.0 * ROW_H - space::MD;
     egui::ScrollArea::vertical()
         .id_salt("fam_pick.list")
-        .max_height(height.max(LIST_MIN_H))
+        // under a selected element the list stays short: its properties follow
+        .max_height(if tall { height.max(LIST_MIN_H) } else { LIST_MIN_H })
         .auto_shrink([false, true])
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(space::XS, space::XXS);
             if let Some((it, on)) = plain {
                 let key = if scope == Scope::Door { "fam_pick.simple_door" } else { "fam_pick.simple_window" };
-                let line = Line { key: "simple", name: cat.t(key), second: it.size_text(u, cat.lang), ring: false };
+                let line = Line { key: "simple", name: cat.t(key), second: it.size_short(u, cat.lang), size: true, ring: false };
                 if query.is_empty() && row(ui, th, cat, it, line, on) {
                     out = Some(Out::Simple);
                 }
@@ -426,13 +432,14 @@ fn list_ui(
                     key: &it.family,
                     name: family_label(cat, &it.family),
                     second: cat.plural("fam_pick.sizes", (f.end - f.start) as u64),
+                    size: false,
                     ring: it.type_id.is_none(),
                 };
                 if row(ui, th, cat, it, line, on) {
                     out = Some(Out::Choose(shown));
                 }
                 if on {
-                    if let Some(i) = chips(ui, cat, u, items, f, current) {
+                    if let Some(i) = chips(ui, th, cat, u, items, f, current) {
                         out = Some(Out::Choose(i));
                     }
                 }
@@ -527,7 +534,7 @@ impl EditorApp {
         let plain = (cx.target == Target::OpeningTool).then(|| fam_pick::simple(cx.scope, ty.width, ty.height)).flatten();
         let plain_on = ty.like.is_none();
         let plain = plain.as_ref().map(|p| (p, plain_on));
-        match list_ui(ui, th, cat, u, cx.scope, &items, current, &self.prefs.recent_families, plain) {
+        match list_ui(ui, th, cat, u, cx.scope, &items, current, &self.prefs.recent_families, plain, tool) {
             // the size that is already there is not a change (no empty undo step)
             Some(Out::Choose(i)) if current == Some(items[i].key()) => {}
             Some(Out::Choose(i)) => choose(&mut self.ed, &cx.target, &items[i]),

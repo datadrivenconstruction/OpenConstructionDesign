@@ -666,12 +666,17 @@ pub fn run(
                     .map_or((s.arg.as_str(), false), |(c, w)| (c, w == "menu"));
                 let rect = ddc_ui::widgets::ribbon::button_rect(&r.ctx, cmd)
                     .ok_or_else(|| err("no such ribbon button"))?;
+                // a small button (one text line high) has its caret at the trailing side
                 let p = egui::pos2(
-                    rect.center().x,
-                    if menu {
-                        rect.bottom() - 6.0
-                    } else {
-                        rect.top() + 12.0
+                    match (menu && rect.height() < 40.0, ddc_ui::i18n::rtl()) {
+                        (true, false) => rect.right() - 6.0,
+                        (true, true) => rect.left() + 6.0,
+                        _ => rect.center().x,
+                    },
+                    match (menu, rect.height() < 40.0) {
+                        (true, false) => rect.bottom() - 6.0,
+                        (true, true) => rect.center().y,
+                        _ => rect.top() + 12.0_f32.min(rect.height() / 2.0),
                     },
                 );
                 let (b, m) = (egui::PointerButton::Primary, egui::Modifiers::NONE);
