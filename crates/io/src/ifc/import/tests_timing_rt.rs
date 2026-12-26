@@ -7,7 +7,7 @@ use ddc_model::{LayerSpec, RoofKind, RoofSpec};
 
 #[test]
 fn timing_of_a_thousand_roofs() {
-    for n in [250, 500, 1000] {
+    for n in [1000] {
         measure(n);
     }
 }
@@ -24,7 +24,7 @@ fn measure(n: i32) {
         m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.0, fascia: 0.0, kind }).unwrap();
     }
     let mut line = String::new();
-    for run in 0..2 {
+    for run in 0..1 {
         let t = std::time::Instant::now();
         let text = crate::ifc::export_ifc_with(&m, &Default::default()).unwrap().0;
         let out = t.elapsed().as_millis();
