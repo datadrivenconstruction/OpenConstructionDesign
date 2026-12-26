@@ -215,7 +215,10 @@ fn cost_of_a_picture_of_a_tower() {
         let base = hwm();
         for _ in 0..3 {
             let t = std::time::Instant::now();
-            let s = crate::ai_photo::scene_of(&file).unwrap();
+            let (s, ph) = ddc_model::perf::scoped(|| crate::ai_photo::scene_of(&file).unwrap());
+            for p in &ph {
+                out.push(format!("PHASE {n} | {} | {:.0} ms | {}", p.name, p.ms, p.calls));
+            }
             let build = t.elapsed().as_millis();
             let tris: usize = s.meshes.iter().map(|m| m.triangles.len()).sum();
             drop(s);

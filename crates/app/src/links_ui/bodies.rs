@@ -150,7 +150,11 @@ fn walk(ed: &mut Editor, step: &mut dyn FnMut(u64, u64, &str) -> bool) -> Result
     for (i, (lv, name, _)) in levels.iter().enumerate() {
         go(i, name)?;
         ed.level = *lv;
-        ed.reload()?;
+        {
+            let _t = ddc_model::perf::span("W reload");
+            ed.reload()?;
+        }
+        let t1 = ddc_model::perf::span("W drawn and own ids");
         let z = ed.elevation;
         // families fill their openings below, as in the 3D view
         for m in ed.scene_drawn().meshes {
@@ -161,16 +165,20 @@ fn walk(ed: &mut Editor, step: &mut dyn FnMut(u64, u64, &str) -> bool) -> Result
             }
             append(out.body(kind, t, *lv), &m, z);
         }
+        drop(t1);
+        let t2 = ddc_model::perf::span("W providers");
         let mut parts = vec![];
         scene3d::each(|p| {
             // imported bodies come from their table below, exact and with those of no level
             if p.pick_only() || p.key() == "mesh" || NO_BODY.iter().any(|n| n.0 == p.key()) {
                 return;
             }
+            let _t = ddc_model::perf::span(p.key());
             let own = p.parts(ed, *lv).into_iter().map(|q| (kind_of(q.target.cat).unwrap_or(p.key()), q));
             parts.extend(own);
         });
         // providers come in the order they were connected: a link must load the same every time
+        drop(t2);
         parts.sort_by_key(|(k, q)| (*k, q.target));
         for (kind, q) in parts {
             let void = q.target.cat == Cat::Ext(EXT_SOLID) && q.tag == crate::solid_scene::TAG_VOID;
@@ -183,6 +191,7 @@ fn walk(ed: &mut Editor, step: &mut dyn FnMut(u64, u64, &str) -> bool) -> Result
             b.tri.extend(q.tris.iter().map(|t| t.map(|i| i + n)));
         }
     }
+    let _t = ddc_model::perf::span("W model wide");
     model_wide(&ed.model, home, &mut out, &mut |k| go(levels.len() + k, ""))?;
     Ok(out.items)
 }

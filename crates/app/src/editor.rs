@@ -802,11 +802,21 @@ impl Editor {
     /// Re-reads types, walls and quantities from the model; refreshes snaps and the plan.
     pub fn reload(&mut self) -> Result<(), ddc_model::Error> {
         self.scoped_key = None;
-        self.reload_model()?;
+        {
+            let _t = ddc_model::perf::span("R reload_model");
+            self.reload_model()?;
+        }
         self.scoped_key = scoped::key(self);
-        self.struct_reload();
-        self.big.plan_sync(&self.model, self.level);
+        {
+            let _t = ddc_model::perf::span("R struct_reload");
+            self.struct_reload();
+        }
+        {
+            let _t = ddc_model::perf::span("R plan_sync");
+            self.big.plan_sync(&self.model, self.level);
+        }
         self.revision += 1;
+        let _t = ddc_model::perf::span("R room_watch");
         crate::room_watch::after_reload(self);
         Ok(())
     }
@@ -853,7 +863,9 @@ impl Editor {
             .unwrap_or_else(|| self.current_type.min(self.types.len().saturating_sub(1)));
         self.walls = walls;
         self.openings = openings;
+        let tl = ddc_model::perf::span("R cw load");
         let l = cw::load(&self.model, self.level);
+        drop(tl);
         (
             self.curtains,
             self.slabs,
@@ -909,14 +921,20 @@ impl Editor {
         // one join scan per reload; only cut walls pay for a section
         #[cfg(test)]
         CUT_QUERIES.with(|c| c.set(c.get() + 1));
+        let tc = ddc_model::perf::span("R cut walls");
         let cut = scoped::cut_walls(&self.model);
+        drop(tc);
         let ids: Vec<i64> = self.walls.iter().map(|w| w.id).collect();
         for (i, id) in ids.into_iter().enumerate() {
             if let Some(rs) = scoped::cut_plan(&self.model, cut.as_ref(), id, z) {
                 self.plan[i] = rs;
             }
         }
-        self.reload_rest(z)?;
+        {
+            let _t = ddc_model::perf::span("R rest");
+            self.reload_rest(z)?;
+        }
+        let _t = ddc_model::perf::span("R underlay");
         self.underlay = self.underlay_rings()?;
         Ok(())
     }
