@@ -284,7 +284,7 @@ fn the_keys_zoom_a_section_and_a_sheet() {
     assert!(close(w.a.sview.scale, k0 * step(1.0)), "section: {k0} to {}", w.a.sview.scale);
 
     w.a.section = None;
-    let sheet = w.a.ed.model.add_sheet(&ddc_model::sheet::SheetDef::new("A-101", "a")).unwrap();
+    let sheet = w.a.ed.model.add_sheet(&ddc_model::SheetDef::new("A-101", "a")).unwrap();
     crate::sheet_view::open(sheet);
     w.idle();
     let k0 = f64::from(crate::sheet_view::zoom_now().expect("the sheet is drawn"));
