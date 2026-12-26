@@ -330,6 +330,7 @@ pub struct Conversation {
     nonce: String,
     /// Tool groups sent beside the core, for the rest of the chat (`toolset`).
     loaded: std::collections::BTreeSet<String>,
+    by_hand: bool,
     /// `loaded` in the order it came, so a later group only appends to the cached tool list.
     load_order: Vec<String>,
     /// Loaded before a turn on the person's words and not called yet.
@@ -409,8 +410,8 @@ struct OpenTurn {
     checking: bool,
 }
 
-fn schemas_for(mode: Mode, images: bool, order: &[String]) -> (Vec<ToolSchema>, u64) {
-    let tools = toolset::chat_schemas_in(mode, images, order);
+fn schemas_for(mode: Mode, images: bool, order: &[String], by_hand: bool) -> (Vec<ToolSchema>, u64) {
+    let tools = toolset::chat_schemas_late(mode, images, order, by_hand);
     let tokens: u64 = tools
         .iter()
         .map(|t| text_tokens(&t.name) + text_tokens(&t.description) + text_tokens(&t.input_schema.to_string()))
@@ -885,6 +886,7 @@ impl Conversation {
             backoff: RETRY_BACKOFF,
             nonce: boundary_nonce(),
             loaded: Default::default(),
+            by_hand: false,
             load_order: Vec::new(),
             hinted: Default::default(),
             hints_tried: Default::default(),
@@ -929,7 +931,7 @@ impl Conversation {
     }
 
     fn schemas(&self, mode: Mode) -> (Vec<ToolSchema>, u64) {
-        let (mut tools, mut tokens) = schemas_for(mode, self.profile.images, &self.load_order);
+        let (mut tools, mut tokens) = schemas_for(mode, self.profile.images, &self.load_order, self.by_hand);
         if self.snapshots_off() {
             if let Some(i) = tools.iter().position(|t| t.name == catalog::VIEW_SNAPSHOT) {
                 let t = tools.remove(i);
@@ -980,6 +982,11 @@ impl Conversation {
     /// Only adds tools; the core, `load_tools` and calls by name stay as they are.
     pub fn set_intent_hint(&mut self, on: bool) {
         self.intent_hint = on;
+    }
+
+    /// The project was drawn by hand: `toolset::BUILD_LATE` waits for `load_tools`.
+    pub fn set_by_hand(&mut self, on: bool) {
+        self.by_hand = on;
     }
 
     /// Offers groups or single tools before a turn (`toolset::preselect`). What is not called
@@ -1564,6 +1571,8 @@ impl Conversation {
                     if let Some(g) = toolset::loads_with(&c.name) {
                         self.hinted.remove(g);
                         self.loaded.insert(g.to_string());
+                    } else if toolset::BUILD_LATE.contains(&c.name.as_str()) {
+                        self.loaded.extend(toolset::BUILD_LATE.map(String::from));
                     }
                     self.dispatch(&c.name, args, mode, host)
                 };
