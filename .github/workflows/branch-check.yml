@@ -1,5 +1,5 @@
 name: branch-check
-run-name: 250k memory pair (probe)
+run-name: save timing pair (probe)
 # probe, never merged: two commits build the same scale budget and run alternating on one machine
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ on:
       head:
         required: true
       size:
-        default: '250000'
+        default: '100000 250000'
 permissions:
   contents: read
 env:
@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 350
     defaults:
@@ -48,10 +48,10 @@ jobs:
           HEAD_SHA: ${{ inputs.head }}
         run: |
           set -euo pipefail
-          cp .github/probe_pair.rs "$RUNNER_TEMP/probe_pair.rs"
+          cp .github/probe_save.rs "$RUNNER_TEMP/probe_save.rs"
           build() {
             git checkout -q -f "$2"
-            cat "$RUNNER_TEMP/probe_pair.rs" >> crates/app/src/elem/scale_budget.rs
+            cat "$RUNNER_TEMP/probe_save.rs" >> crates/app/src/elem/scale_budget.rs
             cargo test --release --locked -p ddc-app --lib --no-run --message-format=json-render-diagnostics > "$RUNNER_TEMP/$1.json"
             exe=$(python -c 'import json,sys; [print(m["executable"]) for m in map(json.loads, open(sys.argv[1], encoding="utf-8")) if m.get("reason")=="compiler-artifact" and m.get("executable") and m["target"]["name"]=="ddc_app"]' "$RUNNER_TEMP/$1.json" | tr -d '\r' | tail -n 1)
             cp "$exe" "$RUNNER_TEMP/$1.exe"
@@ -61,9 +61,11 @@ jobs:
       - name: run alternating
         run: |
           set -euo pipefail
-          export PYTHONIOENCODING=utf-8 DDC_SCALE_N=${{ inputs.size }}
+          export PYTHONIOENCODING=utf-8
           cd crates/app
-          for side in base head base head; do
-            echo "=== SIDE $side"
-            "$RUNNER_TEMP/$side.exe" probe_pair --ignored --nocapture --test-threads=1 2>&1 | grep -E "^PAIR|SCALE-LINE|panicked|test result" | sed "s/^/$side /"
+          for size in ${{ inputs.size }}; do
+            for side in base head head base; do
+              echo "=== SIDE $side $size"
+              DDC_SCALE_N=$size "$RUNNER_TEMP/$side.exe" probe_save --ignored --nocapture --test-threads=1 2>&1 | grep -E "^PROBE|panicked|test result" | sed "s/^/$side $size /"
+            done
           done
