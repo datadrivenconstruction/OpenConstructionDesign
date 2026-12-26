@@ -122,6 +122,9 @@ impl Host {
     }
 }
 
+/// Saves after the first one; `LATER_SAVES` of tools/perf_budget.py asks for the same number.
+const LATER_SAVES: usize = if cfg!(windows) { 32 } else { 1 };
+
 /// Builds, saves, reopens and measures a model of at least `target` elements, storeys of
 /// `nx` x `ny` rooms. `ui` also runs the window frames (sets process-wide state: ignored tests only).
 fn measure(target: usize, nx: usize, ny: usize, reps: usize, ui: bool) -> Value {
@@ -147,13 +150,18 @@ fn measure(target: usize, nx: usize, ny: usize, reps: usize, ui: bool) -> Value 
     m.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
     let save_ms = ms(t);
     let saved = std::fs::metadata(&file).unwrap().len();
-    // the same model once more, whole and to a file of its own: saving scatters most of all
-    let again = dir.join("scale_again.ddc");
-    let t = Instant::now();
-    m.save_project_to(&again, &mut |_, _| Ok(())).unwrap();
-    let save2_ms = ms(t);
-    assert_eq!(std::fs::metadata(&again).unwrap().len(), saved, "the second save wrote another file");
-    std::fs::remove_file(&again).unwrap();
+    // the same model again, whole and each time to a new file: saving scatters most of all
+    let later_saves: Vec<f64> = (0..LATER_SAVES)
+        .map(|i| {
+            let again = dir.join(format!("scale_again_{i}.ddc"));
+            let t = Instant::now();
+            m.save_project_to(&again, &mut |_, _| Ok(())).unwrap();
+            let took = r2(ms(t));
+            assert_eq!(std::fs::metadata(&again).unwrap().len(), saved, "a later save wrote another file");
+            std::fs::remove_file(&again).unwrap();
+            took
+        })
+        .collect();
     phase("save", t0);
     let file_mb = saved as f64 / 1e6;
     drop(m);
@@ -255,7 +263,7 @@ fn measure(target: usize, nx: usize, ny: usize, reps: usize, ui: bool) -> Value 
     json!({
         "schema": SCHEMA, "target": target, "elements": elements, "levels": levels.len(),
         "reps": reps, "ui": ui,
-        "build_ms": r2(build_ms), "save_ms": r2(save_ms), "save2_ms": r2(save2_ms), "file_mb": r2(file_mb),
+        "build_ms": r2(build_ms), "save_ms": r2(save_ms), "later_saves_ms": later_saves, "file_mb": r2(file_mb),
         "open_ms": r2(median(open)), "open_plan_ms": r2(open_plan_ms),
         "first_frame_ms": first_frame_ms.map(r2),
         "plan_regen_ms": r2(median(regen)),
@@ -290,11 +298,13 @@ fn scale_budget_line() {
 fn scale_line_has_every_metric_on_a_small_model() {
     let line = measure(1_500, 5, 4, 2, false);
     for k in [
-        "build_ms", "save_ms", "save2_ms", "open_ms", "open_plan_ms", "plan_regen_ms", "select_click_ms", "select_box_ms",
+        "build_ms", "save_ms", "open_ms", "open_plan_ms", "plan_regen_ms", "select_click_ms", "select_box_ms",
         "ifc_export_ms", "ifc_mb", "calib_secs",
     ] {
         assert!(line[k].as_f64().is_some_and(|v| v >= 0.0), "{k} missing in {line}");
     }
+    let later = line["later_saves_ms"].as_array().unwrap();
+    assert!(later.len() == LATER_SAVES && later.iter().all(|v| v.as_f64().is_some_and(|v| v > 0.0)), "{line}");
     assert!(line["elements"].as_u64().unwrap() >= 1_500);
     assert_eq!(line["schema"], SCHEMA);
     if cfg!(any(windows, target_os = "linux")) {

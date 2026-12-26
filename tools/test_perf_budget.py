@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import os
+import random
 import re
 import subprocess
 import tempfile
@@ -16,7 +17,7 @@ import perf_budget as b
 
 def line(size=100000, calib=0.03, **kw):
     base = {"target": size, "elements": size + 5, "calib_secs": calib, "open_ms": 1000.0, "plan_regen_ms": 200.0,
-            "select_click_ms": 30.0, "save_ms": 900.0, "save2_ms": 900.0, "ifc_export_ms": 5000.0, "peak_memory_bytes": 2048 * 1048576,
+            "select_click_ms": 30.0, "save_ms": 900.0, "later_saves_ms": [900.0], "ifc_export_ms": 5000.0, "peak_memory_bytes": 2048 * 1048576,
             "peak_private_bytes": 1024 * 1048576}
     base.update(kw)
     return base
@@ -26,15 +27,18 @@ def status(rows):
     return {r[0]: r[4] for r in rows}
 
 
+# 24 runs of 33 saves on each of two Windows machines, 100k elements, run 51945998104
+with open(os.path.join(b.ROOT, "tools", "save_samples_fixture.json"), encoding="utf-8") as f:
+    SAVED = json.load(f)
 # Runs 1 to 8 of the same program one after the other, run 51924261878
 UBUNTU = {"open_ms": [80.1, 79.7, 79.4, 79.3, 79.0, 78.7, 79.2, 79.9], "open_plan_ms": [244.7, 248.2, 244.2, 244.2, 245.0, 242.1, 248.0, 246.4],
           "first_frame_ms": [1006.1, 997.5, 1001.2, 997.1, 1012.8, 999.6, 988.0, 996.4],
           "plan_regen_ms": [455.5, 442.9, 436.1, 434.6, 438.3, 433.2, 430.5, 434.9],
-          "save_ms": [527.3, 352.6, 357.8, 579.4, 409.4, 346.7, 656.8, 356.8], "save2_ms": [396.3, 389.1, 354.7, 448.8, 353.2, 344.7, 350.3, 352.6]}
+          "save_ms": [527.3, 352.6, 357.8, 579.4, 409.4, 346.7, 656.8, 356.8], "later_saves_ms": [[396.3], [389.1], [354.7], [448.8], [353.2], [344.7], [350.3], [352.6]]}
 WINDOWS = {"open_ms": [109.7, 106.5, 108.1, 105.5, 107.8, 110.1, 105.9, 109.0], "open_plan_ms": [346.9, 338.3, 335.2, 335.9, 332.3, 331.9, 332.4, 334.7],
            "first_frame_ms": [1115.7, 1121.3, 1116.3, 1085.0, 1103.9, 1099.2, 1159.6, 1114.1],
            "plan_regen_ms": [504.8, 502.1, 494.8, 499.6, 503.4, 503.9, 500.9, 503.2],
-           "save_ms": [2078.7, 1899.2, 1666.6, 1820.7, 1022.4, 1616.3, 1282.5, 1468.8], "save2_ms": [1364.3, 918.7, 1558.8, 910.0, 785.0, 876.0, 913.6, 1354.3]}
+           "save_ms": [r[0] for r in SAVED[0][:8]], "later_saves_ms": [r[1:] for r in SAVED[0][:8]]}
 
 
 class Judge(unittest.TestCase):
@@ -207,36 +211,45 @@ class Ledger(unittest.TestCase):
         def cargo(size, reps, cwd=b.ROOT, target="target"):
             of, i = "this" if cwd == b.ROOT else "other", len(n)
             n.append(of)
-            grow = b.SAVES if slower == "save_ms" else (slower,)
-            return line(size, **{k: v[i] * (by if k in grow and of == side else 1.0) for k, v in runs.items()})
+            grow = ("save_ms", "later_saves_ms") if slower == "save_ms" else (slower,)
+            more = lambda k: by if k in grow and of == side else 1.0
+            return line(size, **{k: [x * more(k) for x in v[i]] if isinstance(v[i], list) else v[i] * more(k) for k, v in runs.items()})
         with mock.patch.object(b.platform, "system", lambda: system):
             return self.measured("--ab-ref", "last-release", cargo=cargo)[:2]
 
     def test_real_scatter_passes_and_fifteen_percent_on_top_of_it_does_not(self):
         self.assertEqual(self.on_real_samples(UBUNTU, "Linux")[0], 0)
+        self.assertEqual(self.on_real_samples(WINDOWS, "Windows")[0], 0)
         for runs, system in ((UBUNTU, "Linux"), (WINDOWS, "Windows")):
-            held = system == b.SAVE_RULE_OPEN
             for side in ("this", "other"):
                 for k in runs:
-                    if k == "save2_ms" or (held and k == "save_ms"):
+                    if k == "later_saves_ms":
                         continue
                     _, out = self.on_real_samples(runs, system, k, 1.15, side)
-                    red = [x.split()[1] for x in out.split("SCALE BUDGET FAILED")[-1].splitlines() if "(v1.2.3" in x and "NOT JUDGED" not in x]
+                    red = [x.split()[1] for x in out.split("SCALE BUDGET FAILED")[-1].splitlines() if "(v1.2.3" in x and "save_p90_ms" not in x]
                     self.assertEqual(red, [k] if side == "this" else [], (system, side, k, out))
 
     def test_a_slower_other_side_hides_no_loss_of_this_one(self):
         runs = {**UBUNTU, "open_ms": [v * (1.15 if i in (1, 2, 5, 6) else 1.0) for i, v in enumerate(UBUNTU["open_ms"])]}
         self.assertRegex(self.on_real_samples(runs, "Linux", "open_ms", 1.33)[1].split("FAILED")[-1], r"open_ms \+1[56]%")
 
-    def test_saving_on_windows_is_named_as_open_and_red_until_its_rule_stands(self):
-        code, out = self.on_real_samples(WINDOWS, "Windows")
+    def test_saving_on_windows_prints_every_figure_and_every_sample(self):
+        out = self.on_real_samples(WINDOWS, "Windows")[1]
+        for row in (r"save_ms .* ok", r"save_median_ms .* printed only", r"save_p90_ms .* ok", r"save_first_ms .* ok"):
+            self.assertRegex(out, r"(?m)^" + row + "$")
+        mine = next(x for x in out.splitlines() if x.startswith("save_ms ") and " this " in x).split("|")[0].split()[2:]
+        self.assertEqual([float(x) for x in mine], [float(x) for i in (0, 3, 4, 7) for x in SAVED[0][i]])
+
+    def test_a_first_save_or_a_slow_tail_alone_is_red_on_windows(self):
+        first = self.on_real_samples({**WINDOWS, "save_ms": [v * (1.4 if i in (0, 3, 4, 7) else 1) for i, v in enumerate(WINDOWS["save_ms"])]}, "Windows")
+        self.assertRegex(first[1].split("FAILED")[-1], r"^:\n  100000: save_first_ms \+\d+% \(v1.2.3 .*, limit \+25%\)\n$")
+        tail = [[x * 1.6 if i in (0, 3, 4, 7) and x >= sorted(r)[-4] else x for x in r] for i, r in enumerate(WINDOWS["later_saves_ms"])]
+        code, out = self.on_real_samples({**WINDOWS, "later_saves_ms": tail}, "Windows")
         self.assertEqual(code, 1)
-        self.assertRegex(out, r"save_ms .* NOT JUDGED\n")
-        self.assertRegex(out.split("FAILED")[1], r"^:\n  100000: save_ms NOT JUDGED, rule open \(v1.2.3 \S+, now \S+\)\n$")
-        self.assertRegex(out, r"save_ms +this 2078.7 1364.3 1820.7 910.0 1022.4 785.0 1468.8 1354.3 \| v1.2.3 1899.2 918.7 1666.6 1558.8 ")
+        self.assertRegex(out.split("FAILED")[-1], r"^:\n  100000: save_p90_ms .*the 90th percentiles of the runs lie apart\)\n$")
 
     def test_a_save_that_is_missing_is_not_compared(self):
-        code, out, _, _ = self.measured("--ab-ref", "last-release", sides={"other": {"save2_ms": None}})
+        code, out, _, _ = self.measured("--ab-ref", "last-release", sides={"other": {"later_saves_ms": None}})
         self.assertEqual(code, 1)
         self.assertIn("100000: save_ms NOT COMPARED: 4 of 8 samples of v1.2.3", out)
 
@@ -257,7 +270,7 @@ class Ledger(unittest.TestCase):
         full, asked = {"gpu_full_ms": 9.0, "orbit_fps": 3.0}, []
         for used, scenes in ((100, [20000, 100000]), (200, [100000]), (230, [])):
             asked.clear()
-            with mock.patch.object(b.platform, "system", lambda: "Windows"), mock.patch.object(b, "SAVE_RULE_OPEN", None), \
+            with mock.patch.object(b.platform, "system", lambda: "Windows"), mock.patch.object(b, "LATER_SAVES", {}), \
                     mock.patch.object(b, "STARTED", b.time.time() - 60 * used):
                 code, out, _, recs = self.measured("--render", "--ab-ref", "last-release",
                                                    render=lambda size, exes: asked.append(size) or [full] * len(exes))
@@ -393,7 +406,7 @@ class Ledger(unittest.TestCase):
             def render(size, exes):
                 asked.append((size, len(exes)))
                 return [own] if size == 100000 else [full, full]
-            with mock.patch.object(b.platform, "system", lambda: system), mock.patch.object(b, "SAVE_RULE_OPEN", None):
+            with mock.patch.object(b.platform, "system", lambda: system), mock.patch.object(b, "LATER_SAVES", {}):
                 got, out, _, recs = self.measured("--render", "--ab-ref", "last-release", render=render)
             self.assertEqual(got, code, (system, own))
             self.assertEqual(asked, [(20000, 2)] + [(100000, 1)] * (system == "Windows"))
@@ -459,6 +472,34 @@ class Workflow(unittest.TestCase):
         self.assertTrue(cond.startswith("${{ inputs.scale || ("), cond)
         for name in set(only) - {"scale"}:
             self.assertRegex(cond, rf"!inputs\.{name}\b|inputs\.{name} == ''")
+
+
+class SaveOnWindows(unittest.TestCase):
+    """The error rates of the rule on real runs: 2000 pairs of 4 whole runs a side from each machine."""
+
+    def rates(self, slower):
+        out = []
+        for runs in SAVED:
+            draw, hits = random.Random(7), dict.fromkeys(("any", "save_ms", "save_p90_ms", "save_first_ms"), 0)
+            for _ in range(2000):
+                eight = draw.sample(runs, 8)
+                ref, cur = (b.best([line(os="Windows", save_ms=r[0] * f, later_saves_ms=[v * f for v in r[1:]]) for r in side])
+                            for side, f in ((eight[:4], 1.0), (eight[4:], slower)))
+                red = {r[0] for r in b.judge(ref, cur) if r[4] == "worse"}
+                for k in hits:
+                    hits[k] += bool(red) if k == "any" else k in red
+            out.append({k: v / 2000 for k, v in hits.items()})
+        return out
+
+    def test_identical_code_is_red_in_at_most_five_percent(self):
+        for r in self.rates(1.0):
+            self.assertLessEqual(r["any"], 0.05, r)
+
+    def test_fifteen_percent_more_is_found_and_forty_percent_also_by_the_first_save_and_the_tail(self):
+        for r in self.rates(1.15):
+            self.assertGreaterEqual(r["save_ms"], 0.95, r)
+        for r in self.rates(1.4):
+            self.assertGreaterEqual(min(r.values()), 0.95, r)
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ bare 10 %. A metric without a baseline is reported and passes. A baseline is mad
 a main run, committed with the ledger.
 
 --ab-ref also measures another commit in turn with this one on the same machine (this, other, other,
-this, twice) and judges the best value of each side, of saving the second best. Both comparisons are printed and either one fails
+this, twice) and judges the best value of each side, of saving the second best (on Windows see SAVE_LIMIT). Both comparisons are printed and either one fails
 the run: the pair is blind to a slow creep over many releases, the baseline to a machine the calibration
 does not describe. A pair that was asked for and
 could not be made, and with --render a full 3D picture or orbit that was not measured, fail as well.
@@ -52,6 +52,9 @@ METRICS = {
     "select_click_ms": ("ms", True, True),
     "select_box_ms": ("ms", True, True),
     "save_ms": ("ms", True, True),
+    "save_median_ms": ("ms", True, True),
+    "save_p90_ms": ("ms", True, True),
+    "save_first_ms": ("ms", True, True),
     "ifc_export_ms": ("ms", True, True),
     "peak_memory_mb": ("MB", True, False),
     "peak_private_mb": ("MB", True, False),
@@ -68,12 +71,13 @@ MEMORY = {"peak_memory_mb": "peak_memory_bytes", "peak_private_mb": "peak_privat
 # best. The number is fixed: more samples only after a red would favour passing.
 SHORT = ("open_ms", "open_plan_ms", "first_frame_ms", "plan_regen_ms", "select_click_ms", "select_box_ms", "save_ms")
 SAMPLES, LONG_SAMPLES = 4, 2
-# Saving on Windows is now and then twice as fast, and the best of any number of samples is that one: each run
-# saves twice and the second best counts.
-SAVES = ("save_ms", "save2_ms")
-# There this rule misses +15 % in about a third of real runs: until another one stands, the pair names the
-# figure as open and stays red.
-SAVE_RULE_OPEN = "Windows"
+# Saves of a run after its first one (the scale test has the same numbers).
+LATER_SAVES = {"Windows": 32}
+# The pair takes the second best of all saves, but not on Windows, where a save is now and then twice as fast and the
+# first of a run takes twice as long. There `save_ms` is the lower quarter of the later saves of a side,
+# `save_first_ms` the median of the first ones with a limit of its own, and a slower tail is red when the 90th
+# percentiles of the runs of both sides lie apart. Error rates: SaveOnWindows in tools/test_perf_budget.py.
+SAVE_LIMIT = {"save_first_ms": 0.25}
 SCALE_TEST = os.path.join("crates", "app", "src", "elem", "scale_budget.rs")
 STEP_MIN = 240  # nothing new is started that would end later: perf.yml cuts the step off at 250
 STARTED = time.time()
@@ -118,12 +122,13 @@ def scaled(name, value, calib):
 
 def limit_of(name, base, cur):
     """The part of the base value a metric may be worse by."""
+    own = SAVE_LIMIT.get(name, LIMIT)
     bc, cc = base.get("calib_secs"), cur.get("calib_secs")
     if not METRICS[name][2] or not bc or not cc:
-        return LIMIT
+        return own
     # the calibration workload does not slow down like the real ones (measured: 33 % faster runner,
     # open 31 %, plan regeneration 20 % faster): the less alike the machines, the wider the limit
-    return LIMIT + 0.5 * min(abs(cc / bc - 1), MISMATCH_CAP)
+    return own + 0.5 * min(abs(cc / bc - 1), MISMATCH_CAP)
 
 
 def orbit_samples(name, line):
@@ -153,7 +158,7 @@ def orbit_by_range(name, base, cur):
 
 def judge(base, cur):
     """Rows (metric, baseline, current, change, status): status ok | worse | none (no baseline) | gone (not measured
-    now) | open (an orbit that scatters too much to be judged)."""
+    now) | open (an orbit that scatters too much to be judged) | info (only printed)."""
     rows = []
     bc, cc = base.get("calib_secs") if base else None, cur.get("calib_secs")
     bm, cm = (flatten(base) if base else {}), flatten(cur)
@@ -173,14 +178,12 @@ def judge(base, cur):
         if worse and METRICS[name][0] == "ms":  # a few ms on a fast metric is noise
             worse = abs(cm[name] - bm[name] * (cc / bc if bc and cc else 1.0)) > FLOOR_MS
         state = orbit_by_range(name, base, cur)[0] if METRICS[name][0] == "fps" else None
+        if name == "save_p90_ms":
+            state = "worse" if min(cur["save_p90s"]) > max(base["save_p90s"]) else "ok"
+        elif name == "save_median_ms":
+            state = "info"
         rows.append((name, bm[name], cm[name], change, state or ("worse" if worse else "ok")))
     return rows
-
-
-def judge_pair(ref, cur):
-    """`judge` for two builds measured in turn on one machine."""
-    held = cur.get("os") == SAVE_RULE_OPEN
-    return [(*r[:4], "open") if held and r[0] == "save_ms" and r[4] in ("ok", "worse") else r for r in judge(ref, cur)]
 
 
 def digits(name, value):
@@ -192,7 +195,7 @@ def table(size, rows, against="baseline"):
     for name, b, c, ch, st in rows:
         lines.append(f"{name:<24} {'-' if b is None else digits(name, b):>12} {'-' if c is None else digits(name, c):>12} "
                      f"{'-' if ch is None else format(ch * 100, '+.0f') + '%':>8}  "
-                     + {"ok": "under the floor, not judged" if METRICS[name][0] == "ms" and b and b * LIMIT < FLOOR_MS else "ok", "worse": "REGRESSION", "none": "no baseline", "gone": "NOT MEASURED", "open": "NOT JUDGED"}[st])
+                     + {"ok": "under the floor, not judged" if METRICS[name][0] == "ms" and b and b * LIMIT < FLOOR_MS else "ok", "worse": "REGRESSION", "none": "no baseline", "gone": "NOT MEASURED", "open": "NOT JUDGED", "info": "printed only"}[st])
     return "\n".join(lines)
 
 
@@ -392,12 +395,36 @@ def without_3d(sizes, system):
 
 
 def saves(lines):
-    return [x[k] for x in lines for k in SAVES if x.get(k) is not None]
+    """Per run its first save and the later ones."""
+    return [[x["save_ms"], *(x.get("later_saves_ms") or [])] for x in lines if x.get("save_ms") is not None]
+
+
+def saves_missing(lines, system):
+    want = [1 + LATER_SAVES.get(system, 1)] * SAMPLES
+    got = [len(x) for x in saves(lines)]
+    return "" if got == want else f"{sum(got)} of {sum(want)} samples"
+
+
+def part(values, p):
+    """The value below which the part `p` of the values lies."""
+    return sorted(values)[max(0, round(p * len(values)) - 1)]
+
+
+def save_figures(lines, system):
+    runs = saves(lines)
+    every, later = [v for r in runs for v in r], [r[1:] for r in runs if r[1:]]
+    if system not in LATER_SAVES:
+        return {"save_ms": sorted(every)[1]} if len(every) > 1 else {}
+    if not later:
+        return {}
+    flat = [v for r in later for v in r]
+    return {"save_ms": part(flat, 0.25), "save_median_ms": statistics.median(flat), "save_p90_ms": part(flat, 0.9),
+            "save_p90s": [part(r, 0.9) for r in later], "save_first_ms": statistics.median(r[0] for r in runs)}
 
 
 def best(lines):
     """One line of the best value of every metric over `lines` (calibration neutral: paired runs); long times
-    and memory from the first LONG_SAMPLES lines, saving as the second best."""
+    and memory from the first LONG_SAMPLES lines, saving as `save_figures`."""
     flat = [flatten(x) for x in lines]
     out = {"target": lines[0]["target"], "elements": lines[0]["elements"], "calib_secs": 1.0,
            "os": lines[0].get("os"), "runs": len(lines)}
@@ -406,8 +433,7 @@ def best(lines):
         if not v:
             continue
         out[k] = max(v) if not METRICS[k][1] else min(v)
-    if len(saves(lines)) > 1:
-        out["save_ms"] = sorted(saves(lines))[1]
+    out.update(save_figures(lines, out["os"]))
     for k, b in MEMORY.items():
         if k in out:
             out[b] = out.pop(k) * 1048576
@@ -490,7 +516,7 @@ def no_private(size, of, lines):
 
 def raw_samples(size, name, cur, ref):
     """Every sample of the short times, also those the verdict does not use."""
-    side = lambda x, k: [x.get(s) for s in (SAVES if k == "save_ms" else (k,))]
+    side = lambda x, k: [x.get(k), *((x.get("later_saves_ms") or [None]) if k == "save_ms" else [])]
     rows = [f"{size} elements, all samples of the short times in the order of each side (this, {name}, {name}, this, and so on)"]
     for k in SHORT:
         mine, other = (" ".join("-" if v is None else f"{v:.1f}" for x in lines for v in side(x, k)) for lines in (cur, ref))
@@ -500,14 +526,15 @@ def raw_samples(size, name, cur, ref):
 
 def reds(size, rows, base, cur, against):
     def limit(name):
+        if name == "save_p90_ms":
+            return "the 90th percentiles of the runs lie apart"
         state, scatter = orbit_by_range(name, base, cur) if METRICS[name][0] == "fps" else (None, 0)
         if state:
             return f"scatter {scatter * 100:.0f} %, the ranges lie apart"
         return f"limit {'+' if METRICS[name][1] else '-'}{limit_of(name, base, cur) * 100:.0f}%"
     gone = [f"{size}: {r[0]} NOT MEASURED ({against} {r[1]:.1f})" for r in rows if r[4] == "gone"]
     gone += [f"{size}: {r[0]} NOT JUDGED, "
-             + (f"scatter {orbit_by_range(r[0], base, cur)[1] * 100:.0f} %" if METRICS[r[0]][0] == "fps" else "rule open")
-             + f" ({against} {digits(r[0], r[1])}, now {digits(r[0], r[2])})" for r in rows if r[4] == "open"]
+             + f"scatter {orbit_by_range(r[0], base, cur)[1] * 100:.0f} % ({against} {digits(r[0], r[1])}, now {digits(r[0], r[2])})" for r in rows if r[4] == "open"]
     return gone + [f"{size}: {r[0]} {r[3] * 100:+.0f}% ({against} {digits(r[0], r[1])}, now {digits(r[0], r[2])}, {limit(r[0])})"
                    for r in rows if r[4] == "worse"]
 
@@ -526,7 +553,7 @@ def run_check(lines, ledger_path, set_baseline, dash, ab=None, missing=(), notes
         bad += reds(size, rows, base, line, "baseline")
         if size in (ab or {}):
             name, ref, cur = ab[size]
-            rows = judge_pair(ref, cur)
+            rows = judge(ref, cur)
             text.append(table(size, rows, f"{name}, same machine"))
             bad += reds(size, rows, ref, cur, name)
         new.append(record(line, {}, set_baseline))
@@ -582,8 +609,8 @@ def main(argv=None):
                     ab[size] = (name, best(ref), best(cur))
                     missing += no_private(size, name, ref)
                     for of, got in (("this tree", cur), (name, ref)):
-                        if len(saves(got)) != SAMPLES * len(SAVES):
-                            missing.append(f"{size}: save_ms NOT COMPARED: {len(saves(got))} of {SAMPLES * len(SAVES)} samples of {of}")
+                        if gone := saves_missing(got, platform.system()):
+                            missing.append(f"{size}: save_ms NOT COMPARED: {gone} of {of}")
                 notes.append(raw_samples(size, name, cur, ref))
                 missing += no_private(size, "this tree", cur)
                 line = dict(cur[0])  # the baseline is one run as well, not the best of several
