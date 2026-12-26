@@ -35,17 +35,14 @@ def copy(g):
     g.rect(11, 10, 29, 30, "act")
 
 
-def _axis(g, ends):
+def _axis(g):
     x = g.m / 2
     w = 1 if g.m < 32 else 2
     x0 = x - w / 2 if w == 2 else x - 0.5
     g.path(f"M{x0} {g.s(2)}h{w}V{g.s(30)}h-{w}Z", g.tone("ink"))
-    if ends:
-        for y in (4, 28):
-            g.disc(16, y, 2, "act")
 
 
-@glyph("mirror", "mirror-draw")
+@glyph("mirror")
 def mirror(g):
     if g.m == 16:  # whole-pixel steps: a 16 px diagonal fades into the panel
         g.path("M6 3V13H1V11H2V9H3V7H4V5H5V3Z", g.tone("ink"))
@@ -53,7 +50,15 @@ def mirror(g):
     else:
         g.poly([(12, 6), (12, 26), (2, 26)], "body")
         g.poly([(20, 6), (30, 26), (20, 26)], "act")
-    _axis(g, g.name == "mirror-draw")
+    _axis(g)
+
+
+@glyph("mirror-draw")
+def mirror_draw(g):
+    """The axis is drawn by hand: a slanted one, the original above it and the image below."""
+    g.poly([(2, 2), (20, 2), (2, 20)], "body")
+    g.poly([(30, 30), (12, 30), (30, 12)], "act")
+    _free(g, [(28, 2), (30, 2), (30, 4), (4, 30), (2, 30), (2, 28)], "ink")
 
 
 def _ring(cx, cy, ro, ri, a0, a1, half):
