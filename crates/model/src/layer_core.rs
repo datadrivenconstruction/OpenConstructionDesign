@@ -96,11 +96,8 @@ pub(crate) fn roof_structure_depth(db: &Connection, stype: i64) -> Result<f64, E
                 .is_some_and(|l| ["roof_tile", "slate", "ceramic", "roofing"].contains(&l.key))
     };
     let body = layers.len() - layers.iter().rev().take_while(|l| covers(l)).count();
-    // a material without a row of its own has the values of its class
-    let own = |m: &str| -> Option<f64> {
-        db.query_row("SELECT conductivity FROM material WHERE name=?1", [m], |r| r.get(0))
-            .unwrap_or_else(|_| crate::material_defaults(m).conductivity)
-    };
+    // a material without a value of its own has that of its class
+    let own = |m: &str| conductivity(db, m).or_else(|| crate::material_defaults(m).conductivity);
     let i = core_by(insulation_lambda(db), &layers[..body], own).unwrap_or(0);
     Ok(layers[i..].iter().map(|l| l.1).sum())
 }
