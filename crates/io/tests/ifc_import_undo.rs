@@ -22,7 +22,12 @@ const LINKS: &str = "SELECT source, guid, kind, ref FROM ext_ref";
 fn rows(m: &Model, queries: &[&str]) -> Vec<String> {
     let mut out = vec![];
     for q in queries {
-        let mut st = m.sql().prepare(q).unwrap();
+        let mut st = match m.sql().prepare(q) {
+            Ok(st) => st,
+            // some tables are made with their first row
+            Err(e) if e.to_string().contains("no such table") => continue,
+            Err(e) => panic!("{q}: {e}"),
+        };
         let n = st.column_count();
         let v = st.query_map([], |r| (0..n).map(|i| r.get::<_, Value>(i)).collect::<Result<Vec<_>, _>>()).unwrap();
         out.extend(v.map(|r| format!("{q}: {:?}", r.unwrap())));
@@ -365,9 +370,6 @@ fn every_kind() -> (String, String) {
     for r in ids(&p, "railing") {
         let mut s = p.railing(r).unwrap();
         s.height += 0.1;
-        if let RailingHost::Path(path) = &mut s.host {
-            path.push((4.0, 18.0, 0.0));
-        }
         p.update_railing(r, &s).unwrap();
     }
     ramp.width += 0.2;
@@ -462,6 +464,88 @@ fn the_export_after_an_undone_import_is_the_one_before() {
     assert!(text(&m) == own, "the export after both imports undone");
 }
 
+/// The path of one older railing gets a point in the second file, that of the other loses one.
+#[test]
+fn undo_of_an_import_brings_the_old_path_of_a_railing_back() {
+    let (mut p, level, _) = house();
+    let [short, long] = [vec![(0.0, 15.0, 0.0), (4.0, 15.0, 0.0)], vec![(0.0, 17.0, 0.0), (4.0, 17.0, 0.0), (4.0, 19.0, 0.0)]];
+    let [a, b] = [&short, &long].map(|path| p.add_railing(&RailingSpec::new(level, RailingHost::Path(path.clone()))).unwrap());
+    let first = export_ifc(&p).unwrap();
+    p.set_railing_path(a, &[(0.0, 15.5, 0.0), (4.0, 15.5, 0.0), (4.0, 16.5, 0.0)]).unwrap();
+    p.set_railing_path(b, &[(0.0, 17.5, 0.0), (4.0, 17.5, 0.0)]).unwrap();
+    let second = export_ifc(&p).unwrap();
+    both_imports_undone(&first, &second, &["SELECT * FROM railing", "SELECT railing, idx, x, y, z FROM railing_vertex"]);
+}
+
+/// With the first railing deleted here, the longer path of the other one is written on the ids
+/// that delete left free, all of them below the highest id there was.
+#[test]
+fn undo_of_an_import_takes_a_path_on_free_ids_back() {
+    let (mut p, level, _) = house();
+    let [gone, kept] = [ring(0.0, 15.0, 4.0, 2.0), vec![(0.0, 20.0), (4.0, 20.0)]].map(|path| {
+        let path = path.into_iter().map(|(x, y)| (x, y, 0.0)).collect();
+        p.add_railing(&RailingSpec::new(level, RailingHost::Path(path))).unwrap()
+    });
+    let first = export_ifc(&p).unwrap();
+    p.delete_railing(gone).unwrap();
+    p.set_railing_path(kept, &[(0.0, 20.5, 0.0), (4.0, 20.5, 0.0), (4.0, 21.5, 0.0)]).unwrap();
+    let second = export_ifc(&p).unwrap();
+
+    let path = ["SELECT railing, idx, x, y, z FROM railing_vertex"];
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, first.as_bytes()).unwrap();
+    let old = ids(&m, "railing")[0];
+    m.delete_railing(old).unwrap();
+    let was = rows(&m, &path);
+    assert_eq!(was.len(), 2);
+    import_ifc(&mut m, second.as_bytes()).unwrap();
+    assert_eq!(rows(&m, &path).len(), 3, "the second file gives the path a point");
+    m.undo().unwrap();
+    assert_eq!(rows(&m, &path), was, "the second import undone");
+}
+
+/// Every table the import writes by parent, its rows in reverse with free ids between them: what
+/// is deleted first stood last, so new rows get ids below the highest one.
+#[test]
+fn undo_of_an_import_takes_rows_on_free_ids_back() {
+    const TABLES: [&str; 8] = [
+        "ceiling_vertex", "curtain_panel", "ext_part", "ifc_foreign", "prop", "railing_vertex", "roof_vertex", "slab_vertex",
+    ];
+    let (first, second) = every_kind();
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, first.as_bytes()).unwrap();
+    let wall = *ids(&m, "wall").last().unwrap();
+    m.delete_wall(wall).unwrap();
+    for t in TABLES {
+        let n = count(&m, t);
+        assert!(n > 0, "the first file fills {t}");
+        sql(&m, &format!("UPDATE {t} SET rowid=-rowid; UPDATE {t} SET rowid=({n}+1+rowid)*10+1000"));
+    }
+    let read = |m: &Model| TABLES.map(|t| rows(m, &[&format!("SELECT rowid, * FROM {t}")]));
+    let stand = |m: &Model| TABLES.map(|t| rows(m, &[&format!("SELECT rowid FROM {t}")]));
+    let (was, all, old) = (read(&m), project(&m), stand(&m));
+    let top = TABLES.map(|t| m.sql().query_row(&format!("SELECT max(rowid) FROM {t}"), [], |r| r.get::<_, i64>(0)).unwrap());
+    import_ifc(&mut m, second.as_bytes()).unwrap();
+    let (new, two) = (stand(&m), project(&m));
+    let hit = (0..TABLES.len())
+        .filter(|&i| {
+            let below = rows(&m, &[&format!("SELECT rowid FROM {} WHERE rowid<={}", TABLES[i], top[i])]).len();
+            below > new[i].iter().filter(|r| old[i].contains(r)).count()
+        })
+        .count();
+    assert!(hit > 1, "the second import writes on free ids of {hit} tables");
+    m.undo().unwrap();
+    let now = read(&m);
+    let left: Vec<String> = (0..TABLES.len())
+        .filter(|&i| now[i] != was[i])
+        .map(|i| format!("{}: {} rows, {} before", TABLES[i], now[i].len(), was[i].len()))
+        .collect();
+    assert!(left.is_empty(), "not as before the import: {left:#?}");
+    same(&project(&m), &all, "the second import undone");
+    import_ifc(&mut m, second.as_bytes()).unwrap();
+    same(&project(&m), &two, "the second import redone");
+}
+
 /// The railing put on a slab edge here is on it again after the undo, and on none that had none.
 #[test]
 fn undo_of_an_import_brings_the_edge_of_a_railing_back() {
@@ -545,6 +629,9 @@ fn undo_of_an_import_takes_two_zones_of_one_id_back() {
 /// Tables an undone import may leave changed, each with the reason.
 const NOT_CONTENT: &[(&str, &str)] = &[("op", "the undo log itself")];
 
+/// Columns left out of the comparison, each with its reason; the rows still count.
+const NOT_COMPARED: &[(&str, &str, &str)] = &[("src_batch", "at", "the second an import ran, a redo runs later")];
+
 /// Rows of every table of the project but [`NOT_CONTENT`]; an empty table is as good as none.
 fn project(m: &Model) -> BTreeMap<String, Vec<String>> {
     let tables: Vec<String> = m
@@ -558,7 +645,16 @@ fn project(m: &Model) -> BTreeMap<String, Vec<String>> {
     tables
         .into_iter()
         .filter(|t| !NOT_CONTENT.iter().any(|n| n.0 == t))
-        .map(|t| (t.clone(), rows(m, &[&format!("SELECT * FROM \"{t}\"")])))
+        .map(|t| {
+            let mut st = m.sql().prepare("SELECT name FROM pragma_table_info(?1)").unwrap();
+            let names = st.query_map([&t], |r| r.get::<_, String>(0)).unwrap().map(|c| c.unwrap());
+            let cols: Vec<String> = names
+                .filter(|c| !NOT_COMPARED.iter().any(|n| n.0 == t && n.1 == c))
+                .map(|c| format!("\"{c}\""))
+                .collect();
+            let all = rows(m, &[&format!("SELECT {} FROM \"{t}\"", cols.join(","))]);
+            (t, all)
+        })
         .filter(|(_, rows)| !rows.is_empty())
         .collect()
 }
