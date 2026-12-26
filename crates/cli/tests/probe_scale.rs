@@ -4,7 +4,7 @@
 include!("../../model/tests/probe_common.rs");
 
 /// `storeys` storeys of nx x ny blocks, 40 x 24 m each, side by side.
-fn tower(path: &str, storeys: usize, nx: usize, ny: usize) {
+fn tower(path: &str, storeys: usize, nx: usize, ny: usize, high: f64) {
     use ddc_model::*;
     let mut m = Model::open(path).unwrap();
     let layer = |t: f64| vec![LayerSpec { material: "Concrete".into(), thickness: t }];
@@ -19,7 +19,7 @@ fn tower(path: &str, storeys: usize, nx: usize, ny: usize) {
         if i == storeys {
             continue;
         }
-        let wall = |a, b| WallSpec { a, b, level, base_offset: 0.0, height: 2.75, wall_type, offset0: None };
+        let wall = |a, b| WallSpec { a, b, level, base_offset: 0.0, height: high, wall_type, offset0: None };
         let mut walls: Vec<WallSpec> = (0..4).map(|k| wall(outer[k], outer[(k + 1) % 4])).collect();
         let mut cols = vec![];
         let mut beams = vec![];
@@ -103,9 +103,10 @@ fn probe_growth_of_the_new_checks() {
     let dir = std::env::temp_dir().join(format!("ddc_scale_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let set = |name: &str, off: bool| if off { std::env::set_var(name, "1") } else { std::env::remove_var(name) };
-    for (name, storeys) in [("tall4", 48), ("tall16", 192)] {
+    for (name, storeys, nx, ny, high) in [("tall4", 48, 1, 1, 2.75), ("wide4", 12, 2, 2, 2.75), ("low", 1, 8, 6, 2.75), ("low-flush", 1, 8, 6, 3.0), ("low-over", 1, 8, 6, 3.3), ("tall16", 192, 1, 1, 2.75)] {
         let out = dir.join(format!("{name}.ddc"));
-        tower(out.to_str().unwrap(), storeys, 1, 1);
+        tower(out.to_str().unwrap(), storeys, nx, ny, high);
+        _ = writeln!(std::io::stderr(), "BUILT x1 SIZE {name} {}", std::fs::metadata(&out).unwrap().len());
         let m = ddc_model::Model::open(out.to_str().unwrap()).unwrap();
         for (label, off) in [("warm", false), ("built", false), ("no-built", true)] {
             set("DDC_NO_BUILT", off);
@@ -124,7 +125,7 @@ fn probe_growth_of_the_new_checks() {
             }
         }
         report(name, &m);
-        for round in 0..2 {
+        for round in 0..if name == "tall16" { 2 } else { 0 } {
             for (label, no_built, no_lying) in [("both", false, false), ("enclosure only", false, true), ("neither", true, true)] {
                 set("DDC_NO_BUILT", no_built);
                 set("DDC_NO_LYING", no_lying);

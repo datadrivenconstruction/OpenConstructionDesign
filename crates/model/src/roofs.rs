@@ -644,8 +644,16 @@ pub(crate) fn through_roofs(db: &Connection, told: &[crate::ElementWarning]) -> 
         let near: Vec<_> = built
             .iter()
             .filter(|r| {
+<<<<<<< HEAD
                 peak > r.5
                     && (all || e.base <= r.6 + r.2)
+||||||| parent of 9be30fc7a (Pass by walls that end flush with a roof as well)
+                peak > r.5
+                    && e.base <= r.6 + r.2
+=======
+                peak > r.5 + 0.04
+                    && e.base <= r.6 + r.2
+>>>>>>> 9be30fc7a (Pass by walls that end flush with a roof as well)
                     && e.a.x.min(e.b.x) - reach <= r.4.x
                     && e.a.x.max(e.b.x) + reach >= r.3.x
                     && e.a.y.min(e.b.y) - reach <= r.4.y
