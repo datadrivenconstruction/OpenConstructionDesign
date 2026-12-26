@@ -27,7 +27,7 @@ it), drawn as the print sheet is: tags, dimensions and the title block are text,
 PDF (also right to left). --size is the width in pixels
 (256 to 2048 for 3D, 256 to 4096 for a plan; default 1024 for 3D and 1600 for a plan). --out defaults to <project>-3d.png or
 <project>-plan.png beside the project; an existing PNG is replaced, any other file is kept.
-Work of more than 2 seconds is told on stderr with the floor it is at; --quiet switches that off.
+3D work of more than 2 seconds is told on stderr with the floor it is at; --quiet switches that off.
 The project is never changed. Exit 0 written, 2 nothing written.
 ";
 
@@ -133,6 +133,12 @@ fn plan(a: &Args, level: &str) -> Result<Made, String> {
 /// A picture that takes longer says this often what it is doing.
 pub(crate) const EVERY: Duration = Duration::from_secs(2);
 
+/// A line on stderr; a caller that closed it does not lose the picture.
+pub(crate) fn say_err(s: &str) {
+    use std::io::Write;
+    let _ = writeln!(std::io::stderr(), "{s}");
+}
+
 /// Runs `f`; every `every` while it runs, `print` gets the stage `f` told last.
 pub(crate) fn telling<R>(every: Duration, print: &(dyn Fn(&str) + Sync), f: impl FnOnce(&mut dyn FnMut(Stage)) -> R) -> R {
     let now = Mutex::new(String::from("reading the project"));
@@ -162,7 +168,7 @@ pub(crate) fn telling<R>(every: Duration, print: &(dyn Fn(&str) + Sync), f: impl
 fn solid(a: &Args, quiet: bool) -> Result<Made, String> {
     let print = |s: &str| {
         if !quiet {
-            eprintln!("render: {s}");
+            say_err(&format!("render: {s}"));
         }
     };
     let p = telling(EVERY, &print, |say| picture_with(&a.project, a.yaw, a.pitch, a.size.unwrap_or(1024), say))?;
