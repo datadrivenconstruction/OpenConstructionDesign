@@ -34,12 +34,12 @@ jobs:
           python-version: "3.12"
       - name: build
         timeout-minutes: 120
-        run: python tools/three_way_probe.py build ${{ matrix.version }}
+        run: python tools/three_way_probe.py build ${{ matrix.version }} && cp -r ../three_bin bin
       - uses: actions/upload-artifact@v4
         timeout-minutes: 15
         with:
           name: bin-${{ matrix.version }}
-          path: ../three_bin/*.exe
+          path: bin/*.exe
           if-no-files-found: error
           retention-days: 1
   measure:
