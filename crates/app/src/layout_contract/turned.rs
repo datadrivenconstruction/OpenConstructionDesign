@@ -100,8 +100,8 @@ pub(super) fn name_shaped(p: &mut Probe) {
             all
         };
     }
-    // the language of this test, not the process-wide one other tests share
-    if !crate::flag_lang(false).is_rtl() {
+    // only in the run over all windows: other checks ask what is drawn, letter by letter
+    if !crate::flag_lang(false).is_rtl() || TURNED.with(|t| t.borrow().is_none()) {
         return;
     }
     WRITTEN.with(|w| {
@@ -132,6 +132,7 @@ fn check(list: &[Window]) {
         if let Err(e) = ended {
             let why = e.downcast_ref::<String>().cloned().unwrap_or_default();
             eprintln!("TURNED {name}: stopped after {} frames: {}", seen.windows, why.chars().take(200).collect::<String>());
+            seen.last.iter().filter(|(name, _)| why.contains(name)).for_each(|(_, at)| eprintln!("TURNED   {at}"));
         }
         if seen.windows == 0 {
             bad.push(format!("{name}: no window was drawn"));
@@ -149,6 +150,8 @@ fn check(list: &[Window]) {
 pub(super) struct Turned {
     windows: usize,
     faults: Vec<String>,
+    /// Controls of the last window by name, to tell where a check stopped.
+    last: Vec<(String, String)>,
 }
 
 thread_local! {
@@ -165,6 +168,10 @@ pub(super) fn note(tag: &str, p: &Probe) -> bool {
             let found = faults(p);
             let mut into = into.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             into.windows += 1;
+            into.last = (p.controls.iter().zip(&p.ctl_layer))
+                .filter(|(c, _)| !c.label.is_empty())
+                .map(|(c, l)| (format!("{:?}", c.label), format!("{:?} {:?} {:?} own {:?}", c.role, c.rect, l, p.own)))
+                .collect();
             for f in found {
                 if !into.faults.iter().any(|x| x.ends_with(&f)) {
                     into.faults.push(format!("{tag}: {f}"));
