@@ -17,7 +17,7 @@ pub enum Size {
     /// 16 px icon with the label on the right; stacks three high.
     #[default]
     Medium,
-    /// 24 px icon over a label of at most two lines; full band height.
+    /// 32 px icon over a label of at most two lines; full band height.
     Large,
 }
 
@@ -35,6 +35,8 @@ impl Size {
 /// Collapse stage of one group; each step only makes the group narrower or keeps it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Stage {
+    /// Like `Full`, and every command of [`DAILY`] is large: only where width would stay empty.
+    Wide,
     /// Every button at its own size; icon-only (small) buttons get their label while the tab has
     /// room.
     Full,
@@ -52,7 +54,8 @@ pub enum Stage {
 }
 
 impl Stage {
-    pub const ALL: [Stage; 6] = [
+    pub const ALL: [Stage; 7] = [
+        Stage::Wide,
         Stage::Full,
         Stage::Bare,
         Stage::Hero,
@@ -203,7 +206,7 @@ pub const DAILY: [(&str, &[&str]); 4] = [
         "systems",
         &[
             "mep.duct", "mep.pipe", "mep.light", "mep.equipment", "mep.terminal", "mep.fixture", "mep.device",
-            "mep.fitting", "mep.tray", "mep.conduit", "mep.connect",
+            "mep.fitting", "mep.tray", "mep.conduit", "mep.connect", "mep.system", "mep.route", "mep.browser",
         ],
     ),
     (
@@ -260,6 +263,11 @@ impl GroupIn {
     pub fn allows(&self, s: Stage) -> bool {
         s != Stage::IconOnly && (!self.low_use || matches!(s, Stage::Full | Stage::Collapsed))
     }
+    /// Every main command (a daily one, large in the data) is large at `s`.
+    pub fn main_large(&self, s: Stage) -> bool {
+        let main = |it: &&ItemIn| it.daily.is_some() && it.size == Size::Large;
+        self.items.iter().filter(main).all(|it| effective(it, s) == Size::Large)
+    }
     /// Most important priority in the group: the group shrinks when its turn comes.
     pub fn priority(&self) -> u8 {
         self.items.iter().map(|i| i.priority).min().unwrap_or(9)
@@ -310,7 +318,9 @@ pub struct Layout {
 /// Size of an item at a stage.
 pub fn effective(it: &ItemIn, stage: Stage) -> Size {
     match stage {
-        Stage::Full if it.size == Size::Small => Size::Medium,
+        Stage::Wide if it.daily.is_some() => Size::Large,
+        Stage::Wide | Stage::Full if it.size == Size::Small => Size::Medium,
+        Stage::Wide => it.size,
         Stage::Full | Stage::Bare => it.size,
         Stage::Hero if it.size == Size::Large && it.priority > 1 => Size::Medium,
         Stage::Hero => it.size,
@@ -365,7 +375,7 @@ struct Form {
 }
 
 /// Fewest buttons a "More" list is worth.
-const MORE_MIN: usize = 2;
+pub(crate) const MORE_MIN: usize = 2;
 
 type Formed = (f32, Vec<Placed>, Option<Rect>, Option<Rect>);
 
@@ -437,6 +447,27 @@ fn group_form(g: &GroupIn, f: Form, m: &Metrics) -> Formed {
         p.rect = p.rect.translate(vec2(dx, 0.0));
     }
     (w, placed, None, more.map(|r| r.translate(vec2(dx, 0.0))))
+}
+
+/// Width of the narrowest form that shows more of the group than `out` does.
+#[cfg(test)]
+pub(crate) fn next_form(g: &GroupIn, out: &GroupOut, m: &Metrics) -> f32 {
+    let (all, shown) = (g.items.len(), out.items.len());
+    let large = shown > 0 && g.main_large(out.stage);
+    let end = if shown < all { Stage::Collapsed } else { out.stage };
+    let mut forms: Vec<Form> = (Stage::ALL.into_iter())
+        .filter(|&s| s < end && g.allows(s) && (!large || g.main_large(s)))
+        .filter(|&s| s != Stage::Wide || g.items.iter().any(|it| it.daily.is_some()))
+        .map(|stage| Form { stage, lead: all })
+        .collect();
+    if shown > 0 && shown + MORE_MIN < all {
+        forms.push(Form { stage: out.stage, lead: shown + 1 });
+    }
+    if shown > 0 && shown < all && g.items.iter().any(|it| it.daily.is_some()) {
+        let larger = Stage::ALL.into_iter().filter(|&s| s < out.stage && g.allows(s));
+        forms.extend(larger.filter(|&s| g.main_large(s) && !large).map(|stage| Form { stage, lead: shown }));
+    }
+    forms.into_iter().map(|f| group_form(g, f, m).0).fold(f32::INFINITY, f32::min)
 }
 
 fn total(widths: &[f32], m: &Metrics) -> f32 {
@@ -639,8 +670,8 @@ impl Fill<'_> {
         let mut order = shrink_order(self.known.groups);
         order.reverse();
         order.retain(|&i| !self.known.groups[i].low_use);
-        // some group had to fold: the room is given out anew, by command and not by group
-        if (0..self.form.len()).any(|i| self.folded(i)) {
+        // something had to give way: the room is given out anew, by command and not by group
+        if (0..self.form.len()).any(|i| self.folded(i) || !self.rich(i, self.form[i].stage)) {
             for &i in &order {
                 let lead = self.known.groups[i].items.len();
                 let folded = Form { stage: Stage::Collapsed, lead };
@@ -681,7 +712,9 @@ impl Fill<'_> {
         self.open();
     }
 
-    /// Opens every folded group that fits whole and enlarges the open ones, the rare groups last.
+    /// Hands out what is left until nothing fits any more: folded groups whole, larger stages,
+    /// single buttons out of the "More" lists, the rare groups, then large buttons for the other
+    /// daily commands.
     fn open(&mut self) {
         let mut order = shrink_order(self.known.groups);
         order.reverse();
@@ -692,13 +725,41 @@ impl Fill<'_> {
             let before = self.form.clone();
             order.iter().for_each(|&i| self.whole(i));
             order.iter().for_each(|&i| self.enlarge(i));
+            if self.form != before {
+                continue;
+            }
+            for &i in &order {
+                if self.folded(i) {
+                    self.enlarge_lead(i);
+                }
+            }
+            while order.iter().filter(|&&i| self.one_more(i)).count() > 0 {}
+            for &i in &rare {
+                self.whole(i);
+                self.enlarge(i);
+            }
+            order.iter().for_each(|&i| self.widen(i));
             if self.form == before {
                 break;
             }
         }
-        for &i in &rare {
-            self.whole(i);
-            self.enlarge(i);
+    }
+
+    /// One button more beside the "More" list.
+    fn one_more(&mut self, i: usize) -> bool {
+        let Form { stage, lead } = self.form[i];
+        stage != Stage::Collapsed
+            && lead + MORE_MIN < self.known.groups[i].items.len()
+            && self.take(i, Form { stage, lead: lead + 1 })
+    }
+
+    fn widen(&mut self, i: usize) {
+        let (g, now, stage) = (&self.known.groups[i], self.form[i], Stage::Wide);
+        if self.min != Stage::Full || g.items.iter().all(|it| it.daily.is_none()) {
+            return;
+        }
+        if !self.take(i, Form { stage, lead: g.items.len() }) && now.stage == Stage::Full {
+            self.take(i, Form { stage, lead: now.lead });
         }
     }
 
@@ -723,13 +784,20 @@ impl Fill<'_> {
         self.form[i].stage == Stage::Collapsed || self.form[i].lead < self.known.groups[i].items.len()
     }
 
+    /// The main commands keep their large buttons at `s`: rare ones go into "More" before that.
+    fn rich(&self, i: usize, s: Stage) -> bool {
+        self.min > Stage::Full || self.known.groups[i].main_large(s)
+    }
+
     /// All buttons of group `i` at the first stage before `end` that fits.
     fn stage(&mut self, i: usize, end: Stage) -> bool {
         let lead = self.known.groups[i].items.len();
-        let (min, groups) = (self.min, self.known.groups);
-        Stage::ALL
-            .into_iter()
-            .filter(|&s| s >= min && s < end && groups[i].allows(s))
+        let (min, groups, now) = (self.min, self.known.groups, self.form[i].stage);
+        let rich = now != Stage::Collapsed && self.rich(i, now);
+        let stages: Vec<Stage> = (Stage::ALL.into_iter())
+            .filter(|&s| s >= min && s < end && groups[i].allows(s) && (!rich || self.rich(i, s)))
+            .collect();
+        (stages.into_iter())
             .any(|stage| self.take(i, Form { stage, lead }))
     }
 

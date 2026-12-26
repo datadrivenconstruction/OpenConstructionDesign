@@ -443,7 +443,8 @@ fn build_groups_in<'a>(
                 }
             })
             .collect();
-        entries.sort_by_key(|e| std::cmp::Reverse(e.size));
+        // the daily commands first, each at one place whatever the width
+        entries.sort_by_key(|e| (std::cmp::Reverse(e.size), rl::daily(&e.cmd.id).unwrap_or(u8::MAX)));
         let title = cat.t_in(lang, &format!("rgroup.{g}"));
         let title_words: Vec<String> = title.split_whitespace().map(str::to_string).collect();
         let tws: Vec<f32> = title_words.iter().map(|w| tw(w, false)).collect();
@@ -2815,8 +2816,18 @@ mod tests {
             "mod.move",
             "mod.copy",
             "mod.rotate",
+            "mod.mirror",
+            "arch.ceiling",
+            "arch.stair",
             "str.beam",
+            "str.column",
+            "str.slab",
+            "str.footing",
+            "str.rebar",
             "mep.duct",
+            "mep.pipe",
+            "mep.light",
+            "mep.equipment",
             "view.plan",
             "view.3d",
         ] {
@@ -2912,7 +2923,8 @@ mod tests {
         1366.0 / 1.5, 1600.0 / 1.5, 1920.0 / 1.5,
     ];
 
-    /// No group is folded, whole or in part, while the free width of the band would hold all of it.
+    /// No group is folded, whole or in part, nor drawn with smaller buttons, while the free width
+    /// of the band would hold its next richer form.
     #[test]
     fn no_group_is_folded_while_it_would_fit() {
         let m = rl::Metrics::default();
@@ -2921,12 +2933,8 @@ mod tests {
             each_layout_at(lang, &SCREENS, &mut |tab, w, draws, ins, lay| {
                 let free = band_w(w) - lay.width;
                 for (i, go) in lay.groups.iter().enumerate() {
-                    if go.items.len() == ins[i].items.len() {
-                        continue;
-                    }
-                    folded += 1;
-                    let whole = Stage::ALL.into_iter().filter(|&s| s != Stage::Collapsed && ins[i].allows(s));
-                    let need = whole.map(|s| rl::group_at(&ins[i], s, &m).0).fold(f32::INFINITY, f32::min);
+                    folded += usize::from(go.items.len() < ins[i].items.len());
+                    let need = rl::next_form(&ins[i], go, &m);
                     if need <= go.w + free {
                         bad.push(format!("{lang:?} {tab} @{w:.0}: {} needs {need}, {free} free", draws[i].title));
                     }
@@ -2963,6 +2971,27 @@ mod tests {
             assert_eq!(tabs, rl::DAILY.len() + 1, "{lang:?}");
         }
         assert!(gone.is_empty(), "not on the band: {gone:#?}");
+    }
+
+    /// The main commands of the building tabs and of Modify are large buttons with the drawing of
+    /// 32 points: in every language at 1600 and 1920; at 1366 long words may leave some of them
+    /// the small labelled form (`no_group_is_folded_while_it_would_fit` holds the reason).
+    #[test]
+    fn main_commands_are_large_from_1600() {
+        let mut small: Vec<String> = vec![];
+        for lang in Lang::ALL.iter().copied() {
+            each_layout_at(lang, &[1600.0, 1920.0], &mut |tab, w, draws, ins, lay| {
+                for ((g, i), d) in lay.groups.iter().zip(ins).zip(draws) {
+                    for (n, e) in d.entries.iter().enumerate() {
+                        let main = e.size == Size::Large && i.items[n].daily.is_some();
+                        if main && !g.items.iter().any(|p| p.item == n && p.size == Size::Large) {
+                            small.push(format!("{lang:?} {tab} @{w}: {}", e.cmd.id));
+                        }
+                    }
+                }
+            });
+        }
+        assert!(small.is_empty(), "not large: {small:#?}");
     }
 
     /// A window dragged wider point by point: no group folds and opens again within a few points,
@@ -3257,7 +3286,7 @@ mod tests {
                 }
                 assert_eq!(lay.overflow_from, ins.len(), "{lang:?} @{w}");
                 for (go, gd) in lay.groups.iter().zip(draws) {
-                    assert_eq!(go.stage, Stage::Full, "{lang:?} @{w}: {}", gd.title);
+                    assert!(go.stage <= Stage::Full, "{lang:?} @{w}: {} {:?}", gd.title, go.stage);
                     for p in &go.items {
                         let e = &gd.entries[p.item];
                         assert_ne!(p.size, Size::Small, "{lang:?} @{w}: {} has no label", e.label);
@@ -3349,9 +3378,7 @@ mod tests {
                 let free = band_w(w) - lay.width;
                 let waits = |room: f32| {
                     lay.groups.iter().zip(ins).any(|(g, i)| {
-                        let whole = Stage::ALL.into_iter().filter(|&s| s != Stage::Collapsed && i.allows(s));
-                        let need = whole.map(|s| rl::group_at(i, s, &m).0).fold(f32::INFINITY, f32::min);
-                        !i.low_use && g.items.len() < i.items.len() && need <= g.w + free + room
+                        !i.low_use && g.items.len() < i.items.len() && rl::next_form(i, g, &m) <= g.w + free + room
                     })
                 };
                 for (i, (g, gi)) in lay.groups.iter().zip(ins).enumerate() {
@@ -3487,7 +3514,7 @@ mod tests {
                 assert_eq!(gi, gi_want, "{} in group {gi}", ids[0]);
                 let g = &lay.groups[gi];
                 // a group may give its secondary tools up (Hero), never its main ones
-                assert!(matches!(g.stage, Stage::Full | Stage::Hero), "arch @{w}: {:?}", g.stage);
+                assert!(g.stage <= Stage::Hero, "arch @{w}: {:?}", g.stage);
                 for id in ids {
                     let p = g
                         .items
