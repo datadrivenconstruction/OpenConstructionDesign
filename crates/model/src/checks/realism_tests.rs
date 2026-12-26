@@ -1236,3 +1236,14 @@ fn walls_from_any_storey_and_over_the_low_side_of_a_slope_are_still_reported() {
     found.sort_unstable();
     assert_eq!(found, [("wall", from_below), ("wall", over_the_eave)]);
 }
+
+#[test]
+fn a_class_does_not_hide_a_loose_covering() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let mut s = solid(l, "steel", Form::Extrusion { profile: rect(1.0, 0.006), start: 0.0, end: 2.0 });
+    s.ifc = Some(crate::solids::SolidIfc::new("IfcCovering", Some("CLADDING")).unwrap());
+    s.frame.o = v3(0.0, 0.0, 5.0);
+    m.add_solid(&s).unwrap();
+    assert_eq!(left_over(&m, &[K_FLOAT]).len(), 1);
+}

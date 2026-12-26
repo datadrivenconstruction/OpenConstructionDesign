@@ -608,3 +608,34 @@ fn material_call_emits_surface_op_and_refuses_bad_values() {
     assert!(fail("material{roughness = 0.5}").contains("name"));
     assert!(fail("material{name = \"X\", glossy = 1}").contains("glossy"));
 }
+
+#[test]
+fn a_component_item_carries_its_ifc_class() {
+    let r = ok(r#"
+local box = extrude(profile.rect(0.1, 0.2), vec3(0, 0, 0), vec3(0, 0, 1))
+local c = define_component("panel", {
+  {name = "skin", form = box, ifc = "IfcPlate", predefined = "SHEET"},
+  {name = "core", form = box},
+})
+place(c, vec3(1, 0, 0))
+"#);
+    let got: Vec<_> = r.env.groups[0]
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            Op::Geometry(GeoOp::Solid { ifc, .. }) => Some(ifc.as_ref().map(|c| (c.class.clone(), c.predefined.clone()))),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(got, [Some(("IfcPlate".to_string(), Some("SHEET".to_string()))), None]);
+    let item = |more: &str| {
+        fail(&format!(
+            "define_component(\"a\", {{{{form = extrude(profile.rect(1, 1), vec3(0,0,0), vec3(0,0,1)), {more}}}}})"
+        ))
+    };
+    let m = item("ifc = \"IfcPlat\"");
+    assert!(m.contains("define_component: item 1") && m.contains("Did you mean IfcPlate?"), "{m}");
+    let m = item("ifc = \"IfcPlate\", predefined = \"SHEAT\"");
+    assert!(m.contains("Did you mean SHEET?"), "{m}");
+    assert!(item("predefined = \"SHEET\"").contains("needs ifc"));
+}

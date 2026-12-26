@@ -150,16 +150,22 @@ impl SolidIfc {
             .find(|(n, _)| n[3..].eq_ignore_ascii_case(bare))
         else {
             let all: Vec<&str> = SOLID_IFC_CLASSES.iter().map(|x| x.0).collect();
+            let known: Vec<String> = all.iter().map(|x| x[3..].to_string()).collect();
+            let near = crate::family_compose::nearest(bare, &known)
+                .map_or_else(String::new, |x| format!(". Did you mean Ifc{x}?"));
             return invalid(format!(
-                "solid: IFC class {class:?} is not allowed; use one of {}",
+                "solid: IFC class {class:?} is not allowed; use one of {}{near}",
                 all.join(", ")
             ));
         };
         let p = predefined.map(str::trim).filter(|p| !p.is_empty()).unwrap_or("NOTDEFINED");
         let p = p.to_ascii_uppercase();
         if p != "NOTDEFINED" && !types.contains(&p.as_str()) {
+            let known: Vec<String> = types.iter().map(|x| x.to_string()).collect();
+            let near = crate::family_compose::nearest(&p, &known)
+                .map_or_else(String::new, |x| format!(". Did you mean {x}?"));
             return invalid(format!(
-                "solid: {name} has no predefined type {p:?}; use NOTDEFINED or one of {}",
+                "solid: {name} has no predefined type {p:?}; use NOTDEFINED or one of {}{near}",
                 types.join(", ")
             ));
         }
