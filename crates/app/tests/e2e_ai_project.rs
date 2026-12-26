@@ -696,6 +696,14 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
         .partition(|(el, k)| had.contains(&(el.0.as_str(), k.as_str())));
     let moved: Vec<_> = stay.iter().filter(|(el, k)| keys12.get(*el) != Some(*k)).collect();
     assert!(moved.is_empty(), "keys changed: {:?}", &moved[..moved.len().min(5)]);
+    // "gone" is judged by the plan of the revised brief, not by what the revision left behind
+    let plan_keys = brief_keys(&ed);
+    for ((kind, _), k) in &keys12 {
+        let planned = matches!(kind.as_str(), "wall" | "opening") && !k.contains("/stair-head-") || k.contains("/fx-");
+        assert!(!planned || plan_keys.contains(k), "{kind} {k} is not a key of the plan");
+    }
+    let dropped: Vec<_> = gone.iter().filter(|(_, k)| plan_keys.contains(*k)).collect();
+    assert!(dropped.is_empty(), "{} elements of the plan lost: {:?}", dropped.len(), &dropped[..dropped.len().min(5)]);
     // no component is lost along with a wall that goes
     let comps = ids(&ed.model, "comp");
     let taken: Vec<_> = stay.iter().filter(|(el, _)| el.0 == "comp" && !comps.contains(&el.1)).collect();
@@ -765,6 +773,15 @@ fn stands(ed: &Editor) -> BTreeMap<(String, i64), Stand> {
     .unwrap()
     .map(|r| r.unwrap())
     .collect()
+}
+
+/// Every storey key of the plan the stored brief of P1 builds.
+fn brief_keys(ed: &Editor) -> std::collections::BTreeSet<String> {
+    let sql = "SELECT CAST(value AS TEXT) FROM prop WHERE kind=?1 AND ref=0 AND key='P1|spec'";
+    let head: String = ed.model.sql().query_row(sql, [project_plan::RECIPE], |r| r.get(0)).unwrap();
+    let head: serde_json::Value = serde_json::from_str(&head).unwrap();
+    let built = project_plan::build_on(&ed.model, &head["input"]).unwrap();
+    ddc_gen::project::project_keys(&built.project, 1).all().into_iter().map(String::from).collect()
 }
 
 /// Generator key by (table, element id).
