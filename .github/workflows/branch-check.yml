@@ -1,6 +1,6 @@
 # Probe, never merged: what the edges cost, cause by cause, on one machine.
 name: branch-check
-run-name: edge cost by cause (probe)
+run-name: edge cost repaired (probe)
 on:
   workflow_dispatch:
 permissions:
@@ -8,13 +8,14 @@ permissions:
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
+  ONLY: parent first all repair gate parent-off all-off gate-off
 defaults:
   run:
     shell: bash
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 70
+    timeout-minutes: 80
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
@@ -22,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { ref: a8b4c910992fe0ea576246ad6c269e8a7c7b428d, path: main }
       - uses: actions/checkout@v4
-        with: { ref: a960f81311dd578eb63dbb00528bd9653d98b701, path: join }
+        with: { ref: dc580fad40262cab8ffaa2e590db0e4fa1b83d44, path: gate }
       - uses: actions/checkout@v4
         with: { ref: e36ef3df93df139ce688eca34267ec9d00cc88ba, path: parent }
       - uses: actions/checkout@v4
@@ -30,18 +31,20 @@ jobs:
       - run: rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
       - name: build
         run: |
-          P=probe/.github/probe; mkdir -p bin; export CARGO_TARGET_DIR="$PWD/target"
+          P=probe/.github/probe; mkdir -p bin
           python $P/variants.py patch main main
-          python $P/variants.py patch join join
+          python $P/variants.py patch main gate
           python $P/variants.py shaders main bin/sh
-          for t in main join parent first; do
+          cp gate/crates/render/src/mesh.wgsl bin/sh/gate.wgsl
+          for t in main gate parent first; do
             mkdir -p $t/crates/render/examples; cp $P/frames.rs $t/crates/render/examples/edge_frames.rs
-            (cd $t && cargo build -q --release --locked -p ddc-render --example edge_frames) 2>&1 | grep -A12 "^error" && exit 1
-            mv target/release/examples/edge_frames.exe bin/$t.exe
+            ex="--example edge_frames"
+            case $t in main|gate) cp $P/shots.rs $t/crates/render/examples/edge_shots.rs; ex="$ex --example edge_shots";; esac
+            (cd $t && cargo build -q --release --locked -p ddc-render $ex) 2>&1 | grep -A12 "^error" && exit 1
+            mv $t/target/release/examples/edge_frames.exe bin/$t.exe
+            case $t in main|gate) mv $t/target/release/examples/edge_shots.exe bin/shots_$t.exe;; esac
           done
-          cp $P/shots.rs main/crates/render/examples/edge_shots.rs
-          (cd main && cargo build -q --release --locked -p ddc-render --example edge_shots) 2>&1 | grep -A12 "^error" && exit 1
-          mv target/release/examples/edge_shots.exe bin/shots.exe; cp $P/measure.sh bin/; ls -l bin
+          cp $P/measure.sh bin/; sha256sum bin/*.exe
       - uses: actions/upload-artifact@v4
         with: { name: bin, path: bin }
       - name: every variant starts
@@ -52,8 +55,8 @@ jobs:
         if: always()
         run: |
           mkdir -p a b
-          PROBE_MESH=bin/sh/base.wgsl bin/shots.exe a
-          PROBE_MESH=bin/sh/repair.wgsl bin/shots.exe b
+          PROBE_ALL=1 bin/shots_main.exe a
+          PROBE_ALL=1 bin/shots_gate.exe b
           python probe/.github/probe/variants.py compare a b pictures | tee pictures.log
       - uses: actions/upload-artifact@v4
         if: always()
@@ -63,6 +66,27 @@ jobs:
             pictures
             pictures.log
             starts.log
+  tests:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-latest, ubuntu-latest] }
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with: { ref: dc580fad40262cab8ffaa2e590db0e4fa1b83d44 }
+      - run: rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
+      - name: render tests
+        env: { WGPU_BACKEND: "${{ runner.os == 'Windows' && 'dx12' || 'vulkan' }}" }
+        run: |
+          set -o pipefail
+          cargo test --release --locked --no-fail-fast -p ddc-render -- --test-threads=2 2>&1 | tee tests.log | grep -E "^test .*FAILED|^error|panicked|test result|budget"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "tests-${{ matrix.os }}", path: tests.log }
   frames:
     needs: build
     if: needs.build.result == 'success'
@@ -75,7 +99,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: bin, path: bin }
       - name: frames in turn
-        run: sh bin/measure.sh bin ${{ matrix.samples }} 640 360 | tee frames.log
+        run: |
+          for s in "20000 640 360" "10000 256 128" "10000 1600 900"; do set -- $s; SCENE=$1 sh bin/measure.sh bin ${{ matrix.samples }} $2 $3; done | tee frames.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

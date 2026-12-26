@@ -135,7 +135,7 @@ def repair(src):
 """)
     s = sub(s, "    let seen = textureLoad(id_tex, at, 0);\n    let o = bitcast", "    let o = bitcast")
     s = sub(s, "    o.color = line_ink(i);\n    o.depth = line_depth(i, px);\n", "    let px_m = length(dpdx(i.world)) + length(dpdy(i.world));\n    o.depth = line_depth(i, px);\n")
-    s = sub(s, "    if (o.depth <= 0.0) { discard; }\n    return o;", "    if (o.depth <= 0.0) {\n        discard;\n        return o;\n    }\n    o.color = line_ink_at(i, px_m);\n    return o;")
+    s = sub(s, "    if (o.depth <= 0.0) { discard; }\n    return o;", "    if (o.depth <= 0.0) { discard; } else { o.color = line_ink_at(i, px_m); }\n    return o;")
     s = sub(s, "fn line_ink(i: VOut) -> vec4<f32> {", "fn line_ink(i: VOut) -> vec4<f32> {\n    return line_ink_at(i, length(dpdx(i.world)) + length(dpdy(i.world)));\n}\n\nfn line_ink_at(i: VOut, px_m: f32) -> vec4<f32> {")
     a = s.index("fn line_ink_at(")
     return s[:a] + sub(s[a:], "        let px_m = length(dpdx(i.world)) + length(dpdy(i.world));\n", "")
