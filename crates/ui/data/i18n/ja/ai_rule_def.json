@@ -14,6 +14,7 @@
  "ai.check.room_open": "部屋が壁で囲まれていません",
  "ai.check.zero_size": "{0}: サイズがゼロ",
  "ai.check.duplicate": "{0}: 同じ位置にある要素",
+ "ai.check.wall_in_door": "壁がドアの開口内にあります",
  "ai.check.wall_overlap": "壁が 1 本の線上で重なっています",
  "ai.check.param_missing": "{1} のパラメータ {0} が空です: {2} 要素",
  "ai.check.room_no_name": "名前のない部屋: {0}",

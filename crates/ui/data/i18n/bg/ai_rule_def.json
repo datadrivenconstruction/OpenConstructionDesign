@@ -13,6 +13,7 @@
  "ai.check.room_open": "Помещението не е ограничено от стени",
  "ai.check.zero_size": "{0}: нулев размер",
  "ai.check.duplicate": "{0}: елементи на едно и също място",
+ "ai.check.wall_in_door": "Стена стои в отвора на врата",
  "ai.check.wall_overlap": "Стените се припокриват по една линия",
  "ai.check.param_missing": "Параметър {0} е празен при {1}: {2} елемента",
  "ai.check.room_no_name": "Помещения без име: {0}",

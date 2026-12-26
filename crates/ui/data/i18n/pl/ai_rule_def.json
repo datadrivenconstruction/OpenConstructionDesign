@@ -13,6 +13,7 @@
  "ai.check.room_open": "Pomieszczenie nie jest otoczone ścianami",
  "ai.check.zero_size": "{0}: zerowy wymiar",
  "ai.check.duplicate": "{0}: elementy w tym samym miejscu",
+ "ai.check.wall_in_door": "Ściana stoi w otworze drzwiowym",
  "ai.check.wall_overlap": "Ściany nakładają się wzdłuż jednej linii",
  "ai.check.param_missing": "Parametr {0} jest pusty w {1}: elementów {2}",
  "ai.check.room_no_name": "Pomieszczenia bez nazwy: {0}",

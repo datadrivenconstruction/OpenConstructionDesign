@@ -13,6 +13,7 @@
  "ai.check.room_open": "Бөлмө дубалдар менен курчалган эмес",
  "ai.check.zero_size": "{0}: нөл өлчөм",
  "ai.check.duplicate": "{0}: бир жерде турган элементтер",
+ "ai.check.wall_in_door": "Дубал эшик оюгунда турат",
  "ai.check.wall_overlap": "Дубалдар бир сызык боюнча кесилишет",
  "ai.check.param_missing": "{1} элементтеринде {0} параметри бош: {2} элемент",
  "ai.check.room_no_name": "Аталышы жок бөлмөлөр: {0}",

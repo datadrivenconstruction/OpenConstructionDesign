@@ -13,6 +13,7 @@
  "ai.check.room_open": "O ambiente não está fechado por paredes",
  "ai.check.zero_size": "{0}: zero size",
  "ai.check.duplicate": "{0}: elementos no mesmo lugar",
+ "ai.check.wall_in_door": "Uma parede está num vão de porta",
  "ai.check.wall_overlap": "Walls overlap along one line",
  "ai.check.param_missing": "O parâmetro {0} está vazio em {1}: {2} elementos",
  "ai.check.room_no_name": "Ambientes sem nome: {0}",

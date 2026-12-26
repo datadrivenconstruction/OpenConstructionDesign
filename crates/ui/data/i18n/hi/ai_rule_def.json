@@ -13,6 +13,7 @@
  "ai.check.room_open": "कमरा दीवारों से घिरा नहीं है",
  "ai.check.zero_size": "{0}: शून्य आकार",
  "ai.check.duplicate": "{0}: एक ही स्थान पर तत्व",
+ "ai.check.wall_in_door": "दरवाज़े के खुले भाग में एक दीवार है",
  "ai.check.wall_overlap": "दीवारें एक रेखा पर ओवरलैप करती हैं",
  "ai.check.param_missing": "{1} पर पैरामीटर {0} खाली है: {2} तत्व",
  "ai.check.room_no_name": "बिना नाम के कमरे: {0}",

@@ -13,6 +13,7 @@
  "ai.check.room_open": "کمرہ دیواروں سے گھرا ہوا نہیں ہے",
  "ai.check.zero_size": "{0}: صفر سائز",
  "ai.check.duplicate": "{0}: ایک ہی جگہ پر عناصر",
+ "ai.check.wall_in_door": "ایک دیوار دروازے کے کھلے حصے میں کھڑی ہے",
  "ai.check.wall_overlap": "دیواریں ایک لائن کے ساتھ ملتی ہیں",
  "ai.check.param_missing": "{1} پر پیرامیٹر {0} خالی ہے: {2} عناصر",
  "ai.check.room_no_name": "بغیر نام کے کمرے: {0}",

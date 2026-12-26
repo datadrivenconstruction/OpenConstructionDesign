@@ -13,6 +13,7 @@
  "ai.check.room_open": "Rummet är inte inneslutet av väggar",
  "ai.check.zero_size": "{0}: noll storlek",
  "ai.check.duplicate": "{0}: element på samma plats",
+ "ai.check.wall_in_door": "En vägg står i en dörröppning",
  "ai.check.wall_overlap": "Väggar överlappar längs en linje",
  "ai.check.param_missing": "Parametern {0} är tom på {1}: {2} element",
  "ai.check.room_no_name": "Rum utan namn: {0}",

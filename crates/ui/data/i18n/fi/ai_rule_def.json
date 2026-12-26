@@ -13,6 +13,7 @@
  "ai.check.room_open": "Huone ei ole seinien sulkema",
  "ai.check.zero_size": "{0}: nolla-kokoinen",
  "ai.check.duplicate": "{0}: elementtejä samassa paikassa",
+ "ai.check.wall_in_door": "Seinä on oviaukossa",
  "ai.check.wall_overlap": "Seinät menevät päällekkäin yhdellä linjalla",
  "ai.check.param_missing": "Parametri {0} on tyhjä kohteessa {1}: {2} elementtiä",
  "ai.check.room_no_name": "Nimettömät huoneet: {0}",

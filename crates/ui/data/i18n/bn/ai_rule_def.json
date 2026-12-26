@@ -13,6 +13,7 @@
  "ai.check.room_open": "রুম দেওয়াল দিয়ে ঘেরা নয়",
  "ai.check.zero_size": "{0}: শূন্য আকার",
  "ai.check.duplicate": "{0}: একই জায়গায় উপাদান",
+ "ai.check.wall_in_door": "দরজার ফাঁকা অংশে একটি দেয়াল আছে",
  "ai.check.wall_overlap": "দেওয়াল একই রেখা বরাবর ওভারল্যাপ করছে",
  "ai.check.param_missing": "{1}-এ প্যারামিটার {0} খালি: {2}টি উপাদান",
  "ai.check.room_no_name": "নামবিহীন রুম: {0}",

@@ -13,6 +13,7 @@
  "ai.check.room_open": "Oda duvarlarla çevrili değil",
  "ai.check.zero_size": "{0}: sıfır boyut",
  "ai.check.duplicate": "{0}: aynı yerde elemanlar",
+ "ai.check.wall_in_door": "Bir duvar kapı boşluğunun içinde duruyor",
  "ai.check.wall_overlap": "Duvarlar bir çizgi boyunca çakışıyor",
  "ai.check.param_missing": "{0} parametresi {1} üzerinde boş: {2} eleman",
  "ai.check.room_no_name": "Adı olmayan odalar: {0}",

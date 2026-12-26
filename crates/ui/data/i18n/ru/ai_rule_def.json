@@ -14,6 +14,7 @@
  "ai.check.room_open": "Помещение не замкнуто стенами",
  "ai.check.zero_size": "{0}: нулевой размер",
  "ai.check.duplicate": "{0}: элементы в одном месте",
+ "ai.check.wall_in_door": "Стена стоит в дверном проёме",
  "ai.check.wall_overlap": "Стены наложены на одной линии",
  "ai.check.param_missing": "Параметр {0} пуст у {1}: элементов {2}",
  "ai.check.room_no_name": "Помещений без имени: {0}",

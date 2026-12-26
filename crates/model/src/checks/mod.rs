@@ -28,6 +28,9 @@ mod rule_req;
 #[cfg(test)]
 mod rule_req_tests;
 mod rule_room;
+mod rule_same_place;
+#[cfg(test)]
+mod rule_same_place_tests;
 #[cfg(test)]
 mod rule_tests;
 mod norm_project;

@@ -13,6 +13,7 @@
  "ai.check.room_open": "De ruimte is niet omsloten door wanden",
  "ai.check.zero_size": "{0}: nulafmeting",
  "ai.check.duplicate": "{0}: elementen op dezelfde plek",
+ "ai.check.wall_in_door": "Een wand staat in een deuropening",
  "ai.check.wall_overlap": "Wanden overlappen langs één lijn",
  "ai.check.param_missing": "Parameter {0} is leeg bij {1}: {2} elementen",
  "ai.check.room_no_name": "Ruimtes zonder naam: {0}",

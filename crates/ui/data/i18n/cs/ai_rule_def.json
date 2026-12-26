@@ -13,6 +13,7 @@
  "ai.check.room_open": "Místnost není uzavřena stěnami",
  "ai.check.zero_size": "{0}: nulový rozměr",
  "ai.check.duplicate": "{0}: prvky na stejném místě",
+ "ai.check.wall_in_door": "Stěna stojí v dveřním otvoru",
  "ai.check.wall_overlap": "Stěny se překrývají podél jedné přímky",
  "ai.check.param_missing": "Parametr {0} je prázdný u {1}: {2} prvků",
  "ai.check.room_no_name": "Místnosti bez názvu: {0}",

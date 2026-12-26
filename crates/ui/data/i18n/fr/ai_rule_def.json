@@ -13,6 +13,7 @@
  "ai.check.room_open": "La pièce n'est pas fermée par des murs",
  "ai.check.zero_size": "{0} : dimension nulle",
  "ai.check.duplicate": "{0} : éléments au même emplacement",
+ "ai.check.wall_in_door": "Un mur se trouve dans une ouverture de porte",
  "ai.check.wall_overlap": "Des murs se chevauchent le long d'une même ligne",
  "ai.check.param_missing": "Le paramètre {0} est vide sur {1} : {2} éléments",
  "ai.check.room_no_name": "Pièces sans nom : {0}",

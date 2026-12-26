@@ -13,6 +13,7 @@
  "ai.check.room_open": "Rummet er ikke omsluttet af vægge",
  "ai.check.zero_size": "{0}: nulstørrelse",
  "ai.check.duplicate": "{0}: elementer på samme sted",
+ "ai.check.wall_in_door": "En væg står i en døråbning",
  "ai.check.wall_overlap": "Vægge overlapper langs én linje",
  "ai.check.param_missing": "Parameter {0} er tom på {1}: {2} elementer",
  "ai.check.room_no_name": "Rum uden navn: {0}",

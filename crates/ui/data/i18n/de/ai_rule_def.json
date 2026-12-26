@@ -14,6 +14,7 @@
  "ai.check.room_open": "Der Raum ist nicht von Wänden umschlossen",
  "ai.check.zero_size": "{0}: Nullmaß",
  "ai.check.duplicate": "{0}: Elemente an derselben Stelle",
+ "ai.check.wall_in_door": "Eine Wand steht in einer Türöffnung",
  "ai.check.wall_overlap": "Wände überlagern sich entlang einer Linie",
  "ai.check.param_missing": "Parameter {0} ist leer bei {1}: {2} Elemente",
  "ai.check.room_no_name": "Räume ohne Namen: {0}",

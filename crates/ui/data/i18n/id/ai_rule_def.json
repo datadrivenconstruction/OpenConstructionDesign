@@ -13,6 +13,7 @@
  "ai.check.room_open": "Ruang tidak dibatasi dinding",
  "ai.check.zero_size": "{0}: ukuran nol",
  "ai.check.duplicate": "{0}: elemen di tempat yang sama",
+ "ai.check.wall_in_door": "Ada dinding di dalam bukaan pintu",
  "ai.check.wall_overlap": "Dinding saling tumpang tindih sepanjang satu garis",
  "ai.check.param_missing": "Parameter {0} kosong pada {1}: {2} elemen",
  "ai.check.room_no_name": "Ruang tanpa nama: {0}",

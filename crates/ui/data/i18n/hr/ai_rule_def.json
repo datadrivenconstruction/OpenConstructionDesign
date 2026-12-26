@@ -13,6 +13,7 @@
  "ai.check.room_open": "Prostorija nije zatvorena zidovima",
  "ai.check.zero_size": "{0}: nulta veličina",
  "ai.check.duplicate": "{0}: elementi na istom mjestu",
+ "ai.check.wall_in_door": "Zid stoji u otvoru vrata",
  "ai.check.wall_overlap": "Zidovi se preklapaju duž jedne linije",
  "ai.check.param_missing": "Parametar {0} je prazan na {1}: {2} elemenata",
  "ai.check.room_no_name": "Prostorije bez naziva: {0}",

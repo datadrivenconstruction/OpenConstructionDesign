@@ -13,6 +13,7 @@
  "ai.check.room_open": "اتاق با دیوارها محصور نیست",
  "ai.check.zero_size": "{0}: اندازهٔ صفر",
  "ai.check.duplicate": "{0}: عنصرها در یک جا",
+ "ai.check.wall_in_door": "دیواری درون بازشوی در قرار دارد",
  "ai.check.wall_overlap": "دیوارها در امتداد یک خط هم‌پوشانی دارند",
  "ai.check.param_missing": "پارامتر {0} روی {1} خالی است: {2} عنصر",
  "ai.check.room_no_name": "اتاق‌های بدون نام: {0}",

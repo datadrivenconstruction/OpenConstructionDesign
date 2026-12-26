@@ -13,6 +13,7 @@
  "ai.check.room_open": "A helyiséget nem zárják le falak",
  "ai.check.zero_size": "{0}: nulla méret",
  "ai.check.duplicate": "{0}: elemek ugyanazon a helyen",
+ "ai.check.wall_in_door": "Fal áll egy ajtónyílásban",
  "ai.check.wall_overlap": "A falak átfednek egy vonal mentén",
  "ai.check.param_missing": "A(z) {0} paraméter üres ezeknél: {1}, {2} elem",
  "ai.check.room_no_name": "Névtelen helyiségek: {0}",

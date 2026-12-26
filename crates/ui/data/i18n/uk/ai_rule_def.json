@@ -13,6 +13,7 @@
  "ai.check.room_open": "Приміщення не замкнене стінами",
  "ai.check.zero_size": "{0}: нульовий розмір",
  "ai.check.duplicate": "{0}: елементи в одному місці",
+ "ai.check.wall_in_door": "Стіна стоїть у дверному отворі",
  "ai.check.wall_overlap": "Стіни перетинаються вздовж однієї лінії",
  "ai.check.param_missing": "Параметр {0} порожній на {1}: елементів {2}",
  "ai.check.room_no_name": "Приміщення без назви: {0}",

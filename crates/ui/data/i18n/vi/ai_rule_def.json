@@ -13,6 +13,7 @@
  "ai.check.room_open": "Phòng không được tường khép kín",
  "ai.check.zero_size": "{0}: kích thước bằng không",
  "ai.check.duplicate": "{0}: các phần tử ở cùng một vị trí",
+ "ai.check.wall_in_door": "Một bức tường nằm trong ô cửa",
  "ai.check.wall_overlap": "Các tường chồng lên nhau dọc một đường",
  "ai.check.param_missing": "Tham số {0} trống trên {1}: {2} phần tử",
  "ai.check.room_no_name": "Phòng không có tên: {0}",

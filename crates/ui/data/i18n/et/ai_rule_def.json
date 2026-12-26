@@ -13,6 +13,7 @@
  "ai.check.room_open": "Ruum ei ole seintega piiratud",
  "ai.check.zero_size": "{0}: nullmõõt",
  "ai.check.duplicate": "{0}: elemendid samas kohas",
+ "ai.check.wall_in_door": "Sein asub ukseavas",
  "ai.check.wall_overlap": "Seinad kattuvad ühel joonel",
  "ai.check.param_missing": "Parameeter {0} on tühi elementidel {1}: {2} elementi",
  "ai.check.room_no_name": "Nimeta puuduvad ruumid: {0}",

@@ -14,6 +14,7 @@
  "ai.check.room_open": "The room is not enclosed by walls",
  "ai.check.zero_size": "{0}: zero size",
  "ai.check.duplicate": "{0}: elements in the same place",
+ "ai.check.wall_in_door": "A wall stands in a door opening",
  "ai.check.wall_overlap": "Walls overlap along one line",
  "ai.check.param_missing": "Parameter {0} is empty on {1}: {2} elements",
  "ai.check.room_no_name": "Rooms without a name: {0}",

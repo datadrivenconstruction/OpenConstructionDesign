@@ -13,6 +13,7 @@
  "ai.check.room_open": "Өрөөг ханаар хүрээлээгүй байна",
  "ai.check.zero_size": "{0}: хэмжээ тэг",
  "ai.check.duplicate": "{0}: ижил байрлалд элементүүд",
+ "ai.check.wall_in_door": "Хана хаалганы нээлхий дотор байна",
  "ai.check.wall_overlap": "Ханууд нэг шугамын дагуу давхцаж байна",
  "ai.check.param_missing": "{0} параметр {1} дээр хоосон: {2} элемент",
  "ai.check.room_no_name": "Нэргүй өрөөнүүд: {0}",

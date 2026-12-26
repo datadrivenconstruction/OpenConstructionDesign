@@ -13,6 +13,7 @@
  "ai.check.room_open": "החדר אינו סגור על ידי קירות",
  "ai.check.zero_size": "{0}: גודל אפס",
  "ai.check.duplicate": "{0}: אלמנטים באותו מקום",
+ "ai.check.wall_in_door": "קיר עומד בתוך פתח של דלת",
  "ai.check.wall_overlap": "קירות חופפים לאורך קו אחד",
  "ai.check.param_missing": "הפרמטר {0} ריק ב-{1}: {2} אלמנטים",
  "ai.check.room_no_name": "חדרים ללא שם: {0}",

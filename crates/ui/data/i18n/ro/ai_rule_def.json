@@ -13,6 +13,7 @@
  "ai.check.room_open": "Încăperea nu este închisă de pereți",
  "ai.check.zero_size": "{0}: dimensiune zero",
  "ai.check.duplicate": "{0}: elemente în același loc",
+ "ai.check.wall_in_door": "Un perete se află într-un gol de ușă",
  "ai.check.wall_overlap": "Pereții se suprapun de-a lungul unei linii",
  "ai.check.param_missing": "Parametrul {0} este gol la {1}: {2} elemente",
  "ai.check.room_no_name": "Încăperi fără nume: {0}",

@@ -14,6 +14,7 @@
  "ai.check.room_open": "La habitación no está cerrada por muros",
  "ai.check.zero_size": "{0}: tamaño cero",
  "ai.check.duplicate": "{0}: elementos en el mismo lugar",
+ "ai.check.wall_in_door": "Hay un muro en el hueco de una puerta",
  "ai.check.wall_overlap": "Hay muros superpuestos a lo largo de una misma línea",
  "ai.check.param_missing": "El parámetro {0} está vacío en {1}: {2} elementos",
  "ai.check.room_no_name": "Habitaciones sin nombre: {0}",

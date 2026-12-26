@@ -13,6 +13,7 @@
  "ai.check.room_open": "룸이 벽으로 둘러싸여 있지 않습니다",
  "ai.check.zero_size": "{0}: 크기가 0",
  "ai.check.duplicate": "{0}: 같은 위치에 요소가 있음",
+ "ai.check.wall_in_door": "벽이 문 개구부 안에 있습니다",
  "ai.check.wall_overlap": "벽들이 한 선을 따라 겹칩니다",
  "ai.check.param_missing": "{1}의 매개변수 {0}이(가) 비어 있음: 요소 {2}개",
  "ai.check.room_no_name": "이름 없는 룸: {0}",

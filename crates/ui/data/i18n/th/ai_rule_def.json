@@ -13,6 +13,7 @@
  "ai.check.room_open": "ห้องไม่ถูกปิดล้อมด้วยผนัง",
  "ai.check.zero_size": "{0}: ขนาดเป็นศูนย์",
  "ai.check.duplicate": "{0}: องค์ประกอบอยู่ตำแหน่งเดียวกัน",
+ "ai.check.wall_in_door": "มีผนังอยู่ในช่องเปิดประตู",
  "ai.check.wall_overlap": "ผนังทับกันตามแนวเส้นเดียวกัน",
  "ai.check.param_missing": "พารามิเตอร์ {0} ว่างบน {1}: องค์ประกอบ {2} รายการ",
  "ai.check.room_no_name": "ห้องที่ไม่มีชื่อ: {0}",

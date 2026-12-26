@@ -13,6 +13,7 @@
  "ai.check.room_open": "房间未被墙体围合",
  "ai.check.zero_size": "{0}：尺寸为零",
  "ai.check.duplicate": "{0}：位置重复的元素",
+ "ai.check.wall_in_door": "墙体位于门洞内",
  "ai.check.wall_overlap": "墙体沿同一直线重叠",
  "ai.check.param_missing": "{0} 上参数 {1} 为空：{2} 个元素",
  "ai.check.room_no_name": "未命名的房间：{0}",

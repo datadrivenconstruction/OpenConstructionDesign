@@ -13,6 +13,7 @@
  "ai.check.room_open": "Il locale non è racchiuso da muri",
  "ai.check.zero_size": "{0}: dimensione zero",
  "ai.check.duplicate": "{0}: elementi nello stesso punto",
+ "ai.check.wall_in_door": "Un muro si trova nel vano di una porta",
  "ai.check.wall_overlap": "I muri si sovrappongono lungo una linea",
  "ai.check.param_missing": "Il parametro {0} è vuoto su {1}: {2} elementi",
  "ai.check.room_no_name": "Locali senza nome: {0}",

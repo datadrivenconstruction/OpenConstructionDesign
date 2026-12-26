@@ -13,6 +13,7 @@
  "ai.check.room_open": "Бөлме қабырғалармен қоршалмаған",
  "ai.check.zero_size": "{0}: нөлдік өлшем",
  "ai.check.duplicate": "{0}: элементтер бір жерде",
+ "ai.check.wall_in_door": "Қабырға есік ойығында тұр",
  "ai.check.wall_overlap": "Қабырғалар бір сызық бойында қабаттасады",
  "ai.check.param_missing": "{0} параметрі {1} элементінде бос: {2} элемент",
  "ai.check.room_no_name": "Аты жоқ бөлмелер: {0}",

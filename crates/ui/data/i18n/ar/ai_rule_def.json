@@ -14,6 +14,7 @@
  "ai.check.room_open": "الغرفة غير محاطة بجدران",
  "ai.check.zero_size": "{0}: حجم صفري",
  "ai.check.duplicate": "{0}: عناصر في المكان نفسه",
+ "ai.check.wall_in_door": "يقف جدار داخل فتحة باب",
  "ai.check.wall_overlap": "جدران متداخلة على خط واحد",
  "ai.check.param_missing": "المعامل {0} فارغ في {1}: {2} عنصراً",
  "ai.check.room_no_name": "غرف بلا اسم: {0}",

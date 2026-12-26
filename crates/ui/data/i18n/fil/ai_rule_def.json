@@ -13,6 +13,7 @@
  "ai.check.room_open": "Hindi napapaligiran ng dingding ang kuwarto",
  "ai.check.zero_size": "{0}: zero ang laki",
  "ai.check.duplicate": "{0}: magkakapareho ang mga elemento sa iisang lugar",
+ "ai.check.wall_in_door": "May pader na nakaharang sa bukana ng pinto",
  "ai.check.wall_overlap": "Nagsasapaw ang mga dingding sa iisang linya",
  "ai.check.param_missing": "Walang laman ang parameter na {0} sa {1}: {2} elemento",
  "ai.check.room_no_name": "Mga kuwartong walang pangalan: {0}",
