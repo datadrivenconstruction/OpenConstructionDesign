@@ -292,6 +292,40 @@ fn one_moved_to_a_deleted_host_stays(kind: &'static str) {
     }
 }
 
+/// The last import left no note of the host: the component keeps the one it has here.
+fn one_without_a_known_host_is_not_deleted(kind: &'static str) {
+    let mut p = Project::new(kind);
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, p.file().as_bytes()).unwrap();
+    let host = first(&m, kind);
+    delete(&mut m, kind, host);
+    let comp = first(&m, "comp");
+    let before = m.component(comp).unwrap();
+    let mut s = p.m.component(p.comps[2]).unwrap();
+    s.host = on(kind, p.hosts[0]);
+    p.m.update_component(p.comps[2], &s).unwrap();
+    m.sql()
+        .execute(&format!("UPDATE src_base SET vals=json_remove(vals, '$.host_{kind}') WHERE kind='comp'"), [])
+        .unwrap();
+    let t = p.file();
+    for round in 0..2 {
+        import_ifc(&mut m, t.as_bytes()).unwrap();
+        assert_eq!(count(&m, "comp"), 1, "import {round}");
+        assert_eq!(m.component(comp).unwrap().host, before.host, "import {round}");
+        no_host_is_missing(&m);
+    }
+}
+
+#[test]
+fn a_component_without_a_known_slab_is_not_deleted() {
+    one_without_a_known_host_is_not_deleted("slab");
+}
+
+#[test]
+fn a_component_without_a_known_wall_is_not_deleted() {
+    one_without_a_known_host_is_not_deleted("wall");
+}
+
 #[test]
 fn a_component_the_file_moves_to_a_slab_deleted_here_stays() {
     one_moved_to_a_deleted_host_stays("slab");
