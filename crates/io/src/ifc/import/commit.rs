@@ -838,15 +838,24 @@ fn layered_type(
     fk: &str,
     t: &super::PType,
 ) -> Result<i64, Error> {
-    let same: Option<i64> = db
-        .query_row(
-            &format!("SELECT id FROM {table} WHERE name=?1"),
-            [&t.name],
-            |r| r.get(0),
-        )
-        .optional()?;
-    if let Some(i) = same {
-        let mut st = db.prepare(&format!(
+    // the type of that name, then those an earlier import had to number: "W (2)", "W (3)"
+    let mut same: Vec<(u32, i64)> = vec![];
+    {
+        let mut st = db.prepare_cached(&format!(
+            "SELECT id, substr(name, length(?1)+1) FROM {table} WHERE substr(name, 1, length(?1))=?1"
+        ))?;
+        let mut found = st.query([&t.name])?;
+        while let Some(r) = found.next()? {
+            let rest: String = r.get(1)?;
+            let number = rest.strip_prefix(" (").and_then(|x| x.strip_suffix(')')).and_then(|x| x.parse().ok());
+            if let Some(n) = if rest.is_empty() { Some(0) } else { number } {
+                same.push((n, r.get(0)?));
+            }
+        }
+    }
+    same.sort_unstable();
+    for (_, i) in same {
+        let mut st = db.prepare_cached(&format!(
             "SELECT material, thickness FROM {layer_table} WHERE {fk}=?1 ORDER BY pos"
         ))?;
         let ls: Vec<(String, f64)> = st
