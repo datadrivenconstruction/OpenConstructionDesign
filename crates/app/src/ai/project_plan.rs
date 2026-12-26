@@ -1790,6 +1790,9 @@ fn key_map(p: &GProject, building: u32) -> BTreeMap<u32, String> {
             m.insert(base + HEAD_CUT, format!("{head}/roof-opening"));
         }
     }
+    for (rel, _, _) in parapet_cuts(p).into_iter().flat_map(|c| c.runs) {
+        m.insert(rel, format!("{}/parapet-{}", pk.roof, rel - slots::PARAPETS));
+    }
     m.insert(ROOF_REL, pk.roof);
     m
 }
@@ -1875,6 +1878,84 @@ fn split_roofs(p: &GProject) -> Vec<(u32, ddc_gen::project::PRoof, bool)> {
 /// The stair heads: the builder refuses, with a why, any past the slots the roof block holds.
 fn heads(p: &GProject) -> &[ddc_gen::project::GStairHead] {
     &p.fire.stair_heads
+}
+
+/// A top storey wall a stair head stands along: its parapet stops at the head, or the two
+/// walls would stand in one place and in the exit door. The wall keeps its slot and openings
+/// without the parapet; `runs` are the parapet left beside the head, one slot each.
+struct ParapetCut {
+    wall: usize,
+    runs: Vec<(u32, (f64, f64), (f64, f64))>,
+}
+
+fn parapet_cuts(p: &GProject) -> Vec<ParapetCut> {
+    let mut out = vec![];
+    let Some(top) = p.storeys.last() else { return out };
+    if assembly::pitched(p.roof.slope) || p.site.split.is_some() {
+        return out;
+    }
+    let reach = WallRole::Exterior.thickness();
+    let mut rel = slots::PARAPETS;
+    for (i, w) in top.layout.walls.iter().enumerate() {
+        let d = (w.b.0 - w.a.0, w.b.1 - w.a.1);
+        let len = d.0.hypot(d.1);
+        if w.role != WallRole::Exterior || w.bulge != 0.0 || len < 0.05 {
+            continue;
+        }
+        let u = (d.0 / len, d.1 / len);
+        let along = |q: (f64, f64)| (q.0 - w.a.0) * u.0 + (q.1 - w.a.1) * u.1;
+        let off = |q: (f64, f64)| ((q.1 - w.a.1) * u.0 - (q.0 - w.a.0) * u.1).abs();
+        let mut covered = vec![];
+        for hd in heads(p) {
+            let n = hd.ring.len();
+            for j in 0..n {
+                let (a, b) = (hd.ring[j], hd.ring[(j + 1) % n]);
+                if off(a) >= reach || off(b) >= reach {
+                    continue;
+                }
+                let (s, t) = (along(a).min(along(b)).max(0.0), along(a).max(along(b)).min(len));
+                if t - s > 0.05 {
+                    covered.push((s, t));
+                }
+            }
+        }
+        if covered.is_empty() {
+            continue;
+        }
+        covered.sort_by(|x, y| x.0.total_cmp(&y.0));
+        covered.push((len, len));
+        let at = |s: f64| (w.a.0 + u.0 * s, w.a.1 + u.1 * s);
+        let (mut from, mut runs) = (0.0_f64, vec![]);
+        for (s, t) in covered {
+            if s - from > 0.05 && rel < slots::HEADS {
+                runs.push((rel, at(from), at(s)));
+                rel += 1;
+            }
+            from = from.max(t);
+        }
+        out.push(ParapetCut { wall: i, runs });
+    }
+    out
+}
+
+/// Applies `parapet_cuts` to the wall group of the top storey.
+fn cut_parapets(p: &GProject, blk: u32, level: i64, parapet: f64, walls: &mut Vec<Want>) {
+    for c in parapet_cuts(p) {
+        let rel = slots::block_base(blk) + slots::WALLS + c.wall as u32;
+        let Some(w) = walls.iter_mut().find(|w| w.rel == rel) else { continue };
+        let NewElem::Wall { height, wtype, .. } = &mut w.elem else { continue };
+        *height -= parapet;
+        let wtype = wtype.clone();
+        for (rel, a, b) in c.runs {
+            walls.push(Want {
+                rel,
+                table: "wall",
+                elem: NewElem::Wall { level, a, b, bulge: 0.0, base_offset: 0.0, height: parapet, wtype: wtype.clone() },
+                role: Some(WallRole::Exterior),
+                wall_rel: None,
+            });
+        }
+    }
 }
 
 /// Stair heads on the roof level: four walls rated as the stair, the exit door in the edge the
@@ -1989,6 +2070,7 @@ fn asked_slots(p: &GProject, mech: Option<&project::mech::model::Content>) -> BT
             asked.insert(base + HEAD_CUT);
         }
     }
+    asked.extend(parapet_cuts(p).into_iter().flat_map(|c| c.runs).map(|r| r.0));
     asked.extend((0..p.hvac.plant.len() as u32).map(|i| slots::PLANT + i));
     let ducts = mech.map_or(p.hvac.ducts.len(), |c| c.ducts.len());
     asked.extend((0..ducts as u32).map(|i| slots::DUCTS + i));
@@ -2786,7 +2868,11 @@ pub fn compile(
                 sy.door_fires.insert(first + slots::OPENINGS + i as u32, f.minutes);
             }
         }
-        for mut g in storey_wants(s, arcs, op.slot0, k, level, top, parapet, &types, lower, &mut grid_name)? {
+        let mut groups = storey_wants(s, arcs, op.slot0, k, level, top, parapet, &types, lower, &mut grid_name)?;
+        if parapet > 0.0 && p.storeys.last().is_some_and(|t| std::ptr::eq(t, s)) {
+            cut_parapets(p, k, top, parapet, &mut groups[0]);
+        }
+        for mut g in groups {
             // the walls of a kept spline wall are its pieces: carried over as they are, never
             // edited one by one; a chord it absorbed is not made again
             for w in g.iter().filter(|w| absorbed.contains(&w.rel)) {
