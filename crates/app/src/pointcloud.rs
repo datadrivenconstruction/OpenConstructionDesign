@@ -1197,7 +1197,7 @@ fn pinned(ui: &mut egui::Ui, cat: &ddc_ui::Catalog, th: &ddc_ui::Theme, st: &mut
             let w = (ui.available_width() - cw - ui.spacing().item_spacing.x).max(40.0);
             ui.allocate_ui_with_layout(
                 egui::vec2(w, 0.0),
-                egui::Layout::top_down(crate::ui_kit::text_side(ui)),
+                egui::Layout::top_down(egui::Align::Min),
                 |ui| {
                     ui.set_max_width(w);
                     let t = egui::RichText::new(run_time(cat, &r.view))

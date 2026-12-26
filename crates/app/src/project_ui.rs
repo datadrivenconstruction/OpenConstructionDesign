@@ -1113,7 +1113,7 @@ fn message(ui: &mut egui::Ui, th: &Theme, title: &str, body: &str) {
 fn right_to_left(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     // one row high: a plain layout would stretch the auto-sized modal to the whole screen
     let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
-    let layout = crate::ui_kit::from_far_end(ui);
+    let layout = egui::Layout::right_to_left(egui::Align::Center);
     ui.allocate_ui_with_layout(size, layout, add);
 }
 

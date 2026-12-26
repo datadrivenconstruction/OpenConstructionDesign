@@ -291,7 +291,7 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut VersionsWin) -> Acts {
     let weak = a.sh.theme.c("text.secondary");
     // the button first, from the right: it keeps its whole text, the fields share what is left
     ui.horizontal(|ui| {
-        ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let why = restore_why
                 .clone()
                 .or_else(|| w.name.trim().is_empty().then(|| c.t("versions.why.no_name")));

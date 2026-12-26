@@ -210,7 +210,7 @@ pub fn header(
         ddc_ui::widgets::with_icons(ui.ctx(), |icons| {
             icons.paint(ui, "layers", icon_size::MD as u32, r, th.c("text.secondary"));
         });
-        crate::ui_kit::column(ui, |ui| {
+        ui.vertical(|ui| {
             ui.label(
                 egui::RichText::new(title)
                     .font(th.font(Role::BodyStrong))

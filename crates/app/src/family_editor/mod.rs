@@ -1361,7 +1361,7 @@ fn body(
     }
     ai_draft::panel(ui, th, cat, s);
     ui.separator();
-    crate::ui_kit::columns(ui, 2, |cols| {
+    ui.columns(2, |cols| {
         let mut sel = usize::from(s.view3d.open);
         let views = ["2D".to_string(), "3D".to_string()];
         if let Some(i) = tab_strip::show(&mut cols[0], th, &views, &views, &cat.t("fe.tab.more"), &mut sel) {
@@ -1505,7 +1505,7 @@ fn header(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session) {
     };
     ui.horizontal(|ui| {
         thumbnail(ui, s, &f);
-        crate::ui_kit::column(ui, |ui| {
+        ui.vertical(|ui| {
             ui.label(RichText::new(&f.name).font(th.font(Role::Title)));
             ui.horizontal(|ui| {
                 let cats: Vec<String> = Category::ALL

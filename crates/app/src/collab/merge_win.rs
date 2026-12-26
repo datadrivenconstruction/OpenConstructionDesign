@@ -303,7 +303,7 @@ fn conflicts(ui: &mut egui::Ui, a: &EditorApp, r: &mut Review, out: &mut Vec<Row
                             out.push(Row::Show(cf.table.clone(), cf.id));
                         }
                         ui.label(RichText::new(case_text(a, cf)).color(a.sh.theme.c("warning")));
-                        ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let items = [c.t("merge.mine"), c.t("merge.theirs")];
                             let refs: Vec<&str> = items.iter().map(String::as_str).collect();
                             let cur = usize::from(matches!(pick, Pick::Theirs));

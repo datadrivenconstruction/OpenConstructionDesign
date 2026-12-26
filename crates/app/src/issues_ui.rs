@@ -890,7 +890,7 @@ fn body(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut V
         ),
     );
     ui.add_space(space::XS);
-    crate::ui_kit::columns(ui, 2, |cols| {
+    ui.columns(2, |cols| {
         // a vertical scroll area clips to its parent's sides: each column keeps to its own,
         // so neither list nor detail paints into the other
         for col in cols.iter_mut() {

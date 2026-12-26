@@ -326,7 +326,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
         ui.set_width(width);
         ui.horizontal(|ui| {
             kit::modal_title(ui, c.t("sheet.title"));
-            ui.with_layout(crate::ui_kit::from_far_end(ui).with_cross_align(egui::Align::Min), |ui| {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
                 if widgets::close_button(ui, &c.t("sheet.close")).clicked() {
                     close = true;
                 }
@@ -355,7 +355,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
                 }
                 let ictx = ui.ctx().clone();
                 widgets::with_icons(&ictx, |icons| {
-                    crate::ui_kit::columns(ui, cols.len(), |uis| {
+                    ui.columns(cols.len(), |uis| {
                         for (ui, idx) in uis.iter_mut().zip(&cols) {
                             for &i in idx {
                                 let s = &sections[i];
@@ -374,7 +374,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
                     .font(th.font(Role::Caption))
                     .color(th.c("text.secondary")),
             );
-            ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if Button::secondary(&c.t("sheet.customize"))
                     .small()
                     .show(ui, &th)

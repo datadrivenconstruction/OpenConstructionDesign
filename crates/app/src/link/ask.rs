@@ -76,7 +76,7 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context) {
             say(ui, &th, Role::Body, &c.t("erp_ask.beat"), Some(th.c("text.secondary")));
         }
         ui.add_space(ddc_ui::sem::space::MD);
-        ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // Enter does not answer: the address is to be read first
             yes = Button::primary(&c.t("erp.consent.yes")).show(ui, &th).on_hover_text(&q.address).clicked();
             no = crate::ui_kit::cancel_button(ui, c.t("erp.consent.no")).clicked();

@@ -18,7 +18,7 @@ use ddc_geom::component::{thumb, Family, Hosting, Lod, Value};
 use ddc_ui::theme::{icon_size, space, stroke, Role};
 use ddc_ui::widgets::{self, Cell, Column, RowState, Table, TextField, Tone};
 use ddc_ui::{Catalog, Theme};
-use egui::{self, Layout};
+use egui::{self, Align, Layout};
 use crate::ui_kit::KitScroll;
 
 /// Width of the count column of the source and category lists.
@@ -294,15 +294,14 @@ pub fn show(
         // a file being previewed owns the right pane: its first family, not the old pick
         let held = imported_first(lib);
         let picked = held.as_ref().or_else(|| picked(entries, lib));
-        let side = crate::ui_kit::text_side(ui);
-        ui.with_layout(Layout::bottom_up(side), |ui| {
+        ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
             let foot = footer(ui, cat, picked, lib, edit);
             ui.separator();
-            ui.with_layout(Layout::top_down(side), |ui| {
+            ui.with_layout(Layout::top_down(Align::Min), |ui| {
                 ui.horizontal_top(|ui| {
                     let h = ui.available_height();
                     let pane = |ui: &mut egui::Ui, w: f32, add: &mut dyn FnMut(&mut egui::Ui)| {
-                        ui.allocate_ui_with_layout(egui::vec2(w, h), Layout::top_down(side), |ui| {
+                        ui.allocate_ui_with_layout(egui::vec2(w, h), Layout::top_down(Align::Min), |ui| {
                             ui.set_min_size(egui::vec2(w, h));
                             add(ui)
                         })
@@ -382,7 +381,7 @@ fn footer(
     edit: &mut Option<Draft>,
 ) -> egui::Rect {
     let out = ui.horizontal(|ui| {
-        ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let loaded = picked.is_some_and(|e| e.in_project);
             let why = if picked.is_none() {
                 cat.t("type_dialog.library.pick_a_family")
@@ -417,7 +416,7 @@ fn footer(
             if file.clicked() {
                 lib.from_file = true;
             }
-            ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 kit::elided_weak(ui, &cat.t("complib.drag_hint"));
             });
         });
@@ -457,14 +456,14 @@ fn import_bar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
                 let mut budget = 1;
                 paint_thumb(ui, th, (e.hash, THUMB), r, &mut budget, || type_rgba(&e.fam, None, THUMB));
             }
-            ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if fams.is_some() {
                     let a = kit::secondary_button(ui, cat.t("ux_library.add"));
                     add = a.on_hover_text(cat.t("ux_library.add_tip")).clicked();
                 }
                 let c = kit::secondary_button(ui, cat.t("ux_library.cancel"));
                 close = c.on_hover_text(cat.t("ux_library.cancel_tip")).clicked();
-                crate::ui_kit::column_left_over(ui, |ui| match fams {
+                ui.with_layout(Layout::top_down(Align::Min), |ui| match fams {
                     Some(f) => {
                         let n = f.len().to_string();
                         let title = cat.tf("ux_library.preview", &[("file", &imp.file), ("n", &n)]);
@@ -504,10 +503,10 @@ fn loading_bar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) 
     widgets::card(ui, th, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
-            ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let c = kit::secondary_button(ui, cat.t("ux_library.cancel"));
                 stop = c.on_hover_text(cat.t("ux_library.load_cancel_tip")).clicked();
-                crate::ui_kit::column_left_over(ui, |ui| {
+                ui.with_layout(Layout::top_down(Align::Min), |ui| {
                     // a stage that counts its items (the solids of a part) shows a bar, one that does not keeps the moving pill
                     let fraction = (l.step.stage > 0 || l.step.total > 0).then(|| l.step.fraction());
                     widgets::progress(ui, th, fraction, &loading_text(cat, l));

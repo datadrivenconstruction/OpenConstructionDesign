@@ -375,7 +375,7 @@ impl EditorApp {
                 &[("n", &(step + 1).to_string()), ("total", &STEPS.to_string())],
             );
             ui.label(th.rich(Role::Caption, &of).color(th.c("text.secondary")));
-            ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let skip = c.t("onb.skip");
                 if widgets::Button::quiet(&skip).show(ui, th).on_hover_text("Esc").clicked() {
                     *act = Some(Act::Skip);
@@ -398,7 +398,7 @@ impl EditorApp {
         ui.horizontal(|ui| {
             let note = if step + 1 == STEPS { c.t("onb.later") } else { c.t("onb.keys") };
             ui.label(th.rich(Role::Caption, &note).color(th.c("text.secondary")));
-            ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let last = step + 1 == STEPS;
                 let next = if last { c.t("onb.start") } else { c.t("onb.next") };
                 // only the last step confirms with Enter, never on the frame it appears: a
@@ -443,13 +443,13 @@ impl EditorApp {
         };
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = space::XL;
-            crate::ui_kit::column(ui, |ui| {
+            ui.vertical(|ui| {
                 head(ui, "settings.lang");
                 if let Some(l) = super::settings_win::lang_pick(ui, th, c, "onboard.lang", &self.prefs.lang) {
                     *act = Some(Act::Lang(l));
                 }
             });
-            crate::ui_kit::column(ui, |ui| {
+            ui.vertical(|ui| {
                 head(ui, "settings.units");
                 let (m, i) = (c.t("settings.units.metric"), c.t("settings.units.imperial"));
                 let sel = usize::from(self.ob_units() == Units::Imperial);
@@ -696,7 +696,7 @@ impl EditorApp {
         let w = ui.available_width();
         let left = (w * 0.46).clamp(300.0, 440.0);
         ui.horizontal_top(|ui| {
-            let rows = crate::ui_kit::column(ui, |ui| {
+            let rows = ui.vertical(|ui| {
                 ui.set_width(left);
                 let th = &self.sh.theme;
                 let c = &self.sh.cat;
@@ -736,7 +736,7 @@ impl EditorApp {
             });
             ui.add_space(space::XL);
             let pw = ui.available_width();
-            crate::ui_kit::column(ui, |ui| {
+            ui.vertical(|ui| {
                 ui.set_width(pw);
                 let top = ui.cursor().min.y;
                 self.ob_updates(ui, act);
@@ -869,7 +869,7 @@ impl EditorApp {
             ("text", "onb.sum.font", c.t(&format!("theme.font.{}", face.key()))),
         ];
         ui.horizontal_top(|ui| {
-            crate::ui_kit::column(ui, |ui| {
+            ui.vertical(|ui| {
                 ui.set_width(list_w);
                 for (icon, k, v) in &rows {
                     ui.horizontal(|ui| {
@@ -877,7 +877,7 @@ impl EditorApp {
                         let (ir, _) = ui.allocate_exact_size(Vec2::splat(px), Sense::hover());
                         self.sh.icons.paint(ui, icon, px as u32, ir, th.c("accent"));
                         ui.add_space(space::SM);
-                        crate::ui_kit::column(ui, |ui| {
+                        ui.vertical(|ui| {
                             ui.label(th.rich(Role::Caption, &c.t(k)).color(th.c("text.secondary")));
                             ui.add(egui::Label::new(th.rich(Role::BodyStrong, v).color(th.c("text.primary"))).wrap());
                         });

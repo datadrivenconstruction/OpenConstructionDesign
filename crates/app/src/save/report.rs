@@ -427,14 +427,15 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
                         let text = format!("{}{id}: {reason}", r.kind);
                         // the button is placed first, at the right: a long reason wraps in what
                         // it leaves instead of pushing the button out of the row
-                        let right = crate::ui_kit::from_far_end(ui).with_cross_align(egui::Align::Min);
+                        let right = egui::Layout::right_to_left(egui::Align::Min);
                         ui.with_layout(right, |ui| {
                             if r.reason == REASON_LINK
                                 && kit::secondary_button(ui, c.t("ifc_patch.drop")).clicked()
                             {
                                 drop_kind = r.id.map(|i| (r.kind.clone(), i));
                             }
-                            crate::ui_kit::column_left_over(ui, |ui| match r.id.and_then(|i| sel_of(&r.kind, i)) {
+                            let left = egui::Layout::top_down(egui::Align::Min);
+                            ui.with_layout(left, |ui| match r.id.and_then(|i| sel_of(&r.kind, i)) {
                                 Some(s) => {
                                     if crate::ui_kit::link(ui, text).clicked() {
                                         pick = Some(s);

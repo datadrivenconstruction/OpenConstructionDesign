@@ -1026,7 +1026,7 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
             });
             if p.auth != AuthKind::None {
                 row(ui, cx, &cat.t("ai.settings.key"), |ui| {
-                    crate::ui_kit::column(ui, |ui| {
+                    ui.vertical(|ui| {
                         let hint = cat.t(if stored {
                             "ai.settings.key_stored"
                         } else {
@@ -1136,7 +1136,7 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
                     });
                 }
                 row(ui, cx, &cat.t("ai.settings.headers"), |ui| {
-                    crate::ui_kit::column(ui, |ui| {
+                    ui.vertical(|ui| {
                         // while a key sits in the box it is masked, like the key field
                         let issue = keys::header_issue(&s.headers);
                         let hide = issue.is_some() && !keys::shown(ui.ctx(), headers_field_id());
@@ -1223,7 +1223,7 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
                     },
                 );
                 row(ui, cx, &cat.t("ai.settings.price_date"), |ui| {
-                    crate::ui_kit::column(ui, |ui| {
+                    ui.vertical(|ui| {
                         ui.add(TextEdit::singleline(&mut s.price_date).char_limit(10).hint_text("YYYY-MM-DD"));
                         if let Some(k) = price_date_err(&s.price_date) {
                             kit::error_note(ui, th, &cat.t(k));
@@ -1233,7 +1233,7 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
                     });
                 });
                 row_tip(ui, cx, &cat.t("ai.currency.label"), Some(&cat.t("ai.currency.tip")), |ui| {
-                    crate::ui_kit::column(ui, |ui| {
+                    ui.vertical(|ui| {
                         ui.add(
                             TextEdit::singleline(&mut s.currency)
                                 .char_limit(3)

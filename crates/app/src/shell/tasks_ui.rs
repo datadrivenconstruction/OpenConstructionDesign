@@ -512,7 +512,7 @@ pub(crate) fn body(
         ui.painter().galley(r.min, g, col);
         resp.on_hover_text(title);
         if let Some(fold) = fold {
-            ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if shell_kit::chevron_button(ui, th, false, &c.t("job.minimize")).clicked() {
                     *fold = true;
                 }

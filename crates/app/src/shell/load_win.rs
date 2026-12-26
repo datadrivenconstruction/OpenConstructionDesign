@@ -485,7 +485,7 @@ fn footer(
     act: &mut Option<Act>,
 ) {
     let size = Vec2::new(ui.available_width(), ui.spacing().interact_size.y);
-    let lay = crate::ui_kit::from_far_end(ui);
+    let lay = egui::Layout::right_to_left(egui::Align::Center);
     ui.allocate_ui_with_layout(size, lay, |ui| match end {
         None if v.cancellable => {
             let label = if v.cancelling {

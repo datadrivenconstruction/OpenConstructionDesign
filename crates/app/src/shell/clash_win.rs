@@ -1114,7 +1114,7 @@ impl EditorApp {
             .open(&mut open)
             .esc_closes(w.job.is_none() && w.motion.is_none())
             .show(ctx, |ui| {
-                crate::ui_kit::columns(ui, 2, |cols| {
+                ui.columns(2, |cols| {
                     for (i, ui) in cols.iter_mut().enumerate() {
                         let (title, s) = if i == 0 {
                             (t("clash.set_a"), &mut w.a)
@@ -1424,7 +1424,7 @@ impl EditorApp {
                 for (gi, (g, rows)) in groups.iter().enumerate() {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(g).strong());
-                        ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.label(RichText::new(rows.len().to_string()).color(th.sem().text_secondary));
                         });
                     });

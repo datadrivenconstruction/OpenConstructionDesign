@@ -1090,7 +1090,7 @@ fn form_window(
                     .show(ui, &th);
             }
             ui.separator();
-            ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if f.tab == Tab::Cover {
                     let why = tab_block(Tab::Cover, &f.hosts).map(|key| k.tr(key));
                     cover =

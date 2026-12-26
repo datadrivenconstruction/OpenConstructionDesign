@@ -81,7 +81,7 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
                         let [cr, cg, cb] = c.rgb();
                         ui.painter().rect_filled(r, 2.0, Color32::from_rgb(cr, cg, cb));
                         name(ui, crate::tr(&c.label_key(), &[]));
-                        ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.label(area(v));
                         });
                     });
@@ -113,7 +113,7 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
                 ] {
                     ui.horizontal(|ui| {
                         name(ui, crate::tr(k, &[]));
-                        ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.label(v.map(area).unwrap_or_else(|| "-".into()));
                         });
                     });
@@ -140,7 +140,7 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
 fn name(ui: &mut egui::Ui, text: String) {
     let w = (ui.available_width() - VALUE_W).max(SWATCH);
     let h = ui.spacing().interact_size.y;
-    ui.allocate_ui_with_layout(egui::vec2(w, h), egui::Layout::top_down(crate::ui_kit::text_side(ui)), |ui| {
+    ui.allocate_ui_with_layout(egui::vec2(w, h), egui::Layout::top_down(egui::Align::Min), |ui| {
         ui.set_width(w);
         ui.add(egui::Label::new(text).wrap());
     });

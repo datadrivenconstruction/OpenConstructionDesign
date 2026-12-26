@@ -85,7 +85,7 @@ pub fn picker(
     let refs: Vec<&str> = items.iter().map(String::as_str).collect();
     let mut cur = sel;
     let mut changed = false;
-    crate::ui_kit::column(ui, |ui| {
+    ui.vertical(|ui| {
         caption(ui, th, title);
         changed = widgets::field::dropdown_h(ui, th, id, &mut cur, &refs, None, None).changed();
     });

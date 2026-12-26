@@ -223,7 +223,7 @@ pub(super) fn pick_row(ui: &mut egui::Ui, th: &Theme, label: &str, salt: &str, s
 
 /// Right-aligned primary Apply; true when clicked.
 fn apply_row(ui: &mut egui::Ui, th: &Theme, label: &str) -> bool {
-    ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         Button::primary(label).show(ui, th).clicked()
     })
     .inner
@@ -480,7 +480,7 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
                     if widgets::checkbox(ui, &th, &mut on, &l.name).changed() {
                         ctx_act = Some(crate::site_ctx::Act::Show(l.id, on));
                     }
-                    ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if kit::danger_button(ui, cat.t("topo.btn.delete"), true).clicked() {
                             ctx_act = Some(crate::site_ctx::Act::Remove(l.id));
                         }
@@ -544,7 +544,7 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
                 p.thickness = p.thickness.max(MIN_THICK);
                 text_row(ui, &th, cat, "topo.prop.material", &mut p.material);
                 ui.horizontal(|ui| {
-                    ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         props_apply = Button::primary(&cat.t("topo.btn.apply")).show(ui, &th).clicked();
                         del_topo = kit::danger_button(ui, cat.t("topo.btn.delete"), true).clicked();
                     });
@@ -591,7 +591,7 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
                 for (pid, name, _) in &it.pads {
                     let rep = it.reports.iter().find(|r| r.pad == *pid);
                     ui.horizontal(|ui| {
-                        ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             let tip = cat.t("topo.btn.delete_pad");
                             let r = widgets::with_icons(ctx, |icons| {
                                 widgets::icon_button(ui, icons, &th, "delete", false, &tip)

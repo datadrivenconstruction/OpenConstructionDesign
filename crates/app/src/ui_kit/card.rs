@@ -143,7 +143,7 @@ pub fn count_tiles(ui: &mut egui::Ui, items: &[(usize, String, bool)]) {
     let ru = crate::ui_lang_now();
     let nf = NumberFormat::for_lang(crate::flag_lang(ru));
     let warn = ui.visuals().warn_fg_color;
-    crate::ui_kit::columns(ui, items.len().max(1), |cols| {
+    ui.columns(items.len().max(1), |cols| {
         for (col, (n, label, is_warn)) in cols.iter_mut().zip(items) {
             let color = if *is_warn {
                 warn

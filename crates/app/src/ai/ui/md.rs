@@ -921,7 +921,7 @@ fn block(ui: &mut Ui, cx: &Cx<'_>, b: &MdBlock, id: (usize, usize)) {
                     font,
                     secondary,
                 );
-                crate::ui_kit::column(ui, |ui| spans_ui(ui, cx, spans, Role::Body, primary));
+                ui.vertical(|ui| spans_ui(ui, cx, spans, Role::Body, primary));
             });
         }
         MdBlock::Quote(spans) => {
