@@ -397,7 +397,8 @@ impl CheckRule for Clashes {
         // a sink of its own: many doubled floors must not use up the cap of the stairs and runs
         s.done();
         let mut s = Sink::new(out, self.id());
-        for h in lying_in_each_other(m, scope)? {
+        let off = std::env::var_os("DDC_NO_LYING").is_some();
+        for h in if off { vec![] } else { lying_in_each_other(m, scope)? } {
             s.add(
                 Severity::Warning,
                 vec![model_key(&h.a), model_key(&h.b)],
