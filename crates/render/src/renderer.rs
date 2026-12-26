@@ -1248,6 +1248,8 @@ pub struct Renderer {
     shadow_clear: Option<Option<wgpu::RenderPipeline>>,
     /// The scene has leaves.
     leafy: bool,
+    scene_serial: u64,
+    elem_boxes: Option<(u64, std::sync::Arc<[crate::scene::Aabb]>)>,
     work: Work,
     /// Benchmark: an idle frame is redrawn, otherwise the idle phase would measure empty frames.
     pub redraw_at_rest: bool,
@@ -1646,6 +1648,8 @@ impl Renderer {
             shadow_drawn: Default::default(),
             shadow_clear: None,
             leafy: leafy(scene),
+            scene_serial: scene.serial(),
+            elem_boxes: None,
             work: Work::default(),
             redraw_at_rest: false,
             view: 0,
@@ -1757,6 +1761,12 @@ impl Renderer {
         }
         self.reveal_rev = rev;
         self.anim.state.set(frame);
+    }
+
+    /// Boxes of the elements (`Scene::element_boxes`) of the scene with this serial: a timeline step
+    /// then draws only the shadow maps it reaches. Those of another scene are not used.
+    pub fn set_element_boxes(&mut self, serial: u64, boxes: std::sync::Arc<[crate::scene::Aabb]>) {
+        self.elem_boxes = Some((serial, boxes));
     }
 
     /// Rows of the animation texture; 1 is the idle stand-in.
@@ -1908,6 +1918,8 @@ impl Renderer {
         self.cut.set(device, &scene.cut_lines);
         self.bounds = scene.bounds;
         self.leafy = leafy(scene);
+        self.scene_serial = scene.serial();
+        self.elem_boxes = self.elem_boxes.take().filter(|(s, _)| *s == scene.serial());
         self.grade = scene.grade();
         self.unrest();
     }
@@ -2788,7 +2800,9 @@ impl Renderer {
             // pictures that are kept (`set_all_edges`) never read an older map
             let hold = self.cpu && self.chunks.moving() && self.chunks.inst_edge_px > 0.0;
             let old = self.shadow_key.as_ref();
-            redraw = crate::shadow_maps::plan(&mut self.shadow_drawn, old, &shadow_now, &mut u, eye, self.leafy, hold);
+            let boxes = self.elem_boxes.as_ref().filter(|(s, _)| *s == self.scene_serial).map(|(_, b)| &b[..]);
+            let bodies = crate::shadow_maps::Bodies { pose: self.anim.state.shown(), boxes };
+            redraw = crate::shadow_maps::plan(&mut self.shadow_drawn, bodies, old, &shadow_now, &mut u, eye, self.leafy, hold);
             self.shadow_key = Some(crate::shadow_maps::ShadowKey { csm: u.csm, ..shadow_now });
             self.shadow_base = Some(crate::shadow_maps::ShadowKey { csm: u.csm, ..shadow_base });
         } else if let Some(k) = self.shadow_key.filter(|k| k.csm_far[3] > 1.5) {

@@ -240,12 +240,16 @@ pub fn rows_alloc(n: usize) -> u32 {
     rows_used(n).next_power_of_two().min(ROW)
 }
 
+/// Places and opacities of the elements; none: every element as in the static scene.
+pub type Pose = Option<std::sync::Arc<[ElemAnim]>>;
+
 /// Reveal frame without a device: element count, change counter and the data to upload.
 #[derive(Default)]
 pub struct AnimState {
     count: u32,
     generation: u32,
     pending: Option<Vec<f32>>,
+    shown: Pose,
 }
 
 impl AnimState {
@@ -255,6 +259,7 @@ impl AnimState {
             Some((a, t)) if !a.is_empty() => {
                 self.count = a.len().min(MAX_ELEMS) as u32;
                 self.pending = Some(pack(a, t));
+                self.shown = Some(a[..self.count as usize].into());
             }
             _ => {
                 if self.count == 0 {
@@ -262,9 +267,14 @@ impl AnimState {
                 }
                 self.count = 0;
                 self.pending = None;
+                self.shown = None;
             }
         }
         self.generation = self.generation.wrapping_add(1);
+    }
+
+    pub fn shown(&self) -> &Pose {
+        &self.shown
     }
 
     /// Number of timeline elements; 0 — no reveal.

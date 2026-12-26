@@ -279,6 +279,47 @@ fn a_still_view_shows_a_changed_shadow() {
     }
 }
 
+/// A step draws only the maps the changed element casts into, with the picture of a renderer that
+/// draws them all: the tower stands outside the near map, the post in both.
+#[test]
+fn a_timeline_step_draws_only_the_maps_it_changes() {
+    const POST_ELEMENT: usize = 3;
+    let s = site(ALL);
+    let (Some(mut v), Some(mut every)) = (views(&s, false), views(&s, false)) else {
+        return gpu_skipped("no picture");
+    };
+    v.r.set_element_boxes(s.serial(), s.element_boxes());
+    for w in [&mut v, &mut every] {
+        for _ in 0..3 {
+            shot(w, 18.0);
+        }
+    }
+    let mut last = shot(&mut v, 18.0);
+    let at = |z, alpha| ElemAnim { offset: [0.0, 0.0, z], alpha };
+    for (what, element, pose, maps) in [
+        ("tower half there", TOWER_ELEMENT, at(0.0, 0.5), 1),
+        ("tower raised", TOWER_ELEMENT, at(9.0, 1.0), 1),
+        ("tower gone", TOWER_ELEMENT, at(0.0, 0.0), 1),
+        ("tower back, post raised", POST_ELEMENT, at(1.0, 1.0), 2),
+        ("post gone", POST_ELEMENT, at(0.0, 0.0), 2),
+    ] {
+        let mut a = [ElemAnim::REST; 8];
+        a[element] = pose;
+        let mut drawn = [0; 2];
+        let mut got = vec![];
+        for (w, n) in [&mut v, &mut every].into_iter().zip(&mut drawn) {
+            let before = w.r.shadow_maps();
+            w.r.set_reveal(Some((&a, &[ElemTint::NONE; 8])));
+            got.push(shot(w, 18.0));
+            *n = w.r.shadow_maps() - before;
+        }
+        assert_eq!(drawn, [maps, 2], "{what}");
+        assert_eq!(pixels_off(&got[0], &got[1]), 0, "{what}");
+        assert!(pixels_off(&got[0], &last) > 0, "{what}: something is seen");
+        last = got.swap_remove(0);
+    }
+}
+
 /// Each pane owes its own maps: the one that turned is exact in its next frame at rest, beside a
 /// still pane and after another pane was drawn alone.
 #[test]

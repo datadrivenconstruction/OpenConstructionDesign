@@ -5,7 +5,9 @@
 
 use crate::cascades::MAX_CASCADES;
 use crate::renderer::FrameUniforms;
-use glam::Vec3;
+use crate::reveal::{ElemAnim, Pose};
+use crate::scene::Aabb;
+use glam::{Mat4, Vec3};
 
 /// What the shadow map depends on: if unchanged, the frame does not redraw it.
 #[derive(Clone, Copy, PartialEq)]
@@ -50,10 +52,54 @@ impl Casters {
     }
 }
 
+/// Where the timeline has the elements now, and their boxes in the static scene. Without the
+/// boxes a step draws every map.
+#[derive(Clone, Copy)]
+pub(crate) struct Bodies<'a> {
+    pub pose: &'a Pose,
+    pub boxes: Option<&'a [Aabb]>,
+}
+
+impl Bodies<'_> {
+    /// Boxes of the casters that differ from `old`, where they were and where they are.
+    fn moved(&self, old: &Pose) -> Option<Vec<Aabb>> {
+        let boxes = self.boxes?;
+        let at = |p: &Pose, e: usize| p.as_ref().and_then(|p| p.get(e)).copied().unwrap_or(ElemAnim::REST);
+        let mut out = vec![];
+        for (e, b) in boxes.iter().enumerate().filter(|(_, b)| !b.is_empty()) {
+            let (was, is) = (at(old, e), at(self.pose, e));
+            if was != is {
+                // an element faded out casts nothing
+                out.extend([was, is].iter().filter(|a| a.alpha > 0.0).map(|a| {
+                    let by = Vec3::from(a.offset);
+                    Aabb { min: b.min + by, max: b.max + by }
+                }));
+            }
+        }
+        Some(out)
+    }
+}
+
+/// Some box reaches into the light camera's square; how deep it lies does not matter.
+fn reaches(cam: &[[f32; 4]; 4], boxes: &[Aabb]) -> bool {
+    // packed vertices lie a hair beside the box
+    const SLACK: f32 = 0.02;
+    let m = Mat4::from_cols_array_2d(cam);
+    boxes.iter().any(|b| {
+        let (c, h) = ((b.min + b.max) * 0.5, (b.max - b.min) * 0.5 + SLACK);
+        let mid = m.transform_point3(c);
+        let half = m.x_axis.abs() * h.x + m.y_axis.abs() * h.y + m.z_axis.abs() * h.z;
+        // written so that a NaN counts as inside
+        !(mid.x.abs() > 1.0 + half.x || mid.y.abs() > 1.0 + half.y)
+    })
+}
+
 /// The atlas as it was last drawn.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Drawn {
     casters: Casters,
+    /// A map left alone by a step holds none of the elements that moved in it.
+    pose: Pose,
     /// The eye each map was drawn for: the gaps of a leafy crown turn with it (`leaf_cut`).
     eye: [Vec3; MAX_CASCADES],
     /// Some map is older than the frame's camera asks for.
@@ -74,8 +120,10 @@ pub(crate) type Redraw = [bool; MAX_CASCADES];
 
 /// `old`: the key the atlas was drawn with. `hold`: while only the camera moves the near maps stay
 /// as they are, and what they miss is read from the last map, which covers everything visible.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn plan(
     drawn: &mut Drawn,
+    bodies: Bodies,
     old: Option<&ShadowKey>,
     now: &ShadowKey,
     u: &mut FrameUniforms,
@@ -85,15 +133,17 @@ pub(crate) fn plan(
 ) -> Redraw {
     let casters = Casters::of(u, leafy);
     let n = now.csm_far[3] as usize;
-    let old = old.filter(|k| n > 1 && k.same_scene(now) && drawn.casters == casters);
+    let others = Casters { timeline: casters.timeline, ..drawn.casters };
+    let old = old.filter(|k| n > 1 && k.same_scene(now) && others == casters);
+    let stepped = if drawn.casters == casters { Some(vec![]) } else { old.and_then(|_| bodies.moved(&drawn.pose)) };
     let mut redraw = [true; MAX_CASCADES];
     drawn.held = false;
-    if let Some(k) = old {
+    if let (Some(k), Some(stepped)) = (old, stepped) {
         redraw = [false; MAX_CASCADES];
         for i in 0..n {
             let turned = leafy && drawn.eye[i] != eye;
             let moved = k.csm[i] != u.csm[i];
-            redraw[i] = if hold { moved && i + 1 == n } else { moved || turned };
+            redraw[i] = if hold { moved && i + 1 == n } else { moved || turned } || reaches(&k.csm[i], &stepped);
             if !redraw[i] {
                 drawn.held |= moved || turned;
                 u.csm[i] = k.csm[i];
@@ -101,6 +151,7 @@ pub(crate) fn plan(
         }
     }
     drawn.casters = casters;
+    drawn.pose = bodies.pose.clone();
     for (e, _) in drawn.eye.iter_mut().zip(redraw).filter(|(_, r)| *r) {
         *e = eye;
     }
@@ -188,15 +239,17 @@ mod tests {
         }
     }
 
+    const STILL: Bodies = Bodies { pose: &None, boxes: None };
+
     /// A frame after one with the cameras `(1, 5)` and the eye at the origin.
     fn next(now: &ShadowKey, eye: Vec3, leafy: bool, hold: bool) -> (Redraw, bool, f32) {
         let mut drawn = Drawn::default();
         let mut u = FrameUniforms::new(&crate::OrbitCamera::default(), 1.0, None);
         let first = key(1.0, 5.0);
         u.csm = first.csm;
-        assert_eq!(plan(&mut drawn, None, &first, &mut u, Vec3::ZERO, leafy, hold), [true; MAX_CASCADES]);
+        assert_eq!(plan(&mut drawn, STILL, None, &first, &mut u, Vec3::ZERO, leafy, hold), [true; MAX_CASCADES]);
         u.csm = now.csm;
-        let r = plan(&mut drawn, Some(&first), now, &mut u, eye, leafy, hold);
+        let r = plan(&mut drawn, STILL, Some(&first), now, &mut u, eye, leafy, hold);
         (r, drawn.held, u.csm[0][0][0])
     }
 
@@ -226,10 +279,10 @@ mod tests {
             let mut u = FrameUniforms::new(&crate::OrbitCamera::default(), 1.0, None);
             u.csm = k.csm;
             u.wind = [0.06, 1.0, 0.0, 0.0];
-            plan(&mut drawn, None, &k, &mut u, Vec3::ZERO, leafy, hold);
+            plan(&mut drawn, STILL, None, &k, &mut u, Vec3::ZERO, leafy, hold);
             u.wind[1] = 2.0;
             assert!(!drawn.stale(&u));
-            assert_eq!(plan(&mut drawn, Some(&k), &k, &mut u, Vec3::ZERO, leafy, hold), want, "leaves {leafy}");
+            assert_eq!(plan(&mut drawn, STILL, Some(&k), &k, &mut u, Vec3::ZERO, leafy, hold), want, "leaves {leafy}");
             u.tone[3] = 1.0 - u.tone[3];
             assert!(drawn.stale(&u), "another style");
         }
@@ -248,5 +301,49 @@ mod tests {
         ] {
             assert_eq!(next(&now, Vec3::X, false, true), ([true; MAX_CASCADES], false, 2.0));
         }
+    }
+
+    /// Two maps side by side over x 0..2 and 10..12, each two metres wide; the third over both.
+    #[test]
+    fn a_timeline_step_draws_only_the_maps_it_reaches() {
+        let cam = |x: f32, half: f32| (Mat4::from_scale(Vec3::new(1.0 / half, 1.0 / half, 0.01)) * Mat4::from_translation(Vec3::new(-x, 0.0, 0.0))).to_cols_array_2d();
+        let k = ShadowKey { csm: [cam(1.0, 1.0), cam(11.0, 1.0), cam(6.0, 20.0)], csm_far: [1.0, 5.0, 9.0, 3.0], ..key(1.0, 5.0) };
+        let cube = |x: f32| Aabb { min: Vec3::new(x - 0.2, -0.2, 0.0), max: Vec3::new(x + 0.2, 0.2, 3.0) };
+        let boxes = [Aabb::EMPTY, cube(1.0), cube(11.0), cube(6.0)];
+        let pose = |e: usize, a: ElemAnim| -> Pose {
+            let mut v = [ElemAnim::REST; 4];
+            v[e] = a;
+            Some(v[..].into())
+        };
+        let off = |x: f32, alpha| ElemAnim { offset: [x, 0.0, 0.0], alpha };
+        let step = |from: &Pose, to: &Pose, boxes: Option<&[Aabb]>, wind: bool| {
+            let mut drawn = Drawn::default();
+            let mut u = FrameUniforms::new(&crate::OrbitCamera::default(), 1.0, None);
+            u.csm = k.csm;
+            u.sel_n[3] = 1;
+            plan(&mut drawn, Bodies { pose: from, boxes }, None, &k, &mut u, Vec3::ZERO, wind, false);
+            u.sel_n[3] = 2;
+            u.wind[0] = if wind { 0.06 } else { 0.0 };
+            assert!(drawn.stale(&u));
+            let r = plan(&mut drawn, Bodies { pose: to, boxes }, Some(&k), &k, &mut u, Vec3::ZERO, wind, false);
+            assert!(!drawn.stale(&u), "one step, one frame");
+            r
+        };
+        let b = Some(&boxes[..]);
+        for (what, from, to, want) in [
+            ("gone from the first", None, pose(1, off(0.0, 0.0)), [true, false, true]),
+            ("half there in the second", None, pose(2, off(0.0, 0.5)), [false, true, true]),
+            ("beside both", None, pose(3, off(0.5, 1.0)), [false, false, true]),
+            ("into the first", None, pose(3, off(-5.0, 1.0)), [true, false, true]),
+            ("out of the first", pose(3, off(-5.0, 1.0)), None, [true, false, true]),
+            ("moved while not there", pose(1, off(0.0, 0.0)), pose(1, off(9.0, 0.0)), [false; 3]),
+            ("a tint alone", pose(1, off(0.0, 0.5)), pose(1, off(0.0, 0.5)), [false; 3]),
+            ("no mesh of its own", None, pose(0, off(1.0, 1.0)), [false; 3]),
+        ] {
+            assert_eq!(step(&from, &to, b, false), want, "{what}");
+        }
+        let gone = pose(1, off(0.0, 0.0));
+        assert_eq!(step(&None, &gone, None, false), [true; 3], "no boxes");
+        assert_eq!(step(&None, &gone, b, true), [true; 3], "leaves sway in every map");
     }
 }

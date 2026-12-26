@@ -550,10 +550,12 @@ impl Viewport {
             crate::pointcloud::frame_for(eye.to_array(), clip)
         };
         #[cfg(feature = "gui")]
+        let boxes = self.reveal.as_ref().map(|_| (scene.serial(), scene.element_boxes()));
+        #[cfg(feature = "gui")]
         ui.painter()
             .add(egui_wgpu::Callback::new_paint_callback(
                 rect,
-                Draw(u, px, fx, self.sel_set.clone(), self.slot, self.reveal.clone(), points),
+                Draw(u, px, fx, self.sel_set.clone(), self.slot, self.reveal.clone(), points, boxes),
             ));
         #[cfg(not(feature = "gui"))]
         let _ = (u, px, fx);
@@ -748,6 +750,7 @@ struct Draw(
     u32,
     Option<(u64, std::sync::Arc<crate::reveal::Frame>)>,
     Option<ddc_render::points::PointFrame>,
+    Option<(u64, std::sync::Arc<[ddc_render::Aabb]>)>,
 );
 
 #[cfg(feature = "gui")]
@@ -765,6 +768,9 @@ impl egui_wgpu::CallbackTrait for Draw {
             r.set_fx(self.2);
             r.set_selection(self.3.clone());
             r.set_points(self.6.clone());
+            if let Some((serial, b)) = &self.7 {
+                r.set_element_boxes(*serial, b.clone());
+            }
             match &self.5 {
                 Some((rev, f)) => r.set_reveal_rev(*rev, Some((&f.anim[..], &f.tint[..]))),
                 None => r.set_reveal_rev(0, None),
