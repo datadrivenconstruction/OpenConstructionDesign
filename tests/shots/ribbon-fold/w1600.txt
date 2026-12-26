@@ -1,0 +1,15 @@
+size 1600x900
+scale 1
+icon-style solid
+tab arch
+frames 20
+shot arch_1600.png
+tab modify
+frames 20
+shot modify_1600.png
+click-demo wall
+key ctrl+a
+frames 10
+tab modify
+frames 20
+shot walls_1600.png
