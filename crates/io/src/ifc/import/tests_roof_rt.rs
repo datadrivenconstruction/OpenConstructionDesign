@@ -614,3 +614,33 @@ fn a_join_comes_back_with_the_roof_taken_from_the_file() {
         assert_eq!(joins(&dst), 0, "{schema:?} {:?}", last.warnings);
     }
 }
+
+/// The second import of 4N roofs walks about four times the rows of N, not sixteen.
+#[test]
+fn a_second_import_grows_with_the_roofs_not_their_square() {
+    let steps = |n: i32| {
+        let src = {
+            let mut m = model(|_, _, _| {});
+            let spec = |i: i32| {
+                let (x, y) = (f64::from(i % 20) * 15.0, f64::from(i / 20) * 15.0);
+                let ring = vec![(x, y), (x + 10.0, y), (x + 10.0, y + 8.0), (x, y + 8.0)];
+                RoofKind::Footprint { ring, slopes: vec![Some(35.0), None, Some(35.0), None], mansard: None }
+            };
+            let level = m.add_level("L2", 12.0).unwrap();
+            let layer = LayerSpec { material: "Timber".into(), thickness: 0.2 };
+            let slab_type = m.add_slab_type("Cold roof", &[layer]).unwrap();
+            for i in 0..n {
+                add(&mut m, level, slab_type, 3.0, spec(i));
+            }
+            m
+        };
+        let t = text(&src, SCHEMAS[0]);
+        let mut dst = read(&t);
+        dst.count_sql().unwrap();
+        ddc_model::sql_count::take();
+        import_ifc(&mut dst, t.as_bytes()).unwrap();
+        ddc_model::sql_count::take().steps
+    };
+    let (small, big) = (steps(40), steps(160));
+    assert!(big < 6 * small, "steps: {small} for 40 roofs, {big} for 160");
+}
