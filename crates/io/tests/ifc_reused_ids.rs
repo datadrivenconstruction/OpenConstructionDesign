@@ -306,7 +306,9 @@ impl Drop for Dir {
 fn a_wall_brought_back_by_a_merge(read_between: bool) {
     let d = Dir::new(if read_between { "merge-read" } else { "merge" });
     let mut p = empty();
-    [0.0, 20.0, 40.0].map(|y| wall(&mut p, y, 3.0));
+    for y in [0.0, 20.0, 40.0] {
+        wall(&mut p, y, 3.0);
+    }
     let file = export_ifc(&p).unwrap();
     let mut mine = d.open("mine.ddc");
     read(&mut mine, &file);
@@ -439,7 +441,9 @@ fn an_older_project_with_a_deleted_grid() {
 #[test]
 fn changes_name_a_deleted_element_by_its_own_id() {
     let mut p = empty();
-    [0.0, 6.0].map(|y| wall(&mut p, y, 3.0));
+    for y in [0.0, 6.0] {
+        wall(&mut p, y, 3.0);
+    }
     let file = export_ifc(&p).unwrap();
     let mut m = opened(&file);
     let last = ids(&m, "wall")[1];

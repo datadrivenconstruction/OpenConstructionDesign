@@ -20,6 +20,7 @@ fn rect(y: f64) -> Vec<(f64, f64)> {
 struct Project {
     m: Model,
     hosts: [i64; 2],
+    ctype: i64,
     comps: Vec<i64>,
     kind: &'static str,
 }
@@ -58,15 +59,7 @@ impl Project {
                 m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.0, fascia: 0.0, kind }).unwrap()
             }
         });
-        let mut p = Project { m, hosts, comps: vec![], kind };
-        for (host, x) in [(0, 2.0), (0, 5.0), (1, 3.0)] {
-            p.put(host, x);
-        }
-        p
-    }
-
-    fn put(&mut self, host: usize, x: f64) {
-        let hosting = match self.kind {
+        let hosting = match kind {
             "wall" => "wall",
             "slab" => "floor",
             "ceiling" => "ceiling",
@@ -79,11 +72,19 @@ impl Project {
         );
         let q = ddc_model::family_compose::prepare_text(&def);
         assert!(q.ok(), "{}", q.problems_text());
-        let family = self.m.define_family_json(&q.def.to_string()).unwrap().unwrap().0;
-        let ctype = self.m.comp_types(family).unwrap()[0].0;
+        let family = m.define_family_json(&q.def.to_string()).unwrap().unwrap().0;
+        let ctype = m.comp_types(family).unwrap()[0].0;
+        let mut p = Project { m, hosts, ctype, comps: vec![], kind };
+        for (host, x) in [(0, 2.0), (0, 5.0), (1, 3.0)] {
+            p.put(host, x);
+        }
+        p
+    }
+
+    fn put(&mut self, host: usize, x: f64) {
         let level = self.m.sql().query_row("SELECT id FROM level", [], |r| r.get(0)).unwrap();
         let y = if self.kind == "wall" { 0.1 } else { 1.0 + 6.0 * host as f64 };
-        let mut s = CompSpec::at(level, ctype, x, y);
+        let mut s = CompSpec::at(level, self.ctype, x, y);
         s.host = on(self.kind, self.hosts[host]);
         self.comps.push(self.m.add_component(&s).unwrap());
     }
