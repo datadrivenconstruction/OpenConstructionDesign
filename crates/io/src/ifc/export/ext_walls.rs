@@ -134,10 +134,14 @@ fn flag(v: &Value) -> Option<bool> {
 
 /// Explicit model value of the flag, if any (a value equal to the computed marker is not).
 pub fn explicit(model: &Model, wall: i64) -> Option<bool> {
-    let p = model.props("wall", wall).ok()?;
+    try_explicit(model, wall).ok().flatten()
+}
+
+/// [`explicit`] that tells a failed read from a wall without a value.
+pub fn try_explicit(model: &Model, wall: i64) -> Result<Option<bool>, ddc_model::Error> {
+    let p = model.props("wall", wall)?;
     let get = |k: &str| p.iter().find(|x| x.0 == k).and_then(|x| flag(&x.1));
-    let v = get(KEY)?;
-    (get(COMPUTED) != Some(v)).then_some(v)
+    Ok(get(KEY).filter(|v| get(COMPUTED) != Some(*v)))
 }
 
 /// Wall of a level: id, axis ends, bulge, first layer offset, total thickness.
@@ -328,8 +332,17 @@ fn level_geoms(model: &Model, level: i64, only: Option<i64>) -> Result<Vec<WallG
 /// The flag [`wall_flags`] gives `wall`, from the regions of its level alone
 /// (`Model::wall_regions`). `None`: no such wall on the level, or it has no wall type.
 pub fn wall_flag_in(model: &Model, level: i64, wall: i64, regions: &[Region]) -> Option<bool> {
-    let geoms = level_geoms(model, level, Some(wall)).ok()?;
-    resolve(model, regions, &geoms).get(&wall).copied()
+    try_wall_flag_in(model, level, wall, regions).ok().flatten()
+}
+
+/// [`wall_flag_in`] that tells a failed read from a wall without a flag.
+pub fn try_wall_flag_in(model: &Model, level: i64, wall: i64, regions: &[Region]) -> Result<Option<bool>, String> {
+    let given = try_explicit(model, wall).map_err(|e| e.to_string())?;
+    let geoms = level_geoms(model, level, Some(wall))?;
+    let regions = RegionIndex::new(regions);
+    Ok(geoms.iter().find(|g| g.0 == wall).map(|&(_, a, b, bulge, o0, total)| {
+        given.unwrap_or_else(|| is_external(&regions, a, b, bulge, o0, total))
+    }))
 }
 
 #[cfg(test)]
