@@ -702,6 +702,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
             N|MEMBRANE|MOLDING|NOTDEFINED|ROOFING|SKIRTINGBOARD|SLEEVING|TOPPING|USERDEF\
             INED|WRAPPING"),
     ]),
+    ("IFCCSGSOLID", [
+        Some("x"),
+        Some("x"),
+        Some("x"),
+    ]),
     ("IFCCURTAINWALL", [
         Some("s;r;?s;?s;?s;?r;?r;?s"),
         Some("s;?r;?s;?s;?s;?r;?r;?s;?e=NOTDEFINED|USERDEFINED"),
