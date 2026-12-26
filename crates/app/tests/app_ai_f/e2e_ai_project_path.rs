@@ -401,6 +401,10 @@ fn a_stair_head_stands_clear_of_the_parapet() {
         rule.run(&m, &ddc_model::checks::CheckScope::All, &mut found).unwrap();
         let walls: Vec<_> = found.iter().filter(|f| f.msg_key.starts_with("ai.check.wall_")).map(|f| (f.msg_key, f.elements.clone())).collect();
         assert!(walls.is_empty(), "{name}: {walls:?}");
+        // the parapet left beside the head stands whole: nothing trims it to the roof
+        let pieces = "SELECT count(*), count(top_profile) FROM wall WHERE base_offset > 1 AND height < 2";
+        let (n, trimmed): (i64, i64) = m.sql().query_row(pieces, [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert!(n > 0 && trimmed == 0, "{name}: {trimmed} of {n} parapet pieces trimmed");
         drop(m);
         let _ = std::fs::remove_file(&out);
     }
