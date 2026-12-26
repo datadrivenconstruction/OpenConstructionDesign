@@ -511,7 +511,11 @@ fn issues(
     }
     if logic::allow_large_offer(&plan.issues, &plan.main_issues, plan.allow_large) {
         let mut on = plan.allow_large;
-        if kit::checkbox(ui, th, &mut on, &cat.t("ai.plan.limit_allow")).changed() {
+        let label = match logic::deletion_count(&plan.issues, &plan.main_issues) {
+            Some(n) => cat.tf("ai.plan.delete_allow", &[("n", &n)]),
+            None => cat.t("ai.plan.limit_allow"),
+        };
+        if kit::checkbox(ui, th, &mut on, &label).changed() {
             acts.push(Action::AllowLarge(on));
         }
     }

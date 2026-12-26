@@ -71,7 +71,7 @@ fn a_theatre_added_on_one_storey_leaves_the_other_levels_alone() {
     let results = tool_results(&provider);
     let (last, err) = results.last().unwrap();
     assert!(!err, "{last}");
-    apply_and_check(&mut s, &mut ed);
+    apply_revision_and_check(&mut s, &mut ed);
 
     for (k, t) in TABLES.iter().enumerate() {
         assert_eq!(ids_off(&ed, t, level), before[k], "{t}: ids of the other levels");

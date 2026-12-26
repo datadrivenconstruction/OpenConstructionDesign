@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "টেমপ্লেট “{name}” নিয়ন্ত্রণ করে: {fields}",
  "view_gfx.vv.detail": "ডিটেইল স্তর",
  "view_gfx.vv.thin": "সরু লাইন",
+ "view_gfx.vv.marks": "সীমাবদ্ধতার চিহ্ন",
  "view_gfx.vv.tab.categories": "শ্রেণি",
  "view_gfx.vv.tab.filters": "ফিল্টার",
  "view_gfx.vv.category": "শ্রেণি",

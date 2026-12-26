@@ -771,18 +771,22 @@ impl Model {
 
     /// Whether a terrain comes from map elevation tiles, under whatever name.
     pub fn has_map_terrain(&self) -> Result<bool, Error> {
-        let sql = "SELECT EXISTS(SELECT 1 FROM toposolid t WHERE substr(t.name,1,length(?1))=?1 \
-             OR EXISTS(SELECT 1 FROM prop p WHERE p.kind='toposolid' AND p.ref=t.id AND p.key=?2))";
-        Ok(self.db.query_row(sql, params![MAP_TERRAIN, MAP_TERRAIN_PROP], |r| r.get(0))?)
+        self.read_cached("has_map_terrain", 0, 0, || {
+            let sql = "SELECT EXISTS(SELECT 1 FROM toposolid t WHERE substr(t.name,1,length(?1))=?1 \
+                 OR EXISTS(SELECT 1 FROM prop p WHERE p.kind='toposolid' AND p.ref=t.id AND p.key=?2))";
+            Ok(self.db.query_row(sql, params![MAP_TERRAIN, MAP_TERRAIN_PROP], |r| r.get(0))?)
+        })
     }
 
     /// Terrains: (id, name).
     pub fn toposolids(&self) -> Result<Vec<(i64, String)>, Error> {
-        let mut st = self
-            .db
-            .prepare_cached("SELECT id, name FROM toposolid ORDER BY id")?;
-        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
-        Ok(rows.collect::<Result<_, _>>()?)
+        self.read_cached("toposolids", 0, 0, || {
+            let mut st = self
+                .db
+                .prepare_cached("SELECT id, name FROM toposolid ORDER BY id")?;
+            let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            Ok(rows.collect::<Result<_, _>>()?)
+        })
     }
 
     pub fn toposolid(&self, id: i64) -> Result<TopoSpec, Error> {

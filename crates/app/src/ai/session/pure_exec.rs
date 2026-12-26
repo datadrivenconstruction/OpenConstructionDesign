@@ -132,7 +132,7 @@ impl PureRun {
         // tests with one tag run at the same time: each run needs its own file
         static RUNS: AtomicU64 = AtomicU64::new(0);
         let n = RUNS.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("ddc-pure-{tag}-{}-{n}.ddc", std::process::id()));
+        let path = ddc_model::temp_dir().join(format!("ddc-pure-{tag}-{}-{n}.ddc", ddc_model::process_id()));
         let _ = std::fs::remove_file(&path);
         ed.model.snapshot_to(&path).expect("snapshot");
         let cfg = SessionCfg {

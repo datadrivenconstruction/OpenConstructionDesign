@@ -1115,25 +1115,27 @@ impl Model {
 
     /// Sets: (id, name, sheets in order).
     pub fn sheet_sets(&self) -> Result<Vec<(i64, String, Vec<i64>)>, Error> {
-        let sets: Vec<(i64, String)> = {
-            let mut st = self
-                .db
-                .prepare("SELECT id, name FROM sheet_set ORDER BY name, id")?;
-            let v = st
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-                .collect::<Result<_, _>>()?;
-            v
-        };
-        sets.into_iter()
-            .map(|(id, name)| {
-                let s = ids(
-                    &self.db,
-                    "SELECT sheet FROM sheet_set_item WHERE sheet_set=?1 ORDER BY idx",
-                    id,
-                )?;
-                Ok((id, name, s))
-            })
-            .collect()
+        self.read_cached("sheet_sets", 0, 0, || {
+            let sets: Vec<(i64, String)> = {
+                let mut st = self
+                    .db
+                    .prepare("SELECT id, name FROM sheet_set ORDER BY name, id")?;
+                let v = st
+                    .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                    .collect::<Result<_, _>>()?;
+                v
+            };
+            sets.into_iter()
+                .map(|(id, name)| {
+                    let s = ids(
+                        &self.db,
+                        "SELECT sheet FROM sheet_set_item WHERE sheet_set=?1 ORDER BY idx",
+                        id,
+                    )?;
+                    Ok((id, name, s))
+                })
+                .collect()
+        })
     }
 
     /// Auto-set: one sheet per level in `levels` (from template `tpl`: format, stamp, first

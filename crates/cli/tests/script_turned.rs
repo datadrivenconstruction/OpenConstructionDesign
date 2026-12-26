@@ -382,11 +382,38 @@ fn cut_bodies_reopen_undo_and_export() {
     near(result_volume(&m), cut, 1e-9, "reopened");
     assert!(old >= 65, "an older build cannot read a solid mass");
 
+    // position of the cut body as drawn here
+    let result = m.mass_measures().unwrap().iter().map(|x| x.mass).max().unwrap();
+    let (lo, hi) = m.mass(result).unwrap().form.eval().unwrap().bbox().unwrap();
+    let drawn = [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z];
+    // the cut mass is its parts and their result: as many forms as drawn, and no mesh
+    let forms = m.mass_measures().unwrap().len();
+    // the result has the volume and the place of the original
+    let same = |b: &Model, what: &str| {
+        let all = b.mass_measures().unwrap();
+        assert_eq!(all.len(), forms, "{what}: forms");
+        near(result_volume(b), cut, 2e-3, what);
+        let result = all.iter().map(|x| x.mass).max().unwrap();
+        let (lo, hi) = b.mass(result).unwrap().form.eval().unwrap().bbox().unwrap();
+        let at = [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z];
+        assert!((0..6).all(|i| (at[i] - drawn[i]).abs() <= 2e-3), "{what}: {at:?} against {drawn:?}");
+        assert!(b.imported_meshes(None).unwrap().is_empty(), "{what}: a mesh besides the form");
+    };
+
     let (text, _) = export_ifc_with(&m, &IfcOptions::default()).unwrap();
-    let mut back = Model::open(":memory:").unwrap();
+    assert_eq!(text.matches("'DDC_MassForm'").count(), 1, "one element in the file");
+    let path = dir.join("back.ddc");
+    let mut back = Model::open(path.to_str().unwrap()).unwrap();
     import_ifc(&mut back, text.as_bytes()).unwrap();
+    same(&back, "imported");
+    // the body in the file itself, as another program reads it (without the mark)
+    let foreign = text.replace("'DDC_MassForm'", "'Foreign_Mass'");
+    assert_ne!(foreign, text);
+    let mut other = Model::open(":memory:").unwrap();
+    import_ifc(&mut other, foreign.as_bytes()).unwrap();
+    assert!(other.mass_measures().unwrap().is_empty());
     // signed volume of each imported body
-    let volumes: Vec<f64> = back
+    let volumes: Vec<f64> = other
         .imported_meshes(None)
         .unwrap()
         .iter()
@@ -396,6 +423,18 @@ fn cut_bodies_reopen_undo_and_export() {
         })
         .collect();
     assert!(volumes.iter().any(|v| (v - cut).abs() <= 2e-3), "no body of {cut} in {volumes:?}");
+    drop(back);
+    let mut back = Model::open(path.to_str().unwrap()).unwrap();
+    same(&back, "imported and reopened");
+    back.add_level("L9", 9.0).unwrap();
+    back.undo().unwrap();
+    same(&back, "after an undo");
+
+    let (again, _) = export_ifc_with(&back, &IfcOptions::default()).unwrap();
+    assert_eq!(again.matches("'DDC_MassForm'").count(), 1, "one element exported again");
+    let mut third = Model::open(":memory:").unwrap();
+    import_ifc(&mut third, again.as_bytes()).unwrap();
+    same(&third, "exported again");
 
     let (set, _) = ddc_io::meshx::MeshSet::from_model(&m).unwrap();
     let file = dir.join("cut.stp");

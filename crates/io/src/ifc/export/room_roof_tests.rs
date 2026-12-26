@@ -9,6 +9,10 @@ use super::super::{export_ifc, export_ifc_with, import_ifc, validate_ifc, IfcOpt
 use ddc_model::{LayerSpec, Model, RoofKind, RoofSpec, RoomSpec, WallSpec};
 
 fn attic() -> (Model, i64) {
+    attic_under(vec![Some(35.0), None, Some(35.0), None], None)
+}
+
+fn attic_under(slopes: Vec<Option<f64>>, mansard: Option<(f64, Option<f64>)>) -> (Model, i64) {
     let mut m = Model::open(":memory:").unwrap();
     let level = m.add_level("L0", 1.5).unwrap();
     let layer = |n: &str, t: f64| LayerSpec { material: n.into(), thickness: t };
@@ -19,8 +23,7 @@ fn attic() -> (Model, i64) {
         m.add_wall(&WallSpec { a: ring[i], b: ring[(i + 1) % 4], level, base_offset: 0.0, height: 6.0, wall_type, offset0: None }).unwrap();
     }
     let room = m.add_room(&RoomSpec { level, name: "Attic".into(), number: "1".into(), point: (5.0, 4.0), height: 6.0 }).unwrap();
-    let slopes = vec![Some(35.0), None, Some(35.0), None];
-    m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.4, fascia: 0.0, kind: RoofKind::Footprint { ring, slopes, mansard: None } }).unwrap();
+    m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.4, fascia: 0.0, kind: RoofKind::Footprint { ring, slopes, mansard } }).unwrap();
     (m, room)
 }
 
@@ -85,6 +88,21 @@ fn a_space_under_a_gable_has_the_body_its_volume_states() {
     let (_, h, _) = read(&t.replace("'DDC_SpaceQuantities'", "'Other'"));
     let ridge = 3.0 - 0.2 / a.cos() + a.tan() * 4.0;
     assert!((h - ridge).abs() < 1e-3, "height {h}, the body ends at {ridge}");
+}
+
+/// Under a mansard the room table, the figure in the file and the body are one number.
+#[test]
+fn a_space_under_a_mansard_has_the_volume_of_the_room_table() {
+    let (m, room) = attic_under(vec![Some(70.0); 4], Some((1.5, Some(25.0))));
+    let want = m.room_quantities(room).unwrap().unwrap().volume;
+    let t = export_ifc(&m).unwrap();
+    let rep = validate_ifc(t.as_bytes());
+    assert!(rep.is_clean(), "{}", rep.brief(12));
+    let (v, closed) = body(&t);
+    assert!(closed && (v - want).abs() < 1e-3, "body {v} vs {want}, closed: {closed}");
+    let stated = t.lines().filter(|l| l.contains("IFCQUANTITYVOLUME('NetVolume'") || l.contains("IFCQUANTITYVOLUME('GrossVolume'"));
+    let stated: Vec<f64> = stated.filter_map(|l| numbers(l.split_once("Volume',").unwrap().1).last().copied()).collect();
+    assert!(stated.iter().any(|s| (s - want).abs() < 1e-3), "no figure is {want}: {stated:?}");
 }
 
 /// The figure in the file and the body agree in an export right after opening a project whose

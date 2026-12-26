@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "Шаблонът „{name}“ управлява: {fields}",
  "view_gfx.vv.detail": "Ниво на детайлност",
  "view_gfx.vv.thin": "Тънки линии",
+ "view_gfx.vv.marks": "Знаци за ограничения",
  "view_gfx.vv.tab.categories": "Категории",
  "view_gfx.vv.tab.filters": "Филтри",
  "view_gfx.vv.category": "Категория",

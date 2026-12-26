@@ -520,7 +520,7 @@ impl Model {
         // each wall belongs to the smallest outline around its footprint (islands inside rooms)
         let mut walls: Vec<std::collections::BTreeSet<i64>> =
             vec![Default::default(); shapes.len()];
-        for (wall, _, rings, _, _) in &lw.layers {
+        for (wall, _, rings, ..) in &lw.layers {
             for ring in rings {
                 let Some(p) = ddc_geom::rooms::interior_point(&[ring.as_slice()]) else {
                     continue;

@@ -579,7 +579,12 @@ impl Editor {
         let bulges: Vec<f64> = ws.iter().map(|w| w.bulge).collect();
         let ids: Vec<i64> = ws.iter().map(|w| w.id).collect();
         let prefs = self.model.join_prefs(&ids).unwrap_or_default();
-        Ok(footprints(&strips, &bulges, &prefs, strips.len()))
+        let mut out = footprints(&strips, &bulges, &prefs, strips.len());
+        let cut = crate::plan_range::range(self).cut;
+        for (i, rings) in super::crossed_outlines(&self.model, &ids, &strips, &bulges, &prefs, cut) {
+            out[i] = rings;
+        }
+        Ok(out)
     }
 
     pub fn toggle_underlay(&mut self) {

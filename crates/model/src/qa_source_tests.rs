@@ -89,10 +89,10 @@ fn shared_rows_baseline() {
     let m = Model::open(":memory:").unwrap();
     put(&m, "ifc:A", "k", "C:/a.ifc", 1);
     assert_eq!(m.shared_rows_changed("ifc:A").unwrap(), None, "no baseline recorded");
-    note_shared_base(m.sql(), "ifc:A").unwrap();
+    note_shared_base(m.sql(), &mut crate::ops::Snapshots::new(), "ifc:A").unwrap();
     assert_eq!(m.shared_rows_changed("ifc:A").unwrap(), Some(false));
     assert_eq!(m.shared_rows_changed("ifc:other").unwrap(), None);
     // noting twice is harmless
-    note_shared_base(m.sql(), "ifc:A").unwrap();
+    note_shared_base(m.sql(), &mut crate::ops::Snapshots::new(), "ifc:A").unwrap();
     assert_eq!(m.shared_rows_changed("ifc:A").unwrap(), Some(false));
 }

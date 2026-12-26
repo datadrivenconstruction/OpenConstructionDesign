@@ -141,24 +141,26 @@ impl Model {
     /// the cut plane, else the cut plus the storey height below the level (3 m on a single
     /// level). A level between floor and cut (a landing, a ramp top) cannot end the range.
     pub fn plan_default_top(&self, level: i64, cut: f64) -> Result<f64, Error> {
-        let mut st = self.db.prepare_cached("SELECT id, elevation FROM level")?;
-        let lv: Vec<(i64, f64)> = st
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-            .collect::<Result<_, _>>()?;
-        let Some(&(_, el)) = lv.iter().find(|l| l.0 == level) else {
-            return Err(Error::Invalid(format!("level {level} not found")));
-        };
-        let els = || lv.iter().map(|l| l.1);
-        let above = els().filter(|e| *e > el + cut + 1e-6).fold(f64::INFINITY, f64::min);
-        let below = els().filter(|e| *e < el - 1e-6).fold(f64::NEG_INFINITY, f64::max);
-        let top = if above.is_finite() {
-            above - el
-        } else if below.is_finite() {
-            cut + (el - below)
-        } else {
-            cut + 3.0
-        };
-        Ok(top.max(cut))
+        self.read_cached("plan_default_top", level, cut.to_bits() as i64, || {
+            let mut st = self.db.prepare_cached("SELECT id, elevation FROM level")?;
+            let lv: Vec<(i64, f64)> = st
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<Result<_, _>>()?;
+            let Some(&(_, el)) = lv.iter().find(|l| l.0 == level) else {
+                return Err(Error::Invalid(format!("level {level} not found")));
+            };
+            let els = || lv.iter().map(|l| l.1);
+            let above = els().filter(|e| *e > el + cut + 1e-6).fold(f64::INFINITY, f64::min);
+            let below = els().filter(|e| *e < el - 1e-6).fold(f64::NEG_INFINITY, f64::max);
+            let top = if above.is_finite() {
+                above - el
+            } else if below.is_finite() {
+                cut + (el - below)
+            } else {
+                cut + 3.0
+            };
+            Ok(top.max(cut))
+        })
     }
 
     /// The range of a level when it differs from the default one (set here, in the view
@@ -248,13 +250,14 @@ impl Model {
             let elev: f64 = db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |x| {
                 x.get(0)
             })?;
-            let (walls, joined) = crate::views::load_walls(db, level, elev, Tol::default())?;
+            let (walls, joined, crossed) = crate::views::load_walls(db, level, elev, Tol::default())?;
             for (i, w) in walls.iter().enumerate() {
                 if !over.contains(&w.id) {
                     continue;
                 }
-                for pr in joined.rings[i].iter().flatten() {
-                    let ring = pr.tessellate(CHORD_SAG);
+                let rings = joined.rings[i].iter().enumerate();
+                let rings = rings.flat_map(|(l, ps)| ps.iter().map(move |p| (l, p.tessellate(CHORD_SAG))));
+                for ring in rings.flat_map(|(l, r)| ddc_geom::crossing::outline_through(&r, l, &crossed[i])) {
                     for k in 0..ring.len() {
                         let (a, b) = (ring[k], ring[(k + 1) % ring.len()]);
                         v.prims.push(ViewPrim::Edge {

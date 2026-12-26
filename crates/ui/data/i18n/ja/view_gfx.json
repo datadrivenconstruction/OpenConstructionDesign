@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "テンプレート「{name}」が制御: {fields}",
  "view_gfx.vv.detail": "詳細度",
  "view_gfx.vv.thin": "細線",
+ "view_gfx.vv.marks": "拘束マーク",
  "view_gfx.vv.tab.categories": "カテゴリ",
  "view_gfx.vv.tab.filters": "フィルタ",
  "view_gfx.vv.category": "カテゴリ",

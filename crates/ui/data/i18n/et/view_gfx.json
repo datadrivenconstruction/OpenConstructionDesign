@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "Mall „{name}“ juhib: {fields}",
  "view_gfx.vv.detail": "Detailsuse tase",
  "view_gfx.vv.thin": "Õhukesed jooned",
+ "view_gfx.vv.marks": "Piirangute märgid",
  "view_gfx.vv.tab.categories": "Kategooriad",
  "view_gfx.vv.tab.filters": "Filtrid",
  "view_gfx.vv.category": "Kategooria",

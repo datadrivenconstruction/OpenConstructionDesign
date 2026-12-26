@@ -45,6 +45,10 @@ pub mod query_count {
     }
 
     fn hit(sql: &str) {
+        // asked once per frame by `keep_reads`; it reads no table
+        if sql == crate::read_cache::OTHERS {
+            return;
+        }
         N.with(|n| n.set(n.get() + 1));
         LOG.with(|l| {
             let mut l = l.borrow_mut();
@@ -126,6 +130,7 @@ mod assembly;
 pub mod refusal;
 mod ai_option;
 mod ai_plan;
+mod read_cache;
 mod analytical;
 mod analytical_keys;
 mod annot;
@@ -368,6 +373,9 @@ pub mod din277;
 mod finishes;
 #[cfg(test)]
 mod finishes_roof_tests;
+mod wall_cross;
+#[cfg(test)]
+mod wall_cross_tests;
 mod wall_edit;
 mod zones;
 pub use wall_edit::{put_layer_roles, WallChange, WallExtras};
@@ -544,7 +552,10 @@ pub use boundary_link::{
     LinkedEdge,
 };
 pub use annot_text::AnnoBatchItem;
-pub use edge_host::{host_kind as railing_host_kind, take_loose_railings, Anchor as EdgeAnchor, EdgeHost};
+pub use edge_host::{
+    host_kind as railing_host_kind, put_back_on_edge, railing_on_edge, take_loose_railings, Anchor as EdgeAnchor,
+    EdgeHost, RailingOnEdge,
+};
 pub use bulk::{new_level_ref, Edit};
 pub use find_text::{
     find_spans, replace_report, replaced_text, FindField, FindHit, FindOpts, HitKey, ReplaceReport,
@@ -963,6 +974,8 @@ pub struct Model {
     pub(crate) struct_cache: struct_ext::Cache,
     /// Cache of roof edge solids until the next file change.
     pub(crate) memo: roof_edge::Memo,
+    /// Reads of a window frame until the next write (`read_cached`).
+    reads: read_cache::Reads,
     /// Index for partial recompute of derived tables (`regen`).
     pub(crate) regen: regen::Index,
     /// Rebar bars until the next file change.
@@ -1201,6 +1214,7 @@ impl Model {
             tracker,
             struct_cache: Default::default(),
             memo: Default::default(),
+            reads: Default::default(),
             regen: Default::default(),
             rebar_cache: Default::default(),
             net_cache: Default::default(),

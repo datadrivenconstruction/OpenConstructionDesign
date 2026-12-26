@@ -300,10 +300,8 @@ pub fn project_key(ed: &crate::editor::Editor) -> String {
     if ed.project.work_path().is_some() {
         return String::new();
     }
-    ed.model
-        .sql()
-        .query_row("PRAGMA database_list", [], |r| r.get::<_, String>(2))
-        .unwrap_or_default()
+    let file = || -> Result<_, ddc_model::Error> { Ok(ed.model.sql().query_row("PRAGMA database_list", [], |r| r.get::<_, String>(2))?) };
+    ed.model.read_cached("project_file", 0, 0, file).unwrap_or_default()
 }
 
 /// The project changed: load its defaults and selection sets.

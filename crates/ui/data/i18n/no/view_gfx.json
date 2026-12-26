@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "Malen «{name}» styrer: {fields}",
  "view_gfx.vv.detail": "Detaljnivå",
  "view_gfx.vv.thin": "Tynne linjer",
+ "view_gfx.vv.marks": "Føringsmerker",
  "view_gfx.vv.tab.categories": "Kategorier",
  "view_gfx.vv.tab.filters": "Filtre",
  "view_gfx.vv.category": "Kategori",

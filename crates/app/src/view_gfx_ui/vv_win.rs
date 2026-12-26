@@ -215,6 +215,7 @@ fn rebase_gfx(base: &ViewGfx, draft: &ViewGfx, stored: &ViewGfx, typed: bool) ->
     let (categories, c3) = rebase_map(&base.categories, &draft.categories, &stored.categories);
     let (grids_3d, c6) = rebase_one(&base.grids_3d, &draft.grids_3d, &stored.grids_3d);
     let (show_loads, c7) = rebase_one(&base.show_loads, &draft.show_loads, &stored.show_loads);
+    let (hide_marks, c8) = rebase_one(&base.hide_marks, &draft.hide_marks, &stored.hide_marks);
     let (filters, c4) = rebase_one(&base.filters, &draft.filters, &stored.filters);
     let (range, c5) = if typed && draft.range == base.range {
         (draft.range, stored.range != base.range)
@@ -227,12 +228,13 @@ fn rebase_gfx(base: &ViewGfx, draft: &ViewGfx, stored: &ViewGfx, typed: bool) ->
         categories,
         grids_3d,
         show_loads,
+        hide_marks,
         filters,
         range,
         // not edited here: the model's
         render: stored.render.clone(),
     };
-    (g, c1 || c2 || c3 || c4 || c5 || c6 || c7)
+    (g, c1 || c2 || c3 || c4 || c5 || c6 || c7 || c8)
 }
 
 /// One edited value laid over the model: the edit when there is one, else the model's value;
@@ -592,6 +594,15 @@ fn head_ui(ui: &mut egui::Ui, st: &mut Win) {
                 st.dirty = true;
             }
         });
+        if !matches!(st.view, Some(ViewKey::ThreeD)) {
+            crate::off_why::gate(ui, !locked(st, TemplateField::Categories), "locked", |ui| {
+                let mut on = !st.draft.hide_marks;
+                if widgets::checkbox(ui, &th, &mut on, &t("view_gfx.vv.marks")).changed() {
+                    st.draft.hide_marks = !on;
+                    st.dirty = true;
+                }
+            });
+        }
     });
 }
 

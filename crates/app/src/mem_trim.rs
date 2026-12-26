@@ -112,7 +112,7 @@ mod tests {
         let top = blocks.pop();
         drop(blocks);
         let held = resident().unwrap();
-        let t = std::time::Instant::now();
+        let t = web_time::Instant::now();
         trim();
         let (left, took) = (resident().unwrap(), t.elapsed());
         eprintln!("heap trim: {} -> {} MB in {took:?}", held >> 20, left >> 20);

@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "Mẫu “{name}” điều khiển: {fields}",
  "view_gfx.vv.detail": "Mức chi tiết",
  "view_gfx.vv.thin": "Nét mảnh",
+ "view_gfx.vv.marks": "Dấu ràng buộc",
  "view_gfx.vv.tab.categories": "Hạng mục",
  "view_gfx.vv.tab.filters": "Bộ lọc",
  "view_gfx.vv.category": "Hạng mục",

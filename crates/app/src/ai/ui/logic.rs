@@ -466,7 +466,8 @@ pub fn sorted_issues(issues: &[PlanIssue]) -> Vec<&PlanIssue> {
 
 /// A warning that goes behind the card's notes line. A run left not connected stays in view.
 pub fn folds(issue: &PlanIssue) -> bool {
-    issue.level == IssueLevel::Warn && !issue.text_key.starts_with("ai.issue.torn")
+    let asked = ["ai.issue.torn", "ai.issue.runs_"].iter().any(|k| issue.text_key.starts_with(k));
+    issue.level == IssueLevel::Warn && !asked
 }
 
 /// Whether the card offers the large-plan confirm: the size cap is the only thing in the way
@@ -477,9 +478,17 @@ pub fn allow_large_offer(
     allow_large: bool,
 ) -> bool {
     let all = || issues.iter().chain(main_issues);
-    let size = |i: &PlanIssue| matches!(i.text_key, "ai.issue.too_large" | "ai.issue.delete_large" | "ai.issue.torn_many");
+    let size = |i: &PlanIssue| matches!(i.text_key, "ai.issue.too_large" | "ai.issue.delete_large" | "ai.issue.mass_delete" | "ai.issue.torn_many");
     let block = |i: &&PlanIssue| i.level == IssueLevel::Block;
     allow_large || (all().filter(block).any(size) && all().filter(block).all(size))
+}
+
+/// How many elements the plan's confirm lets it delete, when deleting is what asks for it.
+pub fn deletion_count(issues: &[PlanIssue], main_issues: &[PlanIssue]) -> Option<String> {
+    let mass = crate::ai::receipt::mass_blocked(issues).or_else(|| crate::ai::receipt::mass_blocked(main_issues));
+    let size = |i: &&PlanIssue| matches!(i.text_key, "ai.issue.delete_large" | "ai.issue.delete_allowed");
+    mass.map(|m| m.0.to_string())
+        .or_else(|| issues.iter().chain(main_issues).find(size).and_then(|i| i.args.first().cloned()))
 }
 
 /// Per kind, in the `+ ~ −` order.
@@ -1581,11 +1590,28 @@ mod tests {
         let big = [iss(IssueLevel::Block, "ai.issue.too_large")];
         let other = [iss(IssueLevel::Block, "ai.issue.conflict")];
         assert!(!allow_large_offer(&other, &big, false));
+        let mass = [iss(IssueLevel::Block, "ai.issue.mass_delete"), iss(IssueLevel::Block, "ai.issue.delete_large")];
+        assert!(allow_large_offer(&mass, &[], false), "the card's own confirm lifts a mass deletion");
         let wipe = [iss(IssueLevel::Block, "ai.issue.wipe")];
         assert!(!allow_large_offer(&[], &wipe, false));
         assert!(!allow_large_offer(&[], &[], false));
         let warn = [iss(IssueLevel::Warn, "ai.issue.too_large")];
         assert!(!allow_large_offer(&warn, &[], false));
+    }
+
+    #[test]
+    fn a_deletion_is_confirmed_under_words_that_name_it_and_its_count() {
+        let n = |key| {
+            let mut i = iss(IssueLevel::Block, key);
+            i.args = vec!["214".into(), "500".into()];
+            deletion_count(&[], &[i])
+        };
+        for key in ["ai.issue.delete_large", "ai.issue.delete_allowed"] {
+            assert_eq!(n(key).as_deref(), Some("214"), "{key}");
+        }
+        assert_eq!(n("ai.issue.too_large"), None, "a large plan that deletes nothing keeps its own words");
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        assert_eq!(cat.tf("ai.plan.delete_allow", &[("n", "214")]), "Allow deleting 214 elements");
     }
 
     #[test]

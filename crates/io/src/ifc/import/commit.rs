@@ -343,6 +343,9 @@ impl<'a> Linker<'a> {
             self.snaps.save(self.db, t, c, id)?;
         }
         self.snaps.save(self.db, "prop", "ref", id)?;
+        if kind == "railing" {
+            self.snaps.save_over(self.db, "railing_host", "railing", id)?;
+        }
         self.pending = Some((kind, id, before));
         Ok(Some(id))
     }
@@ -486,15 +489,25 @@ impl<'a> Linker<'a> {
         if parent.is_empty() {
             return Ok(());
         }
+        let old: Vec<(i64, String, String)> = self
+            .db
+            .prepare_cached("SELECT rowid, part, guid FROM ext_part WHERE source=?1 AND parent=?2 ORDER BY rowid")?
+            .query_map(params![self.source, parent], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<Result<_, _>>()?;
+        let new: Vec<&(String, String)> = parts.iter().filter(|p| !self.guids.contains(p.1.as_str())).collect();
+        if old.iter().map(|o| (&o.1, &o.2)).eq(new.iter().map(|p| (&p.0, &p.1))) {
+            return Ok(());
+        }
+        self.snaps.watermark(self.db, "ext_part")?;
+        for o in &old {
+            self.snaps.save(self.db, "ext_part", "rowid", o.0)?;
+        }
         exec(
             self.db,
             "DELETE FROM ext_part WHERE source=?1 AND parent=?2",
             params![self.source, parent],
         )?;
-        for (key, g) in parts {
-            if self.guids.contains(g.as_str()) {
-                continue;
-            }
+        for (key, g) in new {
             exec(
                 self.db,
                 "INSERT OR REPLACE INTO ext_part(source,parent,part,guid) VALUES (?1,?2,?3,?4)",
@@ -657,6 +670,16 @@ impl<'a> Linker<'a> {
             }
         }
         Ok(())
+    }
+
+    /// Whether the path the file gave row `id` just now differs from the one of the last import.
+    fn path_changed_in_file(&mut self, kind: &'static str, index: usize, id: i64) -> Result<bool, Error> {
+        let theirs = ddc_model::source::kids_text(self.db, kind, id)?.map(serde_json::Value::String);
+        let was = match self.guid(kind, index) {
+            Some(g) => self.merge.base_value(self.db, g, "kids")?,
+            None => None,
+        };
+        Ok(was.is_some() && was != theirs)
     }
 
     /// [`Self::done`] of a row on `host` (table, column of the row, id). A host that stays deleted
@@ -921,20 +944,30 @@ fn write_params(
 
 fn layered_type(
     db: &Connection,
+    snaps: &mut Snapshots,
     table: &str,
     layer_table: &str,
     fk: &str,
     t: &super::PType,
 ) -> Result<i64, Error> {
-    let same: Option<i64> = db
-        .query_row(
-            &format!("SELECT id FROM {table} WHERE name=?1"),
-            [&t.name],
-            |r| r.get(0),
-        )
-        .optional()?;
-    if let Some(i) = same {
-        let mut st = db.prepare(&format!(
+    // the type of that name, then those an earlier import had to number: "W (2)", "W (3)"
+    let mut same: Vec<(u32, i64)> = vec![];
+    {
+        let mut st = db.prepare_cached(&format!(
+            "SELECT id, substr(name, length(?1)+1) FROM {table} WHERE substr(name, 1, length(?1))=?1"
+        ))?;
+        let mut found = st.query([&t.name])?;
+        while let Some(r) = found.next()? {
+            let rest: String = r.get(1)?;
+            let number = rest.strip_prefix(" (").and_then(|x| x.strip_suffix(')')).and_then(|x| x.parse().ok());
+            if let Some(n) = if rest.is_empty() { Some(0) } else { number } {
+                same.push((n, r.get(0)?));
+            }
+        }
+    }
+    same.sort_unstable();
+    for (_, i) in same {
+        let mut st = db.prepare_cached(&format!(
             "SELECT material, thickness FROM {layer_table} WHERE {fk}=?1 ORDER BY pos"
         ))?;
         let ls: Vec<(String, f64)> = st
@@ -954,8 +987,8 @@ fn layered_type(
             params![id, pos as i64, m, th],
         )?;
     }
-    if t.roles.iter().any(Option::is_some) {
-        ddc_model::put_layer_roles(db, id, &t.roles)?;
+    if table == "wall_type" {
+        ddc_model::put_layer_roles(db, snaps, id, &t.roles)?;
     }
     Ok(id)
 }
@@ -1214,6 +1247,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         c.set_total(pl.elems.len() as u64);
         c.set(0);
     }
+    snaps.track_free_ids(db)?;
     add_materials(db, snaps, pl)?;
     #[cfg(debug_assertions)]
     for e in &pl.elems {
@@ -1222,6 +1256,21 @@ pub(in crate::ifc) fn commit_with_ctl(
     let source = isrc::namespace(db, pl)?;
     let mut merge = Merge::new(&source, policy);
     merge.begin(db, snaps)?;
+    // tables beside those every wall batch marks; undo removes the rows above the mark
+    for (table, written) in [
+        ("stair", !pl.stairs.is_empty()),
+        ("railing", !pl.railings.is_empty()),
+        ("railing_vertex", !pl.railings.is_empty()),
+        ("ramp", !pl.ramps.is_empty()),
+        ("iso_footing", !pl.footings.is_empty()),
+        ("strip_footing", !pl.strip_footings.is_empty()),
+        ("brace", pl.members.iter().any(|m| m.table() == "brace")),
+        ("elem_type", !pl.etypes.is_empty()),
+    ] {
+        if written {
+            snaps.watermark(db, table)?;
+        }
+    }
     let mut linked = HashMap::new();
     {
         let mut st = db.prepare("SELECT guid, kind, ref FROM ext_ref WHERE source=?1")?;
@@ -1313,16 +1362,16 @@ pub(in crate::ifc) fn commit_with_ctl(
             )?;
         }
     }
-    crate::ifc::foreign::store(db, &lk.source, &pl.foreign)?;
+    crate::ifc::foreign::store(db, &mut *lk.snaps, &lk.source, &pl.foreign)?;
     let ty = pl
         .types
         .iter()
-        .map(|t| layered_type(db, "wall_type", "wall_type_layer", "wtype", t))
+        .map(|t| layered_type(db, &mut *lk.snaps, "wall_type", "wall_type_layer", "wtype", t))
         .collect::<Result<Vec<_>, _>>()?;
     let sty = pl
         .slab_types
         .iter()
-        .map(|t| layered_type(db, "slab_type", "slab_type_layer", "stype", t))
+        .map(|t| layered_type(db, &mut *lk.snaps, "slab_type", "slab_type_layer", "stype", t))
         .collect::<Result<Vec<_>, _>>()?;
 
     crate::ifc::laps::mark("c_setup");
@@ -1695,8 +1744,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         lk.done_on_host("comp", k, id, host)?;
         comp_ids.push(id);
         if let Some(opening) = c.fills.and_then(|o| opening_ids.get(&o)) {
-            lk.snaps.watermark(db, "opening_comp")?;
-            lk.snaps.save(db, "opening_comp", "opening", *opening)?;
+            lk.snaps.save_over(db, "opening_comp", "opening", *opening)?;
             lk.snaps.save(db, "opening_comp", "comp", id)?;
             exec(db, "INSERT OR REPLACE INTO opening_comp(opening, comp) VALUES (?1,?2)", params![opening, id])?;
         }
@@ -2057,6 +2105,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpStairSkipped", &[("why", &e.to_string())])),
         }
     }
+    let mut on_edge = vec![];
     for (k, p) in pl.railings.iter().enumerate() {
         let mut s = p.spec.clone();
         s.level = lv[p.level];
@@ -2070,8 +2119,16 @@ pub(in crate::ifc) fn commit_with_ctl(
             s.host = ddc_model::RailingHost::Stair { stair, side };
         }
         let ex = lk.existing("railing", k)?;
+        let edge = match ex {
+            Some(id) => ddc_model::railing_on_edge(db, id)?,
+            None => None,
+        };
         match ddc_model::put_railing(db, &s, ex) {
-            Ok(id) => lk.done("railing", k, id)?,
+            Ok(id) => {
+                let moved = edge.is_some() && lk.path_changed_in_file("railing", k, id)?;
+                lk.done("railing", k, id)?;
+                on_edge.extend(edge.map(|e| (k, id, e, moved)));
+            }
             Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpRailingSkipped", &[("why", &e.to_string())])),
         }
     }
@@ -2088,6 +2145,16 @@ pub(in crate::ifc) fn commit_with_ctl(
             Ok(id) => lk.done("ramp", k, id)?,
             Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpRampSkipped", &[("why", &e.to_string())])),
         }
+    }
+    // every host is written now: the edge is compared as the file leaves it
+    for (k, id, edge, moved) in on_edge {
+        let what = match ddc_model::put_back_on_edge(db, id, &edge)? {
+            Some(true) if moved => "the file moves this railing, it stays on the edge it was put on here",
+            Some(_) => continue,
+            None => "the file moves this railing, it no longer follows the edge it was put on here",
+        };
+        let guid = lk.guid("railing", k).unwrap_or_default();
+        lk.sync.warnings.push(format!("'{guid}': {what}"));
     }
     for (k, p) in pl.solids.iter().enumerate() {
         let mut s = p.spec.clone();

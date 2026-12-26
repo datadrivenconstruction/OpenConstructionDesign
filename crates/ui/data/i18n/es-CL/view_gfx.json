@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "Controles de la plantilla “{name}”: {fields}",
  "view_gfx.vv.detail": "Nivel de detalle",
  "view_gfx.vv.thin": "Líneas finas",
+ "view_gfx.vv.marks": "Marcas de restricción",
  "view_gfx.vv.tab.categories": "Categorías",
  "view_gfx.vv.tab.filters": "Filtros",
  "view_gfx.vv.category": "Categoría",

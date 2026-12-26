@@ -82,6 +82,10 @@ struct Part<'a> {
     made: &'a [usize],
     circuits: &'a [usize],
     above: i64,
+    /// The voids in walls and slabs go with this part.
+    voids: bool,
+    /// What is left after a refusal: voids are cut even with no run left to write.
+    retried: bool,
 }
 
 /// How the note on a replaced run begins: it is listed before, and beyond the limit of, the rest.
@@ -145,8 +149,8 @@ impl Part<'_> {
         let mut part = MepBuild {
             systems: self.build.systems.clone(),
             links: self.links.to_vec(),
-            sleeves: self.build.sleeves.clone(),
-            holes: self.build.holes.clone(),
+            sleeves: if self.voids { self.build.sleeves.clone() } else { vec![] },
+            holes: if self.voids { self.build.holes.clone() } else { vec![] },
             circuits: self.circuits.iter().map(|&i| self.build.circuits[i].clone()).collect(),
             retype: self.build.retype.clone(),
             above: self.above,
@@ -157,7 +161,7 @@ impl Part<'_> {
             part.runs.push(self.build.runs[*j].clone());
         }
         part.runs.extend(self.made.iter().map(|&j| self.build.runs[j].clone()));
-        if part.is_empty() {
+        if part.is_empty() && !(self.retried && !(part.sleeves.is_empty() && part.holes.is_empty())) {
             return Ok(vec![]);
         }
         // the links read the components' placement: settle the quantities the item holds back
@@ -372,6 +376,11 @@ pub(super) fn sync(
                 skip(cx, &r.table, r.id, &why);
                 sy.recs.entry(rel).or_insert(r);
             }
+            Some(_) if r.table == "mep_run" && cx.ed.model.is_pinned(&r.table, r.id)? => {
+                let why = format!("pinned: kept although the revision no longer has it in the {what}");
+                skip(cx, &r.table, r.id, &why);
+                sy.recs.entry(rel).or_insert(r);
+            }
             Some(_) => drop_run(cx, out, &r)?,
         }
     }
@@ -385,17 +394,40 @@ pub(super) fn sync(
             sy.prev.recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect();
         links.retain(|l| !stood.contains(&l.0));
     }
-    let part = Part { build: &build, links: &links, over: &over, made: &made, circuits: &circs, above };
+    let part = Part { build: &build, links: &links, over: &over, made: &made, circuits: &circs, above, voids: true, retried: false };
     let mut res = part.write(cx, out);
-    if res.is_err() && !(over.is_empty() && pinned.is_empty()) {
-        // refused in place: deleted and built anew
-        for (j, _, r) in over.drain(..).chain(pinned.drain(..)) {
-            drop_run(cx, out, &r)?;
-            made.push(j);
+    let mut refused: Vec<(Held, String)> = vec![];
+    if res.is_err() && !over.is_empty() {
+        // a refused run is found by halving and stays as stored: no other run pays for it
+        let mut systems = vec![];
+        let mut todo = vec![std::mem::take(&mut over)];
+        while let Some(mut some) = todo.pop() {
+            ddc_geom::cancel::check().map_err(|_| ddc_model::Error::Cancelled)?;
+            let part = Part { build: &build, links: &[], over: &some, made: &[], circuits: &[], above, voids: false, retried: false };
+            match part.write(cx, out) {
+                Ok(ids) => {
+                    systems.extend(ids);
+                    over.append(&mut some);
+                }
+                Err(e) if some.len() == 1 => refused.extend(some.pop().map(|h| (h, e.0))),
+                Err(_) => {
+                    let rest = some.split_off(some.len() / 2);
+                    todo.push(rest);
+                    todo.push(some);
+                }
+            }
         }
-        made.sort_unstable();
-        let part = Part { build: &build, links: &links, over: &over, made: &made, circuits: &circs, above };
-        res = part.write(cx, out);
+        let part = Part { build: &build, links: &links, over: &[], made: &made, circuits: &circs, above, voids: true, retried: true };
+        res = part.write(cx, out).map(|mut ids| {
+            ids.extend(systems);
+            ids
+        });
+    }
+    for ((_, rel, r), why) in refused {
+        skip(cx, &r.table, r.id, &format!("could not be updated, kept as it is: {why}"));
+        // the record as it was: the run is not the planned one
+        let was = sy.prev.recs.values().find(|x| x.table == r.table && x.id == r.id).cloned();
+        sy.recs.insert(rel, was.unwrap_or(r));
     }
     let expect = res?;
     for (t, id) in &expect {

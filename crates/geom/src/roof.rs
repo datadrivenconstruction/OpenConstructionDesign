@@ -1223,6 +1223,27 @@ impl Mitre {
             false => all.fold(f64::MIN, f64::max),
         }
     }
+
+    /// The part of a convex plan piece where plane `k` is the surface; the tie line itself is none.
+    fn part(&self, k: usize, piece: &[V2]) -> Option<Vec<V2>> {
+        let sign = if self.lower { 1.0 } else { -1.0 };
+        let mut part: Vec<V3> = piece.iter().map(|p| v3(p.x, p.y, 0.0)).collect();
+        for h in (0..self.planes.len()).filter(|&h| h != k) {
+            part = clip_by(&part, |p| {
+                let p = v2(p.x, p.y);
+                let d = sign * (self.z(h, p) - self.z(k, p));
+                // two planes tie along a hip, a triangle edge: rounding noise
+                // there would invent points on it
+                if d.abs() < 1e-9 {
+                    0.0
+                } else {
+                    d
+                }
+            });
+        }
+        let flat: Vec<V2> = part.iter().map(|p| v2(p.x, p.y)).collect();
+        (flat.len() >= 3 && poly::area(&flat).abs() >= 1e-9).then_some(flat)
+    }
 }
 
 pub(crate) fn plan(f: &RoofFace) -> Vec<V2> {
@@ -1384,16 +1405,24 @@ impl Roof {
     }
 
     /// The sloped faces as lids over a room: plan outline, top plane, underside plane (thickness
-    /// `t` along the normal, as `underside_at`).
+    /// `t` along the normal, as `underside_at`). Under a mitred roof a face is cut where the
+    /// underside passes from one offset plane to the next, which is not below the fold of the top.
     pub fn lids(&self, t: f64) -> Vec<crate::under_roof::Lid> {
+        let mitre = self.mitre(t);
         self.faces
             .iter()
             .filter(|f| f.sloped && f.pts.len() >= 3)
-            .map(|f| {
+            .flat_map(|f| {
                 let (n, o) = (newell(&f.pts), f.pts[0]);
                 let (a, b) = (-n.x / n.z, -n.y / n.z);
                 let c = o.z - a * o.x - b * o.y;
-                crate::under_roof::Lid { ring: plan(f), top: [a, b, c], under: [a, b, c - t * n.len() / n.z.abs()] }
+                let lid = |ring: Vec<V2>, under: [f64; 3]| crate::under_roof::Lid { ring, top: [a, b, c], under };
+                let Some(m) = &mitre else {
+                    return vec![lid(plan(f), [a, b, c - t * n.len() / n.z.abs()])];
+                };
+                let pieces = crate::under_roof::pieces(&plan(f));
+                let parts = pieces.iter().flat_map(|p| (0..m.planes.len()).filter_map(move |k| Some((m.part(k, p)?, m.planes[k]))));
+                parts.map(|(ring, under)| lid(ring, under)).collect()
             })
             .collect()
     }
@@ -1682,29 +1711,10 @@ impl Roof {
                 m.triangles.push(t);
                 m.face_of.push(fi as u32);
                 for k in 0..cells.planes.len() {
-                    let mut piece: Vec<V3> = tr.map(|i| v3(pl[i].x, pl[i].y, 0.0)).to_vec();
-                    for h in (0..cells.planes.len()).filter(|&h| h != k) {
-                        let sign = if cells.lower { 1.0 } else { -1.0 };
-                        piece = clip_by(&piece, |p| {
-                            let p = v2(p.x, p.y);
-                            let d = sign * (cells.z(h, p) - cells.z(k, p));
-                            // two planes tie along a hip, a triangle edge: rounding noise
-                            // there would invent points on it
-                            if d.abs() < 1e-9 {
-                                0.0
-                            } else {
-                                d
-                            }
-                        });
-                    }
-                    // the tie line itself is no piece
-                    let flat: Vec<V2> = piece.iter().map(|p| v2(p.x, p.y)).collect();
-                    if flat.len() < 3 || poly::area(&flat).abs() < 1e-9 {
-                        continue;
-                    }
+                    let Some(piece) = cells.part(k, &tr.map(|i| pl[i])) else { continue };
                     let mut ring: Vec<u32> = vec![];
                     for p in piece {
-                        let v = id(&mut m, v3(p.x, p.y, cells.z(k, v2(p.x, p.y))));
+                        let v = id(&mut m, v3(p.x, p.y, cells.z(k, p)));
                         if ring.last() != Some(&v) && ring.first() != Some(&v) {
                             ring.push(v);
                         }

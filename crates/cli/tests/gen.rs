@@ -76,13 +76,13 @@ fn fields_the_generator_cannot_use_are_listed_never_dropped() {
     let u = unsupported(&log);
     for p in [
         "/site/plot", "/site/setbacks_m/front", "/site/max_floors", "/quality_level",
-        "/structure/system", "/depth_level", "/country", "/massing/floors_below",
+        "/structure/system", "/depth_level", "/massing/floors_below",
         "/programme/spaces/0",
     ] {
         assert!(u.iter().any(|x| x == p || x.starts_with(&format!("{p}/"))), "{p} not reported: {u:?}");
     }
     // the used ones are not reported as unused
-    for p in ["/massing/floors_above", "/massing/lift", "/envelope/roof", "/programme/units/0/name", "/structure/foundation"] {
+    for p in ["/country", "/massing/floors_above", "/massing/lift", "/envelope/roof", "/programme/units/0/name", "/structure/foundation"] {
         assert!(!u.iter().any(|x| x == p), "{p} wrongly reported");
         assert!(log["mapped"].as_array().unwrap().iter().any(|m| m == p), "{p} not mapped");
     }

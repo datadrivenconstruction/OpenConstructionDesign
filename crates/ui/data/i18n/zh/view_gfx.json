@@ -63,6 +63,7 @@
  "view_gfx.vv.template_banner": "样板“{name}”控制:{fields}",
  "view_gfx.vv.detail": "详细程度",
  "view_gfx.vv.thin": "细线",
+ "view_gfx.vv.marks": "约束标记",
  "view_gfx.vv.tab.categories": "类别",
  "view_gfx.vv.tab.filters": "过滤器",
  "view_gfx.vv.category": "类别",

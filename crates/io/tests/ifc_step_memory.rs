@@ -230,6 +230,8 @@ fn the_ifc_save_holds_a_fraction_of_the_file_it_writes() {
     for (what, held, body) in worst {
         let most = if what == "solids" { 0.8 } else { 2.0 };
         assert!(held < most, "a save of {what} holds {held:.3} bytes per byte of the file");
+        // 1.13 with quantity names kept as numbers, 1.65 with a string per wall and name
+        assert!(what != "walls" || body < 1.4, "the body of {what} holds {body:.3} bytes per byte of the file");
         assert!(held < body * 1.1, "the post-pass of {what} holds {held:.3} per byte, the body {body:.3}");
     }
 }
