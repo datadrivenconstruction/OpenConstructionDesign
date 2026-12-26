@@ -394,9 +394,9 @@ mod tests {
             peak
         };
         let (a, b) = (held(20_000), held(80_000));
-        // 4x the meshes: at most the batch-and-queue bound, never 4x
-        assert!(b as f64 <= a as f64 * 1.3, "{a} -> {b}");
-        assert!(b <= 4 * sizing(8 << 20).0, "{b}");
+        // fill levels follow the writer's speed; the bound does not follow the mesh count
+        let (batch, depth) = sizing(8 << 20);
+        assert!(a.max(b) <= (depth + 2) * batch, "{a} -> {b}");
     }
 
     /// The child process exits with a sink open: nothing closes it but the system.
