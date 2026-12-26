@@ -81,6 +81,8 @@ struct Win {
     texts: Vec<String>,
     /// Where each can be seen, and whether that is all of it.
     seen: Vec<(String, Rect, bool)>,
+    /// The same texts whole, clip and shortening: a plain text needs no air as a button's does.
+    plain: Vec<(String, Rect, Rect, bool)>,
 }
 
 impl Win {
@@ -108,7 +110,7 @@ impl Win {
         }
         let ctx = ddc_ui::theme::headless_ctx();
         ctx.set_pixels_per_point(scale);
-        let mut w = Win { a, ctx, t: 1.0, size: egui::vec2(1600.0, 1000.0) / scale, texts: vec![], seen: vec![] };
+        let mut w = Win { a, ctx, t: 1.0, size: egui::vec2(1600.0, 1000.0) / scale, texts: vec![], seen: vec![], plain: vec![] };
         w.frame(vec![]);
         w
     }
@@ -124,12 +126,14 @@ impl Win {
         let out = self.ctx.clone().run(input, |c| self.a.ui(c, None));
         self.texts.clear();
         self.seen.clear();
+        self.plain.clear();
         for s in &out.shapes {
             texts(&s.shape, &mut self.texts);
             if let Shape::Text(t) = &s.shape {
                 let r = s.shape.visual_bounding_rect();
                 let whole = !t.galley.elided && s.clip_rect.contains_rect(r.expand(4.0));
                 self.seen.push((t.galley.text().to_owned(), r.intersect(s.clip_rect), whole));
+                self.plain.push((t.galley.text().to_owned(), r, s.clip_rect, t.galley.elided));
             }
         }
     }
@@ -1096,6 +1100,12 @@ fn update_line_fits_the_corner_in_long_languages() {
 fn update_note_never_covers_an_open_panel() {
     use ddc_app::ai::ui::{card, demo};
     let _g = alone();
+    let mut bad: Vec<String> = vec![];
+    let mut need = |ok: bool, why: String| {
+        if !ok {
+            bad.push(why);
+        }
+    };
     for lang in [Lang::En, Lang::De, Lang::Ar] {
         for place in ["", "at354"] {
             let at = format!("{lang:?}, assistant {place:?}");
@@ -1115,36 +1125,37 @@ fn update_note_never_covers_an_open_panel() {
             let r = w.ctx.memory(|m| m.area_rect(Id::new("ddc.toasts"))).expect("messages");
             let plan = w.a.chrome.fold.canvas.expect("a plan");
             let (left, right) = (plan.left(), w.size.x - plan.right());
-            assert!(left.max(right) > 200.0, "{at}: no open panel, plan {plan:?}");
-            assert!(right < 60.0 || r.right() <= plan.right(), "{at}: note {r:?} beyond the plan {plan:?}");
-            assert!(left < 60.0 || r.left() >= plan.left(), "{at}: note {r:?} beyond the plan {plan:?}");
-            // a property row shortens a name longer than its column, here as everywhere: the name
-            // must be in sight and clear of the note, and a short one beside it whole as well
-            for (key, all) in [("view_props.template", false), ("view_props.scale", true)] {
+            need(left.max(right) > 200.0, format!("{at}: no open panel, plan {plan:?}"));
+            need(right < 60.0 || r.right() <= plan.right(), format!("{at}: note {r:?} beyond the plan {plan:?}"));
+            need(left < 60.0 || r.left() >= plan.left(), format!("{at}: note {r:?} beyond the plan {plan:?}"));
+            for key in ["view_props.template", "view_props.scale"] {
                 let name = w.a.sh.cat.t(key);
                 let shown = ddc_ui::rtl::display(&name).into_owned();
-                let rows: Vec<_> = w.seen.iter().filter(|(t, ..)| *t == name || *t == shown).collect();
-                let clear = |t: &Rect, whole: bool| t.is_positive() && (whole || !all) && !r.intersects(t.expand(8.0));
-                assert!(rows.iter().any(|(_, t, whole)| clear(t, *whole)), "{at}: {name} not free, {rows:?}, note {r:?}");
+                let rows: Vec<_> = w.plain.iter().filter(|(t, ..)| *t == name || *t == shown).collect();
+                let whole = |(_, t, clip, elided): &&(String, Rect, Rect, bool)| {
+                    !*elided && clip.expand(0.5).contains_rect(*t) && !r.intersects(t.expand(8.0))
+                };
+                need(rows.iter().any(whole), format!("{at}: {name} not whole and free, (text, rect, clip, elided) {rows:?}, note {r:?}"));
             }
             for key in ["view_props.fit_label", "empty.props_model.action"] {
                 let label = w.a.sh.cat.t(key);
                 let shown = ddc_ui::rtl::display(&label).into_owned();
                 let free = |t: &Rect| !r.intersects(t.expand(8.0));
                 let found: Vec<_> = w.seen.iter().filter(|(t, ..)| *t == label || *t == shown).collect();
-                assert!(found.iter().any(|(_, t, whole)| *whole && free(t)), "{at}: {key} not free, {found:?}, note {r:?}");
+                need(found.iter().any(|(_, t, whole)| *whole && free(t)), format!("{at}: {key} not free, {found:?}, note {r:?}"));
             }
             if place.is_empty() {
                 continue;
             }
             for k in card::toast_keep() {
-                assert!(!r.intersects(k), "{at}: note {r:?} on {k:?}");
+                need(!r.intersects(k), format!("{at}: note {r:?} on {k:?}"));
             }
             // narrow, and still every word of it and its button
-            assert!(r.width() < 300.0, "{at}: note {r:?}");
-            assert!(lang.is_rtl() || told(&w), "{at}: cut in {:?}", w.texts);
+            need(r.width() < 300.0, format!("{at}: note {r:?}"));
+            need(lang.is_rtl() || told(&w), format!("{at}: cut in {:?}", w.texts));
             w.click_choice(update::CMD_NOTE);
-            assert_eq!(w.a.settings_page, PAGE_ABOUT, "{at}");
+            need(w.a.settings_page == PAGE_ABOUT, format!("{at}: the button opens page {}", w.a.settings_page));
         }
     }
+    assert!(bad.is_empty(), "{} faults:\n{}", bad.len(), bad.join("\n"));
 }
