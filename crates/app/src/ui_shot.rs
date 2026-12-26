@@ -763,7 +763,9 @@ pub fn run(
                 r.pass(&mut app, vec![vec![egui::Event::PointerMoved(at)], vec![btn(at, true)], vec![btn(at, false)]], 2);
             }
             // the pointer leaves the window: nothing is hovered in the next picture
-            "away" => r.pass(&mut app, vec![vec![egui::Event::PointerGone]], 3),
+            "away" => {
+                r.pass(&mut app, vec![vec![egui::Event::PointerGone]], 3);
+            }
             "assert-no-hover" => {
                 if app.view.hovered.is_some() || app.view.e3.hover.is_some() {
                     return Err(err("something is hovered while a cut handle is held"));
