@@ -63,9 +63,8 @@ pub struct Step {
     blocks: Vec<String>,
     next: u32,
     sink: Option<Sink>,
-    /// Index in `qtexts` of the name argument of every quantity entity written, by its id.
+    /// Number in `qindex` of the name argument of every quantity entity written, by its id.
     qnames: HashMap<u32, u32>,
-    qtexts: Vec<String>,
     qindex: HashMap<String, u32>,
     /// First entity per quoted GlobalId of an in-memory writer (a sink keeps its own).
     rooted: HashMap<String, u32>,
@@ -99,8 +98,7 @@ impl Step {
                 let k = match self.qindex.get(q) {
                     Some(k) => *k,
                     None => {
-                        let k = self.qtexts.len() as u32;
-                        self.qtexts.push(q.clone());
+                        let k = self.qindex.len() as u32;
                         self.qindex.insert(q.clone(), k);
                         k
                     }
@@ -130,9 +128,14 @@ impl Step {
         }
     }
 
-    /// Name argument (as written) of quantity entity `id`.
-    pub(crate) fn quantity_name(&self, id: u32) -> Option<&str> {
-        self.qtexts.get(*self.qnames.get(&id)? as usize).map(String::as_str)
+    /// Interned number of the name argument of quantity entity `id`.
+    pub(crate) fn quantity_name_id(&self, id: u32) -> Option<u32> {
+        self.qnames.get(&id).copied()
+    }
+
+    /// The same number for a name as written, if any quantity carries it.
+    pub(crate) fn quantity_text_id(&self, name: &str) -> Option<u32> {
+        self.qindex.get(name).copied()
     }
 
     /// Entities whose first argument is one of `guids` (as written by [`guid`]): one pass.
