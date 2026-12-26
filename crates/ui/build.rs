@@ -105,7 +105,7 @@ fn icons_pick(root: &str) -> String {
 fn icons_r(root: &str) -> String {
     let mut body = String::new();
     for style in ["lines", "lines_active", "solid_light", "solid_dark"] {
-        let masters: &[&str] = if style.starts_with("solid") { &["16", "24", "32"] } else { &["16", "20", "24", "32"] };
+        let masters: &[&str] = if style.starts_with("solid") { &["16", "20", "24", "32"] } else { &["16", "20", "24", "32"] };
         for px in masters.iter().copied() {
             // a Lines 32 master is optional: its folder exists once the set draws it
             if !Path::new(&manifest_dir()).join(format!("{root}/{style}/{px}")).is_dir() {
