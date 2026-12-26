@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       shas:
-        description: "JSON list of 'full-sha' or 'full-sha:path,path' (those files taken from the sha's parent)"
+        description: "JSON list of jobs; each is space separated 'full-sha' or 'full-sha:path,path' (those files taken from the sha's parent)"
         required: true
       size:
         description: elements
@@ -46,7 +46,8 @@ jobs:
       - name: measure
         run: |
           export PYTHONIOENCODING=utf-8
-          spec='${{ matrix.sha }}'
+          for spec in ${{ matrix.sha }}; do
+          echo "=== SPEC $spec"
           sha="${spec%%:*}"
           git checkout -q -f "$sha"
           if [ "$spec" != "$sha" ]; then for f in $(echo "${spec#*:}" | tr , ' '); do git checkout -q "$sha~1" -- "$f"; done; git reset -q; fi
@@ -103,9 +104,53 @@ jobs:
                               ('    classify(c, &classes);\n', 'psets written'),
                               ('    depth(c, model)\n', 'psets classified')]:
               u = u.replace(anchor, '    super::probe_mem("' + tag + '");\n' + anchor, 1)
+          # per level: live bytes from a counting allocator, private bytes, working set
+          e += """
+          pub(crate) fn probe_level(i: usize) {
+              #[repr(C)]
+              struct Pmc { cb: u32, faults: u32, peak: usize, now: usize, rest: [usize; 7] }
+              extern "system" {
+                  fn GetCurrentProcess() -> isize;
+                  fn K32GetProcessMemoryInfo(p: isize, c: *mut Pmc, n: u32) -> i32;
+              }
+              let mut c: Pmc = unsafe { std::mem::zeroed() };
+              c.cb = std::mem::size_of::<Pmc>() as u32;
+              unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &mut c, c.cb) };
+              let live = crate::probe_alloc::LIVE.load(std::sync::atomic::Ordering::Relaxed);
+              eprintln!("SCALE-PHASE level {i}: live {} private {} ws {} peakws {}", live >> 20, c.rest[6] >> 20, c.now >> 20, c.peak >> 20);
+          }
+          """
+          e = e.replace('storey_spaces.push((storey, spaces));', 'probe_level(storey_spaces.len());\n        storey_spaces.push((storey, spaces));', 1)
+          e = e.replace('    probe_mem("psets start");\n', '    probe_level(999);\n    probe_mem("psets start");\n', 1)
+          open('crates/io/src/lib.rs', 'a', encoding='utf-8').write("""
+          pub mod probe_alloc {
+              use std::alloc::{GlobalAlloc, Layout, System};
+              use std::sync::atomic::{AtomicUsize, Ordering};
+              pub static LIVE: AtomicUsize = AtomicUsize::new(0);
+              struct Counting;
+              unsafe impl GlobalAlloc for Counting {
+                  unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+                      LIVE.fetch_add(l.size(), Ordering::Relaxed);
+                      System.alloc(l)
+                  }
+                  unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+                      LIVE.fetch_sub(l.size(), Ordering::Relaxed);
+                      System.dealloc(p, l)
+                  }
+                  unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
+                      LIVE.fetch_add(n, Ordering::Relaxed);
+                      LIVE.fetch_sub(l.size(), Ordering::Relaxed);
+                      System.realloc(p, l, n)
+                  }
+              }
+              #[global_allocator]
+              static A: Counting = Counting;
+          }
+          """)
           open(E, 'w', encoding='utf-8').write(e)
           open(U, 'w', encoding='utf-8').write(u)
           PY
           git diff --numstat
           python tools/perf_budget.py --render --sizes "${{ inputs.size }}" 2>&1 | tee run.log || true
           grep -q "SCALE-PHASE ifc at .* peak" run.log
+          done
