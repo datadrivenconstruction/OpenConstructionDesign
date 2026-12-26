@@ -396,6 +396,43 @@ fn write_row(db: &Connection, railing: i64, h: &EdgeHost, ring: &[P2]) -> Result
     Ok(())
 }
 
+/// The edge a railing follows and the place it had there, taken before an import writes it anew.
+pub struct RailingOnEdge {
+    row: Vec<rusqlite::types::Value>,
+    place: (i64, Option<String>),
+}
+
+fn place(db: &Connection, railing: i64) -> Result<(i64, Option<String>), Error> {
+    let level = db.query_row("SELECT level FROM railing WHERE id=?1", [railing], |r| r.get(0))?;
+    Ok((level, crate::source::kids_text(db, "railing", railing)?))
+}
+
+/// None: the railing follows no edge of another element, or a stair, which its own row names.
+pub fn railing_on_edge(db: &Connection, railing: i64) -> Result<Option<RailingOnEdge>, Error> {
+    let row = db
+        .prepare_cached("SELECT railing,host_kind,host,line,edge_a,t_a,edge_b,t_b,ring FROM railing_host WHERE railing=?1")?
+        .query_row([railing], |r| (0..9).map(|i| r.get(i)).collect::<Result<Vec<_>, _>>())
+        .optional()?;
+    Ok(match row {
+        Some(row) => Some(RailingOnEdge { row, place: place(db, railing)? }),
+        None => None,
+    })
+}
+
+/// Puts a rewritten railing back on its edge if it still stands where it stood there.
+pub fn put_back_on_edge(db: &Connection, railing: i64, was: &RailingOnEdge) -> Result<bool, Error> {
+    let on_stair: bool = db.query_row("SELECT stair IS NOT NULL FROM railing WHERE id=?1", [railing], |r| r.get(0))?;
+    if on_stair || place(db, railing)? != was.place {
+        return Ok(false);
+    }
+    db.execute(
+        "INSERT OR REPLACE INTO railing_host(railing,host_kind,host,line,edge_a,t_a,edge_b,t_b,ring) \
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+        rusqlite::params_from_iter(&was.row),
+    )?;
+    Ok(true)
+}
+
 /// Stores the host of a railing whose path was written from it.
 pub(crate) fn write(db: &Connection, railing: i64, h: &EdgeHost) -> Result<(), Error> {
     let ls = lines(db, h.kind, h.id)?;

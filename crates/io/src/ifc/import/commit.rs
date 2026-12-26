@@ -570,6 +570,16 @@ impl<'a> Linker<'a> {
         Ok(())
     }
 
+    /// Whether the path the file gave row `id` just now differs from the one of the last import.
+    fn path_changed_in_file(&mut self, kind: &'static str, index: usize, id: i64) -> Result<bool, Error> {
+        let theirs = isrc::kids_text(self.db, kind, id)?.map(serde_json::Value::String);
+        let was = match self.guid(kind, index) {
+            Some(g) => self.merge.base_value(self.db, g, "kids")?,
+            None => None,
+        };
+        Ok(was.is_some() && was != theirs)
+    }
+
     /// [`Self::done`] of a row on `host` (table, column of the row, id). A host that stays deleted
     /// here has only a passing id: the row is compared under the id of the last import.
     fn done_on_host(
@@ -1812,8 +1822,26 @@ pub(in crate::ifc) fn commit_with_ctl(
             s.host = ddc_model::RailingHost::Stair { stair, side };
         }
         let ex = lk.existing("railing", k)?;
+        let edge = match ex {
+            Some(id) => ddc_model::railing_on_edge(db, id)?,
+            None => None,
+        };
         match ddc_model::put_railing(db, &s, ex) {
-            Ok(id) => lk.done("railing", k, id)?,
+            Ok(id) => {
+                let moved = edge.is_some() && lk.path_changed_in_file("railing", k, id)?;
+                lk.done("railing", k, id)?;
+                let Some(edge) = edge else { continue };
+                let kept = ddc_model::put_back_on_edge(db, id, &edge)?;
+                if moved || !kept {
+                    let what = if kept {
+                        "the file moves this railing, it stays on the edge it was put on here"
+                    } else {
+                        "the file moves this railing, it no longer follows the edge it was put on here"
+                    };
+                    let guid = lk.guid("railing", k).unwrap_or_default().to_string();
+                    lk.sync.warnings.push(format!("'{guid}': {what}"));
+                }
+            }
             Err(e) => lk.sync.warnings.push(format!("railing skipped: {e}")),
         }
     }
