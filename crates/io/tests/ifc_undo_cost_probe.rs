@@ -79,26 +79,24 @@ fn cost_of_a_large_import() {
     let policy = Policy { delete_removed: false, allow_mass_change: true };
     let comps = |t: &str| t.matches("=IFCWINDOW(").count();
     let mut out = format!("windows {} and {}, bytes {} and {}\n", comps(&first), comps(&second), first.len(), second.len());
-    // the last three with a free id beside every row of the tables an import rewrites
-    for round in 0..7 {
+    // parsing is the same code on both sides: it measures the machine
+    for round in 0..24 {
         let path = std::env::temp_dir().join(format!("undo_cost_{}_{round}.ddc", std::process::id()));
         let mut m = Model::open(path.to_str().unwrap()).unwrap();
-        for (what, file) in [("first", &first), ("same", &first), ("changed", &second)] {
+        for (what, file) in [("first", &first), ("changed", &second)] {
             if round > 3 && what == "changed" {
-                for t in ["ext_part", "ifc_foreign", "prop", "railing_vertex"] {
-                    m.sql()
-                        .execute_batch(&format!("UPDATE {t} SET rowid=-rowid; UPDATE {t} SET rowid=-2*rowid"))
-                        .unwrap();
-                }
+                continue;
             }
+            let t = Instant::now();
             let plan = plan_bytes(file.as_bytes()).unwrap();
+            let parse = t.elapsed().as_secs_f64() * 1000.0;
             let t = Instant::now();
             import_plan(&mut m, plan, policy).unwrap();
             let ms = t.elapsed().as_secs_f64() * 1000.0;
             let one = |q: &str| m.sql().query_row(q, [], |r| r.get::<_, i64>(0)).unwrap();
             let note = one("SELECT length(inv) FROM op ORDER BY seq DESC LIMIT 1");
             let size = one("SELECT (SELECT page_count FROM pragma_page_count) * (SELECT page_size FROM pragma_page_size)");
-            out += &format!("COST {round} {what}: {ms:.0} ms, note {note} B, project {size} B\n");
+            out += &format!("COST {round} {what}: {ms:.0} ms, parse {parse:.0} ms, note {note} B, project {size} B\n");
         }
         let t = Instant::now();
         m.undo().unwrap();
