@@ -1,0 +1,22 @@
+# Throwaway, never merged: the tests of tools/release_ready.py on GitHub.
+name: night-ready-probe
+on:
+  push:
+    branches: [fix/night-ready-probe-213]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  tools:
+    name: release_ready tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 5
+      - run: python3 tools/test_release_ready.py
+        timeout-minutes: 3
+      - run: cd tools && python3 -c "import release_ready as r; print(r.unchecked_nights('$GITHUB_REPOSITORY'))"
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
