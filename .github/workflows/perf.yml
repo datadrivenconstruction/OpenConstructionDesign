@@ -14,9 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        part: [auto-lite, balanced-quality, picture]
-        exclude:
-          - { os: windows-latest, part: picture }
+        part: [balanced]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 110
     defaults:
@@ -39,7 +37,7 @@ jobs:
       - name: build each commit
         timeout-minutes: 60
         env:
-          COMMITS: edges=1b77606eaca1c0b55d49ee7bee9194a6b12d6936 steps=3eba09d962613fd0b0f738a7776f92d100823f7c
+          COMMITS: edges=1b77606eaca1c0b55d49ee7bee9194a6b12d6936 steps=61976323e4bba2615a6751fc8fa96ed6e17bc433
         run: |
           export CARGO_TARGET_DIR="$PWD/target"; mkdir -p ../bin
           P=ddc-render; X=window_probe; [ "${{ matrix.part }}" = picture ] && { P=ddc-app; X=pic_probe; }
@@ -71,7 +69,7 @@ jobs:
               let level = PerfLevel::parse(level).unwrap();
               let tier = resolve(level, &AdapterFacts { class, ..Default::default() }, None, false);
               let mut ladder = Adaptive::new(Budgets::of(tier, class));
-              let mut r = Renderer::new(&rig.device, rig.targets(), &scene);
+              let mut r = Renderer::new_on(&rig.device, rig.targets(), &scene, &rig.info);
               r.set_occlusion(&rig.device, rig.info.backend != wgpu::Backend::Gl);
               r.set_adapter(&rig.info);
               let mut cam = OrbitCamera::default();
@@ -268,9 +266,9 @@ jobs:
           fi
           case "${{ matrix.part }}" in
             auto-lite) V="auto:shaded lite:shaded balanced:trees";;
-            balanced-quality) V="balanced:shaded quality:shaded";;
+            balanced) V="balanced:shaded";;
           esac
-          for t in 1 2; do for v in $V; do for n in edges steps; do
+          for t in 1 2 3; do for v in $V; do for n in edges steps; do
             timeout 900 "../bin/$n$EXE" "$n" 20000 "${v%:*}" "${v#*:}" 4 2>&1 | grep -E "WINDOW|LOAD|FRAMES|PLAY|SERIES|STOPPED|panic" | sed "s/^/$t /" || echo "$t $n $v no result"
           done; done; done; true
       - uses: actions/upload-artifact@v4
