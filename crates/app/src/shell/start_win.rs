@@ -28,8 +28,6 @@ const PROBE_POLL: Duration = Duration::from_millis(100);
 const CARD_W: f32 = 196.0;
 const CARD_H: f32 = 164.0;
 const THUMB_H: f32 = 108.0;
-/// Thumbnail of a card that says what is wrong and offers a button under it.
-const THUMB_DIM_H: f32 = 80.0;
 const NEWS_MAX: usize = 5;
 
 /// Units chosen last on the start screen (`Prefs::start_units`); metric until chosen.
@@ -711,11 +709,6 @@ impl EditorApp {
                 ui.vertical(|ui| {
                     ui.set_width(left);
                     self.start_actions(ui, &mut act);
-                    // beside the popup only this column is free down to the window's end
-                    if under.is_some() {
-                        ui.add_space(space::XL);
-                        crate::brand::family_block(ui, &self.sh.theme, &self.sh.cat);
-                    }
                 });
                 ui.add_space(space::XL);
                 ui.vertical(|ui| {
@@ -730,10 +723,13 @@ impl EditorApp {
                     ui.add_space(under.map_or(0.0, |u| u.room));
                 });
             });
-            if under.is_none() {
-                ui.add_space(space::XL);
+            ui.add_space(space::XL);
+            ui.scope(|ui| {
+                if under.is_some() {
+                    ui.set_max_width(left);
+                }
                 crate::brand::family_block(ui, &self.sh.theme, &self.sh.cat);
-            }
+            });
         } else {
             if let Some(u) = under {
                 u.clip(ui);
@@ -1110,34 +1106,38 @@ impl EditorApp {
                     if matches!(kind, Kind::Missing | Kind::Unavailable) {
                         // a greyed card says what to do with it: find the file or drop the row;
                         // a place that does not answer only offers Retry (Forget stays in the menu)
-                        let hit = ddc_ui::sem::control::HIT_MIN;
                         let bar = egui::Rect::from_min_size(
-                            rect.left_bottom() + Vec2::new(space::XS, -hit - space::XS),
-                            Vec2::new(rect.width() - 2.0 * space::XS, hit),
+                            rect.left_bottom() + Vec2::new(space::SM, -space::XXL),
+                            Vec2::new(
+                                rect.width() - 2.0 * space::SM,
+                                ddc_ui::sem::control::HIT_MIN,
+                            ),
                         );
-                        // a child of its own: a scope would pull the row's cursor back into this
-                        // card and lay the next one over it
-                        let row = egui::Layout::left_to_right(egui::Align::Center);
-                        let ui = &mut ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(row).id_salt(("start.card", idx)));
-                        let small = ddc_ui::theme::ControlSize::Small;
-                        if kind == Kind::Unavailable {
-                            let retry = c.t("start_recent.retry");
-                            if widgets::Button::quiet(&retry).size(small).show(ui, th).clicked() {
-                                *act = Some(Act::Retry(r.path.clone()));
-                            }
-                        } else {
-                            let locate = c.t("open_guard.locate");
-                            if widgets::Button::quiet(&locate).size(small).show(ui, th).clicked() {
-                                *act = Some(Act::Locate(r.path.clone()));
-                            }
-                            // its words are longer than the card in most languages: a cross, named by its tip
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                let forget = c.t("start.menu.forget");
-                                if widgets::button::IconButton::new("close", &forget).show(ui, th, &mut s.icons).clicked() {
+                        ui.scope_builder(egui::UiBuilder::new().max_rect(bar), |ui| {
+                            ui.horizontal(|ui| {
+                                if kind == Kind::Unavailable {
+                                    if widgets::Button::quiet(&c.t("start_recent.retry"))
+                                        .show(ui, th)
+                                        .clicked()
+                                    {
+                                        *act = Some(Act::Retry(r.path.clone()));
+                                    }
+                                    return;
+                                }
+                                if widgets::Button::quiet(&c.t("open_guard.locate"))
+                                    .show(ui, th)
+                                    .clicked()
+                                {
+                                    *act = Some(Act::Locate(r.path.clone()));
+                                }
+                                if widgets::Button::quiet(&c.t("start.menu.forget"))
+                                    .show(ui, th)
+                                    .clicked()
+                                {
                                     *act = Some(Act::Forget(r.path.clone()));
                                 }
                             });
-                        }
+                        });
                     }
                     if resp.clicked() && act.is_none() {
                         *act = match click_of(kind) {
@@ -1453,7 +1453,7 @@ impl ThumbTile<'_> {
         );
         let area = egui::Rect::from_min_size(
             rect.min + Vec2::splat(4.0),
-            Vec2::new(rect.width() - 8.0, if dim { THUMB_DIM_H } else { THUMB_H }),
+            Vec2::new(rect.width() - 8.0, THUMB_H),
         );
         p.rect_filled(area, th.radius("sm"), th.c("bg.sunken"));
         if let Some(t) = self.tex {
