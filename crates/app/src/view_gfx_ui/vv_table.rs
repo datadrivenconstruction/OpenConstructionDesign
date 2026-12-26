@@ -192,9 +192,6 @@ pub(super) fn show(
     });
     ui.ctx().data_mut(|d| d.insert_temp(key, geo));
     if moved {
-        if turned {
-            ui.ctx().request_discard("the names follow their columns");
-        }
         ui.ctx().request_repaint();
     }
 }

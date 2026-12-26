@@ -444,11 +444,6 @@ fn spans(
                     ui.label(RichText::new(os_keys(t)).strong());
                 }
                 Inline::Key(k) => {
-                    // the caps sit in a scope of their own, which never wraps
-                    let w = widgets::keycaps_width(ui.painter(), &th, k);
-                    if !kit::at_row_start(ui) && ui.available_rect_before_wrap().width() < w {
-                        ui.end_row();
-                    }
                     ui.scope(|ui| widgets::keycap(ui, &th, k));
                 }
                 Inline::Cmd(id) => {
