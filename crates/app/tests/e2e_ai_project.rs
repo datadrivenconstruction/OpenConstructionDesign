@@ -1430,11 +1430,11 @@ fn diag_stairs_undo() {
         assert!(s.wait_idle(&mut ed, WAIT));
     }
     assert!(s.can_apply(), "cannot apply: {:?}", plan_of(&s).issues);
-    let before = diag_rows(&ed);
+    let before = diag_undo_rows(&ed);
     s.apply(&mut ed).unwrap();
     assert!(s.wait_idle(&mut ed, WAIT));
     ed.undo();
-    let after = diag_rows(&ed);
+    let after = diag_undo_rows(&ed);
     let empty = (vec![], vec![]);
     let names: std::collections::BTreeSet<&String> = before.keys().chain(after.keys()).collect();
     let mut total = 0;
@@ -1485,7 +1485,7 @@ fn diag_stairs_undo() {
 
 /// Table -> column names and (rowid, cells); rowid 0 where a table has none.
 #[allow(clippy::type_complexity)]
-fn diag_rows(ed: &Editor) -> std::collections::BTreeMap<String, (Vec<String>, Vec<(i64, Vec<String>)>)> {
+fn diag_undo_rows(ed: &Editor) -> std::collections::BTreeMap<String, (Vec<String>, Vec<(i64, Vec<String>)>)> {
     let db = ed.model.sql();
     let mut out = std::collections::BTreeMap::new();
     for t in crate::e2e_common::tables(&ed.model) {
