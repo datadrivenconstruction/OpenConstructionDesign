@@ -28,7 +28,7 @@ class Iso:
         self.m, self.dark, self.ox, self.oy = m, dark, ox, oy
         self.k = m / 32
         self.dx = self.dy = 0
-        self.halo, self.body, self.seen = [], [], []
+        self.halo, self.body, self.seen, self.boxes = [], [], [], []
 
     def mat(self, name):
         top, left, right, edge = MAT[name]
@@ -47,13 +47,30 @@ class Iso:
         d = self.d(flat_)
         if contour:
             self.halo.append(d)
-        self.body.append(f'<path d="{d}" fill="{fill}"/>')
+        self.put(d, fill, flat_)
+
+    def put(self, d, fill, pts):
+        """Joins an earlier path of the same fill when nothing drawn since covers this face."""
+        xs, ys = zip(*pts)
+        box = (min(xs), min(ys), max(xs), max(ys))
+        head = '<path d="'
+        for i in range(len(self.body) - 1, -1, -1):
+            old, rest = self.body[i][len(head):].split('"', 1)
+            if rest == f' fill="{fill}"/>':
+                self.body[i] = f'{head}{old}{d}"{rest}'
+                self.boxes[i].append(box)
+                return
+            if any(box[0] < b[2] and b[0] < box[2] and box[1] < b[3] and b[1] < box[3] for b in self.boxes[i]):
+                break
+        self.body.append(f'{head}{d}" fill="{fill}"/>')
+        self.boxes.append([box])
 
     def line(self, a, b, colour, w=0.8):
         (x0, y0), (x1, y1) = self.p(*a), self.p(*b)
         k = self.k
         self.body.append(f'<path d="M{x0 * k:.2f} {y0 * k:.2f}L{x1 * k:.2f} {y1 * k:.2f}" stroke="{colour}" '
                          f'stroke-width="{max(w * k, 0.8):.2f}"/>')
+        self.boxes.append([(min(x0, x1) - 1, min(y0, y1) - 1, max(x0, x1) + 1, max(y0, y1) + 1)])
 
     def prism(self, profile, x0, x1, mat, contour=True):
         """A (y, z) outline, counter-clockwise in y-right z-up, pushed along x; its end at x1 shows."""

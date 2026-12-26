@@ -20,25 +20,33 @@ def ln(g, pts, tone="ink", w=None):
     g.line([[(g.s(x) + half, g.s(y) + half) for x, y in pts]], tone, w)
 
 
+def together(g, draw):
+    """Runs `draw` and folds paths of one paint into one element (the shapes do not overlap)."""
+    start, by = len(g.out), {}
+    draw()
+    for p in g.out[start:]:
+        d, rest = p[len('<path d="'):].split('"', 1)
+        by[rest] = by.get(rest, "") + d
+    g.out[start:] = [f'<path d="{d}"{rest}' for rest, d in by.items()]
+
+
 def free(g, pts, tone):
     k = g.m / 32
     g.poly([(x * k, y * k) for x, y in pts], tone, snap=False)
 
 
-def dashed(g, pts, closed=True, tone="act", step=7.0, w=None):
-    """Dashes along a polyline; every corner is inked."""
-    d = []
+def dashed(g, pts, closed=True, tone="act", step=7.0, w=2):
+    """Dashes along a polyline, ends on whole pixels; every corner is inked."""
+    segs = []
     for (x0, y0), (x1, y1) in zip(pts, pts[1:] + (pts[:1] if closed else [])):
         n = max(1, round(math.dist((x0, y0), (x1, y1)) / step))
+        at = lambda t: (x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)
         for i in range(n):
-            a, b = i / n, (i + 0.55) / n
             if i == n - 1:
-                a, b = (i + 0.45) / n, 1
-                d.append([(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n),
-                          (x0 + (x1 - x0) * (i + 0.2) / n, y0 + (y1 - y0) * (i + 0.2) / n)])
-            d.append([(x0 + (x1 - x0) * a, y0 + (y1 - y0) * a), (x0 + (x1 - x0) * b, y0 + (y1 - y0) * b)])
-    k = g.m / 32
-    g.line([[(x * k, y * k) for x, y in s] for s in d], tone, w or (W(g) if g.small else W(g) + 0.5))
+                segs += [(at(i / n), at((i + 0.2) / n)), (at((i + 0.45) / n), at(1))]
+            else:
+                segs.append((at(i / n), at((i + 0.55) / n)))
+    g.line([[(g.s(x), g.s(y)) for x, y in s] for s in segs], tone, w)
 
 
 def raw(g, pts, colour):
@@ -58,8 +66,8 @@ def green(g, pts):
 # ---- datums ---------------------------------------------------------------
 @glyph("level")
 def level(g):
-    ln(g, [(2, 23), (30, 23)])
-    free(g, [(12, 9), (28, 9), (20, 23)], "act")
+    ln(g, [(2, 22), (29, 22)])
+    free(g, [(11, 8), (27, 8), (19, 22)], "act")
 
 
 @glyph("grid")
@@ -79,9 +87,9 @@ def grid_set(g):
 
 @glyph("grid-pick")
 def grid_pick(g):
-    ln(g, [(9, 12), (9, 30)])
-    g.disc(9, 9, 7, "body")
-    _cursor(g, 16, 12)
+    ln(g, [(10, 12), (10, 30)])
+    g.disc(10, 9, 7, "body")
+    _cursor(g, 17, 12)
 
 
 @glyph("at-grids")
@@ -89,9 +97,7 @@ def at_grids(g):
     for v in (8, 24):
         ln(g, [(v, 2), (v, 30)])
         ln(g, [(2, v), (30, v)])
-    for x in (8, 24):
-        for y in (8, 24):
-            g.rect(x - 4, y - 4, x + 4, y + 4, "act")
+    together(g, lambda: [g.rect(x - 4, y - 4, x + 4, y + 4, "act") for x in (8, 24) for y in (8, 24)])
 
 
 @glyph("ref-plane")
@@ -124,9 +130,9 @@ def wall_room(g):
 @glyph("room-auto")
 def room_auto(g):
     g.rect(2, 3, 30, 29, "body")
-    for x0, y0, x1, y1 in ((5, 6, 27, 13), (5, 17, 14, 26), (18, 17, 27, 26)):
-        g.rect(x0, y0, x1, y1, "paper", radius=False)
-        g.disc((x0 + x1) / 2, (y0 + y1) / 2, 2.5, "act")
+    rooms = ((5, 6, 27, 13), (5, 17, 14, 26), (18, 17, 27, 26))
+    together(g, lambda: [g.rect(*r, "paper", radius=False) for r in rooms])
+    together(g, lambda: [g.disc((x0 + x1) / 2, (y0 + y1) / 2, 2.5, "act") for x0, y0, x1, y1 in rooms])
 
 
 # ---- form tools: solid is a grey body, void is dashed, the tool is blue ----
@@ -158,7 +164,7 @@ def solid_blend(g):
 
 @glyph("void-blend")
 def void_blend(g):
-    dashed(g, _TAPER)
+    dashed(g, _TAPER, w=2 if g.m < 32 else 4)
 
 
 _CUP = [(3, 7), (29, 7), (22, 28), (10, 28)]
@@ -188,10 +194,10 @@ def _sweep(g, solid, blend):
         g.rect(2, 20, 14, 31, "body")
         ln(g, _PATH, "act", W(g) + 1)
     else:
-        dashed(g, [(2, 20), (14, 20), (14, 31), (2, 31)])
+        dashed(g, [(3, 20), (15, 20), (15, 30), (3, 30)])
         dashed(g, _PATH, False, step=5)
     if not blend:
-        free(g, [(21, 2), (30, 9), (21, 16)], "act")
+        free(g, [(21, 2), (31, 9), (21, 16)], "act")
     elif solid:
         g.disc(24, 9, 6, "body")
     else:
@@ -255,16 +261,13 @@ def contours(g):
 def boundary(g):
     pts = [(6, 8), (21, 5), (27, 19), (15, 27), (5, 21)]
     dashed(g, pts, tone="ink")
-    for x, y in pts:
-        g.disc(x, y, 3, "act")
+    together(g, lambda: [g.disc(x, y, 3, "act") for x, y in pts])
 
 
 @glyph("edit-points")
 def edit_points(g):
-    pts = [(16, 5), (27, 24), (5, 24)]
-    green(g, [(16, 3), (30, 26), (2, 26)])
-    for x, y in pts + [(16, 18)]:
-        g.disc(x, y, 3.5, "act")
+    green(g, [(16, 4), (30, 28), (2, 28)])
+    together(g, lambda: [g.disc(x, y, 3.5, "act") for x, y in ((16, 6), (27, 26), (5, 26), (16, 19))])
 
 
 def _wave(g, y, amp, tone, w):
@@ -277,8 +280,8 @@ def _wave(g, y, amp, tone, w):
 def smooth(g):
     k = g.m / 32
     zig = [(2, 13), (8, 4), (14, 13), (20, 4), (26, 13), (30, 7)]
-    g.line([[(x * k, y * k) for x, y in zig]], "ink", W(g))
-    _wave(g, 24, 4, "act", W(g) + 2)
+    g.line([[(x * k, y * k) for x, y in zig]], "ink", W(g) + (g.m == 32))
+    _wave(g, 24, 4, "act", W(g) + (4 if g.m == 32 else 2))
 
 
 @glyph("flatten")
@@ -300,6 +303,8 @@ def roof_edges(g):
 @glyph("wall-pick")
 def wall_pick(g):
     top, left, right, edge = MAT["brick"]
+    if g.dark:
+        edge, left = left, lift(right)
     raw(g, [(3, 2), (15, 2), (15, 30), (3, 30)], edge)
     for y0, y1 in ((4, 10), (12, 20), (22, 28)):
         raw(g, [(5, y0), (13, y0), (13, y1), (5, y1)], left)
@@ -319,9 +324,8 @@ def analytical(g):
     for x in (7, 25):
         ln(g, [(x, 8), (x, 29)])
     ln(g, [(7, 8), (25, 8)])
-    for x in (7, 25):
-        g.disc(x, 8, 5, "act")
-        g.rect(x - 4, 26, x + 4, 30, "body")
+    together(g, lambda: [g.disc(x, 8, 5, "act") for x in (7, 25)])
+    together(g, lambda: [g.rect(x - 4, 26, x + 4, 30, "body") for x in (7, 25)])
 
 
 @glyph("analytical-out")
@@ -362,11 +366,11 @@ def rebar_show(g):
 @glyph("gridshell")
 def gridshell(g):
     k = g.m / 32
-    dome = f"M{2 * k} {26 * k}A{14 * k} {18 * k} 0 0 1 {30 * k} {26 * k}Z"
+    dome = f"M{2 * k} {25 * k}A{14 * k} {18 * k} 0 0 1 {30 * k} {25 * k}Z"
     g.path(dome, g.tone("act"))
-    g.path(f"M{2 * k + 1} {26 * k - 1}A{14 * k - 1} {18 * k - 1} 0 0 1 {30 * k - 1} {26 * k - 1}Z", g.tone("soft"))
-    ribs = [f"M{16 * k} {9 * k}V{26 * k}", f"M{9 * k} {26 * k}C{9 * k} {17 * k} {12 * k} {10 * k} {16 * k} {9 * k}"
-            f"C{20 * k} {10 * k} {23 * k} {17 * k} {23 * k} {26 * k}", f"M{5 * k} {18 * k}H{27 * k}"]
+    g.path(f"M{2 * k + 1} {25 * k - 1}A{14 * k - 1} {18 * k - 1} 0 0 1 {30 * k - 1} {25 * k - 1}Z", g.tone("soft"))
+    ribs = [f"M{16 * k} {8 * k}V{25 * k}", f"M{9 * k} {25 * k}C{9 * k} {16 * k} {12 * k} {9 * k} {16 * k} {8 * k}"
+            f"C{20 * k} {9 * k} {23 * k} {16 * k} {23 * k} {25 * k}", f"M{5 * k} {17 * k}H{27 * k}"]
     g.out.append(f'<path d="{"".join(ribs)}" stroke="{g.tone("act")}" stroke-width="{W(g)}"/>')
 
 
