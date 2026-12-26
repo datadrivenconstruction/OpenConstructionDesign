@@ -8,6 +8,7 @@
 #   CARGO_TARGET_DIR   build folder (default: target/ of this checkout)
 #   WASM_OPT=path      wasm-opt (optional; skipped when absent)
 #   WASM_OPT_LEVEL=-Oz wasm-opt level (default -Oz; -O3 is faster to run, bigger to download)
+#   WASM_REPORT=path   also writes what the wasm is made of there (wasm_size.py: crates, functions, data)
 #   BUNDLE_PROFILE     cargo profile (default `web`: size-optimised, Cargo.toml; `release` adds about 20 MB of wasm)
 set -euo pipefail
 
@@ -41,10 +42,13 @@ if [ -z "$bindgen" ] || ! "$bindgen" --version | grep -qx "wasm-bindgen $want"; 
 fi
 
 profile="${BUNDLE_PROFILE:-web}"
+[ -z "${WASM_REPORT:-}" ] || export "CARGO_PROFILE_$(echo "$profile" | tr a-z- A-Z_)_STRIP=none" # the report reads function names
 echo "== cargo build ($profile, wasm32)"
 cargo build --profile "$profile" -j ${BUNDLE_JOBS:-1} -p ddc-web-editor --target wasm32-unknown-unknown --message-format=short
 wasm="$CARGO_TARGET_DIR/wasm32-unknown-unknown/$profile/ddc_web_editor.wasm"
 [ -f "$wasm" ] || { echo "no $wasm" >&2; exit 1; }
+
+[ -z "${WASM_REPORT:-}" ] || "$PY" "$WEB/wasm_size.py" report "$wasm" "$WASM_REPORT" --out-dirs "$CARGO_TARGET_DIR/wasm32-unknown-unknown/$profile"
 
 rm -rf "$STAGE"
 mkdir -p "$STAGE"

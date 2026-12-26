@@ -211,5 +211,36 @@ class BundleManifest(unittest.TestCase):
             bm.release(self.dist, "v9.9.9", self.dist / "rel")
 
 
+class WasmSize(unittest.TestCase):
+    def test_code_goes_to_its_crate_and_data_to_its_file(self):
+        import wasm_size as ws
+
+        def part(k, body):
+            return bytes([k, len(body)]) + body
+
+        def text(s):
+            return bytes([len(s)]) + s.encode()
+        names = ["host", "_ZN7ddc_app3run17h0123456789abcdefE", "_ZN4core3ptr28drop_in_place$LT$ddc_io..X$GT$17h0123456789abcdefE"]
+        assoc = b"".join(bytes([k]) + text(n) for k, n in enumerate(names))
+        names_section = text("name") + b"\x01" + bytes([len(assoc) + 1, 3])
+        self.assertLess(len(names_section + assoc), 128 + 64)
+        body = names_section + assoc
+        custom = b"\x00" + bytes([len(body) & 127 | 128, len(body) >> 7]) + body
+        with tempfile.TemporaryDirectory() as tmp:
+            face = Path(tmp) / "crates/io/face.ttf"
+            face.parent.mkdir(parents=True)
+            face.write_bytes(bytes(range(256)))
+            data = b"\x01\x00\x41\x00\x0b" + bytes([0x82, 0x02]) + b"a" + face.read_bytes() + b"z"
+            wasm = (b"\0asm\x01\0\0\0" + part(2, b"\x01" + text("m") + text("f") + b"\x00\x00")
+                    + part(10, b"\x02\x02\x00\x0b\x04\x00\x41\x01\x0b")
+                    + b"\x0b" + bytes([len(data) & 127 | 128, len(data) >> 7]) + data + custom)
+            (Path(tmp) / "m.wasm").write_bytes(wasm)
+            imported, bodies, named, segments, _ = ws.parse(wasm)
+            self.assertEqual((imported, [j - i for i, j in bodies], len(named)), (1, [2, 4], 3))
+            self.assertEqual([ws.crate(named[k]) for k in (1, 2)], ["ddc_app", "ddc_io"])
+            blob = b"".join(wasm[i:j] for i, j in segments)
+            self.assertEqual(ws.embedded(blob, Path(tmp), []), [("crates/io/face.ttf", 1, 256)])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -47,10 +47,17 @@ jobs:
           CARGO_TARGET_DIR: ${{ runner.temp }}/tgt
           BUNDLE_JOBS: "4"
           PYTHON: python3
+          WASM_REPORT: ${{ runner.temp }}/wasm-size.json
         # brotli: the size budget compares compressed sizes only with the codec it was measured with
         run: |
           python3 -m pip install -q brotli
           bash tools/web/build_bundle.sh
+      - uses: actions/upload-artifact@v4
+        if: always() # what grew is asked just when the size budget stops the build
+        with:
+          name: wasm-size
+          path: ${{ runner.temp }}/wasm-size.json
+          retention-days: 14
       - name: share link and open own IFC (share_test.py)
         run: |
           pip install -q playwright && python3 -m playwright install --with-deps chromium > /dev/null
