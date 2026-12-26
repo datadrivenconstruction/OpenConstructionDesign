@@ -866,9 +866,19 @@ pub(crate) fn derives(kind: &str) -> bool {
         || kind.starts_with("constraint")
 }
 
+/// The text of a database failure with its extended result code, which SQLite's own text leaves out.
+fn db_text(e: &rusqlite::Error) -> String {
+    match e {
+        // a trigger speaks in our own words ("element is pinned"): a refusal, not a failure
+        rusqlite::Error::SqliteFailure(f, _) if f.extended_code == rusqlite::ffi::SQLITE_CONSTRAINT_TRIGGER => e.to_string(),
+        rusqlite::Error::SqliteFailure(f, _) | rusqlite::Error::SqlInputError { error: f, .. } => format!("{e} (sqlite {})", f.extended_code),
+        _ => e.to_string(),
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error(transparent)]
+    #[error("{}", db_text(.0))]
     Db(#[from] rusqlite::Error),
     #[error(transparent)]
     Json(#[from] serde_json::Error),

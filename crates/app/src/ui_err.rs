@@ -88,6 +88,35 @@ fn classify(e: &str) -> Option<(&'static str, Vec<(&'static str, String)>)> {
     None
 }
 
+thread_local! {
+    static LOGGED: std::cell::RefCell<std::collections::BTreeSet<String>> = const { std::cell::RefCell::new(std::collections::BTreeSet::new()) };
+}
+
+/// The real text of a database error for the log: without the SQL statement or the file path, which may name the project.
+fn log_text(e: &str) -> String {
+    let e = e.trim();
+    let code = e.rfind(" (sqlite ").map_or("", |i| &e[i..]);
+    let body = &e[..e.len() - code.len()];
+    // rusqlite writes a refused statement as "<message> in <sql> at offset <n>"
+    let body = if body.contains(" at offset ") { body.split(" in ").next().unwrap_or(body) } else { body };
+    const OPEN: &str = "unable to open database file";
+    let body = body.find(OPEN).map_or(body, |i| &body[..i + OPEN.len()]);
+    format!("{body}{code}")
+}
+
+/// The user reads a general sentence; the cause goes once per text to the browser console or `startup.log`.
+fn log_internal(e: &str) {
+    let text = log_text(e);
+    if !LOGGED.with(|l| l.borrow_mut().insert(text.clone())) {
+        return;
+    }
+    let line = format!("model database error: {text}");
+    #[cfg(target_arch = "wasm32")]
+    web_sys::console::error_1(&wasm_bindgen::JsValue::from_str(&line));
+    #[cfg(not(target_arch = "wasm32"))]
+    crate::gfx::StartupLog::append(&line);
+}
+
 /// Status line: «<prefix>: <error>» → «<prefix>: <human text>»; unknown text unchanged
 /// (English io/model fragments go through the report template translator in RU).
 pub fn humanize(status: &str, ru: bool) -> String {
@@ -99,6 +128,9 @@ pub fn humanize(status: &str, ru: bool) -> String {
     let Some((key, args)) = classify(tail) else {
         return status.to_string();
     };
+    if key == "internal" {
+        log_internal(tail);
+    }
     let args: Vec<(&str, String)> = args
         .into_iter()
         .map(|(k, v)| {
@@ -135,6 +167,36 @@ mod tests {
             assert!(!s.contains("Footing") && !s.contains("follows"), "{s}");
             assert!(s.starts_with("x: "), "{s}");
         }
+    }
+
+    #[test]
+    fn a_database_error_keeps_its_cause_in_the_log_without_project_values() {
+        crate::lang_on_this_thread(false);
+        let shown = humanize("x: UNIQUE constraint failed: wall.id (sqlite 1555)", false);
+        assert!(!shown.contains("UNIQUE") && !shown.contains("1555"), "{shown}");
+        humanize("x: UNIQUE constraint failed: wall.id (sqlite 1555)", false);
+        let logged: Vec<String> = LOGGED.with(|l| l.borrow().iter().cloned().collect());
+        assert_eq!(logged, ["UNIQUE constraint failed: wall.id (sqlite 1555)"]);
+        let with_sql = ddc_model::Error::from(rusqlite::Error::SqlInputError {
+            error: rusqlite::ffi::Error::new(1),
+            msg: "near \"x\": syntax error".into(),
+            sql: "SELECT id FROM wall WHERE name='Miller'".into(),
+            offset: 9,
+        });
+        assert_eq!(log_text(&with_sql.to_string()), "near \"x\": syntax error (sqlite 1)");
+        assert_eq!(log_text(&failure(14, "unable to open database file: C:/Miller/House.ddc")), "unable to open database file (sqlite 14)");
+    }
+
+    fn failure(code: i32, text: &str) -> String {
+        ddc_model::Error::from(rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(code), Some(text.into()))).to_string()
+    }
+
+    #[test]
+    fn a_pinned_element_is_a_refusal_and_not_a_database_error() {
+        crate::lang_on_this_thread(false);
+        let shown = humanize(&format!("x: {}", failure(1811, "element is pinned: col")), false);
+        assert_eq!(shown, "x: element is pinned: col");
+        assert!(LOGGED.with(|l| l.borrow().is_empty()));
     }
 
     #[test]
