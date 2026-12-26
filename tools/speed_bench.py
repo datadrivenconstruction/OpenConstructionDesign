@@ -66,7 +66,7 @@ def run_exe(exe, args, env=None):
 def build():
     """{'app': lib test exe, 'gate': perf_gate exe, 'io': ddc-io lib test exe}."""
     cmd = ["cargo", "test", "--release", "--locked", "--no-run", "--message-format=json",
-           "-p", "ddc-app", "--lib", "--test", "perf_gate", "-p", "ddc-io", "--lib"]
+           "-p", "ddc-app", "-p", "ddc-io", "--lib", "--test", "perf_gate"]
     p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if p.returncode:
         print(p.stderr[-3000:])
