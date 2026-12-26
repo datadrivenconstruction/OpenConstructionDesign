@@ -468,7 +468,8 @@ impl GridExt for egui::Grid {
         // the first frame has no width yet: the grid takes the whole line to measure itself
         let mut room = ui.available_rect_before_wrap();
         let line = ui.available_width();
-        room.min.x += was.map_or(0.0, |w| (line - w).max(0.0));
+        let moved = was.map_or(0.0, |w| (line - w).max(0.0));
+        room.min.x += moved;
         // moved, not narrowed: confined to last frame's width a cell that grew is squeezed for good
         room.max.x = room.min.x + line;
         let lay = egui::UiBuilder::new()
@@ -480,6 +481,10 @@ impl GridExt for egui::Grid {
             if was.is_none_or(|w| (now - w).abs() > 0.5) {
                 ui.data_mut(|d| d.insert_temp(key, now));
                 ui.ctx().request_repaint();
+            }
+            // drawn in the wrong place: this pass is not shown
+            if ((line - now).max(0.0) - moved).abs() > 0.5 {
+                ui.ctx().request_discard("a table read from the right found its width");
             }
             out
         })
@@ -506,6 +511,7 @@ impl GridExt for egui::Grid {
         if (widest - names).abs() > 0.5 {
             ui.data_mut(|d| d.insert_temp(key, widest));
             ui.ctx().request_repaint();
+            ui.ctx().request_discard("a form read from the right found its names");
         }
         out
     }

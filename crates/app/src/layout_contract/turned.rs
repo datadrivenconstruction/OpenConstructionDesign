@@ -39,7 +39,9 @@ fn faults(p: &Probe) -> Vec<String> {
     // sideways scrolling and drawings cut their text on purpose; the contract knows them
     let cut: Vec<String> = row_faults(p, true).into_iter().filter(|v| v.contains("is cut sideways")).collect();
     for l in p.lines.iter().filter(|l| own(l.top) && !typed(l)) {
-        if cut.contains(&format!("text {:?} is cut sideways by its clip", l.text)) {
+        // the same words may stand twice, whole in one place and scrolled in a field in another
+        let past = l.rect.left() < l.view.left() - 1.0 || l.rect.right() > l.view.right() + 1.0;
+        if past && cut.contains(&format!("text {:?} is cut sideways by its clip", l.text)) {
             bad.push(format!("text {:?} {:?} is cut sideways by {:?}", l.text, l.rect, l.view));
         }
     }
@@ -98,7 +100,8 @@ pub(super) fn name_shaped(p: &mut Probe) {
             all
         };
     }
-    if !ddc_ui::i18n::rtl() {
+    // the language of this test, not the process-wide one other tests share
+    if !crate::flag_lang(false).is_rtl() {
         return;
     }
     WRITTEN.with(|w| {

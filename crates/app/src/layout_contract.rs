@@ -807,7 +807,7 @@ fn links_list(lang: Lang, n: usize) {
             .fold(0.0, f32::max);
         assert!((lowest - btn.bottom()).abs() < 1.0, "{tag}: Add is the footer");
         assert!(win.bottom() - btn.bottom() <= 24.0, "{tag}: footer sits at the bottom");
-        let far = match ddc_ui::i18n::rtl() {
+        let far = match crate::flag_lang(false).is_rtl() {
             true => btn.left() - win.left(),
             false => win.right() - btn.right(),
         };
@@ -3814,7 +3814,7 @@ fn button<'a>(p: &'a Probe, tag: &str, label: &str) -> &'a Control {
 fn assert_footer(tag: &str, p: &Probe, labels: &[String]) {
     let rects: Vec<egui::Rect> = labels.iter().map(|l| button(p, tag, l).rect).collect();
     for (w, l) in rects.windows(2).zip(labels.iter().skip(1)) {
-        let (near, far) = if ddc_ui::i18n::rtl() { (w[0], w[1]) } else { (w[1], w[0]) };
+        let (near, far) = if crate::flag_lang(false).is_rtl() { (w[0], w[1]) } else { (w[1], w[0]) };
         assert!(near.max.x <= far.min.x + EPS, "{tag}: {l:?} is not left of its neighbour");
     }
 }
