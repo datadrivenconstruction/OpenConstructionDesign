@@ -335,6 +335,13 @@ impl FrameUniforms {
         }
         self
     }
+    /// Turn the sun by the site's true north (degrees from +Y, counter-clockwise): compass
+    /// directions are given from true north, the model is drawn in project directions.
+    pub fn with_north(mut self, north_deg: f32) -> Self {
+        let d = turned_north(Vec3::new(self.light_dir[0], self.light_dir[1], self.light_dir[2]), north_deg);
+        self.light_dir = [d.x, d.y, d.z, self.light_dir[3]];
+        self
+    }
     /// Daylight from the sun in use (`with_sun` or the studio light) through `atm`: the colour of
     /// the sunlight, the sky and the ground light, haze, the camera's exposure and the size of
     /// the sun (penumbra of the accumulated shadows).
@@ -3408,5 +3415,22 @@ mod feat_tests {
         assert_eq!(builds(wgpu::DeviceType::IntegratedGpu), 0);
         // the counter does see the lean path of a software rasteriser
         assert!(builds(wgpu::DeviceType::Cpu) > 0);
+    }
+}
+
+/// A compass direction in project coordinates: turned about +Z by the true north.
+pub fn turned_north(v: Vec3, north_deg: f32) -> Vec3 {
+    if north_deg.is_finite() { glam::Mat3::from_rotation_z(north_deg.to_radians()) * v } else { v }
+}
+
+#[cfg(test)]
+mod north_tests {
+    use super::*;
+
+    #[test]
+    fn true_north_turns_the_sun_counter_clockwise() {
+        // north turned to -X (90 degrees): a sun due north stands over -X
+        let d = turned_north(Vec3::new(0.0, 0.6, 0.8), 90.0);
+        assert!((d - Vec3::new(-0.6, 0.0, 0.8)).length() < 1e-5, "{d}");
     }
 }

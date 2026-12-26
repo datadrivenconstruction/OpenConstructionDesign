@@ -463,10 +463,13 @@ impl Viewport {
             (true, None, Some(_)) => u.with_atmosphere(ddc_render::sky::Atmosphere::default()),
             (true, None, None) => u,
         };
+        // the sun study and the sky preset are compass directions; the studio light is not
+        let compass = self.sun.is_some() || (self.nav.drawn_style() == ddc_render::VisualStyle::Realistic && self.sky.is_some());
+        let u = if compass { u.with_north(self.nav.north_deg as f32) } else { u };
         let u = if self.nav.drawn_style() == ddc_render::VisualStyle::Realistic {
             let r = &self.settings;
             let dof = r.dof.map(|(f, n)| (f as f32, n as f32));
-            crate::render_look::apply(u, r, self.sky).with_lens(&self.camera, aspect, r.vertical_correction, dof)
+            crate::render_look::apply(u, r, self.sky, self.nav.north_deg).with_lens(&self.camera, aspect, r.vertical_correction, dof)
         } else {
             u
         };

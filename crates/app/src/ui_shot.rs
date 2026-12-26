@@ -42,6 +42,7 @@
 //!   issues-demo list|detail|form|bad   issues with assignees and due dates in the issues window
 //!   coord-demo list|accepted|group|card  three models checked against each other, the checks window on the first clash
 //!   versions-demo list|named|compare|ghosts  a project with a named version, its history or its comparison
+//!   north DEG         the site's true north   sun LAT,DAY,HOUR  the sun study of the 3D view
 //!   sleep MS          real time for background jobs, then two passes (at most a minute)
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
 //!   sample-demo house|block|office|hall|school  a whole building: layers, roof, footings, site, structure, services
@@ -144,6 +145,8 @@ const ACTIONS: &[&str] = &[
     "sched-dump",
     "sample-demo",
     "turn",
+    "north",
+    "sun",
     "erp-status-demo",
     "doc-demo",
     "doc-house",
@@ -933,6 +936,15 @@ pub fn run(
                 app.ed.reload().map_err(|e| err(&e.to_string()))?;
                 app.plan.fit(&app.ed);
             }
+            "north" => {
+                // num-lint: script value, never typed into the UI
+                let deg: f64 = s.arg.trim().parse().map_err(|_| err("north DEG"))?;
+                let mut site = app.ed.model.site().map_err(|e| err(&e.to_string()))?;
+                site.north_deg = deg;
+                app.ed.model.set_site(&site).map_err(|e| err(&e.to_string()))?;
+                app.ed.reload().map_err(|e| err(&e.to_string()))?;
+            }
+            "sun" => app.view.sun = Some(ddc_render::sun::SunAt::parse(s.arg.trim()).ok_or_else(|| err("sun LAT,DAY,HOUR"))?),
             "import" => {
                 let (file, under) = match s.arg.strip_suffix(" underlay") {
                     Some(f) => (path(f.trim()), true),

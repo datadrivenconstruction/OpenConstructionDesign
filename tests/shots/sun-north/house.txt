@@ -1,0 +1,13 @@
+size 1366x900
+sample-demo house
+frames 4
+run view.3d
+run view.style_realistic
+sun 50,81,9
+wait 3
+frames 30
+shot north0.png
+north 90
+wait 3
+frames 30
+shot north90.png
