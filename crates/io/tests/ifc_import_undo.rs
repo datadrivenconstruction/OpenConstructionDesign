@@ -161,6 +161,11 @@ fn ring(x: f64, y: f64, w: f64, d: f64) -> Vec<(f64, f64)> {
     vec![(x, y), (x + w, y), (x + w, y + d), (x, y + d)]
 }
 
+/// 0.4 m up along its path.
+fn ramp_on(level: i64, path: Vec<(f64, f64)>) -> RampSpec {
+    RampSpec { top_offset: 0.4, ..RampSpec::new(level, None, path) }
+}
+
 fn sql(m: &Model, text: &str) {
     m.sql().execute_batch(text).unwrap();
 }
@@ -289,7 +294,7 @@ fn every_kind() -> (String, String) {
     let stair = p.add_stair(&StairSpec::straight(level, top, (30.0, 0.0), 0.0)).unwrap();
     p.add_stair_railings(stair, &RailingSpec::new(level, RailingHost::Path(vec![]))).unwrap();
     p.add_railing(&RailingSpec::new(level, RailingHost::Path(vec![(0.0, 15.0, 0.0), (4.0, 15.0, 0.0)]))).unwrap();
-    let mut ramp = RampSpec::new(level, None, vec![(0.0, 20.0), (6.0, 20.0)]);
+    let mut ramp = ramp_on(level, vec![(0.0, 20.0), (6.0, 20.0)]);
     let ramp_id = p.add_ramp(&ramp).unwrap();
     let ramp_type = p.elem_type_add("ramp", "Ramp A").unwrap();
     p.set_elem_type("ramp", ramp_id, Some(ramp_type)).unwrap();
@@ -380,7 +385,7 @@ fn every_kind() -> (String, String) {
     // a second one of each kind that got one, and an element that goes
     p.add_stair(&StairSpec::straight(level, top, (35.0, 0.0), 0.0)).unwrap();
     p.add_railing(&RailingSpec::new(level, RailingHost::Path(vec![(0.0, 17.0, 0.0), (4.0, 17.0, 0.0)]))).unwrap();
-    p.add_ramp(&RampSpec::new(level, None, vec![(0.0, 25.0), (6.0, 25.0)])).unwrap();
+    p.add_ramp(&ramp_on(level, vec![(0.0, 25.0), (6.0, 25.0)])).unwrap();
     pad.at.1 += 10.0;
     p.add_footing(&pad).unwrap();
     (strip.a.1, strip.b.1) = (15.0, 15.0);
@@ -618,7 +623,7 @@ fn undo_of_an_import_keeps_what_was_drawn_or_edited_here() {
             m.add_stair(&StairSpec::straight(level, top, (60.0, y), 0.0)).unwrap();
         }
         m.add_railing(&RailingSpec::new(level, RailingHost::Path(vec![(60.0, y, 0.0), (64.0, y, 0.0)]))).unwrap();
-        m.add_ramp(&RampSpec::new(level, None, vec![(70.0, y), (76.0, y)])).unwrap();
+        m.add_ramp(&ramp_on(level, vec![(70.0, y), (76.0, y)])).unwrap();
     };
     draw(&mut m, 0.0);
     let own = project(&m);
