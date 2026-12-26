@@ -230,7 +230,7 @@ pub struct Edit3d {
     typing: Option<String>,
     /// Temporary hide of the app: what it hides among pick-only bodies (rooms) is not picked.
     pub vis: crate::isolate::Vis,
-    pub vis_key: Option<u64>,
+    pub vis_key: Option<crate::isolate::VisKey>,
     /// The last transform the cursor gave the running gizmo drag.
     drag_dir: Option<Xform>,
     /// Value entry for a grip's temporary dimension (its role: the number changes after undo).
