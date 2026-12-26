@@ -9,6 +9,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - An IFC export names every element it leaves out, such as mass forms, also when it is started from the command line or for publishing. Before, only the save window listed them.
 - The picture drawn by the command line shows the whole project: slabs, roofs, stairs, structure and everything else on all levels. Before, it showed only walls and their openings on one level. Very tall buildings take longer to draw because all floors are drawn; the command says which floor it is at.
 - A leaning or tapering wall leans in exported 3D files and in sections and elevations, with its doors and windows. Before, it was written and drawn upright.
+- In a section, a cut column, beam, roof, stair, solid or imported body hides what stands behind it. Before, lines behind it were drawn across its cut face.
 
 ## 2.1.2 (2026-12-25)
 

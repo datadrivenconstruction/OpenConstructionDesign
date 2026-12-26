@@ -844,15 +844,19 @@ impl Model {
         stairs.iter().chain(plants.iter().copied()).chain(infill.iter().copied()).chain(&cut_comps).for_each(|b| add(&b.3));
         let used: usize = stored.iter().map(|s| s.1.triangles.len()).sum();
         let hides = hiding_solids(solids, cap.saturating_sub(used));
-        solids.iter().zip(hides).filter(|(_, h)| *h).for_each(|(s, _)| add(&s.2));
+        let hiding: Vec<&ddc_geom::mesh::Mesh> = solids.iter().zip(hides).filter(|(_, h)| *h).map(|(s, _)| &*s.2).collect();
+        hiding.iter().for_each(|m| add(m));
         vb.structural.iter().for_each(|b| add(&b.2));
         vb.parts.iter().flat_map(|p| &p.2).for_each(|(_, b)| add(&b.to_mesh()));
-        // their cut face hides what is behind it, as the one of a prism does
-        if is_cut {
-            vb.parts.iter().flat_map(|p| &p.2).for_each(|(_, b)| tris.extend(cut_faces(b, a, u)));
-        }
         let left = cap.saturating_sub(tris.len());
         comps.faces(&seen_comps, left, &mut tris);
+        // the cut face of a body hides what is behind it, as the one of a prism does
+        if is_cut {
+            vb.parts.iter().flat_map(|p| &p.2).for_each(|(_, b)| tris.extend(cut_faces(b, a, u)));
+            let kinds = stairs.iter().chain(plants.iter().copied()).chain(infill.iter().copied()).chain(&cut_comps).map(|b| &b.3);
+            let meshes = stored.iter().map(|s| &s.1).chain(kinds).chain(hiding).chain(vb.structural.iter().map(|b| &b.2));
+            meshes.for_each(|m| tris.extend(mesh_cut_faces(m, a, u)));
+        }
         let fr = Frame {
             o: a,
             u,
@@ -1230,14 +1234,32 @@ fn cut_faces(b: &ddc_geom::csg::Body, a: V2, u: V2) -> Vec<[ddc_geom::V3; 3]> {
     if rings.iter().max_by(|x, y| area(x).abs().total_cmp(&area(y).abs())).is_some_and(|r| area(r) < 0.0) {
         rings.iter_mut().for_each(|r| r.reverse());
     }
+    region_faces(&nest(&rings), o, u)
+}
+
+/// [`cut_faces`] of a mesh; an open one has a face only where its cut closes.
+fn mesh_cut_faces(m: &ddc_geom::mesh::Mesh, a: V2, u: V2) -> Vec<[ddc_geom::V3; 3]> {
+    let n = v2(-u.y, u.x);
+    let (lo, hi) = m
+        .positions
+        .iter()
+        .map(|p| n.dot(v2(p.x, p.y) - a))
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), d| (l.min(d), h.max(d)));
+    let Some(d) = cut_depth(lo, hi) else { return vec![] };
+    let o = a + n * d;
+    region_faces(&ddc_geom::gsolid::section_cut(m, o, u), o, u)
+}
+
+/// Triangles of outlines with their holes in the vertical plane through `o` along `u`.
+fn region_faces(regions: &[(Vec<V2>, Vec<Vec<V2>>)], o: V2, u: V2) -> Vec<[ddc_geom::V3; 3]> {
     let mut out = vec![];
-    for (outer, holes) in nest(&rings) {
+    for (outer, holes) in regions {
         let pts: Vec<V2> = outer.iter().chain(holes.iter().flatten()).copied().collect();
         let at = |i: usize| {
             let p = o + u * pts[i].x;
             ddc_geom::v3(p.x, p.y, pts[i].y)
         };
-        let ts = ddc_geom::mesh_ops::triangulate_region(&outer, &holes).unwrap_or_default();
+        let ts = ddc_geom::mesh_ops::triangulate_region(outer, holes).unwrap_or_default();
         out.extend(ts.into_iter().map(|t| t.map(at)));
     }
     out
