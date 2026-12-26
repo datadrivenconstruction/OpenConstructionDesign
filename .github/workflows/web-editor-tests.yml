@@ -91,7 +91,7 @@ jobs:
           path: dist/web-editor
       - name: packages
         timeout-minutes: 5
-        run: pip install -q playwright==1.66.1 pynacl==1.6.2 ifcopenshell==0.9.0.post1 pillow
+        run: pip install -q playwright==1.66.1 pynacl==1.6.2 ifcopenshell==0.9.0.post1
       - name: acceptance of the browser edition (accept_web.py)
         timeout-minutes: 20
         run: python3 -u tools/accept/accept_web.py gate dist/web-editor "$RUNNER_TEMP/accept"
