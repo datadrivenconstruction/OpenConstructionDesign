@@ -190,6 +190,9 @@ pub struct BoxEditor {
     pub hold: bool,
     /// A handle has been pulled since the box was switched on: the hint has done its work.
     pub pulled: bool,
+    /// A tool that picks points is on: the handles stay at their face centres, small, so that
+    /// none of them moves onto a point to be picked.
+    pub picking: bool,
     /// Distance typed during the pull.
     pub typed: String,
     /// Where on its face the held handle was taken.
@@ -356,7 +359,11 @@ pub fn free_spot(ctx: &egui::Context, rect: Rect, p: Pos2) -> bool {
 /// of the picture keeps its arrow inside it.
 pub fn screen_handles(v: &Viewport, ctx: &egui::Context, rect: Rect, aspect: f32, b: &Aabb) -> Vec<HandlePos> {
     let mut out: Vec<HandlePos> = Vec::new();
-    for mut h in offered(v, handle_positions_turned(&v.camera, rect, aspect, b, v.turn)) {
+    let all = offered(v, handle_positions_turned(&v.camera, rect, aspect, b, v.turn));
+    if v.boxed.picking {
+        return all;
+    }
+    for mut h in all {
         let face = h.face;
         let free = |p: Pos2, out: &[HandlePos]| free_spot(ctx, rect, p) && out.iter().all(|o| o.screen.distance(p) >= APART_PX);
         // a held handle stays where it was taken
@@ -610,7 +617,7 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
     let mut any_drag = false;
     for h in &handles {
         let resp = ui.interact(
-            Rect::from_center_size(h.screen, Vec2::splat(HIT_PX)),
+            Rect::from_center_size(h.screen, Vec2::splat(if v.boxed.picking { 18.0 } else { HIT_PX })),
             ui.id().with(("sbox", h.face.axis, h.face.hi)),
             Sense::drag(),
         );

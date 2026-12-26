@@ -126,6 +126,7 @@ const ACTIONS: &[&str] = &[
     "assert-grips",
     "assert-no-hover",
     "away",
+    "assert-face",
     "tap3d",
     "box",
     "seq",
@@ -765,6 +766,17 @@ pub fn run(
             // the pointer leaves the window: nothing is hovered in the next picture
             "away" => {
                 r.pass(&mut app, vec![vec![egui::Event::PointerGone]], 3);
+            }
+            "assert-face" => {
+                let (which, want) = s.arg.split_once(' ').ok_or_else(|| err("assert-face z+ METRES"))?;
+                // num-lint: script numbers, never typed into the UI
+                let want = want.trim().parse::<f32>().map_err(|_| err("assert-face z+ METRES"))?;
+                let b = app.view.section_box().ok_or_else(|| err("no section box"))?;
+                let axis = "xyz".find(&which[..1]).ok_or_else(|| err("assert-face z+ METRES"))?;
+                let got = if which.ends_with('+') { b.max[axis] } else { b.min[axis] };
+                if (got - want).abs() > 1e-3 {
+                    return Err(err(&format!("the {which} face stands at {got}, not {want}")));
+                }
             }
             "assert-no-hover" => {
                 if app.view.hovered.is_some() || app.view.e3.hover.is_some() {
@@ -1836,9 +1848,9 @@ shot b.png").unwrap_err().contains("line 2"));
     #[test]
     fn every_box_handle_pulled_by_the_pointer_cuts_the_picture() {
         let faces = ["x-", "x+", "y-", "y+", "z-", "z+"];
-        let mut body = String::from("run view.section_box\nwait 4\nshot on.png canvas\n");
+        let mut body = String::from("run view.section_box\nwait 4\ngrip x- in:0.6\nwait 4\nrun edit.undo\naway\nwait 4\nshot on.png canvas\n");
         for (k, f) in faces.iter().enumerate() {
-            body += &format!("grip {f} in:0.6\nwait 4\nshot p{k}.png canvas\nrun edit.undo\nwait 4\nshot u{k}.png canvas\n");
+            body += &format!("grip {f} in:0.6\naway\nwait 4\nshot p{k}.png canvas\nrun edit.undo\naway\nwait 4\nshot u{k}.png canvas\n");
         }
         let Some((out, dir)) = on_room("handles", &body) else { return };
         for (k, f) in faces.iter().enumerate() {
@@ -1857,7 +1869,7 @@ shot b.png").unwrap_err().contains("line 2"));
             run view.section_face\ntap3d 3,0,1.5\naway\nwait 4\nshot face.png canvas\n\
             grip plane n:120\nwait 4\nshot face_pulled.png canvas\n\
             run view.section_face\nwait 4\nshot face_off.png canvas\n\
-            run view.section_box\nwait 4\ngrip z+ in:0.05 hold\ntype 2500\nsleep 1500\nshot typed.png canvas\nkey enter\ndrop\nsleep 1500\nshot kept.png canvas\n";
+            run view.section_box\nwait 4\ngrip z+ in:0.05 hold\ntype 2500\nsleep 1500\nshot typed.png canvas\nkey enter\ndrop\nsleep 1500\nassert-face z+ 0.8\naway\nshot kept.png canvas\n";
         let Some((out, dir)) = on_room("planes", body) else { return };
         let cut = |a: usize, b: usize| differ(&out[a], &out[b]);
         assert!(cut(0, 1) > 1500, "section plane: {}", cut(0, 1));
@@ -1867,7 +1879,7 @@ shot b.png").unwrap_err().contains("line 2"));
         assert!(cut(4, 5) > 500, "face plane pulled: {}", cut(4, 5));
         assert!(cut(0, 6) < 300, "face plane off: {}", cut(0, 6));
         assert!(cut(0, 7) > 1500, "typed distance: {}", cut(0, 7));
-        assert!(cut(7, 8) < 300, "Enter keeps what was typed: {}", cut(7, 8));
+        assert!(cut(0, 8) > 1500, "Enter keeps the cut: {}", cut(0, 8));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1900,7 +1912,7 @@ shot b.png").unwrap_err().contains("line 2"));
 
     #[test]
     fn nothing_is_hovered_while_a_cut_handle_is_held() {
-        let body = "run view.section_box\nwait 4\ngrip x- in:0.5 hold\nwait 4\nassert-no-hover\ndrop\n";
+        let body = "run view.section_box\nwait 4\ngrip x- in:0.5 hold\nwait 4\nassert-no-hover\ndrop\nshot end.png canvas\n";
         let Some((_, dir)) = on_room("nohover", body) else { return };
         let _ = std::fs::remove_dir_all(&dir);
     }
