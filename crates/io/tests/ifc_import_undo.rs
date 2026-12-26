@@ -472,6 +472,60 @@ fn undo_of_an_import_brings_the_old_path_of_a_railing_back() {
     both_imports_undone(&first, &second, &["SELECT * FROM railing", "SELECT railing, idx, x, y, z FROM railing_vertex"]);
 }
 
+/// With the first railing deleted here, the longer path of the other one is written on the ids
+/// that delete left free, all of them below the highest id there was.
+#[test]
+fn undo_of_an_import_takes_a_path_on_free_ids_back() {
+    let (mut p, level, _) = house();
+    let [gone, kept] = [ring(0.0, 15.0, 4.0, 2.0), vec![(0.0, 20.0), (4.0, 20.0)]].map(|path| {
+        let path = path.into_iter().map(|(x, y)| (x, y, 0.0)).collect();
+        p.add_railing(&RailingSpec::new(level, RailingHost::Path(path))).unwrap()
+    });
+    let first = export_ifc(&p).unwrap();
+    p.delete_railing(gone).unwrap();
+    p.set_railing_path(kept, &[(0.0, 20.5, 0.0), (4.0, 20.5, 0.0), (4.0, 21.5, 0.0)]).unwrap();
+    let second = export_ifc(&p).unwrap();
+
+    let path = ["SELECT railing, idx, x, y, z FROM railing_vertex"];
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, first.as_bytes()).unwrap();
+    let old = ids(&m, "railing")[0];
+    m.delete_railing(old).unwrap();
+    let was = rows(&m, &path);
+    assert_eq!(was.len(), 2);
+    import_ifc(&mut m, second.as_bytes()).unwrap();
+    assert_eq!(rows(&m, &path).len(), 3, "the second file gives the path a point");
+    m.undo().unwrap();
+    assert_eq!(rows(&m, &path), was, "the second import undone");
+}
+
+/// Every table the import writes by parent, its rows in reverse with free ids between them: what
+/// is deleted first stood last, so new rows get ids below the highest one.
+#[test]
+fn undo_of_an_import_takes_rows_on_free_ids_back() {
+    const TABLES: [&str; 8] = [
+        "ceiling_vertex", "curtain_panel", "ext_part", "ifc_foreign", "prop", "railing_vertex", "roof_vertex", "slab_vertex",
+    ];
+    let (first, second) = every_kind();
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, first.as_bytes()).unwrap();
+    for t in TABLES {
+        let n = count(&m, t);
+        assert!(n > 0, "the first file fills {t}");
+        sql(&m, &format!("UPDATE {t} SET rowid=-rowid; UPDATE {t} SET rowid=({n}+1+rowid)*10+1000"));
+    }
+    let read = |m: &Model| TABLES.map(|t| rows(m, &[&format!("SELECT rowid, * FROM {t}")]));
+    let was = read(&m);
+    import_ifc(&mut m, second.as_bytes()).unwrap();
+    m.undo().unwrap();
+    let now = read(&m);
+    let left: Vec<String> = (0..TABLES.len())
+        .filter(|&i| now[i] != was[i])
+        .map(|i| format!("{}: {} rows, {} before", TABLES[i], now[i].len(), was[i].len()))
+        .collect();
+    assert!(left.is_empty(), "not as before the import: {left:#?}");
+}
+
 /// The railing put on a slab edge here is on it again after the undo, and on none that had none.
 #[test]
 fn undo_of_an_import_brings_the_edge_of_a_railing_back() {
