@@ -79,3 +79,27 @@ jobs:
             ${{ runner.temp }}/shots
             ${{ runner.temp }}/editor_test.log
           retention-days: 14
+  acceptance:
+    name: web acceptance
+    needs: bundle
+    # the machine of the acceptance of a published browser release: it has Chrome
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-editor-bundle
+          path: dist/web-editor
+      - name: packages
+        timeout-minutes: 5
+        run: pip install -q playwright==1.66.1 pynacl==1.6.2 ifcopenshell==0.9.0.post1
+      - name: acceptance of the browser edition (accept_web.py)
+        timeout-minutes: 20
+        run: python3 -u tools/accept/accept_web.py gate dist/web-editor "$RUNNER_TEMP/accept"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-acceptance-shots
+          path: ${{ runner.temp }}/accept
+          retention-days: 14
