@@ -391,3 +391,36 @@ fn one_curtain_panel_hides_and_isolates() {
     let now = drawn(&mut r);
     assert!(!now.is_empty() && now.iter().all(|s| *s == panel), "{now:?}");
 }
+
+#[test]
+fn a_typed_minus_distance_holds_while_the_cursor_is_away() {
+    for extra in [0, 1] {
+        let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+        let w = r.walls()[0];
+        r.pick(Target::new(Cat::Wall, w));
+        let from = r.screen([1.0, 0.0, 3.0]);
+        let to = r.screen([1.7, 0.0, 3.0]);
+        r.frame(vec![Event::PointerMoved(from)]);
+        r.button(from, true);
+        for k in 1..=4 {
+            r.frame(vec![Event::PointerMoved(from + (to - from) * (k as f32 / 4.0))]);
+        }
+        r.typed("-2000");
+        // an odd and an even number of frames without the cursor give the same
+        for _ in 0..=extra {
+            r.frame(vec![Event::PointerGone]);
+        }
+        r.key(Key::Enter);
+        let s = &r.a.ed.walls[0];
+        assert!((s.a.x.min(s.b.x) + 2.0).abs() < 1e-4, "{} frames: {:?}", extra + 1, (s.a, s.b));
+    }
+}
+
+#[test]
+fn a_typed_angle_turns_the_way_the_ring_is_pulled() {
+    let down = |x: f32, y: f32| ddc_render::Ray { origin: Vec3::new(x, y, 10.0), dir: Vec3::NEG_Z };
+    let d = gizmo::Drag::begin(gizmo::Handle::Ring(2), Vec3::ZERO, &down(1.0, 0.0)).unwrap();
+    let clockwise = d.xform(&down(0.866, -0.5), None, 0.1, 5.0).unwrap();
+    let t = d.typed(&clockwise, 45.0);
+    assert!((gizmo::Drag::value(&t) + 45.0).abs() < 1e-3, "{t:?}");
+}
