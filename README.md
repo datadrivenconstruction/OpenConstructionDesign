@@ -449,3 +449,7 @@ Third-party components keep their own licences; see [THIRD_PARTY_LICENSES.txt](T
   <a href="https://github.com/datadrivenconstruction/OpenConstructionERP">OpenConstructionERP</a> ·
   <a href="https://openconstructionacademy.com">OpenConstructionAcademy</a></sub>
 </p>
+
+---
+
+**Company:** OpenConstructionDesign is maintained and published by **DataDrivenConstruction UG (haftungsbeschränkt)**, Kraichgaustraße 3, 76676 Graben-Neudorf, Germany, Amtsgericht Mannheim, HRB 761078. Managing director: Artem Boiko. Commercial licences and contact: [info@datadrivenconstruction.io](mailto:info@datadrivenconstruction.io).
