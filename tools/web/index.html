@@ -7,23 +7,27 @@
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #f4f4f4; }
   canvas { display: block; width: 100%; height: 100%; }
+  #fail { position: fixed; inset: 0; margin: auto; max-width: 420px; height: max-content; padding: 16px; font: 15px/1.45 system-ui, sans-serif; }
 </style>
 </head>
 <body>
 <canvas id="ddc"></canvas>
+<p id="fail" role="alert" hidden>The editor could not start in this browser. Try a current Chrome, Edge or Firefox on a computer, or download the desktop program.</p>
 <script type="module">
   // ?empty starts without the DE example; ?webgpu uses WebGPU instead of WebGL2;
   // ?view forces view-only, ?edit forces editing (default: device.js);
   // #m=... is a shared read-only model (share.js), opened in view-only mode
   import init, { WebEditor } from "./pkg/ddc_web_editor.js";
   // without the file the editor starts all the same
-  const { lookOnly = () => navigator.maxTouchPoints > 0 && !matchMedia("(any-pointer: fine)").matches, lookOnlyNote = () => {} } = await import("./device.js").catch(() => ({}));
+  const { lookOnly = () => navigator.maxTouchPoints > 0 && !matchMedia("(any-pointer: fine)").matches, lookOnlyNote = () => {}, attachTouch = () => {}, startFailed } = await import("./device.js").catch(() => ({}));
+  attachTouch(document.body, document.getElementById("ddc"), { hold: true });
   const q = new URLSearchParams(location.search);
   const t0 = performance.now();
-  const wasm = await init();
-  const ed = new WebEditor();
-  window.ddc = { ed, wasm, t_init: performance.now() - t0 };
+  window.ddc = {};
   try {
+    const wasm = await init();
+    const ed = new WebEditor();
+    window.ddc = { ed, wasm, t_init: performance.now() - t0 };
     await ed.start("ddc", !q.has("empty") && !location.hash.startsWith("#m="), q.has("webgpu"));
     const small = !q.has("view") && !q.has("edit") && lookOnly();
     ed.set_view_only(q.has("view") || small);
@@ -33,6 +37,12 @@
     window.ddc.started = true;
   } catch (e) {
     window.ddc.error = String(e);
+    if (!(window.ddc.ed?.first_frame_ms?.() > 0)) {
+      const box = document.getElementById("fail"), said = startFailed?.(q.get("lang") || navigator.language);
+      // without device.js the English of the markup stays
+      if (said) Object.assign(box, { textContent: said.text, lang: said.code, dir: ["ar", "fa", "he", "ur"].includes(said.code) ? "rtl" : "ltr" });
+      box.hidden = false;
+    }
     console.error(e);
   }
 </script>

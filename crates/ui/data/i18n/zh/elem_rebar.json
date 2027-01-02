@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "钢筋跟随其宿主：请改为移动或复制宿主",
  "elem.no.axis_host": "分析轴线跟随其宿主构件：请更改宿主，或在面板中设置端点偏移",
  "elem.axis.nothing_to_delete": "该轴线已跟随宿主构件，无需删除",
- "elem.axis.no_adjust": "该构件无法调整",
+ "elem.axis.no_adjust": "该构件无法调整。请选择其他构件。",
  "elem.axis.adjust": "轴线调整",
  "elem.axis.state": "状态",
  "elem.axis.adjusted": "已调整",

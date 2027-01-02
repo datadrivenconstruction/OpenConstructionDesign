@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} nằm trong thư mục tải xuống. Hãy giữ lại: tệp này chính là dự án của bạn.",
+ "web_files.saved": "{name} đã được chuyển cho trình duyệt để tải xuống. Hãy giữ lại tệp: đó chính là dự án của bạn.",
  "web_files.opened": "Đã mở: {name}",
  "web_files.read_failed": "Không đọc được {name}: {why}",
  "web_files.too_big": "{name} có dung lượng {size} MB, trình duyệt nhận tối đa {max} MB. Hãy mở bằng chương trình trên máy tính.",
@@ -12,5 +12,7 @@
  "web_files.original.new": "Một tệp IFC mới được ghi từ dự án. Những gì có trong tệp gốc mà dự án này không có sẽ không nằm trong đó.",
  "web_files.original.missing": "Trang không có sẵn tệp gốc {name}. Hãy chọn tệp đó để ghi các thay đổi của bạn vào.",
  "web_files.original.other": "{name} không phải là tệp mà dự án này được mở từ đó, hoặc đã thay đổi kể từ đó.",
- "web_files.original.cannot": "Không thể ghi các thay đổi này vào {name}."
+ "web_files.original.cannot": "Không thể ghi các thay đổi này vào {name}. Hãy lưu chúng thành tệp mới.",
+ "web_files.only_desktop": "Có trong chương trình máy tính. Bấm để tải xuống.",
+ "web_files.only_desktop_ribbon": "Có trong chương trình máy tính."
 }

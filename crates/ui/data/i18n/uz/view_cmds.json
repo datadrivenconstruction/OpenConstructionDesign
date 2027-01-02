@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Hali skriptlar yo'q",
  "view_cmds.scripts.empty_hint": "Skript — tahrir fayli (JSON konvert). Uni Skript qo'shish orqali qo'shing; u shu papkaga nusxalanadi.",
  "view_cmds.scripts.pick": "Ro'yxatdan skriptni tanlang",
- "view_cmds.scripts.blocked": "Bu skriptni o'qib bo'lmaydi",
+ "view_cmds.scripts.blocked": "Bu skriptni o'qib bo'lmaydi. Boshqa skriptni tanlang.",
  "view_cmds.scripts.unreadable": "Skript o'qilmadi: {e}",
  "view_cmds.scripts.group": "{title}: {n} ta amal",
  "view_cmds.scripts.counts": "yaratadi {new}, o'zgartiradi {changed}, o'chiradi {deleted}",

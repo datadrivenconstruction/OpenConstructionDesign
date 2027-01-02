@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "墙 {id}：层 {l}，片段 {k}：{e}",
  "edit_status.diag.filler": "接缝填充：{e}",
  "edit_status.corner.pinned": "墙 #{id} 已固定：保持原位，转角已断开",
+ "edit_status.corner.pinned_beam": "梁 #{id} 已固定：保持原位，不再支承在已移动的构件上",
  "edit_status.corner.join_off": "墙 #{id} 不允许在此连接：保持原位，转角已断开",
  "edit_status.corner.no_room": "墙 #{id} 会切断其上的构件或消失：保持原位，转角已断开",
- "edit_status.corner.pinned_hosted": "墙 #{id} 上有已固定的构件：保持原位，转角已断开"
+ "edit_status.corner.pinned_hosted": "墙 #{id} 上有已固定的构件：保持原位，转角已断开",
+ "edit_status.corner.curved": "墙 #{id} 在弧形墙处不会随动：保持原位，转角已断开",
+ "edit_status.corner.off_end": "墙 #{id}: 它所抵接的墙已不再延伸到它，连接处已断开",
+ "cmd.edit.select_left": "选择连接处断开的墙",
+ "edit_status.opening.above_top": "洞口 #{id} 高出其所在墙的顶部",
+ "edit_status.corner.grouped": "墙 #{id} 属于一个组：保持原位，转角已断开",
+ "edit_status.corner.grouped_beam": "梁 #{id} 属于一个组：保持原位，不再支承在已移动的构件上"
 }

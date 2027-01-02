@@ -24,6 +24,7 @@ mod floor;
 pub mod scheme_area;
 #[path = "grid.rs"]
 mod grid;
+mod grid_arc;
 mod grid_bubble;
 #[path = "host.rs"]
 mod host;
@@ -37,8 +38,11 @@ pub mod measure;
 #[path = "mep.rs"]
 pub(crate) mod mep;
 #[path = "mep_color.rs"]
-mod mep_color;
+pub(crate) mod mep_color;
 pub(crate) mod opt_field;
+#[path = "project_types.rs"]
+pub(crate) mod project_types;
+pub(crate) use project_types::follow_type;
 #[path = "railing.rs"]
 mod railing;
 #[path = "ramp.rs"]
@@ -47,8 +51,11 @@ mod ramp;
 pub(crate) mod refplane;
 #[path = "roof.rs"]
 mod roof;
+#[path = "rise.rs"]
+pub(crate) mod rise;
 #[path = "room.rs"]
 pub mod room;
+mod room_number;
 #[path = "room_sep.rs"]
 mod room_sep;
 #[path = "shaft.rs"]
@@ -57,6 +64,8 @@ mod shaft;
 mod stair;
 #[path = "structx.rs"]
 pub mod structx;
+#[path = "in_section.rs"]
+pub(crate) mod in_section;
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
@@ -83,6 +92,7 @@ mod ui;
 #[path = "zone.rs"]
 pub(crate) mod zone;
 
+use crate::fault::Said as _;
 pub use core_items::{core_rows, footprints as core_footprints, CoreEdit};
 pub(crate) use core_items::{zone_anchor, MARK as ZONE_MARK};
 pub use demo::demo;
@@ -93,7 +103,8 @@ pub(crate) use mep::size_label as mep_size_label;
 pub(crate) use mep_color::{kind_color as mep_kind_color, missing_label as mep_missing_label, swatch_color as mep_swatch_color, system_dropdown_w as mep_system_dropdown_w, system_items as mep_system_items, Mark as MepMark, SysRow as MepSysRow};
 pub use layer::Layer;
 pub use level::{overlay as level_overlay, place as level_place, place_typed as level_place_typed, typed as level_typed};
-pub use ui::{options, options_3d, paint, paint_layer, BAR_H};
+pub use ui::{options, options_3d, options_raised, paint, paint_layer, BAR_H};
+pub(crate) use ui::{options_3d_of, options_bar, tokens_3d};
 
 use crate::editor::Editor;
 use crate::shell::EditorApp;
@@ -286,7 +297,7 @@ impl Kind {
     }
 
     /// Esc removes the last point; for the others — the whole set.
-    fn steps_back(self) -> bool {
+    pub(crate) fn steps_back(self) -> bool {
         matches!(self.shape(), Shape::Path | Shape::Loop) || matches!(self, Kind::RoomSep | Kind::Zone | Kind::Stair)
     }
 
@@ -365,6 +376,8 @@ pub struct Opts {
     /// Flight alignment: 0 centre, 1 left, 2 right.
     pub just: u8,
     pub auto_rail: bool,
+    /// Railings on a stair or a ramp: 0 both edges, 1 the left, 2 the right one going up.
+    pub rail_side: u8,
     /// Highest riser and going of a new stair, m: the project country's, else 0.18 and 0.28.
     pub max_riser: f64,
     pub tread: f64,
@@ -405,6 +418,15 @@ pub struct Opts {
     pub shape: loop_shapes::SketchShape,
     pub sides: usize,
     pub circum: bool,
+    /// Grid: an arc by three points.
+    pub arc: bool,
+    /// Room: number the rooms along a path instead of placing one; first number, step, prefix.
+    pub renumber: bool,
+    pub number_from: String,
+    pub number_step: usize,
+    pub number_prefix: String,
+    /// Room numbers have to differ on the level only, not in the whole project.
+    pub number_per_level: bool,
 }
 
 impl Opts {
@@ -430,6 +452,7 @@ impl Opts {
             insulation: 0.0,
             just: 0,
             auto_rail: true,
+            rail_side: 0,
             stair_shape: 0,
             gap: 0.1,
             pick: false,
@@ -453,6 +476,12 @@ impl Opts {
             shape: Default::default(),
             sides: 6,
             circum: false,
+            arc: false,
+            renumber: false,
+            number_from: String::new(),
+            number_step: 1,
+            number_prefix: String::new(),
+            number_per_level: false,
         };
         match k {
             Kind::Beam => {
@@ -492,6 +521,14 @@ impl Opts {
     }
 }
 
+/// Low places over a draft, good while the draft and the model are the same.
+struct Low {
+    model: (u64, u64),
+    stair: Option<ddc_geom::stair::Stair>,
+    ramp: Option<ddc_geom::ramp::Ramp>,
+    heads: Arc<Vec<ddc_model::LowHead>>,
+}
+
 /// Active tool: collected points, cursor, options, temporary dimensions.
 pub struct Active {
     pub kind: Kind,
@@ -514,21 +551,47 @@ pub struct Active {
     pub elevation: f64,
     /// Nearest level above: (id, elevation).
     pub above: Option<(i64, f64)>,
+    /// Stair and ramp: least clear height over them, m.
+    pub headroom: f64,
+    /// The low places of the draft last asked for: every view asks at every repaint.
+    low: std::cell::RefCell<Option<Low>>,
+    /// Stair: the highest riser and the tread every stair starts with, m.
+    pub steps: (f64, f64),
     pub invalid: Option<ddc_model::refusal::Refusal>,
     /// The pointer has been over the plan since the tool started; before that the preview
     /// would sit at the origin.
     pub seen: bool,
     /// Ceiling "auto": wall loop under the cursor.
     pub region: Vec<V2>,
+    /// Rooms along the numbering path: where and the number each will get.
+    pub numbers: Vec<(V2, String)>,
+    /// The rooms the numbering preview was last read from.
+    read: Option<room_number::Read>,
     /// Collected elements: floor outline walls, zone rooms.
     pub picked: Vec<i64>,
     pub mep: mep::MepTool,
+    /// Elevation of the options when the start point of a two-point element was placed.
+    pub from_z: Option<f64>,
+    /// Where the pointer is on the cut plane of a section; `None` in the other views.
+    pub(crate) cut: Option<in_section::Spot>,
+    /// Built parts of the running chain: where each starts, its elevation, the undo depth after it.
+    pub built: Vec<(V2, Option<f64>, usize)>,
     /// Face under a 3D pointer (element, point, normal) at `cur`; `None` in plan.
     pub face: Option<crate::interact::HostHit>,
     /// The last click or Finish created an element; the hint says so until the next click.
     pub made: bool,
     /// An outline by clicks not started over a closed wall loop: the hint offers the loop mode.
     pub over_loop: bool,
+    /// Section of a project's member type, which no catalog knows: its name and shape.
+    pub own: Option<(String, ddc_model::MemberShape)>,
+    /// The types of the project the tool can place, the last used first.
+    pub project: Vec<project_types::ProjectType>,
+    /// The chosen type of the project: the name it was taken under and its id.
+    pub held: Option<(String, i64)>,
+    /// `Editor::cache_key` the types were read at.
+    pub read_at: (u64, u64),
+    /// Started with a type picked in the project: the remembered type does not replace it.
+    pub type_picked: bool,
 }
 
 /// The families a tool places; `None`: it takes none.
@@ -568,19 +631,16 @@ impl Active {
             let s = ed.model.country_stair(0, 0, (0.0, 0.0), 0.0);
             (opts.max_riser, opts.tread) = (s.max_riser, s.tread.unwrap_or(stair::TREAD));
         }
+        let project = project_types::list(ed, kind);
+        let own = own_types(ed, kind, &cat);
+        let types = project_types::labels(own, &project, || cat.t(&format!("tool.{}", kind.key())));
+        let steps = (opts.max_riser, opts.tread);
         Active {
             kind,
             pts: vec![],
             cur: v2(0.0, 0.0),
             opts,
-            types: match kind {
-                Kind::Floor | Kind::StructSlab => floor::types(ed, kind),
-                Kind::Component => component::type_labels(ed),
-                Kind::Terminal | Kind::Fixture | Kind::Light | Kind::Device | Kind::Equipment => {
-                    mep::device_labels(ed, kind)
-                }
-                _ => types(kind, &cat),
-            },
+            types,
             quarter: 0,
             flip: false,
             slopes: vec![],
@@ -590,14 +650,27 @@ impl Active {
             level: ed.level,
             elevation: ed.elevation,
             above,
+            headroom: if matches!(kind, Kind::Stair | Kind::Ramp) { ed.model.stair_headroom_min().unwrap_or(2.0) } else { 0.0 },
+            low: Default::default(),
+            steps,
             invalid: None,
             seen: false,
             region: vec![],
             picked: vec![],
+            numbers: vec![],
+            read: None,
             mep: Default::default(),
+            from_z: None,
+            cut: None,
+            built: vec![],
             face: None,
             made: false,
             over_loop: false,
+            own: None,
+            project,
+            held: None,
+            read_at: ed.cache_key(),
+            type_picked: false,
         }
     }
 
@@ -665,6 +738,16 @@ pub(crate) fn walls_top(ed: &Editor) -> f64 {
     top.fold(None, |m: Option<f64>, t| Some(m.map_or(t, |m| m.max(t)))).unwrap_or(ed.height)
 }
 
+/// What a tool offers before any type of the project: sizes by name, or families.
+pub(crate) fn own_types(ed: &Editor, kind: Kind, cat: &Catalog) -> Vec<String> {
+    match kind {
+        Kind::Floor | Kind::StructSlab => floor::types(ed, kind),
+        Kind::Component => component::type_labels(ed),
+        Kind::Terminal | Kind::Fixture | Kind::Light | Kind::Device | Kind::Equipment => mep::device_labels(ed, kind),
+        _ => types(kind, cat),
+    }
+}
+
 /// Default type names of a tool, in the language of the interface it was armed in.
 fn types(kind: Kind, cat: &Catalog) -> Vec<String> {
     let with = |key: &str, tails: &[&str]| -> Vec<String> {
@@ -710,6 +793,8 @@ pub struct Rec {
     f: Arc<dyn Fn(&mut Model) -> Result<usize, Error>>,
     /// Model operations in the last application (undo reverts this many).
     pub n: usize,
+    /// The write again, for a redo off the window thread.
+    pub(crate) worker: Option<crate::editor::OpFn>,
 }
 
 impl std::fmt::Debug for Rec {
@@ -727,7 +812,14 @@ impl Rec {
             label,
             f: Arc::new(f),
             n: 0,
+            worker: None,
         }
+    }
+
+    /// The same write; an instance of a group it changes as a whole becomes a group of its own.
+    pub fn own_groups(&self) -> Rec {
+        let f = self.f.clone();
+        Rec::new(self.label, move |m| m.with_own_groups(|m| f(m)))
     }
 
     /// An error midway undoes every op already made; the ops merge into one record.
@@ -750,6 +842,12 @@ pub(crate) fn ensure_slab_type(m: &mut Model, name: &str) -> Result<(i64, usize)
         .ok();
     if let Some(id) = found {
         return Ok((id, 0));
+    }
+    // a type picked from the country's library comes in with its first element
+    for of in ["slab", "roof"] {
+        if let Some(t) = m.country_types(of)?.into_iter().find(|t| t.name == name) {
+            return Ok((m.adopt_country_type(&t.id)?, 1));
+        }
     }
     let mm: f64 = name
         .rsplit(' ')
@@ -797,11 +895,89 @@ pub fn arm(ed: &mut Editor, kind: Kind, lang: Lang) {
     ed.status = None;
 }
 
+/// [`arm`] for the floor, column or beam tool with a type of the project chosen.
+pub fn arm_typed(ed: &mut Editor, kind: Kind, id: i64, lang: Lang) {
+    let (name, shape) = if matches!(kind, Kind::Floor | Kind::StructSlab) {
+        let q = "SELECT name FROM slab_type WHERE id=?1";
+        (ed.model.sql().query_row(q, [id], |r| r.get::<_, String>(0)).ok(), None)
+    } else {
+        let t = ed.model.member_types().unwrap_or_default().into_iter().find(|t| t.0 == id);
+        t.map_or((None, None), |t| (Some(t.1), Some(t.2)))
+    };
+    let Some(name) = name else { return };
+    arm(ed, kind, lang);
+    if let Some(a) = ed.model_tool_mut() {
+        choose_type(a, &name);
+        a.type_picked = true;
+        a.held = Some((name.clone(), id));
+        a.own = shape.map(|s| (name, s));
+    }
+}
+
+/// The type `name` of the project is chosen; the list of the tool takes it when it lacks it.
+fn choose_type(a: &mut Active, name: &str) {
+    if !a.types.iter().any(|t| t == name) {
+        a.types.insert(0, name.to_string());
+    }
+    a.opts.ty = a.types.iter().position(|t| t == name).unwrap_or(0);
+}
+
+/// The button of the running tool pressed again keeps its options, its type of the project too.
+fn arm_again(app: &mut EditorApp, kind: Kind, lang: Lang) {
+    // a type renamed in this very frame is known by its new name first
+    follow_type(&mut app.ed);
+    let was = app.ed.model_tool().map(|a| (a.pick(), a.own.clone()));
+    arm(&mut app.ed, kind, lang);
+    crate::quick::defaults::restore(&mut app.ed, &app.quick.ux);
+    let typed = matches!(kind, Kind::Floor | Kind::StructSlab | Kind::Column | Kind::StructColumn | Kind::Beam)
+        || matches!(kind, Kind::Footing | Kind::StripFooting | Kind::Brace | Kind::Truss);
+    let (Some((pick, own)), Some(a)) = (was.filter(|w| typed && !w.0.name.is_empty()), app.ed.model_tool_mut()) else {
+        return;
+    };
+    if let Some(own) = own {
+        choose_type(a, &own.0);
+        a.own = Some(own);
+    }
+    choose_type(a, &pick.name);
+    a.held = pick.id.map(|id| (pick.name, id));
+}
+
+/// [`arm`] with the options and the type of the last use, for a command that places at once.
+fn arm_kept(app: &mut EditorApp, kind: Kind) {
+    let lang = app.sh.cat.lang;
+    if app.ed.model_tool().is_some_and(|t| t.kind == kind) {
+        return arm_again(app, kind, lang);
+    }
+    arm(&mut app.ed, kind, lang);
+    crate::quick::defaults::restore(&mut app.ed, &app.quick.ux);
+}
+
+/// The button of the running run tool with points drawn ends the run as Enter does: written, or
+/// refused with the points kept. The tool stays on. `false`: nothing is drawn.
+fn end_run(ed: &mut Editor) -> bool {
+    if !ed.model_tool().is_some_and(|a| a.kind.is_run() && !a.pts.is_empty()) {
+        return false;
+    }
+    crate::interact::sessions::model_tool::with(ed, |ed, a| {
+        finish(ed, a);
+        refresh(ed, a);
+    });
+    true
+}
+
 macro_rules! handlers {
     ($($f:ident => $k:expr),* $(,)?) => {
         $(fn $f(app: &mut EditorApp) {
             let lang = app.sh.cat.lang;
-            arm(&mut app.ed, $k, lang);
+            let again = app.ed.model_tool().is_some_and(|t| t.kind == $k);
+            if again && end_run(&mut app.ed) {
+                return;
+            }
+            if again {
+                arm_again(app, $k, lang);
+            } else {
+                arm(&mut app.ed, $k, lang);
+            }
         })*
         const HANDLERS: &[(Kind, fn(&mut EditorApp))] = &[$(($k, $f)),*];
     };
@@ -810,6 +986,7 @@ macro_rules! handlers {
 handlers! {
     h_column => Kind::Column,
     h_scolumn => Kind::StructColumn,
+    // `structx::register` replaces the beam, brace, truss and footings: they also go on what is selected
     h_beam => Kind::Beam,
     h_roof => Kind::Roof,
     h_ceiling => Kind::Ceiling,
@@ -847,8 +1024,11 @@ handlers! {
 }
 
 fn h_at_grids(app: &mut EditorApp) {
-    let lang = app.sh.cat.lang;
-    arm(&mut app.ed, Kind::StructColumn, lang);
+    // the columns stand at once: they must not appear behind a section or a sheet
+    if crate::quick::defaults::behind_a_view(app, "str.column") {
+        crate::quick::defaults::bring_forward(app);
+    }
+    arm_kept(app, Kind::StructColumn);
     crate::interact::sessions::model_tool::with(&mut app.ed, |ed, a| column::at_grids(ed, a));
 }
 
@@ -869,7 +1049,82 @@ pub fn register(app: &mut EditorApp) {
 
 /// Plan event for model tool `a` (its session keeps it); false — the tool ends.
 pub fn step_active(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
-    step(ed, a, e)
+    stand_on(ed, a);
+    if let Some(said) = project_types::follow(ed, a) {
+        ed.status = Some(said);
+        // not with a type the user did not choose
+        if matches!(e, Event::Click(_)) {
+            return true;
+        }
+    }
+    let keep = step(ed, a, e);
+    project_types::follow(ed, a);
+    keep
+}
+
+/// The tool builds on the level that is open now. Its points stay; elements picked on the level it
+/// was started on, and a run with its heights, do not go along.
+fn stand_on(ed: &Editor, a: &mut Active) {
+    if a.level == ed.level && a.elevation == ed.elevation {
+        return;
+    }
+    if a.level != ed.level {
+        // a zone may take rooms of several levels
+        if a.kind != Kind::Zone {
+            a.picked.clear();
+        }
+        a.region.clear();
+        a.built.clear();
+        if a.kind.is_run() {
+            a.pts.clear();
+            mep::end_chain(a);
+        }
+        a.slopes.truncate(a.pts.len());
+    }
+    (a.level, a.elevation) = (ed.level, ed.elevation);
+    let levels = ed.levels();
+    let up = levels.iter().filter(|l| l.2 > ed.elevation + 1e-6).min_by(|a, b| a.2.total_cmp(&b.2));
+    a.above = up.map(|l| (l.0, l.2));
+}
+
+/// Ctrl+Z while a chain goes on from a built beam or line: that one goes and its start is drawn
+/// from again. `false`: the last point is not the end of a built one.
+pub(crate) fn undo_built(ed: &mut Editor) -> bool {
+    let depth = ed.undo_depth();
+    let Some(a) = ed.model_tool_mut() else { return false };
+    if a.pts.len() != 1 || a.built.last().map(|b| b.2) != Some(depth) {
+        return false;
+    }
+    let (pts, mut built) = (std::mem::take(&mut a.pts), std::mem::take(&mut a.built));
+    ed.undo();
+    let undone = ed.undo_depth() < depth;
+    let Some(a) = ed.model_tool_mut() else { return true };
+    if let Some((p, z, _)) = built.pop().filter(|_| undone) {
+        (a.pts, a.from_z) = (vec![p], z);
+    } else {
+        a.pts = pts;
+    }
+    a.built = built;
+    a.edit = None;
+    let d = ed.wall_draft_mut();
+    d.input.clear();
+    d.lock_angle = None;
+    let p = ed.tool.cursor;
+    crate::interact::sessions::model_tool::with(ed, |ed, a| track(ed, a, p));
+    true
+}
+
+/// Ctrl+Z while walls or rooms are picked takes back the last one; whether there was one.
+pub(crate) fn undo_pick(ed: &mut Editor) -> bool {
+    if !ed.model_tool().is_some_and(|a| a.pts.is_empty() && !a.picked.is_empty()) {
+        return false;
+    }
+    ed.wall_draft_mut().input.clear();
+    crate::interact::sessions::model_tool::with(ed, |ed, a| {
+        a.picked.pop();
+        refresh(ed, a);
+    });
+    true
 }
 
 fn step(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
@@ -877,6 +1132,13 @@ fn step(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
         Event::Move(p) => track(ed, a, p),
         Event::Click(p) => {
             track(ed, a, p);
+            if typed_first(ed, a) {
+                enter(ed, a);
+                // refused: the text stays to be corrected, the click places nothing
+                if !ed.wall_draft().input.is_empty() {
+                    return true;
+                }
+            }
             // a typed value is what the preview shows, so the click places it
             let q = shown(ed, a);
             ed.wall_draft_mut().input.clear();
@@ -898,7 +1160,13 @@ fn step(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
             track(ed, a, p);
         }
         // a space inside a typed value belongs to it (`3 000`, `6 1/2"`)
-        Event::Char(' ') if ed.wall_draft().input.is_empty() => space(a),
+        Event::Char(' ') if ed.wall_draft().input.is_empty() => {
+            if let Err(k) = space(a) {
+                ed.status = Some(a.t(k));
+            }
+        }
+        // C closes an outline, as it closes a chain of walls
+        Event::Char('c' | 'C' | '\u{441}' | '\u{421}') if ed.wall_draft().input.is_empty() && can_close(a) => enter(ed, a),
         Event::Char(c) => {
             if crate::units::typed_char(&ed.wall_draft().input, c) {
                 ed.wall_draft_mut().input.push(c);
@@ -914,9 +1182,11 @@ fn step(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
         Event::Key(Key::Backspace) => {
             if ed.wall_draft_mut().input.pop().is_none() {
                 ed.wall_draft_mut().lock_angle = None;
-                a.pts.pop();
+                if a.pts.pop().is_none() {
+                    a.picked.pop();
+                }
                 a.slopes.truncate(a.pts.len());
-                a.mep.drop_last();
+                mep::taken_back(a);
                 let p = ed.tool.cursor;
                 track(ed, a, p);
             }
@@ -943,10 +1213,13 @@ fn step(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
                 a.pts.pop();
                 a.picked.pop();
             }
-            a.slopes.truncate(a.pts.len());
+            // the slopes of a shape are those of its edges, not of the clicked points
+            if a.pts.is_empty() || !loop_shapes::active(a) {
+                a.slopes.truncate(a.pts.len());
+            }
             a.edit = None;
             if a.pts.is_empty() {
-                a.mep.clear_path();
+                mep::end_chain(a);
             } else if !typing {
                 a.mep.drop_last();
             }
@@ -970,6 +1243,11 @@ fn step(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
     true
 }
 
+/// An outline drawn by points has enough of them to be closed.
+pub(crate) fn can_close(a: &Active) -> bool {
+    a.kind.shape() == Shape::Loop && !loop_shapes::active(a) && a.pts.len() > 2
+}
+
 /// Plan reference lines: grid lines, reference planes, separators, straight wall axes (the chord
 /// of an arc wall is not on the wall).
 fn datum_lines(ed: &Editor) -> Vec<(V2, V2)> {
@@ -979,8 +1257,9 @@ fn datum_lines(ed: &Editor) -> Vec<(V2, V2)> {
 
 /// Does the tool draw straight segments from its last point (the direction aids and `<angle`)?
 fn straight(a: &Active) -> bool {
-    // a second corner or a radius point stays put; a route turns corners on its way
-    let corners = matches!(a.kind, Kind::Gridshell | Kind::Route) || loop_shapes::active(a);
+    // a second corner, a radius point or a point on an arc stays put; a route turns corners on its way
+    let corners = matches!(a.kind, Kind::Gridshell | Kind::Route) || loop_shapes::active(a)
+        || (a.kind == Kind::Grid && a.opts.arc);
     !corners && !matches!(a.kind.shape(), Shape::Point) && !a.opts.walls
 }
 
@@ -990,11 +1269,17 @@ fn held_angle(ed: &Editor, a: &Active) -> Option<f64> {
 }
 
 fn track(ed: &mut Editor, a: &mut Active, p: V2) {
+    a.cut = None;
     ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
     let z = ed.tool.snap_state.z;
     let held = held_angle(ed, a);
     ed.tool.track_chain(p, crate::wall_tool::Chain::of(&a.pts, z, false).aimed(straight(a)).held(held));
-    a.cur = ed.wall_snapped();
+    // a wall is picked under the cursor: at a corner the snap belongs to both walls
+    a.cur = if a.opts.walls { p } else { ed.wall_snapped() };
+    if a.kind == Kind::Footing {
+        // the click goes under this column: the draft stands there too
+        a.cur = structx::column_under(ed, a.cur).unwrap_or(a.cur);
+    }
     a.seen = true;
     mep::snap(ed, a, p);
     refresh(ed, a);
@@ -1002,7 +1287,13 @@ fn track(ed: &mut Editor, a: &mut Active, p: V2) {
 
 /// Temporary dimensions and validity of the current preview.
 fn refresh(ed: &Editor, a: &mut Active) {
-    let refs = datum_lines(ed);
+    // a grid is spaced from the grids: a wall beside it must not take the dimension
+    let refs: Vec<(V2, V2)> = match a.kind {
+        Kind::Grid if !ed.tool.layer.grids.is_empty() => {
+            ed.tool.layer.grids.iter().map(|g| (g.1, g.2)).collect()
+        }
+        _ => datum_lines(ed),
+    };
     a.dims = match (a.kind.shape(), a.pts.last()) {
         _ if matches!(a.kind, Kind::Zone | Kind::Room) || a.opts.walls => vec![],
         (Shape::Point, _) | (_, None) => temp_dims::for_point(a.cur, &refs),
@@ -1036,20 +1327,21 @@ fn refresh(ed: &Editor, a: &mut Active) {
         Kind::Component if a.types.is_empty() => Some(crate::refusals::component_no_library()),
         Kind::Ramp if a.opts.to_top && a.above.is_none() => Some(crate::refusals::level_none_above()),
         // the loop is shown as refused before the click, not only after it
-        Kind::Room if !a.region.is_empty() => room::refusal(ed, a.cur).map(|k| {
+        Kind::Room if !a.region.is_empty() && !a.opts.renumber => room::refusal(ed, a.cur).map(|k| {
             ddc_model::refusal::Refusal::new(ddc_model::refusal::RefusalCode::InvalidInput, k)
         }),
         _ => None,
     };
+    if a.kind == Kind::Room {
+        room_number::refresh(ed, a);
+    }
 }
 
 /// Point from a typed value: open dimension, length/angle from the last point, or `dx;dy`.
 fn typed_point(ed: &Editor, a: &Active) -> Option<V2> {
     let t = parse_typed(&ed.wall_draft().input, ed.tool.units, ed.tool.mark).ok()?;
-    let dim = a.edit.or(match a.kind.shape() {
-        Shape::Point => Some(0),
-        _ => None,
-    });
+    // the first point has no length to type: the number is the dimension shown as edited
+    let dim = a.edit.or((a.pts.is_empty() || matches!(a.kind.shape(), Shape::Point)).then_some(0));
     if let (Some(i), Typed::Polar(Some(l), None)) = (dim, &t) {
         return a.dims.get(i).map(|d| d.retarget(*l));
     }
@@ -1062,7 +1354,12 @@ fn typed_point(ed: &Editor, a: &Active) -> Option<V2> {
             return Some(q);
         }
     }
-    crate::wall_tool::typed_target(t, *a.pts.last()?, a.cur)
+    let last = *a.pts.last()?;
+    // width and height of a rectangle go to the side of the cursor, as in the wall rectangle
+    if let (Typed::Pair(w, h), true) = (&t, loop_shapes::active(a) && a.opts.shape == loop_shapes::SketchShape::Rect) {
+        return Some(last + crate::wall_tool::sized(a.cur - last, *w, *h));
+    }
+    crate::wall_tool::typed_target(t, last, a.cur)
 }
 
 /// The point the next click places and the preview draws to: the typed value while it reads as
@@ -1074,9 +1371,58 @@ pub fn shown(ed: &Editor, a: &Active) -> V2 {
     typed_point(ed, a).unwrap_or(a.cur)
 }
 
+/// Lines of the stair or the ramp the next click makes, at their heights.
+pub(crate) fn steps(ed: &Editor, a: &Active, to: V2) -> Vec<Vec<ddc_geom::V3>> {
+    match a.kind {
+        Kind::Stair => stair::drafted(ed, a, to).map_or_else(Vec::new, |l| l.wire()),
+        Kind::Ramp => ramp::drafted(a, to).map_or_else(Vec::new, |r| r.wire()),
+        _ => vec![],
+    }
+}
+
+/// Where the head meets a floor or a ceiling over the stair or the ramp the next click makes.
+pub(crate) fn low_heads(ed: &Editor, a: &Active, to: V2) -> Arc<Vec<ddc_model::LowHead>> {
+    let (stair, ramp) = match a.kind {
+        Kind::Stair => (stair::drafted(ed, a, to), None),
+        Kind::Ramp if !a.pts.is_empty() => (None, ramp::drafted(a, to)),
+        _ => return Default::default(),
+    };
+    let model = (ed.model.sql().total_changes(), ed.revision);
+    if let Some(l) = a.low.borrow().as_ref().filter(|l| l.model == model && l.stair == stair && l.ramp == ramp) {
+        return l.heads.clone();
+    }
+    let low = match (&stair, &ramp) {
+        (Some(l), _) => ed.model.stair_low_heads(l, a.headroom),
+        (_, Some(r)) => ed.model.ramp_low_heads(r, a.headroom),
+        _ => return Default::default(),
+    };
+    let heads = Arc::new(low.unwrap_or_default());
+    *a.low.borrow_mut() = Some(Low { model, stair, ramp, heads: heads.clone() });
+    heads
+}
+
+/// Does the typed text come before the click: a number that does not read, or a direction alone?
+/// Where the click picks an element or a region nothing is placed by a value.
+fn typed_first(ed: &Editor, a: &Active) -> bool {
+    if a.opts.walls || matches!(a.kind, Kind::Zone | Kind::Room) || !a.region.is_empty() {
+        return false;
+    }
+    let (s, u, mark) = (&ed.wall_draft().input, ed.tool.units, ed.tool.mark);
+    let turn = straight(a) && !a.pts.is_empty() && matches!(parse_typed(s, u, mark), Ok(Typed::Polar(None, Some(_))));
+    turn || crate::wall_tool::half_typed(s, u, mark).is_some()
+}
+
 fn enter(ed: &mut Editor, a: &mut Active) {
     if !ed.wall_draft().input.is_empty() {
+        if let Some(s) = a.cut.filter(|_| in_section::reads(ed, a)) {
+            return in_section::click_at(ed, a, s);
+        }
         let typed = parse_typed(&ed.wall_draft().input, ed.tool.units, ed.tool.mark);
+        // an angle or two sides are read in plan
+        if a.cut.is_some() && typed.is_ok() {
+            ed.status = Some(a.t("tool.err.input"));
+            return;
+        }
         if let (Ok(Typed::Polar(None, Some(deg))), true, false) = (typed, straight(a), a.pts.is_empty()) {
             let d = ed.wall_draft_mut();
             d.lock_angle = Some(deg);
@@ -1119,6 +1465,7 @@ fn enter(ed: &mut Editor, a: &mut Active) {
                 a.opts.name.clear();
             }
         }
+        Shape::Point if a.kind == Kind::Room => room_number::finish(ed, a),
         Shape::Point => {}
     }
 }
@@ -1129,10 +1476,12 @@ pub fn space_is_own(a: &Active) -> bool {
     matches!(a.kind, Kind::Beam | Kind::Stair | Kind::Roof)
 }
 
-fn space(a: &mut Active) {
+/// Space; `Err` is the text that says why nothing changes.
+fn space(a: &mut Active) -> Result<(), &'static str> {
     match a.kind {
         Kind::Beam | Kind::Stair => a.flip = !a.flip,
         Kind::Roof if a.opts.walls || a.opts.pick => roof::toggle_hovered(a),
+        Kind::Roof if loop_shapes::active(a) => return loop_shapes::next_slopes(a),
         Kind::Roof => {
             if let Some(s) = a.slopes.last_mut() {
                 *s = !*s;
@@ -1140,6 +1489,7 @@ fn space(a: &mut Active) {
         }
         _ => a.quarter = (a.quarter + 1) % 4,
     }
+    Ok(())
 }
 
 fn click(ed: &mut Editor, a: &mut Active, q: V2) {
@@ -1151,6 +1501,10 @@ fn click(ed: &mut Editor, a: &mut Active, q: V2) {
     }
     if a.kind == Kind::Zone {
         return zone::toggle(ed, a, q);
+    }
+    if a.kind == Kind::Room && a.opts.renumber {
+        a.pts.push(q);
+        return refresh(ed, a);
     }
     if a.kind == Kind::Room {
         let r = room::pick(ed, a, q);
@@ -1190,8 +1544,13 @@ fn click(ed: &mut Editor, a: &mut Active, q: V2) {
             if a.kind == Kind::Stair && stair::is_multi(a) {
                 return stair::click_multi(ed, a, q);
             }
+            if a.kind == Kind::Grid && a.opts.arc {
+                return grid_arc::click(ed, a, q);
+            }
             let Some(&p0) = a.pts.first() else {
+                a.built.clear();
                 a.pts.push(q);
+                a.from_z = (a.kind != Kind::Brace).then_some(a.opts.z);
                 return;
             };
             if (q - p0).len() < crate::wall_tool::MIN_LEN {
@@ -1215,8 +1574,11 @@ fn click(ed: &mut Editor, a: &mut Active, q: V2) {
                 return;
             }
             a.pts.clear();
+            stair::next(a);
             if a.opts.chain {
+                a.built.push((p0, a.from_z, ed.undo_depth()));
                 a.pts.push(q);
+                a.from_z = (a.kind != Kind::Brace).then_some(a.opts.z);
             }
         }
         Shape::Path | Shape::Loop => {
@@ -1247,7 +1609,7 @@ fn click(ed: &mut Editor, a: &mut Active, q: V2) {
             {
                 return;
             }
-            let ends = a.kind.is_run() && mep::on_point(a);
+            let ends = a.kind.is_run() && mep::on_point(ed, a);
             a.pts.push(q);
             a.slopes.push(true);
             if ends {
@@ -1314,6 +1676,8 @@ pub fn can_finish(a: &Active) -> Result<(), &'static str> {
     let need = if a.kind.shape() == Shape::Loop { 3 } else { 2 };
     match a.pts.len() {
         n if n >= need => Ok(()),
+        // a riser alone
+        1 if mep::changed(a) => Ok(()),
         _ if need == 3 => Err("tool.err.open_loop"),
         _ => Err("tool.err.short"),
     }
@@ -1351,17 +1715,30 @@ fn commit(ed: &mut Editor, a: &Active, r: Result<Rec, String>) -> bool {
             return false;
         }
     };
-    match ed.apply_ext(r) {
+    stair::take_no_well();
+    match ed.apply_ext(project_types::typed(a, r)) {
         Ok(()) => {
-            ed.status = Some(a.cat.tf(
+            let mut done = a.cat.tf(
                 "tool.done",
                 &[("what", &a.t(&format!("tool.{}", a.title())))],
-            ));
+            );
+            if let Some(why) = stair::take_no_well() {
+                done = format!("{done} {}", a.cat.tf("tool.stair.no_well", &[("why", &why)]));
+            }
+            if a.kind == Kind::Stair {
+                if let Some(note) = stair::covered_note(&ed.model, a) {
+                    done = format!("{done} {note}");
+                }
+            }
+            ed.status = Some(done);
+            if a.kind == Kind::Roof {
+                crate::roof_edge_tools::select_newest(ed);
+            }
             ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
             true
         }
         Err(e) => {
-            ed.status = Some(format!("{}: {e}", a.t("tool.err.model")));
+            ed.status = Some(format!("{}: {e}", a.t("tool.err.model"), e = e.in_words()));
             false
         }
     }

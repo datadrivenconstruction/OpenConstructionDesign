@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Megfordítva: {n}",
  "opening_grips.flip.none": "Válasszon ki egy ajtót vagy ablakot a megfordításhoz",
  "opening_grips.flip.fail": "Nem fordítva: {why}",
- "opening_grips.overlap": "Átfedne egy másik nyílást"
+ "opening_grips.overlap": "Átfedne egy másik nyílást",
+ "opening_grips.space": "Egyenletes elosztás",
+ "opening_grips.space.no": "Jelöljön ki egy fal legalább három ajtaját vagy ablakát, amelyek elférnek a két szélső között",
+ "opening_grips.flip.hint": "Szóköz: nyitásirány · F: pántoldal",
+ "opening_grips.butts": "A(z) {wall}. fal a nyílás helyén ütközik a falba"
 }

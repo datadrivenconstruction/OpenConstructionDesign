@@ -6,9 +6,10 @@
  "level.err_edit": "Podlaží nezměněno: {e}",
  "level.edited": "Podlaží „{name}“ změněno",
  "level.edited_stale": "Podlaží „{name}“ změněno, pohled se neobnovil: {e}",
- "level.last": "Poslední podlaží nelze smazat",
+ "level.last": "Poslední podlaží nelze smazat. Nejprve přidejte další podlaží.",
  "level.deleted": "Podlaží smazáno",
  "level.not_empty": "Podlaží není prázdné: nejprve smažte jeho prvky",
  "level.err_delete": "Podlaží nesmazáno: {e}",
- "level.left_behind": "Nepřizpůsobeno nové výšce podlaží: {list}"
+ "level.left_behind": "Nepřizpůsobeno nové výšce podlaží: {list}",
+ "level.inserted": "Vloženo podlaží „{name}“; podlaží posunutá nahoru o {h}: {n}"
 }

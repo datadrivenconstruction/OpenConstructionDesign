@@ -4,6 +4,7 @@
 //! `Pset_WallCommon.IsExternal`; "Automatic" removes it, so the exports compute it from the
 //! outer boundary of the walls of the level. One choice is one undo step.
 
+use crate::fault::Said as _;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -123,7 +124,7 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, wall: i64) {
     });
     if changed {
         if let Err(e) = set_side(ed, wall, Side::ALL[at]) {
-            ed.status = Some(tr("geom.not_changed", &[("e", e.to_string().as_str())]));
+            ed.status = Some(tr("geom.not_changed", &[("e", e.in_words().as_str())]));
         }
     }
 }
@@ -172,7 +173,7 @@ pub fn show_top(ui: &mut egui::Ui, ed: &mut Editor, wall: i64) {
     if let Some((name, value)) = step {
         let steps = crate::click_edit::set_steps(&ed.model, &items, name, &value);
         if let Err(e) = crate::click_edit::run(ed, steps) {
-            ed.status = Some(tr("geom.not_changed", &[("e", e.to_string().as_str())]));
+            ed.status = Some(tr("geom.not_changed", &[("e", e.in_words().as_str())]));
         }
     }
 }

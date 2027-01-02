@@ -85,6 +85,7 @@
  "wprof.err.outside": "Punktid peavad jääma seina alguse ja lõpu vahele.",
  "wprof.err.few": "Kontuuril peab olema vähemalt kolm punkti, mis piiravad ala.",
  "wprof.err.cross": "Kontuur lõikub iseendaga. Liiguta punkti, et servad ei ristuks.",
+ "wprof.err.curved": "Kõverasse seina ei saa veel nišši lõigata. Eemaldage nišš piirjoonest või jätke sein sirgeks.",
  "wprof.err.model": "Profiili ei rakendatud: {e}",
  "why.what": "Mis see on",
  "why.what.text": "{what}, nr {id}.",

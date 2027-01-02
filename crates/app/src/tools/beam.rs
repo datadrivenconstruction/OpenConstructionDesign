@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Beam (BM): click start/end, chained; Space flips direction; Z elevation relative to the level.
+//! Beam (BM): click start/end, chained; Space flips direction; Z elevation relative to the level,
+//! each end at the one set when it was placed.
 
 use super::{column, Active, Rec};
 use ddc_geom::V2;
 use ddc_model::{BeamJoin, BeamSpec, Just};
 
 pub fn spec(a: &Active, s: V2, e: V2) -> BeamSpec {
+    let from = a.from_z.unwrap_or(a.opts.z);
+    let (zs, ze) = if a.flip { (a.opts.z, from) } else { (from, a.opts.z) };
     BeamSpec {
         top_level: None,
         level: a.level,
         member_type: 0,
-        a: (s.x, s.y, a.opts.z),
-        b: (e.x, e.y, a.opts.z),
+        a: (s.x, s.y, zs),
+        b: (e.x, e.y, ze),
         bulge: 0.0,
         yjust: Just::Center,
         zjust: Just::Pos,
@@ -64,10 +67,10 @@ pub(crate) fn pick_rec(level: i64, z: f64, name: String, lines: Vec<(V2, V2)>) -
 }
 
 pub fn rec(a: &Active, s: V2, e: V2) -> Result<Rec, String> {
-    let name = a.type_name().to_string();
+    let ty = a.pick();
     let sp = spec(a, s, e);
     Ok(Rec::new("beam", move |m| {
-        let (t, n) = column::ensure_member(m, &name)?;
+        let (t, n) = ty.member(m)?;
         m.add_beam(&BeamSpec {
             member_type: t,
             ..sp.clone()

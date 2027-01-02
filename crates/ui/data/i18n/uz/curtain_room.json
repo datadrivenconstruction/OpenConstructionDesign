@@ -1,4 +1,5 @@
 {
  "warn.kind.panel_room": "Joyi yo'q vitraj panellari",
- "warn.panel_no_room": "{col}-ustun, {row}-qatordagi panel uchun chetki impost yonida joy yo'q, shuning uchun u qurilmaydi va hisoblanmaydi. U saqlanib qoladi; qaytarish uchun maydonni kengaytiring."
+ "warn.panel_no_room": "{col}-ustun, {row}-qatordagi panel uchun chetki impost yonida joy yo'q, shuning uchun u qurilmaydi va hisoblanmaydi. U saqlanib qoladi; qaytarish uchun maydonni kengaytiring.",
+ "warn.roof_open": "Bu tomning jismi {x}, {y} yaqinida yopilmagan: hajmi va eksporti noto‘g‘ri bo‘lishi mumkin. Nishablik yoki o‘lchamni biroz o‘zgartiring."
 }

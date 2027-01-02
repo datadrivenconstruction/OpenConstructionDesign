@@ -20,6 +20,7 @@
  "project.locked_save.body": "„{name}” je otvoren u drugom prozoru OpenConstructionDesigna, pa se ne može zapisati. Zatvorite ga tamo ili odaberite drugi naziv.",
  "project.newer.title": "Datoteka iz novije verzije",
  "project.newer.body": "Ovaj projekt je spremljen novijom verzijom OpenConstructionDesigna (format {found}, ova verzija čita do {supported}). Ažurirajte program da ga otvorite. Datoteka nije promijenjena.",
+ "project.newer.page": "Ovu je datoteku spremila novija verzija. Ponovno učitajte stranicu da biste je otvorili. Datoteka nije promijenjena.",
  "project.damaged.title": "Datoteka je oštećena",
  "project.damaged.body": "Projekt se nije mogao pročitati: {detail}. Datoteka nije promijenjena.",
  "project.damaged.prev": "Prethodna kopija: {name}, spremljena {date}. Otvara se samo za čitanje; Spremi će tražiti novi naziv.",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "Trajno ukloniti odabrane verzije? Odabrano: {n}. Ponovno pritisnite gumb.",
  "project.kept_review.empty": "Nema sačuvanih verzija.",
  "project.kept_review.done": "Uklonjene sačuvane verzije: {n}. Još postoje jer se koriste ili su promijenjene: {left}.",
- "project.values_withdrawn": "Više se ne isporučuje vrijednost za: {fields}. Unesite svoje u prozoru Projektne vrijednosti."
+ "project.values_withdrawn": "Više se ne isporučuje vrijednost za: {fields}. Unesite svoje u prozoru Projektne vrijednosti.",
+ "project.rooms_not_counted": "Ne računaju se u površine zbog naziva: {names}, ukupno {area}. Inačice do 2.1.5 računale su ih. Da bi se prostorija računala, dodajte riječ njezinu nazivu."
 }

@@ -1,0 +1,10 @@
+{
+ "lock_name.ask": "Hamkasblarga bu fayl kimda ochiqligi ko'rsatilsinmi?",
+ "lock_name.note": "Ismni papkaga kirish huquqi bor har kim o'qiy oladi.",
+ "lock_name.show": "Ko'rsatish",
+ "lock_name.hide": "Ko'rsatmaslik",
+ "lock_name.field": "Ismingiz",
+ "settings.lock_name": "Umumiy papkalardagi ism",
+ "settings.lock_name_desc": "Hamkasblar loyiha kimda ochiqligini ko'radi. Ism loyiha ochiq turganda uning fayli yonida yozilgan bo'ladi; uni papkaga kirish huquqi bor har kim o'qiy oladi. Ismsiz faqat kompyuter nomi ko'rinadi.",
+ "settings.lock_name_on": "Ismimni ko'rsatish"
+}

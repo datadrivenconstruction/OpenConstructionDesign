@@ -6,6 +6,8 @@
 //! camera, box, section fill, style, hidden elements, category rules.
 //! Sections and elevations (`view_defs`) do not see such rows. One edit is one journal operation.
 
+use std::collections::HashMap;
+
 use rusqlite::{params, types::Value, Connection, OptionalExtension};
 use serde_json::{json, Value as J};
 
@@ -57,6 +59,23 @@ pub struct View3dCut {
     pub offset: f64,
 }
 
+/// Categories drawn solid over a pale model. Older programs skip it and show the box alone.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct View3dFocus {
+    pub categories: Vec<String>,
+    /// The level whose storey the box of the view shows.
+    pub storey: Option<i64>,
+    /// The cut that ending the focus gives back; `None`: the box of the view stays.
+    pub before: Option<View3dBefore>,
+}
+
+/// The cut a view had before a storey was picked in its focus.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct View3dBefore {
+    pub section_box: Option<([f64; 3], [f64; 3])>,
+    pub level: Option<(i64, f64)>,
+}
+
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct View3dSpec {
     pub name: String,
@@ -79,6 +98,7 @@ pub struct View3dSpec {
     pub categories: Vec<CategoryRule>,
     /// A per-level view: the level and the section height above it.
     pub level: Option<(i64, f64)>,
+    pub focus: Option<View3dFocus>,
 }
 
 impl View3dSpec {
@@ -117,6 +137,15 @@ impl View3dSpec {
         if let Some((l, off)) = self.level {
             o["level"] = json!({ "id": l, "offset": off });
         }
+        if let Some(f) = &self.focus {
+            o["focus"] = json!({ "categories": f.categories, "storey": f.storey });
+            if let Some(b) = &f.before {
+                o["focus"]["before"] = json!({
+                    "box": b.section_box.map(|(a, b)| json!({ "min": a, "max": b })),
+                    "level": b.level.map(|(l, off)| json!({ "id": l, "offset": off })),
+                });
+            }
+        }
         o.to_string()
     }
 
@@ -138,10 +167,9 @@ impl View3dSpec {
             fov_y: f(&c["fov_y"], d.fov_y),
             ortho: c["ortho"].as_bool().unwrap_or(false),
         };
-        let section_box = match (v3(&j["box"]["min"]), v3(&j["box"]["max"])) {
-            (Some(a), Some(b)) => Some((a, b)),
-            _ => None,
-        };
+        let box_of = |v: &J| v3(&v["min"]).zip(v3(&v["max"]));
+        let level_of = |v: &J| v["id"].as_i64().map(|l| (l, f(&v["offset"], 1.2)));
+        let section_box = box_of(&j["box"]);
         let plane = j["plane"]["axis"]
             .as_u64()
             .filter(|a| *a < 3 && section_box.is_some())
@@ -176,9 +204,14 @@ impl View3dSpec {
                     .collect()
             })
             .unwrap_or_default();
-        let level = j["level"]["id"]
-            .as_i64()
-            .map(|l| (l, f(&j["level"]["offset"], 1.2)));
+        let focus = j["focus"]["categories"].as_array().map(|c| View3dFocus {
+            categories: c.iter().filter_map(|c| c.as_str().map(str::to_string)).collect(),
+            storey: j["focus"]["storey"].as_i64(),
+            before: j["focus"]["before"].as_object().map(|_| View3dBefore {
+                section_box: box_of(&j["focus"]["before"]["box"]),
+                level: level_of(&j["focus"]["before"]["level"]),
+            }),
+        });
         Ok(Self {
             name: name.to_string(),
             camera,
@@ -190,7 +223,8 @@ impl View3dSpec {
             style: j["style"].as_str().unwrap_or("shaded").to_string(),
             hidden,
             categories,
-            level,
+            level: level_of(&j["level"]),
+            focus,
         })
     }
 }
@@ -275,6 +309,114 @@ pub(crate) fn spec_inv(db: &Connection, id: i64) -> Result<Inv, Error> {
             vec![k, Value::Integer(id)],
         ),
     })
+}
+
+/// Kinds older views hold by number, `ext.<0x2000 + place>`.
+const CORE_KINDS: [&str; 9] = ["ramp", "room_sep", "zone", "roof", "stair", "railing", "shaft", "grid", "ref_plane"];
+
+/// The table and row of an entry of `View3dSpec::hidden`, whose kinds are the names of the 3D
+/// view; `None`: it names no row.
+pub fn view3d_hidden_row(kind: &str, id: i64) -> Option<(&str, i64)> {
+    let name = match kind.strip_prefix("ext.") {
+        Some(n) => match n.parse::<usize>() {
+            Ok(23) => "solid",
+            Ok(0x1B10) => "rebar_set",
+            Ok(0x1B14) => "toposolid",
+            Ok(0x1B15) => "freeform",
+            Ok(0x1B16) => "panel_system",
+            Ok(0x1B17) => "shell_elem",
+            Ok(c) if c >= 0x2000 => CORE_KINDS.get(c - 0x2000).copied()?,
+            Ok(c) => crate::STRUCT_KINDS.get(c.checked_sub(0x1A00)?).copied()?,
+            Err(_) => n,
+        },
+        None if kind.starts_with("panel.") => "curtain_wall",
+        None => kind,
+    };
+    let table = match name {
+        "curtain" => "curtain_wall",
+        "mep" => "mep_run",
+        "footing" => "iso_footing",
+        t => t,
+    };
+    match id {
+        1.. => Some((table, id)),
+        // a roof drawn from a sloped slab or from a shell
+        _ if table == "roof" && id < i64::MIN / 2 => Some(("slab", id - i64::MIN)),
+        _ if table == "roof" && id < 0 => Some(("shell_elem", -id)),
+        _ => None,
+    }
+}
+
+/// Numbers of deleted elements and levels leave the saved views, so that whatever takes the number
+/// next is not hidden. Undo restores them.
+pub(crate) fn prune(db: &Connection, inv: Inv) -> Result<Inv, Error> {
+    let views: Vec<i64> = db
+        .prepare_cached("SELECT id FROM view_def WHERE kind=?1")?
+        .query_map([VIEW3D_KIND], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    if views.is_empty() {
+        return Ok(inv);
+    }
+    let mut known: HashMap<String, bool> = HashMap::new();
+    let mut gone = |table: &str, id: i64| -> Result<bool, Error> {
+        let there = match known.get(table) {
+            Some(k) => *k,
+            None => {
+                // the name comes from the file: only element tables go into the query
+                let element = crate::phases::TRACKED
+                    .iter()
+                    .chain(&crate::gid_gen::UNTRACKED)
+                    .chain(&["ref_plane", "freeform", "panel_system", "shell_elem"])
+                    .any(|t| *t == table);
+                let k = element && crate::rebar::has_table(db, table)?;
+                known.insert(table.to_string(), k);
+                k
+            }
+        };
+        Ok(there && !db.prepare_cached(&format!("SELECT 1 FROM {table} WHERE id=?1"))?.exists([id])?)
+    };
+    let mut back = Inv::default();
+    for view in views {
+        // a view that does not read must not stop a deletion
+        let Ok(Some(mut spec)) = read_spec(db, view) else { continue };
+        let before = spec.clone();
+        let mut kept = Vec::with_capacity(spec.hidden.len());
+        for (kind, id) in std::mem::take(&mut spec.hidden) {
+            let left = match view3d_hidden_row(&kind, id) {
+                Some((table, row)) => gone(table, row)?,
+                None => false,
+            };
+            if !left {
+                kept.push((kind, id));
+            }
+        }
+        spec.hidden = kept;
+        if let Some((level, _)) = spec.level {
+            if gone("level", level)? {
+                spec.level = None;
+            }
+        }
+        if let Some(f) = &mut spec.focus {
+            if let Some(level) = f.storey {
+                if gone("level", level)? {
+                    f.storey = None;
+                }
+            }
+            if let Some(b) = &mut f.before {
+                if let Some((level, _)) = b.level {
+                    if gone("level", level)? {
+                        b.level = None;
+                    }
+                }
+            }
+        }
+        if spec != before {
+            back = back.then(spec_inv(db, view)?);
+            write_spec(db, view, &spec)?;
+        }
+    }
+    // undo runs in order: what the operation itself did to a view is taken back last
+    Ok(if back.is_empty() { inv } else { back.then(inv) })
 }
 
 impl Model {
@@ -456,7 +598,92 @@ mod tests {
                 },
             ],
             level: Some((2, 1.2)),
+            focus: Some(View3dFocus {
+                categories: vec!["mep".into()],
+                storey: Some(2),
+                before: Some(View3dBefore {
+                    section_box: Some(([-1.0, -2.0, 0.1 + 0.2], [9.0, 8.0, 7.5])),
+                    level: Some((3, 1.5)),
+                }),
+            }),
         }
+    }
+
+    #[test]
+    fn a_view_lets_go_of_deleted_elements_under_every_name_it_uses() {
+        let mut m = Model::open(":memory:").unwrap();
+        let ground = m.add_level("L1", 0.0).unwrap();
+        let frame = crate::MullionSection::Rect { w: 0.05, d: 0.15 };
+        let facade = crate::CurtainSpec {
+            level: ground,
+            name: "Storefront".into(),
+            a: (0.0, 0.0),
+            b: (6.0, 0.0),
+            bulge: 0.0,
+            base_offset: 0.0,
+            height: 3.0,
+            u: crate::GridLines::Spacing(1.5),
+            v: crate::GridLines::Spacing(1.0),
+            interior: frame,
+            border: frame,
+            lines: Default::default(),
+            top: vec![],
+        };
+        let axis = crate::GridSpec {
+            name: None,
+            a: (0.0, 0.0),
+            b: (6.0, 0.0),
+            bulge: 0.0,
+            base_level: None,
+            top_level: None,
+            bubble_start: true,
+            bubble_end: true,
+        };
+        let cw = m.add_curtain_wall(&facade).unwrap();
+        let grid = m.add_grid(&axis).unwrap();
+        let named = |k: &str, id: i64| (k.to_string(), id);
+        // no row stands behind these: they stay
+        let fixed = [named("ext.6930", 5), named("no_such_kind", 6)];
+        let mut hidden = vec![named("curtain", cw), named("panel.2", cw), named("ext.grid", grid), named("ext.8199", grid)];
+        hidden.extend(fixed.clone());
+        let v = m.add_view3d(&View3dSpec { name: "V".into(), hidden: hidden.clone(), ..Default::default() }).unwrap();
+        m.delete_curtain_wall(cw).unwrap();
+        m.delete_grid(grid).unwrap();
+        assert_eq!(m.add_curtain_wall(&facade).unwrap(), cw, "the number is given out again");
+        assert_eq!(m.add_grid(&axis).unwrap(), grid, "the number is given out again");
+        assert_eq!(m.view3d(v).unwrap().hidden, fixed);
+        for _ in 0..4 {
+            m.undo().unwrap();
+        }
+        assert_eq!(m.view3d(v).unwrap().hidden, hidden);
+    }
+
+    #[test]
+    fn a_view_of_a_deleted_level_does_not_pass_to_the_next_one() {
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_level("L1", 0.0).unwrap();
+        let up = m.add_level("L2", 3.0).unwrap();
+        let before = View3dBefore { level: Some((up, 1.2)), ..Default::default() };
+        let focus = View3dFocus { categories: vec!["mep".into()], storey: Some(up), before: Some(before) };
+        let spec = View3dSpec { name: "V".into(), level: Some((up, 1.2)), focus: Some(focus), ..Default::default() };
+        let v = m.add_view3d(&spec).unwrap();
+        m.delete_level(up).unwrap();
+        assert_eq!(m.add_level("Roof", 9.0).unwrap(), up, "the number is given out again");
+        let now = m.view3d(v).unwrap();
+        assert_eq!(now.level, None);
+        let left = View3dFocus { categories: vec!["mep".into()], storey: None, before: Some(View3dBefore::default()) };
+        assert_eq!(now.focus, Some(left));
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert_eq!(m.view3d(v).unwrap(), spec);
+    }
+
+    #[test]
+    fn a_roof_drawn_from_another_element_is_named_by_its_row() {
+        assert_eq!(view3d_hidden_row("ext.roof", 4), Some(("roof", 4)));
+        assert_eq!(view3d_hidden_row("ext.roof", -4), Some(("shell_elem", 4)));
+        assert_eq!(view3d_hidden_row("ext.roof", crate::roof_auto::slab_roof(4)), Some(("slab", 4)));
+        assert_eq!(view3d_hidden_row("wall", 0), None);
     }
 
     #[test]
@@ -469,6 +696,10 @@ mod tests {
         t.turn = 0.0;
         t.cut = None;
         t.level = None;
+        // nothing was cut before the storey was picked: not the same as no storey picked
+        t.focus.as_mut().unwrap().before = Some(View3dBefore::default());
+        assert_eq!(View3dSpec::from_json(&t.name, &t.to_json()).unwrap(), t);
+        t.focus = None;
         t.hidden.clear();
         assert_eq!(View3dSpec::from_json(&t.name, &t.to_json()).unwrap(), t);
         // an empty description gives defaults

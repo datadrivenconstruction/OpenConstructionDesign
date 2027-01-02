@@ -5,7 +5,7 @@
  "phui.current": "Geçerli",
  "phui.current_tip": "Yeni öğelerin fazı",
  "phui.delete_tip": "Sil: öğeler komşu faza taşınır",
- "phui.delete_last": "Son faz silinemez",
+ "phui.delete_last": "Son faz silinemez. Önce başka bir evre ekleyin.",
  "phui.new_hint": "Yeni faz",
  "phui.name_needed": "Faz adı girin",
  "phui.add": "Ekle",

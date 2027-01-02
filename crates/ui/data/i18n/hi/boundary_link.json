@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "नहीं खिसकाई गईं, कोई खुला भाग या बनाया गया शीर्ष नहीं समाएगा: {walls}",
  "boundary_link.follow.columns": "फ़्लोर के साथ खिसकाए गए कॉलम: {n}",
  "boundary_link.follow.columns_kept": "नहीं खिसकाए गए, कॉलम की कोई ऊँचाई नहीं बचेगी: {columns}",
- "boundary_link.follow.blocked": "फ़्लोर {slab} दीवार {wall} का अनुसरण नहीं कर सकता: उसकी रूपरेखा अमान्य हो जाएगी"
+ "boundary_link.follow.blocked": "फ़्लोर {slab} दीवार {wall} का अनुसरण नहीं कर सकता: उसकी रूपरेखा अमान्य हो जाएगी",
+ "boundary_link.follow.grouped": "नहीं खिसकाए गए, समूह का हिस्सा: {items}"
 }

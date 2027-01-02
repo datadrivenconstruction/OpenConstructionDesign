@@ -7,7 +7,7 @@
  "browser.place": "Placera på blad",
  "sheets.tab": "Blad · {number} {name}",
  "sheets.err.no_number": "Bladnummer saknas",
- "sheets.err.not_created": "bladet skapades inte",
+ "sheets.err.not_created": "bladet skapades inte. Försök igen; upprepas det, rapportera via Hjälp.",
  "sheets.default_set": "Utgåva",
  "sheets.default_name": "Blad",
  "sheets.print.none": "inga blad att skriva ut",

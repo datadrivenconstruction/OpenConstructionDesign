@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} yuklamalar jildida. Uni saqlab qo'ying: bu fayl sizning loyihangiz.",
+ "web_files.saved": "{name} yuklab olish uchun brauzerga berildi. Faylni saqlab qo'ying: u sizning loyihangiz.",
  "web_files.opened": "Ochildi: {name}",
  "web_files.read_failed": "{name} o'qilmadi: {why}",
  "web_files.too_big": "{name} hajmi {size} MB, brauzer ko'pi bilan {max} MB qabul qiladi. Uni ish stoli dasturida oching.",
@@ -12,5 +12,7 @@
  "web_files.original.new": "Loyihadan yangi IFC fayl yoziladi. Asl faylda bor, lekin bu loyihada yoʻq narsa unda boʻlmaydi.",
  "web_files.original.missing": "Sahifada asl {name} fayli yoʻq. Uni tanlang, oʻzgarishlaringiz unga yoziladi.",
  "web_files.original.other": "{name} bu loyiha ochilgan fayl emas yoki oʻshandan beri oʻzgargan.",
- "web_files.original.cannot": "Bu oʻzgarishlarni {name} fayliga yozib boʻlmaydi."
+ "web_files.original.cannot": "Bu oʻzgarishlarni {name} fayliga yozib boʻlmaydi. Ularni yangi fayl qilib saqlang.",
+ "web_files.only_desktop": "Kompyuter dasturida. Yuklab olish uchun bosing.",
+ "web_files.only_desktop_ribbon": "Kompyuter dasturida."
 }

@@ -73,6 +73,35 @@ impl Model {
         Ok(InPlace { family: fid, inst, spec, mark, members, top })
     }
 
+    /// The session of a recovery copy, whose window is gone: `None` when this model does not hold
+    /// it any more (finished, undone, or the instance deleted).
+    pub fn family_edit_resume(
+        &self,
+        family: i64,
+        inst: i64,
+        mark: i64,
+        members: &[(String, i64)],
+        top: &[(String, i64)],
+    ) -> Result<Option<InPlace>, Error> {
+        let known = |v: &[(String, i64)]| -> Vec<(&'static str, i64)> {
+            v.iter()
+                .filter_map(|(k, id)| Some((*PART_TABLES.iter().find(|t| *t == k)?, *id)))
+                .collect()
+        };
+        if self.op_top()? <= mark {
+            return Ok(None);
+        }
+        let Ok(spec) = self.component(inst) else {
+            return Ok(None);
+        };
+        let of: i64 =
+            self.db
+                .query_row("SELECT family FROM comp_type WHERE id=?1", [spec.ctype], |r| r.get(0))?;
+        let s = InPlace { family, inst, spec, mark, members: known(members), top: known(top) };
+        let whole = s.top.len() == PART_TABLES.len();
+        Ok((whole && of == family && !self.family_edit_parts(&s, &[])?.is_empty()).then_some(s))
+    }
+
     /// The parts that go back into the family: the members still in the model, rows added while
     /// editing, and `extra`.
     pub fn family_edit_parts(

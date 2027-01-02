@@ -653,8 +653,8 @@ const MORE_SQL: [(&str, &str); 16] = [
     ("room_sep", "SELECT id, level, '' ty, '' name, NULL mark FROM room_sep ORDER BY id"),
 ];
 
-/// Tables the receipt counts besides `ELEMENT_TABLES`: geometry rows a person sees as
-/// elements but that the card, checkpoints and queries list by their own paths.
+/// Tables the card and the receipts count besides `ELEMENT_TABLES`: geometry rows a person sees
+/// as elements but that checkpoints and queries list by their own paths.
 pub const GEOMETRY_TABLES: [&str; 2] = ["solid", "shell_elem"];
 
 /// Rows of a lattice that stand for its nodes and members in the receipt.

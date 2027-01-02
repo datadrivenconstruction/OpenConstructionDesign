@@ -139,6 +139,14 @@ impl TypeFacts {
     }
 }
 
+/// Use of a layered type, see [`Model::layered_type_use`].
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LayeredUse {
+    /// Level name and how many instances stand on it.
+    pub levels: Vec<(String, u64)>,
+    pub openings: u64,
+}
+
 impl Model {
     pub fn type_facts(&self, t: Layered, id: i64) -> Result<TypeFacts, Error> {
         let mut f = TypeFacts::default();
@@ -223,6 +231,38 @@ impl Model {
             }
         }
         Ok(out)
+    }
+
+    /// Where the instances of a wall, floor, roof or ceiling type stand: their number on each
+    /// level, lowest first, and the openings in its walls.
+    pub fn layered_type_use(&self, t: crate::TypeRef) -> Result<LayeredUse, Error> {
+        let mut levels: BTreeMap<i64, u64> = BTreeMap::new();
+        for (table, col) in t.kind.instance_tables() {
+            if !crate::mesh_edit::has_table(self.sql(), table)? {
+                continue;
+            }
+            let mut st = self.sql().prepare(&format!("SELECT level, COUNT(*) FROM {table} WHERE {col}=?1 GROUP BY level"))?;
+            let rows = st.query_map([t.id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?;
+            for r in rows {
+                let (l, n) = r?;
+                *levels.entry(l).or_default() += n as u64;
+            }
+        }
+        let mut st = self.sql().prepare("SELECT id, name FROM level ORDER BY elevation, id")?;
+        let names: Vec<(i64, String)> =
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        let openings: i64 = match t.kind {
+            crate::TypeKind::Wall => self.sql().query_row(
+                "SELECT COUNT(*) FROM opening o JOIN wall w ON w.id=o.wall WHERE w.wtype=?1",
+                [t.id],
+                |r| r.get(0),
+            )?,
+            _ => 0,
+        };
+        Ok(LayeredUse {
+            levels: names.into_iter().filter_map(|(id, name)| Some((name, *levels.get(&id)?))).collect(),
+            openings: openings as u64,
+        })
     }
 
     /// Layers of a floor, roof or ceiling type, top first. The functions stored with it count

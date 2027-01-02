@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Åpningen er {0} mm, typen er {1} mm",
  "ai.check.more": "{0} flere funn av denne regelen er ikke listet",
  "ai.check.integrity": "Ødelagte data i {0}: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "Bevegelse ikke kontrollert: {a}; formelen begrenser ikke banen",
  "ai.check.motion_blocked": "Bevegelse blokkert: {a} × {b}",
  "ai.check.room_above_storey": "Rommet er {0} m høyt i en etasje på {1} m",
+ "ai.check.stair_headroom_blocked": "{0} dekker trappen uten utsparing: fri høyde er for liten",
  "ai.check.stair_no_arrival": "Trappen ender uten gulv: nærmeste gulv er {0} m unna",
  "ai.check.wall_in_opening": "En vegg ender inne i {0}",
  "ai.check.grid_clear": "Akse {0} går utenom alle vegger og søyler",

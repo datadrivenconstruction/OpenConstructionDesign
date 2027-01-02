@@ -103,15 +103,16 @@ fn bounds(c: &Core, t: &Tgt) -> Result<([f64; 3], [f64; 3]), String> {
 /// Centre of mass of a closed mesh; the mean of its vertices when it has no volume.
 pub fn centroid(m: &Mesh) -> V3 {
     let (mut vol, mut acc) = (0.0, v3(0.0, 0.0, 0.0));
+    let o = m.positions.first().copied().unwrap_or(v3(0.0, 0.0, 0.0));
     for t in &m.triangles {
-        let p = |i: u32| m.positions.get(i as usize).copied();
+        let p = |i: u32| m.positions.get(i as usize).map(|p| *p - o);
         let (Some(a), Some(b), Some(c)) = (p(t[0]), p(t[1]), p(t[2])) else { continue };
         let v = a.dot(b.cross(c)) / 6.0;
         vol += v;
         acc = acc + (a + b + c) * (v / 4.0);
     }
     if vol.abs() > 1e-12 {
-        return acc * (1.0 / vol);
+        return o + acc * (1.0 / vol);
     }
     let n = m.positions.len().max(1) as f64;
     m.positions.iter().fold(v3(0.0, 0.0, 0.0), |s, p| s + *p) * (1.0 / n)

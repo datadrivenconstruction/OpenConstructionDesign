@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Ingen scripts endnu",
  "view_cmds.scripts.empty_hint": "Et script er en redigeringsfil (JSON-kuvert). Tilføj en med Tilføj script; den kopieres til denne mappe.",
  "view_cmds.scripts.pick": "Vælg et script på listen",
- "view_cmds.scripts.blocked": "Dette script kan ikke læses",
+ "view_cmds.scripts.blocked": "Dette script kan ikke læses. Vælg et andet script.",
  "view_cmds.scripts.unreadable": "Scriptet blev ikke læst: {e}",
  "view_cmds.scripts.group": "{title}: {n} handlinger",
  "view_cmds.scripts.counts": "opretter {new}, ændrer {changed}, sletter {deleted}",

@@ -142,11 +142,60 @@ fn check(db: &Connection, pragma: &str) -> Result<(), Error> {
 
 /// Consistent copy of the database into `dst` via a sibling temp file, fsync and rename.
 pub(crate) fn write_copy(db: &Connection, dst: &Path) -> Result<(), Error> {
-    write_copy_as(db, dst, false)
+    write_copy_as(db, dst, false, None)
 }
 
-/// [`write_copy`]; `stamp`: a copy of a live model, marked as written by this program.
-fn write_copy_as(db: &Connection, dst: &Path, stamp: bool) -> Result<(), Error> {
+/// Table of a recovery copy with the app's edits that are not in the model yet. A restored or
+/// opened copy loses it before a model opens, so no project file ever holds it.
+const DRAFTS_TABLE: &str = "recovery_draft";
+
+fn drafts_path(work: &Path) -> PathBuf {
+    let mut s = work.as_os_str().to_owned();
+    s.push(".drafts");
+    PathBuf::from(s)
+}
+
+/// Puts `body` beside the working file `work`, where every recovery copy of it takes it along;
+/// `None` removes it.
+pub fn write_drafts(work: &Path, body: Option<&str>) -> std::io::Result<()> {
+    let to = drafts_path(work);
+    let Some(body) = body else {
+        return match fs::remove_file(&to) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        };
+    };
+    let tmp = tmp_path(&to);
+    let res = File::create(&tmp)
+        .and_then(|mut f| std::io::Write::write_all(&mut f, body.as_bytes()).and_then(|()| f.sync_all()))
+        .and_then(|()| fs::rename(&tmp, &to));
+    if res.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    res
+}
+
+/// What [`write_drafts`] had beside the working file when the recovery copy `snap` was taken.
+pub fn snapshot_drafts(snap: &Path) -> Option<String> {
+    let db = Connection::open_with_flags(snap, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+    db.query_row(&format!("SELECT body FROM {DRAFTS_TABLE}"), [], |r| r.get(0)).ok()
+}
+
+/// Removes the drafts table from the private copy `work`. On a connection of its own: a model's
+/// connection does not run a DROP.
+pub(crate) fn drop_drafts(work: &Path) -> Result<(), Error> {
+    let db = Connection::open(work)?;
+    let has: bool =
+        db.query_row("SELECT count(*)>0 FROM sqlite_schema WHERE name=?1", [DRAFTS_TABLE], |r| r.get(0))?;
+    if has {
+        db.execute_batch(&format!("DROP TABLE {DRAFTS_TABLE}"))?;
+    }
+    db.close().map_err(|(_, e)| Error::Db(e))
+}
+
+/// [`write_copy`]; `stamp`: a copy of a live model, marked as written by this program;
+/// `drafts`: what [`DRAFTS_TABLE`] of the copy holds.
+fn write_copy_as(db: &Connection, dst: &Path, stamp: bool, drafts: Option<&str>) -> Result<(), Error> {
     let tmp = tmp_path(dst);
     let s = tmp
         .to_str()
@@ -168,6 +217,14 @@ fn write_copy_as(db: &Connection, dst: &Path, stamp: bool) -> Result<(), Error> 
             out.close().map_err(|(_, e)| Error::Db(e))?;
             if added {
                 fs::rename(&again, &tmp)?;
+            }
+            if let Some(body) = drafts.filter(|_| tables > 0) {
+                let mut out = Connection::open(&tmp)?;
+                let tx = out.transaction()?;
+                tx.execute_batch(&format!("CREATE TABLE {DRAFTS_TABLE}(body TEXT NOT NULL)"))?;
+                tx.execute(&format!("INSERT INTO {DRAFTS_TABLE}(body) VALUES(?1)"), [body])?;
+                tx.commit()?;
+                out.close().map_err(|(_, e)| Error::Db(e))?;
             }
         }
         fs::OpenOptions::new().write(true).open(&tmp)?.sync_all()?;
@@ -325,7 +382,8 @@ pub(crate) fn autosave_db(db: &Connection, file: &Path, keep: usize) -> Result<P
     });
     let ms = last.map_or(ms, |l| ms.max(l + 1));
     let dst = dir.join(format!("{pre}{ms}"));
-    write_copy_as(db, &dst, true)?;
+    let drafts = db.path().filter(|p| !p.is_empty()).and_then(|p| fs::read_to_string(drafts_path(Path::new(p))).ok());
+    write_copy_as(db, &dst, true, drafts.as_deref())?;
     for old in snapshots_of(&file).into_iter().skip(keep.max(1)) {
         let _ = fs::remove_file(old);
     }
@@ -335,7 +393,7 @@ pub(crate) fn autosave_db(db: &Connection, file: &Path, keep: usize) -> Result<P
 impl Model {
     /// Atomic consistent copy of the model (VACUUM INTO a temp file, fsync, rename).
     pub fn snapshot_to(&self, path: impl AsRef<Path>) -> Result<(), Error> {
-        write_copy_as(&self.db, path.as_ref(), true)
+        write_copy_as(&self.db, path.as_ref(), true, None)
     }
 
     /// Autosave snapshot `<file>.snap-<ms>` next to the model file; keeps the last
@@ -452,15 +510,17 @@ pub struct TableDiff {
 
 impl Model {
     /// Working copy of a snapshot: integrity check (read-only), copy into `work`, open.
-    /// The snapshot itself is not modified.
+    /// The snapshot itself is not modified; one of a newer format is refused.
     pub fn open_snapshot(snap: &Path, work: &Path) -> Result<Model, Error> {
         let db = Connection::open_with_flags(snap, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         integrity(&db)?;
+        crate::schema::refuse_newer(&db)?;
         if let Some(d) = work.parent().filter(|d| !d.as_os_str().is_empty()) {
             fs::create_dir_all(d)?;
         }
         write_copy(&db, work)?;
         drop(db);
+        drop_drafts(work)?;
         let w = work
             .to_str()
             .ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))?;
@@ -472,6 +532,7 @@ impl Model {
     pub fn compare_snapshot(&self, snap: &Path) -> Result<Vec<TableDiff>, Error> {
         let probe = Connection::open_with_flags(snap, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         integrity(&probe)?;
+        crate::schema::refuse_newer(&probe)?;
         drop(probe);
         crate::compare::table_counts(&self.db, snap)
     }

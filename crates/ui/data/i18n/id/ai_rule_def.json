@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Bukaan berukuran {0} mm, tipenya {1} mm",
  "ai.check.more": "{0} temuan lain dari aturan ini tidak dicantumkan",
  "ai.check.integrity": "Data rusak di {0}: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "Gerakan tidak diperiksa: {a}; rumusnya tidak membatasi lintasan",
  "ai.check.motion_blocked": "Gerakan terhalang: {a} × {b}",
  "ai.check.room_above_storey": "Tinggi ruang {0} m pada lantai setinggi {1} m",
+ "ai.check.stair_headroom_blocked": "{0} menutupi tangga tanpa bukaan: ruang kepala tidak cukup",
  "ai.check.stair_no_arrival": "Tangga tiba tanpa lantai: lantai terdekat berjarak {0} m",
  "ai.check.wall_in_opening": "Sebuah dinding berakhir di dalam {0}",
  "ai.check.grid_clear": "Grid {0} tidak melewati dinding atau kolom mana pun",

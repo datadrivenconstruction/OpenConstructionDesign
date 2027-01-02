@@ -53,7 +53,7 @@
  "cmd.data.export_ifc4x3": "IFC4.3 exporteren…",
  "cmd.data.export_ifc2x3": "IFC2x3 exporteren…",
  "cmd.data.export_pdf": "Bladen naar PDF/SVG exporteren…",
- "cmd.data.export_xlsx": "Naar XLSX-spreadsheet exporteren…",
+ "cmd.data.export_xlsx": "Naar XLSX exporteren…",
  "cmd.data.import_xlsx": "Importeren uit XLSX-spreadsheet…",
  "cmd.data.query": "Zoekopdracht",
  "cmd.data.table": "Openen als tabel",

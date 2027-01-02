@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "A körvonalak az új rétegeket mutatják. A csatlakozások, helyiségek és mennyiségek a módosítás megerősítése után frissülnek.",
+ "type_layers.draft_limit": "Előnézet: {of} elemből {n}",
  "type_layers.layer.insert": "Réteg beszúrása alá",
  "type_layers.layer.delete": "Réteg törlése",
  "type_layers.layer.delete_last": "A típusnak legalább egy réteg kell",

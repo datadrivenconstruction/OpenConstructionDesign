@@ -1,3 +1,3 @@
 [
-  {"id": "ai.mcp_settings", "icon": "", "mnemonic": null, "shortcuts": [], "tab": "data", "surfaces": ["P"], "stage": "M2", "group": "check"}
+  {"id": "ai.mcp_settings", "icon": "plug", "mnemonic": null, "shortcuts": [], "tab": "data", "surfaces": ["R", "P"], "stage": "M2", "group": "check"}
 ]

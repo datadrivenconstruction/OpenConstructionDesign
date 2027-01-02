@@ -113,7 +113,7 @@
  "xlw.offer_export": "Exporter vers tableur XLSX…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "Ouvrir le classeur après l'export",
- "xlw.scope_not_extended": "Appliqué, mais les nouvelles lignes n'ont pas été ajoutées au périmètre de sélection.",
+ "xlw.scope_not_extended": "Appliqué, mais les nouvelles lignes n'ont pas été ajoutées au périmètre de sélection. Ajoutez-les à la sélection et exportez à nouveau.",
  "xlw.new_rows_not_in_book": "{n} nouvelles lignes n'ont pas été ajoutées au classeur, exportez à nouveau.",
  "xl.msg.row_already_created_as_x_export_again": "ligne déjà créée sous {} ; exportez à nouveau le classeur",
  "xlw.applied_not_refreshed": "Appliqué, mais la vue n'a pas été actualisée :",

@@ -76,7 +76,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) {
         let positions = ed.joint_view.unsaved();
         match ed.run_op(OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| m.comp_set_joints(first, &positions)))) {
             Ok(()) => ed.revision += 1,
-            Err(e) => ed.status = Some(e.to_string()),
+            Err(e) => ed.status = Some(crate::said(&e)),
         }
     }
 }

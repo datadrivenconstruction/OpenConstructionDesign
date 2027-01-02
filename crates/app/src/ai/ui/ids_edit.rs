@@ -191,7 +191,7 @@ pub fn section(ui: &mut Ui, st: &mut EditState, source: Option<&str>, (th, cat):
                 let mut k = CARDS.iter().position(|c| c.0 == s.card).unwrap_or(0);
                 let names: Vec<String> = CARDS.iter().map(|c| cat.t(c.1)).collect();
                 let items: Vec<&str> = names.iter().map(String::as_str).collect();
-                kit::dropdown(ui, th, &format!("ids_edit_card.{i}"), &mut k, &items, 110.0);
+                ddc_ui::widgets::field::in_row_named(&cat.t("fe.col.kind"), || kit::dropdown(ui, th, &format!("ids_edit_card.{i}"), &mut k, &items, 110.0));
                 s.card = CARDS[k].0;
                 if Button::quiet(&cat.t("ids.edit.remove")).small().tooltip(&cat.t("ids.edit.remove_tip"), "").show(ui, th).clicked() {
                     remove = Some(i);
@@ -211,7 +211,7 @@ pub fn section(ui: &mut Ui, st: &mut EditState, source: Option<&str>, (th, cat):
             let mut r = Req::ALL.iter().position(|x| *x == st.req).unwrap_or(0);
             let names: Vec<String> = Req::ALL.iter().map(|x| cat.t(x.key())).collect();
             let items: Vec<&str> = names.iter().map(String::as_str).collect();
-            kit::dropdown(ui, th, "ids_edit_req", &mut r, &items, 150.0);
+            ddc_ui::widgets::field::in_row_named(&cat.t("gap_rule.rule"), || kit::dropdown(ui, th, "ids_edit_req", &mut r, &items, 150.0));
             st.req = Req::ALL[r];
         });
         ui.horizontal_wrapped(|ui| {

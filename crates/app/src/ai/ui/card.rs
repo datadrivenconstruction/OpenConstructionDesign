@@ -1675,7 +1675,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: Rect) {
 fn bring_into_free(app: &mut EditorApp, area: Rect, in_3d: bool, p: [f32; 3]) {
     let free = free_part(area);
     if in_3d {
-        let at = ddc_render::glam::Vec3::new(p[0], p[1], p[2] - app.ed.elevation as f32);
+        let at = app.ed.scene_origin().to_scene(p.map(f64::from));
         app.view.nav.centre_animated_in(&mut app.view.camera, at, area);
     } else {
         app.plan.center = ddc_geom::v2(f64::from(p[0]), f64::from(p[1]));

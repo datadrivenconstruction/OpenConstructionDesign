@@ -188,14 +188,30 @@ pub(crate) fn warnings(db: &Connection) -> Result<Vec<ElementWarning>, Error> {
     Ok(out)
 }
 
+/// Where a component at `at` on roof `id` stands `dz` higher; None without a seat there. Refused when
+/// another face than its own, or none, would carry it.
+fn lifted(db: &Connection, id: i64, at: (f64, f64, f64), dz: f64, plumb: bool) -> Result<Option<(f64, f64, f64)>, Error> {
+    let mut roofs = Roofs::default();
+    let Some(seat) = roofs.seat(db, id, at.0, at.1) else { return Ok(None) };
+    let p = seat.origin(at.0, at.1, at.2, plumb);
+    let to = (p.0, p.1, p.2 + dz);
+    let foot = seat.foot(at.0, at.1, to, plumb);
+    let stands = roofs.seat(db, id, foot.0, foot.1).filter(|s| s.over || !seat.over).is_some_and(|s| {
+        let q = s.origin(foot.0, foot.1, foot.2, plumb);
+        (q.0 - to.0).hypot(q.1 - to.1).hypot(q.2 - to.2) < 1e-6
+    });
+    match stands {
+        true => Ok(Some(foot)),
+        false => Err(Error::Invalid("e3d.err.off_slope".into())),
+    }
+}
+
 /// Shifts a component on a roof by `dz` straight up; false when it stands on no roof.
 pub(crate) fn raise(db: &Connection, comp: i64, dz: f64) -> Result<bool, Error> {
     let s = crate::components::spec_of(db, comp)?;
     let crate::CompHost::Roof { id, plumb } = s.host else { return Ok(false) };
-    let Some(seat) = Roofs::default().seat(db, id, s.at.0, s.at.1) else { return Ok(false) };
     let plumb = crate::components::stands_plumb(db, s.ctype, plumb)?;
-    let p = seat.origin(s.at.0, s.at.1, s.at.2, plumb);
-    let q = seat.foot(s.at.0, s.at.1, (p.0, p.1, p.2 + dz), plumb);
+    let Some(q) = lifted(db, id, s.at, dz, plumb)? else { return Ok(false) };
     db.execute("UPDATE comp SET x=?2, y=?3, z=?4 WHERE id=?1", params![comp, q.0, q.1, q.2])?;
     Ok(true)
 }
@@ -223,6 +239,12 @@ impl Model {
     /// Where an element placed at plan point (x, y) would sit on roof `id`.
     pub fn roof_seat(&self, id: i64, x: f64, y: f64) -> Option<RoofSeat> {
         Roofs::default().seat(&self.db, id, x, y)
+    }
+
+    /// Where a component at `at` (x, y, height off the surface) on roof `id` stands `dz` higher; None
+    /// without a seat there, an error past a ridge or an edge.
+    pub fn roof_lift(&self, id: i64, at: (f64, f64, f64), dz: f64, plumb: bool) -> Result<Option<(f64, f64, f64)>, Error> {
+        lifted(&self.db, id, at, dz, plumb)
     }
 
     /// The roof over plan point (x, y) on `level`: the highest of those there.

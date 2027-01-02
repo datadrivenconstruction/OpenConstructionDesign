@@ -82,8 +82,8 @@ const SAME: f64 = 1e-3;
 /// An end of a line: its place in the marks and whether it is the last point.
 type End = (usize, bool);
 
-/// An end, the weight and colour of its line, and the direction the line leaves in.
-type Leaving = (End, (u64, Option<[u8; 3]>), f64);
+/// An end, the weight, colour and layer of its line, and the direction the line leaves in.
+type Leaving = (End, (u64, Option<[u8; 3]>, usize), f64);
 
 /// Joins the open cut lines of `marks` from `first` on that meet end to end in one weight, so the
 /// corner of two parts is drawn as a corner and not as two blunt ends with a notch.
@@ -95,8 +95,8 @@ pub(super) fn stitch(marks: &mut Vec<(Option<usize>, Mark)>, first: usize) {
     let mut cells: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
     // a doubled point would leave its end without a direction
     for (_, m) in &mut marks[first..] {
-        if let Mark::Line { pts, closed: false, layer: super::CUT, .. } = m {
-            if pts.iter().any(|p| !near(*p, pts[0])) {
+        if let Mark::Line { pts, closed: false, layer, .. } = m {
+            if super::dwg_layers::part_of(*layer) == super::CUT && pts.iter().any(|p| !near(*p, pts[0])) {
                 pts.dedup_by(|b, a| near(*a, *b));
             }
         }
@@ -104,7 +104,7 @@ pub(super) fn stitch(marks: &mut Vec<(Option<usize>, Mark)>, first: usize) {
     for (i, (_, m)) in marks.iter().enumerate().skip(first) {
         let Mark::Line { pts, closed: false, weight, rgb, layer } = m else { continue };
         let n = pts.len();
-        if *layer != super::CUT || n < 2 || near(pts[0], pts[n - 1]) {
+        if super::dwg_layers::part_of(*layer) != super::CUT || n < 2 || near(pts[0], pts[n - 1]) {
             continue;
         }
         for (p, to, last) in [(pts[0], pts[1], false), (pts[n - 1], pts[n - 2], true)] {
@@ -117,7 +117,7 @@ pub(super) fn stitch(marks: &mut Vec<(Option<usize>, Mark)>, first: usize) {
                 points.len() - 1
             });
             let dir = (to[1] - p[1]).atan2(to[0] - p[0]);
-            points[k].1.push(((i, last), (weight.to_bits(), *rgb), dir));
+            points[k].1.push(((i, last), (weight.to_bits(), *rgb, *layer), dir));
         }
     }
     let mut next: HashMap<End, End> = HashMap::new();
@@ -214,6 +214,9 @@ pub(super) fn film_gray(rings: &[Vec<Pt>], scale: f64) -> Option<u8> {
 /// The step of the close hatch of a carrying part drawn with `pattern` at 1:`scale`: between the larger scales, that
 /// show its material, and the small ones, that fill every cut solid. Dots show nothing in a thin band until detail scale.
 pub(super) fn core_step(scale: f64, pattern: Option<&str>) -> Option<f64> {
+    if pattern == Some("lib:-") {
+        return None;
+    }
     let shown = if pattern == Some("dots") { DETAIL_MAX } else { HATCH_SHOWN };
     (scale > shown && scale < set::POCHE_FROM).then_some(CORE_STEP)
 }
@@ -221,7 +224,7 @@ pub(super) fn core_step(scale: f64, pattern: Option<&str>) -> Option<f64> {
 /// Puts the tones of cut parts before the lines of `marks` from `first` on, so the tone of one
 /// part never covers half the line it shares with the next.
 pub(super) fn tones_first(marks: &mut [(Option<usize>, Mark)], first: usize) {
-    let tone = |m: &Mark| matches!(m, Mark::Fill { gray: FILM_GRAY, rgb: None, layer, .. } if *layer == super::CUT);
+    let tone = |m: &Mark| matches!(m, Mark::Fill { gray: FILM_GRAY, rgb: None, layer, .. } if super::dwg_layers::part_of(*layer) == super::CUT);
     marks[first..].sort_by_key(|m| !tone(&m.1));
 }
 
@@ -400,6 +403,21 @@ mod tests {
     }
 
     #[test]
+    fn cut_lines_of_a_category_layer_meet_and_two_categories_stay_apart() {
+        let on = |pts: &[Pt], row: usize| {
+            let layer = super::super::CUT + row * super::super::LAYERS.len();
+            (Some(0), Mark::Line { pts: pts.to_vec(), closed: false, weight: 0.5, rgb: None, layer })
+        };
+        let (a, b) = ([[0.0, 0.0], [10.0, 0.0]], [[10.0, 0.0], [10.0, 9.0]]);
+        let mut m = vec![on(&a, 2), on(&b, 2)];
+        stitch(&mut m, 0);
+        assert_eq!(shapes(&m), [(3, false)], "{m:?}");
+        let mut m = vec![on(&a, 1), on(&b, 2)];
+        stitch(&mut m, 0);
+        assert_eq!(m.len(), 2, "{m:?}");
+    }
+
+    #[test]
     fn cut_lines_that_meet_are_one_line() {
         // an L of two walls, a lighter line that ends on it, and a square in four pieces
         let mut m = vec![
@@ -445,5 +463,14 @@ mod tests {
         let Mark::Line { pts, .. } = &marks[0].1 else { panic!() };
         assert!((pts[1][1] - 9.0).abs() < 1e-6 && pts[0][1] == 0.0, "{pts:?}");
         assert!(window(&[], &|p| [p.0, p.1], [0.0, 0.0]).is_none());
+    }
+}
+
+#[cfg(test)]
+mod off_tests {
+    #[test]
+    fn a_pattern_taken_off_draws_no_core_lines() {
+        assert!(super::core_step(100.0, Some("none")).is_some());
+        assert_eq!(super::core_step(50.0, Some("lib:-")), None);
     }
 }

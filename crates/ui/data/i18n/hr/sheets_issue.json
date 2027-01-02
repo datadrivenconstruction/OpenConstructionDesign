@@ -83,6 +83,7 @@
  "sheets.paper.warn_off_stamp": "\"{title}\": sastavnica ga prekriva u mjerilu 1:{scale} na {paper}. Stane u okvir uz: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": sastavnica ga prekriva u mjerilu 1:{scale} na {paper}. Ne stane ni u jedno navedeno mjerilo ni format",
  "sheets.paper.warn_heavy": "„{title}”: model je prevelik za jedan pogled; objekti koji nedostaju ili ne skrivaju ono iza sebe: {n}",
+ "sheets.paper.warn_simpler": "„{title}“: vrlo velik model; pojednostavljeno nacrtane komponente: {n}",
  "sheets.paper.warn_revisions": "Starije revizije nisu prikazane: {n}",
  "sheets.print.hint": "Polja: {number}, {name}",
  "sheets.print.progress": "{n} od {of}: {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "Započnite oblak iznad pogleda postavljenog na list",
  "sheets.redline.few": "Ova oznaka treba više točaka",
  "sheets.redline.hint": "Oznaka: klikajte točke na listu, Enter ili dvoklik je postavlja, Esc odustaje",
- "sheets.redline.need_text": "Najprije upišite tekst oznake u prozoru problema"
+ "sheets.redline.need_text": "Najprije upišite tekst oznake u prozoru problema",
+ "sheets.paper.warn_overlap": "„{title}“: pogledi su nacrtani jedan preko drugoga"
 }

@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "উপরের লেভেল {name} পর্যন্ত মাপা।",
  "level_props.level.plan_sheet": "প্ল্যান শিট তৈরি করুন",
  "level_props.level.plan_sheet_tip": "নতুন লেভেলের প্ল্যান আলাদা শিটে রাখে। একবার আনডু করলে দুটিই সরে যায়।",
+ "level_props.level.copy": "{name}-এ যা আছে তা কপি করুন",
  "level_props.sheets.pick": "অন্তত একটি লেভেল বাছুন"
 }

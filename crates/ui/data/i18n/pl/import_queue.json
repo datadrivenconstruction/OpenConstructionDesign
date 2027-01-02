@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "W kolejce za trwającym zadaniem: {n}",
- "import_queue.queue_full": "Kolejka jest pełna, {n} plików nie zostało dodanych",
+ "import_queue.queue_full": "Kolejka jest pełna, {n} plików nie zostało dodanych. Resztę dodaj po zaimportowaniu tych.",
  "import_queue.changed": "{name} zaktualizowano po utworzeniu tego projektu. Otwarto poprzedni projekt.",
  "import_queue.import_again": "Importuj ponownie",
  "import_queue.kept": "Zakończony import jest zachowany",

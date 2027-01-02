@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Linha {row}: não existe a parte do desenho {part}",
  "dwg_layers.err.value": "{part}: não é possível ler o nome, a cor ou a espessura",
  "cmd.view.dwg_layers": "Camadas DWG…",
- "cmd.view.dwg_layers.desc": "Define o nome da camada e a espessura da linha de cada parte de um desenho DWG."
+ "cmd.view.dwg_layers.desc": "Define o nome da camada e a espessura da linha de cada parte de um desenho DWG.",
+ "dwg_layers.by_category": "Por categoria",
+ "dwg_layers.by_category_note": "Um nome vazio mantém a camada da parte do desenho. Os preenchimentos cinzentos mantêm aqui o seu tom.",
+ "dwg_layers.col.category": "Categoria",
+ "dwg_layers.band.cut": "{category}, em corte",
+ "dwg_layers.band.view": "{category}, em vista",
+ "dwg_layers.presets": "Tabelas prontas:",
+ "dwg_layers.preset.category": "Por categoria",
+ "dwg_layers.preset.weight": "Por espessura de linha",
+ "dwg_layers.links_left": "Os modelos ligados não são escritos no DWG, nem como geometria nem como referências: {names}"
 }

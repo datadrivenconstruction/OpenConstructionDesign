@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Контурлар жаңа қабаттарды көрсетеді. Түйісулер, бөлмелер мен көлемдер өзгеріс расталғаннан кейін жаңарады.",
+ "type_layers.draft_limit": "Алдын ала көрініс: {of} элементтің {n}-і",
  "type_layers.layer.insert": "Төменгі қабат қосу",
  "type_layers.layer.delete": "Қабатты жою",
  "type_layers.layer.delete_last": "Түрде кем дегенде бір қабат болуы керек",

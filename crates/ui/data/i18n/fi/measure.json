@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "Pisteketju",
  "measure.orphan": "Kadonnut viite",
  "measure.not_planar": "Pinnat eivät ole yhdensuuntaisia",
- "measure.unsupported": "Tätä ei voi mitata",
+ "measure.unsupported": "Tätä ei voi mitata. Valitse toinen elementti.",
  "cmd.ann.measure_distance": "Mittaa etäisyys",
  "cmd.ann.measure_gap": "Mittaa pintojen väli",
  "cmd.ann.measure_angle": "Mittaa kulma",

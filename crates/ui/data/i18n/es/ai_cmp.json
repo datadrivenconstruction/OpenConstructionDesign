@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "Mejor compromiso",
  "ai.cmp.show": "Mostrar",
  "ai.cmp.apply": "Aplicar",
- "ai.cmp.apply_unavailable": "Esta opción todavía no se puede aplicar",
+ "ai.cmp.apply_unavailable": "Esta opción todavía no se puede aplicar. Pida una opción nueva.",
  "ai.tab.options": "Opciones",
  "ai.cmp.discard": "Descartar",
  "ai.cmp.rejected": "Descartado",

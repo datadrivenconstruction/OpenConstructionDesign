@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Wala pang script",
  "view_cmds.scripts.empty_hint": "Ang script ay edit file (JSON envelope). Magdagdag ng isa gamit ang Add script; kokopyahin ito sa folder na ito.",
  "view_cmds.scripts.pick": "Pumili ng script sa listahan",
- "view_cmds.scripts.blocked": "Hindi mabasa ang script na ito",
+ "view_cmds.scripts.blocked": "Hindi mabasa ang script na ito. Pumili ng ibang script.",
  "view_cmds.scripts.unreadable": "Hindi nabasa ang script: {e}",
  "view_cmds.scripts.group": "{title}: {n} na operasyon",
  "view_cmds.scripts.counts": "gagawa ng {new}, babaguhin ang {changed}, buburahin ang {deleted}",

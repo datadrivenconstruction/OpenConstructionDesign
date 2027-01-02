@@ -4,7 +4,7 @@
  "level_ask.level.created": "Tase „{name}“ loodud",
  "level_ask.level.edited": "Tase „{name}“ muudetud",
  "level_ask.level.edited_stale": "Tase „{name}“ muudetud, vaadet ei värskendatud: {err}",
- "level_ask.level.last": "Viimast taset ei saa kustutada",
+ "level_ask.level.last": "Viimast taset ei saa kustutada. Lisage enne veel üks korrus.",
  "level_ask.level.deleted": "Tase kustutatud",
  "level_ask.level.has": "Sellel tasemel on {n} elementi ({kinds}). Midagi ei kustutatud.",
  "level_ask.level.title": "Kustuta tase „{name}“",

@@ -1,4 +1,5 @@
 {
  "warn.kind.panel_room": "Painéis de fachada-cortina sem espaço",
- "warn.panel_no_room": "O painel definido na coluna {col}, linha {row} não tem espaço junto ao montante de bordo, por isso não é construído nem contado. Fica guardado; alargue o campo para o recuperar."
+ "warn.panel_no_room": "O painel definido na coluna {col}, linha {row} não tem espaço junto ao montante de bordo, por isso não é construído nem contado. Fica guardado; alargue o campo para o recuperar.",
+ "warn.roof_open": "O corpo desta cobertura não está fechado perto de {x}, {y}: o volume e a exportação podem estar errados. Altere ligeiramente uma inclinação ou uma medida."
 }

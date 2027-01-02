@@ -7,7 +7,7 @@
  "merge.working": "Leser {file} og leter etter felles grunnlag…",
  "merge.no_base": "Disse filene har ingen felles grunnlag, så de kan ikke slås sammen. Begge må stamme fra kopier av samme prosjekt laget med denne versjonen eller senere.",
  "merge.newer": "Denne filen ble lagret av en nyere versjon. Oppdater programmet for å slå den sammen.",
- "merge.damaged": "Denne filen er skadet og kan ikke leses.",
+ "merge.damaged": "Denne filen er skadet og kan ikke leses. Åpne en tidligere lagret kopi.",
  "merge.failed": "Sammenslåing mislyktes: {e}",
  "merge.nothing": "Ingenting å slå sammen: alt fra denne filen finnes allerede i modellen din.",
  "merge.total": "Totalt",

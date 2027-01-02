@@ -4,7 +4,7 @@
  "level_ask.level.created": "Đã tạo cao độ “{name}”",
  "level_ask.level.edited": "Đã thay đổi cao độ “{name}”",
  "level_ask.level.edited_stale": "Đã thay đổi cao độ “{name}”, góc nhìn chưa làm mới: {err}",
- "level_ask.level.last": "Không thể xóa cao độ cuối cùng",
+ "level_ask.level.last": "Không thể xóa cao độ cuối cùng. Hãy thêm một cao độ khác trước.",
  "level_ask.level.deleted": "Đã xóa cao độ",
  "level_ask.level.has": "Có {n} phần tử trên cao độ này ({kinds}). Chưa xóa gì.",
  "level_ask.level.title": "Xóa cao độ “{name}”",

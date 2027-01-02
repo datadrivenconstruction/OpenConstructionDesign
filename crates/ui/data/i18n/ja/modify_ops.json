@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "屋根・床・レベルにアタッチせずにコピーした壁（高さは維持）: {n}",
+ "modify_ops.loose_group": "グループ {name} のコピーはグループではなく個別の要素です: 他の壁にもまたがるモールディングなど、コピーされなかった要素にも属する部分はコピーされませんでした",
  "modify_ops.op.done": "{op}: 完了",
+ "modify_ops.loose_copies": "グループ {name}: 新しいドアと窓はグループ外の要素です。追加するにはグループを編集してください",
  "modify_ops.op.failed": "操作を適用できませんでした: {why}",
  "modify_ops.op.select_first": "先に要素を選択してください",
  "modify_ops.op.nothing_selected": "何も選択されていません",
@@ -28,6 +30,15 @@
  "modify_ops.line.bend": "切断位置が曲がりまたは垂直部分です",
  "modify_ops.line.mep_joined": "この端は管路 {what} に接続されています。先に切り離してください",
  "modify_ops.line.mep_tap": "管路 {what} は削除される部分から分岐しています",
+ "modify_ops.line.unite_line": "{what} は最初の断片と同じ直線上または同じ円上にありません",
+ "modify_ops.line.unite_overlap": "{what} はほかの断片と重なるか、その間に立っています",
+ "modify_ops.line.unite_circle": "まとめると円が閉じてしまいます",
+ "modify_ops.line.unite_type": "{what} は壁タイプが異なります",
+ "modify_ops.line.unite_height": "{what} はレベル、下端または高さが異なります",
+ "modify_ops.line.unite_side": "{what} は基準線または傾きが異なるか、層の向きが逆です",
+ "modify_ops.line.unite_top": "{what} は上端または立面の形状か接続が異なります",
+ "modify_ops.line.unite_state": "{what} は別のフェーズ、オプションまたはグループに属しています",
+ "modify_ops.line.unite_carries": "{what} は配筋、荷重、基礎またはモールディングが異なります",
  "modify_ops.op.zero_axis": "軸の長さがゼロです",
  "modify_ops.op.count_min": "コピーの個数は 2 以上である必要があります",
  "modify_ops.op.not_angle": "角度ではありません: {text}",
@@ -41,6 +52,8 @@
  "modify_ops.bind.pick_cw": "カーテンウォールを選択してください",
  "modify_ops.con.refused": "編集をキャンセルしました: {why}。固定（バッジをクリック）を解除するか、値を変更してください",
  "modify_ops.con.breaks": "この編集は拘束に違反します",
+ "modify_ops.con.needs_straight": "「{rule}」には直線が必要ですが、{line} が円弧になります",
+ "modify_ops.con.would_collapse": "{line} の長さがなくなります",
  "modify_ops.con.added": "{title}: 追加しました",
  "modify_ops.con.removed": "拘束を削除しました",
  "modify_ops.con.lock_length": "長さの固定",
@@ -52,5 +65,6 @@
  "modify_ops.con.align_grid": "通り芯線に揃える",
  "modify_ops.con.lock_dist_grid": "通り芯線までの距離を固定",
  "modify_ops.con.level_gap": "レベル間隔の固定",
- "modify_ops.con.top_to_level": "上端をレベルに合わせる"
+ "modify_ops.con.top_to_level": "上端をレベルに合わせる",
+ "modify_ops.level_ended": "別のレベルがアクティブになったため、コマンドを終了しました"
 }

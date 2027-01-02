@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} ligger i mappen Overførsler. Gem den: filen er dit projekt.",
+ "web_files.saved": "{name} er givet til browseren til download. Gem filen: den er dit projekt.",
  "web_files.opened": "Åbnet: {name}",
  "web_files.read_failed": "{name} kunne ikke læses: {why}",
  "web_files.too_big": "{name} er {size} MB, browseren tager højst {max} MB. Åbn den i skrivebordsprogrammet.",
@@ -12,5 +12,7 @@
  "web_files.original.new": "Der skrives en ny IFC-fil ud fra projektet. Det, som originalen indeholder og dette projekt ikke gør, er ikke med i den.",
  "web_files.original.missing": "Siden har ikke originalen {name} ved hånden. Vælg den, så skrives dine ændringer i den.",
  "web_files.original.other": "{name} er ikke den fil, som projektet blev åbnet fra, eller den er ændret siden.",
- "web_files.original.cannot": "Disse ændringer kan ikke skrives i {name}."
+ "web_files.original.cannot": "Disse ændringer kan ikke skrives i {name}. Gem dem som en ny fil.",
+ "web_files.only_desktop": "I skrivebordsprogrammet. Klik for at hente det.",
+ "web_files.only_desktop_ribbon": "I skrivebordsprogrammet."
 }

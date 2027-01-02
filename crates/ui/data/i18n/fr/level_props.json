@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Mesurée jusqu’à {name}, le niveau supérieur.",
  "level_props.level.plan_sheet": "Créer une feuille de plan",
  "level_props.level.plan_sheet_tip": "Place le plan du nouveau niveau sur sa propre feuille. Une seule annulation retire les deux.",
+ "level_props.level.copy": "Copier le contenu de {name}",
  "level_props.sheets.pick": "Choisissez au moins un niveau"
 }

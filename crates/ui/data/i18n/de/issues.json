@@ -53,7 +53,7 @@
  "issues.issue.created": "Issue erstellt: {title}",
  "issues.issue.open": "Offen",
  "issues.issue.exists": "Dies ist bereits als Issue #{id} erfasst.",
- "issues.issue.elems_gone": "Keines der verknüpften Elemente existiert in diesem Modell.",
+ "issues.issue.elems_gone": "Keines der verknüpften Elemente existiert in diesem Modell. Prüfen Sie, ob dies das richtige Projekt ist.",
  "issues.bcf.import_title": "BCF importieren",
  "issues.bcf.export_title": "BCF exportieren",
  "issues.bcf.imported": "{n} Issues importiert ({created} neu, {updated} aktualisiert). Elemente zugeordnet: {matched}, nicht gefunden: {unmatched}.",

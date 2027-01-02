@@ -14,6 +14,7 @@ use crate::editor::{Editor, Sel};
 use crate::grips::Kind;
 use crate::isolate;
 use crate::scene_ids::AI_PREVIEW;
+use crate::scene_origin::SceneOrigin;
 use crate::ui_kit::Tokens;
 use ddc_geom::{v2, V2};
 use ddc_model::{ElKey, RowKind};
@@ -50,7 +51,7 @@ static REV: AtomicU64 = AtomicU64::new(0);
 pub struct PreviewMesh {
     pub kind: RowKind,
     pub level: i64,
-    /// Absolute z: the view subtracts its active level.
+    /// Model metres: the view subtracts the zero of its scene.
     pub positions: Vec<[f32; 3]>,
     pub triangles: Vec<[u32; 3]>,
 }
@@ -389,6 +390,8 @@ fn harvest(ed: &mut Editor, wanted: &HashMap<ElKey, RowKind>, out: &mut PreviewS
         ed.scene_one_level = true;
         let (scene, targets) = scene3d::compose(ed);
         ed.scene_one_level = false;
+        let o = ed.scene_origin();
+        let world = |p: Vec3| o.to_world(p).map(|v| v as f32);
         drop(span);
         let _s = ddc_model::perf::span("preview.collect");
         let mut found: HashMap<ElKey, Bodies> = HashMap::new();
@@ -399,7 +402,7 @@ fn harvest(ed: &mut Editor, wanted: &HashMap<ElKey, RowKind>, out: &mut PreviewS
             if !wanted.contains_key(&key) || level_of.get(&key).is_some_and(|l| *l != lv) {
                 continue;
             }
-            let shifted = m.positions.iter().map(|p| [p[0], p[1], p[2] + dz]);
+            let shifted = m.positions.iter().map(|p| world(Vec3::from(*p)));
             found.entry(key).or_default().push(shifted, &m.triangles);
         }
         for g in &scene.instanced {
@@ -410,10 +413,7 @@ fn harvest(ed: &mut Editor, wanted: &HashMap<ElKey, RowKind>, out: &mut PreviewS
                 if !wanted.contains_key(&key) || level_of.get(&key).is_some_and(|l| *l != lv) {
                     continue;
                 }
-                let placed = g.proto.positions.iter().map(|p| {
-                    let q = inst.m.transform_point3(Vec3::from(*p));
-                    [q.x, q.y, q.z + dz]
-                });
+                let placed = g.proto.positions.iter().map(|p| world(inst.m.transform_point3(Vec3::from(*p))));
                 found
                     .entry(key)
                     .or_default()
@@ -752,16 +752,16 @@ pub fn hide_into(vis: &mut isolate::Vis) {
     }
 }
 
-/// The changed element whose draft shell the ray (scene frame at the active elevation `dz`) meets
+/// The changed element whose draft shell the ray (in a scene with its zero at `o`) meets
 /// first, with the ray parameter: its live version is hidden in 3D, so the shell stands for it.
 /// The element is the one whose draft box holds the hit point (the smallest when boxes nest).
-pub fn changed_at(r: &ddc_render::Ray, dz: f32) -> Option<(f32, ElKey)> {
+pub fn changed_at(r: &ddc_render::Ray, o: SceneOrigin) -> Option<(f32, ElKey)> {
     if before_mode() {
         return None;
     }
     let p = shown()?;
     let ra = ddc_render::Ray {
-        origin: r.origin + Vec3::Z * dz,
+        origin: Vec3::from_array(o.to_world(r.origin).map(|v| v as f32)),
         dir: r.dir,
     };
     let mut best: Option<f32> = None;
@@ -801,7 +801,7 @@ pub fn apply(ed: &Editor, meshes: &mut Vec<Arc<SceneMesh>>) {
         return;
     };
     let dark = SHOWN.with(|s| s.borrow().dark);
-    let dz = ed.elevation as f32;
+    let o = ed.scene_origin();
     for m in &p.meshes {
         let c = pal(dark).ai(m.kind);
         meshes.push(Arc::new(SceneMesh {
@@ -810,7 +810,7 @@ pub fn apply(ed: &Editor, meshes: &mut Vec<Arc<SceneMesh>>) {
             positions: m
                 .positions
                 .iter()
-                .map(|q| [q[0], q[1], q[2] - dz])
+                .map(|q| o.to_scene(q.map(f64::from)).to_array())
                 .collect(),
             triangles: m.triangles.clone(),
         }));
@@ -1100,23 +1100,24 @@ const BOX_EDGES: [(usize, usize); 12] = [
     (3, 7),
 ];
 
-pub(crate) fn draw_box(p: &Painter, view: &crate::viewport::Viewport, b: &Aabb, dz: f32, st: Stroke) {
-    draw_box_form(p, view, b, dz, st, ghost::LineForm::Solid);
+pub(crate) fn draw_box(p: &Painter, view: &crate::viewport::Viewport, b: &Aabb, o: SceneOrigin, st: Stroke) {
+    draw_box_form(p, view, b, o, st, ghost::LineForm::Solid);
 }
 
 fn draw_box_form(
     p: &Painter,
     view: &crate::viewport::Viewport,
     b: &Aabb,
-    dz: f32,
+    o: SceneOrigin,
     st: Stroke,
     form: ghost::LineForm,
 ) {
+    let b = &o.box_to_scene(b);
     let corner = |i: usize| {
         let x = if i & 1 == 0 { b.min.x } else { b.max.x };
         let y = if i & 2 == 0 { b.min.y } else { b.max.y };
         let z = if i & 4 == 0 { b.min.z } else { b.max.z };
-        view.screen_of(Vec3::new(x, y, z - dz))
+        view.screen_of(Vec3::new(x, y, z))
     };
     for (a, c) in BOX_EDGES {
         if let (Some(a), Some(c)) = (corner(a), corner(c)) {
@@ -1133,9 +1134,9 @@ fn draw_box_form(
 }
 
 /// Screen point of a box centre, for the edge arrow.
-fn box_center(view: &crate::viewport::Viewport, b: &Aabb, dz: f32) -> Option<Pos2> {
-    let c = (b.min + b.max) * 0.5;
-    view.screen_of(Vec3::new(c.x, c.y, c.z - dz))
+fn box_center(view: &crate::viewport::Viewport, b: &Aabb, o: SceneOrigin) -> Option<Pos2> {
+    let b = o.box_to_scene(b);
+    view.screen_of((b.min + b.max) * 0.5)
 }
 
 /// Tags at the free part's edge for previewed elements the card covers.
@@ -1258,7 +1259,7 @@ pub fn paint_selected_3d(app: &crate::shell::EditorApp, ctx: &egui::Context) {
     ddc_ui::z::canvas(ctx, layer);
     let p = Painter::new(ctx.clone(), layer, rect);
     let ov = pal(ctx.style().visuals.dark_mode);
-    paint_selected(&p, rect, true, ov, vec![(at, [c.x, c.y, c.z + app.ed.elevation as f32])]);
+    paint_selected(&p, rect, true, ov, vec![(at, app.ed.scene_origin().to_world(c).map(|v| v as f32))]);
 }
 
 /// Boxes painted over the 3D scene, where nothing hides them: only the dashed form a deleted or
@@ -1297,7 +1298,7 @@ pub fn paint_3d(ctx: &egui::Context, view: &crate::viewport::Viewport, ed: &Edit
     // painted without an area: entered into the canvas order, or it would cover every window
     ddc_ui::z::canvas(ctx, layer);
     let p = Painter::new(ctx.clone(), layer, rect);
-    let dz = ed.elevation as f32;
+    let o = ed.scene_origin();
     for (key, b, kind) in over_scene(&set) {
         let Some(st) = ghost::before_outline_style(hot.contains(key), false) else {
             continue;
@@ -1306,7 +1307,7 @@ pub fn paint_3d(ctx: &egui::Context, view: &crate::viewport::Viewport, ed: &Edit
             RowKind::Deleted => (ov.ai_deleted, OUTLINE_PX),
             _ => (ov.ai_changed.gamma_multiply(0.7), st.width_px),
         };
-        draw_box_form(&p, view, b, dz, Stroke::new(w, col), ghost::LineForm::Dashed);
+        draw_box_form(&p, view, b, o, Stroke::new(w, col), ghost::LineForm::Dashed);
     }
     let (_, fade) = fresh_look(ctx, &set);
     if fade < 1.0 {
@@ -1314,27 +1315,27 @@ pub fn paint_3d(ctx: &egui::Context, view: &crate::viewport::Viewport, ed: &Edit
         let col = ov.ai_created.gamma_multiply(1.0 - fade);
         for key in set.fresh.iter().take(HOT_BOXES) {
             if let Some(b) = set.boxes.get(key) {
-                draw_box(&p, view, b, dz, Stroke::new(OUTLINE_PX, col));
+                draw_box(&p, view, b, o, Stroke::new(OUTLINE_PX, col));
             }
         }
     }
     for key in hot.iter().take(HOT_BOXES) {
         if let Some(b) = set.boxes.get(key) {
-            draw_box(&p, view, b, dz, Stroke::new(OUTLINE_PX, ov.selection));
-            if let Some(c) = box_center(view, b, dz) {
+            draw_box(&p, view, b, o, Stroke::new(OUTLINE_PX, ov.selection));
+            if let Some(c) = box_center(view, b, o) {
                 if let Some(a) = ghost::edge_arrow(rect, c, ghost::ARROW_INSET_PX) {
                     ghost::paint_arrow(&p, &a, ov.selection);
                 }
             }
         }
     }
-    paint_covered(&p, rect, true, &set, ov, &|b| box_center(view, b, dz));
+    paint_covered(&p, rect, true, &set, ov, &|b| box_center(view, b, o));
     if !hot.is_empty() {
         ctx.request_repaint_after(std::time::Duration::from_millis(33));
     }
     if set.omitted > 0 {
         if let Some(b) = &set.bounds {
-            draw_box(&p, view, b, dz, Stroke::new(THIN_PX, ov.ai_changed));
+            draw_box(&p, view, b, o, Stroke::new(THIN_PX, ov.ai_changed));
         }
     }
 }
@@ -1434,6 +1435,30 @@ mod tests {
         publish(None, false);
     }
 
+    /// The draft's shells stand in the scene where the elements will: 1002;501 at height 4 is 2;1
+    /// at 1 in a scene with its zero at 1000;500 on the level at 3.
+    #[test]
+    fn the_shells_stand_right_with_the_scene_away_from_zero() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let level = ed.model.add_level("Up", 3.0).unwrap();
+        ed.reload().unwrap();
+        ed.set_level(level);
+        ed.plan_origin = SceneOrigin { x: 1000.0, y: 500.0, z: 0.0 };
+        let mut set = PreviewSet { rev: next_rev(), ..PreviewSet::default() };
+        set.meshes.push(PreviewMesh {
+            kind: RowKind::Created,
+            level,
+            positions: vec![[1002.0, 501.0, 4.0], [1004.0, 501.0, 4.0], [1004.0, 503.0, 4.0]],
+            triangles: vec![[0, 1, 2]],
+        });
+        publish(Some(Arc::new(set)), false);
+        let mut meshes = vec![];
+        apply(&ed, &mut meshes);
+        publish(None, false);
+        assert_eq!(meshes.len(), 1);
+        assert_eq!(meshes[0].positions.to_vec(), vec![[2.0, 1.0, 1.0], [4.0, 1.0, 1.0], [4.0, 3.0, 1.0]]);
+    }
+
     /// A wall the draft changes is hidden in 3D: its shell stands for it, a new roof shell does not.
     #[test]
     fn the_shell_of_a_changed_wall_names_that_wall() {
@@ -1464,16 +1489,22 @@ mod tests {
         publish(Some(Arc::new(set)), false);
         // the active level at 2 m: the scene frame is 2 m lower than the model
         let r = ddc_render::Ray { origin: Vec3::new(3.0, -10.0, -0.5), dir: Vec3::Y };
-        let (t, key) = changed_at(&r, 2.0).expect("the changed wall's shell");
+        let (t, key) = changed_at(&r, SceneOrigin::level(2.0)).expect("the changed wall's shell");
         assert_eq!(key, wall);
         assert!((t - 10.0).abs() < 1e-4, "{t}");
+        // a scene with its zero at -1000;-500 in plan
+        let o = SceneOrigin { x: -1000.0, y: -500.0, z: 2.0 };
+        let far = ddc_render::Ray { origin: Vec3::new(1003.0, 490.0, -0.5), dir: Vec3::Y };
+        let (t, key) = changed_at(&far, o).expect("the same wall");
+        assert!(key == wall && (t - 10.0).abs() < 1e-3, "{t}");
+        assert!(changed_at(&r, o).is_none(), "not where the numbers of the scene are those of the model");
         let miss = ddc_render::Ray { origin: Vec3::new(3.0, -10.0, 1.5), dir: Vec3::Y };
-        assert!(changed_at(&miss, 2.0).is_none(), "above the wall top");
+        assert!(changed_at(&miss, SceneOrigin::level(2.0)).is_none(), "above the wall top");
         set_before(true);
-        assert!(changed_at(&r, 2.0).is_none(), "Before shows the live wall itself");
+        assert!(changed_at(&r, SceneOrigin::level(2.0)).is_none(), "Before shows the live wall itself");
         set_before(false);
         publish(None, false);
-        assert!(changed_at(&r, 2.0).is_none());
+        assert!(changed_at(&r, SceneOrigin::level(2.0)).is_none());
     }
 
     fn draft_with_wall(id: i64) -> PreviewSet {

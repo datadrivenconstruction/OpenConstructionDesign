@@ -21,6 +21,7 @@
  "mep.circuit.overload": "Überlast: {current} A bei einer Sicherung von {breaker} A",
  "mep.circuit.drop": "Spannungsfall {pct} % über {max} % bei comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} ist nicht an die Verteilung angeschlossen",
+ "mep.circuit.crowded": "Rohr oder Kabeltrasse dieses Stromkreises ist überfüllt: {cables} Kabel belegen {pct} %. Wählen Sie eine größere Abmessung oder planen Sie die Verkabelung neu.",
  "mep.circuit.shared": "{circuits} Stromkreise teilen die Trasse: Das Kabel trägt {amps} A, weniger als die Sicherung mit {breaker} A. {section} mm² würden ausreichen. Annahme: dieser Stromkreis beim Nennstrom seines Schutzschalters, die Nachbarn bei ihrem Betriebsstrom.",
  "mep.circuit.shared_count": "{circuits} Stromkreise teilen die Trasse: Das Kabel trägt {amps} A, weniger als die Sicherung mit {breaker} A. {section} mm² würden ausreichen.",
  "mep.circuit.shared_none": "{circuits} Stromkreise teilen die Trasse: Für kein Kabel der Liste ist nachgewiesen, dass es die Sicherung mit {breaker} A hält. Trasse aufteilen. Annahme: dieser Stromkreis beim Nennstrom seines Schutzschalters, die Nachbarn bei ihrem Betriebsstrom.",

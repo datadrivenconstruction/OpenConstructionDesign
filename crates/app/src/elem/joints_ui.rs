@@ -4,6 +4,7 @@
 //! the joint equations), its joints with drive fields inside their limits, limit edits and a
 //! new joint to the ground (one instance selected) or to the other selected instance.
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn};
 use crate::units::{display_length, parse_typed_signed, ui_decimal_mark, unit_label, Units};
 use crate::{tr, ui_kit};
@@ -75,7 +76,8 @@ pub fn parse_limits(s: &str, angle: bool, u: Units) -> Option<Option<(f64, f64)>
     let (lo, hi) = s.split_once("..")?;
     let one = |t: &str| -> Option<f64> {
         if angle {
-            ddc_ui::numparse::parse(t.trim(), ui_decimal_mark()).ok().map(f64::to_radians)
+            let t = t.trim().trim_end_matches('\u{b0}').trim_end();
+            ddc_ui::numparse::parse(t, ui_decimal_mark()).ok().map(f64::to_radians)
         } else {
             // a slide limit may lie below the joint origin: signed, unlike a length field
             parse_typed_signed(t.trim(), u, ui_decimal_mark()).ok()
@@ -114,7 +116,7 @@ fn act(ed: &mut Editor, id: i64, a: Act) {
     }));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 
@@ -161,9 +163,8 @@ fn temp<T: Clone + Send + Sync + 'static>(ui: &egui::Ui, key: egui::Id, rev: u64
 }
 
 pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
-    if !ui_kit::heading_keyed(ui, "features.joints", &tr("features.joints", &[]), None) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section_keyed(ui, "features.joints", &tr("features.joints", &[]), None) else { return };
+    let ui = rows_ui.ui();
     let s = seen(ui, ed, id);
     let (u, rev) = (ed.tool.units, ed.revision);
     let mut todo = None;
@@ -247,13 +248,17 @@ fn joint_rows(
         let mut b = temp(ui, key, rev, limits_text(cur, angle, u));
         let label = tr(if angle { "features.rot_limits" } else { "features.slide_limits" }, &[]);
         if let Some(t) = ui_kit::kv_edit(ui, &label, &mut b, "", &tr("features.limits_tip", &[])) {
-            match parse_limits(&t, angle, u) {
-                Some(l) => {
-                    let (r, s) = if angle { (l, j.slide) } else { (j.rot, l) };
-                    *todo = Some(Act::Limits(j.id, j.name.clone(), r, s));
-                }
-                None => b = limits_text(cur, angle, u),
+            // refused text stays in the field, with the format under it
+            if let Some(l) = parse_limits(&t, angle, u) {
+                let (r, s) = if angle { (l, j.slide) } else { (j.rot, l) };
+                *todo = Some(Act::Limits(j.id, j.name.clone(), r, s));
             }
+        }
+        if parse_limits(&b, angle, u).is_none() {
+            let err = ddc_ui::theme::of(ui.ctx()).sem().error;
+            ui.label("");
+            ui.label(egui::RichText::new(tr("features.limits_tip", &[])).color(err));
+            ui.end_row();
         }
         ui.data_mut(|d| d.insert_temp(key, (rev, b)));
     }
@@ -313,6 +318,7 @@ mod tests {
         assert!((r.0 + std::f64::consts::FRAC_PI_2).abs() < 1e-12);
         assert_eq!(parse_limits(&limits_text(Some(r), true, u), true, u).map(|l| l.is_some()), Some(true));
         assert_eq!(parse_limits("10", true, u), None);
+        assert_eq!(parse_limits("-90\u{b0} .. 45\u{b0}", true, u), Some(Some(r)));
         let s = parse_limits(&limits_text(Some((-0.5, 1.25)), false, u), false, u).unwrap().unwrap();
         assert!((s.0 + 0.5).abs() < 1e-9 && (s.1 - 1.25).abs() < 1e-9, "{s:?}");
     }

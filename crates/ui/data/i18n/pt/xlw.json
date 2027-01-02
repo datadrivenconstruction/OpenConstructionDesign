@@ -113,7 +113,7 @@
  "xlw.offer_export": "Exportar para folha de cálculo XLSX…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "Abrir a pasta de trabalho após exportar",
- "xlw.scope_not_extended": "Aplicado, mas as novas linhas não foram adicionadas ao escopo da seleção.",
+ "xlw.scope_not_extended": "Aplicado, mas as novas linhas não foram adicionadas ao escopo da seleção. Adicione-os à seleção e exporte novamente.",
  "xlw.new_rows_not_in_book": "{n} novas linhas não foram adicionadas à pasta de trabalho; exporte novamente.",
  "xl.msg.row_already_created_as_x_export_again": "a linha já foi criada como {}, exporte a pasta de trabalho novamente",
  "xlw.applied_not_refreshed": "Aplicado, mas a vista não foi atualizada:",

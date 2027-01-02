@@ -128,7 +128,7 @@ fn every_referenced_icon_exists() {
 }
 
 /// Names that left the toolbar pack. Ordinary words are looked for only on lines that draw something.
-const GONE_WORDS: [&str; 6] = ["area", "changes", "cost", "keynote", "more", "share"];
+const GONE_WORDS: [&str; 5] = ["area", "changes", "cost", "keynote", "more"];
 const GONE: [&str; 9] = [
     "co2", "dim-aligned", "measure-3d", "native-build", "open-end",
     "snap-endpoint", "snap-grid", "snap-midpoint", "snap-perp",

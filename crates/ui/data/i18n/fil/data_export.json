@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "Pangalan ng CRS",
  "data_export.info.crs_vertical": "Vertical datum",
  "data_export.web.saved": "Na-download: {file}",
- "data_export.web.desktop": "Hindi pa available sa browser: gamitin ang desktop program"
+ "data_export.web.desktop": "Hindi pa available sa browser: gamitin ang desktop program",
+ "data_export.links_left": "Wala sa file ang mga naka-link na modelo: {names}",
+ "data_export.left.items": "Hindi naisulat: {what}",
+ "data_export.left.rebar": "Mga set ng bakal na hindi naisulat: {n}",
+ "data_export.left.cut": "Hindi naisulat ang kaltas: {what}",
+ "data_export.left.open": "Hindi sarado ang katawan: {what}"
 }

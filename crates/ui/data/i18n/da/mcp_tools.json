@@ -7,7 +7,7 @@
  "mcp.check.running": "Tester",
  "mcp.check.tip": "Forbinder til denne server, som en AI-klient gør, og fortæller, hvad der er galt, og hvad du skal gøre.",
  "mcp.check.result": "Resultat",
- "mcp.check.ok": "Forbundet",
+ "mcp.check.ok": "Serveren svarer",
  "mcp.check.bad": "Ikke forbundet",
  "mcp.check.mark.ok": "OK",
  "mcp.check.mark.failed": "FEJL",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "Der er endnu ikke gemt noget adgangstoken. Slå MCP-serveren til her, hvilket opretter det, og kopiér derefter klientkonfigurationen.",
  "mcp.check.next.token_rejected": "Det gemte token er ikke det, den kørende editor bruger (fornyet, en anden editor eller en ældre version). Kopiér klientkonfigurationen igen; kommandoen ddc mcp stdio læser selv det aktuelle token.",
  "mcp.check.next.editor_not_taking_calls": "Serveren kører, men editorvinduet modtager ikke kald nu: bring det forrest, luk dialoger, vent på den igangværende handling, og test igen.",
- "mcp.check.next.broken": "Serveren svarer, men ikke som forventet: læs linjerne ovenfor, opdater editoren, og prøv igen."
+ "mcp.check.next.broken": "Serveren svarer, men ikke som forventet: læs linjerne ovenfor, opdater editoren, og prøv igen.",
+ "mcp.client.label": "AI-klient",
+ "mcp.client.other": "Anden (HTTP)",
+ "mcp.client.run": "Kør dette i en terminal.",
+ "mcp.client.paste": "Føj dette til {file}.",
+ "mcp.client.token": "Den kopierede tekst indeholder adgangstokenet.",
+ "mcp.client.waiting": "Venter på det første kald fra din klient. Genstart den, når opsætningen er tilføjet.",
+ "mcp.client.connected": "Forbundet: {name}"
 }

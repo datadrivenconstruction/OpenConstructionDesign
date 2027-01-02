@@ -7,7 +7,7 @@
  "browser.place": "Разместить на листе",
  "sheets.tab": "Лист · {number} {name}",
  "sheets.err.no_number": "Номер листа не задан",
- "sheets.err.not_created": "лист не создан",
+ "sheets.err.not_created": "лист не создан. Повторите; если случится снова, сообщите через «Справку».",
  "sheets.default_set": "Выпуск",
  "sheets.default_name": "Лист",
  "sheets.print.none": "нет листов для печати",

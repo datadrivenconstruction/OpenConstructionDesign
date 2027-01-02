@@ -4,7 +4,7 @@
  "level_ask.level.created": "\"{name}\" кабаты түзүлдү",
  "level_ask.level.edited": "\"{name}\" кабаты өзгөрдү",
  "level_ask.level.edited_stale": "\"{name}\" кабаты өзгөрдү, көрүнүш жаңыланган жок: {err}",
- "level_ask.level.last": "Акыркы кабатты өчүрүүгө болбойт",
+ "level_ask.level.last": "Акыркы кабатты өчүрүүгө болбойт. Адегенде башка деңгээл кошуңуз.",
  "level_ask.level.deleted": "Кабат өчүрүлдү",
  "level_ask.level.has": "Бул кабатта {n} элемент бар ({kinds}). Эч нерсе өчүрүлгөн жок.",
  "level_ask.level.title": "\"{name}\" кабатын өчүрүү",

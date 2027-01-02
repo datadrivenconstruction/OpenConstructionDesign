@@ -17,7 +17,7 @@
  "xlsx_scope.cat_grids": "rácsok",
  "xlsx_scope.nothing_selected": "Nincs kijelölés: előbb jelöljön ki elemeket, vagy válasszon másik hatókört.",
  "xlsx_scope.no_categories": "Jelöljön be legalább egy kategóriát.",
- "xlsx_scope.no_level": "Az aktív szint nem található.",
+ "xlsx_scope.no_level": "Az aktív szint nem található. Válasszon szintet, és exportáljon újra.",
  "xlsx_scope.export": "Exportálás",
  "xlsx_scope.preview_scope": "Exportált hatókör: {scope}. Az azon kívül eső elemek soha nem módosulnak és nem törlődnek."
 }

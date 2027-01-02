@@ -533,6 +533,7 @@ fn dup_pick_without_baseline_compares_the_rows() {
         merged_id: None,
         covered: HashSet::new(),
         formulas: HashSet::new(),
+        loose: HashMap::new(),
     };
     let t = tab(vec![row(5.0, 3.0), row(5.0, 3.0)]);
     assert_eq!(dup_pick(&t, 5, &[0, 1]), Pick::One(0));

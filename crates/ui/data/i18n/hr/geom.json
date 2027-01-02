@@ -50,6 +50,7 @@
  "geom.top_reset": "Visina postavljena: nagnuti vrh je postao ravan · Ctrl+Z ga vraća",
  "geom.mesh_not_prism": "Visina nije urediva: rastezanje ovog oblika bi ga iskrivilo. Učinite ga uredivim ili upotrijebite alate za mreže.",
  "geom.make_editable": "Učini uredivim",
+ "geom.from_shape": "Ovaj je element gotov oblik bez mjera vrste i slojeva. Za promjenu mjera odaberite „{cmd}”.",
  "geom.make_editable_tip": "Dodaje nativni element kad se mreža pouzdano prepozna; mreža ostaje osim ako nije odabrano Zamijeni mreže u prozoru pretvorbe. Ctrl+Z poništava.",
  "geom.converted": "Pretvoreno u uredivi element · Ctrl+Z poništava",
  "geom.no_fit": "Nema pouzdanog podudaranja s nativnim elementom: ništa nije promijenjeno. Pregledajte u prozoru pretvorbe.",

@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Inga skript ännu",
  "view_cmds.scripts.empty_hint": "Ett skript är en redigeringsfil (JSON-hölje). Lägg till en med Lägg till skript; den kopieras till denna mapp.",
  "view_cmds.scripts.pick": "Välj ett skript i listan",
- "view_cmds.scripts.blocked": "Skriptet kan inte läsas",
+ "view_cmds.scripts.blocked": "Skriptet kan inte läsas. Välj ett annat skript.",
  "view_cmds.scripts.unreadable": "Skriptet kunde inte läsas: {e}",
  "view_cmds.scripts.group": "{title}: {n} åtgärder",
  "view_cmds.scripts.counts": "skapar {new}, ändrar {changed}, tar bort {deleted}",

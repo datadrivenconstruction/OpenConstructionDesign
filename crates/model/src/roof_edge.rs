@@ -209,6 +209,12 @@ pub(crate) struct Lit {
     pub skipped: Vec<(i64, String)>,
 }
 
+/// Whether skylight `id` cuts its roof: not off it, and not over an earlier one.
+pub(crate) fn skylight_fits(db: &Connection, id: i64) -> Result<bool, Error> {
+    let roof: i64 = db.query_row("SELECT roof FROM skylight WHERE id=?1", [id], |r| r.get(0))?;
+    Ok(lit(db, roof, &roofs::load(db, roof)?)?.skipped.iter().all(|x| x.0 != id))
+}
+
 fn lit(db: &Connection, id: i64, s: &RoofSpec) -> Result<Lit, Error> {
     let mut roof = shape(db, id, s)?;
     let (mut cuts, mut skipped) = (vec![], vec![]);
@@ -226,6 +232,22 @@ fn lit(db: &Connection, id: i64, s: &RoofSpec) -> Result<Lit, Error> {
         cuts,
         skipped,
     })
+}
+
+/// Everything [`cut`] reads for roof `id`, as text: equal texts give equal geometry.
+pub(crate) fn cut_inputs(db: &Connection, id: i64, s: &RoofSpec) -> Result<String, Error> {
+    let one = |id: i64, s: &RoofSpec| -> Result<String, Error> {
+        let shape = RoofSpec { level: 0, slab_type: 0, fascia: 0.0, ..s.clone() };
+        let bulges = ext(db, id)?.map(|e| (e.0, e.1));
+        Ok(format!("{shape:?} {:?} {:?} {bulges:?}", elevation(db, s.level)?, roofs::edge_overhangs(db, id)?))
+    };
+    let mut out = one(id, s)?;
+    if let Some(t) = ext(db, id)?.and_then(|e| e.2).filter(|&t| t != id) {
+        let target = roofs::load(db, t).and_then(|ts| one(t, &ts)).ok();
+        out += &format!(" joined {target:?}");
+    }
+    let windows: Vec<_> = openings(db, id)?.into_iter().map(|o| o.1).collect();
+    Ok(format!("{out} {windows:?}"))
 }
 
 /// Shape with skylight cutouts: quantities, body, views.
@@ -563,7 +585,9 @@ fn roof_paths(db: &Connection, roof: i64, rakes: bool) -> Result<Vec<Path>, Erro
         .collect())
 }
 
-fn slab_path(db: &Connection, slab: i64) -> Result<Path, Error> {
+/// The outer outline of the slab, without the edges that run along a neighbouring slab with the
+/// same top (the cut of a split, two floors side by side): a profile there would be inside the floor.
+fn slab_paths(db: &Connection, slab: i64) -> Result<Vec<Path>, Error> {
     let (level, offset): (i64, f64) = db
         .query_row("SELECT level, offset FROM slab WHERE id=?1", [slab], |r| {
             Ok((r.get(0)?, r.get(1)?))
@@ -579,9 +603,41 @@ fn slab_path(db: &Connection, slab: i64) -> Result<Path, Error> {
     if ddc_geom::poly::area(&pts) < 0.0 {
         pts.reverse();
     }
-    Ok(Path::closed(
-        pts.into_iter().map(|p| v3(p.x, p.y, z)).collect(),
-    ))
+    let mut near_by: Vec<Vec<(f64, f64)>> = vec![];
+    for other in ids(
+        db,
+        "SELECT o.id FROM slab o JOIN slab s ON s.id=?1 AND o.id<>s.id AND o.level=s.level \
+         AND abs(o.offset-s.offset)<1e-6 ORDER BY o.id",
+        slab,
+    )? {
+        // a slab lying exactly over this one is a duplicate, not a neighbour
+        near_by.extend(crate::slabs::rings(db, other)?.into_iter().next().filter(|r| !same_corners(r, &ring)));
+    }
+    let n = pts.len();
+    let along = |a: V2, b: V2| {
+        near_by.iter().any(|r| {
+            (0..r.len()).any(|i| {
+                let (p, q) = (r[i], r[(i + 1) % r.len()]);
+                let (p, d) = (v2(p.0, p.1), v2(q.0 - p.0, q.1 - p.1));
+                let l = d.len();
+                let on = |x: V2| (d.cross(x - p) / l).abs() < 1e-6 && (-1e-6..=l + 1e-6).contains(&((x - p).dot(d) / l));
+                l > 1e-9 && on(a) && on(b)
+            })
+        })
+    };
+    let at = |p: V2| v3(p.x, p.y, z);
+    let free: Vec<(V3, V3)> = (0..n)
+        .map(|i| (pts[i], pts[(i + 1) % n]))
+        .filter(|&(a, b)| !along(a, b))
+        .map(|(a, b)| (at(a), at(b)))
+        .collect();
+    if free.len() == n {
+        return Ok(vec![Path::closed(pts.into_iter().map(at).collect())]);
+    }
+    Ok(sweep::chain(&free, 1e-6)
+        .into_iter()
+        .map(|(pts, closed)| if closed { Path::closed(pts) } else { Path::open(pts) })
+        .collect())
 }
 
 /// Wall face along the chain: start, end, bulge, bottom elevation; for an arc, the centre and radius
@@ -865,7 +921,7 @@ fn wall_height(db: &Connection, wall: i64) -> Result<f64, Error> {
 fn paths(db: &Connection, s: &SweepSpec) -> Result<Vec<Path>, Error> {
     let mut ps = match &s.host {
         SweepHost::Roof { roof, rakes } => roof_paths(db, *roof, *rakes)?,
-        SweepHost::Slab(slab) => vec![slab_path(db, *slab)?],
+        SweepHost::Slab(slab) => slab_paths(db, *slab)?,
         SweepHost::Walls(w) => return wall_path(db, w, s.side, s.z),
     };
     for p in &mut ps {
@@ -896,6 +952,36 @@ fn sweep_level(db: &Connection, h: &SweepHost) -> Result<i64, Error> {
     })
     .optional()?
     .ok_or_else(|| Error::Invalid(format!("sweep: no such {t} {id}")))
+}
+
+/// Profiles go to the level of their host (of the first wall, when they run along several) once
+/// an edit wrote rows of `wrote`, by table.
+pub(crate) fn sweeps_follow(
+    db: &Connection,
+    wrote: &std::collections::HashMap<String, std::collections::HashSet<i64>>,
+    inv: Inv,
+) -> Result<Inv, Error> {
+    if wrote.is_empty() {
+        return Ok(inv);
+    }
+    let rows: Vec<(i64, i64, String, String)> = db
+        .prepare_cached("SELECT id, level, host_kind, hosts FROM sweep ORDER BY id")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .collect::<Result<_, _>>()?;
+    let mut mine = Inv::default();
+    for (id, was, kind, hosts) in rows {
+        let host = serde_json::from_str::<Vec<i64>>(&hosts).ok().and_then(|h| h.first().copied());
+        let Some(host) = host.filter(|h| wrote.get(&kind).is_some_and(|w| w.contains(h))) else { continue };
+        let level: Option<i64> = db
+            .prepare_cached(&format!("SELECT level FROM {kind} WHERE id=?1"))?
+            .query_row([host], |r| r.get(0))
+            .optional()?;
+        if let Some(level) = level.filter(|l| *l != was) {
+            mine = mine.delete("sweep", "id", id).restore(db, "sweep", "id", id)?;
+            db.execute("UPDATE sweep SET level=?2 WHERE id=?1", params![id, level])?;
+        }
+    }
+    Ok(mine.then(inv))
 }
 
 fn sweep_body(db: &Connection, s: &SweepSpec) -> Result<Mesh, Error> {
@@ -1107,7 +1193,255 @@ fn taper_spec(db: &Connection, id: i64) -> Result<(TaperSpec, Vec<(i64, (f64, f6
 
 fn taper_geom(db: &Connection, id: i64) -> Result<Taper, Error> {
     let (s, d) = taper_spec(db, id)?;
-    taper_of(db, &s, d.iter().map(|x| x.1))
+    // a drain the outline has since left stays stored and takes no part
+    let mut t = taper_of(db, &s, d.iter().map(|x| x.1))?;
+    let (ring, holes) = (&t.ring, &t.holes);
+    let at = ddc_geom::predicates::point_in_ring;
+    t.drains.retain(|&p| at(p, ring) >= 0 && !holes.iter().any(|h| at(p, h) > 0));
+    Ok(t)
+}
+
+/// Whether a drain at `p` works beside the drains that are still on the insulation.
+fn drain_fits(db: &Connection, taper: i64, p: (f64, f64)) -> Result<(), Error> {
+    let mut t = taper_geom(db, taper)?;
+    let p = v2(p.0, p.1);
+    if !t.drains.contains(&p) {
+        t.drains.push(p);
+    }
+    t.facets().map(|_| ()).map_err(geom("drain"))
+}
+
+/// What tapered insulation lies on: a flat slab, or the flat top of a roof.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TaperBed {
+    Slab(i64),
+    Roof(i64),
+}
+
+/// Level, height over the level and outline of a bed.
+type Bed = (i64, f64, Vec<(f64, f64)>);
+
+/// The bed of a taper as it was before an edit.
+pub(crate) struct TaperMark {
+    taper: i64,
+    bed: TaperBed,
+    was: Bed,
+}
+
+/// The flat top of a roof, the largest where there are several.
+fn flat_top(db: &Connection, roof: i64) -> Result<Option<Bed>, Error> {
+    let s = roofs::load(db, roof)?;
+    if !matches!(s.kind, RoofKind::Footprint { mansard: Some((_, None)), .. }) {
+        return Ok(None);
+    }
+    let elevation: f64 = db.query_row("SELECT elevation FROM level WHERE id=?1", [s.level], |r| r.get(0))?;
+    let plan = |f: &ddc_geom::roof::RoofFace| f.pts.iter().map(|p| v2(p.x, p.y)).collect::<Vec<V2>>();
+    let size = |f: &ddc_geom::roof::RoofFace| ddc_geom::poly::area(&plan(f)).abs();
+    Ok(roofs::geometry_of(db, roof, &s)?
+        .faces
+        .iter()
+        .filter(|f| f.sloped && f.edge == usize::MAX)
+        .max_by(|a, b| size(a).total_cmp(&size(b)))
+        .map(|f| (s.level, f.pts[0].z - elevation, f.pts.iter().map(|p| (p.x, p.y)).collect())))
+}
+
+/// The flat tops of all roofs that have one; a roof that cannot be built has none.
+fn flat_tops(db: &Connection) -> Result<Vec<(i64, Bed)>, Error> {
+    let roofs: Vec<i64> = db
+        .prepare_cached("SELECT id FROM roof WHERE mansard_h IS NOT NULL AND mansard_deg IS NULL ORDER BY id")?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    Ok(roofs.into_iter().filter_map(|id| Some((id, flat_top(db, id).ok()??))).collect())
+}
+
+/// How far from a flat top insulation may be set and still lie on that roof, m.
+const ON_TOP: f64 = 0.5;
+
+/// The roof a taper without a slab lies on: the one on its level whose flat top has its outline
+/// and is near its height.
+fn roof_under<'a>(tops: &'a [(i64, Bed)], level: i64, offset: f64, ring: &[(f64, f64)]) -> Option<&'a (i64, Bed)> {
+    let away = |b: &Bed| (b.1 - offset).abs();
+    tops.iter()
+        .filter(|(_, b)| b.0 == level && away(b) <= ON_TOP && same_corners(&b.2, ring))
+        .min_by(|a, b| away(&a.1).total_cmp(&away(&b.1)))
+}
+
+fn long_side(ring: &[(f64, f64)]) -> (f64, f64) {
+    let n = ring.len();
+    (0..n)
+        .map(|i| {
+            let (p, q) = (ring[i], ring[(i + 1) % n]);
+            (q.0 - p.0, q.1 - p.1)
+        })
+        .max_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1)))
+        .unwrap_or((1.0, 0.0))
+}
+
+/// The turn that takes outline `a` to `b` corner by corner when only moved and turned.
+fn turn_of(a: &[(f64, f64)], b: &[(f64, f64)]) -> Option<(f64, f64)> {
+    if a.len() != b.len() || a.len() < 3 {
+        return None;
+    }
+    let (u, v) = ((a[1].0 - a[0].0, a[1].1 - a[0].1), (b[1].0 - b[0].0, b[1].1 - b[0].1));
+    let l = u.0 * u.0 + u.1 * u.1;
+    let t = ((u.0 * v.0 + u.1 * v.1) / l, (u.0 * v.1 - u.1 * v.0) / l);
+    let fits = |(p, q): (&(f64, f64), &(f64, f64))| {
+        let d = turned(t, (p.0 - a[0].0, p.1 - a[0].1));
+        close(b[0].0 + d.0, q.0) && close(b[0].1 + d.1, q.1)
+    };
+    (close(t.0.hypot(t.1), 1.0) && a.iter().zip(b).all(fits)).then_some(t)
+}
+
+fn turned(t: (f64, f64), d: (f64, f64)) -> (f64, f64) {
+    (t.0 * d.0 - t.1 * d.1, t.1 * d.0 + t.0 * d.1)
+}
+
+fn under(db: &Connection, slab: i64) -> Result<Option<Bed>, Error> {
+    let row: Option<(i64, f64)> = db
+        .prepare_cached("SELECT level, offset FROM slab WHERE id=?1")?
+        .query_row([slab], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
+    let Some((level, offset)) = row else { return Ok(None) };
+    let ring = crate::slabs::rings(db, slab)?.into_iter().next().unwrap_or_default();
+    Ok(Some((level, offset, ring)))
+}
+
+pub(crate) fn taper_marks(db: &Connection) -> Result<Vec<TaperMark>, Error> {
+    type Row = (i64, Option<i64>, i64, f64, String);
+    let rows: Vec<Row> = db
+        .prepare_cached("SELECT id, slab, level, offset, ring FROM roof_taper ORDER BY id")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
+        .collect::<Result<_, _>>()?;
+    let tops = if rows.iter().any(|r| r.1.is_none()) { flat_tops(db)? } else { vec![] };
+    let mut out = vec![];
+    for (taper, slab, level, offset, ring) in rows {
+        let found = match slab {
+            Some(s) => under(db, s)?.map(|was| (TaperBed::Slab(s), was)),
+            None => serde_json::from_str::<Vec<(f64, f64)>>(&ring)
+                .ok()
+                .and_then(|ring| roof_under(&tops, level, offset, &ring).cloned())
+                .map(|(roof, was)| (TaperBed::Roof(roof), was)),
+        };
+        if let Some((bed, was)) = found {
+            out.push(TaperMark { taper, bed, was });
+        }
+    }
+    Ok(out)
+}
+
+fn close(a: f64, b: f64) -> bool {
+    (a - b).abs() < 1e-6
+}
+
+fn same_corners(a: &[(f64, f64)], b: &[(f64, f64)]) -> bool {
+    a.len() == b.len() && a.iter().all(|p| b.iter().any(|q| close(p.0, q.0) && close(p.1, q.1)))
+}
+
+/// Insulation lies on its bed: a changed height or level lifts it along, and one laid over the
+/// whole bed takes the new outline. With its roof moved, turned or deleted its drains go along.
+pub(crate) fn taper_follow(db: &Connection, marks: &[TaperMark], inv: Inv) -> Result<Inv, Error> {
+    let mut mine = Inv::default();
+    for TaperMark { taper: id, bed, was: (level0, offset0, ring0) } in marks {
+        let row: Option<(Option<i64>, i64, f64, String)> = db
+            .prepare_cached("SELECT slab, level, offset, ring FROM roof_taper WHERE id=?1")?
+            .query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .optional()?;
+        let Some((slab, level, offset, text)) = row else { continue };
+        let now = match (bed, slab) {
+            (TaperBed::Roof(roof), None) if !exists(db, "roof", *roof)? => {
+                mine = mine.restore(db, "roof_taper", "id", *id)?.restore(db, "roof_drain", "taper", *id)?;
+                db.execute("DELETE FROM roof_drain WHERE taper=?1", [id])?;
+                db.execute("DELETE FROM roof_taper WHERE id=?1", [id])?;
+                continue;
+            }
+            // a roof that lost its flat top leaves the insulation where it is
+            (TaperBed::Roof(roof), None) => flat_top(db, *roof).ok().flatten(),
+            (_, Some(slab)) => under(db, slab)?,
+            _ => None,
+        };
+        let Some((level1, offset1, ring1)) = now else { continue };
+        let ring: Vec<(f64, f64)> = serde_json::from_str(&text)?;
+        let level_new = if level1 != *level0 { level1 } else { level };
+        let offset_new = offset + (offset1 - offset0);
+        // a symmetric top turned half round has the same corners in another order
+        let in_place = |(p, q): (&(f64, f64), &(f64, f64))| close(p.0, q.0) && close(p.1, q.1);
+        let kept = match slab {
+            Some(_) => same_corners(ring0, &ring1),
+            None => ring0.len() == ring1.len() && ring0.iter().zip(&ring1).all(in_place),
+        };
+        let redrawn = !kept && same_corners(ring0, &ring);
+        if level_new == level && close(offset_new, offset) && !redrawn {
+            continue;
+        }
+        mine = mine.delete("roof_taper", "id", *id).restore(db, "roof_taper", "id", *id)?;
+        db.execute(
+            "UPDATE roof_taper SET level=?2, offset=?3, ring=?4 WHERE id=?1",
+            params![id, level_new, offset_new, if redrawn { serde_json::to_string(&ring1)? } else { text }],
+        )?;
+        // the drains on a slab are moved with the slab itself (`taper_transform`)
+        let turn = if redrawn && slab.is_none() { turn_of(ring0, &ring1) } else { None };
+        if let Some(t) = turn {
+            let (s, drains) = taper_spec(db, *id)?;
+            let axis = turned(t, s.axis);
+            db.execute("UPDATE roof_taper SET ax=?2, ay=?3 WHERE id=?1", params![id, axis.0, axis.1])?;
+            mine = mine.delete("roof_drain", "taper", *id).restore(db, "roof_drain", "taper", *id)?;
+            for (drain, p) in drains {
+                let d = turned(t, (p.0 - ring0[0].0, p.1 - ring0[0].1));
+                db.execute(
+                    "UPDATE roof_drain SET x=?2, y=?3 WHERE id=?1",
+                    params![drain, ring1[0].0 + d.0, ring1[0].1 + d.1],
+                )?;
+            }
+        }
+    }
+    Ok(mine.then(inv))
+}
+
+/// The new part `slab` of the split slab `from` holds a copy of each taper: one laid over the
+/// `whole` old outline now covers the new part's `outline`. A partial one has no copy, and goes
+/// over to the new part when it lies on it.
+pub(crate) fn taper_split(db: &Connection, from: i64, slab: i64, whole: &[(f64, f64)], outline: &[(f64, f64)]) -> Result<(), Error> {
+    let part: Vec<V2> = outline.iter().map(|p| v2(p.0, p.1)).collect();
+    let copies = ids(db, "SELECT id FROM roof_taper WHERE slab=?1 ORDER BY id", slab)?;
+    for id in ids(db, "SELECT id FROM roof_taper WHERE slab=?1 ORDER BY id", from)? {
+        let ring = taper_spec(db, id)?.0.ring;
+        let inside = |p: &(f64, f64)| ddc_geom::predicates::point_in_ring(v2(p.0, p.1), &part) >= 0;
+        if !same_corners(&ring, whole) && ring.iter().all(inside) {
+            db.execute("UPDATE roof_taper SET slab=?2 WHERE id=?1", params![id, slab])?;
+        }
+    }
+    for id in ids(db, "SELECT id FROM roof_taper WHERE slab=?1 ORDER BY id", slab)? {
+        if same_corners(&taper_spec(db, id)?.0.ring, whole) {
+            db.execute("UPDATE roof_taper SET ring=?2 WHERE id=?1", params![id, serde_json::to_string(outline)?])?;
+        } else if copies.contains(&id) {
+            db.execute("DELETE FROM roof_drain WHERE taper=?1", [id])?;
+            db.execute("DELETE FROM roof_taper WHERE id=?1", [id])?;
+        }
+    }
+    Ok(())
+}
+
+/// A slab moved, turned, mirrored or scaled takes its insulation and drains along.
+pub(crate) fn taper_transform(
+    db: &Connection,
+    slab: i64,
+    point: &dyn Fn((f64, f64)) -> (f64, f64),
+    dir: &dyn Fn((f64, f64)) -> (f64, f64),
+) -> Result<(), Error> {
+    for id in ids(db, "SELECT id FROM roof_taper WHERE slab=?1 ORDER BY id", slab)? {
+        let (s, drains) = taper_spec(db, id)?;
+        let ring: Vec<(f64, f64)> = s.ring.iter().map(|&p| point(p)).collect();
+        let axis = dir(s.axis);
+        db.execute(
+            "UPDATE roof_taper SET ring=?2, ax=?3, ay=?4 WHERE id=?1",
+            params![id, serde_json::to_string(&ring)?, axis.0, axis.1],
+        )?;
+        for (d, p) in drains {
+            let q = point(p);
+            db.execute("UPDATE roof_drain SET x=?2, y=?3 WHERE id=?1", params![d, q.0, q.1])?;
+        }
+    }
+    Ok(())
 }
 
 fn taper_of(
@@ -1116,17 +1450,21 @@ fn taper_of(
     drains: impl Iterator<Item = (f64, f64)>,
 ) -> Result<Taper, Error> {
     // holes of the base slab: no insulation, water goes around
-    let holes = match s.slab {
-        Some(sl) => crate::slabs::rings(db, sl)
-            .unwrap_or_default()
-            .into_iter()
-            .skip(1)
-            .map(|r| r.into_iter().map(|p| v2(p.0, p.1)).collect())
-            .collect(),
-        None => vec![],
-    };
+    let mut ring: Vec<V2> = s.ring.iter().map(|p| v2(p.0, p.1)).collect();
+    let mut holes: Vec<Vec<V2>> = vec![];
+    if let Some(sl) = s.slab {
+        let rings = crate::slabs::rings(db, sl).unwrap_or_default();
+        holes = rings.iter().skip(1).map(|r| r.iter().map(|p| v2(p.0, p.1)).collect()).collect();
+        // openings and shafts cut the insulation of a wholly covered slab as they cut the slab
+        let whole = rings.first().is_some_and(|o| same_corners(o, &s.ring));
+        if let Some(c) = crate::cuts::slab_cut(db, sl)?.filter(|c| whole && !c.applied.is_empty()) {
+            if let [(o, hs)] = c.pieces.as_slice() {
+                (ring, holes) = (o.clone(), hs.clone());
+            }
+        }
+    }
     Ok(Taper {
-        ring: s.ring.iter().map(|p| v2(p.0, p.1)).collect(),
+        ring,
         drains: drains.map(|p| v2(p.0, p.1)).collect(),
         slope: s.slope,
         t_min: s.t_min,
@@ -1645,6 +1983,35 @@ impl Model {
         })
     }
 
+    /// A taper over a slab or over the flat top of a roof, which it follows.
+    pub fn add_taper_on(&mut self, bed: TaperBed, slope: f64, t_min: f64) -> Result<i64, Error> {
+        let roof = match bed {
+            TaperBed::Slab(slab) => return self.add_taper_on_slab(slab, slope, t_min),
+            TaperBed::Roof(roof) => roof,
+        };
+        let Some((level, offset, ring)) = flat_top(&self.db, roof)? else {
+            return invalid(format!("roof {roof} has no flat top: tapered insulation goes on a flat surface"));
+        };
+        let axis = long_side(&ring);
+        self.add_taper(&TaperSpec { level, slab: None, ring, offset, slope, t_min, axis, material: None })
+    }
+
+    pub fn roof_has_flat_top(&self, roof: i64) -> bool {
+        flat_top(&self.db, roof).is_ok_and(|t| t.is_some())
+    }
+
+    /// The insulation on `bed` that has no drain yet.
+    pub fn taper_without_drains(&self, bed: TaperBed) -> Result<Option<i64>, Error> {
+        let dry = |id: &i64| taper_spec(&self.db, *id).is_ok_and(|t| t.1.is_empty());
+        let here: Vec<i64> = match bed {
+            TaperBed::Slab(slab) => ids(&self.db, "SELECT id FROM roof_taper WHERE slab=?1 ORDER BY id", slab)?,
+            TaperBed::Roof(roof) => {
+                taper_marks(&self.db)?.into_iter().filter(|k| k.bed == TaperBed::Roof(roof)).map(|k| k.taper).collect()
+            }
+        };
+        Ok(here.into_iter().find(dry))
+    }
+
     /// A taper over the slab's outer outline, bottom at its top, axis along the long side.
     pub fn add_taper_on_slab(&mut self, slab: i64, slope: f64, t_min: f64) -> Result<i64, Error> {
         let (level, offset): (i64, f64) = self
@@ -1654,18 +2021,14 @@ impl Model {
             })
             .optional()?
             .ok_or_else(|| Error::Invalid(format!("no such slab {slab}")))?;
+        if self.slab_slope(slab)?.is_some() {
+            return invalid(format!("slab {slab} is sloped: tapered insulation goes on a flat slab"));
+        }
         let ring = crate::slabs::rings(&self.db, slab)?
             .into_iter()
             .next()
             .ok_or_else(|| Error::Invalid(format!("slab {slab} has no outline")))?;
-        let n = ring.len();
-        let axis = (0..n)
-            .map(|i| {
-                let (p, q) = (ring[i], ring[(i + 1) % n]);
-                (q.0 - p.0, q.1 - p.1)
-            })
-            .max_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1)))
-            .unwrap_or((1.0, 0.0));
+        let axis = long_side(&ring);
         self.add_taper(&TaperSpec {
             level,
             slab: Some(slab),
@@ -1693,10 +2056,7 @@ impl Model {
 
     pub fn add_drain(&mut self, taper: i64, p: (f64, f64)) -> Result<i64, Error> {
         self.op("taper_drain", |db| {
-            let (s, d) = taper_spec(db, taper)?;
-            taper_of(db, &s, d.iter().map(|x| x.1).chain([p]))?
-                .facets()
-                .map_err(geom("drain"))?;
+            drain_fits(db, taper, p)?;
             db.execute(
                 "INSERT INTO roof_drain(taper, x, y) VALUES (?1,?2,?3)",
                 params![taper, p.0, p.1],
@@ -1846,7 +2206,7 @@ impl Model {
                 db.query_row("SELECT taper FROM roof_drain WHERE id=?1", [id], |r| {
                     r.get(0)
                 })?;
-            taper_geom(db, taper)?.facets().map_err(geom("drain"))?;
+            drain_fits(db, taper, p)?;
             Ok(((), taper, inv))
         })
     }
@@ -2511,6 +2871,87 @@ mod tests {
             .is_err());
     }
 
+    /// 20 x 10 m at 45 degrees, flat from 1 m up: the top is 18 x 8 m, 4 m over the level.
+    fn with_flat_top(m: &mut Model, l: i64, st: i64) -> (i64, RoofSpec) {
+        let mut s = footprint(l, st, rect(20.0, 10.0), vec![Some(45.0); 4], 0.0);
+        if let RoofKind::Footprint { mansard, .. } = &mut s.kind {
+            *mansard = Some((1.0, None));
+        }
+        (m.add_roof(&s).unwrap(), s)
+    }
+
+    #[test]
+    fn insulation_on_the_flat_top_of_a_roof_goes_with_the_roof() {
+        let (mut m, l, st) = setup();
+        let (roof, s) = with_flat_top(&mut m, l, st);
+        let bed = TaperBed::Roof(roof);
+        let t = m.add_taper_on(bed, 0.02, 0.05).unwrap();
+        assert_eq!(m.taper_without_drains(bed).unwrap(), Some(t));
+        near(m.taper(t).unwrap().0.offset, 4.0, 1e-9, "on the flat top");
+        near(m.taper_quantities(t).unwrap().volume, 18.0 * 8.0 * 0.05, 1e-9, "one thickness");
+        m.add_drain(t, (10.0, 5.0)).unwrap();
+        assert_eq!(m.taper_without_drains(bed).unwrap(), None);
+        // a quarter turn about the corner and a move by (30, 2), half a metre higher
+        let volume = m.taper_quantities(t).unwrap().volume;
+        let mut moved = s.clone();
+        moved.offset = 3.5;
+        if let RoofKind::Footprint { ring, .. } = &mut moved.kind {
+            ring.iter_mut().for_each(|p| *p = (30.0 - p.1, 2.0 + p.0));
+        }
+        m.update_roof(roof, &moved).unwrap();
+        let (at, drains) = m.taper(t).unwrap();
+        near(at.offset, 4.5, 1e-9, "lifted");
+        near(drains[0].1 .0, 25.0, 1e-6, "drain x");
+        near(drains[0].1 .1, 12.0, 1e-6, "drain y");
+        near(m.taper_quantities(t).unwrap().volume, volume, 1e-6, "the same insulation");
+        m.undo().unwrap();
+        let (at, drains) = m.taper(t).unwrap();
+        near(at.offset, 4.0, 1e-9, "back");
+        assert_eq!(drains[0].1, (10.0, 5.0));
+        m.delete_roof(roof).unwrap();
+        assert_eq!((count(&m, "roof_taper"), count(&m, "roof_drain")), (0, 0));
+        m.undo().unwrap();
+        assert_eq!((count(&m, "roof_taper"), count(&m, "roof_drain")), (1, 1));
+        m.assert_integrity();
+    }
+
+    #[test]
+    fn a_roof_turned_half_round_turns_its_drains() {
+        let (mut m, l, st) = setup();
+        let (roof, mut s) = with_flat_top(&mut m, l, st);
+        let t = m.add_taper_on(TaperBed::Roof(roof), 0.02, 0.05).unwrap();
+        m.add_drain(t, (4.0, 3.0)).unwrap();
+        if let RoofKind::Footprint { ring, .. } = &mut s.kind {
+            ring.iter_mut().for_each(|p| *p = (20.0 - p.0, 10.0 - p.1));
+        }
+        m.update_roof(roof, &s).unwrap();
+        let at = m.taper(t).unwrap().1[0].1;
+        near(at.0, 16.0, 1e-6, "drain x");
+        near(at.1, 7.0, 1e-6, "drain y");
+    }
+
+    /// Insulation from a file, of the same outline but far below the flat top, is not the roof's.
+    #[test]
+    fn insulation_at_another_height_is_left_alone_by_the_roof() {
+        let (mut m, l, st) = setup();
+        let (roof, _) = with_flat_top(&mut m, l, st);
+        let on = m.add_taper_on(TaperBed::Roof(roof), 0.02, 0.05).unwrap();
+        let low = TaperSpec { offset: 0.0, ..m.taper(on).unwrap().0 };
+        let other = m.add_taper(&low).unwrap();
+        m.delete_roof(roof).unwrap();
+        assert!(m.taper(on).is_err());
+        assert_eq!(m.taper(other).unwrap().0, low);
+    }
+
+    #[test]
+    fn a_roof_without_a_flat_top_takes_no_tapered_insulation() {
+        let (mut m, l, st) = setup();
+        let hip = m.add_roof(&footprint(l, st, rect(20.0, 10.0), vec![Some(30.0); 4], 0.0)).unwrap();
+        assert!(!m.roof_has_flat_top(hip));
+        assert!(m.add_taper_on(TaperBed::Roof(hip), 0.02, 0.05).is_err());
+        assert_eq!(count(&m, "roof_taper"), 0);
+    }
+
     #[test]
     fn taper_on_slab_with_central_drain() {
         let (mut m, l, st) = setup();
@@ -2598,6 +3039,34 @@ mod tests {
             1e-9,
             "two eaves",
         );
+    }
+
+    /// L of 10 x 12, inner corner at (6, 6), eave over (10, 6)-(6, 6) 1.2 out, the others 0.3:
+    /// 4.0 m for the wide one, 10.6 + 6.6 + 6.0 + 6.6 + 12.6 = 42.4 m for the rest.
+    #[test]
+    fn gutter_at_an_inner_corner_reaches_the_eave_line_of_the_neighbour() {
+        let (mut m, l, st) = setup();
+        let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (6.0, 6.0), (6.0, 12.0), (0.0, 12.0)];
+        let roof = m.add_roof(&footprint(l, st, ring, vec![Some(45.0); 6], 0.3)).unwrap();
+        m.set_roof_edge_overhangs(roof, &[None, None, Some(1.2), None, None, None]).unwrap();
+        let g = m
+            .add_sweep(&SweepSpec {
+                kind: SweepKind::Gutter,
+                profile: "gutter_half_round_150".into(),
+                host: SweepHost::Roof { roof, rakes: false },
+                side: -1,
+                z: 0.0,
+                dx: 0.0,
+                dy: 0.0,
+                material: None,
+            })
+            .unwrap();
+        let mut runs: Vec<f64> = m.sweep_paths(g).unwrap().iter().map(|p| p.length()).collect();
+        runs.sort_by(f64::total_cmp);
+        assert_eq!(runs.len(), 2, "{runs:?}");
+        near(runs[0], 4.0, 1e-6, "wide eave");
+        near(runs[1], 42.4, 1e-6, "other eaves");
+        near(m.sweep_quantities(g).unwrap().length, 46.4, 1e-6, "gutter");
     }
 
     #[test]

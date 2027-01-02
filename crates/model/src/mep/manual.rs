@@ -422,7 +422,10 @@ impl Model {
             Ok(m.db.query_row("SELECT COALESCE(MAX(seq),0) FROM op", [], |r| r.get(0))?)
         };
         let before = head(self)?;
-        match f(&mut *self) {
+        let part = self.group_guard.enter(&self.db, kind)?;
+        let out = f(&mut *self);
+        self.group_guard.leave(part.back);
+        match out.and_then(|v| self.group_guard.end(&self.db, part).map(|()| v)) {
             Ok(v) => {
                 merge_ops(&mut self.db, kind, before)?;
                 Ok(v)
@@ -593,7 +596,9 @@ impl Model {
         let kind = self.system_kind(system)?;
         for p in self.component_ports(None)? {
             let hit = ends.iter().any(|e| (*e - v(p.at)).len() < PORT_TOL);
-            if hit && same_net(p.domain, s.section.domain) && accepts(&p, kind) {
+            // a connector of another system stays where it is
+            let taken = port_row(&self.db, p.comp, &p.name)?.and_then(|r| r.system).is_some_and(|s| s != system);
+            if hit && !taken && same_net(p.domain, s.section.domain) && accepts(&p, kind) {
                 self.op("mep_port_link", |db| {
                     Ok(((), p.comp, link_port(db, p.comp, &p.name, system, None)?))
                 })?;

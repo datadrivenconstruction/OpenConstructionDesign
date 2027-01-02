@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Obrisi prikazuju nove slojeve. Spojevi, prostorije i količine ažuriraju se nakon potvrde izmjene.",
+ "type_layers.draft_limit": "Pregled: {n} od {of} elemenata",
  "type_layers.layer.insert": "Umetni sloj ispod",
  "type_layers.layer.delete": "Izbriši sloj",
  "type_layers.layer.delete_last": "Tip mora imati barem jedan sloj",

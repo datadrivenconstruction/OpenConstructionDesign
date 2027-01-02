@@ -19,6 +19,6 @@
  "imported_props.done": "{key} setat la {n} element(e)",
  "imported_props.err.name": "Numele proprietății este gol: nimic nu s-a scris",
  "imported_props.err.number": "„{text}” nu este un număr finit: nimic nu s-a scris",
- "imported_props.err.locked": "Această valoare nu poate fi editată aici",
+ "imported_props.err.locked": "Această valoare nu poate fi editată aici. Modificați în fișierul sursă.",
  "imported_props.err.failed": "Proprietatea nu a fost scrisă: {error}"
 }

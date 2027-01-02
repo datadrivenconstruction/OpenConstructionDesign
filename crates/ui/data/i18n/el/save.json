@@ -1,5 +1,5 @@
 {
- "cmd.file.save_ifc": "Αποθήκευση αντιγράφου ως IFC",
+ "cmd.file.save_ifc": "Αντίγραφο ως IFC",
  "cmd.file.save_ifc_as": "Αποθήκευση αντιγράφου ως IFC…",
  "save.job.save": "Αποθήκευση σε IFC",
  "save.stage.snapshot": "Λήψη στιγμιοτύπου",
@@ -29,7 +29,7 @@
  "save.saved_as": "Αποθηκεύτηκε ως {name}",
  "save.original_off": "Από εδώ και πέρα, η Αποθήκευση σε IFC δεν αντικαθιστά πια το εισαγμένο αρχείο",
  "save.pill.replaces": "αντικαθιστά το αρχικό",
- "cmd.file.ifc_replace_original": "Αντικατάσταση του αρχικού IFC κατά την αποθήκευση",
+ "cmd.file.ifc_replace_original": "Αποθήκευση πάνω στο αρχικό IFC",
  "save.original_on": "Από εδώ και πέρα, η Αποθήκευση σε IFC αντικαθιστά το εισαγμένο αρχείο",
  "save.btn.open_folder": "Άνοιγμα φακέλου",
  "save.btn.use_original": "Χρήση του αρχικού από εδώ και πέρα",

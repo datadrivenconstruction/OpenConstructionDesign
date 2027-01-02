@@ -9,7 +9,7 @@
   "one": "# hiba",
   "other": "# hiba"
  },
- "ms.failed": "Az ellenőrzések nem tudtak lefutni.",
+ "ms.failed": "Az ellenőrzések nem tudtak lefutni. Próbálja újra; ha megismétlődik, jelentse a Súgóból.",
  "ms.faults": "Modellhibák",
  "ms.findings": {
   "one": "# megállapítás",

@@ -12,7 +12,7 @@ use serde_json::{json, Value as J};
 use crate::project::rules::rule;
 
 use super::layout::{Lay, STEEL_R};
-use super::route::{Piping, Placed, Seg};
+use super::route::{short_of, Piping, Placed, Seg};
 use super::topo::Topo;
 use super::{EqKind, End, Svc};
 
@@ -160,10 +160,16 @@ pub(super) fn run(t: &Topo, lay: &Lay, p: &Piping) -> Report {
             }
         }
         for st in &lay.steel {
+            let (mut a, mut b) = (st.a, st.b);
             if st.line == Some(s.line) {
-                continue;
+                // a post carries with its top, a rod with its foot
+                if st.kind == super::SteelKind::Post {
+                    b = short_of(b, a);
+                } else {
+                    a = short_of(a, b);
+                }
             }
-            if seg_seg_dist(s.a, s.b, st.a, st.b) < s.env + STEEL_R - TOL {
+            if seg_seg_dist(s.a, s.b, a, b) < s.env + STEEL_R - TOL {
                 bad("pipe_steel", format!("{} runs into a {} of {}", num(s), st.kind.name(), st.of));
             }
         }

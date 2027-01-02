@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Sàn",
  "rebar_hosts.kind.footing": "Móng đơn",
  "rebar_hosts.kind.raft": "Sàn móng",
+ "rebar_hosts.kind.strip_footing": "Móng băng",
  "rebar_hosts.n.column": {
   "one": "# cột",
   "other": "# cột"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# sàn móng",
   "other": "# sàn móng"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# móng băng",
+  "other": "# móng băng"
  },
  "rebar_hosts.mixed_note": "Cột và dầm nhận thép dọc và cốt đai; tường, sàn và móng nhận lưới thép. Chọn một nhóm để thêm cốt thép.",
  "rebar_hosts.why.mixed": "Lựa chọn lẫn cột hoặc dầm với tường, sàn hoặc móng. Hãy chọn một nhóm.",

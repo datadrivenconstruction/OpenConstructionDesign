@@ -57,7 +57,7 @@
  "rebar.host.wall": "دیوار",
  "rebar.host.slab": "سلیب",
  "rebar.host.footing": "فوٹنگ",
- "rebar.host.raft": "رافٹ بنیاد",
+ "rebar.host.raft": "بنیادی سلیب",
  "rebar.host.strip_footing": "پٹی بنیاد",
  "rebar.host.pile": "پائل",
  "rebar.host.brace": "بریس",

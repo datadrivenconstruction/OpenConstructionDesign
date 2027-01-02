@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+REPO = "https://github.com/datadrivenconstruction/OpenConstructionDesign"
 
 # one row per file of a release, keyed by the endings tools/release_ready.py requires before publishing
 ROWS = [
@@ -71,11 +72,21 @@ def changes(changelog: str, ver: str) -> str:
     return "\n".join(out).strip()
 
 
+def highlights(body: str, tag: str) -> str:
+    """The `### Highlights` of a section with a link to the whole list; a section without them stays whole."""
+    head = "### Highlights\n"
+    if not body.startswith(head):
+        return body
+    short = body[len(head) :].split("\n### ")[0].strip()
+    # a heading of its own: the update window of the program reads the lines up to the next one
+    return f"{short}\n\n## Full list\n[All changes of this version]({REPO}/blob/{tag}/CHANGELOG.md)"
+
+
 def notes(tag: str, changelog: str, assets: list[str] | None = None) -> str:
     lead = f"OpenConstructionDesign {tag}."
     if "-" in tag:
         lead = f"Test build {tag} for trying the editor. Not every automated test passes yet; please report problems you find."
-    body = changes(changelog, version(tag))
+    body = highlights(changes(changelog, version(tag)), tag)
     new = f"\n## What is new\n{body}\n" if body else ""
     return f"{lead}\n\n{files_table(tag, assets)}{new}"
 

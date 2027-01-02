@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "Uma versão anterior leu os pesos deste arquivo na unidade errada e eles não são gravados: importe o arquivo novamente",
  "ifc_patch.reason.no_export": "Este novo elemento não tem representação em IFC. Salve o projeto para mantê-lo",
  "ifc_patch.reason.new_kind": "Este novo elemento não foi gravado no arquivo de origem. Salve o projeto para mantê-lo ou exporte o projeto para um novo arquivo IFC",
+ "ifc_patch.reason.circuits": "Circuitos elétricos deste quadro foram alterados ou excluídos, e o arquivo de origem ainda tem os antigos. Salve o projeto para manter a alteração ou exporte o projeto para um novo arquivo IFC",
+ "ifc_patch.reason.zone": "A zona deste ambiente foi alterada, e o arquivo de origem não contém a alteração. Salve o projeto para manter a alteração ou exporte o projeto para um novo arquivo IFC",
  "ifc_patch.reason.openings": "Aberturas ou claraboias deste elemento foram alteradas ou excluídas, e o arquivo de origem ainda tem as antigas. Salve o projeto para manter a alteração ou exporte o projeto para um novo arquivo IFC",
  "ifc_patch.reason.link": "O elemento está no arquivo, mas o link para o seu material ou tipo não é gravado; ele aparece como não gravado",
  "ifc_patch.drop": "Descartar",

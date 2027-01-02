@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "最佳权衡",
  "ai.cmp.show": "显示",
  "ai.cmp.apply": "应用",
- "ai.cmp.apply_unavailable": "此方案暂时无法应用",
+ "ai.cmp.apply_unavailable": "此方案暂时无法应用。请要求提供新方案。",
  "ai.tab.options": "方案",
  "ai.cmp.discard": "舍弃",
  "ai.cmp.rejected": "已舍弃",

@@ -1,4 +1,4 @@
 {
- "cmd.data.sync_xlsx": "Sincronizar com uma folha de cálculo…",
+ "cmd.data.sync_xlsx": "Sincronizar com folha de cálculo…",
  "cmd.data.sync_xlsx.desc": "Relê a folha de cálculo vinculada e mostra as diferenças em relação ao modelo."
 }

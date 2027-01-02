@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "I kø bak kjørende jobb: {n}",
- "import_queue.queue_full": "Køen er full, {n} filer ble ikke lagt til",
+ "import_queue.queue_full": "Køen er full, {n} filer ble ikke lagt til. Legg til resten når disse er importert.",
  "import_queue.changed": "{name} ble oppdatert etter at dette prosjektet ble laget. Åpnet det forrige prosjektet.",
  "import_queue.import_again": "Importer på nytt",
  "import_queue.kept": "Den ferdige importen beholdes",

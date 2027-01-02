@@ -9,7 +9,7 @@
   "one": "# viga",
   "other": "# viga"
  },
- "ms.failed": "Kontrolle ei saanud käivitada.",
+ "ms.failed": "Kontrolle ei saanud käivitada. Proovige uuesti; kui see kordub, teatage abimenüü kaudu.",
  "ms.faults": "Mudeli vead",
  "ms.findings": {
   "one": "# leid",

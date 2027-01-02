@@ -128,7 +128,7 @@ fn prop_kind(kind: &str) -> &str {
 }
 
 /// GlobalId of the type object element `el` had in the file it was imported from.
-fn kept_type(model: &Model, kind: &str, el: i64) -> Option<String> {
+pub(super) fn kept_type(model: &Model, kind: &str, el: i64) -> Option<String> {
     model
         .sql()
         .query_row(
@@ -181,7 +181,11 @@ pub(super) fn write(c: &mut Ctx, model: &Model, base: [u32; 4], comp_typed: &Has
         rest.extend(sp.tail.iter().map(|t| t.to_string()));
         for (ty, (name, mut members)) in own {
             members.sort_unstable();
-            let obj = c.rooted(sp.class, &format!("{}-type", sp.kind), ty, &name, &rest);
+            let file_id = (sp.kind == "wall").then(|| kept_type(model, "wall_type", ty)).flatten();
+            let obj = match file_id.filter(|g| c.g.claim(g)) {
+                Some(g) => c.rooted_as(sp.class, &g, &name, &rest),
+                None => c.rooted(sp.class, &format!("{}-type", sp.kind), ty, &name, &rest),
+            };
             c.rel(
                 "IFCRELDEFINESBYTYPE",
                 &format!("{}-type-rel", sp.kind),

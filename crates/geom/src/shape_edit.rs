@@ -395,10 +395,15 @@ impl ShapeMesh {
     }
     /// True area of the top.
     pub fn top_area(&self) -> f64 {
+        self.top_area_on(&|_| 0.0)
+    }
+    /// True area of the top lifted by `rise` (the slope of the slab under the shape).
+    pub fn top_area_on(&self, rise: &dyn Fn(V2) -> f64) -> f64 {
         self.tris
             .iter()
             .map(|t| {
-                let (a, b, c) = (self.v3(t[0], 0.0), self.v3(t[1], 0.0), self.v3(t[2], 0.0));
+                let at = |i: usize| self.v3(i, rise(self.pts[i]));
+                let (a, b, c) = (at(t[0]), at(t[1]), at(t[2]));
                 (b - a).cross(c - a).len() / 2.0
             })
             .sum()
@@ -619,7 +624,12 @@ pub fn split_faces(from: Vec<RoofFace>, hole: &[V2], inclined_only: bool, inside
         let pieces = if is_convex(&plan) {
             vec![plan]
         } else {
-            crate::poly::convex_pieces(&plan)
+            // where the outline touches itself an ear may have no width: no face, `weld` closes over it
+            let wide = |t: &Vec<V2>| {
+                let longest = (0..3).map(|i| (t[(i + 1) % 3] - t[i]).len()).fold(0.0, f64::max);
+                2.0 * crate::poly::area(t).abs() > 1e-7 * longest
+            };
+            crate::roof::ears(&plan).into_iter().map(|t| t.map(|i| plan[i]).to_vec()).filter(wide).collect()
         };
         let face = |pts: &[V2]| RoofFace {
             pts: pts.iter().map(|&p| v3(p.x, p.y, z_at(p))).collect(),

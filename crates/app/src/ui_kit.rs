@@ -15,7 +15,9 @@ pub mod banner;
 pub mod card;
 pub mod dialog;
 pub mod element;
+pub mod find;
 pub mod free_spot;
+pub mod pins;
 pub mod size;
 pub use autosave::{autosave_section, int_field, AutosaveOut};
 pub use card::*;
@@ -197,15 +199,58 @@ pub fn section_id(state_key: &str) -> egui::Id {
     egui::Id::new(("ddc.section", state_key))
 }
 
+/// The rows under a [`heading`]: a closed one with nothing pinned gives none.
+pub enum Section<'a> {
+    Open(&'a mut egui::Ui),
+    /// Closed: the rows run unseen, and those pinned are drawn in their block.
+    Shut(Box<egui::Ui>),
+}
+
+impl Section<'_> {
+    pub fn ui(&mut self) -> &mut egui::Ui {
+        match self {
+            Section::Open(ui) => ui,
+            Section::Shut(ui) => ui,
+        }
+    }
+}
+
+/// [`heading`] and its rows.
+pub fn section<'a>(ui: &'a mut egui::Ui, text: &str) -> Option<Section<'a>> {
+    section_keyed(ui, text, text, None)
+}
+
+/// [`heading_keyed`] and its rows.
+pub fn section_keyed<'a>(ui: &'a mut egui::Ui, state_key: &str, text: &str, count: Option<usize>) -> Option<Section<'a>> {
+    let open = heading_keyed(ui, state_key, text, count);
+    rows_of(ui, open, state_key)
+}
+
+/// The rows of a section that is `open` or not; `salt` tells two parts of one section apart.
+pub fn rows_of<'a>(ui: &'a mut egui::Ui, open: bool, salt: &str) -> Option<Section<'a>> {
+    if open {
+        return Some(Section::Open(ui));
+    }
+    pins::any().then(|| {
+        let room = ui.available_rect_before_wrap();
+        let mut unseen = ui.new_child(egui::UiBuilder::new().max_rect(room).id_salt(("ddc.section.shut", salt)));
+        unseen.set_invisible();
+        unseen.set_clip_rect(egui::Rect::NOTHING);
+        Section::Shut(Box::new(unseen))
+    })
+}
+
 /// [`heading`] with its own state key and an optional row count shown after the caption.
 pub fn heading_keyed(ui: &mut egui::Ui, state_key: &str, text: &str, count: Option<usize>) -> bool {
+    pins::section(state_key, text);
     let text = &match count {
         Some(n) => format!("{text}  {n}"),
         None => text.to_string(),
     };
     ui.add_space(ddc_ui::theme::space::SM);
     let id = section_id(state_key);
-    let mut open = ui.data_mut(|d| *d.get_persisted_mut_or(id, true));
+    // a search looks into closed sections too and leaves their state alone
+    let mut open = find::active() || ui.data_mut(|d| *d.get_persisted_mut_or(id, true));
     let f = ddc_ui::typo::font(ddc_ui::theme::Role::Section);
     // joined letters must touch, so right-to-left text gets no extra spacing
     let spacing = if ddc_ui::rtl::contains_rtl(text) { 0.0 } else { 0.4 };
@@ -230,6 +275,7 @@ pub fn heading_keyed(ui: &mut egui::Ui, state_key: &str, text: &str, count: Opti
         high = (g.size().y + 6.0).max(high);
     }
     let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), high), egui::Sense::click());
+    let resp = ddc_ui::widgets::once_a_press(resp);
     let col = if resp.hovered() {
         ui.visuals().widgets.hovered.fg_stroke.color
     } else {
@@ -253,7 +299,7 @@ pub fn heading_keyed(ui: &mut egui::Ui, state_key: &str, text: &str, count: Opti
         g,
         col,
     );
-    if resp.clicked() {
+    if resp.clicked() && !find::active() {
         open = !open;
         ui.data_mut(|d| d.insert_persisted(id, open));
     }
@@ -300,6 +346,9 @@ pub fn row_h(ui: &egui::Ui) -> f32 {
 }
 
 fn key_w(ui: &egui::Ui) -> f32 {
+    if let Some(w) = pins::key_w(ui) {
+        return w;
+    }
     ui.data(|d| d.get_temp::<f32>(egui::Id::new("ddc.props.key_w")))
         .unwrap_or(128.0)
 }
@@ -594,17 +643,32 @@ fn mirrored(ui: &egui::Ui) -> bool {
 }
 
 /// The row a property is drawn in where rows are mirrored: name at the right, then value, unit.
-fn mirrored_row(ui: &mut egui::Ui) -> Option<egui::Ui> {
+/// In a narrow panel the name `k` gets a line of its own above it, which [`key`] takes.
+/// A pinned row gets its place in the block of the pins the same way, see [`pins::take`].
+fn mirrored_row(ui: &mut egui::Ui, k: &str) -> Option<egui::Ui> {
+    if let Some((row, line)) = pins::take(ui, k) {
+        NAME_LINE.set(line);
+        return Some(row);
+    }
     if !mirrored(ui) {
         return None;
     }
-    let size = egui::vec2(ui.available_width(), row_h(ui));
-    let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+    let h = row_h(ui);
+    let above = if names_above(ui) && !k.is_empty() { h } else { 0.0 };
+    let size = egui::vec2(ui.available_width(), above + h);
+    let (all, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+    let (line, rect) = all.split_top_bottom_at_y(all.top() + above);
+    NAME_LINE.set((above > 0.0).then_some(line));
     let layout = egui::Layout::right_to_left(egui::Align::Center);
     let tag = egui::UiStackInfo::default().with_tag_value(MIRRORED_ROW, ());
     let mut row = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(layout).ui_stack_info(tag));
     row.spacing_mut().item_spacing = egui::vec2(GAP, 0.0);
     Some(row)
+}
+
+thread_local! {
+    /// The line above the mirrored or pinned row being drawn, until its name takes it.
+    static NAME_LINE: std::cell::Cell<Option<egui::Rect>> = const { std::cell::Cell::new(None) };
 }
 
 const MIRRORED_ROW: &str = "ddc.kv.mirrored";
@@ -613,6 +677,11 @@ const MIRRORED_ROW: &str = "ddc.kv.mirrored";
 fn in_mirrored_row(ui: &egui::Ui) -> bool {
     ui.layout().main_dir() == egui::Direction::RightToLeft
         && ui.stack().iter().any(|s| s.tags().contains(MIRRORED_ROW))
+}
+
+/// The key column is narrower than its least width: names stand above their values.
+fn names_above(ui: &egui::Ui) -> bool {
+    key_w(ui) < ddc_ui::theme::layout::PROP_KEY_MIN
 }
 
 /// Label cell: one line, never wraps; an elided label shows the full text as tooltip.
@@ -625,12 +694,15 @@ pub(crate) fn key(ui: &mut egui::Ui, k: &str) -> egui::Response {
 fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
     let c = weak(ui);
     let w = key_w(ui);
+    if let Some(line) = NAME_LINE.take().filter(|_| in_mirrored_row(ui) || pins::in_row(ui)) {
+        return key_on_line(ui, k, line, c);
+    }
     let mut g = key_galley(ui, k, w + spill.max(0.0), c);
-    // the narrow panel gives the key less than its least width: a label it cannot hold is not
-    // cut but takes the whole row, above its value
+    // the narrow panel gives the key less than its least width: there every label takes the
+    // whole row, above its value
     let rtl = in_mirrored_row(ui);
-    let narrow = !rtl && w < ddc_ui::theme::layout::PROP_KEY_MIN;
-    let mut full = g.elided && narrow;
+    let narrow = !rtl && names_above(ui);
+    let mut full = narrow && !k.is_empty();
     if g.elided && !rtl && WRAP_KEYS.with(|x| x.get()) {
         // lines break at spaces only: a column narrower than one of the words gives way too
         full = narrow || k.split_whitespace().any(|word| key_galley(ui, word, w, c).elided);
@@ -669,6 +741,7 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
             ui.ctx().data_mut(|d| {
                 d.get_temp_mut_or_default::<Vec<KeyRow>>(key_log_id()).push((k.to_owned(), r, rows, elided))
             });
+            find::mark(ui, k, r);
             ui.painter().galley(r.min, g, c);
             if elided {
                 resp.on_hover_text(k)
@@ -677,11 +750,36 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
             }
         },
     );
+    pins::mark(ui, &resp, if own_row { row_h(ui) } else { 0.0 });
     if own_row {
         ui.end_row();
         cell(ui, w, egui::Layout::left_to_right(egui::Align::Center), |_| {});
     }
     resp
+}
+
+/// The name of a mirrored or pinned row on `line` above it; its own cell in the row stays empty.
+fn key_on_line(ui: &mut egui::Ui, k: &str, line: egui::Rect, c: Color32) -> egui::Response {
+    let g = key_galley(ui, k, line.width(), c);
+    let r = match in_mirrored_row(ui) {
+        true => egui::Align2::RIGHT_CENTER.anchor_size(line.right_center(), g.size()),
+        false => egui::Align2::LEFT_CENTER.anchor_size(line.left_center(), g.size()),
+    };
+    let resp = ui.interact(r, ui.unique_id().with("kv.name"), egui::Sense::click_and_drag());
+    #[cfg(test)]
+    ui.ctx().data_mut(|d| {
+        d.get_temp_mut_or_default::<Vec<KeyRow>>(key_log_id()).push((k.to_owned(), r, 1, g.elided))
+    });
+    find::mark(ui, k, r);
+    let elided = g.elided;
+    ui.painter().galley(r.min, g, c);
+    pins::mark(ui, &resp, row_h(ui));
+    cell(ui, key_w(ui), egui::Layout::right_to_left(egui::Align::Center), |_| {});
+    if elided {
+        resp.on_hover_text(k)
+    } else {
+        resp
+    }
 }
 
 /// Top-left corner of the canvas option bar in `row` (0 = first slot, 1 = the row below it):
@@ -786,9 +884,21 @@ pub fn link_named(ui: &mut egui::Ui, shown: &str, plain: &str) -> egui::Response
 /// `link` that opens `url` on click (and in the background on a middle click), as egui's own does.
 pub fn hyperlink_to(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>, url: impl ToString) -> egui::Response {
     let was = std::mem::replace(&mut ui.style_mut().interaction.selectable_labels, false);
-    let r = ui.hyperlink_to(text, url);
+    // a page holds the person's model: following a link in the same tab would drop it
+    let link = egui::Hyperlink::from_label_and_url(text, url).open_in_new_tab(crate::web_files::in_browser());
+    let r = ui.add(link);
     ui.style_mut().interaction.selectable_labels = was;
     r
+}
+
+/// Opens `url` in the person's browser; where that fails its address goes to the clipboard.
+pub fn visit(ctx: &egui::Context, url: &str) {
+    // a page starts no program: it asks for a new tab
+    if crate::web_files::in_browser() {
+        ctx.open_url(egui::OpenUrl::new_tab(url));
+    } else if crate::update::open_url(url).is_err() {
+        ctx.copy_text(url.to_string());
+    }
 }
 
 /// `hyperlink_to` that opens `url` in a new tab, for a page that must keep what it holds (the browser editor).
@@ -818,6 +928,25 @@ impl KitScroll for egui::ScrollArea {
         mark_scroll(ui, &out);
         out
     }
+}
+
+/// How far outside the view a row of [`lazy_row`] is still laid out: Tab and scrolling find
+/// the neighbours of what is seen.
+const ROWS_NEAR: f32 = 120.0;
+
+/// One row of a long list: out of view it only keeps the room it took when last drawn, so a
+/// list of thousands costs per frame what is seen.
+pub fn lazy_row(ui: &mut egui::Ui, id: egui::Id, add: impl FnOnce(&mut egui::Ui)) {
+    let width = ui.available_width();
+    if let Some((_, height)) = ui.data(|d| d.get_temp::<(f32, f32)>(id)).filter(|s| s.0 == width) {
+        let room = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(width, height));
+        if !ui.is_rect_visible(room.expand2(egui::vec2(0.0, ROWS_NEAR))) {
+            ui.allocate_space(room.size());
+            return;
+        }
+    }
+    let height = ui.scope(add).response.rect.height();
+    ui.data_mut(|d| d.insert_temp(id, (width, height)));
 }
 
 /// `mark_scroll_viewport` for a shown area, plus its vertical bar while it can scroll: the
@@ -1180,7 +1309,7 @@ fn unit_cell(ui: &mut egui::Ui, unit: &str) {
 /// Text value: right-aligned across the value and unit columns (long names do not widen
 /// the grid).
 pub fn kv(ui: &mut egui::Ui, k: &str, v: impl Into<String>) {
-    if let Some(mut row) = mirrored_row(ui) {
+    if let Some(mut row) = mirrored_row(ui, k) {
         return kv(&mut row, k, v);
     }
     let label = key(ui, k).rect;
@@ -1230,7 +1359,7 @@ pub fn kv_widget_w<R>(
     want: f32,
     add: impl FnOnce(&mut egui::Ui, f32) -> R,
 ) -> R {
-    if let Some(mut row) = mirrored_row(ui) {
+    if let Some(mut row) = mirrored_row(ui, k) {
         return kv_widget_w(&mut row, k, want, add);
     }
     let label = key(ui, k).rect;
@@ -1249,7 +1378,11 @@ fn value_cell<R>(
     let h = row_h(ui);
     let (r, _) = ui.allocate_exact_size(egui::vec2(VAL_W, h), egui::Sense::hover());
     let rtl = in_mirrored_row(ui);
+    // under its name the value has the whole row
+    let under = label.is_some_and(|l| l.bottom() <= r.top() + 0.5) && (names_above(ui) || pins::in_row(ui));
+    let want = if under { f32::INFINITY } else { want };
     let room = match label {
+        Some(_) if under => key_w(ui),
         Some(l) if rtl => l.left() - r.max.x - GAP,
         Some(l) => r.min.x - l.right() - GAP,
         None => key_w(ui),
@@ -1266,7 +1399,7 @@ fn value_cell<R>(
     );
     // a bare combo box fills the column too, like the kit dropdowns given WIDGET_W
     child.spacing_mut().combo_width = w;
-    let out = add(&mut child, w);
+    let out = ddc_ui::widgets::field::in_row_named(k, || add(&mut child, w));
     #[cfg(test)]
     probe(ui, k, child.min_rect());
     ui.label("");
@@ -1329,13 +1462,17 @@ pub fn kv_dropdown_whole(
     let shown = closed.or_else(|| items.get(*sel).copied()).unwrap_or("");
     let want = ddc_ui::widgets::field::dropdown_want(ui, &th, &[shown], WIDGET_W);
     let label_w = key_galley(ui, k, key_w(ui), weak(ui)).size().x;
-    if want <= WIDGET_W + (key_w(ui) - label_w).max(0.0) {
+    if names_above(ui) || want <= WIDGET_W + (key_w(ui) - label_w).max(0.0) {
         return kv_dropdown_shown(ui, k, salt, sel, items, closed);
     }
+    let mut row = mirrored_row(ui, k);
+    if let Some(row) = row.as_mut().filter(|r| pins::in_row(r)) {
+        return kv_dropdown_shown(row, k, salt, sel, items, closed);
+    }
     let add = |ui: &mut egui::Ui, w| {
-        ddc_ui::widgets::field::dropdown_shown(ui, &th, salt, sel, items, Some(w), None, None, closed)
+        ddc_ui::widgets::field::in_row_named(k, || ddc_ui::widgets::field::dropdown_shown(ui, &th, salt, sel, items, Some(w), None, None, closed))
     };
-    if let Some(mut row) = mirrored_row(ui) {
+    if let Some(mut row) = row {
         key(&mut row, k);
         return kv_widget_w(ui, "", want, add);
     }
@@ -1364,7 +1501,7 @@ pub const WIDGET_W: f32 = VAL_W + GAP + UNIT_W;
 
 /// Numeric row: value right-aligned, unit in a separate column.
 pub fn kv_num(ui: &mut egui::Ui, k: &str, v: impl Into<String>) {
-    if let Some(mut row) = mirrored_row(ui) {
+    if let Some(mut row) = mirrored_row(ui, k) {
         return kv_num(&mut row, k, v);
     }
     let v = v.into();
@@ -1457,8 +1594,55 @@ pub fn kv_edit(
     unit: &str,
     tip: &str,
 ) -> Option<String> {
-    if let Some(mut row) = mirrored_row(ui) {
-        return kv_edit(&mut row, k, buf, unit, tip);
+    kv_edit_row(ui, k, buf, unit, tip, "", false)
+}
+
+/// [`kv_edit`] with a placeholder (`<varies>`) and the reason `why` of a refused value on a line
+/// of its own right under the field.
+pub fn kv_edit_said(
+    ui: &mut egui::Ui,
+    k: &str,
+    buf: &mut String,
+    tip: &str,
+    hint: &str,
+    why: Option<&str>,
+) -> Option<String> {
+    let typed = kv_edit_row(ui, k, buf, "", tip, hint, why.is_some());
+    match why {
+        Some(why) => refusal_row(ui, why),
+        // as many ids as the line takes: the fields below keep theirs, and the focus
+        None => ui.skip_ahead_auto_ids(2),
+    }
+    typed
+}
+
+/// The text runs over all columns; the grid only gives it the height, so no column widens.
+fn refusal_row(ui: &mut egui::Ui, why: &str) {
+    let text = RichText::new(why).color(ddc_ui::theme::of(ui.ctx()).c("error"));
+    if mirrored(ui) {
+        ui.label(text);
+        ui.skip_ahead_auto_ids(1);
+        return;
+    }
+    let w = key_w(ui) + VAL_W + UNIT_W + 2.0 * GAP;
+    let at = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(w, 1000.0));
+    let mut line = ui.new_child(egui::UiBuilder::new().max_rect(at).layout(egui::Layout::top_down(egui::Align::Min)));
+    let h = line.label(text).rect.height();
+    ui.allocate_exact_size(egui::vec2(key_w(ui), h + GAP), egui::Sense::hover());
+    ui.end_row();
+}
+
+fn kv_edit_row(
+    ui: &mut egui::Ui,
+    k: &str,
+    buf: &mut String,
+    unit: &str,
+    tip: &str,
+    hint: &str,
+    refused: bool,
+) -> Option<String> {
+    if let Some(mut row) = mirrored_row(ui, k) {
+        return kv_edit_row(&mut row, k, buf, unit, tip, hint, refused);
     }
     let kr = key(ui, k);
     let th = ddc_ui::theme::of(ui.ctx());
@@ -1469,6 +1653,8 @@ pub fn kv_edit(
         |ui| {
             let r = ddc_ui::widgets::TextField::new(buf)
                 .labelled_by(kr.id, k)
+                .hint(hint)
+                .error(refused)
                 .right_aligned()
                 .width(VAL_W)
                 .show(ui, &th)
@@ -1496,7 +1682,7 @@ pub fn kv_text(
     hint: &str,
     align: egui::Align,
 ) -> egui::Response {
-    if let Some(mut row) = mirrored_row(ui) {
+    if let Some(mut row) = mirrored_row(ui, k) {
         return kv_text(&mut row, k, buf, unit, tip, hint, align);
     }
     let kr = key(ui, k);
@@ -1530,7 +1716,7 @@ pub fn kv_text(
 /// when it differs; the text being typed is kept only while the field has the focus.
 #[allow(clippy::too_many_arguments)]
 pub fn kv_opt(ui: &mut egui::Ui, salt: egui::Id, k: &str, cur: Option<f64>, kind: NumKind, lo: f64, hi: f64, unit: &str, tip: &str, hint: &str) -> Option<f64> {
-    if let Some(mut row) = mirrored_row(ui) {
+    if let Some(mut row) = mirrored_row(ui, k) {
         return kv_opt(&mut row, salt, k, cur, kind, lo, hi, unit, tip, hint);
     }
     let ru = crate::ui_is_ru();
@@ -1841,6 +2027,7 @@ fn opt_field(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, cur: Option<f6
         .hint(hint)
         .right_aligned()
         .stepper(true)
+        .ends(ddc_ui::widgets::field::Ends::of(cur.unwrap_or(f64::NAN), lo, hi, |v| opt_text(Some(v), kind, ru)))
         .width(w)
         .show(ui, th);
     let hover = reason.as_deref().unwrap_or(tip);
@@ -1920,7 +2107,7 @@ pub fn kv_field(ui: &mut egui::Ui, salt: egui::Id, k: &str, v: &mut f64, kind: N
 /// [`kv_field`] in an explicit language (no global read).
 #[allow(clippy::too_many_arguments)]
 pub fn kv_field_lang(ui: &mut egui::Ui, salt: egui::Id, k: &str, v: &mut f64, kind: NumKind, lo: f64, hi: f64, unit: &str, ru: bool) -> bool {
-    if let Some(mut row) = mirrored_row(ui) {
+    if let Some(mut row) = mirrored_row(ui, k) {
         return kv_field_lang(&mut row, salt, k, v, kind, lo, hi, unit, ru);
     }
     let kr = key(ui, k);
@@ -2134,7 +2321,7 @@ mod tests {
                 let rtl = egui::Layout::right_to_left(egui::Align::Center);
                 ui.with_layout(rtl, |ui| assert!(!in_mirrored_row(ui), "any right-to-left row"));
                 ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
-                    let row = mirrored_row(ui).expect("mirrored column");
+                    let row = mirrored_row(ui, "").expect("mirrored column");
                     assert!(in_mirrored_row(&row));
                 });
             });
@@ -2459,6 +2646,38 @@ mod tests {
         });
     }
 
+    #[test]
+    fn a_narrow_panel_puts_every_name_above_its_value() {
+        for side in [egui::Align::Min, egui::Align::Max] {
+            names_stand_above(side);
+        }
+    }
+
+    fn names_stand_above(side: egui::Align) {
+        let mut seen = None;
+        with_shown_ui(|ui| ui.with_layout(egui::Layout::top_down(side), |ui| {
+            ui.ctx().data_mut(|d| d.remove::<Vec<KeyRow>>(key_log_id()));
+            let narrow = ddc_ui::theme::layout::PROP_KEY_MIN - 40.0;
+            let mut sel = 0;
+            props_at(ui, "narrow_all", narrow, |ui| {
+                kv(ui, "Id", "7");
+                kv_dropdown(ui, "Type", "narrow_type", &mut sel, &["Masonry wall 250 mm with plaster"]);
+            });
+            let log = ui.ctx().data(|d| d.get_temp::<Vec<KeyRow>>(key_log_id())).unwrap_or_default();
+            seen = Some((log, probed(ui.ctx(), "Type"), narrow));
+        }).inner);
+        let (log, list, narrow) = seen.expect("drawn");
+        let at = |k: &str| log.iter().find(|r| r.0 == k).expect("name drawn").1;
+        let list = list.expect("list drawn");
+        assert!(list.top() >= at("Type").bottom() - 0.5, "{list:?}");
+        assert!(list.width() >= WIDGET_W + narrow - 1.0, "the list takes the row: {list:?}");
+        assert!(at("Type").top() - at("Id").bottom() > 12.0, "the value of Id stands between them");
+        if side == egui::Align::Max {
+            assert!((at("Type").right() - at("Id").right()).abs() < 1.0, "names start at the right");
+            assert!(list.right() <= at("Type").right() + 1.0, "{list:?}");
+        }
+    }
+
     /// A label wider than the column is elided on one line; `key` then offers the full text.
     #[test]
     fn narrow_key_column_elides_and_a_long_label_keeps_a_tooltip() {
@@ -2526,6 +2745,185 @@ mod tests {
         assert_eq!(field_end(true, false, false, false), FieldEnd::Keep);
         assert_eq!(field_end(true, true, false, false), FieldEnd::Apply);
         assert_eq!(field_end(false, true, false, true), FieldEnd::Keep);
+    }
+
+    /// Functions that pass their label on to the list drawn inside their brackets.
+    const NAMING: [&str; 12] = [
+        "in_row_named", "dropdown_named", "labeled_row", "labeled_row_id", "field_row", "form_row", "row", "row_tip",
+        "row_k", "kv_widget", "kv_widget_w", "drop_down",
+    ];
+    /// Helpers around the shared list: their callers give the label. (file, function)
+    const HELPERS: [(&str, &str); 20] = [
+        ("annot_text.rs", "combo"),
+        ("annot_text/win.rs", "pick"),
+        ("country_values.rs", "pick"),
+        ("country_values.rs", "word_pick"),
+        ("drawing/edit.rs", "layer_dropdown"),
+        ("find_replace.rs", "choice"),
+        ("loads_ui.rs", "category_box"),
+        ("mep3d.rs", "choice"),
+        ("phase_ui.rs", "pick"),
+        ("ai/ui/kit.rs", "dropdown"),
+        ("ai/ui/settings.rs", "pick"),
+        ("family_editor/tabs.rs", "combo"),
+        ("family_editor/tabs.rs", "pick_idx"),
+        ("tools/mep.rs", "bar_dropdown"),
+        ("tools/mep_color.rs", "system_dropdown"),
+        ("tools/mep_color.rs", "system_dropdown_w"),
+        ("tools/mep_color.rs", "system_dropdown_in"),
+        ("tools/opt_field.rs", "pick"),
+        ("tools/opt_field.rs", "pick_type"),
+        ("tools/opt_field.rs", "pick_u8"),
+    ];
+
+    /// `src` with strings, chars and comments blanked, every byte at its place.
+    fn blanked(src: &str) -> String {
+        let b = src.as_bytes();
+        let mut out = b.to_vec();
+        let mut i = 0;
+        while i < b.len() {
+            let raw = b[i] == b'r' && (i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_'));
+            let hashes = if raw { b[i + 1..].iter().take_while(|c| **c == b'#').count() } else { 0 };
+            let end = if b[i..].starts_with(b"//") {
+                i + b[i..].iter().position(|c| *c == b'\n').unwrap_or(b.len() - i)
+            } else if raw && b.get(i + 1 + hashes) == Some(&b'"') {
+                let close = format!("\"{}", "#".repeat(hashes));
+                let from = i + 2 + hashes;
+                src[from..].find(&close).map_or(b.len(), |k| from + k + close.len())
+            } else if b[i] == b'"' {
+                let mut k = i + 1;
+                while k < b.len() && b[k] != b'"' {
+                    k += if b[k] == b'\\' { 2 } else { 1 };
+                }
+                k + 1
+            } else if b[i] == b'\'' && b.get(i + 1) == Some(&b'\\') {
+                let from = (i + 3).min(b.len());
+                from + b[from..].iter().position(|c| *c == b'\'').unwrap_or(0) + 1
+            } else if b[i] == b'\'' {
+                // a char, not a lifetime: closed right after one letter
+                let len = src[i + 1..].chars().next().map_or(1, char::len_utf8);
+                if b.get(i + 1 + len) == Some(&b'\'') { i + len + 2 } else { i + 1 }
+            } else {
+                i += 1;
+                continue;
+            };
+            for c in &mut out[i..end.min(b.len())] {
+                if *c != b'\n' {
+                    *c = b' ';
+                }
+            }
+            i = end;
+        }
+        String::from_utf8(out).expect("whole characters are blanked")
+    }
+
+    /// Calls of `name` in `code`: where the name starts and where its brackets open.
+    fn calls_of(code: &str, name: &str) -> Vec<(usize, usize)> {
+        let word = |c: char| c.is_alphanumeric() || c == '_';
+        let hits = code.match_indices(&format!("{name}(")).map(|(i, _)| (i, i + name.len())).collect::<Vec<_>>();
+        let whole = |i: usize| !code[..i].ends_with(word) && !code[..i].trim_end().ends_with("fn");
+        hits.into_iter().filter(|(i, _)| whole(*i)).collect()
+    }
+
+    /// Lists of `file` drawn without a label, as `file:line`.
+    fn unlabelled(file: &str, src: &str) -> Vec<String> {
+        let mut code = blanked(src);
+        let tests = code.match_indices("#[cfg(test)]\n").map(|(i, _)| i).find(|i| {
+            let next = code[*i..].lines().nth(1).unwrap_or("");
+            next.contains("mod ") && next.ends_with('{')
+        });
+        code.truncate(tests.unwrap_or(code.len()));
+        let mut named = vec![];
+        for n in NAMING {
+            for (at, open) in calls_of(&code, n) {
+                // that one draws two plain columns and knows no label
+                if n == "form_row" && code[..at].ends_with("ui_kit::") {
+                    continue;
+                }
+                let mut deep = 0;
+                let shut = code[open..].bytes().position(|c| {
+                    deep += i32::from(c == b'(') - i32::from(c == b')');
+                    deep == 0
+                });
+                named.push(open..open + shut.unwrap_or(0));
+            }
+        }
+        let mut lists: Vec<usize> = ["dropdown", "dropdown_h", "dropdown_marked", "dropdown_shown"]
+            .iter()
+            .flat_map(|n| calls_of(&code, n))
+            .map(|(at, _)| at)
+            .collect();
+        for (home, n) in HELPERS.iter().filter(|h| h.1 != "dropdown") {
+            let common = matches!(*n, "pick" | "choice" | "combo");
+            let stem = format!("{}::", home.rsplit('/').next().unwrap_or(home).trim_end_matches(".rs"));
+            for (at, _) in calls_of(&code, n) {
+                let before = &code[..at];
+                if !common || before.ends_with(&stem) || (file == *home && !before.ends_with(['.', ':'])) {
+                    lists.push(at);
+                }
+            }
+        }
+        lists.sort_unstable();
+        lists.dedup();
+        let inside = |at: usize| {
+            let f = code[..at].rfind("fn ").map_or("", |i| &code[i + 3..at]);
+            let f = f.split(|c: char| !(c.is_alphanumeric() || c == '_')).next().unwrap_or("");
+            HELPERS.contains(&(file, f))
+        };
+        lists.retain(|at| !inside(*at) && !named.iter().any(|r| r.contains(at)));
+        lists.iter().map(|at| format!("{file}:{}", code[..*at].matches('\n').count() + 1)).collect()
+    }
+
+    /// A list tells a screen reader what it sets and what is set: a name that is only the value
+    /// ("3,000") says neither. Every place that draws one stands in a labelled row or gives the label.
+    #[test]
+    fn every_dropdown_has_a_name() {
+        let (ctx, th) = crate::layout_contract::driven_ctx();
+        let mut named = vec![];
+        for _ in 0..2 {
+            let out = ctx.run(egui::RawInput::default(), |c| {
+                egui::CentralPanel::default().show(c, |ui| {
+                    let items = ["Low", "High"];
+                    props(ui, "t", |ui| {
+                        kv_dropdown(ui, "Quality", "a", &mut 1, &items);
+                    });
+                    labeled_row(ui, "Level", |ui| {
+                        ddc_ui::widgets::field::dropdown(ui, &th, "b", &mut 0, &items, None);
+                    });
+                    ddc_ui::widgets::field::dropdown_named(ui, &th, "Height", "c", &mut 0, &items, None);
+                });
+            });
+            let nodes = out.platform_output.accesskit_update.map(|u| u.nodes).unwrap_or_default();
+            let lists = nodes.iter().filter(|(_, n)| n.role() == egui::accesskit::Role::ComboBox);
+            named = lists.map(|(_, n)| (n.label().unwrap_or("").to_string(), n.value().unwrap_or("").to_string())).collect();
+            named.sort();
+        }
+        let want = [("Height", "Low"), ("Level", "Low"), ("Quality", "High")].map(|(a, b)| (a.to_string(), b.to_string()));
+        assert_eq!(named, want);
+        assert!(named.iter().all(|(name, value)| name != value));
+
+        let bare = "fn a() { row(ui, |ui| dropdown(ui)); dropdown(ui); } // dropdown(x)";
+        assert_eq!(unlabelled("x.rs", bare), ["x.rs:1"], "the search sees a bare list and only that");
+
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let (mut dirs, mut left, mut read) = (vec![root.clone()], vec![], 0);
+        while let Some(d) = dirs.pop() {
+            for e in std::fs::read_dir(d).unwrap() {
+                let p = e.unwrap().path();
+                if p.is_dir() {
+                    dirs.push(p);
+                    continue;
+                }
+                let file = p.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+                if file.ends_with(".rs") && !file.contains("test") && !file.contains("layout_contract") {
+                    read += 1;
+                    left.extend(unlabelled(&file, &std::fs::read_to_string(&p).unwrap().replace("\r\n", "\n")));
+                }
+            }
+        }
+        left.sort();
+        assert!(read > 100, "the sources are read");
+        assert!(left.is_empty(), "{} lists without a label:\n{}", left.len(), left.join("\n"));
     }
 
     #[test]
@@ -2857,5 +3255,45 @@ mod tests {
             }
         }
         assert!(bad.is_empty(), "use crate::ui_kit::link / hyperlink_to instead:\n{}", bad.join("\n"));
+    }
+}
+
+#[cfg(test)]
+mod lazy_row_tests {
+    #[test]
+    fn rows_out_of_view_are_not_laid_out() {
+        let ctx = ddc_ui::theme::headless_ctx();
+        let drawn = std::cell::Cell::new(0);
+        for _ in 0..3 {
+            drawn.set(0);
+            let screen = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 300.0));
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    egui::ScrollArea::vertical().show(ui, |ui| {
+                        for i in 0..1000 {
+                            super::lazy_row(ui, egui::Id::new(("row", i)), |ui| {
+                                drawn.set(drawn.get() + 1);
+                                ui.label(format!("row {i}"));
+                            });
+                        }
+                    });
+                });
+            });
+        }
+        assert!(drawn.get() > 0 && drawn.get() < 60, "{} rows laid out", drawn.get());
+    }
+}
+
+#[cfg(test)]
+mod page_link_tests {
+    #[test]
+    fn a_page_visits_a_link_in_a_new_tab() {
+        crate::web_files::play(true);
+        let ctx = egui::Context::default();
+        let out = ctx.run(egui::RawInput::default(), |c| super::visit(c, "https://example.org/"));
+        crate::web_files::play(false);
+        let said = out.platform_output.commands;
+        assert!(matches!(&said[..], [egui::OutputCommand::OpenUrl(u)] if u.new_tab), "{said:?}");
     }
 }

@@ -43,6 +43,8 @@ pub struct Document {
     exhausted: Cell<bool>,
     decoded: RefCell<HashMap<(usize, usize), Option<Rc<Vec<u8>>>>>,
     decoded_bytes: Cell<usize>,
+    /// Streams that broke off, by the key of `decoded`.
+    cut: RefCell<HashSet<(usize, usize)>>,
     #[cfg(test)]
     pub decode_attempts: Cell<usize>,
 }
@@ -84,6 +86,7 @@ impl Document {
             exhausted: Cell::new(false),
             decoded: RefCell::new(HashMap::new()),
             decoded_bytes: Cell::new(0),
+            cut: RefCell::new(HashSet::new()),
             #[cfg(test)]
             decode_attempts: Cell::new(0),
         };
@@ -572,6 +575,11 @@ impl Document {
         }
     }
 
+    /// Whether decoding `raw` gave only the part before a break.
+    pub fn broke_off(&self, raw: &[u8]) -> bool {
+        self.cut.borrow().contains(&(raw.as_ptr() as usize, raw.len()))
+    }
+
     fn decode_uncached(&self, d: &Dict, raw: &[u8]) -> Result<Vec<u8>, ImportError> {
         #[cfg(test)]
         self.decode_attempts.set(self.decode_attempts.get() + 1);
@@ -598,9 +606,12 @@ impl Document {
             Obj::Array(a) => a.iter().map(|x| self.resolve(x).dict().cloned()).collect(),
             _ => vec![],
         };
-        match filters::decode(raw, &filters, &parms, limit) {
-            Ok(v) => {
+        match filters::decode_part(raw, &filters, &parms, limit) {
+            Ok((v, cut)) => {
                 self.charge(v.len())?;
+                if cut {
+                    self.cut.borrow_mut().insert((raw.as_ptr() as usize, raw.len()));
+                }
                 Ok(v)
             }
             Err(e) => {

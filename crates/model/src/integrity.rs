@@ -309,7 +309,7 @@ impl Model {
             ),
             (
                 "wall",
-                "SELECT id FROM wall WHERE id NOT IN (SELECT wall FROM wall_qty)",
+                "SELECT id FROM wall WHERE id NOT IN (SELECT wall FROM wall_qty) ORDER BY id",
                 "wall without quantities",
             ),
             (
@@ -563,6 +563,10 @@ impl Model {
                             ("comp", "z") => ", z=z+CASE WHEN host_wall IS NULL AND host_slab IS NULL \
                                 AND host_ceiling IS NULL AND host_roof IS NULL THEN ?3 ELSE 0 END"
                                 .to_string(),
+                            // under a wall it is measured from the wall's base, which moves itself
+                            ("strip_footing", "top_offset") => {
+                                ", top_offset=top_offset+CASE WHEN wall IS NULL THEN ?3 ELSE 0 END".to_string()
+                            }
                             _ => format!(", {c}={c}+?3"),
                         })
                         .collect();
@@ -591,6 +595,7 @@ impl Model {
                     crate::constraints::drop_for_ref(db, inv, crate::constraints::Ref::Level(id))?;
                 let inv = crate::datum_view::drop_for_datum(db, inv, crate::DatumKind::Level, id)?;
                 let inv = crate::drawq::drop_crops(db, inv, crate::phases::ViewKey::Plan(id))?;
+                let inv = crate::view_gfx::drop_view(db, inv, crate::phases::ViewKey::Plan(id))?;
                 let inv = crate::level_into::drop_dims(db, inv, id)?;
                 crate::annot_text::drop_view(db, inv, crate::AnnoView::Plan(id))
             },
@@ -774,6 +779,28 @@ mod tests {
                 thickness: *t,
             })
             .collect()
+    }
+
+    /// The list of problems keeps its order when the walls get an index by level.
+    #[test]
+    fn problems_come_by_id_whatever_the_indexes() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (l1, l2) = (m.add_level("L1", 0.0).unwrap(), m.add_level("L2", 3.0).unwrap());
+        let wall_type = m.add_wall_type("W", &layers()).unwrap();
+        for (k, level) in [l2, l1, l2, l1].into_iter().enumerate() {
+            let y = 5.0 * k as f64;
+            m.add_wall(&WallSpec { a: (0.0, y), b: (4.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+                .unwrap();
+        }
+        m.sql().execute_batch("DELETE FROM wall_qty").unwrap();
+        let list = |m: &Model| -> Vec<i64> {
+            let v = m.check_integrity().unwrap();
+            v.into_iter().filter(|i| i.problem == "wall without quantities").map(|i| i.id).collect()
+        };
+        let before = list(&m);
+        assert!(before.len() == 4 && before.is_sorted(), "{before:?}");
+        m.sql().execute_batch("CREATE INDEX IF NOT EXISTS wall_level ON wall(level)").unwrap();
+        assert_eq!(list(&m), before);
     }
 
     /// All table rows as text: a before/after comparison without tolerances.

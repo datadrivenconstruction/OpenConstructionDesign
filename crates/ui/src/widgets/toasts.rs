@@ -225,7 +225,7 @@ fn content_key(ctx: &egui::Context, th: &Theme, row_h: f32, q: &Toasts, shown: &
         x.to_bits().hash(&mut h);
     }
     for t in shown.iter().map(|i| &q.live[*i]) {
-        (&t.text, t.count, &t.details, &t.action, toast_icon(t.level)).hash(&mut h);
+        (&t.text, t.count, &t.details, &t.action, &t.also, toast_icon(t.level)).hash(&mut h);
         for a in &t.actions {
             (&a.label, a.primary).hash(&mut h);
         }
@@ -282,7 +282,7 @@ fn card_height(painter: &Painter, th: &Theme, t: &Toast, card_w: f32, rows: usiz
         body += space::XS + tall(d, Role::Caption, detail_rows(t, line));
     }
     let mut h = 2.0 * (space::SM + crate::theme::stroke::HAIRLINE) + body.max(CLOSE_W).max(control::BADGE_H);
-    if t.action.is_some() || t.level == Level::Error {
+    if t.action.is_some() || t.also.is_some() || t.level == Level::Error {
         h += space::XS + th.control_h(ControlSize::Medium);
     }
     if !t.actions.is_empty() && !title {
@@ -437,6 +437,7 @@ pub fn show_clear(
         .order(crate::z::Z::Toast.order())
         .interactable(true)
         .show(ctx, |ui| {
+            let begun = ui.max_rect().size();
             ui.spacing_mut().item_spacing.y = space::SM;
             let more = q.overflow();
             if more > 0 {
@@ -521,7 +522,7 @@ pub fn show_clear(
                             }
                         });
                         let copyable = t.level == Level::Error;
-                        if t.action.is_some() || copyable {
+                        if t.action.is_some() || t.also.is_some() || copyable {
                             row_of(ui, rtl, true, |ui| {
                                 ui.add_space(ICON_W + space::SM);
                                 if let Some(a) = &t.action {
@@ -533,6 +534,13 @@ pub fn show_clear(
                                         action =
                                             Some(t.command.clone().unwrap_or_else(|| a.clone()));
                                         fired = Some(t.entry);
+                                    }
+                                }
+                                if let Some((label, command)) = &t.also {
+                                    let b = Button::new(label, Variant::Quiet).show(ui, th);
+                                    ui.ctx().data_mut(|d| d.insert_temp(button_rect_id(i, "also"), b.rect));
+                                    if b.clicked() {
+                                        action = Some(command.clone());
                                     }
                                 }
                                 if copyable {
@@ -574,6 +582,12 @@ pub fn show_clear(
                         close = Some(li);
                     }
                 }
+            }
+            // egui takes the clicks of an area by the size of its last frame: at a new place that
+            // would reach over what the messages have just made room for
+            let drawn = ui.min_rect();
+            if (drawn.size() - begun).abs().max_elem() > 0.5 {
+                ui.interact(drawn, ui.layer_id().id.with("move"), Sense::hover());
             }
         });
     let h = area.response.rect.height();
@@ -1137,6 +1151,54 @@ mod tests {
         assert_eq!(after(&|q| q.push(Level::Error, "The file could not be read to its end", None)), 1);
         let later = || vec![ToastAction::new("Later", "x.later", false)];
         assert_eq!(after(&|q| q.push_choice(Level::Info, "A new version is available now", None, later())), 1);
+    }
+
+    #[test]
+    fn a_stack_that_shrinks_takes_no_click_beside_it() {
+        let (th, cat) = (
+            Theme::new(crate::Mode::Light, crate::Density::Compact),
+            Catalog::new(crate::Lang::En),
+        );
+        let ctx = crate::theme::headless_ctx();
+        let screen = Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1280.0, 720.0));
+        let bottom = 200.0;
+        // a button just under the messages
+        let end = screen.bottom() - bottom - space::SM;
+        let under = Rect::from_min_size(egui::pos2(1000.0, end + 8.0), Vec2::new(100.0, 20.0));
+        let run = |q: &mut Toasts, events: Vec<Event>| {
+            let mut hit = false;
+            let input = RawInput { screen_rect: Some(screen), events, ..Default::default() };
+            let _ = ctx.run(input, |c| {
+                let area = egui::Area::new(egui::Id::new("under")).fixed_pos(under.min);
+                hit |= area.show(c, |ui| ui.allocate_exact_size(under.size(), Sense::click()).1.clicked()).inner;
+                show(c, &th, &cat, q, bottom);
+            });
+            (hit, stack_rect(&ctx))
+        };
+        let mut q = Toasts::default();
+        q.push(Level::Info, "The sheet was saved", None);
+        q.push(Level::Info, "The view was saved", None);
+        let mut two = Rect::NOTHING;
+        for _ in 0..4 {
+            two = run(&mut q, vec![]).1;
+        }
+        q.dismiss(0);
+        let at = under.center();
+        let btn = |pressed| Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        let one = run(&mut q, vec![Event::PointerMoved(at)]).1;
+        assert!(one.top() + two.height() > under.bottom() && one.bottom() < under.top(), "{two:?}, then {one:?}");
+        let pressed = run(&mut q, vec![btn(true)]).0;
+        let released = run(&mut q, vec![btn(false)]).0;
+        assert!(pressed || released, "the click under {one:?} went nowhere");
+    }
+
+    fn stack_rect(ctx: &egui::Context) -> Rect {
+        ctx.memory(|m| m.area_rect(egui::Id::new("ddc.toasts"))).expect("the messages are drawn")
     }
 
     #[test]

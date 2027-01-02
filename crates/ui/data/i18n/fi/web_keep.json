@@ -1,10 +1,16 @@
 {
  "web_keep.title": "Työsi on yhä täällä",
- "web_keep.body": "Tämä selain säilytti tallentamattoman työsi kello {time}. Se pysyi tällä tietokoneella eikä sitä lähetetty minnekään.",
+ "web_keep.body": "Tämä selain säilytti työsi kello {time}. Se pysyi tällä tietokoneella eikä sitä lähetetty minnekään. Jos se on sinulla jo tiedostossa, valitse \"{discard}\", niin sitä ei tarjota uudelleen.",
  "web_keep.open": "Avaa",
  "web_keep.discard": "Hylkää",
  "web_keep.full": "Selaimessa ei ole tilaa työsi kopiolle. Tallenna tiedosto.",
  "web_keep.refused": "Tämä selain ei säilytä kopiota työstäsi (yksityinen ikkuna tai estetty tallennustila). Tallenna tiedosto.",
  "web_keep.damaged": "Säilytettyä kopiota ei voitu avata.",
- "web_keep.newer": "Tämän kopion on kirjoittanut uudempi versio, ja se säilytetään. Avaa se lataamalla sivu uudelleen."
+ "web_keep.damaged_next": "Säilytettyä kopiota ei voitu avata. Avaa aiemmin tallennettu kopio.",
+ "web_keep.newer": "Tämän kopion on kirjoittanut uudempi versio, ja se säilytetään. Avaa se lataamalla sivu uudelleen.",
+ "web_keep.raw": "Kopio ajalta {time} on vioittunut. Lataa se, jos haluat säilyttää sen.",
+ "web_keep.sure": "Poistetaanko tämä kopio pysyvästi? Sitä ei voi palauttaa.",
+ "web_keep.gone": "Selain oli täynnä. Tilan vapauttamiseksi poistettiin jo ladatun työn kopioita: {time}.",
+ "web_keep.aged": "Kopion ajalta {time} on kirjoittanut uudempi versio, ja se on yli 30 päivää vanha. Avaa se lataamalla sivu uudelleen tai lataa kopio itsellesi.",
+ "web_keep.limit": "Jos jätät sen tähän, se poistetaan vielä 30 päivän kuluttua."
 }

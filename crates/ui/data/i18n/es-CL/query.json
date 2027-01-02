@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "el campo “{key}” no se puede modificar en los elementos seleccionados",
+ "query.err.cannot_change": "el campo “{key}” no se puede modificar en los elementos seleccionados. Elija otro campo.",
  "query.err.div0": "división por cero",
  "query.err.empty_cond": "condición vacía",
  "query.err.expect_assign": "se esperaba “campo=valor”",

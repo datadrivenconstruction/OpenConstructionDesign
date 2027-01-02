@@ -12,7 +12,7 @@ use super::header::{self, codepage_index, codepage_name};
 use super::objects::{self as o, ECom, Edge, Kind, Lt, Owned, Path, TextD, P3};
 use super::{err, DwgReport, Version, R};
 use crate::dxf::{
-    Arc, AttDef, Attrib, Block, Circle, Common, DxfDocument, Entity, HeaderVar, Insert, Layer,
+    caret_escape, Arc, AttDef, Attrib, Block, Circle, Common, DxfDocument, Entity, HeaderVar, Insert, Layer,
     Line, LineType, LwPolyline, LwVertex, MText, Pair, RawSection, Text, TextStyle,
 };
 
@@ -521,7 +521,7 @@ impl Ctx<'_> {
         Some(Attrib {
             common,
             tag: tag.clone(),
-            value: t.text.clone(),
+            value: caret_escape(&t.text),
             pos: t.ins,
             height: t.height,
             flags: *flags as i32,
@@ -570,7 +570,7 @@ impl Ctx<'_> {
                     common: c,
                     pos: d.ins,
                     height: d.height,
-                    text: d.text.clone(),
+                    text: caret_escape(&d.text),
                     rotation: d.rotation.to_degrees(),
                     style: self.style(d.style),
                 }));
@@ -589,7 +589,7 @@ impl Ctx<'_> {
                     common: c,
                     tag: tag.clone(),
                     prompt: prompt.clone(),
-                    default: d.text.clone(),
+                    default: caret_escape(&d.text),
                     pos: d.ins,
                     height: d.height,
                     flags: *flags as i32,
@@ -1878,6 +1878,20 @@ mod tests {
         let (doc, rep) = table_doc(777);
         assert!(doc.entities.is_empty());
         assert_eq!(rep.skipped.get("ACAD_TABLE(no block)"), Some(&1));
+    }
+
+    #[test]
+    fn a_caret_of_a_dwg_text_is_no_code() {
+        let t = Tables {
+            blocks: vec![block(1, "*Model_Space", None)],
+            ..Default::default()
+        };
+        let d = TextD { height: 2.5, width: 1.0, text: "x^ 2, ^J, 2^3".into(), ..Default::default() };
+        let doc = run(&t, vec![ent(5, com(2, 0, 0), Kind::Text(d))], &mut DwgReport::default()).unwrap();
+        let Entity::Text(x) = &doc.entities[0] else {
+            panic!("{:?}", doc.entities[0]);
+        };
+        assert_eq!(crate::dxf::text_plain(&x.text), "x^ 2, ^J, 2^3");
     }
 
     #[test]

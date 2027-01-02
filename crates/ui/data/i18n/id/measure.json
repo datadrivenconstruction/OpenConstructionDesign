@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "Rantai titik",
  "measure.orphan": "Referensi hilang",
  "measure.not_planar": "Muka tidak sejajar",
- "measure.unsupported": "Tidak dapat mengukur ini",
+ "measure.unsupported": "Tidak dapat mengukur ini. Pilih elemen lain.",
  "cmd.ann.measure_distance": "Ukur jarak",
  "cmd.ann.measure_gap": "Ukur celah antar muka",
  "cmd.ann.measure_angle": "Ukur sudut",

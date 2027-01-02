@@ -11,14 +11,14 @@ pub use ddc_ai::catalog::{GEO_OP_EXAMPLE as EXAMPLE, GEO_OP_SHORT as SHORT};
 
 
 /// Names a number or text stands for as a length in these operations.
-const LEN_KEYS: [&str; 22] = [
+pub(super) const LEN_KEYS: [&str; 22] = [
     "w", "h", "b", "t", "tw", "tf", "r", "r_out", "r_in", "start", "end", "thickness", "span",
     "rise", "radius", "oculus", "lx", "ly", "width", "depth", "node", "glass",
 ];
-const POINT_KEYS: [&str; 7] = ["origin", "axis_a", "axis_b", "center", "corner", "near", "to"];
+pub(super) const POINT_KEYS: [&str; 7] = ["origin", "axis_a", "axis_b", "center", "corner", "near", "to"];
 /// Names that are a point in one operation and something else in another: a point is read only
 /// where one is written.
-const MIXED_KEYS: [&str; 3] = ["a", "at", "vertex"];
+pub(super) const MIXED_KEYS: [&str; 3] = ["a", "at", "vertex"];
 /// Fields that belong to a form when it was named beside them.
 const FORM_FIELDS: [&str; 12] = [
     "profile", "frame", "start", "end", "height", "length", "origin", "path", "sections", "axis_a",
@@ -596,5 +596,118 @@ mod tests {
         let e = geo_ops(1, &[json!({"action": "solid", "form": {"kind": "extrude", "wat": 1}})])
             .unwrap_err();
         assert!(e.contains("ops[0]") && e.contains("\"kind\":\"extrude\"") && e.contains("[x, y, z]"), "{e}");
+    }
+
+    /// Every length read here, written in `unit` with the op's `unit` and in metres without.
+    fn in_unit(v: &J, unit: &str, per: f64) -> J {
+        match v {
+            J::Number(n) => json!(n.as_f64().unwrap() / per),
+            J::String(s) if s.starts_with('#') => json!(s[1..].parse::<f64>().unwrap()),
+            J::Array(a) => J::Array(a.iter().map(|x| in_unit(x, unit, per)).collect()),
+            J::Object(o) => J::Object(o.iter().map(|(k, x)| (k.clone(), in_unit(x, unit, per))).collect()),
+            other => other.clone(),
+        }
+    }
+
+    /// Every `{v, unit}` and point of a parsed op in metres, rounded.
+    fn metric(v: &J) -> J {
+        let m = |x: &J, k: f64| json!((x.as_f64().unwrap() * k * 1e6).round() / 1e6);
+        match v {
+            J::Array(a) => J::Array(a.iter().map(metric).collect()),
+            J::Object(o) => {
+                let k = o.get("unit").and_then(J::as_str).and_then(unit_factor);
+                J::Object(
+                    o.iter()
+                        .map(|(key, x)| match k {
+                            Some(k) if matches!(key.as_str(), "v" | "x" | "y" | "z") => (key.clone(), m(x, k)),
+                            Some(_) if key == "unit" => (key.clone(), json!("m")),
+                            _ => (key.clone(), metric(x)),
+                        })
+                        .collect(),
+                )
+            }
+            other => other.clone(),
+        }
+    }
+
+    fn ops_in_metres(op: &J) -> J {
+        let ops = geo_ops(1, &[op.clone()]).unwrap_or_else(|e| panic!("{op}: {e}"));
+        metric(&serde_json::to_value(ops).unwrap())
+    }
+
+    #[test]
+    fn an_op_unit_reaches_every_length_of_every_shape() {
+        let solid = |profile: J| json!({"action": "solid", "form": {"kind": "extrude", "profile": profile,
+            "start": 0.5, "end": 2.5, "frame": {"origin": [1, 2, 3]}}});
+        let sect = |shape: &str| json!({"shape": shape, "h": 0.4, "b": 0.2, "tw": 0.01, "tf": 0.02});
+        let square = [[0, 0], [2, 0], [2, 1]];
+        let mut cases: Vec<J> = [
+            json!({"shape": "rect", "w": 0.3, "h": 0.5}),
+            json!({"shape": "rectangle", "w": 0.3, "h": 0.5}),
+            json!({"shape": "square", "side": 0.3}),
+            json!({"shape": "circle", "r": 0.2}),
+            json!({"shape": "circle", "d": 0.4}),
+            json!({"shape": "round", "diameter": 0.4}),
+            json!({"shape": "ring", "r_out": 0.2, "r_in": 0.15}),
+            json!({"shape": "pipe", "d": 0.4, "t": 0.02}),
+            json!({"shape": "chs", "diameter": 0.4, "wall": 0.02}),
+            json!({"shape": "tube", "w": 0.3, "h": 0.2, "t": 0.01}),
+            json!({"shape": "rhs", "b": 0.3, "h": 0.2, "t": 0.01}),
+            json!({"shape": "shs", "w": 0.3, "t": 0.01}),
+            sect("i"),
+            sect("h"),
+            sect("c"),
+            sect("t"),
+            json!({"shape": "l", "h": 0.4, "b": 0.2, "t": 0.02}),
+            json!({"shape": "z", "h": 0.4, "b": 0.2, "t": 0.02}),
+            json!({"shape": "polygon", "pts": square}),
+            json!({"shape": "polyline", "pts": square, "bulges": [0.5, 0, 0], "closed": true}),
+            json!({"shape": "rings", "outer": square, "holes": [[[1, 0.2], [1.5, 0.2], [1.5, 0.5]]]}),
+        ]
+        .into_iter()
+        .map(solid)
+        .collect();
+        let round = json!({"shape": "circle", "diameter": 0.4});
+        cases.extend([
+            json!({"action": "solid", "form": {"profile": round, "height": 2.5, "origin": [1, 2, 3]}}),
+            json!({"action": "solid", "profile": round, "start": 0.5, "length": 2.5}),
+            json!({"action": "solid", "form": "extrude", "profile": round, "start": 0.5, "end": 2.5}),
+            json!({"action": "solid", "form": {"kind": "sweep", "profile": round,
+                "path": {"kind": "polyline", "pts": [[0, 0, 0], [0, 2, 3]], "bulges": [], "closed": false}}}),
+            json!({"action": "solid", "form": {"kind": "revolve", "profile": round, "frame": {"origin": [0, 0, 0]},
+                "axis_a": [1, 0, 0], "axis_b": [1, 0, 2], "angle": {"v": 90, "unit": "deg"}}}),
+            json!({"action": "member", "section": "CHS 88.9x5", "role": "brace", "start": [0, 0, 3], "end": [5, 0, 4]}),
+            json!({"action": "freeform", "thickness": 0.05, "surface": {"by": "vault", "a": [0, 0, 3],
+                "b": [10, 0, 3], "span": 6, "rise": 2}}),
+        ]);
+        // "#..." stays a number: factors and bulges are no lengths
+        let keep = |mut c: J| {
+            if c["form"]["profile"]["bulges"].is_array() {
+                c["form"]["profile"]["bulges"] = json!(["#0.5", "#0", "#0"]);
+            }
+            c
+        };
+        let flat = json!({"action": "member", "unit": "mm", "section": "CHS 88.9x5", "role": "brace",
+            "start": [0, 0], "end": [5000, 0]});
+        assert!(geo_ops(1, &[flat]).is_err());
+        let mut turned = col();
+        turned["unit"] = json!("deg");
+        assert!(geo_ops(1, &[turned]).is_ok());
+        for case in cases {
+            let mut plain = in_unit(&keep(case.clone()), "m", 1.0);
+            if case["form"]["angle"].is_object() {
+                plain["form"]["angle"] = case["form"]["angle"].clone();
+            }
+            plain["unit"] = json!("m");
+            let want = ops_in_metres(&plain);
+            for (unit, per) in [("mm", 0.001), ("cm", 0.01), ("m", 1.0), ("ft", 0.3048)] {
+                let mut op = in_unit(&keep(case.clone()), unit, per);
+                if case["form"]["angle"].is_object() {
+                    op["form"]["angle"] = case["form"]["angle"].clone();
+                }
+                op["unit"] = json!(unit);
+                assert_eq!(ops_in_metres(&op), want, "{op}");
+            }
+        }
     }
 }

@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "De opening is {0} mm, het type {1} mm",
  "ai.check.more": "{0} meer bevindingen van deze regel worden niet vermeld",
  "ai.check.integrity": "Beschadigde gegevens in {0}: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "Beweging niet gecontroleerd: {a}; de formule begrenst de baan niet",
  "ai.check.motion_blocked": "Beweging geblokkeerd: {a} × {b}",
  "ai.check.room_above_storey": "De ruimte is {0} m hoog in een bouwlaag van {1} m",
+ "ai.check.stair_headroom_blocked": "{0} dekt de trap af zonder sparing: de vrije hoogte is te klein",
  "ai.check.stair_no_arrival": "De trap komt uit zonder vloer: de dichtstbijzijnde vloer ligt {0} m verder",
  "ai.check.wall_in_opening": "Een wand eindigt in {0}",
  "ai.check.grid_clear": "Stramienlijn {0} loopt langs geen enkele wand of kolom",

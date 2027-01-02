@@ -5,6 +5,7 @@
 //! rule, its document and clause, the measured and required values; a click selects and frames
 //! the element. The findings export to xlsx and to BCF-like JSON.
 
+use crate::fault::Said as _;
 use super::checks::{element_list, finding_card, fmt_value, tone_of, Target};
 use super::kit::{self, space, Button, Tone};
 use super::{Action, Cx, PanelUi};
@@ -130,7 +131,7 @@ impl Norms {
             }
             Err(e) => {
                 self.rules.clear();
-                self.load_error = Some(e.to_string());
+                self.load_error = Some(crate::said(&e));
                 self.chosen = None;
             }
         }
@@ -160,7 +161,7 @@ impl Norms {
                 }
                 Err(e) => {
                     self.rules.clear();
-                    self.load_error = Some(e.to_string());
+                    self.load_error = Some(crate::said(&e));
                 }
             }
         }
@@ -444,7 +445,7 @@ fn pack_choice(ui: &mut Ui, nm: &Norms, th: &Theme, cat: &Catalog, acts: &mut Ve
         .position(|p| *p == nm.locale.pack)
         .map_or(0, |p| p + 1);
     kit::caption(ui, th, &cat.t("norms.pack"));
-    if kit::dropdown(ui, th, "norms.pack", &mut i, &items, 160.0) {
+    if ddc_ui::widgets::field::in_row_named(&cat.t("norms.pack"), || kit::dropdown(ui, th, "norms.pack", &mut i, &items, 160.0)) {
         acts.push(Action::Norms(Do::Pack(i.checked_sub(1))));
     }
     note(ui, th, &cat.t("norms.pack_tip"));
@@ -468,7 +469,7 @@ fn building(ui: &mut Ui, nm: &mut Norms, th: &Theme, cat: &Catalog, acts: &mut V
         .iter()
         .position(|c| *c == nm.building.fire_class)
         .map_or(0, |p| p + 1);
-    if kit::dropdown(ui, th, "norms.class", &mut i, &items, 168.0) {
+    if ddc_ui::widgets::field::in_row_named(&cat.t("norms.building"), || kit::dropdown(ui, th, "norms.class", &mut i, &items, 168.0)) {
         acts.push(Action::Norms(Do::Class(i.checked_sub(1))));
     }
     if !nm.height_focus {
@@ -779,7 +780,7 @@ pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
                 let text = app
                     .sh
                     .cat
-                    .tf("norms.export_failed", &[("why", &e.to_string())]);
+                    .tf("norms.export_failed", &[("why", &e.in_words())]);
                 app.sh.toasts.push(Level::Warning, text, None);
             }
         }

@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "Көрсету бірліктерін орнату: метрлік немесе ағылшындық (фут-дюйм)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
+ "api.cmd.list_hidden": "Көріністе қолмен жасырылғандардың тізімі",
+ "api.cmd.set_view_hidden": "Бір көріністе элементтерді жасыру немесе қайта көрсету",
  "api.cmd.set_view_visibility": "Көріністе санатты көрсету не жасыру",
  "api.cmd.set_view_crop": "Көріністің қию аймағын орнату не алып тастау",
  "api.cmd.save_view3d": "Камерасы, стилі және қима қорабы бар аталған 3D көріністі сақтау немесе жою",
@@ -82,5 +84,7 @@
  "api.cmd.reinforce_members": "Барлық бетон элементтерін арматуралау",
  "api.cmd.size_foundations": "Жүктеме мен топырақ бойынша бағандар мен қабырғалар астындағы іргетастар",
  "api.cmd.size_members": "Аралық пен жүктеме бойынша бағандар мен арқалықтардың қималары",
- "api.cmd.verify_values": "AI көмекшісі жазған мәндерді тексерілген деп белгілеу"
+ "api.cmd.verify_values": "AI көмекшісі жазған мәндерді тексерілген деп белгілеу",
+ "api.cmd.list_unused": "Қолданылмағанды тазалау: Қабырға түрлері, Еден түрлері, Қима түрлері, Компонент түрлері, Отбасылар, Материалдар",
+ "api.cmd.purge_unused": "Қолданылмағанды тазалау"
 }

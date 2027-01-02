@@ -22,7 +22,7 @@
  "drafting_view.deleted": "製図ビュー「{name}」を削除しました",
  "drafting_view.err": "製図ビュー: {e}",
  "drafting_view.name_taken": "「{name}」という名前の製図ビューは既に存在します",
- "drafting_view.name_empty": "名前は空にできません",
+ "drafting_view.name_empty": "名前は空にできません。名前を入力してください。",
  "drafting_view.stale": "完了しましたが、ビューを更新できませんでした: {e}",
  "drafting_view.delete_ask": "「{name}」とその注釈 {n} 件を削除しますか?",
  "drafting_view.delete_yes": "削除",

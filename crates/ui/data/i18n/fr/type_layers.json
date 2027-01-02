@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Les contours montrent les nouvelles couches. Les jonctions, les pièces et les quantités suivent une fois la modification confirmée.",
+ "type_layers.draft_limit": "Aperçu : {n} éléments sur {of}",
  "type_layers.layer.insert": "Insérer une couche dessous",
  "type_layers.layer.delete": "Supprimer la couche",
  "type_layers.layer.delete_last": "Un type a besoin d'au moins une couche",

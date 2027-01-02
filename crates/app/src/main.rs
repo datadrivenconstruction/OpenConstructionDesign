@@ -152,14 +152,16 @@ fn watch_pinch(loop_builder: &mut eframe::EventLoopBuilder<eframe::UserEvent>) {
 }
 
 fn native_options(pick: Pick) -> eframe::NativeOptions {
-    let (size, pos) = ddc_app::win_geom::start(ddc_app::win_geom::load(), ddc_app::win::screens());
+    let screens = ddc_app::win::screens();
+    let (size, pos) = ddc_app::win_geom::start(ddc_app::win_geom::load(), screens);
+    let min = ddc_app::win_geom::min_size(screens.map(|(w, _)| (w[2] - w[0], w[3] - w[1])));
     let mut viewport = egui::ViewportBuilder::default()
         .with_title(ddc_app::brand::PRODUCT)
         .with_icon(std::sync::Arc::new(ddc_app::brand::window_icon()))
         .with_inner_size([size.0, size.1])
         .with_min_inner_size([
-            ddc_app::win_geom::MIN.0.min(size.0),
-            ddc_app::win_geom::MIN.1.min(size.1),
+            min.0.min(size.0),
+            min.1.min(size.1),
         ]);
     if let Some(p) = pos {
         viewport = viewport.with_position([p.0, p.1]);
@@ -404,6 +406,7 @@ fn bench_scene(
 }
 
 fn main() -> Result<(), String> {
+    ddc_model::guard_all_groups();
     ddc_app::perf_bench::mark_start();
     std::hint::black_box(&ddc_app::build_record::BUILD_RECORD);
     // file associations are set only by an explicit request, never at start
@@ -611,6 +614,8 @@ fn main() -> Result<(), String> {
                     let Some(Window(app, ..)) = w else { return };
                     app.prefs = ddc_app::prefs::Prefs::load();
                     app.ed.thin_pref = app.prefs.thin_lines;
+                    ddc_app::host_units::detect();
+                    app.start_new_units();
                     if let Some(d) = ddc_app::gfx::data_dir() {
                         ddc_app::ui_kit::load_dialog_geometry(d.join("dialogs.txt"));
                     }

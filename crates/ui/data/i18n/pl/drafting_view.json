@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Usunięto widok rysunkowy „{name}”",
  "drafting_view.err": "Widok rysunkowy: {e}",
  "drafting_view.name_taken": "Widok rysunkowy o nazwie „{name}” już istnieje",
- "drafting_view.name_empty": "Nazwa nie może być pusta",
+ "drafting_view.name_empty": "Nazwa nie może być pusta. Wpisz nazwę.",
  "drafting_view.stale": "Wykonano, ale widoku nie odświeżono: {e}",
  "drafting_view.delete_ask": "Usunąć „{name}” wraz z jego adnotacjami ({n})?",
  "drafting_view.delete_yes": "Usuń",

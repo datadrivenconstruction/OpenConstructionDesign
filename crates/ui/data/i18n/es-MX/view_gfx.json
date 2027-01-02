@@ -177,5 +177,7 @@
  "view_props.template_none": "Ninguna",
  "view_props.template_tip": "Una plantilla controla algunas propiedades: se muestran como “(plantilla)” y se cambian en la plantilla",
  "view_props.by_template": "{value} (plantilla)",
- "view_props.refused": "Propiedades de la vista sin cambios: {why}"
+ "view_props.refused": "Propiedades de la vista sin cambios: {why}",
+ "view_gfx.tpl.save_first": "Guarde primero la plantilla: tiene cambios sin guardar.",
+ "view_gfx.tpl.applied_locked": "Aplicado. Vistas que conservaron ajustes bloqueados por una plantilla vinculada: {n}."
 }

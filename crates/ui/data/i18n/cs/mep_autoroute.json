@@ -21,6 +21,7 @@
  "mep.circuit.overload": "Přetížení: {current} A na jističi {breaker} A",
  "mep.circuit.drop": "Úbytek napětí {pct} % nad {max} % na comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} není připojen k rozvaděči",
+ "mep.circuit.crowded": "Trubka nebo žlab tohoto obvodu je přeplněný: kabely ({cables}) zaplňují {pct} %. Zvolte větší rozměr nebo naplánujte vedení znovu.",
  "mep.circuit.shared": "Obvodů na společné trase: {circuits}. Kabel snese {amps} A, méně než jistič {breaker} A. Stačil by průřez {section} mm². Předpoklad: tento obvod na jmenovitém proudu jističe, sousední na svém výpočtovém proudu.",
  "mep.circuit.shared_count": "Obvodů na společné trase: {circuits}. Kabel snese {amps} A, méně než jistič {breaker} A. Stačil by průřez {section} mm².",
  "mep.circuit.shared_none": "Obvodů na společné trase: {circuits}. U žádného kabelu ze seznamu není doloženo, že unese jistič {breaker} A. Rozdělte trasu. Předpoklad: tento obvod na jmenovitém proudu jističe, sousední na svém výpočtovém proudu.",

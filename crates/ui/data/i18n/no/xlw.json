@@ -113,7 +113,7 @@
  "xlw.offer_export": "Eksporter til regneark…",
  "settings.spreadsheet": "Regneark",
  "settings.spreadsheet_open_after": "Åpne arbeidsboken etter eksport",
- "xlw.scope_not_extended": "Brukt, men de nye radene ble ikke lagt til i valgomfanget.",
+ "xlw.scope_not_extended": "Brukt, men de nye radene ble ikke lagt til i valgomfanget. Legg dem til i utvalget og eksporter på nytt.",
  "xlw.new_rows_not_in_book": "{n} nye rader ble ikke lagt til i arbeidsboken, eksporter på nytt.",
  "xl.msg.row_already_created_as_x_export_again": "raden er allerede opprettet som {}, eksporter arbeidsboken på nytt",
  "xlw.applied_not_refreshed": "Brukt, men visningen ble ikke oppdatert:",

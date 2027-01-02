@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "Výztuž sleduje hostitele: místo toho přesuňte nebo zkopírujte hostitele",
  "elem.no.axis_host": "Analytická osa sleduje hostitelský prvek: změňte hostitele, nebo posuňte konce v panelu",
  "elem.axis.nothing_to_delete": "Tato osa už sleduje hostitele, není co smazat",
- "elem.axis.no_adjust": "Tento prvek nelze upravit",
+ "elem.axis.no_adjust": "Tento prvek nelze upravit. Vyberte jiný prvek.",
  "elem.axis.adjust": "Úprava osy",
  "elem.axis.state": "Stav",
  "elem.axis.adjusted": "Upraveno",

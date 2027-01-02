@@ -50,6 +50,7 @@
  "geom.top_reset": "Korkeus asetettu: vinosta yläpinnasta tuli tasainen · Ctrl+Z palauttaa sen",
  "geom.mesh_not_prism": "Korkeutta ei voi muokata: tämän muodon venyttäminen vääristäisi sitä. Tee muokattavaksi tai käytä verkkotyökaluja.",
  "geom.make_editable": "Tee muokattavaksi",
+ "geom.from_shape": "Tämä elementti on valmis muoto ilman tyypin tai kerrosten mittoja. Muuta mittoja valitsemalla ”{cmd}”.",
  "geom.make_editable_tip": "Lisää natiivielementin, kun verkko tunnistetaan luotettavasti; verkko säilyy, ellei muunnosikkunassa valittu Korvaa verkot. Ctrl+Z kumoaa.",
  "geom.converted": "Muunnettu muokattavaksi elementiksi · Ctrl+Z kumoaa",
  "geom.no_fit": "Natiivielementtiä ei tunnistettu luotettavasti: mitään ei muutettu. Tarkista se muunnosikkunassa.",

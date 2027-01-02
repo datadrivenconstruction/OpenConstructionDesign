@@ -1225,6 +1225,8 @@ pub(crate) struct SheetView<'a> {
     pub base: Option<&'a super::baseline::Base>,
     /// (row, cell index) under a merge that were not given: the model value is kept.
     pub covered: &'a HashSet<(u32, usize)>,
+    /// Formulas outside the format's columns; `Some` holds a never calculated expression.
+    pub loose: &'a HashMap<(u32, usize), Option<String>>,
 }
 
 impl SheetView<'_> {
@@ -1774,6 +1776,27 @@ pub(crate) fn import_extra(
             .chain(created_col)
             .chain(demol_col)
             .collect();
+        // a formula in a parameter or phase column is no edit: named, and the model keeps its value
+        let taken: Vec<usize> = pcols.iter().map(|p| p.0).chain(created_col).chain(demol_col).collect();
+        for (r, cells) in v.rows {
+            for &j in &taken {
+                let Some(f) = v.loose.get(&(*r, j)) else { continue };
+                if !gone.insert((*r, j)) {
+                    continue;
+                }
+                match f {
+                    Some(f) => {
+                        let at = cell_ref(v.name, *r, v.col(j));
+                        let why = super::msg::fill_template(super::msg::NO_CALC.1, &[&at, &format!("={f}")]);
+                        reject(rep, v, *r, j, why);
+                    }
+                    None => {
+                        let new = cells.get(j).map_or_else(String::new, text_of);
+                        ignore(rep, v, *r, j, None, String::new(), new, super::msg::FORMULA_LEFT.1.into());
+                    }
+                }
+            }
+        }
         // rows the creating edits marked, looked up per row: a scan of all edits per row is O(n^2)
         let marked: HashSet<u32> = edits
             .iter()

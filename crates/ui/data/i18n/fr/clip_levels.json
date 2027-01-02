@@ -8,6 +8,7 @@
  "clip.why.rebar": "Les barres vivent dans leur hôte : copiez l'hôte avec elles, ou déplacez les barres avec Autre hôte…",
  "clip.why.refs": "Une cote a besoin des éléments qu'elle mesure : copiez-les avec elle",
  "clip.why.rooms": "Une zone est une liste de pièces : copiez-la avec ses pièces",
+ "clip.why.taken": "Les mêmes éléments s'y trouvent déjà ; rien n'a été ajouté",
  "clip.why.same_level": "Les éléments sont déjà à ce niveau : choisissez-en un autre",
  "clip.why.view": "Une annotation d'une coupe ou d'une feuille reste dans sa vue",
  "clip.why.area": "Les surfaces qui en recouvriraient une autre du même plan ont été écartées"

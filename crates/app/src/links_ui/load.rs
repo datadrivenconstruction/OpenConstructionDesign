@@ -6,6 +6,7 @@
 //! a reopen reads bodies from the cache file with no import; the render source (`source`)
 //! is built here too, not on the UI thread.
 
+use crate::fault::Said as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -54,6 +55,10 @@ pub struct LinkWall {
 pub struct LinkData {
     /// Levels in the link model (the model itself is not kept in memory).
     pub levels: usize,
+    /// Where the file says it lies; the default when it says nothing.
+    pub site: ddc_model::SiteProps,
+    /// Low and high corner of all bodies, link world; `None` without bodies.
+    pub extent: Option<[[f64; 3]; 2]>,
     pub elems: Arc<Vec<Elem>>,
     /// Low and high corner of every element, link world: a pick looks at few bodies.
     pub boxes: Vec<[[f64; 3]; 2]>,
@@ -156,8 +161,8 @@ impl LoadJob {
     }
 }
 
-fn failed(e: impl std::fmt::Display) -> LoadError {
-    LoadError::Failed(e.to_string())
+fn failed(e: impl std::fmt::Display + 'static) -> LoadError {
+    LoadError::Failed(e.in_words())
 }
 
 /// Reads a link (called in a background thread): from the cache if it exists and matches the
@@ -179,6 +184,7 @@ pub fn load(
     if let (Some(c), Some(k)) = (cache, &key) {
         if let Some(hit) = super::cache::read(&c.dir, k) {
             let mut d = finish(hit.elems, hit.walls, hit.levels);
+            d.site = hit.site;
             d.cache = Some(k.file_name());
             d.hit = true;
             return Ok(d);
@@ -204,8 +210,10 @@ pub fn load(
             super::cache::evict(&c.dir, std::slice::from_ref(n), super::cache::limit());
         }
     }
+    let site = m.site().unwrap_or_default();
     drop(m);
     let mut d = finish(elems, walls, levels);
+    d.site = site;
     d.cache = name;
     Ok(d)
 }
@@ -346,8 +354,10 @@ fn roles(m: &Model) -> Result<HashMap<(&'static str, i64), Role>, ddc_model::Err
 
 /// Link data from a model without the cache (bodies, wall axes, render source).
 pub fn build(model: Model) -> Result<LinkData, ddc_model::Error> {
-    let (_, elems, walls, levels) = derive_all(model, &mut |_, _, _| true)?;
-    Ok(finish(elems, walls, levels))
+    let (m, elems, walls, levels) = derive_all(model, &mut |_, _, _| true)?;
+    let mut d = finish(elems, walls, levels);
+    d.site = m.site()?;
+    Ok(d)
 }
 
 /// The render source is built here, in the background load thread.
@@ -358,9 +368,15 @@ pub(super) fn finish(elems: Vec<Elem>, walls: Vec<LinkWall>, levels: usize) -> L
             [std::array::from_fn(|k| lo[k].min(p[k])), std::array::from_fn(|k| hi[k].max(p[k]))]
         })
     };
+    let boxes: Vec<[[f64; 3]; 2]> = elems.iter().map(|e| corners(&e.body)).collect();
+    let extent = boxes.iter().filter(|b| b[0][0] <= b[1][0]).copied().reduce(|a, b| {
+        [std::array::from_fn(|k| a[0][k].min(b[0][k])), std::array::from_fn(|k| a[1][k].max(b[1][k]))]
+    });
     LinkData {
         levels,
-        boxes: elems.iter().map(|e| corners(&e.body)).collect(),
+        site: Default::default(),
+        extent,
+        boxes,
         elems: Arc::new(elems),
         walls,
         source,

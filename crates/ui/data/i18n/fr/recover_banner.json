@@ -1,6 +1,7 @@
 {
+ "recover.old_lead": "Ces modifications sont plus anciennes que le fichier : il a été enregistré après elles. À la restauration, elles s'ouvrent dans une copie séparée et le fichier reste tel quel.",
  "recover.untitled_note": "Ce projet n'a jamais été enregistré",
- "recover.file_missing": "Fichier de projet introuvable",
+ "recover.file_missing": "Fichier de projet introuvable. Choisissez une autre copie ou ouvrez le fichier depuis le disque.",
  "recover.banner": "Travail non enregistré d'une session précédente trouvé pour {name}",
  "recover.banner_review": "Examiner",
  "recover.later_archived": "Reporté {n} fois : instantanés déplacés dans les archives"

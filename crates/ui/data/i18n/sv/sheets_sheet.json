@@ -7,5 +7,15 @@
  "sheets.dup.none": "Öppna ett blad för att duplicera det",
  "sheets.dup.copy": "kopia",
  "cmd.view.sheet_duplicate.short": "Duplicera med vyer",
- "cmd.view.sheet_duplicate_title.short": "Duplicera namnlist"
+ "cmd.view.sheet_duplicate_title.short": "Duplicera namnlist",
+ "sheets.move.to": "Flytta till blad",
+ "sheets.move.done": "Flyttad till blad {number}",
+ "sheets.overlap": "Ritning {number}: ingen ledig plats, den överlappar det som finns",
+ "sheets.split.sheets": "Flytta till nya ritningar",
+ "sheets.rev.also": "Andra ritningar med denna revidering som också byter namn: {n}",
+ "sheets.rev.renamed": "Revideringen har bytt namn på {n} ritningar. Ångra om den redan har skickats ut.",
+ "sheets.rev.left": "Oförändrade, där följer en senare revidering: {sheets}.",
+ "sheets.rev.shared": "Ett moln i en vy som delas med {sheets} behåller sin beteckning: det bladet har en egen revidering med den.",
+ "sheets.print.markups": "Öppna kommentarer",
+ "sheets.print.levels_missing": "Ingen ritning har en plan över: {levels}"
 }

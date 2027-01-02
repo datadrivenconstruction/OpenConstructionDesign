@@ -62,9 +62,9 @@ pub fn install(app: &mut EditorApp) {
     app.register_command("arch.roof_edges", props_or_list);
 }
 
-/// Edge elements selected in 3D.
+/// Edge elements selected in a 3D view on screen.
 pub fn selected(a: &EditorApp) -> Vec<Elem> {
-    a.view.e3.sel.iter().filter_map(|t| elem(*t)).collect()
+    crate::view_cmds::sel_3d(a).iter().filter_map(|t| elem(*t)).collect()
 }
 
 /// One selected element shows its properties; otherwise the level's element list.
@@ -100,5 +100,22 @@ mod tests {
             assert_eq!(elem(target(e)), Some(e));
         }
         assert_eq!(elem(Target::new(Cat::Ext(CAT + 1), 3)), None);
+    }
+
+    /// An edge left picked in a 3D view that is no longer shown is no selection.
+    #[test]
+    fn an_edge_picked_in_a_hidden_3d_view_is_not_selected() {
+        let (ed, _, _) = with_roof();
+        let mut a = EditorApp::new(ed, None, "test".into());
+        a.view.e3.sel = vec![target(Elem::Soffit(3))];
+        let r = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(100.0, 100.0));
+        crate::view_cmds::note_rects(r, egui::Rect::NOTHING);
+        assert!(selected(&a).is_empty() && crate::clip_tools::items(&a).is_empty());
+        crate::view_cmds::note_rects(r, r);
+        assert_eq!(selected(&a), vec![Elem::Soffit(3)], "beside the plan");
+        crate::view_cmds::note_rects(r, egui::Rect::NOTHING);
+        a.view3d = true;
+        assert_eq!(selected(&a), vec![Elem::Soffit(3)]);
+        assert_eq!(crate::clip_tools::items(&a), vec![("soffit".to_string(), 3)]);
     }
 }

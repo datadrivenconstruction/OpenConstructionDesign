@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Рядок {row}: частини креслення {part} немає",
  "dwg_layers.err.value": "{part}: назву, колір або товщину неможливо прочитати",
  "cmd.view.dwg_layers": "Шари DWG…",
- "cmd.view.dwg_layers.desc": "Задає назву шару й товщину лінії для кожної частини креслення DWG."
+ "cmd.view.dwg_layers.desc": "Задає назву шару й товщину лінії для кожної частини креслення DWG.",
+ "dwg_layers.by_category": "За категорією",
+ "dwg_layers.by_category_note": "Порожня назва залишає шар частини креслення. Сірі заливки тут зберігають свій відтінок.",
+ "dwg_layers.col.category": "Категорія",
+ "dwg_layers.band.cut": "{category}, у розрізі",
+ "dwg_layers.band.view": "{category}, на виді",
+ "dwg_layers.presets": "Готові таблиці:",
+ "dwg_layers.preset.category": "За категорією",
+ "dwg_layers.preset.weight": "За товщиною ліній",
+ "dwg_layers.links_left": "Пов’язані моделі не записуються до DWG ні як геометрія, ні як посилання: {names}"
 }

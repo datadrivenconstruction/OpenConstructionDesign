@@ -11,7 +11,8 @@ pub const RESET_PX: f32 = 4.0;
 #[derive(Clone, Debug, Default)]
 pub struct PlanCycle {
     at: Option<(f32, f32)>,
-    list: Vec<Sel>,
+    /// Each entry is what one Tab stop takes: an element, or a run of joined ones.
+    list: Vec<Vec<Sel>>,
     idx: usize,
     active: bool,
 }
@@ -33,6 +34,11 @@ impl PlanCycle {
     /// Tab (`back` = Shift+Tab). `hits` is asked only when a cycle starts; nearest first.
     /// With fewer than two hits nothing changes.
     pub fn step(&mut self, x: f32, y: f32, back: bool, hits: impl FnOnce() -> Vec<Sel>) {
+        self.step_groups(x, y, back, || hits().into_iter().map(|s| vec![s]).collect());
+    }
+
+    /// [`Self::step`] over stops that may take several elements at once; none is empty.
+    pub fn step_groups(&mut self, x: f32, y: f32, back: bool, hits: impl FnOnce() -> Vec<Vec<Sel>>) {
         if self.at.is_none() {
             self.list = hits();
             self.at = Some((x, y));
@@ -59,11 +65,12 @@ impl PlanCycle {
 
     /// The candidate a click takes; `None` until Tab has been pressed over 2+ hits.
     pub fn chosen(&self) -> Option<Sel> {
-        if self.active {
-            self.list.get(self.idx).copied()
-        } else {
-            None
-        }
+        self.group().and_then(|g| g.first().copied())
+    }
+
+    /// All that the chosen stop takes.
+    pub fn group(&self) -> Option<&[Sel]> {
+        self.list.get(self.idx).filter(|_| self.active).map(Vec::as_slice)
     }
 
     /// (position, count), 1-based.

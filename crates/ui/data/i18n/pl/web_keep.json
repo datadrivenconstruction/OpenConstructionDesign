@@ -1,10 +1,16 @@
 {
  "web_keep.title": "Twoja praca nadal tu jest",
- "web_keep.body": "Ta przeglądarka zachowała niezapisaną pracę z {time}. Pozostała na tym komputerze i nigdzie nie została wysłana.",
+ "web_keep.body": "Ta przeglądarka zachowała Twoją pracę z {time}. Pozostała na tym komputerze i nigdzie nie została wysłana. Jeśli masz ją już w pliku, wybierz „{discard}”, a nie będzie ponownie proponowana.",
  "web_keep.open": "Otwórz",
  "web_keep.discard": "Odrzuć",
  "web_keep.full": "W przeglądarce brakuje miejsca na kopię pracy. Zapisz plik.",
  "web_keep.refused": "Ta przeglądarka nie zachowuje kopii pracy (okno prywatne lub zablokowana pamięć). Zapisz plik.",
  "web_keep.damaged": "Nie udało się otworzyć zachowanej kopii.",
- "web_keep.newer": "Tę kopię zapisała nowsza wersja i pozostaje ona zachowana. Odśwież stronę, aby ją otworzyć."
+ "web_keep.damaged_next": "Nie udało się otworzyć zachowanej kopii. Otwórz wcześniej zapisaną kopię.",
+ "web_keep.newer": "Tę kopię zapisała nowsza wersja i pozostaje ona zachowana. Odśwież stronę, aby ją otworzyć.",
+ "web_keep.raw": "Kopia z {time} jest uszkodzona. Pobierz ją, jeśli chcesz ją zachować.",
+ "web_keep.sure": "Usunąć tę kopię na stałe? Nie będzie można jej przywrócić.",
+ "web_keep.gone": "Przeglądarka była pełna. Aby zwolnić miejsce, usunięto kopie już pobranej pracy: {time}.",
+ "web_keep.aged": "Kopię z {time} zapisała nowsza wersja i ma ona ponad 30 dni. Odśwież stronę, aby ją otworzyć, albo ją pobierz.",
+ "web_keep.limit": "Jeśli ją tu zostawisz, zostanie usunięta po kolejnych 30 dniach."
 }

@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "Što AI asistent i agenti smiju mijenjati",
+ "ai.access.hint": "Uvijek smiju čitati sve. Vrstu bez kvačice ne dodaju, ne mijenjaju i ne brišu; vi je i dalje možete uređivati. Sprema se u projektu.",
+ "ai.access.refused": "{what} ostaje kako jest: AI asistent i agenti ne smiju mijenjati ovu vrstu ({kind}). Dopustite je u postavkama AI asistenta, stranica Projekt: {setting}"
+}

@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "دیوارهایی که بدون اتصال به بام، کف یا تراز کپی شدند و ارتفاعشان حفظ شد: {n}",
+ "modify_ops.loose_group": "رونوشت گروه {name} عناصر جدا از هم است و گروه نیست: بخشی که به عناصر کپی‌نشده نیز تعلق دارد، مانند ابزاری روی دیوارهای دیگر، کپی نشد",
  "modify_ops.op.done": "{op}: انجام شد",
+ "modify_ops.loose_copies": "گروه {name}: درها و پنجره‌های جدید عناصر جدا هستند. برای افزودن آن‌ها گروه را ویرایش کنید",
  "modify_ops.op.failed": "عملیات اعمال نشد: {why}",
  "modify_ops.op.select_first": "ابتدا عناصر را انتخاب کنید",
  "modify_ops.op.nothing_selected": "چیزی انتخاب نشده",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "یک دیوار پرده‌ای انتخاب کنید",
  "modify_ops.con.refused": "ویرایش لغو شد: {why}. قفل را بردارید (روی نشانش کلیک کنید) یا مقدار را تغییر دهید",
  "modify_ops.con.breaks": "ویرایش محدودیت را نقض می‌کند",
+ "modify_ops.con.needs_straight": "«{rule}» به خط راست نیاز دارد، اما {line} کمان می‌شود",
+ "modify_ops.con.would_collapse": "{line} بدون طول می‌ماند",
  "modify_ops.con.added": "{title}: افزوده شد",
  "modify_ops.con.removed": "محدودیت حذف شد",
  "modify_ops.con.lock_length": "قفل طول",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "برش در یک انتها است: نقطه‌ای روی خط انتخاب کنید",
  "modify_ops.line.bend": "برش در یک خم یا روی بخش قائم است",
  "modify_ops.line.mep_joined": "این انتها به میلگرد {what} وصل است: ابتدا آن را جدا کنید",
- "modify_ops.line.mep_tap": "میلگرد {what} از بخشی که حذف می‌شود منشعب می‌شود"
+ "modify_ops.line.mep_tap": "میلگرد {what} از بخشی که حذف می‌شود منشعب می‌شود",
+ "modify_ops.line.unite_line": "{what}: با تکه اول روی یک خط یا یک دایره نیست",
+ "modify_ops.line.unite_overlap": "{what}: با بقیه همپوشانی دارد یا بین آن‌ها ایستاده است",
+ "modify_ops.line.unite_circle": "تکه‌ها با هم دایره را می‌بندند",
+ "modify_ops.line.unite_type": "{what}: نوع دیوار دیگری دارد",
+ "modify_ops.line.unite_height": "{what}: تراز، پایه یا ارتفاع دیگری دارد",
+ "modify_ops.line.unite_side": "{what}: خط موقعیت یا شیب دیگری دارد یا لایه‌هایش برعکس است",
+ "modify_ops.line.unite_top": "{what}: شکل یا اتصال لبه بالا یا نما متفاوت است",
+ "modify_ops.line.unite_state": "{what}: به مرحله، گزینه یا گروه دیگری تعلق دارد",
+ "modify_ops.line.unite_carries": "{what}: میلگرد، بار، پی یا ابزار دیگری دارد",
+ "modify_ops.level_ended": "دستور پایان یافت، زیرا اکنون تراز دیگری فعال است"
 }

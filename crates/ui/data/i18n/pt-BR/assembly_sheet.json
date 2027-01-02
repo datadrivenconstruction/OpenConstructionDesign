@@ -1,0 +1,5 @@
+{
+ "cmd.view.assembly_sheet": "Prancha de montagem da seleção",
+ "cmd.view.assembly_sheet.desc": "Cria uma prancha para os elementos selecionados: planta, alçados, corte, cotas totais, lista de peças e carimbo, na maior escala que couber.",
+ "asm.done": "Prancha de montagem {number} criada."
+}

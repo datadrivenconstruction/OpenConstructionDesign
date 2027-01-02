@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Διακοπή",
  "sheets.print.build_stopped": "Η δημιουργία σελίδας σταμάτησε",
  "sheets.print.retry": "Δημιουργία ξανά",
- "sheets.print.build_failed": "Δεν ήταν δυνατή η δημιουργία της προεπισκόπησης"
+ "sheets.print.build_failed": "Δεν ήταν δυνατή η δημιουργία της προεπισκόπησης",
+ "sheets.print.not_to_scale": "Εκτός κλίμακας",
+ "sheets.print.fitted": "Προσαρμόστηκε σε {paper} στο {pct} %: οι κλίμακες που αναγράφονται στα φύλλα δεν μετρώνται σε αυτή την εκτύπωση.",
+ "sheets.print.tiles": "Διατήρηση 100 %, διαίρεση σε πολλές σελίδες",
+ "sheets.print.tiled": "Στο 100 %: {n} σελίδες {paper} με επικάλυψη {mm} mm.",
+ "sheets.print.own_paper": "Εκτύπωση στο χαρτί του φύλλου",
+ "sheets.print.ink": "Χρώματα",
+ "sheets.print.ink_grey": "Κλίμακα του γκρι",
+ "sheets.print.ink_black": "Ασπρόμαυρο"
 }

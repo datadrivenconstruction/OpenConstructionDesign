@@ -8,5 +8,6 @@
  "tool.stair.flights": "{n} risers (total {m})",
  "tool.stair.err_split": "Each flight needs at least 2 risers: first flight has {n} of {m}",
  "tool.stair.err_comfort": "Riser and tread break the comfort rule (2R + T)",
- "tool.stair.err_input": "Stair size is out of range: check width, height and landing"
+ "tool.stair.err_input": "Stair size is out of range: check width, height and landing",
+ "tool.stair.no_well": "The floor above got no opening; cut it by hand ({why})."
 }

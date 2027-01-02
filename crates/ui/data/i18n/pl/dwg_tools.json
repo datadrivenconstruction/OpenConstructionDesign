@@ -55,7 +55,7 @@
  "dwg_add.scale": "Skala",
  "dwg_add.scale_tip": "Skala rysunku: nowy tekst ma 2,5 mm wysokości na papierze w tej skali, chyba że warstwa już zawiera teksty",
  "dwg_add.add_text": "Dodaj tekst w punkcie",
- "dwg_add.radius": "Promień, m",
+ "dwg_add.radius": "Promień",
  "dwg_add.radius_hint": "kliknij",
  "dwg_add.radius_tip": "Wpisany promień: jedno kliknięcie w środek tworzy okrąg. Puste pole: kliknij środek, a potem punkt na okręgu",
  "dwg_add.add_circle": "Dodaj okrąg w punkcie",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "Dodano tekst na warstwie {layer}",
  "dwg_add.st.circle_added": "Dodano okrąg na warstwie {layer}",
  "dwg_add.st.arc_added": "Dodano łuk na warstwie {layer}",
- "dwg_add.length": "Długość, m",
+ "dwg_add.length": "Długość",
  "dwg_add.length_hint": "kliknij",
  "dwg_add.length_tip": "Wpisana długość: każde kliknięcie ustawia kierunek, a kolejny punkt leży dokładnie tyle od poprzedniego. Puste: punkt jest tam, gdzie klikniesz"
 }

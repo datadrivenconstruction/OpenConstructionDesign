@@ -46,6 +46,9 @@ pub struct FollowGhost {
     pub points: Vec<(f64, f64, f64)>,
 }
 
+/// Connectors in use, and the devices they belong to with their places.
+type Joined = (Vec<WorldPort>, Vec<(i64, Placement)>);
+
 struct Planned {
     id: i64,
     spec: RunSpec,
@@ -138,6 +141,10 @@ pub fn take_follow_problems() -> Vec<(i64, MepIssue)> {
     PROBLEMS.with(|p| std::mem::take(&mut *p.borrow_mut()))
 }
 
+pub(crate) fn note_problems(v: Vec<(i64, MepIssue)>) {
+    PROBLEMS.with(|p| p.borrow_mut().extend(v));
+}
+
 /// A connection the running edit could not make: reported with the findings of the follow.
 pub(super) fn warn(system: i64, issue: MepIssue) {
     FOLLOWED.with(|f| f.set(true));
@@ -164,15 +171,7 @@ fn same_place(a: &Placement, b: &Placement) -> bool {
 
 /// One step of a long follow: stops on a cancel, tells the count now and then.
 pub(crate) fn step(done: usize, total: usize) -> Result<(), Error> {
-    if ddc_geom::cancel::requested() {
-        return Err(Error::Cancelled);
-    }
-    if done % 64 == 0 || done + 1 == total {
-        if let Some(t) = crate::tick::current() {
-            t("follow", done as u64 + 1, total as u64);
-        }
-    }
-    Ok(())
+    crate::tick::step("follow", done, total)
 }
 
 /// A unit turned end for end in its own line (rotated or mirrored by 180 degrees): each run
@@ -209,6 +208,21 @@ fn inline_names(ports: &[WorldPort]) -> HashSet<(i64, String)> {
         .flat_map(inline_pairs)
         .flat_map(|(a, b)| [(a.comp, a.name), (b.comp, b.name)])
         .collect()
+}
+
+/// What `run_moves` reads of the model, once for all runs of one edit.
+struct Still<'a> {
+    moved: &'a HashSet<i64>,
+    /// Devices that move together with the runs.
+    with: &'a [i64],
+    runs: Option<Vec<(Vec<V3>, Domain)>>,
+    ports: Option<Vec<WorldPort>>,
+}
+
+impl<'a> Still<'a> {
+    fn new(moved: &'a HashSet<i64>) -> Self {
+        Still { moved, with: &[], runs: None, ports: None }
+    }
 }
 
 /// A path of one plan point: a riser or a drop.
@@ -957,6 +971,28 @@ impl Model {
         comps: &[i64],
         f: impl FnOnce(&mut Model) -> Result<T, Error>,
     ) -> Result<T, Error> {
+        let Some((before, was)) = self.joined_before(comps)? else { return f(self) };
+        if before.is_empty() {
+            return self.mep_group(kind, f);
+        }
+        let sys = self.systems_of(&before, &was)?;
+        let pre = self.follow_begin(&sys);
+        let r = self.mep_group(kind, |m| {
+            let r = f(m)?;
+            if was.len() > 8 {
+                let _ = m.ports_now();
+            }
+            m.reseat(&before, &was)?;
+            m.follow_ports(&before, &was)?;
+            Ok(r)
+        });
+        self.follow_end(&sys, pre, r.is_ok());
+        r
+    }
+
+    /// The connectors of `comps` something is connected to, and where those devices stand;
+    /// `None` when they have no connectors.
+    fn joined_before(&self, comps: &[i64]) -> Result<Option<Joined>, Error> {
         let mut comps = comps.to_vec();
         comps.sort_unstable();
         comps.dedup();
@@ -966,37 +1002,31 @@ impl Model {
         }
         let all = self.ports_before(&comps);
         if all.is_empty() {
-            return f(self);
+            return Ok(None);
         }
         let before = self.joined_ports(all)?;
-        if before.is_empty() {
-            return self.mep_group(kind, f);
-        }
         let mut was: Vec<(i64, Placement)> = vec![];
         for p in &before {
             if was.last().is_none_or(|w| w.0 != p.comp) {
                 was.push((p.comp, self.placement_now(p.comp)?));
             }
         }
+        Ok(Some((before, was)))
+    }
+
+    /// Systems on the connectors `before` and those linked to their devices `was`.
+    fn systems_of(&self, before: &[WorldPort], was: &[(i64, Placement)]) -> Result<Vec<i64>, Error> {
+        if before.is_empty() {
+            return Ok(vec![]);
+        }
         let ids: Vec<i64> = was.iter().map(|w| w.0).collect();
-        let mut sys = self.port_systems(&before);
+        let mut sys = self.port_systems(before);
         for l in self.mep_port_links(None)? {
             if let Some(s) = l.system.filter(|s| ids.contains(&l.comp) && !sys.contains(s)) {
                 sys.push(s);
             }
         }
-        let pre = self.follow_begin(&sys);
-        let r = self.mep_group(kind, |m| {
-            let r = f(m)?;
-            if ids.len() > 8 {
-                let _ = m.ports_now();
-            }
-            m.reseat(&before, &was)?;
-            m.follow_ports(&before, &was)?;
-            Ok(r)
-        });
-        self.follow_end(&sys, pre, r.is_ok());
-        r
+        Ok(sys)
     }
 
     /// Instances whose connectors family `fid` can change: its own and those that nest others.
@@ -1076,29 +1106,122 @@ impl Model {
                 }
             }
         }
-        // a lone run takes the runs that join it along, as a drag by hand does
-        if let (false, [Target::MepRun(id)]) = (copy, ts) {
-            if let Ok(cur) = read_run(&self.db, *id) {
-                let (id, old) = (*id, cur.pts());
-                let sys = self.touched_systems(&[], &old, Some(cur.system));
-                let pre = self.follow_begin(&sys);
-                let r = self.mep_group(kind, |m| {
-                    let r = f(m)?;
-                    let new = read_run(&m.db, id)?.pts();
-                    let mv = m.run_moves(id, cur.section.domain, &old, &new)?;
-                    m.follow_moves(&mv, &[id])?;
-                    Ok(r)
-                });
-                self.follow_end(&sys, pre, r.is_ok());
-                return r;
-            }
+        // runs, alone or with devices, take the runs that join them along, as a drag by hand does
+        let picked: Vec<i64> = ts.iter().filter_map(|t| if let Target::MepRun(i) = *t { Some(i) } else { None }).collect();
+        if !copy && !picked.is_empty() {
+            return self.mep_follow_runs(kind, &picked, &comps, false, f);
         }
         self.keep_joined(kind, &comps, f)
     }
 
-    /// Where the ends of the runs on run `id` go when the run takes the path of `new`; refuses
-    /// when the run ends on a device connector and moves that end.
-    fn run_moves(&self, id: i64, dom: Domain, old: &[V3], new: &[V3]) -> Result<Vec<Move>, Error> {
+    /// Runs `f`, which puts the runs `picked` on new paths; runs that join them follow. All runs
+    /// are read once per operation, not once per picked run. The devices `with` go along in `f`,
+    /// or `later` in a step of the caller: the network is judged after that step then.
+    fn mep_follow_runs<T>(
+        &mut self,
+        kind: &str,
+        picked: &[i64],
+        with: &[i64],
+        later: bool,
+        f: impl FnOnce(&mut Model) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        let read: Result<Vec<RunSpec>, Error> = picked.iter().map(|&i| read_run(&self.db, i)).collect();
+        // a run that does not read: `f` says why
+        let Ok(cur) = read else { return self.keep_joined(kind, with, f) };
+        let joined = if later { None } else { self.joined_before(with)? };
+        let (before, was) = joined.unwrap_or_default();
+        let moved: HashSet<i64> = picked.iter().copied().collect();
+        let olds: Vec<Vec<V3>> = cur.iter().map(|c| c.pts()).collect();
+        let mut sys: Vec<i64> = self.systems_of(&before, &was)?;
+        for c in &cur {
+            if !sys.contains(&c.system) {
+                sys.push(c.system);
+            }
+        }
+        for id in self.mep_runs(None).unwrap_or_default() {
+            if moved.contains(&id) {
+                continue;
+            }
+            let Ok(r) = read_run(&self.db, id) else { continue };
+            let p = r.pts();
+            if p.len() < 2 || sys.contains(&r.system) {
+                continue;
+            }
+            let ends = [p[0], p[p.len() - 1]];
+            if olds.iter().any(|o| o.len() >= 2 && ends.iter().any(|e| nearest_on(o, *e).2 < PORT_TOL)) {
+                sys.push(r.system);
+            }
+        }
+        let pre = if later { vec![] } else { self.follow_begin(&sys) };
+        let r = self.mep_group(kind, |m| {
+            let r = f(m)?;
+            if !before.is_empty() {
+                m.reseat(&before, &was)?;
+                m.follow_ports(&before, &was)?;
+            }
+            let mut still = Still { with, ..Still::new(&moved) };
+            let mut mv: Vec<Move> = vec![];
+            for (done, ((&id, c), old)) in picked.iter().zip(&cur).zip(&olds).enumerate() {
+                step(done, picked.len())?;
+                let new = read_run(&m.db, id)?.pts();
+                for n in m.run_moves(&mut still, c.section.domain, old, &new)? {
+                    // two moved runs meet the same neighbour end once
+                    if !mv.iter().any(|o| o.2 == n.2 && (o.0 - n.0).len() < PORT_TOL) {
+                        mv.push(n);
+                    }
+                }
+            }
+            m.follow_moves(&mv, picked)?;
+            Ok(r)
+        });
+        if !later {
+            self.follow_end(&sys, pre, r.is_ok());
+        }
+        r
+    }
+
+    /// Writes several runs moved by hand in one step; runs that join them follow, and an end on
+    /// a device connector refuses.
+    pub fn mep_edit_runs(&mut self, edits: &[(i64, RunSpec)]) -> Result<(), Error> {
+        let ids: Vec<i64> = edits.iter().map(|e| e.0).collect();
+        self.mep_follow_runs("mep_run_edit", &ids, &[], false, |m| edits.iter().try_for_each(|(id, s)| m.update_mep_run(*id, s)))
+    }
+
+    /// [`Self::mep_edit_runs`] of runs that move together with the elements `with`, which the
+    /// caller moves next: an end on a device among them, or hung on one of them, may leave it.
+    pub fn mep_edit_runs_with(&mut self, edits: &[(i64, RunSpec)], with: &[Target]) -> Result<(), Error> {
+        let mut comps: Vec<i64> = vec![];
+        for t in with {
+            match *t {
+                Target::Component(c) => comps.push(c),
+                host => comps.extend(self.hung_on(host)?),
+            }
+        }
+        let ids: Vec<i64> = edits.iter().map(|e| e.0).collect();
+        self.mep_follow_runs("mep_run_edit", &ids, &comps, true, |m| edits.iter().try_for_each(|(id, s)| m.update_mep_run(*id, s)))
+    }
+
+    /// The runs an edit of `moved` leaves in place, read on first use.
+    fn still_runs<'a>(&self, still: &'a mut Still) -> Result<&'a [(Vec<V3>, Domain)], Error> {
+        if still.runs.is_none() {
+            let mut out = vec![];
+            for id in self.mep_runs(None)? {
+                if still.moved.contains(&id) {
+                    continue;
+                }
+                let o = read_run(&self.db, id)?;
+                if o.points.len() >= 2 {
+                    out.push((o.pts(), o.section.domain));
+                }
+            }
+            still.runs = Some(out);
+        }
+        Ok(still.runs.as_deref().unwrap_or_default())
+    }
+
+    /// Where the ends of the runs on one of `moved` go when it takes the path of `new`; refuses
+    /// when it ends on a device connector and moves that end.
+    fn run_moves(&self, still: &mut Still, dom: Domain, old: &[V3], new: &[V3]) -> Result<Vec<Move>, Error> {
         if old.len() != new.len() || old.iter().zip(new).all(|(a, b)| (*a - *b).len() <= TOL) {
             return Ok(vec![]);
         }
@@ -1109,24 +1232,24 @@ impl Model {
             .map(|e| old[e])
             .collect();
         if !ends_moved.is_empty() {
-            let ports = self.component_ports(None)?;
-            if ports.iter().any(|p| {
+            if still.ports.is_none() {
+                still.ports = Some(self.component_ports(None)?);
+            }
+            let held = still.ports.iter().flatten().any(|p| {
                 same_net(p.domain, dom)
+                    && !still.with.contains(&p.comp)
                     && ends_moved.iter().any(|e| (at(p.at) - *e).len() < PORT_TOL)
-            }) {
+            });
+            // a later step of a plan may move that device: judged at the end of the plan
+            if held && !(deferred() && !still.with.is_empty()) {
                 return Err(blocked("mep.err.follow_device"));
             }
         }
         let mut mv: Vec<Move> = vec![];
-        for oid in self.mep_runs(None)? {
-            if oid == id {
+        for (op, od) in self.still_runs(still)? {
+            if !same_net(*od, dom) {
                 continue;
             }
-            let o = read_run(&self.db, oid)?;
-            if !same_net(o.section.domain, dom) || o.points.len() < 2 {
-                continue;
-            }
-            let op = o.pts();
             for e in [op[0], op[op.len() - 1]] {
                 let (_, k, dist) = nearest_on(old, e);
                 if dist >= PORT_TOL {
@@ -1136,32 +1259,23 @@ impl Model {
                 let t = ((e - old[k]).dot(d) / d.dot(d)).clamp(0.0, 1.0);
                 let to = new[k] + (new[k + 1] - new[k]) * t;
                 if (to - e).len() > TOL {
-                    mv.push((e, to, o.section.domain, None));
+                    mv.push((e, to, *od, None));
                 }
             }
         }
         if let Some(d) = riser_shift(old, new) {
-            self.shift_column(id, dom, old, d, &mut mv)?;
+            self.shift_column(still, dom, old, d, &mut mv)?;
         }
         Ok(mv)
     }
 
     /// A riser shifted in plan stays one column: the risers above and below move whole, so none
     /// is left slanted, and what joins them follows. A column that ends on a device stays put.
-    fn shift_column(&self, id: i64, dom: Domain, old: &[V3], d: V3, mv: &mut Vec<Move>) -> Result<(), Error> {
-        let mut rest = vec![];
-        for oid in self.mep_runs(None)? {
-            if oid == id {
-                continue;
-            }
-            let o = read_run(&self.db, oid)?;
-            if same_net(o.section.domain, dom) && o.points.len() >= 2 {
-                rest.push((o.pts(), o.section.domain));
-            }
-        }
+    fn shift_column(&self, still: &mut Still, dom: Domain, old: &[V3], d: V3, mv: &mut Vec<Move>) -> Result<(), Error> {
+        let mut rest: Vec<(Vec<V3>, Domain)> =
+            self.still_runs(still)?.iter().filter(|(_, od)| same_net(*od, dom)).cloned().collect();
         let ends = |p: &[V3]| [p[0], p[p.len() - 1]];
         let on = |e: V3, path: &[V3]| nearest_on(path, e).2 < PORT_TOL;
-        let mut ports: Option<Vec<WorldPort>> = None;
         let mut queue = vec![old.to_vec()];
         while let Some(path) = queue.pop() {
             let mut i = 0;
@@ -1170,11 +1284,11 @@ impl Model {
                 let od = *od;
                 if vertical(p) && (ends(p).iter().any(|e| on(*e, &path)) || ends(&path).iter().any(|e| on(*e, p))) {
                     let p = rest.swap_remove(i).0;
-                    if ports.is_none() {
-                        ports = Some(self.component_ports(None)?);
+                    if still.ports.is_none() {
+                        still.ports = Some(self.component_ports(None)?);
                     }
-                    let held = ports.iter().flatten().any(|q| {
-                        same_net(q.domain, dom) && ends(&p).iter().any(|e| (at(q.at) - *e).len() < PORT_TOL)
+                    let held = still.ports.iter().flatten().any(|q| {
+                        same_net(q.domain, dom) && !still.with.contains(&q.comp) && ends(&p).iter().any(|e| (at(q.at) - *e).len() < PORT_TOL)
                     });
                     if held {
                         return Err(blocked("mep.err.follow_device"));
@@ -1202,7 +1316,7 @@ impl Model {
         let r = self.mep_group("mep_run_edit", |m| {
             m.update_mep_run(id, s)?;
             let new = read_run(&m.db, id)?.pts();
-            let mv = m.run_moves(id, s.section.domain, &old, &new)?;
+            let mv = m.run_moves(&mut Still::new(&HashSet::from([id])), s.section.domain, &old, &new)?;
             m.follow_moves(&mv, &[id])
         });
         self.follow_end(&sys, pre, r.is_ok());
@@ -1214,7 +1328,7 @@ impl Model {
     pub fn mep_follow_ghosts_run(&self, id: i64, new: &RunSpec) -> Result<Vec<FollowGhost>, Error> {
         let old = read_run(&self.db, id)?.pts();
         let new_pts = new.pts();
-        let mv = self.run_moves(id, new.section.domain, &old, &new_pts)?;
+        let mv = self.run_moves(&mut Still::new(&HashSet::from([id])), new.section.domain, &old, &new_pts)?;
         self.ghosts(&mv, &[id])
     }
 

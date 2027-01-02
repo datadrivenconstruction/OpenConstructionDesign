@@ -16,7 +16,8 @@ layouts or single walls and doors: those need no structural reasoning.
    platforms + nodes; a frame is columns + beams + bracing; a shell is a surface + a grid of
    members + edge members + supports. If the brief gives a number, keep it; if it gives none, pick
    one, say which, and keep it consistent.
-3. Propose in one group. `changeset_begin`, then the writes: `create_geometry` (gridshell,
+3. Propose in one group. `changeset_begin` with a title that names the structure and its key
+   numbers, then the writes: `create_geometry` (gridshell,
    freeform, panelize) or `run_script` with a recipe from `script_recipes` for repeated members,
    `create_elements` for single columns, beams and slabs, `connect_members` for plates, bolts and
    welds at nodes. Try a large batch with `ops_dry_run` first: it says what would fail without
@@ -27,7 +28,7 @@ layouts or single walls and doors: those need no structural reasoning.
    scheme you stated.
 5. Look at it. `view_snapshot` (3D, the whole structure in frame) and say what you see: legs that
    do not meet, platforms at the wrong height, members floating free.
-6. `draft_status`, then `request_apply` with a title that names the structure and its key numbers.
+6. `draft_status`, then `request_apply`.
 
 ## Rules of thumb
 - Members meet at nodes: a member end lies on another member or a support, never in the air.

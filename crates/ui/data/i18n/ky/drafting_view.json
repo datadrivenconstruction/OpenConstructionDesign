@@ -22,7 +22,7 @@
  "drafting_view.deleted": "«{name}» чийме көрүнүшү өчүрүлдү",
  "drafting_view.err": "Чийме көрүнүшү: {e}",
  "drafting_view.name_taken": "«{name}» аттуу чийме көрүнүшү бар",
- "drafting_view.name_empty": "Аталыш бош болушу мүмкүн эмес",
+ "drafting_view.name_empty": "Аталыш бош болушу мүмкүн эмес. Аталышын жазыңыз.",
  "drafting_view.stale": "Аткарылды, бирок көрүнүш жаңыртылган жок: {e}",
  "drafting_view.delete_ask": "«{name}» жана анын {n} аннотациясын өчүрөсүзбү?",
  "drafting_view.delete_yes": "Өчүрүү",

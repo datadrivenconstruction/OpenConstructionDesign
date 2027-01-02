@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "3Dで部屋を表示",
  "plan.hud.axes_tip": "{key} を押し続けると全長の軸線を表示",
  "status.axes_full.on": "全長の軸線: オン",
- "status.axes_full.off": "全長の軸線: オフ"
+ "status.axes_full.off": "全長の軸線: オフ",
+ "status.snaps.on": "オブジェクトスナップ: オン",
+ "status.snaps.off": "オブジェクトスナップ: オフ"
 }

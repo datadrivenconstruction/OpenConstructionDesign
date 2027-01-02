@@ -1,6 +1,7 @@
 {
+ "recover.old_lead": "이 편집 내용은 파일보다 오래되었습니다. 파일은 그 후에 저장되었습니다. 복원하면 별도의 사본으로 열리고 파일은 그대로 유지됩니다.",
  "recover.untitled_note": "이 프로젝트는 한 번도 저장되지 않았습니다",
- "recover.file_missing": "프로젝트 파일을 찾을 수 없습니다",
+ "recover.file_missing": "프로젝트 파일을 찾을 수 없습니다. 다른 복사본을 선택하거나 디스크에서 파일을 여세요.",
  "recover.banner": "{name}의 이전 세션에서 저장되지 않은 작업이 발견되었습니다",
  "recover.banner_review": "검토",
  "recover.later_archived": "{n}번 미룸: 스냅숏을 보관함으로 옮김"

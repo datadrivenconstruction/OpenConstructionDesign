@@ -85,6 +85,7 @@
  "wprof.err.outside": "Nuqtalar devorning boshi va oxiri orasida bo'lishi kerak.",
  "wprof.err.few": "Kontur maydonni o'rab turuvchi kamida uchta nuqtaga ega bo'lishi kerak.",
  "wprof.err.cross": "Kontur o'z-o'zini kesib o'tadi. Qirralar kesishmasligi uchun nuqtani siljiting.",
+ "wprof.err.curved": "Egri devorda hozircha tokcha ochib bo'lmaydi. Tokchani konturdan olib tashlang yoki devorni to'g'ri qoldiring.",
  "wprof.err.model": "Profil qo'llanmadi: {e}",
  "why.what": "Bu nima",
  "why.what.text": "{what}, raqami {id}.",

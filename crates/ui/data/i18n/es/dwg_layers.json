@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Fila {row}: no existe la parte del dibujo {part}",
  "dwg_layers.err.value": "{part}: no se puede leer el nombre, el color o el grosor",
  "cmd.view.dwg_layers": "Capas DWG…",
- "cmd.view.dwg_layers.desc": "Define el nombre de capa y el grosor de línea de cada parte de un dibujo DWG."
+ "cmd.view.dwg_layers.desc": "Define el nombre de capa y el grosor de línea de cada parte de un dibujo DWG.",
+ "dwg_layers.by_category": "Por categoría",
+ "dwg_layers.by_category_note": "Un nombre vacío conserva la capa de la parte del dibujo. Aquí los rellenos grises conservan su tono.",
+ "dwg_layers.col.category": "Categoría",
+ "dwg_layers.band.cut": "{category}, en corte",
+ "dwg_layers.band.view": "{category}, en vista",
+ "dwg_layers.presets": "Tablas listas:",
+ "dwg_layers.preset.category": "Por categoría",
+ "dwg_layers.preset.weight": "Por grosor de línea",
+ "dwg_layers.links_left": "Los modelos vinculados no se escriben en el DWG, ni como geometría ni como referencias: {names}"
 }

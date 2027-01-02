@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Аударылды: {n}",
  "opening_grips.flip.none": "Аудару үшін есікті немесе терезені таңдаңыз",
  "opening_grips.flip.fail": "Аударылмады: {why}",
- "opening_grips.overlap": "Басқа ойықпен қабаттасып қалады"
+ "opening_grips.overlap": "Басқа ойықпен қабаттасып қалады",
+ "opening_grips.space": "Біркелкі орналастыру",
+ "opening_grips.space.no": "Бір қабырғаның шеткі екеуінің арасына сыятын үш не одан көп есік немесе терезе таңдаңыз",
+ "opening_grips.flip.hint": "Бос орын: ашылу жағы · F: топса жағы",
+ "opening_grips.butts": "{wall} қабырғасы ойық орнында осы қабырғаға тіреледі"
 }

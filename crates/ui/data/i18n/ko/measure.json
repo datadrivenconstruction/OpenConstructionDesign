@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "점 체인",
  "measure.orphan": "참조 끊김",
  "measure.not_planar": "면이 평행하지 않습니다",
- "measure.unsupported": "측정할 수 없습니다",
+ "measure.unsupported": "측정할 수 없습니다. 다른 요소를 선택하세요.",
  "cmd.ann.measure_distance": "거리 측정",
  "cmd.ann.measure_gap": "면 사이 간격 측정",
  "cmd.ann.measure_angle": "각도 측정",

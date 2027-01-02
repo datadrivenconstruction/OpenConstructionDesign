@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Не са преместени, отвор или начертан връх няма да се побере: {walls}",
  "boundary_link.follow.columns": "Преместени колони заедно с пода: {n}",
  "boundary_link.follow.columns_kept": "Не са преместени, няма да остане височина на колоната: {columns}",
- "boundary_link.follow.blocked": "Подът {slab} не може да следва стената {wall}: контурът му би бил невалиден"
+ "boundary_link.follow.blocked": "Подът {slab} не може да следва стената {wall}: контурът му би бил невалиден",
+ "boundary_link.follow.grouped": "Не са преместени, част от група: {items}"
 }

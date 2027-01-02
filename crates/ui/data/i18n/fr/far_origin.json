@@ -1,3 +1,3 @@
 {
- "far_origin.note": "Ce modèle a des coordonnées jusqu'à {km} km de l'origine. L'image 3D peut trembler, et l'accrochage et la mesure en 3D sont imprécis : les positions y sont arrondies par pas de {mm} mm. L'export glTF est arrondi de la même façon. Les coordonnées enregistrées ne changent pas et l'export IFC les écrit en entier."
+ "far_origin.note": "Ce modèle a des coordonnées jusqu'à {km} km de l'origine. L'image 3D peut trembler, et l'accrochage et la mesure en 3D sont imprécis : les positions y sont arrondies par pas de {mm} mm. L'export glTF est arrondi de la même façon. Les coordonnées enregistrées ne changent pas et l'export IFC les écrit en entier. Pour travailler avec précision en 3D, rapprochez le modèle du zéro dans le fichier source puis importez-le à nouveau. Un nouveau projet conserve la position sur la carte qu’un fichier IFC indique avec un système de coordonnées nommé (IfcMapConversion)."
 }

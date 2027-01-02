@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Outlines show the new layers. Joins, rooms and quantities follow once the change is confirmed.",
+ "type_layers.draft_limit": "Preview: {n} of {of} elements",
  "type_layers.layer.insert": "Insert layer below",
  "type_layers.layer.delete": "Delete layer",
  "type_layers.layer.delete_last": "A type needs at least one layer",

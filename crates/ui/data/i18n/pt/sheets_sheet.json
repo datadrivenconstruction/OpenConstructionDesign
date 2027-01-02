@@ -7,5 +7,15 @@
  "sheets.dup.none": "Abra uma folha para duplicá-la",
  "sheets.dup.copy": "cópia",
  "cmd.view.sheet_duplicate.short": "Duplicar com vistas",
- "cmd.view.sheet_duplicate_title.short": "Duplicar carimbo"
+ "cmd.view.sheet_duplicate_title.short": "Duplicar carimbo",
+ "sheets.move.to": "Mover para folha",
+ "sheets.move.done": "Movido para a folha {number}",
+ "sheets.overlap": "Folha {number}: sem espaço livre, sobrepõe-se ao que lá está",
+ "sheets.split.sheets": "Para folhas novas",
+ "sheets.rev.also": "Outras folhas com esta revisão que também mudam de nome: {n}",
+ "sheets.rev.renamed": "Revisão renomeada em {n} folhas. Anule se já tiver sido enviada.",
+ "sheets.rev.left": "Sem alteração, segue-se aí uma revisão posterior: {sheets}.",
+ "sheets.rev.shared": "Uma nuvem numa vista partilhada com {sheets} mantém a marca: essa folha tem com ela a sua própria revisão.",
+ "sheets.print.markups": "Anotações em aberto",
+ "sheets.print.levels_missing": "Nenhuma folha tem a planta de: {levels}"
 }

@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Inte flyttade, en öppning eller en ritad överkant skulle inte få plats: {walls}",
  "boundary_link.follow.columns": "Pelare flyttade med golvet: {n}",
  "boundary_link.follow.columns_kept": "Inte flyttade, pelaren skulle inte få någon höjd kvar: {columns}",
- "boundary_link.follow.blocked": "Golvet {slab} kan inte följa väggen {wall}: dess kontur skulle bli ogiltig"
+ "boundary_link.follow.blocked": "Golvet {slab} kan inte följa väggen {wall}: dess kontur skulle bli ogiltig",
+ "boundary_link.follow.grouped": "Inte flyttade, del av en grupp: {items}"
 }

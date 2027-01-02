@@ -1,0 +1,13 @@
+{
+ "cmd.file.own_copy": "Arbeid i min egen kopi…",
+ "cmd.file.own_copy.desc": "Lagrer det åpne prosjektet som din egen kopi, så du kan arbeide mens andre bruker den delte filen.",
+ "cmd.file.bring_changes": "Overfør mine endringer til delt fil…",
+ "cmd.file.bring_changes.desc": "Åpner den delte filen og fletter denne kopien inn i den. Du ser først en forhåndsvisning.",
+ "project.own_copy.hint": "I din egen kopi kan du arbeide nå og overføre endringene til den delte filen senere.",
+ "project.changed.title": "Filen er endret av noen andre",
+ "project.changed.body": "«{name}» ble endret etter at du åpnet den. Flett den versjonen med din, lagre under et annet navn, eller lagre din og behold den andre ved siden av.",
+ "project.changed.merge": "Flett den andre versjonen…",
+ "project.changed.beside": "Lagre min, behold den andre ved siden av",
+ "project.bring.no_copy": "Lagre prosjektet i din egen fil først.",
+ "project.bring.pick": "Velg den delte filen"
+}

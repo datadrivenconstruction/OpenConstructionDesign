@@ -24,13 +24,11 @@ pub(super) fn write(c: &mut Ctx, model: &Model, layer_sets: &BTreeMap<i64, (u32,
     for (ty, name) in rows {
         let Some(&(set, _)) = layer_sets.get(&ty) else { continue };
         // ApplicableOccurrence, HasPropertySets, RepresentationMaps, Tag, ElementType, PredefinedType
-        let obj = c.rooted(
-            "IFCWALLTYPE",
-            "wall-type",
-            ty,
-            &name,
-            &[s(NONE), s(NONE), s(NONE), s(NONE), s(NONE), ".STANDARD.".into()],
-        );
+        let rest = [s(NONE), s(NONE), s(NONE), s(NONE), s(NONE), ".STANDARD.".into()];
+        let obj = match super::elem_types::kept_type(model, "wall_type", ty).filter(|g| c.g.claim(g)) {
+            Some(g) => c.rooted_as("IFCWALLTYPE", &g, &name, &rest),
+            None => c.rooted("IFCWALLTYPE", "wall-type", ty, &name, &rest),
+        };
         c.rel("IFCRELASSOCIATESMATERIAL", "wall-type-mat", ty, &[list(&[obj]), r(set)]);
     }
     Ok(())

@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Tee failini",
- "dlg.imp.unsupported": "Faile .{ext} ei saa importida",
+ "dlg.imp.unsupported": "Faile .{ext} ei saa importida. Toetatud: {list}. Salvestage fail ühes neist vormingutest.",
  "dlg.imp.module_missing": "{label} failide avamiseks paigalda nende moodul",
  "dlg.imp.module_untrusted": "Moodul {label} on paigaldatud, kuid selle allkiri pole kinnitatud",
  "dlg.imp.ready": "Valmis",

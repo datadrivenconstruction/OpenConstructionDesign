@@ -1,7 +1,7 @@
 {
  "cmd.sketch.link_loop": "Wskaż cały obieg ścian",
  "cmd.sketch.link_unlink": "Odepnij krawędź od ściany",
- "cmd.sketch.link_repick": "Wskaż ponownie ścianę krawędzi",
+ "cmd.sketch.link_repick": "Zmień ścianę krawędzi",
  "cmd.ctx.floor.link_unlink": "Odepnij krawędzie od ścian",
  "cmd.ctx.floor.link_accept": "Przyjmij krawędzie usuniętych ścian",
  "boundary_link.hint.loop": "Kliknij ścianę: zamknięty ciąg ścian stanie się połączonymi krawędziami",
@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Nie przesunięto, otwór lub narysowana góra by się nie zmieściły: {walls}",
  "boundary_link.follow.columns": "Słupy przesunięte ze stropem: {n}",
  "boundary_link.follow.columns_kept": "Nie przesunięto, słupowi nie zostałaby wysokość: {columns}",
- "boundary_link.follow.blocked": "Strop {slab} nie może podążać za ścianą {wall}: jego obrys byłby nieprawidłowy"
+ "boundary_link.follow.blocked": "Strop {slab} nie może podążać za ścianą {wall}: jego obrys byłby nieprawidłowy",
+ "boundary_link.follow.grouped": "Nie przesunięto, część grupy: {items}"
 }

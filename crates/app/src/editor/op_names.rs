@@ -100,6 +100,7 @@ const WHAT: &[(&str, &str)] = &[
     ("trace_", "rgroup.source"),
     ("stair_", "tool.stair"),
     ("steel_", "hist.n_steel"),
+    ("survey_point", "cmd.site.survey_point"),
     ("sweep_", "fe.solid.sweep"),
     ("tag_", "hist.n_tag"),
     ("taper_", "gen.rule.massing.taper.title"),

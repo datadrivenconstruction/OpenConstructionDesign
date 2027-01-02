@@ -7,5 +7,15 @@
  "sheets.dup.none": "Відкрийте аркуш, щоб його дублювати",
  "sheets.dup.copy": "копія",
  "cmd.view.sheet_duplicate.short": "Дублювати з видами",
- "cmd.view.sheet_duplicate_title.short": "Дублювати основний напис"
+ "cmd.view.sheet_duplicate_title.short": "Дублювати основний напис",
+ "sheets.move.to": "Перенести на аркуш",
+ "sheets.move.done": "Перенесено на аркуш {number}",
+ "sheets.overlap": "Аркуш {number}: вільного місця немає, накладається на наявне",
+ "sheets.split.sheets": "На нові аркуші",
+ "sheets.rev.also": "Ще аркуші з цією ревізією, які теж перейменуються: {n}",
+ "sheets.rev.renamed": "Ревізію перейменовано на аркушах: {n}. Скасуйте, якщо її вже надіслано.",
+ "sheets.rev.left": "Без змін, там є пізніша ревізія: {sheets}.",
+ "sheets.rev.shared": "Хмара на виді, спільному з аркушем {sheets}, зберігає марку: на тому аркуші під нею власна ревізія.",
+ "sheets.print.markups": "Відкриті зауваження",
+ "sheets.print.levels_missing": "Немає аркуша з планом: {levels}"
 }

@@ -7,7 +7,7 @@
  "merge.working": "{file} okunuyor ve ortak taban aranıyor…",
  "merge.no_base": "Bu dosyaların ortak bir tabanı yok, bu yüzden birleştirilemez. İkisi de bu sürümle veya daha yenisiyle yapılmış aynı projenin kopyalarından olmalı.",
  "merge.newer": "Bu dosya daha yeni bir sürümle kaydedilmiş. Birleştirmek için uygulamayı güncelleyin.",
- "merge.damaged": "Bu dosya bozuk ve okunamıyor.",
+ "merge.damaged": "Bu dosya bozuk ve okunamıyor. Daha önce kaydedilmiş bir kopyayı açın.",
  "merge.failed": "Birleştirme başarısız: {e}",
  "merge.nothing": "Birleştirilecek bir şey yok: bu dosyadaki her şey modelinizde zaten var.",
  "merge.total": "Toplam",

@@ -13,7 +13,7 @@
  "versions.list_failed": "Sürümler okunamadı: {e}",
  "versions.newest": "{time} (en yeni)",
  "versions.no_elements": "eleman yok",
- "versions.not_found": "Bu sürüm artık saklanmıyor",
+ "versions.not_found": "Bu sürüm artık saklanmıyor. Başka bir sürüm seçin.",
  "versions.pair": "{newer}, {older} ile karşılaştırıldı",
  "versions.reading": "Saklanan sürümler okunuyor…",
  "versions.restore": "Geri yükle",

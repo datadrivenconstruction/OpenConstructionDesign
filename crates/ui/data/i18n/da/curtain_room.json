@@ -1,4 +1,5 @@
 {
  "warn.kind.panel_room": "Facadepaneler uden plads",
- "warn.panel_no_room": "Panelet i kolonne {col}, række {row} har ikke plads ved siden af kantstolpen og bliver hverken bygget eller talt med. Det er gemt; gør feltet bredere for at få det tilbage."
+ "warn.panel_no_room": "Panelet i kolonne {col}, række {row} har ikke plads ved siden af kantstolpen og bliver hverken bygget eller talt med. Det er gemt; gør feltet bredere for at få det tilbage.",
+ "warn.roof_open": "Dette tags krop er ikke lukket nær {x}, {y}: volumen og eksport kan være forkerte. Ændr en hældning eller et mål en smule."
 }

@@ -13,7 +13,7 @@
  "versions.list_failed": "Verze se nepodařilo načíst: {e}",
  "versions.newest": "{time} (nejnovější)",
  "versions.no_elements": "žádné prvky",
- "versions.not_found": "Tato verze se již neuchovává",
+ "versions.not_found": "Tato verze se již neuchovává. Vyberte jinou verzi.",
  "versions.pair": "{newer} porovnáno s {older}",
  "versions.reading": "Načítání uložených verzí…",
  "versions.restore": "Obnovit",

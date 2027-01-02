@@ -22,7 +22,7 @@
  "drafting_view.deleted": "ড্রাফটিং ভিউ \"{name}\" মুছে ফেলা হয়েছে",
  "drafting_view.err": "ড্রাফটিং ভিউ: {e}",
  "drafting_view.name_taken": "\"{name}\" নামে ড্রাফটিং ভিউ আগে থেকেই আছে",
- "drafting_view.name_empty": "নাম খালি রাখা যাবে না",
+ "drafting_view.name_empty": "নাম খালি রাখা যাবে না। একটি নাম লিখুন।",
  "drafting_view.stale": "সম্পন্ন, কিন্তু ভিউ রিফ্রেশ হয়নি: {e}",
  "drafting_view.delete_ask": "\"{name}\" এবং এর {n} টি অ্যানোটেশন মুছবেন?",
  "drafting_view.delete_yes": "মুছুন",

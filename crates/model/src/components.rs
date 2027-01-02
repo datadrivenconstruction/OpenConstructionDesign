@@ -661,7 +661,7 @@ const ROW_SQL: &str =
      c.host_wall, c.host_slab, c.host_ceiling, l.elevation, \
      w.ax, w.ay, w.bx, w.by, w.bulge, wl.elevation + w.base_offset, \
      sl.elevation + s.offset, cl.elevation + ce.height, c.tilt, \
-     (SELECT o.width FROM opening_comp f JOIN opening o ON o.id=f.opening WHERE f.comp=c.id), c.host_roof, c.host_plumb \
+     (SELECT o.width FROM opening_comp f JOIN opening o ON o.id=f.opening WHERE f.comp=c.id), c.host_roof, c.host_plumb, s.slope \
      FROM comp c JOIN level l ON l.id=c.level \
      LEFT JOIN wall w ON w.id=c.host_wall LEFT JOIN level wl ON wl.id=w.level \
      LEFT JOIN slab s ON s.id=c.host_slab LEFT JOIN level sl ON sl.id=s.level \
@@ -681,8 +681,12 @@ fn rows(db: &Connection, filter: &str, arg: Option<i64>) -> Result<Vec<Row>, Err
             )),
             None => None,
         };
+        let (x, y): (f64, f64) = (r.get(4)?, r.get(5)?);
+        // the top of a sloped slab is not level: the height under this instance
+        let rise = r.get::<_, Option<String>>(25)?.and_then(|t| crate::slabs::parse_slope(&t).ok());
+        let rise = rise.map_or(0.0, |p| p.rise(ddc_geom::v2(x, y)));
         let face_z: Option<f64> = match host {
-            CompHost::Floor(_) => r.get(19)?,
+            CompHost::Floor(_) => r.get::<_, Option<f64>>(19)?.map(|z| z + rise),
             CompHost::Ceiling(_) => r.get(20)?,
             _ => None,
         };
@@ -701,8 +705,8 @@ fn rows(db: &Connection, filter: &str, arg: Option<i64>) -> Result<Vec<Row>, Err
             level: r.get(1)?,
             ctype: r.get(2)?,
             vals: r.get(3)?,
-            x: r.get(4)?,
-            y: r.get(5)?,
+            x,
+            y,
             z: r.get(6)?,
             rot: r.get(7)?,
             mirror: r.get::<_, i64>(8)? != 0,
@@ -733,6 +737,16 @@ fn rows(db: &Connection, filter: &str, arg: Option<i64>) -> Result<Vec<Row>, Err
         }
         // no roof under it: not built, like any other dangling host
         out.retain(|r| r.seat.is_some() || !matches!(r.host, CompHost::Roof { .. }));
+    }
+    // a floor with a shaped top: the height under each instance
+    let mut shapes = HashMap::new();
+    for r in &mut out {
+        if let CompHost::Floor(slab) = r.host {
+            let shape = shapes.entry(slab).or_insert_with(|| crate::sketch::shape_mesh(db, slab).ok().flatten());
+            if let Some(dz) = shape.as_ref().and_then(|m| m.dz_at(v2(r.x, r.y))) {
+                r.face_z = r.face_z.map(|z| z + dz);
+            }
+        }
     }
     Ok(out)
 }
@@ -1477,6 +1491,62 @@ impl Model {
             .prepare("SELECT id, name FROM comp_family ORDER BY name")?;
         let r = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
         Ok(r.collect::<Result<_, _>>()?)
+    }
+
+    /// The name of the group the element is a member of.
+    pub fn group_name_of(&self, kind: &str, id: i64) -> Result<Option<String>, Error> {
+        let mut st = self.db.prepare_cached(
+            "SELECT g.name FROM group_member m JOIN group_inst i ON i.id=m.inst JOIN el_group g ON g.id=i.grp \
+             WHERE m.kind=?1 AND m.ref=?2",
+        )?;
+        let mut rows = st.query_map(rusqlite::params![kind, id], |r| r.get(0))?;
+        Ok(rows.next().transpose()?)
+    }
+
+    /// Component types whose instances differ by values of their own: (type, how many different sets,
+    /// "none" being one of them). Types with a single set are left out.
+    pub fn type_versions(&self) -> Result<Vec<(i64, u32)>, Error> {
+        let mut st = self.db.prepare_cached(
+            "SELECT ctype, COUNT(DISTINCT vals) FROM comp GROUP BY ctype HAVING COUNT(DISTINCT vals) > 1 ORDER BY ctype",
+        )?;
+        let r = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(r.collect::<Result<_, _>>()?)
+    }
+
+    /// Instances of a component type per level, lowest first.
+    pub fn comp_type_levels(&self, ctype: i64) -> Result<Vec<(String, u64)>, Error> {
+        let mut st = self.db.prepare_cached(
+            "SELECT l.name, COUNT(*) FROM comp c JOIN level l ON l.id=c.level WHERE c.ctype=?1 \
+             GROUP BY l.id ORDER BY l.elevation, l.id",
+        )?;
+        let r = st.query_map([ctype], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as u64)))?;
+        Ok(r.collect::<Result<_, _>>()?)
+    }
+
+    /// Instances of a component type: the component, the opening it fills, and whether either is pinned.
+    pub fn comp_type_instances(&self, ctype: i64) -> Result<Vec<(i64, Option<i64>, bool)>, Error> {
+        let mut st = self.db.prepare_cached(
+            "SELECT c.id, l.opening FROM comp c LEFT JOIN opening_comp l ON l.comp=c.id WHERE c.ctype=?1 ORDER BY c.id",
+        )?;
+        let rows: Vec<(i64, Option<i64>)> = st
+            .query_map([ctype], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        rows.into_iter()
+            .map(|(c, o)| {
+                let pinned = self.is_pinned("comp", c)?
+                    || match o {
+                        Some(o) => self.is_pinned("opening", o)?,
+                        None => false,
+                    };
+                Ok((c, o, pinned))
+            })
+            .collect()
+    }
+
+    /// Instances of every type of a family.
+    pub fn family_comp_count(&self, family: i64) -> Result<u64, Error> {
+        let sql = "SELECT COUNT(*) FROM comp c JOIN comp_type t ON t.id=c.ctype WHERE t.family=?1";
+        Ok(self.db.query_row(sql, [family], |r| r.get::<_, i64>(0))? as u64)
     }
 
     /// Family types: (id, name).
@@ -2451,6 +2521,10 @@ pub(crate) fn reload_over(
     was: &[(i64, crate::opening_comp::Sizes)],
 ) -> Result<(Inv, usize), Error> {
     let def = &*ddc_geom::component::name::canon(def);
+    let before: Option<String> = db
+        .query_row("SELECT def FROM comp_family WHERE id=?1", [id], |r| r.get(0))
+        .optional()?;
+    let before = before.and_then(|d| Family::parse(&d).ok());
     let mut inv = Inv::default()
         .restore(db, "comp_family", "id", id)?
         .delete("comp_type", "family", id)
@@ -2464,6 +2538,9 @@ pub(crate) fn reload_over(
     } else {
         "INSERT OR IGNORE INTO comp_type(family, name, vals) VALUES (?1,?2,?3)"
     };
+    if let Some(old) = &before {
+        inv = follow_params(db, id, old, f, inv)?;
+    }
     for t in &f.types {
         db.execute(sql, params![id, t.name, f.assignments_text(&t.values)])?;
     }
@@ -2485,6 +2562,47 @@ pub(crate) fn reload_over(
         check(*pid)?;
     }
     Ok((inv, nested.len()))
+}
+
+/// Stored type and instance values follow the parameters of the new definition: a value of a
+/// parameter that is gone, became a formula or changed its kind is dropped, and a project type
+/// takes what the text's type of the same name says for a parameter that is new.
+fn follow_params(db: &Connection, family: i64, old: &Family, new: &Family, mut inv: Inv) -> Result<Inv, Error> {
+    let keeps = |k: &str, v: &Value| {
+        old.param_shown(k).is_none() || new.assignments(&old.assignments_text(&[(k.to_string(), v.clone())])).is_ok()
+    };
+    let rows = |sql: &str| -> Result<Vec<(i64, String, String)>, Error> {
+        let mut st = db.prepare(sql)?;
+        let all = st.query_map([family], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
+        Ok(all)
+    };
+    for (id, name, text) in rows("SELECT id, name, vals FROM comp_type WHERE family=?1")? {
+        let Ok(mut vals) = old.assignments(&text) else { continue };
+        let was = vals.len();
+        vals.retain(|(k, v)| keeps(k, v));
+        let mut changed = vals.len() != was;
+        for (k, v) in new.types.iter().filter(|t| t.name == name).flat_map(|t| &t.values) {
+            let added = new.param_shown(k).is_some() && old.param_shown(k).is_none();
+            if added && !vals.iter().any(|x| x.0 == *k) {
+                vals.push((k.clone(), v.clone()));
+                changed = true;
+            }
+        }
+        if changed {
+            db.execute("UPDATE comp_type SET vals=?2 WHERE id=?1", params![id, new.assignments_text(&vals)])?;
+        }
+    }
+    let sql = "SELECT c.id, t.name, c.vals FROM comp c JOIN comp_type t ON t.id=c.ctype WHERE t.family=?1";
+    for (id, _, text) in rows(sql)? {
+        let Ok(mut vals) = old.assignments(&text) else { continue };
+        let was = vals.len();
+        vals.retain(|(k, v)| keeps(k, v));
+        if vals.len() != was {
+            inv = inv.restore(db, "comp", "id", id)?;
+            db.execute("UPDATE comp SET vals=?2 WHERE id=?1", params![id, new.assignments_text(&vals)])?;
+        }
+    }
+    Ok(inv)
 }
 
 /// A change of parameter values that would turn a body inside out is refused; every way of
@@ -2750,5 +2868,29 @@ mod build_tests {
         let (jobs, workers) = LAST_BUILD.get();
         assert_eq!(jobs, 12);
         assert!(workers >= 1 && workers <= cores, "{workers} workers on {cores} cores");
+    }
+}
+
+#[cfg(test)]
+mod type_versions_tests {
+    use crate::{CompSpec, Model};
+    use ddc_geom::component::Value;
+
+    #[test]
+    fn only_types_with_differing_instances_are_counted() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let def = "family Board\ncategory furniture\nparam Width length type 800mm\nparam Lift length instance 0mm\n\
+                   extrude Plate rect(0, 0, Width, 20mm) z(Lift, Lift + 20mm)\ntype A Width=800mm\n";
+        let fid = m.load_family(def).unwrap();
+        let t = m.comp_type_id(fid, "A").unwrap().unwrap();
+        for i in 0..3 {
+            m.add_component(&CompSpec::at(level, t, i as f64, 0.0)).unwrap();
+        }
+        assert!(m.type_versions().unwrap().is_empty());
+        let mut own = CompSpec::at(level, t, 9.0, 0.0);
+        own.values = vec![("Lift".into(), Value::Num(0.1))];
+        m.add_component(&own).unwrap();
+        assert_eq!(m.type_versions().unwrap(), vec![(t, 2)]);
     }
 }

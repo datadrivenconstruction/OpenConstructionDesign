@@ -4,6 +4,7 @@
 //! dragging with alignment guides, scale selection, the active viewport with cropping,
 //! the "Sheets" section of the browser, sheet sets, printing a set to PDF (single or per sheet) and DXF.
 
+use crate::fault::Said as _;
 use crate::doc_lang::doc_lang;
 use crate::ui_kit as kit;
 use std::cell::RefCell;
@@ -34,6 +35,7 @@ mod dirty;
 #[cfg(test)]
 mod dirty_tests;
 mod dset;
+pub(crate) use dset::Paced;
 #[cfg(test)]
 mod dset_tests;
 #[cfg(test)]
@@ -61,6 +63,8 @@ mod stamp_tpl;
 mod ux56c_tests;
 #[cfg(test)]
 mod no_sheets_tests;
+#[cfg(test)]
+mod place_move_tests;
 
 pub use dset::{
     audit_drawings, audit_made, audit_tables, check_cancel as dset_check_cancel, check_view as dset_check_view, build_drawing_set, default_scope, finding_words, mark_prefix, marks_to_assign, rooms_to_number, today, words_in, plan_drawing_set, plan_drawing_set_in, preview_cancel as dset_preview_cancel,
@@ -123,6 +127,8 @@ pub struct Sheets {
     pub active: Option<i64>,
     opened: bool,
     cam: Option<(i64, [f64; 2], f32)>,
+    /// The views left behind, by sheet.
+    trails: crate::view_back::Trails,
     /// Which edits change the shown sheet: its picture key moves only for those.
     track: dirty::Track,
     /// Layouts of a sheet made so far (tests).
@@ -156,6 +162,12 @@ pub struct Sheets {
     pub numbers: Option<numbers_ui::NumbersWin>,
     pub layers: Option<layers_ui::LayersWin>,
     pub print: Option<Print>,
+    /// Whether a placed table, at a revision, can move to new sheets.
+    split_can: Option<((i64, u64), bool)>,
+    /// Rows of the table being dragged in: (sheet, revision, key).
+    drag_table: Option<((i64, u64, String), Rc<Option<io::Table>>)>,
+    print_last: Option<print::Prefs>,
+    issue_last: Option<(u64, u8, Option<i64>)>,
     stamp: Option<issue::StampEdit>,
     issue: Option<issue::Issue>,
     pub dset: Option<DsetDialog>,
@@ -183,7 +195,12 @@ fn plan_of(def: &ViewportDef) -> Option<i64> {
     }
 }
 
-/// The model point (m) under sheet point `s` (mm) of a plan viewport.
+/// The viewports with the centres they are drawn at.
+fn drawn_at(c: &Composed, vps: &[(i64, ViewportDef)]) -> Vec<(i64, ViewportDef)> {
+    vps.iter().map(|(v, d)| (*v, ViewportDef { center: c.centre_of(*v, d), ..d.clone() })).collect()
+}
+
+/// The model point (m) under sheet point `s` (mm) of a plan viewport; `def` from [`drawn_at`].
 fn model_at(pl: &io::Placed, def: &ViewportDef, s: [f64; 2]) -> ddc_geom::V2 {
     ddc_geom::v2(
         pl.model_c[0] + (s[0] - def.center.0) * pl.scale / 1000.0,
@@ -191,7 +208,7 @@ fn model_at(pl: &io::Placed, def: &ViewportDef, s: [f64; 2]) -> ddc_geom::V2 {
     )
 }
 
-/// The sheet point (mm) of a model point of a plan viewport.
+/// The sheet point (mm) of a model point of a plan viewport; `def` from [`drawn_at`].
 fn sheet_at(pl: &io::Placed, def: &ViewportDef, q: ddc_geom::V2) -> [f64; 2] {
     [
         def.center.0 + (q.x - pl.model_c[0]) * 1000.0 / pl.scale,
@@ -335,6 +352,11 @@ pub fn active() -> Option<i64> {
     with(|s| s.active)
 }
 
+/// A markup or a revision cloud is being drawn on the open sheet.
+pub(crate) fn drawing() -> bool {
+    with(|s| s.active.is_some() && (s.redline.is_some() || s.cloud.is_some()))
+}
+
 /// Dimensions selected in the active plan viewport of the open sheet.
 pub(crate) fn selected_dims() -> Vec<i64> {
     with(|s| s.ann.dims.ids())
@@ -420,10 +442,11 @@ pub fn schedule_key(c: Cat) -> String {
 /// Model schedule for a sheet: the same columns and format as the schedule window, words in the
 /// document language; rooms, doors and windows of the whole building ([`schedule::build_building`]).
 pub fn schedule_table(ed: &Editor, key: &str) -> Option<io::Table> {
-    if schedule::views::is_key(key) {
-        return schedule::views::sheet_table(ed, key, doc_lang(&ed.model));
-    }
     let lang = doc_lang(&ed.model);
+    let _marks = numbers_of(lang);
+    if schedule::views::is_key(key) {
+        return schedule::views::sheet_table(ed, key, lang);
+    }
     schedule_rows(ed, key, lang).map(|(t, tb)| finish_of(&tb, ed.tool.units, lang).apply(t))
 }
 
@@ -437,10 +460,18 @@ pub fn printed_table(ed: &Editor, key: &str) -> Option<io::Table> {
 /// Same, in the language of the sheet words: the sheet knows the total line by its word, so a
 /// table in another language would get a second one.
 fn printed_table_in(ed: &Editor, key: &str, lang: Lang) -> Option<io::Table> {
+    let _marks = numbers_of(lang);
     if schedule::views::is_key(key) {
         return schedule::views::sheet_table(ed, key, lang);
     }
     schedule_rows(ed, key, lang).map(|(t, tb)| finish_of(&tb, ed.tool.units, lang).printed(t))
+}
+
+/// A printed schedule writes its numbers as the sheet's language does, like the tags and
+/// dimensions beside it, not as the interface does.
+fn numbers_of(lang: Lang) -> crate::units::LookGuard {
+    let mark = crate::units::DecimalMark::for_lang(lang);
+    crate::units::Look { lang, mark, ..crate::units::Look::now() }.enter()
 }
 
 /// What a printed category schedule gets beyond its cells: the order a reader looks things up in
@@ -651,22 +682,36 @@ impl ExportPage {
 }
 
 /// Sheets `ids` as every file of them is composed, the same as the print window: the words of
-/// the document language, the project's schedules, the units, numbered within the set.
+/// the document language, the project's schedules, the units, and each sheet's place in the project.
 pub fn export_pages(ed: &Editor, ids: &[i64]) -> Result<Vec<ExportPage>, String> {
+    let mut out = vec![];
+    export_pages_each(ed, ids, |p| {
+        out.push(p);
+        Ok(())
+    })?;
+    Ok(out)
+}
+
+/// [`export_pages`] a sheet at a time, so a large set is not held in memory.
+pub fn export_pages_each(ed: &Editor, ids: &[i64], mut each: impl FnMut(ExportPage) -> Result<(), String>) -> Result<(), String> {
     let refs = io::SheetRefs::load(&ed.model).map_err(|e| e.0)?;
     let lang = doc_lang(&ed.model);
-    let mut out = vec![];
+    let all = ed.model.sheets().map_err(|e| e.to_string())?;
     for (k, &id) in ids.iter().enumerate() {
         let def = ed.model.sheet(id).map_err(|e| e.to_string())?;
-        let c = with_ctx_in(ed, lang, Some((k + 1, ids.len())), None, Some(&refs), |ctx| {
+        let index = Some(print::stamp_index(1, &all, ids, k));
+        let c = with_ctx_in(ed, lang, index, None, Some(&refs), |ctx| {
             io::print_composed(&ed.model, id, ctx)
         })
         .map_err(|e| format!("{}: {}", def.number, e.0))?;
         let size = (c.drawing.width, c.drawing.height);
-        let markups = io::markup_overlay(&ed.model, id, size, size).map_err(|e| e.0)?;
-        out.push(ExportPage { def, drawing: c.drawing, markups, warnings: c.warnings, unfilled: c.unfilled, blank: c.blank });
+        let markups = match print::open_markups_wanted() {
+            true => io::markup_overlay(&ed.model, id, size, size, lu(ed.tool.units)).map_err(|e| e.0)?,
+            false => Default::default(),
+        };
+        each(ExportPage { def, drawing: c.drawing, markups, warnings: c.warnings, unfilled: c.unfilled, blank: c.blank })?;
     }
-    Ok(out)
+    Ok(())
 }
 
 /// The words and tables of a DWG of `sheets`: the document language (English when the project
@@ -940,6 +985,25 @@ pub fn refit() {
     with(|s| s.cam = None);
 }
 
+/// When the view of the open sheet was left last, if there is one to go back to.
+pub(crate) fn left_at() -> Option<f64> {
+    with(|s| s.trails.left(s.cam.filter(|c| s.active == Some(c.0))?.0))
+}
+
+/// Back to the view of the open sheet before this one.
+pub(crate) fn back() {
+    with(|s| {
+        let Some((id, cen, k)) = s.cam else { return };
+        if let Some((c, k)) = s.trails.back(id, (ddc_geom::v2(cen[0], cen[1]), f64::from(k))) {
+            s.cam = Some((id, [c.x, c.y], k as f32));
+        }
+    });
+}
+
+pub(crate) fn forget_trails() {
+    with(|s| s.trails = Default::default());
+}
+
 /// Points per millimetre of the open sheet, once it is drawn.
 #[cfg(test)]
 pub(crate) fn zoom_now() -> Option<f32> {
@@ -1071,6 +1135,357 @@ pub fn place(
             op(ed, move |m| m.add_schedule_place(&s).map(|_| ()))
         }
     }
+}
+
+/// The title under a view, mm.
+const TITLE_H: f64 = 14.0;
+/// The room left between what is placed by itself, mm.
+const GAP: f64 = 6.0;
+
+/// The title block's corner of a sheet of `paper`.
+fn stamp_box(paper: (f64, f64)) -> [f64; 4] {
+    [paper.0 - 190.0, 0.0, 190.0, 65.0]
+}
+
+/// What `placed` keeps busy on a sheet of `paper`: the views with their titles, the tables and the
+/// title block.
+fn taken(paper: (f64, f64), placed: &[io::Placed]) -> Vec<[f64; 4]> {
+    let mut v: Vec<[f64; 4]> = placed
+        .iter()
+        .map(|p| {
+            let below = if matches!(p.kind, PlacedKind::Viewport(_)) { TITLE_H } else { 0.0 };
+            [p.rect[0] - GAP, p.rect[1] - below - GAP, p.rect[2] + 2.0 * GAP, p.rect[3] + below + 2.0 * GAP]
+        })
+        .collect();
+    v.push(stamp_box(paper));
+    v
+}
+
+/// The box of the size of `want` nearest to it on the paper that covers nothing in `busy`.
+fn free_box(paper: (f64, f64), busy: &[[f64; 4]], want: [f64; 4]) -> Option<[f64; 4]> {
+    let [wx, wy, w, h] = want;
+    let over = |x: f64, y: f64| busy.iter().any(|b| x < b[0] + b[2] && b[0] < x + w && y < b[1] + b[3] && b[1] < y + h);
+    let inside = wx >= 0.0 && wy >= 0.0 && wx + w <= paper.0 && wy + h <= paper.1;
+    if inside && !over(wx, wy) {
+        return Some(want);
+    }
+    const STEP: f64 = 5.0;
+    let mut best: Option<(f64, [f64; 4])> = None;
+    for j in 0.. {
+        let y = 10.0 + f64::from(j) * STEP;
+        if y + h > paper.1 - 10.0 {
+            break;
+        }
+        for i in 0.. {
+            let x = 20.0 + f64::from(i) * STEP;
+            if x + w > paper.0 - 10.0 {
+                break;
+            }
+            let d = (x - wx).hypot(y - wy);
+            if best.is_none_or(|b| d < b.0) && !over(x, y) {
+                best = Some((d, [x, y, w, h]));
+            }
+        }
+    }
+    best.map(|b| b.1)
+}
+
+/// Where `want` goes: the free place nearest to it; on a full sheet, inside the paper and clear of
+/// the title block where it can be, stepped by `over` so that what is below still shows (true).
+fn room_for(paper: (f64, f64), busy: &[[f64; 4]], want: [f64; 4], over: usize) -> ([f64; 4], bool) {
+    if let Some(b) = free_box(paper, busy, want) {
+        return (b, false);
+    }
+    let step = 10.0 * (over % 8) as f64;
+    let [x, y, w, h] = [want[0] + step, want[1] - step, want[2], want[3]];
+    let b = free_box(paper, &[stamp_box(paper)], [x, y, w, h]).unwrap_or_else(|| {
+        // larger than the paper: its left and top edges stay on it
+        let y = if h > paper.1 { paper.1 - h } else { y.clamp(0.0, paper.1 - h) };
+        [x.clamp(0.0, (paper.0 - w).max(0.0)), y, w, h]
+    });
+    (b, true)
+}
+
+/// Whether `b` leaves the paper or covers anything in `busy`.
+fn clashes(paper: (f64, f64), busy: &[[f64; 4]], b: [f64; 4]) -> bool {
+    free_box(paper, busy, b) != Some(b)
+}
+
+/// The boxes sheet `id` draws after `change`, each against the point its view or table is placed
+/// by, a view with its title; the change is taken back.
+fn measured(
+    ed: &mut Editor,
+    id: i64,
+    change: impl FnOnce(&mut Editor) -> Result<(), String>,
+) -> Result<Vec<(PlacedKind, [f64; 4])>, String> {
+    let told = (ed.status.clone(), ed.status_sev.clone(), ed.status_cmd, ed.status_entry);
+    change(ed)?;
+    let boxes = compose_doc(ed, id).map(|c| {
+        let tables = ed.model.schedule_places(id).unwrap_or_default();
+        let each = c.placed.iter().filter_map(|p| {
+            let (at, below) = match p.kind {
+                PlacedKind::Viewport(v) => (c.centre_of(v, &ed.model.viewport(v).ok()?), TITLE_H),
+                PlacedKind::Schedule(t) => (tables.iter().find(|x| x.0 == t)?.1.pos, 0.0),
+                PlacedKind::Legend(_) => return None,
+            };
+            Some((p.kind, [p.rect[0] - at.0, p.rect[1] - below - at.1, p.rect[2], p.rect[3] + below]))
+        });
+        each.collect()
+    });
+    let steps = ed.undo_len();
+    // a half drawn line or pick is let go first, as Ctrl+Z does
+    for _ in 0..8 {
+        if ed.drop_last_step() || ed.undo_len() < steps {
+            break;
+        }
+    }
+    (ed.status, ed.status_sev, ed.status_cmd, ed.status_entry) = told;
+    boxes
+}
+
+fn say_overlap(ed: &mut Editor, sheet: i64) {
+    let number = ed.model.sheet(sheet).map(|s| s.number).unwrap_or_default();
+    ed.say(Severity::Warning, crate::tr("sheets.overlap", &[("number", &number)]));
+}
+
+/// Places a view or table chosen without a point: in the middle of the field, or else in the
+/// nearest free room beside what is there.
+fn place_free(st: &mut Sheets, ed: &mut Editor, sheet: i64, p: &Payload, scale: f64) -> Result<(), String> {
+    let paper = paper_of(ed, sheet);
+    let mut at = free_center(paper.0, paper.1);
+    let placed = composed(st, ed, sheet).map(|c| c.placed.clone()).unwrap_or_default();
+    let mut over = false;
+    if !placed.is_empty() {
+        // as the sheet draws it; a table is measured from the top left, where it is cut least
+        let probe = match p {
+            Payload::Schedule(_) => (20.0, paper.1 - 10.0),
+            _ => at,
+        };
+        let own = |ed: &mut Editor, at: (f64, f64)| -> Result<Option<[f64; 4]>, String> {
+            let drawn = measured(ed, sheet, |ed| place(ed, sheet, p, at, scale))?;
+            Ok(drawn.into_iter().find(|d| !placed.iter().any(|o| o.kind == d.0)).map(|d| d.1))
+        };
+        if let Some(mut r) = own(ed, probe)? {
+            let busy = taken(paper, &placed);
+            let mut want = [at.0 + r[0], at.1 + r[1], r[2], r[3]];
+            for _ in 0..3 {
+                let (b, full) = room_for(paper, &busy, want, placed.len());
+                at = (b[0] - r[0], b[1] - r[1]);
+                over = full;
+                // a table lower down is cut shorter and so wider: measured where it lands
+                let Some(real) = own(ed, at)? else { break };
+                r = real;
+                want = [at.0 + r[0], at.1 + r[1], r[2], r[3]];
+                over = full || clashes(paper, &busy, want);
+                if full || !over {
+                    break;
+                }
+            }
+        }
+    }
+    place(ed, sheet, p, at, scale)?;
+    if over {
+        say_overlap(ed, sheet);
+    }
+    Ok(())
+}
+
+/// The box table `key` would be drawn in with its corner at `at`, mm; its rows are read once.
+fn table_box(st: &mut Sheets, ed: &Editor, sheet: i64, key: &str, at: [f64; 2]) -> Option<[f64; 4]> {
+    let def = ed.model.sheet(sheet).ok()?;
+    let of = (sheet, ed.revision, key.to_string());
+    let table = match &st.drag_table {
+        Some((o, t)) if *o == of => t.clone(),
+        _ => {
+            let t = Rc::new(with_doc_ctx(ed, |c| io::table_on(&ed.model, &def, key, c)));
+            st.drag_table = Some((of, t.clone()));
+            t
+        }
+    };
+    with_doc_ctx(ed, |c| io::drawn_box(&ed.model, &def, table.as_ref().as_ref(), key, at, c))
+}
+
+/// Levels with elements that no sheet shows in plan, in a project that has plans on sheets.
+pub(super) fn levels_off_sheets(ed: &Editor) -> Vec<String> {
+    let mut shown: Vec<i64> = vec![];
+    for (id, def) in ed.model.sheets().unwrap_or_default() {
+        // one plan of a drawing set may stand for several typical floors
+        let typical: Vec<i64> = def
+            .fields
+            .get(ddc_model::DSET_LEVELS)
+            .map(|v| v.split(',').filter_map(|t| t.trim().parse().ok()).collect())
+            .unwrap_or_default();
+        for (_, v) in ed.model.viewports(id).unwrap_or_default() {
+            if let ViewRef::Plan { level, .. } = v.view {
+                shown.push(level);
+                if typical.contains(&level) {
+                    shown.extend(&typical);
+                }
+            }
+        }
+    }
+    if shown.is_empty() {
+        return vec![];
+    }
+    let empty = |id: i64| !ed.model.level_has_elements(id).unwrap_or(false) || !ed.model.level_is_storey(id).unwrap_or(false);
+    let all = ed.model.level_list().unwrap_or_default();
+    all.into_iter().filter(|l| !shown.contains(&l.0) && !empty(l.0)).map(|l| l.1).collect()
+}
+
+/// Sheets a view or table on sheet `from` can be carried to.
+fn other_sheets(ed: &Editor, from: i64) -> Vec<(i64, String)> {
+    let all = ed.model.sheets().unwrap_or_default();
+    all.into_iter().filter(|s| s.0 != from).map(|(id, d)| (id, format!("{}  {}", d.number, d.name))).collect()
+}
+
+/// The "Move to sheet" block of a context menu; the sheet chosen.
+fn move_menu(ui: &mut egui::Ui, th: &Theme, ru: bool, sheets: &[(i64, String)]) -> Option<i64> {
+    let mut to = None;
+    ui.label(RichText::new(msg(ru, "sheets.move.to", &[])).color(th.c("text.secondary")));
+    egui::ScrollArea::vertical().max_height(LIST_H).show(ui, |ui| {
+        for (id, name) in sheets {
+            let icon = crate::ctx_menu::verb_icon("open");
+            if menu_item_icon(ui, th, icon, name, "", MenuTone::Normal, true).clicked() {
+                to = Some(*id);
+                ui.close();
+            }
+        }
+    });
+    to
+}
+
+/// Carries views and tables of sheet `from` to sheet `to` in one undo step and shows them there.
+/// Each keeps its place on the paper if that is free.
+fn move_to_sheet(st: &mut Sheets, ed: &mut Editor, ru: bool, from: i64, items: &[PlacedKind], to: i64) {
+    let Ok(src) = composed(st, ed, from) else { return };
+    let paper = paper_of(ed, to);
+    let there = composed(st, ed, to).map(|c| c.placed.clone()).unwrap_or_default();
+    let tables_of = ed.model.schedule_places(from).unwrap_or_default();
+    let (mut views, mut tables, mut old) = (vec![], vec![], vec![]);
+    for kind in items {
+        match kind {
+            PlacedKind::Viewport(v) => match ed.model.viewport(*v) {
+                Ok(d) if d.sheet == from => {
+                    views.push((*v, free_center(paper.0, paper.1)));
+                    old.push((*kind, src.centre_of(*v, &d)));
+                }
+                _ => continue,
+            },
+            PlacedKind::Schedule(s) => match tables_of.iter().find(|x| x.0 == *s) {
+                Some(x) => {
+                    tables.push((*s, (20.0, paper.1 - 10.0)));
+                    old.push((*kind, x.1.pos));
+                }
+                None => continue,
+            },
+            PlacedKind::Legend(_) => continue,
+        }
+    }
+    if old.is_empty() {
+        return;
+    }
+    // sizes as the other sheet draws them: a long table is cut differently on smaller paper
+    // and lower down, so what is chosen is measured again where it lands
+    let measure = |ed: &mut Editor, v: &[(i64, (f64, f64))], t: &[(i64, (f64, f64))]| {
+        let (v, t) = (v.to_vec(), t.to_vec());
+        measured(ed, to, |ed| op_in(ed, ru, move |m| m.move_to_sheet(to, &v, &t)))
+    };
+    let mut drawn = match measure(ed, &views, &tables) {
+        Ok(d) => d,
+        Err(e) => {
+            ed.say(Severity::Error, e);
+            return;
+        }
+    };
+    let mut over = false;
+    for _ in 0..3 {
+        let mut busy = taken(paper, &there);
+        let mut full = false;
+        for (kind, at) in &old {
+            let Some((_, r)) = drawn.iter().find(|d| d.0 == *kind) else { continue };
+            let want = [at.0 + r[0], at.1 + r[1], r[2], r[3]];
+            let (b, none) = room_for(paper, &busy, want, busy.len() - 1);
+            busy.push(b);
+            full |= none;
+            let at = (b[0] - r[0], b[1] - r[1]);
+            match kind {
+                PlacedKind::Viewport(v) => views.iter_mut().filter(|x| x.0 == *v).for_each(|x| x.1 = at),
+                PlacedKind::Schedule(s) => tables.iter_mut().filter(|x| x.0 == *s).for_each(|x| x.1 = at),
+                PlacedKind::Legend(_) => {}
+            }
+        }
+        let Ok(real) = measure(ed, &views, &tables) else { break };
+        let mut seen = taken(paper, &there);
+        let mut clash = false;
+        for (kind, _) in &old {
+            let at = match kind {
+                PlacedKind::Viewport(v) => views.iter().find(|x| x.0 == *v).map(|x| x.1),
+                PlacedKind::Schedule(s) => tables.iter().find(|x| x.0 == *s).map(|x| x.1),
+                PlacedKind::Legend(_) => None,
+            };
+            let (Some(at), Some((_, r))) = (at, real.iter().find(|d| d.0 == *kind)) else { continue };
+            let b = [at.0 + r[0], at.1 + r[1], r[2], r[3]];
+            clash |= clashes(paper, &seen, b);
+            seen.push(b);
+        }
+        over = full || clash;
+        if full || !clash {
+            break;
+        }
+        drawn = real;
+    }
+    let moved: Vec<PlacedKind> = old.iter().map(|x| x.0).collect();
+    if let Err(e) = op_in(ed, ru, move |m| m.move_to_sheet(to, &views, &tables)) {
+        ed.say(Severity::Error, e);
+        return;
+    }
+    open_sheet(st, to);
+    st.sel = moved;
+    let number = ed.model.sheet(to).map(|s| s.number).unwrap_or_default();
+    ed.say(Severity::Info, msg(ru, "sheets.move.done", &[("number", &number)]));
+    if over {
+        say_overlap(ed, to);
+    }
+}
+
+/// Beyond edge snapping: a dragged view lines up with another view of the same scale by
+/// the model itself (plans in both directions, sections and elevations by height).
+fn model_snap(
+    placed: &[io::Placed],
+    vps: &[(i64, ViewportDef)],
+    items: &[PlacedKind],
+    raw: [f64; 2],
+    tol: f64,
+    (mut out, mut guides): ([f64; 2], Vec<(bool, f64)>),
+) -> ([f64; 2], Vec<(bool, f64)>) {
+    let plan = |kind: PlacedKind| match kind {
+        PlacedKind::Viewport(v) => vps.iter().find(|x| x.0 == v).and_then(|x| match x.1.view {
+            ViewRef::Plan { .. } => Some(true),
+            ViewRef::View(_) => Some(false),
+            ViewRef::View3d(_) => None,
+        }),
+        _ => None,
+    };
+    let Some(m) = placed.iter().find(|p| items.first() == Some(&p.kind)) else {
+        return (out, guides);
+    };
+    let Some(of_plan) = plan(m.kind) else { return (out, guides) };
+    // where the model's zero stands on the paper
+    let zero = |p: &io::Placed, ax: usize| p.rect[ax] + p.rect[ax + 2] / 2.0 - p.model_c[ax] * 1000.0 / p.scale;
+    for ax in usize::from(!of_plan)..2 {
+        let best = placed
+            .iter()
+            .filter(|p| !items.contains(&p.kind) && plan(p.kind) == Some(of_plan) && p.scale == m.scale)
+            .map(|p| (zero(p, ax) - zero(m, ax) - raw[ax], p.rect[ax] + p.rect[ax + 2] / 2.0))
+            .filter(|(e, _)| e.abs() <= tol)
+            .min_by(|a, b| a.0.abs().total_cmp(&b.0.abs()));
+        if let Some((e, line)) = best {
+            out[ax] = raw[ax] + e;
+            guides.retain(|g| g.0 != (ax == 0));
+            guides.push((ax == 0, line));
+        }
+    }
+    (out, guides)
 }
 
 /// Everything that can be placed: level plans, sections/elevations, schedules.
@@ -1209,7 +1624,7 @@ fn layer_color(t: &Tokens, layer: usize) -> Color32 {
         // hatching is a light hairline under the cut outline, as on paper
         "Hatch" => t.text_dim.gamma_multiply(0.5),
         "Grid" | "Levels" | "Dims" => t.text_dim,
-        "Projection" => t.projected,
+        "Projection" | "Unbuilt" => t.projected,
         "Beyond" => t.beyond,
         _ => t.cut,
     }
@@ -1222,8 +1637,8 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool) {
 
 fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut Sheets) {
     let Some(id) = st.active else { return };
-    let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
-    crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
+    let (rect, resp) = ui.allocate_exact_size(ui.available_size(), crate::shell::pane_focus::CANVAS);
+    crate::shell::pane_focus::land_canvas(ui, &resp);
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 0.0, t.viewport);
     let Ok(def) = ed.model.sheet(id) else {
@@ -1264,6 +1679,9 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         st.cam = Some(fit());
     }
     let (_, mut cen, mut k) = st.cam.unwrap_or_else(fit);
+    if let Some((c, s)) = st.trails.frame(ui, &resp, id, (ddc_geom::v2(cen[0], cen[1]), f64::from(k))) {
+        (cen, k) = ([c.x, c.y], s as f32);
+    }
     // wheel zooms to the cursor, middle button pans
     // the left drag on empty paper pans in the classic scheme only, as in the other 2D views
     let old_left = st.pan && resp.dragged_by(egui::PointerButton::Primary);
@@ -1302,6 +1720,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
     painter.rect_filled(paper, 0.0, t.paper);
 
     let vps: Vec<(i64, ViewportDef)> = ed.model.viewports(id).unwrap_or_default();
+    let drawn = drawn_at(&c, &vps);
     let vp_index = |vid: i64| vps.iter().position(|v| v.0 == vid);
     let moving: Vec<PlacedKind> = st
         .drag
@@ -1415,7 +1834,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
     // active viewport: crop frame and side handles
     let act = st.active_vp.and_then(|v| {
         let p = placed_of(PlacedKind::Viewport(v))?;
-        let def = vps.iter().find(|x| x.0 == v)?.1.clone();
+        let def = drawn.iter().find(|x| x.0 == v)?.1.clone();
         Some((v, p.clone(), def))
     });
     // the selection belongs to one viewport: without it Delete has nothing to take
@@ -1474,12 +1893,12 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
     redline::draw_open(ed, id, &to_s, &painter);
     // a markup being drawn owns the clicks and keys
     if st.redline.is_some() {
-        redline::canvas(ui, ed, st, id, &resp, &to_m, &to_s, &painter, ru);
+        redline::canvas(ui, ed, st, id, &c.placed, &resp, &to_m, &to_s, &painter, ru);
         return;
     }
     // a revision cloud being drawn owns the clicks and keys
     if st.cloud.is_some() {
-        rev_cloud::canvas(ui, ed, st, &resp, &c.placed, &vps, &to_m, &to_s, &painter, t.accent, ru);
+        rev_cloud::canvas(ui, ed, st, &resp, &c.placed, &drawn, &to_m, &to_s, &painter, t.accent, ru);
         return;
     }
     let press = ui.input(|i| i.pointer.press_origin());
@@ -1520,10 +1939,13 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
             if !st.sel.contains(&kind) {
                 st.sel = vec![kind];
             }
+            // the grabbed one leads: snapping and alignment go by it
+            let mut items = st.sel.clone();
+            items.sort_by_key(|i| *i != kind);
             st.drag = Some(Drag {
                 start: to_m(p),
                 delta: [0.0, 0.0],
-                items: st.sel.clone(),
+                items,
             });
         } else {
             st.pan = left_pans;
@@ -1550,7 +1972,8 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                 let (dl, guides) = if mods.alt {
                     (raw, vec![])
                 } else {
-                    snap(&c.placed, &g.items, raw, [pw, ph], 8.0 / k as f64)
+                    let tol = 8.0 / k as f64;
+                    model_snap(&c.placed, &drawn, &g.items, raw, tol, snap(&c.placed, &g.items, raw, [pw, ph], tol))
                 };
                 g.delta = dl;
                 st.guides = guides;
@@ -1582,7 +2005,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         }
         if let Some(g) = st.drag.take() {
             if g.delta[0].abs() + g.delta[1].abs() > 1e-3 {
-                commit_move(ed, id, &g.items, g.delta);
+                commit_move(ed, id, &c, &g.items, g.delta);
             }
         }
     }
@@ -1603,6 +2026,27 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
     if let Some((_, pl, def)) = &act {
         st.ann.draw(ed, &painter, &|q| to_s(sheet_at(pl, def, q)), t);
         st.ann.show_menu(ui, ed, ann_r(pl, k));
+    }
+    if act.is_none() {
+        if let Some(p) = resp.secondary_clicked().then(|| resp.interact_pointer_pos()).flatten() {
+            match hit(p) {
+                Some(kind) if !st.sel.contains(&kind) => st.sel = vec![kind],
+                Some(_) => {}
+                None => st.sel.clear(),
+            }
+        }
+        let movable = st.sel.iter().any(|k| !matches!(k, PlacedKind::Legend(_)));
+        let sheets = if movable { other_sheets(ed, id) } else { vec![] };
+        if !sheets.is_empty() {
+            let th = ddc_ui::theme::of(ui.ctx());
+            let mut to = None;
+            resp.context_menu(|ui| to = move_menu(ui, &th, ru, &sheets));
+            if let Some(to) = to {
+                let items = st.sel.clone();
+                move_to_sheet(st, ed, ru, id, &items, to);
+                return;
+            }
+        }
     }
     if resp.clicked() && act.is_none() {
         if let Some(p) = resp.interact_pointer_pos() {
@@ -1657,10 +2101,16 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         }
         st.crop = None;
     }
-    if keys_free && act.is_none() && !st.sel.is_empty() && (hover.is_some() || resp.has_focus()) {
+    if keys_free && act.is_none() && !st.sel.is_empty() && (hover.is_some() || crate::shell::pane_focus::canvas_focused(&resp)) {
         if ui.input(|i| i.key_pressed(egui::Key::Delete)) {
             let (mut vs, mut ss, mut legs) = (vec![], vec![], vec![]);
-            for kind in std::mem::take(&mut st.sel) {
+            // an undo can take away something still selected: it must not refuse the rest
+            let here = |k: &PlacedKind| match k {
+                PlacedKind::Viewport(v) => ed.model.viewport(*v).is_ok_and(|d| d.sheet == id),
+                PlacedKind::Schedule(s) => ed.model.schedule_places(id).is_ok_and(|v| v.iter().any(|x| x.0 == *s)),
+                PlacedKind::Legend(l) => ed.model.legend_places(id).is_ok_and(|v| v.iter().any(|x| x.id == *l)),
+            };
+            for kind in std::mem::take(&mut st.sel).into_iter().filter(here) {
                 match kind {
                     PlacedKind::Viewport(v) => vs.push(v),
                     PlacedKind::Schedule(s) => ss.push(s),
@@ -1695,7 +2145,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
             }
         });
         if nd != [0.0, 0.0] {
-            commit_move(ed, id, &st.sel.clone(), nd);
+            commit_move(ed, id, &c, &st.sel.clone(), nd);
         }
     }
 
@@ -1789,7 +2239,15 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
     // drag from the browser
     if let (Some(pl), Some(h)) = (resp.dnd_hover_payload::<Payload>(), hover) {
         let s = Stroke::new(1.5, t.accent);
-        let r = Rect::from_center_size(h, Vec2::new(120.0, 80.0));
+        // a table hangs from the point it is dropped at, a view stands around it
+        let size = Vec2::new(120.0, 80.0);
+        let r = match &*pl {
+            Payload::Schedule(key) => match table_box(st, ed, id, key, to_m(h)) {
+                Some(b) => Rect::from_two_pos(to_s([b[0], b[1]]), to_s([b[0] + b[2], b[1] + b[3]])),
+                None => Rect::from_min_size(h, size),
+            },
+            _ => Rect::from_center_size(h, size),
+        };
         let pts = [
             r.left_top(),
             r.right_top(),
@@ -1847,17 +2305,18 @@ fn run_steps(ed: &mut Editor, steps: Vec<Step>) {
         return;
     }
     if let Err(e) = ed.apply_ext(crate::mass_tools::steps_rec("undo.sheet.items", steps)) {
-        ed.say(Severity::Error, e.to_string());
+        ed.say(Severity::Error, e.in_words());
     }
 }
 
-fn commit_move(ed: &mut Editor, sheet: i64, items: &[PlacedKind], d: [f64; 2]) {
+fn commit_move(ed: &mut Editor, sheet: i64, c: &Composed, items: &[PlacedKind], d: [f64; 2]) {
     let (mut moves, mut sched, mut legs) = (vec![], vec![], vec![]);
     for kind in items {
         match kind {
             PlacedKind::Viewport(v) => {
                 if let Ok(def) = ed.model.viewport(*v) {
-                    moves.push((*v, (def.center.0 + d[0], def.center.1 + d[1])));
+                    let at = c.centre_of(*v, &def);
+                    moves.push((*v, (at.0 + d[0], at.1 + d[1])));
                 }
             }
             PlacedKind::Schedule(s) => {
@@ -2268,19 +2727,20 @@ fn bar_item(
         }
         Item::Scale => {
             if let Some((vid, v)) = cx.sel_vp {
-                let vals = scale_choices(v.scale, false);
-                let labels: Vec<String> = vals.iter().map(|s| scale_label(*s, ru)).collect();
+                let u = ed.tool.units;
+                let vals = scale_choices(v.scale, false, u);
+                let labels: Vec<String> = vals.iter().map(|s| offered_label(*s, ru, u)).collect();
                 let names: Vec<&str> = labels.iter().map(String::as_str).collect();
                 let mut i = vals.iter().position(|s| *s == v.scale).unwrap_or(0);
                 widgets::form::label(ui, th, tr(ru, "shv.scale"), control::DROPDOWN_W);
-                let r = widgets::dropdown(
+                let r = ddc_ui::widgets::field::in_row_named(tr(ru, "shv.scale"), || widgets::dropdown(
                     ui,
                     th,
                     ("sheet.scale", *vid),
                     &mut i,
                     &names,
                     Some(control::BUTTON_MIN_W + space::LG),
-                );
+                ));
                 let changed = r.changed();
                 bar_tip(r, th, ru, it);
                 if changed && vals[i] != v.scale {
@@ -2311,7 +2771,8 @@ fn bar_item(
                     .hint(tr(ru, "shv.view_title"))
                     .width(control::DROPDOWN_W)
                     .show(ui, th);
-                st.title_buf = Some((*vid, buf.clone()));
+                // kept only while it is typed: undo and edits made elsewhere show at once
+                st.title_buf = out.response.has_focus().then(|| (*vid, buf.clone()));
                 bar_tip(out.response, th, ru, it);
                 if out.committed && buf != v.title {
                     let mut nd = v.clone();
@@ -2371,7 +2832,7 @@ fn bar_item(
                 Item::Properties => {
                     st.props = Some(Props::load(ed, cx.def.clone(), st.active));
                 }
-                Item::Print => st.print = Some(Print::new(st.active)),
+                Item::Print => st.print = Some(Print::opened(st.active, st.print_last.as_ref(), ed.project_id())),
                 _ => st.cam = None,
             }
         }
@@ -2388,9 +2849,10 @@ fn reset_crop(ed: &mut Editor, ru: bool, cx: &BarCx, v: i64) {
             let e = io::extent(&view);
             let ec = [(e[0] + e[2]) / 2.0, (e[1] + e[3]) / 2.0];
             let mut nd = d.clone();
+            let at = cx.c.centre_of(v, d);
             nd.center = (
-                d.center.0 + (ec[0] - p.model_c[0]) * 1000.0 / p.scale,
-                d.center.1 + (ec[1] - p.model_c[1]) * 1000.0 / p.scale,
+                at.0 + (ec[0] - p.model_c[0]) * 1000.0 / p.scale,
+                at.1 + (ec[1] - p.model_c[1]) * 1000.0 / p.scale,
             );
             nd.crop = None;
             if let Err(e) = op_in(ed, ru, move |m| m.update_viewport(v, &nd)) {
@@ -2400,17 +2862,36 @@ fn reset_crop(ed: &mut Editor, ru: bool, cx: &BarCx, v: i64) {
     }
 }
 
-/// Scales offered by a scale dropdown: the standard ones, the current custom one first, and
-/// «fit to sheet» (0) first when `with_fit`.
-fn scale_choices(cur: f64, with_fit: bool) -> Vec<f64> {
+/// Scales of a feet and inches project: the architect's (48 is 1/4" = 1'-0") and the engineer's
+/// (240 is 1" = 20').
+const FEET_SCALES: [f64; 20] = [
+    1.0, 2.0, 4.0, 8.0, 12.0, 16.0, 24.0, 32.0, 48.0, 64.0, 96.0, 120.0, 128.0, 192.0, 240.0, 360.0, 384.0, 480.0,
+    600.0, 1200.0,
+];
+
+/// A scale in a dropdown, written as the sheet prints it.
+fn offered_label(s: f64, ru: bool, u: Units) -> String {
+    match u {
+        Units::Imperial if s > 0.0 => io::scale_text(s, lu(u)),
+        _ => scale_label(s, ru),
+    }
+}
+
+/// Scales offered by a scale dropdown: the standard ones of the project units, the current
+/// custom one first, and «fit to sheet» (0) first when `with_fit`.
+fn scale_choices(cur: f64, with_fit: bool, u: Units) -> Vec<f64> {
+    let standard: &[f64] = match u {
+        Units::Imperial => &FEET_SCALES,
+        Units::Metric => &SCALES,
+    };
     let mut v: Vec<f64> = Vec::new();
     if with_fit {
         v.push(0.0);
     }
-    if cur > 0.0 && !SCALES.contains(&cur) {
+    if cur > 0.0 && !standard.contains(&cur) {
         v.push(cur);
     }
-    v.extend(SCALES);
+    v.extend_from_slice(standard);
     v
 }
 
@@ -2500,6 +2981,66 @@ fn schedule_bar(ui: &mut egui::Ui, th: &Theme, ed: &mut Editor, ru: bool, st: &m
     }
     let editing = h.response.has_focus() || g.response.has_focus();
     st.split_buf = editing.then_some((pid, b));
+    let can = match st.split_can {
+        Some((at, can)) if at == (pid, ed.revision) => can,
+        _ => parts_for(ed, st.active, pid).is_some(),
+    };
+    st.split_can = Some(((pid, ed.revision), can));
+    let label = msg(ru, "sheets.split.sheets", &[]);
+    if can && ddc_ui::widgets::Button::secondary(&label).show(ui, th).clicked() {
+        onto_new_sheets(st, ed, ru, pid);
+    }
+}
+
+/// The parts of the whole table placed as `pid`; a part is not cut again.
+fn parts_for(ed: &Editor, from: Option<i64>, pid: i64) -> Option<(ddc_model::SheetDef, Vec<io::Part>)> {
+    let key = ed.model.schedule_place_key(pid).ok().filter(|k| !k.contains('@'))?;
+    let def = ed.model.sheet(from?).ok()?;
+    let mut parts = with_doc_ctx(ed, |c| io::split_over(&ed.model, &def, &key, c)).filter(|p| !p.is_empty())?;
+    // rows added later go on in the last part
+    if let Some(last) = parts.last_mut().filter(|p| p.key != key) {
+        if let Some(cut) = last.key.rfind('-') {
+            last.key.truncate(cut + 1);
+            last.key.push_str("99999");
+        }
+    }
+    Some((def, parts))
+}
+
+/// A table put onto new sheets like this one, right after it, cut between rows and columns as a
+/// drawing set cuts it: one undo step.
+fn onto_new_sheets(st: &mut Sheets, ed: &mut Editor, ru: bool, pid: i64) {
+    let Some((from, (mut def, parts))) = st.active.and_then(|f| Some((f, parts_for(ed, Some(f), pid)?))) else { return };
+    def.fields.remove(ddc_model::DSET_FIELD);
+    let before: Vec<i64> = ed.model.sheets().unwrap_or_default().iter().map(|s| s.0).collect();
+    let done = op_in(ed, ru, move |m| {
+        let mut made = vec![];
+        for page in 0..=parts.iter().map(|p| p.page).max().unwrap_or(0) {
+            let mut d = def.clone();
+            d.number = m.next_sheet_number()?;
+            let taken: Vec<String> = m.sheets()?.into_iter().map(|s| s.1.name).collect();
+            d.name = (2..).map(|k| format!("{} {k}", def.name)).find(|n| !taken.contains(n)).unwrap_or_default();
+            let sheet = m.add_sheet(&d)?;
+            made.push(sheet);
+            for p in parts.iter().filter(|p| p.page == page) {
+                m.add_schedule_place(&SchedulePlace { sheet, schedule: p.key.clone(), pos: p.pos })?;
+            }
+        }
+        let mut order: Vec<i64> = m.sheets()?.into_iter().map(|s| s.0).filter(|s| !made.contains(s)).collect();
+        let after = order.iter().position(|s| *s == from).map_or(order.len(), |k| k + 1);
+        order.splice(after..after, made);
+        m.reorder_sheets(&order)?;
+        m.delete_sheet_items(&[], &[pid])
+    });
+    if let Err(e) = done {
+        ed.say(Severity::Error, e);
+        return;
+    }
+    let all = ed.model.sheets().unwrap_or_default();
+    if let Some((id, d)) = all.into_iter().find(|s| !before.contains(&s.0)) {
+        open_sheet(st, id);
+        ed.say(Severity::Info, msg(ru, "sheets.move.done", &[("number", &d.number)]));
+    }
 }
 
 /// The levels the selected schedule lists: the whole building or the ticked ones.
@@ -2573,11 +3114,12 @@ fn place_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, sheet: i64, p: &
         ui.add_space(space::SM);
         ui.horizontal(|ui| {
             ui.label(tr(ru, "shv.scale"));
-            let vals = scale_choices(0.0, true);
-            let labels: Vec<String> = vals.iter().map(|s| scale_label(*s, ru)).collect();
+            let u = ed.tool.units;
+            let vals = scale_choices(0.0, true, u);
+            let labels: Vec<String> = vals.iter().map(|s| offered_label(*s, ru, u)).collect();
             let names: Vec<&str> = labels.iter().map(String::as_str).collect();
             let mut i = vals.iter().position(|s| *s == p.scale).unwrap_or(0);
-            let r = ddc_ui::widgets::dropdown(ui, &th, "sheet.place.scale", &mut i, &names, None);
+            let r = ddc_ui::widgets::field::in_row_named(tr(ru, "shv.scale"), || ddc_ui::widgets::dropdown(ui, &th, "sheet.place.scale", &mut i, &names, None));
             if r.changed() {
                 p.scale = vals[i];
             }
@@ -2589,8 +3131,7 @@ fn place_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, sheet: i64, p: &
                     .then_some(tr(ru, "shv.no_views_to_place"));
             if kit::primary_action(ui, tr(ru, "shv.place"), why) {
                 if let Some((pl, ..)) = items.get(p.pick) {
-                    let (w, h) = paper_of(ed, sheet);
-                    if let Err(e) = place(ed, sheet, pl, free_center(w, h), p.scale) {
+                    if let Err(e) = with(|st| place_free(st, ed, sheet, pl, p.scale)) {
                         ed.say(Severity::Error, e);
                     }
                 }
@@ -2899,6 +3440,7 @@ fn browser_in(
     if sec.open {
         // 0 open, 1 properties, 2 up, 3 down, 4 delete
         let mut act: Option<(i64, u8)> = None;
+        let mut carry: Option<(i64, PlacedKind, i64)> = None;
         for (id, d) in &sheets {
             let on = st.active == Some(*id);
             let n = counts.iter().find(|c| c.0 == *id).map_or(0, |c| c.1);
@@ -2948,7 +3490,7 @@ fn browser_in(
                         th,
                         icons,
                         Some("plan-view"),
-                        (name.as_str(), format!("1:{}", v.scale).as_str()),
+                        (name.as_str(), offered_label(v.scale, ru, ed.tool.units).as_str()),
                         (st.sel.contains(&kind), 1, Sense::click()),
                     );
                     if r.clicked() {
@@ -2957,6 +3499,10 @@ fn browser_in(
                     if r.double_clicked() {
                         st.active_vp = Some(vid);
                     }
+                    let to = other_sheets(ed, *id);
+                    if !to.is_empty() {
+                        r.context_menu(|ui| carry = move_menu(ui, th, ru, &to).map(|t| (*id, kind, t)).or(carry));
+                    }
                 }
                 for (pid, p) in ed.model.schedule_places(*id).unwrap_or_default() {
                     let kind = PlacedKind::Schedule(pid);
@@ -2964,8 +3510,13 @@ fn browser_in(
                     let sel = st.sel.contains(&kind);
                     let icon = Some("table");
                     let it = (&*name, tr(ru, "shv.schedule_2"));
-                    if brow(ui, th, icons, icon, it, (sel, 1, Sense::click())).clicked() {
+                    let r = brow(ui, th, icons, icon, it, (sel, 1, Sense::click()));
+                    if r.clicked() {
                         st.sel = vec![kind];
+                    }
+                    let to = other_sheets(ed, *id);
+                    if !to.is_empty() {
+                        r.context_menu(|ui| carry = move_menu(ui, th, ru, &to).map(|t| (*id, kind, t)).or(carry));
                     }
                 }
             }
@@ -2974,6 +3525,9 @@ fn browser_in(
         let tip = tr(ru, "sheet_place.new_sheet_tip");
         if crate::shell::panels::browser_sec::add_row(ui, th, tr(ru, "shv.new_sheet"), tip) {
             st.props = Some(Props::new_with(ed, ru, st.active));
+        }
+        if let Some((from, kind, to)) = carry {
+            move_to_sheet(st, ed, ru, from, &[kind], to);
         }
         match act {
             Some((id, 0)) => open_sheet(st, id),
@@ -3029,8 +3583,7 @@ fn browser_in(
                 }
                 let r = r.on_hover_text(tr(ru, "shv.drag_onto_the_sheet_or_double_clic"));
                 if r.double_clicked() {
-                    let (w, h) = paper_of(ed, sheet);
-                    if let Err(e) = place(ed, sheet, &pl, free_center(w, h), 0.0) {
+                    if let Err(e) = place_free(st, ed, sheet, &pl, 0.0) {
                         ed.say(Severity::Error, e);
                     }
                 }
@@ -3073,7 +3626,7 @@ fn browser_in(
                 if menu_item_icon(ui, th, print_icon, tr(ru, "shv.print"), "", MenuTone::Normal, true)
                     .clicked()
                 {
-                    let mut p = Print::new(st.active);
+                    let mut p = Print::opened(st.active, st.print_last.as_ref(), ed.project_id());
                     p.range = 3;
                     p.set = Some(*id);
                     st.print = Some(p);
@@ -3324,7 +3877,7 @@ fn cmd_issue(app: &mut EditorApp) {
         offer_sheets(app);
         return;
     }
-    let i = issue::Issue::new(&app.ed, active());
+    let i = issue::Issue::opened(&app.ed, active(), with(|s| s.issue_last));
     with(|s| s.issue = Some(i));
 }
 
@@ -3418,7 +3971,7 @@ fn cmd_print(app: &mut EditorApp) {
         offer_sheets(app);
         return;
     }
-    with(|s| s.print = Some(Print::new(s.active)));
+    with(|s| s.print = Some(Print::opened(s.active, s.print_last.as_ref(), app.ed.project_id())));
 }
 
 /// Plan sheets for every level with elements, at once: the assistant's `create_drawing_set`
@@ -3567,6 +4120,8 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     if let Some(mut p) = with(|s| s.print.take()) {
         if print_window(ctx, app, ru, &mut p) {
             with(|s| s.print = Some(p));
+        } else {
+            with(|s| s.print_last = Some(p.prefs(app.ed.project_id())));
         }
     }
     if let Some(mut e) = with(|s| s.stamp.take()) {
@@ -3577,6 +4132,8 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     if let Some(mut i) = with(|s| s.issue.take()) {
         if issue::issue_window(ctx, app, ru, &mut i) {
             with(|s| s.issue = Some(i));
+        } else {
+            with(|s| s.issue_last = Some(i.target(app.ed.project_id())));
         }
     }
     if let Some(mut d) = with(|s| s.dset.take()) {
@@ -3792,6 +4349,26 @@ pub(crate) fn build_demo(
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_sheet_exported_alone_keeps_its_place_in_the_project() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let ids: Vec<i64> = ["A-101", "A-102"]
+            .iter()
+            .map(|n| {
+                let mut d = SheetDef::new(n, "s");
+                d.standard = "gost".into();
+                ed.model.add_sheet(&d).unwrap()
+            })
+            .collect();
+        let words = |p: &ExportPage| {
+            let text = |m: &Mark| if let Mark::Text { s, .. } = m { Some(s.clone()) } else { None };
+            p.drawing.marks.iter().filter_map(|(_, m)| text(m)).collect::<Vec<_>>()
+        };
+        let both = export_pages(&ed, &ids).unwrap();
+        let alone = export_pages(&ed, &ids[1..]).unwrap();
+        assert_eq!(words(&alone[0]), words(&both[1]));
+    }
+
     /// #74: a computed room perimeter prints to the millimetre, like the wall lengths beside it.
     #[test]
     fn printed_lengths_are_whole_millimetres() {
@@ -3964,6 +4541,35 @@ mod tests {
     }
 
     #[test]
+    fn a_schedule_on_a_sheet_takes_the_decimal_mark_of_the_document_language() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let level = ed.model.add_level("L1", 0.0).unwrap();
+        ed.level = level;
+        let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+        let wall_type = ed.model.add_wall_type("W", &[layer]).unwrap();
+        ed.model
+            .add_walls(&[ddc_model::WallSpec {
+                a: (0.0, 0.0),
+                b: (5.0, 0.0),
+                level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type,
+                offset0: Some(0.0),
+            }])
+            .unwrap();
+        let _ = ed.model.set_document_lang(Some("de")).unwrap();
+        ed.reload().unwrap();
+        let ui = crate::units::ui_decimal_mark();
+        for t in [schedule_table(&ed, "walls"), printed_table(&ed, "walls")] {
+            let cells: Vec<String> = t.unwrap().rows.concat();
+            assert!(cells.iter().any(|c| c == "15,00"), "{cells:?}");
+            assert!(!cells.iter().any(|c| c == "15.00"), "{cells:?}");
+        }
+        assert_eq!(crate::units::ui_decimal_mark(), ui, "the interface keeps its own");
+    }
+
+    #[test]
     fn free_spot_avoids_what_is_placed() {
         assert_eq!(free_spot(420.0, 297.0, &[]), (30.0, 282.0));
         let (x, y) = free_spot(420.0, 297.0, &[[20.0, 200.0, 150.0, 90.0]]);
@@ -4007,6 +4613,23 @@ mod tests {
         ed.model.topic_edit(id, &TopicEdit { status: Some("resolved".into()), ..TopicEdit::default() }).unwrap();
         assert!(!printed("resolved.pdf"), "a resolved markup does not print");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// "Open markups" switched off leaves them out of the files.
+    #[test]
+    fn open_markups_can_be_left_out() {
+        use ddc_model::{Markup, MarkupKind, MarkupSpace};
+        let mut ed = Editor::new_in_memory().unwrap();
+        let a = ed.model.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
+        let cloud = Markup::new(MarkupKind::Cloud, MarkupSpace::Sheet(a), vec![[20.0, 20.0, 0.0], [90.0, 60.0, 0.0]]);
+        ed.model.markup_add("Check", "Ann", &[cloud], &[]).unwrap();
+        let items = |ed: &Editor| export_pages(ed, &[a]).unwrap()[0].page().items.len();
+        let with_them = items(&ed);
+        print::set_open_markups(false);
+        let without = items(&ed);
+        let fresh = Print::new(None).markups;
+        print::set_open_markups(true);
+        assert!(without < with_them && !fresh, "{without} {with_them}");
     }
 
     #[test]
@@ -4423,16 +5046,26 @@ mod tests {
 
     #[test]
     fn scale_choices_keep_a_custom_scale_and_fit() {
-        let std = scale_choices(100.0, false);
+        let std = scale_choices(100.0, false, Units::Metric);
         assert_eq!(std, SCALES.to_vec());
-        let custom = scale_choices(333.0, false);
+        let custom = scale_choices(333.0, false, Units::Metric);
         assert_eq!(custom[0], 333.0);
         assert_eq!(custom.len(), SCALES.len() + 1);
-        let fit = scale_choices(0.0, true);
+        let fit = scale_choices(0.0, true, Units::Metric);
         assert_eq!(fit[0], 0.0);
         assert_eq!(fit.len(), SCALES.len() + 1);
         assert_eq!(scale_label(0.0, false), tr(false, "shv.fit_to_sheet"));
         assert_eq!(scale_label(50.0, true), "1:50");
+    }
+
+    #[test]
+    fn a_feet_project_offers_and_names_its_own_scales() {
+        let offered = scale_choices(48.0, false, Units::Imperial);
+        assert_eq!(offered, FEET_SCALES.to_vec(), "1/4 inch to the foot is a standard one");
+        assert_eq!(offered_label(48.0, false, Units::Imperial), "1/4\" = 1'-0\"");
+        assert_eq!(offered_label(240.0, false, Units::Imperial), "1\" = 20'");
+        assert_eq!(offered_label(48.0, false, Units::Metric), "1:48");
+        assert_eq!(scale_choices(100.0, false, Units::Imperial)[0], 100.0, "a metric scale in use stays offered");
     }
 
     #[test]

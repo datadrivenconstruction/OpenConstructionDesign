@@ -511,7 +511,7 @@ fn curtain_window(m: &Model, id: i64) -> Result<crate::curtain_edit::CurtainEdit
     let l = m.curtain_layout(id)?;
     let (axis, e) = crate::edit_bind::curtain_start(m.curtain_edit(id)?, &l)
         .ok_or_else(|| Error::Invalid(format!("curtain wall {id} has no axis")))?;
-    Ok(crate::curtain_edit::CurtainEditor { axis, e, sel: vec![], sel_seg: None, status: None, line: None })
+    Ok(crate::curtain_edit::CurtainEditor::new(axis, e))
 }
 
 /// Runs `f` on the curtain window and saves its edit as the window does, if anything changed.
@@ -1087,19 +1087,34 @@ pub fn roof_form_args(p: Preset) -> (f64, Option<f64>, f64) {
     }
 }
 
-/// The one model call of a roof form preset (the ribbon tools and `elem_set` roof.form).
-pub fn roof_form_apply(m: &mut Model, id: i64, p: Preset) -> Result<(), Error> {
+/// As [`roof_form_args`] for roof `id`, for the buttons and `form` without a number: a plain roof
+/// with one slope keeps it.
+fn roof_form_kept(m: &Model, id: i64, p: Preset) -> (f64, Option<f64>, f64) {
     let (slope, upper, brk) = roof_form_args(p);
+    let broken = matches!(p, Preset::Mansard | Preset::Gambrel);
+    let own = match m.roof(id).map(|s| s.kind) {
+        Ok(RoofKind::Footprint { slopes, mansard: None, .. }) if !broken => {
+            let mut it = slopes.into_iter().flatten();
+            it.next().filter(|first| it.all(|x| (x - first).abs() < 1e-9))
+        }
+        _ => None,
+    };
+    (own.unwrap_or(slope), upper, brk)
+}
+
+/// The model call of a roof form button; `elem_set` roof.form without a number stores the same.
+pub fn roof_form_apply(m: &mut Model, id: i64, p: Preset) -> Result<(), Error> {
+    let (slope, upper, brk) = roof_form_kept(m, id, p);
     m.apply_roof_preset(id, p, slope, upper, brk)
 }
 
 /// Whether the preset would leave the roof as it is (the ribbon says so instead of failing).
 pub fn roof_form_is_current(m: &Model, id: i64, p: Preset) -> bool {
-    let (slope, upper, brk) = roof_form_args(p);
+    let (slope, upper, brk) = roof_form_kept(m, id, p);
     m.roof_preset_is_current(id, p, slope, upper, brk).unwrap_or(false)
 }
 
-/// The preset whose slopes and mansard the roof has exactly, else custom.
+/// The preset whose form the roof has, at its own slope; custom for unequal slopes.
 fn roof_form_get(m: &Model, id: i64) -> Result<String, Error> {
     let spec = m.roof(id)?;
     let RoofKind::Footprint { ring, slopes, mansard } = &spec.kind else {
@@ -1107,21 +1122,21 @@ fn roof_form_get(m: &Model, id: i64) -> Result<String, Error> {
     };
     let pts: Vec<_> = ring.iter().map(|p| ddc_geom::v2(p.0, p.1)).collect();
     let made = |p: Preset| {
-        let (slope, upper, brk) = roof_form_args(p);
+        let (slope, upper, brk) = roof_form_kept(m, id, p);
         roof_shape::preset(&pts, p, slope, upper, brk) == (slopes.clone(), *mansard)
     };
     Ok(Preset::ALL.into_iter().find(|p| made(*p)).map_or("custom", |p| p.name()).into())
 }
 
 /// `form` with its numbers: the preset word, then slope, upper slope and break height when given.
-fn roof_form_words(t: &str) -> Result<(Preset, (f64, Option<f64>, f64)), Error> {
+fn roof_form_words(m: &Model, id: i64, t: &str) -> Result<(Preset, (f64, Option<f64>, f64)), Error> {
     let mut w = t.split(|c: char| c.is_whitespace() || c == ',').filter(|x| !x.is_empty());
     let p = word(w.next().unwrap_or(""), &Preset::ALL, Preset::name)?;
     let nums: Vec<f64> = w
         .map(ddc_model::num_text::parse_invariant)
         .collect::<Option<_>>()
         .ok_or_else(|| Error::Invalid(format!("'{}': numbers after the form are slope, upper slope, break height", t.trim())))?;
-    let (mut slope, mut upper, mut brk) = roof_form_args(p);
+    let (mut slope, mut upper, mut brk) = roof_form_kept(m, id, p);
     let broken = matches!(p, Preset::Mansard | Preset::Gambrel);
     if nums.len() > if broken { 3 } else { 1 } {
         return bad(format!("{}: at most {} numbers", p.name(), if broken { "3 (slope, upper slope, break height)" } else { "1 (slope)" }));
@@ -1151,7 +1166,7 @@ fn roof_form_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     match t.trim().to_lowercase().as_str() {
         "custom" => Ok(()),
         _ => {
-            let (p, (slope, upper, brk)) = roof_form_words(t)?;
+            let (p, (slope, upper, brk)) = roof_form_words(m, id, t)?;
             // Typing the form the roof has is no change and no undo step.
             if m.roof_preset_is_current(id, p, slope, upper, brk)? {
                 return Ok(());
@@ -1751,7 +1766,7 @@ pub static FIELDS: &[Field] = &[
         }),
     field!("roof", "mansard", "list", "[height m, upper slope deg or none]", ["mansard_h", "mansard_deg"],
         roof_mansard_get, roof_mansard_set),
-    field!("roof", "form", "choice", "gable, hip, shed, mansard or gambrel as the roof form tools set it, optionally with numbers: hip 35 (slope deg), mansard 70 25 1.5 (slope, upper slope deg, break height m); custom keeps the slopes", [],
+    field!("roof", "form", "choice", "gable, hip, shed, mansard or gambrel as the roof form tools set it, optionally with numbers: hip 35 (slope deg), mansard 70 25 1.5 (slope, upper slope deg, break height m); without a number a roof of one slope keeps it; custom keeps the slopes", [],
         roof_form_get, roof_form_set),
     inside!("roof", "a", "point", "m", ["ax", "ay"], Model::roof, Model::update_roof, kind, RoofKind::Extrusion { a, .. } => a),
     inside!("roof", "b", "point", "m", ["bx", "by"], Model::roof, Model::update_roof, kind, RoofKind::Extrusion { b, .. } => b),
@@ -1867,6 +1882,9 @@ pub static FIELDS: &[Field] = &[
     level!("col", Model::column, Model::update_column),
     opt_level!("col", "top_level", top_level, Model::column, Model::update_column),
     plain!("col", "structural", "yesno", "", ["structural"], Model::column, Model::update_column, structural),
+    field!("col", "limits_rooms", "yesno", "", [],
+        |m, id| Ok(m.column_limits_rooms(id)?.text()),
+        |m, id, t| { let on: bool = read(t)?; m.set_column_limits_rooms(id, on) }),
     plain!("col", "top_at", "point", "m, none is upright", ["top_at", "tx", "ty"], Model::column, Model::update_column, top_at),
     level!("beam", Model::beam, Model::update_beam),
     opt_level!("beam", "top_level", top_level, Model::beam, Model::update_beam),

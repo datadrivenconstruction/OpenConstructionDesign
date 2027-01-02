@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "ردیف {row}: بخشی از نقشه به نام {part} وجود ندارد",
  "dwg_layers.err.value": "{part}: نام، رنگ یا ضخامت خوانده نمی‌شود",
  "cmd.view.dwg_layers": "لایه‌های DWG…",
- "cmd.view.dwg_layers.desc": "نام لایه و ضخامت خط هر بخش از نقشه DWG را تعیین می‌کند."
+ "cmd.view.dwg_layers.desc": "نام لایه و ضخامت خط هر بخش از نقشه DWG را تعیین می‌کند.",
+ "dwg_layers.by_category": "بر اساس دسته",
+ "dwg_layers.by_category_note": "نام خالی لایهٔ آن بخش از نقشه را نگه می‌دارد. پرکردن‌های خاکستری در اینجا سایهٔ خود را نگه می‌دارند.",
+ "dwg_layers.col.category": "دسته",
+ "dwg_layers.band.cut": "{category}، برش‌خورده",
+ "dwg_layers.band.view": "{category}، در نما",
+ "dwg_layers.presets": "جدول‌های آماده:",
+ "dwg_layers.preset.category": "بر اساس دسته",
+ "dwg_layers.preset.weight": "بر اساس ضخامت خط",
+ "dwg_layers.links_left": "مدل‌های پیوندی در DWG نوشته نمی‌شوند، نه به‌صورت هندسه و نه به‌صورت ارجاع: {names}"
 }

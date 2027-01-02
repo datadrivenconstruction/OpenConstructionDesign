@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "Opraveno {fixed} z {found} křížení v jednom kroku",
  "clash_list.fix_all_hint": "Zvolená oprava pro každé křížení téhož systému přes stejný typ prvku; nejprve vidíte počet a jedno vrácení zpět zruší vše",
  "clash_list.fix_all_none": "V této skupině není co opravit",
- "clash_list.fix_all_preview": "Lze opravit {fixable} z {found} křížení, {skipped} zůstane"
+ "clash_list.fix_all_preview": "Lze opravit {fixable} z {found} křížení, {skipped} zůstane",
+  "clash_list.show_way": "Zobrazit obchozí trasu",
+  "clash_list.way_shown": "Obchozí trasa je nakreslena; zatím se nic nezměnilo."
 }

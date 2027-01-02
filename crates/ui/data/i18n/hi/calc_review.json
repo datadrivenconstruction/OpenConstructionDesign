@@ -40,7 +40,7 @@
  "calc.modal.shapes": "मोड आकार",
  "calc.modal.shear": "आधार अपरूपण",
  "calc.modal.show": "3D में दिखाएँ",
- "calc.modal.show_tip": "चुने गए मोड आकार से विस्थापित विश्लेषण मॉडल को 3D दृश्य में खींचता है।",
+ "calc.modal.show_tip": "चुने गए मोड आकार से विस्थापित विश्लेषण मॉडल को 3D व्यू में खींचता है।",
  "calc.modal.speed_tip": "वास्तविक गति के {n} पर दिखाया गया: स्क्रीन पर एक झूला एक वास्तविक आवर्तकाल है",
  "calc.modal.sturm": "Sturm अनुक्रम जाँच",
  "calc.modal.sturm_fail": "विफल",

@@ -4,6 +4,7 @@
 //! same category gives it the source type and nothing else. A window drag applies to every hit in
 //! one step (the plan feeds `selection::in_box` hits to `apply`). Pinned and curtain targets and other categories are refused with a reason.
 
+use crate::fault::Said as _;
 use crate::editor::bodies::BodyKind;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::selection;
@@ -329,7 +330,7 @@ impl MatchTool {
                     crate::tr("match_type.done", &[("n", &ns)])
                 })
             }
-            Err(e) => MatchOut::Error(crate::tr("match_type.failed", &[("err", &e.to_string())])),
+            Err(e) => MatchOut::Error(crate::tr("match_type.failed", &[("err", &e.in_words())])),
         }
     }
 

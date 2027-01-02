@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 use super::*;
 use crate::views::tests::room_6x4;
-use crate::{DimGeom, GridSpec, Target};
+use crate::{DimGeom, GridSpec, Target, ViewKey};
 
 fn ids(m: &Model, sql: &str) -> Vec<i64> {
     let mut st = m.sql().prepare(sql).unwrap();
@@ -158,6 +158,62 @@ fn tag_all_places_without_overlap_one_undo_and_skips_tagged() {
     assert!(m.tags(lv).unwrap().is_empty());
 }
 
+/// Leader off: a wall with a long name between two small rooms is tagged without a leader, and
+/// neither room name is covered. Leader on: with one.
+#[test]
+fn a_wall_tag_without_a_leader_leaves_the_room_names_free() {
+    use crate::{LayerSpec, RoomSpec, WallSpec};
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L1", 0.0).unwrap();
+    let mut ty = |name: &str, t: f64| m.add_wall_type(name, &[LayerSpec { material: "Brick".into(), thickness: t }]).unwrap();
+    let (out, mid) = (ty("W", 0.2), ty("Partition 120 with sound board", 0.38));
+    let wall = |a: P, b: P, wall_type: i64| WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    let walls = m
+        .add_walls(&[
+            wall((0.0, 0.0), (6.0, 0.0), out),
+            wall((6.0, 0.0), (6.0, 3.0), out),
+            wall((6.0, 3.0), (0.0, 3.0), out),
+            wall((0.0, 3.0), (0.0, 0.0), out),
+            wall((3.0, 0.0), (3.0, 3.0), mid),
+        ])
+        .unwrap();
+    for (n, x) in [("1", 1.5), ("2", 4.5)] {
+        let r = RoomSpec { level: lv, name: "Office".into(), number: n.into(), point: (x, 1.5), height: 3.0 };
+        m.add_room(&r).unwrap();
+    }
+    m.tag_element(lv, TagHost::Wall(walls[4]), false).unwrap();
+    let t = m.tags(lv).unwrap().remove(0);
+    assert!(!t.spec.leader, "{t:?}");
+    let (w, h) = tag_size(t.cat, &t.text);
+    let name = TagText { mark: "1".into(), name: "Office".into(), ..Default::default() };
+    let (rw, rh) = tag_size(TagCat::Room, &name);
+    for x in [1.5, 4.5] {
+        let apart = (t.head.0 - x).abs() >= (w + rw) / 2.0 - 1e-9 || (t.head.1 - 1.5).abs() >= (h + rh) / 2.0 - 1e-9;
+        assert!(apart, "the tag at {:?} covers the name at {x}", t.head);
+    }
+    m.undo().unwrap();
+    m.tag_element(lv, TagHost::Wall(walls[4]), true).unwrap();
+    assert!(m.tags(lv).unwrap()[0].spec.leader);
+}
+
+/// Leader off: a tag beside its door has none; when the places beside it are taken, the one that
+/// stands far off shows by a leader what it belongs to.
+#[test]
+fn a_tag_far_from_its_element_gets_a_leader() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let door = TagHost::Opening(ids(&m, "SELECT id FROM opening WHERE kind='door'")[0]);
+    for _ in 0..12 {
+        m.tag_element(lv, door, false).unwrap();
+    }
+    let mut ts = m.tags(lv).unwrap();
+    ts.sort_by_key(|t| t.id);
+    let lead: Vec<bool> = ts.iter().map(|t| t.spec.leader).collect();
+    assert!(!lead[0] && lead[11], "{lead:?}");
+    let off = |t: &Tag| (t.head.0 - t.anchor.0).hypot(t.head.1 - t.anchor.1);
+    let near = ts.iter().filter(|t| !t.spec.leader).map(off).fold(0.0, f64::max);
+    assert!(off(&ts[11]) > near, "{near}");
+}
+
 #[test]
 fn numbering_increments_and_room_number_is_one_undo() {
     assert_eq!(next_mark("101"), "102");
@@ -211,7 +267,7 @@ fn dim_auto_walls_chains_openings_grids_overall_and_no_duplicates() {
     m.auto_dimension_walls(lv, &[south]).unwrap();
     for d in m.dims(lv).unwrap() {
         if let DimGeom::Linear(l) = d.geom {
-            assert!(l.base.y < -0.5, "{:?}", l.base);
+            assert!(l.n.y < -0.5 && d.spec.tier >= 0, "{l:?} {:?}", d.spec);
         }
     }
     // the grid axis is linked: moving the wall changes the dimension to the axis
@@ -369,4 +425,124 @@ fn window_tags_of_a_basement_stand_outside_for_either_wall_direction() {
             assert!(!inside(t.head), "ccw={ccw}: window tag at {:?} is inside the basement", t.head);
         }
     }
+}
+
+/// `n` rows of a wall with a door, far apart, and one wall across their ends.
+fn doors_in_rows(n: usize) -> (Model, i64, Vec<i64>) {
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L1", 0.0).unwrap();
+    let wt = m.add_wall_type("Brick", &[crate::LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let wall = |m: &mut Model, a: P, b: P| {
+        let w = crate::WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        m.add_wall(&w).unwrap()
+    };
+    let mut walls = vec![];
+    for i in 0..n {
+        let y = 5.0 * i as f64;
+        let w = wall(&mut m, (0.0, y), (5.0, y));
+        let door = crate::OpeningSpec { kind: "door".into(), along: 1.0, width: 0.9, sill: 0.0, height: 2.0 };
+        m.add_opening(w, &door).unwrap();
+        walls.push(w);
+    }
+    walls.push(wall(&mut m, (8.0, -1.0), (8.0, 5.0 * n as f64)));
+    (m, lv, walls)
+}
+
+/// At 1:200 a tag covers twice as much of the plan: doors close together keep their tags apart there too.
+#[test]
+fn tags_placed_together_stay_apart_at_the_scale_of_the_plan() {
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L1", 0.0).unwrap();
+    let wt = m.add_wall_type("Brick", &[crate::LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let w = crate::WallSpec { a: (0.0, 0.0), b: (9.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+    let w = m.add_wall(&w).unwrap();
+    for k in 0..6 {
+        let door = crate::OpeningSpec { kind: "door".into(), along: 0.5 + 1.2 * f64::from(k), width: 0.9, sill: 0.0, height: 2.0 };
+        let id = m.add_opening(w, &door).unwrap();
+        m.set_mark(TagHost::Opening(id), &format!("10{k}")).unwrap();
+    }
+    for scale in [100.0, 200.0] {
+        m.set_anno_scale(crate::AnnoView::Plan(lv), scale).unwrap();
+        m.tag_all(lv, &[TagCat::Door], false).unwrap();
+        let ts = m.tags(lv).unwrap();
+        assert_eq!(ts.len(), 6);
+        for (i, a) in ts.iter().enumerate() {
+            let (w, h) = tag_size(a.cat, &a.text);
+            let (w, h) = (w * scale / 100.0, h * scale / 100.0);
+            for b in &ts[i + 1..] {
+                let apart = (a.head.0 - b.head.0).abs() >= w - 1e-9 || (a.head.1 - b.head.1).abs() >= h - 1e-9;
+                assert!(apart, "1:{scale}: {:?} and {:?}", a.head, b.head);
+            }
+        }
+        m.undo().unwrap();
+    }
+}
+
+#[test]
+fn walls_asked_together_face_outside_as_each_does_alone() {
+    let (m, lv, walls) = doors_in_rows(4);
+    let mut cx = Ctx { db: &m.db, walls: BTreeMap::new() };
+    let mut fronts = Fronts::default();
+    let mut seen = BTreeSet::new();
+    // twice: the second answer is the remembered one
+    for &w in walls.iter().chain(&walls) {
+        let alone = exterior_face_of(&mut Ctx { db: &m.db, walls: BTreeMap::new() }, &mut Fronts::default(), lv, w).unwrap();
+        assert_eq!(exterior_face_of(&mut cx, &mut fronts, lv, w).unwrap(), alone, "wall {w}");
+        seen.insert(alone);
+    }
+    // the two outer rows, and the rows between them with no free face
+    assert!(seen.contains(&None) && seen.len() > 1, "{seen:?}");
+}
+
+/// A wall over two storeys with a door on the upper one: every plan has its own tag of the door.
+#[test]
+fn a_tag_stays_on_its_plan_and_shows_where_the_door_does() {
+    let mut m = Model::open(":memory:").unwrap();
+    let (low, up) = (m.add_level("L1", 0.0).unwrap(), m.add_level("L2", 3.0).unwrap());
+    let wt = m.add_wall_type("Brick", &[crate::LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let wall = |level, y, height| crate::WallSpec { a: (0.0, y), b: (6.0, y), level, base_offset: 0.0, height, wall_type: wt, offset0: None };
+    let w = m.add_walls(&[wall(low, 0.0, 6.0), wall(low, 5.0, 2.8)]).unwrap();
+    let hole = crate::OpeningSpec { kind: "door".into(), along: 2.0, width: 1.0, sill: 3.0, height: 2.1 };
+    let door = TagHost::Opening(m.add_opening(w[0], &hole).unwrap());
+    let doors = [TagCat::Door];
+    let on = |m: &Model, l| m.tags(l).unwrap().into_iter().map(|t| (t.id, t.spec.level)).collect::<Vec<_>>();
+
+    // placed on the upper plan: it belongs there, not to the level of the wall
+    let t = m.tag_element(up, door, false).unwrap();
+    assert_eq!((on(&m, up), on(&m, low)), (vec![(t, up)], vec![]));
+    assert!(m.tag_all_in(ViewKey::Plan(up), &doors, false).unwrap().is_empty(), "tagged here already");
+    let t2 = m.tag_all_in(ViewKey::Plan(low), &doors, false).unwrap();
+    assert_eq!(on(&m, low), vec![(t2[0], low)], "the other plan has its own");
+    // the low wall is not cut up there: its tag goes to its own level
+    let walls = m.untagged(up, &[TagCat::Wall]).unwrap();
+    assert_eq!(walls, vec![TagHost::Wall(w[0])]);
+    m.tag_element(up, TagHost::Wall(w[1]), false).unwrap();
+    assert_eq!(on(&m, up), vec![(t, up)]);
+    // the wall no longer reaches the upper cut: the tag is hidden, not moved, and comes back
+    m.set_view_range(ViewKey::Plan(up), crate::ViewRange { cut: 3.5, top: None, ..Default::default() }).unwrap();
+    assert!(on(&m, up).is_empty());
+    m.undo().unwrap();
+    assert_eq!(on(&m, up), vec![(t, up)]);
+    m.assert_integrity();
+}
+
+/// Twice the doors: twice the rows read, both to show their tags and to place them.
+#[cfg(feature = "sql-count")]
+#[test]
+fn rows_read_for_tags_grow_with_the_tags_only() {
+    let read = |n: usize| {
+        let (mut m, lv, _) = doors_in_rows(n);
+        let doors: Vec<TagHost> = ids(&m, "SELECT id FROM opening ORDER BY id").into_iter().map(TagHost::Opening).collect();
+        m.count_sql().unwrap();
+        crate::sql_count::take();
+        assert_eq!(plan_tags(&m, lv, &doors, false).unwrap().len(), n);
+        let place = crate::sql_count::take().rows;
+        m.tag_all(lv, &[TagCat::Door], false).unwrap();
+        crate::sql_count::take();
+        assert_eq!(m.tags(lv).unwrap().len(), n);
+        (place, crate::sql_count::take().rows)
+    };
+    let (a, b, c) = (read(4), read(8), read(16));
+    assert_eq!(c.0 - b.0, 2 * (b.0 - a.0), "placing: {a:?} {b:?} {c:?}");
+    assert_eq!(c.1 - b.1, 2 * (b.1 - a.1), "showing: {a:?} {b:?} {c:?}");
 }

@@ -445,7 +445,8 @@ fn guess_units(
     (set, warns)
 }
 
-/// Any mesh file by extension. STL and OBJ carry no units: see [`MM_GUESS`].
+/// Any mesh file by extension. STL and OBJ carry no units beyond the note this program writes
+/// into them; without it see [`MM_GUESS`].
 pub fn read_file(
     path: &std::path::Path,
     progress: Option<&Progress>,
@@ -463,13 +464,13 @@ pub fn read_file(
         "glb" | "gltf" => crate::gltf::read_file(path, progress),
         "step" | "stp" => crate::step::read_file(path, progress),
         "stl" => {
-            let (s, w) = crate::stl::read_file(path, Units::Metre, progress)?;
-            Ok(guess_units(s, w, &name))
+            let (s, w, noted) = crate::stl::read_noted(path, Units::Metre, progress)?;
+            Ok(if noted { (s, w) } else { guess_units(s, w, &name) })
         }
         "obj" => {
             let o = crate::obj::ObjOptions::default();
-            let (s, w) = crate::obj::read_file(path, o, progress)?;
-            Ok(guess_units(s, w, &name))
+            let (s, w, noted) = crate::obj::read_noted(path, o, progress)?;
+            Ok(if noted { (s, w) } else { guess_units(s, w, &name) })
         }
         e => Err(format!(
             "{name}: .{e} is not a mesh format (expected {})",

@@ -6,9 +6,10 @@
  "level.err_edit": "레벨이 변경되지 않음: {e}",
  "level.edited": "레벨 \"{name}\" 변경됨",
  "level.edited_stale": "레벨 \"{name}\" 변경됨, 뷰는 새로 고쳐지지 않음: {e}",
- "level.last": "마지막 레벨은 삭제할 수 없습니다",
+ "level.last": "마지막 레벨은 삭제할 수 없습니다. 먼저 다른 레벨을 추가하세요.",
  "level.deleted": "레벨 삭제됨",
  "level.not_empty": "레벨이 비어 있지 않음: 먼저 요소를 삭제하세요",
  "level.err_delete": "레벨이 삭제되지 않음: {e}",
- "level.left_behind": "새 층고에 맞춰지지 않음: {list}"
+ "level.left_behind": "새 층고에 맞춰지지 않음: {list}",
+ "level.inserted": "레벨 \"{name}\"을(를) 삽입했습니다. {h} 올린 레벨: {n}"
 }

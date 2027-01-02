@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Odwrócono: {n}",
  "opening_grips.flip.none": "Zaznacz drzwi lub okno, aby je odwrócić",
  "opening_grips.flip.fail": "Nie odwrócono: {why}",
- "opening_grips.overlap": "Nachodziłoby na inny otwór"
+ "opening_grips.overlap": "Nachodziłoby na inny otwór",
+ "opening_grips.space": "Rozmieść równomiernie",
+ "opening_grips.space.no": "Zaznacz co najmniej trzy drzwi lub okna jednej ściany, które zmieszczą się między skrajnymi",
+ "opening_grips.flip.hint": "Spacja: strona otwierania · F: strona zawiasów",
+ "opening_grips.butts": "Ściana {wall} dochodzi do tej ściany w miejscu otworu"
 }

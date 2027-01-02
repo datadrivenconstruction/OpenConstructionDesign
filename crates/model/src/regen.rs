@@ -55,6 +55,7 @@ const INERT: &[&str] = &[
     "mep_run",
     "mep_system",
     "site_info",
+    "survey_point",
     "datum_extent",
     "view_def",
     "viewport",
@@ -171,6 +172,7 @@ thread_local! {
     static VERIFY: Cell<bool> = const { Cell::new(false) };
     static NEAR: Cell<u64> = const { Cell::new(0) };
     static WALLS: Cell<u64> = const { Cell::new(0) };
+    static ROOM_LEVELS: Cell<u64> = const { Cell::new(0) };
 }
 
 fn env_on(name: &str) -> bool {
@@ -210,6 +212,12 @@ pub(crate) fn near_passes() -> u64 {
 #[cfg(test)]
 pub(crate) fn walls_redone() -> u64 {
     WALLS.with(Cell::get)
+}
+
+/// Thread counter: levels whose rooms partial regenerations took anew.
+#[cfg(test)]
+pub(crate) fn room_levels_redone() -> u64 {
+    ROOM_LEVELS.with(Cell::get)
 }
 
 /// Compare every partial regeneration with a full one in this thread (tests).
@@ -362,6 +370,8 @@ pub(crate) struct Index {
     /// Flat slabs: the extent of the outer outline and thickness; None if not read.
     slabs: Option<HashMap<i64, SlabBox>>,
     levels: HashMap<i64, LevelCache>,
+    /// Level to the lowest bottom and highest top of its walls.
+    spans: HashMap<i64, Option<(f64, f64)>>,
     members: Vec<MemberRec>,
 }
 
@@ -484,6 +494,10 @@ impl Index {
             .map(|r| (r.polys.0, LevelCache::new(r)))
             .collect();
         self.members = members;
+        self.spans.clear();
+        for (l, _) in crate::walls::levels(db)? {
+            self.spans.insert(l, crate::walls::level_span(db, l)?);
+        }
         Ok(())
     }
 }
@@ -707,6 +721,8 @@ impl Plan {
         let mut vertices: Vec<i64> = vec![];
         let mut points: Vec<i64> = vec![];
         let (mut members, mut shells) = (false, false);
+        // heights the columns that limit rooms stand in, or stood in
+        let mut rises: Vec<(f64, f64)> = vec![];
         for (t, ids) in rows {
             let t = t.as_str();
             if inert(t) {
@@ -734,7 +750,17 @@ impl Plan {
                 "room_sep" => seps.extend(ids),
                 "slab" => p.slab_rows.extend(ids),
                 "slab_vertex" => vertices.extend(ids),
-                "col" | "beam" => members = true,
+                "col" => {
+                    members = true;
+                    for &c in ids.iter() {
+                        if crate::structure::column_touches_rooms(db, c)? {
+                            let was = idx.members.iter().find(|r| r.kind == "column" && r.id == c);
+                            rises.extend(was.and_then(|r| r.m.rise()));
+                            rises.extend(crate::structure::column_rise(db, c)?);
+                        }
+                    }
+                }
+                "beam" => members = true,
                 "shell_elem" => shells = true,
                 "comp" => p.comps.extend(ids),
                 "dim" => p.dims = true,
@@ -781,6 +807,14 @@ impl Plan {
             p.room_levels
                 .extend(now.into_iter().chain(idx.sep_level.get(&s).copied()));
             p.now.push((Map::Sep, s, now));
+        }
+        if !rises.is_empty() {
+            for (l, e) in crate::walls::levels(db)? {
+                let cut = e + crate::walls::ROOM_CUT;
+                if rises.iter().any(|&(lo, hi)| lo - 1e-6 <= cut && cut <= hi + 1e-6) {
+                    p.room_levels.insert(l);
+                }
+            }
         }
         if shells {
             // a curved roof lowers the rooms of any level below it; nothing else reads its row
@@ -909,6 +943,20 @@ impl Plan {
             load_slabs(&mut idx.slabs, db)?;
         }
         p.room_levels.extend(p.rejoin.keys().copied());
+        // a wall that stands across the room cut of another level, or stood there, bounds its rooms
+        for &l in p.rejoin.keys() {
+            let now = crate::walls::level_span(db, l)?;
+            // unknown: nothing says how high the walls stood
+            let was = idx.spans.insert(l, now);
+            for (u, e) in crate::walls::levels(db)? {
+                let cut = e + crate::walls::ROOM_CUT;
+                let crosses = |lo: f64, hi: f64| lo < cut && cut < hi;
+                let now = now.is_some_and(|(lo, hi)| crosses(lo, hi));
+                if u != l && (now || was.is_none_or(|w| w.is_some_and(|(lo, hi)| crosses(lo, hi)))) {
+                    p.room_levels.insert(u);
+                }
+            }
+        }
         Ok(Some(p))
     }
 }
@@ -945,6 +993,7 @@ fn run(db: &Connection, mut p: Plan, idx: &mut Index) -> Result<Inv, Error> {
                 rp.push((l, e, lw.polys, lw.faces));
             }
         }
+        ROOM_LEVELS.with(|n| n.set(n.get() + rp.len() as u64));
         crate::rooms::regenerate(db, &rp, true)?;
     }
     // slabs

@@ -3,6 +3,7 @@
  "cmd.mgr.link_reload": "Tải lại liên kết",
  "links.title": "Mô hình liên kết",
  "links.readonly": "Chỉ đọc: phần tử liên kết không thể sửa và không bao giờ được ghi vào mô hình.",
+ "links.not_here": "Cấu kiện này nằm trong tệp liên kết và không đổi ở đây. Hãy đổi trong tệp đó, lưu lại rồi chọn “{cmd}”.",
  "links.format_bad": "Định dạng không được hỗ trợ: hãy dùng tệp .rvt hoặc .ifc",
  "links.empty": "Chưa có mô hình liên kết",
  "links.empty_hint": "Liên kết hiển thị tệp .rvt hoặc .ifc khác trong góc nhìn này như một tham chiếu chỉ đọc.",

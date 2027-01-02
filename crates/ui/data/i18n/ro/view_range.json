@@ -10,7 +10,7 @@
  "view_range.err.number": "Introdu o lungime în fiecare câmp",
  "view_range.err.not_finite": "Introdu o lungime în fiecare câmp",
  "view_range.err.cut_not_above_bottom": "Planul de tăiere trebuie să fie deasupra părții de jos",
- "view_range.err.negative_depth": "Adâncimea vederii nu poate fi negativă",
+ "view_range.err.negative_depth": "Adâncimea vederii nu poate fi negativă. Introduceți zero sau mai mult.",
  "view_range.err.top_below_cut": "Partea de sus a intervalului nu trebuie să fie sub planul de tăiere",
  "view_range.crop": "Regiune de decupare",
  "view_range.crop.hint": "Se arată doar ce e înăuntru, și pe planșe și la tipărire. Trageți de chenarul ei pe plan pentru a o schimba.",

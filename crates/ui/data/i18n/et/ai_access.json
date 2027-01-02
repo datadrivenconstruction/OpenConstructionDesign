@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "Mida tehisintellekti assistent ja agendid tohivad muuta",
+ "ai.access.hint": "Lugeda tohivad nad alati kõike. Märkimata liiki nad ei lisa, ei muuda ega kustuta; ise saate seda edasi muuta. Salvestatakse projektis.",
+ "ai.access.refused": "{what} jääb muutmata: tehisintellekti assistent ja agendid ei tohi seda liiki muuta ({kind}). Lubage see tehisintellekti assistendi seadetes, lehel Projekt: {setting}"
+}

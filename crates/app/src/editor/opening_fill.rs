@@ -115,7 +115,7 @@ mod tests {
     use ddc_geom::v2;
 
     fn wall() -> HostWall {
-        HostWall { id: 1, a: v2(0.0, 0.0), b: v2(6.0, 0.0), height: 3.0, half: 0.15, run: 6.0, bulge: 0.0 }
+        HostWall { id: 1, a: v2(0.0, 0.0), b: v2(6.0, 0.0), height: 3.0, half: 0.15, peak: 3.0, top: None, roofed: false, mid: 0.0, run: 6.0, bulge: 0.0 }
     }
 
     fn placed(kind: Kind, width: f64, sill: f64, height: f64) -> Placed {

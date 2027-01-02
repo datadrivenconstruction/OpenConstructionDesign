@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Odaları 3D'de göster",
  "plan.hud.axes_tip": "Tam eksenleri göstermek için {key} tuşunu basılı tutun",
  "status.axes_full.on": "Tam eksenler açık",
- "status.axes_full.off": "Tam eksenler kapalı"
+ "status.axes_full.off": "Tam eksenler kapalı",
+ "status.snaps.on": "Nesne yakalama açık",
+ "status.snaps.off": "Nesne yakalama kapalı"
 }

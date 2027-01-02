@@ -3,6 +3,8 @@
 //! Loads in the interface: the section of the selected elements, the list of load cases and the
 //! values drawn in plan and 3D. Stored loads are downward, in Pa, N/m or N.
 
+use crate::fault::Said as _;
+use crate::project_ui::drafts::Held;
 use crate::ui_kit::GridExt as _;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -227,6 +229,8 @@ thread_local! {
     static TOPS: RefCell<Tops> = RefCell::new(Tops::default());
     static FORM: RefCell<Form> = RefCell::new(Form::default());
     static CASES: RefCell<Cases> = RefCell::new(Cases::default());
+    /// Filled forms of selections left for another one.
+    static LEFT: RefCell<Held<Vec<(String, i64)>, Form>> = RefCell::new(Held::default());
 }
 
 /// Every stored load and case of the model, re-read when the model changed.
@@ -250,6 +254,8 @@ struct Form {
     open: bool,
     /// The selection it was opened for.
     on: Vec<(String, i64)>,
+    /// Case, value and position as it opened.
+    first: [String; 3],
     editing: bool,
     case: String,
     category: usize,
@@ -260,9 +266,106 @@ struct Form {
     span: Option<(f64, f64)>,
     /// Where the edited load was.
     was: Option<LoadPlace>,
+    /// Its stored value.
+    was_value: Option<f64>,
     error: Option<String>,
     /// Elements a filter load already loads: (count, the write to repeat on top).
     held: Option<(usize, LoadSet)>,
+}
+
+impl Form {
+    fn texts(&self) -> [String; 3] {
+        [&self.case, &self.value, &self.at].map(|t| t.trim().to_string())
+    }
+
+    /// Something typed is not in the project.
+    fn typed(&self) -> bool {
+        self.open && self.texts() != self.first
+    }
+}
+
+/// Shows the form of `selected`: a filled one of another selection waits until that is picked again.
+fn turn_form(f: &mut Form, selected: &[(String, i64)]) {
+    LEFT.with(|l| {
+        let mut l = l.borrow_mut();
+        if f.open && f.on != selected {
+            let old = std::mem::take(f);
+            if old.typed() {
+                l.put(old.on.clone(), old);
+            }
+        }
+        if !f.open {
+            *f = l.take(&selected.to_vec()).unwrap_or_else(|| std::mem::take(f));
+        }
+    });
+}
+
+/// Case names typed and not stored yet.
+fn typed_names(ed: &Editor) -> Vec<LoadCase> {
+    CASES.with(|c| {
+        let c = c.borrow();
+        if c.key.as_ref() != Some(&key_of(ed)) {
+            return vec![];
+        }
+        let new = |k: &LoadCase| c.names.get(&k.id).map(|n| n.trim()).filter(|n| !n.is_empty() && *n != k.name).map(str::to_string);
+        all(ed).1.iter().filter_map(|k| Some(LoadCase { name: new(k)?, ..k.clone() })).collect()
+    })
+}
+
+/// Filled load forms and case names the project does not hold.
+pub(crate) fn draft_count(ed: &Editor) -> usize {
+    let open = FORM.with(|f| f.borrow().typed());
+    usize::from(open) + LEFT.with(|l| l.borrow().iter().count()) + typed_names(ed).len()
+}
+
+pub(crate) fn discard_drafts() {
+    FORM.with(|f| *f.borrow_mut() = Form::default());
+    LEFT.with(|l| l.borrow_mut().clear());
+    CASES.with(|c| c.borrow_mut().names.clear());
+}
+
+#[cfg(test)]
+pub(crate) fn seed_draft_for_test(table: &str, id: i64) {
+    let f = Form { open: true, on: vec![(table.into(), id)], value: "2".into(), ..Default::default() };
+    FORM.with(|s| *s.borrow_mut() = f);
+}
+
+/// Stores every filled form; false when one is refused: its elements are selected and it says why.
+pub(crate) fn save_drafts(ed: &mut Editor, cat: &Catalog) -> bool {
+    for mut case in typed_names(ed) {
+        let id = case.id;
+        case.src = "manual".into();
+        if let Err(e) = ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.set_load_case(id, &case)))) {
+            CASES.with(|c| {
+                let mut c = c.borrow_mut();
+                // the names stored before this one moved the model: the rest stay typed
+                c.key = Some(key_of(ed));
+                (c.open, c.error) = (true, Some(e.in_words()));
+            });
+            return false;
+        }
+    }
+    let mut open = FORM.with(|f| std::mem::take(&mut *f.borrow_mut()));
+    if open.typed() {
+        LEFT.with(|l| l.borrow_mut().put(open.on.clone(), std::mem::take(&mut open)));
+    }
+    while let Some((on, mut f)) = LEFT.with(|l| l.borrow_mut().pop()) {
+        f.on.retain(|t| ed.model.topic_elem_alive(&t.0, t.1));
+        if f.on.is_empty() {
+            continue;
+        }
+        match build(&f, &f.on, ed.tool.units) {
+            Ok(set) => submit(ed, cat, &mut f, set),
+            Err(key) => f.error = Some(cat.t(key)),
+        }
+        if f.open {
+            ed.selection = on.iter().filter_map(|t| sel_of(&t.0, t.1)).collect();
+            f.on = targets(&ed.selection);
+            FORM.with(|s| *s.borrow_mut() = f);
+            return false;
+        }
+    }
+    true
 }
 
 /// The write of the form, or the key of the message that says why not.
@@ -271,13 +374,25 @@ fn build(f: &Form, targets: &[(String, i64)], u: Units) -> Result<LoadSet, &'sta
     if f.case.trim().is_empty() {
         return Err("struct_loads.err_case");
     }
-    let value = parse_number(&f.value).filter(|v| *v > 0.0).ok_or("struct_loads.err_number")? * unit(kind, u).1;
+    let si = unit(kind, u).1;
+    let value = match crate::units::kept(&f.value, f.was_value, |v| number(v / si, 3)) {
+        Some(v) => v,
+        None => parse_number(&f.value).filter(|v| *v > 0.0).ok_or("struct_loads.err_number")? * si,
+    };
     let place = match kind {
         "area" => LoadPlace::Area,
         "line" => LoadPlace::Line { span: f.span },
         _ => {
-            let x = parse_number(&f.at).filter(|x| *x >= 0.0).ok_or("struct_loads.err_position")?;
-            LoadPlace::Point { x: x * length_unit(u).1 }
+            let m = length_unit(u).1;
+            let was = f.was.and_then(|p| match p {
+                LoadPlace::Point { x } => Some(x),
+                _ => None,
+            });
+            let x = match crate::units::kept(&f.at, was, |x| number(x / m, 3)) {
+                Some(x) => x,
+                None => parse_number(&f.at).filter(|x| *x >= 0.0).ok_or("struct_loads.err_position")? * m,
+            };
+            LoadPlace::Point { x }
         }
     };
     Ok(LoadSet {
@@ -384,7 +499,7 @@ fn delete(ed: &mut Editor, line: &Line) -> bool {
         Ok(())
     })));
     if let Err(e) = r {
-        ed.status = Some(e.to_string());
+        ed.status = Some(crate::said(&e));
         return true;
     }
     let gone = n.lock().is_ok_and(|n| *n > 0);
@@ -430,6 +545,7 @@ fn open_form(f: &mut Form, targets: &[(String, i64)], cases: &[LoadCase], line: 
         f.editing = true;
         f.was = l.place;
         f.kind = KINDS.iter().position(|k| *k == l.kind).unwrap_or(first);
+        f.was_value = l.value;
         if let Some(v) = l.value {
             f.value = number(v / unit(&l.kind, u).1, 3);
         }
@@ -439,6 +555,7 @@ fn open_form(f: &mut Form, targets: &[(String, i64)], cases: &[LoadCase], line: 
             _ => {}
         }
     }
+    f.first = f.texts();
 }
 
 fn input(ui: &mut egui::Ui, label: &str, text: &mut String) -> bool {
@@ -490,7 +607,7 @@ fn form_ui(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor, f: &mut Form, case
                 if name {
                     ui.label(cat.t("struct_loads.category"));
                 } else {
-                    category_box(ui, cat, "ddc.loads.cat", &mut f.category, None);
+                    ddc_ui::widgets::field::in_row_named(&cat.t("struct_loads.category"), || category_box(ui, cat, "ddc.loads.cat", &mut f.category, None));
                 }
             });
         }
@@ -547,9 +664,8 @@ pub fn props(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor) {
     if selected.is_empty() {
         return;
     }
-    if !ui_kit::heading(ui, &cat.t("struct_loads.title")) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section(ui, &cat.t("struct_loads.title")) else { return };
+    let ui = rows_ui.ui();
     let (rows, cases) = all(ed);
     let mine: Vec<LoadRow> = rows
         .iter()
@@ -558,9 +674,7 @@ pub fn props(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor) {
         .collect();
     let u = ed.tool.units;
     let mut f = FORM.with(|f| std::mem::take(&mut *f.borrow_mut()));
-    if f.open && f.on != selected {
-        f = Form::default();
-    }
+    turn_form(&mut f, &selected);
     let list = lines(&mine, &selected);
     if list.is_empty() {
         ui.label(egui::RichText::new(cat.t("struct_loads.none")).weak());
@@ -582,6 +696,10 @@ pub fn props(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor) {
                     if !l.uneven
                         && ui_kit::secondary_button(ui, cat.t("struct_loads.edit")).clicked()
                     {
+                        // a filled form comes back once this one is closed
+                        if f.typed() {
+                            LEFT.with(|h| h.borrow_mut().put(f.on.clone(), f.clone()));
+                        }
                         open_form(&mut f, &selected, &cases, Some(l), u);
                     }
                     if ui_kit::secondary_button(ui, cat.t("struct_loads.delete")).clicked()
@@ -711,7 +829,7 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
                             1 => {
                                 match CATEGORIES.iter().position(|k| *k == c.category) {
                                     Some(mut k) => {
-                                        if category_box(ui, cat, &format!("ddc.loads.case.{}", c.id), &mut k, Some(cat_w)) {
+                                        if ddc_ui::widgets::field::in_row_named(&cat.t("struct_loads.category"), || category_box(ui, cat, &format!("ddc.loads.case.{}", c.id), &mut k, Some(cat_w))) {
                                             changed = Some(LoadCase { category: CATEGORIES[k].to_string(), ..c.clone() });
                                         }
                                     }
@@ -728,7 +846,7 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
                                     let id = c.id;
                                     let r = ed
                                         .run_op(OpFn(Arc::new(move |m: &mut Model| m.delete_load_case(id, "manual").map(|_| ()))));
-                                    st.error = r.err().map(|e| e.to_string());
+                                    st.error = r.err().map(|e| e.in_words());
                                 }
                             }
                         }
@@ -740,7 +858,7 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
                         let r = ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
                             m.set_load_case(id, &case)
                         })));
-                        st.error = r.err().map(|e| e.to_string());
+                        st.error = r.err().map(|e| e.in_words());
                         st.names.remove(&id);
                     }
                 }
@@ -789,7 +907,7 @@ pub fn labels(rows: &[LoadRow], u: Units) -> BTreeMap<(String, i64), String> {
     by.into_iter().map(|(k, v)| (k, v.join(" + "))).collect()
 }
 
-fn sel_of(table: &str, id: i64) -> Option<Sel> {
+pub(crate) fn sel_of(table: &str, id: i64) -> Option<Sel> {
     match table {
         "slab" => Some(Sel::Slab(id)),
         "wall" => Some(Sel::Wall(id)),
@@ -1053,6 +1171,37 @@ mod tests {
         let found = lines(&[at(1.0), at(2.0)], &[("beam".to_string(), 1)]);
         assert_eq!(found.len(), 2);
         assert_eq!(found[1].place, Some(LoadPlace::Point { x: 2.0 }));
+    }
+
+    #[test]
+    fn a_filled_load_form_waits_for_its_selection_and_is_stored_on_exit() {
+        discard_drafts();
+        let mut ed = Editor::new_in_memory().unwrap();
+        let made = ddc_io::sheets::dset_fixture::build_unmarked_into(&mut ed.model, 2).unwrap();
+        ed.reload().unwrap();
+        ed.set_level(made.levels[0]);
+        let cat = Catalog::new(ddc_ui::Lang::En);
+        let slab = vec![("slab".to_string(), ed.slabs[0].id)];
+        let wall = vec![("wall".to_string(), ed.walls[0].id)];
+        let mut f = Form::default();
+        open_form(&mut f, &slab, &[], None, ed.tool.units);
+        assert!(!f.typed(), "an untouched form is no edit");
+        (f.case, f.value) = ("Snow".into(), "many".into());
+        turn_form(&mut f, &wall);
+        assert!(!f.open, "the wall has no form yet");
+        assert_eq!(draft_count(&ed), 1);
+        turn_form(&mut f, &slab);
+        assert_eq!((f.case.as_str(), f.value.as_str()), ("Snow", "many"));
+        FORM.with(|s| *s.borrow_mut() = f);
+        assert!(!save_drafts(&mut ed, &cat), "no number");
+        assert_eq!(targets(&ed.selection), slab);
+        FORM.with(|s| {
+            assert!(s.borrow().error.is_some());
+            s.borrow_mut().value = "2".into();
+        });
+        assert!(save_drafts(&mut ed, &cat));
+        assert_eq!(draft_count(&ed), 0);
+        assert!(ed.model.load_rows(Some(&slab)).unwrap().iter().any(|r| r.case == "Snow"));
     }
 
     #[test]

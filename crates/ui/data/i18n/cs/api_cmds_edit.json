@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "Nastavit zobrazované jednotky: metrické nebo imperiální (stopy a palce)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
+ "api.cmd.list_hidden": "Vypsat ručně skryté prvky v pohledu",
+ "api.cmd.set_view_hidden": "Skrýt prvky v jednom pohledu nebo je znovu zobrazit",
  "api.cmd.set_view_visibility": "Zobrazit nebo skrýt kategorii v pohledu",
  "api.cmd.set_view_crop": "Nastavit nebo zrušit oblast oříznutí pohledu",
  "api.cmd.save_view3d": "Uložit pojmenovaný 3D pohled s kamerou, stylem a řezovým boxem, nebo ho smazat",
@@ -82,5 +84,7 @@
  "api.cmd.reinforce_members": "Výztuž všech betonových prvků",
  "api.cmd.size_foundations": "Základy pod sloupy a stěnami podle zatížení a zeminy",
  "api.cmd.size_members": "Průřezy sloupů a trámů podle rozpětí a zatížení",
- "api.cmd.verify_values": "Označit hodnoty zapsané AI asistentem jako zkontrolované"
+ "api.cmd.verify_values": "Označit hodnoty zapsané AI asistentem jako zkontrolované",
+ "api.cmd.list_unused": "Vyčistit nepoužité: Typy stěn, Typy podlah, Typy profilů, Typy komponent, Rodiny, Materiály",
+ "api.cmd.purge_unused": "Vyčistit nepoužité"
 }

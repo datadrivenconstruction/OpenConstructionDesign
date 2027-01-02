@@ -518,6 +518,12 @@ fn areas(f: &Facts) -> Result<(Vec<Row>, String), SheetError> {
         f.known("areas.rooms", f.t("dset.area.col.rooms"), some(rooms.to_string())),
         f.known("areas.volume", f.t("doctext.volume"), volume),
     ];
+    let off = f.m.rooms_not_counted().map_err(me)?;
+    if !off.is_empty() {
+        let area = f.area(off.iter().map(|o| o.area).sum());
+        let v = format!("{}: {}; {area}", f.t("dset.area.col.rooms"), off.len());
+        out.push(f.known("areas.not_counted", f.t("area_scheme.not_counted"), v));
+    }
     for s in rep.storeys.iter().filter(|s| s.rooms > 0) {
         let label = format!("{}, {}", f.t("dset.area.col.net"), s.name);
         out.push(f.known(format!("areas.level.{}", s.level), label, f.area(s.net)));

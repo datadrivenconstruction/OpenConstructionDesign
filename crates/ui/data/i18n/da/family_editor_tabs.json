@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "Argumentet er ikke låst til et plan: der er intet at låse op.",
+ "fe.ref.unresolved": "Placeringen af planet {name} kendes ikke: ret familien først. Intet er ændret.",
  "cmd.mgr.family_editor": "Familieeditor",
  "cmd.mgr.family_new": "Ny familie",
  "cmd.mgr.family_flex": "Fleksibel familie",

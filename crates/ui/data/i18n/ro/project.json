@@ -20,6 +20,7 @@
  "project.locked_save.body": "„{name}” este deschis într-o altă fereastră a OpenConstructionDesign, deci nu poate fi scris. Închideți-l acolo sau alegeți alt nume.",
  "project.newer.title": "Fișier dintr-o versiune mai nouă",
  "project.newer.body": "Acest proiect a fost salvat de o versiune mai nouă a OpenConstructionDesign (format {found}, această versiune citește până la {supported}). Actualizați programul pentru a-l deschide. Fișierul nu a fost modificat.",
+ "project.newer.page": "Acest fișier a fost salvat de o versiune mai nouă. Reîncărcați pagina pentru a-l deschide. Fișierul nu a fost modificat.",
  "project.damaged.title": "Fișierul este deteriorat",
  "project.damaged.body": "Proiectul nu a putut fi citit: {detail}. Fișierul nu a fost modificat.",
  "project.damaged.prev": "Copia anterioară: {name}, salvată {date}. Se deschide doar pentru citire; Salvează va cere un nume nou.",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "Eliminați definitiv versiunile selectate? Selectate: {n}. Apăsați din nou butonul.",
  "project.kept_review.empty": "Nu există versiuni păstrate.",
  "project.kept_review.done": "Versiuni păstrate eliminate: {n}. Încă existente, fiind în uz sau modificate: {left}.",
- "project.values_withdrawn": "Nu se mai livrează o valoare pentru: {fields}. Introduceți valorile dvs. în Valori de proiectare."
+ "project.values_withdrawn": "Nu se mai livrează o valoare pentru: {fields}. Introduceți valorile dvs. în Valori de proiectare.",
+ "project.rooms_not_counted": "Necontorizate în arii din cauza numelui: {names}, {area} în total. Versiunile până la 2.1.5 le contorizau. Pentru a contoriza una, adăugați un cuvânt la numele ei."
 }

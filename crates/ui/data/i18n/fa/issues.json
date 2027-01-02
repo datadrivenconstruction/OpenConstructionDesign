@@ -53,7 +53,7 @@
  "issues.issue.created": "مسئله ساخته شد: {title}",
  "issues.issue.open": "باز",
  "issues.issue.exists": "این مورد از قبل به‌عنوان مسئلهٔ #{id} ثبت شده است.",
- "issues.issue.elems_gone": "هیچ‌کدام از عنصرهای پیوندی در این مدل نیستند.",
+ "issues.issue.elems_gone": "هیچ‌کدام از عنصرهای پیوندی در این مدل نیستند. بررسی کنید که پروژه درست باشد.",
  "issues.bcf.import_title": "ورودی BCF",
  "issues.bcf.export_title": "خروجی BCF",
  "issues.bcf.imported": "{n} مسئله وارد شد ({created} جدید، {updated} به‌روز). عنصرهای مطابق: {matched}، پیدا نشد: {unmatched}.",

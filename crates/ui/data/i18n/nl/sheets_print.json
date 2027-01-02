@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Stoppen",
  "sheets.print.build_stopped": "Paginaopbouw gestopt",
  "sheets.print.retry": "Opnieuw opbouwen",
- "sheets.print.build_failed": "De voorbeeldweergave kon niet worden opgebouwd"
+ "sheets.print.build_failed": "De voorbeeldweergave kon niet worden opgebouwd",
+ "sheets.print.not_to_scale": "Niet op schaal",
+ "sheets.print.fitted": "Passend gemaakt op {paper} op {pct} %: de schalen op de bladen zijn op deze afdruk niet na te meten.",
+ "sheets.print.tiles": "100 % houden, over meerdere pagina's verdelen",
+ "sheets.print.tiled": "Op 100 %: {n} pagina's {paper} met {mm} mm overlap.",
+ "sheets.print.own_paper": "Op het papier van het blad afdrukken",
+ "sheets.print.ink": "Kleuren",
+ "sheets.print.ink_grey": "Grijstinten",
+ "sheets.print.ink_black": "Zwart-wit"
 }

@@ -1,0 +1,10 @@
+{
+ "lock_name.ask": "Ukázat kolegům, kdo má tento soubor otevřený?",
+ "lock_name.note": "Jméno si může přečíst každý, kdo má přístup ke složce.",
+ "lock_name.show": "Ukázat",
+ "lock_name.hide": "Neukazovat",
+ "lock_name.field": "Vaše jméno",
+ "settings.lock_name": "Jméno ve sdílených složkách",
+ "settings.lock_name_desc": "Kolegové vidí, kdo má projekt otevřený. Jméno je zapsáno vedle souboru projektu, dokud je otevřený; přečíst si je může každý, kdo má přístup ke složce. Bez něj vidí jen název počítače.",
+ "settings.lock_name_on": "Ukazovat mé jméno"
+}

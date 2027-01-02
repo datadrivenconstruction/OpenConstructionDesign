@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "پلٹ دیا: {n}",
  "opening_grips.flip.none": "پلٹنے کے لیے دروازہ یا کھڑکی منتخب کریں",
  "opening_grips.flip.fail": "پلٹا نہیں گیا: {why}",
- "opening_grips.overlap": "یہ کسی دوسرے کھلے حصے پر چڑھ جائے گا"
+ "opening_grips.overlap": "یہ کسی دوسرے کھلے حصے پر چڑھ جائے گا",
+ "opening_grips.space": "برابر فاصلے پر رکھیں",
+ "opening_grips.space.no": "ایک دیوار کے تین یا زیادہ دروازے یا کھڑکیاں منتخب کریں جو دونوں کناروں والوں کے درمیان آ سکیں",
+ "opening_grips.flip.hint": "اسپیس: کھلنے کی سمت · F: قبضے کی سمت",
+ "opening_grips.butts": "دیوار {wall} اوپننگ کی جگہ پر اس دیوار سے ملتی ہے"
 }

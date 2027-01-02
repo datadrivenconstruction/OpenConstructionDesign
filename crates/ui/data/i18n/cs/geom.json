@@ -50,6 +50,7 @@
  "geom.top_reset": "Výška nastavena: šikmá horní hrana je rovná — Ctrl+Z ji obnoví",
  "geom.mesh_not_prism": "Výšku nelze upravit: protažení tvaru by jej zkreslilo. Převeďte jej na upravitelný nebo použijte nástroje pro sítě.",
  "geom.make_editable": "Převést na upravitelný",
+ "geom.from_shape": "Tento prvek je hotový tvar bez rozměrů typu a vrstev. Chcete-li změnit rozměry, zvolte „{cmd}“.",
  "geom.make_editable_tip": "Přidá nativní prvek, pokud je síť rozpoznána s jistotou; síť zůstane, pokud v okně převodu nebyla zvolena možnost Nahradit sítě. Ctrl+Z vrátí zpět.",
  "geom.converted": "Převedeno na upravitelný prvek — Ctrl+Z vrátí zpět",
  "geom.no_fit": "Žádná jistá shoda s nativním prvkem: nic nebylo změněno. Zkontrolujte v okně převodu.",

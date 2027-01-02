@@ -7,7 +7,7 @@
  "browser.place": "Placer sur la feuille",
  "sheets.tab": "Feuille · {number} {name}",
  "sheets.err.no_number": "Le numéro de feuille est vide",
- "sheets.err.not_created": "la feuille n'a pas été créée",
+ "sheets.err.not_created": "la feuille n'a pas été créée. Réessayez ; si cela se répète, signalez-le depuis l’Aide.",
  "sheets.default_set": "Émission",
  "sheets.default_name": "Feuille",
  "sheets.print.none": "aucune feuille à imprimer",

@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "फ़ाइल का पथ",
- "dlg.imp.unsupported": ".{ext} फ़ाइलें आयात नहीं की जा सकतीं",
+ "dlg.imp.unsupported": ".{ext} फ़ाइलें आयात नहीं की जा सकतीं। समर्थित: {list}। फ़ाइल को इनमें से किसी एक में सहेजें।",
  "dlg.imp.module_missing": "{label} फ़ाइलें खोलने के लिए उसका मॉड्यूल इंस्टॉल करें",
  "dlg.imp.module_untrusted": "{label} मॉड्यूल इंस्टॉल है, पर उसका हस्ताक्षर पुष्ट नहीं है",
  "dlg.imp.ready": "तैयार",

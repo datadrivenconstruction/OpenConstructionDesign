@@ -108,6 +108,56 @@ pub fn best(query: &str, fields: &[&str]) -> Option<i32> {
     direct.max(swapped)
 }
 
+/// Base score of [`by_words`]: below a prefix or initials, above a substring.
+const WORDS: i32 = 600;
+
+/// How far a typed word is from a word of the text: 0 begins it, 40 is an inflected form of it.
+fn near(q: &[char], w: &[char]) -> Option<i32> {
+    if starts(w, q) {
+        return Some(0);
+    }
+    (w.len() >= 4 && starts(q, w) && q.len() - w.len() <= 2).then_some(40)
+}
+
+/// Score of a query of several words in any order ("axis mirror", "manage links"): each has to
+/// begin a word of the command's names or of `words`, its [`vocabulary`]; some, not all, may name
+/// the tab or the group it stands in.
+pub fn by_words(query: &str, cat: &Catalog, cmd: &Command, words: &[&str]) -> Option<i32> {
+    let straight = by_words_as_typed(query, cat, cmd, words);
+    straight.or_else(|| by_words_as_typed(&other_layout(query)?, cat, cmd, words).map(|s| s - 50))
+}
+
+fn by_words_as_typed(query: &str, cat: &Catalog, cmd: &Command, vocabulary: &[&str]) -> Option<i32> {
+    let q = lower(query);
+    let qs = words(&q);
+    if qs.len() < 2 || !q.iter().any(|c| c.is_alphabetic()) {
+        return None;
+    }
+    let key = cmd.label_key();
+    let (l, le) = (cat.t(&key), cat.t_in(Lang::En, &key));
+    let own: Vec<Vec<char>> = [l.as_str(), le.as_str()].iter().chain(vocabulary).map(|t| lower(t)).collect();
+    let tab = cmd.tab.as_ref().map(|t| format!("tab.{t}"));
+    let group = tab.as_ref().map(|_| format!("rgroup.{}", crate::widgets::ribbon::group_name(cmd)));
+    let place: Vec<Vec<char>> = tab
+        .iter()
+        .chain(&group)
+        .flat_map(|k| [cat.t(k), cat.t_in(Lang::En, k)])
+        .map(|t| lower(&t))
+        .collect();
+    let closest = |w: &[char], of: &[Vec<char>]| of.iter().flat_map(|t| words(t)).filter_map(|t| near(w, t)).min();
+    let (mut s, mut named) = (WORDS - l.chars().count() as i32, false);
+    for w in qs {
+        if let Some(far) = closest(w, &own) {
+            named = true;
+            s -= far;
+        } else {
+            closest(w, &place)?;
+            s -= 60;
+        }
+    }
+    named.then(|| s.max(CLOSE_MIN + 10))
+}
+
 /// The comma of each script a synonym list is written in.
 const LIST_MARKS: [char; 4] = [',', '、', '，', '،'];
 
@@ -166,7 +216,7 @@ pub fn search<'a>(reg: &'a Registry, cat: &Catalog, query: &str) -> Vec<&'a Comm
             let by_id = best(q, &[&cmd.id]).map(|s| s - 50);
             let words = vocabulary(cat, &cmd.id);
             let words: Vec<&str> = words.iter().map(String::as_str).collect();
-            let by_word = best(q, &words).map(|s| s - 10);
+            let by_word = best(q, &words).map(|s| s - 10).max(by_words(q, cat, cmd, &words));
             let mut s = best(q, &[&l, &le]).max(by_id).max(by_word)?;
             if cmd
                 .mnemonic
@@ -214,6 +264,68 @@ mod tests {
         assert_eq!(vocabulary_langs(Lang::En, only_built_in), [Lang::En]);
         assert_eq!(vocabulary_langs(Lang::De, only_built_in), [Lang::De, Lang::En]);
         assert_eq!(vocabulary_langs(Lang::En, |_| true), [Lang::En, Lang::Ru]);
+    }
+
+    /// Words a person brings from other programs, in any order; the first rows hold the command.
+    #[test]
+    fn words_of_other_programs_find_our_commands() {
+        let mut bad = vec![];
+        for (lang, rows) in [
+            (Lang::En, &[
+                ("split element", "mod.split"),
+                ("mirror pick axis", "mod.mirror"),
+                ("axis mirror", "mod.mirror"),
+                ("erase", "mod.delete"),
+                ("explode", "mod.ungroup"),
+                ("reveal hidden elements", "mod.reveal"),
+                ("zoom extents", "view.zoom_fit"),
+                ("walkthrough", "view.walk"),
+                ("camera", "view.walk"),
+                ("scope box", "view.section_box"),
+                ("floor plan", "view.plan"),
+                ("viewport", "view.place"),
+                ("plot", "view.print_sheets"),
+                ("wall foundation", "str.strip_footing"),
+                ("air diffuser", "mep.terminal"),
+                ("type properties", "mgr.types"),
+                ("macro", "mgr.scripts"),
+                ("toposurface", "site.toposolid"),
+                ("property line", "site.boundary"),
+                ("mullion", "mod.curtain_edit"),
+                ("loft", "arch.solid_blend"),
+                ("boolean", "mass.union"),
+                ("architectural wall", "arch.wall"),
+                ("interference check", "data.clash"),
+                ("manage links", "mgr.links"),
+            ][..]),
+            (Lang::De, &[("Achse spiegeln", "mod.mirror"), ("radieren", "mod.delete"), ("Rundgang", "view.walk")][..]),
+            (Lang::Fr, &[("plan d'étage", "view.plan"), ("gommer", "mod.delete"), ("caméra", "view.walk")][..]),
+            (Lang::EsMx, &[("recorrido", "view.walk"), ("trazar", "view.print_sheets")][..]),
+            (Lang::Ja, &[("ウォークスルー", "view.walk"), ("ビューポート", "view.place")][..]),
+            (Lang::Zh, &[("漫游", "view.walk"), ("炸开", "mod.ungroup")][..]),
+            (Lang::Ar, &[("طابعة", "view.print_sheets"), ("كاميرا", "view.walk")][..]),
+        ] {
+            let (r, c) = (Registry::builtin(), Catalog::new(lang));
+            for (q, id) in rows {
+                let hits: Vec<&str> = search(&r, &c, q).into_iter().take(3).map(|x| x.id.as_str()).collect();
+                if !hits.contains(id) || !crate::frecency::close(r.get(id).unwrap(), &c, q) {
+                    bad.push(format!("{lang:?} {q:?}: {hits:?}, want {id}"));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
+    }
+
+    /// The place alone does not name a command, and one word that fits nothing drops the row.
+    #[test]
+    fn words_in_any_order_need_the_name_of_the_command() {
+        let (r, c) = (Registry::builtin(), Catalog::new(Lang::En));
+        let links = r.get("mgr.links").unwrap();
+        let of = |q: &str| by_words(q, &c, links, &["xref", "link model"]);
+        assert!(of("links manage").is_some_and(|s| (CLOSE_MIN..WORDS).contains(&s)));
+        assert_eq!(of("manage manage"), None);
+        assert_eq!(of("manage links walrus"), None);
+        assert_eq!(of("links"), None, "one word keeps the plain score");
     }
 
     #[test]

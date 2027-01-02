@@ -236,12 +236,29 @@ pub fn read_bytes(
     Ok((set, warns))
 }
 
+/// The units a binary STL written here states in its header.
+fn declared_units(b: &[u8]) -> Option<Units> {
+    let (unit, _) = std::str::from_utf8(b.get(..30)?).ok()?.strip_prefix("binary STL, units ")?.split_once(',')?;
+    Units::parse(unit)
+}
+
 pub fn read_file(path: &Path, units: Units, progress: Option<&Progress>) -> Result<(MeshSet, Vec<String>), String> {
+    read_with(path, units, false, progress).map(|r| (r.0, r.1))
+}
+
+/// [`read_file`] that lets the file's own note of its units win over `units`; true when it had one.
+pub(crate) fn read_noted(path: &Path, units: Units, progress: Option<&Progress>) -> Result<(MeshSet, Vec<String>, bool), String> {
+    read_with(path, units, true, progress)
+}
+
+fn read_with(path: &Path, units: Units, noted: bool, progress: Option<&Progress>) -> Result<(MeshSet, Vec<String>, bool), String> {
     if let Some(p) = progress {
         p.phase("job.stage.read", 0.0, 0.1);
     }
     let b = ddc_model::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    read_bytes(&b, &path.display().to_string(), units, progress)
+    let said = if noted { declared_units(&b) } else { None };
+    let (set, warns) = read_bytes(&b, &path.display().to_string(), said.unwrap_or(units), progress)?;
+    Ok((set, warns, said.is_some()))
 }
 
 #[cfg(test)]

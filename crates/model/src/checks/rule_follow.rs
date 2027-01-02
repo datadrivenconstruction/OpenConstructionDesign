@@ -148,6 +148,40 @@ impl CheckRule for StairNoArrival {
     }
 }
 
+pub(super) struct StairHeadroomBlocked;
+
+impl CheckRule for StairHeadroomBlocked {
+    fn id(&self) -> &'static str {
+        "stair_headroom_blocked"
+    }
+    /// The opening may follow the floor: only finished work is judged.
+    fn finished_only(&self) -> bool {
+        true
+    }
+    fn run(&self, m: &Model, scope: &CheckScope, out: &mut Vec<Finding>) -> Result<(), Error> {
+        let w = Within::new(scope);
+        let mut s = Sink::new(out, self.id());
+        let mut stairs = rows(m, "SELECT id FROM stair ORDER BY id", |r| r.get::<_, i64>(0))?;
+        stairs.retain(|&id| w.has("stair", id));
+        for (id, by) in m.stairs_blocked(&stairs)? {
+            let names: Vec<String> = by.iter().map(|(t, i)| format!("{t}:{i}")).collect();
+            let mut elements = vec![key("stair", id)];
+            elements.extend(by.iter().map(|&(t, i)| key(t, i)));
+            s.add(
+                Severity::Warning,
+                elements,
+                None,
+                "ai.check.stair_headroom_blocked",
+                vec![("by", names.join(", "))],
+                Fix::None,
+                Measure::flag(),
+            );
+        }
+        s.done();
+        Ok(())
+    }
+}
+
 struct WallLine {
     id: i64,
     level: i64,

@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Măsurată până la {name}, nivelul de deasupra.",
  "level_props.level.plan_sheet": "Creează o planșă cu planul",
  "level_props.level.plan_sheet_tip": "Pune planul noului nivel pe o planșă proprie. O singură anulare le elimină pe ambele.",
+ "level_props.level.copy": "Copiază ce se află pe {name}",
  "level_props.sheets.pick": "Alegeți cel puțin un nivel"
 }

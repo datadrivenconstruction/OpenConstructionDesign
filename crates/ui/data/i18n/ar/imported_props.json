@@ -19,6 +19,6 @@
  "imported_props.done": "تم تعيين {key} على {n} عنصر",
  "imported_props.err.name": "اسم الخاصية فارغ: لم يُكتب شيء",
  "imported_props.err.number": "“{text}” ليس رقماً صالحاً: لم يُكتب شيء",
- "imported_props.err.locked": "لا يمكن تحرير هذه القيمة هنا",
+ "imported_props.err.locked": "لا يمكن تحرير هذه القيمة هنا. غيّرها في الملف المصدر.",
  "imported_props.err.failed": "لم تُكتب الخاصية: {error}"
 }

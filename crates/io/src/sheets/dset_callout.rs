@@ -3,7 +3,7 @@
 //! Frames on plans and sections around the parts another sheet of the set draws larger, with the
 //! number of that view and of its sheet. Read from the placements, so they follow a renumbering.
 
-use ddc_model::{Model, ViewRef, ViewportDef, DSET_FIELD};
+use ddc_model::{Model, ViewRef, ViewportDef, DSET_COPY, DSET_FIELD};
 
 use super::dset::mark_box;
 use super::{arc_pts, dashed, text_w, Mark, Pen, SheetDrawing, SheetError, TAGS};
@@ -30,8 +30,12 @@ fn me(e: ddc_model::Error) -> SheetError {
 
 /// The enlarged views and details of the drawing sets of the model.
 pub(super) fn callouts(m: &Model) -> Result<Vec<Callout>, SheetError> {
-    let mut out = vec![];
-    for (id, s) in m.sheets().map_err(me)? {
+    let mut out: Vec<Callout> = vec![];
+    let mut sheets = m.sheets().map_err(me)?;
+    // a copy of a sheet draws as its source: the frame keeps naming the source
+    sheets.sort_by_key(|(_, s)| s.fields.contains_key(DSET_COPY));
+    for (id, s) in sheets {
+        let copy = s.fields.contains_key(DSET_COPY);
         let key = s.fields.get(DSET_FIELD).map_or("", String::as_str);
         if !key.starts_with("enlarged:") && !key.starts_with("details:") {
             continue;
@@ -39,6 +43,9 @@ pub(super) fn callouts(m: &Model) -> Result<Vec<Callout>, SheetError> {
         let details = m.viewport_details(id).map_err(me)?;
         for (vid, v) in m.viewports(id).map_err(me)? {
             if let Some(crop) = v.crop {
+                if copy && out.iter().any(|c| c.view == v.view && c.crop == crop) {
+                    continue;
+                }
                 let detail = details.iter().find(|d| d.0 == vid).map_or_else(String::new, |d| d.1.clone());
                 out.push(Callout {
                     view: v.view,
@@ -99,13 +106,14 @@ pub(super) fn draw(
         }
     }
     super::declutter::break_dashes(&mut dr.marks, k, from);
-    let drawn: Vec<([f64; 2], [f64; 2])> = dr.marks[..from]
+    let drawn: Vec<([f64; 2], [f64; 2])> = dr
+        .marks
         .iter()
         .filter(|(vp, _)| *vp == Some(k))
-        .filter_map(|(_, m)| if let Mark::Line { pts, closed, .. } = m { Some((pts, *closed)) } else { None })
+        .map(|(_, m)| (m.stroke_points(0.2), matches!(m, Mark::Line { closed: true, .. })))
         .flat_map(|(p, closed)| {
             let last = if closed && p.len() > 2 { Some((p[p.len() - 1], p[0])) } else { None };
-            p.windows(2).map(|w| (w[0], w[1])).chain(last)
+            p.windows(2).map(|w| (w[0], w[1])).chain(last).collect::<Vec<_>>()
         })
         .collect();
     for c in here {
@@ -114,21 +122,25 @@ pub(super) fn draw(
             out: &mut dr.marks,
             vp: Some(k),
         };
-        // outside a corner first, then inside one: the place that covers the fewest texts, then lines
-        let d = R + 1.0;
+        // outside a corner first, then inside one, then further off: the place that covers the
+        // fewest texts, then lines
         let mut spots = vec![];
-        for side in [1.0, -1.0] {
-            for (p, x, y) in [(b, 1.0, 1.0), ([a[0], b[1]], -1.0, 1.0), ([b[0], a[1]], 1.0, -1.0), (a, -1.0, -1.0)] {
-                spots.push((p, [p[0] + side * x * d, p[1] + side * y * d]));
+        for d in [R + 1.0, R + 4.0, R + 8.0, R + 13.0, R + 19.0] {
+            for (sx, sy) in [(1.0, 1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, -1.0)] {
+                for (p, x, y) in [(b, 1.0, 1.0), ([a[0], b[1]], -1.0, 1.0), ([b[0], a[1]], 1.0, -1.0), (a, -1.0, -1.0)] {
+                    spots.push((p, [p[0] + sx * x * d, p[1] + sy * y * d]));
+                }
             }
         }
-        let cost = |o: [f64; 2]| {
+        let cost = |(p, o): ([f64; 2], [f64; 2])| {
             let bx = [o[0] - R, o[1] - R, o[0] + R, o[1] + R];
             let off = bx[0] < rect[0] || bx[1] < rect[1] || bx[2] > rect[0] + rect[2] || bx[3] > rect[1] + rect[3];
-            let texts = taken.iter().filter(|t| hit(**t, bx)).count() + if off { 100 } else { 0 };
+            // nor does its leader run through a word
+            let over = |t: &[f64; 4]| hit(*t, bx) || super::declutter::crosses(&(p, o), *t);
+            let texts = taken.iter().filter(|t| over(t)).count() + if off { 100 } else { 0 };
             (texts, drawn.iter().filter(|s| super::declutter::crosses(s, bx)).count())
         };
-        let Some(&(corner, o)) = spots.iter().min_by_key(|s| cost(s.1)) else {
+        let Some(&(corner, o)) = spots.iter().min_by_key(|s| cost(**s)) else {
             continue;
         };
         let to = [o[0] - corner[0], o[1] - corner[1]];

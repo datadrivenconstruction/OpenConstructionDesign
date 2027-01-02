@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Ingen skript ennå",
  "view_cmds.scripts.empty_hint": "Et skript er en redigeringsfil (JSON-konvolutt). Legg til et med Legg til skript; det kopieres til denne mappen.",
  "view_cmds.scripts.pick": "Velg et skript i listen",
- "view_cmds.scripts.blocked": "Dette skriptet kan ikke leses",
+ "view_cmds.scripts.blocked": "Dette skriptet kan ikke leses. Velg et annet skript.",
  "view_cmds.scripts.unreadable": "Skriptet ble ikke lest: {e}",
  "view_cmds.scripts.group": "{title}: {n} operasjoner",
  "view_cmds.scripts.counts": "oppretter {new}, endrer {changed}, sletter {deleted}",

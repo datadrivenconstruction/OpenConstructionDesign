@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Оодарылды: {n}",
  "opening_grips.flip.none": "Оодарыш үчүн эшикти же терезени тандаңыз",
  "opening_grips.flip.fail": "Оодарылган жок: {why}",
- "opening_grips.overlap": "Башка оюк менен беттешип калат"
+ "opening_grips.overlap": "Башка оюк менен беттешип калат",
+ "opening_grips.space": "Бирдей аралыкта жайгаштыруу",
+ "opening_grips.space.no": "Бир дубалдын четки экөөнүн ортосуна баткан үч же андан көп эшик же терезе тандаңыз",
+ "opening_grips.flip.hint": "Боштук: ачылуу жагы · F: топса жагы",
+ "opening_grips.butts": "{wall} дубалы оюктун ордунда бул дубалга такалат"
 }

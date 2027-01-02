@@ -7,7 +7,7 @@
  "mcp.check.running": "Denetleniyor",
  "mcp.check.tip": "Bu sunucuya bir yapay zekâ istemcisi gibi bağlanır, neyin yanlış olduğunu ve sırada ne yapılacağını söyler.",
  "mcp.check.result": "Sonuç",
- "mcp.check.ok": "Bağlandı",
+ "mcp.check.ok": "Sunucu yanıt veriyor",
  "mcp.check.bad": "Bağlı değil",
  "mcp.check.mark.ok": "OK",
  "mcp.check.mark.failed": "BAŞARISIZ",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "Henüz kayıtlı erişim belirteci yok. MCP sunucusunu buradan açın (belirteci oluşturur), ardından istemci yapılandırmasını kopyalayın.",
  "mcp.check.next.token_rejected": "Kayıtlı belirteç, çalışan düzenleyicinin kullandığı belirteç değil (yenilenmiş, başka düzenleyici veya eski sürüm). İstemci yapılandırmasını yeniden kopyalayın; ddc mcp stdio komutu geçerli belirteci kendisi okur.",
  "mcp.check.next.editor_not_taking_calls": "Sunucu çalışıyor ancak düzenleyici penceresi şu anda çağrı almıyor: öne getirin, iletişim kutularını kapatın, süren işlemin bitmesini bekleyip yeniden denetleyin.",
- "mcp.check.next.broken": "Sunucu yanıt veriyor ama beklendiği gibi değil: yukarıdaki satırları okuyun, düzenleyiciyi güncelleyip yeniden deneyin."
+ "mcp.check.next.broken": "Sunucu yanıt veriyor ama beklendiği gibi değil: yukarıdaki satırları okuyun, düzenleyiciyi güncelleyip yeniden deneyin.",
+ "mcp.client.label": "Yapay zeka istemcisi",
+ "mcp.client.other": "Diğer (HTTP)",
+ "mcp.client.run": "Bunu bir terminalde çalıştırın.",
+ "mcp.client.paste": "Bunu {file} dosyasına ekleyin.",
+ "mcp.client.token": "Kopyalanan metin erişim belirtecini içerir.",
+ "mcp.client.waiting": "İstemcinizden ilk çağrı bekleniyor. Ayarı ekledikten sonra istemciyi yeniden başlatın.",
+ "mcp.client.connected": "Bağlandı: {name}"
 }

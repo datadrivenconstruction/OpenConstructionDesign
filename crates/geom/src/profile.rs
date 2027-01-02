@@ -22,8 +22,8 @@ impl std::fmt::Display for ProfileError {
             ProfileError::SelfIntersection { ring: r, a, b } => {
                 write!(f, "{}: edges {} and {} cross or touch", ring(r), a + 1, b + 1)
             }
-            ProfileError::HoleOutside { hole } => write!(f, "hole {} is not inside the outline", hole + 1),
-            ProfileError::HolesOverlap { a, b } => write!(f, "holes {} and {} cross or touch", a + 1, b + 1),
+            ProfileError::HoleOutside { hole } => write!(f, "hole {} is not inside the outline: keep it clear of every edge by 1 mm, or draw the notch into the outline", hole + 1),
+            ProfileError::HolesOverlap { a, b } => write!(f, "holes {} and {} cross or touch: join them into one or part them by 1 mm", a + 1, b + 1),
         }
     }
 }

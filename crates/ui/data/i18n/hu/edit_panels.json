@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · {a}/{b} réteg fut át ezen{node}",
  "edit_panels.we.node": " · {n} fal csomópontja",
  "edit_panels.we.enter_number": "adjon meg egy számot",
- "edit_panels.we.layer": "\n{name} {mm} mm · prioritás {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · prioritás {pr}{core}",
  "edit_panels.we.core": " · mag",
- "edit_panels.we.totals": "Visszafordulás nyílásoknál: {wrap}\nKiugrások: {add} m³\nHornyok rétegenként: {cut}{layers}",
+ "edit_panels.we.totals": "Visszafordulás nyílásoknál: {wrap}\nKiugrások: {add}\nHornyok rétegenként: {cut}{layers}",
  "edit_panels.sv.section": "Metszet",
  "edit_panels.sv.elevation": "Homlokzat",
  "edit_panels.sv.mark.north": "É",
@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "előbb adja meg a kezdőpontot",
  "edit_panels.dim.min_refs": "legalább két hivatkozást adjon meg",
  "edit_panels.dim.no_wall": "ez a rasztervonal nem metsz egyenes falat, a méretnek pedig szüksége van egyre a rögzítéshez",
+ "edit_panels.dim.angle_lines": "a szöghöz két egyenes, nem párhuzamos fal kell",
  "edit_panels.dim.fail": "méretezés nincs létrehozva: {e}",
  "edit_panels.sec.added_grips": "„{name}” hozzáadva: húzza a nyilat az oldal megfordításához, a szaggatott élt a mélység beállításához"
 }

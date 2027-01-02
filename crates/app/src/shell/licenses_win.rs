@@ -6,7 +6,7 @@
 
 use super::{report_win, EditorApp};
 use crate::ui_kit::{self as kit, DialogSize};
-use ddc_ui::theme::{icon_size, space, stroke, Role};
+use ddc_ui::theme::{icon_size, space, Role};
 use ddc_ui::widgets::{Cell, Column, RowState, Table, TextField};
 use ddc_ui::{Catalog, Lang, Theme};
 use egui::{self, RichText};
@@ -214,7 +214,7 @@ fn body(
     if show_full {
         let lines: Vec<&str> = full_texts().lines().collect();
         let h = th.d().row;
-        egui::ScrollArea::vertical().auto_shrink([false, false]).max_height((ui.available_height() - h * 3.0).max(h * 4.0)).show_rows(ui, h, lines.len(), |ui, range| {
+        egui::ScrollArea::vertical().auto_shrink([false, false]).max_height(ui.available_height().max(h * 4.0)).show_rows(ui, h, lines.len(), |ui, range| {
             for l in &lines[range] {
                 ui.label(RichText::new(*l).font(th.font(Role::Caption)).color(th.c("text.secondary")));
             }
@@ -248,17 +248,12 @@ fn body(
         return;
     }
     // Table::max_height bounds the body only; the header row is extra
-    let footer_h = th.d().row
-        + space::XS
-        + stroke::HAIRLINE
-        + th.d().control
-        + 2.0 * ui.spacing().item_spacing.y
-        + space::XS;
+    let head_h = ddc_ui::widgets::table::header_h(th.d().row);
     let (n, l) = (c.t("about.licenses.col_name"), c.t("about.licenses.col_license"));
     let cols = columns(&n, &l);
     let mut sort = None;
     Table::new("licenses.table", &cols, rows.len())
-        .max_height((ui.available_height() - footer_h).max(th.d().row * 4.0))
+        .max_height((ui.available_height() - head_h).max(th.d().row * 4.0))
         .show(
             ui,
             th,
@@ -302,12 +297,11 @@ pub fn frame(app: &EditorApp, ctx: &egui::Context) {
         .stable()
         .show(ctx, |ui| {
             let focus = FOCUS.with(|f| f.replace(false));
-            LIST.with(|l| {
-                QUERY.with(|q| body(ui, th, c, &l.borrow(), &mut q.borrow_mut(), focus));
-            });
-            kit::dialog_footer(ui, |ui| {
-                if kit::cancel_button(ui, c.t("about.licenses.close")).clicked() {
-                    close = true;
+            kit::footer_first(ui, |ui, footer| {
+                if footer {
+                    close |= kit::cancel_button(ui, c.t("about.licenses.close")).clicked();
+                } else {
+                    LIST.with(|l| QUERY.with(|q| body(ui, th, c, &l.borrow(), &mut q.borrow_mut(), focus)));
                 }
             });
         });

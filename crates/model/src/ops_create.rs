@@ -132,6 +132,7 @@ fn opening(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fa
     let along = along_host(m, run, wall, at, width, sill).map_err(|e| e.at("/el/at"))?;
     let spec = OpeningSpec { along, width, sill, height, kind: kind.into() };
     m.opening_fits(wall, &spec)?;
+    m.opening_under_top(wall, None, &spec)?;
     let swing = Swing { side: f.flag_or("swing_side", false)?, hinge: f.flag_or("swing_hinge", false)? };
     let lib = lib_type(&f, kind)?;
     let id = m.add_opening_with(wall, &spec, swing)?;

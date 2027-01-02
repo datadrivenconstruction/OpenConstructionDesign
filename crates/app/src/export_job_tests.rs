@@ -230,3 +230,23 @@ fn a_file_job_writes_off_the_window_thread_and_cancel_keeps_the_old_file() {
     assert_eq!(std::fs::read_to_string(&to).unwrap(), "new");
     let _ = std::fs::remove_file(&to);
 }
+
+#[test]
+fn lines_on_what_is_left_out_follow_the_interface_language() {
+    let a = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+    let c = &a.sh.cat;
+    let row = ddc_io::ifc::NotExported { table: "wall".into(), id: 1 };
+    let stats = ddc_io::ifc::ExportStats { not_written: vec![row], ..Default::default() };
+    let line = &stats.said()[0];
+    let what = format!("{} \u{d7} 1", c.t("view_gfx.cat.wall"));
+    assert_eq!(in_words(c, line), c.tf("data_export.left.items", &[("what", &what)]), "{line}");
+    let cut = "2 slab element(s) are whole in the IFC file, the cut by a joined element is left out: 4, 7";
+    let what = format!("{} 4, 7", c.t("view_gfx.cat.slab"));
+    assert_eq!(in_words(c, cut), c.tf("data_export.left.cut", &[("what", &what)]));
+    let mass = "1 mass element(s) keep their earlier body in the IFC file, the change of a cut by a joined element is left out: 5";
+    let what = format!("{} 5", c.t("view_gfx.cat.mass"));
+    assert_eq!(in_words(c, mass), c.tf("data_export.left.cut", &[("what", &what)]));
+    let rebar = "3 reinforcement set(s) are left out: IFC carries them";
+    assert_eq!(in_words(c, rebar), c.tf("data_export.left.rebar", &[("n", "3")]));
+    assert_eq!(in_words(c, "something else"), "something else");
+}

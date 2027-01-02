@@ -19,7 +19,10 @@ const AGGS: [&str; 4] = ["sum", "avg", "count", "total"];
 /// (`#3` is column 3, `sum#3` the sum of column 3 over the group).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Expr {
+    /// As typed, for the check of units.
     e: expr::Expr,
+    /// Numbers without their units: columns are plain numbers when a row is evaluated.
+    plain: expr::Expr,
     aggs: Vec<(String, usize)>,
 }
 
@@ -34,18 +37,165 @@ pub struct Calc {
 /// Value of a group function for `(function, column)`; `Err` is the cell error.
 type Agg<'a> = &'a dyn Fn(&str, usize) -> Result<f64, String>;
 
+/// Formula cells whose result counted an empty value as zero: (row, column) to the columns
+/// that had no value.
+pub type Gaps = std::collections::HashMap<(u32, u32), Vec<u32>>;
+
+/// A typed number without a unit that is added to or compared with a measure: metres.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Bare {
+    /// Where in the formula a unit is written in.
+    pub at: usize,
+    pub text: String,
+    pub value: f64,
+    pub kind: Kind,
+}
+
+impl Bare {
+    pub fn unit(&self) -> &'static str {
+        match self.kind {
+            Kind::Area => "m2",
+            Kind::Vol => "m3",
+            _ => "m",
+        }
+    }
+
+    /// `3 = 3 m = 9'-10 1/8"`.
+    pub fn reading(&self, lang: ddc_ui::i18n::Lang) -> String {
+        let u = crate::units::Units::Imperial;
+        let mut out = super::fmt(&Val::N(self.value), self.kind, u);
+        if self.kind != Kind::Len && out.ends_with(|c: char| c.is_ascii_digit()) {
+            out = format!("{out} {}", self.kind.unit_in(u, lang));
+        }
+        let metric = match self.kind {
+            Kind::Area => "m\u{b2}",
+            Kind::Vol => "m\u{b3}",
+            _ => "m",
+        };
+        format!("{t} = {t} {metric} = {out}", t = self.text)
+    }
+}
+
+/// The typed numbers of `src` that are read in metres because of what stands beside them.
+pub fn bare_numbers(src: &str, cols: &[Col]) -> Vec<Bare> {
+    let Ok(parsed) = parse(src, cols) else { return vec![] };
+    let mut found = vec![];
+    walk(&parsed.e, None, cols, &mut 0, &mut found);
+    if found.is_empty() {
+        return vec![];
+    }
+    let read = |s: &str| {
+        let mut v = vec![];
+        if let Ok(e) = expr::parse_in(s, Dialect::Schedule) {
+            nums(&e, &mut v);
+        }
+        v
+    };
+    let was = read(src);
+    let mut out = vec![];
+    let mut label = false;
+    for (i, c) in src.char_indices() {
+        label = (label || c == '[') && c != ']';
+        let end = i + c.len_utf8();
+        let next = src[end..].chars().next();
+        let inside = next.is_some_and(|n| n.is_alphanumeric() || "._'\"".contains(n));
+        if label || !c.is_ascii_digit() || inside {
+            continue;
+        }
+        let start = src[..end].trim_end_matches(|c: char| c.is_ascii_digit() || c == '.').len();
+        if src[..start].chars().next_back().is_some_and(|p| p.is_alphabetic() || p == '_') {
+            continue;
+        }
+        // the literal this position belongs to is the one that turns into a length
+        let mut tried = src.to_string();
+        tried.insert(end, 'm');
+        let now = read(&tried);
+        let turned = (was.len() == now.len())
+            .then(|| was.iter().zip(&now).position(|(a, b)| a != b))
+            .flatten();
+        if let Some(&(_, kind)) = found.iter().find(|f| Some(f.0) == turned) {
+            let value = was[turned.unwrap_or(0)].v;
+            out.push(Bare { at: end, text: src[start..end].into(), value, kind });
+        }
+    }
+    out
+}
+
+/// Collects `(number of the literal, measure)` for bare numbers met by a measure.
+fn walk(
+    e: &expr::Expr,
+    want: Option<Kind>,
+    cols: &[Col],
+    k: &mut usize,
+    out: &mut Vec<(usize, Kind)>,
+) {
+    use expr::{Expr as E, Op};
+    let measure = |x: &expr::Expr| {
+        let d = dim_of(x, cols)?;
+        dim_kind(d).ok().filter(|k| matches!(k, Kind::Len | Kind::Area | Kind::Vol))
+    };
+    match e {
+        E::Num(q) => {
+            if let Some(kind) = want.filter(|_| q.d == NUMBER && q.v != 0.0) {
+                out.push((*k, kind));
+            }
+            *k += 1;
+        }
+        E::Neg(x) => walk(x, want, cols, k, out),
+        E::Not(x) => walk(x, None, cols, k, out),
+        E::Bin(o, a, b) => {
+            let (wa, wb) = match o {
+                Op::Mul | Op::Div | Op::And | Op::Or => (None, None),
+                Op::Add | Op::Sub => (measure(b).or(want), measure(a).or(want)),
+                _ => (measure(b), measure(a)),
+            };
+            walk(a, wa, cols, k, out);
+            walk(b, wb, cols, k, out);
+        }
+        E::Call(f, args) => {
+            let partner = args.iter().skip(usize::from(f == "if")).find_map(measure).or(want);
+            for (i, x) in args.iter().enumerate() {
+                let w = match f.as_str() {
+                    "min" | "max" => partner,
+                    "if" if i > 0 => partner,
+                    "round" | "abs" if i == 0 => want,
+                    _ => None,
+                };
+                walk(x, w, cols, k, out);
+            }
+        }
+        E::Var(_) | E::Lookup(_) => {}
+    }
+}
+
+/// The typed numbers of an expression in the order they were typed.
+fn nums(e: &expr::Expr, out: &mut Vec<Q>) {
+    use expr::Expr as E;
+    match e {
+        E::Num(q) => out.push(*q),
+        E::Neg(x) | E::Not(x) => nums(x, out),
+        E::Bin(_, a, b) => {
+            nums(a, out);
+            nums(b, out);
+        }
+        E::Call(_, a) => a.iter().for_each(|x| nums(x, out)),
+        E::Var(_) | E::Lookup(_) => {}
+    }
+}
+
 /// Parses a formula; columns are looked up in `cols` (key, then label, case-insensitive).
 pub fn parse(src: &str, cols: &[Col]) -> Result<Expr, String> {
     if src.trim().is_empty() {
         return Err(crate::tr("sch.f.empty", &[]));
     }
-    let e = expr::parse_in(src, Dialect::Sheet).map_err(|e| parse_msg(&e))?;
-    let mut lo = Lower {
-        cols,
-        aggs: vec![],
+    let e = expr::parse_in(src, Dialect::Schedule).map_err(|e| parse_msg(&e))?;
+    let lower = |plain| {
+        let mut lo = Lower { cols, aggs: vec![], plain };
+        lo.go(&e).map(|x| (x, lo.aggs))
     };
-    let e = lo.go(&e)?;
-    Ok(Expr { e, aggs: lo.aggs })
+    let (plain, _) = lower(true)?;
+    let (e, aggs) = lower(false)?;
+    Ok(Expr { e, plain, aggs })
 }
 
 /// A character the formula language has no use for where it stands; a `]` the parser stops at
@@ -77,6 +227,8 @@ pub(crate) fn parse_msg(e: &expr::ExprError) -> String {
 struct Lower<'a> {
     cols: &'a [Col],
     aggs: Vec<(String, usize)>,
+    /// Drop the units of typed numbers.
+    plain: bool,
 }
 
 impl Lower<'_> {
@@ -91,6 +243,7 @@ impl Lower<'_> {
     fn go(&mut self, e: &expr::Expr) -> Result<expr::Expr, String> {
         use expr::Expr as E;
         Ok(match e {
+            E::Num(q) if self.plain => E::Num(Q { v: q.v, d: NUMBER }),
             E::Num(_) => e.clone(),
             E::Var(n) => match self.column(n) {
                 Some(j) => E::Var(format!("#{j}")),
@@ -175,6 +328,55 @@ pub(crate) fn fail_msg(f: Fail) -> String {
 }
 
 impl Expr {
+    /// Notes in `gaps` that cell `(ri, j)` of row `r` counted an empty value as zero, its own or
+    /// one an earlier formula column had counted.
+    pub fn note_gaps(
+        &self,
+        r: &Row,
+        ri: usize,
+        j: usize,
+        agg: &dyn Fn(&str, usize) -> Option<f64>,
+        gaps: &mut Gaps,
+    ) {
+        let blank = |k: usize| matches!(r.vals.get(k), Some(Val::T(s)) if s.trim().is_empty());
+        let mut named = vec![];
+        self.plain.vars(&mut named);
+        let may = named.iter().map(|n| split(n)).any(|(f, k)| {
+            f.is_none() && (blank(k) || gaps.contains_key(&(ri as u32, k as u32)))
+        });
+        if !may {
+            return;
+        }
+        // `if` evaluates its other branch too, for the units: only what the result took counts
+        let truth = |e: &expr::Expr| {
+            let env = |n: &str| {
+                let (f, k) = split(n);
+                let v = match f {
+                    Some(f) => agg(f, k).ok_or_else(String::new),
+                    None => cell(r, k),
+                };
+                v.map(|v| Q { v, d: NUMBER }).map_err(Fail::env)
+            };
+            let cx = Cx { env: &env, lenient: true, dry: false };
+            e.eval_with(&cx).ok().map(|q| q.v != 0.0)
+        };
+        let mut taken_names = vec![];
+        taken(&self.plain, &truth, &mut taken_names);
+        let mut from = vec![];
+        for k in taken_names.iter().map(|n| split(n)).filter(|(f, _)| f.is_none()).map(|(_, k)| k) {
+            if blank(k) {
+                from.push(k as u32);
+            } else if let Some(earlier) = gaps.get(&(ri as u32, k as u32)) {
+                from.extend_from_slice(earlier);
+            }
+        }
+        from.sort_unstable();
+        from.dedup();
+        if !from.is_empty() {
+            gaps.insert((ri as u32, j as u32), from);
+        }
+    }
+
     fn run(&self, r: &Row, ag: Agg) -> Result<f64, String> {
         // columns are plain numbers here: dimensions are checked once, by `unit`
         let env = |n: &str| -> Result<Q, Fail> {
@@ -190,7 +392,7 @@ impl Expr {
             lenient: true,
             dry: false,
         };
-        self.e.eval_with(&cx).map(|q| q.v).map_err(fail_msg)
+        self.plain.eval_with(&cx).map(|q| q.v).map_err(fail_msg)
     }
 
     pub fn eval(&self, r: &Row) -> Result<f64, String> {
@@ -217,20 +419,56 @@ impl Expr {
     /// Unit of the result over the columns: length and area columns multiply to area, a length
     /// plus an area is refused. A bare number takes the unit of its partner.
     pub fn unit(&self, cols: &[Col]) -> Result<Kind, String> {
-        let env = |n: &str| -> Result<Q, Fail> {
-            let (f, j) = split(n);
-            let k = cols.get(j).map_or(Kind::Num, |c| c.kind);
-            let d = if f == Some("count") { NUMBER } else { col_dim(k) };
-            Ok(Q { v: 1.0, d })
-        };
-        let cx = Cx {
-            env: &env,
-            lenient: true,
-            dry: true,
-        };
-        let q = self.e.eval_with(&cx).map_err(fail_msg)?;
+        let q = dry(&self.e, cols).map_err(fail_msg)?;
         dim_kind(q.d)
     }
+}
+
+/// The names the result of `e` takes: an `if`, `and` or `or` leaves out what it did not choose.
+fn taken(e: &expr::Expr, truth: &dyn Fn(&expr::Expr) -> Option<bool>, out: &mut Vec<String>) {
+    use expr::{Expr as E, Op};
+    match e {
+        E::Neg(x) | E::Not(x) => taken(x, truth, out),
+        E::Bin(op, a, b) => {
+            taken(a, truth, out);
+            let decided = matches!((op, truth(a)), (Op::And, Some(false)) | (Op::Or, Some(true)));
+            if !decided {
+                taken(b, truth, out);
+            }
+        }
+        E::Call(f, args) if f == "if" && args.len() == 3 => {
+            taken(&args[0], truth, out);
+            let chosen = truth(&args[0]);
+            if chosen != Some(false) {
+                taken(&args[1], truth, out);
+            }
+            if chosen != Some(true) {
+                taken(&args[2], truth, out);
+            }
+        }
+        E::Call(_, args) => args.iter().for_each(|x| taken(x, truth, out)),
+        _ => e.vars(out),
+    }
+}
+
+/// The expression run on the units of its columns alone.
+fn dry(e: &expr::Expr, cols: &[Col]) -> Result<Q, Fail> {
+    let env = |n: &str| -> Result<Q, Fail> {
+        let (f, j) = split(n);
+        let k = cols.get(j).map_or(Kind::Num, |c| c.kind);
+        let d = if f == Some("count") { NUMBER } else { col_dim(k) };
+        Ok(Q { v: 1.0, d })
+    };
+    let cx = Cx {
+        env: &env,
+        lenient: true,
+        dry: true,
+    };
+    e.eval_with(&cx)
+}
+
+fn dim_of(e: &expr::Expr, cols: &[Col]) -> Option<Dim> {
+    dry(e, cols).ok().map(|q| q.d)
 }
 
 fn col_dim(k: Kind) -> Dim {
@@ -264,8 +502,15 @@ pub fn append(tb: &mut Table, calcs: &[Calc]) -> Vec<Option<String>> {
         } else {
             c.name.trim().to_string()
         };
-        let parsed = parse(&c.expr, &tb.cols);
-        for r in tb.rows.iter_mut() {
+        // a formula with units is held to them; one without keeps what it always gave
+        let parsed = parse(&c.expr, &tb.cols).and_then(|e| {
+            if e.e != e.plain {
+                e.unit(&tb.cols)?;
+            }
+            Ok(e)
+        });
+        let j = tb.cols.len();
+        for (ri, r) in tb.rows.iter_mut().enumerate() {
             let v = match &parsed {
                 Ok(e) => match e.eval(r) {
                     Ok(x) => Val::N(x),
@@ -273,6 +518,9 @@ pub fn append(tb: &mut Table, calcs: &[Calc]) -> Vec<Option<String>> {
                 },
                 Err(_) => Val::T(crate::tr("sch.f.bad", &[])),
             };
+            if let (Ok(e), Val::N(_)) = (&parsed, &v) {
+                e.note_gaps(r, ri, j, &|_, _| None, &mut tb.gaps);
+            }
             r.vals.push(v);
         }
         tb.cols.push(col(format!("f:{n}"), title, c.kind, Edit::No));
@@ -394,6 +642,7 @@ mod tests {
             row_phase: vec![None], levels: Default::default(), scope: Default::default(),
             phases: vec![],
             format: vec![],
+            gaps: Default::default(),
         };
         let calcs = vec![
             Calc {
@@ -541,6 +790,36 @@ mod tests {
         assert!(is_msg(&m, "schm.f.unit_unknown", &[("a", "m^6")]), "{m}");
     }
 
+    /// A 900 x 2100 mm row: numbers with mm, m, feet or a square unit compare with lengths
+    /// and areas in metres; a unit of another kind is named, not computed.
+    #[test]
+    fn a_number_may_name_its_unit_and_a_wrong_one_is_said() {
+        let cols = vec![
+            col("w", "W", Kind::Len, Edit::No),
+            col("h", "H", Kind::Len, Edit::No),
+            col("a", "A", Kind::Area, Edit::No),
+        ];
+        let r = row(vec![Val::N(0.9), Val::N(2.1), Val::N(1.89)]);
+        let v = |s: &str| parse(s, &cols).and_then(|e| e.eval(&r));
+        let near = |s: &str, want: f64| {
+            let got = v(s).unwrap();
+            assert!((got - want).abs() < 1e-9, "{s}: {got}");
+        };
+        near("w + 100mm", 1.0);
+        near("w + 10cm", 1.0);
+        near("if(w > 850mm, 1, 0)", 1.0);
+        near("if(w > 3ft, 1, 0)", 0.0);
+        near("h - 6'", 2.1 - 1.8288);
+        near("w * h - 1m2", 0.89);
+        near("w * 1m + a", 2.79);
+        near("a * 2m", 3.78);
+        assert!(v("w / (h - h)").is_err() && v("w / 0mm").is_err());
+        let kind = |s: &str| parse(s, &cols).and_then(|e| e.unit(&cols));
+        assert_eq!(kind("w * 2m"), Ok(Kind::Area));
+        assert!(kind("a + 100mm").is_err() && kind("w > 1m2").is_err());
+        assert!(parse("w + 5kg", &cols).is_err());
+    }
+
     /// One case per catalog error of the formula language.
     #[test]
     fn every_error_code_is_reported() {
@@ -603,6 +882,7 @@ mod tests {
             row_phase: vec![None], levels: Default::default(), scope: Default::default(),
             phases: vec![],
             format: vec![],
+            gaps: Default::default(),
         };
         let calcs = vec![
             Calc {
@@ -626,5 +906,57 @@ mod tests {
             matches!(&tb.rows[0].vals[4], Val::T(t) if t.starts_with('#')),
             "eval error"
         );
+    }
+
+    #[test]
+    fn a_bare_number_beside_a_measure_is_found() {
+        let c = cols();
+        let found = |src: &str| bare_numbers(src, &c).into_iter().map(|b| (b.at, b.text, b.kind)).collect::<Vec<_>>();
+        assert_eq!(found("len + 3"), [(7, "3".to_string(), Kind::Len)]);
+        assert_eq!(found("len * h > 10"), [(12, "10".to_string(), Kind::Area)]);
+        assert_eq!(found("if(len > 2.5, len, 1)").iter().map(|f| f.0).collect::<Vec<_>>(), [12, 20]);
+        assert_eq!(found("max([Length], 5)"), [(15, "5".to_string(), Kind::Len)]);
+        for plain in ["len * 2", "len + 3m", "len > 0", "round(len; 2)", "2 + 3", "len + 2'6\""] {
+            assert!(found(plain).is_empty(), "{plain}");
+        }
+    }
+
+    #[test]
+    fn writing_the_unit_in_keeps_the_result() {
+        let c = cols();
+        let r = row(vec![Val::N(4.0), Val::N(3.0), Val::T("a".into())]);
+        let mut src = "len + 3".to_string();
+        let b = bare_numbers(&src, &c).remove(0);
+        assert!(b.reading(ddc_ui::i18n::Lang::En).starts_with("3 = 3 m = 9'"));
+        src.insert_str(b.at, b.unit());
+        assert_eq!(src, "len + 3m");
+        assert_eq!(parse(&src, &c).unwrap().eval(&r), Ok(7.0));
+    }
+
+    #[test]
+    fn a_result_over_an_empty_value_is_marked_and_counted() {
+        let mut tb = Table {
+            cat: crate::schedule::Cat::Walls,
+            cols: cols(),
+            rows: vec![
+                row(vec![Val::N(4.0), Val::T(String::new()), Val::T("a".into())]),
+                row(vec![Val::N(4.0), Val::N(3.0), Val::T("a".into())]),
+            ],
+            row_phase: vec![None; 2], levels: Default::default(), scope: Default::default(),
+            phases: vec![],
+            format: vec![],
+            gaps: Default::default(),
+        };
+        let calc = |expr: &str| Calc { name: expr.into(), expr: expr.into(), kind: Kind::Len };
+        append(&mut tb, &[calc("len + h"), calc("[len + h] * 2"), calc("if(len > 0, len, h)")]);
+        assert_eq!(tb.rows[0].vals[3], Val::N(4.0), "the value is what it was");
+        let mut marked: Vec<(u32, u32)> = tb.gaps.keys().copied().collect();
+        marked.sort_unstable();
+        assert_eq!(marked, [(0, 3), (0, 4)]);
+        assert_eq!(tb.gaps[&(0, 4)], [1], "through the earlier formula column");
+        assert!(crate::schedule::gap_tip(&tb, 0, 3).is_some_and(|t| t.contains("Height")));
+        let note = crate::tr("sch.f.empty_note", &[("n", "2")]);
+        let csv = crate::schedule::csv_text(&tb, &[0, 1], &[0, 3, 4], crate::units::Units::Metric, &[], false);
+        assert!(csv.contains(&note), "{csv}");
     }
 }

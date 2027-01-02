@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use web_time::Instant;
 
+use ddc_model::access::Access;
 use ddc_model::{Model, Recipe, RecipePart};
 use ddc_ops::{Cat, Envelope, Group, Op, Ref, Targets};
 use ddc_script::{ErrorKind, GeoScript, Held, Link, PartOut, RerunPlan, RunOpts, Sandbox, ScriptError, ScriptRun, World, EXTRA_KEY, unlinked};
@@ -42,6 +43,8 @@ pub struct RunArgs {
     pub append: bool,
     /// When a script fails, save what the scripts before it built.
     pub keep_done: bool,
+    /// A person's word against the project's setting of what agents may change.
+    pub ignore_access: bool,
 }
 
 fn kind_name(k: ErrorKind) -> &'static str {
@@ -432,6 +435,7 @@ fn rebuild_env(run: &ScriptRun, gone: &[RecipePart]) -> Result<Envelope, String>
 /// Applies a draft and stores its recipe as one undo step. A refusal leaves the model as it was.
 fn apply(
     model: &mut Model,
+    access: &Access,
     file: &Path,
     text: &str,
     d: &Draft,
@@ -453,7 +457,7 @@ fn apply(
     };
     let version = ddc_script::STD_VERSION as i64;
     let mut report = Report::new(file, Status::Created);
-    let applied = model.apply_envelope_then(&env, tick, |m, receipt| {
+    let applied = model.apply_envelope_kept(access, &env, tick, |m, receipt| {
         match (&d.change, &d.recipe) {
             (Change::Rerun(plan), Some(rec)) => {
                 let added = links_of(&plan.created, &receipt.created, &[]);
@@ -598,6 +602,13 @@ fn execute(a: &RunArgs, quiet: bool) -> Outcome {
             return o;
         }
     };
+    let work = match ddc_model::tool_steps::ToolWork::begin(&loaded.model) {
+        Ok(w) => w,
+        Err(e) => {
+            o.steps.push(Step::fail("open", t, e.to_string()));
+            return o;
+        }
+    };
     o.steps.push(Step::pass("open", t, None, loaded.warnings.clone()));
 
     let t = Instant::now();
@@ -631,6 +642,13 @@ fn execute(a: &RunArgs, quiet: bool) -> Outcome {
         o.steps.push(Step::fail("script", t, why));
         return o;
     };
+    let access = match crate::access_of(&loaded.model, a.ignore_access) {
+        Ok(x) => x,
+        Err(e) => {
+            o.steps.push(Step::fail("script", t, e));
+            return o;
+        }
+    };
     let ctx = Ctx { a, quiet, level: Ref::id(Cat::Level, level.0) };
     let total = a.scripts.len();
     let mut failed = false;
@@ -662,7 +680,7 @@ fn execute(a: &RunArgs, quiet: bool) -> Outcome {
                 let t = Instant::now();
                 progress(ctx.quiet, &format!("{here}: applying"));
                 let mut tick = |done: usize, all: usize| progress(ctx.quiet, &format!("{here}: applying {done}/{all}"));
-                match guarded(|| apply(&mut loaded.model, file, text, &d, &mut tick)) {
+                match guarded(|| apply(&mut loaded.model, &access, file, text, &d, &mut tick)) {
                     Ok(r) => {
                         o.created += r.created;
                         o.steps.push(Step::pass("apply", t, None, vec![]));
@@ -707,7 +725,11 @@ fn execute(a: &RunArgs, quiet: bool) -> Outcome {
     let t = Instant::now();
     progress(quiet, &format!("writing {}", a.out.display()));
     let out = a.out.to_string_lossy().into_owned();
-    let r = guarded(|| save(&mut loaded.model, &a.out, a.force || a.update)).map(|w| (Some(out), w));
+    let r = guarded(|| {
+        work.end(&loaded.model, true).map_err(|e| e.to_string())?;
+        save(&mut loaded.model, &a.out, a.force || a.update)
+    })
+    .map(|w| (Some(out), w));
     o.saved = Some(r.is_ok());
     o.steps.push(Step::of("save", t, r));
     o

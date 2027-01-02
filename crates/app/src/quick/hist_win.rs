@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! History window: undo steps top to bottom, undone ones dimmed; a click jumps to that step.
+use crate::fault::Said as _;
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 use ddc_ui::theme::{space, Role};
@@ -310,7 +311,7 @@ pub fn revert(app: &mut EditorApp, seqs: Vec<i64>) {
         Err(RevertError::Db(e)) => app
             .sh
             .cat
-            .tf("ai.revert.failed", &[("e", &e.to_string())]),
+            .tf("ai.revert.failed", &[("e", &e.in_words())]),
         Ok(()) => {
             let n = seqs.len();
             let f = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
@@ -325,7 +326,7 @@ pub fn revert(app: &mut EditorApp, seqs: Vec<i64>) {
                 Err(e) => app
                     .sh
                     .cat
-                    .tf("ai.revert.failed", &[("e", &e.to_string())]),
+                    .tf("ai.revert.failed", &[("e", &e.in_words())]),
             }
         }
     };

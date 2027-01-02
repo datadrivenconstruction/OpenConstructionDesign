@@ -116,7 +116,7 @@ pub fn reset_to_type(ed: &mut Editor, d: &ParamDef, kind: &str, id: i64) -> bool
             true
         }
         Err(e) => {
-            ed.status = Some(e.to_string());
+            ed.status = Some(crate::said(&e));
             false
         }
     }

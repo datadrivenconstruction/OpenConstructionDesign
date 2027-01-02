@@ -20,6 +20,7 @@
  "project.locked_save.body": "“{name}” está aberto noutra janela do OpenConstructionDesign, por isso não pode ser gravado. Feche-o aí ou escolha outro nome.",
  "project.newer.title": "Arquivo de uma versão mais recente",
  "project.newer.body": "Este projeto foi guardado por uma versão mais recente do OpenConstructionDesign (formato {found}; esta versão lê até {supported}). Atualize o programa para o abrir. O arquivo não foi alterado.",
+ "project.newer.page": "Este arquivo foi salvo por uma versão mais recente. Recarregue a página para abri-lo. O arquivo não foi alterado.",
  "project.damaged.title": "Arquivo danificado",
  "project.damaged.body": "Não foi possível ler o projeto: {detail}. O arquivo não foi alterado.",
  "project.damaged.prev": "Cópia anterior: {name}, guardada em {date}. Abre-se só para leitura; ao salvar será pedido um novo nome.",

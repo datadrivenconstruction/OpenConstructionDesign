@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Зупинити",
  "sheets.print.build_stopped": "Побудову сторінки зупинено",
  "sheets.print.retry": "Побудувати знову",
- "sheets.print.build_failed": "Не вдалося побудувати попередній перегляд"
+ "sheets.print.build_failed": "Не вдалося побудувати попередній перегляд",
+ "sheets.print.not_to_scale": "Не в масштабі",
+ "sheets.print.fitted": "Припасовано до {paper} із {pct} %: за цим друком не можна вимірювати в масштабах, указаних на аркушах.",
+ "sheets.print.tiles": "Залишити 100 %, поділити на кілька сторінок",
+ "sheets.print.tiled": "При 100 %: сторінок {paper}: {n}, напуск {mm} мм.",
+ "sheets.print.own_paper": "Друкувати на папері аркуша",
+ "sheets.print.ink": "Кольори",
+ "sheets.print.ink_grey": "Відтінки сірого",
+ "sheets.print.ink_black": "Чорно-білий"
 }

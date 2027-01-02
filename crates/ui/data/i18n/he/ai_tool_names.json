@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "מכין שינוי כלל",
  "ai.tool.set_value_source": "קובע מקור ערך",
  "ai.tool.set_view_crop": "קובע חיתוך מבט",
+ "ai.tool.list_hidden": "בודק מה התצוגה מסתירה",
+ "ai.tool.set_view_hidden": "מסתיר אלמנטים בתצוגה",
  "ai.tool.set_view_visibility": "קובע נראות מבט",
  "ai.tool.site_context": "בוחן את הקשר האתר",
  "ai.tool.size_foundations": "קובע מידות יסודות",

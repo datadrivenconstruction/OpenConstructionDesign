@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Espaçamento uniforme",
  "curtain_edit.cwe.line_v": "Adicionar linha vertical",
  "curtain_edit.cwe.line_h": "Adicionar linha horizontal",
+ "curtain_edit.cwe.locked": "A linha está bloqueada, desbloqueie-a para a mover",
  "curtain_edit.cwe.line_hint": "Clique num painel para adicionar uma linha, numa linha para a remover",
  "curtain_edit.cwe.segment": "Segmento: {dir} linha {line} · {idx}",
  "curtain_edit.cwe.dir.v": "vert.",
@@ -41,9 +42,9 @@
  "curtain_edit.cwe.no_segment": "Não existe segmento {seg}",
  "curtain_edit.cwe.grid_line": "Uma linha de eixo em {at} está fora da parede ou duplica outra linha",
  "curtain_edit.cwe.line_border": "A linha {line} é uma borda ou não existe",
- "curtain_edit.cwe.line_move": "A linha {line} não pode ser movida para {at}",
+ "curtain_edit.cwe.line_move": "A linha {line} não pode ser movida para {at}. Escolha um ponto entre as linhas vizinhas.",
  "curtain_edit.cwe.tilt": "A inclinação deve estar dentro de ±60°",
- "curtain_edit.cwe.border_remove": "Segmentos de borda não podem ser removidos",
+ "curtain_edit.cwe.border_remove": "Segmentos de borda não podem ser removidos. Escolha um segmento interno.",
  "curtain_edit.cwe.segment_present": "O segmento {seg} já existe",
  "curtain_edit.cwe.no_line": "Não existe linha {line}",
  "curtain_edit.cwe.not_adjacent": "As células não são adjacentes",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Um painel de porta deve chegar à base da parede",
  "curtain_edit.cw.frame_default": "Predefinição (alumínio)",
  "curtain_edit.cw.frame_material": "Material do caixilho",
- "curtain_edit.cw.frame_material_hint": "Material dos montantes e do caixilho; Predefinição mostra alumínio"
+ "curtain_edit.cw.frame_material_hint": "Material dos montantes e do caixilho; Predefinição mostra alumínio",
+ "curtain_edit.cw.regrid": "Linhas de grelha editadas à mão substituídas ({what}); alterações manuais descartadas: {n}"
 }

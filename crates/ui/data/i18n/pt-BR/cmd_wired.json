@@ -85,6 +85,7 @@
  "wprof.err.outside": "Os pontos têm de ficar entre o início e o fim da parede.",
  "wprof.err.few": "O contorno precisa de pelo menos três pontos que delimitem uma área.",
  "wprof.err.cross": "O contorno cruza-se a si próprio. Mova um ponto para que as arestas não se cruzem.",
+ "wprof.err.curved": "Ainda não é possível recortar um nicho em uma parede curva. Remova o nicho do contorno ou mantenha a parede reta.",
  "wprof.err.model": "O perfil não foi aplicado: {e}",
  "why.what": "O que é",
  "why.what.text": "{what}, número {id}.",

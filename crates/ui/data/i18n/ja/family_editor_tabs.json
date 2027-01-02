@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "この引数は平面にロックされていません。解除するものはありません。",
+ "fe.ref.unresolved": "平面 {name} の位置が分かりません。先にファミリを修正してください。何も変更していません。",
  "cmd.mgr.family_editor": "ファミリエディタ",
  "cmd.mgr.family_new": "新規ファミリ",
  "cmd.mgr.family_flex": "フレキシブルファミリ",

@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Tampilkan ruangan di 3D",
  "plan.hud.axes_tip": "Tahan {key} untuk menampilkan sumbu penuh",
  "status.axes_full.on": "Sumbu penuh aktif",
- "status.axes_full.off": "Sumbu penuh nonaktif"
+ "status.axes_full.off": "Sumbu penuh nonaktif",
+ "status.snaps.on": "Object snap aktif",
+ "status.snaps.off": "Object snap nonaktif"
 }

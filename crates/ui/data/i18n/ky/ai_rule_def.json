@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Оюк {0} мм, ал эми анын тиби {1} мм",
  "ai.check.more": "Бул эреженин дагы {0} табылгасы тизмеленген жок",
  "ai.check.integrity": "{0} маалыматы бузулган: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "Кыймыл текшерилген жок: {a}; формула жүрүш жолун чектебейт",
  "ai.check.motion_blocked": "Кыймыл тосулган: {a} × {b}",
  "ai.check.room_above_storey": "Бийиктиги {1} м кабатта бөлмөнүн бийиктиги {0} м",
+ "ai.check.stair_headroom_blocked": "{0} тепкичти оюксуз жаап турат: баш үстүндөгү бийиктик жетишсиз",
  "ai.check.stair_no_arrival": "Тепкич полу жок жерге чыгат: эң жакын пол {0} м алыста",
  "ai.check.wall_in_opening": "Дубал {0} ичинде бүтөт",
  "ai.check.grid_clear": "{0} огу бир да дубал же мамы аркылуу өтпөйт",

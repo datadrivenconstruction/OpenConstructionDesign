@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "Naziv KRS-a",
  "data_export.info.crs_vertical": "Visinski datum",
  "data_export.web.saved": "Preuzeto: {file}",
- "data_export.web.desktop": "Još nije dostupno u pregledniku: koristite programsku verziju za računalo"
+ "data_export.web.desktop": "Još nije dostupno u pregledniku: koristite programsku verziju za računalo",
+ "data_export.links_left": "Povezani modeli nisu u datoteci: {names}",
+ "data_export.left.items": "Nije zapisano: {what}",
+ "data_export.left.rebar": "Nezapisani setovi armature: {n}",
+ "data_export.left.cut": "Izrez nije zapisan: {what}",
+ "data_export.left.open": "Tijelo nije zatvoreno: {what}"
 }

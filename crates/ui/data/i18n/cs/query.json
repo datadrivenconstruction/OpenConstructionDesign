@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "pole „{key}“ nelze u vybraných prvků změnit",
+ "query.err.cannot_change": "pole „{key}“ nelze u vybraných prvků změnit. Vyberte jiné pole.",
  "query.err.div0": "dělení nulou",
  "query.err.empty_cond": "prázdná podmínka",
  "query.err.expect_assign": "očekáváno „pole=hodnota“",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "Místnosti: #",
   "other": "Místnosti: #"
- }
+ },
+ "query.err.no_material": "Materiál „{name}“ neexistuje: byl přejmenován nebo odstraněn."
 }

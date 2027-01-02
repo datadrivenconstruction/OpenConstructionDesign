@@ -408,3 +408,23 @@ fn short_labels_only_leave_words_out() {
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
+
+/// The four tools that work on a face stand side by side: each short label names its element too.
+#[test]
+fn a_by_face_button_names_what_it_makes() {
+    let reg = Registry::builtin();
+    let mut bad = vec![];
+    for l in Lang::ALL.iter().copied() {
+        let cat = Catalog::new(l);
+        let all = ["mass.wall_by_face", "mass.curtain_by_face", "mass.slab_by_face", "mass.roof_by_face"];
+        let full = all.map(|id| words(&cat.t(&format!("cmd.{id}"))));
+        let common = |w: &String| full.iter().all(|f| f.contains(w));
+        for id in all {
+            let short = short_label(&cat, reg.get(id).expect(id));
+            if words(&short).iter().all(common) {
+                bad.push(format!("{l:?} {id}: {short:?}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "labels that name no element:\n{}", bad.join("\n"));
+}

@@ -1,0 +1,7 @@
+# A type found among 100 000 elements.
+size 1366x900
+panel-demo big 100000
+panel-demo width browser 340
+panel-demo find column 300
+frames 3
+shot find.png

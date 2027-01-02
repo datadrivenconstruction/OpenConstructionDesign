@@ -1,0 +1,10 @@
+{
+ "lock_name.ask": "Tampilkan kepada rekan siapa yang membuka berkas ini?",
+ "lock_name.note": "Semua orang yang memiliki akses ke folder dapat membaca nama itu.",
+ "lock_name.show": "Tampilkan",
+ "lock_name.hide": "Jangan tampilkan",
+ "lock_name.field": "Nama Anda",
+ "settings.lock_name": "Nama di folder bersama",
+ "settings.lock_name_desc": "Rekan melihat siapa yang membuka proyek. Nama ditulis di samping berkas proyek selama proyek terbuka; semua orang yang memiliki akses ke folder dapat membacanya. Tanpa nama, mereka hanya melihat nama komputer.",
+ "settings.lock_name_on": "Tampilkan nama saya"
+}

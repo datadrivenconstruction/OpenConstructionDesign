@@ -19,6 +19,6 @@
  "imported_props.done": "{key} е зададен при {n} елемента",
  "imported_props.err.name": "Името на свойството е празно: нищо не е записано",
  "imported_props.err.number": "„{text}“ не е крайно число: нищо не е записано",
- "imported_props.err.locked": "Тази стойност не може да се редактира тук",
+ "imported_props.err.locked": "Тази стойност не може да се редактира тук. Променете я в изходния файл.",
  "imported_props.err.failed": "Свойството не е записано: {error}"
 }

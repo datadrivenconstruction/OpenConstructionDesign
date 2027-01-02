@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "De weergave-eenheden instellen: metrisch of Engels (voet en inch)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
+ "api.cmd.list_hidden": "Lijst van wat handmatig in een aanzicht is verborgen",
+ "api.cmd.set_view_hidden": "Elementen in één aanzicht verbergen of weer tonen",
  "api.cmd.set_view_visibility": "Een categorie in een weergave tonen of verbergen",
  "api.cmd.set_view_crop": "Het bijsnijdgebied van een weergave instellen of wissen",
  "api.cmd.save_view3d": "Een benoemde 3D-weergave met camera, stijl en snijbox opslaan of verwijderen",
@@ -82,5 +84,7 @@
  "api.cmd.reinforce_members": "Wapening van alle betonelementen",
  "api.cmd.size_foundations": "Funderingen onder kolommen en wanden op basis van belasting en grond",
  "api.cmd.size_members": "Doorsneden voor kolommen en balken op basis van overspanning en belasting",
- "api.cmd.verify_values": "Door de AI-assistent geschreven waarden als gecontroleerd markeren"
+ "api.cmd.verify_values": "Door de AI-assistent geschreven waarden als gecontroleerd markeren",
+ "api.cmd.list_unused": "Ongebruikte opschonen: Wandtypen, Vloertypen, Doorsnedetypen, Componenttypen, Componentfamilies, Materialen",
+ "api.cmd.purge_unused": "Ongebruikte opschonen"
 }

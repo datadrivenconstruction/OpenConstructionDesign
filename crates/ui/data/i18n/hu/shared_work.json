@@ -1,0 +1,13 @@
+{
+ "cmd.file.own_copy": "Munka saját másolatban…",
+ "cmd.file.own_copy.desc": "A megnyitott projektet saját másolatként menti, hogy dolgozhasson, amíg mások a közös fájlt használják.",
+ "cmd.file.bring_changes": "Módosításaim átvitele a közös fájlba…",
+ "cmd.file.bring_changes.desc": "Megnyitja a közös fájlt, és egyesíti vele ezt a másolatot. Előbb előnézet jelenik meg.",
+ "project.own_copy.hint": "Saját másolatban most is dolgozhat, és a módosításokat később átviheti a közös fájlba.",
+ "project.changed.title": "A fájlt valaki más módosította",
+ "project.changed.body": "A(z) „{name}” megváltozott, miután megnyitotta. Egyesítse azt a változatot a sajátjával, mentsen más néven, vagy mentse a sajátját, és tartsa meg mellette a másikat.",
+ "project.changed.merge": "Másik változat egyesítése…",
+ "project.changed.beside": "Sajátom mentése, a másik megtartása mellette",
+ "project.bring.no_copy": "Előbb mentse a projektet saját fájlba.",
+ "project.bring.pick": "Válassza ki a közös fájlt"
+}

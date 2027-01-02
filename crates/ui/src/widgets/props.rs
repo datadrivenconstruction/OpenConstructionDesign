@@ -183,7 +183,7 @@ pub fn section<R>(
     let mut sub = ui.new_child(UiBuilder::new().max_rect(pin));
     if y > head_rect.top() {
         ui.painter().rect_filled(pin, 0.0, th.sem().bg_panel);
-        let resp = ui.interact(pin, id.with("sticky"), Sense::click());
+        let resp = super::once_a_press(ui.interact(pin, id.with("sticky"), Sense::click()));
         let mut shown = open;
         sub.set_clip_rect(clip);
         let h2 = super::section_header(&mut sub, th, title, &mut shown);

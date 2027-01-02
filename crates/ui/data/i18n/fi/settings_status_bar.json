@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Näytä huoneet 3D:ssä",
  "plan.hud.axes_tip": "Pidä {key} painettuna, jos haluat näyttää koko akselit",
  "status.axes_full.on": "Koko akselit päällä",
- "status.axes_full.off": "Koko akselit pois"
+ "status.axes_full.off": "Koko akselit pois",
+ "status.snaps.on": "Objektitartunnat päällä",
+ "status.snaps.off": "Objektitartunnat pois"
 }

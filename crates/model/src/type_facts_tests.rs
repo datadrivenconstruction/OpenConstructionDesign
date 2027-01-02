@@ -191,3 +191,21 @@ fn chosen_functions_of_a_floor_outlive_a_new_name_of_the_material() {
     m.replace_material("Stuff A", "Stuff B").unwrap();
     assert_eq!(first(&m), ("Stuff B".to_string(), other, false));
 }
+
+#[test]
+fn a_layered_type_counts_its_levels_and_openings() {
+    let mut m = Model::open(":memory:").unwrap();
+    let (up, down) = (m.add_level("Up", 3.0).unwrap(), m.add_level("Down", 0.0).unwrap());
+    let ty = m.add_wall_type("W", &[spec("brick", 0.2)]).unwrap();
+    let mut ids = vec![];
+    for (level, y) in [(up, 0.0), (down, 0.0), (up, 5.0)] {
+        let s = crate::WallSpec { a: (0.0, y), b: (5.0, y), level, base_offset: 0.0, height: 3.0, wall_type: ty, offset0: None };
+        ids.push(m.add_wall(&s).unwrap());
+    }
+    let door = crate::OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+    m.add_opening(ids[0], &door).unwrap();
+    let u = m.layered_type_use(crate::TypeRef::new(crate::TypeKind::Wall, ty)).unwrap();
+    assert_eq!(u, LayeredUse { levels: vec![("Down".into(), 1), ("Up".into(), 2)], openings: 1 });
+    let slab = m.add_slab_type("S", &[spec("concrete", 0.2)]).unwrap();
+    assert_eq!(m.layered_type_use(crate::TypeRef::new(crate::TypeKind::Slab, slab)).unwrap(), LayeredUse::default());
+}

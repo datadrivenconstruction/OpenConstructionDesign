@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "ไม่ย้าย เพราะช่องเปิดหรือยอดที่วาดไว้จะใส่ไม่พอ: {walls}",
  "boundary_link.follow.columns": "เสาที่ย้ายตามพื้น: {n}",
  "boundary_link.follow.columns_kept": "ไม่ย้าย เพราะเสาจะไม่เหลือความสูง: {columns}",
- "boundary_link.follow.blocked": "พื้น {slab} ตามผนัง {wall} ไม่ได้: เส้นรอบรูปจะไม่ถูกต้อง"
+ "boundary_link.follow.blocked": "พื้น {slab} ตามผนัง {wall} ไม่ได้: เส้นรอบรูปจะไม่ถูกต้อง",
+ "boundary_link.follow.grouped": "ไม่ย้าย เพราะเป็นส่วนหนึ่งของกลุ่ม: {items}"
 }

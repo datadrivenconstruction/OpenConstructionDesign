@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name} : cette catégorie est masquée dans la vue, les nouveaux éléments ne seront pas visibles. Activez-la dans la visibilité de la vue.",
  "cmd_noeffect.isolated": "{name} : la vue n'affiche que les éléments isolés, les nouveaux ne seront pas visibles. Annulez d'abord le masquage temporaire.",
  "cmd_noeffect.filtered": "Non sélectionné : le filtre de sélection ignore cette catégorie. Modifiez le filtre dans la barre d'état.",
- "cmd_noeffect.skip_pinned": "Non sélectionné : l'élément est épinglé. Autorisez la sélection des éléments épinglés dans la barre d'état."
+ "cmd_noeffect.skip_pinned": "Non sélectionné : l'élément est épinglé. Autorisez la sélection des éléments épinglés dans la barre d'état.",
+ "cmd_noeffect.wall_of_level": "Ce mur appartient au niveau {level} : cliquez de nouveau dessus pour ouvrir ce niveau"
 }

@@ -4,7 +4,7 @@
  "level_ask.level.created": "\"{name}\" түвшин үүслээ",
  "level_ask.level.edited": "\"{name}\" түвшин өөрчлөгдлөө",
  "level_ask.level.edited_stale": "\"{name}\" түвшин өөрчлөгдлөө, харагдац шинэчлэгдээгүй: {err}",
- "level_ask.level.last": "Сүүлчийн түвшинг устгах боломжгүй",
+ "level_ask.level.last": "Сүүлчийн түвшинг устгах боломжгүй. Эхлээд өөр түвшин нэмнэ үү.",
  "level_ask.level.deleted": "Түвшин устгагдлаа",
  "level_ask.level.has": "Энэ түвшинд {n} элемент байна ({kinds}). Юу ч устгагдаагүй.",
  "level_ask.level.title": "\"{name}\" түвшинг устгах",

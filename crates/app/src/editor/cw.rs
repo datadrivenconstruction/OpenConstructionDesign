@@ -4,6 +4,7 @@
 //! elements, glass with a transparent tag), plan picking, the "Curtain wall" tool, property
 //! edits. Undo is the model journal (`Model::undo`), redo is the `Cmd` commands.
 
+use crate::fault::Said as _;
 use crate::scene_origin::SceneOrigin;
 use super::levels::OTHER_LEVEL;
 use super::{Cmd, Editor, Sel};
@@ -43,15 +44,16 @@ pub struct SlabItem {
     /// Plan area.
     pub area: f64,
     pub volume: f64,
+    /// Area of the top face (slope and shape points).
+    pub surface: f64,
 }
 
 impl SlabItem {
     pub fn slope_percent(&self) -> f64 {
         self.slope.map_or(0.0, |p| p.gx.hypot(p.gy) * 100.0)
     }
-    /// Area of the top face (sloped).
     pub fn surface_area(&self) -> f64 {
-        self.area * self.slope.map_or(1.0, |p| p.area_factor())
+        self.surface
     }
     /// Top elevation at a plan point relative to the level.
     pub fn top_at(&self, p: V2) -> f64 {
@@ -194,6 +196,7 @@ pub(crate) fn load(m: &Model, level: i64) -> Loaded {
                 thickness,
                 area,
                 volume,
+                surface: m.slab_surface_area(id, area),
             })
         })
         .collect();
@@ -387,6 +390,17 @@ pub fn slope_for_percent(s: &SlabItem, pct: f64) -> Option<Option<SlabSlope>> {
     })
 }
 
+/// A model warning in the words of the interface.
+fn grid_words(w: &str) -> String {
+    let Some(g) = ddc_model::GridReplaced::parse(w) else { return w.to_string() };
+    let what: Vec<String> = [(g.u, "curtain_edit.cw.grid_step_u"), (g.v, "curtain_edit.cw.grid_step_v")]
+        .iter()
+        .filter(|x| x.0)
+        .map(|x| crate::tr(x.1, &[]))
+        .collect();
+    crate::tr("curtain_edit.cw.regrid", &[("what", &what.join(", ")), ("n", &g.dropped.to_string())])
+}
+
 impl Editor {
     /// First scene element after walls and openings: curtain walls, then slabs.
     fn cw_base(&self) -> u32 {
@@ -486,6 +500,7 @@ impl Editor {
                 }
             }
             out.push(to_scene(e0, self.frame_tag(c.id), &m, &bars, origin));
+            let (whole, taken) = l.joined();
             for (k, (tris, cell)) in by_panel.iter().zip(&l.layout.cells).enumerate() {
                 let kind = l.panels.get(k).map_or(PanelKind::Glazed, |p| p.kind);
                 let e = e0 + 1 + k as u32;
@@ -496,9 +511,17 @@ impl Editor {
                     PanelKind::Door => TAG_DOOR,
                 };
                 out.push(to_scene(e, tag, &m, tris, origin));
-                if matches!(kind, PanelKind::Window | PanelKind::Door) {
-                    // the sash frame along the clean cell outline
-                    let n = cell.net;
+                // an L or T shaped merged panel: each of its cells frames the sides no other cell shares
+                let part = l.merged.iter().find(|g| g.contains(&k) && !whole.contains_key(&g[0]));
+                let open = |di: isize, dj: isize| {
+                    part.is_none_or(|g| {
+                        let at = (cell.i.wrapping_add_signed(di), cell.j.wrapping_add_signed(dj));
+                        g.iter().all(|&o| (l.layout.cells[o].i, l.layout.cells[o].j) != at)
+                    })
+                };
+                if matches!(kind, PanelKind::Window | PanelKind::Door) && !taken.contains(&k) {
+                    // the sash frame along the clean outline, one for a merged panel
+                    let n = whole.get(&k).unwrap_or(cell).net;
                     let (o, u, v) = (n[0], n[1] - n[0], n[3] - n[0]);
                     let (ul, vl) = (u.len(), v.len());
                     if ul < 0.12 || vl < 0.12 {
@@ -507,12 +530,19 @@ impl Editor {
                     let nr = u.cross(v).normalized() * 0.06;
                     let (fu, fv) = (u * (0.05 / ul), v * (0.05 / vl));
                     let a = |p: ddc_geom::V3| [p.x, p.y, p.z];
-                    for (oo, uu, vv) in [
-                        (o, u, fv),
-                        (o + v - fv, u, fv),
-                        (o + fv, fu, v - fv * 2.0),
-                        (o + u - fu + fv, fu, v - fv * 2.0),
-                    ] {
+                    let (low, high, left, right) = (open(0, -1), open(0, 1), open(-1, 0), open(1, 0));
+                    // a side runs on where the cell below or above carries the frame further
+                    let from = if low { fv } else { fv * 0.0 };
+                    let rise = v - from - if high { fv } else { fv * 0.0 };
+                    for (_, oo, uu, vv) in [
+                        (low, o, u, fv),
+                        (high, o + v - fv, u, fv),
+                        (left, o + from, fu, rise),
+                        (right, o + u - fu + from, fu, rise),
+                    ]
+                    .into_iter()
+                    .filter(|side| side.0)
+                    {
                         out.push(block(e, TAG_WINDOW, a(oo), a(uu), a(vv), a(nr), origin));
                     }
                 }
@@ -536,7 +566,7 @@ impl Editor {
                 }
                 Err(e) => issues.push(crate::tr(
                     "curtain_wall.cw.issue.slab",
-                    &[("id", &s.id.to_string()), ("e", &e.to_string())],
+                    &[("id", &s.id.to_string()), ("e", &e.in_words())],
                 )),
             }
         }
@@ -570,7 +600,7 @@ impl Editor {
                 }
                 Err(e) => issues.push(crate::tr(
                     "host_shape.issue.roof",
-                    &[("id", &id.to_string()), ("e", &e.to_string())],
+                    &[("id", &id.to_string()), ("e", &e.in_words())],
                 )),
             }
         }
@@ -600,7 +630,7 @@ impl Editor {
                     Err(err) => {
                         issues.push(crate::tr(
                             "curtain_wall.cw.issue.body",
-                            &[("id", &b.id.to_string()), ("e", &err.to_string())],
+                            &[("id", &b.id.to_string()), ("e", &err.in_words())],
                         ));
                         continue;
                     }
@@ -702,7 +732,7 @@ impl Editor {
                 self.push(Cmd::AddCurtains(specs, ids));
             }
             Err(e) => {
-                self.status = Some(crate::tr("curtain_wall.cw.add_failed", &[("e", &e.to_string())]))
+                self.status = Some(crate::tr("curtain_wall.cw.add_failed", &[("e", &e.in_words())]))
             }
         }
     }
@@ -734,21 +764,21 @@ impl Editor {
         if after == before {
             return;
         }
-        match self.model.set_curtain_wall(id, &after).and_then(|w| {
+        match self.model.step(|m| m.set_curtain_wall(id, &after)).and_then(|(w, _)| {
             self.reload()?;
             Ok(w)
         }) {
             Ok(warn) => {
                 self.status = Some(match warn.first() {
-                    Some(w) => crate::tr(
+                    Some(_) => crate::tr(
                         "curtain_wall.cw.edited_warn",
-                        &[("id", &id.to_string()), ("w", &w.to_string())],
+                        &[("id", &id.to_string()), ("w", &warn.iter().map(|w| grid_words(w)).collect::<Vec<_>>().join("; "))],
                     ),
                     None => crate::tr("curtain_wall.cw.edited", &[("id", &id.to_string())]),
                 });
                 self.push(Cmd::EditCurtain(id, after));
             }
-            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.to_string())])),
+            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.in_words())])),
         }
     }
 
@@ -773,7 +803,7 @@ impl Editor {
         let kind = p.kind;
         match self
             .model
-            .set_curtain_panel(id, i, j, &p)
+            .step(|m| m.set_curtain_panel(id, i, j, &p))
             .and_then(|_| self.reload())
         {
             Ok(()) => {
@@ -787,7 +817,7 @@ impl Editor {
                 ));
                 self.push(Cmd::Panel(id, i, j, p));
             }
-            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.to_string())])),
+            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.in_words())])),
         }
     }
 
@@ -818,10 +848,17 @@ impl Editor {
             .and_then(|_| self.reload())
         {
             Ok(()) => {
-                self.status = Some(crate::tr("curtain_wall.cw.room_edited", &[("id", &id.to_string())]));
+                let mut said = crate::tr("curtain_wall.cw.room_edited", &[("id", &id.to_string())]);
+                let host = ddc_model::TagHost::Room(id);
+                let twice = (after.number != before.number)
+                    .then(|| crate::modify_tools::tags::dup_warning(self, host, &after.number));
+                if let Some(w) = twice.flatten() {
+                    said = format!("{said} \u{b7} {w}");
+                }
+                self.status = Some(said);
                 self.push(Cmd::Room(id, after));
             }
-            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.to_string())])),
+            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.in_words())])),
         }
     }
 
@@ -837,7 +874,7 @@ impl Editor {
         }
         match self
             .model
-            .set_slab_slope(id, after)
+            .step(|m| m.set_slab_slope(id, after))
             .and_then(|_| self.reload())
         {
             Ok(()) => {
@@ -850,7 +887,7 @@ impl Editor {
                 ));
                 self.push(Cmd::SlabSlope(id, after));
             }
-            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.to_string())])),
+            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.in_words())])),
         }
     }
 
@@ -874,17 +911,17 @@ impl Editor {
             }),
             Cmd::EditCurtain(id, after) => self
                 .model
-                .set_curtain_wall(*id, after)
+                .step(|m| m.set_curtain_wall(*id, after))
                 .and_then(|_| self.reload())
                 .map(|_| Cmd::EditCurtain(*id, after.clone())),
             Cmd::Panel(id, i, j, p) => self
                 .model
-                .set_curtain_panel(*id, *i, *j, p)
+                .step(|m| m.set_curtain_panel(*id, *i, *j, p))
                 .and_then(|_| self.reload())
                 .map(|_| Cmd::Panel(*id, *i, *j, p.clone())),
             Cmd::SlabSlope(id, after) => self
                 .model
-                .set_slab_slope(*id, *after)
+                .step(|m| m.set_slab_slope(*id, *after))
                 .and_then(|_| self.reload())
                 .map(|_| Cmd::SlabSlope(*id, *after)),
             Cmd::Room(id, after) => self
@@ -961,6 +998,21 @@ pub(crate) mod tests {
 
     fn has_cyrillic(t: &str) -> bool {
         t.chars().any(|c| ('\u{0400}'..='\u{04FF}').contains(&c))
+    }
+
+    #[test]
+    fn a_merged_door_has_one_sash() {
+        let mut e = Editor::new_in_memory().unwrap();
+        e.add_curtains(&[(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0), 0.0)]);
+        let id = e.curtains[0].id;
+        let c = e.curtain(id).unwrap();
+        let mut grid = crate::edit_bind::curtain_start(None, &c.layout).unwrap().1;
+        grid.remove_segment((false, 1, 0)).unwrap();
+        grid.set_panel((0, 0), ddc_geom::curtain_edit::PanelType::Door).unwrap();
+        e.run_op(super::super::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| m.save_curtain_edit(id, &grid)))).unwrap();
+        let mut out = vec![];
+        e.cw_meshes(&mut out, &mut vec![]);
+        assert_eq!(out.iter().filter(|m| m.tag == TAG_WINDOW).count(), 4);
     }
 
     #[test]

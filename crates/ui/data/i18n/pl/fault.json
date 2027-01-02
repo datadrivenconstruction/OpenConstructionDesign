@@ -1,0 +1,19 @@
+{
+ "fault.refused": "Zmiana nie została wykonana. Sprawdź wartości i zaznaczenie i spróbuj ponownie.",
+ "fault.shape": "Zmiana nie została wykonana: kształt byłby błędny (zerowa długość lub przecinające się linie). Przesuń punkty i spróbuj ponownie.",
+ "fault.unsupported": "Tego elementu nie można zmienić w ten sposób. Zaznacz inny element lub użyj innego narzędzia.",
+ "fault.modify": "Nie udało się zmodyfikować zaznaczenia. Sprawdź, co jest zaznaczone, i spróbuj ponownie.",
+ "fault.used": "Nie usunięto: inne elementy nadal tego używają. Najpierw je usuń lub zmień.",
+ "fault.opening": "Zmiana nie została wykonana: drzwi lub okno nie zmieściłyby się w przegrodzie. Najpierw przesuń lub zmień otwór.",
+ "fault.newer": "Ten plik zapisano w nowszej wersji programu. Zaktualizuj program, aby go otworzyć.",
+ "fault.db": "Nie udało się odczytać lub zapisać pliku projektu. Sprawdź wolne miejsce na dysku i czy inny program nie używa pliku, po czym spróbuj ponownie.",
+ "fault.damaged": "Dane są uszkodzone i nie udało się ich odczytać. Otwórz wcześniejszą kopię pliku.",
+ "fault.io": "Nie udało się odczytać lub zapisać pliku. Sprawdź, czy istnieje, czy nie jest otwarty w innym programie i czy folder pozwala na zapis.",
+ "fault.undo": "Nie ma czego cofać.",
+ "fault.cancelled": "Zatrzymano. Nic nie zostało zmienione.",
+ "fault.shared": "Inne elementy korzystają z tego typu. Zmień sam typ lub utwórz nowy typ dla tego elementu.",
+ "fault.formula": "Ten wymiar wynika ze wzoru. Zmień parametr używany we wzorze.",
+ "fault.family": "Rodzina nie została zmieniona. Popraw wskazany tutaj wzór lub wymiar.",
+ "fault.table": "Tabela nie została zaimportowana. Popraw wskazany tutaj wiersz i zaimportuj ponownie.",
+ "fault.other": "Nie udało się dokończyć operacji. Zapisz pracę i spróbuj ponownie."
+}

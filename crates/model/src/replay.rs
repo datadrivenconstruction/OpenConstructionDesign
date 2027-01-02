@@ -36,14 +36,19 @@ impl Model {
     /// Applies this model's entries after `after` onto `into`, one journal entry (one undo step)
     /// per source entry.
     pub fn replay_into(&self, after: i64, into: &mut Model) -> Result<JournalReplay, Error> {
+        self.replay_kept(after, into, &crate::access::Access::default())
+    }
+
+    /// [`Model::replay_into`] stopping at an entry that changes a kind `access` forbids.
+    pub fn replay_kept(&self, after: i64, into: &mut Model, access: &crate::access::Access) -> Result<JournalReplay, Error> {
         let mut out = JournalReplay::default();
         for (seq, kind) in self.journal_after(after)? {
             let Some(env) = self.journal_src(seq)? else {
                 out.stop = Some(ReplayStop::NoSource { seq, kind });
                 break;
             };
-            match into.apply_envelope(&env) {
-                Ok(r) => out.applied.push((seq, r.journal_seq)),
+            match into.apply_envelope_kept(access, &env, &mut |_, _| {}, |_, _| Ok(())) {
+                Ok((r, ())) => out.applied.push((seq, r.journal_seq)),
                 Err(e) => {
                     out.stop = Some(ReplayStop::Rejected { seq, reason: e.to_string() });
                     break;

@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Rivi {row}: piirustuksen osaa {part} ei ole",
  "dwg_layers.err.value": "{part}: nimeä, väriä tai viivanleveyttä ei voi lukea",
  "cmd.view.dwg_layers": "DWG-tasot…",
- "cmd.view.dwg_layers.desc": "Määrittää tason nimen ja viivan paksuuden DWG-piirustuksen jokaiselle osalle."
+ "cmd.view.dwg_layers.desc": "Määrittää tason nimen ja viivan paksuuden DWG-piirustuksen jokaiselle osalle.",
+ "dwg_layers.by_category": "Luokan mukaan",
+ "dwg_layers.by_category_note": "Tyhjä nimi säilyttää piirustuksen osan tason. Harmaat täytöt säilyttävät tässä sävynsä.",
+ "dwg_layers.col.category": "Luokka",
+ "dwg_layers.band.cut": "{category}, leikattu",
+ "dwg_layers.band.view": "{category}, näkyvissä",
+ "dwg_layers.presets": "Valmiit taulukot:",
+ "dwg_layers.preset.category": "Luokan mukaan",
+ "dwg_layers.preset.weight": "Viivanleveyden mukaan",
+ "dwg_layers.links_left": "Linkitettyjä malleja ei kirjoiteta DWG-tiedostoon geometriana eikä viittauksina: {names}"
 }

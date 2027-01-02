@@ -29,7 +29,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Errore",
- "ai.check.failed": "Impossibile eseguire i controlli",
+ "ai.check.failed": "Impossibile eseguire i controlli. Riprovare; se si ripete, segnalarlo dalla Guida.",
  "ai.check.fix_prompt": "Proponi una correzione per questo rilievo: {what}. Elementi: {els}.",
  "ai.check.hint": "Esegui i controlli: i rilievi compaiono qui.",
  "ai.check.info": "Nota",
@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Attendi la fine della risposta o fermala.",
  "ai.err.needs_confirm": "Questa modifica richiede la tua conferma",
  "ai.err.needs_confirm.hint": "Apri la scheda del piano e applicala tu.",
+ "ai.err.cut": "La risposta si è interrotta a metà",
+ "ai.err.cut.hint": "Nulla è stato applicato al modello. I passaggi già completati attendono nella scheda del piano: controllali o chiedi di nuovo.",
  "ai.err.context": "La richiesta è troppo lunga per il modello IA",
  "ai.err.context.hint": "Riduci la selezione o avvia una nuova conversazione.",
  "ai.err.disk": "Spazio su disco esaurito",
@@ -184,7 +186,7 @@
  "ai.settings.key": "Chiave",
  "ai.settings.key_hint": "Incolla la chiave: va nell'archivio sicuro del sistema",
  "ai.settings.key_remove": "Rimuovi la chiave",
- "ai.settings.key_store_failed": "Impossibile salvare la chiave nell'archivio sicuro del sistema",
+ "ai.settings.key_store_failed": "Impossibile salvare la chiave nell'archivio sicuro del sistema. Riprovare; se si ripete, segnalarlo dalla Guida.",
  "ai.settings.key_delete_failed": "Impossibile eliminare la chiave dall'archivio sicuro del sistema: è ancora su questo computer. La connessione resta nell'elenco: riprovare",
  "ai.settings.key_held": "Questa chiave era nell'indirizzo del servizio e l'archivio sicuro non l'ha accettata. Viene conservata solo fino alla chiusura dell'app ed è stata rimossa dal file su disco: dopo un riavvio, inseriscila di nuovo. Salva riprova con l'archivio",
  "ai.settings.profiles_archived": "Il file delle connessioni salvate non si è potuto leggere. È stato spostato in {path} con il testo simile a chiavi mascherato; può contenere ancora una chiave, quindi eliminalo quando non ti serve più. Le connessioni ripartono vuote: aggiungile di nuovo",
@@ -381,5 +383,7 @@
  "ai.tool.plan_rooms": "Composizione delle piante",
  "ai.tool.place_underlay": "Scansione sotto la pianta",
  "ai.settings.preset.vendor_sub": "L'indirizzo è compilato. Incolla la tua chiave; l'elenco dei modelli arriva dal fornitore.",
- "ai.tool.underlay_on_sheets": "Sottofondi sulle tavole"
+ "ai.tool.underlay_on_sheets": "Sottofondi sulle tavole",
+ "ai.tool.list_unused": "Ricerca degli elementi inutilizzati",
+ "ai.tool.purge_unused": "Preparazione della rimozione degli inutilizzati"
 }

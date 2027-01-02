@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "انہیں لاگو کریں، یا رد کریں؟",
  "draw_quality.halftone": "{category} ہاف ٹون",
  "draw_quality.styles.name": "لائن اسٹائلز",
- "draw_quality.styles.other_level": "سطح {level} کی غیر محفوظ اسٹائل تبدیلیاں: اس سطح میں ترمیم کے لیے انہیں لاگو یا واپس کریں۔"
+ "draw_quality.styles.other_level": "سطح {level} کی غیر محفوظ اسٹائل تبدیلیاں: اس سطح میں ترمیم کے لیے انہیں لاگو یا واپس کریں۔",
+ "draw_quality.range.other_level": "لیول {level} کی منظر حد محفوظ نہیں: اس لیول میں ترمیم کے لیے اسے لاگو کریں یا واپس لیں۔"
 }

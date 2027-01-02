@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "What the AI assistant and agents may change",
+ "ai.access.hint": "They may always read everything. A kind without a check mark is not added, changed or deleted by them; you still edit it yourself. Kept in the project.",
+ "ai.access.refused": "{what} stays as it is: the AI assistant and agents may not change this kind ({kind}). Allow it in the AI assistant settings, page Project: {setting}"
+}

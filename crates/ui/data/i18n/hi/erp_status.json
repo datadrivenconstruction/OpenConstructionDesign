@@ -12,7 +12,7 @@
  "erp_status.mode.status": "कार्य स्थिति के अनुसार",
  "erp_status.mode.cost": "लागत के अनुसार",
  "erp_status.mode.day": "किसी दिन का निर्माण (4D)",
- "erp_status.mode.tip": "3D दृश्य तत्वों को कैसे रंगते हैं",
+ "erp_status.mode.tip": "3D व्यू तत्वों को कैसे रंगते हैं",
  "erp_status.day.tip": "उस दिन इमारत देखने के लिए खिसकाएँ",
  "erp_status.no_dates": "ERP में इन तत्वों की तिथियाँ नहीं हैं",
  "erp_status.unknown": "ERP में नहीं है",

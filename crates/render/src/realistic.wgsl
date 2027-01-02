@@ -26,7 +26,26 @@ struct Frame {
 // Rows from the first of the round bodies on hold no anchors.
 fn anchor_row(y: i32) -> bool {
     let g = tex_par[128];
-    return g.x == 0.0 || f32(y) < g.y;
+    return (g.x == 0.0 && g.w == 0.0) || f32(y) < g.y;
+}
+
+// First texel of an element that can have an anchor, x = -1 for any other. The walls of other
+// storeys (from 0x68000000 on) stand below the rows of the active one: z of row 128 of `tex_par`.
+fn anchor_at(elem: u32) -> vec2<i32> {
+    let none = vec2<i32>(-1, -1);
+    let away = u32(tex_par[128].z);
+    var e = elem - 0x48000000u;
+    var row = 0u;
+    if (elem < 0x48000000u || e >= 65536u) {
+        e = elem - 0x68000000u;
+        if (elem < 0x68000000u || e >= 65536u || away == 0u) { return none; }
+        row = away;
+    } else if (away > 0u && e / 1024u >= away) {
+        return none;
+    }
+    let y = i32(row + e / 1024u);
+    if (!anchor_row(y) || y >= i32(textureDimensions(tex_anchor).y)) { return none; }
+    return vec2<i32>(i32((e % 1024u) * 2u), y);
 }
 
 fn anchor_frame(elem: u32) -> Frame {
@@ -35,14 +54,11 @@ fn anchor_frame(elem: u32) -> Frame {
     f.o = vec3<f32>(0.0);
     f.c = 1.0;
     f.s = 0.0;
-    if (elem < 0x48000000u || elem - 0x48000000u >= 65536u) { return f; }
-    let e = elem - 0x48000000u;
-    let x = i32((e % 1024u) * 2u);
-    let y = i32(e / 1024u);
-    if (!anchor_row(y)) { return f; }
-    let a = textureLoad(tex_anchor, vec2<i32>(x, y), 0);
+    let at = anchor_at(elem);
+    if (at.x < 0) { return f; }
+    let a = textureLoad(tex_anchor, at, 0);
     if (a.w < 0.5) { return f; }
-    let b = textureLoad(tex_anchor, vec2<i32>(x + 1, y), 0);
+    let b = textureLoad(tex_anchor, at + vec2<i32>(1, 0), 0);
     f.on = true;
     f.o = vec3<f32>(a.xy, select(a.z, 0.0, a.w > 200.0));
     f.c = b.x;
@@ -63,10 +79,9 @@ const LOOK_GLOW: bool = true;
 const LOOK_BARS: bool = true;
 
 fn finish_texel(elem: u32, k: u32) -> vec4<f32> {
-    let e = elem - 0x48000000u;
-    let y = i32(e / 1024u);
-    if (!anchor_row(y)) { return vec4<f32>(0.0); }
-    return textureLoad(tex_anchor, vec2<i32>(i32((e % 1024u) * 2u + k), y), 0);
+    let at = anchor_at(elem);
+    if (at.x < 0) { return vec4<f32>(0.0); }
+    return textureLoad(tex_anchor, at + vec2<i32>(i32(k), 0), 0);
 }
 
 // The upright body of revolution element `elem` is (radius, axis x, y), zero when it is none:
@@ -100,11 +115,53 @@ fn finish_tag(b: vec4<f32>, left: bool, tag: u32) -> u32 {
     return tag;
 }
 
-// On the left side of the line between the finishes of a wall?
-fn finish_left(b: vec4<f32>, elem: u32, p: vec3<f32>) -> bool {
+// How far to the left of the line between the finishes of a wall?
+fn finish_over(b: vec4<f32>, elem: u32, p: vec3<f32>) -> f32 {
     let a = finish_texel(elem, 0u);
-    if (a.w > 200.0) { return (a.z - sign(a.z) * distance(p.xy, a.xy)) > 0.0; }
-    return -b.y * (p.x - a.x) + b.x * (p.y - a.y) > a.w - 100.0;
+    if (a.w > 200.0) { return a.z - sign(a.z) * distance(p.xy, a.xy); }
+    return -b.y * (p.x - a.x) + b.x * (p.y - a.y) - (a.w - 100.0);
+}
+
+// First texel of entry `k` of the openings (`AnchorSet::opening_texels`), in the rows below the rounds.
+fn opening_at(k: u32) -> vec2<i32> {
+    let g = tex_par[128];
+    let first = u32(g.y) + (u32(g.x) + 1023u) / 1024u;
+    return vec2<i32>(i32((k % 1024u) * 2u), i32(first + k / 1024u));
+}
+
+// Tag of a face across the wall: the finish of its side of the frame of the nearest opening, or the
+// layer itself where the layers return into the opening. Elsewhere the wall parts in its middle.
+fn cross_tag(b: vec4<f32>, elem: u32, p: vec3<f32>, tag: u32) -> u32 {
+    let a = finish_texel(elem, 0u);
+    let count = u32(tex_par[128].w);
+    let wall = f32(select(elem - 0x68000000u + 65536u, elem - 0x48000000u, elem < 0x48010000u));
+    var lo = 0u;
+    var hi = count;
+    for (var i = 0u; i < 27u && lo < hi; i = i + 1u) {
+        let mid = (lo + hi) / 2u;
+        if (textureLoad(tex_anchor, opening_at(mid), 0).x < wall) { lo = mid + 1u; } else { hi = mid; }
+    }
+    var near = 0.02;
+    var found = vec4<f32>(0.0);
+    for (var k = lo; k < count && k < lo + 256u; k = k + 1u) {
+        let at = opening_at(k);
+        let o = textureLoad(tex_anchor, at, 0);
+        if (o.x != wall) { break; }
+        let q = textureLoad(tex_anchor, at + vec2<i32>(1, 0), 0);
+        var along = b.xy;
+        if (a.w > 200.0) {
+            let r = normalize(o.yz - a.xy);
+            along = vec2<f32>(-r.y, r.x);
+        }
+        let d = max(abs(dot(p.xy - o.yz, along)) - o.w, abs(p.z - q.y) - q.z);
+        if (d < near) {
+            near = d;
+            found = q;
+        }
+    }
+    let left = finish_over(b, elem, p) > found.x;
+    if ((u32(found.w) & select(1u, 2u, left)) != 0u) { return tag; }
+    return finish_tag(b, left, tag);
 }
 
 // Does the face run across the wall?
@@ -123,14 +180,16 @@ fn is_cross(b: vec4<f32>, elem: u32, p: vec3<f32>, n: vec3<f32>) -> bool {
 @vertex
 fn vs_real(v: VIn) -> VOut {
     var o = xform(v);
-    if (o.elem >= 0x48000000u && o.elem - 0x48000000u < 65536u) {
+    if (o.elem >= 0x48000000u && o.elem < 0x68010000u) {
         let b = finish_texel(o.elem, 1u);
         // layers and colours only: the fill of a section cut keeps its tag
         if ((b.z != 0.0 || b.w != 0.0) && (o.tag & 0xB0000000u) == 0u) {
-            if (LOOK_FINISH && is_cross(b, o.elem, o.world, o.nrm)) {
+            if (!is_cross(b, o.elem, o.world, o.nrm)) {
+                o.tag = finish_tag(b, finish_over(b, o.elem, o.world) > 0.0, o.tag);
+            } else if (LOOK_FINISH) {
                 o.face.x = -1.0;
             } else {
-                o.tag = finish_tag(b, finish_left(b, o.elem, o.world), o.tag);
+                o.tag = cross_tag(b, o.elem, o.world, o.tag);
             }
         }
     }
@@ -575,7 +634,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     let cross_face = LOOK_FINISH && i.face.x < -0.5;
     if (cross_face) {
         let b = finish_texel(i.elem, 1u);
-        face = finish_tag(b, finish_left(b, i.elem, i.world), i.tag);
+        face = cross_tag(b, i.elem, i.world, i.tag);
     }
     let tag = base_tag(face);
     let v = normalize(to_eye);
@@ -762,8 +821,10 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     }
     // indoors the eye is adapted to the room: a patch of sun stays bright without burning out
     let sun_c = u.sun.xyz * mix(1.0 + 0.45 * low_sun(), 0.45, u.room[0].w);
-    // a metal has little diffuse light; its highlight and reflection take its own colour
-    var c = base * (hemi * 0.62 * aoc + sun_c * sun) * (1.0 - 0.6 * metal);
+    // a bare metal of a building is dull: what it mirrors is so blurred that it lights the surface
+    // like daylight; the small parts of a component touch each other, there the sun is weaker too
+    let contact = select(1.0, mix(0.7, 1.0, ao), part);
+    var c = base * (hemi * 0.62 * aoc + sun_c * sun * contact) * (1.0 - 0.15 * metal);
 
     // highlight and Fresnel sky reflection, both by roughness
     let h = normalize(l + v);

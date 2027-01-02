@@ -554,6 +554,10 @@ fn set_pdf_has_every_sheet_with_its_number() {
     assert_eq!(pdf.page_count(), 3);
     assert!(page_texts(&pdf, 0).iter().any(|t| t == "A-102"));
     assert!(page_texts(&pdf, 2).iter().any(|t| t == "3/3"));
+    // one sheet alone keeps its place in the project, also when a set holds only it
+    m.add_sheet_set("one", &ids[1..2]).unwrap();
+    let pdf = PdfFile::parse(&export_sheets_pdf(&m, &ids[1..2], &c).unwrap()).unwrap();
+    assert!(page_texts(&pdf, 0).iter().any(|t| t == "2/5"), "{:?}", page_texts(&pdf, 0));
 }
 
 #[test]
@@ -669,6 +673,42 @@ fn sheet_has_measures() {
         assert_eq!(fixed, format!("5000 ({mark})"));
         assert!(mark != "io.w.fixed_point" && (lang == "en") == (mark == "fixed point"), "{mark}");
     }
+}
+
+#[test]
+fn a_dimension_that_lost_its_wall_is_printed_as_unsure() {
+    use ddc_model::{DimKind, DimRef, DimSpec};
+    let (mut m, lv, _) = house();
+    let ids: Vec<i64> = {
+        let mut st = m.sql().prepare("SELECT id FROM wall WHERE level=?1 ORDER BY id").unwrap();
+        st.query_map([lv], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect()
+    };
+    let refs = vec![
+        DimRef::WallEnd { wall: ids[0], face: 1, end: 0 },
+        DimRef::WallEnd { wall: ids[2], face: 0, end: 0 },
+    ];
+    let spec = DimSpec {
+        level: lv,
+        kind: DimKind::Linear,
+        refs,
+        dir: (0.0, 0.0),
+        side: 1.0,
+        offset: 0.5,
+        tier: -1,
+        auto: false,
+    };
+    m.add_dim(&spec).unwrap();
+    let s = m.add_sheet(&SheetDef::new("A-103", "Plan")).unwrap();
+    m.add_viewport(&plan(s, lv, 100.0)).unwrap();
+    let f = long(0);
+    let printed = |m: &ddc_model::Model| texts(&compose_sheet(m, s, &ctx(&f)).unwrap().drawing, None);
+    let before = printed(&m);
+    assert!(!before.iter().any(|t| t.ends_with(" (?)")), "{before:?}");
+    m.delete_wall(ids[2]).unwrap();
+    let after = printed(&m);
+    let unsure: Vec<&str> = after.iter().filter_map(|t| t.strip_suffix(" (?)")).collect();
+    assert_eq!(unsure.len(), 1, "{after:?}");
+    assert!(before.iter().any(|t| t == unsure[0]), "the last number stays: {before:?} {after:?}");
 }
 
 #[test]

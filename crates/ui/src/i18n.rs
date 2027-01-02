@@ -311,6 +311,30 @@ fn load(base: &[&str], frags: &[(&str, &str)]) -> BTreeMap<String, Value> {
     m
 }
 
+thread_local! {
+    static NOTED: std::cell::RefCell<Option<BTreeMap<String, String>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Notes the key of every text read on this thread from now on, or stops: the way back from a
+/// shown text to its key, where one text has several.
+pub fn note_texts(on: bool) {
+    NOTED.with(|n| *n.borrow_mut() = on.then(BTreeMap::new));
+}
+
+/// A text read past the methods of [`Catalog`].
+pub fn note_text(key: &str, text: &str) {
+    NOTED.with(|n| {
+        if let Some(n) = n.borrow_mut().as_mut() {
+            n.insert(text.to_owned(), key.to_owned());
+        }
+    });
+}
+
+/// The key `text` was read by last, while [`note_texts`] is on.
+pub fn noted_key(text: &str) -> Option<String> {
+    NOTED.with(|n| n.borrow().as_ref().and_then(|n| n.get(text).cloned()))
+}
+
 impl Catalog {
     pub fn new(lang: Lang) -> Self {
         Self {
@@ -342,14 +366,21 @@ impl Catalog {
     /// Text by key; missing key falls back to EN, then to the key itself (visible in QA).
     pub fn t(&self, key: &str) -> String {
         match self.lookup(key) {
-            Some((_, Value::String(s))) => crate::commands::keyboard_names(s),
+            Some((_, Value::String(s))) => {
+                let s = crate::commands::keyboard_names(s);
+                note_text(key, &s);
+                s
+            }
             _ => key.to_string(),
         }
     }
     /// Text in a specific language (no fallback beyond EN).
     pub fn t_in(&self, lang: Lang, key: &str) -> String {
         match lang.chain().find_map(|l| self.table(l).get(key)) {
-            Some(Value::String(s)) => s.clone(),
+            Some(Value::String(s)) => {
+                note_text(key, s);
+                s.clone()
+            }
             _ => self.t(key),
         }
     }

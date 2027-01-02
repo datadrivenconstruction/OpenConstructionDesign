@@ -1,5 +1,17 @@
 # Novedades
 
+## 2.1.6
+- Asistente de IA: Elija en cada proyecto qué tipos de elementos pueden cambiar el asistente y los agentes. Un borrado grande lo confirma una persona, y un paso que deja muros superpuestos o un local abierto lo dice.
+- Guardar y trabajar en equipo: El texto que aún está en un campo se conserva al guardar y cerrar, los borradores vuelven tras un fallo y, mientras un compañero tiene el archivo abierto, usted trabaja en una copia propia y lleva sus cambios al proyecto con una vista previa.
+- Escaleras y rampas: Los peldaños y la altura libre se ven antes del último clic, los tiradores cambian el tamaño en planta y sección, y una escalera que no se puede construir dice por qué y ofrece repararla.
+- Muros cortina: Arrastre y bloquee las líneas de la retícula y una paneles en una sola puerta o ventana, que conserva su nombre y apertura, también tras IFC.
+- Plantas y cotas: Las cotas automáticas quedan en filas regulares, las etiquetas admiten muebles y la nueva herramienta «Punto topográfico» da a los puntos sus coordenadas y altura reales.
+- Vista 3D: Lo dibujado sobre un plano elevado queda a su altura, al mover se ve lo que va junto, y los elementos ocultos y el corte se mantienen al cambiar de nivel.
+- Navegador del proyecto y tipos: Busque con varias palabras, arrastre familias y tipos a una vista, guarde favoritos y vea los dos tipos juntos antes de reemplazar uno.
+- Planos, IFC, DWG y PDF: Una capa DWG para cada categoría, impresión en color, grises o blanco y negro, y los archivos IFC modificados conservan sus zonas y circuitos.
+- Proyectos existentes, cifras: Los perfiles de acero laminado pesan un poco más, y algunas esquinas de muros, nichos, ventanas redondas y acabados de locales dan otras áreas y volúmenes. Los valores de los IFC exportados pueden diferir de los anteriores.
+- Proyectos existentes, vistas: En un proyecto orientado al norte geográfico, el sol y las sombras lo siguen, y las puertas y ventanas fuera del corte de una planta se dibujan discontinuas o se omiten. Compare los dibujos con los emitidos.
+
 ## 2.1.5
 - Cotas, etiquetas y notas: Estilos de cota y tipos de etiqueta con nombre. Las etiquetas pueden mostrar varios parámetros, y «Organizar etiquetas» separa las que se solapan.
 - Muros, puertas y ventanas: Profundidad de puertas y ventanas en el muro, un editor de tipos con sección y valor U, y «Cambiar anfitrión» para pasar un elemento a otro muro, forjado, falso techo o cubierta.

@@ -609,7 +609,7 @@ fn material_of(m: &Model, name: &str) -> Option<f64> {
     if name.trim().is_empty() {
         return None;
     }
-    m.material(name).ok().and_then(|x| x.spec.density).or_else(|| ddc_model::density(name))
+    m.mass_density(name).ok().flatten().map(|d| d.kg_m3)
 }
 
 fn parts_list(s: &Subject, m: &Model, w: &Words) -> Table {

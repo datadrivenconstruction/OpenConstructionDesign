@@ -30,7 +30,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "エラー",
- "ai.check.failed": "チェックを実行できませんでした",
+ "ai.check.failed": "チェックを実行できませんでした。もう一度お試しください。繰り返す場合はヘルプから報告してください。",
  "ai.check.fix_prompt": "この指摘の修正を提案してください: {what}。要素: {els}。",
  "ai.check.hint": "チェックを実行すると、指摘がここに表示されます。",
  "ai.check.info": "注",
@@ -72,6 +72,8 @@
  "ai.err.busy.hint": "回答の終了を待つか、停止してください。",
  "ai.err.needs_confirm": "この変更には確認が必要です",
  "ai.err.needs_confirm.hint": "プランのカードを開き、ご自身で適用してください。",
+ "ai.err.cut": "回答が途中で止まりました",
+ "ai.err.cut.hint": "この回答の内容はモデルに何も適用されていません。完了した手順はプランカードで待機しています。そこで確認するか、もう一度質問してください。",
  "ai.err.context": "リクエストが AI モデルには長すぎます",
  "ai.err.context.hint": "選択を減らすか、新しい会話を始めてください。",
  "ai.err.disk": "ディスクの空き容量が不足しています",
@@ -188,7 +190,7 @@
  "ai.settings.key": "キー",
  "ai.settings.key_hint": "キーを貼り付けてください: システムのセキュアストアに保存されます",
  "ai.settings.key_remove": "キーを削除",
- "ai.settings.key_store_failed": "キーをシステムのセキュアストアに保存できませんでした",
+ "ai.settings.key_store_failed": "キーをシステムのセキュアストアに保存できませんでした。もう一度お試しください。繰り返す場合はヘルプから報告してください。",
  "ai.settings.key_delete_failed": "キーをシステムのセキュアストアから削除できませんでした。キーはまだこのコンピューターにあります。接続は一覧に残ります。もう一度お試しください",
  "ai.settings.key_held": "このキーはサービスのアドレスに含まれていましたが、セキュアストアに保存できませんでした。アプリを閉じるまでのみ保持され、ディスク上のファイルからは削除されています。再起動後は再入力してください。保存すると再度ストアへの保存を試みます",
  "ai.settings.profiles_archived": "保存された接続ファイルを読み込めませんでした。キーに似たテキストを隠して {path} に移動しました。キーが残っている可能性があるため、不要になったら削除してください。接続は空の状態から始まります: 再度追加してください",
@@ -381,5 +383,7 @@
  "ai.simple.local_no_models": "{server} は動作していますがモデルがありません。{server} でモデルをダウンロードしてから再検索してください。",
  "ai.tool.underlay_on_sheets": "シート上の下図",
  "ai.tool.plan_rooms": "平面図を作成中",
- "ai.tool.place_underlay": "平面図の下のスキャン"
+ "ai.tool.place_underlay": "平面図の下のスキャン",
+ "ai.tool.list_unused": "未使用の項目を探しています",
+ "ai.tool.purge_unused": "未使用の項目の削除を準備しています"
 }

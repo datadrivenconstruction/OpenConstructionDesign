@@ -16,6 +16,9 @@ use serde_json::{json, Value as J};
 use super::reader::Value;
 use super::step::{real, text};
 
+pub(crate) const ASSEMBLY: &str = "IFCELEMENTASSEMBLY";
+pub(crate) const ASSEMBLY_TYPE: &str = "IFCELEMENTASSEMBLYTYPE";
+
 /// Classes the importer keeps when the model made nothing of them.
 pub(crate) const CLASSES: &[&str] = &[
     "IFCSITE",
@@ -28,6 +31,9 @@ pub(crate) const CLASSES: &[&str] = &[
     "IFCDISTRIBUTIONSYSTEM",
     "IFCSYSTEM",
     "IFCPROJECTLIBRARY",
+    // only one without parts, see `import::foreign`: parts become elements of their own
+    ASSEMBLY,
+    ASSEMBLY_TYPE,
     // IFC4X3 facilities and their parts: the model has levels only
     "IFCFACILITY",
     "IFCFACILITYPARTCOMMON",

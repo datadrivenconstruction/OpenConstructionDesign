@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Zobrazit místnosti ve 3D",
  "plan.hud.axes_tip": "Podržte {key} pro zobrazení celých os",
  "status.axes_full.on": "Celé osy zapnuty",
- "status.axes_full.off": "Celé osy vypnuty"
+ "status.axes_full.off": "Celé osy vypnuty",
+ "status.snaps.on": "Přichytávání k objektům zapnuto",
+ "status.snaps.off": "Přichytávání k objektům vypnuto"
 }

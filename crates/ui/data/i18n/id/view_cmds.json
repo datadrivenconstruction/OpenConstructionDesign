@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Belum ada skrip",
  "view_cmds.scripts.empty_hint": "Skrip adalah file edit (amplop JSON). Tambahkan dengan Tambah skrip; file akan disalin ke folder ini.",
  "view_cmds.scripts.pick": "Pilih skrip di daftar",
- "view_cmds.scripts.blocked": "Skrip ini tidak dapat dibaca",
+ "view_cmds.scripts.blocked": "Skrip ini tidak dapat dibaca. Pilih skrip lain.",
  "view_cmds.scripts.unreadable": "Skrip tidak terbaca: {e}",
  "view_cmds.scripts.group": "{title}: {n} operasi",
  "view_cmds.scripts.counts": "membuat {new}, mengubah {changed}, menghapus {deleted}",

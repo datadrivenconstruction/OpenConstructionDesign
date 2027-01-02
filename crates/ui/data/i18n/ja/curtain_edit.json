@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "等間隔",
  "curtain_edit.cwe.line_v": "縦線を追加",
  "curtain_edit.cwe.line_h": "横線を追加",
+ "curtain_edit.cwe.locked": "線はロックされています。移動するにはロックを解除してください",
  "curtain_edit.cwe.line_hint": "パネルをクリックで線を追加、線をクリックで削除",
  "curtain_edit.cwe.segment": "セグメント: {dir} 線 {line} · {idx}",
  "curtain_edit.cwe.dir.v": "垂直",
@@ -41,9 +42,9 @@
  "curtain_edit.cwe.no_segment": "セグメント {seg} はありません",
  "curtain_edit.cwe.grid_line": "{at} の通り芯線は壁の外側にあるか、別の線と重複しています",
  "curtain_edit.cwe.line_border": "線 {line} は境界であるか、存在しません",
- "curtain_edit.cwe.line_move": "線 {line} は {at} に移動できません",
+ "curtain_edit.cwe.line_move": "線 {line} は {at} に移動できません。隣り合う線の間の位置を選んでください。",
  "curtain_edit.cwe.tilt": "傾きは ±60° 以内である必要があります",
- "curtain_edit.cwe.border_remove": "境界のセグメントは削除できません",
+ "curtain_edit.cwe.border_remove": "境界のセグメントは削除できません。内側の区間を選んでください。",
  "curtain_edit.cwe.segment_present": "セグメント {seg} は既にあります",
  "curtain_edit.cwe.no_line": "線 {line} はありません",
  "curtain_edit.cwe.not_adjacent": "セルが隣接していません",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "ドアパネルは壁の下端まで届く必要があります",
  "curtain_edit.cw.frame_material": "フレーム材料",
  "curtain_edit.cw.frame_default": "既定（アルミニウム）",
- "curtain_edit.cw.frame_material_hint": "方立とフレームの材料。既定はアルミニウム"
+ "curtain_edit.cw.frame_material_hint": "方立とフレームの材料。既定はアルミニウム",
+ "curtain_edit.cw.regrid": "手動で編集した割付線を置き換えました（{what}）。破棄した手動編集: {n}"
 }

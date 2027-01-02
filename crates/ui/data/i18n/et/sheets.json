@@ -7,7 +7,7 @@
  "browser.place": "Paiguta lehele",
  "sheets.tab": "Leht · {number} {name}",
  "sheets.err.no_number": "Lehe number on tühi",
- "sheets.err.not_created": "lehte ei loodud",
+ "sheets.err.not_created": "lehte ei loodud. Proovige uuesti; kui see kordub, teatage abimenüü kaudu.",
  "sheets.default_set": "Väljaanne",
  "sheets.default_name": "Leht",
  "sheets.print.none": "printimiseks pole lehti",

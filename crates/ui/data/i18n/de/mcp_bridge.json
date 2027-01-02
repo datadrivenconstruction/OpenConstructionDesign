@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Zugriff für KI-Agenten",
+ "cmd.ai.mcp_settings": "KI-Agenten verbinden",
  "mcp.bar.agent": "KI-Agent {name} · {n} Stapel",
  "mcp.bar.auto": "In Entwürfen ohne Nachfrage anwenden",
  "mcp.bar.confirm": "In Entwürfen ebenfalls nachfragen",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "Aus",
  "mcp.set.state_on": "Hört auf {addr}",
  "mcp.set.state_starting": "Startet",
- "mcp.set.title": "Zugriff für KI-Agenten",
+ "mcp.set.title": "KI-Agenten verbinden",
  "mcp.set.token": "Token",
  "mcp.set.token_off": "Einschalten, um ein Token zu erhalten",
  "mcp.set.status": "Status",
  "mcp.set.access": "Zugriff",
  "mcp.set.config": "Konfiguration",
- "mcp.set.policy": "Anwenden"
+ "mcp.set.policy": "Anwenden",
+ "start.connect_sub": "Ihr KI-Client darf Entwürfe in diesem Modell anlegen"
 }

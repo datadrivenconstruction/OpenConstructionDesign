@@ -53,7 +53,7 @@
  "issues.issue.created": "Δημιουργήθηκε ζήτημα: {title}",
  "issues.issue.open": "Άνοιγμα",
  "issues.issue.exists": "Αυτό έχει ήδη καταχωριστεί ως ζήτημα #{id}.",
- "issues.issue.elems_gone": "Κανένα από τα συνδεδεμένα αντικείμενα δεν υπάρχει σε αυτό το μοντέλο.",
+ "issues.issue.elems_gone": "Κανένα από τα συνδεδεμένα αντικείμενα δεν υπάρχει σε αυτό το μοντέλο. Ελέγξτε ότι αυτό είναι το σωστό έργο.",
  "issues.bcf.import_title": "Εισαγωγή BCF",
  "issues.bcf.export_title": "Εξαγωγή BCF",
  "issues.bcf.imported": "Εισήχθησαν {n} ζητήματα ({created} νέα, {updated} ενημερώθηκαν). Αντιστοιχίστηκαν στοιχεία: {matched}, δεν βρέθηκαν: {unmatched}.",

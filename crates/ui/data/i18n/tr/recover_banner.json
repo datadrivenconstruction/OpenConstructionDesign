@@ -1,6 +1,7 @@
 {
+ "recover.old_lead": "Bu değişiklikler dosyadan eski: dosya onlardan sonra kaydedildi. Geri yüklendiğinde ayrı bir kopya olarak açılırlar, dosya olduğu gibi kalır.",
  "recover.untitled_note": "Bu proje hiç kaydedilmedi",
- "recover.file_missing": "Proje dosyası bulunamadı",
+ "recover.file_missing": "Proje dosyası bulunamadı. Başka bir kopya seçin veya dosyayı diskten açın.",
  "recover.banner": "{name} için önceki oturumdan kaydedilmemiş çalışma bulundu",
  "recover.banner_review": "İncele",
  "recover.later_archived": "{n} kez ertelendi: anlık kopyalar arşive taşındı"

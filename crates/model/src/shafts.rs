@@ -714,7 +714,12 @@ impl Model {
                 .delete("ceiling_vertex", "ceiling", id)
                 .restore(db, "ceiling", "id", id)?
                 .restore(db, "ceiling_vertex", "ceiling", id)?;
-            let inv = crate::ceiling_grid::follow(db, inv, id, id, &ceiling_rings(db, id)?, &rings_of(s))?;
+            let mut inv = crate::ceiling_grid::follow(db, inv, id, id, &ceiling_rings(db, id)?, &rings_of(s))?;
+            // what hangs from it is listed on the level the ceiling is now on
+            if db.query_row("SELECT level FROM ceiling WHERE id=?1", [id], |r| r.get::<_, i64>(0))? != s.level {
+                inv = inv.restore(db, "comp", "host_ceiling", id)?;
+                db.execute("UPDATE comp SET level=?2 WHERE host_ceiling=?1", [id, s.level])?;
+            }
             write_ceiling(db, s, Some(id))?;
             Ok(((), id, inv))
         }))

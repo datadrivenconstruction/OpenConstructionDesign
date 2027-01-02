@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "El hueco mide {0} mm y su tipo {1} mm",
  "ai.check.more": "No se muestran {0} hallazgos más de esta regla",
  "ai.check.integrity": "Datos dañados en {0}: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "Movimiento sin comprobar: {a}; su fórmula no acota el recorrido",
  "ai.check.motion_blocked": "Movimiento bloqueado: {a} × {b}",
  "ai.check.room_above_storey": "La habitación mide {0} m de alto en una planta de {1} m",
+ "ai.check.stair_headroom_blocked": "{0} cubre la escalera sin abertura: la altura libre no es suficiente",
  "ai.check.stair_no_arrival": "La escalera llega donde no hay suelo: el suelo más cercano está a {0} m",
  "ai.check.wall_in_opening": "Un muro termina dentro de {0}",
  "ai.check.grid_clear": "El eje {0} no pasa por ningún muro ni pilar",

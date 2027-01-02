@@ -5,7 +5,8 @@
 //! The built-in provider: plan grips (`crate::grips`) lifted to the element's elevation and
 //! written by the same `compute/apply`; vertical grips are wall height/bottom, slab/roof/ceiling
 //! offset and thickness, column top/bottom, beam ends in 3D and section rotation, opening position
-//! along the wall, sill, top and width, and component elevation.
+//! along the wall, sill, top and width, component elevation, brace ends in 3D, top and depth of
+//! footings and rafts, height and elevation of a truss, elevation of a beam system.
 //! Other modules register a provider via [`register`], which is queried first; network grips
 //! (axis vertices, move) are the `mep_grips` provider. The result is written in f64 as the previous
 //! model value plus the grip shift: scene coordinates (f32) do not round projects far from the origin.
@@ -40,15 +41,17 @@ pub enum Axis3 {
 pub enum Role3 {
     /// A plan grip lifted to the element's elevation.
     Plan(crate::grips::Grip),
-    /// Top (height) of a wall or column.
+    /// Top (height) of a wall, column or truss.
     Top,
     /// Bottom of a wall or column (the top stays).
     Base,
-    /// Top of a slab/roof (offset from the level), bottom of a ceiling (height above the level).
+    /// Top of a slab, roof, footing or raft (offset from the level), bottom of a ceiling or a
+    /// truss, a beam system (height above the level).
     Offset,
-    /// Thickness: bottom of a slab/roof, top of a ceiling (the type is split if shared).
+    /// Thickness: bottom of a slab/roof, top of a ceiling (the type is split if shared), bottom of
+    /// a footing or raft.
     Thickness,
-    /// Beam end in 3D: in plan, or vertical with Ctrl.
+    /// Beam or brace end in 3D: in plan, or vertical with Ctrl.
     End3(u8),
     /// Rotation of the beam section about its axis.
     Roll,
@@ -139,6 +142,10 @@ pub trait Provider: Send + Sync {
     fn preview(&self, _m: &Model, _o: SceneOrigin, g: &Grip3, to: Vec3) -> Result<Vec<Vec<Vec3>>, Error> {
         Ok(vec![vec![g.pos, to]])
     }
+    /// A pointer drag of `g` at `to` pulled onto what the element itself offers within `r`, m.
+    fn snapped(&self, _m: &Model, _o: SceneOrigin, _g: &Grip3, to: Vec3, _r: f32) -> Vec3 {
+        to
+    }
     /// Pick bodies for its categories (if they are not in the scene).
     fn bodies(&self, _ed: &Editor) -> Vec<Body> {
         vec![]
@@ -202,6 +209,10 @@ pub fn apply(m: &mut Model, o: SceneOrigin, g: &Grip3, to: Vec3) -> Result<(), E
         Some(p) => p.apply(m, o, g, to),
         None => Err(Error::Invalid(format!("no grips for {:?}", g.target.cat))),
     }
+}
+
+pub fn snapped(m: &Model, o: SceneOrigin, g: &Grip3, to: Vec3, r: f32) -> Vec3 {
+    provider_for(g.target).map_or(to, |p| p.snapped(m, o, g, to, r))
 }
 
 pub fn preview(m: &Model, o: SceneOrigin, g: &Grip3, to: Vec3) -> Result<Vec<Vec<Vec3>>, Error> {
@@ -425,7 +436,18 @@ fn plan_z(m: &Model, g: &crate::grips::Grip) -> Result<f64, Error> {
         }
         Kind::Stair => {
             let s = m.stair(id)?;
-            elev(m, s.level)? + s.base_offset
+            // on the step or the landing it is the grip of; what stands in for a stair lies on its base
+            let up = m.stair_layout(id).ok().and_then(|l| {
+                let f = l.flights.first()?;
+                Some(match g.role {
+                    Role::Run => l.riser * f.treads() as f64,
+                    Role::Landing | Role::LandingDepth => l.riser * f.risers as f64,
+                    Role::Width => l.riser,
+                    _ => 0.0,
+                })
+            });
+            let up = up.unwrap_or(0.0);
+            elev(m, s.level)? + s.base_offset + up
         }
         Kind::Railing => {
             let lv: i64 =
@@ -434,6 +456,8 @@ fn plan_z(m: &Model, g: &crate::grips::Grip) -> Result<f64, Error> {
             let p = m.railing_path(id)?;
             let k = match g.role {
                 Role::Vertex(i) => i,
+                // on a stair: at the top of the first flight
+                Role::Width => 1,
                 _ => 0,
             };
             elev(m, lv)? + p.get(k).map_or(0.0, |q| q.2)
@@ -480,6 +504,216 @@ fn plan_z(m: &Model, g: &crate::grips::Grip) -> Result<f64, Error> {
     })
 }
 
+/// 2.7 m in 15 risers leave one after a first flight of 14: the grips lie on the base.
+#[cfg(test)]
+#[test]
+fn a_stair_that_cannot_be_built_has_its_grips_in_3d() {
+    let mut m = Model::open(":memory:").unwrap();
+    let (a, b) = (m.add_level("L1", 1.0).unwrap(), m.add_level("L2", 4.0).unwrap());
+    let mut s = ddc_model::StairSpec::straight(a, b, (0.0, 0.0), 0.0);
+    s.shape = ddc_geom::stair::Shape::L { left: true, first: Some(14) };
+    let id = m.add_stair(&s).unwrap();
+    m.update_level(b, "L2", 3.7).unwrap();
+    assert!(m.stair_layout(id).is_err());
+    let gs = crate::grips::grips(&m, crate::grips::Kind::Stair, id).unwrap();
+    assert_eq!(gs.len(), 5, "move, turn, run, width, landing: {gs:?}");
+    assert!(gs.iter().all(|g| (plan_z(&m, g).unwrap() - 1.0).abs() < 1e-9));
+}
+
+/// 0.5 m at 1:12 take the 6 m of the run: the draft starts at the base and ends 0.5 m over it,
+/// 1.6 m wide once the edge is pulled out by 0.4 m.
+#[cfg(test)]
+#[test]
+fn the_draft_of_a_ramp_climbs_in_3d() {
+    let mut m = Model::open(":memory:").unwrap();
+    let a = m.add_level("L1", 0.0).unwrap();
+    let mut s = ddc_model::RampSpec::new(a, None, vec![(0.0, 0.0), (6.0, 0.0)]);
+    (s.top_offset, s.slope) = (0.5, 1.0 / 12.0);
+    let id = m.add_ramp(&s).unwrap();
+    let o = SceneOrigin::level(0.0);
+    let t = Target::from_grip_kind(crate::grips::Kind::Ramp, id).unwrap();
+    let gs = grips_of(&m, o, t);
+    let g = gs.iter().find(|g| matches!(&g.role, Role3::Plan(p) if p.role == crate::grips::Role::Width)).unwrap();
+    let ps = preview(&m, o, g, g.pos + Vec3::new(0.0, -0.4, 0.0)).unwrap().concat();
+    let of = |f: fn(&Vec3) -> f32| (ps.iter().map(f).fold(f32::MAX, f32::min), ps.iter().map(f).fold(f32::MIN, f32::max));
+    let near = |a: (f32, f32), b: (f32, f32)| assert!((a.0 - b.0).abs() < 1e-4 && (a.1 - b.1).abs() < 1e-4, "{a:?}, not {b:?}");
+    near(of(|p| p.z), (0.0, 0.5));
+    near(of(|p| p.y), (-1.0, 0.6));
+}
+
+#[cfg(test)]
+mod struct_tests {
+    use super::*;
+    use crate::grips::Kind;
+    use ddc_model::{BeamLayout, BeamSystemSpec, BraceSpec, ColumnSpec, FootingSpec, FootingStep, Just, MemberShape, RaftSpec, StripFootingSpec, TrussChord, TrussSpec, TrussWeb};
+
+    /// A level at 2 m with columns of 3 m at x = 0 and 6, and a member type.
+    fn model() -> (Model, i64, i64, [i64; 2]) {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 2.0).unwrap();
+        let t = m.add_member_type("RC 300", &MemberShape::Rect { b: 0.3, h: 0.3 }, "Concrete").unwrap();
+        let cols = [0.0, 6.0].map(|x| {
+            let s = ColumnSpec {
+                level,
+                top_level: None,
+                member_type: t,
+                structural: true,
+                at: (x, 0.0),
+                base_offset: -0.5,
+                top_offset: 3.0,
+                rotation: 0.0,
+                top_at: None,
+            };
+            m.add_column(&s).unwrap()
+        });
+        (m, level, t, cols)
+    }
+
+    fn role(m: &Model, kind: Kind, id: i64, role: &Role3) -> Option<Grip3> {
+        let t = Target::from_grip_kind(kind, id).unwrap();
+        grips_of(m, SceneOrigin::level(0.0), t).into_iter().find(|g| g.role == *role)
+    }
+
+    fn pull(m: &mut Model, kind: Kind, id: i64, r: Role3, d: Vec3) -> Result<(), Error> {
+        let g = role(m, kind, id, &r).unwrap_or_else(|| panic!("{kind:?} has no {r:?}"));
+        let o = SceneOrigin::level(0.0);
+        if preview(m, o, &g, g.pos + d).is_ok() {
+            assert!(!preview(m, o, &g, g.pos + d).unwrap().is_empty());
+        }
+        apply(m, o, &g, g.pos + d)
+    }
+
+    fn near(a: f64, b: f64) {
+        assert!((a - b).abs() < 1e-5, "{a}, not {b}");
+    }
+
+    const UP: Vec3 = Vec3::new(0.0, 0.0, 0.5);
+
+    #[test]
+    fn heights_of_footings_and_rafts_are_pulled_in_3d() {
+        let (mut m, level, _, cols) = model();
+        let material = || "Concrete".to_string();
+        let ring = vec![(0.0, 10.0), (6.0, 10.0), (6.0, 14.0), (0.0, 14.0)];
+        let raft = RaftSpec { level, ring, thickness: 0.3, edge_width: 0.0, edge_depth: 0.0, top_offset: 0.0, material: material() };
+        let raft = m.add_raft(&raft).unwrap();
+        pull(&mut m, Kind::Raft, raft, Role3::Offset, UP).unwrap();
+        pull(&mut m, Kind::Raft, raft, Role3::Thickness, -UP).unwrap();
+        let s = m.raft(raft).unwrap();
+        near(s.top_offset, 0.5);
+        near(s.thickness, 0.8);
+        assert!(pull(&mut m, Kind::Raft, raft, Role3::Thickness, UP * 4.0).is_err(), "no thickness is left");
+        m.undo().unwrap();
+        near(m.raft(raft).unwrap().thickness, 0.3);
+
+        let strip = StripFootingSpec {
+            level,
+            wall: None,
+            a: (0.0, 20.0),
+            b: (6.0, 20.0),
+            bulge: 0.0,
+            width: 0.6,
+            depth: 0.5,
+            ecc: 0.0,
+            top_offset: 0.0,
+            material: material(),
+        };
+        let strip = m.add_strip_footings(&[strip]).unwrap()[0];
+        pull(&mut m, Kind::StripFooting, strip, Role3::Offset, UP).unwrap();
+        pull(&mut m, Kind::StripFooting, strip, Role3::Thickness, -UP).unwrap();
+        let s = m.strip_footing(strip).unwrap();
+        near(s.top_offset, 0.5);
+        near(s.depth, 1.0);
+
+        let pad = FootingSpec {
+            level,
+            column: None,
+            at: (20.0, 0.0),
+            rotation: 0.0,
+            round: false,
+            steps: vec![FootingStep { w: 1.2, l: 1.2, h: 0.5 }],
+            top_offset: 0.0,
+            material: material(),
+        };
+        let free = m.add_footing(&pad).unwrap();
+        pull(&mut m, Kind::Footing, free, Role3::Offset, UP).unwrap();
+        pull(&mut m, Kind::Footing, free, Role3::Thickness, -UP).unwrap();
+        let s = m.footing(free).unwrap();
+        near(s.top_offset, 0.5);
+        near(s.steps[0].h, 1.0);
+        // under a column only its depth is free; its grips stand at the foot of the column
+        let under = m.footings_under_columns(&cols[..1], &pad).unwrap()[0];
+        assert!(role(&m, Kind::Footing, under, &Role3::Offset).is_none());
+        let g = role(&m, Kind::Footing, under, &Role3::Thickness).unwrap();
+        near(g.anchor.z as f64, 1.5);
+        pull(&mut m, Kind::Footing, under, Role3::Thickness, -UP).unwrap();
+        near(m.footing(under).unwrap().steps[0].h, 1.0);
+    }
+
+    #[test]
+    fn heights_of_trusses_and_beam_systems_are_pulled_in_3d() {
+        let (mut m, level, t, _) = model();
+        let s = TrussSpec {
+            level,
+            web: TrussWeb::Pratt,
+            chord: TrussChord::Flat,
+            a: (0.0, 5.0, 3.0),
+            b: (12.0, 5.0, 3.0),
+            height: 1.5,
+            heel: 0.0,
+            panels: 6,
+            chord_type: t,
+            web_type: t,
+        };
+        let truss = m.add_truss(&s).unwrap();
+        pull(&mut m, Kind::Truss, truss, Role3::Offset, UP).unwrap();
+        pull(&mut m, Kind::Truss, truss, Role3::Top, UP).unwrap();
+        let s = m.truss(truss).unwrap();
+        near(s.a.2, 3.5);
+        near(s.b.2, 3.5);
+        near(s.height, 2.0);
+        let s = BeamSystemSpec {
+            level,
+            member_type: t,
+            ring: vec![(0.0, 10.0), (6.0, 10.0), (6.0, 14.0), (0.0, 14.0)],
+            holes: vec![],
+            z: 3.0,
+            angle: 0.0,
+            spacing: 1.2,
+            layout: BeamLayout::FixedStart,
+            end_gap: 0.0,
+            zjust: Just::Pos,
+            start_edge: None,
+        };
+        let sys = m.add_beam_system(&s).unwrap();
+        pull(&mut m, Kind::BeamSystem, sys, Role3::Offset, UP).unwrap();
+        near(m.beam_system(sys).unwrap().z, 3.5);
+    }
+
+    /// An end held by a column lets go when it is pulled away and holds on again when it comes back.
+    #[test]
+    fn a_held_end_of_a_brace_lets_go_and_holds_on_again() {
+        let (mut m, level, t, cols) = model();
+        let mut s = crate::tools::structx::brace_spec(&m, level, (0.0, 0.0, 0.0), (6.0, 0.0, 2.5), 0.3);
+        s.member_type = t;
+        assert!(s.start.is_some() && s.end.is_some());
+        let id = m.add_brace(&BraceSpec { ..s }).unwrap();
+        pull(&mut m, Kind::Brace, id, Role3::End3(1), Vec3::new(-2.0, 0.0, 0.0)).unwrap();
+        let s = m.brace(id).unwrap();
+        assert!(s.start.is_some() && s.end.is_none(), "{s:?}");
+        near(s.b.0, 4.0);
+        near(s.b.2, 2.5);
+        pull(&mut m, Kind::Brace, id, Role3::End3(1), Vec3::new(1.9, 0.0, 0.0)).unwrap();
+        let s = m.brace(id).unwrap();
+        assert_eq!(s.end.map(|h| h.id), Some(cols[1]));
+        near(s.b.0, 6.0);
+        // along the column: the height
+        pull(&mut m, Kind::Brace, id, Role3::End3(1), -UP).unwrap();
+        near(m.brace(id).unwrap().b.2, 2.0);
+        m.undo().unwrap();
+        near(m.brace(id).unwrap().b.2, 2.5);
+    }
+}
+
 /// Zero-angle direction of a plan rotation grip (a stair faces backward).
 fn rot_zero(k: crate::grips::Kind) -> Vec3 {
     if k == crate::grips::Kind::Stair {
@@ -498,13 +732,13 @@ pub(crate) fn lifted(m: &Model, org: SceneOrigin, t: Target, out: &mut Vec<Grip3
     let gs = crate::grips::grips(m, kind, t.id)?;
     let center = gs.iter().find(|g| g.role == Role::Move).map(|g| g.pos);
     for g in gs {
-        if matches!(g.role, Role::Flip | Role::Elevation)
+        if matches!(g.role, Role::Flip | Role::Elevation | Role::GridLine(_))
             || matches!(kind, Kind::Grid | Kind::RefPlane | Kind::Level)
         {
             continue;
         }
         // a beam has its own 3D ends, an opening its own width handle
-        if kind == Kind::Beam || (kind == Kind::Opening && matches!(g.role, Role::Side(_) | Role::Depth)) {
+        if kind == Kind::Beam || (kind == Kind::Brace && matches!(g.role, Role::End(_))) || (kind == Kind::Opening && matches!(g.role, Role::Side(_) | Role::Depth)) {
             continue;
         }
         let z = plan_z(m, &g)? - org.z;
@@ -714,6 +948,12 @@ impl Provider for Builtin {
                     ));
                 }
             }
+            Cat::Ext(_) => {
+                let set = |role: Role3, pos: Vec3, up: bool, from: Vec3| {
+                    g(role, pos, Axis3::Line(if up { Vec3::Z } else { Vec3::NEG_Z }), from)
+                };
+                struct_grips(m, org, t, &g, &set, &mut out)?;
+            }
             _ => {}
         }
         Ok(out)
@@ -744,6 +984,10 @@ impl Provider for Builtin {
                 }
                 let bulge = m.wall_bulge(id)?;
                 m.apply_edits(&[ddc_model::Edit::Wall { id, spec: w, bulge }])
+            }
+            Role3::Top | Role3::Offset | Role3::Thickness if matches!(g.target.cat, Cat::Ext(_)) => {
+                let kind = g.target.grip_kind().ok_or_else(|| bad("e3d.err.unsupported"))?;
+                crate::elem::struct_grips::raised(m, kind, id, &g.role, d.2)?.write(m)
             }
             Role3::Top | Role3::Base => {
                 let mut c = m.column(id)?;
@@ -797,6 +1041,9 @@ impl Provider for Builtin {
                 };
                 set_thickness(m, table, id, v)
             }
+            Role3::End3(k) if matches!(g.target.cat, Cat::Ext(_)) => {
+                m.update_brace(id, &brace_moved(m, id, *k, d)?)
+            }
             Role3::End3(k) => {
                 let mut b = m.beam(id)?;
                 let end = if *k == 0 { &mut b.a } else { &mut b.b };
@@ -824,6 +1071,9 @@ impl Provider for Builtin {
                 if !(o.width > 0.01 && o.height > 0.01) {
                     return Err(bad("e3d.err.opening"));
                 }
+                m.opening_free(id, &o, &[])?;
+                m.opening_under_top(wall, Some(id), &o)?;
+                crate::grips_opening::butts_anew(m, wall, &opening_row(m, id)?.1, &o)?;
                 m.update_opening(id, &o)
             }
             Role3::Elevation => {
@@ -852,7 +1102,18 @@ impl Provider for Builtin {
             Role3::Plan(p) => {
                 let d = g.delta(to);
                 let c = crate::grips::compute(m, p, v2(p.pos.x + d.0, p.pos.y + d.1))?;
-                let mut out = lift(crate::grips::preview_of(m, &c), g.pos.z);
+                crate::grips::pull_refused(m, &c)?;
+                let wire = match &c {
+                    crate::grips::Change::Stair(_, s) => m.stair_layout_as(s).ok().map(|l| l.wire()),
+                    crate::grips::Change::Struct(crate::elem::struct_grips::StructChange::Ramp(_, s)) => {
+                        m.ramp_preview(s).ok().map(|l| l.wire())
+                    }
+                    _ => None,
+                };
+                let mut out: Vec<Vec<Vec3>> = match wire {
+                    Some(l) => l.iter().map(|w| w.iter().map(|p| org.to_scene([p.x, p.y, p.z])).collect()).collect(),
+                    None => lift(crate::grips::preview_of(m, &c), g.pos.z),
+                };
                 match &c {
                     crate::grips::Change::Comp(cid, s) => {
                         out.extend(crate::mep_follow::device_ghosts(m, *cid, s, org)?)
@@ -917,6 +1178,16 @@ impl Provider for Builtin {
                 base.push(base[0]);
                 vec![base]
             }
+            Role3::Top | Role3::Offset | Role3::Thickness if matches!(g.target.cat, Cat::Ext(_)) => {
+                use crate::elem::struct_grips::{raised, StructChange};
+                let kind = g.target.grip_kind().ok_or_else(|| bad("e3d.err.unsupported"))?;
+                let c = raised(m, kind, id, &g.role, g.delta(to).2)?;
+                // under a column its own place is the distance from the axis
+                let hosted = matches!(&c, StructChange::Footing(_, s) if s.column.is_some());
+                let mut out = if hosted { vec![] } else { lift(c.outline(), to.z) };
+                out.push(vec![g.anchor, to]);
+                out
+            }
             Role3::Offset | Role3::Thickness => {
                 let ring: Vec<(f64, f64)> = match g.target.cat {
                     Cat::Slab => m.slab_rings(id)?.into_iter().next().unwrap_or_default(),
@@ -935,6 +1206,11 @@ impl Provider for Builtin {
                     l.push(f);
                 }
                 vec![l]
+            }
+            Role3::End3(k) if matches!(g.target.cat, Cat::Ext(_)) => {
+                let s = brace_moved(m, id, *k, g.delta(to))?;
+                let e = elev(m, s.level)? - z0;
+                vec![[s.a, s.b].map(|p| org.at(p.0, p.1, (e + p.2) as f32)).to_vec()]
             }
             Role3::End3(k) => {
                 let b = m.beam(id)?;
@@ -964,6 +1240,86 @@ impl Provider for Builtin {
             _ => vec![vec![g.anchor, to]],
         })
     }
+}
+
+/// Brace `id` with its end `k` shifted by `d`; the end takes hold of the member it comes to.
+fn brace_moved(m: &Model, id: i64, k: u8, d: (f64, f64, f64)) -> Result<ddc_model::BraceSpec, Error> {
+    let s = m.brace(id)?;
+    let p = if k == 0 { s.a } else { s.b };
+    crate::elem::struct_grips::brace_end(m, id, k, (p.0 + d.0, p.1 + d.1, p.2 + d.2))
+}
+
+/// Ends of a brace and the height grips of trusses, footings, rafts and beam systems. They stand
+/// beside the plan grips of the element, which lie at its middle and corners.
+fn struct_grips(
+    m: &Model,
+    org: SceneOrigin,
+    t: Target,
+    g: &dyn Fn(Role3, Vec3, Axis3, Vec3) -> Grip3,
+    set: &dyn Fn(Role3, Vec3, bool, Vec3) -> Grip3,
+    out: &mut Vec<Grip3>,
+) -> Result<(), Error> {
+    use crate::grips::Kind;
+    let id = t.id;
+    let base = |level: i64| -> Result<f64, Error> { Ok(elev(m, level)? - org.z) };
+    // top from the level, and the depth under it
+    let slab = |x: f64, y: f64, e: f64, top: f64, depth: f64, free: bool, out: &mut Vec<Grip3>| {
+        let at = |z: f64| org.at(x, y, (e + z) as f32);
+        if free {
+            out.push(set(Role3::Offset, at(top), true, at(0.0)));
+        }
+        out.push(set(Role3::Thickness, at(top - depth), false, at(top)));
+    };
+    let beside = |ring: &[(f64, f64)]| {
+        let c = inside_point(ring);
+        let p = ring.first().copied().unwrap_or(c);
+        (c.0 + (p.0 - c.0) * 0.25, c.1 + (p.1 - c.1) * 0.25)
+    };
+    match t.grip_kind() {
+        Some(Kind::Brace) => {
+            let s = m.brace(id)?;
+            let e = base(s.level)?;
+            let [a, b] = [s.a, s.b].map(|p| org.at(p.0, p.1, (e + p.2) as f32));
+            out.push(g(Role3::End3(0), a, Axis3::Plane(Vec3::Z), b));
+            out.push(g(Role3::End3(1), b, Axis3::Plane(Vec3::Z), a));
+        }
+        Some(Kind::Truss) => {
+            let s = m.truss(id)?;
+            let e = base(s.level)?;
+            let at = |u: f64, z: f64| {
+                org.at(s.a.0 + (s.b.0 - s.a.0) * u, s.a.1 + (s.b.1 - s.a.1) * u, (e + z) as f32)
+            };
+            out.push(set(Role3::Offset, at(0.25, s.a.2), true, at(0.25, 0.0)));
+            out.push(set(Role3::Top, at(0.5, s.a.2 + s.height), true, at(0.5, s.a.2)));
+        }
+        Some(Kind::Footing) => {
+            let s = m.footing(id)?;
+            let (c, turn, top) = crate::elem::struct_grips::footing_place(m, id)?;
+            let depth = s.steps.iter().map(|x| x.h).sum();
+            let (x, y) = (c.x - turn.sin() * 0.3, c.y + turn.cos() * 0.3);
+            slab(x, y, base(s.level)?, top, depth, s.column.is_none(), out);
+        }
+        Some(Kind::StripFooting) => {
+            let s = m.strip_footing(id)?;
+            // under a wall it goes with the wall
+            if s.wall.is_none() {
+                let (x, y) = (s.a.0 + (s.b.0 - s.a.0) * 0.25, s.a.1 + (s.b.1 - s.a.1) * 0.25);
+                slab(x, y, base(s.level)?, s.top_offset, s.depth, true, out);
+            }
+        }
+        Some(Kind::Raft) => {
+            let s = m.raft(id)?;
+            let (x, y) = beside(&s.ring);
+            slab(x, y, base(s.level)?, s.top_offset, s.thickness, true, out);
+        }
+        Some(Kind::BeamSystem) => {
+            let s = m.beam_system(id)?;
+            let (e, (x, y)) = (base(s.level)?, beside(&s.ring));
+            out.push(set(Role3::Offset, org.at(x, y, (e + s.z) as f32), true, org.at(x, y, e as f32)));
+        }
+        _ => {}
+    }
+    Ok(())
 }
 
 /// The two faces of a beam across its width (`k` = 0) or depth (1), at mid length: the one that
@@ -998,7 +1354,14 @@ pub fn clamp_opening(
 ) -> Result<OpeningSpec, Error> {
     let len = m.wall_length(wall)?;
     let w = wall_spec(m, wall)?;
-    let top = wall_top(m, wall, w.height);
+    // a line drawn by hand is the limit where the opening stands; a roof may still make way
+    let top = match m.wall_top_profile(wall)?.filter(|_| !m.wall_top_auto(wall)) {
+        Some(p) => {
+            let e = m.opening_margin(wall, o.width)?;
+            ddc_geom::top::min_height(&p, o.along - e, o.along + o.width + e).max(o.sill + o.height)
+        }
+        None => wall_top(m, wall, w.height),
+    };
     let mut o = o.clone();
     match role {
         Role3::Along => {

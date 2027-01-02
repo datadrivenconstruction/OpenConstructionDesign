@@ -7,6 +7,7 @@
 //! session store: the Apply step itself writes it into the model table (same base head and
 //! stamp), inside its transaction, so a refused Apply leaves no row.
 
+use crate::fault::Said as _;
 use std::path::Path;
 
 use ddc_model::{OptionApplyError, OptionStatus, OptionStore};
@@ -66,7 +67,7 @@ fn run(
     f: impl FnOnce(&mut crate::editor::Editor) -> Result<(), OptionApplyError>,
 ) -> Result<Applied, String> {
     let ed = &mut app.ed;
-    let top = ed.model.op_top().map_err(|e| crate::tr("ai.optx.failed", &[("e", &e.to_string())]))?;
+    let top = ed.model.op_top().map_err(|e| crate::tr("ai.optx.failed", &[("e", &e.in_words())]))?;
     let pushes = ed.pushes;
     let res = f(ed);
     // committed with its undo step even though the run reported an error: only the reload failed
@@ -108,7 +109,9 @@ fn reason(id: i64, e: &OptionApplyError) -> String {
             "ai.optx.refused",
             &[("code", r.code.key()), ("reason", &r.to_string())],
         ),
-        OptionApplyError::Model(e) => crate::tr("ai.optx.failed", &[("e", e)]),
+        OptionApplyError::Model(e) => {
+            super::access::said(e).unwrap_or_else(|| crate::tr("ai.optx.failed", &[("e", e)]))
+        }
     }
 }
 

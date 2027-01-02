@@ -12,5 +12,6 @@
  "area_scheme.empty": "Ezen a szinten még nincs terület. Rajzolja meg az elsőt.",
  "hint.scheme_area.first": "A terület körvonalának első pontja",
  "hint.scheme_area.pick": "Kattintson egy zárt falkörön belülre a terület létrehozásához",
- "tool.scheme_area": "A séma területe"
+ "tool.scheme_area": "A séma területe",
+ "area_scheme.not_counted": "Nem számít bele (udvar, légtér)"
 }

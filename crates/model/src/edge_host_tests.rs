@@ -346,6 +346,57 @@ fn a_copy_of_the_host_and_its_railing_is_a_pair_of_its_own() {
 }
 
 #[test]
+fn a_copied_stair_ramp_or_floor_brings_its_railings() {
+    let mut f = fx();
+    let stair = f.m.add_stair(&StairSpec::straight(f.l0, f.l1, (0.0, 20.0), 0.0)).unwrap();
+    let tpl = RailingSpec::new(f.l0, RailingHost::Stair { stair, side: 0 });
+    let [left, right] = f.m.add_stair_railings(stair, &tpl).unwrap();
+    let up = |m: &Model, r: i64, by: i64| world(m, r).into_iter().map(|p| [p[0], p[1] + by, p[2]]).collect::<Vec<_>>();
+    // picked alone and with one of its railings: two railings on the copy each time
+    for ts in [vec![Target::Stair(stair)], vec![Target::Stair(stair), Target::Railing(right)]] {
+        let ops = f.ops();
+        let made = f.m.copy_elements(&ts, &[(0.0, 5.0)]).unwrap();
+        assert_eq!((made.len(), f.ops()), (ts.len(), ops + 1));
+        let Target::Stair(c) = made[0] else { panic!("{made:?}") };
+        let mut on: Vec<_> = f.m.railings_on("stair", c).unwrap().into_iter().map(|r| world(&f.m, r)).collect();
+        let mut want = vec![up(&f.m, left, 5_000_000), up(&f.m, right, 5_000_000)];
+        on.sort();
+        want.sort();
+        assert_eq!(on, want);
+        f.m.undo().unwrap();
+        assert_eq!(f.m.railings(f.l0).unwrap().len(), 2);
+    }
+    // three in a row: two copies with two railings each beside the first two
+    f.m.array_linear(&[Target::Stair(stair)], 3, crate::Spacing::Step((0.0, 5.0))).unwrap();
+    assert_eq!(f.m.railings(f.l0).unwrap().len(), 6);
+    f.m.undo().unwrap();
+    // the mirror image of a stair with a left railing has it on the right
+    f.m.delete_railing(right).unwrap();
+    let made = f.m.mirror_elements(&[Target::Stair(stair)], (0.0, 30.0), (1.0, 30.0), true).unwrap();
+    let Target::Stair(c) = made[0] else { panic!("{made:?}") };
+    let on = f.m.railings_on("stair", c).unwrap();
+    assert_eq!(on.len(), 1);
+    assert_eq!(f.m.railing(on[0]).unwrap().host, RailingHost::Stair { stair: c, side: 1 });
+    // up to where no level is: the railing of the copy rises with it
+    let made = f.m.copy_elements_z(&[Target::Stair(stair)], &[(0.0, 5.0, 1.5)]).unwrap();
+    let Target::Stair(c) = made[0] else { panic!("{made:?}") };
+    let on = f.m.railings_on("stair", c).unwrap();
+    let want: Vec<_> = up(&f.m, left, 5_000_000).into_iter().map(|p| [p[0], p[1], p[2] + 1_500_000]).collect();
+    assert_eq!(world(&f.m, on[0]), want);
+
+    let (ramp, slab) = (f.ramp(), f.slab(&[]));
+    let (a, b) = (f.rail("ramp", ramp, 1, None), f.rail("slab", slab, 0, None));
+    let made = f.m.copy_elements(&[Target::Ramp(ramp), Target::Slab(slab)], &[(0.0, -10.0)]).unwrap();
+    let [Target::Ramp(r2), Target::Slab(s2)] = made[..] else { panic!("{made:?}") };
+    for (table, id, of) in [("ramp", r2, a), ("slab", s2, b)] {
+        let on = f.m.railings_on(table, id).unwrap();
+        assert_eq!(on.len(), 1, "{table}");
+        assert_eq!(world(&f.m, on[0]), up(&f.m, of, -10_000_000), "{table}");
+    }
+    f.m.assert_integrity();
+}
+
+#[test]
 fn a_path_railing_of_an_older_file_is_left_alone() {
     let mut f = fx();
     let slab = f.slab(&[]);

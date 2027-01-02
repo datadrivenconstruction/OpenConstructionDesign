@@ -21,7 +21,7 @@
  "history.kind.ceiling": "천장",
  "history.kind.stair": "계단",
  "history.kind.railing": "난간",
- "history.kind.mep_run": "MEP 배관",
+ "history.kind.mep_run": "MEP 배관 경로",
  "history.kind.comp": "구성 요소",
  "history.kind.shaft": "샤프트",
  "history.kind.ramp": "경사로",

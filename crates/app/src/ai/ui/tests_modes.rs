@@ -1824,3 +1824,41 @@ fn popup_beside_the_question() {
     crate::update::demo_reset();
     assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
 }
+
+/// The preview beside a tab decides whether 3D is on screen, not the view the tab opened over.
+#[test]
+fn a_pick_in_3d_counts_only_while_the_preview_of_a_tab_shows_3d() {
+    use crate::edit3d::pick::{Cat, Target};
+    use crate::view_cmds::{sel_3d, shows_3d};
+    let picked = |sh: &mut Shell| {
+        sh.app.view.e3.sel = vec![Target::new(Cat::Wall, 7)];
+        let n = sel_3d(&sh.app).len();
+        sh.app.view.e3.sel.clear();
+        n
+    };
+    let show = |sh: &mut Shell, p: modes::Preview| {
+        with(|st| st.modes.preview = p);
+        sh.settle();
+        assert_eq!(modes::current(), Some(AiMode::Chat));
+    };
+    let mut sh = Shell::new(Lang::En, SIZES[2]);
+    for base_3d in [true, false] {
+        modes::leave();
+        sh.app.view3d = base_3d;
+        sh.settle();
+        assert_eq!(picked(&mut sh), usize::from(base_3d), "no tab, 3D {base_3d}");
+        assert!(sh.app.run(AiMode::Chat.command()));
+        show(&mut sh, modes::Preview::Plan);
+        assert_eq!(picked(&mut sh), 0, "the plan beside the chat, 3D under it {base_3d}");
+        show(&mut sh, modes::Preview::D3);
+        assert_eq!(picked(&mut sh), 1, "3D beside the chat, 3D under it {base_3d}");
+    }
+    // too narrow for a preview: only the work column is drawn
+    sh.resize((900.0, 700.0));
+    sh.settle();
+    assert_eq!(modes::current(), Some(AiMode::Chat));
+    assert!(!shows_3d(&sh.app));
+    sh.resize(SIZES[2]);
+    sh.settle();
+    assert!(shows_3d(&sh.app));
+}

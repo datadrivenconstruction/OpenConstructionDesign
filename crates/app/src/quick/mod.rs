@@ -62,10 +62,15 @@ pub struct State {
     pub hud: hud::Ui,
     pub sets: sets::Sets,
     pub clip: Option<Clip>,
+    /// Which holder of its number the wall type in `clip` was.
+    clip_type: i64,
     /// Previous non-empty selection (the "Previous selection" command).
     pub prev_sel: Vec<Sel>,
     /// Frame number and whether a field had the keyboard focus when it began.
     typing: (Option<u64>, bool),
+    /// A tool ran when this frame began.
+    tool_ran: bool,
+    ed_busy: bool,
     pub sel_seen: Vec<Sel>,
     /// The palette was open in the previous frame; the use counter and undo depth come from the same frame.
     pub pal_open: bool,
@@ -79,6 +84,8 @@ pub struct State {
     pub tips: Tips,
     /// Active tool of the previous frame (smart defaults).
     pub tool_was: Option<String>,
+    /// Command of the tool of the previous frame (`defaults::follow`).
+    pub cmd_was: Option<&'static str>,
     pub dirty: bool,
     pub saved_at: f64,
     /// Key of the open project (defaults and sets are per project); `None` means not examined yet.
@@ -114,8 +121,11 @@ impl Default for State {
             hud: Default::default(),
             sets: Default::default(),
             clip: None,
+            clip_type: 0,
             prev_sel: vec![],
             typing: (None, false),
+            tool_ran: false,
+            ed_busy: false,
             sel_seen: vec![],
             pal_open: false,
             seq_seen: 0,
@@ -125,6 +135,7 @@ impl Default for State {
             ran: None,
             tips: Tips::start(true),
             tool_was: None,
+            cmd_was: None,
             dirty: false,
             saved_at: 0.0,
             project: None,
@@ -264,6 +275,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect, fire: &
         args::drop_fresh(app);
     }
     defaults::track(app);
+    defaults::follow(app, ctx);
     palette_hint(app);
     track_selection(app, ctx, area);
     sheet::keys(app, ctx, fire);
@@ -275,7 +287,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect, fire: &
         app.quick.menu_fresh = true;
     }
     // `bar_off` is checked inside: hovering the status bar's button still shows the strip
-    if !crate::ai::render_off::capturing() {
+    if !crate::ai::render_off::capturing() && !app.chrome_clean() {
         overlay::recent_bar(app, ctx, area, fire);
     }
     hud::ui(app, ctx, area, fire);
@@ -443,13 +455,26 @@ fn track_selection(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
     app.quick.hud.moved(p, area);
 }
 
-/// First thing in a frame (its first pass): was a field taking the keys when the frame began.
+/// A tool, a grip or a markup being drawn has the keys of the view.
+fn tool_runs(app: &EditorApp) -> bool {
+    let markup = if crate::sheet_view::active().is_some() { crate::sheet_view::drawing() } else { crate::markup_tool::live() };
+    // Enter and Space belong to the value typed in a section
+    markup || !idle(app) || app.ed.grip.active.is_some() || app.typed_view().takes_value()
+}
+
+/// First thing in a frame (its first pass): was a field or a tool taking the keys when it began.
 pub fn note_typing(app: &mut EditorApp, ctx: &egui::Context) {
     let nr = ctx.cumulative_frame_nr();
     if app.quick.typing.0 != Some(nr) {
         // a temporary dimension being typed also takes this frame's Enter
         let dim = crate::sel_dims::typing().is_some() || app.ed.grip.typing.is_some();
-        app.quick.typing = (Some(nr), ctx.wants_keyboard_input() || dim);
+        app.quick.typing = (Some(nr), crate::shell::pane_focus::keys_taken(ctx) || dim);
+        crate::markup_tool::next_frame();
+        let was = std::mem::replace(&mut app.quick.ed_busy, app.ed.is_busy());
+        if app.quick.ed_busy && !was {
+            crate::markup_tool::end();
+        }
+        app.quick.tool_ran = tool_runs(app);
     }
 }
 
@@ -460,12 +485,11 @@ pub fn takes_typing(app: &EditorApp) -> bool {
 
 /// Space opens the palette, Enter repeats the last command (only when idle and outside input fields).
 fn keys(app: &mut EditorApp, ctx: &egui::Context, fire: &mut Vec<String>) {
-    // the field that took this Enter has already let go of the focus
-    if app.quick.typing.1 || ctx.wants_keyboard_input() || !idle(app) || app.quick.menu.is_some() {
+    // the field that took this Enter has already let go of the focus, the tool may have ended
+    if app.quick.typing.1 || app.quick.tool_ran || crate::shell::pane_focus::keys_taken(ctx) {
         return;
     }
-    // Enter and Space belong to the elevation typed for a new level
-    if app.sview.level_tool {
+    if tool_runs(app) || app.quick.menu.is_some() {
         return;
     }
     let (space, enter) = ctx.input(|i| {
@@ -479,7 +503,11 @@ fn keys(app: &mut EditorApp, ctx: &egui::Context, fire: &mut Vec<String>) {
     // With the pointer in the window Space is also the key of a pan drag: the palette opens when
     // Space is let go without a button having been pressed meanwhile (`nav_scheme`).
     let space = if ctx.pointer_hover_pos().is_some() { crate::nav_scheme::space_taps(ctx) } else { space };
-    if space {
+    // on selected doors and windows Space turns the swing, unless a grip is lit for it
+    let turn = space && app.ed.grip.hl.is_none() && crate::ui_kit::canvas_owns_keys(ctx) && crate::grips_opening::flippable(&app.ed);
+    if turn {
+        fire.push("edit.flip_facing".into());
+    } else if space {
         fire.push("app.palette".into());
     } else if enter {
         fire.push("app.repeat".into());
@@ -623,24 +651,25 @@ fn h_run(app: &mut EditorApp) {
 }
 
 fn h_invert(app: &mut EditorApp) {
-    let ed = &app.ed;
-    let v = &app.plan.b.vis;
-    let cur = crate::plan_cull::SelIndex::new(&ed.selection);
-    let inv: Vec<Sel> = crate::selection::all(ed)
-        .into_iter()
-        .filter(|s| v.visible(ed, *s) && !cur.contains(s))
-        .collect();
+    // only what the view shows: a delete after it must not reach what lies behind a section
+    let all = crate::modify_tools::in_view(app);
+    let cur = crate::plan_cull::SelIndex::new(&app.ed.selection);
+    let inv: Vec<Sel> = all.into_iter().filter(|s| !cur.contains(s)).collect();
     app.ed.selection = inv;
 }
 
 fn h_prev(app: &mut EditorApp) {
-    let all = crate::selection::all(&app.ed);
+    // texts and dimensions come back too; what is hidden or not in this view does not
+    let shown: HashSet<Sel> = crate::modify_tools::in_view(app).into_iter().collect();
     let prev: Vec<Sel> = app
         .quick
         .prev_sel
         .iter()
         .copied()
-        .filter(|s| all.contains(s))
+        .filter(|s| match s {
+            Sel::Panel(c, _) => shown.contains(&Sel::Curtain(*c)),
+            _ => shown.contains(s),
+        })
         .collect();
     if prev.is_empty() {
         toast(app, Level::Info, "quick.sel.no_prev", &[]);
@@ -657,6 +686,7 @@ fn h_set_save(app: &mut EditorApp) {
     let base = app.sh.cat.t("quick.sets.name");
     let sel = app.ed.selection.clone();
     let i = app.quick.sets.save(&base, app.ed.level, &sel);
+    app.quick.sets.stamp(i, &app.ed);
     sync_sets(app);
     let name = app.quick.sets.list[i].name.clone();
     let n = sel.len().to_string();
@@ -687,9 +717,18 @@ pub fn clip_of(ed: &crate::editor::Editor) -> Option<(Clip, Sel)> {
     })
 }
 
+/// Which holder of its number the wall type of `c` is now.
+fn type_of(ed: &crate::editor::Editor, c: &Clip) -> i64 {
+    match c {
+        Clip::Wall { ty, .. } => ed.model.id_generation("wall_type", *ty).unwrap_or(-1),
+        Clip::Opening { .. } => 0,
+    }
+}
+
 fn h_copy_params(app: &mut EditorApp) {
     match clip_of(&app.ed) {
         Some((c, src)) => {
+            app.quick.clip_type = type_of(&app.ed, &c);
             app.quick.clip = Some(c);
             let (key, id) = match src {
                 Sel::Wall(i) => ("lnp.clip_from_wall", i),
@@ -732,7 +771,8 @@ pub fn paste_params(ed: &mut crate::editor::Editor, clip: &Clip) -> bool {
 }
 
 fn h_paste_params(app: &mut EditorApp) {
-    let Some(c) = app.quick.clip.clone() else {
+    let same = |c: &Clip| type_of(&app.ed, c) == app.quick.clip_type;
+    let Some(c) = app.quick.clip.clone().filter(same) else {
         toast(app, Level::Info, "quick.clip.none", &[]);
         return;
     };
@@ -894,6 +934,74 @@ mod tests {
         assert_eq!(frame(&mut a, false, true), ["app.repeat"], "the next Enter repeats");
     }
 
+    /// Previous selection: a text comes back, a wall hidden since does not.
+    #[test]
+    fn previous_selection_takes_texts_and_leaves_hidden_elements() {
+        let mut a = app();
+        rect(&mut a, 0.0);
+        let view = ddc_model::AnnoView::Plan(a.ed.level);
+        let shape = ddc_model::AnnoShape::Text(ddc_model::TextNote::new((5.0, 5.0), "Note"));
+        let text = Sel::Anno(a.ed.model.add_anno(view, &shape, None, None).unwrap());
+        a.ed.reload().unwrap();
+        let (w0, w1) = (Sel::Wall(a.ed.walls[0].id), Sel::Wall(a.ed.walls[1].id));
+        a.quick.prev_sel = vec![text, w0, w1];
+        a.plan.b.vis.hide(&[w1]);
+        a.ed.selection.clear();
+        a.run("sel.prev");
+        assert_eq!(a.ed.selection, vec![text, w0]);
+    }
+
+    /// Invert in a section takes what the section draws, not the plan behind it.
+    #[test]
+    fn invert_in_a_section_leaves_what_the_section_does_not_show() {
+        let mut a = app();
+        rect(&mut a, 0.0);
+        rect(&mut a, 20.0);
+        // and one past the view's depth
+        a.ed.set_mode(Mode::Rect);
+        a.ed.handle(crate::wall_tool::Event::Press(ddc_geom::v2(0.0, 20.0)));
+        a.ed.handle(crate::wall_tool::Event::Release(ddc_geom::v2(2.0, 22.0)));
+        a.ed.set_mode(Mode::Select);
+        let spec = ddc_model::SectionSpec {
+            kind: ddc_model::ViewKind::Section,
+            name: "S".into(),
+            a: (-2.0, 1.0),
+            b: (6.0, 1.0),
+            depth: 4.0,
+            far_clip: true,
+            steps: vec![],
+        };
+        let id = a.ed.model.add_view_def(&spec).unwrap();
+        a.ed.reload().unwrap();
+        a.section = Some(id);
+        // as the window's frame does
+        crate::annot_text::sync_view(&mut a.ed, false, Some(id));
+        a.ed.selection.clear();
+        a.run("sel.invert");
+        assert!(!a.ed.selection.is_empty(), "nothing of the section");
+        // the view line's length limits nothing: only what is behind it or past the depth is unseen
+        let seen = |w: &crate::editor::Wall| w.a.y.max(w.b.y) > 0.5 && w.a.y.min(w.b.y) < 5.0;
+        assert_eq!(a.ed.walls.iter().filter(|w| seen(w)).count(), 6);
+        for w in &a.ed.walls {
+            assert_eq!(a.ed.selection.contains(&Sel::Wall(w.id)), seen(w), "{:?}", a.ed.selection);
+        }
+    }
+
+    /// Select similar with a wall and a door selected keeps both kinds.
+    #[test]
+    fn select_similar_takes_every_type_of_the_selection() {
+        let mut a = app();
+        rect(&mut a, 0.0);
+        let wall = a.ed.walls[0].id;
+        let spec = ddc_model::OpeningSpec { along: 0.5, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+        let door = Sel::Opening(a.ed.model.add_opening(wall, &spec).unwrap());
+        a.ed.reload().unwrap();
+        a.ed.selection = vec![Sel::Wall(wall), door];
+        a.run("mod.select_similar");
+        assert_eq!(a.ed.selection.len(), 5, "{:?}", a.ed.selection);
+        assert!(a.ed.selection.contains(&door));
+    }
+
     #[test]
     fn repeat_last_and_selection_tools() {
         let mut a = app();
@@ -1019,6 +1127,49 @@ mod tests {
         a.sh.palette.sel = 0;
         palette_hint(&mut a);
         assert!(a.sh.palette.hint.contains("250"), "{}", a.sh.palette.hint);
+    }
+
+    /// A wall type is kept by its number, and another project numbers its types from the start.
+    #[test]
+    fn copied_parameters_do_not_go_into_another_project() {
+        let mut a = app();
+        rect(&mut a, 0.0);
+        let id = a.ed.walls[0].id;
+        let current = a.ed.current_type().expect("type").id;
+        let ty = a.ed.types.iter().map(|t| t.id).find(|t| *t != current).expect("a second type");
+        assert!(crate::shell::panels::edit_walls(&mut a.ed, &[id], Some(ty), Some(2.4)));
+        a.ed.selection = vec![Sel::Wall(id)];
+        a.run("edit.copy_params");
+        let mut b = crate::editor::Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut b, &[((0.0, 0.0), (4.0, 0.0))]);
+        let next = b.model.to_bytes().unwrap();
+        a.ed.replace_model(ddc_model::Model::from_bytes(&next).unwrap()).unwrap();
+        crate::project_ui::after_swap(&mut a);
+        let was = (a.ed.walls[0].wall_type, a.ed.walls[0].height);
+        assert_ne!(was.0, ty, "else the test says nothing");
+        a.ed.selection = vec![Sel::Wall(a.ed.walls[0].id)];
+        a.run("edit.paste_params");
+        assert_eq!((a.ed.walls[0].wall_type, a.ed.walls[0].height), was);
+    }
+
+    #[test]
+    fn copied_parameters_do_not_take_the_type_that_got_the_number() {
+        let mut a = app();
+        rect(&mut a, 0.0);
+        let id = a.ed.walls[0].id;
+        let was = a.ed.walls[0].wall_type;
+        let lay = |m: &str| [ddc_model::LayerSpec { material: m.into(), thickness: 0.3 }];
+        let ty = a.ed.model.add_wall_type("Copied", &lay("Brick")).unwrap();
+        a.ed.reload().unwrap();
+        assert!(crate::shell::panels::edit_walls(&mut a.ed, &[id], Some(ty), None));
+        a.ed.selection = vec![Sel::Wall(id)];
+        a.run("edit.copy_params");
+        assert!(crate::shell::panels::edit_walls(&mut a.ed, &[id], Some(was), None));
+        a.ed.model.delete_wall_type(ty).unwrap();
+        assert_eq!(a.ed.model.add_wall_type("Other", &lay("Glass")).unwrap(), ty, "else the test says nothing");
+        a.ed.reload().unwrap();
+        a.run("edit.paste_params");
+        assert_eq!(a.ed.walls.iter().find(|w| w.id == id).unwrap().wall_type, was);
     }
 
     #[test]

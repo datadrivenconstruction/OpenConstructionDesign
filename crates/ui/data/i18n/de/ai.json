@@ -30,7 +30,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Fehler",
- "ai.check.failed": "Die Prüfungen konnten nicht ausgeführt werden",
+ "ai.check.failed": "Die Prüfungen konnten nicht ausgeführt werden. Versuchen Sie es erneut; tritt es wieder auf, melden Sie es über die Hilfe.",
  "ai.check.fix_prompt": "Schlagen Sie eine Korrektur für diesen Befund vor: {what}. Elemente: {els}.",
  "ai.check.hint": "Prüfungen ausführen: Befunde erscheinen hier.",
  "ai.check.info": "Hinweis",
@@ -72,6 +72,8 @@
  "ai.err.busy.hint": "Warten, bis die Antwort endet, oder sie stoppen.",
  "ai.err.needs_confirm": "Diese Änderung braucht Ihre Bestätigung",
  "ai.err.needs_confirm.hint": "Plankarte öffnen und selbst anwenden.",
+ "ai.err.cut": "Die Antwort ist mittendrin abgebrochen",
+ "ai.err.cut.hint": "Nichts daraus wurde auf das Modell angewendet. Bereits fertige Schritte warten auf der Plankarte: dort prüfen oder erneut fragen.",
  "ai.err.context": "Die Anfrage ist zu lang für das KI-Modell",
  "ai.err.context.hint": "Auswahl verkleinern oder ein neues Gespräch beginnen.",
  "ai.err.disk": "Kein Speicherplatz mehr",
@@ -188,7 +190,7 @@
  "ai.settings.key": "Schlüssel",
  "ai.settings.key_hint": "Schlüssel einfügen: er wird im sicheren Speicher des Systems abgelegt",
  "ai.settings.key_remove": "Schlüssel entfernen",
- "ai.settings.key_store_failed": "Der Schlüssel konnte nicht im sicheren Speicher des Systems gespeichert werden",
+ "ai.settings.key_store_failed": "Der Schlüssel konnte nicht im sicheren Speicher des Systems gespeichert werden. Versuchen Sie es erneut; tritt es wieder auf, melden Sie es über die Hilfe.",
  "ai.settings.key_delete_failed": "Der Schlüssel konnte nicht aus dem sicheren Speicher des Systems gelöscht werden und liegt noch auf diesem Computer. Die Verbindung bleibt in der Liste: erneut versuchen",
  "ai.settings.key_held": "Dieser Schlüssel stand in der Dienstadresse, und der sichere Speicher hat ihn nicht übernommen. Er wird nur bis zum Schließen der App gehalten und wurde aus der Datei auf dem Datenträger entfernt: nach einem Neustart erneut eingeben. Speichern versucht den Speicher erneut",
  "ai.settings.profiles_archived": "Die gespeicherte Verbindungsdatei konnte nicht gelesen werden. Sie wurde nach {path} verschoben, schlüsselähnlicher Text ist maskiert; sie kann noch einen Schlüssel enthalten, daher löschen, sobald nicht mehr gebraucht. Verbindungen beginnen leer: neu anlegen",
@@ -381,5 +383,7 @@
  "ai.simple.local_no_models": "{server} läuft, hat aber noch keine Modelle. Laden Sie eines in {server} herunter und suchen Sie erneut.",
  "ai.tool.underlay_on_sheets": "Unterlagen auf Blättern",
  "ai.tool.plan_rooms": "Grundrisse werden entworfen",
- "ai.tool.place_underlay": "Scan unter dem Plan"
+ "ai.tool.place_underlay": "Scan unter dem Plan",
+ "ai.tool.list_unused": "Unbenutzte Einträge werden gesucht",
+ "ai.tool.purge_unused": "Entfernen unbenutzter Einträge wird vorbereitet"
 }

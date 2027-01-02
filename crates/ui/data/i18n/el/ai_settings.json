@@ -1,7 +1,7 @@
 {
  "ai.settings.num_bad": "Δεν είναι αριθμός. Πληκτρολογήστε τον όπως 0.5.",
  "ai.settings.num_comma": "Χρησιμοποιήστε τελεία ως δεκαδικό διαχωριστικό, όπως 0.5.",
- "ai.settings.num_negative": "Ο αριθμός δεν μπορεί να είναι αρνητικός.",
+ "ai.settings.num_negative": "Ο αριθμός δεν μπορεί να είναι αρνητικός. Πληκτρολογήστε μηδέν ή περισσότερο.",
  "ai.settings.unit_money": "νόμισμα",
  "ai.settings.unit_tokens": "διακριτικά",
  "ai.settings.unit_secs": "δευτερόλεπτα",

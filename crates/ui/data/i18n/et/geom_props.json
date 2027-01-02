@@ -21,7 +21,7 @@
  "geom_props.kind.curtain_wall": "Kardinaseinad",
  "geom_props.kind.stair": "Trepid",
  "geom_props.kind.railing": "Piirded",
- "geom_props.kind.mep_run": "MEP-liinid",
+ "geom_props.kind.mep_run": "MEP-trassid",
  "geom_props.kind.room": "Ruumid",
  "geom_props.kind.mesh": "Imporditud elemendid",
  "geom_props.kind.mass": "Mahud",

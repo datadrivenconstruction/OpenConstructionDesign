@@ -29,7 +29,7 @@
  "save.saved_as": "Opgeslagen als {name}",
  "save.original_off": "Vanaf nu vervangt Opslaan als IFC het geïmporteerde bestand niet meer",
  "save.pill.replaces": "vervangt origineel",
- "cmd.file.ifc_replace_original": "Het oorspronkelijke IFC vervangen bij opslaan",
+ "cmd.file.ifc_replace_original": "Bij opslaan het originele IFC vervangen",
  "save.original_on": "Vanaf nu vervangt Opslaan als IFC het geïmporteerde bestand",
  "save.btn.open_folder": "Map openen",
  "save.btn.use_original": "Vanaf nu het origineel gebruiken",

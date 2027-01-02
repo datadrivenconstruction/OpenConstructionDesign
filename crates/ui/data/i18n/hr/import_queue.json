@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "Čeka iza pokrenutog zadatka: {n}",
- "import_queue.queue_full": "Red je pun, {n} datoteka nije dodano",
+ "import_queue.queue_full": "Red je pun, {n} datoteka nije dodano. Ostale dodajte nakon što se ove uvezu.",
  "import_queue.changed": "{name} je ažuriran nakon što je ovaj projekt napravljen. Otvoren je prethodni projekt.",
  "import_queue.import_again": "Uvezi ponovno",
  "import_queue.kept": "Završen uvoz je zadržan",

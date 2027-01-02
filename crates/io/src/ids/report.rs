@@ -61,6 +61,12 @@ pub struct Labels {
     /// `{facet}`
     pub why_missing: String,
     /// `{facet}`, `{found}`
+    pub why_on_parts: String,
+    /// `{facet}`
+    pub why_unread: String,
+    /// Parts whose quantities were not checked: `{what}`
+    pub unread: String,
+    /// `{facet}`, `{found}`
     pub why_wrong: String,
     /// `{facet}`, `{found}`
     pub why_prohibited: String,
@@ -108,6 +114,9 @@ impl Default for Labels {
             specifications: s("Specifications"),
             failures: s("Failures"),
             why_missing: s("missing {facet}"),
+            why_on_parts: s("{facet}: stated only on the parts of the element ({found})"),
+            why_unread: s("{facet}: not checked, this element could not be exported to IFC"),
+            unread: s("Quantities not checked, these parts could not be exported to IFC: {what}"),
             why_wrong: s("{facet} expected, found {found}"),
             why_prohibited: s("not allowed: {facet} (found {found})"),
         }
@@ -123,6 +132,11 @@ fn fill(t: &str, vals: &[(&str, &str)]) -> String {
 }
 
 impl Labels {
+    /// The parts of the export that failed, in one line.
+    fn lost(&self, r: &Report) -> Option<String> {
+        (!r.unread.is_empty()).then(|| fill(&self.unread, &[("what", &r.unread.join("; "))]))
+    }
+
     fn card(&self, c: Card) -> &str {
         match c {
             Card::Required => &self.required,
@@ -136,6 +150,8 @@ impl Labels {
         let found = if r.found.is_empty() { self.found_none.clone() } else { r.found.join(", ") };
         let t = match r.code {
             "missing" => &self.why_missing,
+            "on_parts" => &self.why_on_parts,
+            "unread" => &self.why_unread,
             "prohibited" => &self.why_prohibited,
             _ => &self.why_wrong,
         };
@@ -216,6 +232,9 @@ pub fn html_with(r: &Report, source_name: &str, l: &Labels) -> String {
         &[("ok", &r.passed_specs().to_string()), ("n", &r.specs.len().to_string())],
     );
     o.push_str(&format!("<div class=\"sum\">{}</div>", esc(&sum)));
+    if let Some(t) = l.lost(r) {
+        o.push_str(&format!("<div>{}</div>", esc(&t)));
+    }
     for s in &r.specs {
         spec_html(&mut o, s, l);
     }
@@ -348,6 +367,7 @@ pub fn xlsx_with(r: &Report, l: &Labels) -> Result<Vec<u8>, String> {
     if !r.title.is_empty() {
         rows.insert(0, vec![s(&l.report), s(&r.title)]);
     }
+    rows.extend(l.lost(r).map(|t| vec![s(&t), s("")]));
     rows.push(vec![s(&l.basis), s("")]);
     put_sheet(&mut wb, &sheet_name(&l.summary, "Summary"), &["", ""], &[34.0, 40.0], &rows)?;
 
@@ -413,7 +433,7 @@ pub fn xlsx_with(r: &Report, l: &Labels) -> Result<Vec<u8>, String> {
     ];
     let widths = [36.0, 36.0, 16.0, 10.0, 12.0, 40.0, 30.0, 60.0];
     put_sheet(&mut wb, &sheet_name(&l.failures, "Failures"), &head, &widths, &rows)?;
-    wb.save_to_buffer().map_err(|e| e.to_string())
+    wb.save_to_buffer().map(crate::fsutil::named_app).map_err(|e| e.to_string())
 }
 
 fn fail_row(l: &Labels, x: &SpecResult, f: &super::Fail, why: Option<&super::Reason>) -> Vec<Cell> {
@@ -575,6 +595,9 @@ fn pdf_pages(r: &Report, source_name: &str, l: &Labels) -> Vec<crate::pdf::Sheet
     let sum = fill(&l.specs_pass, &[("ok", &r.passed_specs().to_string()), ("n", &r.specs.len().to_string())]);
     p.gap(2.0);
     p.text(&sum, 4.2, 0.0, ink);
+    if let Some(t) = l.lost(r) {
+        p.text(&t, 3.4, 0.0, bad);
+    }
     for x in &r.specs {
         if p.full() {
             break;
@@ -644,7 +667,7 @@ mod tests {
                 .collect(),
             unknown: vec![],
         };
-        Report { title: "T".to_string(), specs: vec![spec("A", 0), spec("B", ROWS_MAX + 5)], elements: 5 }
+        Report { title: "T".to_string(), specs: vec![spec("A", 0), spec("B", ROWS_MAX + 5)], elements: 5, unread: vec![] }
     }
 
     #[test]

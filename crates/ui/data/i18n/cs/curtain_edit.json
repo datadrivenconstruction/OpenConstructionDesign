@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Rovnoměrné rozestupy",
  "curtain_edit.cwe.line_v": "Přidat svislou linii",
  "curtain_edit.cwe.line_h": "Přidat vodorovnou linii",
+ "curtain_edit.cwe.locked": "Čára je zamčená, pro přesun ji odemkněte",
  "curtain_edit.cwe.line_hint": "Klepnutím na panel přidáte linii, klepnutím na linii ji odeberete",
  "curtain_edit.cwe.segment": "Úsek: {dir} čára {line} · {idx}",
  "curtain_edit.cwe.dir.v": "svisl.",
@@ -41,9 +42,9 @@
  "curtain_edit.cwe.no_segment": "Žádný úsek {seg}",
  "curtain_edit.cwe.grid_line": "Osa mřížky v {at} je mimo stěnu nebo duplikuje jinou osu",
  "curtain_edit.cwe.line_border": "Čára {line} je okrajová nebo neexistuje",
- "curtain_edit.cwe.line_move": "Čáru {line} nelze přesunout na {at}",
+ "curtain_edit.cwe.line_move": "Čáru {line} nelze přesunout na {at}. Vyberte místo mezi sousedními liniemi.",
  "curtain_edit.cwe.tilt": "Náklon musí být v rozsahu ±60°",
- "curtain_edit.cwe.border_remove": "Okrajové úseky nelze odstranit",
+ "curtain_edit.cwe.border_remove": "Okrajové úseky nelze odstranit. Vyberte vnitřní segment.",
  "curtain_edit.cwe.segment_present": "Úsek {seg} již existuje",
  "curtain_edit.cwe.no_line": "Žádná čára {line}",
  "curtain_edit.cwe.not_adjacent": "Pole nejsou sousední",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Dveřní panel musí dosahovat ke spodní hraně stěny",
  "curtain_edit.cw.frame_default": "Výchozí (hliník)",
  "curtain_edit.cw.frame_material": "Materiál rámu",
- "curtain_edit.cw.frame_material_hint": "Materiál sloupků, příček a rámu; výchozí zobrazí hliník"
+ "curtain_edit.cw.frame_material_hint": "Materiál sloupků, příček a rámu; výchozí zobrazí hliník",
+ "curtain_edit.cw.regrid": "Ručně upravené čáry rastru byly nahrazeny ({what}); odstraněné ruční úpravy: {n}"
 }

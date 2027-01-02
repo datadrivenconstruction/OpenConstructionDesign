@@ -8,5 +8,6 @@
  "tool.stair.flights": "{n} contrahuellas (total {m})",
  "tool.stair.err_split": "Cada tramo necesita al menos 2 contrahuellas: el primer tramo tiene {n} de {m}",
  "tool.stair.err_comfort": "La contrahuella y la huella incumplen la regla de confort (2R + T)",
- "tool.stair.err_input": "El tamaño de la escalera está fuera de rango: revise ancho, altura y descansillo"
+ "tool.stair.err_input": "El tamaño de la escalera está fuera de rango: revise ancho, altura y descansillo",
+ "tool.stair.no_well": "El forjado superior quedó sin hueco; ábralo a mano ({why})."
 }

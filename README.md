@@ -98,6 +98,12 @@ ddc tool serve --project house.ddc --out house2.ddc --port 47622 --token-file to
 `ddc mcp check` tests the connection to the editor and says what to do next. A client that starts a
 program instead of opening an address gets the command `ddc mcp stdio`.
 
+The Windows installer for one person puts `ddc` on the user PATH (restart an assistant that is
+already open). With the portable ZIP or an installation for all users, give the full path of
+`ddc.exe`. On Linux, link it with `ln -s "$PWD/ddc" ~/.local/bin/ddc` from the unpacked folder; on macOS
+the tool is `OpenConstructionDesign.app/Contents/Resources/ddc`; an AppImage runs it as
+`<file>.AppImage ddc`.
+
 With the editor open, the work arrives as a draft for **Apply**. Without a window it is saved to
 `--out` when the server's standard input closes: in a Windows terminal press **Ctrl+Z**, then
 **Enter**; from a script, close the pipe. Finish this way to keep the work. Your input file is not
@@ -338,6 +344,8 @@ New to the editor? Read [Getting started](docs/user/getting-started.md).
 - The system asks once before the first start. Windows: **More info → Run anyway**.
   macOS: **System Settings → Privacy & Security → Open Anyway**, or
   `xattr -dr com.apple.quarantine /Applications/OpenConstructionDesign.app`.
+- Update check: the Windows installer asks with a ticked box; unattended installs take `/UPDATECHECK=0`
+  or `=1`. Your choice in Settings always wins, and `DDC_DISABLE_UPDATE_CHECK=1` switches it off.
 - If the window does not open or the view looks broken, start `ddc-app --safe-graphics`.
 - Graphics: Direct3D 12, Vulkan or OpenGL on Windows, Metal on macOS.
 - Every package also contains the `ddc` command-line tool. Each release ships `SHA256SUMS.txt` and

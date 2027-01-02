@@ -1,10 +1,16 @@
 {
  "web_keep.title": "Công việc của bạn vẫn ở đây",
- "web_keep.body": "Trình duyệt này đã giữ công việc chưa lưu của bạn lúc {time}. Nó vẫn ở trên máy tính này và không được gửi đi đâu.",
+ "web_keep.body": "Trình duyệt này đã giữ công việc của bạn lúc {time}. Nó vẫn ở trên máy tính này và không được gửi đi đâu. Nếu bạn đã có công việc này trong một tệp, hãy chọn \"{discard}\" và nó sẽ không được hỏi lại.",
  "web_keep.open": "Mở",
  "web_keep.discard": "Bỏ",
  "web_keep.full": "Trình duyệt không còn chỗ cho bản sao công việc của bạn. Hãy lưu tệp.",
  "web_keep.refused": "Trình duyệt này không giữ bản sao công việc của bạn (cửa sổ riêng tư hoặc bộ nhớ bị chặn). Hãy lưu tệp.",
  "web_keep.damaged": "Không thể mở bản sao đã giữ.",
- "web_keep.newer": "Bản sao này do phiên bản mới hơn ghi và vẫn được giữ. Hãy tải lại trang để mở nó."
+ "web_keep.damaged_next": "Không thể mở bản sao đã giữ. Hãy mở một bản đã lưu trước đó.",
+ "web_keep.newer": "Bản sao này do phiên bản mới hơn ghi và vẫn được giữ. Hãy tải lại trang để mở nó.",
+ "web_keep.raw": "Bản sao lúc {time} bị hỏng. Hãy tải xuống nếu bạn muốn giữ nó.",
+ "web_keep.sure": "Xóa vĩnh viễn bản sao này? Không thể khôi phục lại.",
+ "web_keep.gone": "Trình duyệt đã đầy. Để lấy chỗ, các bản sao của công việc bạn đã tải xuống đã bị xóa: {time}.",
+ "web_keep.aged": "Bản sao lúc {time} do phiên bản mới hơn ghi và đã hơn 30 ngày. Hãy tải lại trang để mở nó, hoặc tải nó xuống.",
+ "web_keep.limit": "Nếu bạn để nó ở đây, nó sẽ bị xóa sau 30 ngày nữa."
 }

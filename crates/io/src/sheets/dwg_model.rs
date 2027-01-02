@@ -57,6 +57,14 @@ pub fn drawings_left_out(m: &Model) -> Option<String> {
     Some(format!("reference drawings are not written here, print the sheets from the program: {}{more}", first.join(", ")))
 }
 
+/// Names of the linked models switched on in the project: sheets do not show them, and the
+/// writer has no external references.
+fn links_left_out(m: &Model) -> Option<String> {
+    let names: Vec<String> = m.links().ok()?.into_iter().filter(|l| l.visible).map(|l| l.name).collect();
+    let more = if names.len() > 5 { ", ..." } else { "" };
+    (!names.is_empty()).then(|| format!("{}{more}", names[..names.len().min(5)].join(", ")))
+}
+
 /// The sheet words of a language.
 pub type Words = Box<dyn Fn(&str) -> String + Send>;
 
@@ -72,6 +80,7 @@ pub struct DwgBuild {
     layers: Option<super::LayerTable>,
     /// The project's layer table cannot be read: the program's own layers are used.
     layers_lost: bool,
+    links: Option<String>,
 }
 
 impl DwgBuild {
@@ -82,7 +91,7 @@ impl DwgBuild {
         }
         let refs = SheetRefs::load(m).map_err(|e| e.to_string())?;
         let layers = super::dwg_layers(m);
-        Ok(DwgBuild { words: None, tables: HashMap::new(), sheets, refs, done: vec![], notes: drawings_left_out(m).into_iter().collect(), units: LengthUnits::Metric, layers_lost: layers.is_err(), layers: layers.ok().flatten() })
+        Ok(DwgBuild { links: links_left_out(m), words: None, tables: HashMap::new(), sheets, refs, done: vec![], notes: drawings_left_out(m).into_iter().collect(), units: LengthUnits::Metric, layers_lost: layers.is_err(), layers: layers.ok().flatten() })
     }
 
     /// Dimension captions and level marks in these units (default metric).
@@ -128,7 +137,8 @@ impl DwgBuild {
             text: &text,
             refs: Some(&self.refs),
         };
-        let c = print_composed(m, *id, &ctx).map_err(|e| format!("{}: {e}", def.number))?;
+        let sorted = self.layers.as_ref().is_some_and(super::LayerTable::sorts_categories);
+        let c = super::dwg_layers::by_category(sorted, || print_composed(m, *id, &ctx)).map_err(|e| format!("{}: {e}", def.number))?;
         self.notes.extend(c.warnings.iter().map(|w| format!("{}: {w}", def.number)));
         let note = |(i, w): (usize, &String)| format!("{}{}: {w}", if i < c.blank { "" } else { INCOMPLETE }, def.number);
         self.notes.extend(c.unfilled.iter().enumerate().map(note));
@@ -149,10 +159,13 @@ impl DwgBuild {
         let list: Vec<_> = self.done.iter().map(|(d, s)| (d.number.as_str(), d.name.as_str(), s)).collect();
         let (bytes, report, log) = super::to_dwg_on(&list, self.layers.as_ref())?;
         let mut notes = vec![];
+        let say = |k: &str| self.words.as_ref().map(|w| w(k)).filter(|t| t != k).unwrap_or_else(|| english(k));
+        // first: the window shows the first note
         if self.layers_lost {
-            let k = "dwg_layers.unreadable";
-            // first: the window shows the first note
-            notes.push(self.words.as_ref().map(|w| w(k)).filter(|t| t != k).unwrap_or_else(|| english(k)));
+            notes.push(say("dwg_layers.unreadable"));
+        }
+        if let Some(names) = &self.links {
+            notes.push(say("dwg_layers.links_left").replace("{names}", names));
         }
         notes.extend(self.notes);
         notes.extend(log);

@@ -36,6 +36,8 @@ impl Units {
 pub const FOOT: f64 = 0.3048;
 pub const INCH: f64 = 0.0254;
 pub(crate) const MAX_LEN: f64 = 1000.0;
+/// Farthest coordinate of a typed point, m: a site may lie far from the zero of the project.
+const MAX_COORD: f64 = 1e9;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum InputError {
@@ -157,6 +159,19 @@ pub const PAIR_SEP: char = ';';
 /// `3500`, `3500<90`, `<45`, `@1000;500`, `6000;4000`, numbers in the locale of `mark`.
 pub fn parse_typed(s: &str, u: Units, mark: DecimalMark) -> Result<Typed, InputError> {
     parse_typed_in(s, u, &Scope::none(), mark)
+}
+
+/// [`parse_typed`] for a drawing tool. The pair of a `first` point is its place in the plan of the
+/// model, not a length, so it may lie farther than the longest element.
+pub fn parse_typed_point(s: &str, u: Units, mark: DecimalMark, first: bool) -> Result<Typed, InputError> {
+    let t = s.trim();
+    match t.strip_prefix('@').unwrap_or(t).split_once(PAIR_SEP).filter(|_| first) {
+        Some((x, y)) => {
+            let at = |v: &str| signed_lang_lim(v, u, &Scope::none(), mark, MAX_COORD);
+            Ok(Typed::Pair(at(x)?, at(y)?))
+        }
+        None => parse_typed(s, u, mark),
+    }
 }
 
 /// Like [`parse_typed`], with project parameter names and `* / ( )` in every number.
@@ -711,6 +726,18 @@ pub fn small_volume(m3: f64, u: Units, d: usize, lang: Lang) -> Option<(f64, usi
     Some((v, three_digits(v), unit))
 }
 
+/// m³ in one unit of a small volume, by the name a cell shows: `cm³`, `mm³`, `in³`, also with a
+/// plain 3.
+pub fn small_volume_factor(word: &str, lang: Lang) -> Option<f64> {
+    let plain = |s: &str| s.to_lowercase().replace('³', "3");
+    let word = plain(word);
+    if word == "in3" {
+        return Some(IN2 * INCH);
+    }
+    let named = |key: &'static str| [lang, Lang::En].iter().any(|l| plain(crate::tr_str_in(*l, key)) == word);
+    SMALL_METRIC.iter().find(|s| named(s.2)).map(|s| 1.0 / s.0)
+}
+
 /// Decimals a volume column needs so that `m3` keeps three digits in its m³ (ft³).
 pub fn volume_places(m3: f64, u: Units, d: usize) -> usize {
     let v = volume_in_units(m3, u);
@@ -736,6 +763,12 @@ pub fn fmt_area(m2: f64) -> String {
 /// Volume: "1,234 m³" (or ft³ in an imperial project).
 pub fn fmt_volume(m3: f64) -> String {
     fmt_volume_in(m3, active_units())
+}
+
+/// A field left as it was filled keeps its exact value: the first of `stored` that `show` writes
+/// as `text`. None: the text was typed, read it.
+pub fn kept(text: &str, stored: impl IntoIterator<Item = f64>, show: impl Fn(f64) -> String) -> Option<f64> {
+    stored.into_iter().find(|&v| show(v) == text.trim())
 }
 
 /// Length without a unit for an input field: "3 000" (mm) / "9'-10 1/8""; parsed by `parse_length`.
@@ -976,14 +1009,18 @@ fn looks_like_old_pair(s: &str) -> bool {
 
 /// Signed length (one value of a typed pair) in the locale of `mark`; a typographic minus counts.
 fn signed_lang(s: &str, u: Units, sc: &Scope, mark: DecimalMark) -> Result<f64, InputError> {
+    signed_lang_lim(s, u, sc, mark, MAX_LEN)
+}
+
+fn signed_lang_lim(s: &str, u: Units, sc: &Scope, mark: DecimalMark, lim: f64) -> Result<f64, InputError> {
     let s = s.trim().replace('\u{2212}', "-");
     if s.is_empty() {
         return Err(InputError::Empty);
     }
     if crate::expr_field::needs_expr(&s, u, sc) {
-        return parse_signed(&normalize_locale_numbers(&s, mark, false)?, u, sc);
+        return parse_signed_lim(&normalize_locale_numbers(&s, mark, false)?, u, sc, lim);
     }
-    parse_signed(&edit_text_canonical(&s, mark)?, u, sc)
+    parse_signed_lim(&edit_text_canonical(&s, mark)?, u, sc, lim)
 }
 
 /// One signed length typed on the canvas (shape-edit elevation): zero and a minus are allowed,
@@ -995,16 +1032,29 @@ pub fn parse_typed_signed(s: &str, u: Units, mark: DecimalMark) -> Result<f64, I
     signed_lang(s, u, &Scope::none(), mark)
 }
 
-/// Length typed where the tool counts in metres (forms, terrain heights): a bare number or sum is
-/// metres, a text with a unit or feet reads as in every other tool.
-pub fn parse_typed_metres(s: &str, u: Units, mark: DecimalMark) -> Result<f64, InputError> {
-    if s.chars().any(|c| c.is_alphabetic() || "'\"\u{2032}\u{2033}\u{2019}\u{201d}".contains(c)) {
-        return parse_typed_signed(s, u, mark);
+/// [`parse_typed_signed`] of any size: a terrain elevation lies far above the longest element.
+pub fn parse_typed_site(s: &str, u: Units, mark: DecimalMark) -> Result<f64, InputError> {
+    if mark == DecimalMark::Comma && looks_like_old_pair(s) {
+        return Err(InputError::OldPair);
     }
-    match parse_locale_number(s.trim(), mark) {
-        Ok(v) => Ok(v),
-        Err(_) => parse_typed_signed(s, Units::Metric, mark).map(|v| v * 1000.0),
+    signed_lang_lim(s, u, &Scope::none(), mark, f64::MAX)
+}
+
+/// Smallest length a number without a unit may give, m: `3` typed for 3 m is refused, `3 mm` is not.
+pub const MIN_BARE: f64 = 0.01;
+
+/// `v` read from `text`, or why a number without a unit is too small to be meant; zero stays.
+pub fn sized(text: &str, v: f64, u: Units) -> Result<f64, String> {
+    let named = text.chars().any(|c| c.is_alphabetic() || "'\"\u{2032}\u{2033}\u{2019}\u{201d}".contains(c));
+    if named || v == 0.0 || v.abs() >= MIN_BARE - 1e-9 {
+        return Ok(v);
     }
+    let (a, b) = if u == Units::Metric { ("mm", "m") } else { ("in", "ft") };
+    Err(crate::tr("units.err.tiny", &[("v", &length_text(v, u, ui_decimal_mark())), ("a", a), ("b", b)]))
+}
+
+fn length_text(v: f64, u: Units, mark: DecimalMark) -> String {
+    format!("{} {}", edit_length_mark(v, u, mark), unit_label(u)).trim_end().to_string()
 }
 
 /// Text that still waits for its next character: it is not marked as refused yet.
@@ -1017,13 +1067,69 @@ pub fn typed_unfinished(s: &str) -> bool {
 pub fn typed_error_text(e: &InputError, text: &str, ru: bool) -> String {
     let why = e.text(ru);
     if *e == InputError::OldPair {
-        return why;
+        let Some((a, b)) = text.split_once(',') else { return why };
+        let b: String = b.chars().filter(|c| !is_group_space(*c)).collect();
+        // a sign after the comma leaves no decimal reading
+        if !b.starts_with(|c: char| c.is_ascii_digit()) {
+            return why;
+        }
+        // the decimal without its last zeros, or with its unit, is no longer refused
+        let end = b.find(|c: char| !c.is_ascii_digit()).unwrap_or(b.len());
+        let digits = b[..end].trim_end_matches('0');
+        let comma = if digits.is_empty() { "" } else { "," };
+        let mut length = format!("{a}{comma}{digits}{}", &b[end..]);
+        if looks_like_old_pair(&length) {
+            length += if active_units() == Units::Metric { " mm" } else { "\"" };
+        }
+        return crate::tr_lang(ru, "units.err.two_readings", &[("a", &format!("{a}{PAIR_SEP}{b}")), ("b", &length)]);
     }
     if *e == InputError::CommaDecimal && text.contains(',') && !text.contains(PAIR_SEP) {
         let hint = crate::tr_lang(ru, "pair_input.pair_hint", &[]);
         return format!("{why}. {hint}");
     }
     why
+}
+
+/// A field label with the unit a bare number is read in: "Length, mm", "Length, in".
+pub fn with_bare_unit(label: &str) -> String {
+    let k = if active_units() == Units::Metric { "host_shape.shape.elev_mm" } else { "host_shape.shape.elev_in" };
+    crate::tr(k, &[("v", &format!("{label},"))])
+}
+
+/// The label of a length being typed on the canvas: the text, the unit a bare number is read in,
+/// and the length it makes in project units, or why it makes none.
+pub fn typed_reading(text: &str, u: Units, mark: DecimalMark) -> String {
+    reading(text, u, typed_result(text, u, mark))
+}
+
+/// [`typed_reading`] of a terrain elevation.
+pub fn typed_site_reading(text: &str, u: Units, mark: DecimalMark) -> String {
+    reading(text, u, result_of(parse_typed_site(text, u, mark), text, u, mark))
+}
+
+fn reading(text: &str, u: Units, result: String) -> String {
+    let named = text.trim_end().ends_with(|c: char| c.is_alphabetic() || c == '\'' || c == '"');
+    let caret = format!("{text}\u{258f}");
+    let shown = match u {
+        _ if named => caret,
+        Units::Metric => crate::tr("host_shape.shape.elev_mm", &[("v", &caret)]),
+        Units::Imperial => crate::tr("host_shape.shape.elev_in", &[("v", &caret)]),
+    };
+    format!("{shown} {result}").trim_end().to_string()
+}
+
+/// What a typed length makes in project units ("= 1500 mm"), or why it makes none. `mark` is the
+/// one the entry is taken with, so the label and Enter read alike.
+pub fn typed_result(text: &str, u: Units, mark: DecimalMark) -> String {
+    result_of(parse_typed_signed(text, u, mark), text, u, mark)
+}
+
+fn result_of(read: Result<f64, InputError>, text: &str, u: Units, mark: DecimalMark) -> String {
+    match read {
+        Ok(m) => format!("= {}", length_text(m, u, mark)),
+        Err(_) if typed_unfinished(text) => String::new(),
+        Err(e) => typed_error_text(&e, text, crate::ui_is_ru()),
+    }
 }
 
 /// Length field text in the UI language: thousands groups and decimal mark by its locale.
@@ -1334,6 +1440,16 @@ mod tests {
             assert_eq!(parse_typed("@1000;-500", Metric, m), Ok(Typed::Pair(1.0, -0.5)));
             assert_eq!(parse_typed("@1000; \u{2212}500", Metric, m), Ok(Typed::Pair(1.0, -0.5)));
             assert_eq!(parse_typed("6000;4000", Metric, m), Ok(Typed::Pair(6.0, 4.0)));
+            // the first point is a place on the site, the next one a distance from it
+            let far = "1001000;-502000";
+            assert_eq!(parse_typed_point(far, Metric, m, true), Ok(Typed::Pair(1001.0, -502.0)));
+            assert_eq!(parse_typed_point(far, Metric, m, false), Err(InputError::TooLarge));
+            assert_eq!(parse_typed_point("1001000", Metric, m, true), Err(InputError::TooLarge));
+            // survey coordinates are places too; the limit is that of the survey point
+            let survey = parse_typed_point("500000000;5500000000", Metric, m, true);
+            assert_eq!(survey, Ok(Typed::Pair(500_000.0, 5_500_000.0)));
+            assert!(parse_typed_point("1000000000000;0", Metric, m, true).is_ok());
+            assert_eq!(parse_typed_point("1000000001000;0", Metric, m, true), Err(InputError::TooLarge));
             assert_eq!(parse_typed("6 000;4 000", Metric, m), Ok(Typed::Pair(6.0, 4.0)));
             assert_eq!(parse_typed("3 000", Metric, m), Ok(Typed::Polar(Some(3.0), None)));
         }
@@ -1354,6 +1470,15 @@ mod tests {
             }
         }
         assert_ne!(InputError::OldPair.text(true), InputError::OldPair.text(false));
+        // the refusal names what to type, and each of them is taken
+        for (s, pair, length) in [("1000,500", "1000;500", "1000,5"), ("1000, 500", "1000;500", "1000,5"), ("6 000,4 000", "6 000;4000", "6 000,4"), ("1000,000", "1000;000", "1000"), ("1000,125", "1000;125", "1000,125 mm")] {
+            let why = typed_error_text(&InputError::OldPair, s, false);
+            assert!(why.contains(pair) && why.contains(length), "{why}");
+            assert!(matches!(parse_typed(pair, Metric, CM), Ok(Typed::Pair(..))), "{pair}");
+            assert!(parse_typed_signed(length, Metric, CM).is_ok(), "{length}");
+        }
+        let why = typed_error_text(&InputError::OldPair, "1000,-500", false);
+        assert_eq!(why, InputError::OldPair.text(false), "a signed second number is no decimal");
         assert_eq!(parse_typed("@1000;2,5", Metric, CM), Ok(Typed::Pair(1.0, 0.0025)));
         assert_eq!(parse_typed("@1000;2,5", Metric, PT), Err(InputError::CommaDecimal));
         assert_eq!(parse_typed("3000<22,5", Metric, CM), Ok(Typed::Polar(Some(3.0), Some(22.5))));
@@ -1599,8 +1724,9 @@ mod field_name_tests {
         const NAMED: &[&str] = &[
             "tools/measure.rs", "opening_tool.rs", "fam_params_ui.rs", "modify_tools.rs", "grips.rs", "quick/hud.rs",
             "sel_dims.rs", "shell/panels.rs", "ui_kit.rs", "drawing/xform.rs", "schedule.rs", "schedule/extra.rs",
-            "modify_opts.rs", "tools/opt_field.rs", "edit3d/mirror_array.rs", "imported_props.rs", "query.rs",
-            "view3d/boxdrag.rs",
+            "drawing/align.rs",
+            "drawing/edit/add.rs", "family_editor/tabs.rs", "modify_opts.rs", "tools/opt_field.rs", "edit3d/mirror_array.rs", "imported_props.rs", "query.rs",
+            "view3d/boxdrag.rs", "layer_type_ui.rs",
         ];
         // refusals are catalog sentences that lead with the field label (checked below)
         const BY_CATALOG: &[&str] = &["shell/clash_win.rs"];

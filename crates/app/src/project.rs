@@ -28,7 +28,7 @@ pub(crate) mod outside;
 use outside::Outside;
 
 /// Tables holding only what can be rebuilt: writing them does not make the project modified.
-const DERIVED: [&str; 26] = [
+pub(crate) const DERIVED: [&str; 26] = [
     "host_cut",
     "host_cut_reveal",
     "opening_shape",
@@ -170,7 +170,7 @@ pub(crate) fn file_stamp(p: &Path) -> Option<String> {
 
 /// Someone else wrote the project file after this working copy last did: its edits are older
 /// than the file and must not be offered as the file's recovery.
-fn written_since_note(work: &Path, project: &Path) -> bool {
+pub(crate) fn written_since_note(work: &Path, project: &Path) -> bool {
     let text = std::fs::read_to_string(beside(work, ".note")).unwrap_or_default();
     match (text.lines().nth(1), file_stamp(project)) {
         (Some(then), Some(now)) => then != now,
@@ -542,6 +542,20 @@ pub(crate) fn sweep_dir(work: &Path, autosave: &Path) -> Swept {
         }
         let nothing_to_save = discard_mark(&p).exists();
         if nothing_to_save || snapshot_orphan(&p, autosave).is_ok() {
+            // the snapshot has no drafts that could not be read: their file stays
+            match if nothing_to_save { Ok(None) } else { unread_drafts_aside(&p, work) } {
+                Ok(None) => {}
+                Ok(Some(at)) => {
+                    out.kept.push(at.clone());
+                    out.stranded.push(at);
+                }
+                Err(_) => {
+                    out.kept.push(p.clone());
+                    out.stranded.push(beside(&p, ".drafts"));
+                    drop(lock);
+                    continue;
+                }
+            }
             remove_db_files(&p);
             if !p.exists() {
                 let _ = std::fs::remove_file(discard_mark(&p));
@@ -562,12 +576,34 @@ pub(crate) fn sweep_dir(work: &Path, autosave: &Path) -> Swept {
     out
 }
 
+/// Moves the drafts file of `p` into `_orphans` when it is there and cannot be read.
+fn unread_drafts_aside(p: &Path, work: &Path) -> std::io::Result<Option<PathBuf>> {
+    let from = beside(p, ".drafts");
+    if !from.is_file() || std::fs::read_to_string(&from).is_ok() {
+        return Ok(None);
+    }
+    let dir = work.join("_orphans");
+    std::fs::create_dir_all(&dir)?;
+    let name = p.file_name().unwrap_or_default().to_string_lossy();
+    let mut to = dir.join(format!("{name}.drafts.unread"));
+    let mut n = 1;
+    while to.exists() {
+        n += 1;
+        to = dir.join(format!("{name}.drafts.unread{n}"));
+    }
+    std::fs::rename(&from, &to)?;
+    Ok(Some(to))
+}
+
 /// A snapshot that passed the check and a promise to offer it: only then may `work` go.
 fn snapshot_orphan(work: &Path, autosave: &Path) -> Result<(), Error> {
     use crate::shell::recover_win::{mark_undecided, recovery_name};
     // a copy of an older state of the file comes back bound to no file: a restore and a Save
     // must not put it over what was written since
-    let project = read_note(work).filter(|p| !written_since_note(work, p));
+    let (older, project) = match read_note(work) {
+        Some(p) if written_since_note(work, &p) => (Some(p), None),
+        p => (None, p),
+    };
     let id = work
         .file_stem()
         .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
@@ -581,6 +617,10 @@ fn snapshot_orphan(work: &Path, autosave: &Path) -> Result<(), Error> {
         return if bare { Ok(()) } else { Err(Error::Invalid("not a project".into())) };
     }
     mark_undecided(autosave, project.as_deref())?;
+    if let Some(p) = older {
+        // without the note it is offered as work of no file, as the promise above says
+        let _ = crate::shell::recover_old::note_older(autosave, &snap, &p);
+    }
     Ok(())
 }
 
@@ -591,7 +631,7 @@ fn no_tables(path: &Path) -> bool {
 }
 
 /// Files beside a working copy that belong to it; committed pages may still sit in the WAL.
-const SIDECARS: [&str; 4] = ["-wal", "-shm", "-journal", ".note"];
+const SIDECARS: [&str; 5] = ["-wal", "-shm", "-journal", ".note", ".drafts"];
 
 /// A move that failed. `stranded` lists (original, current) paths of files whose rollback
 /// failed too: they still live at the second path, not beside the main file.
@@ -810,6 +850,27 @@ pub(crate) struct SaveMark {
     pub(crate) side: u64,
 }
 
+/// The undo step a merge is; the merge writes it again when it is redone. `None`: no step at all.
+pub(crate) type MergeStep = std::sync::Arc<std::sync::Mutex<Option<ddc_model::OpMark>>>;
+
+/// A version of the project's file that a merge brought into this model.
+struct Contained {
+    stamp: String,
+    step: MergeStep,
+    /// Journal head and answer the note beside the working file was last written for.
+    noted: (u64, bool),
+}
+
+impl Contained {
+    /// The merge is not undone, nor taken back on its own (that empties its inverse).
+    fn holds(&self, m: &Model) -> bool {
+        let Ok(step) = self.step.lock().map(|s| *s) else {
+            return false;
+        };
+        step.is_none_or(|s| s.stands(m.op_mark(s.seq).ok().flatten()))
+    }
+}
+
 /// Which file the editor is on. Default: an untitled project with no working file (in memory).
 #[derive(Default)]
 pub struct ProjectState {
@@ -821,6 +882,8 @@ pub struct ProjectState {
     path: Option<PathBuf>,
     /// [`file_stamp`] of the file at `path` when it was last read or saved here.
     stamp: Option<String>,
+    /// A version from outside that is in the model as long as its merge stands.
+    contained: Option<Contained>,
     /// Name the page around the browser editor gives the project (no file there).
     host_name: Option<String>,
     read_only: bool,
@@ -841,10 +904,16 @@ pub struct ProjectState {
 }
 
 impl ProjectState {
+    /// An untitled project with a number of its own.
+    pub(crate) fn numbered() -> Self {
+        Self { model: NEXT_MODEL.fetch_add(1, Ordering::Relaxed), ..Self::default() }
+    }
+
     /// The one way the project gets its file; `stamp` is the file's when its content was read
     /// or written here, so a version that arrived since is told apart.
     fn bind(&mut self, path: Option<PathBuf>, stamp: Option<String>) {
         self.stamp = stamp;
+        self.contained = None;
         if let Some((record, p)) = kept_record().zip(path.as_deref()) {
             forget_kept(&record, p);
         }
@@ -874,10 +943,17 @@ impl ProjectState {
         self.read_only = true;
     }
 
+    /// The person's name in the lock of the open project, see [`ProjectLock::name_person`].
+    pub(crate) fn name_person(&mut self, name: &str) -> bool {
+        self.lock.as_mut().is_none_or(|l| l.name_person(name))
+    }
+
     /// The note beside the working file: which project it is and how the file was left.
     pub(crate) fn write_note(&self) {
         if let Some(w) = self.work_path() {
-            write_note_as(w, self.path().filter(|_| !self.read_only), self.stamp.as_deref());
+            let merged = self.contained.as_ref().filter(|c| c.noted.1).map(|c| &c.stamp);
+            let stamp = merged.or(self.stamp.as_ref());
+            write_note_as(w, self.path().filter(|_| !self.read_only), stamp.map(String::as_str));
         }
     }
 
@@ -902,10 +978,7 @@ impl ProjectState {
 
     /// Model replaced by something that is not this file: Save must never write there.
     pub(crate) fn detach(&mut self, m: &Model) {
-        *self = Self {
-            model: NEXT_MODEL.fetch_add(1, Ordering::Relaxed),
-            ..Self::default()
-        };
+        *self = Self::numbered();
         self.mark_clean(m);
     }
 
@@ -1134,6 +1207,28 @@ impl Editor {
         Ok(())
     }
 
+    /// Units chosen for a new project are part of it, like its first level: stored, and no edit.
+    /// A project with a file keeps its own.
+    pub fn start_units(&mut self, u: crate::units::Units) {
+        if self.project.path().is_some() {
+            return;
+        }
+        let clean = !self.is_dirty();
+        if let Err(e) = self.model.set_display_units(u.key()) {
+            self.say(crate::status::Severity::Error, crate::fault::Said::in_words(&e));
+            return;
+        }
+        self.set_units(u);
+        if clean {
+            self.project.mark_clean(&self.model);
+        }
+    }
+
+    /// The units the project file states.
+    pub fn stored_units(&self) -> Option<crate::units::Units> {
+        self.model.display_units().ok().flatten().and_then(|k| crate::units::Units::of_key(&k))
+    }
+
     /// Opens a project file: lock, working copy, upgrade if older; undo history starts empty.
     /// A file locked by another instance gives [`ProjectError::Locked`]: offer
     /// [`Self::open_project_read_only`].
@@ -1331,16 +1426,49 @@ impl Editor {
     /// Another program or window wrote the project file since it was read or saved here: before
     /// a Save goes over it, that version is kept beside it.
     pub(crate) fn keep_outside_version(&self, target: &Path) -> std::io::Result<Option<PathBuf>> {
-        let p = &self.project;
-        let Some(now) = file_stamp(target) else {
-            // there but without a time: the check right before the rename keeps it
-            return Ok(None);
-        };
-        // no stamp: the file was not there when it was last looked at
-        if p.stamp.as_ref() == Some(&now) || !self.is_own_file(target) {
-            return Ok(None);
+        // there but without a time: the check right before the rename keeps it
+        match self.outside_stamp(target) {
+            None => Ok(None),
+            Some(now) => outside::set_aside(target, &now).map(Some),
         }
-        outside::set_aside(target, &now).map(Some)
+    }
+
+    /// Stamp of the version of the project's own file that was not written or read here.
+    pub(crate) fn outside_stamp(&self, target: &Path) -> Option<String> {
+        // no stamp in the project: the file was not there when it was last looked at
+        file_stamp(target).filter(|now| {
+            let merged = self.project.contained.as_ref().filter(|c| c.stamp == *now);
+            self.project.stamp.as_ref() != Some(now)
+                && self.is_own_file(target)
+                && !merged.is_some_and(|c| c.holds(&self.model))
+        })
+    }
+
+    /// The merge the version now at `target` came in with: a save over it must hold it. None once
+    /// it is undone: the person was asked then.
+    pub(crate) fn merge_held(&self, target: &Path) -> Option<ddc_model::OpMark> {
+        let c = self.project.contained.as_ref().filter(|c| c.holds(&self.model))?;
+        let same = self.is_own_file(target) && file_stamp(target).as_ref() == Some(&c.stamp);
+        same.then(|| c.step.lock().ok().and_then(|s| *s)).flatten()
+    }
+
+    /// The version `stamp` of the project's file came in with the merge `step`.
+    pub(crate) fn merged_version(&mut self, stamp: String, step: MergeStep) {
+        self.project.contained = Some(Contained { stamp, step, noted: (u64::MAX, false) });
+        self.follow_merge();
+    }
+
+    /// Per frame: the note for the start after a crash follows an undo and a redo of the merge.
+    pub(crate) fn follow_merge(&mut self) {
+        let head = self.model.change_head();
+        let Some(c) = self.project.contained.as_mut().filter(|c| c.noted.0 != head) else {
+            return;
+        };
+        let now = (head, c.holds(&self.model));
+        let was = std::mem::replace(&mut c.noted, now);
+        if was.1 != now.1 {
+            self.project.write_note();
+        }
     }
 
     /// To be taken when a save or an open begins.
@@ -1507,6 +1635,13 @@ mod tests {
         e.model.level_list().unwrap().len()
     }
 
+    /// What is kept beside the editor tells two models apart by this number alone.
+    #[test]
+    fn every_new_editor_has_a_model_number_of_its_own() {
+        let (a, b) = (Editor::new_in_memory().unwrap(), Editor::new_in_memory().unwrap());
+        assert_ne!(a.project.model_no(), b.project.model_no());
+    }
+
     /// The target of "Save copy" may be the project another window has open.
     #[test]
     fn a_copy_leaves_a_project_open_elsewhere_alone() {
@@ -1592,6 +1727,61 @@ mod tests {
         b.open_project(&p).unwrap();
         assert!(!b.project.read_only() && !b.is_dirty());
         assert_eq!(levels(&b), 2);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// A file from before the index of the depth rules: opening leaves it byte for byte as it is
+    /// and the project unchanged, also when the file is write-protected or open in another
+    /// window; the index reaches it with a save.
+    #[test]
+    fn a_file_without_the_reveal_index_is_only_written_by_a_save() {
+        let d = dir("reveal-index");
+        let p = d.join("a.ddc");
+        let index = "SELECT count(*) FROM sqlite_master WHERE type='index' AND name='opening_reveal'";
+        let in_file = || -> i64 {
+            let db = rusqlite::Connection::open_with_flags(&p, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+            db.query_row(index, [], |r| r.get(0)).unwrap()
+        };
+        let in_model = |e: &Editor| -> i64 { e.model.sql().query_row(index, [], |r| r.get(0)).unwrap() };
+        let mut e = Editor::start_project().unwrap();
+        add_level(&mut e, "L2", 3.0);
+        e.save_project_as(&p).unwrap();
+        drop(e);
+        rusqlite::Connection::open(&p).unwrap().execute_batch("DROP INDEX opening_reveal").unwrap();
+        assert_eq!(in_file(), 0);
+        let bytes = std::fs::read(&p).unwrap();
+
+        // write-protected
+        let mut rights = std::fs::metadata(&p).unwrap().permissions();
+        rights.set_readonly(true);
+        std::fs::set_permissions(&p, rights.clone()).unwrap();
+        let mut e = Editor::start_project().unwrap();
+        e.open_project(&p).unwrap();
+        assert_eq!((in_model(&e), levels(&e)), (1, 2));
+        assert!(!e.is_dirty());
+        drop(e);
+        assert_eq!(std::fs::read(&p).unwrap(), bytes);
+        #[allow(clippy::permissions_set_readonly_false)]
+        rights.set_readonly(false);
+        std::fs::set_permissions(&p, rights).unwrap();
+
+        // open in another window
+        let held = ProjectLock::acquire(&p).unwrap();
+        let mut e = Editor::start_project().unwrap();
+        assert!(matches!(e.open_project(&p), Err(ProjectError::Locked(_))));
+        e.open_project_read_only(&p).unwrap();
+        assert_eq!((in_model(&e), levels(&e)), (1, 2));
+        assert!(!e.is_dirty());
+        drop((e, held));
+        assert_eq!(std::fs::read(&p).unwrap(), bytes);
+
+        let mut e = Editor::start_project().unwrap();
+        e.open_project(&p).unwrap();
+        assert!(!e.is_dirty() && !e.can_undo());
+        assert_eq!(std::fs::read(&p).unwrap(), bytes, "opening alone writes nothing");
+        e.save_project().unwrap();
+        assert_eq!(in_file(), 1);
+        drop(e);
         let _ = std::fs::remove_dir_all(d);
     }
 

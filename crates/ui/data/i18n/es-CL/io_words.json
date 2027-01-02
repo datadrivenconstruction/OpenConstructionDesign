@@ -4,6 +4,7 @@
  "io.w.door": "Puerta",
  "io.w.window": "Ventana",
  "io.w.weights_unit": "Los pesos pueden estar en la unidad del archivo: impórtelo de nuevo",
+ "io.w.ifcImpOlderVersion": "Este proyecto procede de una versión anterior, por lo que no se sabe qué lado cambió estas zonas y circuitos ({n}). Se conservan los suyos hasta que decida.",
  "io.w.room": "Habitación",
  "io.w.xl_read_only": "Solo lectura: se recalcula desde el modelo al exportar; las ediciones aquí no se aplican.",
  "io.w.fixed_point": "punto fijo"

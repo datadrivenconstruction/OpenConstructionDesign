@@ -504,7 +504,7 @@ fn form_row<R>(
                 },
             )
             .inner;
-        add(ui, lid)
+        ddc_ui::widgets::field::in_row_named(caption, || add(ui, lid))
     })
     .inner
 }
@@ -989,14 +989,16 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     let mut toggle: Option<lockui::LockKey> = None;
     let mut reset: Option<ParamDef> = None;
     let mut verify: Option<lockui::LockKey> = None;
-    if crate::ui_kit::heading_keyed(
+    if let Some(mut rows_ui) = crate::ui_kit::section_keyed(
         ui,
         &prop_head::section_key(&cat, "sketch_edit.props_title"),
         crate::tr_str(ru, "sketch_edit.props_title"),
         Some(defs.len()),
     ) {
+        let ui = rows_ui.ui();
         crate::ui_kit::props(ui, "sel.pparam", |ui| {
             for (d, row) in defs.iter().zip(&rows) {
+                crate::ui_kit::pins::own_name(&d.spec.name);
                 let (v, lk, locked) = (&row.0, row.1.clone(), row.2);
                 // who set the value, beside the lock; a click on an AI one marks it verified
                 let mut src_badge = |ui: &mut egui::Ui| {

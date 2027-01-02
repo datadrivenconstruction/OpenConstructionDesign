@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Pantay na spacing",
  "curtain_edit.cwe.line_v": "Magdagdag ng patayong linya",
  "curtain_edit.cwe.line_h": "Magdagdag ng pahalang na linya",
+ "curtain_edit.cwe.locked": "Naka-lock ang linya, i-unlock ito para mailipat",
  "curtain_edit.cwe.line_hint": "I-click ang panel para magdagdag ng linya, i-click ang linya para alisin ito",
  "curtain_edit.cwe.segment": "Segment: {dir} linya {line} · {idx}",
  "curtain_edit.cwe.dir.v": "patayo",
@@ -41,9 +42,9 @@
  "curtain_edit.cwe.no_segment": "Walang segment na {seg}",
  "curtain_edit.cwe.grid_line": "Ang grid line sa {at} ay nasa labas ng wall o doble sa ibang linya",
  "curtain_edit.cwe.line_border": "Ang linyang {line} ay border o wala",
- "curtain_edit.cwe.line_move": "Hindi mailipat ang linyang {line} sa {at}",
+ "curtain_edit.cwe.line_move": "Hindi mailipat ang linyang {line} sa {at}. Pumili ng puwesto sa pagitan ng magkatabing linya.",
  "curtain_edit.cwe.tilt": "Dapat nasa loob ng ±60° ang tilt",
- "curtain_edit.cwe.border_remove": "Hindi maaaring alisin ang mga border segment",
+ "curtain_edit.cwe.border_remove": "Hindi maaaring alisin ang mga border segment. Pumili ng panloob na segment.",
  "curtain_edit.cwe.segment_present": "Nandiyan na ang segment na {seg}",
  "curtain_edit.cwe.no_line": "Walang linyang {line}",
  "curtain_edit.cwe.not_adjacent": "Hindi magkatabi ang mga cell",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Dapat umabot sa ibaba ng wall ang panel ng pinto",
  "curtain_edit.cw.frame_default": "Default (aluminyo)",
  "curtain_edit.cw.frame_material": "Materyales ng frame",
- "curtain_edit.cw.frame_material_hint": "Materyales ng mga mullion at frame; aluminyo ang ipinapakita ng Default"
+ "curtain_edit.cw.frame_material_hint": "Materyales ng mga mullion at frame; aluminyo ang ipinapakita ng Default",
+ "curtain_edit.cw.regrid": "Pinalitan ang mga linya ng grid na mano-manong binago ({what}); mga mano-manong pagbabagong inalis: {n}"
 }

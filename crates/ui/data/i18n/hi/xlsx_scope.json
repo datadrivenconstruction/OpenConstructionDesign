@@ -17,7 +17,7 @@
  "xlsx_scope.cat_grids": "ग्रिड",
  "xlsx_scope.nothing_selected": "कुछ नहीं चुना गया: पहले तत्व चुनें या कोई और दायरा चुनें।",
  "xlsx_scope.no_categories": "कम से कम एक श्रेणी चुनें।",
- "xlsx_scope.no_level": "सक्रिय लेवल नहीं मिला।",
+ "xlsx_scope.no_level": "सक्रिय लेवल नहीं मिला। कोई लेवल चुनें और फिर निर्यात करें।",
  "xlsx_scope.export": "निर्यात",
  "xlsx_scope.preview_scope": "निर्यात किया गया दायरा: {scope}। इसके बाहर के तत्व कभी नहीं बदले या हटाए जाते।"
 }

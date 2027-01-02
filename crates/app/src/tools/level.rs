@@ -97,10 +97,7 @@ pub fn overlay(p: &egui::Painter, rect: Rect, t: &Tokens, ed: &Editor, at: Optio
 }
 
 fn h_level(app: &mut EditorApp) {
-    if app.section.is_some() {
-        app.sview.level_tool = true;
-        app.sview.level_text.clear();
-        app.sview.level_tool_at = app.section;
+    if app.start_level_tool() {
         app.ed.status = Some(crate::tr("hint.level.place", &[]));
     } else {
         app.start_level_edit(None);

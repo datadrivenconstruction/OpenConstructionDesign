@@ -1,6 +1,7 @@
 {
+ "recover.old_lead": "De här ändringarna är äldre än filen: den sparades efter dem. Vid återställning öppnas de som en separat kopia och filen förblir som den är.",
  "recover.untitled_note": "Projektet har aldrig sparats",
- "recover.file_missing": "Projektfilen hittades inte",
+ "recover.file_missing": "Projektfilen hittades inte. Välj en annan kopia eller öppna filen från disken.",
  "recover.banner": "Osparat arbete från en tidigare session hittades för {name}",
  "recover.banner_review": "Granska",
  "recover.later_archived": "Uppskjutet {n} gånger: ögonblicksbilder flyttades till arkivet"

@@ -53,7 +53,7 @@
  "issues.issue.created": "Ärende skapat: {title}",
  "issues.issue.open": "Öppna",
  "issues.issue.exists": "Detta är redan registrerat som ärende #{id}.",
- "issues.issue.elems_gone": "Inget av de kopplade elementen finns i den här modellen.",
+ "issues.issue.elems_gone": "Inget av de kopplade elementen finns i den här modellen. Kontrollera att det är rätt projekt.",
  "issues.bcf.import_title": "Importera BCF",
  "issues.bcf.export_title": "Exportera BCF",
  "issues.bcf.imported": "Importerade {n} ärenden ({created} nya, {updated} uppdaterade). Element matchade: {matched}, hittades inte: {unmatched}.",

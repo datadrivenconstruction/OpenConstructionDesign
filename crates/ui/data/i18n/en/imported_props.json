@@ -19,6 +19,6 @@
  "imported_props.done": "{key} set on {n} element(s)",
  "imported_props.err.name": "Property name is empty: nothing written",
  "imported_props.err.number": "“{text}” is not a finite number: nothing written",
- "imported_props.err.locked": "This value cannot be edited here",
+ "imported_props.err.locked": "This value cannot be edited here. Change it in the source file.",
  "imported_props.err.failed": "Property not written: {error}"
 }

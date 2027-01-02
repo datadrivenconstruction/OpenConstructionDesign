@@ -120,7 +120,7 @@
  "xlw.offer_export": "Izvoz u proračunsku tablicu…",
  "settings.spreadsheet": "Proračunska tablica",
  "settings.spreadsheet_open_after": "Otvori radnu knjigu nakon izvoza",
- "xlw.scope_not_extended": "Primijenjeno, ali novi redci nisu dodani u opseg odabira.",
+ "xlw.scope_not_extended": "Primijenjeno, ali novi redci nisu dodani u opseg odabira. Dodajte ih u odabir i ponovno izvezite.",
  "xlw.new_rows_not_in_book": "{n} novih redaka nije dodano u radnu knjigu, izvezite ponovno.",
  "xl.msg.row_already_created_as_x_export_again": "redak je već stvoren kao {}, izvezite radnu knjigu ponovno",
  "xlw.applied_not_refreshed": "Primijenjeno, ali pogled nije osvježen:",

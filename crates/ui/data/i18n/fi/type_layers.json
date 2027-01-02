@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Ääriviivat näyttävät uudet kerrokset. Liitokset, huoneet ja määrät päivittyvät, kun muutos on vahvistettu.",
+ "type_layers.draft_limit": "Esikatselu: {n}/{of} elementtiä",
  "type_layers.layer.insert": "Lisää kerros alle",
  "type_layers.layer.delete": "Poista kerros",
  "type_layers.layer.delete_last": "Tyypissä on oltava vähintään yksi kerros",

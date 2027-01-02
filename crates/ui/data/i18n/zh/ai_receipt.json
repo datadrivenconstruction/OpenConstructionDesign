@@ -20,7 +20,7 @@
  "ai.receipt.promote": "设为工作族",
  "ai.receipt.promote.tip": "将草稿族转为工作族（一步撤销）",
  "ai.receipt.promoted": "该族现已成为工作族",
- "ai.receipt.promote_failed": "无法将该族设为工作族",
+ "ai.receipt.promote_failed": "无法将该族设为工作族。请重试；如果再次出现，请从“帮助”中报告。",
  "cmd.ai.receipt_undo": "撤销上一次 AI 计划",
  "ai.receipt.play": "播放构建",
  "ai.receipt.play.tip": "观看此次应用的构建过程,相机会跟随",

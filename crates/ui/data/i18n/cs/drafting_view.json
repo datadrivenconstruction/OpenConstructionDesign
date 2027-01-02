@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Výkresový pohled „{name}“ smazán",
  "drafting_view.err": "Výkresový pohled: {e}",
  "drafting_view.name_taken": "Výkresový pohled s názvem „{name}“ už existuje",
- "drafting_view.name_empty": "Název nesmí být prázdný",
+ "drafting_view.name_empty": "Název nesmí být prázdný. Zadejte název.",
  "drafting_view.stale": "Hotovo, ale pohled nebyl obnoven: {e}",
  "drafting_view.delete_ask": "Smazat „{name}“ a jeho {n} anotací?",
  "drafting_view.delete_yes": "Smazat",

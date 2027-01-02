@@ -50,6 +50,7 @@
  "geom.top_reset": "Höhe gesetzt: die geneigte Oberkante wurde eben · Strg+Z stellt sie wieder her",
  "geom.mesh_not_prism": "Die Höhe ist nicht bearbeitbar: Das Strecken würde diese Form verzerren. Bearbeitbar machen oder die Netzwerkzeuge nutzen.",
  "geom.make_editable": "Bearbeitbar machen",
+ "geom.from_shape": "Dieses Element ist eine fertige Form ohne Typ- oder Schichtmaße. Um Maße zu ändern, wählen Sie „{cmd}“.",
  "geom.make_editable_tip": "Fügt ein natives Element hinzu, wenn das Netz sicher erkannt wird; das Netz bleibt, außer im Umwandlungsfenster wurde Netze ersetzen gewählt. Strg+Z macht rückgängig.",
  "geom.converted": "In ein bearbeitbares Element umgewandelt · Strg+Z macht rückgängig",
  "geom.no_fit": "Keine sichere Übereinstimmung mit einem nativen Element: nichts geändert. Im Umwandlungsfenster prüfen.",

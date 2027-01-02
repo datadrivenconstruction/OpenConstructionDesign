@@ -136,3 +136,71 @@ fn the_assistant_offers_a_no_history_copy_and_apply_is_one_undo_step() {
     assert_eq!(ai::live_hash(&a.ed.model), before, "one undo step takes the whole merge back");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// A newer program let this one read on: the file still must not be taken as a second one.
+fn claim_newer(p: &std::path::Path) -> String {
+    let (next, own) = (ddc_model::SCHEMA_VERSION + 1, ddc_model::SCHEMA_VERSION);
+    let db = rusqlite::Connection::open(p).unwrap();
+    db.execute_batch(&format!(
+        "INSERT OR REPLACE INTO meta(key, value) VALUES
+         ('schema_version', {next}), ('min_reader', {own}), ('min_reader_for', {next})"
+    ))
+    .unwrap();
+    format!("version {next} is newer than supported {own}")
+}
+
+fn refused(p: &ddc_ai::fake::ScriptedProvider, why: &str) {
+    let r = ai::tool_results(p);
+    assert!(r.len() == 1 && r[0].1 && r[0].0.contains(why), "{r:?}");
+}
+
+#[test]
+fn the_assistant_does_not_merge_a_copy_of_a_newer_format() {
+    let d = dir();
+    let mut ed = ai::walls();
+    let theirs = d.join("theirs.ddc");
+    ed.model.snapshot_to(&theirs).unwrap();
+    let why = claim_newer(&theirs);
+    let before = ai::live_hash(&ed.model);
+    let args = json!({"text": "merge the copy", "path": theirs.to_string_lossy()});
+    let (_s, p) = ai::run(&mut ed, vec![ai::tool("merge_copy", args)]);
+    refused(&p, &why);
+    assert_eq!(ai::live_hash(&ed.model), before);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn the_assistant_does_not_copy_types_from_a_newer_format() {
+    let d = dir();
+    let mut ed = ai::walls();
+    let src = Editor::new_in_memory().unwrap();
+    let path = d.join("types.ddc");
+    src.model.snapshot_to(&path).unwrap();
+    let why = claim_newer(&path);
+    let args = json!({"title": "Copy", "path": path.to_string_lossy(), "names": ["W"]});
+    let (_s, p) = ai::run(&mut ed, vec![ai::tool("copy_types_from", args)]);
+    refused(&p, &why);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn the_assistant_does_not_compare_a_version_of_a_newer_format() {
+    use ddc_model::versions::{record, Keep};
+    let d = dir();
+    let mut ed = ai::walls();
+    let project = d.join("house.ddc");
+    ed.model.save_project_to(&project, &mut |_, _| Ok(())).unwrap();
+    let v = record(&project, 1_800_000_000_000, &Keep::default()).unwrap().added.unwrap();
+    let why = claim_newer(&v.path);
+    let provider = ddc_ai::fake::ScriptedProvider::new(ai::script(vec![ai::tool(
+        "compare_versions",
+        json!({"from": v.at_ms}),
+    )]));
+    let mut s = ai::start(&mut ed, ai::cfg(provider.clone()));
+    let mut view = ai::view_of(&ed);
+    view.project = Some(project);
+    s.send_turn(&mut ed, "go".into(), view, ddc_ai::Mode::Propose).unwrap();
+    assert!(s.wait_idle(&mut ed, std::time::Duration::from_secs(120)));
+    refused(&provider, &why);
+    let _ = std::fs::remove_dir_all(&d);
+}

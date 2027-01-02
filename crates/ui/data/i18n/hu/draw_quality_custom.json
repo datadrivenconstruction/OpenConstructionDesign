@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "Alkalmazza őket, vagy elveti?",
  "draw_quality.halftone": "{category} félárnyalat",
  "draw_quality.styles.name": "Vonalstílusok",
- "draw_quality.styles.other_level": "A(z) {level} szint mentetlen stílusszerkesztései: alkalmazza vagy vonja vissza őket a szint szerkesztéséhez."
+ "draw_quality.styles.other_level": "A(z) {level} szint mentetlen stílusszerkesztései: alkalmazza vagy vonja vissza őket a szint szerkesztéséhez.",
+ "draw_quality.range.other_level": "A(z) {level} szint nézettartománya nincs mentve: alkalmazza vagy vonja vissza, hogy ezt a szintet szerkeszthesse."
 }

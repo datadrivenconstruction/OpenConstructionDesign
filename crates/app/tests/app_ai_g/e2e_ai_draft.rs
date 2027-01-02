@@ -290,3 +290,34 @@ fn a_void_mass_cuts_a_wall_through_join_geometry() {
     assert!(!t.is_empty());
 
 }
+
+/// Two of four walls are demolished in "Strip out": two levels get 2 x 2 standing copies of them,
+/// three new storeys 3 x 2, and a wall without the mark has nothing to tell.
+#[test]
+fn a_paste_tells_the_demolition_mark_it_leaves_behind() {
+    let build = || {
+        let (mut ed, ids) = room();
+        let ph = ed.model.phases().unwrap();
+        let d = ph.iter().find(|p| p.key.as_deref() == Some("demolition")).unwrap().id;
+        ed.model.rename_phase(d, "Strip out").unwrap();
+        let two = [("wall", ids[0]), ("wall", ids[1])];
+        ed.model.set_element_phases(&two, Some(ph[0].id), Some(Some(d))).unwrap();
+        ed.reload().unwrap();
+        (ed, ids.map(|i| format!("wall:{i}")))
+    };
+    let told = |j: &J| j["demolition_dropped"]["phases"].clone();
+
+    let (mut ed, refs) = build();
+    let l2 = add_level(&mut ed, "Level 2", 3.0);
+    let l3 = add_level(&mut ed, "Level 3", 6.0);
+    let to = [format!("level:{l2}"), format!("level:{l3}")];
+    let a = apply(&mut ed, "paste_elements", json!({"title": "Floors", "target": {"refs": refs}, "levels": to}));
+    assert_eq!(told(&a), json!([{"phase": "Strip out", "elements": 4}]), "{a}");
+    let a = apply(&mut ed, "paste_elements", json!({"title": "Aside", "target": {"refs": [refs[2]]}, "by": [0.0, 10.0]}));
+    assert!(a["demolition_dropped"].is_null(), "{a}");
+
+    let (mut ed, refs) = build();
+    let args = json!({"title": "Storeys", "target": {"refs": refs}, "count": 3, "step": 3.2});
+    let a = apply(&mut ed, "repeat_storey", args);
+    assert_eq!(told(&a), json!([{"phase": "Strip out", "elements": 6}]), "{a}");
+}

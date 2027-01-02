@@ -3,6 +3,7 @@
  "cmd.mgr.link_reload": "Koppelingen opnieuw laden",
  "links.title": "Gekoppelde modellen",
  "links.readonly": "Alleen-lezen: koppelelementen kunnen niet worden bewerkt en worden nooit in het model geschreven.",
+ "links.not_here": "Dit element staat in een gekoppeld bestand en verandert hier niet. Wijzig het in dat bestand, sla het op en kies dan \"{cmd}\".",
  "links.format_bad": "Niet-ondersteund formaat: gebruik een .rvt- of .ifc-bestand",
  "links.empty": "Nog geen gekoppelde modellen",
  "links.empty_hint": "Een koppeling toont een ander .rvt- of .ifc-bestand in deze weergave als alleen-lezen referentie.",

@@ -3,7 +3,7 @@
  "xlcell.status": "Exportado. {count} células foram encurtadas ou ficaram vazias — veja a janela de detalhes.",
  "xlcell.title": "Células alteradas pela exportação",
  "xlcell.intro": "Estas células não puderam ser gravadas como estão. O valor completo permanece no modelo; a célula fica bloqueada e não pode ser editada na pasta de trabalho.",
- "xlcell.col_sheet": "Folha",
+ "xlcell.col_sheet": "Prancha",
  "xlcell.col_row": "Linha",
  "xlcell.col_col": "Coluna",
  "xlcell.col_id": "Id do elemento",

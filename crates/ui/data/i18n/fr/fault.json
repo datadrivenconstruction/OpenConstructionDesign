@@ -1,0 +1,19 @@
+{
+ "fault.refused": "La modification n'a pas été faite. Vérifiez les valeurs et la sélection, puis réessayez.",
+ "fault.shape": "La modification n'a pas été faite : la forme serait invalide (longueur nulle ou lignes qui se croisent). Déplacez les points et réessayez.",
+ "fault.unsupported": "Cet élément ne peut pas être modifié ainsi. Sélectionnez un autre élément ou utilisez un autre outil.",
+ "fault.modify": "La sélection n'a pas pu être modifiée. Vérifiez ce qui est sélectionné et réessayez.",
+ "fault.used": "Non supprimé : d'autres éléments l'utilisent encore. Supprimez-les ou modifiez-les d'abord.",
+ "fault.opening": "La modification n'a pas été faite : une porte ou une fenêtre ne tiendrait plus dans son support. Déplacez ou redimensionnez d'abord l'ouverture.",
+ "fault.newer": "Ce fichier a été enregistré par une version plus récente du programme. Mettez le programme à jour pour l'ouvrir.",
+ "fault.db": "Le fichier du projet n'a pas pu être lu ou écrit. Vérifiez l'espace disque libre et qu'aucun autre programme n'utilise le fichier, puis réessayez.",
+ "fault.damaged": "Les données sont endommagées et n'ont pas pu être lues. Ouvrez une copie antérieure du fichier.",
+ "fault.io": "Le fichier n'a pas pu être lu ou écrit. Vérifiez qu'il existe, qu'il n'est pas ouvert dans un autre programme et que le dossier autorise l'écriture.",
+ "fault.undo": "Il n'y a rien à annuler.",
+ "fault.cancelled": "Arrêté. Rien n'a été modifié.",
+ "fault.shared": "D'autres éléments partagent ce type. Modifiez le type lui-même ou créez un nouveau type pour cet élément.",
+ "fault.formula": "Cette dimension vient d'une formule. Modifiez le paramètre utilisé par la formule.",
+ "fault.family": "La famille n'a pas été modifiée. Corrigez la formule ou la dimension indiquée ici.",
+ "fault.table": "Le tableau n'a pas été importé. Corrigez la ligne indiquée ici et recommencez l'import.",
+ "fault.other": "L'opération n'a pas pu être terminée. Enregistrez votre travail et réessayez."
+}

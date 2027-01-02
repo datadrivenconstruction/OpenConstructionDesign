@@ -842,7 +842,7 @@ impl Bodies {
                         Cat::Mep => cat_index("mep"),
                         Cat::Room | Cat::Opening => 0,
                         _ if is_grid(t) => 0,
-                        _ => cat_index("other"),
+                        _ => cat_index(super::scene3d::rule_cat(t, 0).unwrap_or("other")),
                     }),
                 };
                 cov[usize::from(cat)] < PICK_COVERAGE || b.target.is_some_and(hidden)
@@ -901,10 +901,13 @@ impl Bodies {
                 )
             })
             .collect();
-        let mut by_el: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
+        // a number shared by many elements gives one body per category: a view hides them apart
+        let mut by_el: BTreeMap<(u32, u8), Vec<usize>> = BTreeMap::new();
         for (i, m) in scene.meshes.iter().enumerate() {
             // a playing show packs the numbers: the pick works in the editor's own
-            by_el.entry(crate::reveal::unpack(m.element)).or_default().push(i);
+            let el = crate::reveal::unpack(m.element);
+            let cat = if crate::scene_ids::is_service(el) { scene.cat(i) } else { 0 };
+            by_el.entry((el, cat)).or_default().push(i);
         }
         let placed: usize = scene.instanced.iter().map(|g| g.inst.len()).sum();
         let mut out = Bodies {
@@ -912,7 +915,7 @@ impl Bodies {
             by_target: HashMap::with_capacity(by_el.len() + placed),
             ..Bodies::default()
         };
-        for (el, ms) in by_el {
+        for ((el, _), ms) in by_el {
             // the AI draft's translucent shells are not in the model: a ray passes through them
             if el == AI_PREVIEW {
                 continue;
@@ -1051,9 +1054,8 @@ impl Bodies {
             Some(Old::Some { sels, others }) => {
                 let mut v: Vec<usize> = sels.iter().filter_map(|s| self.of(Target::from_sel(*s)?)).collect();
                 if *others {
-                    let el = crate::editor::levels::OTHER_LEVEL;
                     v.extend(self.list.iter().enumerate().filter(|(_, b)| {
-                        matches!(&b.src, Src::Scene(ms) if ms.first().is_some_and(|&m| scene.meshes.get(m).is_some_and(|m| m.element == el)))
+                        matches!(&b.src, Src::Scene(ms) if ms.first().is_some_and(|&m| scene.meshes.get(m).is_some_and(|m| crate::scene_ids::is_away(m.element))))
                     }).map(|(i, _)| i));
                 }
                 v
@@ -1134,22 +1136,27 @@ impl Bodies {
     /// The nearest point of a body that is not pickable (another level, a linked model) under the
     /// ray, when no pickable body is in front of it; true: it lies on a linked model.
     pub fn other_level_point(&self, scene: &Scene, r: &Ray, q: &Query) -> Option<(Vec3, bool)> {
+        self.other_level_hit(scene, r, q).map(|(p, _, link)| (p, link))
+    }
+
+    /// The same with the normal of the surface.
+    pub fn other_level_hit(&self, scene: &Scene, r: &Ray, q: &Query) -> Option<(Vec3, Vec3, bool)> {
         let near = self.hits_in(scene, r, q).first().map_or(f32::INFINITY, |h| h.t);
-        let (mut best, mut link) = (f32::INFINITY, false);
+        let (mut best, mut normal, mut link) = (f32::INFINITY, Vec3::Z, false);
         for i in self.cands(scene, q, |ix| ix.along(r)) {
             let b = &self.list[i];
             if b.target.is_some() || ray_aabb(r, &b.aabb).is_none() {
                 continue;
             }
-            if let Some((t, _)) = b.nearest(scene, r, &|t| q.keeps(r.at(t))) {
+            if let Some((t, n)) = b.nearest(scene, r, &|t| q.keeps(r.at(t))) {
                 if t < best {
-                    best = t;
+                    (best, normal) = (t, n);
                     link = matches!(&b.src, Src::Inst { g, .. }
                         if scene.instanced.get(*g).is_some_and(|g| g.proto.element == crate::scene_ids::LINK));
                 }
             }
         }
-        (best < near).then(|| (r.at(best), link))
+        (best < near).then(|| (r.at(best), normal, link))
     }
 
     /// More triangles than the feature edges are worked out for.
@@ -1942,6 +1949,34 @@ pub(crate) mod tests {
         let p = b.other_level_point(&s, &down(5.0, 0.0), &q).expect("point on the other level");
         assert!((p.0.z - 3.0).abs() < 1e-4 && !p.1, "{p:?}");
         assert!(b.other_level_point(&s, &down(0.0, 0.0), &q).is_none());
+    }
+
+    /// Walls and floors of the other levels share one number: the view hides one kind of them.
+    #[test]
+    fn a_hidden_kind_of_another_level_leaves_the_others_to_the_pointer() {
+        use crate::view3d::scene::cat_index;
+        let ed = Editor::new_in_memory().unwrap();
+        let at = |z: f32| ddc_render::SceneMesh {
+            element: crate::scene_ids::OTHER_LEVEL,
+            tag: 0,
+            positions: vec![[-1.0, -1.0, z], [1.0, -1.0, z], [1.0, 1.0, z], [-1.0, 1.0, z]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let (wall, floor) = (cat_index("wall"), cat_index("floor"));
+        // the wall at 3 m, the floor at 1 m, whichever of them comes first
+        for (zs, cats) in [([3.0, 1.0], vec![wall, floor]), ([1.0, 3.0], vec![floor, wall])] {
+            let sc = Scene::new(zs.map(at).to_vec()).with_cats(cats);
+            let mut b = Bodies::build(&ed, &sc);
+            let mut z = |off: Option<u8>| {
+                let mut cov = [1.0; 16];
+                if let Some(c) = off {
+                    cov[usize::from(c)] = 0.0;
+                }
+                b.set_unseen(&sc, &cov, &|_| false);
+                b.other_level_point(&sc, &down(0.0, 0.0), &ALL).map(|p| p.0.z)
+            };
+            assert_eq!([z(None), z(Some(wall)), z(Some(floor))], [Some(3.0), Some(1.0), Some(3.0)]);
+        }
     }
 
     /// A pending AI draft puts translucent shells over the model (`ai::preview::apply`): they must

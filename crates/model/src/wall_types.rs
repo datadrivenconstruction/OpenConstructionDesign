@@ -297,6 +297,8 @@ pub struct ImportReport {
     pub materials: Vec<String>,
     /// Placed walls resized by overwritten types.
     pub walls: usize,
+    /// (type, layer material) of the layers divided by height that no layer of the import is.
+    pub regions_lost: Vec<(String, String)>,
 }
 
 impl ImportReport {
@@ -581,11 +583,196 @@ pub(crate) fn read_layers(db: &Connection, id: i64) -> Result<Vec<TypeLayer>, Er
     Ok(out)
 }
 
-fn write_layers(db: &Connection, id: i64, layers: &[TypeLayer]) -> Result<(), Error> {
+fn specs_of(layers: &[TypeLayer]) -> Vec<LayerSpec> {
+    layers.iter().map(TypeLayer::spec).collect()
+}
+
+/// Position and row of every layer of type `id`, by position.
+pub(crate) fn layer_rows(db: &Connection, id: i64) -> Result<Vec<(i64, i64)>, Error> {
+    let mut st = db.prepare("SELECT pos, rowid FROM wall_type_layer WHERE wtype=?1 ORDER BY pos")?;
+    let v = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    Ok(v)
+}
+
+/// The old layer each new one is, where nobody says it: the same material and thickness in order,
+/// then the same material. Of as many layers as before, the rest are the same ones changed: in
+/// their places while nothing moved, else by a thickness no other has, and the last one left.
+pub(crate) fn match_layers(old: &[LayerSpec], new: &[LayerSpec]) -> Vec<Option<usize>> {
+    let thick = |a: &LayerSpec, b: &LayerSpec| (a.thickness - b.thickness).abs() < EPS;
+    let alike = |a: &LayerSpec, b: &LayerSpec| a.material == b.material && thick(a, b);
+    let in_place = old.len() == new.len();
+    let mut from: Vec<Option<usize>> =
+        (0..new.len()).map(|i| (in_place && alike(&old[i], &new[i])).then_some(i)).collect();
+    for exact in [true, false] {
+        for (i, l) in new.iter().enumerate() {
+            if from[i].is_none() {
+                let same = |o: &LayerSpec| if exact { alike(o, l) } else { o.material == l.material };
+                let found = (0..old.len()).find(|k| same(&old[*k]) && !from.contains(&Some(*k)));
+                from[i] = found;
+            }
+        }
+    }
+    if !in_place {
+        return from;
+    }
+    let left = |from: &[Option<usize>]| -> (Vec<usize>, Vec<usize>) {
+        let free = (0..old.len()).filter(|k| !from.contains(&Some(*k))).collect();
+        (free, (0..new.len()).filter(|i| from[*i].is_none()).collect())
+    };
+    let (gone, open) = left(&from);
+    if from.iter().enumerate().all(|(i, f)| f.is_none_or(|k| k == i)) {
+        open.iter().for_each(|i| from[*i] = Some(*i));
+        return from;
+    }
+    for i in &open {
+        let mut of = gone.iter().filter(|k| thick(&old[**k], &new[*i]));
+        let alone = open.iter().filter(|j| thick(&new[**j], &new[*i])).count() == 1;
+        if let (Some(k), None, true) = (of.next(), of.next(), alone) {
+            from[*i] = Some(*k);
+        }
+    }
+    if let (&[k], &[i]) = (left(&from).0.as_slice(), left(&from).1.as_slice()) {
+        from[i] = Some(k);
+    }
+    from
+}
+
+/// Materials of the layers of type `id` divided by height that are none of the layers `from`:
+/// their regions go with the change.
+fn regions_lost(db: &Connection, id: i64, old: &[LayerSpec], from: &[Option<usize>]) -> Result<Vec<String>, Error> {
+    if !has_table(db, "wall_region")? {
+        return Ok(vec![]);
+    }
+    crate::wall_edit::ensure(db)?;
+    let rows = layer_rows(db, id)?;
+    let mut st = db.prepare("SELECT layer, lrid FROM wall_region WHERE wtype=?1")?;
+    let regions: Vec<(i64, Option<i64>)> =
+        st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    let at = |k: usize| {
+        let on = |r: &&(i64, Option<i64>)| r.1.map_or(r.0 == k as i64, |row| rows.get(k).is_some_and(|l| l.1 == row));
+        regions.iter().filter(on).count()
+    };
+    let gone = (0..old.len()).filter(|k| !from.contains(&Some(*k)) && at(*k) > 1);
+    Ok(gone.map(|k| old[k].material.clone()).collect())
+}
+
+/// Moves the regions, the wraps and the core of type `id` with its layers, whose new rows are
+/// written: layer `i` was layer `from[i]` of `was`. The regions of a removed layer go.
+pub(crate) fn move_structure(
+    db: &Connection,
+    id: i64,
+    was: &[(i64, i64)],
+    from: &[Option<usize>],
+    mut inv: Inv,
+) -> Result<Inv, Error> {
+    if has_table(db, "wall_region")? {
+        crate::wall_edit::ensure(db)?;
+        inv = inv.delete("wall_region", "wtype", id).restore(db, "wall_region", "wtype", id)?;
+        let now = layer_rows(db, id)?;
+        // the layer row outranks the position, as in `structure_of`
+        let at = |row: Option<i64>, pos: i64| {
+            let k = match row {
+                Some(r) => was.iter().position(|l| l.1 == r),
+                None => usize::try_from(pos).ok(),
+            };
+            k.and_then(|k| from.iter().position(|f| *f == Some(k)))
+        };
+        type Row = (i64, i64, i64, Option<i64>, Option<i64>);
+        let rows: Vec<Row> = {
+            let mut st = db.prepare("SELECT idx, layer, material, lrid, mrid FROM wall_region WHERE wtype=?1")?;
+            let v = st
+                .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
+                .collect::<Result<_, _>>()?;
+            v
+        };
+        for (idx, layer, material, lrid, mrid) in rows {
+            let Some(l) = at(lrid, layer) else {
+                db.execute("DELETE FROM wall_region WHERE wtype=?1 AND idx=?2", params![id, idx])?;
+                continue;
+            };
+            // the material of a removed layer: that of the layer itself takes over
+            let m = at(mrid, material).unwrap_or(l);
+            db.execute(
+                "UPDATE wall_region SET layer=?3, material=?4, lrid=?5, mrid=?6 WHERE wtype=?1 AND idx=?2",
+                params![id, idx, l as i64, m as i64, now[l].1, now[m].1],
+            )?;
+        }
+    }
+    if has_table(db, "wall_wrap")? {
+        let row: Option<(String, i64, i64)> = db
+            .query_row("SELECT wraps, core0, core1 FROM wall_wrap WHERE wtype=?1", [id], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })
+            .optional()?;
+        if let Some((wraps, c0, c1)) = row {
+            inv = inv.delete("wall_wrap", "wtype", id).restore(db, "wall_wrap", "wtype", id)?;
+            let on = |f: &Option<usize>| f.is_some_and(|k| wraps.as_bytes().get(k) == Some(&b'1'));
+            let wraps: String = from.iter().map(|f| if on(f) { '1' } else { '0' }).collect();
+            let place = |f: &Option<usize>| f.map(|k| k as i64);
+            let core = |f: &Option<usize>| place(f).is_some_and(|k| (c0..c1).contains(&k));
+            let (a, b) = match (from.iter().position(core), from.iter().rposition(core)) {
+                (Some(a), Some(b)) => (a, b + 1),
+                // nothing of the core is left: its line stays behind the layers outside it
+                _ => {
+                    let a = from.iter().rposition(|f| place(f).is_some_and(|k| k < c0)).map_or(0, |i| i + 1);
+                    (a, a)
+                }
+            };
+            db.execute(
+                "UPDATE wall_wrap SET wraps=?2, core0=?3, core1=?4 WHERE wtype=?1",
+                params![id, wraps, a as i64, b as i64],
+            )?;
+        }
+    }
+    Ok(inv)
+}
+
+/// Gives type `to`, a copy with the same layers, the regions, the wraps and the core of type `from`.
+fn copy_structure(db: &Connection, from: i64, to: i64, mut inv: Inv) -> Result<Inv, Error> {
+    if has_table(db, "wall_region")? {
+        crate::wall_edit::ensure(db)?;
+        inv = inv.delete("wall_region", "wtype", to).restore(db, "wall_region", "wtype", to)?;
+        db.execute("DELETE FROM wall_region WHERE wtype=?1", [to])?;
+        let row = |col: &str| {
+            format!(
+                "(SELECT n.rowid FROM wall_type_layer o JOIN wall_type_layer n ON n.wtype=?2 AND n.pos=o.pos \
+                 WHERE o.wtype=?1 AND o.rowid=r.{col})"
+            )
+        };
+        let (l, m) = (row("lrid"), row("mrid"));
+        db.execute(
+            &format!(
+                "INSERT INTO wall_region(wtype,idx,layer,z0,z1,material,lrid,mrid) \
+                 SELECT ?2,r.idx,r.layer,r.z0,r.z1,r.material,{l},{m} FROM wall_region r WHERE r.wtype=?1 \
+                 AND (r.lrid IS NULL OR {l} IS NOT NULL) AND (r.mrid IS NULL OR {m} IS NOT NULL)"
+            ),
+            params![from, to],
+        )?;
+    }
+    if has_table(db, "wall_wrap")? {
+        inv = inv.delete("wall_wrap", "wtype", to).restore(db, "wall_wrap", "wtype", to)?;
+        db.execute("DELETE FROM wall_wrap WHERE wtype=?1", [to])?;
+        db.execute(
+            "INSERT INTO wall_wrap(wtype,at_inserts,at_ends,wraps,core0,core1) \
+             SELECT ?2,at_inserts,at_ends,wraps,core0,core1 FROM wall_wrap WHERE wtype=?1",
+            params![from, to],
+        )?;
+    }
+    Ok(inv)
+}
+
+/// `rows`: the row id of each layer; a layer past them gets a new one.
+fn write_layers(db: &Connection, id: i64, layers: &[TypeLayer], rows: &[i64]) -> Result<(), Error> {
     for (pos, l) in layers.iter().enumerate() {
         db.execute(
-            "INSERT INTO wall_type_layer(wtype, pos, material, thickness) VALUES (?1,?2,?3,?4)",
-            params![id, pos as i64, crate::material_look::assign(l.function.key(), &l.material, ""), l.thickness],
+            "INSERT INTO wall_type_layer(rowid, wtype, pos, material, thickness) VALUES (?5,?1,?2,?3,?4)",
+            params![
+                id,
+                pos as i64,
+                crate::material_look::assign(l.function.key(), &l.material, ""),
+                l.thickness,
+                rows.get(pos)
+            ],
         )?;
         // a guessed function is not stored; joins read the priority, so it always is
         let (core, func) = if l.guessed {
@@ -629,12 +816,14 @@ fn free_name_in(db: &Connection, base: &str) -> Result<String, Error> {
 }
 
 /// Replaces name and layers of type `id`; placed walls keep the `align` face. The undo of the
-/// type rows, flags and every moved wall is returned.
+/// type rows, flags and every moved wall is returned. `from[i]` is the old place of layer `i`;
+/// `None`: worked out by [`match_layers`].
 fn write_type(
     db: &Connection,
     id: i64,
     name: &str,
     layers: &[TypeLayer],
+    from: Option<&[Option<usize>]>,
     align: Align,
 ) -> Result<(EditReport, Inv), Error> {
     crate::wall_edit::ensure(db)?;
@@ -649,6 +838,19 @@ fn write_type(
         )));
     }
     let old = read_layers(db, id)?;
+    let was = layer_rows(db, id)?;
+    let from = from.map_or_else(|| match_layers(&specs_of(&old), &specs_of(layers)), <[_]>::to_vec);
+    // a staying layer keeps its row id: structure regions point at layers by it
+    let mut top: i64 = db.query_row("SELECT COALESCE(MAX(rowid),0) FROM wall_type_layer", [], |r| r.get(0))?;
+    let rows: Vec<i64> = from
+        .iter()
+        .map(|f| {
+            f.and_then(|k| was.get(k)).map(|l| l.1).unwrap_or_else(|| {
+                top += 1;
+                top
+            })
+        })
+        .collect();
     let mut inv = Inv::default()
         .delete("wall_type_layer", "wtype", id)
         .delete("wall_layer_flag", "wtype", id)
@@ -661,7 +863,8 @@ fn write_type(
     )?;
     db.execute("DELETE FROM wall_type_layer WHERE wtype=?1", [id])?;
     db.execute("DELETE FROM wall_layer_flag WHERE wtype=?1", [id])?;
-    write_layers(db, id, layers)?;
+    write_layers(db, id, layers, &rows)?;
+    inv = move_structure(db, id, &was, &from, inv)?;
     let walls: Vec<(i64, Option<f64>)> = {
         let mut st = db.prepare("SELECT id, offset0 FROM wall WHERE wtype=?1 ORDER BY id")?;
         let v = st
@@ -700,7 +903,7 @@ fn insert_type(db: &Connection, name: &str, layers: &[TypeLayer]) -> Result<(i64
         .restore(db, "wall_type_layer", "wtype", id)?;
     db.execute("DELETE FROM wall_layer_flag WHERE wtype=?1", [id])?;
     db.execute("DELETE FROM wall_type_layer WHERE wtype=?1", [id])?;
-    write_layers(db, id, layers)?;
+    write_layers(db, id, layers, &[])?;
     let inv = Inv::default()
         .delete("wall_layer_flag", "wtype", id)
         .delete("wall_type_layer", "wtype", id)
@@ -755,6 +958,13 @@ fn snapshot(db: &Connection, id: i64) -> Result<J, Error> {
 }
 
 impl Model {
+    /// Materials of the layers of type `id` whose division by height would go if its layers became
+    /// `layers` with nobody saying which is which.
+    pub fn wall_regions_lost(&self, id: i64, layers: &[LayerSpec]) -> Result<Vec<String>, Error> {
+        let old = specs_of(&read_layers(&self.db, id)?);
+        regions_lost(&self.db, id, &old, &match_layers(&old, layers))
+    }
+
     /// Layers of a wall type with function and priority, exterior first.
     pub fn wall_type_layers_full(&self, id: i64) -> Result<Vec<TypeLayer>, Error> {
         read_layers(&self.db, id)
@@ -809,10 +1019,38 @@ impl Model {
         layers: &[TypeLayer],
         align: Align,
     ) -> Result<EditReport, Error> {
+        self.edit_type(id, name, layers, None, align)
+    }
+
+    /// As [`Self::edit_wall_type`]; `from[i]` is the old place of new layer `i` (`None`: added). The
+    /// regions of a layer, the wraps and the core go with it.
+    pub fn edit_wall_type_from(
+        &mut self,
+        id: i64,
+        name: &str,
+        layers: &[TypeLayer],
+        from: &[Option<usize>],
+        align: Align,
+    ) -> Result<EditReport, Error> {
+        let twice = from.iter().enumerate().any(|(i, f)| f.is_some() && from[..i].contains(f));
+        if from.len() != layers.len() || twice {
+            return bad("one source position per layer");
+        }
+        self.edit_type(id, name, layers, Some(from.to_vec()), align)
+    }
+
+    fn edit_type(
+        &mut self,
+        id: i64,
+        name: &str,
+        layers: &[TypeLayer],
+        from: Option<Vec<Option<usize>>>,
+        align: Align,
+    ) -> Result<EditReport, Error> {
         check_type(name, layers)?;
         let (name, layers) = (name.trim().to_string(), layers.to_vec());
         self.op("wall_type_edit", move |db| {
-            let (rep, inv) = write_type(db, id, &name, &layers, align)?;
+            let (rep, inv) = write_type(db, id, &name, &layers, from.as_deref(), align)?;
             Ok((rep, id, inv))
         })
     }
@@ -850,6 +1088,7 @@ impl Model {
             }
             let (new, inv) = insert_type(db, &name, &layers)?;
             let inv = crate::types::copy_type_data_inv(db, "wall_type", id, new, inv)?;
+            let inv = copy_structure(db, id, new, inv)?;
             Ok((new, new, inv))
         })
     }
@@ -1079,7 +1318,10 @@ impl Model {
                             [name],
                             |r| r.get(0),
                         )?;
-                        let (e, i) = write_type(db, id, name, &t.layers, align)?;
+                        let (old, new) = (specs_of(&read_layers(db, id)?), specs_of(&t.layers));
+                        let lost = regions_lost(db, id, &old, &match_layers(&old, &new))?;
+                        rep.regions_lost.extend(lost.into_iter().map(|l| (name.to_string(), l)));
+                        let (e, i) = write_type(db, id, name, &t.layers, None, align)?;
                         inv = inv.then(i);
                         rep.walls += e.walls;
                         rep.overwritten.push(name.to_string());
@@ -1162,6 +1404,7 @@ pub fn read_type_pack(path: &Path) -> Result<TypePack, Error> {
     if !has_table(&db, "wall_type")? || !has_table(&db, "wall_type_layer")? {
         return bad("the file holds no wall types");
     }
+    crate::schema::refuse_newer(&db)?;
     let ids: Vec<(i64, String)> = {
         let mut st = db.prepare("SELECT id, name FROM wall_type ORDER BY name COLLATE NOCASE, id")?;
         let v = st

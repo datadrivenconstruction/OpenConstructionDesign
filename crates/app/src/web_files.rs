@@ -8,6 +8,12 @@ use crate::shell::EditorApp;
 /// Text key: the command needs the desktop program.
 pub const DESKTOP: &str = "data_export.web.desktop";
 
+/// Text key: what a greyed control of the page says; a press on it opens [`DESKTOP_PAGE`].
+pub const ONLY: &str = "web_files.only_desktop";
+
+/// The same under a greyed ribbon button, whose press only repeats it.
+pub const ONLY_RIBBON: &str = "web_files.only_desktop_ribbon";
+
 /// Where the desktop program comes from.
 pub const DESKTOP_PAGE: &str = "https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/";
 
@@ -20,9 +26,68 @@ pub fn ai_links(ui: &mut egui::Ui, th: &ddc_ui::Theme, cat: &ddc_ui::Catalog) {
     }
 }
 
+/// The computer sign: the function is in the desktop program.
+fn sign(p: &egui::Painter, at: egui::Rect, ink: egui::Color32) {
+    let line = egui::Stroke::new(1.2, ink);
+    let screen = egui::Rect::from_min_size(at.min, egui::vec2(at.width(), at.height() * 0.7));
+    p.rect_stroke(screen, 1.0, line, egui::StrokeKind::Inside);
+    p.vline(at.center().x, screen.bottom()..=at.bottom(), line);
+    p.hline(at.left() + at.width() * 0.2..=at.right() - at.width() * 0.2, at.bottom(), line);
+}
+
+const SIGN: egui::Vec2 = egui::vec2(14.0, 12.0);
+
+fn open_desktop_page(ctx: &egui::Context) {
+    // a new tab: the page holds the person's model, leaving it would drop it
+    ctx.open_url(egui::OpenUrl::new_tab(DESKTOP_PAGE));
+}
+
+/// Stands where the button of a desktop-only function would: greyed, with the computer sign.
+pub fn desktop_button(ui: &mut egui::Ui, th: &ddc_ui::Theme, cat: &ddc_ui::Catalog, label: &str) -> egui::Response {
+    let ink = th.c("text.secondary");
+    let text = ddc_ui::rtl::display(label).into_owned();
+    let galley = ui.painter().layout_no_wrap(text, th.font(ddc_ui::theme::Role::Label), ink);
+    let size = egui::vec2(galley.size().x.ceil() + SIGN.x + 26.0, ui.spacing().interact_size.y.max(galley.size().y + 8.0));
+    let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Link, true, label));
+    ui.painter().rect_stroke(rect, 4.0, egui::Stroke::new(1.0, th.c("border.subtle")), egui::StrokeKind::Inside);
+    ui.painter().galley(egui::pos2(rect.left() + 10.0, rect.center().y - galley.size().y / 2.0), galley, ink);
+    sign(ui.painter(), egui::Rect::from_center_size(egui::pos2(rect.right() - 8.0 - SIGN.x / 2.0, rect.center().y), SIGN), ink);
+    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(cat.t(ONLY));
+    if resp.clicked() {
+        open_desktop_page(ui.ctx());
+    }
+    resp
+}
+
+/// The same on a greyed menu row, which is drawn already: the sign at its far end, and the press.
+pub fn desktop_mark(ui: &egui::Ui, th: &ddc_ui::Theme, row: &egui::Response) {
+    let x = if crate::ui_lang().is_rtl() { row.rect.left() + 8.0 + SIGN.x / 2.0 } else { row.rect.right() - 8.0 - SIGN.x / 2.0 };
+    sign(ui.painter(), egui::Rect::from_center_size(egui::pos2(x, row.rect.center().y), SIGN), th.c("text.secondary"));
+    if row.hovered() && ui.input(|i| i.pointer.primary_clicked()) {
+        open_desktop_page(ui.ctx());
+    }
+}
+
+/// Greys the ribbon buttons of the commands in [`OFF`].
+pub fn grey(ribbon: &mut ddc_ui::widgets::ribbon::Ribbon, cat: &ddc_ui::Catalog) {
+    for id in OFF.iter().filter(|id| off(id).is_some()) {
+        ribbon.blocked.insert((*id).to_string(), cat.t(ONLY_RIBBON));
+    }
+}
+
 /// Commands that write or read a file by its path and have no in-memory form.
 // the ERP link waits for a file from a system dialog and works on threads
-const OFF: [&str; 6] = ["data.sync_xlsx", "data.merge_file", "data.export_gbxml", "data.export_idf", "view3d.share", "erp.connect"];
+const OFF: [&str; 11] = [
+    "data.sync_xlsx", "data.merge_file", "data.export_gbxml", "data.export_idf", "view3d.share", "erp.connect",
+    "file.own_copy", "file.bring_changes",
+    // SQLite compares files by path; the page has its models in memory only
+    "data.compare_version",
+    // a delivery is written into folders of the disk
+    "file.deliver",
+    // a page is updated by its host
+    "help.check_update",
+];
 
 #[cfg(test)]
 thread_local! {
@@ -59,7 +124,7 @@ pub fn off(id: &str) -> Option<&'static str> {
 /// Hover text of the menu row of `id`: the reason where the browser cannot run it. A greyed menu
 /// row is still an enabled widget for the toolkit, so its disabled-hover text never shows.
 pub fn tip(id: &str, usual: &str) -> String {
-    off(id).map_or_else(|| usual.to_string(), |k| crate::tr(k, &[]))
+    off(id).map_or_else(|| usual.to_string(), |_| crate::tr(ONLY, &[]))
 }
 
 /// Download name: the project's name with `ext`.
@@ -123,7 +188,7 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
     let draft = Rc::new(RefCell::new(None));
     let (d1, d2, o1, o2) = (draft.clone(), draft, opts.clone(), opts);
     let (n1, n2, n3) = (name.clone(), name.clone(), name.clone());
-    let lost = Rc::new(std::cell::Cell::new(0));
+    let lost = Rc::new(RefCell::new(Vec::new()));
     let lost2 = lost.clone();
     let steps: Vec<Step> = vec![
         Box::new(move |a: &mut EditorApp, _: &crate::jobs::Progress| {
@@ -133,7 +198,7 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
         Box::new(move |_a: &mut EditorApp, _: &crate::jobs::Progress| {
             let d = d2.borrow_mut().take().ok_or("no draft")?;
             let (text, warnings) = ddc_io::ifc::finish_ifc_draft(d, &o2)?;
-            lost2.set(warnings.iter().filter(|w| w.contains("left out")).count());
+            *lost2.borrow_mut() = crate::export_job::left_out(&warnings);
             for x in &warnings {
                 eprintln!("IFC: {x}");
             }
@@ -145,13 +210,21 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
             crate::help::tutorial::note_wrote(crate::help::tutorial::Wrote::Ifc);
             crate::star::succeeded(a);
         }
+        let lost = lost.borrow();
+        let ok = done.is_ok();
         a.ed.status = Some(match done {
-            Ok(()) if lost.get() > 0 => {
-                a.sh.cat.tf("mx.partial", &[("fmt", "IFC"), ("n", &lost.get().to_string()), ("path", &n3)])
+            Ok(()) if !lost.is_empty() => {
+                a.sh.cat.tf("mx.partial", &[("fmt", "IFC"), ("n", &lost.len().to_string()), ("path", &n3)])
             }
             Ok(()) => a.sh.cat.tf("data_export.web.saved", &[("file", &n3)]),
             Err(e) => a.sh.cat.tf("mx.failed", &[("fmt", "IFC"), ("error", &e)]),
         });
+        if ok {
+            crate::export_job::say_named(&mut a.ed.status, &a.sh.cat, &lost);
+            if let Some(note) = crate::export_job::links_note(&a.sh.cat, &a.ed.model) {
+                crate::export_job::say_also(&mut a.ed.status, &note);
+            }
+        }
     });
     run_steps(a, "job.title.export", SAVE_STAGES, name, steps, done);
 }
@@ -736,10 +809,13 @@ mod tests {
         });
         page(|a| {
             let ids: Vec<String> = a.sh.reg.all().iter().map(|c| c.id.clone()).collect();
-            for id in ids.into_iter().filter(|id| off(id).is_none()) {
+            for (id, picked) in ids.iter().filter(|id| off(id).is_none()).flat_map(|id| [(id.clone(), false), (id.clone(), true)]) {
                 let mut ed = crate::editor::Editor::start_project().unwrap();
                 ed.commit_walls(vec![(v2(0.0, 0.0), v2(5.0, 0.0))]);
                 let mut a = EditorApp::new(ed, None, "test".into());
+                if picked {
+                    a.ed.selection = a.ed.walls.iter().map(|w| crate::editor::Sel::Wall(w.id)).collect();
+                }
                 crate::file_pick::refused();
                 crate::jobs::threads_asked();
                 let _ = now.send(id.clone());
@@ -833,7 +909,7 @@ mod tests {
     fn a_greyed_row_says_why_on_hover() {
         page(|_| {
             for id in OFF {
-                assert_eq!(tip(id, "usual"), crate::tr(DESKTOP, &[]), "{id}");
+                assert_eq!(tip(id, "usual"), crate::tr(ONLY, &[]), "{id}");
             }
             assert_eq!(tip("data.export_stl", "usual"), "usual");
         });
@@ -847,5 +923,70 @@ mod tests {
     fn the_desktop_greys_nothing() {
         assert!(!in_browser());
         assert!(EXPORT_ROWS.iter().all(|r| off(r.0).is_none()));
+    }
+
+    /// An entry of `OFF` that names no command would leave the renamed one running in the page.
+    #[test]
+    fn every_off_command_exists_and_says_why() {
+        page(|a| {
+            for id in OFF {
+                assert!(a.sh.reg.get(id).is_some(), "{id}: not a command");
+                a.ed.status = None;
+                a.run(id);
+                assert_eq!(a.ed.status, Some(a.sh.cat.t(DESKTOP)), "{id}");
+            }
+        });
+    }
+
+    /// One frame with `add` in a panel; the texts and links it left.
+    fn shown(events: Vec<egui::Event>, ctx: &egui::Context, add: &mut dyn FnMut(&mut egui::Ui)) -> (egui::FullOutput, Option<String>) {
+        let raw = egui::RawInput { events, ..Default::default() };
+        let out = ctx.run(raw, |c| {
+            egui::CentralPanel::default().show(c, |ui| add(ui));
+        });
+        let url = out.platform_output.commands.iter().find_map(|c| match c {
+            egui::OutputCommand::OpenUrl(u) => Some(u.url.clone()),
+            _ => None,
+        });
+        (out, url)
+    }
+
+    #[test]
+    fn a_press_on_a_greyed_desktop_button_opens_the_download_page() {
+        let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let cat = ddc_ui::Catalog::new(crate::start_lang());
+        let ctx = egui::Context::default();
+        th.apply(&ctx);
+        let mut at = egui::Pos2::ZERO;
+        let mut add = |ui: &mut egui::Ui| at = desktop_button(ui, &th, &cat, "Re-import").rect.center();
+        assert_eq!(shown(Vec::new(), &ctx, &mut add).1, None);
+        let p = at;
+        let button = |pressed| egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        let mut add = |ui: &mut egui::Ui| {
+            desktop_button(ui, &th, &cat, "Re-import");
+        };
+        shown(vec![egui::Event::PointerMoved(p), button(true)], &ctx, &mut add);
+        assert_eq!(shown(vec![button(false)], &ctx, &mut add).1.as_deref(), Some(DESKTOP_PAGE));
+    }
+
+    /// The ribbon says before the click which buttons only the desktop program has.
+    #[test]
+    fn the_ribbon_greys_desktop_commands_in_the_page_only() {
+        page(|a| {
+            // as the frames do: the first one and each selection or edit rebuild the greyed set
+            for selected in [false, true] {
+                if selected {
+                    a.ed.selection = a.ed.walls.iter().map(|w| crate::editor::Sel::Wall(w.id)).collect();
+                    a.ed.revision += 1;
+                }
+                a.sync_caps_block();
+                for id in OFF {
+                    assert_eq!(a.sh.ribbon.blocked_reason(&a.sh.reg, id), Some(a.sh.cat.t(ONLY_RIBBON).as_str()), "{id}");
+                }
+            }
+        });
+        let mut a = EditorApp::new(crate::editor::Editor::start_project().unwrap(), None, "test".into());
+        a.sync_caps_block();
+        assert!(OFF.iter().all(|id| a.sh.ribbon.blocked_reason(&a.sh.reg, id).is_none()));
     }
 }

@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Üstteki {name} katına kadar ölçülür.",
  "level_props.level.plan_sheet": "Plan paftası oluştur",
  "level_props.level.plan_sheet_tip": "Yeni katın planını kendi paftasına yerleştirir. Tek geri alma ikisini de kaldırır.",
+ "level_props.level.copy": "{name} üzerindekileri kopyala",
  "level_props.sheets.pick": "En az bir kat seçin"
 }

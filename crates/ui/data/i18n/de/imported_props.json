@@ -19,6 +19,6 @@
  "imported_props.done": "{key} auf {n} Element(en) gesetzt",
  "imported_props.err.name": "Eigenschaftsname ist leer: nichts geschrieben",
  "imported_props.err.number": "„{text}“ ist keine endliche Zahl: nichts geschrieben",
- "imported_props.err.locked": "Dieser Wert kann hier nicht bearbeitet werden",
+ "imported_props.err.locked": "Dieser Wert kann hier nicht bearbeitet werden. Ändern Sie es in der Quelldatei.",
  "imported_props.err.failed": "Eigenschaft nicht geschrieben: {error}"
 }

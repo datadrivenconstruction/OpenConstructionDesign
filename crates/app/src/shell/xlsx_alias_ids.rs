@@ -105,7 +105,13 @@ impl Drop for PartGuard {
 }
 
 /// Writes `cells` into `book` in place; `read` is the version of the book the Apply came from.
-pub fn write_in_place(book: &Path, read: Option<Stamp>, alias: &HashMap<String, String>, cells: &[IdCell]) -> Wrote {
+pub fn write_in_place(
+    book: &Path,
+    read: Option<Stamp>,
+    alias: &HashMap<String, String>,
+    cells: &[IdCell],
+    model: &Model,
+) -> Wrote {
     if cells.is_empty() {
         return Wrote::Nothing;
     }
@@ -118,7 +124,7 @@ pub fn write_in_place(book: &Path, read: Option<Stamp>, alias: &HashMap<String, 
     }
     let guard = PartGuard(part_of(book));
     let part = guard.0.as_path();
-    let n = match xlsx::write_ids(book, part, alias, cells) {
+    let n = match xlsx::write_ids(book, part, alias, cells, model) {
         Ok(n) => n,
         Err(e) => return Wrote::Failed(e),
     };
@@ -169,7 +175,7 @@ pub fn after_apply(
     ru: bool,
 ) -> AfterApply {
     let (cells, paired, unpaired) = cells(model, book, made, matched);
-    let w = write_in_place(book, read, alias, &cells);
+    let w = write_in_place(book, read, alias, &cells, model);
     let text = status(&w, unpaired, cells.len(), ru);
     let (in_sync, stamp) = match &w {
         Wrote::Done { stamp, .. } => {
@@ -396,7 +402,7 @@ mod tests {
         std::fs::write(&owner, b"owner").unwrap();
         let alias = HashMap::from([("Walls".to_string(), MINE.to_string())]);
         let cells = [IdCell { sheet: "Walls".into(), row: 4, id: 99 }];
-        let w = write_in_place(&p, Stamp::of(&p), &alias, &cells);
+        let w = write_in_place(&p, Stamp::of(&p), &alias, &cells, &ed.model);
         assert_eq!(w, Wrote::Open);
         assert_eq!(std::fs::read(&p).unwrap(), bytes);
         assert!(!part_of(&p).exists());
@@ -417,7 +423,7 @@ mod tests {
         let cells = [IdCell { sheet: "Walls".into(), row: 4, id: 99 }];
         let stamp = Stamp::of(&p);
         let hold = std::fs::OpenOptions::new().read(true).share_mode(0).open(&p).unwrap();
-        assert_eq!(write_in_place(&p, stamp, &alias, &cells), Wrote::Open);
+        assert_eq!(write_in_place(&p, stamp, &alias, &cells, &ed.model), Wrote::Open);
         drop(hold);
         assert_eq!(std::fs::read(&p).unwrap(), bytes);
     }
@@ -430,13 +436,13 @@ mod tests {
         let alias = HashMap::from([("Walls".to_string(), MINE.to_string())]);
         // book row 2 already holds the id of the first wall
         let cells = [IdCell { sheet: "Walls".into(), row: 2, id: 99 }];
-        assert!(matches!(write_in_place(&p, Stamp::of(&p), &alias, &cells), Wrote::Failed(_)));
+        assert!(matches!(write_in_place(&p, Stamp::of(&p), &alias, &cells, &ed.model), Wrote::Failed(_)));
         assert_eq!(std::fs::read(&p).unwrap(), bytes);
         assert!(!part_of(&p).exists());
         // a stale part of an earlier crash is replaced and gone after a good write
         std::fs::write(part_of(&p), b"stale").unwrap();
         let cells = [IdCell { sheet: "Walls".into(), row: 4, id: 99 }];
-        assert!(matches!(write_in_place(&p, Stamp::of(&p), &alias, &cells), Wrote::Done { n: 1, .. }));
+        assert!(matches!(write_in_place(&p, Stamp::of(&p), &alias, &cells, &ed.model), Wrote::Done { n: 1, .. }));
         assert!(!part_of(&p).exists());
         let _ = std::fs::remove_dir_all(p.parent().unwrap());
     }
@@ -451,7 +457,7 @@ mod tests {
         let mut bytes = std::fs::read(&p).unwrap();
         bytes.extend_from_slice(b"  ");
         std::fs::write(&p, &bytes).unwrap();
-        assert!(matches!(write_in_place(&p, old, &alias, &cells), Wrote::Failed(_)));
+        assert!(matches!(write_in_place(&p, old, &alias, &cells, &ed.model), Wrote::Failed(_)));
         assert_eq!(std::fs::read(&p).unwrap(), bytes);
     }
 

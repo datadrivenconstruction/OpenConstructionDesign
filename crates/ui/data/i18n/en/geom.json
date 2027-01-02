@@ -50,6 +50,7 @@
  "geom.top_reset": "Height set: the sloped top became flat · Ctrl+Z restores it",
  "geom.mesh_not_prism": "Height is not editable: stretching this shape would distort it. Make it editable or use the mesh tools.",
  "geom.make_editable": "Make editable",
+ "geom.from_shape": "This element is a finished shape without type or layer sizes. To change its sizes, choose “{cmd}”.",
  "geom.make_editable_tip": "Adds a native element when the mesh is recognized with confidence; the mesh stays unless Replace meshes was picked in the convert window. Ctrl+Z undoes.",
  "geom.converted": "Converted to an editable element · Ctrl+Z undoes",
  "geom.no_fit": "No confident match with a native element: nothing changed. Review it in the conversion window.",

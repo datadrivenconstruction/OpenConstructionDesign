@@ -162,6 +162,26 @@ impl Drawings {
         })
     }
 
+    /// Whole drawing `i`: scaled by `k` and turned by `rot` about `f`, which then lands on `t`.
+    /// One undo step.
+    pub(super) fn place_whole(&mut self, i: usize, f: V2, k: f64, rot: f64, t: V2) {
+        let Some(d) = self.list.get_mut(i) else {
+            return;
+        };
+        self.steps.push(Step::geometry(d));
+        d.mark_edited();
+        d.u.scale((f.x, f.y), k);
+        d.unit *= k;
+        d.offset = f + (d.offset - f) * k;
+        let s = t - f;
+        if rot != 0.0 || s.len() > 0.0 {
+            d.u.transform((f.x, f.y), rot, (s.x, s.y));
+            (d.offset, d.rot) = super::compose_xf(d.offset, d.rot, f, rot, s);
+        }
+        self.recog = None;
+        self.touch();
+    }
+
     /// Keep the one picked line as the reference length.
     pub fn set_reference(&mut self) -> Result<String, String> {
         let Some(((k, _), len)) = self.picked_line_len() else {
@@ -212,8 +232,15 @@ impl Drawings {
             return Err(tr("dlg.dw.st.nothing_picked"));
         };
         let base = base.unwrap_or_else(|| self.pivot(r.drawing, Some(&pk)));
+        let n = pk.len();
         self.pick = Some((r.drawing, pk));
-        let out = self.apply_scale(base, target / r.len, copy);
+        let k = target / r.len;
+        let out = if whole && !copy && k.is_finite() && k > 0.0 && (k - 1.0).abs() >= 1e-12 {
+            self.place_whole(r.drawing, base, k, 0.0, base);
+            Ok(crate::tr("dwgmir.st.scaled", &[("n", &n.to_string())]))
+        } else {
+            self.apply_scale(base, k, copy)
+        };
         if out.is_ok() {
             self.edit.xform.reference = None;
         }
@@ -222,7 +249,8 @@ impl Drawings {
 
     /// Mirror and scale controls of the layers window. Returns a status line.
     pub fn xform_ui(&mut self, ui: &mut egui::Ui, units: Units) -> Option<String> {
-        self.xform_ui_in(ui, units, crate::ui_is_ru())
+        let said = self.align_ui(ui, units);
+        self.xform_ui_in(ui, units, crate::ui_is_ru()).or(said)
     }
 
     /// Typed length (project units, numbers in the locale `mark`) → metres; `None` when it does
@@ -644,6 +672,49 @@ mod tests {
         assert!(near(u.texts[0].height, 3.0 * before.texts[0].height));
         assert!(near(u.closed[0].pts[1].0, 18.0));
         assert!(near(u.closed[1].circle.unwrap(), 1.5));
+    }
+
+    #[test]
+    fn scaling_the_whole_drawing_takes_its_pictures_along() {
+        let (mut ed, mut ds) = setup();
+        let d = &mut ds.list[0];
+        d.u.images.push(ddc_io::drawing_model::UImage {
+            layer: "0".into(),
+            corners: [(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0)],
+            uv: [(0.0, 0.0), (1.0, 1.0)],
+            path: "scan.png".into(),
+            data: Default::default(),
+        });
+        d.u.inserts.push(ddc_io::drawing_model::UInsert {
+            name: "Door".into(),
+            layer: "0".into(),
+            pos: (2.0, 1.0),
+            rotation: 0.0,
+            size: (0.9, 0.1),
+            center: (2.5, 1.0),
+            attribs: vec![],
+        });
+        d.offset = v2(10.0, 20.0);
+        set_ref(&mut ds);
+        let (cur, before) = (len_of(&ds), ds.list[0].u.clone());
+        // three times as large about (1, 0): x -> 3x - 2, y -> 3y
+        ds.apply_scale_by_reference(Some(v2(1.0, 0.0)), cur * 3.0, true, false).unwrap();
+        let d = &ds.list[0];
+        let at = |p: (f64, f64), x: f64, y: f64| assert!(near(p.0, x) && near(p.1, y), "{p:?}");
+        at(d.u.lines[0].b, 7.0, 3.0);
+        at(d.u.images[0].corners[0], -2.0, 0.0);
+        at(d.u.images[0].corners[2], 10.0, 9.0);
+        at(d.u.inserts[0].pos, 4.0, 3.0);
+        at(d.u.inserts[0].center, 5.5, 3.0);
+        at(d.u.inserts[0].size, 2.7, 0.3);
+        // a point of the file is found again: metres per unit and offset follow
+        assert!(near(d.unit, 3.0), "{}", d.unit);
+        at((d.offset.x, d.offset.y), 28.0, 60.0);
+        ds.sync_undo(&mut ed);
+        ed.undo();
+        ds.sync_undo(&mut ed);
+        assert_eq!(ds.list[0].u, before);
+        assert!(near(ds.list[0].unit, 1.0) && near(ds.list[0].offset.x, 10.0));
     }
 
     #[test]

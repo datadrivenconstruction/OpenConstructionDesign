@@ -1,0 +1,19 @@
+# The type windows, Replace type, the names of all types.
+size 1366x900
+sample-demo office
+panel-demo fill
+frames 8
+panel-demo wall-type
+shot wall.png
+panel-demo close
+panel-demo member-type
+shot member.png
+panel-demo close
+panel-demo replace
+shot replace.png
+panel-demo close
+panel-demo replace-pinned
+shot replace_pinned.png
+panel-demo close
+panel-demo names
+shot names.png

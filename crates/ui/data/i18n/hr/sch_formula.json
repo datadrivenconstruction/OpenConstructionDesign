@@ -185,5 +185,7 @@
  "sch.group_fold": "Sažmi grupu",
  "sch.group_unfold": "Proširi grupu",
  "sch.partial_tip": "Djelomični zbroj: samo {n} od {m} redaka ima vrijednost. Bez vrijednosti: {rows}",
- "sch.partial_total": "{total} ({n} od {m})"
+ "sch.partial_total": "{total} ({n} od {m})",
+ "sch.f.empty_zero": "Računato kao nula, nema vrijednosti u: {cols}",
+ "sch.f.empty_note": "Ćelije koje praznu vrijednost računaju kao nulu: {n}"
 }

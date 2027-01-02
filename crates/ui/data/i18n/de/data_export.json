@@ -58,5 +58,10 @@
  "data_export.dwgpick.layer": "Layer {layer}: gewählte Objekte {n}",
  "data_export.info.doc_lang_ui": "Wie die Oberfläche",
  "data_export.info.doc_lang": "Zeichnungssprache",
- "data_export.info.length_unit": "Längeneinheit (IFC)"
+ "data_export.info.length_unit": "Längeneinheit (IFC)",
+ "data_export.links_left": "Verknüpfte Modelle sind nicht in der Datei: {names}",
+ "data_export.left.items": "Nicht geschrieben: {what}",
+ "data_export.left.rebar": "Bewehrungssätze nicht geschrieben: {n}",
+ "data_export.left.cut": "Schnitt nicht geschrieben: {what}",
+ "data_export.left.open": "Körper nicht geschlossen: {what}"
 }

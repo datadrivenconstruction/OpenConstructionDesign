@@ -10,6 +10,7 @@
 //! No UI toolkit here: the module is driven by `Input` and read through `Interaction::scope`.
 
 pub mod adapter;
+mod hint_steps;
 pub mod hints;
 pub mod host;
 pub mod hotset;
@@ -25,6 +26,7 @@ pub mod sessions;
 #[cfg(test)]
 mod tests;
 
+use crate::fault::Said as _;
 pub use adapter::{PlanAdapter, SectionAdapter, View3dAdapter, ViewAdapter};
 pub use hotset::{HotSet, SCOPE_TABLE};
 pub use input::{Btn, Input, Key, Mods, P};
@@ -90,6 +92,11 @@ impl Interaction {
             Some(s) => s.draws(),
             None => self.held.unwrap_or(false),
         }
+    }
+
+    /// A session is taken out for its input (`drive`, `with`): `get` finds none meanwhile.
+    pub(crate) fn at_input(&self) -> bool {
+        self.session.is_none() && self.held.is_some()
     }
 
     /// The session at its input disarmed (`Editor::set_mode`): it no longer draws.
@@ -242,16 +249,20 @@ impl Interaction {
         if let Some((_, v)) = &mut ed.ix.rec {
             v.push(i);
         }
+        if matches!(i, Input::Click(_, Btn::Right)) && !ed.chain().is_empty() && sessions::arch::wall_kind(ed).is_some() {
+            return Self::end_walls(ed);
+        }
         // the right button finishes the chain in progress, as Enter does; with none it is the
         // view's context menu and never reaches the tools
         let i = match i {
             Input::Click(_, Btn::Right) if !ed.chain().is_empty() => Input::Key(Key::Enter, Mods::NONE),
             // Space with nothing typed ends the chain too; typed values keep their spaces, and a
-            // tool that flips or marks edges with Space keeps it
+            // tool that flips or marks edges with Space (a wall, a beam, a roof) keeps it
             Input::Char(' ')
                 if !ed.chain().is_empty()
                     && ed.typed_text().is_none()
-                    && !ed.model_tool().is_some_and(crate::tools::space_is_own) =>
+                    && !ed.model_tool().is_some_and(crate::tools::space_is_own)
+                    && !(sessions::arch::wall_kind(ed).is_some() && !ed.tool.curtain) =>
             {
                 Input::Key(Key::Enter, Mods::NONE)
             }
@@ -307,6 +318,25 @@ impl Interaction {
         }
     }
 
+    /// The right button in a chain of walls: a typed wall is built first, a refused entry stays to
+    /// be corrected, an arc without its last point is dropped.
+    fn end_walls(ed: &mut Editor) {
+        let rec = ed.ix.rec.take();
+        let typed = !ed.wall_draft().input.trim().is_empty();
+        let enter = Input::Key(Key::Enter, Mods::NONE);
+        Self::update(ed, enter);
+        if ed.wall_draft().input.is_empty() {
+            if typed && !ed.chain().is_empty() {
+                Self::update(ed, enter);
+            }
+            if ed.tool.arc && !ed.tool.spline && !ed.chain().is_empty() {
+                ed.reset_draft();
+                Self::refresh(ed);
+            }
+        }
+        ed.ix.rec = rec;
+    }
+
     /// Recompute the scope from the editor flags after a change outside `update` (ribbon command).
     /// A new scope starts a new Esc run: an Esc before the command does not count toward its reset.
     pub fn refresh(ed: &mut Editor) {
@@ -345,7 +375,7 @@ impl Interaction {
                 match s.commit(&Cx { ed: &*ed, now_ms }) {
                     Ok(rec) => {
                         if let Err(e) = ed.apply_ext(rec) {
-                            ed.say(Severity::Error, e.to_string());
+                            ed.say(Severity::Error, e.in_words());
                         }
                     }
                     Err(r) => refuse(ed, &r),
@@ -376,6 +406,9 @@ impl Interaction {
         if let Some(s) = &ed.ix.session {
             s.preview(&Cx { ed, now_ms: ed.ix.now_ms }, &mut out);
         }
+        // what an open type window would change
+        out.0.extend(crate::shell::panels::live_preview::prims());
+        out.0.extend(crate::shell::panels::layer_draft::prims());
         out
     }
 }

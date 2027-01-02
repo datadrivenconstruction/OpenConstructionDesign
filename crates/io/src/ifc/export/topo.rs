@@ -370,6 +370,27 @@ pub(super) fn map_conversion(c: &mut Ctx, model: &Model, context: u32, len_unit:
     );
 }
 
+/// Model points with their real coordinates, on the site: the evidence behind the map conversion.
+/// Left out like the conversion itself when the site names no system.
+pub(super) fn survey_pset(c: &mut Ctx, model: &Model, site: u32) {
+    let (Ok(points), Ok(sp)) = (model.survey_points(), model.site()) else { return };
+    if points.is_empty() || (sp.crs_code.trim().is_empty() && sp.crs_name.trim().is_empty()) {
+        return;
+    }
+    let mut rows = vec![];
+    for (i, p) in points.iter().enumerate() {
+        let mut row = |n: &str, v: String| rows.push((format!("Point{}.{n}", i + 1), v));
+        if !p.name.trim().is_empty() {
+            row("Name", format!("IFCLABEL({})", text(p.name.trim())));
+        }
+        for (n, v) in [("X", p.at.0), ("Y", p.at.1), ("Z", p.at.2), ("Eastings", p.real.0), ("Northings", p.real.1), ("Height", p.real.2)] {
+            row(n, format!("IFCLENGTHMEASURE({})", real(v)));
+        }
+    }
+    let fields: Vec<(&str, String)> = rows.iter().map(|(n, v)| (n.as_str(), v.clone())).collect();
+    pset(c, "survey-pset", 0, crate::ifc::SURVEY_SET, site, &fields);
+}
+
 /// Site name from the site properties, "Site" by default.
 pub(super) fn site_name(model: &Model) -> String {
     model

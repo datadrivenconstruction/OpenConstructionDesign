@@ -26,5 +26,7 @@
  "off_why.in_use": "Este în uz",
  "off_why.unsaved": "Salvați mai întâi",
  "off_why.read_end": "Citiți mai întâi textul până la capăt",
- "off_why.read_width": "Lărgiți fereastra pentru a vedea tot textul"
+ "off_why.read_width": "Lărgiți fereastra pentru a vedea tot textul",
+ "off_why.no_sheet": "Deschideți mai întâi o planșă",
+ "off_why.no_set": "Nu există încă un set de planșe"
 }

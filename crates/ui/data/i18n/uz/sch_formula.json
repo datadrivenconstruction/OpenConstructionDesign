@@ -62,7 +62,7 @@
  "sch.cat.ceilings": "Shiftlar",
  "sch.cat.stairs": "Zinalar",
  "sch.cat.railings": "Panjaralar",
- "sch.cat.mep_runs": "MEP liniyalari",
+ "sch.cat.mep_runs": "MEP trassalari",
  "sch.cat.components": "Komponentlar",
  "sch.cat.rebar": "Armatura",
  "sch.cat.ramps": "Panduslar",
@@ -185,5 +185,7 @@
  "sch.group_fold": "Guruhni yig'ish",
  "sch.group_unfold": "Guruhni yoyish",
  "sch.partial_tip": "Qisman jami: {m} qatordan faqat {n} tasida qiymat bor. Qiymatsiz: {rows}",
- "sch.partial_total": "{total} ({n} / {m})"
+ "sch.partial_total": "{total} ({n} / {m})",
+ "sch.f.empty_zero": "Nol deb hisoblandi, qiymat yo‘q: {cols}",
+ "sch.f.empty_note": "Bo‘sh qiymatni nol deb hisoblagan kataklar: {n}"
 }

@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "3D में कमरे दिखाएँ",
  "plan.hud.axes_tip": "पूर्ण अक्ष देखने के लिए {key} दबाए रखें",
  "status.axes_full.on": "पूर्ण अक्ष चालू",
- "status.axes_full.off": "पूर्ण अक्ष बंद"
+ "status.axes_full.off": "पूर्ण अक्ष बंद",
+ "status.snaps.on": "ऑब्जेक्ट स्नैप चालू",
+ "status.snaps.off": "ऑब्जेक्ट स्नैप बंद"
 }

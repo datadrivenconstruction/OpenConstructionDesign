@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "坐标系名称",
  "data_export.info.crs_vertical": "垂直基准",
  "data_export.web.saved": "已下载：{file}",
- "data_export.web.desktop": "浏览器中尚不可用：请使用桌面版程序"
+ "data_export.web.desktop": "浏览器中尚不可用：请使用桌面版程序",
+ "data_export.links_left": "文件中不包含链接模型：{names}",
+ "data_export.left.items": "未写出：{what}",
+ "data_export.left.rebar": "未写出的钢筋组：{n}",
+ "data_export.left.cut": "未写出开洞：{what}",
+ "data_export.left.open": "实体未闭合：{what}"
 }

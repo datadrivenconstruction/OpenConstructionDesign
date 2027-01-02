@@ -423,7 +423,7 @@ impl Mats {
 
     /// Own weight of a member, kN/m.
     pub(super) fn line_weight(&self, shape: &MemberShape, material: &str) -> f64 {
-        shape.area() * self.rho(material, MEMBER_UNKNOWN)
+        shape.area() * ddc_geom::steel::rolled::fillet_factor(shape) * self.rho(material, MEMBER_UNKNOWN)
     }
 
     /// kN/m3 of a layer.

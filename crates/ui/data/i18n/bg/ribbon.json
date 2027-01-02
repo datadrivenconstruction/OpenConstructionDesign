@@ -6,5 +6,7 @@
  "ribbon.types.none": "В този проект още няма типове",
  "ribbon.types.wall": "Типове стени",
  "ribbon.types.window": "Типове прозорци",
- "ribbon.unpin": "Премахни от лентата за бърз достъп"
+ "ribbon.unpin": "Премахни от лентата за бърз достъп",
+ "ribbon.types.no_size": "Типът {name} още няма размер: новите елементи вземат {size}",
+ "ribbon.types.gone": "Типът {name} вече не е в проекта: инструментът използва {other}"
 }

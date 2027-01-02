@@ -4,6 +4,7 @@
 //! place is `EditorApp::run_as`, so every route (ribbon, palette, shortcut, command line) gets it.
 use super::EditorApp;
 use crate::status::Severity;
+use std::collections::HashSet;
 
 /// What a command can change that a person would see: the model, the status line, the toasts,
 /// the selection, the running tool, the view and the windows the command may open.
@@ -20,10 +21,26 @@ pub(super) struct Probe {
     command: Option<&'static str>,
     armed: (bool, bool),
     view: (bool, bool, String),
+    /// A sheet and a drafting view cover the plan and 3D without changing either.
+    over: (Option<i64>, Option<i64>),
     /// What hide, isolate and reveal change: it is in no other field.
     hidden: crate::isolate::VisKey,
-    windows: [bool; 7],
+    /// The same of the 3D view alone: its saved view and categories.
+    hidden_3d: (u64, bool),
+    windows: [bool; 10],
     dirty: bool,
+}
+
+/// A «changed nothing» message until a whole frame has shown that no window came with it.
+pub(crate) struct Doubt {
+    seq: u64,
+    before: Option<String>,
+    waited: bool,
+}
+
+fn windows_shown(ctx: &egui::Context) -> HashSet<egui::Id> {
+    let window = |l: egui::LayerId| (l.order == egui::Order::Middle).then_some(l.id);
+    ctx.memory(|m| m.areas().visible_layer_ids().into_iter().filter_map(window).collect())
 }
 
 fn selection_hash(sel: &[crate::editor::Sel]) -> u64 {
@@ -45,7 +62,9 @@ pub(super) fn probe(a: &EditorApp) -> Probe {
         command: a.active_command(),
         armed: (a.ed.tool_armed(), a.ed.opening_mode),
         view: (a.view3d, a.section.is_some(), a.layout.to_string()),
+        over: (crate::sheet_view::active(), crate::drafting_view::active()),
         hidden: a.plan.b.vis.key(),
+        hidden_3d: (a.view.nav.hidden_rev, a.view.nav.temp.is_some()),
         windows: [
             crate::ui_kit::modal_up(),
             a.settings_open,
@@ -54,6 +73,9 @@ pub(super) fn probe(a: &EditorApp) -> Probe {
             a.warnings_open,
             a.sh.palette.open,
             a.level_edit.is_some(),
+            a.wall_edit.is_some(),
+            a.curtain_edit.is_some(),
+            crate::roof_edge_ui::window_open(),
         ],
         dirty: a.ed.is_dirty(),
     }
@@ -74,11 +96,13 @@ pub(super) fn idle(a: &EditorApp, id: &str) -> Option<String> {
         "view.reveal_3d" => {
             let (n, v) = (&a.view.nav, &a.plan.b.vis);
             let shown = n.temp.is_none() && n.view_hidden.is_empty() && !v.temp_on();
-            if !(shown && v.parts.is_empty() && v.links.is_empty()) {
+            let kept = || a.ed.model.view_hidden(ddc_model::ViewKey::ThreeD).is_ok_and(|h| !h.is_empty());
+            if !(shown && v.parts.is_empty() && v.links.is_empty()) || !n.rule_hidden().is_empty() || kept() {
                 return None;
             }
             return Some(a.sh.cat.tf("cmd_noeffect.hidden", &[("name", a.label(id).as_str())]));
         }
+        _ if id == super::status_bar::perf_cmd(a.view.gfx.level) && a.prefs.gfx_level == a.view.gfx.level.key() => "off_why.done",
         _ if id == super::status_bar::style_cmd(a.view.nav.style) && style_in_sight(a) => "off_why.done",
         _ => crate::ai::ui::idle_why(a, id)?,
     };
@@ -163,7 +187,7 @@ impl EditorApp {
             "arch.room" => "room",
             _ => return,
         };
-        if was_active || self.active_command() != Some(id.as_str()) {
+        if was_active || !self.is_running(&id) {
             return;
         }
         let view = crate::view_gfx_ui::active_view(self);
@@ -186,7 +210,30 @@ impl EditorApp {
         let (key, args) = self.no_effect_reason(id);
         let args: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
         let msg = self.sh.cat.tf(key, &args);
+        let before = self.ed.status.clone();
         self.ed.say(Severity::Refusal, msg);
+        self.chrome.doubt = Some(Doubt { seq: self.ed.status_seq, before, waited: false });
+    }
+
+    /// Once per frame, after the windows are drawn: a command that opened one did something,
+    /// whichever module the window belongs to. False: the message still waits for its frame.
+    pub(super) fn settle_doubt(&mut self, ctx: &egui::Context) -> bool {
+        let now = windows_shown(ctx);
+        let Some(d) = self.chrome.doubt.take().filter(|d| d.seq == self.ed.status_seq) else {
+            self.chrome.windows = now;
+            return true;
+        };
+        if now.difference(&self.chrome.windows).next().is_some() {
+            self.ed.status = d.before;
+            self.chrome.seen_seq = self.ed.status_seq;
+            self.last_status = self.ed.status.clone();
+        } else if !d.waited {
+            self.chrome.doubt = Some(Doubt { waited: true, ..d });
+            ctx.request_repaint();
+            return false;
+        }
+        self.chrome.windows = now;
+        true
     }
 }
 
@@ -204,6 +251,48 @@ mod tests {
     fn room(a: &mut crate::shell::EditorApp) -> i64 {
         crate::modify_tools::tests::walls(&mut a.ed, &[((0.0, 0.0), (4.0, 0.0))]);
         a.ed.walls[0].id
+    }
+
+    /// The wall tool started by its structural button, then covered: the button brings the plan
+    /// back, keeps the corners drawn so far and says nothing.
+    #[test]
+    fn a_running_tool_pressed_again_under_a_sheet_comes_forward_in_silence() {
+        for (id, d3) in [("str.wall", false), ("arch.wall", false), ("mep.duct", false), ("mep.duct", true)] {
+            let mut a = app();
+            let sheet = a.ed.model.add_sheet(&ddc_model::SheetDef::new("A-1", "Plan")).unwrap();
+            let draft = a.ed.model.add_drafting("D", 20.0).unwrap();
+            a.view3d = d3;
+            assert!(a.run(id));
+            if id == "str.wall" {
+                a.ed.handle(crate::wall_tool::Event::Click(ddc_geom::v2(1.0, 1.0)));
+            }
+            let (seq, step) = (a.ed.status_seq, a.step_hint());
+            for on_sheet in [true, false] {
+                if on_sheet {
+                    crate::sheet_view::open(sheet);
+                } else {
+                    crate::drafting_view::open(draft);
+                }
+                assert!(a.run(id));
+                let covered = (crate::sheet_view::active(), crate::drafting_view::active());
+                assert_eq!(covered, (None, None), "{id}, 3D {d3}: still covered");
+                assert_eq!((a.view3d, a.step_hint()), (d3, step.clone()), "{id}");
+                assert_eq!(a.ed.status_seq, seq, "{id}, 3D {d3}: {:?}", a.ed.status);
+            }
+        }
+    }
+
+    /// A sheet that gives way is an effect of whatever command did it.
+    #[test]
+    fn the_sheet_and_the_drafting_view_are_in_the_probe() {
+        let mut a = app();
+        let sheet = a.ed.model.add_sheet(&ddc_model::SheetDef::new("A-1", "Plan")).unwrap();
+        let bare = super::probe(&a);
+        crate::sheet_view::open(sheet);
+        let covered = super::probe(&a);
+        assert!(bare != covered);
+        crate::sheet_view::deactivate();
+        assert!(bare == super::probe(&a));
     }
 
     /// A selection command with nothing selected that does nothing says so and what to do.
@@ -256,6 +345,56 @@ mod tests {
         assert_eq!(a.ed.status_seq, seq, "{:?}", a.ed.status);
     }
 
+    fn frame(a: &mut crate::shell::EditorApp, ctx: &egui::Context, t: f64) {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 768.0));
+        let input = egui::RawInput { screen_rect: Some(screen), time: Some(t), ..Default::default() };
+        let _ = ctx.run(input, |c| a.ui(c, None));
+    }
+
+    /// Edit wall and barrel vault: the window is known before it is drawn.
+    #[test]
+    fn edit_wall_and_barrel_vault_open_their_window_without_a_warning() {
+        for id in ["mod.wall_edit", "arch.roof_barrel"] {
+            let mut a = app();
+            let w = room(&mut a);
+            let layer = ddc_model::LayerSpec { material: "concrete".into(), thickness: 0.2 };
+            a.ed.model.add_slab_type("Vault 200", &[layer]).unwrap();
+            a.ed.selection = vec![Sel::Wall(w)];
+            let seq = a.ed.status_seq;
+            assert!(a.run(id));
+            assert!(a.wall_edit.is_some() || crate::roof_edge_ui::window_open(), "{id}: no window");
+            assert_eq!(a.ed.status_seq, seq, "{id}: {:?}", a.ed.status);
+        }
+    }
+
+    /// Whatever window comes with the command, the warning goes before it becomes a toast; with
+    /// no window it becomes one.
+    #[test]
+    fn a_warning_never_stands_beside_a_window_that_just_opened() {
+        for opens in [true, false] {
+            let mut a = app();
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            for i in 0..3 {
+                frame(&mut a, &ctx, 1.0 + f64::from(i) * 0.1);
+            }
+            a.ed.status = Some("before".into());
+            frame(&mut a, &ctx, 1.4);
+            let toasts = a.sh.toasts.history.len();
+            // the message is given first; the window the probe does not know is seen when drawn
+            a.explain_no_effect("mod.join", Some(&super::probe(&a)), false);
+            let warned = a.ed.status.clone();
+            assert_ne!(warned.as_deref(), Some("before"));
+            a.clash.open = opens;
+            for i in 0..3 {
+                frame(&mut a, &ctx, 1.5 + f64::from(i) * 0.1);
+            }
+            let want = if opens { Some("before".to_string()) } else { warned };
+            assert_eq!(a.ed.status, want, "a window opened: {opens}");
+            assert_eq!(a.sh.toasts.history.len() - toasts, usize::from(!opens), "a window opened: {opens}");
+        }
+    }
+
     /// A command with nothing to work on names itself and the reason, and does not run.
     #[test]
     fn a_command_with_nothing_to_do_says_why() {
@@ -279,6 +418,9 @@ mod tests {
         let mut a = app();
         a.view.gfx.apply_level(ddc_render::graphics::PerfLevel::Speed);
         assert!(super::idle(&a, "view.gfx_auto").is_none(), "another level is in force");
+        a.prefs.gfx_level = "speed".into();
+        assert!(super::idle(&a, "view.gfx_speed").is_some(), "the level in force");
+        assert!(super::idle(&a, "view.gfx_quality").is_none());
         a.view.nav.set_view_hidden([Sel::Wall(1)].into_iter().collect());
         assert!(super::idle(&a, "view.reveal_3d").is_none(), "an element is hidden");
     }
@@ -304,6 +446,22 @@ mod tests {
         a.view.section_box = Some(ddc_render::Aabb { min, max });
         assert!(a.run("view.section_caps"));
         assert_ne!(a.view.nav.caps, caps);
+    }
+
+    /// What "Apply to view" hid has a way back.
+    #[test]
+    fn reveal_brings_back_what_apply_to_view_hid() {
+        let mut a = app();
+        let w = room(&mut a);
+        a.ed.selection = vec![Sel::Wall(w)];
+        assert!(a.run("mod.hide"));
+        assert!(a.run("mod.apply_hide"));
+        let view = crate::view_gfx_ui::active_view(&a);
+        assert!(crate::view_gfx_ui::layer(&a.ed, view).hide.contains(&Sel::Wall(w)));
+        let seq = a.ed.status_seq;
+        assert!(a.run("mod.reveal"));
+        assert!(!crate::view_gfx_ui::layer(&a.ed, view).hide.contains(&Sel::Wall(w)), "the wall stays hidden for good");
+        assert_eq!(a.ed.status_seq, seq, "{:?}", a.ed.status);
     }
 
     /// Reveal after hide and isolate changes the view: no refusal. With nothing hidden it says
@@ -347,6 +505,19 @@ mod tests {
         a.ed.reload().unwrap();
         assert!(a.run("arch.wall"));
         let want = a.sh.cat.tf("cmd_noeffect.cat_hidden", &[("name", a.label("arch.wall").as_str())]);
+        assert_eq!(a.ed.status.as_deref(), Some(want.as_str()));
+    }
+
+    #[test]
+    fn the_structural_wall_warns_of_a_hidden_category_too() {
+        let mut a = app();
+        let v = crate::view_gfx_ui::active_view(&a);
+        a.ed.model.set_view_category_visible(v, "wall", false).unwrap();
+        a.ed.reload().unwrap();
+        a.ed.set_mode(crate::wall_tool::Mode::Select);
+        crate::interact::Interaction::refresh(&mut a.ed);
+        assert!(a.run("str.wall"));
+        let want = a.sh.cat.tf("cmd_noeffect.cat_hidden", &[("name", a.label("str.wall").as_str())]);
         assert_eq!(a.ed.status.as_deref(), Some(want.as_str()));
     }
 

@@ -51,7 +51,7 @@ fn draws_now(ed: &Editor, k: Special) -> bool {
         Special::Text => crate::annot_text::armed_command().is_some(),
         Special::Solid => crate::solid_tools::armed_command(ed).is_some(),
         Special::Mass => ed.mass.as_ref().is_some_and(|m| m.cmd.in_plan()),
-        Special::Topo => ed.topo.tool.is_some_and(|t| t != crate::topo::Tool::Edit),
+        Special::Topo => ed.topo.tool.is_some_and(|t| !matches!(t, crate::topo::Tool::Edit | crate::topo::Tool::Survey)),
         Special::Sketch => true,
         Special::Clip | Special::Shape | Special::RoofEdge => false,
     }

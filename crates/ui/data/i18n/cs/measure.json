@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "Řetěz bodů",
  "measure.orphan": "Ztracená reference",
  "measure.not_planar": "Plochy nejsou rovnoběžné",
- "measure.unsupported": "Toto nelze změřit",
+ "measure.unsupported": "Toto nelze změřit. Vyberte jiný prvek.",
  "cmd.ann.measure_distance": "Změřit vzdálenost",
  "cmd.ann.measure_gap": "Změřit mezeru mezi plochami",
  "cmd.ann.measure_angle": "Změřit úhel",

@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "מרווח שווה",
  "curtain_edit.cwe.line_v": "הוסף קו אנכי",
  "curtain_edit.cwe.line_h": "הוסף קו אופקי",
+ "curtain_edit.cwe.locked": "הקו נעול, שחררו את הנעילה כדי להזיז אותו",
  "curtain_edit.cwe.line_hint": "לחץ על לוח כדי להוסיף קו, לחץ על קו כדי להסיר אותו",
  "curtain_edit.cwe.segment": "קטע: {dir} קו {line} · {idx}",
  "curtain_edit.cwe.dir.v": "אנכי",
@@ -41,9 +42,9 @@
  "curtain_edit.cwe.no_segment": "אין קטע {seg}",
  "curtain_edit.cwe.grid_line": "קו רשת ב-{at} נמצא מחוץ לקיר או חופף לקו אחר",
  "curtain_edit.cwe.line_border": "הקו {line} הוא גבול או שאינו קיים",
- "curtain_edit.cwe.line_move": "לא ניתן להזיז את הקו {line} ל-{at}",
+ "curtain_edit.cwe.line_move": "לא ניתן להזיז את הקו {line} ל-{at}. בחרו מקום בין הקווים הסמוכים.",
  "curtain_edit.cwe.tilt": "הנטייה חייבת להיות בתוך ±60°",
- "curtain_edit.cwe.border_remove": "לא ניתן להסיר קטעי גבול",
+ "curtain_edit.cwe.border_remove": "לא ניתן להסיר קטעי גבול. בחרו מקטע פנימי.",
  "curtain_edit.cwe.segment_present": "הקטע {seg} כבר קיים",
  "curtain_edit.cwe.no_line": "אין קו {line}",
  "curtain_edit.cwe.not_adjacent": "התאים אינם צמודים",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "פאנל דלת חייב להגיע לתחתית הקיר",
  "curtain_edit.cw.frame_default": "ברירת מחדל (אלומיניום)",
  "curtain_edit.cw.frame_material": "חומר המסגרת",
- "curtain_edit.cw.frame_material_hint": "חומר ההפרדות והמסגרת; ברירת המחדל מציגה אלומיניום"
+ "curtain_edit.cw.frame_material_hint": "חומר ההפרדות והמסגרת; ברירת המחדל מציגה אלומיניום",
+ "curtain_edit.cw.regrid": "קווי הרשת שנערכו ידנית הוחלפו ({what}); עריכות ידניות שהוסרו: {n}"
 }

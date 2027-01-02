@@ -174,7 +174,7 @@ fn walk(ed: &mut Editor, step: &mut dyn FnMut(u64, u64, &str) -> bool) -> Result
         parts.sort_by_key(|(k, q)| (*k, q.target));
         for (kind, q) in parts {
             let void = q.target.cat == Cat::Ext(EXT_SOLID) && q.tag == crate::solid_scene::TAG_VOID;
-            if void || q.is_empty() {
+            if void || q.is_empty() || scene3d::stands_in(&ed.model, q.target) {
                 continue;
             }
             let b = out.body(kind, Some(q.target), *lv);

@@ -7,5 +7,15 @@
  "sheets.dup.none": "Откройте лист, чтобы дублировать его",
  "sheets.dup.copy": "копия",
  "cmd.view.sheet_duplicate.short": "Дублировать лист",
- "cmd.view.sheet_duplicate_title.short": "Дублировать штамп"
+ "cmd.view.sheet_duplicate_title.short": "Дублировать штамп",
+ "sheets.move.to": "Перенести на лист",
+ "sheets.move.done": "Перенесено на лист {number}",
+ "sheets.overlap": "Лист {number}: свободного места нет, легло поверх имеющегося",
+ "sheets.split.sheets": "На новые листы",
+ "sheets.rev.also": "Ещё листы с этой ревизией, которые тоже переименуются: {n}",
+ "sheets.rev.renamed": "Ревизия переименована на листах: {n}. Отмените, если она уже отправлена.",
+ "sheets.rev.left": "Без изменений, там есть более поздняя ревизия: {sheets}.",
+ "sheets.rev.shared": "Облако на виде, общем с листом {sheets}, сохраняет марку: на том листе под ней своя ревизия.",
+ "sheets.print.markups": "Открытые замечания",
+ "sheets.print.levels_missing": "Нет листа с планом: {levels}"
 }

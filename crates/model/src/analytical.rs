@@ -132,6 +132,8 @@ pub struct Analytical {
     pub node_keys: Vec<String>,
     /// How each `an_override` row was used.
     pub overrides: Vec<crate::analytical_keys::OverrideUse>,
+    /// Density of every material in use, the one weights are worked out with.
+    pub densities: BTreeMap<String, Option<crate::MassDensity>>,
 }
 
 fn adjs(db: &Connection) -> Result<HashMap<(String, i64), AnalyticalAdj>, Error> {
@@ -629,6 +631,7 @@ pub(crate) fn build(db: &Connection, tol: Tolerances) -> Result<Analytical, Erro
         issues,
         node_keys: vec![],
         overrides: vec![],
+        densities: BTreeMap::new(),
     };
     crate::analytical_keys::assign(&mut a);
     crate::analytical_keys::apply(db, &mut a, &ovs, tol)?;
@@ -656,17 +659,6 @@ fn r6(x: f64) -> f64 {
 impl Analytical {
     /// Plain JSON: nodes, members, panels, supports, sections, materials, issues (1-based numbers).
     pub fn to_json(&self) -> J {
-        let mut mats: BTreeMap<String, Option<f64>> = BTreeMap::new();
-        for m in self
-            .members
-            .iter()
-            .map(|m| &m.material)
-            .chain(self.panels.iter().map(|p| &p.material))
-        {
-            if !m.is_empty() {
-                mats.insert(m.clone(), crate::struct_ext::density(m));
-            }
-        }
         let ids = |v: &[usize]| v.iter().map(|n| n + 1).collect::<Vec<_>>();
         let mask = |r: &[bool; 6], on: char, off: char| -> String {
             r.iter().map(|x| if *x { on } else { off }).collect()
@@ -714,8 +706,9 @@ impl Analytical {
                 "centroid": [s.props.centroid.x, s.props.centroid.y],
                 "shear_center": [s.props.shear_center.x, s.props.shear_center.y]
             })).collect::<Vec<_>>(),
-            "materials": mats.into_iter().map(|(n, d)| json!({ "name": n, "density": d }))
-                .collect::<Vec<_>>(),
+            "materials": self.densities.iter().map(|(n, d)| json!({
+                "name": n, "density": d.map(|d| d.kg_m3), "density_guessed": d.is_some_and(|d| d.guessed)
+            })).collect::<Vec<_>>(),
             "issues": self.issues.iter().map(|q| json!({
                 "code": q.code, "kind": q.kind, "element": q.id, "node": q.node.map(|n| n + 1)
             })).collect::<Vec<_>>(),
@@ -768,7 +761,7 @@ impl Model {
                 }
             }
         }
-        let a = Arc::new(build(&self.db, Tolerances::default())?);
+        let a = Arc::new(self.analytical_with(Tolerances::default())?);
         if let Ok(mut g) = self.rebar_cache.analytical.lock() {
             *g = Some((key, a.clone()));
         }
@@ -802,7 +795,14 @@ impl Model {
     }
 
     pub fn analytical_with(&self, tol: Tolerances) -> Result<Analytical, Error> {
-        build(&self.db, tol)
+        let mut a = build(&self.db, tol)?;
+        let used = a.members.iter().map(|m| &m.material).chain(a.panels.iter().map(|p| &p.material));
+        let used: std::collections::BTreeSet<String> = used.filter(|m| !m.is_empty()).cloned().collect();
+        for m in used {
+            let d = self.mass_density(&m)?;
+            a.densities.insert(m, d);
+        }
+        Ok(a)
     }
 
     pub fn analytical_json(&self) -> Result<String, Error> {
@@ -1068,6 +1068,22 @@ mod tests {
         let beam = a2.members.iter().find(|m| m.kind == "beam").unwrap();
         assert_eq!(beam.release.1, Release::Pinned);
         assert_eq!(m.analytical_with(Tolerances::default()).unwrap(), *a2);
+    }
+
+    #[test]
+    fn the_exported_density_is_the_one_of_the_weights() {
+        let (mut m, _) = portal(Just::Center);
+        let out = |m: &Model| -> J {
+            let j: J = serde_json::from_str(&m.analytical_json().unwrap()).unwrap();
+            j["materials"][0].clone()
+        };
+        for (density, guessed) in [(Some(2000.0), false), (None, true)] {
+            let spec = crate::MaterialSpec { density, ..crate::material_defaults("Concrete") };
+            m.set_material("Concrete", &spec).unwrap();
+            let used = m.mass_density("Concrete").unwrap().unwrap();
+            assert_eq!(used.guessed, guessed);
+            assert_eq!(out(&m), json!({ "name": "Concrete", "density": density.unwrap_or(used.kg_m3), "density_guessed": guessed }));
+        }
     }
 
     #[test]

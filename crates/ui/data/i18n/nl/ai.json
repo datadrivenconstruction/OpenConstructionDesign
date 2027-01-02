@@ -29,7 +29,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Fout",
- "ai.check.failed": "De controles konden niet worden uitgevoerd",
+ "ai.check.failed": "De controles konden niet worden uitgevoerd. Probeer opnieuw; gebeurt het weer, meld het dan via Help.",
  "ai.check.fix_prompt": "Stel een correctie voor deze bevinding voor: {what}. Elementen: {els}.",
  "ai.check.hint": "Voer de controles uit: bevindingen verschijnen hier.",
  "ai.check.info": "Opmerking",
@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Wacht tot het antwoord klaar is of stop het.",
  "ai.err.needs_confirm": "Deze wijziging vraagt om uw bevestiging",
  "ai.err.needs_confirm.hint": "Open de plankaart en pas hem zelf toe.",
+ "ai.err.cut": "Het antwoord stopte halverwege",
+ "ai.err.cut.hint": "Er is niets van toegepast op het model. Al voltooide stappen wachten op de plankaart: controleer ze daar of vraag opnieuw.",
  "ai.err.context": "Het verzoek is te lang voor het AI-model",
  "ai.err.context.hint": "Verklein de selectie of start een nieuw gesprek.",
  "ai.err.disk": "Geen schijfruimte meer",
@@ -184,7 +186,7 @@
  "ai.settings.key": "Sleutel",
  "ai.settings.key_hint": "Plak de sleutel: die gaat naar de beveiligde opslag van het systeem",
  "ai.settings.key_remove": "De sleutel verwijderen",
- "ai.settings.key_store_failed": "De sleutel kon niet worden opgeslagen in de beveiligde opslag van het systeem",
+ "ai.settings.key_store_failed": "De sleutel kon niet worden opgeslagen in de beveiligde opslag van het systeem. Probeer opnieuw; gebeurt het weer, meld het dan via Help.",
  "ai.settings.key_delete_failed": "De sleutel kon niet worden verwijderd uit de beveiligde opslag van het systeem en staat nog op deze computer. De verbinding blijft in de lijst: probeer het opnieuw",
  "ai.settings.key_held": "Deze sleutel stond in het servicecadres en de beveiligde opslag heeft hem niet opgeslagen. Hij wordt alleen bewaard tot de app sluit en is uit het bestand op schijf verwijderd: voer hem na een herstart opnieuw in. Opslaan probeert de opslag opnieuw",
  "ai.settings.profiles_archived": "Het bestand met opgeslagen verbindingen kon niet worden gelezen. Het is verplaatst naar {path} met sleutelachtige tekst gemaskeerd; het kan nog steeds een sleutel bevatten, dus verwijder het zodra u het niet meer nodig heeft. Verbindingen beginnen leeg: voeg ze opnieuw toe",
@@ -381,5 +383,7 @@
  "ai.tool.plan_rooms": "Plattegronden worden ingedeeld",
  "ai.tool.place_underlay": "Scan onder de plattegrond",
  "ai.settings.preset.vendor_sub": "Het adres is ingevuld. Plak uw sleutel; de modellenlijst komt van de aanbieder.",
- "ai.tool.underlay_on_sheets": "Onderleggers op bladen"
+ "ai.tool.underlay_on_sheets": "Onderleggers op bladen",
+ "ai.tool.list_unused": "Ongebruikte items zoeken",
+ "ai.tool.purge_unused": "Verwijderen van ongebruikte items voorbereiden"
 }

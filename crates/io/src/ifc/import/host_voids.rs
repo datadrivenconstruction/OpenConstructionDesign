@@ -322,6 +322,17 @@ fn mark(db: &Connection, snaps: &mut Snapshots, kind: &str, id: i64) -> Result<(
     Ok(())
 }
 
+/// Marks a system, circuit or cable the import made. `what` (name or path) keeps the mark from
+/// passing to another row that takes the number.
+pub(in crate::ifc) fn note_made(db: &Connection, snaps: &mut Snapshots, kind: &str, id: i64, what: &str) -> Result<(), Error> {
+    snaps.watermark(db, "prop")?;
+    db.execute(
+        "INSERT OR REPLACE INTO prop(kind, ref, key, value, unit) VALUES (?1, ?2, ?3, 1, ?4)",
+        params![kind, id, MADE_KEY, what],
+    )?;
+    Ok(())
+}
+
 fn unmark(db: &Connection, snaps: &mut Snapshots, kind: &str, id: i64) -> Result<(), Error> {
     snaps.save(db, "prop", "ref", id)?;
     db.execute("DELETE FROM prop WHERE kind=?1 AND ref=?2 AND key=?3", params![kind, id, MADE_KEY])?;

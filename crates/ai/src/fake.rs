@@ -612,7 +612,7 @@ mod tests {
         impl ToolHost for Host {
             fn call(&mut self, name: &str, args: &J, _cx: &CallCx<'_>) -> ToolOutcome {
                 let spec = crate::catalog::find(name).expect("in the catalog");
-                if let Err(e) = crate::catalog::validate(spec, args) {
+                if let Err(e) = crate::catalog::validate_said(spec, args) {
                     return crate::registry::CmdError::from_text(&e).outcome();
                 }
                 match draft(args, &|_| None) {

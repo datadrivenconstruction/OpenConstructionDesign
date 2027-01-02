@@ -85,6 +85,7 @@
  "wprof.err.outside": "Dapat nasa pagitan ng simula at dulo ng pader ang mga punto.",
  "wprof.err.few": "Kailangan ng outline ng hindi bababa sa tatlong punto na nakapalibot sa isang lugar.",
  "wprof.err.cross": "Tumatawid sa sarili ang outline. Ilipat ang isang punto para hindi magsalubong ang mga gilid.",
+ "wprof.err.curved": "Hindi pa maaaring hiwaan ng niche ang kurbadong pader. Alisin ang niche sa balangkas o panatilihing tuwid ang pader.",
  "wprof.err.model": "Hindi nailapat ang profile: {e}",
  "why.what": "Ano ito",
  "why.what.text": "{what}, numero {id}.",

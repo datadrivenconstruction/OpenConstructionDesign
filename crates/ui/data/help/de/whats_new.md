@@ -1,5 +1,17 @@
 # Neuigkeiten
 
+## 2.1.6
+- KI-Assistent: Legen Sie je Projekt fest, welche Arten von Elementen der Assistent und Agenten ändern dürfen. Ein großes Löschen bestätigt ein Mensch, und ein Schritt, nach dem Wände ineinander liegen oder ein Raum offen ist, sagt das.
+- Speichern und Zusammenarbeit: Noch im Feld stehender Text bleibt beim Speichern und Schließen erhalten, Entwürfe kommen nach einem Absturz zurück, und während ein Kollege die Datei geöffnet hat, arbeiten Sie in einer eigenen Kopie und übernehmen Ihre Änderungen mit Vorschau.
+- Treppen und Rampen: Stufen und Kopfhöhe sind vor dem letzten Klick zu sehen, Griffe ändern die Größe in Grundriss und Schnitt, und eine nicht baubare Treppe nennt den Grund und bietet eine Reparatur an.
+- Fassaden: Rasterlinien ziehen und sperren, Felder zu einer Tür oder einem Fenster zusammenfassen, die Name und Anschlag behalten, auch nach IFC.
+- Grundrisse und Maße: Automatische Maße stehen in gleichmäßigen Reihen, Beschriftungen erfassen auch Möbel, und das neue Werkzeug „Vermessungspunkt“ gibt Punkten ihre wirklichen Koordinaten und Höhen.
+- 3D-Ansicht: Auf einer angehobenen Ebene gezeichnete Elemente stehen in deren Höhe, ein Verschieben zeigt, was mitgeht, und ausgeblendete Elemente und der Schnitt bleiben beim Wechsel der Ebene.
+- Projektbrowser und Typen: Suche mit mehreren Wörtern, Familien und Typen auf eine Ansicht ziehen, Favoriten behalten und vor dem Ersetzen beide Typen nebeneinander sehen.
+- Pläne, IFC, DWG und PDF: Eine DWG-Ebene je Kategorie, Druck in Farbe, Graustufen oder Schwarzweiß, und geänderte IFC-Dateien lassen Ihre Zonen und Stromkreise bestehen.
+- Bestehende Projekte, Zahlen: Gewalzte Stahlprofile wiegen einige Prozent mehr, und manche Wandecken, Nischen, runde Fenster und Raumoberflächen ergeben andere Flächen und Volumen. Werte in exportierten IFC-Dateien können von früheren abweichen.
+- Bestehende Projekte, Ansichten: In einem nach geografisch Nord gedrehten Projekt folgen Sonne und Schatten dieser Richtung, und Türen und Fenster außerhalb des Grundrissschnitts werden gestrichelt oder weggelassen. Vergleichen Sie die Zeichnungen mit den ausgegebenen.
+
 ## 2.1.5
 - Maße, Beschriftungen und Notizen: Benannte Maßstile und Beschriftungstypen. Beschriftungen können mehrere Parameter zeigen, und „Beschriftungen anordnen“ schiebt überlappende auseinander.
 - Wände, Türen und Fenster: Einbautiefe für Türen und Fenster, ein Typeditor mit Schnittbild und U-Wert, und „Bauteil wechseln“ versetzt ein Element auf eine andere Wand, Decke, Unterdecke oder ein anderes Dach.

@@ -113,7 +113,7 @@
  "xlw.offer_export": "XLSX-ге экспорттоо…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "Экспорттогондон кийин жумуш китебин ачуу",
- "xlw.scope_not_extended": "Колдонулду, бирок жаңы саптар тандоо масштабына кошулган жок.",
+ "xlw.scope_not_extended": "Колдонулду, бирок жаңы саптар тандоо масштабына кошулган жок. Аларды тандоого кошуп, кайра экспорттоңуз.",
  "xlw.new_rows_not_in_book": "{n} жаңы сап жумуш китебине кошулган жок, кайра экспорттоңуз.",
  "xl.msg.row_already_created_as_x_export_again": "сап {} катары түзүлгөн, жумуш китебин кайра экспорттоңуз",
  "xlw.applied_not_refreshed": "Колдонулду, бирок көрүнүш жаңыртылган жок:",

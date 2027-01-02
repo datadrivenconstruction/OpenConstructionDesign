@@ -7,5 +7,15 @@
  "sheets.dup.none": "Dubleerimiseks ava leht",
  "sheets.dup.copy": "koopia",
  "cmd.view.sheet_duplicate.short": "Dubleeri koos vaadetega",
- "cmd.view.sheet_duplicate_title.short": "Dubleeri tiitelplokk"
+ "cmd.view.sheet_duplicate_title.short": "Dubleeri tiitelplokk",
+ "sheets.move.to": "Teisalda lehele",
+ "sheets.move.done": "Teisaldatud lehele {number}",
+ "sheets.overlap": "Leht {number}: vaba ruumi pole, see kattub olemasolevaga",
+ "sheets.split.sheets": "Uutele lehtedele",
+ "sheets.rev.also": "Teisi selle muudatusega lehti, mis samuti ümber nimetatakse: {n}",
+ "sheets.rev.renamed": "Muudatus nimetati ümber {n} lehel. Võtke tagasi, kui see on juba välja saadetud.",
+ "sheets.rev.left": "Muutmata, seal järgneb hilisem muudatus: {sheets}.",
+ "sheets.rev.shared": "Lehega {sheets} ühises vaates olev pilv säilitab tähise: sellel lehel on selle all oma muudatus.",
+ "sheets.print.markups": "Avatud märkused",
+ "sheets.print.levels_missing": "Ühelgi lehel pole plaani: {levels}"
 }

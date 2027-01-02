@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Pysäytä",
  "sheets.print.build_stopped": "Sivun luonti pysäytettiin",
  "sheets.print.retry": "Luo uudelleen",
- "sheets.print.build_failed": "Esikatselua ei voitu luoda"
+ "sheets.print.build_failed": "Esikatselua ei voitu luoda",
+ "sheets.print.not_to_scale": "Ei mittakaavassa",
+ "sheets.print.fitted": "Sovitettu kokoon {paper} ({pct} %): piirustuksiin merkittyjä mittakaavoja ei voi mitata tästä tulosteesta.",
+ "sheets.print.tiles": "Säilytä 100 % ja jaa usealle sivulle",
+ "sheets.print.tiled": "100 %: {n} sivua kokoa {paper}, limitys {mm} mm.",
+ "sheets.print.own_paper": "Tulosta piirustuksen paperikokoon",
+ "sheets.print.ink": "Värit",
+ "sheets.print.ink_grey": "Harmaasävyt",
+ "sheets.print.ink_black": "Mustavalkoinen"
 }

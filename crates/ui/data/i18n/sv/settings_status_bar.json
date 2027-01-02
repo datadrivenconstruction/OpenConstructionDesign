@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Visa rum i 3D",
  "plan.hud.axes_tip": "Håll {key} för att visa fullständiga axlar",
  "status.axes_full.on": "Fullständiga axlar på",
- "status.axes_full.off": "Fullständiga axlar av"
+ "status.axes_full.off": "Fullständiga axlar av",
+ "status.snaps.on": "Objektfångst på",
+ "status.snaps.off": "Objektfångst av"
 }

@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "КЖ атауы",
  "data_export.info.crs_vertical": "Тік датум",
  "data_export.web.saved": "Жүктелді: {file}",
- "data_export.web.desktop": "Браузерде әлі қолжетімсіз: жұмыс үстелі бағдарламасын пайдаланыңыз"
+ "data_export.web.desktop": "Браузерде әлі қолжетімсіз: жұмыс үстелі бағдарламасын пайдаланыңыз",
+ "data_export.links_left": "Байланысқан модельдер файлда жоқ: {names}",
+ "data_export.left.items": "Жазылмады: {what}",
+ "data_export.left.rebar": "Жазылмаған арматура жиындары: {n}",
+ "data_export.left.cut": "Ойық жазылмады: {what}",
+ "data_export.left.open": "Дене тұйық емес: {what}"
 }

@@ -1,4 +1,5 @@
 {
  "warn.kind.panel_room": "Fassadenfelder ohne Platz",
- "warn.panel_no_room": "Die Füllung in Spalte {col}, Zeile {row} hat neben dem Randpfosten keinen Platz und wird weder gebaut noch gezählt. Sie bleibt gespeichert; das Feld verbreitern, um sie zurückzuholen."
+ "warn.panel_no_room": "Die Füllung in Spalte {col}, Zeile {row} hat neben dem Randpfosten keinen Platz und wird weder gebaut noch gezählt. Sie bleibt gespeichert; das Feld verbreitern, um sie zurückzuholen.",
+ "warn.roof_open": "Der Körper dieses Dachs ist bei {x}, {y} nicht geschlossen: Volumen und Export können falsch sein. Eine Neigung oder ein Maß leicht ändern."
 }

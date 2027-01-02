@@ -6,6 +6,6 @@
  "open_guard.locate": "Tìm",
  "open_guard.mem_low": "Bộ nhớ thấp: ngân sách lưới giảm một nửa và việc dựng mức chi tiết bị tạm dừng",
  "open_guard.mem_low_short": "Bộ nhớ thấp: việc dựng mức chi tiết bị tạm dừng đến khi có bộ nhớ trống",
- "open_guard.no_window": "Không tìm thấy cửa sổ của dự án đó",
+ "open_guard.no_window": "Không tìm thấy cửa sổ của dự án đó. Hãy chuyển sang đó từ thanh tác vụ.",
  "open_guard.switch_window": "Chuyển sang cửa sổ đó"
 }

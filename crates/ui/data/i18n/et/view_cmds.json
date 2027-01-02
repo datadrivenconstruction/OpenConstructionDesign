@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Skripte veel pole",
  "view_cmds.scripts.empty_hint": "Skript on muutmisfail (JSON-ümbrik). Lisa see nupuga Lisa skript; see kopeeritakse sellesse kausta.",
  "view_cmds.scripts.pick": "Vali nimekirjast skript",
- "view_cmds.scripts.blocked": "Seda skripti ei saa lugeda",
+ "view_cmds.scripts.blocked": "Seda skripti ei saa lugeda. Valige muu skript.",
  "view_cmds.scripts.unreadable": "Skripti ei õnnestunud lugeda: {e}",
  "view_cmds.scripts.group": "{title}: {n} toimingut",
  "view_cmds.scripts.counts": "loob {new}, muudab {changed}, kustutab {deleted}",

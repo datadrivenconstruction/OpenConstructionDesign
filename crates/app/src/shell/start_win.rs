@@ -32,12 +32,27 @@ const THUMB_H: f32 = 108.0;
 const THUMB_DIM_H: f32 = 80.0;
 const NEWS_MAX: usize = 5;
 
-/// Units chosen last on the start screen (`Prefs::start_units`); metric until chosen.
+/// Units chosen last on the start screen (`Prefs::start_units`); until chosen, those of the
+/// computer's measurement system.
 pub(super) fn units_of_pref(s: &str) -> Units {
-    if s == "imperial" {
-        Units::Imperial
-    } else {
-        Units::Metric
+    match s {
+        "imperial" => Units::Imperial,
+        "metric" => Units::Metric,
+        _ if crate::host_units::imperial() => Units::Imperial,
+        _ => Units::Metric,
+    }
+}
+
+impl EditorApp {
+    /// The one rule for every untitled project the window makes: the user's choice, else the
+    /// computer's system.
+    pub fn start_new_units(&mut self) {
+        let u = units_of_pref(&self.prefs.start_units);
+        // a file that states no units reads as metres on another computer
+        let stored = self.ed.stored_units().unwrap_or(Units::Metric);
+        if u != self.ed.tool.units || u != stored {
+            self.ed.start_units(u);
+        }
     }
 }
 
@@ -441,6 +456,9 @@ fn ext_icon(p: &Path) -> &'static str {
 }
 
 fn reveal_in_folder(path: &Path) {
+    if crate::file_pick::refuse_in_browser() {
+        return;
+    }
     #[cfg(windows)]
     let r = std::process::Command::new("explorer")
         .arg(format!("/select,{}", path.display()))
@@ -547,7 +565,7 @@ impl EditorApp {
         if self.big.busy() || self.ed.revision != self.chrome.start.rev0 {
             if self.ed.revision != self.chrome.start.rev0 {
                 if let Some(u) = self.chrome.start.pending_units.take() {
-                    self.ed.set_units(u);
+                    self.ed.start_units(u);
                 }
             }
             self.close_start();
@@ -907,6 +925,15 @@ impl EditorApp {
             ui.add_space(space::LG);
             self.start_ask(ui, act);
         }
+        if !crate::web_files::in_browser() {
+            let s = &mut self.sh;
+            let (th, c) = (&s.theme, &s.cat);
+            ui.add_space(space::XS);
+            let (title, sub) = (c.t("cmd.ai.mcp_settings"), c.t("start.connect_sub"));
+            if shell_kit::action_row(ui, th, &mut s.icons, "plug", &title, &sub, "", false).clicked() {
+                *act = Some(Act::Run("ai.mcp_settings"));
+            }
+        }
     }
 
     fn start_begin(&mut self, ui: &mut egui::Ui, act: &mut Option<Act>, new_is_primary: bool) {
@@ -1080,7 +1107,7 @@ impl EditorApp {
         }
         if keys_live {
             let focus = focused_card(ctx.memory(|m| m.focused()), n);
-            let typing = ctx.wants_keyboard_input();
+            let typing = super::pane_focus::keys_taken(&ctx);
             let mirrored = c.lang.is_rtl();
             let hit = ctx.input_mut(|i| {
                 GRID_KEYS.iter().find_map(|k| {
@@ -1252,6 +1279,9 @@ impl EditorApp {
                 }
             });
         });
+        if !ddc_ui::help::has_help(c.lang) {
+            ui.add(egui::Label::new(th.rich(Role::Caption, &c.t("help_nav.help.english_only"))).wrap());
+        }
         ui.add_space(space::XS);
         for t in items {
             ui.horizontal_top(|ui| {
@@ -1626,6 +1656,21 @@ mod tests {
         assert_eq!(items, vec!["a".to_string(), "b [x.y]".to_string()]);
     }
 
+    /// News in English say so in the person's language, and only where they are in English.
+    #[test]
+    fn english_news_say_they_are_english() {
+        for lang in [Lang::En, Lang::De, Lang::Fr, Lang::Hu] {
+            let mut sh = crate::ai::ui::tests_modes::Shell::new(lang, (1280.0, 1000.0));
+            assert!(project_seam::new_project(&mut sh.app, None));
+            sh.app.open_start();
+            let p = sh.settle();
+            let shown = |t: &str| p.text.iter().any(|x| x.replace('\n', " ").contains(t));
+            assert!(shown(&sh.app.sh.cat.t("start.news")), "{lang:?}: no news on the start screen");
+            let note = sh.app.sh.cat.t("help_nav.help.english_only");
+            assert_eq!(shown(&note), !ddc_ui::help::has_help(lang), "{lang:?}: {note}");
+        }
+    }
+
     #[test]
     fn thumbnail_keeps_proportions() {
         let area = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), Vec2::new(200.0, 100.0));
@@ -1676,7 +1721,7 @@ mod tests {
 
     #[test]
     fn start_new_uses_selected_units() {
-        assert_eq!(units_of_pref(""), Units::Metric, "no choice yet: metric");
+        assert_eq!(units_of_pref(""), Units::Metric, "no choice and an unclear system");
         assert_eq!(units_of_pref("imperial"), Units::Imperial);
         for u in [Units::Metric, Units::Imperial] {
             assert_eq!(units_of_pref(pref_of_units(u)), u);
@@ -1686,6 +1731,36 @@ mod tests {
         p.start_units = pref_of_units(Units::Imperial).into();
         let back = crate::prefs::Prefs::parse(&p.text());
         assert_eq!(units_of_pref(&back.start_units), Units::Imperial, "last choice survives a restart");
+    }
+
+    #[test]
+    fn file_new_takes_the_units_chosen() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut app = EditorApp::new(ed, None, "test".into());
+        app.prefs.start_units = "imperial".into();
+        app.run("file.new");
+        assert_eq!(app.ed.tool.units, Units::Imperial);
+        let (_, z) = app.ed.next_level_defaults();
+        assert_eq!(z, app.ed.height, "a wall reaches the next level, no gap");
+        app.prefs.start_units = "metric".into();
+        app.start_new_units();
+        assert_eq!((app.ed.tool.units, app.ed.height), (Units::Metric, 3.0));
+    }
+
+    #[test]
+    fn every_new_file_states_the_units_of_this_computer() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut feet = EditorApp::new(ed, None, "test".into());
+        feet.prefs.start_units = "imperial".into();
+        for n in 1..=2 {
+            feet.run("file.new");
+            assert_eq!(feet.ed.stored_units(), Some(Units::Imperial), "new file {n}");
+        }
+        // the other computer chose metres: a height typed as 10 ft stays
+        feet.ed.set_units(Units::Metric);
+        feet.ed.height = 3.048;
+        feet.ed.set_units(Units::Metric);
+        assert_eq!(feet.ed.height, 3.048);
     }
 
     #[test]
@@ -2035,5 +2110,18 @@ mod tests {
                 assert!(s.contains(&guide), "{lang:?} {k} does not name the guide: {s}");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod page_reveal_tests {
+    #[test]
+    fn showing_a_file_in_its_folder_says_why_in_a_page() {
+        crate::web_files::play(true);
+        crate::file_pick::refused();
+        super::reveal_in_folder(std::path::Path::new("a.ddc"));
+        let said = crate::file_pick::refused();
+        crate::web_files::play(false);
+        assert!(said);
     }
 }

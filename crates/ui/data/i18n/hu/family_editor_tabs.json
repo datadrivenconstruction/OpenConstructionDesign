@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "Ez az argumentum nincs síkhoz zárolva: nincs mit feloldani.",
+ "fe.ref.unresolved": "A(z) {name} sík helyzete nem ismert: először javítsa ki a családot. Semmi sem változott.",
  "cmd.mgr.family_editor": "Családszerkesztő",
  "cmd.mgr.family_new": "Új család",
  "cmd.mgr.family_flex": "Rugalmas család",

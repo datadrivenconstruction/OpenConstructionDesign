@@ -45,7 +45,7 @@
  "view_gfx.cat.ceiling": "Plafonds",
  "view_gfx.cat.stair": "Trappen",
  "view_gfx.cat.railing": "Leuningen",
- "view_gfx.cat.mep_run": "MEP-tracés",
+ "view_gfx.cat.mep_run": "MEP-trajecten",
  "view_gfx.cat.comp": "Componenten",
  "view_gfx.cat.shaft": "Schachten",
  "view_gfx.cat.mass": "Massa's",
@@ -191,5 +191,7 @@
  "view_props.template_tip": "Een sjabloon bepaalt enkele eigenschappen: ze verschijnen als “(sjabloon)” en worden in de sjabloon gewijzigd",
  "view_props.by_template": "{value} (sjabloon)",
  "view_props.refused": "Weergave-eigenschappen niet gewijzigd: {why}",
- "view_gfx.cat.group": "Groepen"
+ "view_gfx.cat.group": "Groepen",
+ "view_gfx.tpl.save_first": "Sla eerst de sjabloon op: er zijn niet-opgeslagen wijzigingen.",
+ "view_gfx.tpl.applied_locked": "Toegepast. Weergaven die instellingen behielden die door een gekoppelde sjabloon zijn vergrendeld: {n}."
 }

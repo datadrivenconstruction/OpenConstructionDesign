@@ -3,5 +3,6 @@
  "spline.opt.spline_tip": "Tường spline: nhấp các điểm mà nó đi qua, Enter hoặc Esc để kết thúc",
  "spline.wt.three_points": "tường spline cần ba điểm trở lên",
  "spline.wt.no_curtain": "tường rèm không có trục spline",
- "spline.wt.added": "đã thêm tường spline"
+ "spline.wt.added": "đã thêm tường spline",
+ "spline.wt.select_all": "Tường spline chỉ thay đổi nguyên khối: hãy chọn mọi đoạn của tường"
 }

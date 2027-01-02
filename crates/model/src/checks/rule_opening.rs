@@ -160,6 +160,45 @@ impl CheckRule for OutsideWall {
     }
 }
 
+pub(super) struct OffType;
+
+impl CheckRule for OffType {
+    fn id(&self) -> &'static str {
+        "opening_off_type"
+    }
+    fn run(&self, m: &Model, scope: &CheckScope, out: &mut Vec<Finding>) -> Result<(), Error> {
+        let w = Within::new(scope);
+        let mut s = Sink::new(out, self.id());
+        let mm = |o: &OpeningSpec| format!("{:.0} x {:.0}", o.width * 1000.0, o.height * 1000.0);
+        for r in m.openings_off_type(None)? {
+            if !w.has("opening", r.opening) {
+                continue;
+            }
+            let args = vec![("0", mm(&r.own)), ("1", mm(&r.typed))];
+            let off = (r.own.width - r.typed.width).abs().max((r.own.height - r.typed.height).abs());
+            // one click must not move a sill the person set
+            let keeps_sill = (r.typed.sill - r.own.sill).abs() <= 0.005;
+            let under = crate::opening_gaps::above_top(&m.db, r.wall, &r.typed)? <= crate::TOP_EPS;
+            let fix = if keeps_sill && under && m.opening_fits(r.wall, &r.typed).is_ok() {
+                Fix::Edits(vec![Edit::Opening { id: r.opening, wall: r.wall, spec: r.typed }])
+            } else {
+                Fix::None
+            };
+            s.add(
+                Severity::Warning,
+                vec![key("opening", r.opening)],
+                None,
+                "ai.check.opening_off_type",
+                args,
+                fix,
+                Measure::new(off, 0.0, "m"),
+            );
+        }
+        s.done();
+        Ok(())
+    }
+}
+
 pub(super) struct OpeningOverlap;
 
 impl CheckRule for OpeningOverlap {

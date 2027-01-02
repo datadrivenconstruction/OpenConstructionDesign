@@ -156,7 +156,7 @@ fn density(m: &Model, material: &str) -> Result<Option<f64>, SheetError> {
     if material.trim().is_empty() {
         return Ok(None);
     }
-    Ok(m.material(material).map_err(me)?.spec.density.or_else(|| ddc_model::density(material)))
+    Ok(m.mass_density(material).map_err(me)?.map(|d| d.kg_m3))
 }
 
 /// Name of a part in the drawings' language: its type's name, else the kind of element.

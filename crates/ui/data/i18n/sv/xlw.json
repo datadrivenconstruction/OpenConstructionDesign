@@ -113,7 +113,7 @@
  "xlw.offer_export": "Exportera till kalkylblad…",
  "settings.spreadsheet": "Kalkylblad",
  "settings.spreadsheet_open_after": "Öppna arbetsboken efter export",
- "xlw.scope_not_extended": "Tillämpat, men de nya raderna lades inte till i markeringens omfång.",
+ "xlw.scope_not_extended": "Tillämpat, men de nya raderna lades inte till i markeringens omfång. Lägg till dem i markeringen och exportera igen.",
  "xlw.new_rows_not_in_book": "{n} nya rader lades inte till i arbetsboken, exportera igen.",
  "xl.msg.row_already_created_as_x_export_again": "raden har redan skapats som {}, exportera arbetsboken igen",
  "xlw.applied_not_refreshed": "Tillämpat, men vyn uppdaterades inte:",

@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "Bewehrung folgt ihrem Basisbauteil: das Basisbauteil verschieben oder kopieren oder „Anderes Bauteil…“ in den Eigenschaften verwenden",
  "elem.no.axis_host": "Die analytische Achse folgt ihrem Bauteil: Basisbauteil ändern oder die Enden im Paneel versetzen",
  "elem.axis.nothing_to_delete": "Diese Achse folgt bereits ihrem Basisbauteil, es gibt nichts zu löschen",
- "elem.axis.no_adjust": "Dieses Bauteil kann nicht angepasst werden",
+ "elem.axis.no_adjust": "Dieses Bauteil kann nicht angepasst werden. Wählen Sie ein anderes Element.",
  "elem.axis.adjust": "Achsenanpassung",
  "elem.axis.state": "Zustand",
  "elem.axis.adjusted": "Angepasst",

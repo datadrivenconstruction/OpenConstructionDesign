@@ -3,13 +3,179 @@
 //! What an element keeps beside its own row: values, outline curves, shape points, openings cut
 //! into it, sweeps. A copy takes them along; a plan move or turn moves their coordinates.
 
+use ddc_geom::arc::ArcAxis;
 use ddc_geom::sketch::SketchCurve;
-use ddc_geom::{v2, V2};
+use ddc_geom::{v2, v3, Tol, V2, V3};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use super::{dup_rows, Target, Xf, P};
 use crate::ops::Snapshots;
 use crate::Error;
+
+fn host_kinds(table: &str) -> impl Iterator<Item = &'static str> + '_ {
+    let all = crate::rebar::REBAR_HOSTS.into_iter().chain(crate::rebar::EXTRA_HOSTS);
+    all.filter(move |h| h.1 == table).map(|h| h.0)
+}
+
+fn bar_ids(db: &Connection, kind: &str, host: i64, free: bool) -> Result<Vec<i64>, Error> {
+    if !has(db, "rebar_set")? {
+        return Ok(vec![]);
+    }
+    let only = if free { " AND layout='free'" } else { "" };
+    let sql = format!("SELECT id FROM rebar_set WHERE host_kind=?1 AND host=?2{only} ORDER BY id");
+    let ids = db.prepare(&sql)?.query_map(params![kind, host], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    Ok(ids)
+}
+
+/// Sets and covers of the host, in the current phase like the copy and in the option of each set.
+fn copy_bars(db: &Connection, s: &mut Snapshots, kind: &str, old: i64, new: i64) -> Result<(), Error> {
+    if !has(db, "rebar_set")? {
+        return Ok(());
+    }
+    super::line_ops::dup_side(db, s, "rebar_cover", ("host_kind", "host"), (kind, old, new))?;
+    let ids = bar_ids(db, kind, old, false)?;
+    if !ids.is_empty() {
+        s.watermark(db, "rebar_set")?;
+    }
+    for id in ids {
+        for (_, n) in dup_rows(db, "rebar_set", "id", id, &[("host", new)])? {
+            copy(db, s, "rebar_set", id, n)?;
+            super::line_ops::dup_side(db, s, "option_member", ("kind", "ref"), ("rebar_set", id, n))?;
+        }
+    }
+    Ok(())
+}
+
+fn ends(db: &Connection, set: i64) -> Result<[f64; 6], Error> {
+    let sql = "SELECT ax,ay,az,bx,by,bz FROM rebar_set WHERE id=?1";
+    Ok(db.query_row(sql, [set], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?]))?)
+}
+
+fn set_ends(db: &Connection, set: i64, e: [f64; 6]) -> Result<(), Error> {
+    let sql = "UPDATE rebar_set SET ax=?2,ay=?3,az=?4,bx=?5,by=?6,bz=?7 WHERE id=?1";
+    db.execute(sql, params![set, e[0], e[1], e[2], e[3], e[4], e[5]])?;
+    Ok(())
+}
+
+/// What the coordinates of a free bar are measured in.
+pub(super) enum Basis {
+    /// Plan coordinates (slab, raft).
+    Plan,
+    /// Axes of the host in the world, and the distance of its origin from the axis along the third.
+    Host([V3; 3], f64),
+    /// Plan origin and axes of a frame taken from the built outline (strip footing).
+    Outline(V3, V3, V3),
+}
+
+fn basis(db: &Connection, kind: &str, id: i64) -> Result<Option<Basis>, Error> {
+    let up = v3(0.0, 0.0, 1.0);
+    let frame = |ex: V3, rotation: f64| {
+        let (ey, ez) = crate::rebar::member_frame(ex, rotation);
+        Basis::Host([ex, ey, ez], 0.0)
+    };
+    let along = |sql: &str| -> Result<Option<V3>, Error> {
+        let d: Option<(f64, f64, f64)> =
+            db.query_row(sql, [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?;
+        Ok(d.map(|d| v3(d.0, d.1, d.2)).filter(|d| d.len() > 1e-9).map(|d| d.normalized()))
+    };
+    Ok(match kind {
+        "slab" | "raft" => Some(Basis::Plan),
+        "column" => db
+            .query_row("SELECT rotation FROM col WHERE id=?1", [id], |r| r.get(0))
+            .optional()?
+            .map(|a| frame(up, a)),
+        "beam" => {
+            let rot: Option<f64> = db.query_row("SELECT rotation FROM beam WHERE id=?1", [id], |r| r.get(0)).optional()?;
+            let ex = along("SELECT bx-ax, by-ay, bz-az FROM beam WHERE id=?1")?;
+            rot.zip(ex).map(|(a, ex)| frame(ex, a))
+        }
+        "wall" => {
+            let t: f64 = db.query_row(
+                "SELECT total(t.thickness) FROM wall w JOIN wall_type_layer t ON t.wtype=w.wtype WHERE w.id=?1",
+                [id],
+                |r| r.get(0),
+            )?;
+            along("SELECT bx-ax, by-ay, 0.0 FROM wall WHERE id=?1")?.map(|ex| Basis::Host([ex, up, ex.cross(up)], t / 2.0))
+        }
+        "footing" => db
+            .query_row("SELECT CASE WHEN col IS NULL THEN rotation ELSE frot END FROM iso_footing WHERE id=?1", [id], |r| {
+                r.get::<_, f64>(0)
+            })
+            .optional()?
+            .map(|a| Basis::Host([v3(a.cos(), a.sin(), 0.0), v3(-a.sin(), a.cos(), 0.0), up], 0.0)),
+        "pile" => Some(Basis::Host([up, v3(1.0, 0.0, 0.0), v3(0.0, 1.0, 0.0)], 0.0)),
+        "strip_footing" => crate::rebar::strip_frame(db, id)?.map(|(o, ex, ey)| Basis::Outline(o, ex, ey)),
+        _ => None,
+    })
+}
+
+/// The bases of the hosts `table`:`id` that have free bars, taken before the element is transformed.
+pub(super) fn bar_bases(db: &Connection, table: &str, id: i64) -> Result<Vec<(&'static str, Basis)>, Error> {
+    let mut out = vec![];
+    for kind in host_kinds(table) {
+        if !bar_ids(db, kind, id, true)?.is_empty() {
+            out.extend(basis(db, kind, id)?.map(|b| (kind, b)));
+        }
+    }
+    Ok(out)
+}
+
+/// Free bars stay where they are in their host through a move, turn or mirror. `kept`: the rows
+/// existed before the step, so undo needs them.
+pub(super) fn turn_bars(
+    db: &Connection,
+    s: &mut Snapshots,
+    xf: &Xf,
+    id: i64,
+    before: Vec<(&'static str, Basis)>,
+    kept: bool,
+) -> Result<(), Error> {
+    for (kind, was) in before {
+        let Some(now) = basis(db, kind, id)? else { continue };
+        for set in bar_ids(db, kind, id, true)? {
+            let e = ends(db, set)?;
+            let map = |p: &[f64]| match (&was, &now) {
+                (Basis::Host(a, ha), Basis::Host(b, hb)) => {
+                    let v = a[0] * p[0] + a[1] * p[1] + a[2] * (p[2] - ha);
+                    let flat = xf.dir((v.x, v.y));
+                    let v = v3(flat.0, flat.1, v.z);
+                    [v.dot(b[0]), v.dot(b[1]), v.dot(b[2]) + hb]
+                }
+                // the corner the frame starts at may be another one afterwards: go by the world
+                (Basis::Outline(o, ex, ey), Basis::Outline(q, fx, fy)) => {
+                    let w = *o + *ex * p[0] + *ey * p[1];
+                    let at = xf.p((w.x, w.y));
+                    let d = v3(at.0, at.1, q.z) - *q;
+                    [d.dot(*fx), d.dot(*fy), p[2]]
+                }
+                _ => {
+                    let q = xf.p((p[0], p[1]));
+                    [q.0, q.1, p[2]]
+                }
+            };
+            let (a, b) = (map(&e[..3]), map(&e[3..]));
+            let new = [a[0], a[1], a[2], b[0], b[1], b[2]];
+            if new.iter().zip(&e).any(|(a, b)| (a - b).abs() > 1e-9) {
+                if kept {
+                    s.save(db, "rebar_set", "id", set)?;
+                }
+                set_ends(db, set, new)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Whether the part with this outline holds some of the plan segment.
+fn holds(outline: &[P], e: &[f64; 6]) -> bool {
+    let (a, b) = (v2(e[0], e[1]), v2(e[3], e[4]));
+    let l = (b - a).len();
+    if l < 1e-9 {
+        return inside(outline, (a.x, a.y));
+    }
+    let ring: Vec<V2> = outline.iter().map(|p| v2(p.0, p.1)).collect();
+    ddc_geom::rebar::clip_region(a, b, &[ring], 0.0).is_some_and(|(t0, t1)| (t1 - t0) * l > 0.01)
+}
 
 /// (element table, table of its rows, column naming the element).
 const ROWS: &[(&str, &str, &str)] = &[
@@ -59,6 +225,15 @@ fn values(db: &Connection, s: &mut Snapshots, table: &str, old: i64, new: i64) -
             params![table, old, new],
         )?;
     }
+    // a copy of a variant element stays in its variant: else it would be counted in the main model
+    if has(db, "option_member")? {
+        s.watermark(db, "option_member")?;
+        db.execute(
+            "INSERT OR REPLACE INTO option_member(kind,ref,option_id) \
+             SELECT kind,?3,option_id FROM option_member WHERE kind=?1 AND ref=?2",
+            params![table, old, new],
+        )?;
+    }
     if has(db, "sketch")? {
         s.watermark(db, "sketch")?;
         db.execute(
@@ -73,6 +248,12 @@ fn values(db: &Connection, s: &mut Snapshots, table: &str, old: i64, new: i64) -
 /// Everything element `old` of `table` keeps beside its row, copied for its copy `new`.
 pub(super) fn copy(db: &Connection, s: &mut Snapshots, table: &str, old: i64, new: i64) -> Result<(), Error> {
     values(db, s, table, old, new)?;
+    for kind in host_kinds(table) {
+        copy_bars(db, s, kind, old, new)?;
+    }
+    if let Some(kind) = adj_kind(db, table)? {
+        super::line_ops::dup_side(db, s, "analytical_adj", ("kind", "ref"), (kind, old, new))?;
+    }
     for &(of, t, col) in ROWS {
         if of == table && has(db, t)? {
             s.watermark(db, t)?;
@@ -95,10 +276,136 @@ pub(super) fn copy(db: &Connection, s: &mut Snapshots, table: &str, old: i64, ne
     Ok(())
 }
 
+/// Profiles along the edges of `host` (and the soffit of a roof, the insulation of a slab),
+/// copied for its copy `new`.
+pub(super) fn edges(db: &Connection, host: &str, old: i64, new: i64) -> Result<(), Error> {
+    let on: Vec<i64> = db
+        .prepare_cached("SELECT id FROM sweep WHERE host_kind=?1 AND hosts=?2 ORDER BY id")?
+        .query_map(params![host, format!("[{old}]")], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for id in on {
+        edge(db, id, &[new])?;
+    }
+    if host == "roof" {
+        dup_rows(db, "soffit", "roof", old, &[("roof", new)])?;
+    } else {
+        for (taper, copy) in dup_rows(db, "roof_taper", "slab", old, &[("slab", new)])? {
+            dup_rows(db, "roof_drain", "taper", taper, &[("taper", copy)])?;
+        }
+    }
+    Ok(())
+}
+
+/// Mouldings and reveals whose walls were all copied (`walls`: old to new) go to the copies.
+pub(super) fn wall_edges(db: &Connection, walls: &std::collections::HashMap<i64, i64>) -> Result<(), Error> {
+    if walls.is_empty() {
+        return Ok(());
+    }
+    let rows: Vec<(i64, String)> = db
+        .prepare_cached("SELECT id, hosts FROM sweep WHERE host_kind='wall' ORDER BY id")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    for (id, hosts) in rows {
+        let new: Option<Vec<i64>> =
+            serde_json::from_str::<Vec<i64>>(&hosts).ok().and_then(|h| h.iter().map(|w| walls.get(w).copied()).collect());
+        if let Some(new) = new.filter(|n| !n.is_empty()) {
+            edge(db, id, &new)?;
+        }
+    }
+    Ok(())
+}
+
+fn edge(db: &Connection, id: i64, hosts: &[i64]) -> Result<(), Error> {
+    db.execute(
+        "INSERT INTO sweep(kind,level,profile,host_kind,hosts,edges,side,z,dx,dy,material) \
+         SELECT kind,level,profile,host_kind,?2,edges,side,z,dx,dy,material FROM sweep WHERE id=?1",
+        params![id, serde_json::to_string(hosts)?],
+    )?;
+    Ok(())
+}
+
+/// The name elements of `table` have among the analytical adjustments, if they can have any.
+fn adj_kind(db: &Connection, table: &str) -> Result<Option<&'static str>, Error> {
+    let kind = crate::analytical::ADJ_KINDS.iter().find(|k| k.1 == table).map(|k| k.0);
+    Ok(if kind.is_some() && has(db, "analytical_adj")? { kind } else { None })
+}
+
+/// End offsets are in world axes: they turn with the element. A mirrored wall swaps its ends.
+fn turn_adj(db: &Connection, xf: &Xf, table: &str, id: i64) -> Result<(), Error> {
+    if xf.m == [[1.0, 0.0], [0.0, 1.0]] {
+        return Ok(());
+    }
+    let Some(kind) = adj_kind(db, table)? else { return Ok(()) };
+    if table == "wall" && xf.mirrored() {
+        db.execute(
+            "UPDATE analytical_adj SET dax=dbx,day=dby,daz=dbz,dbx=dax,dby=day,dbz=daz,rel_a=rel_b,rel_b=rel_a \
+             WHERE kind=?1 AND ref=?2",
+            params![kind, id],
+        )?;
+    }
+    let read = "SELECT dax,day,dbx,dby FROM analytical_adj WHERE kind=?1 AND ref=?2";
+    let row: Option<(P, P)> = db
+        .query_row(read, params![kind, id], |r| Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?))))
+        .optional()?;
+    if let Some((a, b)) = row {
+        let (a, b) = (xf.dir(a), xf.dir(b));
+        db.execute(
+            "UPDATE analytical_adj SET dax=?3,day=?4,dbx=?5,dby=?6 WHERE kind=?1 AND ref=?2",
+            params![kind, id, a.0, a.1, b.0, b.1],
+        )?;
+    }
+    Ok(())
+}
+
+/// Connections of the copied devices. A copy is in a system only together with a run of it, and on
+/// the copy of its feeder; else it starts free with the flow set by hand.
+pub(super) fn ports(db: &Connection, s: &mut Snapshots, copies: &[(&str, i64, i64)]) -> Result<(), Error> {
+    if !has(db, "mep_port")? {
+        return Ok(());
+    }
+    let (mut runs, mut systems) = (std::collections::HashMap::new(), std::collections::HashSet::new());
+    for c in copies.iter().filter(|c| c.0 == "mep_run") {
+        runs.insert(c.1, c.2);
+        systems.insert(db.query_row("SELECT system FROM mep_run WHERE id=?1", [c.2], |r| r.get::<_, i64>(0))?);
+    }
+    type Port = (String, Option<i64>, Option<f64>, Option<i64>);
+    for &(_, old, new) in copies.iter().filter(|c| c.0 == "comp") {
+        let rows: Vec<Port> = db
+            .prepare_cached("SELECT connector,system,flow,stub FROM mep_port WHERE comp=?1 ORDER BY id")?
+            .query_map([old], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+            .collect::<Result<_, _>>()?;
+        if !rows.is_empty() {
+            s.watermark(db, "mep_port")?;
+        }
+        for (connector, system, flow, stub) in rows {
+            let feeder = stub.and_then(|r| runs.get(&r)).copied();
+            let system = system.filter(|y| systems.contains(y) && (stub.is_none() || feeder.is_some()));
+            // a free copy with no flow of its own has nothing to keep
+            if system.is_none() && flow.is_none() {
+                continue;
+            }
+            db.execute(
+                "INSERT OR IGNORE INTO mep_port(comp,connector,system,flow,stub) VALUES (?1,?2,?3,?4,?5)",
+                params![new, connector, system, flow, feeder.filter(|_| system.is_some())],
+            )?;
+        }
+    }
+    Ok(())
+}
+
 /// The second part `new` of wall `wall` cut at `t` is the same wall: values, phase, stacked type,
-/// attachments and the sweeps lying past the cut.
-pub(super) fn split_wall(db: &Connection, s: &mut Snapshots, wall: i64, new: i64, t: f64) -> Result<(), Error> {
+/// attachments and the sweeps lying past the cut. `frames`: [`footing_frames`] from before the cut.
+pub(super) fn split_wall(
+    db: &Connection,
+    s: &mut Snapshots,
+    wall: i64,
+    new: i64,
+    t: f64,
+    frames: &Frames,
+) -> Result<(), Error> {
     super::line_ops::copy_sides(db, s, "wall", wall, new)?;
+    split_wall_bars(db, s, wall, new, t)?;
+    split_footings(db, s, wall, new, t, frames)?;
     for table in ["wall_stack", "wall_attach", "wall_attach_level"] {
         if has(db, table)? {
             s.watermark(db, table)?;
@@ -132,6 +439,220 @@ pub(super) fn split_wall(db: &Connection, s: &mut Snapshots, wall: i64, new: i64
         }
     }
     Ok(())
+}
+
+/// Strip footings of a wall, each with the frame its free bars are measured in.
+pub(super) type Frames = Vec<(i64, Option<(V3, V3, V3)>)>;
+
+/// To be taken before the wall is cut: a hosted strip is built from the wall row.
+pub(super) fn footing_frames(db: &Connection, wall: i64) -> Result<Frames, Error> {
+    if !has(db, "strip_footing")? {
+        return Ok(vec![]);
+    }
+    let ids: Vec<i64> = db
+        .prepare("SELECT id FROM strip_footing WHERE wall=?1 ORDER BY id")?
+        .query_map([wall], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    ids.into_iter().map(|id| Ok((id, crate::rebar::strip_frame(db, id)?))).collect()
+}
+
+/// The strip footing runs under both parts: its row is cut at the same share of the length as the
+/// wall, now, so that the bars are written in the frames the two rows end up with.
+fn split_footings(db: &Connection, s: &mut Snapshots, wall: i64, new: i64, t: f64, frames: &Frames) -> Result<(), Error> {
+    if frames.is_empty() {
+        return Ok(());
+    }
+    let w = super::wall_row(db, new)?;
+    let rest = if w.bulge == 0.0 { super::len(super::sub(w.b, w.a)) } else { super::arc_of(&w, Target::Wall(new))?.length() };
+    let f = t / (t + rest);
+    s.watermark(db, "strip_footing")?;
+    for &(id, was) in frames {
+        let sql = "SELECT ax,ay,bx,by,bulge FROM strip_footing WHERE id=?1";
+        let [ax, ay, bx, by, bulge]: [f64; 5] =
+            db.query_row(sql, [id], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?]))?;
+        let arc = if bulge == 0.0 {
+            None
+        } else {
+            let a = ArcAxis::new(v2(ax, ay), v2(bx, by), bulge, Tol::default());
+            Some(a.map_err(|e| Error::Geom(format!("strip footing {id}: {e}")))?)
+        };
+        let (p, first, second) = match &arc {
+            None => (v2(ax + (bx - ax) * f, ay + (by - ay) * f), 0.0, 0.0),
+            Some(a) => {
+                let part = |k: f64| (a.sweep * k / 4.0).tan();
+                (a.point_at(a.length() * f), part(f), part(1.0 - f))
+            }
+        };
+        for (_, n) in dup_rows(db, "strip_footing", "id", id, &[("wall", new)])? {
+            s.save(db, "strip_footing", "id", id)?;
+            db.execute("UPDATE strip_footing SET bx=?2, by=?3, bulge=?4 WHERE id=?1", params![id, p.x, p.y, first])?;
+            db.execute("UPDATE strip_footing SET ax=?2, ay=?3, bulge=?4 WHERE id=?1", params![n, p.x, p.y, second])?;
+            super::line_ops::copy_sides(db, s, "strip_footing", id, n)?;
+            // share of the footing's length at a plan point
+            let station = |q: V2| match &arc {
+                None => ((q.x - ax) * (bx - ax) + (q.y - ay) * (by - ay)) / ((bx - ax).powi(2) + (by - ay).powi(2)),
+                Some(a) => a.param_of(q) / a.length(),
+            };
+            split_strip_bars(db, s, (id, n), was, station, f)?;
+        }
+    }
+    Ok(())
+}
+
+/// [`split_wall_bars`] for the footing, whose free bars are measured from a corner of its joined
+/// outline and not from the start of the wall. A kept bar is written again too: `strips_after` does
+/// that only for sets older than this edit.
+fn split_strip_bars(
+    db: &Connection,
+    s: &mut Snapshots,
+    (id, new): (i64, i64),
+    was: Option<(V3, V3, V3)>,
+    station: impl Fn(V2) -> f64,
+    cut: f64,
+) -> Result<(), Error> {
+    copy_bars(db, s, "strip_footing", id, new)?;
+    let old = bar_ids(db, "strip_footing", id, false)?;
+    let now = crate::rebar::strip_frame(db, new)?;
+    let kept = crate::rebar::strip_frame(db, id)?;
+    for (o, n) in old.into_iter().zip(bar_ids(db, "strip_footing", new, false)?) {
+        if let (true, Some((p, ex, ey)), Some((q, fx, fy))) =
+            (bar_ids(db, "strip_footing", id, true)?.contains(&o), was, now)
+        {
+            let e = ends(db, o)?;
+            let world = [p + ex * e[0] + ey * e[1], p + ex * e[3] + ey * e[4]];
+            let [a, b] = world.map(|w| station(v2(w.x, w.y)));
+            let into = |(q, fx, fy): (V3, V3, V3)| {
+                let [u, v] = world.map(|w| {
+                    let d = v3(w.x, w.y, q.z) - q;
+                    (d.dot(fx), d.dot(fy))
+                });
+                [u.0, u.1, e[2], v.0, v.1, e[5]]
+            };
+            if let Some(frame) = kept.filter(|_| a.min(b) < cut) {
+                s.save(db, "rebar_set", "id", o)?;
+                set_ends(db, o, into(frame))?;
+            }
+            if a.max(b) <= cut {
+                db.execute("DELETE FROM rebar_set WHERE id=?1", [n])?;
+                continue;
+            }
+            set_ends(db, n, into((q, fx, fy)))?;
+            if a.min(b) >= cut {
+                s.save(db, "rebar_set", "id", o)?;
+                db.execute("DELETE FROM rebar_set WHERE id=?1", [o])?;
+            }
+        }
+        same_phase(db, s, "rebar_set", o, n)?;
+    }
+    Ok(())
+}
+
+/// Meshes reinforce both parts; a free bar goes to the part it lies in, across the cut to both.
+fn split_wall_bars(db: &Connection, s: &mut Snapshots, wall: i64, new: i64, t: f64) -> Result<(), Error> {
+    copy_bars(db, s, "wall", wall, new)?;
+    let old = bar_ids(db, "wall", wall, false)?;
+    for (o, n) in old.into_iter().zip(bar_ids(db, "wall", new, false)?) {
+        if bar_ids(db, "wall", wall, true)?.contains(&o) {
+            let mut e = ends(db, o)?;
+            let (lo, hi) = (e[0].min(e[3]), e[0].max(e[3]));
+            if hi <= t {
+                db.execute("DELETE FROM rebar_set WHERE id=?1", [n])?;
+                continue;
+            }
+            e[0] -= t;
+            e[3] -= t;
+            set_ends(db, n, e)?;
+            if lo >= t {
+                s.save(db, "rebar_set", "id", o)?;
+                db.execute("DELETE FROM rebar_set WHERE id=?1", [o])?;
+            }
+        }
+        same_phase(db, s, "rebar_set", o, n)?;
+    }
+    Ok(())
+}
+
+/// Whether an element of `table` has reinforcement of its own.
+pub(super) fn has_bars(db: &Connection, table: &str, id: i64) -> Result<bool, Error> {
+    for kind in host_kinds(table) {
+        if !bar_ids(db, kind, id, false)?.is_empty() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// The rows of a query on `args` as text, sorted: to compare what two elements carry.
+fn told(db: &Connection, sql: &str, args: impl rusqlite::Params) -> Result<Vec<String>, Error> {
+    let mut st = db.prepare(sql)?;
+    let n = st.column_count();
+    let rows = st.query_map(args, |r| (0..n).map(|i| r.get::<_, rusqlite::types::Value>(i)).collect::<Result<Vec<_>, _>>())?;
+    let mut out = rows.map(|r| Ok(format!("{:?}", r?))).collect::<Result<Vec<_>, Error>>()?;
+    out.sort();
+    Ok(out)
+}
+
+/// Bars of piece `n`, which starts at station `at` of wall `k`, reinforce that wall: the same mesh
+/// in both is one, a free bar stays where it lies. False, when the two are reinforced differently.
+pub(super) fn unite_bars(db: &Connection, s: &mut Snapshots, k: i64, n: i64, at: f64) -> Result<bool, Error> {
+    if let Some(kind) = adj_kind(db, "wall")? {
+        let sql = "SELECT dax,day,daz,dbx,dby,dbz,rel_a,rel_b FROM analytical_adj WHERE kind=?1 AND ref=?2";
+        if told(db, sql, params![kind, k])? != told(db, sql, params![kind, n])? {
+            return Ok(false);
+        }
+    }
+    if has(db, "rebar_cover")? {
+        let sql = "SELECT face, cover FROM rebar_cover WHERE host_kind='wall' AND host=?1";
+        if told(db, sql, [k])? != told(db, sql, [n])? {
+            return Ok(false);
+        }
+    }
+    if !has(db, "rebar_set")? {
+        return Ok(true);
+    }
+    let own = ["id", "host", "pos", "count", "mark", "ax", "bx"];
+    let cols: Vec<String> = db
+        .prepare("SELECT name FROM pragma_table_info('rebar_set')")?
+        .query_map([], |r| r.get::<_, String>(0))?
+        .filter(|c| c.as_ref().map_or(true, |c| !own.contains(&c.as_str())))
+        .collect::<Result<_, _>>()?;
+    let sql = format!("SELECT {} FROM rebar_set WHERE id=?1", cols.join(","));
+    let free = bar_ids(db, "wall", n, true)?;
+    let mesh = |wall: i64| -> Result<Vec<String>, Error> {
+        let free = bar_ids(db, "wall", wall, true)?;
+        let mut v = vec![];
+        for id in bar_ids(db, "wall", wall, false)? {
+            if !free.contains(&id) {
+                v.extend(told(db, &sql, [id])?);
+            }
+        }
+        v.sort();
+        Ok(v)
+    };
+    if mesh(k)? != mesh(n)? {
+        return Ok(false);
+    }
+    for id in bar_ids(db, "wall", n, false)? {
+        s.save(db, "rebar_set", "id", id)?;
+        let mut twin = !free.contains(&id);
+        if !twin {
+            let mut e = ends(db, id)?;
+            e[0] += at;
+            e[3] += at;
+            // a bar across the cut was given to both parts
+            for o in bar_ids(db, "wall", k, true)? {
+                let near = ends(db, o)?.iter().zip(&e).all(|(a, b)| (a - b).abs() < 1e-6);
+                twin |= near && told(db, &sql, [o])? == told(db, &sql, [id])?;
+            }
+            set_ends(db, id, e)?;
+        }
+        if twin {
+            db.execute("DELETE FROM rebar_set WHERE id=?1", [id])?;
+        } else {
+            db.execute("UPDATE rebar_set SET host=?2 WHERE id=?1", [id, k])?;
+        }
+    }
+    Ok(true)
 }
 
 /// A part cut off was built and demolished when the whole was: no row means the first phase, and
@@ -193,6 +714,16 @@ fn let_go(db: &Connection, wall: i64) -> Result<(), Error> {
 pub(super) fn relink(db: &Connection, copies: &[(&str, i64, i64)]) -> Result<(), Error> {
     let twin = |table: &str, old: i64| copies.iter().find(|c| c.0 == table && c.1 == old).map(|c| c.2);
     for &(table, old, new) in copies {
+        if table == "comp" {
+            // a fitting copied with its floor or ceiling stands on the copy
+            for (col, host) in [("host_slab", "slab"), ("host_ceiling", "ceiling")] {
+                let on: Option<i64> =
+                    db.query_row(&format!("SELECT {col} FROM comp WHERE id=?1"), [new], |r| r.get(0))?;
+                if let Some(n) = on.and_then(|h| twin(host, h)) {
+                    db.execute(&format!("UPDATE comp SET {col}=?2 WHERE id=?1"), [new, n])?;
+                }
+            }
+        }
         if table == "wall" {
             relink_slabs(db, old, new, &twin)?;
             relink_roof(db, new, &twin)?;
@@ -325,7 +856,7 @@ impl crate::Model {
 }
 
 /// A mirrored wall runs the other way: what is measured from its start is measured from the other end.
-fn flip(db: &Connection, wall: i64) -> Result<(), Error> {
+pub(crate) fn flip(db: &Connection, wall: i64) -> Result<(), Error> {
     if has(db, "wall_join")? {
         db.execute("UPDATE wall_join SET end_=-1-end_ WHERE wall=?1", [wall])?;
         db.execute("UPDATE wall_join SET end_=end_+2 WHERE wall=?1", [wall])?;
@@ -356,6 +887,9 @@ pub(super) fn save(db: &Connection, s: &mut Snapshots, table: &str, id: i64) -> 
                 s.save(db, t, "wall", id)?;
             }
         }
+    }
+    if adj_kind(db, table)?.is_some() {
+        s.save(db, "analytical_adj", "ref", id)?;
     }
     if !DRAWN.contains(&table) {
         return Ok(());
@@ -461,6 +995,7 @@ pub(super) fn turn(db: &Connection, xf: &Xf, table: &str, id: i64) -> Result<(),
     if table == "wall" && xf.mirrored() {
         flip(db, id)?;
     }
+    turn_adj(db, xf, table, id)?;
     if !DRAWN.contains(&table) {
         return Ok(());
     }
@@ -487,7 +1022,28 @@ fn inside(ring: &[P], p: P) -> bool {
 
 /// After slab `new` was cut off `slab` with copies of everything: each opening stays with the part
 /// its middle lies on, and neither part keeps the sketch of the whole outline.
-pub(super) fn split(db: &Connection, s: &mut Snapshots, slab: i64, new: i64, left: &[P]) -> Result<(), Error> {
+pub(super) fn split(
+    db: &Connection,
+    s: &mut Snapshots,
+    slab: i64,
+    new: i64,
+    left: &[P],
+    right: &[P],
+) -> Result<(), Error> {
+    // the copies are in the order of their originals
+    let old = bar_ids(db, "slab", slab, false)?;
+    for (o, n) in old.into_iter().zip(bar_ids(db, "slab", new, false)?) {
+        let e = bar_ids(db, "slab", slab, true)?.contains(&o).then(|| ends(db, o)).transpose()?;
+        if e.is_some_and(|e| !holds(left, &e)) {
+            db.execute("DELETE FROM rebar_set WHERE id=?1", [n])?;
+            continue;
+        }
+        same_phase(db, s, "rebar_set", o, n)?;
+        if e.is_some_and(|e| !holds(right, &e)) {
+            s.save(db, "rebar_set", "id", o)?;
+            db.execute("DELETE FROM rebar_set WHERE id=?1", [o])?;
+        }
+    }
     if has(db, "host_opening")? {
         let had = crate::cuts::openings_of(db, "slab", slab)?;
         for (old, copy) in had.iter().zip(crate::cuts::openings_of(db, "slab", new)?) {

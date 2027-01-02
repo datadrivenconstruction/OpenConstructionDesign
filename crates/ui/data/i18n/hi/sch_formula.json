@@ -185,5 +185,7 @@
  "sch.group_fold": "समूह समेटें",
  "sch.group_unfold": "समूह खोलें",
  "sch.partial_tip": "आंशिक योग: {m} में से केवल {n} पंक्तियों में मान है। मान नहीं: {rows}",
- "sch.partial_total": "{total} ({m} में से {n})"
+ "sch.partial_total": "{total} ({m} में से {n})",
+ "sch.f.empty_zero": "शून्य गिना गया, मान नहीं है: {cols}",
+ "sch.f.empty_note": "खाली मान को शून्य गिनने वाले सेल: {n}"
 }

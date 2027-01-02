@@ -106,6 +106,12 @@ pub fn labeled_row_id<R>(
 ) -> R {
     // the kit form row: label, field and unit on one centre line, one row height everywhere
     let th = theme::of(ui.ctx());
+    if super::find::active() {
+        let line = ui.available_rect_before_wrap();
+        let size = Vec2::new(line.width().min(ROW_LABEL_W), widgets::form::row_h(&th));
+        let left = if ui.layout().prefer_right_to_left() { line.right() - size.x } else { line.left() };
+        super::find::mark(ui, label, egui::Rect::from_min_size(egui::pos2(left, line.top()), size));
+    }
     widgets::form::field_row(ui, &th, label, ROW_LABEL_W, add)
 }
 

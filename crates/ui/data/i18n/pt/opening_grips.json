@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Invertidos: {n}",
  "opening_grips.flip.none": "Selecione uma porta ou janela para inverter",
  "opening_grips.flip.fail": "Não invertido: {why}",
- "opening_grips.overlap": "Ficaria sobreposto a outra abertura"
+ "opening_grips.overlap": "Ficaria sobreposto a outra abertura",
+ "opening_grips.space": "Espaçar igualmente",
+ "opening_grips.space.no": "Selecione três ou mais portas ou janelas de uma parede que caibam entre as duas das pontas",
+ "opening_grips.flip.hint": "Espaço: lado de abertura · F: lado das dobradiças",
+ "opening_grips.butts": "A parede {wall} encosta nesta parede onde ficaria o vão"
 }

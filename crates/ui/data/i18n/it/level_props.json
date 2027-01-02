@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Misurata fino a {name}, il livello superiore.",
  "level_props.level.plan_sheet": "Crea una tavola di pianta",
  "level_props.level.plan_sheet_tip": "Mette la pianta del nuovo livello su una tavola propria. Un solo annullamento toglie entrambe.",
+ "level_props.level.copy": "Copia ciò che sta su {name}",
  "level_props.sheets.pick": "Scegliere almeno un livello"
 }

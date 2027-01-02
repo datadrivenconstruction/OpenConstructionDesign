@@ -4,6 +4,7 @@
 //! which groups a tool shows (fixed order, so nothing reflows when the tool changes); the field
 //! helpers keep the old semantics: model units, lower floor and upper limit per value.
 use crate::editor::{CurtainDefaults, Editor};
+use crate::line_pick::LineKind;
 use crate::opening_tool::{Kind, OpeningType};
 use crate::units::{edit_length, parse_edit_length, unit_label, Units};
 use crate::wall_tool::Mode;
@@ -26,6 +27,14 @@ pub(super) enum Field {
     WallH,
     /// Sideways offset of a drawn wall; edited through `Item::WallMore`, not the slot list.
     WallOff,
+    /// Base of a drawn wall above its level; also edited through `Item::WallMore`.
+    WallBase,
+    /// Sizes of a massing form, edited through `Item::Form`.
+    FormH,
+    FormSection,
+    FormRise,
+    /// Axis height of picked beams, edited through `Item::BeamZ`.
+    BeamZ,
 }
 
 impl Field {
@@ -51,6 +60,11 @@ impl Field {
             Field::OpH | Field::WallH => "type_dialog.panels.h_short",
             Field::OpSill => "type_dialog.panels.sill",
             Field::WallOff => "opt.wall_offset",
+            Field::WallBase => "geom.base_offset",
+            Field::FormH => crate::mass_tools::FormSize::Height.label_key(),
+            Field::FormSection => crate::mass_tools::FormSize::Section.label_key(),
+            Field::FormRise => crate::mass_tools::FormSize::Rise.label_key(),
+            Field::BeamZ => "opt.z",
         }
     }
 
@@ -65,6 +79,7 @@ impl Field {
             Field::OpSill => "type_dialog.panels.sill",
             Field::WallH => "type_dialog.panels.new_wall_height",
             Field::WallOff => "opt.wall_offset.tip",
+            Field::WallBase | Field::FormH | Field::FormSection | Field::FormRise | Field::BeamZ => self.label_key(),
         }
     }
 
@@ -76,8 +91,12 @@ impl Field {
             Field::MullionD => (0.01, 1.0),
             Field::OpW | Field::OpH => (0.05, 20.0),
             Field::OpSill => (0.0, 20.0),
-            Field::WallH => (0.1, 100.0),
-            Field::WallOff => (-10.0, 10.0),
+            Field::WallH => crate::editor::wall_fields::HEIGHT,
+            Field::WallOff => crate::editor::wall_fields::OFFSET,
+            Field::WallBase => (-100.0, 100.0),
+            Field::FormH | Field::FormRise => (0.01, 1000.0),
+            Field::FormSection => (0.01, 100.0),
+            Field::BeamZ => (-100.0, 1000.0),
         }
     }
 
@@ -106,7 +125,9 @@ impl Field {
             Field::OpH => &mut ty.height,
             Field::OpSill => &mut ty.sill,
             Field::WallH => wall_h,
-            Field::WallOff => unreachable!("edited through Item::WallMore"),
+            Field::WallOff | Field::WallBase | Field::FormH | Field::FormSection | Field::FormRise | Field::BeamZ => {
+                unreachable!("edited through its own item")
+            }
         }
     }
 }
@@ -126,6 +147,11 @@ pub(super) enum Item {
     OpeningType,
     /// Style of the dimensions placed next.
     DimStyle,
+    /// Size of the massing form being drawn.
+    Form(Field),
+    /// Section and height of beams placed on picked lines.
+    BeamType,
+    BeamZ,
     Units,
 }
 
@@ -135,6 +161,8 @@ pub(super) enum GroupId {
     Arc,
     Curtain,
     Opening,
+    Form,
+    Beam,
     Level,
     Wall,
     Units,
@@ -166,6 +194,63 @@ pub(super) enum ToolKind {
 /// Another tool owns the option bar (terrain): the wall type and height must not show in it.
 pub(super) fn other_tool_owns_bar(ed: &crate::editor::Editor) -> bool {
     crate::topo::command(ed).is_some()
+}
+
+/// The wall engine draws a wall now, and how; the other tools that use its drawing aids do not.
+fn wall_drawn(ed: &Editor) -> Option<Mode> {
+    use crate::interact::sessions::{arch, modify};
+    if modify::running(ed) || crate::annot_text::armed() || other_tool_owns_bar(ed) {
+        return None;
+    }
+    match arch::live(ed)?.0 {
+        arch::Arch::Wall(Mode::PickLine) if ed.tool.lp.kind != LineKind::Wall => None,
+        arch::Arch::Wall(m) => Some(m),
+        arch::Arch::Opening => None,
+    }
+}
+
+#[cfg(test)]
+impl crate::shell::EditorApp {
+    /// The row under the ribbon has the type, line, chain and height of a wall.
+    pub(crate) fn row_has_wall_options(&self) -> bool {
+        let items: Vec<Item> = tool_groups(&self.ed).into_iter().flat_map(|g| g.items).collect();
+        [Item::WallType, Item::WallLine, Item::WallMore, Item::Num(Field::WallH)].iter().all(|i| items.contains(i))
+    }
+}
+
+/// The groups of the tool that runs now: only options its next element takes.
+pub(super) fn tool_groups(ed: &Editor) -> Vec<Group> {
+    let opening = ed.opening_mode.then_some(ed.otool.ty.kind);
+    let wall = wall_drawn(ed);
+    let mut v = opt_groups(wall.unwrap_or(Mode::Select), ed.tool.curtain, opening, wall.is_some());
+    if ed.sketch.is_some() {
+        // the level of a boundary is settled when its sketch opens
+        v.retain(|g| g.id != GroupId::Level);
+    } else if let Some((f, _)) = form_size(ed) {
+        v.insert(0, Group { id: GroupId::Form, items: vec![Item::Form(f)] });
+    } else if ed.wall_mode() == Mode::PickLine && ed.tool.lp.kind == LineKind::Beam {
+        v.insert(0, Group { id: GroupId::Beam, items: vec![Item::BeamType, Item::BeamZ] });
+    }
+    v
+}
+
+/// The size of the massing form being drawn in the plan, and its value now.
+fn form_size(ed: &Editor) -> Option<(Field, f64)> {
+    use crate::mass_tools::FormSize;
+    let (s, v) = ed.mass.as_ref()?.plan_size(ed.wall_snapped())?;
+    let f = match s {
+        FormSize::Height => Field::FormH,
+        FormSize::Section => Field::FormSection,
+        FormSize::Rise => Field::FormRise,
+    };
+    Some((f, v))
+}
+
+fn set_form_size(ed: &mut Editor, v: f64) {
+    if let Some(t) = ed.mass.as_mut() {
+        t.size = Some(v);
+        t.input.clear();
+    }
 }
 
 pub(super) fn tool_kind(
@@ -275,7 +360,8 @@ pub(super) fn level_items(
         .rev()
         .map(|(id, n, z)| {
             let mark = crate::editor::levels::elevation_mark(*z, units, ru);
-            (*id, format!("{n}   {mark}"))
+            // the sign stays before the number after a right-to-left name
+            (*id, format!("{n}   {}", ddc_ui::rtl::isolate_ltr_if(&mark, ddc_ui::rtl::contains_rtl(n))))
         })
         .collect()
 }
@@ -344,7 +430,7 @@ fn num(
             .width(field_w() + unit_w(ui, th, &unit))
             .show(ui, th);
         widgets::rich_tooltip(out.response.clone(), th, &tip, "", "");
-        if out.committed && !out.cancelled {
+        if out.committed && !out.cancelled && text.trim() != format_value(*value, u) {
             if let Some(x) = parse_value(&text, u, f) {
                 if x != *value {
                     *value = x;
@@ -399,11 +485,16 @@ pub(super) fn show(
             divider(ui, th);
         }
         for item in &g.items {
+            // the chain being drawn goes on as an arc or a curve
+            let walls = crate::interact::sessions::arch::wall_kind(ed) == Some(Mode::Polyline);
             match *item {
                 Item::Arc => {
                     let on = ed.tool.arc && ed.wall_mode() == Mode::Polyline && !ed.opening_mode;
                     let tip = tr(ru, "opt.arc_tip");
-                    if icon_toggle(ui, th, icons, "fillet", on, &tip, "").clicked() {
+                    let hit = icon_toggle(ui, th, icons, "fillet", on, &tip, "").clicked();
+                    if hit && walls {
+                        ed.switch_wall_curve(false);
+                    } else if hit {
                         let cw = ed.tool.curtain;
                         ed.set_mode(Mode::Polyline);
                         ed.tool.curtain = cw;
@@ -415,7 +506,10 @@ pub(super) fn show(
                 Item::Spline => {
                     let on = ed.tool.spline && ed.wall_mode() == Mode::Polyline && !ed.opening_mode;
                     let (name, tip) = (tr(ru, "spline.opt.spline"), tr(ru, "spline.opt.spline_tip"));
-                    if icon_toggle(ui, th, icons, "freeform", on, &name, &tip).clicked() {
+                    let hit = icon_toggle(ui, th, icons, "freeform", on, &name, &tip).clicked();
+                    if hit && walls && !ed.tool.curtain {
+                        ed.switch_wall_curve(true);
+                    } else if hit {
                         ed.set_mode(Mode::Polyline);
                         ed.tool.spline = !on;
                         ed.tool.picked = true;
@@ -437,6 +531,20 @@ pub(super) fn show(
                 Item::WallMore => {}
                 Item::OpeningType => opening_type(ui, th, ru, ed),
                 Item::DimStyle => crate::dim_style_ui::now_row(ui, th, ed),
+                Item::Form(f) => {
+                    if let Some((_, mut v)) = form_size(ed) {
+                        if num(ui, th, ru, ed.tool.units, f, &mut v) {
+                            set_form_size(ed, v);
+                        }
+                    }
+                }
+                Item::BeamType => beam_type(ui, th, ru, ed),
+                Item::BeamZ => {
+                    let mut z = crate::line_pick::beam_z(ed);
+                    if num(ui, th, ru, ed.tool.units, Field::BeamZ, &mut z) {
+                        ed.tool.lp.beam_z = Some(z);
+                    }
+                }
                 Item::Units => units(ui, th, ru, ed),
             }
         }
@@ -450,11 +558,28 @@ pub(super) fn level(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.x = space::XS;
         caption(ui, th, &tr(ru, "opt.level"));
-        let r = widgets::field::dropdown(ui, th, "ux46a.level", &mut sel, &names, None);
+        let r = ddc_ui::widgets::field::in_row_named(&tr(ru, "opt.level"), || widgets::field::dropdown(ui, th, "ux46a.level", &mut sel, &names, None));
         r.clone().on_hover_text(tr(ru, "type_dialog.panels.level_tip"));
         if r.changed() {
             if let Some(row) = rows.get(sel) {
                 ed.set_level(row.0);
+            }
+        }
+    });
+}
+
+fn beam_type(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
+    let names = crate::line_pick::beam_types(ed);
+    let rows: Vec<&str> = names.iter().map(String::as_str).collect();
+    let mut sel = names.iter().position(|n| *n == ed.tool.lp.beam_type).unwrap_or(0);
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.x = space::XS;
+        let label = tr(ru, "opt.type");
+        caption(ui, th, &label);
+        let r = widgets::field::in_row_named(&label, || widgets::field::dropdown(ui, th, "line_pick.beam", &mut sel, &rows, None));
+        if r.changed() {
+            if let Some(n) = names.get(sel) {
+                crate::line_pick::choose_beam_type(ed, n.clone());
             }
         }
     });
@@ -493,7 +618,7 @@ fn wall_line(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
     let names: Vec<String> = crate::editor::WallLine::ALL.iter().map(|l| tr(ru, l.short_key())).collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     let mut sel = crate::editor::WallLine::ALL.iter().position(|l| *l == ed.wall_line).unwrap_or(1);
-    let r = widgets::field::dropdown(ui, th, "c5.wall_line", &mut sel, &names, None);
+    let r = ddc_ui::widgets::field::in_row_named(&tr(ru, "opt.wall_line"), || widgets::field::dropdown(ui, th, "c5.wall_line", &mut sel, &names, None));
     let full = format!(
         "{}: {}
 {}",
@@ -523,6 +648,17 @@ pub(super) fn wall_more(ui: &mut egui::Ui, th: &Theme, icons: &mut IconCache, ru
                 let (lo, hi) = Field::WallOff.range();
                 ed.wall_offset = ed.wall_offset.clamp(lo, hi);
             });
+            ui.horizontal(|ui| {
+                caption(ui, th, &tr(ru, Field::WallBase.label_key()));
+                let u = ed.tool.units;
+                num(ui, th, ru, u, Field::WallBase, &mut ed.wall_base);
+                let (lo, hi) = Field::WallBase.range();
+                ed.wall_base = ed.wall_base.clamp(lo, hi);
+            });
+            // a room and picked lines have no chain to go on with
+            if ed.wall_mode() != Mode::Polyline {
+                return;
+            }
             let label = tr(ru, "opt.wall_chain");
             let r = widgets::checkbox(ui, th, &mut ed.tool.chain, &label);
             r.on_hover_text(tr(ru, "opt.wall_chain.tip"));
@@ -769,6 +905,14 @@ mod tests {
     }
 
     #[test]
+    fn a_level_with_an_arabic_name_keeps_the_sign_before_its_height() {
+        let lv = vec![(1, "المستوى 1".to_string(), 0.0)];
+        let row = &level_items(&lv, Units::Metric, false)[0].1;
+        let shown = ddc_ui::rtl::display_for(row, true);
+        assert!(shown.contains("\u{b1}0.000"), "{shown}");
+    }
+
+    #[test]
     fn level_rows_are_top_down_with_elevation() {
         let lv = vec![
             (1, "L0".to_string(), 0.0),
@@ -889,5 +1033,119 @@ mod one_door_name_tests {
         }
         let picker = super::opening_texts(false, crate::opening_tool::Kind::Door).mixed;
         assert_eq!(picker, super::tr(false, "fam_pick.simple_door"));
+    }
+}
+
+#[cfg(test)]
+mod own_option_tests {
+    use super::*;
+    use crate::wall_tool::{Event, Key};
+    use ddc_geom::v2;
+    use ddc_ui::i18n::Lang;
+
+    const WALLS: [&str; 4] = ["arch.wall", "str.wall", "arch.wall_room", "arch.wall_pick"];
+
+    fn started(id: &str) -> Option<crate::shell::EditorApp> {
+        let mut a = crate::layout_contract::app_in(Lang::En);
+        a.run(id).then_some(a)
+    }
+
+    fn click(ed: &mut Editor, x: f64, y: f64) {
+        ed.handle(Event::Move(v2(x, y)));
+        ed.handle(Event::Click(v2(x, y)));
+    }
+
+    /// Every drawing command shows its own options and none of another tool.
+    #[test]
+    fn every_drawing_command_shows_only_its_own_options() {
+        let reg = ddc_ui::commands::Registry::builtin();
+        let ids = reg.all().iter().filter(|c| c.alias.is_none() && crate::quick::defaults::draws_elements(&c.id));
+        let (mut bad, mut walls) = (vec![], 0);
+        for id in ids.map(|c| c.id.clone()) {
+            crate::file_pick::script_picks(vec![]);
+            let Some(a) = started(&id) else { continue };
+            let shown: Vec<GroupId> = tool_groups(&a.ed).iter().map(|g| g.id).collect();
+            let wall = WALLS.contains(&id.as_str());
+            walls += usize::from(wall);
+            let form = matches!(id.as_str(), "mass.extrude" | "mass.void" | "mass.blend" | "mass.sweep" | "mass.swept_blend" | "mass.freeform");
+            let want = [
+                (GroupId::Wall, wall),
+                (GroupId::Arc, wall || id == "arch.curtain_wall"),
+                (GroupId::Curtain, id == "arch.curtain_wall"),
+                (GroupId::Opening, matches!(id.as_str(), "arch.door" | "arch.window" | "arch.opening")),
+                (GroupId::Form, form),
+                (GroupId::Beam, id == crate::line_pick::BEAM_CMD),
+            ];
+            for (g, there) in want {
+                if shown.contains(&g) != there {
+                    bad.push(format!("{id}: {g:?} shown {}", !there));
+                }
+            }
+        }
+        crate::file_pick::clear_script();
+        assert!(walls >= 3, "the wall commands were walked over");
+        assert!(bad.is_empty(), "{} faults:\n{}", bad.len(), bad.join("\n"));
+    }
+
+    /// The wall options shown are those of the wall that is drawn.
+    #[test]
+    fn the_wall_options_make_the_wall() {
+        for (id, end) in [("arch.wall", (4.0, 0.0)), ("arch.wall_room", (4.0, 3.0))] {
+            let mut a = started(id).unwrap();
+            assert!(a.ed.types.len() > 1, "two types to choose from");
+            let other = usize::from(a.ed.current_type == 0);
+            (a.ed.current_type, a.ed.height) = (other, 2.4);
+            let ty = a.ed.types[other].id;
+            click(&mut a.ed, 0.0, 0.0);
+            click(&mut a.ed, end.0, end.1);
+            // a chain is built when it is finished
+            a.ed.handle(Event::Key(Key::Enter));
+            let w = a.ed.walls.first().unwrap_or_else(|| panic!("{id}: {:?}", a.ed.status));
+            assert!((w.height - 2.4).abs() < 1e-9, "{id}: {}", w.height);
+            let made: i64 = a.ed.model.sql().query_row("SELECT wtype FROM wall WHERE id=?1", [w.id], |r| r.get(0)).unwrap();
+            assert_eq!(made, ty, "{id}");
+        }
+    }
+
+    /// The height field of a form is its height; a number typed after it comes first.
+    #[test]
+    fn the_size_shown_for_a_form_makes_it() {
+        for (typed, h) in [("", 2.5), ("4 m", 4.0)] {
+            let mut a = started("mass.extrude").unwrap();
+            let ed = &mut a.ed;
+            (ed.tool.grid_on, ed.tool.mark) = (false, crate::units::DecimalMark::Point);
+            assert_eq!(form_size(ed), Some((Field::FormH, 6.0)));
+            set_form_size(ed, 2.5);
+            assert_eq!(form_size(ed), Some((Field::FormH, 2.5)));
+            for (x, y) in [(0.0, 0.0), (2.0, 0.0), (2.0, 1.0), (0.0, 1.0)] {
+                click(ed, x, y);
+            }
+            typed.chars().for_each(|c| ed.handle(Event::Char(c)));
+            ed.handle(Event::Key(Key::Enter));
+            let ids = ed.model.masses().unwrap();
+            assert_eq!(ids.len(), 1, "{:?}", ed.status);
+            let v = ed.model.mass_body(ids[0]).unwrap().volume();
+            assert!((v - 2.0 * h).abs() < 1e-9, "{typed:?}: {v}");
+        }
+    }
+
+    /// The section and the height chosen for picked beams stay for the next ones.
+    #[test]
+    fn the_beam_options_make_the_beams() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::line_pick::start_on(&mut ed, LineKind::Beam, false);
+        let name = crate::line_pick::beam_types(&ed).last().cloned().unwrap();
+        assert_ne!(name, ed.tool.lp.beam_type);
+        crate::line_pick::choose_beam_type(&mut ed, name.clone());
+        ed.tool.lp.beam_z = Some(2.2);
+        for y in [0.0, 3.0] {
+            ed.tool.underlay_segs = std::sync::Arc::new(vec![(v2(0.0, y), v2(6.0, y))]);
+            ed.tool.lp.layers = std::sync::Arc::new(vec![1]);
+            click(&mut ed, 3.0, y);
+        }
+        let mut st = ed.model.sql().prepare("SELECT t.name, b.az FROM beam b JOIN member_type t ON t.id=b.mtype").unwrap();
+        let made: Vec<(String, f64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
+        assert_eq!(made.len(), 2, "{:?}", ed.status);
+        assert!(made.iter().all(|m| m.0 == name && (m.1 - 2.2).abs() < 1e-9), "{made:?}");
     }
 }

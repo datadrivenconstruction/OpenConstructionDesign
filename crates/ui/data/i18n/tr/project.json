@@ -20,6 +20,7 @@
  "project.locked_save.body": "“{name}” başka bir OpenConstructionDesign penceresinde açık olduğu için yazılamıyor. Orada kapatın ya da başka bir ad seçin.",
  "project.newer.title": "Daha yeni sürümden dosya",
  "project.newer.body": "Bu proje daha yeni bir OpenConstructionDesign sürümüyle kaydedilmiş (biçim {found}; bu sürüm {supported} kadarını okur). Açmak için programı güncelleyin. Dosya değiştirilmedi.",
+ "project.newer.page": "Bu dosyayı daha yeni bir sürüm kaydetti. Açmak için sayfayı yeniden yükleyin. Dosya değiştirilmedi.",
  "project.damaged.title": "Dosya bozuk",
  "project.damaged.body": "Proje okunamadı: {detail}. Dosya değiştirilmedi.",
  "project.damaged.prev": "Önceki kopya: {name}, kaydedilme {date}. Salt okunur açılır; Kaydet yeni bir ad sorar.",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "Seçilen sürümler kalıcı olarak kaldırılsın mı? Seçilen: {n}. Düğmeye yeniden basın.",
  "project.kept_review.empty": "Saklanan sürüm yok.",
  "project.kept_review.done": "Kaldırılan saklanan sürüm: {n}. Kullanımda veya değişmiş olduğu için duran: {left}.",
- "project.values_withdrawn": "Şunlar için artık değer sağlanmıyor: {fields}. Lütfen kendi değerlerinizi Tasarım değerleri penceresinde girin."
+ "project.values_withdrawn": "Şunlar için artık değer sağlanmıyor: {fields}. Lütfen kendi değerlerinizi Tasarım değerleri penceresinde girin.",
+ "project.rooms_not_counted": "Adları nedeniyle alanlara sayılmıyor: {names}, toplam {area}. 2.1.5'e kadar olan sürümler onları sayıyordu. Bir odanın sayılması için adına bir sözcük ekleyin."
 }

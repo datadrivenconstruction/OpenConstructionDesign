@@ -1,0 +1,19 @@
+{
+ "fault.refused": "O'zgartirish bajarilmadi. Qiymatlar va tanlovni tekshirib, qayta urinib ko'ring.",
+ "fault.shape": "O'zgartirish bajarilmadi: shakl buzilardi (nol uzunlik yoki kesishgan chiziqlar). Nuqtalarni suring va qayta urinib ko'ring.",
+ "fault.unsupported": "Bu elementni bunday o'zgartirib bo'lmaydi. Boshqa element yoki boshqa asbobni tanlang.",
+ "fault.modify": "Tanlanganni o'zgartirib bo'lmadi. Nima tanlanganini tekshirib, qayta urinib ko'ring.",
+ "fault.used": "O'chirilmadi: boshqa elementlar uni hali ishlatmoqda. Avval ularni olib tashlang yoki o'zgartiring.",
+ "fault.opening": "O'zgartirish bajarilmadi: eshik yoki deraza asosiga sig'may qolardi. Avval o'yiqni suring yoki o'lchamini o'zgartiring.",
+ "fault.newer": "Bu fayl dasturning yangiroq versiyasida saqlangan. Ochish uchun dasturni yangilang.",
+ "fault.db": "Loyiha faylini o'qib yoki yozib bo'lmadi. Bo'sh joyni va faylni boshqa dastur band qilmaganini tekshirib, qayta urinib ko'ring.",
+ "fault.damaged": "Ma'lumotlar buzilgan, o'qib bo'lmadi. Faylning oldingi nusxasini oching.",
+ "fault.io": "Faylni o'qib yoki yozib bo'lmadi. U mavjudligini, boshqa dasturda ochiq emasligini va jildga yozish mumkinligini tekshiring.",
+ "fault.undo": "Bekor qiladigan narsa yo'q.",
+ "fault.cancelled": "To'xtatildi. Hech narsa o'zgarmadi.",
+ "fault.shared": "Bu turni boshqa elementlar ham ishlatadi. Turning o'zini o'zgartiring yoki bu element uchun yangi tur yarating.",
+ "fault.formula": "Bu o'lcham formuladan olinadi. Formula ishlatadigan parametrni o'zgartiring.",
+ "fault.family": "Oila o'zgarmadi. Bu yerda ko'rsatilgan formula yoki o'lchamni to'g'rilang.",
+ "fault.table": "Jadval import qilinmadi. Bu yerda ko'rsatilgan qatorni to'g'rilab, qayta import qiling.",
+ "fault.other": "Amalni yakunlab bo'lmadi. Ishingizni saqlab, qayta urinib ko'ring."
+}

@@ -127,7 +127,7 @@
  "xlw.offer_export": "Експорт в XLSX…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "Відкривати книгу після експорту",
- "xlw.scope_not_extended": "Застосовано, але нові рядки не додано до області вибірки.",
+ "xlw.scope_not_extended": "Застосовано, але нові рядки не додано до області вибірки. Додайте їх до вибірки та експортуйте знову.",
  "xlw.new_rows_not_in_book": "{n} нових рядків не додано до книги, експортуйте знову.",
  "xl.msg.row_already_created_as_x_export_again": "рядок уже створено як {}, експортуйте книгу знову",
  "xlw.applied_not_refreshed": "Застосовано, але вид не оновлено:",

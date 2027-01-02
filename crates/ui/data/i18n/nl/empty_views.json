@@ -18,5 +18,5 @@
  "empty.plan_level.action": "Naar de verdieping met elementen gaan",
  "empty.plan_above.action": "Tonen in 3D",
  "empty.plan_above.hint": "De plattegrond toont ze als dunne contouren. Open 3D om ze te zien, te selecteren of te bewerken.",
- "empty.plan_above.title": "Lichamen boven het snijvlak van dit niveau: {n}"
+ "empty.plan_above.title": "Lichamen boven het snijvlak van deze verdieping: {n}"
 }

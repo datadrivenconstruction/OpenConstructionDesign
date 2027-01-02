@@ -3,5 +3,6 @@
  "spline.opt.spline_tip": "Spline wall: click the points it passes through, Enter or Esc to finish",
  "spline.wt.three_points": "a spline wall needs three points or more",
  "spline.wt.no_curtain": "a curtain wall has no spline axis",
- "spline.wt.added": "spline wall added"
+ "spline.wt.added": "spline wall added",
+ "spline.wt.select_all": "A spline wall changes only as a whole: select all pieces of the wall"
 }

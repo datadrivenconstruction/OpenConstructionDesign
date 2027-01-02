@@ -13,7 +13,7 @@
  "versions.list_failed": "Versionerne kunne ikke læses: {e}",
  "versions.newest": "{time} (nyeste)",
  "versions.no_elements": "ingen elementer",
- "versions.not_found": "Den version gemmes ikke længere",
+ "versions.not_found": "Den version gemmes ikke længere. Vælg en anden version.",
  "versions.pair": "{newer} sammenlignet med {older}",
  "versions.reading": "Læser de gemte versioner…",
  "versions.restore": "Gendan",

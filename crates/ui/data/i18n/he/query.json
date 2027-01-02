@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "לא ניתן לשנות את השדה “{key}” באלמנטים הנבחרים",
+ "query.err.cannot_change": "לא ניתן לשנות את השדה “{key}” באלמנטים הנבחרים. בחרו שדה אחר.",
  "query.err.div0": "חלוקה באפס",
  "query.err.empty_cond": "תנאי ריק",
  "query.err.expect_assign": "צפוי “שדה=ערך”",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# חדר",
   "other": "# חדרים"
- }
+ },
+ "query.err.no_material": "אין חומר בשם \"{name}\": שמו שונה או שהוא נמחק."
 }

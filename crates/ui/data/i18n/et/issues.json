@@ -53,7 +53,7 @@
  "issues.issue.created": "Probleem loodud: {title}",
  "issues.issue.open": "Ava",
  "issues.issue.exists": "See on juba registreeritud probleemina #{id}.",
- "issues.issue.elems_gone": "Ühtegi seotud elementi ei ole selles mudelis.",
+ "issues.issue.elems_gone": "Ühtegi seotud elementi ei ole selles mudelis. Kontrollige, et see on õige projekt.",
  "issues.bcf.import_title": "Impordi BCF",
  "issues.bcf.export_title": "Ekspordi BCF",
  "issues.bcf.imported": "Imporditi {n} probleemi ({created} uut, {updated} uuendatud). Elemente sobitati: {matched}, ei leitud: {unmatched}.",

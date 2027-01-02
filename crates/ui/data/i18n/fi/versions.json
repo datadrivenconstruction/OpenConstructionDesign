@@ -13,7 +13,7 @@
  "versions.list_failed": "Versioita ei voitu lukea: {e}",
  "versions.newest": "{time} (uusin)",
  "versions.no_elements": "ei elementtejä",
- "versions.not_found": "Tätä versiota ei enää säilytetä",
+ "versions.not_found": "Tätä versiota ei enää säilytetä. Valitse toinen versio.",
  "versions.pair": "{newer} verrattuna versioon {older}",
  "versions.reading": "Luetaan säilytettyjä versioita…",
  "versions.restore": "Palauta",

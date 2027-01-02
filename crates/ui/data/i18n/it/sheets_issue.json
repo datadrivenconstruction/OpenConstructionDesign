@@ -78,11 +78,12 @@
  "sheets.paper.rows_hidden": "Righe non mostrate: {n}",
  "sheets.paper.warn_hidden": "\"{title}\": righe non mostrate: {n}",
  "sheets.paper.warn_clipped": "\"{title}\": testo tagliato nelle righe: {n}",
- "sheets.paper.warn_off_frame": "\"{title}\": la cornice del foglio taglia la vista in 1:{scale} su {paper}. Sta nella cornice con: {fit}",
- "sheets.paper.warn_off_frame_none": "\"{title}\": la cornice del foglio taglia la vista in 1:{scale} su {paper}. Nessuna scala o formato in elenco lo contiene",
+ "sheets.paper.warn_off_frame": "\"{title}\": la cornice della tavola taglia la vista in 1:{scale} su {paper}. Sta nella cornice con: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": la cornice della tavola taglia la vista in 1:{scale} su {paper}. Nessuna scala o formato in elenco lo contiene",
  "sheets.paper.warn_off_stamp": "\"{title}\": il cartiglio la copre a 1:{scale} su {paper}. Sta nella cornice con: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": il cartiglio la copre a 1:{scale} su {paper}. Nessuna scala o formato in elenco lo contiene",
  "sheets.paper.warn_heavy": "\"{title}\": modello troppo grande per una vista; oggetti omessi o che non nascondono ciò che sta dietro: {n}",
+ "sheets.paper.warn_simpler": "«{title}»: modello molto grande; componenti disegnati in forma semplificata: {n}",
  "sheets.paper.warn_revisions": "Revisioni precedenti non mostrate: {n}",
  "sheets.print.hint": "Campi: {number}, {name}",
  "sheets.print.progress": "{n} di {of}: {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "Iniziare la nuvola sopra una vista posizionata sulla tavola",
  "sheets.redline.few": "Questa annotazione richiede più punti",
  "sheets.redline.hint": "Annotazione: fai clic sui punti nella tavola, Invio o doppio clic la posiziona, Esc annulla",
- "sheets.redline.need_text": "Digita prima il testo dell'annotazione nella finestra delle segnalazioni"
+ "sheets.redline.need_text": "Digita prima il testo dell'annotazione nella finestra delle segnalazioni",
+ "sheets.paper.warn_overlap": "«{title}»: le viste si disegnano una sopra l'altra"
 }

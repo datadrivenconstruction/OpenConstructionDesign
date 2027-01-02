@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "Devor {id}: qatlam {l}, bo'lak {k}: {e}",
  "edit_status.diag.filler": "Birikma to'ldirgichi: {e}",
  "edit_status.corner.pinned": "#{id} devor mahkamlangan: joyida qoldi, burchak ochiq",
+ "edit_status.corner.pinned_beam": "#{id} to'sin mahkamlangan: joyida qoldi va endi ko'chirilgan elementga tayanmaydi",
  "edit_status.corner.join_off": "#{id} devorga bu yerda ulanishga ruxsat yo'q: joyida qoldi, burchak ochiq",
  "edit_status.corner.no_room": "#{id} devor o'rnatilgan elementni kesardi yoki yo'qolardi: joyida qoldi, burchak ochiq",
- "edit_status.corner.pinned_hosted": "#{id} devorda mahkamlangan element bor: joyida qoldi, burchak ochiq"
+ "edit_status.corner.pinned_hosted": "#{id} devorda mahkamlangan element bor: joyida qoldi, burchak ochiq",
+ "edit_status.corner.curved": "#{id} devor egri devor tutashgan joyda birga siljimaydi: joyida qoldi, burchak ochiq",
+ "edit_status.corner.off_end": "#{id} devor: u tutashgan devor endi unga yetmaydi, birikma ochiq",
+ "cmd.edit.select_left": "Birikmasi ochiq devorlarni tanlash",
+ "edit_status.opening.above_top": "#{id} o'yiq o'z devorining ustidan chiqib turibdi",
+ "edit_status.corner.grouped": "#{id} devor guruhga kiradi: joyida qoldi, burchak ochiq",
+ "edit_status.corner.grouped_beam": "#{id} to'sin guruhga kiradi: joyida qoldi va endi ko'chirilgan elementga tayanmaydi"
 }

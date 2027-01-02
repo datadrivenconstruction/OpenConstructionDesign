@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "Perete {id}: strat {l}, bucată {k}: {e}",
  "edit_status.diag.filler": "Umplutură de îmbinare: {e}",
  "edit_status.corner.pinned": "Peretele #{id} este fixat: a rămas pe loc, iar colțul este deschis",
+ "edit_status.corner.pinned_beam": "Grinda #{id} este fixată: a rămas pe loc și nu mai reazemă pe ce s-a mutat",
  "edit_status.corner.join_off": "Peretele #{id} nu se poate îmbina aici: a rămas pe loc, iar colțul este deschis",
  "edit_status.corner.no_room": "Peretele #{id} ar tăia un element găzduit sau ar dispărea: a rămas pe loc, iar colțul este deschis",
- "edit_status.corner.pinned_hosted": "Peretele #{id} are un element fixat: a rămas pe loc, iar colțul este deschis"
+ "edit_status.corner.pinned_hosted": "Peretele #{id} are un element fixat: a rămas pe loc, iar colțul este deschis",
+ "edit_status.corner.curved": "Peretele #{id} nu urmează la un perete curb: a rămas pe loc, iar colțul este deschis",
+ "edit_status.corner.off_end": "Peretele #{id}: peretele la care se termina nu mai ajunge până la el, iar îmbinarea este deschisă",
+ "cmd.edit.select_left": "Selectează pereții cu îmbinarea deschisă",
+ "edit_status.opening.above_top": "Golul #{id} depășește partea de sus a peretelui său",
+ "edit_status.corner.grouped": "Peretele #{id} face parte dintr-un grup: a rămas pe loc, iar colțul este deschis",
+ "edit_status.corner.grouped_beam": "Grinda #{id} face parte dintr-un grup: a rămas pe loc și nu mai reazemă pe ce s-a mutat"
 }

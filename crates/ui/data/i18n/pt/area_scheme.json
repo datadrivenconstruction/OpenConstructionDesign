@@ -12,5 +12,6 @@
  "area_scheme.empty": "Ainda não há áreas neste nível. Desenhe a primeira.",
  "hint.scheme_area.first": "Primeiro ponto do contorno da área",
  "hint.scheme_area.pick": "Clique dentro de um contorno de paredes fechado para criar a área",
- "tool.scheme_area": "Área do esquema"
+ "tool.scheme_area": "Área do esquema",
+ "area_scheme.not_counted": "Não contadas (pátio, vazio)"
 }

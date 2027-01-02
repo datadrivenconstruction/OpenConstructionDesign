@@ -1,7 +1,7 @@
 {
  "ai.settings.num_bad": "数値ではありません。0.5 のように入力してください。",
  "ai.settings.num_comma": "小数点には点を使ってください（例: 0.5）。",
- "ai.settings.num_negative": "数値は負にできません。",
+ "ai.settings.num_negative": "数値は負にできません。0 以上を入力してください。",
  "ai.settings.unit_money": "通貨",
  "ai.settings.unit_tokens": "トークン",
  "ai.settings.unit_secs": "秒",

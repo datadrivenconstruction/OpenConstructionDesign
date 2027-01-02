@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "এগুলো প্রয়োগ করবেন, নাকি বাতিল করবেন?",
  "draw_quality.halftone": "{category} হাফটোন",
  "draw_quality.styles.name": "লাইন স্টাইল",
- "draw_quality.styles.other_level": "লেভেল {level}-এর অসংরক্ষিত স্টাইল সম্পাদনা: এই লেভেল সম্পাদনার জন্য সেগুলো প্রয়োগ বা ফেরত দিন।"
+ "draw_quality.styles.other_level": "লেভেল {level}-এর অসংরক্ষিত স্টাইল সম্পাদনা: এই লেভেল সম্পাদনার জন্য সেগুলো প্রয়োগ বা ফেরত দিন।",
+ "draw_quality.range.other_level": "লেভেল {level}-এর ভিউ রেঞ্জ অসংরক্ষিত: এই লেভেল সম্পাদনা করতে সেটি প্রয়োগ করুন বা ফিরিয়ে নিন।"
 }

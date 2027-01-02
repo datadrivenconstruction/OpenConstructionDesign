@@ -6,5 +6,7 @@
  "ribbon.types.none": "Бұл жобада әзірге түрлер жоқ",
  "ribbon.types.wall": "Қабырға түрлері",
  "ribbon.types.window": "Терезе түрлері",
- "ribbon.unpin": "Жылдам қатынау тақтасынан алып тастау"
+ "ribbon.unpin": "Жылдам қатынау тақтасынан алып тастау",
+ "ribbon.types.no_size": "{name} түрінің өлшемі әлі жоқ: жаңа элементтер {size} алады",
+ "ribbon.types.gone": "{name} түрі жобада енді жоқ: құрал қазір {other} қолданады"
 }

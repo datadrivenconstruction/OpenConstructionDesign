@@ -3,6 +3,7 @@
 //! Properties of the active view, shown when nothing is selected: scale, zoom, detail, view
 //! range, crop and template. The panel and the AI tool `set_view_props` both apply a [`Patch`]
 //! through [`write`], one undo step per change.
+use crate::fault::Said as _;
 use crate::editor::Editor;
 use crate::ui_kit;
 use ddc_model::{AnnoView, DetailLevel, Error, Model, SectionSpec, TemplateField, ViewKey, ViewRange};
@@ -145,7 +146,7 @@ pub fn apply(ed: &mut Editor, v: ViewKey, p: Patch) -> bool {
     match ed.run_op(crate::editor::OpFn(Arc::new(move |m: &mut Model| write(m, v, &p)))) {
         Ok(()) => true,
         Err(e) => {
-            ed.status = Some(crate::tr("view_props.refused", &[("why", &e.to_string())]));
+            ed.status = Some(crate::tr("view_props.refused", &[("why", &e.in_words())]));
             false
         }
     }
@@ -296,8 +297,16 @@ pub fn panel_with(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown,
                     }
                 }
                 _ => {
-                    let r = ui_kit::kv_widget(ui, &tr("view_props.crop"), |ui| ui.label(tr("view_props.crop_none")));
-                    r.on_hover_text(tr("view_props.crop_plan_tip"));
+                    match crate::dependent_ui::crop(ed, v) {
+                        Some(c) => {
+                            let len = |a: f64, b: f64| crate::units::format_length(b - a, u);
+                            ui_kit::kv(ui, &tr("view_props.crop"), format!("{} × {}", len(c[0], c[2]), len(c[1], c[3])));
+                        }
+                        None => {
+                            let r = ui_kit::kv_widget(ui, &tr("view_props.crop"), |ui| ui.label(tr("view_props.crop_none")));
+                            r.on_hover_text(tr("view_props.crop_plan_tip"));
+                        }
+                    }
                 }
             }
             if v != ViewKey::ThreeD {

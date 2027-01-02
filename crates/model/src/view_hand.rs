@@ -32,6 +32,28 @@ fn rows_of(db: &Connection, schema: &str) -> Result<Rows, Error> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+/// Shifts of a deleted view, and of the tag of a deleted room, go with it, so that whatever takes
+/// the number next is not moved. Undo restores them.
+pub(crate) fn prune(db: &Connection) -> Result<Inv, Error> {
+    let mut inv = Inv::default();
+    if !crate::rebar::has_table(db, "view_hand")? {
+        return Ok(inv);
+    }
+    let gone: Vec<(String, i64, String, f64, f64)> = db
+        .prepare_cached(
+            "DELETE FROM view_hand WHERE (vkind='level' AND ref NOT IN (SELECT id FROM level)) \
+             OR (vkind='view_def' AND ref NOT IN (SELECT id FROM view_def)) \
+             OR (key LIKE 'room:%' AND CAST(substr(key, 6) AS INTEGER) NOT IN (SELECT id FROM room)) \
+             RETURNING vkind, ref, key, dx, dy",
+        )?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
+        .collect::<Result<_, _>>()?;
+    for (k, id, key, dx, dy) in gone {
+        inv = inv.sql(PUT, vec![Value::Text(k), Value::Integer(id), Value::Text(key), Value::Real(dx), Value::Real(dy)]);
+    }
+    Ok(inv)
+}
+
 /// The view of a mark, and the room of a room tag, are the same element here and in the common base.
 fn shared(db: &Connection, vkind: &str, id: i64, key: &str) -> Result<bool, Error> {
     let both = |table: &str, id: i64| -> Result<bool, Error> {

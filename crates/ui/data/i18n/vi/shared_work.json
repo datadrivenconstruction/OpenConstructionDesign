@@ -1,0 +1,13 @@
+{
+ "cmd.file.own_copy": "Làm việc trong bản sao của tôi…",
+ "cmd.file.own_copy.desc": "Lưu dự án đang mở thành bản sao của riêng bạn để làm việc khi người khác đang dùng tệp chung.",
+ "cmd.file.bring_changes": "Đưa thay đổi của tôi vào tệp chung…",
+ "cmd.file.bring_changes.desc": "Mở tệp chung và gộp bản sao này vào đó. Bạn xem trước rồi mới áp dụng.",
+ "project.own_copy.hint": "Trong bản sao của mình, bạn có thể làm việc ngay và đưa thay đổi vào tệp chung sau.",
+ "project.changed.title": "Người khác đã thay đổi tệp",
+ "project.changed.body": "“{name}” đã thay đổi sau khi bạn mở. Hãy gộp phiên bản đó với bản của bạn, lưu bằng tên khác, hoặc lưu bản của bạn và giữ bản kia bên cạnh.",
+ "project.changed.merge": "Gộp phiên bản kia…",
+ "project.changed.beside": "Lưu bản của tôi, giữ bản kia bên cạnh",
+ "project.bring.no_copy": "Trước tiên hãy lưu dự án vào tệp của riêng bạn.",
+ "project.bring.pick": "Chọn tệp chung"
+}

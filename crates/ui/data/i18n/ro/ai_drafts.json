@@ -10,7 +10,7 @@
  "ai.kept.discard_tip": "Mută ciorna în folderul _archive de lângă proiect. Nu se șterge nimic.",
  "ai.kept.discarded": "Ciorna păstrată a fost mutată în folderul _archive de lângă proiect.",
  "ai.kept.merge_opened": "Ciorna păstrată este deschisă în fereastra de îmbinare: verificați-o acolo și aplicați-o într-un singur pas de anulare.",
- "ai.kept.not_applied": "Nu a fost aplicată înainte de închiderea proiectului.",
+ "ai.kept.not_applied": "Nu a fost aplicată înainte de închiderea proiectului. Întrebați din nou.",
  "ai.kept.request": "Cerere: {text}",
  "ai.kept.stopped": "Tura ei s-a oprit la {what}.",
  "ai.kept.title": "O ciornă dintr-o sesiune anterioară a fost păstrată cu proiectul: {items} elemente de listă, {elements} modificări. {why}",

@@ -40,6 +40,51 @@ pub struct Create {
     pub aim: crate::angle_aid::Aim,
     /// Half sizes of the column section and its height under the cursor, for the preview.
     pub post: Option<(f32, f32, f32)>,
+    /// Turn of the column in plan, rad.
+    pub turn: f32,
+    /// The end of a wall or beam starts the next one.
+    pub chain: bool,
+    /// Direction typed as `<30` and entered, degrees from the plane's first axis: held to the next point.
+    pub held: Option<f64>,
+    /// The same while it is still being typed.
+    pub half: Option<f64>,
+    /// Plan point of the model at the scene's zero.
+    pub zero: (f64, f64),
+    /// The last cursor on the plane: a typed length has its direction with the pointer elsewhere.
+    pub seen: Option<Vec3>,
+    /// Snapped points with their model plan coordinates: a click there takes these.
+    held_points: Vec<(Vec3, (f64, f64))>,
+    /// Built walls or beams of the running chain: where each starts, the undo depth after it.
+    pub made: Vec<(Vec3, usize)>,
+}
+
+/// The plan tool of the same element: its type, turn and chain, chosen in the option bar.
+pub struct Own {
+    pub a: crate::tools::Active,
+    rev: u64,
+}
+
+impl Own {
+    /// The state for `kind` in the project as it is now; the choices of `old` stay.
+    pub fn now(kind: Kind, ed: &Editor, old: Option<Own>) -> Option<Own> {
+        use crate::tools::{Active, Kind as Plan};
+        let plan = match kind {
+            Kind::Floor => Plan::Floor,
+            Kind::Column => Plan::Column,
+            Kind::Beam => Plan::Beam,
+            Kind::Wall | Kind::Roof => return None,
+        };
+        let old = old.filter(|o| o.a.kind == plan);
+        if old.as_ref().is_some_and(|o| o.rev == ed.revision) {
+            return old;
+        }
+        let mut a = Active::new(plan, ed, crate::ui_lang());
+        if let Some(o) = old {
+            a.opts.ty = a.types.iter().position(|t| t == o.a.type_name()).unwrap_or(0);
+            (a.opts.rot_deg, a.opts.chain, a.quarter) = (o.a.opts.rot_deg, o.a.opts.chain, o.a.quarter);
+        }
+        Some(Own { a, rev: ed.revision })
+    }
 }
 
 /// What to do after a click.
@@ -81,8 +126,10 @@ impl Ctx {
     /// The level below scene elevation `z` and the elevation above it: an element on the face of an
     /// upper slab sits on its own level, not on the active one with a large offset.
     pub fn on(&self, z: f64) -> (i64, f64) {
-        match self.levels.iter().rev().find(|l| l.1 <= z + 1e-6) {
-            Some(&(id, e)) if self.levels.iter().any(|l| l.0 == self.level) => (id, z - e),
+        match self.levels.iter().rev().find(|l| l.1 <= z + ON_LEVEL) {
+            Some(&(id, e)) if self.levels.iter().any(|l| l.0 == self.level) => {
+                (id, if (z - e).abs() < ON_LEVEL { 0.0 } else { z - e })
+            }
             _ => (self.level, z),
         }
     }
@@ -92,16 +139,34 @@ fn bad(s: &str) -> Error {
     Error::Invalid(s.into())
 }
 
+/// A height this close (m) to a level is the level: the scene is f32, its heights carry its noise.
+const ON_LEVEL: f64 = 1e-4;
+
+/// The model value of a scene coordinate: without the noise of f32 (1.3 is not 1.2999999523).
+pub(super) fn exact(v: f32) -> f64 {
+    (f64::from(v) * 1e5).round() / 1e5
+}
+
 fn flat(wp: &WorkPlane) -> Result<f64, Error> {
     if wp.is_horizontal() {
-        Ok(wp.z() as f64)
+        Ok(exact(wp.z()))
     } else {
         Err(bad("e3d.err.horizontal"))
     }
 }
 
-fn xy(p: Vec3) -> (f64, f64) {
-    (p.x as f64, p.y as f64)
+/// Why the plane `wp` takes no element of this kind, said before the click. A beam goes on any.
+pub fn refused(kind: Kind, wp: &WorkPlane) -> Option<Error> {
+    match kind {
+        Kind::Beam => None,
+        Kind::Roof => Some(bad("e3d.err.roof_level")),
+        Kind::Wall | Kind::Floor | Kind::Column => flat(wp).err(),
+    }
+}
+
+/// The plan point of the model at scene point `p`.
+fn xy(p: Vec3, zero: (f64, f64)) -> (f64, f64) {
+    (exact(p.x) + zero.0, exact(p.y) + zero.1)
 }
 
 /// Outline closing: a click closer than `tol` to the first point.
@@ -114,7 +179,55 @@ impl Create {
             pts: vec![],
             aim: Default::default(),
             post: None,
+            turn: 0.0,
+            chain: kind == Kind::Wall,
+            held: None,
+            half: None,
+            zero: (0.0, 0.0),
+            seen: None,
+            held_points: vec![],
+            made: vec![],
         }
+    }
+
+    /// The scene point `p` is the model plan point `at`.
+    pub fn hold(&mut self, p: Vec3, at: (f64, f64)) {
+        self.held_points.push((p, at));
+    }
+
+    /// Model plan coordinates of the scene point `p`.
+    fn plan(&self, p: Vec3) -> (f64, f64) {
+        let held = self.held_points.iter().rev().find(|h| h.0 == p);
+        held.map_or_else(|| xy(p, self.zero), |h| h.1)
+    }
+
+    /// The first and second axis of typed values: those of the plan on a horizontal plane.
+    fn axes(wp: &WorkPlane) -> (Vec3, Vec3) {
+        if wp.is_horizontal() { (Vec3::X, Vec3::Y) } else { (wp.u, wp.v) }
+    }
+
+    /// The point a typed value names, as in plan: `3000`, `3000<30`, `dx;dy` from the last point,
+    /// `x;y` for the first one. `None`: a length or an angle has no point to start from.
+    pub fn typed(&self, wp: &WorkPlane, t: crate::units::Typed) -> Option<Vec3> {
+        use crate::units::Typed;
+        use ddc_geom::v2;
+        let (u, v) = Create::axes(wp);
+        let Some(&last) = self.pts.last() else {
+            let Typed::Pair(x, y) = t else { return None };
+            return Some(if wp.is_horizontal() {
+                Vec3::new((x - self.zero.0) as f32, (y - self.zero.1) as f32, wp.z())
+            } else {
+                wp.from_uv(x as f32, y as f32)
+            });
+        };
+        let t = match t {
+            Typed::Polar(len, None) => Typed::Polar(len, self.held),
+            t => t,
+        };
+        let to = self.seen.map_or(Vec3::ZERO, |p| p - last);
+        let toward = v2(f64::from(to.dot(u)), f64::from(to.dot(v)));
+        let p = crate::wall_tool::typed_target(t, v2(0.0, 0.0), toward)?;
+        Some(last + u * p.x as f32 + v * p.y as f32)
     }
 
     /// The cursor `cur` under the direction aids of the plan tool (the same module: the lock, the
@@ -123,6 +236,12 @@ impl Create {
     /// an outline keep their place. `r` is the capture radius in metres.
     pub fn aim(&mut self, ed: &Editor, wp: &WorkPlane, cur: Vec3, r: f64, on_object: bool) -> Vec3 {
         use ddc_geom::{v2, V2};
+        if let (Some(deg), Some(&last)) = (self.half.or(self.held), self.pts.last()) {
+            self.aim = Default::default();
+            let ((u, v), d) = (Create::axes(wp), crate::wall_tool::dir_deg(deg));
+            let d = u * d.x as f32 + v * d.y as f32;
+            return last + d * (cur - last).dot(d).max(0.0);
+        }
         let t = &ed.tool;
         let straight =
             matches!(self.kind, Kind::Wall | Kind::Beam | Kind::Floor) && wp.is_horizontal();
@@ -144,7 +263,8 @@ impl Create {
             }
         }
         let from = xy2(last);
-        let near = crate::angle_aid::joined(from, ed.walls.iter().map(|w| (w.a, w.b)));
+        let zero = v2(self.zero.0, self.zero.1);
+        let near = crate::angle_aid::joined(from, ed.walls.iter().map(|w| (w.a - zero, w.b - zero)));
         let bases = crate::angle_aid::frames(from, &pts, &near);
         let pulled = crate::angle_aid::pull(
             from,
@@ -178,7 +298,7 @@ impl Create {
                     top_level: None,
                     member_type: 0,
                     structural: false,
-                    at: xy(p),
+                    at: self.plan(p),
                     base_offset: z,
                     top_offset: z + c.height,
                     rotation: 0.0,
@@ -195,10 +315,10 @@ impl Create {
                     return Err(bad("e3d.err.wall_length"));
                 }
                 // chain: the end becomes the start of the next wall
-                self.pts = vec![p];
+                self.pts = if self.chain { vec![p] } else { vec![] };
                 Ok(Step::Done(New::Wall(WallSpec {
-                    a: xy(a),
-                    b: xy(p),
+                    a: self.plan(a),
+                    b: self.plan(p),
                     level,
                     base_offset: z,
                     height: c.height,
@@ -214,16 +334,18 @@ impl Create {
                 if (p - a).length() < 0.01 {
                     return Err(bad("e3d.err.beam_length"));
                 }
-                self.pts.clear();
+                self.pts = if self.chain { vec![p] } else { vec![] };
                 // beam ends are measured from the elevation of the level below the lower end
-                let (level, za) = c.on(a.z.min(p.z) as f64);
-                let e = a.z.min(p.z) as f64 - za;
+                let low = exact(a.z.min(p.z));
+                let (level, za) = c.on(low);
+                let e = low - za;
+                let (from, to) = (self.plan(a), self.plan(p));
                 Ok(Step::Done(New::Beam(BeamSpec {
                     top_level: None,
                     level,
                     member_type: 0,
-                    a: (a.x as f64, a.y as f64, a.z as f64 - e),
-                    b: (p.x as f64, p.y as f64, p.z as f64 - e),
+                    a: (from.0, from.1, exact(a.z) - e),
+                    b: (to.0, to.1, exact(p.z) - e),
                     bulge: 0.0,
                     yjust: Just::Center,
                     zjust: Just::Center,
@@ -267,7 +389,7 @@ impl Create {
         if self.pts.len() < 3 {
             return Err(bad("e3d.err.floor_points"));
         }
-        let outer: Vec<(f64, f64)> = self.pts.iter().map(|&p| xy(p)).collect();
+        let outer: Vec<(f64, f64)> = self.pts.iter().map(|&p| self.plan(p)).collect();
         self.pts.clear();
         Ok(Step::Done(New::Slab(SlabSpec {
             level,
@@ -283,7 +405,9 @@ impl Create {
     pub fn preview(&self, cur: Vec3) -> Vec<Vec3> {
         if self.kind == Kind::Column {
             let Some((x, y, h)) = self.post else { return vec![] };
-            let ring = [(-x, -y), (x, -y), (x, y), (-x, y), (-x, -y)].map(|(dx, dy)| cur + Vec3::new(dx, dy, 0.0));
+            let (s, c) = self.turn.sin_cos();
+            let ring = [(-x, -y), (x, -y), (x, y), (-x, y), (-x, -y)]
+                .map(|(dx, dy)| cur + Vec3::new(dx * c - dy * s, dx * s + dy * c, 0.0));
             return ring.into_iter().chain(ring.into_iter().map(|p| p + Vec3::Z * h)).collect();
         }
         let mut v = self.pts.clone();
@@ -305,29 +429,27 @@ pub fn slab_type(m: &mut Model) -> Result<(i64, usize), Error> {
     m.default_slab_type().map(|(id, made)| (id, usize::from(made)))
 }
 
-/// Section half sizes and height of the column a click at scene height `z` would make.
-pub fn column_post(ed: &Editor, z: f64) -> (f32, f32, f32) {
-    use crate::tools::{Active, Kind as Plan};
-    let (x, y) = crate::tools::column::extent(&crate::tools::column::section(&Active::new(Plan::Column, ed, crate::ui_lang())));
-    let (level, off) = Ctx::of(ed).on(z);
-    let h = level_above(ed, level)
-        .map(|(_, up, base)| up - base - off)
-        .filter(|h| *h > 1e-3)
-        .unwrap_or(ed.height);
-    (x as f32 / 2.0, y as f32 / 2.0, h as f32)
+/// The body of the wall a click at `cur` would make, in model coordinates.
+pub fn wall_body(ed: &Editor, c: &Create, cur: Vec3) -> Option<crate::interact::Prim> {
+    let a = c.pts.last().filter(|_| c.kind == Kind::Wall)?;
+    let at = |p: Vec3| {
+        let (x, y) = xy(p, c.zero);
+        ddc_geom::v2(x, y)
+    };
+    ed.wall_band(at(*a), at(cur), ed.elevation + exact(cur.z))
 }
 
-/// Type name the plan tool of this element starts with, so a raised plane builds the same
-/// element as the level plane; `None` for a wall, whose type is already in the spec.
-fn tool_type(ed: &Editor, n: &New) -> Option<String> {
-    use crate::tools::{Active, Kind as Plan};
-    let kind = match n {
-        New::Wall(_) => return None,
-        New::Slab(_) => Plan::Floor,
-        New::Column(_) => Plan::Column,
-        New::Beam(_) => Plan::Beam,
-    };
-    Some(Active::new(kind, ed, crate::ui_lang()).type_name().to_string()).filter(|n| !n.is_empty())
+/// Height of a column from scene height `z` to the level above, where its top is attached;
+/// `None`: nothing above, the column takes the height of the option bar.
+pub fn to_level_above(ed: &Editor, z: f64) -> Option<f64> {
+    let (level, off) = Ctx::of(ed).on(z);
+    level_above(ed, level).map(|(_, up, base)| up - base - off).filter(|h| *h > 1e-3)
+}
+
+/// Section half sizes and height of the column `a` a click at scene height `z` would make.
+pub fn column_post(ed: &Editor, a: &crate::tools::Active, z: f64) -> (f32, f32, f32) {
+    let (x, y) = crate::tools::column::extent(&crate::tools::column::section(a));
+    (x as f32 / 2.0, y as f32 / 2.0, to_level_above(ed, z).unwrap_or(ed.height) as f32)
 }
 
 /// Write to the model; Ok(n) is the number of operations. `ty` names the type of a floor, column
@@ -356,7 +478,7 @@ pub fn write(m: &mut Model, n: &New, ty: Option<&str>) -> Result<usize, Error> {
             };
             let mut s = s.clone();
             s.member_type = mt;
-            m.add_column(&s).map(|_| k + 1).inspect_err(|_| undo(m, k))
+            m.add_room_columns(&[s]).map(|_| k + 1).inspect_err(|_| undo(m, k))
         }
         New::Beam(s) => {
             let (mt, k) = match ty {
@@ -379,14 +501,19 @@ fn level_above(ed: &Editor, level: i64) -> Option<(i64, f64, f64)> {
 }
 
 /// What the plan tool gives the same element and a click does not say: a wall's location line,
-/// a column's top on the level above, a beam's top face on its axis and its automatic joins.
-fn as_tool(ed: &Editor, n: New) -> New {
+/// a column's top on the level above and its turn, a beam's top face on its axis and its
+/// automatic joins.
+fn as_tool(ed: &Editor, own: Option<&Own>, n: New) -> New {
     match n {
         New::Wall(mut w) => {
             w.offset0 = ed.current_type().and_then(|t| ed.wall_line.offset0(t.thickness(), ed.wall_offset));
+            if ed.tool.flip {
+                (w.a, w.b) = (w.b, w.a);
+            }
             New::Wall(w)
         }
         New::Column(mut c) => {
+            c.rotation = own.map_or(0.0, |o| o.a.rotation());
             if let Some((up, ..)) = level_above(ed, c.level).filter(|&(_, z, base)| z > base + c.base_offset + 1e-3) {
                 (c.top_level, c.top_offset) = (Some(up), 0.0);
             }
@@ -401,10 +528,23 @@ fn as_tool(ed: &Editor, n: New) -> New {
     }
 }
 
-/// Element into the model as one editor undo step.
+/// The element as a freshly armed tool makes it.
+#[cfg(test)]
 pub fn commit(ed: &mut Editor, n: New) -> Result<(), Error> {
-    let n = as_tool(ed, n);
-    let ty = tool_type(ed, &n);
+    let kind = match n {
+        New::Wall(_) => Kind::Wall,
+        New::Slab(_) => Kind::Floor,
+        New::Column(_) => Kind::Column,
+        New::Beam(_) => Kind::Beam,
+    };
+    let own = Own::now(kind, ed, None);
+    commit_of(ed, own.as_ref(), n)
+}
+
+/// Element into the model as one editor undo step, of the type and turn chosen in `own`.
+pub fn commit_of(ed: &mut Editor, own: Option<&Own>, n: New) -> Result<(), Error> {
+    let n = as_tool(ed, own, n);
+    let ty = own.map(|o| o.a.type_name().to_string()).filter(|t| !t.is_empty());
     ed.apply_ext(crate::tools::Rec::new("edit3d_create", move |m| {
         write(m, &n, ty.as_deref())
     }))
@@ -453,6 +593,23 @@ mod tests {
             f.click(&c, &wp, Vec3::new(0.3, 0.2, 0.0)).unwrap(),
             Step::Done(New::Slab(_))
         ));
+    }
+
+    /// The scene is f32: the noise of its numbers makes no other level and no crooked value.
+    #[test]
+    fn an_element_on_a_high_level_is_exactly_on_it() {
+        let mut c = ctx();
+        c.levels = vec![(1, 0.0), (2, 32.35)];
+        let z = 32.35_f32;
+        let wp = WorkPlane::level(1, z);
+        let Step::Done(New::Column(s)) = Create::new(Kind::Column).click(&c, &wp, Vec3::new(1.3, 2.7, z)).unwrap() else {
+            panic!()
+        };
+        assert_eq!((s.level, s.base_offset, s.at), (2, 0.0, (1.3, 2.7)));
+        let mut b = Create::new(Kind::Beam);
+        b.click(&c, &wp, Vec3::new(0.1, 0.0, z)).unwrap();
+        let Step::Done(New::Beam(s)) = b.click(&c, &wp, Vec3::new(4.1, 0.0, z)).unwrap() else { panic!() };
+        assert_eq!((s.level, s.a, s.b), (2, (0.1, 0.0, 0.0), (4.1, 0.0, 0.0)));
     }
 
     #[test]

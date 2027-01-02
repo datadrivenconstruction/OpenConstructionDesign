@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Retourné : {n}",
  "opening_grips.flip.none": "Sélectionnez une porte ou une fenêtre à retourner",
  "opening_grips.flip.fail": "Non retourné : {why}",
- "opening_grips.overlap": "Cela chevaucherait une autre ouverture"
+ "opening_grips.overlap": "Cela chevaucherait une autre ouverture",
+ "opening_grips.space": "Répartir également",
+ "opening_grips.space.no": "Sélectionnez au moins trois portes ou fenêtres d’un même mur qui tiennent entre les deux extrêmes",
+ "opening_grips.flip.hint": "Espace : côté d’ouverture · F : côté des paumelles",
+ "opening_grips.butts": "Le mur {wall} bute contre ce mur à l’endroit de l’ouverture"
 }

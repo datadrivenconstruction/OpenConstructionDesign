@@ -113,7 +113,7 @@
  "xlw.offer_export": "Exportar a hoja de cálculo XLSX…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "Abrir el libro tras exportar",
- "xlw.scope_not_extended": "Aplicado, pero las filas nuevas no se añadieron al alcance de la selección.",
+ "xlw.scope_not_extended": "Aplicado, pero las filas nuevas no se añadieron al alcance de la selección. Añádalos a la selección y vuelva a exportar.",
  "xlw.new_rows_not_in_book": "{n} filas nuevas no se añadieron al libro; exporte de nuevo.",
  "xl.msg.row_already_created_as_x_export_again": "la fila ya se creó como {}; exporte el libro de nuevo",
  "xlw.applied_not_refreshed": "Aplicado, pero la vista no se actualizó:",
