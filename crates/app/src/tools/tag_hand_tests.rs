@@ -357,3 +357,158 @@ fn a_dragged_room_label_lands_where_its_frame_was_and_stays_in_one_undo_step() {
     assert_eq!(s.release(&mut ed), Ok(true));
     assert!((at(&tags(&ed)[0]) - (from + v2(-0.5, 0.75))).len() < 1e-9);
 }
+
+/// A chain over points at different depths: 0 to 2, 2 to 5 and 5 to 9, its line at y = -2.
+fn drawn_chain(ed: &mut Editor) -> Vec<i64> {
+    let pts = [(0.0, 0.0), (2.0, -0.4), (5.0, 0.3), (9.0, 0.0)];
+    let specs: Vec<DimSpec> = pts
+        .windows(2)
+        .map(|w| DimSpec {
+            level: ed.level,
+            kind: DimKind::Linear,
+            refs: w.iter().map(|p| DimRef::Point(*p)).collect(),
+            dir: (1.0, 0.0),
+            side: -1.0,
+            offset: 2.0 + w[0].1.min(w[1].1),
+            tier: -1,
+            auto: false,
+        })
+        .collect();
+    ed.run_op(OpFn(Arc::new(move |m| m.add_dims(&specs).map(|_| ())))).unwrap();
+    ed.model.dims(ed.level).unwrap().iter().map(|d| d.id).collect()
+}
+
+/// (id, height of the line, value) of every dimension.
+fn lines(ed: &Editor) -> Vec<(i64, f64, f64)> {
+    let of = |d: ddc_model::Annot| match d.geom {
+        DimGeom::Linear(l) => (d.id, (l.line(0.0).0.y * 1e6).round() / 1e6, (l.value() * 1e6).round() / 1e6),
+        _ => panic!(),
+    };
+    ed.model.dims(ed.level).unwrap().into_iter().map(of).collect()
+}
+
+#[test]
+fn a_drag_of_the_line_moves_the_whole_chain_in_one_step() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let ids = drawn_chain(&mut ed);
+    assert!(lines(&ed).iter().all(|x| x.1 == -2.0), "{:?}", lines(&ed));
+    let steps = ed.undo_len();
+    let mut s = DimSel::default();
+    assert!(s.press(&mut ed, v2(2.4, -2.0), 0.05, false));
+    s.moved(v2(2.4, -3.0));
+    let a = s.current(&ed).unwrap();
+    assert_eq!(s.dragged_along(&ed, &a).len(), 2, "the picture moves the others too");
+    assert_eq!(s.release(&mut ed), Ok(true));
+    assert_eq!(ed.undo_len(), steps + 1);
+    assert_eq!(lines(&ed), vec![(ids[0], -3.0, 2.0), (ids[1], -3.0, 3.0), (ids[2], -3.0, 4.0)]);
+    ed.undo();
+    assert!(lines(&ed).iter().all(|x| x.1 == -2.0));
+    assert_eq!(s.flip(&mut ed), Ok(true));
+    let up = lines(&ed);
+    assert!(up.iter().all(|x| x.1 == up[0].1 && x.1 > 0.3), "one line past the farthest point: {up:?}");
+}
+
+#[test]
+fn a_measured_point_moves_for_both_pieces_that_share_it() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let ids = drawn_chain(&mut ed);
+    let steps = ed.undo_len();
+    let mut s = DimSel { id: Some(ids[1]), ..Default::default() };
+    assert!(s.press(&mut ed, v2(2.0, -0.4), 0.05, false));
+    assert_eq!(s.end, Some(0));
+    s.moved(v2(3.0, 0.8));
+    assert_eq!(s.release(&mut ed), Ok(true));
+    assert_eq!(ed.undo_len(), steps + 1);
+    assert_eq!(lines(&ed), vec![(ids[0], -2.0, 3.0), (ids[1], -2.0, 2.0), (ids[2], -2.0, 4.0)]);
+}
+
+#[test]
+fn a_point_leaves_a_drawn_chain_in_its_middle_and_at_its_end() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let ids = drawn_chain(&mut ed);
+    let mut s = DimSel { id: Some(ids[1]), ..Default::default() };
+    assert_eq!(s.remove_point(&mut ed, v2(2.0, -2.0)), Ok(true));
+    assert_eq!(lines(&ed), vec![(ids[1], -2.0, 5.0), (ids[2], -2.0, 4.0)]);
+    s.pick(ids[2]);
+    assert_eq!(s.remove_point(&mut ed, v2(8.9, -2.0)), Ok(true), "the last piece goes with its end");
+    assert_eq!(lines(&ed), vec![(ids[1], -2.0, 5.0)]);
+    assert_eq!(s.id, Some(ids[1]));
+}
+
+#[test]
+fn a_point_added_on_the_line_takes_the_edge_across_and_follows_it() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (door, _) = room(&mut ed);
+    let id = linear(&mut ed);
+    let mut s = DimSel { id: Some(id), ..Default::default() };
+    // the door runs from 1.0 to 1.9; the line lies 0.8 off the wall
+    assert_eq!(s.add_point(&mut ed, v2(1.03, -0.8), 0.1), Ok(true));
+    assert_eq!(lines(&ed), vec![(id, -0.8, 1.0), (s.id.unwrap(), -0.8, 5.0)]);
+    ed.run_op(OpFn(Arc::new(move |m| {
+        m.update_opening(door, &OpeningSpec { along: 2.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() })
+    })))
+    .unwrap();
+    ed.reload().unwrap();
+    assert_eq!(lines(&ed), vec![(id, -0.8, 2.0), (s.id.unwrap(), -0.8, 4.0)]);
+}
+
+#[test]
+fn a_chain_switches_equal_steps_of_its_walls_on_and_off() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    walls(&mut ed, &[((0.0, 0.0), (0.0, 4.0)), ((2.0, 0.0), (2.0, 4.0)), ((6.0, 0.0), (6.0, 4.0))]);
+    let w: Vec<i64> = ed.walls.iter().map(|w| w.id).collect();
+    let level = ed.level;
+    let piece = move |a, b| DimSpec {
+        level,
+        kind: DimKind::Linear,
+        refs: vec![DimRef::AxisEnd { wall: a, end: 0 }, DimRef::AxisEnd { wall: b, end: 0 }],
+        dir: (1.0, 0.0),
+        side: -1.0,
+        offset: 1.0,
+        tier: -1,
+        auto: false,
+    };
+    let specs = [piece(w[0], w[1]), piece(w[1], w[2])];
+    ed.run_op(OpFn(Arc::new(move |m| m.add_dims(&specs).map(|_| ())))).unwrap();
+    let ids: Vec<i64> = ed.model.dims(level).unwrap().iter().map(|d| d.id).collect();
+    let mut s = DimSel { id: Some(ids[0]), ..Default::default() };
+    assert_eq!(s.stepped_walls(&ed), Some(w.clone()));
+    let steps = ed.undo_len();
+    assert_eq!(s.equal_steps(&mut ed), Ok(true));
+    assert_eq!(ed.undo_len(), steps + 1);
+    assert_eq!(lines(&ed), vec![(ids[0], -1.0, 3.0), (ids[1], -1.0, 3.0)]);
+    assert!(DimSel::steps_rule(&ed, &w).is_some());
+    assert_eq!(s.equal_steps(&mut ed), Ok(true));
+    assert_eq!(DimSel::steps_rule(&ed, &w), None);
+}
+
+/// Walls at 0, 2 and 6 with the first distance locked: the user reads which lock is in the way.
+#[test]
+fn equal_steps_against_a_lock_are_refused_with_the_reason() {
+    use ddc_model::{ConstraintKind, ConstraintSpec};
+    let mut ed = Editor::new_in_memory().unwrap();
+    walls(&mut ed, &[((0.0, 0.0), (0.0, 4.0)), ((2.0, 0.0), (2.0, 4.0)), ((6.0, 0.0), (6.0, 4.0))]);
+    let w: Vec<i64> = ed.walls.iter().map(|w| w.id).collect();
+    let lock = ConstraintSpec { kind: ConstraintKind::LockDist, walls: w[..2].to_vec(), value: None };
+    ed.run_op(OpFn(Arc::new(move |m| m.add_constraint(&lock).map(|_| ())))).unwrap();
+    let refs = w.iter().map(|&wall| DimRef::AxisEnd { wall, end: 0 }).collect::<Vec<_>>();
+    let level = ed.level;
+    let specs = [0, 1].map(|i| DimSpec {
+        level,
+        kind: DimKind::Linear,
+        refs: refs[i..i + 2].to_vec(),
+        dir: (1.0, 0.0),
+        side: -1.0,
+        offset: 1.0,
+        tier: -1,
+        auto: false,
+    });
+    ed.run_op(OpFn(Arc::new(move |m| m.add_dims(&specs).map(|_| ())))).unwrap();
+    let id = ed.model.dims(level).unwrap()[0].id;
+    let mut s = DimSel { id: Some(id), ..Default::default() };
+    let before = (lines(&ed), ed.undo_len());
+    let why = s.equal_steps(&mut ed).unwrap_err();
+    assert!(why.contains(&crate::constraints_ui::title(ConstraintKind::LockDist)), "{why}");
+    assert_eq!((lines(&ed), ed.undo_len()), before);
+    assert_eq!(DimSel::steps_rule(&ed, &w), None);
+}

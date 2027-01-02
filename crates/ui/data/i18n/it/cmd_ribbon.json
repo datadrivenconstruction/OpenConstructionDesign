@@ -19,7 +19,7 @@
  "cmd.ctx.floor.link_unlink.short": "Scollega bordi",
  "cmd.ui.onboarding.short": "Configura…",
  "cmd.mod.distribute.short": "Distribuisci",
- "cmd.data.src_delta.short": "Modifiche foglio di calcolo XLSX…",
+ "cmd.data.src_delta.short": "Modifiche in XLSX…",
  "cmd.data.import_xlsx.short": "Importa da XLSX…",
  "cmd.data.export_xlsx.short": "Esporta in XLSX…",
  "cmd.data.sync_xlsx.short": "Sincronizza con XLSX…"

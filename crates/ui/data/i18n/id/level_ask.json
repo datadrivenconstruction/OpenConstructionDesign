@@ -4,7 +4,7 @@
  "level_ask.level.created": "Level “{name}” dibuat",
  "level_ask.level.edited": "Level “{name}” diubah",
  "level_ask.level.edited_stale": "Level “{name}” diubah, tampilan tidak diperbarui: {err}",
- "level_ask.level.last": "Level terakhir tidak dapat dihapus",
+ "level_ask.level.last": "Level terakhir tidak dapat dihapus. Tambahkan dulu level lain.",
  "level_ask.level.deleted": "Level dihapus",
  "level_ask.level.has": "{n} elemen ada di level ini ({kinds}). Tidak ada yang dihapus.",
  "level_ask.level.title": "Hapus level “{name}”",

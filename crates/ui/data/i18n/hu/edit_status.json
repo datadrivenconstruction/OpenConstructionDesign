@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "Fal {id}: réteg {l}, darab {k}: {e}",
  "edit_status.diag.filler": "Illesztéskitöltő: {e}",
  "edit_status.corner.pinned": "A(z) #{id} fal rögzítve van: a helyén maradt, a sarok nyitott",
+ "edit_status.corner.pinned_beam": "A(z) #{id} gerenda rögzítve van: a helyén maradt, és már nem az elmozdított elemen fekszik",
  "edit_status.corner.join_off": "A(z) #{id} fal itt nem csatlakozhat: a helyén maradt, a sarok nyitott",
  "edit_status.corner.no_room": "A(z) #{id} fal elvágna egy beépített elemet vagy eltűnne: a helyén maradt, a sarok nyitott",
- "edit_status.corner.pinned_hosted": "A(z) #{id} falon rögzített elem van: a helyén maradt, a sarok nyitott"
+ "edit_status.corner.pinned_hosted": "A(z) #{id} falon rögzített elem van: a helyén maradt, a sarok nyitott",
+ "edit_status.corner.curved": "A(z) #{id} fal íves falnál nem mozog együtt: a helyén maradt, a sarok nyitott",
+ "edit_status.corner.off_end": "#{id} fal: a fal, amelynél végződött, már nem ér el hozzá, a csatlakozás nyitott",
+ "cmd.edit.select_left": "Nyitott csatlakozású falak kijelölése",
+ "edit_status.opening.above_top": "A(z) #{id} nyílás a fala teteje fölé ér",
+ "edit_status.corner.grouped": "A(z) #{id} fal egy csoport része: a helyén maradt, a sarok nyitott",
+ "edit_status.corner.grouped_beam": "A(z) #{id} gerenda egy csoport része: a helyén maradt, és már nem az elmozdított elemen fekszik"
 }

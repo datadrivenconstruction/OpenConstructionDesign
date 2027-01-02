@@ -7,7 +7,7 @@
 //! from the template and cannot be edited. The result for drawing is [`ViewPaint`]: the object style,
 //! over it the view category, over that the filters (the upper one in the view's list wins).
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use ddc_geom::component::Lod;
 use rusqlite::{params, types::Value, Connection, OptionalExtension};
@@ -765,6 +765,54 @@ impl ViewPaint {
     }
 }
 
+/// A renamed or replaced material stays in the view filters that name it ("is", "is not"), alone
+/// or as a layer of the joined "A, B" text. `known`: every material name of the project.
+pub(crate) fn rename_filter_material(db: &Connection, from: &str, to: &str, known: &BTreeSet<String>) -> Result<Inv, Error> {
+    let low = |s: &str| s.trim().to_lowercase();
+    let old = low(from);
+    // rules ignore case: while another material reads the same, the rule still means that one
+    if known.iter().any(|n| n != from && n != to && low(n) == old) {
+        return Ok(Inv::default());
+    }
+    let renamed = |value: &str| -> Option<String> {
+        if low(value) == old {
+            return Some(to.to_string());
+        }
+        // a name that itself holds a comma is not a list of layers
+        if known.iter().any(|n| low(n) == low(value)) || !value.split(',').any(|p| low(p) == old) {
+            return None;
+        }
+        let parts: Vec<&str> = value.split(',').map(|p| if low(p) == old { to } else { p.trim() }).collect();
+        Some(parts.join(", "))
+    };
+    let rows: Vec<(i64, String, String)> = db
+        .prepare("SELECT id, name, def FROM view_filter")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<Result<_, _>>()?;
+    let mut inv = Inv::default();
+    for (id, name, def) in rows {
+        let mut spec = ViewFilterSpec::from_def(name, &def);
+        let mut changed = false;
+        for r in &mut spec.rules {
+            let on_material = matches!(
+                r.param.trim().to_lowercase().as_str(),
+                "material" | "\u{43c}\u{430}\u{442}\u{435}\u{440}\u{438}\u{430}\u{43b}"
+            );
+            if on_material && matches!(r.op, RuleOp::Eq | RuleOp::Ne) {
+                if let Some(value) = renamed(&r.value) {
+                    r.value = value;
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            inv = inv.restore(db, "view_filter", "id", id)?;
+            db.execute("UPDATE view_filter SET def=?2 WHERE id=?1", params![id, spec.def_json()])?;
+        }
+    }
+    Ok(inv)
+}
+
 fn load_filter(db: &Connection, id: i64) -> Result<Option<ViewFilter>, Error> {
     let row: Option<(String, String)> = db
         .prepare_cached("SELECT name, def FROM view_filter WHERE id=?1")?
@@ -829,6 +877,18 @@ pub(crate) fn state(db: &Connection, v: ViewKey) -> Result<ViewGfxState, Error> 
         own,
         effective,
     })
+}
+
+/// What is stored under a view's key goes with the view, or the next one given its id would
+/// take it over. Undo restores it.
+pub(crate) fn drop_view(db: &Connection, mut inv: Inv, v: ViewKey) -> Result<Inv, Error> {
+    let (k, r) = v.parts();
+    let key = [Value::Text(k.into()), Value::Integer(r)];
+    for t in ["view_gfx", "view_phase", "view_option", "view_hand"] {
+        inv = inv.restore_where(db, t, "vkind=?1 AND ref=?2", &key)?;
+        db.execute(&format!("DELETE FROM {t} WHERE vkind=?1 AND ref=?2"), params![k, r])?;
+    }
+    crate::measure::drop_view(db, inv, v)
 }
 
 /// Writes a view row; the inverse command restores the previous one.
@@ -1349,6 +1409,75 @@ mod tests {
     use super::*;
     use crate::views::tests::room_6x4;
     use crate::{PVal, ParamSet, ParamSpec, ParamType, PlanViewSpec};
+
+    #[test]
+    fn a_view_filter_fills_the_rooms_it_matches_in_the_plan() {
+        let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+        // the fixture's room, named "Office"
+        let room: i64 = m.sql().query_row("SELECT id FROM room", [], |r| r.get(0)).unwrap();
+        let spec = PlanViewSpec { level: lv, cut_height: 1.2, grids: vec![] };
+        let fills = |m: &Model| -> Vec<(i64, [u8; 3])> {
+            let all = m.plan_view(&spec).unwrap().prims.into_iter();
+            all.filter_map(|p| if let ViewPrim::AreaFill { room, rgb, .. } = p { Some((room, rgb)) } else { None }).collect()
+        };
+        assert!(fills(&m).is_empty(), "no filter, no fill");
+        let rule = FilterRule { param: "name".into(), op: RuleOp::Eq, value: "Office".into() };
+        let filter = m
+            .add_view_filter(&ViewFilterSpec { name: "Offices".into(), categories: vec!["room".into()], any: false, rules: vec![rule] })
+            .unwrap();
+        let over = GfxOverride { fill: Some(0xC8_64_00), ..Default::default() };
+        m.edit_view_gfx(ViewKey::Plan(lv), |g| g.filters = vec![FilterUse { filter, enabled: true, visible: true, over }])
+            .unwrap();
+        assert_eq!(fills(&m), [(room, [0xC8, 0x64, 0x00])]);
+    }
+
+    #[test]
+    fn a_new_view_takes_nothing_from_a_deleted_one_with_its_id() {
+        use crate::measure::{Anchor, MeasureKind, MeasureSpec, Pin};
+        use crate::phases::{PhaseFilter, ViewPhase};
+        let (mut m, _) = room_6x4(&[("Brick", 0.2)]);
+        let cut = crate::SectionSpec {
+            kind: crate::ViewKind::Section,
+            name: "A".into(),
+            a: (3.0, -2.0),
+            b: (3.0, 6.0),
+            depth: 8.0,
+            far_clip: true,
+            steps: vec![],
+        };
+        let at = |z: f64| Pin { anchor: Anchor::Point([0.0, 0.0, z]), fallback: [0.0, 0.0, z] };
+        let settle = |m: &mut Model, v: ViewKey| {
+            m.set_view_category_visible(v, "wall", false).unwrap();
+            let phase = m.view_phase(v).unwrap().phase;
+            m.set_view_phase(v, ViewPhase { phase, filter: PhaseFilter::Demolition }).unwrap();
+            let size = MeasureSpec { kind: MeasureKind::Distance, view: v, pins: vec![at(0.0), at(2.0)], label: String::new() };
+            m.add_measure(&size).unwrap();
+        };
+        let held = |m: &Model, v: ViewKey| {
+            (m.view_gfx(v).unwrap(), m.view_phase(v).unwrap(), m.measures_in_view(v).unwrap().len())
+        };
+
+        let id = m.add_view_def(&cut).unwrap();
+        let v = ViewKey::Section(id);
+        let fresh = held(&m, v);
+        settle(&mut m, v);
+        let set = held(&m, v);
+        assert_ne!(set, fresh);
+        m.delete_view_def(id).unwrap();
+        m.undo().unwrap();
+        assert_eq!(held(&m, v), set, "undo brings the deleted view back as it was");
+        m.delete_view_def(id).unwrap();
+        assert_eq!(m.add_view_def(&cut).unwrap(), id, "the id is given out again");
+        assert_eq!(held(&m, v), fresh);
+
+        let lv = m.add_level("L2", 3.0).unwrap();
+        let v = ViewKey::Plan(lv);
+        let fresh = held(&m, v);
+        settle(&mut m, v);
+        m.delete_level(lv).unwrap();
+        assert_eq!(m.add_level("L3", 3.0).unwrap(), lv, "the id is given out again");
+        assert_eq!(held(&m, v), fresh);
+    }
 
     fn rule(param: &str, op: RuleOp, value: &str) -> FilterRule {
         FilterRule {

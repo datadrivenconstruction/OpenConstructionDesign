@@ -169,6 +169,23 @@ fn one_element_goes_through_every_kind_of_host_and_stays_the_same() {
 }
 
 #[test]
+fn a_ceiling_moved_to_another_level_takes_what_hangs_from_it() {
+    let mut s = house(":memory:");
+    let t = boxed(&mut s.m, "Plug", "face", false);
+    // a hung element's z is its distance off the face
+    let c = s.put(t, (2.0, 3.0, 0.0), CompHost::Ceiling(s.ceiling));
+    let top: i64 = s.m.sql().query_row("SELECT id FROM level WHERE name='Roof'", [], |r| r.get(0)).unwrap();
+    let slab_type = s.m.add_slab_type("Lid", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let outer = vec![(0.0, 0.0), (8.0, 0.0), (8.0, 8.0), (0.0, 8.0)];
+    let moved = CeilingSpec { level: top, slab_type, height: 2.7, outer, holes: vec![] };
+    s.m.update_ceiling(s.ceiling, &moved).unwrap();
+    assert_eq!(s.m.component(c).unwrap().level, top);
+    s.stands(c, (2.0, 3.0, 8.7), "under the moved ceiling");
+    s.m.undo().unwrap();
+    assert_eq!(s.m.component(c).unwrap().level, s.level);
+}
+
+#[test]
 fn an_element_past_the_edge_goes_to_the_nearest_place_and_a_named_point_wins() {
     let mut s = house(":memory:");
     let t = boxed(&mut s.m, "Plug", "face", false);

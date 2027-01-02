@@ -217,7 +217,7 @@ fn loft(
             }
             let z = at.iter().map(l).collect::<Result<Vec<f64>, _>>()?;
             if z.windows(2).any(|w| w[1] - w[0] <= 1e-6) {
-                return Err(gerr(name, "heights in z() must grow"));
+                return Err(gerr(name, format!("heights in z() must grow, got {z:?} m: give them rising, each above the one before")));
             }
             z.iter().map(|w| map(dir, v2(0.0, 0.0), *w)).collect()
         }
@@ -304,7 +304,7 @@ fn revolve(
     let l = |e: &Expr| num(e, r, LENGTH, name);
     let th = num(angle, r, ANGLE, name)?;
     if th.is_nan() || th <= 1e-9 || th > TAU + 1e-9 {
-        return Err(gerr(name, "revolve angle must be in (0, 360deg]"));
+        return Err(gerr(name, format!("revolve angle must be in (0, 360deg], got {}deg", th.to_degrees())));
     }
     // origin, radial direction, direction of h, axis of turning
     let (o, e, h, turn) = if axis.len() == 6 {

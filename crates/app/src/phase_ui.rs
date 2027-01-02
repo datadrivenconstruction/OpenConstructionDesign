@@ -3,6 +3,7 @@
 //! Phases in the UI: labels of the standard phases, the view visibility layer (hidden / halftone /
 //! dashed demolished), plan overlay, the "Demolish" command and the "Phases" window.
 
+use crate::off_why::Why as _;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::ui_kit as kit;
 use crate::ui_kit::Tokens;
@@ -83,6 +84,11 @@ pub fn sel_ref(s: Sel) -> Option<(&'static str, i64)> {
 }
 
 pub fn kind_name(kind: &str, ru: bool) -> &str {
+    kind_key(kind).map_or(kind, |k| crate::tr_str(ru, k))
+}
+
+/// The text key of a table's name.
+pub(crate) fn kind_key(kind: &str) -> Option<&'static str> {
     const KINDS: [(&str, &str); 33] = [
         ("wall", "phui.kind.wall"),
         ("opening", "phui.kind.opening"),
@@ -118,10 +124,7 @@ pub fn kind_name(kind: &str, ru: bool) -> &str {
         ("room_sep", "elem.room_sep.many"),
         ("zone", "elem.zone.many"),
     ];
-    KINDS
-        .iter()
-        .find(|n| n.0 == kind)
-        .map_or(kind, |n| crate::tr_str(ru, n.1))
+    KINDS.iter().find(|n| n.0 == kind).map(|n| n.1)
 }
 
 /// Per-phase graphics of view elements; recomputed when the model or the view phase changes.
@@ -339,12 +342,15 @@ struct DelAsk {
 
 #[derive(Default)]
 struct WinState {
+    find: String,
     open: bool,
     new_name: String,
     rename: Option<Rename>,
     del: Option<DelAsk>,
     /// Date fields (start, end) per phase: text while being edited.
     dates: std::collections::HashMap<i64, (String, String)>,
+    /// Why the last typed name was not stored.
+    refused: Option<String>,
     /// What the model held when a date text was made: an undo makes the text anew.
     dates_from: std::collections::HashMap<i64, Option<(ddc_model::Date, ddc_model::Date)>>,
 }
@@ -362,6 +368,7 @@ enum Act {
 thread_local! {
     static WIN: RefCell<WinState> = RefCell::new(WinState::default());
     static CALENDAR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static UNREAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Whether "Show by calendar" was pressed since the last call (consumed by `reveal::controls`).
@@ -371,6 +378,104 @@ pub fn take_calendar_request() -> bool {
 
 pub fn open_window() {
     WIN.with(|w| w.borrow_mut().open = true);
+}
+
+/// A date that says no day was told since the last call.
+pub(crate) fn told_unread() -> bool {
+    UNREAD.with(|u| u.replace(false))
+}
+
+type Dates = Option<(ddc_model::Date, ddc_model::Date)>;
+
+/// Date fields as they start: the stored dates, or empty.
+fn dates_text(stored: Dates) -> (String, String) {
+    stored.map_or((String::new(), String::new()), |(a, b)| (a.to_string(), b.to_string()))
+}
+
+/// The dates two fields say; `None` when they say no pair of dates.
+fn typed_dates(buf: &(String, String)) -> Option<Dates> {
+    if buf.0.trim().is_empty() && buf.1.trim().is_empty() {
+        return Some(None);
+    }
+    Some(Some((ddc_model::Date::parse(buf.0.trim())?, ddc_model::Date::parse(buf.1.trim())?)))
+}
+
+/// Phases whose date fields differ from what the project holds.
+fn changed_dates(st: &WinState) -> Vec<i64> {
+    let stored = |id: &i64| dates_text(st.dates_from.get(id).copied().flatten());
+    let mut v: Vec<i64> = st.dates.iter().filter(|(id, buf)| **buf != stored(id)).map(|(id, _)| *id).collect();
+    v.sort_unstable();
+    v
+}
+
+/// The open rename when it would change a name.
+fn changed_name(st: &WinState, m: &ddc_model::Model, ru: bool) -> Option<(i64, String)> {
+    let r = st.rename.as_ref()?;
+    let p = m.phases().ok()?.into_iter().find(|p| p.id == r.id)?;
+    Some((r.id, rename_to(&p, &r.buf, ru)?))
+}
+
+/// Names and dates typed in the window and not in the project.
+pub(crate) fn draft_count(m: &ddc_model::Model) -> usize {
+    WIN.with(|w| {
+        let w = w.borrow();
+        let name = !w.new_name.trim().is_empty();
+        usize::from(name) + usize::from(changed_name(&w, m, crate::ui_is_ru()).is_some()) + changed_dates(&w).len()
+    })
+}
+
+pub(crate) fn discard_drafts() {
+    WIN.with(|w| {
+        let open = w.borrow().open;
+        *w.borrow_mut() = WinState { open, ..WinState::default() };
+    });
+}
+
+/// Stores what is typed in the window; false when something is refused: the window says why.
+pub(crate) fn save_drafts(ed: &mut Editor) -> bool {
+    let mut st = WIN.with(|w| std::mem::take(&mut *w.borrow_mut()));
+    let ok = store_typed(ed, &mut st, crate::ui_is_ru());
+    st.open |= !ok;
+    WIN.with(|w| *w.borrow_mut() = st);
+    ok
+}
+
+fn store_typed(ed: &mut Editor, st: &mut WinState, ru: bool) -> bool {
+    let renamed = changed_name(st, &ed.model, ru);
+    st.rename = None;
+    if let Some((id, name)) = renamed {
+        apply(ed, st, &[], Act::Rename(id, name), ru);
+        if st.rename.is_some() {
+            return false;
+        }
+    }
+    let name = st.new_name.trim().to_string();
+    if !name.is_empty() {
+        apply(ed, st, &[], Act::Add(name), ru);
+        if !st.new_name.is_empty() {
+            return false;
+        }
+    }
+    let known: Vec<i64> = ed.model.phases().unwrap_or_default().iter().map(|p| p.id).collect();
+    for id in changed_dates(st) {
+        if known.contains(&id) {
+            let Some(new) = typed_dates(&st.dates[&id]) else {
+                st.refused = Some(crate::tr("issues.due.invalid", &[]));
+                return false;
+            };
+            if !set_dates(ed, id, new, ru) {
+                st.refused = ed.status.clone();
+                return false;
+            }
+        }
+        st.dates.remove(&id);
+    }
+    true
+}
+
+#[cfg(test)]
+pub(crate) fn seed_draft_for_test() {
+    WIN.with(|w| w.borrow_mut().new_name = "Fit-out".into());
 }
 
 /// Neighbouring phase: the default receiver of the deleted phase's elements.
@@ -539,7 +644,9 @@ fn rows(
     let mut act = None;
     let mut begin: Option<Rename> = None;
     let ctx = ui.ctx().clone();
-    for (i, p) in phases.iter().enumerate() {
+    let words = crate::ui_kit::find::words(&st.find);
+    // places are those of the whole order, so a move means the same with rows hidden
+    for (i, p) in phases.iter().enumerate().filter(|(_, p)| crate::ui_kit::find::holds(&words, &[&shown(p, ru)])) {
         let id = p.id;
         widgets::form::inline(ui, th, |ui| {
             kit::fixed_cell(ui, th.d().control, |ui| {
@@ -563,11 +670,11 @@ fn rows(
                     i + 1 < phases.len(),
                     crate::tr_str(ru, "rebar_list.move_down"),
                 );
-                if down.clicked() {
+                if down.why_off("end").clicked() {
                     act = Some(Act::Move(id, i + 1));
                 }
                 let up = widgets::glyph_button(ui, "move-up", i > 0, crate::tr_str(ru, "rebar_list.move_up"));
-                if up.clicked() {
+                if up.why_off("end").clicked() {
                     act = Some(Act::Move(id, i.saturating_sub(1)));
                 }
                 if cur == Some(id) {
@@ -670,7 +777,14 @@ fn add_row(
 fn apply(ed: &mut Editor, st: &mut WinState, phases: &[Phase], act: Act, ru: bool) {
     match act {
         Act::Rename(id, name) => {
-            run(ed, ru, move |m| m.rename_phase(id, &name));
+            let typed = name.clone();
+            if run(ed, ru, move |m| m.rename_phase(id, &typed)) {
+                st.refused = None;
+            } else {
+                // the field opens again with what was typed
+                st.rename = Some(Rename { id, buf: name, armed: false });
+                st.refused = ed.status.clone();
+            }
         }
         Act::Move(id, to) => {
             run(ed, ru, move |m| m.move_phase(id, to));
@@ -686,8 +800,12 @@ fn apply(ed: &mut Editor, st: &mut WinState, phases: &[Phase], act: Act, ru: boo
             }
         }
         Act::Add(name) => {
-            st.new_name.clear();
-            run(ed, ru, move |m| m.add_phase(&name, None).map(|_| ()));
+            if run(ed, ru, move |m| m.add_phase(&name, None).map(|_| ())) {
+                st.new_name.clear();
+                st.refused = None;
+            } else {
+                st.refused = ed.status.clone();
+            }
         }
     }
 }
@@ -777,7 +895,7 @@ pub fn window(ctx: &egui::Context, ed: &mut Editor, ru: bool) {
 }
 
 /// Phase dates for calendar playback: ISO `YYYY-MM-DD`; written on focus loss, empty fields
-/// clear the dates, unparseable text stays as typed and writes nothing.
+/// clear the dates, unparseable text stays as typed, is told and writes nothing.
 fn dates_section(ui: &mut egui::Ui, th: &ddc_ui::Theme, st: &mut WinState, ed: &mut Editor, phases: &[Phase], ru: bool) {
     let tr = |k: &'static str| crate::tr_str(ru, k);
     kit::section_title(ui, tr("phui.dates"));
@@ -799,10 +917,9 @@ fn dates_section(ui: &mut egui::Ui, th: &ddc_ui::Theme, st: &mut WinState, ed: &
         if st.dates_from.insert(id, stored).is_some_and(|old| old != stored) {
             st.dates.remove(&id);
         }
-        let buf = st.dates.entry(id).or_insert_with(|| {
-            stored.map_or((String::new(), String::new()), |(a, b)| (a.to_string(), b.to_string()))
-        });
+        let buf = st.dates.entry(id).or_insert_with(|| dates_text(stored));
         let mut done = false;
+        let mut ids = [egui::Id::NULL; 2];
         let name = shown(p, ru);
         widgets::form::inline(ui, th, |ui| {
             kit::fixed_cell(ui, name_w, |ui| widgets::form::label(ui, th, &name, name_w));
@@ -814,20 +931,39 @@ fn dates_section(ui: &mut egui::Ui, th: &ddc_ui::Theme, st: &mut WinState, ed: &
                     .width(field_w)
                     .show(ui, th);
                 done |= o.response.lost_focus();
+                ids[k] = o.response.id;
             }
         });
+        // read after both: Shift+Tab gives the first field the keys once the second is drawn
+        let inside = ui.memory(|m| ids.iter().any(|id| m.has_focus(*id)));
+        let unread = [&buf.0, &buf.1].iter().any(|t| !t.trim().is_empty() && ddc_model::Date::parse(t.trim()).is_none());
         if done {
-            let (a, b) = (ddc_model::Date::parse(buf.0.trim()), ddc_model::Date::parse(buf.1.trim()));
-            let new = match (a, b) {
-                (Some(a), Some(b)) => Some(Some((a, b))),
-                _ if buf.0.trim().is_empty() && buf.1.trim().is_empty() => Some(None),
-                _ => None,
-            };
+            // one empty date is no fault while the person is still in the other field
+            if typed_dates(buf).is_none() && (unread || !inside) {
+                let field = format!("{name}, {}", tr("phui.dates"));
+                let why = crate::units::named_reason(ru, &field, tr("issues.due.invalid"));
+                ed.say(crate::status::Severity::Refusal, why);
+                UNREAD.with(|u| u.set(true));
+            }
             // leaving a field untouched is no edit
-            if let Some(new) = new.filter(|n| *n != stored) {
-                if !set_dates(ed, id, new, ru) {
+            if let Some(new) = typed_dates(buf).filter(|n| *n != stored) {
+                // refused dates stay as typed, with the reason
+                if set_dates(ed, id, new, ru) {
+                    st.refused = None;
                     st.dates.remove(&id);
+                } else {
+                    st.refused = ed.status.clone();
                 }
+            }
+        }
+        if unread && !inside {
+            let mut drop_text = false;
+            ui.horizontal_wrapped(|ui| {
+                kit::error_note(ui, &format!("{name}: {}", tr("issues.due.invalid")));
+                drop_text = widgets::Button::secondary(tr("project.btn.discard")).show(ui, th).clicked();
+            });
+            if drop_text {
+                st.dates.remove(&id);
             }
         }
     }
@@ -844,10 +980,15 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
     let phases = ed.model.phases().unwrap_or_default();
     let cur = ed.model.current_phase().ok();
     kit::section_title(ui, tr("phui.order"));
+    let w = ui.available_width();
+    crate::ui_kit::find::list_search(ui, "phui.find", &mut st.find, w);
     let mut act = rows(ui, &th, st, &phases, cur, ru);
     ui.add_space(space::XS);
     let added = add_row(ui, &th, st, renaming, ru);
     act = act.or(added);
+    if let Some(why) = &st.refused {
+        kit::error_note(ui, why);
+    }
     ui.separator();
     kit::section_title(ui, tr("phui.views"));
     view_captions(ui, &th, ru);
@@ -945,9 +1086,8 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     let Some((phases, e, current)) = got else {
         return;
     };
-    if !crate::ui_kit::heading(ui, crate::tr_str(ru, "phui.props")) {
-        return;
-    }
+    let Some(mut rows_ui) = crate::ui_kit::section(ui, crate::tr_str(ru, "phui.props")) else { return };
+    let ui = rows_ui.ui();
     let (mut c, mut d) = (e.created, e.demolished);
     let (mut set_c, mut set_d) = (false, false);
     crate::ui_kit::props(ui, "sel.phase", |ui| {
@@ -978,6 +1118,34 @@ mod tests {
         let day = |d| ddc_model::Date::parse(d).unwrap();
         let dates = Some((day("2027-03-01"), day("2027-04-01")));
         e.assert_one_step(|e| assert!(set_dates(e, id, dates, false)), |e| e.model.phase_dates(id).unwrap());
+    }
+
+    #[test]
+    fn typed_phase_names_and_dates_are_counted_and_stored() {
+        let mut e = room();
+        let id = e.model.phases().unwrap()[0].id;
+        discard_drafts();
+        assert_eq!(draft_count(&e.model), 0);
+        WIN.with(|w| {
+            let mut w = w.borrow_mut();
+            w.new_name = "Fit-out".into();
+            w.rename = Some(Rename { id, buf: "Survey 2".into(), armed: true });
+            w.dates.insert(id, ("2027-03-01".into(), "soon".into()));
+        });
+        assert_eq!(draft_count(&e.model), 3);
+        assert!(!save_drafts(&mut e), "a wrong date is refused");
+        assert_eq!(draft_count(&e.model), 1, "and stays typed");
+        WIN.with(|w| {
+            let mut w = w.borrow_mut();
+            assert!(w.open && w.refused.is_some());
+            w.dates.insert(id, ("2027-03-01".into(), "2027-04-01".into()));
+        });
+        assert!(save_drafts(&mut e));
+        assert_eq!(draft_count(&e.model), 0);
+        let names: Vec<String> = e.model.phases().unwrap().into_iter().map(|p| p.name).collect();
+        assert!(names.contains(&"Survey 2".into()) && names.contains(&"Fit-out".into()), "{names:?}");
+        assert!(e.model.phase_dates(id).unwrap().is_some());
+        discard_drafts();
     }
 
     #[test]
@@ -1018,6 +1186,19 @@ mod tests {
         e.undo();
         l.sync(&e, v);
         assert!(l.dashed.is_empty());
+    }
+
+    #[test]
+    fn a_refused_phase_name_stays_in_its_field() {
+        let mut ed = room();
+        let ps = ed.model.phases().unwrap();
+        let mut st = WinState { new_name: ps[0].name.clone(), ..WinState::default() };
+        apply(&mut ed, &mut st, &ps, Act::Add(ps[0].name.clone()), false);
+        assert_eq!(st.new_name, ps[0].name);
+        assert!(st.refused.is_some());
+        apply(&mut ed, &mut st, &ps, Act::Rename(ps[0].id, ps[1].name.clone()), false);
+        assert_eq!(st.rename.as_ref().map(|r| r.buf.clone()), Some(ps[1].name.clone()));
+        assert!(st.refused.is_some());
     }
 
     #[test]

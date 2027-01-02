@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "Ularni qo'llaysizmi yoki bekor qilaysizmi?",
  "draw_quality.halftone": "{category} yarim ton",
  "draw_quality.styles.name": "Chiziq uslublari",
- "draw_quality.styles.other_level": "{level} sathidagi saqlanmagan uslub o'zgarishlari: bu sathni tahrirlash uchun ularni qo'llang yoki qaytaring."
+ "draw_quality.styles.other_level": "{level} sathidagi saqlanmagan uslub o'zgarishlari: bu sathni tahrirlash uchun ularni qo'llang yoki qaytaring.",
+ "draw_quality.range.other_level": "{level} sathining ko‘rinish oralig‘i saqlanmagan: bu sathni tahrirlash uchun uni qo‘llang yoki qaytaring."
 }

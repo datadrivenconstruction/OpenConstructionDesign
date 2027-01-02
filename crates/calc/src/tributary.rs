@@ -55,18 +55,20 @@ pub fn signed_area(r: &[P2]) -> f64 {
 /// Area centroid of a ring.
 pub fn centroid(r: &[P2]) -> P2 {
     let n = r.len();
+    let Some(&o) = r.first() else { return [0.0, 0.0] };
+    let at = |i: usize| [r[i % n][0] - o[0], r[i % n][1] - o[1]];
     let (mut cx, mut cy, mut a2) = (0.0, 0.0, 0.0);
     for i in 0..n {
-        let (p, q) = (r[i], r[(i + 1) % n]);
+        let (p, q) = (at(i), at(i + 1));
         let c = p[0] * q[1] - q[0] * p[1];
         a2 += c;
         cx += (p[0] + q[0]) * c;
         cy += (p[1] + q[1]) * c;
     }
     if a2.abs() < 1e-300 {
-        return r.first().copied().unwrap_or([0.0, 0.0]);
+        return o;
     }
-    [cx / (3.0 * a2), cy / (3.0 * a2)]
+    [o[0] + cx / (3.0 * a2), o[1] + cy / (3.0 * a2)]
 }
 
 /// True when every turn of the ring has the same sign (collinear runs allowed).

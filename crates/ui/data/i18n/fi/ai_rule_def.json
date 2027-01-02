@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Aukko on {0} mm, sen tyyppi {1} mm",
  "ai.check.more": "{0} lisää tämän säännön havaintoa ei ole listattu",
  "ai.check.integrity": "Rikkinäistä dataa kohteessa {0}: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "Liikettä ei tarkistettu: {a}; kaava ei rajaa liikerataa",
  "ai.check.motion_blocked": "Liike estynyt: {a} × {b}",
  "ai.check.room_above_storey": "Huone on {0} m korkea {1} m kerroksessa",
+ "ai.check.stair_headroom_blocked": "{0} peittää portaan ilman aukkoa: vapaa korkeus ei riitä",
  "ai.check.stair_no_arrival": "Porras päättyy kohtaan, jossa ei ole lattiaa: lähin lattia on {0} m päässä",
  "ai.check.wall_in_opening": "Seinä päättyy kohteen {0} sisään",
  "ai.check.grid_clear": "Moduulilinja {0} ei kulje minkään seinän tai pilarin kautta",

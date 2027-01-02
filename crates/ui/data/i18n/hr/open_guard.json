@@ -6,6 +6,6 @@
  "open_guard.locate": "Pronađi",
  "open_guard.mem_low": "Malo memorije: proračun mreža je prepolovljen, a izgradnja razina detalja je pauzirana",
  "open_guard.mem_low_short": "Malo memorije: izgradnja razina detalja pauzirana je dok se memorija ne oslobodi",
- "open_guard.no_window": "Prozor tog projekta nije pronađen",
+ "open_guard.no_window": "Prozor tog projekta nije pronađen. Prebacite se na njega s programske trake.",
  "open_guard.switch_window": "Prebaci se na taj prozor"
 }

@@ -85,6 +85,7 @@
  "wprof.err.outside": "A pontoknak a fal kezdete és vége között kell maradniuk.",
  "wprof.err.few": "A körvonalnak legalább három olyan pontra van szüksége, amely területet zár körül.",
  "wprof.err.cross": "A körvonal keresztezi önmagát. Mozgassa a pontot, hogy az élek ne metsszék egymást.",
+ "wprof.err.curved": "Ívelt falba még nem vágható fülke. Távolítsa el a fülkét a körvonalból, vagy hagyja a falat egyenesen.",
  "wprof.err.model": "A profilt nem sikerült alkalmazni: {e}",
  "why.what": "Mi ez",
  "why.what.text": "{what}, {id} számú.",

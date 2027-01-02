@@ -366,10 +366,17 @@ impl Editor {
         }
         for (i, w) in idx.into_iter().zip(ws) {
             self.otool.walls[i] = self.host(&w);
+            let stand = self.stand_of(&w);
+            self.otool.stands.insert(w.id, stand);
+            self.otool.under.retain(|id| *id != w.id);
+            if !super::cut_through(&w, crate::plan_range::range(self).cut) {
+                self.otool.under.push(w.id);
+            }
             self.tool.walls[i] = self.snap_wall(&w);
             self.tool.arcs.retain(|a| a.0 != i);
             let arc = self.snap_arc(&w).map(|c| (i, c));
             self.tool.arcs.extend(arc);
+            self.tool.near.set_wall(i, &w, &self.tool.walls[i]);
             self.walls[i] = w;
         }
         fault()?;

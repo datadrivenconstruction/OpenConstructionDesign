@@ -5,6 +5,7 @@
 //! counted and shown. A condition stays stored as the text of the filter row; [`split`] and
 //! [`join`] turn it into the picked parts and back, and it is written only when one changes.
 
+use crate::off_why::Why as _;
 use super::paint::{winners, Rule, Tint, INK};
 use super::{fmt, header, is_empty_word, operand, split_unit, Col, Kind, Val};
 use crate::units::{fmt_num, ui_decimal_mark, Units};
@@ -250,10 +251,10 @@ pub fn editor(ui: &mut egui::Ui, th: &Theme, salt: &str, rules: &mut Vec<Rule>, 
                     colour(ui, th, r, lang);
                     widgets::checkbox(ui, th, &mut r.row, &tr("sch.fmt.row"));
                 }
-                if widgets::glyph_button(ui, "move-up", n > 0, &tr("features.up")).clicked() {
+                if widgets::glyph_button(ui, "move-up", n > 0, &tr("features.up")).why_off("end").clicked() {
                     act = Some(Act::Swap(n, n - 1));
                 }
-                if widgets::glyph_button(ui, "move-down", n < last, &tr("features.down")).clicked() {
+                if widgets::glyph_button(ui, "move-down", n < last, &tr("features.down")).why_off("end").clicked() {
                     act = Some(Act::Swap(n, n + 1));
                 }
                 if widgets::glyph_button(ui, "delete", true, &tr("sch.fmt.delete")).clicked() {
@@ -305,7 +306,7 @@ fn condition(ui: &mut egui::Ui, th: &Theme, id: egui::Id, r: &mut Rule, cols: &[
         names.push(&r.key);
     }
     let mut i = at.unwrap_or(cols.len());
-    let moved = widgets::dropdown(ui, th, "col", &mut i, &names, None).changed();
+    let moved = ddc_ui::widgets::field::in_row_named(&tr("xlcell.col_col"), || widgets::dropdown(ui, th, "col", &mut i, &names, None)).changed();
 
     let mut ops = if number(kind) { Op::NUMBER.to_vec() } else { Op::TEXT.to_vec() };
     if !ops.contains(&c.op) {
@@ -314,7 +315,7 @@ fn condition(ui: &mut egui::Ui, th: &Theme, id: egui::Id, r: &mut Rule, cols: &[
     let words: Vec<String> = ops.iter().map(|o| tr(o.label_key())).collect();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let mut k = ops.iter().position(|o| *o == c.op).unwrap_or(0);
-    let asked = widgets::dropdown(ui, th, "op", &mut k, &words, Some(OP_W));
+    let asked = ddc_ui::widgets::field::in_row_named(&tr("sch.fmt.when"), || widgets::dropdown(ui, th, "op", &mut k, &words, Some(OP_W)));
     if asked.on_hover_text(tr("sch.fmt.when")).changed() {
         if c.op == Op::Other {
             c.a.clear();
@@ -388,7 +389,7 @@ fn colour(ui: &mut egui::Ui, th: &Theme, r: &mut Rule, lang: Lang) {
     };
     swatch(ui, r.tint);
     let mark = |ui: &mut egui::Ui, i: usize| swatch(ui, Tint::ALL.get(i).copied().unwrap_or(Tint::Gray));
-    let picked = widgets::dropdown_marked(ui, th, "tint", &mut k, &names, Some(control::DROPDOWN_W), None, Some(&mark)).changed();
+    let picked = ddc_ui::widgets::field::in_row_named(&crate::tr_in(lang, "view_gfx.mat.color", &[]), || widgets::dropdown_marked(ui, th, "tint", &mut k, &names, Some(control::DROPDOWN_W), None, Some(&mark))).changed();
     if let (true, Some(t)) = (picked, Tint::ALL.get(k)) {
         r.set_tint(*t);
     }

@@ -21,6 +21,18 @@ fn isolate() {
     update::set_freq(Freq::Never);
 }
 
+/// The point cloud list is one for the whole process: a test's scan would reach another's app, and
+/// its frames would be timed beside the 10M point jobs, so the tests of this file run one at a time.
+fn alone() -> std::sync::MutexGuard<'static, ()> {
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let one = ONE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    // a scan left by the test before would be drawn and timed with the next one
+    while !ddc_app::pointcloud::clouds().is_empty() {
+        ddc_app::pointcloud::remove(0);
+    }
+    one
+}
+
 /// k x k rooms of 6 m: 2 * k * (k + 1) walls (k = 27: 1512).
 fn seeded(k: usize) -> Editor {
     let mut ed = Editor::new_in_memory().unwrap();
@@ -70,6 +82,7 @@ fn median(mut v: Vec<f64>) -> f64 {
 
 #[test]
 fn moving_the_pointer_over_a_big_plan_costs_about_an_idle_frame() {
+    let _alone = alone();
     isolate();
     let ru = ddc_app::ui_is_ru();
     let mut a = EditorApp::new(seeded(27), None, "test".into());
@@ -116,6 +129,7 @@ fn moving_the_pointer_over_a_big_plan_costs_about_an_idle_frame() {
 
 #[test]
 fn hover_asks_the_filter_only_about_walls_in_reach() {
+    let _alone = alone();
     isolate();
     let ed = seeded(3);
     let w = ed.walls[0].clone();
@@ -140,6 +154,7 @@ fn hover_asks_the_filter_only_about_walls_in_reach() {
 /// once; the jobs report progress, finish, and stop promptly when cancelled.
 #[test]
 fn a_ten_million_point_slice_and_floor_search_never_block_the_ui_thread() {
+    let _alone = alone();
     use ddc_app::{pointcloud as pc, pointcloud_fit as fit};
     use std::time::Duration;
     let n = 10_000_000usize;

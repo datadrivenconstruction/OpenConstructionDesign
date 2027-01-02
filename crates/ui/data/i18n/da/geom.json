@@ -50,6 +50,7 @@
  "geom.top_reset": "Højde sat: den skrånede top blev plan · Ctrl+Z gendanner den",
  "geom.mesh_not_prism": "Højden kan ikke redigeres: strækning af denne form ville forvrænge den. Gør den redigerbar eller brug meshværktøjerne.",
  "geom.make_editable": "Gør redigerbar",
+ "geom.from_shape": "Dette element er en færdig form uden type- eller lagmål. Vælg \"{cmd}\" for at ændre målene.",
  "geom.make_editable_tip": "Tilføjer et nativt element, når meshet genkendes med sikkerhed; meshet bliver, medmindre Erstat meshes er valgt i konverteringsvinduet. Ctrl+Z fortryder.",
  "geom.converted": "Konverteret til et redigerbart element · Ctrl+Z fortryder",
  "geom.no_fit": "Ingen sikker match med et nativt element: intet ændret. Gennemgå den i konverteringsvinduet.",

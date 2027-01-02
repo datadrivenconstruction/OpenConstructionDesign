@@ -404,6 +404,10 @@ fn drawn(lang: Lang, country: &'static str) -> crate::layout_contract::Probe {
 
 /// As `drawn`, with the list scrolled down by `dy` points, so more law rows fit in the window.
 fn drawn_scrolled(lang: Lang, country: &'static str, dy: f32) -> crate::layout_contract::Probe {
+    drawn_scrolled_on((1600.0, 1000.0), lang, country, dy)
+}
+
+fn drawn_scrolled_on(screen: (f32, f32), lang: Lang, country: &'static str, dy: f32) -> crate::layout_contract::Probe {
     let mut app = app();
     app.sh.cat = Catalog::new(lang);
     set_country(&mut app, country);
@@ -411,7 +415,7 @@ fn drawn_scrolled(lang: Lang, country: &'static str, dy: f32) -> crate::layout_c
     let (ctx, mut th) = crate::layout_contract::driven_ctx();
     let id = egui::Id::new(("ddc.dialog", "hvac.values"));
     let mut frame = |c: &egui::Context| window(&mut app, c);
-    let first = crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut frame);
+    let first = crate::layout_contract::pass_on(&ctx, &mut th, id, screen, vec![], &mut frame);
     let at = first.spans.first().map_or(egui::pos2(800.0, 500.0), |s| s.1.center());
     let mut last = first;
     for _ in 0..8 {
@@ -423,10 +427,10 @@ fn drawn_scrolled(lang: Lang, country: &'static str, dy: f32) -> crate::layout_c
                 modifiers: egui::Modifiers::NONE,
             },
         ];
-        last = crate::layout_contract::pass(&ctx, &mut th, id, events, &mut frame);
+        last = crate::layout_contract::pass_on(&ctx, &mut th, id, screen, events, &mut frame);
     }
     for _ in 0..4 {
-        last = crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut frame);
+        last = crate::layout_contract::pass_on(&ctx, &mut th, id, screen, vec![], &mut frame);
     }
     last
 }
@@ -462,6 +466,14 @@ fn every_number_of_a_law_says_to_check_it_and_has_its_page() {
         let between = notes.iter().filter(|y| **y > pair[0] && **y < pair[1]).count();
         assert_eq!(between, 1, "{read:?} {notes:?}");
     }
+}
+
+#[test]
+fn a_small_screen_still_shows_three_law_rows() {
+    let read = Catalog::new(Lang::En).t("hvac_values.status.read");
+    let p = drawn_scrolled_on((1280.0, 720.0), Lang::En, "jp", 400.0);
+    let n = p.spans.iter().filter(|s| s.0 == read).count();
+    assert!(n >= 3, "{n}");
 }
 
 /// Arabic reads from the right: names stand right of their fields, values left of them.

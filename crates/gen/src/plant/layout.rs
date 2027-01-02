@@ -26,6 +26,9 @@ pub(super) const WALL: f64 = 0.3;
 const LADDER_D: f64 = 0.2;
 /// Half section of a steel member for clash checks, m.
 pub const STEEL_R: f64 = 0.03;
+/// A run rests on its steel with this share of its envelope to spare: the clash bodies of a
+/// round run are polygons a little wider than its circle.
+pub(super) const REST: f64 = 0.01;
 /// A terminal row keeps this share of a pitch to its band ends.
 const HALF: f64 = 0.5;
 
@@ -886,7 +889,7 @@ pub(super) fn finish(lay: &mut Lay, t: &Topo, piping: &Piping) {
             SupportKind::Stand => lay.steel.push(Steel {
                 kind: SteelKind::Post,
                 a: v3(s.at.x, s.at.y, 0.0),
-                b: s.at - v3(0.0, 0.0, s.env),
+                b: s.at - v3(0.0, 0.0, s.env * (1.0 + REST)),
                 of: num,
                 line: Some(s.line),
             }),

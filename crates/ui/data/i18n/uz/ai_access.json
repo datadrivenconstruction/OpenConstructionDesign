@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "AI yordamchisi va agentlar nimani o'zgartira oladi",
+ "ai.access.hint": "Ular har doim hammasini o'qiy oladi. Belgilanmagan turni ular qo'shmaydi, o'zgartirmaydi va o'chirmaydi; uni o'zingiz tahrirlay olasiz. Loyihada saqlanadi.",
+ "ai.access.refused": "{what} o'zgarishsiz qoladi: AI yordamchisi va agentlar bu turni ({kind}) o'zgartira olmaydi. Unga AI yordamchisi sozlamalarida, Loyiha sahifasida ruxsat bering: {setting}"
+}

@@ -66,3 +66,37 @@ fn a_room_tag_moved_by_hand_stays_through_a_rebuilt_set_and_a_changed_model() {
         assert!(!m.tags(l0).unwrap().iter().find(|t| t.id == o.id).unwrap().hand);
     }
 }
+
+/// Another tag that stood where the user now put one makes room when the set is built again.
+#[test]
+fn a_tag_makes_room_for_the_one_put_on_it_by_hand() {
+    let (mut m, _) = building(2).unwrap();
+    let levels = tag_levels(&m).unwrap();
+    for &l in &levels {
+        m.tag_all(l, &[TagCat::Room, TagCat::Door, TagCat::Window], true).unwrap();
+    }
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = |k: &str| Some(schedule(k, 3));
+    let ctx = ctx_for(&text, &sched);
+    let opt = DsetOptions::default();
+    let p = plan_drawing_set(&m, &opt, &ctx).unwrap();
+    m.apply_drawing_set(&p.plan).unwrap();
+
+    let l0 = levels[0];
+    let mut of: Vec<_> = m.tags(l0).unwrap().into_iter().filter(|t| matches!(t.cat, TagCat::Door | TagCat::Window)).collect();
+    of.sort_by_key(|t| t.id);
+    let (first, last) = (of[0].clone(), of[of.len() - 1].clone());
+    assert!(first.id < last.id, "the fixture has openings");
+    let to = (first.head.0 - last.anchor.0, first.head.1 - last.anchor.1);
+    m.drag_tags(&[(last.id, to)]).unwrap();
+    let head = |m: &ddc_model::Model, id: i64| m.tags(l0).unwrap().into_iter().find(|t| t.id == id).unwrap().head;
+    let put = head(&m, last.id);
+    assert!((put.0 - first.head.0).hypot(put.1 - first.head.1) < 1e-6, "the drag missed");
+
+    let p = plan_drawing_set(&m, &opt, &ctx).unwrap();
+    m.apply_drawing_set(&p.plan).unwrap();
+    let (a, b) = (head(&m, first.id), head(&m, last.id));
+    assert!((b.0 - put.0).hypot(b.1 - put.1) < 1e-9, "the hand placed tag moved: {put:?} -> {b:?}");
+    assert!((a.0 - b.0).hypot(a.1 - b.1) > 0.1, "still under it: {a:?}");
+}

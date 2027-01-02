@@ -187,7 +187,7 @@ pub fn field_row<R>(
             .layout(row_layout(ui)),
     );
     child.spacing_mut().interact_size.y = th.d().control;
-    let out = add(&mut child, lid);
+    let out = super::field::in_row_named(text, || add(&mut child, lid));
     // the row takes what it shows, so an auto-sized window does not grow to its limit
     ui.advance_cursor_after_rect(shown.union(child.min_rect()));
     out

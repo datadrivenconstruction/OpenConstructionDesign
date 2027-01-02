@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "Cốt thép theo vật chủ: hãy di chuyển hoặc sao chép vật chủ thay thế",
  "elem.no.axis_host": "Trục phân tích theo vật chủ là thanh: hãy đổi vật chủ, hoặc dịch hai đầu trong bảng",
  "elem.axis.nothing_to_delete": "Trục này đã theo vật chủ, không có gì để xóa",
- "elem.axis.no_adjust": "Thanh này không thể điều chỉnh",
+ "elem.axis.no_adjust": "Thanh này không thể điều chỉnh. Hãy chọn cấu kiện khác.",
  "elem.axis.adjust": "Điều chỉnh trục",
  "elem.axis.state": "Trạng thái",
  "elem.axis.adjusted": "Đã điều chỉnh",

@@ -19,6 +19,6 @@
  "imported_props.done": "{key} määratud {n} elemendile",
  "imported_props.err.name": "Omaduse nimi on tühi: midagi ei kirjutatud",
  "imported_props.err.number": "“{text}” ei ole lõplik number: midagi ei kirjutatud",
- "imported_props.err.locked": "Seda väärtust ei saa siin muuta",
+ "imported_props.err.locked": "Seda väärtust ei saa siin muuta. Muutke seda lähtefailis.",
  "imported_props.err.failed": "Omadust ei kirjutatud: {error}"
 }

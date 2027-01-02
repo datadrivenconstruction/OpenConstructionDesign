@@ -55,7 +55,7 @@
  "dwg_add.scale": "Målestokk",
  "dwg_add.scale_tip": "Tegningens målestokk: ny tekst er 2,5 mm høy på papir i denne målestokken, med mindre laget allerede har tekster",
  "dwg_add.add_text": "Legg til tekst i punktet",
- "dwg_add.radius": "Radius (m)",
+ "dwg_add.radius": "Radius",
  "dwg_add.radius_hint": "klikk",
  "dwg_add.radius_tip": "Skrevet radius: ett klikk på senteret lager sirkelen. Tomt: klikk på senteret, deretter et punkt på sirkelen",
  "dwg_add.add_circle": "Legg til sirkel i punktet",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "Tekst lagt til på laget {layer}",
  "dwg_add.st.circle_added": "Sirkel lagt til på laget {layer}",
  "dwg_add.st.arc_added": "Bue lagt til på laget {layer}",
- "dwg_add.length": "Lengde, m",
+ "dwg_add.length": "Lengde",
  "dwg_add.length_hint": "klikk",
  "dwg_add.length_tip": "Skrevet lengde: hvert klikk setter retningen, og neste punkt ligger nøyaktig så langt fra det forrige. Tomt: punktet er der du klikker"
 }

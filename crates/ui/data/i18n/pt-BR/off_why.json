@@ -26,5 +26,7 @@
  "off_why.in_use": "Está em uso",
  "off_why.unsaved": "Salve primeiro",
  "off_why.read_end": "Leia primeiro o texto até o fim",
- "off_why.read_width": "Alargue a janela para ver todo o texto"
+ "off_why.read_width": "Alargue a janela para ver todo o texto",
+ "off_why.no_sheet": "Abra primeiro uma prancha",
+ "off_why.no_set": "Ainda não há um conjunto de pranchas"
 }

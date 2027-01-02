@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "Файлды талдау",
  "job.stage.check": "Жобаны тексеру",
+ "job.stage.requant": "Көлемдер қайта есептелуде",
  "job.stage.done": "Дайын",
  "job.kind.wall": "Қабырғалар",
  "job.kind.opening": "Есіктер мен терезелер",

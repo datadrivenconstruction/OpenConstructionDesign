@@ -21,6 +21,8 @@
  "api.cmd.set_display_units": "表示単位を設定: メートル法またはヤード・ポンド法（フィート・インチ）",
  "api.cmd.insert_mep_fitting": "経路に継手を挿入：別サイズへの変換または端部キャップ",
  "api.cmd.edit_circuit": "回路を編集：極数、負荷の種類、ブレーカー、ケーブル、負荷",
+ "api.cmd.list_hidden": "ビューで手動非表示にしたものを一覧表示",
+ "api.cmd.set_view_hidden": "1つのビューで要素を非表示にする、または再表示する",
  "api.cmd.set_view_visibility": "ビューでカテゴリを表示または非表示",
  "api.cmd.set_view_crop": "ビューのトリミング領域を設定または解除",
  "api.cmd.save_view3d": "名前付き3Dビュー(カメラ、スタイル、断面ボックス)を保存または削除",
@@ -82,5 +84,7 @@
  "api.cmd.size_foundations": "荷重と地盤から柱と壁の下の基礎を仮定",
  "api.cmd.connect_frame": "架構の全部材端の接合部",
  "api.cmd.reinforce_members": "全コンクリート部材の配筋",
- "api.cmd.set_loads": "要素の荷重を設定または削除"
+ "api.cmd.set_loads": "要素の荷重を設定または削除",
+ "api.cmd.list_unused": "未使用を削除: 壁タイプ, 床タイプ, 断面タイプ, 部品タイプ, ファミリ, 材質",
+ "api.cmd.purge_unused": "未使用を削除"
 }

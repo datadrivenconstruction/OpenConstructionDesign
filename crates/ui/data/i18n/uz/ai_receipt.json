@@ -20,7 +20,7 @@
  "ai.receipt.promote": "Ishchi qilish",
  "ai.receipt.promote.tip": "Qoralama oilani ishchi oilaga aylantiradi (bitta bekor qilish qadami)",
  "ai.receipt.promoted": "Oila endi ishchi",
- "ai.receipt.promote_failed": "Oilani ishchi qilib bo'lmadi",
+ "ai.receipt.promote_failed": "Oilani ishchi qilib bo'lmadi. Qayta urinib ko‘ring; takrorlansa, Yordam orqali xabar bering.",
  "cmd.ai.receipt_undo": "Oxirgi AI rejasini bekor qilish",
  "ai.receipt.play": "Qurilishni ijro etish",
  "ai.receipt.play.tip": "Bu qo'llanish qanday qurilayotganini ko'ring, kamera kuzatadi",

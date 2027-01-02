@@ -53,7 +53,7 @@
  "issues.issue.created": "Incidencia creada: {title}",
  "issues.issue.open": "Abrir",
  "issues.issue.exists": "Ya está registrada como incidencia #{id}.",
- "issues.issue.elems_gone": "Ninguno de los elementos asociados existe en este modelo.",
+ "issues.issue.elems_gone": "Ninguno de los elementos asociados existe en este modelo. Compruebe que este es el proyecto correcto.",
  "issues.bcf.import_title": "Importar BCF",
  "issues.bcf.export_title": "Exportar BCF",
  "issues.bcf.imported": "Se importaron {n} incidencias ({created} nuevas, {updated} actualizadas). Elementos asociados: {matched}, no encontrados: {unmatched}.",

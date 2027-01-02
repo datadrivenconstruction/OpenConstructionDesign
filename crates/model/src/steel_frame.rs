@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Generated steel frames (lattice towers, trusses, portal and braced frames) into the model:
 //! columns as columns, beams and girders as beams, lattice bars as braces (IfcMember).
-//! Member types come from the section table and are reused by name. A frame's decks become a
+//! Member types come from the section table and are reused by name and sizes. A frame's decks become a
 //! level and a slab each, its flights stairs; a tower's rising chords become columns. Every column
 //! standing on the level gets an isolated pad footing sized by its height, unless the frame has piers.
 
@@ -53,20 +53,15 @@ impl Model {
     /// Adds every member of `f` on `level` (z of the frame is from the level elevation).
     pub fn add_steel_frame(&mut self, level: i64, f: &Frame) -> Result<SteelFrameIds, Error> {
         let mut out = SteelFrameIds::default();
-        let have = self.member_types()?;
         let mut tid = vec![];
         for name in &f.sections {
             let Some(shape) = sections::find(name) else {
                 return Err(Error::Invalid(format!("no section '{name}'")));
             };
-            let id = match have.iter().find(|t| &t.1 == name) {
-                Some(t) => t.0,
-                None => {
-                    let id = self.add_member_type(name, &shape, "Steel")?;
-                    out.types.push(id);
-                    id
-                }
-            };
+            let (id, made) = self.section_type(name, &shape)?;
+            if made {
+                out.types.push(id);
+            }
             tid.push(id);
         }
         let (mut cols, mut beams, mut braces) = (vec![], vec![], vec![]);

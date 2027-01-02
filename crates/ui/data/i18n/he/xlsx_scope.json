@@ -17,7 +17,7 @@
  "xlsx_scope.cat_grids": "רשתות",
  "xlsx_scope.nothing_selected": "לא נבחר דבר: בחר קודם רכיבים או בחר היקף אחר.",
  "xlsx_scope.no_categories": "סמן לפחות קטגוריה אחת.",
- "xlsx_scope.no_level": "המפלס הפעיל לא נמצא.",
+ "xlsx_scope.no_level": "המפלס הפעיל לא נמצא. בחרו מפלס וייצאו שוב.",
  "xlsx_scope.export": "ייצוא",
  "xlsx_scope.preview_scope": "היקף הייצוא: {scope}. רכיבים שמחוצה לו לעולם אינם משתנים או נמחקים."
 }

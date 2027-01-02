@@ -3,10 +3,11 @@
 //! Family editor tabs. Each edit is a document operator (`FamDoc`), validated by
 //! parsing; an error is shown in the message line and the text is unchanged.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
-use ddc_geom::component::doc::{deg, mm, RefAt};
+use ddc_geom::component::doc::{deg, mm, FamDoc, RefAt};
 use ddc_geom::component::kernel::{BulgeProfile, Own, SolidOp};
-use ddc_geom::component::{catalog, flex, Axis, Family, Kind, Value};
+use ddc_geom::component::{catalog, expr, flex, Axis, Family, FamilyError, Kind, Resolved, Value};
 use ddc_geom::gsolid::{Form, Frame};
 use ddc_geom::{v2, v3};
 use ddc_ui::theme::space;
@@ -15,7 +16,7 @@ use ddc_ui::widgets::{self, Button, Cell, Column, MenuTone, RowState, Table};
 use ddc_ui::{Catalog, Theme};
 use egui::{self, RichText};
 
-use super::{parse_num, Action, Project, Session, Tab};
+use super::{parse_quantity, Action, Project, Session, Tab};
 use crate::ui_kit::KitScroll;
 
 pub const KINDS: [Kind; 10] = [
@@ -133,8 +134,7 @@ pub fn num_parts(k: Kind, v: &Value, imperial: bool, nf: NumberFormat) -> (Strin
         Kind::Length if imperial => (fmt_num(x / 0.0254, 3, nf), "in"),
         Kind::Length => (fmt_num(x * 1000.0, 3, nf), "mm"),
         Kind::Angle => (fmt_num(x.to_degrees(), 2, nf), "\u{b0}"),
-        Kind::Area => (fmt_num(x, 4, nf), "m\u{b2}"),
-        Kind::Volume => (fmt_num(x, 4, nf), "m\u{b3}"),
+        Kind::Area | Kind::Volume => (fmt_num(to_display(k, imperial, x), 4, nf), unit_of(k, imperial)),
         Kind::Int => (fmt_num(x, 0, nf), ""),
         _ => (fmt_num(x, 4, nf), ""),
     }
@@ -337,7 +337,7 @@ fn params(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Fam
                 .desired_width(110.0),
         );
         let kinds: Vec<String> = KINDS.iter().map(|k| kind_text(cat, *k)).collect();
-        pick_idx(ui, th, "g11.fe.pkind", &mut s.f.p_kind, &kinds);
+        ddc_ui::widgets::field::in_row_named(&cat.t("fe.col.kind"), || pick_idx(ui, th, "g11.fe.pkind", &mut s.f.p_kind, &kinds));
         widgets::checkbox(ui, th, &mut s.f.p_inst, &cat.t("fe.scope.instance"));
     });
     ui.add(
@@ -361,8 +361,8 @@ fn params(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Fam
             s.apply(cat, r);
         }
         if gated_button(ui, th, cat, "fe.remove", param_edit_why(exists)) {
-            if let Some(st) = old.as_deref().and_then(|id| s.doc.find("param", id)) {
-                let r = s.doc.remove_stmt(&st);
+            if let Some(id) = old.as_deref() {
+                let r = s.doc.remove_param(id);
                 s.apply(cat, r);
             }
         }
@@ -482,7 +482,7 @@ fn types(
                 {
                     match ddc_model::fs::read_to_string(&p) {
                         Ok(t) => s.f.csv = catalog::strip_bom(&t).to_string(),
-                        Err(e) => s.msg = Some((true, e.to_string())),
+                        Err(e) => s.msg = Some((true, crate::fault::io(&e))),
                     }
                 }
             }
@@ -491,6 +491,7 @@ fn types(
         if btn(ui, th, &cat.t("fe.csv.import")).clicked() {
             // plan and preview first: an empty cell and no column leave the value as it is
             s.f.csv_preview = None;
+            s.f.csv_error = None;
             match super::catalog_import::plan(f, &s.f.csv, project.length_unit()) {
                 Ok(plan) if plan.is_empty() => {
                     let mut m = cat.t("fe.csv.nothing");
@@ -501,7 +502,12 @@ fn types(
                         m += "\n";
                         m += &l;
                     }
-                    s.msg = Some((!plan.skipped.is_empty(), m));
+                    if plan.skipped.is_empty() {
+                        s.msg = Some((false, m));
+                    } else {
+                        s.msg = None;
+                        s.f.csv_error = Some((s.f.csv.clone(), m));
+                    }
                 }
                 Ok(plan) => {
                     s.msg = None;
@@ -511,10 +517,17 @@ fn types(
                         plan,
                     });
                 }
-                Err(e) => s.msg = Some((true, e.to_string())),
+                Err(e) => {
+                    s.msg = None;
+                    s.f.csv_error = Some((s.f.csv.clone(), crate::fault::table(&e)));
+                }
             }
         }
     });
+    match &s.f.csv_error {
+        Some((csv, why)) if *csv == s.f.csv => crate::ui_kit::error_note(ui, why),
+        _ => s.f.csv_error = None,
+    }
     csv_preview(ui, th, cat, s, f, project.imperial, nf);
     ui.add(
         egui::TextEdit::multiline(&mut s.f.csv)
@@ -583,11 +596,14 @@ fn csv_preview(
                     let mut m = cat.tf("fe.csv.imported", &[("n", &n)]);
                     for e in &pv.plan.skipped {
                         m += "\n";
-                        m += &cat.tf("fe.csv.skipped", &[("msg", &e.to_string())]);
+                        m += &cat.tf("fe.csv.skipped", &[("msg", &e.in_words())]);
                     }
                     s.msg = Some((false, m));
                 }
-                Err(e) => s.apply(cat, Err(e)),
+                Err(e) => {
+                    s.msg = None;
+                    s.f.csv_error = Some((pv.csv.clone(), cat.tf("fe.err.edit", &[("msg", &e.in_words())])));
+                }
             }
         }
         Some(false) => s.f.csv_preview = None,
@@ -604,17 +620,17 @@ fn refs_table(
     f: &Family,
     project: &Project,
 ) {
-    // (name, axis, position, free)
-    let rows: Vec<(String, Axis, f64, bool)> = f
+    // (name, axis, position when known, free); a free plane also has a stored guess to show
+    let rows: Vec<(String, Axis, Option<f64>, bool)> = f
         .refs
         .iter()
         .map(|p| {
             let at = s.eval.resolved.as_ref().and_then(|r| r.num(&p.name));
-            (p.name.clone(), p.axis, at.unwrap_or(0.0), false)
+            (p.name.clone(), p.axis, at, false)
         })
         .chain(f.ext.free_refs.iter().map(|p| {
             let at = s.eval.resolved.as_ref().and_then(|r| r.num(&p.name));
-            (p.name.clone(), p.axis, at.unwrap_or(p.guess), true)
+            (p.name.clone(), p.axis, at.or(Some(p.guess)), true)
         }))
         .collect();
     if rows.is_empty() {
@@ -649,10 +665,13 @@ fn refs_table(
                 match c {
                     0 => Cell::text(name.clone()),
                     1 => Cell::text(axis_text(cat, *axis)),
-                    2 => {
-                        let (t, u) = num_parts(Kind::Length, &Value::Num(*at), project.imperial, nf);
-                        Cell::num(t, u)
-                    }
+                    2 => match at {
+                        Some(at) => {
+                            let (t, u) = num_parts(Kind::Length, &Value::Num(*at), project.imperial, nf);
+                            Cell::num(t, u)
+                        }
+                        None => Cell::text("?".to_string()),
+                    },
                     _ => Cell::text(cat.t(if *free { "fe.mode.free" } else { "fe.mode.fixed" })),
                 }
             },
@@ -672,7 +691,7 @@ fn refs_table(
         }
         None => sel,
     };
-    let Some((name, _, at, free)) = sel.and_then(|n| rows.iter().find(|r| r.0 == n)) else {
+    let Some((name, _, _, free)) = sel.and_then(|n| rows.iter().find(|r| r.0 == n)) else {
         return;
     };
     ui.horizontal(|ui| {
@@ -687,8 +706,13 @@ fn refs_table(
         .clicked();
         hint_text(ui, th, &cat.tf("fe.ref.selected", &[("name", name.as_str())]));
         if clicked {
-            let r = s.doc.set_ref_free(name, !*free, *at);
-            s.apply(cat, r);
+            match plane_at(s.eval.resolved.as_ref(), name) {
+                Ok(at) => {
+                    let r = s.doc.set_ref_free(name, !*free, at);
+                    s.apply(cat, r);
+                }
+                Err(e) => s.msg = Some((true, e.text(cat))),
+            }
         }
     });
 }
@@ -712,7 +736,7 @@ fn constraints(
                 .desired_width(90.0),
         );
         let axes: Vec<String> = AXES.iter().map(|a| axis_text(cat, *a)).collect();
-        pick_idx(ui, th, "g11.fe.raxis", &mut s.f.r_axis, &axes);
+        ddc_ui::widgets::field::in_row_named(&cat.t("fe.col.axis"), || pick_idx(ui, th, "g11.fe.raxis", &mut s.f.r_axis, &axes));
         widgets::checkbox(ui, th, &mut s.f.r_free, &cat.t("fe.free"));
         ui.add(
             egui::TextEdit::singleline(&mut s.f.r_val)
@@ -720,16 +744,14 @@ fn constraints(
                 .desired_width(110.0),
         );
         if add_btn(ui, th, &cat.t("fe.add")) {
-            let at = if s.f.r_free {
-                match parse_num(&s.f.r_val) {
-                    Ok(v) => RefAt::Free(v),
-                    Err(e) => {
-                        s.msg = Some((true, e));
-                        return;
-                    }
+            let nf = NumberFormat::for_lang(cat.lang);
+            let at = match ref_at(s.f.r_free, &s.f.r_val, nf, project.imperial) {
+                Ok(at) => at,
+                Err(e) => {
+                    let field = cat.t("fe.col.at");
+                    s.msg = Some((true, crate::units::named_reason(crate::ui_is_ru(), &field, &e)));
+                    return;
                 }
-            } else {
-                RefAt::Fixed(s.f.r_val.trim().trim_start_matches('=').to_string())
             };
             let name = s.f.r_name.trim().to_string();
             let r = s.doc.add_ref(&name, AXES[s.f.r_axis.min(2)], at);
@@ -814,7 +836,7 @@ fn constraints(
     ];
     ui.horizontal(|ui| {
         let klabels: Vec<String> = kinds.iter().map(|k| cat.t(k)).collect();
-        pick_idx(ui, th, "g11.fe.ckind", &mut s.f.c_kind, &klabels);
+        ddc_ui::widgets::field::in_row_named(&cat.t("fe.col.kind"), || pick_idx(ui, th, "g11.fe.ckind", &mut s.f.c_kind, &klabels));
         match s.f.c_kind {
             1 => {
                 ui.add(
@@ -841,8 +863,8 @@ fn constraints(
                         s.f.c_val = params[i].clone();
                     }
                 }
-                combo(ui, th, "g11.fe.ca", &mut s.f.c_a, &names);
-                combo(ui, th, "g11.fe.cb", &mut s.f.c_b, &names);
+                ddc_ui::widgets::field::in_row_named(&cat.t("wpw.ref"), || combo(ui, th, "g11.fe.ca", &mut s.f.c_a, &names));
+                ddc_ui::widgets::field::in_row_named(&cat.t("wpw.ref"), || combo(ui, th, "g11.fe.cb", &mut s.f.c_b, &names));
             }
         }
         if add_btn(ui, th, &cat.t("fe.add")) {
@@ -886,14 +908,14 @@ fn constraints(
     }
     let solids: Vec<String> = f.solids.iter().map(|x| x.name.clone()).collect();
     ui.horizontal(|ui| {
-        combo(ui, th, "g11.fe.ksolid", &mut s.f.k_solid, &solids);
+        ddc_ui::widgets::field::in_row_named(&cat.t("elem.solid.one"), || combo(ui, th, "g11.fe.ksolid", &mut s.f.k_solid, &solids));
         ui.add(egui::TextEdit::singleline(&mut s.f.k_clause).desired_width(60.0));
         ui.add(
             egui::DragValue::new(&mut s.f.k_arg)
                 .range(0..=15)
                 .prefix("#"),
         );
-        combo(ui, th, "g11.fe.kref", &mut s.f.k_ref, &names);
+        ddc_ui::widgets::field::in_row_named(&cat.t("wpw.ref"), || combo(ui, th, "g11.fe.kref", &mut s.f.k_ref, &names));
         if let Ok(cur) = s
             .doc
             .solid_arg(&s.f.k_solid, s.f.k_clause.trim(), s.f.k_arg)
@@ -911,23 +933,58 @@ fn constraints(
             s.apply(cat, r);
         }
         if btn(ui, th, &cat.t("fe.unlock")).clicked() {
-            let (so, cl, k, rf) = (
-                s.f.k_solid.clone(),
-                s.f.k_clause.trim().to_string(),
-                s.f.k_arg,
-                s.f.k_ref.clone(),
-            );
-            let v = s
-                .eval
-                .resolved
-                .as_ref()
-                .and_then(|r| r.num(&rf))
-                .unwrap_or(0.0);
-            let r = s.doc.set_solid_arg(&so, &cl, k, &mm(v));
-            s.apply(cat, r);
+            let (so, cl, k) = (s.f.k_solid.clone(), s.f.k_clause.trim().to_string(), s.f.k_arg);
+            match unlock(&mut s.doc, f, s.eval.resolved.as_ref(), &so, &cl, k) {
+                Ok(r) => s.apply(cat, r),
+                Err(e) => s.msg = Some((true, e.text(cat))),
+            }
         }
     });
     hint(ui, th, cat, "fe.locks.help");
+}
+
+/// Why a pin or an unlock writes nothing.
+#[derive(Debug, PartialEq)]
+enum NoPlace {
+    /// The plane has no position: the family does not build as it is.
+    Unknown(String),
+    /// The argument is not a bare plane name.
+    NotLocked,
+}
+
+impl NoPlace {
+    fn text(&self, cat: &Catalog) -> String {
+        match self {
+            NoPlace::Unknown(name) => cat.tf("fe.ref.unresolved", &[("name", name)]),
+            NoPlace::NotLocked => cat.t("fe.lock.not_locked"),
+        }
+    }
+}
+
+fn plane_at(res: Option<&Resolved>, name: &str) -> Result<f64, NoPlace> {
+    res.and_then(|r| r.num(name)).ok_or_else(|| NoPlace::Unknown(name.to_string()))
+}
+
+/// Replaces the plane an argument is locked to by where that plane stands.
+fn unlock(
+    doc: &mut FamDoc,
+    f: &Family,
+    res: Option<&Resolved>,
+    solid: &str,
+    clause: &str,
+    arg: usize,
+) -> Result<Result<(), FamilyError>, NoPlace> {
+    let cur = match doc.solid_arg(solid, clause, arg) {
+        Ok(c) => c,
+        Err(e) => return Ok(Err(e)),
+    };
+    let name = cur.trim();
+    let is_plane = f.refs.iter().map(|r| &r.name).chain(f.ext.free_refs.iter().map(|r| &r.name)).any(|r| r.as_str() == name);
+    if !is_plane {
+        return Err(NoPlace::NotLocked);
+    }
+    let at = plane_at(res, name)?;
+    Ok(doc.set_solid_arg(solid, clause, arg, &mm(at)))
 }
 
 fn or0(s: &str) -> &str {
@@ -966,7 +1023,7 @@ pub fn to_display(k: Kind, imperial: bool, v: f64) -> f64 {
         Kind::Length if imperial => v / 0.0254,
         Kind::Length => v * 1000.0,
         Kind::Angle => v.to_degrees(),
-        _ => v,
+        _ => v * per_si(k, imperial),
     }
 }
 
@@ -976,7 +1033,17 @@ pub fn from_display(k: Kind, imperial: bool, v: f64) -> f64 {
         Kind::Length if imperial => v * 0.0254,
         Kind::Length => v / 1000.0,
         Kind::Angle => v.to_radians(),
-        _ => v,
+        _ => v / per_si(k, imperial),
+    }
+}
+
+/// Shown units per m² or m³, as the schedules show the same parameter; 1 for every other kind.
+fn per_si(k: Kind, imperial: bool) -> f64 {
+    use crate::units::{area_in_units, volume_in_units, Units};
+    match k {
+        Kind::Area if imperial => area_in_units(1.0, Units::Imperial),
+        Kind::Volume if imperial => volume_in_units(1.0, Units::Imperial),
+        _ => 1.0,
     }
 }
 
@@ -986,7 +1053,9 @@ pub fn unit_of(k: Kind, imperial: bool) -> &'static str {
         Kind::Length if imperial => "in",
         Kind::Length => "mm",
         Kind::Angle => "\u{b0}",
+        Kind::Area if imperial => "ft\u{b2}",
         Kind::Area => "m\u{b2}",
+        Kind::Volume if imperial => "ft\u{b3}",
         Kind::Volume => "m\u{b3}",
         _ => "",
     }
@@ -1220,7 +1289,7 @@ fn solids(
     let muted = th.c("text.secondary");
     let name_hint = cat.t("fe.col.name");
     ui.horizontal_wrapped(|ui| {
-        pick_idx(ui, th, "g11.fe.skind", &mut s.f.s_kind, &klabels);
+        ddc_ui::widgets::field::in_row_named(&cat.t("fe.solid.form"), || pick_idx(ui, th, "g11.fe.skind", &mut s.f.s_kind, &klabels));
         widgets::TextField::new(&mut s.f.s_name)
             .id_salt("g11.fe.sname")
             .labelled_by(egui::Id::new("g11.fe.sname.lbl"), &name_hint)
@@ -1290,7 +1359,12 @@ fn part_color(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, nam
         ui.label(RichText::new(&label).color(th.c("text.secondary")));
         let [_, r, g, b] = own.unwrap_or(0xC8_C8C8).to_be_bytes();
         let mut c = [r, g, b];
-        if ui.color_edit_button_srgb(&mut c).on_hover_text(&label).changed() {
+        let id = egui::Id::new(("g11.fe.part_color", name));
+        if let Some(held) = ui.data(|d| d.get_temp::<[u8; 3]>(id)) {
+            c = held;
+        }
+        let changed = ui.color_edit_button_srgb(&mut c).on_hover_text(&label).changed();
+        if let Some(c) = settled(ui, id, changed.then_some(c)) {
             set = Some(Some(u32::from_be_bytes([0, c[0], c[1], c[2]])));
         }
         if widgets::glyph_button(ui, "undo", own.is_some(), &cat.t("fe.flex.reset")).clicked() {
@@ -1301,6 +1375,17 @@ fn part_color(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, nam
         let r = s.doc.set_solid_color(name, rgb);
         s.apply(cat, r);
     }
+}
+
+/// A dragged picker changes every frame: the colour is written once, when the pointer lets go.
+fn settled(ui: &egui::Ui, id: egui::Id, changed: Option<[u8; 3]>) -> Option<[u8; 3]> {
+    if let Some(c) = changed {
+        ui.data_mut(|d| d.insert_temp(id, c));
+    }
+    if ui.input(|i| i.pointer.any_down()) {
+        return None;
+    }
+    ui.data_mut(|d| d.remove_temp::<[u8; 3]>(id))
 }
 
 /// Form state of a saved condition: (always visible, condition text).
@@ -1540,9 +1625,9 @@ fn nested(
         );
         widgets::checkbox(ui, th, &mut s.f.n_by_param, &cat.t("fe.nest.by_param"));
         if s.f.n_by_param {
-            combo(ui, th, "g11.fe.nparam", &mut s.f.n_param, &ftypes);
+            ddc_ui::widgets::field::in_row_named(&cat.t("fe.param.form"), || combo(ui, th, "g11.fe.nparam", &mut s.f.n_param, &ftypes));
         } else {
-            combo(ui, th, "g11.fe.nchild", &mut s.f.n_child, &children);
+            ddc_ui::widgets::field::in_row_named(&cat.t("fe.nest.children"), || combo(ui, th, "g11.fe.nchild", &mut s.f.n_child, &children));
             let tys: Vec<String> = f
                 .ext
                 .children
@@ -1550,7 +1635,7 @@ fn nested(
                 .find(|c| c.name == s.f.n_child)
                 .map(|c| c.types.iter().map(|t| t.name.clone()).collect())
                 .unwrap_or_default();
-            combo(ui, th, "g11.fe.ntype", &mut s.f.n_type, &tys);
+            ddc_ui::widgets::field::in_row_named(&cat.t("fe.col.type"), || combo(ui, th, "g11.fe.ntype", &mut s.f.n_type, &tys));
         }
     });
     ui.horizontal(|ui| {
@@ -1607,11 +1692,47 @@ pub fn trial_value(
     if is_text(kind) {
         return Ok(Some(Value::Text(t.trim_matches('"').to_string())));
     }
+    typed_value(kind, t, nf, imperial).map(|x| Some(Value::Num(x)))
+}
+
+/// A number, or a length in feet and inches, as typed in a project field.
+fn typed_literal(kind: Kind, t: &str, nf: NumberFormat, imperial: bool) -> Option<f64> {
     // read as the parameter fields: a point is a decimal in every language
     if let Ok(x) = ddc_ui::numparse::parse(t, widgets::field::decimal_mark(nf)) {
-        return Ok(Some(Value::Num(from_display(kind, imperial, x))));
+        return Some(from_display(kind, imperial, x));
     }
-    parse_num(t).map(|x| Some(Value::Num(x)))
+    // the formula language reads 2'-6" as a subtraction
+    let inches = t.contains(['\'', '"']) || imperial && t.contains('/');
+    (kind == Kind::Length && inches)
+        .then(|| crate::units::parse_signed_len(t, crate::units::Units::Imperial).ok())
+        .flatten()
+}
+
+/// A typed number or constant expression in model units; a result without a unit is in project units.
+fn typed_value(kind: Kind, t: &str, nf: NumberFormat, imperial: bool) -> Result<f64, String> {
+    if let Some(v) = typed_literal(kind, t, nf, imperial) {
+        return Ok(v);
+    }
+    let q = parse_quantity(t)?;
+    if q.d == expr::NUMBER {
+        Ok(from_display(kind, imperial, q.v))
+    } else if kind == Kind::Length && q.d != expr::LENGTH {
+        Err(format!("expected length, got {}", q.d))
+    } else {
+        Ok(q.v)
+    }
+}
+
+/// The position typed for a new reference plane: a number or a formula.
+fn ref_at(free: bool, text: &str, nf: NumberFormat, imperial: bool) -> Result<RefAt, String> {
+    let t = text.trim().trim_start_matches('=').trim();
+    if free {
+        return typed_value(Kind::Length, t, nf, imperial).map(RefAt::Free);
+    }
+    Ok(RefAt::Fixed(match typed_literal(Kind::Length, t, nf, imperial) {
+        Some(v) => mm(v),
+        None => t.to_string(),
+    }))
 }
 
 /// Why "Try" is unavailable (locale key) or None.
@@ -1650,9 +1771,13 @@ fn flex_tab(
     if s.flex.trial.len() != free.len()
         || s.flex.trial.iter().zip(&free).any(|(a, p)| a.0 != p.name)
     {
+        let old = std::mem::take(&mut s.flex.trial);
         s.flex.trial = free
             .iter()
-            .map(|p| (p.name.clone(), String::new()))
+            .map(|p| {
+                let typed = old.iter().find(|t| t.0 == p.name).map(|t| t.1.clone());
+                (p.name.clone(), typed.unwrap_or_default())
+            })
             .collect();
     }
     if free.is_empty() {
@@ -1794,7 +1919,7 @@ fn flex_tab(
     let muted = th.c("text.secondary");
     let (l_from, l_to, l_steps) = (cat.t("fe.flex.from"), cat.t("fe.flex.to"), cat.t("fe.flex.steps"));
     ui.horizontal_wrapped(|ui| {
-        combo(ui, th, "g11.fe.sweep", &mut s.flex.param, &nums);
+        ddc_ui::widgets::field::in_row_named(&cat.t("fe.flex.sweep"), || combo(ui, th, "g11.fe.sweep", &mut s.flex.param, &nums));
         let l = ui.label(RichText::new(l_from.clone()).color(muted)).id;
         let (fp, fk) = (&s.flex.param, kind);
         let from = (l, l_from.as_str());
@@ -1832,7 +1957,7 @@ fn flex_tab(
                 ui.label(
                     RichText::new(cat.tf(
                         "fe.flex.first_failure",
-                        &[("value", &with_unit(&t, u)), ("msg", &e.to_string())],
+                        &[("value", &with_unit(&t, u)), ("msg", &e.in_words())],
                     ))
                     .color(th.c("error")),
                 );
@@ -1871,7 +1996,7 @@ fn outcome(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, o: &flex::Outcome, nf: 
     match &o.failure {
         Some(e) => {
             ui.label(
-                RichText::new(cat.tf("fe.flex.failed", &[("msg", &e.to_string())]))
+                RichText::new(cat.tf("fe.flex.failed", &[("msg", &e.in_words())]))
                     .color(th.c("error")),
             );
         }
@@ -1960,6 +2085,39 @@ fn gated_button(
     match why {
         Some(k) => r.why_hover(cat.t(k)).clicked(),
         None => r.clicked(),
+    }
+}
+
+#[cfg(test)]
+mod unlock_tests {
+    use super::*;
+
+    const DEF: &str = "family Board\ncategory furniture\nparam Width length type 800mm\n\
+        ref Left x = 100mm\nref Right x = Left + Width\n\
+        extrude Plate rect(Left, 0, Right, 20mm) z(0, 20mm)\ntype \"T1\" Width=800mm\n";
+
+    fn fx() -> (FamDoc, Family, Resolved) {
+        let f = Family::parse(DEF).unwrap();
+        let r = f.resolve(&[], &[]).unwrap();
+        (FamDoc::new(DEF.to_string()), f, r)
+    }
+
+    #[test]
+    fn unlock_puts_the_locked_plane_where_it_stands() {
+        let (mut doc, f, r) = fx();
+        unlock(&mut doc, &f, Some(&r), "Plate", "rect", 2).unwrap().unwrap();
+        let now = doc.solid_arg("Plate", "rect", 2).unwrap();
+        assert_eq!(now, mm(0.9), "Right, not the first plane");
+    }
+
+    #[test]
+    fn unlock_never_writes_a_made_up_zero() {
+        let (mut doc, f, r) = fx();
+        let before = doc.text().to_string();
+        assert_eq!(unlock(&mut doc, &f, None, "Plate", "rect", 2).unwrap_err(), NoPlace::Unknown("Right".into()));
+        assert_eq!(unlock(&mut doc, &f, Some(&r), "Plate", "rect", 1).unwrap_err(), NoPlace::NotLocked);
+        assert_eq!(doc.text(), before);
+        assert_eq!(plane_at(None, "Left"), Err(NoPlace::Unknown("Left".into())));
     }
 }
 
@@ -2065,7 +2223,8 @@ mod tests {
         assert_eq!(num_parts(Kind::Length, &len, false, en), ("25.4".into(), "mm"));
         assert_eq!(num_parts(Kind::Length, &len, true, en), ("1".into(), "in"));
         assert_eq!(num_parts(Kind::Area, &Value::Num(2.5), false, en), ("2.5".into(), "m\u{b2}"));
-        assert_eq!(num_parts(Kind::Volume, &Value::Num(0.5), true, en), ("0.5".into(), "m\u{b3}"));
+        assert_eq!(num_parts(Kind::Volume, &Value::Num(0.5), true, en), ("17.6573".into(), "ft\u{b3}"));
+        assert_eq!(num_parts(Kind::Area, &Value::Num(9.290304), true, en), ("100".into(), "ft\u{b2}"));
         let a = num_parts(Kind::Angle, &Value::Num(std::f64::consts::FRAC_PI_2), false, en);
         assert_eq!(a, ("90".into(), "\u{b0}"));
         assert_eq!(num_parts(Kind::Int, &Value::Num(3.0), false, en), ("3".into(), ""));
@@ -2103,7 +2262,7 @@ mod tests {
         let a = src.find("fn solids(").unwrap();
         let b = src.find("fn nested(").unwrap();
         let c = src.find("fn flex_tab(").unwrap();
-        let d = src.find("fn text(").unwrap();
+        let d = src.find("\nfn text(").unwrap();
         for part in [&src[a..b], &src[c..d]] {
             for bad in ["TextEdit::singleline", "DragValue", "{:.5}", "{:?}"] {
                 assert!(!part.contains(bad), "{bad}");
@@ -2151,12 +2310,44 @@ mod tests {
     }
 
     #[test]
+    fn a_reference_plane_position_is_read_in_project_units() {
+        let (en, ru) = (NumberFormat::EN, NumberFormat::RU);
+        let free = |t: &str, nf, imperial| match ref_at(true, t, nf, imperial) {
+            Ok(RefAt::Free(v)) => v,
+            other => panic!("{t}: {other:?}"),
+        };
+        for (text, nf, imperial, metres) in [
+            ("600", en, false, 0.6),
+            ("-600", en, false, -0.6),
+            ("12,5", ru, false, 0.0125),
+            ("2*300", en, false, 0.6),
+            ("600mm", en, false, 0.6),
+            ("24", en, true, 0.6096),
+            ("2'-6\"", en, true, 0.762),
+            ("2'6\"", en, false, 0.762),
+            ("6 1/2", en, true, 0.1651),
+        ] {
+            assert!((free(text, nf, imperial) - metres).abs() < 1e-9, "{text}: {}", free(text, nf, imperial));
+        }
+        assert!(ref_at(true, "30deg", en, false).is_err());
+        assert_eq!(ref_at(false, " = 600", en, false), Ok(RefAt::Fixed("600mm".into())));
+        assert_eq!(ref_at(false, "24", en, true), Ok(RefAt::Fixed("609.6mm".into())));
+        assert_eq!(ref_at(false, "Width / 2", en, false), Ok(RefAt::Fixed("Width / 2".into())));
+        assert!((num_of(trial_value(Kind::Length, "2*300", en, false)) - 0.6).abs() < 1e-12);
+    }
+
+    #[test]
     fn trial_values_parse_in_project_units() {
         let (en, ru) = (NumberFormat::EN, NumberFormat::RU);
         assert!(matches!(trial_value(Kind::Length, "  ", en, false), Ok(None)));
         assert!((num_of(trial_value(Kind::Length, "600", en, false)) - 0.6).abs() < 1e-12);
         assert!((num_of(trial_value(Kind::Length, "2", en, true)) - 0.0508).abs() < 1e-12);
         assert!((num_of(trial_value(Kind::Length, "12,5", ru, false)) - 0.0125).abs() < 1e-12);
+        // a bare area or volume is in ft2 and ft3 in a feet project; a written unit is taken as it says
+        assert!((num_of(trial_value(Kind::Area, "100", en, true)) - 9.290304).abs() < 1e-9);
+        assert!((num_of(trial_value(Kind::Volume, "10", en, true)) - 0.28316846592).abs() < 1e-9);
+        assert!((num_of(trial_value(Kind::Area, "2m2", en, true)) - 2.0).abs() < 1e-12);
+        assert!((num_of(trial_value(Kind::Area, "2", en, false)) - 2.0).abs() < 1e-12);
         assert!((num_of(trial_value(Kind::Angle, "90", en, false)) - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
         assert!((num_of(trial_value(Kind::Number, "2.5", en, false)) - 2.5).abs() < 1e-12);
         assert!((num_of(trial_value(Kind::Length, "600mm", en, false)) - 0.6).abs() < 1e-12);
@@ -2307,5 +2498,93 @@ mod tests {
         assert!(block.contains("AXES.iter()") && block.contains("fe.apply"), "{block}");
         assert!(!block.contains("hint(ui"), "the help is a hover, not a line");
         assert!(src.contains("on_hover_text(&help)"));
+    }
+
+    fn font_ctx() -> egui::Context {
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let _ = ctx.run(Default::default(), |_| {});
+        ctx
+    }
+
+    fn tab_frame(ctx: &egui::Context, cat: &Catalog, s: &mut Session, events: Vec<egui::Event>) -> egui::FullOutput {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(700.0, 1400.0))),
+            events,
+            ..Default::default()
+        };
+        let th = ddc_ui::theme::of(ctx);
+        s.refresh();
+        ctx.run(input, |c| {
+            egui::CentralPanel::default().show(c, |ui| show(ui, &th, cat, s, &Project::default(), &mut Vec::new()));
+        })
+    }
+
+    fn shown_at(s: &egui::Shape, text: &str) -> Option<egui::Pos2> {
+        match s {
+            egui::Shape::Text(t) if t.galley.text() == text => Some(t.visual_bounding_rect().center()),
+            egui::Shape::Vec(v) => v.iter().find_map(|s| shown_at(s, text)),
+            _ => None,
+        }
+    }
+
+    fn button(pos: egui::Pos2, pressed: bool) -> Vec<egui::Event> {
+        vec![
+            egui::Event::PointerMoved(pos),
+            egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE },
+        ]
+    }
+
+    const BOX: &str = "family Box\nparam Width length type 600mm\nextrude Body rect(0, 0, Width, 1m) z(0, 1m)\ntype \"Small\" Width=300mm\n";
+
+    #[test]
+    fn a_refused_catalog_says_why_at_the_box_and_keeps_the_text() {
+        let (ctx, cat) = (font_ctx(), Catalog::new(ddc_ui::Lang::En));
+        let mut s = Session::new(ddc_geom::component::doc::FamDoc::new(BOX), None);
+        s.tab = Tab::Types;
+        s.f.csv = "nonsense".into();
+        tab_frame(&ctx, &cat, &mut s, vec![]);
+        let out = tab_frame(&ctx, &cat, &mut s, vec![]);
+        let label = cat.t("fe.csv.import");
+        let at = out.shapes.iter().find_map(|x| shown_at(&x.shape, &label)).expect("the import button");
+        tab_frame(&ctx, &cat, &mut s, button(at, true));
+        tab_frame(&ctx, &cat, &mut s, button(at, false));
+        assert!(s.msg.is_none(), "{:?}", s.msg);
+        assert_eq!(s.f.csv_error.as_ref().map(|e| e.0.as_str()), Some("nonsense"));
+        assert_eq!(s.f.csv, "nonsense");
+        s.f.csv.push('x');
+        tab_frame(&ctx, &cat, &mut s, vec![]);
+        assert!(s.f.csv_error.is_none(), "an edited text is not refused yet");
+    }
+
+    #[test]
+    fn a_trial_value_stays_when_a_parameter_is_added() {
+        let (ctx, cat) = (font_ctx(), Catalog::new(ddc_ui::Lang::En));
+        let mut s = Session::new(ddc_geom::component::doc::FamDoc::new(BOX), None);
+        s.tab = Tab::Flex;
+        tab_frame(&ctx, &cat, &mut s, vec![]);
+        s.flex.trial[0].1 = "900".into();
+        s.doc.add_stmt("param Depth length type 1m").unwrap();
+        tab_frame(&ctx, &cat, &mut s, vec![]);
+        let typed: Vec<(&str, &str)> = s.flex.trial.iter().map(|t| (t.0.as_str(), t.1.as_str())).collect();
+        assert_eq!(typed, [("Width", "900"), ("Depth", "")]);
+    }
+
+    #[test]
+    fn a_dragged_colour_is_written_once_when_let_go() {
+        let ctx = egui::Context::default();
+        let id = egui::Id::new("t.colour");
+        let frame = |events: Vec<egui::Event>, changed: Option<[u8; 3]>| {
+            let mut got = None;
+            let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |c| {
+                egui::CentralPanel::default().show(c, |ui| got = settled(ui, id, changed));
+            });
+            got
+        };
+        let at = egui::pos2(10.0, 10.0);
+        assert_eq!(frame(button(at, true), Some([1, 0, 0])), None);
+        assert_eq!(frame(vec![], Some([2, 0, 0])), None);
+        assert_eq!(frame(button(at, false), None), Some([2, 0, 0]));
+        assert_eq!(frame(vec![], None), None);
     }
 }

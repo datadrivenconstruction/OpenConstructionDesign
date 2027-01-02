@@ -652,12 +652,17 @@ fn view3d_on(rs: &RenderState, app: &mut EditorApp, req: &Render3d) -> Result<Vi
             ));
         }
     }
+    // boxes and legend are in model metres, the scene's zero is at the current level
+    let floor = ed.elevation as f32;
+    let target = target.map(|b| Aabb { min: b.min - Vec3::Z * floor, max: b.max - Vec3::Z * floor });
     let (legend, cut) = rq::build_legend(items);
     app.view3d = true;
-    let want = rq::size_3d(req.max_px);
+    let want = req.picture.map_or_else(|| rq::size_3d(req.max_px), |p| (p.w, p.h));
+    let (legend, cut) = if req.picture.is_some() { (vec![], 0) } else { (legend, cut) };
     let marks = legend.clone();
     let req = req.clone();
-    let (rgba, dim) = capture(rs, app, want, |app, ctx, i, r| {
+    let picture = req.picture;
+    let mut pose = |app: &mut EditorApp, ctx: &egui::Context, i: usize, r: egui::Rect| {
         if i < 1 {
             return;
         }
@@ -669,7 +674,7 @@ fn view3d_on(rs: &RenderState, app: &mut EditorApp, req: &Render3d) -> Result<Vi
                 let n = app
                     .view
                     .camera
-                    .project(Vec3::new(m.at[0] as f32, m.at[1] as f32, m.at[2] as f32), aspect);
+                    .project(Vec3::new(m.at[0] as f32, m.at[1] as f32, m.at[2] as f32 - floor), aspect);
                 if n.x.abs() <= 1.0 && n.y.abs() <= 1.0 {
                     let at = egui::pos2(
                         r.min.x + (n.x + 1.0) / 2.0 * r.width(),
@@ -679,7 +684,18 @@ fn view3d_on(rs: &RenderState, app: &mut EditorApp, req: &Render3d) -> Result<Vi
                 }
             }
         }
-    })?;
+    };
+    let mut dim = want;
+    let mut paint = |app: &mut EditorApp| -> Result<Vec<u8>, String> {
+        let (rgba, d) = capture(rs, app, want, &mut pose)?;
+        dim = d;
+        Ok(rgba)
+    };
+    let rgba = match picture {
+        None => paint(app)?,
+        Some(p) if p.clear => crate::report_shot::cut(|paper| crate::report_shot::on_paper(paper, || paint(app)))?,
+        Some(_) => crate::report_shot::on_paper(Color32::WHITE, || paint(app))?, // design-lint: data (report paper)
+    };
     Ok(View3dOut {
         out: Out {
             image: image(&rgba, dim)?,
@@ -1008,6 +1024,24 @@ mod tests {
         assert!(view3d(&ed, Units::default(), &bad).err().expect("bad ref must fail").contains("door:1"));
     }
 
+    #[test]
+    fn a_picture_has_its_size_no_labels_and_a_clear_ground() {
+        if !have_gpu() {
+            return;
+        }
+        let ed = scene();
+        for (words, alpha) in [("480x200 white", 255), ("480x200 transparent", 0)] {
+            let r = view3d(&ed, Units::default(), &parse_3d(&json!({ "picture": words })).unwrap()).unwrap();
+            assert_eq!((r.out.image.width, r.out.image.height, r.out.legend.len()), (480, 200, 0), "{words}");
+            let mut d = png::Decoder::new(std::io::Cursor::new(r.out.image.bytes.to_vec())).read_info().unwrap();
+            let mut px = vec![0; d.output_buffer_size()];
+            d.next_frame(&mut px).unwrap();
+            assert_eq!(px[3], alpha, "{words}");
+            assert!(alpha == 0 || px[..3] == [255; 3], "{words}: {:?}", &px[..3]);
+            assert!(px.chunks_exact(4).filter(|p| p[3] == 255 && p[..3] != [255; 3]).count() > 500, "{words}: no model");
+        }
+    }
+
     // the window dropped to one sample (recovery rung, weak adapter) while the offscreen pass keeps 4
     #[cfg(feature = "gui")]
     #[test]
@@ -1022,6 +1056,39 @@ mod tests {
         crate::gfx::set_window_samples(was);
         let r = r.expect("render_3d must not fail on a sample count mismatch");
         assert!(r.out.image.bytes.starts_with(&[0x89, b'P', b'N', b'G']));
+    }
+
+    /// One wall on a level `floor` metres up, that level current.
+    fn one_wall(floor: f64) -> Editor {
+        let mut ed = Editor::new_in_memory().unwrap();
+        if floor != 0.0 {
+            let level = ed.model.add_level("Upper", floor).unwrap();
+            ed.reload().unwrap();
+            ed.set_level(level);
+        }
+        ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
+        ed.reload().unwrap();
+        assert_eq!((ed.walls.len(), ed.elevation), (1, floor));
+        ed
+    }
+
+    #[test]
+    fn render_3d_of_an_upper_level_frames_its_wall_like_on_the_ground() {
+        if !have_gpu() {
+            return;
+        }
+        let shot = |floor: f64| {
+            let ed = one_wall(floor);
+            let a = json!({"target": {"refs": [format!("wall:{}", ed.walls[0].id)]}, "max_px": 320});
+            let r = view3d(&ed, Units::default(), &parse_3d(&a).unwrap()).unwrap();
+            let mut png = png::Decoder::new(std::io::Cursor::new(&r.out.image.bytes[..])).read_info().unwrap();
+            let mut buf = vec![0; png.output_buffer_size()];
+            png.next_frame(&mut buf).unwrap();
+            buf
+        };
+        let (a, b) = (shot(0.0), shot(3.0));
+        let off = a.iter().zip(&b).filter(|(x, y)| x.abs_diff(**y) > 24).count();
+        assert!(off * 100 < a.len() * 2, "{off} of {} values differ", a.len());
     }
 }
 

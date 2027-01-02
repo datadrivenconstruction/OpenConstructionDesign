@@ -1,11 +1,19 @@
 {
- "sheets.print.prev": "الورقة السابقة (Page Up)",
- "sheets.print.next": "الورقة التالية (Page Down)",
+ "sheets.print.prev": "اللوحة السابقة (Page Up)",
+ "sheets.print.next": "اللوحة التالية (Page Down)",
  "sheets.print.fit": "ملاءمة الصفحة (انقر مرتين)",
- "sheets.print.no_sheets": "لا توجد أوراق للمعاينة",
+ "sheets.print.no_sheets": "لا توجد لوحات للمعاينة",
  "sheets.print.building": "جارٍ إنشاء الصفحة…",
  "sheets.print.stop_build": "إيقاف",
  "sheets.print.build_stopped": "توقف إنشاء الصفحة",
  "sheets.print.retry": "إعادة الإنشاء",
- "sheets.print.build_failed": "تعذّر إنشاء المعاينة"
+ "sheets.print.build_failed": "تعذّر إنشاء المعاينة",
+ "sheets.print.not_to_scale": "ليس بمقياس الرسم",
+ "sheets.print.fitted": "تمت الملاءمة على {paper} بنسبة {pct} %: لا يمكن القياس على هذه الطبعة بالمقاييس المكتوبة على اللوحات.",
+ "sheets.print.tiles": "الإبقاء على 100 % والتقسيم على عدة صفحات",
+ "sheets.print.tiled": "بنسبة 100 %: عدد صفحات {paper}: {n}، بتداخل {mm} مم.",
+ "sheets.print.own_paper": "الطباعة على ورق اللوحة",
+ "sheets.print.ink": "الألوان",
+ "sheets.print.ink_grey": "تدرج رمادي",
+ "sheets.print.ink_black": "أبيض وأسود"
 }

@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "Nume SRC",
  "data_export.info.crs_vertical": "Datum vertical",
  "data_export.web.saved": "Descărcat: {file}",
- "data_export.web.desktop": "Nu este disponibil încă în browser: folosiți programul de calculator"
+ "data_export.web.desktop": "Nu este disponibil încă în browser: folosiți programul de calculator",
+ "data_export.links_left": "Modelele legate nu sunt în fișier: {names}",
+ "data_export.left.items": "Nescris: {what}",
+ "data_export.left.rebar": "Seturi de armătură nescrise: {n}",
+ "data_export.left.cut": "Decupaj nescris: {what}",
+ "data_export.left.open": "Corp neînchis: {what}"
 }

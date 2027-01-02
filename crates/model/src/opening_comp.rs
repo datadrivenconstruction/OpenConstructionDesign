@@ -30,13 +30,14 @@ fn invalid<T>(m: impl Into<String>) -> Result<T, Error> {
     Err(Error::Invalid(m.into()))
 }
 
-/// The opening lies on the wall axis and below the wall top.
-fn fits(db: &Connection, wall: i64, o: &OpeningSpec) -> Result<i64, Error> {
-    let (level, a, b, bulge, h): (i64, (f64, f64), (f64, f64), f64, f64) = db
+/// The opening lies on the wall axis and below the wall top over its width; `id` is the stored
+/// opening it was.
+fn fits(db: &Connection, wall: i64, id: Option<i64>, o: &OpeningSpec) -> Result<i64, Error> {
+    let (level, a, b, bulge): (i64, (f64, f64), (f64, f64), f64) = db
         .query_row(
-            "SELECT level, ax, ay, bx, by, bulge, height FROM wall WHERE id=?1",
+            "SELECT level, ax, ay, bx, by, bulge FROM wall WHERE id=?1",
             [wall],
-            |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?), r.get(5)?, r.get(6)?)),
+            |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?), r.get(5)?)),
         )
         .optional()?
         .ok_or_else(|| Error::Invalid(format!("no wall {wall}")))?;
@@ -45,9 +46,7 @@ fn fits(db: &Connection, wall: i64, o: &OpeningSpec) -> Result<i64, Error> {
     if o.along < m - 1e-9 || o.along + o.width > len - m + 1e-9 {
         return invalid(format!("{} {:.3} m wide does not fit wall {wall} (length {len:.3} m)", o.kind, o.width));
     }
-    if o.sill + o.height > h + 1e-9 {
-        return invalid(format!("{} is taller than wall {wall}", o.kind));
-    }
+    crate::opening_gaps::under_top(db, wall, id, o)?;
     Ok(level)
 }
 
@@ -329,6 +328,53 @@ pub(crate) fn fill_of_opening(db: &Connection, opening: i64) -> Result<(i64, Inv
     Ok((cid, drop_new(inv, m0)))
 }
 
+/// `o` sized as its type, about the same centre, when their sizes differ. The sill is the
+/// type's, or stays as it is for a family without one.
+fn as_type(sizes: &Sizes, o: &OpeningSpec) -> Option<OpeningSpec> {
+    let &(_, _, w, h, sill) = sizes;
+    ((o.width - w).abs() > SAME_PLACE || (o.height - h).abs() > SAME_PLACE).then(|| OpeningSpec {
+        along: o.along + (o.width - w) / 2.0,
+        width: w,
+        sill: sill.unwrap_or(o.sill),
+        height: h,
+        kind: o.kind.clone(),
+    })
+}
+
+/// A filled opening of another size than its type.
+pub struct OffType {
+    pub opening: i64,
+    pub wall: i64,
+    /// As it stands.
+    pub own: OpeningSpec,
+    /// As its type would have it.
+    pub typed: OpeningSpec,
+}
+
+impl Model {
+    /// The filled openings whose size differs from their type's: all, or only `opening`.
+    pub fn openings_off_type(&self, opening: Option<i64>) -> Result<Vec<OffType>, Error> {
+        let mut st = self.db.prepare_cached(
+            "SELECT o.id, c.ctype, o.wall, o.along, o.width, o.sill, o.height, o.kind FROM opening_comp l \
+             JOIN comp c ON c.id=l.comp JOIN opening o ON o.id=l.opening WHERE ?1 IS NULL OR o.id=?1 ORDER BY o.id",
+        )?;
+        let mut rows = st.query([opening])?;
+        let mut types = std::collections::HashMap::new();
+        let mut out = vec![];
+        while let Some(r) = rows.next()? {
+            let ctype: i64 = r.get(1)?;
+            let Some(sizes) = types.entry(ctype).or_insert_with(|| type_sizes(&self.db, ctype).ok()) else {
+                continue;
+            };
+            let own = OpeningSpec { along: r.get(3)?, width: r.get(4)?, sill: r.get(5)?, height: r.get(6)?, kind: r.get(7)? };
+            if let Some(typed) = as_type(sizes, &own) {
+                out.push(OffType { opening: r.get(0)?, wall: r.get(2)?, own, typed });
+            }
+        }
+        Ok(out)
+    }
+}
+
 /// Door and window types of `family` that fill an opening, with their sizes as they stand.
 pub(crate) fn fill_sizes(db: &Connection, family: i64) -> Result<Vec<(i64, Sizes)>, Error> {
     let mut st = db.prepare_cached(
@@ -372,7 +418,7 @@ pub(crate) fn follow_types(db: &Connection, was: &[(i64, Sizes)]) -> Result<Inv,
     let before = opening_overlaps(db, &targets)?;
     let mut inv = Inv::default();
     for (opening, comp, wall, o) in &moves {
-        fits(db, *wall, o).map_err(|_| Error::Modify(ModifyError::OpeningOutside(*opening)))?;
+        fits(db, *wall, Some(*opening), o).map_err(|_| Error::Modify(ModifyError::OpeningOutside(*opening)))?;
         inv = inv.restore(db, "opening", "id", *opening)?.then(Inv::default().restore(db, "comp", "id", *comp)?);
         let left = crate::roof_auto::opening_leaves(db, *opening)?;
         db.execute(
@@ -558,7 +604,7 @@ impl Model {
         }
         crate::walls::check_kind(o)?;
         let o = &self.snap_opening(wall, o)?;
-        let level = fits(&self.db, wall, o)?;
+        let level = fits(&self.db, wall, None, o)?;
         self.op("wall_opening_comp_add", |db| {
             let m0 = marks(db)?;
             let fam = fill_family(db, &o.kind, like)?;
@@ -592,7 +638,7 @@ impl Model {
             height: h,
             kind: kind.into(),
         };
-        let level = fits(&self.db, wall, &o)?;
+        let level = fits(&self.db, wall, None, &o)?;
         let spec = fill_spec(level, ctype, wall, &o);
         let (level, vals) = checked(&self.db, &spec)?;
         self.op("wall_opening_comp_add", |db| {
@@ -663,18 +709,19 @@ impl Model {
         if self.type_info(crate::TypeRef::new(crate::TypeKind::Comp, ctype))?.is_none() {
             return Err(Error::Invalid(format!("no component type {ctype}")));
         }
-        let (kind, w, h, sill) = sizes(self, ctype)?;
-        let (wall, along, width, level, side, hinge): (i64, f64, f64, i64, bool, bool) = self
+        let (_, kind, w, h, type_sill) = type_sizes(&self.db, ctype)?;
+        let (wall, along, width, level, side, hinge, own_sill, own_kind): (i64, f64, f64, i64, bool, bool, f64, String) = self
             .db
             .query_row(
-                "SELECT o.wall, o.along, o.width, w.level, o.swing_side, o.swing_hinge \
+                "SELECT o.wall, o.along, o.width, w.level, o.swing_side, o.swing_hinge, o.sill, o.kind \
                  FROM opening o JOIN wall w ON w.id=o.wall WHERE o.id=?1",
                 [opening],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)),
             )
             .optional()?
             .ok_or_else(|| Error::Invalid(format!("no opening {opening}")))?;
         let centre = along + width / 2.0;
+        let sill = type_sill.unwrap_or(if own_kind == kind { own_sill } else { 0.0 });
         let o = OpeningSpec {
             along: centre - w / 2.0,
             width: w,
@@ -682,7 +729,7 @@ impl Model {
             height: h,
             kind: kind.into(),
         };
-        fits(&self.db, wall, &o)?;
+        fits(&self.db, wall, Some(opening), &o)?;
         let spec = match comp {
             Some(c) => {
                 let mut s = self.component(c)?;
@@ -849,6 +896,266 @@ mod tests {
             .unwrap()
     }
 
+    /// A gable 3 m at the eaves and 5 m at 4.0: over 3.5..4.5 its top is at 4.75 or more, a
+    /// window from 2.5 to 4.0 stands under it. The same wall with a flat top refuses it.
+    #[test]
+    fn a_window_stands_in_the_gable_above_the_eaves() {
+        let (mut m, w) = model();
+        let win = OpeningSpec { along: 3.5, width: 1.0, sill: 2.5, height: 1.5, kind: "window".into() };
+        assert!(m.add_opening_typed(w, &win, Swing::default(), None).is_err());
+        m.set_wall_top_profile(w, Some(&[(0.0, 3.0), (4.0, 5.0), (8.0, 3.0)])).unwrap();
+        let (o, _) = m.add_opening_typed(w, &win, Swing::default(), None).unwrap();
+        assert_eq!(opening(&m, o), (3.5, 1.0, 2.5, 1.5, "window".into()));
+        assert!(openings_above(&m).is_empty());
+        m.lift_elements(&[Target::Opening(o)], 0.25).unwrap();
+        assert_eq!(opening(&m, o).2, 2.75);
+    }
+
+    const GABLE: [(f64, f64); 3] = [(0.0, 3.0), (4.0, 5.0), (8.0, 3.0)];
+
+    fn gable_window(along: f64, sill: f64, height: f64) -> OpeningSpec {
+        OpeningSpec { along, width: 1.0, sill, height, kind: "window".into() }
+    }
+
+    /// Over 3.5..4.5 the gable is 3 + 2 * 3.5 / 4 = 4.75 high: a window 2.5..4.0 goes up by 0.75
+    /// and no further.
+    #[test]
+    fn a_window_is_not_lifted_out_of_a_gable() {
+        let (mut m, w) = model();
+        m.set_wall_top_profile(w, Some(&GABLE)).unwrap();
+        let (o, _) = m.add_opening_typed(w, &gable_window(3.5, 2.5, 1.5), Swing::default(), None).unwrap();
+        for dz in [10.0, 0.76] {
+            assert!(m.lift_elements(&[Target::Opening(o)], dz).is_err(), "{dz}");
+            assert_eq!(opening(&m, o).2, 2.5);
+        }
+        m.lift_elements(&[Target::Opening(o)], 0.75).unwrap();
+        assert_eq!(opening(&m, o).2, 3.25);
+        assert!(openings_above(&m).is_empty());
+    }
+
+    /// Over 0..1 the gable is 3.0 to 3.5 high: its low end counts, not the ridge at 5.0. A window
+    /// with its head at 4.0 starts at 2.0 or later, where the top is 3 + 2 * 2 / 4 = 4.0.
+    #[test]
+    fn a_window_in_the_corner_of_a_gable_stays_under_the_low_end() {
+        let (mut m, w) = model();
+        m.set_wall_top_profile(w, Some(&GABLE)).unwrap();
+        for (sill, height) in [(3.6, 1.0), (2.1, 1.0)] {
+            assert!(m.add_opening_typed(w, &gable_window(0.0, sill, height), Swing::default(), None).is_err(), "{sill}");
+        }
+        m.add_opening_typed(w, &gable_window(0.0, 2.0, 1.0), Swing::default(), None).unwrap();
+        let (o, _) = m.add_opening_typed(w, &gable_window(3.5, 2.5, 1.5), Swing::default(), None).unwrap();
+        // measured from the end of the window at 0..1
+        assert!(m.set_opening_gap(o, 0, 0.5).is_err());
+        assert_eq!(opening(&m, o).0, 3.5);
+        m.set_opening_gap(o, 0, 1.0).unwrap();
+        assert!((opening(&m, o).0 - 2.0).abs() < 1e-9);
+    }
+
+    /// A stored window 3.0..4.5 over 1..2, where the top is 3.5, stands 1.0 above it: it comes down
+    /// by 0.5, does not go up again, and the window beside it moves freely.
+    #[test]
+    fn an_opening_above_the_top_of_its_wall_stays_editable() {
+        let (mut m, w) = model();
+        m.set_wall_top_profile(w, Some(&GABLE)).unwrap();
+        let high = m.add_opening(w, &gable_window(1.0, 3.0, 1.5)).unwrap();
+        let (near, _) = m.add_opening_typed(w, &gable_window(3.5, 2.5, 1.5), Swing::default(), None).unwrap();
+        m.lift_elements(&[Target::Opening(high)], -0.5).unwrap();
+        assert_eq!(opening(&m, high).2, 2.5);
+        assert!(m.lift_elements(&[Target::Opening(high)], 0.25).is_err());
+        m.set_opening_gap(high, 0, 1.5).unwrap();
+        assert!((opening(&m, high).0 - 1.5).abs() < 1e-9);
+        m.lift_elements(&[Target::Opening(near)], 0.5).unwrap();
+        assert_eq!(opening(&m, near).2, 3.0);
+    }
+
+    /// A half circle of radius 4 rising 0.1 per metre along the arc: the hole of a window from 4.0 on
+    /// starts at 4.0 less its margin, and that is where the top is lowest over it.
+    #[test]
+    fn a_window_in_a_curved_wall_stays_under_its_sloped_top() {
+        let (mut m, w) = model();
+        m.set_wall_bulge(w, 1.0).unwrap();
+        let len = m.wall_length(w).unwrap();
+        assert!((len - 4.0 * std::f64::consts::PI).abs() < 1e-9);
+        m.set_wall_top_profile(w, Some(&[(0.0, 3.0), (len, 3.0 + 0.1 * len)])).unwrap();
+        let e = m.opening_margin(w, 1.0).unwrap();
+        assert!(e > 1e-3, "{e}");
+        let limit = 3.0 + 0.1 * (4.0 - e);
+        assert!(m.add_opening_typed(w, &gable_window(4.0, 2.0, 1.4), Swing::default(), None).is_err());
+        let (o, _) = m.add_opening_typed(w, &gable_window(4.0, 2.0, limit - 2.0), Swing::default(), None).unwrap();
+        assert!(m.lift_elements(&[Target::Opening(o)], 0.01).is_err());
+        // half a metre further on the top is 0.05 higher
+        let on = OpeningSpec { along: 4.5, ..gable_window(4.5, 2.0, limit - 2.0) };
+        m.update_opening(o, &on).unwrap();
+        m.lift_elements(&[Target::Opening(o)], 0.04).unwrap();
+        assert!(m.lift_elements(&[Target::Opening(o)], 0.02).is_err());
+    }
+
+    /// Over 0..1 the gable is 3.0 high, over 2..3 it is 4.0: a window with its head at 3.5 is not
+    /// brought to the first place by any plan command, to the second by each of them.
+    #[test]
+    fn a_window_moved_copied_mirrored_or_arrayed_stays_under_the_slope() {
+        let (mut m, w) = model();
+        m.set_wall_top_profile(w, Some(&GABLE)).unwrap();
+        let (o, _) = m.add_opening_typed(w, &gable_window(3.5, 2.0, 1.5), Swing::default(), None).unwrap();
+        let ts = [Target::Opening(o)];
+        let was = m.content_hash().unwrap();
+        // x = 2.25 mirrors 3.5..4.5 onto 0..1, x = 3.25 onto 2..3
+        type Act = fn(&mut Model, &[Target], f64) -> Result<(), Error>;
+        fn mirror(m: &mut Model, ts: &[Target], by: f64, copy: bool) -> Result<(), Error> {
+            let x = 4.0 + by / 2.0;
+            m.mirror_elements(ts, (x, 0.0), (x, 1.0), copy).map(|_| ())
+        }
+        let turned: [Act; 2] = [|m, ts, by| mirror(m, ts, by, false), |m, ts, by| mirror(m, ts, by, true)];
+        let plain: [Act; 3] = [
+            |m, ts, by| m.move_elements(ts, (by, 0.0)),
+            |m, ts, by| m.copy_elements(ts, &[(by, 0.0)]).map(|_| ()),
+            |m, ts, by| m.array_linear(ts, 2, crate::Spacing::Step((by, 0.0))).map(|_| ()),
+        ];
+        for (k, act) in plain.into_iter().chain(turned).enumerate() {
+            let e = act(&mut m, &ts, -3.5).unwrap_err();
+            assert!(matches!(e, Error::OpeningOutsideHost { kind: "wall", host } if host == w), "{k}: {e}");
+            assert_eq!(m.content_hash().unwrap(), was, "{k}");
+            act(&mut m, &ts, -1.5).unwrap();
+            assert!(openings_above(&m).is_empty(), "{k}");
+            m.undo().unwrap();
+            assert_eq!(m.content_hash().unwrap(), was, "{k}: one undo step");
+        }
+        // the second copy of three comes to 0..1
+        assert!(m.array_linear(&ts, 3, crate::Spacing::Step((-1.75, 0.0))).is_err());
+        // the top at 1.0 is 3.5, just the head
+        m.move_elements(&ts, (-2.5, 0.0)).unwrap();
+        assert!((opening(&m, o).0 - 1.0).abs() < 1e-9);
+    }
+
+    /// A stored window 3.0..4.5 over 1..2 stands 1.0 above the slope: it goes where that does not
+    /// grow, and along with its wall anywhere. A copy of it is a new window and has to fit.
+    #[test]
+    fn a_window_above_the_slope_still_moves_and_goes_with_its_wall() {
+        let (mut m, w) = model();
+        m.set_wall_top_profile(w, Some(&GABLE)).unwrap();
+        let o = m.add_opening(w, &gable_window(1.0, 3.0, 1.5)).unwrap();
+        let ts = [Target::Opening(o)];
+        assert!(m.move_elements(&ts, (-0.5, 0.0)).is_err());
+        assert!(m.copy_elements(&ts, &[(5.0, 0.0)]).is_err());
+        // to 6..7, where the slope is as high
+        m.mirror_elements(&ts, (4.0, 0.0), (4.0, 1.0), false).unwrap();
+        assert!((opening(&m, o).0 - 6.0).abs() < 1e-9);
+        m.move_elements(&ts, (-1.0, 0.0)).unwrap();
+        assert!((opening(&m, o).0 - 5.0).abs() < 1e-9);
+        m.move_elements(&[Target::Wall(w), ts[0]], (0.0, 1.0)).unwrap();
+        m.copy_elements(&[Target::Wall(w)], &[(0.0, 5.0)]).unwrap();
+        assert_eq!(counts(&m)[0], 2);
+    }
+
+    /// A window 0.5..1.3 in a wall 3 m high, copied straight up with its body.
+    #[test]
+    fn a_window_copied_upwards_takes_its_body_along() {
+        let (mut m, w) = model();
+        let win = gable_window(1.0, 0.5, 0.8);
+        let (o, _) = m.add_opening_typed(w, &win, Swing::default(), None).unwrap();
+        let ts = [Target::Opening(o)];
+        let was = m.content_hash().unwrap();
+        // on the window itself, out at the top (head 3.1), under the floor
+        for dz in [0.5, 1.8, -1.0] {
+            assert!(m.copy_openings_raised(&ts, (0.0, 0.0, dz)).is_err(), "{dz}");
+            assert_eq!(m.content_hash().unwrap(), was);
+        }
+        let made = m.copy_openings_raised(&ts, (0.0, 0.0, 1.0)).unwrap();
+        let [Target::Opening(n)] = made[..] else { panic!("{made:?}") };
+        assert_eq!(opening(&m, n), (1.0, 1.0, 1.5, 0.8, "window".into()));
+        assert_eq!(opening(&m, o).2, 0.5);
+        assert_eq!(counts(&m), [2, 2, 2]);
+        let body = m.opening_component(n).unwrap().unwrap();
+        let z: f64 = m.sql().query_row("SELECT z FROM comp WHERE id=?1", [body], |r| r.get(0)).unwrap();
+        assert!((z - 1.5).abs() < 1e-9, "{z}");
+        m.undo().unwrap();
+        assert_eq!(m.content_hash().unwrap(), was, "one undo step");
+    }
+
+    /// Windows 0.9 high stacked at a pitch of 1.0, copied 2 m along and one pitch up or down: each
+    /// copy stands where another body of the copy stood, and has its own body.
+    #[test]
+    fn stacked_windows_copied_with_a_rise_keep_a_body_each() {
+        for (sills, dz) in [
+            (&[0.5, 1.5][..], 1.0),
+            (&[0.5, 1.5, 2.5][..], 1.0),
+            (&[1.5, 2.5][..], -1.0),
+            (&[1.5, 2.5, 3.5][..], -1.0),
+        ] {
+            for from_top in [false, true] {
+                let (mut m, w) = model();
+                let (level, wall_type): (i64, i64) =
+                    m.sql().query_row("SELECT level,wtype FROM wall WHERE id=?1", [w], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+                let (a, b) = ((0.0, 3.0), (8.0, 3.0));
+                let high = m
+                    .add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 5.0, wall_type, offset0: None })
+                    .unwrap();
+                let mut sills = sills.to_vec();
+                if from_top {
+                    sills.reverse();
+                }
+                let ts: Vec<Target> = sills
+                    .iter()
+                    .map(|s| m.add_opening_typed(high, &gable_window(1.0, *s, 0.9), Swing::default(), None).unwrap().0)
+                    .map(Target::Opening)
+                    .collect();
+                let was = m.content_hash().unwrap();
+                let made = m.copy_openings_raised(&ts, (2.0, 0.0, dz)).unwrap();
+                let place = |t: &Target| -> [f64; 4] {
+                    let Target::Opening(o) = *t else { panic!("{t:?}") };
+                    let (along, _, sill, ..) = opening(&m, o);
+                    let body = m.opening_component(o).unwrap().unwrap_or_else(|| panic!("no body at {sill}, {dz}"));
+                    let at = "SELECT x,z FROM comp WHERE id=?1";
+                    let (x, z) = m.sql().query_row(at, [body], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+                    [along, sill, x, z].map(|v: f64| (v * 1e6).round() / 1e6)
+                };
+                // the middle of a window 1 m wide is half a metre from its start
+                let want = |x: f64, dz: f64| sills.iter().map(|s| [x, s + dz, x + 0.5, s + dz]).collect::<Vec<_>>();
+                assert_eq!(made.iter().map(place).collect::<Vec<_>>(), want(3.0, dz));
+                assert_eq!(ts.iter().map(place).collect::<Vec<_>>(), want(1.0, 0.0));
+                assert_eq!(counts(&m), [2 * sills.len() as i64; 3]);
+                m.undo().unwrap();
+                assert_eq!(m.content_hash().unwrap(), was, "one undo step");
+            }
+        }
+    }
+
+    /// The top over 3.5..4.5 is 4.75: a head 0.0005 mm over it is taken and not reported, one
+    /// 0.002 mm over it is refused, and reported where it is stored.
+    #[test]
+    fn a_head_is_refused_and_reported_from_the_same_height() {
+        let (mut m, w) = model();
+        m.set_wall_top_profile(w, Some(&GABLE)).unwrap();
+        let (below, above) = (gable_window(3.5, 2.5, 2.25 + 0.5e-6), gable_window(3.5, 2.5, 2.25 + 2e-6));
+        assert!(m.add_opening_typed(w, &above, Swing::default(), None).is_err());
+        let (o, _) = m.add_opening_typed(w, &below, Swing::default(), None).unwrap();
+        assert_eq!(openings_above(&m), vec![]);
+        m.update_opening(o, &above).unwrap();
+        assert_eq!(openings_above(&m).iter().map(|x| x.0).collect::<Vec<_>>(), vec![o]);
+    }
+
+    /// The same half circle, wall 0.2 thick: the hole of a window 1.0 wide starts
+    /// 4 asin(0.5 / 3.9) - 0.5 = 0.0142 before it, so over a window from 4.0 on the top is 3.3986.
+    #[test]
+    fn a_window_above_the_sloped_top_of_a_curved_wall_is_reported() {
+        let (mut m, w) = model();
+        m.set_wall_bulge(w, 1.0).unwrap();
+        let len = m.wall_length(w).unwrap();
+        m.set_wall_top_profile(w, Some(&[(0.0, 3.0), (len, 3.0 + 0.1 * len)])).unwrap();
+        let o = m.add_opening(w, &gable_window(4.0, 2.0, 1.4)).unwrap();
+        let told = openings_above(&m);
+        assert_eq!(told.len(), 1, "{told:?}");
+        assert_eq!(told[0].0, o);
+        assert!(told[0].1.starts_with("opening above wall top (3.400 > 3.398)"), "{told:?}");
+        assert!(m.check_integrity().unwrap().iter().any(|i| i.table == "opening" && i.id == o));
+        m.update_opening(o, &gable_window(4.0, 2.0, 1.398)).unwrap();
+        assert_eq!(openings_above(&m), vec![]);
+    }
+
+    fn openings_above(m: &Model) -> Vec<(i64, String)> {
+        crate::walls::openings_above_top(m.sql()).unwrap()
+    }
+
     #[test]
     fn a_flipped_door_turns_its_family_body() {
         let (mut m, w) = model();
@@ -969,6 +1276,28 @@ mod tests {
         let v = wide(&m, 1.5);
         m.set_comp_type_values(t, &v).unwrap();
         assert!((opening(&m, o).1 - 1.5).abs() < 1e-12 && (opening(&m, o2).1 - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn an_opening_of_another_size_than_its_type_is_found_and_put_right() {
+        use crate::checks::{run_with_build, CheckScope};
+        let (mut m, w) = model();
+        let f = m.load_family(&window(WindowKind::Casement)).unwrap();
+        let t = m.comp_type_id(f, "1200 x 1400").unwrap().unwrap();
+        let (o, _) = m.add_opening_component(w, t, 3.0, Swing::default()).unwrap();
+        let found = |m: &Model| run_with_build(m, Some(&["opening_off_type"]), &CheckScope::All, 10).unwrap();
+        assert!(found(&m).is_empty());
+        m.sql().execute("UPDATE opening SET along=2.5, width=1.0 WHERE id=?1", [o]).unwrap();
+        let v = found(&m);
+        assert_eq!(v.len(), 1, "{v:?}");
+        assert_eq!(v[0].elements, [("opening".to_string(), o)]);
+        m.apply_check_fix(&v[0].fix).unwrap();
+        let (along, width, ..) = opening(&m, o);
+        assert!((along - 2.4).abs() < 1e-9 && (width - 1.2).abs() < 1e-9, "{along} {width}");
+        assert_eq!(m.opening_type(o).unwrap(), Some(t), "the type stays");
+        assert!(found(&m).is_empty());
+        m.sql().execute("UPDATE opening SET width=1.0, sill=sill+0.1 WHERE id=?1", [o]).unwrap();
+        assert!(matches!(found(&m)[0].fix, crate::checks::Fix::None), "a sill of its own stays");
     }
 
     #[test]

@@ -5,7 +5,7 @@
  "cmdl.hint": "Perintah atau pintasan (WA, DO, MV, RO, ?), titik #x;y, @dx;dy, d<sudut. Ctrl+J: tanya asisten AI",
  "cmdl.hint_ai": "Tanya asisten AI tentang model atau minta perubahan. Ctrl+J: kembali ke perintah",
  "cmdl.sent": "Dikirim ke asisten AI",
- "cmdl.failed": "Tidak dapat menjalankan «{text}» di sini",
+ "cmdl.failed": "Tidak dapat menjalankan «{text}» di sini. Perintah ini tidak dapat dipakai pada tampilan atau pilihan saat ini.",
  "cmdl.no_tool": "Mulai perintah gambar terlebih dahulu, lalu ketik titik-titiknya",
  "cmdl.unknown": "Tidak ada perintah «{text}». Ctrl+J mengirimnya ke asisten AI",
  "cmdl.bad": "Tidak dapat membaca «{text}»: {e}",

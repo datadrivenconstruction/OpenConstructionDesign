@@ -332,9 +332,8 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) {
 }
 
 fn pair(ui: &mut egui::Ui, ed: &mut Editor, a: &ElKey, b: &ElKey, seen: &Seen) {
-    if !crate::ui_kit::heading(ui, &crate::tr("gap_rule.title", &[])) {
-        return;
-    }
+    let Some(mut rows_ui) = crate::ui_kit::section(ui, &crate::tr("gap_rule.title", &[])) else { return };
+    let ui = rows_ui.ui();
     let rule = seen.rules.first().map(|r| &r.0);
     let words = ["gap_rule.none", "gap_rule.min", "gap_rule.exact", "gap_rule.max"].map(|k| crate::tr(k, &[]));
     let items: Vec<&str> = words.iter().map(String::as_str).collect();
@@ -369,9 +368,11 @@ fn pair(ui: &mut egui::Ui, ed: &mut Editor, a: &ElKey, b: &ElKey, seen: &Seen) {
 
 fn list(ui: &mut egui::Ui, ed: &Editor, k: &ElKey, seen: &Seen) {
     let rows = &seen.rules;
-    if rows.is_empty() || !crate::ui_kit::heading(ui, &crate::tr("gap_rule.title", &[])) {
+    if rows.is_empty() {
         return;
     }
+    let Some(mut rows_ui) = crate::ui_kit::section(ui, &crate::tr("gap_rule.title", &[])) else { return };
+    let ui = rows_ui.ui();
     crate::ui_kit::props(ui, "sel.gaps", |ui| {
         for (r, gap) in rows {
             let Some(other) = r.other(k) else { continue };

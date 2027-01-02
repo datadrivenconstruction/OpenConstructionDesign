@@ -1,6 +1,6 @@
 {
  "mat_mesh.mesh.title": "الشبكات المستوردة",
- "mat_mesh.mesh.none_selected": "حدّد الشبكات المستوردة في العرض ثلاثي الأبعاد لإعطائها هذه المادة.",
+ "mat_mesh.mesh.none_selected": "حدّد الشبكات المستوردة في المنظر ثلاثي الأبعاد لإعطائها هذه المادة.",
  "mat_mesh.mesh.current": "أول شبكة محددة: {material}",
  "mat_mesh.mesh.current_none": "أول شبكة محددة ليس لها مادة.",
  "mat_mesh.mesh.assign": "تعيين لـ {n} محدد",

@@ -9,7 +9,7 @@
   "one": "# erro",
   "other": "# erros"
  },
- "ms.failed": "As verificações não puderam ser executadas.",
+ "ms.failed": "As verificações não puderam ser executadas. Tente novamente; se repetir, comunique pela Ajuda.",
  "ms.faults": "Falhas do modelo",
  "ms.findings": {
   "one": "# resultado",

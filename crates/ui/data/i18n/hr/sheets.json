@@ -7,7 +7,7 @@
  "browser.place": "Postavi na list",
  "sheets.tab": "List · {number} {name}",
  "sheets.err.no_number": "Broj lista je prazan",
- "sheets.err.not_created": "list nije izrađen",
+ "sheets.err.not_created": "list nije izrađen. Pokušajte ponovno; ako se ponovi, prijavite iz Pomoći.",
  "sheets.default_set": "Izdanje",
  "sheets.default_name": "List",
  "sheets.print.none": "nema listova za ispis",

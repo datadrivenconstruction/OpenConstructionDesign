@@ -8,6 +8,7 @@
  "clip.why.rebar": "As armaduras vivem no seu hospedeiro: copie o hospedeiro com elas, ou mova as armaduras com Outro hospedeiro…",
  "clip.why.refs": "Uma cota precisa dos elementos que mede: copie-os junto com ela",
  "clip.why.rooms": "Uma zona é uma lista de compartimentos: copie as seus compartimentos junto com ela",
+ "clip.why.taken": "Os mesmos elementos já estão lá; nada foi adicionado",
  "clip.why.same_level": "Os elementos já estão neste nível: escolha outro",
  "clip.why.view": "Uma anotação de um corte ou de uma folha permanece na sua vista",
  "clip.why.area": "As áreas que se sobreporiam a outra do mesmo esquema foram deixadas de fora"

@@ -191,5 +191,7 @@
  "view_props.template_tip": "Šablona řídí některé vlastnosti: zobrazují se jako „(šablona)“ a mění se v šabloně",
  "view_props.by_template": "{value} (šablona)",
  "view_props.refused": "Vlastnosti pohledu nebyly změněny: {why}",
- "view_gfx.cat.group": "Skupiny"
+ "view_gfx.cat.group": "Skupiny",
+ "view_gfx.tpl.save_first": "Nejprve šablonu uložte: má neuložené změny.",
+ "view_gfx.tpl.applied_locked": "Použito. Pohledy, kde zůstala nastavení uzamčená propojenou šablonou: {n}."
 }

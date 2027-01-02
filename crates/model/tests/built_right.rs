@@ -11,7 +11,7 @@ use ddc_geom::sketch::{Sketch, SketchCurve};
 use ddc_geom::{v2, v3, Tol, V2, V3};
 use ddc_model::{
     BeamJoin, BeamSpec, ColumnSpec, CurtainSpec, GridLines, Just, LayerSpec, MemberShape, Model, MullionSection,
-    OpeningHost, OpeningSpec, RailingHost, RailingSpec, RoofKind, RoofSpec, SkylightSpec, SlabSpec, StairShape,
+    OpeningHost, OpeningSpec, RailingHost, RailingSpec, RoofKind, RoofSpec, RoomSpec, SkylightSpec, SlabSpec, StairShape,
     StairSpec, WallSpec,
 };
 use proptest::prelude::*;
@@ -574,6 +574,23 @@ proptest! {
         }
     }
 
+    /// The top ridge ends 7.5 micrometres beside the ridge of the underside.
+    #[test]
+    fn roof_whose_ridge_almost_vanishes(turn in 0usize..2, t in 1i32..30) {
+        let slopes = [[29.0, 23.0, 28.0, 23.0], [28.0, 23.0, 29.0, 23.0]][turn].map(Some);
+        for t in [20, t] {
+            told(roof(&rect(0.0, 0.0, 6.9, 5.4), &slopes, 0, &[t]).map(|_| ()))?;
+        }
+    }
+
+    /// Slopes from 0.0001 to 0.1 degrees apart.
+    #[test]
+    fn roof_of_nearly_equal_slopes(w in 40i32..150, d in 40i32..150, deg in 10i32..55, more in prop::collection::vec(-1i32..2, 4), exp in 10i32..41, t in 2i32..40) {
+        let apart = 10f64.powf(-exp as f64 / 10.0);
+        let slopes: Vec<Option<f64>> = more.iter().map(|k| Some(deg as f64 + *k as f64 * apart)).collect();
+        told(roof(&rect(0.0, 0.0, w as f64 / 10.0, d as f64 / 10.0), &slopes, 0, &[t]).map(|_| ()))?;
+    }
+
     #[test]
     fn skylight_and_dormer_take_their_hole(w in 70i32..150, d in 70i32..150, deg in 15i32..60, t in 10i32..40, sx in 200i32..500, sw in 50i32..120, sl in 50i32..120) {
         told((|| {
@@ -843,6 +860,24 @@ fn a_slanting_beam_ends_on_the_face_of_the_column() {
         near("schedule", m.beam_quantities(id).unwrap().volume, hand, 1e-6).unwrap();
         m.delete_beam(id).unwrap();
     }
+}
+
+/// The roof whose ridge almost vanishes, 6.9 x 5.4 m and 0.2 thick, with a room and a roof window.
+#[test]
+fn a_room_and_a_window_under_a_roof_whose_ridge_almost_vanishes() {
+    let ring = rect(0.0, 0.0, 6.9, 5.4);
+    let (mut m, id, whole) = roof(&ring, &[29.0, 23.0, 28.0, 23.0].map(Some), 0, &[20]).unwrap();
+    let level: i64 = m.sql().query_row("SELECT min(id) FROM level", [], |r| r.get(0)).unwrap();
+    let walls: Vec<Wall> = (0..4).map(|i| Wall { a: ring[i], b: ring[(i + 1) % 4], t: vec![20], h: 6.0 }).collect();
+    build(&mut m, level, &walls).unwrap();
+    let room = m.add_room(&RoomSpec { level, name: "Attic".into(), number: "1".into(), point: (3.45, 2.7), height: 6.0 }).unwrap();
+    let q = m.room_quantities(room).unwrap().unwrap();
+    near("floor", q.area, 6.7 * 5.2, 1e-9).unwrap();
+    // the four offset planes over the clear plan
+    near("room", q.volume, 114.906965, 1e-6).unwrap();
+    m.add_skylight(&SkylightSpec { roof: id, center: (3.45, 1.2), width: 0.8, length: 0.7, curb: 0.1 }).unwrap();
+    let b = bodies(&m, "roof", id).unwrap();
+    near("window", whole - volume(&b), 0.8 * 0.7 * 0.2, 1e-2).unwrap();
 }
 
 fn k_id(m: &Model, roof: i64) -> Result<i64, String> {

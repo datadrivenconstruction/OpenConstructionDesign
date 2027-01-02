@@ -62,7 +62,7 @@
  "library_ai.not_saved": "{name} дайын, әлі сақталмаған",
  "library_ai.ready": "{name} дайын: көру және сақтау үшін кітапхананы ашыңыз",
  "library_ai.show": "Көрсету",
- "library_ai.discard": "Бас тарту",
+ "library_ai.discard": "Тастау",
  "library_ai.discard_tip": "Бұл отбасынан бас тартып, кітапханаға оралу",
  "library_ai.back": "Кітапханаға",
  "library_ai.back_tip": "Сақтағанша немесе бас тартқанша отбасы қолжетімді болып тұрады",

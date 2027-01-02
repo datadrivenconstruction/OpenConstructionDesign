@@ -138,6 +138,49 @@ fn tag_categories() {
 }
 
 #[test]
+fn roofs_stairs_and_structure_have_rows_and_numbers_of_their_own() {
+    use crate::editor::bodies::BodyKind;
+    use crate::editor::structx::sel;
+    let ed = Editor::new_in_memory().unwrap();
+    for (s, cat) in [
+        (sel("roof", 1).unwrap(), "roof"),
+        (sel("stair", 1).unwrap(), "stair"),
+        (Sel::Body(BodyKind::Column, 1), "structure"),
+        (Sel::Body(BodyKind::Beam, 1), "structure"),
+        (sel("footing", 1).unwrap(), "structure"),
+        (sel("railing", 1).unwrap(), "other"),
+        (Sel::Body(BodyKind::Ceiling, 1), "other"),
+    ] {
+        assert!(CATS.contains(&cat));
+        assert_eq!(sel_category(&ed, s), cat, "{s:?}");
+    }
+    let mut numbers: Vec<u8> = CATS.iter().map(|c| cat_index(c)).collect();
+    assert!(CATS.iter().all(|c| super::scene::cat_name(cat_index(c)) == Some(*c)));
+    numbers.extend([focus::CAT_EQUIPMENT, focus::CAT_SMALL, focus::CAT_VOLUME]);
+    numbers.sort_unstable();
+    numbers.dedup();
+    assert_eq!(numbers.len(), CATS.len() + 3, "no number twice");
+}
+
+/// A view saved when roofs were "other" keeps them hidden with it; one saved now tells them apart.
+#[test]
+fn an_older_view_that_hid_the_other_things_hides_its_roofs_too() {
+    let off = CatRule { visible: false, transparency: 0 };
+    let mut n = Nav::default();
+    n.rules.insert("other".into(), off);
+    let (mut cam, mut bx) = (OrbitCamera::default(), None);
+    let new = spec_of("v", &cam, None, &n, [], 0.0);
+    let mut old = new.clone();
+    old.categories.retain(|r| r.category == "other");
+    let mut back = Nav::default();
+    apply_spec(&old, &mut cam, &mut bx, &mut back, 0.0);
+    assert!(ONCE_OTHER.iter().all(|c| !back.cat_visible(c)) && back.cat_visible("floor"));
+    apply_spec(&new, &mut cam, &mut bx, &mut back, 0.0);
+    assert!(ONCE_OTHER.iter().all(|c| back.cat_visible(c)) && !back.cat_visible("other"));
+    assert_eq!(spec_of("v", &cam, None, &back, [], 0.0).categories, new.categories);
+}
+
+#[test]
 fn mep_and_components_have_categories() {
     let ed = Editor::new_in_memory().unwrap();
     assert_eq!(sel_category(&ed, Sel::Mep(1)), "mep");
@@ -161,6 +204,25 @@ fn sel_keys_roundtrip() {
     }
     assert_eq!(sel_from_key("nope", 1), None);
     assert_eq!(sel_from_key("panel.x", 1), None);
+}
+
+/// The model lets a saved view go of deleted elements: it must find the row the view means.
+#[test]
+fn the_model_knows_the_table_of_every_kind_a_view_hides() {
+    use crate::editor::structx::{CORE_BASE, CORE_KINDS, STRUCT_BASE};
+    use crate::scene_ids::{EXT_FREEFORM, EXT_REBAR, EXT_SOLID, EXT_TOPO};
+    let plain = [Sel::Wall(7), Sel::Opening(7), Sel::Curtain(7), Sel::Slab(7), Sel::Room(7), Sel::Mep(7), Sel::Comp(7), Sel::Mass(7)];
+    let codes = [EXT_SOLID, EXT_REBAR, EXT_TOPO, EXT_FREEFORM].into_iter();
+    let codes = codes.chain((0..ddc_model::STRUCT_KINDS.len() as u16).map(|i| STRUCT_BASE + i));
+    let codes = codes.chain((0..CORE_KINDS.len() as u16).map(|i| CORE_BASE + i));
+    for (s, old) in plain.into_iter().map(|s| (s, None)).chain(codes.map(|c| (Sel::Ext(c, 7), Some(format!("ext.{c}"))))) {
+        let want = crate::isolate::row_of(s).unwrap();
+        for kind in old.into_iter().chain(sel_key(s).map(|k| k.0)) {
+            assert_eq!(ddc_model::view3d_hidden_row(&kind, 7), Some((want.0.as_str(), 7)), "{kind}");
+        }
+    }
+    let panel = sel_key(Sel::Panel(7, 2)).unwrap();
+    assert_eq!(ddc_model::view3d_hidden_row(&panel.0, 7), Some(("curtain_wall", 7)));
 }
 
 /// A view holds the kind's name: its place in the kind lists moves when a kind is added.
@@ -555,6 +617,7 @@ fn the_colour_step_asks_the_model_once_per_wall_type() {
         base: None,
         lean: ddc_geom::wall_lean::Lean::PLAIN,
         offset0: None,
+        top_auto: false,
     };
     ed.walls = (0..N).map(wall).collect();
     let meshes = (0..N)
@@ -953,6 +1016,53 @@ fn walk_speed_is_human_and_flight_is_clamped() {
         mult: 1000.0,
     });
     assert!(n.walk_speed(Some(&huge)) <= ddc_render::nav::MAX_SPEED);
+}
+
+/// Ten treads of 17 cm up to a gallery that ends at x = 6 over a floor 1.7 m lower, a table on the way.
+#[test]
+fn a_walker_follows_stairs_and_keeps_the_height_over_a_drop() {
+    let tops = |p: Vec3| -> Vec<f32> {
+        let tread = if p.x > 6.0 { 0.0 } else { ((p.x - 1.0) / 0.28).ceil().clamp(0.0, 10.0) * 0.17 };
+        let table = (-1.0..-0.5).contains(&p.x).then_some(0.74);
+        [-3.0, 0.0, tread].into_iter().chain(table).collect()
+    };
+    let under = |p: Vec3| tops(p).into_iter().filter(|z| *z <= p.z).reduce(f32::max);
+    let mut n = Nav::default();
+    let mut cam = OrbitCamera { yaw: std::f32::consts::PI, pitch: 0.0, ..OrbitCamera::default() };
+    cam.to_first_person(1.0);
+    cam.stand_on(Vec3::new(-2.0, 0.0, 0.0));
+    n.toggle_walk(&mut cam);
+    let mut to = |x: f32| {
+        for _ in 0..4000 {
+            let gap = x - cam.eye().x;
+            if gap.abs() < 1e-3 {
+                break;
+            }
+            let fwd = (gap / 0.05).clamp(-1.0, 1.0);
+            n.stride(&mut cam, Move { fwd, ..Move::default() }, 0.05, &under);
+            n.climb(&mut cam, 0.02);
+        }
+        for _ in 0..200 {
+            n.climb(&mut cam, 0.02);
+        }
+        assert!((cam.eye().x - x).abs() < 1e-2, "walked to {x}: {}", cam.eye());
+        cam.eye().z - ddc_render::nav::EYE_HEIGHT
+    };
+    for (x, floor) in [(-0.7, 0.0), (0.5, 0.0), (2.3, 0.85), (5.0, 1.7), (2.3, 0.85), (0.5, 0.0), (5.0, 1.7), (7.0, 1.7)] {
+        let z = to(x);
+        assert!((z - floor).abs() < 1e-2, "at {x} the feet are at {z}, the floor at {floor}");
+    }
+    // a long step of the wheel climbs the same stairs
+    let mut long = OrbitCamera { yaw: std::f32::consts::PI, pitch: 0.0, ..OrbitCamera::default() };
+    long.to_first_person(1.0);
+    long.stand_on(Vec3::new(0.0, 0.0, 0.0));
+    let mut n = Nav::default();
+    n.toggle_walk(&mut long);
+    n.stride(&mut long, Move { fwd: 5.0, ..Move::default() }, 1.0, &under);
+    for _ in 0..200 {
+        n.climb(&mut long, 0.02);
+    }
+    assert!((long.eye().z - ddc_render::nav::EYE_HEIGHT - 1.7).abs() < 1e-2, "{}", long.eye());
 }
 
 #[test]

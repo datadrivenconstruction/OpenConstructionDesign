@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Vendt: {n}",
  "opening_grips.flip.none": "Vælg en dør eller et vindue, der skal vendes",
  "opening_grips.flip.fail": "Ikke vendt: {why}",
- "opening_grips.overlap": "Det ville overlappe en anden åbning"
+ "opening_grips.overlap": "Det ville overlappe en anden åbning",
+ "opening_grips.space": "Fordel jævnt",
+ "opening_grips.space.no": "Vælg tre eller flere døre eller vinduer i samme væg, som kan være mellem de to yderste",
+ "opening_grips.flip.hint": "Mellemrum: slagside · F: hængselside",
+ "opening_grips.butts": "Væg {wall} støder mod væggen, hvor åbningen er"
 }

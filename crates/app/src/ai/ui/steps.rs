@@ -848,7 +848,7 @@ pub fn outcome_of(log: &[super::Entry], end: usize, plan: Option<&crate::ai::pla
     let mut counts = logic::Counts::default();
     let mut keys = vec![];
     let diff = &plan.filter(|p| !p.items.is_empty())?.diff;
-    for e in diff.iter().filter(|e| crate::ai::rows::ELEMENT_TABLES.contains(&e.key.0.as_str())) {
+    for e in diff.iter().filter(|e| crate::ai::plan::on_card(e)) {
         counts.add(e.kind);
         keys.push(e.key.clone());
     }

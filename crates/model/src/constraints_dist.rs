@@ -9,7 +9,8 @@
 
 use rusqlite::{params, Connection, OptionalExtension};
 
-use crate::ops::Inv;
+use crate::modify::fill_of;
+use crate::ops::{Inv, Snapshots};
 use crate::{Error, Model, Target};
 
 const EPS: f64 = 1e-9;
@@ -199,10 +200,34 @@ fn comp_width(db: &Connection, id: i64, wall: i64) -> Result<f64, Error> {
     })
 }
 
-/// Foreign openings of the wall (not in `skip`): (id, start, end).
-fn others(db: &Connection, wall: i64, skip: &[Member]) -> Result<Vec<(i64, f64, f64)>, Error> {
-    let mut st = db.prepare_cached("SELECT id, along, width FROM opening WHERE wall=?1")?;
-    let rows = st.query_map([wall], |r| {
+/// Lowest sill and highest head of the opening members; everything once a component is among them.
+fn band(db: &Connection, ms: &[Member]) -> Result<(f64, f64), Error> {
+    let all = (f64::NEG_INFINITY, f64::INFINITY);
+    let mut b: Option<(f64, f64)> = None;
+    for m in ms {
+        let id = match m {
+            Member::Opening(id) => id,
+            Member::Comp(_) => return Ok(all),
+            Member::Empty => continue,
+        };
+        let z: Option<(f64, f64)> = db
+            .prepare_cached("SELECT sill, sill + height FROM opening WHERE id=?1")?
+            .query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        if let Some((lo, hi)) = z {
+            b = Some(b.map_or((lo, hi), |p| (p.0.min(lo), p.1.max(hi))));
+        }
+    }
+    Ok(b.unwrap_or(all))
+}
+
+/// Foreign openings of the wall (not in `skip`) that `of` would meet at their height: (id, start, end).
+fn others(db: &Connection, wall: i64, skip: &[Member], of: &[Member]) -> Result<Vec<(i64, f64, f64)>, Error> {
+    let (lo, hi) = band(db, of)?;
+    let mut st = db.prepare_cached(
+        "SELECT id, along, width FROM opening WHERE wall=?1 AND sill < ?3 AND sill + height > ?2",
+    )?;
+    let rows = st.query_map(params![wall, lo + EPS, hi - EPS], |r| {
         Ok((
             r.get::<_, i64>(0)?,
             r.get::<_, f64>(1)?,
@@ -274,7 +299,7 @@ pub(crate) fn load_dist(db: &Connection) -> Result<Vec<DistRule>, Error> {
         out.push(DistRule {
             id,
             wall,
-            members: ms.iter().map(|&c| Member::from_code(c)).collect(),
+            members: ms.iter().map(|&c| as_opening(db, Member::from_code(c))).collect::<Result<_, _>>()?,
             mode,
         });
     }
@@ -296,7 +321,23 @@ fn resolve_mode(mode: DistMode, geo: &[Option<(i64, f64, f64)>]) -> DistMode {
     }
 }
 
-/// Places live members into slots; a conflict on an occupied slot is an error.
+/// A pinned member neither moves nor goes: the refusal names it, by its opening when only the door
+/// or window in it is pinned.
+fn unpinned(db: &Connection, m: Member) -> Result<(), Error> {
+    let (kind, id, body) = match m {
+        Member::Opening(id) => ("opening", id, fill_of(db, id)?),
+        Member::Comp(id) => ("comp", id, None),
+        Member::Empty => return Ok(()),
+    };
+    let held = |kind: &str, id: i64| crate::groups::is_pinned_in(db, kind, id);
+    if held(kind, id)? || body.map_or(Ok(false), |c| held("comp", c))? {
+        return Err(Error::Invalid(format!("{}: {kind} {id}", crate::groups::PINNED_MSG)));
+    }
+    Ok(())
+}
+
+/// Places live members into slots; a conflict on an occupied slot is an error, and so is an opening
+/// that comes above the wall top here. Returns those that stood above it and now stand further above.
 fn place(
     db: &Connection,
     mut inv: Inv,
@@ -305,9 +346,10 @@ fn place(
     members: &[Member],
     mode: DistMode,
     width: f64,
-) -> Result<Inv, Error> {
+) -> Result<(Inv, Vec<i64>), Error> {
+    let mut higher = vec![];
     let len = wall_len(db, wall)?.ok_or_else(|| Error::Invalid(format!("no such wall {wall}")))?;
-    let oth = others(db, wall, members)?;
+    let oth = others(db, wall, members, members)?;
     let slots = layout(len, width, members.len(), mode, &oth);
     let mut prev: Option<f64> = None;
     for (i, (m, s)) in members.iter().zip(&slots).enumerate() {
@@ -339,13 +381,29 @@ fn place(
                 let cur: f64 =
                     db.query_row("SELECT along FROM opening WHERE id=?1", [id], |r| r.get(0))?;
                 if (cur - s.along).abs() > EPS {
+                    unpinned(db, *m)?;
                     inv = inv.restore(db, "opening", "id", id)?;
+                    let was = crate::modify::head_above(db, id)?.1;
                     let left = crate::roof_auto::opening_leaves(db, id)?;
                     db.execute(
                         "UPDATE opening SET along=?2 WHERE id=?1",
                         params![id, s.along],
                     )?;
                     inv = crate::roof_auto::sync_openings(db, inv, [id], left)?;
+                    if crate::modify::head_above(db, id)?.1 > was.max(0.0) + 1e-6 {
+                        if was <= 1e-6 {
+                            return Err(Error::OpeningOutsideHost { kind: "wall", host: wall });
+                        }
+                        higher.push(id);
+                    }
+                    // the door or window stands in the middle of its opening
+                    if let Some(c) = fill_of(db, id)? {
+                        inv = inv.restore(db, "comp", "id", c)?;
+                        db.execute(
+                            "UPDATE comp SET x=(SELECT along+width/2 FROM opening WHERE id=?2) WHERE id=?1",
+                            params![c, id],
+                        )?;
+                    }
                 }
             }
             Member::Comp(id) => {
@@ -353,6 +411,7 @@ fn place(
                     db.query_row("SELECT x FROM comp WHERE id=?1", [id], |r| r.get(0))?;
                 let x = s.along + width / 2.0;
                 if (cur - x).abs() > EPS {
+                    unpinned(db, *m)?;
                     inv = inv.restore(db, "comp", "id", id)?;
                     db.execute("UPDATE comp SET x=?2 WHERE id=?1", params![id, x])?;
                 }
@@ -360,7 +419,22 @@ fn place(
             Member::Empty => {}
         }
     }
-    Ok(inv)
+    Ok((inv, higher))
+}
+
+/// [`place`] for an edit of the distribution itself: no opening goes further above the wall top.
+fn place_under(
+    db: &Connection,
+    rule: i64,
+    wall: i64,
+    members: &[Member],
+    mode: DistMode,
+    width: f64,
+) -> Result<Inv, Error> {
+    match place(db, Inv::default(), rule, wall, members, mode, width)? {
+        (inv, higher) if higher.is_empty() => Ok(inv),
+        _ => Err(Error::OpeningOutsideHost { kind: "wall", host: wall }),
+    }
 }
 
 /// Re-lays out all linked distributions after an edit. A deleted wall removes the rule,
@@ -441,7 +515,10 @@ pub(crate) fn relayout(db: &Connection) -> Result<Inv, Error> {
         }
         let width = geo.iter().flatten().next().map_or(0.0, |g| g.2);
         let mode = resolve_mode(r.mode, &geo);
-        inv = place(db, inv, r.id, r.wall, &r.members, mode, width)?;
+        let (laid, higher) = place(db, inv, r.id, r.wall, &r.members, mode, width)?;
+        inv = laid;
+        let higher: Vec<_> = higher.into_iter().map(|o| (o, crate::Stayed::AboveTop)).collect();
+        crate::modify::note_left(&higher);
     }
     Ok(inv)
 }
@@ -474,6 +551,80 @@ fn source(t: Target) -> Result<Member, Error> {
             "distribute: a door, window or wall-hosted component is required".into(),
         )),
     }
+}
+
+/// A door or window that fills an opening is distributed as its opening; rules of older files may
+/// hold the door or window itself.
+fn as_opening(db: &Connection, m: Member) -> Result<Member, Error> {
+    let Member::Comp(c) = m else { return Ok(m) };
+    let sql = "SELECT l.opening FROM opening_comp l JOIN opening o ON o.id=l.opening WHERE l.comp=?1";
+    let o: Option<i64> = db.prepare_cached(sql)?.query_row([c], |r| r.get(0)).optional()?;
+    Ok(o.map_or(m, Member::Opening))
+}
+
+/// The member `t` stands for.
+fn member_of(db: &Connection, t: Target) -> Result<Member, Error> {
+    as_opening(db, source(t)?)
+}
+
+/// Older versions copied a door or window without its body, or the body without its opening. Each
+/// of `keep` gets what it lacks from the first whole one of `all`, in its own size. `open` is the
+/// group instance being edited.
+fn make_whole(db: &Connection, open: Option<i64>, keep: &mut [Member], all: &[Member]) -> Result<Inv, Error> {
+    let mut inv = Inv::default();
+    let mut whole = None;
+    for m in all {
+        if let Member::Opening(o) = *m {
+            whole = fill_of(db, o)?.map(|c| (o, c));
+        }
+        if whole.is_some() {
+            break;
+        }
+    }
+    let Some((like, body)) = whole else { return Ok(inv) };
+    let mut beside = Snapshots::with_marks(Default::default());
+    for m in keep {
+        let (o, c) = match *m {
+            Member::Opening(o) if fill_of(db, o)?.is_none() => {
+                let c = duplicate(db, "comp", body)?;
+                crate::modify::copy_beside(db, &mut beside, "comp", body, c)?;
+                crate::groups::copy_joins(db, &mut beside, open, ("opening", o), ("comp", c))?;
+                inv = inv.delete("comp", "id", c);
+                (o, c)
+            }
+            // a pinned one would have to give way by a rounding error: it stays as it is
+            Member::Comp(c) if same_type(db, c, body)? && !crate::groups::is_pinned_in(db, "comp", c)? => {
+                let o = duplicate(db, "opening", like)?;
+                crate::modify::copy_beside(db, &mut beside, "opening", like, o)?;
+                crate::groups::copy_joins(db, &mut beside, open, ("comp", c), ("opening", o))?;
+                db.execute("UPDATE opening SET along=(SELECT x FROM comp WHERE id=?2)-width/2 WHERE id=?1", params![o, c])?;
+                inv = inv.delete("opening", "id", o);
+                (o, c)
+            }
+            _ => continue,
+        };
+        // the opening may hold a link to a deleted component
+        let unlink = Inv::default().delete("opening_comp", "opening", o).restore(db, "opening_comp", "opening", o)?;
+        db.execute("INSERT OR REPLACE INTO opening_comp(opening, comp) VALUES (?1,?2)", params![o, c])?;
+        inv = unlink.then(inv);
+        let spec = db.query_row("SELECT along,width,sill,height,kind FROM opening WHERE id=?1", [o], |r| {
+            Ok(crate::OpeningSpec {
+                along: r.get(0)?,
+                width: r.get(1)?,
+                sill: r.get(2)?,
+                height: r.get(3)?,
+                kind: r.get(4)?,
+            })
+        })?;
+        inv = crate::opening_comp::sync_fill(db, o, &spec)?.then(inv);
+        *m = Member::Opening(o);
+    }
+    Ok(beside.close(db)?.then(inv))
+}
+
+fn same_type(db: &Connection, a: i64, b: i64) -> Result<bool, Error> {
+    let sql = "SELECT a.ctype=b.ctype FROM comp a, comp b WHERE a.id=?1 AND b.id=?2";
+    Ok(db.query_row(sql, [a, b], |r| r.get(0)).optional()?.unwrap_or(false))
 }
 
 fn check(n: usize, mode: DistMode) -> Result<(), Error> {
@@ -525,14 +676,17 @@ fn write_rule(
 type Filled = (Vec<Member>, Vec<(usize, SlotConflict)>, Inv);
 
 /// Fills slots: existing members stay in their slots, free conflict-free slots
-/// get copies of the template. Returns the members and skips.
+/// get copies of the template, an opening with its door or window. Returns the members and skips.
+/// `open` is the group instance being edited.
 fn fill(
     db: &Connection,
+    open: Option<i64>,
     keep: &[Member],
     template: Member,
     slots: &[Slot],
 ) -> Result<Filled, Error> {
     let (mut ms, mut skipped, mut inv) = (vec![], vec![], Inv::default());
+    let mut beside = Snapshots::with_marks(Default::default());
     for (i, s) in slots.iter().enumerate() {
         let have = keep.get(i).copied().unwrap_or(Member::Empty);
         if have != Member::Empty {
@@ -547,11 +701,23 @@ fn fill(
         let m = match template {
             Member::Opening(id) => {
                 let n = duplicate(db, "opening", id)?;
+                crate::modify::copy_beside(db, &mut beside, "opening", id, n)?;
+                crate::groups::copy_joins(db, &mut beside, open, ("opening", id), ("opening", n))?;
                 inv = inv.delete("opening", "id", n);
+                if let Some(c) = fill_of(db, id)? {
+                    let nc = duplicate(db, "comp", c)?;
+                    crate::modify::copy_beside(db, &mut beside, "comp", c, nc)?;
+                    crate::groups::copy_joins(db, &mut beside, open, ("comp", c), ("comp", nc))?;
+                    // an older file may hold a link of a deleted opening whose id came back
+                    db.execute("INSERT OR REPLACE INTO opening_comp(opening, comp) VALUES (?1,?2)", params![n, nc])?;
+                    inv = inv.delete("opening_comp", "opening", n).delete("comp", "id", nc);
+                }
                 Member::Opening(n)
             }
             Member::Comp(id) => {
                 let n = duplicate(db, "comp", id)?;
+                crate::modify::copy_beside(db, &mut beside, "comp", id, n)?;
+                crate::groups::copy_joins(db, &mut beside, open, ("comp", id), ("comp", n))?;
                 inv = inv.delete("comp", "id", n);
                 Member::Comp(n)
             }
@@ -559,7 +725,7 @@ fn fill(
         };
         ms.push(m);
     }
-    Ok((ms, skipped, inv))
+    Ok((ms, skipped, beside.close(db)?.then(inv)))
 }
 
 impl Model {
@@ -571,7 +737,7 @@ impl Model {
         mode: DistMode,
     ) -> Result<(i64, f64, Vec<Slot>), Error> {
         check(n, mode)?;
-        let m = source(src)?;
+        let m = member_of(&self.db, src)?;
         let (wall, _, width) = member_geom(&self.db, m)?
             .ok_or_else(|| Error::Invalid("distribute: element has no host wall".into()))?;
         let len = wall_len(&self.db, wall)?.unwrap_or(0.0);
@@ -582,7 +748,7 @@ impl Model {
         Ok((
             wall,
             width,
-            layout(len, width, n, mode, &others(&self.db, wall, &skip)?),
+            layout(len, width, n, mode, &others(&self.db, wall, &skip, &[m])?),
         ))
     }
 
@@ -597,7 +763,7 @@ impl Model {
         link: bool,
     ) -> Result<Distribution, Error> {
         check(n, mode)?;
-        let m = source(src)?;
+        let m = member_of(&self.db, src)?;
         if rule_of(&self.db, m)?.is_some() {
             return Err(Error::Invalid(
                 "element is already distributed: edit the distribution instead".into(),
@@ -609,7 +775,8 @@ impl Model {
                 "distribute: no free slot on the wall".into(),
             ));
         };
-        self.op("wall_distribute", |db| {
+        let open = self.edited_group();
+        let out = self.op("wall_distribute", |db| {
             let mut inv = match m {
                 Member::Opening(id) => Inv::default().restore(db, "opening", "id", id)?,
                 Member::Comp(id) => Inv::default().restore(db, "comp", "id", id)?,
@@ -617,7 +784,7 @@ impl Model {
             };
             let mut keep = vec![Member::Empty; n];
             keep[first] = m;
-            let (ms, skipped, i2) = fill(db, &keep, m, &slots)?;
+            let (ms, skipped, i2) = fill(db, open, &keep, m, &slots)?;
             inv = i2.then(inv);
             let rule = if link {
                 let id = write_rule(db, None, wall, &ms, mode)?;
@@ -627,16 +794,7 @@ impl Model {
                 None
             };
             // placement snapshots go first: undo restores the intermediate state, then the original
-            let inv = place(
-                db,
-                Inv::default(),
-                rule.unwrap_or(0),
-                wall,
-                &ms,
-                mode,
-                width,
-            )?
-            .then(inv);
+            let inv = place_under(db, rule.unwrap_or(0), wall, &ms, mode, width)?.then(inv);
             Ok((
                 Distribution {
                     rule,
@@ -646,12 +804,17 @@ impl Model {
                 wall,
                 inv,
             ))
-        })
+        });
+        self.loose_copies.extend(crate::groups::drain_loose_copies(&self.db));
+        out
     }
 
     /// The linked distribution that contains the element.
     pub fn distribution_of(&self, t: Target) -> Result<Option<DistRule>, Error> {
-        let Ok(m) = source(t) else { return Ok(None) };
+        if source(t).is_err() {
+            return Ok(None);
+        }
+        let m = member_of(&self.db, t)?;
         let Some(mut r) = rule_of(&self.db, m)? else {
             return Ok(None);
         };
@@ -685,16 +848,35 @@ impl Model {
                 keep[0] = tail.remove(k);
             }
         }
-        let template = *keep
-            .iter()
-            .find(|m| **m != Member::Empty)
-            .ok_or_else(|| Error::Invalid("distribution has no members".into()))?;
-        let (_, width, _) = member_geom(&self.db, template)?
-            .ok_or_else(|| Error::Invalid("distribution member lost its wall".into()))?;
+        if keep.iter().all(|m| *m == Member::Empty) {
+            return Err(Error::Invalid("distribution has no members".into()));
+        }
         let len = wall_len(&self.db, r.wall)?.unwrap_or(0.0);
-        self.op("wall_distribute_edit", |db| {
-            let mut inv = Inv::default().restore(db, "constraint_rule", "id", rule)?;
+        let open = self.edited_group();
+        let out = self.op("wall_distribute_edit", |db| {
+            let inv = Inv::default().restore(db, "constraint_rule", "id", rule)?;
+            let mut keep = keep.clone();
+            let inv = make_whole(db, open, &mut keep, &r.members)?.then(inv);
+            let template = *keep
+                .iter()
+                .find(|m| matches!(m, Member::Opening(_)))
+                .or_else(|| keep.iter().find(|m| **m != Member::Empty))
+                .ok_or_else(|| Error::Invalid("distribution has no members".into()))?;
+            let (_, width, _) = member_geom(db, template)?
+                .ok_or_else(|| Error::Invalid("distribution member lost its wall".into()))?;
+            let own = [&r.members[..], &keep[..]].concat();
+            let mut slots = layout(len, width, n, mode, &others(db, r.wall, &own, &keep)?);
+            for (i, s) in slots.iter_mut().enumerate() {
+                // own members do not block their own slots: `place` checks conflicts
+                if keep.get(i).is_some_and(|m| *m != Member::Empty) {
+                    s.conflict = None;
+                }
+            }
+            // new members before the tail goes: a copy never gets the id of a removed one
+            let (ms, _, i2) = fill(db, open, &keep, template, &slots)?;
+            let mut inv = i2.then(inv);
             for &m in &tail {
+                unpinned(db, m)?;
                 match m {
                     Member::Opening(id) => {
                         inv = inv.restore(db, "opening", "id", id)?;
@@ -708,19 +890,12 @@ impl Model {
                     Member::Empty => {}
                 }
             }
-            let mut slots = layout(len, width, n, mode, &others(db, r.wall, &keep)?);
-            for (i, s) in slots.iter_mut().enumerate() {
-                // own members do not block their own slots: `place` checks conflicts
-                if keep.get(i).is_some_and(|m| *m != Member::Empty) {
-                    s.conflict = None;
-                }
-            }
-            let (ms, _, i2) = fill(db, &keep, template, &slots)?;
-            let inv = i2.then(inv);
             write_rule(db, Some(rule), r.wall, &ms, mode)?;
-            let inv = place(db, Inv::default(), rule, r.wall, &ms, mode, width)?.then(inv);
+            let inv = place_under(db, rule, r.wall, &ms, mode, width)?.then(inv);
             Ok(((), r.wall, inv))
-        })
+        });
+        self.loose_copies.extend(crate::groups::drain_loose_copies(&self.db));
+        out
     }
 
     /// Break the link: members stay in place, the rule is removed.

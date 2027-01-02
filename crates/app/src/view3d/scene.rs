@@ -8,7 +8,7 @@
 //! goes to a cancellable background thread (without threads: a slice of every frame) and the last
 //! result, moved onto the plane, stays meanwhile.
 
-use super::{cutlines, sel_category, Nav, CATS};
+use super::{cutlines, sel_category, Nav, CATS, CAT_NO};
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
 use crate::ui_kit::Tokens;
@@ -263,18 +263,16 @@ fn rgb(c: egui::Color32) -> [u8; 3] {
     [c.r(), c.g(), c.b()]
 }
 
-/// Category index for a vertex tag (1… by `CATS`; 0 — outside the rules).
+/// Category number for a vertex tag (`CAT_NO`; 0 — outside the rules).
 pub fn cat_index(cat: &str) -> u8 {
-    CATS.iter()
-        .position(|c| *c == cat)
-        .map_or(0, |i| i as u8 + 1)
+    CATS.iter().position(|c| *c == cat).map_or(0, |i| CAT_NO[i])
 }
 
 /// Name of the category number `i` in the view's rules; None outside them.
 pub fn cat_name(i: u8) -> Option<&'static str> {
     match i {
         super::focus::CAT_EQUIPMENT | super::focus::CAT_SMALL => Some("other"),
-        _ => CATS.get(usize::from(i).checked_sub(1)?).copied(),
+        _ => CAT_NO.iter().position(|n| *n == i).map(|k| CATS[k]),
     }
 }
 
@@ -286,7 +284,7 @@ fn cat_no(ed: &Editor, element: u32, tag: u32) -> u8 {
     if own != 0 && tag & 0x8000_0000 == 0 {
         return own as u8;
     }
-    let lost = element == crate::editor::levels::OTHER_LEVEL && tag & 0xC000_0000 == 0x4000_0000;
+    let lost = crate::scene_ids::is_away(element) && tag & 0xC000_0000 == 0x4000_0000;
     cat_index(if lost { "other" } else { element_category(ed, element, tag) })
 }
 
@@ -297,7 +295,8 @@ pub fn mesh_category(ed: &Editor, m: &SceneMesh) -> &'static str {
 
 fn element_category(ed: &Editor, element: u32, tag: u32) -> &'static str {
     use crate::scene_ids::{range_of, EXT_BASE, EXT_END};
-    // some 3D providers (roofs, columns, structure, edges) and terrain are not "walls" by tag
+    // terrain and what the 3D providers draw are not "walls" by tag; roofs, stairs and structure
+    // carry their number (`scene3d::rule_cat`)
     if (EXT_BASE..=EXT_END).contains(&element) || range_of(element) == Some("topo") {
         return "other";
     }
@@ -370,7 +369,7 @@ pub(crate) struct Paint {
 impl Paint {
     /// The wall or slab a body of another storey belongs to: its element number does not say.
     fn of_storey(&mut self, ed: &Editor, base: &Scene, item: Item, element: u32) -> Option<Sel> {
-        if element != crate::editor::levels::OTHER_LEVEL || item.inst != fill::NO_INST {
+        if !crate::scene_ids::is_away(element) || item.inst != fill::NO_INST {
             return None;
         }
         let storeys = &mut self.storeys;
@@ -1034,6 +1033,16 @@ impl Deco {
         keep
     }
 
+    /// Categories of these elements by their bodies in the base scene.
+    fn cats_of(&self, els: &[u32]) -> HashMap<u32, &'static str> {
+        let Some(base) = self.base.as_ref().filter(|_| !els.is_empty()) else {
+            return HashMap::new();
+        };
+        let want: std::collections::HashSet<u32> = els.iter().copied().collect();
+        let bodies = base.meshes.iter().zip(&self.base_cats).filter(|(m, _)| want.contains(&m.element));
+        bodies.filter_map(|(m, c)| Some((m.element, cat_name(*c)?))).collect()
+    }
+
     /// Fill step for the cut (nothing cut, no fills); sets `caps_stale`.
     pub(crate) fn step_caps(
         &mut self,
@@ -1159,12 +1168,15 @@ pub fn poche_of(t: &Tokens) -> [[u8; 3]; 7] {
 /// "Elements not filled in the section: N", bottom left of the 3D view; a click selects them.
 pub(crate) fn unfilled_notice(ui: &egui::Ui, rect: egui::Rect, nav: &Nav, ed: &mut Editor) {
     let els = on_screen(nav, ed, nav.deco.unfilled());
+    let place = egui::Id::new("layout.v3d_unfilled");
+    ui.data_mut(|d| d.insert_temp(place, None::<egui::Rect>));
     if els.is_empty() || nav.deco.busy() {
         return;
     }
     let text = crate::tr("v3d.caps.unfilled", &[("n", &els.len().to_string())]);
-    egui::Area::new(ui.id().with("caps_unfilled"))
-        .fixed_pos(rect.left_bottom() + egui::vec2(8.0, -8.0))
+    let floor = left_floor(ui.ctx(), rect);
+    let r = egui::Area::new(ui.id().with("caps_unfilled"))
+        .fixed_pos(egui::pos2(rect.left() + 8.0, floor - 8.0))
         .pivot(egui::Align2::LEFT_BOTTOM)
         .order(egui::Order::Middle)
         .constrain_to(rect)
@@ -1182,15 +1194,26 @@ pub(crate) fn unfilled_notice(ui: &egui::Ui, rect: egui::Rect, nav: &Nav, ed: &m
                 ed.selection = sels;
             }
         });
+    ui.data_mut(|d| d.insert_temp(place, Some(r.response.rect)));
+}
+
+/// Where the left bottom corner of 3D is free: above the panel of the box and the notice.
+pub(crate) fn left_floor(ctx: &egui::Context, rect: egui::Rect) -> f32 {
+    ["layout.v3d_box", "layout.v3d_unfilled"]
+        .iter()
+        .filter_map(|k| ctx.data(|d| d.get_temp::<Option<egui::Rect>>(egui::Id::new(*k))).flatten())
+        .filter(|r| rect.expand(1.0).contains_rect(*r))
+        .fold(rect.bottom(), |y, r| y.min(r.top()))
 }
 
 /// Without the elements the view hides.
 pub(crate) fn on_screen(nav: &Nav, ed: &Editor, mut els: Vec<u32>) -> Vec<u32> {
+    let cats = nav.deco.cats_of(&els);
     els.retain(|&e| {
         let hidden = ed.sel_of_element(e).is_some_and(|s| {
             nav.view_hidden.contains(&s) || nav.view_hidden.contains(&ed.whole(s))
         });
-        !hidden && nav.cat_visible(element_category(ed, e, 0))
+        !hidden && nav.cat_visible(cats.get(&e).copied().unwrap_or_else(|| element_category(ed, e, 0)))
     });
     els
 }

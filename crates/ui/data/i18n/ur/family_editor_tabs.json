@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "یہ آرگیومنٹ کسی مستوی سے مقفل نہیں: کھولنے کو کچھ نہیں۔",
+ "fe.ref.unresolved": "مستوی {name} کی جگہ معلوم نہیں: پہلے فیملی درست کریں۔ کچھ تبدیل نہیں ہوا۔",
  "cmd.mgr.family_editor": "فیملی ایڈیٹر",
  "cmd.mgr.family_new": "نئی فیملی",
  "cmd.mgr.family_flex": "فلیکس فیملی",

@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "지붕, 바닥 또는 레벨에 부착하지 않고 복사한 벽(높이 유지): {n}",
+ "modify_ops.loose_group": "그룹 {name}의 복사본은 그룹이 아니라 개별 요소입니다: 다른 벽에도 걸친 몰딩처럼 복사하지 않은 요소에도 속한 부분은 복사되지 않았습니다",
  "modify_ops.op.done": "{op}: 완료",
+ "modify_ops.loose_copies": "그룹 {name}: 새 문과 창은 그룹에 속하지 않은 요소입니다. 추가하려면 그룹을 편집하세요",
  "modify_ops.op.failed": "작업이 적용되지 않음: {why}",
  "modify_ops.op.select_first": "먼저 요소를 선택하십시오",
  "modify_ops.op.nothing_selected": "선택된 항목 없음",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "커튼월을 선택하십시오",
  "modify_ops.con.refused": "편집 취소: {why}. 고정을 제거(배지 클릭)하거나 값을 바꾸십시오",
  "modify_ops.con.breaks": "편집하면 제약 조건이 깨집니다",
+ "modify_ops.con.needs_straight": "“{rule}”에는 직선이 필요하지만 {line}이(가) 호가 됩니다",
+ "modify_ops.con.would_collapse": "{line}의 길이가 없어집니다",
  "modify_ops.con.added": "{title}: 추가됨",
  "modify_ops.con.removed": "제약 조건이 제거되었습니다",
  "modify_ops.con.lock_length": "길이 고정",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "절단 지점이 끝에 있습니다. 선 위의 점을 지정하세요",
  "modify_ops.line.bend": "절단 지점이 꺾임 또는 수직 부분에 있습니다",
  "modify_ops.line.mep_joined": "이 끝은 구간 {what}에 결합되어 있습니다. 먼저 분리하세요",
- "modify_ops.line.mep_tap": "구간 {what}이(가) 제거될 부분에서 갈라집니다"
+ "modify_ops.line.mep_tap": "구간 {what}이(가) 제거될 부분에서 갈라집니다",
+ "modify_ops.line.unite_line": "{what}: 첫 조각과 같은 직선이나 원 위에 있지 않습니다",
+ "modify_ops.line.unite_overlap": "{what}: 다른 조각과 겹치거나 그 사이에 있습니다",
+ "modify_ops.line.unite_circle": "조각을 합치면 원이 닫힙니다",
+ "modify_ops.line.unite_type": "{what}: 벽 유형이 다릅니다",
+ "modify_ops.line.unite_height": "{what}: 레벨, 하단 또는 높이가 다릅니다",
+ "modify_ops.line.unite_side": "{what}: 위치선이나 기울기가 다르거나 레이어 방향이 반대입니다",
+ "modify_ops.line.unite_top": "{what}: 상단이나 입면의 모양 또는 부착이 다릅니다",
+ "modify_ops.line.unite_state": "{what}: 다른 단계, 옵션 또는 그룹에 속합니다",
+ "modify_ops.line.unite_carries": "{what}: 철근, 하중, 기초 또는 몰딩이 다릅니다",
+ "modify_ops.level_ended": "다른 레벨이 활성화되어 명령이 종료되었습니다"
 }

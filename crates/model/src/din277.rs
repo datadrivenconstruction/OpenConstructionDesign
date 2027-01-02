@@ -104,7 +104,7 @@ impl Din277 {
             "work" => Self::Nuf2,
             "circulation" => Self::Vf,
             "technical" => Self::Tf,
-            "balcony" | "loggia" | "terrace" | "external" => return None,
+            "balcony" | "loggia" | "terrace" | "external" | crate::area_std::OPEN => return None,
             _ => Self::Nuf7,
         })
     }
@@ -245,6 +245,8 @@ pub struct AreaLevel {
     pub uncounted: usize,
     /// Gross floor area, to the outside of the outer walls; None: no closed outline.
     pub bgf: Option<f64>,
+    /// NRF of the storeys in a total that have no closed outline, so no BGF.
+    pub no_outline: f64,
 }
 
 impl AreaLevel {
@@ -263,13 +265,14 @@ impl AreaLevel {
     }
     /// Construction area: BGF less NRF, never below zero.
     pub fn kgf(&self) -> Option<f64> {
-        self.bgf.map(|b| (b - self.nrf()).max(0.0))
+        self.bgf.map(|b| (b - (self.nrf() - self.no_outline)).max(0.0))
     }
     fn add(&mut self, o: &AreaLevel) {
         for (a, b) in self.by_cat.iter_mut().zip(o.by_cat) {
             *a += b;
         }
         self.rooms += o.rooms;
+        self.no_outline += if o.bgf.is_none() { o.nrf() } else { o.no_outline };
         self.guessed += o.guessed;
         self.uncounted += o.uncounted;
         self.bgf = match (self.bgf, o.bgf) {
@@ -350,6 +353,11 @@ impl Model {
         let off = self.not_counted()?;
         let mut rooms = self.area_rooms(None)?;
         rooms.retain(|r| !crate::left_out(&off, "room", r.room));
+        let mut open = vec![];
+        for (level, _, _) in self.level_list()? {
+            open.extend(crate::area_std::open_rooms(self, level)?.into_iter().map(|o| o.0));
+        }
+        rooms.retain(|r| !open.contains(&r.room));
         let mut rep = AreaPlanReport::default();
         for (level, name, elevation) in self.level_list()? {
             let mine: Vec<&AreaRoom> = rooms.iter().filter(|r| r.level == level).collect();
@@ -377,7 +385,7 @@ impl Model {
 }
 
 /// `room_qty.rings`: JSON [[[x, y], ...], ...]; an unreadable value gives no rings.
-fn parse_rings(s: Option<&str>) -> Vec<Vec<(f64, f64)>> {
+pub(crate) fn parse_rings(s: Option<&str>) -> Vec<Vec<(f64, f64)>> {
     let Some(v) = s.and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok()) else {
         return vec![];
     };

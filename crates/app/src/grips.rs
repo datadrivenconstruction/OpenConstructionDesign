@@ -111,6 +111,8 @@ pub enum Role {
     /// Head of a sloped slab's arrow (from its tail, the pivot): turns the rise toward the cursor; the
     /// rise per m stays.
     SlopeHead,
+    /// Inner vertical grid line of a curtain wall.
+    GridLine(u32),
 }
 
 /// Plan length of a slab's slope arrow, m.
@@ -151,6 +153,8 @@ pub fn mesh_center(m: &Model, id: i64) -> Result<V2, Error> {
 /// The element's new state after a grip drag.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Change {
+    /// A curtain grid with one line moved, and where that line now stands in plan.
+    GridLine(i64, Box<ddc_geom::curtain_edit::CurtainEdit>, Vec<V2>),
     Wall(i64, V2, V2),
     Slab(i64, Vec<V2>, Vec<Vec<(f64, f64)>>),
     Ceiling(i64, CeilingSpec),
@@ -413,22 +417,15 @@ fn railing_host(m: &Model, id: i64) -> Result<Option<(i64, usize)>, Error> {
     Ok(st.map(|s| (s, side.unwrap_or(0).clamp(0, 1) as usize)))
 }
 
-/// Midpoint of a stair railing edge and the side sign (+1 is right of the climb direction).
+/// Top of the first flight on the edge of a stair railing and the side sign (+1 is right of the climb
+/// direction). Farther on, the edge of an L or U stair moves with the width of two flights.
 fn railing_edge(m: &Model, stair: i64, side: usize) -> Result<(V2, f64), Error> {
-    let s = m.stair(stair)?;
     let paths = m.stair_layout(stair)?.edge_paths();
     let p = &paths[side];
     let q = p
-        .get(p.len() / 2)
+        .get(1)
         .ok_or_else(|| Error::Invalid("stair railing has no path".into()))?;
-    let at = v2(q.x, q.y);
-    let o = pv(s.origin);
-    let sign = if (at - o).dot(right(polar(s.angle, 1.0))) >= 0.0 {
-        1.0
-    } else {
-        -1.0
-    };
-    Ok((at, sign))
+    Ok((v2(q.x, q.y), if side == 1 { 1.0 } else { -1.0 }))
 }
 
 /// The flight edge on side `sign` moves outward by `delta`, the opposite one stays.
@@ -443,14 +440,37 @@ fn stair_edge(s: &mut StairSpec, sign: f64, delta: f64) -> Result<(), Error> {
     Ok(())
 }
 
+/// Plan direction in which a size grip of a stair, of its railing or of a ramp works.
+pub(crate) fn size_dir(m: &Model, g: &Grip) -> Option<V2> {
+    let stair = match g.kind {
+        Kind::Ramp if g.role == Role::Width => {
+            return crate::elem::struct_grips::ramp_side(&m.ramp(g.id).ok()?).map(|x| x.1);
+        }
+        Kind::Stair => g.id,
+        Kind::Railing => railing_host(m, g.id).ok()??.0,
+        _ => return None,
+    };
+    let u = polar(m.stair(stair).ok()?.angle, 1.0);
+    match g.role {
+        Role::Run | Role::Landing | Role::LandingDepth => Some(u),
+        Role::Width => Some(right(u)),
+        _ => None,
+    }
+}
+
+/// Layout of a stair or of what stands in for it, to hold its grips.
+fn drawn_stair(m: &Model, s: &StairSpec) -> Result<ddc_geom::stair::Stair, Error> {
+    m.stair_drawn_as(s)?.ok_or_else(bad)
+}
+
 /// Landing depth and the first flight's riser count (L/U); a straight stair gives None.
-fn landing_of(m: &Model, id: i64, s: &StairSpec) -> Result<Option<(f64, usize, f64)>, Error> {
+fn landing_of(m: &Model, s: &StairSpec) -> Result<Option<(f64, usize, f64)>, Error> {
     let depth = match s.shape {
         StairShape::Straight | StairShape::Spiral { .. } => return Ok(None),
         StairShape::L { .. } => s.width,
         StairShape::U { .. } => s.landing,
     };
-    let l = m.stair_layout(id)?;
+    let l = drawn_stair(m, s)?;
     let k1 = l.flights.first().map(|f| f.risers).unwrap_or(2);
     Ok(Some((depth, k1, l.tread)))
 }
@@ -550,18 +570,21 @@ pub fn grips_in(m: &Model, kind: Kind, id: i64, view: &str) -> Result<Vec<Grip>,
         }
         Kind::Stair => {
             let s = m.stair(id)?;
-            let l = m.stair_layout(id)?;
             let o = pv(s.origin);
             out.push(g(Role::Move, o));
             out.push(g(Role::Rotate, o - polar(s.angle, ARM)));
-            let run = l.tread * (l.risers.saturating_sub(1)) as f64;
-            out.push(g(Role::Run, o + polar(s.angle, run)));
+            // one nothing can be drawn for is still moved and turned
+            let Some(l) = m.stair_drawn_as(&s)? else { return Ok(out) };
             let u = polar(s.angle, 1.0);
-            out.push(g(
-                Role::Width,
-                o + right(u) * (s.width / 2.0) + u * (l.tread / 2.0),
-            ));
-            if let Some((depth, k1, t)) = landing_of(m, id, &s)? {
+            // a spiral has no flight: its size is radius, core and turn
+            if let Some(f) = l.flights.first() {
+                out.push(g(Role::Run, o + u * (l.tread * f.treads() as f64)));
+                out.push(g(
+                    Role::Width,
+                    o + right(u) * (s.width / 2.0) + u * (l.tread / 2.0),
+                ));
+            }
+            if let Some((depth, k1, t)) = landing_of(m, &s)? {
                 let l1 = t * (k1 - 1) as f64;
                 out.push(g(Role::Landing, o + u * (l1 + depth / 2.0)));
                 if matches!(s.shape, StairShape::U { .. }) {
@@ -570,6 +593,8 @@ pub fn grips_in(m: &Model, kind: Kind, id: i64, view: &str) -> Result<Vec<Grip>,
             }
         }
         Kind::Railing => match railing_host(m, id)? {
+            // no width to drag on a spiral
+            Some((st, _)) if matches!(m.stair(st)?.shape, StairShape::Spiral { .. }) => {}
             Some((st, side)) => {
                 let (at, _) = railing_edge(m, st, side)?;
                 out.push(g(Role::Width, at));
@@ -639,6 +664,9 @@ pub fn grips_in(m: &Model, kind: Kind, id: i64, view: &str) -> Result<Vec<Grip>,
             out.push(g(Role::Move, mid(a, b)));
             if s.bulge != 0.0 {
                 out.push(g(Role::Bulge, edge_mid(a, b, s.bulge)));
+            }
+            for (k, p) in crate::elem::curtain::line_grips(m, id) {
+                out.push(g(Role::GridLine(k), p));
             }
         }
         Kind::Footing
@@ -850,6 +878,10 @@ fn stretch(a: &mut (f64, f64), b: &mut (f64, f64), profile: &mut [(f64, f64)], e
 pub fn compute(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
     let c = compute_raw(m, g, to)?;
     check(&c)?;
+    // said while dragging, not only on release
+    if let Change::Stair(id, s) = &c {
+        m.stair_may_become(*id, s)?;
+    }
     Ok(c)
 }
 
@@ -1006,8 +1038,8 @@ fn compute_raw(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
                     s.angle = d.y.atan2(d.x);
                 }
                 Role::Run => {
-                    let l = m.stair_layout(id)?;
-                    let n = l.risers.saturating_sub(1).max(1) as f64;
+                    let l = drawn_stair(m, &s)?;
+                    let n = l.flights.first().map_or(1, |f| f.treads()).max(1) as f64;
                     let run = (to - o).dot(polar(s.angle, 1.0));
                     if run <= 1e-3 {
                         return Err(Error::Invalid("stair run must be > 0".into()));
@@ -1019,8 +1051,9 @@ fn compute_raw(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
                     stair_edge(&mut s, 1.0, (to - g.pos).dot(rt))?;
                 }
                 Role::Landing => {
-                    let (depth, _, t) = landing_of(m, id, &s)?.ok_or_else(bad)?;
-                    let n = m.stair_layout(id)?.risers;
+                    let (depth, _, t) = landing_of(m, &s)?.ok_or_else(bad)?;
+                    // its own count, also where the stand-in has another
+                    let n = (m.stair_rise(id)? / s.max_riser - 1e-9).ceil().max(1.0) as usize;
                     let proj = (to - o).dot(polar(s.angle, 1.0));
                     let k1 = (((proj - depth / 2.0) / t).round() + 1.0).max(2.0) as usize;
                     let k1 = k1.min(n.saturating_sub(2)).max(2);
@@ -1032,7 +1065,7 @@ fn compute_raw(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
                     }
                 }
                 Role::LandingDepth => {
-                    let (_, k1, t) = landing_of(m, id, &s)?.ok_or_else(bad)?;
+                    let (_, k1, t) = landing_of(m, &s)?.ok_or_else(bad)?;
                     let l1 = t * (k1 - 1) as f64;
                     let depth = (to - o).dot(polar(s.angle, 1.0)) - l1;
                     if depth < 0.3 {
@@ -1137,6 +1170,14 @@ fn compute_raw(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
                         Err(ArcError::NoCircle | ArcError::Straight) => 0.0,
                         Err(e) => return Err(degenerate(&format!("curtain wall arc: {e}"))),
                     };
+                }
+                Role::GridLine(k) => {
+                    let axis = crate::elem::curtain::grid_of(m, id)?.0;
+                    let at = axis.param_of(to);
+                    let (axis, e, _) = crate::elem::curtain::dragged_line(m, id, true, k as usize, at)?;
+                    let s = e.u[k as usize];
+                    let (p, n) = (axis.point_at(s), axis.left_at(s) * 0.25);
+                    return Ok(Change::GridLine(id, Box::new(e), vec![p - n, p + n]));
                 }
                 _ => return Err(bad()),
             }
@@ -1267,13 +1308,18 @@ pub fn delete_vertex(m: &mut Model, kind: Kind, id: i64, i: usize) -> Result<(),
 
 /// The outline of a pending change and, for a wall end, the walls that follow it.
 pub(crate) fn preview_of(m: &Model, c: &Change) -> Vec<Vec<V2>> {
+    if let Change::Stair(_, s) = c {
+        if let Ok(Some(l)) = m.stair_drawn_as(s) {
+            return l.plan(f64::MAX).outline.into_iter().map(|r| r.iter().chain(r.first()).copied().collect()).collect();
+        }
+    }
     let mut out = outline(c);
     // a flip writes the same axis turned round: nothing follows it
     if let Change::Wall(id, a, b) = c {
         if wall_axis(m, *id).ok() == Some((*b, *a)) {
             return out;
         }
-        // a refusal shows on release; the pulled wall is drawn either way
+        // the refusal is said beside it; the pulled wall is drawn either way
         if let Ok(axes) = m.reshape_preview(*id, p2(*a), p2(*b)) {
             out.extend(axes.iter().skip(1).map(|&(_, a, b)| vec![v2(a.0, a.1), v2(b.0, b.1)]));
         }
@@ -1290,6 +1336,7 @@ pub fn write(m: &mut Model, c: &Change) -> Result<(), Error> {
             }
             m.reshape_wall(*id, p2(*a), p2(*b)).map(drop)
         }
+        Change::GridLine(id, e, _) => m.save_curtain_edit(*id, e),
         Change::Slab(id, ring, holes) => {
             let o: Vec<(f64, f64)> = ring.iter().map(|&p| p2(p)).collect();
             m.set_slab_boundary(*id, &o, holes)
@@ -1395,6 +1442,7 @@ pub fn outline(c: &Change) -> Vec<Vec<V2>> {
         Change::Mep(_, s) => vec![s.points.iter().map(|q| v2(q.0, q.1)).collect()],
         Change::Opening(_, _, _, a, b) | Change::Reveal(_, _, a, b) => vec![vec![*a, *b]],
         Change::Mesh(_, _, at) => cross(*at, 0.0),
+        Change::GridLine(_, _, l) => vec![l.clone()],
         Change::Curtain(_, s) | Change::CurtainShift(_, _, s) => {
             curtain_line(pv(s.a), pv(s.b), s.bulge)
         }
@@ -1433,6 +1481,7 @@ fn curtain_line(a: V2, b: V2, bulge: f64) -> Vec<Vec<V2>> {
 /// Grip anchor point for the main temporary dimension (length, shift, parameter offset).
 fn anchor(m: &Model, g: &Grip) -> Result<Option<V2>, Error> {
     Ok(match (&g.kind, &g.role) {
+        (Kind::Curtain, Role::GridLine(k)) => crate::elem::curtain::line_anchor(m, g.id, *k),
         (Kind::Wall, Role::End(k))
         | (Kind::Curtain, Role::End(k))
         | (Kind::RefPlane, Role::End(k))
@@ -1460,9 +1509,13 @@ fn anchor(m: &Model, g: &Grip) -> Result<Option<V2>, Error> {
             }
             None => None,
         },
+        (Kind::Ramp, Role::Width) => {
+            let s = m.ramp(g.id)?;
+            crate::elem::struct_grips::ramp_side(&s).map(|(_, n)| g.pos - n * s.width)
+        }
         (Kind::Stair, Role::LandingDepth) => {
             let s = m.stair(g.id)?;
-            let (_, k1, t) = landing_of(m, g.id, &s)?.ok_or_else(bad)?;
+            let (_, k1, t) = landing_of(m, &s)?.ok_or_else(bad)?;
             Some(pv(s.origin) + polar(s.angle, t * (k1 - 1) as f64))
         }
         (Kind::Beam, Role::Z(k)) => {
@@ -1565,6 +1618,7 @@ pub fn apply_value(m: &mut Model, g: &Grip, d: &TempDim, value: f64) -> Result<(
     // the dimension runs from reference a to grip b: place b so the length becomes value
     let to = crate::grips_size::retarget(m, g, d, value)
         .or_else(|| crate::grips_opening::retarget(m, g, d, value))
+        .or_else(|| crate::elem::curtain::line_retarget(m, g, d.a, value))
         .unwrap_or_else(|| d.retarget(value));
     apply(m, g, to)
 }
@@ -1756,13 +1810,15 @@ fn build_visible(ed: &crate::editor::Editor) -> Vec<Grip> {
 /// [`build_visible`] cached per (selection, focus, [`Stamp`]): hover, press and drag frames
 /// read no model rows once the list is built.
 pub fn visible(ed: &crate::editor::Editor) -> Vec<Grip> {
-    let key: CacheKey = (ed.selection.clone(), ed.grip.focus.clone(), stamp(ed));
+    let at = stamp(ed);
     let mut slot = ed.grip.cache.slot.lock().unwrap_or_else(|e| e.into_inner());
+    // compared in place: a copy of a large selection on every cursor move is what this saves
     if let Some((k, gs)) = slot.as_ref() {
-        if *k == key {
+        if k.0 == ed.selection && k.1 == ed.grip.focus && k.2 == at {
             return gs.clone();
         }
     }
+    let key: CacheKey = (ed.selection.clone(), ed.grip.focus.clone(), at);
     let gs = build_visible(ed);
     ed.grip.cache.builds.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     *slot = Some((key, gs.clone()));
@@ -2020,6 +2076,13 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
                 return false;
             };
             if (a.now - a.grip.pos).len() > 1e-9 {
+                if a.grip.role == Role::Move {
+                    if let Some(why) = crate::clip_tools::lone_selected(ed, &ed.selection) {
+                        ed.say(crate::status::Severity::Refusal, why);
+                        ed.grip.snaps.clear();
+                        return true;
+                    }
+                }
                 let (g, to) = (a.grip.clone(), a.now);
                 let f = OpFn(Arc::new(move |m: &mut Model| apply(m, &g, to)));
                 commit(ed, a.grip, f);
@@ -2130,6 +2193,10 @@ pub fn nudge(ed: &mut crate::editor::Editor, dx: i32, dy: i32, shift: bool) -> b
         .collect();
     if ts.is_empty() {
         return false;
+    }
+    if let Some(why) = crate::clip_tools::lone_selected(ed, &ed.selection) {
+        ed.say(crate::status::Severity::Refusal, why);
+        return true;
     }
     let step = ed.tool.grid.max(1e-6) * if shift { 10.0 } else { 1.0 };
     nudge_by(ed, ts, (f64::from(dx) * step, f64::from(dy) * step), &|ts, t| {
@@ -2338,6 +2405,27 @@ fn pulled(
     Some((crate::angle_aid::settle(from, p, &lines, grid, t.radius), axis, step))
 }
 
+/// Why the release of a pulled or bent wall would be refused, for the drag to say it.
+pub(crate) fn pull_refused(m: &Model, c: &Change) -> Result<(), Error> {
+    match c {
+        // a flip keeps the axis
+        Change::Wall(id, a, b) if wall_axis(m, *id)? != (*b, *a) => m.reshape_preview(*id, p2(*a), p2(*b)).map(drop),
+        Change::WallBulge(id, _, _, bu) => m.may_bend(*id, *bu),
+        _ => Ok(()),
+    }
+}
+
+/// Plan lines of the runs that follow a dragged run or device.
+fn followers(m: &Model, c: &Change) -> Result<Vec<Vec<V2>>, Error> {
+    pull_refused(m, c)?;
+    let g = match c {
+        Change::Mep(id, s) => m.mep_follow_ghosts_run(*id, s)?,
+        Change::Comp(id, s) => m.mep_follow_ghosts_device(*id, s)?,
+        _ => return Ok(vec![]),
+    };
+    Ok(g.into_iter().map(|g| g.points.iter().map(|p| v2(p.0, p.1)).collect()).collect())
+}
+
 /// Moves the active grip to the chosen snap candidate and refreshes preview and dimensions.
 fn drag_to(ed: &mut crate::editor::Editor) -> bool {
     let Some(a) = &ed.grip.active else {
@@ -2352,9 +2440,23 @@ fn drag_to(ed: &mut crate::editor::Editor) -> bool {
     if let Some((p, ax, h)) = pull {
         (to, ed.grip.axis, ed.grip.step) = (p, ax, h);
     }
+    if let (Role::GridLine(k), true) = (&g.role, sn.is_none_or(|s| !crate::angle_aid::binding(s.kind))) {
+        to = crate::elem::curtain::line_pointer(&ed.model, g.id, *k, to, ed.tool.radius);
+    }
+    let why = |e: &Error| crate::constraints_ui::left_out(&ed.model, e).unwrap_or_else(|| crate::constraints_ui::report(e));
     let (preview, error) = match compute(&ed.model, &g, to) {
-        Ok(c) => (preview_of(&ed.model, &c), None),
-        Err(e) => (vec![], Some(crate::constraints_ui::report(&e))),
+        Ok(c) => {
+            let mut lines = preview_of(&ed.model, &c);
+            // the runs that follow, or why the edit is refused, are seen before the release
+            match followers(&ed.model, &c) {
+                Ok(l) => {
+                    lines.extend(l);
+                    (lines, None)
+                }
+                Err(e) => (lines, Some(why(&e))),
+            }
+        }
+        Err(e) => (vec![], Some(why(&e))),
     };
     let d = dims_ed(ed, &g, to).unwrap_or_default();
     if let Some(a) = &mut ed.grip.active {
@@ -2464,6 +2566,7 @@ pub fn paint(
             | Role::Landing
             | Role::LandingDepth
             | Role::Depth
+            | Role::GridLine(_)
             | Role::Side(_) => Grip::Diamond,
             Role::Rotate | Role::Bubble(_) => Grip::Ring,
             Role::Insert(_) => Grip::Plus,

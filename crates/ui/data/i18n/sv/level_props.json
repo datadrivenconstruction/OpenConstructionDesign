@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Mätt upp till {name}, nivån över.",
  "level_props.level.plan_sheet": "Skapa ett planblad",
  "level_props.level.plan_sheet_tip": "Lägger planen för den nya våningen på ett eget blad. En ångring tar bort båda.",
+ "level_props.level.copy": "Kopiera det som står på {name}",
  "level_props.sheets.pick": "Välj minst en våning"
 }

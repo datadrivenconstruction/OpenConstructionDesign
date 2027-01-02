@@ -7,7 +7,7 @@
  "browser.place": "Paftaya yerleştir",
  "sheets.tab": "Pafta · {number} {name}",
  "sheets.err.no_number": "Pafta numarası boş",
- "sheets.err.not_created": "pafta oluşturulamadı",
+ "sheets.err.not_created": "pafta oluşturulamadı. Yeniden deneyin; yinelenirse Yardım menüsünden bildirin.",
  "sheets.default_set": "Yayın",
  "sheets.default_name": "Pafta",
  "sheets.print.none": "yazdırılacak pafta yok",

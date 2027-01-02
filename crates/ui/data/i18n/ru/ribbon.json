@@ -6,5 +6,7 @@
  "ribbon.types.wall": "Типы стен",
  "ribbon.types.door": "Типы дверей",
  "ribbon.types.window": "Типы окон",
- "ribbon.types.none": "В проекте пока нет типов"
+ "ribbon.types.none": "В проекте пока нет типов",
+ "ribbon.types.no_size": "У типа {name} ещё нет размеров: новые элементы получат {size}",
+ "ribbon.types.gone": "Типа {name} больше нет в проекте: инструмент теперь использует {other}"
 }

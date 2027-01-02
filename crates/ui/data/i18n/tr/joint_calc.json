@@ -18,7 +18,7 @@
  "joint.note.cases": "Katsayısız yük durumları: henüz sınır durum kombinasyonu yok.",
  "joint.note.suspect": "Çerçeve hesabı şüpheli: yükleri ve mesnetleri denetleyin.",
  "joint.note.welds": "Kaynaklar denetlenmedi.",
- "joint.note.unmet": "Bu bulonlar veya kaynaklar bu yerleşimde momenti taşıyamaz.",
+ "joint.note.unmet": "Bu bulonlar veya kaynaklar bu yerleşimde momenti taşıyamaz. Bulonları, kaynakları veya düzeni değiştirin.",
  "joint.basis": "Ön sonuç, tasarım kanıtı değildir. Bulonlara ve kaynağa elastik dağılım; levha eğilmesi, kaldıraç etkisi ve blok kırılması denetlenmez. EN 1993-1-8, 3.6.1, 3.12 ve 4.5.3.3 ile karşılaştırın. Birleşimi yetkin bir mühendis denetler.",
  "joint.err.kind": "Bu birleşim türü için henüz dayanım denetimi yok.",
  "joint.err.no_loads": "Yük yok: önce bir yük durumu ekleyin.",

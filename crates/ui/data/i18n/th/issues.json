@@ -53,7 +53,7 @@
  "issues.issue.created": "สร้างปัญหาแล้ว: {title}",
  "issues.issue.open": "เปิด",
  "issues.issue.exists": "มีการบันทึกเป็นปัญหา #{id} แล้ว",
- "issues.issue.elems_gone": "ไม่มีองค์ประกอบที่เชื่อมโยงอยู่ในโมเดลนี้",
+ "issues.issue.elems_gone": "ไม่มีองค์ประกอบที่เชื่อมโยงอยู่ในโมเดลนี้ ตรวจสอบว่าเป็นโครงการที่ถูกต้อง",
  "issues.bcf.import_title": "นำเข้า BCF",
  "issues.bcf.export_title": "ส่งออก BCF",
  "issues.bcf.imported": "นำเข้าปัญหา {n} รายการ ({created} ใหม่, {updated} อัปเดต) องค์ประกอบที่จับคู่ได้: {matched}, ไม่พบ: {unmatched}",

@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "적용하시겠습니까, 아니면 버리시겠습니까?",
  "draw_quality.halftone": "{category} 하프톤",
  "draw_quality.styles.name": "선 스타일",
- "draw_quality.styles.other_level": "레벨 {level}의 저장되지 않은 스타일 편집: 이 레벨을 편집하려면 적용하거나 되돌리세요."
+ "draw_quality.styles.other_level": "레벨 {level}의 저장되지 않은 스타일 편집: 이 레벨을 편집하려면 적용하거나 되돌리세요.",
+ "draw_quality.range.other_level": "{level} 레벨의 뷰 범위가 저장되지 않았습니다. 이 레벨을 편집하려면 적용하거나 되돌리세요."
 }

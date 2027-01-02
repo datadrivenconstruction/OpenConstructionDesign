@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Đã xóa góc nhìn bản vẽ 2D \"{name}\"",
  "drafting_view.err": "Góc nhìn bản vẽ 2D: {e}",
  "drafting_view.name_taken": "Đã có góc nhìn bản vẽ 2D tên \"{name}\"",
- "drafting_view.name_empty": "Tên không được để trống",
+ "drafting_view.name_empty": "Tên không được để trống. Nhập tên.",
  "drafting_view.stale": "Xong, nhưng góc nhìn chưa được làm mới: {e}",
  "drafting_view.delete_ask": "Xóa \"{name}\" và {n} chú thích của nó?",
  "drafting_view.delete_yes": "Xóa",

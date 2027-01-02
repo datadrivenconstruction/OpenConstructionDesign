@@ -45,7 +45,7 @@
  "view_gfx.cat.ceiling": "Потолки",
  "view_gfx.cat.stair": "Лестницы",
  "view_gfx.cat.railing": "Ограждения",
- "view_gfx.cat.mep_run": "Инженерные сети",
+ "view_gfx.cat.mep_run": "Участки сетей",
  "view_gfx.cat.comp": "Компоненты",
  "view_gfx.cat.shaft": "Шахты",
  "view_gfx.cat.group": "Группы",
@@ -191,5 +191,7 @@
  "view_props.template_none": "Нет",
  "view_props.template_tip": "Шаблон управляет некоторыми свойствами: они отображаются как «(шаблон)» и меняются в шаблоне",
  "view_props.by_template": "{value} (шаблон)",
- "view_props.refused": "Свойства вида не изменены: {why}"
+ "view_props.refused": "Свойства вида не изменены: {why}",
+ "view_gfx.tpl.save_first": "Сначала сохраните шаблон: в нём есть несохранённые изменения.",
+ "view_gfx.tpl.applied_locked": "Применено. Видов, где остались настройки, заблокированные связанным шаблоном: {n}."
 }

@@ -71,6 +71,12 @@ pub(super) fn load_set(
     let Some(&first) = which.first() else {
         return Ok(());
     };
+    for &i in which {
+        if let Err(e) = docs[i].settle() {
+            refuse(ed, cat, &mut docs[i], &e);
+            return Err(i);
+        }
+    }
     // every draft of the set starts its check at once, not one for each click
     for &i in which {
         let text = docs[i].doc.text().to_string();

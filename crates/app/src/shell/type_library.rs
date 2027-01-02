@@ -185,7 +185,7 @@ pub fn run_import(ed: &mut Editor, im: &Import) -> Result<ImportReport, String> 
 
 pub fn import_summary(r: &ImportReport, ru: bool) -> String {
     let n = |v: usize| v.to_string();
-    crate::tr_lang(
+    let mut said = crate::tr_lang(
         ru,
         "wall_type.lib.imported",
         &[
@@ -195,7 +195,13 @@ pub fn import_summary(r: &ImportReport, ru: bool) -> String {
             ("skipped", n(r.skipped.len() + r.same.len()).as_str()),
             ("materials", n(r.materials.len()).as_str()),
         ],
-    )
+    );
+    if !r.regions_lost.is_empty() {
+        let list: Vec<String> =
+            r.regions_lost.iter().map(|(t, l)| format!("{t}: {}", super::type_dialog::material_word(l))).collect();
+        said = format!("{said}. {}", crate::tr_lang(ru, "wall_type.lib.regions_lost", &[("list", &list.join(", "))]));
+    }
+    said
 }
 
 /// Moves the ticked types into the archive (one undo step); their names.
@@ -478,8 +484,11 @@ pub fn library_frame(
     let mut open = true;
     let (mut ask, mut confirm, mut back) = (None, false, false);
     let mut cat_ask = None;
+    // Esc first ends a name being typed in the catalogue
+    let typing = matches!(&lib.mode, Mode::Catalog(c) if c.edit.is_some());
     kit::Dialog::new("wall_type_library", tr("wall_type.lib.title"), kit::DialogSize::Tool)
         .open(&mut open)
+        .esc_closes(!typing)
         .show(ctx, |ui| {
             match &mut lib.mode {
                 Mode::List => ask = list_view(ui, th, ru, ed, &used, &archive),
@@ -502,7 +511,11 @@ pub fn library_frame(
         lib.mode = Mode::List;
     }
     if let Some(a) = cat_ask {
-        match catalog::apply(ed, ru, &a) {
+        let done = catalog::apply(ed, ru, &a);
+        if let Mode::Catalog(cs) = &mut lib.mode {
+            cs.answered(done.is_ok());
+        }
+        match done {
             Ok(n) => {
                 lib.error = None;
                 lib.note = Some(n);
@@ -740,6 +753,16 @@ mod tests {
         ed.undo();
         assert_eq!(n_types(&ed), before);
         assert_eq!(ed.can_undo(), undo0);
+        let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn a_project_of_a_newer_format_gives_no_types() {
+        let ed = test_editor();
+        let p = source_file("newer");
+        let next = crate::collab::claim_newer(&rusqlite::Connection::open(&p).unwrap());
+        let e = load_pack(&ed.model, &p).err().expect("refused");
+        assert!(e.contains(&crate::collab::newer_words(next)), "{e}");
         let _ = std::fs::remove_file(&p);
     }
 

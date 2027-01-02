@@ -3,6 +3,7 @@
 //! One request against a project without a window: the panel's own session (`UiSession`) driven
 //! until it is idle, its plan applied only when asked. `ddc ai` and the eval runner use it.
 
+use super::unseen::{self, Before};
 use crate::ai::run_end;
 use crate::ai::session::{UiEvent, CONFIRM_TTL};
 use crate::ai::{AiError, SessionCfg, UiSession, ViewCtx};
@@ -217,8 +218,21 @@ pub fn run_project_cap(
     if let Some(c) = cap {
         crate::ai::cost_guard::set_cap(&ed.model, c);
     }
+    let work = match ddc_model::tool_steps::ToolWork::begin(&ed.model) {
+        Ok(w) => w,
+        Err(e) => {
+            r.failed = Some(format!("journal: {e}"));
+            return r;
+        }
+    };
     let mut r = run_with(&mut ed, req, extras);
     if let (Some(out), true) = (out, r.changed()) {
+        if let Err(e) = keep_list(work, &ed.model, req.allow_large) {
+            (r.failed, r.applied) = (Some(e), None);
+            r.undone.clear();
+            r.drafts.iter_mut().for_each(|d| d.accepted = false);
+            return r;
+        }
         let to = if extras.keep_existing && out.exists() { free_beside(out) } else { out.to_path_buf() };
         match ed.save_project_as(&to) {
             Err(e) => r.failed = Some(format!("{}: {e:?}", to.display())),
@@ -234,6 +248,17 @@ pub fn run_project_cap(
         }
     }
     r
+}
+
+/// Writes the run into the project's list, or says why the project is not saved.
+fn keep_list(work: ddc_model::tool_steps::ToolWork, m: &ddc_model::Model, allow_large: bool) -> Result<(), String> {
+    let Some(steps) = work.list(m, true).map_err(|e| format!("journal: {e}"))? else {
+        return Ok(());
+    };
+    if let Some(why) = unseen::refusal(&steps, m).filter(|_| !allow_large) {
+        return Err(format!("{why}; --allow-large saves it as it is"));
+    }
+    unseen::store(steps, m)
 }
 
 /// `<stem>.new-<process>.ddc` beside `out`, the first such name nothing has.
@@ -547,6 +572,8 @@ pub struct ToolReport {
     pub items: usize,
     /// The queued items were applied and the project saved to `out`.
     pub saved: bool,
+    /// Elements the saved step deleted.
+    pub deleted: usize,
 }
 
 /// One catalog tool, no model and no window: a read answers, a write queues plan items. With
@@ -563,7 +590,7 @@ pub fn tool_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::
         Err(e) => return fail(e),
     };
     let o = run.call(name, args);
-    let mut r = ToolReport { text: o.text, is_error: o.is_error, items: run.items(), saved: false };
+    let mut r = ToolReport { text: o.text, is_error: o.is_error, items: run.items(), ..ToolReport::default() };
     if run.take_offer() && !r.is_error {
         r.text = not_written(&r.text);
     }
@@ -579,11 +606,9 @@ pub fn tool_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::
                 r.text = v.to_string();
             }
             Some(out) => {
-                let done = history::undo_on_model(&mut ed, &ask).and_then(|lines| {
-                    ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display())).map(|_| lines)
-                });
-                match done {
-                    Ok(lines) => {
+                match undo_and_save(&mut ed, &ask, out) {
+                    Ok((lines, deleted)) => {
+                        r.deleted = deleted;
                         let mut v = who;
                         v["undo"] = "done".into();
                         v["result"] = lines.into();
@@ -603,7 +628,7 @@ pub fn tool_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::
     } else if let (Some(out), false, true) = (out, r.is_error, r.items > 0) {
         match apply_and_save(&mut ed, &run, run.compiled(), out) {
             // the next call opens the saved file: give the refs it knows
-            Ok(()) => (r.saved, r.text) = (true, run.real_refs(&r.text)),
+            Ok(deleted) => (r.saved, r.deleted, r.text) = (true, deleted, run.real_refs(&r.text)),
             Err(e) => {
                 r.text = e;
                 r.is_error = true;
@@ -611,7 +636,7 @@ pub fn tool_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::
         }
     } else if let (Some(out), false, false) = (out, r.is_error, run.placed().is_empty()) {
         // a placed picture is stored in the project like any placed drawing
-        match store_placed(&mut ed, &run.placed()).and_then(|()| ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))) {
+        match placed_and_save(&mut ed, &run.placed(), out) {
             Ok(()) => r.saved = true,
             Err(e) => {
                 r.text = e;
@@ -703,50 +728,48 @@ pub(super) fn store_drafted(ed: &mut Editor, steps: &[crate::ai::exec::ModelStep
 }
 
 /// The queued items of `run` applied to `ed` as one undo step, recorded as the tool's apply, and
-/// the project saved to `out`.
+/// the project saved to `out`. Gives the number of deleted elements; a mass deletion, which the
+/// editor's card holds for a click, is refused.
 pub(super) fn apply_and_save(
     ed: &mut Editor,
     run: &crate::ai::session::pure_exec::PureRun,
     compiled: crate::ai::plan::CompiledPlan,
     out: &Path,
-) -> Result<(), String> {
-    apply_guarded(ed, run, compiled, false, out)
+) -> Result<usize, String> {
+    apply_guarded(ed, run, compiled, true, out)
 }
 
-/// `apply_and_save` that, when `guard`ed, saves nothing of a mass deletion.
+/// `apply_and_save` that refuses a mass deletion only when `guard`ed.
 fn apply_guarded(
     ed: &mut Editor,
     run: &crate::ai::session::pure_exec::PureRun,
     compiled: crate::ai::plan::CompiledPlan,
     guard: bool,
     out: &Path,
-) -> Result<(), String> {
+) -> Result<usize, String> {
     let titles = run.titles().join("; ");
-    let was = if guard { Some(before_apply(ed)?) } else { None };
+    let mut steps = unseen::steps(&ed.model)?;
+    let from = unseen::now(&ed.model)?;
+    let was = Before::of(&ed.model)?;
     let head = ed.model.change_head();
     // pictures alone write no row, and a journal step without one is refused
     let pictures = crate::ai::exec::pictures_only(&compiled.steps);
-    let done = if pictures {
-        Ok(())
-    } else {
-        crate::ai::exec::apply(ed, &compiled).map(|_| ())
-    };
-    if let Err(e) = done {
-        if let Some(was) = &was {
-            let _ = std::fs::remove_file(was);
-        }
-        return Err(format!("apply: {e:?}"));
+    if !pictures {
+        crate::ai::exec::apply(ed, &compiled).map_err(|e| format!("apply: {e:?}"))?;
     }
-    let gone = was.map(|was| {
-        let found = mass_gone(&was, head, &ed.model, &compiled);
-        let _ = std::fs::remove_file(&was);
-        found
-    });
-    if let Some(d) = gone.transpose()?.flatten() {
-        return Err(format!(
-            "this deletes {} of {} elements, which a person has to confirm in the editor: take the deletion back with drop_item",
-            d.n, d.of
-        ));
+    let reused = compiled.steps.iter().flat_map(crate::ai::exec::created_keys).collect();
+    let tally = match tally_since(&was, head, &ed.model, &reused) {
+        Err(e) if guard => return Err(e),
+        // refused work is kept as a copy beside the project
+        t => t.unwrap_or_default(),
+    };
+    drop(was);
+    let (gone, made) = unseen::gone_made(&tally);
+    steps.add(from, true, gone, made);
+    match unseen::refusal(&steps, &ed.model) {
+        Some(why) if guard => return Err(why),
+        Some(_) => steps.hold(),
+        None => {}
     }
     store_placed(ed, &run.placed())?;
     store_drafted(ed, &compiled.steps)?;
@@ -762,35 +785,59 @@ fn apply_guarded(
         ..ddc_model::AuditEntry::default()
     };
     crate::ai::session::audit_write(&ed.model, &e);
-    ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))
+    unseen::store(steps, &ed.model)?;
+    ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))?;
+    Ok(tally.size.deleted)
 }
 
-/// The project as it is now, in a temporary file the deletions are counted against.
-fn before_apply(ed: &Editor) -> Result<std::path::PathBuf, String> {
-    static COPIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let n = COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let was = ddc_model::temp_dir().join(format!("ddc_was_{}_{n}.ddc", ddc_model::process_id()));
-    let _ = std::fs::remove_file(&was);
-    ed.model.snapshot_to(&was).map_err(|e| format!("snapshot: {e}"))?;
-    Ok(was)
-}
-
-/// The mass deletion of the applied plan, counted as the card counts it. Surviving row ids say
-/// nothing: a new row may take the id of a deleted one.
-fn mass_gone(
-    was: &Path,
+/// Every element deleted and created since `was`, counted as the card counts it. `reused`
+/// names the ids that were given to a new row.
+fn tally_since(
+    was: &Before,
     head: u64,
     after: &ddc_model::Model,
-    plan: &crate::ai::plan::CompiledPlan,
-) -> Result<Option<crate::ai::validate::MassDelete>, String> {
+    reused: &std::collections::HashSet<ddc_model::ElKey>,
+) -> Result<crate::ai::validate::Tally, String> {
     use crate::ai::plan::{group_diff, split_reused};
-    let reused = plan.steps.iter().flat_map(crate::ai::exec::created_keys).collect();
     let mut tally = crate::ai::validate::Tally::default();
     let touched = after.changes_since(head);
     after
-        .diff_pages(was, &touched, 1000, &mut |raw| tally.add(&split_reused(group_diff(&raw), &reused)))
+        .diff_pages(was.path(), &touched, 1000, &mut |raw| tally.add(&split_reused(group_diff(&raw), reused)))
         .map_err(|e| format!("the deletions could not be counted, nothing is saved: {e}"))?;
-    Ok(crate::ai::validate::mass_delete_of(after, &tally))
+    Ok(tally)
+}
+
+/// An accepted `undo_step` on the file, saved to `out`: the lines of the answer and the number of
+/// deleted elements. Taking back the tools' own work is free; a step a person made or accepted
+/// may hold more than a mass deletion takes.
+fn undo_and_save(ed: &mut Editor, ask: &crate::ai::history::Ask, out: &Path) -> Result<(Vec<String>, usize), String> {
+    let mut steps = unseen::steps(&ed.model)?;
+    let from = unseen::now(&ed.model)?;
+    let was = Before::of(&ed.model)?;
+    let head = ed.model.change_head();
+    let lines = crate::ai::history::undo_on_model(ed, ask)?;
+    let tally = tally_since(&was, head, &ed.model, &Default::default())?;
+    drop(was);
+    // a whole run of the tools taken back leaves the list as it was before that run
+    if !(steps.own_top() && steps.began_at(&unseen::now(&ed.model)?)) {
+        steps.add(from, false, unseen::gone_made(&tally).0, Default::default());
+        if let Some(why) = unseen::refusal(&steps, &ed.model) {
+            return Err(why);
+        }
+        unseen::store(steps, &ed.model)?;
+    }
+    ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))?;
+    Ok((lines, tally.size.deleted))
+}
+
+/// A picture put under the plan and nothing else, saved to `out`.
+fn placed_and_save(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed>], out: &Path) -> Result<(), String> {
+    let mut steps = unseen::steps(&ed.model)?;
+    let from = unseen::now(&ed.model)?;
+    store_placed(ed, placed)?;
+    steps.add(from, true, Default::default(), Default::default());
+    unseen::store(steps, &ed.model)?;
+    ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))
 }
 
 /// An answer that offered a file, said as it is without a window.
@@ -800,6 +847,20 @@ fn not_written(text: &str) -> String {
     v[key] = "not written".into();
     v["note"] = "no file is written here: the person picks the file in the editor window; export from there".into();
     v.to_string()
+}
+
+/// An answer that names files the editor writes after Apply, said as it is without a window.
+fn no_files(text: String) -> String {
+    if !text.contains("\"after_apply\"") {
+        return text;
+    }
+    match serde_json::from_str::<serde_json::Value>(&text) {
+        Ok(mut v) if v.get("after_apply").is_some() => {
+            v["after_apply"] = "no file is written without the editor window: write the outputs from the saved project with export_pdf and export_ifc".into();
+            v.to_string()
+        }
+        _ => text,
+    }
 }
 
 /// A project kept open between tool calls: what `ddc tool serve` answers MCP clients from.
@@ -834,6 +895,7 @@ impl LiveProject {
         if run.take_offer() && !o.is_error {
             o.text = not_written(&o.text);
         }
+        o.text = no_files(o.text);
         o
     }
 
@@ -869,7 +931,7 @@ impl LiveProject {
                 // the copy counts its changes afresh: the plan is of its content, by another count
                 let mut compiled = run.compiled();
                 compiled.base_head = ed.model.change_head();
-                apply_guarded(&mut ed, run, compiled, guard, out)
+                apply_guarded(&mut ed, run, compiled, guard, out).map(|_| ())
             });
         let _ = std::fs::remove_file(&copy);
         done
@@ -893,6 +955,8 @@ pub struct BatchReport {
     pub items: usize,
     /// The items were applied as one undo step and the project saved to `out`.
     pub saved: bool,
+    /// Elements the saved step deleted.
+    pub deleted: usize,
     /// Why the batch as a whole did not apply or run.
     pub error: Option<String>,
 }
@@ -917,10 +981,11 @@ pub fn calls_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std:
     for (name, args) in calls {
         let before = run.items();
         let o = run.call(name, args);
-        let mut r = ToolReport { text: o.text, is_error: o.is_error, items: run.items().saturating_sub(before), saved: false };
+        let mut r = ToolReport { text: o.text, is_error: o.is_error, items: run.items().saturating_sub(before), ..ToolReport::default() };
         if run.take_offer() && !r.is_error {
             r.text = not_written(&r.text);
         }
+        r.text = no_files(r.text);
         if run.take_history_ask().is_some() && !r.is_error {
             r.is_error = true;
             r.text = "history tools take a step back on a file: run them alone, not in a batch".to_string();
@@ -936,14 +1001,14 @@ pub fn calls_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std:
             }
         }
         (Some(out), None) if rep.items > 0 => match apply_and_save(&mut ed, &run, run.compiled(), out) {
-            Ok(()) => {
-                rep.saved = true;
+            Ok(deleted) => {
+                (rep.saved, rep.deleted) = (true, deleted);
                 rep.calls.iter_mut().for_each(|c| c.text = run.real_refs(&c.text));
             }
             Err(e) => rep.error = Some(e),
         },
         (Some(out), None) if !run.placed().is_empty() => {
-            match store_placed(&mut ed, &run.placed()).and_then(|()| ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))) {
+            match placed_and_save(&mut ed, &run.placed(), out) {
                 Ok(()) => rep.saved = true,
                 Err(e) => rep.error = Some(e),
             }
@@ -1290,6 +1355,276 @@ mod tests {
         let _ = std::fs::remove_file(&out);
         let r = call_tool(None, None, "no_such_tool", &json!({}));
         assert!(r.is_error && r.text.contains("unknown tool"), "{}", r.text);
+    }
+
+    /// A journal step of `n` walls written as the card's Apply writes it, on top of those in the
+    /// file.
+    fn walls_accepted(p: &Path, first: usize, n: usize) {
+        let items: Vec<_> = (first..first + n).map(|i| json!({"a": [0, i], "b": [4, i]})).collect();
+        let (mut ed, mut run, base) = tool_run(p.is_file().then_some(p), &[]).unwrap();
+        let o = run.call("create_elements", &json!({"title": "Walls", "cat": "wall", "items": items}));
+        assert!(!o.is_error, "{}", o.text);
+        crate::ai::exec::apply(&mut ed, &run.compiled()).unwrap();
+        drop(run);
+        let _ = std::fs::remove_file(&base);
+        ed.save_project_as(p).unwrap();
+    }
+
+    /// Writes the stored list as a file from elsewhere may hold it; `None` takes it out.
+    fn put_list(p: &Path, list: Option<&str>) {
+        let mut ed = open(Some(p)).unwrap();
+        ed.model.sql().execute("DELETE FROM ai_policy WHERE key='tool.unseen'", []).unwrap();
+        if let Some(t) = list {
+            ed.model.sql().execute("INSERT INTO ai_policy(key, value) VALUES ('tool.unseen', ?1)", [t]).unwrap();
+        }
+        ed.save_project_as(p).unwrap();
+    }
+
+    #[test]
+    fn without_a_readable_list_a_deletion_waits_for_a_person() {
+        let dir = mass_dir("unknown");
+        let f = |n: &str| dir.join(format!("{n}.ddc"));
+        let one = |y: i32| json!({"title": "One", "cat": "wall", "items": [{"a": [20, y], "b": [24, y]}]});
+        let run = |from: &str, to: &str, name: &str, args: &serde_json::Value| call_tool(Some(&f(from)), Some(&f(to)), name, args);
+        let refused = |from: &str, why: &str| {
+            let r = run(from, "out", "delete_elements", &delete_walls(1..2));
+            assert!(r.is_error && r.text.contains("is not known") && !f("out").exists(), "{why}: {}", r.text);
+        };
+        for list in [None, Some(""), Some("[]"), Some("{")] {
+            let why = format!("{list:?}");
+            walls_by_hand(&f("a"), 10);
+            let r = run("a", "b", "create_elements", &one(0));
+            assert!(r.saved, "{why}: {}", r.text);
+            put_list(&f("b"), list);
+            refused("b", &why);
+            let del = Script::Tool { name: "delete_elements".into(), args: delete_walls(1..2) };
+            let script = ScriptedProvider::new(vec![vec![del], vec![Script::Text("done".into())]]);
+            let r = run_project(Some(&f("b")), Some(&f("out")), &req(script, true));
+            assert!(r.failed.as_deref().is_some_and(|e| e.contains("is not known")) && !f("out").exists(), "{why}: {r:?}");
+            let r = undo_top(&f("b"), &f("out"));
+            assert!(r.is_error && !f("out").exists(), "{why}: {}", r.text);
+            // nor does a kept copy of it get through with the next run
+            let mut live = LiveProject::open(Some(&f("b"))).unwrap();
+            assert!(!live.invoke("delete_elements", &delete_walls(1..2)).is_error);
+            assert!(live.save_unconfirmed(&f("out")).is_err() && !f("out").exists(), "{why}");
+            live.save_copy(&f("kept")).unwrap();
+            drop(live);
+            let r = run("kept", "out", "create_elements", &one(2));
+            assert!(r.is_error && r.text.contains("kept copy") && !f("out").exists(), "{why}: {}", r.text);
+            // work that deletes nothing goes on, and does not make the earlier runs known
+            let r = run("b", "c", "create_elements", &one(1));
+            assert!(r.saved, "{why}: {}", r.text);
+            refused("c", &why);
+            by_hand(&f("c"));
+            let r = run("c", "d", "delete_elements", &delete_walls(1..2));
+            assert!(r.saved && r.deleted == 1, "{why}: {}", r.text);
+            for n in ["a", "b", "c", "d", "kept"] {
+                std::fs::remove_file(f(n)).unwrap();
+            }
+        }
+        // a project the tools never worked on has no list and nothing unknown
+        walls_accepted(&f("a"), 0, 10);
+        let r = run("a", "b", "delete_elements", &delete_walls(1..2));
+        assert!(r.saved && r.deleted == 1, "{}", r.text);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn undo_top(from: &Path, to: &Path) -> ToolReport {
+        let step = open(Some(from)).unwrap().model.op_top().unwrap();
+        call_tool(Some(from), Some(to), "undo_step", &json!({"step": step, "person_step": true}))
+    }
+
+    #[test]
+    fn steps_taken_back_one_by_one_add_up() {
+        let dir = mass_dir("undos");
+        let f = |n: &str| dir.join(format!("{n}.ddc"));
+        for k in 0..3 {
+            walls_accepted(&f("a"), k * 40, 40);
+        }
+        let r = undo_top(&f("a"), &f("b"));
+        assert!(r.saved && r.deleted >= 40, "{}", r.text);
+        let r = undo_top(&f("b"), &f("c"));
+        assert!(r.is_error && r.text.contains("counted since a person") && !f("c").exists(), "{}", r.text);
+        // work of the tools between them, taken back again, leaves the count as it is
+        let one = json!({"title": "One", "cat": "wall", "items": [{"a": [20, 0], "b": [24, 0]}]});
+        assert!(call_tool(Some(&f("b")), Some(&f("d")), "create_elements", &one).saved);
+        let r = undo_top(&f("d"), &f("e"));
+        assert!(r.saved, "{}", r.text);
+        for from in ["b", "e"] {
+            let r = undo_top(&f(from), &f("c"));
+            assert!(r.is_error && r.text.contains("counted since a person") && !f("c").exists(), "{from}: {}", r.text);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `n` walls in a file, the newest step a person's.
+    fn walls_by_hand(p: &Path, n: usize) {
+        let items: Vec<_> = (0..n).map(|i| json!({"a": [0, i], "b": [4, i]})).collect();
+        let r = call_tool(None, Some(p), "create_elements", &json!({"title": "Walls", "cat": "wall", "items": items}));
+        assert!(r.saved && r.deleted == 0, "{}", r.text);
+        by_hand(p);
+    }
+
+    fn by_hand(p: &Path) {
+        let mut ed = open(Some(p)).unwrap();
+        let n = ed.model.level_list().unwrap().len();
+        ed.model.add_level(&format!("By hand {n}"), 40.0 + n as f64).unwrap();
+        ed.save_project_as(p).unwrap();
+    }
+
+    fn delete_walls(ids: std::ops::Range<usize>) -> serde_json::Value {
+        let refs: Vec<_> = ids.map(|i| format!("wall:{i}")).collect();
+        json!({"title": "Delete walls", "target": {"refs": refs}})
+    }
+
+    fn mass_dir(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("ddc-tool-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_mass_deletion_is_refused_in_one_call_and_in_a_batch() {
+        let dir = mass_dir("mass");
+        let (full, out) = (dir.join("full.ddc"), dir.join("out.ddc"));
+        walls_by_hand(&full, 60);
+        let del = delete_walls(1..61);
+        let r = call_tool(Some(&full), Some(&out), "delete_elements", &del);
+        assert!(r.is_error && !r.saved, "{}", r.text);
+        let b = run_calls(Some(&full), Some(&out), &[("delete_elements".to_string(), del)]);
+        assert!(!b.saved && !out.exists());
+        for said in [r.text, b.error.expect("the batch is refused")] {
+            assert!(said.contains("deletes 60 of 60") && said.contains("a person has to confirm in the editor"), "{said}");
+        }
+        let r = call_tool(Some(&full), Some(&out), "delete_elements", &delete_walls(1..4));
+        assert!(r.saved && r.deleted == 3, "{} {}", r.deleted, r.text);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn deletions_add_up_over_runs_until_a_person_changes_the_project() {
+        let dir = mass_dir("runs");
+        let f = |n: &str| dir.join(format!("{n}.ddc"));
+        let run = |from: &str, to: &str, name: &str, args: &serde_json::Value| call_tool(Some(&f(from)), Some(&f(to)), name, args);
+        walls_by_hand(&f("a"), 100);
+        let r = run("a", "b", "delete_elements", &delete_walls(1..41));
+        assert!(r.saved && r.deleted == 40, "{}", r.text);
+        // the tools' own walls come and go, and work that deletes nothing goes on
+        let items: Vec<_> = (0..45).map(|i| json!({"a": [9, i], "b": [12, i]})).collect();
+        let r = run("b", "c", "create_elements", &json!({"title": "More", "cat": "wall", "items": items}));
+        assert!(r.saved, "{}", r.text);
+        let r = run("c", "d", "delete_elements", &delete_walls(101..146));
+        assert!(r.saved && r.deleted == 45, "{}", r.text);
+        // 40 more of the person's: 80 of 100, in one call and in a server started on that file
+        let r = run("d", "e", "delete_elements", &delete_walls(41..81));
+        assert!(r.is_error && r.text.contains("deletes 80 of 100") && r.text.contains("since a person last changed"), "{}", r.text);
+        let mut live = LiveProject::open(Some(&f("d"))).unwrap();
+        assert!(!live.invoke("delete_elements", &delete_walls(41..81)).is_error);
+        let said = live.save_unconfirmed(&f("e")).unwrap_err();
+        assert!(said.contains("deletes 80 of 100") && !f("e").exists(), "{said}");
+        // the kept copy of refused work is judged by the same count
+        live.save_copy(&f("kept")).unwrap();
+        drop(live);
+        let r = run("kept", "e", "create_elements", &json!({"title": "One", "cat": "wall", "items": [{"a": [20, 0], "b": [24, 0]}]}));
+        assert!(r.is_error && r.text.contains("80 of 100 elements are already deleted") && !f("e").exists(), "{}", r.text);
+        // a person worked on the project: the count starts anew
+        by_hand(&f("d"));
+        let r = run("d", "e", "delete_elements", &delete_walls(41..81));
+        assert!(r.saved && r.deleted == 40, "{}", r.text);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_count_goes_on_over_runs_of_every_command_line() {
+        let dir = mass_dir("routes");
+        let f = |n: &str| dir.join(format!("{n}.ddc"));
+        let refused = |from: &str| {
+            let r = call_tool(Some(&f(from)), Some(&f("out")), "delete_elements", &delete_walls(41..81));
+            assert!(r.is_error && r.text.contains("deletes 80 of 100") && !f("out").exists(), "{from}: {}", r.text);
+        };
+        walls_by_hand(&f("a"), 100);
+        let r = call_tool(Some(&f("a")), Some(&f("b")), "delete_elements", &delete_walls(1..41));
+        assert!(r.saved, "{}", r.text);
+        let r = run_project(Some(&f("b")), Some(&f("c")), &req(ScriptedProvider::new(wall()), true));
+        assert!(r.failed.is_none() && f("c").is_file(), "{r:?}");
+        refused("c");
+        // `--file x.ddc --save`, after a step such as an imported workbook makes
+        let mut ed = open(Some(&f("c"))).unwrap();
+        let work = ddc_model::tool_steps::ToolWork::begin(&ed.model).unwrap();
+        ed.model.add_level("Book", 50.0).unwrap();
+        let mut dr = crate::drawing::Drawings::new();
+        crate::headless_file::save_and_reopen(&mut ed, &mut dr, &f("d"), Some(work)).unwrap();
+        drop(ed);
+        refused("d");
+        by_hand(&f("d"));
+        let r = call_tool(Some(&f("d")), Some(&f("out")), "delete_elements", &delete_walls(41..81));
+        assert!(r.saved && r.deleted == 40, "{}", r.text);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn deletions_of_assistant_runs_add_up() {
+        let dir = mass_dir("ai-runs");
+        let f = |n: &str| dir.join(format!("{n}.ddc"));
+        let run = |from: &str, to: &str, ids: std::ops::Range<usize>, allow_large: bool| {
+            let del = Script::Tool { name: "delete_elements".into(), args: delete_walls(ids) };
+            let script = ScriptedProvider::new(vec![vec![del], vec![Script::Text("done".into())]]);
+            run_project(Some(&f(from)), Some(&f(to)), &Request { allow_large, ..req(script, true) })
+        };
+        walls_by_hand(&f("a"), 100);
+        let r = run("a", "b", 1..41, false);
+        assert!(r.failed.is_none() && r.changed() && f("b").is_file(), "{r:?}");
+        let r = run("b", "c", 41..81, false);
+        let said = r.failed.clone().unwrap_or_default();
+        assert!(said.contains("deletes 80 of 100") && said.contains("--allow-large"), "{r:?}");
+        assert!(!r.changed() && !f("c").exists(), "{r:?}");
+        // the person who starts the run may let it through
+        let r = run("b", "c", 41..81, true);
+        assert!(r.failed.is_none() && r.changed() && f("c").is_file(), "{r:?}");
+        // a person worked on the project: the count starts anew
+        by_hand(&f("b"));
+        let r = run("b", "d", 41..81, false);
+        assert!(r.failed.is_none() && f("d").is_file(), "{r:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_step_taken_back_counts_as_a_deletion_unless_it_is_the_tools_own() {
+        let dir = mass_dir("undo");
+        let (made, kept, out) = (dir.join("made.ddc"), dir.join("kept.ddc"), dir.join("out.ddc"));
+        let undo = |p: &Path| {
+            let step = open(Some(p)).unwrap().model.op_top().unwrap();
+            call_tool(Some(p), Some(&out), "undo_step", &json!({"step": step, "person_step": true}))
+        };
+        let items: Vec<_> = (0..60).map(|i| json!({"a": [0, i], "b": [4, i]})).collect();
+        let r = call_tool(None, Some(&made), "create_elements", &json!({"title": "Walls", "cat": "wall", "items": items}));
+        assert!(r.saved, "{}", r.text);
+        // the same step, accepted by a person
+        walls_accepted(&kept, 0, 60);
+        let r = undo(&kept);
+        assert!(r.is_error && r.text.contains("this deletes 6") && r.text.contains("confirm in the editor") && !out.exists(), "{}", r.text);
+        let r = undo(&made);
+        assert!(r.saved && r.deleted >= 60, "{}", r.text);
+        // the same 60 walls deleted as elements by a later run
+        std::fs::remove_file(&out).unwrap();
+        let r = call_tool(Some(&made), Some(&out), "delete_elements", &delete_walls(1..61));
+        assert!(r.saved && r.deleted == 60, "{}", r.text);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_drawing_set_without_a_window_promises_no_files() {
+        let mut live = LiveProject::open(None).unwrap();
+        let wall = json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 0], "b": [5, 0]}]});
+        let o = live.invoke("create_elements", &wall);
+        assert!(!o.is_error, "{}", o.text);
+        let o = live.invoke("create_drawing_set", &json!({"title": "Set", "outputs": ["pdf", "ifc"]}));
+        assert!(!o.is_error, "{}", o.text);
+        let v: serde_json::Value = serde_json::from_str(&o.text).unwrap();
+        let said = v["after_apply"].as_str().unwrap();
+        assert!(said.contains("no file is written") && said.contains("export_pdf"), "{said}");
+        assert_eq!(no_files("{\"title\":\"after_apply\"}".into()), "{\"title\":\"after_apply\"}");
     }
 
     #[test]

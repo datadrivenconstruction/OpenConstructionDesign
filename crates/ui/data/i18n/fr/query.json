@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "le champ « {key} » ne peut pas être modifié sur les éléments sélectionnés",
+ "query.err.cannot_change": "le champ « {key} » ne peut pas être modifié sur les éléments sélectionnés. Choisissez un autre champ.",
  "query.err.div0": "division par zéro",
  "query.err.empty_cond": "condition vide",
  "query.err.expect_assign": "« champ=valeur » attendu",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# pièce",
   "other": "# pièces"
- }
+ },
+ "query.err.no_material": "Aucun matériau « {name} » : il a été renommé ou supprimé."
 }

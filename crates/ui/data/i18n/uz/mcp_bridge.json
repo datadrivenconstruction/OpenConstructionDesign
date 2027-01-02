@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "AI agent kirishi",
+ "cmd.ai.mcp_settings": "AI agentni ulash",
  "mcp.bar.agent": "AI agent {name} · {n} ta partiya",
  "mcp.bar.auto": "Qoralamalarda so'ramasdan qo'llash",
  "mcp.bar.confirm": "Qoralamalarda ham so'rash",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "O'chiq",
  "mcp.set.state_on": "{addr} da tinglanmoqda",
  "mcp.set.state_starting": "Ishga tushmoqda",
- "mcp.set.title": "AI agent kirishi",
+ "mcp.set.title": "AI agentni ulash",
  "mcp.set.token": "Token",
  "mcp.set.token_off": "Token olish uchun yoqing",
  "mcp.set.status": "Holat",
  "mcp.set.access": "Kirish",
  "mcp.set.config": "Sozlama",
- "mcp.set.policy": "Qo'llash"
+ "mcp.set.policy": "Qo'llash",
+ "start.connect_sub": "AI mijozingiz shu modelda qoralamalar tayyorlasin"
 }

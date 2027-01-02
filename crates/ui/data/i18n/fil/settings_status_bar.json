@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Ipakita ang mga silid sa 3D",
  "plan.hud.axes_tip": "Pindutin nang matagal ang {key} para ipakita ang buong axes",
  "status.axes_full.on": "Naka-on ang buong axes",
- "status.axes_full.off": "Naka-off ang buong axes"
+ "status.axes_full.off": "Naka-off ang buong axes",
+ "status.snaps.on": "Naka-on ang snap sa bagay",
+ "status.snaps.off": "Naka-off ang snap sa bagay"
 }

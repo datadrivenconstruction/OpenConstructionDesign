@@ -11,7 +11,7 @@
  "cmd.ann.region": "Région remplie",
  "cmd.ann.spot_elev": "Cote de niveau ponctuelle",
  "cmd.ann.tag": "Étiquette",
- "cmd.ann.tag_all": "Repérer tous les éléments non repérés…",
+ "cmd.ann.tag_all": "Repérer les non repérés…",
  "cmd.ann.text": "Texte",
  "cmd.app.find": "Rechercher du texte",
  "cmd.app.help": "Aide sur la commande",

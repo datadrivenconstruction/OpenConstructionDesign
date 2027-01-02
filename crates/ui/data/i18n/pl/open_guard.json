@@ -6,6 +6,6 @@
  "open_guard.locate": "Wskaż",
  "open_guard.mem_low": "Mało pamięci: budżet siatek zmniejszono o połowę, a budowa poziomów szczegółowości wstrzymana",
  "open_guard.mem_low_short": "Mało pamięci: budowa poziomów szczegółowości wstrzymana do zwolnienia pamięci",
- "open_guard.no_window": "Nie znaleziono okna tego projektu",
+ "open_guard.no_window": "Nie znaleziono okna tego projektu. Przełącz się na nie z paska zadań.",
  "open_guard.switch_window": "Przełącz do tego okna"
 }

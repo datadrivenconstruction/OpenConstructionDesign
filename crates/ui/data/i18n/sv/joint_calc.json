@@ -18,7 +18,7 @@
  "joint.note.cases": "Lastfall utan faktorer: det finns ännu ingen kombination för ett gränstillstånd.",
  "joint.note.suspect": "Ramberäkningen är tveksam: kontrollera laster och stöd.",
  "joint.note.welds": "Svetsarna är inte kontrollerade.",
- "joint.note.unmet": "Dessa skruvar eller svetsar kan inte bära momentet i denna placering.",
+ "joint.note.unmet": "Dessa skruvar eller svetsar kan inte bära momentet i denna placering. Ändra bultarna, svetsarna eller uppställningen.",
  "joint.basis": "Preliminärt, inget bevis för konstruktionen. Elastisk fördelning på skruvar och svets; plåtböjning, bändkrafter och blockbrott är inte kontrollerade. Jämför EN 1993-1-8, 3.6.1, 3.12 och 4.5.3.3. En kvalificerad ingenjör kontrollerar förbandet.",
  "joint.err.kind": "Denna typ av förband har ännu ingen hållfasthetskontroll.",
  "joint.err.no_loads": "Det finns inga laster: lägg först till ett lastfall.",

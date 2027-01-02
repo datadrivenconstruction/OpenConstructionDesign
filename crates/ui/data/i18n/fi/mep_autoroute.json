@@ -21,6 +21,7 @@
  "mep.circuit.overload": "Ylikuormitus: {current} A {breaker} A:n suojakatkaisijalla",
  "mep.circuit.drop": "Jännitehäviö {pct} % yli {max} %:n kohdassa comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} ei ole kytketty keskukseen",
+ "mep.circuit.crowded": "Tämän virtapiirin putki tai kaapelihylly on liian täynnä: {cables} kaapelia täyttää siitä {pct} %. Valitse suurempi koko tai suunnittele johdotus uudelleen.",
  "mep.circuit.shared": "{circuits} ryhmää jakaa reitin: kaapeli kestää {amps} A, alle {breaker} A:n suojan. {section} mm² riittäisi. Oletus: tämä ryhmä katkaisijan nimellisvirralla, viereiset mitoitusvirrallaan.",
  "mep.circuit.shared_count": "{circuits} ryhmää jakaa reitin: kaapeli kestää {amps} A, alle {breaker} A:n suojan. {section} mm² riittäisi.",
  "mep.circuit.shared_none": "{circuits} ryhmää jakaa reitin: minkään luettelon kaapelin ei ole osoitettu kestävän {breaker} A:n suojaa. Jaa reitti. Oletus: tämä ryhmä katkaisijan nimellisvirralla, viereiset mitoitusvirrallaan.",

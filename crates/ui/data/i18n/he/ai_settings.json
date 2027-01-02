@@ -1,7 +1,7 @@
 {
  "ai.settings.num_bad": "לא מספר. הקלד כמו 0.5.",
  "ai.settings.num_comma": "השתמש בנקודה כמפריד עשרוני, כמו 0.5.",
- "ai.settings.num_negative": "המספר לא יכול להיות שלילי.",
+ "ai.settings.num_negative": "המספר לא יכול להיות שלילי. הקלידו אפס או יותר.",
  "ai.settings.unit_money": "מטבע",
  "ai.settings.unit_tokens": "טוקנים",
  "ai.settings.unit_secs": "שניות",

@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "دیوار {id}: لایه {l}، قطعه {k}: {e}",
  "edit_status.diag.filler": "پرکنندهٔ اتصال: {e}",
  "edit_status.corner.pinned": "دیوار #{id} سنجاق شده است: سر جای خود ماند و گوشه باز است",
+ "edit_status.corner.pinned_beam": "تیر #{id} سنجاق شده است: سر جای خود ماند و دیگر روی آنچه جابه‌جا شد تکیه ندارد",
  "edit_status.corner.join_off": "دیوار #{id} اجازهٔ اتصال در اینجا را ندارد: سر جای خود ماند و گوشه باز است",
  "edit_status.corner.no_room": "دیوار #{id} جزء میزبانی‌شده را می‌برید یا حذف می‌شد: سر جای خود ماند و گوشه باز است",
- "edit_status.corner.pinned_hosted": "دیوار #{id} جزء سنجاق‌شده دارد: سر جای خود ماند و گوشه باز است"
+ "edit_status.corner.pinned_hosted": "دیوار #{id} جزء سنجاق‌شده دارد: سر جای خود ماند و گوشه باز است",
+ "edit_status.corner.curved": "دیوار #{id} در محل دیوار منحنی همراه نمی‌شود: سر جای خود ماند و گوشه باز است",
+ "edit_status.corner.off_end": "دیوار #{id}: دیواری که به آن ختم می‌شد دیگر به آن نمی‌رسد و اتصال باز است",
+ "cmd.edit.select_left": "انتخاب دیوارهای با اتصال باز",
+ "edit_status.opening.above_top": "بازشو #{id} بالاتر از لبه بالایی دیوار خود است",
+ "edit_status.corner.grouped": "دیوار #{id} عضو یک گروه است: سر جای خود ماند و گوشه باز است",
+ "edit_status.corner.grouped_beam": "تیر #{id} عضو یک گروه است: سر جای خود ماند و دیگر روی آنچه جابه‌جا شد تکیه ندارد"
 }

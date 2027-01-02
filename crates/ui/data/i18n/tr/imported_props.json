@@ -19,6 +19,6 @@
  "imported_props.done": "{key} {n} elemanda ayarlandı",
  "imported_props.err.name": "Özellik adı boş: hiçbir şey yazılmadı",
  "imported_props.err.number": "“{text}” sonlu bir sayı değil: hiçbir şey yazılmadı",
- "imported_props.err.locked": "Bu değer burada düzenlenemez",
+ "imported_props.err.locked": "Bu değer burada düzenlenemez. Kaynak dosyada değiştirin.",
  "imported_props.err.failed": "Özellik yazılamadı: {error}"
 }

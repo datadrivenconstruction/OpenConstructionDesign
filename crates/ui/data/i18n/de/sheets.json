@@ -7,7 +7,7 @@
  "browser.place": "Auf Blatt platzieren",
  "sheets.tab": "Blatt · {number} {name}",
  "sheets.err.no_number": "Blattnummer ist leer",
- "sheets.err.not_created": "Blatt wurde nicht erstellt",
+ "sheets.err.not_created": "Blatt wurde nicht erstellt. Versuchen Sie es erneut; tritt es wieder auf, melden Sie es über die Hilfe.",
  "sheets.default_set": "Ausgabe",
  "sheets.default_name": "Blatt",
  "sheets.print.none": "keine Blätter zum Drucken",

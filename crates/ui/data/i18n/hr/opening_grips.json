@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Okrenuto: {n}",
  "opening_grips.flip.none": "Odaberi vrata ili prozor za okretanje",
  "opening_grips.flip.fail": "Nije okrenuto: {why}",
- "opening_grips.overlap": "Preklopilo bi se s drugim otvorom"
+ "opening_grips.overlap": "Preklopilo bi se s drugim otvorom",
+ "opening_grips.space": "Ravnomjerno rasporedi",
+ "opening_grips.space.no": "Odaberite tri ili više vrata ili prozora jednog zida koji stanu između dva krajnja",
+ "opening_grips.flip.hint": "Razmaknica: strana otvaranja · F: strana šarki",
+ "opening_grips.butts": "Zid {wall} nasjeda na zid na mjestu otvora"
 }

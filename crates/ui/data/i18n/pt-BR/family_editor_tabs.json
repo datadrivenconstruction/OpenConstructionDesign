@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "Este argumento não está travado em um plano: não há o que destravar.",
+ "fe.ref.unresolved": "A posição do plano {name} não é conhecida: corrija a família primeiro. Nada foi alterado.",
  "cmd.mgr.family_editor": "Editor de famílias",
  "cmd.mgr.family_new": "Nova família",
  "cmd.mgr.family_flex": "Família flexível",

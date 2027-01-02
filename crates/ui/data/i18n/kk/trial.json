@@ -3,5 +3,5 @@
  "trial.field.distance": "Қашықтық",
  "trial.field.target": "Элемент",
  "trial.refused": "{field}: {reason}. Қолдану үшін өзгертіңіз",
- "trial.preview_off": "Алдын ала қарау өшірулі: модель тым үлкен"
+ "trial.preview_off": "Алдын ала қарау кідіртілді: оны есептеуге {ms} мс кетті"
 }

@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "Chuỗi điểm",
  "measure.orphan": "Tham chiếu bị mất",
  "measure.not_planar": "Các mặt không song song",
- "measure.unsupported": "Không thể đo đối tượng này",
+ "measure.unsupported": "Không thể đo đối tượng này. Hãy chọn cấu kiện khác.",
  "cmd.ann.measure_distance": "Đo khoảng cách",
  "cmd.ann.measure_gap": "Đo khe hở giữa các mặt",
  "cmd.ann.measure_angle": "Đo góc",

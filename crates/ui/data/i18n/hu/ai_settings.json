@@ -1,7 +1,7 @@
 {
  "ai.settings.num_bad": "Nem szám. Írja be például így: 0.5.",
  "ai.settings.num_comma": "Tizedesjelnek pontot használjon, például 0.5.",
- "ai.settings.num_negative": "A szám nem lehet negatív.",
+ "ai.settings.num_negative": "A szám nem lehet negatív. Írjon be nullát vagy többet.",
  "ai.settings.unit_money": "pénznem",
  "ai.settings.unit_tokens": "token",
  "ai.settings.unit_secs": "másodperc",

@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "Em fila atrás da tarefa em execução: {n}",
- "import_queue.queue_full": "A fila está cheia; {n} arquivos não foram adicionados",
+ "import_queue.queue_full": "A fila está cheia; {n} arquivos não foram adicionados. Adicione o restante depois que estes forem importados.",
  "import_queue.changed": "{name} foi atualizado depois de este projeto ser criado. Foi aberto o projeto anterior.",
  "import_queue.import_again": "Importar novamente",
  "import_queue.kept": "A importação concluída é mantida",

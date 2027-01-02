@@ -83,6 +83,7 @@
  "sheets.paper.warn_off_stamp": "\"{title}\": 1:{scale} پر {paper} میں ٹائٹل بلاک اسے ڈھانپ لیتا ہے۔ فریم میں سما جاتا ہے: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": 1:{scale} پر {paper} میں ٹائٹل بلاک اسے ڈھانپ لیتا ہے۔ فہرست کا کوئی اسکیل یا کاغذ اسے نہیں سما سکتا",
  "sheets.paper.warn_heavy": "“{title}”: ماڈل ایک منظر کے لیے بہت بڑا ہے؛ اشیاء جو نہیں بنائی گئیں یا اپنے پیچھے کو نہیں چھپاتیں: {n}",
+ "sheets.paper.warn_simpler": "\"{title}\": ماڈل بہت بڑا ہے؛ سادہ طور پر کھینچے گئے اجزا: {n}",
  "sheets.paper.warn_revisions": "پرانے ریویژنز نہیں دکھائے گئے: {n}",
  "sheets.print.hint": "فیلڈز: {number}، {name}",
  "sheets.print.progress": "{n} از {of}: {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "شیٹ پر رکھے ویو کے اوپر بادل شروع کریں",
  "sheets.redline.few": "اس مارک اپ کو مزید نقطے چاہئیں",
  "sheets.redline.hint": "مارک اپ: شیٹ پر نقطے کلک کریں، Enter یا ڈبل کلک سے رکھیں، Esc سے منسوخ",
- "sheets.redline.need_text": "پہلے مسائل ونڈو میں مارک اپ کا متن لکھیں"
+ "sheets.redline.need_text": "پہلے مسائل ونڈو میں مارک اپ کا متن لکھیں",
+ "sheets.paper.warn_overlap": "\"{title}\": مناظر ایک دوسرے کے اوپر بنے ہیں"
 }

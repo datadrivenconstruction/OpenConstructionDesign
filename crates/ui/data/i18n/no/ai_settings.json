@@ -1,7 +1,7 @@
 {
  "ai.settings.num_bad": "Ikke et tall. Skriv det slik: 0.5.",
  "ai.settings.num_comma": "Bruk punktum som desimaltegn, f.eks. 0.5.",
- "ai.settings.num_negative": "Tallet kan ikke være negativt.",
+ "ai.settings.num_negative": "Tallet kan ikke være negativt. Skriv null eller mer.",
  "ai.settings.unit_money": "valuta",
  "ai.settings.unit_tokens": "tokens",
  "ai.settings.unit_secs": "sekunder",

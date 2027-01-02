@@ -1,4 +1,5 @@
 {
+ "props.opening_own_size": "自定尺寸 {0} mm；类型为 {1} mm",
  "props.multi.title": {
   "other": "# 个图元",
   "one": "# 个图元"

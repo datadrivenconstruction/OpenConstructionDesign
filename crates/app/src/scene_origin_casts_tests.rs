@@ -57,7 +57,7 @@ const LEFT: &[(&str, usize)] = &[
     ("links_ui/bodies.rs", 1),
     ("main.rs", 1),
     ("mass_tools.rs", 3),
-    ("mat_anchor.rs", 2),
+    ("mat_anchor.rs", 1),
     ("mep3d.rs", 3),
     ("mode_shapes.rs", 1),
     ("overlay.rs", 1),
@@ -67,12 +67,19 @@ const LEFT: &[(&str, usize)] = &[
     ("range_layer.rs", 1),
     ("range_libs.rs", 1),
     ("report_shot.rs", 1),
+    // directions towards the sun
+    ("render_look.rs", 2),
     ("reveal.rs", 3),
-    ("section_edit.rs", 4),
+    // two directions, a shift and a dot of a direction; `project` reads a scene point against the model
+    // line start, equal while the scene zero is the model zero
+    ("section_edit.rs", 5),
     ("section_view.rs", 4),
-    ("sheet_view/print.rs", 2),
+    // paper millimetres of the print preview
+    ("sheet_view/print.rs", 4),
     ("sheet_view/stamp_tpl.rs", 2),
     ("shell/clash_win.rs", 8),
+    // outline of a type's section, metres from its own origin
+    ("shell/ribbon_types.rs", 1),
     ("shell/click_bar.rs", 1),
     ("shell/status_bar.rs", 1),
     ("solid_scene_edit3d.rs", 4),
@@ -86,6 +93,8 @@ const LEFT: &[(&str, usize)] = &[
     ("video_badge.rs", 2),
     ("view3d/cube.rs", 1),
     ("view3d/cutlines.rs", 1),
+    // a saved focus box: `saved::apply_spec` gets it already shifted by the plan zero (`moved`)
+    ("view3d/focus.rs", 1),
     ("view3d/saved.rs", 3),
     ("view_gfx_ui/mat_swatch.rs", 1),
     ("view_panes.rs", 1),

@@ -85,6 +85,7 @@
  "wprof.err.outside": "Punten moeten tussen het begin en het eind van de wand blijven.",
  "wprof.err.few": "De contour heeft minstens drie punten nodig die een oppervlak omsluiten.",
  "wprof.err.cross": "De contour snijdt zichzelf. Verplaats een punt zodat de randen elkaar niet kruisen.",
+ "wprof.err.curved": "In een gebogen wand kan nog geen nis worden gesneden. Verwijder de nis uit de omtrek of laat de wand recht.",
  "wprof.err.model": "Het profiel is niet toegepast: {e}",
  "why.what": "Wat het is",
  "why.what.text": "{what}, nummer {id}.",

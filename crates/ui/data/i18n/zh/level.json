@@ -6,9 +6,10 @@
  "level.err_edit": "未能更改标高：{e}",
  "level.edited": "标高“{name}”已更改",
  "level.edited_stale": "标高“{name}”已更改，视图未刷新：{e}",
- "level.last": "无法删除最后一个标高",
+ "level.last": "无法删除最后一个标高。请先添加另一个标高。",
  "level.deleted": "标高已删除",
  "level.not_empty": "标高不为空：请先删除其中的构件",
  "level.err_delete": "未能删除标高：{e}",
- "level.left_behind": "未随新层高调整：{list}"
+ "level.left_behind": "未随新层高调整：{list}",
+ "level.inserted": "已插入标高“{name}”；上移 {h} 的标高数：{n}"
 }

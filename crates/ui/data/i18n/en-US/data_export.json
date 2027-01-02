@@ -53,5 +53,10 @@
  "data_export.info.scale": "Map scale",
  "data_export.info.crs_code": "CRS code",
  "data_export.info.crs_name": "CRS name",
- "data_export.info.crs_vertical": "Vertical datum"
+ "data_export.info.crs_vertical": "Vertical datum",
+ "data_export.links_left": "Linked models are not in the file: {names}",
+ "data_export.left.items": "Not written: {what}",
+ "data_export.left.rebar": "Reinforcement sets not written: {n}",
+ "data_export.left.cut": "Cut not written: {what}",
+ "data_export.left.open": "Body not closed: {what}"
 }

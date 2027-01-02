@@ -4,6 +4,7 @@
 a front view on the 16 grid below that (helpers in solid_iso.py)."""
 import math
 
+from solid import Canvas, ELEMENTS, element
 from solid_iso import MAT, flat, rc, register
 
 B, W, C, S, T, G, N, A = (MAT[k] for k in ("brick", "wood", "conc", "steel", "tile", "glass", "green", "act"))
@@ -318,8 +319,8 @@ small("roof-opening", roof_opening, [(poly((3, 3), (15, 3), (13, 13), (1, 13)), 
 
 
 def roof_extrude(g):
-    g.prism([(0, 0), (8, 8), (16, 0), (13, 0), (8, 5), (3, 0)], 0, 8, "tile")
-    g.prism([(0, 0), (8, 8), (16, 0), (13, 0), (8, 5), (3, 0)], 8, 17, "act")
+    g.prism([(0, 0), (16, 0), (8, 9)], 0, 8, "tile")
+    g.prism([(0, 0), (16, 0), (8, 9)], 8, 17, "act")
 
 
 small("roof-extrude", roof_extrude, [(poly((1, 13), (8, 3), (15, 13), (12, 13), (8, 7), (4, 13)), A[2])],
@@ -343,8 +344,8 @@ small("soffit", soffit, [(poly((1, 2), (15, 9), (1, 9)), C[1]), (rc(3, 9, 15, 13
 
 
 def gutter(g):
-    g.prism([(0, 4), (10, 4), (0, 12)], 0, 17, "tile")
-    g.prism([(9, 4), (10, 1.5), (12, 0), (14, 1.5), (15, 4)], 0, 17, "act")
+    g.prism([(0, 7), (7, 7), (0, 13)], 0, 17, "tile")
+    g.prism([(5, 8), (6, 3), (10, 0), (14, 3), (15, 8), (13, 8), (12, 4), (10, 3), (8, 4), (7, 8)], 0, 17, "act")
 
 
 small("gutter", gutter, [(poly((1, 2), (10, 8), (1, 8)), T[1]), ("M7 8H15C15 15 7 15 7 8Z", A[2])],
@@ -493,14 +494,16 @@ def roof_join(g):
     g.slab([(4, 9), (10, 9), (10, 19), (4, 19)], 0, 3, "act")
 
 
-small("roof-join", roof_join, [(poly((1, 13), (5, 4), (9, 10), (11, 7), (15, 13)), T[1])],
-      [(poly((5, 4), (9, 10), (8, 13), (6, 13)), T[2])])
+small("roof-join", roof_join, [(poly((1, 13), (4, 3), (12, 3), (15, 13)), T[1])],
+      [(poly((4, 13), (8, 7), (12, 13)), A[1]), (rc(4, 3, 12, 4), T[0])])
 
 
-def roof_unjoin(g):
-    g.prism(_PITCH, 0, 7, "tile")
-    g.prism(_PITCH, 14, 21, "tile")
-
-
-small("roof-unjoin", roof_unjoin, [(poly((1, 12), (4, 4), (7, 12)), T[1]), (poly((9, 12), (12, 4), (15, 12)), T[1])],
-      [(poly((4, 4), (7, 12), (5, 12)), T[2]), (poly((12, 4), (15, 12), (13, 12)), T[2])])
+@element("roof-unjoin")
+def roof_unjoin(m, dark):
+    """`roof-join`, cancelled."""
+    g = Canvas(m, dark)
+    g.name = "roof-unjoin"
+    up = {16: 1, 20: 1, 24: 4, 32: 6}[m]  # room for the badge, whole pixels
+    g.out = [f'<g transform="translate(0 -{up})">', *ELEMENTS["roof-join"](m, dark), "</g>"]
+    g.badge("cross")
+    return g.out

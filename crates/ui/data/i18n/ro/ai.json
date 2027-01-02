@@ -29,7 +29,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Eroare",
- "ai.check.failed": "Verificările nu au putut rula",
+ "ai.check.failed": "Verificările nu au putut rula. Încercați din nou; dacă se repetă, raportați din Ajutor.",
  "ai.check.fix_prompt": "Propune o corecție pentru această constatare: {what}. Elemente: {els}.",
  "ai.check.hint": "Rulează verificările: constatările apar aici.",
  "ai.check.info": "Notă",
@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Așteaptă terminarea răspunsului sau oprește-l.",
  "ai.err.needs_confirm": "Această modificare necesită confirmarea ta",
  "ai.err.needs_confirm.hint": "Deschide cartela planului și aplic-o tu.",
+ "ai.err.cut": "Răspunsul s-a oprit la jumătate",
+ "ai.err.cut.hint": "Nimic din el nu a fost aplicat modelului. Pașii deja terminați așteaptă în cardul planului: verificați-i acolo sau întrebați din nou.",
  "ai.err.context": "Cererea este prea lungă pentru modelul AI",
  "ai.err.context.hint": "Redu selecția sau începe o conversație nouă.",
  "ai.err.disk": "Spațiu pe disc epuizat",
@@ -184,7 +186,7 @@
  "ai.settings.key": "Cheie",
  "ai.settings.key_hint": "Lipește cheia: ajunge în depozitul securizat al sistemului",
  "ai.settings.key_remove": "Elimină cheia",
- "ai.settings.key_store_failed": "Cheia nu a putut fi salvată în depozitul securizat al sistemului",
+ "ai.settings.key_store_failed": "Cheia nu a putut fi salvată în depozitul securizat al sistemului. Încercați din nou; dacă se repetă, raportați din Ajutor.",
  "ai.settings.key_delete_failed": "Cheia nu a putut fi ștearsă din depozitul securizat al sistemului și se află încă pe acest computer. Conexiunea rămâne în listă: încercați din nou",
  "ai.settings.key_held": "Această cheie era în adresa serviciului, iar depozitul securizat nu a putut-o prelua. Este păstrată doar până la închiderea aplicației și a fost eliminată din fișierul de pe disc: după o repornire, introdu-o din nou. Salvează încearcă din nou depozitul",
  "ai.settings.profiles_archived": "Fișierul cu conexiunile salvate nu a putut fi citit. A fost mutat în {path}, cu textele asemănătoare cheilor mascate; poate conține încă o cheie, așa că șterge-l când nu mai ai nevoie de el. Conexiunile încep goale: adaugă-le din nou",
@@ -381,5 +383,7 @@
  "ai.tool.plan_rooms": "Se întocmesc planurile",
  "ai.tool.place_underlay": "Scanare sub plan",
  "ai.settings.preset.vendor_sub": "Adresa este completată. Lipiți cheia; lista de modele vine de la furnizor.",
- "ai.tool.underlay_on_sheets": "Fundaluri de referință pe planșe"
+ "ai.tool.underlay_on_sheets": "Fundaluri de referință pe planșe",
+ "ai.tool.list_unused": "Caut elemente nefolosite",
+ "ai.tool.purge_unused": "Pregătesc eliminarea elementelor nefolosite"
 }

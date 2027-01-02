@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "Дээвэр, шал эсвэл түвшинд бэхлэгдээгүй хуулсан хана, өндөр хэвээр: {n}",
+ "modify_ops.loose_group": "{name} бүлгийн хуулбар нь бүлэг биш, тусдаа элементүүд: хуулаагүй элементэд ч хамаарах хэсэг, жишээ нь өөр хана дамнасан профиль хуулагдаагүй",
  "modify_ops.op.done": "{op}: дууслаа",
+ "modify_ops.loose_copies": "{name} бүлэг: шинэ хаалга, цонхнууд нь тусдаа элементүүд. Тэдгээрийг нэмэхийн тулд бүлгийг засварлана уу",
  "modify_ops.op.failed": "Үйлдэл хэрэглэгдсэнгүй: {why}",
  "modify_ops.op.select_first": "Эхлээд элемент сонгоно уу",
  "modify_ops.op.nothing_selected": "Юу ч сонгогдоогүй",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "Шилэн хана сонгоно уу",
  "modify_ops.con.refused": "Засвар цуцлагдлаа: {why}. Түгжээг арилгана уу (тэмдгийг дарна уу) эсвэл утгыг өөрчилнө үү",
  "modify_ops.con.breaks": "засвар хязгаарлалтыг зөрчиж байна",
+ "modify_ops.con.needs_straight": "«{rule}»-д шулуун шугам хэрэгтэй, гэтэл {line} нум болно",
+ "modify_ops.con.would_collapse": "{line} уртгүй болно",
  "modify_ops.con.added": "{title}: нэмэгдлээ",
  "modify_ops.con.removed": "Хязгаарлалтыг устгалаа",
  "modify_ops.con.lock_length": "Уртын түгжээ",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "Тайрах цэг нь үзүүрт байна: шугам дээр цэг сонгоно уу",
  "modify_ops.line.bend": "Тайрах цэг нугалалт эсвэл босоо хэсэг дээр байна",
  "modify_ops.line.mep_joined": "Энэ төгсгөл {what} хоолойд холбогдсон байна: эхлээд салгана уу",
- "modify_ops.line.mep_tap": "{what} хоолой устгагдах хэсгээс салаалсан байна"
+ "modify_ops.line.mep_tap": "{what} хоолой устгагдах хэсгээс салаалсан байна",
+ "modify_ops.line.unite_line": "{what}: эхний хэсэгтэй нэг шулуун эсвэл нэг тойрог дээр байрлаагүй",
+ "modify_ops.line.unite_overlap": "{what}: бусадтай давхцаж эсвэл тэдний дунд байна",
+ "modify_ops.line.unite_circle": "Хэсгүүд нийлээд тойргийг битүүлнэ",
+ "modify_ops.line.unite_type": "{what}: ханын төрөл өөр",
+ "modify_ops.line.unite_height": "{what}: давхар, суурь эсвэл өндөр нь өөр",
+ "modify_ops.line.unite_side": "{what}: байрлалын шугам эсвэл налуу нь өөр, эсвэл үеүүд нь эсрэг",
+ "modify_ops.line.unite_top": "{what}: дээд тал эсвэл фасад нь өөр хэлбэртэй эсвэл өөрөөр холбогдсон",
+ "modify_ops.line.unite_state": "{what}: өөр үе шат, хувилбар эсвэл бүлэгт хамаарна",
+ "modify_ops.line.unite_carries": "{what}: арматур, ачаалал, суурь эсвэл хүрээ нь өөр",
+ "modify_ops.level_ended": "Одоо өөр түвшин идэвхтэй болсон тул тушаал дууслаа"
 }

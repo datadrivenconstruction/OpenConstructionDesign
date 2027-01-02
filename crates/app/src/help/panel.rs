@@ -314,7 +314,8 @@ pub fn show(
                             }
                         });
                 });
-                ui.separator();
+                // egui's own takes 6 points: the row outgrew the window and widened it each frame
+                ui.add(egui::Separator::default().vertical().spacing(DIVIDER_W));
                 crate::ui_kit::column(ui, |ui| {
                     // what the list and the divider left, or the far edge of the topic is cut
                     ui.set_width(ui.available_width().max(layout::PROP_KEY_MIN));
@@ -345,6 +346,9 @@ pub fn show(
         p.open = false;
     }
 }
+
+/// Width of the line between the list and the topic.
+const DIVIDER_W: f32 = 1.0;
 
 /// A whole topic; returns the topic whose link was clicked.
 pub fn body(

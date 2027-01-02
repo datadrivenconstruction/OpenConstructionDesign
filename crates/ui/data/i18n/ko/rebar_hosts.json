@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "슬래브",
  "rebar_hosts.kind.footing": "기초",
  "rebar_hosts.kind.raft": "기초 슬래브",
+ "rebar_hosts.kind.strip_footing": "줄기초",
  "rebar_hosts.n.column": {
   "one": "기둥 #개",
   "other": "기둥 #개"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "기초 슬래브 #개",
   "other": "기초 슬래브 #개"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "줄기초 #개",
+  "other": "줄기초 #개"
  },
  "rebar_hosts.mixed_note": "기둥과 보에는 철근과 스터럽을, 벽, 슬래브, 기초에는 메시를 넣습니다. 철근을 추가하려면 한 그룹만 선택하세요.",
  "rebar_hosts.why.mixed": "선택 항목에 기둥이나 보와 벽, 슬래브, 기초가 섞여 있습니다. 한 그룹만 선택하세요.",

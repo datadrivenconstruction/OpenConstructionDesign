@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "Bu bağımsız değişken bir düzleme kilitli değil: açılacak bir şey yok.",
+ "fe.ref.unresolved": "{name} düzleminin konumu bilinmiyor: önce aileyi düzeltin. Hiçbir şey değiştirilmedi.",
  "cmd.mgr.family_editor": "Aile düzenleyici",
  "cmd.mgr.family_new": "Yeni aile",
  "cmd.mgr.family_flex": "Esnek aile",

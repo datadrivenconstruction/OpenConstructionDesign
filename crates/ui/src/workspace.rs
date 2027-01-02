@@ -554,11 +554,9 @@ pub fn first_run_done(text: &str) -> bool {
     })
 }
 
-/// Writes UTF-8 (no BOM) atomically: tmp + rename.
+/// Writes UTF-8 (no BOM) atomically; two windows of the program may save at the same moment.
 pub fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
-    let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, text.as_bytes())?;
-    std::fs::rename(&tmp, path)
+    crate::uxstate::write_atomic(path, text)
 }
 
 pub fn save_custom(dir: &Path, custom: &[Workspace]) -> std::io::Result<()> {
@@ -605,6 +603,39 @@ pub fn load(dir: &Path) -> Loaded {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Two windows of the program save their layouts into one folder: no save fails.
+    #[test]
+    fn layouts_saved_at_the_same_moment_all_succeed() {
+        let dir = std::env::temp_dir().join(format!("ddc-ws-many-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let start = std::sync::Barrier::new(4);
+        let failed = std::sync::Mutex::new(vec![]);
+        std::thread::scope(|sc| {
+            for w in 0..4 {
+                let (dir, start, failed) = (&dir, &start, &failed);
+                sc.spawn(move || {
+                    let mut own = presets().remove(0);
+                    own.id = format!("user.window{w}");
+                    for i in 0..25 {
+                        start.wait();
+                        // no panic here: the others would wait for this writer for ever
+                        if let Err(e) = save_custom(dir, std::slice::from_ref(&own)) {
+                            failed.lock().unwrap().push(format!("writer {w}, save {i}: {e}"));
+                        }
+                    }
+                });
+            }
+        });
+        let failed = failed.into_inner().unwrap();
+        assert!(failed.is_empty(), "{failed:?}");
+        let got = load(&dir);
+        assert!(got.moved_bad.is_none(), "the file is damaged");
+        assert_eq!(got.all.len(), presets().len() + 1);
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "a temporary file is left");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
     use crate::theme::{Density, Theme, Tokens};
 
     fn bp() -> Breakpoints {

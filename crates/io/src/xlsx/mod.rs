@@ -23,6 +23,7 @@ mod new_row;
 mod no_base;
 mod ops_adapter;
 mod param_head;
+mod retaken;
 mod scope;
 mod sheet_alias;
 mod sheet_view;

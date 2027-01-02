@@ -10,7 +10,7 @@
  "ai.kept.discard_tip": "Verplaatst het concept naar de map _archive naast het project. Er wordt niets verwijderd.",
  "ai.kept.discarded": "Het bewaarde concept is verplaatst naar de map _archive naast het project.",
  "ai.kept.merge_opened": "Het bewaarde concept staat open in het samenvoegvenster: controleer het daar en pas het toe als één stap om ongedaan te maken.",
- "ai.kept.not_applied": "Het is niet toegepast voordat het project werd gesloten.",
+ "ai.kept.not_applied": "Het is niet toegepast voordat het project werd gesloten. Vraag het opnieuw.",
  "ai.kept.request": "Verzoek: {text}",
  "ai.kept.stopped": "De beurt ervan stopte bij {what}.",
  "ai.kept.title": "Een concept uit een eerdere sessie is bij het project bewaard: {items} items, {elements} wijzigingen. {why}",

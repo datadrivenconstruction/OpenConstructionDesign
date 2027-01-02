@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "Co mogą zmieniać asystent AI i agenci",
+ "ai.access.hint": "Czytać mogą zawsze wszystko. Rodzaju bez zaznaczenia nie dodają, nie zmieniają i nie usuwają; nadal można go edytować samodzielnie. Zapisywane w projekcie.",
+ "ai.access.refused": "{what} pozostaje bez zmian: asystent AI i agenci nie mogą zmieniać tego rodzaju ({kind}). Zezwól na to w ustawieniach asystenta AI, strona Projekt: {setting}"
+}

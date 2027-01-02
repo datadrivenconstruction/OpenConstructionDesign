@@ -191,5 +191,7 @@
  "view_props.template_tip": "תבנית שולטת בכמה מאפיינים: הם מוצגים כ“(תבנית)” ומשתנים בתבנית",
  "view_props.by_template": "{value} (תבנית)",
  "view_props.refused": "מאפייני המבט לא שונו: {why}",
- "view_gfx.cat.group": "קבוצות"
+ "view_gfx.cat.group": "קבוצות",
+ "view_gfx.tpl.save_first": "שמרו קודם את התבנית: יש בה שינויים שלא נשמרו.",
+ "view_gfx.tpl.applied_locked": "הוחל. תצוגות ששמרו הגדרות שנעולות על ידי תבנית מקושרת: {n}."
 }

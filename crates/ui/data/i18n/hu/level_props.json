@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "A felette lévő {name} szintig mérve.",
  "level_props.level.plan_sheet": "Alaprajzi tervlap létrehozása",
  "level_props.level.plan_sheet_tip": "Az új szint alaprajzát külön tervlapra teszi. Egy visszavonás mindkettőt eltávolítja.",
+ "level_props.level.copy": "A(z) {name} szinten lévők másolása",
  "level_props.sheets.pick": "Válasszon legalább egy szintet"
 }

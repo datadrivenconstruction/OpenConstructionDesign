@@ -63,3 +63,19 @@ fn site_has_its_own_help() {
     assert_eq!(code, 0);
     assert!(out.contains("ddc site <file") && out.contains("--crs"), "{out}");
 }
+
+#[test]
+fn site_honours_the_setting_of_the_project() {
+    let d = dir("kinds");
+    let (base, out) = (d.join("base.ddc"), d.join("out.ddc"));
+    let m = ddc_model::Model::open(":memory:").unwrap();
+    m.set_ai_policy(ddc_model::access::KEY, &ddc_model::access::Kind::ALL.map(|k| k.code()).join(",")).unwrap();
+    m.save_project_to(&base, &mut |_, _| Ok(())).unwrap();
+    let sample = sample("blocks.geojson");
+    let args = ["site", &sample, "--project", base.to_str().unwrap(), "--out", out.to_str().unwrap(), "--quiet"];
+    let (text, code) = ddc(&args);
+    assert_eq!(code, 2, "{text}");
+    assert!(text.contains("may not change") && !out.exists(), "{text}");
+    let (text, code) = ddc(&[&args[..], &["--ignore-ai-access"]].concat());
+    assert_eq!(code, 0, "{text}");
+}

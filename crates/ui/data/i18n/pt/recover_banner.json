@@ -1,6 +1,7 @@
 {
+ "recover.old_lead": "Estas alterações são mais antigas do que o ficheiro: foi guardado depois delas. Ao restaurar, abrem como cópia separada e o ficheiro fica como está.",
  "recover.untitled_note": "Este projeto nunca foi guardado",
- "recover.file_missing": "O ficheiro do projeto não foi encontrado",
+ "recover.file_missing": "O ficheiro do projeto não foi encontrado. Escolha outra cópia ou abra o arquivo do disco.",
  "recover.banner": "Trabalho não guardado de uma sessão anterior foi encontrado para {name}",
  "recover.banner_review": "Revisar",
  "recover.later_archived": "Adiado {n} vezes: instantâneos movidos para o arquivo"

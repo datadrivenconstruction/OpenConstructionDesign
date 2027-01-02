@@ -62,7 +62,7 @@
  "sch.cat.ceilings": "Стелі",
  "sch.cat.stairs": "Сходи",
  "sch.cat.railings": "Огорожі",
- "sch.cat.mep_runs": "Інженерні мережі",
+ "sch.cat.mep_runs": "Ділянки мереж",
  "sch.cat.components": "Компоненти",
  "sch.cat.rebar": "Арматура",
  "sch.cat.ramps": "Пандуси",
@@ -185,5 +185,7 @@
  "sch.group_fold": "Згорнути групу",
  "sch.group_unfold": "Розгорнути групу",
  "sch.partial_tip": "Часткова сума: лише {n} із {m} рядків мають значення. Без значення: {rows}",
- "sch.partial_total": "{total} ({n} із {m})"
+ "sch.partial_total": "{total} ({n} із {m})",
+ "sch.f.empty_zero": "Прийнято за нуль, немає значення в: {cols}",
+ "sch.f.empty_note": "Клітинок, що вважають порожнє значення нулем: {n}"
 }

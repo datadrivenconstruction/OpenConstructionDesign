@@ -1,4 +1,5 @@
 {
+ "props.opening_own_size": "اپنا سائز {0} ملی میٹر؛ قسم {1} ملی میٹر ہے",
  "props.multi.title": {
   "one": "# عنصر",
   "other": "# عناصر"

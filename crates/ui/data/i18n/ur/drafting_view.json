@@ -22,7 +22,7 @@
  "drafting_view.deleted": "ڈرافٹنگ ویو \"{name}\" حذف ہو گیا",
  "drafting_view.err": "ڈرافٹنگ ویو: {e}",
  "drafting_view.name_taken": "\"{name}\" نام کا ڈرافٹنگ ویو پہلے سے موجود ہے",
- "drafting_view.name_empty": "نام خالی نہیں ہو سکتا",
+ "drafting_view.name_empty": "نام خالی نہیں ہو سکتا۔ کوئی نام لکھیں۔",
  "drafting_view.stale": "ہو گیا، لیکن ویو تازہ نہیں ہوا: {e}",
  "drafting_view.delete_ask": "\"{name}\" اور اس کی {n} تشریحات حذف کریں؟",
  "drafting_view.delete_yes": "حذف کریں",

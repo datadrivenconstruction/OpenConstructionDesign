@@ -21,6 +21,7 @@
  "mep.circuit.overload": "Overload: {current} A sa breaker na {breaker} A",
  "mep.circuit.drop": "Pagbaba ng boltahe {pct} % lampas sa {max} % sa comp:{comp}",
  "mep.circuit.not_routed": "Hindi konektado ang comp:{comp} sa panel",
+ "mep.circuit.crowded": "Masyadong puno ang conduit o tray ng circuit na ito: {cables} kable ang pumupuno ng {pct} % nito. Pumili ng mas malaking sukat o planuhin muli ang kable.",
  "mep.circuit.shared": "{circuits} circuit ang iisa ang daanan: {amps} A ang kaya ng kable, mas mababa sa breaker na {breaker} A. Sapat ang {section} mm². Palagay: ang sirkit na ito ay nasa rating ng breaker, ang mga katabi ay nasa design current nila.",
  "mep.circuit.shared_count": "{circuits} circuit ang iisa ang daanan: {amps} A ang kaya ng kable, mas mababa sa breaker na {breaker} A. Sapat ang {section} mm².",
  "mep.circuit.shared_none": "{circuits} circuit ang iisa ang daanan: walang kable sa listahan na napatunayang kaya ang breaker na {breaker} A. Hatiin ang daanan. Palagay: ang sirkit na ito ay nasa rating ng breaker, ang mga katabi ay nasa design current nila.",

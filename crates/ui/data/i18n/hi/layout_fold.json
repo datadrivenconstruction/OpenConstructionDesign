@@ -6,7 +6,7 @@
  "cmd.ui.bar.status": "स्थिति पट्टी दिखाएँ या छिपाएँ",
  "cmd.ui.bar.status.desc": "विंडो के नीचे की पट्टी",
  "cmd.ui.clean_screen": "साफ़ स्क्रीन",
- "cmd.ui.clean_screen.desc": "केवल मॉडल दृश्य; Esc या वही कुंजी इंटरफ़ेस वापस लाती है",
+ "cmd.ui.clean_screen.desc": "केवल मॉडल व्यू; Esc या वही कुंजी इंटरफ़ेस वापस लाती है",
  "cmd.ui.ai.work": "AI कार्य कॉलम दिखाएँ या समेटें",
  "cmd.ui.ai.work.desc": "AI टैब पर पूरा क्षेत्र पूर्वावलोकन को देता है",
  "cmd.ui.ai.preview": "AI पूर्वावलोकन दिखाएँ या समेटें",

@@ -85,9 +85,8 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     if o.recipe.is_none() && o.made.is_none() && o.import.is_none() && o.ai_values.0 == 0 {
         return;
     }
-    if !crate::ui_kit::heading(ui, crate::tr_str(ru, "origin.title")) {
-        return;
-    }
+    let Some(mut rows_ui) = crate::ui_kit::section(ui, crate::tr_str(ru, "origin.title")) else { return };
+    let ui = rows_ui.ui();
     let th = ddc_ui::theme::of(ui.ctx());
     let made = made_line(&o, ru);
     crate::ui_kit::props(ui, "sel.origin", |ui| {

@@ -113,7 +113,7 @@
  "xlw.offer_export": "XLSX 스프레드시트로 내보내기…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "내보낸 후 통합 문서 열기",
- "xlw.scope_not_extended": "적용됨, 하지만 새 행이 선택 범위에 추가되지 않았습니다.",
+ "xlw.scope_not_extended": "적용됨, 하지만 새 행이 선택 범위에 추가되지 않았습니다. 선택에 추가한 뒤 다시 내보내세요.",
  "xlw.new_rows_not_in_book": "새 행 {n}개가 통합 문서에 추가되지 않았습니다. 다시 내보내세요.",
  "xl.msg.row_already_created_as_x_export_again": "행은 이미 {}(으)로 만들어졌습니다. 통합 문서를 다시 내보내세요",
  "xlw.applied_not_refreshed": "적용됨, 하지만 뷰를 새로 고치지 못했습니다:",

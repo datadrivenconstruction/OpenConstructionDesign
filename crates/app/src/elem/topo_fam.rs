@@ -54,9 +54,8 @@ fn picked_z(ed: &Editor, id: i64) -> Option<(f64, bool)> {
 /// Survey points: count and range, the switch into point editing, and the elevation of the
 /// picked points. Picking and dragging happen in the plan; the value is typed here or in the plan.
 pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
-    if !ui_kit::heading(ui, &tr("elem.toposolid.points", &[])) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section(ui, &tr("elem.toposolid.points", &[])) else { return };
+    let ui = rows_ui.ui();
     let pts = topo::points_of(ed, id);
     let u = ed.tool.units;
     let (lo, hi) = pts.iter().fold((f64::MAX, f64::MIN), |a, p| {

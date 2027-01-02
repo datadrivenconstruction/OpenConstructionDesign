@@ -1,6 +1,7 @@
 {
+ "recover.old_lead": "Aceste modificări sunt mai vechi decât fișierul: a fost salvat după ele. La restaurare se deschid ca o copie separată, iar fișierul rămâne cum este.",
  "recover.untitled_note": "Acest proiect nu a fost salvat niciodată",
- "recover.file_missing": "Fișierul de proiect nu a fost găsit",
+ "recover.file_missing": "Fișierul de proiect nu a fost găsit. Alegeți altă copie sau deschideți fișierul de pe disc.",
  "recover.banner": "S-au găsit modificări nesalvate dintr-o sesiune anterioară pentru {name}",
  "recover.banner_review": "Verifică",
  "recover.later_archived": "Amânat de {n} ori: copiile au fost mutate în arhivă"

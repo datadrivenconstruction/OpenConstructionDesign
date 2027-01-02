@@ -19,6 +19,6 @@
  "imported_props.done": "Το {key} ορίστηκε σε {n} στοιχείο(α)",
  "imported_props.err.name": "Το όνομα ιδιότητας είναι κενό: τίποτα δεν γράφτηκε",
  "imported_props.err.number": "Το “{text}” δεν είναι πεπερασμένος αριθμός: τίποτα δεν γράφτηκε",
- "imported_props.err.locked": "Αυτή η τιμή δεν μπορεί να επεξεργαστεί εδώ",
+ "imported_props.err.locked": "Αυτή η τιμή δεν μπορεί να επεξεργαστεί εδώ. Αλλάξτε το στο αρχείο προέλευσης.",
  "imported_props.err.failed": "Η ιδιότητα δεν γράφτηκε: {error}"
 }

@@ -113,7 +113,7 @@
  "xlw.offer_export": "XLSX'e aktar…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "Dışa aktarmadan sonra çalışma kitabını aç",
- "xlw.scope_not_extended": "Uygulandı, ancak yeni satırlar seçim kapsamına eklenmedi.",
+ "xlw.scope_not_extended": "Uygulandı, ancak yeni satırlar seçim kapsamına eklenmedi. Onları seçime ekleyip yeniden dışa aktarın.",
  "xlw.new_rows_not_in_book": "{n} yeni satır çalışma kitabına eklenmedi, yeniden dışa aktarın.",
  "xl.msg.row_already_created_as_x_export_again": "satır zaten {} olarak oluşturulmuş, çalışma kitabını yeniden dışa aktarın",
  "xlw.applied_not_refreshed": "Uygulandı, ancak görünüm yenilenmedi:",

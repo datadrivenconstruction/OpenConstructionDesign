@@ -38,6 +38,18 @@ pub const CMD_RIBBON: &str = "ui.ribbon.toggle";
 pub const CMD_OPTIONS: &str = "ui.bar.options";
 pub const CMD_STATUS: &str = "ui.bar.status";
 pub const CMD_CLEAN: &str = "ui.clean_screen";
+
+/// The way out of the clean screen shows this long after the pointer last moved, seconds.
+const EXIT_S: f64 = 3.0;
+
+fn clean_id() -> egui::Id {
+    egui::Id::new("ddc.fold.clean")
+}
+
+/// The person works on the clean screen: views draw no tabs, cube or tool bars of their own.
+pub(crate) fn clean_now(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp(clean_id())).unwrap_or(false)
+}
 pub const CMD_AI_WORK: &str = "ui.ai.work";
 pub const CMD_AI_PREVIEW: &str = "ui.ai.preview";
 pub const CMD_BROWSER: &str = "ui.panel.browser";
@@ -253,6 +265,8 @@ impl Hold {
 #[derive(Default)]
 pub struct FoldUi {
     pub clean: bool,
+    /// When the pointer last moved on the clean screen; `None` before its first frame.
+    pub clean_moved: Option<f64>,
     /// The hidden ribbon shown over the canvas until a command runs or the pointer leaves.
     pub reveal: bool,
     pub hold_ribbon: Hold,
@@ -343,6 +357,8 @@ pub struct RailOut {
 
 /// Text of a rail: its title and the button's tooltip with the key that opens it.
 pub struct RailText<'a> {
+    /// The panel in the registry of `panel_fold`.
+    pub panel: &'a str,
     pub icon: &'a str,
     pub title: &'a str,
     pub tip: &'a str,
@@ -362,7 +378,7 @@ pub fn rail(
     edge: Edge,
     hold: &mut Hold,
 ) -> RailOut {
-    let resp = ui.interact(rect, id, Sense::click());
+    let resp = widgets::once_a_press(ui.interact(rect, id, Sense::click()));
     // icon-only rail: the title is the accessible name, the tip names the key
     let label = text.title.to_string();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &label));
@@ -391,6 +407,7 @@ pub fn rail(
         let bar = Rect::from_min_size(pos2(bx, rect.top()), vec2(2.0, h));
         p.rect_filled(bar, 0.0, th.c("accent"));
     }
+    super::panel_fold::carry_focus(text.panel, &resp);
     let resp = widgets::rich_tooltip(resp, th, text.tip, "", text.keys);
     RailOut {
         clicked: resp.clicked(),
@@ -418,6 +435,7 @@ pub fn fold_button_at(
     keys: &str,
 ) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(egui::Vec2::splat(24.0), Sense::click());
+    let resp = widgets::once_a_press(resp);
     let label = title.to_string();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &label));
     let fg = widgets::paint_state(ui, th, r, &resp, false);
@@ -555,8 +573,14 @@ impl EditorApp {
     /// Esc on the clean screen brings the chrome back, unless a tool, a field, a menu or a
     /// window has the key.
     pub(super) fn clean_screen_esc(&mut self, ctx: &egui::Context) {
+        self.clean_screen_keys(ctx);
+        let clean = self.chrome.fold.clean;
+        ctx.data_mut(|d| d.insert_temp(clean_id(), clean));
+    }
+
+    fn clean_screen_keys(&mut self, ctx: &egui::Context) {
         if !self.chrome.fold.clean
-            || ctx.wants_keyboard_input()
+            || crate::shell::pane_focus::keys_taken(ctx)
             || !crate::ui_kit::canvas_owns_keys(ctx)
             || egui::Popup::is_any_open(ctx)
             || !self.seq_ready()
@@ -571,12 +595,24 @@ impl EditorApp {
     }
 
     /// On the clean screen: one quiet button at the canvas' top right that brings the chrome
-    /// back, so a mouse alone can leave it.
+    /// back, so a mouse alone can leave it. It goes while the pointer rests.
     pub(super) fn clean_screen_exit(&mut self, ctx: &egui::Context, area: Rect) {
         // a picture of the model carries no way out of a mode it does not show
         if !self.chrome.fold.clean || crate::ai::render_off::capturing() {
+            self.chrome.fold.clean_moved = None;
             return;
         }
+        let (now, moved) = ctx.input(|i| {
+            let by_hand = |e: &egui::Event| matches!(e, egui::Event::PointerMoved(_) | egui::Event::PointerButton { .. } | egui::Event::Touch { .. });
+            (i.time, i.events.iter().any(by_hand))
+        });
+        let last = self.chrome.fold.clean_moved.filter(|_| !moved).unwrap_or(now);
+        self.chrome.fold.clean_moved = Some(last);
+        let left = EXIT_S - (now - last);
+        if left <= 0.0 {
+            return;
+        }
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
         let title = self.sh.cat.t("layout_fold.clean.exit");
         let keys = self.fold_keys(CMD_CLEAN);
         let th = &self.sh.theme;

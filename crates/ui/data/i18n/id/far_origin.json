@@ -1,3 +1,3 @@
 {
- "far_origin.note": "Model ini memiliki koordinat hingga {km} km dari titik asal. Gambar 3D dapat bergetar, serta snap dan pengukuran di 3D tidak akurat: posisi di sana dibulatkan dalam langkah {mm} mm. Ekspor glTF dibulatkan dengan cara yang sama. Koordinat tersimpan tidak berubah, dan ekspor IFC menuliskannya secara penuh."
+ "far_origin.note": "Model ini memiliki koordinat hingga {km} km dari titik asal. Gambar 3D dapat bergetar, serta snap dan pengukuran di 3D tidak akurat: posisi di sana dibulatkan dalam langkah {mm} mm. Ekspor glTF dibulatkan dengan cara yang sama. Koordinat tersimpan tidak berubah, dan ekspor IFC menuliskannya secara penuh. Untuk bekerja dengan tepat di 3D, pindahkan model mendekati nol di berkas sumber lalu impor lagi. Proyek baru mempertahankan posisi peta yang dinyatakan berkas IFC dengan sistem koordinat bernama (IfcMapConversion)."
 }

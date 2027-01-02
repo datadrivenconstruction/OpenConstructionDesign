@@ -4,5 +4,13 @@
  "room_place.placed": "Huoneita sijoitettu: {n}. Alueet, joissa oli jo huone: {m}. Avoimia silmukoita ohitettu: {k}",
  "room_place.all_had": "Ei sijoitettu mitään: kaikilla {m} suljetulla alueella on jo huone. Avoimia silmukoita ohitettu: {k}",
  "room_place.none": "Ei sijoitettu mitään: tasolla ei ole suljettuja seinäalueita",
- "room_place.none_open": "Ei sijoitettu mitään: tasolla ei ole suljettuja seinäalueita. Avoimia silmukoita ohitettu: {k}"
+ "room_place.none_open": "Ei sijoitettu mitään: tasolla ei ole suljettuja seinäalueita. Avoimia silmukoita ohitettu: {k}",
+ "room_number.along": "Numeroi polkua pitkin",
+ "room_number.hint": "Napsauta huoneita järjestyksessä ja paina Enter",
+ "room_number.done": "Numeroituja huoneita: {n}",
+ "room_number.none": "Polku ei kulje yhdenkään huoneen läpi",
+ "room_number.first": "Ensimmäisen numeron on päätyttävä numeroihin, esim. A-01.",
+ "room_number.per_level": "Yksilöllinen tasolla",
+ "room.close_gap": "Sulje aukko",
+ "room.close_gap_tip": "Lisää tähän huoneen erotusviivan"
 }

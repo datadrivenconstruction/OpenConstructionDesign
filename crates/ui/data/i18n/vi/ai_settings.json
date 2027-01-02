@@ -1,7 +1,7 @@
 {
  "ai.settings.num_bad": "Không phải số. Nhập dạng như 0.5.",
  "ai.settings.num_comma": "Dùng dấu chấm làm dấu thập phân, như 0.5.",
- "ai.settings.num_negative": "Số không thể âm.",
+ "ai.settings.num_negative": "Số không thể âm. Nhập số không trở lên.",
  "ai.settings.unit_money": "đơn vị tiền tệ",
  "ai.settings.unit_tokens": "token",
  "ai.settings.unit_secs": "giây",

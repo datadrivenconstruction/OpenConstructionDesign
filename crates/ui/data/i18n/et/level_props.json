@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Mõõdetud ülemise tasemeni {name}.",
  "level_props.level.plan_sheet": "Loo plaani leht",
  "level_props.level.plan_sheet_tip": "Paneb uue korruse plaani eraldi lehele. Üks tagasivõtmine eemaldab mõlemad.",
+ "level_props.level.copy": "Kopeeri kõik, mis on tasemel {name}",
  "level_props.sheets.pick": "Valige vähemalt üks korrus"
 }

@@ -20,6 +20,7 @@
  "project.locked_save.body": "“{name}” is open in another OpenConstructionDesign window, so it can't be written. Close it there or choose another name.",
  "project.newer.title": "File from a newer version",
  "project.newer.body": "This project was saved by a newer version of OpenConstructionDesign (format {found}, this version reads up to {supported}). Update the program to open it. The file was not changed.",
+ "project.newer.page": "This file was saved by a newer version. Reload the page to open it. The file was not changed.",
  "project.damaged.title": "File is damaged",
  "project.damaged.body": "The project could not be read: {detail}. The file was not changed.",
  "project.damaged.prev": "Previous copy: {name}, saved {date}. It opens read-only; Save will ask for a new name.",

@@ -61,7 +61,21 @@ fn armed() -> bool {
 /// Picks the target in 3D, the plan selection is empty.
 fn pick(app: &mut EditorApp, cat: Cat, id: i64) {
     app.ed.selection.clear();
+    app.view3d = true;
     app.view.e3.sel = vec![Target { cat, id, sub: 0 }];
+}
+
+#[test]
+fn a_pick_left_in_a_hidden_3d_view_is_neither_element_nor_host() {
+    let mut f = fx();
+    pick(&mut f.app, Cat::Slab, f.floors[1]);
+    assert_eq!(picked(&f.app), Some(CompHost::Floor(f.floors[1])));
+    f.app.view3d = false;
+    assert_eq!(picked(&f.app), None);
+    f.app.ed.selection = vec![Sel::Comp(f.comp)];
+    assert!(f.app.run("mod.change_host"));
+    assert!(armed(), "{:?}", f.app.ed.status);
+    cancel();
 }
 
 #[test]

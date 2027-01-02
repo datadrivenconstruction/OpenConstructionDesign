@@ -20,6 +20,7 @@
  "project.locked_save.body": "“{name}” is open in another OpenConstructionDesign window, so it can't be written. Close it there or choose another name.",
  "project.newer.title": "File from a newer version",
  "project.newer.body": "This project was saved by a newer version of OpenConstructionDesign (format {found}, this version reads up to {supported}). Update the program to open it. The file was not changed.",
+ "project.newer.page": "This file was saved by a newer version. Reload the page to open it. The file was not changed.",
  "project.damaged.title": "File is damaged",
  "project.damaged.body": "The project could not be read: {detail}. The file was not changed.",
  "project.damaged.prev": "Previous copy: {name}, saved {date}. It opens read-only; Save will ask for a new name.",
@@ -75,5 +76,6 @@
  "project.kept_review.remove": "Remove selected",
  "project.kept_review.sure": "Remove the selected versions permanently? Selected: {n}. Press the button again.",
  "project.kept_review.empty": "There are no kept versions.",
- "project.kept_review.done": "Kept versions removed: {n}. Still there because in use or changed: {left}."
+ "project.kept_review.done": "Kept versions removed: {n}. Still there because in use or changed: {left}.",
+ "project.rooms_not_counted": "Not counted in areas because of their names: {names}, {area} together. Versions up to 2.1.5 counted them. To count one, add a word to its name."
 }

@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Өрөөг 3D-д харуулах",
  "plan.hud.axes_tip": "Бүтэн тэнхлэгийг харуулахын тулд {key} дарж байгаарай",
  "status.axes_full.on": "Бүтэн тэнхлэгүүд асаасан",
- "status.axes_full.off": "Бүтэн тэнхлэгүүд унтраасан"
+ "status.axes_full.off": "Бүтэн тэнхлэгүүд унтраасан",
+ "status.snaps.on": "Объектын наалт асаасан",
+ "status.snaps.off": "Объектын наалт унтраасан"
 }

@@ -151,6 +151,22 @@ fn each_switch_and_each_nested_part_is_tried() {
 }
 
 #[test]
+fn ranges_that_hold_alone_are_tried_together() {
+    let f = of("family R\ncategory equipment\nparam A length type 50mm\nparam B length type 50mm\nlimit A 10mm 120mm\nlimit B 20mm 100mm\n\
+        extrude P ring(0, 0, 200mm - A, B) z(0, 10mm)\n");
+    assert!(says(&f, "with every limited parameter at its greatest value (A 120 mm, B 100 mm) the family breaks: "), "{:?}", f.check);
+    assert!(says(&f, "give an inner r above 0 and below 0.08"), "{:?}", f.check);
+    assert!(!says(&f, "at its least value"), "{:?}", f.check);
+}
+
+#[test]
+fn a_crossing_outline_names_the_point_and_a_generic_door_is_told() {
+    let f = of("family Door\nparam W length type 1m\nextrude A poly(0, 0, 100mm, 50mm, 100mm, 0, 0, 50mm) z(0, W)\n");
+    assert!(says(&f, "profile crosses itself near (0.05, 0.025) m"), "{:?}", f.check);
+    assert!(says(&f, "the name says door but the category is generic"), "{:?}", f.check);
+}
+
+#[test]
 fn a_range_that_breaks_names_the_value() {
     let of = |max: &str| of(&format!("family Post\ncategory equipment\nparam W length type 1m\nlimit W 500mm {max}\n\
         extrude Body rect(0, 0, 1.5m - W, 1m) z(0, 1m)\n"));

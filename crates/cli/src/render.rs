@@ -10,14 +10,14 @@ use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use ddc_app::ai_photo::{picture_with, Stage};
+use ddc_app::ai_photo::{picture_with, Frame, Stage};
 use serde_json::json;
 
 use crate::cmd::{run_job, Job};
 use crate::export::{Format, PICTURE_WIDTH, VIEW_LEVEL};
 use crate::{EXIT_FAILED, EXIT_OK, LOG_SCHEMA};
 
-pub const USAGE: &str = "ddc render <project.ddc> [--plan <level>] [--yaw <deg>] [--pitch <deg>] [--size <px>] [--out <file.png>]
+pub const USAGE: &str = "ddc render <project.ddc> [--plan <level>] [--yaw <deg>] [--pitch <deg>] [--size <px>|<w>x<h>] [--bg white|transparent] [--out <file.png>]
 
 Writes a PNG of the project without a window or a GPU, so you can look at what you built after
 every stage. 3D (default): the whole model from a compass angle (--yaw, default 35) and an
@@ -25,7 +25,8 @@ elevation (--pitch, default 30), each category in its own colour, with a legend 
 in the answer. --plan <level>: the plan of that level on its sheet (name as `ddc info` lists
 it), drawn as the print sheet is: tags, dimensions and the title block are text, shaped as in the
 PDF (also right to left). --size is the width in pixels
-(256 to 2048 for 3D, 256 to 4096 for a plan; default 1024 for 3D and 1600 for a plan). --out defaults to <project>-3d.png or
+(16 to 2048 for 3D, 256 to 4096 for a plan; default 1024 for 3D and 1600 for a plan); 3D takes
+the height too, as in 1600x900, and --bg, the ground behind the model. --out defaults to <project>-3d.png or
 <project>-plan.png beside the project; an existing PNG is replaced, any other file is kept.
 3D work of more than 2 seconds is told on stderr with the floor it is at; --quiet switches that off.
 The project is never changed. Exit 0 written, 2 nothing written.
@@ -38,12 +39,15 @@ pub struct Args {
     pub yaw: f32,
     pub pitch: f32,
     pub size: Option<u32>,
+    pub height: Option<u32>,
+    /// `--bg`: `true` transparent, `false` white.
+    pub clear: Option<bool>,
     pub out: Option<PathBuf>,
 }
 
 /// `rest` is what follows `render`; gives the arguments, `--json` and `--quiet`.
 pub fn parse(rest: &[OsString]) -> Result<(Args, bool, bool), String> {
-    let mut a = Args { project: PathBuf::new(), plan: None, yaw: 35.0, pitch: 30.0, size: None, out: None };
+    let mut a = Args { project: PathBuf::new(), plan: None, yaw: 35.0, pitch: 30.0, size: None, height: None, clear: None, out: None };
     let (mut json, mut quiet) = (false, false);
     let mut words: Vec<String> = vec![];
     let mut it = rest.iter().map(|s| s.to_string_lossy().into_owned());
@@ -58,7 +62,18 @@ pub fn parse(rest: &[OsString]) -> Result<(Args, bool, bool), String> {
             "--pitch" => a.pitch = num(val("--pitch")?, "--pitch")?,
             "--size" => {
                 let v = val("--size")?;
-                a.size = Some(v.parse().map_err(|_| format!("render: --size {v}: expected a number of pixels"))?);
+                let px = |s: &str| s.parse::<u32>().map_err(|_| format!("render: --size {v}: expected a number of pixels"));
+                match v.split_once('x') {
+                    Some((w, h)) => (a.size, a.height) = (Some(px(w)?), Some(px(h)?)),
+                    None => (a.size, a.height) = (Some(px(&v)?), None),
+                }
+            }
+            "--bg" => {
+                a.clear = Some(match val("--bg")?.as_str() {
+                    "white" => false,
+                    "transparent" => true,
+                    v => return Err(format!("render: --bg {v}: expected white or transparent")),
+                });
             }
             "--out" | "-o" => a.out = Some(PathBuf::from(val("--out")?)),
             f if f.starts_with("--") => return Err(format!("render: unknown option {f} (ddc render --help)")),
@@ -72,6 +87,19 @@ pub fn parse(rest: &[OsString]) -> Result<(Args, bool, bool), String> {
     }
     if a.plan.as_deref().is_some_and(|l| l.trim().is_empty()) {
         return Err("render: --plan needs a level name".into());
+    }
+    if a.plan.is_some() && (a.height.is_some() || a.clear.is_some()) {
+        return Err("render: a height and --bg are for 3D; a plan has the shape of its sheet".into());
+    }
+    let frame = Frame { w: a.size.unwrap_or(1024), h: a.height, clear: a.clear };
+    match a.size {
+        Some(px) if a.plan.is_some() && !(256..=4096).contains(&px) => {
+            return Err(format!("render: --size {px}: a plan can have 256 to 4096 pixels across"));
+        }
+        _ if a.plan.is_none() => {
+            frame.size().map_err(|e| format!("render: --size: {e}"))?;
+        }
+        _ => {}
     }
     Ok((a, json, quiet))
 }
@@ -140,8 +168,9 @@ pub(crate) fn say_err(s: &str) {
 }
 
 /// The picture of a project as PNG bytes with its size.
-pub(crate) fn png(project: &Path, plan_of: Option<String>, yaw: f32, pitch: f32, size: Option<u32>) -> Result<(Vec<u8>, u32, u32), String> {
-    let a = Args { project: project.to_path_buf(), plan: plan_of, yaw, pitch, size, out: None };
+pub(crate) fn png(project: &Path, plan_of: Option<String>, yaw: f32, pitch: f32, frame: (Option<u32>, Option<u32>, Option<bool>)) -> Result<(Vec<u8>, u32, u32), String> {
+    let (size, height, clear) = frame;
+    let a = Args { project: project.to_path_buf(), plan: plan_of, yaw, pitch, size, height, clear, out: None };
     let made = crate::guarded(|| match &a.plan {
         Some(level) => plan(&a, level),
         None => solid(&a, true),
@@ -183,7 +212,8 @@ fn solid(a: &Args, quiet: bool) -> Result<Made, String> {
             say_err(&format!("render: {s}"));
         }
     };
-    let p = telling(EVERY, &print, |say| picture_with(&a.project, a.yaw, a.pitch, a.size.unwrap_or(1024), say))?;
+    let frame = Frame { w: a.size.unwrap_or(1024), h: a.height, clear: a.clear };
+    let p = telling(EVERY, &print, |say| picture_with(&a.project, a.yaw, a.pitch, frame, say))?;
     let legend = p.legend.iter().map(|(n, c, s)| (n.to_string(), format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]), *s)).collect();
     Ok(Made { png: p.png, w: p.w, h: p.h, legend, covered: Some(p.covered), note: p.left_out })
 }
@@ -216,6 +246,8 @@ pub fn all_views(project: &Path, dir: &Path) -> Result<(Vec<PathBuf>, Vec<String
         yaw,
         pitch: 30.0,
         size: None,
+        height: None,
+        clear: None,
         out: Some(dir.join(name)),
     };
     let mut wanted = vec![view(None, 35.0, "3d-front.png".into()), view(None, 215.0, "3d-back.png".into())];
@@ -309,6 +341,15 @@ mod tests {
         assert!(parse(&words("")).unwrap_err().contains("missing the project"));
         assert!(parse(&words("a.ddc b.ddc")).unwrap_err().contains("too many"));
         assert!(parse(&words("a.ddc --bogus")).unwrap_err().contains("unknown option"));
+        let (c, _, _) = parse(&words("a.ddc --size 1600x900 --bg transparent")).unwrap();
+        assert_eq!((c.size, c.height, c.clear), (Some(1600), Some(900), Some(true)));
+        assert!(parse(&words("a.ddc --size 1600x")).unwrap_err().contains("expected a number"));
+        assert_eq!(parse(&words("a.ddc --size 100x100")).unwrap().0.size, Some(100));
+        assert!(parse(&words("a.ddc --size 5000x5000")).unwrap_err().contains("16 to 2048"));
+        assert!(parse(&words("a.ddc --plan L1 --size 5000")).unwrap_err().contains("256 to 4096"));
+        assert!(parse(&words("a.ddc --plan L1 --size 4000")).is_ok());
+        assert!(parse(&words("a.ddc --bg blue")).unwrap_err().contains("white or transparent"));
+        assert!(parse(&words("a.ddc --plan L1 --bg white")).unwrap_err().contains("for 3D"));
         assert!(parse(&words("a.ddc --yaw north")).unwrap_err().contains("expected a number"));
     }
 }

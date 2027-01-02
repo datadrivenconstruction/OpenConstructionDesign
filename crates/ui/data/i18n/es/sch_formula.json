@@ -62,7 +62,7 @@
  "sch.cat.ceilings": "Techos",
  "sch.cat.stairs": "Escaleras",
  "sch.cat.railings": "Barandillas",
- "sch.cat.mep_runs": "Tendidos MEP",
+ "sch.cat.mep_runs": "Tramos MEP",
  "sch.cat.components": "Componentes",
  "sch.cat.rebar": "Armaduras",
  "sch.cat.ramps": "Rampas",
@@ -185,5 +185,7 @@
  "sch.fmt.yellow": "Amarillo",
  "sch.fmt.green": "Verde",
  "sch.fmt.blue": "Azul",
- "sch.fmt.gray": "Gris"
+ "sch.fmt.gray": "Gris",
+ "sch.f.empty_zero": "Contado como cero, sin valor en: {cols}",
+ "sch.f.empty_note": "Celdas que cuentan un valor vacío como cero: {n}"
 }

@@ -6,6 +6,6 @@
  "open_guard.locate": "Hanapin",
  "open_guard.mem_low": "Kulang sa memory: hinati sa kalahati ang mesh budget at naka-pause ang level-of-detail build",
  "open_guard.mem_low_short": "Kulang sa memory: naka-pause ang level-of-detail build hanggang makabakante ang memory",
- "open_guard.no_window": "Hindi nahanap ang window ng proyektong iyon",
+ "open_guard.no_window": "Hindi nahanap ang window ng proyektong iyon. Lumipat dito mula sa taskbar.",
  "open_guard.switch_window": "Lumipat sa window na iyon"
 }

@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "دیوار {id}: تہہ {l}، ٹکڑا {k}: {e}",
  "edit_status.diag.filler": "جوڑ کا فلر: {e}",
  "edit_status.corner.pinned": "دیوار #{id} پن ہے: وہ اپنی جگہ رہی اور کونا کھلا ہے",
+ "edit_status.corner.pinned_beam": "بیم #{id} پن ہے: وہ اپنی جگہ رہی اور اب ہٹی ہوئی چیز پر ٹکی نہیں",
  "edit_status.corner.join_off": "دیوار #{id} یہاں جڑ نہیں سکتی: وہ اپنی جگہ رہی اور کونا کھلا ہے",
  "edit_status.corner.no_room": "دیوار #{id} نصب شدہ جز کو کاٹ دیتی یا ختم ہو جاتی: وہ اپنی جگہ رہی اور کونا کھلا ہے",
- "edit_status.corner.pinned_hosted": "دیوار #{id} پر پن شدہ جز ہے: وہ اپنی جگہ رہی اور کونا کھلا ہے"
+ "edit_status.corner.pinned_hosted": "دیوار #{id} پر پن شدہ جز ہے: وہ اپنی جگہ رہی اور کونا کھلا ہے",
+ "edit_status.corner.curved": "دیوار #{id} خمیدہ دیوار پر ساتھ نہیں چلتی: وہ اپنی جگہ رہی اور کونا کھلا ہے",
+ "edit_status.corner.off_end": "دیوار #{id}: جس دیوار پر یہ ختم ہوتی تھی وہ اب اس تک نہیں پہنچتی اور جوڑ کھلا ہے",
+ "cmd.edit.select_left": "کھلے جوڑ والی دیواریں منتخب کریں",
+ "edit_status.opening.above_top": "کھلا حصہ #{id} اپنی دیوار کے اوپری کنارے سے اوپر ہے",
+ "edit_status.corner.grouped": "دیوار #{id} ایک گروپ کا حصہ ہے: وہ اپنی جگہ رہی اور کونا کھلا ہے",
+ "edit_status.corner.grouped_beam": "بیم #{id} ایک گروپ کا حصہ ہے: وہ اپنی جگہ رہی اور اب ہٹی ہوئی چیز پر ٹکی نہیں"
 }

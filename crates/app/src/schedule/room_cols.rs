@@ -10,8 +10,50 @@ use std::collections::HashMap;
 
 pub const KEYS: [&str; 2] = ["from_room", "to_room"];
 
+/// Finishes of each room and the wall area they cover: whole, openings, what is left.
+fn finishes(ed: &Editor, tb: &mut Table, lang: Lang, level: i64) {
+    let rows = match tb.rows.is_empty() {
+        true => vec![],
+        false => ed.model.project_room_finishes(level).unwrap_or_default(),
+    };
+    let by_room: HashMap<i64, _> = rows.into_iter().map(|f| (f.room, f)).collect();
+    let name = |id: &str| {
+        let key = format!("dset.finish.{id}");
+        let t = tl(lang, &key);
+        Val::T(if t == key { id.to_string() } else { t })
+    };
+    for r in &mut tb.rows {
+        match by_room.get(&r.id) {
+            Some(f) => r.vals.extend([
+                name(&f.floor),
+                name(&f.walls),
+                name(&f.ceiling),
+                Val::N(f.walls_perimeter),
+                Val::N(f.wall_area),
+                Val::N(f.openings_area),
+                Val::N(f.wall_area - f.openings_area),
+            ]),
+            None => r.vals.extend([(); 7].map(|_| Val::T(String::new()))),
+        }
+    }
+    for (key, title, kind) in [
+        ("finish_floor", "dset.finish.col.floor", Kind::Text),
+        ("finish_walls", "dset.finish.col.walls", Kind::Text),
+        ("finish_ceiling", "dset.finish.col.ceiling", Kind::Text),
+        ("walls_perimeter", "sched.col.walls_perimeter", Kind::Len),
+        ("walls_gross", "sched.col.walls_gross", Kind::Area),
+        ("walls_openings", "sched.col.walls_openings", Kind::Area),
+        ("walls_net", "sched.col.walls_net", Kind::Area),
+    ] {
+        tb.cols.push(col(key, tl(lang, title), kind, Edit::No));
+    }
+}
+
 /// Appends the two columns; the cells are empty on a side without a room.
 pub(super) fn extend(ed: &Editor, tb: &mut Table, lang: Lang, level: i64) {
+    if tb.cat == Cat::Rooms {
+        return finishes(ed, tb, lang, level);
+    }
     if !matches!(tb.cat, Cat::Doors | Cat::Windows) {
         return;
     }

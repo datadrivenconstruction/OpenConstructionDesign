@@ -130,6 +130,9 @@ fn log_internal(e: &str) {
 /// Status line: «<prefix>: <error>» → «<prefix>: <human text>»; unknown text unchanged
 /// (English io/model fragments go through the report template translator in RU).
 pub fn humanize(status: &str, ru: bool) -> String {
+    if let Some(said) = crate::fault::memory(status) {
+        return said;
+    }
     let lang = crate::flag_lang(ru);
     let (head, tail) = match status.split_once(": ") {
         Some((h, t)) if classify(t).is_some() || classify(status).is_none() => (Some(h), t),

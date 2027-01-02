@@ -53,7 +53,7 @@
  "issues.issue.created": "Problem stvoren: {title}",
  "issues.issue.open": "Otvoren",
  "issues.issue.exists": "Ovo je već prijavljeno kao problem #{id}.",
- "issues.issue.elems_gone": "Nijedan povezani element ne postoji u ovom modelu.",
+ "issues.issue.elems_gone": "Nijedan povezani element ne postoji u ovom modelu. Provjerite je li ovo pravi projekt.",
  "issues.bcf.import_title": "Uvezi BCF",
  "issues.bcf.export_title": "Izvezi BCF",
  "issues.bcf.imported": "Uvezeno {n} problema ({created} novih, {updated} ažurirano). Elemenata pronađeno: {matched}, nije pronađeno: {unmatched}.",

@@ -9,7 +9,7 @@
  "sheets.item.legend_materials": "सामग्री लीजेंड",
  "sheets.item.legend_wall_types": "दीवार प्रकार लीजेंड",
  "sheets.item.legend_lines": "रेखा लीजेंड",
- "sheets.detail.hint": "शीट पर दृश्य संख्या। खाली हो तो क्रम से। शीर्षक वृत्त और सेक्शन चिह्नों पर दिखती है।",
+ "sheets.detail.hint": "शीट पर व्यू संख्या। खाली हो तो क्रम से। शीर्षक वृत्त और सेक्शन चिह्नों पर दिखती है।",
  "sheets.split.height": "कॉलम",
  "sheets.split.height_hint": "शेड्यूल कॉलम की ऊँचाई। 0 का अर्थ फ़्रेम या टाइटल ब्लॉक तक।",
  "sheets.split.gap": "अंतर",
@@ -82,7 +82,7 @@
  "sheets.paper.warn_off_frame_none": "\"{title}\": 1:{scale} पर {paper} में शीट का फ़्रेम इसे काट देता है। सूची का कोई पैमाना या कागज़ इसे नहीं समा सकता",
  "sheets.paper.warn_off_stamp": "\"{title}\": 1:{scale} पर {paper} में टाइटल ब्लॉक इसे ढक देता है। फ़्रेम में आता है: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": 1:{scale} पर {paper} में टाइटल ब्लॉक इसे ढक देता है। सूची का कोई पैमाना या कागज़ इसे नहीं समा सकता",
- "sheets.paper.warn_heavy": "\"{title}\": मॉडल एक दृश्य के लिए बहुत बड़ा है; वस्तुएँ जो छोड़ी गईं या अपने पीछे का भाग नहीं छिपातीं: {n}",
+ "sheets.paper.warn_heavy": "\"{title}\": मॉडल एक व्यू के लिए बहुत बड़ा है; वस्तुएँ जो छोड़ी गईं या अपने पीछे का भाग नहीं छिपातीं: {n}",
  "sheets.paper.warn_revisions": "पुराने संशोधन नहीं दिखाए गए: {n}",
  "sheets.print.hint": "फ़ील्ड: {number}, {name}",
  "sheets.print.progress": "{n} में से {of}: {sheet}",
@@ -137,5 +137,7 @@
  "sheets.cloud.no_view": "शीट पर रखे व्यू के ऊपर बादल शुरू करें",
  "sheets.redline.few": "इस मार्कअप को और बिंदु चाहिए",
  "sheets.redline.hint": "मार्कअप: शीट पर बिंदु क्लिक करें, Enter या डबल क्लिक से रखें, Esc से रद्द करें",
- "sheets.redline.need_text": "पहले इश्यू विंडो में मार्कअप का टेक्स्ट लिखें"
+ "sheets.redline.need_text": "पहले इश्यू विंडो में मार्कअप का टेक्स्ट लिखें",
+ "sheets.paper.warn_overlap": "\"{title}\": व्यू एक-दूसरे के ऊपर बने हैं",
+ "sheets.paper.warn_simpler": "\"{title}\": मॉडल बहुत बड़ा है; सरल रूप में बनाए गए घटक: {n}"
 }

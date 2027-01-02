@@ -123,6 +123,9 @@ pub struct Markup {
     /// Dimension check: the value the drawing states, in the units of the space.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stated: Option<f64>,
+    /// Dimension check on a sheet: scale of the view it was measured on; None: bare paper.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale: Option<f64>,
     pub rgb: [u8; 3],
     /// Paper height of text and size of cloud arcs and arrow heads, in the units of the space.
     pub size: f64,
@@ -178,6 +181,7 @@ impl Markup {
             pts,
             text: String::new(),
             stated: None,
+            scale: None,
             rgb: MARKUP_RGB,
             size: if matches!(space, MarkupSpace::Sheet(_)) { 5.0 } else { 0.5 },
             author: String::new(),
@@ -203,6 +207,9 @@ impl Markup {
         }
         if self.stated.is_some_and(|v| !v.is_finite()) {
             return Err(Error::Invalid("stated dimension is not a number".into()));
+        }
+        if self.scale.is_some_and(|k| !(k.is_finite() && k > 0.0)) {
+            return Err(Error::Invalid("the scale of a dimension check must be above zero".into()));
         }
         if matches!(self.kind, MarkupKind::Text | MarkupKind::Stamp) && self.text.trim().is_empty() {
             return Err(Error::Invalid(format!("a {} markup needs text", self.kind.word())));
@@ -317,6 +324,12 @@ impl Markup {
     /// The viewpoint guid this program writes for topic `guid`.
     pub fn viewpoint_guid(guid: &str) -> String {
         crate::new_guid(&format!("viewpoint|{guid}"))
+    }
+
+    /// Metres in the drawing for one unit of a dimension check on a sheet over a view.
+    pub fn real_unit(&self) -> Option<f64> {
+        let on_sheet = matches!(self.space, MarkupSpace::Sheet(_)) && self.kind == MarkupKind::DimCheck;
+        self.scale.filter(|_| on_sheet).map(|k| k / 1000.0)
     }
 
     /// The words drawn with the shape: the text, and for a dimension check the measured value

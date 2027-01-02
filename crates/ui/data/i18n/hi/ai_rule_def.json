@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "ओपनिंग {0} मिमी है, इसका प्रकार {1} मिमी",
  "ai.check.more": "इस नियम के {0} और बिंदु सूचीबद्ध नहीं हैं",
  "ai.check.integrity": "{0} में खराब डेटा: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "गति की जाँच नहीं हुई: {a}; इसका सूत्र गति-पथ की सीमा नहीं देता",
  "ai.check.motion_blocked": "गति बाधित है: {a} × {b}",
  "ai.check.room_above_storey": "{1} मी की मंज़िल में कमरे की ऊँचाई {0} मी है",
+ "ai.check.stair_headroom_blocked": "{0} बिना खुलाव के सीढ़ी को ढकता है: सिर के ऊपर जगह पर्याप्त नहीं",
  "ai.check.stair_no_arrival": "सीढ़ी ऐसी जगह पहुँचती है जहाँ फ़र्श नहीं है: निकटतम फ़र्श {0} मी दूर है",
  "ai.check.wall_in_opening": "एक दीवार {0} के भीतर समाप्त होती है",
  "ai.check.grid_clear": "ग्रिड {0} किसी दीवार या स्तंभ से होकर नहीं जाती",

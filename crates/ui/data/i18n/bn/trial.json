@@ -3,5 +3,5 @@
  "trial.field.distance": "দূরত্ব",
  "trial.field.target": "উপাদান",
  "trial.refused": "{field}: {reason}। প্রয়োগ করতে বদলান",
- "trial.preview_off": "প্রিভিউ বন্ধ: মডেল অনেক বড়"
+ "trial.preview_off": "প্রিভিউ সাময়িকভাবে বন্ধ: এটি হিসাব করতে {ms} ms লেগেছে"
 }

@@ -5,7 +5,7 @@
  "cmdl.hint": "Komento tai lyhenne (WA, DO, MV, RO, ?), piste #x;y, @dx;dy, d<kulma. Ctrl+J: kysy tekoälyavustajalta",
  "cmdl.hint_ai": "Kysy tekoälyavustajalta mallista tai pyydä muutos. Ctrl+J: takaisin komentoihin",
  "cmdl.sent": "Lähetetty tekoälyavustajalle",
- "cmdl.failed": "Komentoa «{text}» ei voi suorittaa tässä",
+ "cmdl.failed": "Komentoa «{text}» ei voi suorittaa tässä. Komentoa ei voi käyttää nykyisessä näkymässä tai valinnassa.",
  "cmdl.no_tool": "Aloita ensin piirtokomento ja kirjoita sitten sen pisteet",
  "cmdl.unknown": "Ei komentoa «{text}». Ctrl+J lähettää sen tekoälyavustajalle",
  "cmdl.bad": "Kohdetta «{text}» ei voi lukea: {e}",

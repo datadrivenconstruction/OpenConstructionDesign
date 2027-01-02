@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Ei vielä skriptejä",
  "view_cmds.scripts.empty_hint": "Skripti on muokkaustiedosto (JSON-kuori). Lisää se painamalla Lisää skripti; se kopioidaan tähän kansioon.",
  "view_cmds.scripts.pick": "Valitse skripti luettelosta",
- "view_cmds.scripts.blocked": "Tätä skriptiä ei voi lukea",
+ "view_cmds.scripts.blocked": "Tätä skriptiä ei voi lukea. Valitse toinen komentosarja.",
  "view_cmds.scripts.unreadable": "Skriptiä ei luettu: {e}",
  "view_cmds.scripts.group": "{title}: {n} toimintoa",
  "view_cmds.scripts.counts": "luo {new}, muuttaa {changed}, poistaa {deleted}",

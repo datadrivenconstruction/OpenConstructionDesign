@@ -6,6 +6,6 @@
  "open_guard.locate": "Leia",
  "open_guard.mem_low": "Vähe mälu: võrgueelarve on poole väiksem ja detailsuse taseme ehitamine peatatud",
  "open_guard.mem_low_short": "Vähe mälu: detailsuse taseme ehitamine on peatatud, kuni mälu vabaneb",
- "open_guard.no_window": "Selle projekti akent ei leitud",
+ "open_guard.no_window": "Selle projekti akent ei leitud. Lülituge sellele tegumiribalt.",
  "open_guard.switch_window": "Lülitu sellele aknale"
 }

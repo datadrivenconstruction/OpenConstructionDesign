@@ -289,3 +289,70 @@ fn estimate_from_the_model_rows_matches_the_counts() {
     assert_eq!(e.by_disc[Discipline::Arch.index()], 4);
     assert!(e.elements > 4 && e.calls > 0);
 }
+
+/// The database gives the number of a deleted last row to the next one.
+#[test]
+fn a_new_element_does_not_take_the_depth_of_a_deleted_one() {
+    let d = dir("reuse");
+    let p = d.join("m.ddc");
+    let ps = p.to_str().unwrap();
+    let want = Some(ElemDepth { depth: 5, discipline: Discipline::Arch });
+    let last;
+    {
+        let (mut m, w, _) = model_at(ps);
+        last = w[3];
+        m.set_elem_depth(&[("wall", w[0]), ("wall", last)], 5, None).unwrap();
+        m.delete_walls(&[last]).unwrap();
+        assert_eq!(m.elem_depth("wall", w[0]).unwrap(), want, "the others keep theirs");
+        m.undo().unwrap();
+        assert_eq!(m.elem_depth("wall", last).unwrap(), want, "undo brings it back with its wall");
+        m.delete_walls(&[last]).unwrap();
+        let (level, wall_type) = m
+            .db
+            .query_row("SELECT level, wtype FROM wall WHERE id=?1", [w[0]], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap();
+        let new = m
+            .add_wall(&WallSpec {
+                a: (0.0, 20.0),
+                b: (5.0, 20.0),
+                level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type,
+                offset0: None,
+            })
+            .unwrap();
+        assert_eq!(new, last, "else the test says nothing");
+        assert_eq!(m.elem_depth("wall", new).unwrap(), None);
+    }
+    let m = Model::open(ps).unwrap();
+    assert_eq!(m.elem_depth("wall", last).unwrap(), None);
+    drop(m);
+    let _ = std::fs::remove_dir_all(d);
+}
+
+/// A file of an earlier version still holds the row of an element that is gone.
+#[test]
+fn a_depth_left_by_an_earlier_version_does_not_go_to_the_next_element() {
+    let d = dir("left");
+    let p = d.join("m.ddc");
+    let ps = p.to_str().unwrap();
+    let (w0, last) = {
+        let (mut m, w, _) = model_at(ps);
+        m.delete_walls(&[w[3]]).unwrap();
+        m.db.execute("INSERT INTO elem_depth(tbl, id, depth, discipline) VALUES ('wall', ?1, 5, 'arch')", [w[3]]).unwrap();
+        (w[0], w[3])
+    };
+    let mut m = Model::open(ps).unwrap();
+    let (level, wall_type) =
+        m.db.query_row("SELECT level, wtype FROM wall WHERE id=?1", [w0], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    let spec =
+        WallSpec { a: (0.0, 20.0), b: (5.0, 20.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    for round in ["first", "after undo"] {
+        assert_eq!(m.add_wall(&spec).unwrap(), last, "else the test says nothing");
+        assert_eq!(m.elem_depth("wall", last).unwrap(), None, "{round}");
+        m.undo().unwrap();
+    }
+    drop(m);
+    let _ = std::fs::remove_dir_all(d);
+}

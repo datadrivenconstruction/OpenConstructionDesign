@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} is in your download folder. Keep it: this file is your project.",
+ "web_files.saved": "{name} was handed to the browser for download. Keep the file: it is your project.",
  "web_files.opened": "Opened: {name}",
  "web_files.read_failed": "Could not read {name}: {why}",
  "web_files.too_big": "{name} is {size} MB, the browser takes at most {max} MB. Open it in the desktop program.",
@@ -12,5 +12,7 @@
  "web_files.original.new": "A new IFC file is written from the project. What the original holds and this project does not is not in it.",
  "web_files.original.missing": "The page does not have the original {name} at hand. Choose it, and your changes go into it.",
  "web_files.original.other": "{name} is not the file this project was opened from, or it has changed since.",
- "web_files.original.cannot": "These changes cannot be written into {name}."
+ "web_files.original.cannot": "These changes cannot be written into {name}. Save them as a new file.",
+ "web_files.only_desktop": "In the desktop program. Click to download it.",
+ "web_files.only_desktop_ribbon": "In the desktop program."
 }

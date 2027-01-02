@@ -211,6 +211,7 @@ pub fn grip_code(r: &Role) -> u32 {
         Role::Side(k) => (21, *k as usize),
         Role::SlopeHead => (22, 0),
         Role::Depth => (23, 0),
+        Role::GridLine(k) => (24, *k as usize),
     };
     (v << 16) | (i.min(0xFFFF) as u32)
 }

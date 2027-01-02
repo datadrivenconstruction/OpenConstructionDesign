@@ -1,3 +1,5 @@
 {
- "ribbon.split_tip": "Variantes"
+ "ribbon.split_tip": "Variantes",
+ "ribbon.types.no_size": "El tipo {name} aún no tiene medidas: los elementos nuevos toman {size}",
+ "ribbon.types.gone": "El tipo {name} ya no está en el proyecto: la herramienta usa ahora {other}"
 }

@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Deska",
  "rebar_hosts.kind.footing": "Patka",
  "rebar_hosts.kind.raft": "Základová deska",
+ "rebar_hosts.kind.strip_footing": "Základový pas",
  "rebar_hosts.n.column": {
   "one": "# sloup",
   "few": "# sloupy",
@@ -36,6 +37,11 @@
   "one": "# základová deska",
   "few": "# základové desky",
   "other": "# základových desek"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# základový pas",
+  "few": "# základové pasy",
+  "other": "# základových pasů"
  },
  "rebar_hosts.mixed_note": "Sloupy a trámy přijímají pruty a třmínky; stěny, desky a základy přijímají síť. Pro přidání výztuže vyberte jednu skupinu.",
  "rebar_hosts.why.mixed": "Výběr míchá sloupy nebo trámy se stěnami, deskami nebo základy. Vyberte jednu skupinu.",

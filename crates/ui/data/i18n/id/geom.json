@@ -50,6 +50,7 @@
  "geom.top_reset": "Tinggi diatur: bagian atas miring menjadi datar · Ctrl+Z mengembalikannya",
  "geom.mesh_not_prism": "Tinggi tidak dapat diedit: meregangkan bentuk ini akan mendistorsinya. Jadikan dapat diedit atau gunakan alat mesh.",
  "geom.make_editable": "Jadikan dapat diedit",
+ "geom.from_shape": "Elemen ini adalah bentuk jadi tanpa ukuran tipe atau lapisan. Untuk mengubah ukurannya, pilih “{cmd}”.",
  "geom.make_editable_tip": "Menambahkan elemen native jika mesh dikenali dengan yakin; mesh tetap kecuali Ganti mesh dipilih di jendela konversi. Ctrl+Z membatalkan.",
  "geom.converted": "Diubah menjadi elemen yang dapat diedit · Ctrl+Z membatalkan",
  "geom.no_fit": "Tidak ada kecocokan yang yakin dengan elemen native: tidak ada yang diubah. Tinjau di jendela konversi.",

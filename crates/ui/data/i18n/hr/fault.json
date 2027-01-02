@@ -1,0 +1,19 @@
+{
+ "fault.refused": "Izmjena nije napravljena. Provjerite vrijednosti i odabir pa pokušajte ponovno.",
+ "fault.shape": "Izmjena nije napravljena: oblik bi bio neispravan (duljina nula ili linije koje se križaju). Pomaknite točke i pokušajte ponovno.",
+ "fault.unsupported": "Ovaj se element ne može tako mijenjati. Odaberite drugi element ili upotrijebite drugi alat.",
+ "fault.modify": "Odabir nije bilo moguće izmijeniti. Provjerite što je odabrano i pokušajte ponovno.",
+ "fault.used": "Nije izbrisano: drugi elementi to još koriste. Najprije ih uklonite ili promijenite.",
+ "fault.opening": "Izmjena nije napravljena: vrata ili prozor više ne bi stali u nosivi element. Najprije pomaknite ili promijenite otvor.",
+ "fault.newer": "Ova je datoteka spremljena novijom verzijom programa. Ažurirajte program da biste je otvorili.",
+ "fault.db": "Datoteku projekta nije bilo moguće pročitati ili zapisati. Provjerite slobodan prostor i koristi li je drugi program pa pokušajte ponovno.",
+ "fault.damaged": "Podaci su oštećeni i nije ih bilo moguće pročitati. Otvorite raniju kopiju datoteke.",
+ "fault.io": "Datoteku nije bilo moguće pročitati ili zapisati. Provjerite postoji li, nije li otvorena u drugom programu i dopušta li mapa pisanje.",
+ "fault.undo": "Nema se što poništiti.",
+ "fault.cancelled": "Zaustavljeno. Ništa nije promijenjeno.",
+ "fault.shared": "Ovaj tip koriste i drugi elementi. Promijenite sam tip ili napravite novi tip za ovaj element.",
+ "fault.formula": "Ova mjera dolazi iz formule. Promijenite parametar koji formula koristi.",
+ "fault.family": "Obitelj nije promijenjena. Ispravite ovdje navedenu formulu ili mjeru.",
+ "fault.table": "Tablica nije uvezena. Ispravite ovdje navedeni redak i ponovno uvezite.",
+ "fault.other": "Radnju nije bilo moguće dovršiti. Spremite rad i pokušajte ponovno."
+}

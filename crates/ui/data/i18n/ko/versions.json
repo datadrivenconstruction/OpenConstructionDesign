@@ -13,7 +13,7 @@
  "versions.list_failed": "버전을 읽을 수 없습니다: {e}",
  "versions.newest": "{time} (최신)",
  "versions.no_elements": "요소 없음",
- "versions.not_found": "해당 버전은 더 이상 보관되지 않습니다",
+ "versions.not_found": "해당 버전은 더 이상 보관되지 않습니다. 다른 버전을 선택하세요.",
  "versions.pair": "{newer} 대 {older}",
  "versions.reading": "보관된 버전을 읽는 중…",
  "versions.restore": "복원",

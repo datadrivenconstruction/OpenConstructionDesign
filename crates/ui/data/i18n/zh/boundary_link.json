@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "未移动，洞口或手绘的墙顶将放不下：{walls}",
  "boundary_link.follow.columns": "随楼板移动的柱：{n}",
  "boundary_link.follow.columns_kept": "未移动，柱将没有剩余高度：{columns}",
- "boundary_link.follow.blocked": "楼板 {slab} 无法跟随墙 {wall}：其轮廓将无效"
+ "boundary_link.follow.blocked": "楼板 {slab} 无法跟随墙 {wall}：其轮廓将无效",
+ "boundary_link.follow.grouped": "未移动，属于组：{items}"
 }

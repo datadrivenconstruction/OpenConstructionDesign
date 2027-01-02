@@ -5,6 +5,7 @@
 //! a roof's slope per edge, a wall's top and end joins as lists, then the kind's actions, Ask AI and delete. Values and types are
 //! written by `click_edit` as the assistant's own steps, one undo step per change.
 
+use crate::fault::Said as _;
 use super::{btn_reason, k, ctx_cmds, DELETE_CMD};
 use crate::click_edit::{self as ce, Field, Live, Types};
 use crate::shell::EditorApp;
@@ -122,7 +123,7 @@ impl Bar {
         for (i, s) in self.edges.iter().flatten().enumerate() {
             let k = format!("edge.{i}");
             if keep.as_deref() != Some(k.as_str()) {
-                self.bufs.insert(k, s.map(|d| crate::units::fmt_num(d, if d.fract() == 0.0 { 0 } else { 1 })).unwrap_or_default());
+                self.bufs.insert(k, s.map(slope_text).unwrap_or_default());
             }
         }
         for (i, o) in self.eaves.iter().flat_map(|e| e.0.iter()).enumerate() {
@@ -145,6 +146,10 @@ fn steps_for(app: &EditorApp, bar: &Bar, f: &Field, text: &str) -> Result<Vec<cr
         return Err(tr("click.err.number", &[]));
     }
     Ok(ce::set_steps(&app.ed.model, &bar.items, f.name, &v))
+}
+
+fn slope_text(d: f64) -> String {
+    crate::units::fmt_num(d, if d.fract() == 0.0 { 0 } else { 1 })
 }
 
 /// The roof's slopes with edge `i` typed as `text`: empty makes a gable.
@@ -244,7 +249,7 @@ impl EditorApp {
             match steps_for(self, bar, f, &buf) {
                 Ok(steps) => match ce::preview(&mut self.ed, &mut bar.live, &key, steps) {
                     Ok(()) => bar.err = None,
-                    Err(e) => bar.err = Some((key.clone(), e.to_string())),
+                    Err(e) => bar.err = Some((key.clone(), e.in_words())),
                 },
                 // half-typed text: the last good preview stays, the field says what is wrong
                 Err(e) => bar.err = Some((key.clone(), e)),
@@ -252,7 +257,10 @@ impl EditorApp {
         }
         if out.committed {
             bar.editing = None;
-            let steps = if mixed && buf.trim().is_empty() { None } else { Some(steps_for(self, bar, f, &buf)) };
+            // Enter over the shown (rounded) value writes nothing
+            let untouched = bar.live.as_ref().is_none_or(|l| l.field != key)
+                && f.value.as_deref().is_some_and(|v| buf.trim() == ce::shown(f.kind, v, self.ed.tool.units));
+            let steps = if untouched || (mixed && buf.trim().is_empty()) { None } else { Some(steps_for(self, bar, f, &buf)) };
             bar.bufs.insert(key.clone(), buf);
             self.click_commit(bar, &key, steps);
             return;
@@ -289,7 +297,7 @@ impl EditorApp {
                         bar.err = None;
                         self.click_done();
                     }
-                    Err(e) => bar.err = Some((key.to_string(), e.to_string())),
+                    Err(e) => bar.err = Some((key.to_string(), e.in_words())),
                 }
             }
         }
@@ -363,16 +371,22 @@ impl EditorApp {
                 match steps(bar, &buf) {
                     Ok(s) => match ce::preview(&mut self.ed, &mut bar.live, &key, s) {
                         Ok(()) => bar.err = None,
-                        Err(e) => bar.err = Some((key.clone(), e.to_string())),
+                        Err(e) => bar.err = Some((key.clone(), e.in_words())),
                     },
                     Err(e) => bar.err = Some((key.clone(), e)),
                 }
             }
             if out.committed {
                 bar.editing = None;
-                let s = steps(bar, &buf);
+                let was = if eave {
+                    bar.eaves.as_ref().and_then(|e| e.0.get(i).copied().flatten()).map(|v| crate::units::edit_length(v, u))
+                } else {
+                    edges.get(i).copied().flatten().map(slope_text)
+                };
+                let untouched = bar.live.as_ref().is_none_or(|l| l.field != key) && buf.trim() == was.unwrap_or_default();
+                let s = (!untouched).then(|| steps(bar, &buf));
                 bar.bufs.insert(key.clone(), buf);
-                self.click_commit(bar, &key, Some(s));
+                self.click_commit(bar, &key, s);
                 continue;
             }
             bar.bufs.insert(key, buf);
@@ -387,7 +401,7 @@ impl EditorApp {
         let at = t.current.and_then(|c| t.options.iter().position(|o| o.0 == c));
         let mut sel = at.unwrap_or(usize::MAX);
         let dash = "\u{2014}";
-        let r = widgets::dropdown_shown(ui, &th, "ddc.clickbar.type", &mut sel, &names, Some(140.0), None, None, at.is_none().then_some(dash));
+        let r = ddc_ui::widgets::field::in_row_named(&tr("click.type", &[]), || widgets::dropdown_shown(ui, &th, "ddc.clickbar.type", &mut sel, &names, Some(140.0), None, None, at.is_none().then_some(dash)));
         let n = bar.items.len().to_string();
         let r = widgets::rich_tooltip(r, &th, &tr("click.type", &[]), &tr("click.tip.type", &[("n", n.as_str())]), "");
         if r.changed() {
@@ -395,7 +409,7 @@ impl EditorApp {
                 let steps = ce::type_steps(&self.ed.model, &bar.items, to);
                 match ce::run(&mut self.ed, steps) {
                     Ok(_) => self.click_done(),
-                    Err(e) => bar.err = Some(("type".into(), e.to_string())),
+                    Err(e) => bar.err = Some(("type".into(), e.in_words())),
                 }
                 bar.key = None;
             }
@@ -410,7 +424,7 @@ impl EditorApp {
         let names: Vec<&str> = bar.levels.iter().map(String::as_str).collect();
         let at = f.value.as_ref().and_then(|v| bar.levels.iter().position(|l| l == v));
         let mut sel = at.unwrap_or(usize::MAX);
-        let r = widgets::dropdown_shown(ui, &th, ("ddc.clickbar.level", f.name), &mut sel, &names, Some(120.0), None, None, at.is_none().then_some("\u{2014}"));
+        let r = ddc_ui::widgets::field::in_row_named(&label, || widgets::dropdown_shown(ui, &th, ("ddc.clickbar.level", f.name), &mut sel, &names, Some(120.0), None, None, at.is_none().then_some("\u{2014}")));
         let n = bar.items.len().to_string();
         let r = widgets::rich_tooltip(r, &th, &label, &tr("click.tip.level", &[("n", n.as_str())]), "");
         if r.changed() {
@@ -439,7 +453,7 @@ impl EditorApp {
             Some(v) => crate::units::display_length(v, self.ed.tool.units),
             None => "\u{2014}".to_string(),
         });
-        let r = widgets::dropdown_shown(ui, &th, ("ddc.clickbar.words", f.name), &mut sel, &names, Some(110.0), None, None, other.as_deref());
+        let r = ddc_ui::widgets::field::in_row_named(label, || widgets::dropdown_shown(ui, &th, ("ddc.clickbar.words", f.name), &mut sel, &names, Some(110.0), None, None, other.as_deref()));
         let n = bar.items.len().to_string();
         let r = widgets::rich_tooltip(r, &th, label, &tr(if bar.items.len() > 1 { "click.tip.group" } else { "click.tip.one" }, &[("n", n.as_str())]), "");
         if r.changed() {
@@ -458,7 +472,7 @@ impl EditorApp {
         ui.label(th.rich(Role::Caption, &label).color(th.c("text.secondary")));
         let names: Vec<&str> = p.options.iter().map(|o| o.1.as_str()).collect();
         let mut sel = p.current.unwrap_or(usize::MAX);
-        let r = widgets::dropdown_shown(ui, &th, ("ddc.clickbar.pick", p.name), &mut sel, &names, Some(110.0), None, None, p.current.is_none().then_some("\u{2014}"));
+        let r = ddc_ui::widgets::field::in_row_named(&label, || widgets::dropdown_shown(ui, &th, ("ddc.clickbar.pick", p.name), &mut sel, &names, Some(110.0), None, None, p.current.is_none().then_some("\u{2014}")));
         let n = bar.items.len().to_string();
         let r = widgets::rich_tooltip(r, &th, &label, &tr(&format!("click.tip.{}", p.name), &[("n", n.as_str())]), "");
         if r.changed() {
@@ -708,7 +722,8 @@ impl EditorApp {
         let mut bar = std::mem::take(&mut self.chrome.rail.click);
         bar.refresh(&self.ed);
         crate::ui_kit::column(ui, |ui| {
-            ui.horizontal(|ui| {
+            // a narrow canvas takes the actions in two rows, whole
+            ui.horizontal_wrapped(|ui| {
                 ui.set_min_height(k::BUTTON);
                 ui.spacing_mut().item_spacing.x = k::INSET;
                 self.click_actions(ui, &bar, cat_key, out);
@@ -783,7 +798,7 @@ impl EditorApp {
                     if let Some(s) = ce::flip_step(&bar.items, hand) {
                         match ce::run(&mut self.ed, vec![s]) {
                             Ok(_) => self.click_done(),
-                            Err(e) => self.ed.status = Some(e.to_string()),
+                            Err(e) => self.ed.status = Some(crate::said(&e)),
                         }
                     }
                 }
@@ -828,7 +843,7 @@ impl EditorApp {
             let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
             let mid = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
             let at = if self.view3d {
-                self.view.screen_of(ddc_render::glam::Vec3::new(mid.0 as f32, mid.1 as f32, z as f32))
+                self.view.screen_of(edge_point(self.ed.scene_origin(), mid, z))
             } else {
                 self.plan.screen_of(ddc_geom::v2(mid.0, mid.1))
             };
@@ -839,6 +854,24 @@ impl EditorApp {
             let ink = if hot { th.c("accent.text_on") } else { th.c("text.primary") };
             p.circle(at, 9.0, fill, egui::Stroke::new(1.0, th.c("border.overlay")));
             p.text(pos2(at.x, at.y), egui::Align2::CENTER_CENTER, (i + 1).to_string(), th.font(Role::Caption), ink);
+        }
+    }
+}
+
+/// An edge mark's place in the 3D scene: `height` is a model height, the scene's zero is at the
+/// level shown.
+fn edge_point(zero: crate::scene_origin::SceneOrigin, mid: (f64, f64), height: f64) -> ddc_render::glam::Vec3 {
+    zero.to_scene([mid.0, mid.1, height])
+}
+
+#[cfg(test)]
+mod edge_mark_tests {
+    #[test]
+    fn a_roof_edge_mark_stands_at_the_eaves_whatever_level_is_shown() {
+        for level in [0.0, 3.0] {
+            let zero = crate::scene_origin::SceneOrigin { z: level, ..Default::default() };
+            let at = super::edge_point(zero, (2.0, 1.0), 6.5);
+            assert_eq!((at.x, at.y, f64::from(at.z) + level), (2.0, 1.0, 6.5), "level {level}");
         }
     }
 }

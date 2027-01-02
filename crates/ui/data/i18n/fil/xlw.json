@@ -113,7 +113,7 @@
  "xlw.offer_export": "I-export sa spreadsheet na XLSX…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "Buksan ang workbook pagkatapos ng export",
- "xlw.scope_not_extended": "Nailapat, pero hindi naidagdag sa saklaw ng pagpili ang mga bagong row.",
+ "xlw.scope_not_extended": "Nailapat, pero hindi naidagdag sa saklaw ng pagpili ang mga bagong row. Idagdag ang mga ito sa pagpili at mag-export muli.",
  "xlw.new_rows_not_in_book": "{n} na bagong row ang hindi naidagdag sa workbook, i-export muli.",
  "xl.msg.row_already_created_as_x_export_again": "nagawa na ang row bilang {}, i-export muli ang workbook",
  "xlw.applied_not_refreshed": "Nailapat, pero hindi na-refresh ang view:",

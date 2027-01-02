@@ -1,0 +1,19 @@
+{
+ "fault.refused": "Modificarea nu a fost făcută. Verificați valorile și selecția, apoi încercați din nou.",
+ "fault.shape": "Modificarea nu a fost făcută: forma ar deveni invalidă (lungime zero sau linii care se intersectează). Mutați punctele și încercați din nou.",
+ "fault.unsupported": "Acest element nu poate fi modificat astfel. Selectați alt element sau folosiți altă unealtă.",
+ "fault.modify": "Selecția nu a putut fi modificată. Verificați ce este selectat și încercați din nou.",
+ "fault.used": "Nu s-a șters: alte elemente încă îl folosesc. Eliminați-le sau modificați-le mai întâi.",
+ "fault.opening": "Modificarea nu a fost făcută: o ușă sau fereastră nu ar mai încăpea în elementul gazdă. Mutați sau redimensionați mai întâi golul.",
+ "fault.newer": "Acest fișier a fost salvat cu o versiune mai nouă a programului. Actualizați programul pentru a-l deschide.",
+ "fault.db": "Fișierul proiectului nu a putut fi citit sau scris. Verificați spațiul liber și dacă alt program folosește fișierul, apoi încercați din nou.",
+ "fault.damaged": "Datele sunt deteriorate și nu au putut fi citite. Deschideți o copie anterioară a fișierului.",
+ "fault.io": "Fișierul nu a putut fi citit sau scris. Verificați că există, că nu este deschis în alt program și că dosarul permite scrierea.",
+ "fault.undo": "Nu există nimic de anulat.",
+ "fault.cancelled": "Oprit. Nimic nu a fost modificat.",
+ "fault.shared": "Și alte elemente folosesc acest tip. Modificați tipul însuși sau creați un tip nou pentru acest element.",
+ "fault.formula": "Această dimensiune provine dintr-o formulă. Modificați parametrul folosit de formulă.",
+ "fault.family": "Familia nu a fost modificată. Corectați formula sau dimensiunea indicată aici.",
+ "fault.table": "Tabelul nu a fost importat. Corectați rândul indicat aici și importați din nou.",
+ "fault.other": "Operația nu a putut fi finalizată. Salvați lucrul și încercați din nou."
+}

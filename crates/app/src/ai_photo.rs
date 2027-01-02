@@ -432,23 +432,64 @@ pub struct Picture {
     pub left_out: String,
 }
 
+/// Size and ground of a [`picture`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Frame {
+    pub w: u32,
+    /// None: 5:8 of the width.
+    pub h: Option<u32>,
+    /// What lies behind the model: `true` nothing at all, `false` white; none: a pale grey.
+    pub clear: Option<bool>,
+}
+
+impl Frame {
+    /// The size asked for, to the pixel.
+    pub fn size(&self) -> Result<(u32, u32), String> {
+        let h = self.h.unwrap_or(((self.w as f32 * 0.625).round() as u32).max(16));
+        if [self.w, h].iter().all(|s| (16..=MAX_SIDE).contains(s)) {
+            Ok((self.w, h))
+        } else {
+            Err(format!("a 3D picture of {}x{h} pixels: each side can have 16 to {MAX_SIDE}", self.w))
+        }
+    }
+}
+
+impl From<u32> for Frame {
+    fn from(w: u32) -> Self {
+        Frame { w, ..Frame::default() }
+    }
+}
+
+/// Gives the pixels of `rgba` that show nothing of the model the ground asked for.
+fn on_ground(p: &Passes, rgba: &mut [u8], clear: bool) {
+    for (k, px) in rgba.chunks_exact_mut(4).enumerate() {
+        if p.mask[k * 4..k * 4 + 3] == [0, 0, 0] && p.edges[k * 4] <= 127 {
+            px.copy_from_slice(&if clear { [0; 4] } else { [255; 4] });
+        }
+    }
+}
+
 /// The project seen from a compass angle and an elevation, drawn on the CPU: no window, no GPU.
-/// `width` is clamped to 256 to `MAX_SIDE`; the height is 5:8 of it.
+/// A side outside of 16 to `MAX_SIDE` pixels is refused.
 pub fn picture(project: &Path, yaw: f32, pitch: f32, width: u32) -> Result<Picture, String> {
     picture_with(project, yaw, pitch, width, &mut |_| {})
 }
 
 /// [`picture`] that tells each stage before it starts.
-pub fn picture_with(project: &Path, yaw: f32, pitch: f32, width: u32, say: &mut dyn FnMut(Stage)) -> Result<Picture, String> {
+pub fn picture_with(project: &Path, yaw: f32, pitch: f32, frame: impl Into<Frame>, say: &mut dyn FnMut(Stage)) -> Result<Picture, String> {
+    let frame = frame.into();
+    let size = frame.size()?;
     let (scene, left_out) = scene_and_rest(project, say)?;
     say(Stage::Draw);
-    let w = width.clamp(256, MAX_SIDE);
-    let size = (w, ((w as f32 * 0.625).round() as u32).max(16));
     let cam = camera(&scene, yaw, pitch, size.0 as f32 / size.1 as f32).ok_or("the project has no 3D geometry to show")?;
     let p = render_passes(&scene, &cam, size)?;
     let legend = legend(&p);
     let covered: f32 = legend.iter().map(|l| l.2).sum();
-    Ok(Picture { png: png_of(&shaded(&p), p.w, p.h, None)?, w: p.w, h: p.h, legend, covered, left_out })
+    let mut rgba = shaded(&p);
+    if let Some(clear) = frame.clear {
+        on_ground(&p, &mut rgba, clear);
+    }
+    Ok(Picture { png: png_of(&rgba, p.w, p.h, None)?, w: p.w, h: p.h, legend, covered, left_out })
 }
 
 /// The realistic frame for the same camera and size, as PNG. Needs a GPU: window builds only.
@@ -580,6 +621,29 @@ mod tests {
         for i in 0..(p.w * p.h) as usize {
             let covered = p.depth[i * 4] > 0;
             assert_eq!(covered, p.mask[i * 4..i * 4 + 3] != [0, 0, 0], "pixel {i}");
+        }
+    }
+
+    #[test]
+    fn a_picture_has_the_size_asked_for_or_none() {
+        let of = |w, h| Frame { w, h, clear: None }.size();
+        assert_eq!(of(100, Some(100)), Ok((100, 100)));
+        assert_eq!((of(1024, None), of(16, None)), (Ok((1024, 640)), Ok((16, 16))));
+        for (w, h) in [(5000, Some(5000)), (5000, None), (800, Some(8)), (0, None)] {
+            assert!(of(w, h).unwrap_err().contains("16 to 2048"), "{w} {h:?}");
+        }
+    }
+
+    #[test]
+    fn the_ground_is_white_or_clear_and_the_model_stays() {
+        let p = passes();
+        let plain = shaded(&p);
+        for (clear, want) in [(false, [255; 4]), (true, [0; 4])] {
+            let mut rgba = plain.clone();
+            on_ground(&p, &mut rgba, clear);
+            assert_eq!(rgba[..4], want);
+            let mid = ((p.h / 2 * p.w + p.w / 2) * 4) as usize;
+            assert_eq!(rgba[mid..mid + 4], plain[mid..mid + 4]);
         }
     }
 

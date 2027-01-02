@@ -507,7 +507,7 @@ fn ifc_and_ifc4x3_of_a_project_are_the_same_file_with_a_real_date_and_the_writer
     assert_eq!(body(&a), body(&b), "`ifc` and `ifc4x3` write different data");
     let line = a.lines().find(|l| l.starts_with("FILE_NAME")).unwrap();
     assert!(!line.contains("1970-01-01"), "{line}");
-    assert!(line.contains(&format!("DDC OpenConstructionDesign {}", env!("CARGO_PKG_VERSION"))), "{line}");
+    assert!(line.contains(&format!("'OpenConstructionDesign {}'", env!("CARGO_PKG_VERSION"))), "{line}");
 }
 
 #[test]

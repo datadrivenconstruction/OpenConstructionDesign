@@ -29,7 +29,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Chyba",
- "ai.check.failed": "Kontroly nelze spustit",
+ "ai.check.failed": "Kontroly nelze spustit. Zkuste to znovu; pokud se to opakuje, nahlaste to z nápovědy.",
  "ai.check.fix_prompt": "Navrhněte opravu tohoto nálezu: {what}. Prvky: {els}.",
  "ai.check.hint": "Spusťte kontroly: nálezy se zobrazí zde.",
  "ai.check.info": "Poznámka",
@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Počkejte na konec odpovědi, nebo ji zastavte.",
  "ai.err.needs_confirm": "Tato změna vyžaduje vaše potvrzení",
  "ai.err.needs_confirm.hint": "Otevřete kartu plánu a použijte ji sami.",
+ "ai.err.cut": "Odpověď se přerušila v polovině",
+ "ai.err.cut.hint": "Nic z ní nebylo na model použito. Dokončené kroky čekají na kartě plánu: zkontrolujte je tam, nebo se zeptejte znovu.",
  "ai.err.context": "Požadavek je pro AI model příliš dlouhý",
  "ai.err.context.hint": "Zmenšete výběr nebo začněte novou konverzaci.",
  "ai.err.disk": "Nedostatek místa na disku",
@@ -184,7 +186,7 @@
  "ai.settings.key": "Klíč",
  "ai.settings.key_hint": "Vložte klíč: uloží se do bezpečného úložiště systému",
  "ai.settings.key_remove": "Odebrat klíč",
- "ai.settings.key_store_failed": "Klíč nelze uložit do bezpečného úložiště systému",
+ "ai.settings.key_store_failed": "Klíč nelze uložit do bezpečného úložiště systému. Zkuste to znovu; pokud se to opakuje, nahlaste to z nápovědy.",
  "ai.settings.key_delete_failed": "Klíč nelze smazat z bezpečného úložiště systému a stále je v tomto počítači. Připojení zůstává v seznamu: zkuste to znovu",
  "ai.settings.key_held": "Tento klíč byl v adrese služby a bezpečné úložiště jej nepřijalo. Zůstane jen do zavření aplikace a ze souboru na disku byl odstraněn: po restartu jej zadejte znovu. Uložit zkusí úložiště znovu",
  "ai.settings.profiles_archived": "Soubor s uloženými připojeními nešel přečíst. Byl přesunut do {path} s maskovaným textem připomínajícím klíče; může stále obsahovat klíč, takže jej smažte, až nebude potřeba. Připojení začínají prázdná: přidejte je znovu",
@@ -381,5 +383,7 @@
  "ai.tool.plan_rooms": "Navrhují se půdorysy",
  "ai.tool.place_underlay": "Sken pod půdorysem",
  "ai.settings.preset.vendor_sub": "Adresa je vyplněna. Vložte svůj klíč; seznam modelů dodá poskytovatel.",
- "ai.tool.underlay_on_sheets": "Podklady na listech"
+ "ai.tool.underlay_on_sheets": "Podklady na listech",
+ "ai.tool.list_unused": "Hledám nepoužité položky",
+ "ai.tool.purge_unused": "Připravuji odstranění nepoužitých položek"
 }

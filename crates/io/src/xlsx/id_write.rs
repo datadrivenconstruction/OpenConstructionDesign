@@ -6,6 +6,7 @@
 //! cannot keep the user's layout (a main sheet read under the name the user gave it).
 use std::collections::{BTreeMap, HashMap};
 use ddc_model::fs::File;
+use ddc_model::Model;
 use std::io::{Read, Write};
 use std::path::Path;
 
@@ -325,23 +326,37 @@ pub(crate) fn patch(xml: &str, col: u32, rows: &BTreeMap<u32, i64>) -> Result<St
 
 /// Ids the baseline lacks, per known sheet. Without them the import takes the element for one
 /// made after the export, and deleting its row later would not delete it.
-fn base_adds(src: &Path, cells: &[IdCell]) -> Result<BTreeMap<String, Vec<i64>>, String> {
+type Adds = BTreeMap<String, Vec<i64>>;
+/// (sheet, id) to the note of which element holds the number (see `retaken`).
+type Notes = HashMap<(String, i64), String>;
+
+fn base_adds(src: &Path, cells: &[IdCell], model: &Model) -> Result<(Adds, Notes), String> {
     let mut wb: Book = open_workbook(src).map_err(|e| format!("cannot open workbook: {e}"))?;
-    let mut out: BTreeMap<String, Vec<i64>> = BTreeMap::new();
+    let (mut out, mut notes) = (Adds::new(), Notes::new());
     // no (intact) baseline: the import never deletes by it, nothing to add
     let Some(base) = super::baseline::read(&mut wb) else {
-        return Ok(out);
+        return Ok((out, notes));
     };
+    let gens = super::retaken::gens(model)?;
     for c in cells {
-        if base.has_sheet(&c.sheet) && !base.has_id(&c.sheet, c.id) {
+        if !base.has_sheet(&c.sheet) {
+            continue;
+        }
+        let Some(table) = super::retaken::table(&c.sheet) else { continue };
+        let now = format!("{table}:{}", gens.get(&(table.to_string(), c.id)).copied().unwrap_or(0));
+        // the number may be in the export for an element deleted since
+        let stale = matches!(base.get(&c.sheet, c.id, super::retaken::KEY),
+            Some(super::baseline::BVal::S(was)) if *was != now);
+        if stale || !base.has_id(&c.sheet, c.id) {
             out.entry(c.sheet.clone()).or_default().push(c.id);
+            notes.insert((c.sheet.clone(), c.id), now);
         }
     }
     for v in out.values_mut() {
         v.sort_unstable();
         v.dedup();
     }
-    Ok(out)
+    Ok((out, notes))
 }
 
 fn escape(s: &str) -> String {
@@ -353,7 +368,7 @@ const MAX_ROW: u32 = 1_048_576;
 
 /// The baseline sheet xml with an id-only block per sheet of `adds` after its last row (inline
 /// strings, so the shared strings stay as they are), and the cells it adds (0-based).
-pub(crate) fn append_base(xml: &str, adds: &BTreeMap<String, Vec<i64>>) -> Result<(String, Vec<((u32, u32), Data)>), String> {
+pub(crate) fn append_base(xml: &str, adds: &Adds, notes: &Notes) -> Result<(String, Vec<((u32, u32), Data)>), String> {
     let s0 = xml.find("<sheetData").ok_or("no baseline data")?;
     let open = tag_end(xml, s0).ok_or("no baseline data")?;
     if tag_name(&xml[s0..open]) != "sheetData" || xml[s0..open].ends_with("/>") {
@@ -373,15 +388,21 @@ pub(crate) fn append_base(xml: &str, adds: &BTreeMap<String, Vec<i64>>) -> Resul
         r += 1;
         let head = [(0u32, "#"), (1, sheet.as_str()), (2, super::baseline::ID_ONLY)];
         rows.push_str(&format!(r#"<row r="{r}">"#));
-        for (c, t) in head {
+        let noted = ids.iter().any(|id| notes.contains_key(&(sheet.clone(), *id)));
+        for (c, t) in head.into_iter().chain(noted.then_some((3, super::retaken::KEY))) {
             rows.push_str(&inline(r, c, t));
             cells.push(((r - 1, c), Data::String(t.to_string())));
         }
         rows.push_str("</row>");
         for id in ids {
             r += 1;
-            rows.push_str(&format!(r#"<row r="{r}"><c r="A{r}"><v>{id}</v></c></row>"#));
+            rows.push_str(&format!(r#"<row r="{r}"><c r="A{r}"><v>{id}</v></c>"#));
             cells.push(((r - 1, 0), Data::Float(*id as f64)));
+            if let Some(note) = notes.get(&(sheet.clone(), *id)) {
+                rows.push_str(&inline(r, 3, note));
+                cells.push(((r - 1, 3), Data::String(note.clone())));
+            }
+            rows.push_str("</row>");
         }
     }
     if r > MAX_ROW {
@@ -396,7 +417,7 @@ pub(crate) fn append_base(xml: &str, adds: &BTreeMap<String, Vec<i64>>) -> Resul
         let grown = attr(tag, "ref").and_then(|rf| {
             let (a, b) = rf.split_once(':')?;
             let (c, _) = parse_ref(b)?;
-            Some(tag.replacen(&format!(r#"ref="{rf}""#), &format!(r#"ref="{a}:{}{r}""#, col_name(c.max(2))), 1))
+            Some(tag.replacen(&format!(r#"ref="{rf}""#), &format!(r#"ref="{a}:{}{r}""#, col_name(c.max(if notes.is_empty() { 2 } else { 3 }))), 1))
         });
         if let Some(g) = grown {
             out.push_str(&xml[..d]);
@@ -537,9 +558,15 @@ fn base_reads_back(dst: &Path, adds: &BTreeMap<String, Vec<i64>>) -> Result<(), 
 /// Writes `cells` into the id column of the book `src` as the new file `dst` (ids the baseline
 /// lacks are added to it) and reads it back. Refused (Err, `dst` removed) when a cell is not blank, a row is not one the import reads, the
 /// sheet xml has a layout this writer does not know, or the result differs anywhere else.
-pub fn write_ids(src: &Path, dst: &Path, alias: &HashMap<String, String>, cells: &[IdCell]) -> Result<usize, String> {
+pub fn write_ids(
+    src: &Path,
+    dst: &Path,
+    alias: &HashMap<String, String>,
+    cells: &[IdCell],
+    model: &Model,
+) -> Result<usize, String> {
     let plan = plan(src, alias, cells)?;
-    let adds = base_adds(src, cells)?;
+    let (adds, notes) = base_adds(src, cells, model)?;
     let mut z = zip::ZipArchive::new(File::open(src).map_err(text)?).map_err(text)?;
     let mut parts = HashMap::new();
     for ((sheet, col), rows) in &plan {
@@ -556,7 +583,7 @@ pub fn write_ids(src: &Path, dst: &Path, alias: &HashMap<String, String>, cells:
         if parts.contains_key(&part) {
             return Err("the baseline shares a part with a sheet being written".into());
         }
-        let (xml, added) = append_base(&read_part(&mut z, &part)?, &adds)?;
+        let (xml, added) = append_base(&read_part(&mut z, &part)?, &adds, &notes)?;
         parts.insert(part, xml);
         base_cells = added;
     }
@@ -675,7 +702,7 @@ mod tests {
     fn id_goes_into_the_renamed_sheet_and_nothing_else_changes() {
         let p = book("ok");
         let q = tmp("ok_out");
-        assert_eq!(write_ids(&p, &q, &alias(), &[cell(4, 77)]).unwrap(), 1);
+        assert_eq!(write_ids(&p, &q, &alias(), &[cell(4, 77)], &model()).unwrap(), 1);
         let (a, b) = (grids(&p), grids(&q));
         assert_eq!(a.iter().map(|s| &s.0).collect::<Vec<_>>(), b.iter().map(|s| &s.0).collect::<Vec<_>>());
         assert!(!b.iter().any(|s| s.0 == WALLS), "no fresh known sheet beside the user's");
@@ -716,7 +743,7 @@ mod tests {
         let spec = WallSpec { a: (0., 4.), b: (5., 4.), level: lv, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
         let w3 = m.add_wall(&spec).unwrap();
         let q = tmp("del_out");
-        assert_eq!(write_ids(&p, &q, &alias(), &[cell(4, w3)]).unwrap(), 1);
+        assert_eq!(write_ids(&p, &q, &alias(), &[cell(4, w3)], &m).unwrap(), 1);
         let dec = KeyDecisions { alias: alias(), ..Default::default() };
         let look = ImportOptions { apply: false, delete_missing: false, new_params: false };
         // the row is the element: nothing added, nothing missing
@@ -749,10 +776,30 @@ mod tests {
     }
 
     #[test]
+    fn a_written_id_names_its_element_not_whatever_takes_the_number_next() {
+        let p = book("stamp");
+        let mut m = model();
+        let (lv, ty): (i64, i64) =
+            m.sql().query_row("SELECT level, wtype FROM wall LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        let spec = WallSpec { a: (0., 4.), b: (5., 4.), level: lv, base_offset: 0.0, height: 3.0, wall_type: ty, offset0: None };
+        let w3 = m.add_wall(&spec).unwrap();
+        let q = tmp("stamp_out");
+        write_ids(&p, &q, &alias(), &[cell(4, w3)], &m).unwrap();
+        m.delete_wall(w3).unwrap();
+        assert_eq!(m.add_wall(&spec).unwrap(), w3, "the number is given out again");
+        let dec = KeyDecisions { alias: alias(), ..Default::default() };
+        let apply = ImportOptions { apply: true, delete_missing: false, new_params: false };
+        let rep = import_xlsx_keyed(&mut m, &q, apply, &dec).unwrap();
+        assert!(rep.ignored.iter().any(|i| i.id == Some(w3) && i.reason.contains("number")), "{:?}", rep.ignored);
+        let ay: f64 = m.sql().query_row("SELECT ay FROM wall WHERE id=?1", [w3], |r| r.get(0)).unwrap();
+        assert!((ay - 4.0).abs() < 1e-9, "{ay}");
+    }
+
+    #[test]
     fn baseline_rows_go_after_the_last_row_as_inline_text() {
         let x = r#"<worksheet><dimension ref="A1:E3"/><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row><row r="3"><c r="A3"><v>5</v></c></row></sheetData></worksheet>"#;
         let adds = BTreeMap::from([("A&B".to_string(), vec![7, 9])]);
-        let (out, cells) = append_base(x, &adds).unwrap();
+        let (out, cells) = append_base(x, &adds, &Notes::new()).unwrap();
         assert!(out.contains(r#"<dimension ref="A1:E6"/>"#), "{out}");
         let rows = r#"<row r="4"><c r="A4" t="inlineStr"><is><t>#</t></is></c><c r="B4" t="inlineStr"><is><t>A&amp;B</t></is></c><c r="C4" t="inlineStr"><is><t>id</t></is></c></row><row r="5"><c r="A5"><v>7</v></c></row><row r="6"><c r="A6"><v>9</v></c></row></sheetData>"#;
         assert!(out.contains(rows), "{out}");
@@ -760,15 +807,15 @@ mod tests {
         assert_eq!(cells.len(), 5);
         assert_eq!(cells[1], ((3, 1), Data::String("A&B".into())));
         assert_eq!(cells[4], ((5, 0), Data::Float(9.0)));
-        assert!(append_base("<sheetData/>", &adds).is_err(), "no rows to follow");
-        assert!(append_base(r#"<sheetData><row><c r="A1"/></row></sheetData>"#, &adds).is_err(), "row without a number");
+        assert!(append_base("<sheetData/>", &adds, &Notes::new()).is_err(), "no rows to follow");
+        assert!(append_base(r#"<sheetData><row><c r="A1"/></row></sheetData>"#, &adds, &Notes::new()).is_err(), "row without a number");
     }
 
     #[test]
     fn id_only_block_joins_the_sheet_and_keeps_its_values() {
         let p = book("block");
         let q = tmp("block_out");
-        write_ids(&p, &q, &alias(), &[cell(4, 9001)]).unwrap();
+        write_ids(&p, &q, &alias(), &[cell(4, 9001)], &model()).unwrap();
         let (mut a, mut b): (Book, Book) = (open_workbook(&p).unwrap(), open_workbook(&q).unwrap());
         let (ba, bb) = (super::super::baseline::read(&mut a).unwrap(), super::super::baseline::read(&mut b).unwrap());
         assert_eq!(bb.ids(WALLS).len(), ba.ids(WALLS).len() + 1);
@@ -789,7 +836,7 @@ mod tests {
         }
         save(&r, &g);
         let r2 = tmp("block_out3");
-        write_ids(&r, &r2, &alias(), &[cell(5, 9002)]).unwrap();
+        write_ids(&r, &r2, &alias(), &[cell(5, 9002)], &model()).unwrap();
         let mut c: Book = open_workbook(&r2).unwrap();
         let bc = super::super::baseline::read(&mut c).unwrap();
         assert!(bc.has_id(WALLS, 9001) && bc.has_id(WALLS, 9002));
@@ -801,10 +848,10 @@ mod tests {
         let p = book("full");
         let q = tmp("full_out");
         let _ = ddc_model::fs::remove_file(&q);
-        let e = write_ids(&p, &q, &alias(), &[cell(2, 77)]).unwrap_err();
+        let e = write_ids(&p, &q, &alias(), &[cell(2, 77)], &model()).unwrap_err();
         assert!(e.contains("already has an id"), "{e}");
         assert!(!q.exists());
-        let e = write_ids(&p, &q, &alias(), &[cell(40, 77)]).unwrap_err();
+        let e = write_ids(&p, &q, &alias(), &[cell(40, 77)], &model()).unwrap_err();
         assert!(e.contains("not a data row"), "{e}");
         assert!(!q.exists());
     }
@@ -814,7 +861,7 @@ mod tests {
         let p = book("noid");
         let q = tmp("noid_out");
         let c = IdCell { sheet: LAYERS.into(), row: 2, id: 1 };
-        assert!(write_ids(&p, &q, &alias(), &[c]).is_err());
+        assert!(write_ids(&p, &q, &alias(), &[c], &model()).is_err());
         assert!(!q.exists());
     }
 

@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "Hmotnosti z tohoto souboru načetla starší verze ve špatné jednotce a nezapisují se: importujte soubor znovu",
  "ifc_patch.reason.no_export": "Tento nový prvek nemá zobrazení v IFC. Uložte projekt, aby se neztratil",
  "ifc_patch.reason.new_kind": "Tento nový prvek není zapsán do zdrojového souboru. Uložte projekt, aby se neztratil, nebo exportujte projekt do nového souboru IFC",
+ "ifc_patch.reason.circuits": "Elektrické obvody tohoto rozvaděče byly změněny nebo smazány, zdrojový soubor obsahuje původní. Uložte projekt, aby se změna neztratila, nebo exportujte projekt do nového souboru IFC",
+ "ifc_patch.reason.zone": "Zóna této místnosti byla změněna, zdrojový soubor změnu neobsahuje. Uložte projekt, aby se změna neztratila, nebo exportujte projekt do nového souboru IFC",
  "ifc_patch.reason.openings": "Otvory nebo světlíky tohoto prvku byly změněny nebo smazány, zdrojový soubor obsahuje původní. Uložte projekt, aby se změna neztratila, nebo exportujte projekt do nového souboru IFC",
  "ifc_patch.reason.link": "Prvek je v souboru, ale odkaz na jeho materiál nebo typ se nezapisuje; je uveden jako nezapsaný",
  "ifc_patch.drop": "Zahodit",

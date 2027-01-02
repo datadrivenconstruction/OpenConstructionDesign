@@ -74,6 +74,9 @@ impl Units {
 
 /// A block by key; None: not a key of this module.
 pub(super) fn block(m: &Model, key: &str, ctx: &Ctx) -> Result<Option<Table>, SheetError> {
+    if let Some(kind) = key.strip_prefix(super::dset_services::LISTS) {
+        return super::dset_services::table(m, kind, ctx).map(Some);
+    }
     if let Some(rest) = key.strip_prefix(super::assembly::PARTS) {
         return super::assembly::parts_table(m, rest, ctx).map(Some);
     }
@@ -152,19 +155,24 @@ fn building(m: &Model, ctx: &Ctx) -> Result<Table, SheetError> {
         s if s.is_empty() => s,
         s => format!("{s} {}", u.unit(dim)),
     };
-    let (net, vol): (f64, f64) = m
-        .sql()
-        .query_row("SELECT COALESCE(sum(area),0), COALESCE(sum(volume),0) FROM room_qty", [], |r| Ok((r.get(0)?, r.get(1)?)))
-        .map_err(sql)?;
-    put("net", with(net, 2));
+    let vol: f64 =
+        m.sql().query_row("SELECT COALESCE(sum(volume),0) FROM room_qty", [], |r| r.get(0)).map_err(sql)?;
+    // net, gross and rooms from one report, so net never counts what gross leaves out
     let pack = super::dset_area::project_pack(m, t)?;
-    if let Some(g) = m.area_report(&pack).map_err(me)?.gross {
+    let report = m.area_report(&pack).map_err(me)?;
+    put("net", with(report.net, 2));
+    if let Some(g) = report.gross {
         put("gross", with(g, 2));
     }
     put("volume", with(vol, 3));
-    put("rooms", count(m, "SELECT count(*) FROM room")?.to_string());
+    put("rooms", report.storeys.iter().map(|s| s.rooms).sum::<usize>().to_string());
     put("doors", count(m, "SELECT count(*) FROM opening WHERE kind='door'")?.to_string());
     put("windows", count(m, "SELECT count(*) FROM opening WHERE kind='window'")?.to_string());
+    let off = m.rooms_not_counted().map_err(me)?;
+    if !off.is_empty() {
+        let area = with(off.iter().map(|o| o.area).sum(), 2);
+        rows.push(vec![t("area_scheme.not_counted"), format!("{}; {area}", off.len())]);
+    }
     Ok(Table { title: t("dset.building.title"), header: vec![], rows, swatches: vec![] })
 }
 
@@ -307,13 +315,14 @@ fn quantities(m: &Model, ctx: &Ctx) -> Result<Table, SheetError> {
             continue;
         }
         let sum = |f: &dyn Fn(&ddc_model::CategoryTotal) -> f64| on.iter().map(|c| f(c)).sum::<f64>();
+        let about = if on.iter().any(|c| c.guessed) { "\u{2248}\u{a0}" } else { "" };
         rows.push(vec![
             t(&format!("type_dialog.warn.cat.{key}")),
             on.iter().map(|c| c.count).sum::<usize>().to_string(),
             u.qty(sum(&|c| c.length), 1),
             u.qty(sum(&|c| c.area), 2),
             u.qty(sum(&|c| c.volume), 3),
-            u.mass(sum(&|c| c.mass)),
+            format!("{about}{}", u.mass(sum(&|c| c.mass))),
         ]);
     }
     Ok(Table {
@@ -340,20 +349,23 @@ fn materials(m: &Model, ctx: &Ctx) -> Result<Table, SheetError> {
         by.entry(q.material.trim().to_lowercase()).or_insert_with(|| (q.material.clone(), 0.0)).1 += q.volume;
     }
     let (mut rows, mut swatches) = (vec![], vec![]);
-    let (mut volume, mut mass, mut unknown) = (0.0, 0.0, false);
+    let (mut volume, mut mass, mut unknown, mut guessed) = (0.0, 0.0, false, false);
     for (name, vol) in by.into_values().filter(|(_, v)| *v > 0.0) {
-        let own = m.material(&name).map_err(me)?.spec.density;
-        let kg = own.or_else(|| ddc_model::density(&name)).map_or(0.0, |d| d * vol);
+        let found = m.mass_of(&name, vol).map_err(me)?;
+        let kg = found.map_or(0.0, |x| x.kg);
+        let about = if found.is_some_and(|x| x.guessed) { "\u{2248}\u{a0}" } else { "" };
+        guessed |= !about.is_empty();
         unknown |= kg <= 0.0;
         volume += vol;
         mass += kg;
-        rows.push(vec![String::new(), material_name(&name), u.qty(vol, 3), u.mass(kg)]);
+        rows.push(vec![String::new(), material_name(&name), u.qty(vol, 3), format!("{about}{}", u.mass(kg))]);
         let (angles, step) = super::hatch_rule(&name);
         swatches.push(Swatch::Hatch { angles, step });
     }
     if !rows.is_empty() {
         // a sum over rows of which some have no mass is not the total mass
-        let mass = if unknown { String::new() } else { u.mass(mass) };
+        let about = if guessed { "\u{2248}\u{a0}" } else { "" };
+        let mass = if unknown { String::new() } else { format!("{about}{}", u.mass(mass)) };
         rows.push(vec![String::new(), t("dset.total"), u.qty(volume, 3), mass]);
         swatches.push(Swatch::None);
     }
@@ -425,8 +437,8 @@ pub(super) fn with_total(m: &Model, key: &str, mut t: Table, ctx: &Ctx) -> Resul
             ('\u{b2}', sum("SELECT COALESCE(sum(q.area),0) FROM room_qty q JOIN room r ON r.id=q.room")?, 2),
             ('\u{b3}', sum("SELECT COALESCE(sum(q.volume),0) FROM room_qty q JOIN room r ON r.id=q.room")?, 3),
         ],
-        "doors" => vec![('\u{b2}', sum("SELECT COALESCE(sum(width*height),0) FROM opening WHERE kind='door'")?, 2)],
-        "windows" => vec![('\u{b2}', sum("SELECT COALESCE(sum(width*height),0) FROM opening WHERE kind='window'")?, 2)],
+        "doors" => vec![('\u{b2}', sum("SELECT COALESCE(sum(COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height)),0) FROM opening o WHERE o.kind='door'")?, 2)],
+        "windows" => vec![('\u{b2}', sum("SELECT COALESCE(sum(COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height)),0) FROM opening o WHERE o.kind='window'")?, 2)],
         _ => vec![],
     };
     for (unit, v, dim) in sums {
@@ -439,7 +451,8 @@ pub(super) fn with_total(m: &Model, key: &str, mut t: Table, ctx: &Ctx) -> Resul
         let pack = super::dset_area::project_pack(m, ctx.text)?;
         let all = m.room_finishes(&pack).map_err(me)?;
         let per = if ctx.units == LengthUnits::Imperial { FT.powi(-2) } else { 1.0 };
-        let areas = [all.iter().map(|f| f.floor_area).sum::<f64>(), all.iter().map(|f| f.wall_area).sum::<f64>()];
+        let sum = |of: fn(&ddc_model::RoomFinish) -> f64| all.iter().map(of).sum::<f64>();
+        let areas = [sum(|f| f.floor_area), sum(|f| f.wall_area), sum(|f| f.openings_area), sum(|f| f.wall_area - f.openings_area)];
         let mut cols = t.header.iter().enumerate().filter(|(_, h)| h.contains('\u{b2}')).map(|c| c.0);
         for v in areas {
             if let Some(j) = cols.next() {

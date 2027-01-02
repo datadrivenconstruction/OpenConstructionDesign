@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "KT nomi",
  "data_export.info.crs_vertical": "Vertikal datum",
  "data_export.web.saved": "Yuklab olindi: {file}",
- "data_export.web.desktop": "Brauzerda hali mavjud emas: ish stol dasturidan foydalaning"
+ "data_export.web.desktop": "Brauzerda hali mavjud emas: ish stol dasturidan foydalaning",
+ "data_export.links_left": "Bog‘langan modellar faylda yo‘q: {names}",
+ "data_export.left.items": "Yozilmadi: {what}",
+ "data_export.left.rebar": "Yozilmagan armatura to‘plamlari: {n}",
+ "data_export.left.cut": "Kesik yozilmadi: {what}",
+ "data_export.left.open": "Jism yopiq emas: {what}"
 }

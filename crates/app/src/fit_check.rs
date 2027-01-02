@@ -10,13 +10,15 @@ use ddc_geom::{v2, V2};
 use ddc_io::xlsx::{Rejection, Report};
 use ddc_model::{Edit, Model};
 
-use crate::opening_tool::{validate, Flip, HostWall, Kind, OpeningType, PlaceError, Placed};
+use crate::opening_tool::{peak, validate, validate_edit, Flip, HostWall, Kind, OpeningType, PlaceError, Placed};
 
 /// Walls and openings as the model holds them.
 #[derive(Clone, Debug, Default)]
 pub struct Fit {
     pub walls: HashMap<i64, HostWall>,
     pub placed: Vec<Placed>,
+    /// Edits (by index) whose opening the roof over its wall leaves no room for, see `ask`.
+    pub tall: HashMap<usize, PlaceError>,
 }
 
 /// One refused edit: its index in the batch, the element (a new opening: minus its book row
@@ -28,16 +30,17 @@ pub struct Refused {
     pub why: PlaceError,
 }
 
-fn host(id: i64, a: V2, b: V2, height: f64, half: f64, bulge: f64) -> HostWall {
+pub(crate) fn host(id: i64, a: V2, b: V2, height: f64, half: f64, offset0: Option<f64>, bulge: f64) -> HostWall {
     let run = ddc_geom::arc::axis_length(a, b, bulge);
-    HostWall { id, a, b, height, half, run, bulge }
+    let mid = ddc_model::wall_offset0_or_centred(offset0, 2.0 * half) + half;
+    HostWall { id, a, b, height, half, peak: height, top: None, roofed: false, mid, run, bulge }
 }
 
 impl Fit {
     /// The walls and openings the editor holds (its level), when the model cannot be read.
     pub fn of_editor(ed: &crate::editor::Editor) -> Fit {
         let walls = ed.walls.iter().filter_map(|w| ed.host_of(w.id)).map(|h| (h.id, h)).collect();
-        Fit { walls, placed: ed.openings.clone() }
+        Fit { walls, placed: ed.openings.clone(), tall: HashMap::new() }
     }
 
     /// Every wall and opening of the model.
@@ -47,13 +50,17 @@ impl Fit {
         let mut st = db
             .prepare(
                 "SELECT id, ax, ay, bx, by, height, bulge, \
-                 COALESCE((SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=wall.wtype), 0.1) FROM wall",
+                 COALESCE((SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=wall.wtype), 0.1), top_profile, offset0, \
+                 coalesce(top_auto, 0)=1 FROM wall",
             )
             .map_err(e)?;
         let rows = st
             .query_map([], |r| {
                 let (a, b) = (v2(r.get(1)?, r.get(2)?), v2(r.get(3)?, r.get(4)?));
-                Ok(host(r.get(0)?, a, b, r.get(5)?, r.get::<_, f64>(7)? / 2.0, r.get(6)?))
+                let h = host(r.get(0)?, a, b, r.get(5)?, r.get::<_, f64>(7)? / 2.0, r.get(9)?, r.get(6)?);
+                let top = r.get::<_, Option<String>>(8)?.as_deref().and_then(ddc_model::parse_top_profile);
+                let roofed = top.is_some() && r.get::<_, bool>(10)?;
+                Ok(HostWall { peak: peak(h.height, top.as_deref()), top: top.map(std::sync::Arc::from), roofed, ..h })
             })
             .map_err(e)?;
         let mut walls = HashMap::new();
@@ -82,7 +89,26 @@ impl Fit {
             .map_err(e)?
             .collect::<Result<Vec<_>, _>>()
             .map_err(e)?;
-        Ok(Fit { walls, placed })
+        Ok(Fit { walls, placed, tall: HashMap::new() })
+    }
+
+    /// Where a roof cut the wall it may leave the wall standing over a new or changed opening:
+    /// the model says so for each of `edits`. A wall edited with them is left to the roof.
+    pub fn ask(mut self, m: &Model, edits: &[Edit]) -> Fit {
+        let moved: HashSet<i64> = edits.iter().filter_map(|e| if let Edit::Wall { id, .. } = e { Some(*id) } else { None }).collect();
+        for (i, e) in edits.iter().enumerate() {
+            let (id, wall, spec) = match e {
+                Edit::Opening { id, wall, spec } => (Some(*id), *wall, spec),
+                Edit::NewOpening { wall, spec, .. } => (None, *wall, spec),
+                _ => continue,
+            };
+            let Some(h) = self.walls.get(&wall).filter(|h| h.roofed && !moved.contains(&wall)) else { continue };
+            if m.opening_under_top(wall, id, spec).is_err() {
+                let why = PlaceError::TooTall { top: spec.sill + spec.height, height: h.low(spec.along, spec.width) };
+                self.tall.insert(i, why);
+            }
+        }
+        self
     }
 }
 
@@ -112,7 +138,12 @@ fn stand(fit: &Fit, edits: &[Edit], walls_out: &BTreeMap<usize, Refused>) -> Sta
             Edit::Wall { id, spec, bulge } if !walls_out.contains_key(&i) => {
                 if let Some(h) = walls.get_mut(id) {
                     let (a, b) = (v2(spec.a.0, spec.a.1), v2(spec.b.0, spec.b.1));
-                    *h = host(*id, a, b, spec.height, h.half, *bulge);
+                    let new = host(*id, a, b, spec.height, h.half, spec.offset0, *bulge);
+                    // another height or an arc drops the sloped top
+                    let same = (spec.height - h.height).abs() < 1e-9 && *bulge == 0.0 && h.bulge == 0.0;
+                    // the line follows a moved axis: along its new one the roof side is not known here
+                    let top = if h.a == a && h.b == b { h.top.clone() } else { None };
+                    *h = if same { HostWall { peak: h.peak, top, roofed: h.roofed, ..new } } else { new };
                 }
             }
             Edit::Delete { table: "wall", id } => {
@@ -140,9 +171,13 @@ fn stand(fit: &Fit, edits: &[Edit], walls_out: &BTreeMap<usize, Refused>) -> Sta
         let kind = Kind::from_model(&spec.kind);
         let t = OpeningType { kind, width: spec.width, height: spec.height, sill: spec.sill, like: None };
         let err = match walls.get(&wall) {
-            Some(h) => validate(h, &placed, Some(id), spec.along, &t).err(),
+            Some(h) => match placed.iter().find(|p| p.id == id) {
+                Some(was) => validate_edit(h, &placed, was, spec.along, &t).err(),
+                None => validate(h, &placed, Some(id), spec.along, &t).err(),
+            },
             None => Some(PlaceError::NoWall),
-        };
+        }
+        .or_else(|| fit.tall.get(&i).cloned());
         if let Some(why) = err {
             refused.push(Refused { index: i, id, why });
             continue;
@@ -168,6 +203,10 @@ fn hosted_misfit(fit: &Fit, s: &Stand, id: i64) -> Option<PlaceError> {
         .find_map(|p| {
             let t = OpeningType { kind: p.kind, width: p.width, height: p.height, sill: p.sill, like: None };
             let now = validate(new, &[], Some(p.id), p.along, &t).err()?;
+            // a head above the drawn height stands under a roof line, which follows the edit
+            if matches!(now, PlaceError::TooTall { .. }) && (new.top.is_some() || p.sill + p.height > old.height + 1e-9) {
+                return None;
+            }
             let fitted = validate(old, &[], Some(p.id), p.along, &t).is_ok();
             fitted.then(|| PlaceError::Hosts { opening: p.id, err: Box::new(now) })
         })
@@ -233,6 +272,7 @@ pub fn reason(why: &PlaceError) -> String {
             format!("opening overlaps the new opening in row {}", -other)
         }
         PlaceError::Overlap { other } => format!("opening overlaps opening {other}"),
+        PlaceError::Butts { wall } => format!("wall {wall} stands against the wall where the opening is"),
         PlaceError::Hosts { opening, err } => match err.as_ref() {
             PlaceError::TooTall { top, height } => format!(
                 "wall height {} m is below the top {} m of opening {opening}",
@@ -254,7 +294,7 @@ fn column_key(why: &PlaceError) -> &'static str {
     match why {
         PlaceError::NoWall => "wall",
         PlaceError::NonPositive => "width",
-        PlaceError::Outside { .. } | PlaceError::Overlap { .. } => "along",
+        PlaceError::Outside { .. } | PlaceError::Overlap { .. } | PlaceError::Butts { .. } => "along",
         PlaceError::TooTall { .. } => "height",
         PlaceError::Hosts { err, .. } => match err.as_ref() {
             PlaceError::Outside { .. } => "ax",
@@ -284,7 +324,7 @@ pub fn screen_report(model: &Model, rep: &mut Report) -> Result<(), String> {
     if !touches(&rep.edits) {
         return Ok(());
     }
-    let fit = Fit::load(model)?;
+    let fit = Fit::load(model)?.ask(model, &rep.edits);
     let refused = screen(&fit, &rep.edits);
     if refused.is_empty() {
         return Ok(());

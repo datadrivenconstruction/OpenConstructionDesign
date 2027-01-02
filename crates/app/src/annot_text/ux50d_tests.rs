@@ -129,7 +129,7 @@ fn bars_use_only_kit_widgets() {
 fn bar_inputs_are_named_and_rows_share_one_height() {
     let s = bar_src();
     assert!(s.contains(".labelled_by(lr.id, &label)"));
-    assert!(s.contains("WidgetInfo::labeled"));
+    assert_eq!(s.matches("in_row_named(&label, ||").count(), s.matches("widgets::dropdown(").count(), "every list is named by its label");
     assert!(s.contains("row_style(ui, th)"));
     assert!(s.contains("th.d().control"));
 }

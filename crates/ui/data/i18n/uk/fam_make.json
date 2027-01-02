@@ -1,6 +1,6 @@
 {
- "cmd.mod.family_make": "Створити родину",
- "fam_make.default_name": "Родина",
- "fam_make.made": "Родину створено: виділення тепер один екземпляр",
+ "cmd.mod.family_make": "Створити сімейство",
+ "fam_make.default_name": "Сімейство",
+ "fam_make.made": "Сімейство створено: виділення тепер один екземпляр",
  "fam_make.nothing_selected": "Нічого не вибрано"
 }

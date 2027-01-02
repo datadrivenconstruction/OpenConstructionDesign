@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "Wall {id}: layer {l}, piece {k}: {e}",
  "edit_status.diag.filler": "Joint filler: {e}",
  "edit_status.corner.pinned": "Wall #{id} is pinned: it stayed and the corner is open",
+ "edit_status.corner.pinned_beam": "Beam #{id} is pinned: it stayed and no longer rests on what moved",
  "edit_status.corner.join_off": "Wall #{id} may not join here: it stayed and the corner is open",
  "edit_status.corner.no_room": "Wall #{id} would cut a hosted element or vanish: it stayed and the corner is open",
- "edit_status.corner.pinned_hosted": "Wall #{id} holds a pinned element: it stayed and the corner is open"
+ "edit_status.corner.pinned_hosted": "Wall #{id} holds a pinned element: it stayed and the corner is open",
+ "edit_status.corner.curved": "Wall #{id} does not follow at a curved wall: it stayed and the corner is open",
+ "edit_status.corner.off_end": "Wall #{id}: the wall it ended on no longer reaches it, the joint is open",
+ "cmd.edit.select_left": "Select walls with an open joint",
+ "edit_status.opening.above_top": "Opening #{id} stands above the top of its wall",
+ "edit_status.corner.grouped": "Wall #{id} belongs to a group: it stayed and the corner is open",
+ "edit_status.corner.grouped_beam": "Beam #{id} belongs to a group: it stayed and no longer rests on what moved"
 }

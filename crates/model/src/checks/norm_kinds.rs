@@ -558,14 +558,16 @@ fn inside(p: (f64, f64), ring: &[(f64, f64)]) -> bool {
 fn centroid(ring: &[(f64, f64)]) -> Option<(f64, f64)> {
     let (mut a, mut cx, mut cy) = (0.0, 0.0, 0.0);
     let n = ring.len();
+    let o = *ring.first()?;
+    let at = |i: usize| (ring[i % n].0 - o.0, ring[i % n].1 - o.1);
     for i in 0..n {
-        let (p, q) = (ring[i], ring[(i + 1) % n]);
+        let (p, q) = (at(i), at(i + 1));
         let cr = p.0 * q.1 - q.0 * p.1;
         a += cr;
         cx += (p.0 + q.0) * cr;
         cy += (p.1 + q.1) * cr;
     }
-    (a.abs() > 1e-12).then(|| (cx / (3.0 * a), cy / (3.0 * a)))
+    (a.abs() > 1e-12).then(|| (o.0 + cx / (3.0 * a), o.1 + cy / (3.0 * a)))
 }
 
 impl PlanFacts {

@@ -191,5 +191,7 @@
  "view_props.template_tip": "Templat mengendalikan beberapa properti: ditampilkan sebagai “(templat)” dan diubah di templat",
  "view_props.by_template": "{value} (templat)",
  "view_props.refused": "Properti tampilan tidak diubah: {why}",
- "view_gfx.cat.group": "Grup"
+ "view_gfx.cat.group": "Grup",
+ "view_gfx.tpl.save_first": "Simpan templat dulu: ada perubahan yang belum disimpan.",
+ "view_gfx.tpl.applied_locked": "Diterapkan. Tampilan yang mempertahankan pengaturan terkunci oleh templat tertaut: {n}."
 }

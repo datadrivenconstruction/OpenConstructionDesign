@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "Ορισμός μονάδων εμφάνισης: μετρικές ή αγγλοσαξονικές (πόδια-ίντσες)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
+ "api.cmd.list_hidden": "Λίστα όσων αποκρύφθηκαν χειροκίνητα σε μια προβολή",
+ "api.cmd.set_view_hidden": "Απόκρυψη στοιχείων σε μία προβολή ή εμφάνισή τους ξανά",
  "api.cmd.set_view_visibility": "Εμφάνιση ή απόκρυψη κατηγορίας σε προβολή",
  "api.cmd.set_view_crop": "Ορισμός ή κατάργηση της περιοχής περικοπής μιας προβολής",
  "api.cmd.save_view3d": "Αποθήκευση ονομασμένης προβολής 3D με κάμερα, στυλ και κουτί τομής ή διαγραφή της",
@@ -82,5 +84,7 @@
  "api.cmd.reinforce_members": "Οπλισμός όλων των μελών από σκυρόδεμα",
  "api.cmd.size_foundations": "Θεμέλια κάτω από κολώνες και τοίχους από το φορτίο και το έδαφος",
  "api.cmd.size_members": "Διατομές για κολώνες και δοκούς από το άνοιγμα και το φορτίο",
- "api.cmd.verify_values": "Σήμανση ως ελεγμένων των τιμών που έγραψε ο βοηθός AI"
+ "api.cmd.verify_values": "Σήμανση ως ελεγμένων των τιμών που έγραψε ο βοηθός AI",
+ "api.cmd.list_unused": "Εκκαθάριση αχρησιμοποίητων: Τύποι τοίχων, Τύποι δαπέδων, Τύποι διατομών, Τύποι στοιχείων, Οικογένειες, Υλικά",
+ "api.cmd.purge_unused": "Εκκαθάριση αχρησιμοποίητων"
 }

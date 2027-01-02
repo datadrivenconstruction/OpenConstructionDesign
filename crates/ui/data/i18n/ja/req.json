@@ -62,7 +62,7 @@
  "req.example.6": "Floors||||Thickness|yes|unit||mm",
  "req.export": "レポートを書き出す…",
  "req.exported": "レポートを保存しました",
- "req.failed": "チェックを実行できませんでした。",
+ "req.failed": "チェックを実行できませんでした。もう一度お試しください。繰り返す場合はヘルプから報告してください。",
  "req.fix": "修正ドラフトを作成 ({n})",
  "req.fix_prompt": "{n} 個の値が情報要件を満たしておらず、自動修正があります。check_requirements を実行し、修正可能な指摘には apply_fix のドラフトを作成し、残りは手作業用に一覧化してください。要素: {els}",
  "req.fix_tip": "AIアシスタントが自動修正のドラフトを作成します。カードを適用するまで何も変わりません",

@@ -20,6 +20,7 @@
  "project.locked_save.body": "“{name}” đang mở trong một cửa sổ OpenConstructionDesign khác nên không thể ghi. Hãy đóng nó ở đó hoặc chọn tên khác.",
  "project.newer.title": "Tệp từ phiên bản mới hơn",
  "project.newer.body": "Dự án này được lưu bởi phiên bản OpenConstructionDesign mới hơn (định dạng {found}, phiên bản này đọc tới {supported}). Hãy cập nhật chương trình để mở. Tệp chưa bị thay đổi.",
+ "project.newer.page": "Tệp này được lưu bởi phiên bản mới hơn. Hãy tải lại trang để mở nó. Tệp không bị thay đổi.",
  "project.damaged.title": "Tệp bị hỏng",
  "project.damaged.body": "Không thể đọc dự án: {detail}. Tệp chưa bị thay đổi.",
  "project.damaged.prev": "Bản sao trước: {name}, lưu lúc {date}. Mở ở chế độ chỉ đọc; Lưu sẽ hỏi tên mới.",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "Xóa vĩnh viễn các phiên bản đã chọn? Đã chọn: {n}. Nhấn nút lần nữa.",
  "project.kept_review.empty": "Không có phiên bản nào được giữ lại.",
  "project.kept_review.done": "Số phiên bản đã xóa: {n}. Vẫn còn vì đang được dùng hoặc đã thay đổi: {left}.",
- "project.values_withdrawn": "Không còn cung cấp sẵn giá trị cho: {fields}. Vui lòng nhập giá trị của bạn trong Giá trị thiết kế."
+ "project.values_withdrawn": "Không còn cung cấp sẵn giá trị cho: {fields}. Vui lòng nhập giá trị của bạn trong Giá trị thiết kế.",
+ "project.rooms_not_counted": "Không tính vào diện tích vì tên: {names}, tổng {area}. Các phiên bản đến 2.1.5 vẫn tính chúng. Để tính một phòng, hãy thêm một từ vào tên."
 }

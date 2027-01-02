@@ -11,7 +11,7 @@
   "many": "# błędów",
   "other": "# błędów"
  },
- "ms.failed": "Sprawdzenia nie mogły się wykonać.",
+ "ms.failed": "Sprawdzenia nie mogły się wykonać. Spróbuj ponownie; jeśli się powtórzy, zgłoś to z Pomocy.",
  "ms.faults": "Usterki modelu",
  "ms.findings": {
   "one": "# ustalenie",

@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Dibalik: {n}",
  "opening_grips.flip.none": "Pilih pintu atau jendela untuk dibalik",
  "opening_grips.flip.fail": "Tidak dibalik: {why}",
- "opening_grips.overlap": "Akan bertumpuk dengan bukaan lain"
+ "opening_grips.overlap": "Akan bertumpuk dengan bukaan lain",
+ "opening_grips.space": "Ratakan jarak",
+ "opening_grips.space.no": "Pilih tiga atau lebih pintu atau jendela pada satu dinding yang muat di antara dua yang terluar",
+ "opening_grips.flip.hint": "Spasi: sisi bukaan · F: sisi engsel",
+ "opening_grips.butts": "Dinding {wall} menempel pada dinding di tempat bukaan"
 }

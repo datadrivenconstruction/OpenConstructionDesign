@@ -3,6 +3,7 @@
  "cmd.mgr.link_reload": "I-reload ang mga link",
  "links.title": "Mga naka-link na modelo",
  "links.readonly": "Read-only: hindi ma-e-edit ang link na elemento at hindi ito kailanman isusulat sa modelo.",
+ "links.not_here": "Nasa naka-link na file ang elementong ito at hindi nababago rito. Baguhin ito sa file na iyon, i-save, saka piliin ang “{cmd}”.",
  "links.format_bad": "Hindi suportadong format: gumamit ng .rvt o .ifc na file",
  "links.empty": "Wala pang naka-link na modelo",
  "links.empty_hint": "Ipinapakita ng link ang ibang .rvt o .ifc na file sa view na ito bilang read-only na reference.",

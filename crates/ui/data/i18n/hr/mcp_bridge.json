@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Pristup AI agenata",
+ "cmd.ai.mcp_settings": "Poveži AI agenta",
  "mcp.bar.agent": "AI agent {name} · {n} serija",
  "mcp.bar.auto": "Primijeni u nacrtima bez pitanja",
  "mcp.bar.confirm": "Pitaj i u nacrtima",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "Isključeno",
  "mcp.set.state_on": "Sluša na {addr}",
  "mcp.set.state_starting": "Pokretanje",
- "mcp.set.title": "Pristup AI agenata",
+ "mcp.set.title": "Poveži AI agenta",
  "mcp.set.token": "Token",
  "mcp.set.token_off": "Uključi za dobivanje tokena",
  "mcp.set.status": "Status",
  "mcp.set.access": "Pristup",
  "mcp.set.config": "Postavke",
- "mcp.set.policy": "Primjena"
+ "mcp.set.policy": "Primjena",
+ "start.connect_sub": "Neka vaš AI klijent izrađuje nacrte u ovom modelu"
 }

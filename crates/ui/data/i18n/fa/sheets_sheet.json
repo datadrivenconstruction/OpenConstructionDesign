@@ -7,5 +7,15 @@
  "sheets.dup.none": "برای کپی، ابتدا یک برگه را باز کنید",
  "sheets.dup.copy": "کپی",
  "cmd.view.sheet_duplicate.short": "کپی همراه با نماها",
- "cmd.view.sheet_duplicate_title.short": "کپی بلوک عنوان"
+ "cmd.view.sheet_duplicate_title.short": "کپی بلوک عنوان",
+ "sheets.move.to": "انتقال به برگه",
+ "sheets.move.done": "به برگه {number} منتقل شد",
+ "sheets.overlap": "برگه {number}: جای خالی نیست، روی محتوای موجود قرار گرفت",
+ "sheets.split.sheets": "انتقال به برگه‌های جدید",
+ "sheets.rev.also": "برگه‌های دیگر با این بازنگری که نام آن‌ها هم تغییر می‌کند: {n}",
+ "sheets.rev.renamed": "نام بازنگری در {n} برگه تغییر کرد. اگر قبلاً ارسال شده، واگرد کنید.",
+ "sheets.rev.left": "بدون تغییر، در آن‌ها بازنگری بعدی آمده است: {sheets}.",
+ "sheets.rev.shared": "ابر روی نمایی که با {sheets} مشترک است نشانه‌اش را نگه می‌دارد: آن برگه با این نشانه بازنگری خودش را دارد.",
+ "sheets.print.markups": "یادداشت‌های باز",
+ "sheets.print.levels_missing": "هیچ برگه‌ای پلان این ترازها را ندارد: {levels}"
 }

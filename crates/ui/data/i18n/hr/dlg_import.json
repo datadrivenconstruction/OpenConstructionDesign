@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Putanja do datoteke",
- "dlg.imp.unsupported": "Datoteke .{ext} ne mogu se uvoziti",
+ "dlg.imp.unsupported": "Datoteke .{ext} ne mogu se uvoziti. Podržano: {list}. Spremite datoteku u jedan od tih formata.",
  "dlg.imp.module_missing": "Za otvaranje datoteka {label} instalirajte njihov modul",
  "dlg.imp.module_untrusted": "Modul {label} je instaliran, ali njegov potpis nije potvrđen",
  "dlg.imp.ready": "Spremno",

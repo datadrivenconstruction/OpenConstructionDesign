@@ -18,10 +18,16 @@ enum Stored {
     Geometry {
         id: u64,
         u: Box<Underlay>,
+        unit: f64,
         offset: V2,
         rot: f64,
         /// Edit generation of the other side.
         gen: u64,
+    },
+    /// The other version of a drawing, and the hash of its source file where known.
+    Version {
+        other: Box<Drawing>,
+        hash: Option<Option<String>>,
     },
     /// Drawing `id`: in the list while `out` is empty, else parked here and returns to `at`.
     /// `back_to` is the drawing to make current when this one leaves the list.
@@ -60,14 +66,22 @@ impl Step {
 
     /// Call before the edit: holds the state undo returns to.
     pub(super) fn geometry(d: &Drawing) -> Step {
+        d.kept.before_edit(d);
         let stored = Stored::Geometry {
             id: d.id,
             u: Box::new(d.u.clone()),
+            unit: d.unit,
             offset: d.offset,
             rot: d.rot,
             gen: d.gen,
         };
         Step::new(stored, prims(&d.u))
+    }
+
+    /// `old` was exchanged for another version under the same id.
+    pub(super) fn version(old: Drawing, hash: Option<Option<String>>) -> Step {
+        let weight = prims(&old.u);
+        Step::new(Stored::Version { other: Box::new(old), hash }, weight)
     }
 
     /// A copy now in the list at `at`. It holds no extra memory: undo only parks it.
@@ -113,6 +127,7 @@ impl Step {
     pub fn drawing(&self) -> u64 {
         match &*self.stored.lock().unwrap_or_else(|e| e.into_inner()) {
             Stored::Geometry { id, .. } | Stored::Presence { id, .. } => *id,
+            Stored::Version { other, .. } => other.id,
         }
     }
 
@@ -132,6 +147,7 @@ impl Step {
             Stored::Geometry {
                 id,
                 u,
+                unit,
                 offset,
                 rot,
                 gen,
@@ -141,6 +157,7 @@ impl Step {
                 };
                 let d = &mut ds.list[k];
                 std::mem::swap(&mut d.u, &mut **u);
+                std::mem::swap(&mut d.unit, unit);
                 std::mem::swap(&mut d.offset, offset);
                 std::mem::swap(&mut d.rot, rot);
                 std::mem::swap(&mut d.gen, gen);
@@ -155,6 +172,21 @@ impl Step {
                     ds.recog = None;
                 }
                 ds.touch();
+            }
+            Stored::Version { other, hash } => {
+                let Some(k) = ds.list.iter().position(|d| d.id == other.id) else {
+                    return;
+                };
+                let d = &mut ds.list[k];
+                std::mem::swap(d, &mut **other);
+                // where and how it is shown is no part of the exchange
+                (d.level, d.visible, d.halftone) = (other.level, other.visible, other.halftone);
+                (d.on_sheets, d.print_grey) = (other.on_sheets, other.print_grey);
+                d.next_gen = d.next_gen.max(other.next_gen);
+                d.dirty = d.gen != d.saved_gen;
+                let id = d.id;
+                *hash = ds.source_hash(id, hash.take());
+                ds.version_changed(k);
             }
             Stored::Presence {
                 id,

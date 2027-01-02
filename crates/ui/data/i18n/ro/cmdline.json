@@ -5,7 +5,7 @@
  "cmdl.hint": "Comandă sau alias (WA, DO, MV, RO, ?), punct #x;y, @dx;dy, d<unghi. Ctrl+J: întreabă asistentul AI",
  "cmdl.hint_ai": "Întreabă asistentul AI despre model sau cere o modificare. Ctrl+J: înapoi la comenzi",
  "cmdl.sent": "Trimis asistentului AI",
- "cmdl.failed": "Nu s-a putut executa „{text}” aici",
+ "cmdl.failed": "Nu s-a putut executa „{text}” aici. Comanda nu poate fi folosită în vizualizarea sau selecția curentă.",
  "cmdl.no_tool": "Mai întâi pornește o comandă de desen, apoi introdu punctele ei",
  "cmdl.unknown": "Nu există comanda „{text}”. Ctrl+J o trimite asistentului AI",
  "cmdl.bad": "Nu se poate citi „{text}”: {e}",

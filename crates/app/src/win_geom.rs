@@ -19,6 +19,21 @@ pub struct Geom {
     pub size: (f32, f32),
 }
 
+/// The title bar and the border of the system around the inner size.
+const FRAME_H: f32 = 32.0;
+/// The ribbon, the bars and both rails still leave a drawing beside them at this size.
+const MIN_SMALL: (f32, f32) = (640.0, 400.0);
+
+/// Smallest inner size on a work area of this size: half of the screen takes the window, and a
+/// laptop screen at 150 % shows all of it, the status bar included.
+pub fn min_size(work: Option<(f32, f32)>) -> (f32, f32) {
+    let Some((w, h)) = work else { return MIN };
+    (
+        MIN.0.min((w / 2.0).floor()).max(MIN_SMALL.0),
+        MIN.1.min((h - FRAME_H).floor()).max(MIN_SMALL.1),
+    )
+}
+
 /// First-run size on a monitor of this size: the default, but at most 90 % of the screen.
 pub fn initial_size(monitor: (f32, f32)) -> (f32, f32) {
     (
@@ -35,8 +50,9 @@ const REACH: f32 = 200.0;
 /// can be reached stays: on a monitor of another scale its size is not in the desktop's units.
 pub fn restore(saved: Geom, work: [f32; 4], desktop: [f32; 4]) -> Geom {
     let (ww, wh) = (work[2] - work[0], work[3] - work[1]);
-    let w = saved.size.0.min(ww).max(MIN.0.min(ww));
-    let h = saved.size.1.min(wh).max(MIN.1.min(wh));
+    let min = min_size(Some((ww, wh)));
+    let w = saved.size.0.min(ww).max(min.0.min(ww));
+    let h = saved.size.1.min(wh).max(min.1.min(wh));
     let axis = |at: f32, len: f32, lo: f32, hi: f32| match at > hi - REACH {
         true => (hi - len).max(lo),
         false => at.max(lo),
@@ -229,6 +245,20 @@ mod tests {
             let saved = Geom { pos, size: (1500.0, 900.0) };
             assert_eq!(start(Some(saved), Some((work, desk))), ((1500.0, 900.0), Some(pos)), "{x}");
         }
+    }
+
+    /// 1366 x 768 with a taskbar of 48 points, at 100 % and at 150 %.
+    #[test]
+    fn a_laptop_screen_takes_the_window_whole_and_in_half() {
+        let (full, scaled) = ((1366.0, 720.0), (1366.0 / 1.5, 768.0 / 1.5 - 48.0));
+        let m = min_size(Some(full));
+        assert!(m.0 <= full.0 / 2.0, "half a screen: {m:?}");
+        let m = min_size(Some(scaled));
+        assert!(m.0 <= scaled.0 && m.1 + FRAME_H <= scaled.1, "the status bar is under the taskbar: {m:?}");
+        assert_eq!(min_size(Some((1920.0, 1032.0))), MIN);
+        assert_eq!(min_size(None), MIN);
+        let half = Geom { pos: (0.0, 0.0), size: (683.0, 688.0) };
+        assert_eq!(restore(half, [0.0, 0.0, 1366.0, 720.0], [0.0, 0.0, 1366.0, 768.0]), half, "it opens as it was left");
     }
 
     #[test]

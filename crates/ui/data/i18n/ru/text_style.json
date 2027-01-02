@@ -11,5 +11,6 @@
  "text_style.bad_number": "Введите число от {min} до {max}",
  "text_style.tip.next_ring": "Замкнуть этот контур и начать следующий в той же области",
  "text_style.tip.edit_text": "Править текст на месте",
- "text_style.tip.add_leader": "Добавить выноску к этому тексту"
+ "text_style.tip.add_leader": "Добавить выноску к этому тексту",
+ "text_style.tip.drop_leader": "Убрать выноску у этого текста"
 }

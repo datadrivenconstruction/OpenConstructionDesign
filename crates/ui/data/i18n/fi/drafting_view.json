@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Piirustusnäkymä ”{name}” poistettu",
  "drafting_view.err": "Piirustusnäkymä: {e}",
  "drafting_view.name_taken": "Piirustusnäkymä nimeltä ”{name}” on jo olemassa",
- "drafting_view.name_empty": "Nimi ei voi olla tyhjä",
+ "drafting_view.name_empty": "Nimi ei voi olla tyhjä. Kirjoita nimi.",
  "drafting_view.stale": "Valmis, mutta näkymää ei päivitetty: {e}",
  "drafting_view.delete_ask": "Poistetaanko ”{name}” ja sen {n} merkintää?",
  "drafting_view.delete_yes": "Poista",

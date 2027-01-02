@@ -263,6 +263,15 @@ fn an_unreadable_file_is_tried_once_and_again_only_when_it_changes() {
     assert_eq!(s.reads(), 2);
 }
 
+#[test]
+fn a_link_of_a_newer_format_is_not_read_in_part() {
+    let s = site("newer");
+    crate::collab::claim_newer(&rusqlite::Connection::open(s.file()).unwrap());
+    let m = multi::build(&s.ed, &def(true), Lang::En);
+    let note = crate::tr_in(Lang::En, "schm.links.unread", &[("n", "Annex")]);
+    assert_eq!((names(&m).len(), &m.lost), (4, &vec![note]));
+}
+
 /// A print whose project was closed goes on over a copy without a path.
 #[test]
 fn a_copy_without_a_path_finds_the_links_of_its_project() {

@@ -97,14 +97,14 @@ pub fn read_file_with(path: &Path, o: &ReadOptions) -> Result<TopoSource, String
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
         return Err(format!("unsupported terrain file: .{ext}"));
     };
-    let bytes = ddc_model::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let read = || ddc_model::fs::read(path).map_err(|e| format!("{}: {e}", path.display()));
     match kind {
-        SourceKind::Xyz => parse_xyz_with(&String::from_utf8_lossy(&bytes), &o.xyz),
+        SourceKind::Xyz => parse_xyz_with(&String::from_utf8_lossy(&read()?), &o.xyz),
         SourceKind::Dxf => {
-            let doc = crate::dxf::read_bytes(&bytes).map_err(|e| e.to_string())?;
+            let doc = crate::dxf::read_file(path).map_err(|e| format!("{}: {e}", path.display()))?;
             dxf_source(&doc, &o.dxf)
         }
-        SourceKind::Ifc => from_ifc(&bytes),
+        SourceKind::Ifc => from_ifc(&read()?),
     }
 }
 

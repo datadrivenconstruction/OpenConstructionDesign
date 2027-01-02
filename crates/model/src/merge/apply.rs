@@ -10,20 +10,23 @@ use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 
 use super::analyze::{
-    canon_text, lookup, map_lookup, text_ref, Analysis, DELETE, DELETE_CASCADE, RESTORE, TAKE,
+    canon_text, lookup, map_lookup, text_refs, view_spec, Analysis, DELETE, DELETE_CASCADE, RESTORE, TAKE,
 };
-use super::tables::{canon, q, ChildTable, Owner, RefCol, Schema, Table, LOOKS};
+use super::tables::{canon, kind_table, q, ChildTable, Owner, RefCol, Schema, Table, LOOKS};
 use super::{MergeCase, MergeReport, Prepared};
 use crate::source::Pick;
 use crate::{Error, Snapshots};
 
 /// Components on a host, and tags of a section, are deleted with it even though the reference is optional.
-pub(crate) const HOSTED: [(&str, &str); 5] = [
+pub(crate) const HOSTED: [(&str, &str); 7] = [
     ("dim", "annot_view"),
     ("comp", "host_wall"),
     ("comp", "host_slab"),
     ("comp", "host_ceiling"),
     ("comp", "host_roof"),
+    // an empty `b` is a joint to the ground, not a joint without its second part
+    ("asm_joint", "b"),
+    ("viewport", "view3d"),
 ];
 
 fn delete_kids(
@@ -88,12 +91,20 @@ pub(crate) fn drop_row(
                     let ids: Vec<i64> = db
                         .prepare(&format!(
                             "SELECT id FROM {dq} WHERE {}=?1 AND {}=?2",
-                            q(kind),
+                            kind_table(&q(kind)),
                             q(col)
                         ))?
                         .query_map(params![table, id], |x| x.get(0))?
                         .collect::<Result<_, _>>()?;
-                    cascade.extend(ids.into_iter().map(|i| (d.name.clone(), i)));
+                    // a brace hosted on the deleted element stays, unhosted
+                    if d.name == "brace" {
+                        for i in ids {
+                            snaps.save(db, &d.name, "id", i)?;
+                            db.execute(&format!("UPDATE {dq} SET {}=NULL, {}=NULL WHERE id=?1", q(kind), q(col)), [i])?;
+                        }
+                    } else {
+                        cascade.extend(ids.into_iter().map(|i| (d.name.clone(), i)));
+                    }
                 }
                 _ => {}
             }
@@ -123,7 +134,7 @@ pub(crate) fn drop_row(
                             "DELETE FROM {} WHERE {}=?1 AND {}=?2",
                             q(c.spec.table),
                             q(col),
-                            q(kind)
+                            kind_table(&q(kind))
                         ),
                         params![id, table],
                     )?;
@@ -196,16 +207,20 @@ fn replace_kids(
     let mut undo = format!("DELETE FROM {cq} WHERE {o}=?1");
     let mut undo_args = vec![Value::Integer(mine)];
     if let Owner::Poly(k, _) = c.spec.owner {
-        undo += &format!(" AND {}=?2", q(k));
+        undo += &format!(" AND {}=?2", kind_table(&q(k)));
         undo_args.push(Value::Text(parent.to_string()));
     }
     snaps.push_front(&undo, undo_args);
     let kind_m = c.kind_filter("main_row", parent);
+    let kind_of = |alias: &str| match c.spec.owner {
+        Owner::Poly(k, _) => format!("{alias}.{}", q(k)),
+        Owner::Col(..) => String::new(),
+    };
     let (key_del, key_ins) = match (c.spec.key, key) {
         (Some(k), Some(v)) if !v.is_empty() => (
             // id-valued key (`param`) compares in this file's id space on both sides
-            format!(" AND CAST(main_row.{} AS TEXT)=?2", q(k)),
-            format!(" AND CAST({} AS TEXT)=?3", canon(&c.refs, "r", k)),
+            format!(" AND {}=?2", c.key_sql(parent, &kind_of("main_row"), &format!("main_row.{}", q(k)))),
+            format!(" AND {}=?3", c.key_sql(parent, &kind_of("r"), &c.canon("r", k))),
         ),
         _ => (" AND ?2=?2".to_string(), " AND ?3=?3".to_string()),
     };
@@ -264,12 +279,13 @@ fn replace_kids(
             if x == c.owner_col() {
                 "?2".to_string()
             } else {
-                canon(&c.refs, "r", x)
+                c.canon("r", x)
             }
         })
         .collect::<Vec<_>>()
         .join(",");
     let kind_t = c.kind_filter("r", parent);
+    let mark = prop_mark(db, c.spec.table)?;
     db.execute(
         &format!(
             "INSERT OR IGNORE INTO main.{cq}({names}) SELECT {vals} FROM their.{cq} r \
@@ -277,6 +293,46 @@ fn replace_kids(
         ),
         params![b, mine, val],
     )?;
+    fix_props(db, mark)
+}
+
+/// The last `prop` row before a copy; `None` for another table.
+fn prop_mark(db: &Connection, table: &str) -> Result<Option<i64>, Error> {
+    if table != "prop" {
+        return Ok(None);
+    }
+    Ok(Some(db.query_row("SELECT COALESCE(MAX(rowid),0) FROM main.prop", [], |r| r.get(0))?))
+}
+
+/// Ids a `prop` row keeps in its value, in the rows copied after `mark`.
+fn fix_props(db: &Connection, mark: Option<i64>) -> Result<(), Error> {
+    let Some(mark) = mark else { return Ok(()) };
+    let rows: Vec<(i64, String, String, Value)> = db
+        .prepare_cached(
+            "SELECT rowid, kind, key, value FROM main.prop WHERE rowid>?1 AND \
+             ((kind='view3d' AND key='spec') OR (kind='stair_well' AND key IN ('stair','ramp')))",
+        )?
+        .query_map([mark], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .collect::<Result<_, _>>()?;
+    if rows.is_empty() {
+        return Ok(());
+    }
+    let mut mapst = map_lookup(db)?;
+    for (row, kind, key, value) in rows {
+        match (kind.as_str(), value) {
+            ("view3d", Value::Text(spec)) => {
+                let fixed = view_spec(&spec, &mut |tb, i| lookup(&mut mapst, tb, i))?;
+                if fixed != spec {
+                    db.execute("UPDATE main.prop SET value=?2 WHERE rowid=?1", params![row, fixed])?;
+                }
+            }
+            ("stair_well", Value::Real(host)) => {
+                let here = lookup(&mut mapst, &key, host as i64)?;
+                db.execute("UPDATE main.prop SET value=?2 WHERE rowid=?1", params![row, here as f64])?;
+            }
+            _ => {}
+        }
+    }
     Ok(())
 }
 
@@ -389,9 +445,13 @@ fn act_rows(db: &Connection, table: &str, acts: &str) -> Result<Vec<(i64, i64)>,
 }
 
 fn fix_text(db: &Connection, t: &Table, ids: &[i64]) -> Result<(), Error> {
-    let Some((col, kind_col)) = text_ref(&t.name) else {
-        return Ok(());
-    };
+    for &(col, kind_col) in text_refs(&t.name) {
+        fix_column(db, t, col, kind_col, ids)?;
+    }
+    Ok(())
+}
+
+fn fix_column(db: &Connection, t: &Table, col: &str, kind_col: Option<&str>, ids: &[i64]) -> Result<(), Error> {
     if ids.is_empty() || !t.cols.iter().any(|c| c == col) {
         return Ok(());
     }
@@ -497,7 +557,8 @@ fn take_rows(
     snaps: &mut Snapshots,
     rep: &mut MergeReport,
 ) -> Result<(), Error> {
-    for t in &s.tables {
+    for (i, t) in s.tables.iter().enumerate() {
+        super::step(3, i, s.tables.len())?;
         let rows = act_rows(db, &t.name, &TAKE.to_string())?;
         if rows.is_empty() {
             continue;
@@ -505,6 +566,7 @@ fn take_rows(
         let mut changed_kids =
             db.prepare("SELECT c FROM temp.mg_cd WHERE side='t' AND k=?1 AND o=?2")?;
         for (b, mine) in &rows {
+            super::stop()?;
             snaps.save(db, &t.name, "id", *mine)?;
             set_cols(db, t, &t.cols, *b, *mine)?;
             let kids: Vec<i64> = changed_kids
@@ -538,6 +600,7 @@ fn field_takes(
 ) -> Result<(), Error> {
     let s = &a.schema;
     for k in &a.takes {
+        super::stop()?;
         let t = &s.tables[k.table];
         let theirs = picks.get(&(t.name.clone(), k.mine)).copied() == Some(Pick::Theirs);
         let mut cols = k.cols.clone();
@@ -563,7 +626,7 @@ fn field_takes(
                 rep,
             )?;
         }
-        if text_ref(&t.name).is_some_and(|(c, _)| cols.iter().any(|x| x == c)) {
+        if text_refs(&t.name).iter().any(|(c, _)| cols.iter().any(|x| x == c)) {
             fix_text(db, t, &[k.mine])?;
         }
         rep.changed += 1;
@@ -572,7 +635,8 @@ fn field_takes(
 }
 
 fn insert_new(db: &Connection, s: &Schema, rep: &mut MergeReport) -> Result<(), Error> {
-    for t in &s.tables {
+    for (i, t) in s.tables.iter().enumerate() {
+        super::step(4, i, s.tables.len())?;
         let n = &t.name;
         let nq = q(n);
         let total: i64 =
@@ -628,10 +692,11 @@ fn insert_new(db: &Connection, s: &Schema, rep: &mut MergeReport) -> Result<(), 
             let vs = c
                 .cols
                 .iter()
-                .map(|x| canon(&c.refs, "r", x))
+                .map(|x| c.canon("r", x))
                 .collect::<Vec<_>>()
                 .join(",");
             let kind = c.kind_filter("r", n);
+            let mark = prop_mark(db, c.spec.table)?;
             db.execute(
                 &format!(
                     "INSERT OR IGNORE INTO main.{cq}({cols}) SELECT {vs} FROM their.{cq} r \
@@ -641,6 +706,7 @@ fn insert_new(db: &Connection, s: &Schema, rep: &mut MergeReport) -> Result<(), 
                 ),
                 [],
             )?;
+            fix_props(db, mark)?;
         }
         let new_ids: Vec<i64> = db
             .prepare(
@@ -686,8 +752,10 @@ pub(crate) fn apply(
     let own_defaults = default_tag_types(db)?;
     picks_to_acts(db, a, picks, &mut rep)?;
 
-    for t in s.tables.iter().rev() {
+    for (i, t) in s.tables.iter().rev().enumerate() {
+        super::step(2, i, s.tables.len())?;
         for (_, mine) in act_rows(db, &t.name, &format!("{DELETE},{DELETE_CASCADE}"))? {
+            super::stop()?;
             rep.deleted += drop_row(db, s, snaps, &t.name, mine)?;
         }
     }

@@ -6,9 +6,10 @@
  "level.err_edit": "Chưa đổi cao độ: {e}",
  "level.edited": "Đã đổi cao độ “{name}”",
  "level.edited_stale": "Đã đổi cao độ “{name}”, góc nhìn chưa làm mới: {e}",
- "level.last": "Không thể xóa cao độ cuối cùng",
+ "level.last": "Không thể xóa cao độ cuối cùng. Hãy thêm một cao độ khác trước.",
  "level.deleted": "Đã xóa cao độ",
  "level.not_empty": "Cao độ chưa trống: hãy xóa các phần tử trên đó trước",
  "level.err_delete": "Chưa xóa cao độ: {e}",
- "level.left_behind": "Chưa điều chỉnh theo chiều cao tầng mới: {list}"
+ "level.left_behind": "Chưa điều chỉnh theo chiều cao tầng mới: {list}",
+ "level.inserted": "Đã chèn tầng \"{name}\"; số tầng nâng lên {h}: {n}"
 }

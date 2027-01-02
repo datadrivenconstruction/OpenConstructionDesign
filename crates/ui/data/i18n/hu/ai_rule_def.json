@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "A nyílás {0} mm, a típusa {1} mm",
  "ai.check.more": "Ennek a szabálynak még {0} találata nincs felsorolva",
  "ai.check.integrity": "Sérült adatok itt: {0}: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "A mozgás nincs ellenőrizve: {a}; a képlet nem korlátozza az utat",
  "ai.check.motion_blocked": "A mozgás akadályozott: {a} × {b}",
  "ai.check.room_above_storey": "A helyiség {0} m magas egy {1} m-es szinten",
+ "ai.check.stair_headroom_blocked": "{0} nyílás nélkül takarja a lépcsőt: nincs elég belmagasság",
  "ai.check.stair_no_arrival": "A lépcső padló nélküli helyre érkezik: a legközelebbi padló {0} m-re van",
  "ai.check.wall_in_opening": "Egy fal a(z) {0} belsejében végződik",
  "ai.check.grid_clear": "A(z) {0} raszter egyetlen falat vagy oszlopot sem érint",

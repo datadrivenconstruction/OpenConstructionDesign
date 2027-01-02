@@ -22,6 +22,7 @@ mod cursor;
 pub(crate) mod toolbar;
 mod import;
 pub mod preset;
+pub(crate) mod work;
 #[cfg(test)]
 mod import_tests;
 #[cfg(test)]
@@ -94,7 +95,23 @@ pub struct View {
     pub cat: Cat,
     tabs: Vec<TabState>,
     pub table: Option<Table>,
-    key: Option<((u64, u64), Cat, Units, (usize, usize), ddc_ui::i18n::Lang)>,
+    key: Option<work::Key>,
+    /// The table being built on a worker, for a big project.
+    work: Option<work::Work>,
+    /// From this many elements it is built there.
+    limit: i64,
+    /// The model has moved on from the shown table.
+    renewing: bool,
+    /// The levels and column filters the shown rows stand for.
+    built_for: (Scope, Vec<String>),
+    /// Commands given meanwhile that run once the new table is there.
+    held: Vec<(Cat, Action)>,
+    /// Waiting commands that will not run, to be named.
+    pub(crate) lost: Vec<String>,
+    /// The elements a row just selected, and the frames to wait before saying what is hidden.
+    pub(crate) picked: Option<(Vec<Sel>, u8)>,
+    /// Decimal mark the filters and colour rules of `tabs` are written with.
+    mark: Option<crate::units::DecimalMark>,
     /// Language of the headers and shared columns: the interface's, set by the shell before `sync`.
     pub lang: ddc_ui::i18n::Lang,
     /// The levels the table lists, in words; empty for a category without levels.
@@ -125,6 +142,11 @@ pub struct View {
     calc_errs: Vec<Option<String>>,
     dirty: bool,
     pub show_filters: bool,
+    /// Words looked for in every shown column of the table.
+    find: String,
+    /// The shown texts of the rows searched, and what they were written with.
+    searched: std::collections::HashMap<u32, Vec<String>>,
+    searched_as: Option<(Vec<bool>, Units, char, (usize, usize), usize)>,
     /// Field picker window opened from the empty-state action.
     fields_open: bool,
     anchor: Option<usize>,
@@ -178,6 +200,14 @@ impl Default for View {
             tabs: vec![TabState::default(); Cat::ALL.len()],
             table: None,
             key: None,
+            work: None,
+            limit: work::BIG,
+            renewing: false,
+            built_for: Default::default(),
+            held: vec![],
+            lost: vec![],
+            picked: None,
+            mark: None,
             lang: crate::start_lang(),
             open_view: None,
             view_head: None,
@@ -190,6 +220,9 @@ impl Default for View {
             calc_errs: vec![],
             dirty: true,
             show_filters: true,
+            find: String::new(),
+            searched: Default::default(),
+            searched_as: None,
             fields_open: false,
             anchor: None,
             active: None,
@@ -221,21 +254,103 @@ impl Default for View {
 }
 
 impl View {
-    /// Rebuild the table if the model, category, units or precision changed.
+    /// A cell is being edited: Esc ends the edit, not the table.
+    pub(crate) fn editing(&self) -> bool {
+        self.editing.is_some()
+    }
+
+    /// Clears the marked rows that have no element in the view; false when there were none.
+    pub(crate) fn clear_marked(&mut self) -> bool {
+        !std::mem::take(&mut self.local).is_empty()
+    }
+
+    /// Opens the first cell of the first row that is edited this way, `text` typed in it.
+    #[cfg(test)]
+    pub(crate) fn edit_first(&mut self, key: Option<&str>, text: &str) {
+        let cols = &self.table.as_ref().expect("a table").cols;
+        self.editing = Some(match key {
+            Some(k) => {
+                let j = cols.iter().position(|c| c.key == k && c.edit != Edit::No).expect("a cell to type in");
+                Editing::Text(self.ord[0] as usize, j, text.into(), true)
+            }
+            None => {
+                let j = cols.iter().position(|c| c.edit == Edit::Choice).expect("a cell with a list");
+                Editing::Choice(self.ord[0] as usize, j)
+            }
+        });
+    }
+
+    #[cfg(test)]
+    pub(crate) fn mark_first(&mut self) {
+        let r = &self.table.as_ref().expect("a table").rows[self.ord[0] as usize];
+        self.local.insert((r.id, r.sub));
+    }
+
+    /// After a change of the decimal mark, writes the filters and colour rules of every tab in
+    /// the new one: `>4000,5` would be no number, and `>1,234` another one.
+    fn follow_mark(&mut self, ed: &Editor) {
+        let mark = crate::units::ui_decimal_mark();
+        let Some(old) = self.mark.replace(mark).filter(|m| *m != mark) else { return };
+        let turn = |t: &str| super::multi::turned_filter(t, old);
+        for (cat, t) in Cat::ALL.into_iter().zip(&mut self.tabs) {
+            if t.filters.iter().chain(t.format.iter().map(|r| &r.when)).all(|s| turn(s) == *s) {
+                continue;
+            }
+            let mut tb = super::build_scope(ed, cat, self.lang, &self.scope);
+            super::formula::append(&mut tb, &t.calcs);
+            let mut texts: Vec<(String, String)> =
+                tb.cols.iter().zip(&t.filters).map(|(c, f)| (c.key.clone(), f.clone())).collect();
+            super::multi::map_filters(&mut texts, &mut t.format, &|k| tb.numeric(k), &turn);
+            for (f, (_, new)) in t.filters.iter_mut().zip(texts) {
+                *f = new;
+            }
+        }
+        self.key = None;
+    }
+
+    /// Rebuild the table if the model, category, units, precision or decimal mark changed.
     pub fn sync(&mut self, ed: &Editor) {
+        self.follow_mark(ed);
         let rk = ed.cache_key();
         let key = (rk, self.cat, ed.tool.units, precision(), self.lang);
-        if self.key == Some(key) && self.counted.as_ref().is_some_and(|c| c.1 == self.scope) {
+        self.adopt_level_step(ed, key);
+        if self.is_current(key) {
             return;
         }
-        if self.counted.as_ref() != Some(&(rk, self.scope.clone())) || self.counts.iter().all(|c| *c == 0) {
-            self.counts = Cat::ALL.iter().map(|c| count_scope(ed, *c, &self.scope)).collect();
-            self.counted = Some((rk, self.scope.clone()));
+        let counts = if self.counted.as_ref() != Some(&(rk, self.scope.clone())) || self.counts.iter().all(|c| *c == 0) {
+            Cat::ALL.iter().map(|c| count_scope(ed, *c, &self.scope)).collect()
+        } else {
+            std::mem::take(&mut self.counts)
+        };
+        let table = super::build_scope(ed, self.cat, self.lang, &self.scope);
+        self.install(ed, key, counts, table);
+    }
+
+    /// The shown table is the one of `key` and the chosen levels.
+    fn is_current(&self, key: work::Key) -> bool {
+        self.key == Some(key) && self.counted.as_ref().is_some_and(|c| c.1 == self.scope)
+    }
+
+    /// A change of the active level alone leaves a table of all or chosen levels as it is.
+    fn adopt_level_step(&mut self, ed: &Editor, key: work::Key) {
+        let Some(old) = self.key else { return };
+        let rest = |k: work::Key| (k.1, k.2, k.3, k.4);
+        if old != key && self.cat.of_level() && rest(old) == rest(key) && ed.level_only(old.0, key.0) {
+            self.key = Some(key);
+            if let Some(c) = self.counted.as_mut().filter(|c| c.0 == old.0) {
+                c.0 = key.0;
+            }
         }
+    }
+
+    /// Takes a table and the tab counts built for `key` from the model `ed` holds now.
+    fn install(&mut self, ed: &Editor, key: work::Key, counts: Vec<usize>, table: Table) {
+        self.counts = counts;
+        self.counted = Some((key.0, self.scope.clone()));
         self.key = Some(key);
         self.levels = ed.levels().into_iter().map(|l| (l.0, l.1)).collect();
         self.level = if self.cat.of_level() { self.scope.words(ed, self.lang) } else { String::new() };
-        self.set_table(super::build_scope(ed, self.cat, self.lang, &self.scope), ed.tool.units);
+        self.set_table(table, ed.tool.units);
     }
 
     pub fn set_table(&mut self, mut tb: Table, u: Units) {
@@ -252,7 +367,21 @@ impl View {
             let nj = tb.cols.iter().position(|x| x.key == c.key)?;
             Some((ni, nj))
         });
+        // an open cell stays with its element too, or closes with it
+        self.editing = self.editing.take().and_then(|e| {
+            let old = self.table.as_ref().filter(|o| o.cat == tb.cat)?;
+            let at = |ri: usize, j: usize| {
+                let (r, c) = (old.rows.get(ri)?, old.cols.get(j)?);
+                let ni = tb.rows.iter().position(|x| x.id == r.id && x.sub == r.sub)?;
+                Some((ni, tb.cols.iter().position(|x| x.key == c.key)?))
+            };
+            match e {
+                Editing::Text(ri, j, text, first) => at(ri, j).map(|(ri, j)| Editing::Text(ri, j, text, first)),
+                Editing::Choice(ri, j) => at(ri, j).map(|(ri, j)| Editing::Choice(ri, j)),
+            }
+        });
         self.cat = tb.cat;
+        self.searched.clear();
         self.table = Some(tb);
         self.dirty = true;
         self.reorder(u);
@@ -275,12 +404,37 @@ impl View {
         if t.phase != PhaseMode::All {
             ord.retain(|&i| super::extra::phase_ok(tb, i as usize, t.phase));
         }
+        let words = crate::ui_kit::find::words(&self.find);
+        if !words.is_empty() {
+            let mark = crate::units::ui_decimal_mark().as_char();
+            let as_now = Some((t.hidden.clone(), u, mark, crate::units::precision(), crate::units::frac_denominator()));
+            if self.searched_as != as_now {
+                self.searched.clear();
+                self.searched_as = as_now;
+            }
+            ord.retain(|&i| {
+                // written once: the next letter reads the same texts
+                let shown = self.searched.entry(i).or_insert_with(|| {
+                    let row = &tb.rows[i as usize];
+                    (row.vals.iter().zip(&tb.cols).enumerate())
+                        .filter(|(j, _)| !t.hidden.get(*j).copied().unwrap_or(false))
+                        .flat_map(|(_, (v, c))| {
+                            let text = super::fmt(v, c.kind, u);
+                            // "1250" finds a figure shown as "1 250"
+                            let plain = matches!(v, super::Val::N(_)).then(|| super::ungrouped(&text, mark));
+                            std::iter::once(text).chain(plain)
+                        })
+                        .collect()
+                });
+                crate::ui_kit::find::holds(&words, &shown.iter().map(String::as_str).collect::<Vec<_>>())
+            });
+        }
         let by: Vec<usize> = t
             .group
             .iter()
             .filter_map(|k| tb.cols.iter().position(|c| &c.key == k))
             .collect();
-        super::group::sort(tb, &mut ord, &by);
+        super::group::sort(tb, &mut ord, &by, u);
         self.lines = super::group::lines(tb, &ord, &by, t.subtotals, u);
         self.reshow();
         self.ord = ord;
@@ -567,6 +721,7 @@ impl View {
                 self.open_view = None;
             }
             self.key = None;
+            self.find.clear();
             self.editing = None;
             self.anchor = None;
             self.scroll_to = Some(0.0);
@@ -576,6 +731,10 @@ impl View {
         }
         self.cursor_keys(ui.ctx(), rh, u);
         let Some(tb) = self.table.as_ref().filter(|t| t.cat == self.cat) else {
+            // the grid is not drawn this frame; its keyboard must not go to the window's shortcuts
+            if ui.memory(|m| m.has_focus(cursor::focus_id())) {
+                cursor::register(ui, ui.available_rect_before_wrap());
+            }
             return acts;
         };
         let cols = self.visible_cols();
@@ -594,11 +753,18 @@ impl View {
         let mut start_edit = None;
         let mut new_active = None;
         let mut commit = None;
+        // Tab in an open cell: keep what was typed and go on to the neighbour
+        let mut tabbed = None;
         let mut cancel = false;
+        // a question lying over the table: its keys and clicks are not the open cell's
+        let layer = ui.layer_id();
+        let covered = ui.ctx().memory(|m| m.top_modal_layer()).is_some_and(|l| l != layer);
         let stripe = th.c("bg.sunken");
         let sel_bg = th.c("accent.subtle");
         let border = th.c("border.subtle");
         let editing = self.editing.clone();
+        // Esc for a window over the table is not for the cell: what is typed there stays
+        let esc = crate::ui_kit::canvas_owns_keys(ui.ctx()) && ui.input(|i| i.key_pressed(egui::Key::Escape));
         let active = self.active;
         let (tot, parts) = (&self.tot, &self.part);
         let mut vis = 0..0;
@@ -731,7 +897,8 @@ impl View {
                     sa = sa.vertical_scroll_offset(off);
                 }
                 let mut totals = true;
-                if empty {
+                // rows taken off a table being renewed are not an empty schedule
+                if empty && !self.renewing {
                     let shown_cols = (0..tb.cols.len())
                         .filter(|j| !self.tabs[ti].hidden.get(*j).copied().unwrap_or(false))
                         .count();
@@ -772,6 +939,7 @@ impl View {
                             EmptyAction::AddField => self.fields_open = true,
                             EmptyAction::ClearFilter => {
                                 self.tabs[ti].filters.iter_mut().for_each(String::clear);
+                                self.find.clear();
                                 refilter = true;
                             }
                         }
@@ -879,7 +1047,11 @@ impl View {
                                         continue;
                                     }
                                 }
-                                let s = fmt(&row.vals[j], c.kind, u);
+                                let mut s = fmt(&row.vals[j], c.kind, u);
+                                let gap = super::gap_tip(tb, ri, j);
+                                if gap.is_some() {
+                                    s.push_str(" *");
+                                }
                                 let fill = fills.iter().find(|f| f.0 == k).map(|f| f.1);
                                 if let Some(c) = fill {
                                     ui.painter().rect_filled(r, 0.0, cols::rgb(c));
@@ -893,8 +1065,12 @@ impl View {
                                     if fill.is_some() { cols::rgb(paint::INK) } else { pri },
                                     c.kind.numeric(),
                                 );
-                                if cut && hover.is_some_and(|q| r.contains(q)) {
-                                    tip = Some(s);
+                                if (cut || gap.is_some()) && hover.is_some_and(|q| r.contains(q)) {
+                                    tip = Some(match gap {
+                                        Some(why) if cut => format!("{s}\n{why}"),
+                                        Some(why) => why,
+                                        None => s,
+                                    });
                                 }
                             }
                             if let (Some(s), true) = (tip, resp.hovered()) {
@@ -910,28 +1086,40 @@ impl View {
                                     {
                                         let r = lay.cell(k, rr.y_range()).shrink(1.0);
                                         let side = if turned { egui::Align::Max } else { egui::Align::Min };
+                                        // taken before the field, which would move the focus or type it
+                                        let tab = (!covered).then(|| ui.input_mut(|i| {
+                                            use egui::{Key, Modifiers as M};
+                                            if i.consume_key(M::SHIFT, Key::Tab) {
+                                                Some(cursor::NavKey::BackTab)
+                                            } else {
+                                                i.consume_key(M::NONE, Key::Tab).then_some(cursor::NavKey::Tab)
+                                            }
+                                        })).flatten();
                                         let out = ui.put(
                                             r,
-                                            egui::TextEdit::singleline(buf).desired_width(r.width()).horizontal_align(side),
+                                            egui::TextEdit::singleline(buf)
+                                                .lock_focus(true)
+                                                .desired_width(r.width())
+                                                .horizontal_align(side),
                                         );
-                                        if *first {
+                                        if *first && !covered {
                                             out.request_focus();
                                         }
-                                        let (enter, esc) = ui.input(|i| {
-                                            (
-                                                i.key_pressed(egui::Key::Enter),
-                                                i.key_pressed(egui::Key::Escape),
-                                            )
-                                        });
-                                        if esc {
+                                        let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+                                        if covered {
+                                        } else if esc {
                                             cancel = true;
-                                        } else if out.lost_focus() || enter {
+                                        } else if out.lost_focus() || enter || tab.is_some() {
+                                            tabbed = tab;
                                             commit = Some((ri, *ec, buf.clone()));
                                         }
                                     }
                                 }
                                 Some(Editing::Choice(er, ec)) if *er == ri => {
                                     if let Some(k) = cols.iter().position(|j| j == ec) {
+                                        if !covered {
+                                            crate::ui_kit::hold_esc(ui.ctx());
+                                        }
                                         let (corner, at) = lay.under(lay.cell(k, rr.y_range()));
                                         let a = egui::Area::new(ui.id().with("ddc.table.choice"))
                                             .order(egui::Order::Foreground)
@@ -955,8 +1143,10 @@ impl View {
                                                     .interact_pos()
                                                     .is_some_and(|q| !a.response.rect.contains(q))
                                         });
-                                        if ui.input(|i| i.key_pressed(egui::Key::Escape))
-                                            || (outside && commit.is_none())
+                                        // the open list holds Esc back from the canvas, so `esc` is not set for it
+                                        if !covered
+                                            && (ui.input(|i| i.key_pressed(egui::Key::Escape))
+                                                || (outside && commit.is_none()))
                                         {
                                             cancel = true;
                                         }
@@ -1027,7 +1217,8 @@ impl View {
         }
         self.visible = vis;
         if let Some(Editing::Text(_, _, _, first)) = self.editing.as_mut() {
-            *first = false;
+            // takes the focus back once the question is answered
+            *first = covered;
         }
         if let Some((ri, j)) = start_edit {
             let c = &tb.cols[j];
@@ -1036,6 +1227,8 @@ impl View {
                 _ => Editing::Text(ri, j, edit_text(&tb.rows[ri].vals[j], c.kind, u), true),
             });
         }
+        // a cell scrolled out of sight is not drawn, Esc ends its edit too
+        cancel |= editing.is_some() && esc;
         if let Some((ri, j, text)) = commit {
             self.editing = None;
             // an untouched field writes nothing: its text may be rounded
@@ -1044,6 +1237,9 @@ impl View {
                 acts.push(Action::Edit(ri, j, text));
             }
             self.after_edit(ui.ctx(), Some((ri, j)), rh);
+            if let Some(k) = tabbed {
+                self.step_from(ui.ctx(), (ri, j), k, rh);
+            }
         } else if cancel {
             self.editing = None;
             self.after_edit(ui.ctx(), None, rh);
@@ -1332,28 +1528,25 @@ fn on_row(sel: &HashSet<Sel>, local: &HashSet<(i64, u32)>, r: &Row) -> bool {
 
 /// System "Save as" window (.xlsx); `None` if cancelled or the window is unavailable.
 pub(crate) fn save_dialog(current: &str) -> Option<std::path::PathBuf> {
-    let cur = std::path::Path::new(current);
-    let mut d = crate::file_pick::Dlg::new()
-        .set_title(crate::tr("sch.ui.save_title", &[]))
-        .add_filter("XLSX", &["xlsx"])
-        .add_filter("CSV", &["csv"])
-        .add_filter("PDF", &["pdf"]);
-    if let Some(dir) = cur.parent().filter(|d| d.is_dir()) {
-        d = d.set_directory(dir);
-    }
-    if let Some(n) = cur.file_name() {
-        d = d.set_file_name(n.to_string_lossy());
-    }
-    d.save_file().map(|p| {
-        if p.extension()
-            .is_some_and(|e| ["xlsx", "csv", "pdf"].iter().any(|x| e.eq_ignore_ascii_case(x)))
-        {
-            p
-        } else {
-            p.with_extension("xlsx")
+    crate::file_pick::save_checked(current, &EXPORT_EXTS, |at| {
+        let cur = std::path::Path::new(at);
+        let mut d = crate::file_pick::Dlg::new()
+            .set_title(crate::tr("sch.ui.save_title", &[]))
+            .add_filter("XLSX", &["xlsx"])
+            .add_filter("CSV", &["csv"])
+            .add_filter("PDF", &["pdf"]);
+        if let Some(dir) = cur.parent().filter(|d| d.is_dir()) {
+            d = d.set_directory(dir);
         }
+        if let Some(n) = cur.file_name() {
+            d = d.set_file_name(n.to_string_lossy());
+        }
+        d.save_file()
     })
 }
+
+/// The formats a table is exported to; the first is the one a bare name gets.
+pub(crate) const EXPORT_EXTS: [&str; 3] = ["xlsx", "csv", "pdf"];
 
 /// What the empty schedule offers: no rows or no visible fields -> add a field; rows hidden by a
 /// filter -> clear the filter. Returns the empty-state key and the action.
@@ -1408,6 +1601,47 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_typed_export_path_gets_its_extension_and_an_existing_file_is_noticed() {
+        use crate::file_pick::{export_target, save_checked};
+        let dir = ddc_model::temp_dir().join(format!("ddc_export_name_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let base = dir.join("walls 2.1");
+        let (to, exists) = export_target(&base.to_string_lossy(), &EXPORT_EXTS);
+        assert_eq!(to, dir.join("walls 2.1.xlsx"));
+        assert!(!exists);
+        std::fs::write(&to, b"x").unwrap();
+        assert!(export_target(&base.to_string_lossy(), &EXPORT_EXTS).1);
+        assert_eq!(export_target("a.CSV", &EXPORT_EXTS).0, std::path::PathBuf::from("a.CSV"));
+        // the bare name picked in a dialog: asked again, with the name that would be replaced
+        let asked = std::cell::RefCell::new(vec![]);
+        let got = save_checked("x", &EXPORT_EXTS, |at| {
+            asked.borrow_mut().push(at.to_string());
+            Some(if asked.borrow().len() == 1 { base.clone() } else { at.into() })
+        });
+        assert_eq!(got, Some(to.clone()));
+        assert_eq!(asked.borrow()[1], to.to_string_lossy());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_second_letter_reads_the_texts_already_written() {
+        let mut v = View::default();
+        v.set_table(synth(3), Units::Metric);
+        let search = |v: &mut View, what: &str| {
+            v.find = what.into();
+            v.dirty = true;
+            v.reorder(Units::Metric);
+            v.ord.len()
+        };
+        assert_eq!(search(&mut v, "mason"), 3);
+        // changed behind the search: only a new table or an echo writes the texts again
+        v.table.as_mut().unwrap().rows[0].vals[1] = Val::T("Timber".into());
+        assert_eq!(search(&mut v, "masonr"), 3);
+        v.echo(0, 1, "Timber", Units::Metric);
+        assert_eq!(search(&mut v, "masonry"), 2);
+    }
 
     #[test]
     fn save_dialog_result_is_polled_without_blocking() {
@@ -1469,6 +1703,7 @@ mod tests {
             row_phase: vec![None; n], levels: Default::default(), scope: Default::default(),
             phases: vec![],
             format: vec![],
+            gaps: Default::default(),
         }
     }
 
@@ -1780,6 +2015,146 @@ mod tests {
         }
         assert!(v.editing.is_none(), "Enter ended the edit");
         assert!(!acts.iter().any(|a| matches!(a, Action::Edit(..))), "nothing was typed");
+    }
+
+    #[test]
+    fn tab_in_an_open_cell_goes_to_the_next_one() {
+        let (_e, mut v, jp, _) = sheet();
+        let th = Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let ctx = ddc_ui::theme::headless_ctx();
+        let r0 = v.ord[0] as usize;
+        v.active = Some((r0, jp));
+        v.editing = Some(Editing::Text(r0, jp, "7".into(), true));
+        let mut acts = vec![];
+        for f in 0..5 {
+            let mut raw = input(f as f64 / 60.0);
+            if f == 2 {
+                raw.events.push(egui::Event::Key {
+                    key: egui::Key::Tab,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                });
+            }
+            let _ = ctx.run(raw, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| acts.extend(v.show(ui, &th, &[], Units::Metric)));
+            });
+        }
+        assert!(v.editing.is_none(), "Tab ended the edit");
+        assert!(acts.iter().any(|a| matches!(a, Action::Edit(r, c, t) if (*r, *c) == (r0, jp) && t == "7")));
+        assert!(v.active.is_some_and(|a| a != (r0, jp)), "{:?}", v.active);
+        assert!(cursor::grid_focused(&ctx), "the keyboard stays with the table");
+    }
+
+    /// Tab, then the table is renewed for a while, then typing: the keys stay with the table.
+    #[test]
+    fn the_keyboard_stays_while_there_is_no_table_to_draw() {
+        let (_e, mut v, jp, _) = sheet();
+        let th = Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let ctx = ddc_ui::theme::headless_ctx();
+        v.active = Some((v.ord[0] as usize, jp));
+        let mut kept = None;
+        for f in 0..8 {
+            if f == 4 {
+                kept = v.table.take();
+            }
+            if f == 6 {
+                v.table = kept.take();
+            }
+            let _ = ctx.run(input(f as f64 / 60.0), |ctx| {
+                if f == 1 {
+                    ctx.memory_mut(|m| m.request_focus(cursor::focus_id()));
+                }
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    v.show(ui, &th, &[], Units::Metric);
+                });
+            });
+        }
+        assert!(cursor::grid_focused(&ctx));
+    }
+
+    #[test]
+    fn an_open_cell_moves_with_its_row() {
+        let (_e, mut v, jp, _) = sheet();
+        let tb = v.table.clone().unwrap();
+        let (r0, id) = (v.ord[0] as usize, tb.rows[v.ord[0] as usize].id);
+        v.editing = Some(Editing::Text(r0, jp, "5".into(), false));
+        let mut fewer = tb.clone();
+        fewer.rows.reverse();
+        v.set_table(fewer, Units::Metric);
+        let Some(Editing::Text(ri, ..)) = v.editing else { panic!("closed") };
+        assert_eq!(v.table.as_ref().unwrap().rows[ri].id, id);
+        let mut gone = tb;
+        gone.rows.retain(|r| r.id != id);
+        v.set_table(gone, Units::Metric);
+        assert!(v.editing.is_none());
+    }
+
+    #[test]
+    fn esc_on_an_open_choice_list_is_not_for_the_canvas() {
+        let (_e, mut v, jp, _) = sheet();
+        let th = Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let ctx = ddc_ui::theme::headless_ctx();
+        let r0 = v.ord[0] as usize;
+        v.active = Some((r0, jp));
+        v.editing = Some(Editing::Choice(r0, jp));
+        let mut canvas = vec![];
+        for f in 0..4 {
+            let mut raw = input(f as f64 / 60.0);
+            if f == 3 {
+                raw.events.push(egui::Event::Key {
+                    key: egui::Key::Escape,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                });
+            }
+            let _ = ctx.run(raw, |ctx| {
+                crate::ui_kit::keys_frame_begin(ctx, false);
+                canvas.push(crate::ui_kit::canvas_owns_keys(ctx));
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    v.show(ui, &th, &[], Units::Metric);
+                });
+            });
+        }
+        assert!(canvas[2] && !canvas[3], "{canvas:?}");
+        assert!(v.editing.is_none(), "the list is closed");
+    }
+
+    /// Enter answers the question lying over the table, not the cell under it.
+    #[test]
+    fn a_question_over_an_open_cell_keeps_what_was_typed() {
+        let (_e, mut v, jp, _) = sheet();
+        let th = Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let ctx = ddc_ui::theme::headless_ctx();
+        let r0 = v.ord[0] as usize;
+        v.active = Some((r0, jp));
+        v.editing = Some(Editing::Text(r0, jp, "12".into(), true));
+        let mut acts = vec![];
+        for f in 0..9 {
+            let mut raw = input(f as f64 / 60.0);
+            if f == 4 {
+                raw.events.push(egui::Event::Key {
+                    key: egui::Key::Enter,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                });
+            }
+            let _ = ctx.run(raw, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| acts.extend(v.show(ui, &th, &[], Units::Metric)));
+                if (2..6).contains(&f) {
+                    crate::ui_kit::modal_dialog("t.ask", ctx, |ui| {
+                        ui.label("?");
+                    });
+                }
+            });
+        }
+        assert!(matches!(&v.editing, Some(Editing::Text(_, _, t, _)) if t == "12"), "the cell is still open");
+        assert!(!acts.iter().any(|a| matches!(a, Action::Edit(..))), "nothing was written");
     }
 
     #[test]

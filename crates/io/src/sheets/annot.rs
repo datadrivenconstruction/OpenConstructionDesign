@@ -199,6 +199,27 @@ fn along(s: String, mid: [f64; 2], u: [f64; 2], n: [f64; 2], h: f64, gap: f64) -
     }
 }
 
+/// The figure of a dimension over its line, sheet mm: `mid` of the line, its direction, the side
+/// the figure stands on, text height and distance from the line.
+pub struct Figure {
+    pub text: String,
+    pub mid: [f64; 2],
+    pub along: [f64; 2],
+    pub out: [f64; 2],
+    pub height: f64,
+    pub gap: f64,
+}
+
+/// The rule a sheet lays its dimension figures out by, for the plan on screen: how far each moves
+/// from its place so that none covers another, sheet mm, and its rotation, degrees.
+pub fn place_figures(figures: &[Figure]) -> Vec<([f64; 2], f64)> {
+    let items: Vec<Pending> =
+        figures.iter().map(|f| along(f.text.clone(), f.mid, f.along, f.out, f.height, f.gap)).collect();
+    let labels: Vec<Label> = items.iter().map(|p| Label { rect: p.rect(), moves: p.moves.clone() }).collect();
+    let pick = label::place(&[], &labels);
+    items.iter().zip(pick).map(|(p, k)| (p.moves.get(k).copied().unwrap_or([0.0, 0.0]), p.rot)).collect()
+}
+
 /// An internal dimension waiting for its text to find a free place: the line is drawn only
 /// when it does.
 pub(super) struct InnerDim {
@@ -296,6 +317,16 @@ impl Ctx<'_> {
             .take(if it.fixed { 1 } else { ASIDE.len() })
             .map(|a| (at(it.pa, first + a), at(it.pb, first + a)))
             .filter(|(da, db)| (!ends.0 || on(*da)) && (!ends.1 || on(*db)))
+            // never through a wall into the next room, a door in that wall or not
+            .filter(|(da, _)| {
+                let p = at(it.pa, first);
+                let v = [da[0] - p[0], da[1] - p[1]];
+                !(1..10).any(|k| {
+                    let t = len * f64::from(k) / 10.0;
+                    let q = [p[0] + it.u[0] * t, p[1] + it.u[1] * t];
+                    walls.iter().any(|w| super::declutter::meet(w, &(q, [q[0] + v[0], q[1] + v[1]])))
+                })
+            })
             .map(|(da, db)| (da, db, slides.clone()))
             .collect()
     }
@@ -336,13 +367,22 @@ impl Ctx<'_> {
                     if strict == 3 && (tags.iter().any(|t| super::declutter::crosses(&own, *t)) || lines.iter().any(|l| beside(&own, l))) {
                         continue;
                     }
+                    // a line is broken where it passes under a tag, its arrowheads are not
+                    let len = (db[0] - da[0]).hypot(db[1] - da[1]).max(1e-9);
+                    let head = [(db[0] - da[0]) / len * num(self.dim, "size"), (db[1] - da[1]) / len * num(self.dim, "size")];
+                    let heads = [(da, [da[0] + head[0], da[1] + head[1]]), (db, [db[0] - head[0], db[1] - head[1]])];
+                    if strict > 0 && tags.iter().any(|t| heads.iter().any(|h| super::declutter::crosses(h, grow(*t)))) {
+                        continue;
+                    }
                     let mid = [(da[0] + db[0]) / 2.0, (da[1] + db[1]) / 2.0];
                     for s in slides {
                         let c = [mid[0] + it.u[0] * s, mid[1] + it.u[1] * s];
                         let text = along(it.s.clone(), c, it.u, it.up, self.wt.dim_text, num(self.dim, "text_gap"));
                         let r = grow(text.rect());
                         let on = |v: &[super::declutter::Seg]| v.iter().any(|w| super::declutter::crosses(w, r));
-                        if placed.iter().any(|p| hit(&r, p)) || strict > 0 && on(walls) || strict > 1 && on(faint) {
+                        // slid past its line's end, but not through a wall
+                        let through = s != 0.0 && walls.iter().any(|w| super::declutter::meet(w, &(mid, c)));
+                        if placed.iter().any(|p| hit(&r, p)) || through || strict > 0 && on(walls) || strict > 1 && on(faint) {
                             continue;
                         }
                         found = Some((da, db, text, r));
@@ -717,7 +757,7 @@ impl Ctx<'_> {
                 let e = dir(a0 + sweep / 2.0);
                 let mid = [c[0] + e[0] * rp, c[1] + e[1] * rp];
                 Some(along(
-                    format!("{}°", fmt_num(*value, 2, self.sep)),
+                    style.map_or_else(|| DimStyle::default().angle(*value, self.sep), |s| s.angle(*value, self.sep)),
                     mid,
                     [-e[1], e[0]],
                     e,
@@ -780,6 +820,27 @@ mod tests {
         ]);
         let at: Vec<f64> = left.iter().map(|d| d.pa[0]).collect();
         assert_eq!(at, [10.0, 10.0, 20.0, 140.0, 10.0, 30.0]);
+    }
+
+    #[test]
+    fn a_size_never_steps_through_a_wall_into_the_next_room() {
+        let d = super::super::data();
+        let mut dim = d["standards"]["iso"]["dim"].clone();
+        dim["inner_gap"] = serde_json::json!(2.0);
+        dim["inner_min"] = serde_json::json!(5.0);
+        let wt = super::super::pen_weights(None, "iso", 100.0).unwrap();
+        let ctx = Ctx { dim: &dim, wt: &wt, scale: 100.0, units: LengthUnits::Metric, sep: "." };
+        // a room 6 mm deep whose floor a table fills; the far wall has a door in the middle
+        let side = [([0.0, 0.0], [40.0, 0.0]), ([0.0, 0.0], [0.0, 60.0]), ([40.0, 0.0], [40.0, 60.0])];
+        let far = [([0.0, 6.0], [12.0, 6.0]), ([28.0, 6.0], [40.0, 6.0])];
+        let drawn = |walls: &[super::super::declutter::Seg]| {
+            let mut marks = vec![];
+            let mut pen = Pen { out: &mut marks, vp: Some(0) };
+            let it = InnerDim { pa: [0.0, 0.0], pb: [40.0, 0.0], u: [1.0, 0.0], n: [0.0, 1.0], up: [0.0, 1.0], s: "4000".into(), value: 4.0, fixed: false };
+            ctx.flush_inner(&mut pen, vec![it], walls, &[], &[[0.0, -20.0, 40.0, 6.5]])
+        };
+        assert_eq!(drawn(&side), 1, "one room: the line steps clear of the table");
+        assert_eq!(drawn(&[&side[..], &far[..]].concat()), 0);
     }
 
     #[test]

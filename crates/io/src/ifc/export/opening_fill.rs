@@ -19,6 +19,8 @@ pub(super) struct Fill {
     pub door: bool,
     pub width: f64,
     pub height: f64,
+    /// Area of the hole: width × height unless the family cuts its own shape.
+    pub area: f64,
     /// Opens to the right of the wall axis, hinge at the far end.
     pub swing: (bool, bool),
     /// The IfcOpeningElement.
@@ -127,7 +129,7 @@ impl Fill {
         let ql = [
             q("Width", "IFCQUANTITYLENGTH", len_u, self.width),
             q("Height", "IFCQUANTITYLENGTH", len_u, self.height),
-            q("Area", "IFCQUANTITYAREA", area_u, self.width * self.height),
+            q("Area", "IFCQUANTITYAREA", area_u, self.area),
         ];
         let eq = c.rooted(
             "IFCELEMENTQUANTITY",

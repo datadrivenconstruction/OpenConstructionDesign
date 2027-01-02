@@ -55,7 +55,7 @@
  "dwg_add.scale": "Měřítko",
  "dwg_add.scale_tip": "Měřítko výkresu: nový text má na papíře při tomto měřítku výšku 2,5 mm, pokud vrstva již neobsahuje texty",
  "dwg_add.add_text": "Přidat text v bodě",
- "dwg_add.radius": "Poloměr, m",
+ "dwg_add.radius": "Poloměr",
  "dwg_add.radius_hint": "klik",
  "dwg_add.radius_tip": "Zadaný poloměr: jedním kliknutím na střed vznikne kružnice. Prázdné: klikněte na střed, potom na bod kružnice",
  "dwg_add.add_circle": "Přidat kružnici v bodě",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "Text přidán na vrstvu {layer}",
  "dwg_add.st.circle_added": "Kružnice přidána na vrstvu {layer}",
  "dwg_add.st.arc_added": "Oblouk přidán na vrstvu {layer}",
- "dwg_add.length": "Délka, m",
+ "dwg_add.length": "Délka",
  "dwg_add.length_hint": "kliknutí",
  "dwg_add.length_tip": "Zadaná délka: každé kliknutí určí směr a další bod leží přesně touto vzdáleností od posledního. Prázdné: bod je tam, kam kliknete"
 }

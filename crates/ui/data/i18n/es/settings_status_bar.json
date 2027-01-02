@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Mostrar habitaciones en 3D",
  "plan.hud.axes_tip": "Mantenga {key} para mostrar los ejes completos",
  "status.axes_full.on": "Ejes completos activados",
- "status.axes_full.off": "Ejes completos desactivados"
+ "status.axes_full.off": "Ejes completos desactivados",
+ "status.snaps.on": "Ajustes a objetos activados",
+ "status.snaps.off": "Ajustes a objetos desactivados"
 }

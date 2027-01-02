@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "Wat de AI-assistent en agenten mogen wijzigen",
+ "ai.access.hint": "Lezen mogen ze altijd alles. Een soort zonder vinkje wordt door hen niet toegevoegd, gewijzigd of verwijderd; u kunt die zelf blijven bewerken. Wordt in het project bewaard.",
+ "ai.access.refused": "{what} blijft zoals het is: de AI-assistent en agenten mogen deze soort niet wijzigen ({kind}). Sta het toe in de instellingen van de AI-assistent, pagina Project: {setting}"
+}

@@ -752,3 +752,15 @@ fn vertical_riser_with_zero_horizontal_run_is_finite() {
     assert!(!net.pieces.is_empty());
     assert!(all_finite(&net));
 }
+
+/// A drain in the ground is under every level: the lowest plan shows it, the one above does not.
+#[test]
+fn the_lowest_plan_shows_the_runs_under_it() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("L1", 0.0).unwrap();
+    let l2 = m.add_level("L2", 3.0).unwrap();
+    let s = m.add_mep_system("SAN", SystemKind::Sanitary).unwrap();
+    m.add_mep_run(&RunSpec::pipe(s, l1, PipeMaterial::Pvc, 100, vec![(0.0, 0.0, -0.5), (6.0, 0.0, -0.56)]).unwrap()).unwrap();
+    assert!(!m.mep_plan(l1, Detail::Double).unwrap().is_empty());
+    assert!(m.mep_plan(l2, Detail::Double).unwrap().is_empty());
+}

@@ -1,10 +1,16 @@
 {
  "web_keep.title": "Uw werk is er nog",
- "web_keep.body": "Deze browser heeft uw niet-opgeslagen werk van {time} bewaard. Het bleef op deze computer en is nergens naartoe gestuurd.",
+ "web_keep.body": "Deze browser heeft uw werk van {time} bewaard. Het bleef op deze computer en is nergens naartoe gestuurd. Hebt u het al in een bestand, kies dan \"{discard}\"; het wordt dan niet meer aangeboden.",
  "web_keep.open": "Openen",
  "web_keep.discard": "Verwijderen",
  "web_keep.full": "Geen ruimte in de browser voor een kopie van uw werk. Sla het bestand op.",
  "web_keep.refused": "Deze browser bewaart geen kopie van uw werk (privévenster of geblokkeerde opslag). Sla het bestand op.",
  "web_keep.damaged": "De bewaarde kopie kon niet worden geopend.",
- "web_keep.newer": "Deze kopie is door een nieuwere versie geschreven en blijft bewaard. Laad de pagina opnieuw om ze te openen."
+ "web_keep.damaged_next": "De bewaarde kopie kon niet worden geopend. Open een eerder opgeslagen kopie.",
+ "web_keep.newer": "Deze kopie is door een nieuwere versie geschreven en blijft bewaard. Laad de pagina opnieuw om ze te openen.",
+ "web_keep.raw": "De kopie van {time} is beschadigd. Download deze als u deze wilt bewaren.",
+ "web_keep.sure": "Deze kopie voorgoed verwijderen? Ze kan niet worden teruggehaald.",
+ "web_keep.gone": "De browser was vol. Om ruimte te maken zijn kopieën van al gedownload werk verwijderd: {time}.",
+ "web_keep.aged": "De kopie van {time} is door een nieuwere versie geschreven en is ouder dan 30 dagen. Laad de pagina opnieuw om deze te openen, of download deze.",
+ "web_keep.limit": "Als u deze hier laat, wordt deze na nog eens 30 dagen verwijderd."
 }

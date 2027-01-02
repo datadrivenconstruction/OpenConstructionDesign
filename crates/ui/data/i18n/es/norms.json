@@ -43,7 +43,7 @@
  "norms.fields_added": "Parámetros de norma añadidos",
  "norms.building": "Edificio (para la regla de ancho de escalera)",
  "norms.class_none": "Clase de fuego no definida",
- "norms.height": "Altura del edificio, m (vacío: según las plantas)",
+ "norms.height": "Altura del edificio, m (vacío: según los niveles)",
  "norms.building_info": "Personas en la planta más concurrida por encima de la primera: {people}. La altura según las plantas es la diferencia entre las cotas de planta.",
  "ai.check.rule.undefined": "Regla {1}: la norma no define este caso; decídalo con el proyectista",
  "norms.pack": "Paquete de norma (país)",

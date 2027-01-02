@@ -9,7 +9,7 @@
  "ms.running": "Prüfung läuft…",
  "ms.at": "Geprüft {time}",
  "ms.old": "Geprüft {time}. Das Modell wurde seitdem geändert.",
- "ms.failed": "Die Prüfungen konnten nicht ausgeführt werden.",
+ "ms.failed": "Die Prüfungen konnten nicht ausgeführt werden. Versuchen Sie es erneut; tritt es wieder auf, melden Sie es über die Hilfe.",
  "ms.run": "Modell prüfen",
  "ms.again": "Erneut prüfen",
  "ms.stop": "Abbrechen",

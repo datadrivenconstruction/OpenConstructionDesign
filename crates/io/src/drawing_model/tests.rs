@@ -280,6 +280,136 @@ fn noise_makes_no_false_walls() {
 }
 
 #[test]
+fn a_drawing_in_us_survey_units_keeps_its_size() {
+    // 3937 survey feet are 1200 m by definition; an inch is 1/12, a yard 3, a mile 5280 feet
+    for (code, metres) in [(21, 1200.0), (22, 100.0), (23, 3600.0), (24, 6_336_000.0)] {
+        let mut d = DxfDocument::default();
+        d.header.push(dxf::HeaderVar {
+            name: "$INSUNITS".into(),
+            values: vec![dxf::Pair::new(70, code.to_string())],
+        });
+        d.entities.push(Entity::Line(Line {
+            common: Common::on_layer("0"),
+            start: [0.0; 3],
+            end: [3937.0, 0.0, 0.0],
+        }));
+        let u = Underlay::from_dxf(&d, guess_unit(&d));
+        let (a, b) = (u.lines[0].a, u.lines[0].b);
+        assert!((b.0 - a.0 - metres).abs() < 1e-6, "unit {code}: {a:?} {b:?}");
+    }
+}
+
+#[test]
+fn an_object_on_a_tilted_plane_is_named_as_left_out() {
+    let tilted = || {
+        let mut c = Common::on_layer("0");
+        c.extra = vec![dxf::Pair::new(210, "1"), dxf::Pair::new(220, "0"), dxf::Pair::new(230, "0")];
+        c
+    };
+    let circle = || Entity::Circle(dxf::Circle { common: tilted(), center: [0.0; 3], radius: 1.0 });
+    let arc = Entity::Arc(DArc { common: tilted(), center: [0.0; 3], radius: 1.0, start_angle: 0.0, end_angle: 90.0 });
+    let v = |x: f64| dxf::LwVertex { x, ..Default::default() };
+    let poly = Entity::LwPolyline(dxf::LwPolyline { common: tilted(), flags: 0, vertices: vec![v(0.0), v(1.0)] });
+    let mut b = dxf::Block::new("B");
+    b.entities = vec![circle()];
+    let mut d = DxfDocument::default();
+    d.blocks.push(b);
+    d.entities = vec![
+        circle(),
+        arc,
+        poly,
+        Entity::Insert(dxf::Insert { common: Common::on_layer("0"), block: "B".into(), ..Default::default() }),
+    ];
+    let u = Underlay::from_dxf(&d, 1.0);
+    assert!(u.arcs.is_empty() && u.lines.is_empty());
+    assert_eq!(u.unknown.get("OBJECT (tilted)"), Some(&4), "{:?}", u.unknown);
+}
+
+#[test]
+fn a_text_or_attribute_on_a_tilted_plane_is_named_as_left_out() {
+    let tilted = || {
+        let mut c = Common::on_layer("0");
+        c.extra = vec![dxf::Pair::new(210, "1"), dxf::Pair::new(220, "0"), dxf::Pair::new(230, "0")];
+        c
+    };
+    let text = |common: Common, text: &str| {
+        Entity::Text(dxf::Text { common, pos: [1.0, 2.0, 0.0], height: 0.2, text: text.into(), rotation: 0.0, style: None })
+    };
+    let mut b = dxf::Block::new("B");
+    b.attdefs = vec![dxf::AttDef { common: tilted(), tag: "A".into(), default: "fixed".into(), height: 0.2, flags: 2, ..Default::default() }];
+    let mark = dxf::Attrib { common: tilted(), tag: "M".into(), value: "D-1".into(), height: 0.2, ..Default::default() };
+    let mut d = DxfDocument::default();
+    d.blocks.push(b);
+    d.entities = vec![
+        text(Common::on_layer("0"), "flat"),
+        text(tilted(), "tilted"),
+        Entity::Insert(dxf::Insert { common: Common::on_layer("0"), block: "B".into(), attribs: vec![mark], ..Default::default() }),
+    ];
+    let u = Underlay::from_dxf(&d, 1.0);
+    assert_eq!(u.texts.iter().map(|t| t.text.as_str()).collect::<Vec<_>>(), ["flat"]);
+    // the text, the constant attribute of the block, the attribute of its reference
+    assert_eq!(u.unknown.get("OBJECT (tilted)"), Some(&3), "{:?}", u.unknown);
+}
+
+#[test]
+fn a_hidden_attribute_of_a_nested_block_is_counted_once() {
+    let mut hidden = Common::on_layer("0");
+    hidden.extra.push(dxf::Pair::new(60, "1"));
+    let place = |block: &str, x: f64, attribs: Vec<dxf::Attrib>| {
+        Entity::Insert(dxf::Insert {
+            common: Common::on_layer("0"),
+            block: block.into(),
+            pos: [x, 0.0, 0.0],
+            scale: [1.0; 3],
+            attribs,
+            ..Default::default()
+        })
+    };
+    let mark = dxf::Attrib { common: hidden, tag: "M".into(), value: "D-1".into(), height: 0.2, ..Default::default() };
+    let mut door = dxf::Block::new("DOOR");
+    door.entities = vec![Entity::Line(Line { common: Common::on_layer("0"), start: [0.0; 3], end: [1.0, 0.0, 0.0] })];
+    let mut flat = dxf::Block::new("FLAT");
+    flat.entities = vec![place("DOOR", 0.0, vec![mark.clone()]), place("DOOR", 2.0, vec![mark])];
+    let mut d = DxfDocument::default();
+    d.blocks = vec![door, flat];
+    d.entities = vec![place("FLAT", 0.0, vec![]), place("FLAT", 10.0, vec![]), place("FLAT", 20.0, vec![])];
+    let u = Underlay::from_dxf(&d, 1.0);
+    // 3 flats of 2 doors are drawn; the drawing holds 2 hidden attributes
+    assert_eq!((u.lines.len(), u.texts.len()), (6, 0));
+    assert_eq!(u.unknown.get("OBJECT (hidden)"), Some(&2), "{:?}", u.unknown);
+}
+
+#[test]
+fn objects_the_file_hides_are_named_as_left_out() {
+    let on = |code: Option<&str>| {
+        let mut c = Common::on_layer("0");
+        c.extra.extend(code.map(|v| dxf::Pair::new(60, v)));
+        c
+    };
+    let line = |c: Common| Entity::Line(Line { common: c, start: [0.0; 3], end: [1.0, 0.0, 0.0] });
+    let on_paper = || {
+        let mut c = on(Some("1"));
+        c.extra.push(dxf::Pair::new(67, "1"));
+        c
+    };
+    let mut b = dxf::Block::new("B");
+    b.entities = vec![line(on(None)), line(on(Some("1")))];
+    b.attdefs = vec![dxf::AttDef { common: on(Some("1")), tag: "A".into(), default: "fixed".into(), height: 0.2, flags: 2, ..Default::default() }];
+    let place = |x: f64| {
+        let mark = dxf::Attrib { common: on(Some("1")), tag: "M".into(), value: "D-1".into(), height: 0.2, ..Default::default() };
+        Entity::Insert(dxf::Insert { common: on(None), block: "B".into(), pos: [x, 0.0, 0.0], scale: [1.0; 3], attribs: vec![mark], ..Default::default() })
+    };
+    let mut d = DxfDocument::default();
+    d.blocks.push(b);
+    d.entities = vec![line(on(None)), line(on(Some("0"))), line(on(Some("1"))), line(on_paper()), place(5.0), place(9.0)];
+    let u = Underlay::from_dxf(&d, 1.0);
+    // two lines of the plan and the one of the block in both places
+    assert_eq!((u.lines.len(), u.texts.len()), (4, 0));
+    // a line of the plan, a line and a fixed attribute of the block, an attribute of each place
+    assert_eq!(u.unknown.get("OBJECT (hidden)"), Some(&5), "{:?}", u.unknown);
+}
+
+#[test]
 fn of_two_equally_thick_types_the_newest_is_taken_and_flagged() {
     let base = types()[0].clone();
     let twin = WallTypeInfo { id: base.id + 10, name: "Project twin".into(), thickness: base.thickness };
@@ -1675,4 +1805,24 @@ fn a_small_rectangle_running_into_a_wall_is_no_symbol() {
     assert_eq!(&sym[..2], &[false, false]);
     assert!(sym[2..6].iter().all(|s| !s), "pier {sym:?}");
     assert!(sym[6..14].iter().all(|&s| s), "cabinet and free {sym:?}");
+}
+
+#[test]
+fn a_layer_spelled_in_another_case_is_not_added_again() {
+    let mut d = DxfDocument::default();
+    d.layers.push(Layer {
+        name: "a".into(),
+        flags: 1,
+        color: 7,
+        linetype: "Continuous".into(),
+        extra: vec![],
+    });
+    d.entities.push(Entity::Line(Line {
+        common: Common::on_layer("A"),
+        start: [0.0; 3],
+        end: [1.0, 0.0, 0.0],
+    }));
+    let u = Underlay::from_dxf(&d, 1.0);
+    assert_eq!(u.layers.len(), 1);
+    assert!(u.layers[0].frozen);
 }

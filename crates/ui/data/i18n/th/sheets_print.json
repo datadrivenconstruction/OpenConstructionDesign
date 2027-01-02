@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "หยุด",
  "sheets.print.build_stopped": "หยุดการสร้างหน้าแล้ว",
  "sheets.print.retry": "สร้างอีกครั้ง",
- "sheets.print.build_failed": "ไม่สามารถสร้างตัวอย่างได้"
+ "sheets.print.build_failed": "ไม่สามารถสร้างตัวอย่างได้",
+ "sheets.print.not_to_scale": "ไม่ตรงมาตราส่วน",
+ "sheets.print.fitted": "ปรับให้พอดี {paper} ที่ {pct} %: ไม่สามารถวัดตามมาตราส่วนที่ระบุบนแผ่นแบบจากงานพิมพ์นี้ได้",
+ "sheets.print.tiles": "คง 100 % และแบ่งเป็นหลายหน้า",
+ "sheets.print.tiled": "ที่ 100 %: {paper} จำนวน {n} หน้า ซ้อนกัน {mm} มม.",
+ "sheets.print.own_paper": "พิมพ์ด้วยกระดาษตามแผ่นแบบ",
+ "sheets.print.ink": "สี",
+ "sheets.print.ink_grey": "ระดับสีเทา",
+ "sheets.print.ink_black": "ขาวดำ"
 }

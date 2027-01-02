@@ -3,7 +3,7 @@
 //! 3D scene element ids (`SceneMesh::element`, u32) and category codes `Sel::Ext`/`Cat::Ext`
 //! (u16) — a single source for all modules. Ranges do not overlap (checked at build time):
 //! editor lists at the bottom; shapes; stable `mep3d` ids (architecture, networks, components);
-//! `edit3d::scene3d` provider parts; terrain; service ids (`OTHER_LEVEL`, nodes) near `u32::MAX`.
+//! `edit3d::scene3d` provider parts; layered walls of other levels; terrain; service ids (`OTHER_LEVEL`, nodes) near `u32::MAX`.
 
 /// Length of each stable range.
 pub const SPAN: u32 = 0x0800_0000;
@@ -20,6 +20,10 @@ pub const COMP_BASE: u32 = MEP_BASE + SPAN;
 /// Scene provider parts (`edit3d::scene3d`): `EXT_BASE..=EXT_END`.
 pub const EXT_BASE: u32 = COMP_BASE + SPAN;
 pub const EXT_END: u32 = EXT_BASE + SPAN - 1;
+/// Layered walls of the levels that are not active: `AWAY_BASE + wall id`. Not selectable, like
+/// `OTHER_LEVEL`; the number of their own finishes their reveals (`mat_anchor`).
+pub const AWAY_BASE: u32 = EXT_END + 1;
+pub const AWAY_SPAN: u32 = ddc_render::anchor::MAX_ELEM;
 /// Terrain: the k-th terrain is `TOPO_BASE + k`, at most `TOPO_MAX`.
 pub const TOPO_BASE: u32 = u32::MAX - 0x1_0000;
 pub const TOPO_MAX: u32 = 0xF000;
@@ -37,13 +41,14 @@ pub const OTHER_LEVEL: u32 = u32::MAX - 3;
 pub const EDITOR_MISC: u32 = u32::MAX - 1;
 
 /// All ranges `[start, end)` in order.
-pub const RANGES: [(&str, u32, u32); 8] = [
+pub const RANGES: [(&str, u32, u32); 9] = [
     ("editor", 0, EDITOR_END),
     ("mass", MASS_BASE, MASS_END),
     ("arch", ARCH_BASE, ARCH_BASE + SPAN),
     ("mep", MEP_BASE, MEP_BASE + SPAN),
     ("comp", COMP_BASE, COMP_BASE + SPAN),
     ("ext", EXT_BASE, EXT_END + 1),
+    ("away", AWAY_BASE, AWAY_BASE + AWAY_SPAN),
     ("topo", TOPO_BASE, TOPO_BASE + TOPO_MAX),
     ("service", SERVICE_BASE, u32::MAX),
 ];
@@ -106,6 +111,21 @@ const _: () = {
     assert!(EXT_STRUCT_REST > EXT_SURFACE_SHELL && EXT_STRUCT_REST < EXT_CORE_BASE);
 };
 
+/// Number of a layered wall while its level is not active; past the range the shared one.
+pub fn away_wall(id: i64) -> u32 {
+    u32::try_from(id).ok().filter(|k| *k < AWAY_SPAN).map_or(OTHER_LEVEL, |k| AWAY_BASE + k)
+}
+
+/// A body of a level that is not active.
+pub fn is_away(e: u32) -> bool {
+    e == OTHER_LEVEL || (AWAY_BASE..AWAY_BASE + AWAY_SPAN).contains(&e)
+}
+
+/// Not an element of the active level or the site: service ids and other levels.
+pub fn is_service(e: u32) -> bool {
+    e >= SERVICE_BASE || is_away(e)
+}
+
 /// Range of an id (name from `RANGES`).
 pub fn range_of(e: u32) -> Option<&'static str> {
     RANGES.iter().find(|r| (r.1..r.2).contains(&e)).map(|r| r.0)
@@ -133,6 +153,16 @@ mod tests {
         for e in [ARCH_BASE, MEP_BASE, COMP_BASE, COMP_BASE + SPAN - 1] {
             assert!(!(EXT_BASE..=EXT_END).contains(&e));
         }
+    }
+
+    #[test]
+    fn walls_of_other_levels_have_numbers_of_their_own() {
+        assert_eq!((away_wall(7), range_of(away_wall(7))), (AWAY_BASE + 7, Some("away")));
+        assert_eq!(AWAY_BASE, ddc_render::anchor::AWAY_BASE);
+        assert_eq!((away_wall(65_535), away_wall(65_536), away_wall(-1)), (AWAY_BASE + 65_535, OTHER_LEVEL, OTHER_LEVEL));
+        assert!(is_away(away_wall(7)) && is_away(OTHER_LEVEL) && is_service(SITE) && is_service(away_wall(7)));
+        assert!(![ARCH_BASE, EXT_END, TOPO_BASE, SITE].into_iter().any(is_away));
+        assert!(!is_service(EXT_END) && !is_service(TOPO_BASE));
     }
 
     #[test]

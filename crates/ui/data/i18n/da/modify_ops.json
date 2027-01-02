@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "Vægge kopieret uden tilknytning til tag, dæk eller niveau, højden bevaret: {n}",
+ "modify_ops.loose_group": "Kopien af gruppen {name} er løse elementer, ikke en gruppe: en del, der også hører til elementer, som ikke blev kopieret, f.eks. en liste over andre vægge, blev ikke kopieret",
  "modify_ops.op.done": "{op}: udført",
+ "modify_ops.loose_copies": "Gruppen {name}: de nye døre og vinduer er løse elementer. Rediger gruppen for at tilføje dem",
  "modify_ops.op.failed": "Handlingen blev ikke anvendt: {why}",
  "modify_ops.op.select_first": "Vælg elementer først",
  "modify_ops.op.nothing_selected": "Intet valgt",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "Vælg en gardinvæg",
  "modify_ops.con.refused": "Redigering annulleret: {why}. Fjern låsen (klik på dens mærke) eller ændr værdien",
  "modify_ops.con.breaks": "redigering bryder begrænsningen",
+ "modify_ops.con.needs_straight": "“{rule}” kræver en ret linje, men {line} ville blive en bue",
+ "modify_ops.con.would_collapse": "{line} ville stå uden længde",
  "modify_ops.con.added": "{title}: tilføjet",
  "modify_ops.con.removed": "Begrænsning fjernet",
  "modify_ops.con.lock_length": "Låsning af længde",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "Snittet er ved en ende: vælg et punkt på linjen",
  "modify_ops.line.bend": "Snittet er ved en bøjning eller på en lodret del",
  "modify_ops.line.mep_joined": "Denne ende er forbundet til forløbet {what}: frigør den først",
- "modify_ops.line.mep_tap": "Forløb {what} forgrener sig fra den del, der ville blive fjernet"
+ "modify_ops.line.mep_tap": "Forløb {what} forgrener sig fra den del, der ville blive fjernet",
+ "modify_ops.line.unite_line": "{what} ligger ikke på samme linje eller cirkel som det første stykke",
+ "modify_ops.line.unite_overlap": "{what} overlapper de andre eller står mellem dem",
+ "modify_ops.line.unite_circle": "Tilsammen ville stykkerne lukke cirklen",
+ "modify_ops.line.unite_type": "{what} har en anden vægtype",
+ "modify_ops.line.unite_height": "{what} har et andet niveau, en anden basis eller højde",
+ "modify_ops.line.unite_side": "{what} har en anden placeringslinje eller hældning, eller lagene vender modsat",
+ "modify_ops.line.unite_top": "Toppen eller opstalten af {what} er formet eller fastgjort anderledes",
+ "modify_ops.line.unite_state": "{what} hører til en anden fase, variant eller gruppe",
+ "modify_ops.line.unite_carries": "{what} har anden armering, andre laster, fundamenter eller lister",
+ "modify_ops.level_ended": "Kommandoen sluttede, fordi en anden etage nu er aktiv"
 }

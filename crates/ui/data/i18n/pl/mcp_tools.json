@@ -7,7 +7,7 @@
  "mcp.check.running": "Sprawdzanie",
  "mcp.check.tip": "Łączy się z tym serwerem tak jak klient AI i mówi, co jest nie tak i co zrobić dalej.",
  "mcp.check.result": "Wynik",
- "mcp.check.ok": "Połączono",
+ "mcp.check.ok": "Serwer odpowiada",
  "mcp.check.bad": "Brak połączenia",
  "mcp.check.mark.ok": "OK",
  "mcp.check.mark.failed": "BŁĄD",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "Nie zapisano jeszcze tokenu dostępu. Włącz tutaj serwer MCP, który go utworzy, a potem skopiuj konfigurację klienta.",
  "mcp.check.next.token_rejected": "Zapisany token nie jest tym, którego używa działający edytor (odnowiony, inny edytor lub starsza wersja). Skopiuj ponownie konfigurację klienta; polecenie ddc mcp stdio samo odczytuje bieżący token.",
  "mcp.check.next.editor_not_taking_calls": "Serwer działa, ale okno edytora nie przyjmuje teraz wywołań: przenieś je na wierzch, zamknij okna dialogowe, poczekaj na zakończenie operacji i sprawdź ponownie.",
- "mcp.check.next.broken": "Serwer odpowiada, ale nie tak, jak oczekiwano: przeczytaj wiersze powyżej, zaktualizuj edytor i spróbuj ponownie."
+ "mcp.check.next.broken": "Serwer odpowiada, ale nie tak, jak oczekiwano: przeczytaj wiersze powyżej, zaktualizuj edytor i spróbuj ponownie.",
+ "mcp.client.label": "Klient AI",
+ "mcp.client.other": "Inny (HTTP)",
+ "mcp.client.run": "Uruchom to w terminalu.",
+ "mcp.client.paste": "Dodaj to do pliku {file}.",
+ "mcp.client.token": "Skopiowany tekst zawiera token dostępu.",
+ "mcp.client.waiting": "Oczekiwanie na pierwsze wywołanie klienta. Uruchom go ponownie po dodaniu ustawień.",
+ "mcp.client.connected": "Połączono: {name}"
 }

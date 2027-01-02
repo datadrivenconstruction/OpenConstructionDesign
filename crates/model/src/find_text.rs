@@ -104,9 +104,27 @@ pub struct ReplaceReport {
     pub invalid: usize,
 }
 
+/// One sign for the spellings a keyboard does not tell apart: the spaces of `1 200 mm`, the minus and
+/// the dashes, the marks of feet and inches, the micro sign.
+fn plain(c: char) -> char {
+    match c {
+        '\u{A0}' | '\u{2007}' | '\u{2009}' | '\u{202F}' => ' ',
+        '\u{2212}' | '\u{2010}'..='\u{2014}' => '-',
+        '\u{2018}' | '\u{2019}' | '\u{2032}' => '\'',
+        '\u{201C}' | '\u{201D}' | '\u{2033}' => '"',
+        '\u{B5}' => '\u{3BC}',
+        c => c,
+    }
+}
+
 fn fold(c: char, match_case: bool) -> char {
+    let c = plain(c);
     if match_case {
         return c;
+    }
+    // the capital has one small letter, the end of a word another
+    if c == '\u{3C2}' {
+        return '\u{3C3}';
     }
     let mut l = c.to_lowercase();
     match (l.next(), l.next()) {
@@ -771,6 +789,27 @@ mod tests {
             ..opts("office")
         };
         assert_eq!(f.m.find_text(&this_level).unwrap().len(), 3);
+    }
+
+    /// Typed on a keyboard, a size is found however a note spells its spaces, dashes and inch marks; the
+    /// range is that of the text itself.
+    #[test]
+    fn a_size_is_found_in_every_spelling() {
+        for (text, query) in [
+            ("width 1\u{202F}200\u{A0}mm", "1 200 mm"),
+            ("level \u{2212}0.300", "-0.300"),
+            ("10\u{2013}12 cm", "10-12"),
+            ("door 3\u{2032}-0\u{2033}", "3'-0\""),
+            ("door 3\u{2019}-0\u{201D}", "3'-0\""),
+            ("foil 200 \u{B5}m", "200 \u{3BC}m"),
+            ("\u{3BF}\u{3B4}\u{3CC}\u{3C2}", "\u{39F}\u{394}\u{38C}\u{3A3}"),
+        ] {
+            let v = find_spans(text, query, false, false);
+            assert_eq!(v.len(), 1, "{query:?} in {text:?}");
+            assert!(text.is_char_boundary(v[0].0) && text.is_char_boundary(v[0].1), "{v:?} in {text:?}");
+        }
+        assert!(find_spans("1200 mm", "1 200 mm", false, false).is_empty(), "another text");
+        assert_eq!(replace_spans("1\u{202F}200 mm", &find_spans("1\u{202F}200 mm", "1 200", true, false), "900"), "900 mm");
     }
 
     #[test]

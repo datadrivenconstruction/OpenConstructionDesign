@@ -1,0 +1,13 @@
+{
+ "cmd.file.own_copy": "In mijn eigen kopie werken…",
+ "cmd.file.own_copy.desc": "Slaat het geopende project op als uw eigen kopie, zodat u kunt werken terwijl anderen het gedeelde bestand gebruiken.",
+ "cmd.file.bring_changes": "Mijn wijzigingen naar gedeeld bestand…",
+ "cmd.file.bring_changes.desc": "Opent het gedeelde bestand en voegt deze kopie erin samen. U ziet eerst een voorbeeld.",
+ "project.own_copy.hint": "In uw eigen kopie kunt u nu werken en uw wijzigingen later in het gedeelde bestand zetten.",
+ "project.changed.title": "Het bestand is door iemand anders gewijzigd",
+ "project.changed.body": "“{name}” is gewijzigd nadat u het hebt geopend. Voeg die versie samen met de uwe, sla op onder een andere naam, of sla de uwe op en bewaar de andere ernaast.",
+ "project.changed.merge": "Andere versie samenvoegen…",
+ "project.changed.beside": "Mijn versie opslaan, andere ernaast bewaren",
+ "project.bring.no_copy": "Sla het project eerst op in een eigen bestand.",
+ "project.bring.pick": "Gedeeld bestand kiezen"
+}

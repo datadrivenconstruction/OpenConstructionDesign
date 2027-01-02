@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "КС нэр",
  "data_export.info.crs_vertical": "Босоо датум",
  "data_export.web.saved": "Татсан: {file}",
- "data_export.web.desktop": "Вебэд одоогоор боломжгүй: ширээний програмыг ашиглана уу"
+ "data_export.web.desktop": "Вебэд одоогоор боломжгүй: ширээний програмыг ашиглана уу",
+ "data_export.links_left": "Холбосон загварууд файлд ороогүй: {names}",
+ "data_export.left.items": "Бичигдээгүй: {what}",
+ "data_export.left.rebar": "Бичигдээгүй арматурын багц: {n}",
+ "data_export.left.cut": "Огтлол бичигдээгүй: {what}",
+ "data_export.left.open": "Бие битүү биш: {what}"
 }

@@ -1,0 +1,13 @@
+{
+ "cmd.file.own_copy": "Work in my own copy…",
+ "cmd.file.own_copy.desc": "Save the open project as your own copy, to edit while others use the shared file.",
+ "cmd.file.bring_changes": "Bring my changes into the shared file…",
+ "cmd.file.bring_changes.desc": "Open the shared file and merge this copy into it. You see a preview first.",
+ "project.own_copy.hint": "In your own copy you can edit now and bring your changes into the shared file later.",
+ "project.changed.title": "The file was changed by someone else",
+ "project.changed.body": "“{name}” was changed after you opened it. Merge that version into yours, save under another name, or save yours and keep theirs beside it.",
+ "project.changed.merge": "Merge their version…",
+ "project.changed.beside": "Save mine, keep theirs beside it",
+ "project.bring.no_copy": "Save the project to a file of your own first.",
+ "project.bring.pick": "Choose the shared file"
+}

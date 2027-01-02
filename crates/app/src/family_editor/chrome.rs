@@ -87,7 +87,7 @@ pub fn picker(
     let mut changed = false;
     crate::ui_kit::column(ui, |ui| {
         caption(ui, th, title);
-        changed = widgets::field::dropdown_h(ui, th, id, &mut cur, &refs, None, None).changed();
+        changed = ddc_ui::widgets::field::in_row_named(title, || widgets::field::dropdown_h(ui, th, id, &mut cur, &refs, None, None)).changed();
     });
     changed.then_some(cur)
 }

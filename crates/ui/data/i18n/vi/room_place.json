@@ -4,5 +4,13 @@
  "room_place.placed": "Đã đặt phòng: {n}. Vùng đã có phòng: {m}. Đã bỏ qua vòng hở: {k}",
  "room_place.all_had": "Chưa đặt gì: cả {m} vùng khép kín đều đã có phòng. Đã bỏ qua vòng hở: {k}",
  "room_place.none": "Chưa đặt gì: cao độ không có vùng tường khép kín",
- "room_place.none_open": "Chưa đặt gì: cao độ không có vùng tường khép kín. Đã bỏ qua vòng hở: {k}"
+ "room_place.none_open": "Chưa đặt gì: cao độ không có vùng tường khép kín. Đã bỏ qua vòng hở: {k}",
+ "room_number.along": "Đánh số theo đường đi",
+ "room_number.hint": "Nhấp vào các phòng theo thứ tự rồi nhấn Enter",
+ "room_number.done": "Số phòng đã đánh số: {n}",
+ "room_number.none": "Đường đi không vào phòng nào",
+ "room_number.first": "Số đầu tiên phải kết thúc bằng chữ số, ví dụ A-01.",
+ "room_number.per_level": "Duy nhất theo tầng",
+ "room.close_gap": "Đóng khe hở",
+ "room.close_gap_tip": "Thêm đường phân chia phòng tại đây"
 }

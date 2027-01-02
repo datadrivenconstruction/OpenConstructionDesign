@@ -18,5 +18,7 @@
  "requant.recalc": "Räkna om",
  "requant.moved": "Flyttade element: {n}",
  "requant.old.curtain": "Gardinväggar visar redan de nya värdena; “Räkna om” visar vad som har ändrats.",
+ "requant.old.steel": "Stålelement visar redan vikterna från profiltabellerna.",
+ "requant.old.steel_kept": "Stålvikterna räknades inte om och är fortfarande den äldre versionens.",
  "requant.totals": "Summor före och efter"
 }

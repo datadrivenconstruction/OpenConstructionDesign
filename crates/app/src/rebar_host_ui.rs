@@ -48,16 +48,13 @@ enum Out {
     Cancel,
 }
 
-/// Bar sets of the plan and 3D selection.
-fn selected(app: &EditorApp) -> Vec<i64> {
+/// Bar sets selected in the views on screen.
+pub(crate) fn selected(app: &EditorApp) -> Vec<i64> {
     let plan = app.ed.selection.iter().filter_map(|s| match *s {
         Sel::Ext(EXT_REBAR, id) => Some(id),
         _ => None,
     });
-    let in3d = app
-        .view
-        .e3
-        .sel
+    let in3d = crate::view_cmds::sel_3d(app)
         .iter()
         .filter(|t| t.cat == Cat::Ext(EXT_REBAR))
         .map(|t| t.id);
@@ -148,7 +145,7 @@ fn blocks(ru: bool, m: &Model, sets: &[(i64, String, i64)], hosts: &[(String, i6
 fn bar(ctx: &egui::Context, ru: bool, n: usize, hosts: &[(String, i64)], why: &Blocks) -> Out {
     let mut out = Out::Wait;
     let (can_move, can_copy) = (why.to_move.is_none(), why.to_copy.is_none());
-    if !ctx.wants_keyboard_input() {
+    if !crate::shell::pane_focus::keys_taken(ctx) {
         let key = |m, k| ctx.input_mut(|i| i.consume_key(m, k));
         if key(egui::Modifiers::NONE, egui::Key::Escape) {
             out = Out::Cancel;
@@ -360,6 +357,38 @@ mod tests {
         assert!(!armed());
         assert!(f.app.ed.status.is_some());
         assert_eq!(f.app.ed.undo_len(), n);
+    }
+
+    #[test]
+    fn bars_selected_in_plan_are_deleted() {
+        let mut f = fx();
+        f.app.ed.selection = vec![Sel::Ext(EXT_REBAR, f.set)];
+        assert!(f.app.run("str.rebar_delete"));
+        assert_eq!(on(&f.app, f.beam), 0, "{:?}", f.app.ed.status);
+    }
+
+    #[test]
+    fn bars_left_selected_in_a_hidden_3d_view_are_not_deleted() {
+        use crate::edit3d::pick::Target;
+        let mut f = fx();
+        let mut spec = f.app.ed.model.rebar_set(f.set).unwrap().unwrap();
+        spec.host = f.far;
+        let other = f.app.ed.model.add_rebar_sets(&[spec]).unwrap()[0];
+        f.app.ed.reload().unwrap();
+        f.app.view.e3.sel = vec![Target::new(Cat::Ext(EXT_REBAR), f.set)];
+        f.app.ed.selection = vec![Sel::Ext(EXT_REBAR, other)];
+        f.app.view3d = true;
+        assert_eq!(selected(&f.app), [other, f.set], "3D on screen: both picks count");
+        // the plan alone, as the frame after the switch leaves it
+        f.app.view3d = false;
+        crate::view_cmds::note_rects(egui::Rect::EVERYTHING, egui::Rect::NOTHING);
+        assert!(f.app.run("str.rebar_delete"));
+        assert_eq!((on(&f.app, f.beam), on(&f.app, f.far)), (1, 0), "{:?}", f.app.ed.status);
+        // beside the plan 3D is on screen too
+        crate::view_cmds::note_rects(egui::Rect::EVERYTHING, egui::Rect::EVERYTHING);
+        f.app.ed.selection.clear();
+        assert_eq!(selected(&f.app), [f.set]);
+        crate::view_cmds::note_rects(egui::Rect::NOTHING, egui::Rect::NOTHING);
     }
 
     #[test]

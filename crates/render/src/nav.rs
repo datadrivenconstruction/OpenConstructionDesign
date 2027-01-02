@@ -110,6 +110,12 @@ impl OrbitCamera {
         self.target = Vec3::new(e.x, e.y, floor + EYE_HEIGHT) - self.back() * self.distance;
     }
 
+    /// Puts the eye of a walker over the point `floor`, with a level view in the same direction.
+    pub fn stand_on(&mut self, floor: Vec3) {
+        self.pitch = 0.0;
+        self.target = floor + Vec3::Z * EYE_HEIGHT - self.back() * self.distance;
+    }
+
     /// Walk/fly step: `m` — input axes (−1…1), speed in m/s, `dt` in s. When walking,
     /// forward motion is horizontal (eye level does not change except for "up/down").
     pub fn walk(&mut self, m: Move, speed: f32, dt: f32, fly: bool) {
@@ -182,6 +188,14 @@ impl Transition {
     /// A turn around `p`, which stands still in the picture from the first frame to the last.
     pub fn turn(from: Pose, to: Pose, p: Vec3, dur: f32) -> Self {
         Self { about: Some(p), ..Self::new(from, turned_about(&from, to, p), dur) }
+    }
+    /// The same way in a scene measured from a height `dz` above the former one.
+    pub fn lower(&mut self, dz: f32) {
+        self.from.target.z -= dz;
+        self.to.target.z -= dz;
+        if let Some(p) = &mut self.about {
+            p.z -= dz;
+        }
     }
     /// Pose after step `dt`; `true` — the transition is finished.
     pub fn step(&mut self, dt: f32) -> (Pose, bool) {

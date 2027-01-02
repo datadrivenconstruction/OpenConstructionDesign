@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "停止",
  "sheets.print.build_stopped": "页面生成已停止",
  "sheets.print.retry": "重新生成",
- "sheets.print.build_failed": "无法生成预览"
+ "sheets.print.build_failed": "无法生成预览",
+ "sheets.print.not_to_scale": "未按比例",
+ "sheets.print.fitted": "已按 {pct} % 适应 {paper}：无法在此打印件上按图纸所注比例量取尺寸。",
+ "sheets.print.tiles": "保持 100 %，分成多页",
+ "sheets.print.tiled": "按 100 %：{paper} 共 {n} 页，重叠 {mm} 毫米。",
+ "sheets.print.own_paper": "按图纸幅面打印",
+ "sheets.print.ink": "颜色",
+ "sheets.print.ink_grey": "灰度",
+ "sheets.print.ink_black": "黑白"
 }

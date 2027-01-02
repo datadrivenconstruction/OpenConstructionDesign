@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Vis rom i 3D",
  "plan.hud.axes_tip": "Hold {key} for å vise fulle akser",
  "status.axes_full.on": "Fulle akser på",
- "status.axes_full.off": "Fulle akser av"
+ "status.axes_full.off": "Fulle akser av",
+ "status.snaps.on": "Objektfangst på",
+ "status.snaps.off": "Objektfangst av"
 }

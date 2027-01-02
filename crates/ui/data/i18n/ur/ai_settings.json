@@ -1,7 +1,7 @@
 {
  "ai.settings.num_bad": "عدد نہیں۔ 0.5 جیسا لکھیں۔",
  "ai.settings.num_comma": "اعشاریہ کے لیے نقطہ استعمال کریں، جیسے 0.5۔",
- "ai.settings.num_negative": "عدد منفی نہیں ہو سکتا۔",
+ "ai.settings.num_negative": "عدد منفی نہیں ہو سکتا۔ صفر یا اس سے زیادہ لکھیں۔",
  "ai.settings.unit_money": "کرنسی",
  "ai.settings.unit_tokens": "ٹوکن",
  "ai.settings.unit_secs": "سیکنڈ",

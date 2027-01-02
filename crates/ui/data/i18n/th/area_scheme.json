@@ -12,5 +12,6 @@
  "area_scheme.empty": "ยังไม่มีพื้นที่ในชั้นนี้ วาดพื้นที่แรกได้เลย",
  "hint.scheme_area.first": "จุดแรกของเส้นขอบพื้นที่",
  "hint.scheme_area.pick": "คลิกภายในแนวผนังปิดเพื่อสร้างพื้นที่",
- "tool.scheme_area": "พื้นที่ในผัง"
+ "tool.scheme_area": "พื้นที่ในผัง",
+ "area_scheme.not_counted": "ไม่นับ (ลานโล่ง ช่องเปิด)"
 }

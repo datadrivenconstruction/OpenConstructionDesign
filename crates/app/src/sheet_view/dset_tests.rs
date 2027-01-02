@@ -15,6 +15,28 @@ fn editor(floors: usize) -> Editor {
     ed
 }
 
+/// The preview comes from another thread: the window keeps its height when it arrives.
+#[test]
+fn the_preview_takes_the_same_room_before_and_after_it_is_there() {
+    let ctx = ddc_ui::theme::headless_ctx();
+    let rows = |n: usize| Some(Ok(("line".to_string(), (0..n).map(|k| (k.to_string(), "Plan".to_string())).collect())));
+    let heights: Vec<f32> = [None, rows(1), rows(60), Some(Err("no levels".to_string()))]
+        .iter()
+        .map(|p| {
+            let mut h = 0.0;
+            for _ in 0..2 {
+                let _ = ctx.run(egui::RawInput::default(), |c| {
+                    egui::CentralPanel::default().show(c, |ui| {
+                        h = ui.scope(|ui| super::dset::preview_ui(ui, false, p.as_ref())).response.rect.height();
+                    });
+                });
+            }
+            h
+        })
+        .collect();
+    assert!(heights[0] > 50.0 && heights.iter().all(|h| (h - heights[0]).abs() < 0.5), "{heights:?}");
+}
+
 #[test]
 fn default_dialog_asks_for_everything_on_gost() {
     let o = DsetDialog::default().options();
@@ -329,6 +351,35 @@ fn the_check_names_a_table_that_lies_on_another() {
     }
 }
 
+/// A stair 3.06 m high keeps its tread of 0.3 m and cannot be built: the row of the check leads to it.
+#[test]
+fn a_row_of_the_check_leads_to_the_stair_that_cannot_be_built() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let z = ed.elevation;
+    let top = ed.model.add_level("Top", z + 2.9).unwrap();
+    let spec = ddc_model::StairSpec { tread: Some(0.3), ..ddc_model::StairSpec::straight(ed.level, top, (40.0, 30.0), 0.0) };
+    let stair = ed.model.add_stair(&spec).unwrap();
+    ed.model.update_level(top, "Top", z + 3.06).unwrap();
+    let sheet = ed.model.add_sheet(&ddc_model::SheetDef::new("1", "Plan")).unwrap();
+    let view = ddc_model::ViewRef::Plan { level: ed.level, cut: ddc_model::DEFAULT_CUT };
+    ed.model
+        .add_viewport(&ddc_model::ViewportDef { sheet, view, scale: 50.0, center: (170.0, 170.0), crop: None, title: String::new() })
+        .unwrap();
+    ed.reload().unwrap();
+    let r = audit_drawings(&ed, &[sheet], Lang::En, &mut |_, _| true).unwrap();
+    let mut rows = super::dset::found_of(&r, Lang::En);
+    rows.retain(|f| f.1.is_some());
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!(rows[0].1, Some(("stair", stair)));
+    assert!(rows[0].0.contains(&format!("Stair #{stair}: ")), "{rows:?}");
+    let mut a = EditorApp::new(ed, None, "test".into());
+    a.plan.center = ddc_geom::v2(-50.0, -50.0);
+    a.show_warning("stair", stair);
+    assert_eq!(a.ed.selection, vec![crate::editor::structx::sel("stair", stair).unwrap()]);
+    let c = a.plan.center;
+    assert!((40.0..=44.4).contains(&c.x) && (29.0..=31.5).contains(&c.y), "plan not on the stair: {c:?}");
+}
+
 /// The dialog's Apply lays the set out off the UI thread: the call is back at once and the task
 /// card shows it; done, the set is written in one undo step; cancelled, the model is as it was.
 #[test]
@@ -425,4 +476,117 @@ fn a_printed_schedule_is_numbered_and_holds_what_the_model_has() {
             assert!(!t.header.iter().any(|h| h == gone), "{key}: {:?}", t.header);
         }
     }
+}
+
+/// The words on sheet `id` as the canvas draws it.
+fn words(ed: &Editor, id: i64) -> Vec<String> {
+    let c = compose_doc(ed, id).unwrap();
+    let all = c.drawing.marks.into_iter();
+    all.filter_map(|(_, m)| match m {
+        io::Mark::Text { s, .. } => Some(s),
+        _ => None,
+    })
+    .collect()
+}
+
+/// From a model to the handed-over files, then a changed plan and a second issue.
+#[test]
+fn a_drawing_set_is_made_issued_changed_and_issued_again() {
+    let mut ed = editor(2);
+    ed.model
+        .sql()
+        .execute("INSERT INTO prop(kind, ref, key, value, unit) VALUES ('project_info', 0, 'client', 'Acme', '')", [])
+        .unwrap();
+    let options = || DsetDialog::default().options();
+    let ids = build_drawing_set(&mut ed, options(), Lang::En).unwrap();
+    let sheets = ed.model.sheets().unwrap();
+    let numbers: std::collections::BTreeSet<&str> = sheets.iter().map(|s| s.1.number.as_str()).collect();
+    assert_eq!(numbers.len(), sheets.len(), "numbers are unique");
+    let cover = ids.iter().copied().find(|i| {
+        ed.model.schedule_places(*i).unwrap().iter().any(|p| p.1.schedule.starts_with(io::SHEET_LIST))
+    });
+    let cover = cover.expect("a sheet with the list of drawings");
+    let plans: std::collections::BTreeSet<String> = sheets
+        .iter()
+        .filter(|s| s.1.fields.get(ddc_model::DSET_FIELD).is_some_and(|k| k.starts_with("plan:")))
+        .flat_map(|s| ed.model.viewports(s.0).unwrap())
+        .map(|v| format!("{}", v.1.scale))
+        .collect();
+    assert_eq!(plans.len(), 1, "plans of all levels at one scale: {plans:?}");
+    assert!(levels_off_sheets(&ed).is_empty());
+    for id in &ids {
+        assert!(words(&ed, *id).iter().any(|w| w.contains("Acme")), "the project data is on every title block");
+    }
+    let rev = |d: &str| Revision { mark: String::new(), date: "01.02.27".into(), description: d.into(), author: "AB".into() };
+    ed.model.issue_revision(&ids, &rev("First issue")).unwrap();
+    assert!(doc_pdf(&ed, &ids).unwrap().starts_with(b"%PDF"));
+    assert_eq!(io::model_to_dwg(&ed.model, sheets.clone()).unwrap().sheets, sheets.len());
+
+    // a new floor: no sheet shows it until the set is run again
+    ed.level = ed.model.add_level("Added", 30.0).unwrap();
+    ed.reload().unwrap();
+    crate::modify_tools::ann_edit::tests::room_with_tag(&mut ed);
+    assert_eq!(levels_off_sheets(&ed), ["Added"]);
+    let again = build_drawing_set(&mut ed, options(), Lang::En).unwrap();
+    assert!(levels_off_sheets(&ed).is_empty());
+    ed.model.issue_revision(&again, &rev("Second issue")).unwrap();
+    assert_eq!(ed.model.revisions(cover).unwrap().len(), 2, "the first issue stays on the sheet");
+    let listed = words(&ed, cover);
+    for (id, def) in ed.model.sheets().unwrap() {
+        assert!(listed.contains(&def.number), "sheet {id} {} is not in the list of drawings", def.number);
+    }
+}
+
+#[test]
+fn the_drawing_set_window_leads_to_the_project_data() {
+    with(|s| *s = Sheets::default());
+    let ctx = ddc_ui::theme::headless_ctx();
+    let mut d = DsetDialog::default();
+    let mut time = 0.0;
+    let mut frame = |events: Vec<egui::Event>| {
+        time += 0.05;
+        let screen_rect = Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(600.0, 1600.0)));
+        let full = ctx.run(egui::RawInput { screen_rect, time: Some(time), events, ..Default::default() }, |c| {
+            egui::CentralPanel::default().show(c, |ui| d.controls(ui, false));
+        });
+        full.shapes
+            .into_iter()
+            .filter_map(|c| match &c.shape {
+                egui::Shape::Text(t) => Some((t.galley.text().to_string(), c.shape.visual_bounding_rect().center())),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    frame(vec![]);
+    let seen = frame(vec![]);
+    let words = msg(false, "sheets.project.open", &[]);
+    let at = seen.iter().find(|t| t.0 == words).expect("the button").1;
+    let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+    frame(vec![egui::Event::PointerMoved(at)]);
+    frame(vec![button(true)]);
+    frame(vec![button(false)]);
+    assert!(with(|s| s.open_project));
+}
+
+/// The second project is as fresh as the first: its change head says nothing.
+#[test]
+fn a_set_started_in_another_project_leaves_this_one_unchanged() {
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    use std::time::Duration;
+    let mut a = EditorApp::new(editor(2), None, "test".into());
+    let go = Arc::new(AtomicBool::new(false));
+    crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+    assert!(super::dset::start_drawing_set(&mut a, DsetDialog::default().options(), 0));
+    a.ed.replace_model(editor(2).model).unwrap();
+    let before = (a.ed.model.content_hash().unwrap(), a.ed.model.sheets().unwrap().len(), a.ed.undo_len());
+    go.store(true, Relaxed);
+    for _ in 0..60_000 {
+        if a.export_job.is_none() {
+            break;
+        }
+        crate::export_job::pump(&mut a);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert!(a.export_job.is_none());
+    assert_eq!((a.ed.model.content_hash().unwrap(), a.ed.model.sheets().unwrap().len(), a.ed.undo_len()), before);
 }

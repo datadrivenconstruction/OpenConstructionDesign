@@ -307,6 +307,20 @@ pub const OS_CHORDS: [&str; 4] = ["Alt+F4", "Alt+Tab", "Ctrl+Alt+Delete", "Ctrl+
 /// Chords a browser tab keeps for itself (shown struck through there), see [`Shortcut::page_reserved`].
 pub const PAGE_CHORDS: [&str; 6] = ["Ctrl+N", "Ctrl+T", "Ctrl+W", "Ctrl+Tab", "Ctrl+PageUp", "Ctrl+PageDown"];
 
+/// The key of a press in a page, and whether it was read from the key's place: a layout that writes
+/// other letters gives no key the editor knows, and the desktop then takes the place.
+pub fn page_key(key: &str, code: &str) -> Option<(egui::Key, bool)> {
+    if let Some(k) = egui::Key::from_name(key) {
+        return Some((k, false));
+    }
+    // "Dead", "Process" and "Unidentified" are names, not what a key writes
+    if key.chars().count() != 1 {
+        return None;
+    }
+    let at = code.strip_prefix("Key").or_else(|| code.strip_prefix("Digit"))?;
+    egui::Key::from_name(at).map(|k| (k, true))
+}
+
 /// Whether a page must keep this press from the browser: it is a chord of the editor, and the browser
 /// would also search, print or open its history. Copy, cut and paste stay with the browser, which
 /// tells the page about them; Ctrl+Alt is AltGr, it types letters.
@@ -598,6 +612,24 @@ mod tests {
         let mut u = UserKeys::default();
         u.resolve(&b, "mod.move", "app.palette", "Ctrl+K", Resolution::Keep);
         assert_eq!(u, UserKeys::default());
+    }
+
+    #[test]
+    fn a_page_reads_a_key_by_its_place_under_another_alphabet() {
+        use egui::Key::*;
+        for (key, code, want) in [
+            ("\u{44f}", "KeyZ", Some((Z, true))),
+            ("\u{3c8}", "KeyC", Some((C, true))),
+            ("\u{e9}", "Digit2", Some((Num2, true))),
+            ("z", "KeyY", Some((Z, false))),
+            ("Escape", "Escape", Some((Escape, false))),
+            ("Dead", "KeyE", None),
+            ("Process", "KeyA", None),
+            ("Shift", "ShiftLeft", None),
+            ("\u{436}", "Semicolon", None),
+        ] {
+            assert_eq!(page_key(key, code), want, "{key} {code}");
+        }
     }
 
     #[test]

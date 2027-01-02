@@ -50,6 +50,7 @@
  "geom.top_reset": "Înălțime setată: partea superioară înclinată a devenit plană · Ctrl+Z o restabilește",
  "geom.mesh_not_prism": "Înălțimea nu poate fi editată: întinderea acestei forme ar deforma-o. Faceți-o editabilă sau folosiți uneltele de plasă.",
  "geom.make_editable": "Fă editabil",
+ "geom.from_shape": "Acest element este o formă finită, fără dimensiuni de tip sau de straturi. Pentru a schimba dimensiunile, alegeți „{cmd}”.",
  "geom.make_editable_tip": "Adaugă un element nativ când plasa este recunoscută cu încredere; plasa rămâne, dacă nu a fost aleasă opțiunea Înlocuiește plasele din fereastra de conversie. Ctrl+Z anulează.",
  "geom.converted": "Transformat într-un element editabil · Ctrl+Z anulează",
  "geom.no_fit": "Nicio potrivire sigură cu un element nativ: nimic nu a fost modificat. Verificați în fereastra de conversie.",

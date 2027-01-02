@@ -30,7 +30,7 @@
  "ai.settings.discard": "Verwerfen",
  "ai.settings.spent_reset": "Zurücksetzen",
  "ai.settings.consent_grant": "Diesem Projekt das Senden an {host} erlauben",
- "cmd.ai.limits.unlimited": "KI: keine Grenzen für einen Durchgang",
+ "cmd.ai.limits.unlimited": "KI-Limits aufheben",
  "cmd.ai.limits.unlimited.desc": "Hebt Schritte, Werkzeugaufrufe, Tokens, Zeit und Planumfang für dieses Projekt auf. Ein Kostenlimit und die Bestätigung von Massenlöschungen bleiben.",
  "cmd.ai.limits.large": "KI: große Grenzen",
  "cmd.ai.limits.large.desc": "Erhöht die Grenzen eines Durchgangs für große Modelle und große Pläne.",

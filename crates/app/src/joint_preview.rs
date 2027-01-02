@@ -295,7 +295,7 @@ impl JointPreview {
 
     /// Esc over a view puts the saved position back; a pull keeps Esc for itself.
     pub fn esc(&mut self, ui: &egui::Ui) {
-        if self.changed() && self.active.is_none() && !ui.ctx().wants_keyboard_input() && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+        if self.changed() && self.active.is_none() && !crate::shell::pane_focus::keys_taken(ui.ctx()) && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             self.reset();
         }
     }

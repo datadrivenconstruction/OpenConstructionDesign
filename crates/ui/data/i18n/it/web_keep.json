@@ -1,10 +1,16 @@
 {
  "web_keep.title": "Il suo lavoro è ancora qui",
- "web_keep.body": "Questo browser ha conservato il lavoro non salvato delle {time}. È rimasto su questo computer e non è stato inviato da nessuna parte.",
+ "web_keep.body": "Questo browser ha conservato il lavoro ({time}). È rimasto su questo computer e non è stato inviato da nessuna parte. Se lo hai già in un file, scegli \"{discard}\" e non verrà più proposto.",
  "web_keep.open": "Apri",
  "web_keep.discard": "Scarta",
  "web_keep.full": "Nel browser non c'è spazio per una copia del lavoro. Salvi il file.",
  "web_keep.refused": "Questo browser non conserva copie del lavoro (finestra privata o archiviazione bloccata). Salvi il file.",
  "web_keep.damaged": "Impossibile aprire la copia conservata.",
- "web_keep.newer": "Questa copia è di una versione più recente e viene conservata. Ricarichi la pagina per aprirla."
+ "web_keep.damaged_next": "Impossibile aprire la copia conservata. Aprire una copia salvata precedente.",
+ "web_keep.newer": "Questa copia è di una versione più recente e viene conservata. Ricarichi la pagina per aprirla.",
+ "web_keep.raw": "La copia di {time} è danneggiata. Scaricala se vuoi conservarla.",
+ "web_keep.sure": "Eliminare definitivamente questa copia? Non potrà essere recuperata.",
+ "web_keep.gone": "Il browser era pieno. Per fare spazio sono state rimosse copie di lavoro già scaricato: {time}.",
+ "web_keep.aged": "La copia di {time} è di una versione più recente e ha più di 30 giorni. Ricarica la pagina per aprirla oppure scaricala.",
+ "web_keep.limit": "Se la lasci qui, verrà eliminata dopo altri 30 giorni."
 }

@@ -13,7 +13,7 @@
  "versions.list_failed": "ورژنز پڑھے نہیں جا سکے: {e}",
  "versions.newest": "{time} (تازہ ترین)",
  "versions.no_elements": "کوئی عنصر نہیں",
- "versions.not_found": "وہ ورژن اب محفوظ نہیں",
+ "versions.not_found": "وہ ورژن اب محفوظ نہیں۔ کوئی دوسرا ورژن منتخب کریں۔",
  "versions.pair": "{newer} کا {older} سے موازنہ",
  "versions.reading": "محفوظ ورژنز پڑھے جا رہے ہیں…",
  "versions.restore": "بحال کریں",

@@ -153,6 +153,59 @@ pub enum LineClass {
     Beyond,
     /// Above the cut plane, inside the view range: drawn dashed.
     Overhead,
+    /// Stand-in of a stair or ramp that cannot be built: dashed and crossed, on a layer of its own.
+    Unbuilt,
+}
+
+/// Element, outlines in plan, bottom and top of the stand-in of one that cannot be built.
+pub(crate) type StandIn = (i64, Vec<Vec<ddc_geom::V2>>, [f64; 2]);
+
+/// Sides and diagonals of the stand-in outlines of a stair or ramp that cannot be built.
+pub fn stand_in_lines(rings: &[Vec<ddc_geom::V2>]) -> Vec<(ddc_geom::V2, ddc_geom::V2)> {
+    let mut out = vec![];
+    for r in rings {
+        let n = r.len();
+        out.extend((0..n).map(|k| (r[k], r[(k + 1) % n])));
+        if n >= 4 {
+            out.extend([(r[0], r[n / 2]), (r[n / 4], r[n / 4 + n / 2])]);
+        }
+    }
+    out
+}
+
+pub(crate) fn unbuilt_edges(table: &'static str, element: i64, rings: &[Vec<ddc_geom::V2>]) -> Vec<ViewPrim> {
+    let edge = |(a, b): (ddc_geom::V2, ddc_geom::V2)| ViewPrim::Edge {
+        table,
+        element,
+        class: LineClass::Unbuilt,
+        a: (a.x, a.y),
+        b: (b.x, b.y),
+    };
+    stand_in_lines(rings).into_iter().map(edge).collect()
+}
+
+/// How far under its base a section draws a stand-in whose top lies lower, m.
+const STAND_IN_DROP: f64 = 1.0;
+
+impl Model {
+    /// Stairs and ramps that cannot be built where the section line from `o` along `u` crosses them:
+    /// a crossed frame between their two ends, in section coordinates.
+    pub(crate) fn unbuilt_cuts(&self, o: ddc_geom::V2, u: ddc_geom::V2) -> Result<Vec<ViewPrim>, Error> {
+        let mut out = vec![];
+        for (table, all) in [("stair", crate::stairs::unbuilt(&self.db)?), ("ramp", crate::ramps::unbuilt(&self.db)?)] {
+            for (id, rings, [z0, z1]) in all {
+                // a top far down would stretch the view to its height
+                let z1 = z1.max(z0 - STAND_IN_DROP);
+                for r in &rings {
+                    for (s0, s1) in ddc_geom::section::line_intervals(std::slice::from_ref(r), o, u) {
+                        let frame = vec![v2(s0, z0), v2(s1, z0), v2(s1, z1), v2(s0, z1)];
+                        out.extend(unbuilt_edges(table, id, &[frame]));
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -350,7 +403,7 @@ const STOREY: f64 = 1.5;
 
 /// Lower levels with a wall that reaches above the world height `z`, with their elevations.
 /// A wall with a top profile reaches as high as the highest point of the profile.
-fn levels_below_through(db: &rusqlite::Connection, elev: f64, z: f64) -> Result<Vec<(i64, f64)>, Error> {
+pub(crate) fn levels_below_through(db: &rusqlite::Connection, elev: f64, z: f64) -> Result<Vec<(i64, f64)>, Error> {
     let mut st = db.prepare_cached(
         "SELECT l.id, l.elevation, l.elevation + w.base_offset, w.height, w.top_profile FROM level l \
          JOIN wall w ON w.level=l.id WHERE l.elevation <= ?1 AND (l.elevation + w.base_offset + w.height > ?2 \
@@ -498,10 +551,48 @@ impl Model {
     /// A level plan: sections of walls cut by the section plane, with gaps at openings,
     /// door/window symbols, room tags, axes, dimension chains along the outer walls.
     pub fn plan_view(&self, spec: &PlanViewSpec) -> Result<PlanView, Error> {
-        self.kept_view(crate::changes::Drawn::Plan, || format!("{spec:?}"), || self.draw_plan(spec))
+        self.kept_view(crate::changes::Drawn::Plan, || format!("{spec:?}"), || self.draw_plan(spec, false))
     }
 
-    fn draw_plan(&self, spec: &PlanViewSpec) -> Result<PlanView, Error> {
+    /// What the plan of `level` cut at `cut_height` shows of the walls of lower levels that reach
+    /// over the plane, with their doors and windows: the same lines `plan_view` has.
+    pub fn walls_through(&self, level: i64, cut_height: f64) -> Result<Vec<ViewPrim>, Error> {
+        use rusqlite::OptionalExtension as _;
+        let elev: Option<f64> =
+            self.db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| r.get(0)).optional()?;
+        let Some(elev) = elev.filter(|_| cut_height.is_finite()) else {
+            return Ok(vec![]);
+        };
+        if levels_below_through(&self.db, elev, elev + cut_height)?.is_empty() {
+            return Ok(vec![]);
+        }
+        let spec = PlanViewSpec { level, cut_height, grids: vec![] };
+        let v = self.kept_view(crate::changes::Drawn::Plan, || format!("through {spec:?}"), || self.draw_plan(&spec, true))?;
+        Ok(v.prims)
+    }
+
+    /// The rooms of a level that a view filter or an override gives a fill colour.
+    fn painted_rooms(&self, level: i64) -> Result<Vec<ViewPrim>, Error> {
+        let paint = self.view_paint(crate::phases::ViewKey::Plan(level))?;
+        let mut st = self.db.prepare("SELECT id FROM room WHERE level=?1 ORDER BY id")?;
+        let ids: Vec<i64> = st.query_map([level], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        let mut out = vec![];
+        for id in ids {
+            let Some((e, fill)) = paint.elem("room", id).and_then(|e| Some((e, e.over.fill?))) else { continue };
+            let Some(q) = self.room_quantities(id)?.filter(|_| !e.hidden) else { continue };
+            // paper has no transparency here: the colour is paled towards white instead
+            let t = u32::from(e.over.transparency.unwrap_or(0).min(100));
+            let rgb = [16, 8, 0].map(|k| {
+                let c = (fill >> k) & 0xFF;
+                (c + (255 - c) * t / 100) as u8
+            });
+            out.push(ViewPrim::AreaFill { room: id, rgb, rings: q.rings });
+        }
+        Ok(out)
+    }
+
+    /// `through`: only the walls of lower levels.
+    fn draw_plan(&self, spec: &PlanViewSpec, through: bool) -> Result<PlanView, Error> {
         let tol = Tol::default();
         let db = &self.db;
         let elev: f64 = db
@@ -516,13 +607,18 @@ impl Model {
         }
         // the level's own walls, then those of lower levels: of these only what the plane cuts
         let z = elev + spec.cut_height;
-        let mut sets = vec![(load_walls_at(db, spec.level, elev, tol, Some(spec.cut_height))?, spec.cut_height)];
+        let mut sets = vec![];
+        if !through {
+            sets.push((load_walls_at(db, spec.level, elev, tol, Some(spec.cut_height))?, spec.cut_height));
+        }
         for (l, e) in levels_below_through(db, elev, z)? {
             sets.push((load_walls_at(db, l, e, tol, Some(z - e))?, z - e));
         }
         let mut prims = vec![];
         // an area plan: the rooms filled by their DIN 277 category, under everything else
-        if self.is_area_plan(spec.level)? {
+        if through {
+            // the areas belong to the level itself
+        } else if self.is_area_plan(spec.level)? {
             for r in self.area_rooms(Some(spec.level))? {
                 if let (Some(c), false) = (r.cat, r.rings.is_empty()) {
                     prims.push(ViewPrim::AreaFill { room: r.room, rgb: c.rgb(), rings: r.rings });
@@ -533,15 +629,20 @@ impl Model {
             for a in self.scheme_areas(&s, spec.level)? {
                 prims.push(ViewPrim::AreaFill { room: 0, rgb: a.rgb, rings: a.rings });
             }
+        } else {
+            prims.extend(self.painted_rooms(spec.level)?);
         }
         let mut ops_all: Vec<(usize, OpRow)> = vec![];
         let mut op_st = db.prepare(
             "SELECT id,along,width,sill,height,kind,swing_side,swing_hinge FROM opening WHERE wall=?1 ORDER BY along, id",
         )?;
+        let off_cut = self.openings_off_cut(spec.level, spec.cut_height)?;
+        let double_from = self.detail_rules()?.door_double_from;
+        let (phases, shown) = (self.phase_index()?, self.view_phase(crate::phases::ViewKey::Plan(spec.level))?);
         let hosts: std::collections::HashSet<i64> =
             self.host_cuts()?.into_iter().filter(|h| h.1 == "wall").map(|h| h.2).collect();
         let all = sets.iter().enumerate().flat_map(|(s, ((walls, joined, crossed), cut))| {
-            walls.iter().enumerate().map(move |(i, w)| (i, w, joined, &crossed[i], *cut, s == 0))
+            walls.iter().enumerate().map(move |(i, w)| (i, w, joined, &crossed[i], *cut, s == 0 && !through))
         });
         for (i, w, joined, crossed, cut_height, own) in all {
             ddc_geom::cancel::check().map_err(|_| Error::Cancelled)?;
@@ -583,10 +684,9 @@ impl Model {
                     })
                 })?
                 .collect::<Result<_, _>>()?;
-            let cut: Vec<OpRow> = ops
-                .into_iter()
-                .filter(|o| rel >= o.sill && rel < o.sill + o.height)
-                .collect();
+            let (cut, uncut): (Vec<OpRow>, Vec<OpRow>) =
+                ops.into_iter().partition(|o| rel >= o.sill && rel < o.sill + o.height);
+            let uncut = uncut.iter().filter(|o| own && off_cut.contains(&o.id));
             // cut by a placed component: the section of the cut body, not the rectangles
             let holed = match hosts.contains(&w.id) {
                 true => self.cut_section_layers("wall", w.id, z)?,
@@ -649,8 +749,23 @@ impl Model {
                             }
                         }
                     }
+                    // a niche or hole of the outline at this height leaves a gap, like an opening
+                    let open = crate::cuts::void_spans(db, w.id, rel)?;
+                    for &(h0, h1) in &open {
+                        let (h0, h1) = (h0.unwrap_or(f64::NEG_INFINITY), h1.unwrap_or(f64::INFINITY));
+                        let part = |a: f64, b: f64| {
+                            (b - a > 1e-9).then(|| (a.is_finite().then_some(a), b.is_finite().then_some(b)))
+                        };
+                        cuts = cuts
+                            .iter()
+                            .flat_map(|&(s, e)| {
+                                let (s, e) = (s.unwrap_or(f64::NEG_INFINITY), e.unwrap_or(f64::INFINITY));
+                                [part(s, e.min(h0)), part(s.max(h1), e)].into_iter().flatten()
+                            })
+                            .collect();
+                    }
                     // Clipping in wall coordinates (along the axis, offset).
-                    let multi = cuts.len() > 1 || !lows.is_empty();
+                    let multi = cuts.len() > 1 || !lows.is_empty() || !open.is_empty();
                     let loc: Vec<P> = if multi {
                         ring.iter().map(|&p| w.local(p)).collect()
                     } else {
@@ -713,6 +828,28 @@ impl Model {
                 }
             }
             let (right, left) = (w.offset0, w.offset0 + w.total);
+            // an opening the plane passes above or below is hidden in the wall it cuts: dashed
+            for o in uncut {
+                let mid = o.along + o.width / 2.0;
+                if profiled.is_some_and(|t| !high_spans(t, rel).iter().any(|h| h.0 <= mid && mid <= h.1)) {
+                    continue;
+                }
+                let flat = w.arc.as_ref().map(|ax| (ax.opening_axis(o.along, o.width).0, ax.tangent_at(mid)));
+                let at = |t: f64, f: f64| match flat {
+                    Some((a, d)) => (a.x + d.x * t - d.y * f, a.y + d.y * t + d.x * f),
+                    None => w.at(t, f),
+                };
+                let (axis, s, e) = ((right + left) / 2.0, o.along, o.along + o.width);
+                for (a, b) in [((s, right), (s, left)), ((e, right), (e, left)), ((s, axis), (e, axis))] {
+                    prims.push(ViewPrim::Edge {
+                        table: "opening",
+                        element: o.id,
+                        class: LineClass::Overhead,
+                        a: at(a.0, a.1),
+                        b: at(b.0, b.1),
+                    });
+                }
+            }
             for o in &cut {
                 // on an arc the leaf and the glass stand on the opening's own straight axis
                 let flat = w.arc.as_ref().map(|ax| {
@@ -725,36 +862,42 @@ impl Model {
                 };
                 match o.kind.as_str() {
                     "door" => {
-                        let (th, tf) = if o.hinge {
-                            (o.along + o.width, o.along)
-                        } else {
-                            (o.along, o.along + o.width)
+                        let (s, e) = (o.along, o.along + o.width);
+                        let two = o.width >= double_from;
+                        // a wide door has two leaves, hung at both sides, as its body has
+                        let leaves = match (two, o.hinge) {
+                            (true, _) => vec![(s, s + o.width / 2.0), (e, e - o.width / 2.0)],
+                            (false, true) => vec![(e, s)],
+                            (false, false) => vec![(s, e)],
                         };
-                        let face = if o.side { right } else { left };
-                        let n = flat.map_or_else(|| w.normal(th), |(_, d)| (-d.y, d.x));
-                        let m = if o.side { (-n.0, -n.1) } else { n };
-                        let hp = off(th, face);
-                        let closed = off(tf, face);
-                        let open = (hp.0 + m.0 * o.width, hp.1 + m.1 * o.width);
-                        let u = (closed.0 - hp.0, closed.1 - hp.1);
-                        let cross = u.0 * m.1 - u.1 * m.0;
-                        let (a0, a1) = if cross > 0.0 {
-                            (ang(u), ang(m))
-                        } else {
-                            (ang(m), ang(u))
-                        };
-                        prims.push(ViewPrim::DoorLeaf {
-                            opening: o.id,
-                            a: hp,
-                            b: open,
-                        });
-                        prims.push(ViewPrim::DoorSwing {
-                            opening: o.id,
-                            center: hp,
-                            radius: o.width,
-                            a0,
-                            a1,
-                        });
+                        let long = if two { o.width / 2.0 } else { o.width };
+                        for (th, tf) in leaves {
+                            let face = if o.side { right } else { left };
+                            let n = flat.map_or_else(|| w.normal(th), |(_, d)| (-d.y, d.x));
+                            let m = if o.side { (-n.0, -n.1) } else { n };
+                            let hp = off(th, face);
+                            let closed = off(tf, face);
+                            let open = (hp.0 + m.0 * long, hp.1 + m.1 * long);
+                            let u = (closed.0 - hp.0, closed.1 - hp.1);
+                            let cross = u.0 * m.1 - u.1 * m.0;
+                            let (a0, a1) = if cross > 0.0 {
+                                (ang(u), ang(m))
+                            } else {
+                                (ang(m), ang(u))
+                            };
+                            prims.push(ViewPrim::DoorLeaf {
+                                opening: o.id,
+                                a: hp,
+                                b: open,
+                            });
+                            prims.push(ViewPrim::DoorSwing {
+                                opening: o.id,
+                                center: hp,
+                                radius: long,
+                                a0,
+                                a1,
+                            });
+                        }
                     }
                     "window" => {
                         for f in [right, (right + left) / 2.0, left] {
@@ -769,8 +912,13 @@ impl Model {
                 }
             }
             if own {
-                ops_all.extend(cut.into_iter().map(|o| (i, o)));
+                // a door that the phases of the view leave out is not measured
+                ops_all.extend(cut.into_iter().filter(|o| phases.show("opening", o.id, shown) != crate::phases::PhaseShow::Hidden).map(|o| (i, o)));
             }
+        }
+        if through {
+            self.hide_in_drawing(crate::phases::ViewKey::Plan(spec.level), &mut prims)?;
+            return Ok(PlanView { prims, bbox: [0.0; 4], dims: None });
         }
         let walls = &sets[0].0 .0;
         let mut bbox = [
@@ -836,7 +984,13 @@ impl Model {
         prims.extend(self.stairs_plan(spec.level, spec.cut_height)?);
         prims.extend(self.stairs_arriving(spec.level, spec.cut_height)?);
         prims.extend(self.ramps_plan(spec.level, spec.cut_height)?);
-        let symbols = self.components_plan(spec.level, crate::view_gfx::plan_lod(db, spec.level)?)?;
+        prims.extend(self.ramps_arriving(spec.level)?);
+        prims.extend(self.railings_plan(spec.level, spec.cut_height)?);
+        let mut symbols = self.components_plan(spec.level, crate::view_gfx::plan_lod(db, spec.level)?)?;
+        if !off_cut.is_empty() {
+            let fills = self.opening_fills()?;
+            symbols.retain(|p| !matches!(p, ViewPrim::Edge { element, .. } if fills.get(element).is_some_and(|o| off_cut.contains(o))));
+        }
         self.drop_filled_symbols(&symbols, &mut prims)?;
         prims.extend(symbols);
         prims.extend(self.components_cut(spec.level, crate::view_gfx::plan_lod(db, spec.level)?, spec.cut_height)?);
@@ -869,18 +1023,7 @@ impl Model {
         if let Some(sq) = &square {
             sq.grid_chains(&mut prims);
         } else if no_annots && !prims.iter().any(|p| matches!(p, ViewPrim::Cut { .. })) {
-            // a frame-only level (no walls cut): the axis chains span the grid itself
-            let mut gbb = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
-            for p in &prims {
-                if let ViewPrim::Grid { a, b, .. } = p {
-                    for q in [a, b] {
-                        gbb = [gbb[0].min(q.0), gbb[1].min(q.1), gbb[2].max(q.0), gbb[3].max(q.1)];
-                    }
-                }
-            }
-            if gbb[0].is_finite() {
-                crate::views_axes::grid_chains(&mut prims, gbb);
-            }
+            crate::views_axes::frame_chains(&mut prims);
         }
         self.hide_in_drawing(crate::phases::ViewKey::Plan(spec.level), &mut prims)?;
         ddc_geom::cancel::check().map_err(|_| Error::Cancelled)?;
@@ -964,8 +1107,8 @@ impl Model {
         use crate::StructClass;
         let mut mats: std::collections::HashMap<(&str, i64), String> = Default::default();
         for table in ["col", "beam"] {
-            let mut st = self.db.prepare(&format!("SELECT e.id, t.material FROM {table} e JOIN member_type t ON t.id = e.mtype WHERE e.level = ?1"))?;
-            for r in st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?)))? {
+            let mut st = self.db.prepare(&format!("SELECT e.id, t.material FROM {table} e JOIN member_type t ON t.id = e.mtype"))?;
+            for r in st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))? {
                 let (id, m): (i64, String) = r?;
                 mats.insert((table, id), m);
             }
@@ -1040,7 +1183,20 @@ impl Model {
         Ok(out)
     }
 
-    /// Level stairs in plan: outlines and risers below the cut are projected, above it are "behind"
+    /// Doors, windows and voids of the level that a plan cut at `cut` passes above or below, in
+    /// walls it does cut: the plan shows them dashed in the closed wall.
+    pub fn openings_off_cut(&self, level: i64, cut: f64) -> Result<std::collections::HashSet<i64>, Error> {
+        let top = self.plan_default_top(level, cut)?;
+        let mut st = self.db.prepare_cached(
+            "SELECT o.id FROM opening o JOIN wall w ON w.id=o.wall WHERE w.level=?1 \
+             AND ?2 >= w.base_offset AND ?2 < w.base_offset + w.height AND w.base_offset + o.sill <= ?3 \
+             AND NOT (?2 >= w.base_offset + o.sill AND ?2 < w.base_offset + o.sill + o.height)",
+        )?;
+        let v = st.query_map(rusqlite::params![level, cut, top], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        Ok(v)
+    }
+
+    /// Level stairs in plan: outlines and risers below the cut are projected, above it are overhead
     /// (dashed), plus the break line and the up arrow with its head.
     pub fn stairs_plan(&self, level: i64, cut_height: f64) -> Result<Vec<ViewPrim>, Error> {
         let ids: Vec<i64> = {
@@ -1052,9 +1208,11 @@ impl Model {
                 .collect::<Result<_, _>>()?;
             v
         };
+        let passing = self.stairs_passing(level)?;
         let mut out = vec![];
-        for id in ids {
+        for id in ids.into_iter().chain(passing) {
             let Ok(p) = self.stair_plan(id, level, cut_height) else {
+                out.extend(unbuilt_edges("stair", id, &self.stair_stub_rings(id)?));
                 continue;
             };
             let mut e = |a: ddc_geom::V2, b: ddc_geom::V2, class| {
@@ -1075,7 +1233,7 @@ impl Model {
                 e(*a, *b, LineClass::Projection);
             }
             for (a, b) in &p.above {
-                e(*a, *b, LineClass::Beyond);
+                e(*a, *b, LineClass::Overhead);
             }
             let poly = |v: &[ddc_geom::V2]| v.windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>();
             let mut lines = vec![];
@@ -1091,6 +1249,16 @@ impl Model {
             }
         }
         Ok(out)
+    }
+
+    /// Stairs that go through the storey of the level: from a floor below it to one above it.
+    pub fn stairs_passing(&self, level: i64) -> Result<Vec<i64>, Error> {
+        let mut st = self.db.prepare(
+            "SELECT s.id FROM stair s JOIN level v ON v.id=?1 JOIN level a ON a.id=s.level JOIN level b ON b.id=s.top_level \
+             WHERE a.elevation <= v.elevation - ?2 AND b.elevation >= v.elevation + ?2 ORDER BY s.id",
+        )?;
+        let v = st.query_map(rusqlite::params![level, STOREY], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        Ok(v)
     }
 
     /// Stairs that come up to the level from below, seen from above: every step, the whole arrow.
@@ -1117,13 +1285,16 @@ impl Model {
             .collect();
         let mut out = vec![];
         for id in up {
-            let Ok(p) = self.stair_plan(id, level, cut_height) else {
-                continue;
-            };
-            let b = boxed(&p.outline);
+            let p = self.stair_plan(id, level, cut_height).ok();
+            let stub = if p.is_none() { self.stair_stub_rings(id)? } else { vec![] };
+            let b = boxed(p.as_ref().map_or(&stub, |p| &p.outline));
             if own.iter().any(|o| o[0] < b[2] && b[0] < o[2] && o[1] < b[3] && b[1] < o[3]) {
                 continue;
             }
+            let Some(p) = p else {
+                out.extend(unbuilt_edges("stair", id, &stub));
+                continue;
+            };
             let mut lines: Vec<(ddc_geom::V2, ddc_geom::V2)> = vec![];
             for r in &p.outline {
                 lines.extend((0..r.len()).map(|k| (r[k], r[(k + 1) % r.len()])));
@@ -1440,6 +1611,41 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_wide_door_is_drawn_with_two_leaves() {
+        let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+        let w = m.sql().query_row("SELECT max(id) FROM wall", [], |r| r.get(0)).unwrap();
+        let wide = OpeningSpec { along: 1.0, width: 1.8, sill: 0.0, height: 2.1, kind: "door".into() };
+        let o = m.add_opening(w, &wide).unwrap();
+        let v = m.plan_view(&spec(lv, 1.2)).unwrap();
+        let of = |p: &&ViewPrim| matches!(p, ViewPrim::DoorSwing { opening, .. } | ViewPrim::DoorLeaf { opening, .. } if *opening == o);
+        assert_eq!(v.prims.iter().filter(of).count(), 4, "two leaves, two arcs");
+        for p in v.prims.iter().filter(of) {
+            if let ViewPrim::DoorSwing { radius, .. } = p {
+                assert!((radius - 0.9).abs() < 1e-9, "{radius}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_opening_the_cut_misses_is_dashed_in_its_wall() {
+        let (m, lv) = room_6x4(&[("Brick", 0.2)]);
+        let seen = |cut: f64| -> Vec<(i64, LineClass)> {
+            let v = m.plan_view(&spec(lv, cut)).unwrap();
+            let e = v.prims.iter().filter_map(|p| match p {
+                ViewPrim::Edge { table: "opening", element, class, .. } => Some((*element, *class)),
+                _ => None,
+            });
+            e.collect()
+        };
+        let (door, window): (i64, i64) = m.sql().query_row("SELECT min(id), max(id) FROM opening", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!(seen(1.2), vec![], "both are cut");
+        assert_eq!(seen(0.5), vec![(window, LineClass::Overhead); 3], "the window is above");
+        let high = seen(2.6);
+        assert_eq!(high.len(), 6, "both are below: {high:?}");
+        assert!(high.iter().any(|e| e.0 == door));
+    }
+
+    #[test]
     fn plan_6x4_counts_and_dims() {
         let (m, lv) = room_6x4(&[("Brick", 0.2)]);
         let v = m.plan_view(&spec(lv, 1.2)).unwrap();
@@ -1563,6 +1769,25 @@ pub(crate) mod tests {
         assert_eq!(cut(&m, l1), ([tall, upper].into(), false), "nothing of the low wall nor of the split floor {half}");
     }
 
+    /// A stair over two storeys is cut on the floor between, not only on its two ends.
+    #[test]
+    fn a_stair_is_drawn_on_the_floor_it_passes() {
+        let mut m = Model::open(":memory:").unwrap();
+        let [l0, split, l1, l2] = [("L0", 0.0), ("S", 0.5), ("L1", 3.0), ("L2", 6.0)].map(|l| m.add_level(l.0, l.1).unwrap());
+        let id = m.add_stair(&crate::StairSpec::straight(l0, l2, (0.0, 0.0), 0.0)).unwrap();
+        let steps = |level: i64, c: super::LineClass| {
+            let v = m.plan_view(&super::PlanViewSpec { level, cut_height: 1.2, grids: vec![] }).unwrap();
+            v.count(|p| matches!(p, super::ViewPrim::Edge { table: "stair", element, class, .. } if *element == id && *class == c))
+        };
+        let p = m.stair_plan(id, l1, 1.2).unwrap();
+        assert!(!p.below.is_empty() && !p.above.is_empty());
+        assert!(steps(l1, super::LineClass::Overhead) >= p.above.len(), "steps over the cut of the middle floor");
+        assert!(steps(l1, super::LineClass::Projection) > p.below.len());
+        assert_eq!(steps(split, super::LineClass::Projection), 0, "a split floor half a metre up is no storey");
+        assert_eq!(steps(l2, super::LineClass::Projection), 0, "there it arrives");
+        assert!(steps(l2, super::LineClass::Beyond) > 0);
+    }
+
     #[test]
     fn plan_layers_and_cut_height() {
         let (m, lv) = room_6x4(&[("Brick", 0.12), ("Insulation", 0.08)]);
@@ -1609,6 +1834,26 @@ pub(crate) mod tests {
         assert_eq!(v.count(|p| matches!(p, ViewPrim::Grid { .. })), 2);
         assert_eq!(v, m.plan_view(&s).unwrap());
         assert!(m.plan_view(&spec(999, 1.0)).is_err());
+    }
+
+    #[test]
+    fn walls_through_are_the_lower_walls_of_the_printed_plan() {
+        let mut m = Model::open(":memory:").unwrap();
+        let ground = m.add_level("L1", 0.0).unwrap();
+        let first = m.add_level("L2", 3.0).unwrap();
+        let t = m.add_wall_type("W", &[crate::LayerSpec { material: "Brick".into(), thickness: 0.3 }]).unwrap();
+        let wall = |level, y, height| crate::WallSpec { a: (0.0, y), b: (6.0, y), level, base_offset: 0.0, height, wall_type: t, offset0: None };
+        let w = m.add_walls(&[wall(ground, 0.0, 6.0), wall(ground, 3.0, 3.0), wall(first, 6.0, 3.0)]).unwrap();
+        let hole = crate::OpeningSpec { along: 2.0, width: 1.0, sill: 3.0, height: 2.1, kind: "door".into() };
+        m.add_opening(w[0], &hole).unwrap();
+        let v = m.walls_through(first, 1.2).unwrap();
+        let cut = |v: &[ViewPrim]| v.iter().filter(|p| matches!(p, ViewPrim::Cut { wall, .. } if *wall == w[0])).count();
+        assert_eq!(cut(&v), 2, "the wall on both sides of its door");
+        assert!(v.iter().any(|p| matches!(p, ViewPrim::DoorLeaf { .. })));
+        assert!(v.iter().all(|p| !matches!(p, ViewPrim::Cut { wall, .. } if *wall != w[0])), "only the wall that reaches over the cut");
+        let print = m.plan_view(&spec(first, 1.2)).unwrap();
+        assert!(v.iter().all(|p| print.prims.contains(p)), "the lines of the print");
+        assert!(m.walls_through(ground, 1.2).unwrap().is_empty());
     }
 
     #[test]

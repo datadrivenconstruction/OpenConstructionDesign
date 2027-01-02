@@ -254,6 +254,11 @@ pub fn f3(p: Vec3) -> [f64; 3] {
     [p.x as f64, p.y as f64, p.z as f64]
 }
 
+/// The shortest number `v` stands for: 1.234, not the 1.2339999675 a plain widening gives.
+pub fn typed(v: f32) -> f64 {
+    v.to_string().parse().unwrap_or(f64::from(v))
+}
+
 pub fn v3(p: [f64; 3]) -> Vec3 {
     Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32)
 }

@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "উল্টানো হয়েছে: {n}",
  "opening_grips.flip.none": "উল্টাতে একটি দরজা বা জানালা নির্বাচন করুন",
  "opening_grips.flip.fail": "উল্টানো হয়নি: {why}",
- "opening_grips.overlap": "এটি অন্য একটি ফোকরের ওপর পড়বে"
+ "opening_grips.overlap": "এটি অন্য একটি ফোকরের ওপর পড়বে",
+ "opening_grips.space": "সমান দূরত্বে সাজান",
+ "opening_grips.space.no": "একটি দেয়ালের তিন বা তার বেশি দরজা বা জানালা নির্বাচন করুন, যেগুলো দুই প্রান্তেরটির মাঝে ধরে",
+ "opening_grips.flip.hint": "Space: খোলার দিক · F: কবজার দিক",
+ "opening_grips.butts": "ওপেনিংয়ের জায়গায় দেয়াল {wall} এই দেয়ালে এসে লেগেছে"
 }

@@ -85,6 +85,7 @@
  "wprof.err.outside": "Body musí zůstat mezi začátkem a koncem stěny.",
  "wprof.err.few": "Obrys potřebuje alespoň tři body, které uzavírají plochu.",
  "wprof.err.cross": "Obrys se protíná sám sebou. Posuňte bod tak, aby se hrany neprotínaly.",
+ "wprof.err.curved": "Do zakřivené stěny zatím nelze vyříznout niku. Odstraňte niku z obrysu nebo ponechte stěnu rovnou.",
  "wprof.err.model": "Profil nebyl použit: {e}",
  "why.what": "Co to je",
  "why.what.text": "{what}, číslo {id}.",

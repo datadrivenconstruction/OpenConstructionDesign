@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "Wapening volgt zijn hostelement: verplaats of kopieer in plaats daarvan het hostelement",
  "elem.no.axis_host": "De analytische as volgt zijn hostelement: wijzig het hostelement, of verschuif de uiteinden in het paneel",
  "elem.axis.nothing_to_delete": "Deze as volgt al zijn hostelement, er is niets te verwijderen",
- "elem.axis.no_adjust": "Deze staaf kan niet worden aangepast",
+ "elem.axis.no_adjust": "Deze staaf kan niet worden aangepast. Kies een ander element.",
  "elem.axis.adjust": "Aanpassing van de as",
  "elem.axis.state": "Status",
  "elem.axis.adjusted": "Aangepast",

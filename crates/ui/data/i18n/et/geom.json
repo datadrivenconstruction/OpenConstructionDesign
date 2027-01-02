@@ -50,6 +50,7 @@
  "geom.top_reset": "Kõrgus määratud: kaldus ülaosa muudeti tasaseks · Ctrl+Z taastab selle",
  "geom.mesh_not_prism": "Kõrgust ei saa muuta: selle kuju venitamine moonutaks seda. Muuda see muudetavaks või kasuta võrgutööriistu.",
  "geom.make_editable": "Muudetavaks",
+ "geom.from_shape": "See element on valmis kuju ilma tüübi- ja kihimõõtudeta. Mõõtude muutmiseks valige „{cmd}“.",
  "geom.make_editable_tip": "Lisab natiivse elemendi, kui võrk on usaldusväärselt tuvastatud; võrk jääb alles, kui teisendusaknas ei valitud „Asenda võrgud“. Ctrl+Z võtab tagasi.",
  "geom.converted": "Teisendatud muudetavaks elemendiks · Ctrl+Z võtab tagasi",
  "geom.no_fit": "Natiivse elemendiga pole kindlat vastet: midagi ei muudetud. Vaata see üle teisendusaknas.",

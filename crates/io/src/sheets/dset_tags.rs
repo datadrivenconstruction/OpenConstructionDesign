@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use super::declutter::{cut_edges, tag_words, Seg};
 use super::dset::mark_box;
 use super::set::{area_unit, clip_seg, extent_with_pens, Ctx, PlanMarks};
-use super::{data, pen_weights, tag_half, text, Mark, SheetError, CUT, DETAIL, DIMS, GRID, OPEN, PROJ, TAGS};
+use super::{data, pen_weights, tag_half, text, turned_frame, Mark, SheetError, CUT, DETAIL, DIMS, GRID, OPEN, PROJ, TAGS};
 
 /// Gap a tag keeps from other texts and marks, mm.
 const CLEAR: f64 = 0.4;
@@ -185,6 +185,7 @@ fn sheet_of(marks: &[(Option<usize>, Mark)]) -> Sheet {
             Mark::Line {
                 pts, closed, layer, ..
             } => {
+                let layer = &super::dwg_layers::part_of(*layer);
                 let small = b[2] - b[0] < SMALL && b[3] - b[1] < SMALL;
                 if (*layer == GRID || *layer == TAGS) && *closed && small {
                     sh.boxes.push(b);
@@ -290,7 +291,8 @@ fn in_room(
 
 /// A place for an opening's tag near its host, on the side `from` first, off every line.
 /// Looks `near` rings far: past them a longer leader is worse than a line under the tag.
-fn beside(sh: &Sheet, placed: &[Box4], at: [f64; 2], from: f64, (step, near): (f64, usize), at_c: &dyn Fn([f64; 2]) -> Box4) -> Option<[f64; 2]> {
+/// Its leader never runs through a wall; `soft`: the tag may stand on a door swing or an axis.
+fn beside(sh: &Sheet, placed: &[Box4], at: [f64; 2], from: f64, (step, near): (f64, usize), soft: bool, at_c: &dyn Fn([f64; 2]) -> Box4) -> Option<[f64; 2]> {
     (2..=2 * near).find_map(|r| {
         (0..PER_RING).find_map(|j| {
             let k = ((j + 1) / 2) as f64 * if j % 2 == 1 { 1.0 } else { -1.0 };
@@ -298,14 +300,18 @@ fn beside(sh: &Sheet, placed: &[Box4], at: [f64; 2], from: f64, (step, near): (f
             let d = r as f64 * step / 2.0;
             let c = [at[0] + d * a.cos(), at[1] + d * a.sin()];
             let b = at_c(c);
-            (sh.free(b, placed) && !sh.soft.iter().chain(&sh.axes).any(|s| crosses(s, b))).then_some(c)
+            // never on its own opening
+            let own = b[0] < at[0] && at[0] < b[2] && b[1] < at[1] && at[1] < b[3];
+            let on_line = || !soft && sh.soft.iter().chain(&sh.axes).any(|s| crosses(s, b));
+            (!own && sh.free(b, placed) && !on_line() && !sh.walls.iter().any(|w| seg_cross(*w, (at, c)))).then_some(c)
         })
     })
 }
 
 /// Tags of plan `d` (as drawn at 1:`scale` beside `views`' marks, its title and `marks`) that
 /// sit on another text or mark, moved clear: their new head offsets and leaders, by host.
-/// A tag with no free place about its host stays where it is. `rooms` are the outlines of the
+/// A tag with no free place about its host stays where it is; one placed by hand always does, and
+/// the others keep off it. `rooms` are the outlines of the
 /// rooms by id: a room's tag stays in its room, and the sizes inside the plan give way to it.
 /// `frames` are the model boxes other sheets draw larger: their callout frames are drawn later.
 #[allow(clippy::too_many_arguments)]
@@ -358,13 +364,20 @@ pub(super) fn settle_tags(
     let st = &data()["standards"][standard];
     let (unit, sep) = (area_unit(ctx), text(st, "decimal"));
     let walls = cut_edges(&d.prims, &tf);
-    let mut placed: Vec<Box4> = vec![];
+    let show = st["tag_finish_max_scale"].as_f64().is_some_and(|m| scale <= m);
+    let (held, tags): (Vec<_>, Vec<_>) = tags.into_iter().partition(|t| t.hand);
+    let mut placed: Vec<Box4> = held
+        .iter()
+        .map(|t| {
+            let (th, c) = (super::tag_th(t, th), tf(t.head));
+            let (hw, hh) = tag_half(t.cat, &tag_words(t, &unit, &sep, show, th, c, &walls).0, th);
+            let wing = if t.cat == TagCat::Window { hh * 0.6 } else { 0.0 };
+            turned_frame(c, (hw + wing, hh), t.angle)
+        })
+        .collect();
     let mut out = vec![];
     for t in tags {
         super::dset::go_on()?;
-        let show = st["tag_finish_max_scale"]
-            .as_f64()
-            .is_some_and(|m| scale <= m);
         let th = super::tag_th(t, th);
         let words = |c: [f64; 2], w: &[Seg]| tag_words(t, &unit, &sep, show, th, c, w);
         let ring = match t.spec.host {
@@ -423,7 +436,10 @@ pub(super) fn settle_tags(
         let near = if ring.is_some() { RINGS } else { 5 };
         let best = from
             .or(ring.map(|_| 0.0))
-            .and_then(|f| beside(&sh, &placed, at, f, (step, near), &at_c))
+            .and_then(|f| {
+                let look = |near: usize, soft: bool| beside(&sh, &placed, at, f, (step, near), soft, &at_c);
+                look(near, false).or_else(|| hosted.then(|| look(2 * near, false).or_else(|| look(near, true))).flatten())
+            })
             .or_else(|| seek.place(&sh, &placed, head, at_c));
         let Some(c) = best else {
             placed.push(at_c(head));
@@ -517,6 +533,22 @@ mod tests {
         }
         let (sh, ring) = empty(5.0, 5.0);
         assert!(in_room(&sh, &[], &ring, [2.5, 2.5], 2.5, &words).is_none());
+    }
+
+    #[test]
+    fn the_leader_of_an_opening_tag_stays_in_its_room() {
+        // a window in the wall x = 0; the room is 12 mm wide with its far wall at x = -12
+        let wall = |x: f64| ([x, -50.0], [x, 50.0]);
+        let mut sh = Sheet { boxes: vec![[-11.0, -8.0, -1.0, 8.0], [1.0, -60.0, 60.0, 60.0]], lines: vec![wall(-12.0)], walls: vec![wall(-12.0)], soft: vec![], axes: vec![], bound: [-60.0, -60.0, 60.0, 60.0] };
+        let at_c = |c: [f64; 2]| [c[0] - 3.0, c[1] - 2.0, c[0] + 3.0, c[1] + 2.0];
+        let c = beside(&sh, &[], [0.0, 0.0], 0.0, (3.6, 5), false, &at_c).unwrap();
+        assert!(c[0] > -9.0 && c[1].abs() > 10.0, "{c:?}");
+        // an axis through the only free places: the tag stands on it rather than next door
+        sh.axes = [-5.0, -9.0].map(|x| ([x, -50.0], [x, 50.0])).to_vec();
+        sh.boxes[0] = [-1.0, -60.0, 0.9, 60.0];
+        assert_eq!(beside(&sh, &[], [0.0, 0.0], 0.0, (3.6, 5), false, &at_c), None);
+        let c = beside(&sh, &[], [0.0, 0.0], 0.0, (3.6, 5), true, &at_c).unwrap();
+        assert!(c[0] > -9.0 && c[0] < -4.0, "{c:?}");
     }
 
     #[test]

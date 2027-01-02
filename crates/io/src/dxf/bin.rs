@@ -72,14 +72,6 @@ impl<'a> Cur<'a> {
     }
 }
 
-/// The text of a string value: UTF-8 when it is, else the drawing's `$DWGCODEPAGE`, else Latin-1.
-fn string(b: &[u8], page: Option<usize>) -> String {
-    match std::str::from_utf8(b) {
-        Ok(s) => s.to_string(),
-        Err(_) => super::codepage::decode(b, page),
-    }
-}
-
 /// All pairs of a binary DXF (`bytes` starts with the sentinel, see `reader::is_binary_dxf`).
 /// `stop` is polled every 64k groups.
 pub(super) fn pairs(bytes: &[u8], stop: &dyn Fn() -> bool) -> Result<Vec<Pair>, DxfError> {
@@ -91,8 +83,9 @@ pub(super) fn pairs(bytes: &[u8], stop: &dyn Fn() -> bool) -> Result<Vec<Pair>, 
     let wide = data.len() >= 2 && data[0] == 0 && data[1] == 0;
     let mut c = Cur { b: data, at: 0 };
     let mut out: Vec<Pair> = vec![];
-    let mut page: Option<usize> = None;
-    let mut after_page_var = false;
+    let (mut page, mut old, mut var) = (None, true, String::new());
+    // strings that are not ASCII wait for the whole file: only then its encoding is known
+    let mut odd: Vec<(usize, &[u8])> = vec![];
     while c.at < data.len() {
         if out.len() % 65_536 == 0 && !out.is_empty() && stop() {
             return Err(DxfError(crate::job::CANCELLED.into()));
@@ -108,7 +101,13 @@ pub(super) fn pairs(bytes: &[u8], stop: &dyn Fn() -> bool) -> Result<Vec<Pair>, 
         };
         let kind = kind_of(code).ok_or_else(|| fail(format!("unknown group code {code} at byte {at}")))?;
         let value = match kind {
-            Kind::Text => string(c.text()?, page),
+            Kind::Text => {
+                let b = c.text()?;
+                if !b.is_ascii() && code != 999 {
+                    odd.push((out.len(), b));
+                }
+                String::from_utf8_lossy(b).into_owned()
+            }
             Kind::Short => i16::from_le_bytes(c.array()?).to_string(),
             Kind::Int => i32::from_le_bytes(c.array()?).to_string(),
             Kind::Long => i64::from_le_bytes(c.array()?).to_string(),
@@ -128,11 +127,20 @@ pub(super) fn pairs(bytes: &[u8], stop: &dyn Fn() -> bool) -> Result<Vec<Pair>, 
         if code == 999 {
             continue; // comment
         }
-        if code == 3 && after_page_var {
-            page = super::codepage::page(&value);
+        match (code, var.as_str()) {
+            (3, "$DWGCODEPAGE") => page = super::codepage::page(&value),
+            (1, "$ACADVER") => old = value.trim() < "AC1021",
+            _ => {}
         }
-        after_page_var = code == 9 && value == "$DWGCODEPAGE";
+        var = if code == 9 { value.clone() } else { String::new() };
         out.push(Pair::new(code, value));
+    }
+    let paged = super::reader::in_page(old, page, odd.iter().map(|o| o.1));
+    for (k, b) in odd {
+        out[k].value = match std::str::from_utf8(b) {
+            Ok(s) if !paged => s.to_string(),
+            _ => super::codepage::decode(b, page),
+        };
     }
     Ok(out)
 }

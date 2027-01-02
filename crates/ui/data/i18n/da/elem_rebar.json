@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "Armering følger sin vært: flyt eller kopiér i stedet værten",
  "elem.no.axis_host": "Den analytiske akse følger sit værtselement: skift værten, eller forskyd enderne i panelet",
  "elem.axis.nothing_to_delete": "Denne akse følger allerede sin vært, der er intet at slette",
- "elem.axis.no_adjust": "Dette element kan ikke justeres",
+ "elem.axis.no_adjust": "Dette element kan ikke justeres. Vælg et andet element.",
  "elem.axis.adjust": "Justering af akse",
  "elem.axis.state": "Tilstand",
  "elem.axis.adjusted": "Justeret",

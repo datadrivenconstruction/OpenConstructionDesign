@@ -1795,8 +1795,9 @@ impl Family {
         };
         if l.min.is_some_and(|a| v < a) || l.max.is_some_and(|b| v > b) {
             let b = |x: Option<f64>| x.map_or("_".to_string(), |x| format!("{x}"));
+            let near = l.min.filter(|a| v < *a).or(l.max).unwrap_or(v);
             return Err(format!(
-                "{OUT_OF_RANGE}: {v} not in [{}, {}]",
+                "{OUT_OF_RANGE}: {v} not in [{}, {}]; the nearest allowed is {near}",
                 b(l.min),
                 b(l.max)
             ));
@@ -2778,5 +2779,15 @@ mod hole_speed {
             assert!(s < budget, "{report:?}");
         }
         assert!(1.4 * fast < plain, "{report:?}");
+    }
+}
+
+#[cfg(test)]
+mod limit_tests {
+    #[test]
+    fn a_value_out_of_range_names_the_nearest_allowed() {
+        let f = super::Family::parse("family A\nparam W length type 3m\nlimit W 2m 5m\n").unwrap();
+        assert!(f.check_limit("W", 1.0).unwrap_err().ends_with("the nearest allowed is 2"));
+        assert!(f.check_limit("W", 9.0).unwrap_err().ends_with("the nearest allowed is 5"));
     }
 }

@@ -109,6 +109,16 @@ fn trim_bytes(db: &Connection, bytes: i64) -> Result<(), Error> {
     Ok(())
 }
 
+/// Keys the program keeps for itself: no setting, script or file sets them.
+const INTERNAL: &str = "tool.";
+
+fn settable(k: &str) -> Result<(), Error> {
+    if k.starts_with(INTERNAL) {
+        return Err(Error::Invalid(format!("'{k}' is a record of the program, not a setting")));
+    }
+    Ok(())
+}
+
 /// A log entry; `ts` and `seq` are assigned by the model.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AuditEntry {
@@ -346,6 +356,7 @@ impl Model {
     /// A stored value that is part of the project's content: one journal entry, unlike the
     /// settings `set_ai_policy` writes. The same value again writes nothing.
     pub(crate) fn policy_op(&mut self, kind: &str, k: &str, v: &str) -> Result<(), Error> {
+        settable(k)?;
         if self.ai_policy(k)?.as_deref() == Some(v) {
             return Ok(());
         }
@@ -360,6 +371,12 @@ impl Model {
     }
 
     pub fn set_ai_policy(&self, k: &str, v: &str) -> Result<(), Error> {
+        settable(k)?;
+        self.put_ai_policy(k, v)
+    }
+
+    /// `set_ai_policy` for the program's own records too.
+    pub(crate) fn put_ai_policy(&self, k: &str, v: &str) -> Result<(), Error> {
         self.db.execute(
             "INSERT OR REPLACE INTO ai_policy(key, value) VALUES (?1, ?2)",
             [k, v],
@@ -485,6 +502,18 @@ mod tests {
         assert_eq!(m.audit_append(&e).unwrap(), 11, "numbers keep growing");
         m.audit_clear().unwrap();
         assert!(m.audit_list(0, 100).unwrap().is_empty());
+    }
+
+    #[test]
+    fn internal_keys_are_not_settings() {
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_level("A", 0.0).unwrap();
+        let top = m.op_top().unwrap();
+        for v in ["", "[]", "x"] {
+            assert!(matches!(m.set_ai_policy(crate::tool_steps::KEY, v), Err(Error::Invalid(_))));
+            assert!(matches!(m.policy_op("rules", crate::tool_steps::KEY, v), Err(Error::Invalid(_))));
+        }
+        assert_eq!((m.ai_policy(crate::tool_steps::KEY).unwrap(), m.op_top().unwrap()), (None, top));
     }
 
     #[test]

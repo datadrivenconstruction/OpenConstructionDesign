@@ -3,6 +3,7 @@
 //! Panel rows of a door or window: how deep it sits in its wall and how much the wall overlaps
 //! its frame.
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn};
 use crate::tr;
 use crate::ui_kit;
@@ -79,7 +80,7 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
         if ui_kit::kv_dropdown(ui, &tr("opening_reveal.from", &[]), salt, &mut at, &names).changed() {
             match measured_from(&ed.model, id, old, list[at].0) {
                 Ok(r) => (new, done) = (r, true),
-                Err(e) => ed.status = Some(tr("geom_props.refused", &[("e", &e.to_string())])),
+                Err(e) => ed.status = Some(tr("geom_props.refused", &[("e", &e.in_words())])),
             }
         }
         if old.from.is_some() {
@@ -114,7 +115,7 @@ pub fn commit(ed: &mut Editor, id: i64, r: OpeningReveal) {
     let r = Some(r).filter(|r| r.from.is_some() || !r.laps.is_zero());
     let f = OpFn(Arc::new(move |m: &mut Model| m.set_opening_reveal(id, r.as_ref())));
     if let Err(e) = ed.run_op(f) {
-        ed.status = Some(tr("geom_props.refused", &[("e", &e.to_string())]));
+        ed.status = Some(tr("geom_props.refused", &[("e", &e.in_words())]));
     }
 }
 

@@ -586,8 +586,41 @@ fn run_size(shape: &str, w: f64, h: f64, dn: Option<i64>, units: LengthUnits) ->
     }
 }
 
-/// Runs of `domain` on a level: their ids; size, system and level are written beside the longest
-/// stretch of each.
+/// The box of a label turned with its run: centre, direction of the text, half length and height.
+#[derive(Clone, Copy)]
+struct Turned {
+    at: P,
+    along: P,
+    half: f64,
+    tall: f64,
+}
+
+impl Turned {
+    /// The segment passes through the box grown by `by`.
+    fn crossed(&self, s: (P, P), by: f64) -> bool {
+        let local = |p: P| {
+            let d = (p.0 - self.at.0, p.1 - self.at.1);
+            (d.0 * self.along.0 + d.1 * self.along.1, d.1 * self.along.0 - d.0 * self.along.1)
+        };
+        let (w, h) = (self.half + by, self.tall + by);
+        super::dset_notes::hits((local(s.0), local(s.1)), [-w, -h, w, h])
+    }
+
+    fn overlaps(&self, o: &Turned) -> bool {
+        let corner = |x: f64, y: f64| {
+            let (a, x, y) = (o.along, x * o.half, y * o.tall);
+            (o.at.0 + a.0 * x - a.1 * y, o.at.1 + a.1 * x + a.0 * y)
+        };
+        let ring = [corner(-1.0, -1.0), corner(1.0, -1.0), corner(1.0, 1.0), corner(-1.0, 1.0)];
+        // an edge of the other runs through this box, or one box holds the other's centre
+        (0..4).any(|k| self.crossed((ring[k], ring[(k + 1) % 4]), 0.0))
+            || self.crossed((o.at, (o.at.0 + 1e-3, o.at.1)), 0.0)
+            || o.crossed((self.at, (self.at.0 + 1e-3, self.at.1)), 0.0)
+    }
+}
+
+/// Runs of `domain` on a level: their ids; size, system and level are written beside a long
+/// stretch of each, where they lie on no run and no other label.
 pub(super) fn runs(m: &Model, level: i64, domain: &str, dr: &mut Draft, text: Text) -> Result<Vec<i64>, SheetError> {
     type Row = (i64, String, f64, f64, Option<i64>, String, Option<String>);
     let all: Vec<Row> = rows(
@@ -598,6 +631,13 @@ pub(super) fn runs(m: &Model, level: i64, domain: &str, dr: &mut Draft, text: Te
         |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)),
     )?;
     let sep = text("dset.area.decimal");
+    // every stretch drawn, with half its width: a label of one run must not cover another
+    let drawn: Vec<(P, P, f64)> = all
+        .iter()
+        .filter_map(|r| Some((ddc_model::parse_points(&r.5)?, r.2.max(r.3) / 2.0)))
+        .flat_map(|(p, half)| p.windows(2).map(|s| ((s[0].0, s[0].1), (s[1].0, s[1].1), half)).collect::<Vec<_>>())
+        .collect();
+    let mut taken: Vec<Turned> = vec![];
     let mut ids = vec![];
     for (id, shape, w, h, dn, pts, system) in all {
         ids.push(id);
@@ -605,20 +645,44 @@ pub(super) fn runs(m: &Model, level: i64, domain: &str, dr: &mut Draft, text: Te
             continue;
         };
         let len = |s: &[(f64, f64, f64)]| (s[1].0 - s[0].0).hypot(s[1].1 - s[0].1);
-        let Some(s) = pts.windows(2).max_by(|a, b| len(a).total_cmp(&len(b))).filter(|s| len(s) >= LABEL_RUN) else {
+        let mut long: Vec<&[(f64, f64, f64)]> = pts.windows(2).filter(|s| len(s) >= LABEL_RUN).collect();
+        long.sort_by(|a, b| len(b).total_cmp(&len(a)));
+        let size = run_size(&shape, w, h, dn, dr.units);
+        let system = system.unwrap_or_default();
+        // further out, with a leader, only where no stretch has room beside it
+        let spot = [0.0, H + 1.5, 2.0 * (H + 1.5)].into_iter().find_map(|lift| {
+            long.iter().find_map(|s| {
+                let (a, b) = ((s[0].0, s[0].1), (s[1].0, s[1].1));
+                let what = [size.clone(), system.clone(), elev_text((s[0].2 + s[1].2) / 2.0, &sep, dr.units)];
+                let what = what.iter().filter(|t| !t.is_empty()).cloned().collect::<Vec<_>>().join(", ");
+                let u = unit((b.0 - a.0, b.1 - a.1))?;
+                let rot = upright(u);
+                let r = rot.to_radians();
+                let (along, up) = ((r.cos(), r.sin()), (-r.sin(), r.cos()));
+                let (half, tall) = (dr.mm(text_w(&what, H) / 2.0), dr.mm(H / 2.0));
+                // a quarter along, above the line: room names and door marks gather at the middle
+                let first = (0.25f64).max((half / len(s)).min(0.5));
+                let by = w.max(h) / 2.0 + dr.mm(H / 2.0 + 1.0 + lift);
+                [first, 0.5, 1.0 - first, 0.12, 0.88].into_iter().find_map(|f| {
+                    let on = lerp(a, b, f);
+                    [1.0, -1.0].into_iter().find_map(|side: f64| {
+                        let at = (on.0 + up.0 * by * side, on.1 + up.1 * by * side);
+                        let bx = Turned { at, along, half, tall };
+                        let free = taken.iter().all(|t| !bx.overlaps(t)) && drawn.iter().all(|l| !bx.crossed((l.0, l.1), l.2));
+                        free.then(|| (on, at, bx, rot, what.clone(), lift))
+                    })
+                })
+            })
+        });
+        // nothing free: the sheet's list of pipes and ducts still has the run
+        let Some((on, at, bx, rot, what, lift)) = spot else {
             continue;
         };
-        let (a, b) = ((s[0].0, s[0].1), (s[1].0, s[1].1));
-        let what = [run_size(&shape, w, h, dn, dr.units), system.unwrap_or_default(), elev_text((s[0].2 + s[1].2) / 2.0, &sep, dr.units)];
-        let what = what.iter().filter(|t| !t.is_empty()).cloned().collect::<Vec<_>>().join(", ");
-        let Some(u) = unit((b.0 - a.0, b.1 - a.1)) else { continue };
-        let rot = upright(u);
-        let r = rot.to_radians();
-        // a quarter along, above the line: room names and door marks gather at the middle
-        let half = dr.mm(text_w(&what, H) / 2.0);
-        let at = lerp(a, b, (0.25f64).max((half / len(s)).min(0.5)));
-        let by = w.max(h) / 2.0 + dr.mm(H / 2.0 + 1.0);
-        dr.text((at.0 - r.sin() * by, at.1 + r.cos() * by), rot, &what);
+        if lift > 0.0 {
+            dr.line(vec![on, at], THIN);
+        }
+        taken.push(bx);
+        dr.text(at, rot, &what);
     }
     Ok(ids)
 }
@@ -632,8 +696,9 @@ pub(super) fn stair_sizes(m: &Model, level: i64, c: [f64; 4], d: &PlanView, dr: 
     for id in m.stairs(level).map_err(me)? {
         let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
         for p in &d.prims {
-            if let ViewPrim::Edge { table: "stair", element, a, b: e, .. } = p {
-                if *element == id {
+            if let ViewPrim::Edge { table: "stair", element, class, a, b: e } = p {
+                // one that cannot be built has no risers to count
+                if *element == id && *class != LineClass::Unbuilt {
                     for q in [a, e] {
                         b = [b[0].min(q.0), b[1].min(q.1), b[2].max(q.0), b[3].max(q.1)];
                     }
@@ -821,4 +886,49 @@ fn top_face(ring: &[V2], frame: &[V2; 4]) -> Option<(V2, f64)> {
         }
     }
     best
+}
+
+#[cfg(test)]
+mod run_label_tests {
+    use super::*;
+
+    /// Two pipes side by side are labelled apart, neither label on a pipe.
+    #[test]
+    fn labels_of_neighbouring_pipes_do_not_cover_each_other() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let s = m.add_mep_system("Heating", ddc_model::SystemKind::Heating).unwrap();
+        for y in [0.0, 0.15] {
+            let pts = vec![(0.0, y, 2.5), (6.0, y, 2.5)];
+            m.add_mep_run(&ddc_model::RunSpec::pipe(s, l, ddc_model::PipeMaterial::Steel, 50, pts).unwrap()).unwrap();
+        }
+        let mut dr = Draft::new(l, 100.0, LengthUnits::Metric);
+        runs(&m, l, "pipe", &mut dr, &|_| ".".into()).unwrap();
+        let at: Vec<(P, f64)> = dr
+            .out
+            .iter()
+            .filter_map(|p| match p {
+                ViewPrim::Anno { item: Anno { shape: AnnoShape::Text(n), .. } } => Some((n.pos, text_w(&n.text, H) * 0.1)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(at.len(), 2, "{at:?}");
+        let ((a, w), (b, _)) = (at[0], at[1]);
+        assert!((a.0 - b.0).abs() >= w || (a.1 - b.1).abs() >= 0.25, "{at:?}");
+    }
+
+    /// A pipe at any angle keeps its label: the run itself does not crowd it out.
+    #[test]
+    fn a_slanted_pipe_is_labelled() {
+        for end in [(4.0, 4.0), (6.0, 2.2), (2.0, 6.0), (-4.0, 4.0)] {
+            let mut m = Model::open(":memory:").unwrap();
+            let l = m.add_level("L1", 0.0).unwrap();
+            let s = m.add_mep_system("Heating", ddc_model::SystemKind::Heating).unwrap();
+            let pts = vec![(0.0, 0.0, 2.5), (end.0, end.1, 2.5)];
+            m.add_mep_run(&ddc_model::RunSpec::pipe(s, l, ddc_model::PipeMaterial::Steel, 50, pts).unwrap()).unwrap();
+            let mut dr = Draft::new(l, 100.0, LengthUnits::Metric);
+            runs(&m, l, "pipe", &mut dr, &|_| ".".into()).unwrap();
+            assert_eq!(dr.out.len(), 1, "{end:?}: the label, beside the run and without a leader");
+        }
+    }
 }

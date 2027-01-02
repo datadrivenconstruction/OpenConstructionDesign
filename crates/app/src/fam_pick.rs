@@ -251,7 +251,10 @@ fn gather(m: &Model, user: Option<&std::path::Path>, scope: Scope) -> Vec<Item> 
         .collect();
     let lib = builtin();
     let loaded = out.len();
-    for fam in lib.iter().chain(user.iter()) {
+    // a built-in family the person changed and kept is offered as the person has it
+    let own: std::collections::HashSet<&str> = user.iter().filter_map(|f| Some(f.first()?.family.as_str())).collect();
+    let built = lib.iter().filter(|f| f.first().is_none_or(|i| !own.contains(i.family.as_str())));
+    for fam in built.chain(user.iter()) {
         let Some(first) = fam.first() else { continue };
         let uid = first.def.as_deref().and_then(uid_of);
         if !scope.takes(&first.fam)
@@ -353,7 +356,12 @@ pub fn note_used(family: &str, ty: &str) {
     USED.with(|u| u.borrow_mut().push(format!("{family} : {ty}")));
 }
 
-pub const RECENT_MAX: usize = 6;
+/// The families placed since the last [`take_used`].
+pub(crate) fn used_families() -> Vec<String> {
+    USED.with(|u| u.borrow().iter().filter_map(|l| Some(l.split_once(" : ")?.0.to_string())).collect())
+}
+
+pub const RECENT_MAX: usize = 8;
 
 /// Moves what was placed since the last call to the front of `recent`; true if it changed.
 pub fn take_used(recent: &mut Vec<String>) -> bool {

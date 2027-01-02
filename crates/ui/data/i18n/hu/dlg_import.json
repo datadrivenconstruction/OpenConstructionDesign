@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Fájl elérési útja",
- "dlg.imp.unsupported": ".{ext} fájlok nem importálhatók",
+ "dlg.imp.unsupported": ".{ext} fájlok nem importálhatók. Támogatott: {list}. Mentse a fájlt ezek egyikébe.",
  "dlg.imp.module_missing": "A(z) {label} fájlok megnyitásához telepítse a hozzá tartozó modult",
  "dlg.imp.module_untrusted": "A(z) {label} modul telepítve van, de az aláírása nincs megerősítve",
  "dlg.imp.ready": "Kész",

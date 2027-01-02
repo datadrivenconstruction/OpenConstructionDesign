@@ -633,3 +633,68 @@ fn a_cancel_after_the_type_is_written_takes_everything_back() {
     assert!(matches!(r, Err(Error::Cancelled)), "{r:?}");
     assert_eq!((ends(&m), m.component(comp).unwrap()), (before, was));
 }
+
+/// Parts of FILTER at `xs`, both connectors in the system; what is reported open, by part.
+/// The DN100 pipe `then`, if any, is drawn after the parts are in the system: a connector
+/// with the only run behind its own part cannot be fed.
+fn open_of(m: &mut Model, system: i64, l: i64, xs: &[f64], then: &[P3]) -> Vec<(usize, String)> {
+    let fam = m.load_family(FILTER).unwrap();
+    let ty = m.comp_types(fam).unwrap()[0].0;
+    let parts: Vec<i64> = xs
+        .iter()
+        .map(|&x| {
+            let mut s = CompSpec::at(l, ty, x, 0.0);
+            s.at.2 = 3.0;
+            let comp = m.add_component(&s).unwrap();
+            for c in ["A", "B"] {
+                m.mep_attach(comp, c, Some(system)).unwrap();
+            }
+            comp
+        })
+        .collect();
+    if !then.is_empty() {
+        m.add_mep_run(&RunSpec::pipe(system, l, PipeMaterial::Steel, 100, then.to_vec()).unwrap()).unwrap();
+    }
+    let found = m.mep_check(system).unwrap().issues.into_iter().filter_map(|i| match i {
+        MepIssue::NotConnected { comp, connector } => Some((parts.iter().position(|p| *p == comp)?, connector)),
+        _ => None,
+    });
+    let mut out: Vec<(usize, String)> = found.collect();
+    out.sort();
+    out
+}
+
+#[test]
+fn a_part_piped_on_one_side_only_keeps_one_open_connector() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+    let pipe = [(5.2, 0.0, 3.0), (10.0, 0.0, 3.0)];
+    assert_eq!(open_of(&mut m, cw, l, &[5.0], &pipe), vec![(0, "A".to_string())]);
+}
+
+#[test]
+fn a_part_bolted_to_a_piped_one_is_open_only_at_its_free_face() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+    let pipe = [(5.2, 0.0, 3.0), (10.0, 0.0, 3.0)];
+    let got = open_of(&mut m, cw, l, &[5.0, 4.6], &pipe);
+    assert!(got.contains(&(1, "A".to_string())), "{got:?}");
+}
+
+#[test]
+fn a_valve_between_two_pipes_has_no_open_connector() {
+    let (m, cw, _) = valve_in_line();
+    let found = m.mep_check(cw).unwrap().issues;
+    assert!(!found.iter().any(|i| matches!(i, MepIssue::NotConnected { .. })), "{found:?}");
+}
+
+#[test]
+fn without_any_run_only_the_bolted_faces_count_as_connected() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+    let got = open_of(&mut m, cw, l, &[4.6, 5.0], &[]);
+    assert_eq!(got, vec![(0, "A".to_string()), (1, "B".to_string())]);
+}

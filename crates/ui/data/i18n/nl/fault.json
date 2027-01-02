@@ -1,0 +1,19 @@
+{
+ "fault.refused": "De wijziging is niet uitgevoerd. Controleer de waarden en de selectie en probeer het opnieuw.",
+ "fault.shape": "De wijziging is niet uitgevoerd: de vorm zou ongeldig worden (lengte nul of kruisende lijnen). Verplaats de punten en probeer het opnieuw.",
+ "fault.unsupported": "Dit element kan zo niet worden gewijzigd. Selecteer een ander element of gebruik ander gereedschap.",
+ "fault.modify": "De selectie kon niet worden aangepast. Controleer wat geselecteerd is en probeer het opnieuw.",
+ "fault.used": "Niet verwijderd: andere elementen gebruiken het nog. Verwijder of wijzig die eerst.",
+ "fault.opening": "De wijziging is niet uitgevoerd: een deur of raam zou niet meer in zijn drager passen. Verplaats of verklein eerst de opening.",
+ "fault.newer": "Dit bestand is opgeslagen met een nieuwere versie van het programma. Werk het programma bij om het te openen.",
+ "fault.db": "Het projectbestand kon niet worden gelezen of geschreven. Controleer de vrije schijfruimte en of een ander programma het bestand gebruikt en probeer het opnieuw.",
+ "fault.damaged": "De gegevens zijn beschadigd en konden niet worden gelezen. Open een eerdere kopie van het bestand.",
+ "fault.io": "Het bestand kon niet worden gelezen of geschreven. Controleer of het bestaat, niet in een ander programma open is en of de map schrijven toestaat.",
+ "fault.undo": "Er is niets om ongedaan te maken.",
+ "fault.cancelled": "Gestopt. Er is niets gewijzigd.",
+ "fault.shared": "Andere elementen delen dit type. Wijzig het type zelf of maak een nieuw type voor dit element.",
+ "fault.formula": "Deze maat komt uit een formule. Wijzig de parameter die de formule gebruikt.",
+ "fault.family": "De familie is niet gewijzigd. Corrigeer de hier genoemde formule of maat.",
+ "fault.table": "De tabel is niet geïmporteerd. Corrigeer de hier genoemde regel en importeer opnieuw.",
+ "fault.other": "De bewerking kon niet worden voltooid. Sla uw werk op en probeer het opnieuw."
+}

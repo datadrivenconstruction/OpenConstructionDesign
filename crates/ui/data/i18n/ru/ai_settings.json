@@ -1,7 +1,7 @@
 {
  "ai.settings.num_bad": "Это не число. Введите, например, 0,5.",
  "ai.settings.num_comma": "Десятичный разделитель здесь точка, например 0.5.",
- "ai.settings.num_negative": "Число не может быть отрицательным.",
+ "ai.settings.num_negative": "Число не может быть отрицательным. Введите ноль или больше.",
  "ai.settings.unit_money": "валюта",
  "ai.settings.unit_tokens": "токенов",
  "ai.settings.unit_secs": "секунды",

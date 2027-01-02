@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Chemin d'un fichier",
- "dlg.imp.unsupported": "Les fichiers .{ext} ne peuvent pas être importés",
+ "dlg.imp.unsupported": "Les fichiers .{ext} ne peuvent pas être importés. Formats pris en charge : {list}. Enregistrez le fichier dans l'un d'eux.",
  "dlg.imp.module_missing": "Pour ouvrir les fichiers {label}, installez leur module",
  "dlg.imp.module_untrusted": "Le module {label} est installé, mais sa signature n'est pas confirmée",
  "dlg.imp.ready": "Prêt",

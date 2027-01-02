@@ -117,6 +117,11 @@ def spot_elev(g):
             ("S", g.rect(14.75, 3.75, 21.25, 11.75, 1))]
 
 
+@icon("survey-point", "Survey point")
+def survey_point(g):
+    return [("S", g.poly([(12, 3.75), (21.25, 20.25), (2.75, 20.25)], True)), ("K", g.dot(12, 14.75))]
+
+
 @icon("spot-coord", "Spot coord")
 def spot_coord(g):
     return [("S", g.circ(3.75, 14.75, 9.25, 20.25)), ("K", g.dot(6.5, 17.5)),

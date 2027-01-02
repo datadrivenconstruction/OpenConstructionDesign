@@ -185,5 +185,7 @@
  "sch.group_fold": "Slå sammen gruppen",
  "sch.group_unfold": "Utvid gruppen",
  "sch.partial_tip": "Delsum: bare {n} av {m} rader har en verdi. Ingen verdi: {rows}",
- "sch.partial_total": "{total} ({n} av {m})"
+ "sch.partial_total": "{total} ({n} av {m})",
+ "sch.f.empty_zero": "Regnet som null, ingen verdi i: {cols}",
+ "sch.f.empty_note": "Celler som regner en tom verdi som null: {n}"
 }

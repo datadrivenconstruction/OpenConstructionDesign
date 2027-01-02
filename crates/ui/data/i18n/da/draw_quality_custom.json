@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "Anvend dem, eller kassér dem?",
  "draw_quality.halftone": "{category} halvtone",
  "draw_quality.styles.name": "Linjetyper",
- "draw_quality.styles.other_level": "Ikke-gemte typeredigeringer for etage {level}: anvend eller fortryd dem for at redigere denne etage."
+ "draw_quality.styles.other_level": "Ikke-gemte typeredigeringer for etage {level}: anvend eller fortryd dem for at redigere denne etage.",
+ "draw_quality.range.other_level": "Ikke-gemt visningsområde for niveau {level}: anvend eller fortryd det for at redigere dette niveau."
 }

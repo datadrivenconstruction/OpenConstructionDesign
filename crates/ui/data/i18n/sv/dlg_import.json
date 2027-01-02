@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Sökväg till en fil",
- "dlg.imp.unsupported": "Filer med ändelsen .{ext} kan inte importeras",
+ "dlg.imp.unsupported": "Filer med ändelsen .{ext} kan inte importeras. Stöds: {list}. Spara filen i något av dessa format.",
  "dlg.imp.module_missing": "För att öppna {label}-filer, installera deras modul",
  "dlg.imp.module_untrusted": "Modulen för {label} är installerad, men dess signatur är inte bekräftad",
  "dlg.imp.ready": "Klar",

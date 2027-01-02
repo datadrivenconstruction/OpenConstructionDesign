@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "Een regelwijziging voorbereiden",
  "ai.tool.set_value_source": "De bron van een waarde instellen",
  "ai.tool.set_view_crop": "Een weergave-uitsnede instellen",
+ "ai.tool.list_hidden": "Bekijkt wat het aanzicht verbergt",
+ "ai.tool.set_view_hidden": "Verbergt elementen in een aanzicht",
  "ai.tool.set_view_visibility": "De zichtbaarheid van de weergave instellen",
  "ai.tool.site_context": "De terreincontext bekijken",
  "ai.tool.size_foundations": "De funderingen dimensioneren",

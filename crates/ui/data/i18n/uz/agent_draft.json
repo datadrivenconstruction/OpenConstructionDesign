@@ -17,7 +17,7 @@
  "agent_draft.card.apply.desc": "Belgilangan amallarni bitta bekor qilish qadami sifatida modelga yozadi.",
  "agent_draft.card.recheck": "Qayta tekshirish",
  "agent_draft.card.recheck.desc": "Qoralamani hozirgi model bilan qayta kompilyatsiya qiladi.",
- "agent_draft.card.discard": "Bekor qilish",
+ "agent_draft.card.discard": "Tashlab yuborish",
  "agent_draft.card.discard.desc": "Butun qoralamani o'chiradi. Model o'zgarmaydi.",
  "agent_draft.applied": "AI qoralamasi bitta bekor qilish qadami sifatida qo'llandi",
  "agent_draft.discarded": "Agent qoralamasi bekor qilindi; model o'zgarmadi",

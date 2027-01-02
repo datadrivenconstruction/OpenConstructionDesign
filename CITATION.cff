@@ -9,7 +9,7 @@ authors:
   - family-names: Boiko
     given-names: Artem
     affiliation: "DataDrivenConstruction UG (haftungsbeschränkt)"
-version: "2.1.5"
+version: "2.1.6"
 date-released: "2026-12-31"
 license: AGPL-3.0-only
 url: "https://openconstructiondesign.com"

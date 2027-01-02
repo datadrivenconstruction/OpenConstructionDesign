@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "轮廓显示新的构造层。连接、房间和工程量将在确认更改后更新。",
+ "type_layers.draft_limit": "预览：{of} 个构件中的 {n} 个",
  "type_layers.layer.insert": "在下方插入层",
  "type_layers.layer.delete": "删除层",
  "type_layers.layer.delete_last": "类型至少需要一层",

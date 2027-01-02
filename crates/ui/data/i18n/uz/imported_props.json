@@ -19,6 +19,6 @@
  "imported_props.done": "{key} {n} ta elementga o'rnatildi",
  "imported_props.err.name": "Xususiyat nomi bo'sh: hech narsa yozilmadi",
  "imported_props.err.number": "“{text}” chekli raqam emas: hech narsa yozilmadi",
- "imported_props.err.locked": "Bu qiymatni bu yerda tahrirlab bo'lmaydi",
+ "imported_props.err.locked": "Bu qiymatni bu yerda tahrirlab bo'lmaydi. Uni manba faylda o'zgartiring.",
  "imported_props.err.failed": "Xususiyat yozilmadi: {error}"
 }

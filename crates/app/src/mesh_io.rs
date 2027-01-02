@@ -169,6 +169,8 @@ pub fn write_ctl(
             None => "nothing to export: the model has no 3D body".into(),
         });
     }
+    // chosen at the destination: the write below goes to an empty scratch folder
+    let mtl = ddc_io::obj::free_mtl_name(path);
     // a Cancel during the write keeps what stood at `path`
     crate::export_job::write_beside(path, ctl, |path| {
         match fmt {
@@ -178,7 +180,7 @@ pub fn write_ctl(
             }
             Fmt::Obj => {
                 let o = ddc_io::obj::ObjOptions { units, y_up: true };
-                ddc_io::obj::write_file(&set, path, o, &credit)?
+                ddc_io::obj::write_named(&set, path, &mtl, o, &credit)?
             }
             #[cfg(feature = "dxf-export")]
             Fmt::Dxf => {
@@ -282,7 +284,7 @@ pub fn encode(
             stl
         }
         Fmt::Obj => {
-            let mtl_name = format!("{stem}.mtl");
+            let mtl_name = ddc_io::obj::mtl_name(stem);
             let (obj, mtl) = ddc_io::obj::write(&set, &mtl_name, ddc_io::obj::ObjOptions { units, y_up: true })?;
             let obj = ddc_io::obj::credited(obj, &credit);
             #[cfg(feature = "link")]
@@ -427,7 +429,8 @@ fn status(a: &mut EditorApp, key: &str, args: &[(&str, &str)]) {
     a.ed.status = Some(a.sh.cat.tf(key, args));
 }
 
-fn with_ext(p: PathBuf, ext: &str) -> PathBuf {
+/// `p` with `ext` added unless it ends with it: a dot in a typed name is part of the name.
+pub(crate) fn with_ext(p: PathBuf, ext: &str) -> PathBuf {
     if p.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext)) {
         return p;
     }
@@ -547,6 +550,10 @@ fn report(a: &mut EditorApp, fmt: &str, path: &Path, done: Result<Report, String
             } else {
                 let n = r.issues.len().to_string();
                 status(a, "mx.partial", &[("fmt", fmt), ("path", &shown), ("n", &n)]);
+                crate::export_job::say_named(&mut a.ed.status, &a.sh.cat, &r.issues);
+            }
+            if let Some(note) = crate::export_job::links_note(&a.sh.cat, &a.ed.model) {
+                crate::export_job::say_also(&mut a.ed.status, &note);
             }
         }
         Err(e) => status(a, "mx.failed", &[("fmt", fmt), ("error", &e)]),
@@ -792,6 +799,16 @@ mod tests {
         assert_eq!(r.parts, 5);
         assert!(r.issues.is_empty(), "{:?}", r.issues);
         assert!(std::fs::read(&p).unwrap().starts_with(b"PK"));
+    }
+
+    #[test]
+    fn a_partial_mesh_export_names_what_is_left_out() {
+        let mut a = EditorApp::new(room(), None, "test".into());
+        let issues = vec!["solid 3: no body".to_string()];
+        let r = Report { parts: 1, triangles: 2, issues, exact: 0, faceted: vec![] };
+        report(&mut a, "OBJ", Path::new("m.obj"), Ok(r));
+        let said = a.ed.status.unwrap();
+        assert!(said.contains(&crate::export_job::in_words(&a.sh.cat, "solid 3: no body")), "{said}");
     }
 
     #[test]

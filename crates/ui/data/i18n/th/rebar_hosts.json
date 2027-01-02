@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "พื้น",
  "rebar_hosts.kind.footing": "ฐานราก",
  "rebar_hosts.kind.raft": "แผ่นฐานราก",
+ "rebar_hosts.kind.strip_footing": "ฐานรากแถบ",
  "rebar_hosts.n.column": {
   "one": "# เสา",
   "other": "# เสา"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# แผ่นฐานราก",
   "other": "# แผ่นฐานราก"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# ฐานรากแถบ",
+  "other": "# ฐานรากแถบ"
  },
  "rebar_hosts.mixed_note": "เสาและคานรับเหล็กยืนและเหล็กปลอก ผนัง พื้น และฐานรากรับตาข่าย เลือกกลุ่มเดียวเพื่อเพิ่มเหล็กเสริม",
  "rebar_hosts.why.mixed": "การเลือกผสมเสาหรือคานกับผนัง พื้น หรือฐานราก เลือกกลุ่มเดียว",

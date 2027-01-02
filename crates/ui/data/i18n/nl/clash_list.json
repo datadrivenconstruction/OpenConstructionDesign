@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "{fixed} van {found} kruisingen in één stap hersteld",
  "clash_list.fix_all_hint": "De gekozen oplossing voor elke kruising van hetzelfde systeem door hetzelfde elementtype; u ziet eerst het aantal en één keer ongedaan maken draait alles terug",
  "clash_list.fix_all_none": "Niets te herstellen in deze groep",
- "clash_list.fix_all_preview": "{fixable} van {found} kruisingen kunnen worden hersteld, {skipped} blijven"
+ "clash_list.fix_all_preview": "{fixable} van {found} kruisingen kunnen worden hersteld, {skipped} blijven",
+  "clash_list.show_way": "Omleiding tonen",
+  "clash_list.way_shown": "De omleiding is getekend; er is nog niets gewijzigd."
 }

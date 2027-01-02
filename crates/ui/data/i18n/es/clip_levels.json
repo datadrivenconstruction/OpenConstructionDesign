@@ -9,6 +9,7 @@
  "clip.why.opening": "No hay muro, losa ni techo para él en ese nivel: copie su anfitrión junto con él",
  "clip.why.view": "Una anotación de una sección o un plano queda en su vista",
  "clip.why.refs": "Una cota necesita los elementos que mide: cópielos junto con ella",
+ "clip.why.taken": "Los mismos elementos ya están allí; no se añadió nada",
  "clip.why.same_level": "Los elementos ya están en este nivel: elija otro",
  "clip.why.area": "Se omitieron las áreas que se solaparían con otra del mismo esquema"
 }

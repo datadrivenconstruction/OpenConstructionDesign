@@ -81,6 +81,8 @@ const DIM_OVER_MM: f64 = 2.0;
 const DIM_RUN_MM: f64 = 2.0;
 const DIM_TICK_MM: f64 = 1.4;
 const DIM_LIFT_MM: f64 = 0.8;
+/// Between the end of a chain and a figure that stands beside it.
+const FIGURE_GAP_MM: f64 = 0.8;
 /// Limit on hatch lines per direction: a large region with a fine step does not hang the output.
 const MAX_HATCH: f64 = 4000.0;
 /// More dashes than this on one run draw it solid: a pattern that fine is a solid line on
@@ -100,33 +102,130 @@ fn len(a: P) -> f64 {
     (a.0 * a.0 + a.1 * a.1).sqrt()
 }
 
-/// Word wrap to `wrap` mm; explicit line breaks are preserved.
+/// Ideographs, kana and their punctuation: written without spaces, a line ends after any of them.
+fn wide(c: char) -> bool {
+    matches!(c as u32, 0x2E80..=0x9FFF | 0xF900..=0xFAFF | 0xFF01..=0xFFEF | 0x2_0000..=0x3_FFFF)
+}
+
+/// Closing marks, dashes, dots, small kana and length marks never begin a line.
+fn no_start(c: char) -> bool {
+    matches!(c, ',' | '.' | ':' | ';' | '?' | '!' | ')' | ']' | '}' | '%' | '\u{2019}' | '\u{201D}' | '\u{B0}' | '-')
+        || matches!(c as u32,
+            0x2010..=0x2015 | 0x2025 | 0x2026 | 0x301C | 0xFF0D | 0xFF5E
+            | 0x3001..=0x3003 | 0x3005 | 0x3009 | 0x300B | 0x300D | 0x300F | 0x3011 | 0x3015 | 0x3017 | 0x3019
+            | 0x3041 | 0x3043 | 0x3045 | 0x3047 | 0x3049 | 0x3063 | 0x3083 | 0x3085 | 0x3087 | 0x308E
+            | 0x3099..=0x309E | 0x30A1 | 0x30A3 | 0x30A5 | 0x30A7 | 0x30A9 | 0x30C3 | 0x30E3 | 0x30E5
+            | 0x30E7 | 0x30EE | 0x30F5 | 0x30F6 | 0x30FB..=0x30FE
+            | 0xFF01 | 0xFF05 | 0xFF09 | 0xFF0C | 0xFF0E | 0xFF1A | 0xFF1B | 0xFF1F | 0xFF3D | 0xFF5D
+            | 0xFF60..=0xFF65)
+}
+
+/// Opening marks never end a line.
+fn no_end(c: char) -> bool {
+    matches!(c, '(' | '[' | '{' | '\u{2018}' | '\u{201C}')
+        || matches!(c as u32,
+            0x3008 | 0x300A | 0x300C | 0x300E | 0x3010 | 0x3014 | 0x3016 | 0x3018 | 0xFF08 | 0xFF3B | 0xFF5B | 0xFF5F | 0xFF62)
+}
+
+/// Thai and Lao are written without spaces too: a vowel or tone mark stays with its consonant.
+fn thai(c: char) -> bool {
+    matches!(c as u32, 0x0E01..=0x0EFF)
+}
+
+fn thai_split(a: char, b: char) -> bool {
+    let leads = matches!(a as u32, 0x0E40..=0x0E44 | 0x0EC0..=0x0EC4);
+    let follows = matches!(b as u32,
+        0x0E30..=0x0E3A | 0x0E45..=0x0E4E | 0x0EB0..=0x0EBD | 0x0EC6..=0x0ECE);
+    thai(a) && thai(b) && !leads && !follows
+}
+
+/// A digit of the numbers written in these scripts; the ideographs of numbers are words.
+fn digit(c: char) -> bool {
+    c.is_ascii_digit() || matches!(c as u32, 0xFF10..=0xFF19 | 0x0E50..=0x0E59 | 0x0ED0..=0x0ED9)
+}
+
+/// The gap before `chars[k]` lies inside a number: between digits, at its point, comma or slash, or
+/// after its sign.
+fn in_number(chars: &[(usize, char)], k: usize) -> bool {
+    let is = |i: Option<usize>| i.and_then(|i| chars.get(i)).is_some_and(|c| digit(c.1));
+    let mark = |c: char| matches!(c, '.' | ',' | '/' | ':' | '\u{FF0E}' | '\u{FF0C}' | '\u{FF0F}' | '\u{FF1A}');
+    let (a, b) = (chars[k - 1].1, chars[k].1);
+    match (digit(a), digit(b)) {
+        (true, true) => true,
+        (true, false) => mark(b) && is(Some(k + 1)),
+        (false, true) => matches!(a, '\u{FF0B}' | '\u{FF0D}') || (mark(a) && is(k.checked_sub(2))),
+        _ => false,
+    }
+}
+
+/// The parts of `word` a line may be broken between; a word of a script with spaces is one part.
+fn parts(word: &str) -> Vec<&str> {
+    let mut out = vec![];
+    let mut from = 0;
+    let chars: Vec<(usize, char)> = word.char_indices().collect();
+    for (k, w) in chars.windows(2).enumerate() {
+        let ((_, a), (at, b)) = (w[0], w[1]);
+        let free = ((wide(a) || wide(b)) && !no_end(a) && !no_start(b)) || thai_split(a, b);
+        if free && !in_number(&chars, k + 1) {
+            out.push(&word[from..at]);
+            from = at;
+        }
+    }
+    out.push(&word[from..]);
+    out
+}
+
+/// Length of the mark a list item begins with, its spaces included: a dash, a dot, `1.`, `a)`.
+fn list_mark(para: &str) -> usize {
+    let body = para.trim_start_matches(' ');
+    let (mark, rest) = body.split_once(' ').unwrap_or((body, ""));
+    let counts = |s: &str| {
+        let n = s.chars().count();
+        (1..=3).contains(&n) && s.chars().all(char::is_numeric) || n == 1 && s.chars().all(char::is_alphabetic)
+    };
+    let bullet = matches!(mark, "-" | "*" | "\u{2013}" | "\u{2014}" | "\u{2022}" | "\u{00B7}" | "\u{25E6}" | "\u{25AA}" | "\u{25CF}");
+    let numbered = mark.strip_suffix(')').is_some_and(counts)
+        || mark.strip_suffix('.').is_some_and(|s| counts(s) && s.chars().all(char::is_numeric));
+    if (bullet || numbered) && !rest.trim().is_empty() {
+        para.len() - rest.trim_start_matches(' ').len()
+    } else {
+        0
+    }
+}
+
+/// Word wrap to `wrap` mm, each line with its indent in mm; explicit line breaks are preserved.
+/// The further lines of a list item begin under its text, not under its mark.
 fn wrap_lines(
     text: &str,
     wrap: Option<f64>,
     h: f64,
     measure: &dyn Fn(&str, f64) -> f64,
-) -> Vec<String> {
+) -> Vec<(f64, String)> {
     let mut out = vec![];
     for para in text.split('\n') {
         let Some(w) = wrap.filter(|w| *w > 0.0) else {
-            out.push(para.to_string());
+            out.push((0.0, para.to_string()));
             continue;
         };
-        let mut cur = String::new();
-        for word in para.split(' ') {
-            let cand = if cur.is_empty() {
-                word.to_string()
-            } else {
-                format!("{cur} {word}")
-            };
-            if !cur.is_empty() && measure(&cand, h) > w {
-                out.push(std::mem::replace(&mut cur, word.to_string()));
-            } else {
-                cur = cand;
+        let (mark, rest) = para.split_at(list_mark(para));
+        // a space at the end of a text has no width of its own everywhere
+        let hang = (measure(&format!("{mark}x"), h) - measure("x", h)).max(0.0);
+        let hang = if mark.is_empty() || hang > w / 2.0 { 0.0 } else { hang };
+        let (mut cur, mut fresh, mut indent) = (mark.to_string(), true, 0.0);
+        for word in rest.split(' ') {
+            for (i, part) in parts(word).into_iter().enumerate() {
+                let gap = if fresh || i > 0 { "" } else { " " };
+                let cand = format!("{cur}{gap}{part}");
+                if !fresh && indent + measure(&cand, h) > w {
+                    out.push((indent, std::mem::replace(&mut cur, part.to_string())));
+                    (fresh, indent) = (part.is_empty(), hang);
+                } else {
+                    cur = cand;
+                    fresh = fresh && part.is_empty();
+                }
             }
         }
-        out.push(cur);
+        out.push((indent, cur));
     }
     out
 }
@@ -325,7 +424,9 @@ fn text_note(o: &mut Out, a: &Anno, t: &TextNote) {
     let measure = o.c.measure;
     let h = st.height_mm;
     let lines = wrap_lines(&t.text, t.wrap_mm, h, measure);
-    let widths: Vec<f64> = lines.iter().map(|l| measure(l, h)).collect();
+    // centred and right aligned text has no left edge to hang from
+    let hang = |x: f64| if t.align == TextAlign::Left { x } else { 0.0 };
+    let widths: Vec<f64> = lines.iter().map(|(x, l)| hang(*x) + measure(l, h)).collect();
     let w = widths.iter().copied().fold(0.0, f64::max);
     let total = h + (lines.len().saturating_sub(1)) as f64 * h * PITCH;
     let x0 = match t.align {
@@ -335,9 +436,9 @@ fn text_note(o: &mut Out, a: &Anno, t: &TextNote) {
     };
     let (sn, cs) = t.rot_deg.to_radians().sin_cos();
     let at = |x: f64, y: f64| add(t.pos, mul((x * cs - y * sn, x * sn + y * cs), k));
-    for (i, (l, lw)) in lines.iter().zip(&widths).enumerate() {
+    for (i, ((indent, l), lw)) in lines.iter().zip(&widths).enumerate() {
         let lx = match t.align {
-            TextAlign::Left => x0,
+            TextAlign::Left => x0 + hang(*indent),
             TextAlign::Center => x0 + (w - lw) / 2.0,
             TextAlign::Right => x0 + w - lw,
         };
@@ -346,7 +447,7 @@ fn text_note(o: &mut Out, a: &Anno, t: &TextNote) {
         if st.underline && *lw > 0.0 {
             let y = by - 0.18 * h;
             o.line(
-                vec![at(lx, y), at(lx + lw, y)],
+                vec![at(lx, y), at(lx + lw - hang(*indent), y)],
                 false,
                 a.line.weight_mm,
                 &[],
@@ -532,7 +633,6 @@ fn dims(o: &mut Out, a: &Anno, pts: &[P], at: P) {
     let (t0, t1) = (ts[0].0, ts[ts.len() - 1].0);
     // the line runs past ticks, and stops at the tip of an arrow and at a dot
     let run = if ds.is_none_or(|s| s.ends == DimEnds::Tick) { DIM_RUN_MM * k } else { 0.0 };
-    o.line(vec![foot(t0 - run), foot(t1 + run)], false, wt, &[]);
     // the reading direction: left to right, or bottom to top
     let mut deg = u.1.atan2(u.0).to_degrees();
     let mut r = u;
@@ -541,6 +641,7 @@ fn dims(o: &mut Out, a: &Anno, pts: &[P], at: P) {
         r = mul(u, -1.0);
     }
     let up = (-r.1, r.0);
+    let mut figures = vec![];
     for w in ts.windows(2) {
         let v = w[1].0 - w[0].0;
         if v < 5e-4 {
@@ -551,11 +652,57 @@ fn dims(o: &mut Out, a: &Anno, pts: &[P], at: P) {
             (None, true) => feet_inches(v),
             (None, false) => format!("{:.0}", v * 1000.0),
         };
-        let tw = (o.c.measure)(&label, h) * k;
-        let mid = foot((w[0].0 + w[1].0) / 2.0);
-        let pos = add(sub(mid, mul(r, tw / 2.0)), mul(up, lift_mm * k));
-        o.text(pos, h, deg, &label, a.text.bold);
+        figures.push(Figure { at: (w[0].0, w[1].0), wide: (o.c.measure)(&label, h) * k, label });
     }
+    let places = figure_places(&figures, run + FIGURE_GAP_MM * k, r.0 * u.0 + r.1 * u.1 > 0.0);
+    // the line runs on under a figure that stands beside its span
+    let reach = figures.iter().zip(&places).filter(|(_, p)| p.1 == 0);
+    let (lo, hi) = reach.fold((t0 - run, t1 + run), |(lo, hi), (f, p)| (lo.min(p.0 - f.wide / 2.0), hi.max(p.0 + f.wide / 2.0)));
+    o.line(vec![foot(lo), foot(hi)], false, wt, &[]);
+    for (f, (mid, row)) in figures.iter().zip(places) {
+        let lift = (lift_mm + row as f64 * h * PITCH) * k;
+        let pos = add(sub(foot(mid), mul(r, f.wide / 2.0)), mul(up, lift));
+        o.text(pos, h, deg, &f.label, a.text.bold);
+    }
+}
+
+/// The figure of one span of a chain: the span and the width of the text, in units of the view.
+struct Figure {
+    at: (f64, f64),
+    wide: f64,
+    label: String,
+}
+
+/// Where the figures stand: the middle along the line and the row above it. One wider than its span
+/// goes beside the chain at either end, `gap` off it, or up to a free row; `ahead`: the text reads the
+/// way the chain is measured.
+fn figure_places(figures: &[Figure], gap: f64, ahead: bool) -> Vec<(f64, usize)> {
+    const ROWS: usize = 3;
+    let mid = |f: &Figure| (f.at.0 + f.at.1) / 2.0;
+    let fits = |f: &Figure| f.wide <= f.at.1 - f.at.0;
+    let mut out: Vec<(f64, usize)> = figures.iter().map(|f| (mid(f), 0)).collect();
+    let mut taken: Vec<(f64, f64, usize)> =
+        figures.iter().filter(|f| fits(f)).map(|f| (mid(f) - f.wide / 2.0, mid(f) + f.wide / 2.0, 0)).collect();
+    let last = figures.len().saturating_sub(1);
+    for (i, f) in figures.iter().enumerate().filter(|(_, f)| !fits(f)) {
+        let mut tries = vec![];
+        if i == 0 {
+            tries.push((f.at.0 - gap - f.wide / 2.0, 0));
+        }
+        if i == last {
+            tries.push((f.at.1 + gap + f.wide / 2.0, 0));
+        }
+        if ahead {
+            tries.reverse();
+        }
+        tries.extend((1..=ROWS).map(|row| (mid(f), row)));
+        let free = |&(c, row): &(f64, usize)| taken.iter().all(|t| t.2 != row || c + f.wide / 2.0 <= t.0 || c - f.wide / 2.0 >= t.1);
+        if let Some(p) = tries.into_iter().find(free) {
+            taken.push((p.0 - f.wide / 2.0, p.0 + f.wide / 2.0, p.1));
+            out[i] = p;
+        }
+    }
+    out
 }
 
 fn norm(deg: f64) -> f64 {

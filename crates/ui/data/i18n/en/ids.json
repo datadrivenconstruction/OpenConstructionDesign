@@ -120,6 +120,10 @@
  "ids.unknown": "Not checked (unknown facets): {what}",
  "ids.unnamed": "Unnamed specification",
  "ids.why.missing": "missing {facet}",
+ "ids.why.on_parts": "{facet}: stated only on the parts of the element ({found})",
+ "ids.why.unread": "{facet}: not checked, this element could not be exported to IFC",
+ "ids.unread": "Quantities not checked, these parts could not be exported to IFC: {what}",
+ "ids.page_waits": "The page stands still during this step and then goes on by itself.",
  "ids.why.prohibited": "not allowed: {facet} (found {found})",
  "ids.why.wrong": "{facet} expected, found {found}"
 }

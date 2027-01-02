@@ -492,9 +492,19 @@ fn sync_pipes(
         let Some(&id) = cx.slots.get(&(op.slot0 + i as u32)) else { continue };
         for (name, line) in &c.ports {
             build.links.push((id, name.clone(), SysRef::New(*line)));
+            // the line's design flow, l/s, shared by the units it feeds: none of it is a guess.
+            // A line with none (a drain) leaves the connector the flow of its family
+            let Some(l) = p.lines.get(*line) else { continue };
+            let fed = l.ends.iter().any(|e| {
+                let unit = &p.equipment[e.eq];
+                c.key == format!("unit:{}", unit.tag) && unit.nozzles[e.nz].name == name.as_str()
+            });
+            if fed && l.flow > 0.0 {
+                build.flows.push((id, name.clone(), l.flow / 3.6 / l.ends.len() as f64));
+            }
         }
     }
-    let intent = ddc_model::fnv1a(format!("{:?}|{:?}|{:?}", build.systems, build.runs, build.links).as_bytes());
+    let intent = ddc_model::fnv1a(format!("{:?}|{:?}|{:?}|{:?}", build.systems, build.runs, build.links, build.flows).as_bytes());
     let mut kept = !prev.runs.is_empty() && prev.runs.len() == build.runs.len();
     for r in &prev.runs {
         kept &= r.intent == intent && row_hash(&cx.ed.model, &r.table, r.id)?.is_some_and(|now| now == r.row);

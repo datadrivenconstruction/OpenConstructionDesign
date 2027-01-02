@@ -234,6 +234,23 @@ fn a_new_sheet_modelled_on_a_generated_one_is_not_part_of_the_set() {
     assert_eq!(got.keys().collect::<Vec<_>>(), ["company"]);
 }
 
+#[test]
+fn a_new_sheet_modelled_on_an_assembly_sheet_shows_the_whole_plan() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let mut def = SheetDef::new("A-101", "Wall");
+    for (k, v) in [
+        (ddc_model::ASSEMBLY_FIELD, "wall.1"),
+        (ddc_io::sheets::FAMILY_FIELD, "auto"),
+        (ddc_io::sheets::EXPLODE_FIELD, "1"),
+        ("company", "ACME"),
+    ] {
+        def.fields.insert(k.into(), v.into());
+    }
+    let id = ed.model.add_sheet(&def).unwrap();
+    let got = Props::new_with(&ed, false, Some(id)).def.fields;
+    assert_eq!(got.keys().collect::<Vec<_>>(), ["company"]);
+}
+
 /// An empty new sheet leads on to the ready drawing set; an existing sheet does not ask again.
 #[test]
 fn a_new_sheet_leads_to_the_drawing_set() {

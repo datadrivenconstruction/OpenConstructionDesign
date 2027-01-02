@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "{fixed} croisements corrigés sur {found} en une seule étape",
  "clash_list.fix_all_hint": "La correction choisie pour chaque croisement du même réseau à travers le même type d'élément ; le nombre est affiché d'abord et une seule annulation rétablit tout",
  "clash_list.fix_all_none": "Rien à corriger dans ce groupe",
- "clash_list.fix_all_preview": "{fixable} croisements sur {found} peuvent être corrigés, {skipped} restent"
+ "clash_list.fix_all_preview": "{fixable} croisements sur {found} peuvent être corrigés, {skipped} restent",
+  "clash_list.show_way": "Montrer le contournement",
+  "clash_list.way_shown": "Le contournement est dessiné ; rien n'est encore modifié."
 }

@@ -137,6 +137,7 @@ fn overwriting_a_view_keeps_its_plane_and_turn() {
         plane: Some((2, true)),
         turn: 0.3,
         cut,
+        focus: Some(ddc_model::View3dFocus { categories: vec!["mep".into()], storey: Some(1), before: Some(Default::default()) }),
         ..Default::default()
     };
     ed.model.add_view3d(&old).unwrap();
@@ -147,8 +148,11 @@ fn overwriting_a_view_keeps_its_plane_and_turn() {
     apply_and_check(&mut s, &mut ed);
     let got = &saved(&ed)[0];
     assert_eq!((got.plane, got.turn, got.cut), (Some((2, true)), 0.3, cut));
+    assert_eq!(got.focus, old.focus);
     let (mut s, _) = run(&mut ed, vec![call([0.0, 0.0, 0.0, 8.0, 6.0, 3.0])]);
     apply_and_check(&mut s, &mut ed);
     let got = &saved(&ed)[0];
     assert_eq!((got.plane, got.turn, got.cut), (None, 0.3, cut), "a new box is no plane any more");
+    let left = ddc_model::View3dFocus { categories: vec!["mep".into()], ..Default::default() };
+    assert_eq!(got.focus, Some(left), "nor the box of a storey");
 }

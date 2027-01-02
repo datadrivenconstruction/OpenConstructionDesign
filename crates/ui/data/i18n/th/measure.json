@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "ลูกโซ่จุด",
  "measure.orphan": "การอ้างอิงสูญหาย",
  "measure.not_planar": "ผิวไม่ขนานกัน",
- "measure.unsupported": "ไม่สามารถวัดสิ่งนี้ได้",
+ "measure.unsupported": "ไม่สามารถวัดสิ่งนี้ได้ เลือกองค์ประกอบอื่น",
  "cmd.ann.measure_distance": "วัดระยะทาง",
  "cmd.ann.measure_gap": "วัดช่องว่างระหว่างผิว",
  "cmd.ann.measure_angle": "วัดมุม",

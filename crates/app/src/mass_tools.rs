@@ -4,12 +4,14 @@
 //! painting is a palette color), the "Masses" tab commands (outline in plan, faces in 3D), push-pull
 //! with live preview and distance input; each commit is one undo step.
 
+use crate::fault::Said as _;
 use crate::scene_origin::SceneOrigin;
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
 use crate::tools::Rec;
+use crate::units::Units;
 use crate::wall_tool::{Event, Key, Mode};
-use ddc_geom::V2;
+use ddc_geom::{v2, V2};
 use crate::edit3d::pick::Cat as Cat3;
 use ddc_model::{BoolOp, FaceClass, Form, MassBody, MassSpec, Model, PushGoal};
 use ddc_ops::{
@@ -330,6 +332,11 @@ impl Cmd {
         )
     }
 
+    /// The typed number is in degrees: a draft angle, a roof slope.
+    fn takes_angle(self) -> bool {
+        matches!(self, Cmd::Draft | Cmd::RoofByFace)
+    }
+
     /// Works on a picked freeform surface (a 3D click or the 3D selection), then a typed value.
     pub fn on_surface(self) -> bool {
         matches!(self, Cmd::Panelize | Cmd::SurfaceShell | Cmd::Thicken)
@@ -382,6 +389,30 @@ impl Pick {
     }
 }
 
+/// What the size field of a plan form means.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FormSize {
+    Height,
+    /// Side of the square section of a sweep.
+    Section,
+    Rise,
+}
+
+impl FormSize {
+    pub fn label_key(self) -> &'static str {
+        match self {
+            FormSize::Height => "opt.height",
+            FormSize::Section => "type_dialog.typedial.section",
+            FormSize::Rise => "opt.rise",
+        }
+    }
+}
+
+/// Sizes a plan form starts with, m.
+const HEIGHT: f64 = 6.0;
+const SECTION: f64 = 0.6;
+const RISE: f64 = 3.0;
+
 pub struct MassTool {
     pub cmd: Cmd,
     /// Outline/path points in plan.
@@ -389,6 +420,10 @@ pub struct MassTool {
     pub picks: Vec<Pick>,
     /// The typed number (height, distance, radius...).
     pub input: String,
+    /// Tab gave the typed number of a plan form its other meaning, side or size.
+    swap: bool,
+    /// Size set on the option bar, m; a typed number comes before it.
+    pub size: Option<f64>,
     pub pp: Option<PushPull>,
     /// Push-pull face anchor and normal in scene coordinates.
     pub axis: Option<(Vec3, Vec3)>,
@@ -404,7 +439,8 @@ pub struct MassTool {
     /// Camera ray of the last 3D click (scene coordinates).
     pub ray: Option<([f32; 3], [f32; 3])>,
     pub cat: Catalog,
-    pub units: crate::units::Units,
+    /// Project units the typed length is read in.
+    pub units: Units,
     pub mark: crate::units::DecimalMark,
 }
 
@@ -415,6 +451,8 @@ impl MassTool {
             pts: vec![],
             picks: vec![],
             input: String::new(),
+            swap: false,
+            size: None,
             pp: None,
             axis: None,
             preview: None,
@@ -429,27 +467,117 @@ impl MassTool {
         }
     }
 
-    /// The typed value: degrees for a draft, metres for the rest.
-    fn read(&self) -> Result<f64, String> {
-        if self.cmd == Cmd::Draft {
+    /// Points a plan form is made of at least.
+    fn needs(&self) -> usize {
+        match self.cmd {
+            Cmd::Extrude | Cmd::Void | Cmd::Blend => 3,
+            _ => 2,
+        }
+    }
+
+    /// The outline or path is not a form yet: a number is its next side, not the size.
+    pub fn asks_side(&self) -> bool {
+        let sides = matches!(self.cmd, Cmd::Extrude | Cmd::Void | Cmd::Blend | Cmd::Sweep | Cmd::SweptBlend);
+        sides && (1..self.needs()).contains(&self.pts.len())
+    }
+
+    /// The typed text gives the next point: a pair or an angle always does, a number as long as
+    /// `asks_side`, and Tab turns that round.
+    fn types_side(&self) -> bool {
+        if !self.cmd.in_plan() || self.pts.is_empty() || self.input.trim().is_empty() {
+            return false;
+        }
+        if self.input.contains(['<', '@', crate::units::PAIR_SEP]) {
+            return true;
+        }
+        match self.cmd {
+            // two corners make no direction a length could go along
+            Cmd::Freeform => false,
+            // a path without a size of its own takes nothing but sides
+            Cmd::SweptBlend => true,
+            _ => self.asks_side() != self.swap,
+        }
+    }
+
+    /// The point the typed side ends in, seen toward `toward`; None: no side is typed.
+    fn side(&self, toward: V2) -> Option<Result<V2, String>> {
+        let last = *self.pts.last().filter(|_| self.types_side())?;
+        Some(crate::wall_tool::typed_side(&self.input, self.units, self.mark, last, toward))
+    }
+
+    /// Next point of the form with a side typed and readable.
+    pub fn typed_to(&self, toward: V2) -> Option<V2> {
+        self.side(toward)?.ok()
+    }
+
+    /// The typed value: degrees for an angle, metres for the rest. None: nothing typed.
+    fn typed(&self) -> Result<Option<f64>, String> {
+        if self.input.trim().is_empty() || self.types_side() {
+            return Ok(None);
+        }
+        if self.cmd.takes_angle() {
             let t = self.input.trim().trim_end_matches('\u{b0}');
             return crate::units::parse_locale_number(t, self.mark)
+                .map(Some)
                 .map_err(|_| crate::tr("modify_ops.op.not_angle", &[("text", self.input.as_str())]));
         }
-        crate::units::parse_typed_metres(&self.input, self.units, self.mark)
+        crate::units::parse_typed_signed(&self.input, self.units, self.mark)
+            .map(Some)
             .map_err(|e| crate::units::typed_error_text(&e, &self.input, crate::ui_is_ru()))
     }
 
     fn value(&self, default: f64) -> f64 {
-        self.read().unwrap_or(default)
+        self.typed().ok().flatten().or(self.size).unwrap_or(default)
+    }
+
+    /// The size of a plan form for the option bar with its value now; `cursor`: the next point.
+    pub fn plan_size(&self, cursor: V2) -> Option<(FormSize, f64)> {
+        Some(match self.cmd {
+            Cmd::Extrude | Cmd::Void | Cmd::Blend => (FormSize::Height, self.value(HEIGHT)),
+            Cmd::Sweep => (FormSize::Section, self.value(SECTION)),
+            Cmd::SweptBlend => (FormSize::Section, self.value(1.0)),
+            Cmd::Freeform => (FormSize::Rise, self.value(RISE)),
+            // a dome is as high as its radius until a height is given
+            Cmd::Revolve => {
+                let r = self.pts.first().map(|c| (cursor - *c).len());
+                (FormSize::Height, self.value(r.or(self.size)?))
+            }
+            _ => return None,
+        })
     }
 
     /// Why the typed text cannot be read; nothing typed is no refusal.
     pub fn refusal(&self) -> Option<String> {
-        if self.input.trim().is_empty() {
+        match self.side(v2(0.0, 0.0)) {
+            Some(q) => q.err(),
+            None => self.typed().err(),
+        }
+    }
+
+    /// The typed text and what it is read as, for the label at the cursor.
+    pub fn typed_label(&self) -> Option<String> {
+        if self.input.is_empty() {
             return None;
         }
-        self.read().err()
+        if !self.cmd.takes_angle() {
+            let length = crate::units::parse_typed_signed(&self.input, self.units, self.mark).is_ok();
+            // a number of a started plan form is a side or its size: the label says which
+            let of = match self.plan_size(v2(0.0, 0.0)).filter(|_| length && !self.pts.is_empty()) {
+                Some(_) if self.types_side() => Some("props.length"),
+                Some((s, _)) => Some(s.label_key()),
+                None => None,
+            };
+            let text = match length || !self.types_side() {
+                true => crate::units::typed_reading(&self.input, self.units, self.mark),
+                false => format!("{}\u{258f}", self.input),
+            };
+            return Some(match of {
+                Some(k) => format!("{text} \u{b7} {}", self.t(k)),
+                None => text,
+            });
+        }
+        let why = self.refusal().map(|e| format!("  {e}")).unwrap_or_default();
+        Some(format!("{}\u{258f}\u{b0}{why}", self.input.trim_end_matches('\u{b0}')))
     }
 
     pub fn t(&self, key: &str) -> String {
@@ -499,7 +627,11 @@ fn say(ed: &mut Editor, key: &str) {
 
 /// A text that cannot be read never makes a form of another size: it stays, with the reason.
 fn refused(ed: &mut Editor) -> bool {
-    let why = ed.mass.as_ref().and_then(|t| t.refusal());
+    let why = ed.mass.as_ref().and_then(|t| match t.side(v2(0.0, 0.0)).map_or_else(|| t.typed(), |q| q.map(|_| None)) {
+        Ok(Some(v)) if !t.cmd.takes_angle() => crate::units::sized(&t.input, v, t.units).err(),
+        Ok(_) => None,
+        Err(e) => Some(e),
+    });
     let stop = why.is_some();
     if stop {
         ed.status = why;
@@ -549,7 +681,7 @@ fn commit(ed: &mut Editor, r: Rec) -> bool {
             true
         }
         Err(e) => {
-            ed.status = Some(format!("{}: {e}", tr(ed, "status.mass.error")));
+            ed.status = Some(format!("{}: {e}", tr(ed, "status.mass.error"), e = e.in_words()));
             false
         }
     }
@@ -659,13 +791,25 @@ fn plan_form(t: &MassTool) -> Result<(Form, bool), &'static str> {
     if pts.len() < need {
         return Err("status.mass.few_points");
     }
+    let outline = matches!(t.cmd, Cmd::Extrude | Cmd::Void | Cmd::Blend);
+    let back = matches!(t.cmd, Cmd::Sweep | Cmd::SweptBlend)
+        && t.pts.windows(3).any(|w| {
+            let (a, b) = (w[1] - w[0], w[2] - w[1]);
+            a.dot(b) < -0.999 * a.len() * b.len()
+        });
+    if back || (outline && ddc_model::outline_crossing(&pts).is_some()) {
+        return Err("topo.err.cross");
+    }
     let path = |z: f64| pts.iter().map(|p| (p.0, p.1, z)).collect::<Vec<_>>();
+    if matches!(t.cmd, Cmd::Sweep | Cmd::SweptBlend) && t.value(1.0) <= 0.0 {
+        return Err("dwg_modify.st.dist_bad");
+    }
     Ok(match t.cmd {
         Cmd::Extrude | Cmd::Void => (
             Form::Extrude {
                 ring: ccw(pts),
                 z0: 0.0,
-                h: t.value(6.0),
+                h: t.value(HEIGHT),
                 ids: vec![],
             },
             t.cmd == Cmd::Void,
@@ -694,7 +838,7 @@ fn plan_form(t: &MassTool) -> Result<(Form, bool), &'static str> {
             )
         }
         Cmd::Sweep => {
-            let s = t.value(0.6) / 2.0;
+            let s = t.value(SECTION) / 2.0;
             (
                 Form::Sweep {
                     profile: rect(-s, 0.0, s, 2.0 * s),
@@ -716,21 +860,25 @@ fn plan_form(t: &MassTool) -> Result<(Form, bool), &'static str> {
                 .collect();
             (
                 Form::Blend {
-                    sections: vec![(ring, 0.0), (top, t.value(6.0))],
+                    sections: vec![(ring, 0.0), (top, t.value(HEIGHT))],
                     ids: vec![],
                 },
                 false,
             )
         }
-        Cmd::SweptBlend => (
-            Form::SweptBlend {
-                p0: rect(-0.5, 0.0, 0.5, 1.0),
-                p1: rect(-0.2, 0.0, 0.2, 0.4),
-                path: path(0.0),
-                ids: vec![],
-            },
-            false,
-        ),
+        Cmd::SweptBlend => {
+            // the typed size is the start section, the end one keeps its proportion
+            let s = t.value(1.0);
+            (
+                Form::SweptBlend {
+                    p0: rect(-s / 2.0, 0.0, s / 2.0, s),
+                    p1: rect(-s / 5.0, 0.0, s / 5.0, 2.0 * s / 5.0),
+                    path: path(0.0),
+                    ids: vec![],
+                },
+                false,
+            )
+        }
         _ => return Err("status.mass.not_plan"),
     })
 }
@@ -746,7 +894,7 @@ fn run_geo(ed: &mut Editor, title: &str, op: GeoOp) -> bool {
             true
         }
         Err(e) => {
-            ed.status = Some(format!("{}: {e}", tr(ed, "status.mass.error")));
+            ed.status = Some(format!("{}: {e}", tr(ed, "status.mass.error"), e = e.in_words()));
             false
         }
     }
@@ -781,7 +929,7 @@ fn finish_freeform(ed: &mut Editor) {
         t_reset(ed);
         return;
     }
-    let rise = t.value(3.0);
+    let rise = t.value(RISE);
     let name = t.t("name.mass.freeform");
     let op = GeoOp::Freeform {
         slot: 0,
@@ -863,6 +1011,9 @@ fn finish_surface(ed: &mut Editor) {
 }
 
 fn finish_plan(ed: &mut Editor) {
+    if refused(ed) {
+        return;
+    }
     let Some(t) = ed.mass.as_ref() else { return };
     if t.cmd == Cmd::Freeform {
         finish_freeform(ed);
@@ -894,8 +1045,53 @@ fn finish_plan(ed: &mut Editor) {
         }
         Err(k) => say(ed, k),
     }
-    // on an error the contour stays (both the tool and the plan rubber band) for a fix
-    if ed.mass.is_none() {
+}
+
+/// The cursor of a form drawn in the plan, with the snaps and direction aids of a wall chain.
+fn track(ed: &mut Editor, p: V2) {
+    let Some(t) = ed.mass.as_ref() else { return };
+    // two corners of a rectangle are a size, not a direction
+    let chain = crate::wall_tool::Chain::of(&t.pts, ed.tool.snap_state.z, true).aimed(t.cmd != Cmd::Freeform);
+    ed.tool.track_chain(p, chain);
+}
+
+/// A click places the snapped point; on the first corner of an outline it closes and builds.
+fn point(ed: &mut Editor, p: V2) {
+    track(ed, p);
+    next_point(ed);
+}
+
+/// Places the point the draft shows: the end of the typed side, else the snapped one.
+fn next_point(ed: &mut Editor) {
+    let (q, capture) = (ed.wall_snapped(), ed.tool.radius.max(1e-3));
+    let Some(t) = ed.mass.as_mut() else { return };
+    let side = t.typed_to(q);
+    let q = side.unwrap_or(q);
+    // a size typed before the first point stands on the option bar, and the text is free for the sides
+    let size = t.pts.is_empty() && matches!(t.cmd, Cmd::Extrude | Cmd::Void | Cmd::Blend | Cmd::Sweep | Cmd::SweptBlend);
+    if side.is_some() {
+        t.input.clear();
+    } else if let Some(v) = t.typed().ok().flatten().filter(|_| size) {
+        t.size = Some(v);
+        t.input.clear();
+    }
+    t.swap = false;
+    let ring = matches!(t.cmd, Cmd::Extrude | Cmd::Void | Cmd::Blend) && t.pts.len() >= 3;
+    if ring && (q - t.pts[0]).len() <= crate::snap_refine::closing_radius(t.pts[0], t.pts[1..].iter().copied(), capture) {
+        return finish_plan(ed);
+    }
+    let two = matches!(t.cmd, Cmd::Revolve | Cmd::Freeform);
+    if t.pts.last().is_some_and(|l| (q - *l).len() < crate::wall_tool::MIN_LEN) {
+        if two {
+            say(ed, "tool.err.short");
+        }
+        return;
+    }
+    t.pts.push(q);
+    let done = two && t.pts.len() == 2;
+    ed.tool.point_placed();
+    if done {
+        finish_plan(ed);
     }
 }
 
@@ -911,28 +1107,32 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
         return keys(ed, e);
     }
     match e {
-        Event::Move(p) => ed.tool.aim(p, crate::wall_tool::Chain::of(&t.pts, ed.tool.snap_state.z, true)),
-        Event::Click(p) => {
-            t.pts.push(p);
-            if matches!(t.cmd, Cmd::Revolve | Cmd::Freeform) && t.pts.len() == 2 {
-                finish_plan(ed);
+        Event::Move(p) => track(ed, p),
+        Event::Click(p) => point(ed, p),
+        Event::Key(Key::Tab) if !t.input.is_empty() && !t.pts.is_empty() => t.swap = !t.swap,
+        Event::Key(Key::Tab) => {
+            if !ed.tool.snaps.is_empty() {
+                ed.tool.snap_idx = (ed.tool.snap_idx + 1) % ed.tool.snaps.len();
             }
         }
-        Event::Press(_) | Event::Release(_) | Event::Key(Key::Tab) | Event::Key(Key::Arc) => {}
+        Event::Press(_) | Event::Release(_) | Event::Key(Key::Arc) => {}
         Event::Char(c) if crate::units::typed_char(&t.input, c) => t.input.push(c),
         Event::Char(_) => {}
         Event::Key(Key::Backspace) => {
             if t.input.pop().is_none() {
                 t.pts.pop();
             }
+            t.swap &= !t.input.is_empty();
         }
         Event::Key(Key::Escape) => {
             if !t.input.is_empty() {
                 t.input.clear();
+                t.swap = false;
             } else if t.pts.pop().is_none() {
                 cancel(ed);
             }
         }
+        Event::Key(Key::Enter) if t.types_side() => next_point(ed),
         Event::Key(Key::Enter) | Event::Key(Key::Close) => finish_plan(ed),
     }
     true
@@ -985,6 +1185,9 @@ pub fn cancel(ed: &mut Editor) {
 }
 
 fn enter(ed: &mut Editor) {
+    if refused(ed) {
+        return;
+    }
     let Some(t) = ed.mass.as_ref() else { return };
     let faces: Vec<(i64, u32)> = t
         .picks
@@ -1057,6 +1260,19 @@ fn enter(ed: &mut Editor) {
                 return;
             }
             let d = t.value(1.0);
+            // seen along the main axis of the face
+            let n = face_of(ed, mass, tag).map_or((0.0, 0.0, 1.0), |f| f.normal);
+            let flat: Vec<(f64, f64)> = (t.pts3.iter())
+                .map(|p| match (n.0.abs(), n.1.abs(), n.2.abs()) {
+                    (x, y, z) if z >= x && z >= y => (p.0, p.1),
+                    (x, y, _) if x >= y => (p.1, p.2),
+                    _ => (p.0, p.2),
+                })
+                .collect();
+            if ddc_model::outline_crossing(&flat).is_some() {
+                say(ed, "topo.err.cross");
+                return;
+            }
             let z0 = mass_z0(ed, mass);
             let region: Vec<(f64, f64, f64)> =
                 t.pts3.iter().map(|p| (p.0, p.1, p.2 - z0)).collect();
@@ -1174,17 +1390,18 @@ fn face_of(ed: &Editor, mass: i64, tag: u32) -> Option<ddc_model::MassFace> {
         .and_then(|fs| fs.into_iter().find(|f| f.tag == tag))
 }
 
-/// Where the camera ray (scene coordinates, z from `elev`) meets the plane of a flat face, in
+/// Where the camera ray (scene coordinates: plan from `at`, z from `elev`) meets the plane of a flat face, in
 /// world coordinates; on an axis-aligned face the in-plane coordinates snap to millimetres.
 fn face_plane_hit(
     f: &ddc_model::MassFace,
     ray: ([f32; 3], [f32; 3]),
+    at: SceneOrigin,
     elev: f64,
 ) -> Option<(f64, f64, f64)> {
     let n = [f.normal.0, f.normal.1, f.normal.2];
     let p0 = f.outline.first()?.first()?;
     let p0 = [p0.0, p0.1, p0.2];
-    let o = [ray.0[0] as f64, ray.0[1] as f64, ray.0[2] as f64 + elev];
+    let o = [ray.0[0] as f64 + at.x, ray.0[1] as f64 + at.y, ray.0[2] as f64 + elev];
     let d = [ray.1[0] as f64, ray.1[1] as f64, ray.1[2] as f64];
     let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     let dn = dot(d, n);
@@ -1229,7 +1446,7 @@ fn region_click(ed: &mut Editor, el: Option<u32>) {
         say(ed, "status.mass.curved");
         return;
     }
-    let Some(p) = ray.and_then(|r| face_plane_hit(&f, r, ed.elevation)) else {
+    let Some(p) = ray.and_then(|r| face_plane_hit(&f, r, ed.plan_origin, ed.elevation)) else {
         say(ed, "status.mass.outline_off_face");
         return;
     };
@@ -1271,7 +1488,7 @@ pub fn overlay_3d(ui: &egui::Ui, ed: &Editor, view: &crate::viewport::Viewport) 
         .iter()
         .filter_map(|p| {
             let z = (p.2 - ed.elevation) as f32;
-            view.screen_of(Vec3::new(p.0 as f32, p.1 as f32, z))
+            view.screen_of(ed.plan_origin.at(p.0, p.1, z))
         })
         .collect();
     let stroke = egui::Stroke::new(2.0, ink);
@@ -1289,7 +1506,8 @@ pub fn overlay_3d(ui: &egui::Ui, ed: &Editor, view: &crate::viewport::Viewport) 
 
 /// A 3D click with an active mass command; false means no command (normal picking).
 pub fn click_3d(ed: &mut Editor, el: Option<u32>) -> bool {
-    if ed.mass.as_ref().is_some_and(|t| !t.cmd.in_plan()) && refused(ed) {
+    // a push takes no typed value with the click: it drops the text, readable or not
+    if ed.mass.as_ref().is_some_and(|t| !t.cmd.in_plan() && t.cmd != Cmd::PushPull) && refused(ed) {
         return true;
     }
     let Some(t) = ed.mass.as_ref() else {
@@ -1307,7 +1525,14 @@ pub fn click_3d(ed: &mut Editor, el: Option<u32>) -> bool {
         say(ed, "status.mass.pick_surface");
         return true;
     }
-    let Some(e) = el else { return true };
+    let Some(e) = el else {
+        // a click beside the forms while a face is being pulled asks for nothing
+        if t.pp.is_none() {
+            let face = matches!(t.cmd, Cmd::PushPull | Cmd::Shell | Cmd::Fillet | Cmd::Chamfer | Cmd::Draft);
+            say(ed, if face { "status.mass.pick_face" } else { "status.mass.pick_element" });
+        }
+        return true;
+    };
     let pick = match decode(&ed.model, e) {
         Some((mass, tag)) => Pick::Face { mass, tag, el: e },
         None => match ed.sel_of_element(e) {
@@ -1326,6 +1551,27 @@ pub fn click_3d(ed: &mut Editor, el: Option<u32>) -> bool {
         Pick::Elem(..) => None,
     };
     let cmd = t.cmd;
+    let typed = t.typed().ok().flatten();
+    if let Some((mass, tag)) = face {
+        let kind = match cmd {
+            Cmd::WallByFace => Some("wall"),
+            Cmd::CurtainByFace => Some("curtain_wall"),
+            Cmd::SlabByFace => Some("slab"),
+            Cmd::RoofByFace => Some("roof"),
+            _ => None,
+        };
+        if kind.is_some_and(|k| ed.model.mass_face_covered(k, mass, tag).unwrap_or(false)) {
+            say(ed, "status.mass.face_taken");
+            return true;
+        }
+        if cmd == Cmd::Floors && ed.model.mass_floors_complete(mass).unwrap_or(false) {
+            say(ed, "status.mass.floors_done");
+            return true;
+        }
+    }
+    let Some(t) = ed.mass.as_ref() else {
+        return true;
+    };
     let st_name = t.t("name.mass.slab_type");
     let wt = ed.types.get(ed.current_type).map(|w| w.id);
     let one = |ed: &mut Editor, r: Rec| {
@@ -1372,7 +1618,7 @@ pub fn click_3d(ed: &mut Editor, el: Option<u32>) -> bool {
                 }
             }
             let c = centroid(f);
-            let anchor = Vec3::new(c.0 as f32, c.1 as f32, (c.2 - ed.elevation) as f32);
+            let anchor = ed.plan_origin.at(c.0, c.1, (c.2 - ed.elevation) as f32);
             let nv = Vec3::new(f.normal.0 as f32, f.normal.1 as f32, f.normal.2 as f32);
             let paint: Vec<(u32, u32)> = faces
                 .iter()
@@ -1404,7 +1650,7 @@ pub fn click_3d(ed: &mut Editor, el: Option<u32>) -> bool {
             ed,
             rec1(
                 "undo.mass.curtain_by_face",
-                Box::new(move |m: &mut Model| m.curtain_by_face(mass, tag, 1.5).map(|_| ())),
+                Box::new(move |m: &mut Model| m.curtain_by_face(mass, tag, typed.unwrap_or(1.5)).map(|_| ())),
             ),
         ),
         (Cmd::SlabByFace, Some((mass, tag))) => one(
@@ -1413,12 +1659,22 @@ pub fn click_3d(ed: &mut Editor, el: Option<u32>) -> bool {
                 m.slab_by_face(mass, tag, st).map(|_| ())
             }),
         ),
-        (Cmd::RoofByFace, Some((mass, tag))) => one(
-            ed,
-            with_slab_type("undo.mass.roof_by_face", st_name, move |m, st| {
-                m.roof_by_face(mass, tag, st, 30.0).map(|_| ())
-            }),
-        ),
+        (Cmd::RoofByFace, Some((mass, tag))) => {
+            let inclined = ed.model.mass_faces(mass).unwrap_or_default().iter().any(|f| f.tag == tag && f.class != FaceClass::Up);
+            one(
+                ed,
+                with_slab_type("undo.mass.roof_by_face", st_name, move |m, st| {
+                    m.roof_by_face(mass, tag, st, typed.unwrap_or(30.0)).map(|_| ())
+                }),
+            );
+            if ed.mass.is_none() {
+                crate::roof_edge_tools::select_newest(ed);
+            }
+            // an inclined face gives the slope itself
+            if typed.is_some() && inclined && ed.mass.is_none() {
+                say(ed, "status.mass.slope_face");
+            }
+        }
         (Cmd::Floors, Some((mass, _))) => one(
             ed,
             with_slab_type("undo.mass.floors", st_name, move |m, st| {
@@ -1453,19 +1709,23 @@ pub fn click_3d(ed: &mut Editor, el: Option<u32>) -> bool {
                 return true;
             };
             let c = centroid(&f);
-            let z0 = ed.model.mass(mass).ok().and_then(|s| {
-                ed.levels()
-                    .into_iter()
-                    .find(|l| l.0 == s.level)
-                    .map(|l| l.2)
-            });
-            let at = (c.0, c.1, c.2 - z0.unwrap_or(0.0));
             // vertical faces split by a horizontal plane, others along x
-            let dir = if f.class == FaceClass::Vertical {
-                (0.0, 0.0, 1.0)
-            } else {
-                (1.0, 0.0, 0.0)
-            };
+            let k = if f.class == FaceClass::Vertical { 2 } else { 0 };
+            let mut at = [c.0, c.1, c.2];
+            // a typed distance is from the bottom (or the west end) of the face
+            if let Some(d) = typed {
+                let (lo, hi) = f.outline.iter().flatten().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), p| {
+                    let v = [p.0, p.1, p.2][k];
+                    (lo.min(v), hi.max(v))
+                });
+                if !(d > 1e-6 && d < hi - lo - 1e-6) {
+                    say(ed, "status.mass.split_outside");
+                    return true;
+                }
+                at[k] = lo + d;
+            }
+            let at = (at[0], at[1], at[2] - mass_z0(ed, mass));
+            let dir = if k == 2 { (0.0, 0.0, 1.0) } else { (1.0, 0.0, 0.0) };
             edit_form(ed, mass, "undo.mass.split_face", move |b| Form::SplitFace {
                 base: b,
                 face: tag,
@@ -1502,17 +1762,21 @@ pub fn click_3d(ed: &mut Editor, el: Option<u32>) -> bool {
             match t.picks.first().map(|p| p.target()) {
                 None => t.picks.push(pick),
                 Some((_, a)) if a != mass => {
+                    if ed.model.elements_apart(("mass", a), ("mass", mass)).unwrap_or(false) {
+                        say(ed, "status.mass.apart");
+                        return true;
+                    }
                     let op = match cmd {
                         Cmd::Union => BoolOp::Union,
                         Cmd::Subtract => BoolOp::Subtract,
                         _ => BoolOp::Intersect,
                     };
                     // the boolean runs on a worker; `combine_masses` gives `a` this history
-                    let warm = match ed.model.mass(mass) {
-                        Ok(sb) => warm_edit(ed, a, |fa| Form::Bool {
+                    let warm = match ed.model.operand_form(a, mass) {
+                        Ok(other) => warm_edit(ed, a, |fa| Form::Bool {
                             op,
                             a: fa,
-                            b: Box::new(sb.form),
+                            b: Box::new(other),
                         }),
                         Err(_) => vec![],
                     };
@@ -1531,6 +1795,10 @@ pub fn click_3d(ed: &mut Editor, el: Option<u32>) -> bool {
                 None => t.picks.push(pick),
                 Some(a) if a != pick.target() => {
                     let b = pick.target();
+                    if cmd != Cmd::Unjoin && ed.model.elements_apart(a, b).unwrap_or(false) {
+                        say(ed, "status.mass.apart");
+                        return true;
+                    }
                     let (label, f): (
                         &'static str,
                         Box<dyn Fn(&mut Model) -> Result<(), ddc_model::Error>>,
@@ -1621,15 +1889,18 @@ pub fn drive_3d(ed: &mut Editor, view: &mut crate::viewport::Viewport) {
             _ => None,
         };
         if let (Some(s), Some(pp)) = (s, t.pp.as_mut()) {
-            let (s0, d0) = *t.drag0.get_or_insert((s, pp.d));
-            let d = ((d0 + s - s0) / 0.05).round() * 0.05;
+            // from the press: the way that made it a drag counts too
+            let from = t.axis.zip(view.press).and_then(|((a, n), p)| drag_param(view, a, n, p));
+            let (s0, d0) = *t.drag0.get_or_insert((from.unwrap_or(s), pp.d));
+            let step = match t.units {
+                Units::Metric => 0.05,
+                Units::Imperial => 0.0508,
+            };
+            let d = ((d0 + s - s0) / step).round() * step;
             let d = d.clamp(pp.d - MAX_STEP, pp.d + MAX_STEP);
             if d.is_finite() && (pp.d - d).abs() > 1e-9 {
                 pp.d = d;
-                t.input = format!("{d:.2}");
-                if t.mark == crate::units::DecimalMark::Comma {
-                    t.input = t.input.replace('.', ",");
-                }
+                t.input = crate::units::edit_length_mark(d, t.units, t.mark);
                 preview(ed);
             }
         }
@@ -1704,7 +1975,7 @@ pub fn after_show_3d(
 /// Mass command keys in 3D (numbers, Enter, Esc, Backspace).
 pub fn keys_3d(ui: &mut egui::Ui, ed: &mut Editor) {
     let free = crate::ui_kit::canvas_owns_keys(ui.ctx());
-    if free && ed.mass.is_some() && !ui.ctx().wants_keyboard_input() {
+    if free && ed.mass.is_some() && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
         for e in ui.input(|i| i.events.clone()) {
             let ev = match e {
                 egui::Event::Text(s) => {
@@ -1777,16 +2048,30 @@ pub fn preview_rev(ed: &Editor) -> u64 {
     ed.mass.as_ref().map_or(0, |t| t.rev)
 }
 
+/// An outline is drawn on the level, in plan or in 3D. Behind a sheet over the 3D view the plan
+/// comes up, and the person is told why. A split view already has the plan on screen.
+fn tell_plan_opens(app: &mut EditorApp, c: Cmd) {
+    if c.in_plan() && app.view3d && !app.panes.on {
+        let msg = app.sh.cat.t("status.mass.plan_opened");
+        app.sh.toasts.push(ddc_ui::notify::Level::Info, msg, None);
+    }
+}
+
 macro_rules! handlers {
     ($($f:ident => $c:expr),* $(,)?) => {
         $(fn $f(app: &mut EditorApp) {
             let c = $c;
-            app.show_tool_view(!c.in_plan());
+            // read before the tool brings 3D up: a pick left in a hidden view is no choice
+            let sel = crate::view_cmds::sel_3d(app).iter().find(|g| g.cat == Cat3::Ext(crate::scene_ids::EXT_FREEFORM)).copied();
+            // a plan form is drawn on the level in 3D too: the view in use stays
+            if !(c.in_plan() && app.sees_3d()) {
+                tell_plan_opens(app, c);
+                app.show_tool_view(!c.in_plan());
+            }
             arm(&mut app.ed, c, app.sh.cat.lang);
             if c.on_surface() {
                 // a freeform already selected in 3D is the pick
-                let sel = app.view.e3.sel.iter().find(|g| g.cat == Cat3::Ext(crate::scene_ids::EXT_FREEFORM));
-                if let Some(g) = sel.copied() {
+                if let Some(g) = sel {
                     pick_surface(&mut app.ed, g.id);
                 }
             }
@@ -2001,7 +2286,7 @@ pub fn demo_preview(ed: &mut Editor, lang: Lang) -> Option<()> {
     let idx = tags.iter().position(|t| *t == ddc_geom::csg::ftag(1, 1))?;
     arm(ed, Cmd::PushPull, lang);
     click_3d(ed, Some(slot_base(0) + idx as u32));
-    handle(ed, Event::Char('3'));
+    "3000".chars().for_each(|c| _ = handle(ed, Event::Char(c)));
     Some(())
 }
 
@@ -2025,6 +2310,21 @@ mod tests {
                 },
             })
             .unwrap()
+    }
+
+    /// A free form left picked in a 3D view that is no longer shown is not worked on unasked.
+    #[test]
+    fn a_free_form_picked_in_a_hidden_3d_view_is_no_choice() {
+        for (shown, picks) in [(false, 0), (true, 1)] {
+            for cmd in ["mass.panelize", "mass.surface_shell", "mass.thicken"] {
+                let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+                crate::view_cmds::note_rects(egui::Rect::NOTHING, egui::Rect::NOTHING);
+                a.view.e3.sel = vec![crate::edit3d::pick::Target::new(Cat3::Ext(crate::scene_ids::EXT_FREEFORM), 7)];
+                a.view3d = shown;
+                assert!(a.run(cmd));
+                assert_eq!(a.ed.mass.as_ref().map(|t| t.picks.len()), Some(picks), "{cmd}, shown {shown}");
+            }
+        }
     }
 
     /// The drawn, listed and exported forms are the result alone; a selected part stays selected.
@@ -2088,6 +2388,71 @@ mod tests {
         handle(ed, Event::Key(Key::Enter));
     }
 
+    /// A number is the side as long as the outline is open, then the height; Tab turns it round.
+    #[test]
+    fn a_side_of_a_form_is_typed_as_of_a_wall() {
+        let near = |a: V2, b: V2| (a - b).len() < 1e-9;
+        let mut ed = Editor::new_in_memory().unwrap();
+        (ed.tool.grid_on, ed.tool.mark) = (false, crate::units::DecimalMark::Point);
+        arm(&mut ed, Cmd::Extrude, Lang::En);
+        "2500".chars().for_each(|c| {
+            handle(&mut ed, Event::Char(c));
+        });
+        handle(&mut ed, Event::Click(v2(0.0, 0.0)));
+        assert_eq!(ed.mass.as_ref().unwrap().size, Some(2.5), "a height typed first is kept");
+        handle(&mut ed, Event::Move(v2(9.0, 0.0)));
+        "4000".chars().for_each(|c| {
+            handle(&mut ed, Event::Char(c));
+        });
+        assert!(near(ed.draft_preview().last().unwrap().1, v2(4.0, 0.0)), "{:?}", ed.draft_preview());
+        let label = ed.mass.as_ref().unwrap().typed_label().unwrap();
+        assert!(label.ends_with(&crate::tr("props.length", &[])), "{label}");
+        handle(&mut ed, Event::Key(Key::Enter));
+        typed_enter(&mut ed, "3000<90");
+        typed_enter(&mut ed, "-4000;0");
+        let pts = ed.mass.as_ref().unwrap().pts.clone();
+        let want = [v2(0.0, 0.0), v2(4.0, 0.0), v2(4.0, 3.0), v2(0.0, 3.0)];
+        assert!(pts.len() == 4 && pts.iter().zip(want).all(|(a, b)| near(*a, b)), "{pts:?}");
+        // the outline stands: a number is the height, after Tab a side again
+        "1000".chars().for_each(|c| {
+            handle(&mut ed, Event::Char(c));
+        });
+        assert_eq!(ed.mass.as_ref().unwrap().value(0.0), 1.0);
+        handle(&mut ed, Event::Key(Key::Tab));
+        assert_eq!(ed.mass.as_ref().unwrap().value(0.0), 2.5);
+        handle(&mut ed, Event::Key(Key::Tab));
+        handle(&mut ed, Event::Key(Key::Enter));
+        let ids = ed.model.masses().unwrap();
+        assert_eq!(ids.len(), 1, "{:?}", ed.status);
+        assert!((ed.model.mass_body(ids[0]).unwrap().volume() - 12.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_typed_height_takes_every_way_of_writing_and_refuses_the_rest() {
+        crate::set_ui_lang(Lang::En);
+        for (u, text, h) in [
+            (Units::Metric, "3 m", Some(3.0)),
+            (Units::Metric, "3000", Some(3.0)),
+            (Units::Metric, "5'", Some(1.524)),
+            (Units::Imperial, "10' 6\"", Some(3.2004)),
+            (Units::Imperial, "3 m", Some(3.0)),
+            (Units::Metric, "3..5", None),
+        ] {
+            let mut ed = Editor::new_in_memory().unwrap();
+            ed.set_units(u);
+            arm(&mut ed, Cmd::Extrude, Lang::En);
+            for p in [v2(0.0, 0.0), v2(2.0, 0.0), v2(2.0, 1.0), v2(0.0, 1.0)] {
+                handle(&mut ed, Event::Click(p));
+            }
+            typed_enter(&mut ed, text);
+            let made: Vec<f64> = ed.model.masses().unwrap().into_iter().map(|id| ed.model.mass_body(id).unwrap().volume()).collect();
+            match h {
+                Some(h) => assert!(made.len() == 1 && (made[0] - 2.0 * h).abs() < 1e-6, "{text}: {made:?}"),
+                None => assert!(made.is_empty() && ed.mass.is_some() && ed.status.is_some(), "{text}: {made:?}"),
+            }
+        }
+    }
+
     /// Freeform over two corners at the typed rise, then thickness, roof and panels on it:
     /// each command is one undo step through the ops path.
     #[test]
@@ -2096,7 +2461,7 @@ mod tests {
         crate::editor::ops_run::set_thread_exec(Some(std::sync::Arc::new(crate::ops_exec::ModelExec)));
         let mut ed = Editor::new_in_memory().unwrap();
         arm(&mut ed, Cmd::Freeform, Lang::En);
-        "4".chars().for_each(|c| {
+        "4000".chars().for_each(|c| {
             handle(&mut ed, Event::Char(c));
         });
         handle(&mut ed, Event::Click(v2(0.0, 0.0)));
@@ -2115,17 +2480,17 @@ mod tests {
         assert!(ed.mass.is_some() && ed.model.freeform(id).unwrap().thickness == 0.0);
         pick_surface(&mut ed, id);
         assert_eq!(ed.mass.as_ref().unwrap().step(), "value");
-        typed_enter(&mut ed, "0.3");
+        typed_enter(&mut ed, "300");
         assert!((ed.model.freeform(id).unwrap().thickness - 0.3).abs() < 1e-9, "{:?}", ed.status);
         ed.undo();
         assert_eq!(ed.model.freeform(id).unwrap().thickness, 0.0);
         arm(&mut ed, Cmd::SurfaceShell, Lang::En);
         pick_surface(&mut ed, id);
-        typed_enter(&mut ed, "0.25");
+        typed_enter(&mut ed, "250");
         assert_eq!(ed.model.shell_elems(None).unwrap().len(), 1, "{:?}", ed.status);
         arm(&mut ed, Cmd::Panelize, Lang::En);
         pick_surface(&mut ed, id);
-        typed_enter(&mut ed, "2");
+        typed_enter(&mut ed, "2000");
         assert_eq!(ed.model.panel_systems_on(id).unwrap().len(), 1, "{:?}", ed.status);
         ed.undo();
         assert!(ed.model.panel_systems_on(id).unwrap().is_empty());
@@ -2172,7 +2537,7 @@ mod tests {
             .element;
         arm(&mut ed, Cmd::PushPull, Lang::En);
         assert!(click_3d(&mut ed, Some(top)));
-        for c in "1.5".chars() {
+        for c in "1500".chars() {
             ed.handle(Event::Char(c));
         }
         let t = ed.mass.as_ref().unwrap();
@@ -2213,7 +2578,7 @@ mod tests {
             let want = if k % 2 == 0 { "next" } else { "first" };
             assert_eq!(ed.mass.as_ref().unwrap().step(), want);
         }
-        for c in "0.4".chars() {
+        for c in "400".chars() {
             ed.handle(Event::Char(c));
         }
         ed.handle(Event::Key(Key::Enter));
@@ -2226,6 +2591,86 @@ mod tests {
         assert!((v - want).abs() < 1e-2, "{v} {want}");
         ed.undo();
         assert!((ed.model.mass_body(id).unwrap().volume() - 8.0).abs() < 1e-9);
+    }
+
+    /// What the marker shows is what the click places, from the first corner on.
+    #[test]
+    fn the_corners_of_a_form_are_snapped_in_the_plan() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.tool.grid_on = true;
+        arm(&mut ed, Cmd::Extrude, Lang::En);
+        for (k, p) in [v2(1.05, 1.0), v2(4.04, 1.03), v2(3.98, 3.04)].into_iter().enumerate() {
+            handle(&mut ed, Event::Move(p));
+            let shown = ed.wall_snapped();
+            handle(&mut ed, Event::Click(p));
+            let pts = &ed.mass.as_ref().unwrap().pts;
+            assert_eq!(pts.len(), k + 1);
+            assert!((pts[k] - shown).len() < 1e-9 && (shown - p).len() > 1e-3, "{:?} for {shown:?}", pts[k]);
+        }
+        assert!((ed.mass.as_ref().unwrap().pts[0] - v2(1.0, 1.0)).len() < 1e-9);
+    }
+
+    #[test]
+    fn a_click_on_the_first_corner_closes_the_outline_of_a_form() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        (ed.tool.grid_on, ed.tool.radius) = (false, 0.1);
+        arm(&mut ed, Cmd::Extrude, Lang::En);
+        // the corner clicked twice stays one corner
+        for p in [v2(0.0, 0.0), v2(2.0, 0.0), v2(2.0, 0.0), v2(2.0, 1.0), v2(0.0, 1.0)] {
+            handle(&mut ed, Event::Click(p));
+        }
+        assert_eq!(ed.mass.as_ref().unwrap().pts.len(), 4);
+        "3000".chars().for_each(|c| {
+            handle(&mut ed, Event::Char(c));
+        });
+        handle(&mut ed, Event::Click(v2(0.02, 0.01)));
+        assert!(ed.mass.is_none(), "{:?}", ed.status);
+        let ids = ed.model.masses().unwrap();
+        assert_eq!(ids.len(), 1);
+        let v = ed.model.mass_body(ids[0]).unwrap().volume();
+        assert!((v - 6.0).abs() < 1e-9, "2 x 1 x 3: {v}");
+    }
+
+    #[test]
+    fn a_dome_without_a_radius_is_refused_and_keeps_its_centre() {
+        crate::set_ui_lang(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.tool.grid_on = false;
+        arm(&mut ed, Cmd::Revolve, Lang::En);
+        handle(&mut ed, Event::Click(v2(1.0, 1.0)));
+        handle(&mut ed, Event::Click(v2(1.0, 1.0)));
+        assert!(ed.model.masses().unwrap().is_empty() && ed.status.is_some());
+        assert_eq!(ed.mass.as_ref().unwrap().pts, [v2(1.0, 1.0)]);
+    }
+
+    #[test]
+    fn a_click_beside_the_forms_says_what_to_click() {
+        crate::set_ui_lang(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        for (cmd, key) in [(Cmd::Fillet, "status.mass.pick_face"), (Cmd::WallByFace, "status.mass.pick_element")] {
+            arm(&mut ed, cmd, Lang::En);
+            assert!(click_3d(&mut ed, None));
+            assert_eq!(ed.status, Some(tr(&ed, key)));
+        }
+    }
+
+    /// The scene of a project far from zero has its own origin; the outline is on the face anyway.
+    #[test]
+    fn an_outline_on_a_face_is_in_the_model_when_the_scene_has_its_own_zero() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let id = boxed(&mut ed);
+        ed.plan_origin = SceneOrigin { x: 1000.0, y: 500.0, z: 0.0 };
+        arm(&mut ed, Cmd::PushRegion, Lang::En);
+        let top = face_el(&ed, id, ftag(1, 1));
+        let z = (10.0 - ed.elevation) as f32;
+        ed.mass.as_mut().unwrap().ray = Some(([-999.5, -498.5, z], [0.0, 0.0, -1.0]));
+        assert!(click_3d(&mut ed, Some(top)));
+        let p = ed.mass.as_ref().unwrap().pts3[0];
+        assert_eq!((p.0, p.1), (0.5, 1.5));
+        arm(&mut ed, Cmd::PushPull, Lang::En);
+        assert!(click_3d(&mut ed, Some(top)));
+        let (anchor, _) = ed.mass.as_ref().unwrap().axis.expect("the pull axis");
+        assert!((anchor.x + 999.0).abs() < 1e-3 && (anchor.y + 499.0).abs() < 1e-3, "{anchor}");
     }
 
     #[test]
@@ -2245,7 +2690,7 @@ mod tests {
             click(&mut ed, x, y);
         }
         assert_eq!(ed.mass.as_ref().unwrap().pts3.len(), 4);
-        for c in "0.5".chars() {
+        for c in "500".chars() {
             ed.handle(Event::Char(c));
         }
         // the first corner again closes the outline and applies
@@ -2310,7 +2755,7 @@ mod tests {
             assert!(face_click(&mut ed, id, ftag(1, tag)));
         }
         assert_eq!(ed.mass.as_ref().unwrap().picks.len(), 1);
-        for c in "0.2".chars() {
+        for c in "200".chars() {
             ed.handle(Event::Char(c));
         }
         ed.handle(Event::Key(Key::Enter));
@@ -2350,7 +2795,7 @@ mod tests {
             .unwrap();
         arm(&mut ed, Cmd::PushPull, Lang::En);
         assert!(face_click(&mut ed, id, ftag(1, 1)));
-        ed.handle(Event::Char('1'));
+        "1000".chars().for_each(|c| ed.handle(Event::Char(c)));
         assert!(face_click(&mut ed, id, ftag(2, 1)));
         assert!(ed.mass.is_none());
         assert!((ed.model.mass_body(id).unwrap().volume() - 32.0).abs() < 1e-9);
@@ -2365,7 +2810,7 @@ mod tests {
         for p in [v2(0., 0.), v2(6., 0.), v2(6., 4.), v2(0., 4.)] {
             ed.handle(Event::Click(p));
         }
-        ed.handle(Event::Char('9'));
+        "9000".chars().for_each(|c| ed.handle(Event::Char(c)));
         ed.handle(Event::Key(Key::Enter));
         let ids = ed.model.masses().unwrap();
         assert_eq!(ids.len(), 1);
@@ -2442,14 +2887,13 @@ mod tests {
         let top = top_face(&ed);
         arm(&mut ed, Cmd::PushPull, Lang::En);
         assert!(click_3d(&mut ed, Some(top)));
-        ed.handle(Event::Char('1'));
-        ed.handle(Event::Char('5'));
+        "10005".chars().for_each(|c| ed.handle(Event::Char(c)));
         ed.handle(Event::Key(Key::Backspace));
         let t = ed.mass.as_ref().unwrap();
         assert!((t.pp.as_ref().unwrap().d - 1.0).abs() < 1e-12);
         assert!((t.preview.as_ref().unwrap().1.volume() - 12.0).abs() < 1e-9);
         // everything erased: zero distance, no preview, Enter creates nothing
-        ed.handle(Event::Key(Key::Backspace));
+        (0..4).for_each(|_| ed.handle(Event::Key(Key::Backspace)));
         assert!(ed.mass.as_ref().unwrap().preview.is_none());
         ed.handle(Event::Key(Key::Enter));
         assert!(ed.mass.is_some());
@@ -2562,5 +3006,165 @@ mod tests {
                 assert!(cat.table(l).contains_key(&k), "{l:?}: {k}");
             }
         }
+    }
+
+    fn by_face(ed: &mut Editor, id: i64, cmd: Cmd, normal: (f64, f64, f64), typed: &str) {
+        let tag = ed
+            .model
+            .mass_faces(id)
+            .unwrap()
+            .into_iter()
+            .find(|f| (f.normal.0 - normal.0).abs() + (f.normal.1 - normal.1).abs() + (f.normal.2 - normal.2).abs() < 1e-6)
+            .unwrap()
+            .tag;
+        arm(ed, cmd, Lang::En);
+        typed.chars().for_each(|c| {
+            handle(ed, Event::Char(c));
+        });
+        assert!(face_click(ed, id, tag));
+    }
+
+    #[test]
+    fn mass_floors_run_again_add_only_the_missing_levels() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let id = boxed(&mut ed);
+        by_face(&mut ed, id, Cmd::Floors, (0.0, 0.0, 1.0), "");
+        let first = count(&ed, "slab");
+        assert!(first >= 1, "{:?}", ed.status);
+        by_face(&mut ed, id, Cmd::Floors, (0.0, 0.0, 1.0), "");
+        assert_eq!(count(&ed, "slab"), first);
+        assert_eq!(ed.status, Some(tr(&ed, "status.mass.floors_done")));
+        ed.model.add_level("Mezzanine", 1.0).unwrap();
+        ed.reload().unwrap();
+        by_face(&mut ed, id, Cmd::Floors, (0.0, 0.0, 1.0), "");
+        assert_eq!(count(&ed, "slab"), first + 1, "{:?}", ed.status);
+    }
+
+    #[test]
+    fn a_face_takes_one_floor_and_one_wall() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let id = boxed(&mut ed);
+        for (cmd, normal, table) in [
+            (Cmd::SlabByFace, (0.0, 0.0, 1.0), "slab"),
+            (Cmd::WallByFace, (0.0, -1.0, 0.0), "wall"),
+        ] {
+            by_face(&mut ed, id, cmd, normal, "");
+            assert_eq!(count(&ed, table), 1, "{:?}", ed.status);
+            by_face(&mut ed, id, cmd, normal, "");
+            assert_eq!(count(&ed, table), 1, "{table} doubled");
+            assert_eq!(ed.status, Some(tr(&ed, "status.mass.face_taken")));
+        }
+    }
+
+    #[test]
+    fn a_typed_value_sets_the_roof_slope_and_the_split_height() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let id = boxed(&mut ed);
+        by_face(&mut ed, id, Cmd::RoofByFace, (0.0, 0.0, 1.0), "10");
+        let slope: f64 = ed
+            .model
+            .sql()
+            .query_row("SELECT max(slope) FROM roof_vertex", [], |r| r.get(0))
+            .unwrap();
+        assert!((slope - 10.0).abs() < 1e-9, "{slope} {:?}", ed.status);
+        let id = boxed(&mut ed);
+        let before = ed.model.mass_faces(id).unwrap().len();
+        by_face(&mut ed, id, Cmd::SplitFace, (0.0, -1.0, 0.0), "5000");
+        assert_eq!(ed.status, Some(tr(&ed, "status.mass.split_outside")));
+        assert_eq!(ed.model.mass_faces(id).unwrap().len(), before);
+        by_face(&mut ed, id, Cmd::SplitFace, (0.0, -1.0, 0.0), "500");
+        let faces = ed.model.mass_faces(id).unwrap();
+        assert!(
+            faces.iter().any(|f| f.normal.1 < -0.9 && f.outline.iter().flatten().all(|p| p.2 < 0.5 + 1e-6)),
+            "{:?}",
+            ed.status
+        );
+    }
+
+    #[test]
+    fn a_typed_size_sets_the_section_of_a_swept_blend() {
+        let volume = |text: &str| {
+            let mut ed = Editor::new_in_memory().unwrap();
+            arm(&mut ed, Cmd::SweptBlend, Lang::En);
+            // a number typed before the path is the section; along the path it is a side
+            for c in text.chars() {
+                handle(&mut ed, Event::Char(c));
+            }
+            for p in [v2(0.0, 0.0), v2(4.0, 0.0)] {
+                handle(&mut ed, Event::Click(p));
+            }
+            handle(&mut ed, Event::Key(Key::Enter));
+            let id = ed.model.masses().unwrap()[0];
+            ed.model.mass_body(id).unwrap().volume()
+        };
+        let ratio = volume("2000") / volume("1000");
+        assert!((ratio - 4.0).abs() < 1e-6, "{ratio}");
+    }
+
+    #[test]
+    fn a_section_size_below_zero_is_refused() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        arm(&mut ed, Cmd::SweptBlend, Lang::En);
+        for c in "-500".chars() {
+            handle(&mut ed, Event::Char(c));
+        }
+        for p in [v2(0.0, 0.0), v2(4.0, 0.0)] {
+            handle(&mut ed, Event::Click(p));
+        }
+        handle(&mut ed, Event::Key(Key::Enter));
+        assert!(ed.model.masses().unwrap().is_empty(), "{:?}", ed.status);
+    }
+
+    #[test]
+    fn a_crossing_outline_and_a_path_doubling_back_build_nothing() {
+        for (cmd, pts) in [
+            (Cmd::Extrude, vec![(0.0, 0.0), (8.0, 8.0), (8.0, 0.0), (0.0, 6.0)]),
+            (Cmd::Sweep, vec![(0.0, 0.0), (8.0, 0.0), (2.0, 0.0)]),
+        ] {
+            let mut ed = Editor::new_in_memory().unwrap();
+            arm(&mut ed, cmd, Lang::En);
+            for (x, y) in pts {
+                handle(&mut ed, Event::Click(v2(x, y)));
+            }
+            handle(&mut ed, Event::Key(Key::Enter));
+            assert!(ed.model.masses().unwrap().is_empty(), "{:?}", ed.status);
+            assert_eq!(ed.status, Some(tr(&ed, "topo.err.cross")));
+        }
+    }
+
+    #[test]
+    fn join_of_forms_that_do_not_touch_says_so() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let a = boxed(&mut ed);
+        let mut s = ed.model.mass(a).unwrap();
+        s.form = Form::Cuboid { lo: (40., 40., 0.), hi: (42., 42., 2.) };
+        let b = ed.model.add_mass(&s).unwrap();
+        arm(&mut ed, Cmd::Union, Lang::En);
+        let (ta, tb) = (ed.model.mass_faces(a).unwrap()[0].tag, ed.model.mass_faces(b).unwrap()[0].tag);
+        let second = face_el(&ed, b, tb);
+        assert!(face_click(&mut ed, a, ta));
+        assert!(click_3d(&mut ed, Some(second)));
+        assert_eq!(ed.model.masses().unwrap().len(), 2);
+        assert_eq!(ed.status, Some(tr(&ed, "status.mass.apart")));
+    }
+
+    #[test]
+    fn union_joins_forms_of_different_levels_where_they_stand() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let a = boxed(&mut ed);
+        let upper = ed.model.add_level("Upper", 1.0).unwrap();
+        ed.reload().unwrap();
+        let mut s = ed.model.mass(a).unwrap();
+        s.level = upper;
+        s.form = Form::Cuboid { lo: (1., 1., 0.), hi: (3., 3., 2.) };
+        let b = ed.model.add_mass(&s).unwrap();
+        arm(&mut ed, Cmd::Union, Lang::En);
+        let (ta, tb) = (ed.model.mass_faces(a).unwrap()[0].tag, ed.model.mass_faces(b).unwrap()[0].tag);
+        let second = face_el(&ed, b, tb);
+        assert!(face_click(&mut ed, a, ta));
+        assert!(click_3d(&mut ed, Some(second)));
+        assert_eq!(ed.model.masses().unwrap(), vec![a], "{:?}", ed.status);
+        let v = ed.model.mass_body(a).unwrap().volume();
+        assert!((v - 15.0).abs() < 1e-6, "{v}");
     }
 }

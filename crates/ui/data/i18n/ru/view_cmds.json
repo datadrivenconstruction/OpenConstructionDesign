@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Скриптов пока нет",
  "view_cmds.scripts.empty_hint": "Скрипт — файл правок (JSON-конверт). Добавьте его кнопкой «Добавить скрипт», он будет скопирован в эту папку.",
  "view_cmds.scripts.pick": "Выберите скрипт в списке",
- "view_cmds.scripts.blocked": "Этот скрипт не читается",
+ "view_cmds.scripts.blocked": "Этот скрипт не читается. Выберите другой скрипт.",
  "view_cmds.scripts.unreadable": "Скрипт не прочитан: {e}",
  "view_cmds.scripts.group": "{title}: операций {n}",
  "view_cmds.scripts.counts": "создаст {new}, изменит {changed}, удалит {deleted}",

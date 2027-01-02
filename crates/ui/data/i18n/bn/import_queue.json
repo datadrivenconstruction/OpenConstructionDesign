@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "চলমান কাজের পেছনে সারিতে: {n}",
- "import_queue.queue_full": "সারি পূর্ণ, {n}টি ফাইল যোগ হয়নি",
+ "import_queue.queue_full": "সারি পূর্ণ, {n}টি ফাইল যোগ হয়নি। এগুলো ইমপোর্ট হওয়ার পর বাকিগুলো যোগ করুন।",
  "import_queue.changed": "{name} এই প্রকল্প তৈরির পরে হালনাগাদ হয়েছে। আগের প্রকল্পটি খোলা হয়েছে।",
  "import_queue.import_again": "আবার আমদানি",
  "import_queue.kept": "সম্পন্ন আমদানি রাখা হয়েছে",

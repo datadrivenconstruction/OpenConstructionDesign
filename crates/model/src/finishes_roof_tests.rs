@@ -172,10 +172,30 @@ fn prisms(xs: &[f64], ys: &[f64], void: Option<(usize, usize)>) -> Mesh {
 fn inner_faces_of_the_body_beside_a_wall_are_no_walls() {
     let hair = 1.4e-5;
     let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
-    let got = side_area(&prisms(&[0.0, 10.0], &[0.0, 8.0 - hair, 8.0], None), std::slice::from_ref(&outer));
+    let got = side_area(&prisms(&[0.0, 10.0], &[0.0, 8.0 - hair, 8.0], None), std::slice::from_ref(&outer), &[]);
     assert!((got - 36.0 * 3.0).abs() < 1e-3, "along the outline: {got}");
     let hole = vec![(3.0, 3.0), (3.0, 6.0), (6.0, 6.0), (6.0, 3.0)];
     let body = prisms(&[0.0, 3.0, 6.0, 6.0 + hair, 10.0], &[0.0, 3.0, 6.0, 8.0], Some((1, 1)));
-    let got = side_area(&body, &[outer, hole]);
+    let got = side_area(&body, &[outer, hole], &[]);
     assert!((got - 48.0 * 3.0).abs() < 1e-3, "beside a hole: {got}");
+}
+
+/// A niche through the end of a wall is off the room's side, as far as the room reaches along it.
+#[test]
+fn a_niche_in_a_wall_is_not_lined() {
+    let (c, k) = eave(35.0);
+    let under = 2.0 * 9.8 * (c + 0.1 * k) + 2.0 * 7.8 * (c + 2.05 * k);
+    for (mut m, whole) in [
+        (house(3.0, None), (9.8 + 7.8) * 2.0 * 3.0),
+        (house(6.0, Some((10.0, 3.0, gable()))), under),
+    ] {
+        niche_off(&mut m, whole);
+    }
+}
+
+fn niche_off(m: &mut Model, whole: f64) {
+    let w: i64 = m.sql().query_row("SELECT min(id) FROM wall", [], |r| r.get(0)).unwrap();
+    let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 1.0), (9.0, 1.0), (9.0, 2.0), (10.0, 2.0), (10.0, 6.0), (0.0, 6.0)];
+    m.set_wall_profile(w, Some(&ddc_geom::sketch::ElevationProfile { outer, holes: vec![] })).unwrap();
+    check(m, whole - 0.9);
 }

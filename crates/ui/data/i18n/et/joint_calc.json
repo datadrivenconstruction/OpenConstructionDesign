@@ -18,7 +18,7 @@
  "joint.note.cases": "Koormusjuhud ilma teguriteta: piirseisundi kombinatsiooni veel pole.",
  "joint.note.suspect": "Raami arvutus on kaheldav: kontrollige koormusi ja tugesid.",
  "joint.note.welds": "Keeviseid ei kontrollita.",
- "joint.note.unmet": "Need poldid või keevised ei suuda selles paigutuses momenti kanda.",
+ "joint.note.unmet": "Need poldid või keevised ei suuda selles paigutuses momenti kanda. Muutke polte, keevisõmblusi või paigutust.",
  "joint.basis": "Esialgne, mitte projekti tõendus. Elastne jaotus poltidele ja keevisele; plaadi painet, kangiefekti ja plokirebendit ei kontrollita. Võrrelge EN 1993-1-8, 3.6.1, 3.12 ja 4.5.3.3. Liidet kontrollib pädev insener.",
  "joint.err.kind": "Sellel liiteliigil pole veel tugevuskontrolli.",
  "joint.err.no_loads": "Koormusi pole: lisage enne koormusjuht.",

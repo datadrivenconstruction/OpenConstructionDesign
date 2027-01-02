@@ -5,7 +5,7 @@
  "phui.current": "現在",
  "phui.current_tip": "新しい要素のフェーズ",
  "phui.delete_tip": "削除: 要素は隣のフェーズへ移動します",
- "phui.delete_last": "最後のフェーズは削除できません",
+ "phui.delete_last": "最後のフェーズは削除できません。先に別のフェーズを追加してください。",
  "phui.new_hint": "新しいフェーズ",
  "phui.name_needed": "フェーズ名を入力してください",
  "phui.add": "追加",

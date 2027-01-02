@@ -121,7 +121,7 @@
  "type_dialog.typedial.section": "Sección",
  "type_dialog.typedial.structure": "Estructura…",
  "type_dialog.typedial.systems_are_created_in": "Los sistemas se crean en el navegador",
- "type_dialog.typedial.this_type_cannot_be": "Este tipo no se puede editar",
+ "type_dialog.typedial.this_type_cannot_be": "Este tipo no se puede editar. Elija otro tipo.",
  "type_dialog.typedial.type_changed": "tipo “{name}” modificado",
  "type_dialog.typedial.type_created": "tipo “{name}” creado",
  "type_dialog.typedial.type_properties": "Propiedades del tipo",

@@ -53,7 +53,7 @@
  "issues.issue.created": "Problém vytvořen: {title}",
  "issues.issue.open": "Otevřít",
  "issues.issue.exists": "Toto je již zapsáno jako problém #{id}.",
- "issues.issue.elems_gone": "Žádný z propojených prvků v tomto modelu neexistuje.",
+ "issues.issue.elems_gone": "Žádný z propojených prvků v tomto modelu neexistuje. Zkontrolujte, že jde o správný projekt.",
  "issues.bcf.import_title": "Importovat BCF",
  "issues.bcf.export_title": "Exportovat BCF",
  "issues.bcf.imported": "Importováno {n} problémů ({created} nových, {updated} aktualizováno). Shodné prvky: {matched}, nenalezeno: {unmatched}.",

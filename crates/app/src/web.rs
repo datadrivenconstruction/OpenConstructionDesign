@@ -24,6 +24,8 @@ const EXAMPLE_DE: &str = include_str!("../../io/contract/examples/brief.de-resid
 #[derive(Default)]
 struct Host {
     on_change: Option<js_sys::Function>,
+    /// Keys read by their place, with the text they wrote, for the next frame.
+    placed: Vec<(String, egui::Event)>,
     /// `host.ai(request_json) -> Promise<reply_json>`, wire `ddc-web-bridge/1`.
     ai: Option<js_sys::Function>,
     view_only: bool,
@@ -122,6 +124,13 @@ impl eframe::App for WebApp {
     // eframe reads the pointer in CSS pixels and the layout from the backing store / dpr: a store
     // that is not `css * dpr` moves every cursor ray off the point under it
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        for (text, key) in std::mem::take(&mut self.host.borrow_mut().placed) {
+            // the desktop sends a key before its text
+            match raw.events.iter().position(|e| matches!(e, egui::Event::Text(t) if *t == text)) {
+                Some(i) => raw.events.insert(i, key),
+                None => raw.events.push(key),
+            }
+        }
         self.app.input_frames.apply(ctx, raw);
         crate::plan_view::tab_guard(&self.app, ctx, raw);
         crate::list_click::guard(ctx, raw);
@@ -304,16 +313,40 @@ impl WebEditor {
             // before the canvas hears the key: the browser's own find, history or help stays shut
             let (runner, host) = (self.runner.clone(), self.host.clone());
             let keep = Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(move |e: web_sys::KeyboardEvent| {
-                let Some(key) = egui::Key::from_name(&e.key()) else { return };
+                let Some((key, by_place)) = ddc_ui::keymap::page_key(&e.key(), &e.code()) else { return };
                 let command = e.ctrl_key() || e.meta_key();
                 let m = egui::Modifiers { alt: e.alt_key(), ctrl: e.ctrl_key(), shift: e.shift_key(), mac_cmd: e.meta_key(), command };
-                let ours = host.try_borrow().ok().and_then(|h| h.ctx.clone()).is_some_and(|c| c.input(|i| i.focused));
-                if ours && runner.app_mut::<WebApp>().is_some_and(|w| ddc_ui::keymap::page_keeps(&w.app.quick.bind, key, m)) {
+                let ctx = host.try_borrow().ok().and_then(|h| h.ctx.clone());
+                let Some(ctx) = ctx.filter(|c| c.input(|i| i.focused)) else { return };
+                let pressed = e.type_() == "keydown";
+                // the toolkit drops such a key: without this Ctrl+Z is dead under another alphabet
+                if by_place && !e.is_composing() {
+                    if let Ok(mut h) = host.try_borrow_mut() {
+                        let event = egui::Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers: m };
+                        h.placed.push((e.key(), event));
+                    }
+                    ctx.request_repaint();
+                }
+                if pressed && runner.app_mut::<WebApp>().is_some_and(|w| ddc_ui::keymap::page_keeps(&w.app.quick.bind, key, m)) {
                     e.prevent_default();
                 }
-            });
-            w.add_event_listener_with_callback_and_bool("keydown", keep.into_js_value().unchecked_ref(), true)?;
+            })
+            .into_js_value();
+            for kind in ["keydown", "keyup"] {
+                w.add_event_listener_with_callback_and_bool(kind, keep.unchecked_ref(), true)?;
+            }
         }
+        // a lost graphics context leaves a black canvas and no error: say so, after a last copy
+        let runner = self.runner.clone();
+        let lost = Closure::<dyn FnMut(web_sys::Event)>::new(move |_: web_sys::Event| {
+            let Some(mut w) = runner.app_mut::<WebApp>() else { return };
+            crate::web_keep::now(&mut w.app);
+            let offered = !w.app.ed.is_dirty() || w.app.web_keep.as_ref().is_some_and(|k| k.will_offer());
+            drop(w);
+            crate::web_stop::copy_kept(offered);
+            crate::web_stop::notice();
+        });
+        canvas.add_event_listener_with_callback("webglcontextlost", lost.into_js_value().unchecked_ref())?;
         crate::start::link_all();
         let backends = if webgpu { wgpu::Backends::BROWSER_WEBGPU } else { wgpu::Backends::GL };
         // the browser canvas is drawn with one sample per pixel
@@ -327,11 +360,7 @@ impl WebEditor {
         let runner = self.runner.clone();
         // `None` after a stop or `destroy`: nothing is left to ask about
         crate::web_stop::ask_before_leaving(move || {
-            runner.app_mut::<WebApp>().is_some_and(|mut w| {
-                crate::web_keep::now(&mut w.app);
-                let (ed, kept) = (&w.app.ed, &w.app.web_keep);
-                ed.is_dirty() && !kept.as_ref().is_some_and(|k| k.holds(ed.revision))
-            })
+            runner.app_mut::<WebApp>().is_some_and(|mut w| crate::web_keep::leaving(&mut w.app))
         })?;
         let runner = self.runner.clone();
         crate::web_stop::when_hidden(move || {
@@ -351,7 +380,10 @@ impl WebEditor {
                     let backend = rs.map(|r| format!("{:?}", r.adapter.get_info().backend)).unwrap_or_default();
                     // settings and window places of the last visit, from the browser's own storage
                     let saved = crate::web_local::get(crate::prefs::WEB_KEY);
+                    crate::web_library::refresh(std::path::Path::new(crate::web_library::DIR));
                     let mut app = EditorApp::with_saved(ed, rs, backend, saved.as_deref());
+                    crate::host_units::detect();
+                    app.start_new_units();
                     crate::ui_kit::load_dialog_geometry_text(&crate::web_local::get(crate::ui_kit::dialog::WEB_KEY).unwrap_or_default());
                     if !crate::web_stop::hosted() {
                         let store = crate::web_keep::idb::Idb::new(cc.egui_ctx.clone());
@@ -489,13 +521,13 @@ impl WebEditor {
 
     /// Replaces the model with a `.ddc` file (bytes from the host); history and selection reset.
     pub fn load_model(&self, bytes: &[u8]) -> Result<(), JsValue> {
-        let m = Model::from_bytes(bytes).map_err(err)?;
+        let m = Model::project_from_bytes(bytes).map_err(err)?;
         self.adopt(m)
     }
 
     /// `load_model` in two calls, so the page answers between reading the file and showing it.
     pub fn read_model(&self, bytes: &[u8]) -> Result<(), JsValue> {
-        *self.read.borrow_mut() = Some(Model::from_bytes(bytes).map_err(err)?);
+        *self.read.borrow_mut() = Some(Model::project_from_bytes(bytes).map_err(err)?);
         Ok(())
     }
 

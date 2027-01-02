@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Ritvyn “{name}” togs bort",
  "drafting_view.err": "Ritvy: {e}",
  "drafting_view.name_taken": "En ritvy med namnet “{name}” finns redan",
- "drafting_view.name_empty": "Namnet får inte vara tomt",
+ "drafting_view.name_empty": "Namnet får inte vara tomt. Skriv ett namn.",
  "drafting_view.stale": "Klart, men vyn uppdaterades inte: {e}",
  "drafting_view.delete_ask": "Ta bort “{name}” och dess {n} annoteringar?",
  "drafting_view.delete_yes": "Ta bort",

@@ -1342,7 +1342,7 @@ fn shots(ed: &Editor, id: &str) {
     let units = ed.tool.units;
     let plan = render_req::PlanReq { level: ed.level, region: None, scale: 100.0 };
     save("plan", render_off::plan(ed, units, &plan).map(|o| o.out.image));
-    let v = render_req::Render3d { target: render_req::Target::All, yaw: Some(35.0), pitch: Some(30.0), ortho: false, max_px: 900 };
+    let v = render_req::Render3d { target: render_req::Target::All, yaw: Some(35.0), pitch: Some(30.0), ortho: false, max_px: 900, picture: None };
     save("3d", render_off::view3d(ed, units, &v).map(|o| o.out.image));
 }
 

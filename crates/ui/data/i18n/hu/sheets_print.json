@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Leállítás",
  "sheets.print.build_stopped": "Oldalkészítés leállítva",
  "sheets.print.retry": "Újraépítés",
- "sheets.print.build_failed": "Az előnézet nem készíthető el"
+ "sheets.print.build_failed": "Az előnézet nem készíthető el",
+ "sheets.print.not_to_scale": "Nem méretarányos",
+ "sheets.print.fitted": "{paper} méretre igazítva {pct} %-on: a lapokra írt méretarányok ezen a nyomaton nem mérhetők.",
+ "sheets.print.tiles": "100 % megtartása, több oldalra osztva",
+ "sheets.print.tiled": "100 %-on: {n} darab {paper} oldal, {mm} mm átfedéssel.",
+ "sheets.print.own_paper": "Nyomtatás a tervlap papírméretére",
+ "sheets.print.ink": "Színek",
+ "sheets.print.ink_grey": "Szürkeárnyalatos",
+ "sheets.print.ink_black": "Fekete-fehér"
 }

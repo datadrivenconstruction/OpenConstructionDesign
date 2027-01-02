@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "กำลังแยกไฟล์",
  "job.stage.check": "กำลังตรวจสอบโครงการ",
+ "job.stage.requant": "กำลังคำนวณปริมาณใหม่",
  "job.stage.done": "เสร็จแล้ว",
  "job.kind.wall": "ผนัง",
  "job.kind.opening": "ประตูและหน้าต่าง",

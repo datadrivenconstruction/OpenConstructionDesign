@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "دال",
  "rebar_hosts.kind.footing": "پی",
  "rebar_hosts.kind.raft": "دال پی",
+ "rebar_hosts.kind.strip_footing": "پی نواری",
  "rebar_hosts.n.column": {
   "one": "# ستون",
   "other": "# ستون"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# دال پی",
   "other": "# دال پی"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# پی نواری",
+  "other": "# پی نواری"
  },
  "rebar_hosts.mixed_note": "ستون‌ها و تیرها میلگرد طولی و خاموت می‌گیرند؛ دیوارها، دال‌ها و پی‌ها مش می‌گیرند. یک گروه را انتخاب کنید تا میلگرد اضافه شود.",
  "rebar_hosts.why.mixed": "انتخاب ستون یا تیر را با دیوار، دال یا پی ترکیب کرده است. یک گروه را انتخاب کنید.",

@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "Tiedoston jäsentäminen",
  "job.stage.check": "Hankkeen tarkistus",
+ "job.stage.requant": "Lasketaan määriä uudelleen",
  "job.stage.done": "Valmis",
  "job.kind.wall": "Seinät",
  "job.kind.opening": "Ovet ja ikkunat",

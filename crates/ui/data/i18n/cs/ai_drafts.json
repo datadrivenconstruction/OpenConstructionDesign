@@ -10,7 +10,7 @@
  "ai.kept.discard_tip": "Přesune návrh do složky _archive vedle projektu. Nic se nesmaže.",
  "ai.kept.discarded": "Uchovaný návrh byl přesunut do složky _archive vedle projektu.",
  "ai.kept.merge_opened": "Uchovaný návrh je otevřen v okně sloučení: zkontrolujte jej tam a použijte jako jeden krok zpět.",
- "ai.kept.not_applied": "Nebyl použit před zavřením projektu.",
+ "ai.kept.not_applied": "Nebyl použit před zavřením projektu. Zeptejte se znovu.",
  "ai.kept.request": "Požadavek: {text}",
  "ai.kept.stopped": "Jeho kolo se zastavilo na: {what}.",
  "ai.kept.title": "S projektem byl uchován návrh z dřívější relace: položek: {items}, změn: {elements}. {why}",

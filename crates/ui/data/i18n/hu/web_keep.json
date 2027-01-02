@@ -1,10 +1,16 @@
 {
  "web_keep.title": "A munkája még megvan",
- "web_keep.body": "Ez a böngésző megőrizte a nem mentett munkáját ({time}). Ezen a számítógépen maradt, sehová nem küldtük el.",
+ "web_keep.body": "Ez a böngésző megőrizte a munkáját ({time}). Ezen a számítógépen maradt, sehová nem küldtük el. Ha már megvan egy fájlban, válassza a(z) „{discard}” lehetőséget, és többé nem ajánljuk fel.",
  "web_keep.open": "Megnyitás",
  "web_keep.discard": "Elvetés",
  "web_keep.full": "Nincs hely a böngészőben a munkája másolatának. Mentse a fájlt.",
  "web_keep.refused": "Ez a böngésző nem őriz másolatot a munkájáról (privát ablak vagy letiltott tárhely). Mentse a fájlt.",
  "web_keep.damaged": "A megőrzött másolatot nem sikerült megnyitni.",
- "web_keep.newer": "Ezt a másolatot egy újabb verzió írta, és megmarad. A megnyitásához töltse újra az oldalt."
+ "web_keep.damaged_next": "A megőrzött másolatot nem sikerült megnyitni. Nyisson meg egy korábban mentett másolatot.",
+ "web_keep.newer": "Ezt a másolatot egy újabb verzió írta, és megmarad. A megnyitásához töltse újra az oldalt.",
+ "web_keep.raw": "A(z) {time} időpontú másolat sérült. Töltse le, ha meg szeretné tartani.",
+ "web_keep.sure": "Véglegesen törli ezt a másolatot? Nem hozható vissza.",
+ "web_keep.gone": "A böngésző megtelt. A helyfelszabadításhoz a már letöltött munkák másolatai törlődtek: {time}.",
+ "web_keep.aged": "A(z) {time} időpontú másolatot egy újabb verzió írta, és 30 napnál régebbi. A megnyitásához töltse újra az oldalt, vagy töltse le a másolatot.",
+ "web_keep.limit": "Ha itt hagyja, további 30 nap múlva törlődik."
 }

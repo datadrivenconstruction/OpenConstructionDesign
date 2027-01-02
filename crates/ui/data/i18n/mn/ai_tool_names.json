@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "Дүрмийн өөрчлөлт бэлдэж байна",
  "ai.tool.set_value_source": "Утгын эх сурвалжийг тогтоож байна",
  "ai.tool.set_view_crop": "Харагдацын тайралтыг тогтоож байна",
+ "ai.tool.list_hidden": "Харагдац юу нууж байгааг шалгаж байна",
+ "ai.tool.set_view_hidden": "Харагдацад элементүүдийг нууж байна",
  "ai.tool.set_view_visibility": "Харагдацын харагдах байдлыг тогтоож байна",
  "ai.tool.site_context": "Талбайн орчныг үзэж байна",
  "ai.tool.size_foundations": "Суурийн хэмжээг тодорхойлж байна",

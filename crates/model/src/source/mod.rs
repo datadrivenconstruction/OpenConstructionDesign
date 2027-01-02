@@ -12,12 +12,15 @@
 //! After every import base = new file, so "keep mine" remains a visible edit.
 //! Import undo restores the previous base rows from `src_base_prev` (the journal entry is 4 commands).
 
+pub mod circuits;
 pub mod file;
 mod merge;
 pub mod rebase;
 pub mod record;
 mod resolve;
+mod restate;
 pub mod target;
+pub mod zones;
 #[cfg(test)]
 mod tests;
 
@@ -31,12 +34,15 @@ use serde_json::Value as J;
 use crate::ops::Inv;
 use crate::{Error, Model};
 
+pub use circuits::{circuit_note, CircuitChange, CircuitMerge, CIRCUITS_HERE};
 pub use merge::{
     decide, Dead, Decision, Merge, MergeStats, Policy, SourceWrite, GUARD_MIN, MASS_CHANGE,
 };
-pub use rebase::{CUT_PART, LANTERNS_HERE, OPENINGS_HERE, PendingLink, SourceRebase, Unwritten, WrittenLink};
+pub use rebase::{held_openings, wall_shape, CUT_PART, HOLES, LANTERNS_HERE, OPENINGS_HERE, PendingLink, SHAPE, SourceRebase, Unwritten, WrittenLink};
 pub(crate) use resolve::note_linked;
 pub use resolve::{Pick, ResolveStats};
+pub use restate::Restate;
+pub use zones::{zone_here, ZONE_HERE};
 /// Value types of the source API (for crates with no dependencies of their own on them).
 pub use rusqlite::types::Value as SqlValue;
 pub use serde_json::Value as JsonValue;
@@ -338,12 +344,57 @@ pub fn same_value(a: &J, b: &J) -> bool {
     }
 }
 
+/// A noted zone or circuit (`~circuits:<way>`), which a re-import compares like a field.
+fn is_note(field: &str) -> bool {
+    field == ZONE_HERE || circuits::way_of(field).is_some()
+}
+
+/// What such a note would say of the row as it is here. None: no row.
+fn note_now(db: &Connection, source: &str, id: i64, field: &str) -> Result<Option<J>, Error> {
+    let table = if field == ZONE_HERE { "room" } else { "comp" };
+    let q = format!("SELECT EXISTS(SELECT 1 FROM {table} WHERE id=?1)");
+    if !db.query_row(&q, [id], |r| r.get::<_, bool>(0))? {
+        return Ok(None);
+    }
+    Ok(Some(match circuits::way_of(field) {
+        Some(way) => circuits::way_here(db, id, way)?,
+        None => J::String(zone_here(db, source, id)?.0),
+    }))
+}
+
+/// The note `field` in the values of a base; a way it does not have is Null.
+fn note_in(vals: &std::collections::BTreeMap<String, J>, field: &str) -> J {
+    match circuits::way_of(field) {
+        Some(way) => vals.get(CIRCUITS_HERE).and_then(|w| w.get(way)).cloned().unwrap_or(J::Null),
+        None => vals.get(field).cloned().unwrap_or(J::Null),
+    }
+}
+
+/// "Theirs" of a conflict over a property that has another unit in the file than here.
+pub fn with_unit(v: &J, unit: &str) -> J {
+    serde_json::json!({ "in_unit": v, "unit": unit })
+}
+
+/// The value and unit of [`with_unit`]; None: a plain value.
+fn unit_of(v: &J) -> Option<(&J, &str)> {
+    Some((v.get("in_unit")?, v.get("unit")?.as_str()?))
+}
+
 /// Value text for humans (the conflict dialog, XLSX): numbers as is, a body as "(geometry)".
 pub fn show(j: &J) -> String {
     match j {
         J::Null => String::new(),
         J::String(s) if s.starts_with('\u{0}') => "(geometry)".into(),
         J::Object(o) if o.contains_key("blob") => "(geometry)".into(),
+        J::Object(o) if o.contains_key(OLDER) => String::new(),
+        J::Object(o) if o.contains_key("in_unit") => {
+            unit_of(j).map_or_else(String::new, |(v, u)| format!("{} {u}", show(v)).trim_end().to_string())
+        }
+        J::Object(o) if o.contains_key("zone") => {
+            let text = |k: &str| o.get(k).and_then(J::as_str).filter(|s| !s.is_empty());
+            text("name").or(text("zone")).unwrap_or_default().into()
+        }
+        J::Object(o) if o.contains_key("own") => circuits::way_text(j),
         J::String(s) => s.clone(),
         J::Number(n) => n.to_string(),
         other => other.to_string(),
@@ -452,6 +503,14 @@ pub fn kids_text(db: &Connection, kind: &str, id: i64) -> Result<Option<String>,
             text.push('\x1f');
         }
         text.push('\n');
+    }
+    // the grid edit of a curtain wall merges with its panels; without one the text is unchanged
+    if kind == "curtain_wall" && crate::wall_edit::has_table(db, "curtain_edit")? {
+        let mut st = db.prepare_cached("SELECT state FROM curtain_edit WHERE cw=?1")?;
+        let mut rows = st.query([id])?;
+        if let Some(r) = rows.next()? {
+            text.push_str(&r.get::<_, String>(0)?);
+        }
     }
     Ok(Some(format!("{:016x}", fnv(text.as_bytes()))))
 }
@@ -793,6 +852,17 @@ pub struct Conflict {
     pub base: J,
     pub mine: J,
     pub theirs: J,
+}
+
+/// Key of the base of a conflict whose earlier value is not known.
+pub(crate) const OLDER: &str = "older";
+
+impl Conflict {
+    /// The project was last read by a version that did not note what the file said: which side
+    /// changed is not known.
+    pub fn unsure(&self) -> bool {
+        self.base.get(OLDER).is_some()
+    }
 }
 
 /// An element's origin.

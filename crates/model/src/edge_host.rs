@@ -104,6 +104,10 @@ pub fn take_loose_railings() -> Vec<i64> {
     LOOSE.with(|l| std::mem::take(&mut *l.borrow_mut())).into_iter().collect()
 }
 
+pub(crate) fn note_loose(ids: Vec<i64>) {
+    LOOSE.with(|l| l.borrow_mut().extend(ids));
+}
+
 #[cfg(test)]
 thread_local! {
     /// Hosts whose lines were built on this thread: tests prove other edits build none.

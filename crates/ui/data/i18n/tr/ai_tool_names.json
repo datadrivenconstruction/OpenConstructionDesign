@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "Kural değişikliği hazırlanıyor",
  "ai.tool.set_value_source": "Değer kaynağı ayarlanıyor",
  "ai.tool.set_view_crop": "Görünüm kırpması ayarlanıyor",
+ "ai.tool.list_hidden": "Görünümün gizledikleri inceleniyor",
+ "ai.tool.set_view_hidden": "Görünümde öğeler gizleniyor",
  "ai.tool.set_view_visibility": "Görünüm görünürlüğü ayarlanıyor",
  "ai.tool.site_context": "Arazi çevresi inceleniyor",
  "ai.tool.size_foundations": "Temeller boyutlandırılıyor",

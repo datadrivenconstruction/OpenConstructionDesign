@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "Нүктелер тізбегі",
  "measure.orphan": "Сілтеме жоғалды",
  "measure.not_planar": "Беттер параллель емес",
- "measure.unsupported": "Мұны өлшеу мүмкін емес",
+ "measure.unsupported": "Мұны өлшеу мүмкін емес. Басқа элементті таңдаңыз.",
  "cmd.ann.measure_distance": "Қашықтықты өлшеу",
  "cmd.ann.measure_gap": "Беттер арасындағы саңылауды өлшеу",
  "cmd.ann.measure_angle": "Бұрышты өлшеу",

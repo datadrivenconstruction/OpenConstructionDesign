@@ -8,6 +8,7 @@
  "clip.why.rebar": "Batang berada di inangnya: salin inang bersamanya, atau pindahkan batang dengan Inang lain…",
  "clip.why.refs": "Dimensi membutuhkan elemen yang diukurnya: salin bersamanya",
  "clip.why.rooms": "Zona adalah daftar ruangan: salin ruangannya bersama zona tersebut",
+ "clip.why.taken": "Elemen yang sama sudah ada di sana; tidak ada yang ditambahkan",
  "clip.why.same_level": "Elemen-elemen sudah ada di level ini: pilih yang lain",
  "clip.why.view": "Anotasi potongan atau lembar tetap berada di tampilannya",
  "clip.why.area": "Area yang akan bertumpang tindih dengan area lain dari skema yang sama dilewati"

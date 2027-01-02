@@ -265,18 +265,15 @@ fn plate_at(rect: egui::Rect, control: f32) -> egui::Rect {
 fn cluster_run(v: &mut Viewport, k: usize, scene: &Scene, aspect: f32, rect: egui::Rect) {
     match k {
         0 => v.nav.toggle_orbit_centre(),
-        1 => {
-            v.nav.auto_orbit = !v.nav.auto_orbit;
-            v.nav.walk = None;
-        }
+        1 => super::overlay::switch_auto_orbit(v, scene),
         2 => {
-            v.nav.walk = None;
+            v.nav.end_walk(&mut v.camera);
             let b = Nav::frame_target(None, scene.focus, scene.bounds, v.clip());
             v.nav.fit_animated_in(&mut v.camera, b, aspect, rect);
         }
         _ => {
-            let b = super::boxdrag::selected_bounds(v, scene).or(scene.focus).or(scene.bounds);
-            v.change_cut(|v| v.toggle_section_box(b));
+            let own = super::boxdrag::selected_bounds(v, scene);
+            v.change_cut(|v| v.switch_box(own, scene.focus.or(scene.bounds)));
         }
     }
 }
@@ -597,7 +594,8 @@ pub fn show(
         .inner;
     let set_home = v.nav.t("v3d.home.set").to_owned();
     let reset_home = v.nav.t("v3d.home.reset").to_owned();
-    let mut home_cmd = None;
+    let (back, has_past) = (v.nav.t("v3d.home.back").to_owned(), v.nav.has_past());
+    let (mut home_cmd, mut go_back) = (None, false);
     let (mut go_home, mut picked) = (home_resp.clicked() && !small, None);
     if small {
         egui::Popup::menu(&home_resp).id(home_resp.id.with("views")).show(|ui| {
@@ -628,15 +626,19 @@ pub fn show(
         });
     }
     home_resp.context_menu(|ui| {
-        let row = |ui: &mut egui::Ui, label: &str| {
-            ddc_ui::widgets::menu_item(ui, &th, label, "", ddc_ui::widgets::MenuTone::Normal, true)
+        let row = |ui: &mut egui::Ui, label: &str, on: bool| {
+            ddc_ui::widgets::menu_item(ui, &th, label, "", ddc_ui::widgets::MenuTone::Normal, on)
                 .clicked()
         };
-        if row(ui, &set_home) {
+        if row(ui, &back, has_past) {
+            go_back = true;
+            ui.close();
+        }
+        if row(ui, &set_home, true) {
             home_cmd = Some(true);
             ui.close();
         }
-        if row(ui, &reset_home) {
+        if row(ui, &reset_home, true) {
             home_cmd = Some(false);
             ui.close();
         }
@@ -649,6 +651,8 @@ pub fn show(
     let extents = Nav::extents(scene.focus.or(scene.bounds), v.clip());
     if go_home {
         v.nav.go_home(&mut v.camera, extents, aspect);
+    } else if go_back {
+        v.nav.back(&mut v.camera);
     }
     // orbit around the model centre, the automatic orbit for presentations, zoom to fit and the
     // section box: the ribbon's commands, here where the 3D work happens
@@ -709,7 +713,7 @@ pub fn show(
         }
     }
     if let Some(s) = step {
-        if v.nav.walk.take().is_some() {
+        if v.nav.walk.is_some() && !v.nav.end_walk(&mut v.camera) {
             v.aim(scene);
         }
         let (from, to) = (v.camera.pose(), step_target(v.camera.pose(), s));
@@ -788,7 +792,7 @@ pub fn show(
         Some(MenuAct::Ortho) => super::overlay::set_ortho(v, scene, true),
         Some(MenuAct::Home) => v.nav.go_home(&mut v.camera, extents, aspect),
         Some(MenuAct::Fit) => {
-            v.nav.walk = None;
+            v.nav.end_walk(&mut v.camera);
             v.nav.fit_animated(&mut v.camera, extents, aspect);
         }
         Some(MenuAct::SetHome) => v.nav.home = Some((v.camera.pose(), v.camera.ortho)),
@@ -800,7 +804,7 @@ pub fn show(
             view_dir_at(rot, Vec2::new((h.x - c.x) / scale, -(h.y - c.y) / scale))
         });
         if let Some(dir) = dir {
-            v.nav.walk = None;
+            v.nav.end_walk(&mut v.camera);
             v.nav.view_from(&mut v.camera, dir, extents, aspect);
         }
     }
@@ -910,11 +914,13 @@ mod tests {
             assert!(texts.iter().any(|t| t.0 == name), "{name} is not in the menu: {texts:?}");
         }
         assert!(!v.nav.auto_orbit);
+        v.camera.ortho = true;
         let row = texts.iter().find(|t| t.0 == v.nav.t(CLUSTER[1].1)).unwrap().1.center();
         frame(&ctx, &mut v, pane, vec![egui::Event::PointerMoved(row)]);
         frame(&ctx, &mut v, pane, vec![press(row, true)]);
         frame(&ctx, &mut v, pane, vec![press(row, false)]);
         assert!(v.nav.auto_orbit, "the menu row acts");
+        assert!(!v.camera.ortho, "in perspective, as the command turns it");
         settle(&mut v);
         assert!(!egui::Popup::is_any_open(&ctx), "the menu closes after a choice");
 

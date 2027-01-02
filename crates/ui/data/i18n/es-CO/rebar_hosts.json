@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Forjado",
  "rebar_hosts.kind.footing": "Zapata",
  "rebar_hosts.kind.raft": "Losa de cimentación",
+ "rebar_hosts.kind.strip_footing": "Zapata corrida",
  "rebar_hosts.n.column": {
   "one": "# pilar",
   "other": "# pilares"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# losa de cimentación",
   "other": "# losas de cimentación"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# zapata corrida",
+  "other": "# zapatas corridas"
  },
  "rebar_hosts.mixed_note": "Pilares y vigas admiten barras y estribos; muros, forjados y cimentaciones admiten malla. Seleccione un grupo para añadir armadura.",
  "rebar_hosts.why.mixed": "La selección mezcla pilares o vigas con muros, forjados o cimentaciones. Seleccione un solo grupo.",

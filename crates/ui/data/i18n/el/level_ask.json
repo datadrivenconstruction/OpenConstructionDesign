@@ -4,7 +4,7 @@
  "level_ask.level.created": "Το επίπεδο «{name}» δημιουργήθηκε",
  "level_ask.level.edited": "Το επίπεδο «{name}» άλλαξε",
  "level_ask.level.edited_stale": "Το επίπεδο «{name}» άλλαξε, η προβολή δεν ανανεώθηκε: {err}",
- "level_ask.level.last": "Το τελευταίο επίπεδο δεν μπορεί να διαγραφεί",
+ "level_ask.level.last": "Το τελευταίο επίπεδο δεν μπορεί να διαγραφεί. Προσθέστε πρώτα ένα άλλο επίπεδο.",
  "level_ask.level.deleted": "Το επίπεδο διαγράφηκε",
  "level_ask.level.has": "{n} στοιχεία βρίσκονται σε αυτό το επίπεδο ({kinds}). Τίποτα δεν διαγράφηκε.",
  "level_ask.level.title": "Διαγραφή επιπέδου «{name}»",

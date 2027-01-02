@@ -785,6 +785,35 @@ fn the_assistant_is_told_of_a_corner_left_open() {
 }
 
 #[test]
+fn delete_elements_takes_dimensions_as_the_delete_key_does() {
+    use ddc_model::{DimKind, DimRef, DimSpec};
+    let mut fx = fixture();
+    let (lv, m) = (fx.ed.level, &mut fx.ed.model);
+    let mut dim = |y: f64| {
+        let refs = vec![DimRef::Point((0.0, y)), DimRef::Point((4.0, y))];
+        m.add_dim(&DimSpec { level: lv, kind: DimKind::Linear, refs, dir: (1.0, 0.0), side: 1.0, offset: 1.0, tier: -1, auto: false }).unwrap()
+    };
+    let (a, b) = (dim(50.0), dim(52.0));
+    fx.ed.reload().unwrap();
+    let mut r = PureRun::of_editor(&fx.ed, "dim_delete");
+    let mut delete = |refs: J| r.call("delete_elements", &json!({"title": "t", "target": {"refs": refs}}));
+    let o = delete(json!([format!("dim:{a}"), "wall:1"]));
+    assert!(o.is_error && o.text.contains("of their own"), "{}", o.text);
+    let o = r.call("delete_elements", &json!({"title": "t", "target": {"refs": [format!("dim:{a}")], "filter": "cat=wall"}}));
+    // a target takes one form: the schema refuses two before the command reads them
+    assert!(o.is_error && o.text.contains("args.target: matches no allowed form"), "{}", o.text);
+    let mut delete = |refs: J| r.call("delete_elements", &json!({"title": "t", "target": {"refs": refs}}));
+    let o = delete(json!(["dim:999999"]));
+    assert!(o.is_error && o.text.contains("dim:999999"), "{}", o.text);
+    let o = delete(json!([format!("tag:{a}")]));
+    assert!(o.is_error, "a dimension is no tag: {}", o.text);
+    let o = delete(json!([format!("dim:{a}")]));
+    assert!(!o.is_error && o.text.contains("\"dimensions_deleted\":1"), "{}", o.text);
+    let left: Vec<i64> = r.core.ed.model.dims(lv).unwrap().iter().map(|d| d.id).collect();
+    assert!(!left.contains(&a) && left.contains(&b), "{left:?}");
+}
+
+#[test]
 fn dimensions_and_texts_take_a_style_from_the_tool_as_from_the_panel() {
     use ddc_model::{AnnoShape, AnnoView, DimKind, DimRef, DimSpec, DimStyle, TextNote, TextStyle};
     let mut fx = fixture();
@@ -829,4 +858,53 @@ fn dimensions_and_texts_take_a_style_from_the_tool_as_from_the_panel() {
     assert_eq!((fx.ed.undo_len(), fx.ed.model.dims(lv).unwrap().len()), (steps + 1, had + 2));
     fx.ed.undo();
     assert_eq!(worn(&fx.ed.model), (set(None), set(None), set(None)));
+}
+
+#[test]
+fn purge_unused_lists_first_and_removes_what_was_named() {
+    let fx = fixture();
+    let found = fx.ed.model.purge_candidates().unwrap();
+    let first = found.iter().find(|i| i.table != "comp_family").expect("the fixture has an unused type");
+    let name = format!("{}:{}", first.table, first.id);
+    let mut r = PureRun::of_editor(&fx.ed, "purge");
+    let o = r.call("list_unused", &json!({}));
+    assert!(!o.is_error && o.text.contains(&name), "{}", o.text);
+    let o = r.call("purge_unused", &json!({"title": "t", "items": ["wall_type:999999"]}));
+    assert!(o.is_error && o.text.contains("list_unused"), "{}", o.text);
+    let o = r.call("purge_unused", &json!({"title": "t", "items": [name.clone()]}));
+    assert!(!o.is_error && o.text.contains("\"purged\":1"), "{}", o.text);
+    let left = r.core.ed.model.purge_candidates().unwrap();
+    assert!(!left.iter().any(|i| format!("{}:{}", i.table, i.id) == name), "{left:?}");
+}
+
+fn storeys() -> Editor {
+    let mut ed = Editor::new_in_memory().unwrap();
+    for (name, z) in [("L1", 0.0), ("L2", 3.2), ("L3", 6.0)] {
+        ed.model.add_level(name, z).unwrap();
+    }
+    ed.reload().unwrap();
+    ed
+}
+
+fn made(r: &mut PureRun, cat: &str, item: J) -> String {
+    let o = r.call("create_elements", &json!({"title": "t", "cat": cat, "level": "L1", "items": [item.clone()]}));
+    assert!(!o.is_error, "{cat} {item}: {}", o.text);
+    o.text
+}
+
+#[test]
+fn one_word_for_an_outline_serves_floor_ceiling_and_roof() {
+    let mut r = PureRun::of_editor(&storeys(), "gaps_outline");
+    let ring = json!([[0, 0], [8, 0], [8, 6], [0, 6]]);
+    for cat in ["floor", "ceiling", "roof"] {
+        for word in ["outline", "outer", "ring", "boundary"] {
+            made(&mut r, cat, json!({word: ring}));
+        }
+    }
+    let said = made(&mut r, "roof", json!({"outline": ring}));
+    assert!(said.contains("`outline` read as `ring`"), "{said}");
+    // an arc is taken under the borrowed word too
+    made(&mut r, "floor", json!({"outline": [[0, 0], [8, 0], {"arc": [10, 3]}, [8, 6], [0, 6]]}));
+    let o = r.call("create_elements", &json!({"title": "t", "cat": "floor", "items": [{"outline": ring, "outer": ring}]}));
+    assert!(o.is_error, "two outlines are not guessed between: {}", o.text);
 }

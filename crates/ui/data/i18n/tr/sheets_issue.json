@@ -83,6 +83,7 @@
  "sheets.paper.warn_off_stamp": "\"{title}\": {paper} üzerinde 1:{scale} ölçekte antet onu örtüyor. Çerçeveye sığdığı durum: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": {paper} üzerinde 1:{scale} ölçekte antet onu örtüyor. Listedeki hiçbir ölçek veya kâğıda sığmıyor",
  "sheets.paper.warn_heavy": "“{title}”: model tek görünüm için çok büyük; çizilmeyen veya arkasındakini gizlemeyen nesneler: {n}",
+ "sheets.paper.warn_simpler": "\"{title}\": çok büyük model; basitleştirilerek çizilen bileşenler: {n}",
  "sheets.paper.warn_revisions": "Gösterilmeyen eski revizyonlar: {n}",
  "sheets.print.hint": "Alanlar: {number}, {name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "Bulutu paftaya yerleştirilmiş bir görünüş üzerinde başlatın",
  "sheets.redline.few": "Bu işaretleme daha fazla nokta gerektiriyor",
  "sheets.redline.hint": "İşaretleme: paftada noktalara tıklayın, Enter veya çift tık yerleştirir, Esc iptal eder",
- "sheets.redline.need_text": "Önce sorunlar penceresinde işaretleme metnini yazın"
+ "sheets.redline.need_text": "Önce sorunlar penceresinde işaretleme metnini yazın",
+ "sheets.paper.warn_overlap": "\"{title}\": görünümler üst üste çiziliyor"
 }

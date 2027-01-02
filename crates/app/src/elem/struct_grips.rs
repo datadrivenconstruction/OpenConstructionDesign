@@ -2,8 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Plan grips of the foundation and framing families: footings, strip footings, rafts, braces,
 //! trusses, beam systems and ramps. One drag is one spec update, so one undo step. Elements that
-//! follow a host (column, wall, member) show no grips: the host moves them.
+//! follow a host (column, wall) show no grips: the host moves them. An end of a brace held by a
+//! column or beam has its grip: dragged away it lets go and holds on to the next one.
 
+use crate::edit3d::grips::Role3;
 use crate::grips::{ring_edit, ring_grips, Grip, Kind, Role};
 use ddc_geom::predicates::point_in_ring;
 use ddc_geom::{v2, V2};
@@ -14,7 +16,7 @@ use ddc_model::{
 
 /// A smaller change is a degenerate element; the grip springs back.
 const MIN: f64 = 1e-3;
-/// Reach of the rotate grip of a footing, m.
+/// Reach of the rotate grip of a footing or a ramp, m.
 const ARM: f64 = 0.8;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -65,6 +67,23 @@ fn degenerate(what: &str) -> Error {
 
 fn shift(ring: &[(f64, f64)], d: V2) -> Vec<(f64, f64)> {
     ring.iter().map(|&p| (p.0 + d.x, p.1 + d.y)).collect()
+}
+
+/// The path `by` to the right: every run moves across itself, corners go to where the runs meet.
+fn beside(path: &[(f64, f64)], by: f64) -> Vec<(f64, f64)> {
+    let side = |i: usize| {
+        let d = pv(path[i + 1]) - pv(path[i]);
+        (d.len() > MIN).then(|| v2(d.y, -d.x) * (1.0 / d.len()))
+    };
+    let at = |i: usize| {
+        let (before, after) = ((0..i).rev().find_map(side), (i..path.len() - 1).find_map(side));
+        let by = match (before, after) {
+            (Some(a), Some(b)) => (a + b) * (by / (1.0 + a.dot(b)).max(0.1)),
+            (a, b) => a.or(b).map_or(v2(0.0, 0.0), |n| n * by),
+        };
+        xy(pv(path[i]) + by)
+    };
+    (0..path.len()).map(at).collect()
 }
 
 /// Insert grips at a quarter of each edge: dragging one adds a point after vertex `i`.
@@ -234,12 +253,12 @@ pub fn grips_of(m: &Model, kind: Kind, id: i64, out: &mut Vec<Grip>) -> Result<(
         }
         Kind::Brace => {
             let s = m.brace(id)?;
+            let (a, b) = (v2(s.a.0, s.a.1), v2(s.b.0, s.b.1));
             if s.start.is_none() && s.end.is_none() {
-                let (a, b) = (v2(s.a.0, s.a.1), v2(s.b.0, s.b.1));
                 put(out, kind, id, Role::Move, mid(a, b));
-                put(out, kind, id, Role::End(0), a);
-                put(out, kind, id, Role::End(1), b);
             }
+            put(out, kind, id, Role::End(0), a);
+            put(out, kind, id, Role::End(1), b);
         }
         Kind::Truss => {
             let s = m.truss(id)?;
@@ -261,6 +280,10 @@ pub fn grips_of(m: &Model, kind: Kind, id: i64, out: &mut Vec<Grip>) -> Result<(
             put(out, kind, id, Role::Move, centroid(&path));
             for (i, p) in path.iter().enumerate() {
                 put(out, kind, id, Role::Vertex(i), *p);
+            }
+            if let Some((c, n)) = ramp_side(&s) {
+                put(out, kind, id, Role::Rotate, centroid(&path) + v2(-n.y, n.x) * ARM);
+                put(out, kind, id, Role::Width, c + n * (s.width / 2.0));
             }
         }
         Kind::Shaft | Kind::Zone => return super::zone_shaft::grips_of(m, kind, id, out),
@@ -328,12 +351,9 @@ pub fn compute(m: &Model, g: &Grip, to: V2) -> Result<StructChange, Error> {
                     s.a = (s.a.0 + d.x, s.a.1 + d.y, s.a.2);
                     s.b = (s.b.0 + d.x, s.b.1 + d.y, s.b.2);
                 }
-                Role::End(0) => s.a = (to.x, to.y, s.a.2),
-                Role::End(1) => s.b = (to.x, to.y, s.b.2),
+                Role::End(0) => s = brace_end(m, id, 0, (to.x, to.y, s.a.2))?,
+                Role::End(1) => s = brace_end(m, id, 1, (to.x, to.y, s.b.2))?,
                 _ => return Err(bad()),
-            }
-            if (v2(s.b.0, s.b.1) - v2(s.a.0, s.a.1)).len() < MIN && (s.b.2 - s.a.2).abs() < MIN {
-                return Err(degenerate("brace"));
             }
             StructChange::Brace(id, s)
         }
@@ -376,6 +396,27 @@ pub fn compute(m: &Model, g: &Grip, to: V2) -> Result<StructChange, Error> {
             match g.role {
                 Role::Move => s.path = shift(&s.path, d),
                 Role::Vertex(i) if i < s.path.len() => s.path[i] = xy(to),
+                // about the move grip, the first run towards the cursor
+                Role::Rotate => {
+                    let path: Vec<V2> = s.path.iter().map(|&p| pv(p)).collect();
+                    let (c, n) = (centroid(&path), ramp_side(&s).ok_or_else(bad)?.1);
+                    let r = to - c;
+                    if r.len() < MIN {
+                        return Err(degenerate("ramp turn"));
+                    }
+                    let (cos, sin) = (r.dot(v2(-n.y, n.x)) / r.len(), -r.dot(n) / r.len());
+                    s.path = path.iter().map(|p| *p - c).map(|q| xy(c + v2(q.x * cos - q.y * sin, q.x * sin + q.y * cos))).collect();
+                }
+                // as on a stair the other edge stays, on every run, so the axis moves half as far
+                Role::Width => {
+                    let n = ramp_side(&s).ok_or_else(bad)?.1;
+                    let by = d.dot(n);
+                    s.width += by;
+                    if s.width < 0.3 {
+                        return Err(Error::Invalid("ramp width must be >= 0.3 m".into()));
+                    }
+                    s.path = beside(&s.path, by / 2.0);
+                }
                 _ => return Err(bad()),
             }
             StructChange::Ramp(id, s)
@@ -385,6 +426,93 @@ pub fn compute(m: &Model, g: &Grip, to: V2) -> Result<StructChange, Error> {
         Kind::Anno => StructChange::Anno(super::anno_fam::compute(m, g, to)?),
         _ => return Err(bad()),
     })
+}
+
+/// Brace `id` with its end `k` (0 or 1) at `to` (z from its level): held by the column or beam
+/// that is there, else free.
+pub(crate) fn brace_end(m: &Model, id: i64, k: u8, to: (f64, f64, f64)) -> Result<BraceSpec, Error> {
+    let mut s = m.brace(id)?;
+    let hold = m.brace_anchor(s.level, (to.0, to.1), to.2, crate::tools::structx::BRACE_SNAP)?;
+    let axis = hold.map(|a| m.anchor_axis(&a)).transpose()?.flatten();
+    let at = match (hold, axis) {
+        (Some(a), Some((p, q))) => {
+            let c = p + (q - p) * a.t;
+            (c.x, c.y, c.z - crate::edit3d::grips::elev(m, s.level)?)
+        }
+        _ => to,
+    };
+    match k {
+        0 => (s.a, s.start) = (at, hold),
+        _ => (s.b, s.end) = (at, hold),
+    }
+    let (dx, dy, dz) = (s.b.0 - s.a.0, s.b.1 - s.a.1, s.b.2 - s.a.2);
+    if (dx * dx + dy * dy + dz * dz).sqrt() < MIN {
+        return Err(degenerate("brace"));
+    }
+    Ok(s)
+}
+
+/// The element after its 3D grip `role` went up by `dz`: top or elevation (`Offset`), bottom
+/// (`Thickness`), height of a truss (`Top`).
+pub(crate) fn raised(m: &Model, kind: Kind, id: i64, role: &Role3, dz: f64) -> Result<StructChange, Error> {
+    let size = |v: f64| if v > 0.005 { Ok(v) } else { Err(Error::Invalid("e3d.err.thickness".into())) };
+    Ok(match (kind, role) {
+        (Kind::Truss, Role3::Offset) => {
+            let mut s = m.truss(id)?;
+            s.a.2 += dz;
+            s.b.2 += dz;
+            StructChange::Truss(id, s)
+        }
+        (Kind::Truss, Role3::Top) => {
+            let mut s = m.truss(id)?;
+            s.height = size(s.height + dz)?;
+            StructChange::Truss(id, s)
+        }
+        (Kind::Raft, Role3::Offset) => {
+            let mut s = m.raft(id)?;
+            s.top_offset += dz;
+            StructChange::Raft(id, s)
+        }
+        (Kind::Raft, Role3::Thickness) => {
+            let mut s = m.raft(id)?;
+            s.thickness = size(s.thickness - dz)?;
+            StructChange::Raft(id, s)
+        }
+        (Kind::Footing, Role3::Offset) => {
+            let mut s = m.footing(id)?;
+            s.top_offset += dz;
+            StructChange::Footing(id, s)
+        }
+        (Kind::Footing, Role3::Thickness) => {
+            let mut s = m.footing(id)?;
+            let base = s.steps.first_mut().ok_or_else(bad)?;
+            base.h = size(base.h - dz)?;
+            StructChange::Footing(id, s)
+        }
+        (Kind::StripFooting, Role3::Offset) => {
+            let mut s = m.strip_footing(id)?;
+            s.top_offset += dz;
+            StructChange::StripFooting(id, s)
+        }
+        (Kind::StripFooting, Role3::Thickness) => {
+            let mut s = m.strip_footing(id)?;
+            s.depth = size(s.depth - dz)?;
+            StructChange::StripFooting(id, s)
+        }
+        (Kind::BeamSystem, Role3::Offset) => {
+            let mut s = m.beam_system(id)?;
+            s.z += dz;
+            StructChange::BeamSystem(id, s)
+        }
+        _ => return Err(bad()),
+    })
+}
+
+/// Plan place of a pad footing and its top above its level; both follow the host column.
+pub(crate) fn footing_place(m: &Model, id: i64) -> Result<(V2, f64, f64), Error> {
+    Ok(m.sql().query_row("SELECT x, y, frot, ftop FROM iso_footing WHERE id=?1", [id], |r| {
+        Ok((v2(r.get(0)?, r.get(1)?), r.get(2)?, r.get(3)?))
+    })?)
 }
 
 impl StructChange {
@@ -424,12 +552,37 @@ impl StructChange {
             StructChange::Brace(_, s) => vec![vec![v2(s.a.0, s.a.1), v2(s.b.0, s.b.1)]],
             StructChange::Truss(_, s) => vec![vec![v2(s.a.0, s.a.1), v2(s.b.0, s.b.1)]],
             StructChange::BeamSystem(_, s) => vec![closed(&s.ring)],
-            StructChange::Ramp(_, s) => vec![s.path.iter().map(|&p| pv(p)).collect()],
+            StructChange::Ramp(_, s) => {
+                let path: Vec<V2> = s.path.iter().map(|&p| pv(p)).collect();
+                let edges = ddc_geom::ramp::axis_rings(&path, s.width);
+                std::iter::once(path)
+                    .chain(edges.into_iter().map(|r| r.iter().chain(r.first()).copied().collect()))
+                    .collect()
+            }
             StructChange::ZoneShaft(c) => c.outline(),
             StructChange::RoomFam(c) => c.outline(),
             StructChange::Anno(c) => c.outline(),
         }
     }
+}
+
+/// Middle of the first run of a ramp's axis and the direction to its right edge.
+pub(crate) fn ramp_side(s: &RampSpec) -> Option<(V2, V2)> {
+    let w = s.path.windows(2).find(|w| (pv(w[1]) - pv(w[0])).len() > MIN)?;
+    let (a, b) = (pv(w[0]), pv(w[1]));
+    let u = (b - a) * (1.0 / (b - a).len());
+    Some((mid(a, b), v2(u.y, -u.x)))
+}
+
+/// Height of the walking surface at a point of the path; past the last run it is the top.
+fn ramp_top(l: &ddc_geom::ramp::Ramp, p: V2) -> f64 {
+    let run = l.flights.iter().find_map(|f| {
+        let (d, w) = (p - f.start, v2(-f.dir.y, f.dir.x));
+        let t = d.dot(f.dir);
+        (d.dot(w).abs() < MIN && t > -MIN && t < f.len + MIN).then(|| f.z0 + (f.z1 - f.z0) * (t / f.len).clamp(0.0, 1.0))
+    });
+    let flat = || l.landings.iter().find(|g| point_in_ring(p, &g.ring) >= 0).map(|g| g.top);
+    run.or_else(flat).unwrap_or_else(|| l.top_z())
 }
 
 /// Absolute height of a plan grip for its 3D copy; `elev` is the elevation of a level.
@@ -442,8 +595,7 @@ pub fn plan_z(
     let end1 = g.role == Role::End(1);
     Ok(match g.kind {
         Kind::Footing => {
-            let s = m.footing(id)?;
-            elev(s.level)? + s.top_offset
+            elev(m.footing(id)?.level)? + footing_place(m, id)?.2
         }
         Kind::StripFooting => {
             let s = m.strip_footing(id)?;
@@ -467,7 +619,12 @@ pub fn plan_z(
         }
         Kind::Ramp => {
             let s = m.ramp(id)?;
-            elev(s.level)? + s.base_offset
+            let up = match (&g.role, m.ramp_layout(id)) {
+                (Role::Vertex(i), Ok(l)) if *i > 0 => ramp_top(&l, g.pos) - l.def.base_z,
+                (Role::Width, Ok(l)) => ramp_side(&s).map_or(0.0, |(c, _)| ramp_top(&l, c) - l.def.base_z),
+                _ => 0.0,
+            };
+            elev(s.level)? + s.base_offset + up
         }
         Kind::Shaft | Kind::Zone => return super::zone_shaft::plan_z(m, g, elev),
         Kind::Room | Kind::RoomSep => return super::room_fam::plan_z(m, g, elev),
@@ -513,6 +670,32 @@ mod tests {
 
     fn five() -> Vec<(f64, f64)> {
         vec![(200.0, 0.0), (206.0, 0.0), (206.0, 6.0), (203.0, 9.0), (200.0, 6.0)]
+    }
+
+    /// 0.5 m at 1:12 is a run of 6 m. Round a corner after 4 m the first run ends half a width before
+    /// it, at 3.4 / 12 m, and the landing keeps that height; the last point lies at the top.
+    #[test]
+    fn ramp_grips_stand_on_the_ramp_in_3d() {
+        let mut fx = fixture();
+        let id = fx.ids["ramp"];
+        let mut s = fx.ed.model.ramp(id).unwrap();
+        let at = |fx: &Fx, i: usize| plan_z(&fx.ed.model, &vertex_grip(fx, Kind::Ramp, id, i), &|_| Ok(10.0)).unwrap();
+        let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-6, "{a} is not {b}");
+        for path in [vec![(360.0, 0.0), (366.0, 0.0)], vec![(360.0, 0.0), (372.0, 0.0)]] {
+            s.path = path;
+            fx.ed.model.update_ramp(id, &s).unwrap();
+            near(at(&fx, 0), 10.0);
+            near(at(&fx, 1), 10.5);
+        }
+        s.path = vec![(360.0, 0.0), (364.0, 0.0), (364.0, 6.0)];
+        fx.ed.model.update_ramp(id, &s).unwrap();
+        near(at(&fx, 0), 10.0);
+        near(at(&fx, 1), 10.0 + 3.4 / 12.0);
+        near(at(&fx, 2), 10.5);
+        // one that cannot be built has no surface: its grips lie on the base with its stand-in
+        let top = s.top_level.unwrap();
+        fx.ed.model.sql().execute("UPDATE level SET elevation=-9 WHERE id=?1", [top]).unwrap();
+        near(at(&fx, 2), 10.0);
     }
 
     #[test]

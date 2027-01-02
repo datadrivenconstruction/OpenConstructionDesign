@@ -1,10 +1,16 @@
 {
  "web_keep.title": "Dit arbejde er her stadig",
- "web_keep.body": "Denne browser har beholdt dit ikke-gemte arbejde fra kl. {time}. Det blev på denne computer og er ikke sendt nogen steder.",
+ "web_keep.body": "Denne browser har beholdt dit arbejde fra kl. {time}. Det blev på denne computer og er ikke sendt nogen steder. Har du det allerede i en fil, så vælg \"{discard}\", og det bliver ikke tilbudt igen.",
  "web_keep.open": "Åbn",
  "web_keep.discard": "Kassér",
  "web_keep.full": "Der er ikke plads i browseren til en kopi af dit arbejde. Gem filen.",
  "web_keep.refused": "Denne browser beholder ingen kopi af dit arbejde (privat vindue eller blokeret lager). Gem filen.",
  "web_keep.damaged": "Den beholdte kopi kunne ikke åbnes.",
- "web_keep.newer": "Denne kopi er skrevet af en nyere version og bliver beholdt. Genindlæs siden for at åbne den."
+ "web_keep.damaged_next": "Den beholdte kopi kunne ikke åbnes. Åbn en tidligere gemt kopi.",
+ "web_keep.newer": "Denne kopi er skrevet af en nyere version og bliver beholdt. Genindlæs siden for at åbne den.",
+ "web_keep.raw": "Kopien fra {time} er beskadiget. Hent den, hvis du vil beholde den.",
+ "web_keep.sure": "Slet denne kopi for altid? Den kan ikke hentes tilbage.",
+ "web_keep.gone": "Browseren var fuld. For at skaffe plads blev kopier af allerede hentet arbejde fjernet: {time}.",
+ "web_keep.aged": "Kopien fra {time} er skrevet af en nyere version og er over 30 dage gammel. Genindlæs siden for at åbne den, eller hent den.",
+ "web_keep.limit": "Hvis du lader den ligge her, slettes den efter yderligere 30 dage."
 }

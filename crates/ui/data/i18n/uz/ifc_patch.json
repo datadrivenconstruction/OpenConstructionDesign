@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "Oldingi versiya bu fayldagi og‘irliklarni noto‘g‘ri birlikda o‘qigan, shuning uchun ular yozilmaydi: faylni qayta import qiling",
  "ifc_patch.reason.no_export": "Bu yangi elementning IFC da tasviri yo'q. Uni saqlab qolish uchun loyihani saqlang",
  "ifc_patch.reason.new_kind": "Bu yangi element manba faylga yozilmadi. Uni saqlab qolish uchun loyihani saqlang yoki loyihani yangi IFC fayliga eksport qiling",
+ "ifc_patch.reason.circuits": "Bu shchitning elektr zanjirlari oʻzgartirildi yoki oʻchirildi, manba faylda eskilari qolgan. Oʻzgarishni saqlab qolish uchun loyihani saqlang yoki loyihani yangi IFC fayliga eksport qiling",
+ "ifc_patch.reason.zone": "Bu xonaning zonasi oʻzgartirildi, manba faylda bu oʻzgarish yoʻq. Oʻzgarishni saqlab qolish uchun loyihani saqlang yoki loyihani yangi IFC fayliga eksport qiling",
  "ifc_patch.reason.openings": "Bu elementning teshiklari yoki tom yoritgichlari oʻzgartirildi yoki oʻchirildi, manba faylda eskilari qolgan. Oʻzgarishni saqlab qolish uchun loyihani saqlang yoki loyihani yangi IFC fayliga eksport qiling",
  "ifc_patch.reason.link": "Element faylda bor, lekin uning material yoki turiga havola yozilmaydi; yozilmagan deb ro'yxatga olingan",
  "ifc_patch.drop": "Tashlash",

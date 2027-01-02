@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "Les armatures suivent leur support : déplacez ou copiez plutôt le support",
  "elem.no.axis_host": "L'axe analytique suit son élément support : modifiez le support, ou décalez les extrémités dans le panneau",
  "elem.axis.nothing_to_delete": "Cet axe suit déjà son support, rien à supprimer",
- "elem.axis.no_adjust": "Cet élément ne peut pas être réglé",
+ "elem.axis.no_adjust": "Cet élément ne peut pas être réglé. Choisissez un autre élément.",
  "elem.axis.adjust": "Réglage de l'axe",
  "elem.axis.state": "État",
  "elem.axis.adjusted": "Réglé",

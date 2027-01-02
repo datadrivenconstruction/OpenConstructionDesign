@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "הפשרה הטובה ביותר",
  "ai.cmp.show": "הצג",
  "ai.cmp.apply": "החל",
- "ai.cmp.apply_unavailable": "אי אפשר להחיל את האפשרות הזו עדיין",
+ "ai.cmp.apply_unavailable": "אי אפשר להחיל את האפשרות הזו עדיין. בקשו חלופה חדשה.",
  "ai.tab.options": "אפשרויות",
  "ai.cmp.discard": "בטל",
  "ai.cmp.rejected": "נדחה",

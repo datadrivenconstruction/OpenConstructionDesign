@@ -50,6 +50,37 @@ fn a_family_is_found_by_its_name_in_three_languages() {
     }
 }
 
+/// The reply of `family_find`, as the assistant gets it.
+fn asked(query: &str) -> String {
+    let ed = Editor::new_in_memory().unwrap();
+    let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "plant_words");
+    let out = run.call("family_find", &serde_json::json!({ "query": query }));
+    assert!(!out.is_error, "{}", out.text);
+    out.text.to_lowercase()
+}
+
+#[test]
+fn the_parts_of_a_plant_are_found_by_plain_words() {
+    for (query, part) in [
+        ("boiler", "boiler"),
+        ("котёл", "boiler"),
+        ("Heizkessel", "boiler"),
+        ("strainer DN100", "strainer"),
+        ("pressure gauge", "gauge"),
+        ("манометр", "gauge"),
+        ("expansion vessel", "expansion"),
+        ("pipe support", "support"),
+        ("manifold", "distribution header"),
+        ("коллектор", "distribution header"),
+        ("Verteiler", "distribution header"),
+        ("分集水器", "distribution header"),
+        ("header with 5 outlets", "distribution header 5 outlets"),
+    ] {
+        let got = asked(query);
+        assert!(got.contains(part), "{query}: {got}");
+    }
+}
+
 #[test]
 fn the_filters_narrow_and_the_list_is_short() {
     let f = found("", Some("furniture"), None);

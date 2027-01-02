@@ -12,5 +12,6 @@
  "area_scheme.empty": "Aucune surface à ce niveau pour l’instant. Dessinez la première.",
  "hint.scheme_area.first": "Premier point du contour de la surface",
  "hint.scheme_area.pick": "Cliquez dans un contour de murs fermé pour créer la surface",
- "tool.scheme_area": "Surface du plan"
+ "tool.scheme_area": "Surface du plan",
+ "area_scheme.not_counted": "Non comptées (cour, vide)"
 }

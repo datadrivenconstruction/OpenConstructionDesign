@@ -1,0 +1,10 @@
+{
+ "lock_name.ask": "Cho đồng nghiệp thấy ai đang mở tệp này?",
+ "lock_name.note": "Mọi người có quyền truy cập thư mục đều đọc được tên này.",
+ "lock_name.show": "Hiển thị",
+ "lock_name.hide": "Không hiển thị",
+ "lock_name.field": "Tên của bạn",
+ "settings.lock_name": "Tên trong thư mục dùng chung",
+ "settings.lock_name_desc": "Đồng nghiệp thấy ai đang mở dự án. Tên được ghi bên cạnh tệp dự án khi dự án đang mở; mọi người có quyền truy cập thư mục đều đọc được. Nếu không có tên, họ chỉ thấy tên máy tính.",
+ "settings.lock_name_on": "Hiển thị tên của tôi"
+}

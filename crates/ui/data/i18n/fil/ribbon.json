@@ -6,5 +6,7 @@
  "ribbon.types.none": "Wala pang uri sa proyektong ito",
  "ribbon.types.wall": "Mga uri ng pader",
  "ribbon.types.window": "Mga uri ng bintana",
- "ribbon.unpin": "Alisin sa quick access toolbar"
+ "ribbon.unpin": "Alisin sa quick access toolbar",
+ "ribbon.types.no_size": "Wala pang sukat ang uring {name}: gagamitin ng mga bagong elemento ang {size}",
+ "ribbon.types.gone": "Wala na sa proyekto ang uring {name}: {other} na ang ginagamit ng tool"
 }

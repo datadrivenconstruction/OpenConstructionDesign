@@ -3,6 +3,7 @@
 //! The "Design values" window: what the program knows about each heating, ventilation and cooling
 //! number, where it comes from, and the project's own value, which wins. Edits go through `run_op`.
 
+use crate::fault::Said as _;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -127,6 +128,9 @@ fn own_text(f: &HvacField, cx: &Cx) -> String {
     own(f).map_or_else(String::new, |v| u.exact(v.value, &v.bound, cx.cat.lang))
 }
 
+/// Height the window opens with; a smaller screen bounds it.
+const LAW_LIST_WINDOW_H: f32 = 720.0;
+
 pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     if !app.hvac_values.open {
         return;
@@ -146,11 +150,15 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
                     w.texts = d.fields.iter().map(|f| own_text(f, &cx)).collect();
                     w.cache = Some((rev, cx.units, Arc::new(d)));
                 }
-                Err(e) => w.msg = Some(e.to_string()),
+                Err(e) => w.msg = Some(crate::said(&e)),
             }
         }
         let title = cat.t("hvac_values.title");
-        crate::ui_kit::Dialog::new("hvac.values", title, crate::ui_kit::DialogSize::Wide)
+        let wide = crate::ui_kit::DialogSize::Wide;
+        crate::ui_kit::Dialog::new("hvac.values", title, wide)
+            // law rows are tall with their notes: three need more than the class height
+            .size([wide.size().x, LAW_LIST_WINDOW_H])
+            .tall(LAW_LIST_WINDOW_H)
             .open(&mut open)
             .mirrored(cat.lang.is_rtl())
             .show(ctx, |ui| {
@@ -163,7 +171,7 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     for act in acts {
         match act {
             Act::Op(f) => {
-                w.msg = app.ed.run_op(f).err().map(|e| e.to_string());
+                w.msg = app.ed.run_op(f).err().map(|e| e.in_words());
                 // an edit that changed nothing must still show what is stored
                 w.cache = None;
             }
@@ -242,7 +250,7 @@ fn country_pick(ui: &mut egui::Ui, cx: &Cx, d: &Data, acts: &mut Vec<Act>) {
     let mut sel = ids.iter().position(|(_, id)| *id == d.choice).map_or(0, |k| k + 1);
     cx.text(ui, &cat.t("hvac_values.country_label"), cx.th.sem().text_secondary);
     let w = field::dropdown_want(ui, cx.th, &refs, cx.th.d().row * PICK_W);
-    let r = widgets::dropdown(ui, cx.th, "hvac_country", &mut sel, &refs, Some(w));
+    let r = ddc_ui::widgets::field::in_row_named(&cat.t("hvac_values.country_label"), || widgets::dropdown(ui, cx.th, "hvac_country", &mut sel, &refs, Some(w)));
     if r.changed() {
         let id = if sel == 0 { String::new() } else { ids[sel - 1].1.to_string() };
         acts.push(op(move |m| m.set_hvac_country(&id).map(|_| ())));
@@ -262,7 +270,7 @@ fn station_pick(ui: &mut egui::Ui, cx: &Cx, d: &Data, acts: &mut Vec<Act>) {
     let mut sel = list.iter().position(|s| s.name == now).map_or(0, |k| k + 1);
     cx.text(ui, &cx.cat.t("hvac_values.station"), cx.th.sem().text_secondary);
     let w = field::dropdown_want(ui, cx.th, &refs, cx.th.d().row * PICK_W);
-    let r = widgets::dropdown(ui, cx.th, "hvac_station", &mut sel, &refs, Some(w))
+    let r = ddc_ui::widgets::field::in_row_named(&cx.cat.t("hvac_values.station"), || widgets::dropdown(ui, cx.th, "hvac_station", &mut sel, &refs, Some(w)))
         .on_hover_text(cx.cat.t("hvac_values.station_tip"));
     if r.changed() {
         let id = if sel == 0 { String::new() } else { list[sel - 1].id.clone() };

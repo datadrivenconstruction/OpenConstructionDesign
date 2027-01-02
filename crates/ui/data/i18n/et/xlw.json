@@ -113,7 +113,7 @@
  "xlw.offer_export": "Ekspordi XLSX-tabelisse…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "Ava töövihik pärast eksportimist",
- "xlw.scope_not_extended": "Rakendatud, kuid uusi ridu ei lisatud valiku ulatusse.",
+ "xlw.scope_not_extended": "Rakendatud, kuid uusi ridu ei lisatud valiku ulatusse. Lisage need valikusse ja eksportige uuesti.",
  "xlw.new_rows_not_in_book": "{n} uut rida ei lisatud töövihikusse, ekspordi uuesti.",
  "xl.msg.row_already_created_as_x_export_again": "rida on juba loodud kui {}, ekspordi töövihik uuesti",
  "xlw.applied_not_refreshed": "Rakendatud, kuid vaadet ei värskendatud:",

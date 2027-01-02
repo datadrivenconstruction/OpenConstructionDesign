@@ -611,6 +611,16 @@ impl FrameFx {
 /// Line-only styles stay readable: scale never drops under this.
 const LINE_STYLE_MIN_SCALE: f32 = 0.75;
 
+impl FrameFx {
+    /// A line style is nothing but edges: a view setting that takes edges off leaves them there.
+    pub fn keep_lines(mut self, style: VisualStyle) -> Self {
+        if matches!(style, VisualStyle::Wireframe | VisualStyle::HiddenLine) {
+            (self.edges, self.contour, self.id_edges) = (true, true, true);
+        }
+        self
+    }
+}
+
 /// Frame settings from the style, the level's budgets, the controller's rung and fallback limits.
 pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving: bool) -> FrameFx {
     let lines = matches!(style, VisualStyle::Wireframe | VisualStyle::HiddenLine);
@@ -1048,6 +1058,10 @@ mod tests {
         for s in [VisualStyle::Wireframe, VisualStyle::HiddenLine] {
             let f = frame_fx(s, &b, ladder(&b).last().unwrap(), &lim, true);
             assert!(f.edges, "{s:?} is nothing but edges");
+            let mut off = f;
+            (off.edges, off.contour, off.id_edges) = (false, false, false);
+            assert_eq!(off.keep_lines(s), f);
+            assert_eq!(off.keep_lines(VisualStyle::Shaded), off);
             assert!(f.scale >= 0.75);
         }
     }

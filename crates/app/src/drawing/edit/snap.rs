@@ -8,7 +8,7 @@ use std::f64::consts::TAU;
 use ddc_geom::{v2, V2};
 
 use super::modify::{cross_cc, cross_lc, cross_ll};
-use super::{foot, Drawings};
+use super::{foot, Drawing, Drawings};
 use crate::drawing::seg_dist;
 use crate::snap::SnapKind;
 
@@ -153,24 +153,38 @@ impl Drawings {
         pick(self.prims(level), own, p, tol)
     }
 
+    /// Snap to the shown lines and arcs of the drawings on `level` whose id passes `keep`.
+    pub(in crate::drawing) fn snap_among(
+        &self,
+        level: i64,
+        p: V2,
+        tol: f64,
+        keep: &dyn Fn(u64) -> bool,
+    ) -> (V2, SnapKind) {
+        pick(self.on_level(level).filter(|(_, d)| keep(d.id)).flat_map(|(_, d)| prims_of(d)), &[], p, tol)
+    }
+
     /// Shown lines and arcs of the drawings on `level`.
     pub(super) fn prims(&self, level: i64) -> impl Iterator<Item = Prim> + '_ {
-        self.on_level(level).flat_map(|(_, d)| {
-            let lines = d
-                .u
-                .lines
-                .iter()
-                .filter(|l| d.shown(&l.layer))
-                .map(|l| Prim::Line(v2(l.a.0, l.a.1), v2(l.b.0, l.b.1)));
-            let arcs = d.u.arcs.iter().filter(|a| d.shown(&a.layer)).map(|a| Prim::Arc {
-                c: v2(a.c.0, a.c.1),
-                r: a.r,
-                a0: a.a0,
-                a1: a.a1,
-            });
-            lines.chain(arcs)
-        })
+        self.on_level(level).flat_map(|(_, d)| prims_of(d))
     }
+}
+
+/// Shown lines and arcs of a drawing.
+fn prims_of(d: &Drawing) -> impl Iterator<Item = Prim> + '_ {
+    let lines = d
+        .u
+        .lines
+        .iter()
+        .filter(|l| d.shown(&l.layer))
+        .map(|l| Prim::Line(v2(l.a.0, l.a.1), v2(l.b.0, l.b.1)));
+    let arcs = d.u.arcs.iter().filter(|a| d.shown(&a.layer)).map(|a| Prim::Arc {
+        c: v2(a.c.0, a.c.1),
+        r: a.r,
+        a0: a.a0,
+        a1: a.a1,
+    });
+    lines.chain(arcs)
 }
 
 #[cfg(test)]

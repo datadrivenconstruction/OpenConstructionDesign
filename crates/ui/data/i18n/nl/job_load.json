@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "Bestand wordt ingelezen",
  "job.stage.check": "Project wordt gecontroleerd",
+ "job.stage.requant": "Hoeveelheden worden opnieuw berekend",
  "job.stage.done": "Gereed",
  "job.kind.wall": "Wanden",
  "job.kind.opening": "Deuren en ramen",
@@ -15,7 +16,7 @@
  "job.kind.comp": "Onderdelen",
  "job.kind.mesh": "3D-vormen",
  "job.kind.other": "Overige elementen",
- "job.kind.level": "Niveaus en aanzichten",
+ "job.kind.level": "Verdiepingen en aanzichten",
  "job.kind.types": "Typen en materialen",
  "job.kind.elements": "Elementen",
  "job.kind.props": "Eigenschappen",

@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "Valmistellaan säännön muutosta",
  "ai.tool.set_value_source": "Asetetaan arvon lähdettä",
  "ai.tool.set_view_crop": "Asetetaan näkymän rajausta",
+ "ai.tool.list_hidden": "Katsotaan, mitä näkymä piilottaa",
+ "ai.tool.set_view_hidden": "Piilotetaan elementtejä näkymässä",
  "ai.tool.set_view_visibility": "Asetetaan näkymän näkyvyyttä",
  "ai.tool.site_context": "Tarkastellaan tontin ympäristöä",
  "ai.tool.size_foundations": "Mitoitetaan perustuksia",

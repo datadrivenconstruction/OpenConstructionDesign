@@ -351,6 +351,11 @@ pub fn open_for_layout(ed: &Editor, id: i64) {
     WIN.with(|s| *s.borrow_mut() = w);
 }
 
+#[cfg(test)]
+pub(crate) fn is_open() -> bool {
+    WIN.with(|w| w.borrow().open)
+}
+
 /// Called every frame.
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     let mut w = WIN.with(|w| std::mem::take(&mut *w.borrow_mut()));

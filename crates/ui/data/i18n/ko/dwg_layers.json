@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "{row}행: 도면 요소 {part}이(가) 없습니다",
  "dwg_layers.err.value": "{part}: 이름, 색상 또는 선 두께를 읽을 수 없습니다",
  "cmd.view.dwg_layers": "DWG 레이어…",
- "cmd.view.dwg_layers.desc": "DWG 도면의 각 부분에 레이어 이름과 선 두께를 지정합니다."
+ "cmd.view.dwg_layers.desc": "DWG 도면의 각 부분에 레이어 이름과 선 두께를 지정합니다.",
+ "dwg_layers.by_category": "분류별",
+ "dwg_layers.by_category_note": "이름을 비워 두면 도면 부분의 레이어가 유지됩니다. 회색 채우기는 여기서 고유한 음영을 유지합니다.",
+ "dwg_layers.col.category": "분류",
+ "dwg_layers.band.cut": "{category}, 절단",
+ "dwg_layers.band.view": "{category}, 보임",
+ "dwg_layers.presets": "준비된 표:",
+ "dwg_layers.preset.category": "분류별",
+ "dwg_layers.preset.weight": "선 두께별",
+ "dwg_layers.links_left": "연결된 모델은 형상으로도 참조로도 DWG에 기록되지 않습니다: {names}"
 }

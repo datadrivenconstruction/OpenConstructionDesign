@@ -4,6 +4,7 @@
 //! with a stable code, an i18n message and fixes that name a command; one click on a fix runs
 //! that command with the fix arguments. The type is shared with the AI tool catalogue; this
 //! module only builds refusals for the interactive tools and runs their fixes.
+use crate::fault::Said as _;
 use crate::editor::Editor;
 use crate::opening_tool::PlaceError;
 use crate::shell::EditorApp;
@@ -59,10 +60,13 @@ pub fn place_refusal(e: &PlaceError, wall: Option<i64>) -> Refusal {
         PlaceError::Overlap { other } => {
             Refusal::new(RefusalCode::OpeningOverlap, "sketch_edit.pe_overlap").arg("other", other.to_string())
         }
+        PlaceError::Butts { wall } => {
+            Refusal::new(RefusalCode::OpeningOverlap, "opening_grips.butts").arg("wall", wall.to_string())
+        }
         PlaceError::Hosts { opening, err } => {
             let mut r = place_refusal(err, None);
             r.msg_key = "xlval.pe_hosts";
-            r.args = vec![("id", opening.to_string()), ("e", err.to_string())];
+            r.args = vec![("id", opening.to_string()), ("e", err.in_words())];
             r
         }
     }
@@ -125,7 +129,7 @@ impl crate::opening_tool::OpeningTool {
     pub fn refusal(&self) -> Option<Refusal> {
         match &self.preview {
             None => Some(place_refusal(&PlaceError::NoWall, None)),
-            Some(pv) => pv.error.as_ref().map(|e| place_refusal(e, self.walls.get(pv.wall).map(|w| w.id))),
+            Some(pv) => pv.error.as_ref().map(|e| place_refusal(e, Some(pv.wall.id))),
         }
     }
 }

@@ -17,5 +17,7 @@
  "requant.recalc": "再計算",
  "requant.moved": "移動した要素: {n}",
  "requant.old.curtain": "カーテンウォールにはすでに新しい数値が表示されています。変更点は「再計算」で確認できます。",
+ "requant.old.steel": "鋼部材はすでに断面表の重量を表示しています。",
+ "requant.old.steel_kept": "鋼材の重量は再計算されず、旧バージョンの値のままです。",
  "requant.totals": "変更前後の合計"
 }

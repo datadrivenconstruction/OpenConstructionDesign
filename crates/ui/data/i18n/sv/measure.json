@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "Punktkedja",
  "measure.orphan": "Förlorad referens",
  "measure.not_planar": "Ytorna är inte parallella",
- "measure.unsupported": "Kan inte mäta detta",
+ "measure.unsupported": "Kan inte mäta detta. Välj ett annat element.",
  "cmd.ann.measure_distance": "Mät avstånd",
  "cmd.ann.measure_gap": "Mät mellanrum mellan ytor",
  "cmd.ann.measure_angle": "Mät vinkel",

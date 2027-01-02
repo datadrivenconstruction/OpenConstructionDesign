@@ -8,6 +8,7 @@
  "clip.why.rebar": "Le barre vivono nel loro ospite: copia l'ospite insieme a esse, oppure sposta le barre con Altro ospite…",
  "clip.why.refs": "Una quota richiede gli elementi che misura: copiali insieme ad essa",
  "clip.why.rooms": "Una zona è un elenco di stanze: copia insieme a essa anche le sue stanze",
+ "clip.why.taken": "Gli stessi elementi sono già lì; non è stato aggiunto nulla",
  "clip.why.same_level": "Gli elementi sono già su questo livello: sceglierne un altro",
  "clip.why.view": "Un'annotazione di una sezione o di una tavola resta nella sua vista",
  "clip.why.area": "Le aree che si sovrapporrebbero a un'altra dello stesso schema sono state escluse"

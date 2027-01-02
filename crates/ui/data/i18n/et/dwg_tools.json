@@ -55,7 +55,7 @@
  "dwg_add.scale": "Mõõtkava",
  "dwg_add.scale_tip": "Joonise mõõtkava: uus tekst on selles mõõtkavas paberil 2,5 mm kõrge, välja arvatud juhul, kui kihil on juba tekste",
  "dwg_add.add_text": "Lisa tekst punkti",
- "dwg_add.radius": "Raadius, m",
+ "dwg_add.radius": "Raadius",
  "dwg_add.radius_hint": "klõps",
  "dwg_add.radius_tip": "Sisestatud raadius: ringi keskpunktil üks klõps loob ringi. Kui väli on tühi: klõpsa keskpunkt ja seejärel punkt ringjoonel",
  "dwg_add.add_circle": "Lisa ring punkti",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "Tekst lisatud kihile {layer}",
  "dwg_add.st.circle_added": "Ring lisatud kihile {layer}",
  "dwg_add.st.arc_added": "Kaar lisatud kihile {layer}",
- "dwg_add.length": "Pikkus, m",
+ "dwg_add.length": "Pikkus",
  "dwg_add.length_hint": "klõps",
  "dwg_add.length_tip": "Sisestatud pikkus: iga klõps määrab suuna ja järgmine punkt asub täpselt sellisel kaugusel eelmisest. Tühi: punkt on seal, kuhu klõpsad"
 }

@@ -1,5 +1,7 @@
 {
  "units.err.parse": "不是长度：保留原值。请输入带可选单位的数字，例如 2500 或 8'-2\"",
+ "units.err.tiny": "{v} 非常小。如果确实需要，请在数字后写上单位({a} 或 {b})",
+ "units.err.two_readings": "有两种读法：点 {a} 或长度 {b}。坐标之间请输入 ;",
  "ui.scale.set": "界面比例：{pct}%",
  "cmd.ui.scale_up": "增大界面比例",
  "cmd.ui.scale_down": "减小界面比例"

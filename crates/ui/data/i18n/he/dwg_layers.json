@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "שורה {row}: אין חלק שרטוט {part}",
  "dwg_layers.err.value": "{part}: לא ניתן לקרוא את השם, הצבע או העובי",
  "cmd.view.dwg_layers": "שכבות DWG…",
- "cmd.view.dwg_layers.desc": "קובע את שם השכבה ואת עובי הקו לכל חלק בשרטוט DWG."
+ "cmd.view.dwg_layers.desc": "קובע את שם השכבה ואת עובי הקו לכל חלק בשרטוט DWG.",
+ "dwg_layers.by_category": "לפי קטגוריה",
+ "dwg_layers.by_category_note": "שם ריק משאיר את השכבה של חלק השרטוט. מילויים אפורים שומרים כאן על הגוון שלהם.",
+ "dwg_layers.col.category": "קטגוריה",
+ "dwg_layers.band.cut": "{category}, בחתך",
+ "dwg_layers.band.view": "{category}, במבט",
+ "dwg_layers.presets": "טבלאות מוכנות:",
+ "dwg_layers.preset.category": "לפי קטגוריה",
+ "dwg_layers.preset.weight": "לפי עובי קו",
+ "dwg_layers.links_left": "מודלים מקושרים אינם נכתבים ל-DWG, לא כגאומטריה ולא כהפניות: {names}"
 }

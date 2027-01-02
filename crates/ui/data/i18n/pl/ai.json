@@ -29,7 +29,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Błąd",
- "ai.check.failed": "Kontroli nie udało się uruchomić",
+ "ai.check.failed": "Kontroli nie udało się uruchomić. Spróbuj ponownie; jeśli się powtórzy, zgłoś to z Pomocy.",
  "ai.check.fix_prompt": "Zaproponuj poprawkę dla tego znaleziska: {what}. Elementy: {els}.",
  "ai.check.hint": "Uruchom kontrole: znaleziska pojawią się tutaj.",
  "ai.check.info": "Uwaga",
@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Poczekaj na koniec odpowiedzi albo ją zatrzymaj.",
  "ai.err.needs_confirm": "Ta zmiana wymaga Twojego potwierdzenia",
  "ai.err.needs_confirm.hint": "Otwórz kartę planu i zastosuj go samodzielnie.",
+ "ai.err.cut": "Odpowiedź urwała się w połowie",
+ "ai.err.cut.hint": "Nic z niej nie zastosowano w modelu. Ukończone kroki czekają na karcie planu: sprawdź je tam lub zapytaj ponownie.",
  "ai.err.context": "Zapytanie jest za długie dla modelu AI",
  "ai.err.context.hint": "Zmniejsz zaznaczenie lub zacznij nową rozmowę.",
  "ai.err.disk": "Brak miejsca na dysku",
@@ -184,7 +186,7 @@
  "ai.settings.key": "Klucz",
  "ai.settings.key_hint": "Wklej klucz: trafi do bezpiecznego magazynu systemu",
  "ai.settings.key_remove": "Usuń klucz",
- "ai.settings.key_store_failed": "Klucza nie udało się zapisać w bezpiecznym magazynie systemu",
+ "ai.settings.key_store_failed": "Klucza nie udało się zapisać w bezpiecznym magazynie systemu. Spróbuj ponownie; jeśli się powtórzy, zgłoś to z Pomocy.",
  "ai.settings.key_delete_failed": "Klucza nie udało się usunąć z bezpiecznego magazynu systemu i nadal jest na tym komputerze. Połączenie pozostaje na liście: spróbuj ponownie",
  "ai.settings.key_held": "Ten klucz był w adresie usługi, a bezpieczny magazyn systemu go nie przyjął. Jest zachowany tylko do zamknięcia aplikacji i został usunięty z pliku na dysku: po restarcie wpisz go ponownie. Zapis spróbuje magazynu ponownie",
  "ai.settings.profiles_archived": "Plik zapisanych połączeń nie mógł zostać odczytany. Przeniesiono go do {path}, maskując tekst przypominający klucze; może wciąż zawierać klucz, więc usuń go, gdy nie będzie potrzebny. Połączenia zaczynają się puste: dodaj je ponownie",
@@ -381,5 +383,7 @@
  "ai.tool.plan_rooms": "Układanie rzutów",
  "ai.tool.place_underlay": "Skan pod rzutem",
  "ai.settings.preset.vendor_sub": "Adres jest już wpisany. Wklej swój klucz; listę modeli podaje dostawca.",
- "ai.tool.underlay_on_sheets": "Podkłady na arkuszach"
+ "ai.tool.underlay_on_sheets": "Podkłady na arkuszach",
+ "ai.tool.list_unused": "Szukam nieużywanych pozycji",
+ "ai.tool.purge_unused": "Przygotowuję usunięcie nieużywanych pozycji"
 }

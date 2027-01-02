@@ -12,5 +12,6 @@
  "area_scheme.empty": "Auf diesem Geschoss gibt es noch keine Flächen. Zeichnen Sie die erste.",
  "hint.scheme_area.first": "Erster Punkt des Flächenumrisses",
  "hint.scheme_area.pick": "In einen geschlossenen Wandzug klicken, um die Fläche anzulegen",
- "tool.scheme_area": "Fläche des Schemas"
+ "tool.scheme_area": "Fläche des Schemas",
+ "area_scheme.not_counted": "Nicht angerechnet (Hof, Luftraum)"
 }

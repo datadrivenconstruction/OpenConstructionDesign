@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "Læser filen",
  "job.stage.check": "Kontrollerer projektet",
+ "job.stage.requant": "Genberegner mængder",
  "job.stage.done": "Færdig",
  "job.kind.wall": "Vægge",
  "job.kind.opening": "Døre og vinduer",

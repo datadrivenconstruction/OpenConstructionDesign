@@ -5,7 +5,7 @@
  "phui.current": "Aktuální",
  "phui.current_tip": "Fáze nových prvků",
  "phui.delete_tip": "Smazat: prvky přejdou do sousední fáze",
- "phui.delete_last": "Poslední fázi nelze smazat",
+ "phui.delete_last": "Poslední fázi nelze smazat. Nejprve přidejte další fázi.",
  "phui.new_hint": "Nová fáze",
  "phui.name_needed": "Zadejte název fáze",
  "phui.add": "Přidat",

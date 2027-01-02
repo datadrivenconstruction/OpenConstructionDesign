@@ -18,7 +18,7 @@
  "joint.note.cases": "Trường hợp tải không có hệ số: chưa có tổ hợp trạng thái giới hạn.",
  "joint.note.suspect": "Kết quả tính khung đáng ngờ: hãy kiểm tra tải và gối tựa.",
  "joint.note.welds": "Đường hàn không được kiểm tra.",
- "joint.note.unmet": "Bu lông hoặc đường hàn này không chịu được mô men với cách bố trí này.",
+ "joint.note.unmet": "Bu lông hoặc đường hàn này không chịu được mô men với cách bố trí này. Hãy đổi bu lông, mối hàn hoặc cách bố trí.",
  "joint.basis": "Sơ bộ, không phải chứng minh thiết kế. Phân phối đàn hồi cho bu lông và đường hàn; không kiểm tra uốn bản, hiệu ứng nhổ và xé khối. So sánh EN 1993-1-8, 3.6.1, 3.12 và 4.5.3.3. Kỹ sư có chuyên môn kiểm tra liên kết.",
  "joint.err.kind": "Loại liên kết này chưa có kiểm tra cường độ.",
  "joint.err.no_loads": "Không có tải: hãy thêm một trường hợp tải trước.",

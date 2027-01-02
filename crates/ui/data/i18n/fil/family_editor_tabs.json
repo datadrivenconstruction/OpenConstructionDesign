@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "Hindi naka-lock sa eroplano ang argument na ito: walang ia-unlock.",
+ "fe.ref.unresolved": "Hindi alam ang posisyon ng eroplanong {name}: ayusin muna ang family. Walang binago.",
  "cmd.mgr.family_editor": "Editor ng pamilya",
  "cmd.mgr.family_new": "Bagong family",
  "cmd.mgr.family_flex": "Flex na pamilya",

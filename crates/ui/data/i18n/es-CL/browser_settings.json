@@ -18,7 +18,7 @@
  "browser.rename": "Renombrar",
  "browser.level.open": "Abrir planta",
  "browser.level.edit": "Nombre y cota…",
- "browser.level.new": "Nueva planta…",
+ "browser.level.new": "Nuevo nivel…",
  "browser.reset_search": "Borrar búsqueda",
  "props.title": "Propiedades",
  "props.instance": "Instancia",
@@ -171,7 +171,6 @@
  "browser.menu.select_all": "Seleccionar todas las instancias",
  "browser.menu.in_view": "En la vista",
  "browser.menu.in_project": "En el proyecto",
- "browser.menu.pick_in_plan": "Pilares, vigas y componentes se seleccionan en la planta",
  "browser.menu.replace": "Reemplazar tipo…",
  "browser.menu.later": "Disponible con el diario de tipos",
  "browser.menu.create": "Crear instancia",
@@ -191,5 +190,6 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Tipo"
+ "props.type_head": "Tipo",
+ "browser.level.insert": "Insertar planta encima"
 }

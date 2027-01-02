@@ -80,7 +80,7 @@
  "theme.layout.export_failed": "Не вдалося записати {path}",
  "theme.layout.imported": "Макетів імпортовано: {n}",
  "theme.layout.import_failed": "Це не файл макетів: {path}",
- "cmd.ui.appearance": "Налаштування зовнішнього вигляду",
+ "cmd.ui.appearance": "Вигляд інтерфейсу",
  "cmd.ui.appearance.desc": "Оформлення, кольори, шрифт, масштаб і піктограми",
  "cmd.ui.look.studio": "Студійне оформлення",
  "cmd.ui.look.studio.desc": "Збалансоване за замовчуванням: нейтральні сірі, синій акцент, DDC Sans",

@@ -85,6 +85,7 @@
  "wprof.err.outside": "Pisteiden on pysyttävä seinän alun ja lopun välissä.",
  "wprof.err.few": "Ääriviivassa on oltava vähintään kolme pistettä, jotka rajaavat alueen.",
  "wprof.err.cross": "Ääriviiva leikkaa itsensä. Siirrä pistettä, jotta reunat eivät leikkaa.",
+ "wprof.err.curved": "Kaarevaan seinään ei voi vielä leikata syvennystä. Poista syvennys ääriviivasta tai pidä seinä suorana.",
  "wprof.err.model": "Profiilia ei käytetty: {e}",
  "why.what": "Mikä se on",
  "why.what.text": "{what}, numero {id}.",

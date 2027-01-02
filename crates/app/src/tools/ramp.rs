@@ -8,7 +8,7 @@ use super::ui::poly_any;
 use super::{tup, Active, Opts, Rec};
 use crate::editor::Editor;
 use crate::units::{format_length, Units};
-use ddc_geom::ramp::RampDef;
+use ddc_geom::ramp::{Ramp, RampDef};
 use ddc_geom::V2;
 use ddc_model::checks::norm_pack::PackSet;
 use ddc_model::{Model, RampSpec};
@@ -61,6 +61,32 @@ pub fn rec(a: &Active, pts: &[V2]) -> Result<Rec, String> {
     }))
 }
 
+/// The ramp along `path` with the values of the option bar.
+fn def(a: &Active, path: Vec<V2>) -> RampDef {
+    let o = &a.opts;
+    let base = a.elevation + o.base_off;
+    let top = match (o.to_top, a.above) {
+        (true, Some((_, z))) => z,
+        _ => base + o.top_off,
+    };
+    RampDef {
+        path,
+        base_z: base,
+        rise: top - base,
+        width: o.width,
+        slope: o.slope / 100.0,
+        thickness: o.thick,
+        landing: o.landing,
+        max_run: o.max_run,
+    }
+}
+
+/// The ramp that ends with a click at `to`.
+pub fn drafted(a: &Active, to: V2) -> Option<Ramp> {
+    let path: Vec<V2> = a.pts.iter().copied().chain([to]).collect();
+    def(a, path).layout().ok()
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn preview(
     p: &egui::Painter,
@@ -78,32 +104,13 @@ pub fn preview(
     let mut path = a.pts.clone();
     path.push(a.cur);
     let o = &a.opts;
-    let base = a.elevation + o.base_off;
-    let top = match (o.to_top, a.above) {
-        (true, Some((_, z))) => z,
-        _ => base + o.top_off,
-    };
-    let def = RampDef {
-        path: path.clone(),
-        base_z: base,
-        rise: top - base,
-        width: o.width,
-        slope: o.slope / 100.0,
-        thickness: o.thick,
-        landing: o.landing,
-        max_run: o.max_run,
-    };
     let s = |v: &[V2]| v.iter().map(|q| to_s(*q)).collect::<Vec<Pos2>>();
     let at = to_s(a.cur) + Vec2::new(12.0, -12.0);
-    let Ok(r) = def.layout() else {
+    let Ok(r) = def(a, path.clone()).layout() else {
         p.add(egui::Shape::line(s(&path), Stroke::new(st.width, bad)));
-        p.text(
-            at,
-            egui::Align2::LEFT_BOTTOM,
-            a.t("core_tools.ramp_bad"),
-            font.clone(),
-            bad,
-        );
+        // wrapped: the sentence is too long for one line at the pointer
+        let words = p.layout(a.t("core_tools.ramp_bad").to_string(), font.clone(), bad, 280.0);
+        p.galley(at - Vec2::new(0.0, words.size().y), words, bad);
         return;
     };
     for f in &r.flights {

@@ -10,7 +10,7 @@
  "ai.kept.discard_tip": "Memindahkan draf ke folder _archive di samping proyek. Tidak ada yang dihapus.",
  "ai.kept.discarded": "Draf yang disimpan dipindahkan ke folder _archive di samping proyek.",
  "ai.kept.merge_opened": "Draf yang disimpan terbuka di jendela penggabungan: periksa di sana dan terapkan sebagai satu langkah urungkan.",
- "ai.kept.not_applied": "Draf belum diterapkan sebelum proyek ditutup.",
+ "ai.kept.not_applied": "Draf belum diterapkan sebelum proyek ditutup. Tanyakan lagi.",
  "ai.kept.request": "Permintaan: {text}",
  "ai.kept.stopped": "Gilirannya berhenti pada {what}.",
  "ai.kept.title": "Draf dari sesi sebelumnya disimpan bersama proyek: {items} item, {elements} perubahan. {why}",

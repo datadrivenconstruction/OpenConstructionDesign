@@ -180,6 +180,217 @@ fn esc_with_a_selection_clears_it_and_keeps_the_table() {
     assert!(a.table_shown(), "the first Esc belongs to the selection");
 }
 
+/// Esc in the table goes one step at a time: the edit, the marked rows, then the table. What was
+/// entered stays, what is still being typed is given up without a trace.
+#[test]
+fn esc_ends_the_edit_and_the_marks_before_it_leaves_the_table() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    let size = SIZES[0];
+    a.table.cat = crate::schedule::Cat::Walls;
+    assert!(a.run("view.schedule"));
+    frames(&mut a, &ctx, size, 2);
+    a.ed.selection.clear();
+    let steps = a.ed.undo_len();
+
+    a.table.edit_first(Some("h"), "3.3");
+    frames(&mut a, &ctx, size, 2);
+    key_frame(&mut a, &ctx, size, egui::Key::Enter);
+    frames(&mut a, &ctx, size, 2);
+    assert_eq!(a.ed.undo_len(), steps + 1, "Enter writes the typed height");
+    let entered = a.ed.model.content_hash().unwrap();
+    a.ed.selection.clear();
+
+    for key in [Some("h"), None] {
+        // Esc before the cell was drawn at all, and after it
+        for drawn in [0, 2] {
+            a.table.edit_first(key, "9.9");
+            frames(&mut a, &ctx, size, drawn);
+            key_frame(&mut a, &ctx, size, egui::Key::Escape);
+            frames(&mut a, &ctx, size, 1);
+            assert!(!a.table.editing(), "{key:?} {drawn}: Esc ends the edit");
+            assert!(a.table_shown(), "{key:?} {drawn}: and the table stays");
+            assert_eq!(a.ed.model.content_hash().unwrap(), entered, "{key:?} {drawn}: nothing half typed is written");
+        }
+    }
+
+    a.table.mark_first();
+    key_frame(&mut a, &ctx, size, egui::Key::Escape);
+    assert!(a.table_shown(), "the marked rows come first");
+    assert!(!a.table.clear_marked(), "and are cleared");
+
+    key_frame(&mut a, &ctx, size, egui::Key::Escape);
+    frames(&mut a, &ctx, size, 1);
+    assert!(!a.table_shown() && hidden_toast(&a), "then Esc leaves the table and says how it comes back");
+    assert_eq!(a.ed.model.content_hash().unwrap(), entered, "the entered height is kept");
+}
+
+/// With the table open an Esc that ends a tool or a window leaves the table; the next one closes it.
+#[test]
+fn esc_ends_what_runs_before_it_closes_the_table() {
+    let size = SIZES[0];
+    for id in ["arch.wall", "arch.floor", "arch.door", "ann.text", "ann.dim", "mod.move", "ann.measure_gap", "data.query"] {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        assert!(a.run("view.schedule"));
+        frames(&mut a, &ctx, size, 2);
+        if id == "mod.move" {
+            a.ed.selection = vec![crate::editor::Sel::Wall(a.ed.walls[0].id)];
+        }
+        assert!(a.run(id));
+        frames(&mut a, &ctx, size, 2);
+        let runs = |a: &EditorApp| a.active_command().is_some() || crate::ui_kit::modal_up() || !a.ed.selection.is_empty();
+        assert!(runs(&a), "{id} runs");
+        for n in 0..4 {
+            let ran = runs(&a);
+            key_frame(&mut a, &ctx, size, egui::Key::Escape);
+            frames(&mut a, &ctx, size, 1);
+            assert_eq!(a.table_shown(), ran, "{id}: Esc {n}, running before it: {ran}");
+            if !ran {
+                break;
+            }
+        }
+        assert!(!a.table_shown() && hidden_toast(&a), "{id}: then Esc leaves the table and says how it comes back");
+    }
+}
+
+/// Frames whose clock goes on from the last one: egui refuses a pointer whose time runs back.
+fn steps(a: &mut EditorApp, ctx: &egui::Context, (w, h): (f32, f32), each: Vec<Vec<egui::Event>>) {
+    for events in each {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w, h))),
+            time: Some(ctx.input(|i| i.time) + 0.3),
+            events,
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |c| a.ui(c, None));
+    }
+}
+
+fn press(key: egui::Key) -> Vec<egui::Event> {
+    let ev = |pressed| egui::Event::Key {
+        key,
+        physical_key: Some(key),
+        pressed,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    vec![ev(true), ev(false)]
+}
+
+/// A click on the plan beside every window, with nothing selected after it.
+fn click_plan(a: &mut EditorApp, ctx: &egui::Context, size: (f32, f32)) {
+    let free: Vec<egui::Pos2> = (0..size.1 as i32)
+        .map(|y| egui::pos2(size.0 / 2.0, y as f32))
+        .filter(|p| {
+            let canvas = a.chrome.tasks.canvas.is_some_and(|r| r.contains(*p));
+            canvas && ctx.layer_id_at(*p).is_none_or(|l| l.order == egui::Order::Background)
+        })
+        .collect();
+    let at = *free.get(free.len() / 2).expect("a free place of the plan");
+    let button = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    steps(a, ctx, size, vec![vec![egui::Event::PointerMoved(at)], vec![button(true)], vec![button(false)], vec![egui::Event::PointerGone]]);
+    a.ed.selection.clear();
+    steps(a, ctx, size, vec![vec![]]);
+}
+
+/// A panel afloat, or a window the person has clicked away from, does not hold the table open.
+#[test]
+fn a_floating_panel_does_not_keep_esc_from_the_table() {
+    let size = SIZES[0];
+    for float in [true, false] {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        if float {
+            a.prefs.props_place = "float".into();
+        }
+        assert!(a.run("view.schedule"));
+        steps(&mut a, &ctx, size, vec![vec![]; 2]);
+        if !float {
+            assert!(a.run("data.query"));
+        }
+        steps(&mut a, &ctx, size, vec![vec![]; 2]);
+        assert!(crate::ui_kit::modal_up(), "float {float}: the window is on screen");
+        click_plan(&mut a, &ctx, size);
+        steps(&mut a, &ctx, size, vec![press(egui::Key::Escape), vec![]]);
+        assert!(!a.table_shown() && hidden_toast(&a), "float {float}: Esc leaves the table");
+    }
+}
+
+/// Esc for a window or menu that came over a cell closes that alone: what is typed stays, and so
+/// does the table, however long the window has been open. The next Esc is the table's.
+#[test]
+fn esc_for_a_window_over_a_cell_keeps_what_is_typed() {
+    let size = SIZES[0];
+    let cases = [("mgr.object_styles", 1), ("mgr.object_styles", 4), ("data.query", 1), ("data.query", 4), ("edit.find_replace", 1), ("edit.find_replace", 4), ("menu", 1), ("menu", 4)];
+    for (over, wait) in cases {
+        let at = format!("{over} after {wait} frames");
+        let mut a = app();
+        let ctx = egui::Context::default();
+        a.table.cat = crate::schedule::Cat::Walls;
+        assert!(a.run("view.schedule"));
+        steps(&mut a, &ctx, size, vec![vec![]; 2]);
+        a.ed.selection.clear();
+        let before = a.ed.model.content_hash().unwrap();
+        a.table.edit_first(Some("h"), "9.9");
+        steps(&mut a, &ctx, size, vec![vec![]]);
+        assert!(a.table.editing(), "{at}: the cell is typed in");
+        let menu = over == "menu";
+        if menu {
+            a.quick.menu = Some(egui::pos2(size.0 / 2.0, size.1 / 3.0));
+        } else {
+            assert!(a.run(over));
+        }
+        let up = |a: &EditorApp| if menu { a.quick.menu.is_some() } else { crate::ui_kit::modal_up() };
+        steps(&mut a, &ctx, size, vec![vec![]; wait + 1]);
+        assert!(up(&a), "{at}: it is on screen");
+        // a window with the cursor in a field of its own: the first Esc leaves that field
+        let mut n = 0;
+        while up(&a) && n < 2 {
+            steps(&mut a, &ctx, size, vec![press(egui::Key::Escape), vec![], vec![]]);
+            assert!(a.table_shown(), "{at}: Esc {n} leaves the table");
+            n += 1;
+        }
+        assert!(!up(&a), "{at}: Esc closes it");
+        assert!(!matches!(over, "mgr.object_styles" | "menu") || n == 1, "{at}: no field of its own, the first Esc closes it");
+        if a.table.editing() {
+            steps(&mut a, &ctx, size, vec![press(egui::Key::Enter), vec![]]);
+        }
+        assert_ne!(a.ed.model.content_hash().unwrap(), before, "{at}: the typed height is not lost");
+        a.ed.selection.clear();
+        steps(&mut a, &ctx, size, vec![press(egui::Key::Escape), vec![]]);
+        assert!(!a.table_shown() && hidden_toast(&a), "{at}: the next Esc leaves the table");
+    }
+}
+
+/// With a panel afloat the Esc order is the same: the cell first, then the table.
+#[test]
+fn esc_ends_a_cell_before_the_table_beside_a_floating_panel() {
+    let size = SIZES[0];
+    for place in ["", "float"] {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        a.prefs.props_place = place.into();
+        a.table.cat = crate::schedule::Cat::Walls;
+        assert!(a.run("view.schedule"));
+        steps(&mut a, &ctx, size, vec![vec![]; 2]);
+        click_plan(&mut a, &ctx, size);
+        a.table.edit_first(Some("h"), "9.9");
+        steps(&mut a, &ctx, size, vec![vec![]; 3]);
+        assert!(a.table.editing(), "{place:?}: the cell is typed in");
+        steps(&mut a, &ctx, size, vec![press(egui::Key::Escape), vec![]]);
+        assert!(!a.table.editing() && a.table_shown(), "{place:?}: the first Esc ends the cell only");
+        a.ed.selection.clear();
+        steps(&mut a, &ctx, size, vec![press(egui::Key::Escape), vec![]]);
+        assert!(!a.table_shown() && hidden_toast(&a), "{place:?}: the next Esc leaves the table");
+    }
+}
+
 #[test]
 fn close_table_is_a_window_command_and_says_when_there_is_none() {
     let mut a = app();

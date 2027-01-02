@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Omgedraaid: {n}",
  "opening_grips.flip.none": "Selecteer een deur of raam om om te draaien",
  "opening_grips.flip.fail": "Niet omgedraaid: {why}",
- "opening_grips.overlap": "Dit zou een andere opening overlappen"
+ "opening_grips.overlap": "Dit zou een andere opening overlappen",
+ "opening_grips.space": "Gelijk verdelen",
+ "opening_grips.space.no": "Selecteer drie of meer deuren of ramen van één wand die tussen de buitenste twee passen",
+ "opening_grips.flip.hint": "Spatie: draairichting · F: scharnierzijde",
+ "opening_grips.butts": "Wand {wall} stuit op de wand waar de opening komt"
 }

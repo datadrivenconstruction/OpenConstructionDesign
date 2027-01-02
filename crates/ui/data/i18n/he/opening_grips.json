@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "הופך: {n}",
  "opening_grips.flip.none": "בחר דלת או חלון להיפוך",
  "opening_grips.flip.fail": "לא הופך: {why}",
- "opening_grips.overlap": "זה יחפוף לפתח אחר"
+ "opening_grips.overlap": "זה יחפוף לפתח אחר",
+ "opening_grips.space": "ריווח אחיד",
+ "opening_grips.space.no": "בחרו שלוש דלתות או חלונות או יותר בקיר אחד, שנכנסים בין שני הקיצוניים",
+ "opening_grips.flip.hint": "רווח: צד הפתיחה · F: צד הצירים",
+ "opening_grips.butts": "קיר {wall} נשען על הקיר במקום הפתח"
 }

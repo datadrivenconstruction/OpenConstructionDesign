@@ -8,7 +8,7 @@
 use ddc_model::Model;
 
 use super::dset::{mark_box, text_corners, Region};
-use super::set::{compose_sheet, Ctx, PlacedKind};
+use super::set::{compose_sheet, Ctx, PlacedKind, Unbuilt};
 use super::{Mark, SheetError, GRID, HATCH, LEVELS, TAGS};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -33,6 +33,8 @@ pub struct DsetReport {
     pub bubble_hits: usize,
     /// «sheet: text at [x, y]» for the first of them.
     pub bubble_pairs: Vec<String>,
+    /// Stairs and ramps on the sheets that cannot be built, named in `warnings` as well.
+    pub unbuilt: Vec<Unbuilt>,
     /// Text drawn on the sheets, for the page text check.
     pub texts: Vec<String>,
     /// Level mark texts (+3.300 and the level name) on sections and elevations.
@@ -98,6 +100,7 @@ pub fn check_set(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<DsetReport, SheetE
         };
         let comp = compose_sheet(m, id, &c)?;
         rep.warnings.extend(comp.warnings.iter().map(|w| format!("{}: {w}", s.number)));
+        rep.unbuilt.extend(comp.unbuilt.iter().cloned());
         rep.unfilled.extend(comp.unfilled.iter().map(|w| format!("{}: {w}", s.number)));
         let reg = Region::of(&s.standard, &s.paper)?;
         let mut boxes: Vec<(String, [f64; 4])> = vec![];

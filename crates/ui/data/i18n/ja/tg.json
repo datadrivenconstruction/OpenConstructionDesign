@@ -3,7 +3,7 @@
  "cmd.ann.number": "番号付け",
  "hint.distribute.pick": "配分: ドアまたは窓を指定 · Esc — 終了",
  "hint.distribute.set": "配分: 個数を入力し Enter — 適用 · Space — 等間隔/間隔 · Esc — 別の開口部",
- "hint.tag.first": "タグ: ドア、窓、壁、または部屋をクリック · タグをドラッグ · Delete — 削除 · Esc — 終了",
+ "hint.tag.first": "タグ: ドア、窓、壁、家具、または部屋をクリック · タグをドラッグ · Delete — 削除 · Esc — 終了",
  "hint.number.first": "番号付け: 要素を順にクリックすると番号が増えます · Esc — 終了",
  "dt.equal": "等間隔",
  "dt.step": "間隔",

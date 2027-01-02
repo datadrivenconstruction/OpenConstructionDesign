@@ -62,7 +62,7 @@
  "sch.cat.ceilings": "Tetos",
  "sch.cat.stairs": "Escadas",
  "sch.cat.railings": "Guarda-corpos",
- "sch.cat.mep_runs": "Percursos MEP",
+ "sch.cat.mep_runs": "Trechos MEP",
  "sch.cat.components": "Componentes",
  "sch.cat.rebar": "Armaduras",
  "sch.cat.ramps": "Rampas",
@@ -185,5 +185,7 @@
  "sch.group_fold": "Recolher o grupo",
  "sch.group_unfold": "Expandir o grupo",
  "sch.partial_tip": "Total parcial: apenas {n} de {m} linhas têm valor. Sem valor: {rows}",
- "sch.partial_total": "{total} ({n} de {m})"
+ "sch.partial_total": "{total} ({n} de {m})",
+ "sch.f.empty_zero": "Contado como zero, sem valor em: {cols}",
+ "sch.f.empty_note": "Células que contam um valor vazio como zero: {n}"
 }

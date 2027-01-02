@@ -85,6 +85,7 @@
  "wprof.err.outside": "Noktalar duvarın başlangıcı ile bitişi arasında kalmalı.",
  "wprof.err.few": "Dış hat, bir alan çevreleyen en az üç nokta gerektirir.",
  "wprof.err.cross": "Dış hat kendini kesiyor. Kenarlar kesişmeyecek şekilde bir noktayı taşıyın.",
+ "wprof.err.curved": "Eğri bir duvarda henüz niş açılamıyor. Nişi dış hattan kaldırın veya duvarı düz bırakın.",
  "wprof.err.model": "Profil uygulanmadı: {e}",
  "why.what": "Ne olduğu",
  "why.what.text": "{what}, numara {id}.",

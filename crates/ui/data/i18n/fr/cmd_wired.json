@@ -85,6 +85,7 @@
  "wprof.err.outside": "Les points doivent rester entre le début et la fin du mur.",
  "wprof.err.few": "Le contour doit comporter au moins trois points délimitant une surface.",
  "wprof.err.cross": "Le contour se coupe lui-même. Déplacez un point pour que les arêtes ne se croisent pas.",
+ "wprof.err.curved": "Il n'est pas encore possible de découper une niche dans un mur courbe. Retirez la niche du contour ou gardez le mur droit.",
  "wprof.err.model": "Le profil n'a pas été appliqué : {e}",
  "why.what": "Nature",
  "why.what.text": "{what}, numéro {id}.",

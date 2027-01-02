@@ -4,10 +4,11 @@
 //! Each gesture is one model operation; redo replays the gesture afresh (new ids are reassigned).
 //! Selection is shared by plan and 3D: `Sel` <-> scene element (`element_of` / `sel_of_element`).
 
+use crate::fault::Said as _;
 use std::collections::{HashMap, HashSet};
 
 use crate::opening_tool::{
-    snap_along, symbol, validate, Flip, HostWall, Kind, OpOutcome, OpeningTool, OpeningType,
+    snap_along, symbol, validate_edit, Flip, HostWall, Kind, OpOutcome, OpeningTool, OpeningType,
     PlaceError, Placed, Preview, Symbol,
 };
 use crate::snap::{closest_on_segment, dot};
@@ -37,7 +38,10 @@ pub mod hist;
 pub mod opening_fill;
 pub mod levels;
 pub(crate) mod index_bg;
+pub(crate) mod weigh_bg;
 pub(crate) mod level_scenes;
+mod wall_chain;
+pub(crate) mod wall_fields;
 pub(crate) mod storeys_bg;
 pub mod ops_run;
 pub mod family_swap;
@@ -129,6 +133,12 @@ impl WallType {
     }
 }
 
+/// The plan cut at `cut` above the level passes through the wall.
+fn cut_through(w: &Wall, cut: f64) -> bool {
+    let top = w.top.iter().flatten().fold(w.height, |h, p| h.max(p.1));
+    w.base_offset <= cut && cut < w.base_offset + top
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Wall {
     pub id: i64,
@@ -151,6 +161,8 @@ pub struct Wall {
     pub lean: ddc_geom::wall_lean::Lean,
     /// Stored offset of the right face from the axis; None is the centred wall.
     pub offset0: Option<f64>,
+    /// A roof made the top line.
+    pub top_auto: bool,
 }
 
 impl Wall {
@@ -166,6 +178,33 @@ impl Wall {
         match self.arc() {
             Some(ax) => ax.point_at(ax.param_of(p).clamp(0.0, ax.length())),
             None => closest_on_segment(p, self.a, self.b).0,
+        }
+    }
+
+    /// The point of the axis nearest to `p`: its distance along the axis, itself, and the unit
+    /// direction of the axis there.
+    pub fn foot(&self, p: V2) -> (f64, V2, V2) {
+        match self.arc() {
+            Some(ax) => {
+                let s = ax.param_of(p).clamp(0.0, ax.length());
+                (s, ax.point_at(s), ax.tangent_at(s))
+            }
+            None => {
+                let (d, q) = (self.b - self.a, closest_on_segment(p, self.a, self.b).0);
+                ((q - self.a).len(), q, d * (1.0 / d.len().max(1e-12)))
+            }
+        }
+    }
+
+    /// The point `s` along the axis and the unit direction there.
+    pub fn station(&self, s: f64) -> (V2, V2) {
+        match self.arc() {
+            Some(ax) => (ax.point_at(s), ax.tangent_at(s)),
+            None => {
+                let d = self.b - self.a;
+                let u = d * (1.0 / d.len().max(1e-12));
+                (self.a + u * s, u)
+            }
         }
     }
 
@@ -366,6 +405,8 @@ pub struct Editor {
     pub wall_line: WallLine,
     /// Sideways shift of the drawn wall from the location line, m (positive to the left of a to b).
     pub wall_offset: f64,
+    /// Base of the drawn wall above its level, m.
+    pub wall_base: f64,
     pub height: f64,
     pub tool: WallTool,
     pub walls: Vec<Wall>,
@@ -396,6 +437,8 @@ pub struct Editor {
     pub status_sev: Option<(crate::status::Severity, String)>,
     /// Grows on every `say`, so a repeated line toasts again.
     pub status_seq: u64,
+    /// Grows with every refused or failed step.
+    pub(crate) refused: u64,
     /// A destructive op just committed: its toast carries Undo for this entry (`offer_undo`).
     pub undo_offer: Option<u64>,
     /// A delete waiting for the user's answer: dependents were too many or on another level.
@@ -410,12 +453,16 @@ pub struct Editor {
     pub room_watch: crate::room_watch::Watch,
     /// Railings the last operation set free, until the status line tells it; see `status.rs`.
     pub(crate) loose_rails: crate::status::Kept,
+    /// Instances of groups the last step changed as a whole, until they are named.
+    pub(crate) evened: Vec<ddc_model::Evened>,
     /// Gap rules the last copy could not carry over.
     pub(crate) gaps_left: crate::status::Kept,
     /// Gaps measured for this state of the model; Properties and the 3D view share them.
     pub(crate) gaps: std::cell::RefCell<crate::gap_ui::Measured>,
     /// Open corners of the last step, and whether the status line has had them once.
     pub(crate) corner_note: Option<(String, bool)>,
+    /// The elements of the last such note, for its button.
+    pub(crate) corner_left: Vec<Sel>,
     /// Tables the last undo kept for rows written after an Add (name, rows); see `hist.rs`.
     pub(crate) undo_kept: Vec<(String, i64)>,
     /// The reference drawings that go on sheets and in print.
@@ -424,6 +471,8 @@ pub struct Editor {
     pub revision: u64,
     /// Tells editors apart for caches keyed by `revision`, which every editor counts from zero.
     pub(crate) uid: u64,
+    /// Walls of every level, see `interact::host::wall_of`.
+    pub(crate) stands_memo: std::sync::Mutex<crate::interact::host::Stands>,
     /// `levels()` result keyed by (revision, total_changes).
     pub(crate) levels_memo: std::sync::Mutex<Option<((u64, u64), Vec<(i64, String, f64)>)>>,
     /// Levels of placed schedules that name none, see `placed_scope`.
@@ -440,6 +489,8 @@ pub struct Editor {
     pub(crate) mark_double: bool,
     /// Highest revision handed out, also when a level walk put an older one back.
     pub(crate) rev_top: u64,
+    /// Cache keys before and after the level switches since the last other change.
+    pub(crate) level_step: ((u64, u64), (u64, u64)),
     /// Curtain walls and floor slabs of the current level, glazing lines in plan.
     pub curtains: Vec<CurtainItem>,
     pub slabs: Vec<SlabItem>,
@@ -516,6 +567,9 @@ pub struct Editor {
     pub heavy: Option<crate::heavy::Heavy>,
     /// The recompute index of a large model just opened (`index_bg`).
     pub(crate) index_job: index_bg::IndexJob,
+    pub(crate) weigh_job: weigh_bg::WeighJob,
+    /// A replaced model took a running job with it: the window still has to say so.
+    pub(crate) dropped_job: bool,
     /// Project number and file of the model the last swap replaced.
     swapped_from: (Option<i64>, Option<std::path::PathBuf>),
     /// Heavy edits run on a worker; off (browser build, assistant, headless tests) they run in
@@ -532,6 +586,8 @@ pub struct Editor {
     step_names: Vec<(u64, String)>,
     /// (step id, kind of its first journal entry): names a step whose command has none.
     step_kinds: Vec<(u64, String)>,
+    /// (step id, group instance open for editing when it was made): redo needs it open again.
+    step_groups: Vec<(u64, i64)>,
     /// Underlay steps undo or redo reached; `Drawings::sync_undo` applies them in order.
     underlay_due: Vec<crate::drawing::history::Step>,
     /// Section box undo or redo reached; `view3d::boxdrag::sync_undo` puts it on the view.
@@ -557,18 +613,26 @@ pub struct Editor {
     pub ix: crate::interact::Interaction,
 }
 
-fn p2(v: V2) -> (f64, f64) {
-    (v.x, v.y)
-}
-
 #[cfg(test)]
 thread_local! {
     /// Wall lookups that had to walk the whole list.
     pub(crate) static WALL_SCANS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Calls of [`wall_index`].
+    pub(crate) static WALL_LOOKUPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The item `id` of a list read in id order; any other order is searched whole.
+pub(crate) fn by_id<T>(v: &[T], id: i64, key: impl Fn(&T) -> i64) -> Option<&T> {
+    match v.binary_search_by_key(&id, &key) {
+        Ok(i) => Some(&v[i]),
+        Err(_) => v.iter().find(|x| key(x) == id),
+    }
 }
 
 /// Place of wall `id`. The list is read in id order; any other order is searched whole.
 pub(crate) fn wall_index(walls: &[Wall], id: i64) -> Option<usize> {
+    #[cfg(test)]
+    WALL_LOOKUPS.with(|c| c.set(c.get() + 1));
     if let Ok(i) = walls.binary_search_by_key(&id, |w| w.id) {
         return Some(i);
     }
@@ -621,10 +685,10 @@ impl Editor {
             (
                 n("project_seed.seed_wall_exterior"),
                 &[
-                    ("plaster", 0.02, LayerFn::Finish1),
-                    ("masonry", 0.25, LayerFn::Structure),
+                    ("render", 0.01, LayerFn::Finish1),
                     ("insulation", 0.1, LayerFn::Insulation),
-                    ("render", 0.01, LayerFn::Finish2),
+                    ("masonry", 0.25, LayerFn::Structure),
+                    ("plaster", 0.02, LayerFn::Finish2),
                 ],
             ),
         ];
@@ -672,6 +736,7 @@ impl Editor {
             current_type: 1,
             wall_line: WallLine::Centre,
             wall_offset: 0.0,
+            wall_base: 0.0,
             height: 3.0,
             tool: WallTool::new(),
             walls: vec![],
@@ -690,14 +755,17 @@ impl Editor {
             status: None,
             status_sev: None,
             status_seq: 0,
+            refused: 0,
             undo_offer: None,
             pending_delete: None,
             pick_filter: Default::default(),
             room_watch: Default::default(),
             loose_rails: Default::default(),
+            evened: vec![],
             gaps_left: Default::default(),
             gaps: Default::default(),
             corner_note: None,
+            corner_left: vec![],
             undo_kept: vec![],
             underlays: Default::default(),
             revision: 0,
@@ -706,6 +774,7 @@ impl Editor {
                 NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
             },
             joint_view: Default::default(),
+            stands_memo: Default::default(),
             levels_memo: Default::default(),
             placed_memo: Default::default(),
             ann_memo: Default::default(),
@@ -714,6 +783,7 @@ impl Editor {
             mark_places: Default::default(),
             mark_double: false,
             rev_top: 0,
+            level_step: Default::default(),
             curtains: vec![],
             slabs: vec![],
             curtain_lines: vec![],
@@ -754,6 +824,8 @@ impl Editor {
             hosted: Default::default(),
             heavy: None,
             index_job: Default::default(),
+            weigh_job: Default::default(),
+            dropped_job: false,
             swapped_from: (None, None),
             bg: false,
             #[cfg(test)]
@@ -764,10 +836,11 @@ impl Editor {
             redo_ids: vec![],
             step_names: vec![],
             step_kinds: vec![],
+            step_groups: vec![],
             underlay_due: vec![],
             box_due: None,
             pushes: 0,
-            project: Default::default(),
+            project: crate::project::ProjectState::numbered(),
             view_thin: Default::default(),
             view_thin_rev: 0,
             view_gfx: Default::default(),
@@ -836,14 +909,12 @@ impl Editor {
         drop(old);
         // only what opening could not finish: nothing otherwise
         if let Err(e) = self.model.settle_derived() {
-            self.status = Some(e.to_string());
+            self.status = Some(crate::said(&e));
         }
         // whatever this is, it is not the open file: Save must not write it there
         self.project.detach(&self.model);
         self.index_job = Default::default();
-        // a heavy edit still running read the old model: its result must not land in this one
-        self.cancel_heavy();
-        self.heavy = None;
+        self.weigh_job = Default::default();
         crate::ai::mcp_bridge::on_model_replaced();
         crate::roof_edge_tools::reset();
         self.undo.clear();
@@ -863,12 +934,34 @@ impl Editor {
         crate::data_ui::on_model_reset();
         crate::view_gfx_ui::vv_win::on_model_reset();
         crate::sheet_view::on_model_reset();
+        self.drop_old_jobs();
         Ok(())
     }
 
+    /// A background job that writes into the model belongs to the project it was started for:
+    /// every replacement of the model drops it here, and says so.
+    fn drop_old_jobs(&mut self) {
+        self.cancel_heavy();
+        let heavy = self.heavy.take().is_some();
+        let map = self.map.drop_job();
+        let queued = crate::ai::apply_job::drop_queued();
+        if heavy || map || queued {
+            self.dropped_job = true;
+            self.status = Some(crate::tr("job.stale", &[]));
+        }
+    }
+
     pub fn set_units(&mut self, u: Units) {
+        let changed = self.tool.units != u;
         self.tool.units = u;
         self.otool.units = u;
+        // the untouched wall height follows: one storey, so a wall meets the next level
+        // a 3.048 m typed into a metric project stays
+        match u {
+            Units::Imperial if self.height == 3.0 => self.height = 3.048,
+            Units::Metric if changed && self.height == 3.048 => self.height = 3.0,
+            _ => {}
+        }
         crate::units::set_active_units(u);
     }
 
@@ -887,6 +980,14 @@ impl Editor {
             "{OPENING_SQL} JOIN level l ON l.id=w.level ORDER BY l.elevation, o.id"
         ))?;
         let rows = st.query_map([], opening_row)?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    /// The openings of the wall `id`, on whatever level.
+    pub(crate) fn openings_in(&self, wall: i64) -> Result<Vec<Placed>, ddc_model::Error> {
+        let db = self.model.sql();
+        let mut st = db.prepare_cached(&format!("{OPENING_SQL} WHERE o.wall=?1 ORDER BY o.id"))?;
+        let rows = st.query_map([wall], opening_row)?;
         Ok(rows.collect::<Result<Vec<_>, _>>()?)
     }
 
@@ -997,6 +1098,7 @@ impl Editor {
             Sel::Anno(id) => m.anno_view(*id).is_ok(),
         });
         self.otool.walls = self.walls.iter().map(|w| self.host(w)).collect();
+        self.otool.stands = self.walls.iter().map(|w| (w.id, self.stand_of(w))).collect();
         self.otool.openings = self.openings.clone();
         self.otool.preview = None;
         self.tool.walls = self
@@ -1005,8 +1107,10 @@ impl Editor {
             .map(|w| self.snap_wall(w))
             .collect();
         self.tool.arcs = (0..self.walls.len()).filter_map(|i| Some((i, self.snap_arc(&self.walls[i])?))).collect();
+        self.tool.near = crate::near::Near::build(&self.walls, &self.tool.walls, &self.openings);
         let mut strips = self.strips(&self.walls);
         let cut_rel = crate::plan_range::range(self).cut;
+        self.otool.under = self.walls.iter().filter(|w| !cut_through(w, cut_rel)).map(|w| w.id).collect();
         // a leaning wall is drawn by its horizontal section at the cut height
         let leaning = self.walls.iter().any(|w| !w.lean.is_plain());
         for (s, w) in strips.iter_mut().zip(&self.walls) {
@@ -1066,17 +1170,27 @@ impl Editor {
     }
 
     pub(crate) fn host(&self, w: &Wall) -> HostWall {
+        let half = self.type_by_id(w.wall_type).map_or(0.05, |t| t.thickness() / 2.0);
         HostWall {
             id: w.id,
             a: w.a,
             b: w.b,
             height: w.height,
-            half: self
-                .type_by_id(w.wall_type)
-                .map_or(0.05, |t| t.thickness() / 2.0),
+            half,
+            mid: ddc_model::wall_offset0_or_centred(w.offset0, 2.0 * half) + half,
+            peak: crate::opening_tool::peak(w.height, w.top.as_deref()),
+            top: w.top.as_deref().map(std::sync::Arc::from),
+            roofed: w.top.is_some() && w.top_auto,
             run: ddc_geom::arc::axis_length(w.a, w.b, w.bulge),
             bulge: w.bulge,
         }
+    }
+
+    /// See [`crate::opening_tool::Stands`].
+    pub(crate) fn stand_of(&self, w: &Wall) -> Option<f64> {
+        let sql = "SELECT 1 FROM elem_phase WHERE kind='wall' AND ref=?1 AND demolished IS NOT NULL";
+        let gone = self.model.sql().prepare_cached(sql).and_then(|mut st| st.exists([w.id]));
+        (!gone.unwrap_or(false)).then_some(w.base_offset)
     }
 
     pub fn host_of(&self, wall: i64) -> Option<HostWall> {
@@ -1088,31 +1202,53 @@ impl Editor {
     pub fn opening_stand(&self, o: &Placed) -> Option<(HostWall, Placed)> {
         let w = &self.walls[wall_index(&self.walls, o.wall)?];
         let h = self.host(w).flat(o.along, o.width);
-        let total = 2.0 * h.half;
-        let off = h.normal() * (ddc_model::wall_offset0_or_centred(w.offset0, total) + h.half);
-        let h = HostWall { a: h.a + off, b: h.b + off, ..h };
+        let off = h.normal() * h.mid;
+        let h = HostWall { a: h.a + off, b: h.b + off, mid: 0.0, ..h };
         Some((h, Placed { sill: o.sill + w.base_offset, ..*o }))
     }
 
-    /// `key` with the door, window or opening it is about: "Window #5: placed".
+    /// `key` with the door, window or opening it is about, by its mark where it has one:
+    /// "Window W-01: placed", else "Window #5: placed".
     fn opening_said(&self, key: &str, id: i64) -> String {
-        let what = match self.opening(id).map(|o| o.kind) {
+        self.opening_said_as(key, id, self.opening(id).map(|o| o.kind))
+    }
+
+    fn opening_said_as(&self, key: &str, id: i64, kind: Option<Kind>) -> String {
+        let what = Self::opening_kind_said(kind);
+        let mark = self.model.mark(ddc_model::TagHost::Opening(id)).unwrap_or_default();
+        if mark.is_empty() {
+            return crate::tr(key, &[("what", &what), ("id", &id.to_string())]);
+        }
+        crate::tr(key, &[("what", &what)]).replace("#{id}", &mark).replace("{id}", &mark)
+    }
+
+    fn opening_kind_said(kind: Option<Kind>) -> String {
+        let what = match kind {
             Some(Kind::Door) => "props.door",
             Some(Kind::Window) => "props.window",
             _ => "core_tools.void",
         };
-        crate::tr(key, &[("what", &crate::tr(what, &[])), ("id", &id.to_string())])
+        crate::tr(what, &[])
+    }
+
+    /// "Window W-01" by its mark, else "Window #5".
+    pub(crate) fn opening_name(&self, id: i64) -> String {
+        let what = Self::opening_kind_said(self.opening(id).map(|o| o.kind));
+        match self.model.mark(ddc_model::TagHost::Opening(id)).unwrap_or_default() {
+            m if m.is_empty() => format!("{what} #{id}"),
+            m => format!("{what} {m}"),
+        }
     }
 
     pub fn opening(&self, id: i64) -> Option<&Placed> {
-        self.openings.iter().find(|o| o.id == id)
+        by_id(&self.openings, id, |o| o.id)
     }
 
     /// Plan symbols of all floor openings (accounting for dragging) and ids.
     pub fn opening_symbols(&self) -> Vec<(i64, Symbol)> {
         self.openings
             .iter()
-            .filter(|o| !self.opening_filled.contains_key(&o.id))
+            .filter(|o| !self.opening_filled.contains_key(&o.id) && !self.tool.layer.off_cut.contains(&o.id))
             .filter_map(|o| {
                 let h = self.host_of(o.wall)?;
                 let along = match &self.drag {
@@ -1120,6 +1256,22 @@ impl Editor {
                     _ => o.along,
                 };
                 Some((o.id, symbol(&h, along, o.width, o.kind, o.flip, &self.detail)))
+            })
+            .collect()
+    }
+
+    /// The openings the plan's cut misses: both jambs and the wall's middle line of each.
+    pub fn off_cut_lines(&self) -> Vec<(i64, [[V2; 2]; 3])> {
+        let off = &self.tool.layer.off_cut;
+        self.openings
+            .iter()
+            .filter(|o| off.contains(&o.id))
+            .filter_map(|o| {
+                let along = self.drag.as_ref().filter(|d| d.id == o.id).map_or(o.along, |d| d.along);
+                let w = self.host_of(o.wall)?.flat(along, o.width);
+                let (s, e, m) = (along, along + o.width, w.mid);
+                let (r, l) = (m - w.half, m + w.half);
+                Some((o.id, [[w.at(s, r), w.at(s, l)], [w.at(e, r), w.at(e, l)], [w.at(s, m), w.at(e, m)]]))
             })
             .collect()
     }
@@ -1132,12 +1284,25 @@ impl Editor {
         let Preview {
             wall, along, error, ..
         } = self.otool.preview.as_ref()?;
-        let h = self.otool.walls.get(*wall)?;
+        // the plan shows its own level only
+        if self.otool.in_sight().is_some_and(|w| w.level != self.level) {
+            return None;
+        }
         let t = &self.otool.ty;
         Some((
-            symbol(h, *along, t.width, t.kind, self.otool.flip, &self.detail),
+            symbol(wall, *along, t.width, t.kind, self.otool.flip, &self.detail),
             error.as_ref().map(|e| e.to_string()),
         ))
+    }
+
+    /// At the cursor before the click: the distance, the snap and, above the floor, the sill.
+    pub fn opening_cursor_label(&self, pv: &crate::opening_tool::Preview) -> String {
+        let length = |v| crate::units::format_length(v, self.tool.units);
+        let s = format!("{} · {}", length(pv.along), pv.snap.label());
+        match self.otool.ty.sill {
+            sill if sill > 0.0 => format!("{s} · {}", crate::tr("dset.openings.sill", &[("v", &length(sill))])),
+            _ => s,
+        }
     }
 
     /// The "Door/Window" tool with type `ty`.
@@ -1147,7 +1312,7 @@ impl Editor {
         // the resets of any tool switch: an armed text, solid or topo tool would keep the input
         self.set_mode(Mode::Select);
         crate::roof_edge_tools::reset();
-        self.otool.ty = ty;
+        self.otool.ty = ty.for_units(self.tool.units);
         self.otool.reset();
         self.opening_mode = true;
         self.selection.clear();
@@ -1184,6 +1349,29 @@ impl Editor {
         }
     }
 
+    /// Name of the level the wall `id` stands on, when it is not the active one.
+    fn host_level(&self, id: i64) -> Option<String> {
+        let level = crate::interact::host::wall_of(self, id)?.level;
+        self.levels().into_iter().find(|l| l.0 == level && level != self.level).map(|l| l.1)
+    }
+
+    /// What a 3D view shows under the pointer of the opening tool: a wall, or something else
+    /// (`None`). Another level than before is named in the status line.
+    pub(crate) fn sight_opening(&mut self, s: Option<&crate::interact::host::Stand>) {
+        let was = self.otool.in_sight().map_or(self.level, |w| w.level);
+        let w = s.map(|s| {
+            let openings = self.openings_in(s.wall.id).unwrap_or_default();
+            Box::new(crate::interact::host::seen_wall(self, s, openings))
+        });
+        let now = w.as_ref().map_or(self.level, |w| w.level);
+        self.otool.aim = crate::opening_tool::Aim::Seen(w);
+        if now != was {
+            if let Some((_, name, _)) = self.levels().into_iter().find(|l| l.0 == now) {
+                self.status = Some(crate::tr("cmd_buttons.wpw.now.on_level", &[("level", &name)]));
+            }
+        }
+    }
+
     /// Places the opening, one undo step; a library family is checked first.
     fn place_opening(&mut self, spec: OpSpec) {
         if let Some(lib) = crate::fam_pick::held(spec.ty.like) {
@@ -1195,10 +1383,14 @@ impl Editor {
         }
         match self.apply_add_opening(&spec) {
             Ok(id) => {
-                self.say(crate::status::Severity::Info, self.opening_said("edit_status.ed.opening_placed", id));
+                let mut said = self.opening_said_as("edit_status.ed.opening_placed", id, Some(spec.ty.kind));
+                if let Some(name) = self.host_level(spec.wall) {
+                    said = format!("{said} · {name}");
+                }
+                self.say(crate::status::Severity::Info, said);
                 self.push(Cmd::AddOpening(spec, id));
             }
-            Err(e) => self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.opening_not_placed", &[("e", e.to_string().as_str())])),
+            Err(e) => self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.opening_not_placed", &[("e", e.in_words().as_str())])),
         }
     }
 
@@ -1234,10 +1426,20 @@ impl Editor {
         (self.pushes, &self.undo_ids)
     }
 
+    /// The last of those entries that changed the project: a change of the 3D cut is none.
+    pub(crate) fn last_change(&self) -> Option<u64> {
+        let last = self.undo.iter().rposition(|c| !matches!(c, Cmd::SectionBox(_)))?;
+        self.undo_ids.get(last).copied()
+    }
+
     fn push(&mut self, c: Cmd) {
         self.pushes += 1;
+        self.evened = self.model.take_evened();
         let view_only = matches!(c, Cmd::SectionBox(_));
         self.note_step_kind(self.pushes, &c);
+        if let Some(inst) = self.model.edited_group() {
+            self.step_groups.push((self.pushes, inst));
+        }
         self.undo.push(c);
         self.undo_ids.push(self.pushes);
         if !view_only {
@@ -1278,7 +1480,10 @@ impl Editor {
                     id
                 }
             },
-            Kind::Void => self.model.add_opening_with(s.wall, &s.model(), s.swing())?,
+            Kind::Void => {
+                self.model.opening_under_top(s.wall, None, &s.model())?;
+                self.model.add_opening_with(s.wall, &s.model(), s.swing())?
+            }
         };
         self.reload()?;
         Ok(id)
@@ -1301,25 +1506,56 @@ impl Editor {
 
     /// The opening under a plan point: within the wall width and thickness (+ capture radius).
     pub fn opening_at(&self, p: V2) -> Option<i64> {
-        self.openings.iter().find_map(|o| {
-            let h = self.host_of(o.wall)?;
+        let r = self.tool.radius;
+        let at = |o: &Placed, h: HostWall| {
             let h = h.flat(o.along, o.width);
             let s = h.along_of(p);
-            let n = dot(p - h.a, h.normal()).abs();
-            let r = self.tool.radius;
-            (s >= o.along - r && s <= o.along + o.width + r && n <= h.half + r).then_some(o.id)
-        })
+            let n = (dot(p - h.a, h.normal()) - h.mid).abs();
+            s >= o.along - r && s <= o.along + o.width + r && n <= h.half + r
+        };
+        if !self.indexed() {
+            return self.openings.iter().find_map(|o| at(o, self.host_of(o.wall)?).then_some(o.id));
+        }
+        // the first of the list, as the walk over all of them takes it
+        let mut first: Option<i64> = None;
+        for i in self.walls_about(p, r) {
+            let w = &self.walls[i];
+            for &id in self.tool.near.openings_on(w.id) {
+                if first.is_none_or(|f| id < f) && self.opening(id).is_some_and(|o| at(o, self.host(w))) {
+                    first = Some(id);
+                }
+            }
+        }
+        first
+    }
+
+    fn indexed(&self) -> bool {
+        !self.tool.walls.is_empty() && self.tool.near.len() == self.tool.walls.len()
+    }
+
+    /// Places in `walls` of those within `r` of `p`; all of them where there is no index.
+    fn walls_about(&self, p: V2, r: f64) -> Vec<usize> {
+        if !self.indexed() {
+            return (0..self.walls.len()).collect();
+        }
+        let near = &self.tool.near;
+        let place = |s: usize| self.walls.binary_search_by_key(&near.id(s), |w| w.id).ok();
+        near.slots(p, r).into_iter().filter_map(place).collect()
     }
 
     /// Ok carries the view-refresh error text of a committed update, if any.
     fn update_opening_op(&mut self, id: i64, after: OpSpec) -> Result<Option<String>, String> {
         let o = *self.opening(id).ok_or_else(|| crate::tr("edst.no_opening", &[]))?;
         let h = self.host_of(o.wall).ok_or_else(|| crate::tr("edst.no_opening_wall", &[]))?;
-        validate(&h, &self.openings, Some(id), after.along, &after.ty)
+        validate_edit(&h, &self.openings, &o, after.along, &after.ty)
             .map_err(|e| e.to_string())?;
         let before = self.spec_of(&o);
         if before == after {
             return Ok(None);
+        }
+        if h.roofed && self.model.opening_under_top(o.wall, Some(id), &after.model()).is_err() {
+            let (top, height) = (after.ty.sill + after.ty.height, h.low(after.along, after.ty.width));
+            return Err(PlaceError::TooTall { top, height }.to_string());
         }
         self.model
             .update_opening_with(id, &after.model(), after.swing())
@@ -1351,11 +1587,11 @@ impl Editor {
             sill: row.sill.unwrap_or(0.0),
             like: Some(ctype),
         };
-        validate(&h, &self.openings, Some(id), centre - row.width / 2.0, &ty).map_err(|e| e.to_string())?;
+        validate_edit(&h, &self.openings, &o, centre - row.width / 2.0, &ty).map_err(|e| e.to_string())?;
         self.model.set_opening_component_type(id, ctype).map_err(|e| e.to_string())?;
         self.push(Cmd::OpeningType(id, ctype));
         if let Err(e) = self.reload() {
-            self.say(Severity::Warning, e.to_string());
+            self.say(Severity::Warning, e.in_words());
         }
         Ok(())
     }
@@ -1388,7 +1624,7 @@ impl Editor {
                     let ty = (width, height, sill);
                     self.refuse(crate::refusals::opening_slide(id, &e, along, ty));
                 }
-                None => self.say(Severity::Refusal, crate::tr("edst.not_changed", &[("e", &e.to_string())])),
+                None => self.say(Severity::Refusal, crate::tr("edst.not_changed", &[("e", &e.in_words())])),
             },
         }
     }
@@ -1406,7 +1642,7 @@ impl Editor {
         let ty = OpeningType { kind: o.kind, width, height, sill, like: None };
         let along = o.along.clamp(m, room);
         let moved = (along - o.along).abs() > 1e-9;
-        (moved && validate(&h, &self.openings, Some(id), along, &ty).is_ok()).then_some(along)
+        (moved && validate_edit(&h, &self.openings, o, along, &ty).is_ok()).then_some(along)
     }
 
     /// Opening `id` at `along` with the new size: one undoable operation.
@@ -1446,7 +1682,7 @@ impl Editor {
         let before = match self.wall_specs(&[id]) {
             Ok(mut v) => v.remove(0),
             Err(e) => {
-                self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.not_changed", &[("e", e.to_string().as_str())]));
+                self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.not_changed", &[("e", e.in_words().as_str())]));
                 return;
             }
         };
@@ -1487,12 +1723,17 @@ impl Editor {
                 self.say(crate::status::Severity::Info, m);
                 self.push(Cmd::EditWall(id, before, after));
             }
-            Err(e) => self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.not_changed", &[("e", e.to_string().as_str())])),
+            Err(e) => self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.not_changed", &[("e", e.in_words().as_str())])),
         }
     }
 
     fn write_wall(&mut self, id: i64, s: &WallSpec) -> Result<(), ddc_model::Error> {
-        self.model.batch_walls_edit("wall_edit", |db, snaps| {
+        self.model.step(|m| Self::wall_row(m, id, s))?;
+        self.reload()
+    }
+
+    fn wall_row(m: &mut Model, id: i64, s: &WallSpec) -> Result<(), ddc_model::Error> {
+        m.batch_walls_edit("wall_edit", |db, snaps| {
             snaps.save(db, "wall", "id", id)?;
             db.execute(
                 // a stored top polyline pins the 3D top, so a new height must replace it
@@ -1507,8 +1748,7 @@ impl Editor {
             // a dragged end re-trims a wall the roof rule leads (same undo step)
             ddc_model::sync_roof_walls(db, snaps, &[id])?;
             Ok(())
-        })?;
-        self.reload()
+        })
     }
 
     /// Swing side and hinges of the selected door: one undoable model operation.
@@ -1526,7 +1766,7 @@ impl Editor {
                 let msg = stale_join(self.opening_said("edst.opening_changed", id), st.as_deref());
                 self.say(sev, msg);
             }
-            Err(e) => self.say(Severity::Refusal, crate::tr("edst.not_changed", &[("e", &e.to_string())])),
+            Err(e) => self.say(Severity::Refusal, crate::tr("edst.not_changed", &[("e", &e.in_words())])),
         }
     }
 
@@ -1543,13 +1783,14 @@ impl Editor {
                 let Some(host) = self.host_of(o.wall) else {
                     return false;
                 };
+                let grab = host.along_of(p) - (o.along + self.spec_of(&o).ty.width / 2.0);
                 self.drag = Some(Drag {
                     id: o.id,
                     host,
                     ty: self.spec_of(&o).ty,
                     from: o.along,
                     along: o.along,
-                    grab: host.along_of(p) - (o.along + self.spec_of(&o).ty.width / 2.0),
+                    grab,
                     moved: false,
                     error: None,
                 });
@@ -1563,7 +1804,10 @@ impl Editor {
                 let s = d.host.along_of(p) - d.grab;
                 d.moved = true;
                 d.along = snap_along(d.host.len(), s, d.ty.width, off, step, r).0;
-                d.error = validate(&d.host, &self.openings, Some(d.id), d.along, &d.ty).err();
+                d.error = match self.openings.iter().find(|o| o.id == d.id) {
+                    Some(was) => validate_edit(&d.host, &self.openings, was, d.along, &d.ty).err(),
+                    None => Some(PlaceError::NoWall),
+                };
                 true
             }
             Event::Key(Key::Escape) if self.drag.is_some() => {
@@ -1582,7 +1826,7 @@ impl Editor {
                     return true;
                 }
                 if let Some(e) = d.error {
-                    self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.not_moved", &[("e", e.to_string().as_str())]));
+                    self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.not_moved", &[("e", e.in_words().as_str())]));
                 } else if (d.along - d.from).abs() > 1e-12 {
                     if let Some(o) = self.opening(d.id).copied() {
                         let after = OpSpec {
@@ -1595,7 +1839,7 @@ impl Editor {
                                 let msg = stale_join(self.opening_said("edst.opening_moved", d.id), st.as_deref());
                                 self.say(sev, msg);
                             }
-                            Err(e) => self.say(Severity::Refusal, crate::tr("edst.not_moved", &[("e", &e.to_string())])),
+                            Err(e) => self.say(Severity::Refusal, crate::tr("edst.not_moved", &[("e", &e.in_words())])),
                         }
                     }
                 }
@@ -1761,44 +2005,14 @@ impl Editor {
 
     /// Draft layer outlines joined with existing walls.
     pub fn preview_plan(&self) -> Vec<Vec<V2>> {
-        let Some(t) = self.current_type() else {
-            return vec![];
-        };
-        let draft = self.draft_preview();
-        if draft.is_empty() {
+        // the outline of a form or a solid is no wall of the current type
+        if self.mass.is_some() || crate::solid_tools::chain().is_some() {
             return vec![];
         }
-        let near = |a: V2, b: V2| {
-            draft.iter().any(|&(p, q)| {
-                [p, q]
-                    .iter()
-                    .any(|&x| (closest_on_segment(x, a, b).0 - x).len() < 1.0)
-            })
-        };
-        // the draft lies where the wall will: on the chosen location line and offset
-        let draft_off0 = self.wall_line.offset0(t.thickness(), self.wall_offset);
-        let mut strips: Vec<Strip> = draft
-            .iter()
-            .map(|&(a, b)| self.strip_of(t.id, a, b, 0.0, self.height, draft_off0))
-            .collect();
-        let n = strips.len();
-        let mut bulges = vec![0.0; n];
-        let mut prefs = vec![[None, None]; n];
-        let all = self.join_prefs();
-        for (k, w) in self
-            .walls
-            .iter()
-            .enumerate()
-            .filter(|(_, w)| near(w.a, w.b))
-        {
-            strips.push(self.strip(w));
-            bulges.push(w.bulge);
-            prefs.push(all.get(k).copied().unwrap_or([None, None]));
+        if self.current_type().is_none() {
+            return vec![];
         }
-        footprints(&strips, &bulges, &prefs, n)
-            .into_iter()
-            .flatten()
-            .collect()
+        self.draft_walls().into_iter().flat_map(|w| w.rings).collect()
     }
 
     pub fn can_undo(&self) -> bool {
@@ -1817,12 +2031,15 @@ impl Editor {
     /// A tool event; a commit writes one model operation. Routed by the interaction
     /// spine (`interact::Interaction::update`): a tool session, or selection without one.
     pub fn handle(&mut self, e: Event) {
-        crate::interact::Interaction::update(self, e.into());
+        let i: crate::interact::Input = e.into();
+        self.forget_unseen_aim(&i);
+        crate::interact::Interaction::update(self, i);
     }
 
     /// Input from a view adapter (plan, 3D, section): the same route as `handle`, with the
     /// pointer in model coordinates.
     pub fn input(&mut self, i: crate::interact::Input) {
+        self.forget_unseen_aim(&i);
         // a hosted family sees the element under the pointer
         let i = match self.opening_mode {
             true => i.map_pointer(|p| Some(crate::interact::host::attach(self, p))),
@@ -1833,9 +2050,19 @@ impl Editor {
         }
     }
 
+    /// A pointer given in plan coordinates saw no element: the last view's aim is dropped.
+    fn forget_unseen_aim(&mut self, i: &crate::interact::Input) {
+        if i.pointer().is_some_and(|p| !p.seen) {
+            self.otool.aim = Default::default();
+        }
+    }
+
     /// The wall tool and select mode, last of the selection hooks: Esc out of an idle tool, line pick, then the
     /// wall state machine and its outcome.
     pub(crate) fn handle_wall_tool(&mut self, e: Event) {
+        if self.wall_field(e) {
+            return;
+        }
         if matches!(e, Event::Key(Key::Escape)) && self.esc_leaves_tool() {
             self.set_mode(Mode::Select);
             return;
@@ -1850,24 +2077,40 @@ impl Editor {
         {
             return crate::line_pick::handle(self, e);
         }
-        match self.tool.handle_in(self.ix.draft_mut(), e) {
+        let one = self.wall_draft().points.len() == 1 && self.wall_draft().typed().is_empty();
+        if one && matches!(e, Event::Key(Key::Backspace)) && self.undo_chain_part() {
+            return;
+        }
+        if matches!(e, Event::Move(_)) {
+            self.tool.handle_in(self.ix.draft_mut(), e);
+            return;
+        }
+        let was = self.chain_now();
+        let leaves = matches!(e, Event::Key(Key::Escape));
+        let out = self.tool.handle_in(self.ix.draft_mut(), e);
+        self.end_part(out, was, self.tool.curtain, leaves);
+    }
+
+    /// The model operation of one outcome of the wall engine; `looks` by segment.
+    fn write_part(&mut self, out: Outcome, looks: &[crate::wall_tool::Look], pins: &[crate::snap_core::SnapHit], curtain: bool) {
+        match out {
             Outcome::Nothing => {}
             Outcome::Error(m) if m == "wall too short" => self.refuse(crate::refusals::wall_too_short()),
             Outcome::Error(m) => self.status = Some(m),
             Outcome::Pick(p) => self.pick(p),
-            Outcome::Arc { a, b, bulge } if self.tool.curtain => {
+            Outcome::Arc { a, b, bulge } if curtain => {
                 self.add_curtains(&[(a, b, bulge)])
             }
-            Outcome::Commit(segs) if self.tool.curtain => {
+            Outcome::Commit(segs) if curtain => {
                 let segs: Vec<_> = segs.into_iter().map(|(a, b)| (a, b, 0.0)).collect();
                 self.add_curtains(&segs)
             }
-            Outcome::Spline(_) if self.tool.curtain => {
+            Outcome::Spline(_) if curtain => {
                 self.status = Some(crate::tr("spline.wt.no_curtain", &[]))
             }
             Outcome::Arc { a, b, bulge } => self.commit_arc_wall(a, b, bulge),
             Outcome::Spline(pts) => self.commit_spline_wall(&pts),
-            Outcome::Commit(segs) => self.commit_walls_or_pinned(segs),
+            Outcome::Commit(segs) => self.commit_walls_pinned(&segs, looks, pins),
         }
     }
 
@@ -1875,13 +2118,17 @@ impl Editor {
     /// Goes through `run_ops` so the journal holds the forward envelope (actor User);
     /// `Cmd::Add` only when the envelope is refused, with the reason in the status.
     pub fn commit_walls(&mut self, segs: Vec<(V2, V2)>) {
-        let Some(t) = self.current_type() else {
+        self.commit_walls_as(&segs, &[]);
+    }
+
+    /// The same, each wall as `looks` says.
+    pub(crate) fn commit_walls_as(&mut self, segs: &[(V2, V2)], looks: &[crate::wall_tool::Look]) {
+        let Some(specs) = self.drawn_specs(segs, looks) else {
             self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.no_wall_type", &[]));
             return;
         };
-        let (level, height, wall_type) = (self.level, self.height, t.id);
         let mut refused = None;
-        if let Some(env) = self.wall_envelope(&segs) {
+        if let Some(env) = self.tool_walls_envelope(segs, &[], looks) {
             let steps = self.undo.len();
             match self.run_ops(env) {
                 Ok(r) => {
@@ -1892,28 +2139,13 @@ impl Editor {
                 // the step is recorded and only the reload failed: a fallback would add twice
                 Err(e) if self.undo.len() > steps => {
                     self.status =
-                        Some(crate::tr("edst.walls_not_built", &[("e", &e.to_string())]));
+                        Some(crate::tr("edst.walls_not_built", &[("e", &e.in_words())]));
                     return;
                 }
                 Err(e) => refused = Some(e.to_string()),
             }
         }
-        let off0 = self.current_type().and_then(|t| self.wall_line.offset0(t.thickness(), self.wall_offset));
-        let g = Gesture {
-            bulges: vec![],
-            specs: segs
-                .into_iter()
-                .map(|(a, b)| WallSpec {
-                    a: p2(a),
-                    b: p2(b),
-                    level,
-                    base_offset: 0.0,
-                    height,
-                    wall_type,
-                    offset0: off0,
-                })
-                .collect(),
-        };
+        let g = Gesture { bulges: vec![], specs };
         match self.apply_add(&g) {
             Ok(ids) => {
                 let n = ids.len().to_string();
@@ -1926,7 +2158,7 @@ impl Editor {
                 }
                 self.push(Cmd::Add(g, ids));
             }
-            Err(e) => self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.walls_not_built", &[("e", e.to_string().as_str())])),
+            Err(e) => self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.walls_not_built", &[("e", e.in_words().as_str())])),
         }
     }
 
@@ -1987,9 +2219,9 @@ impl Editor {
             .or_else(|| f(self.topo_pick(p).map(far)));
         let cls = crate::plan_range::classes(self);
         let hit = self
-            .walls
-            .iter()
-            .enumerate()
+            .walls_about(p, self.tool.radius)
+            .into_iter()
+            .map(|i| (i, &self.walls[i]))
             .filter(|_| label.is_none())
             // distance first: only the few walls under the cursor reach the (costlier) view
             // and filter predicates, so a hover over a big plan stays cheap
@@ -2065,13 +2297,24 @@ impl Editor {
         {
             return;
         }
-        if self.drawing() {
-            self.reset_draft();
+        if crate::tools::undo_pick(self) {
             return;
         }
-        // a running edit tool (Move, Rotate...) takes back its own last pick first
+        if self.drawing() {
+            if !crate::tools::undo_built(self) && !self.undo_chain_part() {
+                self.reset_draft();
+            }
+            return;
+        }
+        // a running edit tool (Move, Rotate...) takes back its own last pick first; the centre a
+        // rotation starts with is no pick, and it is found anew after the undo
+        let auto = crate::interact::sessions::modify::tool(self).is_some_and(|t| t.auto_center(self));
+        let depth = self.undo_depth();
         if let Some(t) = crate::interact::sessions::modify::tool_mut(self) {
-            if !t.selecting && t.pts.pop().is_some() {
+            if t.undo_pick(depth) {
+                return;
+            }
+            if !t.selecting && t.pts.pop().is_some() && !(auto && t.input.is_empty()) {
                 t.input.clear();
                 return;
             }
@@ -2111,7 +2354,7 @@ impl Editor {
                     self.put_redo(entry, c);
                 }
                 Err(e) => {
-                    self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.undo_failed", &[("e", e.to_string().as_str())]));
+                    self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.undo_failed", &[("e", e.in_words().as_str())]));
                     self.put_undo(entry, c);
                 }
             }
@@ -2123,16 +2366,51 @@ impl Editor {
             Cmd::Units(.., wrote) => usize::from(*wrote),
             _ => 1,
         };
-        let mut kept = vec![];
         let h = self.model.change_head();
-        match (0..n)
+        if crate::ai::apply_job::take_offload() && self.model.edited_group().is_none() {
+            let kept = std::sync::Arc::new(std::sync::Mutex::new(vec![]));
+            let out = kept.clone();
+            let write = OpFn(std::sync::Arc::new(move |m: &mut Model| {
+                let mut run = || {
+                    (0..n).try_for_each(|_| {
+                        m.undo()?;
+                        out.lock().unwrap_or_else(|e| e.into_inner()).extend(m.undo_kept());
+                        Ok::<(), ddc_model::Error>(())
+                    })
+                };
+                // one record is cancelled whole; several are not left half undone
+                if n == 1 {
+                    run()
+                } else {
+                    ddc_geom::cancel::shielded(run)
+                }
+            }));
+            let then: crate::ai::apply_job::Then = Box::new(move |ed, r| {
+                let kept = std::mem::take(&mut *kept.lock().unwrap_or_else(|e| e.into_inner()));
+                let r = r.and_then(|()| ed.reload_since(h));
+                ed.undone(r, entry, c, kept);
+            });
+            if n == 1 {
+                crate::ai::apply_job::request_job(self, "cmd.edit.undo", write, then);
+            } else {
+                crate::ai::apply_job::request_job_whole(self, "cmd.edit.undo", write, then);
+            }
+            return;
+        }
+        let mut kept = vec![];
+        let r = (0..n)
             .try_for_each(|_| {
                 self.model.undo()?;
                 kept.extend(self.model.undo_kept());
                 Ok::<(), ddc_model::Error>(())
             })
-            .and_then(|_| self.reload_since(h))
-        {
+            .and_then(|_| self.reload_since(h));
+        self.undone(r, entry, c, kept);
+    }
+
+    /// The end of an undo, once the model is written and the lists are read again.
+    fn undone(&mut self, r: Result<(), ddc_model::Error>, entry: u64, c: Cmd, kept: Vec<(String, i64)>) {
+        match r {
             Ok(()) => {
                 if let Cmd::Units(before, ..) = &c {
                     self.set_units(*before);
@@ -2147,13 +2425,26 @@ impl Editor {
                 crate::annot_text::on_model_reset();
             }
             Err(e) => {
-                self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.undo_failed", &[("e", e.to_string().as_str())]));
+                self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.undo_failed", &[("e", e.in_words().as_str())]));
                 self.put_undo(entry, c);
             }
         }
     }
 
     pub fn redo(&mut self) {
+        let step = self.redo_entry_top();
+        let inst = self.step_groups.iter().find(|(id, _)| Some(*id) == step).map(|g| g.1);
+        let open = self.model.edited_group();
+        if inst.is_some() {
+            self.model.edit_group(inst);
+        }
+        self.redo_step();
+        if inst.is_some() {
+            self.model.edit_group(open);
+        }
+    }
+
+    fn redo_step(&mut self) {
         if crate::ai::apply_job::away() {
             self.say(crate::status::Severity::Refusal, crate::tr("ai.apply.busy", &[]));
             return;
@@ -2169,6 +2460,37 @@ impl Editor {
         // a committed import whose view refresh failed: redone with a warning, never "failed"
         let mut redo_stale: Option<String> = None;
         let head = self.model.change_head();
+        if crate::ai::apply_job::take_offload() && self.model.edited_group().is_none() {
+            let write = match &c {
+                Cmd::Op(f) => {
+                    let f = f.clone();
+                    Some(OpFn(std::sync::Arc::new(move |m: &mut Model| m.step(|m| (f.0)(m)).map(|_| ()))))
+                }
+                Cmd::Items(items) => Some(delete::redo_write(items)),
+                // a record that went to the worker the first time goes there again
+                Cmd::Ext(r) => r.worker.clone().map(|f| {
+                    OpFn(std::sync::Arc::new(move |m: &mut Model| m.step(|m| (f.0)(m)).map(|_| ())))
+                }),
+                _ => None,
+            };
+            if let Some(write) = write {
+                let then: crate::ai::apply_job::Then = Box::new(move |ed, r| {
+                    let mut failed = None;
+                    let r = r.and_then(|()| match &c {
+                        Cmd::Items(_) => {
+                            failed = ed.reload().err();
+                            Ok(())
+                        }
+                        Cmd::Ext(_) => ed.reload(),
+                        _ => ed.reload_since(head),
+                    });
+                    let done = r.map(|()| c.clone());
+                    ed.redone(done, entry, c, failed, None);
+                });
+                crate::ai::apply_job::request_job(self, "cmd.edit.redo", write, then);
+                return;
+            }
+        }
         let r = match &c {
             Cmd::Add(g, old) => self.apply_add(g).map(|new| {
                 // replaying the gesture yields new ids: remap them in the remaining commands
@@ -2234,7 +2556,7 @@ impl Editor {
             }
             Cmd::Xlsx(edits) => self
                 .model
-                .apply_edits(edits)
+                .step(|m| m.apply_edits(edits))
                 .and_then(|_| self.reload())
                 .map(|_| Cmd::Xlsx(edits.clone())),
             Cmd::Op(f) => self
@@ -2270,6 +2592,20 @@ impl Editor {
                 .or_else(|| self.cw_redo(other))
                 .expect("curtain/slab/view command"),
         };
+        self.redone(r, entry, c, reload_failed, redo_stale);
+    }
+
+    /// The end of a redo: the step goes back to the history it came out of.
+    fn redone(
+        &mut self,
+        r: Result<Cmd, ddc_model::Error>,
+        entry: u64,
+        c: Cmd,
+        reload_failed: Option<ddc_model::Error>,
+        redo_stale: Option<String>,
+    ) {
+        // told when the step was made
+        self.model.take_evened();
         match r {
             Ok(done) => {
                 if reload_failed.is_none() {
@@ -2282,7 +2618,7 @@ impl Editor {
                     crate::status::Severity::Info
                 };
                 let s = match reload_failed {
-                    Some(e) => crate::tr("elem.reload_failed", &[("e", &e.to_string())]),
+                    Some(e) => crate::tr("elem.reload_failed", &[("e", &e.in_words())]),
                     None => hist::done_text(true, &self.step_label(entry, &done)),
                 };
                 // `say` counts as a new status: Ctrl+Y always makes a toast, like Ctrl+Z
@@ -2290,7 +2626,7 @@ impl Editor {
                 self.put_undo(entry, done);
             }
             Err(e) => {
-                self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.redo_failed", &[("e", e.to_string().as_str())]));
+                self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.redo_failed", &[("e", e.in_words().as_str())]));
                 self.put_redo(entry, c);
             }
         }
@@ -2298,6 +2634,12 @@ impl Editor {
 
     /// An edit operation as one undo step; if it fails the model is unchanged and no step is recorded.
     pub fn run_op(&mut self, f: OpFn) -> Result<(), ddc_model::Error> {
+        let r = self.run_op_untold(f);
+        self.refused += u64::from(r.is_err());
+        r.map_err(crate::told)
+    }
+
+    fn run_op_untold(&mut self, f: OpFn) -> Result<(), ddc_model::Error> {
         if crate::ai::apply_job::away() {
             return Err(ddc_model::Error::Invalid(crate::tr("ai.apply.busy", &[])));
         }
@@ -2308,11 +2650,18 @@ impl Editor {
         self.op_done(before, f, wrote)
     }
 
-    /// Says how many walls the last copy left unattached, if any.
+    /// Says how many walls the last copy left unattached and which groups it copied as loose elements.
     pub fn say_let_go(&mut self) {
         let n = self.model.take_let_go();
+        let mut text: Vec<String> = vec![];
         if n > 0 {
-            self.say(Severity::Warning, crate::tr("modify_ops.let_go", &[("n", &n.to_string())]));
+            text.push(crate::tr("modify_ops.let_go", &[("n", &n.to_string())]));
+        }
+        for name in self.model.take_loose_groups() {
+            text.push(crate::tr("modify_ops.loose_group", &[("name", &name)]));
+        }
+        if !text.is_empty() {
+            self.say(Severity::Warning, text.join("; "));
         }
     }
 
@@ -2325,6 +2674,8 @@ impl Editor {
         // what an undone or redone step followed is not news
         self.model.take_floor_follow();
         self.model.take_let_go();
+        self.model.take_loose_groups();
+        self.model.take_loose_copies();
         OpBefore { h, dups }
     }
 
@@ -2356,7 +2707,7 @@ impl Editor {
             self.status = note;
         }
         self.loose_rails = crate::status::Kept::new(w.loose.len());
-        self.corner_note = crate::status::left_open_text(&w.left).map(|t| (t, false));
+        self.note_corners(&w.left);
         self.settle_status();
         r
     }
@@ -2372,8 +2723,26 @@ impl Editor {
         self.reload_since(h).map_err(|e| e.to_string())
     }
 
+    /// Goes back to journal entry `top`, written before this window opened the model. The
+    /// editor's history holds steps of what goes, so it goes too.
+    pub(crate) fn back_to_op(&mut self, top: i64) -> Result<(), ddc_model::Error> {
+        let h = self.model.change_head();
+        self.model.rollback_to(top)?;
+        self.undo.clear();
+        self.redo.clear();
+        self.undo_ids.clear();
+        self.redo_ids.clear();
+        self.reload_since(h)
+    }
+
     /// Model tool record: apply, re-read, one undo step.
     pub fn apply_ext(&mut self, r: crate::tools::Rec) -> Result<(), ddc_model::Error> {
+        let done = self.apply_ext_untold(r);
+        self.refused += u64::from(done.is_err());
+        done.map_err(crate::told)
+    }
+
+    fn apply_ext_untold(&mut self, r: crate::tools::Rec) -> Result<(), ddc_model::Error> {
         if crate::ai::apply_job::away() {
             return Err(ddc_model::Error::Invalid(crate::tr("ai.apply.busy", &[])));
         }
@@ -2385,6 +2754,32 @@ impl Editor {
             self.push(Cmd::Ext(r));
         }
         self.reload()
+    }
+
+    /// [`Self::apply_ext`] for a write that goes to the worker: the same record on the undo list.
+    pub(crate) fn apply_ext_behind_card(&mut self, title: &'static str, label: &'static str, f: OpFn, then: crate::ai::apply_job::Then) {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let rec = move |f: OpFn| crate::tools::Rec::new(label, move |m| (f.0)(m).map(|()| 1));
+        self.model.take_let_go();
+        let wrote = std::sync::Arc::new(AtomicBool::new(false));
+        let (out, g) = (wrote.clone(), f.clone());
+        let write = OpFn(std::sync::Arc::new(move |m: &mut Model| {
+            out.store(rec(g.clone()).apply(m)?.n > 0, Ordering::Relaxed);
+            Ok(())
+        }));
+        let done: crate::ai::apply_job::Then = Box::new(move |ed, r| {
+            let r = r.and_then(|()| {
+                if wrote.load(Ordering::Relaxed) {
+                    let mut made = rec(f.clone());
+                    (made.n, made.worker) = (1, Some(f.clone()));
+                    ed.push(Cmd::Ext(made));
+                }
+                ed.reload()
+            });
+            ed.refused += u64::from(r.is_err());
+            then(ed, r);
+        });
+        crate::ai::apply_job::request_job(self, title, write, done);
     }
 
     /// A remark write (`remarks::apply`): one undo step. Issues are not content, so nothing is
@@ -2417,7 +2812,7 @@ impl Editor {
             return Ok(());
         }
         let dups = crate::room_watch::snapshot(&self.model);
-        if let Err(e) = self.model.apply_edits(&edits) {
+        if let Err(e) = self.model.step(|m| m.apply_edits(&edits)) {
             let e = e.to_string();
             self.status = Some(crate::tr("edst.spreadsheet_failed", &[("e", &e)]));
             return Err(e);
@@ -2435,7 +2830,7 @@ impl Editor {
                 crate::room_watch::note(&mut self.status, &self.model, &dups);
                 self.note_locked(locked.len());
             }
-            Err(e) => self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.spreadsheet_failed", &[("e", e.to_string().as_str())])),
+            Err(e) => self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.spreadsheet_failed", &[("e", e.in_words().as_str())])),
         }
         r
     }
@@ -2612,7 +3007,7 @@ impl Editor {
         let mut failure = None;
         let res = self.model.atomic("wall_import_bridge", |m| {
             let r = ddc_io::bridge::import_frames_kept(m, input, frames).map_err(|e| {
-                let msg = e.to_string();
+                let msg = e.in_words();
                 failure = Some(msg.clone());
                 ddc_model::Error::Invalid(msg)
             })?;
@@ -2658,8 +3053,10 @@ impl Editor {
     }
 
     pub fn set_mode(&mut self, m: Mode) {
+        self.drop_side();
         self.tool.profile = crate::snap::SnapProfile::ALL;
         self.tool.pin_armed = None;
+        self.tool.plane = None;
         crate::topo::reset(&mut self.topo);
         crate::solid_tools::cancel();
         crate::annot_text::cancel(self);
@@ -2730,11 +3127,13 @@ impl Editor {
             return Some(r);
         }
         match s {
-            Sel::Wall(id) => self.walls.iter().position(|w| w.id == id),
+            Sel::Wall(id) => wall_index(&self.walls, id),
+            // read in id order; runs for every selected element
             Sel::Opening(id) => self
                 .openings
-                .iter()
-                .position(|o| o.id == id)
+                .binary_search_by_key(&id, |o| o.id)
+                .ok()
+                .or_else(|| self.openings.iter().position(|o| o.id == id))
                 .map(|k| self.walls.len() + k),
             _ => None,
         }
@@ -2927,11 +3326,11 @@ impl Editor {
             }
         };
         let crossed = crossed.unwrap_or_else(|e| {
-            issues.push(crate::tr("edit_status.diag.cutter", &[("e", e.to_string().as_str())]));
+            issues.push(crate::tr("edit_status.diag.cutter", &[("e", e.in_words().as_str())]));
             vec![]
         });
         for e in &wc.skipped {
-            issues.push(crate::tr("edit_status.diag.cutter", &[("e", e.to_string().as_str())]));
+            issues.push(crate::tr("edit_status.diag.cutter", &[("e", e.in_words().as_str())]));
         }
         // wall and opening bodies are built from their level: the origin is taken off in plan only
         let origin = self.plan_origin;
@@ -3055,13 +3454,18 @@ impl Editor {
             };
             // cut by a void or a joined element: each layer piece minus the cutters (level-relative)
             let found = if joined { self.model.cutter_bodies("wall", wid) } else { Ok(vec![]) };
+            // the niches and holes of the wall's own outline cut like any other void
+            let found = found.and_then(|mut v| {
+                v.extend(self.model.wall_void_bodies(wid)?);
+                Ok(v)
+            });
             let cutters: Vec<ddc_geom::csg::Body> = match found {
                 Ok(cs) => cs
                     .into_iter()
                     .map(|c| c.translated(ddc_geom::math::v3(0.0, 0.0, -self.elevation)))
                     .collect(),
                 Err(e) => {
-                    issues.push(crate::tr("edit_status.diag.cut", &[("id", wid.to_string().as_str()), ("e", e.to_string().as_str())]));
+                    issues.push(crate::tr("edit_status.diag.cut", &[("id", wid.to_string().as_str()), ("e", e.in_words().as_str())]));
                     vec![]
                 }
             };
@@ -3104,7 +3508,7 @@ impl Editor {
                 let body = match &**b {
                     Ok(b) => Some(b.mesh.clone()),
                     Err(e) => {
-                        issues.push(crate::tr("edit_status.diag.filler", &[("e", e.to_string().as_str())]));
+                        issues.push(crate::tr("edit_status.diag.filler", &[("e", e.in_words().as_str())]));
                         ddc_geom::Profile::new(f.ring.clone(), vec![], tol)
                             .ok()
                             .and_then(|p| ddc_geom::Solid::extrude(&p, f.zt - f.zb, tol).triangulate().ok())
@@ -3174,7 +3578,7 @@ impl Editor {
                                     ("id", self.walls[i].id.to_string().as_str()),
                                     ("l", l.to_string().as_str()),
                                     ("k", k.to_string().as_str()),
-                                    ("e", e.to_string().as_str()),
+                                    ("e", e.in_words().as_str()),
                                 ],
                             ));
                             let so = plain.get_or_insert_with(|| layer_solids(s, &fps[i], tol));
@@ -3308,7 +3712,8 @@ fn wall_row(r: &rusqlite::Row) -> rusqlite::Result<Wall> {
     let bulge: f64 = r.get(7)?;
     let lean = ddc_geom::wall_lean::Lean::new(r.get(12)?, r.get(13)?);
     // the roof made the top line of a straight wall: it leans up to it
-    let to_roof = bulge == 0.0 && r.get::<_, Option<bool>>(15)?.unwrap_or(false);
+    let top_auto = r.get::<_, Option<bool>>(15)?.unwrap_or(false);
+    let to_roof = bulge == 0.0 && top_auto;
     let lean = if (top.is_some() && !to_roof) || !lean.valid() {
         ddc_geom::wall_lean::Lean::PLAIN
     } else {
@@ -3328,6 +3733,7 @@ fn wall_row(r: &rusqlite::Row) -> rusqlite::Result<Wall> {
         top,
         base: None,
         offset0: r.get(14)?,
+        top_auto,
     })
 }
 
@@ -3457,6 +3863,36 @@ mod tests {
             let layers = m.wall_type_layers_full(t.id).unwrap();
             assert!(layers.iter().all(|l| !l.guessed), "{layers:?}");
         }
+    }
+
+    /// Four walls round 10 x 8 m by their axes, counterclockwise, 3 m high: the render is the outer
+    /// 10 mm of the 380 and the plaster the inner 20 mm, so by hand the outline 190 mm outside the
+    /// axes less the one 180 mm outside, and 170 less 190 mm inside.
+    #[test]
+    fn the_starter_exterior_wall_has_its_render_outside() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = Editor::seed_model_lang(&mut m, ddc_ui::i18n::Lang::En).unwrap();
+        let wall_type = m.wall_type_usage().unwrap().into_iter().find(|t| t.name == "Exterior 380").unwrap().id;
+        let layers = m.wall_type_layers_full(wall_type).unwrap();
+        let names: Vec<&str> = layers.iter().map(|l| l.material.as_str()).collect();
+        assert_eq!(names, ["render", "insulation", "masonry", "plaster"]);
+        let at = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+        let mut got = [0.0; 4];
+        let ids: Vec<i64> = (0..4)
+            .map(|i| {
+                let (a, b) = (at[i], at[(i + 1) % 4]);
+                let w = ddc_model::WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+                m.add_wall(&w).unwrap()
+            })
+            .collect();
+        for id in ids {
+            for (layer, body) in m.joined_parts("wall", id).unwrap() {
+                got[layer as usize] += body.volume();
+            }
+        }
+        let outline = |o: f64| (10.0 + 2.0 * o) * (8.0 + 2.0 * o);
+        let hand = [(0.19, 0.18), (0.18, 0.08), (0.08, -0.17), (-0.17, -0.19)].map(|(o, i)| (outline(o) - outline(i)) * 3.0);
+        assert!(got.iter().zip(hand).all(|(g, h)| (g - h).abs() < 1e-6), "{got:?}, by hand {hand:?}");
     }
 
     #[test]
@@ -3920,6 +4356,31 @@ mod tests {
     }
 
     #[test]
+    fn a_marked_opening_is_named_by_its_mark() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let t = e.types[1].id;
+        let w = e
+            .model
+            .add_wall(&ddc_model::WallSpec {
+                a: (0.0, 0.0),
+                b: (6.0, 0.0),
+                level: e.level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: t,
+                offset0: None,
+            })
+            .unwrap();
+        e.reload().unwrap();
+        let spec = OpSpec { wall: w, along: 2.0, ty: OpeningType::door(), flip: Flip::default() };
+        let id = e.apply_add_opening(&spec).unwrap();
+        e.model.set_mark(ddc_model::TagHost::Opening(id), "D-07").unwrap();
+        e.reload().unwrap();
+        let said = e.opening_said("edst.opening_changed", id);
+        assert!(said.contains("D-07") && !said.contains('#'), "{said}");
+    }
+
+    #[test]
     fn run_op_keeps_the_undo_step_when_reload_fails() {
         let mut e = Editor::new_in_memory().unwrap();
         let n = e.undo.len();
@@ -4185,6 +4646,32 @@ mod tests {
     }
 
     #[test]
+    fn select_similar_takes_the_door_type_not_the_size() {
+        let mut e = Editor::new_in_memory().unwrap();
+        draw_room(&mut e);
+        // a new project has no door types before a family is loaded or a first door placed
+        use ddc_geom::component::gen::{door, DoorKind};
+        e.model.load_family(&door(DoorKind::Single)).unwrap();
+        e.model.load_family(&door(DoorKind::Double)).unwrap();
+        e.reload().unwrap();
+        let types = [opening_row(&e, "door", "Door Single", "900 x 2100"), opening_row(&e, "door", "Door Double", "1600 x 2100")];
+        for (at, ty) in [(1.5, &types[0]), (4.5, &types[1])] {
+            e.start_opening(OpeningType::door());
+            e.pick_opening_type(ty);
+            e.handle(Event::Click(v2(at, 0.0)));
+        }
+        let doors: Vec<i64> = e.openings.iter().map(|o| o.id).collect();
+        assert_eq!(doors.len(), 2, "{:?}", e.status);
+        assert_ne!(e.model.opening_type(doors[0]).unwrap(), e.model.opening_type(doors[1]).unwrap());
+        let (first, second) = (e.openings[0], e.openings[1]);
+        let spec = OpeningSpec { along: second.along, width: first.width, sill: 0.0, height: first.height, kind: "door".into() };
+        e.model.update_opening(doors[1], &spec).unwrap();
+        e.reload().unwrap();
+        let found = crate::selection::similar(&e, Sel::Opening(doors[0]), false, |_| true);
+        assert_eq!(found, vec![Sel::Opening(doors[0])], "another type of the same size is not similar");
+    }
+
+    #[test]
     fn ribbon_type_is_used_by_the_next_placed_door_and_window() {
         use ddc_geom::component::gen::{door, window, DoorKind, WindowKind};
         let mut e = Editor::new_in_memory().unwrap();
@@ -4213,6 +4700,9 @@ mod tests {
         close(w.height, 1.5);
         close(w.sill, 0.9);
         assert_eq!(e.model.opening_type(w.id).unwrap(), Some(ww.id));
+        e.handle(Event::Move(v2(1.5, 0.0)));
+        let label = e.opening_cursor_label(e.otool.preview.as_ref().expect("a draft under the cursor"));
+        assert!(label.contains(&crate::units::format_length(0.9, e.tool.units)), "the sill before the click: {label}");
         // a door type is not offered to the window tool
         e.pick_opening_type(&dd);
         assert_eq!(e.otool.ty.like, Some(ww.id));

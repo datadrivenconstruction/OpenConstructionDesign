@@ -8,5 +8,6 @@
  "tool.stair.flights": "{n} stopni (razem {m})",
  "tool.stair.err_split": "Każdy bieg wymaga co najmniej 2 stopni: pierwszy bieg ma {n} z {m}",
  "tool.stair.err_comfort": "Stopnica i podstopnica łamią regułę wygody (2R + T)",
- "tool.stair.err_input": "Wymiar schodów poza zakresem: sprawdź szerokość, wysokość i spocznik"
+ "tool.stair.err_input": "Wymiar schodów poza zakresem: sprawdź szerokość, wysokość i spocznik",
+ "tool.stair.no_well": "Strop powyżej nie dostał otworu; wytnij go ręcznie ({why})."
 }

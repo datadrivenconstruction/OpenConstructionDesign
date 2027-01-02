@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Зөөгөөгүй, нүх эсвэл зурсан дээд ирмэг багтахгүй: {walls}",
  "boundary_link.follow.columns": "Шалтай хамт зөөсөн багана: {n}",
  "boundary_link.follow.columns_kept": "Зөөгөөгүй, баганад өндөр үлдэхгүй: {columns}",
- "boundary_link.follow.blocked": "{slab} шал {wall} ханыг дагаж чадахгүй: түүний хүрээ буруу болно"
+ "boundary_link.follow.blocked": "{slab} шал {wall} ханыг дагаж чадахгүй: түүний хүрээ буруу болно",
+ "boundary_link.follow.grouped": "Зөөгөөгүй, бүлгийн хэсэг: {items}"
 }

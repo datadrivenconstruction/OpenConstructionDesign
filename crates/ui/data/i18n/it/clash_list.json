@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "Corretti {fixed} attraversamenti su {found} in un solo passaggio",
  "clash_list.fix_all_hint": "La correzione scelta per ogni attraversamento dello stesso sistema attraverso lo stesso tipo di elemento; prima vedi il conteggio e un solo annulla ripristina tutto",
  "clash_list.fix_all_none": "Nulla da correggere in questo gruppo",
- "clash_list.fix_all_preview": "{fixable} attraversamenti su {found} possono essere corretti, {skipped} restano"
+ "clash_list.fix_all_preview": "{fixable} attraversamenti su {found} possono essere corretti, {skipped} restano",
+  "clash_list.show_way": "Mostra l'aggiramento",
+  "clash_list.way_shown": "L'aggiramento è disegnato; nulla è ancora cambiato."
 }

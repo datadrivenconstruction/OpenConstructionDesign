@@ -1,0 +1,19 @@
+{
+ "fault.refused": "Muutosta ei tehty. Tarkista arvot ja valinta ja yritä uudelleen.",
+ "fault.shape": "Muutosta ei tehty: muoto olisi virheellinen (nollapituus tai risteävät viivat). Siirrä pisteitä ja yritä uudelleen.",
+ "fault.unsupported": "Tätä elementtiä ei voi muuttaa näin. Valitse toinen elementti tai käytä toista työkalua.",
+ "fault.modify": "Valintaa ei voitu muokata. Tarkista, mitä on valittu, ja yritä uudelleen.",
+ "fault.used": "Ei poistettu: muut elementit käyttävät sitä yhä. Poista tai muuta ne ensin.",
+ "fault.opening": "Muutosta ei tehty: ovi tai ikkuna ei enää mahtuisi rakenteeseensa. Siirrä tai muuta aukkoa ensin.",
+ "fault.newer": "Tiedosto on tallennettu ohjelman uudemmalla versiolla. Päivitä ohjelma avataksesi sen.",
+ "fault.db": "Projektitiedostoa ei voitu lukea tai kirjoittaa. Tarkista vapaa levytila ja ettei toinen ohjelma käytä tiedostoa, ja yritä uudelleen.",
+ "fault.damaged": "Tiedot ovat vioittuneet eikä niitä voitu lukea. Avaa tiedoston aiempi kopio.",
+ "fault.io": "Tiedostoa ei voitu lukea tai kirjoittaa. Tarkista, että se on olemassa, ettei se ole auki toisessa ohjelmassa ja että kansioon saa kirjoittaa.",
+ "fault.undo": "Ei kumottavaa.",
+ "fault.cancelled": "Keskeytetty. Mitään ei muutettu.",
+ "fault.shared": "Muutkin elementit käyttävät tätä tyyppiä. Muuta itse tyyppiä tai luo tälle elementille uusi tyyppi.",
+ "fault.formula": "Tämä mitta tulee kaavasta. Muuta kaavan käyttämää parametria.",
+ "fault.family": "Perhettä ei muutettu. Korjaa tässä mainittu kaava tai mitta.",
+ "fault.table": "Taulukkoa ei tuotu. Korjaa tässä mainittu rivi ja tuo uudelleen.",
+ "fault.other": "Toimintoa ei voitu suorittaa loppuun. Tallenna työsi ja yritä uudelleen."
+}

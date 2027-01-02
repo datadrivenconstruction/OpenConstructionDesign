@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "To'xtatish",
  "sheets.print.build_stopped": "Sahifa tayyorlash to'xtatildi",
  "sheets.print.retry": "Qayta tayyorlash",
- "sheets.print.build_failed": "Oldindan ko'rish tayyorlanmadi"
+ "sheets.print.build_failed": "Oldindan ko'rish tayyorlanmadi",
+ "sheets.print.not_to_scale": "Masshtabda emas",
+ "sheets.print.fitted": "{paper} formatiga {pct} % qilib sig'dirildi: varaqlarda yozilgan masshtablarni bu bosmada o'lchab bo'lmaydi.",
+ "sheets.print.tiles": "100 % saqlanib, bir necha sahifaga bo'linsin",
+ "sheets.print.tiled": "100 % da: {paper} sahifalari: {n}, ustma-ust {mm} mm.",
+ "sheets.print.own_paper": "Varaq qog'oziga chop etish",
+ "sheets.print.ink": "Ranglar",
+ "sheets.print.ink_grey": "Kulrang tuslar",
+ "sheets.print.ink_black": "Oq-qora"
 }

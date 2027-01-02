@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Baris {row}: tidak ada bagian gambar {part}",
  "dwg_layers.err.value": "{part}: nama, warna, atau tebal tidak dapat dibaca",
  "cmd.view.dwg_layers": "Layer DWG…",
- "cmd.view.dwg_layers.desc": "Mengatur nama layer dan tebal garis untuk setiap bagian gambar DWG."
+ "cmd.view.dwg_layers.desc": "Mengatur nama layer dan tebal garis untuk setiap bagian gambar DWG.",
+ "dwg_layers.by_category": "Menurut kategori",
+ "dwg_layers.by_category_note": "Nama kosong mempertahankan layer bagian gambar. Isian abu-abu mempertahankan ronanya di sini.",
+ "dwg_layers.col.category": "Kategori",
+ "dwg_layers.band.cut": "{category}, terpotong",
+ "dwg_layers.band.view": "{category}, tampak",
+ "dwg_layers.presets": "Tabel siap pakai:",
+ "dwg_layers.preset.category": "Menurut kategori",
+ "dwg_layers.preset.weight": "Menurut tebal garis",
+ "dwg_layers.links_left": "Model tertaut tidak ditulis ke DWG, baik sebagai geometri maupun sebagai referensi: {names}"
 }

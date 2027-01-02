@@ -609,6 +609,128 @@ console.log(JSON.stringify(said));"""
         out = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, encoding="utf-8", timeout=60, check=True).stdout
         self.assertEqual(json.loads(out), {k: bool(v[4]) for k, v in cases.items()})
 
+    def test_a_page_out_of_memory_says_so_and_a_drawn_notice_stays(self):
+        script = f"""import {{ watchStops }} from {json.dumps((WEB / "device.js").as_uri())};
+const on = {{}}, body = [], held = [];
+const doc = {{ createElement: () => ({{ kids: [], append(...c) {{ this.kids.push(...c); }}, setAttribute(k, v) {{ this[k] = v; }}, focus() {{ held.push(this.textContent); }} }}),
+  getElementById: (id) => body.find((e) => e.id === id) ?? null, body: {{ append: (e) => body.push(e) }} }};
+const w = {{ document: doc, addEventListener: (t, f) => (on[t] = f) }};
+watchStops(w);
+const trap = (where) => Object.assign(new WebAssembly.RuntimeError("unreachable"), {{ stack: where }});
+on.error({{ error: trap("at ddc_web_editor_bg.wasm:1") }});
+const early = body.splice(0);
+w.ddcStopped = {{ lang: "en", dir: "ltr", title: "The editor stopped", body: "Out of memory.", reload: "Reload" }};
+on.error({{ error: new Error("ddc_web_editor") }});
+on.error({{ error: trap("at other.wasm:1") }});
+const others = body.length;
+on.error({{ error: trap("at ddc_web_editor_bg.wasm:1") }});
+on.unhandledrejection({{ reason: trap("at ddc_web_editor_bg.wasm:2") }});
+const first = early.map((e) => e.kids[0].kids[1].textContent.startsWith("The editor could not start"));
+console.log(JSON.stringify([first, others, body.length, body[0].kids[0].kids[1].textContent, body[0]["aria-label"], held]));"""
+        out = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, encoding="utf-8", timeout=60, check=True).stdout
+        self.assertEqual(json.loads(out), [[True], 0, 1, "Out of memory.", "The editor stopped", ["Reload", "Reload"]])
+
+    def test_a_stack_overflow_of_a_drawn_page_says_the_editor_stopped(self):
+        script = f"""import {{ watchStops }} from {json.dumps((WEB / "device.js").as_uri())};
+const on = {{}}, body = [], held = [];
+const doc = {{ createElement: () => ({{ kids: [], append(...c) {{ this.kids.push(...c); }}, setAttribute(k, v) {{ this[k] = v; }}, focus() {{ held.push(this.textContent); }} }}),
+  getElementById: (id) => body.find((e) => e.id === id) ?? null, body: {{ append: (e) => body.push(e) }} }};
+const w = {{ document: doc, addEventListener: (t, f) => (on[t] = f), ddcStopped: {{ lang: "en", dir: "ltr", title: "The editor stopped", body: "Out of memory.", reload: "Reload" }} }};
+watchStops(w);
+const deep = (message) => Object.assign(new RangeError(message), {{ stack: "at ddc_web_editor_bg.wasm:1" }});
+on.error({{ error: deep("invalid array length") }});
+const others = body.length;
+on.error({{ error: deep("Maximum call stack size exceeded") }});
+const chrome = body.splice(0);
+on.error({{ error: Object.assign(new Error("too much recursion"), {{ name: "InternalError", stack: "at ddc_web_editor_bg.wasm:1" }}) }});
+console.log(JSON.stringify([others, chrome.length, chrome[0]["aria-label"], body.length, held]));"""
+        out = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, encoding="utf-8", timeout=60, check=True).stdout
+        self.assertEqual(json.loads(out), [0, 1, "The editor stopped", 1, ["Reload", "Reload"]])
+
+    def test_only_the_first_save_asks_the_browser_to_keep_the_storage(self):
+        line = next(l for l in (WEB / "site.html").read_text(encoding="utf-8").splitlines() if "window.ddcSaved =" in l)
+        script = f"""let asked = 0;
+globalThis.window = {{}};
+Object.defineProperty(globalThis, "navigator", {{ value: {{ storage: {{ persist: async () => asked++ }} }} }});
+{line}
+const onLoad = asked;
+window.ddcSaved?.(); window.ddcSaved?.();
+console.log(JSON.stringify([onLoad, asked]));"""
+        out = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, encoding="utf-8", timeout=60, check=True).stdout
+        self.assertEqual(json.loads(out), [0, 1])
+        for page in ("demo.html", "index.html", "entry.js"):
+            self.assertNotIn("persist(", (WEB / page).read_text(encoding="utf-8"), page)
+
+    def test_two_fingers_on_a_standalone_page_move_the_view_and_press_nothing(self):
+        # the order a browser gives: pointer event, then touch event, per finger and step
+        script = f"""import {{ attachTouch }} from {json.dumps((WEB / "device.js").as_uri())};
+class E {{ constructor(type, init) {{ this.type = type; Object.assign(this, init); }} }}
+globalThis.PointerEvent = globalThis.MouseEvent = globalThis.WheelEvent = E;
+const on = {{}}, got = [], seen = [];
+const canvas = {{ dispatchEvent: (e) => got.push(e) }};
+const target = {{ addEventListener: (t, f) => (on[t] ||= []).push(f), removeEventListener() {{}} }};
+attachTouch(target, canvas, {{ hold: true }});
+const send = (type, id, x, y) => {{
+  const e = {{ type, target: canvas, pointerId: id, pointerType: "touch", clientX: x, clientY: y, preventDefault() {{}},
+    stopImmediatePropagation() {{ this.taken = true; }} }};
+  for (const f of on[type] || []) f(e);
+  if (!e.taken) seen.push(type);
+}};
+const finger = (pointer, touch, id, x, y) => {{ send(pointer, id, x, y); send(touch, id, x, y); }};
+const take = () => got.splice(0).map((e) => [e.type, e.pointerType || "", e.clientX, e.clientY, Math.round(e.deltaX || 0), Math.round(e.deltaY || 0), !!e.ctrlKey]);
+const wait = () => new Promise((r) => setTimeout(r, 250));
+finger("pointerdown", "touchstart", 1, 100, 200);
+finger("pointerdown", "touchstart", 2, 200, 200);
+await wait();
+finger("pointermove", "touchmove", 2, 300, 200);
+const pinch = take();
+finger("pointerup", "touchend", 2, 300, 200);
+finger("pointerup", "touchend", 1, 100, 200);
+const end = take();
+finger("pointerdown", "touchstart", 3, 10, 10);
+finger("pointerup", "touchend", 3, 10, 10);
+const tap = take();
+finger("pointerdown", "touchstart", 4, 10, 10);
+finger("pointermove", "touchmove", 4, 60, 10);
+finger("pointerdown", "touchstart", 5, 200, 10);
+finger("pointerup", "touchend", 5, 200, 10);
+finger("pointerup", "touchend", 4, 60, 10);
+const drag = take(), focus = [];
+globalThis.document = {{ activeElement: {{ tagName: "INPUT", blur: () => focus.push("blur"), focus: () => focus.push("focus") }} }};
+finger("pointerdown", "touchstart", 6, 10, 10);
+finger("pointerup", "touchend", 6, 10, 10);
+console.log(JSON.stringify({{ pinch, end, tap, drag, seen, focus }}));"""
+        out = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, encoding="utf-8", timeout=60, check=True).stdout
+        run = json.loads(out)
+        # fingers 100 -> 200 apart, their middle 50 to the right: nothing pressed, a pan and a zoom of two
+        self.assertEqual(run["pinch"], [["mousemove", "mouse", 200, 200, 0, 0, False], ["wheel", "", 200, 200, -50, 0, False],
+                                        ["wheel", "", 200, 200, 0, -69, True]])
+        self.assertEqual([e[0] for e in run["end"]], ["mouseleave"])
+        self.assertEqual([e[:2] for e in run["tap"]], [["pointerdown", "mouse"], ["pointerup", "mouse"], ["mouseleave", "mouse"]])
+        # one finger draws; a second one that comes late neither gestures nor presses
+        self.assertEqual([e[0] for e in run["drag"]], ["pointerdown", "mousemove", "pointerup", "mouseleave"])
+        self.assertEqual(run["seen"], [])
+        # a second tap on a focused field: focused again inside the gesture, so iOS shows its keyboard
+        self.assertEqual(run["focus"], ["blur", "focus"])
+
+    def test_a_browser_without_graphics_reads_a_message_not_a_blank_page(self):
+        page = (WEB / "index.html").read_text(encoding="utf-8")
+        code = page.split('<script type="module">')[1].split("</script>")[0]
+        code = code.replace('import init, { WebEditor } from "./pkg/ddc_web_editor.js";', "")
+        code = code.replace('import("./device.js")', f"import({json.dumps((WEB / 'device.js').as_uri())})")
+        script = f"""Object.defineProperty(globalThis, "navigator", {{ value: {{ language: "de-DE", maxTouchPoints: 0 }} }});
+const fail = {{ hidden: true }};
+const init = async () => ({{}});
+class WebEditor {{ async start() {{ throw new Error("no graphics context"); }} }}
+globalThis.window = {{}}; globalThis.location = {{ search: "", hash: "" }};
+globalThis.document = {{ getElementById: () => fail }};
+console.error = () => {{}};
+{code}
+console.log(JSON.stringify([fail.hidden, fail.lang, fail.textContent.startsWith("Der Editor")]));"""
+        out = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, encoding="utf-8", timeout=60, check=True).stdout
+        self.assertEqual(json.loads(out), [False, "de", True])
+        self.assertIn('id="fail" role="alert" hidden', page)
+
     def test_every_page_asks_the_one_rule(self):
         for page in ("index.html", "site.html", "demo.html", "entry.js"):
             text = (WEB / page).read_text(encoding="utf-8")

@@ -17,5 +17,7 @@
  "clash_list.fix_all_preview": "Можно исправить {fixable} из {found} пересечений, останется {skipped}",
  "clash_list.fix_all_apply": "Исправить {n}",
  "clash_list.fix_all_done": "Исправлено {fixed} из {found} пересечений за один шаг",
- "clash_list.fix_all_none": "В этой группе нечего исправлять"
+ "clash_list.fix_all_none": "В этой группе нечего исправлять",
+  "clash_list.show_way": "Показать обход",
+  "clash_list.way_shown": "Обход показан; пока ничего не изменено."
 }

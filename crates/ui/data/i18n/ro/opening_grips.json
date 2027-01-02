@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Inversat: {n}",
  "opening_grips.flip.none": "Selectează o ușă sau o fereastră pentru a o inversa",
  "opening_grips.flip.fail": "Neinversat: {why}",
- "opening_grips.overlap": "S-ar suprapune cu alt gol"
+ "opening_grips.overlap": "S-ar suprapune cu alt gol",
+ "opening_grips.space": "Distribuie uniform",
+ "opening_grips.space.no": "Selectați trei sau mai multe uși sau ferestre ale unui perete care încap între cele două de la capete",
+ "opening_grips.flip.hint": "Spațiu: sensul deschiderii · F: partea balamalelor",
+ "opening_grips.butts": "Peretele {wall} se sprijină de perete în locul golului"
 }

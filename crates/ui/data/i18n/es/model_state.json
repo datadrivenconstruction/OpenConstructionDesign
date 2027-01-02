@@ -9,7 +9,7 @@
  "ms.running": "Comprobando…",
  "ms.at": "Comprobado {time}",
  "ms.old": "Comprobado {time}. El modelo ha cambiado desde entonces.",
- "ms.failed": "No se pudieron ejecutar las comprobaciones.",
+ "ms.failed": "No se pudieron ejecutar las comprobaciones. Inténtelo de nuevo; si se repite, notifíquelo desde Ayuda.",
  "ms.run": "Comprobar el modelo",
  "ms.again": "Comprobar de nuevo",
  "ms.stop": "Cancelar",

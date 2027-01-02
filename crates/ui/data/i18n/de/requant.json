@@ -18,5 +18,7 @@
  "requant.recalc": "Neu berechnen",
  "requant.moved": "Verschobene Elemente: {n}",
  "requant.old.curtain": "Vorhangfassaden zeigen bereits die neuen Werte; „Neu berechnen“ zeigt, was sich geändert hat.",
+ "requant.old.steel": "Stahlbauteile zeigen bereits die Gewichte aus den Profiltabellen.",
+ "requant.old.steel_kept": "Die Stahlgewichte wurden nicht neu berechnet und stammen noch aus der älteren Version.",
  "requant.totals": "Summen vorher und nachher"
 }

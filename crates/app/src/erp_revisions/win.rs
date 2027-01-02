@@ -126,7 +126,7 @@ fn picker(ui: &mut Ui, a: &EditorApp, s: &State, acts: &mut Vec<Act>) {
     let mut ids = s.revisions.iter().map(|r| Some(&r.revision_id));
     let mut sel = ids.position(|i| i == s.revision.as_ref()).unwrap_or(0);
     let w = ui.available_width();
-    let r = widgets::dropdown(ui, th, "ddc.erp_revs.rev", &mut sel, &items, Some(w));
+    let r = ddc_ui::widgets::field::in_row_named(&c.t("erp_revs.title"), || widgets::dropdown(ui, th, "ddc.erp_revs.rev", &mut sel, &items, Some(w)));
     if r.changed() {
         acts.push(Act::Revision(s.revisions[sel].revision_id.clone()));
     }

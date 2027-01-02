@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "Ten argument nie jest przypięty do płaszczyzny: nie ma czego odblokować.",
+ "fe.ref.unresolved": "Położenie płaszczyzny {name} nie jest znane: najpierw napraw rodzinę. Nic nie zmieniono.",
  "cmd.mgr.family_editor": "Edytor rodzin",
  "cmd.mgr.family_new": "Nowa rodzina",
  "cmd.mgr.family_flex": "Rodzina elastyczna",

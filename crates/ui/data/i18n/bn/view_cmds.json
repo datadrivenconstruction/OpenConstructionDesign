@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "এখনো কোনো স্ক্রিপ্ট নেই",
  "view_cmds.scripts.empty_hint": "স্ক্রিপ্ট হলো একটি এডিট ফাইল (JSON এনভেলপ)। স্ক্রিপ্ট যোগ করুন দিয়ে যোগ করুন; এটি এই ফোল্ডারে কপি হবে।",
  "view_cmds.scripts.pick": "তালিকা থেকে একটি স্ক্রিপ্ট বেছে নিন",
- "view_cmds.scripts.blocked": "এই স্ক্রিপ্ট পড়া যাচ্ছে না",
+ "view_cmds.scripts.blocked": "এই স্ক্রিপ্ট পড়া যাচ্ছে না। অন্য একটি স্ক্রিপ্ট বেছে নিন।",
  "view_cmds.scripts.unreadable": "স্ক্রিপ্ট পড়া যায়নি: {e}",
  "view_cmds.scripts.group": "{title}: {n}টি অপারেশন",
  "view_cmds.scripts.counts": "তৈরি {new}, বদলায় {changed}, মোছে {deleted}",

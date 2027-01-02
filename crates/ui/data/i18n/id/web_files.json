@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} ada di folder unduhan Anda. Simpan baik-baik: berkas ini adalah proyek Anda.",
+ "web_files.saved": "{name} telah diserahkan ke peramban untuk diunduh. Simpan berkasnya: itulah proyek Anda.",
  "web_files.opened": "Dibuka: {name}",
  "web_files.read_failed": "{name} tidak dapat dibaca: {why}",
  "web_files.too_big": "{name} berukuran {size} MB, peramban menerima paling banyak {max} MB. Buka di program desktop.",
@@ -12,5 +12,7 @@
  "web_files.original.new": "Berkas IFC baru ditulis dari proyek. Yang ada di berkas asli tetapi tidak ada di proyek ini tidak akan ada di dalamnya.",
  "web_files.original.missing": "Halaman ini tidak memegang berkas asli {name}. Pilih berkas itu, lalu perubahan Anda ditulis ke dalamnya.",
  "web_files.original.other": "{name} bukan berkas asal proyek ini dibuka, atau sudah berubah sejak itu.",
- "web_files.original.cannot": "Perubahan ini tidak dapat ditulis ke {name}."
+ "web_files.original.cannot": "Perubahan ini tidak dapat ditulis ke {name}. Simpan sebagai berkas baru.",
+ "web_files.only_desktop": "Di program desktop. Klik untuk mengunduhnya.",
+ "web_files.only_desktop_ribbon": "Di program desktop."
 }

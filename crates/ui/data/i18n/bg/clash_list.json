@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "Поправени са {fixed} от {found} пресичания в една стъпка",
  "clash_list.fix_all_hint": "Избраната поправка за всяко пресичане на същата система през същия тип елемент; първо виждате броя, а едно отменяне връща всичко",
  "clash_list.fix_all_none": "Няма какво да се поправя в тази група",
- "clash_list.fix_all_preview": "Могат да се поправят {fixable} от {found} пресичания, {skipped} остават"
+ "clash_list.fix_all_preview": "Могат да се поправят {fixable} от {found} пресичания, {skipped} остават",
+  "clash_list.show_way": "Покажи заобикалянето",
+  "clash_list.way_shown": "Заобикалянето е начертано; нищо още не е променено."
 }

@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "Szabálymódosítás előkészítése",
  "ai.tool.set_value_source": "Értékforrás beállítása",
  "ai.tool.set_view_crop": "Nézetkivágás beállítása",
+ "ai.tool.list_hidden": "A nézet rejtett elemeinek áttekintése",
+ "ai.tool.set_view_hidden": "Elemek elrejtése a nézetben",
  "ai.tool.set_view_visibility": "Nézet láthatóságának beállítása",
  "ai.tool.site_context": "A telek környezetének áttekintése",
  "ai.tool.size_foundations": "Alapok méretezése",

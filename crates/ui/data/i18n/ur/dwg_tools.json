@@ -55,7 +55,7 @@
  "dwg_add.scale": "پیمانہ",
  "dwg_add.scale_tip": "ڈرائنگ کا پیمانہ: اس پیمانے پر نیا متن کاغذ پر 2.5 mm اونچا ہوگا، جب تک پرت میں پہلے سے متن نہ ہو",
  "dwg_add.add_text": "نقطے پر متن شامل کریں",
- "dwg_add.radius": "رداس، m",
+ "dwg_add.radius": "رداس",
  "dwg_add.radius_hint": "کلک",
  "dwg_add.radius_tip": "لکھا ہوا رداس: مرکز پر ایک کلک سے دائرہ بن جائے گا۔ خالی: مرکز پر کلک کریں، پھر دائرے پر ایک نقطے پر",
  "dwg_add.add_circle": "نقطے پر دائرہ شامل کریں",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "پرت {layer} پر متن شامل ہو گیا",
  "dwg_add.st.circle_added": "پرت {layer} پر دائرہ شامل ہو گیا",
  "dwg_add.st.arc_added": "پرت {layer} پر آرک شامل ہو گیا",
- "dwg_add.length": "لمبائی، m",
+ "dwg_add.length": "لمبائی",
  "dwg_add.length_hint": "کلک",
  "dwg_add.length_tip": "لکھی ہوئی لمبائی: ہر کلک سمت طے کرتا ہے اور اگلا نقطہ آخری سے بالکل اتنے فاصلے پر ہوگا۔ خالی: نقطہ وہاں ہے جہاں آپ کلک کریں"
 }

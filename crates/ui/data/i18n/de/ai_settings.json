@@ -1,7 +1,7 @@
 {
  "ai.settings.num_bad": "Keine Zahl. Eingeben wie 0.5.",
  "ai.settings.num_comma": "Als Dezimaltrennzeichen einen Punkt verwenden, etwa 0.5.",
- "ai.settings.num_negative": "Die Zahl darf nicht negativ sein.",
+ "ai.settings.num_negative": "Die Zahl darf nicht negativ sein. Geben Sie null oder mehr ein.",
  "ai.settings.unit_money": "Währung",
  "ai.settings.unit_tokens": "Tokens",
  "ai.settings.unit_secs": "Sekunden",

@@ -7,5 +7,15 @@
  "sheets.dup.none": "Otwórz arkusz, aby go zduplikować",
  "sheets.dup.copy": "kopia",
  "cmd.view.sheet_duplicate.short": "Duplikuj z widokami",
- "cmd.view.sheet_duplicate_title.short": "Duplikuj tabelę tytułową"
+ "cmd.view.sheet_duplicate_title.short": "Duplikuj tabelę tytułową",
+ "sheets.move.to": "Przenieś na arkusz",
+ "sheets.move.done": "Przeniesiono na arkusz {number}",
+ "sheets.overlap": "Arkusz {number}: brak wolnego miejsca, zachodzi na to, co już jest",
+ "sheets.split.sheets": "Na nowe arkusze",
+ "sheets.rev.also": "Inne arkusze z tą rewizją, które też zmienią nazwę: {n}",
+ "sheets.rev.renamed": "Zmieniono nazwę rewizji na {n} arkuszach. Cofnij, jeśli została już wysłana.",
+ "sheets.rev.left": "Bez zmian, następuje tam późniejsza rewizja: {sheets}.",
+ "sheets.rev.shared": "Chmurka na widoku wspólnym z {sheets} zachowuje oznaczenie: tamten arkusz ma pod nim własną rewizję.",
+ "sheets.print.markups": "Otwarte uwagi",
+ "sheets.print.levels_missing": "Żaden arkusz nie ma rzutu: {levels}"
 }

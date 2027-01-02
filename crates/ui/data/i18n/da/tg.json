@@ -3,7 +3,7 @@
  "cmd.ann.number": "Nummerering",
  "hint.distribute.pick": "Fordel: vælg en dør eller et vindue · Esc — afslut",
  "hint.distribute.set": "Fordel: skriv et antal, Enter — anvend · Mellemrum — lige/trin · Esc — en anden åbning",
- "hint.tag.first": "Markering: klik på en dør, et vindue, en væg eller et rum · træk en markering · Delete — fjern · Esc — afslut",
+ "hint.tag.first": "Markering: klik på en dør, et vindue, en væg, et møbel eller et rum · træk en markering · Delete — fjern · Esc — afslut",
  "hint.number.first": "Nummerering: klik på elementer i rækkefølge, nummeret tæller op · Esc — afslut",
  "dt.equal": "Lige",
  "dt.step": "Trin",

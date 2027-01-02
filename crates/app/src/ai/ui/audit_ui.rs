@@ -170,7 +170,7 @@ fn live_entry(app: &EditorApp, seq: i64) -> Option<(AuditEntry, i64)> {
 /// toast with the reason (a newer change touched the same elements, ...) and no question.
 pub(super) fn ask(app: &mut EditorApp, seq: i64) -> Option<Confirm> {
     let (e, op) = live_entry(app, seq)?;
-    let top = app.ed.model.last_op_seq().ok().flatten();
+    let top = super::receipt::undo_head(&app.ed).map(|h| h.0);
     if logic::undo_state(Some(op), true, top) != logic::UndoState::Covered {
         return None;
     }
@@ -921,6 +921,32 @@ mod tests {
         assert!(text.contains("Level A"), "{text}");
         a.ed.undo();
         assert_eq!(levels(&a), n0, "one undo step brings it back");
+    }
+
+    /// A file opened again has the journal and no undo stack; a section box step is not the change.
+    #[test]
+    fn undo_that_ctrl_z_cannot_do_asks_to_revert_that_change_instead() {
+        for boxed in [false, true] {
+            let mut a = app();
+            let mut st = PanelUi::default();
+            let (n0, name) = (levels(&a), "applied");
+            if boxed {
+                a.ed.run_op(crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| m.add_level(name, 3.0).map(|_| ()))))
+                    .unwrap();
+                a.ed.push_section_box(Default::default(), Default::default());
+            } else {
+                a.ed.model.add_level(name, 3.0).unwrap();
+            }
+            let op = a.ed.model.last_op_seq().unwrap();
+            let row = a.ed.model.audit_append(&AuditEntry { op_seq: op, ..entry("user", "apply", "Level") }).unwrap();
+            let steps = a.ed.undo_len();
+            st.run(&mut a, Action::UndoAudit(row));
+            assert_eq!((levels(&a), a.ed.undo_len()), (n0 + 1, steps), "nothing else was taken back");
+            assert!(!load(&a.ed.model).iter().any(|r| r.2.event == "undo"), "no undo is reported");
+            assert!(st.audit_ui.confirm.is_some(), "a question");
+            st.run(&mut a, Action::RevertAudit(row));
+            assert_eq!(levels(&a), n0, "exactly that change is gone");
+        }
     }
 
     #[test]

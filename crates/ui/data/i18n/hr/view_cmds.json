@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Još nema skripti",
  "view_cmds.scripts.empty_hint": "Skripta je datoteka za uređivanje (JSON omotnica). Dodaj je pomoću Dodaj skriptu; kopira se u ovu mapu.",
  "view_cmds.scripts.pick": "Odaberi skriptu u popisu",
- "view_cmds.scripts.blocked": "Ova skripta se ne može pročitati",
+ "view_cmds.scripts.blocked": "Ova skripta se ne može pročitati. Odaberite drugu skriptu.",
  "view_cmds.scripts.unreadable": "Skripta nije pročitana: {e}",
  "view_cmds.scripts.group": "{title}: {n} operacija",
  "view_cmds.scripts.counts": "stvara {new}, mijenja {changed}, briše {deleted}",

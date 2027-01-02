@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "ไม่สามารถเปลี่ยนฟิลด์ \"{key}\" ขององค์ประกอบที่เลือกได้",
+ "query.err.cannot_change": "ไม่สามารถเปลี่ยนฟิลด์ \"{key}\" ขององค์ประกอบที่เลือกได้ เลือกฟิลด์อื่น",
  "query.err.div0": "หารด้วยศูนย์",
  "query.err.empty_cond": "เงื่อนไขว่างเปล่า",
  "query.err.expect_assign": "ต้องการ \"field=value\"",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# ห้อง",
   "other": "# ห้อง"
- }
+ },
+ "query.err.no_material": "ไม่มีวัสดุ “{name}”: ถูกเปลี่ยนชื่อหรือลบแล้ว"
 }

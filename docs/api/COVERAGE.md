@@ -233,6 +233,7 @@ Every interactive command is one row below, with one of these kinds.
 | `edit.paste_params` | api | `update_elements:wall` | apply copied wall/opening params |
 | `edit.redo` | session |  | redo history |
 | `edit.select_all` | select |  | select all visible |
+| `edit.select_left` | select |  | select the walls the last edit left with an open joint |
 | `edit.undo` | session |  | undo history |
 | `elem.panel_select_wall` | select |  | selects host wall of curtain panel |
 | `erp.changes` | view |  | colours the changed elements of the picked ERP revision |
@@ -357,7 +358,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mgr.scope` | dialog |  | work wanted window; the assistant uses scope_get, scope_set_intent, scope_set_fact |
 | `mgr.scripts` | dialog |  | scripts window |
 | `mgr.settings` | dialog |  | settings window |
-| `mgr.snaps` | view |  | snap toggle (alias view.snap_toggle) |
+| `mgr.snaps` | view |  | opens the snap settings |
 | `mgr.types` | dialog |  | types browser |
 | `mgr.units` | view |  | units dialog: display units, not model |
 | `mgr.warnings` | dialog |  | warnings window (alias view.warnings) |
@@ -415,6 +416,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mod.switch_join` | api | `join_elements` | switch wall join order |
 | `mod.trim` | api | `trim_lines` | trim/extend walls to reference |
 | `mod.ungroup` | api | `edit_groups:ungroup` | ungroup selected groups |
+| `mod.unite` | api | `join_elements` | make wall pieces one wall |
 | `mod.unjoin` | api | `join_elements` | unjoin selected elements |
 | `mod.unpin` | api | `pin_elements` | unpin selected elements |
 | `mod.wall_edit` | dialog |  | toggles wall edit panel |
@@ -439,6 +441,7 @@ Every interactive command is one row below, with one of these kinds.
 | `site.properties` | dialog |  | opens site properties window |
 | `site.smooth` | api | `edit_terrain:smooth` | smooth toposolid region |
 | `site.subregion` | api | `elem_set:toposolid.regions` | add toposolid subregion (a regions row) |
+| `site.survey_point` | api | `set_georef` | picks and types known points; the georeference they give is set_georef |
 | `site.toposolid` | api | `create_terrain` | create toposolid from points |
 | `site.toposolid_import` | api | `create_terrain` | import terrain file into toposolid |
 | `sketch.link_loop` | api | `edit_boundary_links:link` | link sketch edges to wall loop |
@@ -566,6 +569,7 @@ Every interactive command is one row below, with one of these kinds.
 | `view.3d` | nav |  | switch to 3D view |
 | `view.assembly_sheet` | api | `create_views` | assembly sheet of the selection; action assembly |
 | `view.axes_full` | view |  | full axes in plan HUD |
+| `view.back` | nav |  | back to the place before in the view in work |
 | `view.close` | nav |  | close view |
 | `view.detail_level` | api | `set_view_props` | per-view detail level |
 | `view.diff` | dialog |  | alias data.compare_version |

@@ -3,5 +3,6 @@
  "spline.opt.spline_tip": "Splinevegg: klikk punktene den går gjennom, Enter eller Esc for å avslutte",
  "spline.wt.three_points": "en splinevegg trenger tre punkter eller flere",
  "spline.wt.no_curtain": "en gardinvegg har ingen splineakse",
- "spline.wt.added": "splinevegg lagt til"
+ "spline.wt.added": "splinevegg lagt til",
+ "spline.wt.select_all": "En splinevegg endres bare som helhet: velg alle delene av veggen"
 }

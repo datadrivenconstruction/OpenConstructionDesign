@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "Ponthálózat",
  "measure.orphan": "Elveszett hivatkozás",
  "measure.not_planar": "A felületek nem párhuzamosak",
- "measure.unsupported": "Ez nem mérhető",
+ "measure.unsupported": "Ez nem mérhető. Válasszon másik elemet.",
  "cmd.ann.measure_distance": "Távolság mérése",
  "cmd.ann.measure_gap": "Felületek közötti rés mérése",
  "cmd.ann.measure_angle": "Szög mérése",

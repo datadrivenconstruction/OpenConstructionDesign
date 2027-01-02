@@ -359,7 +359,7 @@ fn a_wrong_name_suggests_a_tool_and_a_help_topic_answers() {
     }
 
     let note = |v: &J| v["text"].as_str().is_some_and(|t| t.len() > 40);
-    let (v, is_error) = c.tool(tools::USE_TOOL, json!({"name": "help", "arguments": {"topic": "field_notes"}}));
+    let (v, is_error) = c.tool(tools::READ_TOOL, json!({"name": "help", "arguments": {"topic": "field_notes"}}));
     assert!(!is_error && note(&v), "{v}");
     let (v, is_error) = c.tool(tools::FIND_TOOLS, json!({"query": "help field_notes"}));
     assert!(!is_error && note(&v), "{v}");
@@ -638,7 +638,7 @@ fn the_stdio_bridge_passes_the_rate_refusal_on_with_the_call_id() {
         core: false,
     };
     let mut out = Vec::new();
-    run(&cfg, &mut (line(1) + &line(2)).as_bytes(), &mut out).unwrap();
+    run(&cfg, std::io::Cursor::new(line(1) + &line(2)), &mut out).unwrap();
     let last: J = serde_json::from_str(std::str::from_utf8(&out).unwrap().lines().last().unwrap()).unwrap();
     assert_eq!(last["id"], 2);
     let why = last["error"]["message"].as_str().unwrap();
@@ -921,7 +921,7 @@ fn the_stdio_bridge_carries_both_eras_and_needs_the_token() {
             compact: false,
             core: false,
         },
-        &mut input.as_bytes(),
+        std::io::Cursor::new(input.into_bytes()),
         &mut out,
     )
     .unwrap();
@@ -951,7 +951,7 @@ fn the_stdio_bridge_carries_both_eras_and_needs_the_token() {
         compact: false,
         core: false,
     };
-    run(&wrong, &mut format!("{discover}\n").as_bytes(), &mut out).unwrap();
+    run(&wrong, std::io::Cursor::new(format!("{discover}\n").into_bytes()), &mut out).unwrap();
     let reply: J = serde_json::from_slice(&out).unwrap();
     assert_eq!(reply["id"], 1);
     assert!(reply["error"]["message"].as_str().unwrap().contains("401"));
@@ -975,7 +975,7 @@ fn the_stdio_bridge_reports_an_editor_that_is_off() {
             compact: false,
             core: false,
         },
-        &mut line.as_bytes(),
+        std::io::Cursor::new(line.into_bytes()),
         &mut out,
     )
     .unwrap();
@@ -1094,7 +1094,7 @@ fn compact_list_finds_describes_and_runs_every_tool() {
     let names: Vec<&str> = short.iter().map(|t| t["name"].as_str().unwrap()).collect();
     let all = tools::list_json().as_array().unwrap().len();
     assert!(short.len() * 3 < all, "{} of {all} listed", short.len());
-    for m in [tools::FIND_TOOLS, tools::DESCRIBE_TOOL, tools::USE_TOOL] {
+    for m in [tools::FIND_TOOLS, tools::DESCRIBE_TOOL, tools::READ_TOOL, tools::USE_TOOL] {
         assert!(names.contains(&m), "{m} missing: {names:?}");
     }
     for n in &names {
@@ -1116,7 +1116,7 @@ fn compact_list_finds_describes_and_runs_every_tool() {
     assert!(is_error);
 
     let before = seen.load(Ordering::SeqCst);
-    let (r, is_error) = c.tool(tools::USE_TOOL, json!({"name": "get_context", "arguments": {}}));
+    let (r, is_error) = c.tool(tools::READ_TOOL, json!({"name": "get_context", "arguments": {}}));
     assert!(!is_error, "{r}");
     assert_eq!(r["tool"], "get_context", "the editor ran the named tool");
     assert_eq!(seen.load(Ordering::SeqCst), before + 1);
@@ -1127,7 +1127,7 @@ fn compact_list_finds_describes_and_runs_every_tool() {
 
 /// `(content blocks, parsed first text)` of a `use_tools` reply.
 fn batch_of(c: &Client, calls: &[J]) -> (Vec<J>, J) {
-    let r = c.request("tools/call", json!({"name": tools::USE_TOOLS, "arguments": {"calls": calls}})).unwrap();
+    let r = c.request("tools/call", json!({"name": tools::READ_TOOLS, "arguments": {"calls": calls}})).unwrap();
     assert_eq!(r.status, 200);
     let v = r.json();
     let content = v["result"]["content"].as_array().unwrap().clone();
@@ -1183,7 +1183,7 @@ fn a_batch_answers_every_call_like_a_lone_call() {
         {"name": "get_context", "arguments": 5},
         {"name": "get_context", "arguments": {}},
     ]});
-    let (batch, is_error) = c.tool(tools::USE_TOOLS, mixed);
+    let (batch, is_error) = c.tool(tools::READ_TOOLS, mixed);
     assert!(!is_error, "{batch}");
     let r = batch["results"].as_array().unwrap();
     let errs: Vec<bool> = r.iter().map(|e| e["result"]["isError"].as_bool().unwrap()).collect();
@@ -1213,7 +1213,7 @@ fn a_batch_reply_is_capped_and_names_what_it_left_out() {
     ];
     let lone: Vec<J> = calls.iter().map(|p| c.request("tools/call", p.clone()).unwrap().json()["result"].clone()).collect();
     let before = seen.load(Ordering::SeqCst);
-    let r = c.request("tools/call", json!({"name": tools::USE_TOOLS, "arguments": {"calls": calls}})).unwrap();
+    let r = c.request("tools/call", json!({"name": tools::READ_TOOLS, "arguments": {"calls": calls}})).unwrap();
     assert!(r.body.len() <= cap, "{} bytes", r.body.len());
     let (content, batch) = batch_of(&c, &calls);
     assert_eq!(seen.load(Ordering::SeqCst), before + 2 * calls.len());
@@ -1239,7 +1239,7 @@ fn a_batch_pays_the_rate_limit_for_every_call() {
     });
     let ask = |n: usize| {
         let calls = vec![json!({"name": "get_context"}); n];
-        c.request("tools/call", json!({"name": tools::USE_TOOLS, "arguments": {"calls": calls}})).unwrap()
+        c.request("tools/call", json!({"name": tools::READ_TOOLS, "arguments": {"calls": calls}})).unwrap()
     };
     assert_eq!(ask(50).status, 200);
     assert_eq!(seen.load(Ordering::SeqCst), 50);
@@ -1295,7 +1295,7 @@ fn a_batch_has_one_deadline_for_all_its_calls() {
     assert_eq!(last["status"], "busy", "{last}");
 }
 
-/// The compact list carries the batch tool, and it is a meta tool like the other three.
+/// The compact list carries the batch tool, and both batch tools are meta tools.
 #[test]
 fn the_compact_list_offers_the_batch_tool() {
     let (_h, mut c, _) = start();
@@ -1304,6 +1304,11 @@ fn the_compact_list_offers_the_batch_tool() {
     let names: Vec<&str> = l["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
     assert!(names.contains(&tools::USE_TOOLS), "{names:?}");
     assert!(tools::is_meta(tools::USE_TOOLS));
+    assert!(names.contains(&tools::READ_TOOLS), "{names:?}");
+    assert!(tools::is_meta(tools::READ_TOOLS));
+    // a batch refuses the wrong side entry by entry, as a lone call does
+    let (_, batch) = batch_of(&c, &[json!({"name": "create_elements"})]);
+    assert!(batch["results"][0]["result"].to_string().contains("call it with"), "{batch}");
 }
 
 /// Every call is counted once, with the worker's own time apart from the rest, and a call that
@@ -1342,7 +1347,11 @@ fn core_profile_is_ten_tools_and_reaches_the_catalog() {
     for n in tools::CORE {
         assert!(names.contains(&n), "{n} missing: {names:?}");
     }
-    for n in [tools::DOCS_LOOKUP, tools::FIND_TOOLS, tools::USE_TOOL] {
+    for (meta, wrong) in [(tools::USE_TOOL, "get_context"), (tools::READ_TOOL, "create_elements"), (tools::READ_TOOL, tools::DISCARD_DRAFT)] {
+        let (r, is_error) = c.tool(meta, json!({"name": wrong, "arguments": {}}));
+        assert!(is_error && r.to_string().contains("call it with"), "{meta} {wrong}: {r}");
+    }
+    for n in [tools::DOCS_LOOKUP, tools::FIND_TOOLS, tools::READ_TOOL, tools::USE_TOOL] {
         assert!(names.contains(&n), "{n} missing: {names:?}");
     }
     for t in core.as_array().unwrap() {
@@ -1369,7 +1378,7 @@ fn core_profile_is_ten_tools_and_reaches_the_catalog() {
     assert_eq!(Some(&f["tool"]), tools::list_json().as_array().unwrap().iter().find(|t| t["name"] == "create_elements"));
 
     let before = seen.load(Ordering::SeqCst);
-    let (r, is_error) = c.tool(tools::USE_TOOL, json!({"name": "get_context", "arguments": {}}));
+    let (r, is_error) = c.tool(tools::READ_TOOL, json!({"name": "get_context", "arguments": {}}));
     assert!(!is_error, "{r}");
     assert_eq!(seen.load(Ordering::SeqCst), before + 1);
     let (_, is_error) = c.tool(tools::USE_TOOL, json!({"name": tools::DOCS_LOOKUP}));
@@ -1429,6 +1438,30 @@ fn a_call_the_editor_does_not_take_is_answered_with_the_reason_at_once() {
     assert!(reply["next"].as_str().unwrap().contains("front"), "{reply}");
     let call = rx.recv_timeout(Duration::from_secs(5)).unwrap();
     assert!(!call.gate.start(), "a call that was answered as not taken never runs later");
+}
+
+#[test]
+fn a_call_during_a_long_operation_names_it_and_not_a_dialog() {
+    let (tx, _rx) = mpsc::channel();
+    let h = serve_with(
+        McpConfig {
+            port: 0,
+            token: Secret::new(TOKEN),
+        },
+        McpLimits {
+            pickup_wait: Duration::from_millis(300),
+            call_wait: Duration::from_secs(8),
+            ..McpLimits::default()
+        },
+        tx,
+    )
+    .unwrap();
+    h.set_long_operation(Some("Delete".into()));
+    let (reply, is_error) = Client::new(h.port(), TOKEN).tool("get_context", json!({}));
+    assert!(is_error);
+    assert_eq!(reply["reason"], "editor_running_long_operation");
+    assert!(reply["error"].as_str().unwrap().contains("Delete"), "{reply}");
+    assert!(!reply["next"].as_str().unwrap().contains("dialog"), "{reply}");
 }
 
 #[test]
@@ -1606,7 +1639,7 @@ fn the_stdio_bridge_answers_the_handshake_while_the_editor_is_closed() {
             compact: false,
             core: false,
         },
-        &mut input.as_bytes(),
+        std::io::Cursor::new(input.into_bytes()),
         &mut out,
     )
     .unwrap();
@@ -1652,6 +1685,22 @@ fn the_stdio_bridge_hands_the_handshake_to_an_editor_that_comes_up_later() {
 }
 
 #[test]
+fn a_call_the_editor_took_and_did_not_answer_is_not_called_unreachable() {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let taker = std::thread::spawn(move || {
+        let (mut s, _) = l.accept().unwrap();
+        let _ = std::io::Read::read(&mut s, &mut [0u8; 4096]);
+    });
+    let mut b = super::stdio::Bridge::new(port, Some(Secret::new(TOKEN)), false, false);
+    let call = json!({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "create_elements", "arguments": {}}});
+    let out = b.forward(&call, None).unwrap();
+    taker.join().unwrap();
+    let said = out["error"]["message"].as_str().unwrap();
+    assert!(said.contains("draft_status") && !said.contains("not reachable"), "{out}");
+}
+
+#[test]
 fn a_renewed_token_needs_no_change_in_the_client() {
     let (_h, c, _) = start();
     let asked = std::cell::Cell::new(0);
@@ -1666,7 +1715,7 @@ fn a_renewed_token_needs_no_change_in_the_client() {
     .map(|l| l.to_string() + "\n")
     .concat();
     let mut out = Vec::new();
-    super::stdio::run_following(c.port, false, false, &current, &mut input.as_bytes(), &mut out).unwrap();
+    super::stdio::run_following(c.port, false, false, &current, std::io::Cursor::new(input), &mut out).unwrap();
     let r = lines_of(&out);
     assert_eq!(r[0]["result"]["serverInfo"]["name"], "ddc-editor", "{r:?}");
     assert!(r[1]["result"]["tools"].as_array().unwrap().len() > 10);
@@ -1726,3 +1775,160 @@ fn the_instructions_and_the_edit_tool_say_which_units_a_length_is_read_in() {
     assert!(set.contains("with its unit") && set.contains("inches") && set.contains("metres"), "{set}");
 }
 
+fn cancel_note(id: i64) -> J {
+    json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": id}})
+}
+
+fn waits_cancelled(gate: &CallGate) -> bool {
+    let end = Instant::now() + Duration::from_secs(10);
+    while Instant::now() < end && !gate.cancel.is_cancelled() {
+        thread::sleep(Duration::from_millis(5));
+    }
+    gate.cancel.is_cancelled()
+}
+
+struct Lines(mpsc::Receiver<String>, Vec<u8>);
+
+impl std::io::Read for Lines {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.1.is_empty() {
+            match self.0.recv() {
+                Ok(l) => self.1 = format!("{l}\n").into_bytes(),
+                Err(_) => return Ok(0),
+            }
+        }
+        let n = buf.len().min(self.1.len());
+        buf[..n].copy_from_slice(&self.1[..n]);
+        self.1.drain(..n);
+        Ok(n)
+    }
+}
+
+#[test]
+fn a_cancel_from_the_client_reaches_the_call_the_editor_is_running() {
+    let (tx, rx) = mpsc::channel();
+    let h = serve(McpConfig { port: 0, token: Secret::new(TOKEN) }, tx).unwrap();
+    let cfg = StdioConfig { port: h.port(), token: Secret::new(TOKEN), compact: false, core: false };
+    let (send, lines) = mpsc::channel::<String>();
+    let bridge = thread::spawn(move || {
+        let mut out = Vec::new();
+        run(&cfg, std::io::BufReader::new(Lines(lines, Vec::new())), &mut out).unwrap();
+        out
+    });
+    let say = |m: J| send.send(m.to_string()).unwrap();
+    say(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "client"}}}));
+    say(json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "get_context", "arguments": {}}}));
+    let call: McpCall = rx.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert!(call.gate.start() && !call.gate.cancel.is_cancelled());
+    say(cancel_note(3));
+    say(cancel_note(2));
+    assert!(waits_cancelled(&call.gate), "the running call was not told");
+    call.reply.send(ToolOutcome::ok("{}".to_string())).unwrap();
+    drop(send);
+    bridge.join().unwrap();
+}
+
+struct Gone;
+
+impl std::io::Write for Gone {
+    fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+        Err(std::io::ErrorKind::BrokenPipe.into())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn the_bridge_ends_when_the_client_takes_no_answer_though_input_stays_open() {
+    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let cfg = StdioConfig { port, token: Secret::new(TOKEN), compact: false, core: false };
+    let (send, lines) = mpsc::channel::<String>();
+    let (done, ended) = mpsc::channel();
+    thread::spawn(move || done.send(run(&cfg, std::io::BufReader::new(Lines(lines, Vec::new())), &mut Gone).is_err()));
+    send.send(json!({"jsonrpc": "2.0", "id": 1, "method": "ping"}).to_string()).unwrap();
+    assert!(ended.recv_timeout(Duration::from_secs(30)).unwrap());
+    drop(send);
+}
+
+/// The server with the connection of every call kept.
+fn start_conns() -> (McpHandle, Client, Arc<std::sync::Mutex<Vec<Conn>>>) {
+    let (tx, rx) = mpsc::channel::<McpCall>();
+    let conns = Arc::new(std::sync::Mutex::new(vec![]));
+    let kept = conns.clone();
+    thread::spawn(move || {
+        while let Ok(call) = rx.recv() {
+            if call.gate.start() {
+                kept.lock().unwrap().extend(call.conn.clone());
+                let _ = call.reply.send(ToolOutcome::ok(format!("{}}}", tools::FENCE)));
+            }
+        }
+    });
+    let h = serve_with(McpConfig { port: 0, token: Secret::new(TOKEN) }, McpLimits::default(), tx).unwrap();
+    let c = Client::new(h.port(), TOKEN);
+    (h, c, conns)
+}
+
+#[test]
+fn two_sessions_of_one_client_name_are_two_connections() {
+    let (_h, c, conns) = start_conns();
+    let init = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "twin"}}}).to_string();
+    let open = || post(&c, &c.base_headers(init.len()), &init).header("Mcp-Session-Id").unwrap().to_string();
+    let call = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "get_context", "arguments": {}}}).to_string();
+    let with = |session: &str, body: &str| {
+        let mut hs = c.base_headers(body.len());
+        hs.push(("Mcp-Session-Id".to_string(), session.to_string()));
+        hs
+    };
+    let (a, b) = (open(), open());
+    for s in [&a, &b, &a] {
+        assert_eq!(post(&c, &with(s, &call), &call).status, 200);
+    }
+    assert_eq!(c.raw("DELETE", "/mcp", &with(&a, ""), b"").unwrap().status, 204);
+    assert_eq!(post(&c, &with(&b, &call), &call).status, 200);
+    // a client that holds no session has no connection to name
+    c.tool("get_context", json!({}));
+    let seen = conns.lock().unwrap().clone();
+    assert_eq!(seen.len(), 4, "{seen:?}");
+    assert!(seen[0].id != seen[1].id && seen[0].id == seen[2].id && seen[1].id == seen[3].id, "{seen:?}");
+    assert!(seen[0].beside.is_empty() && seen[3].beside == [seen[0].id], "{seen:?}");
+    assert!(seen[1].open.contains(&seen[0].id) && !seen[3].open.contains(&seen[0].id), "{seen:?}");
+}
+
+#[test]
+fn a_connection_that_made_room_is_known_to_newer_ones_and_keeps_its_number() {
+    let (_h, c, conns) = start_conns();
+    let call = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "get_context", "arguments": {}, "_meta": c.meta()}});
+    let bridge = || super::stdio::Bridge::new(c.port, Some(Secret::new(TOKEN)), false, false);
+    let mut first = bridge();
+    first.forward(&call, None).unwrap();
+    let init = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "other"}}}).to_string();
+    for _ in 0..crate::limits::MCP_SESSIONS.us() {
+        assert_eq!(post(&c, &c.base_headers(init.len()), &init).status, 200);
+    }
+    let mut newer = bridge();
+    newer.forward(&call, None).unwrap();
+    first.forward(&call, None).unwrap();
+    let seen = conns.lock().unwrap().clone();
+    assert_eq!(seen.len(), 3, "{seen:?}");
+    assert!(!seen[1].open.contains(&seen[0].id) && seen[1].beside.contains(&seen[0].id), "{seen:?}");
+    assert!(seen[1].id != seen[0].id && seen[2].id == seen[0].id, "{seen:?}");
+}
+
+#[test]
+fn two_stdio_bridges_are_two_connections_and_say_when_they_end() {
+    let (_h, c, conns) = start_conns();
+    let call = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "get_context", "arguments": {}, "_meta": c.meta()}});
+    let bridge = || super::stdio::Bridge::new(c.port, Some(Secret::new(TOKEN)), false, false);
+    let (mut a, mut b) = (bridge(), bridge());
+    for x in [&mut a, &mut b] {
+        let r = x.forward(&call, None).unwrap();
+        assert!(r["result"].is_object(), "{r}");
+    }
+    drop(a);
+    b.forward(&call, None).unwrap();
+    let seen = conns.lock().unwrap().clone();
+    assert_eq!(seen.len(), 3, "{seen:?}");
+    assert!(seen[0].id != seen[1].id && seen[1].id == seen[2].id, "{seen:?}");
+    assert!(seen[1].open.contains(&seen[0].id) && !seen[2].open.contains(&seen[0].id), "{seen:?}");
+}

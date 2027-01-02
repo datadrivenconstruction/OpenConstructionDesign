@@ -55,7 +55,7 @@
  "dwg_add.scale": "Skala",
  "dwg_add.scale_tip": "Ritningsskala: en ny text är 2,5 mm hög på papper i denna skala, om inte lagret redan har texter",
  "dwg_add.add_text": "Lägg till text vid punkten",
- "dwg_add.radius": "Radie, m",
+ "dwg_add.radius": "Radie",
  "dwg_add.radius_hint": "klicka",
  "dwg_add.radius_tip": "Angiven radie: ett klick på mittpunkten skapar cirkeln. Tom: klicka på mittpunkten och sedan en punkt på cirkeln",
  "dwg_add.add_circle": "Lägg till cirkel vid punkten",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "Text tillagd på lager {layer}",
  "dwg_add.st.circle_added": "Cirkel tillagd på lager {layer}",
  "dwg_add.st.arc_added": "Båge tillagd på lager {layer}",
- "dwg_add.length": "Längd, m",
+ "dwg_add.length": "Längd",
  "dwg_add.length_hint": "klick",
  "dwg_add.length_tip": "Angiven längd: varje klick sätter riktningen och nästa punkt ligger exakt så långt från den förra. Tomt: punkten ligger där du klickar"
 }

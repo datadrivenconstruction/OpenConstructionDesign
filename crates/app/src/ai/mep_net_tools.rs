@@ -142,10 +142,12 @@ pub(super) fn describe(c: &mut Core, w: Which, cx: &CallCx<'_>) -> Result<Done, 
         })
         .collect();
     o.list_capped("runs", &runs, third);
+    // a vessel drain with no design flow given is nothing to mend
+    let quiet = s.issues.contains(&MepIssue::NoDesignFlow);
     let loose: Vec<J> = s
         .devices
         .iter()
-        .filter(|d| !d.connected || (!d.source && d.flow <= 0.0))
+        .filter(|d| !d.connected || (!quiet && !d.source && d.flow <= 0.0))
         .map(|d| {
             json!({
                 "ref": format!("comp:{}", d.comp),

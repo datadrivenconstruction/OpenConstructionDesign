@@ -3,6 +3,7 @@
 //! The rows of the workbook preview as a list the user can take away: copied as text for a
 //! spreadsheet, or saved as a .csv file next to the book, so refused and conflicting cells can
 //! be fixed in the book one by one. Both follow the filters of the change list.
+use crate::fault::Said as _;
 use super::xl_diff::{self, DiffState, Item, Kind};
 use crate::xl_text::{self, Lang};
 use ddc_io::xlsx::Report;
@@ -144,6 +145,16 @@ pub fn save_csv(book: &Path, text: &str) -> std::io::Result<PathBuf> {
     Err(last)
 }
 
+/// [`save_csv`], in the page a download; the name of the file written.
+fn save_list(book: &Path, text: &str) -> Result<String, String> {
+    let name = |p: &Path| p.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    if crate::web_files::in_browser() {
+        let file = name(&candidate(book, 1));
+        return crate::web_files::download(&file, text.as_bytes()).map(|()| file);
+    }
+    save_csv(book, text).map(|p| name(&p)).map_err(|e| e.in_words())
+}
+
 /// Copy and save buttons under the change list; the status line text of what was done.
 pub fn toolbar(ui: &mut egui::Ui, th: &Theme, diff: &DiffState, rep: &Report, book: &Path, lang: Lang) -> Option<String> {
     let ru = lang == Lang::Ru;
@@ -166,12 +177,9 @@ pub fn toolbar(ui: &mut egui::Ui, th: &Theme, diff: &DiffState, rep: &Report, bo
             ui.ctx().copy_text(to_tsv(&header(lang), &rows));
             msg = Some(crate::tr_lang(ru, "xlw.list_copied", &[("n", &n)]));
         } else {
-            msg = Some(match save_csv(book, &to_csv(&header(lang), &rows, lang)) {
-                Ok(p) => {
-                    let file = p.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-                    crate::tr_lang(ru, "xlw.list_saved", &[("n", &n), ("file", &file)])
-                }
-                Err(e) => format!("{}: {e}", t("xlw.list_save_failed")),
+            msg = Some(match save_list(book, &to_csv(&header(lang), &rows, lang)) {
+                Ok(file) => crate::tr_lang(ru, "xlw.list_saved", &[("n", &n), ("file", &file)]),
+                Err(e) => format!("{}: {}", t("xlw.list_save_failed"), e.in_words()),
             });
         }
     });
@@ -424,5 +432,17 @@ mod tests {
         assert!(save_csv(&book, "x").is_err());
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The page has no folder beside the book: the list is downloaded.
+    #[test]
+    fn the_issue_list_of_the_page_is_a_download() {
+        crate::web_files::play(true);
+        let _ = crate::web_files::downloaded();
+        let file = save_list(Path::new("/files/Takeoff.xlsx"), "a,b\r\n");
+        let got = crate::web_files::downloaded();
+        crate::web_files::play(false);
+        assert_eq!(file.as_deref(), Ok("Takeoff-issues.csv"));
+        assert_eq!(got, [("Takeoff-issues.csv".to_string(), b"a,b\r\n".to_vec())]);
     }
 }

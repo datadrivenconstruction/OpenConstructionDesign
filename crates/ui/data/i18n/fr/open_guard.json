@@ -6,6 +6,6 @@
  "open_guard.locate": "Localiser",
  "open_guard.mem_low": "Mémoire faible : le budget de maillage est divisé par deux et la construction des niveaux de détail est suspendue",
  "open_guard.mem_low_short": "Mémoire faible : la construction des niveaux de détail est suspendue jusqu’à libération de la mémoire",
- "open_guard.no_window": "La fenêtre de ce projet est introuvable",
+ "open_guard.no_window": "La fenêtre de ce projet est introuvable. Basculez vers lui depuis la barre des tâches.",
  "open_guard.switch_window": "Basculer vers cette fenêtre"
 }

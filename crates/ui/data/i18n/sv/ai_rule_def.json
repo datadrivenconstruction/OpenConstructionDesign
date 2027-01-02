@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Öppningen är {0} mm, dess typ {1} mm",
  "ai.check.more": "{0} fler fynd av denna regel visas inte",
  "ai.check.integrity": "Trasiga data i {0}: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "Rörelsen inte kontrollerad: {a}; formeln begränsar inte rörelsebanan",
  "ai.check.motion_blocked": "Rörelsen blockerad: {a} × {b}",
  "ai.check.room_above_storey": "Rummet är {0} m högt i ett våningsplan på {1} m",
+ "ai.check.stair_headroom_blocked": "{0} täcker trappan utan öppning: fri höjd räcker inte",
  "ai.check.stair_no_arrival": "Trappan slutar utan golv: närmaste golv är {0} m bort",
  "ai.check.wall_in_opening": "En vägg slutar inne i {0}",
  "ai.check.grid_clear": "Stomlinje {0} går utanför alla väggar och pelare",

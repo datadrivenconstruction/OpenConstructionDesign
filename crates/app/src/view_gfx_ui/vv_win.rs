@@ -83,6 +83,8 @@ struct Win {
     styles_open: bool,
     /// `Editor::cache_key` the stored object styles were read under.
     styles_rev: Option<(u64, u64)>,
+    styles_find: String,
+    filter_find: String,
     styles: BTreeMap<String, GfxOverride>,
     styles_saved: BTreeMap<String, GfxOverride>,
     /// A category with edits changed in the model under them: keep them or reload.
@@ -104,6 +106,11 @@ struct Win {
 
 thread_local! {
     static WIN: RefCell<Win> = RefCell::new(Win::default());
+}
+
+/// The model is another one: a draft or a filter being edited names ids of the old one.
+pub(super) fn forget() {
+    WIN.with(|w| *w.borrow_mut() = Win::default());
 }
 
 pub(super) fn open() {
@@ -143,7 +150,7 @@ fn sync(st: &mut Win, ed: &Editor, active: ViewKey) {
         return;
     }
     if !new_view && st.rev == Some(key) {
-        st.thin = super::thin_of(ed, v, st.state.effective.thin_lines);
+        st.thin = super::thin_shown(ed, v, &st.state);
         return;
     }
     let old = std::mem::replace(&mut st.state, ed.model.view_gfx(v).unwrap_or_default());
@@ -167,7 +174,7 @@ fn sync(st: &mut Win, ed: &Editor, active: ViewKey) {
     if let ViewKey::Section(id) = v {
         st.far_text = ed.view_spec(id).map_or_else(String::new, |s| offset_text(s.depth, active_units()));
     }
-    st.thin = super::thin_of(ed, v, st.state.effective.thin_lines);
+    st.thin = super::thin_shown(ed, v, &st.state);
     if new_view || !st.dirty {
         st.draft = st.state.effective.clone();
         st.dirty = false;
@@ -347,6 +354,17 @@ fn parse_range(text: &[String; 3], u: Units) -> Result<ViewRange, String> {
     }
 }
 
+/// The fields left as shown keep the exact planes of `was`.
+fn keep_exact(r: ViewRange, was: ViewRange, text: &[String; 3], u: Units) -> ViewRange {
+    let keep = |i: usize, new: f64, old: f64| crate::units::kept(&text[i], [old], |m| offset_text(m, u)).unwrap_or(new);
+    ViewRange {
+        cut: keep(0, r.cut, was.cut),
+        bottom: keep(1, r.bottom, was.bottom),
+        depth: keep(2, r.depth, was.depth),
+        ..r
+    }
+}
+
 /// The three fields leave the top plane (set in the drawing quality window) as it was; a cut
 /// raised past it pushes it up, as dragging the cut there does.
 fn keep_top(r: ViewRange, top: Option<f64>) -> ViewRange {
@@ -393,7 +411,17 @@ pub(crate) fn whole_view(ed: &Editor, v: ViewKey) -> [f64; 4] {
 /// The typed corners set as the view's crop region (`set_view_crop`, one undo step); false
 /// with `crop_err` when the text is refused or the model refuses it.
 fn apply_typed_crop(ed: &mut Editor, st: &mut Win, v: ViewKey, u: Units) -> bool {
-    match parse_crop(&st.crop_text, u) {
+    let parsed = parse_crop(&st.crop_text, u).map(|mut c| {
+        if let Some(was) = st.crop {
+            for i in 0..4 {
+                if st.crop_text[i] == offset_text(was[i], u) && (c[i] - was[i]).abs() < 0.01 {
+                    c[i] = was[i];
+                }
+            }
+        }
+        c
+    });
+    match parsed {
         Ok(c) if Some(c) == st.crop => {
             st.crop_err = None;
             false
@@ -419,7 +447,7 @@ fn set_crop(ed: &mut Editor, st: &mut Win, v: ViewKey, c: Option<[f64; 4]>, u: U
 }
 
 fn anno_text(mm: Option<f64>) -> String {
-    mm.map_or_else(String::new, |x| x.to_string())
+    mm.map_or_else(String::new, |x| crate::units::fmt_full(x, crate::units::ui_decimal_mark()))
 }
 
 /// The typed annotation crop set on the view, one undo step; an empty field switches it off.
@@ -446,7 +474,8 @@ fn apply_far(ed: &mut Editor, st: &mut Win, id: i64, on: bool, u: Units) -> bool
     let Some(mut s) = ed.view_spec(id).cloned() else {
         return false;
     };
-    match parse_offset(&st.far_text, u).filter(|d| *d > 0.0) {
+    let kept = crate::units::kept(&st.far_text, [s.depth], |m| offset_text(m, u));
+    match kept.or_else(|| parse_offset(&st.far_text, u)).filter(|d| *d > 0.0) {
         Some(d) => s.depth = d,
         None => {
             st.crop_err = Some(t("view_range.far.err"));
@@ -585,6 +614,7 @@ fn range_ui(ui: &mut egui::Ui, st: &mut Win) {
         st.dirty = true;
         match parse_range(&st.range_text, u) {
             Ok(r) => {
+                let r = keep_exact(r, st.draft.range, &st.range_text, u);
                 st.draft.range = keep_top(r, st.draft.range.top);
                 st.range_err = None;
             }
@@ -624,7 +654,7 @@ fn head_ui(ui: &mut egui::Ui, st: &mut Win) {
                 .iter()
                 .position(|d| *d == st.draft.detail)
                 .unwrap_or(0);
-            let r = widgets::dropdown(ui, &th, "view_gfx.vv.detail", &mut sel, &items, None);
+            let r = ddc_ui::widgets::field::in_row_named(&t("view_gfx.vv.detail"), || widgets::dropdown(ui, &th, "view_gfx.vv.detail", &mut sel, &items, None));
             // the list is named by the label beside it, so a screen reader says what it picks
             let name = t("view_gfx.vv.detail");
             ui.ctx().accesskit_node_builder(r.id, |n| n.set_label(name));
@@ -762,11 +792,17 @@ fn filters_ui(ui: &mut egui::Ui, st: &mut Win) {
         });
     } else {
         let max_h = vv_table::rows_h(ui, FILTER_ROWS);
+        let w = ui.available_width().min(ddc_ui::sem::layout::PROP_KEY_MAX);
+        crate::ui_kit::find::list_search(ui, "f5.vv.filters.find", &mut st.filter_find, w);
+        let words = crate::ui_kit::find::words(&st.filter_find);
         crate::off_why::gate(ui, !closed, "locked", |ui| {
             let id = "f5.vv.filters";
             vv_table::show(ui, id, &vv_rows::FILTER_COLS, ru, max_h, |ui, rec| {
                 for (i, u) in st.draft.filters.iter_mut().enumerate() {
                     let name = names.get(&u.filter).map_or("", String::as_str);
+                    if !crate::ui_kit::find::holds(&words, &[name]) {
+                        continue;
+                    }
                     rec.at(ui, 0);
                     let edit = ui
                         .scope(|ui| {
@@ -790,7 +826,7 @@ fn filters_ui(ui: &mut egui::Ui, st: &mut Win) {
                     ui.horizontal(|ui| {
                         let tip = t("view_gfx.vv.priority");
                         let up = ddc_ui::widgets::glyph_button(ui, "move-up", i > 0, &tip);
-                        if up.clicked() {
+                        if up.why_off("end").clicked() {
                             act = Some(Act::Up(i));
                         }
                         if ddc_ui::widgets::close_button(ui, &t("view_gfx.vv.detach")).clicked() {
@@ -861,7 +897,7 @@ fn filters_ui(ui: &mut egui::Ui, st: &mut Win) {
             let w = (text_w + SM * 2.0 + 16.0 + XS * 2.0)
                 .max(ddc_ui::theme::control::DROPDOWN_W)
                 .min(ui.available_width());
-            let r = widgets::dropdown(ui, &th, "view_gfx.vv.attach", &mut sel, &items, Some(w));
+            let r = ddc_ui::widgets::field::in_row_named(&t("view_gfx.vv.attach"), || widgets::dropdown(ui, &th, "view_gfx.vv.attach", &mut sel, &items, Some(w)));
             // named by what it does; the caption says whether anything is left to attach
             let name = t("view_gfx.vv.attach");
             ui.ctx().accesskit_node_builder(r.id, |n| n.set_label(name));
@@ -985,7 +1021,7 @@ fn editor_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
                     names.extend(BUILTIN_PARAMS.iter().map(|b| t(&format!("view_gfx.flt.param.{b}"))));
                     let items: Vec<&str> = names.iter().map(String::as_str).collect();
                     let mut sel = 0;
-                    let pick = widgets::dropdown(ui, &th, ("f5.flt.pick", i), &mut sel, &items, None);
+                    let pick = ddc_ui::widgets::field::in_row_named(&pname, || widgets::dropdown(ui, &th, ("f5.flt.pick", i), &mut sel, &items, None));
                     let name = pname.clone();
                     ui.ctx().accesskit_node_builder(pick.id, |n| n.set_label(name));
                     if pick.changed() && sel > 0 {
@@ -998,7 +1034,7 @@ fn editor_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
                     .collect();
                 let op_items: Vec<&str> = op_names.iter().map(String::as_str).collect();
                 let mut op_sel = RuleOp::ALL.iter().position(|o| *o == r.op).unwrap_or(0);
-                if widgets::dropdown(ui, &th, ("f5.flt.op", i), &mut op_sel, &op_items, None)
+                if ddc_ui::widgets::field::in_row_named(&t("fam_params.condition"), || widgets::dropdown(ui, &th, ("f5.flt.op", i), &mut op_sel, &op_items, None))
                     .changed()
                 {
                     r.op = RuleOp::ALL[op_sel];
@@ -1034,6 +1070,21 @@ fn editor_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
     if let Some(e) = &d.error {
         ui.colored_label(ui.visuals().error_fg_color, e);
     }
+    if let Some(id) = d.id.filter(|_| d.armed) {
+        // what the delete takes the filter off, before it is confirmed
+        let users = super::template_win::filter_users(ed, crate::ui_is_ru(), id);
+        if !users.is_empty() {
+            let more = users.len().saturating_sub(8);
+            let mut list = users.into_iter().take(8).collect::<Vec<_>>().join(", ");
+            if more > 0 {
+                list.push_str(&format!(" (+{more})"));
+            }
+            ui.colored_label(ui.visuals().warn_fg_color, list);
+        }
+    }
+    if d.id.is_some() && crate::ui_kit::secondary_button(ui, t("type_cat.duplicate")).clicked() {
+        duplicate_draft(&mut d, &st.filters);
+    }
     let valid = filter_valid(&d);
     let blocked = t("view_gfx.flt.save_blocked");
     crate::ui_kit::dialog_footer(ui, |ui| {
@@ -1064,6 +1115,13 @@ fn editor_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
     if !close {
         st.editor = Some(d);
     }
+}
+
+/// The open filter becomes a new one under a free name; Save adds it.
+fn duplicate_draft(d: &mut FilterDraft, all: &[ViewFilter]) {
+    let taken: Vec<&str> = all.iter().map(|f| f.spec.name.as_str()).collect();
+    d.spec.name = super::template_win::free_name(d.spec.name.trim(), &taken);
+    (d.id, d.armed, d.error) = (None, false, None);
 }
 
 fn filter_valid(d: &FilterDraft) -> bool {
@@ -1220,6 +1278,9 @@ pub(super) fn styles_window(ctx: &egui::Context, ed: &mut Editor) {
                     answer = conflict_ui(ui, "vv_conflict.styles.conflict");
                 }
                 let row = ui.spacing().interact_size.y;
+                let w = ui.available_width().min(ddc_ui::sem::layout::PROP_KEY_MAX);
+                crate::ui_kit::find::list_search(ui, "f5.styles.find", &mut st.styles_find, w);
+                let words = crate::ui_kit::find::words(&st.styles_find);
                 let list = egui::ScrollArea::vertical()
                     .id_salt("f5.styles.list")
                     .max_height(row * TABLE_ROWS)
@@ -1229,7 +1290,9 @@ pub(super) fn styles_window(ctx: &egui::Context, ed: &mut Editor) {
                             .striped(true)
                             .show_sided(ui, "f5.styles.grid", |ui| {
                                 header(ui, &vv_rows::CAT_COLS[..5]);
-                                for (cat, _) in GFX_CATEGORIES {
+                                let found = |c: &str| crate::ui_kit::find::holds(&words, &[&category_label(c)]);
+                                for (cat, _) in GFX_CATEGORIES.iter().filter(|(c, _)| found(c)) {
+                                    let cat = *cat;
                                     let mut o = st.styles.get(cat).copied().unwrap_or_default();
                                     ui.label(category_label(cat));
                                     if over_cells(ui, &mut o) {
@@ -1526,7 +1589,22 @@ pub(super) fn open_for_layout(filters: bool) {
 }
 
 #[cfg(test)]
+pub(super) fn is_open() -> bool {
+    WIN.with(|w| w.borrow().open)
+}
+
+#[cfg(test)]
 mod tests {
+    #[test]
+    fn the_annotation_crop_is_shown_in_the_decimal_mark_of_the_language() {
+        use crate::units::{set_ui_decimal_mark, ui_decimal_mark, DecimalMark};
+        let was = ui_decimal_mark();
+        set_ui_decimal_mark(DecimalMark::Comma);
+        let shown = super::anno_text(Some(12.5));
+        set_ui_decimal_mark(was);
+        assert_eq!(shown, "12,5");
+    }
+
     use super::*;
 
     #[test]
@@ -2340,6 +2418,19 @@ mod tests {
             }],
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_filter_duplicate_is_a_new_filter_under_a_free_name() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let id = add_filter(&mut e, "Zz A");
+        add_filter(&mut e, "Zz A 2");
+        let all = e.model.view_filters().unwrap();
+        let spec = all.iter().find(|f| f.id == id).unwrap().spec.clone();
+        let mut d = new_filter_draft();
+        (d.id, d.spec, d.armed) = (Some(id), spec, true);
+        duplicate_draft(&mut d, &all);
+        assert_eq!((d.id, d.armed, d.spec.name.as_str()), (None, false, "Zz A 3"));
     }
 
     /// Adds a project filter named `name` and returns its id.

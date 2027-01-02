@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "This argument is not locked to a plane: there is nothing to unlock.",
+ "fe.ref.unresolved": "The position of plane {name} is not known: repair the family first. Nothing was changed.",
  "cmd.mgr.family_editor": "Family editor",
  "cmd.mgr.family_new": "New family",
  "cmd.mgr.family_flex": "Flex family",

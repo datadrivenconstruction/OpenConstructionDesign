@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "לא הוזזו, פתח או ראש משורטט לא היו נכנסים: {walls}",
  "boundary_link.follow.columns": "עמודים שהוזזו עם הרצפה: {n}",
  "boundary_link.follow.columns_kept": "לא הוזזו, לא היה נשאר גובה לעמוד: {columns}",
- "boundary_link.follow.blocked": "הרצפה {slab} אינה יכולה לעקוב אחרי הקיר {wall}: קו המתאר שלה יהיה לא תקין"
+ "boundary_link.follow.blocked": "הרצפה {slab} אינה יכולה לעקוב אחרי הקיר {wall}: קו המתאר שלה יהיה לא תקין",
+ "boundary_link.follow.grouped": "לא הוזזו, חלק מקבוצה: {items}"
 }

@@ -127,7 +127,7 @@
  "xlw.offer_export": "Eksportuj do XLSX-a…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "Otwórz skoroszyt po eksporcie",
- "xlw.scope_not_extended": "Zastosowano, ale nowe wiersze nie zostały dodane do zakresu zaznaczenia.",
+ "xlw.scope_not_extended": "Zastosowano, ale nowe wiersze nie zostały dodane do zakresu zaznaczenia. Dodaj je do zaznaczenia i wyeksportuj ponownie.",
  "xlw.new_rows_not_in_book": "{n} nowych wierszy nie dodano do skoroszytu, wyeksportuj ponownie.",
  "xl.msg.row_already_created_as_x_export_again": "wiersz utworzono jako {}, wyeksportuj skoroszyt ponownie",
  "xlw.applied_not_refreshed": "Zastosowano, ale widok nie został odświeżony:",

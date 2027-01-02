@@ -100,10 +100,8 @@ pub fn family_block(ui: &mut egui::Ui, th: &Theme, c: &Catalog) {
                 match url {
                     Some(u) => {
                         let r = crate::ui_kit::link(ui, RichText::new(name).font(th.font(Role::BodyStrong)));
-                        if r.on_hover_text(c.t("brand.family.open")).clicked()
-                            && crate::update::open_url(u).is_err()
-                        {
-                            ui.ctx().copy_text(u.to_string());
+                        if r.on_hover_text(c.t("brand.family.open")).clicked() {
+                            crate::ui_kit::visit(ui.ctx(), u);
                         }
                     }
                     None => {

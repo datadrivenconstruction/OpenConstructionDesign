@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Đã lật: {n}",
  "opening_grips.flip.none": "Chọn một cửa đi hoặc cửa sổ để lật",
  "opening_grips.flip.fail": "Chưa lật: {why}",
- "opening_grips.overlap": "Sẽ chồng lên một ô mở khác"
+ "opening_grips.overlap": "Sẽ chồng lên một ô mở khác",
+ "opening_grips.space": "Giãn đều",
+ "opening_grips.space.no": "Chọn từ ba cửa đi hoặc cửa sổ trên cùng một tường, đủ chỗ giữa hai cửa ngoài cùng",
+ "opening_grips.flip.hint": "Phím cách: phía mở · F: phía bản lề",
+ "opening_grips.butts": "Tường {wall} tiếp vào tường này tại vị trí lỗ mở"
 }

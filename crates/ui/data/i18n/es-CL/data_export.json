@@ -53,5 +53,10 @@
  "data_export.info.scale": "Escala del mapa",
  "data_export.info.crs_code": "Código del SRC",
  "data_export.info.crs_name": "Nombre del SRC",
- "data_export.info.crs_vertical": "Datum vertical"
+ "data_export.info.crs_vertical": "Datum vertical",
+ "data_export.links_left": "Los modelos vinculados no están en el archivo: {names}",
+ "data_export.left.items": "No escrito: {what}",
+ "data_export.left.rebar": "Conjuntos de armadura no escritos: {n}",
+ "data_export.left.cut": "Corte no escrito: {what}",
+ "data_export.left.open": "Cuerpo no cerrado: {what}"
 }

@@ -139,10 +139,10 @@ fn read_and_plan(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> 
         )));
     }
     let mut pl = pl?;
-    drop(f);
     let mut head = [0u8; 4096];
     let got = std::fs::File::open(src).and_then(|mut f| std::io::Read::read(&mut f, &mut head)).unwrap_or(0);
-    pl.ours = super::import::written_here(&head[..got]);
+    pl.set_origin(&f, &head[..got]);
+    drop(f);
     if let Some(s) = sink {
         pl.spool = Some(Arc::new(s.finish().map_err(io)?));
     }
@@ -264,8 +264,11 @@ fn commit_policy_ctl(
     ctl: Option<&Arc<Progress>>,
 ) -> Result<ImportReport, ImportError> {
     let again = super::import::own_again(model, pl)?;
-    let mut rep = super::import::around(model, pl, |model| commit_batch(model, pl, policy, ctl))?;
+    let drawn = super::import::drawn(model)?;
+    let mut north = None;
+    let mut rep = super::import::around(model, pl, |model| commit_batch(model, pl, policy, ctl, drawn, &mut north))?;
     rep.warnings.extend(again);
+    rep.warnings.extend(north);
     Ok(rep)
 }
 
@@ -274,12 +277,15 @@ fn commit_batch(
     pl: &Plan,
     policy: ddc_model::source::Policy,
     ctl: Option<&Arc<Progress>>,
+    drawn: bool,
+    north: &mut Option<String>,
 ) -> Result<ImportReport, ImportError> {
-    let run = |model: &mut Model| {
+    let mut run = |model: &mut Model| {
         model.batch_walls_edit_bulk("wall_import_ifc", |db, snaps| {
             let sync = super::import::commit_with_ctl(db, snaps, pl, policy, ctl.map(|c| &**c))?;
-            super::import::apply_project_info(db, snaps, pl)?;
-            Ok(sync)
+            let left = super::import::apply_project_info(db, snaps, pl)?;
+            *north = super::import::apply_true_north(db, snaps, pl, drawn)?;
+            Ok((sync, left))
         })
     };
     // after the last element the model derives its tables (component bodies and more): that
@@ -303,9 +309,10 @@ fn commit_batch(
         }
         None => run(model),
     });
-    let sync = done.map_err(|e| ImportError::Model(e.to_string()))?;
+    let (sync, notes) = done.map_err(|e| ImportError::Model(e.to_string()))?;
     crate::ifc::laps::mark("c_tx_undo");
     let mut rep = pl.report.clone();
+    rep.warnings.extend(notes);
     sync.fill(&mut rep);
     Ok(rep)
 }

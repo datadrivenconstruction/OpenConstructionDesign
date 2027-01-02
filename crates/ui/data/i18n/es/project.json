@@ -20,6 +20,7 @@
  "project.locked_save.body": "“{name}” está abierto en otra ventana de OpenConstructionDesign, así que no se puede escribir. Ciérrelo allí o elija otro nombre.",
  "project.newer.title": "Archivo de una versión más reciente",
  "project.newer.body": "Este proyecto fue guardado por una versión más reciente de OpenConstructionDesign (formato {found}; esta versión lee hasta {supported}). Actualice el programa para abrirlo. El archivo no se ha modificado.",
+ "project.newer.page": "Este archivo se guardó con una versión más reciente. Recargue la página para abrirlo. El archivo no se ha modificado.",
  "project.damaged.title": "El archivo está dañado",
  "project.damaged.body": "No se pudo leer el proyecto: {detail}. El archivo no se ha modificado.",
  "project.damaged.prev": "Copia anterior: {name}, guardada el {date}. Se abre en solo lectura; Guardar pedirá un nuevo nombre.",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "¿Eliminar definitivamente las versiones seleccionadas? Seleccionadas: {n}. Pulse el botón de nuevo.",
  "project.kept_review.empty": "No hay versiones conservadas.",
  "project.kept_review.done": "Versiones conservadas eliminadas: {n}. Siguen ahí por estar en uso o modificadas: {left}.",
- "project.values_withdrawn": "Ya no se incluye ningún valor para: {fields}. Introduzca los suyos en Valores de diseño."
+ "project.values_withdrawn": "Ya no se incluye ningún valor para: {fields}. Introduzca los suyos en Valores de diseño.",
+ "project.rooms_not_counted": "No computan en las áreas por su nombre: {names}, {area} en total. Las versiones hasta la 2.1.5 las computaban. Para que una compute, añada una palabra a su nombre."
 }

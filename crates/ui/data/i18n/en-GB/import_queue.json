@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "Queued behind the running job: {n}",
- "import_queue.queue_full": "The queue is full, {n} files were not added",
+ "import_queue.queue_full": "The queue is full, {n} files were not added. Add the rest after these are imported.",
  "import_queue.changed": "{name} was updated after this project was made. Opened the previous project.",
  "import_queue.import_again": "Import again",
  "import_queue.kept": "The finished import is kept",

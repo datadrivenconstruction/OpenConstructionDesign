@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Code pages for legacy DXF/DWG files ($DWGCODEPAGE = ANSI_125x). Single-byte pages use the upper
 //! half 0x80..=0xFF (bytes undefined in a page map to the C1 control of the same value); indexes
-//! 8..=11 are the double-byte pages ANSI_932/936/949/950, decoded with `encoding_rs`.
+//! 8..=11 are the double-byte pages ANSI_932/936/949/950 and 12..=13 ANSI_874/1258, decoded with
+//! `encoding_rs`.
 
 const TABLES: [[u16; 128]; 8] = [
     [
@@ -132,8 +133,16 @@ pub(crate) fn page(name: &str) -> Option<usize> {
         936 => Some(DBCS_BASE + 1),
         949 => Some(DBCS_BASE + 2),
         950 => Some(DBCS_BASE + 3),
+        874 => Some(DBCS_BASE + 4),
+        1258 => Some(DBCS_BASE + 5),
         _ => None,
     }
+}
+
+/// Whether `b` is text of the double-byte page `idx`.
+pub(super) fn is_double_byte(b: &[u8], idx: usize) -> bool {
+    (DBCS_BASE..DBCS_BASE + 4).contains(&idx)
+        && dbcs(idx).is_some_and(|e| !e.decode_without_bom_handling(b).1)
 }
 
 fn dbcs(idx: usize) -> Option<&'static encoding_rs::Encoding> {
@@ -142,6 +151,8 @@ fn dbcs(idx: usize) -> Option<&'static encoding_rs::Encoding> {
         9 => Some(encoding_rs::GBK),
         10 => Some(encoding_rs::EUC_KR),
         11 => Some(encoding_rs::BIG5),
+        12 => Some(encoding_rs::WINDOWS_874),
+        13 => Some(encoding_rs::WINDOWS_1258),
         _ => None,
     }
 }

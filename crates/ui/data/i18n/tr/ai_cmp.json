@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "En iyi denge",
  "ai.cmp.show": "Göster",
  "ai.cmp.apply": "Uygula",
- "ai.cmp.apply_unavailable": "Bu seçenek henüz uygulanamaz",
+ "ai.cmp.apply_unavailable": "Bu seçenek henüz uygulanamaz. Yeni bir seçenek isteyin.",
  "ai.tab.options": "Seçenekler",
  "ai.cmp.discard": "Vazgeç",
  "ai.cmp.rejected": "Atıldı",

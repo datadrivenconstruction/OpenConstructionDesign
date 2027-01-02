@@ -3,5 +3,6 @@
  "spline.opt.spline_tip": "Spline fal: kattints a pontokra, amelyeken átmegy; Enter vagy Esc a befejezéshez",
  "spline.wt.three_points": "a spline falhoz három vagy több pont kell",
  "spline.wt.no_curtain": "a függönyfalnak nincs spline tengelye",
- "spline.wt.added": "spline fal hozzáadva"
+ "spline.wt.added": "spline fal hozzáadva",
+ "spline.wt.select_all": "A spline fal csak egészben módosítható: jelölje ki a fal minden darabját"
 }

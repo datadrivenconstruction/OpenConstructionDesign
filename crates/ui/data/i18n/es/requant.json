@@ -18,5 +18,7 @@
  "requant.recalc": "Recalcular",
  "requant.moved": "Elementos movidos: {n}",
  "requant.old.curtain": "Los muros cortina ya muestran las cifras nuevas; “Recalcular” muestra qué ha cambiado.",
+ "requant.old.steel": "Los elementos de acero ya muestran los pesos de las tablas de perfiles.",
+ "requant.old.steel_kept": "Los pesos del acero no se han recalculado y siguen siendo los de la versión anterior.",
  "requant.totals": "Totales antes y después"
 }

@@ -5,7 +5,7 @@
  "phui.current": "Bieżąca",
  "phui.current_tip": "Faza nowych elementów",
  "phui.delete_tip": "Usuń: elementy przechodzą do sąsiedniej fazy",
- "phui.delete_last": "Ostatniej fazy nie można usunąć",
+ "phui.delete_last": "Ostatniej fazy nie można usunąć. Najpierw dodaj inną fazę.",
  "phui.new_hint": "Nowa faza",
  "phui.name_needed": "Wpisz nazwę fazy",
  "phui.add": "Dodaj",

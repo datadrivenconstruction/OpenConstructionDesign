@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Network bodies by part for 3D: run and fittings by outer wall, insulation and lining as
-//! separate shells (the view draws them semi-transparent); section/elevation primitives.
+//! separate bodies; section/elevation primitives.
 //! The network is computed per system so the view rebuilds only the systems an edit touched.
 
 use std::collections::HashMap;
@@ -48,9 +48,67 @@ pub fn segments(s: Shape) -> usize {
     }
 }
 
-fn bodies(out: &mut Vec<MepBody>, run: i64, part: MepPart, s: &Section, p: &Piece) {
+/// Colour of the jacket over a run: the colour of the system, lighter and calmer than the run.
+pub fn jacket_rgb(system: [u8; 3]) -> [u8; 3] {
+    system.map(|c| ((u32::from(c) * 65 + 214 * 35 + 50) / 100) as u8)
+}
+
+/// Ends of the pieces of a network, to tell an end that goes on from one that stops at a
+/// component or in the open.
+struct Ends(HashMap<[i64; 3], Vec<V3>>);
+
+impl Ends {
+    const CELL: f64 = 0.01;
+
+    fn of<'a>(pieces: impl Iterator<Item = &'a Piece>) -> Ends {
+        let mut at: HashMap<[i64; 3], Vec<V3>> = HashMap::new();
+        for p in pieces {
+            let (a, b) = p.ends();
+            for q in [a, b] {
+                at.entry(Self::cell(q)).or_default().push(q);
+            }
+        }
+        Ends(at)
+    }
+
+    fn cell(p: V3) -> [i64; 3] {
+        [p.x, p.y, p.z].map(|c| (c / Self::CELL).floor() as i64)
+    }
+
+    /// Another piece ends at `p` too.
+    fn joined(&self, p: V3) -> bool {
+        let c = Self::cell(p);
+        let near = (0..27).flat_map(|k| self.0.get(&[c[0] + k % 3 - 1, c[1] + k / 3 % 3 - 1, c[2] + k / 9 - 1]).into_iter().flatten());
+        near.filter(|q| (**q - p).len() < 0.5 * Self::CELL).count() > 1
+    }
+
+    /// The path of the insulation and the lining of a straight: it stops short of an open end,
+    /// so the run shows there.
+    fn jacket(&self, s: &Section, p: &Piece, path: &[(V3, mep::Frame)]) -> Vec<(V3, mep::Frame)> {
+        let mut path = path.to_vec();
+        let &Piece::Straight { a, b, .. } = p else { return path };
+        let len = (b - a).len();
+        if len < 1e-9 {
+            return path;
+        }
+        let (w, h) = s.outer().wh();
+        let back = (b - a) * ((0.5 * w.max(h)).clamp(0.03, 0.08).min(0.25 * len) / len);
+        if !self.joined(a) {
+            path[0].0 = a + back;
+        }
+        if let Some(last) = path.last_mut().filter(|_| !self.joined(b)) {
+            last.0 = b - back;
+        }
+        path
+    }
+}
+
+fn bodies(out: &mut Vec<MepBody>, run: i64, part: MepPart, s: &Section, p: &Piece, ends: Option<&Ends>, n: usize) {
     let path = p.samples(8);
-    let n = segments(s.envelope());
+    let jacket = match ends {
+        Some(e) if s.insulation > 1e-6 || s.lining > 1e-6 => e.jacket(s, p, &path),
+        _ => path.clone(),
+    };
     out.push(MepBody {
         run,
         part,
@@ -60,14 +118,14 @@ fn bodies(out: &mut Vec<MepBody>, run: i64, part: MepPart, s: &Section, p: &Piec
         out.push(MepBody {
             run,
             part: MepPart::Insulation,
-            mesh: mep::sweep(s.envelope(), &path, n),
+            mesh: mep::sweep(s.envelope(), &jacket, n),
         });
     }
     if s.lining > 1e-6 && s.inner().valid() {
         out.push(MepBody {
             run,
             part: MepPart::Lining,
-            mesh: mep::sweep(s.inner(), &path, n),
+            mesh: mep::sweep(s.inner(), &jacket, n),
         });
     }
 }
@@ -112,7 +170,8 @@ impl Model {
     }
 
     /// Network bodies of a system (`None` means all systems) by part: straights and elbows by
-    /// outer wall, tee/cross branches and caps, transitions; insulation and lining as shells.
+    /// outer wall, tee/cross branches and caps, transitions; insulation and lining as bodies of
+    /// their own that stop short of a component or an open end.
     pub fn mep_bodies(&self, system: Option<i64>) -> Result<Vec<MepBody>, Error> {
         self.mep_bodies_with(system, &self.component_ports(None)?)
     }
@@ -124,14 +183,24 @@ impl Model {
         system: Option<i64>,
         ports: &[WorldPort],
     ) -> Result<Vec<MepBody>, Error> {
+        self.mep_bodies_by(system, ports, segments)
+    }
+
+    /// [`Model::mep_bodies`] for a drawing: round enough that no line runs along a pipe.
+    pub(crate) fn mep_bodies_drawn(&self) -> Result<Vec<MepBody>, Error> {
+        self.mep_bodies_by(None, &self.component_ports(None)?, |s| segments(s).max(32))
+    }
+
+    fn mep_bodies_by(&self, system: Option<i64>, ports: &[WorldPort], round: fn(Shape) -> usize) -> Result<Vec<MepBody>, Error> {
         let net = self.mep_network_with(system, ports)?;
+        let ends = Ends::of(net.pieces.iter().chain(&net.fitting_pieces).map(|(_, p, _)| p));
         let mut out = vec![];
         for (run, p, s) in &net.pieces {
             let part = match p {
                 Piece::Elbow { .. } => MepPart::Fitting(FittingKind::Elbow),
                 Piece::Straight { .. } => MepPart::Run,
             };
-            bodies(&mut out, *run, part, s, p);
+            bodies(&mut out, *run, part, s, p, Some(&ends), round(s.envelope()));
         }
         let mut at: HashMap<(i64, i64, i64), Vec<usize>> = HashMap::new();
         for (i, f) in net.fittings.iter().enumerate() {
@@ -147,7 +216,7 @@ impl Model {
                 .map(|&i| &net.fittings[i])
                 .find(|f| f.runs.contains(run))
                 .map_or(FittingKind::Tee, |f| f.kind.clone());
-            bodies(&mut out, *run, MepPart::Fitting(kind), s, p);
+            bodies(&mut out, *run, MepPart::Fitting(kind), s, p, None, round(s.envelope()));
         }
         for (i, m) in &net.fitting_meshes {
             let f = &net.fittings[*i];
@@ -438,6 +507,37 @@ mod tests {
             .count();
         assert_eq!(cuts, 2, "wall ring + insulation ring");
         assert!(pr.iter().any(|p| matches!(p, ViewPrim::Edge { .. })));
+    }
+
+    #[test]
+    fn insulation_stops_short_of_an_open_end_and_goes_through_a_bend() {
+        let (mut m, l, _) = model();
+        let s = m.add_mep_system("Heating", SystemKind::ColdWater).unwrap();
+        let mut sec = Section::new(Domain::Pipe, Shape::Round { d: 0.1 });
+        sec.insulation = 0.04;
+        let at = vec![(0., 0., 3.), (5., 0., 3.), (5., 4., 3.)];
+        m.add_mep_run(&RunSpec::new(s, l, sec, at)).unwrap();
+        let parts = m.mep_bodies(None).unwrap();
+        let span = |want: fn(&MepPart) -> bool, c: fn(&V3) -> f64| {
+            let of = parts.iter().filter(|b| want(&b.part)).flat_map(|b| b.mesh.positions.iter()).map(c);
+            of.fold((f64::MAX, f64::MIN), |a, x| (a.0.min(x), a.1.max(x)))
+        };
+        let (pipe, jacket) = (|p: &MepPart| *p == MepPart::Run, |p: &MepPart| *p == MepPart::Insulation);
+        // both open ends show 5 cm of pipe
+        assert!((span(pipe, |p| p.x).0).abs() < 1e-9 && (span(jacket, |p| p.x).0 - 0.05).abs() < 1e-9);
+        assert!((span(pipe, |p| p.y).1 - 4.0).abs() < 1e-9 && (span(jacket, |p| p.y).1 - 3.95).abs() < 1e-9);
+        // no gap at the bend: each jacket of a straight ends where its pipe does
+        let meshes = |want: fn(&MepPart) -> bool| parts.iter().filter(move |b| want(&b.part)).map(|b| &b.mesh);
+        let first = meshes(pipe).next().unwrap().positions.iter().map(|p| p.x).fold(f64::MIN, f64::max);
+        let over = meshes(jacket).next().unwrap().positions.iter().map(|p| p.x).fold(f64::MIN, f64::max);
+        assert!((first - over).abs() < 1e-9, "{first} {over}");
+        assert_eq!(meshes(jacket).count(), 3, "two straights and the bend");
+    }
+
+    #[test]
+    fn the_jacket_keeps_the_hue_of_its_system() {
+        let j = jacket_rgb([200, 40, 40]);
+        assert!(j[0] > j[1] + 80 && j[1] == j[2] && j[1] > 40, "{j:?}");
     }
 
     #[test]

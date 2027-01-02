@@ -221,6 +221,7 @@ fn offers() -> Vec<ReqOffer> {
             rep: Box::new(ddc_io::ids::Report {
                 title: String::new(),
                 elements: 0,
+                unread: vec![],
                 specs: vec![],
             }),
             source: "client.ids".to_string(),

@@ -29,12 +29,15 @@ use ddc_ui::widgets::TextField;
 struct St {
     tabs: bool,
     tile: bool,
+    split: bool,
     sync: bool,
     /// Selection seen last frame (sync reacts to a change).
     last_sel: Vec<Sel>,
     /// Plan and 3D rectangles drawn last frame; `NOTHING` when not shown.
     plan: Option<egui::Rect>,
     d3: Option<egui::Rect>,
+    /// The preview beside an assistant tab was a rail last frame.
+    preview_folded: bool,
     goto: GotoUi,
 }
 
@@ -70,12 +73,58 @@ pub fn sync_on() -> bool {
     with(|s| s.sync)
 }
 
+/// The workspace itself splits the view area, plan on the left (from `panel_views`).
+pub(crate) fn note_split(on: bool) {
+    with(|s| s.split = on);
+}
+
+/// Two views share the area: the plan and the one beside it.
+pub(crate) fn halves() -> bool {
+    with(|s| s.tile || s.split)
+}
+
+/// An open section stands beside the plan, not over it, as `panel_views` lays them out.
+pub(crate) fn section_beside_plan(a: &EditorApp) -> bool {
+    !a.view3d && !a.panes.on && with(|s| s.tile || s.split)
+}
+
 /// Where the plan and the 3D view were drawn this frame (from `panel_views`).
 pub fn note_rects(plan: egui::Rect, d3: egui::Rect) {
     with(|s| {
         s.plan = plan.is_positive().then_some(plan);
         s.d3 = d3.is_positive().then_some(d3);
     });
+}
+
+/// Whether the preview beside an assistant tab had room this frame (from `panel_views`).
+pub(crate) fn note_preview(shown: bool) {
+    with(|s| s.preview_folded = !shown);
+}
+
+/// 3D is on screen, as `panel_views` decides it: the preview of an assistant tab in place of the
+/// view under it, a pane, the 3D view itself or its half of a split.
+pub(crate) fn shows_3d(a: &EditorApp) -> bool {
+    use crate::ai::ui::modes::{base_of, preview_over, Preview};
+    let base = base_of(a);
+    if let Some(p) = preview_over(base) {
+        return p == Preview::D3 && !with(|s| s.preview_folded);
+    }
+    if base.sheet.is_some() || base.drafting.is_some() {
+        return false;
+    }
+    if a.panes.on {
+        return a.panes.shows_3d();
+    }
+    a.view3d || with(|s| s.plan.is_some() && s.d3.is_some())
+}
+
+/// What is picked in 3D while 3D is on screen: a hidden view keeps the pick it was left with.
+pub(crate) fn sel_3d(a: &EditorApp) -> &[crate::edit3d::pick::Target] {
+    if shows_3d(a) {
+        &a.view.e3.sel
+    } else {
+        &[]
+    }
 }
 
 /// A plan is on screen.
@@ -106,11 +155,18 @@ fn h_tile(a: &mut EditorApp) {
         a.workspace().views,
         ddc_ui::workspace::ViewArrangement::SplitPlan3d { .. }
     );
+    // a sheet, a drafting view or the view panes take the whole area: the press shows the views
+    let covered = a.panes.on || crate::sheet_view::active().is_some() || crate::drafting_view::active().is_some();
+    if covered {
+        a.panes.on = false;
+        crate::sheet_view::deactivate();
+        crate::drafting_view::deactivate();
+    }
     if split_layout && !tiled() {
         return say(a, "view_cmds.tile.layout");
     }
     let on = with(|s| {
-        s.tile = !s.tile;
+        s.tile = covered || !s.tile;
         s.tile
     });
     // the plan pane changes size: frame the model now and again at the new pane size if cut
@@ -161,7 +217,9 @@ fn h_zoom_sel(a: &mut EditorApp) {
         return say(a, "v3d.msg.no_sel");
     }
     if a.view3d {
-        if selection_box(a).is_some() {
+        if let Some(why) = a.selection_hidden_3d() {
+            a.ed.say(crate::status::Severity::Info, why);
+        } else if selection_box(a).is_some() {
             a.run("view.zoom_sel_3d");
         } else {
             say(a, "cmd_buttons.zoom_sel.no_shape");
@@ -232,9 +290,37 @@ pub(crate) fn plan_on_screen(a: &EditorApp) -> bool {
     }
 }
 
+/// Tools whose clicks are points of the plan or of 3D: a section gives them none.
+pub(crate) const NEEDS_PLAN_POINT: &[&str] = &[
+    "mod.rotate",
+    "mod.mirror",
+    "mod.mirror_draw",
+    "mod.array",
+    "mod.offset",
+    "mod.trim",
+    "mod.extend",
+    "mod.split",
+    "mod.divide",
+    "mod.align",
+    "mod.scale",
+    "mod.distribute",
+    "mod.match_type",
+    "mod.match",
+    "mod.group_place",
+    "edit.paste",
+];
+
 /// The views command `id` works in, by name, when none of them is shown: it would act on a view
 /// hidden behind the open one.
 pub(crate) fn not_here(a: &EditorApp, id: &str) -> Option<String> {
+    // several selected are matched to the first one at once, without a click
+    let at_once = id == "mod.match" && a.ed.selection.len() > 1
+        // copied notes go into any 2D view
+        || id == "edit.paste" && crate::clip_tools::notes_view(a).is_some();
+    if NEEDS_PLAN_POINT.contains(&id) && !at_once {
+        let blind = matches!(view_tabs(a).1, ViewTab::Section(_)) && !plan_on_screen(a);
+        return blind.then(|| format!("{}, {}", crate::tr("view_cmds.goto.kind.plan", &[]), crate::tr("view_cmds.goto.kind.3d", &[])));
+    }
     let kinds: &[&str] = match id {
         "view.underlay" => &["view_cmds.goto.kind.plan"],
         "view.zoom_sel" => &["view_cmds.goto.kind.plan", "view_cmds.goto.kind.3d"],
@@ -243,6 +329,16 @@ pub(crate) fn not_here(a: &EditorApp, id: &str) -> Option<String> {
         }
         _ => return None,
     };
+    none_shown(a, kinds)
+}
+
+/// `name` is drawn in the plan and in 3D, and neither is on screen: what to say.
+pub(crate) fn unseen_here(a: &EditorApp, name: &str) -> Option<String> {
+    let views = none_shown(a, &["view_cmds.goto.kind.plan", "view_cmds.goto.kind.3d"])?;
+    Some(crate::tr("view_cmds.not_here", &[("name", name), ("views", &views)]))
+}
+
+fn none_shown(a: &EditorApp, kinds: &[&str]) -> Option<String> {
     let ok = match view_tabs(a).1 {
         ViewTab::Sheet(_) | ViewTab::Drafting(_) => false,
         ViewTab::Plan => true,
@@ -295,7 +391,8 @@ fn viewpoint(a: &EditorApp) -> Option<(V2, V2)> {
         let (sy, cy) = c.yaw.sin_cos();
         // the camera looks against `back()`; its yaw gives the horizontal part even top-down
         let dir = v2(-f64::from(cy), -f64::from(sy));
-        return Some((v2(f64::from(c.target.x), f64::from(c.target.y)), dir));
+        let [x, y, _] = a.ed.scene_origin().to_world(c.target);
+        return Some((v2(x, y), dir));
     }
     if let Some(s) = a.section.and_then(|id| a.ed.view_spec(id)) {
         // across the open section: through the middle of its depth, looking along its line
@@ -364,12 +461,15 @@ pub(crate) fn section_through(
 
 // ---------- selection sync ----------
 
-/// Bounding box of the selection in the 3D scene (world metres), every selected range.
+/// Bounding box of the selection in the 3D scene (from its origin), every selected range.
 pub(crate) fn selection_box(a: &EditorApp) -> Option<ddc_render::Aabb> {
-    a.scene
-        .bounds_of_set(&a.ed.highlight_all())
-        // picks without a scene element range (solids, columns, forms) frame by their bodies
-        .or_else(|| a.view.e3.sel_aabb().filter(|_| a.view3d))
+    let ranges = a.ed.highlight_all();
+    // the bodies picked in 3D are of the selection only while 3D is on screen
+    if a.view3d {
+        crate::view3d::box_of(a, &ranges)
+    } else {
+        a.scene.bounds_of_set(&ranges)
+    }
 }
 
 /// The one level all selected elements are on, when it is not the shown one.
@@ -406,8 +506,8 @@ fn sync(a: &mut EditorApp, pointer: Option<egui::Pos2>) {
         }
         match selection_box(a) {
             Some(b) => {
-                let lo = v2(f64::from(b.min.x), f64::from(b.min.y));
-                let hi = v2(f64::from(b.max.x), f64::from(b.max.y));
+                let o = a.ed.scene_origin();
+                let [lo, hi] = [b.min, b.max].map(|p| o.to_world(p)).map(|p| v2(p[0], p[1]));
                 a.plan.center = (lo + hi) * 0.5;
                 a.plan.scale = crate::open::first_view::scale_for(lo, hi);
             }
@@ -419,7 +519,7 @@ fn sync(a: &mut EditorApp, pointer: Option<egui::Pos2>) {
     if d3.is_some() && !inside(d3) {
         if let Some(b) = selection_box(a) {
             let aspect = a.view.nav.aspect;
-            a.view.nav.walk = None;
+            a.view.nav.end_walk(&mut a.view.camera);
             a.view.nav.fit_animated(&mut a.view.camera, Some(b), aspect);
         }
     }
@@ -582,7 +682,7 @@ fn goto_body(
         empty_note(ui, c.t("view_cmds.goto.none"), Some(c.t("view_cmds.goto.none_hint").as_str()));
     } else {
         let row_h = ui.text_style_height(&egui::TextStyle::Body) + 2.0 * space::XS;
-        let height = (ui.available_height() - space::XXXL).max(row_h * 3.0);
+        let height = (ui.available_height() - crate::ui_kit::footer_room(ui)).max(row_h * 3.0);
         egui::ScrollArea::vertical()
             .id_salt("cmd1.goto.list")
             .auto_shrink([false, false])
@@ -808,6 +908,47 @@ mod tests {
         assert!(!a.view3d && a.section.is_some(), "the new section is opened");
     }
 
+    /// Far from zero the 3D scene has an origin of its own; sections and plans stay in the world.
+    #[test]
+    fn a_far_model_is_cut_and_framed_where_it_stands() {
+        let mut a = app();
+        wall(&mut a, 500_000.0, 0.0, 500_008.0, 0.0);
+        a.ed.plan_origin = crate::scene_origin::SceneOrigin { x: 500_000.0, y: 0.0, z: 0.0 };
+        a.scene = a.ed.scene_all();
+        note_rects(
+            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 300.0)),
+            egui::Rect::NOTHING,
+        );
+        a.run("view.sync_sel");
+        a.ed.selection = vec![Sel::Wall(a.ed.walls[0].id)];
+        assert!(selection_box(&a).unwrap().max.x < 10.0, "the scene is near its origin");
+        sync(&mut a, None);
+        assert!((a.plan.center - v2(500_004.0, 0.0)).len() < 0.5, "{:?}", a.plan.center);
+
+        a.view3d = true;
+        a.view.camera.target = ddc_render::glam::Vec3::new(3.0, 0.0, 1.0);
+        a.view.camera.yaw = std::f32::consts::PI;
+        assert!(a.run("view.section_here"));
+        let (_, s) = a.ed.views.last().cloned().unwrap();
+        let (p, q) = crate::editor::sec::ends(&s);
+        assert!((((p + q) * 0.5).x - 500_003.0).abs() < 1e-3, "{s:?}");
+    }
+
+    #[test]
+    fn tiling_brings_the_views_out_from_under_a_sheet_and_the_panes() {
+        let mut a = app();
+        let sheet = a.ed.model.add_sheet(&ddc_model::SheetDef::new("A-1", "Plan")).unwrap();
+        assert!(a.run("view.tile"));
+        crate::sheet_view::open(sheet);
+        assert!(a.run("view.tile"));
+        assert!(crate::sheet_view::active().is_none() && tiled(), "shown, not switched off unseen");
+        a.panes.on = true;
+        assert!(a.run("view.tile"));
+        assert!(!a.panes.on && tiled());
+        assert!(a.run("view.tile"));
+        assert!(!tiled(), "in sight it goes off");
+    }
+
     #[test]
     fn goto_lists_every_view_filters_and_opens() {
         let mut a = app();
@@ -884,6 +1025,55 @@ mod tests {
         (a, id)
     }
 
+    /// In a section Move and Copy start there; a tool that needs a plan point says where it works
+    /// and arms nothing behind the section.
+    #[test]
+    fn modify_buttons_in_a_section_work_there_or_say_where() {
+        let (mut a, _) = room_app();
+        a.section = Some(1);
+        let wall = Sel::Wall(a.ed.walls[0].id);
+        a.ed.selection = vec![wall];
+        for cmd in NEEDS_PLAN_POINT {
+            a.ed.status = None;
+            assert!(a.run(cmd), "{cmd}");
+            let said = a.ed.status.clone().unwrap_or_default();
+            assert!(said.ends_with(&not_here(&a, cmd).unwrap()), "{cmd}: {said}");
+            assert_eq!((a.active_command(), a.ed.selection.clone()), (None, vec![wall]), "{cmd}");
+            assert!(!a.ed.tool_armed() && crate::clip_tools::armed_command(&a.ed).is_none(), "{cmd}");
+        }
+        for (cmd, tool) in [("mod.move", "move"), ("mod.copy", "copy")] {
+            assert!(a.run(cmd));
+            assert_eq!(a.active_command(), Some(cmd));
+            assert_eq!(a.step_hint(), Some((tool.into(), "first".into())));
+            assert!(a.sview.takes_value() && !crate::interact::sessions::modify::running(&a.ed));
+        }
+        a.run("view.zoom_fit");
+        assert_eq!(a.active_command(), Some("mod.copy"), "a zoom keeps the tool");
+        a.section = Some(2);
+        a.sync_level_tool();
+        assert!(!a.sview.takes_value(), "another section");
+        // the same in a pane of the split screen
+        use crate::view_panes::Src;
+        (a.section, a.panes.on) = (None, true);
+        a.panes.focus(Src::View(1));
+        let slot = a.panes.active;
+        a.panes.sviews_mut()[slot].start_shift(&mut a.ed, 1, false);
+        a.sync_level_tool();
+        assert!(a.typed_view().takes_value(), "digits and signs belong to the pane");
+        assert_eq!(a.active_command(), Some("mod.move"));
+        assert_eq!(a.step_hint(), Some(("move".into(), "first".into())));
+        a.panes.focus(Src::Plan(a.ed.level));
+        a.sync_level_tool();
+        assert!(!a.panes.sviews()[slot].takes_value(), "another pane");
+        a.panes.on = false;
+        a.section = Some(2);
+        // beside the plan they are the plan's tools
+        let r = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(100.0, 100.0));
+        note_rects(r, egui::Rect::NOTHING);
+        assert!(a.run("mod.rotate") && crate::interact::sessions::modify::running(&a.ed));
+        note_rects(egui::Rect::NOTHING, egui::Rect::NOTHING);
+    }
+
     /// Over a sheet, and in a section without the plan beside it, a view tool leaves the hidden
     /// view alone and says once where it works.
     #[test]
@@ -947,6 +1137,30 @@ mod tests {
         assert!((a.plan.center - (lo + hi) * 0.5).len() < 0.5, "{:?}", a.plan.center);
         assert!(a.plan.scale > 10.0, "the room fills the view: {}", a.plan.scale);
         assert_ne!(a.ed.status.as_deref(), Some(crate::tr("v3d.msg.no_sel", &[]).as_str()));
+    }
+
+    /// 3 m in 17 risers: the run is 16 x (0.63 - 6 / 17) = 4.43294 m. A ramp up 0.5 m at 1:12 runs 6 m.
+    #[test]
+    fn zoom_sel_and_a_warning_frame_a_stair_and_a_ramp() {
+        let mut a = app();
+        let (lv, z) = (a.ed.level, a.ed.elevation);
+        let top = a.ed.model.add_level("Upper", z + 9.0).unwrap();
+        let s = ddc_model::StairSpec { top_offset: -6.0, ..ddc_model::StairSpec::straight(lv, top, (100.0, 50.0), 0.0) };
+        let stair = a.ed.model.add_stair(&s).unwrap();
+        let mut r = ddc_model::RampSpec::new(lv, None, vec![(200.0, 50.0), (206.0, 50.0)]);
+        r.top_offset = 0.5;
+        let ramp = a.ed.model.add_ramp(&r).unwrap();
+        a.ed.reload().unwrap();
+        let run = 16.0 * (0.63 - 6.0 / 17.0);
+        a.ed.selection = vec![crate::editor::structx::sel("stair", stair).unwrap()];
+        assert!(a.run("view.zoom_sel"));
+        let c = a.plan.center;
+        assert!((c.x - (100.0 + run / 2.0)).abs() < 1e-6 && (c.y - 50.0).abs() < 0.61, "{c:?}");
+        assert!((a.plan.scale - 600.0 / run).abs() < 1e-6, "{}", a.plan.scale);
+        a.show_warning("ramp", ramp);
+        assert!((a.plan.center - v2(203.0, 50.0)).len() < 1e-6, "{:?}", a.plan.center);
+        a.show_warning("stair", stair);
+        assert!((a.plan.center.x - c.x).abs() < 1e-6, "{:?}", a.plan.center);
     }
 
     #[test]

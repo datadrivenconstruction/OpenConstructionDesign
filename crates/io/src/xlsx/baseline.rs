@@ -15,6 +15,7 @@ use rust_xlsxwriter::Workbook;
 
 use super::export::V;
 use super::extra::XCol;
+use super::retaken::{self, Gens};
 use super::{Col, BASELINE};
 
 /// Keys of a block that only lists ids (written after the export, see `id_write`).
@@ -74,9 +75,25 @@ thread_local! {
     static CAPTURE: RefCell<Vec<Block>> = const { RefCell::new(Vec::new()) };
 }
 
+type Stamp = (Gens, Vec<(&'static str, &'static str)>);
+
+thread_local! {
+    static STAMP: RefCell<Option<Stamp>> = const { RefCell::new(None) };
+}
+
 /// Starts collecting the sheets of one export.
 pub(crate) fn begin() {
     CAPTURE.with(|c| c.borrow_mut().clear());
+    STAMP.with(|s| *s.borrow_mut() = None);
+}
+
+/// Has the baseline note which element held each number; `fams`: (sheet, table) of family sheets.
+pub(crate) fn stamp(gens: Gens, fams: Vec<(&'static str, &'static str)>) {
+    STAMP.with(|s| *s.borrow_mut() = Some((gens, fams)));
+}
+
+fn table_of<'a>(sheet: &str, fams: &[(&str, &'a str)]) -> Option<&'a str> {
+    retaken::table(sheet).or_else(|| fams.iter().find(|f| f.0 == sheet).map(|f| f.1))
 }
 
 /// Notes a sheet whose first column is the element id; other sheets are not compared.
@@ -435,8 +452,14 @@ pub(crate) fn write(wb: &mut Workbook) -> Result<(), String> {
     let err = |e: rust_xlsxwriter::XlsxError| e.to_string();
     let ws = wb.add_worksheet();
     ws.set_name(BASELINE).map_err(err)?;
+    let stamp = STAMP.with(|s| s.borrow_mut().take());
     let mut r = 0u32;
     for b in &blocks {
+        let noted = stamp.as_ref().and_then(|(g, fams)| Some((g, table_of(&b.sheet, fams)?)));
+        let last = 2 + b.keys.len() as u16;
+        if noted.is_some() {
+            ws.write_string(r, last, retaken::KEY).map_err(err)?;
+        }
         ws.write_string(r, 0, "#").map_err(err)?;
         ws.write_string(r, 1, &b.sheet).map_err(err)?;
         for (j, k) in b.keys.iter().enumerate() {
@@ -465,6 +488,10 @@ pub(crate) fn write(wb: &mut Workbook) -> Result<(), String> {
                 }
                 .map_err(err)?;
             }
+            if let Some((gens, table)) = noted {
+                let n = gens.get(&(table.to_string(), *id)).copied().unwrap_or(0);
+                ws.write_string(r, last, format!("{table}:{n}")).map_err(err)?;
+            }
             r += 1;
         }
     }
@@ -482,9 +509,32 @@ struct SheetBase {
 #[derive(Default)]
 pub(crate) struct Base {
     sheets: HashMap<String, SheetBase>,
+    /// Rows forgotten because another element holds their number, with the reason.
+    gone: HashMap<(String, i64), String>,
 }
 
 impl Base {
+    /// Forgets the rows whose number another element holds now: without them nothing is deleted.
+    pub(crate) fn forget_retaken(&mut self, now: &Gens, fams: &[(&str, &str)]) {
+        for (sheet, sb) in &mut self.sheets {
+            let Some(table) = table_of(sheet, fams) else { continue };
+            let at = sb.keys.iter().position(|k| k == retaken::KEY);
+            let gone: Vec<(i64, String)> = sb
+                .rows
+                .iter()
+                .filter_map(|(&id, v)| Some((id, retaken::why(table, id, at.and_then(|i| v.get(i)), now)?)))
+                .collect();
+            for (id, why) in gone {
+                sb.rows.remove(&id);
+                self.gone.insert((sheet.clone(), id), why);
+            }
+        }
+    }
+
+    pub(crate) fn gone(&self, sheet: &str, id: i64) -> Option<&str> {
+        self.gone.get(&(sheet.to_string(), id)).map(String::as_str)
+    }
+
     /// Sheets the export wrote with element rows.
     pub(crate) fn sheet_names(&self) -> impl Iterator<Item = &str> {
         self.sheets.keys().map(String::as_str)
@@ -541,7 +591,8 @@ pub(crate) fn read<RS: Read + Seek>(wb: &mut Xlsx<RS>) -> Option<Base> {
                     .collect();
                 // an id-only block of a sheet already read: ids written into the book in place
                 // after the export (`id_write`); its rows join the sheet, their values unknown
-                let joins = keys == [ID_ONLY] && base.sheets.contains_key(&name);
+                let only_ids = keys == [ID_ONLY] || keys == [ID_ONLY, retaken::KEY];
+                let joins = only_ids && base.sheets.contains_key(&name);
                 if !joins {
                     base.sheets.insert(
                         name.clone(),

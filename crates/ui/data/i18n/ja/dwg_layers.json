@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "{row} 行目: 図面の部分 {part} はありません",
  "dwg_layers.err.value": "{part}: 名前、色、太さのいずれかを読み取れません",
  "cmd.view.dwg_layers": "DWG 画層…",
- "cmd.view.dwg_layers.desc": "DWG 図面の各部分の画層名と線の太さを設定します。"
+ "cmd.view.dwg_layers.desc": "DWG 図面の各部分の画層名と線の太さを設定します。",
+ "dwg_layers.by_category": "カテゴリ別",
+ "dwg_layers.by_category_note": "名前が空の場合は図面の部分の画層のままです。ここでは灰色の塗りつぶしの濃さは変わりません。",
+ "dwg_layers.col.category": "カテゴリ",
+ "dwg_layers.band.cut": "{category}（切断）",
+ "dwg_layers.band.view": "{category}（見えがかり）",
+ "dwg_layers.presets": "用意された表:",
+ "dwg_layers.preset.category": "カテゴリ別",
+ "dwg_layers.preset.weight": "線の太さ別",
+ "dwg_layers.links_left": "リンクしたモデルは、形状としても参照としても DWG に書き出されません: {names}"
 }

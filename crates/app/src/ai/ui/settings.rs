@@ -7,6 +7,7 @@ use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use super::kit::{self, space, Button, Dialog, DialogSize};
 use super::{connect, keys, logic, simple, Action, Cx, PanelUi};
+use crate::ai::access::{self, Kind};
 use crate::ai::{validate, AiError};
 use ddc_ai::gateway::ModelInfo;
 use ddc_ai::{
@@ -966,7 +967,7 @@ fn row_tip(ui: &mut Ui, cx: &Cx<'_>, label: &str, tip: Option<&str>, add: impl F
                 r.on_hover_text(t);
             }
         } else if let Some(add) = add.take() {
-            add(ui);
+            ddc_ui::widgets::field::in_row_named(label, || add(ui));
         }
     });
 }
@@ -1380,7 +1381,7 @@ fn connections(
             let names: Vec<String> = s.draft.iter().map(|p| p.name.clone()).collect();
             let refs: Vec<&str> = names.iter().map(String::as_str).collect();
             let mut i = s.sel;
-            if pick(ui, cx, "ddc.ai.settings_profile", &mut i, &refs, 0.5) {
+            if ddc_ui::widgets::field::in_row_named(&cat.t("ai.simple.provider"), || pick(ui, cx, "ddc.ai.settings_profile", &mut i, &refs, 0.5)) {
                 s.commit_form();
                 s.sel = i;
                 s.load_form();
@@ -1742,6 +1743,19 @@ fn pictures(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) 
     kit::caption(ui, th, &cat.t("ai.pictures.kept"));
 }
 
+fn access(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+    let (th, cat, m) = (cx.th, cx.cat, &cx.ed.model);
+    kit::section_title(ui, th, &cat.t("ai.access.title"));
+    kit::caption(ui, th, &cat.t("ai.access.hint"));
+    let now = access::shown(m);
+    for k in Kind::ALL {
+        let mut on = now.allows(k);
+        if kit::checkbox(ui, th, &mut on, &access::name(k, &|t| cat.t(t))).changed() {
+            acts.push(Action::Access(k, on));
+        }
+    }
+}
+
 fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat, m) = (cx.th, cx.cat, &cx.ed.model);
     if kit::checkbox(ui, th, &mut s.local_only, &cat.t("ai.settings.local_only")).changed() {
@@ -1753,6 +1767,7 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     }
     kit::caption(ui, th, &cat.t("ai.consent.snapshots_hint"));
     pictures(ui, s, cx, acts);
+    access(ui, cx, acts);
     // the everyday choices stay in view, the fine tuning is one click away
     ddc_ui::widgets::Collapsing::new(
         egui::RichText::new(cat.t("ai.settings.advanced"))

@@ -1108,7 +1108,7 @@ fn is_frame(kind: &str) -> bool {
 pub(super) fn sections_through_stairs(d: &PlanView, c: [f64; 4], defs: &[(i64, SectionSpec)]) -> Vec<(i64, SectionSpec)> {
     let mut by: BTreeMap<i64, [f64; 4]> = BTreeMap::new();
     for p in &d.prims {
-        if let ViewPrim::Edge { table: "stair", element, a, b, .. } = p {
+        if let ViewPrim::Edge { table: "stair", element, class: LineClass::Projection | LineClass::Overhead | LineClass::Beyond, a, b } = p {
             let e = by.entry(*element).or_insert([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY]);
             for q in [a, b] {
                 *e = [e[0].min(q.0), e[1].min(q.1), e[2].max(q.0), e[3].max(q.1)];

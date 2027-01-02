@@ -315,7 +315,7 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
                     let names: Vec<&str> = std::iter::once(none.as_str()).chain(packs.iter().map(|p| p.name.as_str())).collect();
                     let items = names;
                     let mut at = packs.iter().position(|p| p.id == dlg.pack).map_or(0, |i| i + 1);
-                    ddc_ui::widgets::dropdown(ui, th, "doc_pack", &mut at, &items, None);
+                    ddc_ui::widgets::field::dropdown_named(ui, th, &c.t("doctext.pack"), "doc_pack", &mut at, &items, None);
                     dlg.pack = at.checked_sub(1).and_then(|i| packs.get(i)).map_or_else(String::new, |p| p.id.clone());
                     ui.add_enabled_ui(!dlg.pack.is_empty(), |ui| {
                         let r = kit::secondary_button(ui, c.t("doctext.pack.apply"));

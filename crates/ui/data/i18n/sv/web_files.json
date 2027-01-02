@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} finns i mappen för hämtade filer. Behåll den: filen är ditt projekt.",
+ "web_files.saved": "{name} har lämnats till webbläsaren för hämtning. Behåll filen: den är ditt projekt.",
  "web_files.opened": "Öppnad: {name}",
  "web_files.read_failed": "{name} kunde inte läsas: {why}",
  "web_files.too_big": "{name} är {size} MB, webbläsaren tar högst {max} MB. Öppna den i skrivbordsprogrammet.",
@@ -12,5 +12,7 @@
  "web_files.original.new": "En ny IFC-fil skrivs från projektet. Det som originalet innehåller men inte projektet finns inte med i den.",
  "web_files.original.missing": "Sidan har inte originalet {name} till hands. Välj det så skrivs dina ändringar i det.",
  "web_files.original.other": "{name} är inte filen som projektet öppnades från, eller så har den ändrats sedan dess.",
- "web_files.original.cannot": "De här ändringarna kan inte skrivas i {name}."
+ "web_files.original.cannot": "De här ändringarna kan inte skrivas i {name}. Spara dem som en ny fil.",
+ "web_files.only_desktop": "I skrivbordsprogrammet. Klicka för att ladda ner.",
+ "web_files.only_desktop_ribbon": "I skrivbordsprogrammet."
 }

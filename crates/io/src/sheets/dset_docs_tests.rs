@@ -490,6 +490,21 @@ fn an_enlarged_stair_has_its_risers_and_the_section_line() {
     assert!(super::dset_content::sections_through_stairs(&d, [10.0, 0.0, 14.0, 4.0], &defs).is_empty(), "no stair there");
 }
 
+/// A tread of 0.9 m fits no riser: the enlarged plan is still drawn, without a note or a section.
+#[test]
+fn an_enlarged_stair_that_cannot_be_built_does_not_stop_the_sheet() {
+    let (m, _, _) = sample(Sample::Office, Stage::Construction);
+    let lv = super::dset::tag_levels(&m).unwrap()[0];
+    m.sql().execute("UPDATE stair SET tread=0.9", []).unwrap();
+    assert!(m.cut_warnings().unwrap().iter().any(|w| w.table == "stair"));
+    let d = super::dset::raw_plan(&m, lv).unwrap();
+    assert!(d.count(|p| matches!(p, ViewPrim::Edge { table: "stair", class: ddc_model::LineClass::Unbuilt, .. })) >= 6);
+    let mut dr = super::dset_draft::Draft::new(lv, 50.0, super::LengthUnits::Metric);
+    super::dset_draft::stair_sizes(&m, lv, [-3.0, 4.0, 6.0, 15.0], &d, &mut dr, &|k| k.to_string()).unwrap();
+    assert!(dr.out.is_empty());
+    assert!(super::dset_content::sections_through_stairs(&d, [-1.0, 6.0, 4.0, 13.0], &m.view_defs().unwrap()).is_empty());
+}
+
 /// The note of a stair makes room for a tag that stands where it would go.
 #[test]
 fn the_note_of_a_stair_keeps_off_a_tag() {
@@ -1067,6 +1082,41 @@ fn the_check_finds_what_was_broken() {
     for k in ["room_tag", "opening_tag", "room_number", "ref_missing"] {
         assert!(!codes(&after).contains(k), "{k} after the fix: {:?}", after.findings);
     }
+}
+
+/// 3.06 m in 17 risers of 0.18 leave no room for a tread of 0.3: the sheet that shows the stair names
+/// it once, one that is cropped to another place does not, and the repaired stair is not named.
+#[test]
+fn the_check_names_a_stair_that_cannot_be_built_and_leads_to_it() {
+    let mut m = Model::open(":memory:").unwrap();
+    let a = m.add_level("L1", 0.0).unwrap();
+    let b = m.add_level("L2", 2.9).unwrap();
+    let spec = ddc_model::StairSpec { tread: Some(0.3), ..ddc_model::StairSpec::straight(a, b, (0.0, 0.0), 0.0) };
+    let stair = m.add_stair(&spec).unwrap();
+    let ids: Vec<i64> = [("1", None), ("2", Some([50.0, 50.0, 60.0, 60.0]))]
+        .into_iter()
+        .map(|(n, crop)| {
+            let sheet = m.add_sheet(&SheetDef::new(n, "Plan")).unwrap();
+            let view = ViewRef::Plan { level: a, cut: ddc_model::DEFAULT_CUT };
+            m.add_viewport(&ViewportDef { sheet, view, scale: 50.0, center: (170.0, 170.0), crop, title: String::new() }).unwrap();
+            sheet
+        })
+        .collect();
+    let found = |m: &Model| {
+        let r = with_ctx(m, |ctx| audit_set(m, &ids, ctx, &mut |_, _| true)).unwrap();
+        r.findings.into_iter().filter(|f| f.names.iter().any(|n| n.contains("stair.broken"))).collect::<Vec<_>>()
+    };
+    assert!(found(&m).is_empty());
+    m.update_level(b, "L2", 3.06).unwrap();
+    let f = found(&m);
+    assert_eq!(f.len(), 1, "{f:?}");
+    assert_eq!((f[0].code, f[0].sheet.as_str(), f[0].count, f[0].element), ("build", "1", 1, Some(("stair", stair))));
+    assert_eq!(f[0].names, [format!("tool.stair #{stair}: stair.broken")]);
+    let said = with_ctx(&m, |ctx| check_set(&m, &ids, ctx)).unwrap().warnings;
+    assert_eq!(said.iter().filter(|w| w.contains("stair.broken")).count(), 1, "{said:?}");
+    let fixed = m.stair_repair(stair).unwrap().unwrap();
+    m.update_stair(stair, &fixed).unwrap();
+    assert!(found(&m).is_empty());
 }
 
 /// A door added to the model is missing from the parts of a schedule laid out before.
@@ -2083,4 +2133,32 @@ fn a_level_that_only_carries_the_roof_has_no_floor_plan() {
     let roof = m.level_list().unwrap().last().unwrap().clone();
     assert!(!m.level_is_storey(roof.0).unwrap(), "{}", roof.1);
     assert!(!super::set_levels(&m).unwrap().contains(&roof.0), "{}", roof.1);
+}
+
+/// A room left out by its name is listed by every schedule and fact of areas.
+#[test]
+fn every_area_output_names_the_rooms_it_leaves_out() {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L0", 0.0).unwrap();
+    let c = [(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0)];
+    for k in 0..4 {
+        m.add_room_sep(&ddc_model::SepSpec { level, a: c[k], b: c[(k + 1) % 4] }).unwrap();
+    }
+    m.add_room(&ddc_model::RoomSpec { level, name: "Void".into(), number: "7".into(), point: (2.0, 1.0), height: 3.0 })
+        .unwrap();
+    m.add_area_scheme("Rent").unwrap();
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let label = text("area_scheme.not_counted");
+    let names = |t: &Table| t.rows.iter().any(|r| r.iter().any(|c| c.contains(&label)));
+    let metric = super::LengthUnits::Metric;
+    assert!(names(&super::dset_area::areas(&m, &text, metric).unwrap()));
+    assert!(names(&super::dset_area::din277(&m, &text, metric).unwrap()));
+    let (key, _) = super::dset_area::scheme_tables(&m).remove(0);
+    assert!(names(&super::dset_area::scheme(&m, &key, &text, metric).unwrap().unwrap()));
+    let t = with_ctx(&m, |ctx| block(&m, super::dset_blocks::BUILDING, ctx)).unwrap().unwrap();
+    assert!(names(&t), "{:?}", t.rows);
+    let d = super::report::document(&m, super::report::DESCRIPTION, metric, &text);
+    let rows = d.unwrap().sections.into_iter().flat_map(|s| s.rows);
+    assert!(rows.into_iter().any(|r| r.id == "areas.not_counted"));
 }

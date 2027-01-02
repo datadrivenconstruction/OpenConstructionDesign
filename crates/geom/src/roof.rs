@@ -1141,6 +1141,62 @@ impl Footprint {
                     (f.pts.len() >= 3 && newell(&f.pts).len() > eps * eps).then_some(f)
                 })
                 .collect();
+            // at a reflex corner the lower eave runs on to the neighbour's own eave line, else the
+            // plan lacks the triangle between the valley and the two lines
+            for i in 0..faces.len() {
+                let e = faces[i].edge;
+                if e >= n || !faces[i].sloped {
+                    continue;
+                }
+                for (k, after) in [((e + n - 1) % n, false), ((e + 1) % n, true)] {
+                    let (a, b) = if after { (e, k) } else { (k, e) };
+                    if s0[k] <= 0.0 || cut(k) <= cut(e) + eps || dir(a).cross(dir(b)) > -1e-12 {
+                        continue;
+                    }
+                    // where the lines of e and k, moved out for the times te and tk, cross
+                    let cross_at = |te: f64, tk: f64| {
+                        let (p, q) = (line(e).0, line(k).0);
+                        let (cp, cq) = (p.dot(ring[e]) - s0[e] * te, q.dot(ring[k]) - s0[k] * tk);
+                        let det = p.cross(q);
+                        let x = v2((cp * q.y - cq * p.y) / det, (p.x * cq - q.x * cp) / det);
+                        v3(x.x, x.y, self.base_z - te)
+                    };
+                    let (te, tk) = (t_own[e], t_own[k]);
+                    let (low, out) = (cross_at(te, te), cross_at(te, tk));
+                    let high = cross_at(tk, tk);
+                    let flat = |p: V3| v2(p.x, p.y);
+                    let len = (ring[(k + 1) % n] - ring[k]).len();
+                    if (flat(out) - ring[b]).dot(dir(k)).abs() > len {
+                        continue;
+                    }
+                    let pts = &faces[i].pts;
+                    let m = pts.len();
+                    let Some(j) = pts.iter().position(|p| (*p - low).len() <= eps * 100.0) else {
+                        continue;
+                    };
+                    // the valley must reach up to the eave of k
+                    let u = pts[if after { (j + 1) % m } else { (j + m - 1) % m }] - low;
+                    let s = (high - low).dot(u) / u.dot(u);
+                    if !(s > 0.0 && s <= 1.0 + 1e-9 && (high - low - u * s).len() <= eps * 100.0) {
+                        continue;
+                    }
+                    // and no other face lies over the triangle
+                    let side = (flat(out) - flat(low)).cross(flat(high) - flat(low)).signum();
+                    let taken = faces.iter().filter(|f| f.sloped).any(|f| {
+                        let mut part = f.pts.clone();
+                        for (p, q) in [(low, out), (out, high), (high, low)] {
+                            part = clip_by(&part, |x| side * (flat(q) - flat(p)).cross(flat(x) - flat(p)));
+                        }
+                        newell(&part).z.abs() > eps
+                    });
+                    if taken {
+                        continue;
+                    }
+                    let new = if after { [out, high] } else { [high, out] };
+                    faces[i].pts.splice(j..=j, new);
+                    faces[i].pts = simplify(std::mem::take(&mut faces[i].pts), eps * 10.0);
+                }
+            }
         }
         share_corners(&mut faces, eps * 100.0);
         let lines = classify(&faces, z0, eps * 100.0);
@@ -1245,26 +1301,265 @@ impl Mitre {
         }
     }
 
-    /// The part of a convex plan piece where plane `k` is the surface; the tie line itself is none.
-    fn part(&self, k: usize, piece: &[V2]) -> Option<Vec<V2>> {
+    /// The part of a convex plan piece where plane `k` is the surface, however small. Each corner
+    /// comes with the sides of the piece it lies on, one bit for each.
+    fn cell(&self, k: usize, piece: &[(V2, u8)]) -> Vec<(V2, u8)> {
         let sign = if self.lower { 1.0 } else { -1.0 };
-        let mut part: Vec<V3> = piece.iter().map(|p| v3(p.x, p.y, 0.0)).collect();
+        let mut part = piece.to_vec();
         for h in (0..self.planes.len()).filter(|&h| h != k) {
-            part = clip_by(&part, |p| {
-                let p = v2(p.x, p.y);
+            // two planes tie along a hip, a triangle edge: rounding noise
+            // there would invent points on it
+            let above = |p: V2| {
                 let d = sign * (self.z(h, p) - self.z(k, p));
-                // two planes tie along a hip, a triangle edge: rounding noise
-                // there would invent points on it
                 if d.abs() < 1e-9 {
                     0.0
                 } else {
                     d
                 }
-            });
+            };
+            let mut out = Vec::with_capacity(part.len() + 1);
+            for i in 0..part.len() {
+                let ((a, on_a), (b, on_b)) = (part[i], part[(i + 1) % part.len()]);
+                let (fa, fb) = (above(a), above(b));
+                if fa >= 0.0 {
+                    out.push((a, on_a));
+                }
+                if (fa >= 0.0) != (fb >= 0.0) {
+                    out.push((a + (b - a) * (fa / (fa - fb)), on_a & on_b));
+                }
+            }
+            part = out;
         }
-        let flat: Vec<V2> = part.iter().map(|p| v2(p.x, p.y)).collect();
-        (flat.len() >= 3 && poly::area(&flat).abs() >= 1e-9).then_some(flat)
+        part
     }
+
+    /// [`Self::cell`] as a lid of its own; none for a needle, which has nothing below it.
+    fn part(&self, k: usize, piece: &[V2]) -> Option<Vec<V2>> {
+        let piece: Vec<(V2, u8)> = piece.iter().map(|&p| (p, 0)).collect();
+        let flat: Vec<V2> = self.cell(k, &piece).into_iter().map(|c| c.0).collect();
+        if flat.len() < 3 {
+            return None;
+        }
+        let area = poly::area(&flat).abs();
+        let longest = (0..flat.len()).map(|i| (flat[(i + 1) % flat.len()] - flat[i]).len()).fold(0.0, f64::max);
+        (area >= 1e-9 || 2.0 * area > 1e-7 * longest).then_some(flat)
+    }
+}
+
+/// Corners of a body no farther apart than this are one, m.
+const WELD: f64 = 1e-6;
+
+/// Corners grouped by distance. The first corner of a group is found in the order of the
+/// coordinates: neither the order they come in nor a chain of near corners changes a group.
+struct Groups {
+    first: Vec<V3>,
+    cells: HashMap<(i64, i64, i64), Vec<usize>>,
+}
+
+impl Groups {
+    fn new(mut all: Vec<V3>) -> Self {
+        all.sort_by(|p, q| p.x.total_cmp(&q.x).then(p.y.total_cmp(&q.y)).then(p.z.total_cmp(&q.z)));
+        let mut g = Groups { first: vec![], cells: HashMap::new() };
+        for p in all {
+            if g.of(p).is_none() {
+                g.cells.entry(weld_key(p)).or_default().push(g.first.len());
+                g.first.push(p);
+            }
+        }
+        g
+    }
+
+    /// The nearest group within [`WELD`].
+    fn of(&self, p: V3) -> Option<usize> {
+        let (x, y, z) = weld_key(p);
+        let near = |d: i64| (d / 9 - 1, d / 3 % 3 - 1, d % 3 - 1);
+        (0..27)
+            .map(near)
+            .filter_map(|(i, j, k)| self.cells.get(&(x + i, y + j, z + k)))
+            .flatten()
+            .map(|&g| ((self.first[g] - p).len(), g))
+            .filter(|n| n.0 <= WELD)
+            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+            .map(|n| n.1)
+    }
+}
+
+/// Ears of a ring that turns left. A corner within [`WELD`] of an ear lies in it and a flat
+/// corner is none, so that rounding cannot put an ear outside.
+fn strict_ears(ring: &[V2]) -> Vec<[usize; 3]> {
+    let height = |a: usize, b: usize, p: usize| {
+        let d = ring[b] - ring[a];
+        d.cross(ring[p] - ring[a]) / d.len().max(1e-30)
+    };
+    let mut idx: Vec<usize> = (0..ring.len()).collect();
+    let mut out = vec![];
+    while idx.len() > 2 {
+        let m = idx.len();
+        let ear = |i: usize| [idx[(i + m - 1) % m], idx[i], idx[(i + 1) % m]];
+        let cut = (0..m).find(|&i| {
+            let [a, b, c] = ear(i);
+            let within = |p: usize| height(a, b, p).min(height(b, c, p)).min(height(c, a, p)) >= -WELD;
+            height(c, a, b) > WELD && !idx.iter().any(|&p| p != a && p != b && p != c && within(p))
+        });
+        let Some(i) = cut else {
+            let rest: Vec<V2> = idx.iter().map(|&i| ring[i]).collect();
+            out.extend(poly::triangulate(&rest).into_iter().map(|t| t.map(|i| idx[i])));
+            break;
+        };
+        out.push(ear(i));
+        idx.remove(i);
+    }
+    out
+}
+
+/// Triangles of a face. Where corners lie on one line rounding can put an ear outside; where a
+/// hip passes through an inner corner of the plan the outline touches itself and is parted first.
+pub(crate) fn ears(ring: &[V2]) -> Vec<[usize; 3]> {
+    let plain = poly::triangulate(ring);
+    let whole = poly::area(ring).abs();
+    let sum: f64 = plain.iter().map(|t| poly::area(&t.map(|i| ring[i])).abs()).sum();
+    if (sum - whole).abs() <= 1e-9 * whole.max(1.0) {
+        return plain;
+    }
+    let mut out = vec![];
+    let mut todo: Vec<Vec<usize>> = vec![(0..ring.len()).collect()];
+    while let Some(o) = todo.pop() {
+        let n = o.len();
+        // corner j on the side from i to i + 1
+        let touches = |i: usize, j: usize| {
+            let (a, b, p) = (ring[o[i]], ring[o[(i + 1) % n]], ring[o[j]]);
+            let l = (b - a).len();
+            if j == i || j == (i + 1) % n || l <= WELD {
+                return false;
+            }
+            let u = (b - a) * (1.0 / l);
+            let s = u.dot(p - a);
+            s > WELD && s < l - WELD && u.cross(p - a).abs() <= WELD
+        };
+        match (0..n).flat_map(|j| (0..n).map(move |i| (i, j))).find(|&(i, j)| touches(i, j)) {
+            Some((i, j)) => {
+                let from = |a: usize, b: usize| (0..=(b + n - a) % n).map(|k| o[(a + k) % n]).collect::<Vec<_>>();
+                let (one, two) = (from(j, i), from((i + 1) % n, j));
+                todo.extend([one, two]);
+            }
+            None => {
+                let part: Vec<V2> = o.iter().map(|&i| ring[i]).collect();
+                out.extend(strict_ears(&part).into_iter().map(|t| t.map(|i| o[i])));
+            }
+        }
+    }
+    out
+}
+
+/// The triangles of the top, side to side: rounding can lose a corner on the straight side of
+/// one face that the face opposite has.
+fn meeting(raw: Vec<([V3; 3], u32)>) -> Vec<([V3; 3], u32)> {
+    let groups = Groups::new(raw.iter().flat_map(|t| t.0).collect());
+    let mut pos: Vec<V3> = vec![];
+    let mut index: HashMap<Option<usize>, u32> = HashMap::new();
+    let mut tris: Vec<([u32; 3], u32)> = vec![];
+    for (t, face) in &raw {
+        let t = t.map(|p| {
+            *index.entry(groups.of(p)).or_insert_with(|| {
+                pos.push(p);
+                (pos.len() - 1) as u32
+            })
+        });
+        tris.push((t, *face));
+    }
+    let met = meet_sides(&pos, tris.clone());
+    if met == tris {
+        return raw;
+    }
+    met.into_iter().map(|(t, face)| (t.map(|i| pos[i as usize]), face)).collect()
+}
+
+/// Triangles with their face, meeting side to side: none without area, no two on each other, and
+/// an open side is split at the corners on it; a triangle with its own third corner there folds
+/// away. Where nothing of this occurs all stays as it is.
+fn meet_sides(pos: &[V3], tris: Vec<([u32; 3], u32)>) -> Vec<([u32; 3], u32)> {
+    let bare = |t: &[u32; 3]| {
+        let [a, b, c] = t.map(|i| pos[i as usize]);
+        let longest = (b - a).len().max((c - b).len()).max((a - c).len());
+        (b - a).cross(c - a).len() <= 1e-9 * longest
+    };
+    let turned = |t: &[u32; 3]| {
+        let i = if t[0] < t[1] && t[0] < t[2] { 0 } else if t[1] < t[2] { 1 } else { 2 };
+        [t[i], t[(i + 1) % 3], t[(i + 2) % 3]]
+    };
+    let mut left: HashMap<[u32; 3], usize> = HashMap::new();
+    for (t, _) in tris.iter().filter(|t| !bare(&t.0)) {
+        let k = turned(t);
+        let back = [k[0], k[2], k[1]];
+        let against = left.get(&back).copied().unwrap_or(0);
+        if against > 0 {
+            left.insert(back, against - 1);
+        } else {
+            *left.entry(k).or_default() += 1;
+        }
+    }
+    let mut kept = Vec::with_capacity(tris.len());
+    for (t, f) in tris {
+        let n = left.entry(turned(&t)).or_default();
+        if *n > 0 {
+            *n -= 1;
+            kept.push((t, f));
+        }
+    }
+    let mut uses: HashMap<(u32, u32), usize> = HashMap::new();
+    for (t, _) in &kept {
+        for e in 0..3 {
+            *uses.entry((t[e], t[(e + 1) % 3])).or_default() += 1;
+        }
+    }
+    let mut open: std::collections::HashSet<(u32, u32)> =
+        uses.iter().filter(|(&(a, b), &n)| uses.get(&(b, a)).copied().unwrap_or(0) != n).map(|(&e, _)| e).collect();
+    if open.is_empty() {
+        return kept;
+    }
+    let mut ends: Vec<u32> = open.iter().flat_map(|e| [e.0, e.1]).collect();
+    ends.sort_unstable();
+    ends.dedup();
+    // a bound for corners a hair from several sides; what it leaves open is named by the check
+    let mut splits = 20 * kept.len();
+    let mut out = Vec::with_capacity(kept.len());
+    for (t, f) in kept {
+        let mut todo = vec![t];
+        while let Some(t) = todo.pop() {
+            let cut = (0..3).find_map(|e| {
+                let (p, q, x) = (t[e], t[(e + 1) % 3], t[(e + 2) % 3]);
+                if splits == 0 || !open.contains(&(p, q)) {
+                    return None;
+                }
+                let a = pos[p as usize];
+                let l = (pos[q as usize] - a).len();
+                let u = (pos[q as usize] - a) * (1.0 / l);
+                ends.iter()
+                    .chain([&x])
+                    .filter(|&&r| r != p && r != q)
+                    .filter_map(|&r| {
+                        let w = pos[r as usize] - a;
+                        let s = w.dot(u);
+                        // both parts shorter than the side: the splitting comes to an end
+                        let shorter = w.len() < l && (pos[r as usize] - pos[q as usize]).len() < l;
+                        (s > 0.0 && s < l && shorter && (w - u * s).len() <= WELD).then_some((s, r))
+                    })
+                    .min_by(|a, b| a.0.total_cmp(&b.0))
+                    .map(|(_, r)| (p, q, x, r))
+            });
+            match cut {
+                Some((p, q, x, r)) => {
+                    splits -= 1;
+                    if r != x {
+                        open.insert((r, q));
+                        todo.extend([[r, q, x], [p, r, x]]);
+                    }
+                }
+                None => out.push((t, f)),
+            }
+        }
+    }
+    out
 }
 
 pub(crate) fn plan(f: &RoofFace) -> Vec<V2> {
@@ -1763,84 +2058,110 @@ impl Roof {
     }
 
     /// The closed body under an envelope roof: the top faces, the bottom cut into the cells of
-    /// the offset planes, and walls hung from the outline.
+    /// the offset planes, and walls hung from the outline. What meets what follows from the top
+    /// triangles: every cell counts, and a wall takes the corners its own side was cut at.
     fn mitred_mesh(&self, cells: &Mitre) -> Mesh {
+        struct Piece {
+            top: [V3; 3],
+            face: u32,
+            /// corners of each cell with the sides of the triangle they lie on
+            under: Vec<Vec<(V3, u8)>>,
+        }
+        let mut raw: Vec<([V3; 3], u32)> = vec![];
+        for (fi, f) in self.faces.iter().enumerate().filter(|f| f.1.sloped) {
+            raw.extend(ears(&plan(f)).into_iter().map(|t| (t.map(|i| f.pts[i]), fi as u32)));
+        }
+        let mut pieces: Vec<Piece> = vec![];
+        for (top, face) in meeting(raw) {
+            let [a, b, c] = top.map(|p| v2(p.x, p.y));
+            let ring = [(a, 0b101), (b, 0b011), (c, 0b110)];
+            let under = (0..cells.planes.len())
+                .map(|k| cells.cell(k, &ring).into_iter().map(|(p, on)| (v3(p.x, p.y, cells.z(k, p)), on)).collect())
+                .filter(|c: &Vec<(V3, u8)>| c.len() >= 3)
+                .collect();
+            pieces.push(Piece { top, face, under });
+        }
+        let groups = Groups::new(pieces.iter().flat_map(|p| p.top.iter().copied().chain(p.under.iter().flatten().map(|c| c.0))).collect());
         let mut m = Mesh::default();
-        let mut ids: HashMap<(i64, i64, i64), u32> = HashMap::new();
+        let mut index: HashMap<Option<usize>, u32> = HashMap::new();
         let mut id = |m: &mut Mesh, p: V3| {
-            let k = |v: f64| (v * 1e6).round() as i64;
-            *ids.entry((k(p.x), k(p.y), k(p.z))).or_insert_with(|| {
+            *index.entry(groups.of(p)).or_insert_with(|| {
                 m.positions.push(p);
                 (m.positions.len() - 1) as u32
             })
         };
-        let mut top: Vec<([u32; 3], u32)> = vec![];
-        let mut bottom: Vec<u32> = vec![];
-        for (fi, f) in self.faces.iter().enumerate().filter(|f| f.1.sloped) {
-            let pl = plan(f);
-            for tr in poly::triangulate(&pl) {
-                let t = tr.map(|i| id(&mut m, f.pts[i]));
-                top.push((t, fi as u32));
-                m.triangles.push(t);
-                m.face_of.push(fi as u32);
-                for k in 0..cells.planes.len() {
-                    let Some(piece) = cells.part(k, &tr.map(|i| pl[i])) else { continue };
-                    let mut ring: Vec<u32> = vec![];
-                    for p in piece {
-                        let v = id(&mut m, v3(p.x, p.y, cells.z(k, p)));
-                        if ring.last() != Some(&v) && ring.first() != Some(&v) {
-                            ring.push(v);
-                        }
+        let whole = |t: &[u32; 3]| t[0] != t[1] && t[1] != t[2] && t[2] != t[0];
+        let mut tris: Vec<([u32; 3], u32)> = vec![];
+        let mut top: Vec<[u32; 3]> = vec![];
+        for piece in &pieces {
+            let t = piece.top.map(|p| id(&mut m, p));
+            top.push(t);
+            tris.push((t, piece.face));
+            for cell in &piece.under {
+                let mut of: Vec<_> = cell.iter().map(|c| groups.of(c.0)).collect();
+                of.sort_unstable();
+                of.dedup();
+                if of.len() < 3 {
+                    continue;
+                }
+                let mut ring: Vec<u32> = vec![];
+                for (p, _) in cell {
+                    let v = id(&mut m, *p);
+                    if ring.last() != Some(&v) && ring.first() != Some(&v) {
+                        ring.push(v);
                     }
-                    if ring.len() < 3 {
-                        continue;
-                    }
-                    for i in 1..ring.len() - 1 {
-                        m.triangles.push([ring[0], ring[i + 1], ring[i]]);
-                        m.face_of.push(fi as u32);
-                        bottom.extend([ring[0], ring[i + 1], ring[i]]);
-                    }
+                }
+                for i in 1..ring.len() - 1 {
+                    tris.push(([ring[0], ring[i + 1], ring[i]], piece.face));
                 }
             }
         }
-        bottom.sort_unstable();
-        bottom.dedup();
-        let directed: std::collections::HashSet<(u32, u32)> = top
-            .iter()
-            .flat_map(|(t, _)| [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])])
-            .collect();
-        for (t, fi) in &top {
-            for (i, k) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
-                if directed.contains(&(k, i)) {
+        let directed: std::collections::HashSet<(u32, u32)> =
+            top.iter().flat_map(|t| [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])]).collect();
+        for (piece, t) in pieces.iter().zip(&top) {
+            for e in 0..3 {
+                let (i, k) = (t[e], t[(e + 1) % 3]);
+                if i == k || directed.contains(&(k, i)) {
                     continue;
                 }
                 let (a, b) = (m.positions[i as usize], m.positions[k as usize]);
                 let d = v2(b.x - a.x, b.y - a.y);
                 let l = d.len();
-                let mut chain: Vec<(f64, u32)> = bottom
+                // in the order before welding, which may swap corners a hair apart
+                let (from, to) = (piece.top[e], piece.top[(e + 1) % 3]);
+                let along = v2(to.x - from.x, to.y - from.y);
+                let mut cuts: Vec<(f64, V3)> = piece
+                    .under
                     .iter()
-                    .filter_map(|&v| {
-                        let p = m.positions[v as usize];
-                        let w = v2(p.x - a.x, p.y - a.y);
-                        let s = w.dot(d) / (l * l).max(1e-30);
-                        let on = (w - d * s).len() < 1e-5 && s * l > -1e-5 && (s - 1.0) * l < 1e-5;
-                        on.then_some((s * l, v))
-                    })
+                    .flatten()
+                    .filter(|c| c.1 & (1 << e) != 0)
+                    .map(|c| (v2(c.0.x - from.x, c.0.y - from.y).dot(along), c.0))
                     .collect();
-                chain.sort_by(|x, y| x.0.total_cmp(&y.0));
+                cuts.sort_by(|x, y| x.0.total_cmp(&y.0));
                 // side view of the wall strip: top start, the bottom chain, top end
                 let mut ring = vec![(0.0, i)];
-                ring.extend(chain);
+                for (_, q) in cuts {
+                    let v = id(&mut m, q);
+                    if ring[1..].iter().all(|r| r.1 != v) {
+                        let p = m.positions[v as usize];
+                        let s = v2(p.x - a.x, p.y - a.y).dot(d) / (l * l).max(1e-30);
+                        ring.push((s * l, v));
+                    }
+                }
                 ring.push((l, k));
                 let side: Vec<V2> = ring
                     .iter()
                     .map(|&(s, v)| v2(s, m.positions[v as usize].z))
                     .collect();
                 for tr in poly::triangulate(&side) {
-                    m.triangles.push(tr.map(|j| ring[j].1));
-                    m.face_of.push(*fi);
+                    tris.push((tr.map(|j| ring[j].1), piece.face));
                 }
             }
+        }
+        tris.retain(|t| whole(&t.0));
+        for (t, f) in meet_sides(&m.positions, tris) {
+            m.triangles.push(t);
+            m.face_of.push(f);
         }
         m
     }
@@ -1906,7 +2227,7 @@ impl Roof {
         for (&(fi, f), &d) in sloped.iter().zip(&drops) {
             let pl = plan(f);
             let d = v3(0.0, 0.0, -d);
-            for tr in poly::triangulate(&pl) {
+            for tr in ears(&pl) {
                 let p = tr.map(|i| f.pts[i]);
                 push(&mut m, p, fi as u32);
                 push(&mut m, [p[0] + d, p[2] + d, p[1] + d], fi as u32);
@@ -2090,7 +2411,7 @@ impl Roof {
         for (&(fi, _, d), ring) in faces.iter().zip(&rings) {
             let pl: Vec<V2> = ring.iter().map(|p| flat(*p)).collect();
             let down = v3(0.0, 0.0, -d);
-            for tr in poly::triangulate(&pl) {
+            for tr in ears(&pl) {
                 let p = tr.map(|i| ring[i]);
                 push(&mut m, p, fi);
                 push(&mut m, [p[0] + down, p[2] + down, p[1] + down], fi);
@@ -2184,6 +2505,153 @@ mod tests {
         });
         assert_eq!(short.count(), 0);
         assert!(m.is_watertight());
+    }
+
+    /// The body of a hipped roof on walls 3 m high, closed; its volume.
+    fn hipped_body(w: f64, d: f64, degs: [f64; 4], t: f64) -> f64 {
+        let slopes = degs.map(Some).to_vec();
+        let f = Footprint { ring: rect(w, d), slopes, overhang: 0.0, base_z: 3.0, mansard: None };
+        let m = f.build().unwrap().mesh(t);
+        if let Err(e) = crate::csg::Body::from_mesh(&m, 0).check_closed(crate::Tol::default()) {
+            panic!("{w} x {d}, {degs:?}, {t}: {e}");
+        }
+        m.volume()
+    }
+
+    /// The end faces meet at x = 3.45 where the ridge between 29 and 28 degrees starts: the top
+    /// ridge ends at y = 2.6458000, the one of the underside runs at y = 2.6457925. The underside
+    /// has a cell of 19 x 7.5 micrometres between them.
+    #[test]
+    fn a_hipped_roof_whose_ridge_almost_vanishes_is_closed() {
+        let v = hipped_body(6.9, 5.4, [29.0, 23.0, 28.0, 23.0], 0.2);
+        assert!((v - 8.2886302).abs() < 1e-6, "{v}");
+        // a cell under a micrometre wide
+        hipped_body(5.2999986495802895, 5.3, [14.0, 14.0, 45.0, 45.0], 0.1);
+    }
+
+    #[test]
+    fn hipped_roofs_near_a_vanishing_ridge_are_closed() {
+        let step = [-1.0, 0.0, 1.0];
+        for (dw, dd) in step.iter().flat_map(|a| step.map(|b| (*a, b))) {
+            for k in 0..81 {
+                let s = |p: usize| step[k / 3usize.pow(p as u32) % 3];
+                let degs = [29.0 + s(0), 23.0 + s(1), 28.0 + s(2), 23.0 + s(3)];
+                hipped_body((69.0 + dw) / 10.0, (54.0 + dd) / 10.0, degs, 0.2);
+            }
+        }
+    }
+
+    /// 18.43 degrees typed beside 18.4349 from a rise of 1 to 3: the hips of the underside run
+    /// micrometres beside those of the top.
+    #[test]
+    fn a_typed_slope_beside_one_from_a_ratio_gives_a_closed_roof() {
+        for t in [0.02, 0.05, 0.1] {
+            // the plan over the cosine times the thickness
+            let hand = 48.0 * t / 18.43f64.to_radians().cos();
+            for k in 1..15 {
+                let degs = [0, 1, 2, 3].map(|i| if (k >> i) & 1 == 1 { 18.4349 } else { 18.43 });
+                let v = hipped_body(8.0, 6.0, degs, t);
+                assert!((v / hand - 1.0).abs() < 5e-5, "{degs:?}, {t}: {v} vs {hand}");
+            }
+        }
+    }
+
+    #[test]
+    fn roofs_of_nearly_equal_slopes_are_closed() {
+        for more in [1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 3e-2, 0.1] {
+            for k in 1..15 {
+                let degs = [0, 1, 2, 3].map(|i| if (k >> i) & 1 == 1 { 30.0 + more } else { 30.0 });
+                hipped_body(7.0, 5.0, degs, 0.05);
+                hipped_body(7.0, 5.0, degs, 0.2);
+            }
+        }
+    }
+
+    /// The wing is as long as it is wide, 4.3 m: the hip from its corner runs through the inner
+    /// corner of the plan, and the face between them touches itself there.
+    #[test]
+    fn a_wing_as_long_as_it_is_wide_gives_a_closed_roof_without_a_face_over_the_yard() {
+        let ell = [(0.0, 0.0), (10.3, 0.0), (10.3, 4.6), (4.3, 4.6), (4.3, 8.9), (0.0, 8.9)];
+        // 10.3 x 4.6 + 4.3 x 4.3 in plan, over the cosine, times the thickness
+        for (degs, off) in [([30.0_f64; 4], 1e-9), ([27.054, 26.946, 27.0, 27.0], 1e-3)] {
+            let slopes = vec![Some(degs[0]), Some(degs[1]), None, None, Some(degs[2]), Some(degs[3])];
+            let hand = 65.87 * 0.08 / degs[3].to_radians().cos();
+            for turn in 0..24 {
+                let (sin, cos) = (turn as f64 * 0.26).sin_cos();
+                let ring = ell.iter().map(|p| v2(cos * p.0 - sin * p.1, sin * p.0 + cos * p.1)).collect();
+                let r = Footprint { ring, slopes: slopes.clone(), overhang: 0.0, base_z: 3.0, mansard: None }.build().unwrap();
+                let m = r.mesh(0.08);
+                crate::csg::Body::from_mesh(&m, 0).check_closed(crate::Tol::default()).unwrap();
+                assert!((m.volume() / hand - 1.0).abs() < off, "turn {turn}, {degs:?}: {} vs {hand}", m.volume());
+                let up: f64 = m
+                    .triangles
+                    .iter()
+                    .map(|t| t.map(|i| m.positions[i as usize]))
+                    .map(|p| (p[1] - p[0]).cross(p[2] - p[0]).z * 0.5)
+                    .filter(|a| *a > 0.0)
+                    .sum();
+                assert!((up - 65.87).abs() < 1e-6, "turn {turn}, {degs:?}: {up} m2 seen from above");
+                // a window of 0.8 x 0.6 m in plan in the face that touches itself
+                let hole = [(1.8, 7.7), (2.6, 7.7), (2.6, 8.3), (1.8, 8.3)].map(|p| v2(cos * p.0 - sin * p.1, sin * p.0 + cos * p.1));
+                let m = crate::shape_edit::cut_roof(&r, &hole, false).mesh(0.08);
+                crate::csg::Body::from_mesh(&m, 0).check_closed(crate::Tol::default()).unwrap();
+                assert!((m.volume() / hand / (1.0 - 0.48 / 65.87) - 1.0).abs() < off, "turn {turn}, {degs:?}, with a window: {}", m.volume());
+            }
+        }
+    }
+
+    /// The two inner corners of a T plan and the ends of the main roof's gables lie on one line.
+    #[test]
+    fn a_turned_t_roof_has_no_face_over_the_yard() {
+        let tee = [(0.0, 0.0), (14.4, 0.0), (14.4, 4.8), (11.3, 4.8), (11.3, 11.3), (4.8, 11.3), (4.8, 4.8), (0.0, 4.8)];
+        let s = Some(30.0);
+        let slopes = vec![s, s, None, None, s, None, None, s];
+        // 14.4 x 4.8 + 6.5 x 6.5 in plan
+        let hand = 111.37 * 0.1 / 30f64.to_radians().cos();
+        for turn in 0..48 {
+            let (sin, cos) = (turn as f64 * 0.13).sin_cos();
+            let ring = tee.iter().map(|p| v2(cos * p.0 - sin * p.1, sin * p.0 + cos * p.1)).collect();
+            let r = Footprint { ring, slopes: slopes.clone(), overhang: 0.0, base_z: 3.0, mansard: None }.build().unwrap();
+            let m = r.mesh(0.1);
+            crate::csg::Body::from_mesh(&m, 0).check_closed(crate::Tol::default()).unwrap();
+            assert!((m.volume() - hand).abs() < 1e-6, "turn {turn}: {} vs {hand}", m.volume());
+        }
+    }
+
+    /// Under the inner corner of this T roof three corners lie 0.8 to 1.5 micrometres apart, each
+    /// beside the sides of the others.
+    #[test]
+    fn corners_a_micrometre_apart_do_not_split_a_roof_for_ever() {
+        let ring = [(-11.710447107126605, -11.99306395781634), (-29.423292042005247, -8.269473712778083), (-31.027933142076982, -15.90263340847164), (-25.4498549029163, -17.075255750831754), (-26.70476653245958, -23.044778076951076), (-22.203159532435176, -23.991104879557483), (-20.948247902891897, -18.02158255343816), (-13.31508820719834, -19.626223653509896)];
+        let slopes = vec![Some(43.0), Some(43.0), None, None, Some(42.99959288780192), None, None, Some(43.00040711219808)];
+        let r = Footprint { ring: ring.map(|p| v2(p.0, p.1)).to_vec(), slopes, overhang: 0.0, base_z: 3.0, mansard: None }.build().unwrap();
+        let m = r.mesh(0.1);
+        crate::csg::Body::from_mesh(&m, 0).check_closed(crate::Tol::default()).unwrap();
+        assert!(m.is_watertight());
+        assert!(m.triangles.len() < 100, "{} triangles", m.triangles.len());
+    }
+
+    /// Holes of 0.8 x 0.6 m in plan: in one face, over the end of the ridge, over a hip.
+    #[test]
+    fn a_hole_in_a_roof_of_unequal_slopes_leaves_a_closed_body() {
+        let slopes = [29.0, 23.0, 28.0, 23.0].map(Some).to_vec();
+        let whole = Footprint { ring: rect(6.9, 5.4), slopes, overhang: 0.0, base_z: 3.0, mansard: None }.build().unwrap();
+        for (x, y) in [(3.45, 1.2), (3.45, 2.65), (1.2, 2.7), (5.0, 3.3)] {
+            let hole = [(-0.4, -0.3), (0.4, -0.3), (0.4, 0.3), (-0.4, 0.3)].map(|p| v2(x + p.0, y + p.1));
+            let m = crate::shape_edit::cut_roof(&whole, &hole, false).mesh(0.2);
+            crate::csg::Body::from_mesh(&m, 0).check_closed(crate::Tol::default()).unwrap();
+            assert!(m.is_watertight(), "hole at {x}, {y}");
+            // by height: the cell of 19 x 7.5 micrometres between the two ridges is a real one
+            let bare = m.triangles.iter().map(|t| t.map(|i| m.positions[i as usize])).filter(|p| {
+                let longest = (0..3).map(|i| (p[(i + 1) % 3] - p[i]).len()).fold(0.0, f64::max);
+                (p[1] - p[0]).cross(p[2] - p[0]).len() < WELD * longest
+            });
+            assert_eq!(bare.count(), 0, "triangles without area, hole at {x}, {y}");
+            if y == 1.2 {
+                let gone = 0.8 * 0.6 * 0.2 / 29f64.to_radians().cos();
+                near(whole.mesh(0.2).volume() - m.volume(), gone, "the hole");
+            }
+        }
     }
 
     /// Two faces that cross in height along one line of the plan: of their upright sides only what
@@ -2737,6 +3205,56 @@ mod eave_tests {
                 assert!((p.z - (3.0 + d * tan)).abs() < 1e-9, "edge {}: {p:?}", face.edge);
             }
         }
+    }
+
+    /// An L of 10 x 12 with the inner corner at (6, 6): the eave over (10, 6)-(6, 6) hangs out
+    /// 1.2, the others 0.3. The offset outline is 6.6 x 12.6 + 4.0 x 7.5 = 113.16 m².
+    #[test]
+    fn at_an_inner_corner_the_wider_overhang_runs_to_the_eave_line_of_its_neighbour() {
+        let ring = [(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (6.0, 6.0), (6.0, 12.0), (0.0, 12.0)];
+        let eaves: Vec<_> = (0..6).map(|i| Some(if i == 2 { 1.2 } else { 0.3 })).collect();
+        // the neighbour across the inner corner as steep as the wide eave, then flatter
+        for deg in [45.0, 30.0] {
+            let mut f = house(vec![Some(45.0); 6]);
+            f.ring = ring.iter().map(|p| v2(p.0, p.1)).collect();
+            f.slopes[3] = Some(deg);
+            let r = f.build_eaves(&eaves).unwrap();
+            let q = r.quantities();
+            assert!((q.plan_area - 113.16).abs() < 1e-6, "{deg}: plan {}", q.plan_area);
+            let wide: f64 = r
+                .lines
+                .iter()
+                .filter(|l| l.kind == LineKind::Eave && (l.a.y - 7.2).abs() < 1e-9 && (l.b.y - 7.2).abs() < 1e-9)
+                .map(|l| (l.b - l.a).len())
+                .sum();
+            assert!((wide - 4.0).abs() < 1e-6, "{deg}: eave {wide}");
+            // the added corner lies on the plane of its face
+            let z = r.top_at(v2(6.4, 7.0)).unwrap();
+            assert!((z - 2.0).abs() < 1e-9, "{deg}: {z}");
+            if deg == 45.0 {
+                assert!((q.eave - 46.4).abs() < 1e-6, "eaves {}", q.eave);
+                let v = r.mesh(0.2).volume();
+                assert!((v - 113.16 * 0.2 * 2f64.sqrt()).abs() < 1e-6, "volume {v}");
+            }
+        }
+    }
+
+    /// Gable roof 10 x 6 with 30 and 45 degrees: the ridge is at y = 9 - 3√3, 3√3 - 3 above the walls.
+    #[test]
+    fn a_gable_roof_of_two_slopes_has_its_ridge_off_the_middle() {
+        let mut f = house(vec![Some(30.0), None, Some(45.0), None]);
+        f.overhang = 0.0;
+        let r = f.build().unwrap();
+        let (y, h) = (9.0 - 27f64.sqrt(), 27f64.sqrt() - 3.0);
+        let ridge = r.lines.iter().find(|l| l.kind == LineKind::Ridge).unwrap();
+        for p in [ridge.a, ridge.b] {
+            assert!((p.y - y).abs() < 1e-9 && (p.z - 3.0 - h).abs() < 1e-9, "{p:?}");
+        }
+        let q = r.quantities();
+        let area = 10.0 * (2.0 * h + 2f64.sqrt() * h);
+        assert!((q.area - area).abs() < 1e-6, "{} {area}", q.area);
+        assert!((q.gable_area - 6.0 * h).abs() < 1e-6, "{}", q.gable_area);
+        assert!((q.volume_under - 30.0 * h).abs() < 1e-6, "{}", q.volume_under);
     }
 
     #[test]

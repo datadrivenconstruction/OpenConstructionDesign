@@ -12,5 +12,6 @@
  "area_scheme.empty": "אין עדיין שטחים במפלס זה. שרטטו את הראשון.",
  "hint.scheme_area.first": "הנקודה הראשונה של מתאר השטח",
  "hint.scheme_area.pick": "לחצו בתוך היקף קירות סגור כדי ליצור את השטח",
- "tool.scheme_area": "שטח בתוכנית"
+ "tool.scheme_area": "שטח בתוכנית",
+ "area_scheme.not_counted": "לא נספרים (חצר, חלל פתוח)"
 }

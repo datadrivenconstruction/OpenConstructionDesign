@@ -21,6 +21,7 @@
  "mep.circuit.overload": "Kelebihan beban: {current} A pada MCB {breaker} A",
  "mep.circuit.drop": "Penurunan tegangan {pct} % di atas {max} % pada comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} tidak tersambung ke panel",
+ "mep.circuit.crowded": "Konduit atau tray sirkuit ini terlalu penuh: {cables} kabel mengisi {pct} %. Pilih ukuran lebih besar atau rencanakan ulang pengkabelan.",
  "mep.circuit.shared": "{circuits} sirkit berbagi jalur: kabel menghantar {amps} A, di bawah pemutus {breaker} A. {section} mm² akan mencukupi. Asumsi: sirkit ini pada rating pemutusnya, sirkit tetangga pada arus desainnya.",
  "mep.circuit.shared_count": "{circuits} sirkit berbagi jalur: kabel menghantar {amps} A, di bawah pemutus {breaker} A. {section} mm² akan mencukupi.",
  "mep.circuit.shared_none": "{circuits} sirkit berbagi jalur: tidak ada kabel dalam daftar yang terbukti cukup untuk pemutus {breaker} A. Bagi jalurnya. Asumsi: sirkit ini pada rating pemutusnya, sirkit tetangga pada arus desainnya.",

@@ -1,10 +1,16 @@
 {
  "web_keep.title": "Vaš je rad još ovdje",
- "web_keep.body": "Ovaj je preglednik zadržao vaš nespremljeni rad od {time}. Ostao je na ovom računalu i nije nikamo poslan.",
+ "web_keep.body": "Ovaj je preglednik zadržao vaš rad od {time}. Ostao je na ovom računalu i nije nikamo poslan. Ako ga već imate u datoteci, odaberite „{discard}“ i više se neće nuditi.",
  "web_keep.open": "Otvori",
  "web_keep.discard": "Odbaci",
  "web_keep.full": "U pregledniku nema mjesta za kopiju vašeg rada. Spremite datoteku.",
  "web_keep.refused": "Ovaj preglednik ne zadržava kopiju vašeg rada (privatni prozor ili blokirana pohrana). Spremite datoteku.",
  "web_keep.damaged": "Zadržana kopija nije se mogla otvoriti.",
- "web_keep.newer": "Ovu je kopiju zapisala novija verzija i ostaje sačuvana. Ponovno učitajte stranicu da biste je otvorili."
+ "web_keep.damaged_next": "Zadržana kopija nije se mogla otvoriti. Otvorite ranije spremljenu kopiju.",
+ "web_keep.newer": "Ovu je kopiju zapisala novija verzija i ostaje sačuvana. Ponovno učitajte stranicu da biste je otvorili.",
+ "web_keep.raw": "Kopija od {time} je oštećena. Preuzmite je ako je želite zadržati.",
+ "web_keep.sure": "Trajno izbrisati ovu kopiju? Neće se moći vratiti.",
+ "web_keep.gone": "Preglednik je bio pun. Da bi se oslobodilo mjesto, uklonjene su kopije već preuzetog rada: {time}.",
+ "web_keep.aged": "Kopiju od {time} zapisala je novija verzija i starija je od 30 dana. Ponovno učitajte stranicu da biste je otvorili ili je preuzmite.",
+ "web_keep.limit": "Ako je ostavite ovdje, izbrisat će se nakon još 30 dana."
 }

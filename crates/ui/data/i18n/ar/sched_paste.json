@@ -7,7 +7,7 @@
  "sched_edit.why_bad": "{n} قيمة غير صالحة",
  "sched_edit.no_cell": "انقر على خلية في الجدول أولًا",
  "sched_edit.nothing": "لا شيء للكتابة",
- "sched_edit.not_refreshed": "كُتب، لكن العرض لم يتحدّث: {e}",
+ "sched_edit.not_refreshed": "كُتب، لكن المنظر لم يتحدّث: {e}",
  "sched_edit.failed": "لم يتغير: {e}",
  "sched_edit.no_changes": "لا تغييرات: {u} خلية تحتوي هذه القيم بالفعل",
  "sched_edit.same_tail": "، {u} مساوية بالفعل"

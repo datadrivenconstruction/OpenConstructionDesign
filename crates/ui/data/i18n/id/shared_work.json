@@ -1,0 +1,13 @@
+{
+ "cmd.file.own_copy": "Bekerja di salinan saya sendiri…",
+ "cmd.file.own_copy.desc": "Menyimpan proyek yang terbuka sebagai salinan Anda sendiri, agar Anda dapat bekerja saat orang lain memakai berkas bersama.",
+ "cmd.file.bring_changes": "Bawa perubahan saya ke berkas bersama…",
+ "cmd.file.bring_changes.desc": "Membuka berkas bersama dan menggabungkan salinan ini ke dalamnya. Pratinjau ditampilkan lebih dulu.",
+ "project.own_copy.hint": "Di salinan sendiri Anda dapat bekerja sekarang dan membawa perubahan ke berkas bersama nanti.",
+ "project.changed.title": "Berkas diubah oleh orang lain",
+ "project.changed.body": "“{name}” diubah setelah Anda membukanya. Gabungkan versi itu dengan milik Anda, simpan dengan nama lain, atau simpan milik Anda dan pertahankan yang lain di sebelahnya.",
+ "project.changed.merge": "Gabungkan versi lain…",
+ "project.changed.beside": "Simpan milik saya, pertahankan yang lain di sebelahnya",
+ "project.bring.no_copy": "Simpan dulu proyek ke berkas Anda sendiri.",
+ "project.bring.pick": "Pilih berkas bersama"
+}

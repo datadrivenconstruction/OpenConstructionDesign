@@ -28,6 +28,23 @@ pub fn expand(call: &mut J) -> Result<(), String> {
     Ok(())
 }
 
+/// A third number on a point of a slab or roof outline is read by nothing: refused, so a round
+/// edge is never built straight without a word.
+pub fn straight_points_only(call: &J) -> Result<(), String> {
+    for item in call["items"].as_array().into_iter().flatten() {
+        let holes = item["holes"].as_array().into_iter().flatten();
+        let outlines = [&item["outer"], &item["ring"]].into_iter().chain(holes);
+        let bent = |p: &&J| p.get(2).is_some_and(|z| z.as_f64() != Some(0.0));
+        if let Some(p) = outlines.filter_map(J::as_array).flatten().find(bent) {
+            return Err(format!(
+                "point {p}: a floor, ceiling or roof outline takes [x, y] only, a third number is not read; \
+                 for a round edge put {{\"arc\": [x, y]}} between the two points it joins"
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn chords(points: &[J], closed: bool) -> Result<Vec<J>, String> {
     if points.iter().all(|p| p.get("arc").is_none()) {
         return Ok(points.to_vec());
@@ -76,6 +93,28 @@ fn chords(points: &[J], closed: bool) -> Result<Vec<J>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bulge_on_an_outline_point_is_refused_not_dropped() {
+        let fx = crate::geom_props::tests::fixture();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "slab_bulge");
+        let square = json!([[100, 100], [104, 100], [104, 104], [100, 104]]);
+        let bent = json!([[100, 100, 0.4], [104, 100], [104, 104], [100, 104]]);
+        let hole = json!([[101, 101, 1.0], [103, 101, 1.0], [103, 103]]);
+        for (cat, item) in [
+            ("floor", json!({"outer": bent})),
+            ("slab", json!({"outline": bent})),
+            ("floor", json!({"outer": square, "holes": [hole]})),
+            ("roof", json!({"ring": bent})),
+            ("ceiling", json!({"outer": bent})),
+        ] {
+            let o = run.call("create_elements", &json!({"title": "Deck", "cat": cat, "items": [item]}));
+            assert!(o.is_error && o.text.contains("third number"), "{cat}: {}", o.text);
+        }
+        let round = json!([[100, 100], {"arc": [102, 99]}, [104, 100], [104, 104], [100, 104]]);
+        let o = run.call("create_elements", &json!({"title": "Deck", "cat": "floor", "items": [{"outer": round}]}));
+        assert!(!o.is_error, "{}", o.text);
+    }
 
     #[test]
     fn a_half_circle_comes_out_as_chords_on_the_circle() {

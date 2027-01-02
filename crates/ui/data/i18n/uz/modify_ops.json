@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "Tom, pol yoki sathga biriktirilmasdan nusxalangan devorlar, balandligi saqlandi: {n}",
+ "modify_ops.loose_group": "{name} guruhining nusxasi guruh emas, alohida elementlar: nusxalanmagan elementlarga ham tegishli qism, masalan boshqa devorlardan o'tgan profil, nusxalanmadi",
  "modify_ops.op.done": "{op}: bajarildi",
+ "modify_ops.loose_copies": "{name} guruhi: yangi eshik va derazalar alohida elementlar. Ularni qo'shish uchun guruhni tahrirlang",
  "modify_ops.op.failed": "Amal qo'llanmadi: {why}",
  "modify_ops.op.select_first": "Avval elementlarni tanlang",
  "modify_ops.op.nothing_selected": "Hech narsa tanlanmagan",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "Pardali devorni tanlang",
  "modify_ops.con.refused": "Tahrir bekor qilindi: {why}. Qulfni olib tashlang (belgisini bosing) yoki qiymatni o'zgartiring",
  "modify_ops.con.breaks": "tahrir cheklovni buzadi",
+ "modify_ops.con.needs_straight": "\"{rule}\" uchun to'g'ri chiziq kerak, {line} esa yoyga aylanib qoladi",
+ "modify_ops.con.would_collapse": "{line} uzunliksiz qoladi",
  "modify_ops.con.added": "{title}: qo'shildi",
  "modify_ops.con.removed": "Cheklov olib tashlandi",
  "modify_ops.con.lock_length": "Uzunlikni qulflash",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "Kesish uchida: chiziqda nuqta tanlang",
  "modify_ops.line.bend": "Kesish burilishda yoki vertikal qismda",
  "modify_ops.line.mep_joined": "Bu uchi {what} trassaga ulangan: avval uni ajrating",
- "modify_ops.line.mep_tap": "{what} trassasi o'chiriladigan qismdan tarmoqlanadi"
+ "modify_ops.line.mep_tap": "{what} trassasi o'chiriladigan qismdan tarmoqlanadi",
+ "modify_ops.line.unite_line": "{what}: birinchi bo'lak bilan bir chiziqda yoki bir aylanada yotmaydi",
+ "modify_ops.line.unite_overlap": "{what}: boshqalarining ustiga tushadi yoki ular orasida turadi",
+ "modify_ops.line.unite_circle": "Bo'laklar birgalikda aylanani yopib qo'yardi",
+ "modify_ops.line.unite_type": "{what}: devor turi boshqa",
+ "modify_ops.line.unite_height": "{what}: qavati, tagi yoki balandligi boshqa",
+ "modify_ops.line.unite_side": "{what}: joylashuv chizig'i yoki qiyaligi boshqa yoki qatlamlari teskari",
+ "modify_ops.line.unite_top": "{what}: tepasi yoki fasadi boshqacha shaklda yoki boshqacha biriktirilgan",
+ "modify_ops.line.unite_state": "{what}: boshqa bosqich, variant yoki guruhga tegishli",
+ "modify_ops.line.unite_carries": "{what}: armaturasi, yuklari, poydevorlari yoki profillari boshqa",
+ "modify_ops.level_ended": "Endi boshqa sath faol, shuning uchun buyruq tugadi"
 }

@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: danh mục này đang ẩn trong khung nhìn nên phần tử mới sẽ không hiện. Bật nó trong thiết lập hiển thị của khung nhìn.",
  "cmd_noeffect.isolated": "{name}: khung nhìn chỉ hiện các phần tử được cô lập nên phần tử mới sẽ không hiện. Hãy bỏ ẩn tạm thời trước.",
  "cmd_noeffect.filtered": "Chưa chọn: bộ lọc chọn bỏ qua danh mục này. Đổi bộ lọc ở thanh trạng thái.",
- "cmd_noeffect.skip_pinned": "Chưa chọn: phần tử đã ghim. Cho phép chọn mục đã ghim ở thanh trạng thái."
+ "cmd_noeffect.skip_pinned": "Chưa chọn: phần tử đã ghim. Cho phép chọn mục đã ghim ở thanh trạng thái.",
+ "cmd_noeffect.wall_of_level": "Tường này thuộc tầng {level}: nhấp vào nó lần nữa để mở tầng đó"
 }

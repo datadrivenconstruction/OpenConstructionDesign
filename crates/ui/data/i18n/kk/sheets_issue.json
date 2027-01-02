@@ -83,6 +83,7 @@
  "sheets.paper.warn_off_stamp": "\"{title}\": {paper} бетінде 1:{scale} масштабында негізгі жазу оны жауып тұр. Жақтауға сыяды: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": {paper} бетінде 1:{scale} масштабында негізгі жазу оны жауып тұр. Тізімдегі бірде-бір масштабқа не қағазға сыймайды",
  "sheets.paper.warn_heavy": "«{title}»: модель бір көрініс үшін тым үлкен; сызылмаған немесе артындағыны жасырмайтын нысандар: {n}",
+ "sheets.paper.warn_simpler": "«{title}»: модель өте үлкен; жеңілдетіп сызылған компоненттер: {n}",
  "sheets.paper.warn_revisions": "Көрсетілмеген ескі ревизиялар: {n}",
  "sheets.print.hint": "Өрістер: {number}, {name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "Бұлтты параққа орналастырылған көрініс үстінде бастаңыз",
  "sheets.redline.few": "Бұл белгілеуге көбірек нүкте керек",
  "sheets.redline.hint": "Белгілеу: парақта нүктелерді басыңыз, Enter не қос шерту орналастырады, Esc бас тартады",
- "sheets.redline.need_text": "Алдымен мәселелер терезесінде белгілеу мәтінін теріңіз"
+ "sheets.redline.need_text": "Алдымен мәселелер терезесінде белгілеу мәтінін теріңіз",
+ "sheets.paper.warn_overlap": "«{title}»: көріністер бірінің үстіне бірі сызылған"
 }

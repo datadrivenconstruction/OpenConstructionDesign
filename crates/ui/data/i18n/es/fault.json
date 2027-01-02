@@ -1,0 +1,19 @@
+{
+ "fault.refused": "No se hizo el cambio. Revise los valores y la selección y vuelva a intentarlo.",
+ "fault.shape": "No se hizo el cambio: la forma quedaría mal (longitud cero o líneas que se cruzan). Mueva los puntos y vuelva a intentarlo.",
+ "fault.unsupported": "Este elemento no se puede cambiar así. Seleccione otro elemento o use otra herramienta.",
+ "fault.modify": "No se pudo modificar la selección. Revise lo seleccionado y vuelva a intentarlo.",
+ "fault.used": "No se eliminó: otros elementos todavía lo usan. Quítelos o cámbielos primero.",
+ "fault.opening": "No se hizo el cambio: una puerta o ventana dejaría de caber en su soporte. Mueva o ajuste primero el hueco.",
+ "fault.newer": "Este archivo se guardó con una versión más reciente del programa. Actualice el programa para abrirlo.",
+ "fault.db": "No se pudo leer o escribir el archivo del proyecto. Compruebe el espacio libre y que ningún otro programa tenga el archivo, y vuelva a intentarlo.",
+ "fault.damaged": "Los datos están dañados y no se pudieron leer. Abra una copia anterior del archivo.",
+ "fault.io": "No se pudo leer o escribir el archivo. Compruebe que existe, que no está abierto en otro programa y que la carpeta permite escribir.",
+ "fault.undo": "No hay nada que deshacer.",
+ "fault.cancelled": "Detenido. No se cambió nada.",
+ "fault.shared": "Otros elementos comparten este tipo. Cambie el propio tipo o cree un tipo nuevo para este elemento.",
+ "fault.formula": "Esta medida viene de una fórmula. Cambie el parámetro que usa la fórmula.",
+ "fault.family": "No se cambió la familia. Corrija la fórmula o la medida que se indica aquí.",
+ "fault.table": "No se importó la tabla. Corrija la línea que se indica aquí e impórtela de nuevo.",
+ "fault.other": "No se pudo completar la operación. Guarde su trabajo y vuelva a intentarlo."
+}

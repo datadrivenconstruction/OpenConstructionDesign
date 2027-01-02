@@ -16,7 +16,7 @@ use e2e_common::{dump_except, journal_len};
 use serde_json::json;
 
 /// A 20x10 gable roof (ridge along x) and, south of it, a gabled wing extruded 1 m; the wing is
-/// the newest roof, so the tools take it. `joined`: the wing already runs into the main roof.
+/// selected, so the tools take it. `joined`: the wing already runs into the main roof.
 fn fixture(joined: bool) -> (Editor, i64, i64) {
     let mut ed = Editor::new_in_memory().unwrap();
     let level = ed.level;
@@ -60,6 +60,7 @@ fn fixture(joined: bool) -> (Editor, i64, i64) {
         ed.model.join_roof(wing, main).unwrap();
     }
     ed.reload().unwrap();
+    ed.selection = vec![ddc_app::editor::Sel::Ext(ddc_app::editor::structx::ROOF_CODE, wing)];
     (ed, main, wing)
 }
 

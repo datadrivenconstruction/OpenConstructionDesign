@@ -1,5 +1,5 @@
 {
-  "cmd.ai.mcp_settings": "AI agent access",
+  "cmd.ai.mcp_settings": "Connect AI agent",
   "mcp.bar.agent": "AI agent {name} · {n} batches",
   "mcp.bar.auto": "Apply in drafts without asking",
   "mcp.bar.confirm": "Ask in drafts too",
@@ -25,11 +25,12 @@
   "mcp.set.state_off": "Off",
   "mcp.set.state_on": "Listening on {addr}",
   "mcp.set.state_starting": "Starting",
-  "mcp.set.title": "AI agent access",
+  "mcp.set.title": "Connect AI agent",
   "mcp.set.token": "Token",
   "mcp.set.token_off": "Turn on to get a token",
   "mcp.set.status": "Status",
   "mcp.set.access": "Access",
   "mcp.set.config": "Config",
-  "mcp.set.policy": "Applying"
+  "mcp.set.policy": "Applying",
+  "start.connect_sub": "Let your AI client draft in this model"
 }

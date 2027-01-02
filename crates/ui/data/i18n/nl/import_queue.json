@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "In de wachtrij achter de lopende taak: {n}",
- "import_queue.queue_full": "De wachtrij is vol, {n} bestanden zijn niet toegevoegd",
+ "import_queue.queue_full": "De wachtrij is vol, {n} bestanden zijn niet toegevoegd. Voeg de rest toe nadat deze zijn geïmporteerd.",
  "import_queue.changed": "{name} is bijgewerkt nadat dit project is gemaakt. Het vorige project is geopend.",
  "import_queue.import_again": "Opnieuw importeren",
  "import_queue.kept": "De voltooide import wordt bewaard",

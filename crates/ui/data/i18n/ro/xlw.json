@@ -120,7 +120,7 @@
  "xlw.offer_export": "Exportă în foaia de calcul…",
  "settings.spreadsheet": "Foaie de calcul",
  "settings.spreadsheet_open_after": "Deschide registrul de calcul după export",
- "xlw.scope_not_extended": "Aplicat, dar rândurile noi nu au fost adăugate la domeniul selecției.",
+ "xlw.scope_not_extended": "Aplicat, dar rândurile noi nu au fost adăugate la domeniul selecției. Adăugați-le la selecție și exportați din nou.",
  "xlw.new_rows_not_in_book": "{n} rânduri noi nu au fost adăugate în registru, exportă din nou.",
  "xl.msg.row_already_created_as_x_export_again": "rând deja creat ca {}, exportă din nou registrul de calcul",
  "xlw.applied_not_refreshed": "Aplicat, dar vederea nu a fost reîmprospătată:",

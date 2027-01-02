@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "Fájl elemzése",
  "job.stage.check": "Projekt ellenőrzése",
+ "job.stage.requant": "Mennyiségek újraszámítása",
  "job.stage.done": "Kész",
  "job.kind.wall": "Falak",
  "job.kind.opening": "Ajtók és ablakok",

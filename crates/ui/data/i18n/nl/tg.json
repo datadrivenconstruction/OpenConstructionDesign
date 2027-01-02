@@ -3,7 +3,7 @@
  "cmd.ann.number": "Nummering",
  "hint.distribute.pick": "Verdelen: kies een deur of raam · Esc — afsluiten",
  "hint.distribute.set": "Verdelen: typ een aantal, Enter — toepassen · Spatie — gelijk/stap · Esc — andere opening",
- "hint.tag.first": "Merk: klik op een deur, raam, wand of ruimte · sleep een merk · Delete — verwijderen · Esc — afsluiten",
+ "hint.tag.first": "Merk: klik op een deur, raam, wand, meubel of ruimte · sleep een merk · Delete — verwijderen · Esc — afsluiten",
  "hint.number.first": "Nummering: klik elementen in volgorde, het nummer loopt op · Esc — afsluiten",
  "dt.equal": "Gelijk",
  "dt.step": "Stap",

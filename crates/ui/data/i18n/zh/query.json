@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "无法更改所选图元的字段“{key}”",
+ "query.err.cannot_change": "无法更改所选图元的字段“{key}”。请选择其他字段。",
  "query.err.div0": "除数为零",
  "query.err.empty_cond": "条件为空",
  "query.err.expect_assign": "应为“字段=值”",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# 个房间",
   "other": "# 个房间"
- }
+ },
+ "query.err.no_material": "没有材料“{name}”：它已被重命名或删除。"
 }

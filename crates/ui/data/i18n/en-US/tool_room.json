@@ -4,6 +4,6 @@
  "room_tool.room.name": "Name",
  "hint.room.place": "Click inside a closed wall loop to create a room · Esc — exit",
  "tool.err.room_open": "The region is not closed: close the wall loop or add a room separator",
- "tool.err.room_check": "Cannot check the rooms of this level",
+ "tool.err.room_check": "Cannot check the rooms of this level. Check that the walls of this level close their loops.",
  "tool.err.room_exists": "There is already a room in this loop"
 }

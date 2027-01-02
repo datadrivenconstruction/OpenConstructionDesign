@@ -55,7 +55,7 @@
  "dwg_add.scale": "Escala",
  "dwg_add.scale_tip": "Escala del dibujo: un texto nuevo mide 2,5 mm de altura en papel a esta escala, salvo que la capa ya tenga textos",
  "dwg_add.add_text": "Añadir texto en el punto",
- "dwg_add.radius": "Radio, m",
+ "dwg_add.radius": "Radio",
  "dwg_add.radius_hint": "clic",
  "dwg_add.radius_tip": "Radio introducido: un clic en el centro crea el círculo. Vacío: haga clic en el centro y luego en un punto de la circunferencia",
  "dwg_add.add_circle": "Añadir círculo en el punto",

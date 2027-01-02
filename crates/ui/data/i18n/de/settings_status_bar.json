@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Räume in 3D anzeigen",
  "plan.hud.axes_tip": "{key} halten, um vollständige Achsen anzuzeigen",
  "status.axes_full.on": "Vollständige Achsen an",
- "status.axes_full.off": "Vollständige Achsen aus"
+ "status.axes_full.off": "Vollständige Achsen aus",
+ "status.snaps.on": "Objektfang an",
+ "status.snaps.off": "Objektfang aus"
 }

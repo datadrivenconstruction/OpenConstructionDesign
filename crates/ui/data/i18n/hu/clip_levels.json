@@ -8,6 +8,7 @@
  "clip.why.rebar": "A rudak a befogadójukban élnek: másolja a befogadót velük együtt, vagy mozgassa a rudakat a Másik befogadó… paranccsal",
  "clip.why.refs": "A méretezéshez szükségesek a mért elemek: másolja őket vele együtt",
  "clip.why.rooms": "A zóna szobák listája: másolja a szobáit vele együtt",
+ "clip.why.taken": "Ugyanezek az elemek már ott állnak; nem adtunk hozzá semmit",
  "clip.why.same_level": "Az elemek már ezen a szinten vannak: válasszon másikat",
  "clip.why.view": "Metszet vagy lap jegyzete a nézetében marad",
  "clip.why.area": "Kimaradtak azok a területek, amelyek ugyanazon séma másik területét fednék"
