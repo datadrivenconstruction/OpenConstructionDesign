@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: tämä luokka on piilotettu näkymässä, joten uudet elementit eivät näy. Ota se käyttöön näkymän näkyvyysasetuksissa.",
  "cmd_noeffect.isolated": "{name}: näkymässä näkyvät vain eristetyt elementit, joten uudet eivät näy. Palauta ensin tilapäinen piilotus.",
  "cmd_noeffect.filtered": "Ei valittu: valintasuodatin ohittaa tämän luokan. Muuta suodatinta tilarivillä.",
- "cmd_noeffect.skip_pinned": "Ei valittu: elementti on kiinnitetty. Salli kiinnitettyjen valinta tilarivillä."
+ "cmd_noeffect.skip_pinned": "Ei valittu: elementti on kiinnitetty. Salli kiinnitettyjen valinta tilarivillä.",
+ "cmd_noeffect.wall_of_level": "Tämä seinä kuuluu kerrokseen {level}: avaa kerros napsauttamalla seinää uudelleen"
 }

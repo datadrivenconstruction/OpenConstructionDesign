@@ -58,5 +58,10 @@
  "data_export.dwgpick.layer": "Слой {layer}: выбрано примитивов {n}",
  "data_export.info.doc_lang_ui": "Как в интерфейсе",
  "data_export.info.doc_lang": "Язык чертежей",
- "data_export.info.length_unit": "Единица длины (IFC)"
+ "data_export.info.length_unit": "Единица длины (IFC)",
+ "data_export.links_left": "Связанные модели в файл не вошли: {names}",
+ "data_export.left.items": "Не записано: {what}",
+ "data_export.left.rebar": "Не записано арматурных наборов: {n}",
+ "data_export.left.cut": "Вырез не записан: {what}",
+ "data_export.left.open": "Тело не замкнуто: {what}"
 }

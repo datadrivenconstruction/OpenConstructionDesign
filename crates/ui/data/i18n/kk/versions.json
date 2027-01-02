@@ -13,7 +13,7 @@
  "versions.list_failed": "Нұсқаларды оқу мүмкін болмады: {e}",
  "versions.newest": "{time} (ең жаңасы)",
  "versions.no_elements": "элементтер жоқ",
- "versions.not_found": "Бұл нұсқа енді сақталмайды",
+ "versions.not_found": "Бұл нұсқа енді сақталмайды. Басқа нұсқаны таңдаңыз.",
  "versions.pair": "{older} нұсқасымен салыстырылған {newer}",
  "versions.reading": "Сақталған нұсқалар оқылуда…",
  "versions.restore": "Қалпына келтіру",

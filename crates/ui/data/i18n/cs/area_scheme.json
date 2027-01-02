@@ -12,5 +12,6 @@
  "area_scheme.empty": "Na tomto podlaží zatím nejsou žádné plochy. Nakreslete první.",
  "hint.scheme_area.first": "První bod obrysu plochy",
  "hint.scheme_area.pick": "Kliknutím dovnitř uzavřeného obrysu stěn vytvoříte plochu",
- "tool.scheme_area": "Plocha schématu"
+ "tool.scheme_area": "Plocha schématu",
+ "area_scheme.not_counted": "Nezapočítáno (dvůr, prázdný prostor)"
 }

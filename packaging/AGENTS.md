@@ -15,7 +15,7 @@ full paths. It answers at once.
     ddc mcp stdio --compact --project "<folder>/base.ddc" --out "<folder>/work.ddc"
 
 With `--compact` the tool list is short and reaches everything: `find_tools` finds a tool by
-words, `describe_tool` gives its fields, `use_tool` runs it. A small model takes `--core` instead.
+words, `describe_tool` gives its fields, `read_tool` runs one that only reads and `use_tool` one that changes something. A small model takes `--core` instead.
 The program talks to itself over a random port of 127.0.0.1 with a token; nothing leaves the
 computer. Without MCP the same tools are commands:
 

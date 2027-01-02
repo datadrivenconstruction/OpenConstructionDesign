@@ -19,6 +19,6 @@
  "imported_props.done": "{key} postavljeno na {n} elemenata",
  "imported_props.err.name": "Naziv svojstva je prazan: ništa nije zapisano",
  "imported_props.err.number": "“{text}” nije konačan broj: ništa nije zapisano",
- "imported_props.err.locked": "Ova vrijednost se ovdje ne može uređivati",
+ "imported_props.err.locked": "Ova vrijednost se ovdje ne može uređivati. Promijenite to u izvornoj datoteci.",
  "imported_props.err.failed": "Svojstvo nije zapisano: {error}"
 }

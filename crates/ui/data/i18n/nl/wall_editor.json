@@ -12,5 +12,5 @@
  "click.join.square": "Haaks",
  "click.join.none": "Niet verbonden",
  "wall_top.offset": "Verschuiving boven",
- "wall_top.offset_tip": "Hoogte van de bovenkant boven het niveau; negatief eindigt eronder. Eén stap ongedaan maken."
+ "wall_top.offset_tip": "Hoogte van de bovenkant boven de verdieping; negatief eindigt eronder. Eén stap ongedaan maken."
 }

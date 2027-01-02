@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Ред {row}: няма част от чертежа {part}",
  "dwg_layers.err.value": "{part}: името, цветът или дебелината не могат да се прочетат",
  "cmd.view.dwg_layers": "DWG слоеве…",
- "cmd.view.dwg_layers.desc": "Задава името на слоя и дебелината на линиите за всяка част от DWG чертежа."
+ "cmd.view.dwg_layers.desc": "Задава името на слоя и дебелината на линиите за всяка част от DWG чертежа.",
+ "dwg_layers.by_category": "По категория",
+ "dwg_layers.by_category_note": "Празно име запазва слоя на частта от чертежа. Сивите запълвания тук запазват нюанса си.",
+ "dwg_layers.col.category": "Категория",
+ "dwg_layers.band.cut": "{category}, в разрез",
+ "dwg_layers.band.view": "{category}, в изглед",
+ "dwg_layers.presets": "Готови таблици:",
+ "dwg_layers.preset.category": "По категория",
+ "dwg_layers.preset.weight": "По дебелина на линията",
+ "dwg_layers.links_left": "Свързаните модели не се записват в DWG нито като геометрия, нито като препратки: {names}"
 }

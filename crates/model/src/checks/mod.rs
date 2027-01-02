@@ -180,6 +180,7 @@ pub fn rules() -> &'static [&'static dyn CheckRule] {
         &rule_place::StairOutsideShaft,
         &rule_follow::RoomAboveStorey,
         &rule_follow::StairNoArrival,
+        &rule_follow::StairHeadroomBlocked,
         &rule_follow::WallInOpening,
         &rule_follow::GridClear,
         &rule_opening::NoHost,
@@ -208,6 +209,7 @@ pub fn build_rules() -> &'static [&'static dyn CheckRule] {
         &rule_build::WallFreeEnd,
         &rule_build::RoomNoDoor,
         &rule_build::CompOffHost,
+        &rule_opening::OffType,
         &rule_build::SheetNoDims,
         &rule_family::FamilyRules,
     ]

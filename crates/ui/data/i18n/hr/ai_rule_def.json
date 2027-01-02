@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Otvor je {0} mm, a njegov tip {1} mm",
  "ai.check.more": "{0} više nalaza ovog pravila nije navedeno",
  "ai.check.integrity": "Pokvareni podaci u {0}: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "Gibanje nije provjereno: {a}; formula ne ograničava put",
  "ai.check.motion_blocked": "Gibanje blokirano: {a} × {b}",
  "ai.check.room_above_storey": "Prostorija je visoka {0} m u etaži od {1} m",
+ "ai.check.stair_headroom_blocked": "{0} pokriva stubište bez otvora: svijetla visina nije dovoljna",
  "ai.check.stair_no_arrival": "Stubište stiže na mjesto bez poda: najbliži pod udaljen je {0} m",
  "ai.check.wall_in_opening": "Zid završava unutar {0}",
  "ai.check.grid_clear": "Os {0} ne prolazi ni kroz jedan zid ili stup",

@@ -185,5 +185,7 @@
  "sch.group_fold": "Comprimi il gruppo",
  "sch.group_unfold": "Espandi il gruppo",
  "sch.partial_tip": "Totale parziale: solo {n} righe su {m} hanno un valore. Senza valore: {rows}",
- "sch.partial_total": "{total} ({n} di {m})"
+ "sch.partial_total": "{total} ({n} di {m})",
+ "sch.f.empty_zero": "Contato come zero, nessun valore in: {cols}",
+ "sch.f.empty_note": "Celle che contano un valore vuoto come zero: {n}"
 }

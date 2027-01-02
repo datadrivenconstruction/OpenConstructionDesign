@@ -20,6 +20,7 @@
  "project.locked_save.body": "„{name}“ ist in einem anderen Fenster des OpenConstructionDesign geöffnet und kann daher nicht geschrieben werden. Dort schließen oder einen anderen Namen wählen.",
  "project.newer.title": "Datei aus einer neueren Version",
  "project.newer.body": "Dieses Projekt wurde mit einer neueren Version des OpenConstructionDesign gespeichert (Format {found}, diese Version liest bis {supported}). Zum Öffnen das Programm aktualisieren. Die Datei wurde nicht verändert.",
+ "project.newer.page": "Diese Datei wurde mit einer neueren Version gespeichert. Laden Sie die Seite neu, um sie zu öffnen. Die Datei wurde nicht verändert.",
  "project.damaged.title": "Datei ist beschädigt",
  "project.damaged.body": "Das Projekt konnte nicht gelesen werden: {detail}. Die Datei wurde nicht verändert.",
  "project.damaged.prev": "Frühere Kopie: {name}, gespeichert {date}. Sie öffnet sich schreibgeschützt; Speichern fragt nach einem neuen Namen.",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "Die ausgewählten Versionen endgültig entfernen? Ausgewählt: {n}. Klicken Sie erneut auf die Schaltfläche.",
  "project.kept_review.empty": "Es gibt keine aufbewahrten Versionen.",
  "project.kept_review.done": "Entfernte aufbewahrte Versionen: {n}. Noch vorhanden, weil in Gebrauch oder geändert: {left}.",
- "project.values_withdrawn": "Für {fields} wird kein Wert mehr mitgeliefert. Bitte eigene Werte unter „Auslegungswerte“ eingeben."
+ "project.values_withdrawn": "Für {fields} wird kein Wert mehr mitgeliefert. Bitte eigene Werte unter „Auslegungswerte“ eingeben.",
+ "project.rooms_not_counted": "Wegen ihrer Namen nicht in den Flächen: {names}, zusammen {area}. Versionen bis 2.1.5 zählten sie mit. Damit ein Raum zählt, ergänzen Sie seinen Namen um ein Wort."
 }

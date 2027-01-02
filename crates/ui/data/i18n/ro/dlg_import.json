@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Calea către un fișier",
- "dlg.imp.unsupported": "Fișierele .{ext} nu pot fi importate",
+ "dlg.imp.unsupported": "Fișierele .{ext} nu pot fi importate. Acceptate: {list}. Salvați fișierul într-unul dintre ele.",
  "dlg.imp.module_missing": "Pentru a deschide fișierele {label}, instalează modulul lor",
  "dlg.imp.module_untrusted": "Modulul {label} este instalat, dar semnătura lui nu este confirmată",
  "dlg.imp.ready": "Pregătit",

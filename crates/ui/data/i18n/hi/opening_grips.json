@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "पलटा गया: {n}",
  "opening_grips.flip.none": "दरवाज़ा या खिड़की चुनें जिसे पलटना है",
  "opening_grips.flip.fail": "नहीं पलटा गया: {why}",
- "opening_grips.overlap": "यह किसी दूसरी ओपनिंग पर चढ़ जाएगा"
+ "opening_grips.overlap": "यह किसी दूसरी ओपनिंग पर चढ़ जाएगा",
+ "opening_grips.space": "बराबर दूरी पर रखें",
+ "opening_grips.space.no": "एक दीवार के तीन या अधिक दरवाज़े या खिड़कियाँ चुनें जो दोनों किनारे वालों के बीच आ सकें",
+ "opening_grips.flip.hint": "Space: खुलने की ओर · F: कब्ज़े की ओर",
+ "opening_grips.butts": "दीवार {wall} खुले भाग की जगह पर इस दीवार से लगती है"
 }

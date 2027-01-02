@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "ファイルを解析中",
  "job.stage.check": "プロジェクトを検証中",
+ "job.stage.requant": "数量を再計算しています",
  "job.stage.done": "完了",
  "job.kind.wall": "壁",
  "job.kind.opening": "ドアと窓",

@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Ihinto",
  "sheets.print.build_stopped": "Itinigil ang pagbuo ng page",
  "sheets.print.retry": "Buuin muli",
- "sheets.print.build_failed": "Hindi nabuo ang preview"
+ "sheets.print.build_failed": "Hindi nabuo ang preview",
+ "sheets.print.not_to_scale": "Hindi ayon sa iskala",
+ "sheets.print.fitted": "Inangkop sa {paper} sa {pct} %: hindi masusukat sa print na ito ang mga iskalang nakasulat sa mga sheet.",
+ "sheets.print.tiles": "Panatilihin ang 100 %, hatiin sa ilang pahina",
+ "sheets.print.tiled": "Sa 100 %: {n} pahina ng {paper}, patong na {mm} mm.",
+ "sheets.print.own_paper": "I-print sa papel ng sheet",
+ "sheets.print.ink": "Mga kulay",
+ "sheets.print.ink_grey": "Grayscale",
+ "sheets.print.ink_black": "Itim at puti"
 }

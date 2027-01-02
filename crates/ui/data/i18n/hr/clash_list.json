@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "Popravljeno {fixed} od {found} križanja u jednom koraku",
  "clash_list.fix_all_hint": "Odabrani popravak za svako križanje istog sustava kroz istu vrstu elementa; najprije vidite broj, a jedno poništavanje vraća sve",
  "clash_list.fix_all_none": "U ovoj skupini nema što popraviti",
- "clash_list.fix_all_preview": "Može se popraviti {fixable} od {found} križanja, {skipped} ostaje"
+ "clash_list.fix_all_preview": "Može se popraviti {fixable} od {found} križanja, {skipped} ostaje",
+  "clash_list.show_way": "Prikaži obilazak",
+  "clash_list.way_shown": "Obilazak je nacrtan; još ništa nije promijenjeno."
 }

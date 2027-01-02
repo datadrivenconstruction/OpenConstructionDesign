@@ -3,5 +3,6 @@
  "spline.opt.spline_tip": "Splinen seinä: napsauta pisteet, joiden kautta se kulkee; Enter tai Esc lopettaa",
  "spline.wt.three_points": "splinen seinä tarvitsee vähintään kolme pistettä",
  "spline.wt.no_curtain": "verhoseinällä ei ole splinen akselia",
- "spline.wt.added": "splinen seinä lisätty"
+ "spline.wt.added": "splinen seinä lisätty",
+ "spline.wt.select_all": "Splinen seinä muuttuu vain kokonaisuutena: valitse seinän kaikki osat"
 }

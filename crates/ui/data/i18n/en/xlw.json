@@ -92,7 +92,7 @@
  "xlw.offer_export": "Export to XLSX spreadsheet…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "Open the workbook after export",
- "xlw.scope_not_extended": "Applied, but the new rows were not added to the selection scope.",
+ "xlw.scope_not_extended": "Applied, but the new rows were not added to the selection scope. Add them to the selection and export again.",
  "xlw.new_rows_not_in_book": "{n} new rows were not added to the workbook, export again.",
  "xl.msg.row_already_created_as_x_export_again": "row already created as {}, export the workbook again",
  "xlw.applied_not_refreshed": "Applied, but the view was not refreshed:",

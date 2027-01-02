@@ -55,7 +55,7 @@
  "dwg_add.scale": "Schaal",
  "dwg_add.scale_tip": "Tekenschaal: een nieuwe tekst is op papier 2,5 mm hoog bij deze schaal, tenzij de laag al teksten bevat",
  "dwg_add.add_text": "Tekst toevoegen op het punt",
- "dwg_add.radius": "Straal, m",
+ "dwg_add.radius": "Straal",
  "dwg_add.radius_hint": "klik",
  "dwg_add.radius_tip": "Ingetypte straal: één klik op het middelpunt maakt de cirkel. Leeg: klik op het middelpunt en daarna op een punt op de cirkel",
  "dwg_add.add_circle": "Cirkel toevoegen op het punt",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "Tekst toegevoegd op laag {layer}",
  "dwg_add.st.circle_added": "Cirkel toegevoegd op laag {layer}",
  "dwg_add.st.arc_added": "Boog toegevoegd op laag {layer}",
- "dwg_add.length": "Lengte, m",
+ "dwg_add.length": "Lengte",
  "dwg_add.length_hint": "klik",
  "dwg_add.length_tip": "Getypte lengte: elke klik bepaalt de richting en het volgende punt ligt precies zoveel verder van het vorige. Leeg: het punt is waar je klikt"
 }

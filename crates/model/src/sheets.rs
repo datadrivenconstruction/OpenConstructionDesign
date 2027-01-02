@@ -11,7 +11,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::integrity::Issue;
 use crate::ops::Inv;
-use crate::{Error, Model};
+use crate::{AnnoShape, AnnoView, Error, Model};
 
 mod dset;
 mod numbers;
@@ -22,10 +22,10 @@ mod tests;
 
 pub use dset::{
     ASSEMBLY_FIELD, DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport, DSET_CONTENT, DSET_FIELD,
-    DSET_LEVELS, DSET_SCOPE, DSET_SET, MarkPrefix, PENS_FIELD,
+    DSET_COPY, DSET_LEVELS, DSET_SCOPE, DSET_SET, MarkPrefix, PENS_FIELD, dset_line,
 };
 pub use numbers::{number_issues, number_key, NumberIssue, NumberPattern, NUMBER_MAX};
-pub use output::{ScheduleSplit, ViewPlacement, WallTypeLegend, DEFAULT_COLUMN_GAP};
+pub use output::{next_revision_mark, ScheduleSplit, ViewPlacement, WallTypeLegend, DEFAULT_COLUMN_GAP};
 
 /// Sheet tables; created on open if missing (independent of the migration order of other migrations).
 pub(crate) const DDL: [(&str, &str); 7] = [
@@ -560,6 +560,108 @@ fn write_revisions(db: &Connection, sheet: i64, revs: &[Revision]) -> Result<Inv
     Ok(Inv::default().delete("sheet_rev", "sheet", sheet).then(inv))
 }
 
+/// (mark, date, description, author) of the revisions of `sheet`, in table order.
+fn revision_keys(db: &Connection, sheet: i64) -> Result<Vec<[String; 4]>, Error> {
+    let mut st = db.prepare_cached("SELECT mark,date,description,author FROM sheet_rev WHERE sheet=?1 ORDER BY idx")?;
+    let v = st
+        .query_map([sheet], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?]))?
+        .collect::<Result<_, _>>()?;
+    Ok(v)
+}
+
+/// What giving revisions of a sheet other marks does beyond that sheet.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RevRename {
+    /// (old mark, new mark).
+    pub marks: Vec<(String, String)>,
+    /// Other sheets renamed with it.
+    pub sheets: Vec<i64>,
+    /// Sheets that have a later revision after the renamed one: what went out stays.
+    pub left: Vec<i64>,
+    /// Sheets that list another revision under an old mark.
+    pub kept: Vec<i64>,
+}
+
+fn rev_rename(db: &Connection, sheet: i64, before: &[[String; 4]], revs: &[Revision]) -> Result<RevRename, Error> {
+    let mut out = RevRename::default();
+    for (k, [old, date, description, author]) in before.iter().enumerate() {
+        if old.trim().is_empty() || revs.iter().any(|r| r.mark == *old) {
+            continue;
+        }
+        // the same revision under another mark: everything but the mark is as it was
+        let same = |r: &Revision| {
+            r.date == *date && r.description == *description && r.author == *author && !before.iter().any(|b| b[0] == r.mark)
+        };
+        let new = revs.get(k).filter(|r| same(r)).or_else(|| {
+            let mut all = revs.iter().filter(|r| same(r));
+            all.next().filter(|_| all.next().is_none())
+        });
+        let Some(new) = new.filter(|r| !r.mark.trim().is_empty()) else { continue };
+        out.marks.push((old.clone(), new.mark.clone()));
+        let rows: Vec<(i64, bool, bool)> = {
+            // the same revision only: another sheet's own "1" is not this one
+            let mut st = db.prepare_cached(
+                "SELECT sheet, date=?3 AND description=?4 AND author=?5,
+                        EXISTS(SELECT 1 FROM sheet_rev l WHERE l.sheet=r.sheet AND l.idx>r.idx)
+                 FROM sheet_rev r WHERE mark=?1 AND sheet<>?2 ORDER BY sheet",
+            )?;
+            let v = st
+                .query_map(params![old, sheet, date, description, author], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+                .collect::<Result<_, _>>()?;
+            v
+        };
+        for (s, same_one, later) in rows {
+            let list = match (same_one, later) {
+                (false, _) => &mut out.kept,
+                (true, true) => &mut out.left,
+                (true, false) => &mut out.sheets,
+            };
+            if !list.contains(&s) {
+                list.push(s);
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The other sheets' rows and the clouds take the new marks.
+fn apply_rename(db: &Connection, plan: &RevRename, stay: &[i64]) -> Result<Inv, Error> {
+    let mut inv = Inv::default();
+    if plan.marks.is_empty() {
+        return Ok(inv);
+    }
+    for sheet in &plan.sheets {
+        let rows: Vec<(i64, String)> = {
+            let mut st = db.prepare_cached("SELECT idx, mark FROM sheet_rev WHERE sheet=?1")?;
+            let v = st.query_map([sheet], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+            v
+        };
+        for (idx, mark) in rows {
+            let Some(m) = plan.marks.iter().find(|m| m.0 == mark) else { continue };
+            db.execute("UPDATE sheet_rev SET mark=?1 WHERE sheet=?2 AND idx=?3", params![m.1, sheet, idx])?;
+            inv = Inv::default()
+                .sql(
+                    "UPDATE sheet_rev SET mark=?1 WHERE sheet=?2 AND idx=?3",
+                    vec![mark.into(), (*sheet).into(), idx.into()],
+                )
+                .then(inv);
+        }
+    }
+    let clouds: Vec<(i64, String)> = {
+        let mut st = db.prepare_cached("SELECT id, data FROM anno WHERE kind='cloud'")?;
+        let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        v
+    };
+    for (id, data) in clouds.into_iter().filter(|c| !stay.contains(&c.0)) {
+        let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&data) else { continue };
+        let Some(new) = plan.marks.iter().find(|m| v["mark"].as_str() == Some(m.0.as_str())).map(|m| m.1.clone()) else { continue };
+        inv = inv.restore(db, "anno", "id", id)?;
+        v["mark"] = new.into();
+        db.execute("UPDATE anno SET data=?2 WHERE id=?1", params![id, v.to_string()])?;
+    }
+    Ok(inv)
+}
+
 /// Rows of `table` of sheet `from` are copied to sheet `to` with all columns except id.
 fn clone_rows(db: &Connection, table: &str, from: i64, to: i64) -> Result<(), Error> {
     let cols: Vec<String> = {
@@ -819,6 +921,10 @@ impl Model {
         s: &SheetDef,
         revs: &[Revision],
     ) -> Result<i64, Error> {
+        let stay = match id {
+            Some(i) if self.sheet(i).is_ok() => self.clouds_staying(i, &self.revision_rename(i, revs)?)?,
+            _ => vec![],
+        };
         self.op("sheet_save", |db| {
             let (id, inv) = match id {
                 None => {
@@ -836,10 +942,85 @@ impl Model {
                     (id, inv)
                 }
             };
+            let before = revision_keys(db, id)?;
             // Revisions roll back before the sheet: on creation, the sheet row is deleted last.
             let inv = write_revisions(db, id, revs)?.then(inv);
+            let plan = rev_rename(db, id, &before, revs)?;
+            let inv = apply_rename(db, &plan, &stay)?.then(inv);
             Ok((id, id, inv))
         })
+    }
+
+    /// Of `plan.kept`, the sheets that show a cloud the renamed sheets show too: whose it is
+    /// cannot be told, so it keeps its mark.
+    pub fn clouds_shared(&self, sheet: i64, plan: &RevRename) -> Result<Vec<i64>, Error> {
+        let old: Vec<&str> = plan.marks.iter().map(|m| m.0.as_str()).collect();
+        let on = |sheets: &[i64]| -> Result<Vec<i64>, Error> {
+            let mut out = vec![];
+            for s in sheets {
+                for (_, vp) in self.viewports(*s)? {
+                    let view = match vp.view {
+                        ViewRef::Plan { level, .. } => AnnoView::Plan(level),
+                        ViewRef::View(id) => AnnoView::Section(id),
+                        ViewRef::View3d(_) => continue,
+                    };
+                    out.extend(
+                        self.annos(view)?
+                            .into_iter()
+                            .filter(|a| matches!(&a.shape, AnnoShape::Cloud { mark, .. } if old.contains(&mark.as_str())))
+                            .map(|a| a.id),
+                    );
+                }
+            }
+            Ok(out)
+        };
+        let mut renamed = plan.sheets.clone();
+        renamed.push(sheet);
+        let mine = on(&renamed)?;
+        let mut out = vec![];
+        for s in &plan.kept {
+            if on(&[*s])?.iter().any(|c| mine.contains(c)) {
+                out.push(*s);
+            }
+        }
+        Ok(out)
+    }
+
+    /// Clouds that keep their mark when `sheet` renames: those of another revision, and those only
+    /// seen on sheets left as they went out.
+    fn clouds_staying(&self, sheet: i64, plan: &RevRename) -> Result<Vec<i64>, Error> {
+        if plan.left.is_empty() && plan.kept.is_empty() {
+            return Ok(vec![]);
+        }
+        let seen = |sheets: &[i64]| -> Result<Vec<i64>, Error> {
+            let mut out = vec![];
+            for s in sheets {
+                for (_, vp) in self.viewports(*s)? {
+                    let view = match vp.view {
+                        ViewRef::Plan { level, .. } => AnnoView::Plan(level),
+                        ViewRef::View(id) => AnnoView::Section(id),
+                        ViewRef::View3d(_) => continue,
+                    };
+                    out.extend(self.annos(view)?.into_iter().filter(|a| matches!(a.shape, AnnoShape::Cloud { .. })).map(|a| a.id));
+                }
+            }
+            Ok(out)
+        };
+        let mut renamed = plan.sheets.clone();
+        renamed.push(sheet);
+        let (mine, left, other) = (seen(&renamed)?, seen(&plan.left)?, seen(&plan.kept)?);
+        let all: Vec<i64> = {
+            let mut st = self.db.prepare_cached("SELECT id FROM anno WHERE kind='cloud'")?;
+            let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            v
+        };
+        let moves = |c: &i64| !other.contains(c) && (mine.contains(c) || (!left.contains(c) && plan.kept.is_empty()));
+        Ok(all.into_iter().filter(|c| !moves(c)).collect())
+    }
+
+    /// What saving `revs` on `sheet` renames elsewhere, asked before it is done.
+    pub fn revision_rename(&self, sheet: i64, revs: &[Revision]) -> Result<RevRename, Error> {
+        rev_rename(&self.db, sheet, &revision_keys(&self.db, sheet)?, revs)
     }
 
     /// Moving a sheet's viewports and schedules: one undo step (an error rolls back everything).
@@ -947,6 +1128,38 @@ impl Model {
                 )? == 0
                 {
                     return no_such("viewport", *id);
+                }
+            }
+            Ok(((), 0, inv))
+        })
+    }
+
+    /// Views and tables carried to another sheet, each to its place there: one undo step.
+    pub fn move_to_sheet(
+        &mut self,
+        to: i64,
+        views: &[(i64, (f64, f64))],
+        tables: &[(i64, (f64, f64))],
+    ) -> Result<(), Error> {
+        self.op("sheet_items_move", |db| {
+            if !exists(db, "sheet", to)? {
+                return no_such("sheet", to);
+            }
+            let mut inv = Inv::default();
+            for (table, what, list) in [("viewport", "viewport", views), ("sheet_schedule", "schedule placement", tables)] {
+                for (id, (x, y)) in list {
+                    if !(x.is_finite() && y.is_finite()) {
+                        return Err(SheetErr::BadPosition.into());
+                    }
+                    inv = inv.restore(db, table, "id", *id)?;
+                    let sql = format!("UPDATE {table} SET sheet=?2, x=?3, y=?4 WHERE id=?1");
+                    if db.execute(&sql, params![id, to, x, y])? == 0 {
+                        return no_such(what, *id);
+                    }
+                    // a view number taken on that sheet gives way to a free one
+                    if table == "viewport" {
+                        output::settle_detail(db, *id, to)?;
+                    }
                 }
             }
             Ok(((), 0, inv))

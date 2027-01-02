@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "Gewichte aus dieser Datei wurden von einer früheren Version in der falschen Einheit gelesen und werden nicht geschrieben: Datei erneut importieren",
  "ifc_patch.reason.no_export": "Dieses neue Element hat keine Darstellung in IFC. Speichern Sie das Projekt, um es zu behalten",
  "ifc_patch.reason.new_kind": "Dieses neue Element wurde nicht in die Quelldatei geschrieben. Speichern Sie das Projekt, um es zu behalten, oder exportieren Sie das Projekt in eine neue IFC-Datei",
+ "ifc_patch.reason.circuits": "Stromkreise dieses Verteilers wurden geändert oder gelöscht, die Quelldatei enthält noch die alten. Speichern Sie das Projekt, um die Änderung zu behalten, oder exportieren Sie das Projekt in eine neue IFC-Datei",
+ "ifc_patch.reason.zone": "Die Zone dieses Raums wurde geändert, die Quelldatei enthält die Änderung nicht. Speichern Sie das Projekt, um die Änderung zu behalten, oder exportieren Sie das Projekt in eine neue IFC-Datei",
  "ifc_patch.reason.openings": "Öffnungen oder Oberlichter dieses Elements wurden geändert oder gelöscht, die Quelldatei enthält noch die alten. Speichern Sie das Projekt, um die Änderung zu behalten, oder exportieren Sie das Projekt in eine neue IFC-Datei",
  "ifc_patch.reason.link": "Das Element ist in der Datei enthalten, aber eine Verknüpfung zu seinem Material oder Typ wird nicht geschrieben; es ist als nicht geschrieben aufgeführt",
  "ifc_patch.drop": "Verwerfen",

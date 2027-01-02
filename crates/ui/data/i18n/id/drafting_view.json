@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Tampilan gambar kerja \"{name}\" dihapus",
  "drafting_view.err": "Tampilan gambar kerja: {e}",
  "drafting_view.name_taken": "Tampilan gambar kerja bernama \"{name}\" sudah ada",
- "drafting_view.name_empty": "Nama tidak boleh kosong",
+ "drafting_view.name_empty": "Nama tidak boleh kosong. Ketik nama.",
  "drafting_view.stale": "Selesai, tetapi tampilan tidak diperbarui: {e}",
  "drafting_view.delete_ask": "Hapus \"{name}\" beserta {n} anotasinya?",
  "drafting_view.delete_yes": "Hapus",

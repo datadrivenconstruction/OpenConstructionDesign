@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "קיר {id}: שכבה {l}, חלק {k}: {e}",
  "edit_status.diag.filler": "מילוי חיבור: {e}",
  "edit_status.corner.pinned": "קיר #{id} מקובע: הוא נשאר במקומו והפינה פתוחה",
+ "edit_status.corner.pinned_beam": "קורה #{id} מקובעת: היא נשארה במקומה ואינה נשענת עוד על מה שזז",
  "edit_status.corner.join_off": "קיר #{id} אינו רשאי להתחבר כאן: הוא נשאר במקומו והפינה פתוחה",
  "edit_status.corner.no_room": "קיר #{id} היה חותך רכיב משובץ או נעלם: הוא נשאר במקומו והפינה פתוחה",
- "edit_status.corner.pinned_hosted": "על קיר #{id} יש רכיב מקובע: הוא נשאר במקומו והפינה פתוחה"
+ "edit_status.corner.pinned_hosted": "על קיר #{id} יש רכיב מקובע: הוא נשאר במקומו והפינה פתוחה",
+ "edit_status.corner.curved": "קיר #{id} אינו נגרר בחיבור לקיר מעוקל: הוא נשאר במקומו והפינה פתוחה",
+ "edit_status.corner.off_end": "קיר #{id}: הקיר שבו הסתיים כבר אינו מגיע אליו והחיבור פתוח",
+ "cmd.edit.select_left": "בחירת קירות עם חיבור פתוח",
+ "edit_status.opening.above_top": "הפתח #{id} בולט מעל ראש הקיר שלו",
+ "edit_status.corner.grouped": "קיר #{id} שייך לקבוצה: הוא נשאר במקומו והפינה פתוחה",
+ "edit_status.corner.grouped_beam": "קורה #{id} שייכת לקבוצה: היא נשארה במקומה ואינה נשענת עוד על מה שזז"
 }

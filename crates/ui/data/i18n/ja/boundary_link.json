@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "開口部または手描きの上端が収まらないため移動していません: {walls}",
  "boundary_link.follow.columns": "床と一緒に移動した柱: {n}",
  "boundary_link.follow.columns_kept": "柱の高さがなくなるため移動していません: {columns}",
- "boundary_link.follow.blocked": "床 {slab} は壁 {wall} に追従できません: 輪郭が無効になります"
+ "boundary_link.follow.blocked": "床 {slab} は壁 {wall} に追従できません: 輪郭が無効になります",
+ "boundary_link.follow.grouped": "グループの一部のため移動していません: {items}"
 }

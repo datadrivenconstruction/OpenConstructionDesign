@@ -44,6 +44,9 @@ pub enum DraftAct {
     Paste { target: Targets, level: i64, levels: Vec<i64>, by: P2 },
     /// Styles by name on dimensions, notes and whole plans; `all`: on every one of the project.
     Style { refs: Vec<ElRef>, all: bool, dim: Option<String>, text: Option<String> },
+    DeleteDims { refs: Vec<ElRef> },
+    /// Unused types, families and materials, as "table:id" from list_unused.
+    Purge { items: Vec<String> },
 }
 
 /// A resolved step: every id fixed on the copy, so Apply replays exactly the preview.
@@ -56,6 +59,8 @@ pub enum DraftStep {
     Match { sample: (&'static str, i64), targets: Vec<(&'static str, i64)> },
     Paste { items: Vec<(String, i64)>, level: i64, levels: Vec<i64>, by: P2 },
     Style(StyleStep),
+    DeleteDims(Vec<i64>),
+    Purge(Vec<(String, i64)>),
 }
 
 /// The styles to give and who takes them; an empty list takes none.
@@ -350,7 +355,7 @@ pub fn paste_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
         return Err(bad("by", "give levels or by, not both: levels paste in the same position"));
     }
     let act = DraftAct::Paste { target: t, level, levels, by };
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::Draft(act)))
+    super::modify_cmds::add_noted(c, a, cx, PlanOp::Tool(ToolAct::Draft(act)))
 }
 
 /// `update_elements` giving a style to placed dimensions, or to all dimensions and notes of a plan
@@ -385,6 +390,46 @@ pub fn style_update(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Option<Result<Done,
         Ok(DraftAct::Style { refs, all, dim: word("dim_style")?, text: word("text_style")? })
     };
     Some(act().and_then(|act| add_op(c, a, cx, PlanOp::Tool(ToolAct::Draft(act)))))
+}
+
+/// Dimensions and tags are rows of their own, not elements a filter or a set can hold.
+pub fn is_dim_ref(r: &str) -> bool {
+    let r = r.trim();
+    r.starts_with("dim:") || r.starts_with("tag:")
+}
+
+/// `delete_elements` of dimensions and tags: the Delete key on them.
+pub fn delete_dims(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let more = a["target"].as_object().is_some_and(|t| t.iter().any(|(k, v)| k != "refs" && !v.is_null() && *v != J::Bool(false)));
+    if more {
+        return Err(bad("target", "dimensions and tags are named by refs alone: leave out filter, set, selection and all"));
+    }
+    let mut refs = vec![];
+    for r in a["target"]["refs"].as_array().into_iter().flatten().filter_map(J::as_str) {
+        if !is_dim_ref(r) {
+            let why = "dimensions and tags are deleted in a call of their own: one delete_elements for them, another for the rest";
+            return Err(bad("target", why));
+        }
+        refs.extend(ElRef::parse_many(r.trim()).map_err(|e| bad("target", &e.0))?);
+    }
+    let n = refs.len();
+    let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::Draft(DraftAct::DeleteDims { refs })))?;
+    // `changes` counts elements only: without this the reply reads as if nothing was deleted
+    done.reply.text = super::modify_cmds::with_json(&done.reply.text, "dimensions_deleted", &json!(n));
+    Ok(done)
+}
+
+/// `purge_unused`: what Purge unused in the window removes, the items named one by one.
+pub fn purge_unused(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let items: Vec<String> = a["items"].as_array().into_iter().flatten().filter_map(J::as_str).map(|s| s.trim().to_string()).collect();
+    if items.is_empty() {
+        return Err(bad("items", "name what to remove, as list_unused gives it"));
+    }
+    let n = items.len();
+    let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::Draft(DraftAct::Purge { items })))?;
+    // `changes` counts elements only
+    done.reply.text = super::modify_cmds::with_json(&done.reply.text, "purged", &json!(n));
+    Ok(done)
 }
 
 // ---------- compile and run ----------
@@ -524,7 +569,7 @@ pub fn resolve(cx: &mut CompileCx<'_>, act: &DraftAct) -> Result<DraftStep, Plan
                     .model
                     .dim_ref_point(&dim_ref)?
                     .ok_or_else(|| PlanError("refs: the wall has no such end".into()))?;
-                tool.refs.push((dim_ref, v2(p.0, p.1)));
+                tool.add_ref(&cx.ed.model, dim_ref, v2(p.0, p.1));
             }
             let specs = tool.chain(*level, v2(at.0, at.1));
             if specs.is_empty() {
@@ -584,6 +629,42 @@ pub fn resolve(cx: &mut CompileCx<'_>, act: &DraftAct) -> Result<DraftStep, Plan
             DraftStep::Paste { items, level: *level, levels: levels.clone(), by: *by }
         }
         DraftAct::Style { refs, all, dim, text } => DraftStep::Style(style_step(cx, refs, *all, dim.as_deref(), text.as_deref())?),
+        DraftAct::DeleteDims { refs } => {
+            let mut ids = BTreeSet::new();
+            for r in refs {
+                let gone = || PlanError(format!("no such element: {}", r.text()));
+                let id = match r.id {
+                    IdOrNew::Id(i) => i,
+                    IdOrNew::New(n) => *cx.slots.get(&n).ok_or_else(gone)?,
+                };
+                let sql = "SELECT EXISTS(SELECT 1 FROM dim WHERE id=?1 AND (?2 OR kind='tag'))";
+                if !cx.ed.model.sql().query_row(sql, [id, i64::from(r.cat == "dim")], |x| x.get::<_, bool>(0)).unwrap_or(false) {
+                    return Err(gone());
+                }
+                ids.insert(id);
+            }
+            cx.declared.extend(ids.iter().map(|i| ("dim".to_string(), *i)));
+            DraftStep::DeleteDims(ids.into_iter().collect())
+        }
+        DraftAct::Purge { items } => {
+            let m = &cx.ed.model;
+            let unused = m.purge_candidates().map_err(|e| PlanError(e.to_string()))?;
+            let mut chosen = vec![];
+            for name in items {
+                let found = unused.iter().find(|i| format!("{}:{}", i.table, i.id) == *name);
+                let Some(i) = found else {
+                    return Err(PlanError(format!("{name} is in use, kept as the last of its kind or missing: see list_unused")));
+                };
+                chosen.push(i.clone());
+            }
+            let plan = m.purge_plan(&chosen).map_err(|e| PlanError(e.to_string()))?;
+            if let Some(kept) = chosen.iter().find(|i| !plan.contains(i)) {
+                return Err(PlanError(format!("{}:{} stays while one of its types is not in items: add all of them or leave the family out", kept.table, kept.id)));
+            }
+            let rows: Vec<(String, i64)> = plan.iter().map(|i| (i.table.to_string(), i.id)).collect();
+            cx.declared.extend(rows.iter().cloned());
+            DraftStep::Purge(rows)
+        }
     })
 }
 
@@ -614,6 +695,16 @@ pub fn run(m: &mut Model, s: &DraftStep) -> Result<Made, ddc_model::Error> {
             m.match_properties(*sample, targets)?;
             vec![]
         }
+        DraftStep::DeleteDims(ids) => {
+            m.delete_dims(ids)?;
+            vec![]
+        }
+        DraftStep::Purge(rows) => {
+            let mut chosen = m.purge_candidates()?;
+            chosen.retain(|i| rows.iter().any(|r| r.0 == i.table && r.1 == i.id));
+            m.purge_unused(&chosen)?;
+            vec![]
+        }
         DraftStep::Style(s) => {
             if !(s.dims.is_empty() && s.chains.is_empty()) {
                 m.set_dim_style(s.dim_style, &s.dims, &s.chains)?;
@@ -635,6 +726,7 @@ pub fn run(m: &mut Model, s: &DraftStep) -> Result<Made, ddc_model::Error> {
             } else {
                 m.clip_paste_levels(&clip, levels)?
             };
+            super::paste_skips::note_demolished(&rep);
             super::paste_skips::set(rep.skipped.clone());
             rep.created.iter().map(|(t, id)| (intern(t), *id)).collect()
         }

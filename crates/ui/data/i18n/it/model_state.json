@@ -9,7 +9,7 @@
   "one": "# errore",
   "other": "# errori"
  },
- "ms.failed": "Impossibile eseguire le verifiche.",
+ "ms.failed": "Impossibile eseguire le verifiche. Riprovare; se si ripete, segnalarlo dalla Guida.",
  "ms.faults": "Errori del modello",
  "ms.findings": {
   "one": "# risultato",

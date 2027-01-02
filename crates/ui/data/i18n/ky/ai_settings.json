@@ -1,7 +1,7 @@
 {
  "ai.settings.num_bad": "Сан эмес. 0.5 сыяктуу териңиз.",
  "ai.settings.num_comma": "Оңдук белги катары чекитти колдонуңуз, мисалы 0.5.",
- "ai.settings.num_negative": "Сан терс болушу мүмкүн эмес.",
+ "ai.settings.num_negative": "Сан терс болушу мүмкүн эмес. Нөл же андан көп жазыңыз.",
  "ai.settings.unit_money": "валюта",
  "ai.settings.unit_tokens": "токен",
  "ai.settings.unit_secs": "секунд",

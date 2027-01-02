@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "Jonossa käynnissä olevan työn jälkeen: {n}",
- "import_queue.queue_full": "Jono on täynnä, {n} tiedostoa ei lisätty",
+ "import_queue.queue_full": "Jono on täynnä, {n} tiedostoa ei lisätty. Lisää loput, kun nämä on tuotu.",
  "import_queue.changed": "{name} päivitettiin tämän projektin luomisen jälkeen. Avattiin edellinen projekti.",
  "import_queue.import_again": "Tuo uudelleen",
  "import_queue.kept": "Valmis tuonti säilytetään",

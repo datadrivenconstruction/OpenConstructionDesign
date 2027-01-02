@@ -21,7 +21,7 @@
  "ai.proposal.el.component": "构件",
  "ai.proposal.el.room": "房间",
  "ai.proposal.el.shaft": "竖井",
- "ai.proposal.el.mep_run": "MEP 管线",
+ "ai.proposal.el.mep_run": "机电管线",
  "ai.proposal.el.level": "标高",
  "ai.proposal.el.grid": "轴网",
  "ai.proposal.el.mesh": "网格"

@@ -11,5 +11,6 @@
  "text_style.bad_number": "Εισάγετε αριθμό από {min} έως {max}",
  "text_style.tip.next_ring": "Κλείσιμο αυτού του περιγράμματος και έναρξη άλλου στην ίδια περιοχή",
  "text_style.tip.edit_text": "Επεξεργασία του κειμένου επί τόπου",
- "text_style.tip.add_leader": "Προσθήκη γραμμής οδηγού σε αυτό το κείμενο"
+ "text_style.tip.add_leader": "Προσθήκη γραμμής οδηγού σε αυτό το κείμενο",
+ "text_style.tip.drop_leader": "Αφαίρεση γραμμής οδηγού από αυτό το κείμενο"
 }

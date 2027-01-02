@@ -8,6 +8,7 @@
  "clip.why.rebar": "Armeringsstænger ligger i sin vært: kopiér værten med dem, eller flyt stængerne med Anden vært…",
  "clip.why.refs": "En måling kræver de elementer, den måler: kopiér dem sammen med den",
  "clip.why.rooms": "En zone er en liste over rum: kopiér dens rum sammen med den",
+ "clip.why.taken": "De samme elementer står der allerede; intet blev tilføjet",
  "clip.why.same_level": "Elementerne ligger allerede på dette niveau: vælg et andet",
  "clip.why.view": "En annotation af et snit eller et ark bliver i sin visning",
  "clip.why.area": "Arealer, der ville overlappe et andet areal i samme skema, er udeladt"

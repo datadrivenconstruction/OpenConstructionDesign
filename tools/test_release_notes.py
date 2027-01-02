@@ -18,6 +18,14 @@ class ReleaseNotes(unittest.TestCase):
         self.assertIn("- Roofs.", text)
         self.assertNotIn("- Walls.", text)
 
+    def test_highlights_stand_for_the_whole_list(self):
+        log = "## 1.8.0 (2027-02-01)\n\n### Highlights\n\n- Short.\n\n### New\n\n- Long.\n\n" + LOG
+        text = r.notes("v1.8.0", log)
+        self.assertIn("## What is new\n- Short.\n\n## Full list\n[All changes", text)
+        self.assertIn("/blob/v1.8.0/CHANGELOG.md)", text)
+        self.assertNotIn("- Long.", text)
+        self.assertNotIn("All changes", r.notes("v1.7.0", log))
+
     def test_every_packaged_file_is_named(self):
         self.assertEqual(sorted(end for end, _ in r.ROWS), sorted(release_ready.REQUIRED_FILES))
         flow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")

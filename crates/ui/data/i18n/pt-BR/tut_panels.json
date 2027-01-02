@@ -6,5 +6,9 @@
  "tut.spreadsheet.1": "Pressione Exportar para o planilha XLSX abaixo: escolha o que incluir e salve a planilha.",
  "tut.spreadsheet.2": "Abra a planilha no planilha XLSX, altere uma célula e salve. A prévia aqui mostra a alteração.",
  "tut.spreadsheet.3": "Confira a prévia e pressione Aplicar ao modelo. Ctrl+Z desfaz.",
- "tut.house.1": "Ative Parede pelo contorno da divisão. Desenha quatro paredes de uma vez."
+ "tut.house.1": "Ative Retângulo de paredes. Desenha quatro paredes de uma vez.",
+ "tut.deliver.title": "Prancha, PDF, IFC e gravação",
+ "tut.deliver.1": "Crie uma prancha: escolha um formato de papel e confirme.",
+ "tut.deliver.2": "Coloque a planta na prancha.",
+ "tut.deliver.3": "Guarde a prancha como ficheiro PDF."
 }

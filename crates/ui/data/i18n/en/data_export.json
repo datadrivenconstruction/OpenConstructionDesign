@@ -58,5 +58,10 @@
  "data_export.dwgpick.layer": "Layer {layer}: primitives selected {n}",
  "data_export.info.doc_lang_ui": "As the interface",
  "data_export.info.doc_lang": "Drawing language",
- "data_export.info.length_unit": "Length unit (IFC)"
+ "data_export.info.length_unit": "Length unit (IFC)",
+ "data_export.links_left": "Linked models are not in the file: {names}",
+ "data_export.left.items": "Not written: {what}",
+ "data_export.left.rebar": "Reinforcement sets not written: {n}",
+ "data_export.left.cut": "Cut not written: {what}",
+ "data_export.left.open": "Body not closed: {what}"
 }

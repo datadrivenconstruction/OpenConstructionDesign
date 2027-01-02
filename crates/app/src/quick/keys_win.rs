@@ -563,15 +563,32 @@ pub fn conflict_text(app: &EditorApp, k: &KeyConflict) -> String {
     }
 }
 
-/// Save the keys and rebuild the bindings.
-pub fn apply(app: &mut EditorApp) {
+/// Save the keys and rebuild the bindings; false when the file could not be written.
+pub fn apply(app: &mut EditorApp) -> bool {
+    apply_in(app, super::dir())
+}
+
+fn apply_in(app: &mut EditorApp, dir: Option<std::path::PathBuf>) -> bool {
     super::rebuild_keys(app);
-    if let Some(d) = super::dir() {
+    if let Some(d) = dir {
         if let Err(e) = app.quick.keys.save(&d) {
             let e = e.to_string();
             super::toast(app, Level::Warning, "quick.keys.save_err", &[("err", &e)]);
+            return false;
         }
     }
+    true
+}
+
+/// Puts `keys` in force only when they could be saved; else the keymap stays as it was.
+fn put_keys(app: &mut EditorApp, keys: UserKeys, dir: Option<std::path::PathBuf>) -> bool {
+    let old = std::mem::replace(&mut app.quick.keys, keys);
+    if apply_in(app, dir) {
+        return true;
+    }
+    app.quick.keys = old;
+    super::rebuild_keys(app);
+    false
 }
 
 /// Record chord `chord` for command `cmd`: if another command holds it, warn (the user's own
@@ -633,6 +650,10 @@ pub fn import_from(app: &mut EditorApp, path: &std::path::Path) -> Result<(), St
 /// Import the previewed file: the keymap is replaced in one step and the previous one kept for
 /// [`undo_import`]. A preview made before a later key edit is recomputed instead (false).
 pub fn apply_import(app: &mut EditorApp) -> bool {
+    apply_import_in(app, super::dir())
+}
+
+fn apply_import_in(app: &mut EditorApp, dir: Option<std::path::PathBuf>) -> bool {
     let Some(p) = app.quick.keys_ui.preview.take() else {
         return false;
     };
@@ -645,8 +666,12 @@ pub fn apply_import(app: &mut EditorApp) -> bool {
     if p.is_empty() {
         return false;
     }
-    let before = std::mem::replace(&mut app.quick.keys, p.next);
-    apply(app);
+    let before = app.quick.keys.clone();
+    if !put_keys(app, p.next.clone(), dir) {
+        // the preview stays, so Import can be tried again
+        app.quick.keys_ui.preview = Some(p);
+        return false;
+    }
     app.quick.keys_ui.undo = Some(ImportUndo {
         before,
         after: app.quick.keys.clone(),
@@ -679,8 +704,10 @@ pub fn undo_import(app: &mut EditorApp) {
     let Some(u) = app.quick.keys_ui.undo.take() else {
         return;
     };
-    app.quick.keys = u.before;
-    apply(app);
+    if !put_keys(app, u.before.clone(), super::dir()) {
+        app.quick.keys_ui.undo = Some(u);
+        return;
+    }
     super::toast(app, Level::Success, "keys_import.undone", &[]);
 }
 
@@ -1418,6 +1445,22 @@ mod tests {
         k.chords
             .insert(cmd.into(), keys.iter().map(|s| s.to_string()).collect());
         k
+    }
+
+    #[test]
+    fn an_import_that_cannot_be_saved_changes_nothing_and_stays_previewed() {
+        let mut a = test_app();
+        bind(&mut a, "app.history", Some(FREE));
+        let p = key_file("unsaved", &saved(&a));
+        a.quick.keys.reset("app.history");
+        apply(&mut a);
+        let keys = a.quick.keys.clone();
+        import_from(&mut a, &p).unwrap();
+        // a file where the settings folder should be: nothing can be written
+        assert!(!apply_import_in(&mut a, Some(p.clone())));
+        assert_eq!(a.quick.keys, keys);
+        assert!(a.quick.keys_ui.preview.is_some());
+        assert!(a.quick.keys_ui.undo.is_none());
     }
 
     #[test]

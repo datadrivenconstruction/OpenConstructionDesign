@@ -26,6 +26,13 @@ fn ddc(args: &[&str]) -> (String, i32) {
     (format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)), o.status.code().unwrap_or(-1))
 }
 
+/// A change made in the editor: the elements in the file are a person's from here on.
+fn by_hand(p: &Path) {
+    let mut m = ddc_model::Model::open(p.to_str().unwrap()).unwrap();
+    let n = m.level_list().unwrap().len();
+    m.add_level(&format!("By hand {n}"), 40.0 + n as f64).unwrap();
+}
+
 struct Client {
     child: Child,
     stdin: ChildStdin,
@@ -159,6 +166,7 @@ fn a_mass_deletion_is_not_saved_without_a_person() {
     let args = json!({"title": "Walls", "cat": "wall", "items": items}).to_string();
     let (o, c) = ddc(&["tool", "create_elements", &args, "--project", &base, "--out", &full]);
     assert_eq!(c, 0, "{o}");
+    by_hand(Path::new(&full));
     let out = d.join("emptied.ddc");
     let mut a = Client::start(&["--project", &full, "--out", &out.to_string_lossy()], &d);
     a.open();
@@ -170,6 +178,8 @@ fn a_mass_deletion_is_not_saved_without_a_person() {
     // new walls take the freed row ids: the deletion is still counted
     let (err, text) = a.call("create_elements", serde_json::from_str(WALLS).unwrap());
     assert!(!err, "{text}");
+    let v: Value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{e}: {text}"));
+    assert!(v["not_saved"].as_str().is_some_and(|w| w.contains("confirm")), "{text}");
     let (err, text) = a.call("request_apply", json!({}));
     assert!(err && text.contains("confirm"), "{text}");
     assert!(!out.exists());

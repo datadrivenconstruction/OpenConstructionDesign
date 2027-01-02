@@ -426,7 +426,7 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
                     for r in &rep.not_written {
                         let reason = c.t(&r.reason);
                         let id = r.id.map_or(String::new(), |i| format!(" {i}"));
-                        let text = format!("{}{id}: {reason}", r.kind);
+                        let text = format!("{}{id}: {reason}", crate::export_job::kind_word(c, &r.kind));
                         // the button is placed first, at the right: a long reason wraps in what
                         // it leaves instead of pushing the button out of the row
                         let right = crate::ui_kit::from_far_end(ui).with_cross_align(egui::Align::Min);
@@ -449,7 +449,7 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
                         });
                     }
                     for w in &rep.warnings {
-                        ui.weak(w.as_str());
+                        ui.weak(crate::export_job::in_words(c, w));
                     }
                 });
         });
@@ -496,7 +496,7 @@ fn drop_links(a: &mut EditorApp, kind: &str, row: i64) {
         Ok(())
     }));
     if let Err(e) = a.ed.run_op(op) {
-        a.ed.status = Some(e.to_string());
+        a.ed.status = Some(crate::said(&e));
         return;
     }
     if let Some(r) = &mut a.save.report {

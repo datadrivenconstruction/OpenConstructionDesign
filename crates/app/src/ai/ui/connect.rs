@@ -771,6 +771,8 @@ pub fn view_ctx(app: &EditorApp, with_selection: bool) -> ViewCtx {
 /// of its body in the 3D scene (the view only knows projections), zero when it has none.
 pub fn point_input(app: &EditorApp) -> crate::ai::point::PointInput {
     use crate::ai::point::{PointInput, PoseResolved, ViewKind, ViewRef};
+    // the scene's zero is at the current level; the assistant gets model heights
+    let floor = app.ed.elevation;
     let hits = app
         .ed
         .selection
@@ -782,7 +784,7 @@ pub fn point_input(app: &EditorApp) -> crate::ai::point::PointInput {
                 .and_then(|r| app.scene.bounds_of(r))
                 .map_or([0.0; 3], |b| {
                     let m = (b.min + b.max) * 0.5;
-                    [m.x as f64, m.y as f64, m.z as f64]
+                    [m.x as f64, m.y as f64, m.z as f64 + floor]
                 });
             (s, c)
         })
@@ -791,7 +793,7 @@ pub fn point_input(app: &EditorApp) -> crate::ai::point::PointInput {
         let p = app.view.camera.pose();
         let t = p.target;
         let pose = PoseResolved {
-            target: [t.x as f64, t.y as f64, t.z as f64],
+            target: [t.x as f64, t.y as f64, t.z as f64 + floor],
             yaw: p.yaw as f64,
             pitch: p.pitch as f64,
             distance: p.distance as f64,
@@ -837,6 +839,28 @@ mod tests {
 
     fn model() -> Model {
         Model::open(":memory:").unwrap()
+    }
+
+    #[test]
+    fn currencies_that_cannot_be_saved_leave_the_old_ones() {
+        let d = std::env::temp_dir().join(format!("ddc-currency-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let of = |c: &str| vec![("p1".to_string(), c.to_string())];
+        save_currencies_in(Some(d.clone()), &of("GBP")).unwrap();
+        assert_eq!(load_currencies_in(Some(&d)), of("GBP"));
+
+        // a folder with the name of the side file refuses the write on every system
+        let side = d.join(format!("{CURRENCY_FILE}.tmp"));
+        std::fs::create_dir(&side).unwrap();
+        assert!(save_currencies_in(Some(d.clone()), &of("CHF")).is_err());
+        assert_eq!(load_currencies_in(Some(&d)), of("GBP"));
+
+        std::fs::remove_dir(&side).unwrap();
+        save_currencies_in(Some(d.clone()), &of("CHF")).unwrap();
+        assert_eq!(load_currencies_in(Some(&d)), of("CHF"));
+        assert!(save_currencies_in(None, &of("CHF")).is_err());
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
@@ -1382,5 +1406,32 @@ mod tests {
         let e = save_profiles_in(None, &[cloud()]).unwrap_err();
         assert!(!e.trim().is_empty());
         assert_ne!(e, "ai.settings.no_data_dir");
+    }
+
+    #[test]
+    fn a_picked_element_of_an_upper_level_is_reported_at_its_model_height() {
+        let height = |floor: f64| {
+            let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+            if floor != 0.0 {
+                let level = ed.model.add_level("Upper", floor).unwrap();
+                ed.reload().unwrap();
+                ed.set_level(level);
+            }
+            ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
+            ed.reload().unwrap();
+            ed.selection = vec![crate::editor::Sel::Wall(ed.walls[0].id)];
+            let mut app = EditorApp::new(ed, None, "test".into());
+            // the window's own scene: the ranges an element is found by are numbered for it
+            app.scene = crate::edit3d::scene3d::compose(&mut app.ed).0;
+            let anchor = point_input(&app).hits[0].1[2];
+            // the mark's anchor without the level height is the middle of the body as drawn
+            let range = app.ed.element_range(app.ed.selection[0]).unwrap();
+            let body = app.scene.bounds_of(range).unwrap();
+            let drawn = f64::from((body.min.z + body.max.z) * 0.5);
+            assert!((anchor - floor - drawn).abs() < 1e-3, "level {floor}: {anchor} {drawn}");
+            anchor
+        };
+        let (a, b) = (height(0.0), height(3.0));
+        assert!(a > 0.5 && (b - a - 3.0).abs() < 1e-3, "{a} {b}");
     }
 }

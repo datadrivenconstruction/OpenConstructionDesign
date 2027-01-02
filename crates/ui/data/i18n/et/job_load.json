@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "Faili lugemine",
  "job.stage.check": "Projekti kontroll",
+ "job.stage.requant": "Koguste ümberarvutamine",
  "job.stage.done": "Valmis",
  "job.kind.wall": "Seinad",
  "job.kind.opening": "Uksed ja aknad",

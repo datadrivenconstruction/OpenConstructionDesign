@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} je ve složce stažených souborů. Uschovejte ho: tento soubor je váš projekt.",
+ "web_files.saved": "{name} byl předán prohlížeči ke stažení. Soubor uschovejte: je to váš projekt.",
  "web_files.opened": "Otevřeno: {name}",
  "web_files.read_failed": "{name} nelze přečíst: {why}",
  "web_files.too_big": "{name} má {size} MB, prohlížeč přijme nejvýše {max} MB. Otevřete ho v programu pro počítač.",
@@ -12,5 +12,7 @@
  "web_files.original.new": "Z projektu se zapíše nový soubor IFC. Nebude v něm to, co obsahuje originál, ale tento projekt ne.",
  "web_files.original.missing": "Stránka nemá originál {name} po ruce. Vyberte jej a vaše změny se zapíší do něj.",
  "web_files.original.other": "{name} není soubor, ze kterého byl tento projekt otevřen, nebo se od té doby změnil.",
- "web_files.original.cannot": "Tyto změny nelze zapsat do {name}."
+ "web_files.original.cannot": "Tyto změny nelze zapsat do {name}. Uložte je jako nový soubor.",
+ "web_files.only_desktop": "V desktopovém programu. Kliknutím jej stáhnete.",
+ "web_files.only_desktop_ribbon": "V desktopovém programu."
 }

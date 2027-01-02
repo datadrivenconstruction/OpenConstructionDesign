@@ -5,6 +5,7 @@
 
 use crate::editor::Editor;
 use ddc_render::glam::Vec3;
+use ddc_render::Aabb;
 
 /// Largest |x| or |y| of the model centre that keeps the world frame, metres.
 const NEAR: f64 = 8_000.0;
@@ -38,6 +39,18 @@ impl SceneOrigin {
 
     pub fn to_world(self, p: Vec3) -> [f64; 3] {
         [f64::from(p.x) + self.x, f64::from(p.y) + self.y, f64::from(p.z) + self.z]
+    }
+
+    /// A box of the world in the scene.
+    pub fn box_to_scene(self, b: &Aabb) -> Aabb {
+        let at = |p: Vec3| self.to_scene([f64::from(p.x), f64::from(p.y), f64::from(p.z)]);
+        Aabb { min: at(b.min), max: at(b.max) }
+    }
+
+    /// A box of the scene in the world.
+    pub fn box_to_world(self, b: &Aabb) -> Aabb {
+        let at = |p: Vec3| Vec3::from_array(self.to_world(p).map(|v| v as f32));
+        Aabb { min: at(b.min), max: at(b.max) }
     }
 
     /// The origin for a model whose plan centre is `centre`, with `self` in use now. It moves

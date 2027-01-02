@@ -9,7 +9,8 @@
  "level_props.level.zero": "Zero do projeto",
  "level_props.level.from_zero": "{v} a partir do zero do projeto",
  "level_props.level.storey_under": "Medida até {name}, o nível acima.",
- "level_props.level.plan_sheet": "Criar uma folha de planta",
- "level_props.level.plan_sheet_tip": "Coloca a planta do novo nível em uma folha própria. Desfazer uma vez remove as duas.",
+ "level_props.level.plan_sheet": "Criar uma prancha de planta",
+ "level_props.level.plan_sheet_tip": "Coloca a planta do novo nível em uma prancha própria. Desfazer uma vez remove as duas.",
+ "level_props.level.copy": "Copiar o que está em {name}",
  "level_props.sheets.pick": "Escolha pelo menos um nível"
 }

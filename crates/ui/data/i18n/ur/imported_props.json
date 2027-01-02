@@ -19,6 +19,6 @@
  "imported_props.done": "{key} {n} عنصر(ز) پر سیٹ",
  "imported_props.err.name": "پراپرٹی کا نام خالی ہے: کچھ نہیں لکھا گیا",
  "imported_props.err.number": "“{text}” ایک محدود عدد نہیں ہے: کچھ نہیں لکھا گیا",
- "imported_props.err.locked": "یہ قدر یہاں تبدیل نہیں ہو سکتی",
+ "imported_props.err.locked": "یہ قدر یہاں تبدیل نہیں ہو سکتی۔ اسے اصل فائل میں بدلیں۔",
  "imported_props.err.failed": "پراپرٹی نہیں لکھی گئی: {error}"
 }

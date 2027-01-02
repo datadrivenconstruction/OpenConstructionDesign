@@ -31,14 +31,14 @@ pub enum Shape {
 pub(super) struct AddUi {
     pub(super) shape: Shape,
     text: String,
-    /// Typed circle radius (m); empty: the second click gives it.
+    /// Typed circle radius in project units; empty: the second click gives it.
     radius: String,
-    /// Typed segment length (m); empty: the click gives the point.
+    /// Typed segment length in project units; empty: the click gives the point.
     pub(super) length: String,
     /// Drawing scale N of 1:N, for the default text height.
     scale: f64,
     /// Result of the last canvas click, shown by the next panel frame.
-    note: Option<String>,
+    pub(super) note: Option<String>,
 }
 
 impl Default for AddUi {
@@ -59,25 +59,47 @@ impl AddUi {
         self.shape == Shape::Line
     }
 
-    /// The typed segment length: `None` while the field is empty or holds no positive number.
-    pub(super) fn typed_length(&self) -> Option<f64> {
+    /// The typed segment length in project units: `None` while the field is empty, the reason
+    /// for text that is no length.
+    pub(super) fn typed_length(&self) -> Option<Result<f64, String>> {
         let t = self.length.trim();
-        crate::units::parse_field_number(t, crate::units::ui_decimal_mark())
-            .ok()
-            .filter(|l| l.is_finite() && *l > 0.0)
+        (!t.is_empty()).then(|| read_length(t, "dwg_add.length"))
     }
 
-    /// The typed radius: `None` while the field is empty, NaN for text that is no number.
-    fn typed_radius(&self) -> Option<f64> {
+    /// The typed radius in project units: `None` while the field is empty.
+    fn typed_radius(&self) -> Option<Result<f64, String>> {
         let t = self.radius.trim();
         if t.is_empty() {
             return None;
         }
-        Some(
-            crate::units::parse_field_number(t, crate::units::ui_decimal_mark())
-                .unwrap_or(f64::NAN),
-        )
+        Some(read_length(t, "dwg_add.radius"))
     }
+}
+
+/// A length above zero in project units: the one reading for the field and for the click.
+fn read(t: &str) -> Result<f64, String> {
+    use crate::units::{parse_typed_signed, typed_error_text, InputError};
+    parse_typed_signed(t, crate::units::active_units(), crate::units::ui_decimal_mark())
+        .and_then(|v| if v > 0.0 { Ok(v) } else { Err(InputError::NonPositive) })
+        .map_err(|e| typed_error_text(&e, t, crate::ui_is_ru()))
+}
+
+fn read_length(t: &str, field: &str) -> Result<f64, String> {
+    read(t)
+        .and_then(|v| crate::units::sized(t, v, crate::units::active_units()))
+        .map_err(|why| crate::units::named_reason(crate::ui_is_ru(), &tr(field), &why))
+}
+
+/// What the field makes of its text, before the click.
+fn read_as(ui: &mut egui::Ui, text: &str) {
+    let t = text.trim();
+    if t.is_empty() {
+        return;
+    }
+    ui.weak(match read(t) {
+        Err(why) if !crate::units::typed_unfinished(t) => why,
+        _ => crate::units::typed_result(t, crate::units::active_units(), crate::units::ui_decimal_mark()),
+    });
 }
 
 /// Angle of `p` seen from `c`.
@@ -242,16 +264,14 @@ impl Drawings {
         let pts = self.edit.draw.clone().unwrap_or_default();
         let radius = self.edit.add.typed_radius();
         let shape = self.edit.add.shape;
-        let r = match (shape, pts.as_slice()) {
-            (Shape::Text, [p, ..]) => {
+        let r = match (shape, pts.as_slice(), radius) {
+            (Shape::Text, [p, ..], _) => {
                 let t = self.edit.add.text.clone();
                 self.add_text(*p, &t)
             }
-            (Shape::Circle, [c, ..]) if radius.is_some() => {
-                self.add_circle(*c, radius.unwrap_or(f64::NAN))
-            }
-            (Shape::Circle, [c, e, ..]) => self.add_circle(*c, (*e - *c).len()),
-            (Shape::Arc, [a, b, c, ..]) => self.add_arc(*a, *b, *c),
+            (Shape::Circle, [c, ..], Some(r)) => r.and_then(|r| self.add_circle(*c, r)),
+            (Shape::Circle, [c, e, ..], _) => self.add_circle(*c, (*e - *c).len()),
+            (Shape::Arc, [a, b, c, ..], _) => self.add_arc(*a, *b, *c),
             _ => return,
         };
         let keep = match (&r, shape) {
@@ -290,13 +310,14 @@ impl Drawings {
         match self.edit.add.shape {
             Shape::Line => {
                 ui.horizontal(|ui| {
-                    ui.label(tr("dwg_add.length"));
+                    ui.label(crate::units::with_bare_unit(&tr("dwg_add.length")));
                     ui.add(
                         egui::TextEdit::singleline(&mut self.edit.add.length)
                             .desired_width(80.0)
                             .hint_text(tr("dwg_add.length_hint")),
                     )
                     .on_hover_text(tr("dwg_add.length_tip"));
+                    read_as(ui, &self.edit.add.length);
                 });
                 return status;
             }
@@ -321,13 +342,14 @@ impl Drawings {
             }
             Shape::Circle => {
                 ui.horizontal(|ui| {
-                    ui.label(tr("dwg_add.radius"));
+                    ui.label(crate::units::with_bare_unit(&tr("dwg_add.radius")));
                     ui.add(
                         egui::TextEdit::singleline(&mut self.edit.add.radius)
                             .desired_width(80.0)
                             .hint_text(tr("dwg_add.radius_hint")),
                     )
                     .on_hover_text(tr("dwg_add.radius_tip"));
+                    read_as(ui, &self.edit.add.radius);
                 });
                 crate::off_why::gate(ui, n >= 1 && self.edit.add.typed_radius().is_some(), "pick", |ui| {
                     if ui.button(tr("dwg_add.add_circle")).clicked() {
@@ -456,7 +478,7 @@ mod tests {
         draw_on_new_layer(&mut ds, "A-COL");
         ds.edit.draw = Some(vec![]);
         ds.edit.add.shape = Shape::Circle;
-        ds.edit.add.radius = "0,3".into();
+        ds.edit.add.radius = "300".into();
         let level = ed.level;
         let n0 = ed.undo_len();
         assert!(ds.draw_click(level, v2(10.0, 20.0), 0.0));
@@ -477,6 +499,77 @@ mod tests {
         let a = ds.list[0].u.arcs.last().unwrap();
         assert!(near(a.r, 2.0) && a.c == (50.123, 60.456));
         assert_eq!(ds.list[0].u.arcs.len(), n_arcs + 1);
+    }
+
+    /// The field is clicked and typed in; the length it makes stands beside it before the click.
+    #[test]
+    fn a_length_and_a_radius_are_typed_in_the_units_of_the_project() {
+        use crate::units::{set_active_units, set_ui_decimal_mark, typed_result, DecimalMark, Units};
+        use egui::{Event, Modifiers, PointerButton, Pos2, Rect};
+        crate::set_ui_lang(ddc_ui::i18n::Lang::En);
+        for (shape, hint) in [(Shape::Line, "dwg_add.length_hint"), (Shape::Circle, "dwg_add.radius_hint")] {
+            for (mark, u, text, want) in [
+                (DecimalMark::Point, Units::Metric, "1500", Some(1.5)),
+                (DecimalMark::Point, Units::Metric, "1.5 m", Some(1.5)),
+                (DecimalMark::Point, Units::Metric, "1,500", Some(1.5)),
+                (DecimalMark::Point, Units::Metric, "1000,500", None),
+                (DecimalMark::Point, Units::Imperial, "60", Some(1.524)),
+                (DecimalMark::Point, Units::Imperial, "5' 6\"", Some(1.6764)),
+                (DecimalMark::Point, Units::Metric, "3", None),
+                (DecimalMark::Comma, Units::Metric, "1500,5", Some(1.5005)),
+                (DecimalMark::Comma, Units::Metric, "1,5 m", Some(1.5)),
+                (DecimalMark::Comma, Units::Metric, "1000,500", None),
+            ] {
+                set_ui_decimal_mark(mark);
+                let (ed, mut ds) = setup();
+                set_active_units(u);
+                draw_on_new_layer(&mut ds, "A-LEN");
+                ds.edit.draw = Some(vec![]);
+                ds.edit.add.shape = shape;
+                if shape == Shape::Line {
+                    assert!(ds.draw_click(ed.level, v2(50.0, 60.0), 0.0));
+                }
+                let ctx = ddc_ui::theme::headless_ctx();
+                let frame = |ds: &mut Drawings, events: Vec<Event>| {
+                    let input = egui::RawInput {
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 600.0))),
+                        events,
+                        ..Default::default()
+                    };
+                    ctx.run(input, |c| {
+                        egui::CentralPanel::default().show(c, |ui| _ = ds.add_ui(ui));
+                    })
+                    .shapes
+                };
+                let at = |shapes: &[egui::epaint::ClippedShape], what: &str| {
+                    shapes.iter().find_map(|s| match &s.shape {
+                        egui::Shape::Text(x) if x.galley.text() == what => Some(x.visual_bounding_rect().center()),
+                        _ => None,
+                    })
+                };
+                _ = frame(&mut ds, vec![]);
+                let pos = at(&frame(&mut ds, vec![]), &tr(hint)).expect("the empty field");
+                _ = frame(&mut ds, vec![Event::PointerMoved(pos)]);
+                for pressed in [true, false] {
+                    _ = frame(&mut ds, vec![Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE }]);
+                }
+                _ = frame(&mut ds, vec![Event::Text(text.into())]);
+                assert!(at(&frame(&mut ds, vec![]), &typed_result(text, u, mark)).is_some(), "{shape:?} {text}: the length it makes");
+                let arcs = ds.list[0].u.arcs.len();
+                assert!(ds.draw_click(ed.level, v2(58.0, 60.0), 0.0));
+                let got = match shape {
+                    Shape::Line => ds.edit.draw.as_ref().unwrap().get(1).map(|p| p.x - 50.0),
+                    _ => ds.list[0].u.arcs.get(arcs).map(|a| a.r),
+                };
+                assert_eq!(got.is_some(), want.is_some(), "{shape:?} {text}: {:?}", ds.edit.add.note);
+                match (got, want) {
+                    (Some(g), Some(w)) => assert!(near(g, w), "{shape:?} {text}: {g}"),
+                    _ => assert!(ds.edit.add.note.is_some(), "{shape:?} {text}: the reason is said"),
+                }
+            }
+        }
+        set_active_units(Units::Metric);
+        set_ui_decimal_mark(DecimalMark::Point);
     }
 
     #[test]

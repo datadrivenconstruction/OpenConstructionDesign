@@ -1,0 +1,19 @@
+{
+ "fault.refused": "A módosítás nem történt meg. Ellenőrizze az értékeket és a kijelölést, majd próbálja újra.",
+ "fault.shape": "A módosítás nem történt meg: az alakzat hibás lenne (nulla hossz vagy keresztező vonalak). Mozgassa a pontokat, és próbálja újra.",
+ "fault.unsupported": "Ez az elem így nem módosítható. Jelöljön ki másik elemet, vagy használjon másik eszközt.",
+ "fault.modify": "A kijelölés nem módosítható. Ellenőrizze, mi van kijelölve, és próbálja újra.",
+ "fault.used": "Nem törölve: más elemek még használják. Előbb távolítsa el vagy módosítsa azokat.",
+ "fault.opening": "A módosítás nem történt meg: egy ajtó vagy ablak már nem férne el a befogadó elemben. Előbb mozgassa vagy méretezze át a nyílást.",
+ "fault.newer": "Ezt a fájlt a program újabb verziójával mentették. A megnyitáshoz frissítse a programot.",
+ "fault.db": "A projektfájl nem olvasható vagy nem írható. Ellenőrizze a szabad lemezterületet, és hogy más program nem használja-e a fájlt, majd próbálja újra.",
+ "fault.damaged": "Az adatok sérültek, nem olvashatók. Nyissa meg a fájl egy korábbi másolatát.",
+ "fault.io": "A fájl nem olvasható vagy nem írható. Ellenőrizze, hogy létezik, nincs megnyitva más programban, és a mappa írható.",
+ "fault.undo": "Nincs mit visszavonni.",
+ "fault.cancelled": "Leállítva. Semmi sem változott.",
+ "fault.shared": "Ezt a típust más elemek is használják. Módosítsa magát a típust, vagy hozzon létre új típust ehhez az elemhez.",
+ "fault.formula": "Ez a méret képletből származik. Módosítsa a képletben használt paramétert.",
+ "fault.family": "A család nem módosult. Javítsa az itt megnevezett képletet vagy méretet.",
+ "fault.table": "A táblázat importálása nem történt meg. Javítsa az itt megnevezett sort, és importálja újra.",
+ "fault.other": "A művelet nem fejezhető be. Mentse a munkát, és próbálja újra."
+}

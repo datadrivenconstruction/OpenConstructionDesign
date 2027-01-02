@@ -110,6 +110,8 @@ impl Editor {
         }
         let mut gone: Vec<i64> = vec![];
         for (id, new) in patch {
+            let was = self.opening(id).map(|o| o.wall);
+            self.tool.near.set_opening(id, was, new.as_ref().map(|o| o.wall));
             match (self.openings.binary_search_by_key(&id, |o| o.id), new) {
                 (Ok(k), Some(o)) => {
                     self.openings[k] = o;

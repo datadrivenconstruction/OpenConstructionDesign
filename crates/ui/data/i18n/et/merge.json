@@ -7,7 +7,7 @@
  "merge.working": "Loen faili {file} ja otsin ühist lähtepunkti…",
  "merge.no_base": "Neil failidel puudub ühine lähtepunkt, seega neid ei saa ühendada. Mõlemad peavad olema selle versiooni või uuemaga samast projektist tehtud koopiad.",
  "merge.newer": "See fail on salvestatud uuema versiooniga. Ühendamiseks uuenda rakendust.",
- "merge.damaged": "See fail on rikutud ega ole loetav.",
+ "merge.damaged": "See fail on rikutud ega ole loetav. Avage varem salvestatud koopia.",
  "merge.failed": "Ühendamine ebaõnnestus: {e}",
  "merge.nothing": "Ühendada pole midagi: kõik selle faili sisu on juba sinu mudelis.",
  "merge.total": "Kokku",

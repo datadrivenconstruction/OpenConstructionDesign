@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "実行中のジョブの後ろに待機中: {n}",
- "import_queue.queue_full": "キューが一杯のため、{n} 個のファイルは追加されませんでした",
+ "import_queue.queue_full": "キューが一杯のため、{n} 個のファイルは追加されませんでした。これらの読み込み後に残りを追加してください。",
  "import_queue.changed": "{name} はこのプロジェクトの作成後に更新されました。前のプロジェクトを開きました。",
  "import_queue.import_again": "再度取り込む",
  "import_queue.kept": "完了した取り込みは保持されます",

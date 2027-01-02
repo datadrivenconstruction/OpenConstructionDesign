@@ -334,7 +334,7 @@ fn body(ui: &mut egui::Ui, c: &Catalog, ed: &Editor, st: &mut LegendUi, acts: &m
                 .iter()
                 .map(|l| (Some(l.id), l.name.clone()))
                 .collect();
-            pick(ui, th, "f4_leg_sel", &mut st.sel, &list, VALUE_W);
+            ddc_ui::widgets::field::in_row_named(&c.t("legend.legend.pick"), || pick(ui, th, "f4_leg_sel", &mut st.sel, &list, VALUE_W));
             if let Some(id) = st.sel {
                 let sheets = placed_on(ed, id);
                 let tip = if sheets.is_empty() {
@@ -410,7 +410,7 @@ fn body(ui: &mut egui::Ui, c: &Catalog, ed: &Editor, st: &mut LegendUi, acts: &m
         caption(ui, th, &c.t("annot_text.opt.scale"));
         let mut sc = def.scale;
         let scales: Vec<(f64, String)> = SCALES.iter().map(|s| (*s, format!("1:{s}"))).collect();
-        if pick(ui, th, "f4_leg_scale", &mut sc, &scales, KIND_W) {
+        if ddc_ui::widgets::field::in_row_named(&c.t("annot_text.opt.scale"), || pick(ui, th, "f4_leg_scale", &mut sc, &scales, KIND_W)) {
             acts.push(Act::Scale(def.id, def.name.clone(), sc));
         }
     });
@@ -558,15 +558,15 @@ fn swatch_cell(
 ) -> bool {
     let mut changed = false;
     let mut k = kind_of(*s);
-    if pick(ui, th, ("f4_leg_kind", i), &mut k, &l.kinds, KIND_W) {
+    if ddc_ui::widgets::field::in_row_named(&c.t("fe.col.kind"), || pick(ui, th, ("f4_leg_kind", i), &mut k, &l.kinds, KIND_W)) {
         *s = l.swatch(k);
         changed = true;
     }
     let salt = ("f4_leg_val", i);
     ui.horizontal(|ui| match s {
-        LegendSwatch::Line(v) => changed |= pick(ui, th, salt, v, &l.lines, VALUE_W),
-        LegendSwatch::Detail(v) => changed |= pick(ui, th, salt, v, &l.defs, VALUE_W),
-        LegendSwatch::WallType(v) => changed |= pick(ui, th, salt, v, &l.walls, VALUE_W),
+        LegendSwatch::Line(v) => changed |= ddc_ui::widgets::field::in_row_named(&c.t("legend.col.value"), || pick(ui, th, salt, v, &l.lines, VALUE_W)),
+        LegendSwatch::Detail(v) => changed |= ddc_ui::widgets::field::in_row_named(&c.t("legend.col.value"), || pick(ui, th, salt, v, &l.defs, VALUE_W)),
+        LegendSwatch::WallType(v) => changed |= ddc_ui::widgets::field::in_row_named(&c.t("legend.col.value"), || pick(ui, th, salt, v, &l.walls, VALUE_W)),
         LegendSwatch::Region(RegionFill::Solid { gray }) => {
             let before = gray_pct(*gray);
             let mut pct = before;
@@ -629,7 +629,7 @@ fn placement(
     let nf = NumberFormat::for_lang(c.lang);
     ui.horizontal(|ui| {
         caption(ui, th, &c.t("annot_text.legend.sheet"));
-        pick(ui, th, "f4_leg_sheet", &mut st.sheet, &sheets, VALUE_W);
+        ddc_ui::widgets::field::in_row_named(&c.t("annot_text.legend.sheet"), || pick(ui, th, "f4_leg_sheet", &mut st.sheet, &sheets, VALUE_W));
         if st.pos_of != st.sheet {
             st.pos_of = st.sheet;
             if let Some(p) = st.sheet.and_then(|id| default_pos(ed, id)) {

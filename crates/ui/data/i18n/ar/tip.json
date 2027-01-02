@@ -15,7 +15,7 @@
  "seq.unknown": "{code} ليس رمز اختصار. اضغط Space للبحث في كل الأوامر.",
  "seq.unknown_near": "{code} ليس رمز اختصار. الرموز التي تبدأ بـ {first}: {list}. اضغط Space للبحث في كل الأوامر.",
  "status.keys": "المفاتيح",
- "empty.sheets.action": "ورقة جديدة",
+ "empty.sheets.action": "لوحة جديدة",
  "help.ref.title": "الأوامر والاختصارات",
  "help.ref.search": "ابحث عن أمر أو اختصار (WA, Ctrl+Z)",
  "help.ref.empty": "لا يوجد ما يطابق. جرّب اسم الأمر أو أحرفًا أقل.",

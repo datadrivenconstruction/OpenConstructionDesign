@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Vista de delineación «{name}» eliminada",
  "drafting_view.err": "Vista de delineación: {e}",
  "drafting_view.name_taken": "Ya existe una vista de delineación llamada «{name}»",
- "drafting_view.name_empty": "El nombre no puede estar vacío",
+ "drafting_view.name_empty": "El nombre no puede estar vacío. Escriba un nombre.",
  "drafting_view.stale": "Hecho, pero la vista no se actualizó: {e}",
  "drafting_view.delete_ask": "¿Eliminar «{name}» y sus {n} anotaciones?",
  "drafting_view.delete_yes": "Eliminar",

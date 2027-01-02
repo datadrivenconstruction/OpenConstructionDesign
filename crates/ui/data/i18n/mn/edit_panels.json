@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · {a}/{b} давхарга дамжина{node}",
  "edit_panels.we.node": " · {n} ханын зангилаа",
  "edit_panels.we.enter_number": "тоо оруулна уу",
- "edit_panels.we.layer": "\n{name} {mm} мм · эрэмбэ {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · эрэмбэ {pr}{core}",
  "edit_panels.we.core": " · гол",
- "edit_panels.we.totals": "Нүхэнд буцах: {wrap}\nГаралтууд: {add} м³\nДавхарга тус бүрийн хонхор: {cut}{layers}",
+ "edit_panels.we.totals": "Нүхэнд буцах: {wrap}\nГаралтууд: {add}\nДавхарга тус бүрийн хонхор: {cut}{layers}",
  "edit_panels.sv.section": "Огтлол",
  "edit_panels.sv.elevation": "Фасад",
  "edit_panels.sv.mark.north": "Х",
@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "эхлээд эхлэх цэгийг заана уу",
  "edit_panels.dim.min_refs": "дор хаяж хоёр лавлах заана уу",
  "edit_panels.dim.no_wall": "энэ торын шугам шулуун хана огтлохгүй байна, хэмжээсийг тогтооход хана хэрэгтэй",
+ "edit_panels.dim.angle_lines": "өнцөгт зэрэгцээ биш хоёр шулуун хана хэрэгтэй",
  "edit_panels.dim.fail": "хэмжээс үүсээгүй: {e}",
  "edit_panels.sec.added_grips": "“{name}” нэмэгдлээ: талыг эргүүлэхийн тулд сумыг, гүнийг тохируулахын тулд тасархай ирмэгийг чирнэ үү"
 }

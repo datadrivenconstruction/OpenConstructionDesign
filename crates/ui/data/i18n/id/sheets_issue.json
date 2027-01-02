@@ -83,6 +83,7 @@
  "sheets.paper.warn_off_stamp": "\"{title}\": blok judul menutupinya pada 1:{scale} di {paper}. Muat dalam bingkai pada: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": blok judul menutupinya pada 1:{scale} di {paper}. Tidak ada skala atau kertas dalam daftar yang memuatnya",
  "sheets.paper.warn_heavy": "\"{title}\": model terlalu besar untuk satu tampilan; objek yang tidak digambar atau tidak menutupi yang di belakangnya: {n}",
+ "sheets.paper.warn_simpler": "\"{title}\": model sangat besar; komponen yang digambar sederhana: {n}",
  "sheets.paper.warn_revisions": "Revisi lama tidak ditampilkan: {n}",
  "sheets.print.hint": "Kolom: {number}, {name}",
  "sheets.print.progress": "{n} dari {of}: {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "Mulai awan di atas tampilan yang ditempatkan di lembar",
  "sheets.redline.few": "Markup ini memerlukan lebih banyak titik",
  "sheets.redline.hint": "Markup: klik titik-titik pada lembar, Enter atau klik ganda menempatkannya, Esc membatalkan",
- "sheets.redline.need_text": "Ketik dahulu teks markup di jendela isu"
+ "sheets.redline.need_text": "Ketik dahulu teks markup di jendela isu",
+ "sheets.paper.warn_overlap": "\"{title}\": tampak tergambar saling menimpa"
 }

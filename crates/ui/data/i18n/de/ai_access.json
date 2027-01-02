@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "Was der KI-Assistent und Agenten ändern dürfen",
+ "ai.access.hint": "Lesen dürfen sie immer alles. Eine Art ohne Häkchen wird von ihnen nicht hinzugefügt, geändert oder gelöscht; Sie selbst können sie weiter bearbeiten. Wird im Projekt gespeichert.",
+ "ai.access.refused": "{what} bleibt unverändert: Der KI-Assistent und Agenten dürfen diese Art nicht ändern ({kind}). Erlauben Sie sie in den Einstellungen des KI-Assistenten, Seite Projekt: {setting}"
+}

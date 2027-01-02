@@ -18,5 +18,7 @@
  "requant.recalc": "Recalculate",
  "requant.moved": "Elements moved: {n}",
  "requant.old.curtain": "Curtain walls already show the new figures; recalculate to see what changed.",
+ "requant.old.steel": "Steel members already show the weights of the section tables.",
+ "requant.old.steel_kept": "Steel weights were not recalculated and are still those of the older version.",
  "requant.totals": "Totals before and after"
 }

@@ -85,6 +85,7 @@
  "wprof.err.outside": "Các điểm phải nằm giữa điểm đầu và điểm cuối của tường.",
  "wprof.err.few": "Đường bao cần ít nhất ba điểm khép kín một diện tích.",
  "wprof.err.cross": "Đường bao tự cắt. Hãy dời một điểm để các cạnh không giao nhau.",
+ "wprof.err.curved": "Chưa thể cắt hốc vào tường cong. Hãy bỏ hốc khỏi đường bao hoặc giữ tường thẳng.",
  "wprof.err.model": "Profile chưa được áp dụng: {e}",
  "why.what": "Đây là gì",
  "why.what.text": "{what}, số {id}.",

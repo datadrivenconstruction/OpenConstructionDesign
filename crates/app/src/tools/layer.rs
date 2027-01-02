@@ -23,6 +23,8 @@ pub enum Cls {
     Stair,
     /// Steps above the cut plane (dashed).
     StairHigh,
+    /// Stand-in of a stair or ramp that cannot be built (dashed, crossed).
+    Unbuilt,
     Mep([u8; 3]),
     /// Network axis (dashed).
     MepAxis([u8; 3]),
@@ -61,8 +63,67 @@ pub struct Layer {
     pub cuts: Vec<(String, Vec<Vec<V2>>, PhaseShow)>,
     /// Level room separators (snapping).
     pub seps: Vec<(V2, V2)>,
+    /// Openings the plan's cut passes above or below: dashed in their walls.
+    pub off_cut: std::collections::HashSet<i64>,
+    /// Walls of lower levels the plan's cut goes through.
+    pub through: Through,
     /// Plan labels: ramp slope, zone name.
     pub labels: Vec<(V2, String)>,
+}
+
+/// Cut walls of lower levels with their doors and windows: drawn pale; a click names the level (`pick_rules`).
+#[derive(Default)]
+pub struct Through {
+    pub rings: Vec<Vec<V2>>,
+    pub lines: Vec<Vec<V2>>,
+    /// The name of each lower level, on its longest cut.
+    pub names: Vec<(V2, String)>,
+}
+
+impl Through {
+    fn load(m: &Model, level: i64, cut: f64) -> Through {
+        use ddc_model::ViewPrim as Vp;
+        let mut out = Through::default();
+        // (level name, length of its longest cut so far, middle of it)
+        let mut longest: Vec<(String, f64, V2)> = vec![];
+        let mut of_wall: std::collections::HashMap<i64, String> = Default::default();
+        for pr in m.walls_through(level, cut).unwrap_or_default() {
+            match pr {
+                Vp::Cut { wall, ring, .. } => {
+                    let ring: Vec<V2> = ring.into_iter().map(p).collect();
+                    let far = |k: fn(f64, f64) -> f64, from: f64| {
+                        ring.iter().fold((from, from), |a, q| (k(a.0, q.x), k(a.1, q.y)))
+                    };
+                    let (lo, hi) = (p(far(f64::min, f64::INFINITY)), p(far(f64::max, f64::NEG_INFINITY)));
+                    let name = of_wall.entry(wall).or_insert_with(|| {
+                        let sql = "SELECT l.name FROM wall w JOIN level l ON l.id=w.level WHERE w.id=?1";
+                        m.sql().query_row(sql, [wall], |r| r.get(0)).unwrap_or_default()
+                    });
+                    let (len, mid) = ((hi - lo).len(), (lo + hi) * 0.5);
+                    match longest.iter_mut().find(|l| l.0 == *name) {
+                        Some(l) if len > l.1 => (l.1, l.2) = (len, mid),
+                        Some(_) => {}
+                        None => longest.push((name.clone(), len, mid)),
+                    }
+                    out.rings.push(ring);
+                }
+                Vp::DoorLeaf { a, b, .. } | Vp::WindowLine { a, b, .. } | Vp::Edge { a, b, .. } => {
+                    out.lines.push(vec![p(a), p(b)]);
+                }
+                Vp::DoorSwing { center, radius, a0, a1, .. } => {
+                    let sweep = (a1 - a0).rem_euclid(360.0);
+                    let at = |k: i32| {
+                        let t = (a0 + sweep * f64::from(k) / 12.0).to_radians();
+                        p(center) + v2(t.cos(), t.sin()) * radius
+                    };
+                    out.lines.push((0..=12).map(at).collect());
+                }
+                _ => {}
+            }
+        }
+        out.names = longest.into_iter().map(|l| (l.2, format!("({})", l.0))).collect();
+        out
+    }
 }
 
 /// How far before the first riser the "up" word of a stair stands, m.
@@ -128,7 +189,10 @@ impl Layer {
                 .collect(),
             ..Default::default()
         };
-        for s in m.struct_plan(level, 1.2).unwrap_or_default() {
+        let cut = m.plan_view_range(level).cut;
+        l.off_cut = m.openings_off_cut(level, cut).unwrap_or_default();
+        l.through = Through::load(m, level, cut);
+        for s in m.struct_plan(level, cut).unwrap_or_default() {
             // phase key — the t-band table; structure g6 and roof edges g7 carry no
             // phase (shown as is): bracing/trusses as beams, roof edges as roof
             let (c, kind) = match s.kind {
@@ -164,17 +228,20 @@ impl Layer {
             }
         }
         let st = "SELECT id FROM stair WHERE level=?1 OR top_level=?1";
-        for id in ids(m, st, level) {
+        for id in ids(m, st, level).into_iter().chain(m.stairs_passing(level).unwrap_or_default()) {
             let Some(sh) = show("stair", id) else {
                 continue;
             };
-            let Ok(sp) = m.stair_plan(id, level, 1.2) else {
+            let Ok(sp) = m.stair_plan(id, level, cut) else {
+                let rings = m.stair_stub_rings(id).unwrap_or_default();
+                if let Some(c) = rings.first().and_then(|r| r.first()) {
+                    l.labels.push((*c, format!("\u{26a0} {}", crate::tr("stair.broken", &[]))));
+                }
+                l.polys.extend(ddc_model::stand_in_lines(&rings).into_iter().map(|(a, b)| (Cls::Unbuilt, vec![a, b], false, sh)));
                 continue;
             };
-            if let Some(o) = sp.outline.first() {
-                l.stairs.push((id, o.clone()));
-            }
             for o in sp.outline {
+                l.stairs.push((id, o.clone()));
                 l.polys.push((Cls::Stair, o, true, sh));
             }
             for (a, b) in sp.below {
@@ -219,10 +286,10 @@ impl Layer {
             }
         }
         // a shaft is visible on every level it passes through
-        let sq = "SELECT s.id FROM shaft s JOIN level b ON b.id=s.level JOIN level t ON t.id=s.top_level \
-                  JOIN level l ON l.id=?1 WHERE b.elevation + s.base_offset < l.elevation + 1.2 \
-                  AND t.elevation + s.top_offset > l.elevation";
-        for id in ids(m, sq, level) {
+        let sq = format!("SELECT s.id FROM shaft s JOIN level b ON b.id=s.level JOIN level t ON t.id=s.top_level \
+                  JOIN level l ON l.id=?1 WHERE b.elevation + s.base_offset < l.elevation + {cut} \
+                  AND t.elevation + s.top_offset > l.elevation");
+        for id in ids(m, &sq, level) {
             let Some(sh) = show("shaft", id) else {
                 continue;
             };
@@ -249,7 +316,7 @@ impl Layer {
                 l.polys.push((Cls::Rail, pts, false, sh));
             }
         }
-        for (k, pts, closed) in crate::mesh_tools::plan_polys(m, level) {
+        for (k, pts, closed) in crate::mesh_tools::plan_polys(m, level, cut) {
             use crate::mesh_tools::PlanCls as P;
             let c = match k {
                 P::Fill => Cls::MeshFill,
@@ -263,8 +330,14 @@ impl Layer {
         // the family's plan symbol; the insertion marker only for one that draws nothing
         let lines = m.components_plan(level, m.view_lod(ddc_model::ViewKey::Plan(level)).unwrap_or(ddc_model::Lod::Medium)).unwrap_or_default();
         let mut drawn = std::collections::HashSet::new();
+        let fills = m.opening_fills().unwrap_or_default();
         for p in lines {
             if let ddc_model::ViewPrim::Edge { element, a, b, .. } = p {
+                // the family in an opening the cut misses is dashed with the opening
+                if fills.get(&element).is_some_and(|o| l.off_cut.contains(o)) {
+                    drawn.insert(element);
+                    continue;
+                }
                 let Some(sh) = show("comp", element) else { continue };
                 drawn.insert(element);
                 l.polys.push((Cls::Comp, vec![v2(a.0, a.1), v2(b.0, b.1)], false, sh));
@@ -272,7 +345,7 @@ impl Layer {
         }
         // the same cuts the sheets draw, part by part with each part's material
         let lod = m.view_lod(ViewKey::Plan(level)).unwrap_or(ddc_model::Lod::Medium);
-        for p in m.components_cut(level, lod, crate::mesh_tools::PLAN_CUT).unwrap_or_default() {
+        for p in m.components_cut(level, lod, cut).unwrap_or_default() {
             if let ddc_model::ViewPrim::SectionCut { element, material, rings, holes, .. } = p {
                 let Some(sh) = show("comp", element) else { continue };
                 let ring = |r: &[(f64, f64)]| r.iter().map(|q| v2(q.0, q.1)).collect::<Vec<V2>>();
@@ -329,6 +402,94 @@ mod tests {
             .filter(|p| p.0 == Cls::Column)
             .map(|p| p.3)
             .collect()
+    }
+
+    #[test]
+    fn stairs_and_openings_follow_the_cut_of_the_view_range() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, top) = (m.add_level("L1", 0.0).unwrap(), m.add_level("L2", 3.0).unwrap());
+        m.add_stair(&ddc_model::StairSpec::straight(lv, top, (2.0, 1.5), 0.0)).unwrap();
+        let ls = [ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 }];
+        let wall_type = m.add_wall_type("W", &ls).unwrap();
+        let w = ddc_model::WallSpec { a: (0.0, 0.0), b: (5.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        let w = m.add_wall(&w).unwrap();
+        let door = ddc_model::OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+        let o = m.add_opening(w, &door).unwrap();
+        let read = |m: &Model| {
+            let l = Layer::load(m, lv, Default::default());
+            (l.polys.iter().filter(|p| p.0 == Cls::StairHigh).count(), l.off_cut.contains(&o))
+        };
+        let usual = read(&m);
+        assert!(usual.0 > 0 && !usual.1);
+        m.set_view_range(ViewKey::Plan(lv), ddc_model::ViewRange { cut: 2.6, ..Default::default() }).unwrap();
+        let high = read(&m);
+        assert!(high.0 < usual.0, "{} steps above a cut at 2.6, {} above 1.2", high.0, usual.0);
+        assert!(high.1, "the door is under the cut");
+    }
+
+    /// A tread of 0.25 m in 3.1 m: 18 risers, 2R + T = 0.594 m. By the rule 17 treads run 4.854 m.
+    #[test]
+    fn a_stair_that_cannot_be_built_is_outlined_and_named_in_plan() {
+        let mut m = Model::open(":memory:").unwrap();
+        let [a, b] = [("L1", 0.0), ("L2", 3.0)].map(|l| m.add_level(l.0, l.1).unwrap());
+        let s = ddc_model::StairSpec { tread: Some(0.25), ..ddc_model::StairSpec::straight(a, b, (0.0, 0.0), 0.0) };
+        m.add_stair(&s).unwrap();
+        m.update_level(b, "L2", 3.1).unwrap();
+        for level in [a, b] {
+            let l = Layer::load(&m, level, Default::default());
+            assert_eq!(l.polys.iter().filter(|p| p.0 == Cls::Unbuilt).count(), 6, "four sides and a cross on level {level}");
+            assert!(!l.polys.iter().any(|p| p.0 == Cls::Stair));
+            let x = l.polys.iter().flat_map(|p| &p.1).fold(f64::MIN, |x, p| x.max(p.x));
+            assert!((x - 17.0 * (0.63 - 6.2 / 18.0)).abs() < 1e-6, "{x}");
+            assert_eq!(l.labels.len(), 1);
+            assert!(l.labels[0].1.ends_with(&crate::tr("stair.broken", &[])), "{:?}", l.labels);
+        }
+    }
+
+    /// Levels at 0, 3 and 6 m: every flight of a stair is found, also on the level it passes.
+    #[test]
+    fn a_stair_is_found_on_each_flight_and_on_the_level_it_passes() {
+        let mut m = Model::open(":memory:").unwrap();
+        let [a, b, c] = [("L1", 0.0), ("L2", 3.0), ("L3", 6.0)].map(|l| m.add_level(l.0, l.1).unwrap());
+        let shape = ddc_model::StairShape::L { left: true, first: None };
+        let s = ddc_model::StairSpec { shape, ..ddc_model::StairSpec::straight(a, c, (0.0, 0.0), 0.0) };
+        let id = m.add_stair(&s).unwrap();
+        for level in [a, b, c] {
+            let l = Layer::load(&m, level, Default::default());
+            let rings = m.stair_plan(id, level, 1.2).unwrap().outline;
+            assert!(rings.len() > 1);
+            for r in rings {
+                let mid = r.iter().fold(v2(0.0, 0.0), |s, p| s + *p) * (1.0 / r.len() as f64);
+                assert_eq!(l.stair_at(mid), Some(id), "level {level}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_wall_over_two_storeys_shows_on_the_upper_plan_as_of_the_lower_level() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (low, up) = (m.add_level("L1", 0.0).unwrap(), m.add_level("L2", 3.0).unwrap());
+        let ls = [ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 }];
+        let wall_type = m.add_wall_type("W", &ls).unwrap();
+        let w = ddc_model::WallSpec { a: (0.0, 0.0), b: (5.0, 0.0), level: low, base_offset: 0.0, height: 6.0, wall_type, offset0: None };
+        m.add_wall(&w).unwrap();
+        let l = Layer::load(&m, up, Default::default());
+        assert_eq!(l.through.rings.len(), 1);
+        assert_eq!(l.through.names.iter().map(|n| n.1.as_str()).collect::<Vec<_>>(), ["(L1)"]);
+        assert!((l.through.names[0].0 - v2(2.5, 0.0)).len() < 1e-6);
+        assert!(Layer::load(&m, low, Default::default()).through.rings.is_empty());
+    }
+
+    #[test]
+    fn a_stair_shows_on_the_floor_it_passes() {
+        let mut m = Model::open(":memory:").unwrap();
+        let [l0, l1, l2] = [("L0", 0.0), ("L1", 3.0), ("L2", 6.0)].map(|l| m.add_level(l.0, l.1).unwrap());
+        let id = m.add_stair(&ddc_model::StairSpec::straight(l0, l2, (0.0, 0.0), 0.0)).unwrap();
+        for l in [l0, l1, l2] {
+            let y = Layer::load(&m, l, Default::default());
+            assert_eq!(y.stairs.iter().filter(|s| s.0 == id).count(), 1, "level {l}");
+            assert_eq!(crate::elem::stairs::footprints(&m, l).iter().filter(|f| f.1 == id).count(), 1, "picked on level {l}");
+        }
     }
 
     #[test]

@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "Seinad kopeeritud ilma katuse, põranda või korruse külge sidumata, kõrgus säilitatud: {n}",
+ "modify_ops.loose_group": "Rühma {name} koopia koosneb lahtistest elementidest ega ole rühm: osa, mis kuulub ka kopeerimata elementidele, näiteks liist üle teiste seinte, jäi kopeerimata",
  "modify_ops.op.done": "{op}: tehtud",
+ "modify_ops.loose_copies": "Rühm {name}: uued uksed ja aknad on lahtised elemendid. Nende lisamiseks muutke rühma",
  "modify_ops.op.failed": "Toimingut ei rakendatud: {why}",
  "modify_ops.op.select_first": "Vali kõigepealt elemendid",
  "modify_ops.op.nothing_selected": "Midagi pole valitud",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "Vali kardinasein",
  "modify_ops.con.refused": "Muutmine tühistati: {why}. Eemalda lukk (klõpsa märgist) või muuda väärtust",
  "modify_ops.con.breaks": "muutmine rikub piirangut",
+ "modify_ops.con.needs_straight": "„{rule}“ vajab sirget joont, kuid {line} muutuks kaareks",
+ "modify_ops.con.would_collapse": "{line} jääks pikkuseta",
  "modify_ops.con.added": "{title}: lisatud",
  "modify_ops.con.removed": "Piirang eemaldatud",
  "modify_ops.con.lock_length": "Pikkuse lukk",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "Lõige on otsas: vali joonelt punkt",
  "modify_ops.line.bend": "Lõige on painutuses või vertikaalses osas",
  "modify_ops.line.mep_joined": "See ots on ühendatud joonega {what}: eralda see esmalt",
- "modify_ops.line.mep_tap": "Joon {what} hargneb osast, mis eemaldataks"
+ "modify_ops.line.mep_tap": "Joon {what} hargneb osast, mis eemaldataks",
+ "modify_ops.line.unite_line": "{what} ei asu esimese osaga ühel joonel ega ühel ringil",
+ "modify_ops.line.unite_overlap": "{what} kattub teistega või seisab nende vahel",
+ "modify_ops.line.unite_circle": "Koos sulgeksid osad ringi",
+ "modify_ops.line.unite_type": "{what} on teist seinatüüpi",
+ "modify_ops.line.unite_height": "{what} on teisel korrusel või teise aluse või kõrgusega",
+ "modify_ops.line.unite_side": "{what} on teise asukohajoone või kaldega või kihid on vastupidi",
+ "modify_ops.line.unite_top": "{what}: ülaserv või vaade on teise kujuga või teisiti kinnitatud",
+ "modify_ops.line.unite_state": "{what} kuulub teise etappi, varianti või rühma",
+ "modify_ops.line.unite_carries": "{what}: armatuur, koormused, vundamendid või liistud on erinevad",
+ "modify_ops.level_ended": "Käsk lõppes, sest nüüd on aktiivne teine tase"
 }

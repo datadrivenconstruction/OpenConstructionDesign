@@ -4,12 +4,15 @@
 //! (two clicks for the line; depth and view side are then dragged on the mark's grips), plan mark
 //! grips, elevations by compass sides. Each change is one model operation (undo/redo like other commands).
 
+use crate::fault::Said as _;
 use super::{Cmd, Editor};
 use crate::status::Severity;
 use crate::wall_tool::{Event, Key, Mode};
 use ddc_geom::{v2, V2};
 use ddc_model::{PlanView, SectionSpec, ViewKind};
 
+/// From the end of a section line to the centre of the circle there, screen px.
+pub const HEAD_PX: f64 = 16.0;
 /// Smallest section depth, m.
 pub const MIN_DEPTH: f64 = 0.3;
 /// Depth of a new section until its depth grip is dragged, m.
@@ -35,6 +38,8 @@ pub enum Grip {
     B,
     Depth,
     Flip,
+    /// The circle with the number or letter: the mark as a whole.
+    Move,
 }
 
 /// Dragging a mark grip: the spec before and the current one.
@@ -42,6 +47,8 @@ pub enum Grip {
 pub struct ViewDrag {
     pub id: i64,
     pub grip: Grip,
+    /// Where it was taken.
+    pub from: V2,
     pub before: SectionSpec,
     pub now: SectionSpec,
 }
@@ -69,23 +76,23 @@ pub fn look(s: &SectionSpec) -> V2 {
     v2(-d.y / l, d.x / l)
 }
 
-/// Mark grips; `px` is meters per pixel (the flip arrow is 18 px behind the line).
-pub fn grips(s: &SectionSpec, px: f64) -> [(Grip, V2); 4] {
+/// The grips a mark shows; `px` is meters per pixel (the flip arrow is 18 px behind the line).
+/// The plan shows no ends and no depth of an elevation, so it has no grips there.
+pub fn grips(s: &SectionSpec, px: f64) -> Vec<(Grip, V2)> {
     let (a, b) = ends(s);
     let n = look(s);
     let m = (a + b) * 0.5;
-    let depth = if s.kind == ViewKind::Section {
-        s.depth
-    } else {
-        // an elevation looks far: no depth grip is needed, keep it at the line
-        24.0 * px
-    };
-    [
-        (Grip::A, a),
-        (Grip::B, b),
-        (Grip::Depth, m + n * depth),
-        (Grip::Flip, m - n * (18.0 * px)),
-    ]
+    let flip = (Grip::Flip, m - n * (18.0 * px));
+    match s.kind {
+        ViewKind::Section => {
+            let out = (b - a) * (HEAD_PX * px / (b - a).len().max(1e-9));
+            // a stepped line ends on its last leg
+            let end = ddc_model::section_steps::path(s).last().map_or(b, |p| v2(p.0, p.1));
+            let heads = [(Grip::Move, a - out), (Grip::Move, end + out)];
+            [(Grip::A, a), (Grip::B, b), (Grip::Depth, m + n * s.depth), flip].into_iter().chain(heads).collect()
+        }
+        ViewKind::Elevation => vec![flip, (Grip::Move, m)],
+    }
 }
 
 /// A view from line a->b and depth point `c`: the view side is toward `c`, the depth is the distance to the line.
@@ -231,10 +238,15 @@ impl Editor {
         self.views
             .iter()
             .filter(|(_, s)| self.mark_visible(s))
-            .flat_map(|(id, s)| grips(s, r / 12.0).map(|(g, q)| (*id, g, (q - p).len())))
+            .flat_map(|(id, s)| grips(s, r / 12.0).into_iter().map(move |(g, q)| (*id, g, (q - p).len())))
             .filter(|x| x.2 <= r)
             .min_by(|x, y| x.2.total_cmp(&y.2))
             .map(|x| (x.0, x.1))
+    }
+
+    /// The view whose mark has its circle at `p`.
+    pub fn view_head_at(&self, p: V2) -> Option<i64> {
+        self.view_grip_at(p).filter(|g| g.1 == Grip::Move).map(|g| g.0)
     }
 
     /// Mark grips in select mode: dragging ends and depth, a click on the arrow flips.
@@ -249,12 +261,15 @@ impl Editor {
                 self.vdrag = Some(ViewDrag {
                     id,
                     grip: g,
+                    from: p,
                     before: s.clone(),
                     now: s,
                 });
                 true
             }
             Event::Move(p) => {
+                // the way of a whole mark is a round one, wherever its circle was taken
+                let by = self.vdrag.as_ref().map_or(v2(0.0, 0.0), |d| self.snap_pt(p - d.from));
                 let p = self.snap_pt(p);
                 let Some(d) = &mut self.vdrag else {
                     return false;
@@ -275,7 +290,10 @@ impl Editor {
                         Grip::Depth => {
                             let nn = look(s);
                             n.depth = ((p - a).x * nn.x + (p - a).y * nn.y).max(MIN_DEPTH);
+                            // a view without an end gets one where the handle is put
+                            n.far_clip = true;
                         }
+                        Grip::Move => (n.a, n.b) = ((a.x + by.x, a.y + by.y), (b.x + by.x, b.y + by.y)),
                         Grip::Flip => {}
                     }
                     d.now = n;
@@ -335,7 +353,7 @@ impl Editor {
                 Some(id)
             }
             Err(e) => {
-                self.say(Severity::Error, crate::tr("edit_panels.sec.add_fail", &[("e", e.to_string().as_str())]));
+                self.say(Severity::Error, crate::tr("edit_panels.sec.add_fail", &[("e", e.in_words().as_str())]));
                 None
             }
         }
@@ -348,7 +366,7 @@ impl Editor {
             .and_then(|_| self.reload())
         {
             Ok(()) => self.push(Cmd::EditView(id, s.clone())),
-            Err(e) => self.say(Severity::Error, crate::tr("edit_panels.sec.edit_fail", &[("e", e.to_string().as_str())])),
+            Err(e) => self.say(Severity::Error, crate::tr("edit_panels.sec.edit_fail", &[("e", e.in_words().as_str())])),
         }
     }
 
@@ -358,7 +376,7 @@ impl Editor {
                 self.say(Severity::Info, crate::tr("edit_panels.sec.deleted", &[]));
                 self.push(Cmd::DeleteView(id));
             }
-            Err(e) => self.say(Severity::Error, crate::tr("edit_panels.sec.del_fail", &[("e", e.to_string().as_str())])),
+            Err(e) => self.say(Severity::Error, crate::tr("edit_panels.sec.del_fail", &[("e", e.in_words().as_str())])),
         }
     }
 
@@ -384,7 +402,7 @@ impl Editor {
                 n
             }
             Err(e) => {
-                self.say(Severity::Error, crate::tr("edit_panels.sec.compass_fail", &[("e", e.to_string().as_str())]));
+                self.say(Severity::Error, crate::tr("edit_panels.sec.compass_fail", &[("e", e.in_words().as_str())]));
                 0
             }
         }
@@ -600,6 +618,71 @@ mod tests {
         assert_eq!(e.view_spec(id).unwrap().a, (3.0, 5.0));
         e.undo();
         assert_eq!(e.view_spec(id).unwrap().a, (3.0, -1.0));
+    }
+
+    #[test]
+    fn a_mark_moves_as_a_whole_by_its_circle() {
+        let mut e = Editor::new_in_memory().unwrap();
+        room(&mut e);
+        e.tool.grid = 0.1;
+        e.tool.radius = 0.15;
+        let s = SectionSpec { kind: ViewKind::Section, name: "S".into(), a: (-1.0, 1.0), b: (7.0, 1.0), depth: 4.0, far_clip: true, steps: vec![(4.0, 2.0)] };
+        let el = SectionSpec { kind: ViewKind::Elevation, ..spec_from("E", v2(0.0, -3.0), v2(6.0, -3.0), None).unwrap() };
+        // the circles stand 16 px of 0.0125 m off the ends, the last one on the plane of the last leg
+        for (s, at) in [(&s, v2(-1.2, 1.0)), (&s, v2(7.2, 3.0)), (&el, v2(3.0, -3.0))] {
+            let id = e.add_view(s).unwrap();
+            let undo = e.undo_len();
+            e.handle(Event::Press(at));
+            e.handle(Event::Release(at));
+            assert_eq!((e.view_spec(id), e.undo_len()), (Some(s), undo), "a click moves nothing");
+            let to = at + v2(0.52, 1.98);
+            e.handle(Event::Press(at));
+            e.handle(Event::Move(to));
+            e.handle(Event::Release(to));
+            let now = e.view_spec(id).unwrap();
+            for (p, q) in [(now.a, s.a), (now.b, s.b)] {
+                assert!((p.0 - q.0 - 0.5).abs() < 1e-9 && (p.1 - q.1 - 2.0).abs() < 1e-9, "{at:?}: {now:?}");
+            }
+            assert_eq!((&now.steps, now.depth, e.undo_len()), (&s.steps, s.depth, undo + 1));
+            e.undo();
+            assert_eq!(e.view_spec(id), Some(s));
+            e.delete_view(id);
+        }
+    }
+
+    #[test]
+    fn a_dragged_depth_ends_the_view_there() {
+        let mut e = Editor::new_in_memory().unwrap();
+        room(&mut e);
+        e.tool.grid = 0.1;
+        e.tool.radius = 0.15;
+        let s = SectionSpec { far_clip: false, ..spec_from("S", v2(3.0, -1.0), v2(3.0, 5.0), Some(v2(1.0, 2.0))).unwrap() };
+        let id = e.add_view(&s).unwrap();
+        e.handle(Event::Press(v2(1.0, 2.0)));
+        e.handle(Event::Move(v2(2.0, 2.0)));
+        e.handle(Event::Release(v2(2.0, 2.0)));
+        let now = e.view_spec(id).unwrap();
+        assert!(now.far_clip && (now.depth - 1.0).abs() < 1e-9, "{now:?}");
+    }
+
+    /// The ends and the depth of an elevation have no handle on the plan, so a press there is not
+    /// for its mark.
+    #[test]
+    fn an_elevation_takes_no_press_where_it_shows_nothing() {
+        let mut e = Editor::new_in_memory().unwrap();
+        room(&mut e);
+        e.tool.grid = 0.1;
+        e.tool.radius = 0.15;
+        let s = SectionSpec { kind: ViewKind::Elevation, ..spec_from("E", v2(0.0, -3.0), v2(6.0, -3.0), None).unwrap() };
+        let id = e.add_view(&s).unwrap();
+        for p in [v2(0.0, -3.0), v2(6.0, -3.0), v2(3.0, -3.0) + look(&s) * 0.3] {
+            assert_eq!(e.view_grip_at(p), None, "{p:?}");
+            e.handle(Event::Press(p));
+            e.handle(Event::Move(p + v2(1.0, 1.0)));
+            e.handle(Event::Release(p + v2(1.0, 1.0)));
+            assert_eq!(e.view_spec(id), Some(&s));
+        }
+        assert!(e.view_grip_at(v2(3.0, -3.0) - look(&s) * 0.225).is_some(), "the arrow that turns it");
     }
 
     #[test]

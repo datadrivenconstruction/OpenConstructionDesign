@@ -1,0 +1,19 @@
+{
+ "fault.refused": "Chưa thực hiện thay đổi. Kiểm tra các giá trị và lựa chọn rồi thử lại.",
+ "fault.shape": "Chưa thực hiện thay đổi: hình sẽ bị hỏng (chiều dài bằng không hoặc các đường cắt nhau). Di chuyển các điểm rồi thử lại.",
+ "fault.unsupported": "Không thể sửa đối tượng này theo cách đó. Chọn đối tượng khác hoặc dùng công cụ khác.",
+ "fault.modify": "Không sửa được lựa chọn. Kiểm tra đang chọn gì rồi thử lại.",
+ "fault.used": "Chưa xóa: các đối tượng khác vẫn đang dùng. Hãy xóa hoặc sửa chúng trước.",
+ "fault.opening": "Chưa thực hiện thay đổi: một cửa đi hoặc cửa sổ sẽ không còn vừa trong cấu kiện chứa. Hãy di chuyển hoặc đổi kích thước lỗ mở trước.",
+ "fault.newer": "Tệp này được lưu bằng phiên bản chương trình mới hơn. Cập nhật chương trình để mở.",
+ "fault.db": "Không đọc hoặc ghi được tệp dự án. Kiểm tra dung lượng trống và xem chương trình khác có đang giữ tệp không, rồi thử lại.",
+ "fault.damaged": "Dữ liệu bị hỏng và không đọc được. Mở một bản sao trước đó của tệp.",
+ "fault.io": "Không đọc hoặc ghi được tệp. Kiểm tra tệp tồn tại, không mở trong chương trình khác và thư mục cho phép ghi.",
+ "fault.undo": "Không có gì để hoàn tác.",
+ "fault.cancelled": "Đã dừng. Không có gì thay đổi.",
+ "fault.shared": "Các đối tượng khác cũng dùng loại này. Sửa chính loại đó hoặc tạo loại mới cho đối tượng này.",
+ "fault.formula": "Kích thước này lấy từ công thức. Sửa tham số mà công thức dùng.",
+ "fault.family": "Chưa sửa họ. Sửa công thức hoặc kích thước nêu ở đây.",
+ "fault.table": "Chưa nhập bảng. Sửa dòng nêu ở đây rồi nhập lại.",
+ "fault.other": "Không hoàn tất được thao tác. Lưu công việc rồi thử lại."
+}

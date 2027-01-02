@@ -55,7 +55,7 @@
  "dwg_add.scale": "Mittakaava",
  "dwg_add.scale_tip": "Piirustuksen mittakaava: uusi teksti on tässä mittakaavassa paperilla 2,5 mm korkea, ellei tasolla jo ole tekstejä",
  "dwg_add.add_text": "Lisää teksti pisteeseen",
- "dwg_add.radius": "Säde, m",
+ "dwg_add.radius": "Säde",
  "dwg_add.radius_hint": "napsauta",
  "dwg_add.radius_tip": "Kirjoitettu säde: yksi napsautus keskipisteeseen luo ympyrän. Tyhjä: napsauta keskipiste ja sitten piste ympyrällä",
  "dwg_add.add_circle": "Lisää ympyrä pisteeseen",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "Teksti lisätty tasolle {layer}",
  "dwg_add.st.circle_added": "Ympyrä lisätty tasolle {layer}",
  "dwg_add.st.arc_added": "Kaari lisätty tasolle {layer}",
- "dwg_add.length": "Pituus, m",
+ "dwg_add.length": "Pituus",
  "dwg_add.length_hint": "napsautus",
  "dwg_add.length_tip": "Kirjoitettu pituus: jokainen napsautus asettaa suunnan, ja seuraava piste on täsmälleen tämän etäisyyden päässä edellisestä. Tyhjä: piste on siinä kohdassa, johon napsautat"
 }

@@ -3,5 +3,5 @@
  "trial.field.distance": "Kaugus",
  "trial.field.target": "Element",
  "trial.refused": "{field}: {reason}. Muuda, et rakendada",
- "trial.preview_off": "Eelvaade väljas: mudel on liiga suur"
+ "trial.preview_off": "Eelvaade on peatatud: selle arvutamine võttis {ms} ms"
 }

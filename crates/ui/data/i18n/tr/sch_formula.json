@@ -185,5 +185,7 @@
  "sch.fmt.yellow": "Sarı",
  "sch.fmt.green": "Yeşil",
  "sch.fmt.blue": "Mavi",
- "sch.fmt.gray": "Gri"
+ "sch.fmt.gray": "Gri",
+ "sch.f.empty_zero": "Sıfır sayıldı, değer yok: {cols}",
+ "sch.f.empty_note": "Boş değeri sıfır sayan hücreler: {n}"
 }

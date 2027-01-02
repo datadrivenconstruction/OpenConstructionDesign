@@ -4,9 +4,54 @@
 
 /// `%%c` → Ø, `%%d` → °, `%%p` → ±, `%%%` → %, `%%nnn` → character nnn; `%%u`/`%%o`/`%%k`
 /// (underline/overline/strike toggles) are dropped.
-/// Also decodes `\U+XXXX` (pre-2007 files write non-ASCII text this way).
+/// Also decodes `\U+XXXX` (pre-2007 files write non-ASCII text this way) and caret codes.
 pub fn text_plain(s: &str) -> String {
-    percent_codes(&decode_unicode(s))
+    percent_codes(&caret_codes(&decode_unicode(s)))
+}
+
+/// [`text_plain`] with the `%%` codes left in: they also hold formatting (underline, overline)
+/// that a drawing written from the project needs back.
+pub(crate) fn text_stored(s: &str) -> String {
+    caret_codes(&decode_unicode(s))
+}
+
+/// What a caret and the character after it stand for: a tab, a line break, nothing, a caret.
+fn caret(next: Option<&char>, brk: &'static str) -> Option<&'static str> {
+    match *next? {
+        'I' => Some(" "),
+        'J' => Some(brk),
+        'M' => Some(""),
+        ' ' => Some("^"),
+        _ => None,
+    }
+}
+
+pub(crate) fn caret_codes(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut it = s.chars().peekable();
+    while let Some(c) = it.next() {
+        match caret(it.peek(), " ").filter(|_| c == '^') {
+            Some(t) => {
+                out.push_str(t);
+                it.next();
+            }
+            None => out.push(c),
+        }
+    }
+    out
+}
+
+/// The reverse for a text of its own: a caret that would read as a code gets its space.
+pub fn caret_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut it = s.chars().peekable();
+    while let Some(c) = it.next() {
+        out.push(c);
+        if c == '^' && caret(it.peek(), "").is_some() {
+            out.push(' ');
+        }
+    }
+    out
 }
 
 /// `\U+XXXX` / `\u+XXXX` → the character; anything else is kept. For TEXT, ATTRIB, layer and
@@ -97,7 +142,8 @@ fn percent_codes(s: &str) -> String {
 
 /// MTEXT without formatting: `\P` and `\X` give a space, `\~` a space, `\U+XXXX` the character,
 /// `\S a^b;` "a/b"; codes with an argument (`\f..;`, `\H..;`, `\C..;` …) are dropped up to `;`,
-/// toggles (`\L`, `\o`, `\K` …) are dropped alone; braces are removed. `%%` codes are decoded too.
+/// toggles (`\L`, `\o`, `\K` …) are dropped alone; braces are removed. `%%` and caret codes are
+/// decoded too.
 pub fn mtext_plain(s: &str) -> String {
     mtext_with(s, " ")
 }
@@ -107,7 +153,7 @@ pub fn mtext_lines(s: &str) -> String {
     mtext_with(s, "\n")
 }
 
-fn mtext_with(s: &str, brk: &str) -> String {
+fn mtext_with(s: &str, brk: &'static str) -> String {
     let c: Vec<char> = s.chars().collect();
     let mut out = String::with_capacity(s.len());
     let mut i = 0;
@@ -160,6 +206,10 @@ fn mtext_with(s: &str, brk: &str) -> String {
                 }
             }
             '{' | '}' => i += 1,
+            '^' if caret(c.get(i + 1), "").is_some() => {
+                out.push_str(caret(c.get(i + 1), brk).unwrap_or_default());
+                i += 2;
+            }
             _ => {
                 out.push(ch);
                 i += 1;
@@ -187,6 +237,15 @@ mod tests {
         assert_eq!(text_plain(&format!("%%u{}%%u", ru("grid_a"))), ru("grid_a"));
         assert_eq!(text_plain("%%065B"), "AB");
         assert_eq!(text_plain("50%"), "50%");
+    }
+
+    #[test]
+    fn caret_pairs() {
+        assert_eq!(text_plain("A^IB^JC^M"), "A B C");
+        assert_eq!(text_plain("2^ 3 2^3"), "2^3 2^3");
+        assert_eq!(mtext_plain("A^IB^JC"), "A B C");
+        assert_eq!(mtext_lines("A^M^JB 2^ 3"), "A\nB 2^3");
+        assert_eq!(mtext_plain("\\S+0.1^ -0.2;"), "+0.1/ -0.2", "a tolerance stays one");
     }
 
     #[test]

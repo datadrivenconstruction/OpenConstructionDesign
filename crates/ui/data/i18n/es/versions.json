@@ -19,7 +19,7 @@
  "versions.confirm.body": "El archivo del proyecto se sustituye por la versión de {time} y se vuelve a abrir. El archivo actual se guarda antes como versión, así que restaurarla deshace esto.",
  "versions.restored": "Versión de {time} restaurada; el archivo anterior queda guardado como versión",
  "versions.restore_failed": "No se pudo restaurar la versión: {e}",
- "versions.not_found": "Esa versión ya no se conserva",
+ "versions.not_found": "Esa versión ya no se conserva. Elija otra versión.",
  "versions.list_failed": "No se pudieron leer las versiones: {e}",
  "versions.pair": "{newer} comparada con {older}",
  "versions.why.no_file": "Aún no hay archivo guardado: las versiones se guardan desde el primer guardado",

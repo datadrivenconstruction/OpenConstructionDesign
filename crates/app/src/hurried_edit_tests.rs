@@ -9,6 +9,9 @@ use ddc_geom::{v2, V2};
 use ddc_model::{AnnoShape, AnnoView, DimKind, DimRef, DimSpec, OpeningSpec, TagHost};
 use egui::{Event, Key, Modifiers};
 
+#[path = "hurried_edges_tests.rs"]
+mod edges;
+
 impl Rig {
     fn px(&self, x: f64, y: f64) -> egui::Pos2 {
         self.a.plan.screen_of(v2(x, y)).expect("the plan was drawn")
@@ -238,7 +241,9 @@ fn a_paste_lands_on_ends_at_typed_values_on_levels_and_in_another_project() {
     let both = r.a.ed.model.clip_copy(&[("wall", low), ("wall", above)]).unwrap();
     assert!(!r.a.ed.model.clip_goes_to(&both, up).unwrap() && !r.a.ed.model.clip_goes_to(&both, first).unwrap());
 
-    // cut below, pasted above
+    // cut below, pasted above, where the copy put there first now stands aside
+    r.a.ed.model.move_elements(&[ddc_model::Target::Wall(above)], (0.0, 40.0)).unwrap();
+    r.a.ed.reload().unwrap();
     r.select(&[low]);
     assert!(r.a.run("edit.cut"));
     r.a.ed.set_level(up);
@@ -531,6 +536,32 @@ fn a_typed_distance_beside_a_window_slides_it() {
     assert!(r.middle(win).x < before.x - 1.0, "{before:?} {:?}", r.middle(win));
     r.key_m(Key::Z, Modifiers::COMMAND);
     assert!(near(r.middle(win), before), "one undo");
+}
+
+/// Extend by its button: the edge, then the wall; a wall that runs along the edge is refused and
+/// the tool goes on; one undo.
+#[test]
+fn extend_by_two_clicks() {
+    let (mut r, _, _, _) = scene();
+    let segs = [((-3.0, 0.0), (0.0, 0.0)), ((2.0, 1.0), (2.0, 1.8)), ((-3.0, 1.5), (-3.0, 0.8))];
+    crate::modify_tools::tests::walls(&mut r.a.ed, &segs);
+    let last: Vec<i64> = r.a.ed.walls.iter().rev().take(3).map(|w| w.id).collect();
+    let (along, edge, flat) = (last[0], last[1], last[2]);
+    r.a.ed.selection.clear();
+    r.settle(2);
+    let (was, undo) = ([flat, edge, along].map(|w| r.ends(w)), r.a.ed.undo_len());
+    assert!(r.a.run("mod.extend"));
+    r.tap(2.0, 1.5);
+    r.a.ed.status = None;
+    r.tap(-3.0, 1.2);
+    assert_eq!(([flat, edge, along].map(|w| r.ends(w)), r.a.ed.undo_len()), (was, undo));
+    assert!(r.a.ed.status.is_some(), "the refusal is said");
+    r.tap(-2.0, 0.0);
+    assert!(near(r.ends(flat).1, v2(2.0, 0.0)), "{:?} {:?}", r.ends(flat), r.a.ed.status);
+    assert_eq!((r.ends(edge), r.a.ed.undo_len()), (was[1], undo + 1), "the edge stays");
+    r.escape(4);
+    r.key_m(Key::Z, Modifiers::COMMAND);
+    assert_eq!([flat, edge, along].map(|w| r.ends(w)), was, "one undo");
 }
 
 #[test]

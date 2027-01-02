@@ -90,7 +90,7 @@ impl Model {
         let openings = rows(
             db,
             "SELECT o.id, w.base_offset + o.sill, w.base_offset + o.sill + o.height, o.kind \
-             FROM opening o JOIN wall w ON w.id = o.wall WHERE w.level=?1",
+             FROM opening o JOIN wall w ON w.id = o.wall WHERE w.level=?1 ORDER BY w.id, o.id",
             level,
             |r| {
                 Ok((
@@ -321,6 +321,26 @@ mod tests {
         })
         .unwrap();
         (m, l1)
+    }
+
+    /// Openings come wall by wall, whatever way the database reads them.
+    #[test]
+    fn openings_keep_their_order_whatever_the_indexes() {
+        let (mut m, level) = house();
+        let (first, wall_type): (i64, i64) =
+            m.sql().query_row("SELECT id, wtype FROM wall", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        let second = m
+            .add_wall(&WallSpec { a: (0.0, 9.0), b: (5.0, 9.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+            .unwrap();
+        let door = crate::OpeningSpec { along: 1.5, width: 1.0, sill: 0.0, height: 2.1, kind: "door".into() };
+        let late = m.add_opening(second, &door).unwrap();
+        let early = m.add_opening(first, &door).unwrap();
+        for sql in ["", "CREATE INDEX IF NOT EXISTS wall_level ON wall(level)", "PRAGMA reverse_unordered_selects=ON"] {
+            m.sql().execute_batch(sql).unwrap();
+            let v = m.plan_extents(level).unwrap();
+            let ids: Vec<i64> = v.iter().filter(|e| e.table == "opening").map(|e| e.id).collect();
+            assert_eq!(ids, [early, late], "{sql}");
+        }
     }
 
     #[test]

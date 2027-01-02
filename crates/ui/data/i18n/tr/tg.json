@@ -3,7 +3,7 @@
  "cmd.ann.number": "Numaralandırma",
  "hint.distribute.pick": "Dağıtma: kapı veya pencere seçin · Esc — çık",
  "hint.distribute.set": "Dağıtma: adet yazın, Enter — uygula · Boşluk — eşit/adım · Esc — başka açıklık",
- "hint.tag.first": "Etiket: kapı, pencere, duvar veya oda tıklayın · etiketi sürükleyin · Delete — kaldır · Esc — çık",
+ "hint.tag.first": "Etiket: kapı, pencere, duvar, mobilya veya oda tıklayın · etiketi sürükleyin · Delete — kaldır · Esc — çık",
  "hint.number.first": "Numaralandırma: öğelere sırayla tıklayın, numara artar · Esc — çık",
  "dt.equal": "Eşit",
  "dt.step": "Adım",

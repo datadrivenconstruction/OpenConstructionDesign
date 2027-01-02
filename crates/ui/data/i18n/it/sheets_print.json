@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Interrompi",
  "sheets.print.build_stopped": "Creazione pagina interrotta",
  "sheets.print.retry": "Crea di nuovo",
- "sheets.print.build_failed": "Impossibile creare l'anteprima"
+ "sheets.print.build_failed": "Impossibile creare l'anteprima",
+ "sheets.print.not_to_scale": "Non in scala",
+ "sheets.print.fitted": "Adattato a {paper} al {pct} %: le scale indicate sulle tavole non sono misurabili su questa stampa.",
+ "sheets.print.tiles": "Mantieni il 100 % e dividi su più pagine",
+ "sheets.print.tiled": "Al 100 %: {n} pagine {paper} con {mm} mm di sovrapposizione.",
+ "sheets.print.own_paper": "Stampa sul formato della tavola",
+ "sheets.print.ink": "Colori",
+ "sheets.print.ink_grey": "Scala di grigi",
+ "sheets.print.ink_black": "Bianco e nero"
 }

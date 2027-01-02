@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "Wand {id}: Schicht {l}, Teil {k}: {e}",
  "edit_status.diag.filler": "Fugenfüller: {e}",
  "edit_status.corner.pinned": "Wand #{id} ist fixiert: Sie bleibt stehen, die Ecke ist offen",
+ "edit_status.corner.pinned_beam": "Träger #{id} ist fixiert: Er bleibt liegen und ruht nicht mehr auf dem Verschobenen",
  "edit_status.corner.join_off": "Wand #{id} darf hier nicht verbunden werden: Sie bleibt stehen, die Ecke ist offen",
  "edit_status.corner.no_room": "Wand #{id} würde ein eingebautes Element schneiden oder verschwinden: Sie bleibt stehen, die Ecke ist offen",
- "edit_status.corner.pinned_hosted": "Wand #{id} trägt ein fixiertes Element: Sie bleibt stehen, die Ecke ist offen"
+ "edit_status.corner.pinned_hosted": "Wand #{id} trägt ein fixiertes Element: Sie bleibt stehen, die Ecke ist offen",
+ "edit_status.corner.curved": "Wand #{id} geht an einer gebogenen Wand nicht mit: Sie bleibt stehen, die Ecke ist offen",
+ "edit_status.corner.off_end": "Wand #{id}: Die Wand, an der sie endete, reicht nicht mehr bis zu ihr, der Anschluss ist offen",
+ "cmd.edit.select_left": "Wände mit offenem Anschluss auswählen",
+ "edit_status.opening.above_top": "Öffnung #{id} ragt über die Oberkante ihrer Wand hinaus",
+ "edit_status.corner.grouped": "Wand #{id} gehört zu einer Gruppe: Sie bleibt stehen, die Ecke ist offen",
+ "edit_status.corner.grouped_beam": "Träger #{id} gehört zu einer Gruppe: Er bleibt liegen und ruht nicht mehr auf dem Verschobenen"
 }

@@ -3,5 +3,6 @@
  "spline.opt.spline_tip": "Spline duvar: geçtiği noktalara tıklayın, bitirmek için Enter veya Esc",
  "spline.wt.three_points": "spline duvar için en az üç nokta gerekir",
  "spline.wt.no_curtain": "giydirme cephenin spline ekseni yoktur",
- "spline.wt.added": "spline duvar eklendi"
+ "spline.wt.added": "spline duvar eklendi",
+ "spline.wt.select_all": "Spline duvar yalnızca bütün olarak değişir: duvarın tüm parçalarını seçin"
 }

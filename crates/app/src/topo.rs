@@ -7,6 +7,9 @@
 //! Every action is one model operation through `Editor::run_op` (one undo step).
 
 mod paint;
+pub(crate) mod survey;
+#[cfg(test)]
+mod survey_tests;
 #[cfg(test)]
 mod tests;
 mod units_ui;
@@ -17,6 +20,7 @@ pub(crate) mod window;
 #[cfg(test)]
 mod window_tests;
 
+use crate::fault::Said as _;
 pub use paint::{paint, refresh, Cache, Item};
 pub use view3d::{append_scene, overlay3d, tag_of, TOPO_ELEMENT};
 pub use window::{demo_import, window, ImportDlg, LenUnit, PropsBuf, SiteBuf};
@@ -42,6 +46,8 @@ pub enum Tool {
     Flatten,
     /// Editing points of the active terrain.
     Edit,
+    /// Click gives a model point to the survey point window.
+    Survey,
 }
 
 impl Tool {
@@ -55,6 +61,7 @@ impl Tool {
             Tool::Smooth => "smooth",
             Tool::Flatten => "flatten",
             Tool::Edit => "edit",
+            Tool::Survey => "survey",
         }
     }
 
@@ -68,6 +75,7 @@ impl Tool {
             Tool::Smooth => "site.smooth",
             Tool::Flatten => "site.flatten",
             Tool::Edit => "site.edit_points",
+            Tool::Survey => "site.survey_point",
         }
     }
 
@@ -81,12 +89,13 @@ impl Tool {
             Tool::Smooth => "topo.smooth",
             Tool::Flatten => "topo.flatten",
             Tool::Edit => "topo.edit",
+            Tool::Survey => "topo.survey",
         }
     }
 
     /// The tool collects a closed outline.
     pub fn is_loop(self) -> bool {
-        !matches!(self, Tool::Points | Tool::Edit)
+        !matches!(self, Tool::Points | Tool::Edit | Tool::Survey)
     }
 }
 
@@ -172,8 +181,13 @@ pub struct State {
     pub lang: Option<Lang>,
     pub site_buf: Option<SiteBuf>,
     pub props_buf: Option<PropsBuf>,
+    /// What the two buffers were last read from, and at which model revision.
+    pub(crate) site_read: Option<SiteBuf>,
+    pub(crate) props_read: Option<PropsBuf>,
+    pub(crate) read_at: Option<u64>,
     /// Survey import window (column preview, layer selection).
     pub import: Option<ImportDlg>,
+    pub survey: survey::Win,
     cat: Option<Catalog>,
 }
 
@@ -192,7 +206,7 @@ impl State {
     /// Step for the hint.
     pub fn step(&self) -> &'static str {
         match (self.tool, self.pts.is_empty()) {
-            (Some(Tool::Edit), _) => "pick",
+            (Some(Tool::Edit | Tool::Survey), _) => "pick",
             (_, true) => "first",
             _ => "next",
         }
@@ -243,7 +257,7 @@ fn say(ed: &mut Editor, key: &str) {
 }
 
 fn say_err(ed: &mut Editor, e: &ddc_model::Error) {
-    let m = format!("{}: {e}", ed.topo.t("topo.err.op"));
+    let m = format!("{}: {e}", ed.topo.t("topo.err.op"), e = e.in_words());
     ed.status = Some(m);
 }
 
@@ -291,7 +305,7 @@ pub fn arm(ed: &mut Editor, tool: Tool, lang: Lang) {
     s.lang = Some(lang);
     s.tool = Some(tool);
     ed.status = None;
-    if tool != Tool::Points && active(ed).is_none() {
+    if !matches!(tool, Tool::Points | Tool::Survey) && active(ed).is_none() {
         say(ed, "topo.err.none");
         disarm(ed);
     }
@@ -310,8 +324,23 @@ pub fn disarm(ed: &mut Editor) {
     ed.set_mode(Mode::Select);
 }
 
-fn parse_num(s: &str) -> Option<f64> {
-    crate::units::parse_locale_number(s.trim(), crate::units::ui_decimal_mark()).ok()
+/// The value typed for `tool`: a number of passes, or an elevation in project units.
+pub(crate) fn typed_value(tool: Tool, s: &str, u: crate::units::Units) -> Result<f64, String> {
+    let mark = crate::units::ui_decimal_mark();
+    if tool == Tool::Smooth {
+        return crate::units::parse_locale_number(s.trim(), mark).map_err(|_| crate::tr("topo.err.number", &[]));
+    }
+    crate::units::parse_typed_site(s, u, mark).map_err(|e| crate::units::typed_error_text(&e, s, crate::ui_is_ru()))
+}
+
+/// The typed text and what it is read as, for the label at the cursor.
+pub fn typed_label(ed: &Editor) -> Option<String> {
+    let s = &ed.topo;
+    let tool = s.tool.filter(|_| !s.input.is_empty())?;
+    Some(match tool {
+        Tool::Smooth => format!("{}\u{258f}", s.input),
+        _ => crate::units::typed_site_reading(&s.input, ed.tool.units, crate::units::ui_decimal_mark()),
+    })
 }
 
 /// Plan event for the active terrain tool; false — no tool is active.
@@ -321,6 +350,7 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
     };
     match e {
         Event::Move(p) => {
+            let p = if tool == Tool::Survey { survey::snapped(ed, p) } else { p };
             ed.topo.cur = Some(p);
             if let Some(d) = &mut ed.topo.drag {
                 d.to = p;
@@ -353,6 +383,9 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
                     ed.topo.pts.pop();
                 }
             }
+        }
+        Event::Key(Key::Tab) if tool == Tool::Survey && !ed.tool.snaps.is_empty() => {
+            ed.tool.snap_idx = (ed.tool.snap_idx + 1) % ed.tool.snaps.len();
         }
         Event::Key(Key::Close) if tool.is_loop() => commit_loop(ed, tool),
         Event::Key(_) => {}
@@ -416,6 +449,7 @@ fn click(ed: &mut Editor, tool: Tool, p: V2) {
             }
             None => ed.topo.picked.clear(),
         },
+        Tool::Survey => survey::picked(ed, p),
         _ => {
             let r = ed.tool.radius.max(1e-6);
             let s = &ed.topo;
@@ -467,26 +501,21 @@ fn release(ed: &mut Editor, p: V2) {
 fn enter(ed: &mut Editor, tool: Tool) {
     let s = ed.topo.input.clone();
     if !s.trim().is_empty() {
-        let v = if tool == Tool::Smooth {
-            parse_num(&s).ok_or_else(|| ed.topo.t("topo.err.number"))
-        } else {
-            let mark = ed.tool.mark;
-            crate::units::parse_typed_metres(&s, ed.tool.units, mark)
-                .map_err(|e| crate::units::typed_error_text(&e, &s, crate::ui_is_ru()))
-        };
+        let u = ed.tool.units;
+        let v = typed_value(tool, &s, u).and_then(|v| if tool == Tool::Smooth { Ok(v) } else { crate::units::sized(&s, v, u) });
         match v {
             Ok(v) => {
                 ed.topo.input.clear();
                 apply_value(ed, tool, v);
             }
-            Err(m) => ed.status = Some(m),
+            Err(why) => ed.status = Some(why),
         }
         return;
     }
     ed.topo.input.clear();
     match tool {
         Tool::Points => commit_points(ed),
-        Tool::Edit => {}
+        Tool::Edit | Tool::Survey => {}
         _ => commit_loop(ed, tool),
     }
 }
@@ -499,7 +528,7 @@ fn apply_value(ed: &mut Editor, tool: Tool, v: f64) {
         Tool::Flatten => o.flat_z = v,
         Tool::Smooth => o.passes = v.round().clamp(1.0, 50.0) as u32,
         Tool::Edit => set_picked_z(ed, v),
-        Tool::Boundary | Tool::Region => {}
+        Tool::Boundary | Tool::Region | Tool::Survey => {}
     }
 }
 
@@ -604,6 +633,11 @@ fn commit_loop(ed: &mut Editor, tool: Tool) {
         return;
     };
     let ring: Vec<(f64, f64)> = ed.topo.pts.iter().map(|(p, _)| (p.x, p.y)).collect();
+    if ddc_model::outline_crossing(&ring).is_some() {
+        // the points stay: Backspace takes them back one by one
+        say(ed, "topo.err.cross");
+        return;
+    }
     let o = ed.topo.opts.clone();
     let r = match tool {
         Tool::Boundary => ed.run_op(op(move |m| m.set_topo_boundary(id, &ring))),
@@ -641,7 +675,7 @@ fn commit_loop(ed: &mut Editor, tool: Tool) {
             }
             r
         }
-        Tool::Points | Tool::Edit => return,
+        Tool::Points | Tool::Edit | Tool::Survey => return,
     };
     match r {
         Ok(()) => {
@@ -707,23 +741,41 @@ pub(crate) fn add_pad(
     })
 }
 
-/// Status after a pad: cut/fill of the terrain's last pad.
+/// Status after a pad: its cut and fill, or why it was not built.
 fn pad_report(ed: &mut Editor, id: i64) {
-    let rep = ed
-        .model
-        .topo_built_shared(id)
-        .ok()
-        .and_then(|b| b.pads.iter().max_by_key(|r| r.pad).cloned());
+    // the newest pad by number: a skipped one must not show another pad's volumes
+    let new = ed.model.pads(id).ok().and_then(|p| p.iter().map(|p| p.0).max());
+    let built = ed.model.topo_built_shared(id).ok();
+    let rep = built
+        .as_ref()
+        .and_then(|b| b.pads.iter().find(|r| Some(r.pad) == new));
     let Some(r) = rep else {
         say(ed, "topo.done.pad");
+        let why = built.as_ref().map(|b| b.warnings.join("; ")).unwrap_or_default();
+        if !why.is_empty() {
+            ed.status = ed.status.take().map(|m| format!("{m} · {why}"));
+        }
         return;
     };
-    let m = ed
+    let mut m = ed
         .topo
         .t("topo.done.pad_report")
         .replace("{cut}", &crate::unit_text::vol_ui(r.cut))
         .replace("{fill}", &crate::unit_text::vol_ui(r.fill));
+    for key in pad_notes(r) {
+        m = format!("{m} · {}", ed.topo.t(key));
+    }
     ed.status = Some(m);
+}
+
+/// What the reader of a pad's volumes has to know about them.
+pub(crate) fn pad_notes(r: &ddc_model::PadReport) -> impl Iterator<Item = &'static str> {
+    [
+        (r.meets, "topo.warn.meets"),
+        (r.beyond, "topo.warn.beyond"),
+    ]
+    .into_iter()
+    .filter_map(|(on, key)| on.then_some(key))
 }
 
 /// A survey farther than this from the origin (m) is treated as being in a geodetic system.
@@ -735,6 +787,8 @@ pub struct Shift {
     pub origin: (f64, f64, f64),
     /// True-north angle, rad (counter-clockwise from the project's +Y).
     pub angle: f64,
+    /// Map units per project unit in plan (the map scale of the site).
+    pub scale: f64,
     /// The origin was taken from the survey and is recorded as the site base point.
     pub new_base: bool,
 }
@@ -762,6 +816,7 @@ pub fn survey_shift(src: &TopoSource, site: &ddc_model::SiteProps) -> Option<Shi
         return Some(Shift {
             origin: site.base,
             angle,
+            scale: site.scale,
             new_base: false,
         });
     }
@@ -769,6 +824,7 @@ pub fn survey_shift(src: &TopoSource, site: &ddc_model::SiteProps) -> Option<Shi
     Some(Shift {
         origin: (r(lo.0), r(lo.1), site.base.2),
         angle,
+        scale: site.scale,
         new_base: true,
     })
 }
@@ -778,7 +834,7 @@ pub fn apply_shift(src: &mut TopoSource, s: &Shift) {
     let (sn, cs) = s.angle.sin_cos();
     let (ox, oy, oz) = s.origin;
     let xy = |x: f64, y: f64| {
-        let (dx, dy) = (x - ox, y - oy);
+        let (dx, dy) = ((x - ox) / s.scale, (y - oy) / s.scale);
         (dx * cs - dy * sn, dx * sn + dy * cs)
     };
     let p3 = |p: &mut (f64, f64, f64)| {
@@ -810,7 +866,7 @@ pub(crate) fn stem(ed: &mut Editor, path: &std::path::Path) -> String {
 }
 
 pub(crate) fn import_error(ed: &mut Editor, e: &str) {
-    let m = format!("{}: {e}", ed.topo.t("topo.err.import"));
+    let m = format!("{}: {e}", ed.topo.t("topo.err.import"), e = e.in_words());
     ed.status = Some(m);
 }
 
@@ -825,6 +881,13 @@ pub fn import_source(ed: &mut Editor, name: &str, mut src: TopoSource) {
     let (np, nb) = (src.points.len(), src.breaklines.len());
     let skipped = src.skipped + src.filtered;
     let (ambiguous, grouped) = (src.ambiguous, src.grouped);
+    // taken as the file has it; the place is named in the file's coordinates
+    let crossed = ddc_model::outline_crossing(&src.boundary).map(|p| {
+        shift.as_ref().map_or(p, |s| {
+            let (sn, cs) = s.angle.sin_cos();
+            (s.origin.0 + (p.0 * cs + p.1 * sn) * s.scale, s.origin.1 + (p.1 * cs - p.0 * sn) * s.scale)
+        })
+    });
     let spec = ddc_model::TopoSpec {
         name: name.to_string(),
         thickness: th,
@@ -843,7 +906,7 @@ pub fn import_source(ed: &mut Editor, name: &str, mut src: TopoSource) {
             m.set_site(st)?;
             n += 1;
         }
-        m.add_toposolid(&spec)?;
+        m.import_toposolid(&spec)?;
         Ok(n)
     });
     match ed.apply_ext(rec) {
@@ -864,6 +927,14 @@ pub fn import_source(ed: &mut Editor, name: &str, mut src: TopoSource) {
                     let k = ed.topo.t(key).replace("{n}", &n.to_string());
                     m = format!("{m} · {k}");
                 }
+            }
+            if let Some((x, y)) = crossed {
+                let k = ed
+                    .topo
+                    .t("topo_import.topo.crossed")
+                    .replace("{x}", &crate::units::fmt_num(x, 2))
+                    .replace("{y}", &crate::units::fmt_num(y, 2));
+                m = format!("{m} · {k}");
             }
             if let Some(s) = shift {
                 let k = ed
@@ -912,6 +983,10 @@ fn h_flatten(app: &mut EditorApp) {
 fn h_edit(app: &mut EditorApp) {
     arm_from(app, Tool::Edit);
 }
+fn h_survey(app: &mut EditorApp) {
+    app.ed.topo.lang = Some(lang(app));
+    app.ed.topo.survey.open = true;
+}
 fn h_contours(app: &mut EditorApp) {
     toggle_contours(&mut app.ed);
 }
@@ -948,7 +1023,7 @@ fn import_site(ed: &mut Editor, path: &std::path::Path) -> bool {
     }
     let msg = match crate::site_ctx::import_file(ed, path, &Default::default()) {
         Ok(m) => m,
-        Err(e) => format!("{}: {e}", ed.topo.t("site_ctx.err")),
+        Err(e) => format!("{}: {e}", ed.topo.t("site_ctx.err"), e = e.in_words()),
     };
     ed.status = Some(msg);
     true
@@ -970,7 +1045,7 @@ fn h_import(app: &mut EditorApp) {
     if ddc_io::site::is_site_file_name(&path.to_string_lossy()) && import_site(&mut app.ed, &path) {
         return;
     }
-    window::open_import(&mut app.ed, &path);
+    window::open_import(app, &path);
 }
 
 /// Registration of site commands in the shell (`shell::REGISTER`).
@@ -986,6 +1061,7 @@ pub fn register(app: &mut EditorApp) {
         ("site.edit_points", h_edit),
         ("site.contours", h_contours),
         ("site.properties", h_properties),
+        ("site.survey_point", h_survey),
     ];
     for (id, h) in list {
         app.register_command(id, *h);

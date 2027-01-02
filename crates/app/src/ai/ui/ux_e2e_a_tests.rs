@@ -75,6 +75,20 @@ fn a_cut_plan_waits_for_the_explicit_apply_as_is() {
     assert_eq!(a.ed.model.op_top().unwrap(), top + 1, "one undo step");
 }
 
+/// A plan a limit cut stays marked, with the limit named, when the turn that went on is stopped.
+#[test]
+fn a_stopped_continue_leaves_the_plan_marked_incomplete() {
+    let mut st = super::PanelUi { limit: Some("tokens"), ..Default::default() };
+    st.note_cut(false);
+    assert!(st.plan_cut);
+    st.limit = None;
+    st.note_cut(true);
+    assert!(st.cut_holds(), "Apply waits for the explicit yes");
+    assert_eq!(st.cut_at, Some("tokens"));
+    st.note_cut(false);
+    assert!(!st.plan_cut, "a turn that finished makes it whole");
+}
+
 /// AA2: the reason on the off button names the control that is really there, in every language.
 #[test]
 fn the_cut_reason_names_the_apply_as_is_button() {

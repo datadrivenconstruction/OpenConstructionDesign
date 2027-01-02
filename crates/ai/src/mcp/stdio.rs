@@ -7,7 +7,9 @@ use super::wire::encode_header_value;
 use crate::secret::Secret;
 use crate::J;
 use serde_json::json;
+use std::collections::HashSet;
 use std::io::{self, BufRead, Read, Write};
+use std::sync::{mpsc, Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 const MAX_LINE: usize = crate::limits::MCP_LINE.us();
@@ -16,6 +18,7 @@ const CONNECT_TIMEOUT: Duration = crate::limits::MCP_CONNECT_TIMEOUT.dur();
 const KEY_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
 /// Outside the range the protocol reserves: errors of this bridge, not of the editor.
 const BRIDGE_ERROR: i64 = -31000;
+const NO_ANSWER: &str = "the editor took the call but no answer came back: it may still be running or have done its work. Look with draft_status before sending it again";
 
 pub struct StdioConfig {
     pub port: u16,
@@ -42,7 +45,52 @@ pub struct Opened {
 /// Gets the arguments of `open_project_file`.
 pub type Opener<'a> = dyn FnMut(&J) -> Result<Opened, String> + 'a;
 
+/// What the thread that reads the client needs to pass a cancel on while a call is out.
+#[derive(Default)]
+struct Wire {
+    url: String,
+    bearer: String,
+    session: Option<String>,
+    version: Option<String>,
+    own: String,
+    /// Ids the client cancelled: one still waiting in line is not sent.
+    cancelled: HashSet<String>,
+}
+
+fn held(wire: &Mutex<Wire>) -> std::sync::MutexGuard<'_, Wire> {
+    wire.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// `notifications/cancelled` goes to the editor past the line of calls. False: another message.
+fn pass_cancel(wire: &Mutex<Wire>, line: &[u8]) -> bool {
+    let Ok(msg) = serde_json::from_slice::<J>(line) else { return false };
+    if msg["method"] != "notifications/cancelled" {
+        return false;
+    }
+    let (url, bearer, session, version, own) = {
+        let mut w = held(wire);
+        w.cancelled.insert(msg["params"]["requestId"].to_string());
+        (w.url.clone(), w.bearer.clone(), w.session.clone(), w.version.clone(), w.own.clone())
+    };
+    if url.is_empty() {
+        return true;
+    }
+    let agent = ureq::AgentBuilder::new().redirects(0).timeout(CONNECT_TIMEOUT).try_proxy_from_env(false).build();
+    let mut req = agent.post(&url).set("Authorization", &bearer).set("Content-Type", "application/json").set("Accept", "application/json, text/event-stream");
+    if let Some(v) = &version {
+        req = req.set("MCP-Protocol-Version", v);
+    }
+    if let Some(s) = &session {
+        req = req.set("Mcp-Session-Id", s);
+    } else if !own.is_empty() {
+        req = req.set(super::rpc::BRIDGE_HEADER, &own);
+    }
+    let _ = req.send_string(&msg.to_string());
+    true
+}
+
 pub(crate) struct Bridge {
+    wire: Arc<Mutex<Wire>>,
     agent: ureq::Agent,
     port: u16,
     url: String,
@@ -50,6 +98,10 @@ pub(crate) struct Bridge {
     bearer: String,
     session: Option<String>,
     version: Option<String>,
+    /// Tells this bridge from another of the same client name; empty without a random source.
+    own: String,
+    /// The editor saw `own` and has to hear that this bridge ended.
+    own_sent: bool,
     /// The client's `initialize` parameters, kept when the bridge answered it itself because the
     /// editor was down: the editor gets the same handshake when it comes up.
     local_init: Option<J>,
@@ -82,6 +134,8 @@ enum Sent {
     Reply(u16, Option<J>),
     /// Nothing answered: the editor is not running, or not on this port.
     Down,
+    /// The request left and no answer came back: the editor may have run it.
+    Lost,
 }
 
 fn bearer_of(token: Option<&Secret>) -> String {
@@ -97,6 +151,7 @@ impl Bridge {
             .try_proxy_from_env(false)
             .build();
         Bridge {
+            wire: Arc::default(),
             agent,
             port,
             url: format!("http://127.0.0.1:{}/mcp{}", port, if core { "?tools=core" } else if compact { "?tools=compact" } else { "" }),
@@ -104,6 +159,8 @@ impl Bridge {
             token,
             session: None,
             version: None,
+            own: super::auth::random_text(16).unwrap_or_default(),
+            own_sent: false,
             local_init: None,
             listed_offline: false,
             offer: false,
@@ -113,6 +170,14 @@ impl Bridge {
 
     fn send(&mut self, msg: &J) -> Sent {
         let method = msg["method"].as_str();
+        {
+            let mut w = held(&self.wire);
+            w.url.clone_from(&self.url);
+            w.bearer.clone_from(&self.bearer);
+            w.session.clone_from(&self.session);
+            w.version.clone_from(&self.version);
+            w.own.clone_from(&self.own);
+        }
         let mut req = self
             .agent
             .post(&self.url)
@@ -121,6 +186,10 @@ impl Bridge {
             .set("Accept", "application/json, text/event-stream");
         if let Some(version) = msg["params"]["_meta"][KEY_VERSION].as_str() {
             req = req.set("MCP-Protocol-Version", version);
+            if !self.own.is_empty() {
+                req = req.set(super::rpc::BRIDGE_HEADER, &self.own);
+                self.own_sent = true;
+            }
             if let Some(m) = method {
                 req = req.set("Mcp-Method", m);
             }
@@ -152,6 +221,7 @@ impl Bridge {
                 Sent::Reply(status, reply)
             }
             Err(ureq::Error::Status(code, resp)) => Sent::Reply(code, read_reply(resp)),
+            Err(ureq::Error::Transport(t)) if t.kind() != ureq::ErrorKind::ConnectionFailed => Sent::Lost,
             Err(_) => Sent::Down,
         }
     }
@@ -185,11 +255,15 @@ impl Bridge {
                 let mut tools = vec![json!({
                     "name": STATUS_TOOL,
                     "description": "Checks the connection to the OpenConstructionDesign editor and says what is wrong and what to do next. Takes no arguments.",
+                    "title": "Connection status",
                     "inputSchema": {"type": "object", "properties": {}},
+                    "annotations": {"title": "Connection status", "readOnlyHint": true, "destructiveHint": false, "openWorldHint": false},
                 })];
                 if self.offer {
                     tools.push(json!({
                         "name": OPEN_TOOL,
+                        "title": "Open project file",
+                        "annotations": {"title": "Open project file", "readOnlyHint": false, "destructiveHint": true, "openWorldHint": false},
                         "description": "Works without the editor window: opens or creates a project file at this path and switches to the editor's full tool list (also callable by name at once). An existing file is left as it is and the changes go to a new file beside it, unless overwrite is true.",
                         "inputSchema": {"type": "object", "required": ["path"], "properties": {
                             "path": {"type": "string", "description": "a .ddc project file; a new one is created"},
@@ -265,7 +339,8 @@ impl Bridge {
             }
         }
         match sent {
-            Sent::Down => self.offline(msg, id, method),
+            Sent::Lost if method == Some("tools/call") => id.map(|i| bridge_error(Some(i), NO_ANSWER)),
+            Sent::Down | Sent::Lost => self.offline(msg, id, method),
             Sent::Reply(status, reply) => {
                 if (200..300).contains(&status) {
                     return match (id, reply) {
@@ -289,6 +364,17 @@ impl Bridge {
                     )),
                 }
             }
+        }
+    }
+}
+
+/// The editor hears that the client is gone: its draft can be found by the client's next start.
+impl Drop for Bridge {
+    fn drop(&mut self) {
+        let own = self.own_sent.then(|| super::rpc::bridge_key(&self.own));
+        for key in self.session.take().into_iter().chain(own) {
+            let agent = ureq::AgentBuilder::new().redirects(0).timeout(Duration::from_secs(1)).try_proxy_from_env(false).build();
+            let _ = agent.delete(&self.url).set("Authorization", &self.bearer).set("Mcp-Session-Id", &key).call();
         }
     }
 }
@@ -322,7 +408,7 @@ fn read_line(input: &mut dyn BufRead, max: usize) -> io::Result<Option<Option<Ve
 }
 
 /// Ends when the input ends. Only protocol messages go to the output.
-pub fn run(cfg: &StdioConfig, input: &mut dyn BufRead, output: &mut dyn Write) -> io::Result<()> {
+pub fn run<R: BufRead + Send + 'static>(cfg: &StdioConfig, input: R, output: &mut dyn Write) -> io::Result<()> {
     let bridge = Bridge::new(cfg.port, Some(cfg.token.clone()), cfg.compact, cfg.core);
     pump(bridge, None, None, input, output)
 }
@@ -330,12 +416,12 @@ pub fn run(cfg: &StdioConfig, input: &mut dyn BufRead, output: &mut dyn Write) -
 /// As `run`, but the token comes from `token`: read at the start, and again when the editor
 /// refuses it, so a renewed token needs no change in the client's configuration. Without a token
 /// yet the bridge still starts and answers the handshake.
-pub fn run_following(
+pub fn run_following<R: BufRead + Send + 'static>(
     port: u16,
     compact: bool,
     core: bool,
     token: &dyn Fn() -> Option<Secret>,
-    input: &mut dyn BufRead,
+    input: R,
     output: &mut dyn Write,
 ) -> io::Result<()> {
     let bridge = Bridge::new(port, token(), compact, core);
@@ -343,13 +429,13 @@ pub fn run_following(
 }
 
 /// `run_following` that also offers `open_project_file` while the editor cannot be reached.
-pub fn run_offering(
+pub fn run_offering<R: BufRead + Send + 'static>(
     port: u16,
     compact: bool,
     core: bool,
     token: &dyn Fn() -> Option<Secret>,
     opener: &mut Opener,
-    input: &mut dyn BufRead,
+    input: R,
     output: &mut dyn Write,
 ) -> io::Result<()> {
     let mut bridge = Bridge::new(port, token(), compact, core);
@@ -357,14 +443,37 @@ pub fn run_offering(
     pump(bridge, Some(token), Some(opener), input, output)
 }
 
-fn pump(
+fn pump<R: BufRead + Send + 'static>(
     mut bridge: Bridge,
     mut reload: Option<&dyn Fn() -> Option<Secret>>,
     mut opener: Option<&mut Opener>,
-    input: &mut dyn BufRead,
+    input: R,
     output: &mut dyn Write,
 ) -> io::Result<()> {
-    while let Some(line) = read_line(input, MAX_LINE)? {
+    let wire = bridge.wire.clone();
+    // read on its own thread: a cancel arrives while the call it names is still out
+    let (tx, lines) = mpsc::sync_channel(64);
+    let reads = wire.clone();
+    // never joined: a client that takes no more answers ends the bridge while input is still open
+    let mut input = input;
+    std::thread::spawn(move || loop {
+        let line = match read_line(&mut input, MAX_LINE) {
+            Ok(None) => break,
+            Ok(Some(Some(line))) if pass_cancel(&reads, &line) => continue,
+            Ok(Some(line)) => Ok(line),
+            Err(e) => Err(e),
+        };
+        let last = line.is_err();
+        if tx.send(line).is_err() || last {
+            break;
+        }
+    });
+    for line in lines {
+        let line = line?;
+        let id = line.as_deref().and_then(|l| serde_json::from_slice::<J>(l).ok()).and_then(|m| m.get("id").map(J::to_string));
+        if id.is_some_and(|id| held(&wire).cancelled.remove(&id)) {
+            continue;
+        }
         let reply = match line {
             None => Some(bridge_error(None, "the message is too large")),
             Some(bytes) => {

@@ -482,8 +482,12 @@ pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
         .iter()
         .map(String::as_str)
         .chain(["merge_peer", "merge_map", "view_phase", "view_option", "calc_settings"]);
+    // a file read before its upgrade has no table of hidden elements yet
+    let hidden: i64 = db.query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='view_hidden'", [], |r| {
+        r.get(0)
+    })?;
     let mut h = Sum(0xcbf2_9ce4_8422_2325);
-    for n in names {
+    for n in names.chain((hidden > 0).then_some("view_hidden")) {
         let mut st = db.prepare(&format!("SELECT rowid, * FROM {} ORDER BY rowid", q(n)))?;
         let width = st.column_count();
         let mut rows = st.query([])?;

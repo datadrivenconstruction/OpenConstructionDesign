@@ -4,7 +4,7 @@
  "level_ask.level.created": "لیول “{name}” بنایا گیا",
  "level_ask.level.edited": "لیول “{name}” تبدیل ہوا",
  "level_ask.level.edited_stale": "لیول “{name}” تبدیل ہوا، ویو ریفریش نہیں ہوا: {err}",
- "level_ask.level.last": "آخری لیول حذف نہیں ہو سکتا",
+ "level_ask.level.last": "آخری لیول حذف نہیں ہو سکتا۔ پہلے ایک اور لیول شامل کریں۔",
  "level_ask.level.deleted": "لیول حذف ہو گیا",
  "level_ask.level.has": "اس لیول پر {n} عناصر ہیں ({kinds})۔ کچھ حذف نہیں ہوا۔",
  "level_ask.level.title": "لیول “{name}” حذف کریں",

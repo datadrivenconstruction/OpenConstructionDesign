@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "Préparation d'une modification de règle",
  "ai.tool.set_value_source": "Définition de la source d'une valeur",
  "ai.tool.set_view_crop": "Définition du cadrage d'une vue",
+ "ai.tool.list_hidden": "Examen de ce que la vue masque",
+ "ai.tool.set_view_hidden": "Masquage d'éléments dans une vue",
  "ai.tool.set_view_visibility": "Définition de la visibilité d'une vue",
  "ai.tool.site_context": "Examen du contexte du site",
  "ai.tool.size_foundations": "Dimensionnement des fondations",

@@ -83,6 +83,7 @@
  "sheets.paper.warn_off_stamp": "\"{title}\": {paper} дээр 1:{scale} масштабт гарчгийн хүснэгт үүнийг халхална. Хүрээнд багтах нь: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": {paper} дээр 1:{scale} масштабт гарчгийн хүснэгт үүнийг халхална. Жагсаалтын ямар ч масштаб, цаасанд багтахгүй",
  "sheets.paper.warn_heavy": "“{title}”: загвар нэг харагдацад хэт том; зурагдаагүй эсвэл ард байгааг халхлахгүй объект: {n}",
+ "sheets.paper.warn_simpler": "\"{title}\": загвар маш том; хялбаршуулж зурсан бүрэлдэхүүн: {n}",
  "sheets.paper.warn_revisions": "Хуучин засварууд харуулаагүй: {n}",
  "sheets.print.hint": "Талбарууд: {number}, {name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "Хуудсан дээр байрлуулсан харагдацын дээр үүлийг эхлүүлнэ үү",
  "sheets.redline.few": "Энэ тэмдэглэгээнд дахиад цэг хэрэгтэй",
  "sheets.redline.hint": "Тэмдэглэгээ: хуудсан дээр цэг товшино уу, Enter эсвэл давхар товшилт байрлуулна, Esc цуцална",
- "sheets.redline.need_text": "Эхлээд асуудлын цонхонд тэмдэглэгээний текстийг бичнэ үү"
+ "sheets.redline.need_text": "Эхлээд асуудлын цонхонд тэмдэглэгээний текстийг бичнэ үү",
+ "sheets.paper.warn_overlap": "«{title}»: харагдацууд бие биен дээрээ зурагдсан"
 }

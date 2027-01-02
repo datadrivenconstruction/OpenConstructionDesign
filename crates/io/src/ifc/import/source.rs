@@ -200,6 +200,36 @@ fn bookkeeping(key: &str) -> bool {
     key == ddc_model::STATUS_NOT_GIVEN || key == ddc_model::FILE_STATED
 }
 
+/// The merge compares numbers only. Where the file gives property `key` another unit than the row
+/// has: an equal value takes the unit of the file, a conflict keeps it beside the file's value.
+fn file_unit(
+    db: &Connection,
+    merge: &mut Merge,
+    (guid, kind, id): (&str, &str, i64),
+    key: &str,
+    d: Decision,
+    mine: &[(String, Sql, String)],
+    theirs: &[(String, Sql, String)],
+) -> Result<(), Error> {
+    let of = |ps: &[(String, Sql, String)]| ps.iter().position(|p| p.0 == key);
+    let (Some(m), Some(t)) = (of(mine), of(theirs)) else { return Ok(()) };
+    let (_, v, unit) = &theirs[t];
+    if mine[m].2 == *unit {
+        return Ok(());
+    }
+    match d {
+        Decision::Same => {
+            db.prepare_cached("UPDATE prop SET unit=?4 WHERE kind=?1 AND ref=?2 AND key=?3")?
+                .execute(params![kind, id, key, unit])?;
+        }
+        Decision::Conflict => {
+            merge.conflict_theirs(db, guid, &format!("p:{key}"), &src::with_unit(&src::enc(v), unit))?;
+        }
+        Decision::Take | Decision::Keep => {}
+    }
+    Ok(())
+}
+
 /// The importer has just rewritten row `id` with the file's values; decides every field against
 /// the last import's base and puts the local value back where the merge keeps it. Properties
 /// were not touched by the importer: only the taken ones are written here.
@@ -276,6 +306,8 @@ pub(super) fn merge_row(
                             .execute(params![kind, id, key])?;
                     }
                 }
+            } else {
+                file_unit(db, merge, (guid, kind, id), key, *d, &mine.props, theirs)?;
             }
         } else if name == "rings" {
             ap.restore_rings |= kept;
@@ -381,6 +413,7 @@ pub(super) fn merge_props(
     let dec = merge.props_row(db, snaps, guid, kind, id, &fields)?;
     for (key, d) in keys.iter().zip(dec) {
         if d != Decision::Take {
+            file_unit(db, merge, (guid, kind, id), key, d, &now.props, theirs)?;
             continue;
         }
         match theirs.iter().find(|p| p.0 == *key) {
@@ -509,11 +542,15 @@ pub(super) fn finish(
         path,
         format: "ifc".into(),
         reader: "ddc-ifc".into(),
-        reader_version: format!("{}{}", env!("CARGO_PKG_VERSION"), super::MASS_IN_KG),
+        reader_version: format!("{}{}{}", env!("CARGO_PKG_VERSION"), super::MEASURES_IN_SI, super::MASS_IN_KG),
         info,
         report,
         at: 0,
     };
+    if let Some(f) = &pl.file {
+        let q = "SELECT 1 FROM src_file WHERE source=?1 AND written_hash=?2";
+        merge.own_file = db.query_row(q, params![source, f.stamp.hash], |_| Ok(())).optional()?.is_some();
+    }
     let deleted = merge.finish(db, snaps, seen, &w)?;
     if let Some(f) = &pl.file {
         stamp_db(db, &source, &f.stamp, None)?;

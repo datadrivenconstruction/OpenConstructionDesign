@@ -308,3 +308,19 @@ fn a_file_saved_by_the_published_2_0_8_opens_takes_the_drags_saves_and_reopens()
     assert_eq!(rows0, rows1);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_tag_moved_by_hand_goes_with_its_room_and_not_to_the_next() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let spec = crate::RoomSpec { level: lv, name: "A".into(), number: "1".into(), point: (3.0, 2.0), height: 3.0 };
+    let room = m.add_room(&spec).unwrap();
+    let v = ViewKey::Plan(lv);
+    let key = format!("room:{room}");
+    m.set_view_hands(v, &[(key.clone(), Some((0.5, 0.0)))]).unwrap();
+    m.delete_room(room).unwrap();
+    assert_eq!(m.add_room(&spec).unwrap(), room, "the number is given out again");
+    assert!(m.view_hands(v).unwrap().is_empty());
+    m.undo().unwrap();
+    m.undo().unwrap();
+    assert!(m.view_hands(v).unwrap().contains_key(&key));
+}

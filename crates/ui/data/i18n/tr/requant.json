@@ -18,5 +18,7 @@
  "requant.recalc": "Yeniden hesapla",
  "requant.moved": "Taşınan öğeler: {n}",
  "requant.old.curtain": "Giydirme cepheler yeni değerleri zaten gösteriyor; “Yeniden hesapla” neyin değiştiğini gösterir.",
+ "requant.old.steel": "Çelik elemanlar kesit tablolarındaki ağırlıkları zaten gösteriyor.",
+ "requant.old.steel_kept": "Çelik ağırlıkları yeniden hesaplanmadı ve hâlâ eski sürüme ait.",
  "requant.totals": "Önceki ve sonraki toplamlar"
 }

@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Zatím žádné skripty",
  "view_cmds.scripts.empty_hint": "Skript je soubor úprav (obálka JSON). Přidejte ho tlačítkem Přidat skript; zkopíruje se do této složky.",
  "view_cmds.scripts.pick": "Vyberte skript v seznamu",
- "view_cmds.scripts.blocked": "Tento skript nelze načíst",
+ "view_cmds.scripts.blocked": "Tento skript nelze načíst. Vyberte jiný skript.",
  "view_cmds.scripts.unreadable": "Skript nebyl načten: {e}",
  "view_cmds.scripts.group": "{title}: {n} operací",
  "view_cmds.scripts.counts": "vytvoří {new}, změní {changed}, smaže {deleted}",

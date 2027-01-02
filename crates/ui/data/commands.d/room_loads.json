@@ -1,7 +1,7 @@
 [
  {
   "id": "mep.room_loads",
-  "icon": "",
+  "icon": "room-loads",
   "mnemonic": null,
   "shortcuts": [],
   "tab": "systems",

@@ -8,5 +8,6 @@
  "tool.stair.flights": "{n} nousua (yhteensä {m})",
  "tool.stair.err_split": "Jokaisessa rampissa on oltava vähintään 2 nousua: ensimmäisessä on {n} / {m}",
  "tool.stair.err_comfort": "Nousu ja askel rikkovat mukavuussäännön (2n + a)",
- "tool.stair.err_input": "Portaiden koko on alueen ulkopuolella: tarkista leveys, korkeus ja taso"
+ "tool.stair.err_input": "Portaiden koko on alueen ulkopuolella: tarkista leveys, korkeus ja taso",
+ "tool.stair.no_well": "Yläpuoliseen laattaan ei tullut aukkoa; leikkaa se käsin ({why})."
 }

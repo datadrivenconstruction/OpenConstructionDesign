@@ -5,5 +5,5 @@
  "fmenu.export.glb": "glTF binary (.glb)",
  "fmenu.export.render_scene": "مشهد للتصيير (.glb، كاميرا، شمس)",
  "fmenu.export.render_scene_instanced": "مشهد للتصيير (.glb، كاميرا، شمس، نسخ)",
- "fmenu.export.pdf": "PDF أو SVG (الأوراق)"
+ "fmenu.export.pdf": "PDF أو SVG (اللوحات)"
 }

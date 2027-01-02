@@ -50,6 +50,7 @@
  "geom.top_reset": "Hauteur définie : le dessus incliné est devenu plat · Ctrl+Z le restaure",
  "geom.mesh_not_prism": "La hauteur n'est pas modifiable : étirer cette forme la déformerait. Rendez-la modifiable ou utilisez les outils de maillage.",
  "geom.make_editable": "Rendre modifiable",
+ "geom.from_shape": "Cet élément est une forme finie, sans dimensions de type ni de couches. Pour modifier ses dimensions, choisissez « {cmd} ».",
  "geom.make_editable_tip": "Ajoute un élément natif lorsque le maillage est reconnu avec certitude ; le maillage reste sauf si Remplacer les maillages est choisi dans la fenêtre de conversion. Ctrl+Z annule.",
  "geom.converted": "Converti en élément modifiable · Ctrl+Z annule",
  "geom.no_fit": "Aucune correspondance sûre avec un élément natif : rien n'a changé. Vérifiez dans la fenêtre de conversion.",

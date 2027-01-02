@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "Ovaj argument nije zaključan na ravninu: nema što otključati.",
+ "fe.ref.unresolved": "Položaj ravnine {name} nije poznat: najprije popravite obitelj. Ništa nije promijenjeno.",
  "cmd.mgr.family_editor": "Uređivač obitelji",
  "cmd.mgr.family_new": "Nova obitelj",
  "cmd.mgr.family_flex": "Fleksibilna obitelj",

@@ -5,7 +5,7 @@
 //! wholes it is part of. Values keep their IFC type and are converted to the SI units IDS
 //! states them in. The facts go through the same [`super::check_facts`] as the editor's model.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::ifc::{schema_attr_names_for, schema_in_ifc2x3, schema_is_a, StepFile, Value};
 
@@ -90,6 +90,23 @@ fn push_all(m: &mut HashMap<u32, Vec<u32>>, keys: Vec<u32>, v: u32) {
 }
 
 impl<'a> Rd<'a> {
+    fn new(f: &'a StepFile, schema: &str) -> Self {
+        let mut rd = Rd {
+            f,
+            ifc2x3: schema.starts_with("IFC2X3"),
+            units: HashMap::new(),
+            type_of: HashMap::new(),
+            psets: HashMap::new(),
+            classes: HashMap::new(),
+            mats: HashMap::new(),
+            wholes: HashMap::new(),
+            mat_psets: HashMap::new(),
+        };
+        rd.scan();
+        rd.read_units();
+        rd
+    }
+
     fn ty(&self, id: u32) -> &str {
         self.f.type_of(id).unwrap_or_default()
     }
@@ -633,19 +650,7 @@ fn header_schema(bytes: &[u8]) -> String {
 pub fn read(bytes: &[u8], scope: Scope) -> Result<IfcFacts, String> {
     let f = StepFile::parse(bytes).or_else(|_| StepFile::parse_tolerant(bytes)).map_err(|e| e.to_string())?;
     let schema = header_schema(bytes);
-    let mut rd = Rd {
-        f: &f,
-        ifc2x3: schema.starts_with("IFC2X3"),
-        units: HashMap::new(),
-        type_of: HashMap::new(),
-        psets: HashMap::new(),
-        classes: HashMap::new(),
-        mats: HashMap::new(),
-        wholes: HashMap::new(),
-        mat_psets: HashMap::new(),
-    };
-    rd.scan();
-    rd.read_units();
+    let rd = Rd::new(&f, &schema);
     let mut rooted: HashMap<String, bool> = HashMap::new();
     let mut elems = vec![];
     for (id, t) in f.iter() {
@@ -658,4 +663,62 @@ pub fn read(bytes: &[u8], scope: Scope) -> Result<IfcFacts, String> {
         }
     }
     Ok(IfcFacts { elems, schema })
+}
+
+/// Whether a set of this name holds quantities.
+pub(super) fn is_qto(set: &str) -> bool {
+    set == "BaseQuantities" || set.starts_with("Qto_")
+}
+
+/// What the file states of one entity.
+pub(super) struct Said {
+    pub entity: String,
+    /// Its own quantities, as [`read`] gives them.
+    pub props: Vec<Prop>,
+    /// (set, name) of the quantities its parts state.
+    pub on_parts: Vec<(String, String)>,
+}
+
+/// Class and quantities of the entities `wanted` by GlobalId.
+pub(super) fn quantities(bytes: &[u8], wanted: &HashSet<&str>) -> Result<HashMap<String, Said>, String> {
+    let f = StepFile::parse(bytes).or_else(|_| StepFile::parse_tolerant(bytes)).map_err(|e| e.to_string())?;
+    let rd = Rd::new(&f, &header_schema(bytes));
+    let sets: HashSet<String> =
+        f.iter().filter(|(_, t)| *t == "IFCELEMENTQUANTITY").filter_map(|(id, _)| rd.text_arg(id, "Name")).collect();
+    let of = |id: u32| {
+        let mut props = vec![];
+        if let Some(t) = rd.type_of.get(&id) {
+            rd.type_psets(*t, &mut props);
+        }
+        rd.type_psets(id, &mut props);
+        props.retain(|p| is_qto(&p.set) || sets.contains(&p.set));
+        props
+    };
+    let mut out: HashMap<u32, (&str, Said)> = HashMap::new();
+    for (id, _) in f.iter() {
+        let Some(guid) = f.args(id).first().and_then(Value::as_str).filter(|g| wanted.contains(g)) else { continue };
+        out.insert(id, (guid, Said { entity: rd.class_of(id), props: of(id), on_parts: vec![] }));
+    }
+    // what a site or a building is made of is not its parts
+    let spatial = |id: u32| {
+        let c = rd.ty(id);
+        c == "IFCPROJECT" || c == "IFCSPACE" || c == "IFCSITE" || c == "IFCBUILDING" || c == "IFCBUILDINGSTOREY"
+    };
+    let whole = |id: u32| rd.wholes.get(&id)?.iter().find(|w| w.0 == AGGREGATES && !spatial(w.1)).map(|w| w.1);
+    for (id, _) in f.iter() {
+        let (mut up, mut said) = (whole(id), None);
+        for _ in 0..DEPTH {
+            let Some(w) = up else { break };
+            if let Some((_, host)) = out.get_mut(&w) {
+                for p in said.get_or_insert_with(|| of(id)).iter() {
+                    let named = (p.set.clone(), p.name.clone());
+                    if !host.on_parts.contains(&named) {
+                        host.on_parts.push(named);
+                    }
+                }
+            }
+            up = whole(w);
+        }
+    }
+    Ok(out.into_values().map(|(guid, said)| (guid.to_string(), said)).collect())
 }

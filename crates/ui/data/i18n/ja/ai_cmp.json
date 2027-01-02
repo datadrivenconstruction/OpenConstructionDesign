@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "最適なトレードオフ",
  "ai.cmp.show": "表示",
  "ai.cmp.apply": "適用",
- "ai.cmp.apply_unavailable": "このオプションはまだ適用できません",
+ "ai.cmp.apply_unavailable": "このオプションはまだ適用できません。新しい案を依頼してください。",
  "ai.tab.options": "オプション",
  "ai.cmp.discard": "破棄",
  "ai.cmp.rejected": "破棄済み",

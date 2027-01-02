@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "Najbolji kompromis",
  "ai.cmp.show": "Prikaži",
  "ai.cmp.apply": "Primijeni",
- "ai.cmp.apply_unavailable": "Ova varijanta se još ne može primijeniti",
+ "ai.cmp.apply_unavailable": "Ova varijanta se još ne može primijeniti. Zatražite novu varijantu.",
  "ai.tab.options": "Varijante",
  "ai.cmp.discard": "Odbaci",
  "ai.cmp.rejected": "Odbačeno",

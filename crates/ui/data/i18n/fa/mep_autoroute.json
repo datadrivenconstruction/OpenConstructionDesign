@@ -21,6 +21,7 @@
  "mep.circuit.overload": "اضافه‌بار: {current} A روی کلید {breaker} A",
  "mep.circuit.drop": "افت ولتاژ {pct} % بالاتر از {max} % در comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} به تابلو متصل نیست",
+ "mep.circuit.crowded": "لوله یا سینی این مدار بیش از حد پر است: {cables} کابل {pct} % آن را پر کرده‌اند. اندازه بزرگ‌تری انتخاب کنید یا سیم‌کشی را دوباره طراحی کنید.",
  "mep.circuit.shared": "{circuits} مدار هم‌مسیرند: کابل {amps} A را تحمل می‌کند که کمتر از کلید {breaker} A است. مقطع {section} mm² کافی است. فرض: این مدار در جریان نامی کلید خود و مدارهای مجاور در جریان طراحی خود.",
  "mep.circuit.shared_count": "{circuits} مدار هم‌مسیرند: کابل {amps} A را تحمل می‌کند که کمتر از کلید {breaker} A است. مقطع {section} mm² کافی است.",
  "mep.circuit.shared_none": "{circuits} مدار هم‌مسیرند: برای هیچ کابلی از فهرست نشان داده نشده که کلید {breaker} A را تحمل کند. مسیر را تقسیم کنید. فرض: این مدار در جریان نامی کلید خود و مدارهای مجاور در جریان طراحی خود.",

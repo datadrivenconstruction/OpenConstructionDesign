@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Γραμμή {row}: δεν υπάρχει τμήμα σχεδίου {part}",
  "dwg_layers.err.value": "{part}: το όνομα, το χρώμα ή το πάχος δεν μπορούν να διαβαστούν",
  "cmd.view.dwg_layers": "Στρώσεις DWG…",
- "cmd.view.dwg_layers.desc": "Ορίζει το όνομα στρώσης και το πάχος γραμμής για κάθε μέρος ενός σχεδίου DWG."
+ "cmd.view.dwg_layers.desc": "Ορίζει το όνομα στρώσης και το πάχος γραμμής για κάθε μέρος ενός σχεδίου DWG.",
+ "dwg_layers.by_category": "Ανά κατηγορία",
+ "dwg_layers.by_category_note": "Ένα κενό όνομα κρατά τη στρώση του μέρους του σχεδίου. Τα γκρίζα γεμίσματα κρατούν εδώ την απόχρωσή τους.",
+ "dwg_layers.col.category": "Κατηγορία",
+ "dwg_layers.band.cut": "{category}, σε τομή",
+ "dwg_layers.band.view": "{category}, σε όψη",
+ "dwg_layers.presets": "Έτοιμοι πίνακες:",
+ "dwg_layers.preset.category": "Ανά κατηγορία",
+ "dwg_layers.preset.weight": "Ανά πάχος γραμμής",
+ "dwg_layers.links_left": "Τα συνδεδεμένα μοντέλα δεν γράφονται στο DWG, ούτε ως γεωμετρία ούτε ως αναφορές: {names}"
 }

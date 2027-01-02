@@ -300,3 +300,176 @@ fn a_written_length_is_answered_with_its_unit_in_both_unit_systems() {
     }
 }
 
+#[test]
+fn a_call_its_client_cancelled_leaves_the_draft_as_it_was() {
+    let mut run = rig();
+    let c = run.core_mut();
+    wall(c, 1);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let args = json!({"title": "Wall 3", "cat": "wall", "items": [{"a": [0, 3], "b": [5, 3]}]});
+    let call = ddc_ai::mcp::McpCall::new("t", "create_elements", args, tx);
+    call.gate.cancel.cancel();
+    c.on_mcp(call, false, 0);
+    let out = rx.recv().unwrap();
+    assert!(out.is_error && out.text.contains("cancelled"), "{}", out.text);
+    assert_eq!(c.drafts.open[ACTOR].plan.items.len(), 1);
+    // the note is put on by the path a client's call takes, which `agent` goes past
+    let (tx, rx) = std::sync::mpsc::channel();
+    c.on_mcp(ddc_ai::mcp::McpCall::new("t", "draft_status", json!({}), tx), false, 0);
+    let status: J = serde_json::from_str(&rx.recv().unwrap().text).unwrap();
+    assert!(status["cancelled_call"].as_str().is_some_and(|s| s.starts_with("create_elements")), "{status}");
+}
+
+#[test]
+fn a_cancelled_call_that_removes_items_puts_them_back() {
+    let mut run = rig();
+    let c = run.core_mut();
+    wall(c, 1);
+    wall(c, 2);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let call = ddc_ai::mcp::McpCall::new("t", "discard_draft", json!({}), tx);
+    call.gate.cancel.cancel();
+    c.on_mcp(call, false, 0);
+    assert!(rx.recv().unwrap().text.contains("cancelled"));
+    assert_eq!(c.drafts.open[ACTOR].plan.items.len(), 2);
+}
+
+/// A call over connection `id`, which opened after every other one that has ended.
+fn over(c: &mut Core, id: u64, open: &[u64], name: &str, args: J) -> ToolOutcome {
+    over_beside(c, id, open, &[], name, args)
+}
+
+/// A call as it comes from client `t` over connection `id` while `open` are connected and
+/// `beside` were when it opened.
+fn over_beside(c: &mut Core, id: u64, open: &[u64], beside: &[u64], name: &str, args: J) -> ToolOutcome {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let mut call = ddc_ai::mcp::McpCall::new("t", name, args, tx);
+    call.conn = Some(ddc_ai::mcp::Conn { id, open: open.to_vec(), beside: beside.to_vec() });
+    c.on_mcp(call, false, 0);
+    rx.recv().unwrap()
+}
+
+fn wall_over(c: &mut Core, id: u64, open: &[u64], y: u32) {
+    let item = json!({"a": [0, y], "b": [5, y]});
+    let out = over(c, id, open, "create_elements", json!({"title": format!("Wall {y}"), "cat": "wall", "items": [item]}));
+    assert!(!out.is_error, "{}", out.text);
+}
+
+fn status_over(c: &mut Core, id: u64, open: &[u64], args: J) -> J {
+    let out = over(c, id, open, "draft_status", args);
+    assert!(!out.is_error, "{}", out.text);
+    serde_json::from_str(&out.text).unwrap()
+}
+
+#[test]
+fn two_connections_of_one_name_have_a_draft_each() {
+    let mut run = rig();
+    let c = run.core_mut();
+    let both = [1, 2];
+    wall_over(c, 1, &both, 1);
+    assert!(!over(c, 2, &both, "changeset_begin", json!({})).is_error);
+    wall_over(c, 1, &both, 2);
+    let st = status_over(c, 2, &both, json!({}));
+    assert!(st["draft"].is_null() && st["other_drafts"][0]["connection"] == "at work", "{st}");
+    let handle = st["changeset"].clone();
+    assert!(!over(c, 2, &both, "changeset_abort", json!({"changeset": handle})).is_error);
+    wall_over(c, 2, &both, 3);
+    assert!(!over(c, 2, &both, "discard_draft", json!({})).is_error);
+    let st = status_over(c, 1, &both, json!({}));
+    assert_eq!((st["ops_total"].as_u64(), st["ops"].as_array().map(Vec::len)), (Some(2), Some(2)), "{st}");
+    assert_eq!(c.drafts.open.keys().collect::<Vec<_>>(), [ACTOR]);
+}
+
+#[test]
+fn a_client_that_comes_back_finds_the_one_draft_it_left() {
+    let mut run = rig();
+    let c = run.core_mut();
+    wall_over(c, 1, &[1], 1);
+    let st = status_over(c, 2, &[2], json!({}));
+    assert_eq!((st["draft"].as_u64(), st["ops_total"].as_u64()), (Some(1), Some(1)), "{st}");
+    wall_over(c, 2, &[2], 2);
+    assert_eq!(c.drafts.open[ACTOR].plan.items.len(), 2);
+}
+
+#[test]
+fn a_connection_opened_beside_another_takes_its_draft_only_by_number() {
+    let mut run = rig();
+    let c = run.core_mut();
+    wall_over(c, 1, &[1], 1);
+    // 2 opened while 1 was at work, and calls for the first time after 1 ended
+    let mut ask = |args: J| {
+        let out = over_beside(c, 2, &[2], &[1], "draft_status", args);
+        assert!(!out.is_error, "{}", out.text);
+        serde_json::from_str::<J>(&out.text).unwrap()
+    };
+    let st = ask(json!({}));
+    assert!(st["draft"].is_null() && st["other_drafts"][0]["connection"] == "ended", "{st}");
+    let st = ask(json!({"resume": 1}));
+    assert_eq!((st["draft"].as_u64(), st["ops_total"].as_u64()), (Some(1), Some(1)), "{st}");
+}
+
+#[test]
+fn several_left_drafts_are_named_and_taken_by_number() {
+    let mut run = rig();
+    let c = run.core_mut();
+    wall_over(c, 1, &[1, 2], 1);
+    wall_over(c, 2, &[1, 2], 2);
+    let st = status_over(c, 3, &[3], json!({}));
+    assert!(st["draft"].is_null(), "no guess: {st}");
+    let numbers: Vec<u64> = st["other_drafts"].as_array().unwrap().iter().filter_map(|l| l["draft"].as_u64()).collect();
+    assert_eq!(numbers, [1, 2], "{st}");
+    over(c, 3, &[3], "discard_draft", json!({}));
+    assert_eq!(c.drafts.open.len(), 2, "a client drops only its own draft");
+    assert!(over(c, 3, &[3], "draft_status", json!({"resume": 99})).is_error);
+    let st = status_over(c, 3, &[3], json!({"resume": 2}));
+    assert_eq!(st["draft"], 2, "{st}");
+    assert_eq!(st["other_drafts"].as_array().map(Vec::len), Some(1), "{st}");
+    let out = over(c, 3, &[3], "draft_status", json!({"resume": 1}));
+    assert!(out.is_error && out.text.contains("discard_draft"), "{}", out.text);
+}
+
+#[test]
+fn a_silent_connection_keeps_its_draft_until_it_is_taken_by_number() {
+    let mut run = rig();
+    let c = run.core_mut();
+    let both = [1, 2];
+    wall_over(c, 1, &both, 1);
+    let out = over(c, 2, &both, "draft_status", json!({"resume": 1}));
+    assert!(out.is_error && out.text.contains("at work"), "{}", out.text);
+    c.drafts.silent = Some(Duration::ZERO);
+    let st = status_over(c, 2, &both, json!({}));
+    assert!(st["draft"].is_null() && st["other_drafts"][0]["connection"] == "silent", "{st}");
+    assert_eq!(status_over(c, 2, &both, json!({"resume": 1}))["draft"], 1);
+    let st = status_over(c, 1, &both, json!({}));
+    assert_eq!(st["last"], json!({"draft": 1, "state": "taken_over"}), "{st}");
+}
+
+#[test]
+fn a_long_list_of_operations_is_cut_with_its_count() {
+    let op = |item: u32| AgentOp {
+        item,
+        title: "t".into(),
+        checked: true,
+        conflict: (item == 7).then(|| "gone".to_string()),
+        created: 1,
+        changed: 0,
+        deleted: 0,
+    };
+    let ops: Vec<AgentOp> = (1..=OPS_SHOWN as u32 + 30).map(op).collect();
+    let (shown, left) = ops_shown(&ops);
+    assert_eq!((shown.len(), shown[0]["item"].as_u64()), (OPS_SHOWN, Some(31)), "the newest stay");
+    assert_eq!(left, Some(json!({"older": 30, "items_with_conflict": [7]})));
+    assert_eq!(ops_shown(&ops[..OPS_SHOWN]).1, None);
+}
+
+#[test]
+fn a_borrowed_name_inside_a_group_is_taken_and_said() {
+    let mut run = rig();
+    let c = run.core_mut();
+    let begun = agent(c, mcp_tools::CHANGESET_BEGIN, json!({}));
+    let handle = begun[mcp_tools::HANDLE_ARG].clone();
+    let item = json!({"a": [0, 0], "b": [5, 0]});
+    let args = json!({"title": "Wall", "category": "wall", "items": [item], "changeset": handle});
+    let out = agent(c, "create_elements", args);
+    assert!(out.to_string().contains("`category` read as `cat`"), "{out}");
+}

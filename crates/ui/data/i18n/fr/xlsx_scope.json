@@ -17,7 +17,7 @@
  "xlsx_scope.cat_grids": "trames",
  "xlsx_scope.nothing_selected": "Rien n'est sélectionné : sélectionnez d'abord des éléments ou choisissez un autre périmètre.",
  "xlsx_scope.no_categories": "Cochez au moins une catégorie.",
- "xlsx_scope.no_level": "Le niveau actif est introuvable.",
+ "xlsx_scope.no_level": "Le niveau actif est introuvable. Choisissez un niveau et exportez à nouveau.",
  "xlsx_scope.export": "Exporter",
  "xlsx_scope.preview_scope": "Périmètre exporté : {scope}. Les éléments hors périmètre ne sont jamais modifiés ni supprimés."
 }

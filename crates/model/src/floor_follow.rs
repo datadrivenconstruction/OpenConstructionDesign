@@ -30,6 +30,8 @@ pub struct FloorFollow {
     pub columns: Vec<i64>,
     /// Columns left alone because no height would be left.
     pub columns_kept: Vec<i64>,
+    /// Walls and columns left alone because they are elements of a group.
+    pub grouped: Vec<(String, i64)>,
     /// (slab, wall): the outline could not follow the wall.
     pub blocked: Vec<(i64, i64)>,
 }
@@ -207,8 +209,52 @@ pub(crate) struct WallMove {
     pub sills: Vec<(i64, f64)>,
 }
 
-/// (current offset, step) of a flat slab whose offset changes to `offset` on its own level.
-fn step(db: &Connection, slab: i64, level: i64, offset: f64) -> Result<Option<(f64, f64)>, Error> {
+/// A wall standing on a floor, as read before the floor moves.
+pub(crate) struct Standing {
+    pub wall: i64,
+    base: f64,
+    height: f64,
+    /// The top is drawn by hand.
+    drawn: bool,
+    profiled: bool,
+    /// Id, sill and height of the openings.
+    openings: Vec<(i64, f64, f64)>,
+}
+
+impl Standing {
+    /// The wall after its floor rose by `d`; `None`: it stays, an opening or its top would not fit.
+    pub(crate) fn after(&self, d: f64) -> Option<WallMove> {
+        let height = self.height - d;
+        let mut sills = vec![];
+        let mut fits = height > NEAR && !self.drawn;
+        for &(id, sill, h) in &self.openings {
+            // a door on the floor goes with it, a sill keeps its height
+            let new = if sill <= NEAR { sill } else { sill - d };
+            fits &= new >= -1e-6 && (self.profiled || new + h <= height + 1e-6);
+            if new != sill {
+                sills.push((id, new));
+            }
+        }
+        fits.then_some(WallMove { wall: self.wall, base: self.base + d, height, sills })
+    }
+}
+
+/// A column standing on a floor: its base and the height of its top over its own level.
+pub(crate) struct StandingColumn {
+    pub col: i64,
+    base: f64,
+    rise: f64,
+}
+
+impl StandingColumn {
+    /// The base after its floor rose by `d`; `None`: no height would be left.
+    pub(crate) fn after(&self, d: f64) -> Option<f64> {
+        (self.rise - (self.base + d) >= 1e-6).then_some(self.base + d)
+    }
+}
+
+/// Level and offset of a flat slab.
+pub(crate) fn flat_at(db: &Connection, slab: i64) -> Result<Option<(i64, f64)>, Error> {
     let now: Option<(i64, f64, bool)> = db
         .query_row(
             "SELECT level, offset, slope IS NULL AND NOT EXISTS \
@@ -217,9 +263,14 @@ fn step(db: &Connection, slab: i64, level: i64, offset: f64) -> Result<Option<(f
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .optional()?;
-    Ok(now.and_then(|(was_level, was, flat)| {
+    Ok(now.and_then(|(level, was, flat)| flat.then_some((level, was))))
+}
+
+/// (current offset, step) of a flat slab whose offset changes to `offset` on its own level.
+fn step(db: &Connection, slab: i64, level: i64, offset: f64) -> Result<Option<(f64, f64)>, Error> {
+    Ok(flat_at(db, slab)?.and_then(|(was_level, was)| {
         let d = offset - was;
-        (was_level == level && flat && d.abs() > 1e-9).then_some((was, d))
+        (was_level == level && d.abs() > 1e-9).then_some((was, d))
     }))
 }
 
@@ -236,6 +287,31 @@ pub(crate) fn plan_columns(
     let Some((was, d)) = step(db, slab, level, offset)? else {
         return Ok(vec![]);
     };
+    let mut out = vec![];
+    for c in standing_columns(db, slab, level, was, busy)? {
+        if crate::group_guard::held("col", c.col) {
+            note.grouped.push(("col".into(), c.col));
+            continue;
+        }
+        match c.after(d) {
+            Some(base) => {
+                note.columns.push(c.col);
+                out.push((c.col, base));
+            }
+            None => note.columns_kept.push(c.col),
+        }
+    }
+    Ok(out)
+}
+
+/// Columns standing on the top of the slab, which lies at offset `was` of `level`.
+pub(crate) fn standing_columns(
+    db: &Connection,
+    slab: i64,
+    level: i64,
+    was: f64,
+    busy: &HashSet<i64>,
+) -> Result<Vec<StandingColumn>, Error> {
     // rise: the top over the column's own level
     let rows: Vec<(i64, f64, f64, f64, f64)> = {
         let mut st = db.prepare_cached(
@@ -255,19 +331,8 @@ pub(crate) fn plan_columns(
         return Ok(vec![]);
     }
     let rings = crate::slabs::rings(db, slab)?;
-    let mut out = vec![];
-    for (id, x, y, base, rise) in rows {
-        if busy.contains(&id) || !on_floor(v2(x, y), &rings) {
-            continue;
-        }
-        if rise - (base + d) >= 1e-6 {
-            note.columns.push(id);
-            out.push((id, base + d));
-        } else {
-            note.columns_kept.push(id);
-        }
-    }
-    Ok(out)
+    let on = |r: &(i64, f64, f64, f64, f64)| !busy.contains(&r.0) && on_floor(v2(r.1, r.2), &rings);
+    Ok(rows.into_iter().filter(on).map(|(col, _, _, base, rise)| StandingColumn { col, base, rise }).collect())
 }
 
 /// Walls standing on the top of a flat slab whose offset changes from its current one to
@@ -283,6 +348,28 @@ pub(crate) fn plan(
     let Some((was, d)) = step(db, slab, level, offset)? else {
         return Ok(vec![]);
     };
+    let mut out = vec![];
+    for w in standing(db, slab, level, was, busy, note)? {
+        match w.after(d) {
+            Some(m) => {
+                note.moved.push(w.wall);
+                out.push(m);
+            }
+            None => note.kept.push(w.wall),
+        }
+    }
+    Ok(out)
+}
+
+/// Walls standing on the top of the slab, which lies at offset `was` of `level`.
+pub(crate) fn standing(
+    db: &Connection,
+    slab: i64,
+    level: i64,
+    was: f64,
+    busy: &HashSet<i64>,
+    note: &mut FloorFollow,
+) -> Result<Vec<Standing>, Error> {
     type Row = (i64, V2, V2, f64, f64, f64, bool, bool);
     let rows: Vec<Row> = {
         let mut st = db.prepare_cached(
@@ -327,26 +414,15 @@ pub(crate) fn plan(
             }
             continue;
         }
-        let height = height - d;
-        let mut sills = vec![];
-        let mut fits = height > NEAR && !drawn;
+        if crate::group_guard::held("wall", wall) {
+            note.grouped.push(("wall".into(), wall));
+            continue;
+        }
         let mut st = db.prepare_cached("SELECT id, sill, height FROM opening WHERE wall=?1")?;
-        let mut q = st.query([wall])?;
-        while let Some(r) = q.next()? {
-            let (id, sill, h): (i64, f64, f64) = (r.get(0)?, r.get(1)?, r.get(2)?);
-            // a door on the floor goes with it, a sill keeps its height
-            let new = if sill <= NEAR { sill } else { sill - d };
-            fits &= new >= -1e-6 && (profiled || new + h <= height + 1e-6);
-            if new != sill {
-                sills.push((id, new));
-            }
-        }
-        if fits {
-            note.moved.push(wall);
-            out.push(WallMove { wall, base: base + d, height, sills });
-        } else {
-            note.kept.push(wall);
-        }
+        let openings = st
+            .query_map([wall], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<Result<_, _>>()?;
+        out.push(Standing { wall, base, height, drawn, profiled, openings });
     }
     Ok(out)
 }

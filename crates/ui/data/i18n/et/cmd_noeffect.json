@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: see kategooria on vaates peidetud, seega uusi elemente näha ei ole. Lülitage see vaate nähtavuse sätetes sisse.",
  "cmd_noeffect.isolated": "{name}: vaates on näha ainult isoleeritud elemendid, seega uusi näha ei ole. Tühistage esmalt ajutine peitmine.",
  "cmd_noeffect.filtered": "Ei valitud: valikufilter jätab selle kategooria vahele. Muutke filtrit olekuribal.",
- "cmd_noeffect.skip_pinned": "Ei valitud: element on kinnitatud. Lubage olekuribal kinnitatud elementide valimine."
+ "cmd_noeffect.skip_pinned": "Ei valitud: element on kinnitatud. Lubage olekuribal kinnitatud elementide valimine.",
+ "cmd_noeffect.wall_of_level": "See sein kuulub korrusele {level}: korruse avamiseks klõpsake seina uuesti"
 }

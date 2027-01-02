@@ -11,5 +11,7 @@
  "clash_list.apply_fix": "Aplicar correção",
  "clash_list.err.tol": "Tolerância: informe um comprimento (0 ou mais), ex.: 50 ou 2 in",
  "clash_list.sleeve_no_host": "A luva precisa de uma parede ou laje no par",
- "clash_list.err.gap": "Folga: informe um comprimento (0 ou mais), ex.: 50 ou 2 in"
+ "clash_list.err.gap": "Folga: informe um comprimento (0 ou mais), ex.: 50 ou 2 in",
+  "clash_list.show_way": "Mostrar o desvio",
+  "clash_list.way_shown": "O desvio está desenhado; nada foi alterado ainda."
 }

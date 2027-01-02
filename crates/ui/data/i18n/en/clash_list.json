@@ -17,5 +17,7 @@
  "clash_list.fix_all_preview": "{fixable} of {found} crossings can be fixed, {skipped} stay",
  "clash_list.fix_all_apply": "Fix {n}",
  "clash_list.fix_all_done": "Fixed {fixed} of {found} crossings in one step",
- "clash_list.fix_all_none": "Nothing to fix in this group"
+ "clash_list.fix_all_none": "Nothing to fix in this group",
+  "clash_list.show_way": "Show the way round",
+  "clash_list.way_shown": "The way round is drawn; nothing is changed yet."
 }

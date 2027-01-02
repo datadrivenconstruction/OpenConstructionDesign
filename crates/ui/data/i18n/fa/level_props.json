@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "تا {name}، تراز بالاتر، اندازه‌گیری می‌شود.",
  "level_props.level.plan_sheet": "ایجاد شیت پلان",
  "level_props.level.plan_sheet_tip": "پلان تراز جدید را در شیت جداگانه می‌گذارد. یک واگرد هر دو را حذف می‌کند.",
+ "level_props.level.copy": "رونوشت از هر چه روی {name} است",
  "level_props.sheets.pick": "دست‌کم یک تراز انتخاب کنید"
 }

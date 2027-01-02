@@ -858,6 +858,56 @@ fn part_names(o: &mut Map<String, J>, p: &mut Prepared) {
     }
 }
 
+/// A `poly` of plain numbers loses points repeated in place, the closing one too: they mean the
+/// same outline, and two points a micrometre apart can cross it.
+fn tidy_outlines(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
+    // only a closed extrusion: a loft or an open sheet may repeat a point to match counts or close a run
+    fn walk(v: &mut J, solid: bool, near: f64, dropped: &mut usize) {
+        match v {
+            J::Array(a) => a.iter_mut().for_each(|x| walk(x, solid, near, dropped)),
+            J::Object(m) if m.get("open") != Some(&J::Bool(true)) => {
+                for (k, x) in m.iter_mut() {
+                    match x {
+                        J::Array(points) if solid && k == "poly" => tidy(points, near, dropped),
+                        x => walk(x, solid || k == "extrude", near, dropped),
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    fn tidy(points: &mut Vec<J>, near: f64, dropped: &mut usize) {
+        let at = |q: &J| match q.as_array().map(Vec::as_slice) {
+            Some([x, y]) => Some((x.as_f64()?, y.as_f64()?)),
+            _ => None,
+        };
+        let Some(all) = points.iter().map(at).collect::<Option<Vec<_>>>() else { return };
+        let same = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1) <= near;
+        let mut kept: Vec<usize> = vec![];
+        for (i, q) in all.iter().enumerate() {
+            if !kept.last().is_some_and(|&k| same(all[k], *q)) {
+                kept.push(i);
+            }
+        }
+        if kept.len() > 1 && same(all[kept[0]], all[kept[kept.len() - 1]]) {
+            kept.pop();
+        }
+        // under three points there is no outline to guess: it is refused as written
+        if kept.len() >= 3 && kept.len() < all.len() {
+            *dropped += all.len() - kept.len();
+            *points = kept.into_iter().map(|i| points[i].clone()).collect();
+        }
+    }
+    let near = unit.and_then(factor).map_or(1e-6, |f| 1e-6 / f.0);
+    let mut dropped = 0;
+    if let Some(forms) = o.get_mut("forms") {
+        walk(forms, false, near, &mut dropped);
+    }
+    if dropped > 0 {
+        p.repairs.push(format!("{dropped} outline points repeated in place removed"));
+    }
+}
+
 fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
     /// Adds `u` to each bare non-zero number (`None`: only lists it).
     fn walk(v: &mut J, u: Option<&str>, path: String, out: &mut Vec<(String, String)>) {
@@ -1479,6 +1529,7 @@ fn repair(o: &mut Map<String, J>, inherited: Option<&str>, p: &mut Prepared) -> 
     repair_params(o, unit, p);
     sizes_to_types(o, p);
     let org = expand_parts(o, unit, p);
+    tidy_outlines(o, unit, p);
     repair_values(o, p);
     fill_defaults(o, p);
     part_names(o, p);

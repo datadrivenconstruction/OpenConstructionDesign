@@ -12,5 +12,6 @@
  "area_scheme.empty": "Энэ түвшинд талбай алга. Эхнийхийг зурна уу.",
  "hint.scheme_area.first": "Талбайн хүрээний эхний цэг",
  "hint.scheme_area.pick": "Талбай үүсгэхийн тулд битүү ханын хүрээн дотор товшино уу",
- "tool.scheme_area": "Схемийн талбай"
+ "tool.scheme_area": "Схемийн талбай",
+ "area_scheme.not_counted": "Тооцохгүй (хашаа, хоосон зай)"
 }

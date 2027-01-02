@@ -14,10 +14,11 @@
  "hint.equipment.place": "Обладнання: виберіть місце · Esc — вийти",
  "cmd_buttons.table.opened": "Таблицю відкрито поруч із моделлю",
  "cmd_buttons.circuits.tip": "Відкриває список електричних кіл цієї моделі",
- "cmd_buttons.v3d.already": "Ви вже у 3D-вигляді",
- "cmd_buttons.plan.already": "Ви вже у вигляді плану",
+ "cmd_buttons.v3d.already": "Ви вже у 3D-виді",
+ "cmd_buttons.plan.already": "Ви вже у виді плану",
  "cmd_buttons.select_all.none": "Нічого вибирати",
  "cmd_buttons.level.above_none": "Вище немає рівня",
  "cmd_buttons.level.below_none": "Нижче немає рівня",
- "cmd_buttons.layout.same": "Це розташування вже відкрите"
+ "cmd_buttons.layout.same": "Це розташування вже відкрите",
+ "cmd_buttons.look.same": "Це налаштування вже вибрано"
 }

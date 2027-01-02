@@ -11,5 +11,6 @@
  "text_style.bad_number": "{min} から {max} までの数値を入力してください",
  "text_style.tip.next_ring": "この輪郭を閉じ、同じ領域内に別の輪郭を開始",
  "text_style.tip.edit_text": "その場で文字を編集",
- "text_style.tip.add_leader": "この文字に引出線を追加"
+ "text_style.tip.add_leader": "この文字に引出線を追加",
+ "text_style.tip.drop_leader": "この文字の引出線を削除"
 }

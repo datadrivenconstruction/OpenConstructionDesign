@@ -113,7 +113,7 @@
  "xlw.offer_export": "Eksportér til regneark…",
  "settings.spreadsheet": "Regneark",
  "settings.spreadsheet_open_after": "Åbn regnearket efter eksport",
- "xlw.scope_not_extended": "Anvendt, men de nye rækker blev ikke tilføjet til valgets omfang.",
+ "xlw.scope_not_extended": "Anvendt, men de nye rækker blev ikke tilføjet til valgets omfang. Føj dem til markeringen, og eksportér igen.",
  "xlw.new_rows_not_in_book": "{n} nye rækker blev ikke tilføjet til regnearket; eksportér igen.",
  "xl.msg.row_already_created_as_x_export_again": "rækken er allerede oprettet som {}, eksportér regnearket igen",
  "xlw.applied_not_refreshed": "Anvendt, men visningen blev ikke opdateret:",

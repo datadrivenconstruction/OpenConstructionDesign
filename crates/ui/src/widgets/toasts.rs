@@ -225,7 +225,7 @@ fn content_key(ctx: &egui::Context, th: &Theme, row_h: f32, q: &Toasts, shown: &
         x.to_bits().hash(&mut h);
     }
     for t in shown.iter().map(|i| &q.live[*i]) {
-        (&t.text, t.count, &t.details, &t.action, toast_icon(t.level)).hash(&mut h);
+        (&t.text, t.count, &t.details, &t.action, &t.also, toast_icon(t.level)).hash(&mut h);
         for a in &t.actions {
             (&a.label, a.primary).hash(&mut h);
         }
@@ -282,7 +282,7 @@ fn card_height(painter: &Painter, th: &Theme, t: &Toast, card_w: f32, rows: usiz
         body += space::XS + tall(d, Role::Caption, detail_rows(t, line));
     }
     let mut h = 2.0 * (space::SM + crate::theme::stroke::HAIRLINE) + body.max(CLOSE_W).max(control::BADGE_H);
-    if t.action.is_some() || t.level == Level::Error {
+    if t.action.is_some() || t.also.is_some() || t.level == Level::Error {
         h += space::XS + th.control_h(ControlSize::Medium);
     }
     if !t.actions.is_empty() && !title {
@@ -521,7 +521,7 @@ pub fn show_clear(
                             }
                         });
                         let copyable = t.level == Level::Error;
-                        if t.action.is_some() || copyable {
+                        if t.action.is_some() || t.also.is_some() || copyable {
                             row_of(ui, rtl, true, |ui| {
                                 ui.add_space(ICON_W + space::SM);
                                 if let Some(a) = &t.action {
@@ -533,6 +533,13 @@ pub fn show_clear(
                                         action =
                                             Some(t.command.clone().unwrap_or_else(|| a.clone()));
                                         fired = Some(t.entry);
+                                    }
+                                }
+                                if let Some((label, command)) = &t.also {
+                                    let b = Button::new(label, Variant::Quiet).show(ui, th);
+                                    ui.ctx().data_mut(|d| d.insert_temp(button_rect_id(i, "also"), b.rect));
+                                    if b.clicked() {
+                                        action = Some(command.clone());
                                     }
                                 }
                                 if copyable {

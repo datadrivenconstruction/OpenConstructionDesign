@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use ddc_geom::math::{v2, v3, V2, V3};
-use ddc_geom::mep::clash::{self, Body, Convex};
+use ddc_geom::mep::clash::{self, Aabb, Body, Convex};
 use ddc_geom::mep::{
     self, Detail, Domain, FittingKind, Frame, Piece, PipeMaterial, PlanPrim, Plane, Qty, Section, Shape,
     SystemKind,
@@ -119,7 +119,8 @@ impl RunSpec {
         r.dn = Some(dn);
         Ok(r)
     }
-    fn pts(&self) -> Vec<V3> {
+    /// The points of the run as built, its slope applied.
+    pub fn pts(&self) -> Vec<V3> {
         let p: Vec<V3> = self.points.iter().map(|&(x, y, z)| v3(x, y, z)).collect();
         if self.slope != 0.0 {
             mep::apply_slope(&p, self.slope)
@@ -786,6 +787,21 @@ impl Model {
         self.op("mep_system_retype", |db| {
             let inv = Inv::default().restore(db, "mep_system", "id", id)?;
             db.execute("UPDATE mep_system SET kind=?1, color=?2 WHERE id=?3", params![kind.name(), rgb, id])?;
+            Ok(((), id, inv))
+        })
+    }
+
+    /// Renames a system; one undo step. Its colour stays.
+    pub fn rename_mep_system(&mut self, id: i64, name: &str) -> Result<(), Error> {
+        let name = name.trim().to_string();
+        if name.is_empty() {
+            return invalid("system name is empty");
+        }
+        self.op("mep_system_rename", |db| {
+            let inv = Inv::default().restore(db, "mep_system", "id", id)?;
+            if db.execute("UPDATE mep_system SET name=?1 WHERE id=?2", params![name, id])? == 0 {
+                return invalid("no such system");
+            }
             Ok(((), id, inv))
         })
     }
@@ -1646,22 +1662,7 @@ impl Model {
         system: Option<i64>,
         min_volume: f64,
     ) -> Result<Vec<MepClash>, Error> {
-        let net = self.mep_network(system)?;
-        let mut a_runs = vec![];
-        let mut a = vec![];
-        for (run, p, s) in net.pieces.iter().chain(&net.fitting_pieces) {
-            let ring = s.envelope().outline_equal_area(24);
-            let samples = p.samples(4);
-            let mut pieces = vec![];
-            for w in samples.windows(2) {
-                let ((p0, f), (p1, _)) = (w[0], w[1]);
-                if (p1 - p0).len() > 1e-9 {
-                    pieces.push((Convex::segment(&ring, p0, p1, f.side, f.up), 1.0));
-                }
-            }
-            a_runs.push(*run);
-            a.push(Body::new(pieces));
-        }
+        let (a_runs, a) = run_bodies(&self.mep_network(system)?, None);
         let (b_ids, b) = self.structure_bodies()?;
         let mut acc: Vec<MepClash> = vec![];
         for h in clash::clashes(&a, &b, 0.0) {
@@ -1684,10 +1685,51 @@ impl Model {
         Ok(acc)
     }
 
+    /// How many elements of this model run `id` goes through by more than `min_volume`. Only what
+    /// the run's box can meet is built; None: that is still more than `limit` runs and elements.
+    pub fn mep_run_clashes(&self, id: i64, min_volume: f64, limit: usize) -> Result<Option<usize>, Error> {
+        let system = self.mep_run(id)?.system;
+        let runs = self.mep_runs(Some(system))?.len();
+        let Some(room) = limit.checked_sub(runs) else { return Ok(None) };
+        let (_, a) = run_bodies(&self.mep_network(Some(system))?, Some(id));
+        let Some(near) = a.iter().map(|b| b.aabb).reduce(|x, y| x.union(&y)) else {
+            return Ok(Some(0));
+        };
+        let Some((ids, b)) = self.structure_bodies_in(Some(&near), room)? else {
+            return Ok(None);
+        };
+        let mut volumes: HashMap<(&str, i64), f64> = HashMap::new();
+        for h in clash::clashes(&a, &b, 0.0) {
+            *volumes.entry(ids[h.b]).or_default() += h.volume;
+        }
+        Ok(Some(volumes.values().filter(|v| **v > min_volume).count()))
+    }
+
     /// Structure bodies for intersections: walls (arc walls by chords, under their top profile), slabs (with
     /// openings and shafts, no slope), columns and beams (convex, a bent beam in slices).
     pub(crate) fn structure_bodies(&self) -> Result<Bodies, Error> {
+        Ok(self.structure_bodies_in(None, usize::MAX)?.unwrap_or_default())
+    }
+
+    /// [`Model::structure_bodies`] of what meets the box `near`; None: more than `limit` walls,
+    /// slabs and members would have to be built (members are only built all together).
+    fn structure_bodies_in(&self, near: Option<&Aabb>, limit: usize) -> Result<Option<Bodies>, Error> {
         let (mut ids, mut out) = (vec![], vec![]);
+        let members: i64 = self.db.query_row(
+            "SELECT (SELECT count(*) FROM col) + (SELECT count(*) FROM beam)",
+            [],
+            |r| r.get(0),
+        )?;
+        let mut count = members as usize;
+        if count > limit {
+            return Ok(None);
+        }
+        let meets = |lo: V2, hi: V2, z0: f64, z1: f64| {
+            near.is_none_or(|n| {
+                lo.x <= n.max.x && n.min.x <= hi.x && lo.y <= n.max.y && n.min.y <= hi.y
+                    && z0 <= n.max.z && n.min.z <= z1
+            })
+        };
         {
             let mut st = self.db.prepare(
                 "SELECT w.id,w.ax,w.ay,w.bx,w.by,w.base_offset+l.elevation,w.height,w.offset0,w.bulge,\
@@ -1721,17 +1763,35 @@ impl Model {
                     opens.entry(w).or_default().push(o);
                 }
             }
+            let mut walls = vec![];
             for x in rows {
+                let w = x?;
+                let (_, [ax, ay, bx, by], (z0, h), off0, bulge, thick, top) = &w;
+                let pts = arc_points(v2(*ax, *ay), v2(*bx, *by), *bulge);
+                let grow = thick + off0.map_or(0.0, f64::abs);
+                let lo = pts.iter().fold(v2(f64::MAX, f64::MAX), |m, p| v2(m.x.min(p.x), m.y.min(p.y)));
+                let hi = pts.iter().fold(v2(f64::MIN, f64::MIN), |m, p| v2(m.x.max(p.x), m.y.max(p.y)));
+                // a drawn top may reach over the wall's height
+                let high = if top.is_some() { f64::MAX } else { z0 + h };
+                if meets(v2(lo.x - grow, lo.y - grow), v2(hi.x + grow, hi.y + grow), *z0, high) {
+                    walls.push(w);
+                }
+            }
+            count += walls.len();
+            if count > limit {
+                return Ok(None);
+            }
+            for (id, [ax, ay, bx, by], (z0, h), off0, bulge, t, top) in walls {
                 if ddc_geom::cancel::requested() {
                     return Err(Error::Cancelled);
                 }
-                let (id, [ax, ay, bx, by], (z0, h), off0, bulge, t, top) = x?;
                 let top = top.as_deref().and_then(crate::walls::parse_top_profile);
                 let off = off0.map(|o| o - t / 2.0).unwrap_or(0.0);
                 let (a, b) = (v2(ax, ay), v2(bx, by));
                 let pts = arc_points(a, b, bulge);
                 // an opening's `along` is the arc length; arc_points chords are equal, so linear along the chord
                 let seg = arc_len(a, b, bulge) / (pts.len() - 1) as f64;
+                let voids = if bulge == 0.0 { self.wall_voids(id)?.0 } else { vec![] };
                 let mut pieces = vec![];
                 for (k, w) in pts.windows(2).enumerate() {
                     // a zero-length wall has no volume, so it is absent from clashes
@@ -1768,9 +1828,51 @@ impl Model {
                         };
                         let zt = z0 + ha.max(hb);
                         add(ua, ub, z0, zt, 1.0);
+                        let doors = opens.get(&id).into_iter().flatten();
                         // openings (doors, windows, sleeves) are subtracted: same outline, part of the chord
                         for &[along, width, sill, oh] in opens.get(&id).into_iter().flatten() {
                             add(along.max(ua), (along + width).min(ub), z0 + sill.max(0.0), (z0 + sill + oh).min(zt), -1.0);
+                        }
+                        if voids.is_empty() || ub - ua <= 1e-9 {
+                            continue;
+                        }
+                        // niches and holes of the drawn outline, under this top, through the thickness
+                        let dir = (b - a) * (1.0 / seg);
+                        let n = v2(-dir.y, dir.x);
+                        let across = clash::wall_footprint(a, b, t, off);
+                        let ys = across.iter().map(|&p| (p - a).dot(n));
+                        let (y0, y1) = ys.fold((f64::MAX, f64::MIN), |m, y| (m.0.min(y), m.1.max(y)));
+                        let mut through = |ring: &[V2], sign: f64| {
+                            if ring.len() < 3 || ddc_geom::poly::area(ring).abs() < 1e-9 {
+                                return;
+                            }
+                            for tri in ddc_geom::poly::triangulate(ring) {
+                                let base: Vec<_> = tri
+                                    .iter()
+                                    .map(|&i| {
+                                        let at = a + dir * ring[i].x + n * y0;
+                                        v3(at.x, at.y, z0 + ring[i].y)
+                                    })
+                                    .collect();
+                                let c = Convex::extrude(&base, v3(n.x, n.y, 0.0) * (y1 - y0));
+                                if !c.faces.is_empty() {
+                                    pieces.push((c, sign));
+                                }
+                            }
+                        };
+                        let face = [v2(ua, 0.0), v2(ub, 0.0), v2(ub, hb), v2(ua, ha)];
+                        for void in &voids {
+                            let void: Vec<_> = void.iter().map(|q| v2(q.0, q.1)).collect();
+                            let cut = ddc_geom::poly::clip_convex(&void, &face);
+                            through(&cut, -1.0);
+                            // where an opening lies over the void both took it away: give one back
+                            for &[along, width, sill, oh] in doors.clone() {
+                                let (s0, s1) = (sill.max(0.0), sill + oh);
+                                let door = [v2(along, s0), v2(along + width, s0), v2(along + width, s1), v2(along, s1)];
+                                if cut.len() >= 3 {
+                                    through(&ddc_geom::poly::clip_convex(&cut, &door), 1.0);
+                                }
+                            }
                         }
                     }
                 }
@@ -1793,7 +1895,23 @@ impl Model {
             })?;
             r.collect::<Result<_, _>>()?
         };
+        let mut near_slabs = vec![];
         for (id, top, t) in slabs {
+            let at: [Option<f64>; 4] = self.db.query_row(
+                "SELECT min(x),min(y),max(x),max(y) FROM slab_vertex WHERE slab=?1",
+                [id],
+                |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?]),
+            )?;
+            let [Some(x0), Some(y0), Some(x1), Some(y1)] = at else { continue };
+            if meets(v2(x0, y0), v2(x1, y1), top - t, top) {
+                near_slabs.push((id, top, t));
+            }
+        }
+        count += near_slabs.len();
+        if count > limit {
+            return Ok(None);
+        }
+        for (id, top, t) in near_slabs {
             let mut rings: Vec<Vec<V2>> = vec![];
             let mut st = self
                 .db
@@ -1850,7 +1968,7 @@ impl Model {
             ids.push((kind, id));
             out.push(Body::solid(Convex::prism(&rect, b.min.z, b.max.z)));
         }
-        Ok((ids, out))
+        Ok(Some((ids, out)))
     }
 
     /// Network plan of a level: pieces passing between this level's elevation and the next level's.
@@ -1866,13 +1984,15 @@ impl Model {
             .map(|l| l.1)
             .filter(|&e| e > el + 1e-9)
             .fold(f64::INFINITY, f64::min);
+        // the lowest level also shows what lies under it (drains in the ground)
+        let floor = if levels.iter().any(|l| l.1 < el - 1e-9) { el - 1e-9 } else { f64::NEG_INFINITY };
         let net = self.network_now()?;
         let colors = self.run_colors()?;
         let mut out = vec![];
         for (run, p, s) in net.pieces.iter().chain(&net.fitting_pieces) {
             let (a, b) = p.ends();
             let (z0, z1) = (a.z.min(b.z), a.z.max(b.z));
-            if z1 < el - 1e-9 || z0 >= top {
+            if z1 < floor || z0 >= top {
                 continue;
             }
             for prim in mep::plan(s.envelope(), p, detail, 24) {
@@ -1885,7 +2005,7 @@ impl Model {
         }
         for t in &net.tapers {
             let (a, b) = (t.ends[0].1.z, t.ends[1].1.z);
-            if a.max(b) < el - 1e-9 || a.min(b) >= top {
+            if a.max(b) < floor || a.min(b) >= top {
                 continue;
             }
             for prim in mep::loft_plan(t.by(Section::envelope), t.frame, detail) {
@@ -1977,6 +2097,45 @@ impl Model {
 
 /// Structure bodies: (kind, id) and bodies.
 type Bodies = (Vec<(&'static str, i64)>, Vec<Body>);
+
+/// The room a transition takes: the larger of its two outlines over its whole length.
+fn taper_body(t: &Taper, grow: f64) -> Convex {
+    let area = |s: &Section| {
+        let (w, h) = s.envelope().wh();
+        w * h
+    };
+    let [(a, p0), (b, p1)] = t.ends;
+    let s = if area(&a) >= area(&b) { a } else { b };
+    let ring = s.envelope().grow(grow).outline_equal_area(24);
+    Convex::segment(&ring, p0, p1, t.frame.side, t.frame.up)
+}
+
+/// Bodies of the network's runs and fittings with the run each belongs to; `only`: of one run.
+fn run_bodies(net: &MepNetwork, only: Option<i64>) -> (Vec<i64>, Vec<Body>) {
+    let mut a_runs = vec![];
+    let mut a = vec![];
+    for (run, p, s) in net.pieces.iter().chain(&net.fitting_pieces) {
+        if only.is_some_and(|id| id != *run) {
+            continue;
+        }
+        let ring = s.envelope().outline_equal_area(24);
+        let samples = p.samples(4);
+        let mut pieces = vec![];
+        for w in samples.windows(2) {
+            let ((p0, f), (p1, _)) = (w[0], w[1]);
+            if (p1 - p0).len() > 1e-9 {
+                pieces.push((Convex::segment(&ring, p0, p1, f.side, f.up), 1.0));
+            }
+        }
+        a_runs.push(*run);
+        a.push(Body::new(pieces));
+    }
+    for t in net.tapers.iter().filter(|t| only.is_none_or(|id| id == t.run)) {
+        a_runs.push(t.run);
+        a.push(Body::new(vec![(taper_body(t, 0.0), 1.0)]));
+    }
+    (a_runs, a)
+}
 /// Section outline in world coordinates.
 pub type Contour = Vec<(f64, f64, f64)>;
 
@@ -2032,8 +2191,16 @@ mod follow;
 mod inline;
 mod ends;
 pub(crate) use follow::step as follow_step;
+pub(crate) use follow::note_problems;
 pub use follow::{take_follow_problems, with_deferred_follow, with_held_runs, with_more_held_runs, FollowGhost, Torn};
+mod fall;
+pub use fall::MepFall;
+mod line;
+pub use line::MepScope;
 mod manual;
+mod reducer;
+#[cfg(test)]
+mod near_tests;
 mod panel;
 pub use panel::{with_end_z, with_size, JointAt, RunJoint, RunLimit, SizePlan, SizeTry};
 mod plan_lines;
@@ -2094,7 +2261,7 @@ pub use cable::{
 pub use autoroute::{Blocks as MepBlocks, Exit as MepExit, Stand as MepStand};
 pub use autoroute::{LayoutPart, NetReq, Planned, PowerNeed, RouteFrom, RouteMetrics, VARIANTS};
 pub use build::{Built, MepBuild, SysRef};
-pub(crate) use circuit::{migrate as migrate_circuits, prune as prune_circuits};
+pub(crate) use circuit::{circuits_in, migrate as migrate_circuits, prune as prune_circuits, take_circuits};
 pub use circuit::{
     auto_size, current_source, grouped_by_count, preview_rules, size_for_breaker, Circuit, CircuitDevice, CircuitIssue, CircuitKind, CircuitReport,
     CircuitSpec, CableTrace, PanelSchedule,

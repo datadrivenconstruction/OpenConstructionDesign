@@ -23,8 +23,6 @@ use crate::scene_ids::{EXT_ANALYTICAL, EXT_REBAR};
 /// Bar color (tag `TAG_RGB`) and analytical axis color.
 pub const REBAR_RGB: [u8; 3] = [0xb0, 0x3a, 0x2e];
 pub const AXIS_RGB: [u8; 3] = [0x2e, 0x7d, 0xd0];
-/// Plan cut height above the level, m (same as the structural `struct_plan`).
-pub const PLAN_CUT: f64 = 1.2;
 /// Radius of the analytical axis tube in 3D, m.
 const AXIS_R: f64 = 0.02;
 
@@ -211,6 +209,12 @@ pub(crate) fn an_split(id: i64) -> Option<(&'static str, i64)> {
     Some((kind, id & ((1i64 << 40) - 1)))
 }
 
+/// The element an analytical line or outline stands for.
+pub(crate) fn an_host(id: i64) -> Option<crate::editor::Sel> {
+    let (kind, id) = an_split(id)?;
+    crate::isolate::sel_of_row(if kind == "column" { "col" } else { kind }, id)
+}
+
 /// Analytical element fingerprints: target id -> (level, node coordinates).
 fn an_sigs(a: &ddc_model::Analytical) -> Sigs {
     let mut out = Sigs::new();
@@ -288,6 +292,67 @@ impl SceneProvider for AnalyticalProvider {
     }
 }
 
+/// Node dot of the analytical model over 3D, px.
+const NODE_PX: f32 = 3.0;
+
+/// The analytical model over the 3D picture: the axes run inside the bodies, so the tubes of
+/// [`AnalyticalProvider`] alone are never seen. A selected element is drawn in `ov.selection`.
+pub(crate) fn over_3d(
+    p: &egui::Painter,
+    cam: &crate::edit3d::math::Cam,
+    ed: &Editor,
+    vis: &crate::isolate::Vis,
+    clip: &ddc_render::Clip,
+    ov: &crate::overlay::Palette,
+) {
+    use crate::edit3d::paint;
+    use crate::editor::Sel;
+    if !ed.hosted.analytical {
+        return;
+    }
+    let Ok(a) = ed.model.analytical() else {
+        return;
+    };
+    let o = ed.scene_origin();
+    let at = |n: usize| {
+        let q = a.nodes[n];
+        o.to_scene([q.x, q.y, q.z])
+    };
+    let mut lines: [Vec<[ddc_render::glam::Vec3; 2]>; 2] = Default::default();
+    let mut nodes = BTreeSet::new();
+    let mut add = |id: i64, on: &[usize], ring: bool| {
+        let sel = Sel::Ext(EXT_ANALYTICAL, id);
+        if !vis.visible(ed, sel) {
+            return;
+        }
+        let to = &mut lines[usize::from(ed.selection.contains(&sel))];
+        to.extend(on.windows(2).map(|w| [at(w[0]), at(w[1])]));
+        if let (true, [first, .., last]) = (ring, on) {
+            to.push([at(*last), at(*first)]);
+        }
+        nodes.extend(on.iter().copied());
+    };
+    for m in &a.members {
+        add(an_id(m.kind, m.id), &m.nodes, false);
+    }
+    for pn in &a.panels {
+        add(an_id(pn.kind, pn.id), &pn.nodes, true);
+    }
+    let axis = egui::Color32::from_rgb(AXIS_RGB[0], AXIS_RGB[1], AXIS_RGB[2]);
+    // a rim of the paper colour keeps the line apart from bodies of any colour
+    for l in &lines {
+        paint::edges_kept(p, cam, l, egui::Stroke::new(4.5, ov.paper), clip);
+    }
+    for (l, c) in lines.iter().zip([axis, ov.selection]) {
+        paint::edges_kept(p, cam, l, egui::Stroke::new(2.0, c), clip);
+    }
+    for q in nodes.into_iter().map(at).filter(|q| clip.keeps(*q)) {
+        if let Some(c) = cam.to_screen(q).filter(|c| p.clip_rect().contains(*c)) {
+            p.circle(c, NODE_PX, axis, egui::Stroke::new(1.5, ov.paper));
+        }
+    }
+}
+
 /// Register the providers (a repeated call replaces the same ones).
 pub fn register() {
     scene3d::register(Arc::new(RebarProvider::default()));
@@ -302,7 +367,7 @@ fn p2(v: V3) -> V2 {
 pub fn plan_polys(m: &Model, level: i64, shown: Shown) -> Vec<(bool, [u8; 3], Vec<V2>, bool)> {
     let mut out = vec![];
     if shown.rebar {
-        for p in m.rebar_plan(level, PLAN_CUT).unwrap_or_default() {
+        for p in m.rebar_plan(level, m.plan_view_range(level).cut).unwrap_or_default() {
             for l in p.lines {
                 out.push((false, REBAR_RGB, l, false));
             }
@@ -374,13 +439,15 @@ pub(crate) fn pick_sets(m: &Model, level: i64, shown: Shown) -> Vec<(i64, Vec<Ve
             (set, sig).hash(&mut h);
         }
     }
+    let cut = m.plan_view_range(level).cut;
+    cut.to_bits().hash(&mut h);
     let key = (level, h.finish());
     if let Some(v) = PICK_SETS.with_borrow(|c| c.as_ref().filter(|x| x.0 == key).map(|x| x.1.clone()))
     {
         return v;
     }
     let out: Vec<_> = m
-        .rebar_plan(level, PLAN_CUT)
+        .rebar_plan(level, cut)
         .unwrap_or_default()
         .into_iter()
         .filter_map(|p| {

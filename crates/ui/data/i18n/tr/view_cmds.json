@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Henüz betik yok",
  "view_cmds.scripts.empty_hint": "Betik, bir düzenleme dosyasıdır (JSON zarfı). Betik ekle ile ekleyin; bu klasöre kopyalanır.",
  "view_cmds.scripts.pick": "Listeden bir betik seçin",
- "view_cmds.scripts.blocked": "Bu betik okunamıyor",
+ "view_cmds.scripts.blocked": "Bu betik okunamıyor. Başka bir betik seçin.",
  "view_cmds.scripts.unreadable": "Betik okunamadı: {e}",
  "view_cmds.scripts.group": "{title}: {n} işlem",
  "view_cmds.scripts.counts": "{new} oluşturur, {changed} değiştirir, {deleted} siler",

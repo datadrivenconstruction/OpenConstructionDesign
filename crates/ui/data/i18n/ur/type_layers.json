@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "خاکے نئی تہیں دکھاتے ہیں۔ تبدیلی کی تصدیق کے بعد جوڑ، کمرے اور مقداریں تازہ ہوں گی۔",
+ "type_layers.draft_limit": "پیش منظر: {of} میں سے {n} عناصر",
  "type_layers.layer.insert": "نیچے تہہ داخل کریں",
  "type_layers.layer.delete": "تہہ حذف کریں",
  "type_layers.layer.delete_last": "قسم میں کم از کم ایک تہہ ہونی چاہیے",

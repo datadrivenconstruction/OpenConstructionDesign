@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Чертежен изглед „{name}“ е изтрит",
  "drafting_view.err": "Чертежен изглед: {e}",
  "drafting_view.name_taken": "Вече има чертежен изглед с име „{name}“",
- "drafting_view.name_empty": "Името не може да бъде празно",
+ "drafting_view.name_empty": "Името не може да бъде празно. Въведете име.",
  "drafting_view.stale": "Готово, но изгледът не беше обновен: {e}",
  "drafting_view.delete_ask": "Да се изтрие ли „{name}“ и неговите {n} анотации?",
  "drafting_view.delete_yes": "Изтриване",

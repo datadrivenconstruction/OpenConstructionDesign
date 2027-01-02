@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · slojevi {a}/{b} prolaze{node}",
  "edit_panels.we.node": " · čvor {n} zidova",
  "edit_panels.we.enter_number": "upišite broj",
- "edit_panels.we.layer": "\n{name} {mm} mm · prioritet {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · prioritet {pr}{core}",
  "edit_panels.we.core": " · jezgra",
- "edit_panels.we.totals": "Povrat na otvorima: {wrap}\nIzbočine: {add} m³\nUtori po sloju: {cut}{layers}",
+ "edit_panels.we.totals": "Povrat na otvorima: {wrap}\nIzbočine: {add}\nUtori po sloju: {cut}{layers}",
  "edit_panels.sv.section": "Presjek",
  "edit_panels.sv.elevation": "Pročelje",
  "edit_panels.sv.mark.north": "S",
@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "prvo navedite početnu točku",
  "edit_panels.dim.min_refs": "navedite najmanje dvije reference",
  "edit_panels.dim.no_wall": "ova os ne siječe nijedan ravni zid, a kota ga treba kao uporište",
+ "edit_panels.dim.angle_lines": "za kut su potrebna dva ravna zida koja nisu paralelna",
  "edit_panels.dim.fail": "kota nije izrađena: {e}",
  "edit_panels.sec.added_grips": "Dodano „{name}”: povucite strelicu za okretanje strane, a iscrtkani rub za postavljanje dubine"
 }

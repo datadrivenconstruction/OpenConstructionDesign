@@ -34,14 +34,110 @@ impl Model {
             for v in vs {
                 let made = apply(db, s, ts, super::Xf::translate((v.0, v.1)), true)?;
                 if v.2.abs() > SAME {
-                    rise(db, s, &made, v.2)?;
-                    super::carry::detach_raised(db, &made, v.2)?;
+                    let up = super::with_railings(db, &made)?;
+                    rise(db, s, &up, v.2)?;
+                    super::carry::detach_raised(db, &up, v.2)?;
                 }
                 out.extend(made);
             }
-            super::openings_clear(db, &out, &[])?;
+            super::copies_clear(db, s, &out)?;
             Ok(out)
         })
+    }
+}
+
+impl Model {
+    /// Copies by `v` in plan; an opening copied without its wall also takes the rise `v.2` within
+    /// that wall. The height of any other copy is left to the caller.
+    pub fn copy_openings_raised(&mut self, ts: &[Target], v: P3) -> Result<Vec<Target>, Error> {
+        if !(v.0.is_finite() && v.1.is_finite() && v.2.is_finite()) {
+            return Err(Error::Invalid("copy: offset is not finite".into()));
+        }
+        self.modify("wall_copy", |db, s| {
+            validate(db, ts)?;
+            let last: i64 = db.query_row("SELECT ifnull(max(id),0) FROM comp", [], |r| r.get(0))?;
+            let out = apply(db, s, ts, super::Xf::translate((v.0, v.1)), true)?;
+            // The copied bodies are linked by place when the operation ends: all are found before
+            // the first is raised to where the next one stands.
+            let mut bodies = std::collections::BTreeSet::new();
+            for t in &out {
+                let Target::Opening(o) = *t else { continue };
+                let mut st = db.prepare_cached(
+                    "SELECT c.id FROM comp c JOIN opening o ON o.wall=c.host_wall WHERE o.id=?1 AND c.id>?2 \
+                     AND abs(c.x-o.along-o.width/2)<0.005 AND abs(c.z-o.sill)<0.005",
+                )?;
+                for c in st.query_map([o, last], |r| r.get::<_, i64>(0))? {
+                    bodies.insert(c?);
+                }
+            }
+            for c in bodies {
+                db.execute("UPDATE comp SET z=z+?2 WHERE id=?1", params![c, v.2])?;
+            }
+            for t in &out {
+                let Target::Opening(o) = *t else { continue };
+                db.execute("UPDATE opening SET sill=sill+?2 WHERE id=?1", params![o, v.2])?;
+                let (wall, sill): (i64, f64) =
+                    db.query_row("SELECT wall,sill FROM opening WHERE id=?1", [o], |r| Ok((r.get(0)?, r.get(1)?)))?;
+                if sill < -1e-6 {
+                    return Err(Error::OpeningOutsideHost { kind: "wall", host: wall });
+                }
+            }
+            super::copies_clear(db, s, &out)?;
+            Ok(out)
+        })
+    }
+
+    /// The other level that stands `dz` above (below) `level`, to 1 mm.
+    pub fn level_by_step(&self, level: i64, dz: f64) -> Result<Option<i64>, Error> {
+        if dz.abs() <= SAME {
+            return Ok(None);
+        }
+        Ok(level_at(&self.db, level_elev(&self.db, level)? + dz)?.filter(|l| *l != level))
+    }
+
+    /// Heights of the other levels over `level`, for [`lands_on`].
+    pub(super) fn level_steps(&self, level: i64) -> Result<Vec<f64>, Error> {
+        let own = level_elev(&self.db, level)?;
+        let mut st = self.db.prepare_cached("SELECT elevation FROM level WHERE id<>?1")?;
+        let all: Vec<f64> = st.query_map([level], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        Ok(all.into_iter().map(|e| e - own).collect())
+    }
+
+    /// After `ts` moved up by `dz`: a wall top bound to a level is bound to the one `dz` above,
+    /// and a whole group stands on the level its elements went to. False: nothing to write.
+    pub fn follow_storey(&mut self, ts: &[Target], dz: f64) -> Result<bool, Error> {
+        let mut tops = vec![];
+        for (id, r) in self.constraints()? {
+            let bound = r.kind == crate::ConstraintKind::TopToLevel && ts.contains(&Target::Wall(r.walls[0]));
+            if let (true, Some(l)) = (bound, r.walls.get(1)) {
+                if let Some(to) = self.level_by_step(*l, dz)? {
+                    tops.push((id, format!("{} {to}", r.walls[0]), r.value.unwrap_or(0.0) - dz));
+                }
+            }
+        }
+        let mut groups = vec![];
+        for i in crate::groups::whole_instances(&self.db, ts, false).unwrap_or_default() {
+            let level = self.db.query_row("SELECT level FROM group_inst WHERE id=?1", [i], |r| r.get(0))?;
+            // members that stand on a level of their own have taken the group there
+            if crate::groups::level_of_members(&self.db, i)?.is_none() {
+                groups.extend(self.level_by_step(level, dz)?.map(|to| (i, to)));
+            }
+        }
+        if tops.is_empty() && groups.is_empty() {
+            return Ok(false);
+        }
+        self.modify("wall_lift", |db, s| {
+            for (id, walls, value) in &tops {
+                s.save(db, "constraint_rule", "id", *id)?;
+                db.execute("UPDATE constraint_rule SET walls=?2,value=?3 WHERE id=?1", params![id, walls, value])?;
+            }
+            for (i, to) in &groups {
+                s.save(db, "group_inst", "id", *i)?;
+                db.execute("UPDATE group_inst SET level=?2 WHERE id=?1", params![i, to])?;
+            }
+            Ok(())
+        })?;
+        Ok(true)
     }
 }
 
@@ -59,10 +155,15 @@ fn rise(db: &Connection, s: &mut crate::ops::Snapshots, made: &[Target], dz: f64
             // hosted pieces went up with their wall (see `raise_row`)
             Target::Opening(_) => {}
             Target::Component(c) => {
-                let host: Option<i64> =
-                    db.query_row("SELECT host_wall FROM comp WHERE id=?1", [c], |r| r.get(0))?;
-                if host.is_none() && !crate::roof_host::raise(db, c, dz)? {
-                    raise_row(db, "comp", c, dz)?;
+                // on a wall, a floor or a ceiling it rose with its host
+                let host = seat_of(db, c)?;
+                let copied = host.is_some_and(|h| matches!(h, Target::Wall(_)) || made.contains(&h));
+                if !copied && !crate::roof_host::raise(db, c, dz)? {
+                    match host {
+                        // its height counts from a host that stays: another level would not lift it
+                        Some(_) => _ = db.execute("UPDATE comp SET z=z+?2 WHERE id=?1", params![c, dz])?,
+                        None => raise_row(db, "comp", c, dz)?,
+                    }
                 }
             }
             Target::MepRun(id) => {
@@ -81,7 +182,8 @@ fn rise(db: &Connection, s: &mut crate::ops::Snapshots, made: &[Target], dz: f64
     if !shifted.is_empty() {
         s.push(crate::mass::follow_shifted(db, &shifted)?);
     }
-    Ok(())
+    let walls: Vec<i64> = made.iter().filter_map(|t| if let Target::Wall(w) = t { Some(*w) } else { None }).collect();
+    crate::wall_spline::follow_pieces(db, &walls)
 }
 
 fn columns(db: &Connection, table: &str) -> Result<Vec<String>, Error> {
@@ -96,10 +198,23 @@ fn level_elev(db: &Connection, id: i64) -> Result<f64, Error> {
         .ok_or_else(|| Error::Invalid(format!("no level {id}")))
 }
 
+/// Whether a rise by `dz` ends on one of the levels at `steps`, as [`Model::level_by_step`] says.
+pub(super) fn lands_on(steps: &[f64], dz: f64) -> bool {
+    dz.abs() > SAME && steps.iter().any(|s| (s - dz).abs() < SAME)
+}
+
 fn level_at(db: &Connection, z: f64) -> Result<Option<i64>, Error> {
     Ok(db
         .query_row("SELECT id FROM level WHERE ABS(elevation-?1)<?2 ORDER BY id LIMIT 1", params![z, SAME], |r| r.get(0))
         .optional()?)
+}
+
+/// The wall, floor or ceiling whose own height the height of a component counts from.
+fn seat_of(db: &Connection, comp: i64) -> Result<Option<Target>, Error> {
+    let sql = "SELECT host_wall,host_slab,host_ceiling FROM comp WHERE id=?1";
+    let (w, s, c): (Option<i64>, Option<i64>, Option<i64>) =
+        db.query_row(sql, [comp], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+    Ok(w.map(Target::Wall).or(s.map(Target::Slab)).or(c.map(Target::Ceiling)))
 }
 
 /// Columns a lift in place grows; `None` for a kind with no height of its own.
@@ -138,23 +253,24 @@ pub(super) fn raise_held(db: &Connection, t: Target, all: &[Target], dz: f64) ->
     }
     match t {
         Target::Opening(_) => {
-            let (wall, sill, top, height): (i64, f64, f64, f64) = db.query_row(
-                "SELECT o.wall,o.sill,o.sill+o.height,w.height FROM opening o \
-                 JOIN wall w ON w.id=o.wall WHERE o.id=?1",
+            let (wall, o): (i64, crate::OpeningSpec) = db.query_row(
+                "SELECT wall,along,width,sill,height,kind FROM opening WHERE id=?1",
                 [id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                |r| {
+                    let (along, width, sill) = (r.get(1)?, r.get(2)?, r.get::<_, f64>(3)? + dz);
+                    Ok((r.get(0)?, crate::OpeningSpec { along, width, sill, height: r.get(4)?, kind: r.get(5)? }))
+                },
             )?;
             if all.contains(&Target::Wall(wall)) {
                 return Ok(());
             }
-            if sill + dz < -SAME || top + dz > height + SAME {
+            if o.sill < -SAME {
                 return Err(Error::OpeningOutsideHost { kind: "wall", host: wall });
             }
+            crate::opening_gaps::under_top(db, wall, Some(id), &o)?;
         }
         Target::Component(_) => {
-            let wall: Option<i64> =
-                db.query_row("SELECT host_wall FROM comp WHERE id=?1", [id], |r| r.get(0))?;
-            if wall.is_some_and(|w| all.contains(&Target::Wall(w))) {
+            if seat_of(db, id)?.is_some_and(|h| all.contains(&h)) {
                 return Ok(());
             }
             let roof: Option<i64> =
@@ -171,9 +287,6 @@ pub(super) fn raise_held(db: &Connection, t: Target, all: &[Target], dz: f64) ->
         Target::Ramp(_) => {
             let sql = "UPDATE ramp SET top_offset=top_offset+?2 WHERE id=?1 AND top_level IS NOT NULL";
             db.execute(sql, params![id, dz])?;
-        }
-        Target::Wall(_) => {
-            db.execute("UPDATE comp SET z=z+?2 WHERE host_wall=?1", params![id, dz])?;
         }
         _ => {}
     }
@@ -255,7 +368,7 @@ fn alone_hosted(db: &Connection, ts: &[Target]) -> Result<(), Error> {
 }
 
 /// One row up by `dz`: onto the level there when it exists, else its own offsets grow. Pieces
-/// hosted on a wall follow it.
+/// hosted on it count their height from it and take only its level.
 fn raise_row(db: &Connection, table: &str, id: i64, dz: f64) -> Result<(), Error> {
     let cols = columns(db, table)?;
     let has = |c: &str| cols.iter().any(|x| x == c);
@@ -280,8 +393,14 @@ fn raise_row(db: &Connection, table: &str, id: i64, dz: f64) -> Result<(), Error
             db.execute(&format!("UPDATE {table} SET top_level=?2 WHERE id=?1"), params![id, t])?;
         }
         onto = Some(b);
+    } else if table == "railing" {
+        // its heights are in the points of its path; one on a stair or an edge follows that
+        db.execute("UPDATE railing_vertex SET z=z+?2 WHERE railing=?1", params![id, dz])?;
     } else if table != "mep_run" {
-        let cols: Vec<&str> = offsets(table).iter().copied().filter(|c| has(c)).collect();
+        // a ramp without a top level measures its top from the base
+        let from_base = table == "ramp" && top.is_none();
+        let cols: Vec<&str> =
+            offsets(table).iter().copied().filter(|c| has(c) && !(from_base && *c == "top_offset")).collect();
         if cols.is_empty() {
             return Err(Error::Invalid(format!(
                 "copy up: {table} {id} has no level {dz} m above its own and no offset to rise by; add that level first"
@@ -291,14 +410,24 @@ fn raise_row(db: &Connection, table: &str, id: i64, dz: f64) -> Result<(), Error
             db.execute(&format!("UPDATE {table} SET {c}={c}+?2 WHERE id=?1"), params![id, dz])?;
         }
     }
+    // insulation has a level and a height of its own
+    if table == "slab" {
+        match onto {
+            Some(l) => db.execute("UPDATE roof_taper SET level=?2 WHERE slab=?1", params![id, l])?,
+            None => db.execute("UPDATE roof_taper SET offset=offset+?2 WHERE slab=?1", params![id, dz])?,
+        };
+    }
     if table == "roof" {
         crate::roof_host::follow_level(db, id)?;
     }
-    if table == "wall" {
-        match onto {
-            Some(l) => db.execute("UPDATE comp SET level=?2 WHERE host_wall=?1", params![id, l])?,
-            None => db.execute("UPDATE comp SET z=z+?2 WHERE host_wall=?1", params![id, dz])?,
-        };
+    let hosts = match table {
+        "wall" => Some("host_wall"),
+        "slab" => Some("host_slab"),
+        "ceiling" => Some("host_ceiling"),
+        _ => None,
+    };
+    if let (Some(h), Some(l)) = (hosts, onto) {
+        db.execute(&format!("UPDATE comp SET level=?2 WHERE {h}=?1"), params![id, l])?;
     }
     Ok(())
 }

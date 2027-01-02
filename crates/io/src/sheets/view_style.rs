@@ -60,7 +60,7 @@ pub(super) fn soften(marks: &mut [(Option<usize>, Mark)], thin: f64) {
 
 /// Category and band of a primitive for the cut and projection styles: cut rings and section cuts
 /// are cut lines, everything else is seen. None for annotations, which no style touches.
-fn prim_class(p: &ViewPrim) -> Option<(&'static str, Band)> {
+pub(super) fn prim_class(p: &ViewPrim) -> Option<(&'static str, Band)> {
     Some(match p {
         ViewPrim::Cut { .. } => ("wall", Band::Cut),
         ViewPrim::DoorLeaf { .. } | ViewPrim::DoorSwing { .. } => ("door", Band::Seen),
@@ -122,7 +122,7 @@ impl ViewStyle {
             rooms.extend(m.room_regions(level)?.into_iter().map(|r| {
                 std::iter::once(r.outer).chain(r.holes).map(|q| q.iter().map(|p| (p.x, p.y)).collect()).collect()
             }));
-            let mut st = m.sql().prepare("SELECT id FROM room WHERE level=?1")?;
+            let mut st = m.sql().prepare("SELECT id FROM room WHERE level=?1 ORDER BY id")?;
             let ids = st.query_map([level], |r| r.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>()?;
             for id in ids {
                 rooms.extend(m.room_outline(id)?.map(|q| vec![q]));
@@ -207,6 +207,11 @@ impl ViewStyle {
     pub(super) fn paint_of(&self, p: &ViewPrim) -> Option<ElemPaint> {
         let (t, id) = prim_ref(p)?;
         self.paint.elem(t, id)
+    }
+
+    /// The material's pattern was taken off by hand: nothing is drawn over its cut, at any detail.
+    pub(super) fn hatch_off(&self, material: &str) -> bool {
+        self.hatches.get(material).is_some_and(|h| h == "lib:-")
     }
 
     /// The pattern [`Self::hatch`] draws a cut of `material` with; `None` at coarse detail, which draws none.

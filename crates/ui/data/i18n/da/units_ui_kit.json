@@ -1,5 +1,7 @@
 {
  "units.err.parse": "Ikke en længde: den gamle værdi beholdes. Skriv et tal med en valgfri enhed, fx 2500 eller 8'-2\"",
+ "units.err.tiny": "{v} er meget lidt. Hvis det er meningen, så skriv enheden efter tallet ({a} eller {b})",
+ "units.err.two_readings": "Kan læses på to måder: punkt {a} eller længde {b}. Skriv ; mellem koordinaterne",
  "ui.scale.set": "Grænsefladeskala: {pct}%",
  "cmd.ui.scale_up": "Forøg grænsefladeskala",
  "cmd.ui.scale_down": "Mindsk grænsefladeskala"

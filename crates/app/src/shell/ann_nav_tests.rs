@@ -118,3 +118,17 @@ fn the_menu_of_a_tag_works_from_the_keyboard() {
     assert!(!now(&w.a.ed, tag).hand, "the row after the tag types puts the tag back to its automatic place");
     assert_eq!(w.a.plan.tag_sel.ids, vec![tag]);
 }
+
+/// With the door tool armed the right button is not the tag's.
+#[test]
+fn a_right_click_with_the_door_tool_opens_no_menu_of_a_tag() {
+    let mut w = Win::new();
+    assert!(w.a.run("arch.door"));
+    let at = w.on_tag();
+    w.frame(vec![Event::PointerMoved(at)]);
+    w.frame(vec![btn(at, PointerButton::Secondary, true)]);
+    w.frame(vec![btn(at, PointerButton::Secondary, false)]);
+    w.frame(vec![]);
+    assert!(w.a.ed.opening_mode, "the tool stays");
+    assert!(!w.a.plan.ann_menu_open());
+}

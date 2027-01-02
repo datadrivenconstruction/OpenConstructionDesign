@@ -14,6 +14,6 @@
  "sheet_num.off": "{number} ei noudata mallia {pattern}",
  "sheet_num.err.pattern": "Malli on oma tekstisi, jossa on yksi #-merkkien jono laskurille, esimerkiksi {example}",
  "sheet_num.err.range": "Ensimmäinen numero ja askel ovat kokonaislukuja enintään {max}, askel vähintään 1",
- "cmd.view.sheet_numbers": "Lehtien numerot…",
+ "cmd.view.sheet_numbers": "Arkkien numerot…",
  "cmd.view.sheet_numbers.desc": "Numeroi lehdet yhden mallin mukaan. Vanhat ja uudet numerot näytetään ensin."
 }

@@ -29,7 +29,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Virhe",
- "ai.check.failed": "Tarkistuksia ei voitu suorittaa",
+ "ai.check.failed": "Tarkistuksia ei voitu suorittaa. Yritä uudelleen; jos toistuu, ilmoita siitä Ohjeen kautta.",
  "ai.check.fix_prompt": "Ehdota korjausta tälle havainnolle: {what}. Elementit: {els}.",
  "ai.check.hint": "Suorita tarkistukset: havainnot ilmestyvät tähän.",
  "ai.check.info": "Huomio",
@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Odota vastauksen päättymistä tai pysäytä se.",
  "ai.err.needs_confirm": "Tämä muutos vaatii vahvistuksesi",
  "ai.err.needs_confirm.hint": "Avaa suunnitelmakortti ja käytä se itse.",
+ "ai.err.cut": "Vastaus katkesi puolivälissä",
+ "ai.err.cut.hint": "Mitään siitä ei viety malliin. Jo valmiit vaiheet odottavat suunnitelmakortilla: tarkista ne siellä tai kysy uudelleen.",
  "ai.err.context": "Pyyntö on liian pitkä tekoälymallille",
  "ai.err.context.hint": "Pienennä valintaa tai aloita uusi keskustelu.",
  "ai.err.disk": "Levytila loppui",
@@ -184,7 +186,7 @@
  "ai.settings.key": "Avain",
  "ai.settings.key_hint": "Liitä avain: se menee järjestelmän suojattuun tallennustilaan",
  "ai.settings.key_remove": "Poista avain",
- "ai.settings.key_store_failed": "Avainta ei voitu tallentaa järjestelmän suojattuun tallennustilaan",
+ "ai.settings.key_store_failed": "Avainta ei voitu tallentaa järjestelmän suojattuun tallennustilaan. Yritä uudelleen; jos toistuu, ilmoita siitä Ohjeen kautta.",
  "ai.settings.key_delete_failed": "Avainta ei voitu poistaa järjestelmän suojatusta tallennustilasta, ja se on edelleen tällä tietokoneella. Yhteys pysyy luettelossa: yritä uudelleen",
  "ai.settings.key_held": "Tämä avain oli palveluosoitteessa, eikä suojattu tallennus ottanut sitä vastaan. Se säilytetään vain sovelluksen sulkemiseen asti, ja se poistettiin tiedostosta levyllä: käynnistyksen jälkeen anna se uudelleen. Tallenna yrittää tallennusta uudelleen",
  "ai.settings.profiles_archived": "Tallennettujen yhteyksien tiedostoa ei voitu lukea. Se siirrettiin kohteeseen {path} avainta muistuttavat tekstit peitettyinä; se voi silti sisältää avaimen, joten poista se, kun et enää tarvitse sitä. Yhteydet alkavat tyhjinä: lisää ne uudelleen",
@@ -381,5 +383,7 @@
  "ai.tool.plan_rooms": "Laaditaan pohjaratkaisuja",
  "ai.tool.place_underlay": "Skannaus pohjapiirustuksen alla",
  "ai.settings.preset.vendor_sub": "Osoite on täytetty. Liitä avaimesi; malliluettelo tulee palveluntarjoajalta.",
- "ai.tool.underlay_on_sheets": "Pohjakuvat arkeilla"
+ "ai.tool.underlay_on_sheets": "Pohjakuvat arkeilla",
+ "ai.tool.list_unused": "Etsitään käyttämättömiä kohteita",
+ "ai.tool.purge_unused": "Valmistellaan käyttämättömien poistoa"
 }

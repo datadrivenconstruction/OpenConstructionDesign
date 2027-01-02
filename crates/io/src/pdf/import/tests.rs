@@ -916,6 +916,18 @@ fn nested_rings_follow_the_fill_rule() {
 }
 
 #[test]
+fn an_arc_across_the_zero_direction_keeps_its_sweep() {
+    // centre (200,200), radius 100, from -45 to +45 degrees; handles 55.2285 along the tangents
+    let c = b"270.7107 129.2893 m 309.7632 168.3418 309.7632 231.6582 270.7107 270.7107 c S";
+    let u = underlay(&PdfFile::parse(&one_page(c, "<< >>", "", &[])).unwrap().page(0).unwrap());
+    let [a] = u.arcs.as_slice() else {
+        panic!("{:?}", u.arcs)
+    };
+    near(a.a1 - a.a0, PI / 2.0, 1e-3);
+    near(((a.a0 + a.a1) / 2.0).cos(), 1.0, 1e-3);
+}
+
+#[test]
 fn skipped_page_content_is_named() {
     let img = stream("/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8", b"0");
     let content = b"/Im0 Do /S0 sh BI /W 1 /H 1 ID x EI BT (abc) Tj ET /Pattern cs /P0 scn 0 0 5 5 re f";
@@ -926,6 +938,43 @@ fn skipped_page_content_is_named() {
     assert_eq!(got, want);
     assert_eq!(underlay(&page).unknown, page.skipped);
     assert!(underlay(&page).fills.is_empty(), "the colour of a pattern is not known");
+}
+
+#[test]
+fn a_damaged_part_of_a_page_is_named() {
+    let objs = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 595 842] >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /Contents [4 0 R 5 0 R 6 0 R] /Resources << >> >>".to_vec(),
+        stream("", b"0 0 m 100 0 l S"),
+        stream("/Filter /FlateDecode", &[0xFF; 8]),
+        stream("/Filter /NoSuchDecode", b"0 9 m 100 9 l S"),
+    ];
+    let u = underlay(&PdfFile::parse(&pdf(&objs, "")).unwrap().page(0).unwrap());
+    assert_eq!(u.lines.len(), 1, "the good part stays");
+    assert_eq!(u.unknown.get("PAGE CONTENT (damaged)"), Some(&2), "{:?}", u.unknown);
+}
+
+#[test]
+fn a_page_part_that_breaks_off_is_named() {
+    let content: String = (0..200).map(|i| format!("{} {} m {} {} l S\n", i * 2, i * 3, i * 2 + 1, 800 - i)).collect();
+    let z = miniz_oxide::deflate::compress_to_vec_zlib(content.as_bytes(), 6);
+    let read = |z: &[u8]| {
+        let objs = vec![
+            b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 595 842] >>".to_vec(),
+            b"<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << >> >>".to_vec(),
+            stream("/Filter /FlateDecode", z),
+        ];
+        let u = underlay(&PdfFile::parse(&pdf(&objs, "")).unwrap().page(0).unwrap());
+        (u.lines.len(), u.unknown.get("PAGE CONTENT (damaged)").copied())
+    };
+    assert_eq!(read(&z), (200, None));
+    // the four bytes of the checksum are missing, the lines are all there
+    assert_eq!(read(&z[..z.len() - 4]), (200, None));
+    let (lines, said) = read(&z[..z.len() / 2]);
+    assert!(lines > 0 && lines < 200, "{lines}");
+    assert_eq!(said, Some(1));
 }
 
 #[test]
@@ -941,4 +990,17 @@ fn layers_the_file_switches_off_start_hidden() {
     let u = underlay(&PdfFile::parse(&pdf(&objs, "")).unwrap().page(0).unwrap());
     let off: Vec<(&str, bool)> = u.layers.iter().map(|l| (l.name.as_str(), l.off)).collect();
     assert_eq!(off, [("Old", true), ("New", false)]);
+}
+
+#[test]
+fn user_unit_scales_the_page() {
+    let f = PdfFile::parse(&one_page(b"0 0 m 100 0 l S", "<< >>", "/UserUnit 2", &[])).unwrap();
+    let (w, h) = f.page_size_mm(0).unwrap();
+    near(w, 2.0 * 595.0 * K, 1e-9);
+    near(h, 2.0 * 842.0 * K, 1e-9);
+    let ents = f.page(0).unwrap().entities(&CurveOptions::default(), true);
+    let Geom::Line { a, b } = &ents[0].geom else {
+        panic!()
+    };
+    near(b[0] - a[0], 200.0 * K, 1e-9);
 }

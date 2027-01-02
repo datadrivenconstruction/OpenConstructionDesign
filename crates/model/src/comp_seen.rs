@@ -40,6 +40,8 @@ pub(crate) struct CompBodies {
     /// Indices in `scene.instances` of all but the plants.
     pub shown: Vec<usize>,
     kept: Mutex<HashMap<Key, Arc<Outline>>>,
+    /// Farthest point of each mesh from its insertion point.
+    reach: std::sync::OnceLock<Vec<f64>>,
 }
 
 /// An instance seen whole behind the view line.
@@ -48,6 +50,38 @@ pub(crate) struct Behind {
     /// Insertion point in (s, depth, z).
     at: V3,
     outline: Arc<Outline>,
+}
+
+/// A component as a drawing sees it: insertion point, farthest point from it and triangles.
+pub(crate) struct Load {
+    pub id: i64,
+    pub at: V3,
+    pub reach: f64,
+    pub tris: usize,
+}
+
+/// Triangles of [`box_of`].
+pub(crate) const BOX_TRIS: usize = 12;
+
+/// The box round a mesh, in its own axes.
+fn box_of(m: &Mesh) -> Mesh {
+    /// A flat body keeps a body.
+    const LEAST: f64 = 1e-3;
+    let inf = f64::INFINITY;
+    let (mut lo, mut hi) = ([inf; 3], [-inf; 3]);
+    for p in &m.positions {
+        for (k, c) in [p.x, p.y, p.z].into_iter().enumerate() {
+            (lo[k], hi[k]) = (lo[k].min(c), hi[k].max(c));
+        }
+    }
+    for (l, h) in lo.iter().zip(&mut hi) {
+        *h = h.max(l + LEAST);
+    }
+    let at = |k: usize, c: usize| if c >> k & 1 == 0 { lo[k] } else { hi[k] };
+    let positions = (0..8).map(|c| v3(at(0, c), at(1, c), at(2, c))).collect();
+    let sides: [[u32; 4]; 6] = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]];
+    let triangles = sides.iter().flat_map(|&[a, b, c, d]| [[a, b, c], [a, c, d]]).collect();
+    Mesh { positions, triangles, face_of: vec![0; BOX_TRIS] }
 }
 
 fn mirrored(m: &[f64; 12]) -> bool {
@@ -170,6 +204,7 @@ impl CompBodies {
             scene: self.scene.clone(),
             shown: self.shown.iter().copied().filter(|&k| keep(self.scene.instances[k].id)).collect(),
             kept: Mutex::new(self.kept.lock().unwrap_or_else(|e| e.into_inner()).clone()),
+            reach: self.reach.clone(),
         }
     }
 
@@ -232,6 +267,61 @@ impl CompBodies {
             }
         }
         (crossed, behind)
+    }
+
+    /// The components shown but for those `off` names, each as one body where it stands; those
+    /// `boxed` names as the box of their type.
+    pub fn placed<'a>(&'a self, off: &'a dyn Fn(i64) -> bool, boxed: &'a dyn Fn(i64) -> bool) -> impl Iterator<Item = (i64, Mesh)> + 'a {
+        let all = self.shown.iter().map(move |&k| &self.scene.instances[k]);
+        all.filter(move |i| !off(i.id)).map(move |i| {
+            let m = if boxed(i.id) { self.stand(box_of(&self.scene.meshes[i.mesh]), i) } else { self.body_of(i) };
+            (i.id, m)
+        })
+    }
+
+    /// What the components shown would cost a drawing.
+    pub fn loads(&self) -> impl Iterator<Item = Load> + '_ {
+        let reach = self.reach();
+        self.shown.iter().map(move |&k| {
+            let i = &self.scene.instances[k];
+            let o = i.placement.origin;
+            Load { id: i.id, at: v3(o.0, o.1, o.2), reach: reach[i.mesh] * i.scale.abs(), tris: self.scene.meshes[i.mesh].triangles.len() }
+        })
+    }
+
+    fn reach(&self) -> &[f64] {
+        self.reach.get_or_init(|| {
+            let far = |m: &Arc<Mesh>| m.positions.iter().map(|p| p.len()).fold(0.0, f64::max);
+            self.scene.meshes.iter().map(far).collect()
+        })
+    }
+
+    /// Bodies of the components shown whose ball (insertion point, radius) `meets` lets through,
+    /// but for those `off` names.
+    pub fn near<'a>(&'a self, meets: &'a dyn Fn(V3, f64) -> bool, off: &'a dyn Fn(i64) -> bool) -> impl Iterator<Item = Mesh> + 'a {
+        let reach = self.reach();
+        let all = self.shown.iter().map(move |&k| &self.scene.instances[k]);
+        all.filter(move |i| {
+            let o = i.placement.origin;
+            meets(v3(o.0, o.1, o.2), reach[i.mesh] * i.scale.abs()) && !off(i.id)
+        })
+        .map(move |i| self.body_of(i))
+    }
+
+    fn body_of(&self, i: &CompInstance) -> Mesh {
+        self.stand((*self.scene.meshes[i.mesh]).clone(), i)
+    }
+
+    /// `m` in the axes of its type moved to where `i` stands.
+    fn stand(&self, mut m: Mesh, i: &CompInstance) -> Mesh {
+        for p in &mut m.positions {
+            let q = i.apply((p.x, p.y, p.z));
+            *p = v3(q.0, q.1, q.2);
+        }
+        if mirrored(&i.matrix()) {
+            m.triangles.iter_mut().for_each(|t| t.swap(1, 2));
+        }
+        m
     }
 
     /// World triangles of the instances seen whole, `budget` at most: they hide what is behind.

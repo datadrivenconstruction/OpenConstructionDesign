@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "3D에서 방 표시",
  "plan.hud.axes_tip": "{key}를 누르고 있으면 전체 축 표시",
  "status.axes_full.on": "전체 축 켜짐",
- "status.axes_full.off": "전체 축 꺼짐"
+ "status.axes_full.off": "전체 축 꺼짐",
+ "status.snaps.on": "객체 스냅 켜짐",
+ "status.snaps.off": "객체 스냅 꺼짐"
 }

@@ -76,7 +76,8 @@ pub fn show(ui: &mut egui::Ui, _t: &Tokens, ed: &mut Editor) -> bool {
                 if pick != now {
                     frame_pick = Some(pick.checked_sub(1).and_then(|k| mats.get(k).cloned()));
                 }
-                ui_kit::kv_num(
+                // words, not a number: `kv` cuts them before they reach the label
+                ui_kit::kv(
                     ui,
                     &crate::tr("curtain_edit.cw.panels", &[]),
                     crate::tr(
@@ -94,7 +95,7 @@ pub fn show(ui: &mut egui::Ui, _t: &Tokens, ed: &mut Editor) -> bool {
             });
             if let Some(f) = frame_pick {
                 if let Err(e) = ed.set_frame_material(vec![id], f) {
-                    ed.status = Some(e.to_string());
+                    ed.status = Some(crate::said(&e));
                 }
             }
             crate::geom_props::show(ui, ed, "curtain_wall", id);
@@ -187,5 +188,37 @@ mod tests {
         }
         assert!(wide <= 221.0, "{wide}");
         assert!(said.iter().any(|t| t == "2,5"), "{said:?}");
+    }
+
+    /// The count of panels with its doors and windows is words: it is cut before its label.
+    #[test]
+    fn no_value_of_a_curtain_wall_covers_a_label() {
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.add_curtains(&[(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0), 0.0)]);
+        ed.selection = vec![Sel::Curtain(ed.curtains[0].id)];
+        let mut said: Vec<(String, egui::Rect)> = vec![];
+        for _ in 0..3 {
+            let out = ctx.run(Default::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    ui.set_max_width(260.0);
+                    assert!(show(ui, &ui_kit::light(), &mut ed));
+                });
+            });
+            let text = |s: &egui::epaint::ClippedShape| match &s.shape {
+                egui::Shape::Text(t) if !t.galley.text().trim().is_empty() => {
+                    Some((t.galley.text().to_string(), egui::Rect::from_min_size(t.pos, t.galley.size())))
+                }
+                _ => None,
+            };
+            said = out.shapes.iter().filter_map(text).collect();
+        }
+        let label = crate::tr("curtain_edit.cw.panels", &[]);
+        let at = said.iter().find(|t| t.0 == label).unwrap_or_else(|| panic!("no {label}: {said:?}")).1;
+        for (t, r) in said.iter().filter(|t| t.0 != label) {
+            let over = at.intersect(*r);
+            assert!(over.width() < 1.0 || over.height() < 1.0, "{t:?} covers {label:?}");
+        }
     }
 }

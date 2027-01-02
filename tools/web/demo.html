@@ -215,7 +215,8 @@
     ed = new WebEditor();
     ed.on_assets((json) => JSON.parse(json).forEach((path) => asset(path)));
     // a bundle of another version may lack the file: the editor starts all the same
-    const { lookOnly = () => navigator.maxTouchPoints > 0 && !matchMedia("(any-pointer: fine)").matches, lookOnlyNote = () => {} } = await device;
+    const { lookOnly = () => navigator.maxTouchPoints > 0 && !matchMedia("(any-pointer: fine)").matches, lookOnlyNote = () => {}, attachTouch = () => {} } = await device;
+    attachTouch(document.body, $("ddc"), { hold: true });
     const small = lookOnly();
     // the chat is in view at the start, saying AI is off here; a phone keeps the drawing and shows the tab only
     try {

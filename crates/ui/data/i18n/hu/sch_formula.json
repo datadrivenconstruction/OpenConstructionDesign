@@ -185,5 +185,7 @@
  "sch.group_fold": "Csoport összecsukása",
  "sch.group_unfold": "Csoport kibontása",
  "sch.partial_tip": "Részösszeg: {m} sorból csak {n} sornak van értéke. Érték nélkül: {rows}",
- "sch.partial_total": "{total} ({m} / {n})"
+ "sch.partial_total": "{total} ({m} / {n})",
+ "sch.f.empty_zero": "Nullának számítva, nincs érték itt: {cols}",
+ "sch.f.empty_note": "Üres értéket nullának számító cellák: {n}"
 }

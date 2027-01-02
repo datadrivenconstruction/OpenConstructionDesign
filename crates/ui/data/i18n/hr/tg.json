@@ -3,7 +3,7 @@
  "cmd.ann.number": "Numeriranje",
  "hint.distribute.pick": "Raspoređivanje: odaberite vrata ili prozor · Esc — izlaz",
  "hint.distribute.set": "Raspoređivanje: upišite broj, Enter — primijeni · Space — jednako/korak · Esc — drugi otvor",
- "hint.tag.first": "Oznaka: kliknite vrata, prozor, zid ili prostoriju · povucite oznaku · Delete — ukloni · Esc — izlaz",
+ "hint.tag.first": "Oznaka: kliknite vrata, prozor, zid, namještaj ili prostoriju · povucite oznaku · Delete — ukloni · Esc — izlaz",
  "hint.number.first": "Numeriranje: kliknite elemente redom, broj se povećava · Esc — izlaz",
  "dt.equal": "Jednako",
  "dt.step": "Korak",

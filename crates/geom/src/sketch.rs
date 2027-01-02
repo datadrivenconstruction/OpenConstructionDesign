@@ -1143,6 +1143,127 @@ impl ElevationProfile {
             Err(mut e) => Err(e.remove(0)),
         }
     }
+    /// What the outline leaves open between its lowest and highest line: niches and holes, as
+    /// elevation polygons. Empty for a rectangle, a gable, a slope or steps.
+    pub fn voids(&self) -> Vec<Vec<(f64, f64)>> {
+        const EPS: f64 = 1e-9;
+        let rings = || std::iter::once(&self.outer).chain(&self.holes);
+        let edges: Vec<_> = rings()
+            .flat_map(|r| (0..r.len()).map(move |i| (r[i], r[(i + 1) % r.len()])))
+            .collect();
+        let mut us: Vec<f64> = rings().flatten().map(|p| p.0).collect();
+        us.sort_by(f64::total_cmp);
+        us.dedup_by(|a, b| (*a - *b).abs() < EPS);
+        let z = |e: &((f64, f64), (f64, f64)), u: f64| e.0 .1 + (e.1 .1 - e.0 .1) * (u - e.0 .0) / (e.1 .0 - e.0 .0);
+        // lower and upper chain of each void still open to the right
+        let mut open: Vec<(Vec<(f64, f64)>, Vec<(f64, f64)>)> = vec![];
+        let mut out = vec![];
+        let close = |(mut lo, hi): (Vec<(f64, f64)>, Vec<(f64, f64)>), out: &mut Vec<Vec<(f64, f64)>>| {
+            lo.extend(hi.into_iter().rev());
+            lo.dedup_by(|a, b| (a.0 - b.0).abs() < EPS && (a.1 - b.1).abs() < EPS);
+            if lo.first().zip(lo.last()).is_some_and(|(a, b)| (a.0 - b.0).abs() < EPS && (a.1 - b.1).abs() < EPS) {
+                lo.pop();
+            }
+            out.push(lo);
+        };
+        for w in us.windows(2) {
+            let (u0, u1) = (w[0], w[1]);
+            let mid = (u0 + u1) / 2.0;
+            let mut hit: Vec<_> = edges.iter().filter(|e| (e.0 .0 <= mid) != (e.1 .0 <= mid)).collect();
+            hit.sort_by(|a, b| z(a, mid).total_cmp(&z(b, mid)));
+            let mut next = vec![];
+            for k in (1..hit.len().saturating_sub(1)).step_by(2) {
+                let (a, b) = (hit[k], hit[k + 1]);
+                if z(b, mid) - z(a, mid) < EPS {
+                    continue;
+                }
+                let (a0, a1, b0, b1) = (z(a, u0), z(a, u1), z(b, u0), z(b, u1));
+                let same = open.iter().position(|(lo, hi)| {
+                    let (l, h) = (lo[lo.len() - 1], hi[hi.len() - 1]);
+                    (l.0 - u0).abs() < EPS && (l.1 - a0).abs() < EPS && (h.1 - b0).abs() < EPS
+                });
+                let (mut lo, mut hi) = match same {
+                    Some(i) => open.remove(i),
+                    None => (vec![(u0, a0)], vec![(u0, b0)]),
+                };
+                lo.push((u1, a1));
+                hi.push((u1, b1));
+                next.push((lo, hi));
+            }
+            for v in std::mem::replace(&mut open, next) {
+                close(v, &mut out);
+            }
+        }
+        for v in open {
+            close(v, &mut out);
+        }
+        out
+    }
+    /// Height of the voids along u as a polyline (u, h), only between the lines `lo` and `hi`;
+    /// empty when the outline has no void.
+    pub fn void_height(&self, lo: &[&[(f64, f64)]], hi: &[&[(f64, f64)]]) -> Vec<(f64, f64)> {
+        if self.voids().is_empty() {
+            return vec![];
+        }
+        let rings = || std::iter::once(&self.outer).chain(&self.holes);
+        let edges: Vec<_> = rings()
+            .flat_map(|r| (0..r.len()).map(move |i| (r[i], r[(i + 1) % r.len()])))
+            .collect();
+        let mut us: Vec<f64> = rings().flatten().map(|p| p.0).collect();
+        let span = us.iter().fold((f64::MAX, f64::MIN), |a, &u| (a.0.min(u), a.1.max(u)));
+        us.extend(lo.iter().chain(hi).flat_map(|l| l.iter()).map(|p| p.0).filter(|&u| u > span.0 && u < span.1));
+        us.sort_by(f64::total_cmp);
+        us.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
+        let mut out: Vec<(f64, f64)> = vec![];
+        for w in us.windows(2) {
+            let (u0, du) = (w[0], w[1] - w[0]);
+            // every line is straight in the strip: two inner samples give its ends, steps included
+            let ends = |f: &dyn Fn(f64) -> f64| {
+                let (a, b) = (f(u0 + du * 0.25), f(u0 + du * 0.75));
+                (1.5 * a - 0.5 * b, 1.5 * b - 0.5 * a)
+            };
+            let mid = u0 + du * 0.5;
+            let mut hit: Vec<(f64, f64)> = edges
+                .iter()
+                .filter(|e| (e.0 .0 <= mid) != (e.1 .0 <= mid))
+                .map(|e| ends(&|u| e.0 .1 + (e.1 .1 - e.0 .1) * (u - e.0 .0) / (e.1 .0 - e.0 .0)))
+                .collect();
+            hit.sort_by(|a, b| (a.0 + a.1).total_cmp(&(b.0 + b.1)));
+            let lows: Vec<_> = lo.iter().map(|l| ends(&|u| crate::top::height_at(l, u))).collect();
+            let highs: Vec<_> = hi.iter().map(|l| ends(&|u| crate::top::height_at(l, u))).collect();
+            let all: Vec<_> = hit.iter().chain(&lows).chain(&highs).copied().collect();
+            let mut ts = vec![0.0, 1.0];
+            for (i, a) in all.iter().enumerate() {
+                for b in &all[i + 1..] {
+                    let (d0, d1) = (a.0 - b.0, a.1 - b.1);
+                    if d0 * d1 < 0.0 {
+                        ts.push(d0 / (d0 - d1));
+                    }
+                }
+            }
+            ts.sort_by(f64::total_cmp);
+            let at = |l: &(f64, f64), t: f64| l.0 + (l.1 - l.0) * t;
+            let open = |t: f64| -> f64 {
+                (1..hit.len().saturating_sub(1))
+                    .step_by(2)
+                    .map(|k| {
+                        let from = lows.iter().fold(at(&hit[k], t), |z, l| z.max(at(l, t)));
+                        let to = highs.iter().fold(at(&hit[k + 1], t), |z, l| z.min(at(l, t)));
+                        (to - from).max(0.0)
+                    })
+                    .sum()
+            };
+            for s in ts.windows(2) {
+                for t in [s[0], s[1]] {
+                    let p = (u0 + du * t, open(t));
+                    if out.last().is_none_or(|q| (q.0 - p.0).abs() > 1e-12 || (q.1 - p.1).abs() > 1e-12) {
+                        out.push(p);
+                    }
+                }
+            }
+        }
+        out
+    }
     /// Solid intervals (z_bottom, z_top) along the vertical at point u.
     pub fn spans_at(&self, u: f64) -> Vec<(f64, f64)> {
         let mut zs = vec![];
@@ -1172,6 +1293,33 @@ mod tests {
             a: v2(ax, ay),
             b: v2(bx, by),
         }
+    }
+
+    #[test]
+    fn voids_are_the_niches_and_holes_of_a_wall_outline() {
+        let area = |v: &[Vec<(f64, f64)>]| {
+            v.iter()
+                .map(|r| crate::poly::area(&ElevationProfile::ring(r)).abs())
+                .sum::<f64>()
+        };
+        let of = |outer: &[(f64, f64)], holes: Vec<Vec<(f64, f64)>>| {
+            ElevationProfile { outer: outer.to_vec(), holes }.voids()
+        };
+        let gable = [(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (2.0, 4.0), (0.0, 3.0)];
+        assert!(of(&gable, vec![]).is_empty());
+        let step = [(0.0, 0.0), (4.0, 0.0), (4.0, 2.0), (2.0, 2.0), (2.0, 3.0), (0.0, 3.0)];
+        assert!(of(&step, vec![]).is_empty());
+        let niche = [
+            (0.0, 0.0), (4.0, 0.0), (4.0, 1.0), (3.0, 1.0),
+            (3.0, 2.0), (4.0, 2.0), (4.0, 3.0), (0.0, 3.0),
+        ];
+        let v = of(&niche, vec![]);
+        assert_eq!(v.len(), 1);
+        assert!((area(&v) - 1.0).abs() < 1e-9);
+        let hole = vec![(1.0, 1.0), (2.0, 1.0), (2.5, 2.0), (1.0, 2.0)];
+        let v = of(&[(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0)], vec![hole]);
+        assert_eq!(v.len(), 1);
+        assert!((area(&v) - 1.25).abs() < 1e-9);
     }
 
     #[test]

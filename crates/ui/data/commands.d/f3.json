@@ -47,6 +47,23 @@
   ]
  },
  {
+  "id": "mod.unite",
+  "once": true,
+  "icon": "wall-unite",
+  "mnemonic": "WU",
+  "shortcuts": [],
+  "tab": "modify",
+  "surfaces": [
+   "R",
+   "C"
+  ],
+  "stage": "M3",
+  "group": "modify",
+  "context": [
+   "*"
+  ]
+ },
+ {
   "id": "mod.group_select",
   "icon": "group-select",
   "mnemonic": "GS",

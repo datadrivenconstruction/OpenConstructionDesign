@@ -7,5 +7,15 @@
  "sheets.dup.none": "نقل کے لیے شیٹ کھولیں",
  "sheets.dup.copy": "نقل",
  "cmd.view.sheet_duplicate.short": "ویوز سمیت نقل",
- "cmd.view.sheet_duplicate_title.short": "ٹائٹل بلاک کی نقل"
+ "cmd.view.sheet_duplicate_title.short": "ٹائٹل بلاک کی نقل",
+ "sheets.move.to": "شیٹ پر منتقل کریں",
+ "sheets.move.done": "شیٹ {number} پر منتقل کر دیا گیا",
+ "sheets.overlap": "شیٹ {number}: خالی جگہ نہیں، یہ موجود مواد کے اوپر آ گیا",
+ "sheets.split.sheets": "نئی شیٹوں پر منتقل کریں",
+ "sheets.rev.also": "اس نظرثانی والی دیگر شیٹیں جن میں نام بھی بدلے گا: {n}",
+ "sheets.rev.renamed": "{n} شیٹوں پر نظرثانی کا نام بدل دیا گیا۔ اگر یہ پہلے بھیجی جا چکی ہے تو واپس کریں۔",
+ "sheets.rev.left": "بغیر تبدیلی، وہاں بعد کی نظرثانی ہے: {sheets}۔",
+ "sheets.rev.shared": "{sheets} کے ساتھ مشترک منظر پر بادل اپنا نشان برقرار رکھتا ہے: اس شیٹ پر اسی نشان کی اپنی ترمیم ہے۔",
+ "sheets.print.markups": "کھلے مارک اپ",
+ "sheets.print.levels_missing": "کسی شیٹ پر ان کا پلان نہیں: {levels}"
 }

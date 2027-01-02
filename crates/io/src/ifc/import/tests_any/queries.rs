@@ -219,7 +219,7 @@ fn a_cancelled_import_leaves_no_rows_and_no_known_names() {
 fn properties_are_looked_up_only_in_a_project_with_parameters() {
     let mut pl = plan(6);
     for e in pl.elems.iter_mut().filter(|e| e.kind == "opening") {
-        e.props = vec![PProp { key: "Pset_F.Mark".into(), value: PVal::Text(e.guid.clone()), unit: String::new() }];
+        e.props = vec![PProp { key: "Pset_F.Mark".into(), value: PVal::Text(e.guid.clone()), unit: String::new(), was: None }];
     }
     let import = |params: bool| {
         let mut m = Model::open(":memory:").unwrap();
@@ -283,7 +283,7 @@ fn measure_commit_of_meshes_with_materials() {
             kind: "mesh",
             index: k,
             guid: format!("mesh-{k}"),
-            props: vec![PProp { key: "Pset_F.Mark".into(), value: PVal::Text(format!("m{k}")), unit: String::new() }],
+            props: vec![PProp { key: "Pset_F.Mark".into(), value: PVal::Text(format!("m{k}")), unit: String::new(), was: None }],
             parts: vec![],
             mark: None,
         });

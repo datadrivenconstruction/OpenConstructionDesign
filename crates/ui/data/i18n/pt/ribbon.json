@@ -6,5 +6,7 @@
  "ribbon.types.none": "Ainda não há tipos neste projeto",
  "ribbon.types.wall": "Tipos de parede",
  "ribbon.types.window": "Tipos de janela",
- "ribbon.unpin": "Remover da barra de acesso rápido"
+ "ribbon.unpin": "Remover da barra de acesso rápido",
+ "ribbon.types.no_size": "O tipo {name} ainda não tem medidas: os novos elementos ficam com {size}",
+ "ribbon.types.gone": "O tipo {name} já não está no projeto: a ferramenta usa agora {other}"
 }

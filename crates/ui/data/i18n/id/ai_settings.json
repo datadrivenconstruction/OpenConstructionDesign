@@ -1,7 +1,7 @@
 {
  "ai.settings.num_bad": "Bukan angka. Ketik seperti 0.5.",
  "ai.settings.num_comma": "Gunakan titik sebagai pemisah desimal, seperti 0.5.",
- "ai.settings.num_negative": "Angka tidak boleh negatif.",
+ "ai.settings.num_negative": "Angka tidak boleh negatif. Ketik nol atau lebih.",
  "ai.settings.unit_money": "mata uang",
  "ai.settings.unit_tokens": "token",
  "ai.settings.unit_secs": "detik",

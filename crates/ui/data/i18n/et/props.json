@@ -1,4 +1,5 @@
 {
+ "props.opening_own_size": "Oma mõõt {0} mm; tüüp on {1} mm",
  "props.multi.title": {
   "one": "# element",
   "other": "# elementi"

@@ -39,6 +39,38 @@ pub fn dbl_command(sel: &[Sel]) -> Option<&'static str> {
     }
 }
 
+/// The command a double click in the drawing runs: a member of a group opens the whole instance,
+/// and inside the open one each element has its own.
+pub fn dbl_here(ed: &crate::editor::Editor) -> Option<&'static str> {
+    match crate::clip_tools::whole_instance(ed) {
+        Some(inst) if ed.model.edited_group() != Some(inst) => Some(GROUP),
+        _ => dbl_command(&ed.selection),
+    }
+}
+
+const GROUP: &str = "mod.group_edit";
+
+/// A double click on the selection. `third`: the third click of a run, which does nothing more
+/// when its second one opened a group.
+pub fn double(ctx: &egui::Context, ed: &crate::editor::Editor, third: bool) {
+    let opened = egui::Id::new("ddc.dbl_group");
+    if third && ctx.data(|d| d.get_temp::<bool>(opened)).unwrap_or(false) {
+        return;
+    }
+    let cmd = dbl_here(ed);
+    ctx.data_mut(|d| d.insert_temp(opened, cmd == Some(GROUP)));
+    if let Some(cmd) = cmd {
+        request(ctx, cmd);
+    }
+}
+
+/// 3D: a double click opens the group of the selection; other elements have no command there.
+pub fn double_3d(ctx: &egui::Context, ed: &crate::editor::Editor) {
+    if let Some(cmd) = dbl_here(ed).filter(|c| *c == GROUP) {
+        request(ctx, cmd);
+    }
+}
+
 fn dbl_id() -> egui::Id {
     egui::Id::new("ddc.plan.dbl_edit")
 }
@@ -51,6 +83,20 @@ pub fn request(ctx: &egui::Context, cmd: &'static str) {
 /// Shell frame: the command a double click asked for.
 pub fn take(ctx: &egui::Context) -> Option<&'static str> {
     ctx.data_mut(|d| d.remove_temp::<&'static str>(dbl_id()))
+}
+
+fn view_id() -> egui::Id {
+    egui::Id::new("ddc.plan.dbl_view")
+}
+
+/// Plan: a double click on the mark of a section or elevation asks the shell for that view.
+pub fn request_view(ctx: &egui::Context, id: i64) {
+    ctx.data_mut(|d| d.insert_temp(view_id(), id));
+}
+
+/// Shell frame: the view a double click asked for.
+pub fn take_view(ctx: &egui::Context) -> Option<i64> {
+    ctx.data_mut(|d| d.remove_temp::<i64>(view_id()))
 }
 
 #[cfg(test)]

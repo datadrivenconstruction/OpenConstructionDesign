@@ -242,6 +242,7 @@ impl Model {
                 let mut ids: Vec<i64> = want.iter().filter(|w| w.0 == table).map(|w| w.1).collect();
                 ids.sort_unstable();
                 for id in ids {
+                    crate::tick::step("purge", n, want.len())?;
                     inv = inv.restore(db, table, "id", id)?;
                     for (ct, col) in owned(table) {
                         // a lazily made table that is not there holds nothing

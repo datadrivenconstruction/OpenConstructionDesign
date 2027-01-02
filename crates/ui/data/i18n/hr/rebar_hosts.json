@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Ploča",
  "rebar_hosts.kind.footing": "Temelj",
  "rebar_hosts.kind.raft": "Temeljna ploča",
+ "rebar_hosts.kind.strip_footing": "Trakasti temelj",
  "rebar_hosts.n.column": {
   "one": "# stup",
   "few": "# stupa",
@@ -36,6 +37,11 @@
   "one": "# temeljna ploča",
   "few": "# temeljne ploče",
   "other": "# temeljnih ploča"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# trakasti temelj",
+  "few": "# trakasta temelja",
+  "other": "# trakastih temelja"
  },
  "rebar_hosts.mixed_note": "Stupovi i grede primaju šipke i spone; zidovi, ploče i temelji primaju mrežu. Za dodavanje armature odaberite jednu skupinu.",
  "rebar_hosts.why.mixed": "Odabir miješa stupove ili grede sa zidovima, pločama ili temeljima. Odaberite jednu skupinu.",

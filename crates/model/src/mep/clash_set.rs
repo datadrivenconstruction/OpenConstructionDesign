@@ -206,6 +206,9 @@ pub(super) fn net_bodies(net: &MepNetwork, grow: f64, pick: impl Fn(i64) -> bool
             }
         }
     }
+    for t in net.tapers.iter().filter(|t| pick(t.run)) {
+        by.entry(t.run).or_default().push((super::taper_body(t, grow.max(0.0)), 1.0));
+    }
     by.into_iter().map(|(r, p)| (r, Body::new(p))).collect()
 }
 

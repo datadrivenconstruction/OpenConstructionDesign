@@ -9,7 +9,7 @@ use ddc_model::{LockHolder, ProjectLock};
 use egui::{self, RichText};
 
 use super::save_fail::Again;
-use super::{file_name, h_save_copy, right_to_left, start_open, start_save, Notice, Pending};
+use super::{file_name, h_save_copy, right_to_left, shared, start_open, start_save, Notice, Pending};
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 
@@ -41,6 +41,7 @@ pub(super) fn notice(a: &EditorApp, path: &Path, again: Option<Again>) -> Option
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Act {
     ReadOnly,
+    OwnCopy,
     /// Asks the second question.
     Ask,
     TakeOver,
@@ -49,9 +50,10 @@ pub(super) enum Act {
 
 pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, o: OtherComputer) {
     let (c, th) = (&a.sh.cat, &a.sh.theme);
-    let name = file_name(&o.path);
-    let args = [("name", name.as_str()), ("host", o.holder.host.as_str())];
+    let (name, who) = (file_name(&o.path), o.holder.who());
+    let args = [("name", name.as_str()), ("host", who.as_str())];
     let mut act = None;
+    let own_copy = !o.sure && o.again.is_none() && !shared::bringing(a);
     let key = if o.sure { "project.take_over" } else { "project.locked_other" };
     let m = kit::modal_dialog(key, ctx, |ui| {
         ui.set_width(ddc_ui::theme::layout::DIALOG_FORM);
@@ -67,6 +69,9 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, o: OtherComputer) {
         }
         ui.label(RichText::new(text).color(th.c("text.secondary")));
         ui.add_space(ddc_ui::theme::space::SM);
+        if own_copy && shared::offer(ui, c, th) {
+            act = Some(Act::OwnCopy);
+        }
         right_to_left(ui, |ui| {
             if o.sure {
                 if kit::confirm_danger_button(ui, c.t("project.btn.take_over"), true).clicked() {
@@ -94,8 +99,9 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, o: OtherComputer) {
 
 pub(super) fn run(a: &mut EditorApp, act: Act, mut o: OtherComputer) {
     match act {
-        Act::Close => {}
+        Act::Close => a.project_ui.then = None,
         Act::ReadOnly => start_open(a, o.path, true),
+        Act::OwnCopy => shared::ask_copy(a, o.path),
         Act::Ask => {
             o.sure = true;
             a.project_ui.notice = Some(Notice::OtherComputer(o));
@@ -107,6 +113,7 @@ pub(super) fn run(a: &mut EditorApp, act: Act, mut o: OtherComputer) {
                 let title = a.sh.cat.t("project.locked.title");
                 let body = a.sh.cat.tf("project.take_over.failed", &[("name", name.as_str())]);
                 a.project_ui.notice = Some(Notice::Plain { title, body });
+                a.project_ui.then = None;
                 return;
             }
             match o.again {

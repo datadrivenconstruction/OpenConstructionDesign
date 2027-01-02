@@ -1,0 +1,10 @@
+{
+ "lock_name.ask": "Vis kolleger, hvem der har filen åben?",
+ "lock_name.note": "Alle med adgang til mappen kan læse navnet.",
+ "lock_name.show": "Vis",
+ "lock_name.hide": "Vis ikke",
+ "lock_name.field": "Dit navn",
+ "settings.lock_name": "Navn i delte mapper",
+ "settings.lock_name_desc": "Kolleger ser, hvem der har et projekt åbent. Navnet står ved siden af projektfilen, så længe den er åben; alle med adgang til mappen kan læse det. Uden det ser de kun computerens navn.",
+ "settings.lock_name_on": "Vis mit navn"
+}

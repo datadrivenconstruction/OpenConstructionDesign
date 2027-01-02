@@ -98,6 +98,108 @@ pub(super) fn advise(c: &Core, tool: &str, args: &J) -> Option<Repair> {
     Some(Repair { hint: d.hints.join("; "), args })
 }
 
+/// The same for every other tool, and for what [`advise`] does not look at: a level or an element
+/// that is not there, and lengths in another unit. `why` is only asked whether it is about a level.
+pub(super) fn elsewhere(c: &Core, tool: &str, args: &J, why: &str, edits: bool) -> Option<Repair> {
+    let mut hints: Vec<String> = vec![];
+    let mut call = args.clone();
+    let (mut changed, mut open) = (false, false);
+    // a type and a new element of `create_elements` have words of their own
+    if tool != "create_elements" {
+        if why.to_lowercase().contains("level") {
+            let real = c.ed.levels().into_iter().map(|l| (l.0, l.1));
+            let all: Vec<(i64, String)> = real.chain(create_more::planned_levels(c)).collect();
+            for key in ["level", "top_level", "to_level"] {
+                if !(args[key].is_i64() || args[key].is_string()) || tools_write::level_of(c, args, key, 0).is_ok() {
+                    continue;
+                }
+                let names: Vec<String> = all.iter().map(|l| l.1.clone()).collect();
+                let list: Vec<String> = all.iter().map(|l| format!("level:{} {}", l.0, fmt::text(&l.1))).collect();
+                hints.push(format!("{key}: one of {}", words(&list)));
+                match args[key].as_str().and_then(|g| nearest(g, &names)) {
+                    Some(n) => {
+                        call[key] = json!(n);
+                        changed = true;
+                    }
+                    None => open = true,
+                }
+            }
+        }
+        for said in missing_refs(c, args) {
+            hints.push(said);
+            open = true;
+        }
+    }
+    let unit = match tool {
+        "create_elements" => super::said::unit_in_text(args),
+        _ => None,
+    };
+    if let Some(u) = unit.or_else(|| super::said::units_warning(args).filter(|_| edits)) {
+        hints.push(u);
+        open = true;
+    }
+    if hints.is_empty() {
+        return None;
+    }
+    let args = if changed && !open { sendable(call) } else { None };
+    Some(Repair { hint: hints.join("; "), args })
+}
+
+/// References of the call to elements that are not in the project: how many of the kind there are,
+/// and the kinds that do have this number.
+fn missing_refs(c: &Core, args: &J) -> Vec<String> {
+    fn gather(v: &J, named: bool, out: &mut Vec<String>) {
+        const KEYS: [&str; 9] = ["ref", "refs", "element", "elements", "target", "host", "hosts", "wall", "walls"];
+        match v {
+            J::String(s) if named && !out.contains(s) => out.push(s.clone()),
+            J::Array(a) => a.iter().for_each(|x| gather(x, named, out)),
+            J::Object(o) => o.iter().for_each(|(k, x)| gather(x, KEYS.contains(&k.as_str()), out)),
+            _ => {}
+        }
+    }
+    let mut said = vec![];
+    gather(args, false, &mut said);
+    let all = rows::listed_light(&c.ed);
+    let mut out = vec![];
+    for s in &said {
+        let Ok(r) = ElRef::parse(s) else { continue };
+        let (IdOrNew::Id(id), Some(cat)) = (&r.id, norm_cat(&r.cat)) else { continue };
+        let table = super::sets::table_of(cat);
+        if table.is_empty() {
+            continue;
+        }
+        let mut same = all.iter().filter(|x| rows::key_of(x).table() == table).peekable();
+        // a kind these rows do not list is not judged
+        if same.peek().is_none() && row_of(c, &r, table).is_some() || same.any(|x| x.id() == *id) {
+            continue;
+        }
+        // doors and windows share a table: only the kind that was named is counted
+        let n = all.iter().filter(|x| x.cat == cat || (cat == table && rows::key_of(x).table() == table)).count();
+        let mut other: Vec<String> = all.iter().filter(|x| x.id() == *id).map(|x| format!("{}:{id}", x.cat)).collect();
+        other.truncate(3);
+        let has = if other.is_empty() { String::new() } else { format!(", the number {id} belongs to {}", other.join(", ")) };
+        out.push(format!("{} is not in the project ({n} of {cat} are{has}): take references from {}", fmt::text(s), rows_call(cat)));
+        if out.len() == ITEMS {
+            break;
+        }
+    }
+    out
+}
+
+/// The call that lists every element of a category, as it is to be sent.
+pub(super) fn rows_call(cat: &str) -> String {
+    let filter = if crate::query::cat_word(cat) == Some(cat) {
+        cat.to_string()
+    } else if cat == "imported" || rows::MORE_TABLES.contains(&cat) {
+        format!("category={cat}")
+    } else if cat == "level" {
+        return "list_levels {}".to_string();
+    } else {
+        return "query_elements".to_string();
+    };
+    format!("query_elements {}", json!({ "filter": filter }))
+}
+
 fn level(c: &Core, d: &mut Draft, i: usize, o: &J) {
     for key in ["level", "top_level"] {
         if o[key].is_null() || tools_write::level_of(c, o, key, 0).is_ok() {
@@ -345,3 +447,7 @@ mod tests {
         assert!((t - 4.0).abs() < 1e-9 && (off - 3.0).abs() < 1e-9);
     }
 }
+
+#[cfg(test)]
+#[path = "hint_calls_tests.rs"]
+mod hint_calls_tests;

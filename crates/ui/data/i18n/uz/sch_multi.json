@@ -47,7 +47,7 @@
  "schm.ui.draft_empty": "Hech narsa tayyorlanmagan. Qatorni tanlang, ustunni tanlang va qiymat kiriting.",
  "schm.ui.apply": "Qo'llash",
  "schm.ui.nothing": "Qo'llash uchun o'zgarishlar yo'q",
- "schm.ui.discard": "Bekor qilish",
+ "schm.ui.discard": "Tashlab yuborish",
  "schm.ui.export": "XLSXga eksport…",
  "schm.ui.import": "XLSX dan import…",
  "schm.ui.applied": "{n} ta katak bitta bekor qilish qadami sifatida qo'llandi",

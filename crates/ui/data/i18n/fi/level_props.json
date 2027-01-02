@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Mitattu ylempään tasoon {name}.",
  "level_props.level.plan_sheet": "Luo pohjapiirustusarkki",
  "level_props.level.plan_sheet_tip": "Sijoittaa uuden tason pohjapiirustuksen omalle arkilleen. Yksi kumoaminen poistaa molemmat.",
+ "level_props.level.copy": "Kopioi, mitä on tasolla {name}",
  "level_props.sheets.pick": "Valitse vähintään yksi taso"
 }

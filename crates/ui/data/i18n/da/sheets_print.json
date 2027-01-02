@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Afbryd",
  "sheets.print.build_stopped": "Sidegenerering stoppet",
  "sheets.print.retry": "Opret igen",
- "sheets.print.build_failed": "Forhåndsvisningen kunne ikke oprettes"
+ "sheets.print.build_failed": "Forhåndsvisningen kunne ikke oprettes",
+ "sheets.print.not_to_scale": "Ikke i målestok",
+ "sheets.print.fitted": "Tilpasset {paper} til {pct} %: målestokkene på tegningerne kan ikke måles på dette print.",
+ "sheets.print.tiles": "Behold 100 %, del over flere sider",
+ "sheets.print.tiled": "Ved 100 %: {n} sider {paper} med {mm} mm overlap.",
+ "sheets.print.own_paper": "Print på tegningens papir",
+ "sheets.print.ink": "Farver",
+ "sheets.print.ink_grey": "Gråtoner",
+ "sheets.print.ink_black": "Sort-hvid"
 }

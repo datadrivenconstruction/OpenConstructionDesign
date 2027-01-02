@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Ligne {row} : la partie de dessin {part} n'existe pas",
  "dwg_layers.err.value": "{part} : le nom, la couleur ou l'épaisseur est illisible",
  "cmd.view.dwg_layers": "Calques DWG…",
- "cmd.view.dwg_layers.desc": "Définit le nom de calque et l’épaisseur de ligne de chaque partie d’un dessin DWG."
+ "cmd.view.dwg_layers.desc": "Définit le nom de calque et l’épaisseur de ligne de chaque partie d’un dessin DWG.",
+ "dwg_layers.by_category": "Par catégorie",
+ "dwg_layers.by_category_note": "Un nom vide garde le calque de la partie du dessin. Les remplissages gris gardent ici leur teinte.",
+ "dwg_layers.col.category": "Catégorie",
+ "dwg_layers.band.cut": "{category}, en coupe",
+ "dwg_layers.band.view": "{category}, en vue",
+ "dwg_layers.presets": "Tables prêtes :",
+ "dwg_layers.preset.category": "Par catégorie",
+ "dwg_layers.preset.weight": "Par épaisseur de ligne",
+ "dwg_layers.links_left": "Les modèles liés ne sont pas écrits dans le DWG, ni comme géométrie ni comme références : {names}"
 }

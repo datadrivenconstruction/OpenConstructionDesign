@@ -17,7 +17,7 @@
  "agent_draft.card.apply.desc": "নির্বাচিত অপারেশনগুলো মডেলে এক পূর্বাবস্থা ধাপে লেখে।",
  "agent_draft.card.recheck": "আবার যাচাই",
  "agent_draft.card.recheck.desc": "মডেলের এখনকার অবস্থার সঙ্গে ড্রাফট আবার মেলায়।",
- "agent_draft.card.discard": "বাতিল",
+ "agent_draft.card.discard": "বাদ দিন",
  "agent_draft.card.discard.desc": "পুরো ড্রাফট বাদ দেয়। মডেল বদলায় না।",
  "agent_draft.applied": "এজেন্টের ড্রাফট এক পূর্বাবস্থা ধাপে প্রয়োগ হয়েছে",
  "agent_draft.discarded": "এজেন্টের ড্রাফট বাদ দেওয়া হয়েছে; মডেল অপরিবর্তিত",

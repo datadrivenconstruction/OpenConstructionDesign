@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "تجزیهٔ فایل",
  "job.stage.check": "بررسی پروژه",
+ "job.stage.requant": "محاسبهٔ دوبارهٔ مقادیر",
  "job.stage.done": "تمام شد",
  "job.kind.wall": "دیوارها",
  "job.kind.opening": "درها و پنجره‌ها",

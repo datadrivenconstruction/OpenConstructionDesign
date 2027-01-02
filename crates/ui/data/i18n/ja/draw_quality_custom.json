@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "適用しますか、それとも破棄しますか？",
  "draw_quality.halftone": "{category} の網掛け",
  "draw_quality.styles.name": "線のスタイル",
- "draw_quality.styles.other_level": "レベル {level} の未保存のスタイル編集: このレベルを編集するには適用または元に戻してください。"
+ "draw_quality.styles.other_level": "レベル {level} の未保存のスタイル編集: このレベルを編集するには適用または元に戻してください。",
+ "draw_quality.range.other_level": "レベル {level} のビュー範囲は未保存です。このレベルを編集するには適用するか元に戻してください。"
 }

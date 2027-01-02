@@ -627,7 +627,8 @@ impl RuleFindings {
         }
         let scope = CheckScope::Elements(els);
         let mut found: Vec<Finding> = vec![];
-        for r in rules.iter().filter(|r| !r.heavy() && !r.finished_only()) {
+        // a stair the plan leaves under a floor is said on the card and to the agent too
+        for r in rules.iter().filter(|r| !r.heavy() && (!r.finished_only() || r.id() == "stair_headroom_blocked")) {
             if r.run(m, &scope, &mut found).is_err() {
                 continue;
             }
@@ -648,6 +649,13 @@ impl RuleFindings {
     }
 
     pub fn finish(self) -> Vec<PlanIssue> {
+        let no_well: Vec<(ElKey, String)> = self
+            .kept
+            .iter()
+            .filter(|f| f.rule == "stair_headroom_blocked")
+            .filter_map(|f| f.elements.first())
+            .filter_map(|k| Some((k.clone(), super::exec::no_well(k.1)?)))
+            .collect();
         let mut out: Vec<PlanIssue> = self
             .kept
             .into_iter()
@@ -658,6 +666,11 @@ impl RuleFindings {
                 i
             })
             .collect();
+        for (stair, why) in no_well {
+            let mut i = issue(IssueLevel::Warn, None, Some(stair), "tool.stair.no_well", vec![why]);
+            i.names = vec!["why"];
+            out.push(i);
+        }
         if self.more > 0 {
             out.push(issue(
                 IssueLevel::Warn,
@@ -829,6 +842,9 @@ pub fn conflict_words(c: &str) -> (&'static str, Vec<String>) {
     if super::services::is_out_of_date(c) {
         return ("ai.issue.layout_old", vec![]);
     }
+    if let Some(said) = super::access::said(c) {
+        return ("ai.issue.conflict", vec![said]);
+    }
     let Some(rest) = c.strip_prefix("no family ") else {
         return ("ai.issue.conflict", vec![c.to_string()]);
     };
@@ -894,7 +910,23 @@ pub fn mass_delete_of(m: &Model, t: &Tally) -> Option<MassDelete> {
             ((now.max(0) as usize + gone).saturating_sub(made), gone)
         })
         .collect();
-    mass_of(&per)
+    mass_of(&per).or_else(|| annotations_gone(m, t))
+}
+
+/// Dimensions and tags, and types and families, are each judged by a count of their own, apart
+/// from the built elements.
+fn annotations_gone(m: &Model, t: &Tally) -> Option<MassDelete> {
+    let gone_of = |tables: &[&str]| {
+        let (mut before, mut gone) = (0usize, 0usize);
+        for table in tables {
+            let (g, made) = t.per.get(*table).copied().unwrap_or((0, 0));
+            let now: i64 = m.sql().query_row(&format!("SELECT count(*) FROM \"{table}\""), [], |r| r.get(0)).unwrap_or(0);
+            before += (now.max(0) as usize + g).saturating_sub(made);
+            gone += g;
+        }
+        (gone > MASS_MIN.max(before * MASS_CATEGORY_PERCENT / 100)).then_some(MassDelete { n: gone, of: before, wipe: false })
+    };
+    gone_of(&["dim"]).or_else(|| gone_of(&ddc_model::PURGE_TABLES))
 }
 
 /// The size of a plan read in pages, counted as [`PlanSize::of`] counts one card (an element's
@@ -908,6 +940,21 @@ pub struct Tally {
 }
 
 impl Tally {
+    /// `(deleted, created)` per element table, counted elsewhere.
+    pub fn of_counts(per: HashMap<String, (usize, usize)>) -> Tally {
+        let mut t = Tally { per, ..Tally::default() };
+        t.size.deleted = t.per.values().map(|c| c.0).sum();
+        t.size.created = t.per.values().map(|c| c.1).sum();
+        t
+    }
+
+    /// Every element deleted or created; one that was remade under its id is given twice.
+    pub fn keys(&self) -> impl Iterator<Item = (&ElKey, RowKind)> {
+        self.seen.iter().flat_map(|(k, bits)| {
+            [(4, RowKind::Deleted), (1, RowKind::Created)].into_iter().filter(move |b| bits & b.0 != 0).map(move |b| (k, b.1))
+        })
+    }
+
     pub fn add(&mut self, diff: &[ElemDiff]) {
         for e in diff {
             let bit = match e.kind {
@@ -1024,6 +1071,31 @@ pub fn qty_deltas(m: &Model, base: &Baseline) -> Result<Vec<QtyDelta>, Error> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_stair_left_under_a_floor_is_on_the_plan() {
+        use ddc_model::{LayerSpec, Model, RowKind, SlabSpec, StairSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let l1 = m.add_level("L1", 0.0).unwrap();
+        let l2 = m.add_level("L2", 3.0).unwrap();
+        let t = m.add_slab_type("S200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let ring = vec![(-1.0, -1.0), (9.0, -1.0), (9.0, 9.0), (-1.0, 9.0)];
+        m.add_slab(&SlabSpec { level: l2, slab_type: t, offset: 0.0, outer: ring, holes: vec![] }).unwrap();
+        let id = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+        let key = ("stair".to_string(), id);
+        let diff = [super::ElemDiff { key, kind: RowKind::Created, item: None, level: None, label: String::new(), cells: vec![] }];
+        let told = |m: &Model| {
+            let found = super::rule_issues(m, &crate::ai::plan::all_rules(&[]), &diff);
+            found.iter().any(|i| i.text_key == "ai.check.stair_headroom_blocked")
+        };
+        assert!(told(&m));
+        crate::ai::exec::note_no_well(id, Some("the floor is locked".to_string()));
+        let found = super::rule_issues(&m, &crate::ai::plan::all_rules(&[]), &diff);
+        assert!(found.iter().any(|i| i.text_key == "tool.stair.no_well" && i.args == ["the floor is locked"]));
+        crate::ai::exec::note_no_well(id, None);
+        m.cut_stair_well(id, ddc_model::WELL_MARGIN).unwrap();
+        assert!(!told(&m));
+    }
+
     /// A check text that names its slots keeps the names on the plan issue made from it.
     #[test]
     fn a_named_finding_keeps_its_slots_on_the_plan_issue() {
@@ -1588,6 +1660,17 @@ mod tests {
         let many: Vec<(usize, usize)> = (0..12).map(|_| (400, 50)).collect();
         assert_eq!(mass_of(&many).map(|d| d.n), Some(600));
         assert_eq!(mass_of(&[(100, 0)]), None);
+    }
+
+    #[test]
+    fn many_dimensions_deleted_are_asked_about_like_elements() {
+        let m = Model::open(":memory:").unwrap();
+        let gone = |n: i64| (1..=n).map(|i| elem("dim", i, RowKind::Deleted)).collect::<Vec<_>>();
+        assert_eq!(mass_delete(&m, &gone(MASS_MIN as i64)), None);
+        let n = MASS_MIN + 1;
+        assert_eq!(mass_delete(&m, &gone(n as i64)), Some(MassDelete { n, of: n, wipe: false }));
+        assert_eq!(mass_issues(&m, &gone(n as i64), false).len(), 1);
+        assert!(mass_issues(&m, &gone(n as i64), true).is_empty(), "Allow large lifts it");
     }
 
     #[test]

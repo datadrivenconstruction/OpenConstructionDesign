@@ -92,6 +92,9 @@ pub(crate) struct Probe {
     pub hscrolls: Vec<egui::Rect>,
     /// Vertical bars the kit scroll areas drew because their content is taller (`ui_kit::mark_scroll`).
     pub scroll_bars: Vec<egui::Rect>,
+    /// Controls a footer stuck to the edge of its dialog lies over, by id: the top of that footer,
+    /// where what shows of the control ends.
+    pub under: std::collections::HashMap<u64, f32>,
 }
 
 /// One painted galley of the last frame.
@@ -290,6 +293,7 @@ pub(crate) fn pass_on(
         ctx.data_mut(|d| d.remove::<Vec<egui::Rect>>(crate::ui_kit::scroll_viewport_id()));
         ctx.data_mut(|d| d.remove::<Vec<egui::Rect>>(crate::ui_kit::hscroll_viewport_id()));
         ctx.data_mut(|d| d.remove::<Vec<egui::Rect>>(crate::ui_kit::scroll_bar_id()));
+        ctx.data_mut(|d| d.remove::<Vec<egui::Id>>(crate::ui_kit::dialog::footer_cover_id()));
         let out = ctx.run(raw, |ctx| {
             let _ = th.apply(ctx);
             frame(ctx);
@@ -315,6 +319,24 @@ pub(crate) fn pass_on(
                 r.min + egui::vec2(f32::from(m.left), f32::from(m.top)),
                 r.max - egui::vec2(f32::from(m.right), f32::from(m.bottom)),
             )
+        });
+        let covers = ctx
+            .data(|d| d.get_temp::<Vec<egui::Id>>(crate::ui_kit::dialog::footer_cover_id()))
+            .unwrap_or_default();
+        seen.under = ctx.viewport(|v| {
+            let w = &v.prev_pass.widgets;
+            let mut under = std::collections::HashMap::new();
+            for l in w.layer_ids() {
+                // back to front: the footer lies over the widgets before it, not over its buttons
+                let all: Vec<&egui::WidgetRect> = w.get_layer(l).collect();
+                for (i, foot) in all.iter().enumerate().filter(|(_, r)| covers.contains(&r.id)) {
+                    for r in all[..i].iter().filter(|r| r.rect.intersects(foot.rect)) {
+                        let top = under.entry(r.id.value()).or_insert(f32::INFINITY);
+                        *top = top.min(foot.rect.top());
+                    }
+                }
+            }
+            under
         });
         // widgets whose interact rect (the rect within its clip) is empty, by accessibility id
         let gone: std::collections::HashSet<u64> = ctx.viewport(|v| {
@@ -571,6 +593,11 @@ pub(crate) fn row_faults(p: &Probe, all_text: bool) -> Vec<String> {
         if p.covered.get(i).is_some_and(|c| *c) {
             continue;
         }
+        // scrolled under the footer of the window: the text there is the footer's own
+        let foot = p.under.get(&c.id).copied().unwrap_or(f32::INFINITY);
+        if r.center().y >= foot {
+            continue;
+        }
         if !(field || line_ctl) || r.height() > MAX_ROW_H || c.clipped_out {
             continue;
         }
@@ -582,7 +609,7 @@ pub(crate) fn row_faults(p: &Probe, all_text: bool) -> Vec<String> {
         // the control's line; a box with no text is read at its middle
         let own = p.lines.iter().find(|l| {
             let inside = r.expand(1.0).contains_rect(l.rect);
-            l.rows == 1 && shown(l) && same_clip_or_inside(l, clip) && inside
+            l.rows == 1 && l.mid < foot && shown(l) && same_clip_or_inside(l, clip) && inside
         });
         let line_y = own.map_or(r.center().y, |l| l.mid);
         if let Some(o) = own {
@@ -1037,6 +1064,22 @@ fn site_crs(lang: Lang) {
     );
 }
 
+/// The survey point window with two stored points: the longest form it has.
+fn survey_point(lang: Lang) {
+    let mut app = app_in(lang);
+    app.ed.topo.survey.open = true;
+    let pt = |at, real| ddc_model::SurveyPoint { name: "SP 1".into(), at, real };
+    let two = [
+        pt((0.0, 0.0, 0.0), (691_000.0, 5_335_000.0, 520.0)),
+        pt((40.0, 0.0, 0.0), (691_040.012, 5_335_000.0, 520.0)),
+    ];
+    let edit = ddc_model::GeoEdit { crs_code: Some("EPSG:25832".into()), ..Default::default() };
+    app.ed.model.set_survey(&two, &edit).unwrap();
+    app.ed.topo.survey.read = Some((12.0, 7.0, 0.0));
+    let p = probe("survey_point", |ctx| crate::topo::window::window(&mut app, ctx));
+    assert_contract(&format!("survey_point {lang:?}"), &p, false);
+}
+
 macro_rules! en_ru {
     ($run:expr, $en:ident, $ru:ident) => {
         #[test]
@@ -1084,6 +1127,7 @@ en_ru!(pointcloud_window, pointcloud_window_en, pointcloud_window_ru);
 en_ru!(country_values, country_values_en, country_values_ru);
 
 en_ru!(site_crs, site_crs_en, site_crs_ru);
+en_ru!(survey_point, survey_point_en, survey_point_ru);
 
 /// In a Properties-wide grid the standard "new" phase reads in full in the created
 /// list (it grows into the free part of its label cell).
@@ -2282,8 +2326,12 @@ fn probe_tells_a_cut_footer_from_a_scrolled_row() {
             ctx,
             |ui| {
                 if footer {
-                    ui.add_space(ui.available_height()); // design-lint: data (overflow probe)
-                    let _ = ui.button("Save"); // design-lint: widget (probe fixture)
+                    // a child of its own: the window neither grows nor scrolls to hold it
+                    let at = ui.max_rect().left_bottom() - egui::vec2(0.0, 6.0); // design-lint: data (overflow probe)
+                    let under = egui::Rect::from_min_size(at, egui::vec2(120.0, 40.0)); // design-lint: data (overflow probe)
+                    let mut foot = ui.new_child(egui::UiBuilder::new().max_rect(under));
+                    foot.set_clip_rect(ui.ctx().screen_rect());
+                    let _ = foot.button("Save"); // design-lint: widget (probe fixture)
                     return;
                 }
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -3337,6 +3385,7 @@ fn data_window(lang: Lang, which: &str) {
         scrolls: vec![],
         hscrolls: vec![],
         scroll_bars: vec![],
+        under: Default::default(),
     };
     assert_language(&tag, &chrome, lang);
     // footer: the quiet way out is always there, named in the dialog's language
@@ -4159,6 +4208,79 @@ fn kept_review(lang: Lang) {
 
 en_ru!(kept_review, kept_review_en, kept_review_ru);
 
+/// Somebody wrote the file meanwhile: four answers under the question, and Esc is Cancel.
+fn project_changed(lang: Lang) {
+    let cat = Catalog::new(lang);
+    let mut app = app_neutral(lang);
+    let mut first = true;
+    let p = probe_id(modal_id("project.changed"), |ctx| {
+        let _ = crate::project_ui::layout_changed(&mut app, ctx, first);
+        first = false;
+    });
+    let tag = format!("project.changed {lang:?}");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+    assert_narrow(&tag, &p);
+    for key in ["project.changed.merge", "cmd.file.save_as", "project.changed.beside", "project.btn.cancel"] {
+        button(&p, &tag, &cat.t(key));
+    }
+    let (mut first, mut open) = (true, true);
+    pressed(egui::Key::Escape, |ctx| {
+        open = crate::project_ui::layout_changed(&mut app, ctx, first);
+        first = false;
+    });
+    assert!(!open, "{tag}: Esc leaves the question up");
+}
+
+en_ru!(project_changed, project_changed_en, project_changed_ru);
+
+#[test]
+fn project_changed_on_a_small_screen() {
+    for lang in [Lang::En, Lang::De] {
+        crate::with_test_locale(lang, || {
+            let cat = Catalog::new(lang);
+            let mut app = app_neutral(lang);
+            let mut first = true;
+            let p = probe_on(modal_id("project.changed"), (1280.0, 720.0), |ctx| {
+                let _ = crate::project_ui::layout_changed(&mut app, ctx, first);
+                first = false;
+            });
+            let tag = format!("project.changed 1280 {lang:?}");
+            let title = cat.t("project.changed.title");
+            assert_card(&tag, &p, lang, Some(&cat.t("project.changed.merge")), Some(&title));
+            button(&p, &tag, &cat.t("project.btn.cancel"));
+        });
+    }
+}
+
+/// Which family to edit: long names and more of them than the window is high.
+#[test]
+fn params_pick_on_a_small_screen() {
+    use crate::shell::panels::browser::layout_params_pick;
+    let names: Vec<String> = (1..=30)
+        .map(|i| format!("Sliding window with two fixed side lights and a ventilation flap {i}"))
+        .collect();
+    for lang in [Lang::En, Lang::De] {
+        crate::with_test_locale(lang, || {
+            let cat = Catalog::new(lang);
+            let app = app_neutral(lang);
+            let p = probe_on(dialog_id("params_pick"), (1280.0, 720.0), |ctx| {
+                let _ = layout_params_pick(&app.ed, ctx, lang, names.clone());
+            });
+            let tag = format!("params_pick {lang:?}");
+            assert_card(&tag, &p, lang, None, Some(&cat.t("pe.which_family")));
+            button(&p, &tag, &cat.t("pe.cancel"));
+            let mut open = true;
+            pressed(egui::Key::Escape, |ctx| {
+                if open {
+                    open = layout_params_pick(&app.ed, ctx, lang, names.clone());
+                }
+            });
+            assert!(!open, "{tag}: Esc leaves the question up");
+        });
+    }
+}
+
 fn damaged_file(lang: Lang, prev: bool, snaps: bool) {
     let cat = Catalog::new(lang);
     let mut app = app_neutral(lang);
@@ -4333,6 +4455,33 @@ fn kept_work_ask(lang: Lang) {
 }
 
 en_ru!(kept_work_ask, kept_work_ask_en, kept_work_ask_ru);
+
+/// A damaged copy, or an old one of a newer page: Enter downloads it, Esc decides nothing.
+fn damaged_work_ask(lang: Lang) {
+    [false, true].into_iter().for_each(|newer| unreadable_work_ask(lang, newer));
+}
+
+fn unreadable_work_ask(lang: Lang, newer: bool) {
+    let cat = Catalog::new(lang);
+    use crate::web_keep::{ask_damaged, Answer};
+    let head = crate::web_keep::Head { name: Some("Office building".into()), ..crate::web_keep::sample() };
+    let kept: crate::web_keep::Stored = head.into();
+    let p = probe_id(modal_id("web_keep_damaged"), |ctx| {
+        ask_damaged(&cat, &kept, newer, false, ctx);
+    });
+    let tag = format!("web_keep_damaged {lang:?} newer {newer}");
+    assert_contract(&tag, &p, false);
+    assert_footer(&tag, &p, &[cat.t("complib.card.download"), cat.t("recover.later"), cat.t("web_keep.discard")]);
+    // Enter never deletes
+    let asks = [(false, egui::Key::Enter, Some(Answer::Download)), (false, egui::Key::Escape, None), (true, egui::Key::Enter, None)];
+    for (sure, key, want) in asks {
+        let mut got = None;
+        pressed(key, |ctx| got = got.or(ask_damaged(&cat, &kept, newer, sure, ctx)));
+        assert_eq!(got, want, "{tag}: {key:?}");
+    }
+}
+
+en_ru!(damaged_work_ask, damaged_work_ask_en, damaged_work_ask_ru);
 
 /// Default window sizes of the main screen; the Properties panel is about 300 points wide.
 const MAIN_SCREENS: [(f32, f32); 2] = [(1280.0, 720.0), (1600.0, 900.0)];
@@ -7049,29 +7198,21 @@ fn qa_settings_logo(lang: Lang) {
 
 en_ru!(qa_settings_logo, qa_settings_logo_en, qa_settings_logo_ru);
 
-/// A short page ends the window under its last row, no empty lower half; the search
+/// The window keeps one height on every page, so changing pages does not move it; the search
 /// text sits inside the field with room after the glyph, off the border.
 fn settings_short_page_fits(lang: Lang) {
     use crate::shell::settings_win::{layout_frame, AI_PAGE};
     let screen = (1280.0, 800.0);
     let mut app = app_neutral(lang);
     let hint = app.sh.cat.t("settings.search");
+    let tag = format!("settings pages {lang:?}");
+    let long = probe_on(modal_id("settings"), screen, |ctx| layout_frame(&mut app, ctx, 0, ""));
+    let long = long.inner.unwrap_or_else(|| panic!("{tag}: window not drawn"));
     let p = probe_on(modal_id("settings"), screen, |ctx| {
         layout_frame(&mut app, ctx, AI_PAGE, "")
     });
-    let tag = format!("settings short page {lang:?}");
     let win = p.inner.unwrap_or_else(|| panic!("{tag}: window not drawn"));
-    let low = p
-        .spans
-        .iter()
-        .map(|(_, r)| *r)
-        .chain(p.controls.iter().map(|c| c.rect))
-        .filter(|r| win.contains_rect(r.shrink(EPS)))
-        .map(|r| r.bottom())
-        .fold(win.top(), f32::max);
-    let row = app.sh.theme.d().row;
-    let empty = win.bottom() - low;
-    assert!(empty <= 2.0 * row, "{tag}: {empty} px empty under the page");
+    assert!((win.height() - long.height()).abs() <= EPS, "{tag}: {win:?} against {long:?}");
     let text = p.spans.iter().find(|(s, _)| *s == hint).map(|(_, r)| *r);
     let text = text.unwrap_or_else(|| panic!("{tag}: no search hint in {:?}", p.text));
     let field = p.controls.iter().map(|c| c.rect).find(|r| r.contains(text.center()));
@@ -7079,6 +7220,15 @@ fn settings_short_page_fits(lang: Lang) {
     let pad = ddc_ui::theme::space::LG;
     assert!(text.left() >= field.left() + pad - EPS, "{tag}: hint on the glyph");
     assert!(field.contains_rect(text.shrink(EPS)), "{tag}: hint {text:?} out of {field:?}");
+    assert!(!p.elided.contains(&hint), "{tag}: hint {hint:?} cut");
+}
+
+/// The longest search hints stand whole in the field of the settings window.
+#[test]
+fn settings_search_hint_is_whole_in_long_languages() {
+    for lang in [Lang::Fr, Lang::De, Lang::El] {
+        settings_short_page_fits(lang);
+    }
 }
 
 en_ru!(settings_short_page_fits, settings_short_page_fits_en, settings_short_page_fits_ru);
@@ -7216,11 +7366,13 @@ fn qa_recover(lang: Lang) {
     use crate::shell::recover_win::{layout_recover, Recover};
     use web_time::{Duration, SystemTime, UNIX_EPOCH};
     for (name, screen) in QA_SCREENS {
-        for n in [0usize, 3, 12] {
+        for (n, old) in [(0usize, false), (3, false), (12, false), (3, true)] {
             let mut a = app_neutral(lang);
             let now = SystemTime::now();
             let ms = now.duration_since(UNIX_EPOCH).unwrap().as_millis();
-            let snaps = (0..n)
+            let book = std::path::PathBuf::from(QA_BOOK.replace(".xlsx", ".ddc"));
+            let saved = Some(now - Duration::from_secs(if old { 30 } else { 3600 }));
+            let snaps: Vec<_> = (0..n)
                 .map(|i| ddc_model::SnapInfo {
                     path: std::path::PathBuf::from(format!("snap_{i}.ddc")),
                     ms: ms - (i as u128 + 1) * 90_000,
@@ -7228,14 +7380,21 @@ fn qa_recover(lang: Lang) {
                     damage: (i == 1).then(|| "integrity check failed".to_string()),
                 })
                 .collect();
+            let owner = |s: &ddc_model::SnapInfo| crate::shell::recover_old::Owner {
+                snap: s.path.clone(),
+                project: Some(book.clone()),
+                file_time: saved,
+            };
+            let owners = snaps.iter().filter(|_| old).map(owner).collect();
             a.recover = Some(Recover {
-                project: Some(std::path::PathBuf::from(QA_BOOK.replace(".xlsx", ".ddc"))),
-                file_time: Some(now - Duration::from_secs(3600)),
+                project: (!old).then(|| book.clone()),
+                file_time: saved,
+                old: owners,
                 snaps,
                 ..Recover::default()
             });
             let p = probe_on(modal_id("recover"), screen, |ctx| layout_recover(&mut a, ctx));
-            let tag = format!("recover {n} snapshots {name} {lang:?}");
+            let tag = format!("recover {n} snapshots old {old} {name} {lang:?}");
             let (restore, title) = (a.sh.cat.t("recover.restore"), a.sh.cat.t("recover.title"));
             assert_card(&tag, &p, lang, Some(&restore), Some(&title));
         }
@@ -8786,9 +8945,21 @@ fn status_bar_clicks(lang: Lang) {
             assert!(bar.contains_rect(*r), "{tag}: {s} {r:?} leaves the bar {bar:?}");
             assert!(r.height() >= 20.0 - EPS, "{tag}: {s} target {r:?} too small");
         }
-        for (salt, r) in rects.clone() {
+        // a message that came during the walk sends the first controls into the "more" menu: what
+        // stands at their old place is another control, they are clicked as rows below
+        let folded = |now: &[(&str, egui::Rect)], salt: &str| {
+            let gone = !now.iter().any(|x| x.0 == salt);
+            assert!(!gone || now.iter().any(|x| x.0 == "more"), "{tag}: {salt} lost in {now:?}");
+            gone
+        };
+        let mut skipped = vec![];
+        for (salt, _) in rects.clone() {
             let rects = sb_rects(&ctx);
-            let r = rects.iter().find(|x| x.0 == salt).map_or(r, |x| x.1);
+            if folded(&rects, salt) {
+                skipped.push(salt);
+                continue;
+            }
+            let r = rects.iter().find(|x| x.0 == salt).expect("on the bar").1;
             let menu = SB_MENUS.contains(&salt);
             let enabled = ctx.read_response(sb_id(salt)).is_some_and(|r| r.enabled());
             // the theme delays tooltips by half a second; frames advance by 1/60 s
@@ -8814,7 +8985,11 @@ fn status_bar_clicks(lang: Lang) {
                 }
             }
             assert!(settled, "{salt} {lang:?} {screen:?}: the bar never holds still: {aim:?}");
-            let r = aim.iter().find(|x| x.0 == salt).map_or(r, |x| x.1);
+            if folded(&aim, salt) {
+                skipped.push(salt);
+                continue;
+            }
+            let r = aim.iter().find(|x| x.0 == salt).expect("on the bar").1;
             for ev in sb_click(r.center()) {
                 run(&mut app, ev);
             }
@@ -8841,6 +9016,7 @@ fn status_bar_clicks(lang: Lang) {
                 "{tag}: menu open state; top {at:?}, areas {over:?}; aimed {r:?} in {aim:?}, now {:?}",
                 sb_rects(&ctx)
             );
+            assert_eq!(egui::Popup::is_any_open(&ctx), open, "{tag}: the menu of another control is open");
             if open {
                 let pr = egui::AreaState::load(&ctx, pid).expect("menu area").rect();
                 assert!(win.contains_rect(pr), "{tag}: menu {pr:?} leaves the window");
@@ -8868,8 +9044,13 @@ fn status_bar_clicks(lang: Lang) {
                 assert_eq!(sb_bar(&ctx), bar, "{tag}: the bar moved on close");
             }
         }
-        if more {
-            sb_overflow(&tag, &mut |ev| run(&mut app, ev), &ctx, bar, win);
+        let last = sb_rects(&ctx);
+        for salt in skipped {
+            assert!(folded(&last, salt), "{tag}: {salt} came back to the bar and was never clicked");
+        }
+        if last.iter().any(|x| x.0 == "more") {
+            let seen: Vec<&str> = rects.iter().map(|x| x.0).collect();
+            sb_overflow(&tag, &mut |ev| run(&mut app, ev), &ctx, bar, win, &seen);
         }
     }
 }
@@ -8882,6 +9063,7 @@ fn sb_overflow(
     ctx: &egui::Context,
     bar: egui::Rect,
     win: egui::Rect,
+    seen: &[&str],
 ) {
     let on_bar: Vec<&str> = sb_rects(ctx).iter().map(|x| x.0).collect();
     let hidden: Vec<&str> = SB_SALTS.into_iter().filter(|s| !on_bar.contains(s)).collect();
@@ -8898,7 +9080,8 @@ fn sb_overflow(
         run(vec![]);
         let Some(row) = ctx.read_response(row_id) else {
             // level, warnings and messages exist only in some states of the bar
-            assert!(!SB_ALWAYS.contains(&salt), "{tag}: {salt} is not in the more menu");
+            let lost = SB_ALWAYS.contains(&salt) || seen.contains(&salt);
+            assert!(!lost, "{tag}: {salt} is not in the more menu");
             // the menu is still open: the next click on "more" would close it
             run(vec![egui::Event::Key {
                 key: egui::Key::Escape,

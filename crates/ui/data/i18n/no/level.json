@@ -6,9 +6,10 @@
  "level.err_edit": "Etasje ikke endret: {e}",
  "level.edited": "Etasjen “{name}” endret",
  "level.edited_stale": "Etasjen “{name}” endret, visningen ikke oppdatert: {e}",
- "level.last": "Den siste etasjen kan ikke slettes",
+ "level.last": "Den siste etasjen kan ikke slettes. Legg til et annet nivå først.",
  "level.deleted": "Etasje slettet",
  "level.not_empty": "Etasjen er ikke tom: slett elementene først",
  "level.err_delete": "Etasje ikke slettet: {e}",
- "level.left_behind": "Ikke tilpasset den nye etasjehøyden: {list}"
+ "level.left_behind": "Ikke tilpasset den nye etasjehøyden: {list}",
+ "level.inserted": "Nivået «{name}» satt inn; nivåer hevet {h}: {n}"
 }

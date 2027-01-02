@@ -14,7 +14,7 @@ use ddc_geom::mep::route3d::{self as r3, Index, Obstacle, Pass, Routed, RoutedIn
 use crate::project::rules::rule;
 
 use super::equip;
-use super::layout::{Lay, SteelKind, DECK_T, STEEL_R, WALL};
+use super::layout::{Lay, SteelKind, DECK_T, REST, STEEL_R, WALL};
 use super::size::{self, ItemKind};
 use super::topo::Topo;
 use super::{End, EqKind, Equip, Line, Spot, Svc};
@@ -597,9 +597,18 @@ fn build(t: &Topo, lay: &Lay, raw: Raw) -> Piping {
 
 /// A vertical steel member from `z0` up through `x, y` keeps clear of every pipe but those of
 /// `skip`.
-fn rod_clear(segs: &[Seg], x: f64, y: f64, z0: f64, z1: f64, skip: Option<usize>) -> bool {
-    let (a, b) = (v3(x, y, z0), v3(x, y, z1));
-    segs.iter().filter(|s| Some(s.line) != skip).all(|s| r3::seg_seg_dist(a, b, s.a, s.b) >= s.env + STEEL_R - EPS)
+/// `head` is the end the run of line `own` rests on or hangs from. Another part of that line is
+/// a crossing like any other pipe, so only the bearing end is left out for it.
+fn rod_clear(segs: &[Seg], foot: V3, head: V3, own: Option<usize>) -> bool {
+    segs.iter().all(|s| {
+        let end = if Some(s.line) == own { short_of(head, foot) } else { head };
+        r3::seg_seg_dist(foot, end, s.a, s.b) >= s.env + STEEL_R - EPS
+    })
+}
+
+/// `head` drawn back by the member's half section towards `foot`.
+pub(super) fn short_of(head: V3, foot: V3) -> V3 {
+    head + (foot - head).normalized() * STEEL_R
 }
 
 fn supports(p: &mut Piping, lay: &Lay) {
@@ -641,11 +650,11 @@ fn supports(p: &mut Piping, lay: &Lay) {
             for &tz in &tiers {
                 let env = on.iter().filter(|s| (s.a.z - tz).abs() < ON).map(|s| s.env).fold(f64::NEG_INFINITY, f64::max);
                 if env.is_finite() {
-                    beams.push(tz - env - STEEL_R);
+                    beams.push(tz - env * (1.0 + REST) - STEEL_R);
                 }
             }
             let low = beams.iter().copied().fold(f64::INFINITY, f64::min);
-            let rods = rod_clear(&segs, x, y0, low, FAR, None) && rod_clear(&segs, x, y1, low, FAR, None);
+            let rods = [y0, y1].iter().all(|&y| rod_clear(&segs, v3(x, y, FAR), v3(x, y, low), None));
             let beams_ok = beams.iter().all(|&zb| {
                 let (a, b) = (v3(x, y0, zb), v3(x, y1, zb));
                 segs.iter().all(|s| r3::seg_seg_dist(a, b, s.a, s.b) >= s.env + STEEL_R - EPS)
@@ -702,9 +711,9 @@ fn supports(p: &mut Piping, lay: &Lay) {
                     .map(|f| s.a + (s.b - s.a) * f)
                     .find(|q| {
                         if kind == SupportKind::Hanger {
-                            rod_clear(&segs, q.x, q.y, q.z + s.env, FAR, Some(s.line))
+                            rod_clear(&segs, v3(q.x, q.y, FAR), v3(q.x, q.y, q.z + s.env), Some(s.line))
                         } else {
-                            rod_clear(&segs, q.x, q.y, 0.0, q.z - s.env, Some(s.line))
+                            rod_clear(&segs, v3(q.x, q.y, 0.0), v3(q.x, q.y, q.z - s.env * (1.0 + REST)), Some(s.line))
                         }
                     });
             }
@@ -717,6 +726,16 @@ fn supports(p: &mut Piping, lay: &Lay) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_post_does_not_pass_through_another_part_of_its_own_line() {
+        let seg = |a: V3, b: V3| Seg { line: 0, a, b, dn: 50, env: 0.05, stub: None };
+        let carried = seg(v3(0.0, 0.0, 1.0), v3(2.0, 0.0, 1.0));
+        let (foot, head) = (v3(1.0, 0.0, 0.0), v3(1.0, 0.0, 1.0 - 0.05 * (1.0 + REST)));
+        assert!(rod_clear(std::slice::from_ref(&carried), foot, head, Some(0)));
+        let below = seg(v3(1.0, -1.0, 0.5), v3(1.0, 1.0, 0.5));
+        assert!(!rod_clear(&[carried, below], foot, head, Some(0)));
+    }
 
     #[test]
     fn a_stub_on_a_falling_drain_is_split_at_its_reach() {

@@ -85,6 +85,7 @@
  "wprof.err.outside": "Points must stay between the wall's start and end.",
  "wprof.err.few": "The outline needs at least three points that enclose an area.",
  "wprof.err.cross": "The outline crosses itself. Move a point so the edges do not cross.",
+ "wprof.err.curved": "A niche cannot be cut into a curved wall yet. Remove the niche from the outline or keep the wall straight.",
  "wprof.err.model": "The profile was not applied: {e}",
  "why.what": "What it is",
  "why.what.text": "{what}, number {id}.",

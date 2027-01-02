@@ -5,7 +5,7 @@
  "phui.current": "Aktuell",
  "phui.current_tip": "Fas för nya element",
  "phui.delete_tip": "Ta bort: element flyttas till närliggande fas",
- "phui.delete_last": "Den sista fasen kan inte tas bort",
+ "phui.delete_last": "Den sista fasen kan inte tas bort. Lägg först till ett annat skede.",
  "phui.new_hint": "Ny fas",
  "phui.name_needed": "Ange ett fasnamn",
  "phui.add": "Lägg till",

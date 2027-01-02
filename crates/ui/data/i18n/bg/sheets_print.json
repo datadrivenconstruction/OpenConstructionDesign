@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Спиране",
  "sheets.print.build_stopped": "Изграждането на страницата е спряно",
  "sheets.print.retry": "Изграждане отново",
- "sheets.print.build_failed": "Прегледът не можа да бъде изграден"
+ "sheets.print.build_failed": "Прегледът не можа да бъде изграден",
+ "sheets.print.not_to_scale": "Не е в мащаб",
+ "sheets.print.fitted": "Побрано в {paper} при {pct} %: мащабите, записани на листовете, не могат да се измерват на този печат.",
+ "sheets.print.tiles": "Запазване на 100 % с разделяне на няколко страници",
+ "sheets.print.tiled": "При 100 %: {n} страници {paper} със застъпване {mm} мм.",
+ "sheets.print.own_paper": "Печат на хартията на листа",
+ "sheets.print.ink": "Цветове",
+ "sheets.print.ink_grey": "Нюанси на сивото",
+ "sheets.print.ink_black": "Черно-бяло"
 }

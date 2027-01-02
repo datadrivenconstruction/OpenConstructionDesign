@@ -53,7 +53,7 @@
  "issues.issue.created": "Мәселе жасалды: {title}",
  "issues.issue.open": "Ашық",
  "issues.issue.exists": "Бұл мәселе бұрын #{id} ретінде тіркелген.",
- "issues.issue.elems_gone": "Байланысқан элементтердің ешқайсысы осы модельде жоқ.",
+ "issues.issue.elems_gone": "Байланысқан элементтердің ешқайсысы осы модельде жоқ. Бұл дұрыс жоба екенін тексеріңіз.",
  "issues.bcf.import_title": "BCF импорты",
  "issues.bcf.export_title": "BCF экспорты",
  "issues.bcf.imported": "{n} мәселе импортталды (жаңа {created}, жаңартылған {updated}). Сәйкестендірілген элементтер: {matched}, табылмаған: {unmatched}.",

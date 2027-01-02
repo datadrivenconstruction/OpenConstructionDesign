@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "Kompromi terbaik",
  "ai.cmp.show": "Tampilkan",
  "ai.cmp.apply": "Terapkan",
- "ai.cmp.apply_unavailable": "Opsi ini belum dapat diterapkan",
+ "ai.cmp.apply_unavailable": "Opsi ini belum dapat diterapkan. Minta opsi baru.",
  "ai.tab.options": "Opsi",
  "ai.cmp.discard": "Buang",
  "ai.cmp.rejected": "Dibuang",

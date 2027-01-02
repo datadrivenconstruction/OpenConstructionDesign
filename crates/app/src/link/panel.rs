@@ -5,6 +5,7 @@
 //! connected. A connection keeps the project lock alive until it is closed. Network work runs on a
 //! worker thread; the window polls it.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -409,11 +410,21 @@ fn start_publish(a: &mut EditorApp) {
         return fail(a, &Fail::WrongProject);
     }
     let Some(uid) = a.erp.bond.as_ref().map(|b| b.uid) else { return };
-    let Some(s) = &a.erp.session else { return };
+    let Some(work) = a.erp.session.as_ref().map(|s| s.work.clone()) else { return };
+    // typed text and drawings not yet in the model go into the file as with Save
+    if !crate::project_ui::commit_typed(a) {
+        a.tell_not_saved();
+        return;
+    }
+    if let Err(e) = crate::drawing::store::begin_save(a) {
+        let t = a.sh.cat.tf("erp.err.save", &[("detail", &e)]);
+        say(a, Level::Error, t);
+        return;
+    }
     let file = match a.ed.project.path() {
         Some(p) if !a.ed.project.read_only() => p.to_path_buf(),
         // a project of an earlier link may lie there
-        _ => erp::free_file(&s.work, "model"),
+        _ => erp::free_file(&work, "model"),
     };
     let saved = if a.ed.project.path() != Some(file.as_path()) {
         a.ed.save_project_as(&file)
@@ -423,15 +434,17 @@ fn start_publish(a: &mut EditorApp) {
         Ok(())
     };
     if let Err(e) = saved {
-        let t = a.sh.cat.tf("erp.err.save", &[("detail", &e.to_string())]);
+        let t = a.sh.cat.tf("erp.err.save", &[("detail", &e.in_words())]);
         say(a, Level::Error, t);
         return;
     }
+    crate::drawing::store::saved(a);
     // a new or read-only project got its file in the work folder: still the linked one
     if let Some(b) = a.erp.bond.as_mut() {
         b.path = Some(file.clone());
     }
     let msg = Some(a.erp.message.trim().to_string()).filter(|m| !m.is_empty());
+    let Some(s) = &a.erp.session else { return };
     let job = match s.publish_job(&file, msg) {
         Ok(j) => j.only(uid),
         Err(e) => {
@@ -504,7 +517,7 @@ fn fail_text(c: &ddc_ui::i18n::Catalog, base: Option<&str>, f: &Fail) -> String 
         Fail::Queued(_) => c.t("erp.err.queued"),
         Fail::Already(v) => c.tf("erp.already", &[("n", &v.number.to_string())]),
         Fail::QueueConflict(_) => c.t("erp.err.queue_conflict"),
-        Fail::QueueRefused(e) => c.tf("erp_tab.queue_refused", &[("e", &e.to_string())]),
+        Fail::QueueRefused(e) => c.tf("erp_tab.queue_refused", &[("e", &e.in_words())]),
         Fail::Storing => c.t("erp_tab.storing"),
         Fail::Link(LinkError::NotFound(_)) => c.t("erp_tab.no_access"),
         Fail::Link(LinkError::Network(d)) => c.tf("erp.err.network", &[("detail", d)]),

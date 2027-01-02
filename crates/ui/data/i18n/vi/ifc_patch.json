@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "Phiên bản trước đã đọc khối lượng của tệp này sai đơn vị nên không được ghi: hãy nhập lại tệp",
  "ifc_patch.reason.no_export": "Phần tử mới này chưa có biểu diễn trong IFC. Hãy lưu dự án để giữ lại phần tử này",
  "ifc_patch.reason.new_kind": "Phần tử mới này chưa được ghi vào tệp nguồn. Hãy lưu dự án để giữ lại phần tử này, hoặc xuất dự án ra tệp IFC mới",
+ "ifc_patch.reason.circuits": "Mạch điện của tủ điện này đã được thay đổi hoặc xóa, tệp nguồn vẫn giữ cái cũ. Hãy lưu dự án để giữ lại thay đổi, hoặc xuất dự án ra tệp IFC mới",
+ "ifc_patch.reason.zone": "Vùng của phòng này đã được thay đổi, tệp nguồn không có thay đổi này. Hãy lưu dự án để giữ lại thay đổi, hoặc xuất dự án ra tệp IFC mới",
  "ifc_patch.reason.openings": "Lỗ mở hoặc cửa trời của phần tử này đã được thay đổi hoặc xóa, tệp nguồn vẫn giữ cái cũ. Hãy lưu dự án để giữ lại thay đổi, hoặc xuất dự án ra tệp IFC mới",
  "ifc_patch.reason.link": "Phần tử có trong tệp, nhưng liên kết tới vật liệu hoặc loại của nó không được ghi; nó được liệt kê là chưa ghi",
  "ifc_patch.drop": "Bỏ",

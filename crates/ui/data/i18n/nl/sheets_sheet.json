@@ -7,5 +7,15 @@
  "sheets.dup.none": "Open een blad om het te dupliceren",
  "sheets.dup.copy": "kopie",
  "cmd.view.sheet_duplicate.short": "Dupliceren met weergaven",
- "cmd.view.sheet_duplicate_title.short": "Titelblok dupliceren"
+ "cmd.view.sheet_duplicate_title.short": "Titelblok dupliceren",
+ "sheets.move.to": "Naar blad verplaatsen",
+ "sheets.move.done": "Verplaatst naar blad {number}",
+ "sheets.overlap": "Blad {number}: geen vrije ruimte, het overlapt wat er staat",
+ "sheets.split.sheets": "Naar nieuwe bladen",
+ "sheets.rev.also": "Andere bladen met deze revisie die mee worden hernoemd: {n}",
+ "sheets.rev.renamed": "Revisie hernoemd op {n} bladen. Maak ongedaan als ze al is verstuurd.",
+ "sheets.rev.left": "Ongewijzigd, daar volgt een latere revisie: {sheets}.",
+ "sheets.rev.shared": "Een wolk op een aanzicht dat met {sheets} wordt gedeeld, houdt zijn merk: dat blad heeft daaronder een eigen revisie.",
+ "sheets.print.markups": "Open opmerkingen",
+ "sheets.print.levels_missing": "Geen blad heeft een plattegrond van: {levels}"
 }

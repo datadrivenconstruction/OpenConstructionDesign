@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Drafting view \"{name}\" deleted",
  "drafting_view.err": "Drafting view: {e}",
  "drafting_view.name_taken": "A drafting view named \"{name}\" already exists",
- "drafting_view.name_empty": "The name cannot be empty",
+ "drafting_view.name_empty": "The name cannot be empty. Type a name.",
  "drafting_view.stale": "Done, but the view was not refreshed: {e}",
  "drafting_view.delete_ask": "Delete \"{name}\" and its {n} annotations?",
  "drafting_view.delete_yes": "Delete",

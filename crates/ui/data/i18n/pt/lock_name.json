@@ -1,0 +1,10 @@
+{
+ "lock_name.ask": "Mostrar aos colegas quem tem este ficheiro aberto?",
+ "lock_name.note": "Qualquer pessoa com acesso à pasta pode ler o nome.",
+ "lock_name.show": "Mostrar",
+ "lock_name.hide": "Não mostrar",
+ "lock_name.field": "O seu nome",
+ "settings.lock_name": "Nome em pastas partilhadas",
+ "settings.lock_name_desc": "Os colegas veem quem tem um projeto aberto. O nome fica escrito ao lado do ficheiro do projeto enquanto está aberto; qualquer pessoa com acesso à pasta pode lê-lo. Sem ele, veem apenas o nome do computador.",
+ "settings.lock_name_on": "Mostrar o meu nome"
+}

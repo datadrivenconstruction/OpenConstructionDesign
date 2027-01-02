@@ -11,5 +11,6 @@
  "text_style.bad_number": "Nhập số từ {min} đến {max}",
  "text_style.tip.next_ring": "Đóng đường viền này và bắt đầu đường khác trong cùng vùng",
  "text_style.tip.edit_text": "Sửa chữ ngay tại chỗ",
- "text_style.tip.add_leader": "Thêm đường dẫn cho chữ này"
+ "text_style.tip.add_leader": "Thêm đường dẫn cho chữ này",
+ "text_style.tip.drop_leader": "Xóa một đường dẫn của chữ này"
 }

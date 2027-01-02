@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "解析文件",
  "job.stage.check": "检查项目",
+ "job.stage.requant": "正在重新计算工程量",
  "job.stage.done": "完成",
  "job.kind.wall": "墙",
  "job.kind.opening": "门和窗",

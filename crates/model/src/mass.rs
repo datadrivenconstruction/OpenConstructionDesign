@@ -18,12 +18,22 @@ use std::rc::Rc;
 use serde_json::{json, Value};
 
 use crate::ops::Inv;
+use crate::phases::{PhaseIndex, PhaseStatus};
 use crate::structure::ColumnCut;
 use crate::{CurtainSpec, Error, GridLines, LineSections, Model, MullionSection, RoofKind};
 use crate::{RoofSpec, SlabSpec, WallSpec};
 
 mod pieces;
 pub use pieces::{CutPiece, CutPieces};
+
+/// A refusal the app says in the person's language: its message key and the engine's words.
+fn why(key: &'static str, en: impl Into<String>) -> Error {
+    crate::FieldErr::Form { key, en: en.into(), max: 0.0 }.into()
+}
+
+fn refuse<T>(key: &'static str, en: &str) -> Result<T, Error> {
+    Err(why(key, en))
+}
 
 fn invalid<T>(m: impl Into<String>) -> Result<T, Error> {
     Err(Error::Invalid(m.into()))
@@ -596,7 +606,14 @@ impl Form {
 
     fn eval_at(&mut self, next: &mut u32) -> Result<Body, Error> {
         let kind = self.kind();
-        let ge = move |e: gm::MassError| Error::Invalid(format!("{kind}: {e}"));
+        let ge = move |e: gm::MassError| -> Error {
+            let en = format!("{kind}: {e}");
+            match e {
+                gm::MassError::TooLarge { max, .. } => crate::FieldErr::Form { key: "status.mass.too_large", en, max }.into(),
+                gm::MassError::EmptyCavity => why("status.mass.nothing_left", en),
+                _ => Error::Invalid(en),
+            }
+        };
         if ddc_geom::cancel::requested() {
             return Err(Error::Cancelled);
         }
@@ -667,7 +684,7 @@ impl Form {
                     PLANAR_BOOLS.with(|c| c.set(c.get() + 1));
                 }
                 if out.is_empty() {
-                    return invalid("bool: result is empty");
+                    return refuse("status.mass.nothing_left", "bool: result is empty");
                 }
                 Ok(out)
             }
@@ -1537,7 +1554,17 @@ fn element_parts_in(
             .into_iter()
             .map(|(k, m)| (k, Body::from_mesh(&m, 0)))
             .collect(),
-        "wall" => wall_parts(db, id, bulk)?,
+        "wall" => {
+            let mut parts = wall_parts(db, id, bulk)?;
+            for c in crate::cuts::void_bodies(db, id)? {
+                for (_, b) in &mut parts {
+                    let fresh = b.max_tag() + 1;
+                    *b = b.subtract(&c.clone().retagged(fresh), TOL);
+                    not_stopped()?;
+                }
+            }
+            parts
+        }
         "curtain_wall" => mesh(crate::curtain::mesh_db(db, id)?),
         "col" | "beam" => mesh(bulk.member_mesh(db, member_kind(kind), id)?),
         "roof" => mesh(crate::roofs::mesh_db(db, id)?),
@@ -1603,6 +1630,8 @@ pub(crate) struct Bulk {
     shapes: crate::cuts::Shapes,
     /// A pass over many elements: every join is read once instead of a query per element.
     many: bool,
+    /// Bodies for the picture: `walls::level_walls_as`.
+    shown: bool,
 }
 
 /// Joined pair: winner, loser.
@@ -1642,11 +1671,15 @@ impl Bulk {
         Bulk { many: true, ..Bulk::default() }
     }
 
+    pub(crate) fn shown() -> Bulk {
+        Bulk { shown: true, ..Bulk::many() }
+    }
+
     pub(crate) fn level_walls(&mut self, db: &Connection, level: i64) -> Result<Rc<crate::walls::LevelWalls>, Error> {
         if let Some(l) = self.levels.get(&level) {
             return Ok(l.clone());
         }
-        let l = Rc::new(crate::walls::level_walls(db, level, elev(db, level)?)?);
+        let l = Rc::new(crate::walls::level_walls_as(db, level, elev(db, level)?, self.shown)?);
         self.levels.insert(level, l.clone());
         Ok(l)
     }
@@ -1976,6 +2009,22 @@ fn element_centroid(db: &Connection, kind: &str, id: i64) -> Result<Option<V2>, 
     Ok((r.len() >= 3).then(|| ring_centroid(&r)))
 }
 
+fn option_of(db: &Connection, kind: &str, id: i64) -> Result<Option<i64>, Error> {
+    Ok(db
+        .prepare_cached("SELECT option_id FROM option_member WHERE kind=?1 AND ref=?2")?
+        .query_row(params![kind, id], |r| r.get(0))
+        .optional()?)
+}
+
+fn inside(p: (f64, f64), ring: &[(f64, f64)]) -> bool {
+    let n = ring.len();
+    (0..n).fold(false, |odd, i| {
+        let (a, b) = (ring[i], ring[(i + 1) % n]);
+        let cut = (a.1 > p.1) != (b.1 > p.1) && p.0 < a.0 + (p.1 - a.1) / (b.1 - a.1) * (b.0 - a.0);
+        odd ^ cut
+    })
+}
+
 /// Elevation of the element's own level (face offsets are measured from it).
 fn host_elev(db: &Connection, kind: &str, id: i64) -> Result<f64, Error> {
     if !ELEMENT_TABLES.contains(&kind) {
@@ -2234,47 +2283,27 @@ fn sync_hosts(db: &Connection, mass: i64, mut inv: Inv) -> Result<Inv, Error> {
         .prepare_cached("SELECT kind,ref,sig FROM mass_host WHERE mass=?1")?
         .query_map([mass], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
         .collect::<Result<_, _>>()?;
-    // occupied islands per (kind, face, floor level): a slab and a roof share a top face
-    let mut taken: Vec<((String, u32, Option<i64>), Vec<usize>)> = vec![];
+    // occupied islands per (kind, face, floor level, option, phases): a slab and a roof share a top face
+    let mut taken: Vec<(_, Vec<usize>)> = vec![];
+    let phases = PhaseIndex::load(db)?;
     for h in hs {
         // a pinned element stays in place and does not fail the form or level edit
         if crate::groups::is_pinned_in(db, &h.kind, h.id)? {
             continue;
         }
-        let slot = (h.kind.clone(), h.face, h.floor_level);
-        let i = match taken.iter().position(|t| t.0 == slot) {
+        // elements of other options or phases share a face without competing for it
+        let when = phases.get(&h.kind, h.id);
+        let slot = (h.kind.clone(), h.face, h.floor_level, option_of(db, &h.kind, h.id)?, when.created, when.demolished);
+        let i = match taken.iter().position(|t| slot == t.0) {
             Some(i) => i,
             None => {
                 taken.push((slot, vec![]));
                 taken.len() - 1
             }
         };
-        let used = &mut taken[i].1;
+        let sig = sigs.iter().find(|x| x.0 == h.kind && x.1 == h.id).and_then(|x| x.2.clone());
         let ok;
-        (inv, ok) = match (h.floor_level, &body) {
-            (Some(l), Some(b)) if h.kind == "slab" => {
-                let isl = floor_rings(b, elev(db, l)?);
-                match pick_island(&isl, element_centroid(db, "slab", h.id)?, used) {
-                    Some(k) => {
-                        used.push(k);
-                        (set_slab(db, inv, h.id, None, &isl[k].0, &isl[k].1)?, true)
-                    }
-                    None => (inv, false),
-                }
-            }
-            (Some(_), _) => (inv, false),
-            (None, _) => {
-                let sig = sigs
-                    .iter()
-                    .find(|x| x.0 == h.kind && x.1 == h.id)
-                    .and_then(|x| x.2.clone());
-                let same = face_sig(&s.form, h.face).map(str::to_string) == sig || sig.is_none();
-                match faces.iter().find(|f| f.tag == h.face).filter(|_| same) {
-                    Some(f) => sync_face(db, inv, &h.kind, h.id, f, used)?,
-                    None => (inv, false),
-                }
-            }
-        };
+        (inv, ok) = sync_one(db, inv, &s.form, body.as_ref(), &faces, &h, sig, &mut taken[i].1)?;
         if ok == h.orphan {
             inv = inv.sql(
                 "UPDATE mass_host SET orphan=?1 WHERE kind=?2 AND ref=?3",
@@ -2287,6 +2316,90 @@ fn sync_hosts(db: &Connection, mass: i64, mut inv: Inv) -> Result<Inv, Error> {
         }
     }
     Ok(inv)
+}
+
+/// Moves one bound element to its face or level of the form; `false` when that is gone.
+#[allow(clippy::too_many_arguments)]
+fn sync_one(
+    db: &Connection,
+    inv: Inv,
+    form: &Form,
+    body: Option<&Body>,
+    faces: &[MassFace],
+    h: &MassHost,
+    sig: Option<String>,
+    used: &mut Vec<usize>,
+) -> Result<(Inv, bool), Error> {
+    Ok(match (h.floor_level, body) {
+        (Some(l), Some(b)) if h.kind == "slab" => {
+            let isl = floor_rings(b, elev(db, l)?);
+            match pick_island(&isl, element_centroid(db, "slab", h.id)?, used) {
+                Some(k) => {
+                    used.push(k);
+                    (set_slab(db, inv, h.id, None, &isl[k].0, &isl[k].1)?, true)
+                }
+                None => (inv, false),
+            }
+        }
+        (Some(_), _) => (inv, false),
+        (None, _) => {
+            let same = face_sig(form, h.face).map(str::to_string) == sig || sig.is_none();
+            match faces.iter().find(|f| f.tag == h.face).filter(|_| same) {
+                Some(f) => sync_face(db, inv, &h.kind, h.id, f, used)?,
+                None => (inv, false),
+            }
+        }
+    })
+}
+
+type Row = Vec<rusqlite::types::Value>;
+
+/// The stored values of an element and its outline rings, to see whether following the form
+/// would change it.
+fn element_shape(db: &Connection, kind: &str, id: i64) -> Result<(Row, Vec<Vec<Row>>), Error> {
+    let cols = |r: &rusqlite::Row, from: usize| -> rusqlite::Result<Row> {
+        (from..r.as_ref().column_count()).map(|i| r.get(i)).collect()
+    };
+    let row = db.query_row(&format!("SELECT * FROM {kind} WHERE id=?1"), [id], |r| cols(r, 0))?;
+    let sql = match kind {
+        "slab" => "SELECT ring,x,y FROM slab_vertex WHERE slab=?1 ORDER BY ring,idx",
+        "roof" => "SELECT 0,x,y,slope FROM roof_vertex WHERE roof=?1 ORDER BY idx",
+        _ => return Ok((row, vec![])),
+    };
+    let points: Vec<(i64, Row)> = db
+        .prepare_cached(sql)?
+        .query_map([id], |r| Ok((r.get(0)?, cols(r, 1)?)))?
+        .collect::<Result<_, _>>()?;
+    let mut rings: Vec<Vec<Row>> = vec![];
+    let mut last = None;
+    for (ring, p) in points {
+        if last != Some(ring) {
+            rings.push(vec![]);
+            last = Some(ring);
+        }
+        if let Some(r) = rings.last_mut() {
+            r.push(p);
+        }
+    }
+    Ok((row, rings))
+}
+
+fn same_row(a: &[rusqlite::types::Value], b: &[rusqlite::types::Value]) -> bool {
+    use rusqlite::types::Value::Real;
+    a.len() == b.len()
+        && a.iter().zip(b).all(|p| match p {
+            (Real(x), Real(y)) => (x - y).abs() < 1e-6,
+            (x, y) => x == y,
+        })
+}
+
+/// The same outline, wherever it starts and whichever way it runs.
+fn same_ring(a: &[Row], b: &[Row]) -> bool {
+    let n = a.len();
+    n == b.len()
+        && (n == 0
+            || (0..n).any(|k| (0..n).all(|i| same_row(&a[i], &b[(i + k) % n])))
+            || (0..n).any(|k| (0..n).all(|i| same_row(&a[i], &b[(k + n - i) % n]))))
 }
 
 /// All forms with bound elements (after level elevations change).
@@ -2463,6 +2576,8 @@ fn element_sig(db: &Connection, kind: &str, id: i64, shapes: &mut crate::cuts::S
              (SELECT level FROM wall WHERE id=?1)) ORDER BY id",
             "SELECT * FROM wall_type_layer ORDER BY wtype,pos",
             "SELECT * FROM opening_shape ORDER BY opening",
+            "SELECT * FROM wall_profile WHERE wall IN (SELECT id FROM wall WHERE level=\
+             (SELECT level FROM wall WHERE id=?1)) ORDER BY wall",
         ],
         "slab" => &[
             "SELECT * FROM slab WHERE id=?1",
@@ -2575,32 +2690,50 @@ fn levels_changed(db: &Connection) -> Result<bool, Error> {
     Ok(old.is_some())
 }
 
-/// What columns took out of one wall layer: those joined to the wall and the others.
+/// What columns took out of one layer: those joined to the wall or slab and the others.
 #[derive(Default)]
 struct ColumnPart {
     joined: f64,
     free: f64,
 }
 
-/// [`ColumnPart`] by wall and layer.
-struct WallColumns(BTreeMap<i64, BTreeMap<i64, ColumnPart>>);
+/// "wall" or "slab" of a stored kind.
+fn layered(kind: &str) -> &'static str {
+    if kind == "wall" { "wall" } else { "slab" }
+}
 
-impl WallColumns {
+/// (kind, wall or slab, column) of every join between them, whichever cuts.
+pub(crate) fn column_joins(db: &Connection) -> Result<HashSet<(&'static str, i64, i64)>, Error> {
+    let rows = db
+        .prepare(
+            "SELECT loser_kind, loser, winner FROM geom_join WHERE winner_kind='col' AND loser_kind IN ('wall','slab') \
+             UNION SELECT winner_kind, winner, loser FROM geom_join WHERE loser_kind='col' AND winner_kind IN ('wall','slab')",
+        )?
+        .query_map([], |r| Ok((layered(&r.get::<_, String>(0)?), r.get(1)?, r.get(2)?)))?
+        .collect::<Result<_, _>>()?;
+    Ok(rows)
+}
+
+/// [`ColumnPart`] by wall or slab and layer.
+struct HostColumns(BTreeMap<(&'static str, i64), BTreeMap<i64, ColumnPart>>);
+
+impl HostColumns {
     fn read(db: &Connection, taken: &[ColumnCut]) -> Result<Self, Error> {
-        let mut out: BTreeMap<i64, BTreeMap<i64, ColumnPart>> = BTreeMap::new();
+        let mut out: BTreeMap<(&'static str, i64), BTreeMap<i64, ColumnPart>> = BTreeMap::new();
         if taken.is_empty() {
             return Ok(Self(out));
         }
-        let pairs: HashSet<(i64, i64)> = db
-            .prepare(
-                "SELECT winner, loser FROM geom_join WHERE winner_kind='col' AND loser_kind='wall' \
-                 UNION SELECT loser, winner FROM geom_join WHERE winner_kind='wall' AND loser_kind='col'",
-            )?
+        let pairs = column_joins(db)?;
+        let won: HashSet<(i64, i64)> = db
+            .prepare("SELECT winner, loser FROM geom_join WHERE winner_kind='col' AND loser_kind='wall'")?
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<Result<_, _>>()?;
         for t in taken {
-            let part = out.entry(t.wall).or_default().entry(t.pos).or_default();
-            match pairs.contains(&(t.col, t.wall)) {
+            let part = out.entry((t.kind, t.host)).or_default().entry(t.pos).or_default();
+            // a join is measured by layer and misses the tier rows of a stacked wall: there the
+            // column that cuts the wall stays taken out as it is
+            let tier = t.kind == "wall" && t.pos >= crate::wall_edit::TIER_POS && won.contains(&(t.col, t.host));
+            match pairs.contains(&(t.kind, t.host, t.col)) && !tier {
                 true => part.joined += t.volume,
                 false => part.free += t.volume,
             }
@@ -2614,8 +2747,8 @@ impl WallColumns {
 /// changed pairs: layer fractions are kept in `join_cache`, keyed by the element's source data and
 /// that of its cutting solids.
 ///
-/// `taken` is what upright columns took out of the walls before: a column joined to its wall is
-/// in the join already and is put back first.
+/// `taken` is what upright columns took out of walls and slabs before: a column joined to its wall
+/// or slab is in the join already and is put back first.
 fn join_quantities(db: &Connection, taken: &[ColumnCut]) -> Result<(), Error> {
     let mut targets: Vec<(String, i64)> = vec![];
     let mut seen: HashSet<(String, i64)> = HashSet::new();
@@ -2643,14 +2776,15 @@ fn join_quantities(db: &Connection, taken: &[ColumnCut]) -> Result<(), Error> {
             params![c.0, c.1],
         )?;
     }
-    let mut columns = WallColumns::read(db, taken)?;
-    // the wall stays whole where it cuts the column
-    for (wall, layers) in columns.0.iter().filter(|(w, _)| !seen.contains(&("wall".to_string(), **w))) {
+    let mut columns = HostColumns::read(db, taken)?;
+    // the wall or slab stays whole where it cuts the column
+    for ((kind, host), layers) in columns.0.iter().filter(|((k, h), _)| !seen.contains(&(k.to_string(), *h))) {
+        let sql = match *kind {
+            "wall" => "UPDATE wall_qty SET volume=volume+?1 WHERE wall=?2 AND pos=?3",
+            _ => "UPDATE slab_qty SET volume=volume+?1 WHERE slab=?2 AND pos=?3",
+        };
         for (pos, c) in layers.iter().filter(|(_, c)| c.joined > 0.0) {
-            db.execute(
-                "UPDATE wall_qty SET volume=volume+?1 WHERE wall=?2 AND pos=?3",
-                params![c.joined, wall, pos],
-            )?;
+            db.execute(sql, params![c.joined, host, pos])?;
         }
     }
     let mut bulk = Bulk::many();
@@ -2702,14 +2836,16 @@ fn join_quantities(db: &Connection, taken: &[ColumnCut]) -> Result<(), Error> {
                 r
             }
         };
-        if kind == "wall" {
-            for (pos, c) in columns.0.remove(&id).unwrap_or_default() {
+        if matches!(kind.as_str(), "wall" | "slab") {
+            let kind = layered(&kind);
+            let sql = match kind {
+                "wall" => "UPDATE wall_qty SET volume=max(0.0,(volume+?1)*?2-?3) WHERE wall=?4 AND pos=?5",
+                _ => "UPDATE slab_qty SET volume=max(0.0,(volume+?1)*?2-?3) WHERE slab=?4 AND pos=?5",
+            };
+            for (pos, c) in columns.0.remove(&(kind, id)).unwrap_or_default() {
                 let left = ratios.iter().find(|r| r.0 == pos).map_or(1.0, |r| r.1);
-                // the ratio is of the wall before any column; a column without a join comes off after it
-                db.execute(
-                    "UPDATE wall_qty SET volume=max(0.0,(volume+?1)*?2-?3) WHERE wall=?4 AND pos=?5",
-                    params![c.joined + c.free, left, c.free, id, pos],
-                )?;
+                // the ratio is of the element before any column; a column without a join comes off after it
+                db.execute(sql, params![c.joined + c.free, left, c.free, id, pos])?;
                 ratios.retain(|r| r.0 != pos);
             }
         }
@@ -2916,9 +3052,10 @@ impl Model {
         // deleting the result `b` would bring its parts back beside the new form
         bool_link::guard_edit(&self.db, b)?;
         let (sa, sb) = (self.mass(a)?, self.mass(b)?);
-        if a == b || sa.level != sb.level {
-            return invalid("forms must differ and share a level");
+        if a == b {
+            return refuse("status.mass.join_same", "forms must differ");
         }
+        let other = self.operand_form(a, b)?;
         // b's operations are numbered after a's inside the boolean
         let shift = sa.form.root_op();
         self.compound("mass_combine", |m| {
@@ -2949,11 +3086,18 @@ impl Model {
             s.form = Form::Bool {
                 op,
                 a: Box::new(s.form),
-                b: Box::new(sb.form),
+                b: Box::new(other),
             };
             m.update_mass(a, &s)?;
             m.delete_mass(b)
         })
+    }
+
+    /// The history of `b` as `a` counts heights: from the level of `a`.
+    pub fn operand_form(&self, a: i64, b: i64) -> Result<Form, Error> {
+        let (sa, sb) = (self.mass(a)?, self.mass(b)?);
+        let dz = elev(&self.db, sb.level)? - elev(&self.db, sa.level)?;
+        Ok(if dz == 0.0 { sb.form } else { moved(sb.form, (0.0, 0.0, dz)) })
     }
 
     /// Form solid in world coordinates.
@@ -3045,22 +3189,18 @@ impl Model {
         kind: &str,
         f: impl FnOnce(&mut Model) -> Result<T, Error>,
     ) -> Result<T, Error> {
-        let top = |m: &Model| -> Result<i64, Error> {
-            Ok(m.db.query_row("SELECT coalesce(max(seq),0) FROM op", [], |r| r.get(0))?)
-        };
-        let before = top(self)?;
-        match f(self) {
+        let before: i64 = self.db.query_row("SELECT coalesce(max(seq),0) FROM op", [], |r| r.get(0))?;
+        let part = self.group_guard.enter(&self.db, kind)?;
+        let out = f(self);
+        self.group_guard.leave(part.back);
+        match out.and_then(|v| self.group_guard.end(&self.db, part).map(|()| v)) {
             Ok(v) => {
                 crate::ops::merge_ops(&mut self.db, kind, before)?;
                 Ok(v)
             }
             Err(e) => {
-                ddc_geom::cancel::shielded(|| -> Result<(), Error> {
-                    while top(self)? > before {
-                        self.undo()?;
-                    }
-                    Ok(())
-                })?;
+                // all of it at once: one recompute, however many steps were made
+                self.undo_to(before)?;
                 Err(e)
             }
         }
@@ -3069,7 +3209,7 @@ impl Model {
     fn planar_face(&self, mass: i64, tag: u32) -> Result<(MassSpec, MassFace, f64), Error> {
         let (s, f) = face(&self.db, mass, tag)?;
         if f.class == FaceClass::Curved {
-            return invalid(format!("mass {mass}: face {tag} is curved"));
+            return Err(why("status.mass.face_curved", format!("mass {mass}: face {tag} is curved")));
         }
         let e = elev(&self.db, s.level)?;
         Ok((s, f, e))
@@ -3079,10 +3219,13 @@ impl Model {
     pub fn wall_by_face(&mut self, mass: i64, tag: u32, wall_type: i64) -> Result<i64, Error> {
         let (s, f, e) = self.planar_face(mass, tag)?;
         if face_parts(&f) > 1 {
-            return invalid("wall by face: face is split into several parts");
+            return refuse("status.mass.face_split", "wall by face: face is split into several parts");
+        }
+        if self.mass_face_covered("wall", mass, tag)? {
+            return refuse("status.mass.face_taken", "wall by face: this face already has its wall");
         }
         let (a, b, z0, h) =
-            wall_line(&f).map_or_else(|| invalid("wall by face: face is not vertical"), Ok)?;
+            wall_line(&f).map_or_else(|| refuse("status.mass.face_not_vertical", "wall by face: face is not vertical"), Ok)?;
         self.compound("mass_wall_by_face", |m| {
             let id = m.add_wall(&WallSpec {
                 a,
@@ -3101,14 +3244,17 @@ impl Model {
     /// Curtain wall on a vertical form face (grid with step `spacing`).
     pub fn curtain_by_face(&mut self, mass: i64, tag: u32, spacing: f64) -> Result<i64, Error> {
         if !(spacing.is_finite() && spacing > 0.0) {
-            return invalid("curtain by face: spacing must be > 0");
+            return Err(why("dwg_modify.st.dist_bad", "curtain by face: spacing must be > 0"));
         }
         let (s, f, e) = self.planar_face(mass, tag)?;
         if face_parts(&f) > 1 {
-            return invalid("curtain by face: face is split into several parts");
+            return refuse("status.mass.face_split", "curtain by face: face is split into several parts");
+        }
+        if self.mass_face_covered("curtain_wall", mass, tag)? {
+            return refuse("status.mass.face_taken", "curtain by face: this face already has its curtain wall");
         }
         let (a, b, z0, h) =
-            wall_line(&f).map_or_else(|| invalid("curtain by face: face is not vertical"), Ok)?;
+            wall_line(&f).map_or_else(|| refuse("status.mass.face_not_vertical", "curtain by face: face is not vertical"), Ok)?;
         let sec = MullionSection::Rect { w: 0.05, d: 0.15 };
         self.compound("mass_curtain_by_face", |m| {
             let id = m.add_curtain_wall(&CurtainSpec {
@@ -3136,11 +3282,15 @@ impl Model {
     pub fn slab_by_face(&mut self, mass: i64, tag: u32, slab_type: i64) -> Result<Vec<i64>, Error> {
         let (s, f, e) = self.planar_face(mass, tag)?;
         if !matches!(f.class, FaceClass::Up | FaceClass::Down) {
-            return invalid("slab by face: face is not horizontal");
+            return refuse("status.mass.face_not_level", "slab by face: face is not horizontal");
         }
         let isl = plan_rings(&f);
         if isl.is_empty() {
             return invalid("slab by face: no outline");
+        }
+        let isl = self.free_islands("slab", mass, tag, None, isl)?;
+        if isl.is_empty() {
+            return refuse("status.mass.face_taken", "slab by face: this face already has its floor");
         }
         self.compound("mass_slab_by_face", |m| {
             let mut out = vec![];
@@ -3170,11 +3320,15 @@ impl Model {
     ) -> Result<Vec<i64>, Error> {
         let (s, f, e) = self.planar_face(mass, tag)?;
         if !(matches!(f.class, FaceClass::Up | FaceClass::Sloped) && f.normal.2 > 0.0) {
-            return invalid("roof by face: face does not look up");
+            return refuse("status.mass.face_not_up", "roof by face: face does not look up");
         }
         let isl = plan_rings(&f);
         if isl.is_empty() {
             return invalid("roof by face: no outline");
+        }
+        let isl = self.free_islands("roof", mass, tag, None, isl)?;
+        if isl.is_empty() {
+            return refuse("status.mass.face_taken", "roof by face: this face already has its roof");
         }
         self.compound("mass_roof_by_face", |m| {
             let mut out = vec![];
@@ -3202,20 +3356,12 @@ impl Model {
     /// Floors by form floors: on each level inside the form, following the section contour (with
     /// holes); floors are bound to the form and rebuilt when it is edited.
     pub fn floor_slabs(&mut self, mass: i64, slab_type: i64) -> Result<Vec<i64>, Error> {
-        let b = self.mass_body(mass)?;
-        let lv = levels(&self.db)?;
-        let zs: Vec<f64> = lv.iter().map(|l| l.1).collect();
-        let mut plan = vec![];
-        for (z, _, _) in gm::floors(&b, &zs) {
-            let Some(l) = lv.iter().find(|l| l.1 == z) else {
-                continue;
-            };
-            for r in floor_rings(&b, z) {
-                plan.push((l.0, r));
-            }
-        }
+        let (plan, any) = self.floor_plan(mass)?;
         if plan.is_empty() {
-            return invalid("floor slabs: no level crosses the mass");
+            return match any {
+                true => refuse("status.mass.floors_done", "floor slabs: every level already has its floor"),
+                false => refuse("status.mass.no_level", "floor slabs: no level crosses the mass"),
+            };
         }
         self.compound("mass_floors", |m| {
             let mut out = vec![];
@@ -3232,6 +3378,162 @@ impl Model {
             }
             Ok(out)
         })
+    }
+
+    /// Every level inside the form has its floor: floor slabs would add nothing.
+    pub fn mass_floors_complete(&self, mass: i64) -> Result<bool, Error> {
+        let (plan, any) = self.floor_plan(mass)?;
+        Ok(any && plan.is_empty())
+    }
+
+    /// Floors still missing, and whether any level crosses the form at all.
+    fn floor_plan(&self, mass: i64) -> Result<(Vec<(i64, Island)>, bool), Error> {
+        let b = self.mass_body(mass)?;
+        let lv = levels(&self.db)?;
+        let zs: Vec<f64> = lv.iter().map(|l| l.1).collect();
+        let (mut plan, mut any) = (vec![], false);
+        for (z, _, _) in gm::floors(&b, &zs) {
+            let Some(l) = lv.iter().find(|l| l.1 == z) else {
+                continue;
+            };
+            let rings = floor_rings(&b, z);
+            any |= !rings.is_empty();
+            for r in self.free_islands("slab", mass, 0, Some(l.0), rings)? {
+                plan.push((l.0, r));
+            }
+        }
+        Ok((plan, any))
+    }
+
+    /// The face parts without an element of this kind: each one already there takes its nearest.
+    fn free_islands(
+        &self,
+        kind: &str,
+        mass: i64,
+        tag: u32,
+        level: Option<i64>,
+        isl: Vec<Island>,
+    ) -> Result<Vec<Island>, Error> {
+        let mut used = vec![];
+        for h in self.hosts_standing(mass)? {
+            if h.orphan || h.kind != kind || h.face != tag || h.floor_level != level || !self.stands_there(&h, &isl)? {
+                continue;
+            }
+            if let Some(k) = pick_island(&isl, element_centroid(&self.db, kind, h.id)?, &used) {
+                used.push(k);
+            }
+        }
+        Ok(isl.into_iter().enumerate().filter(|(k, _)| !used.contains(k)).map(|x| x.1).collect())
+    }
+
+    /// The face already carries elements of `kind` wherever it can.
+    pub fn mass_face_covered(&self, kind: &str, mass: i64, tag: u32) -> Result<bool, Error> {
+        let mine: Vec<MassHost> = (self.hosts_standing(mass)?.into_iter())
+            .filter(|h| !h.orphan && h.kind == kind && h.face == tag && h.floor_level.is_none())
+            .collect();
+        if mine.is_empty() {
+            return Ok(false);
+        }
+        let (_, f, _) = self.planar_face(mass, tag)?;
+        if matches!(kind, "slab" | "roof") {
+            return Ok(self.free_islands(kind, mass, tag, None, plan_rings(&f))?.is_empty());
+        }
+        for h in &mine {
+            // a pinned wall the form moved away from does not fill the face
+            if !crate::groups::is_pinned_in(&self.db, &h.kind, h.id)? || self.wall_flush(h, &f)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Bound elements that take up their place today: of the main model or a primary option, built
+    /// in the current phase and not yet demolished.
+    fn hosts_standing(&self, mass: i64) -> Result<Vec<MassHost>, Error> {
+        let (phases, now) = (self.phase_index()?, self.current_phase()?);
+        let mut out = vec![];
+        for h in hosts_of(&self.db, mass)? {
+            let gone = matches!(
+                phases.status(&h.kind, h.id, now),
+                PhaseStatus::Future | PhaseStatus::Gone | PhaseStatus::Demolished | PhaseStatus::Temporary
+            );
+            let aside: bool = self
+                .db
+                .prepare_cached(
+                    "SELECT EXISTS(SELECT 1 FROM option_member m JOIN design_option o ON o.id=m.option_id \
+                     WHERE m.kind=?1 AND m.ref=?2 AND o.is_primary=0)",
+                )?
+                .query_row(params![h.kind, h.id], |r| r.get(0))?;
+            if !gone && !aside {
+                out.push(h);
+            }
+        }
+        Ok(out)
+    }
+
+    /// The wall or curtain wall still runs along the face.
+    fn wall_flush(&self, h: &MassHost, f: &MassFace) -> Result<bool, Error> {
+        let axis: (f64, f64, f64, f64) = self.db.query_row(
+            &format!("SELECT ax,ay,bx,by FROM {} WHERE id=?1", h.kind),
+            [h.id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )?;
+        let mid = v2((axis.0 + axis.2) / 2.0, (axis.1 + axis.3) / 2.0);
+        Ok(wall_line(f).is_some_and(|(a, b, _, _)| (mid - v2((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0)).len() < 0.01))
+    }
+
+    /// Elements made from forms that no longer follow them: the face or level is gone, or a
+    /// pinned one stayed while the form moved.
+    pub fn mass_left(&self) -> Result<Vec<(String, i64)>, Error> {
+        let masses: Vec<i64> = self
+            .db
+            .prepare_cached("SELECT DISTINCT mass FROM mass_host ORDER BY mass")?
+            .query_map([], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        let mut out = vec![];
+        for mass in masses {
+            for h in self.hosts_standing(mass)? {
+                if h.orphan || (crate::groups::is_pinned_in(&self.db, &h.kind, h.id)? && matches!(self.follows(&h), Ok(false))) {
+                    out.push((h.kind, h.id));
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// A pinned element is where the form would put it: it is moved on trial and put back.
+    fn follows(&self, h: &MassHost) -> Result<bool, Error> {
+        let s = read(&self.db, h.mass)?;
+        let body = world(&self.db, &s)?;
+        let faces = faces_of(&self.db, h.mass, &body)?;
+        let sig: Option<String> = self.db.query_row(
+            "SELECT sig FROM mass_host WHERE kind=?1 AND ref=?2",
+            params![h.kind, h.id],
+            |r| r.get(0),
+        )?;
+        let before = element_shape(&self.db, &h.kind, h.id)?;
+        // a whole transaction: its rollback also forgets the rows noted as changed
+        let tx = self.db.unchecked_transaction()?;
+        // the pin would refuse the trial move; the rollback puts it back
+        tx.execute("DELETE FROM el_pin WHERE kind=?1 AND ref=?2", params![h.kind, h.id])?;
+        let moved = sync_one(&tx, Inv::default(), &s.form, Some(&body), &faces, h, sig, &mut vec![])
+            .and_then(|(_, ok)| {
+                let (row, rings) = element_shape(&tx, &h.kind, h.id)?;
+                let outline = rings.len() == before.1.len() && rings.iter().zip(&before.1).all(|(a, b)| same_ring(a, b));
+                Ok(ok && same_row(&before.0, &row) && outline)
+            });
+        tx.rollback()?;
+        moved
+    }
+
+    /// A pinned floor or roof the form moved away from leaves its place free.
+    fn stands_there(&self, h: &MassHost, isl: &[Island]) -> Result<bool, Error> {
+        if !crate::groups::is_pinned_in(&self.db, &h.kind, h.id)? {
+            return Ok(true);
+        }
+        let at = element_centroid(&self.db, &h.kind, h.id)?;
+        // a U-shaped floor has its centroid outside its own outline
+        Ok(at.is_some_and(|c| isl.iter().any(|i| inside((c.x, c.y), &i.0) || (ring_centroid(&i.0) - c).len() < 0.5)))
     }
 
     /// Join geometry: the winner is chosen by category priority (the first on ties);
@@ -3254,7 +3556,7 @@ impl Model {
         element_body(&self.db, w.0, w.1)?;
         element_body(&self.db, l.0, l.1)?;
         if w == l {
-            return invalid("join: same element");
+            return refuse("status.mass.join_same", "join: same element");
         }
         let (w, l) = if is_void(&self.db, l.0, l.1)? && !is_void(&self.db, w.0, w.1)? {
             (l, w)
@@ -3299,10 +3601,22 @@ impl Model {
         })
     }
 
+    /// The two bodies are clear of each other, so a join or a boolean between them does nothing.
+    pub fn elements_apart(&self, a: (&str, i64), b: (&str, i64)) -> Result<bool, Error> {
+        let mut bulk = Bulk::default();
+        let one = join_box(&self.db, a.0, a.1, false, &mut bulk)?;
+        let two = join_box(&self.db, b.0, b.1, false, &mut bulk)?;
+        let (Some([al, ah]), Some([bl, bh])) = (one, two) else {
+            return Ok(false);
+        };
+        let gap = |a0: f64, a1: f64, b0: f64, b1: f64| a0 - b1 > 1e-3 || b0 - a1 > 1e-3;
+        Ok(gap(al.x, ah.x, bl.x, bh.x) || gap(al.y, ah.y, bl.y, bh.y) || gap(al.z, ah.z, bl.z, bh.z))
+    }
+
     /// Swap the join order (not allowed with a void form: it always cuts).
     pub fn switch_join(&mut self, a: (&str, i64), b: (&str, i64)) -> Result<(), Error> {
         if is_void(&self.db, a.0, a.1)? || is_void(&self.db, b.0, b.1)? {
-            return invalid("switch join: a void always cuts");
+            return refuse("status.mass.void_cuts", "switch join: a void always cuts");
         }
         let joins = self.joins()?;
         let is = |x: &(String, i64), y: (&str, i64)| x.0 == y.0 && x.1 == y.1;
@@ -3314,7 +3628,7 @@ impl Model {
                 let (w, l) = ((w.0.clone(), w.1), (l.0.clone(), l.1));
                 self.set_join((&l.0, l.1), (&w.0, w.1))
             }
-            None => invalid("switch join: elements are not joined"),
+            None => refuse("status.mass.not_joined", "switch join: elements are not joined"),
         }
     }
 
@@ -3325,7 +3639,7 @@ impl Model {
             .filter(|(w, l)| (is(w, a) && is(l, b)) || (is(w, b) && is(l, a)))
             .collect();
         if gone.is_empty() {
-            return invalid("unjoin: elements are not joined");
+            return refuse("status.mass.not_joined", "unjoin: elements are not joined");
         }
         self.write_joins("mass_unjoin", &gone, &[])
     }
@@ -3796,6 +4110,122 @@ mod tests {
         assert!(ax < bx);
         let fl = m.floor_slabs(id, st).unwrap();
         assert_eq!(fl.len(), 3);
+    }
+
+    #[test]
+    fn only_a_standing_element_of_the_main_model_fills_a_face() {
+        let (mut m, lv, st, wt) = setup();
+        let id = m.add_mass(&tower(lv[0])).unwrap();
+        let faces = m.mass_faces(id).unwrap();
+        let south = faces.iter().find(|f| f.class == FaceClass::Vertical && f.normal.1 < -0.5).unwrap().tag;
+        let w = m.wall_by_face(id, south, wt).unwrap();
+        assert!(m.wall_by_face(id, south, wt).is_err());
+        let (set, main) = m.add_option_set("Set", "A").unwrap();
+        m.add_to_option(main, &[("wall".to_string(), w)]).unwrap();
+        assert!(m.wall_by_face(id, south, wt).is_err(), "the primary option is the building shown");
+        let opt = m.add_option(set, "B").unwrap();
+        m.add_to_option(opt, &[("wall".to_string(), w)]).unwrap();
+        let w2 = m.wall_by_face(id, south, wt).unwrap();
+        let now = m.current_phase().unwrap();
+        m.demolish(&[("wall", w2)], now).unwrap();
+        m.wall_by_face(id, south, wt).unwrap();
+        assert!(m.wall_by_face(id, south, wt).is_err());
+        let fl: Vec<(String, i64)> = m.floor_slabs(id, st).unwrap().into_iter().map(|s| ("slab".to_string(), s)).collect();
+        assert!(m.mass_floors_complete(id).unwrap());
+        m.add_to_option(opt, &fl).unwrap();
+        assert_eq!(m.floor_slabs(id, st).unwrap().len(), 3);
+    }
+
+    #[test]
+    fn a_refused_form_names_its_reason_by_code() {
+        let (mut m, lv, st, wt) = setup();
+        let id = m.add_mass(&tower(lv[0])).unwrap();
+        let top = m.mass_faces(id).unwrap().iter().find(|f| f.class == FaceClass::Up).unwrap().tag;
+        let code = |e: Error| match e {
+            Error::Field(f) => f.key(),
+            e => panic!("{e}"),
+        };
+        assert_eq!(code(m.wall_by_face(id, top, wt).unwrap_err()), "status.mass.face_not_vertical");
+        m.floor_slabs(id, st).unwrap();
+        assert_eq!(code(m.floor_slabs(id, st).unwrap_err()), "status.mass.floors_done");
+        assert_eq!(code(m.unjoin_geometry(("mass", id), ("mass", id)).unwrap_err()), "status.mass.not_joined");
+        let mut away = tower(lv[0]);
+        away.form = Form::Cuboid { lo: (20., 0., 0.), hi: (22., 2., 2.) };
+        let b = m.add_mass(&away).unwrap();
+        assert!(m.elements_apart(("mass", id), ("mass", b)).unwrap());
+        away.form = Form::Cuboid { lo: (10., 0., 0.), hi: (12., 2., 2.) };
+        let c = m.add_mass(&away).unwrap();
+        assert!(!m.elements_apart(("mass", id), ("mass", c)).unwrap());
+    }
+
+    #[test]
+    fn a_pinned_floor_the_form_left_behind_fills_nothing() {
+        let (mut m, lv, st, _) = setup();
+        let id = m.add_mass(&tower(lv[0])).unwrap();
+        let fl = m.floor_slabs(id, st).unwrap();
+        let pins: Vec<(&str, i64)> = fl.iter().map(|&s| ("slab", s)).collect();
+        m.pin(&pins).unwrap();
+        assert!(m.mass_floors_complete(id).unwrap());
+        m.edit_mass_form(id, |b| Form::Move { base: b, d: (40.0, 0.0, 0.0) }).unwrap();
+        assert_eq!(m.floor_slabs(id, st).unwrap().len(), 3);
+    }
+
+    #[test]
+    fn elements_a_form_leaves_behind_are_listed() {
+        let (mut m, lv, st, wt) = setup();
+        let id = m.add_mass(&tower(lv[0])).unwrap();
+        let south = m.mass_faces(id).unwrap().iter().find(|f| f.class == FaceClass::Vertical && f.normal.1 < -0.5).unwrap().tag;
+        let w = m.wall_by_face(id, south, wt).unwrap();
+        let fl = m.floor_slabs(id, st).unwrap();
+        m.pin(&[("wall", w)]).unwrap();
+        assert!(m.mass_left().unwrap().is_empty());
+        m.edit_mass_form(id, |b| Form::Move { base: b, d: (0.0, 4.0, 0.0) }).unwrap();
+        assert_eq!(m.mass_left().unwrap(), vec![("wall".to_string(), w)], "floors {fl:?} follow");
+    }
+
+    #[test]
+    fn a_pinned_roof_of_a_raised_form_is_listed() {
+        let (mut m, lv, st, _) = setup();
+        let id = m.add_mass(&tower(lv[0])).unwrap();
+        let top = m.mass_faces(id).unwrap().iter().find(|f| f.class == FaceClass::Up).unwrap().tag;
+        let roof = m.roof_by_face(id, top, st, 2.0).unwrap();
+        m.pin(&[("roof", roof[0])]).unwrap();
+        assert!(m.mass_left().unwrap().is_empty());
+        m.edit_mass_form(id, |b| Form::PushPull { base: b, face: top, d: 1.0, keys: vec![] }).unwrap();
+        assert_eq!(m.mass_left().unwrap(), vec![("roof".to_string(), roof[0])]);
+        m.undo().unwrap();
+        assert!(m.mass_left().unwrap().is_empty());
+    }
+
+    #[test]
+    fn pinned_floors_left_by_a_moved_or_widened_form_are_listed() {
+        let (mut m, lv, st, _) = setup();
+        let id = m.add_mass(&tower(lv[0])).unwrap();
+        let east = m.mass_faces(id).unwrap().iter().find(|f| f.class == FaceClass::Vertical && f.normal.0 > 0.5).unwrap().tag;
+        let floors = m.floor_slabs(id, st).unwrap();
+        let items: Vec<(&str, i64)> = floors.iter().map(|f| ("slab", *f)).collect();
+        m.pin(&items).unwrap();
+        assert!(m.mass_left().unwrap().is_empty());
+        m.edit_mass_form(id, |b| Form::Move { base: b, d: (40.0, 0.0, 0.0) }).unwrap();
+        assert_eq!(m.mass_left().unwrap().len(), floors.len(), "moved away");
+        m.undo().unwrap();
+        m.edit_mass_form(id, |b| Form::PushPull { base: b, face: east, d: 2.0, keys: vec![] }).unwrap();
+        assert_eq!(m.mass_left().unwrap().len(), floors.len(), "one side pulled out");
+        m.undo().unwrap();
+        assert!(m.mass_left().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_pinned_floor_of_a_u_shaped_form_still_fills_its_level() {
+        let (mut m, lv, st, _) = setup();
+        let mut u = tower(lv[0]);
+        let ring = vec![(0., 0.), (10., 0.), (10., 10.), (8., 10.), (8., 2.), (2., 2.), (2., 10.), (0., 10.)];
+        u.form = Form::Extrude { ring, z0: 0.0, h: 9.0, ids: vec![] };
+        let id = m.add_mass(&u).unwrap();
+        let fl = m.floor_slabs(id, st).unwrap();
+        let pins: Vec<(&str, i64)> = fl.iter().map(|&s| ("slab", s)).collect();
+        m.pin(&pins).unwrap();
+        assert!(m.mass_floors_complete(id).unwrap());
     }
 
     #[test]

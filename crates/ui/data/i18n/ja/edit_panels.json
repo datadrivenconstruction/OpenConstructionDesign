@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · {a}/{b} レイヤーが通る{node}",
  "edit_panels.we.node": " · {n} 壁の節点",
  "edit_panels.we.enter_number": "数値を入力",
- "edit_panels.we.layer": "\n{name} {mm} mm · 優先度 {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · 優先度 {pr}{core}",
  "edit_panels.we.core": " · コア",
- "edit_panels.we.totals": "開口部での折り返し: {wrap}\n突出: {add} m³\nレイヤーごとの溝: {cut}{layers}",
+ "edit_panels.we.totals": "開口部での折り返し: {wrap}\n突出: {add}\nレイヤーごとの溝: {cut}{layers}",
  "edit_panels.sv.section": "断面",
  "edit_panels.sv.elevation": "立面",
  "edit_panels.sv.mark.north": "N",
@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "先に始点を指定してください",
  "edit_panels.dim.min_refs": "少なくとも 2 つの参照を指定してください",
  "edit_panels.dim.no_wall": "この通り芯は直線の壁と交差していません。寸法の固定には交差する壁が必要です",
+ "edit_panels.dim.angle_lines": "角度には平行でない直線の壁が 2 つ必要です",
  "edit_panels.dim.fail": "寸法を作成できませんでした: {e}",
  "edit_panels.sec.added_grips": "「{name}」を追加: 矢印をドラッグで向きを反転、破線の端をドラッグで奥行きを設定"
 }

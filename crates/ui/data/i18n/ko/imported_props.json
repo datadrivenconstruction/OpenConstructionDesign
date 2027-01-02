@@ -19,6 +19,6 @@
  "imported_props.done": "{key}을(를) 요소 {n}개에 설정함",
  "imported_props.err.name": "속성 이름이 비어 있음: 기록되지 않음",
  "imported_props.err.number": "“{text}”은(는) 유한한 숫자가 아님: 기록되지 않음",
- "imported_props.err.locked": "이 값은 여기서 편집할 수 없습니다",
+ "imported_props.err.locked": "이 값은 여기서 편집할 수 없습니다. 원본 파일에서 변경하세요.",
  "imported_props.err.failed": "속성이 기록되지 않음: {error}"
 }

@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "Vikter från den här filen lästes i fel enhet av en tidigare version och skrivs inte: importera filen igen",
  "ifc_patch.reason.no_export": "Det här nya elementet har ingen representation i IFC. Spara projektet för att behålla det",
  "ifc_patch.reason.new_kind": "Det här nya elementet har inte skrivits till källfilen. Spara projektet för att behålla det, eller exportera projektet till en ny IFC-fil",
+ "ifc_patch.reason.circuits": "Elkretsar i den här centralen har ändrats eller tagits bort, och källfilen har kvar de gamla. Spara projektet för att behålla ändringen, eller exportera projektet till en ny IFC-fil",
+ "ifc_patch.reason.zone": "Zonen för det här rummet har ändrats, och källfilen innehåller inte ändringen. Spara projektet för att behålla ändringen, eller exportera projektet till en ny IFC-fil",
  "ifc_patch.reason.openings": "Öppningar eller takfönster i det här elementet har ändrats eller tagits bort, och källfilen har kvar de gamla. Spara projektet för att behålla ändringen, eller exportera projektet till en ny IFC-fil",
  "ifc_patch.reason.link": "Elementet finns i filen, men en länk till dess material eller typ skrivs inte; det listas som inte skrivet",
  "ifc_patch.drop": "Släpp",

@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Stopp",
  "sheets.print.build_stopped": "Sidebygging stoppet",
  "sheets.print.retry": "Bygg på nytt",
- "sheets.print.build_failed": "Forhåndsvisningen kunne ikke bygges"
+ "sheets.print.build_failed": "Forhåndsvisningen kunne ikke bygges",
+ "sheets.print.not_to_scale": "Ikke i målestokk",
+ "sheets.print.fitted": "Tilpasset {paper} til {pct} %: målestokkene på tegningene kan ikke måles på denne utskriften.",
+ "sheets.print.tiles": "Behold 100 %, del over flere sider",
+ "sheets.print.tiled": "Ved 100 %: {n} sider {paper} med {mm} mm overlapp.",
+ "sheets.print.own_paper": "Skriv ut på tegningens papir",
+ "sheets.print.ink": "Farger",
+ "sheets.print.ink_grey": "Gråtoner",
+ "sheets.print.ink_black": "Svart-hvitt"
 }

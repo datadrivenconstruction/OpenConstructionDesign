@@ -100,6 +100,109 @@ pub fn coord_link_key(link: &crate::links::Link) -> String {
     format!("link-{}-{:x}", link.id, crate::fnv1a(link.path.as_bytes()))
 }
 
+/// A linked model got another source key: its colour, the test sets that name it and its stored
+/// clashes follow. Returns `inv` with what puts them back.
+pub(crate) fn move_source(db: &rusqlite::Connection, old: &str, new: &str, mut inv: Inv) -> Result<Inv, Error> {
+    let there: Option<i64> = db
+        .query_row("SELECT 1 FROM sqlite_master WHERE type='table' AND name='coord_source'", [], |r| r.get(0))
+        .optional()?;
+    if there.is_none() {
+        return Ok(inv);
+    }
+    let text = |s: &str| rusqlite::types::Value::Text(s.to_string());
+    let data_of = |key: &str| {
+        let sql = "SELECT data FROM coord_source WHERE key=?1";
+        db.query_row(sql, [key], |r| r.get::<_, String>(0)).optional()
+    };
+    if data_of(old)?.is_some() {
+        // a row of the new key is left from a removed link that had this number
+        let stale = data_of(new)?;
+        db.execute("DELETE FROM coord_source WHERE key=?1", [new])?;
+        let sql = "UPDATE coord_source SET key=?2 WHERE key=?1";
+        db.execute(sql, params![old, new])?;
+        inv = inv.sql(sql, vec![text(new), text(old)]);
+        if let Some(data) = stale {
+            inv = inv.sql("INSERT INTO coord_source(key, data) VALUES (?1, ?2)", vec![text(new), text(&data)]);
+        }
+    }
+    let tests = db
+        .prepare("SELECT name, def FROM coord_test")?
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    // the rule hash of a changed test, as it was and as it is
+    let mut hashes = HashMap::new();
+    for (name, def) in tests {
+        let mut t: CoordTest = serde_json::from_str(&def)?;
+        let was = t.rule_hash();
+        let mut hit = false;
+        for s in t.a.sources.iter_mut().chain(&mut t.b.sources).filter(|s| *s == old) {
+            *s = new.to_string();
+            hit = true;
+        }
+        if hit {
+            let sql = "UPDATE coord_test SET def=?2 WHERE name=?1";
+            db.execute(sql, params![name, serde_json::to_string(&t)?])?;
+            inv = inv.sql(sql, vec![text(&name), text(&def)]);
+            hashes.insert(name, (was, t.rule_hash()));
+        }
+    }
+    let rows = db
+        .prepare("SELECT test, ka, kb, data FROM coord_clash")?
+        .query_map([], |r| Ok([r.get::<_, String>(0)?, r.get(1)?, r.get(2)?, r.get(3)?]))?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut moved = vec![];
+    for [test, ka, kb, data] in rows {
+        let mut c: CoordClash = serde_json::from_str(&data)?;
+        let named = c.a.source == old || c.b.source == old;
+        // a clash seen by the test as it was stays seen by it
+        let seen = hashes.get(&test).filter(|h| h.0 == c.rule);
+        if !named && seen.is_none() {
+            continue;
+        }
+        if let Some(h) = seen {
+            c.rule = h.1.clone();
+        }
+        for r in [&mut c.a, &mut c.b] {
+            if r.source == old {
+                r.source = new.to_string();
+            }
+        }
+        // a pair is stored with the lower key first, which the new key may change
+        if c.a.key() > c.b.key() {
+            std::mem::swap(&mut c.a, &mut c.b);
+        }
+        moved.push(([test, ka, kb], data, c));
+    }
+    // rows a removed link left under the new keys give way
+    let mut left = vec![];
+    for ([test, ka, kb], _, c) in &moved {
+        let (na, nb) = (c.a.key(), c.b.key());
+        if (&na, &nb) == (ka, kb) {
+            continue;
+        }
+        let at = params![test, na, nb];
+        let sql = "SELECT data FROM coord_clash WHERE test=?1 AND ka=?2 AND kb=?3";
+        if let Some(data) = db.query_row(sql, at, |r| r.get::<_, String>(0)).optional()? {
+            db.execute("DELETE FROM coord_clash WHERE test=?1 AND ka=?2 AND kb=?3", at)?;
+            left.push([test.clone(), na, nb, data]);
+        }
+    }
+    let sql = "UPDATE coord_clash SET ka=?4, kb=?5, data=?6 WHERE test=?1 AND ka=?2 AND kb=?3";
+    for ([test, ka, kb], data, c) in moved {
+        if left.iter().any(|l| l[0] == test && l[1] == ka && l[2] == kb) {
+            continue;
+        }
+        let (na, nb) = (c.a.key(), c.b.key());
+        db.execute(sql, params![test, ka, kb, na, nb, serde_json::to_string(&c)?])?;
+        inv = inv.sql(sql, [&test, &na, &nb, &ka, &kb, &data].map(|s| text(s)).to_vec());
+    }
+    // undone after the rows above are back under their old keys
+    for row in left {
+        inv = inv.sql("INSERT INTO coord_clash(test, ka, kb, data) VALUES (?1, ?2, ?3, ?4)", row.map(|s| text(&s)).to_vec());
+    }
+    Ok(inv)
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CoordRef {

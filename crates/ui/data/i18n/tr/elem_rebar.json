@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "Donatı ana öğesini izler: bunun yerine ana öğeyi taşıyın ya da kopyalayın",
  "elem.no.axis_host": "Analitik eksen ana elemanını izler: ana elemanı değiştirin ya da uçları panelde ofsetleyin",
  "elem.axis.nothing_to_delete": "Bu eksen zaten ana öğesini izliyor, silinecek bir şey yok",
- "elem.axis.no_adjust": "Bu eleman düzeltilemez",
+ "elem.axis.no_adjust": "Bu eleman düzeltilemez. Başka bir öğe seçin.",
  "elem.axis.adjust": "Eksen düzeltmesi",
  "elem.axis.state": "Durum",
  "elem.axis.adjusted": "Düzeltildi",

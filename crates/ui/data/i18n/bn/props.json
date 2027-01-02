@@ -1,4 +1,5 @@
 {
+ "props.opening_own_size": "নিজস্ব আকার {0} মিমি; টাইপ {1} মিমি",
  "props.multi.title": {
   "one": "# উপাদান",
   "other": "# উপাদান"

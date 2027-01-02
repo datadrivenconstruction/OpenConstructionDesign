@@ -815,6 +815,36 @@ struct Sync {
     ports: BTreeMap<i64, Vec<(String, String, same::P3)>>,
     /// The storey of each level of the plan.
     storeys: BTreeMap<i64, String>,
+    /// A stored project gets a storey more: its old roof cuts walls until it is moved.
+    storey_more: bool,
+}
+
+impl Sync {
+    fn edits(&self, edits: Vec<Edit>) -> ModelStep {
+        if self.storey_more { ModelStep::ProjectEdits(edits) } else { ModelStep::Edits(edits) }
+    }
+}
+
+/// A storey of the plan has no element in the stored project yet.
+fn gets_storey(prev: &BTreeMap<u32, Rec>, storeys: usize, basements: usize) -> bool {
+    let had: BTreeSet<u32> = prev.keys().filter_map(|rel| slots::locate(*rel)).map(|x| x.0).collect();
+    !prev.is_empty() && (0..storeys).any(|k| !had.contains(&slots::storey_block(k, basements)))
+}
+
+/// With a storey more no opening was held against the roof on its way: those written now that
+/// stand above the top of their wall once the roof is in place are named.
+fn name_above_top(cx: &mut CompileCx<'_>, sy: &Sync) -> Result<(), PlanError> {
+    if !sy.storey_more {
+        return Ok(());
+    }
+    let written = sy.recs.iter().filter(|(rel, r)| r.table == "opening" && sy.fresh.contains(*rel));
+    let written: BTreeSet<i64> = written.map(|(_, r)| r.id).collect();
+    for w in cx.ed.model.opening_warnings()? {
+        if written.contains(&w.id) {
+            skip(cx, "opening", w.id, &w.message);
+        }
+    }
+    Ok(())
 }
 
 fn skip(cx: &mut CompileCx<'_>, table: &str, id: i64, why: &str) {
@@ -1057,7 +1087,7 @@ fn flush(
     };
     let elems: Vec<NewElem> = run.iter().map(|w| w.elem.clone()).collect();
     let slabs = if elems.iter().any(|e| matches!(e, NewElem::GenStair { .. })) { own_slabs(cx, sy)? } else { vec![] };
-    compile_create_in(cx, sy.slot0 + first.rel, &elems, Some(&slabs), out)?;
+    compile_create_in(cx, sy.slot0 + first.rel, &elems, Some((slabs.as_slice(), sy.storey_more)), out)?;
     for w in run.drain(..) {
         let id = cx.slots.get(&(sy.slot0 + w.rel)).copied().unwrap_or(0);
         let intent = fnv(&format!("{:?}", w.elem));
@@ -1173,7 +1203,7 @@ fn sync_group(
     for (at, w) in wants {
         if at == 2 && !later.is_empty() {
             flush(cx, out, sy, &mut run)?;
-            push(cx, out, ModelStep::Edits(std::mem::take(&mut later)))?;
+            push(cx, out, sy.edits(std::mem::take(&mut later)))?;
         }
         if let Some(role) = w.role {
             sy.roles.insert(w.rel, role);
@@ -1244,7 +1274,7 @@ fn sync_group(
     }
     flush(cx, out, sy, &mut run)?;
     if !later.is_empty() {
-        push(cx, out, ModelStep::Edits(later))?;
+        push(cx, out, sy.edits(later))?;
     }
     Ok(())
 }
@@ -3316,6 +3346,7 @@ pub fn compile(
     let mech = mech.map(|m| m.content);
     let mut pick = LevelPick::new(&cx.ed.model, &op.pid, op.level, &prev.head)?;
     let params_changed = prev.head["input"]["params"] != op.input["params"];
+    let storey_more = gets_storey(&prev.recs, p.storeys.len(), p.basements.len());
     let mut sy = Sync {
         slot0: op.slot0,
         prev,
@@ -3332,6 +3363,7 @@ pub fn compile(
         own_key,
         ports: BTreeMap::new(),
         storeys: BTreeMap::new(),
+        storey_more,
     };
     let base = elevation_of(cx, op.level)?;
     let mut levels = vec![op.level];
@@ -3608,7 +3640,9 @@ pub fn compile(
         "splines": spline_recs,
         "shell": shell_head,
     });
-    write_values(cx, out, &mut sy, spec, params_changed, &op.pid, &head, &keys)
+    write_values(cx, out, &mut sy, spec, params_changed, &op.pid, &head, &keys)?;
+    // last: a named element gets no values
+    name_above_top(cx, &sy)
 }
 
 // ---- revisions around locks, and pinning hand edits ----

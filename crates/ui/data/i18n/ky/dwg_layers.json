@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "{row}-сап: чийменин {part} бөлүгү жок",
  "dwg_layers.err.value": "{part}: аталышын, түсүн же калыңдыгын окуу мүмкүн эмес",
  "cmd.view.dwg_layers": "DWG катмарлары…",
- "cmd.view.dwg_layers.desc": "DWG чиймесинин ар бир бөлүгүнө катмардын атын жана сызыктын жоондугун берет."
+ "cmd.view.dwg_layers.desc": "DWG чиймесинин ар бир бөлүгүнө катмардын атын жана сызыктын жоондугун берет.",
+ "dwg_layers.by_category": "Категория боюнча",
+ "dwg_layers.by_category_note": "Бош ат чийменин бөлүгүнүн катмарын сактайт. Боз толтуруулар бул жерде өз өңүн сактайт.",
+ "dwg_layers.col.category": "Категория",
+ "dwg_layers.band.cut": "{category}, кесилиште",
+ "dwg_layers.band.view": "{category}, көрүнүштө",
+ "dwg_layers.presets": "Даяр таблицалар:",
+ "dwg_layers.preset.category": "Категория боюнча",
+ "dwg_layers.preset.weight": "Сызыктын калыңдыгы боюнча",
+ "dwg_layers.links_left": "Шилтеме берилген моделдер DWG файлына геометрия катары да, шилтеме катары да жазылбайт: {names}"
 }

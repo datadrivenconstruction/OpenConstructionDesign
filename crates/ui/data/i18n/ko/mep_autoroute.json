@@ -21,6 +21,7 @@
  "mep.circuit.overload": "과부하: {current} A, 차단기 {breaker} A",
  "mep.circuit.drop": "전압 강하 {pct} %, 기준 {max} % 초과 — comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp}이(가) 분전반에 연결되지 않음",
+ "mep.circuit.crowded": "이 회로의 전선관 또는 트레이가 너무 꽉 찼습니다: 케이블 {cables}개가 {pct} %를 차지합니다. 더 큰 규격을 선택하거나 배선을 다시 계획하세요.",
  "mep.circuit.shared": "회로 {circuits}개가 경로를 함께 씁니다. 케이블 허용 전류는 {amps} A로 {breaker} A 차단기보다 작습니다. {section} mm²이면 됩니다. 가정: 이 회로는 차단기 정격 전류, 인접 회로는 각 설계 전류.",
  "mep.circuit.shared_count": "회로 {circuits}개가 경로를 함께 씁니다. 케이블 허용 전류는 {amps} A로 {breaker} A 차단기보다 작습니다. {section} mm²이면 됩니다.",
  "mep.circuit.shared_none": "회로 {circuits}개가 경로를 함께 씁니다. 목록의 어떤 케이블도 {breaker} A 차단기를 견딘다고 확인되지 않습니다. 경로를 나누십시오. 가정: 이 회로는 차단기 정격 전류, 인접 회로는 각 설계 전류.",

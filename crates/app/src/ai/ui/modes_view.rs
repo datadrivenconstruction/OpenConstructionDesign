@@ -849,6 +849,7 @@ fn side_rail(app: &mut EditorApp, ctx: &egui::Context, lay: &Layout) -> Option<&
     let edge = if work { fold::Edge::Left } else { fold::Edge::Right };
     let mut ui = layer_ui(ctx, "ddc.ai.modes.rail", lay.rail);
     let text = fold::RailText {
+        panel: if work { "ai_work" } else { "ai_preview" },
         icon,
         title: &title,
         tip: &tip,

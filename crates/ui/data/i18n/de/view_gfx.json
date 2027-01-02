@@ -191,5 +191,7 @@
  "view_props.template_tip": "Eine Vorlage steuert einige Eigenschaften: Sie erscheinen als „(Vorlage)“ und werden in der Vorlage geändert",
  "view_props.by_template": "{value} (Vorlage)",
  "view_props.refused": "Ansichtseigenschaften nicht geändert: {why}",
- "view_gfx.cat.group": "Gruppen"
+ "view_gfx.cat.group": "Gruppen",
+ "view_gfx.tpl.save_first": "Zuerst die Vorlage speichern: Sie hat ungespeicherte Änderungen.",
+ "view_gfx.tpl.applied_locked": "Angewendet. Ansichten, die von einer verknüpften Vorlage gesperrte Einstellungen behalten haben: {n}."
 }

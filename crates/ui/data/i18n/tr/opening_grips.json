@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Çevrildi: {n}",
  "opening_grips.flip.none": "Çevirmek için bir kapı veya pencere seçin",
  "opening_grips.flip.fail": "Çevrilmedi: {why}",
- "opening_grips.overlap": "Başka bir boşlukla çakışır"
+ "opening_grips.overlap": "Başka bir boşlukla çakışır",
+ "opening_grips.space": "Eşit aralıkla",
+ "opening_grips.space.no": "Bir duvarın, uçtaki ikisinin arasına sığan üç veya daha fazla kapı ya da penceresini seçin",
+ "opening_grips.flip.hint": "Boşluk: açılış yönü · F: menteşe tarafı",
+ "opening_grips.butts": "{wall} numaralı duvar boşluğun olacağı yerde bu duvara dayanıyor"
 }

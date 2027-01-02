@@ -115,6 +115,15 @@ fn a_length_is_written_in_the_unit_and_step_of_its_style() {
 }
 
 #[test]
+fn an_angle_drops_its_trailing_zeros() {
+    let s = DimStyle::default();
+    assert_eq!(s.angle(90.0, "."), "90°");
+    assert_eq!(s.angle(89.999, "."), "90°");
+    assert_eq!(s.angle(87.35, "."), "87.35°");
+    assert_eq!(s.angle(87.5, ","), "87,5°");
+}
+
+#[test]
 fn a_chain_of_a_view_is_drawn_as_its_style_says() {
     let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
     let ch = chain(&mut m, lv);

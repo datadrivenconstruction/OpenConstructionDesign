@@ -29,7 +29,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Hata",
- "ai.check.failed": "Denetimler çalıştırılamadı",
+ "ai.check.failed": "Denetimler çalıştırılamadı. Yeniden deneyin; yinelenirse Yardım menüsünden bildirin.",
  "ai.check.fix_prompt": "Bu bulgu için düzeltme öner: {what}. Elemanlar: {els}.",
  "ai.check.hint": "Denetimleri çalıştırın: bulgular burada görünür.",
  "ai.check.info": "Not",
@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Yanıtın bitmesini bekleyin veya durdurun.",
  "ai.err.needs_confirm": "Bu değişiklik onayınızı gerektiriyor",
  "ai.err.needs_confirm.hint": "Plan kartını açıp kendiniz uygulayın.",
+ "ai.err.cut": "Yanıt yarıda kesildi",
+ "ai.err.cut.hint": "Ondan hiçbir şey modele uygulanmadı. Tamamlanan adımlar plan kartında bekliyor: orada kontrol edin veya yeniden sorun.",
  "ai.err.context": "İstek yapay zeka modeli için çok uzun",
  "ai.err.context.hint": "Seçimi küçültün veya yeni bir sohbet başlatın.",
  "ai.err.disk": "Disk alanı doldu",
@@ -184,7 +186,7 @@
  "ai.settings.key": "Anahtar",
  "ai.settings.key_hint": "Anahtarı yapıştırın: sistemin güvenli deposuna gider",
  "ai.settings.key_remove": "Anahtarı kaldır",
- "ai.settings.key_store_failed": "Anahtar sistemin güvenli deposuna kaydedilemedi",
+ "ai.settings.key_store_failed": "Anahtar sistemin güvenli deposuna kaydedilemedi. Yeniden deneyin; yinelenirse Yardım menüsünden bildirin.",
  "ai.settings.key_delete_failed": "Anahtar sistemin güvenli deposundan silinemedi ve hâlâ bu bilgisayarda. Bağlantı listede kalıyor: yeniden deneyin",
  "ai.settings.key_held": "Bu anahtar servis adresinde idi ve güvenli depo onu alamadı. Yalnızca uygulama kapanana kadar tutulur ve diskteki dosyadan silindi: yeniden başlatmadan sonra yeniden girin. Kaydet, depoyu yeniden dener",
  "ai.settings.profiles_archived": "Kayıtlı bağlantılar dosyası okunamadı. {path} konumuna taşındı; anahtara benzer metinler maskelendi. Yine de bir anahtar içerebilir; artık gerekmediğinde silin. Bağlantılar boş başlar: yeniden ekleyin",
@@ -381,5 +383,7 @@
  "ai.tool.plan_rooms": "Kat planları düzenleniyor",
  "ai.tool.place_underlay": "Planın altındaki tarama",
  "ai.settings.preset.vendor_sub": "Adres dolduruldu. Anahtarınızı yapıştırın; model listesi sağlayıcıdan gelir.",
- "ai.tool.underlay_on_sheets": "Paftalardaki alt planlar"
+ "ai.tool.underlay_on_sheets": "Paftalardaki alt planlar",
+ "ai.tool.list_unused": "Kullanılmayan öğeler aranıyor",
+ "ai.tool.purge_unused": "Kullanılmayanların silinmesi hazırlanıyor"
 }

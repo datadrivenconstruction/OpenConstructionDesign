@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "Tetőhöz, födémhez vagy szinthez kapcsolás nélkül másolt falak, a magasság megmaradt: {n}",
+ "modify_ops.loose_group": "A(z) {name} csoport másolata különálló elemekből áll, nem csoport: egy rész, amely nem másolt elemekhez is tartozik, például más falakon is végigfutó profil, nem másolódott",
  "modify_ops.op.done": "{op}: kész",
+ "modify_ops.loose_copies": "{name} csoport: az új ajtók és ablakok különálló elemek. Hozzáadásukhoz szerkessze a csoportot",
  "modify_ops.op.failed": "A művelet nem lett alkalmazva: {why}",
  "modify_ops.op.select_first": "Előbb jelölj ki elemeket",
  "modify_ops.op.nothing_selected": "Nincs kijelölve semmi",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "Válassz függönyfalat",
  "modify_ops.con.refused": "Szerkesztés megszakítva: {why}. Távolítsd el a zárolást (kattints a jelvényére), vagy módosítsd az értéket",
  "modify_ops.con.breaks": "a szerkesztés megsérti a kényszert",
+ "modify_ops.con.needs_straight": "A(z) „{rule}” egyenes vonalat igényel, de {line} ívvé válna",
+ "modify_ops.con.would_collapse": "{line} hossz nélkül maradna",
  "modify_ops.con.added": "{title}: hozzáadva",
  "modify_ops.con.removed": "A kényszer eltávolítva",
  "modify_ops.con.lock_length": "Hossz zárolása",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "A vágás a végénél van: válasszon egy pontot a vonalon",
  "modify_ops.line.bend": "A vágás hajlaton vagy függőleges szakaszon van",
  "modify_ops.line.mep_joined": "Ez a vég a(z) {what} szakaszhoz csatlakozik: előbb válassza le",
- "modify_ops.line.mep_tap": "A(z) {what} szakasz ágazik le a részről, amely eltávolításra kerülne"
+ "modify_ops.line.mep_tap": "A(z) {what} szakasz ágazik le a részről, amely eltávolításra kerülne",
+ "modify_ops.line.unite_line": "{what} nem fekszik egy vonalon vagy egy körön az első darabbal",
+ "modify_ops.line.unite_overlap": "{what} átfedi a többit vagy közöttük áll",
+ "modify_ops.line.unite_circle": "A darabok együtt bezárnák a kört",
+ "modify_ops.line.unite_type": "{what} más faltípusú",
+ "modify_ops.line.unite_height": "{what} más szinten van, vagy más az alapja vagy a magassága",
+ "modify_ops.line.unite_side": "{what} más helyzetvonalú vagy dőlésű, vagy fordított a rétegrendje",
+ "modify_ops.line.unite_top": "{what} teteje vagy nézete más alakú vagy máshoz csatlakozik",
+ "modify_ops.line.unite_state": "{what} más fázishoz, változathoz vagy csoporthoz tartozik",
+ "modify_ops.line.unite_carries": "{what} más vasalást, terhet, alapot vagy díszlécet hordoz",
+ "modify_ops.level_ended": "A parancs befejeződött, mert most másik szint az aktív"
 }

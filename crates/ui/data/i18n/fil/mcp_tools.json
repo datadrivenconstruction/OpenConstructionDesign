@@ -7,7 +7,7 @@
  "mcp.check.running": "Sinusuri",
  "mcp.check.tip": "Kumokonekta sa server na ito gaya ng ginagawa ng AI client at sinasabi kung ano ang mali at ano ang susunod na gagawin.",
  "mcp.check.result": "Resulta",
- "mcp.check.ok": "Konektado",
+ "mcp.check.ok": "Sumasagot ang server",
  "mcp.check.bad": "Hindi konektado",
  "mcp.check.mark.ok": "OK",
  "mcp.check.mark.failed": "PALYA",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "Wala pang nakaimbak na access token. I-on dito ang MCP server, na gagawa nito, saka kopyahin ang configuration ng client.",
  "mcp.check.next.token_rejected": "Ang nakaimbak na token ay hindi ang ginagamit ng tumatakbong editor (na-renew, ibang editor, o mas lumang bersyon). Kopyahin muli ang configuration ng client; binabasa mismo ng command na ddc mcp stdio ang kasalukuyang token.",
  "mcp.check.next.editor_not_taking_calls": "Gumagana ang server, pero hindi tumatanggap ng tawag ang window ng editor ngayon: ilabas ito sa harap, isara ang mga dialog, hintayin ang tumatakbong operasyon, saka suriin muli.",
- "mcp.check.next.broken": "Sumasagot ang server, pero hindi gaya ng inaasahan: basahin ang mga linya sa itaas, i-update ang editor at subukang muli."
+ "mcp.check.next.broken": "Sumasagot ang server, pero hindi gaya ng inaasahan: basahin ang mga linya sa itaas, i-update ang editor at subukang muli.",
+ "mcp.client.label": "AI client",
+ "mcp.client.other": "Iba pa (HTTP)",
+ "mcp.client.run": "Patakbuhin ito sa terminal.",
+ "mcp.client.paste": "Idagdag ito sa {file}.",
+ "mcp.client.token": "Kasama sa kinopyang teksto ang access token.",
+ "mcp.client.waiting": "Naghihintay ng unang tawag mula sa iyong client. I-restart ito pagkadagdag ng setup.",
+ "mcp.client.connected": "Konektado: {name}"
 }

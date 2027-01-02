@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Solaio",
  "rebar_hosts.kind.footing": "Plinto",
  "rebar_hosts.kind.raft": "Platea di fondazione",
+ "rebar_hosts.kind.strip_footing": "Plinto continuo",
  "rebar_hosts.n.column": {
   "one": "# pilastro",
   "other": "# pilastri"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# platea di fondazione",
   "other": "# platee di fondazione"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# plinto continuo",
+  "other": "# plinti continui"
  },
  "rebar_hosts.mixed_note": "Pilastri e travi accolgono barre e staffe; muri, solai e fondazioni accolgono mesh. Seleziona un solo gruppo per aggiungere armature.",
  "rebar_hosts.why.mixed": "La selezione mescola pilastri o travi con muri, solai o fondazioni. Seleziona un solo gruppo.",

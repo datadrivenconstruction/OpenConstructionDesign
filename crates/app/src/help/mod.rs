@@ -301,13 +301,17 @@ pub(crate) fn load_sample(app: &mut EditorApp) {
 
 /// Asks for a file to save with `ext`; the extension is added when the name lacks it.
 fn ask_save(title: String, name: String, filter: &str, ext: &str) -> Option<std::path::PathBuf> {
-    let p = crate::file_pick::Dlg::new()
-        .add_filter(filter, &[ext])
-        .set_title(title)
-        .set_file_name(name)
-        .save_file()?;
-    let has = p.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext));
-    Some(if has { p } else { p.with_extension(ext) })
+    crate::file_pick::save_checked(&name, &[ext], |at| {
+        let at = std::path::Path::new(at);
+        let mut d = crate::file_pick::Dlg::new().add_filter(filter, &[ext]).set_title(title.clone());
+        if let Some(dir) = at.parent().filter(|d| d.is_dir()) {
+            d = d.set_directory(dir);
+        }
+        if let Some(n) = at.file_name() {
+            d = d.set_file_name(n.to_string_lossy());
+        }
+        d.save_file()
+    })
 }
 
 fn saved_toast(app: &mut EditorApp, r: Result<std::path::PathBuf, String>) {
@@ -499,5 +503,33 @@ mod tests {
             .filter(|id| lib.for_context(id).is_none() && lib.mentioning(id).is_empty())
             .collect();
         assert!(missing.is_empty(), "missing help: {missing:?}");
+    }
+
+    #[test]
+    fn a_dot_in_a_typed_file_name_is_part_of_the_name() {
+        crate::web_files::play(true);
+        let card = ask_save("t".into(), "Card 2.1".into(), "PDF", "pdf");
+        let table = crate::schedule::ui::save_dialog("Doors 2.1");
+        crate::web_files::play(false);
+        let name = |p: Option<std::path::PathBuf>| p.unwrap().file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(name(card), "Card 2.1.pdf");
+        assert_eq!(name(table), "Doors 2.1.xlsx");
+    }
+
+    #[test]
+    fn a_file_that_has_the_appended_name_is_asked_about() {
+        let d = std::env::temp_dir().join(format!("ddc-card-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let there = d.join("Card 2.1.pdf");
+        std::fs::write(&there, b"x").unwrap();
+        let asked = std::cell::RefCell::new(vec![]);
+        let typed = d.join("Card 2.1");
+        let got = crate::file_pick::save_checked("Card", &["pdf"], |at| {
+            asked.borrow_mut().push(at.to_string());
+            Some(if at == "Card" { typed.clone() } else { at.into() })
+        });
+        assert_eq!(got.as_ref(), Some(&there));
+        assert_eq!(*asked.borrow(), ["Card".to_string(), there.to_string_lossy().into_owned()]);
+        let _ = std::fs::remove_dir_all(d);
     }
 }

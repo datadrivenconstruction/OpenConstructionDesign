@@ -3,6 +3,7 @@
  "cmd.mgr.link_reload": "Reîncarcă legăturile",
  "links.title": "Modele legate",
  "links.readonly": "Doar citire: elementele legăturii nu pot fi editate și nu sunt scrise niciodată în model.",
+ "links.not_here": "Acest element este într-un fișier legat și nu se modifică aici. Modificați-l în acel fișier, salvați-l și alegeți „{cmd}”.",
  "links.format_bad": "Format nesuportat: folosiți un fișier .rvt sau .ifc",
  "links.empty": "Încă nu există modele legate",
  "links.empty_hint": "O legătură afișează în această vedere un alt fișier .rvt sau .ifc, ca referință doar pentru citire.",

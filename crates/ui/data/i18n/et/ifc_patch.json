@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "Varasem versioon luges selle faili massid vales ühikus ja neid ei kirjutata: importige fail uuesti",
  "ifc_patch.reason.no_export": "Sellel uuel elemendil pole IFC-esitust. Selle säilitamiseks salvestage projekt",
  "ifc_patch.reason.new_kind": "Seda uut elementi ei kirjutatud lähtefaili. Selle säilitamiseks salvestage projekt või eksportige projekt uude IFC-faili",
+ "ifc_patch.reason.circuits": "Selle kilbi elektriahelaid muudeti või kustutati, lähtefailis on endiselt vanad. Muudatuse säilitamiseks salvestage projekt või eksportige projekt uude IFC-faili",
+ "ifc_patch.reason.zone": "Selle ruumi tsooni muudeti, lähtefailis seda muudatust ei ole. Muudatuse säilitamiseks salvestage projekt või eksportige projekt uude IFC-faili",
  "ifc_patch.reason.openings": "Selle elemendi avasid või katuseaknaid muudeti või kustutati, lähtefailis on endiselt vanad. Muudatuse säilitamiseks salvestage projekt või eksportige projekt uude IFC-faili",
  "ifc_patch.reason.link": "Element on failis, kuid tema materjali või tüübi link pole kirjutatud; see on loetletud kui kirjutamata",
  "ifc_patch.drop": "Eemalda",

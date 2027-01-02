@@ -255,6 +255,7 @@ fn moved_opening(m: &Model, id: i64, wall: i64, to: Option<(f64, f64)>) -> Resul
     let along = (x - o.width / 2.0).max(edge).min(l.len - edge - o.width);
     let o = m.snap_opening(wall, &OpeningSpec { along, ..o })?;
     m.opening_fits(wall, &o)?;
+    m.opening_under_top(wall, Some(id), &o)?;
     let s = m.opening_swing(id)?;
     Ok((o, Swing { side: s.side != turned, hinge: s.hinge != turned }))
 }

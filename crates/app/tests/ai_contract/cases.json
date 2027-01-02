@@ -1583,6 +1583,36 @@
   "writes": true
  },
  {
+  "id": "list_hidden",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "list_hidden",
+    "args": {
+     "view": "3d"
+    }
+   }
+  ],
+  "writes": false
+ },
+ {
+  "id": "set_view_hidden",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "set_view_hidden",
+    "args": {
+     "title": "No walls here",
+     "view": "3d",
+     "target": {
+      "filter": "wall"
+     }
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "save_view3d",
   "base": "house",
   "calls": [
@@ -2308,6 +2338,33 @@
      "at": [
       2.0,
       -1.0
+     ]
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "list_unused",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "list_unused",
+    "args": {}
+   }
+  ],
+  "writes": false
+ },
+ {
+  "id": "purge_unused",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "purge_unused",
+    "args": {
+     "title": "Purge one unused type",
+     "items": [
+      "{unused}"
      ]
     }
    }

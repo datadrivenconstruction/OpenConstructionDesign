@@ -6,5 +6,7 @@
  "ribbon.types.none": "Dự án này chưa có loại nào",
  "ribbon.types.wall": "Loại tường",
  "ribbon.types.window": "Loại cửa sổ",
- "ribbon.unpin": "Gỡ khỏi thanh công cụ truy cập nhanh"
+ "ribbon.unpin": "Gỡ khỏi thanh công cụ truy cập nhanh",
+ "ribbon.types.no_size": "Loại {name} chưa có kích thước: cấu kiện mới dùng {size}",
+ "ribbon.types.gone": "Loại {name} không còn trong dự án: công cụ hiện dùng {other}"
 }

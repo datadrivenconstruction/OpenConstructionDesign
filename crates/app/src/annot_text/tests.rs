@@ -28,6 +28,31 @@ fn with_line(e: &mut Editor) -> i64 {
 }
 
 #[test]
+fn bullets_are_set_and_taken_off_the_lines_of_the_cursor() {
+    let text = "Walls\nBrick\n\nD\u{E4}mmung";
+    // the cursor in the second line
+    assert_eq!(toggle_bullets(text, 7, 7), ("Walls\n\u{2022} Brick\n\nD\u{E4}mmung".into(), 13));
+    // a selection over all, the empty line stays empty
+    let (all, end) = toggle_bullets(text, 20, 0);
+    assert_eq!(all, "\u{2022} Walls\n\u{2022} Brick\n\n\u{2022} D\u{E4}mmung");
+    assert_eq!(end, all.chars().count());
+    assert_eq!(toggle_bullets(&all, 0, end), (text.to_string(), text.chars().count()));
+    // one of two has it: the other gets it
+    assert_eq!(toggle_bullets("\u{2022} A\nB", 0, 5).0, "\u{2022} A\n\u{2022} B");
+    // a new list begins on an empty line
+    assert_eq!(toggle_bullets("", 0, 0), ("\u{2022} ".into(), 2));
+}
+
+/// Every language names the button.
+#[test]
+fn the_bullet_button_has_a_name() {
+    for l in Lang::ALL {
+        let name = Catalog::new(*l).t("annot_text.opt.bullets");
+        assert!(!name.is_empty() && name != "annot_text.opt.bullets", "{l:?}");
+    }
+}
+
+#[test]
 fn text_is_typed_in_place_and_placed_as_one_undo_step() {
     let mut e = editor();
     arm(&mut e, Kind::Text, Lang::En);
@@ -60,6 +85,21 @@ fn empty_new_text_is_not_placed_and_cancel_keeps_the_tool() {
     e.handle(Event::Key(Key::Escape));
     assert!(!busy());
     assert_eq!(e.wall_mode(), Mode::Select);
+}
+
+#[test]
+fn a_note_opened_and_left_unchanged_adds_no_undo_step() {
+    let mut e = editor();
+    arm(&mut e, Kind::Text, Lang::En);
+    clicks(&mut e, &[(1.0, 1.0)]);
+    test_buffer("Old");
+    clicks(&mut e, &[(9.0, 9.0)]);
+    e.set_mode(Mode::Select);
+    let steps = e.undo_len();
+    clicks(&mut e, &[(1.0, 1.0), (1.0, 1.0)]);
+    assert_eq!(with(|s| s.edit.as_ref().unwrap().buf.clone()), "Old");
+    clicks(&mut e, &[(9.0, 9.0)]);
+    assert_eq!(e.undo_len(), steps);
 }
 
 #[test]
@@ -128,6 +168,34 @@ fn second_leader_is_added_to_selected_text_and_ends_the_tool() {
         AnnoShape::Text(n) => assert_eq!(n.leaders.len(), 1),
         s => panic!("{s:?}"),
     }
+}
+
+/// The clicked leader goes, a click beside them asks again, the last one goes with the button.
+#[test]
+fn a_leader_is_taken_off_a_text_by_a_click_on_it() {
+    let mut e = editor();
+    let v = AnnoView::Plan(e.level);
+    let mut n = TextNote::new((0.0, 0.0), "Note");
+    let (a, b) = ((-20.0, 20.0), (20.0, 20.0));
+    n.leaders = vec![Leader { to: a, elbow: None }, Leader { to: b, elbow: None }];
+    let shape = AnnoShape::Text(n);
+    e.run_op(OpFn(Arc::new(move |m| m.add_anno(v, &shape, None, None).map(|_| ())))).unwrap();
+    let id = plan(&e)[0].id;
+    let tips = |e: &Editor| match e.model.anno(id).unwrap().shape {
+        AnnoShape::Text(n) => n.leaders.iter().map(|l| l.to).collect::<Vec<_>>(),
+        s => panic!("{s:?}"),
+    };
+    apply(&mut e, v, Some(Act::DropLeader(id)));
+    clicks(&mut e, &[(0.0, 40.0)]);
+    assert_eq!(tips(&e), [a, b]);
+    assert_eq!(e.status, Some(cat().t("annot_text.hint.drop_leader")));
+    clicks(&mut e, &[a]);
+    assert_eq!(tips(&e), [b]);
+    assert_eq!(e.wall_mode(), Mode::Select);
+    apply(&mut e, v, Some(Act::DropLeader(id)));
+    assert!(tips(&e).is_empty());
+    e.undo();
+    assert_eq!(tips(&e), [b], "one undo step");
 }
 
 #[test]
@@ -607,6 +675,7 @@ fn hint_strings_exist_in_both_languages() {
             Kind::Cloud,
             Kind::DimChain,
             Kind::AddLeader,
+            Kind::DropLeader,
         ] {
             let key = format!("annot_text.hint.{}", k.key());
             assert_ne!(c.t(&key), key);
@@ -975,4 +1044,349 @@ fn delete_time_with_a_room_and_5000_annotations() {
     let start = std::time::Instant::now();
     assert!(crate::elem::delete_selection(&mut e));
     println!("delete of a room and 5000: {:?}", start.elapsed());
+}
+
+/// Nothing drawn is lost to a refusal: the outline waits until the project has a revision.
+#[test]
+fn a_refused_cloud_keeps_its_outline() {
+    let mut e = editor();
+    arm(&mut e, Kind::Cloud, Lang::En);
+    clicks(&mut e, &[(0.0, 0.0), (5.0, 0.0), (5.0, 5.0)]);
+    e.handle(Event::Key(Key::Enter));
+    assert!(plan(&e).is_empty());
+    assert_eq!(with(|s| s.draft.as_ref().map(|d| d.pts.len())), Some(3));
+    e.run_op(OpFn(Arc::new(|m| {
+        let s = m.add_sheet(&ddc_model::SheetDef::new("A-101", "Plan"))?;
+        m.set_revisions(s, &[ddc_model::Revision { mark: "A".into(), ..Default::default() }])
+    })))
+    .unwrap();
+    e.handle(Event::Key(Key::Enter));
+    assert_eq!(plan(&e).len(), 1);
+    assert_eq!(with(|s| s.draft.as_ref().map(|d| d.pts.len())), Some(0));
+}
+
+#[test]
+fn enter_on_too_few_points_says_what_is_missing() {
+    let mut e = editor();
+    for (kind, pts) in [(Kind::DetailLine, 1), (Kind::Region, 2), (Kind::Cloud, 2)] {
+        arm(&mut e, kind, Lang::En);
+        clicks(&mut e, &[(0.0, 0.0), (5.0, 0.0)][..pts]);
+        e.status = None;
+        e.handle(Event::Key(Key::Enter));
+        assert_eq!(e.status, Some(cat().t(&format!("annot_text.hint.{}", kind.key()))));
+        assert_eq!(with(|s| s.draft.as_ref().map(|d| d.pts.len())), Some(pts), "the points stay");
+    }
+}
+
+/// A text the model does not take stays in its box; another view neither drops nor retries it.
+#[test]
+fn a_refused_text_stays_in_its_box() {
+    let mut e = editor();
+    arm(&mut e, Kind::Text, Lang::En);
+    clicks(&mut e, &[(1.0, 1.0)]);
+    test_buffer("Long note");
+    with(|s| s.edit.as_mut().unwrap().note.rot_deg = f64::NAN);
+    commit_typed(&mut e);
+    assert!(plan(&e).is_empty());
+    assert_eq!(with(|s| s.edit.as_ref().map(|t| (t.buf.clone(), t.refused))), Some(("Long note".into(), true)));
+    assert!(e.status.is_some());
+    with(|s| s.edit.as_mut().unwrap().note.rot_deg = 0.0);
+    commit_typed(&mut e);
+    assert_eq!(plan(&e).len(), 1);
+}
+
+/// A refused text of another view, a deleted one too, takes no click and no Esc here; back in
+/// its view it is still there.
+#[test]
+fn a_refused_text_of_another_view_leaves_the_clicks_alone() {
+    let mut e = editor();
+    let view = AnnoView::Drafting(77);
+    let note = TextNote::new((1.0, 1.0), "");
+    begin_edit(None, view, note, None, None);
+    test_buffer("Long note");
+    commit_typed(&mut e);
+    assert!(with(|s| s.edit.as_ref().is_some_and(|t| t.refused)), "the view does not exist");
+    arm(&mut e, Kind::DetailLine, Lang::En);
+    clicks(&mut e, &[(0.0, 0.0), (4.0, 0.0)]);
+    e.handle(Event::Key(Key::Enter));
+    assert_eq!(plan(&e).len(), 1, "the clicks draw the line");
+    e.handle(Event::Key(Key::Escape));
+    assert!(!busy(), "Esc ends the tool");
+    settle_edit(view);
+    assert_eq!(with(|s| s.edit.as_ref().map(|t| t.buf.clone())), Some("Long note".into()));
+    with(|s| *s = State::default());
+}
+
+/// One frame of a drafting view of 100 px a metre.
+fn view_frame(ctx: &egui::Context, e: &mut Editor, view: AnnoView, events: Vec<egui::Event>) {
+    drawn_frame(ctx, e, view, &[], events);
+}
+
+/// [`view_frame`] of a view that draws `prims`.
+fn drawn_frame(ctx: &egui::Context, e: &mut Editor, view: AnnoView, prims: &[ddc_model::ViewPrim], events: Vec<egui::Event>) {
+    let rect = Rect::from_min_size(Pos2::ZERO, Vec2::splat(1000.0));
+    let raw = egui::RawInput { screen_rect: Some(rect), events, ..Default::default() };
+    let _ = ctx.run(raw, |ctx| {
+        egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| {
+            let resp = ui.interact(ui.max_rect(), egui::Id::new("view"), egui::Sense::click_and_drag());
+            let to_w = |p: Pos2| v2(f64::from(p.x) / 100.0, f64::from(p.y) / 100.0);
+            view_input(ui, &resp, e, view, prims, &to_w);
+        });
+    });
+}
+
+fn view_click(ctx: &egui::Context, e: &mut Editor, view: AnnoView, at: (f32, f32)) {
+    drawn_click(ctx, e, view, &[], at);
+}
+
+fn drawn_click(ctx: &egui::Context, e: &mut Editor, view: AnnoView, prims: &[ddc_model::ViewPrim], at: (f32, f32)) {
+    let pos = egui::pos2(at.0 * 100.0, at.1 * 100.0);
+    let button = |pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    for ev in [egui::Event::PointerMoved(pos), button(true), button(false)] {
+        drawn_frame(ctx, e, view, prims, vec![ev]);
+    }
+}
+
+fn view_keys(ctx: &egui::Context, e: &mut Editor, view: AnnoView, typed: &str) {
+    for c in typed.chars() {
+        view_frame(ctx, e, view, vec![egui::Event::Text(c.to_string())]);
+    }
+    let enter = egui::Event::Key {
+        key: egui::Key::Enter,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    view_frame(ctx, e, view, vec![enter]);
+}
+
+/// The detail line in a drafting view: a click near the end of a drawn line starts exactly there,
+/// and lengths are typed as on the plan.
+#[test]
+fn a_line_in_a_drafting_view_snaps_and_takes_typed_lengths() {
+    let mut e = editor();
+    // the view holds a line from (0,0) to (4,0)
+    let (_, did, d) = plan_and_drafting(&mut e);
+    let view = AnnoView::Drafting(d);
+    let ctx = egui::Context::default();
+    view_frame(&ctx, &mut e, view, vec![]);
+    arm(&mut e, Kind::DetailLine, Lang::En);
+    view_click(&ctx, &mut e, view, (4.05, 0.03));
+    view_frame(&ctx, &mut e, view, vec![egui::Event::PointerMoved(egui::pos2(400.0, 300.0))]);
+    view_keys(&ctx, &mut e, view, "2000");
+    view_keys(&ctx, &mut e, view, "");
+    let new = e.model.annos(view).unwrap().into_iter().find(|a| a.id != did).expect("a second line");
+    let AnnoShape::Line { pts, .. } = new.shape else { panic!("{:?}", new.shape) };
+    assert_eq!(pts.len(), 2);
+    assert!((pts[0].0 - 4.0).abs() < 1e-9 && pts[0].1.abs() < 1e-9, "starts on the end of the line: {pts:?}");
+    assert!((pts[1].0 - 4.0).abs() < 1e-6 && (pts[1].1 - 2.0).abs() < 1e-6, "{pts:?}");
+}
+
+/// A concrete slab 0.2 thick with its top at +3.500 of an upper level, over (0,0)-(6,4).
+fn slab_on_top(e: &mut Editor) -> i64 {
+    let lv = e.model.add_level("Upper", 3.0).unwrap();
+    let st = e.model.add_slab_type("S", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+    let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+    e.model.add_slab(&ddc_model::SlabSpec { level: lv, slab_type: st, offset: 0.5, outer, holes: vec![] }).unwrap();
+    e.reload().unwrap();
+    lv
+}
+
+#[test]
+fn a_spot_elevation_reads_the_slab_under_its_point() {
+    let mut e = editor();
+    let lv = slab_on_top(&mut e);
+    e.set_level(lv);
+    e.tool.no_snap = true;
+    arm(&mut e, Kind::SpotElev, Lang::En);
+    clicks(&mut e, &[(2.0, 2.0), (3.0, 3.0), (9.0, 9.0), (10.0, 10.0)]);
+    let read = |a: &Anno| {
+        let AnnoShape::Spot { kind, at, head } = &a.shape else { panic!("{:?}", a.shape) };
+        assert_eq!(*kind, SpotKind::Elevation);
+        (*at, *head, a.spot.unwrap())
+    };
+    let all = plan(&e);
+    assert_eq!(all.len(), 2);
+    let (at, head, v) = read(&all[0]);
+    assert_eq!((at, head), ((2.0, 2.0), (3.0, 3.0)));
+    assert!((v.z - 3.5).abs() < 1e-9 && !v.free, "the top of the slab: {v:?}");
+    let (_, _, v) = read(&all[1]);
+    assert!((v.z - 3.0).abs() < 1e-9 && v.free, "beside it the level: {v:?}");
+}
+
+/// A click near a drawn line of a section lands on its middle or its end.
+#[test]
+fn a_spot_in_a_section_stands_on_the_drawn_line() {
+    use ddc_model::{LineClass, SectionSpec, ViewKind, ViewPrim};
+    let mut e = editor();
+    slab_on_top(&mut e);
+    let spec = SectionSpec { kind: ViewKind::Section, name: "1-1".into(), a: (0.0, 1.0), b: (6.0, 1.0), depth: 10.0, far_clip: false, steps: vec![] };
+    let sec = e.model.add_view_def(&spec).unwrap();
+    e.reload().unwrap();
+    sync_view(&mut e, false, Some(sec));
+    let view = AnnoView::Section(sec);
+    let top = [ViewPrim::Edge { table: "slab", element: 1, class: LineClass::Projection, a: (0.0, 3.5), b: (6.0, 3.5) }];
+    let ctx = egui::Context::default();
+    drawn_frame(&ctx, &mut e, view, &top, vec![]);
+    arm(&mut e, Kind::SpotElev, Lang::En);
+    for at in [(3.04, 3.53), (4.0, 5.0), (5.96, 3.47), (7.0, 5.0)] {
+        drawn_click(&ctx, &mut e, view, &top, at);
+    }
+    let all = e.model.annos(view).unwrap();
+    assert_eq!(all.len(), 2);
+    for (a, want) in all.iter().zip([(3.0, 3.5), (6.0, 3.5)]) {
+        let AnnoShape::Spot { at, .. } = a.shape else { panic!("{:?}", a.shape) };
+        assert!((at.0 - want.0).abs() < 1e-9 && (at.1 - want.1).abs() < 1e-9, "{at:?}, not {want:?}");
+    }
+    let v = all[0].spot.unwrap();
+    assert!((v.z - 3.5).abs() < 1e-9 && !v.free, "{v:?}");
+}
+
+/// A fixed detail component is turned as the tool bar says; a long one runs from click to click.
+#[test]
+fn detail_components_take_their_turn_and_length_from_the_tool() {
+    let mut e = editor();
+    let defs = e.model.detail_defs().unwrap();
+    let fixed = defs.iter().find(|d| d.fit == DetailFit::Fixed).unwrap().id;
+    let long = defs.iter().find(|d| d.fit != DetailFit::Fixed).unwrap().id;
+    e.tool.no_snap = true;
+    test_opts(Some(fixed), 30.0, true);
+    arm(&mut e, Kind::Detail, Lang::En);
+    clicks(&mut e, &[(1.0, 1.0)]);
+    test_opts(Some(long), 30.0, false);
+    clicks(&mut e, &[(2.0, 2.0), (2.0, 2.0)]);
+    assert_eq!(plan(&e).len(), 1, "no length");
+    assert_eq!(e.status.as_deref(), Some(crate::tr("drafting_tools.free.zero", &[]).as_str()));
+    // the start is kept: the next click ends it
+    clicks(&mut e, &[(2.0, 5.0)]);
+    let all = plan(&e);
+    assert_eq!(all.len(), 2);
+    let of = |id: i64| {
+        let found = all.iter().find_map(|a| match a.shape {
+            AnnoShape::Detail { def, at, rot_deg, length, flip } if def == id => Some((at, rot_deg, length, flip)),
+            _ => None,
+        });
+        found.expect("placed")
+    };
+    assert_eq!(of(fixed), ((1.0, 1.0), 30.0, None, true));
+    let (at, rot, length, flip) = of(long);
+    assert_eq!((at, flip), ((2.0, 2.0), false));
+    assert!((rot - 90.0).abs() < 1e-9 && (length.unwrap() - 3.0).abs() < 1e-9, "{rot} {length:?}");
+}
+
+/// Esc in a drafting view: one point back, then the tool.
+#[test]
+fn esc_in_a_drafting_view_takes_back_a_point_then_ends_the_tool() {
+    let mut e = editor();
+    let (_, did, d) = plan_and_drafting(&mut e);
+    let view = AnnoView::Drafting(d);
+    let ctx = egui::Context::default();
+    let key = |key| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+    view_frame(&ctx, &mut e, view, vec![]);
+    arm(&mut e, Kind::DetailLine, Lang::En);
+    for at in [(1.0, 1.0), (2.0, 1.0), (3.0, 2.0)] {
+        view_click(&ctx, &mut e, view, at);
+    }
+    view_frame(&ctx, &mut e, view, vec![key(egui::Key::Escape)]);
+    view_frame(&ctx, &mut e, view, vec![key(egui::Key::Enter)]);
+    let new = e.model.annos(view).unwrap().into_iter().find(|a| a.id != did).expect("the line");
+    let AnnoShape::Line { pts, .. } = new.shape else { panic!("{:?}", new.shape) };
+    assert_eq!(pts.len(), 2, "without the point taken back: {pts:?}");
+    view_click(&ctx, &mut e, view, (5.0, 5.0));
+    view_frame(&ctx, &mut e, view, vec![key(egui::Key::Escape)]);
+    assert!(armed(), "only the point went");
+    view_frame(&ctx, &mut e, view, vec![key(egui::Key::Escape)]);
+    assert!(!armed());
+    assert_eq!(e.model.annos(view).unwrap().len(), 2);
+}
+
+/// The bar of a placed note switches its wrapping on, as the bar of the tool does before it is placed.
+#[test]
+fn a_placed_note_takes_a_width_from_its_bar() {
+    fn find(s: &egui::Shape, want: &str) -> Option<Rect> {
+        match s {
+            egui::Shape::Vec(v) => v.iter().find_map(|x| find(x, want)),
+            egui::Shape::Text(t) if t.galley.text() == want => Some(Rect::from_min_size(t.pos, t.galley.size())),
+            _ => None,
+        }
+    }
+    let mut e = editor();
+    let view = AnnoView::Plan(e.level);
+    op(&mut e, move |m| {
+        m.add_anno(view, &AnnoShape::Text(TextNote::new((0.0, 0.0), "Long note")), None, None).map(|_| ())
+    });
+    let a = plan(&e)[0].clone();
+    let c = cat();
+    let l = cached_lists(&e, &c);
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    let mut frame = |events: Vec<egui::Event>| {
+        let rect = Rect::from_min_size(Pos2::ZERO, Vec2::new(3000.0, 200.0));
+        let mut act = None;
+        let out = ctx.run(egui::RawInput { screen_rect: Some(rect), events, ..Default::default() }, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                ui.horizontal(|ui| selected_opts(ui, &ddc_ui::theme::of(ui.ctx()), &c, &a, &l, &mut act));
+            });
+        });
+        (act, out.shapes)
+    };
+    frame(vec![]);
+    let label = c.t("annot_text.opt.wrap");
+    let (_, shapes) = frame(vec![]);
+    let pos = shapes.iter().find_map(|s| find(&s.shape, &label)).expect("the wrap box is in the bar").center();
+    let button = |pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let mut got = None;
+    for ev in [egui::Event::PointerMoved(pos), button(true), button(false)] {
+        got = frame(vec![ev]).0.or(got);
+    }
+    let Some(Act::Shape(id, AnnoShape::Text(n))) = got else { panic!("the note was not changed") };
+    assert_eq!((id, n.wrap_mm), (a.id, Some(with(|s| s.opts.wrap_mm))));
+}
+
+/// A dragged end of a line in a drafting view lands on the end of the other line near it.
+#[test]
+fn a_dragged_end_in_a_drafting_view_snaps() {
+    let mut e = editor();
+    let (_, did, d) = plan_and_drafting(&mut e);
+    let view = AnnoView::Drafting(d);
+    op(&mut e, move |m| {
+        let other = AnnoShape::Line { pts: vec![(0.0, 2.0), (3.0, 2.0)], closed: false };
+        m.add_anno(view, &other, None, None).map(|_| ())
+    });
+    e.selection = vec![Sel::Anno(did)];
+    let ctx = egui::Context::default();
+    view_frame(&ctx, &mut e, view, vec![]);
+    let button = |x: f32, y: f32, pressed| egui::Event::PointerButton {
+        pos: egui::pos2(x, y),
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let moved = |x: f32, y: f32| egui::Event::PointerMoved(egui::pos2(x, y));
+    // the drag begins 7 px from the press, still on the grip
+    let way = [
+        moved(400.0, 1.0),
+        button(400.0, 1.0, true),
+        moved(393.0, 1.0),
+        moved(350.0, 100.0),
+        moved(304.0, 203.0),
+        button(304.0, 203.0, false),
+    ];
+    for ev in way {
+        view_frame(&ctx, &mut e, view, vec![ev]);
+    }
+    let AnnoShape::Line { pts, .. } = e.model.anno(did).unwrap().shape else { panic!() };
+    assert!((pts[1].0 - 3.0).abs() < 1e-9 && (pts[1].1 - 2.0).abs() < 1e-9, "{pts:?}");
+    assert_eq!(pts[0], (0.0, 0.0));
 }

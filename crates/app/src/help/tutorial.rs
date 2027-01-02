@@ -479,6 +479,18 @@ pub enum Out {
     Run(String),
 }
 
+fn rect_id() -> egui::Id {
+    egui::Id::new("ddc.help.tour.rect")
+}
+
+/// Where the lesson card stood this frame or the last one: messages keep off it.
+pub fn shown(ctx: &egui::Context) -> Option<egui::Rect> {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data(|d| d.get_temp::<(u64, egui::Rect)>(rect_id()))
+        .filter(|(p, _)| *p + 1 >= pass)
+        .map(|(_, r)| r)
+}
+
 /// The lesson card in the bottom-right corner, ribbon button highlight, a hint over the canvas.
 pub fn show(ctx: &egui::Context, t: &mut Tour, cat: &Catalog, reg: &Registry) -> Out {
     let mut out = Out::None;
@@ -487,7 +499,7 @@ pub fn show(ctx: &egui::Context, t: &mut Tour, cat: &Catalog, reg: &Registry) ->
     }
     let th = ddc_ui::theme::of(ctx);
     let mut open = true;
-    kit::Dialog::hud(
+    let window = kit::Dialog::hud(
         "tutorial",
         cat.t("tut.title"),
         egui::Align2::RIGHT_BOTTOM,
@@ -500,6 +512,10 @@ pub fn show(ctx: &egui::Context, t: &mut Tour, cat: &Catalog, reg: &Registry) ->
         ui.set_max_width(crate::ui_kit::dialog::HUD_W);
         out = card(ui, &th, t, cat, reg);
     });
+    if let Some(w) = window {
+        let at = (ctx.cumulative_pass_nr(), w.response.rect);
+        ctx.data_mut(|d| d.insert_temp(rect_id(), at));
+    }
     if !open {
         t.open = false;
         save(t);
@@ -584,7 +600,7 @@ fn card(ui: &mut egui::Ui, th: &Theme, t: &mut Tour, cat: &Catalog, reg: &Regist
     let mut pick = t.lesson;
     let tip = cat.t("tutorial.tut.done_tip");
     let mark = |ui: &mut egui::Ui, i: usize| done_mark(ui, th, done & (1 << i) != 0, &tip);
-    widgets::dropdown_marked(
+    ddc_ui::widgets::field::in_row_named(&cat.t("cmd.help.tutorial"), || widgets::dropdown_marked(
         ui,
         th,
         "ddc.help.tour.lesson",
@@ -593,7 +609,7 @@ fn card(ui: &mut egui::Ui, th: &Theme, t: &mut Tour, cat: &Catalog, reg: &Regist
         Some(w),
         None,
         Some(&mark),
-    );
+    ));
     if pick != t.lesson {
         t.go(pick, 0);
         return out;

@@ -68,6 +68,8 @@ pub struct EditUi {
     add: add::AddUi,
     /// Mirror and scale tool fields.
     pub xform: super::xform::XformUi,
+    /// Align the whole drawing by two points.
+    pub align: super::align::AlignUi,
     /// Fillet tool: radius and the first picked line.
     fillet: modify::fillet::FilletUi,
 }
@@ -439,11 +441,15 @@ impl Drawings {
             return false;
         }
         let (mut q, _) = self.snap_point(level, p, tol);
-        if let (true, Some(len), Some(&last)) = (
-            self.edit.add.is_line(),
-            self.edit.add.typed_length(),
-            self.edit.draw.as_ref().and_then(|v| v.last()),
-        ) {
+        let last = self.edit.draw.as_ref().and_then(|v| v.last()).copied();
+        if let (true, Some(typed), Some(last)) = (self.edit.add.is_line(), self.edit.add.typed_length(), last) {
+            let len = match typed {
+                Ok(len) => len,
+                Err(why) => {
+                    self.edit.add.note = Some(why);
+                    return true;
+                }
+            };
             // the click gives the direction, the typed length the distance
             let d = q - last;
             let u = if d.len() > 1e-12 { d * (1.0 / d.len()) } else { v2(1.0, 0.0) };
@@ -549,7 +555,7 @@ impl Drawings {
                 );
                 let pick = tr("dwg_edit.layer_pick");
                 let cur = self.edit.layer.clone();
-                if let Some(n) = layer_dropdown(ui, "dwg8_layer", &names, &cur, Some(&pick)) {
+                if let Some(n) = ddc_ui::widgets::field::in_row_named(&tr("dwg_edit.to_layer"), || layer_dropdown(ui, "dwg8_layer", &names, &cur, Some(&pick))) {
                     self.edit.layer = n;
                 }
                 let th = ddc_ui::theme::of(ui.ctx());
@@ -570,7 +576,7 @@ impl Drawings {
             ui.horizontal(|ui| {
                 ui.label(tr("dwg_edit.cur_layer"));
                 let head = (!names.contains(&cur)).then_some(cur.as_str());
-                if let Some(n) = layer_dropdown(ui, "dwg8_cur", &names, &cur, head) {
+                if let Some(n) = ddc_ui::widgets::field::in_row_named(&tr("dwg_edit.cur_layer"), || layer_dropdown(ui, "dwg8_cur", &names, &cur, head)) {
                     d.cur_layer = n;
                 }
             });
@@ -927,17 +933,22 @@ mod tests {
         ds.edit.draw = Some(vec![]);
         let level = _ed.level;
         assert!(ds.draw_click(level, v2(1.0, 1.0), 0.0));
-        ds.edit.add.length = "3".into();
+        ds.edit.add.length = "3 m".into();
         assert!(ds.draw_click(level, v2(1.5, 1.0), 0.0));
         let pts = ds.edit.draw.clone().unwrap();
         assert!((pts[1] - v2(4.0, 1.0)).len() < 1e-9, "{pts:?}");
         // a diagonal click keeps its direction
-        ds.edit.add.length = "5".into();
+        ds.edit.add.length = "5000".into();
         assert!(ds.draw_click(level, v2(4.0 + 3.0, 1.0 + 4.0), 0.0));
         let pts = ds.edit.draw.clone().unwrap();
         assert!((pts[2] - v2(7.0, 5.0)).len() < 1e-9, "{pts:?}");
-        // no number: the click stands
-        ds.edit.add.length = "x".into();
+        // no number: no point, and the reason is said
+        ds.edit.add.length = "3..5".into();
+        assert!(ds.draw_click(level, v2(9.0, 9.0), 0.0));
+        assert_eq!(ds.edit.draw.as_ref().unwrap().len(), 3);
+        assert!(ds.edit.add.note.is_some());
+        // an empty field: the point is where the click is
+        ds.edit.add.length.clear();
         assert!(ds.draw_click(level, v2(9.0, 9.0), 0.0));
         assert_eq!(ds.edit.draw.as_ref().unwrap()[3], v2(9.0, 9.0));
     }

@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "Zid {id}: sloj {l}, dio {k}: {e}",
  "edit_status.diag.filler": "Ispuna spoja: {e}",
  "edit_status.corner.pinned": "Zid #{id} je prikvačen: ostao je na mjestu i kut je otvoren",
+ "edit_status.corner.pinned_beam": "Greda #{id} je prikvačena: ostala je na mjestu i više ne leži na pomaknutom",
  "edit_status.corner.join_off": "Zid #{id} ne smije se ovdje spojiti: ostao je na mjestu i kut je otvoren",
  "edit_status.corner.no_room": "Zid #{id} presjekao bi ugrađeni element ili nestao: ostao je na mjestu i kut je otvoren",
- "edit_status.corner.pinned_hosted": "Zid #{id} nosi prikvačen element: ostao je na mjestu i kut je otvoren"
+ "edit_status.corner.pinned_hosted": "Zid #{id} nosi prikvačen element: ostao je na mjestu i kut je otvoren",
+ "edit_status.corner.curved": "Zid #{id} ne prati pomak kod zakrivljenog zida: ostao je na mjestu i kut je otvoren",
+ "edit_status.corner.off_end": "Zid #{id}: zid na kojem je završavao više ne doseže do njega i spoj je otvoren",
+ "cmd.edit.select_left": "Odaberi zidove s otvorenim spojem",
+ "edit_status.opening.above_top": "Otvor #{id} prelazi vrh svojeg zida",
+ "edit_status.corner.grouped": "Zid #{id} pripada grupi: ostao je na mjestu i kut je otvoren",
+ "edit_status.corner.grouped_beam": "Greda #{id} pripada grupi: ostala je na mjestu i više ne leži na pomaknutom"
 }

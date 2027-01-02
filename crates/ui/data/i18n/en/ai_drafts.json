@@ -7,7 +7,7 @@
  "ai.kept.merge_opened": "The kept draft is open in the merge window: check it there and apply it as one undo step.",
  "ai.kept.discarded": "The kept draft was moved to the _archive folder next to the project.",
  "ai.kept.stopped": "Its turn stopped at {what}.",
- "ai.kept.not_applied": "It was not applied before the project was closed.",
+ "ai.kept.not_applied": "It was not applied before the project was closed. Ask again.",
  "ai.kept.title": "A draft from an earlier session was kept with the project: {items} items, {elements} changes. {why}",
  "ai.kept.request": "Request: {text}",
  "ai.kept.apply": "Review and apply",

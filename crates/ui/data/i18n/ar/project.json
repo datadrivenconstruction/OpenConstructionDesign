@@ -20,6 +20,7 @@
  "project.locked_save.body": "“{name}” مفتوح في نافذة أخرى من OpenConstructionDesign، لذا لا يمكن الكتابة إليه. أغلقه هناك أو اختر اسمًا آخر.",
  "project.newer.title": "ملف من إصدار أحدث",
  "project.newer.body": "حُفظ هذا المشروع بإصدار أحدث من OpenConstructionDesign (التنسيق {found}، وهذا الإصدار يقرأ حتى {supported}). حدّث البرنامج لفتحه. لم يتغيّر الملف.",
+ "project.newer.page": "حُفظ هذا الملف بإصدار أحدث. أعد تحميل الصفحة لفتحه. لم يتغيّر الملف.",
  "project.damaged.title": "الملف تالف",
  "project.damaged.body": "تعذّرت قراءة المشروع: {detail}. لم يتغيّر الملف.",
  "project.damaged.prev": "النسخة السابقة: {name}، حُفظت في {date}. تُفتح للقراءة فقط، وسيطلب الحفظ اسمًا جديدًا.",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "هل تريد إزالة النسخ المحددة نهائيًا؟ المحدد: {n}. اضغط الزر مرة أخرى.",
  "project.kept_review.empty": "لا توجد نسخ محتفظ بها.",
  "project.kept_review.done": "النسخ المحتفظ بها التي أُزيلت: {n}. ما زالت موجودة لأنها قيد الاستخدام أو تغيّرت: {left}.",
- "project.values_withdrawn": "لم تعد تُرفق قيمة لـ: {fields}. يرجى إدخال قيمك في «قيم التصميم»."
+ "project.values_withdrawn": "لم تعد تُرفق قيمة لـ: {fields}. يرجى إدخال قيمك في «قيم التصميم».",
+ "project.rooms_not_counted": "غير محتسبة في المساحات بسبب أسمائها: {names}، بإجمالي {area}. كانت الإصدارات حتى 2.1.5 تحتسبها. لاحتساب غرفة أضف كلمة إلى اسمها."
 }

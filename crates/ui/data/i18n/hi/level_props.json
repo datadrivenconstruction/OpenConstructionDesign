@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "ऊपर के लेवल {name} तक मापी गई।",
  "level_props.level.plan_sheet": "प्लान शीट बनाएँ",
  "level_props.level.plan_sheet_tip": "नए लेवल का प्लान अलग शीट पर रखता है। एक बार पूर्ववत करने से दोनों हट जाते हैं।",
+ "level_props.level.copy": "{name} पर जो है उसे कॉपी करें",
  "level_props.sheets.pick": "कम से कम एक लेवल चुनें"
 }

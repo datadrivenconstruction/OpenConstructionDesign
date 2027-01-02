@@ -3,6 +3,7 @@
  "cmd.mgr.link_reload": "Reload links",
  "links.title": "Linked models",
  "links.readonly": "Read-only: link elements cannot be edited and are never written into the model.",
+ "links.not_here": "This element is in a linked file and does not change here. Change it in that file, save it, then choose “{cmd}”.",
  "links.format_bad": "Unsupported format: use a .rvt or .ifc file",
  "links.empty": "No linked models yet",
  "links.empty_hint": "A link shows another .rvt or .ifc file in this view as a read-only reference.",

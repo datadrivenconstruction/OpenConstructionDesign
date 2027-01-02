@@ -7,5 +7,15 @@
  "sheets.dup.none": "Abra una hoja para duplicarla",
  "sheets.dup.copy": "copia",
  "cmd.view.sheet_duplicate.short": "Duplicar con vistas",
- "cmd.view.sheet_duplicate_title.short": "Duplicar cajetín"
+ "cmd.view.sheet_duplicate_title.short": "Duplicar cajetín",
+ "sheets.move.to": "Mover a hoja",
+ "sheets.move.done": "Movido a la hoja {number}",
+ "sheets.overlap": "Plano {number}: no queda espacio libre, se superpone con lo que hay",
+ "sheets.split.sheets": "Pasar a hojas nuevas",
+ "sheets.rev.also": "Otras hojas con esta revisión que también se renombran: {n}",
+ "sheets.rev.renamed": "Revisión renombrada en {n} hojas. Deshaga si ya se había enviado.",
+ "sheets.rev.left": "Sin cambios, allí hay una revisión posterior: {sheets}.",
+ "sheets.rev.shared": "Una nube en una vista compartida con {sheets} conserva su marca: ese plano tiene con ella su propia revisión.",
+ "sheets.print.markups": "Observaciones abiertas",
+ "sheets.print.levels_missing": "Ningún plano tiene la planta de: {levels}"
 }

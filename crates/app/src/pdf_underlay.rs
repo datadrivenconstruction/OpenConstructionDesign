@@ -192,6 +192,81 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A PNG head with its chunks, enough for the size readers.
+    fn png_head(chunks: &[(&[u8; 4], Vec<u8>)]) -> Vec<u8> {
+        let mut out = vec![0x89, b'P', b'N', b'G', 13, 10, 26, 10];
+        for (kind, data) in chunks {
+            out.extend((data.len() as u32).to_be_bytes());
+            out.extend(*kind);
+            out.extend(data);
+            out.extend([0; 4]);
+        }
+        out
+    }
+
+    #[test]
+    fn the_stated_dpi_is_found_behind_a_colour_profile_and_in_exif() {
+        let phys = [11811u32.to_be_bytes().to_vec(), 11811u32.to_be_bytes().to_vec(), vec![1]].concat();
+        let png = png_head(&[(b"IHDR", vec![0; 13]), (b"iCCP", vec![7; 3000]), (b"pHYs", phys), (b"IDAT", vec![0; 4])]);
+        assert!((crate::drawing::picture_dpi(&png) - 300.0).abs() < 0.1, "{}", crate::drawing::picture_dpi(&png));
+        // Exif, little endian: XResolution 200/1 per inch
+        let mut tiff = b"II*\0".to_vec();
+        tiff.extend(8u32.to_le_bytes());
+        tiff.extend(1u16.to_le_bytes());
+        tiff.extend(0x011Au16.to_le_bytes());
+        tiff.extend(5u16.to_le_bytes());
+        tiff.extend(1u32.to_le_bytes());
+        tiff.extend(26u32.to_le_bytes());
+        tiff.extend(0u32.to_le_bytes());
+        tiff.extend(200u32.to_le_bytes());
+        tiff.extend(1u32.to_le_bytes());
+        let mut jpg = vec![0xFF, 0xD8, 0xFF, 0xE1];
+        jpg.extend(((tiff.len() + 8) as u16).to_be_bytes());
+        jpg.extend(b"Exif\0\0");
+        jpg.extend(&tiff);
+        assert!((crate::drawing::picture_dpi(&jpg) - 200.0).abs() < 0.1, "{}", crate::drawing::picture_dpi(&jpg));
+    }
+
+    #[test]
+    fn a_picture_over_the_limit_is_refused_by_its_size() {
+        let ihdr = [9933u32.to_be_bytes().to_vec(), 7016u32.to_be_bytes().to_vec(), vec![8, 2, 0, 0, 0]].concat();
+        let p = std::env::temp_dir().join(format!("ddc_bigpic_{}.png", std::process::id()));
+        std::fs::write(&p, png_head(&[(b"IHDR", ihdr)])).unwrap();
+        let e = crate::drawing::read_underlay_with(&p, None, 100.0, 0, &Default::default()).unwrap_err();
+        assert!(e.contains("9933") && e.contains("7016") && e.contains("8192"), "{e}");
+        let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn the_chosen_page_of_a_pdf_is_placed_and_named() {
+        let dir = std::env::temp_dir().join(format!("ddc_pages_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let page = |mm: f64| Sheet {
+            width_mm: 420.0,
+            height_mm: 297.0,
+            layers: vec![SheetLayer { name: "0".into(), visible: true }],
+            items: vec![Item::Polyline { pts: vec![[50.0, 50.0], [50.0 + mm, 50.0]], closed: false, weight_mm: 0.35, rgb: [0, 0, 0], layer: 0 }],
+        };
+        let p = dir.join("set.pdf");
+        std::fs::write(&p, export_pdf(&[page(100.0), page(200.0)]).unwrap()).unwrap();
+        let mut a = app();
+        assert!(open_files(&mut a, vec![p]));
+        let files = a.drawing_form.files.clone();
+        crate::open::build::start_underlay(&mut a, files, None, 100.0, 1);
+        let ctx = ddc_ui::theme::headless_ctx();
+        let t = std::time::Instant::now();
+        while a.big.busy() {
+            assert!(t.elapsed() < std::time::Duration::from_secs(60), "the read never ended");
+            let _ = ctx.run(egui::RawInput::default(), |c| crate::bigfile::frame(&mut a, c));
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        let (lo, hi) = a.plan.drawings.list[0].bbox().expect("lines placed");
+        assert!((hi.x - lo.x - 20.0).abs() < 0.01, "page 2 is 200 mm at 1:100, got {}", hi.x - lo.x);
+        let said = a.ed.status.clone().unwrap_or_default();
+        assert!(said.contains("set.pdf") && said.contains("page 2 of 2"), "{said}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_file_that_is_not_a_pdf_is_refused_with_its_name() {
         let mut a = app();

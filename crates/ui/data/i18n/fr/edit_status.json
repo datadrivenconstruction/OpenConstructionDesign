@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "Mur {id} : couche {l}, morceau {k} : {e}",
  "edit_status.diag.filler": "Remplissage de joint : {e}",
  "edit_status.corner.pinned": "Le mur #{id} est épinglé : il reste en place et l'angle est ouvert",
+ "edit_status.corner.pinned_beam": "La poutre #{id} est épinglée : elle reste en place et ne repose plus sur ce qui a bougé",
  "edit_status.corner.join_off": "Le mur #{id} ne peut pas se joindre ici : il reste en place et l'angle est ouvert",
  "edit_status.corner.no_room": "Le mur #{id} couperait un élément hébergé ou disparaîtrait : il reste en place et l'angle est ouvert",
- "edit_status.corner.pinned_hosted": "Le mur #{id} porte un élément épinglé : il reste en place et l'angle est ouvert"
+ "edit_status.corner.pinned_hosted": "Le mur #{id} porte un élément épinglé : il reste en place et l'angle est ouvert",
+ "edit_status.corner.curved": "Le mur #{id} ne suit pas au contact d'un mur courbe : il reste en place et l'angle est ouvert",
+ "edit_status.corner.off_end": "Mur #{id} : le mur sur lequel il s'arrêtait ne l'atteint plus, la jonction est ouverte",
+ "cmd.edit.select_left": "Sélectionner les murs à jonction ouverte",
+ "edit_status.opening.above_top": "L'ouverture #{id} dépasse le haut de son mur",
+ "edit_status.corner.grouped": "Le mur #{id} appartient à un groupe : il reste en place et l'angle est ouvert",
+ "edit_status.corner.grouped_beam": "La poutre #{id} appartient à un groupe : elle reste en place et ne repose plus sur ce qui a bougé"
 }

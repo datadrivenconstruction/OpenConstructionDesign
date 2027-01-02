@@ -1,0 +1,10 @@
+{
+ "lock_name.ask": "이 파일을 누가 열고 있는지 동료에게 표시할까요?",
+ "lock_name.note": "폴더에 접근할 수 있는 모든 사람이 이름을 읽을 수 있습니다.",
+ "lock_name.show": "표시",
+ "lock_name.hide": "표시 안 함",
+ "lock_name.field": "이름",
+ "settings.lock_name": "공유 폴더에서의 이름",
+ "settings.lock_name_desc": "동료가 프로젝트를 누가 열고 있는지 볼 수 있습니다. 이름은 프로젝트가 열려 있는 동안 프로젝트 파일 옆에 기록되며, 폴더에 접근할 수 있는 모든 사람이 읽을 수 있습니다. 이름이 없으면 컴퓨터 이름만 보입니다.",
+ "settings.lock_name_on": "내 이름 표시"
+}

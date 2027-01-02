@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Nemutați, un gol sau un vârf desenat nu ar încăpea: {walls}",
  "boundary_link.follow.columns": "Stâlpi mutați odată cu placa: {n}",
  "boundary_link.follow.columns_kept": "Nemutați, stâlpul ar rămâne fără înălțime: {columns}",
- "boundary_link.follow.blocked": "Placa {slab} nu poate urma peretele {wall}: conturul ei ar deveni nevalid"
+ "boundary_link.follow.blocked": "Placa {slab} nu poate urma peretele {wall}: conturul ei ar deveni nevalid",
+ "boundary_link.follow.grouped": "Nemutate, fac parte dintr-un grup: {items}"
 }

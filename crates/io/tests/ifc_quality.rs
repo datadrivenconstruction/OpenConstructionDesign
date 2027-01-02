@@ -1546,9 +1546,22 @@ fn a_file_without_a_georeference_stays_without_one() {
     import_ifc(&mut back, t.as_bytes()).unwrap();
     let s = back.site().unwrap();
     assert_eq!((s.crs_code.as_str(), s.crs_name.as_str(), s.crs_vertical.as_str()), ("", "", ""));
-    assert_eq!((s.base, s.north_deg, s.scale), ((0.0, 0.0, 0.0), 0.0, 1.0));
+    // true north is no georeference: it is read all the same
+    assert_eq!((s.base, s.scale), ((0.0, 0.0, 0.0), 1.0));
+    assert!((s.north_deg - 20.0).abs() < 1e-6, "{}", s.north_deg);
     let again = exported(&back);
     assert_eq!((count(&again, "IFCMAPCONVERSION"), count(&again, "IFCPROJECTEDCRS")), (0, 0));
+}
+
+#[test]
+fn true_north_without_a_coordinate_system_is_only_named_to_a_project_in_use() {
+    let mut m = house();
+    m.set_site(&SiteProps { crs_code: String::new(), crs_name: String::new(), ..site() }).unwrap();
+    let mut used = house();
+    used.set_site(&SiteProps { north_deg: 5.0, ..Default::default() }).unwrap();
+    let report = import_ifc(&mut used, exported(&m).as_bytes()).unwrap();
+    assert_eq!(used.site().unwrap().north_deg, 5.0);
+    assert!(report.warnings.iter().any(|w| w.contains("20")), "{:?}", report.warnings);
 }
 
 /// Geometry of a model in metres, rounded to a tenth of a millimetre, as sorted text rows.
@@ -1669,11 +1682,11 @@ fn the_header_names_the_project_and_the_software_version() {
         let (t, _) = export_ifc_with(&m, &opts(schema)).unwrap();
         let line = t.lines().find(|l| l.starts_with("FILE_NAME")).unwrap();
         assert!(line.contains("'Haus Muster.ifc'"), "{schema:?}: {line}");
-        let app = format!("'DDC OpenConstructionDesign {}'", env!("CARGO_PKG_VERSION"));
+        let app = format!("'OpenConstructionDesign {}'", env!("CARGO_PKG_VERSION"));
         assert!(line.contains(&app), "{schema:?}: {line}");
     }
     let (t, _) = export_ifc_with(&m, &opts(IfcSchema::Ifc2x3)).unwrap();
-    let version = format!("'{}','DDC OpenConstructionDesign'", env!("CARGO_PKG_VERSION"));
+    let version = format!("'{}','OpenConstructionDesign'", env!("CARGO_PKG_VERSION"));
     assert!(t.contains(&version), "owner history application lacks the version");
 }
 
@@ -1897,5 +1910,115 @@ fn opening_etype_door_and_window_types_round_trip() {
             vec![("door".to_string(), "Interior Oak".to_string()), ("window".to_string(), "Double Casement".to_string())],
             "{schema:?}: types read back"
         );
+    }
+}
+
+/// Two measured points of the house, the second one 20 mm off.
+fn surveyed(edit: &ddc_model::GeoEdit) -> (Model, Vec<ddc_model::SurveyPoint>) {
+    let mut m = house();
+    let truth = SiteProps { north_deg: -12.5, ..site() };
+    let pt = |name: &str, at: (f64, f64, f64), de: f64| {
+        let q = truth.to_map(at);
+        let r = |v: f64| (v * 1000.0).round() / 1000.0;
+        ddc_model::SurveyPoint { name: name.into(), at, real: (r(q.0 + de), r(q.1), r(q.2)) }
+    };
+    let points = vec![pt("SP 1", (0.0, 0.0, 0.0), 0.0), pt("", (8.0, 6.0, 3.2), 0.02)];
+    m.set_survey(&points, edit).unwrap();
+    (m, points)
+}
+
+fn near3(a: (f64, f64, f64), b: (f64, f64, f64), what: &str) {
+    let d = (a.0 - b.0).abs().max((a.1 - b.1).abs()).max((a.2 - b.2).abs());
+    assert!(d < 1e-6, "{what}: {a:?} / {b:?}");
+}
+
+#[test]
+fn survey_points_and_georeference_come_back_in_every_schema_and_unit() {
+    use ddc_io::ifc::LengthUnit;
+    let edit = ddc_model::GeoEdit { scale: Some(0.9996), ..Default::default() };
+    let (m, points) = surveyed(&edit);
+    let want = m.site().unwrap();
+    for schema in [IfcSchema::Ifc2x3, IfcSchema::Ifc4, IfcSchema::Ifc4x3] {
+        for unit in [LengthUnit::Metre, LengthUnit::Millimetre] {
+            let what = format!("{schema:?} {unit:?}");
+            let o = IfcOptions { length_unit: Some(unit), ..opts(schema) };
+            let first = export_ifc_with(&m, &o).unwrap().0;
+            assert_eq!(count_text(&first, "'DDC_SurveyPoints'"), 1, "{what}");
+            let mut back = Model::open(":memory:").unwrap();
+            import_ifc(&mut back, first.as_bytes()).unwrap();
+            // and once more: nothing doubles or drifts
+            let second = export_ifc_with(&back, &o).unwrap().0;
+            assert_eq!(count_text(&second, "'DDC_SurveyPoints'"), 1, "{what}");
+            assert_eq!(count_text(&second, "'ePSet_MapConversion'"), usize::from(schema == IfcSchema::Ifc2x3), "{what}");
+            let mut again = Model::open(":memory:").unwrap();
+            import_ifc(&mut again, second.as_bytes()).unwrap();
+            for b in [&back, &again] {
+                let s = b.site().unwrap();
+                near3(s.base, want.base, &what);
+                assert!((s.north_deg - want.north_deg).abs() < 1e-9 && (s.scale - 0.9996).abs() < 1e-9, "{what}: {s:?}");
+                assert_eq!((&s.crs_code, &s.crs_name), (&want.crs_code, &want.crs_name), "{what}");
+                let got = b.survey_points().unwrap();
+                assert_eq!(got.len(), 2, "{what}");
+                for (g, p) in got.iter().zip(&points) {
+                    assert_eq!(g.name, p.name, "{what}");
+                    near3(g.at, p.at, &what);
+                    near3(g.real, p.real, &what);
+                }
+            }
+        }
+    }
+}
+
+fn count_text(t: &str, s: &str) -> usize {
+    t.matches(s).count()
+}
+
+#[test]
+fn survey_points_of_a_file_need_its_georeference_and_undo_with_the_import() {
+    let (m, _) = surveyed(&ddc_model::GeoEdit::default());
+    let t = exported(&m);
+    // a project with a site of its own keeps it, and points of another site do not join it
+    let mut own = Model::open(":memory:").unwrap();
+    own.set_site(&SiteProps { crs_code: "EPSG:2056".into(), base: (2_600_000.0, 1_200_000.0, 500.0), ..Default::default() }).unwrap();
+    let said = |r: &ddc_io::ifc::ImportReport| -> Vec<String> {
+        r.warnings.iter().filter(|w| w.starts_with("Survey point")).cloned().collect()
+    };
+    let q = own.site().unwrap().to_map((0.0, 0.0, 0.0));
+    let p = m.site().unwrap().to_map((0.0, 0.0, 0.0));
+    let dist = (q.0 - p.0).hypot(q.1 - p.1).hypot(q.2 - p.2);
+    let notes = said(&import_ifc(&mut own, t.as_bytes()).unwrap());
+    assert!(own.survey_points().unwrap().is_empty());
+    assert_eq!(notes.len(), 2, "{notes:?}");
+    assert!(notes[0].contains("SP 1") && notes[0].contains(&format!("{:.0}", dist.trunc())), "{notes:?} {dist}");
+    // the same georeference with points of its own: they stay and that is said
+    let mut kept = Model::open(":memory:").unwrap();
+    kept.set_site(&m.site().unwrap()).unwrap();
+    let one = ddc_model::SurveyPoint { name: "Mine".into(), at: (1.0, 1.0, 0.0), real: m.site().unwrap().to_map((1.0, 1.0, 0.0)) };
+    kept.set_survey(std::slice::from_ref(&one), &ddc_model::GeoEdit::default()).unwrap();
+    assert_eq!(said(&import_ifc(&mut kept, t.as_bytes()).unwrap()).len(), 2);
+    assert_eq!(kept.survey_points().unwrap(), [one]);
+    let mut fresh = Model::open(":memory:").unwrap();
+    assert!(said(&import_ifc(&mut fresh, t.as_bytes()).unwrap()).is_empty());
+    assert_eq!(fresh.survey_points().unwrap().len(), 2);
+    fresh.undo().unwrap();
+    assert!(fresh.survey_points().unwrap().is_empty());
+    assert_eq!(fresh.site().unwrap(), SiteProps::default());
+}
+
+#[test]
+fn a_map_conversion_reads_the_same_whether_its_scale_holds_the_unit_or_not() {
+    use ddc_io::ifc::LengthUnit;
+    let (m, _) = surveyed(&ddc_model::GeoEdit::default());
+    let o = IfcOptions { length_unit: Some(LengthUnit::Millimetre), ..opts(IfcSchema::Ifc4) };
+    let t = export_ifc_with(&m, &o).unwrap().0;
+    let line = t.lines().find(|l| l.contains("=IFCMAPCONVERSION(")).unwrap();
+    let (head, _) = line.rsplit_once(',').unwrap();
+    for scale in ["0.001", "1.", "$"] {
+        let file = t.replace(line, &format!("{head},{scale});"));
+        let mut back = Model::open(":memory:").unwrap();
+        import_ifc(&mut back, file.as_bytes()).unwrap();
+        let s = back.site().unwrap();
+        assert_eq!(s.scale, 1.0, "scale {scale}");
+        near3(s.base, m.site().unwrap().base, scale);
     }
 }

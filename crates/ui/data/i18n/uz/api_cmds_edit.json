@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "Ko‘rsatish birliklarini o‘rnatish: metrik yoki inglizcha (fut-dyuym)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
+ "api.cmd.list_hidden": "Koʻrinishda qoʻlda yashirilganlar roʻyxati",
+ "api.cmd.set_view_hidden": "Elementlarni bitta koʻrinishda yashirish yoki qayta koʻrsatish",
  "api.cmd.set_view_visibility": "Ko‘rinishda toifani ko‘rsatish yoki yashirish",
  "api.cmd.set_view_crop": "Ko‘rinishning kesish hududini belgilash yoki olib tashlash",
  "api.cmd.save_view3d": "Kamera, uslub va kesim qutisi bilan nomlangan 3D ko'rinishni saqlash yoki o'chirish",
@@ -82,5 +84,7 @@
  "api.cmd.reinforce_members": "Barcha beton elementlarni armaturalash",
  "api.cmd.size_foundations": "Yuk va grunt bo'yicha ustun va devorlar ostidagi poydevorlar",
  "api.cmd.size_members": "Oraliq va yuk bo'yicha ustun va to'sinlar kesimlari",
- "api.cmd.verify_values": "AI yordamchisi yozgan qiymatlarni tekshirilgan deb belgilash"
+ "api.cmd.verify_values": "AI yordamchisi yozgan qiymatlarni tekshirilgan deb belgilash",
+ "api.cmd.list_unused": "Ishlatilmaganlarni tozalash: Devor turlari, Qavat turlari, Kesim turlari, Komponent turlari, Oilalar, Materiallar",
+ "api.cmd.purge_unused": "Ishlatilmaganlarni tozalash"
 }

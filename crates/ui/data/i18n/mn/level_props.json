@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Дээрх {name} түвшин хүртэл хэмжсэн.",
  "level_props.level.plan_sheet": "Планы хуудас үүсгэх",
  "level_props.level.plan_sheet_tip": "Шинэ түвшний планыг тусдаа хуудсанд байрлуулна. Нэг удаа буцаахад хоёулаа арилна.",
+ "level_props.level.copy": "{name} дээрх бүхнийг хуулах",
  "level_props.sheets.pick": "Дор хаяж нэг түвшин сонгоно уу"
 }

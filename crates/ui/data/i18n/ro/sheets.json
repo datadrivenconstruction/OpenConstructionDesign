@@ -7,7 +7,7 @@
  "browser.place": "Plasează pe planșă",
  "sheets.tab": "Planșă · {number} {name}",
  "sheets.err.no_number": "Numărul planșei este gol",
- "sheets.err.not_created": "planșa nu a fost creată",
+ "sheets.err.not_created": "planșa nu a fost creată. Încercați din nou; dacă se repetă, raportați din Ajutor.",
  "sheets.default_set": "Emitere",
  "sheets.default_name": "Planșă",
  "sheets.print.none": "nu există planșe de tipărit",

@@ -7,5 +7,15 @@
  "sheets.dup.none": "Åbn et ark for at duplikere det",
  "sheets.dup.copy": "kopi",
  "cmd.view.sheet_duplicate.short": "Duplikér med visninger",
- "cmd.view.sheet_duplicate_title.short": "Duplikér tegningshoved"
+ "cmd.view.sheet_duplicate_title.short": "Duplikér tegningshoved",
+ "sheets.move.to": "Flyt til ark",
+ "sheets.move.done": "Flyttet til ark {number}",
+ "sheets.overlap": "Tegning {number}: ingen ledig plads, den overlapper det, der er der",
+ "sheets.split.sheets": "Flyt til nye tegninger",
+ "sheets.rev.also": "Andre tegninger med denne revision, der også omdøbes: {n}",
+ "sheets.rev.renamed": "Revisionen er omdøbt på {n} tegninger. Fortryd, hvis den allerede er sendt ud.",
+ "sheets.rev.left": "Uændret, en senere revision følger der: {sheets}.",
+ "sheets.rev.shared": "En sky i en visning, der deles med {sheets}, beholder sit mærke: det ark har sin egen revision med det.",
+ "sheets.print.markups": "Åbne kommentarer",
+ "sheets.print.levels_missing": "Ingen tegning har en plan af: {levels}"
 }

@@ -6,6 +6,7 @@
 //! "Timeline to family" (`mass.timeline_family`) turns the timeline into a component family
 //! whose parameters are the timeline's, read back from the stored family to confirm.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::shell::EditorApp;
@@ -89,7 +90,7 @@ pub fn run_to_family(ed: &mut Editor, id: i64) {
     let name = match ed.model.mass(id).and_then(|s| family_name(&ed.model, &s.name)) {
         Ok(n) => n,
         Err(e) => {
-            ed.status = Some(tr("mass_family.refused", &[("e", e.to_string().as_str())]));
+            ed.status = Some(tr("mass_family.refused", &[("e", e.in_words().as_str())]));
             return;
         }
     };
@@ -105,7 +106,7 @@ pub fn run_to_family(ed: &mut Editor, id: i64) {
             let k = *n.lock().unwrap_or_else(|p| p.into_inner());
             tr("mass_family.done", &[("name", name.as_str()), ("n", k.to_string().as_str())])
         }
-        Err(e) => tr("mass_family.refused", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("mass_family.refused", &[("e", e.in_words().as_str())]),
     });
 }
 
@@ -151,7 +152,7 @@ fn commit(ed: &mut Editor, id: i64, e: TlEdit) {
     let op = OpFn(Arc::new(move |m: &mut Model| apply(m, id, &e)));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 
@@ -267,9 +268,8 @@ fn buf(ui: &egui::Ui, key: egui::Id, rev: u64, init: &str) -> String {
 }
 
 fn params(ui: &mut egui::Ui, ed: &Editor, id: i64, t: &Timeline, todo: &mut Option<TlEdit>) {
-    if !ui_kit::heading_keyed(ui, "features.params", &tr("features.params", &[]), Some(t.params.len())) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section_keyed(ui, "features.params", &tr("features.params", &[]), Some(t.params.len())) else { return };
+    let ui = rows_ui.ui();
     let (u, rev) = (ed.tool.units, ed.revision);
     let th = ddc_ui::theme::of(ui.ctx());
     ui_kit::props(ui, &format!("param1.params.{id}"), |ui| {
@@ -277,6 +277,7 @@ fn params(ui: &mut egui::Ui, ed: &Editor, id: i64, t: &Timeline, todo: &mut Opti
             let key = egui::Id::new(("param1.param", id, p.name.as_str()));
             let mut b = buf(ui, key, rev, &p.expr);
             let check = param_check(t, &p.name, &b, u);
+            ui_kit::pins::own_name(&p.name);
             ui_kit::kv_widget(ui, &p.name, |ui| {
                 ui.horizontal(|ui| {
                     let r = formula(ui, &th, key, &mut b, CELL_W, &check);
@@ -358,9 +359,8 @@ fn features(
     state: &[(NodeId, Status)],
     todo: &mut Option<TlEdit>,
 ) {
-    if !ui_kit::heading_keyed(ui, "features.features", &tr("features.features", &[]), Some(t.nodes.len())) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section_keyed(ui, "features.features", &tr("features.features", &[]), Some(t.nodes.len())) else { return };
+    let ui = rows_ui.ui();
     let rev = ed.revision;
     let th = ddc_ui::theme::of(ui.ctx());
     let marker = t.marker_index();

@@ -231,3 +231,18 @@ fn a_network_that_cannot_be_sized_says_why_and_plans_nothing() {
     assert!(r[3].0.contains("size_speed"), "{}", r[3].0);
     assert_eq!(live_hash(&ed.model), before);
 }
+
+#[test]
+fn a_run_is_made_with_its_insulation_and_fall() {
+    let mut ed = walls();
+    ed.model.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+    let item = json!({"system": "mep_system:1", "dn": 25, "material": "Steel", "insulation": 0.03, "slope": 1.0,
+                      "points": [[1.0, 1.0, 2.5], [5.0, 1.0, 2.5]]});
+    let (mut s, provider) = run(&mut ed, vec![tool("create_elements", json!({"title": "Pipe", "cat": "mep", "items": [item]}))]);
+    let r = tool_results(&provider);
+    assert!(!r[0].1 && !r[0].0.contains("ignored_fields"), "{}", r[0].0);
+    apply_and_check(&mut s, &mut ed);
+    let spec = ed.model.mep_run(ed.model.mep_runs(None).unwrap()[0]).unwrap();
+    assert!((spec.section.insulation - 0.03).abs() < 1e-9, "{}", spec.section.insulation);
+    assert!((spec.points[1].2 - 2.46).abs() < 1e-9, "one percent of 4 m: {:?}", spec.points);
+}

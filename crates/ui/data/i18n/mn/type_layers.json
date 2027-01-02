@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Тойм шугам шинэ давхаргыг харуулна. Уулзвар, өрөө, тоо хэмжээ нь өөрчлөлтийг баталсны дараа шинэчлэгдэнэ.",
+ "type_layers.draft_limit": "Урьдчилан харах: {of} элементээс {n}",
  "type_layers.layer.insert": "Доор давхарга нэмэх",
  "type_layers.layer.delete": "Давхарга устгах",
  "type_layers.layer.delete_last": "Төрөлд дор хаяж нэг давхарга байх ёстой",

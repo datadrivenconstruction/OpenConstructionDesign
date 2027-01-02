@@ -1,6 +1,8 @@
 {
- "modify_ops.let_go": "Wanden gekopieerd zonder koppeling aan dak, vloer of niveau, hoogte behouden: {n}",
+ "modify_ops.let_go": "Wanden gekopieerd zonder koppeling aan dak, vloer of verdieping, hoogte behouden: {n}",
+ "modify_ops.loose_group": "De kopie van groep {name} bestaat uit losse elementen en is geen groep: een deel dat ook bij niet gekopieerde elementen hoort, zoals een lijst over andere wanden, is niet gekopieerd",
  "modify_ops.op.done": "{op}: klaar",
+ "modify_ops.loose_copies": "Groep {name}: de nieuwe deuren en ramen zijn losse elementen. Bewerk de groep om ze toe te voegen",
  "modify_ops.op.failed": "Bewerking niet toegepast: {why}",
  "modify_ops.op.select_first": "Selecteer eerst elementen",
  "modify_ops.op.nothing_selected": "Niets geselecteerd",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "Selecteer een gordijngevel",
  "modify_ops.con.refused": "Bewerking geannuleerd: {why}. Verwijder de vergrendeling (klik op het label) of wijzig de waarde",
  "modify_ops.con.breaks": "bewerking breekt een beperking",
+ "modify_ops.con.needs_straight": "‘{rule}’ vereist een rechte lijn, maar {line} zou een boog worden",
+ "modify_ops.con.would_collapse": "{line} zou geen lengte meer hebben",
  "modify_ops.con.added": "{title}: toegevoegd",
  "modify_ops.con.removed": "Beperking verwijderd",
  "modify_ops.con.lock_length": "Vergrendeling lengte",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "De snede ligt aan een eind: kies een punt op de lijn",
  "modify_ops.line.bend": "De snede ligt bij een bocht of op een verticaal deel",
  "modify_ops.line.mep_joined": "Dit eind is verbonden met leiding {what}: maak het eerst los",
- "modify_ops.line.mep_tap": "Leiding {what} takt af van het deel dat zou worden verwijderd"
+ "modify_ops.line.mep_tap": "Leiding {what} takt af van het deel dat zou worden verwijderd",
+ "modify_ops.line.unite_line": "{what} ligt niet op één lijn of één cirkel met het eerste stuk",
+ "modify_ops.line.unite_overlap": "{what} overlapt de andere of staat ertussen",
+ "modify_ops.line.unite_circle": "Samen zouden de stukken de cirkel sluiten",
+ "modify_ops.line.unite_type": "{what} heeft een ander muurtype",
+ "modify_ops.line.unite_height": "{what} heeft een ander niveau, een andere basis of hoogte",
+ "modify_ops.line.unite_side": "{what} heeft een andere plaatsingslijn of helling, of de lagen liggen omgekeerd",
+ "modify_ops.line.unite_top": "De bovenkant of het aanzicht van {what} is anders gevormd of bevestigd",
+ "modify_ops.line.unite_state": "{what} hoort bij een andere fase, variant of groep",
+ "modify_ops.line.unite_carries": "{what} heeft andere wapening, belastingen, funderingen of lijsten",
+ "modify_ops.level_ended": "De opdracht is beëindigd omdat nu een andere verdieping actief is"
 }

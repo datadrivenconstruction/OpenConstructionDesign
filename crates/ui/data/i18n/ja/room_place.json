@@ -4,5 +4,13 @@
  "room_place.placed": "配置した部屋: {n}。既に部屋があった領域: {m}。スキップした開いた連続: {k}",
  "room_place.all_had": "配置なし: 閉じた領域 {m} 件すべてに部屋があります。スキップした開いた連続: {k}",
  "room_place.none": "配置なし: このレベルに閉じた壁の領域がありません",
- "room_place.none_open": "配置なし: このレベルに閉じた壁の領域がありません。スキップした開いた連続: {k}"
+ "room_place.none_open": "配置なし: このレベルに閉じた壁の領域がありません。スキップした開いた連続: {k}",
+ "room_number.along": "パスに沿って番号を付ける",
+ "room_number.hint": "部屋を順にクリックし、Enter を押してください",
+ "room_number.done": "番号を付けた部屋: {n}",
+ "room_number.none": "パスはどの部屋も通っていません",
+ "room_number.first": "最初の番号は数字で終わる必要があります（例: A-01）。",
+ "room_number.per_level": "レベルごとに一意",
+ "room.close_gap": "隙間を閉じる",
+ "room.close_gap_tip": "ここに部屋の境界線を追加します"
 }

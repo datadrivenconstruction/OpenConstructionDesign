@@ -1,3 +1,3 @@
 {
- "far_origin.note": "A modell koordinátái akár {km} km-re vannak az origótól. A 3D-s kép remeghet, a tárgyraszter és a mérés 3D-ben pontatlan: ott a helyzetek {mm} mm-es lépésekben kerekítődnek. A glTF-export ugyanígy kerekít. A tárolt koordináták nem változnak, és az IFC-export teljes pontossággal írja ki őket."
+ "far_origin.note": "A modell koordinátái akár {km} km-re vannak az origótól. A 3D-s kép remeghet, a tárgyraszter és a mérés 3D-ben pontatlan: ott a helyzetek {mm} mm-es lépésekben kerekítődnek. A glTF-export ugyanígy kerekít. A tárolt koordináták nem változnak, és az IFC-export teljes pontossággal írja ki őket. A pontos 3D-munkához helyezze a modellt a forrásfájlban a nulla közelébe, és importálja újra. Az új projekt megtartja azt a térképi helyzetet, amelyet az IFC-fájl megnevezett koordináta-rendszerrel ad meg (IfcMapConversion)."
 }

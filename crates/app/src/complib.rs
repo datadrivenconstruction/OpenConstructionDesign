@@ -6,9 +6,11 @@
 //! loading it writes), a hash of definition and type values (the thumbnail key) and its
 //! readiness per output format, computed from what each exporter writes for it.
 
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use ddc_geom::component::{Family, FamilyType, Lod};
@@ -138,10 +140,49 @@ pub fn user_dir() -> Option<PathBuf> {
     if let Some(d) = TEST_DIR.with(|d| d.borrow().clone()) {
         return Some(d);
     }
-    std::env::var_os(USER_DIR_ENV)
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| crate::gfx::data_dir().map(|d| d.join("components")))
+    #[cfg(target_arch = "wasm32")]
+    {
+        Some(PathBuf::from(crate::web_library::DIR))
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let set = std::env::var_os(USER_DIR_ENV).filter(|v| !v.is_empty()).map(PathBuf::from);
+        set.or_else(|| crate::gfx::data_dir().map(|d| d.join("components")))
+    }
+}
+
+/// Files directly in `dir`.
+pub(crate) fn files_of(dir: &Path) -> Vec<PathBuf> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        ddc_model::fs::files_in(dir)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let all = std::fs::read_dir(dir).into_iter().flatten().filter_map(|e| e.ok().map(|e| e.path()));
+        all.filter(|p| p.is_file()).collect()
+    }
+}
+
+/// Writes a file that is not there yet; none is left behind by a failure.
+fn write_new(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        match ddc_model::fs::metadata(path) {
+            Ok(_) => Err(std::io::ErrorKind::AlreadyExists.into()),
+            Err(_) => ddc_model::fs::write(path, bytes),
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let mut out = std::fs::OpenOptions::new().write(true).create_new(true).open(path)?;
+        let done = std::io::Write::write_all(&mut out, bytes);
+        drop(out);
+        if done.is_err() {
+            let _ = std::fs::remove_file(path);
+        }
+        done
+    }
 }
 
 #[cfg(test)]
@@ -161,31 +202,25 @@ pub fn read_user_dir(dir: &Path) -> (Vec<Entry>, Vec<String>) {
 /// Writes a family text as a new file of the library folder `dir`. A family the folder already
 /// holds by that name is never replaced.
 pub fn keep_in_user_dir(dir: &Path, def: &str) -> Result<PathBuf, String> {
+    forget_own();
     let text = def.replace("\r\n", "\n");
     let f = Family::parse(&text).map_err(|e| e.to_string())?;
     if format!("\n{text}").contains("\n---") {
         return Err("the text holds a family separator".into());
     }
+    crate::web_library::refresh(dir);
     let low = f.name.to_lowercase();
     if user_families(dir).0.iter().any(|e| e.0.name.to_lowercase() == low) {
         return Err(format!("{} is already in the library", f.name));
     }
-    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    ddc_model::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let stem: String = f.name.chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).take(60).collect();
     for n in 1..1000 {
         // the prefix keeps names the system reserves (con, nul) usable
         let file = if n == 1 { format!("fam_{stem}.ddcf") } else { format!("fam_{stem}_{n}.ddcf") };
         let path = dir.join(file);
-        match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
-            Ok(mut out) => {
-                let done = std::io::Write::write_all(&mut out, text.as_bytes());
-                drop(out);
-                if let Err(e) = done {
-                    let _ = std::fs::remove_file(&path);
-                    return Err(e.to_string());
-                }
-                return Ok(path);
-            }
+        match write_new(&path, text.as_bytes()) {
+            Ok(()) => return crate::web_library::store(dir).map(|()| path),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(e.to_string()),
         }
@@ -203,10 +238,12 @@ pub fn in_user_dir(dir: &Path, name: &str) -> bool {
 /// family is taken out. Other families of the file stay, a file left empty is removed. The new
 /// text is written beside the file first, so a failed write leaves the old one whole.
 pub fn change_in_user_dir(dir: &Path, path: &Path, name: &str, def: Option<&str>) -> Result<(), String> {
+    forget_own();
     if path.parent() != Some(dir) {
         return Err("not a file of the library folder".into());
     }
-    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?.replace("\r\n", "\n");
+    crate::web_library::refresh(dir);
+    let text = ddc_model::fs::read_to_string(path).map_err(|e| e.to_string())?.replace("\r\n", "\n");
     let named = |s: &str| Family::parse(s).is_ok_and(|f| f.name == name);
     let mut parts: Vec<String> = family_texts(&text).into_iter().map(str::to_string).collect();
     let at = parts.iter().position(|s| named(s)).ok_or("the family is no longer in the file")?;
@@ -227,15 +264,17 @@ pub fn change_in_user_dir(dir: &Path, path: &Path, name: &str, def: Option<&str>
         }
     }
     if parts.is_empty() {
-        return std::fs::remove_file(path).map_err(|e| e.to_string());
+        ddc_model::fs::remove_file(path).map_err(|e| e.to_string())?;
+        return crate::web_library::store(dir);
     }
     let whole: Vec<&str> = parts.iter().map(|s| s.trim_end_matches('\n')).collect();
     let tmp = path.with_extension("ddcf-new");
-    std::fs::write(&tmp, whole.join("\n---\n") + "\n").map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, path).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
+    ddc_model::fs::write(&tmp, whole.join("\n---\n") + "\n").map_err(|e| e.to_string())?;
+    ddc_model::fs::rename(&tmp, path).map_err(|e| {
+        let _ = ddc_model::fs::remove_file(&tmp);
         e.to_string()
-    })
+    })?;
+    crate::web_library::store(dir)
 }
 
 /// Largest family file taken: a bigger one is not a family text.
@@ -288,7 +327,7 @@ pub fn is_part_file(path: &Path) -> bool {
 /// stage 1 writes and checks the family text.
 fn read_part_in(path: &Path, p: &FileProgress) -> Result<Vec<Entry>, Option<FileRefusal>> {
     use ddc_geom::component::from_mesh::{family_text, ImportSpec};
-    let size = std::fs::metadata(path).map_err(|e| FileRefusal::Read(e.to_string()))?.len();
+    let size = ddc_model::fs::metadata(path).map_err(|e| FileRefusal::Read(e.to_string()))?.len();
     if size > PART_MAX {
         return Err(Some(FileRefusal::TooBig));
     }
@@ -321,11 +360,11 @@ fn read_family_file_in(path: &Path, p: &FileProgress) -> Result<Vec<Entry>, Opti
     if is_part_file(path) {
         return read_part_in(path, p);
     }
-    let size = std::fs::metadata(path).map_err(|e| FileRefusal::Read(e.to_string()))?.len();
+    let size = ddc_model::fs::metadata(path).map_err(|e| FileRefusal::Read(e.to_string()))?.len();
     if size > FILE_MAX {
         return Err(Some(FileRefusal::TooBig));
     }
-    let bytes = std::fs::read(path).map_err(|e| FileRefusal::Read(e.to_string()))?;
+    let bytes = ddc_model::fs::read(path).map_err(|e| FileRefusal::Read(e.to_string()))?;
     let text = String::from_utf8(bytes).map_err(|e| FileRefusal::Read(e.to_string()))?;
     // the leading line break lets a separator on the first line split too
     let text = format!("\n{}", text.trim_start_matches('\u{feff}').replace("\r\n", "\n"));
@@ -582,9 +621,7 @@ pub fn import_into_user_dir(dir: &Path, fams: &[Entry]) -> Result<Vec<PathBuf>, 
         match keep_in_user_dir(dir, &e.def) {
             Ok(p) => done.push(p),
             Err(why) => {
-                for p in &done {
-                    let _ = std::fs::remove_file(p);
-                }
+                remove_added(dir, &done);
                 return Err(FileRefusal::Write(why));
             }
         }
@@ -592,20 +629,85 @@ pub fn import_into_user_dir(dir: &Path, fams: &[Entry]) -> Result<Vec<PathBuf>, 
     Ok(done)
 }
 
+/// Takes back files just added to the library folder.
+pub(crate) fn remove_added(dir: &Path, files: &[PathBuf]) {
+    if files.is_empty() {
+        return;
+    }
+    for p in files {
+        let _ = ddc_model::fs::remove_file(p);
+    }
+    let _ = crate::web_library::store(dir);
+}
+
+/// How long a look at the library folder counts: a tool asks on every frame it draws.
+#[cfg(not(test))]
+const LOOK_AGAIN: std::time::Duration = std::time::Duration::from_secs(2);
+#[cfg(test)]
+const LOOK_AGAIN: std::time::Duration = std::time::Duration::ZERO;
+
+type OwnFamilies = Rc<Vec<(Family, String, PathBuf)>>;
+
+struct OwnMemo {
+    dir: PathBuf,
+    looked: web_time::Instant,
+    state: u64,
+    all: OwnFamilies,
+}
+
+thread_local!(static OWN: RefCell<Option<OwnMemo>> = const { RefCell::new(None) });
+
+/// Names, sizes and times of the files in `dir`.
+fn folder_state(dir: &Path) -> u64 {
+    let mut all: Vec<_> = files_of(dir)
+        .into_iter()
+        .filter_map(|p| {
+            let m = ddc_model::fs::metadata(&p).ok()?;
+            Some((p, m.len(), ddc_model::wtime::modified(&m).ok()))
+        })
+        .collect();
+    all.sort();
+    let mut h = DefaultHasher::new();
+    all.hash(&mut h);
+    h.finish()
+}
+
+/// The person's own families, read again only when the folder has changed.
+pub(crate) fn own_families() -> OwnFamilies {
+    let Some(dir) = user_dir() else { return Rc::default() };
+    OWN.with(|o| {
+        let mut o = o.borrow_mut();
+        let known = o.as_ref().filter(|m| m.dir == dir);
+        if let Some(m) = known.filter(|m| m.looked.elapsed() < LOOK_AGAIN) {
+            return m.all.clone();
+        }
+        let state = folder_state(&dir);
+        let all = match known.filter(|m| m.state == state) {
+            Some(m) => m.all.clone(),
+            None => Rc::new(user_families(&dir).0),
+        };
+        // the time after the look: a slow folder is not asked again at once
+        *o = Some(OwnMemo { dir, looked: web_time::Instant::now(), state, all: all.clone() });
+        all
+    })
+}
+
+/// This program has changed the library: the next question reads it again.
+pub(crate) fn forget_own() {
+    OWN.with(|o| *o.borrow_mut() = None);
+}
+
 /// As `read_user_dir`, the texts only: no body is built.
 pub fn user_families(dir: &Path) -> (Vec<(Family, String, PathBuf)>, Vec<String>) {
     let mut out = vec![];
     let mut bad = vec![];
-    let Ok(rd) = std::fs::read_dir(dir) else {
-        return (out, bad);
-    };
-    let mut files: Vec<PathBuf> = rd
-        .filter_map(|e| e.ok().map(|e| e.path()))
+    let mut files: Vec<PathBuf> = files_of(dir)
+        .into_iter()
         .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("ddcf")))
         .collect();
     files.sort();
     for p in files {
-        let text = match std::fs::read_to_string(&p) {
+        let text = match ddc_model::fs::read_to_string(&p) {
             Ok(t) => t,
             Err(e) => {
                 bad.push(format!("{}: {e}", p.display()));
@@ -670,24 +772,17 @@ pub fn gather(m: &Model, user: Option<&Path>) -> (Vec<Entry>, Vec<String>) {
     (all, bad)
 }
 
-/// Definition text of family `name` for loading it: the project's, else the built-in, else the
-/// first user-library one.
+/// Definition text of family `name` for loading it: the project's, else the person's own one, else
+/// the built-in one.
 pub fn def_of(m: &Model, name: &str) -> Option<String> {
     if let Ok(Some(id)) = m.family_id(name) {
         return m.family_def(id).ok();
     }
-    if let Some(s) = ddc_model::library_sources()
-        .into_iter()
-        .find(|s| Family::parse(s).is_ok_and(|f| f.name == name))
-    {
-        return Some(s.to_string());
+    if let Some((_, def, _)) = own_families().iter().find(|f| f.0.name == name) {
+        return Some(def.clone());
     }
-    let dir = user_dir()?;
-    read_user_dir(&dir)
-        .0
-        .into_iter()
-        .find(|e| e.fam.name == name)
-        .map(|e| e.def.to_string())
+    let mut all = ddc_model::library_sources().into_iter();
+    all.find(|s| Family::parse(s).is_ok_and(|f| f.name == name)).map(str::to_string)
 }
 
 /// The family `name` as loading would give it (see `def_of`).
@@ -710,11 +805,10 @@ pub fn type_labels(m: &Model) -> Vec<String> {
         }
         seen.insert(name);
     }
-    let user = user_dir().map(|d| read_user_dir(&d).0).unwrap_or_default();
-    let fams = ddc_model::library()
-        .unwrap_or_default()
-        .into_iter()
-        .chain(user.into_iter().map(|e| e.fam));
+    let user: Vec<Family> = own_families().iter().map(|f| f.0.clone()).collect();
+    let own: HashSet<String> = user.iter().map(|f| f.name.clone()).collect();
+    let built = ddc_model::library().unwrap_or_default().into_iter().filter(|f| !own.contains(&f.name));
+    let fams = built.chain(user);
     for f in fams {
         if !seen.insert(f.name.clone()) {
             continue;

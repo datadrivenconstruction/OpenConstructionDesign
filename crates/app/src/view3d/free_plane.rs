@@ -56,8 +56,8 @@ pub fn set_cut(
         v.section_plane = None;
         v.turn = 0.0;
         v.nav.level_view = None;
+        v.nav.caps = fill;
     });
-    v.nav.caps = fill;
     v.boxed.clear();
 }
 

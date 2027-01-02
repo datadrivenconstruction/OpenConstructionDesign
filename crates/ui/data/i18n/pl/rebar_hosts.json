@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Płyta stropowa",
  "rebar_hosts.kind.footing": "Stopa",
  "rebar_hosts.kind.raft": "Płyta fundamentowa",
+ "rebar_hosts.kind.strip_footing": "Ława fundamentowa",
  "rebar_hosts.n.column": {
   "one": "# słup",
   "few": "# słupy",
@@ -42,6 +43,12 @@
   "few": "# płyty fundamentowe",
   "many": "# płyt fundamentowych",
   "other": "# płyt fundamentowych"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# ława fundamentowa",
+  "few": "# ławy fundamentowe",
+  "many": "# ław fundamentowych",
+  "other": "# ław fundamentowych"
  },
  "rebar_hosts.mixed_note": "Słupy i belki przyjmują pręty i strzemiona; ściany, płyty i fundamenty przyjmują siatkę. Zaznacz jedną grupę, aby dodać zbrojenie.",
  "rebar_hosts.why.mixed": "Zaznaczenie łączy słupy lub belki ze ścianami, płytami lub fundamentami. Zaznacz jedną grupę.",

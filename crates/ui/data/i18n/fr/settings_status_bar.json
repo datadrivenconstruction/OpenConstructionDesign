@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Afficher les pièces en 3D",
  "plan.hud.axes_tip": "Maintenez {key} pour afficher les axes en pleine longueur",
  "status.axes_full.on": "Axes en pleine longueur activés",
- "status.axes_full.off": "Axes en pleine longueur désactivés"
+ "status.axes_full.off": "Axes en pleine longueur désactivés",
+ "status.snaps.on": "Accrochages d'objets activés",
+ "status.snaps.off": "Accrochages d'objets désactivés"
 }

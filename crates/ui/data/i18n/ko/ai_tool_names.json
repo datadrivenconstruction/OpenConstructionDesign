@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "규칙 변경 준비 중",
  "ai.tool.set_value_source": "값 출처 설정 중",
  "ai.tool.set_view_crop": "뷰 자르기 설정 중",
+ "ai.tool.list_hidden": "뷰에서 숨긴 항목 확인 중",
+ "ai.tool.set_view_hidden": "뷰에서 요소 숨기는 중",
  "ai.tool.set_view_visibility": "뷰 가시성 설정 중",
  "ai.tool.site_context": "대지 주변 정보 확인 중",
  "ai.tool.size_foundations": "기초 치수 결정 중",

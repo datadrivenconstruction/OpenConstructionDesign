@@ -7,5 +7,15 @@
  "sheets.dup.none": "Көчүрүү үчүн баракты ачыңыз",
  "sheets.dup.copy": "көчүрмө",
  "cmd.view.sheet_duplicate.short": "Көрүнүштөр менен көчүрүү",
- "cmd.view.sheet_duplicate_title.short": "Аталыш блогун көчүрүү"
+ "cmd.view.sheet_duplicate_title.short": "Аталыш блогун көчүрүү",
+ "sheets.move.to": "Баракка жылдыруу",
+ "sheets.move.done": "{number} барагына жылдырылды",
+ "sheets.overlap": "{number} барагы: бош орун жок, ал бар нерсенин үстүнө түштү",
+ "sheets.split.sheets": "Жаңы барактарга",
+ "sheets.rev.also": "Ушул ревизиясы бар, аты кошо өзгөрө турган башка барактар: {n}",
+ "sheets.rev.renamed": "Ревизия {n} баракта кайра аталды. Ал жөнөтүлүп калган болсо, артка кайтарыңыз.",
+ "sheets.rev.left": "Өзгөрүүсүз, анда кийинки ревизия бар: {sheets}.",
+ "sheets.rev.shared": "{sheets} барагы менен орток көрүнүштөгү булут белгисин сактайт: ал баракта ошол белги менен өз оңдоосу бар.",
+ "sheets.print.markups": "Ачык белгилер",
+ "sheets.print.levels_missing": "Бир да баракта планы жок: {levels}"
 }

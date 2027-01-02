@@ -62,7 +62,7 @@
  "sch.cat.ceilings": "Lofter",
  "sch.cat.stairs": "Trapper",
  "sch.cat.railings": "Rækværk",
- "sch.cat.mep_runs": "MEP-strækninger",
+ "sch.cat.mep_runs": "MEP-føringer",
  "sch.cat.components": "Komponenter",
  "sch.cat.rebar": "Armering",
  "sch.cat.ramps": "Ramper",
@@ -185,5 +185,7 @@
  "sch.group_fold": "Fold gruppen sammen",
  "sch.group_unfold": "Fold gruppen ud",
  "sch.partial_tip": "Delsum: kun {n} af {m} rækker har en værdi. Ingen værdi: {rows}",
- "sch.partial_total": "{total} ({n} af {m})"
+ "sch.partial_total": "{total} ({n} af {m})",
+ "sch.f.empty_zero": "Regnet som nul, ingen værdi i: {cols}",
+ "sch.f.empty_note": "Celler, der regner en tom værdi som nul: {n}"
 }

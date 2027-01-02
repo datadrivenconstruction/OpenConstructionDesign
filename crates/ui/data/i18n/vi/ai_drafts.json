@@ -10,7 +10,7 @@
  "ai.kept.discard_tip": "Chuyển bản nháp vào thư mục _archive cạnh dự án. Không có gì bị xóa.",
  "ai.kept.discarded": "Bản nháp được giữ đã chuyển vào thư mục _archive cạnh dự án.",
  "ai.kept.merge_opened": "Bản nháp được giữ đang mở trong cửa sổ gộp: hãy kiểm tra ở đó và áp dụng như một bước hoàn tác.",
- "ai.kept.not_applied": "Nó chưa được áp dụng trước khi đóng dự án.",
+ "ai.kept.not_applied": "Nó chưa được áp dụng trước khi đóng dự án. Hãy hỏi lại.",
  "ai.kept.request": "Yêu cầu: {text}",
  "ai.kept.stopped": "Lượt của nó đã dừng tại {what}.",
  "ai.kept.title": "Bản nháp từ phiên trước được giữ cùng dự án: {items} mục, {elements} thay đổi. {why}",

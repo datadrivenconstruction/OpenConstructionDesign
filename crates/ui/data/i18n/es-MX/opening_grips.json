@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Invertido: {n}",
  "opening_grips.flip.none": "Seleccione una puerta o ventana para invertir",
  "opening_grips.flip.fail": "No invertido: {why}",
- "opening_grips.overlap": "Se encimaría con otro vano"
+ "opening_grips.overlap": "Se encimaría con otro vano",
+ "opening_grips.space": "Espaciar por igual",
+ "opening_grips.space.no": "Seleccione tres o más puertas o ventanas de un muro que quepan entre las dos de los extremos",
+ "opening_grips.flip.hint": "Espacio: lado de apertura · F: lado de las bisagras",
+ "opening_grips.butts": "El muro {wall} llega a este muro donde iría el hueco"
 }

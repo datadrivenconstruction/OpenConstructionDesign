@@ -9,7 +9,7 @@
   "one": "# eroare",
   "other": "# erori"
  },
- "ms.failed": "Verificările nu au putut rula.",
+ "ms.failed": "Verificările nu au putut rula. Încercați din nou; dacă se repetă, raportați din Ajutor.",
  "ms.faults": "Erorile modelului",
  "ms.findings": {
   "one": "# constatare",

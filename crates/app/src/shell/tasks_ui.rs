@@ -228,6 +228,13 @@ pub fn running(app: &EditorApp) -> bool {
     current(app).is_some()
 }
 
+/// Whether the next Esc is the task's. One already asked to stop needs no second Esc, and a tool
+/// at work in the view comes before a task in the background; a heavy edit holds the view itself.
+fn takes_esc(app: &EditorApp) -> bool {
+    let stoppable = current(app).is_some_and(|v| v.cancellable && !v.cancelling);
+    stoppable && (app.ed.heavy.is_some() || app.active_command().is_none())
+}
+
 /// The running module import, which the Import window also draws.
 pub fn import_view(app: &EditorApp) -> Option<JobView> {
     let j = app.import_job.as_ref()?;
@@ -264,10 +271,18 @@ pub fn cancel(app: &mut EditorApp) {
     }
 }
 
+/// Opening writes its own status line over ours: the toast stays.
+pub(crate) fn say_dropped_job(app: &mut EditorApp) {
+    if std::mem::take(&mut app.ed.dropped_job) {
+        app.sh.toasts.push(ddc_ui::notify::Level::Info, app.sh.cat.t("job.stale"), None);
+    }
+}
+
 /// Per frame, before the panels: applies a finished heavy edit, and Esc cancels the running
 /// task unless a text field has focus or an overlay (palette, menu, mode window) takes keys.
 /// Returns whether Esc was taken.
 pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
+    say_dropped_job(app);
     if app.export_job.is_some() {
         ctx.request_repaint_after(Duration::from_millis(100));
         crate::export_job::pump(app);
@@ -282,6 +297,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
         crate::web_files::pump(app);
     }
     app.ed.index_step();
+    app.ed.weigh_step();
     crate::family_load::poll(ctx, &mut app.ed);
     if crate::gap_ui::tick(&mut app.ed) {
         ctx.request_repaint_after(crate::gap_ui::ASK);
@@ -293,7 +309,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
     let view_file = app.view_write.view().is_some() || app.opening.as_ref().is_some_and(|o| o.view().is_some());
     // the frame that starts the warm build has to come; its end wakes the window itself
     let warm = app.warm.as_ref().is_some_and(|w| w.asked() || w.view().is_some());
-    if paging || view_file || warm || app.ed.big.storeys.busy() || (app.ed.bg && app.ed.index_job.pending()) {
+    if paging || view_file || warm || app.ed.big.storeys.busy() || (app.ed.bg && app.ed.index_job.pending()) || app.ed.weigh_job.pending() {
         ctx.request_repaint_after(Duration::from_millis(50));
     }
     if app.ed.heavy.is_some() {
@@ -305,7 +321,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
     note_runs(app);
     let overlay = overlay || super::tasks_list::is_open(ctx);
     let pass = ctx.cumulative_pass_nr();
-    let focused = ctx.memory(|m| m.focused().is_some());
+    let focused = super::pane_focus::focused(ctx).is_some();
     let left_field = !focused && app.chrome.tasks.focus_at.is_some_and(|p| p + 1 >= pass);
     if focused {
         app.chrome.tasks.focus_at = Some(pass);
@@ -319,6 +335,10 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
         if !left_field && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             app.chrome.tasks.esc_at = Some((owner, pass));
         }
+        return false;
+    }
+    // on the canvas a tool or a selection ends first
+    if !takes_esc(app) {
         return false;
     }
     let esc = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
@@ -1060,6 +1080,31 @@ mod tests {
             let line = probe.lines.iter().find(|l| is_info(&l.text)).expect("the counts are painted");
             assert!(line.rows > 1, "{lang:?}: {info} did not wrap at 220 px");
         }
+    }
+
+    /// Esc ends the wall tool while a task runs behind it; the next one stops the task, and once
+    /// it is stopping Esc is free again for what is on screen.
+    #[test]
+    fn esc_is_the_tools_before_it_is_the_tasks() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
+        let hold = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let go = hold.clone();
+        let work = move |_: &mut crate::editor::Editor, _: &std::sync::Arc<crate::jobs::Progress>| {
+            while !go.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            Ok(())
+        };
+        assert!(crate::export_job::start_copy(&mut a, "job.title.export", &["save.stage.snapshot"], None, work, |_, _| {}));
+        assert!(running(&a) && takes_esc(&a), "nothing else wants Esc");
+        assert!(a.run("arch.wall"));
+        assert!(!takes_esc(&a), "Esc ends the wall first");
+        a.ed.set_mode(crate::wall_tool::Mode::Select);
+        crate::interact::Interaction::refresh(&mut a.ed);
+        assert!(takes_esc(&a));
+        cancel(&mut a);
+        assert!(!running(&a) || !takes_esc(&a), "a task told to stop holds no more Esc");
+        hold.store(true, Ordering::Relaxed);
     }
 
     /// A task that holds the model fills the window with its card: what it does, how far, how

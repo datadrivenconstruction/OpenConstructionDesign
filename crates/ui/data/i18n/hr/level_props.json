@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Mjereno do {name}, razine iznad.",
  "level_props.level.plan_sheet": "Izradi list s tlocrtom",
  "level_props.level.plan_sheet_tip": "Postavlja tlocrt nove razine na vlastiti list. Jedno poništavanje uklanja oboje.",
+ "level_props.level.copy": "Kopiraj ono što stoji na {name}",
  "level_props.sheets.pick": "Odaberite barem jednu razinu"
 }

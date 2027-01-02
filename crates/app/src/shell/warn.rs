@@ -40,6 +40,9 @@ pub fn warning_text(w: &ElementWarning) -> String {
     if let Some(why) = w.message.strip_prefix("ramp cannot be built: ") {
         return crate::tr("warn.ramp_broken", &[("why", why)]);
     }
+    if let Some(why) = w.message.strip_prefix("stair cannot be built: ") {
+        return stair_text(why);
+    }
     if let Some(room) = w.message.strip_prefix(crate::room_watch::MSG) {
         return crate::tr("room_status.open", &[("room", room)]);
     }
@@ -51,6 +54,10 @@ pub fn warning_text(w: &ElementWarning) -> String {
         let key = if s.got == 0.0 { "warn.stringer_out" } else { "warn.stringer_narrow" };
         let text = [("gap", len(s.gap)), ("got", len(s.got)), ("set", len(s.set)), ("need", len(2.0 * s.set))];
         return crate::tr(key, &text.each_ref().map(|(k, v)| (*k, v.as_str())));
+    }
+    if let Some(r) = ddc_model::OpenRoof::parse(&w.message) {
+        let len = |m: f64| crate::units::display_length(m, crate::units::active_units());
+        return crate::tr("warn.roof_open", &[("x", &len(r.x)), ("y", &len(r.y))]);
     }
     if let Some(p) = ddc_model::PanelWithoutRoom::parse(&w.message) {
         return crate::tr("warn.panel_no_room", &[("col", &p.column.to_string()), ("row", &p.row.to_string())]);
@@ -64,6 +71,16 @@ pub fn warning_text(w: &ElementWarning) -> String {
             crate::tr("type_dialog.warn.overlaps_wall", &[("other", other)])
         }
         None => problem_text(&w.message),
+    }
+}
+
+/// Why a stair is not built, in the words its tool refuses it with.
+pub(crate) fn stair_text(why: &str) -> String {
+    let split = why.strip_prefix("each flight needs 2 risers or more: ").and_then(|r| r.split_once(" risers")?.0.split_once(" of "));
+    match split {
+        Some((n, m)) => crate::tr("tool.stair.err_split", &[("n", n), ("m", m)]),
+        None if why.starts_with("2 x riser + tread") => crate::tr("tool.stair.err_comfort", &[]),
+        None => crate::tr("tool.stair.err_input", &[]),
     }
 }
 
@@ -230,6 +247,7 @@ pub(crate) fn summary_rows(levels: &[LevelTotals], level: Option<i64>) -> Vec<Ca
                     o.area += c.area;
                     o.volume += c.volume;
                     o.mass += c.mass;
+                    o.guessed |= c.guessed;
                 }
                 None => out.push(c.clone()),
             }
@@ -328,6 +346,8 @@ impl EditorApp {
             .iter()
             .filter(|w| w.table == "wall")
             .map(|w| w.id)
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
             .collect();
         let n = self.warnings.1.len();
         self.warn_seen = n;
@@ -461,6 +481,7 @@ impl EditorApp {
             let act = super::panels::browser::core_act(&self.ed, table, id);
             super::panels::browser::select_row(&mut self.ed, act);
             self.show_plan();
+            crate::open::summary::frame_plan(self);
             return;
         }
         if table != "wall" {
@@ -595,37 +616,40 @@ impl EditorApp {
                                 .id_salt(("warn.kind", tone_key, k))
                                 .default_open(true)
                                 .show(ui, |ui| {
-                                    for w in items {
-                                        ui.horizontal(|ui| {
-                                            ui.label(RichText::new("⚠").color(th.c(color)));
-                                            let on = super::faults::sel_of(w.table, w.id).is_some_and(|s| self.ed.selection.contains(&s));
-                                            let name = self.warn_labels.get(w.table, w.id);
-                                            let nb = if on {
-                                                ddc_ui::widgets::Button::secondary(&name)
-                                            } else {
-                                                ddc_ui::widgets::Button::quiet(&name)
-                                            };
-                                            let r = nb.show(ui, th);
-                                            if ddc_ui::widgets::Button::quiet(&c.t("warn.show")).small().show(ui, th).clicked()
-                                                || r.clicked()
-                                            {
-                                                show = Some((w.table.to_string(), w.id));
-                                            }
-                                        });
-                                        ui.indent(("warn.txt", w.table, w.id, k), |ui| {
-                                            if let Some(f) = listed.get(&(w.table, w.id)).filter(|f| !f.level_name.is_empty()) {
-                                                ui.label(RichText::new(&f.level_name).color(th.c("text.secondary")));
-                                            }
-                                            ui.label(
-                                                RichText::new(warning_text(w))
-                                                    .color(th.c("text.secondary")),
-                                            );
-                                            if let Some(o) = other_id(w) {
-                                                let nm = self.warn_labels.get(w.table, o);
-                                                if crate::ui_kit::link(ui, nm).clicked() {
-                                                    show = Some((w.table.to_string(), o));
+                                    for (n, w) in items.into_iter().enumerate() {
+                                        let row = egui::Id::new(("warn.row", tone_key, k, w.table, w.id, n));
+                                        crate::ui_kit::lazy_row(ui, row, |ui| {
+                                            ui.horizontal(|ui| {
+                                                ui.label(RichText::new("⚠").color(th.c(color)));
+                                                let on = super::faults::sel_of(w.table, w.id).is_some_and(|s| self.ed.selection.contains(&s));
+                                                let name = self.warn_labels.get(w.table, w.id);
+                                                let nb = if on {
+                                                    ddc_ui::widgets::Button::secondary(&name)
+                                                } else {
+                                                    ddc_ui::widgets::Button::quiet(&name)
+                                                };
+                                                let r = nb.show(ui, th);
+                                                if ddc_ui::widgets::Button::quiet(&c.t("warn.show")).small().show(ui, th).clicked()
+                                                    || r.clicked()
+                                                {
+                                                    show = Some((w.table.to_string(), w.id));
                                                 }
-                                            }
+                                            });
+                                            ui.indent(("warn.txt", w.table, w.id, k), |ui| {
+                                                if let Some(f) = listed.get(&(w.table, w.id)).filter(|f| !f.level_name.is_empty()) {
+                                                    ui.label(RichText::new(&f.level_name).color(th.c("text.secondary")));
+                                                }
+                                                ui.label(
+                                                    RichText::new(warning_text(w))
+                                                        .color(th.c("text.secondary")),
+                                                );
+                                                if let Some(o) = other_id(w) {
+                                                    let nm = self.warn_labels.get(w.table, o);
+                                                    if crate::ui_kit::link(ui, nm).clicked() {
+                                                        show = Some((w.table.to_string(), o));
+                                                    }
+                                                }
+                                            });
                                         });
                                     }
                                 });
@@ -701,7 +725,8 @@ impl EditorApp {
                     ui_kit::kv_num(ui, &m("volume"), crate::unit_text::vol_ui_d(c.volume, d));
                 }
                 if c.mass > 0.0 {
-                    ui_kit::kv_num(ui, &m("mass"), crate::unit_text::mass_ui_d(c.mass, d));
+                    let about = if c.guessed { "\u{2248}\u{a0}" } else { "" };
+                    ui_kit::kv_num(ui, &m("mass"), format!("{about}{}", crate::unit_text::mass_ui_d(c.mass, d)));
                 }
             });
         }
@@ -1052,12 +1077,45 @@ mod tests {
         assert_ne!(out, narrow);
     }
 
+    /// A new storey height leaves a stair unbuilt: 2.7 m is 15 risers, 14 of them in the first flight.
+    #[test]
+    fn a_stair_left_unbuilt_is_an_error_in_every_language() {
+        let mut m = ddc_model::Model::open(":memory:").unwrap();
+        let a = m.add_level("L1", 0.0).unwrap();
+        let b = m.add_level("L2", 3.0).unwrap();
+        let shape = ddc_model::StairShape::L { left: true, first: Some(14) };
+        let st = m.add_stair(&ddc_model::StairSpec { shape, ..ddc_model::StairSpec::straight(a, b, (0.0, 0.0), 0.0) }).unwrap();
+        m.update_level(b, "L2", 2.7).unwrap();
+        let ws = m.cut_warnings().unwrap();
+        let w = ws.iter().find(|w| w.table == "stair").expect("told");
+        assert_eq!((w.id, warning_kind(w)), (st, "stair_level"));
+        assert_eq!(super::super::faults::tone_of(w), super::super::faults::Tone::Error);
+        for &lang in ddc_ui::i18n::Lang::ALL {
+            crate::set_ui_lang(lang);
+            let t = warning_text(w);
+            assert!(t.contains("14") && t.contains("15") && !t.contains('{'), "{lang:?}: {t}");
+        }
+        crate::set_ui_lang(ddc_ui::i18n::Lang::En);
+    }
+
     #[test]
     fn a_curtain_panel_without_room_is_told_with_its_field() {
         let w = ElementWarning { table: "curtain_wall", id: 1, message: ddc_model::PanelWithoutRoom { column: 5, row: 2 }.to_string() };
         assert_eq!(warning_kind(&w), "panel_room");
         let text = warning_text(&w);
         assert!(text.contains('5') && text.contains('2') && !text.contains('{') && !text.contains("without room"), "{text}");
+    }
+
+    #[test]
+    fn a_roof_with_a_gap_is_told_in_every_language() {
+        let w = ElementWarning { table: "roof", id: 1, message: ddc_model::OpenRoof { x: 14.0, y: 15.0 }.to_string() };
+        assert_eq!(warning_kind(&w), "other");
+        for &lang in ddc_ui::i18n::Lang::ALL {
+            crate::set_ui_lang(lang);
+            let t = warning_text(&w);
+            assert!(t.contains("14") && t.contains("15") && !t.contains('{') && !t.contains("roof body"), "{lang:?}: {t}");
+        }
+        crate::set_ui_lang(ddc_ui::i18n::Lang::En);
     }
 
     /// A window a new roof leaves above the wall top is told at once, with the cause and the way

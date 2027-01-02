@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Path ke berkas",
- "dlg.imp.unsupported": "Berkas .{ext} tidak dapat diimpor",
+ "dlg.imp.unsupported": "Berkas .{ext} tidak dapat diimpor. Didukung: {list}. Simpan berkas dalam salah satu format tersebut.",
  "dlg.imp.module_missing": "Untuk membuka berkas {label}, pasang modulnya",
  "dlg.imp.module_untrusted": "Modul {label} sudah terpasang, tetapi tanda tangannya belum dikonfirmasi",
  "dlg.imp.ready": "Siap",

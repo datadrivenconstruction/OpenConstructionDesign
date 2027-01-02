@@ -7,7 +7,7 @@
  "merge.working": "{file} lezen en zoeken naar de gemeenschappelijke basis…",
  "merge.no_base": "Deze bestanden hebben geen gemeenschappelijke basis en kunnen daarom niet worden samengevoegd. Beide moeten kopieën zijn van hetzelfde project, gemaakt met deze versie of een latere.",
  "merge.newer": "Dit bestand is opgeslagen met een nieuwere versie. Werk de applicatie bij om het samen te voegen.",
- "merge.damaged": "Dit bestand is beschadigd en kan niet worden gelezen.",
+ "merge.damaged": "Dit bestand is beschadigd en kan niet worden gelezen. Open een eerder opgeslagen kopie.",
  "merge.failed": "Samenvoegen mislukt: {e}",
  "merge.nothing": "Niets om samen te voegen: alles uit dit bestand staat al in je model.",
  "merge.total": "Totaal",

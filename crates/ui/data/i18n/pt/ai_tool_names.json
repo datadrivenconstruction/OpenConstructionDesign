@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "A preparar uma alteração de regra",
  "ai.tool.set_value_source": "A definir a origem de um valor",
  "ai.tool.set_view_crop": "A definir o recorte da vista",
+ "ai.tool.list_hidden": "A ver o que a vista oculta",
+ "ai.tool.set_view_hidden": "A ocultar elementos numa vista",
  "ai.tool.set_view_visibility": "A definir a visibilidade da vista",
  "ai.tool.site_context": "A analisar o contexto do local",
  "ai.tool.size_foundations": "A dimensionar as fundações",

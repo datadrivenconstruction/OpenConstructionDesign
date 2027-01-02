@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "Nejlepší kompromis",
  "ai.cmp.show": "Zobrazit",
  "ai.cmp.apply": "Použít",
- "ai.cmp.apply_unavailable": "Tuto variantu zatím nelze použít",
+ "ai.cmp.apply_unavailable": "Tuto variantu zatím nelze použít. Vyžádejte si novou variantu.",
  "ai.tab.options": "Varianty",
  "ai.cmp.discard": "Zahodit",
  "ai.cmp.rejected": "Zahozeno",

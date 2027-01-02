@@ -7,5 +7,15 @@
  "sheets.dup.none": "Отворете лист, за да го дублирате",
  "sheets.dup.copy": "копие",
  "cmd.view.sheet_duplicate.short": "Дублирай с изгледи",
- "cmd.view.sheet_duplicate_title.short": "Дублирай блок с надписи"
+ "cmd.view.sheet_duplicate_title.short": "Дублирай блок с надписи",
+ "sheets.move.to": "Преместване на лист",
+ "sheets.move.done": "Преместено на лист {number}",
+ "sheets.overlap": "Лист {number}: няма свободно място, припокрива се с наличното",
+ "sheets.split.sheets": "Към нови листове",
+ "sheets.rev.also": "Листове с тази ревизия, които също се преименуват: {n}",
+ "sheets.rev.renamed": "Ревизията е преименувана на {n} листа. Отменете, ако вече е изпратена.",
+ "sheets.rev.left": "Без промяна, там следва по-късна ревизия: {sheets}.",
+ "sheets.rev.shared": "Облак върху изглед, споделен с {sheets}, запазва означението си: онзи лист има своя ревизия с него.",
+ "sheets.print.markups": "Отворени бележки",
+ "sheets.print.levels_missing": "Няма лист с план на: {levels}"
 }

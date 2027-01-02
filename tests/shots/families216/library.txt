@@ -1,0 +1,11 @@
+# The library: all cards, a family with its third size, favourites, recent.
+size 1366x900
+frames 40
+panel-demo library cards
+shot cards.png
+panel-demo library size
+shot size.png
+panel-demo library fav
+shot fav.png
+panel-demo library recent
+shot recent.png

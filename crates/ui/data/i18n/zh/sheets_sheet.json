@@ -7,5 +7,15 @@
  "sheets.dup.none": "请先打开图纸再复制",
  "sheets.dup.copy": "副本",
  "cmd.view.sheet_duplicate.short": "连同视图复制",
- "cmd.view.sheet_duplicate_title.short": "复制标题栏"
+ "cmd.view.sheet_duplicate_title.short": "复制标题栏",
+ "sheets.move.to": "移至图纸",
+ "sheets.move.done": "已移至图纸 {number}",
+ "sheets.overlap": "图纸 {number}：没有空位，已与现有内容重叠",
+ "sheets.split.sheets": "移到新图纸",
+ "sheets.rev.also": "含此修订的其他图纸也会一并改名：{n}",
+ "sheets.rev.renamed": "已在 {n} 张图纸上重命名修订。如果该修订已经发出，请撤销。",
+ "sheets.rev.left": "未更改，这些图纸上还有更新的修订：{sheets}。",
+ "sheets.rev.shared": "与 {sheets} 共用视图上的云线保留原标记：该图纸有使用此标记的另一条修订。",
+ "sheets.print.markups": "未解决的批注",
+ "sheets.print.levels_missing": "没有任何图纸包含这些平面：{levels}"
 }

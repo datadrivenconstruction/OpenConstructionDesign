@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "tanlangan elementlarda “{key}” maydonini o'zgartirib bo'lmaydi",
+ "query.err.cannot_change": "tanlangan elementlarda “{key}” maydonini o'zgartirib bo'lmaydi. Boshqa maydonni tanlang.",
  "query.err.div0": "nolga bo'lish",
  "query.err.empty_cond": "shart bo'sh",
  "query.err.expect_assign": "“maydon=qiymat” kutilgan",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# ta xona",
   "other": "# ta xona"
- }
+ },
+ "query.err.no_material": "\"{name}\" materiali yo‘q: nomi o‘zgartirilgan yoki o‘chirilgan."
 }

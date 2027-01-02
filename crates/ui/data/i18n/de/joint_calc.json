@@ -18,7 +18,7 @@
  "joint.note.cases": "Lastfälle ohne Beiwerte: es gibt noch keine Kombination eines Grenzzustands.",
  "joint.note.suspect": "Die Rahmenberechnung ist zweifelhaft: Lasten und Auflager prüfen.",
  "joint.note.welds": "Die Schweißnähte sind nicht geprüft.",
- "joint.note.unmet": "Diese Schrauben oder Nähte können das Moment in dieser Anordnung nicht aufnehmen.",
+ "joint.note.unmet": "Diese Schrauben oder Nähte können das Moment in dieser Anordnung nicht aufnehmen. Ändern Sie Schrauben, Schweißnähte oder Anordnung.",
  "joint.basis": "Vorläufig, kein Nachweis. Elastische Verteilung auf Schrauben und Naht; Plattenbiegung, Abstützkräfte und Blockversagen sind nicht geprüft. Vergleiche EN 1993-1-8, 3.6.1, 3.12 und 4.5.3.3. Den Anschluss prüft eine qualifizierte Fachkraft.",
  "joint.err.kind": "Für diese Anschlussart gibt es noch keine Festigkeitsprüfung.",
  "joint.err.no_loads": "Es gibt keine Lasten: zuerst einen Lastfall anlegen.",

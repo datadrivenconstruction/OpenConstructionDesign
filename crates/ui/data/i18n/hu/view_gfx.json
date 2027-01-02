@@ -191,5 +191,7 @@
  "view_props.template_tip": "A sablon néhány tulajdonságot vezérel: ezek „(sablon)” formában jelennek meg, és a sablonban módosíthatók",
  "view_props.by_template": "{value} (sablon)",
  "view_props.refused": "A nézet tulajdonságai nem változtak: {why}",
- "view_gfx.cat.group": "Csoportok"
+ "view_gfx.cat.group": "Csoportok",
+ "view_gfx.tpl.save_first": "Először mentse a sablont: nem mentett módosításai vannak.",
+ "view_gfx.tpl.applied_locked": "Alkalmazva. Nézetek, amelyekben a csatolt sablon által zárolt beállítások megmaradtak: {n}."
 }

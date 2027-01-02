@@ -851,3 +851,11 @@ fn a_room_shows_its_din277_category() {
         }
     }
 }
+
+/// An imported shape says that it has no type sizes, and which button gives it some.
+#[test]
+fn an_imported_shape_names_the_way_to_sizes() {
+    let d = draw(Pick::Imported, Lang::En, DEF);
+    let said = d.texts.iter().any(|t| t.0.contains("finished shape") && t.0.contains("Make editable"));
+    assert!(said, "{:?}", d.texts);
+}

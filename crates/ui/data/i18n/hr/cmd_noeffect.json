@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: ta je kategorija skrivena u pogledu pa se novi elementi neće vidjeti. Uključite je u postavkama vidljivosti pogleda.",
  "cmd_noeffect.isolated": "{name}: pogled prikazuje samo izolirane elemente pa se novi neće vidjeti. Najprije poništite privremeno skrivanje.",
  "cmd_noeffect.filtered": "Nije odabrano: filtar odabira preskače tu kategoriju. Promijenite filtar na traci stanja.",
- "cmd_noeffect.skip_pinned": "Nije odabrano: element je prikvačen. Na traci stanja dopustite odabir prikvačenih."
+ "cmd_noeffect.skip_pinned": "Nije odabrano: element je prikvačen. Na traci stanja dopustite odabir prikvačenih.",
+ "cmd_noeffect.wall_of_level": "Ovaj zid pripada etaži {level}: kliknite ga ponovno da otvorite tu etažu"
 }

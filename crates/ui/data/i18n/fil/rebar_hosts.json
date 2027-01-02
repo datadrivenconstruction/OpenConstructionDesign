@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Plato",
  "rebar_hosts.kind.footing": "Pundasyon",
  "rebar_hosts.kind.raft": "Slab ng pundasyon",
+ "rebar_hosts.kind.strip_footing": "Tuloy-tuloy na pundasyon",
  "rebar_hosts.n.column": {
   "one": "# column",
   "other": "# na column"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# foundation slab",
   "other": "# na foundation slab"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# strip footing",
+  "other": "# na strip footing"
  },
  "rebar_hosts.mixed_note": "Tumatanggap ang column at beam ng bar at stirrup; ang pader, slab at foundation ay mesh. Pumili ng isang grupo para magdagdag ng rebar.",
  "rebar_hosts.why.mixed": "Halo ang pagpili ng column o beam at pader, slab o foundation. Pumili ng isang grupo.",

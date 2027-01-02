@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "Ce que l'assistant IA et les agents peuvent modifier",
+ "ai.access.hint": "Ils peuvent toujours tout lire. Un type non coché n'est ni ajouté, ni modifié, ni supprimé par eux ; vous pouvez toujours le modifier vous-même. Conservé dans le projet.",
+ "ai.access.refused": "{what} reste tel quel : l'assistant IA et les agents ne peuvent pas modifier ce type ({kind}). Autorisez-le dans les paramètres de l'assistant IA, page Projet : {setting}"
+}

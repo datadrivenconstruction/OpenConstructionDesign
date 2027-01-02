@@ -52,6 +52,7 @@ pub fn opts_of(op: Op) -> &'static [OptKind] {
             OptKind::Constrain,
         ],
         Op::Offset => &[OptKind::Dist],
+        Op::Align => &[OptKind::Multiple],
         _ => &[],
     }
 }
@@ -170,6 +171,14 @@ pub fn bar_frame(th: &Theme) -> egui::Frame {
         .shadow(th.shadow(1))
 }
 
+/// Longest line of a note under the options of a bar.
+pub const NOTE_W: f32 = 480.0;
+
+/// Lets a bar grow to the width of its view: an area offers only what it took in the last frame.
+pub fn bar_room(ui: &mut egui::Ui, view: egui::Rect) {
+    ui.set_max_width((view.width() - 2.0 * space::SM).max(space::SM));
+}
+
 /// Row spacing of a bar: one gap between controls, control height for every item.
 pub fn row_style(ui: &mut egui::Ui, th: &Theme) {
     ui.spacing_mut().item_spacing.x = space::SM;
@@ -265,7 +274,9 @@ pub fn dist_field(
         .width(field_w())
         .show(ui, th);
     let mut changed = false;
-    if out.committed && !out.cancelled {
+    if out.committed && !out.cancelled && text.trim() == crate::units::edit_length_mark(*dist, u, mark) {
+        set_reject(ui, None);
+    } else if out.committed && !out.cancelled {
         let (v, why) = commit_dist_mark(*dist, &text, u, mark);
         changed = v != *dist;
         *dist = v;
@@ -375,7 +386,8 @@ mod tests {
         }
         assert_eq!(opts_of(Op::Array).len(), 4);
         assert_eq!(opts_of(Op::Offset), &[OptKind::Dist]);
-        for op in [Op::Trim, Op::Extend, Op::Split, Op::Align] {
+        assert_eq!(opts_of(Op::Align), &[OptKind::Multiple]);
+        for op in [Op::Trim, Op::Extend, Op::Split] {
             assert!(opts_of(op).is_empty(), "{op:?}");
         }
     }

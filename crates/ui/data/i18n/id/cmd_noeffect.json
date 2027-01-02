@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: kategori ini disembunyikan di tampilan, jadi elemen baru tidak akan terlihat. Aktifkan di pengaturan visibilitas tampilan.",
  "cmd_noeffect.isolated": "{name}: tampilan hanya menunjukkan elemen yang diisolasi, jadi elemen baru tidak akan terlihat. Batalkan dulu penyembunyian sementara.",
  "cmd_noeffect.filtered": "Tidak dipilih: filter pilihan melewati kategori ini. Ubah filter di bilah status.",
- "cmd_noeffect.skip_pinned": "Tidak dipilih: elemen disematkan. Izinkan pemilihan elemen tersemat di bilah status."
+ "cmd_noeffect.skip_pinned": "Tidak dipilih: elemen disematkan. Izinkan pemilihan elemen tersemat di bilah status.",
+ "cmd_noeffect.wall_of_level": "Dinding ini milik level {level}: klik lagi untuk membuka level itu"
 }

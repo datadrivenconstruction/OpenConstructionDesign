@@ -1,3 +1,3 @@
 {
- "far_origin.note": "Este modelo tiene coordenadas de hasta {km} km desde el origen. La imagen 3D puede temblar, y la referencia a objetos y la medición en 3D son inexactas: allí las posiciones se redondean en pasos de {mm} mm. La exportación glTF se redondea igual. Las coordenadas guardadas no cambian y la exportación IFC las escribe completas."
+ "far_origin.note": "Este modelo tiene coordenadas de hasta {km} km desde el origen. La imagen 3D puede temblar, y la referencia a objetos y la medición en 3D son inexactas: allí las posiciones se redondean en pasos de {mm} mm. La exportación glTF se redondea igual. Las coordenadas guardadas no cambian y la exportación IFC las escribe completas. Para trabajar con exactitud en 3D, acerque el modelo al cero en el archivo de origen e impórtelo de nuevo. Un proyecto nuevo conserva la posición en el mapa que un archivo IFC indica con un sistema de coordenadas con nombre (IfcMapConversion)."
 }

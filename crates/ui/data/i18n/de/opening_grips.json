@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Gespiegelt: {n}",
  "opening_grips.flip.none": "Tür oder Fenster zum Spiegeln wählen",
  "opening_grips.flip.fail": "Nicht gespiegelt: {why}",
- "opening_grips.overlap": "Das würde eine andere Öffnung überschneiden"
+ "opening_grips.overlap": "Das würde eine andere Öffnung überschneiden",
+ "opening_grips.space": "Gleichmäßig verteilen",
+ "opening_grips.space.no": "Drei oder mehr Türen oder Fenster einer Wand wählen, die zwischen die beiden äußeren passen",
+ "opening_grips.flip.hint": "Leertaste: Aufschlagseite · F: Bandseite",
+ "opening_grips.butts": "Wand {wall} stößt dort an, wo die Öffnung liegt"
 }

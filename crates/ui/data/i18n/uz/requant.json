@@ -18,5 +18,7 @@
  "requant.recalc": "Qayta hisoblash",
  "requant.moved": "Siljigan elementlar: {n}",
  "requant.old.curtain": "Pardali devorlar yangi qiymatlarni allaqachon ko‘rsatmoqda; “Qayta hisoblash” nima o‘zgarganini ko‘rsatadi.",
+ "requant.old.steel": "Po'lat elementlar profil jadvallaridagi og'irliklarni allaqachon ko'rsatmoqda.",
+ "requant.old.steel_kept": "Po‘lat og‘irliklari qayta hisoblanmadi va hali ham eski versiyadagidek.",
  "requant.totals": "Oldingi va keyingi jami"
 }

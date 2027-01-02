@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "Vad AI-assistenten och agenter får ändra",
+ "ai.access.hint": "De får alltid läsa allt. En typ utan bock läggs inte till, ändras eller tas bort av dem; du kan fortfarande redigera den själv. Sparas i projektet.",
+ "ai.access.refused": "{what} förblir som det är: AI-assistenten och agenter får inte ändra den här typen ({kind}). Tillåt den i AI-assistentens inställningar, sidan Projekt: {setting}"
+}

@@ -4,7 +4,7 @@
 //! GlobalId); a re-import of the same project updates linked rows in place (undoable through
 //! snapshots) instead of adding duplicates.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use ddc_model::source::{Merge, Policy};
 use ddc_model::{Error, Snapshots};
@@ -71,11 +71,44 @@ impl Outcome {
     }
 }
 
+/// The grid of a curtain wall whose doors or windows cover several cells: the lines between
+/// those cells taken out.
+fn merged_grid(c: &super::PCurtain) -> ddc_geom::curtain_edit::CurtainEdit {
+    use ddc_geom::curtain_edit::{CurtainEdit, PanelType};
+    let u = ddc_geom::curtain::explicit_lines(ddc_geom::arc::axis_length(
+        ddc_geom::v2(c.a.0, c.a.1),
+        ddc_geom::v2(c.b.0, c.b.1),
+        c.bulge,
+    ), &c.u);
+    let v = ddc_geom::curtain::explicit_lines(c.height, &c.v);
+    let mut e = CurtainEdit::new(u, v, c.interior, c.border);
+    for i in 0..e.u.len() - 1 {
+        for j in 0..e.v.len() - 1 {
+            let kind = c.panels.iter().find(|p| (p.0, p.1) == (i, j)).map_or("empty", |p| p.2);
+            e.panel.insert((i, j), PanelType::parse(kind).unwrap_or_default());
+        }
+    }
+    for g in &c.merged {
+        for &(i, j) in g {
+            if g.contains(&(i + 1, j)) {
+                e.removed.insert((true, i + 1, j));
+            }
+            if g.contains(&(i, j + 1)) {
+                e.removed.insert((false, j + 1, i));
+            }
+        }
+        for c in &g[1..] {
+            e.panel.remove(c);
+        }
+    }
+    e
+}
+
 /// Child tables (table, parent column) dumped with a row.
 fn children(table: &str) -> &'static [(&'static str, &'static str)] {
     match table {
         "slab" => &[("slab_vertex", "slab")],
-        "curtain_wall" => &[("curtain_panel", "cw")],
+        "curtain_wall" => &[("curtain_panel", "cw"), ("curtain_edit", "cw")],
         "roof" => &[("roof_vertex", "roof")],
         "ceiling" => &[("ceiling_vertex", "ceiling")],
         "railing" => &[("railing_vertex", "railing")],
@@ -111,12 +144,25 @@ fn dump(
     Ok(rows)
 }
 
+/// What a wall had before the file was read onto it: its outline as text, its shape.
+struct OutlineHere {
+    text: Option<String>,
+    shape: String,
+}
+
 /// The join and arcs of a roof as they stand here.
 const EXT_HERE: &str = "SELECT group_concat(bulges || ' ' || w0 || ' ' || ifnull(join_roof, '')) FROM roof_ext WHERE roof=?1";
 
 /// The openings of a roof as they stand here.
 const OPENINGS_NOW: &str = "SELECT group_concat(v, ';') FROM (SELECT o.dormer || s.data AS v FROM host_opening o \
      JOIN sketch s ON s.host_kind='host_opening' AND s.host=o.id WHERE o.host_kind='roof' AND o.host=?1 ORDER BY v)";
+
+/// Whether two outlines have the same corners, from whichever they start.
+fn same_ring(a: &[(f64, f64)], b: &[(f64, f64)]) -> bool {
+    const TOL: f64 = 1e-4;
+    let on = |p: &(f64, f64), r: &[(f64, f64)]| r.iter().any(|q| (p.0 - q.0).abs() <= TOL && (p.1 - q.1).abs() <= TOL);
+    a.iter().all(|p| on(p, b)) && b.iter().all(|p| on(p, a))
+}
 
 struct Linker<'a> {
     db: &'a Connection,
@@ -160,6 +206,8 @@ struct Linker<'a> {
     types_kept: Vec<String>,
     /// (kind, name) → type row, asked once per import: no type row is removed while it runs.
     known_types: HashMap<(&'static str, &'a str), i64>,
+    /// GlobalIds of rows whose values an earlier version had left in the file's units.
+    restated: HashSet<String>,
 }
 
 /// Catalog key naming an element category while it is written.
@@ -191,6 +239,112 @@ impl<'a> Linker<'a> {
         if let Some(g) = self.guid("wall", index) {
             self.merge.base_only(g, "wall", id, field, value);
         }
+    }
+
+    /// The drawn outline of wall `id` and its shape before the file is read onto it.
+    fn outline_here(&self, id: i64) -> Result<OutlineHere, Error> {
+        let q = "SELECT data FROM wall_profile WHERE wall=?1";
+        let text: Option<String> = one(self.db, q, [id], |r| r.get(0)).optional()?;
+        Ok(OutlineHere { text, shape: ddc_model::source::wall_shape(self.db, id)? })
+    }
+
+    /// Before [`Self::done`] of wall `id`: the outline of the file goes on it. None: the file says
+    /// nothing of one. Else what the file gives the base, and whether the one here was changed here.
+    fn file_outline(
+        &mut self,
+        index: usize,
+        id: i64,
+        here: Option<&OutlineHere>,
+        file: Option<&str>,
+        plain: bool,
+    ) -> Result<Option<(String, bool)>, Error> {
+        use ddc_model::source::{wall_shape, SHAPE};
+        if file.is_none() && !(plain && here.is_some_and(|h| h.text.is_some())) {
+            return Ok(None);
+        }
+        let base = match self.guid("wall", index) {
+            Some(g) => self.merge.base_value(self.db, g, SHAPE)?,
+            None => None,
+        };
+        let base = base.as_ref().and_then(|v| v.as_str()).unwrap_or_default();
+        // a plain body takes away only a niche the file had before
+        if file.is_none() && base.is_empty() {
+            return Ok(None);
+        }
+        self.snaps.save_over(self.db, "wall_profile", "wall", id)?;
+        ddc_model::put_wall_outline(self.db, id, file)?;
+        let theirs = wall_shape(self.db, id)?;
+        let changed = here.is_some_and(|h| h.shape != base && h.shape != theirs);
+        Ok(Some((theirs, changed)))
+    }
+
+    /// After [`Self::done`]: an outline changed here, or of a pinned wall, comes back.
+    fn outline_done(&mut self, index: usize, id: i64, here: Option<OutlineHere>, file: (String, bool)) -> Result<(), Error> {
+        if self.zombies.contains(&("wall", id)) {
+            return ddc_model::put_wall_outline(self.db, id, None);
+        }
+        let pinned = self.merge.stats.pinned_ids.contains(&("wall".to_string(), id));
+        if let Some(h) = here.filter(|_| file.1 || pinned) {
+            ddc_model::put_wall_outline(self.db, id, h.text.as_deref())?;
+        }
+        self.wall_base(index, id, ddc_model::source::SHAPE, serde_json::Value::String(file.0));
+        Ok(())
+    }
+
+    /// A new network system, under a free name.
+    fn add_system(&mut self, name: &str, kind: ddc_model::SystemKind) -> Result<i64, Error> {
+        let n = unique(self.db, "mep_system", name)?;
+        let c = ddc_model::material_look::service_rgb(name, kind);
+        exec(
+            self.db,
+            "INSERT INTO mep_system(name,kind,color) VALUES (?1,?2,?3)",
+            params![n, kind.name(), (c[0] as i64) << 16 | (c[1] as i64) << 8 | c[2] as i64],
+        )?;
+        let s = self.db.last_insert_rowid();
+        super::host_voids::note_made(self.db, &mut *self.snaps, "mep_system", s, &n)?;
+        Ok(s)
+    }
+
+    /// The system keeps its GlobalId in the next export.
+    fn link_system(&mut self, guid: &str, system: i64) -> Result<(), Error> {
+        if super::super::step::is_global_id(guid) {
+            self.seen.insert(guid.to_string());
+            self.save_link(guid)?;
+            self.db.execute(
+                "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,'mep_system',?3)",
+                params![self.source, guid, system],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// The system a port of the file is in: the row linked to its group, else one of its name and
+    /// kind, else a new one. `None`: the file does not say of what kind it is.
+    fn port_system(&mut self, p: &super::PPort) -> Result<Option<i64>, Error> {
+        let linked = self.linked.get(&p.system_guid).filter(|l| l.0 == "mep_system").map(|l| l.1);
+        if let Some(s) = linked {
+            if one(self.db, "SELECT EXISTS(SELECT 1 FROM mep_system WHERE id=?1)", [s], |r| r.get(0))? {
+                self.seen.insert(p.system_guid.clone());
+                return Ok(Some(s));
+            }
+        }
+        let Some(kind) = p.kind else { return Ok(None) };
+        let same: Option<i64> = one(
+            self.db,
+            "SELECT id FROM mep_system WHERE name=?1 AND kind=?2",
+            params![p.system, kind.name()],
+            |r| r.get(0),
+        )
+        .optional()?;
+        let s = match same {
+            Some(s) => s,
+            None => {
+                self.snaps.watermark(self.db, "mep_system")?;
+                self.add_system(&p.system, kind)?
+            }
+        };
+        self.link_system(&p.system_guid, s)?;
+        Ok(Some(s))
     }
 
     fn tick(&self, kind: &str) -> Result<(), Error> {
@@ -476,7 +630,7 @@ impl<'a> Linker<'a> {
         isrc::merge_props(db, &mut *self.snaps, &mut self.merge, guid, table, id, &theirs)?;
         write_params(db, &mut *self.snaps, &mut self.merge, guid, table, id, props)?;
         self.sync.properties += props.len();
-        if dump(self.db, "prop", "ref", id, table)? == before {
+        if dump(self.db, "prop", "ref", id, table)? == before && !self.restated.contains(guid) {
             self.sync.unchanged += 1;
         } else {
             self.sync.updated += 1;
@@ -605,7 +759,7 @@ impl<'a> Linker<'a> {
                 self.restore_children(kind, id, &before, ap)?;
                 write_params(db, &mut *self.snaps, &mut self.merge, guid, kind, id, props)?;
                 self.sync.properties += props.len();
-                if self.state(kind, id)? == before {
+                if self.state(kind, id)? == before && !self.restated.contains(guid) {
                     self.sync.unchanged += 1;
                 } else {
                     self.sync.updated += 1;
@@ -929,7 +1083,7 @@ fn one<T, P: rusqlite::Params>(
     db.prepare_cached(sql)?.query_row(p, f)
 }
 
-fn sql_value(v: &PVal) -> SqlValue {
+pub(super) fn sql_value(v: &PVal) -> SqlValue {
     match v {
         PVal::Int(i) => SqlValue::Integer(*i),
         PVal::Real(r) => SqlValue::Real(*r),
@@ -1465,9 +1619,22 @@ pub(in crate::ifc) fn commit_with_ctl(
     let (keys, unmatched, held) = link_keys(&pl.elems, &linked);
     let kept = !held.is_empty();
     let plain = plain_keys(db, &mut merge, &pl.elems, &keys)?;
+    // only a first import marks all it makes; without this row the save names no new system on an imported run
+    if linked.is_empty() {
+        snaps.watermark(db, "prop")?;
+        db.execute(
+            "INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) VALUES ('ifc_marks',0,?1,1,'')",
+            [&source],
+        )?;
+    }
     let mut last_cuts = super::cuts::last(db, &source)?;
     // after an undone import nothing is linked, and the cuts of the file are new again
     last_cuts.retain(|(h, b)| linked.contains_key(h) && linked.contains_key(b));
+    let restated = {
+        let elems = pl.elems.iter().zip(&keys).enumerate();
+        let elems = elems.map(|(i, (e, k))| (k.as_str(), plain.get(&i).unwrap_or(&e.props).as_slice()));
+        super::restate::run(db, snaps, &mut merge, elems, &linked)?
+    };
     let mut lk = Linker {
         db,
         snaps,
@@ -1499,6 +1666,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         phases_kept: 0,
         types_kept: vec![],
         known_types: HashMap::new(),
+        restated,
     };
 
     let mut lv = vec![];
@@ -1542,12 +1710,21 @@ pub(in crate::ifc) fn commit_with_ctl(
             )?;
         }
     }
+    ddc_model::ensure_curtain_tables(db)?;
     crate::ifc::foreign::store(db, &mut *lk.snaps, &lk.source, &pl.foreign)?;
     let ty = pl
         .types
         .iter()
         .map(|t| layered_type(db, &mut *lk.snaps, "wall_type", "wall_type_layer", "wtype", t))
         .collect::<Result<Vec<_>, _>>()?;
+    for (k, guid) in pl.type_guids.iter().filter(|(_, g)| crate::ifc::step::is_global_id(g)) {
+        lk.snaps.save(db, "prop", "ref", ty[*k])?;
+        exec(
+            db,
+            "INSERT OR IGNORE INTO prop(kind,ref,key,value,unit) VALUES ('wall_type',?1,?2,?3,'')",
+            params![ty[*k], super::TYPE_GID, guid],
+        )?;
+    }
     let sty = pl
         .slab_types
         .iter()
@@ -1568,14 +1745,28 @@ pub(in crate::ifc) fn commit_with_ctl(
         .map(|(g, l)| (g.to_string(), l.1))
         .collect();
     let mut silent: Vec<(usize, Option<i64>)> = vec![];
+    // walls with niches or holes that the file would bend
+    let mut straight: Vec<i64> = vec![];
+    let cut: HashSet<usize> = pl.wall_cut.iter().copied().collect();
+    let outlines: HashMap<usize, &str> = pl.wall_outlines.iter().map(|o| (o.0, o.1.as_str())).collect();
+    let plain: HashSet<usize> = pl.wall_plain.iter().copied().collect();
+    let drawn: HashSet<i64> =
+        db.prepare("SELECT wall FROM wall_profile")?.query_map([], |r| r.get::<_, i64>(0))?.collect::<Result<_, _>>()?;
+    // walls new here whose top is only a line so far: row, plan index
+    let mut unlinked: BTreeMap<i64, usize> = BTreeMap::new();
     for (i, w) in pl.walls.iter().enumerate() {
         let link = tops.get(&i);
         let top = link.map_or(w.top.as_deref(), |t| t.top.as_deref()).map(ddc_model::top_profile_text);
         let core = link.and_then(|t| t.core.as_deref()).map(ddc_model::top_profile_text);
         let auto = link.map_or(0, |t| t.auto);
         let mut before: Option<(i64, Option<String>, Option<i64>)> = None;
+        let outline = outlines.get(&i).copied();
+        let mut here = None;
         let id = match lk.existing("wall", i)? {
             Some(id) => {
+                if outline.is_some() || drawn.contains(&id) {
+                    here = Some(lk.outline_here(id)?);
+                }
                 let was = one(db, "SELECT top_auto, top_core, top_roof FROM wall WHERE id=?1", [id], |r| {
                     Ok((r.get(0)?, r.get(1)?, r.get(2)?))
                 })?;
@@ -1586,6 +1777,11 @@ pub(in crate::ifc) fn commit_with_ctl(
                     silent.push((i, was.2));
                 }
                 before = Some(was);
+                let mut bulge = w.bulge;
+                if bulge != 0.0 && ddc_model::wall_has_voids(db, id)? {
+                    straight.push(id);
+                    bulge = 0.0;
+                }
                 exec(
                     db,
                     "UPDATE wall SET level=?2,wtype=?3,ax=?4,ay=?5,bx=?6,by=?7,base_offset=?8,height=?9,\
@@ -1603,8 +1799,8 @@ pub(in crate::ifc) fn commit_with_ctl(
                         w.base_offset,
                         w.height,
                         w.offset0,
-                        (w.bulge != 0.0) as i64,
-                        w.bulge,
+                        (bulge != 0.0) as i64,
+                        bulge,
                         top,
                         core,
                         auto,
@@ -1640,6 +1836,8 @@ pub(in crate::ifc) fn commit_with_ctl(
                 let id = db.last_insert_rowid();
                 if lk.dead.is_some() {
                     dead_link(&mut lk, i, id, w, link.is_some() || loose.contains(&i))?;
+                } else if cut.contains(&i) && link.is_none() && !loose.contains(&i) {
+                    unlinked.insert(id, i);
                 }
                 id
             }
@@ -1649,7 +1847,11 @@ pub(in crate::ifc) fn commit_with_ctl(
             let [angle, scale, _] = w.lean.unwrap_or([0.0, 1.0, 0.0]);
             exec(db, "UPDATE wall SET lean=?2, top_scale=?3 WHERE id=?1", params![id, angle, scale])?;
         }
+        let said = lk.file_outline(i, id, here.as_ref(), outline, plain.contains(&i))?;
         lk.done("wall", i, id)?;
+        if let Some(said) = said {
+            lk.outline_done(i, id, here, said)?;
+        }
         if silent.last().is_some_and(|l| l.0 == i) {
             // the file says nothing of the link: what it said before stays the base
             for (f, none) in [("top_auto", SqlValue::Integer(0)), ("top_core", SqlValue::Null), ("top_roof", SqlValue::Null)] {
@@ -1734,6 +1936,8 @@ pub(in crate::ifc) fn commit_with_ctl(
                     rusqlite::params_from_iter(vals.iter().copied().chain([&id as &dyn rusqlite::ToSql])),
                 )?;
                 exec(db, "DELETE FROM curtain_panel WHERE cw=?1", [id])?;
+                // the merge brings a grid edited here back
+                exec(db, "DELETE FROM curtain_edit WHERE cw=?1", [id])?;
                 id
             }
             None => {
@@ -1769,6 +1973,10 @@ pub(in crate::ifc) fn commit_with_ctl(
                 }
             }
         }
+        if !c.merged.is_empty() {
+            let e = merged_grid(c);
+            ddc_model::put_imported_curtain_edit(db, lk.snaps, id, &e)?;
+        }
         lk.done("curtain_wall", k, id)?;
     }
     let mut sl = vec![];
@@ -1794,8 +2002,24 @@ pub(in crate::ifc) fn commit_with_ctl(
                 db.last_insert_rowid()
             }
         };
-        rings(db, "slab_vertex", id, &s.outer, &s.holes)?;
+        // a hole a save put there for an opening that is a row of its own here is no hole of the slab
+        let guid = lk.guid("slab", k).filter(|_| lk.pending.is_some());
+        let note = match guid {
+            Some(g) => lk.merge.base_value(db, g, ddc_model::source::HOLES)?,
+            None => None,
+        };
+        let (mut own, mut held) = (s.holes.clone(), serde_json::Map::new());
+        for (row, text, ring) in note.iter().flat_map(ddc_model::source::held_openings) {
+            if let Some(i) = own.iter().position(|h| same_ring(h, &ring)) {
+                own.remove(i);
+                held.insert(row, text);
+            }
+        }
+        rings(db, "slab_vertex", id, &s.outer, &own)?;
         lk.done("slab", k, id)?;
+        if let Some(g) = guid.filter(|_| !held.is_empty()) {
+            lk.merge.base_only(g, "slab", id, ddc_model::source::HOLES, serde_json::Value::Object(held));
+        }
         sl.push(id);
     }
     let mut room_ids = Vec::with_capacity(pl.rooms.len());
@@ -1823,6 +2047,10 @@ pub(in crate::ifc) fn commit_with_ctl(
         room_ids.push(id);
     }
     zones(db, &mut lk, pl, &room_ids)?;
+    if lk.merge.unsure > 0 {
+        let n = lk.merge.unsure.to_string();
+        lk.sync.warnings.push(crate::words::said("io.w.ifcImpOlderVersion", &[("n", &n)]));
+    }
     for (k, g) in pl.grids.iter().enumerate() {
         let ex = lk.existing("grid", k)?;
         let old: Option<String> = match ex {
@@ -2044,30 +2272,9 @@ pub(in crate::ifc) fn commit_with_ctl(
                 };
                 let s = match same {
                     Some(s) => s,
-                    None => {
-                        let n = unique(db, "mep_system", &m.system)?;
-                        let c = ddc_model::material_look::service_rgb(&m.system, m.kind);
-                        exec(
-                            db,
-                            "INSERT INTO mep_system(name,kind,color) VALUES (?1,?2,?3)",
-                            params![
-                                n,
-                                m.kind.name(),
-                                (c[0] as i64) << 16 | (c[1] as i64) << 8 | c[2] as i64
-                            ],
-                        )?;
-                        db.last_insert_rowid()
-                    }
+                    None => lk.add_system(&m.system, m.kind)?,
                 };
-                // the system keeps its GlobalId in the next export
-                if super::super::step::is_global_id(&m.system_guid) {
-                    lk.seen.insert(m.system_guid.clone());
-                    lk.save_link(&m.system_guid)?;
-                    db.execute(
-                        "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,'mep_system',?3)",
-                        params![lk.source, m.system_guid, s],
-                    )?;
-                }
+                lk.link_system(&m.system_guid, s)?;
                 systems.insert(&m.system, s);
                 s
             }
@@ -2117,15 +2324,78 @@ pub(in crate::ifc) fn commit_with_ctl(
             mep_links::keep_port(db, comp, connector, keep, here)?;
         }
     }
+    for p in &pl.mep_ports {
+        let Some(g) = lk.guid("comp", p.comp) else { continue };
+        let ((known, at), id) = (comp_known[p.comp], comp_ids[p.comp]);
+        if lk.zombies.contains(&("comp", id)) {
+            continue;
+        }
+        let here = mep_links::port_here(db, id, &p.connector)?;
+        let flow = p.flow.map(|f| f.to_string()).unwrap_or_default();
+        let mut take = [false; 2];
+        for (i, (field, said)) in [("system", p.system.as_str()), ("flow", flow.as_str())].into_iter().enumerate() {
+            let field = format!("~{field}:{}", p.connector);
+            let anew = lk.said_anew(g, &field, said, known)?;
+            // with no note of the last import, a port stored here stays
+            take[i] = anew.unwrap_or(here.is_none());
+            // a port the file never said anything of needs no note
+            if !said.is_empty() || (known && anew.is_some()) {
+                lk.merge.base_only(g, "comp", at, &field, serde_json::Value::String(said.into()));
+            }
+        }
+        let (was_system, was_flow) = here.unwrap_or_default();
+        let system = match systems.get(p.system.as_str()) {
+            _ if !take[0] => was_system,
+            _ if p.system.is_empty() => None,
+            Some(&s) => Some(s),
+            None => {
+                let s = lk.port_system(p)?;
+                match s {
+                    Some(s) => {
+                        systems.insert(&p.system, s);
+                    }
+                    None => lk.sync.warnings.push(crate::words::said(
+                        "io.w.ifcImpConnectorNoSystem",
+                        &[("connector", &p.connector), ("name", &p.system)],
+                    )),
+                }
+                s
+            }
+        };
+        let flow = if take[1] { p.flow } else { was_flow };
+        if (system, flow) != (was_system, was_flow) {
+            mep_links::put_port(db, &mut *lk.snaps, (id, p.connector.as_str()), system, flow)?;
+        }
+    }
 
-    circuits::apply(
-        pl,
-        &comp_ids,
-        &systems,
-        db,
-        &mut *lk.snaps,
-        &mut lk.sync.warnings,
-    )?;
+    let dead: HashSet<i64> = lk.zombies.iter().filter(|z| z.0 == "comp").map(|z| z.1).collect();
+    let unnumbered: HashSet<usize> = pl.circuits.iter().filter(|c| c.number == 0).map(|c| c.panel).collect();
+    let mut noted: HashMap<usize, BTreeSet<u32>> = HashMap::new();
+    for k in unnumbered {
+        let mut ways: BTreeSet<u32> = db
+            .prepare_cached("SELECT number FROM elec_circuit WHERE panel=?1")?
+            .query_map([comp_ids[k]], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        if let Some(g) = lk.guid("comp", k) {
+            let note = lk.merge.base_value(db, g, ddc_model::source::CIRCUITS_HERE)?;
+            ways.extend(note.iter().filter_map(|n| n.as_object()).flat_map(|m| m.keys()).filter_map(|n| n.parse::<u32>().ok()));
+        }
+        noted.insert(k, ways);
+    }
+    let mut ways = circuits::ways(pl, &comp_ids, &systems, &dead, |k| noted.get(&k), db, &mut lk.sync.warnings)?;
+    let fresh: HashSet<i64> = comp_known.iter().zip(&comp_ids).filter(|(c, id)| !c.0 || dead.contains(*id)).map(|(_, id)| *id).collect();
+    let mut merged = ddc_model::source::CircuitMerge::new(db, pl.circuits.is_empty(), &fresh)?;
+    for (k, (_, at)) in comp_known.iter().enumerate() {
+        let Some(g) = lk.guid("comp", k) else { continue };
+        let file = ways.remove(&k).unwrap_or_default();
+        if dead.contains(&comp_ids[k]) {
+            let note = file.iter().map(|(n, s)| (n.to_string(), ddc_model::source::circuit_note(s))).collect();
+            lk.merge.base_only(g, "comp", *at, ddc_model::source::CIRCUITS_HERE, serde_json::Value::Object(note));
+            continue;
+        }
+        merged.panel(&mut lk.merge, db, &mut *lk.snaps, (g, comp_ids[k]), file)?;
+    }
+    merged.write(db, &mut *lk.snaps)?;
 
     crate::ifc::laps::mark("c_slabs_comps");
     // members
@@ -2172,10 +2442,7 @@ pub(in crate::ifc) fn commit_with_ctl(
                 let mut s = sp.clone();
                 s.level = lv[m.level];
                 s.member_type = mt;
-                s.top_level = top
-                    .as_ref()
-                    .and_then(|n| pl.levels.iter().position(|l| &l.name == n))
-                    .map(|i| lv[i]);
+                s.top_level = top.map(|i| lv[i]);
                 ddc_model::put_column(db, &s, ex)
             }
             Some(MemberExact::Beam(sp)) => {
@@ -2330,16 +2597,11 @@ pub(in crate::ifc) fn commit_with_ctl(
             Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpStripFootingSkipped", &[("why", &e.to_string())])),
         }
     }
-    let level_ix = |name: &Option<String>, own: usize| {
-        name.as_ref()
-            .and_then(|n| pl.levels.iter().position(|l| &l.name == n))
-            .map_or(lv[own], |i| lv[i])
-    };
     let mut stair_ids: Vec<Option<i64>> = vec![None; pl.stairs.len()];
     for (k, p) in pl.stairs.iter().enumerate() {
         let mut s = p.spec.clone();
         s.level = lv[p.level];
-        s.top_level = level_ix(&p.top, p.level);
+        s.top_level = lv[p.top.unwrap_or(p.level)];
         let ex = lk.existing("stair", k)?;
         match ddc_model::put_stair(db, &s, ex) {
             Ok(id) => {
@@ -2379,11 +2641,7 @@ pub(in crate::ifc) fn commit_with_ctl(
     for (k, p) in pl.ramps.iter().enumerate() {
         let mut s = p.spec.clone();
         s.level = lv[p.level];
-        s.top_level = p
-            .top
-            .as_ref()
-            .and_then(|n| pl.levels.iter().position(|l| &l.name == n))
-            .map(|i| lv[i]);
+        s.top_level = p.top.map(|i| lv[i]);
         let ex = lk.existing("ramp", k)?;
         match ddc_model::put_ramp(db, &s, ex) {
             Ok(id) => lk.done("ramp", k, id)?,
@@ -2499,6 +2757,12 @@ pub(in crate::ifc) fn commit_with_ctl(
         )?;
         lk.wall_base(*i, wl[*i], "top_roof", ddc_model::source::enc(&roof.map_or(SqlValue::Null, SqlValue::Integer)));
     }
+    let ids: Vec<i64> = unlinked.keys().copied().collect();
+    for (id, roof) in ddc_model::link_matching_tops(db, &ids)? {
+        let Some(&i) = unlinked.get(&id) else { continue };
+        lk.wall_base(i, id, "top_roof", ddc_model::source::enc(&roof.map_or(SqlValue::Null, SqlValue::Integer)));
+        lk.wall_base(i, id, "top_auto", ddc_model::source::enc(&SqlValue::Integer(1)));
+    }
     // the base of a kept link ends with its roof; the link itself goes when the roof is deleted
     let gone: HashSet<i64> = was_roof.iter().filter(|(g, _)| !lk.seen.contains(*g)).map(|r| *r.1).collect();
     for (i, before) in silent {
@@ -2527,6 +2791,10 @@ pub(in crate::ifc) fn commit_with_ctl(
     }
     if !unmatched.is_empty() {
         lk.sync.warnings.push(added_again(db, &lk.source, &unmatched, kept)?);
+    }
+    if !straight.is_empty() {
+        let (n, list) = (straight.len().to_string(), straight.iter().take(20).map(i64::to_string).collect::<Vec<_>>().join(", "));
+        lk.sync.warnings.push(crate::words::said("io.w.ifcImpKeptStraight", &[("n", &n), ("list", &list)]));
     }
     super::loads::commit(db, &mut *lk.snaps, &lk.source, &pl.loads, &mut lk.sync.warnings)?;
     super::cuts::commit(db, &mut *lk.snaps, &lk.source, pl, &lk.elems, &last_cuts, &mut lk.sync.warnings)?;
@@ -2682,46 +2950,136 @@ fn close_rooms(
     Ok(())
 }
 
-/// Zones of the imported rooms; a zone linked by an earlier import of the source is updated.
+/// Zones of the file and the rooms in them. A room moved here while the file says what it said
+/// at the last import stays where it is; moved on both sides, it is a conflict.
 fn zones(db: &Connection, lk: &mut Linker, pl: &Plan, room_ids: &[i64]) -> Result<(), Error> {
     if !pl.zones.is_empty() {
         lk.snaps.watermark(db, "zone")?;
     }
-    for z in &pl.zones {
-        let linked: Option<i64> = db
+    // zones sharing one id (a placeholder) stay apart: the repeats are linked as `id~n`
+    let mut used: HashMap<&str, usize> = HashMap::new();
+    let mut links: Vec<String> = Vec::with_capacity(pl.zones.len());
+    let mut rows: Vec<Option<i64>> = Vec::with_capacity(pl.zones.len());
+    let mut zone_of: HashMap<usize, usize> = HashMap::new();
+    for (n, z) in pl.zones.iter().enumerate() {
+        zone_of.extend(z.rooms.iter().map(|r| (*r, n)));
+        let again = used.entry(z.guid.as_str()).or_insert(0);
+        let link = match *again {
+            _ if z.guid.is_empty() => String::new(),
+            0 => z.guid.clone(),
+            k => format!("{}~{k}", z.guid),
+        };
+        *again += 1;
+        let was: Option<Option<i64>> = db
             .query_row(
-                "SELECT e.ref FROM ext_ref e JOIN zone z ON z.id=e.ref WHERE e.source=?1 AND e.guid=?2 AND e.kind='zone'",
-                params![lk.source, z.guid],
+                "SELECT z.id FROM ext_ref e LEFT JOIN zone z ON z.id=e.ref WHERE e.source=?1 AND e.guid=?2 AND e.kind='zone'",
+                params![lk.source, link],
                 |r| r.get(0),
             )
             .optional()?;
-        let id = match linked {
-            Some(id) => {
-                lk.snaps.save(db, "zone", "id", id)?;
-                lk.snaps.save(db, "zone_room", "zone", id)?;
-                db.execute("UPDATE zone SET name=?2 WHERE id=?1", params![id, z.name])?;
-                db.execute("DELETE FROM zone_room WHERE zone=?1", [id])?;
-                id
+        rows.push(match was {
+            Some(Some(id)) => {
+                let here: String = db.query_row("SELECT name FROM zone WHERE id=?1", [id], |r| r.get(0))?;
+                let was = lk.merge.base_value(db, &link, "name")?;
+                let shown = [was.clone().unwrap_or_default(), here.into(), z.name.clone().into()];
+                let [_, mine, theirs] = &shown;
+                let at = (link.as_str(), "zone", id);
+                let d = lk.merge.noted(db, &mut *lk.snaps, at, "name", was.as_ref(), mine, theirs, [&shown[0], mine, theirs])?;
+                if d == ddc_model::source::Decision::Take {
+                    lk.snaps.save(db, "zone", "id", id)?;
+                    db.execute("UPDATE zone SET name=?2 WHERE id=?1", params![id, z.name])?;
+                }
+                Some(id)
             }
-            None => {
-                db.execute("INSERT INTO zone(name) VALUES (?1)", [&z.name])?;
-                db.last_insert_rowid()
-            }
-        };
-        for r in z.rooms.iter().filter_map(|r| room_ids.get(*r)) {
-            lk.snaps.save_over(db, "zone_room", "room", *r)?;
-            db.execute("INSERT OR REPLACE INTO zone_room(room,zone) VALUES (?1,?2)", params![r, id])?;
+            // deleted here: made again only for a room the file puts into it
+            Some(None) => None,
+            // a zone without rooms is only known to be in the file
+            None if z.rooms.is_empty() => None,
+            None => Some(insert_zone(db, &z.name)?),
+        });
+        links.push(link);
+    }
+    for (k, &id) in room_ids.iter().enumerate() {
+        if lk.zombies.contains(&("room", id)) {
+            continue;
         }
-        if super::super::step::is_global_id(&z.guid) {
-            lk.seen.insert(z.guid.clone());
-            lk.save_link(&z.guid)?;
+        let at = zone_of.get(&k).copied();
+        let theirs = at.map_or("", |n| links[n].as_str());
+        let guid = lk.guid("room", k);
+        let (mine, name) = ddc_model::source::zone_here(db, &lk.source, id)?;
+        let base = match guid {
+            Some(g) => lk.merge.base_value(db, g, ddc_model::source::ZONE_HERE)?.and_then(|b| b.as_str().map(String::from)),
+            None => None,
+        };
+        let in_file = |link: &str| links.iter().any(|l| l == link);
+        let mut note = theirs.to_string();
+        let take = match (guid, at) {
+            // a zone that nothing links is a new one with every import
+            (_, Some(_)) if theirs.is_empty() => true,
+            // its zone is not in the file: the zone stays, and so does the room
+            (_, None) if !in_file(base.as_ref().unwrap_or(&mine)) && base.as_deref() != Some("") => {
+                note = base.unwrap_or_default();
+                false
+            }
+            (Some(g), _) => {
+                let named = |link: &str| match links.iter().position(|l| l == link) {
+                    Some(n) => pl.zones[n].name.clone(),
+                    None => String::new(),
+                };
+                let side = |link: &str, name: &str| serde_json::json!({ "zone": link, "name": name });
+                let was = base.as_deref().unwrap_or("");
+                let shown = [side(was, &named(was)), side(&mine, &name), side(theirs, &named(theirs))];
+                let d = lk.merge.noted(
+                    db,
+                    &mut *lk.snaps,
+                    (g, "room", id),
+                    ddc_model::source::ZONE_HERE,
+                    base.clone().map(serde_json::Value::String).as_ref(),
+                    &serde_json::Value::String(mine.clone()),
+                    &serde_json::Value::String(theirs.to_string()),
+                    [&shown[0], &shown[1], &shown[2]],
+                )?;
+                d == ddc_model::source::Decision::Take && mine != theirs
+            }
+            (None, _) => mine != theirs,
+        };
+        if take {
+            lk.snaps.save_over(db, "zone_room", "room", id)?;
+            db.execute("DELETE FROM zone_room WHERE room=?1", [id])?;
+            if let Some(n) = at {
+                let zone = match rows[n] {
+                    Some(zone) => zone,
+                    None => insert_zone(db, &pl.zones[n].name)?,
+                };
+                rows[n] = Some(zone);
+                db.execute("INSERT INTO zone_room(room,zone) VALUES (?1,?2)", params![id, zone])?;
+            }
+        }
+        if let Some(g) = guid {
+            lk.merge.base_only(g, "room", id, ddc_model::source::ZONE_HERE, serde_json::Value::String(note));
+        }
+    }
+    // linked under any id: without the link a re-import makes a second zone
+    for ((link, row), z) in links.iter().zip(rows).zip(&pl.zones).filter(|l| !l.0 .0.is_empty()) {
+        // an element of the file with the same id keeps its own base
+        let alone = lk.seen.insert(link.clone());
+        if let Some(id) = row {
+            if alone {
+                lk.merge.base_only(link, "zone", id, "name", z.name.clone().into());
+            }
+            lk.save_link(link)?;
             db.execute(
                 "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,'zone',?3)",
-                params![lk.source, z.guid, id],
+                params![lk.source, link, id],
             )?;
         }
     }
     Ok(())
+}
+
+fn insert_zone(db: &Connection, name: &str) -> Result<i64, Error> {
+    db.execute("INSERT INTO zone(name) VALUES (?1)", [name])?;
+    Ok(db.last_insert_rowid())
 }
 
 #[cfg(test)]
@@ -2750,5 +3108,41 @@ mod link_key_tests {
         assert_eq!(first, again);
         assert!(unmatched.is_empty(), "{unmatched:?}");
         assert_eq!(first.iter().collect::<HashSet<_>>().len(), elems.len());
+    }
+}
+
+#[cfg(test)]
+mod zone_id_tests {
+    use crate::ifc::{export_ifc, import_ifc};
+    use ddc_model::{LayerSpec, Model, RoomSpec, WallSpec, ZoneSpec};
+
+    #[test]
+    fn a_zone_with_an_invalid_global_id_is_not_doubled_by_a_second_import() {
+        let mut src = Model::open(":memory:").unwrap();
+        let level = src.add_level("L1", 0.0).unwrap();
+        let wall_type = src.add_wall_type("W", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+        for (i, x) in [0.0, 20.0].into_iter().enumerate() {
+            let p = [(x, 0.0), (x + 5.0, 0.0), (x + 5.0, 4.0), (x, 4.0)];
+            for k in 0..4 {
+                let (a, b) = (p[k], p[(k + 1) % 4]);
+                src.add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }).unwrap();
+            }
+            let spec = RoomSpec { level, name: "R".into(), number: format!("{i}"), point: (x + 2.0, 2.0), height: 2.7 };
+            let room = src.add_room(&spec).unwrap();
+            src.add_zone(&ZoneSpec { name: format!("Fire {i}"), rooms: vec![room] }).unwrap();
+        }
+        let mut text = export_ifc(&src).unwrap();
+        let ids: Vec<String> = text.lines().filter(|l| l.contains("=IFCZONE(")).map(|l| l.split('\'').nth(1).unwrap().to_string()).collect();
+        assert_eq!(ids.len(), 2);
+        for id in ids {
+            text = text.replace(&id, "bad-zone");
+        }
+
+        let mut m = Model::open(":memory:").unwrap();
+        let count = |m: &Model, t: &str| -> i64 { m.sql().query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get(0)).unwrap() };
+        import_ifc(&mut m, text.as_bytes()).unwrap();
+        assert_eq!((count(&m, "zone"), count(&m, "zone_room")), (2, 2));
+        import_ifc(&mut m, text.as_bytes()).unwrap();
+        assert_eq!((count(&m, "zone"), count(&m, "zone_room")), (2, 2));
     }
 }

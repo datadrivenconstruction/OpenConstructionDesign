@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Zaustavi",
  "sheets.print.build_stopped": "Izrada stranice zaustavljena",
  "sheets.print.retry": "Izradi ponovno",
- "sheets.print.build_failed": "Pregled nije mogao biti izrađen"
+ "sheets.print.build_failed": "Pregled nije mogao biti izrađen",
+ "sheets.print.not_to_scale": "Nije u mjerilu",
+ "sheets.print.fitted": "Prilagođeno na {paper} uz {pct} %: mjerila upisana na listovima ne mogu se mjeriti na ovom ispisu.",
+ "sheets.print.tiles": "Zadrži 100 % i podijeli na više stranica",
+ "sheets.print.tiled": "Na 100 %: {n} stranica {paper} s preklopom {mm} mm.",
+ "sheets.print.own_paper": "Ispiši na papir lista",
+ "sheets.print.ink": "Boje",
+ "sheets.print.ink_grey": "Nijanse sive",
+ "sheets.print.ink_black": "Crno-bijelo"
 }

@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "هنوز اسکریپتی نیست",
  "view_cmds.scripts.empty_hint": "اسکریپت یک فایل ویرایش (پوشش JSON) است. با «افزودن اسکریپت» یکی اضافه کنید؛ در این پوشه کپی می‌شود.",
  "view_cmds.scripts.pick": "یک اسکریپت را از فهرست انتخاب کنید",
- "view_cmds.scripts.blocked": "این اسکریپت خوانده نمی‌شود",
+ "view_cmds.scripts.blocked": "این اسکریپت خوانده نمی‌شود. اسکریپت دیگری انتخاب کنید.",
  "view_cmds.scripts.unreadable": "اسکریپت خوانده نشد: {e}",
  "view_cmds.scripts.group": "{title}: {n} عملیات",
  "view_cmds.scripts.counts": "می‌سازد {new}، تغییر می‌دهد {changed}، حذف می‌کند {deleted}",

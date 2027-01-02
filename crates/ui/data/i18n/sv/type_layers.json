@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Konturerna visar de nya skikten. Anslutningar, rum och mängder följer när ändringen har bekräftats.",
+ "type_layers.draft_limit": "Förhandsvisning: {n} av {of} element",
  "type_layers.layer.insert": "Infoga lager under",
  "type_layers.layer.delete": "Ta bort lager",
  "type_layers.layer.delete_last": "En typ behöver minst ett lager",

@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "Dieses Argument ist an keine Ebene gebunden: Es gibt nichts zu entsperren.",
+ "fe.ref.unresolved": "Die Lage der Ebene {name} ist nicht bekannt: zuerst die Familie reparieren. Nichts wurde geändert.",
  "cmd.mgr.family_editor": "Familieneditor",
  "cmd.mgr.family_new": "Neue Familie",
  "cmd.mgr.family_flex": "Flexible Familie",

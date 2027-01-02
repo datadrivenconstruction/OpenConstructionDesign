@@ -5,7 +5,7 @@
  "phui.current": "Aktuel",
  "phui.current_tip": "Fase for nye elementer",
  "phui.delete_tip": "Slet: elementer flyttes til den nabofase",
- "phui.delete_last": "Den sidste fase kan ikke slettes",
+ "phui.delete_last": "Den sidste fase kan ikke slettes. Tilføj først en anden fase.",
  "phui.new_hint": "Ny fase",
  "phui.name_needed": "Indtast et navn til fasen",
  "phui.add": "Tilføj",

@@ -70,6 +70,12 @@ impl WorkPlane {
         }
     }
 
+    /// The same through a line of the model, in a scene whose zero is the plan point `zero`.
+    pub fn vertical_at(id: i64, a: (f64, f64), b: (f64, f64), zero: (f64, f64)) -> Option<WorkPlane> {
+        let at = |p: (f64, f64)| (p.0 - zero.0, p.1 - zero.1);
+        WorkPlane::vertical(id, at(a), at(b))
+    }
+
     /// A vertical plane through plan line a→b (a reference plane).
     pub fn vertical(id: i64, a: (f64, f64), b: (f64, f64)) -> Option<WorkPlane> {
         let a3 = Vec3::new(a.0 as f32, a.1 as f32, 0.0);

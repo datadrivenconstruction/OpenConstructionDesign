@@ -15,6 +15,16 @@ use ddc_model::{ElKey, RowKind};
 /// Ended drafts remembered per connection, for `draft_status`.
 const ENDED_KEPT: usize = 64;
 
+/// A connection that made no call for this long may be cut off without a word: its draft can be
+/// taken over, but only by number.
+const SILENT: Duration = Duration::from_secs(120);
+
+/// A connection without a draft is forgotten after this long without a call.
+const OWNER_KEPT: Duration = Duration::from_secs(3600);
+
+/// Operations one `draft_status` lists.
+const OPS_SHOWN: usize = 100;
+
 /// While an agent keeps writing, a card is drawn again once this much time has passed. The last
 /// write of a series is drawn by `draw_due_views`, and at once before any other message (user
 /// input, a turn), before `draft_status`, `request_apply` and `changeset_commit`. Until a card is
@@ -75,7 +85,8 @@ pub fn ops_of(items: &[PlanItem], diff: &[ElemDiff]) -> Vec<AgentOp> {
 /// What the UI shows and applies for one connection.
 #[derive(Clone)]
 pub struct AgentDraftView {
-    /// `mcp:<client>`: the audit actor and the key of the draft.
+    /// `mcp:<client>`, a further connection of that name `mcp:<client> (2)`: the audit actor and
+    /// the key of the draft.
     pub actor: String,
     /// The connection's own name, cleaned for display.
     pub name: String,
@@ -129,6 +140,7 @@ impl AgentDraftView {
 }
 
 /// An open `changeset_begin` group inside one draft.
+#[derive(Clone)]
 pub(super) struct Group {
     id: String,
     first_item: u32,
@@ -136,6 +148,14 @@ pub(super) struct Group {
     variants: (Vec<VariantInfo>, u32),
     /// Asked with `atomic: true`: one failed write takes the whole group out.
     atomic: bool,
+}
+
+/// One connection's draft as a call found it, to go back to if its client cancels the call.
+pub(super) struct Saved {
+    number: u32,
+    plan: PlanState,
+    group: Option<Group>,
+    history: Option<crate::ai::history::Ask>,
 }
 
 #[derive(Default)]
@@ -169,8 +189,52 @@ pub(super) struct Hot {
     live_head: u64,
 }
 
+/// The connection that works a draft.
+struct Owner {
+    /// `mcp:<client>`, the same for every connection of that name.
+    base: String,
+    /// `Conn::id`; 0 is a client without a connection.
+    conn: u64,
+    at: Instant,
+}
+
+/// A draft of another connection of the same name.
+struct Left {
+    actor: String,
+    conn: u64,
+    number: u32,
+    ops: usize,
+    /// Its connection ended.
+    gone: bool,
+    /// Its connection made no call for `SILENT`; it may come back.
+    silent: bool,
+    silent_s: u64,
+}
+
+impl Left {
+    fn free(&self) -> bool {
+        self.gone || self.silent
+    }
+
+    fn connection(&self) -> &'static str {
+        match (self.gone, self.silent) {
+            (true, _) => "ended",
+            (_, true) => "silent",
+            _ => "at work",
+        }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct AgentDrafts {
+    /// Who works which draft key.
+    owners: BTreeMap<String, Owner>,
+    /// Connections open at the last call that came over one.
+    live: Vec<u64>,
+    /// Connections whose draft went to a later one: `draft_status` tells them.
+    moved: BTreeMap<u64, u32>,
+    /// Instead of `SILENT`, for tests.
+    silent: Option<Duration>,
     hot: Option<Hot>,
     /// Connections whose card does not show their last write yet (drawn less than `VIEW_GAP` ago).
     view_late: Vec<String>,
@@ -199,6 +263,42 @@ impl AgentDrafts {
             self.ended.pop_first();
         }
     }
+
+    /// Unfinished drafts of the connections named `base`, `conn` itself left out.
+    fn left(&self, base: &str, conn: u64) -> Vec<Left> {
+        let silent = self.silent.unwrap_or(SILENT);
+        let mut out = vec![];
+        for (actor, o) in self.owners.iter().filter(|(_, o)| o.base == base && o.conn != conn) {
+            let gone = o.conn != 0 && !self.live.contains(&o.conn);
+            let Some(d) = self.open.get(actor).filter(|d| d.number > 0) else { continue };
+            let ops = d.plan.items.len().max(usize::from(d.history.is_some()));
+            let since = o.at.elapsed();
+            out.push(Left { actor: actor.clone(), conn: o.conn, number: d.number, ops, gone, silent: since >= silent, silent_s: since.as_secs() });
+        }
+        out
+    }
+
+    /// `base`, or `base (2)` and so on when a connection or its draft holds that key.
+    fn free_key(&self, base: &str) -> String {
+        let taken = |k: &str| {
+            self.owners.get(k).is_some_and(|o| o.conn == 0 || self.live.contains(&o.conn) || self.open.contains_key(k))
+        };
+        let mut key = base.to_string();
+        let mut n = 1u32;
+        while taken(&key) {
+            n += 1;
+            key = format!("{base} ({n})");
+        }
+        key
+    }
+}
+
+/// The newest operations, and what the list leaves out.
+fn ops_shown(ops: &[AgentOp]) -> (Vec<J>, Option<J>) {
+    let (old, new) = ops.split_at(ops.len().saturating_sub(OPS_SHOWN));
+    let conflicts: Vec<u32> = old.iter().filter(|o| o.conflict.is_some()).map(|o| o.item).take(OPS_SHOWN).collect();
+    let left = (!old.is_empty()).then(|| json!({"older": old.len(), "items_with_conflict": conflicts}));
+    (new.iter().map(op_json).collect(), left)
 }
 
 fn no_group() -> ToolOutcome {
@@ -274,6 +374,65 @@ fn mark_view(out: ToolOutcome, draft: Option<u32>) -> ToolOutcome {
 }
 
 impl Core {
+    /// The draft key of a call. A connection goes on with the one draft a connection of its
+    /// name left that ended before it opened; else it gets a draft of its own and `draft_status`
+    /// names the others.
+    pub(super) fn draft_actor(&mut self, client: &str, conn: Option<&ddc_ai::mcp::Conn>) -> String {
+        let base = format!("{ACTOR_PREFIX}{}", fmt::text(client));
+        let id = conn.map_or(0, |c| c.id);
+        let d = &mut self.drafts;
+        if let Some(c) = conn {
+            d.live.clone_from(&c.open);
+        }
+        if let Some((key, o)) = d.owners.iter_mut().find(|(_, o)| o.conn == id && o.base == base) {
+            o.at = Instant::now();
+            return key.clone();
+        }
+        let open = &d.open;
+        d.owners.retain(|k, o| open.contains_key(k) || o.at.elapsed() < OWNER_KEPT);
+        let left: Vec<Left> = d.left(&base, id).into_iter().filter(Left::free).collect();
+        let key = match left.as_slice() {
+            [one] if one.gone && !conn.is_some_and(|c| c.beside.contains(&one.conn)) => one.actor.clone(),
+            _ => d.free_key(&base),
+        };
+        d.owners.insert(key.clone(), Owner { base, conn: id, at: Instant::now() });
+        if let Some(number) = d.moved.remove(&id) {
+            d.end(&key, number, "taken_over");
+        }
+        key
+    }
+
+    /// `draft_status {"resume": n}`: the draft an earlier connection of the same name left.
+    pub(super) fn draft_resume(&mut self, actor: &str, number: u32) -> Result<String, CmdError> {
+        if self.number_of(actor) == Some(number) {
+            return Ok(actor.to_string());
+        }
+        let d = &mut self.drafts;
+        if d.open.contains_key(actor) {
+            let why = "this connection has a draft of its own: request_apply or discard_draft it first, then resume the other";
+            return Err(CmdError::new(ErrorCode::Conflict, why));
+        }
+        let Some((base, conn)) = d.owners.get(actor).map(|o| (o.base.clone(), o.conn)) else {
+            return Err(CmdError::new(ErrorCode::NotFound, "no earlier connection of this name is known"));
+        };
+        let Some(left) = d.left(&base, conn).into_iter().find(|l| l.number == number && l.free()) else {
+            let why = if d.open.values().any(|o| o.number == number) {
+                format!("draft #{number} belongs to another connection that is at work: it can be taken {} s after the last call of that one", SILENT.as_secs())
+            } else {
+                format!("no draft #{number} waits; draft_status without resume lists what is there")
+            };
+            return Err(CmdError::new(ErrorCode::NotFound, why));
+        };
+        let live = &d.live;
+        d.moved.retain(|c, _| live.contains(c));
+        if let Some(was) = d.owners.get(&left.actor).map(|o| o.conn).filter(|c| live.contains(c)) {
+            d.moved.insert(was, number);
+        }
+        d.owners.remove(actor);
+        d.owners.insert(left.actor.clone(), Owner { base, conn, at: Instant::now() });
+        Ok(left.actor)
+    }
+
     pub fn group_open(&self, actor: &str) -> bool {
         self.drafts.open.get(actor).is_some_and(|d| d.group.is_some())
     }
@@ -660,7 +819,8 @@ impl Core {
     pub(super) fn draft_status(&self, actor: &str) -> ToolOutcome {
         let d = self.drafts.open.get(actor);
         let view = d.and_then(|d| d.view.as_ref());
-        let ops: Vec<J> = view.map_or(vec![], |v| v.ops.iter().map(op_json).collect());
+        let all = view.map_or(0, |v| v.ops.len());
+        let (ops, ops_left) = view.map_or((vec![], None), |v| ops_shown(&v.ops));
         let stale = view.is_some_and(|v| v.base_head() < self.live_head);
         let last = self
             .drafts
@@ -668,10 +828,11 @@ impl Core {
             .get(actor)
             .map_or(J::Null, |(n, how)| json!({"draft": n, "state": how}));
         let state = if ops.is_empty() { "none" } else { "pending_user" };
-        ToolOutcome::ok(reply(&[
+        let mut said = vec![
             ("draft", json!(self.number_of(actor))),
             ("state", json!(state)),
             ("ops", J::Array(ops)),
+            ("ops_total", json!(all)),
             ("stale", json!(stale)),
             (
                 mcp_tools::HANDLE_ARG,
@@ -679,7 +840,20 @@ impl Core {
             ),
             ("last", last),
             ("note", json!("only the person applies a draft")),
-        ]))
+        ];
+        if let Some(l) = ops_left {
+            said.push(("ops_left_out", l));
+        }
+        let left = self.drafts.owners.get(actor).map_or(vec![], |o| self.drafts.left(&o.base, o.conn));
+        if !left.is_empty() {
+            let rows = left
+                .iter()
+                .map(|l| json!({"draft": l.number, "ops": l.ops, "connection": l.connection(), "silent_s": l.silent_s}))
+                .collect();
+            said.push(("other_drafts", J::Array(rows)));
+            said.push(("other_drafts_note", json!("drafts of other connections with your client's name: if one is yours from before a reconnect, draft_status with resume set to its number goes on with it once its connection ended or is silent; leave the others alone")));
+        }
+        ToolOutcome::ok(reply(&said))
     }
 
     /// The agent's `request_apply`: the card goes before the person, who alone applies it.
@@ -965,6 +1139,29 @@ impl Core {
             .is_some_and(|g| g.id == handle)
     }
 
+    pub(super) fn draft_save(&self, actor: &str) -> Option<Saved> {
+        let d = self.drafts.open.get(actor)?;
+        Some(Saved { number: d.number, plan: d.plan.clone(), group: d.group.clone(), history: d.history.clone() })
+    }
+
+    /// The draft goes back to `was`: items a call added, changed or removed are as they were.
+    pub(super) fn draft_restore(&mut self, actor: &str, was: Option<Saved>) {
+        let mut d = self.drafts.open.remove(actor).unwrap_or_default();
+        match was {
+            Some(s) => (d.number, d.plan, d.group, d.history) = (s.number, s.plan, s.group, s.history),
+            None => (d.plan, d.group, d.history) = Default::default(),
+        }
+        d.view = None;
+        self.drafts.ended.remove(actor);
+        self.drafts.view_late.retain(|a| a != actor);
+        // the copy still shows the cancelled call: the saved items are replayed on a fresh one
+        self.drafts.hot = None;
+        self.drafts.open.insert(actor.to_string(), d);
+        if let Err(e) = self.on_draft(actor, true, |_| ()) {
+            self.send(FromWorker::Failed(e));
+        }
+    }
+
     /// Items a failed call may have left behind (ids above `before`) leave the draft.
     fn drop_items_after(&mut self, actor: &str, before: u32) {
         let left = self
@@ -1058,7 +1255,8 @@ impl Core {
             return no_group();
         }
         let is_read = matches!(spec.access, Access::Read);
-        if let Err(e) = catalog::validate(spec, args) {
+        // judged by what was meant; the call itself keeps the words as said, so the reply names them
+        if let Err(e) = catalog::validate_said(spec, args) {
             return if is_read {
                 ToolOutcome::error(e)
             } else {

@@ -5,6 +5,7 @@
 //! is never read or written here; snaps come from the view's items alone.
 
 use super::*;
+use crate::fault::Said as _;
 use ddc_model::{AnnoShape, AnnoView, AnnoXf, Leader, TextAlign, TextNote};
 
 /// The drafting-view tool that is running.
@@ -156,7 +157,7 @@ fn run(
 ) -> Res {
     match ed.run_op(OpFn(Arc::new(f))) {
         Ok(()) => Res::Done,
-        Err(e) => Res::Error(e.to_string()),
+        Err(e) => Res::Error(e.in_words()),
     }
 }
 
@@ -311,12 +312,10 @@ impl Lane {
                 }
             }
         }
-        if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input() {
+        if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
             let pressed = |k: egui::Key| ui.input(|i| i.key_pressed(k));
             if pressed(egui::Key::Escape) {
-                let had = !self.free.pts.is_empty();
-                self.free.pts.clear();
-                if !had {
+                if self.free.pts.pop().is_none() {
                     self.clear_tools(ed);
                     return Some(true);
                 }

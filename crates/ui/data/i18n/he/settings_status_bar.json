@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "הצג חדרים בתלת־ממד",
  "plan.hud.axes_tip": "החזק {key} כדי להציג צירים מלאים",
  "status.axes_full.on": "צירים מלאים פעילים",
- "status.axes_full.off": "צירים מלאים כבויים"
+ "status.axes_full.off": "צירים מלאים כבויים",
+ "status.snaps.on": "הצמדות לאובייקטים פעילות",
+ "status.snaps.off": "הצמדות לאובייקטים כבויות"
 }

@@ -357,3 +357,179 @@ fn edits_survive_save_and_reopen() {
     drop(m);
     let _ = std::fs::remove_file(&p);
 }
+
+/// The brick of `ext()` is render above 1 m, and only the brick turns at the ends.
+fn with_regions() -> (Model, i64) {
+    use ddc_geom::wall_edit::Region;
+    let (mut m, t, _, _) = model();
+    let mut s = m.wall_structure(t, 3.0).unwrap();
+    s.regions.retain(|r| r.layer != 1);
+    s.regions.push(Region { layer: 1, z0: 0.0, z1: 1.0, material: 1 });
+    s.regions.push(Region { layer: 1, z0: 1.0, z1: 3.0, material: 0 });
+    s.wraps[1] = true;
+    m.set_wall_structure(t, &s).unwrap();
+    (m, t)
+}
+
+/// Regions of the layers that have several, by names; the layers that turn; the stored core.
+type Seen = (Vec<(String, i64, i64, String)>, Vec<String>, (i64, i64));
+
+fn seen(m: &Model, t: i64) -> Seen {
+    let s = m.wall_structure(t, 3.0).unwrap();
+    let names: Vec<String> = m.wall_type_layers_full(t).unwrap().into_iter().map(|l| l.material).collect();
+    let mm = |z: f64| (z * 1e3).round() as i64;
+    let split = |l: usize| s.regions.iter().filter(|r| r.layer == l).count() > 1;
+    let mut regions: Vec<_> = s
+        .regions
+        .iter()
+        .filter(|r| split(r.layer))
+        .map(|r| (names[r.layer].clone(), mm(r.z0), mm(r.z1), names[r.material].clone()))
+        .collect();
+    regions.sort();
+    let turn = names.iter().zip(&s.wraps).filter(|w| *w.1).map(|w| w.0.clone()).collect();
+    let core = m
+        .sql()
+        .query_row("SELECT core0, core1 FROM wall_wrap WHERE wtype=?1", [t], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap();
+    (regions, turn, core)
+}
+
+fn rows_of(m: &Model, table: &str) -> Vec<String> {
+    let cols = match table {
+        "wall_region" => "idx||' '||layer||' '||z0||' '||z1||' '||material||' '||ifnull(lrid,'-')||' '||ifnull(mrid,'-')",
+        "wall_wrap" => "wraps||' '||core0||' '||core1",
+        _ => "rowid||' '||pos||' '||material||' '||thickness",
+    };
+    let mut st = m.sql().prepare(&format!("SELECT wtype||' '||{cols} FROM {table} ORDER BY rowid")).unwrap();
+    let v = st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+    v
+}
+
+fn stored(m: &Model) -> [Vec<String>; 3] {
+    ["wall_region", "wall_wrap", "wall_type_layer"].map(|t| rows_of(m, t))
+}
+
+#[test]
+fn regions_wraps_and_the_core_stay_with_their_layers() {
+    let brick = |upper: &str| {
+        vec![("brick".to_string(), 0, 1000, "brick".to_string()), ("brick".to_string(), 1000, 3000, upper.to_string())]
+    };
+    let turn = vec!["brick".to_string()];
+    for old_file in [false, true] {
+        let (mut m, t) = with_regions();
+        if old_file {
+            m.sql().execute("UPDATE wall_region SET lrid=NULL, mrid=NULL", []).unwrap();
+        }
+        assert_eq!(seen(&m, t), (brick("render"), turn.clone(), (1, 2)));
+        let before = stored(&m);
+        let l0 = m.wall_type_layers_full(t).unwrap();
+        let pick = |at: &[usize]| at.iter().map(|&i| l0[i].clone()).collect::<Vec<_>>();
+        let mut added = pick(&[0, 1, 2, 3]);
+        added.insert(0, l("tile", 0.01, LayerFn::Finish2));
+        let mut thicker = pick(&[0, 1, 2, 3]);
+        thicker[1].thickness = 0.3;
+        for (layers, upper, core) in [
+            (pick(&[1, 0, 2, 3]), "render", (0, 1)),
+            (pick(&[3, 2, 1, 0]), "render", (2, 3)),
+            (added, "render", (2, 3)),
+            (thicker, "render", (1, 2)),
+            (pick(&[0, 1, 3]), "render", (1, 2)),
+            // the layer that lent its material is gone
+            (pick(&[1, 2, 3]), "brick", (0, 1)),
+        ] {
+            m.edit_wall_type(t, "Ext 380", &layers, Align::Core).unwrap();
+            assert_eq!(seen(&m, t), (brick(upper), turn.clone(), core), "{layers:?}");
+            m.undo().unwrap();
+            assert_eq!(stored(&m), before, "undo of {layers:?}");
+        }
+        // the layer itself is removed: nothing of it is left for a later layer to take
+        m.edit_wall_type(t, "Ext 380", &pick(&[0, 2, 3]), Align::Core).unwrap();
+        assert_eq!(seen(&m, t), (vec![], vec![], (1, 1)));
+        assert_eq!(stored(&m)[0].len(), 3);
+        m.undo().unwrap();
+        assert_eq!(stored(&m), before);
+        // the way the type window writes
+        let specs: Vec<LayerSpec> = pick(&[3, 1, 0, 2]).iter().map(TypeLayer::spec).collect();
+        m.set_wall_type_layers_from(t, "Ext 380", &specs, &[Some(3), Some(1), Some(0), Some(2)]).unwrap();
+        assert_eq!(seen(&m, t), (brick("render"), turn.clone(), (1, 2)));
+        m.undo().unwrap();
+        assert_eq!(stored(&m), before);
+    }
+}
+
+#[test]
+fn of_two_equal_layers_the_named_one_keeps_its_regions() {
+    use ddc_geom::wall_edit::Region;
+    let (mut m, t, _, _) = model();
+    let two = [l("brick", 0.1, LayerFn::Structure), l("brick", 0.1, LayerFn::Structure), l("gypsum", 0.02, LayerFn::Finish2)];
+    m.edit_wall_type(t, "Twin", &two, Align::Core).unwrap();
+    let mut s = m.wall_structure(t, 3.0).unwrap();
+    s.regions.retain(|r| r.layer != 1);
+    s.regions.push(Region { layer: 1, z0: 0.0, z1: 1.0, material: 1 });
+    s.regions.push(Region { layer: 1, z0: 1.0, z1: 3.0, material: 2 });
+    m.set_wall_structure(t, &s).unwrap();
+    let was = seen(&m, t).0;
+    assert_eq!(was.len(), 2);
+    assert!(m.edit_wall_type_from(t, "Twin", &two[1..], &[Some(1), Some(1)], Align::Core).is_err());
+    m.edit_wall_type_from(t, "Twin", &two[1..], &[Some(1), Some(2)], Align::Core).unwrap();
+    assert_eq!(seen(&m, t).0, was);
+}
+
+#[test]
+fn a_copy_of_a_type_has_its_regions() {
+    let (mut m, t) = with_regions();
+    let before = stored(&m);
+    let copy = m.duplicate_wall_type(t, "Copy").unwrap();
+    assert_eq!(seen(&m, copy), seen(&m, t));
+    // the copy points at its own layers
+    let mut turned = m.wall_type_layers_full(copy).unwrap();
+    turned.reverse();
+    let was = seen(&m, copy).0;
+    m.edit_wall_type(copy, "Copy", &turned, Align::Core).unwrap();
+    assert_eq!(seen(&m, copy).0, was);
+    m.undo().unwrap();
+    m.undo().unwrap();
+    assert_eq!(stored(&m), before);
+}
+
+#[test]
+fn a_layer_moved_and_changed_keeps_its_regions_or_is_named() {
+    let changed = |at: &[usize], brick: TypeLayer| -> Vec<TypeLayer> {
+        at.iter().map(|&i| if i == 1 { brick.clone() } else { ext()[i].clone() }).collect()
+    };
+    let block = l("block", 0.3, LayerFn::Structure);
+    let split = |m: &Model, t: i64| seen(m, t).0.into_iter().map(|r| r.0).collect::<Vec<_>>();
+    let pack = |layers: &[TypeLayer]| TypePack {
+        types: vec![PackType { name: "Ext 380".into(), layers: layers.to_vec() }],
+        ..Default::default()
+    };
+    // the brick goes outside and becomes block: the only layer left without a pair
+    let clear = changed(&[1, 0, 2, 3], block.clone());
+    let (mut m, t) = with_regions();
+    let r = m.import_wall_types(&pack(&clear), &[], Conflict::Overwrite, Align::Core).unwrap();
+    assert!(r.regions_lost.is_empty(), "{:?}", r.regions_lost);
+    assert_eq!(split(&m, t), ["block", "block"]);
+    m.undo().unwrap();
+    assert!(m.wall_regions_lost(t, &specs(&clear)).unwrap().is_empty());
+    m.set_wall_type_layers(t, "Ext 380", &specs(&clear)).unwrap();
+    assert_eq!(split(&m, t), ["block", "block"]);
+    m.undo().unwrap();
+    // two layers changed while others moved: the thickness tells them apart, or nothing does
+    let of = |brick_t: f64, wool_t: f64| {
+        vec![
+            l("foam", wool_t, LayerFn::Insulation),
+            ext()[3].clone(),
+            l("block", brick_t, LayerFn::Structure),
+            ext()[0].clone(),
+        ]
+    };
+    m.set_wall_type_layers(t, "Ext 380", &specs(&of(0.25, 0.1))).unwrap();
+    assert_eq!(split(&m, t), ["block", "block"]);
+    m.undo().unwrap();
+    let before = stored(&m);
+    let r = m.import_wall_types(&pack(&of(0.3, 0.2)), &[], Conflict::Overwrite, Align::Core).unwrap();
+    assert_eq!(r.regions_lost, [("Ext 380".to_string(), "brick".to_string())]);
+    assert!(split(&m, t).is_empty());
+    m.undo().unwrap();
+    assert_eq!(stored(&m), before);
+}

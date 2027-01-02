@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Скрипттер азырынча жок",
  "view_cmds.scripts.empty_hint": "Скрипт — оңдоо файлы (JSON конверт). Скрипт кошуу менен кошуңуз; ал ушул папкага көчүрүлөт.",
  "view_cmds.scripts.pick": "Тизмеден скриптти тандаңыз",
- "view_cmds.scripts.blocked": "Бул скриптти окуу мүмкүн эмес",
+ "view_cmds.scripts.blocked": "Бул скриптти окуу мүмкүн эмес. Башка скриптти тандаңыз.",
  "view_cmds.scripts.unreadable": "Скрипт окулган жок: {e}",
  "view_cmds.scripts.group": "{title}: {n} операция",
  "view_cmds.scripts.counts": "түзөт {new}, өзгөртөт {changed}, өчүрөт {deleted}",

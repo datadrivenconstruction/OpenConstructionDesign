@@ -1,5 +1,5 @@
 {
- "web_files.saved": "Nasa download folder mo ang {name}. Itago ito: ang file na ito ang iyong proyekto.",
+ "web_files.saved": "Ibinigay sa browser ang {name} para i-download. Itago ang file: ito ang iyong proyekto.",
  "web_files.opened": "Nabuksan: {name}",
  "web_files.read_failed": "Hindi mabasa ang {name}: {why}",
  "web_files.too_big": "{size} MB ang {name}, hanggang {max} MB lang ang kaya ng browser. Buksan ito sa desktop program.",
@@ -12,5 +12,7 @@
  "web_files.original.new": "Isang bagong IFC file ang isinusulat mula sa proyekto. Wala rito ang mga nasa orihinal na wala sa proyektong ito.",
  "web_files.original.missing": "Wala sa page ang orihinal na {name}. Piliin ito at doon isusulat ang mga pagbabago mo.",
  "web_files.original.other": "Hindi {name} ang file na pinagbuksan ng proyektong ito, o nagbago na ito mula noon.",
- "web_files.original.cannot": "Hindi maisusulat ang mga pagbabagong ito sa {name}."
+ "web_files.original.cannot": "Hindi maisusulat ang mga pagbabagong ito sa {name}. I-save ang mga ito bilang bagong file.",
+ "web_files.only_desktop": "Nasa desktop program. I-click para i-download.",
+ "web_files.only_desktop_ribbon": "Nasa desktop program."
 }

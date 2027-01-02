@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} liegt in Ihrem Download-Ordner. Bewahren Sie die Datei auf: Sie ist Ihr Projekt.",
+ "web_files.saved": "{name} wurde dem Browser zum Herunterladen übergeben. Bewahren Sie die Datei auf: Sie ist Ihr Projekt.",
  "web_files.opened": "Geöffnet: {name}",
  "web_files.read_failed": "{name} konnte nicht gelesen werden: {why}",
  "web_files.too_big": "{name} hat {size} MB, der Browser nimmt höchstens {max} MB. Öffnen Sie die Datei im Desktop-Programm.",
@@ -12,5 +12,7 @@
  "web_files.original.new": "Aus dem Projekt wird eine neue IFC-Datei geschrieben. Was das Original enthält und dieses Projekt nicht, fehlt darin.",
  "web_files.original.missing": "Die Seite hat das Original {name} nicht zur Hand. Wählen Sie es aus, dann kommen Ihre Änderungen hinein.",
  "web_files.original.other": "{name} ist nicht die Datei, aus der dieses Projekt geöffnet wurde, oder sie wurde seitdem geändert.",
- "web_files.original.cannot": "Diese Änderungen lassen sich nicht in {name} schreiben."
+ "web_files.original.cannot": "Diese Änderungen lassen sich nicht in {name} schreiben. Speichern Sie sie als neue Datei.",
+ "web_files.only_desktop": "Im Desktop-Programm. Zum Herunterladen klicken.",
+ "web_files.only_desktop_ribbon": "Im Desktop-Programm."
 }

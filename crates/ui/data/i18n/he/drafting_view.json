@@ -22,7 +22,7 @@
  "drafting_view.deleted": "מבט השרטוט \"{name}\" נמחק",
  "drafting_view.err": "מבט שרטוט: {e}",
  "drafting_view.name_taken": "כבר קיים מבט שרטוט בשם \"{name}\"",
- "drafting_view.name_empty": "השם אינו יכול להיות ריק",
+ "drafting_view.name_empty": "השם אינו יכול להיות ריק. הקלידו שם.",
  "drafting_view.stale": "בוצע, אך המבט לא רוענן: {e}",
  "drafting_view.delete_ask": "למחוק את \"{name}\" ואת {n} הביאורים שבו?",
  "drafting_view.delete_yes": "מחיקה",

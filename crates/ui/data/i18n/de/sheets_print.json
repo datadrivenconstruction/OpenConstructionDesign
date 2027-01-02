@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Stopp",
  "sheets.print.build_stopped": "Seitenaufbau abgebrochen",
  "sheets.print.retry": "Erneut aufbauen",
- "sheets.print.build_failed": "Die Vorschau konnte nicht erstellt werden"
+ "sheets.print.build_failed": "Die Vorschau konnte nicht erstellt werden",
+ "sheets.print.not_to_scale": "Nicht maßstäblich",
+ "sheets.print.fitted": "Auf {paper} mit {pct} % eingepasst: Die auf den Blättern angegebenen Maßstäbe lassen sich auf diesem Ausdruck nicht abmessen.",
+ "sheets.print.tiles": "100 % beibehalten, auf mehrere Seiten aufteilen",
+ "sheets.print.tiled": "Bei 100 %: {n} Seiten {paper} mit {mm} mm Überlappung.",
+ "sheets.print.own_paper": "Auf dem Blattformat drucken",
+ "sheets.print.ink": "Farben",
+ "sheets.print.ink_grey": "Graustufen",
+ "sheets.print.ink_black": "Schwarzweiß"
 }

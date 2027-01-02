@@ -7,5 +7,15 @@
  "sheets.dup.none": "Buka lembar untuk menduplikatnya",
  "sheets.dup.copy": "salinan",
  "cmd.view.sheet_duplicate.short": "Duplikat dengan tampilan",
- "cmd.view.sheet_duplicate_title.short": "Duplikat blok judul"
+ "cmd.view.sheet_duplicate_title.short": "Duplikat blok judul",
+ "sheets.move.to": "Pindahkan ke lembar",
+ "sheets.move.done": "Dipindahkan ke lembar {number}",
+ "sheets.overlap": "Lembar {number}: tidak ada ruang kosong, menimpa yang sudah ada",
+ "sheets.split.sheets": "Pindahkan ke lembar baru",
+ "sheets.rev.also": "Lembar lain dengan revisi ini yang ikut diganti namanya: {n}",
+ "sheets.rev.renamed": "Revisi diganti namanya di {n} lembar. Urungkan jika sudah dikirim.",
+ "sheets.rev.left": "Tidak berubah, ada revisi yang lebih baru di sana: {sheets}.",
+ "sheets.rev.shared": "Awan pada tampilan yang dipakai bersama {sheets} mempertahankan tandanya: lembar itu punya revisi sendiri dengan tanda tersebut.",
+ "sheets.print.markups": "Markup terbuka",
+ "sheets.print.levels_missing": "Tidak ada lembar dengan denah: {levels}"
 }

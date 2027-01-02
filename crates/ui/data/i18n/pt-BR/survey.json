@@ -1,0 +1,12 @@
+{
+ "hint.topo.survey.pick": "Ponto topográfico: clique em um ponto do modelo · Tab próximo encaixe · Esc sai",
+ "survey.changed": "A georreferência mudou depois que estes pontos foram salvos. Aplique-os novamente ou remova-os.",
+ "survey.bad_points": "Os dois pontos estão próximos demais ou um valor está fora do intervalo.",
+ "survey.done": "Pontos topográficos salvos; o modelo não foi movido",
+ "survey.cleared": "Pontos topográficos removidos; a georreferência permanece",
+ "links.geo.off_turn": "Pelas suas coordenadas, esta ligação deve ficar a {dist} daqui, girada {deg}°.",
+ "links.geo.assumed": "O arquivo não indica um sistema de coordenadas; presume-se o do projeto.",
+ "links.geo.coarse": "Os sistemas se baseiam em datums diferentes: a posição pode se desviar vários m.",
+ "links.geo.heights": "As altitudes se referem a sistemas diferentes e não são convertidas.",
+ "links.geo.align_tip": "Move e gira a ligação para o lugar das suas coordenadas. Desfazer restaura a posição."
+}

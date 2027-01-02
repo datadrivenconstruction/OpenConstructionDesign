@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "Muri copiati senza collegamento a tetto, solaio o livello, altezza mantenuta: {n}",
+ "modify_ops.loose_group": "La copia del gruppo {name} è fatta di elementi sciolti, non è un gruppo: una parte che appartiene anche a elementi non copiati, come una modanatura su altri muri, non è stata copiata",
  "modify_ops.op.done": "{op}: fatto",
+ "modify_ops.loose_copies": "Gruppo {name}: le nuove porte e finestre sono elementi sciolti. Modifica il gruppo per aggiungerle",
  "modify_ops.op.failed": "Operazione non applicata: {why}",
  "modify_ops.op.select_first": "Seleziona prima gli elementi",
  "modify_ops.op.nothing_selected": "Nulla di selezionato",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "Seleziona una facciata continua",
  "modify_ops.con.refused": "Modifica annullata: {why}. Rimuovi il blocco (clic sul suo badge) o cambia il valore",
  "modify_ops.con.breaks": "la modifica viola un vincolo",
+ "modify_ops.con.needs_straight": "«{rule}» richiede una linea retta, ma {line} diventerebbe un arco",
+ "modify_ops.con.would_collapse": "{line} resterebbe senza lunghezza",
  "modify_ops.con.added": "{title}: aggiunto",
  "modify_ops.con.removed": "Vincolo rimosso",
  "modify_ops.con.lock_length": "Blocco lunghezza",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "Il taglio è a un'estremità: scegli un punto sulla linea",
  "modify_ops.line.bend": "Il taglio è in una curva o su una parte verticale",
  "modify_ops.line.mep_joined": "Questa estremità è unita al percorso {what}: staccala prima",
- "modify_ops.line.mep_tap": "Il percorso {what} si dirama dalla parte che verrebbe rimossa"
+ "modify_ops.line.mep_tap": "Il percorso {what} si dirama dalla parte che verrebbe rimossa",
+ "modify_ops.line.unite_line": "{what} non è sulla stessa linea o sullo stesso cerchio del primo tratto",
+ "modify_ops.line.unite_overlap": "{what} si sovrappone agli altri o sta in mezzo a loro",
+ "modify_ops.line.unite_circle": "Insieme i tratti chiuderebbero il cerchio",
+ "modify_ops.line.unite_type": "{what} ha un altro tipo di muro",
+ "modify_ops.line.unite_height": "{what} ha un altro livello, un'altra base o un'altra altezza",
+ "modify_ops.line.unite_side": "{what} ha un'altra linea di riferimento o inclinazione, o gli strati sono invertiti",
+ "modify_ops.line.unite_top": "La sommità o il prospetto di {what} ha un'altra forma o un altro attacco",
+ "modify_ops.line.unite_state": "{what} appartiene a un'altra fase, variante o gruppo",
+ "modify_ops.line.unite_carries": "{what} ha altre armature, carichi, fondazioni o modanature",
+ "modify_ops.level_ended": "Il comando è terminato perché ora è attivo un altro livello"
 }

@@ -6,5 +6,7 @@
  "ribbon.types.none": "אין עדיין סוגים בפרויקט",
  "ribbon.types.wall": "סוגי קירות",
  "ribbon.types.window": "סוגי חלונות",
- "ribbon.unpin": "הסר מסרגל הגישה המהירה"
+ "ribbon.unpin": "הסר מסרגל הגישה המהירה",
+ "ribbon.types.no_size": "לסוג {name} אין עדיין מידות: רכיבים חדשים יקבלו {size}",
+ "ribbon.types.gone": "הסוג {name} כבר אינו בפרויקט: הכלי משתמש כעת ב-{other}"
 }

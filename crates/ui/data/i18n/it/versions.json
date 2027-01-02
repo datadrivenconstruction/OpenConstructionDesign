@@ -13,7 +13,7 @@
  "versions.list_failed": "Impossibile leggere le versioni: {e}",
  "versions.newest": "{time} (più recente)",
  "versions.no_elements": "nessun elemento",
- "versions.not_found": "Quella versione non è più conservata",
+ "versions.not_found": "Quella versione non è più conservata. Scegliere un'altra versione.",
  "versions.pair": "{newer} confrontata con {older}",
  "versions.reading": "Lettura delle versioni conservate…",
  "versions.restore": "Ripristina",

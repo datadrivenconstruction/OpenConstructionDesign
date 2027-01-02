@@ -28,7 +28,15 @@ fn one_step(m: &mut Model, kind: &str, f: impl FnOnce(&mut Model) -> Result<(), 
 }
 
 pub fn risers_get(m: &Model, id: i64) -> Result<String, Error> {
-    Ok(m.stair_quantities(id)?.risers.to_string())
+    if let Ok(q) = m.stair_quantities(id) {
+        return Ok(q.risers.to_string());
+    }
+    // one that cannot be built: the count its height asks for, to be changed here
+    let (h, s) = (m.stair_rise(id)?, m.stair(id)?);
+    if h > 0.0 && s.max_riser > 0.0 {
+        return Ok(((h / s.max_riser - 1e-9).ceil() as i64).to_string());
+    }
+    bad("risers: the top of the stair is not above its base")
 }
 
 /// Sets the highest riser so the stair's height splits into exactly `n` risers.
@@ -37,8 +45,7 @@ pub fn risers_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     if n < 1 || n as usize > RISERS_MAX {
         return bad(format!("risers: give a whole number from 1 to {RISERS_MAX}"));
     }
-    let (z0, z1) = m.stair_layout(id)?.z;
-    let h = z1 - z0;
+    let h = m.stair_rise(id)?;
     let mut s = m.stair(id)?;
     // rounded up to a micrometre: the height over it stays just under n, so the stair takes n
     s.max_riser = (h / n as f64 * 1e6).ceil() / 1e6;
@@ -85,7 +92,7 @@ pub fn railings_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     let level = m.stair(id)?.level;
     let tpl = match have.iter().flatten().next() {
         Some(&r) => m.railing(r)?,
-        None => RailingSpec::new(level, RailingHost::Stair { stair: id, side: 0 }),
+        None => m.country_railing(level, RailingHost::Stair { stair: id, side: 0 }),
     };
     one_step(m, "stair_railings", |m| {
         for side in 0..2u8 {

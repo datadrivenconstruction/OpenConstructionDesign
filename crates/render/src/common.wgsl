@@ -47,24 +47,52 @@ override SUN_MAPS: u32 = 2u; // 0 no sun shadows, 1 a single map, 2 cascades
 @group(0) @binding(2) var anim_tex: texture_2d<f32>;
 const ANIM_ROW: u32 = 2048u;
 
+// Marked elements (`reveal::Marked`): the texture holds the look of the rest (texel 0 tint, texel 2
+// alpha) and of the marked ones (texel 1), then sorted [start, end) ranges as 16-bit halves.
+const ANIM_MARKED: u32 = 0x800000u;
+const MARKED_FIRST: u32 = 4u;
+
+// a pale element throws its whole shadow: the maps do not change with the marked set
+var<private> whole_shadow: bool = false;
+
+fn anim_marked() -> bool { return (u.sel_n.w & ANIM_MARKED) != 0u; }
+
 fn anim_on(e: u32) -> bool { return e < (u.sel_n.w & 0xFFFFFFu); }
 
-fn anim_texel(e: u32, k: u32) -> vec4<f32> {
-    let t = e * 2u + k;
+fn anim_at(t: u32) -> vec4<f32> {
     return textureLoad(anim_tex, vec2<i32>(i32(t % ANIM_ROW), i32(t / ANIM_ROW)), 0);
 }
 
+fn anim_texel(e: u32, k: u32) -> vec4<f32> {
+    return anim_at(e * 2u + k);
+}
+
+fn is_marked(e: u32) -> bool {
+    var lo = 0u;
+    var hi = u.sel_n.w & 0x7FFFFFu;
+    while (lo < hi) {
+        let mid = (lo + hi) / 2u;
+        let r = anim_at(MARKED_FIRST + mid);
+        if (((u32(r.x) << 16u) | u32(r.y)) <= e) { lo = mid + 1u; } else { hi = mid; }
+    }
+    if (lo == 0u) { return false; }
+    let r = anim_at(MARKED_FIRST + lo - 1u);
+    return e < ((u32(r.z) << 16u) | u32(r.w));
+}
+
 fn anim_off(e: u32) -> vec3<f32> {
-    if (!anim_on(e)) { return vec3<f32>(0.0); }
+    if (anim_marked() || !anim_on(e)) { return vec3<f32>(0.0); }
     return anim_texel(e, 0u).xyz;
 }
 
 fn anim_alpha(e: u32) -> f32 {
+    if (anim_marked()) { return select(anim_at(2u).x, 1.0, whole_shadow || is_marked(e)); }
     if (!anim_on(e)) { return 1.0; }
     return anim_texel(e, 0u).w;
 }
 
 fn anim_tint(e: u32) -> vec4<f32> {
+    if (anim_marked()) { return anim_at(select(0u, 1u, is_marked(e))); }
     if (!anim_on(e)) { return vec4<f32>(0.0); }
     return anim_texel(e, 1u);
 }

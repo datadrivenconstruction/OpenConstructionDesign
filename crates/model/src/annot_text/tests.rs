@@ -468,6 +468,13 @@ fn spot_coordinates_invert_the_site_shift() {
     assert_eq!(coord(&mut m, lv, at), ["N 250.000", "E 130.000"]);
 }
 
+#[test]
+fn spot_coordinates_use_the_map_scale() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    m.set_site(&SiteProps { base: (691_000.0, 5_335_000.0, 0.0), scale: 0.9996, ..Default::default() }).unwrap();
+    assert_eq!(coord(&mut m, lv, (1000.0, 500.0)), ["N 5335499.800", "E 691999.600"]);
+}
+
 fn concrete(m: &mut Model) -> i64 {
     m.add_slab_type(
         "S",
@@ -1327,4 +1334,139 @@ fn a_height_chain_on_a_section_replaces_its_own_storey_chain() {
     let up = AnnoShape::Dims { pts: vec![(0.0, 0.0), (0.0, 3.0)], at: (-1.0, 0.0) };
     m.add_anno(AnnoView::Section(sec), &up, None, None).unwrap();
     assert_eq!(west(&m), 0, "a height chain takes its place");
+}
+
+/// The second line of a list item begins under its text; plain text and a number in it do not hang.
+#[test]
+fn a_wrapped_list_item_hangs_from_its_text() {
+    let laid = |text: &str, align: TextAlign| {
+        let mut t = TextNote::new((0.0, 0.0), text);
+        (t.wrap_mm, t.align) = (Some(15.0), align);
+        let a = Anno {
+            id: 1,
+            view: AnnoView::Plan(1),
+            shape: AnnoShape::Text(t),
+            text_style: None,
+            line_style: None,
+            text: TextStyle::default(),
+            line: LineStyle::default(),
+            detail: None,
+            spot: None,
+            dim: None,
+        };
+        let of = |s: &AnnoStroke| match s {
+            AnnoStroke::Text { pos, h_mm, s, .. } => Some((pos.0, s.clone(), pos.0 + width(s, *h_mm) * 0.1)),
+            _ => None,
+        };
+        strokes(&a, 100.0).iter().filter_map(of).collect::<Vec<_>>()
+    };
+    for (mark, n) in [("- ", 2.0), ("\u{2022} ", 2.0), ("1. ", 3.0), ("12) ", 4.0), ("a) ", 3.0)] {
+        let v = laid(&format!("{mark}aa bb cc dd\nplain"), TextAlign::Left);
+        assert!(v.len() > 2 && v[0].1.starts_with(mark), "{v:?}");
+        // one character of 2.5 mm is 1.5 mm wide, 0.15 m at 1:100
+        let under = n * 0.15;
+        assert!(v[1..v.len() - 1].iter().all(|l| (l.0 - under).abs() < 1e-9), "{mark:?}: {v:?}");
+        assert!(v.iter().all(|l| l.2 <= 1.5 + 1e-9), "within the width: {v:?}");
+        assert_eq!((v[0].0, v[v.len() - 1].0), (0.0, 0.0));
+    }
+    for text in ["aaaa bbbb cccc dddd", "3.5 mm of render outside", "-5 to 10 degrees inside"] {
+        assert!(laid(text, TextAlign::Left).iter().all(|l| l.0.abs() < 1e-9), "{text}");
+    }
+}
+
+/// Text of a script without spaces keeps to the width too: every line fits, nothing is lost, a
+/// closing mark does not begin a line, and a Latin word in it stays whole.
+/// Figures wider than their spans stand beside the chain or in a row above it, never on each other.
+#[test]
+fn a_figure_wider_than_its_span_stands_clear_of_the_others() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let stand = |m: &mut Model, pts: Vec<P>, at: P| {
+        let id = m.add_anno(AnnoView::Plan(lv), &AnnoShape::Dims { pts, at }, None, None).unwrap();
+        let v = strokes(&m.anno(id).unwrap(), 100.0);
+        let of = |s: &AnnoStroke| match s {
+            AnnoStroke::Text { pos, h_mm, s, .. } => Some((pos.0, pos.1, width(s, *h_mm) * 0.1, s.clone())),
+            _ => None,
+        };
+        v.iter().filter_map(of).collect::<Vec<_>>()
+    };
+    // 50, 100, 100, 3000, 120: the text of 2.5 mm is about 450 mm wide at 1:100
+    let t = stand(&mut m, vec![(0.0, 0.0), (0.05, 0.0), (0.15, 0.0), (0.25, 0.0), (3.25, 0.0), (3.37, 0.0)], (0.0, -1.0));
+    assert_eq!(t.iter().map(|x| x.3.as_str()).collect::<Vec<_>>(), ["50", "100", "100", "3000", "120"]);
+    for (i, a) in t.iter().enumerate() {
+        for b in &t[i + 1..] {
+            let high = 0.25;
+            let apart = a.0 + a.2 <= b.0 + 1e-9 || b.0 + b.2 <= a.0 + 1e-9 || (a.1 - b.1).abs() >= high;
+            assert!(apart, "{a:?} on {b:?}");
+        }
+    }
+    assert!(t[0].0 + t[0].2 < 0.0 && t[4].0 > 3.37, "the outer ones stand beside the chain: {t:?}");
+    let wide = &t[3];
+    assert!((wide.0 + wide.2 / 2.0 - 1.75).abs() < 1e-9, "one that fits stays in the middle: {wide:?}");
+    // measured from right to left it reads the same way
+    let back = stand(&mut m, vec![(0.1, 2.0), (0.0, 2.0)], (0.0, 1.0));
+    assert!(back[0].0 > 0.1, "{back:?}");
+}
+
+#[test]
+fn text_without_spaces_wraps_to_its_width() {
+    let zh = "\u{5916}\u{5899}\u{4FDD}\u{6E29}\u{5C42}\u{539A}\u{5EA6}\u{3002}\u{89C1}PLAN\u{8BE6}\u{56FE}\u{8BF4}\u{660E}\u{3002}";
+    let th = "\u{E1C}\u{E19}\u{E31}\u{E07}\u{E20}\u{E32}\u{E22}\u{E19}\u{E2D}\u{E01}";
+    for text in [zh, th] {
+        let mut t = TextNote::new((0.0, 0.0), text);
+        t.wrap_mm = Some(11.0);
+        let a = Anno {
+            id: 1,
+            view: AnnoView::Plan(1),
+            shape: AnnoShape::Text(t),
+            text_style: None,
+            line_style: None,
+            text: TextStyle::default(),
+            line: LineStyle::default(),
+            detail: None,
+            spot: None,
+            dim: None,
+        };
+        let lines = texts(&strokes(&a, 100.0));
+        assert!(lines.len() > 1, "{lines:?}");
+        assert_eq!(lines.concat(), text);
+        assert!(lines.iter().all(|l| width(l, a.text.height_mm) <= 11.0), "{lines:?}");
+        assert!(lines.iter().all(|l| !l.starts_with(['\u{3002}', '\u{E31}', '\u{E32}'])), "{lines:?}");
+        assert!(text != zh || lines.iter().any(|l| l.contains("PLAN")), "{lines:?}");
+    }
+}
+
+/// At any width a dash or an ellipsis ends a line instead of beginning one, and a number stays whole.
+#[test]
+fn dashes_and_numbers_stay_where_they_belong_in_wrapped_lines() {
+    let lines = |text: &str, wrap: f64| {
+        let mut t = TextNote::new((0.0, 0.0), text);
+        t.wrap_mm = Some(wrap);
+        let (text_style, line_style) = (None, None);
+        let (text, line) = (TextStyle::default(), LineStyle::default());
+        let (shape, view) = (AnnoShape::Text(t), AnnoView::Plan(1));
+        let a = Anno { id: 1, view, shape, text_style, line_style, text, line, detail: None, spot: None, dim: None };
+        texts(&strokes(&a, 100.0))
+    };
+    let dashes = "\u{5916}\u{5899}\u{2014}\u{2014}\u{4FDD}\u{6E29}\u{2026}\u{2026}\u{5C42}\u{539A}-\u{89C1}\u{FF0D}\u{56FE}";
+    for wrap in 3..20 {
+        let got = lines(dashes, f64::from(wrap));
+        assert_eq!(got.concat(), dashes);
+        let mark = ['\u{2014}', '\u{2026}', '-', '\u{FF0D}'];
+        assert!(got.iter().all(|l| !l.starts_with(mark)), "{wrap}: {got:?}");
+    }
+    for (text, number) in [
+        ("\u{539A}\u{5EA6}\u{FF11}\u{FF12}\u{FF0E}\u{FF15}\u{6BEB}\u{7C73}", "\u{FF11}\u{FF12}\u{FF0E}\u{FF15}"),
+        ("\u{6BD4}\u{4F8B}\u{FF11}\u{FF1A}\u{FF15}\u{FF10}\u{56FE}", "\u{FF11}\u{FF1A}\u{FF15}\u{FF10}"),
+        ("\u{E1C}\u{E19}\u{E31}\u{E07}\u{E51}\u{E52}\u{E50}\u{E21}\u{E21}", "\u{E51}\u{E52}\u{E50}"),
+        ("\u{E9D}\u{EB2}\u{ED1}\u{ED2}\u{ED0}\u{EA1}", "\u{ED1}\u{ED2}\u{ED0}"),
+    ] {
+        for wrap in 3..20 {
+            let got = lines(text, f64::from(wrap));
+            assert_eq!(got.concat(), text);
+            assert!(got.iter().any(|l| l.contains(number)), "{wrap}: {got:?}");
+        }
+        assert!(lines(text, 3.0).len() > 1, "{text:?}");
+    }
+    // a comma of the sentence is no comma of a number
+    assert!(lines("\u{5899}\u{539A}\u{FF0C}\u{FF15}\u{FF10}", 3.0).len() > 2);
 }

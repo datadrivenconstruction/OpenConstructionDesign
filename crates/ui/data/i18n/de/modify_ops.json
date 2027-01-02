@@ -1,6 +1,8 @@
 {
- "modify_ops.let_go": "Wände ohne Verbindung zu Dach, Decke oder Ebene kopiert, Höhe beibehalten: {n}",
+ "modify_ops.let_go": "Wände ohne Verbindung zu Dach, Decke oder Geschoss kopiert, Höhe beibehalten: {n}",
+ "modify_ops.loose_group": "Die Kopie der Gruppe {name} besteht aus losen Elementen und ist keine Gruppe: Ein Teil, der auch zu nicht kopierten Elementen gehört, etwa ein Profil über weitere Wände, wurde nicht kopiert",
  "modify_ops.op.done": "{op}: erledigt",
+ "modify_ops.loose_copies": "Gruppe {name}: Die neuen Türen und Fenster sind lose Elemente. Zum Hinzufügen die Gruppe bearbeiten",
  "modify_ops.op.failed": "Vorgang nicht angewendet: {why}",
  "modify_ops.op.select_first": "Zuerst Elemente auswählen",
  "modify_ops.op.nothing_selected": "Nichts ausgewählt",
@@ -28,6 +30,15 @@
  "modify_ops.line.bend": "Der Schnitt liegt an einem Bogen oder an einem senkrechten Teil",
  "modify_ops.line.mep_joined": "Dieses Ende ist mit Strang {what} verbunden: zuerst lösen",
  "modify_ops.line.mep_tap": "Strang {what} zweigt vom Teil ab, der entfernt würde",
+ "modify_ops.line.unite_line": "{what} liegt nicht auf einer Linie oder einem Kreis mit dem ersten Stück",
+ "modify_ops.line.unite_overlap": "{what} überlappt die anderen oder steht zwischen ihnen",
+ "modify_ops.line.unite_circle": "Zusammen würden die Stücke den Kreis schließen",
+ "modify_ops.line.unite_type": "{what} hat einen anderen Wandtyp",
+ "modify_ops.line.unite_height": "{what} hat ein anderes Geschoss, eine andere Basis oder Höhe",
+ "modify_ops.line.unite_side": "{what} hat eine andere Bezugslinie oder Neigung, oder die Schichten liegen umgekehrt",
+ "modify_ops.line.unite_top": "Oberkante oder Ansicht von {what} ist anders geformt oder anders angeschlossen",
+ "modify_ops.line.unite_state": "{what} gehört zu einer anderen Phase, Variante oder Gruppe",
+ "modify_ops.line.unite_carries": "{what} hat andere Bewehrung, Lasten, Fundamente oder Profile",
  "modify_ops.op.zero_axis": "Die Achse hat die Länge null",
  "modify_ops.op.count_min": "Anzahl der Kopien muss mindestens 2 sein",
  "modify_ops.op.not_angle": "Kein Winkel: {text}",
@@ -41,6 +52,8 @@
  "modify_ops.bind.pick_cw": "Vorhangfassade auswählen",
  "modify_ops.con.refused": "Bearbeitung abgebrochen: {why}. Fixierung entfernen (Klick auf ihr Symbol) oder Wert ändern",
  "modify_ops.con.breaks": "Bearbeiten unterbricht Zwangsbedingungen",
+ "modify_ops.con.needs_straight": "„{rule}“ braucht eine gerade Linie, {line} würde aber zum Bogen",
+ "modify_ops.con.would_collapse": "{line} bliebe ohne Länge",
  "modify_ops.con.added": "{title}: hinzugefügt",
  "modify_ops.con.removed": "Zwangsbedingung entfernt",
  "modify_ops.con.lock_length": "Länge fixieren",
@@ -52,5 +65,6 @@
  "modify_ops.con.align_grid": "An Rasterlinie ausrichten",
  "modify_ops.con.lock_dist_grid": "Abstand zur Rasterlinie fixieren",
  "modify_ops.con.level_gap": "Geschosshöhe fixieren",
- "modify_ops.con.top_to_level": "Oberkante auf Geschoss"
+ "modify_ops.con.top_to_level": "Oberkante auf Geschoss",
+ "modify_ops.level_ended": "Der Befehl wurde beendet, weil jetzt ein anderes Geschoss aktiv ist"
 }

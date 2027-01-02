@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "Застосувати їх чи відхилити?",
  "draw_quality.halftone": "{category}: напівтон",
  "draw_quality.styles.name": "Стилі ліній",
- "draw_quality.styles.other_level": "Незбережені зміни стилів рівня {level}: застосуйте або скасуйте їх, щоб редагувати цей рівень."
+ "draw_quality.styles.other_level": "Незбережені зміни стилів рівня {level}: застосуйте або скасуйте їх, щоб редагувати цей рівень.",
+ "draw_quality.range.other_level": "Незбережений діапазон виду рівня {level}: застосуйте або скасуйте його, щоб редагувати цей рівень."
 }

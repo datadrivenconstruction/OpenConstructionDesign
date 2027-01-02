@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Row {row}: walang bahagi ng drawing na {part}",
  "dwg_layers.err.value": "{part}: hindi mabasa ang pangalan, kulay o kapal",
  "cmd.view.dwg_layers": "Mga DWG layer…",
- "cmd.view.dwg_layers.desc": "Itinatakda ang pangalan ng layer at kapal ng linya para sa bawat bahagi ng DWG drawing."
+ "cmd.view.dwg_layers.desc": "Itinatakda ang pangalan ng layer at kapal ng linya para sa bawat bahagi ng DWG drawing.",
+ "dwg_layers.by_category": "Ayon sa kategorya",
+ "dwg_layers.by_category_note": "Kapag walang pangalan, mananatili ang layer ng bahagi ng drawing. Pinananatili rito ng mga abuhing puno ang kanilang lilim.",
+ "dwg_layers.col.category": "Kategorya",
+ "dwg_layers.band.cut": "{category}, hiniwa",
+ "dwg_layers.band.view": "{category}, nakikita",
+ "dwg_layers.presets": "Mga handang talahanayan:",
+ "dwg_layers.preset.category": "Ayon sa kategorya",
+ "dwg_layers.preset.weight": "Ayon sa kapal ng linya",
+ "dwg_layers.links_left": "Hindi isinusulat sa DWG ang mga naka-link na modelo, bilang geometry man o bilang reference: {names}"
 }

@@ -1,5 +1,5 @@
 {
- "cmd.file.save_ifc": "Көчүрмөсүн IFC катары сактоо",
+ "cmd.file.save_ifc": "IFC көчүрмөсүн сактоо",
  "cmd.file.save_ifc_as": "Көчүрмөсүн IFC катары сактоо…",
  "save.job.save": "IFCге сакталууда",
  "save.stage.snapshot": "Снимок алынууда",
@@ -29,7 +29,7 @@
  "save.saved_as": "{name} катары сакталды",
  "save.original_off": "Азыртан баштап IFC сактоо импорттолгон файлды алмаштырбайт",
  "save.pill.replaces": "баштапкысын алмаштырат",
- "cmd.file.ifc_replace_original": "Сактоодо баштапкы IFC файлын алмаштыруу",
+ "cmd.file.ifc_replace_original": "Сактоодо баштапкы IFCти алмаштыруу",
  "save.original_on": "Азыртан баштап IFC сактоо импорттолгон файлды алмаштырат",
  "save.btn.open_folder": "Папканы ачуу",
  "save.btn.use_original": "Азыртан баштап баштапкысын колдонуу",

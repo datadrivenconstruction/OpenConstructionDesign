@@ -1,4 +1,5 @@
 {
+ "props.opening_own_size": "独自の寸法 {0} mm(タイプは {1} mm)",
  "props.multi.title": {
   "one": "# 要素",
   "other": "# 要素"

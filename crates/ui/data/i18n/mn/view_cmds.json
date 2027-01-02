@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Скрипт одоогоор алга",
  "view_cmds.scripts.empty_hint": "Скрипт бол засварын файл (JSON дугтуй). Скрипт нэмэх товчоор нэмнэ; тэр нь энэ хавтсанд хуулагдана.",
  "view_cmds.scripts.pick": "Жагсаалтаас скрипт сонгоно уу",
- "view_cmds.scripts.blocked": "Энэ скриптийг уншиж болохгүй",
+ "view_cmds.scripts.blocked": "Энэ скриптийг уншиж болохгүй. Өөр скрипт сонгоно уу.",
  "view_cmds.scripts.unreadable": "Скриптийг уншсангүй: {e}",
  "view_cmds.scripts.group": "{title}: {n} үйлдэл",
  "view_cmds.scripts.counts": "үүсгэнэ {new}, өөрчилнө {changed}, устгана {deleted}",

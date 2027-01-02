@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "منتخب عناصر پر فیلڈ “{key}” نہیں بدلی جا سکتی",
+ "query.err.cannot_change": "منتخب عناصر پر فیلڈ “{key}” نہیں بدلی جا سکتی۔ کوئی دوسرا خانہ منتخب کریں۔",
  "query.err.div0": "صفر سے تقسیم",
  "query.err.empty_cond": "خالی شرط",
  "query.err.expect_assign": "“فیلڈ=قدر” متوقع تھا",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# کمرہ",
   "other": "# کمرے"
- }
+ },
+ "query.err.no_material": "“{name}” نام کا کوئی مواد نہیں: نام بدلا گیا یا حذف کیا گیا ہے۔"
 }

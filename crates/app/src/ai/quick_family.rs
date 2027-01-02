@@ -40,7 +40,76 @@ impl Links {
 pub struct Drafts {
     kept: Vec<(String, String)>,
     gone: std::collections::BTreeSet<String>,
+    /// Open in the family editor when the turn began and not loaded.
+    open: std::collections::BTreeSet<String>,
+    /// Those of `kept` whose text is the person's own.
+    person: std::collections::BTreeSet<String>,
+    /// Drafts the person gave another name in the family editor, and that name.
+    renamed: std::collections::BTreeMap<String, String>,
 }
+
+impl Drafts {
+    fn forget_oldest(&mut self) {
+        let old = self.kept.remove(0).0;
+        self.open.remove(&old);
+        self.person.remove(&old);
+        self.gone.insert(old);
+    }
+
+    /// Takes a text from the family editor. The order stays: it is no newer draft.
+    fn adopt(&mut self, id: &str, text: String) {
+        self.gone.remove(id);
+        self.renamed.remove(id);
+        if let Some(k) = self.kept.iter_mut().find(|k| k.0 == id) {
+            k.1 = text;
+            return;
+        }
+        if self.kept.len() >= KEPT {
+            self.forget_oldest();
+        }
+        self.kept.insert(0, (id.to_string(), text));
+    }
+}
+
+/// A family text as the family editor holds it.
+fn plain(text: &str) -> String {
+    ddc_geom::component::doc::FamDoc::new(text).text().to_string()
+}
+
+/// Whether the project's text `def` is what loading `text` writes.
+pub(crate) fn same_family(def: &str, text: &str) -> bool {
+    let def = plain(def);
+    def == plain(text) || def == plain(&super::tools_write::as_loaded(text))
+}
+
+/// A family text open in the family editor and not loaded, as the person left it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OpenText {
+    pub id: String,
+    pub text: String,
+    /// The text the tab was opened with.
+    pub made: String,
+    /// The name it had before the person changed it in the text.
+    pub was: Option<String>,
+}
+
+/// The sizes of the family's first type in the person's units, to read beside "it is ready".
+fn sizes_shown(text: &str, units: crate::units::Units) -> String {
+    use ddc_geom::component::{Family, Kind, Value};
+    let Ok(f) = Family::parse(text) else { return String::new() };
+    let set = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
+    let of = |p: &ddc_geom::component::Param| {
+        let v = set.iter().find(|v| v.0 == p.name).map_or(&p.default, |v| &v.1);
+        match (p.kind, v) {
+            (Kind::Length, Value::Num(x)) => Some(format!("{} {}", f.label(&p.name), crate::units::display_length(*x, units))),
+            _ => None,
+        }
+    };
+    super::fam_find::numbers(&f).into_iter().filter_map(of).take(SIZES).collect::<Vec<_>>().join(", ")
+}
+
+/// Sizes said of a made family at most.
+const SIZES: usize = 8;
 
 /// How a draft that is no longer kept is read again.
 const REREAD: &str = "these drafts are no longer kept: if one was loaded into the project, read it with family_read name; otherwise write its text again with family_draft";
@@ -49,12 +118,144 @@ impl Core {
     pub fn keep_draft(&mut self, id: &str, text: &str) {
         let d = &mut self.fam_drafts;
         d.gone.remove(id);
+        d.person.remove(id);
+        d.renamed.remove(id);
         d.kept.retain(|k| k.0 != id);
         d.kept.push((id.to_string(), text.to_string()));
         while d.kept.len() > KEPT {
-            let old = d.kept.remove(0);
-            d.gone.insert(old.0);
+            d.forget_oldest();
         }
+    }
+
+    /// The texts open in the family editor before a turn: one the person changed takes the place
+    /// of the assistant's, so the next request builds on it.
+    pub(super) fn take_open_texts(&mut self, mut open: Vec<OpenText>) {
+        self.fam_drafts.open.clear();
+        for o in &open {
+            let Some(was) = o.was.as_ref().filter(|w| **w != o.id) else { continue };
+            // a project family of the old name is still there: the tab holds another one now
+            if project_def(&self.ed.model, was).is_none() {
+                let d = &mut self.fam_drafts;
+                d.kept.retain(|k| k.0 != *was);
+                d.person.remove(was);
+                d.renamed.insert(was.clone(), o.id.clone());
+            }
+        }
+        // of two tabs of one family the text the person changed comes last and stands
+        open.sort_by_key(|o| plain(&o.text) != plain(&o.made));
+        for o in open {
+            let now = plain(&o.text);
+            if project_def(&self.ed.model, &o.id).is_some_and(|p| same_family(&p, &now)) {
+                continue;
+            }
+            let as_made = plain(&o.made) == now;
+            let d = &mut self.fam_drafts;
+            let stands = match d.kept.iter().find(|k| k.0 == o.id) {
+                // the tab may hold an earlier draft the person never touched
+                Some(k) => plain(&k.1) == now || (as_made && !d.person.contains(&o.id)),
+                None => false,
+            };
+            if !stands {
+                d.adopt(&o.id, now);
+                if as_made {
+                    d.person.remove(&o.id);
+                } else {
+                    d.person.insert(o.id.clone());
+                }
+            }
+            self.fam_drafts.open.insert(o.id);
+        }
+    }
+
+    /// The text of a draft that is open in the family editor and not loaded. An agent outside the
+    /// chat reads the project: what is open is told before a turn of the chat only.
+    pub(super) fn unloaded_text(&self, id: &str) -> Option<String> {
+        (!self.fam_from_agent && self.fam_drafts.open.contains(id)).then(|| self.kept_draft(id)).flatten()
+    }
+
+    /// The text a change of family `id` starts from.
+    pub(super) fn current_text(&self, id: &str) -> Option<String> {
+        self.unloaded_text(id).or_else(|| project_def(&self.ed.model, id)).or_else(|| self.kept_draft(id))
+    }
+
+    /// Whether the kept text of `id` is the person's own, which no check has passed yet.
+    pub(super) fn draft_unchecked(&self, id: &str) -> bool {
+        self.fam_drafts.person.contains(id)
+    }
+
+    /// The plan loads this family: from here on its text is the one in the project.
+    pub(super) fn draft_loaded(&mut self, id: Option<&str>, def: &str) {
+        if let Some(id) = id {
+            self.fam_drafts.open.remove(id);
+        }
+        if let Ok(f) = ddc_geom::component::Family::parse(def) {
+            self.fam_drafts.open.remove(&f.name);
+        }
+    }
+
+    /// For the turn's note: the families open in the editor and not loaded; empty without one.
+    pub(super) fn open_note(&self) -> String {
+        let open = &self.fam_drafts.open;
+        if open.is_empty() {
+            return String::new();
+        }
+        let names: Vec<String> = open.iter().map(|n| fmt::text(n)).collect();
+        let renamed: Vec<String> = self
+            .fam_drafts
+            .renamed
+            .iter()
+            .filter(|(_, to)| open.contains(*to))
+            .map(|(was, to)| format!("{} is {} now", fmt::text(was), fmt::text(to)))
+            .collect();
+        let renamed = match renamed.is_empty() {
+            true => String::new(),
+            false => format!(" families_renamed_by_person={}", json!(renamed)),
+        };
+        format!(
+            "{renamed} families_open_not_loaded={}: their text in the family editor stands, the project does not have it yet and the person may have changed it; before you change one read it with family_read, and send only the lines asked for (family_draft with base_family and patch)",
+            json!(names)
+        )
+    }
+
+    /// `family_draft` arguments with the text a patch edits, when this request has none yet: the
+    /// named family, else the only one open and not loaded. A draft that is no project family is
+    /// no `base_family`.
+    pub(super) fn patch_base(&self, a: &J, has_text: bool) -> Result<J, String> {
+        let mut a = a.clone();
+        let named = a["base_family"].as_str().map(str::to_string);
+        if let Some(why) = named.as_ref().and_then(|n| self.renamed(n)) {
+            return Err(CmdError::wire(ErrorCode::NotFound, why));
+        }
+        if !a["patch"].is_null() && a["text"].is_null() && !has_text {
+            let open = &self.fam_drafts.open;
+            // an agent outside the chat never edits a draft it did not name
+            let guess = named.is_none() && !self.fam_from_agent;
+            if guess && open.len() > 1 {
+                let names: Vec<String> = open.iter().map(|n| fmt::text(n)).collect();
+                return Err(CmdError::wire(
+                    ErrorCode::InvalidArgs,
+                    format!("more than one family is open and not loaded: {}; name the one to change in base_family", names.join(", ")),
+                ));
+            }
+            let id = named.or_else(|| open.iter().next().filter(|_| guess).cloned());
+            if let Some((id, text)) = id.and_then(|id| self.current_text(&id).map(|t| (id, t))) {
+                a["text"] = json!(text);
+                a["base_family"] = json!(id);
+            }
+        }
+        let only_draft = |b: &str| project_def(&self.ed.model, b).is_none() && self.kept_draft(b).is_some();
+        if a["base_family"].as_str().is_some_and(only_draft) {
+            if let Some(o) = a.as_object_mut() {
+                o.remove("base_family");
+            }
+        }
+        Ok(a)
+    }
+
+    /// Why nothing has the name `id` any more, when the person gave that draft another one.
+    fn renamed(&self, id: &str) -> Option<String> {
+        let to = self.fam_drafts.renamed.get(id).filter(|_| self.current_text(id).is_none())?;
+        Some(format!("draft {} is {} now: the person renamed it in the family editor", fmt::text(id), fmt::text(to)))
     }
 
     pub fn kept_draft(&self, id: &str) -> Option<String> {
@@ -69,7 +270,8 @@ impl Core {
 
     /// Why `id` cannot be read, when it was a draft that was let go.
     pub(super) fn forgotten(&self, id: &str) -> Option<String> {
-        self.fam_drafts.gone.contains(id).then(|| format!("draft {}: {REREAD}", fmt::text(id)))
+        let gone = || self.fam_drafts.gone.contains(id).then(|| format!("draft {}: {REREAD}", fmt::text(id)));
+        self.renamed(id).or_else(gone)
     }
 }
 
@@ -122,7 +324,7 @@ pub(crate) fn looked_materials(m: &Model) -> Vec<String> {
 
 fn ask(c: &Core, brief: &str, base: Option<&str>, target: Vec<String>) -> Ask {
     let m = &c.ed.model;
-    let base = base.and_then(|b| project_def(m, b));
+    let base = base.and_then(|b| c.current_text(b));
     Ask { brief: brief.to_string(), materials: looked_materials(m), target, base, like: None }
 }
 
@@ -138,11 +340,16 @@ pub fn family_quick(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     }
     let brief = a["brief"].as_str().ok_or("brief must be text")?;
     let base = a["base_family"].as_str();
-    if let Some(b) = base.filter(|b| project_def(&c.ed.model, b).is_none()) {
-        return Err(Refusal::UnknownFamily(b.to_string()).wire());
+    if let Some(b) = base.filter(|b| c.current_text(b).is_none()) {
+        return Err(match c.renamed(b) {
+            Some(why) => CmdError::wire(ErrorCode::NotFound, why),
+            None => Refusal::UnknownFamily(b.to_string()).wire(),
+        });
     }
     let target = a["target"].as_array().into_iter().flatten().filter_map(|t| t.as_str().map(str::to_string)).collect();
     let ask = ask(c, brief, base, target);
+    // a draft that was never loaded is changed under its own name
+    let base = base.filter(|b| project_def(&c.ed.model, b).is_some());
     let ran = run(c, &ask, base, cx.cancel, &mut |e| match e {
         ConvoEvent::Sent(s) => c.send(FromWorker::Sent(s)),
         ConvoEvent::Progress { tokens } => c.send(FromWorker::Progress { tokens }),
@@ -158,6 +365,8 @@ pub fn family_quick(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         )
     })?;
     c.keep_draft(&d.name, &d.text);
+    // an earlier text of this name in the same request is not the draft any more
+    c.fam_repair.state(cx.actor, web_time::Instant::now()).passed(&d.text);
     c.send(FromWorker::FamilyDraft {
         name: d.name.clone(),
         text: d.text.clone(),
@@ -173,6 +382,7 @@ pub fn family_quick(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         .put("status", &json!("draft"))
         .put("in_project", &json!(false))
         .put("report", &d.report)
+        .put("sizes", &super::fam_tools::sizes_told(&d.text))
         .put("requests", &json!(requests));
     Ok(o.finish().into())
 }
@@ -193,11 +403,14 @@ pub fn turn(c: &mut Core, conv: &mut Conversation, text: &str, ev: &mut dyn FnMu
         if out.is_error {
             return Err(if cancel.is_cancelled() { Why::Cancelled } else { Why::Invalid(json!(out.text)) });
         }
-        Ok(d.name)
+        Ok((d.name, sizes_shown(&d.text, c.view.units)))
     });
     match planned {
-        Ok(name) => {
-            let reply = cat.tf("ai.quick.done", &[("name", &name)]);
+        Ok((name, sizes)) => {
+            let mut reply = cat.tf("ai.quick.done", &[("name", &name)]);
+            if !sizes.is_empty() {
+                reply.push_str(&format!("\n\n{sizes}"));
+            }
             Some(conv.answer_aside(text.to_string(), ran.steps, &reply, ev))
         }
         Err(why) => {

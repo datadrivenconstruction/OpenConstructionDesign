@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "يُقاس حتى {name}، وهو المستوى الأعلى.",
  "level_props.level.plan_sheet": "إنشاء لوحة مسقط",
  "level_props.level.plan_sheet_tip": "يضع مسقط المستوى الجديد على لوحة خاصة به. تراجع واحد يزيل الاثنين.",
+ "level_props.level.copy": "نسخ ما يقوم على {name}",
  "level_props.sheets.pick": "اختر مستوى واحدًا على الأقل"
 }

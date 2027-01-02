@@ -29,7 +29,7 @@
  "save.saved_as": "Gespeichert als {name}",
  "save.original_off": "Ab jetzt ersetzt Als IFC speichern die importierte Datei nicht mehr",
  "save.pill.replaces": "ersetzt Original",
- "cmd.file.ifc_replace_original": "Beim Speichern das ursprüngliche IFC ersetzen",
+ "cmd.file.ifc_replace_original": "Original-IFC beim Speichern ersetzen",
  "save.original_on": "Ab jetzt ersetzt Als IFC speichern die importierte Datei",
  "save.btn.open_folder": "Ordner öffnen",
  "save.btn.use_original": "Ab jetzt das Original verwenden",

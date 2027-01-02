@@ -346,7 +346,7 @@ impl WallEdit {
         }
     }
 
-    /// Value entry for the temporary dimension of the selected opening.
+    /// Value entry for the temporary dimension of the selected opening, metres.
     pub fn commit_dim(&mut self, k: usize, which: &str, value: f64) -> Result<(), String> {
         let i = *self.inserts.get(k).ok_or("no insert")?;
         let (along, sill, height) = we::apply_dim_h(
@@ -502,7 +502,7 @@ impl WallEdit {
                 .stack_id
                 .and_then(|i| self.stack_types.iter().position(|s| s.0 == i))
                 .map_or(0, |p| p + 1);
-            if widgets::field::dropdown(ui, th, "wall_stack", &mut sel, &names, None).changed() {
+            if ddc_ui::widgets::field::in_row_named(&cap, || widgets::field::dropdown(ui, th, "wall_stack", &mut sel, &names, None)).changed() {
                 self.stack_id = sel.checked_sub(1).map(|p| self.stack_types[p].0);
             }
         });
@@ -646,6 +646,7 @@ impl WallEdit {
             let _ = fill;
         }
         let mut clicked = None;
+        let mut texts: Vec<(Rect, std::sync::Arc<egui::Galley>)> = vec![];
         for (k, c) in self.corners.iter().enumerate() {
             let runs = c.runs();
             let n = s(c.node());
@@ -664,12 +665,10 @@ impl WallEdit {
                 egui::FontId::proportional(ddc_ui::theme::type_size::BODY),
                 t.sem().accent_text_on,
             );
-            p.text(
-                badge.right_bottom() + egui::vec2(4.0, 2.0),
-                egui::Align2::LEFT_TOP,
+            let said = p.layout(
                 {
                     let kind = if c.prefs.allowed {
-                        c.prefs.kind.as_str().to_string()
+                        crate::tr(crate::explain_ui::join_key(c.prefs.kind), &[])
                     } else {
                         crate::tr("edit_panels.we.no_join", &[])
                     };
@@ -682,11 +681,26 @@ impl WallEdit {
                 },
                 egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION),
                 t.text_dim,
+                (r.width() - 16.0).clamp(1.0, 220.0),
             );
+            texts.push((badge, said));
             let resp = ui.interact(badge, ui.id().with(("join", k)), egui::Sense::click());
             if resp.clicked() {
                 clicked = Some((k, ui.input(|i| i.modifiers.shift)));
             }
+        }
+        // on a plate of its own, clear of the badges and of the other texts
+        let mut taken: Vec<Rect> = texts.iter().map(|x| x.0).collect();
+        for (badge, said) in texts {
+            let size = said.size() + egui::vec2(8.0, 4.0);
+            let x = (badge.max.x + 2.0).min(r.max.x - 4.0 - size.x).max(r.min.x + 4.0);
+            let mut plate = Rect::from_min_size(Pos2::new(x, badge.max.y + 2.0), size);
+            while let Some(on) = taken.iter().find(|o| o.intersects(plate)) {
+                plate = plate.translate(egui::vec2(0.0, on.max.y + 2.0 - plate.min.y));
+            }
+            p.rect_filled(plate, ddc_ui::theme::radius::SM, t.paper);
+            p.galley(plate.min + egui::vec2(4.0, 2.0), said, t.text_dim);
+            taken.push(plate);
         }
         if let Some((k, sh)) = clicked {
             self.click_join(k, sh);
@@ -851,7 +865,7 @@ impl WallEdit {
                 "sill" => d.sill,
                 _ => d.head,
             };
-            self.dim_edit = Some((k, which, format!("{v:.3}")));
+            self.dim_edit = Some((k, which, crate::units::edit_length_mark(v, crate::units::active_units(), crate::units::ui_decimal_mark())));
         }
         let mut done = None;
         if let Some((k, which, text)) = self.dim_edit.as_mut() {
@@ -861,8 +875,15 @@ impl WallEdit {
             );
             let resp = ui.put(at, egui::TextEdit::singleline(text).desired_width(110.0));
             resp.request_focus();
+            // what the text is read as, before Enter
+            let read = crate::units::typed_result(text, crate::units::active_units(), crate::units::ui_decimal_mark());
+            let font = egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION);
+            let g = p.layout_no_wrap(read, font, t.text);
+            let plate = Rect::from_min_size(at.right_top() + egui::vec2(6.0, 2.0), g.size() + egui::vec2(8.0, 4.0));
+            p.rect_filled(plate, ddc_ui::theme::radius::SM, t.panel);
+            p.galley(plate.min + egui::vec2(4.0, 2.0), g, t.text);
             if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                let v = crate::units::parse_typed_metres(text, crate::units::active_units(), crate::units::ui_decimal_mark());
+                let v = typed_dim(text, crate::units::active_units());
                 done = Some((*k, *which, v));
             } else if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 done = Some((*k, *which, Ok(f64::NAN)));
@@ -877,7 +898,7 @@ impl WallEdit {
                         self.status = Some(e);
                     }
                 }
-                Err(_) => self.status = Some(crate::tr("edit_panels.we.enter_number", &[])),
+                Err(why) => self.status = Some(why),
             }
         }
         p.line_segment(
@@ -901,12 +922,12 @@ impl WallEdit {
         let txt = |a: Pos2, b: Pos2, v: f64| {
             p.line_segment([a, b], col);
             let m = Pos2::new((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
-            let r = Rect::from_center_size(m, egui::vec2(40.0, 16.0));
+            let r = Rect::from_center_size(m, egui::vec2(72.0, 16.0));
             p.rect_filled(r, ddc_ui::theme::radius::SM, t.panel);
             p.text(
                 m,
                 egui::Align2::CENTER_CENTER,
-                format!("{v:.3}"),
+                crate::units::display_length(v, crate::units::active_units()),
                 egui::FontId::monospace(ddc_ui::theme::type_size::CAPTION),
                 t.accent,
             );
@@ -930,8 +951,15 @@ impl WallEdit {
     fn structure_view(&self, p: &egui::Painter, r: Rect, t: &Tokens) {
         let st = &self.structure;
         let total: f64 = st.thickness.iter().sum();
+        let said = p.layout(
+            self.structure_text(),
+            egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION),
+            t.text,
+            (r.width() - 16.0).max(1.0),
+        );
         let sx = (r.width() * 0.5) / total as f32;
-        let sz = (r.height() - 60.0) / st.height as f32;
+        // the section stands under the text
+        let sz = (r.height() - 46.0 - said.size().y).max(24.0) / st.height as f32;
         let o = Pos2::new(r.center().x - total as f32 * sx / 2.0, r.max.y - 30.0);
         let x0 = |l: usize| st.thickness[..l].iter().sum::<f64>() as f32 * sx;
         for reg in &st.regions {
@@ -956,28 +984,72 @@ impl WallEdit {
             Stroke::new(t.lw[0], t.cut),
             egui::StrokeKind::Outside,
         );
+        p.galley(r.min + egui::vec2(8.0, 8.0), said, t.text);
+    }
+
+    /// Totals and layers beside the section, in the units of the project.
+    fn structure_text(&self) -> String {
+        let vol = |v: f64| if v.abs() < 1e-9 { "0".to_string() } else { crate::units::fmt_volume(v) };
         let (add, cut) = self.sweep_totals();
         let layers: String = self
             .layer_info
             .iter()
             .map(|(n, th, pr, core)| {
                 let core_s = if *core { crate::tr("edit_panels.we.core", &[]) } else { String::new() };
-                crate::tr("edit_panels.we.layer", &[("name", n.as_str()), ("mm", format!("{:.0}", th * 1000.0).as_str()), ("pr", pr.to_string().as_str()), ("core", core_s.as_str())])
+                crate::tr("edit_panels.we.layer", &[("name", crate::shell::panels::type_dialog::material_word(n).as_str()), ("thick", crate::units::display_length(*th, crate::units::active_units()).as_str()), ("pr", pr.to_string().as_str()), ("core", core_s.as_str())])
             })
             .collect();
-        p.text(
-            Pos2::new(r.min.x + 8.0, r.min.y + 8.0),
-            egui::Align2::LEFT_TOP,
-            crate::tr("edit_panels.we.totals", &[("wrap", st.at_inserts.as_str()), ("add", format!("{add:.4}").as_str()), ("cut", cut.iter().map(|c| format!("{c:.4}")).collect::<Vec<_>>().join(" · ").as_str()), ("layers", layers.as_str())]),
-            egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION),
-            t.text,
-        );
+        let cut = cut.iter().map(|c| vol(*c)).collect::<Vec<_>>().join(" · ");
+        crate::tr("edit_panels.we.totals", &[("wrap", crate::tr(wrap_key(self.structure.at_inserts), &[]).as_str()), ("add", vol(add).as_str()), ("cut", cut.as_str()), ("layers", layers.as_str())])
     }
+}
+
+/// Catalog key of the word for where the layers return at an opening.
+fn wrap_key(w: we::Wrap) -> &'static str {
+    match w {
+        we::Wrap::None => "fam_params.wrap_none",
+        we::Wrap::Exterior => "wall_type.wt.exterior",
+        we::Wrap::Interior => "wall_type.wt.interior",
+        we::Wrap::Both => "fam_params.wrap_both",
+    }
+}
+
+/// A typed distance of an opening in project units; the reason for text that is no length.
+fn typed_dim(text: &str, u: crate::units::Units) -> Result<f64, String> {
+    crate::units::parse_typed_signed(text, u, crate::units::ui_decimal_mark())
+        .map_err(|e| crate::units::typed_error_text(&e, text, crate::ui_is_ru()))
+        .and_then(|v| crate::units::sized(text, v, u))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every value the type windows can show, in every language.
+    #[test]
+    fn no_value_of_the_type_windows_shows_a_code() {
+        use we::Wrap;
+        let wraps = [Wrap::None, Wrap::Exterior, Wrap::Interior, Wrap::Both].map(|w| (w.as_str(), wrap_key(w)));
+        let joins = [JoinKind::Butt, JoinKind::Miter, JoinKind::SquareOff, JoinKind::Turn]
+            .map(|k| (k.as_str(), crate::explain_ui::join_key(k)));
+        let sections = ["rect 1 1", "circ 1", "i 1 1 0.1 0.1", "c 1 1 0.1 0.1", "l 1 1 0.1", "t 1 1 0.1 0.1", "tube 1 1 0.1", "pipe 1 0.1", "poly 0 0;1 0;1 1"];
+        let mut shown: Vec<(&str, &str)> = wraps.into_iter().chain(joins).collect();
+        for text in sections {
+            let shape = ddc_model::MemberShape::parse(text).unwrap();
+            shown.push((text.split(' ').next().unwrap(), crate::shell::panels::type_dialog::section_key(&shape)));
+            shown.extend(crate::layer_type_ui::size_names(&shape).into_iter().map(|k| ("tw", k)));
+        }
+        let materials: Vec<String> = crate::shell::panels::type_dialog::MATERIALS.iter().map(|m| format!("mat.{m}")).collect();
+        shown.extend(materials.iter().map(|k| ("", k.as_str())));
+        for lang in ddc_ui::i18n::Lang::ALL {
+            for (code, key) in &shown {
+                let word = crate::tr_in(*lang, key, &[]);
+                assert!(!word.trim().is_empty() && word != *key, "{lang:?}: {key}");
+                let plain = ["butt", "miter"].contains(code);
+                assert!(plain || word != *code && word != code.to_uppercase(), "{lang:?}: {key} is the code {code}");
+            }
+        }
+    }
 
     #[test]
     fn join_cycle_and_allow() {
@@ -1111,6 +1183,56 @@ mod tests {
         assert!(shapes(Units::Imperial) > 20);
     }
 
+    /// Joint texts stand on plates clear of each other, the layer list above the section.
+    #[test]
+    fn the_texts_of_the_edit_window_do_not_cover_the_pictures() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::En);
+        let t = crate::ui_kit::light();
+        for u in [Units::Metric, Units::Imperial] {
+            for (w, h) in [(1600.0, 1000.0), (900.0, 560.0)] {
+                crate::units::set_active_units(u);
+                let ctx = ddc_ui::theme::headless_ctx();
+                let mut e = WallEdit::demo();
+                e.layer_info = (0..e.structure.thickness.len()).map(|k| (format!("Layer {k}"), 0.09, 1, k == 1)).collect();
+                let mut shapes = vec![];
+                for _ in 0..2 {
+                    let input = egui::RawInput {
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(w, h))),
+                        ..Default::default()
+                    };
+                    shapes = ctx
+                        .run(input, |c| {
+                            egui::CentralPanel::default().show(c, |ui| e.ui(ui, &t));
+                        })
+                        .shapes;
+                }
+                let layers = e.structure_text();
+                let (mut list, mut joints, mut areas) = (None, vec![], vec![]);
+                for s in &shapes {
+                    match &s.shape {
+                        egui::Shape::Text(x) if x.galley.text() == layers => list = Some(x.visual_bounding_rect()),
+                        egui::Shape::Text(x) if x.galley.text().contains("layers run through") => joints.push(x.visual_bounding_rect()),
+                        egui::Shape::Rect(x) if t.mat.contains(&x.fill) => areas.push(x.rect),
+                        _ => {}
+                    }
+                }
+                let list = list.expect("the list of layers");
+                let layer_areas: Vec<_> = areas.iter().filter(|a| a.min.x >= list.min.x - 8.0).collect();
+                assert!(!layer_areas.is_empty(), "the section is drawn");
+                assert!(layer_areas.iter().all(|a| !a.intersects(list)), "{u:?} {w}x{h}: {list:?} over {layer_areas:?}");
+                assert!(layers.contains(&crate::units::display_length(0.09, u)) && !layers.contains("0.0000"), "{layers}");
+                assert_eq!(layers.contains("mm"), u == Units::Metric, "{layers}");
+                assert_eq!(joints.len(), e.corners.len());
+                for (i, a) in joints.iter().enumerate() {
+                    assert!(joints[..i].iter().all(|b| !a.intersects(*b)), "{w}x{h}: joint texts on each other");
+                    let bare = !shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Rect(x) if x.fill == t.paper && x.rect.contains_rect(*a) && x.rect.width() < a.width() + 12.0));
+                    assert!(!bare, "{w}x{h}: a joint text has no plate");
+                }
+            }
+        }
+        crate::units::set_active_units(Units::Metric);
+    }
+
     #[test]
     fn edit_window_uses_the_kit_only() {
         let src = include_str!("wall_edit.rs");
@@ -1119,5 +1241,87 @@ mod tests {
             assert!(!body.contains(raw), "raw widget left: {raw}");
         }
         assert!(body.contains("opt_field::len"));
+    }
+
+    #[test]
+    fn a_typed_distance_is_in_project_units() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::En);
+        let near = |t: &str, u: Units, m: f64| assert!((super::typed_dim(t, u).unwrap() - m).abs() < 1e-9, "{t}");
+        near("900", Units::Metric, 0.9);
+        near("0.9 m", Units::Metric, 0.9);
+        near("0", Units::Metric, 0.0);
+        near("36", Units::Imperial, 0.9144);
+        near("3'", Units::Imperial, 0.9144);
+        assert!(super::typed_dim("3..5", Units::Metric).is_err());
+        assert!(super::typed_dim("3", Units::Metric).unwrap_err().contains("3 mm"));
+    }
+
+    /// The dimension is clicked in the window, erased, typed anew and taken by Enter.
+    #[test]
+    fn a_distance_clicked_and_typed_in_the_window_moves_the_opening() {
+        use egui::{Event, Key, Modifiers, PointerButton};
+        crate::set_ui_lang(ddc_ui::i18n::Lang::En);
+        let t = crate::ui_kit::light();
+        for (mark, u, text, want) in [
+            (DecimalMark::Point, Units::Metric, "1500", Some(1.5)),
+            (DecimalMark::Point, Units::Metric, "1.5 m", Some(1.5)),
+            (DecimalMark::Point, Units::Metric, "1000,500", None),
+            (DecimalMark::Point, Units::Imperial, "60", Some(1.524)),
+            (DecimalMark::Point, Units::Imperial, "5' 6\"", Some(1.6764)),
+            (DecimalMark::Point, Units::Metric, "3", None),
+            (DecimalMark::Comma, Units::Metric, "1500,5", Some(1.5005)),
+            (DecimalMark::Comma, Units::Metric, "1000,500", None),
+        ] {
+            crate::units::set_ui_decimal_mark(mark);
+            crate::units::set_active_units(u);
+            let ctx = ddc_ui::theme::headless_ctx();
+            let mut w = WallEdit::demo();
+            w.selected_insert = Some(0);
+            let was = w.inserts[0].along;
+            let frame = |w: &mut WallEdit, events: Vec<Event>| {
+                let input = egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
+                    events,
+                    ..Default::default()
+                };
+                ctx.run(input, |c| {
+                    egui::CentralPanel::default().show(c, |ui| w.ui(ui, &t));
+                })
+                .shapes
+            };
+            let at = |shapes: &[egui::epaint::ClippedShape], what: &str| {
+                shapes.iter().find_map(|s| match &s.shape {
+                    egui::Shape::Text(x) if x.galley.text() == what => Some(x.visual_bounding_rect().center()),
+                    _ => None,
+                })
+            };
+            _ = frame(&mut w, vec![]);
+            let shapes = frame(&mut w, vec![]);
+            let label = crate::units::display_length(w.inserts[0].dims(w.length).to_start, u);
+            let pos = at(&shapes, &label).expect("the distance to the start");
+            _ = frame(&mut w, vec![Event::PointerMoved(pos)]);
+            for pressed in [true, false] {
+                _ = frame(&mut w, vec![Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE }]);
+            }
+            let key = |key| Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE };
+            _ = frame(&mut w, vec![]);
+            let old = w.dim_edit.as_ref().expect("the entry is open").2.len();
+            _ = frame(&mut w, vec![key(Key::End)]);
+            for _ in 0..old {
+                _ = frame(&mut w, vec![key(Key::Backspace)]);
+            }
+            assert_eq!(w.dim_edit.as_ref().unwrap().2, "");
+            _ = frame(&mut w, vec![Event::Text(text.into())]);
+            let shapes = frame(&mut w, vec![]);
+            assert!(at(&shapes, &crate::units::typed_result(text, u, mark)).is_some(), "{text}: the length it makes is shown");
+            _ = frame(&mut w, vec![key(Key::Enter)]);
+            let now = w.inserts[0].along;
+            match want {
+                Some(m) => assert!((now - m).abs() < 1e-6, "{text}: {now}, {:?}", w.status),
+                None => assert!(now == was && w.status.is_some(), "{text}: {now}"),
+            }
+        }
+        crate::units::set_active_units(Units::Metric);
+        crate::units::set_ui_decimal_mark(DecimalMark::Point);
     }
 }

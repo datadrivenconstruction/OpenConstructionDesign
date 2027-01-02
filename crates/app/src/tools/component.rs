@@ -7,6 +7,7 @@
 //! else ceiling. A roof carries every family but the wall and ceiling ones: the face clicked in 3D,
 //! or in plan a roof of this level where no floor lies. Dragging a card from the library places via the same path (`place`).
 
+use crate::fault::Said as _;
 use std::sync::Arc;
 
 use super::{Active, Rec};
@@ -53,9 +54,18 @@ pub fn type_labels(ed: &Editor) -> Vec<String> {
 fn nearest_wall(ed: &Editor, q: V2) -> Option<(i64, f64, f64)> {
     ed.walls
         .iter()
-        .map(|w| (w, crate::snap::closest_on_segment(q, w.a, w.b)))
-        .min_by(|x, y| (x.1 .0 - q).len().total_cmp(&(y.1 .0 - q).len()))
-        .map(|(w, (f, _))| (w.id, (f - w.a).len(), (f - q).len()))
+        .map(|w| {
+            let (s, f, _) = w.foot(q);
+            (w.id, s, (f - q).len())
+        })
+        .min_by(|x, y| x.2.total_cmp(&y.2))
+}
+
+/// Offsets of the right and the left face of a wall from its axis, along the left normal.
+fn faces(ed: &Editor, w: &crate::editor::Wall) -> [f64; 2] {
+    let t = ed.type_by_id(w.wall_type).map_or(0.0, |t| t.thickness());
+    let right = ddc_model::wall_offset0_or_centred(w.offset0, t);
+    [right, right + t]
 }
 
 fn inside(q: V2, ring: &[V2]) -> bool {
@@ -137,13 +147,14 @@ pub fn spec_for_def(
     s.rotation = rotation;
     // on the wall face the point is on, its back to the wall (family +y points off the face)
     let on_wall = |s: &mut CompSpec, id: i64| -> Result<(), &'static str> {
-        let w = ed.walls.iter().find(|w| w.id == id).ok_or("tool.err.no_host")?;
-        let (f, _) = crate::snap::closest_on_segment(q, w.a, w.b);
-        let d = w.b - w.a;
-        let right = d.x * (q.y - w.a.y) - d.y * (q.x - w.a.x) < 0.0;
-        let half = ed.type_by_id(w.wall_type).map_or(0.0, |t| t.thickness()) / 2.0;
+        let st = crate::interact::host::wall_of(ed, id).ok_or("tool.err.no_host")?;
+        let w = &st.wall;
+        s.level = st.level;
+        let (along, f, u) = w.foot(q);
+        let [lo, hi] = faces(ed, w);
+        let right = u.cross(q - f) < (lo + hi) / 2.0;
         s.host = CompHost::Wall(id);
-        s.at = ((f - w.a).len(), if right { -half } else { half }, 0.0);
+        s.at = (along, if right { lo } else { hi }, 0.0);
         s.rotation = if right { std::f64::consts::PI } else { 0.0 };
         Ok(())
     };
@@ -261,7 +272,7 @@ pub(crate) fn click_waits(ed: &Editor, a: &Active, q: V2) -> bool {
     crate::family_load::later_on(&ed.model, &at.rows(), fam, checks, move |ed| {
         let s = at.spec(ed, &f, &t);
         let made = ed.apply_ext(add_op(f, t, Some(def), s));
-        let made = made.map_err(|e| format!("{}: {e}", crate::tr("tool.err.model", &[])));
+        let made = made.map_err(|e| format!("{}: {e}", crate::tr("tool.err.model", &[]), e = e.in_words()));
         said(ed, made, "tool.component");
     })
 }
@@ -308,13 +319,15 @@ fn lift(ed: &Editor, s: &mut CompSpec, f: Option<HostHit>, level_z: f64, bx: Opt
     let mm = |v: f64| (v * 1000.0).round() / 1000.0;
     match (s.host, f.target) {
         (CompHost::Wall(id), Target::Elem(GKind::Wall, w)) if w == id => {
-            let Some(w) = ed.walls.iter().find(|w| w.id == id) else { return };
-            let d = w.b - w.a;
-            if f.n.z.abs() < 0.5 && (d.x * f.n.y - d.y * f.n.x < 0.0) != (s.at.1 < 0.0) {
-                s.at.1 = -s.at.1;
-                s.rotation = if s.at.1 < 0.0 { std::f64::consts::PI } else { 0.0 };
+            let Some(st) = crate::interact::host::wall_of(ed, id) else { return };
+            let w = &st.wall;
+            if f.n.z.abs() < 0.5 {
+                let right = w.station(s.at.0).1.cross(v2(f.n.x, f.n.y)) < 0.0;
+                let [lo, hi] = faces(ed, w);
+                s.at.1 = if right { lo } else { hi };
+                s.rotation = if right { std::f64::consts::PI } else { 0.0 };
             }
-            let h = f.p.z - (ed.elevation + w.base_offset);
+            let h = f.p.z - (st.elevation + w.base_offset);
             s.at.2 = if h < ON_BASE { 0.0 } else { mm(h.min(w.height)) };
         }
         (CompHost::None, _) if f.n.z > 0.7 => s.at.2 = mm(f.p.z - level_z),
@@ -399,11 +412,11 @@ pub fn ghost(ed: &Editor, a: &Active) -> Option<Prim> {
     }
     let (o, z, rot) = match s.host {
         CompHost::Wall(id) => {
-            let w = ed.walls.iter().find(|w| w.id == id)?;
-            let d = w.b - w.a;
-            let u = d * (1.0 / d.len().max(1e-12));
+            let st = crate::interact::host::wall_of(ed, id)?;
+            let w = &st.wall;
+            let (o, u) = w.station(s.at.0);
             let n = v2(-u.y, u.x);
-            (w.a + u * s.at.0 + n * s.at.1, ed.elevation + w.base_offset + s.at.2, u.y.atan2(u.x) + s.rotation)
+            (o + n * s.at.1, st.elevation + w.base_offset + s.at.2, u.y.atan2(u.x) + s.rotation)
         }
         // a floor or ceiling clicked in 3D: the face itself; else the level
         _ => {

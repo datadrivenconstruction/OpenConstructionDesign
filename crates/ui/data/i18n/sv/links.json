@@ -3,6 +3,7 @@
  "cmd.mgr.link_reload": "Ladda om länkar",
  "links.title": "Länkade modeller",
  "links.readonly": "Skrivskyddad: länkade element kan inte redigeras och skrivs aldrig in i modellen.",
+ "links.not_here": "Elementet finns i en länkad fil och ändras inte här. Ändra det i den filen, spara och välj sedan ”{cmd}”.",
  "links.format_bad": "Formatet stöds inte: använd en .rvt- eller .ifc-fil",
  "links.empty": "Inga länkade modeller ännu",
  "links.empty_hint": "En länk visar en annan .rvt- eller .ifc-fil i den här vyn som en skrivskyddad referens.",

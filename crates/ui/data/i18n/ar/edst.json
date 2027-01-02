@@ -3,7 +3,7 @@
  "edst.spreadsheet_failed": "فشل استيراد جدول XLSX: {e}",
  "edst.spreadsheet_imported": "استيراد جدول XLSX: {summary}",
  "edst.import_failed": "فشل الاستيراد: {e}",
- "edst.import_view_stale": "اكتمل الاستيراد، لم يُحدَّث العرض: {e}",
+ "edst.import_view_stale": "اكتمل الاستيراد، لم يُحدَّث المنظر: {e}",
  "edst.move_cancelled": "أُلغي النقل",
  "edst.no_changes": "لا توجد تغييرات",
  "edst.no_opening": "لا توجد فتحة بهذا الاسم",
@@ -26,5 +26,5 @@
  "edst.walls_added": "أُضيفت الجدران: {n}",
  "edst.walls_not_built": "لم تُنشأ الجدران: {e}",
  "edst.spreadsheet_pinned": "تم تخطي {n} عنصر مثبّت",
- "edst.view_stale": "لم يُحدَّث العرض: {e}"
+ "edst.view_stale": "لم يُحدَّث المنظر: {e}"
 }

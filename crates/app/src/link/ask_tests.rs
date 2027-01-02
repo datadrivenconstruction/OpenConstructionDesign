@@ -338,6 +338,19 @@ fn the_linked_project_is_sent() {
     assert!(panel::linked(&a) && panel::blocked(&a).is_none());
 }
 
+/// A drawing placed a moment ago is in the file that is sent, without a Save or an autosave first.
+#[test]
+fn a_drawing_just_placed_is_saved_with_the_send() {
+    let (_erp, _d, mut a) = linked_app("drawing");
+    let doc = ddc_io::drawing_model::fixture::sample_plan(0);
+    a.plan.drawings.add(&doc, "d1", None, 1, None, crate::drawing::Origin::AsIs, ddc_geom::v2(0.0, 0.0));
+    panel::send(&mut a);
+    let f = a.ed.project.path().expect("sending saves the project").to_path_buf();
+    assert_eq!(ddc_model::saved_underlays(&f).unwrap().0, 1);
+    assert!(!a.ed.is_dirty());
+    wait(&mut a);
+}
+
 /// The ERP took the revision but its answer was lost: sending again finds it, never makes a second.
 #[test]
 fn a_lost_answer_and_a_second_send_make_one_revision() {

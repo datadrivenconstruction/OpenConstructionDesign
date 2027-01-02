@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "ওপেনিংটি {0} মিমি, এর টাইপ {1} মিমি",
  "ai.check.more": "এই নিয়মের আরও {0}টি ফলাফল তালিকায় নেই",
  "ai.check.integrity": "{0}-এ ভাঙা তথ্য: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "গতি যাচাই করা হয়নি: {a}; এর সূত্র চলার পথের সীমা দেয় না",
  "ai.check.motion_blocked": "গতি বাধাগ্রস্ত: {a} × {b}",
  "ai.check.room_above_storey": "{1} মিটার উচ্চতার তলায় ঘরটির উচ্চতা {0} মিটার",
+ "ai.check.stair_headroom_blocked": "{0} কোনো ফাঁকা ছাড়াই সিঁড়ি ঢেকে আছে: মাথার ওপরে জায়গা যথেষ্ট নয়",
  "ai.check.stair_no_arrival": "সিঁড়িটি মেঝেবিহীন স্থানে পৌঁছায়: নিকটতম মেঝে {0} মিটার দূরে",
  "ai.check.wall_in_opening": "একটি দেয়াল {0}-এর ভেতরে শেষ হয়েছে",
  "ai.check.grid_clear": "গ্রিড {0} কোনো দেয়াল বা কলামের ওপর দিয়ে যায় না",

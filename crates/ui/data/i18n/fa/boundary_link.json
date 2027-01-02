@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "جابه‌جا نشد، یک بازشو یا لبه‌ی ترسیم‌شده جا نمی‌شود: {walls}",
  "boundary_link.follow.columns": "ستون‌های جابه‌جاشده همراه کف: {n}",
  "boundary_link.follow.columns_kept": "جابه‌جا نشد، ارتفاعی برای ستون باقی نمی‌ماند: {columns}",
- "boundary_link.follow.blocked": "کف {slab} نمی‌تواند دیوار {wall} را دنبال کند: خط دور آن نامعتبر می‌شود"
+ "boundary_link.follow.blocked": "کف {slab} نمی‌تواند دیوار {wall} را دنبال کند: خط دور آن نامعتبر می‌شود",
+ "boundary_link.follow.grouped": "جابه‌جا نشد، بخشی از یک گروه: {items}"
 }

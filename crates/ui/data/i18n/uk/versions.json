@@ -13,7 +13,7 @@
  "versions.list_failed": "Не вдалося прочитати версії: {e}",
  "versions.newest": "{time} (найновіша)",
  "versions.no_elements": "немає елементів",
- "versions.not_found": "Цю версію більше не зберігають",
+ "versions.not_found": "Цю версію більше не зберігають. Виберіть іншу версію.",
  "versions.pair": "{newer} порівняно з {older}",
  "versions.reading": "Читання збережених версій…",
  "versions.restore": "Відновити",

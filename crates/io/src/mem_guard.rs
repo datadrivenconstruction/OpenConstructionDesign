@@ -64,6 +64,42 @@ pub fn ifc_need(file: u64, zipped: bool) -> u64 {
     text.saturating_mul(3).saturating_add(256 * MIB)
 }
 
+/// What a DXF or DWG of `file` bytes needs at least: its text, and that text again as code pairs
+/// (32 bytes and a string of its own for about 15 bytes of file).
+pub fn drawing_need(file: u64) -> u64 {
+    file.saturating_mul(4)
+}
+
+const NEED: [&str; 3] = [
+    "the import needs about ",
+    " MB of free memory, ",
+    " MB is free; the project is unchanged",
+];
+const LOW: &str = "import stopped: free memory ran low; the project is unchanged";
+
+/// Where a text holds what [`reason`] wrote, and its two figures (needed, free) if it has them;
+/// for a caller that says it in another language.
+pub fn find_reason(text: &str) -> Option<(std::ops::Range<usize>, Option<(u64, u64)>)> {
+    if let Some(at) = text.find(LOW) {
+        return Some((at..at + LOW.len(), None));
+    }
+    let at = text.find(NEED[0])?;
+    let (need, rest) = text[at + NEED[0].len()..].split_once(NEED[1])?;
+    let (free, after) = rest.split_once(NEED[2])?;
+    let figures = (need.parse::<u64>().ok()?, free.parse::<u64>().ok()?);
+    Some((at..text.len() - after.len(), Some(figures)))
+}
+
+/// Why the guard stopped the job of `ctl`, if it did.
+pub fn reason(ctl: &Progress) -> Option<String> {
+    match ctl.shortfall() {
+        Some((need, free)) => Some(format!("{}{need}{}{free}{}", NEED[0], NEED[1], NEED[2])),
+        None => ctl
+            .out_of_memory()
+            .then(|| LOW.into()),
+    }
+}
+
 /// Before a job starts: refuses it on `ctl` when `need` bytes and the floor do not fit into
 /// free memory. False = refused.
 pub fn admit(ctl: &Progress, need: u64) -> bool {

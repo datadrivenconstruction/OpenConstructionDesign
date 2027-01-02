@@ -12,5 +12,6 @@
  "area_scheme.empty": "Der er endnu ingen arealer på denne etage. Tegn det første.",
  "hint.scheme_area.first": "Første punkt i arealets omrids",
  "hint.scheme_area.pick": "Klik inden for et lukket vægomrids for at oprette arealet",
- "tool.scheme_area": "Areal i skemaet"
+ "tool.scheme_area": "Areal i skemaet",
+ "area_scheme.not_counted": "Ikke medregnet (gård, luftrum)"
 }

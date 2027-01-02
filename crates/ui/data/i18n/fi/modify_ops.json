@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "Seinät kopioitu ilman liitosta kattoon, laattaan tai tasoon, korkeus säilytetty: {n}",
+ "modify_ops.loose_group": "Ryhmän {name} kopio on irrallisia elementtejä, ei ryhmä: osa, joka kuuluu myös kopioimatta jääneille elementeille, kuten lista muiden seinien yli, ei kopioitunut",
  "modify_ops.op.done": "{op}: valmis",
+ "modify_ops.loose_copies": "Ryhmä {name}: uudet ovet ja ikkunat ovat irrallisia elementtejä. Lisää ne muokkaamalla ryhmää",
  "modify_ops.op.failed": "Toimintoa ei sovellettu: {why}",
  "modify_ops.op.select_first": "Valitse ensin elementit",
  "modify_ops.op.nothing_selected": "Ei valintaa",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "Valitse verhoseinä",
  "modify_ops.con.refused": "Muokkaus peruutettu: {why}. Poista lukitus (napsauta sen merkkiä) tai muuta arvoa",
  "modify_ops.con.breaks": "muokkaus rikkoo rajoitteita",
+ "modify_ops.con.needs_straight": "”{rule}” vaatii suoran viivan, mutta {line} muuttuisi kaareksi",
+ "modify_ops.con.would_collapse": "{line} jäisi ilman pituutta",
  "modify_ops.con.added": "{title}: lisätty",
  "modify_ops.con.removed": "Rajoite poistettu",
  "modify_ops.con.lock_length": "Pituuden lukitus",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "Leikkaus on päässä: valitse piste viivalta",
  "modify_ops.line.bend": "Leikkaus on taitteessa tai pystysuoralla osalla",
  "modify_ops.line.mep_joined": "Tämä pää on liitetty linjaan {what}: irrota se ensin",
- "modify_ops.line.mep_tap": "Linja {what} haarautuu osasta, joka poistettaisiin"
+ "modify_ops.line.mep_tap": "Linja {what} haarautuu osasta, joka poistettaisiin",
+ "modify_ops.line.unite_line": "{what} ei ole samalla suoralla tai ympyrällä ensimmäisen osan kanssa",
+ "modify_ops.line.unite_overlap": "{what} menee päällekkäin muiden kanssa tai on niiden välissä",
+ "modify_ops.line.unite_circle": "Yhdessä osat sulkisivat ympyrän",
+ "modify_ops.line.unite_type": "{what} on eri seinätyyppiä",
+ "modify_ops.line.unite_height": "{what} on eri tasolla tai sen alareuna tai korkeus on eri",
+ "modify_ops.line.unite_side": "{what}: sijaintiviiva tai kallistus on eri, tai kerrokset ovat toisin päin",
+ "modify_ops.line.unite_top": "{what}: yläreuna tai julkisivu on eri muotoinen tai eri tavoin kiinnitetty",
+ "modify_ops.line.unite_state": "{what} kuuluu toiseen vaiheeseen, vaihtoehtoon tai ryhmään",
+ "modify_ops.line.unite_carries": "{what}: raudoitus, kuormat, perustukset tai listat ovat erilaiset",
+ "modify_ops.level_ended": "Komento päättyi, koska toinen taso on nyt aktiivinen"
 }

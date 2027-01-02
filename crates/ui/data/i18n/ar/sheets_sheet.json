@@ -1,11 +1,21 @@
 {
- "cmd.view.sheet_duplicate": "نسخ الورقة مع العروض",
- "cmd.view.sheet_duplicate_title": "نسخ الورقة (إطار العنوان فقط)",
- "sheets.dup.menu_views": "نسخ مع العروض",
+ "cmd.view.sheet_duplicate": "نسخ اللوحة مع المناظر",
+ "cmd.view.sheet_duplicate_title": "نسخ اللوحة (إطار العنوان فقط)",
+ "sheets.dup.menu_views": "نسخ مع المناظر",
  "sheets.dup.menu_title": "نسخ، إطار العنوان فقط",
- "sheets.dup.done": "أُنشئت الورقة {number} من {src}: {views} عروض، و{sched} جداول ومفاتيح. لا تُنسخ المراجعات؛ والورقة غير مُصدَرة.",
- "sheets.dup.none": "افتح ورقة لنسخها",
+ "sheets.dup.done": "أُنشئت اللوحة {number} من {src}: {views} مناظر، و{sched} جداول ومفاتيح. لا تُنسخ المراجعات؛ واللوحة غير مُصدَرة.",
+ "sheets.dup.none": "افتح لوحة لنسخها",
  "sheets.dup.copy": "نسخة",
- "cmd.view.sheet_duplicate.short": "نسخ مع العروض",
- "cmd.view.sheet_duplicate_title.short": "نسخ إطار العنوان"
+ "cmd.view.sheet_duplicate.short": "نسخ مع المناظر",
+ "cmd.view.sheet_duplicate_title.short": "نسخ إطار العنوان",
+ "sheets.move.to": "نقل إلى لوحة",
+ "sheets.move.done": "تم النقل إلى اللوحة {number}",
+ "sheets.overlap": "اللوحة {number}: لا توجد مساحة خالية، فوقع العنصر فوق ما عليها",
+ "sheets.split.sheets": "النقل إلى لوحات جديدة",
+ "sheets.rev.also": "لوحات بهذا الإصدار يُعاد تسميتها أيضًا: {n}",
+ "sheets.rev.renamed": "أُعيدت تسمية الإصدار في {n} لوحات. تراجع إن كان هذا الإصدار قد أُرسل بالفعل.",
+ "sheets.rev.left": "لم تتغير لأن إصدارًا لاحقًا يليه فيها: {sheets}.",
+ "sheets.rev.shared": "تحتفظ السحابة في منظر مشترك مع {sheets} بعلامتها: لتلك اللوحة مراجعتها الخاصة بهذه العلامة.",
+ "sheets.print.markups": "الملاحظات المفتوحة",
+ "sheets.print.levels_missing": "لا توجد لوحة تعرض مسقط: {levels}"
 }

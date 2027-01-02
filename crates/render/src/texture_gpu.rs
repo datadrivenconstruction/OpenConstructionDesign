@@ -25,7 +25,8 @@ pub(crate) struct TextureBank {
     anchors: AnchorGpu,
     anchor_set: AnchorSet,
     rounds: Vec<Round>,
-    /// Entries and first row of the rounds in the anchor texture.
+    /// Entries and first row of the rounds in the anchor texture, first row of the walls of
+    /// other storeys, entries of the openings, which stand below the rounds.
     round_at: [f32; 4],
 }
 
@@ -281,20 +282,28 @@ impl TextureBank {
         new
     }
 
-    /// Anchors, then the rounds in the rows below them: (element high, low, radius), (axis).
+    /// Anchors, then the rounds in the rows below them: (element high, low, radius), (axis);
+    /// then the openings (`AnchorSet::opening_texels`).
     fn upload_elements(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         let mut texels = self.anchor_set.texels();
         let base = self.anchor_set.rows();
         let room = (device.limits().max_texture_dimension_2d.saturating_sub(base) * PER_ROW) as usize;
         let count = self.rounds.len().min(room);
-        let rows = base + (count as u32).div_ceil(PER_ROW);
+        let below = base + (count as u32).div_ceil(PER_ROW);
+        let mut openings = self.anchor_set.opening_texels();
+        openings.truncate((device.limits().max_texture_dimension_2d.saturating_sub(below) * PER_ROW) as usize);
+        let rows = below + (openings.len() as u32).div_ceil(PER_ROW);
         texels.resize((rows * ROW_TEXELS * 4) as usize, 0.0);
         let from = (base * ROW_TEXELS * 4) as usize;
         for (t, r) in texels[from..].chunks_exact_mut(8).zip(&self.rounds[..count]) {
             // whole halves: an f32 holds every element number this way
             t.copy_from_slice(&[(r.element >> 16) as f32, (r.element & 0xFFFF) as f32, r.radius, 0.0, r.axis[0], r.axis[1], 0.0, 0.0]);
         }
-        self.round_at = [count as f32, base as f32, 0.0, 0.0];
+        let from = (below * ROW_TEXELS * 4) as usize;
+        for (t, o) in texels[from..].chunks_exact_mut(8).zip(&openings) {
+            t.copy_from_slice(o);
+        }
+        self.round_at = [count as f32, base as f32, self.anchor_set.own_rows() as f32, openings.len() as f32];
         self.anchors = AnchorGpu::make(device, Some((queue, &texels)), rows);
         self.bg = Self::bind(device, &self.bgl, &self.view, &self.sampler, &self.params, &self.anchors.view, &self.maps_view);
         queue.write_buffer(&self.params, ROUND_ROW * 16, bytemuck::cast_slice(&self.round_at));

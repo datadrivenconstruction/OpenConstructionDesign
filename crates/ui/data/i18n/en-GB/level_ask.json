@@ -4,7 +4,7 @@
  "level_ask.level.created": "Level \"{name}\" created",
  "level_ask.level.edited": "Level \"{name}\" changed",
  "level_ask.level.edited_stale": "Level \"{name}\" changed, view not refreshed: {err}",
- "level_ask.level.last": "The last level cannot be deleted",
+ "level_ask.level.last": "The last level cannot be deleted. Add another level first.",
  "level_ask.level.deleted": "Level deleted",
  "level_ask.level.has": "{n} elements are on this level ({kinds}). Nothing was deleted.",
  "level_ask.level.title": "Delete level \"{name}\"",

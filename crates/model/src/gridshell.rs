@@ -385,11 +385,12 @@ impl Model {
         })
     }
 
-    /// Member type named as a catalogue section ("CHS 88.9x5"): the stored row of that name,
-    /// else a new steel type from the catalogue.
+    /// Member type of a catalogue section ("CHS 88.9x5"): the stored row of that name and those
+    /// sizes, else a new steel type from the catalogue.
     pub fn member_type_for_section(&mut self, name: &str) -> Result<i64, Error> {
-        match self.member_types()?.into_iter().find(|t| t.1 == name) {
-            Some(t) => Ok(t.0),
+        let found = ddc_geom::member::catalog().into_iter().find(|c| c.0 == name).map(|c| c.1);
+        match found.or_else(|| ddc_geom::steel::sections::find(name)) {
+            Some(shape) => Ok(self.section_type(name, &shape)?.0),
             None => self.add_catalog_member_type(name),
         }
     }

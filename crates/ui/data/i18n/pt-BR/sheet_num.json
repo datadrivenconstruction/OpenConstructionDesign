@@ -1,0 +1,7 @@
+{
+ "sheet_num.open": "Números das pranchas…",
+ "sheet_num.title": "Números das pranchas",
+ "sheet_num.none": "Nenhuma prancha está marcada no conjunto",
+ "cmd.view.sheet_numbers": "Números das pranchas…",
+ "cmd.view.sheet_numbers.desc": "Numera as pranchas com um só padrão. Primeiro mostra os números antigos e novos."
+}

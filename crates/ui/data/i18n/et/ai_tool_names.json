@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "Reegli muudatuse ettevalmistamine",
  "ai.tool.set_value_source": "Väärtuse allika määramine",
  "ai.tool.set_view_crop": "Vaate kärpe määramine",
+ "ai.tool.list_hidden": "Vaatan, mida vaade peidab",
+ "ai.tool.set_view_hidden": "Peidan vaates elemente",
  "ai.tool.set_view_visibility": "Vaate nähtavuse määramine",
  "ai.tool.site_context": "Krundi konteksti vaatamine",
  "ai.tool.size_foundations": "Vundamentide dimensioonimine",

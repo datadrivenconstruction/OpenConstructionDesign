@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "समान अंतराल",
  "curtain_edit.cwe.line_v": "ऊर्ध्वाधर रेखा जोड़ें",
  "curtain_edit.cwe.line_h": "क्षैतिज रेखा जोड़ें",
+ "curtain_edit.cwe.locked": "रेखा लॉक है, खिसकाने के लिए अनलॉक करें",
  "curtain_edit.cwe.line_hint": "रेखा जोड़ने के लिए पैनल पर, हटाने के लिए रेखा पर क्लिक करें",
  "curtain_edit.cwe.segment": "खंड: {dir} रेखा {line} · {idx}",
  "curtain_edit.cwe.dir.v": "ऊर्ध्वाधर",
@@ -41,9 +42,9 @@
  "curtain_edit.cwe.no_segment": "खंड {seg} नहीं है",
  "curtain_edit.cwe.grid_line": "{at} पर ग्रिड रेखा दीवार से बाहर है या दूसरी रेखा से दोहराती है",
  "curtain_edit.cwe.line_border": "रेखा {line} बॉर्डर है या मौजूद नहीं है",
- "curtain_edit.cwe.line_move": "रेखा {line} को {at} पर नहीं ले जाया जा सकता",
+ "curtain_edit.cwe.line_move": "रेखा {line} को {at} पर नहीं ले जाया जा सकता। पास की रेखाओं के बीच कोई जगह चुनें।",
  "curtain_edit.cwe.tilt": "झुकाव ±60° के भीतर होना चाहिए",
- "curtain_edit.cwe.border_remove": "बॉर्डर खंड हटाए नहीं जा सकते",
+ "curtain_edit.cwe.border_remove": "बॉर्डर खंड हटाए नहीं जा सकते। भीतरी खंड चुनें।",
  "curtain_edit.cwe.segment_present": "खंड {seg} पहले से मौजूद है",
  "curtain_edit.cwe.no_line": "रेखा {line} नहीं है",
  "curtain_edit.cwe.not_adjacent": "कोशिकाएँ आसन्न नहीं हैं",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "दरवाज़े का पैनल दीवार के निचले सिरे तक पहुँचना चाहिए",
  "curtain_edit.cw.frame_default": "डिफ़ॉल्ट (एल्युमिनियम)",
  "curtain_edit.cw.frame_material": "फ़्रेम सामग्री",
- "curtain_edit.cw.frame_material_hint": "मलियन और फ़्रेम की सामग्री; डिफ़ॉल्ट एल्युमिनियम दिखाता है"
+ "curtain_edit.cw.frame_material_hint": "मलियन और फ़्रेम की सामग्री; डिफ़ॉल्ट एल्युमिनियम दिखाता है",
+ "curtain_edit.cw.regrid": "हाथ से संपादित ग्रिड रेखाएँ नई रेखाओं से बदल दी गईं ({what}); हटाए गए हाथ के बदलाव: {n}"
 }

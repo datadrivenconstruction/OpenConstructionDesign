@@ -53,7 +53,7 @@
  "cmd.data.export_ifc4x3": "IFC4.3 экспортлох…",
  "cmd.data.export_ifc2x3": "IFC2x3 экспортлох…",
  "cmd.data.export_pdf": "Хуудсуудыг PDF/SVG рүү экспортлох…",
- "cmd.data.export_xlsx": "XLSX хүснэгт рүү экспортлох…",
+ "cmd.data.export_xlsx": "XLSX рүү экспортлох…",
  "cmd.data.import_xlsx": "XLSX-ээс импортлох…",
  "cmd.data.query": "Асуулга",
  "cmd.data.table": "Хүснэгтээр нээх",

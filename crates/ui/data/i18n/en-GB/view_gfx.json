@@ -177,5 +177,7 @@
  "view_props.template_none": "None",
  "view_props.template_tip": "A template controls some properties: they show as “(template)” and are changed in the template",
  "view_props.by_template": "{value} (template)",
- "view_props.refused": "View properties not changed: {why}"
+ "view_props.refused": "View properties not changed: {why}",
+ "view_gfx.tpl.save_first": "Save the template first: it has unsaved changes.",
+ "view_gfx.tpl.applied_locked": "Applied. Views that kept settings locked by a linked template: {n}."
 }

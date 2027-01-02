@@ -145,6 +145,31 @@ fn an_element_goes_with_its_roof_when_the_roof_moves_turns_and_is_copied() {
     lies(&s, on[0], (25.0, 4.0), eave + 4.0 * tan, (0.0, -sin, cos), "copied");
 }
 
+/// Slopes of 30 degrees from y = 0 and y = 8 meet at y = 4. A lift by 0.5 m moves the foot of what
+/// lies in the slope 0.5 sin 30 cos 30 = 0.2165 m uphill.
+#[test]
+fn a_lift_or_a_copy_up_stays_on_its_slope() {
+    let mut s = shed(":memory:");
+    let mut gable = spec(s.level, s.stype, 30.0);
+    if let RoofKind::Footprint { slopes, .. } = &mut gable.kind {
+        slopes[2] = Some(30.0);
+    }
+    s.m.update_roof(s.roof, &gable).unwrap();
+    let t = family(&mut s.m, "Panel", "none", false, None);
+    let [low, high, eave] = [3.0, 3.9, 0.1].map(|y| s.put(t, 5.0, y));
+    let y = |m: &Model, c: i64| m.component(c).unwrap().at.1;
+    s.m.lift_elements(&[Target::Component(low)], 0.5).unwrap();
+    near(y(&s.m, low), 3.216506, 1e-6, "uphill");
+    for (c, at, dz) in [(high, 3.9, 0.5), (eave, 0.1, -0.5)] {
+        let e = s.m.lift_elements(&[Target::Component(c)], dz).unwrap_err();
+        assert!(e.to_string().contains("e3d.err.off_slope"), "from y = {at}: {e}");
+        near(y(&s.m, c), at, 1e-9, "it stays");
+        let e = s.m.copy_elements_z(&[Target::Component(c)], &[(0.0, 0.0, dz)]).unwrap_err();
+        assert!(e.to_string().contains("e3d.err.off_slope"), "copy from y = {at}: {e}");
+    }
+    assert_eq!(s.m.components(None).unwrap().len(), 3, "no copy was made");
+}
+
 #[test]
 fn an_upright_element_stands_plumb_and_the_instance_overrules_its_family() {
     let (cos, sin, tan) = slope();
@@ -285,4 +310,20 @@ fn a_full_pass_and_an_edit_give_the_same_place() {
     assert!(!s.m.components_plan(s.level, ddc_geom::component::Lod::Medium).unwrap().is_empty());
     let scene = s.m.component_scene(ddc_geom::component::Lod::Medium, None).unwrap();
     assert_eq!(scene.instances.iter().find(|i| i.id == c).unwrap().placement.matrix(), at);
+}
+
+#[test]
+fn a_copied_group_of_a_roof_and_its_panel_is_an_instance() {
+    let mut s = shed(":memory:");
+    let t = family(&mut s.m, "Panel", "none", false, None);
+    let c = s.put(t, 5.0, 4.0);
+    let (group, _) = s.m.group_create("Roof", &[("roof", s.roof), ("comp", c)]).unwrap();
+    s.m.copy_elements(&[Target::Roof(s.roof), Target::Component(c)], &[(20.0, 0.0)]).unwrap();
+    let copies = s.m.group_instances(group).unwrap();
+    assert_eq!(copies.len(), 2, "the copy belongs to the group");
+    for i in copies {
+        assert_eq!(s.m.group_members(i.id).unwrap().len(), 2);
+    }
+    s.m.undo().unwrap();
+    assert_eq!(s.m.group_instances(group).unwrap().len(), 1);
 }

@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "רצפה",
  "rebar_hosts.kind.footing": "יסוד",
  "rebar_hosts.kind.raft": "לוח יסוד",
+ "rebar_hosts.kind.strip_footing": "יסוד עובר",
  "rebar_hosts.n.column": {
   "one": "# עמוד",
   "two": "# עמודים",
@@ -36,6 +37,11 @@
   "one": "# רפסודת יסוד",
   "two": "# רפסודות יסוד",
   "other": "# רפסודות יסוד"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# יסוד עובר",
+  "two": "# יסודות עוברים",
+  "other": "# יסודות עוברים"
  },
  "rebar_hosts.mixed_note": "עמודים וקורות מקבלים מוטות וכריכים; קירות, רצפות ויסודות מקבלים רשת. בחר קבוצה אחת כדי להוסיף זיון.",
  "rebar_hosts.why.mixed": "הבחירה מערבבת עמודים או קורות עם קירות, רצפות או יסודות. בחר קבוצה אחת.",

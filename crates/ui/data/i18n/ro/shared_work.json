@@ -1,0 +1,13 @@
+{
+ "cmd.file.own_copy": "Lucrează în propria copie…",
+ "cmd.file.own_copy.desc": "Salvează proiectul deschis ca propria copie, pentru a lucra în timp ce alții folosesc fișierul comun.",
+ "cmd.file.bring_changes": "Adu modificările mele în fișierul comun…",
+ "cmd.file.bring_changes.desc": "Deschide fișierul comun și îmbină această copie cu el. Mai întâi se afișează o previzualizare.",
+ "project.own_copy.hint": "În propria copie puteți lucra acum și puteți aduce modificările în fișierul comun mai târziu.",
+ "project.changed.title": "Fișierul a fost modificat de altcineva",
+ "project.changed.body": "„{name}” a fost modificat după ce l-ați deschis. Îmbinați acea versiune cu a dvs., salvați sub alt nume sau salvați-o pe a dvs. și păstrați-o pe cealaltă alături.",
+ "project.changed.merge": "Îmbină cealaltă versiune…",
+ "project.changed.beside": "Salvează versiunea mea, păstrează cealaltă alături",
+ "project.bring.no_copy": "Salvați mai întâi proiectul într-un fișier propriu.",
+ "project.bring.pick": "Alegeți fișierul comun"
+}

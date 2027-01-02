@@ -23,6 +23,8 @@
  "api.cmd.set_display_units": "Set the display units: metric or imperial (feet-inches)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
+ "api.cmd.list_hidden": "List what is hidden by hand in a view",
+ "api.cmd.set_view_hidden": "Hide elements in one view or show them again",
  "api.cmd.set_view_visibility": "Show or hide a category in a view",
  "api.cmd.set_view_crop": "Set or clear the crop region of a view",
  "api.cmd.save_view3d": "Save a named 3D view with its camera, style and section box, or delete it",
@@ -82,5 +84,7 @@
  "api.cmd.size_foundations": "Foundations under columns and walls from load and soil",
  "api.cmd.connect_frame": "Connections at every member end of a frame",
  "api.cmd.reinforce_members": "Reinforcement of all concrete members",
- "api.cmd.set_loads": "Set or remove loads on elements"
+ "api.cmd.set_loads": "Set or remove loads on elements",
+ "api.cmd.list_unused": "Purge unused: Wall types, Floor types, Section types, Component types, Families, Materials",
+ "api.cmd.purge_unused": "Purge unused"
 }

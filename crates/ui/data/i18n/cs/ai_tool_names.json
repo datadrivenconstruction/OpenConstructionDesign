@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "Příprava změny pravidla",
  "ai.tool.set_value_source": "Nastavování zdroje hodnoty",
  "ai.tool.set_view_crop": "Nastavování ořezu pohledu",
+ "ai.tool.list_hidden": "Zjišťuji, co pohled skrývá",
+ "ai.tool.set_view_hidden": "Skrývám prvky v pohledu",
  "ai.tool.set_view_visibility": "Nastavování viditelnosti v pohledu",
  "ai.tool.site_context": "Procházení okolí pozemku",
  "ai.tool.size_foundations": "Dimenzování základů",

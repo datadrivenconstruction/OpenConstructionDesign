@@ -769,7 +769,7 @@ impl DiffState {
             names.extend(self.sheets.iter().map(|s| xl_text::sheet_name(s, cx.lang)));
             let items: Vec<&str> = names.iter().map(String::as_str).collect();
             let mut sel = self.sheet;
-            if dropdown(ui, th, "xl-diff-sheet", &mut sel, &items, None).changed() {
+            if ddc_ui::widgets::field::in_row_named(t("xlw.head_sheet"), || dropdown(ui, th, "xl-diff-sheet", &mut sel, &items, None)).changed() {
                 self.sheet = sel;
                 self.dirty = true;
             }

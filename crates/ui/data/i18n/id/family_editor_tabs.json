@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "Argumen ini tidak terkunci pada bidang: tidak ada yang perlu dibuka.",
+ "fe.ref.unresolved": "Posisi bidang {name} tidak diketahui: perbaiki keluarga terlebih dahulu. Tidak ada yang diubah.",
  "cmd.mgr.family_editor": "Editor famili",
  "cmd.mgr.family_new": "Famili baru",
  "cmd.mgr.family_flex": "Famili fleksibel",

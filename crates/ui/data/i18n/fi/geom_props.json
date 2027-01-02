@@ -21,7 +21,7 @@
  "geom_props.kind.curtain_wall": "Verhoseinät",
  "geom_props.kind.stair": "Portaat",
  "geom_props.kind.railing": "Kaiteet",
- "geom_props.kind.mep_run": "LVI-/sähkövedot",
+ "geom_props.kind.mep_run": "LVIS-reitit",
  "geom_props.kind.room": "Huoneet",
  "geom_props.kind.mesh": "Tuodut elementit",
  "geom_props.kind.mass": "Massat",

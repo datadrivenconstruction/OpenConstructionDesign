@@ -7,5 +7,5 @@
  "cmd.arch.roof_barrel.short": "Valbová",
  "cmd.arch.roof_edges.short": "Hrany střechy",
  "cmd.arch.roof_opening.short": "Otvor",
- "cmd.mass.roof_by_face.short": "Podle plochy"
+ "cmd.mass.roof_by_face.short": "Střecha podle plochy"
 }

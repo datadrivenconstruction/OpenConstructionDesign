@@ -6,7 +6,7 @@
  "geom_props.changed": "تم تغيير {n} عنصراً · Ctrl+Z للتراجع",
  "geom_props.same": "لا تغيير: جميع العناصر الـ{n} لها هذه القيمة",
  "geom_props.refused": "لم يتغيّر: {e}",
- "geom_props.not_refreshed": "تم التغيير، لم يُحدَّث العرض: {e}",
+ "geom_props.not_refreshed": "تم التغيير، لم يُحدَّث المنظر: {e}",
  "geom_props.out_of_range": "يجب أن تكون القيمة بين {lo} و{hi}",
  "geom_props.no_type": "لا يوجد هذا النوع",
  "geom_props.pinned": "العنصر #{id} مثبّت",

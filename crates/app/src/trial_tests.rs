@@ -37,6 +37,7 @@ fn counting(c: &Arc<AtomicUsize>, key: u64) -> Ask {
             Ok(())
         })),
         size: 1,
+        lines: vec![],
     }
 }
 
@@ -281,6 +282,28 @@ fn budget_resets_on_smaller_selection() {
     assert!(t.pulse(&mut m, 0, Some(&small), 1.3, 6));
     assert_eq!((c.load(Ordering::SeqCst), t.runs), (2, 2));
     assert_eq!(t.ghost(doc, 6), Some(&[][..]));
+}
+
+/// One slow run on a small model is no reason to be without previews for the whole session.
+#[test]
+fn previews_come_back_after_the_pause_of_a_slow_trial() {
+    let (mut ed, _, mut t) = moving();
+    let a = slow(&t.ask(&ed).expect("ask"));
+    let lv = ed.level;
+    t.trial.pulse(&mut ed.model, lv, Some(&a), 0.0, 1);
+    assert!(t.trial.pulse(&mut ed.model, lv, Some(&a), 0.3, 2));
+    let rest = t.trial.rest(0.3).expect("a pause with an end");
+    assert!(rest >= REST * BUDGET, "{rest}");
+    let said = t.trial.off_hint().expect("the reason");
+    let ms: f64 = said.split(|c: char| !c.is_ascii_digit()).find_map(|w| w.parse().ok()).expect("the time it took");
+    assert!(ms >= 40.0, "{said}");
+    // the result is there: the end of the pause shows it without another run
+    assert!(t.pulse(&mut ed, 0.3 + rest / 2.0, 3).is_some(), "a repaint waits for the end");
+    assert!(t.trial.is_off());
+    t.pulse(&mut ed, 0.4 + rest, 4);
+    assert!(!t.trial.is_off() && t.trial.off_hint().is_none());
+    assert_eq!(t.trial.runs, 1);
+    assert!(t.trial.ghost(ed.model.serial(), 4).is_some_and(|g| !g.is_empty()));
 }
 
 #[test]

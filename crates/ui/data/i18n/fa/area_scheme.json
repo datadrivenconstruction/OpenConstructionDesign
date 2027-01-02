@@ -12,5 +12,6 @@
  "area_scheme.empty": "هنوز ناحیه‌ای در این تراز نیست. اولین ناحیه را رسم کنید.",
  "hint.scheme_area.first": "نقطهٔ اول مرز ناحیه",
  "hint.scheme_area.pick": "برای ساخت ناحیه، داخل یک محیط بستهٔ دیوار کلیک کنید",
- "tool.scheme_area": "ناحیهٔ طرح"
+ "tool.scheme_area": "ناحیهٔ طرح",
+ "area_scheme.not_counted": "محاسبه نمی‌شود (حیاط، فضای خالی)"
 }

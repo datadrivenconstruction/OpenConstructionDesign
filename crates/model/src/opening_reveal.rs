@@ -31,6 +31,8 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     if !crate::schema::has_col(db, "opening", "reveal")? {
         db.execute_batch("ALTER TABLE opening ADD COLUMN reveal TEXT")?;
     }
+    // every edit asks whether any opening has a rule; partial: empty in a file without one
+    db.execute_batch("CREATE INDEX IF NOT EXISTS opening_reveal ON opening(id) WHERE reveal IS NOT NULL")?;
     Ok(())
 }
 
@@ -129,11 +131,13 @@ pub enum RevealRefusal {
     Size,
 }
 
-/// The hole of one opening with a reveal row.
+/// The hole of one opening with a reveal row, or of any opening layers return into.
 #[derive(Debug)]
 pub(crate) struct WallReveal {
     pub wall: i64,
     pub opening: i64,
+    /// It has a reveal row; one without is only drawn.
+    pub ruled: bool,
     /// Lower left corner of the nominal opening: along the axis and above the wall base.
     pub at: (f64, f64),
     pub size: (f64, f64),
@@ -201,16 +205,20 @@ pub(crate) struct Around<'a> {
     strips: &'a [Strip],
     /// Plan rings of each wall, all layers, with their box.
     walls: Vec<(Vec<Vec<V2>>, [f64; 4])>,
+    /// Top line of each wall that has one; the others end at their height.
+    tops: Vec<Option<TopLine>>,
 }
 
+type TopLine = Vec<(f64, f64)>;
+
 impl<'a> Around<'a> {
-    pub fn new(strips: &'a [Strip], rings: &[Vec<Vec<BulgeRing>>]) -> Self {
+    pub fn new(strips: &'a [Strip], rings: &[Vec<Vec<BulgeRing>>], tops: Vec<Option<TopLine>>) -> Self {
         let walls = rings.iter().map(|w| {
             let r: Vec<Vec<V2>> = w.iter().flatten().map(|g| g.tessellate(ddc_geom::arc::CHORD_SAG)).collect();
             let b = bounds(r.iter().flatten());
             (r, b)
         });
-        Around { strips, walls: walls.collect() }
+        Around { strips, walls: walls.collect(), tops }
     }
 
     /// A wall across wall `i` touches the plan `quad` somewhere between the heights `z`. One that
@@ -222,15 +230,36 @@ impl<'a> Around<'a> {
             j != i
                 && (d.x * e.y - d.y * e.x).abs() > Tol::default().angle
                 && s.base < z.1 - EPS
-                && s.base + s.height > z.0 + EPS
                 && b[0] <= q[2] && q[0] <= b[2] && b[1] <= q[3] && q[1] <= b[3]
-                && rings.iter().any(|r| area(&clip_convex(r, quad)).abs() > 1e-7)
+                && rings.iter().any(|r| {
+                    let c = clip_convex(r, quad);
+                    area(&c).abs() > 1e-7 && s.base + self.top(j, &c) > z.0 + EPS
+                })
         })
+    }
+
+    /// The highest point of wall `j` above its base within the plan piece `at`.
+    fn top(&self, j: usize, at: &[V2]) -> f64 {
+        let s = &self.strips[j];
+        let Some(line) = self.tops.get(j).and_then(|t| t.as_ref()) else { return s.height };
+        let (a, d) = (s.a, s.dir());
+        let (u0, u1) = at.iter().map(|p| (*p - a).dot(d)).fold((f64::MAX, f64::MIN), |m, u| (m.0.min(u), m.1.max(u)));
+        ends(line, u0, u1).1
     }
 }
 
 fn bounds<'p>(p: impl Iterator<Item = &'p V2>) -> [f64; 4] {
     p.fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |m, v| [m[0].min(v.x), m[1].min(v.y), m[2].max(v.x), m[3].max(v.y)])
+}
+
+/// The openings of a wall without a reveal row, with their component.
+fn unruled_of(db: &Connection, wall: i64) -> Result<Vec<(i64, Option<i64>)>, Error> {
+    let mut st = db.prepare_cached(
+        "SELECT o.id, c.id FROM opening o LEFT JOIN opening_comp l ON l.opening=o.id \
+         LEFT JOIN comp c ON c.id=l.comp WHERE o.wall=?1 AND o.reveal IS NULL ORDER BY o.id",
+    )?;
+    let rows = st.query_map([wall], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok(rows.collect::<Result<_, _>>()?)
 }
 
 /// Reveal rows of a wall, by opening.
@@ -345,18 +374,30 @@ pub(crate) fn any(db: &Connection) -> Result<bool, Error> {
     Ok(db.prepare_cached("SELECT EXISTS(SELECT 1 FROM opening WHERE reveal IS NOT NULL)")?.query_row([], |r| r.get(0))?)
 }
 
-/// The holes of the openings of a wall that have a reveal row.
-pub(crate) fn of_wall(db: &Connection, h: &Host, ops: &[(i64, Opening)]) -> Result<Vec<WallReveal>, Error> {
-    let rows = rows_of(db, h.id)?;
-    if rows.is_empty() {
+/// Some wall of the level has a type whose layers return into its openings.
+fn any_return(db: &Connection, level: i64) -> Result<bool, Error> {
+    let sql = "SELECT EXISTS(SELECT 1 FROM wall_wrap r JOIN wall w ON w.wtype=r.wtype JOIN opening o ON o.wall=w.id \
+               WHERE r.at_inserts<>'none' AND w.level=?1)";
+    Ok(crate::schema::has_table(db, "wall_wrap")? && db.prepare_cached(sql)?.query_row([level], |r| r.get(0))?)
+}
+
+/// The holes of the openings of a wall that have a reveal row; `shown`: and of those without one that layers return into.
+pub(crate) fn of_wall(db: &Connection, h: &Host, ops: &[(i64, Opening)], shown: bool) -> Result<Vec<WallReveal>, Error> {
+    let ruled = rows_of(db, h.id)?;
+    if ruled.is_empty() && !shown {
         return Ok(vec![]);
     }
     let s = crate::wall_edit::structure_of(db, h.wtype, h.height)?;
+    let mut rows: Vec<(i64, Option<Laps>, Option<i64>)> = ruled.into_iter().map(|(id, r, c)| (id, Some(r.laps), c)).collect();
+    if shown && returns(&s) {
+        rows.extend(unruled_of(db, h.id)?.into_iter().map(|(id, c)| (id, None, c)));
+    }
     let stacked = crate::wall_edit::wall_tiers(db, h.id, h.height)?.is_some();
     let mut out = vec![];
     for (id, r, comp) in rows {
         let Some((_, o)) = ops.iter().find(|o| o.0 == id) else { continue };
-        let cells = match hole(db, h, &s, stacked, &r, id, comp, o)? {
+        let ruled = r.is_some();
+        let cells = match hole(db, h, &s, stacked, r, id, comp, o)? {
             Ok(Some(c)) => solid_around(db, h, &s.thickness, o, &reach(&c))?.map_or(Ok(c), Err),
             // the nominal hole is all it asks for
             Ok(None) => Ok(vec![]),
@@ -365,21 +406,26 @@ pub(crate) fn of_wall(db: &Connection, h: &Host, ops: &[(i64, Opening)]) -> Resu
         // an empty list would read as a hole that takes nothing
         let cells = match cells {
             Ok(c) if c.is_empty() => continue,
+            Ok(c) if !ruled && c.iter().all(|c| c.rings.is_empty()) => continue,
             c => c,
         };
-        out.push(WallReveal { wall: h.id, opening: id, at: (o.along, o.sill), size: (o.width, o.height), offset0: h.offset0, cells });
+        out.push(WallReveal { wall: h.id, opening: id, ruled, at: (o.along, o.sill), size: (o.width, o.height), offset0: h.offset0, cells });
     }
-    let boxes: Vec<(i64, [f64; 4])> = ops
+    // one without a rule never costs another its shape: a ruled one meets only its square hole
+    let boxes: Vec<(i64, bool, [f64; 4], [f64; 4])> = ops
         .iter()
-        .map(|(id, o)| match out.iter().find(|r| r.opening == *id) {
-            Some(r) => (*id, r.outline()),
-            None => (*id, [o.along, o.sill, o.along + o.width, o.sill + o.height]),
+        .map(|(id, o)| {
+            let square = [o.along, o.sill, o.along + o.width, o.sill + o.height];
+            match out.iter().find(|r| r.opening == *id) {
+                Some(r) => (*id, r.ruled, square, r.outline()),
+                None => (*id, true, square, square),
+            }
         })
         .collect();
     for r in out.iter_mut().filter(|r| r.cells.is_ok()) {
         let b = r.outline();
         let meets = |c: &[f64; 4]| b[0] < c[2] - EPS && c[0] < b[2] - EPS && b[1] < c[3] - EPS && c[1] < b[3] - EPS;
-        if boxes.iter().any(|(id, c)| *id != r.opening && meets(c)) {
+        if boxes.iter().any(|(id, full, square, c)| *id != r.opening && meets(if *full || !r.ruled { c } else { square })) {
             r.cells = Err(RevealRefusal::Edge);
         }
     }
@@ -388,18 +434,21 @@ pub(crate) fn of_wall(db: &Connection, h: &Host, ops: &[(i64, Opening)]) -> Resu
 
 type Hole = Result<Option<Vec<Cell>>, RevealRefusal>;
 
+/// `rule`: the laps of the opening's reveal row. Without a row it parts at its component, and without
+/// one in the middle of the wall, where its fill stands.
 #[allow(clippy::too_many_arguments)]
 fn hole(
     db: &Connection,
     h: &Host,
     s: &ddc_geom::wall_edit::Structure,
     stacked: bool,
-    r: &OpeningReveal,
+    rule: Option<Laps>,
     id: i64,
     comp: Option<i64>,
     o: &Opening,
 ) -> Result<Hole, Error> {
-    if r.laps.is_zero() && !returns(s) {
+    let (l, ruled) = (rule.unwrap_or_default(), rule.is_some());
+    if l.is_zero() && !returns(s) {
         return Ok(Ok(None));
     }
     if !h.plain || stacked {
@@ -412,9 +461,14 @@ fn hole(
         Some(c) => db.prepare_cached("SELECT y, ctype FROM comp WHERE id=?1")?.query_row([c], |x| Ok((x.get(0)?, x.get(1)?))).optional()?,
         None => None,
     };
-    let (Some((y, ctype)), false) = (placed, shaped) else { return Ok(Err(RevealRefusal::Family)) };
-    let Some(frame) = frame_depth(db, ctype)? else { return Ok(Err(RevealRefusal::Family)) };
-    let l = r.laps;
+    let stated = placed.map(|(_, ctype)| frame_depth(db, ctype)).transpose()?.flatten();
+    let (y, frame) = match (placed, stated) {
+        _ if shaped => return Ok(Err(RevealRefusal::Family)),
+        (Some((y, _)), Some(frame)) => (y, frame),
+        _ if ruled => return Ok(Err(RevealRefusal::Family)),
+        (Some((y, _)), None) => (y, 0.0),
+        (None, _) => (h.offset0 + s.thickness.iter().sum::<f64>() / 2.0, 0.0),
+    };
     let on_floor = o.sill <= EPS;
     let below = if on_floor { 0.0 } else { l.bottom };
     if l.start + l.end >= o.width - EPS || l.top + below >= o.height - EPS {
@@ -645,6 +699,30 @@ impl Model {
         Ok(lw.reveals.iter().find(|r| r.opening == id).and_then(|r| r.cells.as_ref().err().copied()))
     }
 
+    /// Middle of the frame of each door and window of a level that has one, across the wall from its axis.
+    pub fn level_frame_lines(&self, level: i64) -> Result<HashMap<i64, f64>, Error> {
+        let sql = "SELECT l.opening, c.y FROM opening o JOIN wall w ON w.id=o.wall JOIN opening_comp l ON l.opening=o.id \
+                   JOIN comp c ON c.id=l.comp WHERE w.level=?1";
+        let mut st = self.db.prepare_cached(sql)?;
+        let rows = st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Openings of a level that layers of the wall return into: on the outer, on the inner side of the frame.
+    pub fn level_returns(&self, level: i64) -> Result<HashMap<i64, [bool; 2]>, Error> {
+        if !any_return(&self.db, level)? {
+            return Ok(HashMap::new());
+        }
+        let elevation: f64 = self.db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |x| x.get(0))?;
+        let lw = crate::walls::level_walls_as(&self.db, level, elevation, true)?;
+        let back = |c: &[Cell]| {
+            let ring = |f: fn(usize, usize) -> bool| c.iter().any(|c| c.rings.iter().any(|r| f(r.0, c.layer)));
+            [ring(|r, layer| r < layer), ring(|r, layer| r > layer)]
+        };
+        let all = lw.reveals.iter().filter_map(|r| Some((r.opening, back(r.cells.as_ref().ok()?))));
+        Ok(all.filter(|b| b.1 != [false; 2]).collect())
+    }
+
     /// Walls of a level whose layers go another way around a door or window than its rectangle.
     pub fn walls_with_reveal(&self, level: i64) -> Result<Vec<i64>, Error> {
         if !any(&self.db)? {
@@ -657,7 +735,8 @@ impl Model {
         Ok(v)
     }
 
-    /// `joined_parts` of [`Self::walls_with_reveal`], the joins of the level worked out once.
+    /// The bodies to draw: `joined_parts` of [`Self::walls_with_reveal`], and the walls whose layers
+    /// return around an opening without a depth rule. The joins of the level are worked out once.
     /// `kept(wall, key, build)` gives the body it has for an equal key or takes a new one from `build`.
     pub fn reveal_wall_parts<T>(
         &self,
@@ -665,10 +744,11 @@ impl Model {
         kept: &mut dyn FnMut(i64, String, &mut dyn FnMut() -> RevealParts) -> T,
     ) -> Result<HashMap<i64, T>, Error> {
         let mut out = HashMap::new();
-        if !any(&self.db)? {
+        let back = any_return(&self.db, level)?;
+        if !back && !any(&self.db)? {
             return Ok(out);
         }
-        let mut bulk = Bulk::many();
+        let mut bulk = if back { Bulk::shown() } else { Bulk::many() };
         let elevated = bulk.level_walls(&self.db, level)?;
         let mut walls: Vec<i64> = elevated.reveals.iter().filter(|r| r.cells.is_ok()).map(|r| r.wall).collect();
         walls.dedup();

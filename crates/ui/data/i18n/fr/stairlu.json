@@ -8,5 +8,6 @@
  "tool.stair.flights": "{n} contremarches (total {m})",
  "tool.stair.err_split": "Chaque volée a besoin d'au moins 2 contremarches : la première volée en a {n} sur {m}",
  "tool.stair.err_comfort": "La contremarche et le giron ne respectent pas la règle de confort (2R + G)",
- "tool.stair.err_input": "Dimensions d'escalier hors limites : vérifiez la largeur, la hauteur et le palier"
+ "tool.stair.err_input": "Dimensions d'escalier hors limites : vérifiez la largeur, la hauteur et le palier",
+ "tool.stair.no_well": "Le plancher au-dessus n’a pas reçu de trémie ; découpez-la à la main ({why})."
 }

@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "field \"{key}\" cannot be changed on the selected elements",
+ "query.err.cannot_change": "field \"{key}\" cannot be changed on the selected elements. Pick another field.",
  "query.err.div0": "division by zero",
  "query.err.empty_cond": "empty condition",
  "query.err.expect_assign": "expected \"field=value\"",
@@ -51,5 +51,6 @@
  "query.n.opening": {"one": "# opening", "other": "# openings"},
  "query.n.curtain": {"one": "# curtain wall", "other": "# curtain walls"},
  "query.n.floor": {"one": "# floor", "other": "# floors"},
- "query.n.room": {"one": "# room", "other": "# rooms"}
+ "query.n.room": {"one": "# room", "other": "# rooms"},
+ "query.err.no_material": "No material named \"{name}\" in this project: it was renamed or removed."
 }

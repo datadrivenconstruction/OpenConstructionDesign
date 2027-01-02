@@ -11,5 +11,6 @@
  "text_style.bad_number": "Voer een getal in van {min} tot {max}",
  "text_style.tip.next_ring": "Dit contour sluiten en in hetzelfde gebied een nieuw contour beginnen",
  "text_style.tip.edit_text": "De tekst ter plaatse bewerken",
- "text_style.tip.add_leader": "Een leiderlijn aan deze tekst toevoegen"
+ "text_style.tip.add_leader": "Een leiderlijn aan deze tekst toevoegen",
+ "text_style.tip.drop_leader": "Een verwijslijn van deze tekst verwijderen"
 }

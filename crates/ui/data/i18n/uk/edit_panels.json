@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · шари {a}/{b} проходять через{node}",
  "edit_panels.we.node": " · вузол із {n} стін",
  "edit_panels.we.enter_number": "введіть число",
- "edit_panels.we.layer": "\n{name} {mm} мм · пріоритет {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · пріоритет {pr}{core}",
  "edit_panels.we.core": " · ядро",
- "edit_panels.we.totals": "Загортання на отворах: {wrap}\nВиступи: {add} м³\nПази за шарами: {cut}{layers}",
+ "edit_panels.we.totals": "Загортання на отворах: {wrap}\nВиступи: {add}\nПази за шарами: {cut}{layers}",
  "edit_panels.sv.section": "Розріз",
  "edit_panels.sv.elevation": "Фасад",
  "edit_panels.sv.mark.north": "П",
@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "спочатку вкажіть початкову точку",
  "edit_panels.dim.min_refs": "вкажіть щонайменше два посилання",
  "edit_panels.dim.no_wall": "ця вісь не перетинає жодної прямої стіни, а розміру потрібна стіна для прив’язки",
+ "edit_panels.dim.angle_lines": "для кута потрібні дві прямі стіни, які не паралельні",
  "edit_panels.dim.fail": "розмір не створено: {e}",
  "edit_panels.sec.added_grips": "«{name}» додано: потягніть стрілку, щоб повернути бік, і штрихову кромку, щоб задати глибину"
 }

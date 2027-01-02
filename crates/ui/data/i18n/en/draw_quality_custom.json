@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "Apply them, or discard them?",
  "draw_quality.halftone": "{category} halftone",
  "draw_quality.styles.name": "Line styles",
- "draw_quality.styles.other_level": "Unsaved style edits of level {level}: apply or revert them to edit this level."
+ "draw_quality.styles.other_level": "Unsaved style edits of level {level}: apply or revert them to edit this level.",
+ "draw_quality.range.other_level": "Unsaved view range of level {level}: apply or revert it to edit this level."
 }

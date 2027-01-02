@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Nem mozdult, egy nyílás vagy rajzolt felső él nem férne el: {walls}",
  "boundary_link.follow.columns": "A padlóval együtt mozgatott oszlopok: {n}",
  "boundary_link.follow.columns_kept": "Nem mozdult, az oszlopnak nem maradna magassága: {columns}",
- "boundary_link.follow.blocked": "A(z) {slab} padló nem tudja követni a(z) {wall} falat: a körvonala érvénytelen lenne"
+ "boundary_link.follow.blocked": "A(z) {slab} padló nem tudja követni a(z) {wall} falat: a körvonala érvénytelen lenne",
+ "boundary_link.follow.grouped": "Nem mozdult, egy csoport része: {items}"
 }

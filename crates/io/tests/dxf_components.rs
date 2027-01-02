@@ -105,6 +105,31 @@ fn blocks_per_type_inserts_per_instance_round_trip() {
 }
 
 #[test]
+fn a_typed_caret_of_a_component_value_shows_the_same() {
+    let mut f = fx();
+    let pid = f
+        .m
+        .add_param(&ParamSpec {
+            name: format!("{CLASSIFICATION_PREFIX}Own"),
+            ptype: ParamType::Text,
+            per_type: false,
+            unit: String::new(),
+            group: String::new(),
+            guid: None,
+            categories: vec!["comp".into()],
+        })
+        .unwrap();
+    let value = Some(PVal::Text("a^ b ^J".into()));
+    f.m.set_param_values(&[ParamSet { param: pid, kind: "comp".into(), id: f.t1, value }]).unwrap();
+    let mut doc = DxfDocument::default();
+    append_components(&mut doc, &f.m).unwrap();
+    let back = read_str(&write_string(&doc)).unwrap();
+    let ins = inserts(&back);
+    let a = ins.iter().find(|i| attr(i, "ID") == f.t1.to_string()).unwrap();
+    assert_eq!(ddc_io::dxf::text_plain(attr(a, "CLASS_OWN")), "a^ b ^J");
+}
+
+#[test]
 fn expanded_inserts_match_the_model_plan_symbols() {
     let f = fx();
     let mut doc = DxfDocument::default();

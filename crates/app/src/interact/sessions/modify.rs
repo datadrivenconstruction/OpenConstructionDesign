@@ -16,17 +16,36 @@ const PICK_PX: f64 = 8.0;
 
 pub struct ModifySession {
     pub t: ModTool,
+    /// The last click or Enter waits for its card; what comes meanwhile is not taken.
+    held: bool,
 }
 
 impl ModifySession {
     /// Feed one input to the tool; its outcome as a session step.
     fn feed(&mut self, i: &Input, ed: &mut Editor) -> Step {
+        if self.held {
+            return Step::Continue;
+        }
         let t = &mut self.t;
         if let Some(p) = i.pointer() {
             if p.px_per_m.is_finite() && p.px_per_m > 0.0 {
                 t.r = PICK_PX / p.px_per_m;
             }
         }
+        let writes = match *i {
+            Input::Click(p, Btn::Left) => p.plan().is_some_and(|q| t.next_writes(ed, Some(q))),
+            Input::Key(Key::Enter, _) => t.next_writes(ed, None),
+            _ => false,
+        };
+        if writes && crate::shell::slow_step::hold_tool_step(ed, t, *i) {
+            self.held = true;
+            return Step::Continue;
+        }
+        self.take(i, ed)
+    }
+
+    fn take(&mut self, i: &Input, ed: &mut Editor) -> Step {
+        let t = &mut self.t;
         let o = match *i {
             Input::Move(p) => {
                 if let Some(q) = p.plan() {
@@ -37,7 +56,11 @@ impl ModifySession {
             Input::Click(p, Btn::Left) => match p.plan() {
                 Some(q) => t.click_snapped(ed, q),
                 // a ray along the work plane gives no point: say so instead of dropping the click
-                None => return Step::Refuse(Refusal::new(RefusalCode::Blocked, "ix.refuse.no_plan_point")),
+                None => {
+                    let name = crate::tr(&format!("cmd.{}", t.op.command()), &[]);
+                    let plan = crate::tr("view_cmds.goto.kind.plan", &[]);
+                    Out::Refused(crate::tr("view_cmds.not_here", &[("name", &name), ("views", &plan)]))
+                }
             },
             Input::Key(Key::Escape, _) => t.escape(),
             Input::Key(Key::Enter, _) => t.enter(ed),
@@ -144,7 +167,7 @@ pub fn start(ed: &mut Editor, op: Op) -> bool {
 
 /// Run `t` as the session (tests and the drafting tab build their own tool).
 pub fn begin(ed: &mut Editor, t: ModTool) {
-    ed.ix.begin(Box::new(ModifySession { t }));
+    ed.ix.begin(Box::new(ModifySession { t, held: false }));
 }
 
 /// The running modify tool.
@@ -172,6 +195,26 @@ pub fn out(ed: &mut Editor, o: Out) {
         Out::Refused(m) => ed.say(Severity::Refusal, m),
         Out::Error(m) => ed.say(Severity::Error, m),
         Out::Nothing | Out::Done => {}
+    }
+}
+
+/// The input that waited for its card, taken now; with `None` it is dropped and the tool goes on.
+pub(crate) fn release(ed: &mut Editor, i: Option<Input>) {
+    let step = Interaction::with::<ModifySession, _>(ed, |s, ed| {
+        if !std::mem::take(&mut s.held) {
+            return Step::Continue;
+        }
+        i.map_or(Step::Continue, |i| s.take(&i, ed))
+    });
+    if matches!(step, Some(Step::Done)) {
+        ed.ix.end(End::Done);
+    }
+}
+
+/// Ends a tool whose last write has just come back.
+pub(crate) fn finish(ed: &mut Editor) {
+    if running(ed) {
+        ed.ix.end(End::Done);
     }
 }
 

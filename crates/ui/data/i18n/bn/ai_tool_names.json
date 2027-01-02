@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "নিয়ম পরিবর্তন প্রস্তুত হচ্ছে",
  "ai.tool.set_value_source": "মানের উৎস ঠিক হচ্ছে",
  "ai.tool.set_view_crop": "ভিউ ক্রপ ঠিক হচ্ছে",
+ "ai.tool.list_hidden": "ভিউতে কী লুকানো আছে দেখা হচ্ছে",
+ "ai.tool.set_view_hidden": "ভিউতে উপাদান লুকানো হচ্ছে",
  "ai.tool.set_view_visibility": "ভিউয়ের দৃশ্যমানতা ঠিক হচ্ছে",
  "ai.tool.site_context": "সাইট প্রেক্ষাপট দেখা হচ্ছে",
  "ai.tool.size_foundations": "ভিত্তির আকার ঠিক হচ্ছে",

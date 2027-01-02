@@ -1,9 +1,10 @@
 {
  "pens.col.tag.tip": "Altura das legendas de divisões, portas e janelas, mm no papel",
  "pens.col.grid_text.tip": "Altura dos nomes das linhas de grelha, mm no papel",
- "pens.delete.tip": "Remove o conjunto do projeto; as suas folhas voltam às espessuras do selo",
- "pens.delete.ask": "Eliminar o conjunto de penas \"{name}\"? As folhas que o usam voltam às espessuras do selo.",
+ "pens.delete.tip": "Remove o conjunto do projeto; as suas pranchas voltam às espessuras do selo",
+ "pens.delete.ask": "Eliminar o conjunto de penas \"{name}\"? As pranchas que o usam voltam às espessuras do selo.",
  "pens.new.tip": "Cria um conjunto de penas a partir das linhas do selo escolhido",
  "pens.pick.own": "Como o selo",
- "sheets.paper.warn_pens": "O conjunto de penas \"{title}\" não está no projeto; são usadas as espessuras do selo"
+ "sheets.paper.warn_pens": "O conjunto de penas \"{title}\" não está no projeto; são usadas as espessuras do selo",
+ "pens.note": "Espessuras de linha em milímetros no papel e alturas de texto para cada intervalo de escala. As pranchas que usam este conjunto desenham com ele no ecrã, em PDF e em SVG."
 }

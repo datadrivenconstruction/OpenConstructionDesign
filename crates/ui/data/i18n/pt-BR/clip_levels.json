@@ -1,4 +1,5 @@
 {
  "clip.why.no_level": "Malhas e planos de referência não têm nível: atravessam já todos os pisos",
- "clip.why.rooms": "Uma zona é uma lista de divisões: copie as suas divisões junto com ela"
+ "clip.why.rooms": "Uma zona é uma lista de divisões: copie as suas divisões junto com ela",
+ "clip.why.view": "Uma anotação de um corte ou de uma prancha permanece na sua vista"
 }

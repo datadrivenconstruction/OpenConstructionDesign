@@ -18,7 +18,7 @@
  "joint.note.cases": "Slučajevi opterećenja bez koeficijenata: još nema kombinacije graničnog stanja.",
  "joint.note.suspect": "Proračun okvira je upitan: provjerite opterećenja i oslonce.",
  "joint.note.welds": "Zavari nisu provjereni.",
- "joint.note.unmet": "Ovi vijci ili zavari ne mogu preuzeti moment u ovom rasporedu.",
+ "joint.note.unmet": "Ovi vijci ili zavari ne mogu preuzeti moment u ovom rasporedu. Promijenite vijke, zavare ili raspored.",
  "joint.basis": "Preliminarno, nije dokaz projekta. Elastična raspodjela na vijke i zavar; savijanje ploče, učinak poluge i trganje bloka nisu provjereni. Usporedite EN 1993-1-8, 3.6.1, 3.12 i 4.5.3.3. Spoj provjerava kvalificirani inženjer.",
  "joint.err.kind": "Za ovu vrstu spoja još nema provjere nosivosti.",
  "joint.err.no_loads": "Nema opterećenja: prvo dodajte slučaj opterećenja.",

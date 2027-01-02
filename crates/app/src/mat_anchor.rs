@@ -130,61 +130,102 @@ pub fn face_starts(strips: &[ddc_geom::layered::Strip], joined: &ddc_geom::layer
         .collect()
 }
 
-/// The line across a wall that parts the finishes of its two sides: the opening's fill stands on
-/// the axis; a wall wholly beside its axis is parted in the middle.
-fn parting(offset0: f64, thick: f64) -> f64 {
-    if offset0 < -1e-3 && offset0 + thick > 1e-3 {
-        0.0
-    } else {
-        offset0 + thick * 0.5
+/// The doors and windows in the walls `at` (id, place in the list) of the active level: their two sides
+/// part where the frame stands. One without a component parts with its wall, in the middle, and is
+/// listed only where layers return into it. `at` ends with that middle.
+fn openings(ed: &crate::editor::Editor, at: &HashMap<i64, (usize, u32, f64)>) -> Vec<anchor::Parting> {
+    let lines = ed.model.level_frame_lines(ed.level).unwrap_or_default();
+    let built = ed.model.level_returns(ed.level).unwrap_or_default();
+    let mut out = vec![];
+    for o in &ed.openings {
+        let Some(&(i, element, mid)) = at.get(&o.wall) else { continue };
+        let line = match lines.get(&o.id) {
+            Some(y) => *y,
+            None if built.contains_key(&o.id) => mid,
+            None => continue,
+        };
+        let (w, along) = (&ed.walls[i], o.along + o.width / 2.0);
+        let c = if w.bulge == 0.0 {
+            w.a + (w.b - w.a) * (along / (w.b - w.a).len())
+        } else {
+            let Ok(ax) = ddc_geom::arc::ArcAxis::new(w.a, w.b, w.bulge, ddc_geom::Tol::default()) else { continue };
+            ax.point_at(along)
+        };
+        let z = (w.base_offset + o.sill + o.height / 2.0) as f32;
+        out.push(anchor::Parting {
+            element,
+            at: ed.plan_origin.at(c.x, c.y, z).to_array(),
+            half: [o.width / 2.0, o.height / 2.0].map(|v| v as f32),
+            line: line as f32,
+            built: built.get(&o.id).copied().unwrap_or_default(),
+        });
     }
+    out
 }
 
-/// Publishes the anchors of the walls of `ed` to the renderer. `slot_of(wall id)` gives the
-/// scene element of a wall.
-pub fn publish(ed: &crate::editor::Editor, slot_of: impl Fn(i64) -> Option<u32>) {
-    let texl = crate::mat_tex::layers(ed);
-    let set = {
-        let mut stacks: std::collections::HashMap<i64, Option<[u32; 2]>> = Default::default();
-        let sides: Vec<Option<[u32; 2]>> = ed
-            .walls
-            .iter()
-            .map(|w| *stacks.entry(w.wall_type).or_insert_with(|| ed.wall_side_tags(&texl, w.wall_type)))
-            .collect();
-        let ends: Vec<([f64; 2], [f64; 2])> = ed
-            .walls
-            .iter()
-            .map(|w| ([w.a.x, w.a.y], [w.b.x, w.b.y]))
-            .collect();
-        let strips_all = ed.strips(&ed.walls);
-        let mut starts = match ddc_geom::join_tolerant::join_tolerant(&strips_all, &ed.join_prefs(), ddc_geom::Tol::default()) {
-            Ok(t) => face_starts(&strips_all, &t.joined),
-            Err(_) => Vec::new(),
-        };
-        // an arc wall keeps its axis start: its pattern runs round the arc
-        for (k, w) in starts.iter_mut().zip(&ed.walls) {
-            if w.bulge != 0.0 {
-                *k = 0.0;
-            }
-        }
-        let mut set = anchors_from(&ends, &starts, |i| {
-            let w = &ed.walls[i];
-            (sides[i].is_some() || texl.wall_textured(w.wall_type)).then(|| slot_of(w.id)).flatten()
-        });
-        for ((w, st), side) in ed.walls.iter().zip(ed.strips(&ed.walls)).zip(&sides) {
-            let Some(t) = side else { continue };
-            let Some(e) = slot_of(w.id) else { continue };
-            if w.bulge != 0.0 {
-                // the sides of an arc are told apart by the distance from its centre
-                let Ok(ax) = ddc_geom::arc::ArcAxis::new(w.a, w.b, w.bulge, ddc_geom::Tol::default()) else { continue };
-                set.arcs.push((e, [ax.center.x as f32, ax.center.y as f32], (ax.radius * w.bulge.signum()) as f32));
-            }
-            let thick: f64 = st.layers.iter().map(|l| l.thickness).sum();
-            set.finishes.push((e, parting(st.offset0, thick) as f32, *t));
-        }
-        set
-    };
+/// Publishes the anchors of the walls of `ed` and those of `others` (the levels around it) to the
+/// renderer. `slot_of(wall id)` gives the scene element of a wall.
+pub fn publish<'a>(
+    ed: &crate::editor::Editor,
+    others: impl Iterator<Item = &'a AnchorSet>,
+    slot_of: impl Fn(i64) -> Option<u32>,
+) {
+    let mut set = of_level(ed, slot_of);
+    for o in others {
+        set.items.extend(&o.items);
+        set.finishes.extend(&o.finishes);
+        set.arcs.extend(&o.arcs);
+        set.openings.extend(&o.openings);
+    }
     anchor::publish(set);
+}
+
+/// Anchors of the walls of the active level of `ed`, in the plan of the scene.
+pub fn of_level(ed: &crate::editor::Editor, slot_of: impl Fn(i64) -> Option<u32>) -> AnchorSet {
+    let texl = crate::mat_tex::layers(ed);
+    let origin = ed.plan_origin;
+    let mut stacks: std::collections::HashMap<i64, Option<[u32; 2]>> = Default::default();
+    let sides: Vec<Option<[u32; 2]>> = ed
+        .walls
+        .iter()
+        .map(|w| *stacks.entry(w.wall_type).or_insert_with(|| ed.wall_side_tags(&texl, w.wall_type)))
+        .collect();
+    let ends: Vec<([f64; 2], [f64; 2])> = ed
+        .walls
+        .iter()
+        .map(|w| ([w.a.x - origin.x, w.a.y - origin.y], [w.b.x - origin.x, w.b.y - origin.y]))
+        .collect();
+    let strips_all = ed.strips(&ed.walls);
+    let mut starts = match ddc_geom::join_tolerant::join_tolerant(&strips_all, &ed.join_prefs(), ddc_geom::Tol::default()) {
+        Ok(t) => face_starts(&strips_all, &t.joined),
+        Err(_) => Vec::new(),
+    };
+    // an arc wall keeps its axis start: its pattern runs round the arc
+    for (k, w) in starts.iter_mut().zip(&ed.walls) {
+        if w.bulge != 0.0 {
+            *k = 0.0;
+        }
+    }
+    let mut set = anchors_from(&ends, &starts, |i| {
+        let w = &ed.walls[i];
+        (sides[i].is_some() || texl.wall_textured(w.wall_type)).then(|| slot_of(w.id)).flatten()
+    });
+    let mut finished = HashMap::new();
+    for (i, ((w, st), side)) in ed.walls.iter().zip(&strips_all).zip(&sides).enumerate() {
+        let Some(t) = side else { continue };
+        let Some(e) = slot_of(w.id) else { continue };
+        if w.bulge != 0.0 {
+            // the sides of an arc are told apart by the distance from its centre
+            let Ok(ax) = ddc_geom::arc::ArcAxis::new(w.a, w.b, w.bulge, ddc_geom::Tol::default()) else { continue };
+            set.arcs.push((e, origin.at(ax.center.x, ax.center.y, 0.0).truncate().to_array(), (ax.radius * w.bulge.signum()) as f32));
+        }
+        let thick: f64 = st.layers.iter().map(|l| l.thickness).sum();
+        let mid = st.offset0 + thick * 0.5;
+        set.finishes.push((e, mid as f32, *t));
+        finished.insert(w.id, (i, e, mid));
+    }
+    set.openings = openings(ed, &finished);
+    set
 }
 
 #[cfg(test)]
@@ -289,14 +330,6 @@ mod tests {
         // two walls that each claim the other as predecessor
         let w = [([0.0, 0.0], [0.0, 0.0]), ([0.0, 0.0], [1.0, 0.0]), ([1.0, 0.0], [0.0, 0.0])];
         assert_eq!(frames(&w).len(), 3);
-    }
-
-    #[test]
-    fn the_finishes_part_where_the_opening_stands() {
-        assert_eq!(parting(-0.2, 0.4), 0.0);
-        assert_eq!(parting(-0.1, 0.4), 0.0);
-        assert_eq!(parting(0.0, 0.4), 0.2);
-        assert_eq!(parting(-0.4, 0.4), -0.2);
     }
 
     #[test]

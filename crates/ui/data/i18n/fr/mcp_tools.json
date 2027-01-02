@@ -7,7 +7,7 @@
  "mcp.check.running": "Vérification",
  "mcp.check.tip": "Se connecte à ce serveur comme le fait un client IA, indique ce qui ne va pas et quoi faire ensuite.",
  "mcp.check.result": "Résultat",
- "mcp.check.ok": "Connecté",
+ "mcp.check.ok": "Le serveur répond",
  "mcp.check.bad": "Non connecté",
  "mcp.check.mark.ok": "OK",
  "mcp.check.mark.failed": "ÉCHEC",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "Aucun jeton d'accès n'est encore enregistré. Activez ici le serveur MCP, ce qui le crée, puis copiez la configuration du client.",
  "mcp.check.next.token_rejected": "Le jeton enregistré n'est pas celui qu'utilise l'éditeur en cours (renouvelé, autre éditeur ou version plus ancienne). Copiez à nouveau la configuration du client ; la commande ddc mcp stdio lit elle-même le jeton actuel.",
  "mcp.check.next.editor_not_taking_calls": "Le serveur fonctionne, mais la fenêtre de l'éditeur n'accepte pas d'appels pour le moment : mettez-la au premier plan, fermez les boîtes de dialogue, attendez la fin de l'opération en cours, puis testez à nouveau.",
- "mcp.check.next.broken": "Le serveur répond, mais pas comme prévu : lisez les lignes ci-dessus, mettez l'éditeur à jour et réessayez."
+ "mcp.check.next.broken": "Le serveur répond, mais pas comme prévu : lisez les lignes ci-dessus, mettez l'éditeur à jour et réessayez.",
+ "mcp.client.label": "Client IA",
+ "mcp.client.other": "Autre (HTTP)",
+ "mcp.client.run": "Exécutez ceci dans un terminal.",
+ "mcp.client.paste": "Ajoutez ceci à {file}.",
+ "mcp.client.token": "Le texte copié contient le jeton d'accès.",
+ "mcp.client.waiting": "En attente du premier appel de votre client. Redémarrez-le après avoir ajouté la configuration.",
+ "mcp.client.connected": "Connecté : {name}"
 }

@@ -229,7 +229,7 @@ pub fn ask(a: &mut EditorApp) {
 /// The picture as the properties of the 3D view ask for it.
 fn shot(ed: &Editor, sun: Option<ddc_render::sun::SunAt>, sky: Option<ddc_render::SkyPreset>) -> Shot {
     let r = ed.model.view_gfx(ViewKey::ThreeD).map(|s| s.effective.render).unwrap_or_default();
-    Shot { size: r.export_px, dpi: r.dpi, sun, sky, bg: None, safe: std::env::args().any(|s| s == "--safe-graphics") }
+    Shot { size: r.export_px, dpi: r.dpi, sun, sky, bg: r.export_clear.then(|| "transparent".to_string()), safe: std::env::args().any(|s| s == "--safe-graphics") }
 }
 
 fn start(a: &mut EditorApp, mut to: PathBuf) {
@@ -357,6 +357,37 @@ mod tests {
         let r = png::Decoder::new(std::io::Cursor::new(png)).read_info().unwrap();
         assert_eq!((r.info().width, r.info().height), (640, 360));
         assert_eq!(r.info().pixel_dims.map(|d| d.xppu), Some(7874));
+    }
+
+    #[test]
+    fn a_clear_picture_keeps_the_light_and_leaves_the_sky_out() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::shot_scenes::build(&mut ed, "all3d").unwrap();
+        ed.reload().unwrap();
+        let sky = Some(ddc_render::SkyPreset::Evening);
+        assert_eq!(shot(&ed, None, sky).bg, None);
+        let clear = ddc_model::ViewRender { export_clear: true, export_px: (320, 200), ..Default::default() };
+        ed.model.set_view_render(ViewKey::ThreeD, clear).unwrap();
+        let s = shot(&ed, None, sky);
+        assert_eq!((s.bg.as_deref(), s.sky), (Some("transparent"), sky));
+
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let dir = Folder::new().unwrap();
+        let out = dir.0.join("view.png");
+        // the whole building from outside, its middle in the middle: the corners are sky
+        let camera = ddc_model::View3dCamera { target: [6.0, 4.0, 1.5], distance: 25.0, ..Default::default() };
+        ed.model.add_view3d(&ddc_model::View3dSpec { name: VIEW.into(), style: "realistic".into(), camera, ..Default::default() }).unwrap();
+        let mut argv = vec!["ddc-app".to_string()];
+        argv.extend(args(Path::new("view.ddc"), None, &out, &s).into_iter().map(|x| x.into_string().unwrap()));
+        let fa = crate::headless_file::parse(&argv).unwrap().unwrap();
+        let l = crate::headless_file::Loaded { ed, drawings: crate::drawing::Drawings::new() };
+        crate::report_shot::render(l, &fa, &rs, "test".into()).unwrap();
+        let mut r = png::Decoder::new(std::io::Cursor::new(std::fs::read(&out).unwrap())).read_info().unwrap();
+        let mut px = vec![0; r.output_buffer_size()];
+        r.next_frame(&mut px).unwrap();
+        let alpha = |x: usize, y: usize| px[(y * 320 + x) * 4 + 3];
+        assert_eq!((alpha(1, 1), alpha(318, 1)), (0, 0), "sky behind the model");
+        assert!(px.chunks_exact(4).filter(|p| p[3] == 255).count() > 1000, "the model stays solid");
     }
 
     /// Two walls and a column, the same ids at every call.

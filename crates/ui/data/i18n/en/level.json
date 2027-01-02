@@ -6,9 +6,10 @@
  "level.err_edit": "Level not changed: {e}",
  "level.edited": "Level \"{name}\" changed",
  "level.edited_stale": "Level \"{name}\" changed, view not refreshed: {e}",
- "level.last": "The last level cannot be deleted",
+ "level.last": "The last level cannot be deleted. Add another level first.",
  "level.deleted": "Level deleted",
  "level.not_empty": "Level is not empty: delete its elements first",
  "level.err_delete": "Level not deleted: {e}",
- "level.left_behind": "Not adjusted to the new storey height: {list}"
+ "level.left_behind": "Not adjusted to the new storey height: {list}",
+ "level.inserted": "Level \"{name}\" inserted; levels moved up by {h}: {n}"
 }

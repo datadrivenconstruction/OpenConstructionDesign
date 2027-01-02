@@ -4,6 +4,7 @@
 //! one edit sets them all in one compound op (one undo step). Rows only some elements have are
 //! hidden and counted; rows that cannot be read say why.
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::geom_props::{self, Row, Set, Unit};
 use crate::tr;
@@ -41,13 +42,15 @@ pub struct Multi {
 
 /// The shared rows of the selection; elements are told apart by table and id.
 pub fn build(ed: &Editor) -> Multi {
+    ddc_model::perf::count("props.multi.build", 1);
     let mut items: Vec<(String, i64)> = vec![];
+    let mut seen = std::collections::HashSet::new();
     let mut panels = 0;
     for s in &ed.selection {
         if matches!(s, Sel::Panel(..)) {
             panels += 1;
         } else if let Some(it) = crate::clip_tools::sel_item(*s) {
-            if !items.contains(&it) {
+            if seen.insert(it.clone()) {
                 items.push(it);
             }
         }
@@ -90,7 +93,7 @@ pub fn build(ed: &Editor) -> Multi {
             match (r.get)(&ed.model, *id) {
                 Ok(v) => vals.push(v),
                 Err(e) => {
-                    why = Some(e.to_string());
+                    why = Some(e.in_words());
                     break;
                 }
             }
@@ -146,6 +149,24 @@ pub fn apply(ed: &mut Editor, row: &MRow, v: f64) -> Result<usize, Error> {
     Ok(n)
 }
 
+type Kept = (((u64, u64), i64), ddc_ui::i18n::Lang, Arc<Vec<Sel>>, Arc<Multi>);
+
+/// `build`, read again only when the model, the language or the selection changed.
+fn built(ctx: &egui::Context, ed: &Editor) -> Arc<Multi> {
+    let id = egui::Id::new("ddc.props.elem_multi");
+    // data_version moves on a commit by another connection, which total_changes does not count
+    let other: i64 = ed.model.sql().query_row("PRAGMA data_version", [], |r| r.get(0)).unwrap_or_default();
+    let (rev, lang) = ((ed.cache_key(), other), crate::ui_lang());
+    if let Some(k) = ctx.data(|d| d.get_temp::<Kept>(id)) {
+        if k.0 == rev && k.1 == lang && *k.2 == ed.selection {
+            return k.3;
+        }
+    }
+    let m = Arc::new(build(ed));
+    ctx.data_mut(|d| d.insert_temp::<Kept>(id, (rev, lang, Arc::new(ed.selection.clone()), m.clone())));
+    m
+}
+
 fn note(ui: &mut egui::Ui, text: String) {
     ui.add(egui::Label::new(egui::RichText::new(text).small().weak()).wrap());
 }
@@ -172,11 +193,12 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
     if comps.len() == ed.selection.len() {
         crate::shell::panels::type_items::type_row(ui, ed, "comp", &comps);
     }
-    let m = build(ed);
+    let m = built(ui.ctx(), ed);
     let n = ed.selection.len().to_string();
     let title = tr("elem.multi.title", &[("n", n.as_str())]);
     let mut pending: Option<(usize, f64)> = None;
-    if ui_kit::heading(ui, &title) {
+    if let Some(mut rows_ui) = ui_kit::section_keyed(ui, "elem.multi.title", &title, None) {
+        let ui = rows_ui.ui();
         let shown: &Editor = ed;
         let sig = shown.selection.iter().fold(0u64, |h, s| {
             use std::hash::{Hash, Hasher};
@@ -211,7 +233,7 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         ed.status = Some(match apply(ed, &m.rows[i], v) {
             Ok(0) => tr("elem.multi.same", &[]),
             Ok(k) => tr("elem.multi.changed", &[("n", k.to_string().as_str())]),
-            Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+            Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
         });
     }
     true
@@ -371,6 +393,31 @@ mod tests {
         assert!(!m.rows.iter().any(|r| r.key == "geom.landing"));
     }
 
+    /// Closed by its own key, whatever number the title shows; a pin keeps the same key.
+    #[test]
+    fn sections_with_a_number_in_the_title_have_a_key_of_their_own() {
+        let mut fx = fixture();
+        let sel = |t: &str| crate::elem::by_table(t).unwrap().sel(fx.ids[t]).unwrap();
+        let (stair, roof) = (sel("stair"), sel("roof"));
+        fx.ed.selection = vec![Sel::Wall(fx.ids["wall"]), stair];
+        let mut rows = |key: &str, open: bool, all: bool| {
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            ctx.data_mut(|d| d.insert_persisted(ui_kit::section_id(key), open));
+            let _ = ctx.run(Default::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let drawn = if all { show(ui, &mut fx.ed) } else { geom_props::show_multi(ui, &mut fx.ed, &[roof]) };
+                    assert!(drawn);
+                });
+            });
+            ctx.data(|d| d.get_temp::<Vec<ui_kit::KeyRow>>(ui_kit::key_log_id())).unwrap_or_default().len()
+        };
+        for (key, all) in [("elem.multi.title", true), ("geom_props.head.roof", false)] {
+            assert!(rows(key, true, all) > 0, "{key}");
+            assert_eq!(rows(key, false, all), 0, "{key}");
+        }
+    }
+
     #[test]
     fn a_refused_row_leaves_all_unchanged() {
         let mut fx = fixture();
@@ -381,5 +428,39 @@ mod tests {
         assert!(apply(&mut fx.ed, h, -1.0).is_err());
         assert_eq!(fx.ed.model.change_head(), head);
         assert_eq!(heights(&fx.ed, &ids), vec![2.5, 3.5]);
+    }
+
+    #[test]
+    fn the_shared_rows_are_read_once_while_nothing_changes() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let name = ddc_model::library().unwrap()[0].name.clone();
+        let family = ed.model.load_library_family(&name).unwrap();
+        let ty = ed.model.comp_types(family).unwrap()[0].0;
+        let level = ed.level;
+        ed.selection = (0..3)
+            .map(|i| {
+                let at = ddc_model::CompSpec::at(level, ty, f64::from(i) * 3.0, 0.0);
+                Sel::Comp(ed.model.add_component(&at).unwrap())
+            })
+            .collect();
+        ed.model.keep_reads();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let _ = ctx.run(Default::default(), |_| {});
+        let frame = |ed: &mut Editor| {
+            let ran = ddc_model::perf::scoped(|| {
+                let _ = ctx.run(Default::default(), |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        assert!(show(ui, ed));
+                    });
+                });
+            });
+            let calls = |n: &str| ran.1.iter().find(|p| p.name == n).map_or(0, |p| p.calls);
+            (calls("props.multi.build"), calls("props.type_rows"))
+        };
+        assert_eq!(frame(&mut ed), (1, 1));
+        assert_eq!(frame(&mut ed), (0, 0), "a still frame reads nothing");
+        ed.selection.pop();
+        assert_eq!(frame(&mut ed), (1, 1), "another selection is read anew");
     }
 }

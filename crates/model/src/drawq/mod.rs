@@ -206,6 +206,8 @@ impl Model {
             .map(|b| ((b.table, b.id), b.band))
             .collect();
         v.prims.retain_mut(|p| match p {
+            // its top may lie under its base, so the range says nothing about it
+            ViewPrim::Edge { class: LineClass::Unbuilt, .. } => true,
             ViewPrim::Edge {
                 table,
                 element,
@@ -225,7 +227,8 @@ impl Model {
                     *class = LineClass::Overhead;
                     true
                 }
-                Some(Band::Beyond) => {
+                // hidden in its closed wall: dashed below the cut as above it
+                Some(Band::Beyond) if *table != "opening" => {
                     *class = LineClass::Beyond;
                     true
                 }

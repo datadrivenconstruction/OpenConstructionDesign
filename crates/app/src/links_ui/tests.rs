@@ -520,3 +520,179 @@ fn the_link_key_of_a_frame_shares_the_hidden_set_instead_of_copying_it() {
     v.hide_link((1, 0));
     assert!(key != v.link_key(), "a set written again is never taken for the old one");
 }
+
+#[test]
+fn a_link_with_other_coordinates_moves_only_when_aligned() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let host = ddc_model::SiteProps { crs_code: "EPSG:25832".into(), base: (691_000.0, 5_335_000.0, 520.0), ..Default::default() };
+    a.ed.model.set_site(&host).unwrap();
+    let ctx = egui::Context::default();
+    apply(&mut State::default(), &mut a, Act::Add("missing/site.ifc".into()));
+    let mut st = std::mem::take(&mut a.links);
+    sync(&mut st, &mut a, &ctx);
+    let id = st.list[0].id;
+    st.jobs.clear();
+    let mut d = link_model(&[((0.0, 0.0), (5.0, 0.0))]);
+    d.site = ddc_model::SiteProps { base: (691_040.0, 5_335_030.0, 520.0), ..host.clone() };
+    st.loaded.insert(id, Loaded::new(d));
+    sync(&mut st, &mut a, &ctx);
+    let still = Transform::default();
+    assert_eq!(st.list[0].xf, still, "nothing moves by itself");
+    let Some(georef::Fit::Off(o)) = fit_of(&mut st, &host, id, &still).cloned() else {
+        panic!("no offer");
+    };
+    assert!((o.dist - 50.0).abs() < 1e-6, "{o:?}");
+    let said = fit_lines(&georef::Fit::Off(o.clone()), &ddc_ui::i18n::Catalog::new(ddc_ui::Lang::En));
+    assert!(said[0].contains("50.000 m"), "{said:?}");
+    apply(&mut st, &mut a, Act::Update(id, o.to, true));
+    sync(&mut st, &mut a, &ctx);
+    let xf = st.list[0].xf;
+    assert!((xf.dx - 40.0).abs() < 1e-6 && (xf.dy - 30.0).abs() < 1e-6);
+    assert_eq!(fit_of(&mut st, &host, id, &xf), Some(&georef::Fit::Aligned));
+    // a new load of the same link is compared afresh
+    let mut d = link_model(&[((0.0, 0.0), (5.0, 0.0))]);
+    d.site = host.clone();
+    st.loaded.insert(id, Loaded::new(d));
+    assert!(matches!(fit_of(&mut st, &host, id, &xf), Some(georef::Fit::Off(o)) if (o.dist - 50.0).abs() < 1e-6));
+    a.ed.undo();
+    sync(&mut st, &mut a, &ctx);
+    assert_eq!(st.list[0].xf, still);
+}
+
+/// The words drawn in the frame, with their places.
+fn words(out: &egui::FullOutput, want: &str) -> Option<egui::Rect> {
+    fn find(s: &egui::Shape, want: &str) -> Option<egui::Rect> {
+        match s {
+            egui::Shape::Text(t) if t.galley.text() == want => Some(t.galley.rect.translate(t.pos.to_vec2())),
+            egui::Shape::Vec(v) => v.iter().find_map(|s| find(s, want)),
+            _ => None,
+        }
+    }
+    out.shapes.iter().find_map(|c| find(&c.shape, want))
+}
+
+/// Draws the links window, with a left click at `at` when given: down and up in frames of their
+/// own, and what every pass of a frame asks for, as the app takes it.
+fn links_frame(a: &mut EditorApp, ctx: &egui::Context, st: &mut State, at: Option<egui::Pos2>) -> (egui::FullOutput, Vec<Act>) {
+    let mut acts = vec![];
+    let mut frame = |events: Vec<egui::Event>| {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0));
+        let raw = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+        ctx.run(raw, |ctx| acts.extend(window(st, a, ctx)))
+    };
+    let Some(pos) = at else { return (frame(vec![]), acts) };
+    let (button, modifiers) = (egui::PointerButton::Primary, egui::Modifiers::default());
+    let press = |pressed| egui::Event::PointerButton { pos, button, pressed, modifiers };
+    frame(vec![egui::Event::PointerMoved(pos)]);
+    frame(vec![press(true)]);
+    (frame(vec![press(false)]), acts)
+}
+
+#[test]
+fn a_link_whose_file_moved_is_pointed_at_again_and_keeps_its_place() {
+    let dir = std::env::temp_dir().join(format!("ddc-links-moved-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let moved = dir.join("tower_moved.ifc");
+    std::fs::write(&moved, b"ISO-10303-21;").unwrap();
+    let ctx = font_ctx();
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let xf = Transform { dx: 7.0, rot: 0.5, ..Default::default() };
+    a.ed.model.add_link("gone/tower.ifc", "", xf).unwrap();
+    let mut st = State { open: true, ..State::default() };
+    sync(&mut st, &mut a, &ctx);
+    let id = st.list[0].id;
+    st.jobs.clear();
+    st.errors.insert(id, "not found".into());
+    let label = a.sh.cat.t("src.watch.locate");
+    let mut at = None;
+    for _ in 0..3 {
+        at = words(&links_frame(&mut a, &ctx, &mut st, None).0, &label).map(|r| r.center());
+    }
+    crate::file_pick::script_picks(vec![moved.clone()]);
+    let (_, acts) = links_frame(&mut a, &ctx, &mut st, Some(at.expect("a failed link offers Locate")));
+    crate::file_pick::clear_script();
+    for act in acts {
+        apply(&mut st, &mut a, act);
+    }
+    let l = a.ed.model.link(id).unwrap().unwrap();
+    assert_eq!(l.path, moved.to_string_lossy());
+    assert_eq!((l.name.as_str(), l.xf), ("tower_moved", xf));
+    st.errors.insert(id, "old".into());
+    sync(&mut st, &mut a, &ctx);
+    assert!(!st.errors.values().any(|e| e == "old") && st.tried.contains(&id), "the new file is read");
+    a.ed.undo();
+    let l = a.ed.model.link(id).unwrap().unwrap();
+    assert_eq!((l.path.as_str(), l.name.as_str(), l.xf), ("gone/tower.ifc", "tower", xf));
+}
+
+#[test]
+fn a_page_says_that_linked_models_need_the_desktop_program() {
+    let ctx = egui::Context::default();
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    a.ed.model.add_link("site.ifc", "", Transform::default()).unwrap();
+    crate::web_files::play(true);
+    let mut st = State::default();
+    sync(&mut st, &mut a, &ctx);
+    let why = a.sh.cat.t(crate::web_files::DESKTOP);
+    let id = st.list[0].id;
+    assert!(st.jobs.is_empty() && st.queue.is_empty(), "no load without a file system");
+    assert_eq!(st.errors.get(&id), Some(&why));
+    apply(&mut st, &mut a, Act::Reload(id));
+    crate::web_files::play(false);
+    assert!(st.jobs.is_empty());
+    assert_eq!(a.ed.status.as_deref(), Some(why.as_str()));
+}
+
+#[test]
+fn reload_all_opens_the_window_and_a_load_can_be_cancelled() {
+    let ctx = egui::Context::default();
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    h_reload_all(&mut a);
+    assert!(a.links.open, "nothing linked: the window says so");
+    a.ed.model.add_link("missing/site.ifc", "", Transform::default()).unwrap();
+    let mut st = State::default();
+    sync(&mut st, &mut a, &ctx);
+    let id = st.list[0].id;
+    st.queue.push_back(id);
+    apply(&mut st, &mut a, Act::Cancel(id));
+    assert!(st.jobs.is_empty() && st.queue.is_empty());
+    sync(&mut st, &mut a, &ctx);
+    assert!(st.jobs.is_empty(), "a cancelled load does not start by itself");
+}
+
+#[test]
+fn reload_all_in_a_page_reads_nothing() {
+    let ctx = egui::Context::default();
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    a.ed.model.add_link("site.ifc", "", Transform::default()).unwrap();
+    crate::web_files::play(true);
+    let mut st = std::mem::take(&mut a.links);
+    sync(&mut st, &mut a, &ctx);
+    a.links = st;
+    h_reload_all(&mut a);
+    crate::web_files::play(false);
+    let why = a.sh.cat.t(crate::web_files::DESKTOP);
+    assert!(a.links.queue.is_empty() && a.links.jobs.is_empty());
+    assert_eq!(a.links.errors.values().collect::<Vec<_>>(), [&why]);
+    assert_eq!(a.ed.status.as_deref(), Some(why.as_str()));
+}
+
+#[test]
+fn the_same_file_picked_again_and_a_cancelled_reread_change_nothing() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let ctx = egui::Context::default();
+    a.ed.model.add_link("missing/site.ifc", "", Transform::default()).unwrap();
+    let mut st = State::default();
+    sync(&mut st, &mut a, &ctx);
+    let id = st.list[0].id;
+    apply(&mut st, &mut a, Act::Relink(id, "missing/site.ifc".into()));
+    st.jobs.clear();
+    st.errors.clear();
+    st.loaded.insert(id, Loaded::new(link_model(&[((0.0, 0.0), (5.0, 0.0))])));
+    st.queue.push_back(id);
+    apply(&mut st, &mut a, Act::Cancel(id));
+    assert!(st.errors.is_empty() && st.loaded.contains_key(&id));
+    // the only step left to undo is the adding of the link
+    a.ed.model.undo().unwrap();
+    assert!(a.ed.model.links().unwrap().is_empty());
+}

@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "הגדרת יחידות התצוגה: מטריות או אימפריאליות (רגל ואינץ')",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
+ "api.cmd.list_hidden": "רשימת מה שהוסתר ידנית בתצוגה",
+ "api.cmd.set_view_hidden": "הסתרת אלמנטים בתצוגה אחת או הצגתם מחדש",
  "api.cmd.set_view_visibility": "הצגה או הסתרה של קטגוריה בתצוגה",
  "api.cmd.set_view_crop": "הגדרה או ניקוי של אזור החיתוך של תצוגה",
  "api.cmd.save_view3d": "שמירת תצוגת תלת־ממד בשם עם מצלמה, סגנון ותיבת חתך, או מחיקתה",
@@ -82,5 +84,7 @@
  "api.cmd.reinforce_members": "זיון של כל אלמנטי הבטון",
  "api.cmd.size_foundations": "יסודות מתחת לעמודים וקירות לפי עומס וקרקע",
  "api.cmd.size_members": "חתכים לעמודים וקורות לפי מפתח ועומס",
- "api.cmd.verify_values": "סמן כנבדקים ערכים שכתב עוזר ה-AI"
+ "api.cmd.verify_values": "סמן כנבדקים ערכים שכתב עוזר ה-AI",
+ "api.cmd.list_unused": "ניקוי שאינו בשימוש: סוגי קירות, סוגי רצפות, סוגי חתכים, סוגי רכיבים, משפחות, חומרים",
+ "api.cmd.purge_unused": "ניקוי שאינו בשימוש"
 }

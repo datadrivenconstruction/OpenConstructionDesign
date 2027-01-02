@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "Versi sebelumnya membaca berat dari file ini dalam satuan yang salah sehingga tidak ditulis: impor file lagi",
  "ifc_patch.reason.no_export": "Elemen baru ini tidak memiliki representasi di IFC. Simpan proyek agar elemen ini tidak hilang",
  "ifc_patch.reason.new_kind": "Elemen baru ini tidak ditulis ke file sumber. Simpan proyek agar elemen ini tidak hilang, atau ekspor proyek ke file IFC baru",
+ "ifc_patch.reason.circuits": "Sirkuit listrik panel ini diubah atau dihapus, sedangkan file sumber masih berisi yang lama. Simpan proyek agar perubahan tidak hilang, atau ekspor proyek ke file IFC baru",
+ "ifc_patch.reason.zone": "Zona ruangan ini diubah, sedangkan file sumber tidak memuat perubahan tersebut. Simpan proyek agar perubahan tidak hilang, atau ekspor proyek ke file IFC baru",
  "ifc_patch.reason.openings": "Bukaan atau skylight elemen ini diubah atau dihapus, sedangkan file sumber masih berisi yang lama. Simpan proyek agar perubahan tidak hilang, atau ekspor proyek ke file IFC baru",
  "ifc_patch.reason.link": "Elemen ada di file, tetapi tautan ke material atau tipenya tidak ditulis; dicantumkan sebagai tidak tertulis",
  "ifc_patch.drop": "Buang",

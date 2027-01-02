@@ -57,18 +57,23 @@ pub(super) fn with_foot(stacks: &[Stack], feet: &[Stack], system: &str, at: V2, 
     out
 }
 
-/// The stacks with the riser of the lowest storey that reaches `layer` at `at`: it crosses no
-/// level, and a later part of that storey has to branch off it, not stand a second one beside it.
-pub(super) fn with_standing(stacks: &[Stack], feet: &[Stack], system: &str, at: V2, reach: f64, layer: f64) -> Vec<Stack> {
-    let near = |s: &&Stack| {
-        s.system == system && (s.at - at).len() <= reach + EPS && s.z0 <= layer + EPS && s.z1 >= layer - EPS
-    };
-    let mut out = stacks.to_vec();
-    if !stacks.iter().any(|s| near(&s)) {
-        let d = |s: &Stack| (s.at - at).len();
-        out.extend(feet.iter().filter(near).min_by(|a, b| d(a).total_cmp(&d(b))).cloned());
-    }
-    out
+/// How far in plan a riser may stand from the point asked: `free_riser_spot` moves it that far.
+const SHIFT_M: f64 = 1.5;
+
+/// The riser of the lowest storey that reaches `layer` near `at`. It crosses no level, and a
+/// later part of that storey has to branch off it, not stand a second one beside it.
+pub(super) fn standing_riser(risers: &[Stack], system: &str, at: V2, layer: f64) -> Option<Stack> {
+    let d = |s: &Stack| (s.at - at).len();
+    let near = |s: &&Stack| s.system == system && d(s) <= SHIFT_M + EPS && s.z0 <= layer + EPS && s.z1 >= layer - EPS;
+    risers.iter().filter(near).min_by(|a, b| d(a).total_cmp(&d(b))).cloned()
+}
+
+/// The vertical pieces that stand alone: one that ends on a connector is a drop, not a riser.
+pub(super) fn stand_alone(mut risers: Vec<Stack>, ports: &[V3]) -> Vec<Stack> {
+    risers.retain(|s| {
+        !ports.iter().any(|p| (v2(p.x, p.y) - s.at).len() < 1e-3 && ((p.z - s.z0).abs() < 1e-3 || (p.z - s.z1).abs() < 1e-3))
+    });
+    risers
 }
 
 /// How the riser asked at a plan point meets the stacks of its system.
@@ -152,6 +157,19 @@ pub(super) fn reach_span(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_later_part_takes_the_riser_that_was_moved_and_no_drop() {
+        let up = |x: f64, z0: f64| Stack { system: "Power".into(), at: v2(x, 0.0), z0, z1: 2.7 };
+        let at = v2(0.0, 0.0);
+        assert_eq!(standing_riser(&[up(1.2, 2.1)], "Power", at, 2.7), Some(up(1.2, 2.1)));
+        assert_eq!(standing_riser(&[up(1.2, 2.1), up(0.3, 2.1)], "Power", at, 2.7), Some(up(0.3, 2.1)));
+        assert_eq!(standing_riser(&[up(2.0, 2.1)], "Power", at, 2.7), None);
+        assert_eq!(standing_riser(&[up(0.0, 2.1)], "Cold", at, 2.7), None);
+        // the drop to a socket at the asked point ends on its connector
+        let alone = stand_alone(vec![up(0.0, 0.3), up(1.2, 2.1)], &[v3(0.0, 0.0, 0.3)]);
+        assert_eq!(alone, vec![up(1.2, 2.1)]);
+    }
 
     fn st(x: f64, z0: f64, z1: f64) -> Stack {
         Stack {

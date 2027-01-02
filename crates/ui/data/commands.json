@@ -1071,7 +1071,8 @@
   "priority": 4,
   "variants": [
    "mod.unjoin",
-   "mod.switch_join"
+   "mod.switch_join",
+   "mod.unite"
   ]
  },
  {
@@ -1675,6 +1676,19 @@
   "priority": 3
  },
  {
+  "id": "view.back",
+  "icon": "view-back",
+  "mnemonic": "ZP",
+  "shortcuts": [],
+  "tab": "view",
+  "surfaces": [
+   "R"
+  ],
+  "stage": "M1",
+  "group": "nav",
+  "priority": 6
+ },
+ {
   "id": "view.level_up",
   "icon": "level-up",
   "mnemonic": "LU",
@@ -1792,7 +1806,7 @@
  },
  {
   "id": "mgr.snaps",
-  "icon": "snaps",
+  "icon": "tune",
   "mnemonic": null,
   "shortcuts": [],
   "tab": "manage",
@@ -1800,7 +1814,6 @@
    "R"
   ],
   "stage": "M1",
-  "alias": "view.snap_toggle",
   "group": "settings",
   "priority": 4
  },
@@ -2213,7 +2226,7 @@
  {
   "id": "data.export_render_scene_instanced",
   "dialog": true,
-  "icon": "",
+  "icon": "scene-out",
   "mnemonic": "XU",
   "shortcuts": [],
   "tab": "data",
@@ -2279,7 +2292,7 @@
  {
   "id": "data.export_documents",
   "dialog": true,
-  "icon": "",
+  "icon": "documents-out",
   "mnemonic": "XQ",
   "shortcuts": [],
   "tab": "data",

@@ -6,7 +6,8 @@
 //! the category. New tags take the default type of their category. Table and column are added by
 //! presence (nullable); an older build shows the built-in text and keeps both.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value as Json};
@@ -369,6 +370,11 @@ pub(super) struct Types {
     heights: BTreeMap<i64, f64>,
     of_tag: BTreeMap<i64, i64>,
     params: Vec<ParamDef>,
+    formulas: crate::params::Pass,
+    /// Ids of the hosts of this pass by table, in order.
+    hosts: BTreeMap<&'static str, Vec<i64>>,
+    /// What the parts say about them, by table and source, read together with the first of them.
+    read: RefCell<HashMap<(&'static str, String), HashMap<i64, TagVal>>>,
 }
 
 fn all(db: &Connection) -> Result<BTreeMap<i64, TagType>, Error> {
@@ -403,7 +409,7 @@ impl Types {
     pub(super) fn load(db: &Connection) -> Result<Self, Error> {
         let list = all(db)?;
         if list.is_empty() {
-            return Ok(Self { list, heights: BTreeMap::new(), of_tag: BTreeMap::new(), params: vec![] });
+            return Ok(Self { list, heights: BTreeMap::new(), of_tag: BTreeMap::new(), params: vec![], formulas: Default::default(), hosts: BTreeMap::new(), read: Default::default() });
         }
         let pairs = |sql: &str| -> Result<Vec<(i64, i64)>, Error> {
             let mut st = db.prepare_cached(sql)?;
@@ -414,7 +420,42 @@ impl Types {
         let heights = crate::annot_text::text_styles_in(db)?.into_iter().map(|s| (s.id, s.height_mm)).collect();
         let named = list.values().flat_map(|t| t.rows.iter().flatten()).any(|p| matches!(p.src, TagSrc::Param(..)));
         let params = if named { crate::params::load_defs(db)? } else { vec![] };
-        Ok(Self { list, heights, of_tag: of_tag.into_iter().collect(), params })
+        Ok(Self { list, heights, of_tag: of_tag.into_iter().collect(), params, formulas: Default::default(), hosts: BTreeMap::new(), read: Default::default() })
+    }
+
+    /// Names the hosts [`Types::fill`] will be asked for: `tags` with their hosts and the hosts
+    /// of `new` tags. Any other host is read alone.
+    pub(super) fn expect(&mut self, tags: impl IntoIterator<Item = (i64, TagHost)>, new: &[TagHost]) {
+        if self.list.is_empty() {
+            return;
+        }
+        let typed = tags.into_iter().filter(|(id, _)| self.of_tag.contains_key(id)).map(|x| x.1);
+        let all: BTreeSet<(&'static str, i64)> = typed.chain(new.iter().copied()).map(|h| (h.table(), h.id())).collect();
+        self.hosts.clear();
+        self.read.borrow_mut().clear();
+        for (table, id) in all {
+            self.hosts.entry(table).or_default().push(id);
+        }
+    }
+
+    /// What `src` says about row `id`; `read` gives it for many rows at once.
+    fn together(
+        &self,
+        (table, id): (&'static str, i64),
+        src: String,
+        read: impl FnOnce(&[i64]) -> Result<HashMap<i64, TagVal>, Error>,
+    ) -> Result<Option<TagVal>, Error> {
+        let Some(ids) = self.hosts.get(table).filter(|v| v.binary_search(&id).is_ok()) else {
+            return Ok(read(&[id])?.remove(&id));
+        };
+        let at = (table, src);
+        if let Some(m) = self.read.borrow().get(&at) {
+            return Ok(m.get(&id).cloned());
+        }
+        let m = read(ids)?;
+        let v = m.get(&id).cloned();
+        self.read.borrow_mut().insert(at, m);
+        Ok(v)
     }
 
     pub(super) fn of_tag(&self, tag: i64) -> Option<i64> {
@@ -451,36 +492,42 @@ impl Types {
         let (table, id) = (host.table(), host.id());
         let db = cx.db;
         let word = |sql: &str| -> Result<Option<TagVal>, Error> {
-            let s: Option<Option<String>> = db.prepare_cached(sql)?.query_row([id], |r| r.get(0)).optional()?;
-            Ok(s.flatten().map(TagVal::Text))
+            self.together((table, id), sql.into(), |ids| {
+                let mut st = db.prepare_cached(sql)?;
+                let rows = st.query_map([json!(ids).to_string()], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?)))?;
+                rows.filter_map(|r| r.map(|(id, s)| s.map(|s| (id, TagVal::Text(s)))).transpose()).map(|r| r.map_err(Error::from)).collect()
+            })
         };
         let metres = |sql: &str| -> Result<Option<TagVal>, Error> {
-            let v: Option<Option<f64>> = db.prepare_cached(sql)?.query_row([id], |r| r.get(0)).optional()?;
-            Ok(v.flatten().map(TagVal::Metres))
+            self.together((table, id), sql.into(), |ids| {
+                let mut st = db.prepare_cached(sql)?;
+                let rows = st.query_map([json!(ids).to_string()], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<f64>>(1)?)))?;
+                rows.filter_map(|r| r.map(|(id, x)| x.map(|x| (id, TagVal::Metres(x)))).transpose()).map(|r| r.map_err(Error::from)).collect()
+            })
         };
         Ok(match (src, host) {
             (TagSrc::Mark, _) => Some(TagVal::Mark),
             (TagSrc::Name, _) => Some(TagVal::Name),
             (TagSrc::Area, _) => Some(TagVal::Area),
             (TagSrc::Finish, _) => Some(TagVal::Finish),
-            (TagSrc::Type, TagHost::Wall(_)) => word("SELECT t.name FROM wall w JOIN wall_type t ON t.id=w.wtype WHERE w.id=?1")?,
-            (TagSrc::Type, TagHost::Comp(_)) => word("SELECT t.name FROM comp c JOIN comp_type t ON t.id=c.ctype WHERE c.id=?1")?,
+            (TagSrc::Type, TagHost::Wall(_)) => word("SELECT w.id, t.name FROM wall w JOIN wall_type t ON t.id=w.wtype WHERE w.id IN (SELECT value FROM json_each(?1))")?,
+            (TagSrc::Type, TagHost::Comp(_)) => word("SELECT c.id, t.name FROM comp c JOIN comp_type t ON t.id=c.ctype WHERE c.id IN (SELECT value FROM json_each(?1))")?,
             // the opening's own type, else the type of the component that fills it
             (TagSrc::Type, TagHost::Opening(_)) => word(
-                "SELECT COALESCE((SELECT t.name FROM elem_type t WHERE t.id=o.etype),
+                "SELECT o.id, COALESCE((SELECT t.name FROM elem_type t WHERE t.id=o.etype),
                     (SELECT t.name FROM opening_comp l JOIN comp c ON c.id=l.comp JOIN comp_type t ON t.id=c.ctype WHERE l.opening=o.id))
-                 FROM opening o WHERE o.id=?1",
+                 FROM opening o WHERE o.id IN (SELECT value FROM json_each(?1))",
             )?,
             (TagSrc::Type, TagHost::Room(_)) => None,
             (TagSrc::Level, TagHost::Opening(_)) => {
-                word("SELECT l.name FROM opening o JOIN wall w ON w.id=o.wall JOIN level l ON l.id=w.level WHERE o.id=?1")?
+                word("SELECT o.id, l.name FROM opening o JOIN wall w ON w.id=o.wall JOIN level l ON l.id=w.level WHERE o.id IN (SELECT value FROM json_each(?1))")?
             }
-            (TagSrc::Level, _) => word(&format!("SELECT l.name FROM {table} e JOIN level l ON l.id=e.level WHERE e.id=?1"))?,
-            (TagSrc::Width, TagHost::Opening(_)) => metres("SELECT width FROM opening WHERE id=?1")?,
-            (TagSrc::Height, TagHost::Opening(_)) => metres("SELECT height FROM opening WHERE id=?1")?,
-            (TagSrc::Sill, TagHost::Opening(_)) => metres("SELECT sill FROM opening WHERE id=?1")?,
-            (TagSrc::Height, TagHost::Room(_)) => metres("SELECT height FROM room WHERE id=?1")?,
-            (TagSrc::Height, TagHost::Wall(_)) => metres("SELECT height FROM wall WHERE id=?1")?,
+            (TagSrc::Level, _) => word(&format!("SELECT e.id, l.name FROM {table} e JOIN level l ON l.id=e.level WHERE e.id IN (SELECT value FROM json_each(?1))"))?,
+            (TagSrc::Width, TagHost::Opening(_)) => metres("SELECT id, width FROM opening WHERE id IN (SELECT value FROM json_each(?1))")?,
+            (TagSrc::Height, TagHost::Opening(_)) => metres("SELECT id, height FROM opening WHERE id IN (SELECT value FROM json_each(?1))")?,
+            (TagSrc::Sill, TagHost::Opening(_)) => metres("SELECT id, sill FROM opening WHERE id IN (SELECT value FROM json_each(?1))")?,
+            (TagSrc::Height, TagHost::Room(_)) => metres("SELECT id, height FROM room WHERE id IN (SELECT value FROM json_each(?1))")?,
+            (TagSrc::Height, TagHost::Wall(_)) => metres("SELECT id, height FROM wall WHERE id IN (SELECT value FROM json_each(?1))")?,
             (TagSrc::Length, TagHost::Wall(_)) => cx.wall(id)?.map(|w| TagVal::Metres(w.len())),
             (TagSrc::Thickness, TagHost::Wall(_)) => cx.wall(id)?.map(|w| TagVal::Metres(w.total)),
             (TagSrc::Width | TagSrc::Height | TagSrc::Sill | TagSrc::Length | TagSrc::Thickness, _) => None,
@@ -492,26 +539,32 @@ impl Types {
                 let Some(d) = d.or_else(|| self.params.iter().find(|d| d.id == *pid)) else {
                     return Ok(None);
                 };
-                let v = crate::params::value_of(db, d, table, id)?;
-                v.map(|v| match (d.spec.ptype, v) {
+                let shown = |v: PVal| match (d.spec.ptype, v) {
                     (ParamType::YesNo, PVal::Bool(b)) => TagVal::Text(if b { "+" } else { "\u{2013}" }.into()),
                     (ParamType::Length, v) => v.as_f64().map_or(TagVal::Text(v.text()), TagVal::Metres),
                     (ParamType::Area, v) => v.as_f64().map_or(TagVal::Text(v.text()), TagVal::SquareMetres),
                     (ParamType::Volume, v) => v.as_f64().map_or(TagVal::Text(v.text()), TagVal::CubicMetres),
                     (ParamType::Number, v) => v.as_f64().map_or(TagVal::Text(v.text()), TagVal::Number),
                     (_, v) => TagVal::Text(v.text()),
-                })
+                };
+                self.together((table, id), format!("parameter {}", d.id), |ids| {
+                    let vals = crate::params::values_of(&*self.formulas.book(db)?, db, d.id, table, ids)?;
+                    Ok(vals.into_iter().map(|(id, v)| (id, shown(v))).collect())
+                })?
             }
-            (TagSrc::Prop(key), _) => {
-                let v: Option<rusqlite::types::Value> = db
-                    .prepare_cached("SELECT value FROM prop WHERE kind=?1 AND ref=?2 AND key=?3")?
-                    .query_row(params![table, id, key], |r| r.get(0))
-                    .optional()?;
-                v.map(|v| match v {
-                    rusqlite::types::Value::Real(x) => TagVal::Number(x),
-                    v => TagVal::Text(super::val_text(v)),
-                })
-            }
+            (TagSrc::Prop(key), _) => self.together((table, id), format!("property {key}"), |ids| {
+                let mut st = db.prepare_cached(
+                    "SELECT ref, value FROM prop WHERE kind=?1 AND key=?2 AND ref IN (SELECT value FROM json_each(?3))",
+                )?;
+                let rows = st.query_map(params![table, key, json!(ids).to_string()], |r| {
+                    let v = match r.get::<_, rusqlite::types::Value>(1)? {
+                        rusqlite::types::Value::Real(x) => TagVal::Number(x),
+                        v => TagVal::Text(super::val_text(v)),
+                    };
+                    Ok((r.get::<_, i64>(0)?, v))
+                })?;
+                Ok(rows.collect::<Result<_, _>>()?)
+            })?,
         })
     }
 }

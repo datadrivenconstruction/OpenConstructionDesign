@@ -1,0 +1,13 @@
+{
+ "cmd.file.own_copy": "Trabalhar na minha cópia…",
+ "cmd.file.own_copy.desc": "Guarda o projeto aberto como cópia própria, para trabalhar enquanto outros usam o ficheiro partilhado.",
+ "cmd.file.bring_changes": "Levar alterações para o ficheiro partilhado…",
+ "cmd.file.bring_changes.desc": "Abre o ficheiro partilhado e junta-lhe esta cópia. Primeiro é mostrada uma pré-visualização.",
+ "project.own_copy.hint": "Na sua própria cópia pode trabalhar já e levar as alterações para o ficheiro partilhado mais tarde.",
+ "project.changed.title": "O ficheiro foi alterado por outra pessoa",
+ "project.changed.body": "“{name}” foi alterado depois de o abrir. Junte essa versão à sua, guarde com outro nome, ou guarde a sua e mantenha a outra ao lado.",
+ "project.changed.merge": "Juntar a outra versão…",
+ "project.changed.beside": "Guardar a minha, manter a outra ao lado",
+ "project.bring.no_copy": "Guarde primeiro o projeto num ficheiro próprio.",
+ "project.bring.pick": "Escolher o ficheiro partilhado"
+}

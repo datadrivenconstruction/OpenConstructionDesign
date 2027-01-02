@@ -22,7 +22,7 @@
  "deliver.replace_go": "Sostituisci i file e crea i disegni",
  "deliver.go_files": "Scrivi file",
  "deliver.why.nothing": "Attiva il set di disegni o almeno un file",
- "deliver.why.no_sheets": "Il PDF stampa fogli: attiva il set di tavole",
+ "deliver.why.no_sheets": "Il PDF stampa tavole: attiva il set di tavole",
  "deliver.running": "Scrittura file in {dir}",
  "deliver.row.print": "Disegni",
  "deliver.row.ifc": "Modello IFC",

@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "设置显示单位：公制或英制（英尺-英寸）",
  "api.cmd.insert_mep_fitting": "在管线上插入管件：变径或端帽",
  "api.cmd.edit_circuit": "编辑回路：极数、负荷类型、断路器、电缆、负荷",
+ "api.cmd.list_hidden": "列出视图中手动隐藏的内容",
+ "api.cmd.set_view_hidden": "在一个视图中隐藏元素或重新显示",
  "api.cmd.set_view_visibility": "在视图中显示或隐藏类别",
  "api.cmd.set_view_crop": "设置或清除视图的裁剪区域",
  "api.cmd.save_view3d": "保存带相机、样式和剖切框的命名三维视图,或将其删除",
@@ -82,5 +84,7 @@
  "api.cmd.reinforce_members": "所有混凝土构件的配筋",
  "api.cmd.size_foundations": "根据荷载和土质生成柱和墙下基础",
  "api.cmd.size_members": "根据跨度和荷载确定柱和梁的截面",
- "api.cmd.verify_values": "将 AI 助手写入的值标记为已核对"
+ "api.cmd.verify_values": "将 AI 助手写入的值标记为已核对",
+ "api.cmd.list_unused": "清理未使用项: 墙体类型, 楼板类型, 截面类型, 构件类型, 族, 材质",
+ "api.cmd.purge_unused": "清理未使用项"
 }

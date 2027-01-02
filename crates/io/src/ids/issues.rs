@@ -132,6 +132,7 @@ mod tests {
             title: String::new(),
             specs: vec![spec("ok", Card::Optional, 0), spec("bad", Card::Required, 2)],
             elements: 3,
+            unread: vec![],
         };
         let vp = Viewpoint { dir: [0.0, 1.0, 0.0], up: [0.0, 0.0, 1.0], fov: 45.0, ..Viewpoint::default() };
         let v2 = vp.clone();
@@ -151,7 +152,7 @@ mod tests {
 
     #[test]
     fn elements_are_capped() {
-        let r = Report { title: String::new(), specs: vec![spec("many", Card::Prohibited, ELEMS_MAX + 40)], elements: 0 };
+        let r = Report { title: String::new(), specs: vec![spec("many", Card::Prohibited, ELEMS_MAX + 40)], elements: 0, unread: vec![] };
         let t = topics(&r, "a.ids", &|_| None);
         assert_eq!(t[0].elements.len(), ELEMS_MAX);
         assert_eq!(t[0].priority, "critical");

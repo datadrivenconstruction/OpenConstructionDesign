@@ -80,11 +80,13 @@ fn missing(c: &mut Core, calls: &[(String, J)]) -> Option<(&'static str, String,
         let (tool, raw) = match name.as_str() {
             "family_validate" => ("family_validate", args["text"].as_str().map(str::to_string)),
             "family_draft" => {
+                let has = c.fam_repair.state(ddc_ai::convo::ACTOR_CHAT, Instant::now()).has_text(args["base_family"].as_str());
+                let Ok(args) = c.patch_base(args, has) else { continue };
                 let book = c.fam_repair.state(ddc_ai::convo::ACTOR_CHAT, Instant::now());
                 let project = |n: &str| super::fam_tools::project_def(&c.ed.model, n);
-                ("family_draft", book.text_of(args, &project).ok())
+                ("family_draft", book.text_of(&args, &project).ok())
             }
-            "load_family" if !args["place"].is_null() => ("load_family", super::tools_write::placed_def(c, args)),
+            "load_family" if !args["place"].is_null() || args["draft"].as_str().is_some_and(|d| c.draft_unchecked(d)) => ("load_family", super::tools_write::placed_def(c, args)),
             _ => continue,
         };
         let Some(raw) = raw.filter(|t| t.len() <= ddc_ai::catalog::MAX_FAMILY_TEXT) else { continue };

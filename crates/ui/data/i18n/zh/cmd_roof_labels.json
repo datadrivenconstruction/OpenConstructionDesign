@@ -7,5 +7,5 @@
  "cmd.arch.roof_barrel.short": "筒拱",
  "cmd.arch.roof_edges.short": "屋顶边缘",
  "cmd.arch.roof_opening.short": "洞口",
- "cmd.mass.roof_by_face.short": "按面"
+ "cmd.mass.roof_by_face.short": "按面创建屋顶"
 }

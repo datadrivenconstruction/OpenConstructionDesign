@@ -3,6 +3,7 @@
 //! Model walls -> IFC4X3_ADD2. Walls are placed in their own frame (origin = axis start,
 //! x along the axis, y to the left), so the layer-set usage direction is the local +Y.
 
+use super::MERGED_TAG;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
@@ -132,6 +133,13 @@ struct Ctx {
     /// [`Step`]'s interned ones: a `String` per element and name weighs on a large export.
     qto_items: HashMap<u32, Box<[u32]>>,
     qto_sets_on: HashMap<u32, Vec<u32>>,
+    /// Slabs written without a Length whose outline is all but a rectangle -> the sides of its box.
+    near_rects: BTreeMap<(String, i64), (f64, f64)>,
+    /// Slabs whose file states their thickness as `Depth`: it stays what the file calls it.
+    thick_depths: HashSet<i64>,
+    /// Wall or slab -> volume of the columns in it without a join: the takeoff leaves it out, the
+    /// body written here does not.
+    loose: BTreeMap<(&'static str, i64), f64>,
     /// Elements whose type-only sets (`IFC.TypeSets`) went on their kept type object.
     type_sets_on_type: HashSet<(String, i64)>,
     /// Class of each product entity of a model row.
@@ -262,7 +270,8 @@ fn outlines(
 
 /// Like `outlines`, from ready plans of layer pieces `[layer][piece]`.
 fn outlines_of(s: &Strip, fp: &[Vec<Vec<V2>>]) -> Result<Vec<Vec<(f64, f64)>>, String> {
-    let single = fp.iter().all(|l| l.len() == 1);
+    // any other footprint is written piece by piece: the file is never refused for one wall
+    let single = fp.iter().all(|l| l.len() == 1 && l[0].len() == 4);
     let (d, n) = (s.dir(), s.normal());
     let loc = |p: V2| {
         (
@@ -291,9 +300,6 @@ fn outlines_of(s: &Strip, fp: &[Vec<Vec<V2>>]) -> Result<Vec<Vec<(f64, f64)>>, S
     let mut quads: Vec<Quad> = vec![];
     for l in fp {
         let mut q: Vec<(f64, f64)> = l[0].iter().map(|p| loc(*p)).collect();
-        if q.len() != 4 {
-            return Err("layer footprint is not a quadrilateral".into());
-        }
         q.sort_by(|a, b| a.1.total_cmp(&b.1));
         let (mut lo, mut hi) = ([q[0], q[1]], [q[2], q[3]]);
         lo.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -451,6 +457,10 @@ pub fn export_ifc(model: &Model) -> Result<String, String> {
 
 /// As `export_ifc`; also the GlobalId conflicts that were resolved by generating a new id.
 pub fn export_ifc_with_warnings(model: &Model) -> Result<(String, Vec<String>), String> {
+    export_with_guids(model).map(|(t, g)| (t, g.warnings))
+}
+
+fn export_with_guids(model: &Model) -> Result<(String, guids::Guids), String> {
     let (step, mut g) = run(model, Step::default())?;
     let lang = crate::words::model_lang(model, "en");
     g.warnings.extend(crate::ifc::weights_unit_note(model, &lang));
@@ -459,9 +469,90 @@ pub fn export_ifc_with_warnings(model: &Model) -> Result<(String, Vec<String>), 
     g.warnings.extend(sink::left_out(&missing));
     let text = step.finish("model.ifc");
     // Every real written passes through here: NaN/inf must never reach a file.
-    crate::ifc::check_step(&text)?;
-    Ok((text, g.warnings))
+    part("the file", crate::ifc::check_step(&text))?;
+    Ok((text, g))
 }
+
+/// (table, row) -> GlobalIds of the entities that stand for the row.
+pub(crate) type RowGuids = HashMap<(String, i64), Vec<String>>;
+
+/// The file [`export_ifc_with`] writes without options, and which entities each row became. For
+/// reading only: a part that cannot be written is left out and named in `lost`.
+pub(crate) struct RowsFile {
+    pub text: String,
+    pub rows: RowGuids,
+    pub lost: Vec<String>,
+}
+
+pub(crate) fn export_with_rows(model: &Model) -> Result<RowsFile, String> {
+    let (r, lost) = parts::gather(|| {
+        let opts = IfcOptions::default();
+        let (d, g) = draft_with_guids(model, &opts)?;
+        let rows = sink::row_guids(model, &g)?;
+        Ok::<_, String>((finish_ifc_draft(d, &opts)?.0, rows))
+    });
+    let (text, rows) = r?;
+    Ok(RowsFile { text, rows, lost })
+}
+
+/// Parts of an export that may fail alone while [`parts::gather`] listens; in a file to be saved
+/// each failure still ends the export.
+pub(crate) mod parts {
+    use std::cell::{Cell, RefCell};
+
+    thread_local! {
+        static LOST: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };
+        static FAIL: Cell<Option<&'static str>> = const { Cell::new(None) };
+    }
+
+    struct Back(Option<Vec<String>>);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            LOST.with(|l| *l.borrow_mut() = self.0.take());
+        }
+    }
+
+    pub(super) fn gather<R>(f: impl FnOnce() -> R) -> (R, Vec<String>) {
+        let _back = Back(LOST.with(|l| l.replace(Some(vec![]))));
+        let r = f();
+        let lost = LOST.with(|l| l.borrow_mut().take()).unwrap_or_default();
+        (r, lost)
+    }
+
+    /// Before the work of the part `name`: the failure a test asked for.
+    pub(super) fn start(name: &str) -> Result<(), String> {
+        match FAIL.with(Cell::get) {
+            Some(n) if n == name => Err("made to fail".to_string()),
+            _ => Ok(()),
+        }
+    }
+
+    /// The result of the part `name`; a failure that is gathered gives an empty one.
+    pub(super) fn part<T: Default>(name: &'static str, r: Result<T, String>) -> Result<T, String> {
+        let e = match r {
+            Ok(v) => return Ok(v),
+            Err(e) if ddc_geom::cancel::requested() => return Err(e),
+            Err(e) => e,
+        };
+        LOST.with(|l| match l.borrow_mut().as_mut() {
+            Some(lost) => {
+                let line = format!("{name}: {e}");
+                if !lost.contains(&line) {
+                    lost.push(line);
+                }
+                Ok(T::default())
+            }
+            None => Err(e),
+        })
+    }
+
+    /// Makes the part `name` fail at its [`start`] on this thread until called with `None`.
+    #[cfg(test)]
+    pub(crate) fn fail(name: Option<&'static str>) {
+        FAIL.with(|f| f.set(name));
+    }
+}
+use parts::part;
 
 pub use post::{IfcOptions, IfcSchema};
 pub use units::LengthUnit;
@@ -508,12 +599,18 @@ impl IfcDraft {
 
 /// Writes the model's entities; the model is not needed after this.
 pub fn export_ifc_draft(model: &Model, opts: &IfcOptions) -> Result<IfcDraft, String> {
-    let ((text, mut warnings), note) = adv::with_options(opts, || export_ifc_with_warnings(model))?;
+    draft_with_guids(model, opts).map(|x| x.0)
+}
+
+fn draft_with_guids(model: &Model, opts: &IfcOptions) -> Result<(IfcDraft, guids::Guids), String> {
+    let ((text, mut g), note) = adv::with_options(opts, || export_with_guids(model))?;
+    let mut warnings = std::mem::take(&mut g.warnings);
     warnings.extend(note);
     let unit = units::with_project_unit(opts, model).length_unit;
     let name = projinfo::file_name(model);
     let by = projinfo::with_author(model, opts);
-    Ok(IfcDraft { text, warnings, salt: post::project_salt(model), unit, name, author: by.author, organization: by.organization, kept: post::kept_types(model), foreign: crate::ifc::foreign::load(model.sql()), file_qto: post::file_qto(model) })
+    let draft = IfcDraft { text, warnings, salt: post::project_salt(model), unit, name, author: by.author, organization: by.organization, kept: post::kept_types(model), foreign: crate::ifc::foreign::load(model.sql()), file_qto: post::file_qto(model) };
+    Ok((draft, g))
 }
 
 /// The second half: the schema pass and the file check.
@@ -526,7 +623,7 @@ pub fn finish_ifc_draft(d: IfcDraft, opts: &IfcOptions) -> Result<(String, Vec<S
         opts.organization = d.organization;
     }
     let (out, more) = post::apply_kept(&d.text, &opts, &d.name, &d.salt, &d.kept, &d.foreign, &d.file_qto)?;
-    crate::ifc::check_step(&out)?;
+    part("the file", crate::ifc::check_step(&out))?;
     let mut warnings = d.warnings;
     warnings.extend(more);
     Ok((out, warnings))
@@ -544,6 +641,29 @@ impl Lap {
 
 /// An opening of a wall: id, along, width, sill, height, kind, swing side and hinge.
 type Op = (i64, f64, f64, f64, f64, String, bool, bool);
+
+/// Own quantity set of an element whose takeoff volume is not that of the body in the file.
+pub(crate) const TAKEOFF_SET: &str = "DDC_TakeoffQuantities";
+
+fn loose_columns(model: &Model) -> Result<BTreeMap<(&'static str, i64), f64>, String> {
+    let mut out = BTreeMap::new();
+    for c in model.columns_without_join().map_err(|e| e.to_string())? {
+        *out.entry((c.kind, c.host)).or_insert(0.0) += c.volume;
+    }
+    Ok(out)
+}
+
+/// States the takeoff volume `v` of `el` beside its NetVolume, when columns without a join take
+/// `loose` off it.
+fn takeoff_volume(c: &mut Ctx, (kind, id): (&str, i64), el: u32, unit: u32, loose: f64, v: f64) {
+    if loose <= 1e-9 {
+        return;
+    }
+    let about = text("Volume in the takeoff: columns standing in the element are left out");
+    let q = c.s.add("IFCQUANTITYVOLUME", &[text("TakeoffVolume"), about, r(unit), real(v), s(NONE)]);
+    let set = c.rooted("IFCELEMENTQUANTITY", kind, id, TAKEOFF_SET, &[s(NONE), list(&[q])]);
+    c.rel("IFCRELDEFINESBYPROPERTIES", &format!("{kind}-rel"), id, &[list(&[el]), r(set)]);
+}
 
 fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let mut lap = Lap(None);
@@ -575,6 +695,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         mat_ctx: 0,
         qto_items: HashMap::new(),
         qto_sets_on: HashMap::new(),
+        near_rects: BTreeMap::new(),
+        thick_depths: HashSet::new(),
+        loose: loose_columns(model)?,
         type_sets_on_type: HashSet::new(),
         fill_of: BTreeMap::new(),
         class_of: HashMap::new(),
@@ -688,6 +811,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         0,
         &[r(site), list(&[building])],
     );
+    topo::survey_pset(&mut c, model, site);
     for w in topo::site_elements(&mut c, model, site, site_pl, body_ctx, q_units)? {
         eprintln!("ifc export: {w}");
     }
@@ -774,6 +898,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let any_roof: bool = sql.query_row("SELECT EXISTS(SELECT 1 FROM roof)", [], |x| x.get(0)).or_else(db)?;
     let faces = model.wall_face_areas().map_err(|e| e.to_string())?;
     let built_gross = model.built_wall_gross().map_err(|e| e.to_string())?;
+    let shaped_areas = model.shaped_opening_areas().map_err(|e| e.to_string())?;
     for (lid, lname, elev) in &levels {
         lap.to("ifc.lvl.head");
         c.s.alive()?;
@@ -885,6 +1010,19 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 height: w.height,
             });
         }
+        // a wall with no outline even alone stops nothing and crosses nothing: left out, by name
+        let (walls, strips): (Vec<WallRow>, Vec<Strip>) = walls
+            .into_iter()
+            .zip(strips)
+            .filter(|(w, st)| {
+                let alone = ddc_model::join_tolerant(std::slice::from_ref(st), &[w.bulge], &[], tol);
+                let drawn = alone.is_ok_and(|j| j.0.rings.iter().all(|r| !r.is_empty()));
+                if !drawn {
+                    c.g.warnings.push(format!("wall {}: its outline cannot be built, left out of the IFC file", w.id));
+                }
+                drawn
+            })
+            .unzip();
         lap.to("ifc.w.join");
         let bulges: Vec<f64> = walls.iter().map(|w| w.bulge).collect();
         // an edited model may hold overlapping corners: those walls get butt ends, as in the model
@@ -892,7 +1030,17 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         let prefs = model.join_prefs(&ids).map_err(|e| e.to_string())?;
         let (joined, left_out) = ddc_model::join_tolerant(&strips, &bulges, &prefs, tol)
             .map_err(|e| format!("{e:?}"))?;
-        let crossed = model.crossing_cuts(&ids, &strips, &bulges, &joined, &left_out).map_err(|e| e.to_string())?;
+        for &(a, b) in &left_out {
+            c.g.warnings.push(if a == b {
+                format!("wall {}: its joint cannot be built, written with square ends", walls[a].id)
+            } else {
+                format!("walls {} and {}: not joined with each other, written with a square end", walls[a].id, walls[b].id)
+            });
+        }
+        let mut crossed = model.crossing_cuts(&ids, &strips, &bulges, &joined, &left_out).map_err(|e| e.to_string())?;
+        // a door that reaches past a corner or a T opens the neighbour's body too
+        let past = model.past_hole_cuts(&ids, &strips, &bulges, &joined, &left_out).map_err(|e| e.to_string())?;
+        crossed.iter_mut().zip(past).for_each(|(c, p)| c.extend(p));
         // lean holds on walls with a flat top, straight or arc, and on straight ones under a roof (as in the model)
         let mut leans: Vec<Lean> = walls
             .iter()
@@ -1051,7 +1199,34 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             let mut layer_curves: Vec<(u32, bool, usize, Vec<V2>)> = vec![];
             // an arc wall's profile (u along the axis): faceted sectors, each with its own clip
             let arc_top = arc.filter(|_| !leaning && group.is_none()).and(w.top.as_ref());
-            let curves: Vec<u32> = if leaning || group.is_some() || arc_top.is_some() {
+            // niches and holes of the drawn outline
+            let (voids, alone) = if arc.is_none() && group.is_none() {
+                model.wall_voids(w.id).map_err(|e| format!("wall {}: {e}", w.id))?
+            } else {
+                Default::default()
+            };
+            // square-ended layers and nothing else shaping them: each is the outline itself,
+            // extruded across its thickness; (y0, y1) per layer
+            let across: Option<Vec<(f64, f64)>> = (alone && !leaning && !split && cuts.is_empty() && joints[i].is_empty())
+                .then(|| {
+                    joined.rings[i]
+                        .iter()
+                        .map(|layer| {
+                            let [ring] = &layer[..] else { return None };
+                            let q: Vec<(f64, f64)> = ring.tessellate(CHORD_SAG).iter().map(|&p| loc(p)).collect();
+                            let (y0, y1) = q.iter().fold((f64::MAX, f64::MIN), |m, p| (m.0.min(p.1), m.1.max(p.1)));
+                            let square = q.len() == 4
+                                && q.iter().all(|p| {
+                                    (p.0.abs() < 1e-6 || (p.0 - length).abs() < 1e-6)
+                                        && ((p.1 - y0).abs() < 1e-6 || (p.1 - y1).abs() < 1e-6)
+                                });
+                            square.then_some((y0, y1))
+                        })
+                        .collect::<Option<Vec<_>>>()
+                })
+                .flatten();
+            let round_end = arc.is_none() && joined.rings[i].iter().flatten().any(|r| r.bulges.iter().any(|b| *b != 0.0));
+            let curves: Vec<u32> = if leaning || group.is_some() || arc_top.is_some() || across.is_some() {
                 vec![]
             } else if !cuts.is_empty() {
                 let core = if split { model.wall_core_layers(w.wtype).unwrap_or_default() } else { vec![] };
@@ -1076,6 +1251,31 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     }
                 }
                 vec![]
+            } else if arc.is_some() || round_end {
+                let core = if split { model.wall_core_layers(w.wtype).unwrap_or_default() } else { vec![] };
+                let mut out = vec![];
+                for (k, layer) in joined.rings[i].iter().enumerate() {
+                    for ring in layer {
+                        let curve = indexed_curve(&mut c, ring, &loc);
+                        if core.get(k) == Some(&true) {
+                            core_curves.push(curve);
+                        } else {
+                            out.push(curve);
+                        }
+                    }
+                    for (_, piece) in joints[i].iter().filter(|j| j.0 == k) {
+                        let Some(ring) = joint_outline(piece, &loc) else { continue };
+                        let mut pts: Vec<u32> = ring.iter().map(|q| c.point2(q.0, q.1)).collect();
+                        pts.push(pts[0]);
+                        let curve = c.s.add("IFCPOLYLINE", &[list(&pts)]);
+                        if core.get(k) == Some(&true) {
+                            core_curves.push(curve);
+                        } else {
+                            out.push(curve);
+                        }
+                    }
+                }
+                out
             } else if split {
                 let core = model.wall_core_layers(w.wtype).unwrap_or_default();
                 let mut out = vec![];
@@ -1098,12 +1298,6 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                     }
                 }
                 out
-            } else if arc.is_some() {
-                joined.rings[i]
-                    .iter()
-                    .flatten()
-                    .map(|ring| indexed_curve(&mut c, ring, &loc))
-                    .collect()
             } else {
                 let fp: Vec<Vec<Vec<V2>>> = joined.rings[i]
                     .iter()
@@ -1126,7 +1320,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             let rise = top.map_or(w.height, |t| t.iter().fold(w.height, |m, p| m.max(p.1)));
             let lo = base.map_or(0.0, |b| b.iter().fold(0.0f64, |m, p| m.min(p.1)));
             let flat = vec![(0.0, w.height), (length, w.height)];
-            let clip = (!leaning && (top.is_some() || base.is_some())).then(|| {
+            let clip = (!leaning && across.is_none() && (top.is_some() || base.is_some())).then(|| {
                 let t = top.unwrap_or(&flat);
                 let b = base.map_or(&[][..], |b| &b[..]);
                 elevation_solid(&mut c, t, b, length, off0.abs() + total + 1.0, (0.0, 0.0), 0.0)
@@ -1246,7 +1440,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 }
             }
             let mut lean_measure = None;
-            let kind = if leaning {
+            let mut kind = if leaning {
                 let top = top_join.as_ref().map(|t| &t.rings[i]);
                 let rings = &joined.rings[i];
                 lean_body(&mut c, (&tall[i], w.bulge), &lean, rings, (top, &lean_tops[i]), &loc, (&mut solids, &mut lean_measure))
@@ -1261,6 +1455,24 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             } else {
                 "SweptSolid"
             };
+            if let Some(across) = across {
+                if let Some(p) = model.wall_profile(w.id).map_err(|e| format!("wall {}: {e}", w.id))? {
+                    solids = across
+                        .iter()
+                        .map(|&(y0, y1)| elevation_prism(&mut c, &p.outer, &p.holes, y0, y1))
+                        .collect();
+                    kind = "SweptSolid";
+                }
+            } else if !voids.is_empty() && !solids.is_empty() {
+                // joints, roofs and the like: the body as built, less each niche and hole
+                for ring in &voids {
+                    let prism = elevation_prism(&mut c, ring, &[], -10.0, 10.0);
+                    for body in &mut solids {
+                        *body = c.s.add("IFCBOOLEANRESULT", &[s(".DIFFERENCE."), r(*body), r(prism)]);
+                    }
+                }
+                kind = "CSG";
+            }
             let wall = match group {
                 Some(g) => g,
                 None => {
@@ -1515,6 +1727,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                         door,
                         width,
                         height: oh,
+                        area: shaped_areas.get(&oid).copied().unwrap_or(width * oh),
                         swing: (side, hinge),
                         cut: open,
                         placement: fpl,
@@ -1534,8 +1747,10 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 continue;
             }
             lap.to("ifc.w.qty");
-            // quantities (equal to the model's wall_qty)
-            let (net, area): (f64, f64) = wall_qty.get(&w.id).copied().unwrap_or((0.0, 0.0));
+            // quantities: the model's wall_qty, the net volume that of the body written
+            let (takeoff, area): (f64, f64) = wall_qty.get(&w.id).copied().unwrap_or((0.0, 0.0));
+            let loose = c.loose.get(&("wall", w.id)).copied().unwrap_or(0.0);
+            let net = takeoff + loose;
             let face = faces.get(&w.id).copied().unwrap_or_default();
             let gross = built_gross.get(&w.id).copied().unwrap_or(area * w.height);
             let q = |c: &mut Ctx, name: &str, ent: &str, unit: u32, v: f64| {
@@ -1566,6 +1781,18 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 w.id,
                 &[list(&[wall]), r(eq)],
             );
+            takeoff_volume(&mut c, ("takeoff-wall", w.id), wall, vol_u, loose, takeoff);
+            // niches and holes as drawn; the import takes them only while the body shows them
+            if alone && !leaning {
+                if let Some(p) = model.wall_profile(w.id).map_err(|e| format!("wall {}: {e}", w.id))? {
+                    let label = |v: String| format!("IFCTEXT({})", text(&v));
+                    let fields = vec![
+                        ("Outline", label(ddc_model::wall_outline_text(&p))),
+                        ("Height", label(format!("{:?}", w.height))),
+                    ];
+                    mep::pset(&mut c, "wall-outline-pset", w.id, super::import::WALL_OUTLINE, wall, fields);
+                }
+            }
             // which roof the wall follows; the import takes it only while the body agrees
             let leans_to_roof = leaning && w.top.is_some();
             if arc.is_none() && (w.top_roof.is_some() || leans_to_roof || (w.top_auto == 2 && any_roof)) {
@@ -1599,15 +1826,15 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             units: q_units,
         };
         lap.to("ifc.c.slabs");
-        slabs(&mut c, model, *lid, &g, &slab_sets, &mut elems)?;
+        part("slabs", slabs(&mut c, model, *lid, &g, &slab_sets, &mut elems))?;
         lap.to("ifc.c.wall_joins");
         wall_joins(&mut c, &walls, &wall_ent);
         lap.to("ifc.c.curtain");
-        curtain_walls(&mut c, model, *lid, *elev, &g, axis_ctx, &mut elems)?;
+        part("curtain walls", curtain_walls(&mut c, model, *lid, *elev, &g, axis_ctx, &mut elems))?;
         lap.to("ifc.c.separators");
-        let seps = separators(&mut c, model, *lid, &g, axis_ctx, &mut elems)?;
+        let seps = part("room separators", separators(&mut c, model, *lid, &g, axis_ctx, &mut elems))?;
         lap.to("ifc.c.spaces");
-        let spaces = spaces(
+        let spaces = part("rooms", spaces(
             &mut c,
             model,
             *lid,
@@ -1617,9 +1844,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             &seps,
             &mut room_spaces,
             &open_rooms,
-        )?;
+        ))?;
         lap.to("ifc.c.components");
-        components(
+        part("components", components(
             &mut c,
             model,
             *lid,
@@ -1630,17 +1857,17 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             &mut comp_type_out,
             &mut waiting,
             &mut elems,
-        )?;
+        ))?;
         lap.to("ifc.c.waiting");
         for f in waiting.rest() {
             elems.push(f.write_plain(&mut c, body_ctx, q_units));
         }
         lap.to("ifc.c.extra");
-        extra::all(
+        part("roofs, columns and beams", parts::start("roofs, columns and beams").and_then(|()| extra::all(
             &mut c, model, &extra, &slab_sets, *lid, *elev, &g, &mut elems,
-        )?;
+        )))?;
         lap.to("ifc.c.solids");
-        solids::solids(
+        part("solids", solids::solids(
             &mut c,
             model,
             *lid,
@@ -1649,19 +1876,19 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             &mut solid_voids,
             &mut solid_asm,
             &mut elems,
-        )?;
+        ))?;
         lap.to("ifc.c.comp_voids");
-        solids::component_voids(&mut c, model, *lid, *elev, &g, &mut solid_voids)?;
+        part("component voids", solids::component_voids(&mut c, model, *lid, *elev, &g, &mut solid_voids))?;
         lap.to("ifc.c.freeform");
-        freeform::freeforms(&mut c, model, *lid, &g, &mut elems)?;
+        part("freeforms", freeform::freeforms(&mut c, model, *lid, &g, &mut elems))?;
         lap.to("ifc.c.masses");
-        adv::masses(&mut c, model, *lid, *elev, &g, &mut mass_joins, &mut elems)?;
+        part("masses", adv::masses(&mut c, model, *lid, *elev, &g, &mut mass_joins, &mut elems))?;
         lap.to("ifc.c.panel");
-        panel_system::panel_systems(&mut c, model, *lid, *elev, &g, &mut elems)?;
+        part("panel systems", panel_system::panel_systems(&mut c, model, *lid, *elev, &g, &mut elems))?;
         lap.to("ifc.c.shells");
-        shell_elem::shells(&mut c, model, *lid, &g, &mut elems)?;
+        part("shells", shell_elem::shells(&mut c, model, *lid, &g, &mut elems))?;
         lap.to("ifc.c.mep_runs");
-        mep::runs(
+        part("runs of services", mep::runs(
             &mut c,
             model,
             &net,
@@ -1670,43 +1897,43 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             &g,
             &mut mep_out,
             &mut elems,
-        )?;
+        ))?;
         lap.to("ifc.c.mep_cables");
-        mep::cables(&mut c, model, *lid, *elev, &g, &mut mep_out, &mut elems)?;
+        part("cables", mep::cables(&mut c, model, *lid, *elev, &g, &mut mep_out, &mut elems))?;
         lap.to("ifc.c.mep_dev");
-        mep::devices(&mut c, model, *elev, &g, &mut mep_out)?;
+        part("devices", mep::devices(&mut c, model, *elev, &g, &mut mep_out))?;
         lap.to("ifc.c.structure");
-        structure::export(&mut c, &struct_bodies, *lid, *elev, &g, &mut elems)?;
+        part("structure", structure::export(&mut c, &struct_bodies, *lid, *elev, &g, &mut elems))?;
         lap.to("ifc.c.roof_edge");
-        roof_edge::items(&mut c, model, *lid, *elev, &g, &mut elems)?;
+        part("roof edges", roof_edge::items(&mut c, model, *lid, *elev, &g, &mut elems))?;
         lap.to("ifc.c.rebar");
-        rebar::bars(&mut c, model, *lid, *elev, &g, &mut elems)?;
+        part("reinforcement", rebar::bars(&mut c, model, *lid, *elev, &g, &mut elems))?;
         lap.to("ifc.c.ramps");
-        ramps::items(&mut c, model, *lid, *elev, &g, &mut elems)?;
+        part("ramps", ramps::items(&mut c, model, *lid, *elev, &g, &mut elems))?;
         lap.to("ifc.c.stairs");
-        stairs::stairs(&mut c, model, *lid, *elev, &g, &mut elems)?;
+        part("stairs", stairs::stairs(&mut c, model, *lid, *elev, &g, &mut elems))?;
         lap.to("ifc.c.railings");
-        stairs::railings(&mut c, model, *lid, *elev, &g, &mut elems)?;
+        part("railings", stairs::railings(&mut c, model, *lid, *elev, &g, &mut elems))?;
         lap.to("ifc.lvl.tail");
         storey_walls.push((storey, elems));
         storey_spaces.push((storey, spaces));
     }
     lap.to("ifc.post.zones");
-    ramps::zones(&mut c, model, &room_spaces)?;
-    covers::ceilings(&mut c, model, &room_spaces)?;
-    library_types::write(&mut c, model, &layer_sets)?;
+    part("zones", ramps::zones(&mut c, model, &room_spaces))?;
+    part("ceilings of rooms", covers::ceilings(&mut c, model, &room_spaces))?;
+    part("types", library_types::write(&mut c, model, &layer_sets))?;
     // void hosts may sit on other levels: relate after all levels
     solids::relate_voids(&mut c, &solid_voids);
     let places: HashMap<i64, (u32, f64)> = levels.iter().zip(&storey_pls).map(|(l, p)| (l.0, (*p, l.2))).collect();
-    let lost = cuts::write(&mut c, model, &cut, body_ctx, &places)?;
+    let lost = part("cuts", cuts::write(&mut c, model, &cut, body_ctx, &places))?;
     c.g.cuts_lost = [cut.failed.clone(), lost].concat();
     let level_ids: Vec<i64> = levels.iter().map(|l| l.0).collect();
     solids::assemblies(&mut c, &solid_asm, &level_ids, &storey_pls, &mut storey_walls);
-    comp_types::write(&mut c, model, &comp_type_out)?;
+    part("component types", comp_types::write(&mut c, model, &comp_type_out))?;
     let comp_typed: std::collections::HashSet<u32> = comp_type_out.values().flat_map(|t| t.members.iter().copied()).collect();
     lap.to("ifc.post.classify");
-    classify_auto::write(&mut c, model, &wall_ext)?;
-    elem_types::write(&mut c, model, [len_u, area_u, vol_u, ang_u], &comp_typed)?;
+    part("classification", classify_auto::write(&mut c, model, &wall_ext))?;
+    part("element types", elem_types::write(&mut c, model, [len_u, area_u, vol_u, ang_u], &comp_typed))?;
     c.s.alive()?;
     for (k, (storey, sp)) in storey_spaces.iter().enumerate() {
         if !sp.is_empty() {
@@ -1719,20 +1946,20 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         }
     }
     lap.to("ifc.post.mep");
-    mep::finish(&mut c, model, &net, &mep_out)?;
-    mep::circuits(&mut c, model, building, &mep_out)?;
-    rebar::analysis(&mut c, model, ctx, building)?;
+    part("services", mep::finish(&mut c, model, &net, &mep_out))?;
+    part("circuits", mep::circuits(&mut c, model, building, &mep_out))?;
+    part("analytical model", rebar::analysis(&mut c, model, ctx, building))?;
     // after the products: it asks which elements the file has
     loads::kept_loads(&mut c, model);
     lap.to("ifc.post.grids");
-    grids(
+    part("grids", grids(
         &mut c,
         model,
         axis_ctx,
         &levels,
         &storey_pls,
         &mut storey_walls,
-    )?;
+    ))?;
     if !storeys.is_empty() {
         c.rel(
             "IFCRELAGGREGATES",
@@ -1754,7 +1981,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     }
     lap.to("ifc.post.userprops");
     let marks = phasing::marks(&mut c, model)?;
-    userprops::write(&mut c, model, [len_u, area_u, vol_u, ang_u], &wall_ext, &marks)?;
+    part("properties", userprops::write(&mut c, model, [len_u, area_u, vol_u, ang_u], &wall_ext, &marks))?;
     phasing::write(&mut c, &marks);
     for (class, n) in std::mem::take(&mut c.proxied) {
         c.g.warnings.push(format!("{n} {class}: written as IfcBuildingElementProxy, not as their own class"));
@@ -2250,13 +2477,72 @@ fn profile_def(c: &mut Ctx, rings: &[Vec<(f64, f64)>], o: (f64, f64)) -> u32 {
     }
 }
 
-/// Longest side of the ring's bounding box.
-fn ring_extent(r: &[(f64, f64)]) -> f64 {
-    let f = |g: fn(&(f64, f64)) -> f64| {
-        let (lo, hi) = r.iter().map(g).fold((f64::MAX, f64::MIN), |(l, h), v| (l.min(v), h.max(v)));
-        (hi - lo).max(0.0)
+/// Longer and shorter side of a rectangular outline, turned or tilted in any way; None for
+/// another outline. Points along a straight side do not count as corners.
+fn rect_sides(ring: &[ddc_geom::V3]) -> Option<(f64, f64)> {
+    // points rounded to the millimetre; a hundredth of the short side where that is less
+    let tol = (0.01 * near_rect(ring)?.1).min(2e-3);
+    let mut pts: Vec<ddc_geom::V3> = vec![];
+    for &p in ring {
+        if pts.last().is_none_or(|q| (p - *q).len() > tol) {
+            pts.push(p);
+        }
+    }
+    while pts.len() > 1 && (pts[pts.len() - 1] - pts[0]).len() <= tol {
+        pts.pop();
+    }
+    let n = pts.len();
+    let corner = |i: usize| {
+        let (a, b) = (pts[(i + n - 1) % n], pts[(i + 1) % n]);
+        let l = (b - a).len();
+        l <= tol || (pts[i] - a).cross(b - a).len() / l > tol
     };
-    f(|p| p.0).max(f(|p| p.1))
+    let c: Vec<ddc_geom::V3> = (0..n).filter(|&i| corner(i)).map(|i| pts[i]).collect();
+    if c.len() != 4 {
+        return None;
+    }
+    let on_side = |p: ddc_geom::V3| {
+        (0..4).any(|i| {
+            let d = c[(i + 1) % 4] - c[i];
+            let t = ((p - c[i]).dot(d) / d.dot(d)).clamp(0.0, 1.0);
+            (p - c[i] - d * t).len() <= tol
+        })
+    };
+    // a flat arc of many short steps has no corners of its own, but leaves the side
+    if !ring.iter().all(|&p| on_side(p)) {
+        return None;
+    }
+    let (u, v) = (c[1] - c[0], c[3] - c[0]);
+    let even = (c[2] - c[1] - v).len() <= tol && ((c[2] - c[0]).len() - (c[3] - c[1]).len()).abs() <= tol;
+    even.then(|| (u.len().max(v.len()), u.len().min(v.len())))
+}
+
+/// Sides, longer first, of the smallest box around an outline that all but fills it: a rectangle
+/// with a small notch, a cut corner or rough corners.
+fn near_rect(ring: &[ddc_geom::V3]) -> Option<(f64, f64)> {
+    let n = ring.len();
+    let o = *ring.first()?;
+    let next = |i: usize| ring[(i + 1) % n];
+    let normal = (0..n).fold(ddc_geom::v3(0.0, 0.0, 0.0), |s, i| s + (ring[i] - o).cross(next(i) - o));
+    let area = normal.len() / 2.0;
+    if area.is_nan() || area <= 1e-9 {
+        return None;
+    }
+    let z = normal.normalized();
+    let span = |d: ddc_geom::V3| {
+        let (lo, hi) = ring.iter().map(|&p| (p - o).dot(d)).fold((f64::MAX, f64::MIN), |(l, h), x| (l.min(x), h.max(x)));
+        hi - lo
+    };
+    // one side of the smallest box lies along the outline; a long outline is sampled
+    let boxes = (0..n).step_by(n / 64 + 1).filter_map(|i| {
+        let e = next(i) - ring[i];
+        (e.len() > 1e-4).then(|| {
+            let u = e.normalized();
+            (span(u), span(z.cross(u)))
+        })
+    });
+    let (a, b) = boxes.min_by(|p, q| (p.0 * p.1).total_cmp(&(q.0 * q.1)))?;
+    (area >= 0.98 * a * b).then(|| (a.max(b), a.min(b)))
 }
 
 fn ring_len(r: &[(f64, f64)]) -> f64 {
@@ -2453,6 +2739,33 @@ fn local_polyline(c: &mut Ctx, ring: &[V2], loc: &dyn Fn(V2) -> (f64, f64)) -> u
     c.s.add("IFCPOLYLINE", &[list(&pts)])
 }
 
+/// A ring of the wall's elevation (u, z) as a closed polyline.
+fn elevation_ring(c: &mut Ctx, ring: &[(f64, f64)]) -> u32 {
+    let mut pts: Vec<u32> = ring.iter().map(|q| c.point2(q.0, q.1)).collect();
+    pts.push(pts[0]);
+    c.s.add("IFCPOLYLINE", &[list(&pts)])
+}
+
+/// An outline drawn in the wall's elevation, with its holes, extruded across y1 down to y0.
+fn elevation_prism(c: &mut Ctx, outer: &[(f64, f64)], holes: &[Vec<(f64, f64)>], y0: f64, y1: f64) -> u32 {
+    let outer = elevation_ring(c, outer);
+    let inner: Vec<u32> = holes.iter().map(|h| elevation_ring(c, h)).collect();
+    let prof = if inner.is_empty() {
+        c.s.add("IFCARBITRARYCLOSEDPROFILEDEF", &[s(".AREA."), s(NONE), r(outer)])
+    } else {
+        c.s.add(
+            "IFCARBITRARYPROFILEDEFWITHVOIDS",
+            &[s(".AREA."), s(NONE), r(outer), list(&inner)],
+        )
+    };
+    // local z (extrusion) = -y of the wall frame, local x = x, so local y = up
+    let o = c.point3(0.0, y1, 0.0);
+    let zd = c.s.add("IFCDIRECTION", &[reals(&[0.0, -1.0, 0.0])]);
+    let xd = c.s.add("IFCDIRECTION", &[reals(&[1.0, 0.0, 0.0])]);
+    let ax = c.s.add("IFCAXIS2PLACEMENT3D", &[r(o), r(zd), r(xd)]);
+    c.s.add("IFCEXTRUDEDAREASOLID", &[r(prof), r(ax), r(c.dir_z), real(y1 - y0)])
+}
+
 /// `body` over the plan `ring` less the prisms that reach it. The wall frame has its origin at
 /// `a` on the height `base`, its x along `d` and its y along `n`.
 fn carve<'a>(
@@ -2537,6 +2850,15 @@ fn swept(c: &mut Ctx, g: &Geo, prof: u32, dir: u32, depth: f64) -> u32 {
         "IFCPRODUCTDEFINITIONSHAPE",
         &[s(NONE), s(NONE), list(&[body])],
     )
+}
+
+/// The file the slab came from states one of these thicknesses as its `Depth`.
+fn states_thickness_as_depth(sql: &rusqlite::Connection, id: i64, thick: [f64; 2]) -> Result<bool, String> {
+    const Q: &str = "SELECT EXISTS(SELECT 1 FROM prop WHERE kind='slab' AND ref=?1
+        AND key IN ('Qto_SlabBaseQuantities.Depth','BaseQuantities.Depth')
+        AND MIN(ABS(value-?2),ABS(value-?3))<=0.001)";
+    let mut st = sql.prepare_cached(Q).or_else(db)?;
+    st.query_row((id, thick[0], thick[1]), |x| x.get(0)).or_else(db)
 }
 
 /// Slabs of a level: one extrusion down from the top face, layer set usage along -Z.
@@ -2652,18 +2974,38 @@ fn slabs(
         let q = model.slab_quantities(id).map_err(|e| e.to_string())?;
         let net_area = q.first().map_or(0.0, |l| l.area);
         let surface = q.first().map_or(0.0, |l| l.surface_area);
-        let net_vol: f64 = q.iter().map(|l| l.volume).sum();
+        let takeoff: f64 = q.iter().map(|l| l.volume).sum();
+        let loose = c.loose.get(&("slab", id)).copied().unwrap_or(0.0);
+        let net_vol = takeoff + loose;
         let gross = ring_area(&rings[0]);
-        let ql = [
-            ("Width", 0, total),
-            ("Length", 0, ring_extent(&rings[0])),
+        // the set gives Length and Depth to rectangular slabs only, measured on the face, not in plan
+        let face: Vec<ddc_geom::V3> = rings[0]
+            .iter()
+            .map(|&(x, y)| ddc_geom::v3(x, y, slope.as_ref().map_or(0.0, |pl| pl.rise(v2(x, y)))))
+            .collect();
+        // `total` of a sloped slab is upright, a file may state the thickness square to the face
+        let square = slope.as_ref().map_or(total, |pl| total / (1.0 + pl.gx * pl.gx + pl.gy * pl.gy).sqrt());
+        let thick_depth = states_thickness_as_depth(sql, id, [total, square])?;
+        if thick_depth {
+            c.thick_depths.insert(id);
+        }
+        let sides = if shaped || thick_depth { None } else { rect_sides(&face) };
+        if let (None, Some(near)) = (sides, near_rect(&face)) {
+            c.near_rects.insert(("slab".to_string(), id), near);
+        }
+        let mut ql = vec![("Width", 0, total)];
+        if let Some((long, short)) = sides {
+            ql.extend([("Length", 0, long), ("Depth", 0, short)]);
+        }
+        ql.extend([
             ("Perimeter", 0, ring_len(&rings[0])),
             ("GrossArea", 1, gross),
             ("NetArea", 1, net_area),
             ("GrossVolume", 2, gross * total),
             ("NetVolume", 2, net_vol),
-        ];
+        ]);
         qto(c, g, "slab-qto", id, "Qto_SlabBaseQuantities", slab, &ql);
+        takeoff_volume(c, ("takeoff-slab", id), slab, g.units[2], loose, takeoff);
         // plan (projected) area above; the sloped top/bottom face area as its own quantity
         let sl = [("PlanArea", 1, net_area), ("SurfaceArea", 1, surface)];
         qto(
@@ -2916,10 +3258,12 @@ fn curtain_walls(
             &[s(NONE), r(cpl), r(pds), s(NONE), s(NONE)],
         );
         let mut parts = vec![];
-        for (cell, panel) in l.layout.cells.iter().zip(&l.panels) {
-            if panel.kind == PanelKind::Empty {
+        let (whole, taken) = l.joined();
+        for (k, (cell, panel)) in l.layout.cells.iter().zip(&l.panels).enumerate() {
+            if panel.kind == PanelKind::Empty || taken.contains(&k) {
                 continue;
             }
+            let cell = whole.get(&k).unwrap_or(cell);
             // GlobalId from (wall, cell i, j): stable across exports, no id arithmetic overlap
             let cell_kind = |kind: &str| format!("{kind}:{}:{}", cell.i, cell.j);
             let along = cell.net[1] - cell.net[0];
@@ -2981,6 +3325,12 @@ fn curtain_walls(
                     } else {
                         ("IFCWINDOW", "curtain-window", ".WINDOW.")
                     };
+                    // an L-shaped door is written cell by cell: the tag holds its parts together
+                    let tag = l.merged.iter().find(|g| g.contains(&k) && !whole.contains_key(&g[0]));
+                    let tag = tag.map_or_else(
+                        || NONE.to_string(),
+                        |g| text(&format!("{MERGED_TAG}{}:{}", l.layout.cells[g[0]].i, l.layout.cells[g[0]].j)),
+                    );
                     c.rooted(
                         ty,
                         &cell_kind(kind),
@@ -2990,7 +3340,7 @@ fn curtain_walls(
                             s(NONE),
                             r(ppl),
                             r(pds),
-                            s(NONE),
+                            tag,
                             real(h),
                             real(w),
                             s(pre),
@@ -3158,6 +3508,7 @@ fn spaces(
     let bounds = model.room_boundaries_on_level(level).map_err(|e| e.to_string())?;
     drop(sp_bounds);
     let under = model.room_bodies(level).map_err(|e| e.to_string())?;
+    let gross = model.room_gross_areas(level).map_err(|e| e.to_string())?;
     let mut out = vec![];
     for (id, name, number, px, py, h) in rows {
         let q = model.room_quantities(id).map_err(|e| e.to_string())?;
@@ -3199,12 +3550,13 @@ fn spaces(
         );
         let mut ql = vec![("Height", 0, h)];
         if let Some(q) = q {
+            let (area, volume) = gross.get(&id).map_or((q.area, q.volume), |&a| (a, q.volume * a / q.area));
             ql.extend([
                 ("GrossPerimeter", 0, q.perimeter),
                 ("NetPerimeter", 0, q.perimeter),
-                ("GrossFloorArea", 1, q.area),
+                ("GrossFloorArea", 1, area),
                 ("NetFloorArea", 1, q.area),
-                ("GrossVolume", 2, q.volume),
+                ("GrossVolume", 2, volume),
                 ("NetVolume", 2, q.volume),
             ]);
             c.room_rings.insert(id, q.rings);
@@ -3587,6 +3939,45 @@ mod tests {
                 .any(|l| l.contains("IFCQUANTITYAREA('Area'") && l.contains(&area[..6])),
             "{area}"
         );
+    }
+
+    #[test]
+    fn a_curtain_door_over_two_cells_is_one_ifc_door() {
+        use ddc_model::{CurtainSpec, GridLines, MullionSection, PanelKind, PanelSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let sec = MullionSection::Rect { w: 0.05, d: 0.15 };
+        let cw = m
+            .add_curtain_wall(&CurtainSpec {
+                level: lv,
+                name: "Front".into(),
+                a: (0.0, 0.0),
+                b: (6.0, 0.0),
+                bulge: 0.0,
+                base_offset: 0.0,
+                height: 3.0,
+                u: GridLines::Spacing(2.0),
+                v: GridLines::Spacing(1.5),
+                interior: sec,
+                border: sec,
+                lines: Default::default(),
+                top: vec![],
+            })
+            .unwrap();
+        let door = PanelSpec { kind: PanelKind::Door, name: "Door".into(), swing_side: false, swing_hinge: false };
+        m.set_curtain_panel(cw, 1, 0, &door).unwrap();
+        let mut e = ddc_geom::curtain_edit::CurtainEdit::new(
+            vec![0.0, 2.0, 4.0, 6.0],
+            vec![0.0, 1.5, 3.0],
+            sec,
+            sec,
+        );
+        e.remove_segment((false, 1, 1)).unwrap();
+        e.set_panel((1, 0), ddc_geom::curtain_edit::PanelType::Door).unwrap();
+        m.save_curtain_edit(cw, &e).unwrap();
+        let t = export_ifc(&m).unwrap();
+        assert_eq!(count(&t, "IFCDOOR"), 1);
+        assert_eq!(count(&t, "IFCPLATE"), 4);
     }
 
     #[test]
@@ -4019,6 +4410,50 @@ mod tests {
 
 
     #[test]
+    fn a_wall_outline_with_a_niche_is_extruded_across_and_a_mitred_one_is_cut() {
+        use ddc_geom::sketch::ElevationProfile;
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = m.add_wall_type("t", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+        let wall = |m: &mut Model, a, b| {
+            m.add_wall(&WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+                .unwrap()
+        };
+        let w = wall(&mut m, (0.0, 0.0), (6.0, 0.0));
+        let outline = ElevationProfile {
+            outer: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 1.0), (5.0, 1.0), (5.0, 2.0), (6.0, 2.0), (6.0, 3.0), (0.0, 3.0)],
+            holes: vec![],
+        };
+        m.set_wall_profile(w, Some(&outline)).unwrap();
+        let t = export_ifc(&m).unwrap();
+        assert!(!t.contains("IFCBOOLEANRESULT("), "the outline itself, nothing to clip or cut");
+        // a corner mitres the end: the niche is taken out of the body as built
+        wall(&mut m, (6.0, 0.0), (6.0, 4.0));
+        let t = export_ifc(&m).unwrap();
+        assert!(t.contains(".DIFFERENCE."));
+    }
+
+    #[test]
+    fn a_reimport_does_not_bend_a_wall_with_a_niche() {
+        use ddc_geom::sketch::ElevationProfile;
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = m.add_wall_type("t", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+        let w = m
+            .add_wall(&WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+            .unwrap();
+        let mut n = Model::open(":memory:").unwrap();
+        crate::ifc::import_ifc(&mut n, export_ifc(&m).unwrap().as_bytes()).unwrap();
+        let there: i64 = n.sql().query_row("SELECT min(id) FROM wall", [], |x| x.get(0)).unwrap();
+        let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 1.0), (5.0, 1.0), (5.0, 2.0), (6.0, 2.0), (6.0, 3.0), (0.0, 3.0)];
+        n.set_wall_profile(there, Some(&ElevationProfile { outer, holes: vec![] })).unwrap();
+        m.set_wall_bulge(w, 0.3).unwrap();
+        let rep = crate::ifc::import_ifc(&mut n, export_ifc(&m).unwrap().as_bytes()).unwrap();
+        assert_eq!(n.wall_bulge(there).unwrap(), 0.0);
+        assert!(rep.warnings.iter().any(|x| x.contains("kept straight")), "{:?}", rep.warnings);
+    }
+
+    #[test]
     fn walls_under_a_roof_are_clipped_bodies_without_a_full_height_box() {
         use ddc_model::{RoofKind, RoofSpec};
         let mut m = Model::open(":memory:").unwrap();
@@ -4345,5 +4780,88 @@ mod tests {
             .collect();
         assert!(written.iter().any(|v| (v - q).abs() < 1e-4), "schedule {q}, IFC {written:?}");
         assert!((body - q).abs() < 1e-3 * q, "schedule {q}, body {body}");
+    }
+
+    /// Layered straight walls that run into a round wall from inside, from outside and at an
+    /// angle: the file is written, their ends are arcs and their volumes are the hand count.
+    #[test]
+    fn straight_walls_ending_on_a_round_wall_are_exported_with_arc_ends() {
+        let sets: [&[f64]; 2] = [&[0.2, 0.1, 0.02], &[0.3, 0.08]];
+        // radius of the round wall's axis, its thickness, the height of all walls
+        let (rad, tr, h) = (5.0f64, 0.38, 3.0);
+        for set in sets {
+            let mut m = Model::open(":memory:").unwrap();
+            let lv = m.add_level("L1", 0.0).unwrap();
+            let layers = |t: &[f64]| -> Vec<LayerSpec> {
+                t.iter().enumerate().map(|(k, t)| LayerSpec { material: format!("m{k}"), thickness: *t }).collect()
+            };
+            let round = m.add_wall_type("round", &layers(&[0.3, 0.08])).unwrap();
+            let stem = m.add_wall_type("stem", &layers(set)).unwrap();
+            let wall = |m: &mut Model, a: (f64, f64), b: (f64, f64), wall_type: i64| {
+                let spec = WallSpec { a, b, level: lv, base_offset: 0.0, height: h, wall_type, offset0: None };
+                m.add_wall(&spec).unwrap()
+            };
+            for (a, b) in [((rad, 0.0), (-rad, 0.0)), ((-rad, 0.0), (rad, 0.0))] {
+                let id = wall(&mut m, a, b, round);
+                m.set_wall_bulge(id, 1.0).unwrap();
+            }
+            let at = |deg: f64| (rad * deg.to_radians().cos(), rad * deg.to_radians().sin());
+            // (start, end on the round wall's axis, the start is inside the circle)
+            let stems = [((0.0, 2.0), at(90.0), true), ((0.0, -8.0), at(270.0), false), ((-1.0, 0.5), at(150.0), true)];
+            let width: f64 = set.iter().sum();
+            let mut hand = std::f64::consts::TAU * rad * tr * h;
+            for (a, b, inside) in stems {
+                wall(&mut m, a, b, stem);
+                let len = (b.0 - a.0).hypot(b.1 - a.1);
+                let d = ((b.0 - a.0) / len, (b.1 - a.1) / len);
+                // the circle's centre along and across the straight wall, from its start
+                let (u, v) = (-a.0 * d.0 - a.1 * d.1, a.0 * d.1 - a.1 * d.0);
+                let r = if inside { rad - tr / 2.0 } else { rad + tr / 2.0 };
+                // area under the face circle over [x0, x1] across the wall
+                let f = |x: f64| (x * (r * r - x * x).sqrt() + r * r * (x / r).asin()) / 2.0;
+                let under = f(width / 2.0 - v) - f(-width / 2.0 - v);
+                hand += h * if inside { u * width + under } else { u * width - under };
+            }
+            let (t, warnings) = export_ifc_with_warnings(&m).unwrap();
+            assert_eq!(count(&t, "IFCWALL"), 5);
+            assert!(warnings.iter().all(|w| !w.contains("joined")), "{warnings:?}");
+            // arcs in the body profiles: two per layer of a round wall, one per layer of a straight end
+            let line = |id: &str| t.lines().find(|l| l.starts_with(&format!("{id}="))).unwrap();
+            let arcs: usize = t
+                .lines()
+                .filter(|l| l.contains("=IFCARBITRARYCLOSEDPROFILEDEF("))
+                .map(|l| line(l.rsplit(',').next().unwrap().trim_end_matches(");")).matches("IFCARCINDEX").count())
+                .sum();
+            assert_eq!(arcs, 2 * 2 * 2 + 3 * set.len());
+            assert!((net_sum(&t) - hand).abs() < 1e-6, "{} vs {hand}", net_sum(&t));
+            check_step(&t).unwrap();
+            let rep = validate_ifc(t.as_bytes());
+            assert!(rep.is_clean(), "{:?}", rep.errors);
+            // a wall drawn over another one does not stop the file: it is written and named
+            wall(&mut m, (0.0, -8.0), at(270.0), stem);
+            let (t, warnings) = export_ifc_with_warnings(&m).unwrap();
+            assert_eq!(count(&t, "IFCWALL"), 6);
+            assert!(warnings.iter().any(|w| w.contains("joined") || w.contains("square ends")), "{warnings:?}");
+        }
+    }
+
+    /// A wall whose outline cannot be built (data written past the editor) does not stop the
+    /// file and is not dropped without a word: the export answer names it.
+    #[test]
+    fn a_wall_without_an_outline_is_named_and_the_rest_is_written() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = m.add_wall_type("w", &[LayerSpec { material: "m".into(), thickness: 0.2 }]).unwrap();
+        let mut ids = vec![];
+        for y in [0.0, 20.0] {
+            let spec = WallSpec { a: (0.0, y), b: (4.0, y), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+            ids.push(m.add_wall(&spec).unwrap());
+        }
+        m.sql().execute(&format!("UPDATE wall SET bx=ax, by=ay WHERE id={}", ids[1]), []).unwrap();
+        let (t, warnings) = export_ifc_with_warnings(&m).unwrap();
+        assert_eq!(count(&t, "IFCWALL"), 1);
+        let named = format!("wall {}: its outline cannot be built", ids[1]);
+        assert!(warnings.iter().any(|w| w.starts_with(&named)), "{warnings:?}");
+        assert!((net_sum(&t) - 4.0 * 0.2 * 3.0).abs() < 1e-6, "{}", net_sum(&t));
     }
 }

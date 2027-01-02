@@ -19,7 +19,7 @@
  "versions.confirm.body": "The project file is replaced by the version of {time} and opened again. The current file is kept as a version first, so restoring that one undoes this.",
  "versions.restored": "Version of {time} restored; the previous file is kept as a version",
  "versions.restore_failed": "The version could not be restored: {e}",
- "versions.not_found": "That version is no longer kept",
+ "versions.not_found": "That version is no longer kept. Pick another version.",
  "versions.list_failed": "The versions could not be read: {e}",
  "versions.pair": "{newer} compared with {older}",
  "versions.why.no_file": "No saved file yet: versions are kept from the first save on",

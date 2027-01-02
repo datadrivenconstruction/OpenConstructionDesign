@@ -1,7 +1,7 @@
 {
  "cmd.sketch.link_loop": "Elegir todo el bucle de muros",
  "cmd.sketch.link_unlink": "Desvincular borde del muro",
- "cmd.sketch.link_repick": "Volver a elegir el muro del borde",
+ "cmd.sketch.link_repick": "Cambiar muro del borde",
  "cmd.ctx.floor.link_unlink": "Desvincular bordes de muros",
  "cmd.ctx.floor.link_accept": "Aceptar bordes de muros borrados",
  "boundary_link.hint.loop": "Haga clic en un muro: el tramo cerrado de muros pasa a ser bordes vinculados",

@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "Parede {id}: camada {l}, peça {k}: {e}",
  "edit_status.diag.filler": "Preenchimento de junta: {e}",
  "edit_status.corner.pinned": "A parede #{id} está fixada: ficou no lugar e o canto está aberto",
+ "edit_status.corner.pinned_beam": "A viga #{id} está fixada: ficou no lugar e já não se apoia no que foi movido",
  "edit_status.corner.join_off": "A parede #{id} não pode unir-se aqui: ficou no lugar e o canto está aberto",
  "edit_status.corner.no_room": "A parede #{id} cortaria um elemento alojado ou desapareceria: ficou no lugar e o canto está aberto",
- "edit_status.corner.pinned_hosted": "A parede #{id} tem um elemento fixado: ficou no lugar e o canto está aberto"
+ "edit_status.corner.pinned_hosted": "A parede #{id} tem um elemento fixado: ficou no lugar e o canto está aberto",
+ "edit_status.corner.curved": "A parede #{id} não acompanha junto a uma parede curva: ficou no lugar e o canto está aberto",
+ "edit_status.corner.off_end": "Parede #{id}: a parede em que terminava já não chega até ela e a junção está aberta",
+ "cmd.edit.select_left": "Selecionar paredes com a junção aberta",
+ "edit_status.opening.above_top": "A abertura #{id} ultrapassa o topo da sua parede",
+ "edit_status.corner.grouped": "A parede #{id} pertence a um grupo: ficou no lugar e o canto está aberto",
+ "edit_status.corner.grouped_beam": "A viga #{id} pertence a um grupo: ficou no lugar e já não se apoia no que foi movido"
 }

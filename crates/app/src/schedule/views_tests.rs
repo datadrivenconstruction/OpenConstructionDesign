@@ -87,6 +87,91 @@ fn a_view_reopens_in_the_table_as_it_was_stored() {
     assert!(preset_of_def(&with_formula).is_none());
 }
 
+/// The room has walls of 6 000 mm and 4 000 mm. `>4 000,5`, typed where the comma is the decimal
+/// mark, leaves the two long ones in every language; the person sees the own mark again.
+#[test]
+fn a_view_stores_filter_numbers_every_language_reads_alike() {
+    use crate::units::{set_ui_decimal_mark, ui_decimal_mark, DecimalMark};
+    let before = ui_decimal_mark();
+    let mut e = room();
+    set_ui_decimal_mark(DecimalMark::Comma);
+    let tb = crate::schedule::build_in(&e, Cat::Walls, Lang::En);
+    let mut p = preset_of_def(&long_walls(&e)).unwrap();
+    p.filters = vec![("len".into(), ">4 000,5".into()), ("type".into(), "!=1,5".into())];
+    let rule = |when: &str| crate::schedule::paint::Rule { key: "len".into(), when: when.into(), ..Default::default() };
+    p.format = vec![rule("4 000,5..6 000,25")];
+    let def = def_of_preset(&p, &tb, "Long walls");
+    let d = create(&mut e, def).unwrap();
+    let stored = |n: usize| find(&e, &key(&d)).unwrap().filters[n].1.clone();
+    assert_eq!((stored(0), stored(1)), (">4000.5".to_string(), "!=1,5".to_string()), "words stay as typed");
+    assert_eq!(d.format[0].when, "4000.5..6000.25");
+    for (mark, shown) in [(DecimalMark::Comma, ">4000,5"), (DecimalMark::Point, ">4000.5")] {
+        set_ui_decimal_mark(mark);
+        let mut v = View::default();
+        v.lang = Lang::En;
+        v.apply_preset(&e, &preset_of_def(&d).unwrap());
+        v.sync(&e);
+        assert_eq!(v.ord.len(), 2, "{mark:?}");
+        // the tab lists its filters in the order of the columns
+        let filters = v.preset_of(Cat::Walls).filters;
+        assert_eq!(filters.iter().find(|f| f.0 == "len").map(|f| f.1.as_str()), Some(shown));
+        assert!(!v.tab_differs(&d), "{mark:?}: opened, not changed");
+    }
+    // a view stored as it was typed keeps its text and is not shown as changed
+    set_ui_decimal_mark(DecimalMark::Comma);
+    let old = MultiDef { id: 7, name: "Old".into(), filters: vec![("len".into(), ">4 000,5".into())], ..d.clone() };
+    multi::save(&mut e, std::slice::from_ref(&old)).unwrap();
+    create(&mut e, d.clone()).unwrap();
+    assert_eq!(find(&e, "sched:7"), Some(old.clone()));
+    let mut v = View::default();
+    v.lang = Lang::En;
+    v.apply_preset(&e, &preset_of_def(&old).unwrap());
+    v.sync(&e);
+    assert!(!v.tab_differs(&old));
+    set_ui_decimal_mark(before);
+}
+
+/// Walls of 6 000 mm and 4 000 mm in an open table: `>4000,5` leaves two and `>6,234` (6.234 mm)
+/// all four, also after the language took another decimal mark, on the tab shown and behind it.
+#[test]
+fn an_open_table_follows_the_decimal_mark() {
+    use crate::units::{set_ui_decimal_mark, ui_decimal_mark, DecimalMark};
+    let before = ui_decimal_mark();
+    let mut e = room();
+    set_ui_decimal_mark(DecimalMark::Point);
+    let rule = |when: &str| crate::schedule::paint::Rule { key: "len".into(), when: when.into(), ..Default::default() };
+    let (point, comma) = (DecimalMark::Point, DecimalMark::Comma);
+    for (stored, own, n) in [(">4000.5", ">4000,5", 2), (">6.234", ">6,234", 4)] {
+        let def = MultiDef { filters: vec![("len".into(), stored.into())], format: vec![rule(stored)], ..long_walls(&e) };
+        let d = create(&mut e, def).unwrap();
+        for (from, to) in [(comma, point), (point, comma)] {
+            for behind in [false, true] {
+                set_ui_decimal_mark(from);
+                let mut v = View::default();
+                v.lang = Lang::En;
+                v.apply_preset(&e, &preset_of_def(&d).unwrap());
+                v.sync(&e);
+                assert_eq!(v.ord.len(), n, "{stored} {from:?}");
+                if behind {
+                    v.cat = Cat::Doors;
+                    v.sync(&e);
+                }
+                set_ui_decimal_mark(to);
+                v.sync(&e);
+                v.cat = Cat::Walls;
+                v.sync(&e);
+                let p = v.preset_of(Cat::Walls);
+                let want = if to == point { stored } else { own };
+                assert_eq!((p.filters[0].1.as_str(), p.format[0].when.as_str()), (want, want));
+                assert_eq!(v.ord.len(), n, "{stored} {from:?} to {to:?}");
+                assert!(!v.tab_differs(&d), "{stored}: the language changed, not the view");
+                assert_eq!(v.tab_def("x").unwrap().filters[0].1, stored, "saved with the point");
+            }
+        }
+    }
+    set_ui_decimal_mark(before);
+}
+
 #[test]
 fn a_view_on_a_sheet_draws_its_columns_filter_sort_and_total() {
     let mut e = room();

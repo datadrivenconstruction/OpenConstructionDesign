@@ -85,6 +85,7 @@
  "wprof.err.outside": "Titik harus tetap di antara awal dan akhir dinding.",
  "wprof.err.few": "Garis luar memerlukan minimal tiga titik yang membentuk area.",
  "wprof.err.cross": "Garis luar berpotongan dengan dirinya sendiri. Pindahkan titik agar sisi-sisinya tidak bersilangan.",
+ "wprof.err.curved": "Ceruk belum dapat dipotong pada dinding lengkung. Hapus ceruk dari garis luar atau biarkan dinding tetap lurus.",
  "wprof.err.model": "Profil tidak diterapkan: {e}",
  "why.what": "Apa ini",
  "why.what.text": "{what}, nomor {id}.",

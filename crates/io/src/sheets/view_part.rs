@@ -5,7 +5,7 @@
 //! Read from the placements, so the references follow a renumbering.
 
 use ddc_model::view_parts::{of_crops, Part};
-use ddc_model::{Model, PlanView, ViewPrim, ViewRef, DSET_FIELD};
+use ddc_model::{Model, PlanView, ViewPrim, ViewRef, DSET_COPY, DSET_FIELD};
 
 use super::dset::mark_box;
 use super::mark_room::stem;
@@ -69,7 +69,10 @@ pub(super) fn placed(m: &Model) -> Result<Vec<PlacedPart>, SheetError> {
     /// The viewports of one view: id, crop, number.
     type Group = (ViewRef, Vec<(i64, [f64; 4], String)>);
     let mut views: Vec<Group> = vec![];
-    for (id, s) in m.sheets().map_err(me)? {
+    let mut sheets = m.sheets().map_err(me)?;
+    // sources first: the references name them, not the copies of their sheets
+    sheets.sort_by_key(|(_, s)| s.fields.contains_key(DSET_COPY));
+    for (id, s) in sheets {
         if !s.fields.contains_key(DSET_FIELD) || !super::set::of_building(&s) {
             continue;
         }
@@ -90,10 +93,20 @@ pub(super) fn placed(m: &Model) -> Result<Vec<PlacedPart>, SheetError> {
     }
     let mut out = vec![];
     for (_, on) in views {
-        let crops: Vec<[f64; 4]> = on.iter().map(|o| o.1).collect();
+        // one part for each crop: a copied sheet shows the part of its source
+        let (mut crops, mut refs): (Vec<[f64; 4]>, Vec<String>) = (vec![], vec![]);
+        let at: Vec<usize> = on
+            .iter()
+            .map(|o| {
+                crops.iter().position(|c| *c == o.1).unwrap_or_else(|| {
+                    crops.push(o.1);
+                    refs.push(o.2.clone());
+                    crops.len() - 1
+                })
+            })
+            .collect();
         let Some(parts) = of_crops(&crops) else { continue };
-        let refs: Vec<String> = on.iter().map(|o| o.2.clone()).collect();
-        out.extend(on.iter().enumerate().map(|(at, o)| PlacedPart { viewport: o.0, at, parts: parts.clone(), refs: refs.clone() }));
+        out.extend(on.iter().zip(at).map(|(o, at)| PlacedPart { viewport: o.0, at, parts: parts.clone(), refs: refs.clone() }));
     }
     Ok(out)
 }

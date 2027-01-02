@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "En cola tras el trabajo en curso: {n}",
- "import_queue.queue_full": "La cola está llena; {n} archivos no se añadieron",
+ "import_queue.queue_full": "La cola está llena; {n} archivos no se añadieron. Añada el resto cuando estos se hayan importado.",
  "import_queue.changed": "{name} se actualizó después de crear este proyecto. Se abrió el proyecto anterior.",
  "import_queue.import_again": "Importar de nuevo",
  "import_queue.kept": "La importación terminada se conserva",

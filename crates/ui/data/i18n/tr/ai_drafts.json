@@ -10,7 +10,7 @@
  "ai.kept.discard_tip": "Taslağı projenin yanındaki _archive klasörüne taşır. Hiçbir şey silinmez.",
  "ai.kept.discarded": "Saklanan taslak projenin yanındaki _archive klasörüne taşındı.",
  "ai.kept.merge_opened": "Saklanan taslak birleştirme penceresinde açık: orada kontrol edip tek geri alma adımı olarak uygulayın.",
- "ai.kept.not_applied": "Proje kapatılmadan önce uygulanmadı.",
+ "ai.kept.not_applied": "Proje kapatılmadan önce uygulanmadı. Yeniden sorun.",
  "ai.kept.request": "İstek: {text}",
  "ai.kept.stopped": "Turu şurada durdu: {what}.",
  "ai.kept.title": "Projeyle birlikte önceki bir oturumdan taslak saklandı: {items} öğe, {elements} değişiklik. {why}",

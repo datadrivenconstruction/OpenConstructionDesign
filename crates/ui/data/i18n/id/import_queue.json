@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "Antre di belakang tugas yang berjalan: {n}",
- "import_queue.queue_full": "Antrean penuh, {n} file tidak ditambahkan",
+ "import_queue.queue_full": "Antrean penuh, {n} file tidak ditambahkan. Tambahkan sisanya setelah ini diimpor.",
  "import_queue.changed": "{name} diperbarui setelah proyek ini dibuat. Membuka proyek sebelumnya.",
  "import_queue.import_again": "Impor ulang",
  "import_queue.kept": "Impor yang selesai disimpan",

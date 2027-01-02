@@ -55,7 +55,7 @@
  "dwg_add.scale": "縮尺",
  "dwg_add.scale_tip": "図面の縮尺: レイヤーに既存の文字がない場合、新しい文字はこの縮尺で用紙上 2.5 mm の高さになります",
  "dwg_add.add_text": "点に文字を追加",
- "dwg_add.radius": "半径, m",
+ "dwg_add.radius": "半径",
  "dwg_add.radius_hint": "クリック",
  "dwg_add.radius_tip": "半径を入力: 中心をクリックすると円を作成します。空欄の場合: 中心をクリックし、次に円周上の点をクリック",
  "dwg_add.add_circle": "点に円を追加",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "レイヤー {layer} に文字を追加しました",
  "dwg_add.st.circle_added": "レイヤー {layer} に円を追加しました",
  "dwg_add.st.arc_added": "レイヤー {layer} に円弧を追加しました",
- "dwg_add.length": "長さ、m",
+ "dwg_add.length": "長さ",
  "dwg_add.length_hint": "クリック",
  "dwg_add.length_tip": "長さを入力: クリックごとに方向が決まり、次の点は直前の点からちょうどこの距離に置かれます。空欄の場合: クリックした位置が点になります"
 }

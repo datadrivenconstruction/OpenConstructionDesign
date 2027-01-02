@@ -282,6 +282,12 @@ fn energy_file(r: Result<(String, ddc_io::energy::EnergyModel), String>, tmp: &P
     Ok(e.warnings)
 }
 
+/// The MTL `mtllib` of `out` names; the overwrite guard must look at the same file.
+fn obj_mtl(out: &Path) -> PathBuf {
+    let stem = out.file_stem().map_or_else(|| "materials".into(), |n| n.to_string_lossy());
+    out.with_file_name(ddc_io::obj::mtl_name(&stem))
+}
+
 /// Writes `fmt` of `m` to `out`; returns export warnings.
 pub fn write(m: &Model, fmt: Format, out: &Path, force: bool) -> Result<Vec<String>, String> {
     write_from(m, fmt, out, None, force)
@@ -296,7 +302,7 @@ pub fn write_from(
     source: Option<&Path>,
     force: bool,
 ) -> Result<Vec<String>, String> {
-    let mtl = out.with_extension("mtl");
+    let mtl = obj_mtl(out);
     let credit = ddc_io::site::web::export_credit(m);
     let credit_file = ddc_io::stl::credit_path(out);
     let companions: &[&Path] = match fmt {
@@ -349,8 +355,9 @@ pub fn write_from(
             }
             Format::Obj(u) | Format::ObjRebar(u) => {
                 let (set, warns) = MeshSet::from_model_with(m, matches!(fmt, Format::ObjRebar(_)))?;
-                let mtl = out.with_extension("mtl");
-                let mtl_name = mtl.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                // with --force too, the MTL of another OBJ is left alone
+                let mtl_name = ddc_io::obj::free_mtl_name(out);
+                let mtl = out.with_file_name(&mtl_name);
                 let o = ddc_io::obj::ObjOptions { units: u, y_up: true };
                 let (obj_text, mtl_text) = ddc_io::obj::write(&set, &mtl_name, o)?;
                 std::fs::write(&tmp, ddc_io::obj::credited(obj_text, &credit)).map_err(|e| e.to_string())?;
@@ -412,16 +419,15 @@ pub fn write_from(
             }
             Format::Svg => svg_sheets(m, out, &tmp, force),
             Format::Pdf => {
-                let (sheets, warns) = compose_sheets(m)?;
-                let ids: Vec<i64> = sheets.iter().map(|s| s.0).collect();
+                let ids: Vec<i64> = export_sheet_list(m)?.iter().map(|s| s.0).collect();
                 let mut index = ddc_io::sheets::SetIndex::of(m, &ids).map_err(|e| e.to_string())?;
-                let mut book = ddc_io::pdf::PdfBook::new(vec![]).map_err(|e| e.to_string())?;
-                for (id, _, s, page) in &sheets {
-                    index.add_page(&mut book, *id, page, &s.links).map_err(|e| e.to_string())?;
-                }
+                let file = std::io::BufWriter::new(std::fs::File::create(&tmp).map_err(|e| e.to_string())?);
+                let mut book = ddc_io::pdf::PdfBook::new(file).map_err(|e| e.to_string())?;
+                let warns = compose_each(m, |id, _, s, page| {
+                    index.add_page(&mut book, id, &page, &s.links).map_err(|e| e.to_string())
+                })?;
                 index.finish(&mut book);
-                let bytes = book.finish().map_err(|e| e.to_string())?;
-                std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
+                book.finish().map_err(|e| e.to_string())?.into_inner().map_err(|e| e.to_string())?;
                 Ok(warns)
             }
             Format::Dwg => {
@@ -536,6 +542,21 @@ pub fn parse_view(v: &str) -> Result<String, String> {
 
 pub fn is_sheet_format(f: Format) -> bool {
     matches!(f, Format::Svg | Format::Pdf | Format::Dwg)
+}
+
+/// Writes only the sheets with these numbers; a number no sheet has is an error.
+pub(crate) fn only_sheets(m: &Model, numbers: &[&str]) -> Result<(), String> {
+    let all = m.sheets().map_err(|e| e.to_string())?;
+    let mut ids = vec![];
+    for n in numbers {
+        let Some((id, _)) = all.iter().find(|s| s.1.number == *n) else {
+            let has: Vec<&str> = all.iter().map(|s| s.1.number.as_str()).collect();
+            return Err(format!("no sheet has the number {n}; the project has: {}", has.join(", ")));
+        };
+        ids.push(*id);
+    }
+    *VIEW_SHEETS.lock().map_err(|e| e.to_string())? = Some(ids);
+    Ok(())
 }
 
 /// Adds the plan sheets a sheet export needs to a private copy: the `--view` level, or one
@@ -653,27 +674,44 @@ fn sheet_editor(m: &Model) -> Result<ddc_app::editor::Editor, String> {
     Ok(ed)
 }
 
-#[cfg(feature = "ai")]
 fn compose_sheets(m: &Model) -> Result<Composed, String> {
+    let mut out = vec![];
+    let warns = compose_each(m, |id, def, drawing, page| {
+        out.push((id, def, drawing, page));
+        Ok(())
+    })?;
+    Ok((out, warns))
+}
+
+/// Every sheet composed and handed to `each` in turn; returns the warnings.
+#[cfg(feature = "ai")]
+fn compose_each(
+    m: &Model,
+    mut each: impl FnMut(i64, ddc_model::SheetDef, ddc_io::sheets::SheetDrawing, ddc_io::pdf::Sheet) -> Result<(), String>,
+) -> Result<Vec<String>, String> {
     let sheets = export_sheet_list(m)?;
     if sheets.is_empty() {
         return Err(NO_SHEET.into());
     }
     let ids: Vec<i64> = sheets.iter().map(|s| s.0).collect();
     let mut warns: Vec<String> = ddc_io::sheets::drawings_left_out(m).into_iter().collect();
-    let mut out = vec![];
-    for (&id, p) in ids.iter().zip(ddc_app::sheet_view::export_pages(&sheet_editor(m)?, &ids)?) {
+    let mut next = ids.iter();
+    ddc_app::sheet_view::export_pages_each(&sheet_editor(m)?, &ids, |p| {
+        let id = next.next().copied().unwrap_or_default();
         warns.extend(p.unfilled.iter().enumerate().map(|(i, w)| left_note(i < p.blank, &p.def.number, w)));
         warns.extend(p.warnings.iter().map(|w| format!("{}: {w}", p.def.number)));
         let page = p.page();
-        out.push((id, p.def, p.drawing, page));
-    }
-    Ok((out, warns))
+        each(id, p.def, p.drawing, page)
+    })?;
+    Ok(warns)
 }
 
 /// A build without the editor crate: English sheet words and no project schedules.
 #[cfg(not(feature = "ai"))]
-fn compose_sheets(m: &Model) -> Result<Composed, String> {
+fn compose_each(
+    m: &Model,
+    mut each: impl FnMut(i64, ddc_model::SheetDef, ddc_io::sheets::SheetDrawing, ddc_io::pdf::Sheet) -> Result<(), String>,
+) -> Result<Vec<String>, String> {
     use ddc_io::sheets::{Ctx, SheetRefs};
     let sheets = export_sheet_list(m)?;
     if sheets.is_empty() {
@@ -698,7 +736,6 @@ fn compose_sheets(m: &Model) -> Result<Composed, String> {
             .to_string()
     };
     let mut warns: Vec<String> = ddc_io::sheets::drawings_left_out(m).into_iter().collect();
-    let mut out = vec![];
     for (i, (id, def)) in sheets.iter().enumerate() {
         let ctx = Ctx {
             units: sheet_units(m),
@@ -712,9 +749,9 @@ fn compose_sheets(m: &Model) -> Result<Composed, String> {
         warns.extend(c.unfilled.iter().enumerate().map(|(i, w)| left_note(i < c.blank, &def.number, w)));
         warns.extend(c.warnings.iter().map(|w| format!("{}: {w}", def.number)));
         let page = c.drawing.to_pdf_sheet();
-        out.push((*id, def.clone(), c.drawing, page));
+        each(*id, def.clone(), c.drawing, page)?;
     }
-    Ok((out, warns))
+    Ok(warns)
 }
 
 /// Every sheet as SVG: the first to `first` (the temporary output), the others beside `out`

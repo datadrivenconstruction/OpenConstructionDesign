@@ -12,5 +12,6 @@
  "area_scheme.empty": "此标高还没有区域。请绘制第一个。",
  "hint.scheme_area.first": "区域轮廓的第一个点",
  "hint.scheme_area.pick": "在闭合墙体内点击以创建区域",
- "tool.scheme_area": "方案的区域"
+ "tool.scheme_area": "方案的区域",
+ "area_scheme.not_counted": "不计入（庭院、挑空）"
 }
