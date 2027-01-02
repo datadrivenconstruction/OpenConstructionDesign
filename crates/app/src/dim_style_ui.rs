@@ -4,6 +4,7 @@
 //! style is given to all of them at once, and a change of the style changes everything that wears
 //! it. Each choice is one undo step.
 
+use crate::fault::Said as _;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -68,7 +69,7 @@ fn read(ed: &Editor, dims: &[i64]) -> Result<Seen, ddc_model::Error> {
 
 fn run(ed: &mut Editor, f: impl Fn(&mut ddc_model::Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static) {
     if let Err(e) = ed.run_op(OpFn(Arc::new(f))) {
-        ed.say(Severity::Refusal, crate::tr("dims.err", &[("e", &e.to_string())]));
+        ed.say(Severity::Refusal, crate::tr("dims.err", &[("e", &e.in_words())]));
     }
 }
 
@@ -140,7 +141,7 @@ pub(crate) fn now_row(ui: &mut egui::Ui, th: &ddc_ui::theme::Theme, ed: &mut Edi
         // the bar scrolls sideways, so the closed list takes the width its text needs
         let shown = words.get(was).copied().unwrap_or("");
         let w = ddc_ui::widgets::field::dropdown_want(ui, th, &[shown], ddc_ui::sem::control::DROPDOWN_W);
-        ddc_ui::widgets::field::dropdown(ui, th, "opt.dim_style", &mut at, &words, Some(w)).on_hover_text(t("dim_style.now_tip"));
+        ddc_ui::widgets::field::in_row_named(&t("dim_style.now"), || ddc_ui::widgets::field::dropdown(ui, th, "opt.dim_style", &mut at, &words, Some(w))).on_hover_text(t("dim_style.now_tip"));
     });
     if at != was {
         let c = items.get(at).and_then(|i| i.0);
@@ -208,9 +209,8 @@ fn ask_delete(ui: &mut egui::Ui, shown: Option<&DimStyle>, users: (usize, usize,
 }
 
 fn dim_block(ui: &mut egui::Ui, ed: &mut Editor, seen: &Seen) {
-    if !ui_kit::heading(ui, &t("dim_style.title")) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section(ui, &t("dim_style.title")) else { return };
+    let ui = rows_ui.ui();
     let items = choices(&seen.dim_styles);
     let shown = one(&seen.dim_worn).and_then(|i| seen.dim_styles.iter().find(|s| s.id == i));
     let mut edit = shown.cloned();
@@ -311,9 +311,8 @@ fn color_row(ui: &mut egui::Ui, salt: egui::Id, s: &mut DimStyle) {
 }
 
 fn text_block(ui: &mut egui::Ui, ed: &mut Editor, seen: &Seen) {
-    if !ui_kit::heading(ui, &t("dim_style.text_title")) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section(ui, &t("dim_style.text_title")) else { return };
+    let ui = rows_ui.ui();
     let mut items = vec![(None, t("annot_text.style.default"))];
     items.extend(seen.text_styles.iter().map(|s| (Some(s.id), crate::annot_text::text_style_label(s))));
     let shown = one(&seen.text_worn).and_then(|i| seen.text_styles.iter().find(|s| s.id == i));

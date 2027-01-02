@@ -3,6 +3,7 @@
  "cmd.mgr.link_reload": "Recargar vínculos",
  "links.title": "Modelos vinculados",
  "links.readonly": "Solo lectura: los elementos vinculados no se pueden editar y nunca se escriben en el modelo.",
+ "links.not_here": "Este elemento está en un archivo vinculado y no se cambia aquí. Cámbielo en ese archivo, guárdelo y elija «{cmd}».",
  "links.format_bad": "Formato no compatible: use un archivo .rvt o .ifc",
  "links.empty": "Todavía no hay modelos vinculados",
  "links.empty_hint": "Un vínculo muestra otro archivo .rvt o .ifc en esta vista como referencia de solo lectura.",

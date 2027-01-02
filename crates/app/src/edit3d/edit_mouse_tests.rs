@@ -6,12 +6,12 @@
 use super::*;
 
 impl Rig {
-    fn flat_look(&mut self) {
+    pub(super) fn flat_look(&mut self) {
         self.a.view.camera.pitch = 0.45;
         self.settle();
     }
 
-    fn drag(&mut self, from: Pos2, to: Pos2) {
+    pub(super) fn drag(&mut self, from: Pos2, to: Pos2) {
         self.frame(vec![Event::PointerMoved(from)]);
         self.mouse(from, true);
         for k in 1..=8 {
@@ -22,14 +22,14 @@ impl Rig {
     }
 
     /// A click past the double-click time of the last one.
-    fn lone_click(&mut self, p: [f64; 3]) {
+    pub(super) fn lone_click(&mut self, p: [f64; 3]) {
         for _ in 0..30 {
             self.frame(vec![]);
         }
         self.click(p);
     }
 
-    fn slab(&mut self, offset: f64) {
+    pub(super) fn slab(&mut self, offset: f64) {
         let level = self.a.ed.level;
         let m = &mut self.a.ed.model;
         let slab_type = m.default_slab_type().unwrap().0;
@@ -39,7 +39,7 @@ impl Rig {
         self.settle();
     }
 
-    fn raised(&mut self, z: f32, tool: Tool) {
+    pub(super) fn raised(&mut self, z: f32, tool: Tool) {
         let (level, elev) = (self.a.ed.level, self.a.ed.scene_elevation());
         let e = &mut self.a.view.e3;
         (e.plane, e.plane_user, e.plane_elev) = (WorkPlane::level(level, z), true, elev);
@@ -47,18 +47,18 @@ impl Rig {
         self.settle();
     }
 
-    fn ctrl_z(&mut self) {
+    pub(super) fn ctrl_z(&mut self) {
         let modifiers = egui::Modifiers::COMMAND;
         self.frame(vec![Event::Key { key: Key::Z, physical_key: Some(Key::Z), pressed: true, repeat: false, modifiers }]);
         self.settle();
     }
 
-    fn half(&self) -> f64 {
+    pub(super) fn half(&self) -> f64 {
         self.a.ed.current_type().unwrap().thickness() / 2.0
     }
 }
 
-fn near(a: f64, b: f64, tol: f64) -> bool {
+pub(super) fn near(a: f64, b: f64, tol: f64) -> bool {
     (a - b).abs() <= tol
 }
 
@@ -289,7 +289,7 @@ fn a_chain_drawn_in_3d_is_the_chain_drawn_in_the_plan() {
     assert!(a.len() == b.len() && a.iter().flatten().zip(b.iter().flatten()).all(|(x, y)| near(*x, *y, 0.02)), "{a:?} {b:?}");
 }
 
-fn body_box(r: &Rig, t: Target) -> Aabb {
+pub(super) fn body_box(r: &Rig, t: Target) -> Aabb {
     let b = r.a.view.e3.bodies.as_ref().expect("bodies");
     b.list[b.of(t).expect("a body")].aabb
 }
@@ -365,4 +365,87 @@ fn a_corner_is_taken_from_just_outside_the_wall() {
     let s = r.a.view.e3.snap.expect("a snap");
     assert_eq!(s.kind, SnapKind::Vertex, "{s:?}");
     assert!((s.p.x - 4.0).abs() < 1e-3 && near(f64::from(s.p.z), h, 1e-3), "{s:?}");
+}
+
+/// A chain goes on over a change of level: its first point stays where it was clicked.
+#[test]
+fn a_chain_measured_over_two_levels_has_the_height_between_them() {
+    let mut r = Rig::new(&[]);
+    let up = r.a.ed.model.add_level("Up", 3.0).unwrap();
+    r.a.ed.reload().unwrap();
+    r.a.view.e3.set_tool(Tool::Measure);
+    r.a.view.e3.ms.mode = measure_saved::Mode::Chain;
+    r.settle();
+    r.lone_click([1.0, 1.0, 0.0]);
+    assert_eq!(r.a.view.e3.measure.pts.len(), 1);
+    r.a.ed.set_level(up);
+    r.settle();
+    r.lone_click([1.0, 1.0, 3.0]);
+    let p = r.a.view.e3.measure.pts.clone();
+    assert_eq!(p.len(), 2, "{p:?}");
+    let s = ddc_view::chain::seg(p[0], p[1]);
+    assert!((s.d.z - 3.0).abs() < 1e-3 && s.len >= 2.999, "{s:?}");
+}
+
+/// The corners of a floor on a raised plane stay on that plane.
+#[test]
+fn points_on_a_raised_plane_keep_their_height_over_a_change_of_level() {
+    let mut r = Rig::new(&[]);
+    let up = r.a.ed.model.add_level("Up", 3.0).unwrap();
+    r.a.ed.reload().unwrap();
+    r.raised(1.0, Tool::Create(create::Kind::Floor));
+    r.lone_click([0.0, 0.0, 1.0]);
+    let z = |r: &Rig| r.a.view.e3.create.as_ref().and_then(|c| c.pts.first()).map(|p| p.z);
+    assert!(z(&r).is_some_and(|z| (z - 1.0).abs() < 1e-3), "{:?}", z(&r));
+    r.a.ed.set_level(up);
+    r.settle();
+    assert!((r.a.view.e3.plane.origin.z + 2.0).abs() < 1e-3);
+    assert!(z(&r).is_some_and(|z| (z + 2.0).abs() < 1e-3), "{:?}", z(&r));
+}
+
+/// 3D: a double click on a wall opens its group, the height arrow changes the wall, Finish changes
+/// the other place.
+#[test]
+fn a_double_click_in_3d_opens_the_group_and_finish_updates_the_other_place() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let (w, level) = (r.walls()[0], r.a.ed.level);
+    let (group, inst) = r.a.ed.model.group_create("Bay", &[("wall", w)]).unwrap();
+    r.a.ed.model.group_place(group, level, 2.0, 6.0).unwrap();
+    r.a.ed.model.guard_groups(true);
+    r.a.ed.reload().unwrap();
+    r.settle();
+    r.flat_look();
+    let h = r.a.ed.walls[0].height;
+    let at = r.screen([1.0, 0.0, h]);
+    r.frame(vec![Event::PointerMoved(at)]);
+    for _ in 0..2 {
+        r.mouse(at, true);
+        r.mouse(at, false);
+    }
+    assert_eq!(r.a.ed.selection, vec![Sel::Wall(w)]);
+    let cmd = crate::edit_here::take(&r.ctx);
+    assert_eq!(cmd, Some("mod.group_edit"));
+    assert!(r.a.run(cmd.unwrap()));
+    assert_eq!(r.a.ed.model.edited_group(), Some(inst));
+    for _ in 0..30 {
+        r.frame(vec![]);
+    }
+    r.a.view.e3.gizmo = false;
+    r.pick(Target::new(Cat::Wall, w));
+    let (from, to) = (r.screen([2.0, 0.0, h]), r.screen([2.0, 0.0, h + 1.0]));
+    r.drag(from, to);
+    let heights = |r: &Rig| -> Vec<f64> { r.a.ed.walls.iter().map(|w| w.height).collect() };
+    let now = heights(&r);
+    assert!(near(now[0], h + 1.0, 0.11) && near(now[1], h, 1e-9), "{now:?} {}", r.status());
+    assert!(r.a.run("mod.group_finish"));
+    let now = heights(&r);
+    assert!(near(now[0], h + 1.0, 0.11) && near(now[1], now[0], 1e-9), "{now:?} {}", r.status());
+    // a click on the ground opens nothing
+    let empty = r.screen([-6.0, -6.0, 0.0]);
+    r.frame(vec![Event::PointerMoved(empty)]);
+    for _ in 0..2 {
+        r.mouse(empty, true);
+        r.mouse(empty, false);
+    }
+    assert_eq!(crate::edit_here::take(&r.ctx), None);
 }

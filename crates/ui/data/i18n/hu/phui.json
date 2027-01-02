@@ -5,7 +5,7 @@
  "phui.current": "Aktuális",
  "phui.current_tip": "Az új elemek fázisa",
  "phui.delete_tip": "Törlés: az elemek a szomszédos fázisba kerülnek",
- "phui.delete_last": "Az utolsó fázis nem törölhető",
+ "phui.delete_last": "Az utolsó fázis nem törölhető. Előbb adjon hozzá egy másik fázist.",
  "phui.new_hint": "Új fázis",
  "phui.name_needed": "Adj meg egy fázisnevet",
  "phui.add": "Hozzáadás",

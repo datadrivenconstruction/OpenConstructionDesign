@@ -7,7 +7,7 @@
  "ai.kept.merge_opened": "El borrador guardado está abierto en la ventana de fusión: revíselo allí y aplíquelo como un solo paso de deshacer.",
  "ai.kept.discarded": "El borrador guardado se movió a la carpeta _archive junto al proyecto.",
  "ai.kept.stopped": "Su turno se detuvo en {what}.",
- "ai.kept.not_applied": "No se aplicó antes de cerrar el proyecto.",
+ "ai.kept.not_applied": "No se aplicó antes de cerrar el proyecto. Vuelva a preguntar.",
  "ai.kept.title": "Se guardó con el proyecto un borrador de una sesión anterior: {items} elementos del plan, {elements} cambios. {why}",
  "ai.kept.request": "Petición: {text}",
  "ai.kept.apply": "Revisar y aplicar",

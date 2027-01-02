@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Näita ruume 3D-s",
  "plan.hud.axes_tip": "Hoia {key} all, et näidata telgi täisjoontena",
  "status.axes_full.on": "Telgede täisjooned sisse lülitatud",
- "status.axes_full.off": "Telgede täisjooned välja lülitatud"
+ "status.axes_full.off": "Telgede täisjooned välja lülitatud",
+ "status.snaps.on": "Objektihaake sisse lülitatud",
+ "status.snaps.off": "Objektihaake välja lülitatud"
 }

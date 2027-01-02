@@ -55,7 +55,7 @@
  "dwg_add.scale": "Escala",
  "dwg_add.scale_tip": "Escala do desenho: um novo texto tem 2,5 mm de altura no papel a esta escala, exceto se a camada já tiver textos",
  "dwg_add.add_text": "Adicionar texto no ponto",
- "dwg_add.radius": "Raio, m",
+ "dwg_add.radius": "Raio",
  "dwg_add.radius_hint": "clique",
  "dwg_add.radius_tip": "Raio introduzido: um clique no centro cria o círculo. Vazio: clique no centro e depois num ponto da circunferência",
  "dwg_add.add_circle": "Adicionar círculo no ponto",

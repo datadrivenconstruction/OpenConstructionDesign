@@ -209,6 +209,93 @@ def work_survives_a_reload(p):
     return ok and p.alive(), [f"walls {all_}, 3 cut, after reload {fresh}, opened {again}", f"copies {n}, then {len(own)}", f"asked {asked}", *p.errs]
 
 
+PUT_NEWER = """() => new Promise((yes, no) => { const r = indexedDB.open("ddc-editor-work"); r.onerror = no;
+    r.onsuccess = () => { const d = r.result, t = d.transaction(["heads", "parts"], "readwrite");
+        t.objectStore("heads").put(JSON.stringify({ v: 2, session: "next", at: 1 }), "next/1");
+        t.objectStore("parts").put(new Uint8Array(3).fill(7), "next/1/000000");
+        t.objectStore("parts").put(new Uint8Array(3).fill(7), "cut/1/000000");
+        t.oncomplete = () => { d.close(); yes(); }; }; })"""
+PART_KEYS = """() => new Promise((yes) => { const r = indexedDB.open("ddc-editor-work");
+    r.onsuccess = () => { const d = r.result, q = d.transaction("parts").objectStore("parts").getAllKeys();
+        q.onsuccess = () => { d.close(); yes(q.result); }; }; })"""
+
+
+def a_copy_of_a_newer_page_stays(p):
+    p.g.evaluate(PUT_NEWER)
+    p.g.reload()
+    p.started()
+    p.g.wait_for_timeout(3000)
+    heads, parts = [h["session"] for h in p.g.evaluate(KEPT)], p.g.evaluate(PART_KEYS)
+    return heads == ["next"] and parts == ["next/1/000000"] and p.alive(), [f"heads {heads}, parts {parts}", *p.errs]
+
+
+PUT_ODD = """() => new Promise((yes, no) => { const r = indexedDB.open("ddc-editor-work"); r.onerror = no;
+    r.onsuccess = () => { const d = r.result, t = d.transaction(["heads", "parts"], "readwrite");
+        t.objectStore("heads").put(JSON.stringify({ session: "odd" }), "odd/1");
+        t.objectStore("parts").put(new Uint8Array(3).fill(7), "odd/1/000000");
+        t.oncomplete = () => { d.close(); yes(); }; }; })"""
+
+
+def an_unreadable_copy_is_downloaded_and_asked_about_once(p):
+    p.g.evaluate(PUT_ODD)
+    p.g.reload()
+    p.started()
+    p.g.wait_for_timeout(3000)
+    with p.g.expect_download(timeout=20_000) as d:
+        p.g.keyboard.press("Enter")
+    got = pathlib.Path(d.value.path()).read_bytes()
+    p.g.reload()
+    p.started()
+    p.g.wait_for_timeout(3000)
+    # an open question would hold back the copies of this page
+    p.edit()
+    p.later(MINUTES)
+    n = len(copies(p, lambda g: len(g) == 2))
+    parts = p.g.evaluate(PART_KEYS)
+    told = p.g.evaluate('Object.keys(localStorage).filter(k => k.startsWith("ddc-editor-work:told:"))')
+    return told == ["ddc-editor-work:told:odd/1"] and got == b"\x07\x07\x07" and n == 2 and "odd/1/000000" in parts and p.alive(), [f"file {got}, heads {n}", *p.errs]
+
+
+def copies_nobody_can_open_go_after_the_answer(p):
+    p.g.evaluate(PUT_NEWER)
+    p.g.evaluate(PUT_ODD)
+    p.g.evaluate("""() => { const t = String(Date.now() - 31 * 86400e3);
+        localStorage.setItem("ddc-editor-work:left:next/1", t); localStorage.setItem("ddc-editor-work:told:odd/1", t); }""")
+    p.g.reload()
+    p.started()
+    p.g.wait_for_timeout(3000)
+    heads, parts = p.g.evaluate(KEPT), p.g.evaluate(PART_KEYS)
+    return not heads and not parts and p.alive(), [f"heads {heads}, parts {parts}", *p.errs]
+
+
+PUT_FULL = """() => new Promise((yes, no) => { const r = indexedDB.open("ddc-editor-work"); r.onerror = no;
+    r.onsuccess = () => { const d = r.result, t = d.transaction(["heads", "parts"], "readwrite"), at = Date.now() - 3600e3;
+        for (const session of ["done", "mine"]) {
+            const key = session + "/" + String(at).padStart(15, "0");
+            t.objectStore("heads").put(JSON.stringify({ v: 1, session, at, parts: 1, bytes: 1e9, when: "12:00", name: null }), key);
+            t.objectStore("parts").put(new Uint8Array(3).fill(7), key + "/000000");
+            if (session === "done") localStorage.setItem("ddc-editor-work:got:" + key, String(at));
+        }
+        t.oncomplete = () => { d.close(); window.FULL = "done/" + String(at).padStart(15, "0") + "/000000"; yes(); }; }; })"""
+
+
+def a_full_storage_gives_up_downloaded_work_only(p):
+    p.g.evaluate(PUT_FULL)
+    p.edit()
+    p.later(MINUTES)
+    got = {h["session"] for h in copies(p, lambda g: "done" not in [h["session"] for h in g] and len(g) > 1)}
+    return "mine" in got and "done" not in got and len(got) == 2 and p.alive(), [f"sessions {sorted(got)}", *p.errs]
+
+
+a_full_storage_gives_up_downloaded_work_only.script = """{ const put = IDBObjectStore.prototype.put, del = IDBObjectStore.prototype.delete;
+    IDBObjectStore.prototype.put = function (...a) {
+        if (window.FULL && this.name === "parts") throw new DOMException("full", "QuotaExceededError");
+        return put.apply(this, a); };
+    IDBObjectStore.prototype.delete = function (r) {
+        if (window.FULL && this.name === "parts" && r.includes(window.FULL)) window.FULL = null;
+        return del.call(this, r); }; }"""
+
+
 def a_late_sample_does_not_replace_the_work(p):
     sample = "ED.load_model(window.SAMPLE)"
     all_ = walls(p)
@@ -300,6 +387,19 @@ def no_storage(p):
     return ok and p.asked == ["beforeunload"] and p.alive(), [f"asked {p.asked}", *p.errs]
 
 
+def a_copy_is_enough_without_persistent_storage(p):
+    p.g.mouse.click(700, 860)
+    p.edit()
+    p.later(MINUTES)
+    n = len(copies(p, lambda g: g))
+    p.g.reload()
+    p.started()
+    return n > 0 and not p.asked and p.alive(), [f"copies {n}", f"asked {p.asked}", *p.errs]
+
+
+a_copy_is_enough_without_persistent_storage.script = """Object.assign(navigator.storage, { persisted: async () => false, persist: async () => false });"""
+
+
 def a_full_storage_asks_before_leaving(p):
     return no_storage(p)
 
@@ -314,10 +414,40 @@ def a_closed_storage_asks_before_leaving(p):
 a_closed_storage_asks_before_leaving.script = """Object.defineProperty(window, "indexedDB", { get() { throw new DOMException("closed", "SecurityError"); } })"""
 
 
+def undo_under_another_alphabet(p):
+    p.g.mouse.click(700, 860)
+    all_ = walls(p)
+    cut(p, 1)
+    p.g.evaluate("""() => { for (const t of ["keydown", "keyup"]) document.getElementById("ddc").dispatchEvent(
+        new KeyboardEvent(t, { key: "\u044f", code: "KeyZ", ctrlKey: true, bubbles: true, cancelable: true })); }""")
+    p.g.wait_for_timeout(2000)
+    return walls(p) == all_ and p.alive(), [f"walls {all_}, 1 cut, after Ctrl+Z {walls(p)}", *p.errs]
+
+
+def a_lost_graphics_context_is_said(p):
+    p.edit()
+    lost = p.g.evaluate("""() => { const x = document.getElementById("ddc").getContext("webgl2")
+        ?.getExtension("WEBGL_lose_context"); x?.loseContext(); return !!x; }""")
+    p.g.wait_for_timeout(2500)
+    box = p.g.locator(NOTICE)
+    said = box.count() == 1
+    if said:
+        p.errs.clear()
+        box.locator("button").click()
+        p.g.wait_for_timeout(1500)
+        p.started()
+    return lost and said and p.alive(), [f"context lost {lost}, notice {said}", *p.errs]
+
+
 CHECKS = (
     past_the_interval, a_hundred_edits, an_edit_under_an_open_sheet, unsaved_work_asks_before_leaving, a_stop_is_said,
-    an_untouched_page_keeps_nothing, work_survives_a_reload, work_survives_a_stop,
+    an_untouched_page_keeps_nothing, a_copy_of_a_newer_page_stays,
+    an_unreadable_copy_is_downloaded_and_asked_about_once, copies_nobody_can_open_go_after_the_answer,
+    a_full_storage_gives_up_downloaded_work_only, work_survives_a_reload, work_survives_a_stop,
     a_late_sample_does_not_replace_the_work, another_open_tab_keeps_its_copies, without_locks_work_survives_a_reload, a_full_storage_asks_before_leaving, a_closed_storage_asks_before_leaving,
+    a_copy_is_enough_without_persistent_storage,
+    undo_under_another_alphabet,
+    a_lost_graphics_context_is_said,
 )
 
 

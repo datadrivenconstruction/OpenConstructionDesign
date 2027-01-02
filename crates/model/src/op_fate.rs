@@ -18,6 +18,21 @@ pub struct OpMark {
     pub len: i64,
 }
 
+impl OpMark {
+    /// `now`, the row of the same number, is this step and still has its inverse: a step taken
+    /// back on its own keeps an empty one.
+    pub fn stands(&self, now: Option<OpMark>) -> bool {
+        now.is_some_and(|n| n.stamp == self.stamp && (n.len > 2 || self.len <= 2))
+    }
+
+    /// [`OpMark::stands`] for the undo log of the project file `file`.
+    pub fn stands_in(&self, file: &std::path::Path) -> Result<bool, Error> {
+        let db = rusqlite::Connection::open_with_flags(file, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let now = db.query_row(&format!("{MARK} WHERE seq=?1"), [self.seq], mark_of).optional()?;
+        Ok(self.stands(now))
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct OpFate {
     /// Rows the step created, changed or deleted, in table then id order.

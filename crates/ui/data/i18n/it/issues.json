@@ -53,7 +53,7 @@
  "issues.issue.created": "Segnalazione creata: {title}",
  "issues.issue.open": "Aperta",
  "issues.issue.exists": "Questa è già registrata come segnalazione #{id}.",
- "issues.issue.elems_gone": "Nessuno degli elementi collegati esiste in questo modello.",
+ "issues.issue.elems_gone": "Nessuno degli elementi collegati esiste in questo modello. Controllare che questo sia il progetto giusto.",
  "issues.bcf.import_title": "Importa BCF",
  "issues.bcf.export_title": "Esporta BCF",
  "issues.bcf.imported": "Importate {n} segnalazioni ({created} nuove, {updated} aggiornate). Elementi corrispondenti: {matched}, non trovati: {unmatched}.",

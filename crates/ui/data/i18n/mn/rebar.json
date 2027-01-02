@@ -57,7 +57,7 @@
  "rebar.host.wall": "Хана",
  "rebar.host.slab": "Шал",
  "rebar.host.footing": "Суурь",
- "rebar.host.raft": "Хавтан суурь",
+ "rebar.host.raft": "Суурь дэвсгэр",
  "rebar.host.strip_footing": "Туузан суурь",
  "rebar.host.pile": "Гадас",
  "rebar.host.brace": "Диагональ хүрээ",

@@ -5,6 +5,7 @@
 //! pipe, a section for a duct, tray or conduit); an end cap closes an open end. Each is one
 //! undo step; the network checks the fitting fits and refuses it whole when it does not.
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::shell::EditorApp;
 use crate::status::Severity;
@@ -126,7 +127,7 @@ pub fn apply(ed: &mut Editor, w: &Win) -> Result<(), Error> {
 fn say_error(cat: &Catalog, e: &Error) -> String {
     match e {
         Error::Invalid(k) if k.starts_with("mep.err.") => cat.t(k),
-        e => cat.tf("fit.err.other", &[("e", &e.to_string())]),
+        e => cat.tf("fit.err.other", &[("e", &e.in_words())]),
     }
 }
 

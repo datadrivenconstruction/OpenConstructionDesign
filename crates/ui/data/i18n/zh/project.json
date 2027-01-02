@@ -20,6 +20,7 @@
  "project.locked_save.body": "“{name}” 已在另一个 OpenConstructionDesign 窗口中打开,无法写入。请在该窗口中关闭它,或选择其他名称。",
  "project.newer.title": "文件来自更新版本",
  "project.newer.body": "此项目由更新版本的 OpenConstructionDesign 保存(格式 {found},当前版本最高支持 {supported})。请更新程序后再打开。文件未作更改。",
+ "project.newer.page": "此文件由更新的版本保存。请重新加载页面以打开它。文件未被更改。",
  "project.damaged.title": "文件已损坏",
  "project.damaged.body": "无法读取项目:{detail}。文件未作更改。",
  "project.damaged.prev": "先前副本:{name},保存于 {date}。以只读方式打开;保存时将要求输入新名称。",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "要永久删除所选版本吗？已选：{n}。请再次按下按钮。",
  "project.kept_review.empty": "没有保留的版本。",
  "project.kept_review.done": "已删除的保留版本：{n}。因正在使用或已更改而仍存在：{left}。",
- "project.values_withdrawn": "以下项目不再附带数值：{fields}。请在“设计值”中输入您的数值。"
+ "project.values_withdrawn": "以下项目不再附带数值：{fields}。请在“设计值”中输入您的数值。",
+ "project.rooms_not_counted": "因名称不计入面积：{names}，合计 {area}。2.1.5 及更早版本会计入。如需计入某个房间，请在其名称中添加一个词。"
 }

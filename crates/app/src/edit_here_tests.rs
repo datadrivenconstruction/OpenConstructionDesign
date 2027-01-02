@@ -13,6 +13,7 @@ struct Rig {
     a: EditorApp,
     ctx: egui::Context,
     t: f64,
+    mods: Modifiers,
     ids: std::collections::HashMap<&'static str, i64>,
 }
 
@@ -25,7 +26,7 @@ impl Rig {
         a.ed.set_mode(crate::wall_tool::Mode::Select);
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);
-        let mut r = Rig { a, ctx, t: 1.0, ids: fx.ids };
+        let mut r = Rig { a, ctx, t: 1.0, mods: Modifiers::NONE, ids: fx.ids };
         r.a.plan.center = v2(26.0, 3.0);
         r.a.plan.scale = 30.0;
         for _ in 0..6 {
@@ -39,6 +40,7 @@ impl Rig {
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
             time: Some(self.t),
+            modifiers: self.mods,
             events,
             ..Default::default()
         };
@@ -52,7 +54,8 @@ impl Rig {
 
     /// Move, press and release `n` times at one spot: one click or one double click.
     fn clicks(&mut self, p: Pos2, n: usize) {
-        let b = |pressed| Event::PointerButton { pos: p, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        let modifiers = self.mods;
+        let b = |pressed| Event::PointerButton { pos: p, button: PointerButton::Primary, pressed, modifiers };
         self.frame(vec![Event::PointerMoved(p)]);
         for _ in 0..n {
             self.frame(vec![b(true)]);
@@ -97,6 +100,61 @@ fn a_plain_double_click_on_a_floor_opens_its_boundary_and_keeps_it_open() {
         r.frame(vec![]);
     }
     assert_eq!(host(&r), Some(SketchHost::Slab(slab)), "the sketch stays open");
+}
+
+/// A wall of the level 3 m below, 6 m high, so the plan cuts it.
+fn wall_from_below(r: &mut Rig, a: (f64, f64), b: (f64, f64)) {
+    let m = &mut r.a.ed.model;
+    let low = m.add_level("Low", -3.0).unwrap();
+    let wall_type = m.sql().query_row("SELECT min(id) FROM wall_type", [], |q| q.get(0)).unwrap();
+    m.add_wall(&ddc_model::WallSpec { a, b, level: low, base_offset: 0.0, height: 6.0, wall_type, offset0: None }).unwrap();
+    r.a.ed.reload().unwrap();
+    r.frame(vec![]);
+}
+
+/// Under the floor or the roof stands a wall from below: the pair edits what it hits, on this level.
+#[test]
+fn a_double_click_over_a_wall_from_below_keeps_the_level() {
+    for (x, floor) in [(23.0, true), (33.0, false)] {
+        let mut r = Rig::new();
+        let level = r.a.ed.level;
+        wall_from_below(&mut r, (x - 2.0, 2.0), (x + 2.0, 2.0));
+        let p = r.at(x, 2.0);
+        r.clicks(p, 2);
+        assert_eq!(r.a.ed.level, level, "x = {x}");
+        if floor {
+            assert_eq!(host(&r), Some(SketchHost::Slab(r.ids["slab"])));
+        }
+    }
+}
+
+/// Ctrl and Shift gather a selection: clicks on a wall from below leave it and the level alone.
+#[test]
+fn clicks_with_ctrl_or_shift_on_a_wall_from_below_keep_the_selection() {
+    let mut r = Rig::new();
+    let level = r.a.ed.level;
+    wall_from_below(&mut r, (22.0, -4.0), (26.0, -4.0));
+    let p = r.at(24.0, -4.0);
+    let two = vec![Sel::Wall(r.ids["wall"]), Sel::Slab(r.ids["slab"])];
+    for mods in [Modifiers::CTRL | Modifiers::COMMAND, Modifiers::SHIFT] {
+        r.a.ed.selection = two.clone();
+        r.mods = mods;
+        for _ in 0..2 {
+            r.clicks(p, 1);
+            for _ in 0..10 {
+                r.frame(vec![]);
+            }
+        }
+        assert_eq!((r.a.ed.level, &r.a.ed.selection), (level, &two), "{mods:?}");
+    }
+    r.mods = Modifiers::NONE;
+    for want in [true, false] {
+        r.clicks(p, 1);
+        for _ in 0..10 {
+            r.frame(vec![]);
+        }
+        assert_eq!(r.a.ed.level == level, want, "plain clicks name it, then open it");
+    }
 }
 
 /// A second double click inside the sketch does not restart it.

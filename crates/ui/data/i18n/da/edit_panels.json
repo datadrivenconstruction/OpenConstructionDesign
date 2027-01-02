@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · {a}/{b} lag løber igennem{node}",
  "edit_panels.we.node": " · knude for {n} vægge",
  "edit_panels.we.enter_number": "angiv et tal",
- "edit_panels.we.layer": "\n{name} {mm} mm · prioritet {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · prioritet {pr}{core}",
  "edit_panels.we.core": " · kerne",
- "edit_panels.we.totals": "Omløb ved åbninger: {wrap}\nUdragninger: {add} m³\nFalse pr. lag: {cut}{layers}",
+ "edit_panels.we.totals": "Omløb ved åbninger: {wrap}\nUdragninger: {add}\nFalse pr. lag: {cut}{layers}",
  "edit_panels.sv.section": "Snit",
  "edit_panels.sv.elevation": "Facade",
  "edit_panels.sv.mark.north": "N",
@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "angiv først startpunktet",
  "edit_panels.dim.min_refs": "angiv mindst to referencer",
  "edit_panels.dim.no_wall": "denne akse krydser ingen lige væg, og målet skal have en at holde fast i",
+ "edit_panels.dim.angle_lines": "en vinkel kræver to lige vægge, der ikke er parallelle",
  "edit_panels.dim.fail": "mål ikke oprettet: {e}",
  "edit_panels.sec.added_grips": "„{name}“ tilføjet: træk i pilen for at vende siden og i den stiplede kant for at sætte dybden"
 }

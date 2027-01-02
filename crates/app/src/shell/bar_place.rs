@@ -107,7 +107,8 @@ impl EditorApp {
                 widgets::icon_button(ui, &mut self.sh.icons, &th, "dock-side", false, &tip)
             })
             .inner;
-        let drag = ui.interact(r.rect, r.id.with("drag"), Sense::drag());
+        // the same widget senses both: a drag area laid over the button would take its clicks
+        let drag = r.interact(Sense::drag());
         let ctx = ui.ctx().clone();
         let mut out = None;
         if drag.dragged() {

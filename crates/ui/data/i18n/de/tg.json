@@ -3,7 +3,7 @@
  "cmd.ann.number": "Nummerierung",
  "hint.distribute.pick": "Verteilen: Tür oder Fenster wählen · Esc — beenden",
  "hint.distribute.set": "Verteilen: Anzahl eingeben, Enter — übernehmen · Leertaste — gleich/Abstand · Esc — andere Öffnung",
- "hint.tag.first": "Kennzeichnung: Tür, Fenster, Wand oder Raum anklicken · Kennzeichen ziehen · Entf — entfernen · Esc — beenden",
+ "hint.tag.first": "Kennzeichnung: Tür, Fenster, Wand, Möbel oder Raum anklicken · Kennzeichen ziehen · Entf — entfernen · Esc — beenden",
  "hint.number.first": "Nummerierung: Elemente der Reihe nach anklicken, die Nummer zählt hoch · Esc — beenden",
  "dt.equal": "Gleich",
  "dt.step": "Abstand",

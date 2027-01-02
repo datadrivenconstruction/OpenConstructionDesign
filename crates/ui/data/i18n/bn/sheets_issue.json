@@ -83,6 +83,7 @@
  "sheets.paper.warn_off_stamp": "\"{title}\": 1:{scale} স্কেলে {paper} কাগজে শিরোনাম ব্লক এটিকে ঢেকে দেয়। ফ্রেমে আঁটে: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": 1:{scale} স্কেলে {paper} কাগজে শিরোনাম ব্লক এটিকে ঢেকে দেয়। তালিকার কোনো স্কেল বা কাগজে এটি ধরে না",
  "sheets.paper.warn_heavy": "“{title}”: একটি ভিউয়ের জন্য মডেল খুব বড়; যে বস্তু আঁকা হয়নি বা পেছনের কিছু ঢাকে না: {n}",
+ "sheets.paper.warn_simpler": "“{title}”: মডেল খুব বড়; সরলভাবে আঁকা উপাদান: {n}",
  "sheets.paper.warn_revisions": "পুরোনো সংশোধন দেখানো হয়নি: {n}",
  "sheets.print.hint": "ফিল্ড: {number}, {name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "শিটে রাখা একটি ভিউয়ের উপর মেঘ শুরু করুন",
  "sheets.redline.few": "এই মার্কআপে আরও বিন্দু লাগবে",
  "sheets.redline.hint": "মার্কআপ: শিটে বিন্দু ক্লিক করুন, Enter বা ডাবল ক্লিকে বসান, Esc-এ বাতিল",
- "sheets.redline.need_text": "আগে ইস্যু উইন্ডোতে মার্কআপের টেক্সট লিখুন"
+ "sheets.redline.need_text": "আগে ইস্যু উইন্ডোতে মার্কআপের টেক্সট লিখুন",
+ "sheets.paper.warn_overlap": "\"{title}\": ভিউগুলো একটির উপর আরেকটি আঁকা হয়েছে"
 }

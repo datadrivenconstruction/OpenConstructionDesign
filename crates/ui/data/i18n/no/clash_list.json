@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "Rettet {fixed} av {found} kryssinger i ett trinn",
  "clash_list.fix_all_hint": "Den valgte rettingen for hver kryssing av samme system gjennom samme elementtype; du ser antallet først, og én angring tilbakestiller alt",
  "clash_list.fix_all_none": "Ingenting å rette i denne gruppen",
- "clash_list.fix_all_preview": "{fixable} av {found} kryssinger kan rettes, {skipped} blir stående"
+ "clash_list.fix_all_preview": "{fixable} av {found} kryssinger kan rettes, {skipped} blir stående",
+  "clash_list.show_way": "Vis veien utenom",
+  "clash_list.way_shown": "Veien utenom er tegnet; ingenting er endret ennå."
 }

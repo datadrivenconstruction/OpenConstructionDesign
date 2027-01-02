@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "Parim kompromiss",
  "ai.cmp.show": "Näita",
  "ai.cmp.apply": "Rakenda",
- "ai.cmp.apply_unavailable": "Seda varianti ei saa veel rakendada",
+ "ai.cmp.apply_unavailable": "Seda varianti ei saa veel rakendada. Küsige uus variant.",
  "ai.tab.options": "Variandid",
  "ai.cmp.discard": "Hülga",
  "ai.cmp.rejected": "Hüljatud",

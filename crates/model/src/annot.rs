@@ -6,6 +6,7 @@
 //! Auto-dimensioning: exterior faces (a ray outward hits no other walls) get chains of
 //! openings, axes and overall size along a face of any orientation; arc walls get arc lengths and radius.
 
+use ddc_geom::datum::{intersections, Curve};
 use std::collections::BTreeMap;
 
 use ddc_geom::arc::ArcAxis;
@@ -35,8 +36,9 @@ pub enum DimRef {
     ArcFace { wall: i64, face: u8 },
     /// Bottom (`top` false) or top of the wall: an elevation mark.
     WallLevel { wall: i64, top: bool },
-    /// Intersection of a straight grid axis with a straight wall axis.
-    GridAt { grid: i64, wall: i64 },
+    /// Intersection of a grid line with a straight wall axis. A curved line may cross it twice:
+    /// `side` 1 is the crossing nearer the wall's start, 2 the other; 0 takes what there is.
+    GridAt { grid: i64, wall: i64, side: u8 },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -251,6 +253,31 @@ pub struct Annot {
     pub style: Option<std::sync::Arc<crate::DimStyle>>,
 }
 
+impl Annot {
+    /// Both are linear dimensions drawn on one line, whatever points carry it: `merge_dims`
+    /// joins only such.
+    pub fn on_line_of(&self, o: &Annot) -> bool {
+        self.spec.on_line_of(&o.spec) || one_line((&self.spec, &self.geom), (&o.spec, &o.geom))
+    }
+}
+
+/// The measured points may lie at different depths, so the lines themselves are compared.
+fn one_line(a: (&DimSpec, &DimGeom), b: (&DimSpec, &DimGeom)) -> bool {
+    let (DimGeom::Linear(l), DimGeom::Linear(m)) = (a.1, b.1) else { return false };
+    let row = a.0.tier < 0 || l.n.dot(m.n) > 0.0;
+    a.0.level == b.0.level
+        && a.0.tier == b.0.tier
+        && row
+        && l.dir.cross(m.dir).abs() < 1e-6
+        && (l.base - m.base).dot(l.n).abs() < 1e-6
+}
+
+/// Which of the two crossings of a curved grid line `hit` is, along a wall running `along`
+/// (see [`DimRef::GridAt`]); 0 for a straight line.
+pub fn grid_side(curve: &Curve, hit: V2, along: V2) -> u8 {
+    curve.arc().map_or(0, |(centre, ..)| if (hit - centre).dot(along) > 0.0 { 2 } else { 1 })
+}
+
 pub(crate) fn ref_text(r: &DimRef) -> String {
     match *r {
         DimRef::Point((x, y)) => format!("P {x:?} {y:?}"),
@@ -264,7 +291,8 @@ pub(crate) fn ref_text(r: &DimRef) -> String {
         DimRef::AxisLine { wall } => format!("N {wall}"),
         DimRef::ArcFace { wall, face } => format!("C {wall} {face}"),
         DimRef::WallLevel { wall, top } => format!("Z {wall} {}", top as u8),
-        DimRef::GridAt { grid, wall } => format!("G {grid} {wall}"),
+        DimRef::GridAt { grid, wall, side: 0 } => format!("G {grid} {wall}"),
+        DimRef::GridAt { grid, wall, side } => format!("G {grid} {wall} {side}"),
     }
 }
 
@@ -300,9 +328,20 @@ pub(crate) fn parse_ref(s: &str) -> Option<DimRef> {
         (&"G", 3) => DimRef::GridAt {
             grid: i(1)?,
             wall: i(2)?,
+            side: 0,
+        },
+        (&"G", 4) => DimRef::GridAt {
+            grid: i(1)?,
+            wall: i(2)?,
+            side: v[3].parse().ok().filter(|x| (1..=2).contains(x))?,
         },
         _ => return None,
     })
+}
+
+/// The plan point a reference reads now; `None` when it is a line or what it names is gone.
+pub(crate) fn ref_point(db: &Connection, r: &DimRef) -> Result<Option<P>, Error> {
+    Ok(Ctx::new(db).point(r)?.map(|p| (p.2.x, p.2.y)))
 }
 
 pub(crate) fn refs_text(rs: &[DimRef]) -> String {
@@ -477,7 +516,7 @@ impl Ctx<'_> {
                     }),
                 }
             }
-            DimRef::GridAt { grid, wall } => {
+            DimRef::GridAt { grid, wall, side } => {
                 let g: Option<(f64, f64, f64, f64, f64)> = self
                     .db
                     .query_row(
@@ -486,11 +525,22 @@ impl Ctx<'_> {
                         |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
                     )
                     .optional()?;
-                let Some((gx, gy, hx, hy, _)) = g.filter(|g| g.4 == 0.0) else {
+                let Some((gx, gy, hx, hy, bulge)) = g else {
                     return Ok(None);
                 };
                 self.wall(wall)?.filter(|w| w.arc.is_none()).and_then(|w| {
                     let (p, d) = (v2(w.a.0, w.a.1), v2(w.b.0 - w.a.0, w.b.1 - w.a.1));
+                    if bulge != 0.0 {
+                        let arc = Curve { a: v2(gx, gy), b: v2(hx, hy), bulge };
+                        let mid = p + d * 0.5;
+                        let far = d * (1e4 / d.len().max(1e-12));
+                        let hit = intersections(&arc, &Curve::line(mid - far, mid + far))
+                            .into_iter()
+                            // the crossing that was picked, or none: never the other one in its place
+                            .filter(|&q| side == 0 || grid_side(&arc, q, d) == side)
+                            .min_by(|x, y| (*x - mid).len().total_cmp(&(*y - mid).len()))?;
+                        return Some((Some(wall), (hit - p).dot(d) / d.len(), hit));
+                    }
                     let (q, e) = (v2(gx, gy), v2(hx - gx, hy - gy));
                     let den = d.x * e.y - d.y * e.x;
                     if den.abs() < 1e-12 * d.len() * e.len() {
@@ -503,6 +553,41 @@ impl Ctx<'_> {
             }
             _ => None,
         })
+    }
+
+    /// The arc of wall `from` goes on past its end b, over walls of the same ring, to wall `to`.
+    fn runs_on(&mut self, from: i64, to: i64) -> Result<bool, Error> {
+        let db = self.db;
+        let Some(ax) = self.wall(from)?.and_then(|w| w.arc) else {
+            return Ok(false);
+        };
+        let mut at = ax.b;
+        for _ in 0..crate::modify::MAX_DIVIDE {
+            let mut st = db.prepare_cached(
+                "SELECT id FROM wall WHERE bulge<>0 AND abs(ax-?1)<1e-6 AND abs(ay-?2)<1e-6 \
+                 AND level=(SELECT level FROM wall WHERE id=?3)",
+            )?;
+            let next: Vec<i64> = st.query_map(rusqlite::params![at.x, at.y, from], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            let mut end = None;
+            for id in next {
+                let Some(b) = self.wall(id)?.and_then(|w| w.arc) else {
+                    continue;
+                };
+                let ring = (b.center - ax.center).len() < 1e-6 && (b.radius - ax.radius).abs() < 1e-6;
+                if !ring || b.sigma() != ax.sigma() {
+                    continue;
+                }
+                if id == to {
+                    return Ok(true);
+                }
+                end = Some(b.b);
+            }
+            let Some(p) = end else {
+                return Ok(false);
+            };
+            at = p;
+        }
+        Ok(false)
     }
 
     fn resolve(&mut self, s: &DimSpec) -> Result<Option<DimGeom>, Error> {
@@ -537,15 +622,30 @@ impl Ctx<'_> {
                 else {
                     return Err(bad());
                 };
-                let line = |c: &mut Self, id| -> Result<Option<(V2, V2)>, Error> {
+                let line = |c: &mut Self, id| -> Result<Option<(V2, V2, f64)>, Error> {
                     Ok(c.wall(id)?
                         .filter(|w| w.arc.is_none())
-                        .map(|w| (v2(w.a.0, w.a.1), v2(w.b.0 - w.a.0, w.b.1 - w.a.1))))
+                        .map(|w| (v2(w.a.0, w.a.1), v2(w.b.0 - w.a.0, w.b.1 - w.a.1), w.total)))
                 };
                 let (Some(l1), Some(l2)) = (line(self, w1)?, line(self, w2)?) else {
                     return Ok(None);
                 };
-                dim::angular(l1.0, l1.1, l2.0, l2.1).map(|a| DimGeom::Angular {
+                // at a corner each ray runs along its wall, however the wall was drawn
+                let turned = dim::angular(l1.0, l1.1, l2.0, l2.1).and_then(|a| {
+                    let ray = |(p, d, total): (V2, V2, f64)| {
+                        let t = ((a.center - p).dot(d) / d.dot(d)).clamp(0.0, 1.0);
+                        let reaches = (p + d * t - a.center).len() <= total + 0.01;
+                        let back = (p + d * 0.5 - a.center).dot(d) < 0.0;
+                        (reaches, if back { d * -1.0 } else { d })
+                    };
+                    let ((r1, d1), (r2, d2)) = (ray(l1), ray(l2));
+                    if r1 && r2 {
+                        dim::angular(l1.0, d1, l2.0, d2)
+                    } else {
+                        Some(a)
+                    }
+                });
+                turned.map(|a| DimGeom::Angular {
                     center: (a.center.x, a.center.y),
                     radius: s.offset.abs().max(1e-3),
                     a0: a.a0,
@@ -576,19 +676,32 @@ impl Ctx<'_> {
                 let (Some(wid), Some(wq)) = (p.0, q.0) else {
                     return Err(bad());
                 };
-                if wid != wq {
-                    return Err(bad());
-                }
                 let face = match s.refs[0] {
                     DimRef::WallEnd { face, .. } | DimRef::OpeningEdge { face, .. } => face,
                     _ => return Err(bad()),
                 };
                 let w = self.wall(wid)?.ok_or_else(bad)?;
-                let Some(ax) = w.arc.as_ref() else {
+                let Some(ax) = w.arc else {
                     return Err(bad());
                 };
                 let r = ax.radius_at(w.face(face));
-                let (t0, t1) = (ax.angle_at(p.1.min(q.1)), ax.angle_at(p.1.max(q.1)));
+                let (t0, t1) = if wid == wq {
+                    (ax.angle_at(p.1.min(q.1)), ax.angle_at(p.1.max(q.1)))
+                } else {
+                    // parts of one arc wall that was split
+                    let b = self.wall(wq)?.and_then(|w| w.arc).ok_or_else(bad)?;
+                    // in a closed ring both ways lead there: the size covers its own two walls
+                    let on = ax.length() - p.1 + q.1 >= b.length() - q.1 + p.1;
+                    let (there, back) = (self.runs_on(wid, wq)?, self.runs_on(wq, wid)?);
+                    let (from, to) = if there && (on || !back) {
+                        (ax.angle_at(p.1), b.angle_at(q.1))
+                    } else if back {
+                        (b.angle_at(q.1), ax.angle_at(p.1))
+                    } else {
+                        return Err(bad());
+                    };
+                    (from, from + ax.sigma() * ((to - from) * ax.sigma()).rem_euclid(std::f64::consts::TAU))
+                };
                 let (a0, a1) = if ax.sweep > 0.0 { (t0, t1) } else { (t1, t0) };
                 Some(DimGeom::Arc {
                     center: (ax.center.x, ax.center.y),
@@ -726,7 +839,7 @@ impl Model {
 
     /// Plan point a dimension reference stands for; `None` when its element is gone.
     pub fn dim_ref_point(&self, r: &DimRef) -> Result<Option<P>, Error> {
-        Ok(Ctx::new(&self.db).point(r)?.map(|p| (p.2.x, p.2.y)))
+        ref_point(&self.db, r)
     }
 
     /// A dimension chain in one operation (one undo step).
@@ -757,27 +870,37 @@ impl Model {
     }
 
     pub fn update_dim(&mut self, id: i64, s: &DimSpec) -> Result<(), Error> {
-        check(s)?;
+        self.update_dims(&[(id, s.clone())])
+    }
+
+    /// Changes several dimensions, one operation.
+    pub fn update_dims(&mut self, list: &[(i64, DimSpec)]) -> Result<(), Error> {
         let mut cx = Ctx {
             db: &self.db,
             walls: BTreeMap::new(),
         };
-        if cx.resolve(s)?.is_none() {
-            return Err(Error::Invalid(
-                "dimension references missing elements".into(),
-            ));
+        for (_, s) in list {
+            check(s)?;
+            if cx.resolve(s)?.is_none() {
+                return Err(Error::Invalid(
+                    "dimension references missing elements".into(),
+                ));
+            }
         }
         self.op("dim_update", |db| {
-            let inv = Inv::default().restore(db, "dim", "id", id)?;
-            note_source(db, id, &refs_text(&s.refs))?;
-            let n = db.execute(
-                "UPDATE dim SET level=?2,kind=?3,refs=?4,dx=?5,dy=?6,side=?7,offset=?8,tier=?9,auto=CASE WHEN ?10=1 THEN max(auto,1) ELSE 0 END,annot_hand=COALESCE(annot_hand,0)|1 WHERE id=?1",
-                params![id, s.level, s.kind.code(), refs_text(&s.refs), s.dir.0, s.dir.1, s.side, s.offset, s.tier, s.auto as i64],
-            )?;
-            if n == 0 {
-                return Err(Error::Invalid(format!("no such dimension {id}")));
+            let mut inv = Inv::default();
+            for (id, s) in list {
+                inv = inv.restore(db, "dim", "id", *id)?;
+                note_source(db, *id, &refs_text(&s.refs))?;
+                let n = db.execute(
+                    "UPDATE dim SET level=?2,kind=?3,refs=?4,dx=?5,dy=?6,side=?7,offset=?8,tier=?9,auto=CASE WHEN ?10=1 THEN max(auto,1) ELSE 0 END,annot_hand=COALESCE(annot_hand,0)|1 WHERE id=?1",
+                    params![id, s.level, s.kind.code(), refs_text(&s.refs), s.dir.0, s.dir.1, s.side, s.offset, s.tier, s.auto as i64],
+                )?;
+                if n == 0 {
+                    return Err(Error::Invalid(format!("no such dimension {id}")));
+                }
             }
-            Ok(((), id, inv))
+            Ok(((), list.first().map_or(0, |x| x.0), inv))
         })
     }
 
@@ -878,54 +1001,78 @@ impl Model {
 }
 
 /// A level without walls (a frame): bay-to-bay chains between the straight grid axes below the
-/// south ends and left of the west ends, the first-to-last size one tier out with 3+ axes.
+/// south ends and left of the west ends, the first-to-last size one tier out with 3+ axes. A grid
+/// turned in the plan, or a wing of it, is measured along its own two directions.
 fn grid_specs(level: i64, axes: &[crate::GridAxis]) -> Vec<DimSpec> {
+    use crate::views_axes::{apart, building_turn, straightened};
+    let long = |g: &&crate::GridAxis| (g.b.0 - g.a.0).hypot(g.b.1 - g.a.1) > 1e-9;
+    let mut left: Vec<(P, P)> = axes.iter().filter(long).map(|g| (g.a, g.b)).collect();
     let mut out = vec![];
-    for vertical in [true, false] {
-        // (position across, low end along) of each axis square to this side
-        let mut at: Vec<(f64, f64)> = axes
-            .iter()
-            .filter_map(|g| {
-                let (dx, dy) = (g.b.0 - g.a.0, g.b.1 - g.a.1);
-                let l = dx.hypot(dy);
-                if l < 1e-9 {
-                    None
-                } else if vertical && (dx / l).abs() < 1e-6 {
-                    Some((g.a.0, g.a.1.min(g.b.1)))
-                } else if !vertical && (dy / l).abs() < 1e-6 {
-                    Some((g.a.1, g.a.0.min(g.b.0)))
-                } else {
-                    None
-                }
-            })
-            .collect();
-        at.sort_by(|p, q| p.0.total_cmp(&q.0));
-        at.dedup_by(|p, q| (p.0 - q.0).abs() < 1e-6);
-        if at.len() < 2 {
-            continue;
+    while let Some(&(a, b)) = left.first() {
+        let own = |t: f64| left.iter().any(|&(a, b)| square_to(straightened(a, b, t)).is_some());
+        let most = building_turn(left.iter().copied());
+        let turn = if own(most) { most } else { apart((b.1 - a.1).atan2(b.0 - a.0)) };
+        let count = left.len();
+        let mut at: [Vec<(f64, f64)>; 2] = [vec![], vec![]];
+        left.retain(|&(a, b)| match square_to(straightened(a, b, turn)) {
+            Some((k, p)) => {
+                at[k].push(p);
+                false
+            }
+            None => true,
+        });
+        for (k, at) in at.into_iter().enumerate() {
+            chain_specs_of(level, k == 0, turn, at, &mut out);
         }
-        let base = at.iter().map(|p| p.1).fold(f64::INFINITY, f64::min);
-        let pt = |t: f64| DimRef::Point(if vertical { (t, base) } else { (base, t) });
-        // the line on the outer side: below a south chain, left of a west chain
-        let (dir, side) = if vertical { ((1.0, 0.0), -1.0) } else { ((0.0, 1.0), 1.0) };
-        let lin = |a: f64, b: f64, tier: i32| DimSpec {
-            level,
-            kind: DimKind::Linear,
-            refs: vec![pt(a), pt(b)],
-            dir,
-            side,
-            offset: 0.0,
-            tier,
-            auto: true,
-        };
-        for w in at.windows(2) {
-            out.push(lin(w[0].0, w[1].0, 1));
-        }
-        if at.len() >= 3 {
-            out.push(lin(at[0].0, at[at.len() - 1].0, 2));
+        if left.len() == count {
+            break;
         }
     }
     out
+}
+
+/// An axis along y (0) or along x (1): its position across and its low end along; None: neither.
+fn square_to((a, b): (P, P)) -> Option<(usize, (f64, f64))> {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let l = dx.hypot(dy);
+    if (dx / l).abs() < 1e-6 {
+        Some((0, (a.0, a.1.min(b.1))))
+    } else if (dy / l).abs() < 1e-6 {
+        Some((1, (a.1, a.0.min(b.0))))
+    } else {
+        None
+    }
+}
+
+/// The chain between the parallel axes `at` (position across, low end along) of a grid that
+/// stands turned by `turn` radians.
+fn chain_specs_of(level: i64, vertical: bool, turn: f64, mut at: Vec<(f64, f64)>, out: &mut Vec<DimSpec>) {
+    use crate::views_axes::turned;
+    at.sort_by(|p, q| p.0.total_cmp(&q.0));
+    at.dedup_by(|p, q| (p.0 - q.0).abs() < 1e-6);
+    if at.len() < 2 {
+        return;
+    }
+    let base = at.iter().map(|p| p.1).fold(f64::INFINITY, f64::min);
+    let pt = |t: f64| DimRef::Point(turned(if vertical { (t, base) } else { (base, t) }, turn));
+    // the line on the outer side: below a south chain, left of a west chain
+    let (dir, side) = if vertical { ((1.0, 0.0), -1.0) } else { ((0.0, 1.0), 1.0) };
+    let lin = |a: f64, b: f64, tier: i32| DimSpec {
+        level,
+        kind: DimKind::Linear,
+        refs: vec![pt(a), pt(b)],
+        dir: turned(dir, turn),
+        side,
+        offset: 0.0,
+        tier,
+        auto: true,
+    };
+    for w in at.windows(2) {
+        out.push(lin(w[0].0, w[1].0, 1));
+    }
+    if at.len() >= 3 {
+        out.push(lin(at[0].0, at[at.len() - 1].0, 2));
+    }
 }
 
 /// Facade candidate: a straight wall face with outward normal `n`.

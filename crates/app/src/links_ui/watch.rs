@@ -25,6 +25,14 @@ pub struct Watch {
     seen: HashMap<i64, i64>,
 }
 
+impl Watch {
+    /// The link points at another file now: what was seen of the old one is dropped.
+    pub fn forget(&mut self, id: i64) {
+        self.changed.remove(&id);
+        self.seen.remove(&id);
+    }
+}
+
 /// Call every frame.
 pub fn tick(w: &mut Watch, list: &[Link], a: &mut EditorApp, ctx: &egui::Context) {
     if let Some(rx) = &w.rx {

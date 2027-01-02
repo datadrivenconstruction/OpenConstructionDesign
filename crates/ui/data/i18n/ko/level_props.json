@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "위 레벨 {name}까지의 높이입니다.",
  "level_props.level.plan_sheet": "평면도 시트 만들기",
  "level_props.level.plan_sheet_tip": "새 레벨의 평면도를 별도 시트에 배치합니다. 실행 취소 한 번으로 둘 다 제거됩니다.",
+ "level_props.level.copy": "{name}의 요소도 복사",
  "level_props.sheets.pick": "레벨을 하나 이상 선택하세요"
 }

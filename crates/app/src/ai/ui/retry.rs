@@ -20,7 +20,13 @@ pub const WAIT_MAX_S: u32 = ddc_ai::limits::RETRY_WAIT_UI.u32v();
 
 /// Failures that pass by themselves: busy, throttled or unreachable.
 pub const fn retryable(k: ErrKind) -> bool {
-    matches!(k, ErrKind::RateLimit | ErrKind::Network | ErrKind::Server)
+    matches!(k, ErrKind::RateLimit | ErrKind::Network | ErrKind::CutOff | ErrKind::Server)
+}
+
+/// Whether a second run of this tool would do something twice: the turn that ran it is not
+/// resent by itself.
+pub fn changes_something(name: &str) -> bool {
+    ddc_ai::catalog::find(name).map_or(name.starts_with("export_"), |s| s.kind == ddc_ai::catalog::Kind::Export || !matches!(s.access, ddc_ai::catalog::Access::Read))
 }
 
 /// The kind used for automatic resends: an HTTP failure counts as `Server` only for 5xx;
@@ -248,6 +254,20 @@ mod tests {
         assert!(!retryable(ErrKind::Stale));
         assert!(!retryable(ErrKind::Disk));
         assert!(!retryable(ErrKind::Model));
+    }
+
+    #[test]
+    fn a_cut_answer_is_resent_with_the_same_limit_unless_a_command_ran() {
+        let cut = classify(&prov("network error: stream ended early"));
+        assert_eq!(cut, ErrKind::CutOff);
+        assert!(matches!(retry_plan(cut, None, 0), Next::Wait(_)));
+        assert_eq!(retry_plan(cut, None, MAX_TRIES), Next::GiveUp);
+        assert!(!changes_something("query_elements") && !changes_something("load_tools"));
+        assert!(changes_something("delete_elements") && changes_something("export_ifc"));
+        let mut st = RetryState::default();
+        st.step(Some(cut), None, true, 0.0);
+        assert_eq!(st.step(Some(cut), None, true, 100.0), Step::Idle);
+        assert_eq!(st.remaining(0.0), None);
     }
 
     #[test]

@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Rij {row}: er is geen tekeningdeel {part}",
  "dwg_layers.err.value": "{part}: de naam, kleur of lijndikte kan niet worden gelezen",
  "cmd.view.dwg_layers": "DWG-lagen…",
- "cmd.view.dwg_layers.desc": "Bepaalt de laagnaam en lijndikte voor elk deel van een DWG-tekening."
+ "cmd.view.dwg_layers.desc": "Bepaalt de laagnaam en lijndikte voor elk deel van een DWG-tekening.",
+ "dwg_layers.by_category": "Op categorie",
+ "dwg_layers.by_category_note": "Een lege naam behoudt de laag van het tekeningdeel. Grijze vullingen houden hier hun tint.",
+ "dwg_layers.col.category": "Categorie",
+ "dwg_layers.band.cut": "{category}, in doorsnede",
+ "dwg_layers.band.view": "{category}, in aanzicht",
+ "dwg_layers.presets": "Kant-en-klare tabellen:",
+ "dwg_layers.preset.category": "Op categorie",
+ "dwg_layers.preset.weight": "Op lijndikte",
+ "dwg_layers.links_left": "Gekoppelde modellen worden niet naar de DWG geschreven, niet als geometrie en niet als verwijzing: {names}"
 }

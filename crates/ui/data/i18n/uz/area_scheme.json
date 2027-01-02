@@ -12,5 +12,6 @@
  "area_scheme.empty": "Bu sathda hali hudud yoʻq. Birinchisini chizing.",
  "hint.scheme_area.first": "Hudud konturining birinchi nuqtasi",
  "hint.scheme_area.pick": "Hudud yaratish uchun yopiq devor konturi ichini bosing",
- "tool.scheme_area": "Sxema hududi"
+ "tool.scheme_area": "Sxema hududi",
+ "area_scheme.not_counted": "Hisobga olinmaydi (hovli, bo‘shliq)"
 }

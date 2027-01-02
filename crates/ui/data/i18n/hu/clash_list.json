@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "{found} keresztezésből {fixed} javítva egy lépésben",
  "clash_list.fix_all_hint": "A választott javítás ugyanazon rendszer minden, azonos elemtípuson átmenő keresztezésére; előbb látja a darabszámot, és egy visszavonás mindent visszaállít",
  "clash_list.fix_all_none": "Ebben a csoportban nincs mit javítani",
- "clash_list.fix_all_preview": "{found} keresztezésből {fixable} javítható, {skipped} marad"
+ "clash_list.fix_all_preview": "{found} keresztezésből {fixable} javítható, {skipped} marad",
+  "clash_list.show_way": "Kerülőút megmutatása",
+  "clash_list.way_shown": "A kerülőút ki van rajzolva; még semmi sem változott."
 }

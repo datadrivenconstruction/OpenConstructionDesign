@@ -7,7 +7,7 @@
  "browser.place": "Op blad plaatsen",
  "sheets.tab": "Blad · {number} {name}",
  "sheets.err.no_number": "Bladnummer is leeg",
- "sheets.err.not_created": "blad is niet aangemaakt",
+ "sheets.err.not_created": "blad is niet aangemaakt. Probeer opnieuw; gebeurt het weer, meld het dan via Help.",
  "sheets.default_set": "Uitgave",
  "sheets.default_name": "Blad",
  "sheets.print.none": "geen bladen om af te drukken",

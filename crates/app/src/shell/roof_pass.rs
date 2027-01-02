@@ -102,9 +102,7 @@ pub(super) fn step(app: &mut EditorApp, ctx: &egui::Context) {
             .tf("warn.toast", &[("n", &n.to_string()), ("text", &text)]);
         app.sh.toasts.push(Level::Warning, msg, None);
     }
-    app.plan
-        .warn_walls
-        .extend(found.iter().filter(|w| w.table == "wall").map(|w| w.id));
+    crate::plan_view::add_warned(&mut app.plan.warn_walls, found.iter().filter(|w| w.table == "wall").map(|w| w.id));
     app.warnings.1.extend(found);
     app.warn_uniq = dedupe_pairs(&app.warnings.1);
     app.warn_seen = app.warnings.1.len();

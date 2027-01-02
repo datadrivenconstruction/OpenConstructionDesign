@@ -7,6 +7,7 @@
 //! from the database lazily, that level first, through an LRU with a byte budget
 //! ([`MeshCache`], [`MeshFeed`]); the shapes map onto the renderer's instanced chunks.
 
+use crate::fault::Said as _;
 use crate::ui_kit as kit;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -495,7 +496,7 @@ fn ext(p: &Path) -> String {
 fn status(a: &mut EditorApp, key: &str, detail: Option<String>) {
     let mut s = a.sh.cat.t(key);
     if let Some(d) = detail {
-        s = format!("{s}: {d}");
+        s = format!("{s}: {}", d.in_words());
     }
     a.ed.status = Some(s);
 }
@@ -693,7 +694,7 @@ pub fn start_mesh_cache(a: &mut EditorApp) {
         let mut go = |_: u64, _: u64| true;
         match a.ed.model.mesh_cache_build(&mut go) {
             Ok(st) => done_meshes(a, st),
-            Err(e) => status(a, "job.failed", Some(e.to_string())),
+            Err(e) => status(a, "job.failed", Some(e.in_words())),
         }
         return;
     }
@@ -783,6 +784,7 @@ fn dxf_summary(
     count("job.dxf.reused", r.reused_blocks);
     count("job.dxf.paper", r.paper);
     count("job.dxf.array_limit", r.array_limit);
+    count("job.dxf.attrs_hidden", r.attrs_hidden);
     let kinds: Vec<String> = r
         .dropped
         .iter()
@@ -804,6 +806,14 @@ fn dxf_summary(
             format!("{} {n}{names}", t(&format!("job.dxf.kind.{k}"), &[]))
         })
         .collect();
+    if !r.layers_off.is_empty() {
+        let mut names = r.layers_off.iter().take(8).cloned().collect::<Vec<_>>().join(", ");
+        if r.layers_off.len() > 8 {
+            names += ", …";
+        }
+        let n = r.layers_off.len().to_string();
+        parts.push(t("job.dxf.layers_off", &[("n", &n), ("list", &names)]));
+    }
     if !kinds.is_empty() {
         parts.push(t("job.dxf.dropped", &[("list", &kinds.join(", "))]));
     }
@@ -905,7 +915,7 @@ fn finish(a: &mut EditorApp, mut r: Running) -> Option<Running> {
                         crate::open::summary::show_ifc(a, &file, &r);
                     }
                 }
-                Err(e) => status(a, "job.failed", Some(e.to_string())),
+                Err(e) => status(a, "job.failed", Some(e.in_words())),
             }
         }
         Running::Dxf(j) => {
@@ -942,7 +952,7 @@ fn finish(a: &mut EditorApp, mut r: Running) -> Option<Running> {
                     let r = report.lock().ok().and_then(|mut g| g.take());
                     say_dxf(a, r);
                 }
-                Err(e) => status(a, "job.failed", Some(e.to_string())),
+                Err(e) => status(a, "job.failed", Some(e.in_words())),
             }
         }
         Running::Rvt(p, j) => {
@@ -1011,7 +1021,7 @@ fn finish(a: &mut EditorApp, mut r: Running) -> Option<Running> {
                         None => status(a, "job.done", None),
                     }
                 }
-                Err(e) => crate::open::summary::show_failed(a, &file, e.to_string()),
+                Err(e) => crate::open::summary::show_failed(a, &file, e.in_words()),
             }
         }
         Running::Open(_) => {}
@@ -1423,6 +1433,56 @@ mod tests {
         let mut only = ddc_io::dxf::ImportReport::default();
         only.renamed_blocks = 1;
         assert!(!dxf_summary(&only, "Done", &echo).1, "renaming alone is not a warning");
+    }
+
+    #[test]
+    fn dxf_job_summary_names_layers_switched_off_in_the_file() {
+        use ddc_io::dxf::{Common, DxfDocument, Entity, Layer, Line};
+        let layer = |name: &str, color: i32| Layer {
+            name: name.into(),
+            flags: 0,
+            color,
+            linetype: "CONTINUOUS".into(),
+            extra: vec![],
+        };
+        let line = |on: &str| Entity::Line(Line { common: Common::on_layer(on), start: [0.0; 3], end: [1.0, 0.0, 0.0] });
+        let doc = DxfDocument {
+            layers: vec![layer("Walls", 7), layer("Demolished", -3), layer("Empty", -1)],
+            entities: vec![line("Walls"), line("Demolished"), line("Demolished")],
+            ..Default::default()
+        };
+        let mut m = Model::open(":memory:").unwrap();
+        let r = ddc_io::dxf::import_into(&mut m, &doc).unwrap();
+        assert_eq!((r.lines, r.dropped.len()), (3, 0));
+        let color: i32 = m.sql().query_row("SELECT color FROM d_layer WHERE name='Demolished'", [], |r| r.get(0)).unwrap();
+        assert_eq!(color, -3, "the mark of the layer stays");
+        assert_eq!(dxf_summary(&r, "Done", &echo), ("Done: job.dxf.layers_off[1,Demolished]".to_string(), false));
+    }
+
+    #[test]
+    fn dxf_job_summary_counts_hidden_attributes_that_were_kept() {
+        use ddc_io::dxf::{Attrib, Block, Common, DxfDocument, Entity, Insert, Layer, Pair};
+        let mark = |tag: &str, layer: &str, hidden: bool| {
+            let mut common = Common::on_layer(layer);
+            common.extra.extend(hidden.then(|| Pair::new(60, "1")));
+            Attrib { common, tag: tag.into(), value: "7".into(), height: 0.2, ..Default::default() }
+        };
+        let doc = DxfDocument {
+            layers: vec![Layer { name: "NOTES".into(), flags: 1, color: 7, linetype: "CONTINUOUS".into(), extra: vec![] }],
+            blocks: vec![Block::new("DOOR")],
+            entities: vec![Entity::Insert(Insert {
+                common: Common::on_layer("0"),
+                block: "DOOR".into(),
+                scale: [1.0; 3],
+                attribs: vec![mark("A", "0", false), mark("B", "0", true), mark("C", "Notes", false)],
+                ..Default::default()
+            })],
+            ..Default::default()
+        };
+        let mut m = Model::open(":memory:").unwrap();
+        let r = ddc_io::dxf::import_into(&mut m, &doc).unwrap();
+        assert_eq!((r.inserts, r.attributes), (1, 3), "the values stay");
+        assert_eq!(dxf_summary(&r, "Done", &echo), ("Done: job.dxf.attrs_hidden[2]".to_string(), false));
     }
 
     #[test]

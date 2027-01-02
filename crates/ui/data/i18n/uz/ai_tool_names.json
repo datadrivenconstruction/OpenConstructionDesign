@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "Qoida o'zgarishi tayyorlanmoqda",
  "ai.tool.set_value_source": "Qiymat manbasi belgilanmoqda",
  "ai.tool.set_view_crop": "Ko'rinish qirqimi o'rnatilmoqda",
+ "ai.tool.list_hidden": "Koʻrinish nimani yashirayotgani koʻrilmoqda",
+ "ai.tool.set_view_hidden": "Koʻrinishda elementlar yashirilmoqda",
  "ai.tool.set_view_visibility": "Ko'rinishda ko'rinuvchanlik o'rnatilmoqda",
  "ai.tool.site_context": "Uchastka atrofi ko'rilmoqda",
  "ai.tool.size_foundations": "Poydevor o'lchamlari tanlanmoqda",

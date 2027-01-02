@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "Стени, копирани без прикачване към покрив, плоча или ниво, височината е запазена: {n}",
+ "modify_ops.loose_group": "Копието на групата {name} е от отделни елементи, а не група: част, която принадлежи и на некопирани елементи, например профил по други стени, не е копирана",
  "modify_ops.op.done": "{op}: готово",
+ "modify_ops.loose_copies": "Група {name}: новите врати и прозорци са отделни елементи. Редактирайте групата, за да ги добавите",
  "modify_ops.op.failed": "Операцията не е приложена: {why}",
  "modify_ops.op.select_first": "Първо изберете елементи",
  "modify_ops.op.nothing_selected": "Нищо не е избрано",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "Изберете фасадна стена",
  "modify_ops.con.refused": "Редакцията е отменена: {why}. Премахнете заключването (щракнете върху значката му) или променете стойността",
  "modify_ops.con.breaks": "редакцията нарушава ограничение",
+ "modify_ops.con.needs_straight": "„{rule}“ изисква права линия, а {line} ще стане дъга",
+ "modify_ops.con.would_collapse": "{line} ще остане без дължина",
  "modify_ops.con.added": "{title}: добавено",
  "modify_ops.con.removed": "Ограничението е премахнато",
  "modify_ops.con.lock_length": "Заключване на дължина",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "Срязването е в край: посочете точка върху линията",
  "modify_ops.line.bend": "Срязването е при завой или във вертикална част",
  "modify_ops.line.mep_joined": "Този край е свързан с трасе {what}: първо го откачете",
- "modify_ops.line.mep_tap": "Трасе {what} се отклонява от частта, която би била премахната"
+ "modify_ops.line.mep_tap": "Трасе {what} се отклонява от частта, която би била премахната",
+ "modify_ops.line.unite_line": "{what} не лежи на една права или окръжност с първата част",
+ "modify_ops.line.unite_overlap": "{what} застъпва останалите или стои между тях",
+ "modify_ops.line.unite_circle": "Заедно частите биха затворили окръжността",
+ "modify_ops.line.unite_type": "{what} е от друг тип стена",
+ "modify_ops.line.unite_height": "{what} има друго ниво, основа или височина",
+ "modify_ops.line.unite_side": "{what} има друга линия на разполагане или наклон, или слоевете са обърнати",
+ "modify_ops.line.unite_top": "{what}: горният край или фасадата е с друга форма или друго закрепване",
+ "modify_ops.line.unite_state": "{what} принадлежи към друга фаза, вариант или група",
+ "modify_ops.line.unite_carries": "{what} има друга армировка, товари, фундаменти или профили",
+ "modify_ops.level_ended": "Командата приключи, защото вече е активно друго ниво"
 }

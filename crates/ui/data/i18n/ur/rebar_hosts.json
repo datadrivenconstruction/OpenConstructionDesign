@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "سلیب",
  "rebar_hosts.kind.footing": "فاؤنڈیشن",
  "rebar_hosts.kind.raft": "فاؤنڈیشن سلیب",
+ "rebar_hosts.kind.strip_footing": "پٹی بنیاد",
  "rebar_hosts.n.column": {
   "one": "# ستون",
   "other": "# ستون"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# فاؤنڈیشن سلیب",
   "other": "# فاؤنڈیشن سلیبز"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# پٹی بنیاد",
+  "other": "# پٹی بنیادیں"
  },
  "rebar_hosts.mixed_note": "ستون اور شہتیر بار اور اسٹرپس لیتے ہیں؛ دیواریں، سلیبز اور فاؤنڈیشنز میش لیتی ہیں۔ ریبار شامل کرنے کے لیے ایک گروپ منتخب کریں۔",
  "rebar_hosts.why.mixed": "منتخب میں ستون یا شہتیر دیواروں، سلیبز یا فاؤنڈیشنز کے ساتھ ملے ہیں۔ ایک گروپ منتخب کریں۔",

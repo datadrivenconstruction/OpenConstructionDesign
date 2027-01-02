@@ -342,6 +342,7 @@ mod tests {
                 dn: 50,
                 points: vec![(0.0, 0.0, 2.5), (3.0, 0.0, 2.5)],
                 section: None,
+                insulation: 0.0,
             }],
         };
         it

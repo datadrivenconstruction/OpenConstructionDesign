@@ -1,0 +1,13 @@
+{
+ "cmd.file.own_copy": "Työskentele omassa kopiossa…",
+ "cmd.file.own_copy.desc": "Tallentaa avoimen projektin omaksi kopioksesi, jotta voit työskennellä muiden käyttäessä jaettua tiedostoa.",
+ "cmd.file.bring_changes": "Vie muutokseni jaettuun tiedostoon…",
+ "cmd.file.bring_changes.desc": "Avaa jaetun tiedoston ja yhdistää tämän kopion siihen. Näet ensin esikatselun.",
+ "project.own_copy.hint": "Omassa kopiossa voit työskennellä nyt ja viedä muutokset jaettuun tiedostoon myöhemmin.",
+ "project.changed.title": "Joku muu on muuttanut tiedostoa",
+ "project.changed.body": "”{name}” on muuttunut avaamisen jälkeen. Yhdistä se versio omaasi, tallenna toisella nimellä tai tallenna omasi ja säilytä toinen sen vieressä.",
+ "project.changed.merge": "Yhdistä toinen versio…",
+ "project.changed.beside": "Tallenna omani, säilytä toinen vieressä",
+ "project.bring.no_copy": "Tallenna projekti ensin omaan tiedostoon.",
+ "project.bring.pick": "Valitse jaettu tiedosto"
+}

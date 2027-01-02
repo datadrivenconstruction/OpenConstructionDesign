@@ -4,5 +4,13 @@
  "room_place.placed": "Paigutatud ruume: {n}. Piirkonnad, millel oli juba ruum: {m}. Vahele jäetud avatud silmused: {k}",
  "room_place.all_had": "Midagi ei paigutatud: kõigil {m} suletud alal on juba ruum. Vahele jäetud avatud silmused: {k}",
  "room_place.none": "Midagi ei paigutatud: tasemel pole suletud seinapiirkondi",
- "room_place.none_open": "Midagi ei paigutatud: tasemel pole suletud seinapiirkondi. Vahele jäetud avatud silmused: {k}"
+ "room_place.none_open": "Midagi ei paigutatud: tasemel pole suletud seinapiirkondi. Vahele jäetud avatud silmused: {k}",
+ "room_number.along": "Nummerda mööda teekonda",
+ "room_number.hint": "Klõpsake ruume järjekorras ja vajutage Enter",
+ "room_number.done": "Nummerdatud ruume: {n}",
+ "room_number.none": "Teekond ei läbi ühtegi ruumi",
+ "room_number.first": "Esimene number peab lõppema numbritega, nt A-01.",
+ "room_number.per_level": "Korduvusteta korrusel",
+ "room.close_gap": "Sule ava",
+ "room.close_gap_tip": "Lisab siia ruumide eraldusjoone"
 }

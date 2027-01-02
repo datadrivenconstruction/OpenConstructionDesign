@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "दीवार {id}: परत {l}, टुकड़ा {k}: {e}",
  "edit_status.diag.filler": "जॉइंट फ़िलर: {e}",
  "edit_status.corner.pinned": "दीवार #{id} पिन की हुई है: वह अपनी जगह रही और कोना खुला है",
+ "edit_status.corner.pinned_beam": "बीम #{id} पिन की हुई है: वह अपनी जगह रही और अब खिसके हुए हिस्से पर टिकी नहीं है",
  "edit_status.corner.join_off": "दीवार #{id} को यहाँ जुड़ने की अनुमति नहीं: वह अपनी जगह रही और कोना खुला है",
  "edit_status.corner.no_room": "दीवार #{id} किसी लगे हुए घटक को काट देती या मिट जाती: वह अपनी जगह रही और कोना खुला है",
- "edit_status.corner.pinned_hosted": "दीवार #{id} पर पिन किया हुआ घटक है: वह अपनी जगह रही और कोना खुला है"
+ "edit_status.corner.pinned_hosted": "दीवार #{id} पर पिन किया हुआ घटक है: वह अपनी जगह रही और कोना खुला है",
+ "edit_status.corner.curved": "दीवार #{id} घुमावदार दीवार पर साथ नहीं चलती: वह अपनी जगह रही और कोना खुला है",
+ "edit_status.corner.off_end": "दीवार #{id}: जिस दीवार पर यह समाप्त होती थी, वह अब इस तक नहीं पहुँचती और जोड़ खुला है",
+ "cmd.edit.select_left": "खुले जोड़ वाली दीवारें चुनें",
+ "edit_status.opening.above_top": "खुला भाग #{id} अपनी दीवार के ऊपरी किनारे से ऊपर है",
+ "edit_status.corner.grouped": "दीवार #{id} एक समूह का हिस्सा है: वह अपनी जगह रही और कोना खुला है",
+ "edit_status.corner.grouped_beam": "बीम #{id} एक समूह का हिस्सा है: वह अपनी जगह रही और अब खिसके हुए हिस्से पर टिकी नहीं है"
 }

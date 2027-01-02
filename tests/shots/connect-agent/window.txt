@@ -1,0 +1,9 @@
+# The Connect AI agent window with the server on, and the ribbon tab that opens it.
+mcp-on
+run ai.mcp_settings
+frames 30
+shot window.png
+key escape
+tab data
+frames 6
+shot ribbon.png

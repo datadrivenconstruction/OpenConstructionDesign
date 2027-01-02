@@ -5,34 +5,24 @@
 //! candidates under the cursor ("2 of 3"), category filter with counters, "Select similar".
 //! Pure functions over `Editor`; input and drawing live in `plan_view`.
 
-use crate::editor::{Editor, Sel};
+use crate::editor::{by_id, Editor, Sel};
 use crate::opening_tool::Kind;
 use ddc_geom::{v2, V2};
 pub use ddc_view::select::{combine, BoxMode};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// Element outlines in the plan (world, m).
 pub fn outlines(ed: &Editor, s: Sel) -> Vec<Vec<V2>> {
     match s {
-        Sel::Wall(id) => ed
-            .walls
-            .iter()
-            .zip(&ed.plan)
-            .find(|(w, _)| w.id == id)
-            .map(|(_, o)| o.clone())
+        Sel::Wall(id) => crate::editor::wall_index(&ed.walls, id)
+            .and_then(|i| ed.plan.get(i).cloned())
             .unwrap_or_default(),
         Sel::Opening(id) => opening_quad(ed, id).into_iter().collect(),
-        Sel::Slab(id) => ed
-            .slabs
-            .iter()
-            .find(|x| x.id == id)
+        Sel::Slab(id) => by_id(&ed.slabs, id, |x| x.id)
             .and_then(|x| x.rings.first().cloned())
             .into_iter()
             .collect(),
-        Sel::Room(id) => ed
-            .rooms
-            .iter()
-            .find(|x| x.id == id)
+        Sel::Room(id) => by_id(&ed.rooms, id, |x| x.id)
             .and_then(|x| x.rings.first().cloned())
             .into_iter()
             .collect(),
@@ -42,10 +32,7 @@ pub fn outlines(ed: &Editor, s: Sel) -> Vec<Vec<V2>> {
             .filter(|l| l.0 == id)
             .map(|&(_, a, b)| quad(a, b, 0.05))
             .collect(),
-        Sel::Mass(id) => ed
-            .mass_plan
-            .iter()
-            .find(|m| m.0 == id)
+        Sel::Mass(id) => by_id(&ed.mass_plan, id, |m| m.0)
             .map(|m| m.1.clone())
             .unwrap_or_default(),
         Sel::Mep(_) | Sel::Comp(_) => ed.big.outlines(s),
@@ -70,10 +57,19 @@ fn quad(a: V2, b: V2, half: f64) -> Vec<V2> {
 
 /// An opening as a rectangle within the host's thickness; on an arc wall square to its own chord.
 fn opening_quad(ed: &Editor, id: i64) -> Option<Vec<V2>> {
-    let o = ed.opening(id)?;
-    let w = ed.walls.iter().find(|w| w.id == o.wall)?;
-    let h = ed.host(w).flat(o.along, o.width);
-    Some(quad(h.at(o.along, 0.0), h.at(o.along + o.width, 0.0), h.half + 0.02))
+    // asked for every element of a frame: ids are in order, so look them up
+    let o = match ed.openings.binary_search_by_key(&id, |o| o.id) {
+        Ok(i) => &ed.openings[i],
+        Err(_) => ed.opening(id)?,
+    };
+    let w = &ed.walls[crate::editor::wall_index(&ed.walls, o.wall)?];
+    Some(opening_ring(&ed.host(w), o.along, o.width))
+}
+
+/// The same for an opening whose host is at hand.
+pub(crate) fn opening_ring(host: &crate::opening_tool::HostWall, along: f64, width: f64) -> Vec<V2> {
+    let h = host.flat(along, width);
+    quad(h.at(along, h.mid), h.at(along + width, h.mid), h.half + 0.02)
 }
 
 /// A selection box may start on `p`: nothing there but unselected areas (rooms, zones,
@@ -95,6 +91,31 @@ pub fn box_start(ed: &Editor, p: V2, r: f64, visible: impl Fn(Sel) -> bool) -> b
             .iter()
             .flatten()
             .all(|s| area(s) && !ed.selection.contains(s))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Walks [`kept`] has made.
+    pub(crate) static WALKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// What `make` reads off a selection, made again only for another selection or `key`: a panel
+/// asks in every frame.
+pub(crate) fn kept<K, T>(ui: &egui::Ui, id: &str, key: K, sels: &[Sel], make: impl FnOnce() -> T) -> std::sync::Arc<T>
+where
+    K: PartialEq + Send + Sync + 'static,
+    T: Send + Sync + 'static,
+{
+    type Slot<K, T> = std::sync::Arc<(K, Vec<Sel>, std::sync::Arc<T>)>;
+    let id = egui::Id::new(("ddc.kept", id));
+    if let Some(s) = ui.data(|d| d.get_temp::<Slot<K, T>>(id)).filter(|s| s.0 == key && s.1 == sels) {
+        return s.2.clone();
+    }
+    #[cfg(test)]
+    WALKS.with(|c| c.set(c.get() + 1));
+    let made = std::sync::Arc::new(make());
+    ui.data_mut(|d| d.insert_temp::<Slot<K, T>>(id, std::sync::Arc::new((key, sels.to_vec(), made.clone()))));
+    made
 }
 
 /// All elements of the view (order: walls, openings, curtain walls, slabs, rooms, shapes in
@@ -175,22 +196,57 @@ pub fn in_box(ed: &Editor, a: V2, b: V2, mode: BoxMode, visible: impl Fn(Sel) ->
 
 /// Walls connected end-to-end to wall `id` (a chain), including it.
 pub fn wall_chain(ed: &Editor, id: i64) -> Vec<Sel> {
-    let near = |p: V2, q: V2| (p - q).len() < 1e-3;
+    const TOL: f64 = 1e-3;
+    // ends by cell of the tolerance: a scan of all walls per chain member is quadratic
+    let cell = |p: V2| ((p.x / TOL).floor() as i64, (p.y / TOL).floor() as i64);
+    let mut ends: HashMap<(i64, i64), Vec<(usize, V2)>> = HashMap::new();
+    let mut at: HashMap<i64, usize> = HashMap::new();
+    for (k, w) in ed.walls.iter().enumerate() {
+        at.insert(w.id, k);
+        for e in [w.a, w.b] {
+            ends.entry(cell(e)).or_default().push((k, e));
+        }
+    }
     let mut seen = vec![id];
+    let mut known = HashSet::from([id]);
     let mut i = 0;
     while i < seen.len() {
-        let Some(w) = ed.walls.iter().find(|w| w.id == seen[i]) else {
+        let Some(w) = at.get(&seen[i]).map(|&k| &ed.walls[k]) else {
             break;
         };
-        let (a, b) = (w.a, w.b);
-        for o in &ed.walls {
-            if !seen.contains(&o.id) && [o.a, o.b].iter().any(|&e| near(e, a) || near(e, b)) {
-                seen.push(o.id);
+        let mut next = vec![];
+        for p in [w.a, w.b] {
+            let (x, y) = cell(p);
+            for c in (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (x + dx, y + dy))) {
+                let here = ends.get(&c).into_iter().flatten();
+                next.extend(here.filter(|e| (e.1 - p).len() < TOL).map(|e| e.0));
             }
         }
+        // the order of the wall list
+        next.sort_unstable();
+        seen.extend(next.into_iter().map(|k| ed.walls[k].id).filter(|&n| known.insert(n)));
         i += 1;
     }
     seen.into_iter().map(Sel::Wall).collect()
+}
+
+/// Walls whose outline or ends come within `r` of `p`, with a margin of one metre for half
+/// the thickness: the hosts of every opening that can be hit there.
+fn walls_near(ed: &Editor, p: V2, r: f64) -> HashSet<i64> {
+    let pad = r + 1.0;
+    let near = ed.walls.iter().zip(&ed.plan).filter(|(w, o)| {
+        // with no outline only the ends are known, and an arc goes far beyond them
+        if o.is_empty() && w.bulge != 0.0 {
+            return true;
+        }
+        let (mut lo, mut hi) = (v2(w.a.x.min(w.b.x), w.a.y.min(w.b.y)), v2(w.a.x.max(w.b.x), w.a.y.max(w.b.y)));
+        for q in o.iter().flatten() {
+            lo = v2(lo.x.min(q.x), lo.y.min(q.y));
+            hi = v2(hi.x.max(q.x), hi.y.max(q.y));
+        }
+        p.x >= lo.x - pad && p.x <= hi.x + pad && p.y >= lo.y - pad && p.y <= hi.y + pad
+    });
+    near.map(|(w, _)| w.id).collect()
 }
 
 /// Tab candidates under the cursor: element -> wall chain -> host -> enclosing (room,
@@ -213,15 +269,19 @@ pub fn candidates(ed: &Editor, p: V2, r: f64, visible: impl Fn(Sel) -> bool) -> 
             v.push(vec![Sel::Anno(id)]);
         }
     }
+    // walls by the point first: visibility and outlines of every opening and wall of the
+    // level on each pick are quadratic
+    let near = walls_near(ed, p, r);
     for o in &ed.openings {
-        if visible(Sel::Opening(o.id)) && hit(Sel::Opening(o.id)) {
+        let s = Sel::Opening(o.id);
+        if near.contains(&o.wall) && visible(s) && hit(s) {
             v.push(vec![Sel::Opening(o.id)]);
             v.push(vec![Sel::Wall(o.wall)]);
         }
     }
     for w in &ed.walls {
         let s = Sel::Wall(w.id);
-        if visible(s) && hit(s) {
+        if near.contains(&w.id) && visible(s) && hit(s) {
             if !v.contains(&vec![s]) {
                 v.push(vec![s]);
             }
@@ -458,12 +518,14 @@ pub fn similar(ed: &Editor, s: Sel, project: bool, visible: impl Fn(Sel) -> bool
             let Some(o) = ed.opening(id).copied() else {
                 return vec![];
             };
+            // the same door or window type; without one, the same size
+            let ty = |id| ed.model.opening_type(id).ok().flatten();
+            let mine = ty(id);
             ed.openings
                 .iter()
                 .filter(|q| {
-                    q.kind == o.kind
-                        && (q.width - o.width).abs() < 1e-6
-                        && (q.height - o.height).abs() < 1e-6
+                    let sized = (q.width - o.width).abs() < 1e-6 && (q.height - o.height).abs() < 1e-6;
+                    q.kind == o.kind && ty(q.id) == mine && (mine.is_some() || sized)
                 })
                 .map(|q| Sel::Opening(q.id))
                 .filter(|&s| project || visible(s))
@@ -502,6 +564,36 @@ pub fn similar(ed: &Editor, s: Sel, project: bool, visible: impl Fn(Sel) -> bool
 mod tests {
     use super::*;
     use crate::modify_tools::tests::walls;
+
+    #[test]
+    fn outlines_of_a_large_selection_do_not_walk_the_walls() {
+        use crate::editor::{WALL_LOOKUPS, WALL_SCANS};
+        let mut ed = Editor::new_in_memory().unwrap();
+        let lines: Vec<_> = (0..300).map(|k| ((0.0, f64::from(k)), (3.0, f64::from(k)))).collect();
+        walls(&mut ed, &lines);
+        let sel: Vec<Sel> = ed.walls.iter().map(|w| Sel::Wall(w.id)).collect();
+        WALL_LOOKUPS.with(|c| c.set(0));
+        WALL_SCANS.with(|c| c.set(0));
+        assert!(sel.iter().all(|&s| !outlines(&ed, s).is_empty()));
+        assert_eq!((WALL_LOOKUPS.with(|c| c.get()), WALL_SCANS.with(|c| c.get())), (300, 0));
+    }
+
+    #[test]
+    fn a_selection_is_walked_once_while_it_stays() {
+        let ctx = egui::Context::default();
+        WALKS.with(|c| c.set(0));
+        let mut sels = vec![Sel::Wall(1), Sel::Wall(2)];
+        let ask = |key: u64, sels: &[Sel]| {
+            let mut n = 0;
+            let _ = ctx.run(Default::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| n = *kept(ui, "t", key, sels, || sels.len()));
+            });
+            n
+        };
+        assert_eq!((ask(1, &sels), ask(1, &sels), WALKS.with(|c| c.get())), (2, 2, 1));
+        sels.pop();
+        assert_eq!((ask(1, &sels), ask(2, &sels), WALKS.with(|c| c.get())), (1, 1, 3));
+    }
 
     #[test]
     fn window_needs_whole_element_crossing_touches() {
@@ -549,6 +641,73 @@ mod tests {
         assert_eq!(cy.label(), Some((2, 2)));
         cy.next(&ed, v2(2.0, 0.0), 0.1, |_| true);
         assert_eq!(cy.label(), Some((1, 2)));
+    }
+
+    #[test]
+    fn a_pick_asks_only_about_what_is_at_the_point() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let rows: Vec<_> = (0..40).map(|i| ((0.0, 3.0 * i as f64), (4.0, 3.0 * i as f64))).collect();
+        walls(&mut ed, &rows);
+        let asked = std::cell::Cell::new(0);
+        let found = candidates(&ed, v2(2.0, 30.0), 0.1, |_| {
+            asked.set(asked.get() + 1);
+            true
+        });
+        assert_eq!(found, vec![vec![Sel::Wall(ed.walls[10].id)]]);
+        assert!(asked.get() <= 3, "asked about {} elements", asked.get());
+    }
+
+    #[test]
+    fn a_curved_wall_without_an_outline_stays_a_host() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((0.0, 0.0), (10.0, 0.0))]);
+        ed.walls[0].bulge = 1.0;
+        ed.plan[0].clear();
+        for y in [-5.0, 5.0] {
+            assert!(walls_near(&ed, v2(5.0, y), 0.1).contains(&ed.walls[0].id));
+        }
+    }
+
+    #[test]
+    fn a_chain_is_listed_in_the_order_it_is_walked() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(
+            &mut ed,
+            &[((8.0, 0.0), (12.0, 0.0)), ((0.0, 0.0), (4.0, 0.0)), ((4.0, 0.0), (8.0, 0.0)), ((0.0, 9.0), (4.0, 9.0))],
+        );
+        let id: Vec<i64> = ed.walls.iter().map(|w| w.id).collect();
+        let want = [id[1], id[2], id[0]].map(Sel::Wall).to_vec();
+        assert_eq!(wall_chain(&ed, id[1]), want);
+    }
+
+    /// Prints the time of one pick among 4 000 walls with 400 doors (the number to compare
+    /// with a run of this test on the earlier code).
+    #[test]
+    fn timing_of_a_pick_among_four_thousand_walls() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let ty = ed.current_type().unwrap().id;
+        let level = ed.level;
+        let specs: Vec<ddc_model::WallSpec> = (0..4000)
+            .map(|i| {
+                let (x, y) = ((i % 50) as f64 * 3.0, (i / 50) as f64 * 4.0);
+                ddc_model::WallSpec { a: (x, y), b: (x + 3.0, y), level, base_offset: 0.0, height: 3.0, wall_type: ty, offset0: None }
+            })
+            .collect();
+        let ids = ed.model.add_walls(&specs).unwrap();
+        for &w in ids.iter().step_by(10) {
+            let door = ddc_model::OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+            ed.model.add_opening(w, &door).unwrap();
+        }
+        ed.reload().unwrap();
+        let p = v2(76.5, 160.0);
+        let started = std::time::Instant::now();
+        let mut found = vec![];
+        for _ in 0..5 {
+            found = candidates(&ed, p, 0.1, |_| true);
+        }
+        let ms = started.elapsed().as_secs_f64() * 1000.0 / 5.0;
+        eprintln!("TIMING pick among 4000 walls, 400 doors: {ms:.2} ms");
+        assert!(found.contains(&vec![Sel::Wall(ids[2025])]));
     }
 
     #[test]

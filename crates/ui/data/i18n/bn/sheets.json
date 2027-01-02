@@ -7,7 +7,7 @@
  "browser.place": "শিটে বসান",
  "sheets.tab": "শিট · {number} {name}",
  "sheets.err.no_number": "শিট নম্বর খালি",
- "sheets.err.not_created": "শিট তৈরি হয়নি",
+ "sheets.err.not_created": "শিট তৈরি হয়নি। আবার চেষ্টা করুন; বারবার হলে সহায়তা থেকে জানান।",
  "sheets.default_set": "ইস্যু",
  "sheets.default_name": "শিট",
  "sheets.print.none": "প্রিন্ট করার শিট নেই",

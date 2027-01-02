@@ -4,7 +4,7 @@
 //! symbol over it, picking and dragging follow it, and a hole that leaves the wall is told.
 
 use super::*;
-use crate::opening_tool::{void_under_ray, PlaceError};
+use crate::opening_tool::{validate, void_under_ray, PlaceError};
 use ddc_geom::arc::ArcAxis;
 use ddc_model::WallSpec;
 
@@ -148,5 +148,125 @@ fn a_hole_that_leaves_a_curved_wall_is_told_with_the_wall_it_needs() {
     match validate(&h, &[], None, 0.1, &t(inner + 0.05)) {
         Err(PlaceError::Outside { len, from, to }) => assert!(from < 0.0 && to - from > len),
         other => panic!("{other:?}"),
+    }
+}
+
+/// A gable 3 m at the eaves and 5 m at 4.0: a window from 2.5 to 4.0 goes in, one up to 5.2 is
+/// above the wall everywhere. The batch check holds the same wall.
+#[test]
+fn the_window_tool_reaches_into_a_gable() {
+    let mut e = Editor::new_in_memory().unwrap();
+    let s = WallSpec {
+        a: (0.0, 0.0),
+        b: (8.0, 0.0),
+        level: e.level,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: e.types[0].id,
+        offset0: None,
+    };
+    let w = e.model.add_wall(&s).unwrap();
+    e.model.set_wall_top_profile(w, Some(&[(0.0, 3.0), (4.0, 5.0), (8.0, 3.0)])).unwrap();
+    e.reload().unwrap();
+    let win = |height: f64| OpeningType { width: 1.0, height, sill: 2.5, ..OpeningType::window() };
+    let loaded = crate::fit_check::Fit::load(&e.model).unwrap().walls[&w].clone();
+    for h in [e.host_of(w).unwrap(), loaded] {
+        assert_eq!(validate(&h, &[], None, 3.5, &win(1.5)), Ok(()));
+        match validate(&h, &[], None, 3.5, &win(2.7)) {
+            // 3 + 2 * 3.5 / 4 over the start of the window
+            Err(PlaceError::TooTall { height, .. }) => assert_eq!(height, 4.75),
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+/// A window 3.6..4.6 over 0..1 of a gable 3.0 at the eaves and 5.0 at 4.0: the top there is 3.0
+/// to 3.5. A stored one may come down, not go up, and does not hold up the window beside it.
+#[test]
+fn the_window_tool_keeps_under_the_low_end_of_a_gable() {
+    use ddc_model::Edit;
+    let mut e = Editor::new_in_memory().unwrap();
+    let s = WallSpec {
+        a: (0.0, 0.0),
+        b: (8.0, 0.0),
+        level: e.level,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: e.types[0].id,
+        offset0: None,
+    };
+    let w = e.model.add_wall(&s).unwrap();
+    e.model.set_wall_top_profile(w, Some(&[(0.0, 3.0), (4.0, 5.0), (8.0, 3.0)])).unwrap();
+    let spec = |along: f64, sill: f64| OpeningSpec { along, width: 1.0, sill, height: 1.0, kind: "window".into() };
+    e.reload().unwrap();
+    let h = e.host_of(w).unwrap();
+    let ty = OpeningType { width: 1.0, height: 1.0, sill: 3.6, ..OpeningType::window() };
+    assert_eq!(validate(&h, &[], None, 0.0, &ty), Err(PlaceError::TooTall { top: 4.6, height: 3.0 }));
+    let screen = |e: &Editor, edit: Edit| crate::multi_edit::screen_openings(e, vec![edit]).1.len();
+    assert_eq!(screen(&e, Edit::NewOpening { wall: w, spec: spec(0.0, 3.6), swing: Default::default() }), 1);
+
+    let high = e.model.add_opening(w, &spec(0.0, 3.6)).unwrap();
+    let near = e.model.add_opening(w, &spec(3.5, 2.5)).unwrap();
+    e.reload().unwrap();
+    let to = |id: i64, along: f64, sill: f64| Edit::Opening { id, wall: w, spec: spec(along, sill) };
+    assert_eq!(screen(&e, to(high, 0.0, 3.2)), 0);
+    assert_eq!(screen(&e, to(high, 0.0, 3.7)), 1);
+    assert_eq!(screen(&e, to(near, 3.5, 3.0)), 0);
+    e.set_opening_dims(high, 1.0, 1.0, 3.7);
+    assert_eq!(e.opening(high).unwrap().sill, 3.6);
+    e.set_opening_dims(high, 1.0, 1.0, 3.2);
+    assert_eq!(e.opening(high).unwrap().sill, 3.2);
+}
+
+/// The drawn line is the right face of the wall: its body lies at 0..t to the left. The empty
+/// opening is drawn, picked and boxed there, not half beside the wall.
+#[test]
+fn an_opening_lies_in_the_body_of_a_wall_drawn_by_its_face() {
+    let mut e = Editor::new_in_memory().unwrap();
+    let s = WallSpec {
+        a: (0.0, 0.0),
+        b: (6.0, 0.0),
+        level: e.level,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: e.types[0].id,
+        offset0: Some(0.0),
+    };
+    let w = e.model.add_wall(&s).unwrap();
+    let spec = OpeningSpec { along: 2.0, width: 1.0, sill: 0.0, height: 2.1, kind: "void".into() };
+    let id = e.model.add_opening(w, &spec).unwrap();
+    e.reload().unwrap();
+    let h = e.host_of(w).unwrap();
+    let t = 2.0 * h.half;
+    let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-9, "{a} {b}");
+    let ys = |q: &[V2]| q.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |r, p| (r.0.min(p.y), r.1.max(p.y)));
+    let gap = e.opening_symbols().into_iter().find(|x| x.0 == id).unwrap().1.gap;
+    near(ys(&gap).0, 0.0);
+    near(ys(&gap).1, t);
+    e.tool.radius = t / 10.0;
+    assert_eq!(e.opening_at(v2(2.5, 0.95 * t)), Some(id));
+    assert_eq!(e.opening_at(v2(2.5, -0.4 * t)), None);
+    let loaded = crate::fit_check::Fit::load(&e.model).unwrap().walls[&w].clone();
+    near(loaded.mid, h.half);
+}
+
+/// A curved wall drawn by its face needs the room its real inner face asks for.
+#[test]
+fn a_curved_wall_drawn_by_its_face_keeps_the_margin_of_the_model() {
+    for off in [Some(0.0), Some(-0.02), None] {
+        let mut e = Editor::new_in_memory().unwrap();
+        let s = WallSpec {
+            a: (0.0, 0.0),
+            b: (3.0, 0.0),
+            level: e.level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: e.types[0].id,
+            offset0: off,
+        };
+        let w = e.model.add_arc_wall(&s, 0.4).unwrap();
+        e.reload().unwrap();
+        let (h, m) = (e.host_of(w).unwrap(), e.model.opening_margin(w, 0.9).unwrap());
+        assert!((h.margin(0.9) - m).abs() < 1e-9 && m > 0.0, "{off:?}");
     }
 }

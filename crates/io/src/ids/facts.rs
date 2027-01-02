@@ -3,13 +3,17 @@
 //! The model as an IDS sees it: per element the IFC class, attributes, property sets, codes,
 //! materials and containers its IFC export gives it. The element rows of the ERP export are the
 //! one source of class, name, storey and codes. Properties `Set.Name` go to set `Set`, others to
-//! `Properties`, as the IFC export writes them; quantities go to `Qto_<Class>BaseQuantities`.
+//! `Properties`, as the IFC export writes them. Quantities are read out of the IFC4 file the
+//! export writes, so a model cannot pass here on a quantity another checker does not find; for a
+//! specification of IFC2X3 alone under the names that schema gives them ([`in_ifc2x3`]).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use ddc_model::{ElKey, Error, Model, CLASSIFICATION_PREFIX};
 
 use crate::elements_parquet::{collect, ElementRow};
+
+use super::ifcfacts::{is_qto, quantities, Said};
 
 /// How a value is typed in the source: IDS compares by it (numbers within a tolerance, integers
 /// as integers, booleans as `true`/`false`, text exactly).
@@ -90,6 +94,12 @@ pub struct Elem {
     pub classes: Vec<(String, String)>,
     pub materials: Vec<String>,
     pub parts: Vec<Part>,
+    /// (set, name) of the quantities only the parts of this element state, as those of a truss.
+    pub on_parts: Vec<(String, String)>,
+    /// The export of a part failed and the file states no quantity of this element.
+    pub unread: bool,
+    /// Its quantity sets keep their `Qto_` names in IFC2X3.
+    pub qto_kept: bool,
     /// Facts of the editor's model: IFC names are matched without case and classification
     /// systems loosely (`Uniclass 2015` finds `Uniclass`). Facts read from an IFC file are strict.
     pub loose: bool,
@@ -158,24 +168,6 @@ pub fn of_row(key: ElKey, r: &ElementRow, extra: &[(String, Fv)]) -> Elem {
             e.props.push(Prop { set, name, vals: vec![v], dtype: String::new() });
         }
     }
-    let qto = format!("Qto_{}BaseQuantities", r.ifc_class.strip_prefix("Ifc").unwrap_or(&r.ifc_class));
-    for (n, v) in [
-        ("Length", r.length_m),
-        ("NetArea", r.area_m2),
-        ("GrossArea", r.area_gross_m2),
-        ("NetVolume", r.volume_m3),
-        ("GrossVolume", r.volume_gross_m3),
-        ("NetWeight", r.weight_kg),
-    ] {
-        if let Some(v) = v {
-            e.props.push(Prop {
-                set: qto.clone(),
-                name: n.into(),
-                vals: vec![Fv::new(v.to_string(), Kind::Real)],
-                dtype: String::new(),
-            });
-        }
-    }
     if let Some(m) = r.material.as_ref().filter(|m| !m.trim().is_empty()) {
         e.materials.push(m.clone());
     }
@@ -213,40 +205,134 @@ fn layers(m: &Model) -> Result<HashMap<(String, i64), Vec<String>>, Error> {
     Ok(out)
 }
 
-/// Every element of the model as IDS facts. The model is left as it was: element keys the
-/// rows need are minted in a trial that is rolled back.
-pub fn of_model(m: &mut Model) -> Result<Vec<Elem>, String> {
-    m.trial(|m| {
-        let rows = collect(m, &Default::default()).map_err(Error::Invalid)?.rows;
-        let by_key: HashMap<String, ElKey> =
-            m.element_keys()?.into_iter().map(|((t, id), k)| (k, (t, id))).collect();
-        let defs: Vec<_> = m
-            .params()?
-            .into_iter()
-            .filter(|d| !d.spec.name.starts_with(CLASSIFICATION_PREFIX))
-            .collect();
-        let mats = layers(m)?;
-        let mut out = Vec::with_capacity(rows.len());
-        for r in &rows {
-            let Some(key) = by_key.get(&r.key) else { continue };
-            let mut extra = vec![];
-            for d in &defs {
-                if let Some(v) = m.param_value_of(d, &key.0, key.1)? {
-                    let t = v.text();
-                    if !t.trim().is_empty() {
-                        extra.push((d.spec.name.clone(), Fv::new(t, Kind::Text)));
-                    }
-                }
-            }
-            let mut e = of_row(key.clone(), r, &extra);
-            for mat in mats.get(key).into_iter().flatten() {
-                if !e.materials.contains(mat) {
-                    e.materials.push(mat.clone());
-                }
-            }
-            out.push(e);
+/// The model as its IFC export writes it, and the entities of each row.
+pub(super) struct Written(crate::ifc::RowsFile);
+
+impl Written {
+    /// A failed export leaves an empty file that says why; only a cancel is an error.
+    pub fn of(m: &Model) -> Result<Self, String> {
+        match crate::ifc::export_with_rows(m) {
+            Ok(f) => Ok(Written(f)),
+            Err(e) if ddc_geom::cancel::requested() => Err(e),
+            Err(e) => Ok(Written(crate::ifc::RowsFile { text: String::new(), rows: Default::default(), lost: vec![e] })),
         }
-        Ok(out)
-    })
-    .map_err(|e| e.to_string())
+    }
+
+    pub fn read(self) -> Exported {
+        let crate::ifc::RowsFile { text, rows, mut lost } = self.0;
+        let said = if text.is_empty() {
+            HashMap::new()
+        } else {
+            let wanted: HashSet<&str> = rows.values().flatten().map(String::as_str).collect();
+            quantities(text.as_bytes(), &wanted).unwrap_or_else(|e| {
+                lost.push(e);
+                HashMap::new()
+            })
+        };
+        Exported { rows, said, lost }
+    }
+}
+
+/// What the exported file states as quantities of each row.
+pub(super) struct Exported {
+    rows: crate::ifc::RowGuids,
+    /// By GlobalId.
+    said: HashMap<String, Said>,
+    /// Parts of the export that failed, with the reason.
+    pub lost: Vec<String>,
+}
+
+impl Exported {
+    /// The quantities of `e` as the file has them, and none it does not have. Of several entities
+    /// only those of its own class count: a truss is not one of its members.
+    fn give(&self, e: &mut Elem) {
+        let mut props: Vec<Prop> = vec![];
+        let of: Vec<_> = self.rows.get(&e.key).into_iter().flatten().filter_map(|g| self.said.get(g)).collect();
+        for said in &of {
+            e.on_parts.extend(said.on_parts.iter().cloned());
+            if of.len() > 1 && said.entity != e.entity {
+                continue;
+            }
+            for p in &said.props {
+                if !props.contains(p) {
+                    props.push(p.clone());
+                }
+            }
+        }
+        // an element the file has was exported, with quantities or without
+        e.unread = of.is_empty() && !self.lost.is_empty();
+        // sets of the source file, and those beside a BaseQuantities set, are not renamed
+        e.qto_kept = e.props.iter().any(|p| is_qto(&p.set)) || props.iter().any(|p| p.set == BASE);
+        e.props.retain(|p| !is_qto(&p.set) && !props.iter().any(|q| q.set == p.set));
+        e.props.extend(props);
+    }
+}
+
+/// The name IFC2X3 has for every quantity set.
+const BASE: &str = "BaseQuantities";
+
+/// The elements as an IFC2X3 export names their quantity sets; IFC4X3 has the names of IFC4.
+pub(super) fn in_ifc2x3(elems: &[Elem]) -> Vec<Elem> {
+    let rename = |s: &mut String| {
+        if is_qto(s) {
+            *s = BASE.to_string();
+        }
+    };
+    let mut out = elems.to_vec();
+    for e in out.iter_mut().filter(|e| !e.qto_kept) {
+        e.props.iter_mut().for_each(|p| rename(&mut p.set));
+        e.sets.iter_mut().for_each(rename);
+        e.on_parts.iter_mut().for_each(|p| rename(&mut p.0));
+    }
+    out
+}
+
+/// Elements between two looks at the clock and the cancel.
+const CHUNK: usize = 256;
+
+/// Every element of the model as IDS facts, the quantities out of `exported`. The model is left as
+/// it was: element keys the rows need are minted in a trial that is rolled back. The rows are
+/// collected in one step, then `tell` hears how many elements are done.
+pub(super) async fn of_model(m: &mut Model, exported: Option<&Exported>, tell: &dyn Fn(usize, usize)) -> Result<Vec<Elem>, String> {
+    let (rows, by_key) = m
+        .trial(|m| {
+            let rows = collect(m, &Default::default()).map_err(Error::Invalid)?.rows;
+            let by_key: HashMap<String, ElKey> =
+                m.element_keys()?.into_iter().map(|((t, id), k)| (k, (t, id))).collect();
+            Ok((rows, by_key))
+        })
+        .map_err(|e| e.to_string())?;
+    let say = |e: Error| e.to_string();
+    let defs: Vec<_> =
+        m.params().map_err(say)?.into_iter().filter(|d| !d.spec.name.starts_with(CLASSIFICATION_PREFIX)).collect();
+    let mats = layers(m).map_err(say)?;
+    let mut out = Vec::with_capacity(rows.len());
+    for (i, r) in rows.iter().enumerate() {
+        if i % CHUNK == 0 {
+            super::eval::stop()?;
+            tell(i, rows.len());
+            crate::sheets::pause().await;
+        }
+        let Some(key) = by_key.get(&r.key) else { continue };
+        let mut extra = vec![];
+        for d in &defs {
+            if let Some(v) = m.param_value_of(d, &key.0, key.1).map_err(say)? {
+                let t = v.text();
+                if !t.trim().is_empty() {
+                    extra.push((d.spec.name.clone(), Fv::new(t, Kind::Text)));
+                }
+            }
+        }
+        let mut e = of_row(key.clone(), r, &extra);
+        if let Some(x) = exported {
+            x.give(&mut e);
+        }
+        for mat in mats.get(key).into_iter().flatten() {
+            if !e.materials.contains(mat) {
+                e.materials.push(mat.clone());
+            }
+        }
+        out.push(e);
+    }
+    Ok(out)
 }

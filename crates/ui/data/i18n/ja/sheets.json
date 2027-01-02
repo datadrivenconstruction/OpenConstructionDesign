@@ -7,7 +7,7 @@
  "browser.place": "シートに配置",
  "sheets.tab": "シート · {number} {name}",
  "sheets.err.no_number": "シート番号が空です",
- "sheets.err.not_created": "シートは作成されませんでした",
+ "sheets.err.not_created": "シートは作成されませんでした。もう一度お試しください。繰り返す場合はヘルプから報告してください。",
  "sheets.default_set": "発行",
  "sheets.default_name": "シート",
  "sheets.print.none": "印刷するシートがありません",

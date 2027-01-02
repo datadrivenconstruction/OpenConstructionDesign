@@ -378,8 +378,8 @@ mod tests {
             level: lv,
             kind: DimKind::Linear,
             refs: vec![
-                DimRef::GridAt { grid: g1, wall },
-                DimRef::GridAt { grid: g2, wall },
+                DimRef::GridAt { grid: g1, wall, side: 0 },
+                DimRef::GridAt { grid: g2, wall, side: 0 },
             ],
             dir: (0.0, 0.0),
             side: 1.0,

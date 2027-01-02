@@ -73,6 +73,15 @@ pub(super) fn why_text(key: &str, what: &str) -> String {
         "bend" => "the cut is at a bend or on a vertical part".into(),
         "mep_joined" => format!("this end is joined to run {what}: detach it first"),
         "mep_tap" => format!("run {what} branches off the part that would be removed"),
+        "unite_line" => format!("{what} does not lie on one line or one circle with the first"),
+        "unite_overlap" => format!("{what} overlaps the others or stands between them"),
+        "unite_circle" => "together they would close the circle".into(),
+        "unite_type" => format!("{what} has another wall type"),
+        "unite_height" => format!("{what} has another level, base or height"),
+        "unite_side" => format!("{what} has another location line or lean, or its layers run the other way"),
+        "unite_top" => format!("the top or the elevation of {what} is shaped or attached differently"),
+        "unite_state" => format!("{what} belongs to another phase, option or group"),
+        "unite_carries" => format!("{what} has other reinforcement, loads, footings or mouldings"),
         _ => format!("{key} {what}"),
     }
 }
@@ -482,9 +491,9 @@ fn line_in(db: &Connection, t: Target) -> Result<Line, Error> {
     let l = match table {
         "ramp" => ramp_line(db, id)?,
         "wall" => {
-            let w = straight(db, id, "trim")?;
             crate::wall_spline::refuse_piece(db, id)?;
-            Line::seg(w.a, w.b)
+            let w = wall_row(db, id)?;
+            Line { bulge: w.bulge, ..Line::seg(w.a, w.b) }
         }
         _ => raw_line(db, t)?,
     };
@@ -542,6 +551,9 @@ fn set_line(db: &Connection, t: Target, l: &Line) -> Result<(), Error> {
     if let Some((z, arc)) = cols(table) {
         if l.pts.len() != 2 || (l.bulge != 0.0 && !arc) {
             return me(ModifyError::Degenerate(t));
+        }
+        if table == "wall" {
+            crate::cuts::refuse_bend(db, id, l.bulge)?;
         }
         db.execute(
             &format!("UPDATE {table} SET ax=?2,ay=?3,bx=?4,by=?5 WHERE id=?1"),
@@ -771,6 +783,18 @@ fn on_beam(db: &Connection, id: i64) -> Result<OnBeam, Error> {
 }
 
 impl OnBeam {
+    /// Refuses a part of the beam axis `l` that a brace does not stand on.
+    fn braces_within(&self, l: &Line, (s0, s1): (f64, f64)) -> Result<(), Error> {
+        let off = |p: V3| {
+            let s = l.station((p.x, p.y));
+            s < s0 - 1e-6 || s > s1 + 1e-6
+        };
+        match self.braces.iter().find(|b| off(b.2)) {
+            Some(b) => why("brace_out", b.0.to_string()),
+            None => Ok(()),
+        }
+    }
+
     /// Puts the braces back on the beam or on its second part, at the same points.
     fn braces_back(&self, db: &Connection, parts: &[i64]) -> Result<(), Error> {
         if self.braces.is_empty() {
@@ -845,7 +869,7 @@ impl OnBeam {
 }
 
 /// Copies the rows of `table` that name (kind, id) so that they name the second part too.
-fn dup_side(
+pub(super) fn dup_side(
     db: &Connection,
     s: &mut Snapshots,
     table: &str,
@@ -1285,7 +1309,7 @@ fn grid_sides(
         let mut rs = parse_refs(&refs)?;
         let mut hit = false;
         for r in &mut rs {
-            let DimRef::GridAt { grid, wall } = r else {
+            let DimRef::GridAt { grid, wall, .. } = r else {
                 continue;
             };
             if *grid != id {
@@ -1351,6 +1375,41 @@ fn grid_sides(
     Ok(())
 }
 
+/// [`curtain_part`] of a wall that keeps one part only: no door may go with the other.
+fn curtain_cut(db: &Connection, id: i64, l: &Line, keep: (f64, f64)) -> Result<(CurtainSpec, Vec<Panel>), Error> {
+    let (c, panels) = curtain_part(db, id, l, keep)?;
+    let fixed = |v: &[Panel]| v.iter().filter(|p| p.fixed()).count();
+    if fixed(&panels) < fixed(&panels_of(db, id)?) {
+        return why("curtain_panel", "door");
+    }
+    Ok((c, panels))
+}
+
+/// A line to cut or extend and the stations it keeps.
+pub type Kept = (Target, Line, (f64, f64));
+
+/// Which ends of a line the stations `s0` and `s1` move.
+fn moved_ends(l: &Line, (s0, s1): (f64, f64)) -> (bool, bool) {
+    (s0.abs() > EPS, (s1 - l.plan_len()).abs() > EPS)
+}
+
+/// The new axes and bulges of the walls among `plan`; refused where a wall would vanish or lose a
+/// door, or a pin holds it.
+fn wall_parts(db: &Connection, plan: &[Kept]) -> Result<(Vec<(i64, P, P)>, Vec<f64>), Error> {
+    let (mut axes, mut bulges) = (vec![], vec![]);
+    for (t, l, k) in plan {
+        let Target::Wall(w) = *t else { continue };
+        if moved_ends(l, *k) == (false, false) {
+            continue;
+        }
+        keep_part(db, w, k.0, k.1 - k.0, l.plan_len(), true)?;
+        let q = l.part(k.0, k.1);
+        axes.push((w, xy(q.pts[0]), xy(q.pts[1])));
+        bulges.push(q.bulge);
+    }
+    Ok((axes, bulges))
+}
+
 /// Puts the ends of an element to the stations `s0` and `s1` of its axis; false: nothing to do.
 fn recut(
     db: &Connection,
@@ -1360,7 +1419,7 @@ fn recut(
     (s0, s1): (f64, f64),
 ) -> Result<bool, Error> {
     let (table, id) = table_of(t);
-    let ends = (s0.abs() > EPS, (s1 - l.plan_len()).abs() > EPS);
+    let ends = moved_ends(l, (s0, s1));
     if !ends.0 && !ends.1 {
         return Ok(false);
     }
@@ -1369,11 +1428,10 @@ fn recut(
     }
     if let Target::Wall(w) = t {
         save(db, s, t)?;
-        for (on, end_b, x) in [(ends.0, false, s0), (ends.1, true, s1)] {
-            if on {
-                set_end(db, w, end_b, xy(l.point(x)))?;
-            }
-        }
+        let q = l.part(s0, s1);
+        shift_hosted(db, w, s0, l.plan_len(), s1 - s0)?;
+        set_line(db, t, &q)?;
+        crate::roof_auto::retrim_after_xf(db, s, &[w], &[], &[])?;
         return Ok(true);
     }
     held(db, t, ends)?;
@@ -1384,11 +1442,7 @@ fn recut(
     };
     match table {
         "curtain_wall" => {
-            let (c, panels) = curtain_part(db, id, l, (s0, s1))?;
-            let fixed = |v: &[Panel]| v.iter().filter(|p| p.fixed()).count();
-            if fixed(&panels) < fixed(&panels_of(db, id)?) {
-                return why("curtain_panel", "door");
-            }
+            let (c, panels) = curtain_cut(db, id, l, (s0, s1))?;
             // the old rows step aside, the new ones are copied from them
             db.execute("UPDATE curtain_panel SET i=-1-i WHERE cw=?1", [id])?;
             write_curtain(db, id, &c, &panels)?;
@@ -1501,7 +1555,12 @@ impl Model {
         let port = self.route_port(t, &l)?;
         let f = l.station(p);
         self.keeping_nets(&[t], |m| {
-            m.modify("line_split", |db, s| split_at_in(db, s, t, f, port))
+            let open = m.cut_in(table, id)?;
+            m.modify("line_split", |db, s| {
+                let new = split_at_in(db, s, t, f, port)?;
+                crate::groups::parts_join(db, s, open, table_of(t), &[new])?;
+                Ok(new)
+            })
         })
     }
 
@@ -1519,6 +1578,7 @@ impl Model {
         let port = self.route_port(t, &l)?.filter(|p| p.1);
         let step = l.plan_len() / n as f64;
         self.keeping_nets(&[t], |m| {
+            let open = m.cut_in(table, id)?;
             m.modify("line_divide", |db, s| {
                 let mut out = vec![id];
                 let mut cur = t;
@@ -1527,6 +1587,7 @@ impl Model {
                     out.push(new);
                     cur = target(table, new)?;
                 }
+                crate::groups::parts_join(db, s, open, table_of(t), &out[1..])?;
                 Ok(out)
             })
         })
@@ -1585,6 +1646,12 @@ impl Model {
     /// Trims or extends two lines to their corner. The clicked parts are kept; a line that does
     /// not reach the corner is extended to it.
     pub fn trim_line(&mut self, a: LineAt, b: LineAt) -> Result<(), Error> {
+        let plan = self.trim_plan(a, b)?;
+        self.write_kept("line_trim", &plan)
+    }
+
+    /// What [`Self::trim_line`] would keep of the two lines; [`Self::kept_lines`] tells whether it may.
+    pub fn trim_plan(&self, a: LineAt, b: LineAt) -> Result<Vec<Kept>, Error> {
         let parallel = || Error::Modify(ModifyError::Parallel);
         if a.of == b.of {
             return Err(parallel());
@@ -1611,23 +1678,82 @@ impl Model {
             return why("no_cross", "");
         };
         let kb = lb.keep(&[y], b.at)?;
-        self.run_ends_free(a.of, &la, ka)?;
-        self.run_ends_free(b.of, &lb, kb)?;
-        self.keeping_nets(&[a.of, b.of], |m| {
-            m.modify("line_trim", |db, s| {
-                let one = recut(db, s, a.of, &la, ka)?;
-                let two = recut(db, s, b.of, &lb, kb)?;
-                match one || two {
-                    true => Ok(()),
+        Ok(vec![(a.of, la, ka), (b.of, lb, kb)])
+    }
+
+    /// Writes the kept parts in one undo step and names the walls whose joint they cut off.
+    fn write_kept(&mut self, kind: &str, plan: &[Kept]) -> Result<(), Error> {
+        for (t, l, k) in plan {
+            self.run_ends_free(*t, l, *k)?;
+        }
+        let of: Vec<Target> = plan.iter().map(|x| x.0).collect();
+        let left = self.keeping_nets(&of, |m| {
+            m.modify(kind, |db, s| {
+                let (axes, bulges) = wall_parts(db, plan)?;
+                let left = left_behind(db, &axes, Some(&bulges))?;
+                let mut any = false;
+                for (t, l, k) in plan {
+                    any |= recut(db, s, *t, l, *k)?;
+                }
+                match any {
+                    true => Ok(left),
                     false => why("already", ""),
                 }
             })
-        })
+        })?;
+        note_left(&left);
+        Ok(())
+    }
+
+    /// The lines a plan of trim or extend would write, without writing. Refused like the write,
+    /// except where a pipe network would break: only the write finds that.
+    pub fn kept_lines(&self, plan: &[Kept]) -> Result<Vec<(Target, Line)>, Error> {
+        let db = &self.db;
+        if plan.iter().all(|(_, l, k)| moved_ends(l, *k) == (false, false)) {
+            return why("already", "");
+        }
+        let (axes, _) = wall_parts(db, plan)?;
+        crate::constraints::verify_with(db, &axes)?;
+        let walls: Vec<i64> = axes.iter().map(|x| x.0).collect();
+        self.group_guard.may_change(db, &walls)?;
+        let mut out = vec![];
+        for (t, l, k) in plan {
+            let (ends, (table, id)) = (moved_ends(l, *k), table_of(*t));
+            if ends == (false, false) {
+                out.push((*t, l.clone()));
+                continue;
+            }
+            if k.1 - k.0 <= tol() {
+                return me(ModifyError::Degenerate(*t));
+            }
+            if table != "wall" {
+                if pinned(db, table, id)? {
+                    return Err(Error::Invalid(format!("{}: {table} {id}", crate::groups::PINNED_MSG)));
+                }
+                held(db, *t, ends)?;
+            }
+            self.run_ends_free(*t, l, *k)?;
+            match table {
+                "curtain_wall" => {
+                    curtain_cut(db, id, l, *k)?;
+                }
+                "beam" => on_beam(db, id)?.braces_within(l, *k)?,
+                _ => {}
+            }
+            out.push((*t, l.part(k.0, k.1)));
+        }
+        Ok(out)
     }
 
     /// Trims or extends a line to a boundary, which stays. A boundary that crosses the line keeps
     /// its clicked part; else the nearest end goes to the boundary.
     pub fn extend_line(&mut self, line: LineAt, to: LineAt) -> Result<(), Error> {
+        let plan = self.extend_plan(line, to)?;
+        self.write_kept("line_extend", &plan)
+    }
+
+    /// What [`Self::extend_line`] would keep of the line; [`Self::kept_lines`] tells whether it may.
+    pub fn extend_plan(&self, line: LineAt, to: LineAt) -> Result<Vec<Kept>, Error> {
         let parallel = || Error::Modify(ModifyError::Parallel);
         if line.of == to.of {
             return Err(parallel());
@@ -1640,15 +1766,7 @@ impl Model {
         }
         let hits = l.hits(&edge.cut(to.at)).ok_or_else(parallel)?;
         let keep = l.keep(&hits, line.at)?;
-        self.run_ends_free(line.of, &l, keep)?;
-        self.keeping_nets(&[line.of], |m| {
-            m.modify("line_extend", |db, s| {
-                match recut(db, s, line.of, &l, keep)? {
-                    true => Ok(()),
-                    false => why("already", ""),
-                }
-            })
-        })
+        Ok(vec![(line.of, l, keep)])
     }
 
     /// Parallel copy of a line element at `dist` to the left or right of its axis; what hangs on
@@ -1673,7 +1791,7 @@ impl Model {
             if table == "railing" {
                 s.watermark(db, "railing_vertex")?;
             }
-            let nt = apply(db, s, &[t], Xf::translate((0.0, 0.0)), true)?
+            let nt = apply_elements(db, s, &[t], Xf::translate((0.0, 0.0)), true)?.0
                 .first()
                 .copied()
                 .ok_or(Error::Modify(ModifyError::NotFound(t)))?;
@@ -1715,3 +1833,30 @@ pub(super) fn align_piece(db: &Connection, t: Target, at: P) -> Result<(P, P), E
 #[cfg(test)]
 #[path = "line_ops_tests.rs"]
 mod tests;
+
+impl Model {
+    /// The run `new`, cut off `run` at its start (`new_first`) or its end, takes what a split
+    /// gives a part: parameters, phase, design option, joins and cuts.
+    pub(crate) fn mep_share_cut(&mut self, run: i64, new: i64, new_first: bool) -> Result<(), Error> {
+        self.modify("mep_run_props", |db, s| {
+            let words: Option<String> = db
+                .query_row(
+                    "SELECT CAST(value AS TEXT) FROM prop WHERE kind='mep_run' AND ref=?1 AND key=?2",
+                    params![run, crate::mep::OPEN_JOINT],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            copy_sides(db, s, "mep_run", run, new)?;
+            // the open ends are shared the other way round when the new part is the start
+            if let (true, Some(words)) = (new_first, words) {
+                for (row, gone) in [(run, 0), (new, 1)] {
+                    db.execute(
+                        "UPDATE prop SET value=?3 WHERE kind='mep_run' AND ref=?1 AND key=?2",
+                        params![row, crate::mep::OPEN_JOINT, crate::mep::without_open_end(&words, gone)],
+                    )?;
+                }
+            }
+            Ok(())
+        })
+    }
+}

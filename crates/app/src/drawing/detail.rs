@@ -7,6 +7,7 @@
 //! their holes. Line styles are matched by the pen's weight and dash pattern (created when no
 //! style has them), text styles by height. The drawing itself is only read.
 
+use crate::fault::Said as _;
 use std::f64::consts::{FRAC_PI_2, TAU};
 use std::sync::Arc;
 
@@ -20,6 +21,7 @@ use ddc_model::{
 use super::{Drawing, Drawings};
 use crate::editor::{Editor, OpFn};
 use crate::shell::EditorApp;
+use crate::status::Severity;
 
 type P = (f64, f64);
 
@@ -534,10 +536,10 @@ impl Drawings {
                     ("lines", counts[0].1),
                     ("texts", counts[1].1),
                     ("regions", counts[2].1),
-                    ("e", &e.to_string()),
+                    ("e", &e.in_words()),
                 ],
             ),
-            Err(e) => crate::tr("detail_items.st.failed", &[("e", &e.to_string())]),
+            Err(e) => crate::tr("detail_items.st.failed", &[("e", &e.in_words())]),
         }
     }
 }
@@ -545,6 +547,7 @@ impl Drawings {
 fn h_to_detail(app: &mut EditorApp) {
     // a sheet hides the plan or section behind it: refused like 3D, nothing lands unseen
     // a drafting view tab hides it too
+    let top = app.ed.model.op_top().ok();
     let msg = if crate::sheet_view::active().is_some()
         || crate::drafting_view::current(&app.ed).is_some()
     {
@@ -553,7 +556,8 @@ fn h_to_detail(app: &mut EditorApp) {
         let key = crate::view_gfx_ui::active_view(app);
         app.plan.drawings.to_detail_in(&mut app.ed, key)
     };
-    app.ed.status = Some(msg);
+    let made = app.ed.model.op_top().ok() != top;
+    app.ed.say(if made { Severity::Info } else { Severity::Refusal }, msg);
 }
 
 pub fn register(app: &mut EditorApp) {

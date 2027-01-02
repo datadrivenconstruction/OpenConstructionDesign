@@ -730,9 +730,18 @@ impl Model {
         f: impl FnOnce(&mut Model) -> Result<T, Error>,
     ) -> Result<(T, bool), Error> {
         let before = self.op_top()?;
-        let v = match catch_unwind(AssertUnwindSafe(|| f(&mut *self))) {
+        let part = self.group_guard.enter(&self.db, "")?;
+        let run = catch_unwind(AssertUnwindSafe(|| -> Result<T, Error> {
+            let v = f(&mut *self)?;
+            self.even_groups(&part)?;
+            Ok(v)
+        }));
+        self.group_guard.leave(part.back);
+        let run = run.map(|r| r.and_then(|v| self.group_guard.end(&self.db, part).map(|()| v)));
+        let v = match run {
             Ok(Ok(v)) => v,
             Ok(Err(e)) => {
+                self.take_evened();
                 return match self.rollback_to(before) {
                     Ok(_) => Err(e),
                     Err(u) => Err(Error::Invalid(format!("{e}; rollback failed: {u}"))),
@@ -773,8 +782,18 @@ impl Model {
         let _a = crate::perf::span("model.atomic");
         let before = self.op_top()?;
         self.db.execute_batch("BEGIN IMMEDIATE")?;
+        let part = match self.group_guard.enter(&self.db, kind) {
+            Ok(p) => p,
+            Err(e) => {
+                self.abandon_atomic();
+                return Err(e);
+            }
+        };
+        let back = part.back;
         let run = catch_unwind(AssertUnwindSafe(|| -> Result<(T, i64), Error> {
             let v = f(&mut *self)?;
+            self.even_groups(&part)?;
+            self.group_guard.end(&self.db, part)?;
             if self.op_top()? <= before {
                 return Err(Error::Invalid("atomic: no operation recorded".into()));
             }
@@ -798,6 +817,7 @@ impl Model {
             crate::merge::detach(&self.db);
             Ok((v, seq))
         }));
+        self.group_guard.leave(back);
         match run {
             Ok(Ok(v)) => Ok(v),
             Ok(Err(e)) => {
@@ -813,6 +833,7 @@ impl Model {
 
     /// ROLLBACK does not change `total_changes`, which is the cache key: anything built inside the plan must be forgotten.
     fn abandon_atomic(&mut self) {
+        self.take_evened();
         if !self.db.is_autocommit() {
             let _ = self.db.execute_batch("ROLLBACK");
         }

@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "Ang puwedeng baguhin ng AI katulong at mga agent",
+ "ai.access.hint": "Lagi nilang nababasa ang lahat. Ang uring walang tsek ay hindi nila idinaragdag, binabago o binubura; puwede mo pa rin itong i-edit. Nakatabi sa proyekto.",
+ "ai.access.refused": "Mananatili ang {what}: hindi puwedeng baguhin ng AI katulong at mga agent ang uring ito ({kind}). Payagan ito sa mga setting ng AI katulong, pahinang Proyekto: {setting}"
+}

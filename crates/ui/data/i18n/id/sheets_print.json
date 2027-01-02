@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Hentikan",
  "sheets.print.build_stopped": "Pembuatan halaman dihentikan",
  "sheets.print.retry": "Buat ulang",
- "sheets.print.build_failed": "Pratinjau tidak dapat dibuat"
+ "sheets.print.build_failed": "Pratinjau tidak dapat dibuat",
+ "sheets.print.not_to_scale": "Tidak sesuai skala",
+ "sheets.print.fitted": "Disesuaikan ke {paper} pada {pct} %: skala yang tertulis pada lembar tidak dapat diukur pada cetakan ini.",
+ "sheets.print.tiles": "Tetap 100 %, bagi ke beberapa halaman",
+ "sheets.print.tiled": "Pada 100 %: {n} halaman {paper}, tumpang tindih {mm} mm.",
+ "sheets.print.own_paper": "Cetak pada kertas lembar",
+ "sheets.print.ink": "Warna",
+ "sheets.print.ink_grey": "Skala abu-abu",
+ "sheets.print.ink_black": "Hitam putih"
 }

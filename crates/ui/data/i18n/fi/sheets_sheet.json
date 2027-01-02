@@ -1,11 +1,21 @@
 {
- "cmd.view.sheet_duplicate": "Kopioi lehti näkymineen",
- "cmd.view.sheet_duplicate_title": "Kopioi lehti (vain nimiölohko)",
+ "cmd.view.sheet_duplicate": "Kopioi arkki näkymineen",
+ "cmd.view.sheet_duplicate_title": "Kopioi arkki (vain nimiölohko)",
  "sheets.dup.menu_views": "Kopioi näkymineen",
  "sheets.dup.menu_title": "Kopioi, vain nimiölohko",
- "sheets.dup.done": "Lehti {number} luotu lähteestä {src}: {views} näkymää, {sched} luetteloa ja selitettä. Revisioita ei kopioida; lehti on julkaisematon.",
- "sheets.dup.none": "Avaa lehti kopioidaksesi sen",
+ "sheets.dup.done": "Arkki {number} luotu lähteestä {src}: {views} näkymää, {sched} luetteloa ja selitettä. Revisioita ei kopioida; arkki on julkaisematon.",
+ "sheets.dup.none": "Avaa arkki kopioidaksesi sen",
  "sheets.dup.copy": "kopio",
  "cmd.view.sheet_duplicate.short": "Kopioi näkymineen",
- "cmd.view.sheet_duplicate_title.short": "Kopioi nimiölohko"
+ "cmd.view.sheet_duplicate_title.short": "Kopioi nimiölohko",
+ "sheets.move.to": "Siirrä arkille",
+ "sheets.move.done": "Siirretty arkille {number}",
+ "sheets.overlap": "Arkki {number}: vapaata tilaa ei ole, se menee olemassa olevan päälle",
+ "sheets.split.sheets": "Siirrä uusille arkeille",
+ "sheets.rev.also": "Muut tämän revision arkit, jotka nimetään samalla: {n}",
+ "sheets.rev.renamed": "Revisio nimettiin uudelleen {n} arkilla. Kumoa, jos se on jo lähetetty.",
+ "sheets.rev.left": "Ennallaan, niillä on myöhempi revisio: {sheets}.",
+ "sheets.rev.shared": "Näkymässä, jonka {sheets} myös näyttää, oleva pilvi säilyttää tunnuksensa: sillä lehdellä on oma revisionsa.",
+ "sheets.print.markups": "Avoimet huomautukset",
+ "sheets.print.levels_missing": "Millään arkilla ei ole pohjaa: {levels}"
 }

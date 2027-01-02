@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "चल रहे काम के बाद कतार में: {n}",
- "import_queue.queue_full": "कतार भर गई है, {n} फ़ाइलें नहीं जोड़ी गईं",
+ "import_queue.queue_full": "कतार भर गई है, {n} फ़ाइलें नहीं जोड़ी गईं। इनके आयात होने के बाद बाकी जोड़ें।",
  "import_queue.changed": "{name} इस प्रोजेक्ट के बनने के बाद अपडेट हुई। पिछला प्रोजेक्ट खोला गया।",
  "import_queue.import_again": "फिर से आयात करें",
  "import_queue.kept": "पूरा हुआ आयात रखा गया है",

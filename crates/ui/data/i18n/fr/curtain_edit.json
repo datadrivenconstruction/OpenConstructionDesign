@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Espacement régulier",
  "curtain_edit.cwe.line_v": "Ajouter une ligne verticale",
  "curtain_edit.cwe.line_h": "Ajouter une ligne horizontale",
+ "curtain_edit.cwe.locked": "La ligne est verrouillée, déverrouillez-la pour la déplacer",
  "curtain_edit.cwe.line_hint": "Cliquez sur un panneau pour ajouter une ligne, sur une ligne pour la supprimer",
  "curtain_edit.cwe.segment": "Segment : {dir} ligne {line} · {idx}",
  "curtain_edit.cwe.dir.v": "vert.",
@@ -41,9 +42,9 @@
  "curtain_edit.cwe.no_segment": "Aucun segment {seg}",
  "curtain_edit.cwe.grid_line": "Une ligne de trame à {at} est hors du mur ou duplique une autre ligne",
  "curtain_edit.cwe.line_border": "La ligne {line} est une bordure ou n'existe pas",
- "curtain_edit.cwe.line_move": "La ligne {line} ne peut pas être déplacée vers {at}",
+ "curtain_edit.cwe.line_move": "La ligne {line} ne peut pas être déplacée vers {at}. Choisissez un emplacement entre les lignes voisines.",
  "curtain_edit.cwe.tilt": "L'inclinaison doit être comprise dans ±60°",
- "curtain_edit.cwe.border_remove": "Les segments de bordure ne peuvent pas être supprimés",
+ "curtain_edit.cwe.border_remove": "Les segments de bordure ne peuvent pas être supprimés. Choisissez un segment intérieur.",
  "curtain_edit.cwe.segment_present": "Le segment {seg} est déjà présent",
  "curtain_edit.cwe.no_line": "Aucune ligne {line}",
  "curtain_edit.cwe.not_adjacent": "Les cellules ne sont pas adjacentes",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Un panneau de porte doit atteindre le bas du mur",
  "curtain_edit.cw.frame_default": "Par défaut (aluminium)",
  "curtain_edit.cw.frame_material": "Matériau de l'ossature",
- "curtain_edit.cw.frame_material_hint": "Matériau des meneaux et du cadre ; Par défaut affiche l'aluminium"
+ "curtain_edit.cw.frame_material_hint": "Matériau des meneaux et du cadre ; Par défaut affiche l'aluminium",
+ "curtain_edit.cw.regrid": "Lignes de grille modifiées à la main remplacées ({what}) ; modifications manuelles supprimées : {n}"
 }

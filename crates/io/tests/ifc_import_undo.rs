@@ -130,8 +130,8 @@ fn undo_of_an_import_keeps_zones_edited_or_made_by_hand() {
     let [a, b, c] = ["A", "B", "C"].map(|n| room(&m, n));
     let fire: i64 = m.sql().query_row("SELECT id FROM zone", [], |r| r.get(0)).unwrap();
     m.update_zone(fire, &zone("Renamed here", &[a])).unwrap();
-    // the second file takes room B out of the one, and knows nothing of the other
-    m.add_zone(&zone("Made here", &[b])).unwrap();
+    // the second file has room B in another zone too, which is a question, and knows nothing of C
+    let made = m.add_zone(&zone("Made here", &[b])).unwrap();
     let apart = m.add_zone(&zone("Apart", &[c])).unwrap();
     let mine = rows(&m, &ZONES);
     let of = |m: &Model, room: i64| -> i64 {
@@ -139,7 +139,11 @@ fn undo_of_an_import_keeps_zones_edited_or_made_by_hand() {
     };
     for round in 0..2 {
         import_ifc(&mut m, second.as_bytes()).unwrap();
-        assert_eq!((of(&m, b), of(&m, c)), (fire, apart), "import {round}");
+        assert_eq!((of(&m, b), of(&m, c)), (made, apart), "import {round}");
+        // the room in two zones and the zone with two names
+        assert_eq!(m.conflicts(None).unwrap().len(), 2, "import {round}");
+        let left: i64 = m.sql().query_row("SELECT count(*) FROM zone_room WHERE room=?1", [a], |r| r.get(0)).unwrap();
+        assert_eq!(left, 0, "import {round}: only the file took room A out");
         m.undo().unwrap();
         assert_eq!(rows(&m, &ZONES), mine, "import {round} undone");
     }

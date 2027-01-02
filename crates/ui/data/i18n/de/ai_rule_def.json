@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Die Öffnung ist {0} mm, ihr Typ {1} mm",
  "ai.check.more": "{0} weitere Befunde dieser Regel werden nicht aufgeführt",
  "ai.check.integrity": "Fehlerhafte Daten in {0}: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "Bewegung nicht geprüft: {a}; die Formel begrenzt den Weg nicht",
  "ai.check.motion_blocked": "Bewegung blockiert: {a} × {b}",
  "ai.check.room_above_storey": "Der Raum ist {0} m hoch in einem {1} m hohen Geschoss",
+ "ai.check.stair_headroom_blocked": "{0} deckt die Treppe ohne Öffnung ab: die Durchgangshöhe reicht nicht",
  "ai.check.stair_no_arrival": "Die Treppe kommt ohne Boden an: der nächste Boden ist {0} m entfernt",
  "ai.check.wall_in_opening": "Eine Wand endet in {0}",
  "ai.check.grid_clear": "Achse {0} berührt keine Wand und keine Stütze",

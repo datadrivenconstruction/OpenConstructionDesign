@@ -6,5 +6,7 @@
  "ribbon.types.none": "У цьому проєкті ще немає типів",
  "ribbon.types.wall": "Типи стін",
  "ribbon.types.window": "Типи вікон",
- "ribbon.unpin": "Прибрати з панелі швидкого доступу"
+ "ribbon.unpin": "Прибрати з панелі швидкого доступу",
+ "ribbon.types.no_size": "У типу {name} ще немає розмірів: нові елементи отримають {size}",
+ "ribbon.types.gone": "Типу {name} більше немає в проєкті: інструмент тепер використовує {other}"
 }

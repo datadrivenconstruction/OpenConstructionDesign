@@ -3,6 +3,7 @@
  "cmd.mgr.link_reload": "Ricarica collegamenti",
  "links.title": "Modelli collegati",
  "links.readonly": "Sola lettura: gli elementi collegati non possono essere modificati e non vengono mai scritti nel modello.",
+ "links.not_here": "Questo elemento è in un file collegato e non si modifica qui. Modificalo in quel file, salvalo e scegli «{cmd}».",
  "links.format_bad": "Formato non supportato: usa un file .rvt o .ifc",
  "links.empty": "Nessun modello collegato",
  "links.empty_hint": "Un collegamento mostra in questa vista un altro file .rvt o .ifc come riferimento in sola lettura.",

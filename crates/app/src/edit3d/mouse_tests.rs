@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The default mouse scheme in 3D, row by row, with real pointer events.
 use super::*;
+use crate::edit3d::snap::SnapKind;
 use crate::editor::Sel;
 use crate::nav_scheme::pro;
 use crate::wall_tool::Mode;
@@ -109,6 +110,29 @@ fn an_orbit_turns_around_the_middle_of_the_selection_and_the_model_without_one()
     r.frame(vec![]);
     let (p, moved) = orbit(&mut r);
     assert!(near_xy(p, 1.5, 4.0) && moved < 1.0, "nothing selected: {p:?} {moved}");
+}
+
+/// Close to one end of a long model its middle is out of the picture, and among the walls the eye is
+/// inside it: the view turns about what is under the cursor.
+#[test]
+fn an_orbit_close_to_or_inside_the_model_turns_about_the_point_under_the_cursor() {
+    for (what, target, pitch, distance) in [("close", 0.0, 1.2, 8.0), ("inside", 30.0, 0.05, 15.0)] {
+        let (mut r, _, _) = two_walls(Scheme::Pro, 40.0);
+        let z = r.ed.elevation as f32;
+        let c = &mut r.view.camera;
+        (c.target, c.yaw, c.pitch, c.distance) = (Vec3::new(1.5, target, 1.5 + z), 0.0, pitch, distance);
+        c.yaw = ddc_render::nav::orient(Vec3::new(0.0, -1.0, 0.0), 0.0).0;
+        r.frame(vec![]);
+        let wall = if target == 0.0 { 0.0 } else { 40.0 };
+        let at = r.screen(1.5, wall, 2.0);
+        r.mods = Modifiers::SHIFT;
+        let mut pivot = None;
+        middle(&mut r, at, STEP, |r| pivot = pivot.or(r.view.nav.pivot));
+        r.mods = Modifiers::NONE;
+        r.frame(vec![]);
+        let p = pivot.expect("an orbit");
+        assert!(p.distance(Vec3::new(1.5, wall as f32, 2.0 + z)) < 1.2, "{what}: {p:?}");
+    }
 }
 
 /// A clash or a picked face is shown instead of the selection: the view turns around it alone.
@@ -565,16 +589,28 @@ fn frames_select_add_remove_and_follow_the_filter() {
     assert!(set(&r).is_empty(), "the frame took a category the filter leaves out");
 }
 
-/// The other schemes keep their frame: the filter of the status bar does not hold for it.
+/// A scheme changes which button does what, not what may be taken: filter and pins hold in all.
 #[test]
-fn a_frame_of_the_other_schemes_takes_what_it_took() {
-    let (mut r, a, _) = two_walls(Scheme::Game, 8.0);
-    r.ed.pick_filter.off.insert("wall");
-    let c = r.screen(1.5, 0.0, 1.5);
-    let thin = egui::Rect::from_center_size(c, egui::vec2(16.0, 12.0));
-    r.view.e3.tool = Tool::Box;
-    frame_with(&mut r, thin.right_bottom(), thin.left_top(), Modifiers::NONE);
-    assert_eq!(r.ed.selection, vec![Sel::Wall(a)]);
+fn a_frame_of_the_other_schemes_obeys_the_filter_and_pins() {
+    for scheme in [Scheme::Game, Scheme::Classic] {
+        let (mut r, a, _) = two_walls(scheme, 8.0);
+        let c = r.screen(1.5, 0.0, 1.5);
+        let thin = egui::Rect::from_center_size(c, egui::vec2(16.0, 12.0));
+        r.view.e3.tool = Tool::Box;
+        frame_with(&mut r, thin.right_bottom(), thin.left_top(), Modifiers::NONE);
+        assert_eq!(r.ed.selection, vec![Sel::Wall(a)], "{scheme:?}");
+        r.ed.selection.clear();
+        r.frame(vec![]);
+        r.ed.pick_filter.off.insert("wall");
+        frame_with(&mut r, thin.right_bottom(), thin.left_top(), Modifiers::NONE);
+        assert!(r.ed.selection.is_empty(), "{scheme:?}: a filtered wall was taken");
+        r.ed.pick_filter.off.clear();
+        r.ed.model.pin(&[("wall", a)]).unwrap();
+        r.ed.reload().unwrap();
+        r.ed.pick_filter.skip_pinned = true;
+        frame_with(&mut r, thin.right_bottom(), thin.left_top(), Modifiers::NONE);
+        assert!(r.ed.selection.is_empty(), "{scheme:?}: a pinned wall was taken");
+    }
 }
 
 /// The other schemes: Ctrl toggles, Shift is nothing special, as before.
@@ -672,6 +708,223 @@ fn walker(r: &mut Rig) {
     r.view.nav.toggle_walk(&mut r.view.camera);
     r.frame(vec![]);
     assert!(r.view.nav.walk.is_some() && r.view.camera.distance <= 1.0);
+}
+
+/// `n` quick clicks at `at`, and the way of the camera to its end.
+fn clicks(r: &mut Rig, at: Pos2, n: usize) {
+    r.frame(vec![Event::PointerMoved(at)]);
+    for _ in 0..n {
+        r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::NONE)]);
+        r.frame(vec![Rig::btn(at, PointerButton::Primary, false, Modifiers::NONE)]);
+    }
+    for _ in 0..4 {
+        idle(r);
+    }
+    assert!(r.view.nav.anim.is_none());
+}
+
+/// A double click on a floor puts the walker there, eyes at 1.65 m; one click or a double click on
+/// a wall moves nobody.
+#[test]
+fn a_double_click_on_a_floor_puts_the_walker_there() {
+    let (mut r, _, _) = two_walls(Scheme::Pro, 8.0);
+    let layer = [ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }];
+    let slab_type = r.ed.model.add_slab_type("S walk", &layer).unwrap();
+    let outer = vec![(-9.0, -9.0), (9.0, -9.0), (9.0, 12.0), (-9.0, 12.0)];
+    r.ed.model.add_slab(&ddc_model::SlabSpec { level: r.ed.level, slab_type, offset: 0.0, outer, holes: vec![] }).unwrap();
+    r.ed.reload().unwrap();
+    r.with_scene();
+    walker(&mut r);
+    let (eye, yaw) = (r.view.camera.eye(), r.view.camera.yaw);
+    let (floor, wall) = (r.screen(2.5, -0.5, 0.0), r.screen(1.5, 0.0, 1.2));
+    clicks(&mut r, floor, 1);
+    assert!(r.view.camera.eye().distance(eye) < 1e-3, "one click moved the walker");
+    idle(&mut r);
+    clicks(&mut r, wall, 2);
+    assert!(r.view.camera.eye().distance(eye) < 1e-3, "a wall is no place to stand: {}", r.view.camera.eye());
+    r.ed.selection.clear();
+    idle(&mut r);
+    clicks(&mut r, floor, 2);
+    let c = &r.view.camera;
+    assert!(c.eye().distance(Vec3::new(2.5, -0.5, 1.65)) < 0.05, "stands at {}", c.eye());
+    assert!((c.yaw - yaw).abs() < 1e-3 && c.pitch.abs() < 1e-3 && r.view.nav.walk.is_some());
+}
+
+/// A plain door and a door with a family.
+#[test]
+fn a_double_click_on_a_door_takes_the_walker_through_it() {
+    const FAMILY: &str = "ddcf 4\nfamily Leaf\ncategory door\nhost wall\nparam Width length type 1000mm\nparam Height length type 2100mm\nextrude Leaf rect(-500mm, -20mm, 500mm, 20mm) z(0, 2100mm)\nextrude Cut void rect(-500mm, -200mm, 500mm, 200mm) z(0, 2100mm)\ntype \"Standard\"\n";
+    for family in [false, true] {
+        let (mut r, wall, _) = two_walls(Scheme::Pro, 8.0);
+        if family {
+            let f = r.ed.model.load_family(FAMILY).unwrap();
+            let t = r.ed.model.comp_types(f).unwrap()[0].0;
+            r.ed.model.add_opening_component(wall, t, 1.5, ddc_model::Swing::default()).unwrap();
+        } else {
+            let spec = ddc_model::OpeningSpec { along: 1.0, width: 1.0, sill: 0.0, height: 2.1, kind: "door".into() };
+            r.ed.model.add_opening(wall, &spec).unwrap();
+        }
+        r.ed.reload().unwrap();
+        r.with_scene();
+        walker(&mut r);
+        let yaw = r.view.camera.yaw;
+        assert!(r.view.camera.eye().y < -1.0, "before the door");
+        let door = r.screen(1.5, 0.0, 1.2);
+        clicks(&mut r, door, 2);
+        let c = &r.view.camera;
+        assert!(c.eye().distance(Vec3::new(1.5, 1.0, 1.65)) < 0.3, "family {family}: stands at {}", c.eye());
+        assert!((c.yaw - yaw).abs() < 1e-3 && r.view.nav.walk.is_some());
+    }
+}
+
+/// On another level than the active one, where the first of the two clicks makes that level active:
+/// to its floor, then through its door. The scene measured anew on the way changes nothing.
+#[test]
+fn a_walker_goes_to_the_floors_and_through_the_doors_of_every_level() {
+    let (mut r, _, _) = two_walls(Scheme::Pro, 8.0);
+    let low = r.ed.level;
+    let up = r.ed.model.add_level("Up", 3.0).unwrap();
+    r.ed.reload().unwrap();
+    r.ed.set_level(up);
+    r.ed.commit_walls(vec![(v2(0.0, 0.0), v2(3.0, 0.0))]);
+    let wall = r.ed.walls[0].id;
+    let spec = ddc_model::OpeningSpec { along: 1.0, width: 1.0, sill: 0.0, height: 2.1, kind: "door".into() };
+    r.ed.model.add_opening(wall, &spec).unwrap();
+    let layer = [ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }];
+    let slab_type = r.ed.model.add_slab_type("S up", &layer).unwrap();
+    let outer = vec![(-9.0, -9.0), (9.0, -9.0), (9.0, 12.0), (-9.0, 12.0)];
+    r.ed.model.add_slab(&ddc_model::SlabSpec { level: up, slab_type, offset: 0.0, outer, holes: vec![] }).unwrap();
+    r.ed.reload().unwrap();
+    r.ed.set_level(low);
+    r.ed.selection.clear();
+    r.with_scene();
+    r.view.nav.elevation = Some(0.0);
+    walker(&mut r);
+    r.view.camera.target.z += 3.0;
+    r.frame(vec![]);
+    for (p, to) in [([1.2, -2.0, 3.0], Vec3::new(1.2, -2.0, 4.65)), ([1.5, 0.0, 4.2], Vec3::new(1.5, 1.0, 4.65))] {
+        r.ed.set_level(low);
+        r.frame(vec![]);
+        // the height over the active level, as the helper takes it
+        let at = r.screen(p[0], p[1], p[2]);
+        clicks(&mut r, at, 2);
+        let e = r.view.camera.eye();
+        assert!(e.distance(to) < 0.3 && (e.z - to.z).abs() < 0.02, "stands at {e} instead of {to}");
+        idle(&mut r);
+    }
+}
+
+#[test]
+fn a_movement_goes_on_when_the_scene_is_measured_from_another_level() {
+    let mut v = crate::viewport::Viewport::new();
+    v.rebase(0.0);
+    let to = ddc_render::Pose { target: Vec3::new(4.0, 5.0, 6.0), ..v.camera.pose() };
+    v.nav.go(&v.camera, to);
+    v.rebase(3.0);
+    let end = v.nav.anim.expect("the movement goes on").step(10.0);
+    assert!(end.1 && end.0.target.distance(Vec3::new(4.0, 5.0, 3.0)) < 1e-4, "{:?}", end.0.target);
+}
+
+/// The back button of the mouse: through the views where the person stopped, not through every
+/// frame of a movement; another project has none.
+#[test]
+fn the_back_button_of_the_mouse_returns_to_the_views_before() {
+    let (mut r, _, _) = two_walls(Scheme::Pro, 8.0);
+    let rest = |r: &mut Rig| (0..3).for_each(|_| idle(r));
+    let near = |a: ddc_render::Pose, b: ddc_render::Pose| {
+        a.target.distance(b.target) < 1e-3 && (a.yaw - b.yaw).abs() < 1e-3 && (a.distance - b.distance).abs() < 1e-3
+    };
+    let press = |r: &mut Rig| {
+        let at = r.view.e3.rect.unwrap().center();
+        r.frame(vec![Event::PointerMoved(at)]);
+        r.frame(vec![Rig::btn(at, PointerButton::Extra1, true, Modifiers::NONE)]);
+        r.frame(vec![Rig::btn(at, PointerButton::Extra1, false, Modifiers::NONE)]);
+        (0..3).for_each(|_| idle(r));
+    };
+    rest(&mut r);
+    let first = r.view.camera.pose();
+    for _ in 0..10 {
+        r.view.camera.yaw += 0.05;
+        r.frame(vec![]);
+    }
+    rest(&mut r);
+    let second = r.view.camera.pose();
+    r.view.camera.distance *= 2.0;
+    r.view.camera.target.x += 1.0;
+    rest(&mut r);
+    press(&mut r);
+    assert!(near(r.view.camera.pose(), second), "one view back: {:?}", r.view.camera.pose());
+    press(&mut r);
+    assert!(near(r.view.camera.pose(), first), "two views back: {:?}", r.view.camera.pose());
+    press(&mut r);
+    assert!(near(r.view.camera.pose(), first) && !r.view.nav.has_past());
+
+    r.view.camera.yaw += 0.5;
+    rest(&mut r);
+    assert!(r.view.nav.has_past());
+    r.view.forget_element_state();
+    assert!(!r.view.nav.has_past());
+}
+
+/// Steps of the wheel over floors 17 cm and 34 cm higher lift the eye by as much.
+#[test]
+fn a_walker_goes_up_the_steps_of_the_model() {
+    let (mut r, _, _) = two_walls(Scheme::Pro, 8.0);
+    walker(&mut r);
+    let e = r.view.camera.eye();
+    let layer = [ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }];
+    let slab_type = r.ed.model.add_slab_type("S steps", &layer).unwrap();
+    for (k, offset) in [0.0, 0.17, 0.34].into_iter().enumerate() {
+        let (a, b) = (f64::from(e.y) - 0.3 + 0.6 * k as f64, f64::from(e.y) + 0.3 + 0.6 * k as f64);
+        let outer = vec![(-9.0, a), (9.0, a), (9.0, b), (-9.0, b)];
+        r.ed.model.add_slab(&ddc_model::SlabSpec { level: r.ed.level, slab_type, offset, outer, holes: vec![] }).unwrap();
+    }
+    r.ed.reload().unwrap();
+    r.with_scene();
+    let at = r.view.e3.rect.unwrap().center();
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![]);
+    for k in 1..=2 {
+        wheel(&mut r, Unit::Line, egui::vec2(0.0, 1.0));
+        idle(&mut r);
+        idle(&mut r);
+        let to = e + Vec3::new(0.0, 0.6, 0.17) * k as f32;
+        assert!(r.view.camera.eye().distance(to) < 1e-2, "step {k}: {} instead of {to}", r.view.camera.eye());
+    }
+}
+
+/// Without a floor the ground at the walker's feet is walked on: the eye keeps its height.
+#[test]
+fn a_double_click_beside_the_model_keeps_the_height_of_the_eye() {
+    let (mut r, _, _) = two_walls(Scheme::Pro, 8.0);
+    walker(&mut r);
+    let z = r.view.camera.eye().z;
+    let at = r.screen(2.5, -0.5, f64::from(z) - 1.65);
+    clicks(&mut r, at, 2);
+    let e = r.view.camera.eye();
+    assert!(e.distance(Vec3::new(2.5, -0.5, z)) < 0.05, "stands at {e}");
+}
+
+/// The wheel and two fingers are steps of a walker, wherever the cursor points; a flight still
+/// goes to the cursor.
+#[test]
+fn the_wheel_and_two_fingers_are_steps_of_a_walker() {
+    let (mut r, _, _) = two_walls(Scheme::Pro, 8.0);
+    walker(&mut r);
+    let at = r.screen(2.8, 0.0, 0.2);
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![]);
+    let e = r.view.camera.eye();
+    wheel(&mut r, Unit::Line, egui::vec2(0.0, 1.0));
+    assert!(r.view.camera.eye().distance(e + Vec3::new(0.0, 0.6, 0.0)) < 1e-3, "{e} to {}", r.view.camera.eye());
+    wheel(&mut r, Unit::Line, egui::vec2(0.0, -1.0));
+    assert!(r.view.camera.eye().distance(e) < 1e-3);
+    wheel(&mut r, Unit::Point, egui::vec2(-10.0, 9.0));
+    assert!(r.view.camera.eye().distance(e + Vec3::new(0.1, 0.09, 0.0)) < 1e-3, "{e} to {}", r.view.camera.eye());
+    let e = r.view.camera.eye();
+    r.view.nav.walk.as_mut().unwrap().fly = true;
+    wheel(&mut r, Unit::Line, egui::vec2(0.0, 1.0));
+    assert!(r.view.camera.eye().z < e.z - 1e-3, "a flight goes to the cursor");
 }
 
 /// A walk begun before the first picture of the model stays a walk, from where the model is
@@ -1141,4 +1394,20 @@ fn over_a_dimension_arrow_the_middle_button_and_the_wheel_move_the_view() {
         assert!(r.view.camera.distance < cam.distance * 0.995, "{scheme:?}: the wheel did not zoom");
         assert_eq!((spec(&r), r.ed.undo_depth()), (stood, undo), "{scheme:?}: the component changed");
     }
+}
+
+#[test]
+fn alt_switches_object_snaps_off_in_3d_too() {
+    let (mut r, ..) = two_walls(Scheme::Pro, 8.0);
+    step_back(&mut r);
+    r.view.e3.tool = Tool::Measure;
+    let at = r.screen(3.0, 0.0, 0.0);
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![]);
+    let kind = |r: &Rig| r.view.e3.snap.as_ref().map(|s| s.kind);
+    assert!(kind(&r).is_some_and(|k| k != SnapKind::Plane), "{:?}", kind(&r));
+    r.mods = Modifiers::ALT;
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![]);
+    assert!(kind(&r).is_none_or(|k| k == SnapKind::Plane), "{:?}", kind(&r));
 }

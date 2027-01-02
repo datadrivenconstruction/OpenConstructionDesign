@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "Best trade-off",
  "ai.cmp.show": "Show",
  "ai.cmp.apply": "Apply",
- "ai.cmp.apply_unavailable": "This option cannot be applied yet",
+ "ai.cmp.apply_unavailable": "This option cannot be applied yet. Ask for a new option.",
  "ai.tab.options": "Options",
  "ai.cmp.discard": "Discard",
  "ai.cmp.rejected": "Discarded",

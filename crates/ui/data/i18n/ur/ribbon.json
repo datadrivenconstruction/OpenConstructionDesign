@@ -6,5 +6,7 @@
  "ribbon.types.none": "اس پروجیکٹ میں ابھی کوئی قسم نہیں",
  "ribbon.types.wall": "دیواروں کی اقسام",
  "ribbon.types.window": "کھڑکیوں کی اقسام",
- "ribbon.unpin": "فوری رسائی ٹول بار سے ہٹائیں"
+ "ribbon.unpin": "فوری رسائی ٹول بار سے ہٹائیں",
+ "ribbon.types.no_size": "قسم {name} کی ابھی کوئی پیمائش نہیں: نئے عناصر {size} لیں گے",
+ "ribbon.types.gone": "قسم {name} اب پروجیکٹ میں نہیں ہے: ٹول اب {other} استعمال کرتا ہے"
 }

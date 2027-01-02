@@ -26,5 +26,7 @@
  "off_why.in_use": "Den er i bruk",
  "off_why.unsaved": "Lagre først",
  "off_why.read_end": "Les teksten til slutten først",
- "off_why.read_width": "Gjør vinduet bredere for å se hele teksten"
+ "off_why.read_width": "Gjør vinduet bredere for å se hele teksten",
+ "off_why.no_sheet": "Åpne først et ark",
+ "off_why.no_set": "Det finnes ikke noe arksett ennå"
 }

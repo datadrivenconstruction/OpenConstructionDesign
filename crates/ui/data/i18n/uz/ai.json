@@ -29,7 +29,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Xato",
- "ai.check.failed": "Tekshiruvlarni bajarib bo'lmadi",
+ "ai.check.failed": "Tekshiruvlarni bajarib bo'lmadi. Qayta urinib ko‘ring; takrorlansa, Yordam orqali xabar bering.",
  "ai.check.fix_prompt": "Ushbu topilma uchun tuzatish taklif qiling: {what}. Elementlar: {els}.",
  "ai.check.hint": "Tekshiruvlarni ishga tushiring: topilmalar shu yerda chiqadi.",
  "ai.check.info": "Izoh",
@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Javob tugashini kuting yoki to'xtating.",
  "ai.err.needs_confirm": "Bu o'zgarish tasdiqlashingizni talab qiladi",
  "ai.err.needs_confirm.hint": "Reja kartasini oching va o'zingiz qo'llang.",
+ "ai.err.cut": "Javob yarmida uzilib qoldi",
+ "ai.err.cut.hint": "Undan modelga hech narsa qo‘llanmadi. Tugagan qadamlar reja kartasida kutmoqda: o‘sha yerda tekshiring yoki qayta so‘rang.",
  "ai.err.context": "So'rov AI modeli uchun juda uzun",
  "ai.err.context.hint": "Tanlovni kamaytiring yoki yangi suhbat boshlang.",
  "ai.err.disk": "Diskda joy tugadi",
@@ -184,7 +186,7 @@
  "ai.settings.key": "Kalit",
  "ai.settings.key_hint": "Kalitni joylashtiring: u tizimning xavfsiz omboriga boradi",
  "ai.settings.key_remove": "Kalitni olib tashlash",
- "ai.settings.key_store_failed": "Kalitni tizimning xavfsiz omboriga saqlab bo'lmadi",
+ "ai.settings.key_store_failed": "Kalitni tizimning xavfsiz omboriga saqlab bo'lmadi. Qayta urinib ko‘ring; takrorlansa, Yordam orqali xabar bering.",
  "ai.settings.key_delete_failed": "Kalitni tizimning xavfsiz omboridan o'chirib bo'lmadi, u hali ham shu kompyuterda. Ulanish ro'yxatda qoladi: qayta urinib ko'ring",
  "ai.settings.key_held": "Bu kalit servis manzilida edi va xavfsiz omborga saqlanmadi. U faqat ilova yopilguncha saqlanadi va diskdagi fayldan olib tashlandi: qayta ishga tushirgandan keyin uni qaytadan kiriting. Saqlash omborga yana urinib ko'radi",
  "ai.settings.profiles_archived": "Saqlangan ulanishlar fayli o'qilmadi. U {path} ga ko'chirildi, kalitga o'xshash matn yashirilgan; unda hali kalit bo'lishi mumkin, shuning uchun kerak bo'lmaganda uni o'chiring. Ulanishlar bo'sh boshlanadi: ularni qaytadan qo'shing",
@@ -381,5 +383,7 @@
  "ai.tool.plan_rooms": "Qavat rejalari tuzilmoqda",
  "ai.tool.place_underlay": "Reja ostidagi skan",
  "ai.settings.preset.vendor_sub": "Manzil to'ldirilgan. Kalitingizni qo'ying; modellar ro'yxati provayderdan keladi.",
- "ai.tool.underlay_on_sheets": "Varaqlardagi tagyotiqlar"
+ "ai.tool.underlay_on_sheets": "Varaqlardagi tagyotiqlar",
+ "ai.tool.list_unused": "Ishlatilmagan elementlar qidirilmoqda",
+ "ai.tool.purge_unused": "Ishlatilmaganlarni o'chirishga tayyorlanmoqda"
 }

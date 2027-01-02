@@ -4,7 +4,7 @@
  "level_ask.level.created": "\"{name}\" qavati yaratildi",
  "level_ask.level.edited": "\"{name}\" qavati o'zgartirildi",
  "level_ask.level.edited_stale": "\"{name}\" qavati o'zgartirildi, ko'rinish yangilanmadi: {err}",
- "level_ask.level.last": "Oxirgi qavatni o'chirib bo'lmaydi",
+ "level_ask.level.last": "Oxirgi qavatni o'chirib bo'lmaydi. Avval boshqa sath qo‘shing.",
  "level_ask.level.deleted": "Qavat o'chirildi",
  "level_ask.level.has": "Bu qavatda {n} ta element bor ({kinds}). Hech narsa o'chirilmadi.",
  "level_ask.level.title": "\"{name}\" qavatini o'chirish",

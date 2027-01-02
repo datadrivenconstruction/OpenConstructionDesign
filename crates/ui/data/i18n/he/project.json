@@ -20,6 +20,7 @@
  "project.locked_save.body": "“{name}” פתוח בחלון אחר של OpenConstructionDesign, ולכן אי אפשר לכתוב אליו. סגור אותו שם או בחר שם אחר.",
  "project.newer.title": "קובץ מגרסה חדשה יותר",
  "project.newer.body": "הפרויקט נשמר בגרסה חדשה יותר של OpenConstructionDesign (פורמט {found}, גרסה זו קוראת עד {supported}). עדכן את התוכנה כדי לפתוח אותו. הקובץ לא שונה.",
+ "project.newer.page": "הקובץ הזה נשמר בגרסה חדשה יותר. טענו מחדש את הדף כדי לפתוח אותו. הקובץ לא השתנה.",
  "project.damaged.title": "הקובץ פגום",
  "project.damaged.body": "לא ניתן לקרוא את הפרויקט: {detail}. הקובץ לא שונה.",
  "project.damaged.prev": "עותק קודם: {name}, נשמר {date}. ייפתח לקריאה בלבד; שמירה תבקש שם חדש.",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "להסיר לצמיתות את הגרסאות שנבחרו? נבחרו: {n}. יש ללחוץ שוב על הלחצן.",
  "project.kept_review.empty": "אין גרסאות שמורות.",
  "project.kept_review.done": "גרסאות שמורות שהוסרו: {n}. נשארו כי הן בשימוש או השתנו: {left}.",
- "project.values_withdrawn": "כבר לא מסופק ערך עבור: {fields}. נא להזין ערכים משלך בחלון „ערכי תכנון”."
+ "project.values_withdrawn": "כבר לא מסופק ערך עבור: {fields}. נא להזין ערכים משלך בחלון „ערכי תכנון”.",
+ "project.rooms_not_counted": "לא נספרים בשטחים בגלל שמם: {names}, סך הכול {area}. גרסאות עד 2.1.5 ספרו אותם. כדי לספור חדר, הוסיפו מילה לשמו."
 }

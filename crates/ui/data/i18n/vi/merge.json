@@ -7,7 +7,7 @@
  "merge.working": "Đang đọc {file} và tìm phiên bản gốc chung…",
  "merge.no_base": "Hai tệp này không có phiên bản gốc chung nên không thể gộp. Cả hai phải là bản sao của cùng một dự án, được tạo bằng phiên bản này hoặc mới hơn.",
  "merge.newer": "Tệp này được lưu bởi phiên bản mới hơn. Hãy cập nhật ứng dụng để gộp.",
- "merge.damaged": "Tệp này bị hỏng và không thể đọc.",
+ "merge.damaged": "Tệp này bị hỏng và không thể đọc. Hãy mở một bản đã lưu trước đó.",
  "merge.failed": "Gộp thất bại: {e}",
  "merge.nothing": "Không có gì để gộp: mọi thứ từ tệp này đã có trong mô hình của bạn.",
  "merge.total": "Tổng",

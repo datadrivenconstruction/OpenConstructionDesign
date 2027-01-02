@@ -3,7 +3,7 @@
  "cmd.ann.number": "Nummerdamine",
  "hint.distribute.pick": "Paiguta: vali uks või aken · Esc — välju",
  "hint.distribute.set": "Paiguta: sisesta arv, Enter — rakenda · Tühik — võrdne/samm · Esc — teine avaus",
- "hint.tag.first": "Märgis: klõpsa ust, akent, seina või ruumi · lohista märgist · Delete — eemalda · Esc — välju",
+ "hint.tag.first": "Märgis: klõpsa ust, akent, seina, mööblit või ruumi · lohista märgist · Delete — eemalda · Esc — välju",
  "hint.number.first": "Nummerdamine: klõpsa elemente järjest, number kasvab · Esc — välju",
  "dt.equal": "Võrdne",
  "dt.step": "Samm",

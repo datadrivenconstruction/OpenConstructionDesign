@@ -1,4 +1,5 @@
 {
  "warn.kind.panel_room": "Julkisivupaneeleille ei ole tilaa",
- "warn.panel_no_room": "Sarakkeen {col} rivin {row} paneelille ei ole tilaa reunapuitteen vieressä, joten sitä ei rakenneta eikä lasketa. Se säilyy tallessa; levennä kenttää, niin se palaa."
+ "warn.panel_no_room": "Sarakkeen {col} rivin {row} paneelille ei ole tilaa reunapuitteen vieressä, joten sitä ei rakenneta eikä lasketa. Se säilyy tallessa; levennä kenttää, niin se palaa.",
+ "warn.roof_open": "Tämän katon kappale ei ole suljettu kohdassa {x}, {y}: tilavuus ja vienti voivat olla virheellisiä. Muuta kaltevuutta tai mittaa hieman."
 }

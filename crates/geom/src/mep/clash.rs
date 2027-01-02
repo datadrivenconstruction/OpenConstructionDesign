@@ -113,11 +113,13 @@ impl Convex {
         Aabb::of(self.faces.iter().flatten().copied())
     }
     pub fn volume(&self) -> f64 {
+        // from a point of the body: rounding at survey coordinates can turn the sign of a thin one
+        let Some(o) = self.faces.iter().find_map(|f| f.first().copied()) else { return 0.0 };
         self.faces
             .iter()
             .map(|f| {
                 (1..f.len().saturating_sub(1))
-                    .map(|k| f[0].dot(f[k].cross(f[k + 1])))
+                    .map(|k| (f[0] - o).dot((f[k] - o).cross(f[k + 1] - o)))
                     .sum::<f64>()
             })
             .sum::<f64>()

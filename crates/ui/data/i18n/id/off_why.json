@@ -26,5 +26,7 @@
  "off_why.in_use": "Sedang digunakan",
  "off_why.unsaved": "Simpan dahulu",
  "off_why.read_end": "Baca teks sampai akhir terlebih dahulu",
- "off_why.read_width": "Lebarkan jendela untuk melihat seluruh teks"
+ "off_why.read_width": "Lebarkan jendela untuk melihat seluruh teks",
+ "off_why.no_sheet": "Buka lembar terlebih dahulu",
+ "off_why.no_set": "Belum ada set lembar"
 }

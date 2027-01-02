@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "Ve frontě za běžící úlohou: {n}",
- "import_queue.queue_full": "Fronta je plná, {n} souborů nebylo přidáno",
+ "import_queue.queue_full": "Fronta je plná, {n} souborů nebylo přidáno. Zbytek přidejte po importu těchto.",
  "import_queue.changed": "{name} byl aktualizován po vytvoření tohoto projektu. Otevřen předchozí projekt.",
  "import_queue.import_again": "Importovat znovu",
  "import_queue.kept": "Dokončený import je zachován",

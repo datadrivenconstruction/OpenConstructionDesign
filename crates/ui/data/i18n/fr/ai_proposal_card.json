@@ -21,7 +21,7 @@
  "ai.proposal.el.component": "Composant",
  "ai.proposal.el.room": "Pièce",
  "ai.proposal.el.shaft": "Puits",
- "ai.proposal.el.mep_run": "Tracé MEP",
+ "ai.proposal.el.mep_run": "Tronçon MEP",
  "ai.proposal.el.level": "Niveau",
  "ai.proposal.el.grid": "Trame",
  "ai.proposal.el.mesh": "Maillage"

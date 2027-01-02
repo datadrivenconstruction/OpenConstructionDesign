@@ -1,0 +1,19 @@
+{
+ "fault.refused": "Değişiklik yapılmadı. Değerleri ve seçimi kontrol edip yeniden deneyin.",
+ "fault.shape": "Değişiklik yapılmadı: şekil bozulurdu (sıfır uzunluk veya kesişen çizgiler). Noktaları taşıyıp yeniden deneyin.",
+ "fault.unsupported": "Bu öğe bu şekilde değiştirilemez. Başka bir öğe seçin veya başka bir araç kullanın.",
+ "fault.modify": "Seçim değiştirilemedi. Neyin seçili olduğunu kontrol edip yeniden deneyin.",
+ "fault.used": "Silinmedi: başka öğeler hâlâ kullanıyor. Önce onları kaldırın veya değiştirin.",
+ "fault.opening": "Değişiklik yapılmadı: bir kapı veya pencere artık bulunduğu elemana sığmazdı. Önce boşluğu taşıyın veya boyutlandırın.",
+ "fault.newer": "Bu dosya programın daha yeni bir sürümüyle kaydedilmiş. Açmak için programı güncelleyin.",
+ "fault.db": "Proje dosyası okunamadı veya yazılamadı. Boş disk alanını ve dosyayı başka bir programın kullanmadığını kontrol edip yeniden deneyin.",
+ "fault.damaged": "Veriler bozuk, okunamadı. Dosyanın daha eski bir kopyasını açın.",
+ "fault.io": "Dosya okunamadı veya yazılamadı. Var olduğunu, başka programda açık olmadığını ve klasöre yazılabildiğini kontrol edin.",
+ "fault.undo": "Geri alınacak bir şey yok.",
+ "fault.cancelled": "Durduruldu. Hiçbir şey değiştirilmedi.",
+ "fault.shared": "Bu tipi başka öğeler de kullanıyor. Tipin kendisini değiştirin veya bu öğe için yeni bir tip oluşturun.",
+ "fault.formula": "Bu ölçü bir formülden geliyor. Formülün kullandığı parametreyi değiştirin.",
+ "fault.family": "Aile değiştirilmedi. Burada belirtilen formülü veya ölçüyü düzeltin.",
+ "fault.table": "Tablo içe aktarılmadı. Burada belirtilen satırı düzeltip yeniden aktarın.",
+ "fault.other": "İşlem tamamlanamadı. Çalışmanızı kaydedip yeniden deneyin."
+}

@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "Legjobb kompromisszum",
  "ai.cmp.show": "Megjelenítés",
  "ai.cmp.apply": "Alkalmaz",
- "ai.cmp.apply_unavailable": "Ez a változat még nem alkalmazható",
+ "ai.cmp.apply_unavailable": "Ez a változat még nem alkalmazható. Kérjen új változatot.",
  "ai.tab.options": "Változatok",
  "ai.cmp.discard": "Elvetés",
  "ai.cmp.rejected": "Elvetve",

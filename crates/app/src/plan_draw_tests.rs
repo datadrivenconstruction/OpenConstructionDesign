@@ -54,6 +54,18 @@ fn grid_line(ed: &mut Editor, a: (f64, f64), b: (f64, f64)) {
     ed.set_mode(Mode::Select);
 }
 
+#[test]
+fn the_first_point_of_a_grid_takes_a_typed_spacing_from_the_nearest_grid() {
+    let mut ed = editor(&[((5.0, 3.0), (5.0, 12.0))]);
+    grid_line(&mut ed, (0.0, 0.0), (0.0, 10.0));
+    arm(&mut ed, Kind::Grid, Lang::En);
+    hover(&mut ed, 5.7, 1.3);
+    text(&mut ed, "6000");
+    enter(&mut ed);
+    let pts = ed.model_tool().unwrap().pts.clone();
+    assert!(pts.len() == 1 && close(pts[0], v2(6.0, 1.3)), "{pts:?}");
+}
+
 /// No typed character is dropped on the way: what is left out would make another number.
 #[test]
 fn model_tools_take_pairs_units_and_feet() {
@@ -327,11 +339,11 @@ fn wall_corners_are_clean_at_every_angle_and_thickness() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// Forms and terrain heights read a unit; a bare number stays in metres there.
+/// Forms and terrain heights read a unit; a bare number is in the unit of the project.
 #[test]
 fn forms_and_terrain_read_units() {
     use crate::mass_tools::{arm as form, Cmd};
-    for (s, want) in [("300mm", 0.3), ("3", 3.0), ("2*(1+0.5)", 3.0), ("9'10 1/8\"", 118.125 * 0.0254)] {
+    for (s, want) in [("300mm", 0.3), ("3000", 3.0), ("2*(1000+500)", 3.0), ("9'10 1/8\"", 118.125 * 0.0254)] {
         let mut ed = editor(&[]);
         form(&mut ed, Cmd::Extrude, Lang::En);
         for (x, y) in [(0.0, 0.0), (2.0, 0.0), (2.0, 1.0), (0.0, 1.0)] {
@@ -599,6 +611,30 @@ fn esc_takes_back_one_picked_wall() {
     assert!(ed.model_tool().is_none());
 }
 
+/// A thin wall beside a thick one: a click inside the thick body takes the thick wall, though the
+/// axis of the thin one is nearer; a click in the thin body takes the thin one.
+#[test]
+fn a_floor_takes_the_wall_whose_body_is_clicked() {
+    let mut ed = editor(&[]);
+    let (level, mut ids) = (ed.level, vec![]);
+    for (name, thickness, y) in [("Thick", 0.6, 0.0), ("Thin", 0.1, 0.35)] {
+        let layer = [ddc_model::LayerSpec { material: "c".into(), thickness }];
+        let wall_type = ed.model.add_wall_type(name, &layer).unwrap();
+        let (a, b) = ((0.0, y), (6.0, y));
+        let spec = ddc_model::WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        ids.push(ed.model.add_wall(&spec).unwrap());
+    }
+    ed.reload().unwrap();
+    ed.tool.radius = 0.2;
+    arm(&mut ed, Kind::Floor, Lang::En);
+    ed.model_tool_mut().unwrap().opts.walls = true;
+    // 0.25 from the axis of the thick wall, 0.1 from that of the thin one
+    click(&mut ed, 3.0, 0.25);
+    assert_eq!(ed.model_tool().unwrap().picked, ids[..1]);
+    click(&mut ed, 3.0, 0.38);
+    assert_eq!(ed.model_tool().unwrap().picked, ids);
+}
+
 /// A form and a terrain outline keep their points while a text is taken back.
 #[test]
 fn esc_keeps_the_outline_of_forms_and_terrain() {
@@ -727,4 +763,77 @@ fn esc_in_move_and_copy_takes_back_one_thing() {
         assert!(!modify::running(&app.ed), "{id}: the last Esc leaves the tool");
         assert_eq!(app.ed.walls.len(), 1);
     }
+}
+
+/// Ctrl+Z and Backspace take back the last picked wall; the project loses no step.
+#[test]
+fn ctrl_z_and_backspace_take_back_one_picked_wall() {
+    for kind in [Kind::Floor, Kind::Roof] {
+        let mut ed = editor(&[((0.0, 0.0), (6.0, 0.0)), ((6.0, 0.0), (6.0, 4.0)), ((6.0, 4.0), (0.0, 4.0))]);
+        // a step of the project to take back at the end
+        let level = ed.level;
+        ed.add_level("Up", 3.0).unwrap();
+        ed.set_level(level);
+        arm(&mut ed, kind, Lang::En);
+        ed.model_tool_mut().unwrap().opts.walls = true;
+        for (x, y) in [(3.0, 0.0), (6.0, 2.0), (3.0, 4.0)] {
+            click(&mut ed, x, y);
+        }
+        let all = ed.model_tool().unwrap().picked.clone();
+        assert_eq!(all.len(), 3, "{kind:?}");
+        let steps = ed.undo_depth();
+        ed.undo();
+        assert_eq!(ed.model_tool().unwrap().picked, all[..2], "{kind:?}");
+        ed.handle(Event::Key(Key::Backspace));
+        assert_eq!(ed.model_tool().unwrap().picked, all[..1], "{kind:?}");
+        ed.undo();
+        assert!(ed.model_tool().unwrap().picked.is_empty(), "{kind:?}");
+        assert_eq!((ed.walls.len(), ed.undo_depth()), (3, steps), "{kind:?}");
+        ed.undo();
+        assert_eq!(ed.undo_depth(), steps - 1, "{kind:?}: with nothing picked it is the project's");
+    }
+}
+
+/// Ctrl+Z after the first click of a two-click tool gives the pick up, as Esc does.
+#[test]
+fn ctrl_z_takes_back_the_first_pick_of_trim_extend_align_and_split() {
+    use crate::interact::sessions::modify;
+    use crate::modify_tools::Op;
+    for op in [Op::Trim, Op::Extend, Op::Align, Op::Split] {
+        let mut ed = editor(&[((10.0, 0.0), (10.0, 6.0))]);
+        arm(&mut ed, Kind::Floor, Lang::En);
+        for (x, y) in [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)] {
+            click(&mut ed, x, y);
+        }
+        enter(&mut ed);
+        ed.set_mode(Mode::Select);
+        assert_eq!(ed.slabs.len(), 1);
+        let steps = ed.undo_depth();
+        assert!(modify::start(&mut ed, op));
+        let first = modify::tool(&ed).unwrap().step();
+        let (x, y) = if op == Op::Split { (2.0, 1.0) } else { (10.0, 2.0) };
+        click(&mut ed, x, y);
+        assert!(modify::tool(&ed).unwrap().esc_takes(), "{op:?}: picked");
+        ed.undo();
+        let t = modify::tool(&ed).expect("the tool stays");
+        assert!(!t.esc_takes() && t.pts.is_empty(), "{op:?}");
+        assert_eq!((t.step(), ed.undo_depth(), ed.slabs.len()), (first, steps, 1), "{op:?}");
+    }
+}
+
+/// The boundary of Extend serves several walls: Ctrl+Z first takes back the wall written last.
+#[test]
+fn ctrl_z_in_extend_takes_back_the_wall_before_its_boundary() {
+    use crate::interact::sessions::modify;
+    let mut ed = editor(&[((6.0, -1.0), (6.0, 9.0)), ((0.0, 0.0), (4.0, 0.0))]);
+    let steps = ed.undo_depth();
+    assert!(modify::start(&mut ed, crate::modify_tools::Op::Extend));
+    click(&mut ed, 6.0, 4.0);
+    click(&mut ed, 2.0, 0.0);
+    assert_eq!(ed.undo_depth(), steps + 1);
+    ed.undo();
+    assert_eq!(ed.undo_depth(), steps);
+    assert_eq!(modify::tool(&ed).unwrap().step(), "target", "the boundary stays");
+    ed.undo();
+    assert_eq!((modify::tool(&ed).unwrap().step(), ed.undo_depth()), ("boundary", steps));
 }

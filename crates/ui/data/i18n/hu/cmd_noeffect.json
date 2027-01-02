@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: ez a kategória rejtve van a nézetben, ezért az új elemek nem látszanak. Kapcsolja be a nézet láthatósági beállításaiban.",
  "cmd_noeffect.isolated": "{name}: a nézet csak az elkülönített elemeket mutatja, ezért az újak nem látszanak. Előbb szüntesse meg az ideiglenes elrejtést.",
  "cmd_noeffect.filtered": "Nincs kijelölve: a kijelölési szűrő kihagyja ezt a kategóriát. Módosítsa a szűrőt az állapotsoron.",
- "cmd_noeffect.skip_pinned": "Nincs kijelölve: az elem rögzített. Engedélyezze az állapotsoron a rögzített elemek kijelölését."
+ "cmd_noeffect.skip_pinned": "Nincs kijelölve: az elem rögzített. Engedélyezze az állapotsoron a rögzített elemek kijelölését.",
+ "cmd_noeffect.wall_of_level": "Ez a fal a(z) {level} szinthez tartozik: kattintson rá újra a szint megnyitásához"
 }

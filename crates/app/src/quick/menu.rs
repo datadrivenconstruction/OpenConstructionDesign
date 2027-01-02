@@ -47,6 +47,12 @@ pub fn items(
         if has_clip {
             push("edit.paste_params");
         }
+        // copied elements are pasted where the menu was asked for
+        if crate::clip_tools::has_elements() {
+            push(SEP);
+            push("edit.paste");
+            push("edit.paste_aligned");
+        }
         return v;
     };
     let cat = crate::selection::category(ed, first);
@@ -89,7 +95,10 @@ pub fn items(
     push("mod.hide");
     push("mod.isolate");
     push("mod.reveal");
-    push("view.zoom_sel_3d");
+    // notes and rooms have no body to frame in 3D
+    if ed.selection.iter().any(|s| !matches!(s, crate::editor::Sel::Anno(_) | crate::editor::Sel::Room(_))) {
+        push("view.zoom_sel_3d");
+    }
     let shown: Vec<String> = v.clone();
     let extra: Vec<String> = reg
         .contextual(cat)
@@ -107,18 +116,18 @@ pub fn items(
     v
 }
 
+/// The second button was clicked, or a finger pressed and held: on a touch screen the same thing.
+pub fn right_tap(ctx: &egui::Context) -> bool {
+    ctx.input(|i| i.pointer.secondary_clicked()) || ctx.interaction_snapshot(|s| s.long_touched.is_some())
+}
+
 /// Right-click in a view at rest: list the items under the cursor (pure query) and open the menu.
 pub fn right_click(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
-    let p = ctx.input(|i| {
-        i.pointer
-            .button_clicked(egui::PointerButton::Secondary)
-            .then(|| i.pointer.interact_pos())
-            .flatten()
-    });
+    let p = right_tap(ctx).then(|| ctx.input(|i| i.pointer.interact_pos())).flatten();
     let Some(p) = p else { return };
     if !area.contains(p)
         || !menu_allowed(app)
-        || (app.view3d && app.view.e3.took_right_click(ctx))
+        || if app.view3d { app.view.e3.took_right_click(ctx) } else { app.plan.took_right_click(ctx) }
         || ctx
             .layer_id_at(p)
             .is_some_and(|l| l.order != egui::Order::Background)
@@ -138,6 +147,9 @@ pub fn right_click(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
         crate::pick_rules::set_here(crate::pick_rules::items_here(ed, v, w, r));
     } else if let (true, Some(s)) = (app.view3d, app.view.e3.hover.and_then(|t| t.sel())) {
         crate::pick_rules::set_here(vec![crate::pick_rules::here_of(&app.ed, s)]);
+    } else if !app.view3d && app.section.is_some() {
+        let under = app.sview.under_menu.iter().map(|&s| crate::pick_rules::here_of(&app.ed, s)).collect();
+        crate::pick_rules::set_here(under);
     } else {
         crate::pick_rules::set_here(vec![]);
     }
@@ -333,7 +345,12 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, fire: &mut Vec<String>) {
                 }
             }
             let sel = app.quick.sets.recall(i, &app.ed);
+            let left = app.quick.sets.left_out(i, sel.len());
             app.ed.selection = sel;
+            if left > 0 {
+                let n = left.to_string();
+                super::toast(app, ddc_ui::notify::Level::Info, "quick.sets.left", &[("n", &n)]);
+            }
         } else if id != "ai.ask" || app.ed.selection.is_empty() || !crate::ai::ui::edit_words_open(app, rect.left_top()) {
             // on selected elements the assistant is asked in one small field, else as usual
             fire.push(id);
@@ -350,6 +367,69 @@ mod tests {
     use crate::editor::Sel;
     use crate::wall_tool::{Event, Mode};
     use ddc_geom::v2;
+
+    /// Every entry any selection can be offered is a known command with a handler behind it.
+    #[test]
+    fn every_context_menu_entry_has_a_handler() {
+        use crate::editor::bodies::BodyKind;
+        let app = crate::shell::EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+        let stubs = crate::known_gaps::stubs(&app);
+        let reg = &app.sh.reg;
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.commit_walls(vec![(v2(0.0, 0.0), v2(6.0, 0.0))]);
+        let wall = ed.walls[0].id;
+        let mut opening = |along: f64, kind: &str| {
+            let spec = ddc_model::OpeningSpec { along, width: 1.0, sill: 0.0, height: 2.0, kind: kind.into() };
+            ed.model.add_opening(wall, &spec).unwrap()
+        };
+        let (door, window) = (opening(0.5, "door"), opening(3.0, "window"));
+        ed.reload().unwrap();
+        let picks = [
+            vec![],
+            vec![Sel::Wall(wall)],
+            vec![Sel::Opening(door)],
+            vec![Sel::Opening(window), Sel::Wall(wall)],
+            vec![Sel::Slab(1)],
+            vec![Sel::Room(1)],
+            vec![Sel::Curtain(1)],
+            vec![Sel::Panel(1, 0)],
+            vec![Sel::Mass(1)],
+            vec![Sel::Mep(1)],
+            vec![Sel::Comp(1)],
+            vec![Sel::Anno(1)],
+            vec![Sel::Body(BodyKind::Ceiling, 1)],
+        ];
+        let mut ids: Vec<String> = vec![];
+        for sel in picks {
+            ed.selection = sel;
+            ids.extend(items(&ed, reg, Some("edit.undo"), true, 1, &|_| true));
+        }
+        for cat in crate::selection::CATEGORIES {
+            ids.extend(reg.contextual(cat).into_iter().map(|c| c.id.clone()));
+        }
+        ids.sort();
+        ids.dedup();
+        let dead: Vec<&String> = ids
+            .iter()
+            .filter(|i| i.as_str() != SEP)
+            .filter(|i| reg.get(i).is_none() || stubs.contains(reg.resolve(i)))
+            .collect();
+        assert!(dead.is_empty(), "menu entries that do nothing: {dead:?}");
+    }
+
+    #[test]
+    fn a_note_is_not_offered_a_3d_zoom() {
+        let reg = ddc_ui::Registry::builtin();
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.commit_walls(vec![(v2(0.0, 0.0), v2(4.0, 0.0))]);
+        let zooms = |ed: &Editor| items(ed, &reg, None, false, 0, &|_| true).iter().any(|i| i == "view.zoom_sel_3d");
+        let shape = ddc_model::AnnoShape::Line { pts: vec![(0.0, 1.0), (1.0, 1.0)], closed: false };
+        let note = ed.model.add_anno(ddc_model::AnnoView::Plan(ed.level), &shape, None, None).unwrap();
+        ed.selection = vec![Sel::Anno(note)];
+        assert!(!zooms(&ed));
+        ed.selection.push(Sel::Wall(ed.walls[0].id));
+        assert!(zooms(&ed));
+    }
 
     #[test]
     fn the_menu_of_a_selection_offers_the_ai_once() {
@@ -411,10 +491,29 @@ mod tests {
     }
 
     #[test]
+    fn the_empty_menu_offers_paste_once_elements_are_copied() {
+        let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+        let reg = ddc_ui::Registry::builtin();
+        let rows = |a: &EditorApp| items(&a.ed, &reg, None, false, 0, &|_| true);
+        a.ed.set_mode(Mode::Rect);
+        a.ed.handle(Event::Press(v2(0.0, 0.0)));
+        a.ed.handle(Event::Release(v2(4.0, 3.0)));
+        a.ed.set_mode(Mode::Select);
+        a.ed.selection = vec![Sel::Wall(a.ed.walls[0].id)];
+        a.run("edit.copy");
+        a.ed.selection.clear();
+        let v = rows(&a);
+        for id in ["edit.paste", "edit.paste_aligned"] {
+            assert!(v.iter().any(|x| x == id), "{id}: {v:?}");
+        }
+    }
+
+    #[test]
     fn selection_has_frame_copy_cut() {
         let reg = ddc_ui::Registry::builtin();
         let mut ed = Editor::new_in_memory().unwrap();
-        ed.selection = vec![Sel::Room(1)];
+        // a room has no body to frame in 3D
+        ed.selection = vec![Sel::Wall(1)];
         let v = items(&ed, &reg, None, false, 0, &|_| true);
         let at = |id: &str| v.iter().position(|x| x == id).unwrap();
         assert!(at("edit.copy") < at("mod.hide"));
@@ -427,7 +526,8 @@ mod tests {
     fn extras_skip_unavailable_before_cap() {
         let reg = ddc_ui::Registry::builtin();
         let mut ed = Editor::new_in_memory().unwrap();
-        ed.selection = vec![Sel::Room(1)];
+        // a room has no body to frame in 3D
+        ed.selection = vec![Sel::Wall(1)];
         let all = items(&ed, &reg, None, false, 0, &|_| true);
         let none = items(&ed, &reg, None, false, 0, &|_| false);
         assert!(none.len() <= all.len());

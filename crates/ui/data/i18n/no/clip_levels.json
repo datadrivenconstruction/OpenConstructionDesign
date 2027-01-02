@@ -8,6 +8,7 @@
  "clip.why.rebar": "Stenger ligger i sin vert: kopier verten sammen med dem, eller flytt stengene med Annen vert",
  "clip.why.refs": "Et mål trenger elementene det måler: kopier dem sammen med det",
  "clip.why.rooms": "En sone er en liste over rom: kopier rommene sammen med den",
+ "clip.why.taken": "De samme elementene står der allerede; ingenting ble lagt til",
  "clip.why.same_level": "Elementene ligger allerede på dette nivået: velg et annet",
  "clip.why.view": "En merknad på et snitt eller et ark forblir i sin visning",
  "clip.why.area": "Arealer som ville overlappe et annet areal i samme skjema, er utelatt"

@@ -53,7 +53,7 @@
  "issues.issue.created": "Issue created: {title}",
  "issues.issue.open": "Open",
  "issues.issue.exists": "This is already filed as issue #{id}.",
- "issues.issue.elems_gone": "None of the linked elements exist in this model.",
+ "issues.issue.elems_gone": "None of the linked elements exist in this model. Check that this is the right project.",
  "issues.bcf.import_title": "Import BCF",
  "issues.bcf.export_title": "Export BCF",
  "issues.bcf.imported": "Imported {n} issues ({created} new, {updated} updated). Elements matched: {matched}, not found: {unmatched}.",

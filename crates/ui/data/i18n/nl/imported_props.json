@@ -19,6 +19,6 @@
  "imported_props.done": "{key} ingesteld op {n} element(en)",
  "imported_props.err.name": "Eigenschapsnaam is leeg: niets geschreven",
  "imported_props.err.number": "“{text}” is geen eindig getal: niets geschreven",
- "imported_props.err.locked": "Deze waarde kan hier niet worden bewerkt",
+ "imported_props.err.locked": "Deze waarde kan hier niet worden bewerkt. Wijzig het in het bronbestand.",
  "imported_props.err.failed": "Eigenschap niet geschreven: {error}"
 }

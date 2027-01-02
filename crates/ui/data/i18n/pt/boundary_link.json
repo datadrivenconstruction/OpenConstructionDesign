@@ -1,7 +1,7 @@
 {
- "cmd.sketch.link_loop": "Escolher o laço inteiro de paredes",
+ "cmd.sketch.link_loop": "Escolher laço de paredes",
  "cmd.sketch.link_unlink": "Desvincular a borda da parede",
- "cmd.sketch.link_repick": "Escolher novamente a parede da borda",
+ "cmd.sketch.link_repick": "Trocar parede da borda",
  "cmd.ctx.floor.link_unlink": "Desvincular bordas das paredes",
  "cmd.ctx.floor.link_accept": "Aceitar bordas de paredes eliminadas",
  "boundary_link.hint.loop": "Clique numa parede: o trecho fechado de paredes torna-se bordas vinculadas",
@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Não movidas, uma abertura ou um topo desenhado não caberia: {walls}",
  "boundary_link.follow.columns": "Pilares movidos com a laje: {n}",
  "boundary_link.follow.columns_kept": "Não movidos, o pilar ficaria sem altura: {columns}",
- "boundary_link.follow.blocked": "A laje {slab} não consegue seguir a parede {wall}: o seu contorno ficaria inválido"
+ "boundary_link.follow.blocked": "A laje {slab} não consegue seguir a parede {wall}: o seu contorno ficaria inválido",
+ "boundary_link.follow.grouped": "Não movidos, fazem parte de um grupo: {items}"
 }

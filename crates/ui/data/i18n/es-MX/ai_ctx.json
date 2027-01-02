@@ -4,7 +4,7 @@
  "ai.ctx.add_tip": "Volver a añadir a lo que ve la IA",
  "ai.ctx.frame_tip": "Mostrar estos elementos",
  "ai.ctx.drop_view": "Excluir la vista",
- "ai.ctx.drop_level": "Excluir la planta",
+ "ai.ctx.drop_level": "Excluir el nivel",
  "ai.ctx.more": "+{n} más",
  "ai.ctx.cat.wall": "Muros",
  "ai.ctx.cat.opening": "Huecos",

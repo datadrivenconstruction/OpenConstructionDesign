@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: this category is hidden in the view, so new elements will not show. Turn it on in the view's visibility settings.",
  "cmd_noeffect.isolated": "{name}: the view shows only isolated elements, so new elements will not show. Reset the temporary hide first.",
  "cmd_noeffect.filtered": "Not selected: the selection filter skips this category. Change the filter on the status bar.",
- "cmd_noeffect.skip_pinned": "Not selected: the element is pinned. Allow selecting pinned items on the status bar."
+ "cmd_noeffect.skip_pinned": "Not selected: the element is pinned. Allow selecting pinned items on the status bar.",
+ "cmd_noeffect.wall_of_level": "This wall belongs to level {level}: click it again to open that level"
 }

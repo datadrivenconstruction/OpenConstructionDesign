@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Ochiq joy {0} mm, uning turi esa {1} mm",
  "ai.check.more": "Bu qoidaning yana {0} ta topilmasi ro'yxatda yo'q",
  "ai.check.integrity": "{0} dagi buzilgan ma'lumotlar: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "Harakat tekshirilmagan: {a}; formula yo‘lni cheklamaydi",
  "ai.check.motion_blocked": "Harakat to‘silgan: {a} × {b}",
  "ai.check.room_above_storey": "{1} m balandlikdagi qavatda xona balandligi {0} m",
+ "ai.check.stair_headroom_blocked": "{0} zinapoyani teshiksiz yopib turibdi: bosh ustidagi balandlik yetarli emas",
  "ai.check.stair_no_arrival": "Zinapoya poli yo‘q joyga chiqadi: eng yaqin pol {0} m uzoqda",
  "ai.check.wall_in_opening": "Devor {0} ichida tugaydi",
  "ai.check.grid_clear": "{0} o‘qi hech bir devor yoki ustundan o‘tmaydi",

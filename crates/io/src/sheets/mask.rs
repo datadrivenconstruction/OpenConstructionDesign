@@ -31,10 +31,11 @@ pub(super) fn order(marks: &mut Marks, prims: &[ViewPrim]) {
     });
 }
 
+/// The part of the drawing a mark belongs to: its place in `LAYERS`.
 pub(super) fn layer_of(m: &Mark) -> usize {
-    match m {
+    super::dwg_layers::part_of(match m {
         Mark::Line { layer, .. } | Mark::Text { layer, .. } | Mark::Arc { layer, .. } | Mark::Fill { layer, .. } => *layer,
-    }
+    })
 }
 
 struct Mask {

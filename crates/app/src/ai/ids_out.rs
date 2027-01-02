@@ -92,6 +92,9 @@ fn labels_with(tf: &dyn Fn(&str, &[(&str, &str)]) -> String) -> Labels {
         specifications: t("ids.rep.specifications"),
         failures: t("ids.rep.failures"),
         why_missing: tf("ids.why.missing", &[("facet", "{facet}")]),
+        why_on_parts: tf("ids.why.on_parts", &[("facet", "{facet}"), ("found", "{found}")]),
+        why_unread: tf("ids.why.unread", &[("facet", "{facet}")]),
+        unread: tf("ids.unread", &[("what", "{what}")]),
         why_wrong: tf("ids.why.wrong", &[("facet", "{facet}"), ("found", "{found}")]),
         why_prohibited: tf("ids.why.prohibited", &[("facet", "{facet}"), ("found", "{found}")]),
     }
@@ -207,6 +210,7 @@ mod tests {
         Report {
             title: String::new(),
             elements: 3,
+            unread: vec![],
             specs: vec![SpecResult {
                 name: "S".into(),
                 description: String::new(),

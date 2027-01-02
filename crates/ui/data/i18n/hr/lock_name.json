@@ -1,0 +1,10 @@
+{
+ "lock_name.ask": "Pokazati kolegama tko ima otvorenu ovu datoteku?",
+ "lock_name.note": "Ime može pročitati svatko tko ima pristup mapi.",
+ "lock_name.show": "Pokaži",
+ "lock_name.hide": "Ne pokazuj",
+ "lock_name.field": "Vaše ime",
+ "settings.lock_name": "Ime u zajedničkim mapama",
+ "settings.lock_name_desc": "Kolege vide tko ima otvoren projekt. Ime je zapisano pokraj datoteke projekta dok je otvorena; može ga pročitati svatko tko ima pristup mapi. Bez njega vide samo naziv računala.",
+ "settings.lock_name_on": "Pokaži moje ime"
+}

@@ -1,0 +1,10 @@
+{
+ "lock_name.ask": "Bu dosyanın kimde açık olduğu iş arkadaşlarına gösterilsin mi?",
+ "lock_name.note": "Klasöre erişimi olan herkes adı okuyabilir.",
+ "lock_name.show": "Göster",
+ "lock_name.hide": "Gösterme",
+ "lock_name.field": "Adınız",
+ "settings.lock_name": "Paylaşılan klasörlerde ad",
+ "settings.lock_name_desc": "İş arkadaşları bir projenin kimde açık olduğunu görür. Ad, proje açık olduğu sürece proje dosyasının yanında yazılı durur; klasöre erişimi olan herkes okuyabilir. Ad olmadan yalnızca bilgisayarın adını görürler.",
+ "settings.lock_name_on": "Adımı göster"
+}

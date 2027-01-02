@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Бөлмелерді 3D-да көрсету",
  "plan.hud.axes_tip": "Толық осьтерді көрсету үшін {key} ұстап тұрыңыз",
  "status.axes_full.on": "Толық осьтер қосулы",
- "status.axes_full.off": "Толық осьтер өшірулі"
+ "status.axes_full.off": "Толық осьтер өшірулі",
+ "status.snaps.on": "Объект ілінісі қосулы",
+ "status.snaps.off": "Объект ілінісі өшірулі"
 }

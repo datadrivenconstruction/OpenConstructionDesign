@@ -1,0 +1,10 @@
+{
+ "lock_name.ask": "Collega's tonen wie dit bestand open heeft?",
+ "lock_name.note": "Iedereen met toegang tot de map kan de naam lezen.",
+ "lock_name.show": "Tonen",
+ "lock_name.hide": "Niet tonen",
+ "lock_name.field": "Uw naam",
+ "settings.lock_name": "Naam in gedeelde mappen",
+ "settings.lock_name_desc": "Collega's zien wie een project open heeft. De naam staat naast het projectbestand zolang het open is; iedereen met toegang tot de map kan hem lezen. Zonder naam zien ze alleen de naam van de computer.",
+ "settings.lock_name_on": "Mijn naam tonen"
+}

@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Δεν μετακινήθηκαν, ένα άνοιγμα ή μια σχεδιασμένη κορυφή δεν θα χωρούσε: {walls}",
  "boundary_link.follow.columns": "Υποστυλώματα που μετακινήθηκαν μαζί με το πάτωμα: {n}",
  "boundary_link.follow.columns_kept": "Δεν μετακινήθηκαν, δεν θα έμενε ύψος υποστυλώματος: {columns}",
- "boundary_link.follow.blocked": "Το πάτωμα {slab} δεν μπορεί να ακολουθήσει τον τοίχο {wall}: το περίγραμμά του θα ήταν μη έγκυρο"
+ "boundary_link.follow.blocked": "Το πάτωμα {slab} δεν μπορεί να ακολουθήσει τον τοίχο {wall}: το περίγραμμά του θα ήταν μη έγκυρο",
+ "boundary_link.follow.grouped": "Δεν μετακινήθηκαν, μέρος ομάδας: {items}"
 }

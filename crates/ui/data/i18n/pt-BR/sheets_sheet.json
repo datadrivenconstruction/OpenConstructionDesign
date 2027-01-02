@@ -1,11 +1,21 @@
 {
- "cmd.view.sheet_duplicate": "Duplicar folha com vistas",
- "cmd.view.sheet_duplicate_title": "Duplicar folha (somente bloco de título)",
+ "cmd.view.sheet_duplicate": "Duplicar prancha com vistas",
+ "cmd.view.sheet_duplicate_title": "Duplicar prancha (somente bloco de título)",
  "sheets.dup.menu_views": "Duplicar com vistas",
  "sheets.dup.menu_title": "Duplicar, somente bloco de título",
- "sheets.dup.done": "Folha {number} criada a partir de {src}: {views} vistas, {sched} tabelas e legendas. As revisões não são copiadas; a folha não está emitida.",
- "sheets.dup.none": "Abra uma folha para duplicá-la",
+ "sheets.dup.done": "Prancha {number} criada a partir de {src}: {views} vistas, {sched} tabelas e legendas. As revisões não são copiadas; a prancha não está emitida.",
+ "sheets.dup.none": "Abra uma prancha para duplicá-la",
  "sheets.dup.copy": "cópia",
  "cmd.view.sheet_duplicate.short": "Duplicar com vistas",
- "cmd.view.sheet_duplicate_title.short": "Duplicar bloco de título"
+ "cmd.view.sheet_duplicate_title.short": "Duplicar bloco de título",
+ "sheets.move.to": "Mover para prancha",
+ "sheets.move.done": "Movido para a prancha {number}",
+ "sheets.overlap": "Prancha {number}: sem espaço livre, sobrepõe o que já está nela",
+ "sheets.split.sheets": "Mover para novas pranchas",
+ "sheets.rev.also": "Outras pranchas com esta revisão que também são renomeadas: {n}",
+ "sheets.rev.renamed": "Revisão renomeada em {n} pranchas. Desfaça se ela já foi enviada.",
+ "sheets.rev.left": "Sem alteração, há uma revisão posterior nelas: {sheets}.",
+ "sheets.rev.shared": "Uma nuvem em uma vista compartilhada com {sheets} mantém a marca: essa prancha tem com ela sua própria revisão.",
+ "sheets.print.markups": "Marcações abertas",
+ "sheets.print.levels_missing": "Nenhuma prancha tem a planta de: {levels}"
 }

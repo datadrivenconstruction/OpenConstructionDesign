@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "छत, फ़र्श या लेवल से जोड़े बिना कॉपी की गई दीवारें, ऊँचाई बनी रही: {n}",
+ "modify_ops.loose_group": "समूह {name} की प्रति अलग-अलग तत्व हैं, समूह नहीं: जो भाग छोड़े गए तत्वों का भी है, जैसे दूसरी दीवारों पर जाती मोल्डिंग, उसकी प्रति नहीं बनी",
  "modify_ops.op.done": "{op}: पूर्ण",
+ "modify_ops.loose_copies": "समूह {name}: नए दरवाज़े और खिड़कियाँ अलग तत्व हैं। उन्हें जोड़ने के लिए समूह संपादित करें",
  "modify_ops.op.failed": "ऑपरेशन लागू नहीं हुआ: {why}",
  "modify_ops.op.select_first": "पहले तत्व चुनें",
  "modify_ops.op.nothing_selected": "कुछ नहीं चुना गया",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "कर्टेन वॉल चुनें",
  "modify_ops.con.refused": "संपादन रद्द: {why}। लॉक हटाएँ (उसके बैज पर क्लिक करें) या मान बदलें",
  "modify_ops.con.breaks": "संपादन बाधा तोड़ता है",
+ "modify_ops.con.needs_straight": "“{rule}” के लिए सीधी रेखा चाहिए, पर {line} चाप बन जाएगी",
+ "modify_ops.con.would_collapse": "{line} की कोई लंबाई नहीं बचेगी",
  "modify_ops.con.added": "{title}: जोड़ा गया",
  "modify_ops.con.removed": "बाधा हटाई गई",
  "modify_ops.con.lock_length": "लंबाई लॉक",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "कट एक सिरे पर है: रेखा पर एक बिंदु चुनें",
  "modify_ops.line.bend": "कट एक मोड़ पर या खड़े भाग पर है",
  "modify_ops.line.mep_joined": "यह सिरा रन {what} से जुड़ा है: पहले इसे अलग करें",
- "modify_ops.line.mep_tap": "रन {what} उस भाग से शाखा निकालता है जो हटाया जाएगा"
+ "modify_ops.line.mep_tap": "रन {what} उस भाग से शाखा निकालता है जो हटाया जाएगा",
+ "modify_ops.line.unite_line": "{what}: पहले टुकड़े के साथ एक रेखा या एक वृत्त पर नहीं है",
+ "modify_ops.line.unite_overlap": "{what}: बाकी टुकड़ों पर चढ़ता है या उनके बीच खड़ा है",
+ "modify_ops.line.unite_circle": "मिलकर टुकड़े वृत्त को बंद कर देंगे",
+ "modify_ops.line.unite_type": "{what}: दीवार का प्रकार अलग है",
+ "modify_ops.line.unite_height": "{what}: तल, आधार या ऊँचाई अलग है",
+ "modify_ops.line.unite_side": "{what}: स्थिति रेखा या झुकाव अलग है, या परतें उलटी हैं",
+ "modify_ops.line.unite_top": "{what}: ऊपरी किनारे या मुखभाग का आकार या जुड़ाव अलग है",
+ "modify_ops.line.unite_state": "{what}: किसी अन्य चरण, विकल्प या समूह का है",
+ "modify_ops.line.unite_carries": "{what}: सरिया, भार, नींव या पट्टियाँ अलग हैं",
+ "modify_ops.level_ended": "अब दूसरा लेवल सक्रिय है, इसलिए कमांड समाप्त हो गया"
 }

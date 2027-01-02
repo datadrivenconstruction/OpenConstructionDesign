@@ -29,7 +29,7 @@
   },
   {
     "id": "e3d.attach_base",
-    "icon": "wall-attach",
+    "icon": "wall-attach-base",
     "mnemonic": null,
     "shortcuts": [],
     "tab": "modify",

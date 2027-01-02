@@ -207,6 +207,53 @@ pub fn len_field(
     }
 }
 
+/// Metres or feet per metre of [`offset_field`], and the key of the unit.
+fn offset_unit(units: Units) -> (f64, &'static str) {
+    match units {
+        Units::Metric => (1.0, "mesh_tools.unit.m"),
+        Units::Imperial => (1.0 / FOOT, "drawing_kit.unit.ft"),
+    }
+}
+
+/// The value and unit an [`offset_field`] shows.
+pub fn fmt_offset(value_m: f64, units: Units, nf: NumberFormat, decimals: usize) -> String {
+    let (factor, unit) = offset_unit(units);
+    format!("{} {}", widgets::field::format_number(value_m * factor, decimals, nf), crate::tr(unit, &[]))
+}
+
+/// Field for a site offset or a move held in metres: metres, or feet in an imperial project.
+/// Returns true when edited; an untouched value is never rewritten.
+#[allow(clippy::too_many_arguments)]
+pub fn offset_field(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    salt: impl std::hash::Hash,
+    label: (egui::Id, &str),
+    value_m: &mut f64,
+    units: Units,
+    nf: NumberFormat,
+    decimals: usize,
+    width: f32,
+) -> bool {
+    let (factor, unit) = offset_unit(units);
+    let unit = crate::tr(unit, &[]);
+    let shown = *value_m * factor;
+    let mut v = shown;
+    NumberField::new(salt, &mut v, nf)
+        .labelled_by(label.0, label.1)
+        .decimals(decimals)
+        .step(10f64.powi(-(decimals.min(3) as i32)))
+        .unit(&unit)
+        .range(-1e7 * factor, 1e7 * factor)
+        .width(width)
+        .show(ui, th);
+    let edited = v != shown;
+    if edited {
+        *value_m = v / factor;
+    }
+    edited
+}
+
 /// X / Y / angle fields of the move and rotate row.
 pub fn xf_row(
     ui: &mut egui::Ui,
@@ -400,6 +447,50 @@ pub fn delete_row(ui: &mut egui::Ui, th: &Theme, n: usize, ru: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 10 typed in a project in feet is 10 ft, in a metric one 10 m; looking changes nothing.
+    #[test]
+    fn an_offset_is_typed_in_the_units_of_the_project() {
+        for (units, want) in [(Units::Imperial, 10.0 * FOOT), (Units::Metric, 10.0)] {
+            let ctx = egui::Context::default();
+            let th = Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+            let mut v = 1.2345678;
+            let mut frame = |events: Vec<egui::Event>, v: &mut f64| {
+                let raw = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 200.0))),
+                    events,
+                    ..Default::default()
+                };
+                let mut at = egui::Rect::NOTHING;
+                let _ = ctx.run(raw, |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        let top = ui.cursor().min;
+                        let id = egui::Id::new("lbl");
+                        offset_field(ui, &th, "off", (id, "Offset"), v, units, NumberFormat::EN, 3, 120.0);
+                        at = egui::Rect::from_min_max(top, egui::pos2(top.x + 120.0, ui.cursor().min.y));
+                    });
+                });
+                at
+            };
+            let pos = frame(vec![], &mut v).center();
+            let press = |pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            let key = |key, modifiers| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers };
+            frame(vec![egui::Event::PointerMoved(pos)], &mut v);
+            frame(vec![press(true)], &mut v);
+            frame(vec![press(false)], &mut v);
+            assert_eq!(v, 1.2345678, "an untouched field keeps its value");
+            frame(vec![key(egui::Key::A, egui::Modifiers::COMMAND)], &mut v);
+            frame(vec![egui::Event::Text("10".into())], &mut v);
+            frame(vec![key(egui::Key::Enter, egui::Modifiers::NONE)], &mut v);
+            frame(vec![], &mut v);
+            assert!((v - want).abs() < 1e-9, "{units:?}: {v}");
+        }
+    }
 
     fn layer(name: &str) -> LayerState {
         LayerState {

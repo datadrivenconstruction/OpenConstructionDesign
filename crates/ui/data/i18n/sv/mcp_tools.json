@@ -7,7 +7,7 @@
  "mcp.check.running": "Kontrollerar",
  "mcp.check.tip": "Ansluter till denna server på samma sätt som en AI-klient och säger vad som är fel och vad du ska göra härnäst.",
  "mcp.check.result": "Resultat",
- "mcp.check.ok": "Ansluten",
+ "mcp.check.ok": "Servern svarar",
  "mcp.check.bad": "Inte ansluten",
  "mcp.check.mark.ok": "OK",
  "mcp.check.mark.failed": "FEL",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "Ingen åtkomsttoken är sparad än. Slå på MCP-servern här, så skapas den, och kopiera sedan klientkonfigurationen.",
  "mcp.check.next.token_rejected": "Den sparade token är inte den som den körande redigeraren använder (förnyad, en annan redigerare eller en äldre version). Kopiera klientkonfigurationen igen; kommandot ddc mcp stdio läser själv aktuell token.",
  "mcp.check.next.editor_not_taking_calls": "Servern är igång, men redigerarfönstret tar inte emot anrop nu: ta fram det, stäng dialogrutor, vänta på pågående åtgärd och kontrollera igen.",
- "mcp.check.next.broken": "Servern svarar, men inte som väntat: läs raderna ovan, uppdatera redigeraren och försök igen."
+ "mcp.check.next.broken": "Servern svarar, men inte som väntat: läs raderna ovan, uppdatera redigeraren och försök igen.",
+ "mcp.client.label": "AI-klient",
+ "mcp.client.other": "Annan (HTTP)",
+ "mcp.client.run": "Kör detta i en terminal.",
+ "mcp.client.paste": "Lägg till detta i {file}.",
+ "mcp.client.token": "Den kopierade texten innehåller åtkomsttoken.",
+ "mcp.client.waiting": "Väntar på det första anropet från klienten. Starta om den efter att inställningen lagts till.",
+ "mcp.client.connected": "Ansluten: {name}"
 }

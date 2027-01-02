@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "הזיון עוקב אחרי המארח שלו: הזז או העתק את המארח במקום זאת",
  "elem.no.axis_host": "הציר האנליטי עוקב אחרי חבר המארח: שנה את המארח, או הזז את הקצוות בחלונית",
  "elem.axis.nothing_to_delete": "הציר הזה כבר עוקב אחרי המארח, אין מה למחוק",
- "elem.axis.no_adjust": "אי אפשר להתאים את החבר הזה",
+ "elem.axis.no_adjust": "אי אפשר להתאים את החבר הזה. בחרו אלמנט אחר.",
  "elem.axis.adjust": "התאמת ציר",
  "elem.axis.state": "מצב",
  "elem.axis.adjusted": "הותאם",

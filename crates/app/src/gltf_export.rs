@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use ddc_io::gltf::{json, Props, Scene as Gltf, Value};
-use ddc_model::{Lod, MepPart, Model};
+use ddc_model::{Lod, Model};
 use ddc_render::glam::Vec3;
 use ddc_render::scene::{TAG_GLASS, TAG_RGB, TAG_TRANSLUCENT, TAG_WINDOW};
 use ddc_render::style::base_tag;
@@ -56,6 +56,13 @@ fn srgb_to_linear(c: f32) -> f32 {
 /// linear). Only glass and translucent shells are see-through, not a whole category.
 fn material(g: &mut Gltf, cat: &str, tag: u32) -> usize {
     let t = base_tag(tag);
+    if let Some(alpha) = ddc_render::see_opacity(t) {
+        let rgb = t & 0x00FE_FEFE;
+        let c = |shift: u32| srgb_to_linear(((rgb >> shift) & 255) as f32 / 255.0);
+        let name = format!("{cat} #{rgb:06x} {:.0}%", alpha * 100.0);
+        let (m, r, ior) = surface(true);
+        return g.material_pbr(&name, [c(16), c(8), c(0), alpha], m, r, ior, json!({"category": cat}));
+    }
     let glass = is_translucent(t);
     let alpha = if glass { GLASS_ALPHA } else { 1.0 };
     if t & TAG_RGB != 0 && t & 0x8000_0000 == 0 {
@@ -300,7 +307,7 @@ fn mesh_positions(m: &ddc_geom::mesh::Mesh) -> Vec<[f32; 3]> {
 /// scene lumps together as "other" are named by the element they draw.
 fn export_category(ed: &Editor, m: &SceneMesh) -> &'static str {
     match mesh_category(ed, m) {
-        "other" => ed.sel_of_element(m.element).map_or("other", |s| crate::selection::category(ed, s)),
+        "other" | "roof" | "stair" | "structure" => ed.sel_of_element(m.element).map_or("other", |s| crate::selection::category(ed, s)),
         c => c,
     }
 }
@@ -576,6 +583,11 @@ impl Steps {
                 continue;
             }
             let at = part_ref(p.target);
+            if scene3d::stands_in(&ed.model, p.target) {
+                let kind = at.map_or("element", |a| a.0);
+                self.issues.push(format!("{kind} {}: cannot be built", p.target.id));
+                continue;
+            }
             let o = Owner {
                 cat: part_category(ed, p.target, at),
                 at,
@@ -660,7 +672,6 @@ impl Steps {
     let info = m.mep_run_info().map_err(err)?;
     for b in m.mep_bodies(None).map_err(err)? {
         let Some(ri) = info.get(&b.run) else { continue };
-        let shell = matches!(b.part, MepPart::Insulation | MepPart::Lining);
         let o = Owner {
             cat: "mep",
             at: Some(("mep_run", b.run)),
@@ -674,7 +685,7 @@ impl Steps {
             m,
             mats,
             &o,
-            tag_rgb(ri.color, shell),
+            tag_rgb(crate::mep3d::part_rgb(&b.part, ri.color), false),
             None,
             &mesh_positions(&b.mesh),
             &b.mesh.triangles,
@@ -1116,6 +1127,15 @@ mod tests {
     }
 
     #[test]
+    fn a_see_through_material_keeps_its_opacity_in_the_export() {
+        let mut g = Gltf::new("t");
+        for (set, out) in [(0.2, 0.22), (0.8, 0.82)] {
+            let wall = material(&mut g, "wall", ddc_render::tag_see([128, 128, 128], set));
+            assert!((g.materials[wall].color[3] - out).abs() < 1e-3, "{set}");
+        }
+    }
+
+    #[test]
     fn glass_is_smooth_and_refractive_and_the_rest_matt() {
         let mut g = Gltf::new("t");
         let glass = material(&mut g, "window", TAG_GLASS);
@@ -1291,7 +1311,11 @@ impl Shown {
             return true;
         }
         // the view's categories: everything it has no name for is "other"
-        let c = CATS.into_iter().find(|c| *c == cat).unwrap_or("other");
+        let c = match cat {
+            "column" | "beam" => "structure",
+            "sweep" | "skylight" | "soffit" | "roof_taper" => "roof",
+            c => CATS.into_iter().find(|x| *x == c).unwrap_or("other"),
+        };
         if self.cats_off.contains(&c) {
             return true;
         }
@@ -1343,7 +1367,7 @@ impl RenderView {
             .collect();
         Self {
             camera: a.view.camera.clone(),
-            sun: view_sun(&a.view),
+            sun: view_sun(&a.view, a.ed.model.true_north_deg()),
             elevation: a.ed.elevation as f32,
             shown: Shown { vis, cats_off },
         }
@@ -1352,28 +1376,31 @@ impl RenderView {
 
 /// Towards the sun as the viewport lights the model: the render settings and the sky preset in
 /// the realistic style, else the sun study, else the studio light.
-fn view_sun(v: &crate::viewport::Viewport) -> Option<[f32; 3]> {
+fn view_sun(v: &crate::viewport::Viewport, north_deg: f64) -> Option<[f32; 3]> {
     use ddc_model::SunSetting;
+    let plan = |d: [f32; 3]| {
+        let (x, y) = ddc_model::true_north::plan_dir(north_deg, (f64::from(d[0]), f64::from(d[1])));
+        [x as f32, y as f32, d[2]]
+    };
     if v.nav.style == ddc_render::VisualStyle::Realistic {
         match &v.settings.sun {
-            SunSetting::Place { lat, date, hour, .. } => {
-                let day = crate::render_look::day_of_year(date).unwrap_or(172);
-                let at = ddc_render::sun::SunAt { latitude: *lat as f32, day, hour: *hour as f32 };
-                return at.to_sun().map(|d| d.to_array());
+            SunSetting::Place { lat, lon, date, hour, tz, dst } => {
+                let d = crate::render_look::place_sun(*lat, *lon, date, *hour, *tz, *dst);
+                return (d.z > 0.0).then(|| plan(d.to_array()));
             }
             SunSetting::Angle { azimuth, altitude } => {
                 let d = crate::render_look::sun_dir(*azimuth, *altitude);
-                return (d.z >= 0.0).then(|| d.to_array());
+                return (d.z >= 0.0).then(|| plan(d.to_array()));
             }
             SunSetting::Sky => {
                 if let (None, Some(p)) = (v.sun, v.sky) {
-                    return Some(p.to_sun().to_array());
+                    return Some(plan(p.to_sun().to_array()));
                 }
             }
         }
     }
     match v.sun {
-        Some(at) => at.to_sun().map(|d| d.to_array()),
+        Some(at) => at.to_sun().map(|d| plan(d.to_array())),
         // the light of `FrameUniforms::new`, seen from the model
         None => Some(Vec3::new(-0.62, -0.3, 0.85).normalize().to_array()),
     }

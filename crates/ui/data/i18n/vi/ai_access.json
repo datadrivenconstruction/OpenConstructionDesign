@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "Những gì trợ lý AI và tác tử được thay đổi",
+ "ai.access.hint": "Luôn được đọc mọi thứ. Loại không được đánh dấu sẽ không bị trợ lý và tác tử thêm, thay đổi hay xóa; bạn vẫn tự chỉnh sửa được. Được lưu trong dự án.",
+ "ai.access.refused": "{what} giữ nguyên: trợ lý AI và tác tử không được thay đổi loại này ({kind}). Cho phép trong cài đặt trợ lý AI, trang Dự án: {setting}"
+}

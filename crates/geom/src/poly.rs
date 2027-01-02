@@ -39,18 +39,20 @@ pub fn area(r: &[V2]) -> f64 {
 }
 
 pub fn centroid(r: &[V2]) -> V2 {
+    // about the first point: at survey coordinates the sums about the origin miss by metres
+    let Some(&o) = r.first() else { return V2::default() };
     let (mut a, mut cx, mut cy) = (0.0, 0.0, 0.0);
     for i in 0..r.len() {
-        let (p, q) = (r[i], r[(i + 1) % r.len()]);
+        let (p, q) = (r[i] - o, r[(i + 1) % r.len()] - o);
         let c = p.cross(q);
         a += c;
         cx += (p.x + q.x) * c;
         cy += (p.y + q.y) * c;
     }
     if a.abs() < 1e-300 {
-        return r.first().copied().unwrap_or_default();
+        return o;
     }
-    v2(cx / (3.0 * a), cy / (3.0 * a))
+    o + v2(cx / (3.0 * a), cy / (3.0 * a))
 }
 
 pub fn perimeter(r: &[V2]) -> f64 {

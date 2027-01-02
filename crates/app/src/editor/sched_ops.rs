@@ -3,10 +3,10 @@
 //! Schedule cell edits of category columns (wall, opening, curtain, panel, slab, room), staged
 //! against the current model so a pasted block applies as ONE model op (one undo step).
 
-use super::{Editor, OpSpec};
-use crate::opening_tool::{validate, OpeningType, PlaceError, Placed};
+use super::{opening_row, Editor, OpSpec, Wall, OPENING_SQL};
+use crate::opening_tool::{validate, validate_edit, OpeningType, PlaceError, Placed};
 use ddc_model::{CurtainSpec, Error, Model, PanelKind, PanelSpec, RoomSpec, SlabSlope, WallSpec};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// One parsed category cell value.
 #[derive(Clone, Debug)]
@@ -36,6 +36,10 @@ pub struct CatBatch {
     panels: BTreeMap<(i64, u32, u32), (PanelSpec, PanelSpec)>,
     rooms: BTreeMap<i64, (RoomSpec, RoomSpec)>,
     slabs: BTreeMap<i64, (Option<SlabSlope>, Option<SlabSlope>)>,
+    /// Walls and openings of the other levels reached: the editor holds its own level only.
+    floors: BTreeSet<i64>,
+    walls_beside: BTreeMap<i64, Wall>,
+    ops_beside: BTreeMap<i64, Placed>,
 }
 
 /// Why a cell cannot be written. The user sees it through the catalog; `Display` is English for logs.
@@ -171,6 +175,7 @@ impl CatBatch {
                 | CatEdit::OpHeight(_)
                 | CatEdit::OpSill(_)
         );
+        self.reach(ed, id, &e)?;
         let (w0, o0) = (self.walls.get(&id).cloned(), self.ops.get(&id).cloned());
         let changed = self.stage_one(ed, id, sub, e)?;
         if changed && geo {
@@ -190,12 +195,48 @@ impl CatBatch {
         Ok(changed)
     }
 
+    /// Read the walls and openings of the level of element `id` when the editor stands elsewhere.
+    fn reach(&mut self, ed: &Editor, id: i64, e: &CatEdit) -> Result<(), Reason> {
+        let sql = match e {
+            CatEdit::WallLen(_) | CatEdit::WallType(_) | CatEdit::WallHeight(_) => "SELECT level FROM wall WHERE id=?1",
+            CatEdit::OpWidth(_) | CatEdit::OpHeight(_) | CatEdit::OpSill(_) => {
+                "SELECT w.level FROM opening o JOIN wall w ON w.id=o.wall WHERE o.id=?1"
+            }
+            _ => return Ok(()),
+        };
+        // a missing element is refused by the edit itself
+        let Ok(level) = ed.model.sql().query_row(sql, [id], |r| r.get::<_, i64>(0)) else {
+            return Ok(());
+        };
+        if level == ed.level || self.floors.contains(&level) {
+            return Ok(());
+        }
+        let model = |e: String| Reason::Model(e);
+        for w in ed.walls_on(level).map_err(|e| model(e.to_string()))? {
+            self.walls_beside.insert(w.id, w);
+        }
+        let openings = ed
+            .model
+            .sql()
+            .prepare(&format!("{OPENING_SQL} WHERE w.level=?1 ORDER BY o.id"))
+            .and_then(|mut st| st.query_map([level], opening_row)?.collect::<Result<Vec<_>, _>>())
+            .map_err(|e| model(e.to_string()))?;
+        self.ops_beside.extend(openings.into_iter().map(|o| (o.id, o)));
+        self.floors.insert(level);
+        Ok(())
+    }
+
+    fn wall_of<'a>(&'a self, ed: &'a Editor, id: i64) -> Option<&'a Wall> {
+        ed.walls.iter().find(|w| w.id == id).or_else(|| self.walls_beside.get(&id))
+    }
+
     /// Every opening that is staged, or sits on a staged wall, against its host as it will be
     /// written and the other openings as they will be written.
     fn staged_ok(&self, ed: &Editor) -> Result<(), Reason> {
         let placed: Vec<Placed> = ed
             .openings
             .iter()
+            .chain(self.ops_beside.values())
             .map(|o| match self.ops.get(&o.id) {
                 Some((_, a)) => Placed {
                     along: a.along,
@@ -213,17 +254,33 @@ impl CatBatch {
             if !moved && !wall_moved {
                 continue;
             }
-            let mut h = ed.host_of(p.wall).ok_or(Reason::NoHost)?;
+            let wall = self.wall_of(ed, p.wall).ok_or(Reason::NoHost)?;
+            let mut h = ed.host(wall);
             if let Some((_, w)) = self.walls.get(&p.wall) {
-                let bulge = ed.walls.iter().find(|x| x.id == p.wall).map_or(0.0, |x| x.bulge);
+                let bulge = wall.bulge;
                 h.b = ddc_geom::v2(w.b.0, w.b.1);
+                // another height drops the sloped top
+                if (w.height - h.height).abs() > 1e-9 {
+                    (h.peak, h.top, h.roofed) = (w.height, None, false);
+                }
                 h.height = w.height;
                 h.run = ddc_geom::arc::axis_length(h.a, h.b, bulge);
                 h.bulge = bulge;
             }
             let t = OpeningType { kind: p.kind, width: p.width, height: p.height, sill: p.sill, like: None };
-            validate(&h, &placed, Some(p.id), p.along, &t)
-                .map_err(|err| Reason::Place { id: p.id, err })?;
+            match ed.opening(p.id).or_else(|| self.ops_beside.get(&p.id)) {
+                Some(was) => validate_edit(&h, &placed, was, p.along, &t),
+                None => validate(&h, &placed, Some(p.id), p.along, &t),
+            }
+            .map_err(|err| Reason::Place { id: p.id, err })?;
+            if h.roofed && moved {
+                let kind = p.kind.model_name().into();
+                let spec = ddc_model::OpeningSpec { along: p.along, width: p.width, sill: p.sill, height: p.height, kind };
+                if ed.model.opening_under_top(p.wall, Some(p.id), &spec).is_err() {
+                    let err = PlaceError::TooTall { top: p.sill + p.height, height: h.low(p.along, p.width) };
+                    return Err(Reason::Place { id: p.id, err });
+                }
+            }
         }
         Ok(())
     }
@@ -231,7 +288,7 @@ impl CatBatch {
     fn stage_one(&mut self, ed: &Editor, id: i64, sub: u32, e: CatEdit) -> Result<bool, Reason> {
         match e {
             CatEdit::WallLen(l) => {
-                let w = ed.walls.iter().find(|w| w.id == id).ok_or(Reason::NoWall)?;
+                let w = self.wall_of(ed, id).ok_or(Reason::NoWall)?;
                 let d = w.b - w.a;
                 let cur = d.len();
                 if w.bulge != 0.0 || w.top.is_some() || cur <= 0.0 || !(l > 0.01) {
@@ -272,7 +329,15 @@ impl CatBatch {
             CatEdit::PanelKind(k) => self.panel(ed, id, sub, |p| p.kind = k),
             CatEdit::PanelName(t) => self.panel(ed, id, sub, |p| p.name = t),
             CatEdit::SlabSlope(pct) => {
-                let s = ed.slab(id).ok_or(Reason::NoSlab)?;
+                let beside;
+                let s = match ed.slab(id) {
+                    Some(s) => s,
+                    None => {
+                        let level = ed.model.sql().query_row("SELECT level FROM slab WHERE id=?1", [id], |r| r.get(0));
+                        beside = super::cw::slabs_of(&ed.model, level.map_err(|_| Reason::NoSlab)?).0;
+                        beside.iter().find(|s| s.id == id).ok_or(Reason::NoSlab)?
+                    }
+                };
                 let now = super::cw::slope_for_percent(s, pct).ok_or(Reason::SlopeRange)?;
                 let slope = s.slope;
                 let p = self.slabs.entry(id).or_insert((slope, slope));
@@ -297,7 +362,8 @@ impl CatBatch {
 
     fn opening(&mut self, ed: &Editor, id: i64) -> Result<&mut (OpSpec, OpSpec), Reason> {
         if !self.ops.contains_key(&id) {
-            let s = ed.spec_of(ed.opening(id).ok_or(Reason::NoOpening)?);
+            let o = ed.opening(id).or_else(|| self.ops_beside.get(&id));
+            let s = ed.spec_of(o.ok_or(Reason::NoOpening)?);
             self.ops.insert(id, (s, s));
         }
         self.ops.get_mut(&id).ok_or(Reason::NoOpening)
@@ -305,7 +371,8 @@ impl CatBatch {
 
     fn curtain(&mut self, ed: &Editor, id: i64) -> Result<&mut (CurtainSpec, CurtainSpec), Reason> {
         if !self.curtains.contains_key(&id) {
-            let s = ed.curtain(id).ok_or(Reason::NoCurtain)?.spec().clone();
+            // from the model: a curtain wall of any level
+            let s = ed.model.curtain_layout(id).map_err(|_| Reason::NoCurtain)?.spec;
             self.curtains.insert(id, (s.clone(), s));
         }
         self.curtains.get_mut(&id).ok_or(Reason::NoCurtain)
@@ -318,10 +385,10 @@ impl CatBatch {
         k: u32,
         f: impl FnOnce(&mut PanelSpec),
     ) -> Result<bool, Reason> {
-        let c = ed.curtain(id).ok_or(Reason::NoCurtain)?;
-        let cell = c.layout.layout.cells.get(k as usize).ok_or(Reason::NoPanel)?;
+        let c = ed.model.curtain_layout(id).map_err(|_| Reason::NoCurtain)?;
+        let cell = c.layout.cells.get(k as usize).ok_or(Reason::NoPanel)?;
         let key = (id, cell.i as u32, cell.j as u32);
-        let cur = c.layout.panels.get(k as usize).cloned().unwrap_or_default();
+        let cur = c.panels.get(k as usize).cloned().unwrap_or_default();
         let p = self.panels.entry(key).or_insert((cur.clone(), cur));
         Ok(upd(p, f))
     }
@@ -502,6 +569,42 @@ mod tests {
                     && b.along < a.along + a.width - 1e-9
             })
         })
+    }
+
+    #[test]
+    fn a_paste_into_the_building_schedule_reaches_elements_of_another_level() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let here = e.level;
+        let above = e.model.add_level("L9", 9.0).unwrap();
+        e.reload().unwrap();
+        e.set_level(above);
+        crate::schedule::test_room(&mut e);
+        let wall = e.walls[0].id;
+        let spec = OpeningSpec { along: 1.0, width: 1.0, sill: 0.0, height: 2.0, kind: "door".into() };
+        let door = e.model.add_opening(wall, &spec).unwrap();
+        e.reload().unwrap();
+        e.set_level(here);
+        let width = |e: &Editor| {
+            let sql = "SELECT width FROM opening WHERE id=?1";
+            e.model.sql().query_row(sql, [door], |r| r.get::<_, f64>(0)).unwrap()
+        };
+        let whole = |e: &Editor, cat| crate::schedule::build_scope(e, cat, Lang::En, &crate::schedule::Scope::Building);
+        let at = |tb: &crate::schedule::Table, id: i64, key: &str, text: &str| {
+            let r = tb.rows.iter().position(|r| r.id == id).unwrap();
+            let c = tb.cols.iter().position(|c| c.key == key).unwrap();
+            vec![(r, c, text.to_string())]
+        };
+        let tb = whole(&e, Cat::Doors);
+        let (o, why) = write_cells_why(&mut e, &tb, &at(&tb, door, "w", "1200"));
+        assert_eq!((o.done, o.bad), (1, 0), "{why:?}");
+        assert!((width(&e) - 1.2).abs() < 1e-9);
+        assert_eq!(e.level, here);
+        // the door of that level still guards the height of its wall
+        let tw = whole(&e, Cat::Walls);
+        let (o, why) = write_cells_why(&mut e, &tw, &at(&tw, wall, "h", "1000"));
+        assert_eq!((o.done, o.bad), (0, 1), "{why:?}");
+        e.undo();
+        assert!((width(&e) - 1.0).abs() < 1e-9);
     }
 
     #[test]

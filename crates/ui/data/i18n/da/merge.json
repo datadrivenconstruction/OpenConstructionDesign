@@ -7,7 +7,7 @@
  "merge.working": "Læser {file} og leder efter den fælles basis…",
  "merge.no_base": "Disse filer har ingen fælles basis, så de kan ikke flettes. Begge skal stamme fra kopier af det samme projekt, lavet med denne version eller nyere.",
  "merge.newer": "Denne fil blev gemt af en nyere version. Opdatér programmet for at flette den.",
- "merge.damaged": "Denne fil er beskadiget og kan ikke læses.",
+ "merge.damaged": "Denne fil er beskadiget og kan ikke læses. Åbn en tidligere gemt kopi.",
  "merge.failed": "Fletning mislykkedes: {e}",
  "merge.nothing": "Intet at flette: alt fra denne fil findes allerede i din model.",
  "merge.total": "I alt",

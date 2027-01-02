@@ -45,11 +45,60 @@ pub(crate) const PENDING: &str = "~link";
 const CUTS: &str = "~cuts";
 
 /// Base key of the openings cut into a roof or slab as the file holds them (ignored by every diff).
-const HOLES: &str = "~holes";
+pub const HOLES: &str = "~holes";
 
 /// Base keys of a roof's openings and skylights as the last import left them, sorted and joined.
 pub const OPENINGS_HERE: &str = "~openings.here";
 pub const LANTERNS_HERE: &str = "~lanterns.here";
+
+/// Base key of what shapes a slab, wall or roof beside its own row, as the file holds it (ignored
+/// by every diff).
+pub const SHAPE: &str = "~shape";
+
+/// What the last import left in `roof_ext`, as the importer notes it.
+const EXT_HERE: &str = "~ext.here";
+
+/// Text of a `roof_ext` row without arcs, offset and join.
+const NO_EXT: &str = "[] 0.0 ";
+
+/// Slab points and lines, bottom, niches and holes of a wall, arcs and join of a roof; empty for
+/// an element without. None of it is a column of the element.
+fn side_shape(db: &rusqlite::Connection, walls: &mut crate::cuts::Shapes, kind: &str, id: i64) -> Result<String, Error> {
+    let q = match kind {
+        "slab" => "SELECT mode || ' ' || data FROM slab_shape WHERE slab=?1",
+        "roof" => "SELECT bulges || ' ' || w0 || ' ' || ifnull(join_roof, '') FROM roof_ext WHERE roof=?1",
+        "wall" => {
+            let base = crate::cuts::base_profile(db, walls, id)?.unwrap_or_default();
+            let voids = crate::cuts::void_rings(db, id)?;
+            if base.is_empty() && voids.is_empty() {
+                return Ok(String::new());
+            }
+            // micrometres: a level moved with its walls may change the last bit
+            let um = |r: &[(f64, f64)]| r.iter().map(|p| [p.0, p.1].map(|v| (v * 1e6).round() as i64)).collect::<Vec<_>>();
+            return Ok(format!("{:?} {:?}", um(&base), voids.iter().map(|r| um(r)).collect::<Vec<_>>()));
+        }
+        _ => return Ok(String::new()),
+    };
+    let text: Option<String> = db.prepare_cached(q)?.query_row([id], |r| r.get(0)).optional()?;
+    // a roof taken off its join keeps an empty row
+    Ok(text.filter(|t| t != NO_EXT).unwrap_or_default())
+}
+
+/// The bottom and niches of a wall, as [`SHAPE`] of its base notes them.
+pub fn wall_shape(db: &rusqlite::Connection, wall: i64) -> Result<String, Error> {
+    side_shape(db, &mut crate::cuts::Shapes::default(), "wall", wall)
+}
+
+/// An element of the file whose shape beside its own row is not the one the file holds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ShapeBehind {
+    /// Key of its base.
+    pub guid: String,
+    pub ifc_guid: Option<String>,
+    pub kind: String,
+    pub id: i64,
+    now: String,
+}
 
 /// Openings of one roof or slab by row, with all that shapes them.
 fn holes(db: &rusqlite::Connection, kind: &str, host: i64) -> Result<serde_json::Map<String, J>, Error> {
@@ -63,6 +112,16 @@ fn holes(db: &rusqlite::Connection, kind: &str, host: i64) -> Result<serde_json:
         .query_map(params![kind, host], |r| Ok((r.get::<_, i64>(0)?.to_string(), J::String(r.get(1)?))))?
         .collect::<Result<serde_json::Map<String, J>, _>>()?;
     Ok(rows)
+}
+
+/// The openings a [`HOLES`] note lists: row, its text in the note and its outline.
+pub fn held_openings(note: &J) -> Vec<(String, J, Vec<(f64, f64)>)> {
+    let ring = |v: &J| {
+        let sketch = crate::parse_sketch(v.as_str()?.get(1..)?).ok()?;
+        crate::cuts::opening_ring(&sketch).ok()
+    };
+    let list = note.as_object().into_iter().flatten();
+    list.filter_map(|(k, v)| Some((k.clone(), v.clone(), ring(v)?.iter().map(|p| (p.x, p.y)).collect()))).collect()
 }
 
 /// Whether something of `then` (sorted, joined by `;`) is not among `now` any more.
@@ -267,6 +326,47 @@ impl Model {
         Ok(out)
     }
 
+    /// Slabs, walls and roofs of `source` shaped here by what their own row does not hold: points of
+    /// a slab, the bottom or niches of a wall, arcs or join of a roof.
+    pub fn shapes_behind(&self, source: &str) -> Result<Vec<ShapeBehind>, Error> {
+        let mut st = self.db.prepare(
+            "SELECT b.guid, b.ifc_guid, e.kind, e.ref, b.vals FROM ext_ref e JOIN src_base b ON b.source=e.source AND b.guid=e.guid \
+             WHERE e.source=?1 AND b.kind=e.kind \
+             AND (e.kind='slab' AND e.ref IN (SELECT id FROM slab) OR e.kind='wall' AND e.ref IN (SELECT id FROM wall) \
+                  OR e.kind='roof' AND e.ref IN (SELECT id FROM roof)) \
+             AND (e.kind='slab' AND e.ref IN (SELECT slab FROM slab_shape) \
+                  OR e.kind='wall' AND e.ref IN (SELECT wall FROM wall_profile UNION SELECT wall FROM wall_attach) \
+                  OR e.kind='roof' AND (e.ref IN (SELECT roof FROM roof_ext) OR instr(CAST(b.vals AS TEXT), '\"~ext.here\"') > 0) \
+                  OR instr(CAST(b.vals AS TEXT), '\"~shape\"') > 0) ORDER BY e.kind, e.ref",
+        )?;
+        let rows = st
+            .query_map([source], |r| {
+                let of = ShapeBehind { guid: r.get(0)?, ifc_guid: r.get(1)?, kind: r.get(2)?, id: r.get(3)?, now: String::new() };
+                Ok((of, r.get(4)?))
+            })?
+            .collect::<Result<Vec<(ShapeBehind, String)>, _>>()?;
+        let made = "SELECT EXISTS(SELECT 1 FROM prop WHERE kind='roof_ext' AND ref=?1 AND key=?2)";
+        let mut walls = crate::cuts::Shapes::default();
+        let mut out = vec![];
+        for (mut s, text) in rows {
+            let vals = super::parse_fields(&text);
+            if vals.contains_key(GONE) {
+                continue;
+            }
+            s.now = side_shape(&self.db, &mut walls, &s.kind, s.id)?;
+            let file = match vals.get(SHAPE).or_else(|| vals.get(EXT_HERE)).and_then(J::as_str) {
+                Some(v) => v,
+                // made by an import that left no note of it
+                None if s.kind == "roof" && self.db.query_row(made, params![s.id, crate::keys::IMPORT_MADE_PROP], |r| r.get::<_, bool>(0))? => continue,
+                None => "",
+            };
+            if s.now != file && !(s.now.is_empty() && file == NO_EXT) {
+                out.push(s);
+            }
+        }
+        Ok(out)
+    }
+
     /// What to move once the file is in place. `unwritten` are the edits the file could not hold:
     /// they stay changes, one by one, so nothing reads as saved that is not in the file and
     /// nothing saved is written again. `linked`:
@@ -328,6 +428,27 @@ impl Model {
                 ChangeKind::AddedLocally => {}
             }
         }
+        for s in self.shapes_behind(source)? {
+            // written with the geometry: held back with any part of it
+            if unwritten.iter().any(|u| u.0 == s.kind && (u.1 == s.id || u.1 == -1) && !u.2.starts_with("p:") && !u.2.starts_with('~')) {
+                continue;
+            }
+            let mut note = vec![(SHAPE.to_string(), J::String(s.now))];
+            let at = r.moved.iter().position(|m| m.0 == s.guid);
+            // its openings went into the file with it
+            if !at.is_some_and(|at| r.moved[at].1.iter().any(|f| f.0 == HOLES)) {
+                let now = holes(&self.db, &s.kind, s.id)?;
+                let had = load_base(&self.db, &mut Shapes::new(), source, &s.guid)?
+                    .is_some_and(|b| b.vals.contains_key(HOLES) || b.vals.contains_key(OPENINGS_HERE));
+                if had || !now.is_empty() {
+                    note.push((HOLES.to_string(), J::Object(now)));
+                }
+            }
+            match at {
+                Some(at) => r.moved[at].1.append(&mut note),
+                None => r.moved.push((s.guid, note)),
+            }
+        }
         for (link, id, guid) in linked {
             let second = link == "opening_fill";
             let table = if second { "opening" } else { link.as_str() };
@@ -337,6 +458,14 @@ impl Model {
             let Some(mut vals) = row_fields(&self.db, table, *id)? else {
                 continue;
             };
+            // circuits are never written: all of a new panel are still to be told of
+            if table == "comp" {
+                vals.insert(super::CIRCUITS_HERE.to_string(), json!({}));
+            }
+            // nor are zones
+            if table == "room" {
+                vals.insert(super::ZONE_HERE.to_string(), json!(""));
+            }
             // no property of a void form is in the file: the base must not claim one
             if table == "mass" && crate::mass::is_void(&self.db, table, *id)? {
                 vals.retain(|k, _| !k.starts_with("p:"));
@@ -350,6 +479,10 @@ impl Model {
             let cut = holes(&self.db, table, *id)?;
             if !cut.is_empty() {
                 vals.insert(HOLES.to_string(), J::Object(cut));
+            }
+            let shape = side_shape(&self.db, &mut crate::cuts::Shapes::default(), table, *id)?;
+            if !shape.is_empty() {
+                vals.insert(SHAPE.to_string(), J::String(shape));
             }
             r.linked.push(WrittenLink {
                 link: link.clone(),

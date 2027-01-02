@@ -57,7 +57,7 @@
  "rebar.host.wall": "Дубал",
  "rebar.host.slab": "Плита",
  "rebar.host.footing": "Пайдубал",
- "rebar.host.raft": "Плита пайдубал",
+ "rebar.host.raft": "Фундамент плитасы",
  "rebar.host.strip_footing": "Тилкелүү пайдубал",
  "rebar.host.pile": "Казык",
  "rebar.host.brace": "Тирөөч",

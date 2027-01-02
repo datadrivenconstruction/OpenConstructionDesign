@@ -10,9 +10,9 @@
  "api.cmd.demolish_elements": "Demoler elementos en una fase",
  "api.cmd.pin_elements": "Fijar o liberar elementos",
  "api.cmd.flip_openings": "Invertir el lado de bisagra o el sentido de puertas y ventanas",
- "api.cmd.create_level": "Crear una planta a una cota en metros",
- "api.cmd.edit_level": "Renombrar una planta o cambiar su cota",
- "api.cmd.delete_level": "Eliminar una planta",
+ "api.cmd.create_level": "Crear un nivel a una cota en metros",
+ "api.cmd.edit_level": "Renombrar un nivel o cambiar su cota",
+ "api.cmd.delete_level": "Eliminar un nivel",
  "api.cmd.place_rooms": "Colocar un espacio en cada región cerrada de una planta",
  "api.cmd.join_elements": "Unir, separar o cambiar las uniones de geometría",
  "api.cmd.repeat_storey": "Repetir una planta en niveles nuevos",
@@ -28,6 +28,8 @@
  "api.cmd.set_project_units": "Definir la unidad de longitud del proyecto para los archivos IFC",
  "api.cmd.insert_mep_fitting": "Insertar un accesorio en un tramo: transición a otro tamaño o tapa final",
  "api.cmd.edit_circuit": "Editar un circuito: polos, tipo de carga, interruptor, cable, cargas",
+ "api.cmd.list_hidden": "Listar lo ocultado a mano en una vista",
+ "api.cmd.set_view_hidden": "Ocultar elementos en una vista o volver a mostrarlos",
  "api.cmd.set_view_visibility": "Mostrar u ocultar una categoría en una vista",
  "api.cmd.set_view_crop": "Definir o quitar la región de recorte de una vista",
  "api.cmd.save_view3d": "Guardar una vista 3D con nombre (cámara, estilo y caja de sección) o eliminarla",
@@ -45,5 +47,7 @@
  "api.cmd.place_viewport": "Mover, reescalar o centrar una vista en una plancha",
  "api.cmd.check_drawings": "Comprobar los planos con el modelo",
  "api.cmd.dimension_view": "Cotas de altura y ancho en un corte o fachada",
- "api.cmd.set_loads": "Asignar o quitar cargas en elementos"
+ "api.cmd.set_loads": "Asignar o quitar cargas en elementos",
+ "api.cmd.list_unused": "Depurar no utilizados: Tipos de muro, Tipos de forjado, Tipos de sección, Tipos de componente, Familias, Materiales",
+ "api.cmd.purge_unused": "Depurar no utilizados"
 }

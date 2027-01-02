@@ -19,6 +19,6 @@
  "imported_props.done": "已在 {n} 个构件上设置 {key}",
  "imported_props.err.name": "属性名称为空：未写入任何内容",
  "imported_props.err.number": "“{text}”不是有效数字：未写入任何内容",
- "imported_props.err.locked": "此值不能在此处编辑",
+ "imported_props.err.locked": "此值不能在此处编辑。请在源文件中修改。",
  "imported_props.err.failed": "属性未写入：{error}"
 }

@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "Aiempi versio luki tämän tiedoston painot väärässä yksikössä, joten niitä ei kirjoiteta: tuo tiedosto uudelleen",
  "ifc_patch.reason.no_export": "Tällä uudella elementillä ei ole esitystä IFC-muodossa. Säilytä se tallentamalla projekti",
  "ifc_patch.reason.new_kind": "Tätä uutta elementtiä ei kirjoitettu lähdetiedostoon. Säilytä se tallentamalla projekti tai vie projekti uuteen IFC-tiedostoon",
+ "ifc_patch.reason.circuits": "Tämän keskuksen virtapiirejä on muutettu tai poistettu, ja lähdetiedostossa ovat yhä vanhat. Säilytä muutos tallentamalla projekti tai vie projekti uuteen IFC-tiedostoon",
+ "ifc_patch.reason.zone": "Tämän huoneen vyöhyke on muutettu, eikä muutos ole lähdetiedostossa. Säilytä muutos tallentamalla projekti tai vie projekti uuteen IFC-tiedostoon",
  "ifc_patch.reason.openings": "Tämän elementin aukkoja tai kattoikkunoita on muutettu tai poistettu, ja lähdetiedostossa ovat yhä vanhat. Säilytä muutos tallentamalla projekti tai vie projekti uuteen IFC-tiedostoon",
  "ifc_patch.reason.link": "Elementti on tiedostossa, mutta linkkiä sen materiaaliin tai tyyppiin ei kirjoiteta; se on listattu kirjoittamattomana",
  "ifc_patch.drop": "Pudota",

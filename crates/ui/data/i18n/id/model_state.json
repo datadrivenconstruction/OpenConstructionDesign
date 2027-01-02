@@ -9,7 +9,7 @@
   "one": "# galat",
   "other": "# galat"
  },
- "ms.failed": "Pemeriksaan tidak dapat dijalankan.",
+ "ms.failed": "Pemeriksaan tidak dapat dijalankan. Coba lagi; jika berulang, laporkan dari Bantuan.",
  "ms.faults": "Kesalahan model",
  "ms.findings": {
   "one": "# temuan",

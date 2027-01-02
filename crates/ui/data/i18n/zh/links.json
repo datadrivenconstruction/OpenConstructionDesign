@@ -3,6 +3,7 @@
  "cmd.mgr.link_reload": "重新加载链接",
  "links.title": "链接模型",
  "links.readonly": "只读：链接构件无法编辑，且绝不会写入模型。",
+ "links.not_here": "此构件位于链接文件中，在这里不能更改。请在该文件中更改并保存，然后选择“{cmd}”。",
  "links.format_bad": "不支持的格式：请使用 .rvt 或 .ifc 文件",
  "links.empty": "尚无链接模型",
  "links.empty_hint": "链接会在此视图中以只读参考的形式显示另一个 .rvt 或 .ifc 文件。",

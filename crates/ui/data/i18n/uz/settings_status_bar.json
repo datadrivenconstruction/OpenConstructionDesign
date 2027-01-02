@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Xonalarni 3D da ko'rsatish",
  "plan.hud.axes_tip": "To'liq o'qlarni ko'rish uchun {key} ni bosib turing",
  "status.axes_full.on": "To'liq o'qlar yoqilgan",
- "status.axes_full.off": "To'liq o'qlar o'chirilgan"
+ "status.axes_full.off": "To'liq o'qlar o'chirilgan",
+ "status.snaps.on": "Ob'ekt tutgichlari yoqilgan",
+ "status.snaps.off": "Ob'ekt tutgichlari o'chirilgan"
 }

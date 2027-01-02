@@ -4,6 +4,7 @@
 //! puts the new one (`Book.export-part.xlsx`) in its place. A crash, a power cut or a failed
 //! move between the two leaves no `Book.xlsx`: these are the leftovers found beside it, and the
 //! two ways back, each chosen by the user and never done silently.
+use crate::fault::Said as _;
 use std::path::{Path, PathBuf};
 
 use super::xlsx_relink::book_id;
@@ -104,7 +105,7 @@ pub fn finish(l: &Leftover, ru: bool) -> Result<String, String> {
     }
     ddc_io::fsutil::sync_file(part)
         .and_then(|_| ddc_io::fsutil::rename_durably(part, &l.dest))
-        .map_err(|e| crate::tr_lang(ru, "xlsx_recover.finish_failed", &[("path", &shown(part)), ("err", &e.to_string())]))?;
+        .map_err(|e| crate::tr_lang(ru, "xlsx_recover.finish_failed", &[("path", &shown(part)), ("err", &e.in_words())]))?;
     Ok(match &l.bak {
         Some(b) => crate::tr_lang(ru, "xlsx_recover.finished_kept", &[("bak", &shown(b))]),
         None => crate::tr_lang(ru, "xlsx_recover.finished", &[]),
@@ -119,7 +120,7 @@ pub fn restore(l: &Leftover, ru: bool) -> Result<String, String> {
     if l.dest.exists() {
         return Err(crate::tr_lang(ru, "xlsx_recover.dest_back", &[("path", &shown(&l.dest))]));
     }
-    ddc_io::fsutil::rename_durably(bak, &l.dest).map_err(|e| restore_failed(ru, bak, &e.to_string()))?;
+    ddc_io::fsutil::rename_durably(bak, &l.dest).map_err(|e| restore_failed(ru, bak, &e.in_words()))?;
     Ok(crate::tr_lang(ru, "xlsx_recover.restored", &[]))
 }
 

@@ -5,7 +5,7 @@
  "refusal.unknown_target": "Спершу знайдіть елементи (інструменти query або find) і передайте їхні посилання у форматі cat:id.",
  "refusal.snapshots_off.what": "Знімки екрана для асистента ШІ вимкнено.",
  "refusal.snapshots_off": "Попросіть користувача ввімкнути знімки екрана в налаштуваннях ШІ або опишіть модель за допомогою інструментів читання.",
- "refusal.snapshot_unavailable.what": "Зараз не вдалося зафіксувати вигляд.",
+ "refusal.snapshot_unavailable.what": "Зараз не вдалося зафіксувати вид.",
  "refusal.snapshot_unavailable": "Спробуйте ще раз за мить або опишіть модель за допомогою інструментів читання.",
  "refusal.tool_retired.what": "Інструмент {tool} виведено з обігу.",
  "refusal.tool_retired": "Натомість викличте {replacement}.",

@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "Muro {id}: strato {l}, pezzo {k}: {e}",
  "edit_status.diag.filler": "Riempitivo del giunto: {e}",
  "edit_status.corner.pinned": "Il muro #{id} è bloccato: resta dov'è e l'angolo è aperto",
+ "edit_status.corner.pinned_beam": "La trave #{id} è bloccata: resta dov'è e non poggia più su ciò che si è spostato",
  "edit_status.corner.join_off": "Il muro #{id} non può unirsi qui: resta dov'è e l'angolo è aperto",
  "edit_status.corner.no_room": "Il muro #{id} taglierebbe un elemento ospitato o scomparirebbe: resta dov'è e l'angolo è aperto",
- "edit_status.corner.pinned_hosted": "Il muro #{id} ha un elemento bloccato: resta dov'è e l'angolo è aperto"
+ "edit_status.corner.pinned_hosted": "Il muro #{id} ha un elemento bloccato: resta dov'è e l'angolo è aperto",
+ "edit_status.corner.curved": "Il muro #{id} non segue in corrispondenza di un muro curvo: resta dov'è e l'angolo è aperto",
+ "edit_status.corner.off_end": "Muro #{id}: il muro su cui terminava non lo raggiunge più e la giunzione è aperta",
+ "cmd.edit.select_left": "Seleziona i muri con la giunzione aperta",
+ "edit_status.opening.above_top": "L'apertura #{id} supera la sommità del suo muro",
+ "edit_status.corner.grouped": "Il muro #{id} appartiene a un gruppo: resta dov'è e l'angolo è aperto",
+ "edit_status.corner.grouped_beam": "La trave #{id} appartiene a un gruppo: resta dov'è e non poggia più su ciò che si è spostato"
 }

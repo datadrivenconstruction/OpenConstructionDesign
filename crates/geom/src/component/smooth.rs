@@ -52,7 +52,7 @@ impl Curve {
 
     /// Counter-clockwise outline; `n` is the number of segments per turn.
     pub fn points(self, v: &[f64], n: usize) -> Result<Vec<V2>, String> {
-        let bad = || format!("wrong size in {}", self.usage());
+        let bad = |why: String| format!("wrong size in {}: {why}", self.usage());
         let snap = |x: f64| if x.abs() < 1e-12 { 0.0 } else { x };
         let turn = move |k: usize| {
             let t = TAU * k as f64 / n as f64;
@@ -62,8 +62,11 @@ impl Curve {
             let (x0, x1) = (v[0].min(v[2]), v[0].max(v[2]));
             let (y0, y1) = (v[1].min(v[3]), v[1].max(v[3]));
             let half = (x1 - x0).min(y1 - y0) / 2.0;
-            if half <= 1e-9 || v[4] <= 1e-9 || v[4] > half + 1e-9 {
-                return Err(bad());
+            if half <= 1e-9 {
+                return Err(bad("the two corners give no area".into()));
+            }
+            if v[4] <= 1e-9 || v[4] > half + 1e-9 {
+                return Err(bad(format!("r must be above 0 and at most {} m, half the shorter side, got {}", short(half), short(v[4]))));
             }
             // just under half a side, so neighbouring corners never share a point
             let r = v[4].min(half * 0.9999);
@@ -80,7 +83,7 @@ impl Curve {
             return Ok(out);
         }
         if v[2] <= 1e-9 || v[3] <= 1e-9 {
-            return Err(bad());
+            return Err(bad(format!("both sizes must be above 0, got {} and {}", short(v[2]), short(v[3]))));
         }
         if self == Curve::Ngon {
             if !(3.0..=200.0).contains(&v[3]) || (v[3] - v[3].round()).abs() > 1e-6 {
@@ -98,7 +101,7 @@ impl Curve {
         match self {
             Curve::Superellipse => {
                 if !(1.2..=20.0).contains(&v[4]) {
-                    return Err(bad());
+                    return Err(bad(format!("the exponent n must be from 1.2 to 20, got {}", short(v[4]))));
                 }
                 let p = |x: f64| x.signum() * x.abs().powf(2.0 / v[4]);
                 Ok((0..n)
@@ -111,7 +114,7 @@ impl Curve {
             Curve::Egg => {
                 let e = v[4];
                 if !(-0.4..=0.4).contains(&e) {
-                    return Err(bad());
+                    return Err(bad(format!("k must be from -0.4 to 0.4, got {}", short(e))));
                 }
                 // cos t (1 - e sin t) peaks here; dividing by it keeps the stated width exact
                 let s = if e == 0.0 { 0.0 } else { (1.0 - (1.0 + 8.0 * e * e).sqrt()) / (4.0 * e) };
@@ -131,6 +134,33 @@ impl Curve {
                 .collect()),
         }
     }
+}
+
+thread_local!(static SPENT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
+/// Work spent on trial builds since the last call, in triangles.
+pub(super) fn take_spent() -> usize {
+    SPENT.with(|s| s.replace(0))
+}
+
+const BIG: &str = "round or shell is larger than the outline allows; make it smaller";
+
+/// A size in a message, without float tails.
+pub(super) fn short(x: f64) -> f64 {
+    (x * 1e6).round() / 1e6
+}
+
+fn end_words(chamfer: bool, round: [f64; 2], shell: Option<f64>) -> String {
+    let mm = |x: f64| short(x * 1000.0);
+    let mut said = vec![];
+    if round.iter().any(|r| *r > 0.0) {
+        let edge = if chamfer { "chamfer" } else { "round" };
+        said.push(format!("{edge}({} mm, {} mm)", mm(round[0]), mm(round[1])));
+    }
+    if let Some(t) = shell {
+        said.push(format!("shell {} mm", mm(t)));
+    }
+    said.join(" with ")
 }
 
 /// A moved outline neither crosses nor touches itself; points closed to one count once.
@@ -315,7 +345,7 @@ impl Loft {
             _ => r - (r * r - d * d).max(0.0).sqrt(),
         };
         let (d0, d1) = (arc(self.round[0], lo + self.round[0] - z), arc(self.round[1], z - hi + self.round[1]));
-        let big = || "round or shell is larger than the outline allows; make it smaller".to_string();
+        let big = || BIG.to_string();
         let outline = self.interp(&self.sections, z);
         let per_edge = |w: &[Vec<f64>; 2], n: usize, sign: f64, wall: f64| -> Vec<f64> {
             let at = |v: &Vec<f64>, k: usize| v.get(k).copied().unwrap_or(1.0);
@@ -359,14 +389,14 @@ impl Loft {
         let sum = base[0] + base[1];
         let top = if sum > h * 0.999 { h * 0.999 / sum } else { 1.0 };
         self.round = base.map(|r| r * top);
-        if let Ok(r) = self.rings(segments) {
+        if let Ok(r) = self.rings_once(segments) {
             return Ok((r, top));
         }
         let (mut lo, mut hi) = (0.0, top);
         for _ in 0..30 {
             let mid = (lo + hi) / 2.0;
             self.round = base.map(|r| r * mid);
-            if self.rings(segments).is_ok() {
+            if self.rings_once(segments).is_ok() {
                 lo = mid;
             } else {
                 hi = mid;
@@ -378,6 +408,54 @@ impl Loft {
 
     /// Rings in order, outside first; for a shell the inside follows from the rim down to the floor.
     pub fn rings(&self, segments: usize) -> Result<Vec<Ring>, String> {
+        self.rings_once(segments).map_err(|e| {
+            let fits = if e == BIG { self.largest(segments) } else { None };
+            fits.map_or(e, |(round, shell)| format!("{BIG}: {} builds", end_words(self.chamfer, round, shell)))
+        })
+    }
+
+    /// The largest share of round and shell together that builds, in 0.1 mm steps downwards,
+    /// found by halving; `None` when no such size builds.
+    fn largest(&self, segments: usize) -> Option<([f64; 2], Option<f64>)> {
+        let down = |x: f64| (x * 1e4).floor() / 1e4;
+        let at = |share: f64| {
+            let shell = self.shell.map(|t| down(t * share));
+            Loft {
+                sections: self.sections.clone(),
+                holes: self.holes.clone(),
+                z: self.z.clone(),
+                round: self.round.map(|r| down(r * share)),
+                chamfer: self.chamfer,
+                run: self.run,
+                weights: self.weights.clone(),
+                hole_weights: self.hole_weights.clone(),
+                shell,
+                floor: if self.shell == Some(self.floor) { shell.unwrap_or(0.0) } else { self.floor },
+                strict: self.strict,
+            }
+        };
+        let builds = |l: &Loft| l.shell.map_or(true, |t| t > 0.0) && l.rings_once(segments).is_ok();
+        let (mut lo, mut hi) = (0.0, 1.0);
+        for _ in 0..12 {
+            if crate::cancel::requested() {
+                return None;
+            }
+            let mid = (lo + hi) / 2.0;
+            // counted for the caller's work limit, about the triangles of one body
+            let ends = 2 * segments.max(4) * self.sections.first().map_or(0, Vec::len);
+            SPENT.with(|s| s.set(s.get().saturating_add(ends)));
+            if builds(&at(mid)) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        let best = at(lo);
+        let some = best.round.iter().any(|r| *r > 0.0) || best.shell.is_some_and(|t| t > 0.0);
+        (some && builds(&best)).then(|| (best.round, best.shell))
+    }
+
+    fn rings_once(&self, segments: usize) -> Result<Vec<Ring>, String> {
         let (lo, hi) = (self.z[0], self.z[self.z.len() - 1]);
         let [r0, r1] = self.round;
         if r0 < 0.0 || r1 < 0.0 || r0 + r1 > hi - lo + 1e-9 {
@@ -388,7 +466,7 @@ impl Loft {
                 return Err("a ring or frame outline has its opening already: no shell".into());
             }
             if t <= 1e-9 || (self.floor == t && t >= hi - lo) {
-                return Err("shell thickness must be above 0 and below the height".into());
+                return Err(format!("shell thickness must be above 0 and below the height, got {t} m in a height of {} m", hi - lo));
             }
             if self.floor < 0.0 || self.floor >= hi - lo {
                 return Err("the floor of a shell is 0 (open at both ends) or more and below the height".into());
@@ -440,6 +518,39 @@ mod tests {
         [(0., 0.), (10., 0.), (10., 4.), (20., 4.), (20., 0.), (30., 0.), (30., 10.), (20., 10.), (20., 6.), (10., 6.), (10., 10.), (0., 10.)]
             .map(|(x, y)| v2(x * 1e-3, y * 1e-3))
             .to_vec()
+    }
+
+    #[test]
+    fn the_round_a_refusal_names_builds() {
+        let square = |x0: f64, y0: f64, x1: f64, y1: f64| vec![v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1)];
+        let circle = |r: f64| (0..64).map(|k| TAU * k as f64 / 64.0).map(|t| v2(r * t.cos(), r * t.sin())).collect::<Vec<_>>();
+        let shapes: [(Vec<V2>, Option<Vec<V2>>, f64); 4] = [
+            (circle(0.1), Some(circle(0.09)), 0.008),
+            (square(0.0, 0.0, 0.1, 0.1), Some(square(0.005, 0.005, 0.095, 0.095)), 0.008),
+            (vec![v2(0.0, 0.0), v2(0.1, 0.0), v2(0.1, 0.02), v2(0.02, 0.02), v2(0.02, 0.1), v2(0.0, 0.1)], None, 0.015),
+            (vec![v2(0.0, 0.0), v2(0.1, 0.0), v2(0.05, 0.087)], None, 0.04),
+        ];
+        for (outline, hole, round) in shapes {
+            let mut l = Loft {
+                holes: hole.map(|h| vec![h.clone(), h]).unwrap_or_default(),
+                sections: vec![outline.clone(), outline],
+                z: vec![0.0, 0.1],
+                round: [round, 0.0],
+                chamfer: false,
+                run: 1.0,
+                weights: [vec![], vec![]],
+                hole_weights: [vec![], vec![]],
+                shell: None,
+                floor: 0.0,
+                strict: true,
+            };
+            let said = l.rings(64).unwrap_err();
+            let (named, shell) = l.largest(64).expect("some size builds");
+            assert!(said.ends_with(&format!("{} builds", end_words(false, named, shell))), "{said}");
+            assert!(take_spent() > 0, "the trials are counted");
+            l.round = named;
+            assert!(l.rings(64).is_ok(), "{said}");
+        }
     }
 
     #[test]

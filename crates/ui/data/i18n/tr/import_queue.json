@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "Çalışan işin ardında kuyrukta: {n}",
- "import_queue.queue_full": "Kuyruk dolu, {n} dosya eklenmedi",
+ "import_queue.queue_full": "Kuyruk dolu, {n} dosya eklenmedi. Kalanları bunlar içe aktarıldıktan sonra ekleyin.",
  "import_queue.changed": "{name} bu proje oluşturulduktan sonra güncellendi. Önceki proje açıldı.",
  "import_queue.import_again": "Yeniden içe aktar",
  "import_queue.kept": "Tamamlanan içe aktarma korunuyor",

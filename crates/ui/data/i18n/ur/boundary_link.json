@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "منتقل نہیں کی گئیں، کوئی کھلا حصہ یا بنایا گیا اوپری سرا نہیں سماتا: {walls}",
  "boundary_link.follow.columns": "فرش کے ساتھ منتقل کیے گئے ستون: {n}",
  "boundary_link.follow.columns_kept": "منتقل نہیں کیے گئے، ستون کی کوئی اونچائی باقی نہ رہتی: {columns}",
- "boundary_link.follow.blocked": "فرش {slab} دیوار {wall} کی پیروی نہیں کر سکتا: اس کا خاکہ ناقابلِ قبول ہو جائے گا"
+ "boundary_link.follow.blocked": "فرش {slab} دیوار {wall} کی پیروی نہیں کر سکتا: اس کا خاکہ ناقابلِ قبول ہو جائے گا",
+ "boundary_link.follow.grouped": "منتقل نہیں ہوئے، گروپ کا حصہ: {items}"
 }

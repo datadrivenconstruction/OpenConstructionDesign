@@ -245,7 +245,7 @@ pub fn prepare(bytes: &[u8], file_name: &str, o: &Options, m: &Model) -> Result<
         };
         let (sn, cs) = site.north_deg.to_radians().sin_cos();
         each_point(&mut items, |p| {
-            let (dx, dy) = (p[0] - o3.0, p[1] - o3.1);
+            let (dx, dy) = ((p[0] - o3.0) / site.scale, (p[1] - o3.1) / site.scale);
             p[0] = dx * cs - dy * sn;
             p[1] = dx * sn + dy * cs;
             p[2] -= o3.2;

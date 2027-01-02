@@ -7,5 +7,15 @@
  "sheets.dup.none": "Ανοίξτε ένα φύλλο για να το αντιγράψετε",
  "sheets.dup.copy": "αντίγραφο",
  "cmd.view.sheet_duplicate.short": "Αντίγραφο με προβολές",
- "cmd.view.sheet_duplicate_title.short": "Αντίγραφο πλαισίου τίτλου"
+ "cmd.view.sheet_duplicate_title.short": "Αντίγραφο πλαισίου τίτλου",
+ "sheets.move.to": "Μετακίνηση σε φύλλο",
+ "sheets.move.done": "Μετακινήθηκε στο φύλλο {number}",
+ "sheets.overlap": "Φύλλο {number}: δεν υπάρχει ελεύθερος χώρος, επικαλύπτει ό,τι υπάρχει",
+ "sheets.split.sheets": "Σε νέα φύλλα",
+ "sheets.rev.also": "Άλλα φύλλα με αυτή την αναθεώρηση που μετονομάζονται επίσης: {n}",
+ "sheets.rev.renamed": "Η αναθεώρηση μετονομάστηκε σε {n} φύλλα. Αναιρέστε αν έχει ήδη σταλεί.",
+ "sheets.rev.left": "Χωρίς αλλαγή, εκεί ακολουθεί νεότερη αναθεώρηση: {sheets}.",
+ "sheets.rev.shared": "Ένα σύννεφο σε όψη κοινή με το {sheets} κρατά το σήμα του: εκείνο το φύλλο έχει δική του αναθεώρηση με αυτό.",
+ "sheets.print.markups": "Ανοιχτές σημειώσεις",
+ "sheets.print.levels_missing": "Κανένα φύλλο δεν έχει κάτοψη για: {levels}"
 }

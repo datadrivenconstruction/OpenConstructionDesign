@@ -28,8 +28,56 @@ pub struct CircuitEdit {
     pub open: bool,
     sel: Option<i64>,
     cache: Option<(u64, Arc<Loaded>)>,
-    draft: Option<Draft>,
     msg: Option<String>,
+    /// Model revision the drafts were last checked against.
+    pruned: u64,
+}
+
+thread_local! {
+    /// The circuits as edited, not in the model until Apply; Close, New, Open and Save ask about them.
+    static DRAFTS: std::cell::RefCell<std::collections::BTreeMap<i64, Draft>> = Default::default();
+}
+
+/// Circuits holding values that are not applied.
+pub(crate) fn draft_count() -> usize {
+    DRAFTS.with(|m| m.borrow().values().filter(|d| d.dirty()).count())
+}
+
+pub(crate) fn discard_drafts() {
+    DRAFTS.with(|m| m.borrow_mut().clear());
+}
+
+/// Drops the drafts of circuits that are gone or were changed by something else.
+fn prune(m: &Model) {
+    if DRAFTS.with(|d| d.borrow().is_empty()) {
+        return;
+    }
+    let Ok(now) = m.circuits(None) else { return };
+    DRAFTS.with(|d| d.borrow_mut().retain(|id, d| now.iter().any(|c| c.id == *id && c.spec == d.orig)));
+}
+
+/// Applies every draft; false when one is refused: the window then shows it and the reason.
+pub(crate) fn save_drafts(a: &mut EditorApp) -> bool {
+    prune(&a.ed.model);
+    let all: Vec<Draft> = DRAFTS.with(|m| m.borrow().values().filter(|d| d.dirty()).cloned().collect());
+    for d in all {
+        let (id, spec) = (d.id, d.to_spec());
+        let done = match d.problems().first() {
+            Some(k) => Err(a.sh.cat.t(k)),
+            None => a
+                .ed
+                .run_op(OpFn(Arc::new(move |m: &mut Model| m.update_circuit(id, &spec))))
+                .map_err(|e| crate::mep_browser::err_text(&a.sh.cat, &e)),
+        };
+        if let Err(why) = done {
+            a.circuit_edit.open = true;
+            a.circuit_edit.sel = Some(id);
+            a.circuit_edit.msg = Some(why);
+            return false;
+        }
+        DRAFTS.with(|m| m.borrow_mut().remove(&id));
+    }
+    true
 }
 
 /// The circuits of one revision and the tables that judge them.
@@ -269,6 +317,10 @@ fn load_rows(m: &Model) -> Result<Loaded, ddc_model::Error> {
 }
 
 pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
+    if app.circuit_edit.pruned != app.ed.revision {
+        app.circuit_edit.pruned = app.ed.revision;
+        prune(&app.ed.model);
+    }
     if !app.circuit_edit.open {
         return;
     }
@@ -306,20 +358,13 @@ fn refresh(w: &mut CircuitEdit, m: &Model, rev: u64) {
     match load_rows(m) {
         Ok(l) => w.cache = Some((rev, Arc::new(l))),
         Err(e) => {
-            w.msg = Some(e.to_string());
+            w.msg = Some(crate::said(&e));
             return;
         }
     }
     let rows = &w.cache.as_ref().expect("just set").1.rows;
     if w.sel.is_none_or(|s| !rows.iter().any(|r| r.circuit.id == s)) {
         w.sel = rows.first().map(|r| r.circuit.id);
-        w.draft = None;
-    }
-    let keep = w.draft.as_ref().is_some_and(|d| {
-        rows.iter().any(|r| r.circuit.id == d.id && r.circuit.spec == d.orig)
-    });
-    if !keep {
-        w.draft = None;
     }
 }
 
@@ -348,7 +393,6 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut CircuitEdit, acts: &mut Vec<Act>) {
                 let selected = w.sel == Some(r.circuit.id);
                 if list_row(ui, cx, selected, r).clicked() && !selected {
                     w.sel = Some(r.circuit.id);
-                    w.draft = None;
                 }
             }
         });
@@ -356,8 +400,10 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut CircuitEdit, acts: &mut Vec<Act>) {
             let Some(row) = rows.iter().find(|r| Some(r.circuit.id) == w.sel) else {
                 return;
             };
-            let d = w.draft.get_or_insert_with(|| Draft::new(row));
-            form(ui, cx, d, row, &loaded, &mut w.msg, acts);
+            let id = row.circuit.id;
+            let mut d = DRAFTS.with(|m| m.borrow_mut().remove(&id)).unwrap_or_else(|| Draft::new(row));
+            form(ui, cx, &mut d, row, &loaded, &mut w.msg, acts);
+            DRAFTS.with(|m| m.borrow_mut().insert(id, d));
         });
     });
     let _ = th;
@@ -375,7 +421,7 @@ fn standard_row(ui: &mut egui::Ui, cx: &Cx, std: Standard, acts: &mut Vec<Act>) 
         let items: Vec<&str> = names.iter().map(String::as_str).collect();
         let mut i = STD_ROWS.iter().position(|r| r.0 == std).unwrap_or(0);
         let before = i;
-        widgets::dropdown(ui, th, "ce_standard", &mut i, &items, Some(th.d().row * PICK_W));
+        ddc_ui::widgets::field::in_row_named(&lbl, || widgets::dropdown(ui, th, "ce_standard", &mut i, &items, Some(th.d().row * PICK_W)));
         if i != before {
             let s = STD_ROWS[i].0;
             acts.push(op(move |m| m.set_elec_standard(s)));
@@ -497,7 +543,7 @@ fn pick(ui: &mut egui::Ui, cx: &Cx, salt: &str, label: &str, cur: usize, items: 
         if name {
             ui.label(label);
         } else {
-            widgets::dropdown(ui, th, ("ce", salt), &mut i, &refs, Some((th.d().row * PICK_W).min(ui.available_width())));
+            ddc_ui::widgets::field::in_row_named(label, || widgets::dropdown(ui, th, ("ce", salt), &mut i, &refs, Some((th.d().row * PICK_W).min(ui.available_width()))));
         }
     });
     i
@@ -778,6 +824,51 @@ mod tests {
         let (ed, id) = with_circuit();
         assert_eq!(draft_in(&ed.model, id).unwrap(), draft_of(&ed, id).0);
         assert!(draft_in(&ed.model, id + 99).is_err());
+    }
+
+    #[test]
+    fn another_circuit_and_back_keeps_what_was_typed() {
+        use crate::layout_contract::{driven_ctx, pass_on};
+        discard_drafts();
+        let (mut ed, id) = with_circuit();
+        let (mut first, mut second) = (draft_of(&ed, id).0.orig, draft_of(&ed, id).0.orig);
+        second.devices = first.devices.split_off(1);
+        second.name = "C2".into();
+        // the next free way: the first circuit keeps its own
+        second.number = 0;
+        ed.model.update_circuit(id, &first).unwrap();
+        let other = ed.model.add_circuit(&second).unwrap();
+        ed.revision += 1;
+        let (mut d, _) = draft_of(&ed, id);
+        d.loads[0] = 450.0;
+        DRAFTS.with(|m| m.borrow_mut().insert(id, d.clone()));
+        let mut app = EditorApp::new(ed, None, "test".into());
+        app.circuit_edit.open = true;
+        let (ctx, mut th) = driven_ctx();
+        let win = egui::Id::new(("ddc.dialog", "mep.circuits"));
+        for sel in [id, other, id] {
+            app.circuit_edit.sel = Some(sel);
+            pass_on(&ctx, &mut th, win, (1440.0, 900.0), vec![], &mut |c| window(&mut app, c));
+            assert_eq!(app.circuit_edit.sel, Some(sel));
+            assert_eq!(DRAFTS.with(|m| m.borrow().get(&id).cloned()), Some(d.clone()));
+        }
+        discard_drafts();
+    }
+
+    #[test]
+    fn an_unsaved_circuit_is_listed_among_the_drafts() {
+        let (mut ed, id) = with_circuit();
+        let (mut d, _) = draft_of(&ed, id);
+        d.loads[0] = 450.0;
+        DRAFTS.with(|m| m.borrow_mut().insert(id, d));
+        prune(&ed.model);
+        assert_eq!(crate::project_ui::drafts::list(&ed.model, false), [crate::project_ui::drafts::Draft::Circuits(1)]);
+        // changed by something else: what was typed belongs to the old circuit
+        let mut spec = draft_of(&ed, id).0.spec;
+        spec.name = "C2".into();
+        ed.model.update_circuit(id, &spec).unwrap();
+        prune(&ed.model);
+        assert_eq!(draft_count(), 0);
     }
 
     #[test]

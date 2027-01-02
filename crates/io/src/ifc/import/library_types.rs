@@ -27,6 +27,9 @@ pub(super) fn wall_types(rd: &Rd, pl: &mut Plan, ctx: &Ctx) {
         }
         if let Ok((_, _, _, layers, roles)) = layer_set(rd, ctx.material, ctx.typed, id) {
             pl.types.push(PType { name, layers, roles });
+            if let Some(g) = rd.f.get(id).and_then(|e| Rd::arg(e, 0).as_str().map(str::to_string)) {
+                pl.type_guids.push((pl.types.len() - 1, g));
+            }
         }
     }
 }

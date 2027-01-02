@@ -5,6 +5,7 @@
 //! all in one undo step. Edits land in `prop`, so the source diff carries them as `p:Key` fields
 //! and the IFC patch writes them back to the file.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -370,14 +371,14 @@ pub fn parse_value(text: &str, ty: Ty, unit: &str, u: Units, mark: DecimalMark) 
 /// Runs `f` as one undo step. `Ok(true)`: the step is committed but the view reload failed
 /// (status says so); `Err`: nothing was committed.
 fn run_checked(ed: &mut Editor, f: OpFn) -> Result<bool, Refuse> {
-    let top = ed.model.op_top().map_err(|e| Refuse::Failed(e.to_string()))?;
+    let top = ed.model.op_top().map_err(|e| Refuse::Failed(e.in_words()))?;
     match ed.run_op(f) {
         Ok(()) => Ok(false),
         Err(_) if ed.model.op_top().is_ok_and(|now| now != top) => {
             ed.status = Some(tr("imported_prop_edit.warn.reload", &[]));
             Ok(true)
         }
-        Err(e) => Err(Refuse::Failed(e.to_string())),
+        Err(e) => Err(Refuse::Failed(e.in_words())),
     }
 }
 
@@ -469,7 +470,7 @@ pub fn commit_in(
     // each element keeps its own type: a number stays a number with its unit, a text stays
     // text; one element that cannot read the typed text refuses the whole edit
     let mut groups: Vec<(Sql, Vec<Item>)> = vec![];
-    let held = stored(&ed.model, items, &row.key).map_err(|e| Refuse::Failed(e.to_string()))?;
+    let held = stored(&ed.model, items, &row.key).map_err(|e| Refuse::Failed(e.in_words()))?;
     for &it in items {
         let ty = own_ty(held.get(&it), row.ty);
         let v = parse_value(text, ty, unit, ed.tool.units, mark)?;
@@ -752,6 +753,9 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, ed: &mut Editor) {
     }
     if let Some((i, text)) = done {
         st.err = commit_in(ed, &items, &rows[i], &text, mark).err().map(|e| e.text());
+        if let Some(e) = &st.err {
+            ed.say(crate::status::Severity::Refusal, e.clone());
+        }
     }
     if let Some(i) = remove {
         st.focus = None;

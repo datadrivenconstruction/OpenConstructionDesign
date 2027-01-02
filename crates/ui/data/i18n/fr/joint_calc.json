@@ -18,7 +18,7 @@
  "joint.note.cases": "Cas de charge sans coefficients : aucune combinaison d’état limite pour l’instant.",
  "joint.note.suspect": "Le calcul de l’ossature est douteux : vérifiez charges et appuis.",
  "joint.note.welds": "Les soudures ne sont pas vérifiées.",
- "joint.note.unmet": "Ces boulons ou soudures ne peuvent pas reprendre le moment dans cette disposition.",
+ "joint.note.unmet": "Ces boulons ou soudures ne peuvent pas reprendre le moment dans cette disposition. Modifiez les boulons, les soudures ou la disposition.",
  "joint.basis": "Préliminaire, pas une justification. Répartition élastique sur boulons et soudure ; flexion de platine, effet de levier et arrachement de bloc non vérifiés. Voir EN 1993-1-8, 3.6.1, 3.12 et 4.5.3.3. Un ingénieur qualifié vérifie l’assemblage.",
  "joint.err.kind": "Ce type d’assemblage n’a pas encore de vérification de résistance.",
  "joint.err.no_loads": "Il n’y a pas de charges : ajoutez d’abord un cas de charge.",

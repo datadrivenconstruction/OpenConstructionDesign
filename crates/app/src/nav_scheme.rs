@@ -436,7 +436,10 @@ pub fn zoom_drag(resp: &egui::Response, ui: &egui::Ui) -> Option<(f32, egui::Pos
 /// Space pressed and let go with no mouse button down in between: a tap (the palette), not the
 /// key of a pan drag. Call once per frame.
 pub fn space_taps(ctx: &egui::Context) -> bool {
-    let id = egui::Id::new("nav.space_used");
+    tap_of(ctx, egui::Id::new("nav.space_used"))
+}
+
+fn tap_of(ctx: &egui::Context, id: egui::Id) -> bool {
     // one lock at a time: `data` inside `input` would wait for itself for ever
     let before = ctx.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
     let (used, held, released) = ctx.input(|i| {
@@ -445,6 +448,17 @@ pub fn space_taps(ctx: &egui::Context) -> bool {
     });
     ctx.data_mut(|d| d.insert_temp(id, held && used));
     released && !used
+}
+
+/// A tap of Space for the tool of view `who`. The tap is used up: another view open beside it does
+/// not act on it too. Call once per frame.
+pub fn take_space_tap(ctx: &egui::Context, who: &str) -> bool {
+    let tap = tap_of(ctx, egui::Id::new(("nav.space_used", who)));
+    if tap {
+        let up = |e: &egui::Event| matches!(e, egui::Event::Key { key: egui::Key::Space, pressed: false, .. });
+        ctx.input_mut(|i| i.events.retain(|e| !up(e)));
+    }
+    tap
 }
 
 /// A press that starts a pan or orbit by key must not also start a frame or a drag.

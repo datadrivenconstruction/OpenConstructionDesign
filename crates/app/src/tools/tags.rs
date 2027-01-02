@@ -6,11 +6,13 @@
 //! click is one undo step); AD — dimension chains along the selected walls (no selection — whole level).
 //! A tag shows "?" for an empty number. Plan tag drawing — [`draw_tags`].
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::ui_kit::Tokens;
 use ddc_geom::{v2, V2};
 use ddc_model::{Tag, TagCat, TagFmt, TagHost, ViewKey};
 use egui::{self, Color32, Pos2, Stroke};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,10 +47,59 @@ pub struct AnnTool {
     pub drag: Option<(i64, (f64, f64), V2)>,
 }
 
-/// Tag host under the point: opening, then wall, then room.
+/// Outline of the plan symbol of every component of the level.
+fn comp_hulls(ed: &Editor) -> Arc<HashMap<i64, Vec<V2>>> {
+    let (m, level) = (&ed.model, ed.level);
+    let read = || -> Result<_, ddc_model::Error> {
+        let mut pts: HashMap<i64, Vec<V2>> = HashMap::new();
+        for p in m.components_plan(level, m.view_lod(ViewKey::Plan(level))?)? {
+            if let ddc_model::ViewPrim::Edge { element, a, b, .. } = p {
+                pts.entry(element).or_default().extend([v2(a.0, a.1), v2(b.0, b.1)]);
+            }
+        }
+        Ok(Arc::new(pts.into_iter().map(|(id, p)| (id, crate::editor::bodies::hull(p))).collect()))
+    };
+    m.read_cached("tag_comp_hulls", level, 0, read).unwrap_or_default()
+}
+
+/// The component drawn at `p` and how far its outline is; the family of a door or window stands
+/// for its opening.
+fn comp_at(ed: &Editor, p: V2, r: f64) -> Option<(TagHost, f64)> {
+    let fills = ed.model.opening_fills().unwrap_or_default();
+    let hulls = comp_hulls(ed);
+    let near = |id: i64| {
+        // a door's symbol covers its swing: the opening itself is picked in its wall
+        let rings = match hulls.get(&id).filter(|_| !fills.contains_key(&id)) {
+            Some(h) => vec![h.clone()],
+            None => ed.big.outlines(Sel::Comp(id)),
+        };
+        let d = rings.iter().filter(|o| o.len() >= 3).fold(f64::MAX, |best, o| {
+            if crate::selection::inside_poly(p, o) {
+                return 0.0;
+            }
+            let edges = (0..o.len()).map(|i| (crate::snap::closest_on_segment(p, o[i], o[(i + 1) % o.len()]).0 - p).len());
+            edges.fold(best, f64::min)
+        });
+        let size = rings.iter().map(|o| ddc_geom::poly::area(o).abs()).sum::<f64>();
+        (id, d, size)
+    };
+    let comps = ed.big.plan_sels(ed.level).into_iter().filter_map(|s| match s {
+        Sel::Comp(id) => Some(near(id)),
+        _ => None,
+    });
+    // a chair under a table: the smaller one
+    let (id, d, _) = comps.filter(|c| c.1 <= r).min_by(|a, b| a.1.total_cmp(&b.1).then(a.2.total_cmp(&b.2)))?;
+    Some((fills.get(&id).map_or(TagHost::Comp(id), |o| TagHost::Opening(*o)), d))
+}
+
+/// Tag host under the point: opening, component, wall, a component close by, room.
 pub fn host_at(ed: &Editor, p: V2, r: f64) -> Option<TagHost> {
     if let Some(o) = super::distribute::opening_at(ed, p, r) {
         return Some(TagHost::Opening(o));
+    }
+    let comp = comp_at(ed, p, r);
+    if let Some((h, _)) = comp.filter(|c| c.1 <= 0.0) {
+        return Some(h);
     }
     let wall = ed
         .walls
@@ -67,7 +118,58 @@ pub fn host_at(ed: &Editor, p: V2, r: f64) -> Option<TagHost> {
     if let Some((_, id)) = wall {
         return Some(TagHost::Wall(id));
     }
+    if let Some((h, _)) = comp {
+        return Some(h);
+    }
     ed.room_pick(p).map(TagHost::Room)
+}
+
+/// Walls of lower levels the plan cuts, and the outlines of the symbols of their openings.
+fn through_shapes(ed: &Editor) -> Arc<Vec<(TagHost, Vec<V2>)>> {
+    use ddc_model::ViewPrim as Vp;
+    let (m, level) = (&ed.model, ed.level);
+    let read = || -> Result<_, ddc_model::Error> {
+        let mut out: Vec<(TagHost, Vec<V2>)> = vec![];
+        let mut open: std::collections::BTreeMap<i64, Vec<V2>> = Default::default();
+        for p in m.walls_through(level, m.plan_view_range(level).cut)? {
+            match p {
+                Vp::Cut { wall, ring, .. } => out.push((TagHost::Wall(wall), ring.into_iter().map(|q| v2(q.0, q.1)).collect())),
+                Vp::DoorLeaf { opening, a, b, .. } | Vp::WindowLine { opening, a, b, .. } => {
+                    open.entry(opening).or_default().extend([v2(a.0, a.1), v2(b.0, b.1)]);
+                }
+                Vp::DoorSwing { opening, center, radius, a0, a1, .. } => {
+                    let sweep = (a1 - a0).rem_euclid(360.0);
+                    let at = |k: i32| {
+                        let t = (a0 + sweep * f64::from(k) / 12.0).to_radians();
+                        v2(center.0 + radius * t.cos(), center.1 + radius * t.sin())
+                    };
+                    open.entry(opening).or_default().extend((0..=12).map(at));
+                }
+                _ => {}
+            }
+        }
+        for (id, mut pts) in open {
+            // the swing stands on one face of the wall: the gap through the wall counts too
+            let f = m.opening_frame(id)?;
+            let half = pts.iter().map(|q| (*q - f.mid).dot(f.along).abs()).fold(0.0, f64::max);
+            let (u, n) = (f.along * half, f.left() * (f.thick / 2.0));
+            pts.extend([f.mid - u - n, f.mid + u - n, f.mid + u + n, f.mid - u + n]);
+            out.push((TagHost::Opening(id), crate::editor::bodies::hull(pts)));
+        }
+        Ok(Arc::new(out))
+    };
+    m.read_cached("tag_through", level, 0, read).unwrap_or_default()
+}
+
+/// Opening, else wall, of a lower level drawn at the point.
+fn through_at(ed: &Editor, p: V2, r: f64) -> Option<TagHost> {
+    let shapes = through_shapes(ed);
+    let hit = |o: &[V2]| {
+        o.len() >= 3 && crate::selection::inside_poly(p, o)
+            || (0..o.len()).any(|i| (crate::snap::closest_on_segment(p, o[i], o[(i + 1) % o.len()]).0 - p).len() <= r)
+    };
+    let of = |opening: bool| shapes.iter().find(|s| matches!(s.0, TagHost::Opening(_)) == opening && hit(&s.1)).map(|s| s.0);
+    of(true).or_else(|| of(false))
 }
 
 /// Used numbers: opening tags or room numbers (host group of `h`).
@@ -89,6 +191,23 @@ pub(crate) fn taken_marks(ed: &Editor, h: TagHost) -> std::collections::BTreeSet
         })
         .unwrap_or_default();
     taken
+}
+
+/// "D12 also on 2 doors": `mark` of `host` is used by another element of its group.
+pub(crate) fn dup_warning(ed: &Editor, host: TagHost, mark: &str) -> Option<String> {
+    let n = ed.model.other_marks(host, mark).ok()?;
+    if n == 0 {
+        return None;
+    }
+    let key = match host {
+        TagHost::Room(_) => "tags.dup_room",
+        TagHost::Opening(id) => match ed.openings.iter().find(|o| o.id == id).map(|o| o.kind) {
+            Some(crate::opening_tool::Kind::Window) => "tags.dup_window",
+            _ => "tags.dup_door",
+        },
+        _ => return None,
+    };
+    Some(crate::tr(key, &[("mark", mark.trim()), ("n", &n.to_string())]))
 }
 
 /// Inline edit of a tag head (double click): the number/mark of a door, window or room, plus
@@ -165,19 +284,7 @@ impl TagEdit {
 
     /// "D12 also on 2 doors": the typed mark is already used; it is still written.
     pub fn warning(&self, ed: &Editor) -> Option<String> {
-        let n = ed.model.other_marks(self.host, &self.mark).ok()?;
-        if n == 0 {
-            return None;
-        }
-        let key = match self.host {
-            TagHost::Room(_) => "tags.dup_room",
-            TagHost::Opening(id) => match ed.openings.iter().find(|o| o.id == id).map(|o| o.kind) {
-                Some(crate::opening_tool::Kind::Window) => "tags.dup_window",
-                _ => "tags.dup_door",
-            },
-            _ => return None,
-        };
-        Some(crate::tr(key, &[("mark", self.mark.trim()), ("n", &n.to_string())]))
+        dup_warning(ed, self.host, &self.mark)
     }
 
     pub fn changed(&self) -> bool {
@@ -197,7 +304,7 @@ impl TagEdit {
             Err(e) if e.to_string().contains("element is pinned") => {
                 AnnOut::Error(crate::tr("tags.locked", &[]))
             }
-            Err(e) => AnnOut::Error(crate::tr("tags.failed", &[("e", &e.to_string())])),
+            Err(e) => AnnOut::Error(crate::tr("tags.failed", &[("e", &e.in_words())])),
         }
     }
 }
@@ -220,8 +327,19 @@ fn screen_fmt() -> TagFmt {
 
 /// Tag labels: the lines of its type, else the built-in ones (first is number/mark, "?" when empty).
 pub fn tag_lines(t: &Tag) -> Vec<String> {
-    if let Some(l) = t.text.rows.as_ref().and_then(|_| t.text.typed_lines(&screen_fmt())) {
-        return l;
+    if t.text.rows.is_some() {
+        let mut text = t.text.clone();
+        // a finish of the catalogue has a name, one typed by hand is its own
+        if let Some(f) = &mut text.finish {
+            let key = format!("dset.finish.{f}");
+            let name = crate::tr(&key, &[]);
+            if name != key {
+                *f = name;
+            }
+        }
+        if let Some(l) = text.typed_lines(&screen_fmt()) {
+            return l;
+        }
     }
     let mark = if t.text.mark.trim().is_empty() {
         "?".to_string()
@@ -273,14 +391,19 @@ fn own_px(px: f32, t: &Tag) -> f32 {
     t.text.height_mm.map_or(px, |h| (px * (h / USUAL_MM) as f32).max(ddc_ui::theme::type_size::CAPTION))
 }
 
+/// Whether `q` lies on the head of `t`, turned as it is drawn, `k` times its size at 1:100 and grown
+/// by `pad`, m.
+pub(crate) fn on_head(t: &Tag, k: f64, q: V2, pad: f64) -> bool {
+    let (w, h) = ddc_model::tag_size(t.cat, &t.text);
+    let l = ddc_geom::turned_box::local(v2(t.head.0, t.head.1), t.angle, q);
+    l.x.abs() <= w * k / 2.0 + pad && l.y.abs() <= h * k / 2.0 + pad
+}
+
 /// Tag under a plan point: head extent in metres (as in the model layout) plus the pick margin.
 pub fn tag_at(ed: &Editor, p: V2, r: f64) -> Option<Tag> {
     ed.tags
         .iter()
-        .find(|t| {
-            let (w, h) = ddc_model::tag_size(t.cat, &t.text);
-            (p.x - t.head.0).abs() <= w / 2.0 + r && (p.y - t.head.1).abs() <= h / 2.0 + r
-        })
+        .find(|t| on_head(t, 1.0, p, r))
         .cloned()
 }
 
@@ -290,6 +413,7 @@ pub fn draw_ann(
     ed: &Editor,
     a: &AnnTool,
     to_s: &dyn Fn(V2) -> Pos2,
+    r: f64,
     col: Color32,
     t: &Tokens,
 ) {
@@ -305,7 +429,7 @@ pub fn draw_ann(
         }
         return;
     }
-    if a.target(ed, a.cursor, 0.15).is_none() {
+    if a.target(ed, a.cursor, r).is_none() {
         return;
     }
     let s = match a.mode {
@@ -369,8 +493,9 @@ pub fn draw_tag_list(
         }
         match tag.cat {
             TagCat::Door => {
-                p.rect_filled(r, r.height() / 2.0, t.paper);
-                p.rect_stroke(r, r.height() / 2.0, st, egui::StrokeKind::Inside);
+                // square as on the sheets
+                p.rect_filled(r, 0.0, t.paper);
+                p.rect_stroke(r, 0.0, st, egui::StrokeKind::Inside);
             }
             TagCat::Window => {
                 let c = r.center();
@@ -524,7 +649,12 @@ impl AnnTool {
     pub fn target(&self, ed: &Editor, p: V2, r: f64) -> Option<TagHost> {
         let h = match self.mode {
             AnnMode::Number if self.cat == NumCat::Room => ed.room_pick(p).map(TagHost::Room),
-            _ => host_at(ed, p, r),
+            AnnMode::Tag => match host_at(ed, p, r) {
+                // a room is only what lies under the lines
+                h @ (None | Some(TagHost::Room(_))) => through_at(ed, p, r).or(h),
+                h => h,
+            },
+            AnnMode::Number => host_at(ed, p, r),
         }?;
         (self.mode == AnnMode::Tag || self.fits(ed, h)).then_some(h)
     }
@@ -543,7 +673,7 @@ impl AnnTool {
                 let f = OpFn(Arc::new(move |m| m.tag_element(lv, h, leader).map(|_| ())));
                 match ed.run_op(f) {
                     Ok(()) => AnnOut::Done(crate::tr("sketch_edit.tag_ok", &[])),
-                    Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_fail", &[("e", &e.to_string())])),
+                    Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_fail", &[("e", &e.in_words())])),
                 }
             }
             AnnMode::Number => {
@@ -565,12 +695,13 @@ impl AnnTool {
                             next = ddc_model::next_mark(&next);
                         }
                         self.next = next;
-                        AnnOut::Done(crate::tr(
-                            "sketch_edit.num_ok",
-                            &[("s", &s), ("next", &self.next)],
-                        ))
+                        let mut said = crate::tr("sketch_edit.num_ok", &[("s", &s), ("next", &self.next)]);
+                        if let Some(w) = dup_warning(ed, h, &s) {
+                            said = format!("{said} \u{b7} {w}");
+                        }
+                        AnnOut::Done(said)
                     }
-                    Err(e) => AnnOut::Error(crate::tr("sketch_edit.num_fail", &[("e", &e.to_string())])),
+                    Err(e) => AnnOut::Error(crate::tr("sketch_edit.num_fail", &[("e", &e.in_words())])),
                 }
             }
         }
@@ -588,14 +719,14 @@ impl AnnTool {
         let o = (off.0 + d.x, off.1 + d.y);
         match ed.run_op(OpFn(Arc::new(move |m| m.move_tag(id, o)))) {
             Ok(()) => AnnOut::Nothing,
-            Err(e) => AnnOut::Error(format!("{e}")),
+            Err(e) => AnnOut::Error(e.in_words()),
         }
     }
 
     pub fn delete(&mut self, ed: &mut Editor, id: i64) -> AnnOut {
         match ed.run_op(OpFn(Arc::new(move |m| m.delete_tag(id)))) {
             Ok(()) => AnnOut::Done(crate::tr("sketch_edit.tag_deleted", &[])),
-            Err(e) => AnnOut::Error(format!("{e}")),
+            Err(e) => AnnOut::Error(e.in_words()),
         }
     }
 
@@ -615,9 +746,14 @@ pub struct TagAllDlg {
     pub leader: bool,
     /// The view to tag; None: the plan of the current level.
     pub view: Option<ViewKey>,
-    /// Count of untagged elements per category and the (revision, view) it was computed for.
+    /// What was selected when the window opened, and whether only that is tagged.
+    pub picked: Vec<TagHost>,
+    pub only: bool,
+    /// The ticks before "only selected" was switched on.
+    pub ticks: Vec<bool>,
+    /// Count of untagged elements per category and the (revision, view, only) it was computed for.
     pub counts: Vec<usize>,
-    pub counted: Option<(u64, ViewKey)>,
+    pub counted: Option<(u64, ViewKey, bool)>,
 }
 
 impl Default for TagAllDlg {
@@ -632,6 +768,9 @@ impl Default for TagAllDlg {
             ],
             leader: false,
             view: None,
+            picked: vec![],
+            only: false,
+            ticks: vec![],
             counts: vec![],
             counted: None,
         }
@@ -657,13 +796,56 @@ impl TagAllDlg {
     /// a section is drawn for its count).
     pub fn refresh(&mut self, ed: &Editor) {
         let view = self.target(ed);
-        let key = (ed.revision, view);
+        let key = (ed.revision, view, self.only);
         if self.counted != Some(key) {
             let cats: Vec<TagCat> = self.cats.iter().map(|c| c.0).collect();
-            let found = ed.model.untagged_counts(view, &cats).unwrap_or_default();
-            self.counts = cats.iter().map(|c| found.get(c).copied().unwrap_or(0)).collect();
+            self.counts = if self.only {
+                let count = |c: &TagCat| self.hosts(&ed.model, view, &[*c]).map_or(0, |v| v.len());
+                cats.iter().map(count).collect()
+            } else {
+                let found = ed.model.untagged_counts(view, &cats).unwrap_or_default();
+                cats.iter().map(|c| found.get(c).copied().unwrap_or(0)).collect()
+            };
             self.counted = Some(key);
         }
+    }
+
+    /// Takes the selection for "only selected"; the family of a door or window stands for its opening.
+    pub fn pick(&mut self, ed: &Editor) {
+        let fills = ed.model.opening_fills().unwrap_or_default();
+        let host = |s: &Sel| match *s {
+            Sel::Wall(id) => Some(TagHost::Wall(id)),
+            Sel::Opening(id) => Some(TagHost::Opening(id)),
+            Sel::Room(id) => Some(TagHost::Room(id)),
+            Sel::Comp(id) => Some(fills.get(&id).map_or(TagHost::Comp(id), |o| TagHost::Opening(*o))),
+            _ => None,
+        };
+        self.picked = ed.selection.iter().filter_map(host).collect();
+    }
+
+    /// Switches to the selected elements, whose categories are ticked, or back to the ticks before.
+    pub fn set_only(&mut self, ed: &Editor, on: bool) {
+        if on && !self.only {
+            self.ticks = self.cats.iter().map(|c| c.1).collect();
+        }
+        self.only = on;
+        self.refresh(ed);
+        if on {
+            for (c, n) in self.cats.iter_mut().zip(&self.counts) {
+                c.1 = *n > 0;
+            }
+        } else {
+            for (c, was) in self.cats.iter_mut().zip(self.ticks.drain(..)) {
+                c.1 = was;
+            }
+        }
+    }
+
+    /// The elements to tag: what the view shows without a tag, of `cats` and of the selection.
+    fn hosts(&self, m: &ddc_model::Model, view: ViewKey, cats: &[TagCat]) -> Result<Vec<TagHost>, ddc_model::Error> {
+        let mut v = m.untagged_in(view, cats)?;
+        v.retain(|h| !self.only || self.picked.contains(h));
+        Ok(v)
     }
 
     pub fn chosen(&self) -> Vec<TagCat> {
@@ -684,23 +866,28 @@ impl TagAllDlg {
                 let n = n.load(std::sync::atomic::Ordering::Relaxed);
                 AnnOut::Done(crate::tr("sketch_edit.arranged", &[("n", &n.to_string())]))
             }
-            Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.to_string())])),
+            Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.in_words())])),
         }
     }
 
     pub fn commit(&self, ed: &mut Editor) -> AnnOut {
         let (view, cats, leader) = (self.target(ed), self.chosen(), self.leader);
-        let n = match ed.model.untagged_in(view, &cats) {
-            Ok(v) => v.len(),
-            Err(e) => return AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.to_string())])),
+        let hosts = match self.hosts(&ed.model, view, &cats) {
+            Ok(v) => v,
+            Err(e) => return AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.in_words())])),
         };
+        let n = hosts.len();
         if n == 0 {
             return AnnOut::Done(crate::tr("sketch_edit.tag_all_done", &[]));
         }
-        let f = OpFn(Arc::new(move |m| m.tag_all_in(view, &cats, leader).map(|_| ())));
+        let only = self.only;
+        let f = OpFn(Arc::new(move |m| {
+            let made = if only { m.tag_hosts_in(view, &hosts, leader) } else { m.tag_all_in(view, &cats, leader) };
+            made.map(|_| ())
+        }));
         match ed.run_op(f) {
             Ok(()) => AnnOut::Done(crate::tr("sketch_edit.tag_all_ok", &[("n", &n.to_string())])),
-            Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.to_string())])),
+            Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.in_words())])),
         }
     }
 }
@@ -740,7 +927,7 @@ pub fn dim_auto(ed: &mut Editor) -> AnnOut {
                 &[("after", &after.to_string()), ("before", &before.to_string())],
             ))
         }
-        Err(e) => AnnOut::Error(crate::tr("sketch_edit.dims_fail", &[("e", &e.to_string())])),
+        Err(e) => AnnOut::Error(crate::tr("sketch_edit.dims_fail", &[("e", &e.in_words())])),
     }
 }
 
@@ -817,6 +1004,27 @@ mod tests {
     }
 
     #[test]
+    fn a_turned_tag_is_picked_where_it_is_drawn() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (_, d) = room(&mut ed);
+        let (lv, h) = (ed.level, TagHost::Opening(d));
+        ed.run_op(OpFn(Arc::new(move |m| m.set_mark(h, "D-100-200")))).unwrap();
+        ed.run_op(OpFn(Arc::new(move |m| m.tag_element(lv, h, false).map(|_| ())))).unwrap();
+        let mut t = ed.tags[0].clone();
+        let (w, hh) = ddc_model::tag_size(t.cat, &t.text);
+        assert!(w > 3.0 * hh);
+        let head = v2(t.head.0, t.head.1);
+        for angle in [std::f64::consts::FRAC_PI_2, std::f64::consts::FRAC_PI_6, -std::f64::consts::FRAC_PI_6] {
+            t.angle = angle;
+            let along = v2(angle.cos(), angle.sin()) * (w * 0.45);
+            let across = v2(-angle.sin(), angle.cos()) * (w * 0.45);
+            assert!(on_head(&t, 1.0, head + along, 0.0) && !on_head(&t, 1.0, head + across, 0.0), "{angle}");
+            ed.tags[0] = t.clone();
+            assert!(tag_at(&ed, head + along, 0.0).is_some() && tag_at(&ed, head + across, 0.0).is_none(), "{angle}");
+        }
+    }
+
+    #[test]
     fn tag_click_follows_door_move_and_undo() {
         let mut ed = Editor::new_in_memory().unwrap();
         let (_, d) = room(&mut ed);
@@ -842,6 +1050,66 @@ mod tests {
         ed.undo();
         ed.undo();
         assert!(ed.model.tags(ed.level).unwrap().is_empty());
+    }
+
+    /// Furniture in a room is what the click means, not the room behind it.
+    #[test]
+    fn a_click_on_furniture_tags_the_furniture() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        room(&mut ed);
+        crate::tools::room::place_all(&mut ed).unwrap();
+        let f = ed.model.load_library_family("Chair").unwrap();
+        let ty = ed.model.comp_types(f).unwrap()[0].0;
+        let c = ed.model.add_component(&ddc_model::CompSpec::at(ed.level, ty, 3.0, 2.0)).unwrap();
+        ed.reload().unwrap();
+        assert_eq!(host_at(&ed, v2(3.0, 2.0), 0.1), Some(TagHost::Comp(c)));
+        assert!(matches!(host_at(&ed, v2(1.0, 3.0), 0.1), Some(TagHost::Room(_))), "beside it the room");
+        let mut t = AnnTool::new(AnnMode::Tag);
+        assert!(matches!(t.click(&mut ed, v2(3.0, 2.0), 0.1), AnnOut::Done(_)));
+        assert_eq!(ed.model.tags(ed.level).unwrap()[0].spec.host, TagHost::Comp(c));
+    }
+
+    /// A table is tagged by a click anywhere on it, and leaves the wall it stands at to the wall.
+    #[test]
+    fn furniture_is_picked_by_its_drawn_outline() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (wall, _) = room(&mut ed);
+        let f = ed.model.load_library_family("Table").unwrap();
+        let ty = ed.model.comp_types(f).unwrap().into_iter().find(|t| t.1 == "1600x800").unwrap().0;
+        let c = ed.model.add_component(&ddc_model::CompSpec::at(ed.level, ty, 3.5, 2.0)).unwrap();
+        ed.reload().unwrap();
+        let comp = Some(TagHost::Comp(c));
+        assert_eq!(host_at(&ed, v2(4.2, 2.3), 0.05), comp, "0.7 m from the insertion point");
+        assert_ne!(host_at(&ed, v2(4.5, 2.0), 0.05), comp, "past its edge");
+        // moved to the wall: a click on the wall stays the wall's
+        ed.model.move_elements(&[ddc_model::Target::Component(c)], (0.0, -1.5)).unwrap();
+        ed.reload().unwrap();
+        assert_eq!(host_at(&ed, v2(4.2, 0.6), 0.05), comp);
+        assert_eq!(host_at(&ed, v2(4.2, 0.02), 0.05), Some(TagHost::Wall(wall)));
+    }
+
+    /// A door drawn from the level below takes a tag of the plan it is clicked on.
+    #[test]
+    fn a_door_of_the_level_below_is_tagged_where_it_is_drawn() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let low = ed.level;
+        let ls = [ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 }];
+        let wall_type = ed.model.add_wall_type("Two storeys", &ls).unwrap();
+        let w = ddc_model::WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level: low, base_offset: 0.0, height: 6.0, wall_type, offset0: None };
+        let w = ed.model.add_wall(&w).unwrap();
+        let hole = ddc_model::OpeningSpec { along: 2.0, width: 1.0, sill: 3.0, height: 2.1, kind: "door".into() };
+        let door = ed.model.add_opening(w, &hole).unwrap();
+        let up = ed.model.add_level("Upper", 3.0).unwrap();
+        ed.reload().unwrap();
+        ed.set_level(up);
+        let mut t = AnnTool::new(AnnMode::Tag);
+        assert_eq!(t.target(&ed, v2(5.0, 0.0), 0.05), Some(TagHost::Wall(w)));
+        assert!(matches!(t.click(&mut ed, v2(2.5, 0.0), 0.05), AnnOut::Done(_)));
+        let host = |ed: &Editor| ed.tags.iter().map(|t| (t.spec.host, t.spec.level)).collect::<Vec<_>>();
+        assert_eq!(host(&ed), [(TagHost::Opening(door), up)]);
+        assert!(matches!(t.click(&mut ed, v2(2.5, 0.0), 0.05), AnnOut::Error(_)), "tagged here already");
+        ed.set_level(low);
+        assert!(host(&ed).is_empty(), "the tag stays on its plan");
     }
 
     #[test]
@@ -897,6 +1165,52 @@ mod tests {
         ed.undo();
         assert!(ed.model.dims(ed.level).unwrap().is_empty());
     }
+
+    /// Of four walls the two selected get a tag each, in one step; the door is left alone.
+    #[test]
+    fn the_selected_elements_are_tagged_at_once() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (s, d) = room(&mut ed);
+        let other = ed.walls[1].id;
+        ed.selection = vec![Sel::Wall(s), Sel::Wall(other)];
+        let mut dlg = TagAllDlg::default();
+        dlg.pick(&ed);
+        dlg.refresh(&ed);
+        let count = |dlg: &TagAllDlg, c| dlg.cats.iter().zip(&dlg.counts).find(|x| x.0 .0 == c).map(|x| *x.1);
+        assert_eq!((count(&dlg, TagCat::Wall), count(&dlg, TagCat::Door)), (Some(4), Some(1)));
+        dlg.set_only(&ed, true);
+        assert_eq!((count(&dlg, TagCat::Wall), count(&dlg, TagCat::Door)), (Some(2), Some(0)));
+        assert_eq!(dlg.chosen(), vec![TagCat::Wall]);
+        let steps = ed.undo_len();
+        assert!(matches!(dlg.commit(&mut ed), AnnOut::Done(_)));
+        assert_eq!(ed.undo_len(), steps + 1);
+        let hosts = |ed: &Editor| {
+            let mut v: Vec<TagHost> = ed.model.tags(ed.level).unwrap().iter().map(|t| t.spec.host).collect();
+            v.sort();
+            v
+        };
+        let mut want = vec![TagHost::Wall(s), TagHost::Wall(other)];
+        want.sort();
+        assert_eq!(hosts(&ed), want);
+        assert!(!hosts(&ed).contains(&TagHost::Opening(d)));
+    }
+
+    /// "Only selected" switched on and off again leaves the categories as they were ticked.
+    #[test]
+    fn switching_only_selected_off_brings_the_ticks_back() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (s, _) = room(&mut ed);
+        ed.selection = vec![Sel::Wall(s)];
+        let mut dlg = TagAllDlg::default();
+        dlg.pick(&ed);
+        dlg.cats[1].1 = false;
+        let before = dlg.chosen();
+        dlg.set_only(&ed, true);
+        assert_eq!(dlg.chosen(), vec![TagCat::Wall]);
+        dlg.set_only(&ed, false);
+        assert_eq!(dlg.chosen(), before);
+    }
+
     fn tag_of(ed: &Editor, h: TagHost) -> i64 {
         ed.tags.iter().find(|t| t.spec.host == h).unwrap().id
     }
@@ -993,6 +1307,29 @@ mod tests {
         let mut lane = lane_edit(&mut ed, TagHost::Opening(d));
         lane.finish_tag_edit(&mut ed, true);
         assert_eq!(ed.undo_len(), n);
+    }
+
+    #[test]
+    fn a_room_number_used_twice_is_said_by_the_field_and_the_numbering_tool() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        room(&mut ed);
+        let mut add = |number: &str, x: f64| {
+            let (level, name) = (ed.level, "R".to_string());
+            let spec = ddc_model::RoomSpec { level, name, number: number.into(), point: (x, 2.0), height: 2.7 };
+            ed.model.add_room(&spec).unwrap()
+        };
+        let (_, b) = (add("7", 2.0), add("8", 4.0));
+        ed.reload().unwrap();
+        let twice = crate::tr("tags.dup_room", &[("mark", "7"), ("n", "1")]);
+        ed.edit_room(b, |s| s.number = "7".into());
+        assert!(ed.status.as_deref().is_some_and(|s| s.contains(&twice)), "{:?}", ed.status);
+        let mut t = AnnTool::new(AnnMode::Number);
+        t.cat = NumCat::Room;
+        t.next = "7".into();
+        match t.click(&mut ed, v2(3.0, 2.0), 0.1) {
+            AnnOut::Done(s) => assert!(s.contains(&twice), "{s}"),
+            _ => panic!("numbered"),
+        }
     }
 
     #[test]

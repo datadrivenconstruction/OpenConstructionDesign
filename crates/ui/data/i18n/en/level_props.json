@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Measured up to {name}, the level above.",
  "level_props.level.plan_sheet": "Create a plan sheet",
  "level_props.level.plan_sheet_tip": "Puts the plan of the new level on its own sheet. One undo removes both.",
+ "level_props.level.copy": "Copy what stands on {name}",
  "level_props.sheets.pick": "Choose at least one level"
 }

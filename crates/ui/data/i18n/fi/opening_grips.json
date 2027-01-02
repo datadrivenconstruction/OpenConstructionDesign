@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Käännetty: {n}",
  "opening_grips.flip.none": "Valitse ovi tai ikkuna käännettäväksi",
  "opening_grips.flip.fail": "Ei käännetty: {why}",
- "opening_grips.overlap": "Menisi toisen aukon päälle"
+ "opening_grips.overlap": "Menisi toisen aukon päälle",
+ "opening_grips.space": "Jaa tasavälein",
+ "opening_grips.space.no": "Valitse saman seinän kolme tai useampi ovi tai ikkuna, jotka mahtuvat kahden uloimman väliin",
+ "opening_grips.flip.hint": "Välilyönti: avautumissuunta · F: saranapuoli",
+ "opening_grips.butts": "Seinä {wall} liittyy seinään aukon kohdalla"
 }

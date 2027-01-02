@@ -582,6 +582,11 @@ const TAIL: &[Spec] = &[
         ..B
     },
     Spec {
+        t: "option_member",
+        poly: Some(("kind", "ref")),
+        ..B
+    },
+    Spec {
         t: "datum_extent",
         id: ID,
         poly: Some(("kind", "ref")),
@@ -706,7 +711,7 @@ const DICTS: &[Dict] = &[
         children: &[],
         create: true,
     },
-    // stages of a foreign model are not created: without a name match the copy gets the current one
+    // phases of a foreign model are not created: the report names those without a match
     Dict {
         t: "phase",
         key: &["name"],
@@ -811,10 +816,12 @@ pub struct Clip {
     pub gaps: Vec<crate::GapRule>,
     /// Areas of the area schemes on the storeys taken whole; a paste to levels brings them.
     pub areas: Vec<(i64, String, Vec<crate::SchemeArea>)>,
+    /// A level copied as it is: within the project the copies keep the phases of the originals.
+    pub keep_phases: bool,
 }
 
-/// (id, ax, ay, bx, by, level) of the host wall.
-pub type ClipHost = (i64, f64, f64, f64, f64, Option<i64>, f64);
+/// (id, ax, ay, bx, by, level, bulge, base offset) of the host wall.
+pub type ClipHost = (i64, f64, f64, f64, f64, Option<i64>, f64, f64);
 
 /// What the OS text clipboard holds.
 #[derive(Clone, Debug, PartialEq)]
@@ -852,6 +859,12 @@ pub struct PasteReport {
     pub materials_created: Vec<String>,
     /// Names that already exist in the target with other properties; the target row was kept.
     pub materials_differ: Vec<String>,
+    /// Phases of the source project that this one lacks, and how many pasted elements were created
+    /// or demolished in each: the copies are in the current phase.
+    pub phases_missing: Vec<(String, usize)>,
+    /// Phases of this project in which pasted elements are demolished in the original, and how
+    /// many: a copy is built in the current phase and stands.
+    pub demolition_dropped: Vec<(String, usize)>,
 }
 
 impl Clip {
@@ -888,7 +901,11 @@ impl Clip {
             "roots": self.roots.iter().map(|r| json!([r.0, r.1])).collect::<Vec<_>>(),
             "bbox": self.bbox.map(|b| vec![b.0, b.1, b.2, b.3]),
             "ghost": self.ghost.iter().map(|g| g.to_vec()).collect::<Vec<_>>(),
-            "hosts": self.hosts.iter().map(|h| json!([h.0, h.1, h.2, h.3, h.4, h.5, h.6])).collect::<Vec<_>>(),
+            "hosts": self.hosts.iter().map(|h| if h.7 == 0.0 {
+                json!([h.0, h.1, h.2, h.3, h.4, h.5, h.6])
+            } else {
+                json!([h.0, h.1, h.2, h.3, h.4, h.5, h.6, h.7])
+            }).collect::<Vec<_>>(),
             "schema": self.schema,
             "unsupported": self.unsupported.iter().map(|r| json!([r.0, r.1])).collect::<Vec<_>>(),
             "except": self.except.iter().map(|r| json!([r.0, r.1])).collect::<Vec<_>>(),
@@ -990,7 +1007,7 @@ impl Clip {
         let body: J = serde_json::from_str(s).map_err(|_| damaged())?;
         let mut clip = Self::from_body(&body).ok_or_else(damaged)?;
         if clip.schema > crate::schema::VERSION {
-            return invalid("clipboard: copied from a newer version of the application");
+            return Err(Error::NewerVersion { found: clip.schema, supported: crate::schema::VERSION });
         }
         clip.ghost.truncate(GHOST_MAX);
         Ok(clip)
@@ -1015,6 +1032,7 @@ impl Clip {
         };
         let f = |v: &J| v.as_f64();
         Some(Clip {
+            keep_phases: false,
             project: body.get("project")?.as_str()?.to_string(),
             base_level: body.get("base").and_then(J::as_i64),
             levels: body
@@ -1065,6 +1083,7 @@ impl Clip {
                         f(h.get(4)?)?,
                         level,
                         h.get(6).and_then(J::as_f64).unwrap_or(0.0),
+                        h.get(7).and_then(J::as_f64).unwrap_or(0.0),
                     ))
                 })
                 .collect::<Option<_>>()?,
@@ -1290,7 +1309,7 @@ fn ref_targets(tok: &str) -> Vec<(&'static str, i64)> {
         | Some(DimRef::ArcFace { wall, .. })
         | Some(DimRef::WallLevel { wall, .. }) => vec![("wall", wall)],
         Some(DimRef::OpeningEdge { opening, .. }) => vec![("opening", opening)],
-        Some(DimRef::GridAt { grid, wall }) => vec![("grid", grid), ("wall", wall)],
+        Some(DimRef::GridAt { grid, wall, .. }) => vec![("grid", grid), ("wall", wall)],
     }
 }
 
@@ -1665,6 +1684,22 @@ pub(crate) fn snapshot_except(
     Ok(clip)
 }
 
+/// The level each element of the snapshot stands on, by (table, id).
+pub(crate) fn floors(clip: &Clip) -> HashMap<(String, i64), i64> {
+    let mut out = HashMap::new();
+    for (t, r) in &clip.tables {
+        let Some(s) = spec(t) else { continue };
+        let at = |c: &str| r.cols.iter().position(|x| x == c);
+        let (Some(id), Some(level)) = (s.id.and_then(at), s.levels.first().and_then(|l| at(*l))) else { continue };
+        for row in &r.rows {
+            if let (Some(i), Some(l)) = (int(&row[id]), int(&row[level])) {
+                out.insert((t.clone(), i), l);
+            }
+        }
+    }
+    out
+}
+
 /// Lowest level among the selection: the paste anchor for other floors.
 fn base_of(clip: &Clip, items: &[(&str, i64)]) -> Option<i64> {
     let lowest = |a: &(f64, i64), b: &(f64, i64)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1));
@@ -1828,10 +1863,10 @@ fn read_hosts(db: &Connection, clip: &mut Clip, set: &IdSet) -> Result<(), Error
             }
         }
     }
-    let mut st = db.prepare("SELECT ax,ay,bx,by,level,COALESCE(bulge,0) FROM wall WHERE id=?1")?;
+    let mut st = db.prepare("SELECT ax,ay,bx,by,level,COALESCE(bulge,0),COALESCE(base_offset,0) FROM wall WHERE id=?1")?;
     for w in hosts {
         let host = st.query_row([w], |r| {
-            Ok((w, r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
+            Ok((w, r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?))
         })?;
         clip.hosts.push(host);
     }
@@ -2100,58 +2135,109 @@ pub(crate) fn members(clip: &Clip) -> Vec<(String, i64)> {
     out
 }
 
-/// Plan point of a snapshot element: the first coordinate pair of the row or the first outline vertex.
-pub(crate) fn points(clip: &Clip) -> HashMap<(String, i64), (f64, f64)> {
-    let mut out = HashMap::new();
+/// The copy of row `id` of `kind`, a row its owner keeps (a skylight, a bar set, an opening in a
+/// slab, a drain in the insulation of a slab), once `twin` knows the copy of the owner. Such rows
+/// are copied in the order of their ids, so the copy stands at the same place among the rows of
+/// the new owner. A profile belongs to all the elements it runs along.
+pub(crate) fn twin_child(
+    db: &Connection,
+    kind: &str,
+    id: i64,
+    twin: &dyn Fn(&str, i64) -> Option<i64>,
+) -> Result<Option<i64>, Error> {
+    let Some((s, idc)) = spec(kind).and_then(|s| Some((s, s.id?))) else {
+        return Ok(None);
+    };
+    let same_place = |old: Vec<i64>, new: Vec<i64>| {
+        let at = old.iter().position(|x| *x == id)?;
+        (old.len() == new.len()).then(|| new[at])
+    };
+    for &(col, parent) in s.owns {
+        let sql = format!("SELECT {col} FROM {} WHERE {idc}=?1", s.t);
+        let old: Option<i64> = db.query_row(&sql, [id], |r| r.get::<_, Option<i64>>(0)).optional()?.flatten();
+        let Some(old) = old else { continue };
+        let new = match twin(parent, old) {
+            Some(new) => Some(new),
+            None => twin_child(db, parent, old, twin)?,
+        };
+        if let Some(new) = new {
+            return Ok(same_place(ids_where(db, s.t, idc, col, old)?, ids_where(db, s.t, idc, col, new)?));
+        }
+    }
+    if let Some((kc, rc)) = s.poly {
+        let sql = format!("SELECT {kc},{rc} FROM {} WHERE {idc}=?1", s.t);
+        let host: Option<(String, i64)> = db.query_row(&sql, [id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+        let Some((name, old)) = host else { return Ok(None) };
+        let Some(new) = kind_table(s, &name).and_then(|t| twin(t, old)) else { return Ok(None) };
+        let sql = format!("SELECT {idc} FROM {} WHERE {kc}=?1 AND {rc}=?2 ORDER BY {idc}", s.t);
+        let mut st = db.prepare_cached(&sql)?;
+        let mut ids = |host: i64| -> Result<Vec<i64>, Error> {
+            let rows = st.query_map(rusqlite::params![name, host], |r| r.get(0))?;
+            Ok(rows.collect::<Result<_, _>>()?)
+        };
+        return Ok(same_place(ids(old)?, ids(new)?));
+    }
+    if s.t == "sweep" {
+        let host: Option<(String, String)> =
+            db.query_row("SELECT host_kind,hosts FROM sweep WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+        let Some((kind, text)) = host else { return Ok(None) };
+        let old: Vec<i64> = serde_json::from_str(&text).unwrap_or_default();
+        let new: Option<Vec<i64>> = old.iter().map(|h| twin(&kind, *h)).collect();
+        let Some(new) = new.filter(|n| !n.is_empty()) else { return Ok(None) };
+        let mut st = db.prepare_cached("SELECT id,hosts FROM sweep WHERE host_kind=?1 ORDER BY id")?;
+        let rows: Vec<(i64, String)> = st.query_map([&kind], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        let along = |hosts: &[i64]| -> Vec<i64> {
+            let same = |t: &str| serde_json::from_str::<Vec<i64>>(t).is_ok_and(|h| h == hosts);
+            rows.iter().filter(|r| same(&r.1)).map(|r| r.0).collect()
+        };
+        return Ok(same_place(along(&old), along(&new)));
+    }
+    if s.t == "wall_spline" {
+        for w in ids_where(db, "wall_spline_piece", "wall", "spline", id)? {
+            if let Some(n) = twin("wall", w) {
+                return Ok(ids_where(db, "wall_spline_piece", "spline", "wall", n)?.first().copied());
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// Plan points of the snapshot's elements, by (table, id): the vertices of an outline, else what
+/// the row itself holds.
+pub(crate) fn outlines(clip: &Clip) -> HashMap<(String, i64), Vec<(f64, f64)>> {
+    let mut out: HashMap<(String, i64), Vec<(f64, f64)>> = HashMap::new();
+    let mut rings: HashMap<(String, i64), Vec<(f64, f64)>> = HashMap::new();
     for (t, r) in &clip.tables {
-        let Some(s) = spec(t) else { continue };
+        let Some(s) = spec(t).filter(|s| !matches!(s.t, "dim" | "constraint_rule")) else { continue };
         let at = |c: &str| r.cols.iter().position(|x| x == c);
-        let Some(first) =
-            s.xy.first()
-                .copied()
-                .or((s.t == "comp").then_some(("x", "y")))
-        else {
-            // without x/y columns the position is in text: a route, a ramp path, a terrain outline
-            let Some(i) =
-                s.id.and_then(|c| at(c))
-                    .filter(|_| !matches!(s.t, "dim" | "constraint_rule"))
-            else {
+        let xy = if s.t == "comp" { XY } else { s.xy };
+        let xy: Vec<(usize, usize)> = xy.iter().filter_map(|c| Some((at(c.0)?, at(c.1)?))).collect();
+        let id = s.id.and_then(at);
+        let owner = s.owns.first().filter(|_| s.chain).and_then(|o| Some((at(o.0)?, o.1)));
+        let host = at("host_wall").filter(|_| s.t == "comp");
+        for row in &r.rows {
+            // a hosted component has no place of its own
+            if host.and_then(|i| int(&row[i])).is_some() {
                 continue;
-            };
-            for (c, tx) in s.tx {
-                let Some(ci) = at(c) else { continue };
-                for row in &r.rows {
-                    let got =
-                        text(&row[ci]).and_then(|b| tx_points(*tx, b).into_iter().flatten().next());
-                    if let (Some(p), Some(id)) = (got, int(&row[i])) {
-                        out.entry((t.clone(), id)).or_insert(p);
+            }
+            let mut ps: Vec<(f64, f64)> =
+                xy.iter().filter_map(|&(x, y)| Some((num(&row[x])?, num(&row[y])?))).collect();
+            if let Some(id) = id.and_then(|i| int(&row[i])) {
+                // a route, a ramp path, a terrain outline: the points are in a text
+                for (c, tx) in s.tx {
+                    if let Some(text) = at(c).and_then(|i| text(&row[i])) {
+                        ps.extend(tx_points(*tx, text).into_iter().flatten());
                     }
                 }
-            }
-            continue;
-        };
-        let (Some(xi), Some(yi)) = (at(first.0), at(first.1)) else {
-            continue;
-        };
-        let free_comp = at("host_wall");
-        for row in &r.rows {
-            if s.t == "comp" && free_comp.and_then(|i| int(&row[i])).is_some() {
-                continue;
-            }
-            let (Some(x), Some(y)) = (num(&row[xi]), num(&row[yi])) else {
-                continue;
-            };
-            if let Some(i) = s.id.and_then(|c| at(c)) {
-                if let Some(id) = int(&row[i]) {
-                    out.insert((t.clone(), id), (x, y));
-                }
-            } else if let (true, Some((c, parent))) = (s.chain, s.owns.first()) {
-                if let Some(o) = at(c).and_then(|i| int(&row[i])) {
-                    out.entry(((*parent).to_string(), o)).or_insert((x, y));
+                out.insert((t.clone(), id), ps);
+            } else if let Some((i, table)) = owner {
+                if let Some(o) = int(&row[i]) {
+                    rings.entry((table.to_string(), o)).or_default().extend(ps);
                 }
             }
         }
     }
+    out.extend(rings);
     out
 }
 
@@ -2302,6 +2388,8 @@ pub(crate) struct Paster<'a> {
     shift: f64,
     /// Rows of the snapshot that stay on their level: references keep the live element.
     stays: HashSet<(String, i64)>,
+    /// The person's own paste: its rows are counted aloud.
+    counted: bool,
     pub report: PasteReport,
 }
 
@@ -2327,6 +2415,7 @@ impl<'a> Paster<'a> {
             by_level: false,
             shift: 0.0,
             stays: HashSet::new(),
+            counted: false,
             report: PasteReport::default(),
         };
         p.map_levels(o.level)?;
@@ -2693,8 +2782,8 @@ impl<'a> Paster<'a> {
                 DimRef::WallLevel { wall, top } => {
                     w(wall)?.map(|wall| DimRef::WallLevel { wall, top })
                 }
-                DimRef::GridAt { grid, wall } => match (self.resolve("grid", grid)?, w(wall)?) {
-                    (Some(grid), Some(wall)) => Some(DimRef::GridAt { grid, wall }),
+                DimRef::GridAt { grid, wall, side } => match (self.resolve("grid", grid)?, w(wall)?) {
+                    (Some(grid), Some(wall)) => Some(DimRef::GridAt { grid, wall, side }),
                     _ => None,
                 },
             };
@@ -2704,16 +2793,19 @@ impl<'a> Paster<'a> {
         Ok(Some(out.join(";")))
     }
 
-    /// Wall of the level under point `p` with room for width `w`: (id, along the axis).
+    /// Wall of the level under point `p` with room for `opening`, over its whole height and under
+    /// the wall top; without one any wall there: (id, along the axis, sill). `foot`: the height of
+    /// the sill over the level, for a wall whose base lies elsewhere; else the sill is kept.
     fn find_wall(
         &self,
         level: i64,
         p: (f64, f64),
-        w: f64,
-        check_overlap: bool,
-    ) -> Result<Option<(i64, f64)>, Error> {
+        opening: Option<&crate::OpeningSpec>,
+        foot: Option<f64>,
+    ) -> Result<Option<(i64, f64, f64)>, Error> {
+        let w = opening.map_or(0.0, |o| o.width);
         let mut st = self.db.prepare_cached(
-            "SELECT id,ax,ay,bx,by FROM wall WHERE level=?1 AND COALESCE(bulge,0)=0 ORDER BY id",
+            "SELECT id,ax,ay,bx,by,COALESCE(bulge,0),COALESCE(base_offset,0) FROM wall WHERE level=?1 ORDER BY id",
         )?;
         let walls = st
             .query_map([level], |r| {
@@ -2723,38 +2815,86 @@ impl<'a> Paster<'a> {
                     r.get::<_, f64>(2)?,
                     r.get::<_, f64>(3)?,
                     r.get::<_, f64>(4)?,
+                    r.get::<_, f64>(5)?,
+                    r.get::<_, f64>(6)?,
                 ))
             })?
             .collect::<Result<Vec<_>, _>>()?;
-        let mut best: Option<(f64, i64, f64)> = None;
-        for (id, ax, ay, bx, by) in walls {
+        let mut best: Option<(f64, i64, f64, f64)> = None;
+        for (id, ax, ay, bx, by, bulge, base) in walls {
+            let sill = foot.map_or(opening.map_or(0.0, |o| o.sill), |z| z - base);
+            if foot.is_some() && sill < -1e-6 {
+                continue;
+            }
             let (ux, uy) = (bx - ax, by - ay);
             let len = ux.hypot(uy);
             if len < 1e-9 {
                 continue;
             }
-            let t = ((p.0 - ax) * ux + (p.1 - ay) * uy) / len;
-            let d = ((p.0 - ax) * uy - (p.1 - ay) * ux).abs() / len;
+            // place along the axis, distance from it, axis length, and what the hole of an opening
+            // needs beyond its width on a curve
+            let (t, d, len, m) = if bulge != 0.0 {
+                let Some((arc, o0, o1)) = crate::walls::arc_and_faces(self.db, id)? else {
+                    continue;
+                };
+                let q = ddc_geom::v2(p.0, p.1);
+                let m = if w > 0.0 { arc.opening_margin(w, o0, o1) } else { 0.0 };
+                (arc.param_of(q), ((q - arc.center).len() - arc.radius).abs(), arc.length(), m)
+            } else {
+                let t = ((p.0 - ax) * ux + (p.1 - ay) * uy) / len;
+                (t, ((p.0 - ax) * uy - (p.1 - ay) * ux).abs() / len, len, 0.0)
+            };
             let start = t - w * 0.5;
-            if d > REHOST_DIST || start < -1e-9 || start + w > len + 1e-9 {
+            if d > REHOST_DIST || start < m - 1e-9 || start + w > len - m + 1e-9 {
                 continue;
             }
-            if check_overlap {
-                let mut o = self
+            if let Some(o) = opening {
+                let o = crate::OpeningSpec { along: start, sill, ..o.clone() };
+                let taken: bool = self
                     .db
-                    .prepare_cached("SELECT along,width FROM opening WHERE wall=?1")?;
-                let taken = o
-                    .query_map([id], |r| Ok((r.get::<_, f64>(0)?, r.get::<_, f64>(1)?)))?
-                    .collect::<Result<Vec<_>, _>>()?;
-                if taken.iter().any(|(a, b)| start < a + b && a < &(start + w)) {
+                    .prepare_cached(
+                        "SELECT EXISTS(SELECT 1 FROM opening WHERE wall=?1 AND along < ?3-1e-6 AND ?2 < along+width-1e-6 \
+                         AND sill < ?5-1e-6 AND ?4 < sill+height-1e-6)",
+                    )?
+                    .query_row(rusqlite::params![id, start, start + w, o.sill, o.sill + o.height], |r| r.get(0))?;
+                if taken {
                     continue;
+                }
+                match crate::opening_gaps::under_top(self.db, id, None, &o) {
+                    Err(Error::OpeningOutsideHost { .. }) => continue,
+                    fits => fits?,
                 }
             }
             if best.map_or(true, |b| d < b.0) {
-                best = Some((d, id, start));
+                best = Some((d, id, start, sill));
             }
         }
-        Ok(best.map(|b| (b.1, b.2)))
+        Ok(best.map(|b| (b.1, b.2, b.3)))
+    }
+
+    /// New host of what stood `z` above the base of wall `old`: a wall of the level, else the
+    /// nearest lower one that reaches over it: (id, along the axis, height over its base).
+    fn find_host(
+        &self,
+        level: i64,
+        p: (f64, f64),
+        old: i64,
+        opening: Option<&crate::OpeningSpec>,
+        z: f64,
+    ) -> Result<Option<(i64, f64, f64)>, Error> {
+        if let Some((w, a, _)) = self.find_wall(level, p, opening, None)? {
+            return Ok(Some((w, a, z)));
+        }
+        let Some(elev) = self.elev_of(level)? else { return Ok(None) };
+        let foot = elev + self.hosts.get(&old).map_or(0.0, |h| h.7) + z;
+        let point = crate::OpeningSpec { along: 0.0, width: 0.0, sill: z, height: 0.0, kind: "opening".into() };
+        let o = opening.unwrap_or(&point);
+        for (l, e) in crate::views::levels_below_through(self.db, elev, foot + o.height - 1e-6)?.into_iter().rev() {
+            if let Some(found) = self.find_wall(l, p, Some(o), Some(foot - e))? {
+                return Ok(Some(found));
+            }
+        }
+        Ok(None)
     }
 
     fn src_point(&self, wall: i64, along: f64) -> Option<(f64, f64)> {
@@ -2799,6 +2939,30 @@ impl<'a> Paster<'a> {
     }
 
     /// Snapshot row in target coordinates and ids; `None` if it cannot be placed.
+    /// An opening's number is its own: a copy gets none while the number is in use, and an
+    /// instance updated from a group definition keeps the one it has.
+    fn mark_is_held(&self, cols: &[String], row: &[Value]) -> Result<bool, Error> {
+        let at = |c: &str| cols.iter().position(|x| x == c).map(|i| &row[i]);
+        if at("kind").and_then(text) != Some("opening") || at("key").and_then(text) != Some("mark") {
+            return Ok(false);
+        }
+        let Some(value) = at("value") else { return Ok(false) };
+        let sql = "SELECT 1 FROM prop p JOIN opening o ON o.id=p.ref \
+                   WHERE p.kind='opening' AND p.key='mark' AND p.value=?1";
+        Ok(self.db.prepare_cached(sql)?.exists([value])?)
+    }
+
+    /// Whether a variant membership goes along: a paste from this project into an option that
+    /// is still there. A group definition leaves each instance in the variant it is in.
+    fn variant_holds(&self, cols: &[String], row: &[Value]) -> Result<bool, Error> {
+        let option = cols.iter().position(|c| c == "option_id").and_then(|i| int(&row[i]));
+        let Some(option) = option else { return Ok(false) };
+        if self.clip.project == THIS_MODEL || !self.same_project {
+            return Ok(false);
+        }
+        Ok(self.db.prepare_cached("SELECT 1 FROM design_option WHERE id=?1")?.exists([option])?)
+    }
+
     fn place(
         &mut self,
         s: &Spec,
@@ -2817,7 +2981,13 @@ impl<'a> Paster<'a> {
             return Ok(None);
         }
         let imported = |k: usize| text(&row[k]) == Some(crate::keys::IMPORT_MADE_PROP);
-        if s.t == "prop" && (at("key").is_some_and(imported) || self.key_is_held(cols, row)?) {
+        if s.t == "prop"
+            && (at("key").is_some_and(imported) || self.key_is_held(cols, row)? || self.mark_is_held(cols, row)?)
+        {
+            return Ok(None);
+        }
+        // pasted elements are built in the current phase, and an instance keeps its own
+        if s.t == "elem_phase" || (s.t == "option_member" && !self.variant_holds(cols, row)?) {
             return Ok(None);
         }
         let mut v = row.to_vec();
@@ -2845,6 +3015,11 @@ impl<'a> Paster<'a> {
         for c in s.tops {
             let Some(i) = at(c) else { continue };
             let Some(old) = int(&v[i]) else { continue };
+            // a top measured from the element's own level stays so
+            if let (true, Some(d)) = (Some(old) == src, dst) {
+                v[i] = Value::Integer(d);
+                continue;
+            }
             let mapped = self.levels.get(&old).copied();
             let above = match (mapped, base_elev) {
                 (Some(m), Some(b)) => self.elev_of(m)?.is_some_and(|e| e > b + 1e-6),
@@ -2859,11 +3034,23 @@ impl<'a> Paster<'a> {
                 let up = all.iter().find(|l| l.1 > b + 1e-6).map(|l| l.0);
                 up
             };
-            match next {
-                Some(n) => v[i] = Value::Integer(n),
-                None if required(c) => return Ok(None),
-                None => v[i] = Value::Null,
+            if let Some(n) = next {
+                v[i] = Value::Integer(n);
+                continue;
             }
+            // no level above: the element keeps its height, measured from its own level
+            // (a ramp without a top level: from its base)
+            let off = at("top_offset").filter(|_| s.t != "beam");
+            let rise = src.and_then(|l| Some(self.src_elev.get(&old)? - self.src_elev.get(&l)?));
+            if let (Some(o), Some(rise)) = (off, rise) {
+                let base = at("base_offset").filter(|_| s.t == "ramp").and_then(|b| num(&v[b])).unwrap_or(0.0);
+                v[o] = Value::Real(num(&v[o]).unwrap_or(0.0) + rise - base);
+            }
+            v[i] = match dst {
+                _ if !required(c) => Value::Null,
+                Some(d) if off.is_some() => Value::Integer(d),
+                _ => return Ok(None),
+            };
         }
         let dz = match (src.and_then(|l| self.src_elev.get(&l).copied()), base_elev) {
             (Some(a), Some(b)) => b - a,
@@ -2900,7 +3087,9 @@ impl<'a> Paster<'a> {
                 if s.t == "mass_bool" && old == GONE {
                     continue;
                 }
-                match self.resolve_owner(parent, old)? {
+                // a skylight moved along its own level stays on the roof it was copied from
+                let owner = if s.t == "skylight" { self.resolve(parent, old)? } else { self.resolve_owner(parent, old)? };
+                match owner {
                     Some(n) => v[i] = Value::Integer(n),
                     None if required(c) || matches!(s.t, "railing" | "mass_bool") => {
                         if s.id.is_some() {
@@ -2992,17 +3181,18 @@ impl<'a> Paster<'a> {
                     v[ri] = Value::Integer(n);
                 }
             }
-            "grid" => {
+            "grid" | "ref_plane" | "view_def" => {
                 if let Some(i) = at("name") {
                     if let Some(n) = text(&v[i]).map(str::to_string) {
-                        // a live axis of a group instance keeps its own name
-                        let live = self.existing.contains(&("grid".to_string(), id));
-                        let name = match self.lookup("grid", id).filter(|_| live) {
+                        // a live axis or plane of a group instance keeps its own name
+                        let live = self.existing.contains(&(s.t.to_string(), id));
+                        let name = match self.lookup(s.t, id).filter(|_| live) {
                             Some(l) => self
                                 .db
-                                .prepare_cached("SELECT name FROM grid WHERE id=?1")?
+                                .prepare_cached(&format!("SELECT name FROM {} WHERE id=?1", s.t))?
                                 .query_row([l], |r| r.get::<_, String>(0))?,
-                            None => self.free_name("grid", "name", &n)?,
+                            None if s.t == "grid" => self.free_name("grid", "name", &n)?,
+                            None => crate::datum::next_free(self.db, s.t, &n)?,
                         };
                         v[i] = Value::Text(name);
                     }
@@ -3136,7 +3326,7 @@ impl<'a> Paster<'a> {
     /// Standalone opening: the wall in the snapshot or the nearest suitable one on the target level.
     fn place_opening(&mut self, cols: &[String], v: &mut [Value]) -> Result<bool, Error> {
         let at = |c: &str| cols.iter().position(|x| x == c);
-        let (Some(wi), Some(ai), Some(wd)) = (at("wall"), at("along"), at("width")) else {
+        let (Some(wi), Some(ai), Some(wd), Some(si)) = (at("wall"), at("along"), at("width"), at("sill")) else {
             return Ok(false);
         };
         let Some(old) = int(&v[wi]) else {
@@ -3149,18 +3339,25 @@ impl<'a> Paster<'a> {
         let (Some(along), Some(width)) = (num(&v[ai]), num(&v[wd])) else {
             return Ok(false);
         };
+        let of = |c: &str| at(c).and_then(|i| num(&v[i]));
+        let (Some(sill), Some(height)) = (of("sill"), of("height")) else {
+            return Ok(false);
+        };
+        let kind = at("kind").and_then(|i| text(&v[i])).unwrap_or("door").to_string();
+        let spec = crate::OpeningSpec { along, width, sill, height, kind };
         let Some(p) = self.src_point(old, along + width * 0.5) else {
             return Ok(false);
         };
         let Some(level) = self.host_level(old) else {
             return Ok(false);
         };
-        let Some((w, a)) = self.find_wall(level, (p.0 + self.dx, p.1 + self.dy), width, true)?
-        else {
+        let to = (p.0 + self.dx, p.1 + self.dy);
+        let Some((w, a, sill)) = self.find_host(level, to, old, Some(&spec), sill)? else {
             return Ok(false);
         };
         v[wi] = Value::Integer(w);
         v[ai] = Value::Real(a);
+        v[si] = Value::Real(sill);
         Ok(true)
     }
 
@@ -3172,6 +3369,36 @@ impl<'a> Paster<'a> {
                 .base_level
                 .and_then(|b| self.levels.get(&b).copied())
         })
+    }
+
+    /// Opening of the snapshot that a component at `x`, `z` of wall `wall` fills.
+    fn filled_opening(&self, wall: i64, x: f64, z: f64) -> Option<i64> {
+        let r = self.clip.rows("opening")?;
+        let at = |c: &str| r.cols.iter().position(|n| n == c);
+        let (i, w, a, b, s) = (at("id")?, at("wall")?, at("along")?, at("width")?, at("sill")?);
+        let row = r.rows.iter().find(|r| {
+            let here = |v: Option<f64>, p: f64| v.is_some_and(|v| (v - p).abs() < 0.005);
+            int(&r[w]) == Some(wall)
+                && here(num(&r[a]).zip(num(&r[b])).map(|(a, b)| a + b * 0.5), x)
+                && here(num(&r[s]), z)
+        })?;
+        int(&row[i])
+    }
+
+    /// Puts a component row on wall `to`: (id, along the axis, height over its base), with its level.
+    fn hang(&self, cols: &[String], v: &mut [Value], to: (i64, f64, f64)) -> Result<(), Error> {
+        let level: i64 = self.db.query_row("SELECT level FROM wall WHERE id=?1", [to.0], |r| r.get(0))?;
+        for (c, x) in [
+            ("host_wall", Value::Integer(to.0)),
+            ("x", Value::Real(to.1)),
+            ("z", Value::Real(to.2)),
+            ("level", Value::Integer(level)),
+        ] {
+            if let Some(i) = cols.iter().position(|n| n == c) {
+                v[i] = x;
+            }
+        }
+        Ok(())
     }
 
     fn place_comp(
@@ -3193,19 +3420,31 @@ impl<'a> Paster<'a> {
                     v[i] = Value::Integer(n);
                     return Ok(true);
                 }
+                // the body of a door or window goes where its opening went, or not at all
+                let z = at("z").and_then(|i| num(&v[i])).unwrap_or(0.0);
+                if let Some(o) = self.filled_opening(old, x, z) {
+                    let Some(o) = self.lookup("opening", o) else {
+                        return Ok(false);
+                    };
+                    let to = self.db.query_row(
+                        "SELECT wall,along+width/2,sill FROM opening WHERE id=?1",
+                        [o],
+                        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                    )?;
+                    self.hang(cols, v, to)?;
+                    return Ok(true);
+                }
                 if self.in_place && self.alive("wall", old)? {
                     return Ok(true);
                 }
                 let (Some(p), Some(level)) = (self.src_point(old, x), dst) else {
                     return Ok(false);
                 };
-                let Some((w, a)) =
-                    self.find_wall(level, (p.0 + self.dx, p.1 + self.dy), 0.0, false)?
-                else {
+                let to = (p.0 + self.dx, p.1 + self.dy);
+                let Some(to) = self.find_host(level, to, old, None, z)? else {
                     return Ok(false);
                 };
-                v[i] = Value::Integer(w);
-                v[xi] = Value::Real(a);
+                self.hang(cols, v, to)?;
                 return Ok(true);
             }
         }
@@ -3244,6 +3483,10 @@ impl<'a> Paster<'a> {
                 if !self.existing.contains(&(t.clone(), *old)) {
                     continue;
                 }
+                // an instance's own phase and variant are no part of the definition
+                if s.t == "elem_phase" || s.t == "option_member" {
+                    continue;
+                }
                 if s.t == "mass_host" {
                     // a shape attachment outside the instance is not its own: the snapshot neither carries nor restores it
                     let own: Vec<i64> = self
@@ -3276,8 +3519,10 @@ impl<'a> Paster<'a> {
                             &format!("DELETE FROM {} WHERE {kc}=?1 AND {rc}=?2", s.t),
                             vec![Value::Text(t.clone()), Value::Integer(*new)],
                         );
+                        // an instance's own door number is no part of the definition
+                        let keep = if s.t == "prop" { " AND NOT (kind='opening' AND key='mark')" } else { "" };
                         self.db.execute(
-                            &format!("DELETE FROM {} WHERE {kc}=?1 AND {rc}=?2", s.t),
+                            &format!("DELETE FROM {} WHERE {kc}=?1 AND {rc}=?2{keep}", s.t),
                             rusqlite::params![t, new],
                         )?;
                     }
@@ -3302,8 +3547,12 @@ impl<'a> Paster<'a> {
     pub(crate) fn run(&mut self, snaps: &mut Snapshots) -> Result<(), Error> {
         let clip = self.clip;
         let db: &'a Connection = self.db;
+        let total: usize = specs().filter_map(|s| clip.rows(s.t)).map(|r| r.rows.len()).sum();
+        let mut seen = 0;
         for s in specs() {
             let Some(r) = clip.rows(s.t) else { continue };
+            let first = seen;
+            seen += r.rows.len();
             if !has_table(db, s.t)? {
                 continue;
             }
@@ -3346,7 +3595,10 @@ impl<'a> Paster<'a> {
                 }
                 _ => None,
             };
-            for row in &r.rows {
+            for (k, row) in r.rows.iter().enumerate() {
+                if self.counted {
+                    crate::tick::step("paste", first + k, total)?;
+                }
                 let old = idc.and_then(|i| int(&row[i]));
                 if old.is_some_and(|o| self.absent.contains(&(s.t.to_string(), o))) {
                     continue;
@@ -3366,7 +3618,16 @@ impl<'a> Paster<'a> {
                         snaps.save(db, s.t, c, n)?;
                         let mut a = args;
                         a.push(Value::Integer(n));
+                        // a room's number is its own, not the definition's
+                        let number: Option<String> = if s.t == "room" {
+                            db.query_row("SELECT number FROM room WHERE id=?1", [n], |r| r.get(0)).ok()
+                        } else {
+                            None
+                        };
                         u.execute(params_from_iter(a.iter()))?;
+                        if let Some(number) = number {
+                            db.execute("UPDATE room SET number=?2 WHERE id=?1", rusqlite::params![n, number])?;
+                        }
                         (n, false)
                     }
                     _ => {
@@ -3377,8 +3638,20 @@ impl<'a> Paster<'a> {
                     }
                 };
                 let Some(o) = old else { continue };
+                // moved along a kept roof it has to fit there; in place it lies on its original
+                if is_new && s.t == "skylight" && !self.in_place {
+                    let roof: i64 = db.query_row("SELECT roof FROM skylight WHERE id=?1", [new], |r| r.get(0))?;
+                    let kept = !self.map.get("roof").is_some_and(|m| m.values().any(|&r| r == roof));
+                    if kept && !crate::roof_edge::skylight_fits(db, new)? {
+                        db.execute("DELETE FROM skylight WHERE id=?1", [new])?;
+                        continue;
+                    }
+                }
                 if is_new {
                     self.map.entry(s.t.to_string()).or_default().insert(o, new);
+                    if s.t == "room" && number_taken(db, new)? {
+                        crate::rooms::renumber_copy(db, new)?;
+                    }
                 }
                 self.after_row(s, row, &r.cols, new)?;
             }
@@ -3434,6 +3707,66 @@ impl<'a> Paster<'a> {
     }
 }
 
+impl Paster<'_> {
+    fn keep_phases(&self, snaps: &mut Snapshots) -> Result<(), Error> {
+        let Some(r) = self.clip.rows("elem_phase") else { return Ok(()) };
+        let at = |c: &str| r.cols.iter().position(|x| x == c);
+        let (Some(k), Some(i), Some(c), Some(d)) = (at("kind"), at("ref"), at("created"), at("demolished")) else {
+            return Ok(());
+        };
+        for row in &r.rows {
+            let (Some(kind), Some(created)) = (text(&row[k]), int(&row[c])) else { continue };
+            let Some(new) = int(&row[i]).and_then(|old| self.lookup(kind, old)) else { continue };
+            let e = crate::phases::ElemPhase { created, demolished: int(&row[d]) };
+            crate::phases::put_phase_in_batch(self.db, snaps, kind, new, e)?;
+        }
+        Ok(())
+    }
+
+    /// `phases_missing` and `demolition_dropped` of the report, in the order of the source's phases.
+    fn lost_phases(&self) -> Result<[Vec<(String, usize)>; 2], Error> {
+        let (Some(of), Some(phases)) = (self.clip.rows("elem_phase"), self.clip.dict_rows("phase")) else {
+            return Ok(Default::default());
+        };
+        if !has_table(self.db, "phase")? {
+            return Ok(Default::default());
+        }
+        let here = crate::phases::load_phases(self.db)?;
+        let get = |r: &ClipRows, row: &[Value], c: &str| -> Option<Value> {
+            r.cols.iter().position(|x| x == c).map(|i| row[i].clone())
+        };
+        let num = |r: &ClipRows, row: &[Value], c: &str| get(r, row, c).as_ref().and_then(int);
+        let mut out = [vec![], vec![]];
+        for p in &phases.rows {
+            let name = get(phases, p, "name");
+            let (Some(id), Some(name)) = (num(phases, p, "id"), name.as_ref().and_then(text)) else { continue };
+            let known = self.same_project || crate::phases::find_phase(&here, name).is_some();
+            let lost: &[&str] = if known { &["demolished"] } else { &["created", "demolished"] };
+            let placed = |e: &&Vec<Value>| {
+                let kind = get(of, e, "kind");
+                let host = kind.as_ref().and_then(text).zip(num(of, e, "ref"));
+                host.is_some_and(|(k, i)| self.lookup(k, i).is_some())
+                    && lost.iter().any(|c| num(of, e, c) == Some(id))
+            };
+            let n = of.rows.iter().filter(placed).count();
+            if n > 0 {
+                out[usize::from(known)].push((num(phases, p, "seq").unwrap_or(0), name.to_string(), n));
+            }
+        }
+        Ok(out.map(|mut v| {
+            v.sort();
+            v.into_iter().map(|(_, name, n)| (name, n)).collect()
+        }))
+    }
+}
+
+/// Whether another room of its level has the number of room `id`.
+fn number_taken(db: &Connection, id: i64) -> Result<bool, Error> {
+    let sql = "SELECT 1 FROM room a JOIN room b ON b.level=a.level AND b.number=a.number AND b.id<>a.id \
+               WHERE a.id=?1 AND a.number<>''";
+    Ok(db.prepare_cached(sql)?.exists([id])?)
+}
+
 fn paste_in(
     db: &Connection,
     snaps: &mut Snapshots,
@@ -3442,6 +3775,7 @@ fn paste_in(
     by_level: bool,
 ) -> Result<PasteReport, Error> {
     let mut p = Paster::new(db, clip, o)?;
+    p.counted = true;
     if by_level {
         p.by_level = true;
         // a copy on another level never joins the host or the neighbours of the original
@@ -3456,6 +3790,11 @@ fn paste_in(
     crate::groups::paste_instances(db, snaps, clip, &p, o)?;
     crate::gap_rule::pasted(db, snaps, &clip.gaps, &p.new_pairs())?;
     p.report.skipped.extend(left);
+    [p.report.phases_missing, p.report.demolition_dropped] = p.lost_phases()?;
+    if clip.keep_phases && p.same_project {
+        p.keep_phases(snaps)?;
+        p.report.demolition_dropped.clear();
+    }
     if by_level {
         let left = crate::area_scheme::paste(db, snaps, &clip.areas, |l| p.level_of(l))?;
         let why = |id| (crate::area_scheme::SKIPPED_AREA.to_string(), id, crate::area_scheme::SKIP_OVERLAP.to_string());
@@ -3513,6 +3852,12 @@ impl Model {
         self.clip_paste_many(clip, &opts, true)
     }
 
+    /// [`Model::clip_paste_levels`] onto one level with a shift `by` in plan.
+    pub fn clip_paste_storey(&mut self, clip: &Clip, level: i64, by: (f64, f64)) -> Result<PasteReport, Error> {
+        let o = PasteOpts { dx: by.0, dy: by.1, level: PlaceLevel::Base(level) };
+        self.clip_paste_many(clip, &[o], true)
+    }
+
     fn clip_paste_many(
         &mut self,
         clip: &Clip,
@@ -3530,10 +3875,21 @@ impl Model {
         tables.push("load");
         self.batch_in("wall_paste", &tables, |db, s| {
             let mut all = PasteReport::default();
-            for o in opts {
-                let r = paste_in(db, s, clip, o, by_level)?;
+            for (k, o) in opts.iter().enumerate() {
+                let r = crate::tick::part(k, opts.len(), || paste_in(db, s, clip, o, by_level))?;
                 all.created.extend(r.created);
                 all.skipped.extend(r.skipped);
+                for (dst, src) in [
+                    (&mut all.phases_missing, r.phases_missing),
+                    (&mut all.demolition_dropped, r.demolition_dropped),
+                ] {
+                    for (name, n) in src {
+                        match dst.iter_mut().find(|p| p.0 == name) {
+                            Some(p) => p.1 += n,
+                            None => dst.push((name, n)),
+                        }
+                    }
+                }
                 for (dst, src) in [
                     (&mut all.materials_created, r.materials_created),
                     (&mut all.materials_differ, r.materials_differ),
@@ -3586,7 +3942,8 @@ impl Model {
     /// Deletes a heterogeneous selection in one undo step; items already removed by cascade are skipped.
     pub fn delete_items(&mut self, kind: &str, items: &[(&str, i64)]) -> Result<(), Error> {
         let items: Vec<(String, i64)> = items.iter().map(|(k, i)| ((*k).to_string(), *i)).collect();
-        self.compound(kind, |m| {
+        let several = items.len() > 1 && !self.loses_measured(&items)?;
+        let delete = move |m: &mut Model| -> Result<(), Error> {
             // batches first: joins and quantities rebuild once, not once per element
             let mut walls: Vec<i64> = vec![];
             for (t, id) in &items {
@@ -3610,7 +3967,11 @@ impl Model {
             if !bodies.is_empty() {
                 m.delete_imported(&bodies)?;
             }
-            for (t, id) in &items {
+            for (k, (t, id)) in items.iter().enumerate() {
+                // walls went in one batch and counted themselves
+                if t != "wall" {
+                    crate::tick::step("delete", k, items.len())?;
+                }
                 if t != "wall"
                     && !BATCHED_BODIES.contains(&t.as_str())
                     && row_exists(&m.db, t, *id)?
@@ -3619,7 +3980,33 @@ impl Model {
                 }
             }
             Ok(())
+        };
+        self.compound(kind, |m| {
+            // the one-by-one deletes would otherwise recompute once per element
+            if several {
+                m.with_derived_held(delete)
+            } else {
+                delete(m)
+            }
         })
+    }
+
+    /// Whether a measurement reads one of `items`: it keeps the last value it had with that
+    /// element, which one recompute at the end of a delete would lose.
+    fn loses_measured(&self, items: &[(String, i64)]) -> Result<bool, Error> {
+        if !crate::measure::has_geo(&self.db)? {
+            return Ok(false);
+        }
+        let mut reads = self.db.prepare("SELECT 1 FROM measure_ref WHERE kind=?1 AND elem=?2")?;
+        let mut rooms = false;
+        for (t, id) in items {
+            if reads.exists(rusqlite::params![t, id])? {
+                return Ok(true);
+            }
+            rooms |= matches!(t.as_str(), "wall" | "room" | "room_sep");
+        }
+        // a room's measurement changes with whatever bounds it
+        Ok(rooms && self.db.prepare("SELECT 1 FROM measure_ref WHERE kind='room'")?.exists([])?)
     }
 
     fn delete_one(&mut self, t: &str, id: i64) -> Result<(), Error> {
@@ -3964,5 +4351,128 @@ fn match_fits(
             Ok(n > 0)
         }
         _ => Ok(true),
+    }
+}
+
+#[cfg(test)]
+mod delete_held_tests {
+    use crate::{LayerSpec, Model, OpeningSpec, WallSpec};
+
+    #[test]
+    fn many_openings_are_recomputed_once_when_deleted_together() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = m.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+        let w = WallSpec { a: (0.0, 0.0), b: (20.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        let w = m.add_wall(&w).unwrap();
+        let doors: Vec<i64> = (0..6)
+            .map(|k| {
+                let o = OpeningSpec { along: 1.0 + 3.0 * k as f64, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+                m.add_opening(w, &o).unwrap()
+            })
+            .collect();
+        let items: Vec<(&str, i64)> = doors.iter().map(|d| ("opening", *d)).collect();
+        let count = |m: &Model| -> i64 { m.sql().query_row("SELECT count(*) FROM opening", [], |r| r.get(0)).unwrap() };
+        let (done, phases) = crate::perf::scoped(|| m.delete_items("wall_delete_items", &items));
+        done.unwrap();
+        let recomputed: u64 = phases.iter().filter(|p| p.name == "regen.partial" || p.name == "regen.full").map(|p| p.calls).sum();
+        assert_eq!(recomputed, 1, "one recompute for the whole delete");
+        assert_eq!(count(&m), 0);
+        m.undo().unwrap();
+        assert_eq!(count(&m), 6, "one undo step brings all of them back");
+        m.assert_integrity();
+    }
+
+    #[test]
+    fn a_delete_recomputes_once_unless_a_measured_element_goes() {
+        use crate::measure::{Anchor, MeasureKind, MeasureSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = m.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+        let w = WallSpec { a: (0.0, 0.0), b: (20.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        let w = m.add_wall(&w).unwrap();
+        let doors: Vec<i64> = (0..3)
+            .map(|k| {
+                let o = OpeningSpec { along: 1.0 + 3.0 * k as f64, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+                m.add_opening(w, &o).unwrap()
+            })
+            .collect();
+        let face = |f: u8| Anchor::Dim(crate::DimRef::WallEnd { wall: w, face: f, end: 0 });
+        let pins = m.measure_pins(&[face(0), face(1)]).unwrap();
+        m.add_measure(&MeasureSpec { kind: MeasureKind::Clear, view: crate::ViewKey::Plan(lv), pins, label: String::new() }).unwrap();
+        let items: Vec<(&str, i64)> = doors.iter().map(|d| ("opening", *d)).collect();
+        let recomputes = |m: &mut Model, items: &[(&str, i64)]| -> u64 {
+            let (done, phases) = crate::perf::scoped(|| m.delete_items("wall_delete_items", items));
+            done.unwrap();
+            phases.iter().filter(|p| p.name == "regen.partial" || p.name == "regen.full").map(|p| p.calls).sum()
+        };
+        assert_eq!(recomputes(&mut m, &items), 1, "the measured wall stays");
+
+        let st = m.add_slab_type("S", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let ring = vec![(0.0, 2.0), (6.0, 2.0), (6.0, 6.0), (0.0, 6.0)];
+        let slab = m.add_slab(&crate::SlabSpec { level: lv, slab_type: st, offset: 0.0, outer: ring, holes: vec![] }).unwrap();
+        let p = [(1.0, 3.0), (2.0, 3.0), (2.0, 4.0), (1.0, 4.0)].map(|(x, y)| ddc_geom::v2(x, y));
+        let curves = (0..4).map(|i| ddc_geom::sketch::SketchCurve::Line { a: p[i], b: p[(i + 1) % 4] }).collect();
+        let sketch = ddc_geom::sketch::Sketch { curves };
+        let hole = m.add_host_opening(crate::OpeningHost::Slab(slab), &sketch, false).unwrap();
+        let face = |top| Anchor::SlabFace { kind: "slab".into(), id: slab, top };
+        let pins = m.measure_pins(&[face(false), face(true)]).unwrap();
+        m.add_measure(&MeasureSpec { kind: MeasureKind::Clear, view: crate::ViewKey::Plan(lv), pins, label: String::new() }).unwrap();
+        assert!(recomputes(&mut m, &[("host_opening", hole), ("slab", slab)]) > 1, "the measured slab goes");
+    }
+
+    #[test]
+    fn a_cancelled_delete_takes_its_steps_back_at_once() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = m.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+        let w = WallSpec { a: (0.0, 0.0), b: (20.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        let w = m.add_wall(&w).unwrap();
+        let door = |m: &mut Model, along| m.add_opening(w, &OpeningSpec { along, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() });
+        let (done, phases) = crate::perf::scoped(|| {
+            m.compound("test_steps", |m| {
+                door(m, 1.0)?;
+                door(m, 4.0)?;
+                door(m, 7.0)?;
+                Err::<(), _>(crate::Error::Cancelled)
+            })
+        });
+        assert!(matches!(done, Err(crate::Error::Cancelled)));
+        let calls = |name: &str| phases.iter().filter(|p| p.name == name).map(|p| p.calls).sum::<u64>();
+        assert_eq!((calls("model.undo"), calls("model.undo_to")), (0, 1));
+        let left: i64 = m.sql().query_row("SELECT count(*) FROM opening", [], |r| r.get(0)).unwrap();
+        assert_eq!(left, 0);
+    }
+
+    #[test]
+    fn delete_undo_and_purge_tell_their_count() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = m.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+        m.add_wall_type("Unused", &[LayerSpec { material: "Brick".into(), thickness: 0.1 }]).unwrap();
+        let walls: Vec<i64> = (0..3)
+            .map(|k| {
+                let y = 5.0 * k as f64;
+                let w = WallSpec { a: (0.0, y), b: (4.0, y), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+                m.add_wall(&w).unwrap()
+            })
+            .collect();
+        let told = std::sync::Arc::new(std::sync::Mutex::new(vec![]));
+        let counted = |m: &mut Model, f: &dyn Fn(&mut Model)| -> Vec<(&'static str, u64, u64)> {
+            let sink = told.clone();
+            let tick: crate::TickFn = std::sync::Arc::new(move |what, done, total| sink.lock().unwrap().push((what, done, total)));
+            crate::with_ticks(tick, || f(m));
+            std::mem::take(&mut *told.lock().unwrap())
+        };
+        let items: Vec<(&str, i64)> = walls.iter().map(|w| ("wall", *w)).collect();
+        let got = counted(&mut m, &|m| m.delete_items("wall_delete_items", &items).unwrap());
+        assert!(got.contains(&("delete", 3, 3)), "{got:?}");
+        let got = counted(&mut m, &|m| m.undo().unwrap());
+        assert!(got.iter().any(|t| t.0 == "undo" && t.1 == t.2), "{got:?}");
+        let unused = m.purge_candidates().unwrap();
+        let got = counted(&mut m, &|m| {
+            m.purge_unused(&unused).unwrap();
+        });
+        assert!(got.iter().any(|t| t.0 == "purge" && t.1 == t.2), "{got:?}");
     }
 }

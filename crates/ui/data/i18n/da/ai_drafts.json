@@ -10,7 +10,7 @@
  "ai.kept.discard_tip": "Flytter udkastet til mappen _archive ved siden af projektet. Intet slettes.",
  "ai.kept.discarded": "Det gemte udkast blev flyttet til mappen _archive ved siden af projektet.",
  "ai.kept.merge_opened": "Det gemte udkast er åbent i sammenfletningsvinduet: kontrollér det der, og anvend det som ét fortrydelsestrin.",
- "ai.kept.not_applied": "Det blev ikke anvendt, før projektet blev lukket.",
+ "ai.kept.not_applied": "Det blev ikke anvendt, før projektet blev lukket. Spørg igen.",
  "ai.kept.request": "Anmodning: {text}",
  "ai.kept.stopped": "Turen stoppede ved {what}.",
  "ai.kept.title": "Et udkast fra en tidligere session blev gemt med projektet: {items} elementer på listen, {elements} ændringer. {why}",

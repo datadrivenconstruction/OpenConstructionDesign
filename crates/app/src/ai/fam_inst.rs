@@ -32,7 +32,10 @@ pub(super) fn comp_type(c: &Core, o: &J) -> Result<ElRef, String> {
     if let Some(t) = name.filter(|t| t.contains(':')) {
         return ElRef::parse(t).map_err(|e| e.0);
     }
-    let (fid, fname) = family_row(c, fam).ok_or_else(|| format!("no family named {}: define or load it first", fmt::text(fam)))?;
+    let (fid, fname) = family_row(c, fam).ok_or_else(|| match c.kept_draft(fam) {
+        Some(_) => format!("no family named {0}: it is a draft, load it first with load_family and draft {0}", fmt::text(fam)),
+        None => format!("no family named {}: define or load it first", fmt::text(fam)),
+    })?;
     let types = c.ed.model.comp_types(fid).map_err(|e| e.to_string())?;
     let want = match name {
         Some(n) => n.to_lowercase(),

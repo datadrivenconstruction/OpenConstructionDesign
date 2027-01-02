@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Тоқтату",
  "sheets.print.build_stopped": "Бетті құру тоқтатылды",
  "sheets.print.retry": "Қайта құру",
- "sheets.print.build_failed": "Алдын ала қарауды құру мүмкін болмады"
+ "sheets.print.build_failed": "Алдын ала қарауды құру мүмкін болмады",
+ "sheets.print.not_to_scale": "Масштабта емес",
+ "sheets.print.fitted": "{paper} пішініне {pct} % етіп сыйдырылды: парақтарда жазылған масштабтарды бұл басылымнан өлшеуге болмайды.",
+ "sheets.print.tiles": "100 % сақтап, бірнеше бетке бөлу",
+ "sheets.print.tiled": "100 % кезінде: {paper} беттері: {n}, қабаттасу {mm} мм.",
+ "sheets.print.own_paper": "Парақтың қағазына басу",
+ "sheets.print.ink": "Түстер",
+ "sheets.print.ink_grey": "Сұр реңктер",
+ "sheets.print.ink_black": "Ақ-қара"
 }

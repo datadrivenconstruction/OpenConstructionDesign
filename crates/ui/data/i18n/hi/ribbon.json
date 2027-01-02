@@ -6,5 +6,7 @@
  "ribbon.types.none": "इस प्रोजेक्ट में अभी कोई प्रकार नहीं है",
  "ribbon.types.wall": "दीवार के प्रकार",
  "ribbon.types.window": "खिड़की के प्रकार",
- "ribbon.unpin": "त्वरित पहुँच टूलबार से हटाएँ"
+ "ribbon.unpin": "त्वरित पहुँच टूलबार से हटाएँ",
+ "ribbon.types.no_size": "प्रकार {name} का अभी कोई माप नहीं है: नए तत्व {size} लेंगे",
+ "ribbon.types.gone": "प्रकार {name} अब प्रोजेक्ट में नहीं है: टूल अब {other} का उपयोग करता है"
 }

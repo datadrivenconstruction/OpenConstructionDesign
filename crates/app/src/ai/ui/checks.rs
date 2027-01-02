@@ -5,6 +5,7 @@
 use super::kit::{self, space, Button, Tone};
 use super::{Action, Cx, PanelUi};
 use crate::editor::Editor;
+use crate::ui_kit::KitScroll;
 use crate::units::{self, DecimalMark, Units};
 use ddc_model::checks::{
     totals,
@@ -219,6 +220,11 @@ impl Checks {
         }
         let listed = totals(&self.findings);
         Some(std::array::from_fn(|i| listed[i] + self.cut[i]))
+    }
+
+    /// A run has results to show, or is still at work.
+    pub(super) fn begun(&self) -> bool {
+        self.ran || self.rules.is_some()
     }
 
     /// The findings of the last kept run.
@@ -486,12 +492,43 @@ pub fn tab(
 ) {
     st.checks.family_progress(ui, &cx.ed.model, cx.th, cx.cat);
     older_note(ui, cx);
+    // the run stays in reach under the lists, however low the panel is
+    let offer = run_key(&st.checks);
+    let all = ui.available_rect_before_wrap();
+    let foot_h = offer.map_or(0.0, |_| cx.th.d().control + 2.0 * space::XS);
+    let line = (all.bottom() - foot_h).max(all.top());
+    let top = egui::Rect::from_min_max(all.min, egui::pos2(all.right(), line));
+    let mut body = ui.new_child(egui::UiBuilder::new().max_rect(top).layout(*ui.layout()));
+    lists(&mut body, st, cx, acts, hot);
+    if let Some(key) = offer {
+        let edge = egui::Stroke::new(ddc_ui::theme::stroke::HAIRLINE, cx.th.c("border.subtle"));
+        ui.painter().hline(all.x_range(), line, edge);
+        let foot = egui::Rect::from_min_size(egui::pos2(all.left(), line), egui::vec2(all.width(), foot_h));
+        let mut foot = ui.new_child(egui::UiBuilder::new().max_rect(foot).layout(ddc_ui::i18n::layout_dir()));
+        let text = cx.cat.t(key);
+        let button = if st.checks.ran { Button::secondary(&text) } else { Button::primary(&text) };
+        if button.tooltip(&cx.cat.t("cmd.data.check.desc"), "").show(&mut foot, cx.th).clicked() {
+            st.checks.run_on(cx.ed);
+        }
+    }
+    ui.advance_cursor_after_rect(all);
+}
+
+/// Name of the button that runs the checks; None during a run, whose progress line has the stop.
+fn run_key(ch: &Checks) -> Option<&'static str> {
+    let busy = ch.rules.is_some() || ch.family.is_some();
+    (!busy).then_some(if ch.ran { "ai_checks.check.run_again" } else { "ai.check.run" })
+}
+
+/// The sections and the findings in scroll areas that take the room there is.
+fn lists(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>, hot: &mut Option<Vec<ElKey>>) {
     if !shares_with_findings(&st.checks) || st.checks.ids.has_report() {
         // nothing but a note below the sections: one scroll, so no section header is cut off
-        let run = egui::ScrollArea::vertical()
+        egui::ScrollArea::vertical()
             .id_salt("ai.checks.all")
             .auto_shrink([false, false])
-            .show(ui, |ui| {
+            .min_scrolled_height(0.0)
+            .kit_show(ui, |ui| {
                 // a result on show leads the tab: it starts at the top, not under the other sections
                 let lead = st.checks.ids.has_report();
                 if lead {
@@ -506,12 +543,8 @@ pub fn tab(
                     super::ids::section(ui, &mut st.checks.ids, cx, acts, hot);
                     ui.separator();
                 }
-                view(ui, &st.checks, cx.th, cx.cat, units::active_units(), acts, hot, true)
-            })
-            .inner;
-        if run {
-            st.checks.run_on(cx.ed);
-        }
+                view(ui, &st.checks, cx.th, cx.cat, units::active_units(), acts, hot, true);
+            });
         return;
     }
     // the requirements report scrolls on its own, so the findings below stay reachable
@@ -519,7 +552,8 @@ pub fn tab(
         .id_salt("ai.checks.req")
         .max_height(ui.available_height() * REQ_SHARE)
         .auto_shrink([false, true])
-        .show(ui, |ui| {
+        .min_scrolled_height(0.0)
+        .kit_show(ui, |ui| {
             super::requirements::section(ui, &mut st.checks.reqs, cx, acts, hot);
             ui.separator();
             super::norms::section(ui, &mut st.checks.norms, cx, acts, hot);
@@ -527,18 +561,7 @@ pub fn tab(
             super::ids::section(ui, &mut st.checks.ids, cx, acts, hot);
         });
     ui.separator();
-    if view(
-        ui,
-        &st.checks,
-        cx.th,
-        cx.cat,
-        units::active_units(),
-        acts,
-        hot,
-        true,
-    ) {
-        st.checks.run_on(cx.ed);
-    }
+    view(ui, &st.checks, cx.th, cx.cat, units::active_units(), acts, hot, true);
 }
 
 /// The tab for a parent that scrolls: the sections and the findings in one column, no scroll
@@ -562,7 +585,8 @@ fn shares_with_findings(ch: &Checks) -> bool {
     ch.ran && !ch.failed && !ch.findings.is_empty()
 }
 
-/// The tab without the editor: true when the user asked for a run.
+/// The findings: true when the user asked for a run. With `scroll` they fill the room with a
+/// list of their own, and the caller has the button.
 fn view(
     ui: &mut Ui,
     ch: &Checks,
@@ -573,18 +597,17 @@ fn view(
     hot: &mut Option<Vec<ElKey>>,
     scroll: bool,
 ) -> bool {
-    // a run under way offers its stop on the progress line, not another run
-    let busy = ch.rules.is_some() || ch.family.is_some();
+    let offer = !scroll && run_key(ch).is_some();
     if !ch.ran {
         return kit::empty_state(
             ui,
             th,
             &cat.t("ai_checks.check.never_title"),
             &cat.t("ai_checks.check.never_hint"),
-            (!busy).then(|| cat.t("ai.check.run")).as_deref(),
+            offer.then(|| cat.t("ai.check.run")).as_deref(),
         );
     }
-    let run = !busy
+    let run = offer
         && Button::quiet(&cat.t("ai_checks.check.run_again"))
             .tooltip(&cat.t("cmd.data.check.desc"), "")
             .show(ui, th)
@@ -631,7 +654,7 @@ fn view(
         }
     };
     if scroll {
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| list(ui));
+        egui::ScrollArea::vertical().auto_shrink([false, false]).min_scrolled_height(0.0).kit_show(ui, |ui| list(ui));
     } else {
         list(ui);
     }
@@ -788,6 +811,62 @@ pub(super) fn finding_card(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_check_still_at_work_keeps_its_tab_without_an_assistant() {
+        let ed = Editor::new_in_memory().unwrap();
+        let mut app = crate::shell::EditorApp::new(ed, None, "test".into());
+        app.welcome_closed = true;
+        app.ed.bg = true;
+        super::super::with(|st| st.checks.worker_always = true);
+        assert!(app.run("data.check"));
+        let ctx = crate::layout_contract::font_ctx();
+        for _ in 0..3 {
+            let size = egui::vec2(1280.0, 800.0);
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let _ = ctx.run(input, |c| app.ui(c, None));
+        }
+        assert!(super::super::with(|st| st.checks_alone && st.tab == 1));
+    }
+
+    /// The button that runs the checks is whole on a low screen and at a larger text size, before
+    /// the first run and after it, and the lists above it scroll.
+    #[test]
+    fn the_run_button_stays_under_the_lists() {
+        use super::super::tests_modes::{connect, Shell};
+        let mut bad = vec![];
+        for lang in [Lang::En, Lang::De, Lang::Ar, Lang::Hi] {
+            // 1280x720 at 100 and at 150 %
+            for (w, h) in [(1280.0, 720.0), (1280.0 / 1.5, 720.0 / 1.5)] {
+                let mut s = Shell::new(lang, (w, h));
+                connect();
+                for ran in [false, true] {
+                    if ran {
+                        assert!(s.app.run("data.check"));
+                    } else {
+                        s.app.prefs.ai_panel_open = true;
+                        super::super::with(|st| (st.open, st.tab) = (true, 1));
+                    }
+                    let p = s.settle();
+                    assert_eq!(super::super::with(|st| (st.tab, st.checks.ran)), (1, ran));
+                    let name = s.app.sh.cat.t(if ran { "ai_checks.check.run_again" } else { "ai.check.run" });
+                    let shaped = ddc_ui::rtl::display(&name).into_owned();
+                    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w, h));
+                    let button = p.controls.iter().find(|c| c.label == name || c.label == shaped);
+                    let Some(r) = button.filter(|c| !c.clipped_out).map(|c| c.rect) else {
+                        bad.push(format!("{lang:?} {w:.0}x{h:.0} ran {ran}: no button"));
+                        continue;
+                    };
+                    let over = |v: &&egui::Rect| v.x_range().contains(r.center().x) && v.bottom() <= r.top() + 1.0;
+                    if !screen.contains_rect(r) || !p.scrolls.iter().filter(over).any(|v| v.height() >= r.height()) {
+                        bad.push(format!("{lang:?} {w:.0}x{h:.0} ran {ran}: button {r:?}, lists {:?}", p.scrolls));
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
 
     #[test]
     fn family_rules_are_measured_off_the_ui_thread_with_a_count() {

@@ -7,6 +7,7 @@
 //! along the line; `Tab` takes the connected chain. One pick or window is one `apply_ext`,
 //! so one undo step; a refused pick writes nothing and says why.
 
+use crate::fault::Said as _;
 use std::sync::Arc;
 
 use ddc_geom::{v2, V2};
@@ -46,6 +47,10 @@ pub struct State {
     pub cyr: bool,
     /// Member type of the beams to place.
     pub beam_type: String,
+    /// The person chose the type: beams placed meanwhile do not change it.
+    pub type_chosen: bool,
+    /// Axis height of the beams above the level, m; none: under the storey height.
+    pub beam_z: Option<f64>,
     /// The next pick takes the connected chain (`Tab`).
     pub pick_chain: bool,
     key: Option<(u64, i64, LineKind)>,
@@ -115,9 +120,28 @@ pub fn refresh(ed: &mut Editor) {
     let st = &mut ed.tool.lp;
     st.key = key;
     st.taken = taken;
-    if let Some(ty) = ty {
+    if let Some(ty) = ty.filter(|_| !st.type_chosen) {
         st.beam_type = ty;
     }
+}
+
+/// Axis height of the next picked beams above the level.
+pub fn beam_z(ed: &Editor) -> f64 {
+    ed.tool.lp.beam_z.unwrap_or_else(|| tools::beam_tool_z(ed.height))
+}
+
+/// Types offered for picked beams: the catalog, and the one in use when it is not from there.
+pub fn beam_types(ed: &Editor) -> Vec<String> {
+    let mut v = tools::beam_catalog_names(Kind::Beam);
+    let now = &ed.tool.lp.beam_type;
+    if !now.is_empty() && !v.contains(now) {
+        v.insert(0, now.clone());
+    }
+    v
+}
+
+pub fn choose_beam_type(ed: &mut Editor, name: String) {
+    (ed.tool.lp.beam_type, ed.tool.lp.type_chosen) = (name, true);
 }
 
 fn beam_ids(m: &Model, level: i64) -> Vec<i64> {
@@ -200,7 +224,7 @@ fn pick(ed: &mut Editor, p: V2) {
             } else {
                 crate::tr("line_pick.st.beams_done", &[("n", &n.to_string()), ("type", &ty)])
             };
-            (tools::beam_pick_rec(ed.level, tools::beam_tool_z(ed.height), ty, lines), done)
+            (tools::beam_pick_rec(ed.level, beam_z(ed), ty, lines), done)
         }
         _ => {
             let have: Vec<String> = ed.tool.lp.taken.iter().map(|t| t.0.clone()).collect();
@@ -225,9 +249,9 @@ fn pick(ed: &mut Editor, p: V2) {
         // committed (the op and its undo step exist), only the reload failed: not a failure
         Err(e) if top.is_some() && ed.model.op_top().ok() != top => {
             ed.tool.lp.pick_chain = false;
-            crate::tr("line_pick.st.reload_warn", &[("err", &e.to_string())])
+            crate::tr("line_pick.st.reload_warn", &[("err", &e.in_words())])
         }
-        Err(e) => crate::tr("line_pick.st.failed", &[("err", &e.to_string())]),
+        Err(e) => crate::tr("line_pick.st.failed", &[("err", &e.in_words())]),
     });
     refresh(ed);
 }

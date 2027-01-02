@@ -19,6 +19,6 @@
  "imported_props.done": "Ustawiono {key} na elementach: {n}",
  "imported_props.err.name": "Nazwa właściwości jest pusta: nic nie zapisano",
  "imported_props.err.number": "„{text}” nie jest skończoną liczbą: nic nie zapisano",
- "imported_props.err.locked": "Tej wartości nie można tu edytować",
+ "imported_props.err.locked": "Tej wartości nie można tu edytować. Zmień to w pliku źródłowym.",
  "imported_props.err.failed": "Nie zapisano właściwości: {error}"
 }

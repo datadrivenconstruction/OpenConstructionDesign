@@ -22,7 +22,7 @@ use sha2::{Digest, Sha256};
 use super::load::{Elem, LinkWall};
 
 /// Version of the import + derive pipeline written into the cache; bump when its output changes.
-pub const IMPORTER: u32 = 7;
+pub const IMPORTER: u32 = 8;
 /// Default size limit of one cache folder, MB (`DDC_LINK_CACHE_MB` overrides).
 pub const LIMIT_MB: u64 = 20 * 1024;
 /// Unfinished files older than this are left-overs of a crash.
@@ -199,6 +199,8 @@ pub struct Cached {
     pub elems: Vec<Elem>,
     pub walls: Vec<LinkWall>,
     pub levels: usize,
+    /// Site of the link model, which the cache file is a copy of.
+    pub site: ddc_model::SiteProps,
 }
 
 const DDL: &str = "
@@ -271,6 +273,7 @@ fn read_db(db: &Connection, key: &Key) -> rusqlite::Result<Option<Cached>> {
         elems,
         walls,
         levels,
+        site: ddc_model::site_of(db).unwrap_or_default(),
     }))
 }
 

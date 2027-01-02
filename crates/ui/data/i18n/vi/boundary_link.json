@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Không di chuyển, lỗ mở hoặc đỉnh đã vẽ sẽ không vừa: {walls}",
  "boundary_link.follow.columns": "Số cột đã di chuyển theo sàn: {n}",
  "boundary_link.follow.columns_kept": "Không di chuyển, cột sẽ không còn chiều cao: {columns}",
- "boundary_link.follow.blocked": "Sàn {slab} không thể bám theo tường {wall}: đường bao của sàn sẽ không hợp lệ"
+ "boundary_link.follow.blocked": "Sàn {slab} không thể bám theo tường {wall}: đường bao của sàn sẽ không hợp lệ",
+ "boundary_link.follow.grouped": "Không di chuyển, thuộc một nhóm: {items}"
 }

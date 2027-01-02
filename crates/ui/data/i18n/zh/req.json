@@ -62,7 +62,7 @@
  "req.example.6": "Floors||||Thickness|yes|unit||mm",
  "req.export": "导出报告…",
  "req.exported": "报告已保存",
- "req.failed": "无法运行检查。",
+ "req.failed": "无法运行检查。请重试；如果再次出现，请从“帮助”中报告。",
  "req.fix": "创建修复草稿（{n}）",
  "req.fix_prompt": "{n} 个值不符合信息要求，且有自动修复方案。请运行 check_requirements，为可自动修复的问题起草 apply_fix，其余列出供人工处理。构件：{els}",
  "req.fix_tip": "AI助手起草自动修复；在您应用该卡片之前不会更改任何内容",

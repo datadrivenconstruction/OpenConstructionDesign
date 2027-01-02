@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "A abertura tem {0} mm, o tipo dela {1} mm",
  "ai.check.more": "Mais {0} constatações desta regra não estão listadas",
  "ai.check.integrity": "Dados corrompidos em {0}: {1}",
  "ai.check.wall_warning": "{0}",
@@ -34,5 +35,6 @@
  "ai.check.motion_unbounded": "Movimento não verificado: {a}; a fórmula não limita o percurso",
  "ai.check.motion_blocked": "Movimento bloqueado: {a} × {b}",
  "ai.check.room_above_storey": "A divisão tem {0} m de altura num piso de {1} m",
+ "ai.check.stair_headroom_blocked": "{0} cobre a escada sem abertura: a altura livre não é suficiente",
  "ai.check.stair_no_arrival": "A escada chega sem pavimento: o mais próximo está a {0} m"
 }

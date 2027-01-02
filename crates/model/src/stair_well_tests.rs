@@ -17,6 +17,89 @@ fn building(height: f64) -> (Model, i64, i64, i64) {
     (m, l1, l2, slab)
 }
 
+#[test]
+fn a_stair_left_under_a_floor_is_listed_by_the_model_check() {
+    let (mut m, l1, l2, slab) = building(3.0);
+    let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    let found = |m: &Model| crate::checks::run_all(m, Some(&["stair_headroom_blocked"]), &CheckScope::All, 100).unwrap();
+    assert_eq!(m.last_stair().unwrap(), Some(stair));
+    assert_eq!(m.stairs_blocked(&[stair]).unwrap(), vec![(stair, vec![("slab", slab)])]);
+    assert_eq!(found(&m).len(), 1);
+    let well = m.cut_stair_well(stair, 0.0).unwrap()[0];
+    assert!(m.stairs_blocked(&[stair]).unwrap().is_empty(), "the opening clears the head");
+    assert!(found(&m).is_empty());
+    m.delete_shaft(well).unwrap();
+    assert_eq!(found(&m).len(), 1, "a hand closed the opening again");
+}
+
+/// Underside at 2.8 m, risers of 3/17 m: treads higher than 0.8 m are too low, the fifth (0.882 m)
+/// the first of them. With treads of 280 mm from x = 1 it starts at 2.12; the eleventh, up to 4.08,
+/// is the last under a floor that ends at x = 4, and leaves 2.8 - 33/17 m.
+#[test]
+fn a_stair_not_yet_in_the_model_knows_where_the_floor_is_too_low() {
+    let (mut m, l1, l2, slab) = building(3.0);
+    m.set_slab_boundary(slab, &[(-1.0, -1.0), (4.0, -1.0), (4.0, 9.0), (-1.0, 9.0)], &[]).unwrap();
+    let mut s = StairSpec::straight(l1, l2, (1.0, 1.0), 0.0);
+    s.tread = Some(0.28);
+    let st = m.stair_layout_as(&s).unwrap();
+    assert_eq!(m.stair_headroom_min().unwrap(), 2.0);
+    let low = m.stair_low_heads(&st, 2.0).unwrap();
+    assert_eq!((low.len(), low[0].by), (1, ("slab", slab)));
+    let x = |f: fn(f64, f64) -> f64| low[0].ring.iter().map(|p| p.x).reduce(f).unwrap();
+    assert!((x(f64::min) - 2.12).abs() < 1e-9 && (x(f64::max) - 4.08).abs() < 1e-9, "{low:?}");
+    assert!((low[0].clear() - (2.8 - 33.0 / 17.0)).abs() < 1e-9, "{}", low[0].clear());
+    // the model as it was; drawn and opened, nothing is too low any more
+    assert_eq!(m.last_stair().unwrap(), None);
+    let id = m.add_stair(&s).unwrap();
+    m.cut_stair_well(id, 0.05).unwrap();
+    assert!(m.stair_low_heads(&st, 2.0).unwrap().is_empty());
+}
+
+/// 3 m at 1:4 from x = 1: higher than 0.8 m from x = 4.2, and 2.0 m high where the floor ends at
+/// x = 9, 0.8 m under its underside at 2.8 m. A floor up to x = 5 leaves 1.8 m.
+#[test]
+fn a_ramp_not_yet_in_the_model_knows_where_the_floor_is_too_low() {
+    let (mut m, l1, l2, slab) = building(3.0);
+    let mut s = crate::RampSpec::new(l1, Some(l2), vec![(1.0, 1.0), (13.0, 1.0)]);
+    (s.slope, s.max_run) = (0.25, 20.0);
+    let r = m.ramp_preview(&s).unwrap();
+    let is = |m: &Model, to: f64, left: f64| {
+        let low = m.ramp_low_heads(&r, 2.0).unwrap();
+        assert_eq!((low.len(), low[0].by), (1, ("slab", slab)), "{low:?}");
+        let x = |f: fn(f64, f64) -> f64| low[0].ring.iter().map(|p| p.x).reduce(f).unwrap();
+        assert!((x(f64::min) - 4.2).abs() < 1e-5 && (x(f64::max) - to).abs() < 1e-5, "{low:?}");
+        assert!((low[0].clear() - left).abs() < 1e-5, "{}", low[0].clear());
+    };
+    is(&m, 9.0, 0.8);
+    m.set_slab_boundary(slab, &[(-1.0, -1.0), (5.0, -1.0), (5.0, 9.0), (-1.0, 9.0)], &[]).unwrap();
+    is(&m, 5.0, 1.8);
+    let id = m.add_ramp(&s).unwrap();
+    m.cut_ramp_well(id, 0.05).unwrap();
+    assert!(m.ramp_low_heads(&r, 2.0).unwrap().is_empty());
+}
+
+/// Twenty floors beside the building at the height of the one over it: that one alone is cut.
+#[test]
+fn only_a_floor_over_the_draft_is_cut_for_its_headroom() {
+    let (mut m, l1, l2, slab) = building(3.0);
+    let ty = m.add_slab_type("S201", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+    for i in 0..20 {
+        let x = 20.0 + 10.0 * i as f64;
+        let outer = vec![(x, 0.0), (x + 8.0, 0.0), (x + 8.0, 8.0), (x, 8.0)];
+        m.add_slab(&SlabSpec { level: l2, slab_type: ty, offset: 0.0, outer, holes: vec![] }).unwrap();
+    }
+    let cuts = || crate::stair_well::follow::CUTS.with(|c| c.replace(0));
+    let st = m.stair_layout_as(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    cuts();
+    assert_eq!(m.stair_low_heads(&st, 2.0).unwrap()[0].by, ("slab", slab));
+    assert_eq!(cuts(), 1);
+    let mut s = crate::RampSpec::new(l1, Some(l2), vec![(1.0, 1.0), (13.0, 1.0)]);
+    (s.slope, s.max_run) = (0.25, 20.0);
+    let r = m.ramp_preview(&s).unwrap();
+    assert_eq!(m.ramp_low_heads(&r, 2.0).unwrap()[0].by, ("slab", slab));
+    assert_eq!(cuts(), 1);
+}
+
 fn area(m: &Model, slab: i64) -> f64 {
     m.slab_quantities(slab).unwrap()[0].area
 }

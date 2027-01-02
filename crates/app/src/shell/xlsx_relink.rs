@@ -519,6 +519,7 @@ fn card(ctx: &egui::Context, m: &Missing, left: Option<&Leftover>, ru: bool, bus
     kit::Dialog::new("xlsx_relink", crate::tr_str(ru, title), kit::DialogSize::Form)
         .id(egui::Id::new("xlsx_relink"))
         .open(&mut open)
+        .esc_leaves_any_field()
         .show(ctx, |ui| {
             ui.set_width(width);
             let muted = th.sem().text_secondary;

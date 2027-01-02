@@ -5,7 +5,7 @@
  "phui.current": "جاری",
  "phui.current_tip": "فاز عناصر جدید",
  "phui.delete_tip": "حذف: عناصر به فاز همسایه منتقل می‌شوند",
- "phui.delete_last": "آخرین فاز را نمی‌توان حذف کرد",
+ "phui.delete_last": "آخرین فاز را نمی‌توان حذف کرد. ابتدا فاز دیگری اضافه کنید.",
  "phui.new_hint": "فاز جدید",
  "phui.name_needed": "نام فاز را وارد کنید",
  "phui.add": "افزودن",

@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "Ланцюжок точок",
  "measure.orphan": "Втрачене посилання",
  "measure.not_planar": "Грані не паралельні",
- "measure.unsupported": "Це виміряти неможливо",
+ "measure.unsupported": "Це виміряти неможливо. Виберіть інший елемент.",
  "cmd.ann.measure_distance": "Виміряти відстань",
  "cmd.ann.measure_gap": "Виміряти проміжок між гранями",
  "cmd.ann.measure_angle": "Виміряти кут",

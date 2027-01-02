@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "Megjelenítési mértékegységek beállítása: metrikus vagy angolszász (láb és hüvelyk)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
+ "api.cmd.list_hidden": "A nézetben kézzel elrejtett elemek listázása",
+ "api.cmd.set_view_hidden": "Elemek elrejtése egy nézetben, vagy újbóli megjelenítése",
  "api.cmd.set_view_visibility": "Kategória megjelenítése vagy elrejtése egy nézetben",
  "api.cmd.set_view_crop": "Nézet kivágási területének beállítása vagy törlése",
  "api.cmd.save_view3d": "Elnevezett 3D nézet mentése kamerával, stílussal és metszetdobozzal, vagy törlése",
@@ -82,5 +84,7 @@
  "api.cmd.reinforce_members": "Az összes betonelem vasalása",
  "api.cmd.size_foundations": "Alapok a pillérek és falak alá a teher és a talaj alapján",
  "api.cmd.size_members": "Pillér- és gerendakeresztmetszetek a fesztáv és a teher alapján",
- "api.cmd.verify_values": "Az MI-asszisztens által beírt értékek megjelölése ellenőrzöttként"
+ "api.cmd.verify_values": "Az MI-asszisztens által beírt értékek megjelölése ellenőrzöttként",
+ "api.cmd.list_unused": "Nem használt elemek tisztítása: Faltípusok, Padlótípusok, Szelvénytípusok, Elemtípusok, Családok, Anyagok",
+ "api.cmd.purge_unused": "Nem használt elemek tisztítása"
 }

@@ -1,7 +1,7 @@
 {
  "ai.settings.num_bad": "ليس رقماً. اكتبه مثل 0.5.",
  "ai.settings.num_comma": "استخدم النقطة كفاصلة عشرية، مثل 0.5.",
- "ai.settings.num_negative": "لا يمكن أن يكون الرقم سالباً.",
+ "ai.settings.num_negative": "لا يمكن أن يكون الرقم سالباً. اكتب صفراً أو أكثر.",
  "ai.settings.unit_money": "العملة",
  "ai.settings.unit_tokens": "رموز",
  "ai.settings.unit_secs": "ثوانٍ",

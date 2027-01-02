@@ -5,7 +5,7 @@
  "cmdl.hint": "Příkaz nebo zkratka (WA, DO, MV, RO, ?), bod #x;y, @dx;dy, d<úhel. Ctrl+J: zeptat se AI asistenta",
  "cmdl.hint_ai": "Zeptejte se AI asistenta na model nebo na změnu. Ctrl+J: zpět k příkazům",
  "cmdl.sent": "Odesláno AI asistentovi",
- "cmdl.failed": "Příkaz „{text}“ zde nelze spustit",
+ "cmdl.failed": "Příkaz „{text}“ zde nelze spustit. Tento příkaz nelze v aktuálním pohledu nebo výběru použít.",
  "cmdl.no_tool": "Nejprve spusťte kreslicí příkaz, pak zadávejte jeho body",
  "cmdl.unknown": "Příkaz „{text}“ neexistuje. Ctrl+J jej odešle AI asistentovi",
  "cmdl.bad": "„{text}“ nelze přečíst: {e}",

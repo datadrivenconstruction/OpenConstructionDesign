@@ -10,7 +10,7 @@
  "ai.kept.discard_tip": "Flytter utkastet til mappen _archive ved siden av prosjektet. Ingenting slettes.",
  "ai.kept.discarded": "Det beholdte utkastet ble flyttet til mappen _archive ved siden av prosjektet.",
  "ai.kept.merge_opened": "Det beholdte utkastet er åpent i sammenslåingsvinduet: kontroller det der og bruk det som ett angretrinn.",
- "ai.kept.not_applied": "Det ble ikke brukt før prosjektet ble lukket.",
+ "ai.kept.not_applied": "Det ble ikke brukt før prosjektet ble lukket. Spør på nytt.",
  "ai.kept.request": "Forespørsel: {text}",
  "ai.kept.stopped": "Runden stoppet ved {what}.",
  "ai.kept.title": "Et utkast fra en tidligere økt ble tatt vare på med prosjektet: {items} oppføringer, {elements} endringer. {why}",

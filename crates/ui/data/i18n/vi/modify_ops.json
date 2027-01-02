@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "Tường được sao chép mà không gắn vào mái, sàn hoặc cao độ, giữ nguyên chiều cao: {n}",
+ "modify_ops.loose_group": "Bản sao của nhóm {name} là các phần tử rời, không phải nhóm: một phần còn thuộc phần tử không được sao chép, như gờ chạy qua tường khác, đã không được sao chép",
  "modify_ops.op.done": "{op}: đã xong",
+ "modify_ops.loose_copies": "Nhóm {name}: các cửa đi và cửa sổ mới là phần tử rời. Hãy chỉnh sửa nhóm để thêm chúng",
  "modify_ops.op.failed": "Thao tác chưa được áp dụng: {why}",
  "modify_ops.op.select_first": "Chọn cấu kiện trước",
  "modify_ops.op.nothing_selected": "Chưa chọn gì",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "Chọn một tường rèm",
  "modify_ops.con.refused": "Đã hủy chỉnh sửa: {why}. Hãy gỡ khóa (nhấp huy hiệu) hoặc đổi giá trị",
  "modify_ops.con.breaks": "chỉnh sửa vi phạm ràng buộc",
+ "modify_ops.con.needs_straight": "“{rule}” cần một đường thẳng, nhưng {line} sẽ thành cung",
+ "modify_ops.con.would_collapse": "{line} sẽ không còn chiều dài",
  "modify_ops.con.added": "{title}: đã thêm",
  "modify_ops.con.removed": "Đã gỡ ràng buộc",
  "modify_ops.con.lock_length": "Khóa chiều dài",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "Điểm cắt nằm ở đầu mút: hãy chọn một điểm trên đường",
  "modify_ops.line.bend": "Đường cắt nằm ở chỗ uốn hoặc trên đoạn thẳng đứng",
  "modify_ops.line.mep_joined": "Đầu này nối với tuyến {what}: hãy tách ra trước",
- "modify_ops.line.mep_tap": "Tuyến {what} rẽ nhánh từ phần sẽ bị xóa"
+ "modify_ops.line.mep_tap": "Tuyến {what} rẽ nhánh từ phần sẽ bị xóa",
+ "modify_ops.line.unite_line": "{what} không nằm trên cùng đường thẳng hoặc đường tròn với đoạn đầu tiên",
+ "modify_ops.line.unite_overlap": "{what} chồng lên các đoạn khác hoặc đứng giữa chúng",
+ "modify_ops.line.unite_circle": "Gộp lại, các đoạn sẽ khép kín đường tròn",
+ "modify_ops.line.unite_type": "{what} có loại tường khác",
+ "modify_ops.line.unite_height": "{what} có tầng, chân hoặc chiều cao khác",
+ "modify_ops.line.unite_side": "{what} có đường định vị hoặc độ nghiêng khác, hoặc các lớp bị đảo ngược",
+ "modify_ops.line.unite_top": "Đỉnh hoặc mặt đứng của {what} có hình dạng hoặc liên kết khác",
+ "modify_ops.line.unite_state": "{what} thuộc giai đoạn, phương án hoặc nhóm khác",
+ "modify_ops.line.unite_carries": "{what} có cốt thép, tải trọng, móng hoặc phào khác",
+ "modify_ops.level_ended": "Lệnh đã kết thúc vì một cao độ khác hiện đang hoạt động"
 }

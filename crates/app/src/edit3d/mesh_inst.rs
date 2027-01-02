@@ -69,16 +69,17 @@ pub fn map_rows(
             Some(_) => continue,
         };
         let element = if active { slot(r.mesh) } else { OTHER_LEVEL };
-        let mut cols = r.place.cols();
-        // from f64: the difference is more precise than a difference of f32-rounded values
-        let at = key.origin.to_scene(r.place.t);
-        cols[12..15].copy_from_slice(&at.to_array());
-        out.entry((r.proto, active)).or_default().push(Inst {
-            m: Mat4::from_cols_array(&cols),
-            element,
-        });
+        out.entry((r.proto, active)).or_default().push(Inst { m: placed(r, &key.origin), element });
     }
     out
+}
+
+fn placed(r: &InstRow, origin: &SceneOrigin) -> Mat4 {
+    let mut cols = r.place.cols();
+    // from f64: the difference is more precise than a difference of f32-rounded values
+    let at = origin.to_scene(r.place.t);
+    cols[12..15].copy_from_slice(&at.to_array());
+    Mat4::from_cols_array(&cols)
 }
 
 /// Rows of prototype `proto` in a set sorted by prototype.
@@ -409,6 +410,16 @@ impl Feed {
         Some(g.with_lods(p.lods.clone()).with_approx(p.approx))
     }
 
+    /// Places of the drawn rows of other levels whose mesh passes `want`.
+    pub(super) fn away<'a>(&'a self, want: impl Fn(i64) -> bool + 'a) -> impl Iterator<Item = Mat4> + 'a {
+        let rows = self.mapped.iter().flat_map(move |k| self.rows.iter().map(move |r| (k, r)));
+        rows.filter(move |(k, r)| {
+            let off = r.level.is_some_and(|l| l != k.active && k.levels.contains(&l));
+            off && !self.removed.contains(&r.mesh) && want(r.mesh)
+        })
+        .map(|(k, r)| placed(r, &k.origin))
+    }
+
     /// Scene groups. Unchanged groups return the same `Arc`s: the GPU and the index do not touch them.
     pub fn groups(&mut self, key: MapKey, slot: &mut dyn FnMut(i64) -> u32) -> Vec<Instanced> {
         if self.rows.is_empty() {
@@ -683,6 +694,36 @@ mod tests {
                     .is_some_and(|t| t.cat == Cat::Mesh)
             })
             .count()
+    }
+
+    /// Of two repeated bodies on another level the hidden one goes and the isolated one stays.
+    #[test]
+    fn a_cached_mesh_of_another_level_hides_and_isolates() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let low = ed.level;
+        let (a, _) = (mesh_row(&mut ed, low, 0.0), mesh_row(&mut ed, low, 5.0));
+        ed.model.mesh_cache_build(&mut |_, _| true).unwrap();
+        ed.level = ed.model.add_level("Up", 3.0).unwrap();
+        ed.reload().unwrap();
+        let mut c = Cache::default();
+        c.inst.enable();
+        let mut left = |vis: &crate::isolate::Vis| -> Vec<f32> {
+            let (sc, ts) = compose_with(&mut ed, &mut c);
+            let f = scene3d::filter_all(vis, &ed, sc, &ts, &c);
+            let cached = f.instanced.iter().filter(|g| g.key & KEY_BIT != 0);
+            cached.flat_map(|g| g.inst.iter()).map(|i| i.m.w_axis.x).collect()
+        };
+        let mut vis = crate::isolate::Vis::default();
+        assert_eq!(left(&vis).len(), 2);
+        let s = Target::new(Cat::Mesh, a).sel().unwrap();
+        vis.hide(&[s]);
+        let hidden = left(&vis);
+        assert_eq!(hidden.len(), 1, "one of two is hidden");
+        vis.reset();
+        vis.temp = crate::isolate::Temp::Isolate([s].into());
+        let alone = left(&vis);
+        assert_eq!(alone.len(), 1, "one of two is isolated");
+        assert_ne!(alone, hidden, "the isolated one is the one that was hidden");
     }
 
     #[test]

@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "Разбор на файла",
  "job.stage.check": "Проверка на проекта",
+ "job.stage.requant": "Преизчисляване на количествата",
  "job.stage.done": "Готово",
  "job.kind.wall": "Стени",
  "job.kind.opening": "Врати и прозорци",

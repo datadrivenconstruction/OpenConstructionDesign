@@ -455,6 +455,23 @@ fn ai_bookkeeping_is_not_a_model_difference() {
     assert!(v.tables.iter().any(|t| t.table == "ai_option"));
 }
 
+/// The list of tool runs belongs to its file: a merge brings the content, not the list.
+#[test]
+fn the_list_of_tool_runs_stays_with_its_file() {
+    use crate::tool_steps::{ToolWork, KEY};
+    let d = Dir::new();
+    let (mut mine, mut theirs, c) = start(&d);
+    let work = ToolWork::begin(&theirs).unwrap();
+    theirs.add_wall(&wall_spec(60.0, c.level, c.types.0)).unwrap();
+    work.end(&theirs, true).unwrap();
+    assert!(theirs.ai_policy(KEY).unwrap().is_some());
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    assert_eq!(mine.merge_apply(&p, &plan, &[]).unwrap().added, 1);
+    assert_eq!(mine.ai_policy(KEY).unwrap(), None);
+}
+
 #[test]
 fn merge_remaps_bool_ids() {
     use crate::{BoolRequest, Form, MassSpec};
@@ -1108,4 +1125,305 @@ fn a_circuit_of_the_other_side_stays_with_its_own_panel_and_level() {
     assert_eq!(at("SELECT c.x FROM elec_circuit e JOIN comp c ON c.id=e.panel"), 9.0);
     assert_eq!(at("SELECT c.x FROM elec_circuit_dev e JOIN comp c ON c.id=e.comp"), 9.5);
     assert_eq!(at("SELECT l.elevation FROM elec_cable e JOIN level l ON l.id=e.level"), 9.0);
+}
+
+fn survey(e: f64) -> ([crate::SurveyPoint; 1], crate::GeoEdit) {
+    let p = crate::SurveyPoint { name: "SP".into(), at: (1.0, 2.0, 0.0), real: (e, 2000.0, 10.0) };
+    ([p], crate::GeoEdit { crs_name: Some("Site grid".into()), ..Default::default() })
+}
+
+#[test]
+fn a_survey_point_of_the_colleague_arrives_with_its_site() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    let (pts, e) = survey(1000.0);
+    theirs.set_survey(&pts, &e).unwrap();
+    let site = theirs.site().unwrap();
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    assert!(plan.conflicts.is_empty(), "{:?}", plan.conflicts);
+    mine.merge_apply(&p, &plan, &[]).unwrap();
+    assert_eq!((mine.survey_points().unwrap(), mine.site().unwrap()), (pts.to_vec(), site));
+}
+
+#[test]
+fn two_different_survey_points_are_a_conflict() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    for (m, v) in [(&mut mine, 1000.0), (&mut theirs, 1003.0)] {
+        let (pts, e) = survey(v);
+        m.set_survey(&pts, &e).unwrap();
+    }
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    assert!(!plan.conflicts.is_empty(), "{plan:?}");
+}
+
+#[test]
+fn a_cancel_is_heard_inside_the_merge_and_the_bar_moves() {
+    let d = Dir::new();
+    let text = |v: &str| Some(crate::PVal::Text(v.into()));
+    let (mut mine, mut theirs, c) = start_with(&d, |m, c| {
+        m.add_param(&crate::ParamSpec {
+            name: "Fire".into(),
+            ptype: crate::ParamType::Text,
+            per_type: false,
+            unit: String::new(),
+            group: String::new(),
+            guid: None,
+            categories: vec!["wall".into()],
+        })
+        .unwrap();
+        m.apply_edits(&[fire_edit(c.walls[0], "EI15"), fire_edit(c.walls[1], "EI15")]).unwrap();
+    });
+    theirs
+        .apply_edits(&[fire_edit(c.walls[0], "EI90"), fire_edit(c.walls[1], "EI90")])
+        .unwrap();
+    drop(theirs);
+    mine.set_param_lock(&[("wall", c.walls[0], "Fire")]).unwrap();
+    let p = prepare(&mine, &d);
+    let t = ddc_geom::cancel::Token::new();
+    t.cancel();
+    let stopped = ddc_geom::cancel::scope(&t, || mine.merge_preview(&p));
+    assert!(matches!(stopped, Err(crate::Error::Cancelled)));
+    let plan = mine.merge_preview(&p).unwrap();
+    let ticks = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let heard = ticks.clone();
+    let tick: crate::TickFn = std::sync::Arc::new(move |_, _, _| {
+        heard.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    });
+    crate::with_ticks(tick, || mine.merge_apply(&p, &plan, &[])).unwrap();
+    assert!(ticks.load(std::sync::atomic::Ordering::Relaxed) > 5);
+}
+
+/// Number of the row both copies add to every table.
+const ROW: i64 = 1000;
+
+/// Text columns that hold ids, as they name row [`ROW`].
+const TEXT_ROW: &[(&str, &str, &str)] = &[
+    ("an_override", "target", "m:column:1000"),
+    ("an_override", "anchor", "{\"ends\":[\"m:beam:1000:start\"]}"),
+    ("load", "target", "p:slab:1000"),
+    ("datum_extent", "view", "plan:1000"),
+    ("steel_conn", "members", "column:1000;beam:1000"),
+];
+
+/// The kind word of a "kind + id" reference; some are not the table's name.
+fn kind_word(table: &str, col: &str) -> &'static str {
+    match (table, col) {
+        ("analytical_adj", "kind") | ("rebar_cover" | "rebar_set", "host_kind") | ("brace", "host_a") => "column",
+        ("brace", "host_b") => "beam",
+        _ => "wall",
+    }
+}
+
+/// Adds row [`ROW`] to `table`, every reference pointing at a row [`ROW`].
+fn add_row(db: &Connection, table: &str, refs: &[tables::RefCol], side: i64) {
+    use rusqlite::types::Value as V;
+    let columns: Vec<(String, String)> = db
+        .prepare("SELECT name, upper(type) FROM pragma_table_info(?1, 'main')")
+        .unwrap()
+        .query_map([table], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let value = |name: &str, ty: &str| {
+        if name == "id" {
+            return V::Integer(ROW);
+        }
+        if let Some(t) = TEXT_ROW.iter().find(|t| t.0 == table && t.1 == name) {
+            return V::Text(t.2.into());
+        }
+        for r in refs {
+            match r {
+                tables::RefCol::To { col, .. } if col == name => return V::Integer(ROW),
+                tables::RefCol::Poly { col, .. } if col == name => return V::Integer(ROW),
+                tables::RefCol::Poly { kind, .. } if kind == name => return V::Text(kind_word(table, name).into()),
+                tables::RefCol::View { col, .. } if *col == name => return V::Integer(ROW),
+                tables::RefCol::View { kind: Some(k), .. } if *k == name => return V::Text("plan".into()),
+                _ => {}
+            }
+        }
+        if ty.contains("TEXT") {
+            V::Text(format!("s{side}"))
+        } else {
+            V::Integer(side)
+        }
+    };
+    let names = columns.iter().map(|c| tables::q(&c.0)).collect::<Vec<_>>().join(",");
+    let marks = vec!["?"; columns.len()].join(",");
+    db.execute(
+        &format!("INSERT OR REPLACE INTO {}({names}) VALUES ({marks})", tables::q(table)),
+        rusqlite::params_from_iter(columns.iter().map(|c| value(&c.0, &c.1))),
+    )
+    .unwrap_or_else(|e| panic!("{table}: {e}"));
+}
+
+fn holds_text_ids(table: &str) -> bool {
+    TEXT_ROW.iter().any(|t| t.0 == table)
+}
+
+/// One row in every table that refers or is referred to.
+fn add_everywhere(db: &Connection, s: &tables::Schema, side: i64) {
+    db.execute_batch("PRAGMA foreign_keys=OFF").unwrap();
+    let mut wanted: std::collections::HashSet<&str> =
+        ["view_def", "stair", "slab", "shaft", "room", "wall", "col", "beam"].into();
+    let all = s.tables.iter().map(|t| &t.refs).chain(s.children.iter().map(|c| &c.refs));
+    for r in all.flatten() {
+        if let tables::RefCol::To { parent, .. } = r {
+            wanted.insert(parent.as_str());
+        }
+    }
+    for t in &s.tables {
+        if !t.refs.is_empty() || wanted.contains(t.name.as_str()) || holds_text_ids(&t.name) {
+            add_row(db, &t.name, &t.refs, side);
+        }
+    }
+    for c in s.children.iter().filter(|c| c.spec.table != "prop") {
+        add_row(db, c.spec.table, &c.refs, side);
+    }
+    let prop = |kind: &str, key: &str, value: rusqlite::types::Value| {
+        db.execute(
+            "INSERT INTO prop(kind,ref,key,value,unit) VALUES (?1,?2,?3,?4,'')",
+            rusqlite::params![kind, ROW, key, value],
+        )
+        .unwrap();
+    };
+    use rusqlite::types::Value as V;
+    let spec = format!(
+        "{{\"hidden\":[[\"wall\",{ROW}]],\"level\":{{\"id\":{ROW},\"offset\":1.0}},\"focus\":{{\"storey\":{ROW}}}}}"
+    );
+    prop("view3d", "spec", V::Text(spec));
+    prop("stair_well", "stair", V::Real(ROW as f64));
+    prop("well_stair", &format!("slab:{ROW}"), V::Real(1.0));
+    prop("room_height", "typed", V::Integer(1));
+    prop("wall", "note", V::Text(format!("s{side}")));
+}
+
+fn number(db: &Connection, sql: &str) -> i64 {
+    db.query_row(sql, [], |r| r.get(0)).unwrap_or_else(|e| panic!("{sql}: {e}"))
+}
+
+#[test]
+fn every_reference_of_rows_added_by_both_copies_points_at_the_row_of_its_own_copy() {
+    let d = Dir::new();
+    let (mine, theirs, _) = start(&d);
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let s = tables::load(&mine.db, &["main"]).unwrap();
+    for t in ["opening", "mep_port", "group_inst", "asm_joint", "rebar_set", "brace", "viewport"] {
+        assert!(s.table(t).is_some(), "{t}");
+    }
+    add_everywhere(&mine.db, &s, 1);
+    add_everywhere(&Connection::open(&p.their).unwrap(), &s, 2);
+
+    attach(&mine.db, &p).unwrap();
+    let tx = mine.db.unchecked_transaction().unwrap();
+    let a = analyze::analyze(&tx, &p).unwrap();
+    apply::apply(&tx, &mut Snapshots::new(), &p, &a, &HashMap::new()).unwrap();
+    tx.commit().unwrap();
+    detach(&mine.db);
+
+    // their row of a number taken here is the next one
+    let new = ROW + 1;
+    let wrong = |table: &str, owner: &str, refs: &[tables::RefCol]| {
+        let mut wrong = vec![];
+        for (side, id) in [("mine", ROW), ("theirs", new)] {
+            let rows = format!("SELECT count(*) FROM {} WHERE {}={id}", tables::q(table), tables::q(owner));
+            if number(&mine.db, &rows) == 0 {
+                wrong.push(format!("{side} {table}: no row"));
+                continue;
+            }
+            for r in refs {
+                let col = match r {
+                    tables::RefCol::To { col, .. } | tables::RefCol::Poly { col, .. } => col.as_str(),
+                    tables::RefCol::View { col, .. } => *col,
+                };
+                if number(&mine.db, &format!("{rows} AND {} IS NOT {id}", tables::q(col))) != 0 {
+                    wrong.push(format!("{side} {table}.{col}"));
+                }
+            }
+            for t in TEXT_ROW.iter().filter(|t| t.0 == table) {
+                let want = t.2.replace(&ROW.to_string(), &id.to_string());
+                let found = format!("{rows} AND {}='{want}'", tables::q(t.1));
+                if number(&mine.db, &found) == 0 {
+                    wrong.push(format!("{side} {table}.{}", t.1));
+                }
+            }
+        }
+        wrong
+    };
+    let mut all = vec![];
+    for t in s.tables.iter().filter(|t| !t.refs.is_empty() || holds_text_ids(&t.name)) {
+        all.extend(wrong(&t.name, "id", &t.refs));
+    }
+    for c in s.children.iter().filter(|c| c.spec.table != "prop") {
+        all.extend(wrong(c.spec.table, c.owner_col(), &c.refs));
+    }
+    assert!(all.is_empty(), "{all:#?}");
+
+    let prop = |kind: &str, key: &str| -> String {
+        let sql = "SELECT CAST(value AS TEXT) FROM prop WHERE kind=?1 AND ref=?2 AND key=?3";
+        mine.db
+            .query_row(sql, rusqlite::params![kind, new, key], |r| r.get(0))
+            .unwrap_or_else(|e| panic!("{kind} {key}: {e}"))
+    };
+    let spec: serde_json::Value = serde_json::from_str(&prop("view3d", "spec")).unwrap();
+    assert_eq!(spec["hidden"][0][1], new);
+    assert_eq!(spec["level"]["id"], new);
+    assert_eq!(spec["focus"]["storey"], new);
+    assert_eq!(prop("stair_well", "stair"), format!("{new}.0"));
+    prop("well_stair", &format!("slab:{new}"));
+    prop("room_height", "typed");
+    assert_eq!(prop("wall", "note"), "s2");
+}
+
+#[test]
+fn a_deleted_host_takes_its_joint_and_leaves_its_brace() {
+    let d = Dir::new();
+    let (mine, _, _) = start(&d);
+    let s = tables::load(&mine.db, &["main"]).unwrap();
+    add_everywhere(&mine.db, &s, 1);
+    let mut snaps = Snapshots::new();
+    apply::drop_row(&mine.db, &s, &mut snaps, "col", ROW).unwrap();
+    assert_eq!(number(&mine.db, "SELECT count(*) FROM brace WHERE id=1000 AND host_a IS NULL AND ref_a IS NULL"), 1);
+    mine.db.execute("UPDATE asm_joint SET a=1, b=1000", []).unwrap();
+    apply::drop_row(&mine.db, &s, &mut snaps, "comp", ROW).unwrap();
+    assert_eq!(number(&mine.db, "SELECT count(*) FROM asm_joint"), 0);
+}
+
+#[test]
+fn both_copies_keep_their_own_floor_of_one_stair_well() {
+    let d = Dir::new();
+    let (mine, theirs, _) = start_with(&d, |m, _| {
+        m.db.execute_batch("PRAGMA foreign_keys=OFF").unwrap();
+        add_row(&m.db, "stair", &[], 1);
+    });
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let floor = |db: &Connection, side: i64| {
+        db.execute_batch("PRAGMA foreign_keys=OFF").unwrap();
+        add_row(db, "slab", &[], side);
+        db.execute(
+            "INSERT INTO prop(kind,ref,key,value,unit) VALUES ('well_stair',?1,?2,?3,'')",
+            rusqlite::params![ROW, format!("slab:{ROW}"), side],
+        )
+        .unwrap();
+    };
+    floor(&mine.db, 1);
+    floor(&Connection::open(&p.their).unwrap(), 2);
+
+    attach(&mine.db, &p).unwrap();
+    let tx = mine.db.unchecked_transaction().unwrap();
+    let a = analyze::analyze(&tx, &p).unwrap();
+    apply::apply(&tx, &mut Snapshots::new(), &p, &a, &HashMap::new()).unwrap();
+    tx.commit().unwrap();
+    detach(&mine.db);
+
+    for (slab, side) in [(ROW, 1), (ROW + 1, 2)] {
+        let sql = format!("SELECT count(*) FROM prop WHERE kind='well_stair' AND key='slab:{slab}' AND value={side}");
+        assert_eq!(number(&mine.db, &sql), 1, "slab {slab}");
+    }
 }

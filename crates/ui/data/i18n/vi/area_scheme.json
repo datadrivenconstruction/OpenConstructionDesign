@@ -12,5 +12,6 @@
  "area_scheme.empty": "Cao độ này chưa có vùng nào. Hãy vẽ vùng đầu tiên.",
  "hint.scheme_area.first": "Điểm đầu tiên của đường bao vùng",
  "hint.scheme_area.pick": "Nhấp vào trong vòng tường kín để tạo vùng",
- "tool.scheme_area": "Vùng của sơ đồ"
+ "tool.scheme_area": "Vùng của sơ đồ",
+ "area_scheme.not_counted": "Không tính (sân trong, thông tầng)"
 }

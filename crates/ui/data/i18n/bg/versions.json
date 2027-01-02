@@ -13,7 +13,7 @@
  "versions.list_failed": "Версиите не можаха да се прочетат: {e}",
  "versions.newest": "{time} (най-новата)",
  "versions.no_elements": "няма елементи",
- "versions.not_found": "Тази версия вече не се пази",
+ "versions.not_found": "Тази версия вече не се пази. Изберете друга версия.",
  "versions.pair": "{newer} сравнена с {older}",
  "versions.reading": "Четене на запазените версии…",
  "versions.restore": "Възстанови",

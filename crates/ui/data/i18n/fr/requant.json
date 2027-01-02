@@ -18,5 +18,7 @@
  "requant.recalc": "Recalculer",
  "requant.moved": "Éléments déplacés : {n}",
  "requant.old.curtain": "Les murs-rideaux affichent déjà les nouvelles valeurs ; « Recalculer » montre ce qui a changé.",
+ "requant.old.steel": "Les éléments en acier affichent déjà les poids des tables de profilés.",
+ "requant.old.steel_kept": "Les poids d’acier n’ont pas été recalculés et restent ceux de l’ancienne version.",
  "requant.totals": "Totaux avant et après"
 }

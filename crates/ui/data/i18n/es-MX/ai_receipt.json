@@ -19,8 +19,8 @@
  "ai.receipt.promote": "Hacer operativa",
  "ai.receipt.promote.tip": "Convertir la familia de borrador en una operativa (un paso de deshacer)",
  "ai.receipt.promoted": "La familia ya es operativa",
- "ai.receipt.promote_failed": "No se pudo hacer operativa la familia",
- "cmd.ai.receipt_undo": "Deshacer el último plan de IA",
+ "ai.receipt.promote_failed": "No se pudo hacer operativa la familia. Inténtelo de nuevo; si se repite, notifíquelo desde Ayuda.",
+ "cmd.ai.receipt_undo": "Deshacer plan de IA",
  "ai.receipt.play": "Reproducir construcción",
  "ai.receipt.play.tip": "Mira cómo se construye esta aplicación, la cámara sigue"
 }

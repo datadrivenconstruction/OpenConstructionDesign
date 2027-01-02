@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Tekenweergave \"{name}\" verwijderd",
  "drafting_view.err": "Tekenweergave: {e}",
  "drafting_view.name_taken": "Er bestaat al een tekenweergave met de naam \"{name}\"",
- "drafting_view.name_empty": "De naam mag niet leeg zijn",
+ "drafting_view.name_empty": "De naam mag niet leeg zijn. Typ een naam.",
  "drafting_view.stale": "Gereed, maar de weergave is niet vernieuwd: {e}",
  "drafting_view.delete_ask": "\"{name}\" en de {n} annotaties verwijderen?",
  "drafting_view.delete_yes": "Verwijderen",

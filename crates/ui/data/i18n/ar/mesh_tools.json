@@ -5,7 +5,7 @@
  "mesh_tools.tab.convert": "تحويل إلى عناصر",
  "mesh_tools.tab.edit": "تحرير الشبكات",
  "mesh_tools.all": "كل الفئات",
- "mesh_tools.this_level": "المنسوب الحالي فقط",
+ "mesh_tools.this_level": "المستوى الحالي فقط",
  "mesh_tools.shown": "عرض {n} من {total}",
  "mesh_tools.min_conf": "الثقة من",
  "mesh_tools.col.category": "الفئة",

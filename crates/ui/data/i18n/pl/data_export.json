@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "Nazwa układu współrzędnych",
  "data_export.info.crs_vertical": "Układ wysokościowy",
  "data_export.web.saved": "Pobrano: {file}",
- "data_export.web.desktop": "Nie jest jeszcze dostępne w przeglądarce: użyj programu desktopowego"
+ "data_export.web.desktop": "Nie jest jeszcze dostępne w przeglądarce: użyj programu desktopowego",
+ "data_export.links_left": "Połączonych modeli nie ma w pliku: {names}",
+ "data_export.left.items": "Nie zapisano: {what}",
+ "data_export.left.rebar": "Niezapisane zestawy zbrojenia: {n}",
+ "data_export.left.cut": "Wycięcie niezapisane: {what}",
+ "data_export.left.open": "Bryła niezamknięta: {what}"
 }

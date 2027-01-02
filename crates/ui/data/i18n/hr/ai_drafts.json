@@ -10,7 +10,7 @@
  "ai.kept.discard_tip": "Premješta nacrt u mapu _archive pokraj projekta. Ništa se ne briše.",
  "ai.kept.discarded": "Zadržani nacrt premješten je u mapu _archive pokraj projekta.",
  "ai.kept.merge_opened": "Zadržani nacrt otvoren je u prozoru spajanja: provjerite ga ondje i primijenite kao jedan korak poništavanja.",
- "ai.kept.not_applied": "Nije primijenjen prije zatvaranja projekta.",
+ "ai.kept.not_applied": "Nije primijenjen prije zatvaranja projekta. Pitajte ponovno.",
  "ai.kept.request": "Zahtjev: {text}",
  "ai.kept.stopped": "Njegov je potez stao na: {what}.",
  "ai.kept.title": "Uz projekt je zadržan nacrt iz ranije sesije: stavki: {items}, izmjena: {elements}. {why}",

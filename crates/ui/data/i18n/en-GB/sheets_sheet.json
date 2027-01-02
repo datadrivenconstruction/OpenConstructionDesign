@@ -7,5 +7,15 @@
  "sheets.dup.none": "Open a sheet to duplicate it",
  "sheets.dup.copy": "copy",
  "cmd.view.sheet_duplicate.short": "Duplicate with views",
- "cmd.view.sheet_duplicate_title.short": "Duplicate title block"
+ "cmd.view.sheet_duplicate_title.short": "Duplicate title block",
+ "sheets.move.to": "Move to sheet",
+ "sheets.move.done": "Moved to sheet {number}",
+ "sheets.overlap": "Sheet {number}: no free room, it overlaps what is there",
+ "sheets.split.sheets": "Move to new sheets",
+ "sheets.rev.also": "Sheets with this revision that are renamed too: {n}",
+ "sheets.rev.renamed": "Revision renamed on {n} sheets. Undo if this revision has already gone out.",
+ "sheets.rev.left": "Unchanged, a later revision follows there: {sheets}.",
+ "sheets.rev.shared": "A cloud on a view shared with {sheets} keeps its mark: that sheet has its own revision with it.",
+ "sheets.print.markups": "Open markups",
+ "sheets.print.levels_missing": "No sheet has a plan of: {levels}"
 }

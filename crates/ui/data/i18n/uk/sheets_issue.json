@@ -82,7 +82,7 @@
  "sheets.paper.warn_off_frame_none": "\"{title}\": рамка аркуша обрізає вигляд при 1:{scale} на {paper}. Не вміщується в жодному масштабі й форматі зі списку",
  "sheets.paper.warn_off_stamp": "\"{title}\": основний напис перекриває вид при 1:{scale} на {paper}. У рамку вміщується при: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": основний напис перекриває вид при 1:{scale} на {paper}. Не вміщується в жодному масштабі й форматі зі списку",
- "sheets.paper.warn_heavy": "«{title}»: модель завелика для одного вигляду; об’єкти не показано або вони не закривають те, що за ними: {n}",
+ "sheets.paper.warn_heavy": "«{title}»: модель завелика для одного виду; об’єкти не показано або вони не закривають те, що за ними: {n}",
  "sheets.paper.warn_revisions": "Старіші ревізії не показано: {n}",
  "sheets.print.hint": "Поля: {number}, {name}",
  "sheets.print.progress": "{n} з {of}: {sheet}",
@@ -137,5 +137,7 @@
  "sheets.cloud.no_view": "Почніть хмару над видом, розміщеним на аркуші",
  "sheets.redline.few": "Для цієї позначки потрібно більше точок",
  "sheets.redline.hint": "Позначка: клацайте точки на аркуші, Enter чи подвійний клік розміщує її, Esc скасовує",
- "sheets.redline.need_text": "Спочатку введіть текст позначки у вікні питань"
+ "sheets.redline.need_text": "Спочатку введіть текст позначки у вікні питань",
+ "sheets.paper.warn_overlap": "«{title}»: види накреслено один поверх одного",
+ "sheets.paper.warn_simpler": "«{title}»: дуже велика модель; спрощено накреслено компонентів: {n}"
 }

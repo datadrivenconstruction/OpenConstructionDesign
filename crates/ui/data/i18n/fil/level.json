@@ -6,9 +6,10 @@
  "level.err_edit": "Hindi nabago ang level: {e}",
  "level.edited": "Nabago ang level na \"{name}\"",
  "level.edited_stale": "Nabago ang level na \"{name}\", hindi na-refresh ang view: {e}",
- "level.last": "Hindi maaaring burahin ang huling level",
+ "level.last": "Hindi maaaring burahin ang huling level. Magdagdag muna ng isa pang antas.",
  "level.deleted": "Nabura ang level",
  "level.not_empty": "Hindi walang laman ang level: burahin muna ang mga elemento nito",
  "level.err_delete": "Hindi nabura ang level: {e}",
- "level.left_behind": "Hindi naiakma sa bagong taas ng palapag: {list}"
+ "level.left_behind": "Hindi naiakma sa bagong taas ng palapag: {list}",
+ "level.inserted": "Naisingit ang antas na \"{name}\"; mga antas na itinaas nang {h}: {n}"
 }

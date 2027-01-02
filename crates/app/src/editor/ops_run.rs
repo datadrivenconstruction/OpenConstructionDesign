@@ -11,6 +11,7 @@
 //! Tool builders (`wall_envelope`, `array_*_envelope`) emit the envelope a tool would run.
 //! The wall and arc wall tools commit through `run_ops`; the others keep their `run_op` closures for now.
 
+use crate::fault::Said as _;
 use super::{Cmd, Editor, Gesture};
 use ddc_geom::V2;
 use ddc_model::{Model, Spacing as ModelSpacing, Target, WallSpec};
@@ -25,9 +26,20 @@ use std::sync::{Arc, OnceLock};
 /// `loss` and `journal_seq`).
 pub type OpsReceipt = ddc_model::Receipt;
 
+/// Asked once the envelope is written; its error takes the write back.
+pub type Check<'a> = &'a mut dyn FnMut(&Model) -> Result<(), ddc_model::Error>;
+
 /// The seam to the model's envelope lowering.
 pub trait EnvelopeExec: Send + Sync {
     fn apply(&self, m: &mut Model, env: &Envelope) -> Result<OpsReceipt, ddc_model::Error>;
+
+    /// [`Self::apply`] with `check` before the write counts; the editor takes back what an
+    /// executor without a transaction of its own leaves behind an error.
+    fn apply_if(&self, m: &mut Model, env: &Envelope, check: Check<'_>) -> Result<OpsReceipt, ddc_model::Error> {
+        let r = self.apply(m, env)?;
+        check(&*m)?;
+        Ok(r)
+    }
 }
 
 /// Default until the model lowering is linked: refuses, the model stays as it is.
@@ -82,11 +94,17 @@ impl Editor {
     /// Apply an envelope as one undo step; redo replays the same envelope.
     /// On error the model, the undo and the redo stacks are unchanged.
     pub fn run_ops(&mut self, env: Envelope) -> Result<OpsReceipt, ddc_model::Error> {
+        self.run_ops_if(env, &mut |_| Ok(()))
+    }
+
+    /// [`Self::run_ops`] with a last word of `check` on what was written: its error leaves the
+    /// model, both stacks and a running script recording as they were.
+    pub fn run_ops_if(&mut self, env: Envelope, check: Check<'_>) -> Result<OpsReceipt, ddc_model::Error> {
         let env = Arc::new(self.frozen(env)?);
         let dups = crate::room_watch::snapshot(&self.model);
         ddc_model::take_loose_railings();
         ddc_model::take_left_open();
-        let (receipt, n) = self.exec_ops(&env)?;
+        let (receipt, n) = exec_on(&mut self.model, &env, check)?;
         if n == 0 {
             // nothing written: an undo step here would undo an earlier edit
             self.status = Some(crate::tr("edst.no_changes", &[]));
@@ -98,7 +116,7 @@ impl Editor {
         self.reload()?;
         crate::room_watch::note(&mut self.status, &self.model, &dups);
         self.loose_rails = crate::status::Kept::new(ddc_model::take_loose_railings().len());
-        self.corner_note = crate::status::left_open_text(&ddc_model::take_left_open()).map(|t| (t, false));
+        self.note_corners(&ddc_model::take_left_open());
         self.settle_status();
         Ok(receipt)
     }
@@ -113,7 +131,7 @@ impl Editor {
         let mut scratch = Scratch::of(&self.model)?;
         let m = scratch.model();
         let shead = m.change_head();
-        let (receipt, _) = exec_on(m, &env)?;
+        let (receipt, _) = exec_on(m, &env, &mut |_| Ok(()))?;
         let ch = m.changes_since(shead);
         let mut touched: BTreeSet<String> = ch.rows.keys().cloned().collect();
         if ch.all {
@@ -145,7 +163,7 @@ impl Editor {
 
     /// Redo of `Cmd::Ops`: the same envelope on the same base.
     pub(super) fn replay_ops(&mut self, env: &Arc<Envelope>) -> Result<Cmd, ddc_model::Error> {
-        let (_, n) = self.exec_ops(env)?;
+        let (_, n) = exec_on(&mut self.model, env, &mut |_| Ok(()))?;
         self.reload()?;
         Ok(Cmd::Ops(env.clone(), n))
     }
@@ -160,48 +178,32 @@ impl Editor {
             .map_err(|r| ddc_model::Error::Invalid(r.to_string()))
     }
 
-    /// Run the executor and count its journal entries; an error leaves no entry behind.
-    fn exec_ops(&mut self, env: &Envelope) -> Result<(OpsReceipt, u32), ddc_model::Error> {
-        exec_on(&mut self.model, env)
-    }
-
     /// Envelope of the wall tool for straight segments of the current type, level and height.
     pub fn wall_envelope(&self, segs: &[(V2, V2)]) -> Option<Envelope> {
-        self.tool_walls_envelope(segs, &[])
+        self.tool_walls_envelope(segs, &[], &[])
     }
 
     /// Envelope of the arc wall tool: one wall a->b with a non-zero `bulge` field.
     pub fn arc_wall_envelope(&self, a: V2, b: V2, bulge: f64) -> Option<Envelope> {
-        self.tool_walls_envelope(&[(a, b)], &[bulge])
+        self.tool_walls_envelope(&[(a, b)], &[self.drawn_bulge(bulge)], &[])
     }
 
-    fn tool_walls_envelope(&self, segs: &[(V2, V2)], bulges: &[f64]) -> Option<Envelope> {
-        let t = self.current_type()?;
-        let specs: Vec<WallSpec> = segs
-            .iter()
-            .map(|(a, b)| WallSpec {
-                a: (a.x, a.y),
-                b: (b.x, b.y),
-                level: self.level,
-                base_offset: 0.0,
-                height: self.height,
-                wall_type: t.id,
-                offset0: self.wall_line.offset0(t.thickness(), self.wall_offset),
-            })
-            .collect();
-        let z = self.elevation;
-        walls_envelope(&specs, bulges, |_| z)
+    /// Bulge of an arc wall as it is written: a turned wall runs from its end to its start.
+    pub(super) fn drawn_bulge(&self, bulge: f64) -> f64 {
+        if self.tool.flip { -bulge } else { bulge }
+    }
+
+    pub(super) fn tool_walls_envelope(&self, segs: &[(V2, V2)], bulges: &[f64], looks: &[crate::wall_tool::Look]) -> Option<Envelope> {
+        walls_envelope(&self.drawn_specs(segs, looks)?, bulges, |l| self.elevation_of(l))
     }
 
     /// Arc wall of the current type through `run_ops` (actor User, one journal entry);
     /// `Cmd::Add` only when the envelope is refused, with the reason in the status.
     pub fn commit_arc_wall(&mut self, a: V2, b: V2, bulge: f64) {
-        let Some(t) = self.current_type() else {
+        let Some(specs) = self.drawn_specs(&[(a, b)], &[]) else {
             self.status = Some(crate::tr("edst.no_wall_type", &[]));
             return;
         };
-        let wall_type = t.id;
-        let t_thick = Some(t.thickness());
         let mut refused = None;
         if let Some(env) = self.arc_wall_envelope(a, b, bulge) {
             let steps = self.undo.len();
@@ -213,25 +215,13 @@ impl Editor {
                 // the step is recorded and only the reload failed: a fallback would add twice
                 Err(e) if self.undo.len() > steps => {
                     self.status =
-                        Some(crate::tr("edst.wall_not_built", &[("e", &e.to_string())]));
+                        Some(crate::tr("edst.wall_not_built", &[("e", &e.in_words())]));
                     return;
                 }
                 Err(e) => refused = Some(e.to_string()),
             }
         }
-        let off0 = t_thick.and_then(|t| self.wall_line.offset0(t, self.wall_offset));
-        let g = Gesture {
-            bulges: vec![bulge],
-            specs: vec![WallSpec {
-                a: (a.x, a.y),
-                b: (b.x, b.y),
-                level: self.level,
-                base_offset: 0.0,
-                height: self.height,
-                wall_type,
-                offset0: off0,
-            }],
-        };
+        let g = Gesture { bulges: vec![self.drawn_bulge(bulge)], specs };
         match self.apply_add(&g) {
             Ok(ids) => {
                 self.status = Some(match &refused {
@@ -243,7 +233,7 @@ impl Editor {
                 self.push(Cmd::Add(g, ids));
             }
             Err(e) => {
-                self.status = Some(crate::tr("edst.wall_not_built", &[("e", &e.to_string())]))
+                self.status = Some(crate::tr("edst.wall_not_built", &[("e", &e.in_words())]))
             }
         }
     }
@@ -251,20 +241,26 @@ impl Editor {
     /// Envelope of the spline wall tool: one wall from the first to the last point with the
     /// points between as `through`, of the current type, level and height.
     pub fn spline_wall_envelope(&self, pts: &[V2]) -> Option<Envelope> {
-        let t = self.current_type()?;
-        let (a, b) = (pts.first()?, pts.last()?);
-        let z = self.elevation;
-        let mid: Vec<[f64; 2]> = pts[1..pts.len() - 1].iter().map(|p| [p.x, p.y]).collect();
+        let w = self.drawn_specs(&[(*pts.first()?, *pts.last()?)], &[])?.pop()?;
+        let z = self.elevation_of(w.level) + w.base_offset;
+        let mut mid: Vec<[f64; 2]> = pts[1..pts.len() - 1].iter().map(|p| [p.x, p.y]).collect();
+        if self.tool.flip {
+            mid.reverse();
+        }
+        let mut fields = vec![Field::new("through", Value::plain(serde_json::json!(mid)))];
+        if let Some(o) = w.offset0 {
+            fields.push(Field::new("offset0", len_m(o)));
+        }
         let op = Op::Create {
             slot: 0,
             el: NewEl::Wall {
-                level: Ref::id(Cat::Level, self.level),
-                a: Place::At { p: P3::m(a.x, a.y, z) },
-                b: Place::At { p: P3::m(b.x, b.y, z) },
-                height: Len::m(self.height),
+                level: Ref::id(Cat::Level, w.level),
+                a: Place::At { p: P3::m(w.a.0, w.a.1, z) },
+                b: Place::At { p: P3::m(w.b.0, w.b.1, z) },
+                height: Len::m(w.height),
                 top: None,
-                ty: Some(Ref::id(Cat::WallType, t.id)),
-                fields: vec![Field::new("through", Value::plain(serde_json::json!(mid)))],
+                ty: Some(Ref::id(Cat::WallType, w.wall_type)),
+                fields,
             },
         };
         Some(envelope("spline wall", vec![op]))
@@ -279,14 +275,15 @@ impl Editor {
         };
         self.status = Some(match self.run_ops(env) {
             Ok(_) => crate::tr("spline.wt.added", &[]),
-            Err(e) => crate::tr("edst.wall_not_built", &[("e", &e.to_string())]),
+            Err(e) => crate::tr("edst.wall_not_built", &[("e", &e.in_words())]),
         });
     }
 }
 
-fn exec_on(m: &mut Model, env: &Envelope) -> Result<(OpsReceipt, u32), ddc_model::Error> {
+/// Runs the executor and counts its journal entries; an error leaves no entry behind.
+fn exec_on(m: &mut Model, env: &Envelope, check: Check<'_>) -> Result<(OpsReceipt, u32), ddc_model::Error> {
     let top = m.op_top()?;
-    match exec().apply(m, env) {
+    match exec().apply_if(m, env, check) {
         Ok(r) => {
             let n = m.journal_len_since(top)?;
             Ok((r, n))

@@ -4,7 +4,7 @@
  "level_ask.level.created": "“{name}” katı oluşturuldu",
  "level_ask.level.edited": "“{name}” katı değişti",
  "level_ask.level.edited_stale": "“{name}” katı değişti, görünüm yenilenmedi: {err}",
- "level_ask.level.last": "Son kat silinemez",
+ "level_ask.level.last": "Son kat silinemez. Önce başka bir kat ekleyin.",
  "level_ask.level.deleted": "Kat silindi",
  "level_ask.level.has": "Bu katta {n} öğe var ({kinds}). Hiçbir şey silinmedi.",
  "level_ask.level.title": "“{name}” katını sil",

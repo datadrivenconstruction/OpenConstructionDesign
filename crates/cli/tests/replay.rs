@@ -69,6 +69,10 @@ fn replay_applies_entries_and_reports_a_gap() {
     let got = levels(&into);
     assert!(got.contains(&"R1".to_string()) && got.contains(&"R2".to_string()), "{got:?}");
 
+    // the replayed steps are known as steps of a command, not of the editor
+    let steps = ddc_model::tool_steps::ToolSteps::of(&Model::open(i).unwrap()).unwrap();
+    assert!(!steps.is_empty() && !steps.own_top(), "{steps:?}");
+
     // a plain edit has no forward ops: replay stops there with exit 1
     a.add_level("R3", 6.0).unwrap();
     save(&a, &from);
@@ -83,4 +87,27 @@ fn replay_applies_entries_and_reports_a_gap() {
     assert_eq!(ddc(&["replay", f]).status.code(), Some(2));
     assert_eq!(ddc(&["replay", f, i, "--after", "x"]).status.code(), Some(2));
     let _ = std::fs::remove_dir_all(&d);
+}
+
+/// The setting of the project written into holds for its replay, unless the person says otherwise.
+#[test]
+fn replay_honours_the_setting_of_the_project() {
+    let d = dir("kinds");
+    let (from, into) = (d.join("from.ddc"), d.join("into.ddc"));
+    let b = Model::open(":memory:").unwrap();
+    b.set_ai_policy(ddc_model::access::KEY, "levels_grids").unwrap();
+    save(&b, &into);
+    let mut a = Model::open(":memory:").unwrap();
+    let base = a.op_top().unwrap().to_string();
+    a.apply_envelope(&level_env("R1", 0.0)).unwrap();
+    save(&a, &from);
+    let (f, i) = (from.to_str().unwrap(), into.to_str().unwrap());
+    let o = ddc(&["replay", f, i, "--after", &base, "--json"]);
+    let j: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(o.status.code(), Some(1), "{j}");
+    assert!(j["stop"]["reason"].as_str().unwrap().contains("What the AI assistant and agents may change"), "{j}");
+    assert!(!levels(&into).contains(&"R1".to_string()));
+    let o = ddc(&["replay", f, i, "--after", &base, "--ignore-ai-access", "--json"]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(levels(&into).contains(&"R1".to_string()));
 }

@@ -147,6 +147,12 @@ impl DimStyle {
         format!("{v:.d$}").replace('.', sep)
     }
 
+    /// The figure of an angle: two decimals without trailing zeros, on screen and on a sheet.
+    pub fn angle(&self, deg: f64, sep: &str) -> String {
+        let s = format!("{deg:.2}");
+        format!("{}°", s.trim_end_matches('0').trim_end_matches('.').replace('.', sep))
+    }
+
     fn check(&self) -> Result<(), Error> {
         let within = |v: f64, lo: f64, hi: f64| v.is_finite() && (lo..=hi).contains(&v);
         let ok = within(self.height_mm, 0.5, 50.0)

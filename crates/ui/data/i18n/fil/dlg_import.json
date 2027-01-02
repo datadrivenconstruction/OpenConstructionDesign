@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Path ng file",
- "dlg.imp.unsupported": "Hindi maaaring i-import ang mga .{ext} file",
+ "dlg.imp.unsupported": "Hindi maaaring i-import ang mga .{ext} file. Sinusuportahan: {list}. I-save ang file sa isa sa mga ito.",
  "dlg.imp.module_missing": "Para mabuksan ang {label} file, i-install ang module nito",
  "dlg.imp.module_untrusted": "Naka-install ang {label} module, pero hindi pa kumpirmado ang signature nito",
  "dlg.imp.ready": "Handa",

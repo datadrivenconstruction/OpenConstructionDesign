@@ -50,6 +50,7 @@
  "geom.top_reset": "已设置高度：斜面顶部已改为平面 — Ctrl+Z 可恢复",
  "geom.mesh_not_prism": "无法编辑高度：拉伸此形状会导致变形。请转为可编辑或使用网格工具。",
  "geom.make_editable": "转为可编辑",
+ "geom.from_shape": "此构件是现成的形体，没有类型或构造层尺寸。要更改尺寸，请选择“{cmd}”。",
  "geom.make_editable_tip": "当网格被可靠识别时添加原生图元；除非在转换窗口中选择了替换网格，否则网格保留。Ctrl+Z 可撤销。",
  "geom.converted": "已转换为可编辑图元 — Ctrl+Z 可撤销",
  "geom.no_fit": "未找到可靠匹配的原生图元：未作更改。请在转换窗口中检查。",

@@ -230,6 +230,42 @@ pub fn pack(anim: &[ElemAnim], tint: &[ElemTint]) -> Vec<f32> {
     out
 }
 
+/// Some elements stand out and all the others are pale. Elements are named by ranges, so numbers
+/// far beyond `MAX_ELEMS` work and the cost follows the marked set, not the scene.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Marked {
+    /// Look of the marked elements.
+    pub on: ElemTint,
+    /// Look and opacity of all the others.
+    pub rest: ElemTint,
+    pub rest_alpha: f32,
+    /// Element numbers [start, end), sorted and merged (`selset::merge_ranges`).
+    pub ranges: Vec<(u32, u32)>,
+}
+
+/// Flag of `Marked` in `sel_n.w`, above every element count (as in the shader).
+const MARKED: u32 = 0x0080_0000;
+/// Texels before the first range.
+const MARKED_FIRST: usize = 4;
+
+/// Texels of a marked set: the looks, then a range per texel in 16-bit halves, exact as floats.
+pub fn pack_marked(m: &Marked) -> Vec<f32> {
+    let n = m.ranges.len().min((ROW * ROW) as usize - MARKED_FIRST);
+    let rows = (MARKED_FIRST + n).div_ceil(ROW as usize);
+    let mut out = vec![0.0f32; rows * ROW as usize * 4];
+    for (at, t) in [(0, &m.rest), (4, &m.on)] {
+        out[at..at + 3].copy_from_slice(&t.rgb);
+        out[at + 3] = t.k;
+    }
+    out[8] = m.rest_alpha;
+    let half = |v: u32| [(v >> 16) as f32, (v & 0xFFFF) as f32];
+    for (r, to) in m.ranges.iter().zip(out[MARKED_FIRST * 4..].chunks_exact_mut(4)) {
+        to[..2].copy_from_slice(&half(r.0));
+        to[2..].copy_from_slice(&half(r.1));
+    }
+    out
+}
+
 /// Texture rows for `n` elements (at least one).
 pub fn rows_used(n: usize) -> u32 {
     (n.min(MAX_ELEMS) * 2).div_ceil(ROW as usize).max(1) as u32
@@ -247,6 +283,8 @@ pub type Pose = Option<std::sync::Arc<[ElemAnim]>>;
 #[derive(Default)]
 pub struct AnimState {
     count: u32,
+    /// `count` is the ranges of a marked set.
+    marked: bool,
     generation: u32,
     pending: Option<Vec<f32>>,
     shown: Pose,
@@ -257,20 +295,35 @@ impl AnimState {
     pub fn set(&mut self, frame: Option<(&[ElemAnim], &[ElemTint])>) {
         match frame {
             Some((a, t)) if !a.is_empty() => {
+                self.marked = false;
                 self.count = a.len().min(MAX_ELEMS) as u32;
                 self.pending = Some(pack(a, t));
                 self.shown = Some(a[..self.count as usize].into());
             }
             _ => {
-                if self.count == 0 {
+                if !self.on() {
                     return;
                 }
-                self.count = 0;
+                (self.count, self.marked) = (0, false);
                 self.pending = None;
                 self.shown = None;
             }
         }
         self.generation = self.generation.wrapping_add(1);
+    }
+
+    /// A marked set in place of a reveal frame; nothing moves, so shadows stay as they are.
+    pub fn mark(&mut self, m: &Marked) {
+        self.marked = true;
+        self.count = m.ranges.len().min((ROW * ROW) as usize - MARKED_FIRST) as u32;
+        self.pending = Some(pack_marked(m));
+        self.shown = None;
+        self.generation = self.generation.wrapping_add(1);
+    }
+
+    /// The shader reads the texture.
+    pub fn on(&self) -> bool {
+        self.count > 0 || self.marked
     }
 
     pub fn shown(&self) -> &Pose {
@@ -284,10 +337,10 @@ impl AnimState {
 
     /// Value of `sel_n.w`: element count and (high 8 bits) the change counter.
     pub fn tag(&self) -> u32 {
-        if self.count == 0 {
+        if !self.on() {
             0
         } else {
-            self.count | ((self.generation & 0xFF) << 24)
+            self.count | if self.marked { MARKED } else { 0 } | ((self.generation & 0xFF) << 24)
         }
     }
 }
@@ -334,7 +387,7 @@ impl AnimGpu {
         let rows = (data.len() / (ROW as usize * 4)) as u32;
         let grown = rows > self.rows;
         if grown {
-            self.rows = rows_alloc(self.state.count as usize);
+            self.rows = rows.next_power_of_two().min(ROW);
             (self.tex, self.view) = Self::texture(device, self.rows);
         }
         queue.write_texture(
@@ -463,6 +516,48 @@ mod tests {
         let e = tl.sample(5)[0];
         assert_eq!(e.offset, [1.0, 0.0, -1.0]);
         assert_eq!(e.alpha, 0.5);
+    }
+
+    fn marked(ranges: Vec<(u32, u32)>) -> Marked {
+        Marked {
+            on: ElemTint { rgb: [0.0, 0.2, 0.9], k: 0.75 },
+            rest: ElemTint { rgb: [1.0; 3], k: 0.6 },
+            rest_alpha: 0.5,
+            ranges,
+        }
+    }
+
+    #[test]
+    fn marked_ranges_of_high_numbers_survive_the_texture() {
+        // the shader's search over the packed texels
+        let has = |t: &[f32], n: usize, e: u32| {
+            let at = |k: usize| &t[(MARKED_FIRST + k) * 4..][..4];
+            let num = |hi: f32, lo: f32| ((hi as u32) << 16) | lo as u32;
+            let k = (0..n).take_while(|&k| num(at(k)[0], at(k)[1]) <= e).count();
+            k > 0 && e < num(at(k - 1)[2], at(k - 1)[3])
+        };
+        let ranges = vec![(3, 5), (0x4800_0001, 0x4800_0003), (0x5FFF_FFFF, 0x6000_0000), (0xFFFE_FFFF, 0xFFFF_0001)];
+        let t = pack_marked(&marked(ranges.clone()));
+        for (a, b) in ranges {
+            assert!(has(&t, 4, a) && has(&t, 4, b - 1), "{a:x}");
+            assert!(!has(&t, 4, a - 1) && !has(&t, 4, b), "{a:x}");
+        }
+        assert_eq!((t[3], t[7], t[8]), (0.6, 0.75, 0.5));
+    }
+
+    #[test]
+    fn a_marked_set_switches_on_and_off_even_without_ranges() {
+        let mut g = AnimState::default();
+        g.mark(&marked(vec![]));
+        assert!(g.on() && g.tag() & MARKED != 0 && g.shown().is_none());
+        let before = g.tag();
+        g.mark(&marked(vec![(1, 2)]));
+        assert_ne!(g.tag(), before);
+        assert_eq!(g.tag() & (MARKED - 1), 1);
+        g.set(None);
+        assert_eq!((g.on(), g.tag()), (false, 0));
+        g.set(Some((&[ElemAnim::REST; 2], &[])));
+        assert_eq!(g.tag() & COUNT_MASK, 2, "a reveal frame is no marked set");
     }
 
     #[test]

@@ -185,5 +185,7 @@
  "sch.partial_total": "{total} ({n} of {m})",
  "sch.partial_tip": "Partial total: only {n} of {m} rows have a value. No value: {rows}",
  "sch.group_fold": "Fold the group",
- "sch.group_unfold": "Unfold the group"
+ "sch.group_unfold": "Unfold the group",
+ "sch.f.empty_zero": "Counted as zero, no value in: {cols}",
+ "sch.f.empty_note": "Cells that count an empty value as zero: {n}"
 }

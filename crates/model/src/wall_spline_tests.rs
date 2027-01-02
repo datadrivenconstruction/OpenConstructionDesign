@@ -382,3 +382,35 @@ fn chords_become_one_spline_wall_with_their_openings_moved_by_curve_length() {
     let piece = m.spline_wall_pieces(id).unwrap()[0];
     assert!(m.spline_from_walls(&[piece], &s).is_err());
 }
+
+/// Lifted by 0.4 m the wall stands at 0.4 m, also after its next edit writes the pieces anew.
+#[test]
+fn a_spline_wall_lifted_in_place_stays_up_when_it_is_edited() {
+    let mut m = Model::open(":memory:").unwrap();
+    let (id, _) = s_wall(&mut m);
+    let bases = |m: &Model| -> (f64, f64, f64) {
+        let of = |what: &str| -> f64 {
+            m.sql().query_row(&format!("SELECT {what}(base_offset) FROM wall"), [], |r| r.get(0)).unwrap()
+        };
+        (m.spline_walls(None).unwrap()[0].1.base_offset, of("min"), of("max"))
+    };
+    let near = |got: (f64, f64, f64), z: f64| {
+        assert!([got.0, got.1, got.2].iter().all(|b| (b - z).abs() < 1e-9), "{got:?} against {z}");
+    };
+    let ts: Vec<crate::Target> = m.spline_wall_pieces(id).unwrap().into_iter().map(crate::Target::Wall).collect();
+    m.lift_elements(&ts, 0.4).unwrap();
+    near(bases(&m), 0.4);
+
+    let mut spec = m.spline_walls(None).unwrap().remove(0).1;
+    spec.height = 3.5;
+    m.update_spline_wall(id, &spec).unwrap();
+    near(bases(&m), 0.4);
+    m.undo().unwrap();
+    near(bases(&m), 0.4);
+    m.undo().unwrap();
+    near(bases(&m), 0.0);
+
+    // one piece alone would tear the chain
+    assert!(m.lift_elements(&ts[..1], 0.4).is_err());
+    near(bases(&m), 0.0);
+}

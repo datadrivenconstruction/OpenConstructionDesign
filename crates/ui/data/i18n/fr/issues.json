@@ -53,7 +53,7 @@
  "issues.issue.created": "Problème créé : {title}",
  "issues.issue.open": "Ouvert",
  "issues.issue.exists": "Ce problème est déjà enregistré sous le n° {id}.",
- "issues.issue.elems_gone": "Aucun des éléments liés n'existe dans ce modèle.",
+ "issues.issue.elems_gone": "Aucun des éléments liés n'existe dans ce modèle. Vérifiez qu'il s'agit du bon projet.",
  "issues.bcf.import_title": "Importer un BCF",
  "issues.bcf.export_title": "Exporter le BCF",
  "issues.bcf.imported": "{n} problèmes importés ({created} nouveaux, {updated} mis à jour). Éléments trouvés : {matched}, introuvables : {unmatched}.",

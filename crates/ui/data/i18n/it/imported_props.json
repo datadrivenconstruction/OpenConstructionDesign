@@ -19,6 +19,6 @@
  "imported_props.done": "{key} impostato su {n} elemento/i",
  "imported_props.err.name": "Il nome della proprietà è vuoto: nulla scritto",
  "imported_props.err.number": "“{text}” non è un numero finito: nulla scritto",
- "imported_props.err.locked": "Questo valore non può essere modificato qui",
+ "imported_props.err.locked": "Questo valore non può essere modificato qui. Modificarlo nel file di origine.",
  "imported_props.err.failed": "Proprietà non scritta: {error}"
 }

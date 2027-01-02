@@ -247,7 +247,7 @@ mod tests {
         // the first delete row belongs to the toolbar menu above the list menu
         let del = dup + dv[dup..].find("verb_row(ui, th, \"delete\"").unwrap();
         assert!(open < ren && ren < dup && dup < del);
-        assert!(sv.contains("Print::new(st.active)") && sv.contains("fn sheet_menu_verb"));
+        assert!(sv.contains("Print::opened(st.active") && sv.contains("fn sheet_menu_verb"));
     }
 
     /// Text x of every galley with this exact text in one frame.

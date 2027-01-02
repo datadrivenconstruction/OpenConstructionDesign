@@ -13,10 +13,10 @@ use rusqlite::{params, Connection};
 use super::super::{Ctx, P};
 use super::bins::Obstacles;
 use super::tag_types::Types;
-use super::{hand, host_info, hosts, insert, tag_rows, tag_size, Tag, TagCat, TagHost, TagSpec};
+use super::{hand, host_info, insert, paper_k, tag_rows, tag_size, Tag, TagCat, TagHost, TagSpec};
 use crate::ops::Inv;
 use crate::phases::ViewKey;
-use crate::{Error, LineClass, Model, ViewPrim};
+use crate::{AnnoView, Error, LineClass, Model, ViewPrim};
 
 /// `dim.level` of a tag that belongs to a saved section.
 pub(super) const NO_LEVEL: i64 = 0;
@@ -108,49 +108,51 @@ pub(crate) fn drop_view(db: &Connection, mut inv: Inv, view: i64) -> Result<Inv,
 }
 
 /// The first place clear of the other tags: the middle of the element, above, below, beside it,
-/// then rings further out. True: the tag stands off its element and needs a leader.
-fn place(spot: &Spot, (w, h): (f64, f64), obs: &Obstacles) -> (V2, (V2, V2), bool) {
+/// then rings further out. The flags: the tag stands off its element; it stands far from it.
+fn place(spot: &Spot, (w, h): (f64, f64), obs: &Obstacles) -> (V2, (V2, V2), bool, bool) {
     let (c, half, gap) = (spot.mid(), spot.half(), 0.15);
     let (up, side) = (half.y + h / 2.0 + gap, half.x + w / 2.0 + gap);
-    let mut cands = vec![(v2(0.0, 0.0), false)];
-    cands.extend([v2(0.0, up), v2(0.0, -up), v2(side, 0.0), v2(-side, 0.0)].map(|o| (o, true)));
+    let mut cands = vec![(v2(0.0, 0.0), false, false)];
+    cands.extend([v2(0.0, up), v2(0.0, -up), v2(side, 0.0), v2(-side, 0.0)].map(|o| (o, true, false)));
     let step = w.max(h) + 0.2;
     for k in 1..=6 {
         for j in 0..12 {
             let a = std::f64::consts::PI * j as f64 / 6.0;
-            cands.push((v2(a.sin(), a.cos()) * (step * (1.0 + 0.5 * k as f64)), true));
+            cands.push((v2(a.sin(), a.cos()) * (step * (1.0 + 0.5 * k as f64)), true, true));
         }
     }
     let rect = |o: V2| (c + o - v2(w / 2.0, h / 2.0), c + o + v2(w / 2.0, h / 2.0));
     let mut buf = vec![];
-    let free = cands.iter().find(|(o, _)| {
+    let free = cands.iter().find(|(o, ..)| {
         let (lo, hi) = rect(*o);
         obs.clear_of_tags(lo, hi, &mut buf)
     });
-    let (o, off) = free.copied().unwrap_or(cands[0]);
-    (o, rect(o), off)
+    let (o, off, far) = free.copied().unwrap_or(cands[0]);
+    (o, rect(o), off, far)
 }
 
 /// Where new tags of `new` stand in section `view`, whose drawing is `prims`; the tags `skip`
 /// are being placed again. A host the view does not show is an error.
 pub(super) fn plan(
-    db: &Connection,
+    m: &Model,
     view: i64,
     prims: &[ViewPrim],
     new: &[TagHost],
     leader: bool,
     skip: &BTreeSet<i64>,
 ) -> Result<Vec<TagSpec>, Error> {
+    let db = &m.db;
+    let k = paper_k(m, AnnoView::Section(view))?;
     let at = spots(db, prims)?;
-    let types = Types::load(db)?;
+    let mut types = Types::load(db)?;
     let own = ids_of(db, view)?;
+    let mut rows = tag_rows(db, Some(NO_LEVEL))?;
+    rows.retain(|r| own.contains(&r.0));
+    types.expect(rows.iter().map(|(id, s)| (*id, s.host)), new);
     let mut cx = Ctx { db, walls: BTreeMap::new() };
     let mut obs = Obstacles::new(vec![]);
     let mut again: BTreeMap<TagHost, i64> = BTreeMap::new();
-    for (id, s) in tag_rows(db, Some(NO_LEVEL))? {
-        if !own.contains(&id) {
-            continue;
-        }
+    for (id, s) in rows {
         if skip.contains(&id) {
             again.insert(s.host, id);
             continue;
@@ -158,8 +160,8 @@ pub(super) fn plan(
         if let (Some(mut i), Some(p)) = (host_info(&mut cx, s.host)?, at.get(&s.host)) {
             types.fill(&mut cx, s.host, types.of_tag(id), &mut i)?;
             let (w, h) = tag_size(i.cat, &i.text);
-            let c = p.mid() + v2(s.offset.0, s.offset.1);
-            obs.add_box((c - v2(w / 2.0, h / 2.0), c + v2(w / 2.0, h / 2.0)));
+            let (c, half) = (p.mid() + v2(s.offset.0, s.offset.1), v2(w, h) * (k / 2.0));
+            obs.add_box((c - half, c + half));
         }
     }
     let mut out = vec![];
@@ -171,9 +173,10 @@ pub(super) fn plan(
             None => types.default_of(i.cat),
         };
         types.fill(&mut cx, h, ty, &mut i)?;
-        let (o, b, off) = place(at.get(&h).ok_or_else(gone)?, tag_size(i.cat, &i.text), &obs);
+        let (tw, th) = tag_size(i.cat, &i.text);
+        let (o, b, off, far) = place(at.get(&h).ok_or_else(gone)?, (tw * k, th * k), &obs);
         obs.add_box(b);
-        out.push(TagSpec { level: NO_LEVEL, host: h, offset: (o.x, o.y), leader: leader || off });
+        out.push(TagSpec { level: NO_LEVEL, host: h, offset: (o.x, o.y), leader: leader || far || off && again.contains_key(&h) });
     }
     Ok(out)
 }
@@ -188,12 +191,15 @@ impl Model {
             return Ok(vec![]);
         }
         let at = spots(db, prims)?;
-        let types = Types::load(db)?;
+        let mut types = Types::load(db)?;
+        let mut rows = tag_rows(db, Some(NO_LEVEL))?;
+        rows.retain(|(id, s)| own.contains(id) && at.contains_key(&s.host));
+        types.expect(rows.iter().map(|(id, s)| (*id, s.host)), &[]);
         let extra = hand::extras(db, NO_LEVEL)?;
         let mut cx = Ctx { db, walls: BTreeMap::new() };
         let mut out = vec![];
-        for (id, spec) in tag_rows(db, Some(NO_LEVEL))? {
-            let Some(p) = at.get(&spec.host).filter(|_| own.contains(&id)) else { continue };
+        for (id, spec) in rows {
+            let Some(p) = at.get(&spec.host) else { continue };
             let Some(mut i) = host_info(&mut cx, spec.host)? else { continue };
             types.fill(&mut cx, spec.host, types.of_tag(id), &mut i)?;
             let a = p.mid();
@@ -233,12 +239,12 @@ impl Model {
     }
 
     /// Hosts of categories `cats` a view shows that have no tag in it: on a plan the elements of
-    /// its level, in a section what it cuts or sees. Elements hidden in the view are left out.
+    /// its level and the walls and openings of lower levels it cuts, in a section what it cuts or
+    /// sees. Elements hidden in the view are left out.
     pub fn untagged_in(&self, view: ViewKey, cats: &[TagCat]) -> Result<Vec<TagHost>, Error> {
         match view {
             ViewKey::Plan(level) => {
-                let have: BTreeSet<TagHost> = tag_rows(&self.db, Some(level))?.into_iter().map(|t| t.1.host).collect();
-                let new: Vec<TagHost> = hosts(&self.db, level, cats)?.into_iter().filter(|h| !have.contains(h)).collect();
+                let new = self.untagged(level, cats)?;
                 // the rule that hides elements works on drawn parts: one stands for each host
                 let mut parts: Vec<ViewPrim> = new
                     .iter()
@@ -285,19 +291,30 @@ impl Model {
     /// "Tag all" of one view ([`Model::untagged_in`]), without overlaps, in one operation.
     pub fn tag_all_in(&mut self, view: ViewKey, cats: &[TagCat], leader: bool) -> Result<Vec<i64>, Error> {
         match view {
-            ViewKey::Plan(level) => {
+            ViewKey::Plan(_) => {
                 let new = self.untagged_in(view, cats)?;
-                if new.is_empty() {
-                    return Ok(vec![]);
-                }
-                let specs = super::plan_tags(&self.db, level, &new, leader)?;
-                self.add_tags(&specs)
+                self.tag_hosts_in(view, &new, leader)
             }
             ViewKey::Section(id) => {
                 let prims = self.section_untagged(id)?;
                 let new = self.untagged_on(id, &prims, cats)?;
                 self.tag_on_section(id, &prims, &new, leader)
             }
+            ViewKey::ThreeD => Err(Error::Invalid("a 3D view takes no tags".into())),
+        }
+    }
+
+    /// Tags `hosts` in one view, clear of each other, in one operation.
+    pub fn tag_hosts_in(&mut self, view: ViewKey, hosts: &[TagHost], leader: bool) -> Result<Vec<i64>, Error> {
+        if hosts.is_empty() {
+            return Ok(vec![]);
+        }
+        match view {
+            ViewKey::Plan(level) => {
+                let specs = super::plan_tags(self, level, hosts, leader)?;
+                self.add_tags(&specs)
+            }
+            ViewKey::Section(id) => self.tag_in_section(id, hosts, leader),
             ViewKey::ThreeD => Err(Error::Invalid("a 3D view takes no tags".into())),
         }
     }
@@ -309,7 +326,7 @@ impl Model {
     }
 
     fn tag_on_section(&mut self, view: i64, prims: &[ViewPrim], hosts: &[TagHost], leader: bool) -> Result<Vec<i64>, Error> {
-        let specs = plan(&self.db, view, prims, hosts, leader, &BTreeSet::new())?;
+        let specs = plan(self, view, prims, hosts, leader, &BTreeSet::new())?;
         if specs.is_empty() {
             return Ok(vec![]);
         }

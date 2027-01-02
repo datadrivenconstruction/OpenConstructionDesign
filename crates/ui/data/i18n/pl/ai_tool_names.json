@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "Przygotowywanie zmiany reguły",
  "ai.tool.set_value_source": "Ustawianie źródła wartości",
  "ai.tool.set_view_crop": "Ustawianie kadrowania widoku",
+ "ai.tool.list_hidden": "Sprawdzam, co ukrywa widok",
+ "ai.tool.set_view_hidden": "Ukrywam elementy w widoku",
  "ai.tool.set_view_visibility": "Ustawianie widoczności w widoku",
  "ai.tool.site_context": "Przeglądanie otoczenia działki",
  "ai.tool.size_foundations": "Wymiarowanie fundamentów",

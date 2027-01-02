@@ -1,0 +1,4 @@
+# nothing selected, several families: the window asks which one
+run mgr.params
+frames 6
+shot picker.png

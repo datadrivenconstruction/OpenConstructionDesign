@@ -4,5 +4,13 @@
  "room_place.placed": "Rom plassert: {n}. Områder som allerede hadde rom: {m}. Åpne sløyfer hoppet over: {k}",
  "room_place.all_had": "Ingenting plassert: alle {m} lukkede områder har allerede et rom. Åpne sløyfer hoppet over: {k}",
  "room_place.none": "Ingenting plassert: etasjen har ingen lukkede veggområder",
- "room_place.none_open": "Ingenting plassert: etasjen har ingen lukkede veggområder. Åpne sløyfer hoppet over: {k}"
+ "room_place.none_open": "Ingenting plassert: etasjen har ingen lukkede veggområder. Åpne sløyfer hoppet over: {k}",
+ "room_number.along": "Nummerer langs en bane",
+ "room_number.hint": "Klikk på rommene i rekkefølge, og trykk Enter",
+ "room_number.done": "Nummererte rom: {n}",
+ "room_number.none": "Banen går ikke inn i noe rom",
+ "room_number.first": "Det første nummeret må slutte med siffer, f.eks. A-01.",
+ "room_number.per_level": "Unikt per etasje",
+ "room.close_gap": "Lukk åpningen",
+ "room.close_gap_tip": "Legger til en romskillelinje her"
 }

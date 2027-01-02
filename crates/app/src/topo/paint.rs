@@ -77,7 +77,7 @@ fn build_item(m: &Model, id: i64, name: String, interval: f64, major: u32) -> It
     let b = match m.topo_built_shared(id) {
         Ok(b) => b,
         Err(e) => {
-            it.error = Some(e.to_string());
+            it.error = Some(crate::said(&e));
             return it;
         }
     };
@@ -292,7 +292,7 @@ pub fn paint(
         p.circle_filled(b, 4.0, t.accent);
     }
     // tool rubber band
-    if let Some(tool) = s.tool.filter(|k| *k != Tool::Edit) {
+    if let Some(tool) = s.tool.filter(|k| !matches!(k, Tool::Edit | Tool::Survey)) {
         let st = Stroke::new(1.4, t.accent);
         let mut pts: Vec<Pos2> = s.pts.iter().map(|q| to_s(q.0)).collect();
         if let Some(cur) = s.cur {
@@ -319,6 +319,7 @@ pub fn paint(
             }
         }
     }
+    super::survey::paint(p, &s.survey, t, to_s);
     if !c.items.is_empty() || c.north != 0.0 {
         north_arrow(p, rect, c.north, &north_txt, t);
     }

@@ -300,7 +300,8 @@ pub fn parse_shape(t: &str, mode: Thickness) -> Result<SlabShape, Error> {
     Ok(s)
 }
 
-pub(crate) fn profile_text(p: &ElevationProfile) -> String {
+/// The outline as `wall_profile` holds it: one line `u z u z …` per ring.
+pub fn profile_text(p: &ElevationProfile) -> String {
     std::iter::once(&p.outer)
         .chain(&p.holes)
         .map(|r| {
@@ -313,7 +314,19 @@ pub(crate) fn profile_text(p: &ElevationProfile) -> String {
         .join("\n")
 }
 
-pub(crate) fn parse_profile(t: &str) -> Result<ElevationProfile, Error> {
+/// Puts the drawn outline an import read on wall `id`, its top with it; None takes one off.
+pub fn put_wall_outline(db: &Connection, wall: i64, text: Option<&str>) -> Result<(), Error> {
+    db.execute("DELETE FROM wall_profile WHERE wall=?1", [wall])?;
+    let Some(t) = text else { return Ok(()) };
+    db.execute("INSERT INTO wall_profile(wall, data) VALUES (?1, ?2)", params![wall, t])?;
+    match crate::cuts::sync_wall(db, wall, false) {
+        // the wall stays as it was, as in a recompute
+        Err(Error::Invalid(_)) => Ok(()),
+        r => r,
+    }
+}
+
+pub fn parse_profile(t: &str) -> Result<ElevationProfile, Error> {
     let mut rings = vec![];
     for line in t.lines().filter(|l| !l.trim().is_empty()) {
         let v = nums(line)?;
@@ -570,7 +583,9 @@ impl Model {
                 shape_text(s),
             )
         });
-        self.op("slab_shape", |db| {
+        // what is joined to the devices on the slab follows them
+        let hung = self.hung_on(crate::Target::Slab(id))?;
+        self.keep_joined("slab_shape", &hung, |m| m.op("slab_shape", |db| {
             if !exists(db, "slab", id)? {
                 return invalid(format!("no such slab {id}"));
             }
@@ -588,7 +603,7 @@ impl Model {
                 )?;
             }
             Ok(((), id, inv))
-        })
+        }))
     }
 
     pub fn slab_shape(&self, id: i64) -> Result<Option<SlabShape>, Error> {
@@ -659,6 +674,10 @@ impl Model {
             if !p.holes.is_empty() {
                 return invalid(format!("wall {wall} profile: holes go as wall openings"));
             }
+            let bulge: f64 = self.db.query_row("SELECT bulge FROM wall WHERE id=?1", [wall], |r| r.get(0))?;
+            if bulge != 0.0 && !p.voids().is_empty() {
+                return Err(crate::FieldErr::CurvedNiche.into());
+            }
         }
         let text = p.map(profile_text);
         self.op("wall_profile", |db| {
@@ -686,6 +705,14 @@ impl Model {
             crate::cuts::sync_wall(db, wall, had)?;
             Ok(((), wall, inv))
         })
+    }
+
+    /// The niche and hole rings (u, z) of a straight wall, and whether its drawn outline alone
+    /// gives its elevation.
+    pub fn wall_voids(&self, wall: i64) -> Result<(Vec<Vec<(f64, f64)>>, bool), Error> {
+        let rings = crate::cuts::void_rings(&self.db, wall)?;
+        let alone = !rings.is_empty() && crate::cuts::outline_alone(&self.db, wall)?;
+        Ok((rings, alone))
     }
 
     pub fn wall_profile(&self, wall: i64) -> Result<Option<ElevationProfile>, Error> {

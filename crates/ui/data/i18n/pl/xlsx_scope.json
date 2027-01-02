@@ -17,7 +17,7 @@
  "xlsx_scope.cat_grids": "siatki",
  "xlsx_scope.nothing_selected": "Nic nie jest zaznaczone: najpierw zaznacz elementy lub wybierz inny zakres.",
  "xlsx_scope.no_categories": "Zaznacz co najmniej jedną kategorię.",
- "xlsx_scope.no_level": "Nie znaleziono aktywnego poziomu.",
+ "xlsx_scope.no_level": "Nie znaleziono aktywnego poziomu. Wybierz poziom i wyeksportuj ponownie.",
  "xlsx_scope.export": "Eksportuj",
  "xlsx_scope.preview_scope": "Eksportowany zakres: {scope}. Elementy poza nim nigdy nie są zmieniane ani usuwane."
 }

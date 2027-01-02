@@ -43,6 +43,23 @@ pub fn tag_rgb(rgb: [u8; 3], translucent: bool) -> u32 {
     TAG_RGB | c | if translucent { TAG_TRANSLUCENT } else { 0 }
 }
 
+/// With `TAG_RGB | TAG_TRANSLUCENT`: a material's own transparency. The step 0..7 is in the low
+/// bit of each colour channel; the shader reads it (`glass_pane`).
+pub const TAG_SEE_STEP: u32 = 0x1000_0000;
+
+/// A see-through face of colour `rgb` with the opacity (0 clear, 1 solid) in eight steps.
+pub fn tag_see(rgb: [u8; 3], opacity: f32) -> u32 {
+    let s = ((opacity - 0.1) / 0.12).round().clamp(0.0, 7.0) as u8;
+    let c = [(rgb[0] & 0xFE) | (s >> 2 & 1), (rgb[1] & 0xFE) | (s >> 1 & 1), (rgb[2] & 0xFE) | (s & 1)];
+    tag_rgb(c, true) | TAG_SEE_STEP
+}
+
+/// The opacity of a [`tag_see`] face; `None` for any other tag.
+pub fn see_opacity(tag: u32) -> Option<f32> {
+    let s = (tag >> 14 & 4) | (tag >> 7 & 2) | (tag & 1);
+    (tag & 0xF000_0000 == TAG_RGB | TAG_TRANSLUCENT | TAG_SEE_STEP).then(|| 0.1 + 0.12 * s as f32)
+}
+
 /// Foliage: a colour tag (`TAG_RGB`) with this bit is leaves, lit as a soft translucent mass in
 /// the realistic style. The bit alone is the section fill (`style::TAG_CAP`), so it never comes
 /// without `TAG_RGB` here.
@@ -73,7 +90,7 @@ pub fn is_card(tag: u32) -> bool {
 
 /// The face is drawn with blending (glass, semi-transparent shells).
 pub fn is_translucent(tag: u32) -> bool {
-    tag == TAG_GLASS || tag & 0xE000_0000 == TAG_RGB | TAG_TRANSLUCENT
+    tag & !crate::renderer::CAT_MASK == TAG_GLASS || tag & 0xE000_0000 == TAG_RGB | TAG_TRANSLUCENT
 }
 
 #[derive(Clone, Debug, Default)]
@@ -586,6 +603,7 @@ mod foliage_tests {
         assert!(!is_foliage(crate::style::cap_tag([0x54, 0x80, 0x3A])));
         // the category bits the renderer adds do not change what it is
         assert!(is_foliage(crate::renderer::with_cat(t, 5)));
+        assert!(is_translucent(crate::renderer::with_cat(TAG_GLASS, 11)));
     }
 
     /// The realistic style lights foliage on its own path: wrapped, translucent, no sun highlight.

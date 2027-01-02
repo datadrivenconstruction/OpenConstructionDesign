@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "量至上方标高 {name}。",
  "level_props.level.plan_sheet": "创建平面图图纸",
  "level_props.level.plan_sheet_tip": "将新标高的平面图放到单独的图纸上。撤销一次即可同时移除两者。",
+ "level_props.level.copy": "复制 {name} 上的内容",
  "level_props.sheets.pick": "请至少选择一个标高"
 }

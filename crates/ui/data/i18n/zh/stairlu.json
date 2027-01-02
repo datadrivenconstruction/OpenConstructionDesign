@@ -8,5 +8,6 @@
  "tool.stair.flights": "{n} 个踢面（共 {m}）",
  "tool.stair.err_split": "每跑至少需要 2 个踢面：第一跑有 {n}（共 {m}）",
  "tool.stair.err_comfort": "踢面和踏面不满足舒适度规则（2R + T）",
- "tool.stair.err_input": "楼梯尺寸超出范围：请检查宽度、高度和平台"
+ "tool.stair.err_input": "楼梯尺寸超出范围：请检查宽度、高度和平台",
+ "tool.stair.no_well": "上层楼板未能开洞，请手动开洞（{why}）。"
 }

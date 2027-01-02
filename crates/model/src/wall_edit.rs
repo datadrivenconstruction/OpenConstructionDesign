@@ -157,7 +157,8 @@ pub fn put_layer_roles(
 /// takes no cuts, so it neither runs over a lower wall at a corner nor is run over.
 pub(crate) fn join_prefs(db: &Connection, ids: &[i64]) -> Result<Vec<JoinPrefs>, Error> {
     let mut out = vec![[None, None]; ids.len()];
-    let mut odd: HashSet<i64> = crate::walls::leaning_ids(db)?.into_iter().collect();
+    let (lo, hi) = ids.iter().fold((i64::MAX, i64::MIN), |m, &id| (m.0.min(id), m.1.max(id)));
+    let mut odd: HashSet<i64> = crate::walls::leaning_ids(db, lo, hi)?.into_iter().collect();
     if has_table(db, "wall_stack")? {
         let mut st = db.prepare_cached("SELECT wall FROM wall_stack")?;
         for w in st.query_map([], |r| r.get(0))? {
@@ -238,6 +239,14 @@ pub(crate) fn curtain_edit_db(db: &Connection, cw: i64) -> Result<Option<Curtain
     s.map(|s| parse_curtain(&s)).transpose()
 }
 
+/// Writes the edit state of a curtain wall; the returned inverse restores what was there.
+pub(crate) fn put_curtain_edit(db: &Connection, cw: i64, e: &CurtainEdit) -> Result<Inv, Error> {
+    ensure(db)?;
+    let inv = inv_row(db, "curtain_edit", "cw=?1", &[Value::Integer(cw)])?;
+    db.execute("INSERT OR REPLACE INTO curtain_edit(cw,state) VALUES (?1,?2)", params![cw, curtain_text(e)])?;
+    Ok(inv)
+}
+
 /// Wall deletion: its joints, profiles and stacked type go with it (undo restores them).
 pub(crate) fn drop_wall(db: &Connection, mut inv: Inv, wall: i64) -> Result<Inv, Error> {
     for t in ["wall_join", "wall_sweep", "wall_stack"] {
@@ -313,6 +322,9 @@ pub(crate) struct WallQ<'a> {
     pub free_ends: usize,
 }
 
+/// Position of the first tier row of a stacked wall in `wall_qty`.
+pub(crate) const TIER_POS: i64 = 3000;
+
 pub(crate) type QtyRow = (i64, i64, String, f64, f64);
 
 /// What `adjust_rows` reads once for the walls of one build.
@@ -358,7 +370,7 @@ pub(crate) fn adjust_rows(db: &Connection, read: &mut Dressing, w: &WallQ, rows:
                 .sum();
             rows.push((
                 w.id,
-                3000 + k as i64,
+                TIER_POS + k as i64,
                 format!("stack:{name}"),
                 t.thickness * w.len,
                 (t.thickness * (w.len * band - cut)).max(0.0),
@@ -1307,13 +1319,8 @@ impl Model {
 
     pub fn save_curtain_edit(&mut self, cw: i64, e: &CurtainEdit) -> Result<(), Error> {
         self.op("curtain_panel", |db| {
-            ensure(db)?;
-            let inv = inv_row(db, "curtain_edit", "cw=?1", &[Value::Integer(cw)])?;
-            db.execute(
-                "INSERT OR REPLACE INTO curtain_edit(cw,state) VALUES (?1,?2)",
-                params![cw, curtain_text(e)],
-            )?;
-            Ok(((), cw, inv))
+            let names = crate::curtain::renumber_panels(db, cw, e)?;
+            Ok(((), cw, put_curtain_edit(db, cw, e)?.then(names)))
         })
     }
 

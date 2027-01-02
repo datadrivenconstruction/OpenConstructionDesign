@@ -92,7 +92,7 @@ pub enum Spacing {
 /// Boundary for trim/extend.
 #[derive(Clone, Copy, Debug)]
 pub enum Reference {
-    /// Axis of a straight wall.
+    /// Axis of a wall.
     Wall(i64),
     Line(P, P),
 }
@@ -305,7 +305,7 @@ fn intersect(p: P, u: P, q: P, w: P) -> Option<P> {
 }
 
 /// All tables that may change; new rows are undone via the rowid watermark.
-const TABLES: [&str; 46] = [
+const TABLES: [&str; 50] = [
     "wall",
     "opening",
     "curtain_wall",
@@ -330,6 +330,10 @@ const TABLES: [&str; 46] = [
     "roof",
     "roof_vertex",
     "skylight",
+    "sweep",
+    "soffit",
+    "roof_taper",
+    "roof_drain",
     "shaft",
     "shaft_vertex",
     "grid",
@@ -395,6 +399,13 @@ fn exists(db: &Connection, table: &str, id: i64) -> Result<bool, Error> {
         [id],
         |r| r.get::<_, i64>(0),
     )? > 0)
+}
+
+impl Target {
+    /// The table and the row of the element.
+    pub fn row(self) -> (&'static str, i64) {
+        table_of(self)
+    }
 }
 
 pub(crate) fn table_of(t: Target) -> (&'static str, i64) {
@@ -478,9 +489,11 @@ pub(crate) fn turn_members(
     xf: &Xf,
 ) -> Result<(), Error> {
     let mut ts = vec![];
+    let all: HashSet<(&str, i64)> = ms.iter().map(|m| (m.0.as_str(), m.1)).collect();
     for (k, id) in ms {
         match target_in(k, *id) {
             Some(t) => ts.push(t),
+            None if crate::groups::rides(db, &all, k, *id) || crate::group_parts::is_part(k) => {}
             None => {
                 return Err(Error::Invalid(format!(
                     "group: {k} members cannot be rotated or mirrored"
@@ -542,8 +555,13 @@ fn dup_rows(
     Ok(out)
 }
 
+/// Copies what element `old` of `table` keeps beside its row (values, variant, bars) to `new`.
+pub(crate) fn copy_beside(db: &Connection, s: &mut Snapshots, table: &str, old: i64, new: i64) -> Result<(), Error> {
+    carry::copy(db, s, table, old, new)
+}
+
 /// Component that fills the opening.
-fn fill_of(db: &Connection, opening: i64) -> Result<Option<i64>, Error> {
+pub(crate) fn fill_of(db: &Connection, opening: i64) -> Result<Option<i64>, Error> {
     let sql = "SELECT l.comp FROM opening_comp l JOIN comp c ON c.id=l.comp WHERE l.opening=?1";
     Ok(db.query_row(sql, [opening], |r| r.get(0)).optional()?)
 }
@@ -557,6 +575,9 @@ fn save(db: &Connection, s: &mut Snapshots, t: Target) -> Result<(), Error> {
             s.save(db, "opening", "wall", i)?;
             s.save(db, "comp", "host_wall", i)?;
             s.save(db, "wall_profile", "wall", i)?;
+            if crate::wall_edit::has_table(db, "wall_sweep")? {
+                s.save(db, "wall_sweep", "wall", i)?;
+            }
         }
         Target::Opening(i) => {
             if let Some(c) = fill_of(db, i)? {
@@ -564,7 +585,15 @@ fn save(db: &Connection, s: &mut Snapshots, t: Target) -> Result<(), Error> {
             }
         }
         Target::Curtain(i) => s.save(db, "curtain_panel", "cw", i)?,
-        Target::Slab(i) => s.save(db, "slab_vertex", "slab", i)?,
+        Target::Slab(i) => {
+            s.save(db, "slab_vertex", "slab", i)?;
+            s.save(db, "roof_taper", "slab", i)?;
+            let q = "SELECT id FROM roof_taper WHERE slab=?1";
+            let tapers: Vec<i64> = db.prepare_cached(q)?.query_map([i], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            for t in tapers {
+                s.save(db, "roof_drain", "taper", t)?;
+            }
+        }
         Target::Solid(i) => s.save(db, "solid_host", "solid", i)?,
         Target::Ceiling(i) => {
             s.save(db, "ceiling_vertex", "ceiling", i)?;
@@ -607,6 +636,7 @@ struct Remap {
     openings: HashMap<i64, i64>,
     cols: HashMap<i64, i64>,
     beams: HashMap<i64, i64>,
+    grids: HashMap<i64, i64>,
     /// Copied opening -> copy of the component that fills it.
     fills: HashMap<i64, i64>,
     /// Elements whose edges carry railings: (table, id).
@@ -713,6 +743,17 @@ fn with_parts(db: &Connection, ts: &[Target]) -> Result<Vec<Target>, Error> {
     Ok(ts.iter().copied().filter(|t| mass(t).is_none()).chain(parts.into_iter().map(Target::Mass)).collect())
 }
 
+/// What of `ts` can end a wall from above, as the roof rule names it.
+fn roofs_of(ts: &[Target]) -> Vec<i64> {
+    ts.iter()
+        .filter_map(|t| match t {
+            Target::Roof(r) => Some(*r),
+            Target::Slab(s) => Some(crate::roof_auto::slab_roof(*s)),
+            _ => None,
+        })
+        .collect()
+}
+
 /// Processing order: hosts before dimensions, so dimensions see the new ids.
 fn ordered(ts: &[Target]) -> Vec<Target> {
     let rank = |t: &Target| match t {
@@ -760,8 +801,57 @@ pub(crate) fn openings_clear(db: &Connection, ts: &[Target], before: &[(i64, i64
     }
 }
 
+/// How far opening `id` stands above the top of its wall, metres; zero or less under it.
+pub(crate) fn head_above(db: &Connection, id: i64) -> Result<(i64, f64), Error> {
+    let (wall, o) = db.query_row("SELECT wall,along,width,sill,height,kind FROM opening WHERE id=?1", [id], |r| {
+        let (along, width, sill) = (r.get(1)?, r.get(2)?, r.get(3)?);
+        Ok((r.get::<_, i64>(0)?, crate::OpeningSpec { along, width, sill, height: r.get(4)?, kind: r.get(5)? }))
+    })?;
+    Ok((wall, crate::opening_gaps::above_top(db, wall, &o)?))
+}
+
+/// Openings that took a new place in their wall, with how far each stood above its top before: a
+/// roof that cut the wall makes way for them, any other top refuses what now stands further above.
+fn tops_clear(db: &Connection, s: &mut Snapshots, ids: &[(i64, f64)]) -> Result<(), Error> {
+    s.push_first(crate::roof_auto::sync_openings(db, Default::default(), ids.iter().map(|o| o.0), None)?);
+    for (id, was) in ids {
+        let (wall, over) = head_above(db, *id)?;
+        if over > was.max(0.0) + 1e-6 {
+            return Err(Error::OpeningOutsideHost { kind: "wall", host: wall });
+        }
+    }
+    Ok(())
+}
+
+/// The copies `out`, once all of them are in place: their openings lie on no other one and under
+/// the top of the wall. Openings copied with their wall are not in `out`.
+pub(crate) fn copies_clear(db: &Connection, s: &mut Snapshots, out: &[Target]) -> Result<(), Error> {
+    openings_clear(db, out, &[])?;
+    let ids: Vec<(i64, f64)> =
+        out.iter().filter_map(|t| if let Target::Opening(o) = t { Some((*o, 0.0)) } else { None }).collect();
+    tops_clear(db, s, &ids)
+}
+
+/// `ts` with the railings that follow one of its stairs, ramps or floors.
+fn with_railings(db: &Connection, ts: &[Target]) -> Result<Vec<Target>, Error> {
+    let mut seen: HashSet<Target> = ts.iter().copied().collect();
+    let mut all = ts.to_vec();
+    for t in ts {
+        let (table, id) = table_of(*t);
+        if crate::edge_host::host_kind(table).is_none() {
+            continue;
+        }
+        for r in crate::edge_host::hosted_on(db, table, id)? {
+            if seen.insert(Target::Railing(r)) {
+                all.push(Target::Railing(r));
+            }
+        }
+    }
+    Ok(all)
+}
+
 /// Applies `xf` to the elements (or to their copies when `copy`); new elements follow the order of
-/// `ts`. What is drawn over a storey follows when the whole storey moves.
+/// `ts`. A copied stair, ramp or floor brings its railings, which the answer does not name. What is drawn over a storey follows when the whole storey moves.
 pub(crate) fn apply(
     db: &Connection,
     s: &mut Snapshots,
@@ -770,9 +860,25 @@ pub(crate) fn apply(
     copy: bool,
 ) -> Result<Vec<Target>, Error> {
     xf.checked()?;
-    let out = apply_elements(db, s, ts, xf, copy)?;
-    if !copy {
+    let along = copy && !xf.scales();
+    let (mut out, pairs) = if along {
+        apply_elements(db, s, &with_railings(db, ts)?, xf, copy)?
+    } else {
+        apply_elements(db, s, ts, xf, copy)?
+    };
+    if along {
+        let own: HashSet<Target> = ts.iter().copied().collect();
+        let brought: HashSet<i64> =
+            pairs.iter().filter(|p| p.0 == "railing" && !own.contains(&Target::Railing(p.1))).map(|p| p.2).collect();
+        out.retain(|t| !matches!(t, Target::Railing(n) if brought.contains(n)));
+    }
+    if copy {
+        crate::groups::copied(db, s, &pairs, &xf)?;
+    } else {
         follow_whole(db, s, ts, &xf)?;
+        if xf.m == [[1.0, 0.0], [0.0, 1.0]] {
+            crate::groups::note_move(db, s, ts, xf.t)?;
+        }
     }
     Ok(out)
 }
@@ -790,7 +896,7 @@ fn apply_elements(
     ts: &[Target],
     xf: Xf,
     copy: bool,
-) -> Result<Vec<Target>, Error> {
+) -> Result<(Vec<Target>, Vec<(&'static str, i64, i64)>), Error> {
     let ts = if copy { ordered(ts) } else { ordered(&with_parts(db, ts)?) };
     // copies are checked by the caller, once all are in place
     let overlaps = if copy { vec![] } else { opening_overlaps(db, &ts)? };
@@ -828,8 +934,24 @@ fn apply_elements(
     } else {
         crate::datum_xf::followers(db, &ts)?
     };
-    let mut left = vec![];
-    for &t in &ts {
+    let (mut left, mut heads) = (vec![], vec![]);
+    // a strip's outline is joined with its neighbours: its frame is read while none of them has moved
+    let mut strip_bars = std::collections::HashMap::new();
+    for t in &ts {
+        if let (true, Target::StripFooting(i)) = (copy, *t) {
+            strip_bars.insert(i, carry::bar_bases(db, "strip_footing", i)?);
+        }
+    }
+    let mut strips = vec![];
+    if !copy {
+        let carried = ts.iter().filter_map(|t| if let Target::StripFooting(i) = *t { Some(i) } else { None }).collect();
+        let images = [xf.p((0.0, 0.0)), xf.p((1.0, 0.0)), xf.p((0.0, 1.0))];
+        crate::rebar::note_moved(Some(crate::rebar::Moved { strips: carried, walls: walls.clone(), images }));
+    }
+    for (k, &t) in ts.iter().enumerate() {
+        if copy {
+            crate::tick::step("copy", k, ts.len())?;
+        }
         let (table, id0) = table_of(t);
         if matches!(t, Target::Room(r) if zoned.contains(&r)) {
             continue;
@@ -840,6 +962,7 @@ fn apply_elements(
             }
             if !copy {
                 left.extend(crate::roof_auto::opening_leaves(db, o)?);
+                heads.push((o, head_above(db, o)?.1));
             }
         }
         if let Target::Component(c) = t {
@@ -869,6 +992,14 @@ fn apply_elements(
             let n = match t {
                 // the name is unique: the copy takes the next free one
                 Target::Grid(_) => crate::datum::copy_grid_row(db, id0)?,
+                Target::RefPlane(_) | Target::View(_) => {
+                    let sql = format!("SELECT name FROM {table} WHERE id=?1");
+                    let name: String = db.query_row(&sql, [id0], |r| r.get(0))?;
+                    let name = crate::datum::next_free(db, table, &name)?;
+                    let n = dup_rows(db, table, "id", id0, &[])?[0].1;
+                    db.execute(&format!("UPDATE {table} SET name=?2 WHERE id=?1"), params![n, name])?;
+                    n
+                }
                 _ => dup_rows(db, table, "id", id0, &[])?[0].1,
             };
             if crate::edge_host::host_kind(table).is_some() {
@@ -910,11 +1041,15 @@ fn apply_elements(
                 Target::Beam(_) => {
                     map.beams.insert(id0, n);
                 }
+                Target::Grid(_) => {
+                    map.grids.insert(id0, n);
+                }
                 Target::Curtain(_) => {
                     dup_rows(db, "curtain_panel", "cw", id0, &[("cw", n)])?;
                 }
                 Target::Slab(_) => {
                     dup_rows(db, "slab_vertex", "slab", id0, &[("slab", n)])?;
+                    carry::edges(db, "slab", id0, n)?;
                 }
                 Target::Solid(_) => {
                     dup_rows(db, "solid_host", "solid", id0, &[("solid", n)])?;
@@ -937,8 +1072,10 @@ fn apply_elements(
                 Target::Roof(_) => {
                     dup_rows(db, "roof_vertex", "roof", id0, &[("roof", n)])?;
                     dup_rows(db, "skylight", "roof", id0, &[("roof", n)])?;
+                    carry::edges(db, "roof", id0, n)?;
                     for (c, nc) in dup_rows(db, "comp", "host_roof", id0, &[("host_roof", n)])? {
                         carry::copy(db, s, "comp", c, nc)?;
+                        hosted_comps.push(("comp", c, nc));
                     }
                 }
                 Target::Shaft(_) => {
@@ -964,6 +1101,8 @@ fn apply_elements(
                     for r in crate::zones::rooms_of(db, id0)? {
                         let nr = dup_rows(db, "room", "id", r, &[])?[0].1;
                         carry::copy(db, s, "room", r, nr)?;
+                        crate::rooms::renumber_copy(db, nr)?;
+                        hosted_comps.push(("room", r, nr));
                         db.execute(
                             "INSERT INTO zone_room(room,zone) VALUES (?1,?2)",
                             params![nr, n],
@@ -1031,9 +1170,16 @@ fn apply_elements(
             s.push(crate::mass::shift_in(db, m, (xf.t.0, xf.t.1, 0.0))?);
             shifted.push(m);
         } else {
-            transform(db, nt, xf, &map)?;
             let (kind, moved) = table_of(nt);
+            let strip = matches!(nt, Target::StripFooting(_));
+            let bars = if strip { vec![] } else { carry::bar_bases(db, kind, moved)? };
+            transform(db, nt, xf, &map)?;
             carry::turn(db, &xf, kind, moved)?;
+            if strip {
+                strips.push((id0, moved));
+            } else {
+                carry::turn_bars(db, s, &xf, moved, bars, !copy)?;
+            }
         }
         if let (true, Target::Room(r)) = (copy, nt) {
             crate::rooms::renumber_copy(db, r)?;
@@ -1054,6 +1200,10 @@ fn apply_elements(
         crate::floor_loads::copy(db, &loaded)?;
         crate::mass::bool_link::copied(db, s, &loaded)?;
         crate::stair_well::follow::copied(db, &loaded)?;
+    }
+    for (old, new) in strips {
+        let bars = strip_bars.remove(&old).unwrap_or_default();
+        carry::turn_bars(db, s, &xf, new, bars, !copy)?;
     }
     if !shifted.is_empty() {
         s.push(crate::mass::follow_shifted(db, &shifted)?);
@@ -1080,21 +1230,28 @@ fn apply_elements(
     let moved: &[Target] = if copy { &out } else { &ts };
     let pick = |f: fn(&Target) -> Option<i64>| moved.iter().filter_map(f).collect::<Vec<i64>>();
     let ws = pick(|t| if let Target::Wall(w) = t { Some(*w) } else { None });
-    let rs = pick(|t| match t {
-        Target::Roof(r) => Some(*r),
-        Target::Slab(s) => Some(crate::roof_auto::slab_roof(*s)),
-        _ => None,
-    });
+    let rs = roofs_of(moved);
     crate::roof_auto::retrim_after_xf(db, s, &ws, &rs, if copy { &ws } else { &[] })?;
+    if xf.mirrored() {
+        for (dim, refs) in crate::wall_frame::turned_dims(db, &ws.iter().copied().collect())? {
+            s.save(db, "dim", "id", dim)?;
+            db.execute("UPDATE dim SET refs=?2 WHERE id=?1", params![dim, refs])?;
+        }
+    }
     if !copy {
         openings_clear(db, &ts, &overlaps)?;
     }
     s.push_first(crate::roof_auto::sync_openings(db, Default::default(), None, left)?);
+    tops_clear(db, s, &heads)?;
     if copy {
+        carry::wall_edges(db, &map.walls)?;
         loaded.extend(hosted_comps);
         crate::gap_rule::copied(db, s, &loaded)?;
+        // openings carried by a copied wall are members too
+        loaded.extend(map.openings.iter().map(|(o, n)| ("opening", *o, *n)));
+        carry::ports(db, s, &loaded)?;
     }
-    Ok(out)
+    Ok((out, loaded))
 }
 
 /// Mirror only re-places a member: a measured (poly) section must be symmetric about the axis
@@ -1271,6 +1428,7 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
                 params![id, a.0, a.1, b.0, b.1, k],
             )?;
             if mir {
+                crate::curtain::keep_swings(db, id)?;
                 db.execute(
                     "UPDATE curtain_panel SET swing_side=1-swing_side WHERE cw=?1",
                     [id],
@@ -1290,6 +1448,7 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
                 }
             }
             write_rings(db, id, &rings)?;
+            crate::roof_edge::taper_transform(db, id, &|q| xf.p(q), &|q| xf.dir(q))?;
             let slope: Option<String> =
                 db.query_row("SELECT slope FROM slab WHERE id=?1", [id], |r| r.get(0))?;
             if let Some(sl) = slope {
@@ -1431,7 +1590,25 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
                 }
                 let wr = wall_row(db, w)?;
                 if wr.bulge != 0.0 {
-                    return me(ModifyError::Unsupported("move along arc", t));
+                    let Ok(ax) = ArcAxis::new(v2(wr.a.0, wr.a.1), v2(wr.b.0, wr.b.1), wr.bulge, Tol::default()) else {
+                        return me(ModifyError::Degenerate(Target::Wall(w)));
+                    };
+                    let side = |s: f64| {
+                        let u = ax.tangent_at(s);
+                        v2(-u.y, u.x)
+                    };
+                    let to = ax.point_at(x) + side(x) * y + v2(xf.t.0, xf.t.1);
+                    // at the centre no place on the arc is nearest
+                    if (to - ax.center).len() < 1e-6 {
+                        return me(ModifyError::OffWall(w));
+                    }
+                    let nx = ax.param_of(to);
+                    if nx < -EPS || nx > ax.length() + EPS {
+                        return me(ModifyError::OffWall(w));
+                    }
+                    let ny = (to - ax.point_at(nx)).dot(side(nx));
+                    db.execute("UPDATE comp SET x=?2, y=?3 WHERE id=?1", params![id, nx, ny])?;
+                    return Ok(());
                 }
                 let u = unit(sub(wr.b, wr.a));
                 let nx = x + dot(xf.t, u);
@@ -1603,7 +1780,7 @@ fn scale_wall(db: &Connection, id: i64, w: &WallRow, (a, b): (P, P), k: f64) -> 
     Ok(())
 }
 
-fn parse_refs(s: &str) -> Result<Vec<DimRef>, Error> {
+pub(crate) fn parse_refs(s: &str) -> Result<Vec<DimRef>, Error> {
     s.split(';')
         .filter(|x| !x.is_empty())
         .map(|x| parse_ref(x).ok_or_else(|| Error::Invalid(format!("bad dim ref {x}"))))
@@ -1622,8 +1799,13 @@ fn remap_ref(r: &mut DimRef, xf: &Xf, map: &Remap) {
         | DimRef::AxisEnd { wall, .. }
         | DimRef::AxisLine { wall }
         | DimRef::ArcFace { wall, .. }
-        | DimRef::WallLevel { wall, .. }
-        | DimRef::GridAt { wall, .. } => w(wall),
+        | DimRef::WallLevel { wall, .. } => w(wall),
+        DimRef::GridAt { grid, wall, .. } => {
+            w(wall);
+            if let Some(n) = map.grids.get(grid) {
+                *grid = *n;
+            }
+        }
         DimRef::OpeningEdge { opening, .. } => {
             if let Some(n) = map.openings.get(opening) {
                 *opening = *n;
@@ -1661,18 +1843,9 @@ fn wall_thickness(db: &Connection, id: i64) -> Result<(f64, f64), Error> {
     Ok((total, crate::walls::wall_offset0_or_centred(off0, total) + total))
 }
 
-/// New end of a straight wall: moving the start changes the openings' `along` and the top profile.
-fn set_end(db: &Connection, id: i64, end_b: bool, p: P) -> Result<(), Error> {
-    crate::wall_spline::refuse_piece(db, id)?;
-    let w = wall_row(db, id)?;
-    let t = Target::Wall(id);
-    let u = unit(sub(w.b, w.a));
-    let (na, nb) = if end_b { (w.a, p) } else { (p, w.b) };
-    let nl = dot(sub(nb, na), u);
-    if nl < Tol::default().length {
-        return me(ModifyError::Degenerate(t));
-    }
-    let shift = if end_b { 0.0 } else { dot(sub(p, w.a), u) };
+/// Keeps what stands on the axis of a wall in place when its start goes `shift` along it and its
+/// length from `was` to `nl`.
+fn shift_hosted(db: &Connection, id: i64, shift: f64, was: f64, nl: f64) -> Result<(), Error> {
     let mut st = db.prepare("SELECT id,along,width FROM opening WHERE wall=?1")?;
     let ops = st
         .query_map([id], |r| {
@@ -1702,6 +1875,7 @@ fn set_end(db: &Connection, id: i64, end_b: bool, p: P) -> Result<(), Error> {
         }
         db.execute("UPDATE comp SET x=?2 WHERE id=?1", params![c, nx])?;
     }
+    crate::wall_frame::stretch(db, id, shift, was, nl)?;
     if shift != 0.0 {
         let top: Option<String> =
             db.query_row("SELECT top_profile FROM wall WHERE id=?1", [id], |r| {
@@ -1715,6 +1889,22 @@ fn set_end(db: &Connection, id: i64, end_b: bool, p: P) -> Result<(), Error> {
             )?;
         }
     }
+    Ok(())
+}
+
+/// New end of a straight wall: moving the start changes the openings' `along` and the top profile.
+fn set_end(db: &Connection, id: i64, end_b: bool, p: P) -> Result<(), Error> {
+    crate::wall_spline::refuse_piece(db, id)?;
+    let w = wall_row(db, id)?;
+    let t = Target::Wall(id);
+    let u = unit(sub(w.b, w.a));
+    let (na, nb) = if end_b { (w.a, p) } else { (p, w.b) };
+    let nl = dot(sub(nb, na), u);
+    if nl < Tol::default().length {
+        return me(ModifyError::Degenerate(t));
+    }
+    let shift = if end_b { 0.0 } else { dot(sub(p, w.a), u) };
+    shift_hosted(db, id, shift, len(sub(w.b, w.a)), nl)?;
     db.execute(
         "UPDATE wall SET ax=?2,ay=?3,bx=?4,by=?5 WHERE id=?1",
         params![id, na.0, na.1, nb.0, nb.1],
@@ -1745,8 +1935,31 @@ struct JoinedEnd {
     corner: Option<(i64, bool)>,
 }
 
+/// Other levels whose room cut the wall crosses: its partitions there stand on it too.
+fn storeys(db: &Connection, levels: &[(i64, f64)], wall: i64) -> Result<Vec<i64>, Error> {
+    let (own, base, height): (i64, f64, f64) =
+        db.query_row("SELECT level,base_offset,height FROM wall WHERE id=?1", [wall], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+    let Some(low) = levels.iter().find(|l| l.0 == own).map(|l| l.1 + base) else {
+        return Ok(vec![]);
+    };
+    let cut = |l: &(i64, f64)| l.1 + crate::walls::ROOM_CUT;
+    Ok(levels.iter().filter(|l| l.0 != own && low < cut(l) && low + height > cut(l)).map(|l| l.0).collect())
+}
+
+/// Whether a wall of `rows` runs along the axis `a`-`b` through `p`: an end there stands on it,
+/// not on the wall from another level.
+fn own_wall_at(rows: &[Row], a: P, b: P, p: P) -> bool {
+    let u = unit(sub(b, a));
+    rows.iter().any(|o| {
+        o.3.abs() < 1e-9
+            && len(sub(o.2, o.1)) > 1e-9
+            && cross(unit(sub(o.2, o.1)), u).abs() < 1e-6
+            && seg_dist(p, o.1, o.2) <= JOIN_TOL
+    })
+}
+
 /// Ends of unmoved straight walls on a moved straight wall: they follow it, as in the joins of
-/// the plan. A pinned wall and an end whose join is not allowed stay where they are.
+/// the plan, on every storey the moved wall stands through. A pinned wall and an end whose join is not allowed stay where they are.
 fn joined_ends(db: &Connection, ts: &[Target]) -> Result<Vec<JoinedEnd>, Error> {
     let moved: Vec<i64> = ts.iter().filter_map(|t| if let Target::Wall(i) = t { Some(*i) } else { None }).collect();
     if moved.is_empty() {
@@ -1773,7 +1986,8 @@ fn joined_ends(db: &Connection, ts: &[Target]) -> Result<Vec<JoinedEnd>, Error> 
     let held = if pin_table { pairs("SELECT ref, 0 FROM el_pin WHERE kind='wall'")? } else { HashSet::new() };
     let off = if join_table { pairs("SELECT wall, end_ FROM wall_join WHERE allowed=0")? } else { HashSet::new() };
     let stays: HashSet<i64> = moved.iter().copied().collect();
-    let mut levels: HashMap<i64, Ends> = HashMap::new();
+    let heights = crate::walls::levels(db)?;
+    let mut levels: HashMap<i64, (Vec<Row>, Ends)> = HashMap::new();
     let mut taken: HashSet<(i64, bool)> = HashSet::new();
     let mut out: Vec<JoinedEnd> = vec![];
     for &h in &moved {
@@ -1785,22 +1999,32 @@ fn joined_ends(db: &Connection, ts: &[Target]) -> Result<Vec<JoinedEnd>, Error> 
         if bulge.abs() > 1e-9 || len(sub(b, a)) < 1e-9 {
             continue;
         }
-        if let std::collections::hash_map::Entry::Vacant(e) = levels.entry(level) {
-            let walls = level_walls(db, level)?;
-            e.insert(Ends::new(walls.into_iter().filter(|w| w.3.abs() < 1e-9 && !stays.contains(&w.0) && !hosted.contains(&("wall".to_string(), w.0)))));
-        }
-        for (n, end_b, p) in levels[&level].on(a, b) {
-            if held.contains(&(n, 0)) || off.contains(&(n, end_b as i64)) || !taken.insert((n, end_b)) {
-                continue;
+        for at in std::iter::once(level).chain(storeys(db, &heights, h)?) {
+            if let std::collections::hash_map::Entry::Vacant(e) = levels.entry(at) {
+                let walls = level_walls(db, at)?;
+                let free = |w: &Row| w.3.abs() < 1e-9 && !stays.contains(&w.0) && !hosted.contains(&("wall".to_string(), w.0));
+                let ends = Ends::new(walls.iter().copied().filter(free));
+                e.insert((walls, ends));
             }
-            let corner = if len(sub(p, a)) <= JOIN_TOL {
-                Some((h, false))
-            } else if len(sub(p, b)) <= JOIN_TOL {
-                Some((h, true))
-            } else {
-                None
-            };
-            out.push(JoinedEnd { wall: n, end_b, host: (a, b), corner });
+            let (rows, ends) = &levels[&at];
+            for (n, end_b, p) in ends.on(a, b) {
+                if held.contains(&(n, 0)) || crate::group_guard::held_end(n, end_b) || off.contains(&(n, end_b as i64)) || (at != level && own_wall_at(rows, a, b, p)) {
+                    continue;
+                }
+                if !taken.insert((n, end_b)) {
+                    continue;
+                }
+                let corner = if at != level {
+                    None
+                } else if len(sub(p, a)) <= JOIN_TOL {
+                    Some((h, false))
+                } else if len(sub(p, b)) <= JOIN_TOL {
+                    Some((h, true))
+                } else {
+                    None
+                };
+                out.push(JoinedEnd { wall: n, end_b, host: (a, b), corner });
+            }
         }
     }
     Ok(out)
@@ -1842,7 +2066,7 @@ impl Ends {
 
 /// Each joined end goes to where its wall's line meets the moved axis (a collinear one moves
 /// with it); openings keep their place on the plan. A wall left without length is refused.
-fn drag_joined(db: &Connection, s: &mut Snapshots, joined: &[JoinedEnd], v: P) -> Result<(), Error> {
+fn drag_joined(db: &Connection, s: &mut Snapshots, joined: &[JoinedEnd], v: P, held: bool) -> Result<(), Error> {
     let mut axes = HashMap::new();
     for j in joined {
         for w in std::iter::once(j.wall).chain(j.corner.map(|c| c.0)) {
@@ -1850,13 +2074,47 @@ fn drag_joined(db: &Connection, s: &mut Snapshots, joined: &[JoinedEnd], v: P) -
             axes.entry(w).or_insert((r.a, r.b));
         }
     }
-    for (wall, end_b, np) in follow_ends(&mut axes, joined, v)? {
+    let was = axes.clone();
+    let ends = follow_ends(&mut axes, joined, v)?;
+    if !held {
+        keep_hosted(db, &was, &axes)?;
+    }
+    for (wall, end_b, np) in ends {
         drag_end(db, s, wall, end_b, np)?;
     }
     // the walls that followed stand elsewhere under the roof now, and so does the joined end of the moved one
     let mut ids: Vec<i64> = axes.into_keys().collect();
     ids.sort_unstable();
     crate::roof_auto::retrim_after_xf(db, s, &ids, &[], &[])
+}
+
+/// The opening or hosted element left outside a wall `was` long whose zero goes by `shift` and
+/// whose length becomes `l`. One that stood outside before is not counted.
+fn outside(db: &Connection, wall: i64, shift: f64, l: f64, was: f64) -> Result<Option<ModifyError>, Error> {
+    let found: Option<(i64, bool)> = db
+        .prepare_cached(
+            "SELECT id, 0 FROM opening WHERE wall=?1 AND along > -1e-6 AND along+width < ?4+1e-6 \
+             AND (along-?2 < -1e-6 OR along-?2+width > ?3+1e-6) \
+             UNION ALL SELECT id, 1 FROM comp WHERE host_wall=?1 AND x > -1e-6 AND x < ?4+1e-6 \
+             AND (x-?2 < -1e-6 OR x-?2 > ?3+1e-6) LIMIT 1",
+        )?
+        .query_row(params![wall, shift, l, was], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
+    Ok(found.map(|(id, hosted)| if hosted { ModifyError::ComponentOutside(id) } else { ModifyError::OpeningOutside(id) }))
+}
+
+/// Refuses new axes of straight walls that would leave a door or a hosted element outside its wall.
+fn keep_hosted(db: &Connection, was: &HashMap<i64, (P, P)>, now: &HashMap<i64, (P, P)>) -> Result<(), Error> {
+    let mut ids: Vec<i64> = now.iter().filter(|x| was.get(x.0) != Some(x.1)).map(|x| *x.0).collect();
+    ids.sort_unstable();
+    for id in ids {
+        let ((a, b), (na, nb)) = (was[&id], now[&id]);
+        let shift = dot(sub(na, a), unit(sub(b, a)));
+        if let Some(e) = outside(db, id, shift, len(sub(nb, na)), len(sub(b, a)))? {
+            return me(e);
+        }
+    }
+    Ok(())
 }
 
 /// The new ends of the joined walls, in order; `axes` holds the current axis of every wall in
@@ -1921,11 +2179,14 @@ fn drag_end(db: &Connection, s: &mut Snapshots, wall: i64, end_b: bool, np: P) -
         // along runs from the start: a moved start keeps the openings where they stand
         let shift = dot(sub(np, w.a), unit(sub(w.b, w.a)));
         db.execute("UPDATE opening SET along=along-?2 WHERE wall=?1", params![wall, shift])?;
+        db.execute("UPDATE comp SET x=x-?2 WHERE host_wall=?1", params![wall, shift])?;
     }
+    let shift = if end_b { 0.0 } else { dot(sub(np, w.a), unit(sub(w.b, w.a))) };
+    crate::wall_frame::stretch(db, wall, shift, len(sub(w.b, w.a)), len(sub(b, a)))?;
     Ok(())
 }
 
-/// Why a wall at a pulled corner stayed where it was.
+/// Why a wall at a pulled corner, or a beam on what moved, stayed where it was.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stayed {
     Pinned,
@@ -1934,28 +2195,53 @@ pub enum Stayed {
     NoRoom,
     /// Its start would move under a pinned opening or hosted element.
     PinnedHosted,
+    /// It or the wall it ends on is curved: such ends are not carried along.
+    Curved,
+    /// A beam, not a wall: it rested on what moved and is pinned.
+    PinnedBeam,
+    /// It is an element of a group, which changes only as a whole.
+    Grouped,
+    /// A beam, not a wall: it rested on what moved and is an element of a group.
+    GroupedBeam,
+    /// An opening, not a wall: its distribution took it further above the top of its wall.
+    AboveTop,
+    /// Free to follow, but the wall it ended on no longer reaches it.
+    OffEnd,
 }
 
 thread_local! {
     static LEFT_OPEN: std::cell::RefCell<Vec<(i64, Stayed)>> = const { std::cell::RefCell::new(vec![]) };
 }
 
-/// Walls left with an open corner by wall moves and reshapes since the last take on this thread.
+/// Walls left with an open corner, pinned beams left behind and openings above their wall, by wall moves and reshapes since the last take on this thread.
 pub fn take_left_open() -> Vec<(i64, Stayed)> {
     let mut v = LEFT_OPEN.with(|l| std::mem::take(&mut *l.borrow_mut()));
     // a drafted step runs more than once
     let mut seen = std::collections::HashSet::new();
-    v.retain(|x| seen.insert(x.0));
+    let of = |s: Stayed| match s {
+        Stayed::PinnedBeam | Stayed::GroupedBeam => "beam",
+        Stayed::AboveTop => "opening",
+        _ => "wall",
+    };
+    v.retain(|x| seen.insert((x.0, of(x.1))));
     v
 }
 
-fn note_left(v: &[(i64, Stayed)]) {
+pub(crate) fn note_left(v: &[(i64, Stayed)]) {
     LEFT_OPEN.with(|l| l.borrow_mut().extend_from_slice(v));
 }
 
 fn pinned(db: &Connection, kind: &str, id: i64) -> Result<bool, Error> {
     let table: i64 = db.query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='el_pin'", [], |r| r.get(0))?;
     Ok(table > 0 && crate::groups::is_pinned_in(db, kind, id)?)
+}
+
+/// Why the end of a wall joined to a moved one stays, whatever its join.
+fn kept(db: &Connection, wall: i64, end_b: bool) -> Result<Option<Stayed>, Error> {
+    if pinned(db, "wall", wall)? {
+        return Ok(Some(Stayed::Pinned));
+    }
+    Ok(crate::group_guard::held_end(wall, end_b).then_some(Stayed::Grouped))
 }
 
 type Row = (i64, P, P, f64);
@@ -1968,60 +2254,138 @@ fn level_walls(db: &Connection, level: i64) -> Result<Vec<Row>, Error> {
     Ok(rows)
 }
 
-/// Walls with an end on one of the walls about to change that the new axes `new` leave behind
-/// because they may not follow: pinned, join disallowed or a piece of a spline wall. Read before
-/// the change is written; shared by the whole-wall move and the pulled end.
-fn left_behind(db: &Connection, new: &[(i64, P, P)]) -> Result<Vec<(i64, Stayed)>, Error> {
-    let on = |p: P, a: P, b: P| len(sub(b, a)) > 1e-9 && seg_dist(p, a, b) <= JOIN_TOL;
-    let changed: std::collections::HashSet<i64> = new.iter().map(|x| x.0).collect();
-    let mut levels: HashMap<i64, Vec<Row>> = HashMap::new();
-    let mut old: HashMap<i64, Vec<(P, P)>> = HashMap::new();
-    for x in new {
-        let level: i64 = db.query_row("SELECT level FROM wall WHERE id=?1", [x.0], |r| r.get(0))?;
-        let w = wall_row(db, x.0)?;
-        old.entry(level).or_default().push((w.a, w.b));
-        if let std::collections::hash_map::Entry::Vacant(e) = levels.entry(level) {
-            e.insert(level_walls(db, level)?);
+/// Whether `p` lies on the axis of a straight or curved wall, its ends included.
+fn on_axis(p: P, a: P, b: P, bulge: f64) -> bool {
+    if bulge.abs() < 1e-9 {
+        return len(sub(b, a)) > 1e-9 && seg_dist(p, a, b) <= JOIN_TOL;
+    }
+    let tol = Tol { length: JOIN_TOL, ..Tol::default() };
+    len(sub(p, a)) <= JOIN_TOL
+        || len(sub(p, b)) <= JOIN_TOL
+        || ArcAxis::new(v2(a.0, a.1), v2(b.0, b.1), bulge, Tol::default()).is_ok_and(|x| x.contains(v2(p.0, p.1), tol).is_some())
+}
+
+/// Unit direction in which the axis of a wall runs through its end: the tangent of an arc there.
+fn end_dir(a: P, b: P, bulge: f64, end_b: bool) -> P {
+    if bulge.abs() >= 1e-9 {
+        if let Ok(x) = ArcAxis::new(v2(a.0, a.1), v2(b.0, b.1), bulge, Tol::default()) {
+            let t = x.tangent_at(if end_b { x.length() } else { 0.0 });
+            return (t.x, t.y);
         }
     }
+    unit(sub(b, a))
+}
+
+/// Walls with an end on one of the walls about to change that the new axes `new` leave behind
+/// because they do not follow: pinned, join disallowed, curved or a piece of a spline wall, or
+/// because the new axis ends short of them. `bent` holds the new bulges, None where they stay. Read before
+/// the change is written; shared by every edit of a wall axis.
+fn left_behind(db: &Connection, new: &[(i64, P, P)], bent: Option<&[f64]>) -> Result<Vec<(i64, Stayed)>, Error> {
+    let changed: std::collections::HashSet<i64> = new.iter().map(|x| x.0).collect();
+    let mut levels: HashMap<i64, Vec<Row>> = HashMap::new();
+    // per level the old axes there, and whether each is of a wall of that level
+    let mut old: HashMap<i64, Vec<(P, P, f64, bool)>> = HashMap::new();
+    let mut now: Vec<(P, P, f64)> = vec![];
+    let mut before: Vec<(i64, WallRow)> = vec![];
+    let heights = crate::walls::levels(db)?;
+    for (k, x) in new.iter().enumerate() {
+        let level: i64 = db.query_row("SELECT level FROM wall WHERE id=?1", [x.0], |r| r.get(0))?;
+        let w = wall_row(db, x.0)?;
+        now.push((x.1, x.2, bent.map_or(w.bulge, |b| b[k])));
+        for at in std::iter::once(level).chain(storeys(db, &heights, x.0)?) {
+            old.entry(at).or_default().push((w.a, w.b, w.bulge, at == level));
+            if let std::collections::hash_map::Entry::Vacant(e) = levels.entry(at) {
+                e.insert(level_walls(db, at)?);
+            }
+        }
+        before.push((level, w));
+    }
+    let place: HashMap<i64, usize> = new.iter().enumerate().map(|(k, x)| (x.0, k)).collect();
+    // an end that still stands on another wall of its storey is no open joint
+    let held = |level: i64, n: i64, p: P| {
+        levels[&level].iter().filter(|o| o.0 != n).any(|o| {
+            let (a, b, bulge) = place.get(&o.0).map_or((o.1, o.2, o.3), |&k| now[k]);
+            on_axis(p, a, b, bulge)
+        })
+    };
     let mut out: Vec<(i64, Stayed)> = vec![];
     for (level, was) in &old {
         let walls = &levels[level];
         let by_id: HashMap<i64, &Row> = walls.iter().map(|w| (w.0, w)).collect();
         let ends = Ends::new(walls.iter().copied().filter(|o| !changed.contains(&o.0)));
-        let mut touched: Vec<(i64, bool)> = was
-            .iter()
-            .filter(|&&(a, b)| len(sub(b, a)) > 1e-9)
-            .flat_map(|&(a, b)| ends.on(a, b).into_iter().map(|e| (e.0, e.1)))
-            .collect();
+        let mut touched: Vec<(i64, bool, bool)> = vec![];
+        for &(a, b, bulge, own) in was.iter().filter(|x| len(sub(x.1, x.0)) > 1e-9) {
+            if bulge.abs() < 1e-9 {
+                let met = ends.on(a, b).into_iter().filter(|e| own || !own_wall_at(walls, a, b, e.2));
+                touched.extend(met.map(|e| (e.0, e.1, false)));
+            } else {
+                touched.extend(ends.0.iter().filter(|e| on_axis(e.0, a, b, bulge)).map(|e| (e.1, e.2, true)));
+            }
+        }
+        // an end on a straight and on a curved wall counts as on the straight one: that one it follows
         touched.sort_unstable();
-        touched.dedup();
-        for (n, end_b) in touched {
+        touched.dedup_by_key(|x| (x.0, x.1));
+        for (n, end_b, on_arc) in touched {
             let &(_, na, nb, bulge) = by_id[&n];
             let p = if end_b { nb } else { na };
-            if out.iter().any(|x| x.0 == n) || new.iter().any(|x| on(p, x.1, x.2)) {
+            if out.iter().any(|x| x.0 == n) || now.iter().any(|x| on_axis(p, x.0, x.1, x.2)) {
                 continue;
             }
             // the two halves of a wall running through a node never move
+            let dir = end_dir(na, nb, bulge, end_b);
             let through = walls.iter().any(|o| {
                 o.0 != n
                     && !changed.contains(&o.0)
-                    && (len(sub(o.1, p)) <= JOIN_TOL || len(sub(o.2, p)) <= JOIN_TOL)
-                    && cross(unit(sub(nb, na)), unit(sub(o.2, o.1))).abs() < 1e-6
+                    && [(o.1, false), (o.2, true)]
+                        .iter()
+                        .any(|e| len(sub(e.0, p)) <= JOIN_TOL && cross(dir, end_dir(o.1, o.2, o.3, e.1)).abs() < 1e-6)
             });
             let spline = crate::wall_spline::refuse_piece(db, n).is_err();
-            if through || (bulge.abs() > 1e-9 && !spline) {
+            if through {
                 continue;
             }
-            if pinned(db, "wall", n)? {
-                out.push((n, Stayed::Pinned));
+            if let Some(why) = kept(db, n, end_b)? {
+                out.push((n, why));
             } else if spline || join_off(db, n, end_b)? {
                 out.push((n, Stayed::JoinOff));
+            } else if on_arc || bulge.abs() > 1e-9 {
+                out.push((n, Stayed::Curved));
+            } else if !held(*level, n, p) {
+                out.push((n, Stayed::OffEnd));
             }
+        }
+    }
+    // a wall that follows goes along its own line: it may meet the new axis beyond its end
+    for (k, x) in new.iter().enumerate() {
+        let (level, w) = &before[k];
+        let (da, db) = (sub(x.1, w.a), sub(x.2, w.b));
+        if len(da) > JOIN_TOL && len(sub(da, db)) <= JOIN_TOL {
+            continue;
+        }
+        let met = |p: P| before.iter().enumerate().any(|(i, o)| i != k && o.0 == *level && on_axis(p, o.1.a, o.1.b, o.1.bulge));
+        let open = |p: P, q: P| met(p) && !now.iter().enumerate().any(|(i, n)| i != k && on_axis(q, n.0, n.1, n.2)) && !held(*level, x.0, q);
+        if !out.iter().any(|o| o.0 == x.0) && (open(w.a, x.1) || open(w.b, x.2)) {
+            out.push((x.0, Stayed::OffEnd));
         }
     }
     out.sort_unstable_by_key(|x| x.0);
     Ok(out)
+}
+
+/// Walls whose end leaves the axis of `wall` when it takes the bulge `bulge`.
+pub(crate) fn left_by_bend(db: &Connection, wall: i64, bulge: f64) -> Result<Vec<(i64, Stayed)>, Error> {
+    let w = wall_row(db, wall)?;
+    left_behind(db, &[(wall, w.a, w.b)], Some(&[bulge]))
+}
+
+/// Refuses a bend that would leave a door or a hosted element beyond the end of its wall.
+pub(crate) fn keep_on_bend(db: &Connection, wall: i64, bulge: f64) -> Result<(), Error> {
+    let (w, t) = (wall_row(db, wall)?, Target::Wall(wall));
+    let was = axis_len(&w, t)?;
+    match outside(db, wall, 0.0, axis_len(&WallRow { bulge, ..w }, t)?, was)? {
+        Some(e) => me(e),
+        None => Ok(()),
+    }
 }
 
 /// What pulling the ends of a wall does to the walls joined to it.
@@ -2059,23 +2423,23 @@ fn join_off(db: &Connection, wall: i64, end_b: bool) -> Result<bool, Error> {
 fn blocked(db: &Connection, wall: i64, na: P, nb: P) -> Result<Option<Stayed>, Error> {
     let w = wall_row(db, wall)?;
     let (shift, l) = (dot(sub(na, w.a), unit(sub(w.b, w.a))), len(sub(nb, na)));
-    let n: i64 = db.query_row(
-        "SELECT (SELECT count(*) FROM opening WHERE wall=?1 AND (along-?2 < -1e-6 OR along-?2+width > ?3+1e-6)) \
-         + (SELECT count(*) FROM comp WHERE host_wall=?1 AND (x-?2 < -1e-6 OR x-?2 > ?3+1e-6))",
-        params![wall, shift, l],
-        |r| r.get(0),
-    )?;
-    if n > 0 {
+    if outside(db, wall, shift, l, len(sub(w.b, w.a)))?.is_some() {
         return Ok(Some(Stayed::NoRoom));
     }
-    if shift.abs() > 1e-9 {
-        for (kind, sql) in [("opening", "SELECT id FROM opening WHERE wall=?1"), ("comp", "SELECT id FROM comp WHERE host_wall=?1")] {
-            let mut st = db.prepare_cached(sql)?;
-            let ids: Vec<i64> = st.query_map([wall], |r| r.get(0))?.collect::<Result<_, _>>()?;
-            for id in ids {
-                if pinned(db, kind, id)? {
-                    return Ok(Some(Stayed::PinnedHosted));
-                }
+    if shift.abs() > 1e-9 && pinned_on(db, wall)?.is_some() {
+        return Ok(Some(Stayed::PinnedHosted));
+    }
+    Ok(None)
+}
+
+/// A pinned opening or component on the wall.
+fn pinned_on(db: &Connection, wall: i64) -> Result<Option<(&'static str, i64)>, Error> {
+    for (kind, sql) in [("opening", "SELECT id FROM opening WHERE wall=?1"), ("comp", "SELECT id FROM comp WHERE host_wall=?1")] {
+        let mut st = db.prepare_cached(sql)?;
+        let ids: Vec<i64> = st.query_map([wall], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        for id in ids {
+            if pinned(db, kind, id)? {
+                return Ok(Some((kind, id)));
             }
         }
     }
@@ -2122,8 +2486,8 @@ fn plan_reshape(db: &Connection, id: i64, a: (f64, f64), b: (f64, f64)) -> Resul
                 out.stayed.push((m.wall, Stayed::JoinOff));
                 continue;
             }
-            if pinned(db, "wall", m.wall)? {
-                out.stayed.push((m.wall, Stayed::Pinned));
+            if let Some(why) = kept(db, m.wall, m.end_b)? {
+                out.stayed.push((m.wall, why));
                 continue;
             }
             match neighbour_axes(db, m, q, shift, far, &node, &out.axes)? {
@@ -2139,15 +2503,26 @@ fn plan_reshape(db: &Connection, id: i64, a: (f64, f64), b: (f64, f64)) -> Resul
             }
         }
     }
-    // walls ending on the pulled wall's body stay on it when it turns
-    for &(n, na, nb) in straight.iter().filter(|_| w.bulge.abs() < 1e-9) {
+    // walls ending on the pulled wall's body stay on it when it turns, on every storey it stands through
+    let mut body: Vec<(i64, P, P, bool)> = vec![];
+    if w.bulge.abs() < 1e-9 && len(sub(w.b, w.a)) > 1e-9 {
+        body.extend(straight.iter().map(|o| (o.0, o.1, o.2, true)));
+        for at in storeys(db, &crate::walls::levels(db)?, id)? {
+            let rows = level_walls(db, at)?;
+            let stands = |p: P| seg_dist(p, w.a, w.b) <= JOIN_TOL && !own_wall_at(&rows, w.a, w.b, p);
+            let ends_here = |o: &&Row| o.3.abs() < 1e-9 && len(sub(o.2, o.1)) > 1e-9 && (stands(o.1) || stands(o.2));
+            body.extend(rows.iter().filter(ends_here).map(|o| (o.0, o.1, o.2, false)));
+        }
+    }
+    for &(n, na, nb, own) in &body {
         if out.axes.iter().any(|x| x.0 == n) {
             continue;
         }
         let (mut ea, mut eb) = (na, nb);
         for end_b in [false, true] {
             let (e, o) = if end_b { (nb, na) } else { (na, nb) };
-            if seg_dist(e, w.a, w.b) > JOIN_TOL || at(e, w.a) || at(e, w.b) || join_off(db, n, end_b)? {
+            let corner = own && (at(e, w.a) || at(e, w.b));
+            if seg_dist(e, w.a, w.b) > JOIN_TOL || corner || join_off(db, n, end_b)? {
                 continue;
             }
             let (dn, dh) = (sub(e, o), sub(b, a));
@@ -2168,8 +2543,8 @@ fn plan_reshape(db: &Connection, id: i64, a: (f64, f64), b: (f64, f64)) -> Resul
         if (ea, eb) == (na, nb) || crate::wall_spline::refuse_piece(db, n).is_err() {
             continue;
         }
-        if pinned(db, "wall", n)? {
-            out.stayed.push((n, Stayed::Pinned));
+        if let Some(why) = kept(db, n, ea == na)? {
+            out.stayed.push((n, why));
         } else if len(sub(eb, ea)) < 1e-3 {
             out.stayed.push((n, Stayed::NoRoom));
         } else if let Some(why) = blocked(db, n, ea, eb)? {
@@ -2258,8 +2633,10 @@ impl Model {
     /// Returns the walls that stayed, their corner now open, and why.
     pub fn reshape_wall(&mut self, id: i64, a: (f64, f64), b: (f64, f64)) -> Result<Vec<(i64, Stayed)>, Error> {
         crate::wall_spline::refuse_piece(&self.db, id)?;
+        self.keeps_hosted(id, a, b)?;
+        let _held = self.hold_groups()?;
         let mut plan = plan_reshape(&self.db, id, a, b)?;
-        for x in left_behind(&self.db, &plan.axes)? {
+        for x in left_behind(&self.db, &plan.axes, None)? {
             if !plan.stayed.iter().any(|s| s.0 == x.0) {
                 plan.stayed.push(x);
             }
@@ -2288,7 +2665,14 @@ impl Model {
                     db.execute("UPDATE opening SET along=along-?2 WHERE wall=?1", params![wall, shift])?;
                     db.execute("UPDATE comp SET x=x-?2 WHERE host_wall=?1", params![wall, shift])?;
                 }
+                for table in ["wall_sweep", "wall_profile"] {
+                    if crate::wall_edit::has_table(db, table)? {
+                        inv = inv.restore(db, table, "wall", wall)?;
+                    }
+                }
+                let before = crate::wall_frame::length(db, wall)?;
                 inv = crate::walls::write_axis(db, inv, wall, na, nb)?;
+                crate::wall_frame::stretch(db, wall, shift, before, crate::wall_frame::length(db, wall)?)?;
                 ids.push(wall);
             }
             let inv = inv.then(crate::constraints::propagate(db, &ids)?);
@@ -2296,8 +2680,26 @@ impl Model {
         })
     }
 
-    /// The axes [`Self::reshape_wall`] would write, without writing: the drag preview.
+    /// Refuses a pull that would leave a door or a hosted element of the wall outside it. Held
+    /// steps are checked when they are settled: a later one may put the door back inside.
+    fn keeps_hosted(&self, id: i64, a: P, b: P) -> Result<(), Error> {
+        let w = wall_row(&self.db, id)?;
+        if self.regen.held || len(sub(b, a)) < 1e-9 {
+            return Ok(());
+        }
+        let t = Target::Wall(id);
+        let l = axis_len(&WallRow { a, b, bulge: w.bulge }, t)?;
+        match outside(&self.db, id, pulled_start(&w, a, b)?, l, axis_len(&w, t)?)? {
+            Some(e) => me(e),
+            None => Ok(()),
+        }
+    }
+
+    /// The axes [`Self::reshape_wall`] would write, without writing: the drag preview. Refused
+    /// where the pull would leave a door outside the wall.
     pub fn reshape_preview(&self, id: i64, a: (f64, f64), b: (f64, f64)) -> Result<Vec<(i64, P, P)>, Error> {
+        self.keeps_hosted(id, a, b)?;
+        let _held = self.hold_groups()?;
         Ok(plan_reshape(&self.db, id, a, b)?.axes)
     }
 }
@@ -2314,27 +2716,42 @@ impl Model {
             Ok(out)
         });
         self.let_go += carry::drain(&self.db);
+        self.loose_groups.extend(crate::groups::drain_loose(&self.db));
         out
     }
 
     /// Move by vector `v`. Ends of other walls joined to a moved wall and ends of beams on a
     /// moved column or wall go along.
     pub fn move_elements(&mut self, ts: &[Target], v: P) -> Result<(), Error> {
+        self.move_as("wall_move", ts, v)
+    }
+
+    fn move_as(&mut self, kind: &str, ts: &[Target], v: P) -> Result<(), Error> {
+        let _held = self.hold_groups()?;
         // a refused preview is a refused move: the move itself says why
-        let left = match self.move_preview(ts, v) {
-            Ok(axes) => left_behind(&self.db, &axes)?,
+        let mut left = match self.move_preview(ts, v) {
+            Ok(axes) => {
+                // walls on a moved form go with it
+                let along = crate::whole_level::carried(&self.db, ts)?;
+                let mut left = left_behind(&self.db, &axes, None)?;
+                left.retain(|x| !along.contains(&("wall".to_string(), x.0)));
+                left
+            }
             Err(_) => vec![],
         };
-        self.mep_follow("wall_move", ts, false, |m| {
-            m.modify("wall_move", |db, s| {
+        let held = self.regen.held;
+        let beams = self.mep_follow(kind, ts, false, |m| {
+            m.modify(kind, |db, s| {
                 validate(db, ts)?;
                 let joined = joined_ends(db, ts)?;
                 let carried = beams::carried(db, ts)?;
                 apply(db, s, ts, Xf::translate(v), false)?;
-                drag_joined(db, s, &joined, v)?;
+                drag_joined(db, s, &joined, v, held)?;
                 beams::follow(db, s, &carried, v)
             })
         })?;
+        let why = |b| if crate::group_guard::held("beam", b) { Stayed::GroupedBeam } else { Stayed::PinnedBeam };
+        left.extend(beams.into_iter().map(|b| (b, why(b))));
         note_left(&left);
         Ok(())
     }
@@ -2358,6 +2775,7 @@ impl Model {
     /// moved straight wall and of each joined wall that follows it. Refused like the move.
     pub fn move_preview(&self, ts: &[Target], v: P) -> Result<Vec<(i64, P, P)>, Error> {
         Xf::translate(v).checked()?;
+        let _held = self.hold_groups()?;
         let db = &self.db;
         validate(db, ts)?;
         let joined = joined_ends(db, ts)?;
@@ -2374,7 +2792,11 @@ impl Model {
             axes.insert(w, if mv { (add(r.a, v), add(r.b, v)) } else { (r.a, r.b) });
             order.push(w);
         }
+        let was = axes.clone();
         follow_ends(&mut axes, &joined, v)?;
+        if !self.regen.held {
+            keep_hosted(db, &was, &axes)?;
+        }
         Ok(order.into_iter().map(|w| (w, axes[&w].0, axes[&w].1)).collect())
     }
 
@@ -2398,7 +2820,13 @@ impl Model {
                 crate::groups::whole_instances(db, ts, false)?;
             }
             let mut shifted = vec![];
-            for &t in &ordered(&with_parts(db, ts)?) {
+            let all = ordered(&with_parts(db, ts)?);
+            // the next edit of a spline wall writes its pieces anew from its own row
+            let walls: Vec<i64> = all.iter().filter_map(|t| if let Target::Wall(w) = t { Some(*w) } else { None }).collect();
+            for (id, _) in crate::wall_spline::whole_groups(db, &walls)? {
+                s.save(db, "wall_spline", "id", id)?;
+            }
+            for &t in &all {
                 save(db, s, t)?;
                 match t {
                     Target::Solid(id) => crate::solids::lift(db, id, dz)?,
@@ -2413,7 +2841,8 @@ impl Model {
             if !shifted.is_empty() {
                 s.push(crate::mass::follow_shifted(db, &shifted)?);
             }
-            Ok(())
+            crate::wall_spline::follow_pieces(db, &walls)?;
+            crate::roof_auto::retrim_after_xf(db, s, &walls, &roofs_of(&all), &[])
         })
     }
 
@@ -2421,6 +2850,7 @@ impl Model {
     /// slope and parameters; each opening goes with the side it lies on. One undo step.
     /// Returns the new slab (the part left of a→b); the slab itself keeps the right part.
     pub fn split_slab(&mut self, slab: i64, a: P, b: P) -> Result<i64, Error> {
+        let open = self.cut_in("slab", slab)?;
         self.modify("slab_split", |db, s| {
             let t = Target::Slab(slab);
             validate(db, &[t])?;
@@ -2442,7 +2872,7 @@ impl Model {
             if shaped > 0 {
                 return Err(Error::Invalid(format!("slab {slab}: a shaped slab is split in its sketch")));
             }
-            let new = apply(db, s, &[t], Xf::translate((0.0, 0.0)), true)?;
+            let new = apply_elements(db, s, &[t], Xf::translate((0.0, 0.0)), true)?.0;
             // a part cut off is no copy of the person's
             s.5 = Default::default();
             let Some(&Target::Slab(n)) = new.first() else {
@@ -2452,9 +2882,13 @@ impl Model {
             save(db, s, t)?;
             write_rings(db, slab, &right)?;
             write_rings(db, n, &left)?;
-            if let Some((_, outline)) = left.first() {
-                carry::split(db, s, slab, n, outline)?;
+            if let (Some((_, outline)), Some((_, kept))) = (left.first(), right.first()) {
+                if let Some((_, whole)) = rings.first() {
+                    crate::roof_edge::taper_split(db, slab, n, whole, outline)?;
+                }
+                carry::split(db, s, slab, n, outline, kept)?;
             }
+            crate::groups::parts_join(db, s, open, ("slab", slab), &[n])?;
             Ok(n)
         })
     }
@@ -2467,10 +2901,10 @@ impl Model {
                 return me(ModifyError::Empty);
             }
             let mut out = vec![];
-            for v in vs {
-                out.extend(apply(db, s, ts, Xf::translate(*v), true)?);
+            for (k, v) in vs.iter().enumerate() {
+                out.extend(crate::tick::part(k, vs.len(), || apply(db, s, ts, Xf::translate(*v), true))?);
             }
-            openings_clear(db, &out, &[])?;
+            copies_clear(db, s, &out)?;
             Ok(out)
         })
     }
@@ -2489,7 +2923,7 @@ impl Model {
                 let held = crate::groups::whole_instances(db, ts, copy)?;
                 let xf = Xf::rotate(c, angle);
                 let out = apply(db, s, ts, xf, copy)?;
-                openings_clear(db, &out, &[])?;
+                copies_clear(db, s, &out)?;
                 crate::groups::note_turn(db, s, &held, &xf)?;
                 Ok(out)
             })
@@ -2510,7 +2944,7 @@ impl Model {
                 let held = crate::groups::whole_instances(db, ts, copy)?;
                 let xf = Xf::mirror(a, b).ok_or(Error::Modify(ModifyError::Parallel))?;
                 let out = apply(db, s, ts, xf, copy)?;
-                openings_clear(db, &out, &[])?;
+                copies_clear(db, s, &out)?;
                 crate::groups::note_turn(db, s, &held, &xf)?;
                 Ok(out)
             })
@@ -2573,15 +3007,10 @@ impl Model {
             };
             let mut out = vec![];
             for k in 1..count {
-                out.extend(apply(
-                    db,
-                    s,
-                    ts,
-                    Xf::translate(scale(step, k as f64)),
-                    true,
-                )?);
+                let xf = Xf::translate(scale(step, k as f64));
+                out.extend(crate::tick::part(k - 1, count - 1, || apply(db, s, ts, xf, true))?);
             }
-            openings_clear(db, &out, &[])?;
+            copies_clear(db, s, &out)?;
             Ok(out)
         })
     }
@@ -2603,7 +3032,8 @@ impl Model {
             let step = total / if full { count } else { count - 1 } as f64;
             let mut out = vec![];
             for k in 1..count {
-                out.extend(apply(db, s, ts, Xf::rotate(c, step * k as f64), true)?);
+                let xf = Xf::rotate(c, step * k as f64);
+                out.extend(crate::tick::part(k - 1, count - 1, || apply(db, s, ts, xf, true))?);
             }
             Ok(out)
         })
@@ -2641,6 +3071,8 @@ impl Model {
             )?;
             s.watermark(db, "load")?;
             crate::floor_loads::copy(db, &[("wall", id, n)])?;
+            carry::relink(db, &[("wall", id, n)])?;
+            crate::roof_auto::retrim_after_xf(db, s, &[n], &[], &[n])?;
             Ok(n)
         })
     }
@@ -2684,7 +3116,7 @@ impl Model {
 
     /// Like `trim_corner`; with a click point per wall and a corner inside that wall, the
     /// clicked part is kept. A corner outside the wall extends its nearest end; a click
-    /// exactly on the corner is refused.
+    /// exactly on the corner is refused. With both clicks a curved wall goes along its circle.
     pub fn trim_corner_at(
         &mut self,
         w1: i64,
@@ -2692,39 +3124,23 @@ impl Model {
         click1: Option<P>,
         click2: Option<P>,
     ) -> Result<(), Error> {
-        self.modify("wall_trim_corner", |db, s| {
-            let (a, b) = (straight(db, w1, "trim")?, straight(db, w2, "trim")?);
-            if w1 == w2 {
-                return me(ModifyError::Parallel);
+        if let (Some(p), Some(q)) = (click1, click2) {
+            if bent(&self.db, w1)? || bent(&self.db, w2)? {
+                let of = Target::Wall;
+                return self.trim_line(LineAt { of: of(w1), at: p }, LineAt { of: of(w2), at: q });
             }
-            let p = intersect(a.a, sub(a.b, a.a), b.a, sub(b.b, b.a))
-                .ok_or(Error::Modify(ModifyError::Parallel))?;
-            let mut ends = vec![];
-            for (id, w, click) in [(w1, a, click1), (w2, b, click2)] {
-                let end_b = match click {
-                    Some(c) => {
-                        let (u, l) = (unit(sub(w.b, w.a)), len(sub(w.b, w.a)));
-                        let (tp, tc) = (dot(sub(p, w.a), u), dot(sub(c, w.a), u));
-                        let eps = Tol::default().length;
-                        if tp > eps && tp < l - eps {
-                            if (tc - tp).abs() < eps {
-                                return me(ModifyError::OnBoundary);
-                            }
-                            tc < tp
-                        } else {
-                            near_end(&w, p)
-                        }
-                    }
-                    None => near_end(&w, p),
-                };
-                ends.push((id, end_b));
-            }
-            for (id, end_b) in ends {
-                save(db, s, Target::Wall(id))?;
-                set_end(db, id, end_b, p)?;
-            }
-            Ok(())
-        })
+        }
+        let left = self.modify("wall_trim_corner", |db, s| {
+            let ends = corner_ends(db, w1, w2, click1, click2)?;
+            write_trim(db, s, &ends)
+        })?;
+        note_left(&left);
+        Ok(())
+    }
+
+    /// The axes [`Self::trim_corner_at`] would write, without writing. Refused like it.
+    pub fn trim_corner_preview(&self, w1: i64, w2: i64, click1: Option<P>, click2: Option<P>) -> Result<Vec<(i64, P, P)>, Error> {
+        self.trim_allowed(&corner_ends(&self.db, w1, w2, click1, click2)?)
     }
 
     /// Trim/extend a straight wall to the reference line (nearest end).
@@ -2734,49 +3150,47 @@ impl Model {
 
     /// Like `trim_to`; with a click point and a boundary crossing the wall, the clicked part
     /// is kept and the other end moves to the boundary. A boundary outside the wall extends
-    /// the nearest end; a click exactly on the boundary is refused.
+    /// the nearest end; a click exactly on the boundary is refused. With a click and a wall as
+    /// the boundary either may be curved.
     pub fn trim_to_at(&mut self, wall: i64, r: Reference, click: Option<P>) -> Result<(), Error> {
-        self.modify("wall_trim", |db, s| {
-            let w = straight(db, wall, "trim")?;
-            let (q, d) = match r {
-                Reference::Wall(o) => {
-                    if o == wall {
-                        return me(ModifyError::Parallel);
-                    }
-                    let x = straight(db, o, "trim reference")?;
-                    (x.a, sub(x.b, x.a))
-                }
-                Reference::Line(a, b) => (a, sub(b, a)),
-            };
-            if len(d) < EPS {
-                return me(ModifyError::Parallel);
+        if let (&Reference::Wall(o), Some(p)) = (&r, click) {
+            if bent(&self.db, wall)? || bent(&self.db, o)? {
+                let of = Target::Wall;
+                return self.extend_line(LineAt { of: of(wall), at: p }, LineAt { of: of(o), at: p });
             }
-            let p =
-                intersect(w.a, sub(w.b, w.a), q, d).ok_or(Error::Modify(ModifyError::Parallel))?;
-            let end_b = match click {
-                Some(c) => {
-                    let (u, l) = (unit(sub(w.b, w.a)), len(sub(w.b, w.a)));
-                    let (tp, tc) = (dot(sub(p, w.a), u), dot(sub(c, w.a), u));
-                    let eps = Tol::default().length;
-                    if tp > eps && tp < l - eps {
-                        if (tc - tp).abs() < eps {
-                            return me(ModifyError::OnBoundary);
-                        }
-                        tc < tp
-                    } else {
-                        near_end(&w, p)
-                    }
-                }
-                None => near_end(&w, p),
-            };
-            save(db, s, Target::Wall(wall))?;
-            set_end(db, wall, end_b, p)
-        })
+        }
+        let left = self.modify("wall_trim", |db, s| {
+            let end = trim_end(db, wall, r, click)?;
+            write_trim(db, s, &[end])
+        })?;
+        note_left(&left);
+        Ok(())
+    }
+
+    /// The axis [`Self::trim_to_at`] would write, without writing. Refused like it.
+    pub fn trim_preview(&self, wall: i64, r: Reference, click: Option<P>) -> Result<Vec<(i64, P, P)>, Error> {
+        self.trim_allowed(&[trim_end(&self.db, wall, r, click)?])
+    }
+
+    /// The trimmed axes, refused by the constraints and the groups as the write is.
+    fn trim_allowed(&self, ends: &[TrimEnd]) -> Result<Vec<(i64, P, P)>, Error> {
+        let new = trimmed(&self.db, ends)?;
+        crate::constraints::verify_with(&self.db, &new)?;
+        let mut changed = vec![];
+        for &(id, a, b) in &new {
+            let w = wall_row(&self.db, id)?;
+            if (a, b) != (w.a, w.b) {
+                changed.push(id);
+            }
+        }
+        self.group_guard.may_change(&self.db, &changed)?;
+        Ok(new)
     }
 
     /// Splits a wall at point `p` (projected onto the axis): openings stay on their parts,
     /// dimensions to end b move to the new part. Returns the id of the right part.
     pub fn split_wall_at(&mut self, wall: i64, p: P) -> Result<i64, Error> {
+        let open = self.cut_in("wall", wall)?;
         self.modify("wall_split_at", |db, s| {
             let w = wall_row(db, wall)?;
             let tg = Target::Wall(wall);
@@ -2791,7 +3205,9 @@ impl Model {
             if !(t > eps && t < l - eps) {
                 return me(ModifyError::OffWall(wall));
             }
-            split_t_in(db, s, wall, t)
+            let new = split_t_in(db, s, wall, t)?;
+            crate::groups::parts_join(db, s, open, ("wall", wall), &[new])?;
+            Ok(new)
         })
     }
 
@@ -2801,6 +3217,7 @@ impl Model {
         if !(2..=MAX_DIVIDE).contains(&n) {
             return Err(Error::Invalid(format!("divide: parts {n} outside 2..={MAX_DIVIDE}")));
         }
+        let open = self.cut_in("wall", wall)?;
         self.modify("wall_divide", |db, s| {
             let w = wall_row(db, wall)?;
             let l = if w.bulge == 0.0 {
@@ -2818,18 +3235,129 @@ impl Model {
                 cur = split_t_in(db, s, cur, step)?;
                 out.push(cur);
             }
+            crate::groups::parts_join(db, s, open, ("wall", wall), &out[1..])?;
             Ok(out)
         })
     }
+}
+
+/// A wall end and the point a trim puts it at.
+type TrimEnd = (i64, bool, P);
+
+/// Which end of `w` goes to `p`, a point of its line: with a click and `p` inside the wall the
+/// clicked part is kept, else the nearest end goes.
+fn end_to(w: &WallRow, p: P, click: Option<P>) -> Result<bool, Error> {
+    let Some(c) = click else {
+        return Ok(near_end(w, p));
+    };
+    let (u, l) = (unit(sub(w.b, w.a)), len(sub(w.b, w.a)));
+    let (tp, tc) = (dot(sub(p, w.a), u), dot(sub(c, w.a), u));
+    let eps = Tol::default().length;
+    if !(tp > eps && tp < l - eps) {
+        return Ok(near_end(w, p));
+    }
+    if (tc - tp).abs() < eps {
+        return me(ModifyError::OnBoundary);
+    }
+    Ok(tc < tp)
+}
+
+fn corner_ends(db: &Connection, w1: i64, w2: i64, click1: Option<P>, click2: Option<P>) -> Result<[TrimEnd; 2], Error> {
+    let (a, b) = (straight(db, w1, "trim")?, straight(db, w2, "trim")?);
+    if w1 == w2 {
+        return me(ModifyError::Parallel);
+    }
+    let p = intersect(a.a, sub(a.b, a.a), b.a, sub(b.b, b.a)).ok_or(Error::Modify(ModifyError::Parallel))?;
+    Ok([(w1, end_to(&a, p, click1)?, p), (w2, end_to(&b, p, click2)?, p)])
+}
+
+fn trim_end(db: &Connection, wall: i64, r: Reference, click: Option<P>) -> Result<TrimEnd, Error> {
+    let w = straight(db, wall, "trim")?;
+    let (q, d) = match r {
+        Reference::Wall(o) => {
+            if o == wall {
+                return me(ModifyError::Parallel);
+            }
+            let x = straight(db, o, "trim reference")?;
+            (x.a, sub(x.b, x.a))
+        }
+        Reference::Line(a, b) => (a, sub(b, a)),
+    };
+    if len(d) < EPS {
+        return me(ModifyError::Parallel);
+    }
+    let p = intersect(w.a, sub(w.b, w.a), q, d).ok_or(Error::Modify(ModifyError::Parallel))?;
+    Ok((wall, end_to(&w, p, click)?, p))
+}
+
+fn bent(db: &Connection, wall: i64) -> Result<bool, Error> {
+    Ok(wall_row(db, wall)?.bulge != 0.0)
+}
+
+/// Refuses a part of a wall, `l` long from `shift` on its axis of length `was`, that would be no
+/// wall or lose a door; `moves`: its axis changes, so a pin holds it.
+fn keep_part(db: &Connection, id: i64, shift: f64, l: f64, was: f64, moves: bool) -> Result<(), Error> {
+    if l < Tol::default().length {
+        return me(ModifyError::Degenerate(Target::Wall(id)));
+    }
+    if let Some(e) = outside(db, id, shift, l, was)? {
+        return me(e);
+    }
+    let held = if moves && pinned(db, "wall", id)? {
+        Some(("wall", id))
+    } else if shift.abs() > 1e-9 {
+        pinned_on(db, id)?
+    } else {
+        None
+    };
+    match held {
+        Some((kind, id)) => Err(Error::Invalid(format!("{}: {kind} {id}", crate::groups::PINNED_MSG))),
+        None => Ok(()),
+    }
+}
+
+/// The axes of the trimmed walls; refused where a wall would vanish or lose a door, or a pin holds it.
+fn trimmed(db: &Connection, ends: &[TrimEnd]) -> Result<Vec<(i64, P, P)>, Error> {
+    let mut out = vec![];
+    for &(id, end_b, p) in ends {
+        crate::wall_spline::refuse_piece(db, id)?;
+        let w = wall_row(db, id)?;
+        let u = unit(sub(w.b, w.a));
+        let (a, b) = if end_b { (w.a, p) } else { (p, w.b) };
+        let l = dot(sub(b, a), u);
+        keep_part(db, id, dot(sub(a, w.a), u), l, len(sub(w.b, w.a)), (a, b) != (w.a, w.b))?;
+        out.push((id, a, b));
+    }
+    Ok(out)
+}
+
+/// Writes a trim and returns the walls whose joint it cut off.
+fn write_trim(db: &Connection, s: &mut Snapshots, ends: &[TrimEnd]) -> Result<Vec<(i64, Stayed)>, Error> {
+    let left = left_behind(db, &trimmed(db, ends)?, None)?;
+    for &(id, end_b, p) in ends {
+        save(db, s, Target::Wall(id))?;
+        set_end(db, id, end_b, p)?;
+    }
+    let ids: Vec<i64> = ends.iter().map(|e| e.0).collect();
+    crate::roof_auto::retrim_after_xf(db, s, &ids, &[], &[])?;
+    Ok(left)
 }
 
 /// Upper bound for [`Model::divide_wall`]: keeps one call from flooding the model.
 pub const MAX_DIVIDE: usize = 100;
 
 /// Splits a wall at distance `t` along the axis inside an open edit: wall snapshot, split,
-/// dimensions to end b move to the new part. Returns the id of the new (right) part.
+/// dimensions to end b, to a corner or a grid past the cut move to the new part. Returns the id of
+/// the new (right) part.
 fn split_t_in(db: &Connection, s: &mut Snapshots, wall: i64, t: f64) -> Result<i64, Error> {
     save(db, s, Target::Wall(wall))?;
+    let whole = wall_row(db, wall)?;
+    // the straight wall meets the line through `q` along `e` past the cut
+    let past = |q: P, e: P| {
+        let d = unit(sub(whole.b, whole.a));
+        let den = cross(d, e);
+        whole.bulge == 0.0 && den.abs() > 1e-12 * len(e) && cross(sub(q, whole.a), e) / den > t
+    };
     let dims: Vec<(i64, String)> = {
         let mut st = db.prepare("SELECT id,refs FROM dim WHERE kind<>'tag'")?;
         let v = st
@@ -2841,13 +3369,49 @@ fn split_t_in(db: &Connection, s: &mut Snapshots, wall: i64, t: f64) -> Result<i
     for id in crate::floor_loads::loads_on(db, "wall", wall)? {
         s.save(db, "load", "id", id)?;
     }
+    for table in ["wall_profile", "wall_join"] {
+        if crate::wall_edit::has_table(db, table)? {
+            s.save(db, table, "wall", wall)?;
+            s.watermark(db, table)?;
+        }
+    }
+    for (id, _) in crate::wall_frame::sweeps_on(db, wall)? {
+        s.save(db, "sweep", "id", id)?;
+    }
+    let frames = carry::footing_frames(db, wall)?;
     let (new, _) = split_in(db, wall, t)?;
-    carry::split_wall(db, s, wall, new, t)?;
+    carry::split_wall(db, s, wall, new, t, &frames)?;
     for (d, refs) in dims {
         let mut rs = parse_refs(&refs)?;
         let mut hit = false;
+        // the other side of an angle
+        let mut other = None;
+        for r in &rs {
+            if let DimRef::AxisLine { wall: x } = r {
+                if *x != wall {
+                    other = wall_row(db, *x).ok();
+                }
+            }
+        }
         for r in &mut rs {
             match r {
+                DimRef::AxisLine { wall: x } if *x == wall => {
+                    if other.as_ref().is_some_and(|o| past(o.a, sub(o.b, o.a))) {
+                        *x = new;
+                        hit = true;
+                    }
+                }
+                DimRef::GridAt { grid, wall: x, .. } if *x == wall => {
+                    let line: Option<(P, P)> = db
+                        .query_row("SELECT ax,ay,bx,by FROM grid WHERE id=?1", [*grid], |r| {
+                            Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?)))
+                        })
+                        .optional()?;
+                    if line.is_some_and(|(a, b)| past(a, sub(b, a))) {
+                        *x = new;
+                        hit = true;
+                    }
+                }
                 DimRef::WallEnd {
                     wall: x, end: 1, ..
                 }
@@ -2874,9 +3438,10 @@ fn split_t_in(db: &Connection, s: &mut Snapshots, wall: i64, t: f64) -> Result<i
 impl Model {
 
     /// Align: the edge/axis/face is placed on the reference line a→b (must be parallel),
-    /// and the element moves along the normal together with its hosted openings.
+    /// and the element moves along the normal as in `move_elements`: what is joined to it follows.
     pub fn align(&mut self, e: AlignEdge, a: P, b: P) -> Result<(), Error> {
-        self.modify("wall_align", |db, s| {
+        let db = &self.db;
+        let (target, v) = {
             let (target, p, u) = match e {
                 AlignEdge::WallAxis(w) | AlignEdge::WallFace { wall: w, .. } => {
                     let r = straight(db, w, "align")?;
@@ -2924,9 +3489,9 @@ impl Model {
                 return me(ModifyError::NotParallel);
             }
             let n = left(ud);
-            let v = scale(n, dot(sub(a, p), n));
-            apply(db, s, &[target], Xf::translate(v), false).map(|_| ())
-        })
+            (target, scale(n, dot(sub(a, p), n)))
+        };
+        self.move_as("wall_align", &[target], v)
     }
 }
 
@@ -3024,9 +3589,15 @@ mod pattern;
 mod z;
 #[path = "modify_beams.rs"]
 mod beams;
+#[path = "modify_along.rs"]
+mod along;
+pub use along::{Along, GoesWith};
+#[path = "modify_unite.rs"]
+mod unite;
 #[path = "modify_carry.rs"]
 mod carry;
-pub use line_ops::{Line, LineAt, LINE_KINDS};
+pub(crate) use carry::flip as flip_wall_parts;
+pub use line_ops::{Kept, Line, LineAt, LINE_KINDS};
 pub use pattern::{
     path_preview, surface_preview, GridDiv, PathCount, PatternFace, PatternPlacement,
     PatternPreview, SurfaceUp, MAX_PATTERN_COPIES,

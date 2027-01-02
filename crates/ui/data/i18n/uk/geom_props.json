@@ -21,7 +21,7 @@
  "geom_props.kind.curtain_wall": "Фасадні стіни",
  "geom_props.kind.stair": "Сходи",
  "geom_props.kind.railing": "Огорожі",
- "geom_props.kind.mep_run": "Траси MEP",
+ "geom_props.kind.mep_run": "Ділянки мереж",
  "geom_props.kind.room": "Приміщення",
  "geom_props.kind.mesh": "Імпортовані елементи",
  "geom_props.kind.mass": "Маси",

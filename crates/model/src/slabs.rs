@@ -429,6 +429,15 @@ impl Model {
         })
     }
 
+    /// True area of the top face of slab `id` with plan area `plan`: its slope and shape points.
+    pub fn slab_surface_area(&self, id: i64, plan: f64) -> f64 {
+        let slope = self.slab_slope(id).ok().flatten();
+        match crate::sketch::shape_mesh_ex(&self.db, id) {
+            Ok(Some((m, true))) => m.top_area_on(&|p| slope.map_or(0.0, |s| s.rise(p))),
+            _ => plan * slope.map_or(1.0, |s| s.area_factor()),
+        }
+    }
+
     /// Quantities per layer from top to bottom.
     pub fn slab_quantities(&self, id: i64) -> Result<Vec<SlabQty>, Error> {
         let mut st = self.db.prepare(
@@ -436,18 +445,15 @@ impl Model {
              JOIN slab s ON s.id=q.slab JOIN slab_type_layer l ON l.stype=s.stype AND l.pos=q.pos \
              WHERE q.slab=?1 ORDER BY q.pos",
         )?;
-        let f = self
-            .slab_slope(id)
-            .ok()
-            .flatten()
-            .map_or(1.0, |p| p.area_factor());
+        let plan: f64 = self.db.query_row("SELECT COALESCE(MAX(area),0) FROM slab_qty WHERE slab=?1", [id], |r| r.get(0))?;
+        let surface_area = self.slab_surface_area(id, plan);
         let rows = st.query_map([id], |r| {
             let area: f64 = r.get(2)?;
             Ok(SlabQty {
                 material: r.get(0)?,
                 thickness: r.get(1)?,
                 area,
-                surface_area: area * f,
+                surface_area,
                 volume: r.get(3)?,
             })
         })?;
@@ -471,7 +477,9 @@ impl Model {
             Some(_) => return invalid("slab slope: non-finite".into()),
             None => None,
         };
-        self.op("slab_slope", |db| {
+        // what is joined to the devices on the slab follows them
+        let hung = self.hung_on(crate::Target::Slab(id))?;
+        self.keep_joined("slab_slope", &hung, |m| m.op("slab_slope", |db| {
             if count(db, "SELECT count(*) FROM slab WHERE id=?1", id)? == 0 {
                 return invalid(format!("no such slab {id}"));
             }
@@ -480,7 +488,7 @@ impl Model {
                 .restore(db, "slab", "id", id)?;
             db.execute("UPDATE slab SET slope=?1 WHERE id=?2", params![text, id])?;
             Ok(((), id, inv))
-        })
+        }))
     }
 
     pub fn slab_slope(&self, id: i64) -> Result<Option<Plane>, Error> {
@@ -788,6 +796,19 @@ mod tests {
         m.undo().unwrap();
         assert!((m.slab_quantities(s).unwrap()[0].volume - 4.8).abs() < 1e-12);
         m.assert_integrity();
+    }
+
+    #[test]
+    fn surface_of_a_slab_with_a_drain_counts_the_falls() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, t) = concrete(&mut m);
+        let outer = rect(0., 0., 10., 10.);
+        let s = m.add_slab(&SlabSpec { level: lv, slab_type: t, offset: 0.0, outer: outer.clone(), holes: vec![] }).unwrap();
+        let ring: Vec<_> = outer.iter().map(|p| v2(p.0, p.1)).collect();
+        m.set_slab_shape(s, Some(&ddc_geom::shape_edit::SlabShape::drain(&ring, v2(5.0, 5.0), 0.06))).unwrap();
+        let q = &m.slab_quantities(s).unwrap()[0];
+        let want = 20.0 * (25.0f64 + 0.06 * 0.06).sqrt();
+        assert!((q.surface_area - want).abs() < 1e-9, "{} vs {want}", q.surface_area);
     }
 
     #[test]

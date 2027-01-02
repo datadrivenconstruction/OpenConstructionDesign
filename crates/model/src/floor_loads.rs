@@ -437,6 +437,114 @@ pub(crate) fn split(db: &Connection, table: &str, old: i64, new: i64, t: f64, le
     Ok(inv)
 }
 
+/// Piece `n.0` of length `n.2` becomes part of element `k.0` of length `k.1`, from its station `n.1`
+/// on: the loads of both act as before. False, when one element cannot carry them.
+pub(crate) fn unite(
+    db: &Connection,
+    s: &mut Snapshots,
+    table: &str,
+    k: (i64, f64),
+    n: (i64, f64, f64),
+) -> Result<bool, Error> {
+    const EPS: f64 = 1e-6;
+    struct On {
+        id: i64,
+        kind: String,
+        keys: Vec<String>,
+        value: J,
+        same: String,
+    }
+    let on = |element: i64| -> Result<Vec<On>, Error> {
+        let mut out = vec![];
+        for id in loads_on(db, table, element)? {
+            let sql = "SELECT kind, target, value, lcase||'|'||kind||'|'||frame||'|'||dir||'|'||COALESCE(grp,'')||'|'||\
+                       locked||'|'||src||'|'||COALESCE(why,'') FROM load WHERE id=?1";
+            let (kind, target, text, same): (String, String, String, String) =
+                db.query_row(sql, [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+            let value: J = serde_json::from_str(&text).map_err(|e| Error::Invalid(format!("load {id}: {e}")))?;
+            out.push(On { id, kind, keys: keys(&target), value, same });
+        }
+        Ok(out)
+    };
+    let (mut ours, theirs) = (on(k.0)?, on(n.0)?);
+    let num = |v: &J, c: &str| v.get(c).and_then(J::as_f64);
+    let even = |l: &&On| matches!(l.kind.as_str(), "area" | "temp");
+    let all = |v: &[On]| {
+        let mut v: Vec<String> = v.iter().filter(even).map(|l| format!("{}|{}", l.same, l.value)).collect();
+        v.sort();
+        v
+    };
+    let single = |l: &On| l.keys.len() == 1 && !l.keys[0].contains('@');
+    let fits = |l: &On| matches!(l.kind.as_str(), "line" | "point") && single(l);
+    if all(&ours) != all(&theirs)
+        || theirs.iter().any(|l| !even(&l) && !fits(l))
+        || ours.iter().any(|l| l.kind == "line" && num(&l.value, "x2").is_none() && !single(l))
+    {
+        return Ok(false);
+    }
+    for l in ours.iter_mut().filter(|l| l.kind == "line" && num(&l.value, "x2").is_none()) {
+        s.save(db, "load", "id", l.id)?;
+        l.value["x2"] = J::from(k.1);
+        db.execute("UPDATE load SET value=?1 WHERE id=?2", rusqlite::params![l.value.to_string(), l.id])?;
+    }
+    // start, end and both values of a line load on the joined element
+    let line = |v: &J, from: f64, len: f64| {
+        let q1 = num(v, "q1").unwrap_or(0.0);
+        let (x1, x2) = (num(v, "x1").unwrap_or(0.0), num(v, "x2").unwrap_or(len));
+        (x1 + from, x2 + from, q1, num(v, "q2").unwrap_or(q1))
+    };
+    // a line takes one of the piece's: a second would write over the first
+    let mut done = vec![];
+    for l in &theirs {
+        s.save(db, "load", "id", l.id)?;
+        if even(&l) {
+            let rest: Vec<&String> = l.keys.iter().filter(|x| host(x).is_none_or(|h| (h.1, h.2) != (table, n.0))).collect();
+            if rest.is_empty() {
+                db.execute("DELETE FROM load WHERE id=?1", [l.id])?;
+            } else {
+                let one = if rest.len() == 1 { rest[0].clone() } else { J::from(rest.into_iter().cloned().collect::<Vec<_>>()).to_string() };
+                db.execute("UPDATE load SET target=?1 WHERE id=?2", rusqlite::params![one, l.id])?;
+            }
+            continue;
+        }
+        let mut v = l.value.clone();
+        if l.kind == "point" {
+            v["x"] = J::from(num(&v, "x").unwrap_or(0.0) + n.1);
+        } else {
+            let b = line(&v, n.1, n.2);
+            v["x1"] = J::from(b.0);
+            if num(&v, "x2").is_some() {
+                v["x2"] = J::from(b.1);
+            }
+            // the other half of one load: its line goes on across the joint
+            let goes_on = |o: &&mut On| {
+                let a = line(&o.value, 0.0, k.1);
+                let slope = |a: (f64, f64, f64, f64)| (a.3 - a.2) / (a.1 - a.0).max(EPS);
+                let meet = (a.1 - n.1).abs() < EPS && (b.0 - n.1).abs() < EPS && (a.3 - b.2).abs() < EPS * a.3.abs().max(1.0);
+                o.kind == "line" && !done.contains(&o.id) && single(o) && o.same == l.same && meet && (slope(a) - slope(b)).abs() < EPS * slope(a).abs().max(1.0)
+            };
+            if let Some(o) = ours.iter_mut().find(goes_on) {
+                done.push(o.id);
+                s.save(db, "load", "id", o.id)?;
+                o.value["q2"] = J::from(b.3);
+                match num(&v, "x2") {
+                    Some(x2) => o.value["x2"] = J::from(x2),
+                    None => drop(o.value.as_object_mut().map(|m| m.remove("x2"))),
+                }
+                db.execute("UPDATE load SET value=?1 WHERE id=?2", rusqlite::params![o.value.to_string(), o.id])?;
+                db.execute("DELETE FROM load WHERE id=?1", [l.id])?;
+                continue;
+            }
+        }
+        let prefix = host(&l.keys[0]).map_or("", |h| h.0);
+        db.execute(
+            "UPDATE load SET target=?1, value=?2 WHERE id=?3",
+            rusqlite::params![format!("{prefix}{}", k.0), v.to_string(), l.id],
+        )?;
+    }
+    Ok(true)
+}
+
 /// Ids of the loads that name the element: what an edit has to save before it splits it.
 pub(crate) fn loads_on(db: &Connection, table: &str, id: i64) -> Result<Vec<i64>, Error> {
     let named = |t: &str| keys(t).iter().any(|k| host(k).is_some_and(|h| h.1 == table && h.2 == id));
@@ -879,6 +987,31 @@ mod tests {
         }
         assert!((force - (5000.0 + 1000.0 * long)).abs() < 0.1, "{force}");
         assert!((moment - (20_000.0 + 1000.0 * long * long / 2.0)).abs() < 0.5, "{moment}");
+    }
+
+    #[test]
+    fn a_divided_wall_made_one_again_carries_the_same_loads() {
+        let (mut m, _, wall, ..) = four_loads();
+        let before = m.loads(None).unwrap();
+        let parts = m.divide_wall(wall, 3).unwrap();
+        let split = m.loads(None).unwrap();
+        assert!(split.len() > before.len());
+        m.unite_walls(&parts).unwrap();
+        assert!((total(&m) - 136_000.0).abs() < 1.0, "{}", total(&m));
+        let of = |m: &Model| {
+            let on: Vec<_> = m.loads(None).unwrap().into_iter().filter(|l| l.target == format!("p:wall:{}", parts[0])).collect();
+            let num = |l: &Load, k: &str| l.value[k].as_f64();
+            let mut v: Vec<_> = on.iter().map(|l| (num(l, "x1").unwrap_or(0.0), num(l, "x2"), num(l, "q1"))).collect();
+            v.sort_by(|a, b| a.0.total_cmp(&b.0));
+            v
+        };
+        // the whole length again, and 1 m to 5 m
+        let got = of(&m);
+        assert_eq!(got.len(), 2, "{got:?}");
+        assert!(got[0] == (0.0, None, Some(4000.0)), "{got:?}");
+        assert!((got[1].0 - 1.0).abs() < 1e-6 && got[1].1.is_some_and(|x| (x - 5.0).abs() < 1e-6), "{got:?}");
+        m.undo().unwrap();
+        assert_eq!(m.loads(None).unwrap(), split);
     }
 
     /// Every command that makes an element out of another one; a new one belongs here.

@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "Хамгийн сайн тэнцвэр",
  "ai.cmp.show": "Харуулах",
  "ai.cmp.apply": "Хэрэгжүүлэх",
- "ai.cmp.apply_unavailable": "Энэ хувилбарыг одоохондоо хэрэгжүүлэх боломжгүй",
+ "ai.cmp.apply_unavailable": "Энэ хувилбарыг одоохондоо хэрэгжүүлэх боломжгүй. Шинэ хувилбар хүснэ үү.",
  "ai.tab.options": "Хувилбарууд",
  "ai.cmp.discard": "Хаях",
  "ai.cmp.rejected": "Хаягдсан",

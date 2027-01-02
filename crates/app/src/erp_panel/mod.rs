@@ -12,6 +12,7 @@ pub mod ready;
 #[cfg(test)]
 mod tests;
 
+use crate::fault::Said as _;
 use crate::jobs::{Job, Poll};
 
 use ddc_model::ElKey;
@@ -335,7 +336,7 @@ pub fn fix(a: &mut EditorApp, at: usize) {
     }
     match crate::ai::fix::fix_now(&mut a.ed, &f) {
         Ok(()) => start_check(a),
-        Err(e) => a.ed.status = Some(crate::tr("edst.not_changed", &[("e", &e.to_string())])),
+        Err(e) => a.ed.status = Some(crate::tr("edst.not_changed", &[("e", &e.in_words())])),
     }
 }
 

@@ -251,16 +251,19 @@ impl Placed {
 /// Puts the drawings under everything else on the page, each on its own layer. Never on the UI
 /// thread: pictures are decoded here.
 pub(crate) fn add_to(page: &mut Sheet, list: &[Placed]) {
-    let mut at: Vec<(usize, usize)> = vec![];
-    let mut under = vec![];
+    let mut at: Vec<usize> = vec![];
     for p in list {
-        let layer = at.iter().find(|a| a.0 == p.k).map(|a| a.1).unwrap_or_else(|| {
-            page.layers.push(SheetLayer { name: p.d().name.clone(), visible: true });
-            at.push((p.k, page.layers.len() - 1));
-            page.layers.len() - 1
-        });
-        under.extend(p.items(layer));
+        if !at.contains(&p.k) {
+            at.push(p.k);
+        }
     }
+    // a PDF is painted layer by layer: the lowest come first
+    let own: Vec<SheetLayer> = at.iter().filter_map(|k| list.iter().find(|p| p.k == *k)).map(|p| SheetLayer { name: p.d().name.clone(), visible: true }).collect();
+    page.layers.splice(0..0, own);
+    for i in &mut page.items {
+        *i.layer_mut() += at.len();
+    }
+    let under: Vec<Item> = list.iter().flat_map(|p| p.items(at.iter().position(|k| *k == p.k).unwrap_or(0))).collect();
     page.items.splice(0..0, under);
 }
 
@@ -531,6 +534,16 @@ mod tests {
         let pdf = ddc_io::pdf::export_pdf(std::slice::from_ref(&grey)).unwrap();
         assert!(pdf.starts_with(b"%PDF"));
         assert!(ddc_io::svg::write(&grey, &Default::default()).unwrap().contains("Hall"));
+
+        // the sheet's own marks are painted after it, whatever their layer
+        let own = SheetLayer { name: "Cut".into(), visible: true };
+        let line = Item::Polyline { pts: vec![[0.0, 0.0], [9.0, 0.0]], closed: false, weight_mm: 0.5, rgb: [0; 3], layer: 0 };
+        let mut full = Sheet { width_mm: 420.0, height_mm: 297.0, layers: vec![own], items: vec![line] };
+        add_to(&mut full, &of_sheet(&m, s, &c, &ds.on_sheets(0)));
+        assert_eq!(full.layers[1].name, "Cut");
+        assert!(matches!(full.items.last(), Some(Item::Polyline { layer: 1, .. })));
+        let below = full.items.len() - 1;
+        assert!(below > 0 && full.items[..below].iter_mut().all(|i| *i.layer_mut() == 0));
 
         ds.list[0].print_grey = false;
         for (_, w, rgb) in strokes(&page(&ds)) {

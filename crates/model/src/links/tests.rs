@@ -170,3 +170,61 @@ fn moving_a_link_after_reload_keeps_the_reload_on_undo() {
         (Transform::default(), 200, "new")
     );
 }
+
+#[test]
+fn a_relinked_model_keeps_its_colour_and_its_place_in_saved_tests() {
+    use crate::coord::{coord_link_key, CoordRules, CoordSet, CoordSource, CoordTest};
+    let mut m = Model::open(":memory:").unwrap();
+    let id = m.add_link("a/site.ifc", "", Transform::default()).unwrap();
+    let was = coord_link_key(&m.link(id).unwrap().unwrap());
+    let colour = CoordSource { discipline: "Structure".into(), color: Some(0x00ff00) };
+    m.coord_set_source(&was, &colour).unwrap();
+    let a = CoordSet { sources: vec![was.clone()], kinds: vec![] };
+    let t = CoordTest { name: "t".into(), a, b: CoordSet::default(), rules: CoordRules::default() };
+    m.coord_save_test(&t).unwrap();
+    m.set_link_path(id, "b/site.ifc").unwrap();
+    let now = coord_link_key(&m.link(id).unwrap().unwrap());
+    assert_ne!(was, now);
+    assert_eq!(m.coord_sources().unwrap().get(&now), Some(&colour));
+    assert_eq!(m.coord_tests().unwrap()[0].a.sources, vec![now.clone()]);
+    m.undo().unwrap();
+    assert_eq!(m.coord_sources().unwrap().get(&was), Some(&colour));
+    assert_eq!(m.coord_tests().unwrap()[0].a.sources, vec![was]);
+}
+
+#[test]
+fn a_located_file_keeps_its_solved_clashes_and_a_reused_link_number_is_no_error() {
+    use crate::coord::{coord_link_key, CoordClash, CoordRules, CoordSet, CoordSource, CoordTest};
+    let mut m = Model::open(":memory:").unwrap();
+    let paint = |m: &Model, id: i64, discipline: &str| {
+        let key = coord_link_key(&m.link(id).unwrap().unwrap());
+        m.coord_set_source(&key, &CoordSource { discipline: discipline.into(), color: None }).unwrap();
+        key
+    };
+    let gone = m.add_link("a/site.ifc", "", Transform::default()).unwrap();
+    let old_colour = paint(&m, gone, "Old");
+    m.remove_link(gone).unwrap();
+    let id = m.add_link("b/other.ifc", "", Transform::default()).unwrap();
+    assert_eq!(id, gone, "the number is used again");
+    let was = paint(&m, id, "New");
+    let a = CoordSet { sources: vec![was.clone()], kinds: vec![] };
+    let t = CoordTest { name: "t".into(), a, b: CoordSet::default(), rules: CoordRules::default() };
+    m.coord_save_test(&t).unwrap();
+    // a clash of two other elements, last seen by the test as it is now
+    let seen = CoordClash { rule: t.rule_hash(), ..Default::default() };
+    let data = serde_json::to_string(&seen).unwrap();
+    m.db.execute("INSERT INTO coord_clash(test, ka, kb, data) VALUES ('t', '/1', '/2', ?1)", [&data]).unwrap();
+    let rule = |m: &Model| {
+        let data: String = m.db.query_row("SELECT data FROM coord_clash", [], |r| r.get(0)).unwrap();
+        serde_json::from_str::<CoordClash>(&data).unwrap().rule
+    };
+    m.set_link_path(id, "a/site.ifc").unwrap();
+    let now = coord_link_key(&m.link(id).unwrap().unwrap());
+    assert_eq!(now, old_colour);
+    assert_eq!(m.coord_sources().unwrap()[&now].discipline, "New");
+    assert_eq!(rule(&m), m.coord_tests().unwrap()[0].rule_hash());
+    m.undo().unwrap();
+    assert_eq!(rule(&m), t.rule_hash());
+    let sources = m.coord_sources().unwrap();
+    assert_eq!((sources[&was].discipline.as_str(), sources[&now].discipline.as_str()), ("New", "Old"));
+}

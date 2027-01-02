@@ -4,7 +4,7 @@
 //! entity per network fitting, IfcDistributionPort at each run end (nested), IfcRelConnectsPorts
 //! at shared ends and IfcDistributionSystem groups. Exact run data go to `DDC_MepRun`, so a
 //! round trip is exact; fittings are derived and carry `DDC_MepFitting` only. Connected component
-//! ports are nested in the component and carry `DDC_MepPort`; links are not read back on import.
+//! ports are nested in the component and carry `DDC_MepPort`, which says what of a port was set by hand.
 
 use std::collections::BTreeMap;
 
@@ -44,6 +44,8 @@ pub(super) struct DevicePort {
     shown: String,
     system: Option<i64>,
     flow: f64,
+    /// What of the port is stored with it: its system, its flow.
+    set: &'static str,
 }
 
 pub(super) fn device_ports(model: &Model, net: &MepNetwork) -> Result<Vec<DevicePort>, String> {
@@ -62,9 +64,14 @@ pub(super) fn device_ports(model: &Model, net: &MepNetwork) -> Result<Vec<Device
         let n = seen.entry(port.comp).or_insert(0);
         let key = port.comp * 1000 + *n;
         *n += 1;
-        let system = links
-            .iter()
-            .find(|l| l.comp == port.comp && l.connector == port.name)
+        let stored = links.iter().find(|l| l.comp == port.comp && l.connector == port.name);
+        let set = match stored.map(|l| (l.system.is_some(), l.flow.is_some())) {
+            Some((true, true)) => "system flow",
+            Some((true, false)) => "system",
+            Some((false, true)) => "flow",
+            _ => "",
+        };
+        let system = stored
             .and_then(|l| l.system)
             .or_else(|| touching.get(&(port.comp, port.name.clone())).copied());
         let flow = model.mep_port_flow(port.comp, &port.name).map_err(e)?;
@@ -73,7 +80,7 @@ pub(super) fn device_ports(model: &Model, net: &MepNetwork) -> Result<Vec<Device
             v.insert(model.component_built(port.comp, ddc_model::Lod::Coarse).map_err(e)?.0);
         }
         let shown = families[&ctype].label(&port.name).to_string();
-        out.push(DevicePort { key, port, shown, system, flow });
+        out.push(DevicePort { key, port, shown, system, flow, set });
     }
     Ok(out)
 }
@@ -134,11 +141,13 @@ pub(super) fn devices(
         }
         if let Some(sys) = sys {
             own.push(("System", label(&sys.name)));
+            own.push(("SystemKind", label(sys.kind.name())));
         }
         if let Some(k) = d.port.system {
             own.push(("Medium", label(k.name())));
         }
         own.push(("Flow", format!("IFCREAL({})", real(if d.flow.is_finite() { d.flow } else { 0.0 }))));
+        own.push(("Set", label(d.set)));
         pset(c, "mep-dev-pset", d.key, "DDC_MepPort", port, own);
         port_size(c, d.key, port, &d.port);
         st.comp_ports

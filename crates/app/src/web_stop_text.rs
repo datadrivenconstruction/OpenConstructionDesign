@@ -61,7 +61,7 @@ static TEXTS: &[(&str, &str)] = &[
     t!("zh"),
 ];
 
-/// The text of `key` (`title`, `kept`, `lost`, `reload`), English where `lang` has none.
+/// The text of `key` (`title`, `kept`, `lost`, `reload`, `memory`), English where `lang` has none.
 pub fn text(lang: Lang, key: &str) -> String {
     let of = |code: &str| {
         let src = TEXTS.iter().find(|t| t.0 == code)?.1;
@@ -78,7 +78,7 @@ mod tests {
     fn the_notice_speaks_every_language() {
         assert_eq!(TEXTS.len(), Lang::ALL.len());
         for l in Lang::ALL.iter().copied() {
-            for key in ["title", "kept", "lost", "reload"] {
+            for key in ["title", "kept", "lost", "reload", "memory"] {
                 let t = text(l, key);
                 assert!(!t.is_empty(), "{} {key}", l.code());
                 assert_eq!(t == text(Lang::En, key), l.code().starts_with("en"), "{} {key}: {t}", l.code());

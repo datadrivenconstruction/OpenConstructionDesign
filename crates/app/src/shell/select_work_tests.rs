@@ -5,6 +5,7 @@
 
 use super::EditorApp;
 use crate::editor::Editor;
+use crate::edit3d::{math::Cam, sel_outline::box_edges};
 use ddc_model::{LayerSpec, WallSpec};
 use ddc_render::scene::BOUNDS_PASSES;
 
@@ -58,13 +59,31 @@ fn a_frame_passes_over_the_scene_as_often_for_a_large_selection() {
     assert_eq!(small, large, "passes for 4 and for 40 selected walls");
 }
 
-/// Outline segments a resting 3D frame draws with `selected` of 40 walls selected.
-fn outline_lines(selected: usize, budget: usize, style: ddc_render::VisualStyle) -> usize {
-    outline_lines_waiting(selected, budget, style, 0)
+/// Edges of a box: what an outlined wall, or the box around those left over, draws.
+const BOX_EDGES: usize = 12;
+
+/// Takes the drawn segments that are edges of `b` out of `segs`; how many edges were found.
+fn take_edges(segs: &mut Vec<[egui::Pos2; 2]>, cam: &Cam, b: &ddc_render::Aabb) -> usize {
+    let near = |p: egui::Pos2, q: egui::Pos2| p.distance(q) < 0.5;
+    let edges = box_edges(b).into_iter().filter_map(|[p, q]| cam.seg_to_screen(p, q));
+    edges
+        .filter(|[p, q]| {
+            let found = segs.iter().position(|[x, y]| (near(*x, *p) && near(*y, *q)) || (near(*x, *q) && near(*y, *p)));
+            found.map(|i| segs.swap_remove(i)).is_some()
+        })
+        .count()
 }
 
-/// [`outline_lines`] with the geometry of the first `waiting` selected walls not drawn yet.
-fn outline_lines_waiting(selected: usize, budget: usize, style: ddc_render::VisualStyle, waiting: usize) -> usize {
+/// What a resting 3D frame outlines with the first `selected` of 40 walls selected and the
+/// geometry of the first `waiting` of them not drawn yet: the edges drawn of each wall, and
+/// those of the one box around the walls `boxed`; last, how many wide lines are neither.
+fn marks(
+    selected: usize,
+    budget: usize,
+    style: ddc_render::VisualStyle,
+    waiting: usize,
+    boxed: std::ops::Range<usize>,
+) -> (Vec<usize>, usize, usize) {
     let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
     a.chrome.start.open = false;
     let level = a.ed.level;
@@ -90,48 +109,84 @@ fn outline_lines_waiting(selected: usize, budget: usize, style: ddc_render::Visu
         };
         ctx.run(input, |c| a.ui(c, None)).shapes
     };
-    let wide_lines = |shapes: Vec<egui::epaint::ClippedShape>| {
-        let lines = shapes.iter().filter(|c| matches!(&c.shape, egui::Shape::LineSegment { stroke, .. } if stroke.width == crate::overlay::OUTLINE_PX));
-        lines.count()
-    };
     for _ in 0..3 {
         run(&mut a);
     }
-    // lines as wide as an outline that the window draws with nothing selected (the active view
-    // tab's underline) are not outlines
-    let chrome = wide_lines(run(&mut a));
     a.ed.selection = ids[..selected].iter().map(|&w| crate::editor::Sel::Wall(w)).collect();
     for _ in 0..14 {
         run(&mut a);
     }
-    let first: Vec<_> = a.ed.selection.iter().take(waiting).filter_map(|&s| a.ed.element_range(s)).collect();
-    assert_eq!(first.len(), waiting);
+    let range = |a: &EditorApp, i: usize| a.ed.element_range(crate::editor::Sel::Wall(ids[i])).expect("a wall");
+    let first: Vec<_> = (0..waiting).map(|i| range(&a, i)).collect();
     a.view.unlit = ddc_render::selset::merge_ranges(first).into();
-    wide_lines(run(&mut a)) - chrome
+    let shapes = run(&mut a);
+    let wide: Vec<_> = shapes
+        .iter()
+        .filter_map(|s| match &s.shape {
+            egui::Shape::LineSegment { points, stroke } if stroke.width == crate::overlay::OUTLINE_PX => {
+                Some((*points, s.clip_rect, stroke.color))
+            }
+            _ => None,
+        })
+        .collect();
+    // the 3D view is the clip its outlines are drawn with: the one the walls' edges are found in
+    let bounds: Vec<_> = (0..40).map(|i| a.scene.bounds_of(range(&a, i)).expect("a drawn wall")).collect();
+    let around = boxed.map(|i| bounds[i]).reduce(|x, y| ddc_render::Aabb { min: x.min.min(y.min), max: x.max.max(y.max) });
+    let found = |view: egui::Rect| {
+        let cam = Cam::new(&a.view.camera, view);
+        let mut segs: Vec<_> = wide.iter().map(|w| w.0).collect();
+        // the box shares a face with its first and last wall: its edges are taken first
+        let in_box = around.map_or(0, |b| take_edges(&mut segs, &cam, &b));
+        let of_walls: Vec<usize> = bounds.iter().map(|b| take_edges(&mut segs, &cam, b)).collect();
+        (of_walls, in_box, segs)
+    };
+    let (of_walls, in_box, rest) = wide
+        .iter()
+        .map(|w| found(w.1))
+        .max_by_key(|f| f.0.iter().sum::<usize>() + f.1)
+        .unwrap_or_else(|| (vec![0; 40], 0, vec![]));
+    // for the log of a failed run: every wide line that is no edge of a wall or of the box
+    let other: Vec<_> = wide.iter().filter(|w| rest.contains(&w.0)).collect();
+    eprintln!("{selected} selected, {waiting} waiting: walls {of_walls:?}, box {in_box}, {} other lines {other:?}", rest.len());
+    (of_walls, in_box, rest.len())
+}
+
+/// Every edge of the walls `outlined`, none of the others.
+fn only(outlined: &[usize]) -> Vec<usize> {
+    (0..40).map(|i| if outlined.contains(&i) { BOX_EDGES } else { 0 }).collect()
 }
 
 #[test]
 fn a_selection_over_the_budget_outlines_only_the_active_element() {
     use ddc_render::VisualStyle::{ShadedEdges, Wireframe, XRay};
-    let one = outline_lines(1, usize::MAX, ShadedEdges);
-    assert!(one > 0, "a selected wall is outlined");
-    assert_eq!(outline_lines(10, usize::MAX, ShadedEdges), 10 * one, "within the budget");
+    let ten: Vec<usize> = (0..10).collect();
+    // other wide lines: the tab underline and the dashed core limits of the type's picture in the
+    // properties panel. Their number is that of one wall; one more is a stray outline or box
+    let (walls, _, other) = marks(1, usize::MAX, ShadedEdges, 0, 0..0);
+    assert_eq!(walls, only(&[0]), "a selected wall is outlined");
+    let (walls, _, rest) = marks(10, usize::MAX, ShadedEdges, 0, 0..0);
+    assert_eq!((walls, rest), (only(&ten), other), "within the budget");
     for selected in [10, 40] {
-        assert_eq!(outline_lines(selected, 3 * one, ShadedEdges), one, "{selected} over the budget");
+        let (walls, _, rest) = marks(selected, 3 * BOX_EDGES, ShadedEdges, 0, 0..0);
+        assert_eq!((walls, rest), (only(&[selected - 1]), other), "{selected} over the budget");
     }
     for style in [Wireframe, XRay] {
-        assert_eq!(outline_lines(10, 3 * one, style), 10 * one, "no faces to light: {style:?}");
+        let other = marks(1, usize::MAX, style, 0, 0..0).2;
+        let (walls, _, rest) = marks(10, 3 * BOX_EDGES, style, 0, 0..0);
+        assert_eq!((walls, rest), (only(&ten), other), "no faces to light: {style:?}");
     }
 }
 
 #[test]
 fn a_selected_element_the_renderer_cannot_light_keeps_a_mark() {
     use ddc_render::VisualStyle::ShadedEdges;
-    let one = outline_lines(1, usize::MAX, ShadedEdges);
     // budget of three walls: the active one, and up to three more of those waiting
-    let budget = 3 * one;
-    assert_eq!(outline_lines_waiting(10, budget, ShadedEdges, 2), 3 * one, "two waiting walls");
-    assert_eq!(outline_lines_waiting(10, budget, ShadedEdges, 6), 4 * one + 12, "three of six, one box for the rest");
+    let budget = 3 * BOX_EDGES;
+    let other = marks(1, usize::MAX, ShadedEdges, 0, 0..0).2;
+    let (walls, _, rest) = marks(10, budget, ShadedEdges, 2, 0..0);
+    assert_eq!((walls, rest), (only(&[0, 1, 9]), other), "two waiting walls");
+    let (walls, around, rest) = marks(10, budget, ShadedEdges, 6, 3..6);
+    assert_eq!((walls, around, rest), (only(&[0, 1, 2, 9]), BOX_EDGES, other), "three of six, one box for the rest");
 }
 
 #[test]

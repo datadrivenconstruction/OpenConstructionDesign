@@ -21,7 +21,7 @@
  "history.kind.ceiling": "plafond",
  "history.kind.stair": "escalier",
  "history.kind.railing": "garde-corps",
- "history.kind.mep_run": "tracé MEP",
+ "history.kind.mep_run": "Tronçon MEP",
  "history.kind.comp": "composant",
  "history.kind.shaft": "puits",
  "history.kind.ramp": "rampe",

@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "Nakapila sa likod ng tumatakbong job: {n}",
- "import_queue.queue_full": "Puno na ang pila, {n} file ang hindi naidagdag",
+ "import_queue.queue_full": "Puno na ang pila, {n} file ang hindi naidagdag. Idagdag ang iba pa pagkatapos ma-import ang mga ito.",
  "import_queue.changed": "Na-update ang {name} pagkatapos magawa ang proyektong ito. Binuksan ang nakaraang proyekto.",
  "import_queue.import_again": "I-import muli",
  "import_queue.kept": "Itinitira ang tapos na import",

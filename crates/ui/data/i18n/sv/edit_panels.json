@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · {a}/{b} skikt går igenom{node}",
  "edit_panels.we.node": " · knutpunkt för {n} väggar",
  "edit_panels.we.enter_number": "ange ett tal",
- "edit_panels.we.layer": "\n{name} {mm} mm · prioritet {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · prioritet {pr}{core}",
  "edit_panels.we.core": " · kärna",
- "edit_panels.we.totals": "Återvändning vid öppningar: {wrap}\nUtskjutningar: {add} m³\nSpår per skikt: {cut}{layers}",
+ "edit_panels.we.totals": "Återvändning vid öppningar: {wrap}\nUtskjutningar: {add}\nSpår per skikt: {cut}{layers}",
  "edit_panels.sv.section": "Sektion",
  "edit_panels.sv.elevation": "Fasad",
  "edit_panels.sv.mark.north": "N",
@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "ange startpunkten först",
  "edit_panels.dim.min_refs": "ange minst två referenser",
  "edit_panels.dim.no_wall": "den här stomlinjen korsar ingen rak vägg, och måttet behöver en att fästa vid",
+ "edit_panels.dim.angle_lines": "en vinkel kräver två raka väggar som inte är parallella",
  "edit_panels.dim.fail": "mått skapades inte: {e}",
  "edit_panels.sec.added_grips": "”{name}” tillagd: dra i pilen för att vända sidan och i den streckade kanten för att ange djupet"
 }

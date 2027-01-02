@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "Sumusunod ang rebar sa host nito: ilipat o kopyahin muna ang host",
  "elem.no.axis_host": "Sumusunod ang analytical axis sa host member nito: palitan ang host, o i-offset ang mga dulo sa panel",
  "elem.axis.nothing_to_delete": "Sumusunod na sa host nito ang axis na ito, walang dapat burahin",
- "elem.axis.no_adjust": "Hindi maaaring isaayos ang member na ito",
+ "elem.axis.no_adjust": "Hindi maaaring isaayos ang member na ito. Pumili ng ibang elemento.",
  "elem.axis.adjust": "Pagsasaayos ng axis",
  "elem.axis.state": "Estado",
  "elem.axis.adjusted": "Naisaayos",

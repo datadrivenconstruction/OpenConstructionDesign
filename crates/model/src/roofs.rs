@@ -13,7 +13,7 @@ use ddc_geom::mesh::Mesh;
 use ddc_geom::roof::{Extrusion, Footprint, Roof, RoofQty};
 use ddc_geom::shape_edit::cut_roof;
 use ddc_geom::{v2, V2};
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::ops::Inv;
 use crate::{Error, Issue, Model};
@@ -176,6 +176,23 @@ pub(crate) fn edge_overhangs(db: &Connection, id: i64) -> Result<Vec<Option<f64>
     let mut st = db.prepare_cached("SELECT overhang FROM roof_vertex WHERE roof=?1 ORDER BY idx")?;
     let v = st.query_map([id], |r| r.get(0))?.collect::<Result<_, _>>()?;
     Ok(v)
+}
+
+fn check_eaves(id: i64, eaves: &[Option<f64>], edges: usize) -> Result<(), Error> {
+    if eaves.len() != edges {
+        return invalid(format!("roof {id}: {} overhangs for {edges} edges", eaves.len()));
+    }
+    if let Some(i) = eaves.iter().position(|o| o.is_some_and(|o| !(o.is_finite() && (0.0..=EAVE_MAX).contains(&o)))) {
+        return invalid(format!("roof {id}: overhang of edge {} must be from 0 to {EAVE_MAX} m", i + 1));
+    }
+    Ok(())
+}
+
+fn write_eaves(db: &Connection, id: i64, eaves: &[Option<f64>]) -> Result<(), Error> {
+    for (i, o) in eaves.iter().enumerate() {
+        db.execute("UPDATE roof_vertex SET overhang=?1 WHERE roof=?2 AND idx=?3", params![o, id, i as i64])?;
+    }
+    Ok(())
 }
 
 /// Old files: roof_vertex gets the per-edge overhang.
@@ -621,6 +638,144 @@ fn uprights(db: &Connection) -> Result<Vec<Upright>, Error> {
     Ok(out)
 }
 
+/// A roof whose body has a gap: its volume, an export and cuts in it cannot be trusted.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct OpenRoof {
+    /// A corner of the gap in plan, m.
+    pub x: f64,
+    pub y: f64,
+}
+
+impl OpenRoof {
+    /// None: the body is closed.
+    pub fn of(body: &Mesh) -> Option<Self> {
+        match ddc_geom::csg::Body::from_mesh(body, 0).check_closed(ddc_geom::Tol::default()) {
+            Err(ddc_geom::csg::BodyError::OpenEdge(p, _)) => Some(Self { x: p.x, y: p.y }),
+            _ => None,
+        }
+    }
+
+    pub fn parse(message: &str) -> Option<Self> {
+        let (x, y) = message.strip_prefix("roof body is not closed near ")?.split_once(" m:")?.0.split_once(", ")?;
+        Some(Self { x: x.parse().ok()?, y: y.parse().ok()? })
+    }
+}
+
+impl std::fmt::Display for OpenRoof {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "roof body is not closed near {:.3}, {:.3} m: its volume and its export can be wrong; change a slope or a size a little", self.x, self.y)
+    }
+}
+
+pub(crate) fn open_bodies(db: &Connection) -> Result<Vec<crate::ElementWarning>, Error> {
+    // process-wide: the check of a large model opens a copy of it each time
+    static GAPS: std::sync::LazyLock<Gaps> = std::sync::LazyLock::new(Gaps::default);
+    GAPS.open_bodies(db)
+}
+
+/// A shaft as it cuts roofs: (id, convex pieces, bottom, top).
+type Shaft = (i64, Vec<Vec<V2>>, f64, f64);
+
+/// What the body of a roof with known inputs showed.
+struct Known {
+    /// Plan box of the roof before shafts; None: not built.
+    span: Option<[f64; 4]>,
+    /// The shafts within `span`.
+    shafts: String,
+    gap: Option<OpenRoof>,
+    pass: u64,
+}
+
+/// Gaps of roof bodies by what the bodies are made of: a roof is built again only after a change of its own.
+#[derive(Default)]
+struct Gaps {
+    /// Number of the last pass, results by [`body_inputs`].
+    kept: std::sync::Mutex<(u64, HashMap<String, Known>)>,
+    built: std::sync::atomic::AtomicUsize,
+}
+
+impl Gaps {
+    /// More results than this are thinned to those of the last pass.
+    const MANY: usize = 2000;
+
+    fn open_bodies(&self, db: &Connection) -> Result<Vec<crate::ElementWarning>, Error> {
+        let ids: Vec<i64> = db.prepare("SELECT id FROM roof ORDER BY id")?.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        if ids.is_empty() {
+            return Ok(vec![]);
+        }
+        // no roof can be built with an unreadable shaft; the other warnings still come
+        let Ok(shafts) = crate::shafts::shaft_pieces(db) else { return Ok(vec![]) };
+        let pass = {
+            let mut k = self.kept();
+            k.0 += 1;
+            k.0
+        };
+        let mut out = vec![];
+        for id in ids {
+            if let Some(gap) = self.gap(db, id, &shafts, pass) {
+                out.push(crate::ElementWarning { table: "roof", id, message: gap.to_string() });
+            }
+        }
+        let mut k = self.kept();
+        if k.1.len() > Self::MANY {
+            k.1.retain(|_, v| v.pass >= pass);
+        }
+        Ok(out)
+    }
+
+    fn kept(&self) -> std::sync::MutexGuard<'_, (u64, HashMap<String, Known>)> {
+        self.kept.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn gap(&self, db: &Connection, id: i64, shafts: &[Shaft], pass: u64) -> Option<OpenRoof> {
+        let s = load(db, id).ok()?;
+        let key = body_inputs(db, id, &s).ok()?;
+        if let Some(k) = self.kept().1.get_mut(&key) {
+            if k.shafts == shafts_within(shafts, k.span) {
+                k.pass = pass;
+                return k.gap;
+            }
+        }
+        self.built.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let whole = open_geometry(db, id, &s).ok();
+        let span = whole.as_ref().map(|g| {
+            g.faces.iter().flat_map(|f| &f.pts).fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| {
+                [b[0].min(p.x), b[1].min(p.y), b[2].max(p.x), b[3].max(p.y)]
+            })
+        });
+        let gap = whole.and_then(|g| OpenRoof::of(&body_of(db, id, &s, g).ok()?));
+        self.kept().1.insert(key, Known { span, shafts: shafts_within(shafts, span), gap, pass });
+        gap
+    }
+}
+
+/// All of `shafts` without a `span`.
+fn shafts_within(shafts: &[Shaft], span: Option<[f64; 4]>) -> String {
+    const NEAR: f64 = 0.01;
+    let over = |p: &Vec<V2>| {
+        span.is_none_or(|[x0, y0, x1, y1]| {
+            let side = |low: f64, high: f64, at: fn(&V2) -> f64| {
+                p.iter().any(|v| at(v) >= low - NEAR) && p.iter().any(|v| at(v) <= high + NEAR)
+            };
+            side(x0, x1, |v| v.x) && side(y0, y1, |v| v.y)
+        })
+    };
+    let near: Vec<_> = shafts.iter().filter(|s| s.1.iter().any(over)).map(|s| (&s.1, s.2, s.3)).collect();
+    if near.is_empty() { String::new() } else { format!("{near:?}") }
+}
+
+/// Everything [`mesh_db`] reads for the body of roof `id`, except the shafts.
+fn body_inputs(db: &Connection, id: i64, s: &RoofSpec) -> Result<String, Error> {
+    let openings: Vec<_> = crate::cuts::openings_of(db, "roof", id)?.into_iter().map(|o| (o.dormer, o.ring)).collect();
+    Ok(format!(
+        "{} {openings:?} {:?} {:?} {:?}",
+        crate::roof_edge::cut_inputs(db, id, s)?,
+        layer_sum(db, s.slab_type)?,
+        crate::layer_core::roof_structure_depth(db, s.slab_type)?,
+        crate::lining::stored(db, id),
+    ))
+}
+
 /// Walls, curtain walls and columns that start below a roof and end above it, attached or not.
 /// The whole width has to be inside the roof's outline: a parapet or a taller facade standing on
 /// the edge of a roof passes it by.
@@ -748,20 +903,28 @@ pub(crate) fn reattach(db: &Connection, id: i64, mut inv: Inv) -> Result<Inv, Er
 
 /// Like [`reattach`], but a wall whose profile cannot be built from the new shape keeps its old
 /// one; for roofs joined to the edited one (editing the target is not blocked by other walls).
-pub(crate) fn reattach_soft(db: &Connection, id: i64, mut inv: Inv) -> Result<Inv, Error> {
+pub(crate) fn reattach_soft(db: &Connection, id: i64, inv: Inv) -> Result<Inv, Error> {
     let walls = ids(db, "SELECT id FROM wall WHERE top_roof=?1 AND top_auto<>1 ORDER BY id", id)?;
-    if walls.is_empty() {
-        return Ok(inv);
-    }
-    let Ok(s) = load(db, id) else { return Ok(inv) };
-    let Ok(roof) = crate::roof_edge::shape(db, id, &s) else {
-        return Ok(inv);
-    };
-    let t: f64 = layers(db, s.slab_type)?.iter().map(|l| l.1).sum();
-    for w in walls {
-        let Ok(top) = wall_top(db, w, &roof, t) else {
-            continue;
-        };
+    reattach_walls(db, &walls, inv)
+}
+
+/// Those of `walls` that are attached by hand take their tops from their roofs again; one its
+/// roof does not reach keeps the top it had.
+pub(crate) fn reattach_walls(db: &Connection, walls: &[i64], mut inv: Inv) -> Result<Inv, Error> {
+    let mut shapes: HashMap<i64, Option<(Roof, f64)>> = HashMap::new();
+    for &w in walls {
+        let roof: Option<i64> = db
+            .prepare_cached("SELECT top_roof FROM wall WHERE id=?1 AND top_roof IS NOT NULL AND top_auto<>1")?
+            .query_row([w], |r| r.get(0))
+            .optional()?;
+        let Some(id) = roof else { continue };
+        let shape = shapes.entry(id).or_insert_with(|| {
+            let s = load(db, id).ok()?;
+            let t: f64 = layers(db, s.slab_type).ok()?.iter().map(|l| l.1).sum();
+            Some((crate::roof_edge::shape(db, id, &s).ok()?, t))
+        });
+        let Some((roof, t)) = shape else { continue };
+        let Ok(top) = wall_top(db, w, roof, *t) else { continue };
         inv = inv.restore(db, "wall", "id", w)?;
         db.execute(
             "UPDATE wall SET top_profile=?2 WHERE id=?1",
@@ -847,7 +1010,25 @@ impl Model {
 
     /// New roof shape/parameters; attached walls are recomputed in the same operation.
     pub fn update_roof(&mut self, id: i64, s: &RoofSpec) -> Result<(), Error> {
+        self.update_roof_eaves(id, s, None)
+    }
+
+    /// `update_roof` of a footprint roof with the overhang of each new edge (None: the roof's);
+    /// without `eaves` the edges keep theirs by number while their count stays.
+    pub fn update_roof_eaves(
+        &mut self,
+        id: i64,
+        s: &RoofSpec,
+        eaves: Option<&[Option<f64>]>,
+    ) -> Result<(), Error> {
         check(&self.db, s)?;
+        if let Some(e) = eaves {
+            let edges = match &s.kind {
+                RoofKind::Footprint { ring, .. } => ring.len(),
+                _ => return invalid(format!("roof {id}: only a footprint roof has an overhang per edge")),
+            };
+            check_eaves(id, e, edges)?;
+        }
         // what is joined to the devices on the roof follows them
         let hung = self.hung_on(crate::Target::Roof(id))?;
         self.keep_joined("roof_edit", &hung, |m| m.op("roof_edit", |db| {
@@ -864,6 +1045,10 @@ impl Model {
             let old = load(db, id)?;
             let inv = if old.level == s.level { inv } else { inv.restore(db, "comp", "host_roof", id)? };
             write(db, s, Some(id))?;
+            if let Some(e) = eaves {
+                write_eaves(db, id, e)?;
+                geometry_of(db, id, s)?;
+            }
             crate::roof_host::follow_level(db, id)?;
             let inv = crate::roof_edge::follow_roof(db, inv, id, &old, s)?;
             let inv = reattach(db, id, inv)?;
@@ -884,20 +1069,13 @@ impl Model {
     /// Sets the overhang of each edge (None: the roof's); one operation, attached walls follow.
     pub fn set_roof_edge_overhangs(&mut self, id: i64, eaves: &[Option<f64>]) -> Result<(), Error> {
         let have = self.roof_edge_overhangs(id)?;
-        if eaves.len() != have.len() {
-            return invalid(format!("roof {id}: {} overhangs for {} edges", eaves.len(), have.len()));
-        }
-        if let Some(i) = eaves.iter().position(|o| o.is_some_and(|o| !(o.is_finite() && (0.0..=EAVE_MAX).contains(&o)))) {
-            return invalid(format!("roof {id}: overhang of edge {} must be from 0 to {EAVE_MAX} m", i + 1));
-        }
+        check_eaves(id, eaves, have.len())?;
         let s = load(&self.db, id)?;
         self.op("roof_edit", |db| {
             let inv = Inv::default()
                 .delete("roof_vertex", "roof", id)
                 .restore(db, "roof_vertex", "roof", id)?;
-            for (i, o) in eaves.iter().enumerate() {
-                db.execute("UPDATE roof_vertex SET overhang=?1 WHERE roof=?2 AND idx=?3", params![o, id, i as i64])?;
-            }
+            write_eaves(db, id, eaves)?;
             geometry_of(db, id, &s)?;
             let inv = reattach(db, id, inv)?;
             let inv = crate::roof_edge::reattach_dependents(db, inv, id)?;
@@ -1021,7 +1199,10 @@ impl Model {
         };
         let before = head(self)?;
         match self.roof_walls_in(roof, walls) {
-            Ok(()) => crate::ops::merge_ops(&mut self.db, "roof_walls", before),
+            Ok(()) => {
+                self.group_guard.merged(before);
+                crate::ops::merge_ops(&mut self.db, "roof_walls", before)
+            }
             Err(e) => {
                 while head(self)? > before {
                     self.undo()?;
@@ -1088,15 +1269,150 @@ impl Model {
 /// Roof solid of full layer thickness (for geometry joining).
 pub(crate) fn mesh_db(db: &Connection, id: i64) -> Result<Mesh, Error> {
     let s = load(db, id)?;
-    let t: f64 = layers(db, s.slab_type)?.iter().map(|l| l.1).sum();
+    let g = open_geometry(db, id, &s)?;
+    body_of(db, id, &s, g)
+}
+
+/// Body of roof `id` from its geometry before shafts. What it reads belongs into [`body_inputs`] too.
+fn body_of(db: &Connection, id: i64, s: &RoofSpec, g: Roof) -> Result<Mesh, Error> {
     let structure = crate::layer_core::roof_structure_depth(db, s.slab_type)?;
-    crate::lining::body(db, id, cut_geometry(db, id, &s)?, (structure, t))
+    crate::lining::body(db, id, with_shafts(db, g, s)?, (structure, layer_sum(db, s.slab_type)?))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{LayerSpec, WallSpec};
+
+    #[test]
+    fn a_roof_body_with_a_gap_is_named_and_a_closed_one_is_not() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L0", 0.0).unwrap();
+        let slab_type = m.add_slab_type("R", &[LayerSpec { material: "Tiles".into(), thickness: 0.1 }]).unwrap();
+        let ring = vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
+        let kind = RoofKind::Footprint { ring, slopes: [18.43, 18.4349, 18.43, 18.43].map(Some).to_vec(), mansard: None };
+        let id = m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.0, fascia: 0.0, kind }).unwrap();
+        let mut body = m.roof_mesh(id).unwrap();
+        assert_eq!(OpenRoof::of(&body), None);
+        assert!(m.cut_warnings().unwrap().iter().all(|w| OpenRoof::parse(&w.message).is_none()));
+        body.triangles.pop();
+        let gap = OpenRoof::of(&body).unwrap();
+        assert!((0.0..=8.0).contains(&gap.x) && (0.0..=6.0).contains(&gap.y), "{gap}");
+        let told = OpenRoof::parse(&gap.to_string()).unwrap();
+        assert!((told.x - gap.x).abs() < 1e-3 && (told.y - gap.y).abs() < 1e-3);
+    }
+
+    /// A hipped roof with its south-west corner at (`x`, 0) on a level of its own.
+    fn hipped(m: &mut Model, x: f64) -> i64 {
+        let level = m.add_level(&format!("L{x}"), 0.0).unwrap();
+        let layers = [LayerSpec { material: "Concrete".into(), thickness: 0.05 }, LayerSpec { material: "Timber".into(), thickness: 0.15 }];
+        let slab_type = m.add_slab_type(&format!("R{x}"), &layers).unwrap();
+        let ring = vec![(x, 0.0), (x + 9.0, 0.0), (x + 9.0, 7.0), (x, 7.0)];
+        let kind = RoofKind::Footprint { ring, slopes: vec![Some(30.0); 4], mansard: None };
+        m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.4, fascia: 0.0, kind }).unwrap()
+    }
+
+    fn pit(x: f64, y: f64) -> Vec<(f64, f64)> {
+        vec![(x, y), (x + 1.0, y), (x + 1.0, y + 1.0), (x, y + 1.0)]
+    }
+
+    #[test]
+    fn a_roof_body_is_built_once_for_the_warnings_until_its_own_inputs_change() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (a, b) = (hipped(&mut m, 0.0), hipped(&mut m, 40.0));
+        let (bottom, top) = (m.add_level("Bottom", -3.0).unwrap(), m.add_level("Top", 12.0).unwrap());
+        let gaps = Gaps::default();
+        let builds = |m: &Model| {
+            let n = gaps.built.load(std::sync::atomic::Ordering::Relaxed);
+            assert!(gaps.open_bodies(&m.db).unwrap().is_empty());
+            gaps.built.load(std::sync::atomic::Ordering::Relaxed) - n
+        };
+        assert_eq!(builds(&m), 2, "each roof once");
+        assert_eq!(builds(&m), 0, "nothing changed");
+
+        // edits elsewhere
+        let wtype = m.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+        let (a0, b0) = ((20.0, 20.0), (25.0, 20.0));
+        m.add_wall(&WallSpec { a: a0, b: b0, level: bottom, base_offset: 0.0, height: 3.0, wall_type: wtype, offset0: None }).unwrap();
+        let shaft = |ring| crate::ShaftSpec { level: bottom, top_level: top, base_offset: 0.0, top_offset: 0.0, ring };
+        m.add_shaft(&shaft(pit(20.0, 3.0))).unwrap();
+        assert_eq!(builds(&m), 0, "a wall and a shaft beside the roofs");
+
+        m.add_shaft(&shaft(pit(2.0, 3.0))).unwrap();
+        assert_eq!(builds(&m), 1, "a shaft through one roof");
+        m.undo().unwrap();
+        m.add_skylight(&crate::SkylightSpec { roof: a, center: (4.5, 1.5), width: 0.8, length: 0.8, curb: 0.1 }).unwrap();
+        assert_eq!(builds(&m), 1, "a skylight");
+        let mut s = m.roof(b).unwrap();
+        s.offset = 3.5;
+        m.update_roof(b, &s).unwrap();
+        assert_eq!(builds(&m), 1, "the other roof raised");
+        m.undo().unwrap();
+        assert_eq!(builds(&m), 0, "undo: this state is known");
+    }
+
+    /// Every row the body is made of counts as an input.
+    #[test]
+    fn an_unreadable_shaft_leaves_the_other_warnings_alone() {
+        let mut m = Model::open(":memory:").unwrap();
+        hipped(&mut m, 0.0);
+        let (low, top) = (m.add_level("S0", 0.0).unwrap(), m.add_level("S1", 9.0).unwrap());
+        m.db.execute("INSERT INTO shaft(id, level, top_level, base_offset, top_offset) VALUES (1, ?1, ?2, 0, 0)", [low, top]).unwrap();
+        m.db.execute("INSERT INTO shaft_vertex(shaft, idx, x, y) VALUES (1, 0, 'x', 0)", []).unwrap();
+        assert!(crate::shafts::shaft_pieces(&m.db).is_err());
+        assert!(Gaps::default().open_bodies(&m.db).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_change_of_any_input_builds_the_roof_body_again() {
+        let mut m = Model::open(":memory:").unwrap();
+        let id = hipped(&mut m, 0.0);
+        m.add_skylight(&crate::SkylightSpec { roof: id, center: (4.5, 1.5), width: 0.8, length: 0.8, curb: 0.1 }).unwrap();
+        let p: Vec<V2> = pit(6.0, 5.0).iter().map(|p| v2(p.0, p.1)).collect();
+        let curves = (0..4).map(|i| ddc_geom::sketch::SketchCurve::Line { a: p[i], b: p[(i + 1) % 4] }).collect();
+        m.add_host_opening(crate::OpeningHost::Roof(id), &ddc_geom::sketch::Sketch { curves }, true).unwrap();
+        let gaps = Gaps::default();
+        gaps.open_bodies(&m.db).unwrap();
+        for (k, sql) in [
+            "UPDATE roof SET offset=3.1",
+            "UPDATE roof SET overhang=0.5",
+            "UPDATE roof SET mansard_h=1.0",
+            "UPDATE roof_vertex SET slope=31 WHERE idx=0",
+            "UPDATE roof_vertex SET slope=NULL WHERE idx=1",
+            "UPDATE roof_vertex SET x=-0.5 WHERE idx=0",
+            "UPDATE roof_vertex SET overhang=0.9 WHERE idx=2",
+            "UPDATE level SET elevation=0.5",
+            "UPDATE slab_type_layer SET thickness=0.06 WHERE pos=0",
+            "UPDATE slab_type_layer SET material='Mineral wool' WHERE pos=1",
+            "UPDATE skylight SET width=0.9",
+            "UPDATE host_opening SET dormer=0",
+            "INSERT OR REPLACE INTO roof_core_qty(roof, holes) SELECT id, '3 5;3.2 5;3.2 5.2;3 5.2' FROM roof",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            m.sql().execute_batch(sql).unwrap();
+            gaps.open_bodies(&m.db).unwrap();
+            assert_eq!(gaps.built.load(std::sync::atomic::Ordering::Relaxed), k + 2, "{sql}");
+        }
+    }
+
+    /// The ridge at 4.1 runs on in the line of the gable from (4.7, 4.1) to (8, 4.1).
+    #[test]
+    fn a_ridge_in_the_line_of_a_gable_leaves_a_closed_body() {
+        for turn in 0..12 {
+            let (sin, cos) = (turn as f64 * 0.37).sin_cos();
+            let mut m = Model::open(":memory:").unwrap();
+            let level = m.add_level("L0", 0.0).unwrap();
+            let slab_type = m.add_slab_type("R", &[LayerSpec { material: "Tiles".into(), thickness: 0.1 }]).unwrap();
+            let ring = [(0.0, 0.0), (8.0, 0.0), (8.0, 4.1), (4.7, 4.1), (4.7, 8.2), (0.0, 8.2)];
+            let ring = ring.map(|p: (f64, f64)| (cos * p.0 - sin * p.1, sin * p.0 + cos * p.1)).to_vec();
+            let slopes = vec![Some(14.0), Some(55.0), None, None, Some(14.0), Some(19.0)];
+            let kind = RoofKind::Footprint { ring, slopes, mansard: None };
+            let id = m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.0, fascia: 0.0, kind }).unwrap();
+            assert_eq!(OpenRoof::of(&m.roof_mesh(id).unwrap()), None, "turn {turn}");
+        }
+    }
 
     fn wall_vol(m: &Model, w: i64) -> f64 {
         m.sql()
@@ -1338,6 +1654,77 @@ mod tests {
         assert_eq!(m.wall_top_roof(w).unwrap(), Some(r));
         m.detach_wall_top(w).unwrap();
         assert_eq!(m.wall_top_profile(w).unwrap(), None);
+        m.assert_integrity();
+    }
+
+    /// Gable of 45 degrees, eaves at 3.0 along y = 0 and y = 6, 0.2 m thick: over the axis at y the
+    /// underside is at 3.0 + y - 0.2 x sqrt 2. The wall is 6.0 x 0.2 m.
+    #[test]
+    fn a_wall_moved_under_its_roof_stays_attached() {
+        let (mut m, l, st) = setup();
+        let layer = LayerSpec { material: "Brick".into(), thickness: 0.2 };
+        let wt = m.add_wall_type("W", &[layer]).unwrap();
+        let (a, b) = ((2.0, 1.0), (8.0, 1.0));
+        let spec = WallSpec { a, b, level: l, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        let w = m.add_wall(&spec).unwrap();
+        let kind = RoofKind::Footprint { ring: rect(), slopes: vec![Some(45.0), None, Some(45.0), None], mansard: None };
+        let r = m.add_roof(&RoofSpec { level: l, slab_type: st, offset: 3.0, overhang: 0.0, fascia: 0.0, kind }).unwrap();
+        m.attach_wall_top(w, r).unwrap();
+        let stands = |m: &Model, y: f64, what: &str| {
+            let h = 3.0 + y - 0.2 * 2f64.sqrt();
+            let top = m.wall_top_profile(w).unwrap().unwrap();
+            assert!(top.iter().all(|p| (p.1 - h).abs() < 1e-6), "{what}: {top:?}, not {h}");
+            assert!((wall_vol(m, w) - 6.0 * 0.2 * h).abs() < 1e-6, "{what}: {}", wall_vol(m, w));
+            assert_eq!(m.wall_top_roof(w).unwrap(), Some(r), "{what}");
+        };
+        stands(&m, 1.0, "attached");
+        let (wall, roof) = (crate::Target::Wall(w), crate::Target::Roof(r));
+        m.move_elements(&[wall], (0.0, 1.0)).unwrap();
+        stands(&m, 2.0, "wall moved up the slope");
+        m.undo().unwrap();
+        stands(&m, 1.0, "undo");
+        m.move_elements(&[roof], (0.0, -1.0)).unwrap();
+        stands(&m, 2.0, "roof moved");
+        m.undo().unwrap();
+        m.move_elements(&[wall, roof], (0.0, 5.0)).unwrap();
+        stands(&m, 1.0, "both moved");
+        m.undo().unwrap();
+        // lifted by 0.5 m, in place or by a wall edit, the wall is that much shorter
+        let lifted = |m: &Model, base: f64, h: f64, what: &str| {
+            let top = m.wall_top_profile(w).unwrap().unwrap();
+            assert!(top.iter().all(|p| (p.1 - h).abs() < 1e-6), "{what}: {top:?}, not {h}");
+            let at: f64 = m.sql().query_row("SELECT base_offset FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
+            assert!((at - base).abs() < 1e-9, "{what}: {at}");
+            assert_eq!(m.wall_top_roof(w).unwrap(), Some(r), "{what}");
+        };
+        let h = 4.0 - 0.2 * 2f64.sqrt();
+        m.lift_elements(&[wall], 0.5).unwrap();
+        lifted(&m, 0.5, h - 0.5, "wall lifted");
+        m.undo().unwrap();
+        stands(&m, 1.0, "undo of the lift");
+        let up = crate::Edit::Wall { id: w, spec: WallSpec { base_offset: 0.5, ..spec.clone() }, bulge: 0.0 };
+        m.apply_edits(&[up]).unwrap();
+        lifted(&m, 0.5, h - 0.5, "wall edited");
+        m.undo().unwrap();
+        stands(&m, 1.0, "undo of the edit");
+        m.lift_elements(&[roof], 0.5).unwrap();
+        lifted(&m, 0.0, h + 0.5, "roof lifted");
+        m.undo().unwrap();
+        m.lift_elements(&[wall, roof], 0.5).unwrap();
+        lifted(&m, 0.5, h, "both lifted");
+        m.undo().unwrap();
+        stands(&m, 1.0, "undo of both");
+        // off the roof the wall keeps the top it had
+        m.move_elements(&[wall], (0.0, 20.0)).unwrap();
+        stands(&m, 1.0, "moved off the roof");
+        m.undo().unwrap();
+        // on a floor raised by 0.5 m the wall follows with its base; its top stays under the roof
+        let floor = crate::SlabSpec { level: l, slab_type: st, offset: 0.0, outer: rect(), holes: vec![] };
+        let floor = m.add_slab(&floor).unwrap();
+        m.apply_edits(&[crate::Edit::Slab { id: floor, level: l, slab_type: st, offset: 0.5 }]).unwrap();
+        lifted(&m, 0.5, h - 0.5, "floor raised");
+        m.undo().unwrap();
+        lifted(&m, 0.0, h, "undo of the floor");
         m.assert_integrity();
     }
 

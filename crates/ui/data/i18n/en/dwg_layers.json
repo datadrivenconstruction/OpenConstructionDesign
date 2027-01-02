@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Row {row}: there is no drawing part {part}",
  "dwg_layers.err.value": "{part}: the name, colour or weight cannot be read",
  "cmd.view.dwg_layers": "DWG layers…",
- "cmd.view.dwg_layers.desc": "Sets the layer name and line weight for each part of a DWG drawing."
+ "cmd.view.dwg_layers.desc": "Sets the layer name and line weight for each part of a DWG drawing.",
+ "dwg_layers.by_category": "By category",
+ "dwg_layers.by_category_note": "An empty name keeps the layer of the drawing part. Grey fills keep their shade here.",
+ "dwg_layers.col.category": "Category",
+ "dwg_layers.band.cut": "{category}, cut",
+ "dwg_layers.band.view": "{category}, in view",
+ "dwg_layers.presets": "Ready tables:",
+ "dwg_layers.preset.category": "By category",
+ "dwg_layers.preset.weight": "By line weight",
+ "dwg_layers.links_left": "Linked models are not written to the DWG, neither as geometry nor as references: {names}"
 }

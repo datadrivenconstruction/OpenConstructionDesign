@@ -62,7 +62,7 @@
  "req.example.6": "Floors||||Thickness|yes|unit||mm",
  "req.export": "Ekspor laporan…",
  "req.exported": "Laporan disimpan",
- "req.failed": "Pemeriksaan tidak dapat dijalankan.",
+ "req.failed": "Pemeriksaan tidak dapat dijalankan. Coba lagi; jika berulang, laporkan dari Bantuan.",
  "req.fix": "Buat draf perbaikan ({n})",
  "req.fix_prompt": "{n} nilai gagal memenuhi persyaratan informasi dan memiliki perbaikan otomatis. Jalankan check_requirements, buat draf apply_fix untuk temuan yang bisa diperbaiki, dan daftarkan sisanya untuk dikerjakan manual. Elemen: {els}",
  "req.fix_tip": "Asisten AI membuat draf perbaikan otomatis; tidak ada yang berubah sampai Anda menerapkan kartu",

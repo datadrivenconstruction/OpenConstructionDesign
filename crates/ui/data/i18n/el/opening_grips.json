@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Αναστράφηκε: {n}",
  "opening_grips.flip.none": "Επιλέξτε πόρτα ή παράθυρο για αναστροφή",
  "opening_grips.flip.fail": "Δεν αναστράφηκε: {why}",
- "opening_grips.overlap": "Θα επικαλυπτόταν με άλλο άνοιγμα"
+ "opening_grips.overlap": "Θα επικαλυπτόταν με άλλο άνοιγμα",
+ "opening_grips.space": "Ομοιόμορφη κατανομή",
+ "opening_grips.space.no": "Επιλέξτε τρεις ή περισσότερες πόρτες ή παράθυρα ενός τοίχου που χωρούν ανάμεσα στα δύο ακραία",
+ "opening_grips.flip.hint": "Διάστημα: πλευρά ανοίγματος · F: πλευρά μεντεσέδων",
+ "opening_grips.butts": "Ο τοίχος {wall} ακουμπά στον τοίχο στη θέση του ανοίγματος"
 }

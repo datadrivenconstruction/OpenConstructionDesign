@@ -1,10 +1,16 @@
 {
  "web_keep.title": "Ishingiz hali shu yerda",
- "web_keep.body": "Bu brauzer {time} dagi saqlanmagan ishingizni saqlab qoldi. U shu kompyuterda qoldi va hech qayerga yuborilmadi.",
+ "web_keep.body": "Bu brauzer {time} dagi ishingizni saqlab qoldi. U shu kompyuterda qoldi va hech qayerga yuborilmadi. Agar u sizda faylda bo'lsa, \"{discard}\" ni tanlang, u qayta taklif qilinmaydi.",
  "web_keep.open": "Ochish",
- "web_keep.discard": "Bekor qilish",
+ "web_keep.discard": "Tashlab yuborish",
  "web_keep.full": "Brauzerda ishingiz nusxasi uchun joy yoʻq. Faylni saqlang.",
  "web_keep.refused": "Bu brauzer ishingiz nusxasini saqlamaydi (maxfiy oyna yoki bloklangan xotira). Faylni saqlang.",
  "web_keep.damaged": "Saqlangan nusxani ochib boʻlmadi.",
- "web_keep.newer": "Bu nusxani yangiroq versiya yozgan, u saqlanib qoladi. Uni ochish uchun sahifani qayta yuklang."
+ "web_keep.damaged_next": "Saqlangan nusxani ochib boʻlmadi. Avvalroq saqlangan nusxani oching.",
+ "web_keep.newer": "Bu nusxani yangiroq versiya yozgan, u saqlanib qoladi. Uni ochish uchun sahifani qayta yuklang.",
+ "web_keep.raw": "{time} dagi nusxa shikastlangan. Uni saqlab qolmoqchi boʻlsangiz, yuklab oling.",
+ "web_keep.sure": "Bu nusxa butunlay oʻchirilsinmi? Uni qaytarib boʻlmaydi.",
+ "web_keep.gone": "Brauzerda joy qolmagan edi. Joy ochish uchun avval yuklab olingan ish nusxalari oʻchirildi: {time}.",
+ "web_keep.aged": "{time} dagi nusxani yangiroq versiya yozgan va unga 30 kundan oshgan. Uni ochish uchun sahifani qayta yuklang yoki nusxani yuklab oling.",
+ "web_keep.limit": "Uni shu yerda qoldirsangiz, yana 30 kundan keyin oʻchiriladi."
 }

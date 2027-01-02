@@ -1,5 +1,6 @@
 {
  "elem.panel_select_wall": "Выбрать стену",
  "cmd.elem.panel_select_wall": "Выбрать стену",
+ "cmd.elem.show_subject": "Показать",
  "elem.left_in_place": "Оставлено: {kinds}. Панель принадлежит своей стене; формы и аннотации удаляются отдельно."
 }

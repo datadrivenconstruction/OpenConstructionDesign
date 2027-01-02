@@ -3,8 +3,9 @@
 //! Draft editors whose edits stay outside the model until applied: family tabs, the open line
 //! pattern or hatch entry, the view range line styles, the view graphics window (view, filter,
 //! object styles), the material card, the type dialog, the parameter editor, the project
-//! information window, the project parameter form and the tag type window. Close, New and Open
-//! ask about them through the one unsaved-changes question.
+//! information window, the project parameter form and the tag type window. Text typed in the other
+//! windows and sections is listed in [`WINDOWS`]. Close, New and Open ask about all of them
+//! through the one unsaved-changes question.
 //!
 //! The last model check (`crate::ai::ui::checks::last`) is kept per thread too, but it is a
 //! result the checks can make again, not an edit: Close, New and Open ask nothing about it.
@@ -25,6 +26,12 @@ pub enum Draft {
     Family(String),
     Line(String),
     Styles,
+    /// Planes of the view range not applied yet.
+    ViewRange,
+    /// Pen weights not applied yet.
+    Pens,
+    /// View template details, by the stored template name.
+    Template(String),
     /// View graphics of the named view.
     View(String),
     /// Filter rule editor; an empty name is a new filter not named yet.
@@ -42,6 +49,110 @@ pub enum Draft {
     ProjectParam(String),
     /// Schedules window: staged cells and the unsaved definition form, counted.
     Schedules(usize),
+    /// Circuits window: circuits with values not applied, counted.
+    Circuits(usize),
+    /// Typed text of one of [`WINDOWS`]: the catalog key of its name and how many entries.
+    Window(&'static str, usize),
+}
+
+/// A window or panel section whose typed text waits outside the model.
+struct Window {
+    title: &'static str,
+    count: fn(&EditorApp) -> usize,
+    /// Stores the text; false when it was refused: the window is shown with the reason.
+    save: fn(&mut EditorApp) -> bool,
+    discard: fn(&mut EditorApp),
+}
+
+/// The one list of typed text: a new window with fields adds its line here.
+static WINDOWS: [Window; 9] = [
+    Window {
+        title: "issues.issues.title",
+        count: crate::issues_ui::draft_count,
+        save: crate::issues_ui::save_drafts,
+        discard: |_| crate::issues_ui::discard_drafts(),
+    },
+    Window {
+        title: "links.coord.title",
+        count: |a| crate::links_ui::coord::window::draft_count(&a.links.coord),
+        save: |a| crate::links_ui::coord::window::save_drafts(&mut a.ed, &mut a.links.coord),
+        discard: |a| crate::links_ui::coord::window::discard_drafts(&mut a.links.coord),
+    },
+    Window {
+        title: "dlg.level.title",
+        count: |a| usize::from(a.level_edit.as_ref().is_some_and(|l| l.typed)),
+        save: EditorApp::save_level_edit,
+        discard: |a| a.level_edit = None,
+    },
+    Window {
+        title: "phui.title",
+        count: |a| crate::phase_ui::draft_count(&a.ed.model),
+        save: |a| crate::phase_ui::save_drafts(&mut a.ed),
+        discard: |_| crate::phase_ui::discard_drafts(),
+    },
+    Window {
+        title: "struct_loads.title",
+        count: |a| crate::loads_ui::draft_count(&a.ed),
+        save: |a| crate::loads_ui::save_drafts(&mut a.ed, &a.sh.cat),
+        discard: |_| crate::loads_ui::discard_drafts(),
+    },
+    Window {
+        title: "rebar.title",
+        count: |_| crate::rebar_ui::draft_count(),
+        save: crate::rebar_ui::save_drafts,
+        discard: |_| crate::rebar_ui::discard_drafts(),
+    },
+    Window {
+        title: "scope.window",
+        count: |a| crate::scope_ui::draft_count(&a.ed.model),
+        save: |a| crate::scope_ui::save_drafts(&mut a.ed),
+        discard: |_| crate::scope_ui::discard_drafts(),
+    },
+    Window {
+        title: "gridset.title",
+        count: |_| crate::grid_set_ui::draft_count(),
+        save: |a| crate::grid_set_ui::save_drafts(&mut a.ed),
+        discard: |_| crate::grid_set_ui::discard_drafts(),
+    },
+    Window {
+        title: "find_replace.title",
+        count: |_| crate::find_replace::draft_count(),
+        save: |_| crate::find_replace::save_drafts(),
+        discard: |_| crate::find_replace::discard_drafts(),
+    },
+];
+
+/// Typed text put aside when another element, row or test is shown, by what it was typed for.
+pub(crate) struct Held<K, T>(Vec<(K, T)>);
+
+impl<K, T> Default for Held<K, T> {
+    fn default() -> Self {
+        Held(vec![])
+    }
+}
+
+impl<K: PartialEq, T> Held<K, T> {
+    pub fn put(&mut self, k: K, t: T) {
+        self.0.push((k, t));
+    }
+
+    /// The text left last for `k`.
+    pub fn take(&mut self, k: &K) -> Option<T> {
+        let at = self.0.iter().rposition(|x| x.0 == *k)?;
+        Some(self.0.remove(at).1)
+    }
+
+    pub fn pop(&mut self) -> Option<(K, T)> {
+        self.0.pop()
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &(K, T)> {
+        self.0.iter()
+    }
+
+    pub fn clear(&mut self) {
+        self.0.clear();
+    }
 }
 
 /// Every draft: families in tab order, the library entry, the line styles, then the view
@@ -64,6 +175,14 @@ fn collect(ru: bool, (ty, params): (Option<String>, Option<String>), info: bool)
     if styles {
         v.push(Draft::Styles);
     }
+    let (range, pens) = crate::range_ui::drafts_plan();
+    if range {
+        v.push(Draft::ViewRange);
+    }
+    if pens {
+        v.push(Draft::Pens);
+    }
+    v.extend(crate::view_gfx_ui::template_win::draft_name().map(Draft::Template));
     let (view, filter, objects) = crate::view_gfx_ui::vv_win::drafts(ru);
     v.extend(view.map(Draft::View));
     v.extend(filter.map(Draft::Filter));
@@ -82,6 +201,10 @@ fn collect(ru: bool, (ty, params): (Option<String>, Option<String>), info: bool)
     if sched > 0 {
         v.push(Draft::Schedules(sched));
     }
+    let circuits = crate::circuit_edit::draft_count();
+    if circuits > 0 {
+        v.push(Draft::Circuits(circuits));
+    }
     v
 }
 
@@ -93,12 +216,39 @@ pub fn count(ed: &Editor) -> usize {
     collect(false, (ty, params), info).len()
 }
 
+fn windows(a: &EditorApp) -> impl Iterator<Item = Draft> + '_ {
+    WINDOWS.iter().map(move |w| Draft::Window(w.title, (w.count)(a))).filter(|d| !matches!(d, Draft::Window(_, 0)))
+}
+
+/// [`count`] with the typed text of [`WINDOWS`].
+pub fn count_all(a: &EditorApp) -> usize {
+    count(&a.ed) + windows(a).count()
+}
+
+/// [`labels`] with the typed text of [`WINDOWS`].
+pub fn labels_all(a: &EditorApp) -> Vec<String> {
+    let c = &a.sh.cat;
+    let mut v = labels(c, &a.ed.model);
+    v.extend(windows(a).map(|d| label(c, &d)));
+    v
+}
+
+/// The typed text of [`WINDOWS`] goes: discarded, or it belonged to the model just closed.
+pub fn discard_windows(a: &mut EditorApp) {
+    for w in &WINDOWS {
+        (w.discard)(a);
+    }
+}
+
 pub fn label(c: &Catalog, d: &Draft) -> String {
     let named = |k: &str, n: &str| c.tf(k, &[("name", n)]);
     match d {
         Draft::Family(n) => named("drafts.draft.family", n),
         Draft::Line(n) => named("drafts.draft.line", n),
         Draft::Styles => c.t("drafts.draft.styles"),
+        Draft::ViewRange => c.t("draw_quality.tab.range"),
+        Draft::Pens => c.t("draw_quality.tab.pens"),
+        Draft::Template(n) => format!("{}: {n}", c.t("view_gfx.tpl.title")),
         Draft::View(n) => named("drafts.draft.view", n),
         Draft::Filter(n) if n.is_empty() => c.t("drafts.draft.filter_new"),
         Draft::Filter(n) => named("drafts.draft.filter", n),
@@ -110,6 +260,8 @@ pub fn label(c: &Catalog, d: &Draft) -> String {
         Draft::ProjectParam(n) if n.is_empty() => c.t("sketch_edit.p_project_parameters"),
         Draft::ProjectParam(n) => format!("{}: {n}", c.t("sketch_edit.p_project_parameters")),
         Draft::Schedules(n) => c.tf("schm.ui.draft_item", &[("n", &n.to_string())]),
+        Draft::Circuits(n) => format!("{}: {n}", c.t("ce.title")),
+        Draft::Window(k, n) => format!("{}: {n}", c.t(k)),
     }
 }
 
@@ -129,17 +281,20 @@ pub fn labels(c: &Catalog, m: &Model) -> Vec<String> {
     list(m, c.lang == Lang::Ru).iter().map(|d| label(c, d)).collect()
 }
 
-/// Discard: every draft goes, as Discard in its own window would drop it.
+/// Discard: every draft goes, as Discard in its own window would drop it; [`discard_windows`]
+/// does the same for typed text.
 pub fn discard_all() {
     crate::family_editor::discard_drafts();
     crate::range_ui::discard_drafts();
     crate::view_gfx_ui::vv_win::discard_drafts();
     crate::view_gfx_ui::materials_win::discard_drafts();
+    crate::view_gfx_ui::template_win::discard_drafts();
     crate::shell::panels::browser::discard_drafts();
     crate::data_ui::discard_drafts();
     crate::schedule::multi_ui::discard_drafts();
     crate::modify_tools::tag_types_ui::discard_drafts();
     crate::params_ui::discard_drafts();
+    crate::circuit_edit::discard_drafts();
 }
 
 /// After Save all wrote the project (or had nothing to write): drops what cannot be stored.
@@ -159,9 +314,12 @@ pub fn save_all(a: &mut EditorApp) -> bool {
         && crate::range_ui::save_drafts(ed)
         && crate::view_gfx_ui::vv_win::save_drafts(ed)
         && crate::view_gfx_ui::materials_win::save_drafts(ed)
+        && crate::view_gfx_ui::template_win::save_drafts(ed)
         && crate::shell::panels::browser::save_drafts(ed, cat)
         && crate::data_ui::save_drafts(ed)
         && crate::schedule::multi_ui::save_drafts(ed)
         && crate::modify_tools::tag_types_ui::save_drafts(ed)
         && crate::params_ui::save_drafts(ed, cat.lang == Lang::Ru)
+        && crate::circuit_edit::save_drafts(a)
+        && WINDOWS.iter().all(|w| (w.save)(a))
 }

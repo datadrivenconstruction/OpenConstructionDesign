@@ -113,7 +113,7 @@
  "xlw.offer_export": "Esporta in un foglio di calcolo…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "Apri la cartella dopo l'esportazione",
- "xlw.scope_not_extended": "Applicato, ma le nuove righe non sono state aggiunte all'ambito della selezione.",
+ "xlw.scope_not_extended": "Applicato, ma le nuove righe non sono state aggiunte all'ambito della selezione. Aggiungerli alla selezione ed esportare di nuovo.",
  "xlw.new_rows_not_in_book": "{n} nuove righe non sono state aggiunte alla cartella: esporta di nuovo.",
  "xl.msg.row_already_created_as_x_export_again": "riga già creata come {}, esporta di nuovo",
  "xlw.applied_not_refreshed": "Applicato, ma la vista non è stata aggiornata:",

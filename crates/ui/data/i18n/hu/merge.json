@@ -7,7 +7,7 @@
  "merge.working": "{file} olvasása és a közös alap keresése…",
  "merge.no_base": "Ezeknek a fájloknak nincs közös alapja, ezért nem vonhatók össze. Mindkettőnek ugyanannak a projektnek az azonos verziójú vagy újabb példányából kell származnia.",
  "merge.newer": "Ezt a fájlt az alkalmazás újabb verziója mentette. Az összevonáshoz frissítse az alkalmazást.",
- "merge.damaged": "Ez a fájl sérült, nem olvasható.",
+ "merge.damaged": "Ez a fájl sérült, nem olvasható. Nyisson meg egy korábban mentett másolatot.",
  "merge.failed": "Az összevonás sikertelen: {e}",
  "merge.nothing": "Nincs mit összevonni: a fájl minden eleme már szerepel a modelljében.",
  "merge.total": "Összesen",

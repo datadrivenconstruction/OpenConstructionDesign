@@ -6,9 +6,10 @@
  "level.err_edit": "Nível não alterado: {e}",
  "level.edited": "Nível \"{name}\" alterado",
  "level.edited_stale": "Nível \"{name}\" alterado, vista não atualizada: {e}",
- "level.last": "O último nível não pode ser eliminado",
+ "level.last": "O último nível não pode ser eliminado. Adicione primeiro outro nível.",
  "level.deleted": "Nível eliminado",
  "level.not_empty": "O nível não está vazio: elimine primeiro os seus elementos",
  "level.err_delete": "Nível não eliminado: {e}",
- "level.left_behind": "Não ajustado à nova altura do piso: {list}"
+ "level.left_behind": "Não ajustado à nova altura do piso: {list}",
+ "level.inserted": "Nível «{name}» inserido; níveis subidos {h}: {n}"
 }

@@ -30,6 +30,25 @@ fn refused(m: &mut Model, id: i64, name: &str, v: &str, says: &str) {
 }
 
 #[test]
+fn railings_switched_on_are_those_of_the_country() {
+    let mut other = 0;
+    for c in ["au", "es", "fi", "fr", "it", "us"] {
+        let (mut m, id) = fx();
+        assert!(m.set_project_country(c).unwrap());
+        set(&mut m, id, "railings", "both").unwrap();
+        let host = |side| ddc_model::RailingHost::Stair { stair: id, side };
+        let level = m.stair(id).unwrap().level;
+        let program = ddc_model::RailingSpec::new(level, host(0));
+        for (side, r) in sides(&m, id).unwrap().into_iter().enumerate() {
+            let (got, want) = (m.railing(r.unwrap()).unwrap(), m.country_railing(level, host(side as u8)));
+            assert_eq!((got.height, got.baluster_spacing), (want.height, want.baluster_spacing), "{c}");
+            other += usize::from((want.height, want.baluster_spacing) != (program.height, program.baluster_spacing));
+        }
+    }
+    assert!(other > 0, "a country with numbers of its own");
+}
+
+#[test]
 fn a_riser_count_splits_the_height_evenly_and_is_one_undo_step() {
     let (mut m, id) = fx();
     assert_eq!(get(&m, id, "risers"), "17");
@@ -49,6 +68,20 @@ fn a_riser_count_splits_the_height_evenly_and_is_one_undo_step() {
     set(&mut m, id, "tread", "0.28").unwrap();
     assert!(set(&mut m, id, "risers", "12").is_err());
     assert_eq!(get(&m, id, "risers"), "18");
+}
+
+/// A tread of 0.25 m in 3.1 m: 18 risers of 0.1722 make 2R + T = 0.594 m, 17 of 0.1824 make 0.615 m.
+#[test]
+fn a_riser_count_repairs_a_stair_that_cannot_be_built() {
+    let (mut m, id) = fx();
+    set(&mut m, id, "tread", "0.25").unwrap();
+    let top = m.stair(id).unwrap().top_level;
+    m.update_level(top, "L1", 3.1).unwrap();
+    assert!(m.stair_layout(id).is_err());
+    assert_eq!(get(&m, id, "risers"), "18");
+    set(&mut m, id, "risers", "17").unwrap();
+    let q = m.stair_quantities(id).unwrap();
+    assert!(q.risers == 17 && (q.riser - 3.1 / 17.0).abs() < 1e-9, "{q:?}");
 }
 
 #[test]

@@ -819,6 +819,10 @@ fn read_sheet(
             skip(rep, rno, idcol, "id", id, why);
             continue;
         }
+        if let Some(why) = bl.and_then(|b| b.gone(sheet, id)) {
+            skip(rep, rno, idcol, "id", id, why.to_string());
+            continue;
+        }
         let Some(now) = base.get(&id) else {
             let why = format!("{} {id} no longer exists; row ignored", fam.table);
             skip(rep, rno, idcol, "id", id, why);
@@ -1080,7 +1084,11 @@ pub(crate) fn read(
     let names = wb.sheet_names();
     let u = book_units(&mut wb);
     let _dec = units::DecGuard::set(wb.worksheet_range(INFO).ok().and_then(|r| super::import::info_dec(&r)));
-    let bl = super::baseline::read(&mut wb);
+    let mut bl = super::baseline::read(&mut wb);
+    if let Some(b) = bl.as_mut() {
+        let tables: Vec<(&str, &str)> = fams.iter().map(|f| (f.sheet, f.table)).collect();
+        b.forget_retaken(&super::retaken::gens(model)?, &tables);
+    }
     for fam in fams.iter().filter(|f| names.iter().any(|n| n == f.sheet)) {
         // the main read has already named this sheet and read nothing from it
         if rep.sheet_issues.iter().any(|s| s.sheet == fam.sheet) {

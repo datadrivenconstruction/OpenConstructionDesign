@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "Čtení souboru",
  "job.stage.check": "Kontrola projektu",
+ "job.stage.requant": "Přepočet množství",
  "job.stage.done": "Hotovo",
  "job.kind.wall": "Stěny",
  "job.kind.opening": "Dveře a okna",

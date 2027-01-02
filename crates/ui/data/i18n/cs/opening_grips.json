@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Překlopeno: {n}",
  "opening_grips.flip.none": "Vyberte dveře nebo okno k překlopení",
  "opening_grips.flip.fail": "Nepřeklopeno: {why}",
- "opening_grips.overlap": "Překrylo by se to s jiným otvorem"
+ "opening_grips.overlap": "Překrylo by se to s jiným otvorem",
+ "opening_grips.space": "Rozmístit rovnoměrně",
+ "opening_grips.space.no": "Vyberte tři a více dveří nebo oken jedné stěny, které se vejdou mezi krajní dva",
+ "opening_grips.flip.hint": "Mezerník: strana otevírání · F: strana závěsů",
+ "opening_grips.butts": "Stěna {wall} se opírá o tuto stěnu v místě otvoru"
 }

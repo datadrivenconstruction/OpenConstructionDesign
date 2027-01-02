@@ -4,7 +4,7 @@
  "level_ask.level.created": "Verdieping \"{name}\" aangemaakt",
  "level_ask.level.edited": "Verdieping \"{name}\" gewijzigd",
  "level_ask.level.edited_stale": "Verdieping \"{name}\" gewijzigd, weergave niet ververst: {err}",
- "level_ask.level.last": "De laatste verdieping kan niet worden verwijderd",
+ "level_ask.level.last": "De laatste verdieping kan niet worden verwijderd. Voeg eerst een ander niveau toe.",
  "level_ask.level.deleted": "Verdieping verwijderd",
  "level_ask.level.has": "{n} elementen staan op deze verdieping ({kinds}). Er is niets verwijderd.",
  "level_ask.level.title": "Verdieping \"{name}\" verwijderen",

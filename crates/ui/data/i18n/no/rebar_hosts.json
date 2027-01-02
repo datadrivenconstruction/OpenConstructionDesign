@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Dekke",
  "rebar_hosts.kind.footing": "Fundament",
  "rebar_hosts.kind.raft": "Fundamentplate",
+ "rebar_hosts.kind.strip_footing": "Stripefundament",
  "rebar_hosts.n.column": {
   "one": "# søyle",
   "other": "# søyler"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# fundamentplate",
   "other": "# fundamentplater"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# stripefundament",
+  "other": "# stripefundamenter"
  },
  "rebar_hosts.mixed_note": "Søyler og bjelker tar armeringsjern og bøyler; vegger, dekker og fundamenter tar nett. Velg én gruppe for å legge til armering.",
  "rebar_hosts.why.mixed": "Valget blander søyler eller bjelker med vegger, dekker eller fundamenter. Velg én gruppe.",

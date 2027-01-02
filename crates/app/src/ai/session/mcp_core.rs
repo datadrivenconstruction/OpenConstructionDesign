@@ -81,7 +81,15 @@ impl Core {
             );
             registry::ensure_coded_in(out, call.lang)
         } else {
-            let actor = format!("{ACTOR_PREFIX}{}", fmt::text(&call.client));
+            let mut actor = self.draft_actor(&call.client, call.conn.as_ref());
+            let resume = call.args[mcp_tools::RESUME_ARG].as_u64().filter(|_| call.name == mcp_tools::DRAFT_STATUS);
+            let mut refused = None;
+            if let Some(n) = resume {
+                match self.draft_resume(&actor, u32::try_from(n).unwrap_or(u32::MAX)) {
+                    Ok(a) => actor = a,
+                    Err(e) => refused = Some(e.outcome()),
+                }
+            }
             let began = Instant::now();
             // The copy may hold the last draft between calls. A catalog call of the same connection
             // and the status commands go on from it; the rest starts from the chat's plan.
@@ -110,7 +118,26 @@ impl Core {
             self.batch_left = 0;
             self.drafts.in_mcp = true;
             let chat = std::mem::replace(&mut self.allow_snapshots, Arc::new(AtomicBool::new(pictures)));
-            let mut out = self.agent_outcome(&call.name, &call.args, &actor, Caller::Agent);
+            // what was handed to the person cannot be taken back: those calls finish
+            let undoable = !matches!(call.name.as_str(), mcp_tools::REQUEST_APPLY | mcp_tools::CHANGESET_COMMIT);
+            let was = undoable.then(|| self.draft_save(&actor));
+            self.client_cancel = Some(call.gate.cancel.clone());
+            let mut out = match refused {
+                Some(o) => o,
+                None => self.agent_outcome(&call.name, &call.args, &actor, Caller::Agent),
+            };
+            self.client_cancel = None;
+            if let Some(was) = was.filter(|_| call.gate.cancel.is_cancelled()) {
+                // whatever the call did to the draft is taken back, finished or not
+                self.draft_restore(&actor, was);
+                out = not_run("cancelled", "client_cancelled", ErrorCode::Cancelled, "the call was cancelled: your draft is as it was before it");
+                self.cancelled_calls.insert(actor.clone(), call.name.clone());
+            } else if call.name == mcp_tools::DRAFT_STATUS {
+                if let Some(name) = self.cancelled_calls.remove(&actor) {
+                    let said = format!("{name} was cancelled: nothing of it is in your draft");
+                    out.text = super::super::modify_cmds::with_field(&out.text, "cancelled_call", &said);
+                }
+            }
             self.allow_snapshots = chat;
             self.drafts.in_mcp = false;
             self.agent = None;
@@ -152,9 +179,10 @@ impl Core {
             mcp_tools::split_handle(raw)
         };
         let args = registry::spread_shared(name, &args).unwrap_or(args);
-        let args = registry::find(name).and_then(|c| catalog::aliased(c.spec, &args)).unwrap_or(args);
+        // judged by the names read, run with the words said: the session tells what it read
+        let named = registry::find(name).and_then(|c| catalog::aliased(c.spec, &args));
         // agents may ask for images whatever the chat profile says
-        let cmd = match registry::gate_as(name, &args, caller, ceiling, true) {
+        let cmd = match registry::gate_as(name, named.as_ref().unwrap_or(&args), caller, ceiling, true) {
             Ok(c) => c,
             // a bad write inside a group takes the whole group back: group_call does that
             Err(e) if e.code == ErrorCode::InvalidArgs && handle.is_some() => {

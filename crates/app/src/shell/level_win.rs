@@ -13,7 +13,7 @@ use ddc_ui::widgets::TextField;
 const FAR_M: f64 = 1000.0;
 
 /// Dialog state; `err` is a model refusal shown inline while the typed text stays.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct LevelEdit {
     pub id: Option<i64>,
     pub name: String,
@@ -25,6 +25,12 @@ pub struct LevelEdit {
     pub from: Option<i64>,
     /// Put the plan of the new level on a sheet of its own.
     pub sheet: bool,
+    /// Give the new level a copy of what stands on `copy_from`.
+    pub copy: bool,
+    /// The level that was active when a new level was asked for, when something stands on it.
+    pub copy_from: Option<(i64, String)>,
+    /// The window is stored for a save: what it makes is written at once.
+    pub now: bool,
     /// Storey height text: an existing level up to the next one, a new level from the one below,
     /// a new lowest level up to the one above.
     pub h: String,
@@ -33,6 +39,10 @@ pub struct LevelEdit {
     /// The neighbour `h` is measured to.
     pub base: Option<(String, f64)>,
     pub err: Option<String>,
+    /// Something was typed or ticked: closing asks first.
+    pub typed: bool,
+    /// That question is on screen.
+    pub asking: bool,
 }
 
 #[derive(Debug)]
@@ -240,6 +250,17 @@ impl LevelEdit {
         self.h_typed && parse_storey(&self.h, u, mark).is_none()
     }
 
+    /// Why the level cannot be stored as typed.
+    fn blocked(&self, levels: &[(i64, String, f64)], u: Units, loc: Loc) -> Option<String> {
+        if self.name.trim().is_empty() {
+            Some(crate::tr_lang(loc.ru, "dlg.level.name_empty", &[]))
+        } else if self.elevation(levels, u, loc.mark).is_none() {
+            Some(elevation_bad(u, loc.ru))
+        } else {
+            self.storey_wrong(u, loc.mark).then(|| storey_bad(u, loc.ru))
+        }
+    }
+
     /// Apply in one undo step. On refusal the typed text is kept and `err` is set.
     pub fn commit(&mut self, ed: &mut Editor, u: Units, loc: Loc) -> bool {
         let levels = ed.levels();
@@ -263,6 +284,10 @@ impl LevelEdit {
                 Some(h) => ed.try_edit_storey(id, &self.name, z, h),
                 None => ed.try_edit_level(id, &self.name, z),
             },
+            None if self.copy && self.copy_from.is_some() => {
+                let from = self.copy_from.as_ref().map_or(0, |c| c.0);
+                ed.try_add_level_copy(from, &self.name, z, self.now)
+            }
             None if self.sheet => ed.try_add_level_with_sheet(&self.name, z, loc.ru).map(drop),
             None => ed.try_add_level(&self.name, z).map(drop),
         };
@@ -301,6 +326,7 @@ pub fn level_form(
     let zv = st.elevation(levels, u, loc.mark);
     let warn = zv.and_then(|z| level_warning(levels, st.id, z).map(|w| warning_text(&w, z, u, ru)));
     let before = (st.name.clone(), st.z.clone(), st.h.clone());
+    let (sheet, copy) = (st.sheet, st.copy);
     let err = st.err.clone();
     let name_l = crate::tr_lang(ru, "dlg.level.name", &[]);
     let elev_l = crate::tr_lang(ru, "level_props.level.elevation", &[]);
@@ -365,12 +391,26 @@ pub fn level_form(
     // other levels will move: said beside the field, not only on hover
     if st.id.is_some() && st.h_typed && !h_wrong {
         ui.add(egui::Label::new(egui::RichText::new(&h_tip).color(th.sem().text_secondary)).wrap());
+        // what moves, before it is saved
+        for line in storey_moves(st, levels, u, loc.mark) {
+            ui.add(egui::Label::new(egui::RichText::new(line).color(th.sem().text_secondary)).wrap());
+        }
     }
     if st.id.is_none() {
         ui.add_space(space::XS);
         let label = crate::tr_lang(ru, "level_props.level.plan_sheet", &[]);
         let tip = crate::tr_lang(ru, "level_props.level.plan_sheet_tip", &[]);
         ddc_ui::widgets::checkbox(ui, &th, &mut st.sheet, &label).on_hover_text(tip);
+        if let Some((_, name)) = &st.copy_from {
+            let label = crate::tr_lang(ru, "level_props.level.copy", &[("name", name.as_str())]);
+            ddc_ui::widgets::checkbox(ui, &th, &mut st.copy, &label);
+        }
+        // a copy and a new sheet are two steps: one at a time
+        if st.copy && !copy {
+            st.sheet = false;
+        } else if st.sheet && !sheet {
+            st.copy = false;
+        }
     }
     if let Some(w) = &warn {
         kit::warn_note(ui, w.clone());
@@ -380,19 +420,12 @@ pub fn level_form(
     }
     let mut out = FormOut::default();
     kit::dialog_footer(ui, |ui| {
-        let why = if st.name.trim().is_empty() {
-            Some(crate::tr_lang(ru, "dlg.level.name_empty", &[]))
-        } else if zv.is_none() {
-            Some(bad.clone())
-        } else if h_wrong {
-            Some(h_bad.clone())
-        } else {
-            None
-        };
+        let why = st.blocked(levels, u, loc);
         let label = crate::tr_lang(ru, if st.id.is_some() { "dlg.save" } else { "dlg.create" }, &[]);
         out.done = kit::primary_action(ui, label, why.as_deref());
         out.cancel = kit::cancel_button(ui, crate::tr_lang(ru, "dlg.cancel", &[])).clicked();
     });
+    st.typed |= (&st.name, &st.z, &st.h) != (&before.0, &before.1, &before.2) || st.sheet != sheet || st.copy != copy;
     if st.name != before.0 {
         st.name_auto = false;
     }
@@ -405,6 +438,27 @@ pub fn level_form(
     }
     if (&st.name, &st.z, &st.h) != (&before.0, &before.1, &before.2) {
         st.err = None;
+    }
+    out
+}
+
+/// "name: old \u{2192} new" for each level the typed storey height moves.
+fn storey_moves(st: &LevelEdit, levels: &[(i64, String, f64)], u: Units, mark: units::DecimalMark) -> Vec<String> {
+    let (Some(id), Some(z), Some(h)) = (st.id, st.elevation(levels, u, mark), parse_storey(&st.h, u, mark)) else {
+        return vec![];
+    };
+    let above = crate::editor::levels::moved_by_storey(levels, id);
+    let rise = above.first().map_or(0.0, |l| z + h - l.2);
+    if rise.abs() < 1e-4 {
+        return vec![];
+    }
+    let mut out: Vec<String> = above
+        .iter()
+        .take(8)
+        .map(|l| format!("{}: {} \u{2192} {}", l.1, format_elevation(l.2, u), format_elevation(l.2 + rise, u)))
+        .collect();
+    if above.len() > 8 {
+        out.push("\u{2026}".into());
     }
     out
 }
@@ -432,7 +486,11 @@ impl EditorApp {
             None => self.ed.next_level_defaults(),
         };
         let z = format_elevation(z, self.ed.tool.units);
-        self.level_edit = Some(LevelEdit { id, name, name_auto: id.is_none(), z, ..Default::default() });
+        let active = self.ed.level;
+        let copy_from = (id.is_none() && self.ed.model.level_has_elements(active).unwrap_or(false))
+            .then(|| self.ed.levels().into_iter().find(|l| l.0 == active).map(|l| (l.0, l.1)))
+            .flatten();
+        self.level_edit = Some(LevelEdit { id, name, name_auto: id.is_none(), z, copy_from, ..Default::default() });
     }
 
     pub(super) fn level_window(&mut self, ctx: &egui::Context) {
@@ -454,23 +512,55 @@ impl EditorApp {
         let title = crate::tr_lang(loc.ru, if st.id.is_some() { "dlg.level.title" } else { "dlg.level.new" }, &[]);
         let levels = self.ed.levels();
         let mut out = FormOut::default();
-        kit::Dialog::new("level", title, kit::DialogSize::Confirm)
+        let was = st.clone();
+        kit::Dialog::new("level", title.clone(), kit::DialogSize::Confirm)
             .open(&mut open)
             .show(ctx, |ui| out = level_form(ui, &mut st, u, loc, &levels));
         // Esc closes the dialog also from inside a field: it is the form's only way out by key
-        let esc = open && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
-        let (done, cancel) = (out.done, out.cancel || esc);
-        if done {
-            if st.commit(&mut self.ed, u, loc) {
-                if st.id.is_none() {
-                    self.show_plan();
-                }
+        let esc = open && !st.asking && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        let mut done = out.done;
+        if out.cancel {
+            return;
+        }
+        if !done && (!open || esc) {
+            if !was.typed {
                 return;
             }
-        } else if !open || cancel {
+            // Esc gave the field its old text back: the question is about what was typed
+            st = LevelEdit { asking: true, ..was };
+        }
+        if st.asking {
+            let bad = st.blocked(&levels, u, loc);
+            match kit::ask_unsaved(ctx, "level.ask", title, bad.as_deref()) {
+                Some(kit::Unsaved::Keep) => st.asking = false,
+                Some(kit::Unsaved::Save) => (done, st.asking) = (true, false),
+                Some(kit::Unsaved::Discard) => return,
+                None => {}
+            }
+        }
+        if done && st.commit(&mut self.ed, u, loc) {
+            if st.id.is_none() {
+                self.show_plan();
+            }
             return;
         }
         self.level_edit = Some(st);
+    }
+
+    /// Stores the open level window before the project is saved or left; a refusal keeps it open.
+    pub(crate) fn save_level_edit(&mut self) -> bool {
+        let Some(mut st) = self.level_edit.take_if(|l| l.typed) else {
+            return true;
+        };
+        let u = self.ed.tool.units;
+        st.now = true;
+        let done = st.commit(&mut self.ed, u, Loc::ui());
+        st.now = false;
+        if !done {
+            st.asking = false;
+            self.level_edit = Some(st);
+        }
+        done
     }
 }
 
@@ -672,6 +762,8 @@ mod tests {
         }
         d.h = "4200".into();
         d.sync(&ed.levels(), u, loc.mark, Typed::Storey);
+        let told = storey_moves(&d, &ed.levels(), u, loc.mark);
+        assert!(told.len() == 2 && told[0].starts_with("Second: ") && told[0].ends_with("4200"), "{told:?}");
         assert!(d.commit(&mut ed, u, loc), "{:?}", d.err);
         let z = |ed: &Editor| at(ed).into_iter().map(|l| l.1).collect::<Vec<_>>();
         assert_eq!(z(&ed), [-2500, 0, 4200, 7700], "the levels above move, the cellar stays");
@@ -944,6 +1036,75 @@ mod tests {
         };
         pass_on(&ctx, &mut th, id, (1440.0, 900.0), vec![esc], &mut draw);
         assert!(a.level_edit.is_none(), "Esc left the New level dialog open");
+    }
+
+    #[test]
+    fn a_new_level_takes_a_copy_of_the_active_one_in_one_undo_step() {
+        use crate::layout_contract::app_in;
+        let mut a = app_in(ddc_ui::Lang::En);
+        let walls = (0..3).map(|k| (ddc_geom::v2(0.0, f64::from(k)), ddc_geom::v2(3.0, f64::from(k)))).collect();
+        a.ed.commit_walls(walls);
+        let from = a.ed.level;
+        let made = a.ed.walls.len();
+        a.start_level_edit(None);
+        let mut st = a.level_edit.take().unwrap();
+        assert_eq!(st.copy_from.as_ref().map(|c| c.0), Some(from));
+        (st.name, st.z, st.copy) = ("Copy".into(), "9000".into(), true);
+        let (steps, levels) = (a.ed.undo_len(), a.ed.levels().len());
+        assert!(st.commit(&mut a.ed, Units::Metric, Loc::of(false)), "{:?}", st.err);
+        assert!(a.ed.level != from && a.ed.walls.len() == made);
+        assert_eq!((a.ed.undo_len(), a.ed.levels().len()), (steps + 1, levels + 1));
+        a.ed.undo();
+        assert_eq!(a.ed.levels().len(), levels);
+    }
+
+    /// A long copy asked from the window waits for the next frame; a save needs it written at once.
+    #[test]
+    fn a_save_writes_a_long_level_copy_at_once() {
+        use crate::layout_contract::app_in;
+        let mut a = app_in(ddc_ui::Lang::En);
+        let walls = (0..200).map(|k| (ddc_geom::v2(0.0, f64::from(k)), ddc_geom::v2(3.0, f64::from(k)))).collect();
+        a.ed.commit_walls(walls);
+        a.ed.bg = true;
+        a.start_level_edit(None);
+        let st = a.level_edit.as_mut().unwrap();
+        (st.name, st.z, st.copy, st.typed) = ("Copy".into(), "9000".into(), true, true);
+        let levels = a.ed.levels().len();
+        assert!(a.save_level_edit(), "{:?}", a.level_edit.as_ref().and_then(|l| l.err.clone()));
+        assert!(!crate::ai::apply_job::busy());
+        assert_eq!(a.ed.levels().len(), levels + 1);
+    }
+
+    #[test]
+    fn a_typed_level_is_not_left_without_an_answer() {
+        use crate::layout_contract::{app_in, driven_ctx, pass_on};
+        let mut a = app_in(ddc_ui::Lang::En);
+        a.start_level_edit(None);
+        let (ctx, mut th) = driven_ctx();
+        let id = egui::Id::new("uxfix4.level");
+        let mut go = |a: &mut EditorApp, ev: Vec<egui::Event>| {
+            pass_on(&ctx, &mut th, id, (1440.0, 900.0), ev, &mut |c| a.layout_level(c, false));
+        };
+        for _ in 0..3 {
+            go(&mut a, vec![]);
+        }
+        let st = a.level_edit.as_mut().unwrap();
+        assert!(!st.typed, "an untouched dialog has nothing to ask about");
+        (st.name, st.name_auto, st.typed) = ("Attic".into(), false, true);
+        go(&mut a, vec![]);
+        let esc = egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        go(&mut a, vec![esc.clone()]);
+        assert!(a.level_edit.as_ref().is_some_and(|l| l.asking && l.name == "Attic"));
+        // Esc on the question goes back to the dialog with the text
+        for _ in 0..2 {
+            go(&mut a, vec![]);
+        }
+        go(&mut a, vec![esc]);
+        assert!(a.level_edit.as_ref().is_some_and(|l| !l.asking && l.name == "Attic"));
+        let levels = a.ed.levels().len();
+        assert!(a.save_level_edit());
+        assert!(a.level_edit.is_none());
+        assert_eq!(a.ed.levels().len(), levels + 1);
     }
 
     #[test]

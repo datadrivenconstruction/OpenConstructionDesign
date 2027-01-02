@@ -7,7 +7,7 @@
  "merge.working": "Odczytywanie {file} i szukanie wspólnej bazy…",
  "merge.no_base": "Te pliki nie mają wspólnej bazy, więc nie można ich scalić. Oba muszą pochodzić z kopii tego samego projektu wykonanych w tej wersji lub nowszej.",
  "merge.newer": "Ten plik zapisano w nowszej wersji. Zaktualizuj aplikację, aby go scalić.",
- "merge.damaged": "Ten plik jest uszkodzony i nie można go odczytać.",
+ "merge.damaged": "Ten plik jest uszkodzony i nie można go odczytać. Otwórz wcześniej zapisaną kopię.",
  "merge.failed": "Scalanie nie powiodło się: {e}",
  "merge.nothing": "Nic do scalenia: wszystko z tego pliku jest już w Twoim modelu.",
  "merge.total": "Razem",

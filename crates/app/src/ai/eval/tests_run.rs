@@ -175,6 +175,14 @@ fn parallel_jobs_give_the_same_results() {
 }
 
 #[test]
+fn a_case_file_sets_settings_only() {
+    let mut c = case("own", "build a wall");
+    c.policy.insert("tool.unseen".into(), String::new());
+    let m = run_case(&c, &Made { provider: scripted(), replay: None, rec: None }, &opts(0.0), None);
+    assert_eq!(m.status, Status::NotRun, "{m:?}");
+}
+
+#[test]
 fn query_and_qty_see_what_the_plan_built() {
     let c = Case::parse(
         "id = \"q\"\ntier = \"hard\"\n[[turn]]\nsay = \"wall\"\n[[oracle.query]]\nq = \"wall\"\nmin = 1.0\nmax = 1.0\n\

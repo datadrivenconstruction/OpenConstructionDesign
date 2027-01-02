@@ -4,5 +4,13 @@
  "room_place.placed": "Umístěno místností: {n}. Oblasti, které již místnost měly: {m}. Přeskočené otevřené smyčky: {k}",
  "room_place.all_had": "Nic neumístěno: všechny uzavřené oblasti ({m}) již místnost mají. Přeskočené otevřené smyčky: {k}",
  "room_place.none": "Nic neumístěno: podlaží nemá žádné uzavřené oblasti stěn",
- "room_place.none_open": "Nic neumístěno: podlaží nemá žádné uzavřené oblasti stěn. Přeskočené otevřené smyčky: {k}"
+ "room_place.none_open": "Nic neumístěno: podlaží nemá žádné uzavřené oblasti stěn. Přeskočené otevřené smyčky: {k}",
+ "room_number.along": "Číslovat podél cesty",
+ "room_number.hint": "Klikejte na místnosti po pořadě a stiskněte Enter",
+ "room_number.done": "Očíslované místnosti: {n}",
+ "room_number.none": "Cesta nevede žádnou místností",
+ "room_number.first": "První číslo musí končit číslicemi, např. A-01.",
+ "room_number.per_level": "Jedinečné v podlaží",
+ "room.close_gap": "Uzavřít mezeru",
+ "room.close_gap_tip": "Přidá zde čáru oddělení místností"
 }

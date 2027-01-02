@@ -29,7 +29,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Hiba",
- "ai.check.failed": "Az ellenőrzések nem futottak le",
+ "ai.check.failed": "Az ellenőrzések nem futottak le. Próbálja újra; ha megismétlődik, jelentse a Súgóból.",
  "ai.check.fix_prompt": "Javasoljon javítást ehhez az ellenőrzési találathoz: {what}. Elemek: {els}.",
  "ai.check.hint": "Futtassa az ellenőrzéseket: a találatok itt jelennek meg.",
  "ai.check.info": "Megjegyzés",
@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Várja meg a válasz végét, vagy állítsa le.",
  "ai.err.needs_confirm": "Ez a módosítás megerősítést igényel",
  "ai.err.needs_confirm.hint": "Nyissa meg a tervkártyát, és alkalmazza saját kezűleg.",
+ "ai.err.cut": "A válasz félúton megszakadt",
+ "ai.err.cut.hint": "Semmi nem került alkalmazásra a modellen. A már elkészült lépések a tervkártyán várnak: ellenőrizze ott, vagy kérdezzen újra.",
  "ai.err.context": "A kérés túl hosszú az MI-modell számára",
  "ai.err.context.hint": "Csökkentse a kijelölést, vagy kezdjen új beszélgetést.",
  "ai.err.disk": "Elfogyott a lemezterület",
@@ -184,7 +186,7 @@
  "ai.settings.key": "Kulcs",
  "ai.settings.key_hint": "Illessze be a kulcsot: a rendszer biztonságos tárolójába kerül",
  "ai.settings.key_remove": "Kulcs eltávolítása",
- "ai.settings.key_store_failed": "A kulcsot nem lehetett elmenteni a rendszer biztonságos tárolójába",
+ "ai.settings.key_store_failed": "A kulcsot nem lehetett elmenteni a rendszer biztonságos tárolójába. Próbálja újra; ha megismétlődik, jelentse a Súgóból.",
  "ai.settings.key_delete_failed": "A kulcsot nem lehetett törölni a rendszer biztonságos tárolójából, és még ezen a számítógépen van. A kapcsolat a listában marad: próbálja újra",
  "ai.settings.key_held": "Ez a kulcs a szolgáltatás címében volt, és a biztonságos tároló nem vette át. Csak az alkalmazás bezárásáig marad meg, a lemezen lévő fájlból pedig eltávolítottuk: újraindítás után újra meg kell adni. A Mentés újra megpróbálja a tárolót",
  "ai.settings.profiles_archived": "A mentett kapcsolatok fájlja nem olvasható. Áthelyeztük ide: {path}, a kulcsszerű szövegeket maszkolva; kulcsot még tartalmazhat, ezért törölje, ha már nincs rá szüksége. A kapcsolatok üresen indulnak: adja meg őket újra",
@@ -381,5 +383,7 @@
  "ai.tool.plan_rooms": "Alaprajzok készítése",
  "ai.tool.place_underlay": "Szkennelés az alaprajz alatt",
  "ai.settings.preset.vendor_sub": "A cím ki van töltve. Illessze be a kulcsát; a modellek listája a szolgáltatótól érkezik.",
- "ai.tool.underlay_on_sheets": "Alátétek a lapokon"
+ "ai.tool.underlay_on_sheets": "Alátétek a lapokon",
+ "ai.tool.list_unused": "Nem használt elemek keresése",
+ "ai.tool.purge_unused": "Nem használt elemek törlésének előkészítése"
 }

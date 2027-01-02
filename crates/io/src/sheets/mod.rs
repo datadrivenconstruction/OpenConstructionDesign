@@ -30,6 +30,7 @@ mod dset_blocks;
 mod dset_check;
 mod dset_step;
 pub use dset_step::{finish, paced, poll, Over};
+pub(crate) use dset_step::{next_frame, pause};
 mod dset_callout;
 mod dset_content;
 mod dset_count;
@@ -40,6 +41,7 @@ mod dset_notes;
 #[cfg(test)]
 mod dset_country_tests;
 mod dset_rooms;
+mod dset_services;
 mod dset_tags;
 mod doc_packs;
 mod dwg_layers;
@@ -103,8 +105,8 @@ mod arc_tests;
 mod view_style;
 
 pub use anno::{anno_fmt, view_anno_fmt, AnnoFmt};
-pub use annot::text_width;
-pub use arrange::{area_of, arrange, arrange_level, fits, free_spot, placed_foot, table_on, table_size, view_foot, view_zero, Page};
+pub use annot::{place_figures, text_width, Figure};
+pub use arrange::{area_of, arrange, arrange_level, fits, free_spot, placed_foot, table_on, table_size, view_foot, view_zero, Page, drawn_box, split_over};
 pub use view_level::Zero;
 pub use dset::building_crop;
 pub use dset::{
@@ -127,7 +129,7 @@ pub use draw_std::{
     STD_PREFIX,
 };
 pub use dset_area::{din277 as din277_table, scheme as scheme_table, scheme_tables, AREA_PLAN};
-pub use dwg_layers::{dwg_layers, save_dwg_layers, LayerFileError, LayerIssue, LayerRow, LayerTable, LAYER_FILE_MAX, LAYER_NAME_MAX, LAYER_WEIGHT_MAX};
+pub use dwg_layers::{dwg_layers, layer_cat, save_dwg_layers, LayerFileError, LayerIssue, LayerRow, LayerTable, LAYER_CATS, LAYER_FILE_MAX, LAYER_NAME_MAX, LAYER_WEIGHT_MAX};
 pub use dwg_model::{drawings_left_out, model_to_dwg, model_to_dwg_in, DwgBuild, DwgFile, Words, INCOMPLETE, NO_SHEET};
 pub use dset_check::{check_set, DsetReport};
 pub use output::{
@@ -144,7 +146,7 @@ pub use pens::{
 pub use set::{
     compose_sheet, effective_crop, export_sheets_pdf, extent, file_name, markup_overlay, placed_crop, print_composed, print_page,
     print_sheet, sheet_size, to_pdf, MarkupOverlay, MARKUP_LAYER,
-    unique_name, view_drawing, Composed, Ctx, Placed, PlacedKind, PlanMarks, SheetRefs,
+    unique_name, view_drawing, Composed, Ctx, Placed, PlacedKind, PlanMarks, SheetRefs, Unbuilt,
     POCHE_FROM,
 };
 pub use stamp_tpl::{
@@ -168,7 +170,7 @@ pub use view_style::ViewStyle;
 const DATA: &str = include_str!("../../data/drawing_standards.json");
 
 /// Sheet layers (identical in PDF and DXF).
-pub const LAYERS: [&str; 15] = [
+pub const LAYERS: [&str; 16] = [
     "Frame",
     "Stamp",
     "Cut",
@@ -184,6 +186,7 @@ pub const LAYERS: [&str; 15] = [
     "Schedules",
     "Detail",
     "Notes",
+    "Unbuilt",
 ];
 const FRAME: usize = 0;
 const STAMP: usize = 1;
@@ -207,6 +210,8 @@ const LEVELS: usize = 11;
 const SCHED: usize = 12;
 const DETAIL: usize = 13;
 const NOTES: usize = 14;
+/// Stand-ins of stairs and ramps that cannot be built.
+const UNBUILT: usize = 15;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SheetError(pub String);
@@ -427,6 +432,14 @@ pub fn paper_mm(m: f64, scale: f64) -> f64 {
 
 /// Fits a field value into width `avail`: first reduces height down to `min_h`, then truncates with "…".
 fn fit_text(s: &str, h: f64, min_h: f64, avail: f64) -> (f64, String) {
+    // a cell draws one line: a value of several lines is written in one
+    let one;
+    let s = if s.contains(['\n', '\r']) {
+        one = s.split(['\n', '\r']).map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(", ");
+        one.as_str()
+    } else {
+        s
+    };
     // a text shrunk to exactly `avail` measures a rounding error more
     let room = avail + 1e-6;
     if s.is_empty() || text_w(s, h) <= room {
@@ -604,6 +617,12 @@ fn outer_chains(prims: &[ViewPrim], tf: &impl Fn((f64, f64)) -> [f64; 2], first:
         }
     }
     out
+}
+
+/// How far out the first chain of a title block standard stands and the step to the next one, mm.
+pub fn dim_rows(standard: &str) -> (f64, f64) {
+    let all = &data()["standards"];
+    chain_rows(&all.get(standard).unwrap_or(&all["iso"])["dim"], None)
 }
 
 /// How far out the first implicit chain stands and the step to the next one, mm: as the standard
@@ -869,6 +888,13 @@ pub(super) fn tag_half(cat: TagCat, lines: &[String], th: f64) -> (f64, f64) {
         return (tw / 2.0 + th * 0.15, (lines.len() as f64 - 1.0) * th * 0.8 + th * 0.65);
     }
     (tw / 2.0 + th * 0.45, lines.len() as f64 * th * 0.8 + th * 0.25)
+}
+
+/// The upright box about a frame of half size `h` at `c`, turned by `angle` radians.
+pub(super) fn turned_frame(c: [f64; 2], h: (f64, f64), angle: f64) -> [f64; 4] {
+    let (sn, cs) = angle.sin_cos();
+    let (bx, by) = (h.0 * cs.abs() + h.1 * sn.abs(), h.0 * sn.abs() + h.1 * cs.abs());
+    [c[0] - bx, c[1] - by, c[0] + bx, c[1] + by]
 }
 
 /// The area unit of imperial sheets.
@@ -1241,6 +1267,21 @@ pub fn compose_stamped(
             })
             .chain(stairs.iter().copied())
             .collect();
+        // a tag that keeps its place (put there by hand, or of a wall or a part) is known to all others
+        let held = |tag: &ddc_model::Tag| tag.hand || tag.elbow.is_some() || !matches!(tag.cat, TagCat::Door | TagCat::Window | TagCat::Room);
+        for p in prims.iter().filter(|p| !quiet(p)) {
+            let ViewPrim::Tag { tag } = p else { continue };
+            if !held(tag) {
+                continue;
+            }
+            let show = st["tag_finish_max_scale"].as_f64().is_some_and(|m| vp.scale <= m);
+            let (th, c) = (tag_th(tag, wt.tag), tf(tag.head));
+            let (mut lines, _) = declutter::tag_words(tag, &unit, &sep, show, th, c, &walls);
+            if small && tag.cat == TagCat::Room {
+                lines.truncate(1);
+            }
+            blocks.push(turned_frame(c, tag_half(tag.cat, &lines, th), tag.angle));
+        }
         // the background of a building drawing goes first, so the building covers it
         let back = prims.iter().enumerate().filter(|(_, p)| quiet(p));
         let behind = back.clone().count();
@@ -1391,8 +1432,8 @@ pub fn compose_stamped(
                         for words in [lines, vec![one]] {
                             tag = annot::room_tag(at, &words, wt.tag, TAGS);
                             let r = tag.rect();
-                            let clear = declutter::inside(r, &ring) && !hard.iter().chain(&stairs).any(|s| declutter::crosses(s, r));
-                            let d = if clear { Some(([0.0, 0.0], true)) } else { declutter::place_inside(r, &ring, &hard, &roomy) };
+                            let clear = declutter::inside(r, &ring) && !hard.iter().chain(&stairs).any(|s| declutter::crosses(s, r)) && !blocks.iter().any(|t| declutter::over(*t, r));
+                            let d = if clear { Some(([0.0, 0.0], true)) } else { declutter::place_inside(r, &ring, &hard, &roomy, &blocks) };
                             dset::go_on()?;
                             // never under a mark: a stair or a run is kept off where it can be
                             if let Some((d, _)) = d.filter(|d| d.1) {
@@ -1423,8 +1464,15 @@ pub fn compose_stamped(
                     }
                     pending.push(tag);
                 }
-                ViewPrim::Annot { tier, geom, style, .. } => {
-                    pending.extend(actx.draw(&mut pen, &tf, *tier, geom, style.as_deref()));
+                ViewPrim::Annot { tier, geom, style, orphan, .. } => {
+                    let mut label = actx.draw(&mut pen, &tf, *tier, geom, style.as_deref());
+                    // the element is gone: a printed number must not pass for a measured one
+                    if *orphan {
+                        if let Some((_, text)) = label.as_mut().and_then(|p| p.lines.last_mut()) {
+                            text.push_str(" (?)");
+                        }
+                    }
+                    pending.extend(label);
                 }
                 ViewPrim::Measure { a, b, value, unit, reason, follows, .. } => {
                     let (pa, pb) = (tf(*a), tf(*b));
@@ -1460,12 +1508,19 @@ pub fn compose_stamped(
                             .chain(stairs.iter().copied())
                             .collect();
                         let taken: Vec<[f64; 4]> = blocks.iter().copied().chain(chain_texts.iter().map(|t| t.rect())).collect();
+                        // no gap is broken in an arrowhead: a tag keeps off it as off a wall
+                        let heads = pen.out[first..].iter().filter_map(|(_, m)| match m {
+                            Mark::Line { pts, closed: true, layer: DIMS, .. } => Some((0..pts.len()).map(move |i| (pts[i], pts[(i + 1) % pts.len()]))),
+                            _ => None,
+                        });
+                        let solid: Vec<declutter::Seg> = walls.iter().copied().chain(heads.flatten()).collect();
                         // the wider frame of a window tag
-                        c = declutter::tag_place(c, at, [bx + hh * 0.6, by], &under, &walls, &taken);
+                        c = declutter::tag_place(c, at, [bx + hh * 0.6, by], [&under, &solid, &faint], &taken);
                     }
                     // a room name moves off a wall, a stair or a run onto the free floor of its room
                     let r = [c[0] - bx, c[1] - by, c[0] + bx, c[1] + by];
                     let named = !tag.hand && tag.elbow.is_none() && tag.cat == TagCat::Room;
+                    let mut by_leader = false;
                     if let Some(room) = style.filter(|_| named).and_then(|s| s.room_at(tag.anchor)) {
                         let ring: Vec<Vec<[f64; 2]>> = room.iter().map(|q| q.iter().map(|p| tf(*p)).collect()).collect();
                         let taken = declutter::box_edges(&blocks);
@@ -1476,8 +1531,8 @@ pub fn compose_stamped(
                             (hw, hh) = tag_half(tag.cat, &lines, th);
                             (bx, by) = (hw * cs.abs() + hh * sn.abs(), hw * sn.abs() + hh * cs.abs());
                             let r = [c[0] - bx, c[1] - by, c[0] + bx, c[1] + by];
-                            let clear = declutter::inside(r, &ring) && !hard.iter().chain(&stairs).any(|s| declutter::crosses(s, r));
-                            let d = if clear { Some(([0.0, 0.0], true)) } else { declutter::place_inside(r, &ring, &hard, &roomy) };
+                            let clear = declutter::inside(r, &ring) && !hard.iter().chain(&stairs).any(|s| declutter::crosses(s, r)) && !blocks.iter().any(|t| declutter::over(*t, r));
+                            let d = if clear { Some(([0.0, 0.0], true)) } else { declutter::place_inside(r, &ring, &hard, &roomy, &blocks) };
                             dset::go_on()?;
                             if let Some((d, _)) = d.filter(|d| d.1) {
                                 c = [c[0] + d[0], c[1] + d[1]];
@@ -1489,6 +1544,7 @@ pub fn compose_stamped(
                             let taken: Vec<[f64; 4]> = words_of(&pen, first).chain(blocks.iter().copied()).chain(bubbles_at.iter().copied()).chain(chain_texts.iter().map(|t| t.rect())).collect();
                             if let Some((b, lead)) = declutter::free_spot([2.0 * bx, 2.0 * by], at, &taken, &walls) {
                                 c = [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
+                                by_leader = true;
                                 pen.line(vec![lead.0, lead.1], false, wt.thin, TAGS);
                             }
                         }
@@ -1500,8 +1556,14 @@ pub fn compose_stamped(
                             c = way.1;
                         }
                     }
+                    // a room name at the edge of a cropped view stands whole inside it
+                    if !tag.hand && tag.cat == TagCat::Room && !by_leader {
+                        c = declutter::hold_in(c, [bx, by], rect, &walls, &blocks);
+                    }
                     let turn = |q: [f64; 2]| turn_pt(c, tag.angle, q);
-                    blocks.push([c[0] - bx, c[1] - by, c[0] + bx, c[1] + by]);
+                    if !held(tag) {
+                        blocks.push([c[0] - bx, c[1] - by, c[0] + bx, c[1] + by]);
+                    }
                     if dset_content::is_note(tag) {
                         // a note of a detail: words in line, a leader and a dot on what they name
                         let left = c[0] - dset_content::note_half(&lines[0]);
@@ -1627,7 +1689,9 @@ pub fn compose_stamped(
                         let film = line_roles::film_gray(&rs, vp.scale).filter(|_| !under && detail_hatch::symbol(material, &rs).is_none());
                         if let Some(g) = film {
                             pen.fill(rs.clone(), g, CUT);
-                        } else if !detail_hatch::draw(&mut pen, &rs, material, vp.scale, wt.hatch) {
+                        } else if !style.is_some_and(|s| s.hatch_off(material))
+                            && !detail_hatch::draw(&mut pen, &rs, material, vp.scale, wt.hatch)
+                        {
                             hatch_section(&mut pen, &rs, material, BUILT.contains(table), &hatch_rules, style, wt.hatch, hatch_k);
                             if core {
                                 detail_hatch::aggregate(&mut pen, &rs, material, vp.scale, wt.hatch);
@@ -1663,6 +1727,7 @@ pub fn compose_stamped(
                         LineClass::Projection if *table == "comp" => (wt.thin, PROJ),
                         LineClass::Projection => (wt.outline, PROJ),
                         LineClass::Beyond | LineClass::Overhead => (wt.thin, BEYOND),
+                        LineClass::Unbuilt => (wt.outline, UNBUILT),
                     };
                     let (pa, pb) = (tf(*a), tf(*b));
                     let q = |v: [f64; 2]| {
@@ -1671,7 +1736,7 @@ pub fn compose_stamped(
                     let (qa, qb) = (q(pa), q(pb));
                     if qa != qb && seen_edges.insert((qa.min(qb), qa.max(qb), l)) {
                         // what lies above the cut plane is hidden: a dashed line
-                        if matches!(class, LineClass::Overhead) {
+                        if matches!(class, LineClass::Overhead | LineClass::Unbuilt) {
                             for s in dashed(pa, pb, &hidden_dash) {
                                 pen.line(s.to_vec(), false, w, l);
                             }
@@ -1866,6 +1931,7 @@ pub fn compose_stamped(
             if let Some(w) = window.filter(|_| ends) {
                 line_roles::trim(pen.out, first_mark, k, w);
             }
+            dwg_layers::sort_out(&mut pen.out[first_mark..], p);
         }
         line_roles::tones_first(pen.out, front);
         line_roles::stitch(pen.out, front);
@@ -1949,6 +2015,13 @@ pub fn compose_stamped(
     })
 }
 
+/// The layers a file of these marks lists: the one of stand-ins only where one is drawn.
+fn file_layers(marks: &[(Option<usize>, Mark)]) -> &'static [&'static str] {
+    // the last of the list, so the places of the others stay
+    let all = marks.iter().any(|(_, m)| mask::layer_of(m) == UNBUILT);
+    &LAYERS[..if all { LAYERS.len() } else { UNBUILT }]
+}
+
 impl SheetDrawing {
     pub fn to_pdf_sheet(&self) -> pdf::Sheet {
         let items = self
@@ -2015,7 +2088,7 @@ impl SheetDrawing {
         pdf::Sheet {
             width_mm: self.width,
             height_mm: self.height,
-            layers: LAYERS
+            layers: file_layers(&self.marks)
                 .iter()
                 .map(|n| pdf::SheetLayer {
                     name: n.to_string(),
@@ -2058,7 +2131,7 @@ impl SheetDrawing {
                 return vec![solid_hatch(
                     rings,
                     rgb.unwrap_or([*gray; 3]),
-                    LAYERS[*layer],
+                    &dwg_layers::layer_key(*layer),
                     f,
                 )];
             }
@@ -2070,7 +2143,7 @@ impl SheetDrawing {
                     rgb,
                     layer,
                 } => {
-                    let mut common = dxf::Common::on_layer(LAYERS[*layer]);
+                    let mut common = dxf::Common::on_layer(&dwg_layers::layer_key(*layer));
                     common.lineweight = Some(lw(*weight));
                     common.true_color = rgb.map(true_color);
                     // grey hatch as a colour index: the DWG version keeps indices, not true colours
@@ -2109,19 +2182,19 @@ impl SheetDrawing {
                     layer,
                 } => {
                     let q = f(*pos);
-                    let mut common = dxf::Common::on_layer(LAYERS[*layer]);
+                    let mut common = dxf::Common::on_layer(&dwg_layers::layer_key(*layer));
                     common.true_color = rgb.map(true_color);
                     dxf::Entity::Text(dxf::Text {
                         common,
                         pos: [r6(q[0]), r6(q[1]), 0.0],
                         height: r6(h * k),
-                        text: s.clone(),
+                        text: dxf::caret_escape(s),
                         rotation: *rot,
-                        style: None,
+                        style: script_font(s).map(|f| f.0.to_string()),
                     })
                 }
                 Mark::Arc { c, r, a0, a1, weight, rgb, layer } => {
-                    let mut common = dxf::Common::on_layer(LAYERS[*layer]);
+                    let mut common = dxf::Common::on_layer(&dwg_layers::layer_key(*layer));
                     common.lineweight = Some(lw(*weight));
                     common.true_color = rgb.map(true_color);
                     common.color = (*layer == HATCH && rgb.is_none()).then_some(HATCH_ACI);
@@ -2147,7 +2220,7 @@ impl SheetDrawing {
             let (Mark::Line { pts: p0, weight, rgb, layer, .. }, Mark::Line { pts: p1, .. }) = (&marks[r.start].1, &marks[r.end - 1].1) else {
                 return vec![];
             };
-            let mut common = dxf::Common::on_layer(LAYERS[*layer]);
+            let mut common = dxf::Common::on_layer(&dwg_layers::layer_key(*layer));
             common.lineweight = Some(lw(*weight));
             common.true_color = rgb.map(true_color);
             common.color = (*layer == HATCH && rgb.is_none()).then_some(HATCH_ACI);
@@ -2221,7 +2294,7 @@ impl SheetDrawing {
                 },
             ],
             ltypes,
-            layers: LAYERS
+            layers: file_layers(&marks)
                 .iter()
                 .map(|n| dxf::Layer {
                     name: n.to_string(),
@@ -2232,22 +2305,55 @@ impl SheetDrawing {
                 })
                 .collect(),
             // TrueType font: default stroke fonts often lack Cyrillic
-            styles: vec![dxf::TextStyle {
-                name: "Standard".into(),
-                flags: 0,
-                height: 0.0,
-                width_factor: 1.0,
-                oblique: 0.0,
-                font: "NotoSans-Regular.ttf".into(),
-                big_font: String::new(),
-                extra: vec![],
-            }],
+            styles: std::iter::once(("Standard", "NotoSans-Regular.ttf"))
+                .chain(
+                    self.marks
+                        .iter()
+                        .filter_map(|(_, m)| match m {
+                            Mark::Text { s, .. } => script_font(s),
+                            _ => None,
+                        })
+                        .collect::<std::collections::BTreeMap<_, _>>(),
+                )
+                .map(|(name, font)| dxf::TextStyle {
+                    name: name.into(),
+                    flags: 0,
+                    height: 0.0,
+                    width_factor: 1.0,
+                    oblique: 0.0,
+                    font: font.into(),
+                    big_font: String::new(),
+                    extra: vec![],
+                })
+                .collect(),
             other_tables: vec![],
             blocks: vec![paper],
             entities: model,
             other_sections: vec![],
         }
     }
+}
+
+/// The text style (name, font file) of a line wholly in one script Noto Sans lacks; None:
+/// "Standard". The script fonts hold no digit or Latin letter and a TEXT has one style, so a
+/// line with those keeps "Standard". Spaces and punctuation do not decide: "Standard" has none
+/// of the script's letters, and a line of words would be lost whole.
+fn script_font(s: &str) -> Option<(&'static str, &'static str)> {
+    const HAN: [(char, char); 2] = [('\u{3400}', '\u{4DBF}'), ('\u{4E00}', '\u{9FFF}')];
+    const ARABIC: [(char, char); 5] = [('\u{600}', '\u{6FF}'), ('\u{750}', '\u{77F}'), ('\u{8A0}', '\u{8FF}'), ('\u{FB50}', '\u{FDFF}'), ('\u{FE70}', '\u{FEFC}')];
+    const FONTS: [(&str, &str, &[(char, char)]); 8] = [
+        ("Arabic", "NotoSansArabic.ttf", &ARABIC),
+        ("Hebrew", "NotoSansHebrew.ttf", &[('\u{590}', '\u{5FF}'), ('\u{FB1D}', '\u{FB4F}')]),
+        ("Thai", "NotoSansThai.ttf", &[('\u{E00}', '\u{E7F}')]),
+        ("Devanagari", "NotoSansDevanagari.ttf", &[('\u{900}', '\u{97F}')]),
+        ("Bengali", "NotoSansBengali.ttf", &[('\u{980}', '\u{9FF}')]),
+        ("Korean", "NotoSansKR.ttf", &[('\u{AC00}', '\u{D7AF}'), ('\u{1100}', '\u{11FF}'), ('\u{3130}', '\u{318F}')]),
+        ("Chinese", "NotoSansSC.ttf", &HAN),
+        ("Japanese", "NotoSansJP.ttf", &[('\u{3040}', '\u{30FF}'), HAN[0], HAN[1]]),
+    ];
+    let said = || s.chars().filter(|c| !c.is_whitespace() && !c.is_ascii_punctuation());
+    let within = |r: &[(char, char)]| said().all(|c| r.iter().any(|r| (r.0..=r.1).contains(&c)));
+    FONTS.iter().find(|f| said().next().is_some() && within(f.2)).map(|f| (f.0, f.1))
 }
 
 /// Characters a DWG layout name must not hold.
@@ -2286,6 +2392,20 @@ pub fn to_dwg(
     to_dwg_on(sheets, None)
 }
 
+/// Adds the line types and text styles `doc` lacks; DWG and DXF names do not tell case apart.
+fn take_missing(doc: &mut dxf::DxfDocument, ltypes: Vec<dxf::LineType>, styles: Vec<dxf::TextStyle>) {
+    for t in ltypes {
+        if !doc.ltypes.iter().any(|x| x.name.eq_ignore_ascii_case(&t.name)) {
+            doc.ltypes.push(t);
+        }
+    }
+    for s in styles {
+        if !doc.styles.iter().any(|x| x.name.eq_ignore_ascii_case(&s.name)) {
+            doc.styles.push(s);
+        }
+    }
+}
+
 /// [`to_dwg`] on the layers of `layers`.
 pub fn to_dwg_on(
     sheets: &[(&str, &str, &SheetDrawing)],
@@ -2297,6 +2417,7 @@ pub fn to_dwg_on(
     let mut doc = first.to_dxf();
     let mut names = vec![layout_name(n0, m0, &[])];
     let mut blocks = vec!["*Paper_Space".to_string()];
+    let mut sizes = vec![[first.width, first.height]];
     for (i, (number, name, s)) in rest.iter().enumerate() {
         let mut d = s.to_dxf();
         let Some(mut paper) = d.blocks.drain(..).find(|b| b.name.eq_ignore_ascii_case("*Paper_Space")) else {
@@ -2304,8 +2425,16 @@ pub fn to_dwg_on(
         };
         paper.name = format!("*Paper_Space{i}");
         blocks.push(paper.name.clone());
+        sizes.push([s.width, s.height]);
         names.push(layout_name(number, name, &names));
         doc.blocks.push(paper);
+        for l in d.layers {
+            if !doc.layers.iter().any(|x| x.name == l.name) {
+                doc.layers.push(l);
+            }
+        }
+        // and its dash patterns, else its hidden lines come out solid
+        take_missing(&mut doc, d.ltypes, d.styles);
     }
     let mut log = vec![];
     if sheets.len() > 1 && !doc.entities.is_empty() {
@@ -2319,7 +2448,8 @@ pub fn to_dwg_on(
     if let Some(t) = layers {
         t.apply(&mut doc);
     }
-    let (bytes, rep) = crate::dwg::write_bytes_named(&doc, &pairs).map_err(|e| e.to_string())?;
+    let papers: Vec<(&str, [f64; 2])> = blocks.iter().map(|b| b.as_str()).zip(sizes).collect();
+    let (bytes, rep) = crate::dwg::write_bytes_sheets(&doc, &pairs, &papers).map_err(|e| e.to_string())?;
     log.extend(rep.log());
     let logos = sheets.iter().filter(|s| s.2.logo.is_some()).count();
     if logos > 0 {

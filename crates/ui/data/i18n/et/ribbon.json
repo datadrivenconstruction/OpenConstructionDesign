@@ -6,5 +6,7 @@
  "ribbon.types.none": "Selles projektis pole veel tüüpe",
  "ribbon.types.wall": "Seinatüübid",
  "ribbon.types.window": "Aknatüübid",
- "ribbon.unpin": "Eemalda kiirpääsuribalt"
+ "ribbon.unpin": "Eemalda kiirpääsuribalt",
+ "ribbon.types.no_size": "Tüübil {name} pole veel mõõte: uued elemendid saavad {size}",
+ "ribbon.types.gone": "Tüüpi {name} pole enam projektis: tööriist kasutab nüüd {other}"
 }

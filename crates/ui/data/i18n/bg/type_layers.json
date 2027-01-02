@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Контурите показват новите слоеве. Връзките, помещенията и количествата се обновяват след потвърждаване на промяната.",
+ "type_layers.draft_limit": "Преглед: {n} от {of} елемента",
  "type_layers.layer.insert": "Вмъкване на слой отдолу",
  "type_layers.layer.delete": "Изтриване на слой",
  "type_layers.layer.delete_last": "Типът трябва да има поне един слой",

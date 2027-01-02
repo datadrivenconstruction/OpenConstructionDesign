@@ -1,0 +1,6 @@
+# the type dialog of the sample house
+sample-demo house
+fit
+run mgr.types
+frames 6
+shot types.png

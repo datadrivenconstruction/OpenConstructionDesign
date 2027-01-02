@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Mostrar ambientes em 3D",
  "plan.hud.axes_tip": "Mantenha {key} pressionada para mostrar os eixos completos",
  "status.axes_full.on": "Eixos completos ativados",
- "status.axes_full.off": "Eixos completos desativados"
+ "status.axes_full.off": "Eixos completos desativados",
+ "status.snaps.on": "Capturas de objeto ativadas",
+ "status.snaps.off": "Capturas de objeto desativadas"
 }

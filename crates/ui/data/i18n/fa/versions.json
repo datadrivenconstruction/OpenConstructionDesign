@@ -13,7 +13,7 @@
  "versions.list_failed": "نسخه‌ها خوانده نشدند: {e}",
  "versions.newest": "{time} (جدیدترین)",
  "versions.no_elements": "بدون عنصر",
- "versions.not_found": "آن نسخه دیگر نگه داشته نمی‌شود",
+ "versions.not_found": "آن نسخه دیگر نگه داشته نمی‌شود. نسخهٔ دیگری انتخاب کنید.",
  "versions.pair": "{newer} با {older} مقایسه شد",
  "versions.reading": "در حال خواندن نسخه‌های نگه‌داشته‌شده…",
  "versions.restore": "بازگردانی",

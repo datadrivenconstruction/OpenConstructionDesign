@@ -5,7 +5,7 @@
  "cmdl.hint": "Komut veya kısaltma (WA, DO, MV, RO, ?), nokta #x;y, @dx;dy, d<açı. Ctrl+J: YZ asistanına sor",
  "cmdl.hint_ai": "Model hakkında ya da bir değişiklik için YZ asistanına sorun. Ctrl+J: komutlara dön",
  "cmdl.sent": "YZ asistanına gönderildi",
- "cmdl.failed": "“{text}” burada çalıştırılamadı",
+ "cmdl.failed": "“{text}” burada çalıştırılamadı. Bu komut geçerli görünümde veya seçimde kullanılamaz.",
  "cmdl.no_tool": "Önce bir çizim komutu başlatın, sonra noktalarını girin",
  "cmdl.unknown": "“{text}” komutu yok. Ctrl+J bunu YZ asistanına gönderir",
  "cmdl.bad": "“{text}” okunamadı: {e}",

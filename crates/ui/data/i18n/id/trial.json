@@ -3,5 +3,5 @@
  "trial.field.distance": "Jarak",
  "trial.field.target": "Elemen",
  "trial.refused": "{field}: {reason}. Ubah untuk menerapkan",
- "trial.preview_off": "Pratinjau nonaktif: model terlalu besar"
+ "trial.preview_off": "Pratinjau dijeda: penghitungannya memakan waktu {ms} ms"
 }

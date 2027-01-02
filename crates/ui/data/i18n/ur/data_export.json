@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "CRS کا نام",
  "data_export.info.crs_vertical": "عمودی ڈیٹم",
  "data_export.web.saved": "ڈاؤن لوڈ ہو گیا: {file}",
- "data_export.web.desktop": "براؤزر میں ابھی دستیاب نہیں: ڈیسک ٹاپ پروگرام استعمال کریں"
+ "data_export.web.desktop": "براؤزر میں ابھی دستیاب نہیں: ڈیسک ٹاپ پروگرام استعمال کریں",
+ "data_export.links_left": "منسلک ماڈل فائل میں نہیں ہیں: {names}",
+ "data_export.left.items": "نہیں لکھا گیا: {what}",
+ "data_export.left.rebar": "نہ لکھے گئے ری انفورسمنٹ سیٹ: {n}",
+ "data_export.left.cut": "کٹ نہیں لکھا گیا: {what}",
+ "data_export.left.open": "باڈی بند نہیں ہے: {what}"
 }

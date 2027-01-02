@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "Cet argument n'est pas verrouillé sur un plan : il n'y a rien à déverrouiller.",
+ "fe.ref.unresolved": "La position du plan {name} est inconnue : réparez d'abord la famille. Rien n'a été modifié.",
  "cmd.mgr.family_editor": "Éditeur de familles",
  "cmd.mgr.family_new": "Nouvelle famille",
  "cmd.mgr.family_flex": "Famille flexible",

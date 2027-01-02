@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "已翻转：{n}",
  "opening_grips.flip.none": "请选择要翻转的门或窗",
  "opening_grips.flip.fail": "未翻转：{why}",
- "opening_grips.overlap": "会与另一个洞口重叠"
+ "opening_grips.overlap": "会与另一个洞口重叠",
+ "opening_grips.space": "均匀分布",
+ "opening_grips.space.no": "请选择同一面墙上可排在两端之间的三个或更多门窗",
+ "opening_grips.flip.hint": "空格：开启方向 · F：铰链侧",
+ "opening_grips.butts": "墙 {wall} 在洞口位置与此墙相接"
 }

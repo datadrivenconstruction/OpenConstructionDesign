@@ -1,6 +1,7 @@
 {
+ "recover.old_lead": "Estas alterações são mais antigas que o arquivo: ele foi salvo depois delas. Ao restaurar, elas abrem como cópia separada e o arquivo fica como está.",
  "recover.untitled_note": "Este projeto nunca foi salvo",
- "recover.file_missing": "O arquivo do projeto não foi encontrado",
+ "recover.file_missing": "O arquivo do projeto não foi encontrado. Escolha outra cópia ou abra o arquivo do disco.",
  "recover.banner": "Trabalho não salvo de uma sessão anterior foi encontrado para {name}",
  "recover.banner_review": "Revisar",
  "recover.later_archived": "Adiado {n} vezes: instantâneos movidos para o arquivo"

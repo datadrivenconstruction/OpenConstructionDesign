@@ -21,6 +21,7 @@
  "mep.circuit.overload": "过载：{breaker} A 断路器承载 {current} A",
  "mep.circuit.drop": "电压降 {pct} %，超过 {max} %（comp:{comp}）",
  "mep.circuit.not_routed": "comp:{comp} 未连接到配电盘",
+ "mep.circuit.crowded": "此回路的线管或桥架过满：{cables} 根电缆占用了 {pct} %。请选用更大的规格或重新规划布线。",
  "mep.circuit.shared": "{circuits} 个回路共用路径：电缆载流量 {amps} A，低于 {breaker} A 断路器。{section} mm² 即可满足。假定：本回路按断路器额定电流，相邻回路按各自的计算电流。",
  "mep.circuit.shared_count": "{circuits} 个回路共用路径：电缆载流量 {amps} A，低于 {breaker} A 断路器。{section} mm² 即可满足。",
  "mep.circuit.shared_none": "{circuits} 个回路共用路径：无法证明清单中任何电缆能配合 {breaker} A 断路器。请拆分路径。假定：本回路按断路器额定电流，相邻回路按各自的计算电流。",

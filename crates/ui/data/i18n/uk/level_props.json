@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "До верхнього рівня {name}.",
  "level_props.level.plan_sheet": "Створити аркуш із планом",
  "level_props.level.plan_sheet_tip": "Розміщує план нового рівня на окремому аркуші. Одне скасування прибирає обидва.",
+ "level_props.level.copy": "Скопіювати все, що стоїть на {name}",
  "level_props.sheets.pick": "Виберіть хоча б один рівень"
 }

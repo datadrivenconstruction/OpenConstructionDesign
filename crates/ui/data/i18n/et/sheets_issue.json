@@ -83,6 +83,7 @@
  "sheets.paper.warn_off_stamp": "\"{title}\": kirjanurk katab selle mõõtkavas 1:{scale} paberil {paper}. Mahub raami: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": kirjanurk katab selle mõõtkavas 1:{scale} paberil {paper}. Ükski loetletud mõõtkava ega paber ei mahuta seda",
  "sheets.paper.warn_heavy": "„{title}“: mudel on ühe vaate jaoks liiga suur; objektid, mis puuduvad või ei varja enda taga olevat: {n}",
+ "sheets.paper.warn_simpler": "„{title}“: väga suur mudel; lihtsustatult joonistatud komponente: {n}",
  "sheets.paper.warn_revisions": "Vanemaid redaktsioone ei näidatud: {n}",
  "sheets.print.hint": "Väljad: {number}, {name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "Alustage pilve lehele paigutatud vaate kohal",
  "sheets.redline.few": "See märgistus vajab rohkem punkte",
  "sheets.redline.hint": "Märgistus: klõpsake punkte lehel, Enter või topeltklõps paigutab, Esc tühistab",
- "sheets.redline.need_text": "Sisestage kõigepealt märgistuse tekst probleemide aknas"
+ "sheets.redline.need_text": "Sisestage kõigepealt märgistuse tekst probleemide aknas",
+ "sheets.paper.warn_overlap": "„{title}“: vaated on joonestatud üksteise peale"
 }

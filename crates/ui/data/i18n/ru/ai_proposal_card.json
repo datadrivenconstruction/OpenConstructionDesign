@@ -21,7 +21,7 @@
  "ai.proposal.el.component": "Компонент",
  "ai.proposal.el.room": "Помещение",
  "ai.proposal.el.shaft": "Шахта",
- "ai.proposal.el.mep_run": "Инженерная трасса",
+ "ai.proposal.el.mep_run": "Участок сети",
  "ai.proposal.el.level": "Уровень",
  "ai.proposal.el.grid": "Ось",
  "ai.proposal.el.mesh": "Сетка"

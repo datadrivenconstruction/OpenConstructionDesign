@@ -11,5 +11,6 @@
  "text_style.bad_number": "Unesite broj od {min} do {max}",
  "text_style.tip.next_ring": "Zatvori ovu konturu i započni drugu u istom području",
  "text_style.tip.edit_text": "Uredi tekst na mjestu",
- "text_style.tip.add_leader": "Dodaj vodilicu ovom tekstu"
+ "text_style.tip.add_leader": "Dodaj vodilicu ovom tekstu",
+ "text_style.tip.drop_leader": "Ukloni vodilicu ovog teksta"
 }

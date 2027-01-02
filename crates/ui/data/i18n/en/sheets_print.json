@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Stop",
  "sheets.print.build_stopped": "Page build stopped",
  "sheets.print.retry": "Build again",
- "sheets.print.build_failed": "The preview could not be built"
+ "sheets.print.build_failed": "The preview could not be built",
+ "sheets.print.not_to_scale": "Not to scale",
+ "sheets.print.fitted": "Fitted to {paper} at {pct} %: the scales written on the sheets cannot be measured on this print.",
+ "sheets.print.tiles": "Keep 100 %, split over several pages",
+ "sheets.print.tiled": "At 100 %: {n} pages of {paper}, overlapping by {mm} mm.",
+ "sheets.print.own_paper": "Print on the sheet's paper",
+ "sheets.print.ink": "Colours",
+ "sheets.print.ink_grey": "Greyscale",
+ "sheets.print.ink_black": "Black and white"
 }

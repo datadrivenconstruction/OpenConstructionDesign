@@ -217,6 +217,53 @@ fn roof_pick_mode_after_a_shape_draws_by_picking() {
     assert_eq!(a.opts.shape, SketchShape::Points);
 }
 
+/// Edges of the newest roof without a slope, as (along x, along y).
+fn gables(e: &Editor) -> (usize, usize) {
+    let id = e.model.sql().query_row("SELECT MAX(id) FROM roof", [], |r| r.get(0)).unwrap();
+    let ddc_model::RoofKind::Footprint { ring, slopes, .. } = e.model.roof(id).unwrap().kind else { panic!("a footprint") };
+    let (mut x, mut y) = (0, 0);
+    for (i, s) in slopes.iter().enumerate() {
+        let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+        match s {
+            Some(_) => {}
+            None if (a.1 - b.1).abs() < 1e-9 => x += 1,
+            None => y += 1,
+        }
+    }
+    (x, y)
+}
+
+/// Space while a roof rectangle is drawn puts gables on the short sides, then on the long ones,
+/// then none, in whichever direction it is drawn.
+#[test]
+fn space_over_a_roof_rectangle_sets_the_gables() {
+    for (from, to) in [((0.0, 0.0), (10.0, 6.0)), ((10.0, 6.0), (0.0, 0.0)), ((0.0, 6.0), (10.0, 0.0))] {
+        for (presses, want) in [(0, (0, 0)), (1, (0, 2)), (2, (2, 0)), (3, (0, 0))] {
+            let mut e = start(Kind::Roof, SketchShape::Rect);
+            click(&mut e, from.0, from.1);
+            e.handle(Event::Move(v2(to.0, to.1)));
+            for _ in 0..presses {
+                e.handle(Event::Char(' '));
+            }
+            click(&mut e, to.0, to.1);
+            assert_eq!(gables(&e), want, "{from:?} to {to:?}, {presses} presses");
+        }
+    }
+}
+
+/// A round roof has no single edge to turn into a gable: Space says so.
+#[test]
+fn space_over_a_round_roof_says_why_nothing_changes() {
+    let mut e = start(Kind::Roof, SketchShape::Circle);
+    click(&mut e, 0.0, 0.0);
+    e.handle(Event::Move(v2(4.0, 0.0)));
+    e.handle(Event::Char(' '));
+    let want = e.model_tool().unwrap().t("roof_edge.space_shape");
+    assert_eq!(e.status.as_deref(), Some(want.as_str()));
+    click(&mut e, 4.0, 0.0);
+    assert_eq!(gables(&e), (0, 0));
+}
+
 /// What the second click of a tool means.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Second {
@@ -328,4 +375,74 @@ fn a_corner_beats_the_angle_step() {
     click(&mut e, 0.0, 0.0);
     e.handle(Event::Move(v2(6.0, 4.0)));
     assert!((e.wall_snapped() - v2(6.0, 4.0)).len() < 1e-9, "{:?}", e.wall_snapped());
+}
+
+/// The size beside a sketched shape reads in the units of the project, as every other length.
+#[test]
+fn the_size_of_a_shape_is_in_project_units() {
+    use super::loop_shapes::dim_label;
+    use crate::units::{format_length, Units};
+    let mut e = start(Kind::Floor, SketchShape::Rect);
+    click(&mut e, 0.0, 0.0);
+    let a = e.model_tool().unwrap();
+    for u in [Units::Metric, Units::Imperial] {
+        let want = format!("{} x {}", format_length(3.0, u), format_length(2.0, u));
+        assert_eq!(dim_label(a, v2(3.0, -2.0), u), Some(want));
+    }
+    assert_eq!(dim_label(a, v2(3.0, -2.0), Units::Metric).as_deref(), Some("3000 x 2000"));
+}
+
+/// A typed width and height go to the side of the first corner the cursor is on.
+#[test]
+fn a_typed_rectangle_goes_to_the_side_of_the_cursor() {
+    for (x, y) in [(1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)] {
+        let mut e = start(Kind::Floor, SketchShape::Rect);
+        click(&mut e, 0.0, 0.0);
+        e.handle(Event::Move(v2(3.0 * x, 2.0 * y)));
+        "6000;4000".chars().for_each(|c| e.handle(Event::Char(c)));
+        let to = crate::tools::shown(&e, e.model_tool().unwrap());
+        assert!((to - v2(6.0 * x, 4.0 * y)).len() < 1e-9, "{to:?}");
+    }
+}
+
+/// A floor by walls takes the wall under the cursor: on either face, also zoomed in close, and at
+/// a corner the one that is pointed at, not the first drawn.
+#[test]
+fn an_outline_by_walls_takes_the_wall_under_the_cursor() {
+    let mut e = ed();
+    crate::modify_tools::tests::walls(&mut e, &[((0.0, 0.0), (4.0, 0.0)), ((4.0, 0.0), (4.0, 3.0))]);
+    e.reload().unwrap();
+    let (one, two) = (e.walls[0].id, e.walls[1].id);
+    let face = e.type_by_id(e.walls[0].wall_type).unwrap().thickness() / 2.0 - 0.001;
+    for (radius, x, y, want) in [
+        (0.01, 1.0, face, one),
+        (0.01, 1.0, -face, one),
+        (0.01, 4.0 + face, 2.0, two),
+        (0.3, 3.9, 0.0, one),
+        (0.3, 4.0, 0.1, two),
+    ] {
+        arm(&mut e, Kind::Floor, Lang::En);
+        let a = e.model_tool_mut().unwrap();
+        (a.opts.walls, a.opts.pick) = (true, false);
+        (e.tool.radius, e.tool.grid_on) = (radius, false);
+        click(&mut e, x, y);
+        assert_eq!(e.model_tool().unwrap().picked, [want], "at {x};{y}: {:?}", e.status);
+    }
+}
+
+/// A rectangle the model refuses keeps its first corner for another second one.
+#[test]
+fn a_refused_rectangle_keeps_its_first_corner() {
+    let mut e = start(Kind::Floor, SketchShape::Rect);
+    e.model
+        .sql()
+        .execute_batch("CREATE TEMP TRIGGER no_slab BEFORE INSERT ON slab BEGIN SELECT RAISE(ABORT, 'no'); END")
+        .unwrap();
+    click(&mut e, 1.0, 1.0);
+    click(&mut e, 4.0, 3.0);
+    assert_eq!(count(&e, "slab"), 0);
+    assert_eq!(e.model_tool().unwrap().pts, vec![v2(1.0, 1.0)], "{:?}", e.status);
+    e.model.sql().execute_batch("DROP TRIGGER no_slab").unwrap();
+    click(&mut e, 4.0, 3.0);
+    assert_eq!(count(&e, "slab"), 1, "{:?}", e.status);
 }

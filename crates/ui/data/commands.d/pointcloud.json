@@ -1,7 +1,7 @@
 [
  {
   "id": "mgr.pointcloud",
-  "icon": "",
+  "icon": "pointcloud",
   "mnemonic": null,
   "shortcuts": [],
   "tab": "manage",

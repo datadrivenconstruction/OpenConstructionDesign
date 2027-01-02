@@ -325,10 +325,24 @@ pub(super) fn add_pset(
     props: &[(&str, String)],
     target: u32,
 ) {
+    add_pset_in(e, own, key, name, props, None, target);
+}
+
+/// [`add_pset`] whose lengths are in the unit entity `len_unit`, whatever the project unit is.
+pub(super) fn add_pset_in(
+    e: &mut Emit,
+    own: &str,
+    key: &str,
+    name: &str,
+    props: &[(&str, String)],
+    len_unit: Option<u32>,
+    target: u32,
+) {
     let ids: Vec<u32> = props
         .iter()
         .map(|(n, v)| {
-            let a = [text(n), NONE.into(), v.clone(), NONE.into()];
+            let unit = len_unit.filter(|_| v.starts_with("IFCLENGTHMEASURE(")).map_or(NONE.into(), r);
+            let a = [text(n), NONE.into(), v.clone(), unit];
             e.add("IFCPROPERTYSINGLEVALUE", &a)
         })
         .collect();

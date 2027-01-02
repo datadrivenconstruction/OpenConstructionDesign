@@ -1,6 +1,7 @@
 {
+ "recover.old_lead": "Disse endringene er eldre enn filen: den ble lagret etter dem. Ved gjenoppretting åpnes de som en egen kopi, og filen forblir som den er.",
  "recover.untitled_note": "Dette prosjektet er aldri lagret",
- "recover.file_missing": "Prosjektfilen ble ikke funnet",
+ "recover.file_missing": "Prosjektfilen ble ikke funnet. Velg en annen kopi, eller åpne filen fra disken.",
  "recover.banner": "Ulagret arbeid fra en tidligere økt ble funnet for {name}",
  "recover.banner_review": "Gjennomgå",
  "recover.later_archived": "Utsatt {n} ganger: øyeblikksbilder flyttet til arkivet"

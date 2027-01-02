@@ -230,3 +230,78 @@ fn typed_tread_is_one_undo_step_and_refused_text_writes_nothing() {
     ed.undo();
     assert_eq!(ed.model.stair(stair).unwrap().tread, before);
 }
+
+/// A typed tread of 0.25 m in a storey of 3.1 m: 18 risers, 2R + T = 0.594 m. By the rule the tread
+/// is 0.63 - 2 x 3.1 / 18 = 0.2856 m and the run 17 treads = 4.854 m.
+#[test]
+fn a_stair_that_cannot_be_built_is_picked_drawn_and_not_exported() {
+    use crate::edit3d::scene3d;
+    let (mut ed, stair, _, _) = scene();
+    let (lv, top) = (ed.level, ed.model.stair(stair).unwrap().top_level);
+    let z = ed.elevation + 3.1;
+    set(&mut ed, &row("stair", "geom.tread"), stair, 0.25);
+    ed.model.update_level(top, "Top", z).unwrap();
+    ed.reload().unwrap();
+    assert!(ed.model.stair_layout(stair).is_err());
+    let ring = outlines(&ed, sel("stair", stair)).remove(0);
+    let x = ring.iter().fold(f64::NEG_INFINITY, |a, p| a.max(p.x));
+    assert!((x - 17.0 * (0.63 - 6.2 / 18.0)).abs() < 1e-6, "{x}");
+    let drawn = |ed: &Editor| scene3d::parts(ed, lv, true, false).iter().any(|(p, _)| p.target == Pick3d::new(Cat::Stair, stair));
+    let out = |ed: &mut Editor| {
+        let e = crate::gltf_export::build(ed, "t").unwrap();
+        let n = e.gltf.nodes.iter().any(|n| n.extras["ddc"]["table"] == "stair");
+        (n, e.issues.iter().any(|i| i.contains(&format!("stair {stair}:"))))
+    };
+    assert!(drawn(&ed));
+    assert_eq!(out(&mut ed), (false, true));
+    assert!(riser_repair(&ed, stair).is_none(), "the tread has its own button");
+    tread_by_rule(&mut ed, stair);
+    assert!(drawn(&ed));
+    assert_eq!(out(&mut ed), (true, false));
+}
+
+/// A ramp 0.5 m up at 1:12, whose upper level then goes under the lower one.
+#[test]
+fn a_ramp_that_cannot_be_built_is_drawn_in_3d_and_not_exported() {
+    use crate::edit3d::scene3d;
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (lv, z) = (ed.level, ed.elevation);
+    let deck = ed.model.add_level("Deck", z + 0.5).unwrap();
+    let ramp = ed.model.add_ramp(&ddc_model::RampSpec::new(lv, Some(deck), vec![(0.0, 0.0), (6.0, 0.0)])).unwrap();
+    ed.reload().unwrap();
+    let out = |ed: &mut Editor| {
+        let e = crate::gltf_export::build(ed, "t").unwrap();
+        let n = e.gltf.nodes.iter().filter(|n| n.extras["ddc"]["table"] == "ramp").count();
+        (n > 0, e.issues.iter().filter(|i| i.contains(&format!("ramp {ramp}:"))).count())
+    };
+    let bodies = |ed: &Editor| scene3d::parts(ed, lv, true, false).len();
+    assert_eq!(out(&mut ed), (true, 0));
+    ed.model.update_level(deck, "Deck", z - 1.0).unwrap();
+    ed.reload().unwrap();
+    assert!(ed.model.ramp_layout(ramp).is_err());
+    assert!(bodies(&ed) > 0, "still in sight");
+    assert_eq!(out(&mut ed), (false, 1));
+    ed.model.update_level(deck, "Deck", z + 0.5).unwrap();
+    ed.reload().unwrap();
+    assert_eq!(out(&mut ed), (true, 0));
+}
+
+/// An L stair with 14 risers in the first flight in a storey of 2.7 m: 16 risers of 0.16875 m.
+#[test]
+fn the_button_of_a_short_flight_repairs_the_stair_in_one_step() {
+    let (mut ed, _, _, _) = scene();
+    let top = ed.model.add_level("Upper", ed.elevation + 9.0).unwrap();
+    let shape = StairShape::L { left: true, first: Some(14) };
+    let s = StairSpec { shape, top_offset: -6.0, ..StairSpec::straight(ed.level, top, (0.0, 20.0), 0.0) };
+    let id = ed.model.add_stair(&s).unwrap();
+    assert!(riser_repair(&ed, id).is_none());
+    let z = ed.elevation + 8.7;
+    ed.model.update_level(top, "Upper", z).unwrap();
+    ed.reload().unwrap();
+    let (words, fixed) = riser_repair(&ed, id).unwrap();
+    assert!(words.starts_with(&tr("geom.max_riser", &[])), "{words}");
+    repair(&mut ed, id, fixed);
+    assert_eq!(ed.model.stair_layout(id).unwrap().risers, 16);
+    ed.undo();
+    assert!(ed.model.stair_layout(id).is_err());
+}

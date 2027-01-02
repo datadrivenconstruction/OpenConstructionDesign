@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "I pesi di questo file sono stati letti nell'unità sbagliata da una versione precedente e non vengono scritti: importare di nuovo il file",
  "ifc_patch.reason.no_export": "Questo nuovo elemento non ha una rappresentazione in IFC. Salvare il progetto per conservarlo",
  "ifc_patch.reason.new_kind": "Questo nuovo elemento non è scritto nel file di origine. Salvare il progetto per conservarlo oppure esportare il progetto in un nuovo file IFC",
+ "ifc_patch.reason.circuits": "Circuiti elettrici di questo quadro sono stati modificati o eliminati e il file di origine contiene ancora quelli precedenti. Salvare il progetto per conservare la modifica oppure esportare il progetto in un nuovo file IFC",
+ "ifc_patch.reason.zone": "La zona di questo locale è stata modificata e il file di origine non contiene la modifica. Salvare il progetto per conservare la modifica oppure esportare il progetto in un nuovo file IFC",
  "ifc_patch.reason.openings": "Aperture o lucernari di questo elemento sono stati modificati o eliminati e il file di origine contiene ancora quelli precedenti. Salvare il progetto per conservare la modifica oppure esportare il progetto in un nuovo file IFC",
  "ifc_patch.reason.link": "L'elemento è nel file, ma il collegamento al suo materiale o tipo non viene scritto; è elencato come non scritto",
  "ifc_patch.drop": "Scarta",

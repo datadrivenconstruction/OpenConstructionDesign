@@ -83,6 +83,7 @@
  "sheets.paper.warn_off_stamp": "\"{title}\": popisové pole jej překrývá v měřítku 1:{scale} na {paper}. Do rámu se vejde při: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": popisové pole jej překrývá v měřítku 1:{scale} na {paper}. Nevejde se v žádném uvedeném měřítku ani formátu",
  "sheets.paper.warn_heavy": "„{title}“: model je pro jeden pohled příliš velký; objekty nevykreslené nebo nezakrývající nic za sebou: {n}",
+ "sheets.paper.warn_simpler": "„{title}“: velmi velký model; zjednodušeně vykreslené komponenty: {n}",
  "sheets.paper.warn_revisions": "Starší revize nezobrazeny: {n}",
  "sheets.print.hint": "Pole: {number}, {name}",
  "sheets.print.progress": "{n} z {of}: {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "Začněte mrak nad pohledem umístěným na listu",
  "sheets.redline.few": "Tento zákres potřebuje více bodů",
  "sheets.redline.hint": "Zákres: klikejte na body na listu, Enter nebo dvojklik jej umístí, Esc zruší",
- "sheets.redline.need_text": "Nejprve napište text zákresu v okně problémů"
+ "sheets.redline.need_text": "Nejprve napište text zákresu v okně problémů",
+ "sheets.paper.warn_overlap": "„{title}“: pohledy se kreslí přes sebe"
 }

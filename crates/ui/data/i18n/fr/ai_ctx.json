@@ -11,7 +11,7 @@
  "ai.ctx.cat.curtain_wall": "Murs-rideaux",
  "ai.ctx.cat.slab": "Dalles",
  "ai.ctx.cat.room": "Pièces",
- "ai.ctx.cat.mep_run": "Réseaux MEP",
+ "ai.ctx.cat.mep_run": "Tronçons MEP",
  "ai.ctx.cat.comp": "Composants",
  "ai.ctx.cat.col": "Poteaux",
  "ai.ctx.cat.beam": "Poutres",

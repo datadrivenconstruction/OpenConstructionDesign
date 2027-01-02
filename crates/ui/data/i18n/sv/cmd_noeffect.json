@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: den här kategorin är dold i vyn, så nya element syns inte. Slå på den i vyns synlighetsinställningar.",
  "cmd_noeffect.isolated": "{name}: vyn visar bara isolerade element, så nya syns inte. Återställ först den tillfälliga döljningen.",
  "cmd_noeffect.filtered": "Inte markerat: markeringsfiltret hoppar över den här kategorin. Ändra filtret i statusfältet.",
- "cmd_noeffect.skip_pinned": "Inte markerat: elementet är fäst. Tillåt markering av fästa objekt i statusfältet."
+ "cmd_noeffect.skip_pinned": "Inte markerat: elementet är fäst. Tillåt markering av fästa objekt i statusfältet.",
+ "cmd_noeffect.wall_of_level": "Den här väggen hör till våningen {level}: klicka på den igen för att öppna våningen"
 }

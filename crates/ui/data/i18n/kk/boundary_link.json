@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Жылжытылмады, ойық немесе сызылған үсті сыймайды: {walls}",
  "boundary_link.follow.columns": "Еденмен бірге жылжытылған бағандар: {n}",
  "boundary_link.follow.columns_kept": "Жылжытылмады, бағанға биіктік қалмайды: {columns}",
- "boundary_link.follow.blocked": "{slab} едені {wall} қабырғасын ілестіре алмайды: оның контуры жарамсыз болады"
+ "boundary_link.follow.blocked": "{slab} едені {wall} қабырғасын ілестіре алмайды: оның контуры жарамсыз болады",
+ "boundary_link.follow.grouped": "Жылжытылмады, топтың бөлігі: {items}"
 }

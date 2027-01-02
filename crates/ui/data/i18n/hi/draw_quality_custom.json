@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "उन्हें लागू करें, या छोड़ें?",
  "draw_quality.halftone": "{category} हाफ़टोन",
  "draw_quality.styles.name": "लाइन स्टाइल",
- "draw_quality.styles.other_level": "स्तर {level} के बिना सहेजे स्टाइल बदलाव: इस स्तर को संपादित करने के लिए उन्हें लागू करें या वापस लें।"
+ "draw_quality.styles.other_level": "स्तर {level} के बिना सहेजे स्टाइल बदलाव: इस स्तर को संपादित करने के लिए उन्हें लागू करें या वापस लें।",
+ "draw_quality.range.other_level": "स्तर {level} की व्यू सीमा सहेजी नहीं गई है: इस स्तर को संपादित करने के लिए उसे लागू करें या वापस लें।"
 }

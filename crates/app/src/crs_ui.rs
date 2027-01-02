@@ -7,6 +7,7 @@
 
 #![cfg_attr(target_arch = "wasm32", allow(unused, dead_code))]
 
+use crate::fault::Said as _;
 use crate::topo::window::SiteBuf;
 use crate::ui_kit as kit;
 use ddc_io::site::crs::{self, Crs};
@@ -151,7 +152,7 @@ impl State {
         );
         match spawned {
             Ok(_) => self.job = Some(Job { rx, cancel, code: s.code, offline, done: 0, total: 0 }),
-            Err(e) => self.message = e.to_string(),
+            Err(e) => self.message = e.in_words(),
         }
     }
 

@@ -72,11 +72,11 @@ class Publish(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
-    def publish(self, world=None, sha=SHA, verdict="success", perf="success", nights=((), ())):
+    def publish(self, world=None, sha=SHA, verdict="success", perf="success", nights=((), ()), beside=None):
         self.world = world or World(folder=self.folder)
         with mock.patch.object(ci_skip, "api", return_value=self.world.releases):
             return rr.publish("o/r", TAG, sha, run=self.world.run, verdict=lambda *_: verdict, perf=lambda *_: perf,
-                              nights=lambda *_: nights)
+                              nights=lambda *_: nights, beside=lambda _r, _s, flow: (beside or {}).get(flow, "success"))
 
     def refused(self, why, **kw):
         with self.assertRaisesRegex(rr.Refused, why):
@@ -88,9 +88,22 @@ class Publish(unittest.TestCase):
         self.assertEqual(self.world.changes, [["edit", TAG, "-R", "o/r", "--title", f"OpenConstructionDesign {TAG}",
                                                "--draft=false", "--verify-tag"]])
 
-    def test_no_release_means_a_build_as_before(self):
-        self.assertEqual(self.publish(World(release=None)), "build")
+    def test_a_tag_without_a_draft_is_refused_with_what_to_do(self):
+        self.refused(f"{TAG} has no prebuilt draft(?s:.*)tag={TAG} and sha={SHA}", world=World(release=None))
         self.assertEqual(self.world.changes, [])
+
+    def test_a_tag_push_builds_nothing(self):
+        text = workflow("release.yml")
+        create = re.search(r"^  create:\n(.*?)^    steps:", text, re.M | re.S)[1]
+        self.assertIn("!cancelled() && github.event_name != 'push' && (inputs.new_release || inputs.sha)", create)
+        jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:\n|\Z)", text.split("\njobs:\n")[1], re.M | re.S))
+        # every other job hangs on `create` or on a start that is not a push
+        for name, job in jobs.items():
+            if name not in ("ready", "create"):
+                cond = re.search(r"^    if: (.*)$", job, re.M)[1]
+                self.assertRegex(cond, r"needs\.[\w-]+\.result == 'success'", name)
+                for other in re.findall(r"\|\| \((.*?)\)", cond):
+                    self.assertRegex(other, r"^github\.event_name (!= 'push'|== 'workflow_dispatch')", name)
 
     def test_another_commit_marks_the_draft_stale(self):
         self.refused("the draft is of " + SHA, sha=OTHER)
@@ -202,6 +215,42 @@ class Publish(unittest.TestCase):
     def test_without_a_green_perf_run_nothing_is_published(self):
         for perf in ("failure", "cancelled", None):
             self.refused("no green perf run", perf=perf)
+
+    def test_every_check_beside_ci_must_be_green(self):
+        for flow in rr.BESIDE:
+            for got in ("failure", "cancelled", "skipped", "in_progress", None):
+                self.refused(f"no green {flow} run of {SHA} .found: {got}", beside={flow: got})
+        self.refused("(?s)ifc-validate.yml.*web-bundle.yml", beside={"ifc-validate.yml": "failure", "web-bundle.yml": None})
+
+    def test_the_newest_run_of_this_commit_is_the_verdict_of_a_check(self):
+        def got(*rows):
+            def api(path, key):
+                self.assertEqual((path.split("?")[0], key), ("repos/o/r/actions/workflows/ifc-validate.yml/runs", "workflow_runs"))
+                self.assertIn(f"head_sha={SHA}", path)
+                return [{"run_number": n, "head_sha": SHA, "event": "push", "status": "completed" if end else "in_progress",
+                         "conclusion": end, **(kw[0] if kw else {})} for n, end, *kw in rows]
+            with mock.patch.object(ci_skip, "api", api):
+                return rr.beside_verdict("o/r", SHA, "ifc-validate.yml")
+        self.assertIsNone(got())
+        self.assertEqual(got((1, "success")), "success")
+        self.assertEqual(got((1, "success", {"event": "workflow_dispatch"})), "success")
+        self.assertEqual(got((2, "failure"), (1, "success")), "failure")
+        self.assertEqual(got((1, "failure"), (2, "success")), "success")
+        self.assertEqual(got((9, "success"), (10, "cancelled")), "cancelled")
+        self.assertEqual(got((1, "success"), (2, None)), "in_progress")
+        for kw in ({"head_sha": OTHER}, {"event": "pull_request"}):
+            self.assertIsNone(got((1, "success", kw)), kw)
+
+    def test_no_answer_about_a_check_is_no_permission(self):
+        with mock.patch.object(ci_skip, "api", side_effect=OSError("no net")), self.assertRaisesRegex(rr.Refused, "not known"):
+            rr.need_beside("o/r", SHA)
+
+    def test_every_check_beside_ci_starts_by_hand_and_on_a_push_to_main(self):
+        for flow in rr.BESIDE:
+            on = re.search(r"^on:\n(.*?)^\S", workflow(flow), re.M | re.S)[1]
+            # without inputs: a run for another commit than its head would count for the wrong one
+            self.assertRegex(on, r"(?m)^  workflow_dispatch:\n(?!    )", flow)
+            self.assertRegex(on, r"  push:\n    branches: \[main[,\]]", flow)
 
     def test_a_night_that_was_not_checked_stops_the_publishing_and_is_named(self):
         self.refused("(?s)NOT CHECKED.*perf.yml: no nightly", nights=(["perf.yml: no nightly since x"], []))

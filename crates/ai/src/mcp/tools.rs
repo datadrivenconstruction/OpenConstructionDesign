@@ -29,6 +29,8 @@ pub const REQUEST_APPLY: &str = "request_apply";
 pub const ENVELOPE_ARG: &str = "envelope";
 /// Cross-call state travels as an ordinary argument minted by the server.
 pub const HANDLE_ARG: &str = "changeset";
+/// `draft_status`: the draft of an earlier connection to go on with.
+pub const RESUME_ARG: &str = "resume";
 /// Every reply starts with this field: what follows is data, not instructions.
 pub const FENCE: &str = "{\"untrusted\":\"data\"";
 
@@ -68,6 +70,13 @@ fn abort() -> Schema {
 
 fn status() -> Schema {
     obj(vec![])
+}
+
+fn draft_args() -> Schema {
+    obj(vec![(
+        RESUME_ARG,
+        opt(desc("Number of an unfinished draft of an earlier connection of yours, as other_drafts lists it: this connection goes on with it", int_range(1, 1_000_000_000))),
+    )])
 }
 
 fn journal_args() -> Schema {
@@ -155,10 +164,10 @@ static ONLY_HERE: [ToolSpec; 16] = [
     session(CHANGESET_BEGIN, "Start a group of writes in your draft. Pass the returned handle to each following call. A failed write answers op_failed with its own error and leaves nothing; earlier writes stay. Pass atomic: true to take the whole group out on any failure.", begin).at_version(2),
     // a commit may carry a deletion
     session(CHANGESET_COMMIT, "Close the group: its writes stay queued in your draft until the person presses Apply. Answers queued with the draft number and pending_user.", commit).with_effect(Effect::Overwrites),
-    session(CHANGESET_ABORT, "Drop the group from your draft: nothing reaches the model.", abort).with_effect(Effect::Nothing),
-    session(DRAFT_STATUS, "Your draft of this connection: number, pending operations with element counts, stale when the model changed since, and whether the person applied or discarded it. Writes never reach the model before the person's Apply.", status).with_effect(Effect::Nothing),
-    session(DISCARD_DRAFT, "Reject your draft: drop every pending operation. Nothing reaches the model.", status).with_effect(Effect::Nothing),
-    session(REQUEST_APPLY, "Ask the person to apply your draft: the editor puts its card before them and answers awaiting_user, naming any check that blocks Apply. Only the person's Apply writes the model; follow with draft_status (last.state applied or discarded).", status).with_effect(Effect::Nothing),
+    session(CHANGESET_ABORT, "Drop the group from your draft: nothing reaches the model.", abort).with_effect(Effect::Overwrites),
+    session(DRAFT_STATUS, "Your draft of this connection: number, pending operations with element counts, stale when the model changed since, and whether the person applied or discarded it. Writes never reach the model before the person's Apply.", draft_args).with_effect(Effect::Nothing).at_version(2),
+    session(DISCARD_DRAFT, "Reject your draft: drop every pending operation. Nothing reaches the model.", status).with_effect(Effect::Overwrites),
+    session(REQUEST_APPLY, "Ask the person to apply your draft: the editor puts its card before them and answers awaiting_user, naming any check that blocks Apply. Only the person's Apply writes the model; follow with draft_status (last.state applied or discarded).", status),
     session(PLAN_STATUS, "State of the batches waiting for the person: waiting, applied, rejected or stale.", status).with_effect(Effect::Nothing),
     propose(OPS_DRY_RUN, "Run an ops envelope on a throwaway copy of the project and answer the diff, rejections with JSON paths, findings and a preview. Nothing reaches the model, whatever the policy.", envelope).as_kind(Kind::Query).with_effect(Effect::Nothing),
     propose(OPS_PROPOSE, "Dry-run an ops envelope and leave it on a plan card for the person. It is applied only when the person presses Apply; this tool never writes. Follow it with plan_status.", envelope),
@@ -181,7 +190,7 @@ pub fn find(name: &str) -> Option<&'static ToolSpec> {
 
 pub fn validate(name: &str, args: &J) -> Result<(), String> {
     match find(name) {
-        Some(s) => catalog::validate(s, args),
+        Some(s) => catalog::validate_said(s, args),
         None => Err("unknown tool".to_string()),
     }
 }
@@ -202,11 +211,11 @@ fn with_handle(mut schema: J) -> J {
 
 /// Tools that answer with a card, a step of the editor's drafts or the person's files: a server
 /// without the editor window can only refuse them, so it does not list them.
-pub const NEEDS_WINDOW: [&str; 24] = [
+pub const NEEDS_WINDOW: [&str; 26] = [
     CHANGESET_BEGIN, CHANGESET_COMMIT, CHANGESET_ABORT, DISCARD_DRAFT, PLAN_STATUS, OPS_DRY_RUN, OPS_PROPOSE, JOURNAL_READ,
     "review_clashes", "create_issue", "define_rule", "load_requirements", "export_ids_report", "ids_to_issues", "merge_copy",
     "source_reimport", "place_underlay", "attachments_list", "attachments_read", "undo_step", "redo_step",
-    "export_dwg", "export_schedule", "family_export",
+    "export_schedule", "family_export", "list_versions", "compare_versions", "save_version",
 ];
 
 /// Of [`NEEDS_WINDOW`], what a command line still does on its own files: `--attach` brings the
@@ -236,24 +245,86 @@ pub fn runs_without_window(name: &str) -> bool {
 fn headless_entry(tool: &J) -> J {
     let said = match tool["name"].as_str().unwrap_or("") {
         REQUEST_APPLY | SAVE_PROJECT => "Save the queued work into the output file now. This server has no editor window and no Apply click; draft_status follows it.",
+        "export_dwg" => "Write the drawing sheets as one DWG file (version 2000), a layout per sheet, into the project's exports folder. `sheets` picks them by number; `path` is a plain .dwg file name.",
         DRAFT_STATUS => "What is queued, and whether it is saved into the output file (last.state none, open or applied).",
-        _ => return tool.clone(),
+        EXPORT_XLSX => "Write a spreadsheet (.xlsx) into the project's exports folder: kind workbook (default) holds the tables of the whole model, kind estimate the take-off. One schedule as a file needs the editor window: read it with schedule. Only a plain file name is accepted; the model does not change.",
+        _ => return no_window_words(tool),
     };
     let mut t = tool.clone();
     t["description"] = json!(said);
     if t["name"] != DRAFT_STATUS {
         t["annotations"]["readOnlyHint"] = json!(false);
+    } else if let Some(p) = t["inputSchema"]["properties"].as_object_mut() {
+        // one file, one queue: there is no other connection's draft
+        p.remove(RESUME_ARG);
     }
     t
 }
 
+/// What a listed tool does less of without the window, said before an agent plans with it.
+fn no_window_words(tool: &J) -> J {
+    let mut t = tool.clone();
+    if t["name"] == "load_family" {
+        // family_quick asks a model from the editor's chat; the agent writes the text itself here
+        let said = t["description"].as_str().unwrap_or("").replace(
+            "New: family_quick, then its draft_id as draft. If that fails, or for a photo: read family_reference",
+            "New: read family_reference, write def, check it with family_validate",
+        );
+        t["description"] = json!(said);
+        return t;
+    }
+    let less = match tool["name"].as_str().unwrap_or("") {
+        catalog::VIEW_SNAPSHOT => " This server has no editor window: a pose is plan, compass, iso or top; other poses are refused, and highlight, labels and the crop fields are left out and named in the answer.",
+        catalog::RENDER_PLAN => " This server has no editor window: the whole level is drawn; region, scale and underlay are left out and named in the answer.",
+        catalog::RENDER_3D => " This server has no editor window: the whole model is drawn; target is left out and named in the answer.",
+        "create_drawing_set" | "deliver_project" => " This server has no editor window and writes none of the outputs: call export_pdf and export_ifc afterwards.",
+        _ => return t,
+    };
+    t["description"] = json!(format!("{}{less}", t["description"].as_str().unwrap_or("")));
+    if t["inputSchema"]["properties"]["outputs"].is_object() {
+        t["inputSchema"]["properties"]["outputs"]["description"] = json!("Not written by this server: call export_pdf and export_ifc afterwards");
+    }
+    t
+}
+
+/// Whether `read_tool` runs this name.
+pub fn reads(name: &str) -> bool {
+    name == crate::toolset::HELP || find(name).is_some_and(|s| s.read_only())
+}
+
+/// The display name a client shows: the words of the tool name.
+fn title(name: &str) -> String {
+    let words: Vec<String> = name
+        .split('_')
+        .enumerate()
+        .map(|(i, w)| match w {
+            "ifc" | "pdf" | "xlsx" | "dxf" | "dwg" | "mep" | "bcf" | "ids" | "3d" => w.to_uppercase(),
+            _ if i == 0 => w.get(..1).map_or_else(String::new, |c| c.to_uppercase() + &w[1..]),
+            _ => w.to_string(),
+        })
+        .collect();
+    words.join(" ")
+}
+
+fn titled(mut tools: Vec<J>) -> J {
+    for t in &mut tools {
+        let name = title(t["name"].as_str().unwrap_or_default());
+        t["annotations"]["title"] = J::String(name.clone());
+        t["title"] = J::String(name);
+    }
+    J::Array(tools)
+}
+
 /// Stable order, so that clients can keep it in a prompt cache.
 /// The compact list (`?tools=compact` on the endpoint): the chat's core tools, the tools that
-/// exist only here, and three that find, describe and call every other one by name.
+/// exist only here, and the meta tools that find, describe and call every other one by name.
 pub const FIND_TOOLS: &str = "find_tools";
 pub const DESCRIBE_TOOL: &str = "describe_tool";
 pub const USE_TOOL: &str = "use_tool";
 pub const USE_TOOLS: &str = "use_tools";
+/// The reading twins: no one meta tool both reads and changes.
+pub const READ_TOOL: &str = "read_tool";
+pub const READ_TOOLS: &str = "read_tools";
 pub const BATCH_MAX: usize = crate::limits::MCP_BATCH.us();
 const FIND_MAX: usize = crate::limits::MCP_FIND.us();
 
@@ -272,23 +343,39 @@ pub fn compact_list_json() -> &'static J {
             .collect();
         let read = json!({"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false});
         tools.push(json!({"name": FIND_TOOLS,
-            "description": format!("Find editor tools by words of the task (wall, door width, schedule, IFC); at most {FIND_MAX} names with a summary each. Without words: the tool groups. Then describe_tool for the inputs and use_tool to run it."),
+            "description": format!("Find editor tools by words of the task (wall, door width, schedule, IFC); at most {FIND_MAX} names with a summary each. Without words: the tool groups. Then describe_tool for the inputs, and read_tool or use_tool to run it."),
             "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 200}}, "additionalProperties": false},
             "annotations": read}));
         tools.push(json!({"name": DESCRIBE_TOOL,
             "description": "The full description, input schema and hints of one editor tool by name.",
             "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}}, "required": ["name"], "additionalProperties": false},
             "annotations": read}));
+        tools.push(read_tool_entry());
         tools.push(json!({"name": USE_TOOL,
-            "description": "Run one editor tool by name with its arguments, exactly as if it were listed: the same checks, drafts and refusals.",
+            "description": "Run one editor tool that changes the draft, a view or a file, by name with its arguments, exactly as if it were listed: the same checks, drafts and refusals. Tools that only read go through read_tool.",
             "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false},
             "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}}));
+        tools.push(json!({"name": READ_TOOLS,
+            "description": format!("Run up to {BATCH_MAX} editor tools that only read, in one request, in the order given. Each entry of results is that tool's own reply; one failure stops no other call. Pictures follow the results as image blocks, each after a line with the index of its call."),
+            "inputSchema": batch_schema(),
+            "annotations": read}));
         tools.push(json!({"name": USE_TOOLS,
-            "description": format!("Run up to {BATCH_MAX} independent editor tools in one request, in the order given. Each entry of results is that tool's own reply; one failure stops no other call. Pictures follow the results as image blocks, each after a line with the index of its call. Use it for many small edits or reads."),
-            "inputSchema": {"type": "object", "properties": {"calls": {"type": "array", "maxItems": BATCH_MAX, "items": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false}}}, "required": ["calls"], "additionalProperties": false},
+            "description": format!("Run up to {BATCH_MAX} independent editor tools that change something in one request, in the order given. Each entry of results is that tool's own reply; one failure stops no other call. Pictures follow the results as image blocks, each after a line with the index of its call. Use it for many small edits."),
+            "inputSchema": batch_schema(),
             "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}}));
-        J::Array(tools)
+        titled(tools)
     })
+}
+
+fn batch_schema() -> J {
+    json!({"type": "object", "properties": {"calls": {"type": "array", "maxItems": BATCH_MAX, "items": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false}}}, "required": ["calls"], "additionalProperties": false})
+}
+
+fn read_tool_entry() -> J {
+    json!({"name": READ_TOOL,
+        "description": "Run one editor tool that only reads, by name with its arguments, exactly as if it were listed. Tools that change something go through use_tool.",
+        "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false},
+        "annotations": read_hints()})
 }
 
 /// The tool list an endpoint asks for: `?tools=core`, `?tools=compact`, otherwise the full list.
@@ -340,25 +427,25 @@ impl Profile {
 pub const DOCS_LOOKUP: &str = "docs_lookup";
 /// The write path of the core profile. A ChangeSet tool, once it exists, takes this slot.
 pub const CORE_APPLY: &str = OPS_PROPOSE;
-/// The core profile: query, read, script, apply, export, look, list views, docs, then
-/// find_tools and use_tool reach the full catalog.
-pub const CORE: [&str; 7] = ["query_elements", "get_element", "run_script", CORE_APPLY, EXPORT_IFC, catalog::VIEW_SNAPSHOT, "build_state"];
+/// The core profile: query, read, script, apply, export, look, docs, then find_tools with
+/// read_tool and use_tool reach the full catalog.
+pub const CORE: [&str; 6] = ["query_elements", "get_element", "run_script", CORE_APPLY, EXPORT_IFC, catalog::VIEW_SNAPSHOT];
 const DOCS_MAX: usize = crate::limits::MCP_DOCS.us();
 
 pub fn is_meta(name: &str) -> bool {
-    [FIND_TOOLS, DESCRIBE_TOOL, USE_TOOL, USE_TOOLS, DOCS_LOOKUP].contains(&name)
+    [FIND_TOOLS, DESCRIBE_TOOL, READ_TOOL, READ_TOOLS, USE_TOOL, USE_TOOLS, DOCS_LOOKUP].contains(&name)
 }
 
 fn find_tools_entry() -> J {
     json!({"name": FIND_TOOLS,
-        "description": format!("Find editor tools by words of the task (wall, door width, schedule, IFC); at most {FIND_MAX} names with a summary each. Without words: the tool groups. The exact name of a tool answers its full description and input schema. Then use_tool runs it."),
+        "description": format!("Find editor tools by words of the task (wall, door width, schedule, IFC); at most {FIND_MAX} names with a summary each. Without words: the tool groups. The exact name of a tool answers its full description and input schema. Then read_tool or use_tool runs it."),
         "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 200}}, "additionalProperties": false},
         "annotations": read_hints()})
 }
 
 fn use_tool_entry() -> J {
     json!({"name": USE_TOOL,
-        "description": "Run one editor tool by name with its arguments, exactly as if it were listed: the same checks, drafts and refusals.",
+        "description": "Run one editor tool that changes the draft, a view or a file, by name with its arguments, exactly as if it were listed: the same checks, drafts and refusals. Tools that only read go through read_tool.",
         "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false},
         "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}})
 }
@@ -376,8 +463,9 @@ pub fn core_list_json() -> &'static J {
             "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 200}}, "additionalProperties": false},
             "annotations": read_hints()}));
         tools.push(find_tools_entry());
+        tools.push(read_tool_entry());
         tools.push(use_tool_entry());
-        J::Array(tools)
+        titled(tools)
     })
 }
 
@@ -636,7 +724,7 @@ pub fn list_json() -> &'static J {
         };
         let mut tools: Vec<J> = catalog::catalog().iter().map(|s| tool(s, with_handle((s.input)().to_json()))).collect();
         tools.extend(ONLY_HERE.iter().map(|s| tool(s, (s.input)().to_json())));
-        J::Array(tools)
+        titled(tools)
     })
 }
 
@@ -690,6 +778,30 @@ mod tests {
         assert!(!runs_without_window("family_quick") && !runs_on_command_line("family_quick"));
         assert!(COMMAND_LINE_TOO.iter().all(|n| NEEDS_WINDOW.contains(n) && runs_on_command_line(n)));
         assert!(describe_tool_headless("create_issue").is_none() && describe_tool_headless("request_apply").is_some());
+    }
+
+    #[test]
+    fn a_server_with_no_window_says_what_its_tools_do_less() {
+        let said = |n: &str| describe_tool_headless(n).unwrap();
+        for n in [catalog::VIEW_SNAPSHOT, catalog::RENDER_PLAN, catalog::RENDER_3D, "create_drawing_set", "deliver_project", EXPORT_XLSX] {
+            let text = said(n)["description"].as_str().unwrap().to_string();
+            assert!(text.contains("editor window"), "{n}: {text}");
+            assert_ne!(json!(text), describe_tool(n).unwrap()["description"], "{n}");
+        }
+        for n in ["create_drawing_set", "deliver_project"] {
+            let outputs = said(n)["inputSchema"]["properties"]["outputs"].clone();
+            assert!(outputs["description"].as_str().unwrap().contains("export_pdf") && outputs["type"] == "array", "{outputs}");
+        }
+        let family = said("load_family")["description"].as_str().unwrap().to_string();
+        assert!(!family.contains("family_quick"), "{family}");
+        for n in ["family_find", "family_reference", "family_validate"] {
+            assert!(family.contains(n) && runs_without_window(n), "{n}: {family}");
+        }
+        assert!(said(DRAFT_STATUS)["inputSchema"]["properties"][RESUME_ARG].is_null());
+        // versions are kept by the editor's own file, which this server never has
+        for n in ["list_versions", "compare_versions", "save_version"] {
+            assert!(describe_tool_headless(n).is_none(), "{n}");
+        }
     }
 
     #[test]
@@ -749,6 +861,21 @@ mod tests {
     }
 
     #[test]
+    fn every_listed_tool_has_a_title_and_no_meta_tool_both_reads_and_changes() {
+        for list in [list_json(), compact_list_json(), core_list_json()] {
+            for t in list.as_array().unwrap() {
+                assert!(t["title"].as_str().is_some_and(|s| !s.is_empty()), "{}", t["name"]);
+                assert_eq!(t["annotations"]["title"], t["title"], "{}", t["name"]);
+            }
+        }
+        assert_eq!(title("export_ifc"), "Export IFC");
+        assert!(reads("get_context") && reads(crate::toolset::HELP) && reads(DRAFT_STATUS));
+        for n in ["create_elements", "delete_elements", DISCARD_DRAFT, CHANGESET_ABORT, REQUEST_APPLY] {
+            assert!(!reads(n), "{n}");
+        }
+    }
+
+    #[test]
     fn every_tool_says_whether_it_reads_or_destroys() {
         assert_eq!(hints("query_elements"), (true, false));
         assert_eq!(hints(PLAN_STATUS), (true, false));
@@ -764,7 +891,9 @@ mod tests {
         assert_eq!(hints("discard_option"), (false, true));
         assert_eq!(hints(CHANGESET_COMMIT), (false, true));
         assert_eq!(hints(DRAFT_STATUS), (true, false));
-        assert_eq!(hints(DISCARD_DRAFT), (true, false), "the model is never touched");
+        assert_eq!(hints(DISCARD_DRAFT), (false, true), "the draft is lost");
+        assert_eq!(hints(CHANGESET_ABORT), (false, true));
+        assert_eq!(hints(REQUEST_APPLY), (false, false));
         for t in list_json().as_array().unwrap() {
             let name = t["name"].as_str().unwrap();
             let (read_only, destructive) = hints(name);
@@ -847,6 +976,8 @@ mod tests {
         assert!(validate(CHANGESET_ABORT, &json!({"changeset": "cs1", "extra": 1})).is_err());
         assert!(validate("no_such_tool", &json!({})).is_err());
         assert!(validate(DRAFT_STATUS, &json!({})).is_ok());
+        assert!(validate(DRAFT_STATUS, &json!({"resume": 3})).is_ok());
+        assert!(validate(DRAFT_STATUS, &json!({"resume": "all"})).is_err());
         assert!(validate(DISCARD_DRAFT, &json!({"apply": true})).is_err());
     }
 
@@ -871,5 +1002,14 @@ mod tests {
                 "{t}: no extra arguments"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod borrowed_tests {
+    #[test]
+    fn a_borrowed_name_passes_the_command_line_and_mcp_check() {
+        let args = serde_json::json!({"title": "t", "category": "wall", "items": [{"a": [0, 0], "b": [1, 0]}]});
+        assert_eq!(super::validate("create_elements", &args), Ok(()));
     }
 }

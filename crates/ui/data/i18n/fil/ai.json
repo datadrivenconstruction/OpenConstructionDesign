@@ -29,7 +29,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Mali",
- "ai.check.failed": "Hindi tumakbo ang mga check",
+ "ai.check.failed": "Hindi tumakbo ang mga check. Subukan muli; kung umulit, iulat mula sa Tulong.",
  "ai.check.fix_prompt": "Magmungkahi ng ayos para sa finding na ito: {what}. Mga elemento: {els}.",
  "ai.check.hint": "Patakbuhin ang mga check: lalabas dito ang mga finding.",
  "ai.check.info": "Tala",
@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Hintayin matapos ang sagot o itigil ito.",
  "ai.err.needs_confirm": "Kailangan ng iyong kumpirmasyon ang pagbabagong ito",
  "ai.err.needs_confirm.hint": "Buksan ang plan card at ikaw mismo ang mag-apply.",
+ "ai.err.cut": "Naputol sa gitna ang sagot",
+ "ai.err.cut.hint": "Walang nailapat sa modelo mula rito. Ang mga natapos nang hakbang ay naghihintay sa plan card: suriin doon o magtanong muli.",
  "ai.err.context": "Masyadong mahaba ang kahilingan para sa AI model",
  "ai.err.context.hint": "Bawasan ang pagpili o magsimula ng bagong usapan.",
  "ai.err.disk": "Walang natitirang espasyo sa disk",
@@ -184,7 +186,7 @@
  "ai.settings.key": "Susi",
  "ai.settings.key_hint": "I-paste ang key: mapupunta ito sa secure store ng sistema",
  "ai.settings.key_remove": "Alisin ang key",
- "ai.settings.key_store_failed": "Hindi na-save ang key sa secure store ng sistema",
+ "ai.settings.key_store_failed": "Hindi na-save ang key sa secure store ng sistema. Subukan muli; kung umulit, iulat mula sa Tulong.",
  "ai.settings.key_delete_failed": "Hindi nabura ang key sa secure store ng sistema at nasa computer na ito pa rin. Mananatili sa listahan ang koneksyon: subukang muli",
  "ai.settings.key_held": "Nasa address ng serbisyo ang key na ito at hindi ito tinanggap ng secure store. Nakatago lang ito hanggang magsara ang app at inalis na sa file sa disk: pagkatapos mag-restart, ilagay muli ito. Susubukan ulit ng Save ang store",
  "ai.settings.profiles_archived": "Hindi mabasa ang file ng naka-save na koneksyon. Inilipat ito sa {path} na tinakpan ang mga key-like na teksto; maaaring may key pa ito, kaya burahin ito kapag hindi mo na kailangan. Magsisimulang walang laman ang mga koneksyon: idagdag muli ang mga ito",
@@ -381,5 +383,7 @@
  "ai.tool.plan_rooms": "Inaayos ang mga plano ng palapag",
  "ai.tool.place_underlay": "Scan sa ilalim ng plano",
  "ai.settings.preset.vendor_sub": "Napunan na ang address. I-paste ang iyong key; galing sa provider ang listahan ng modelo.",
- "ai.tool.underlay_on_sheets": "Mga underlay sa sheet"
+ "ai.tool.underlay_on_sheets": "Mga underlay sa sheet",
+ "ai.tool.list_unused": "Hinahanap ang mga hindi nagamit",
+ "ai.tool.purge_unused": "Inihahanda ang pag-alis ng hindi nagamit"
 }

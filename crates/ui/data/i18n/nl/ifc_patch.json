@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "Gewichten uit dit bestand zijn door een eerdere versie in de verkeerde eenheid gelezen en worden niet geschreven: importeer het bestand opnieuw",
  "ifc_patch.reason.no_export": "Dit nieuwe element heeft geen weergave in IFC. Sla het project op om het te behouden",
  "ifc_patch.reason.new_kind": "Dit nieuwe element is niet in het bronbestand geschreven. Sla het project op om het te behouden of exporteer het project naar een nieuw IFC-bestand",
+ "ifc_patch.reason.circuits": "Elektrische groepen van deze verdeelkast zijn gewijzigd of verwijderd, en het bronbestand bevat nog de oude. Sla het project op om de wijziging te behouden of exporteer het project naar een nieuw IFC-bestand",
+ "ifc_patch.reason.zone": "De zone van deze ruimte is gewijzigd en het bronbestand bevat de wijziging niet. Sla het project op om de wijziging te behouden of exporteer het project naar een nieuw IFC-bestand",
  "ifc_patch.reason.openings": "Openingen of daklichten van dit element zijn gewijzigd of verwijderd, en het bronbestand bevat nog de oude. Sla het project op om de wijziging te behouden of exporteer het project naar een nieuw IFC-bestand",
  "ifc_patch.reason.link": "Het element staat in het bestand, maar een koppeling naar zijn materiaal of type wordt niet geschreven; het staat als niet geschreven vermeld",
  "ifc_patch.drop": "Verwijderen",

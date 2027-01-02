@@ -4,7 +4,7 @@
  "level_ask.level.created": "Nivelul „{name}” creat",
  "level_ask.level.edited": "Nivelul „{name}” modificat",
  "level_ask.level.edited_stale": "Nivelul „{name}” modificat, vederea nu s-a reîmprospătat: {err}",
- "level_ask.level.last": "Ultimul nivel nu poate fi șters",
+ "level_ask.level.last": "Ultimul nivel nu poate fi șters. Adăugați întâi alt nivel.",
  "level_ask.level.deleted": "Nivel șters",
  "level_ask.level.has": "{n} elemente sunt pe acest nivel ({kinds}). Nimic nu a fost șters.",
  "level_ask.level.title": "Șterge nivelul „{name}”",

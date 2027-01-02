@@ -31,7 +31,8 @@ when its standard input closes.
   --out         when the server stops, every queued write is applied as one undo step and
                 saved here; without it nothing is written. Reads always see the queued writes.
                 While it serves, the work so far is also kept in <out>.unsaved-<process>.ddc (named on the
-                ready line), removed once --out is saved
+                ready line), removed once --out is saved. The deletion of many elements is not
+                saved to --out: that file keeps the work for a person to open and decide
   --force       replace an --out or --token-file that already exists (also --overwrite)
   --port        loopback port, default 0: any free port
   --token-file  write a new access token to this file; or set DDC_MCP_TOKEN

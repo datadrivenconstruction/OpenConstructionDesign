@@ -6,5 +6,7 @@
  "ribbon.types.wall": "壁のタイプ",
  "ribbon.types.door": "ドアのタイプ",
  "ribbon.types.window": "窓のタイプ",
- "ribbon.types.none": "このプロジェクトにはまだタイプがありません"
+ "ribbon.types.none": "このプロジェクトにはまだタイプがありません",
+ "ribbon.types.no_size": "タイプ {name} にはまだ寸法がありません。新しい要素は {size} になります",
+ "ribbon.types.gone": "タイプ {name} はプロジェクトにもうありません。ツールは {other} を使います"
 }

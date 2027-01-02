@@ -377,6 +377,77 @@ fn dwg_second_roundtrip_identical() {
         .any(|e| matches!(e, Entity::Unknown(v) if v[0].value == "DIMENSION")));
 }
 
+/// Every pair a caret makes a code of in DXF, typed as plain text.
+const TYPED: &str = "a^ b ^M ^I ^J ^^";
+
+/// The sample with [`TYPED`] in both texts (one of them MTEXT), both attributes and the default.
+fn typed() -> Model {
+    let (m, _) = import(&sample());
+    exec(
+        &m,
+        &format!(
+            "UPDATE d_text SET content='{TYPED}';
+             UPDATE d_text SET mtext_width=5, attach=1 WHERE id=(SELECT min(id) FROM d_text);
+             UPDATE d_attr SET value='{TYPED}';
+             UPDATE d_attdef SET default_value='{TYPED}';"
+        ),
+    );
+    m
+}
+
+/// The project as a drawing, written and read back: through DXF, through DWG.
+fn files(m: &Model) -> [(&'static str, dxf::DxfDocument); 2] {
+    let doc = dxf::export_from(m).unwrap();
+    [
+        ("dxf", dxf::read_str(&dxf::write_string(&doc)).unwrap()),
+        ("dwg", read_bytes(&write_bytes(&doc).unwrap().0).unwrap()),
+    ]
+}
+
+#[test]
+fn typed_carets_of_a_project_show_the_same_in_the_file() {
+    for (kind, d) in files(&typed()) {
+        let mut got: Vec<String> = vec![];
+        for e in &d.entities {
+            match e {
+                Entity::Text(t) => got.push(dxf::text_plain(&t.text)),
+                Entity::MText(t) => got.push(dxf::mtext_lines(&t.text)),
+                Entity::Insert(i) => got.extend(i.attribs.iter().map(|a| dxf::text_plain(&a.value))),
+                _ => {}
+            }
+        }
+        got.extend(d.blocks.iter().flat_map(|b| &b.attdefs).map(|a| dxf::text_plain(&a.default)));
+        assert_eq!(got, [TYPED; 5], "{kind}");
+    }
+}
+
+#[test]
+fn typed_carets_come_back_into_a_project_unchanged() {
+    let m = typed();
+    let want = snap(&m);
+    assert_eq!((want.texts.as_slice(), want.attrs.len()), ([TYPED; 2].map(String::from).as_slice(), 2));
+    for (kind, d) in files(&m) {
+        let (again, _) = import(&d);
+        let got = snap(&again);
+        assert_eq!(got.texts, want.texts, "{kind}");
+        assert_eq!(got.attrs.iter().map(|a| a.4.as_str()).collect::<Vec<_>>(), [TYPED; 2], "{kind}");
+        assert_eq!(strings(&again, "SELECT default_value FROM d_attdef"), [TYPED], "{kind}");
+    }
+}
+
+#[test]
+fn a_project_holds_the_shown_text_of_a_drawing() {
+    // a DXF spells "x^ 2" with a second space; an old file spells an accented e as a code
+    let mut d = sample();
+    d.blocks[0].attdefs[0].default = "x^  2".into();
+    d.entities = vec![text("NOTES", "x^  2 \\U+00E9"), insert(1.0, 0.0, "x^  2 \\U+00E9"), text("NOTES", "%%uA%%u")];
+    let (m, _) = import(&d);
+    let got = snap(&m);
+    assert_eq!(got.texts, ["%%uA%%u", "x^ 2 \u{e9}"], "an underline stays");
+    assert_eq!(got.attrs[0].4, "x^ 2 \u{e9}");
+    assert_eq!(strings(&m, "SELECT default_value FROM d_attdef"), ["x^ 2"]);
+}
+
 /// Every corpus drawing: edit in the model, write DXF, import again, compare. Set
 /// `DDC_DWG_REQUIRE=1` to demand at least 30 files.
 #[test]

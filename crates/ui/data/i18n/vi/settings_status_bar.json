@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Hiện phòng trong 3D",
  "plan.hud.axes_tip": "Giữ {key} để hiện trục đầy đủ",
  "status.axes_full.on": "Trục đầy đủ: bật",
- "status.axes_full.off": "Trục đầy đủ: tắt"
+ "status.axes_full.off": "Trục đầy đủ: tắt",
+ "status.snaps.on": "Bắt điểm đối tượng: bật",
+ "status.snaps.off": "Bắt điểm đối tượng: tắt"
 }

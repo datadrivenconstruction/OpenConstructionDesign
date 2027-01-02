@@ -1,7 +1,7 @@
 {
  "ai.settings.num_bad": "Nu este un număr. Scrie-l ca 0.5.",
  "ai.settings.num_comma": "Folosește punctul ca separator zecimal, ca în 0.5.",
- "ai.settings.num_negative": "Numărul nu poate fi negativ.",
+ "ai.settings.num_negative": "Numărul nu poate fi negativ. Introduceți zero sau mai mult.",
  "ai.settings.unit_money": "monedă",
  "ai.settings.unit_tokens": "tokeni",
  "ai.settings.unit_secs": "secunde",

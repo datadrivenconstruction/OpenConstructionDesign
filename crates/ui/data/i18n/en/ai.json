@@ -30,7 +30,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Error",
- "ai.check.failed": "The checks could not run",
+ "ai.check.failed": "The checks could not run. Try again; if it repeats, report it from Help.",
  "ai.check.fix_prompt": "Propose a fix for this finding: {what}. Elements: {els}.",
  "ai.check.hint": "Run the checks: findings appear here.",
  "ai.check.info": "Note",
@@ -72,6 +72,8 @@
  "ai.err.busy.hint": "Wait for the answer to end or stop it.",
  "ai.err.needs_confirm": "This change needs your confirmation",
  "ai.err.needs_confirm.hint": "Open the plan card and apply it yourself.",
+ "ai.err.cut": "The answer stopped half way",
+ "ai.err.cut.hint": "Nothing from it was applied to the model. Steps it had already finished wait on the plan card: check them there, or ask again.",
  "ai.err.context": "The request is too long for the AI model",
  "ai.err.context.hint": "Reduce the selection or start a new conversation.",
  "ai.err.disk": "Out of disk space",
@@ -188,7 +190,7 @@
  "ai.settings.key": "Key",
  "ai.settings.key_hint": "Paste the key: it goes to the system's secure store",
  "ai.settings.key_remove": "Remove the key",
- "ai.settings.key_store_failed": "The key could not be saved to the system's secure store",
+ "ai.settings.key_store_failed": "The key could not be saved to the system's secure store. Try again; if it repeats, report it from Help.",
  "ai.settings.key_delete_failed": "The key could not be deleted from the system's secure store and is still on this computer. The connection stays in the list: try again",
  "ai.settings.key_held": "This key was in the service address and the secure store did not take it. It is kept only until the app closes and was removed from the file on disk: after a restart, enter it again. Save tries the store again",
  "ai.settings.profiles_archived": "The saved connections file could not be read. It was moved to {path} with key-like text masked; it may still hold a key, so delete it once you no longer need it. Connections start empty: add them again",
@@ -381,5 +383,7 @@
  "ai.simple.local_no_models": "{server} is running but has no models yet. Download one in {server}, then search again.",
  "ai.tool.underlay_on_sheets": "Underlays on sheets",
  "ai.tool.plan_rooms": "Laying out floor plans",
- "ai.tool.place_underlay": "Scan under the plan"
+ "ai.tool.place_underlay": "Scan under the plan",
+ "ai.tool.list_unused": "Looking for unused items",
+ "ai.tool.purge_unused": "Preparing to remove unused items"
 }

@@ -214,7 +214,7 @@ pub fn may_toggle(app: &EditorApp, typing: bool) -> bool {
 /// Once per frame before the other quick keys.
 pub fn keys(app: &EditorApp, ctx: &egui::Context, fire: &mut Vec<String>) {
     let hit = ctx.input(|i| question_in(&i.events, i.modifiers));
-    if hit && may_toggle(app, ctx.wants_keyboard_input()) {
+    if hit && may_toggle(app, crate::shell::pane_focus::keys_taken(ctx)) {
         fire.push(COMMAND.into());
     }
 }

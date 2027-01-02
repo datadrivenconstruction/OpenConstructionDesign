@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Dừng",
  "sheets.print.build_stopped": "Đã dừng dựng trang",
  "sheets.print.retry": "Dựng lại",
- "sheets.print.build_failed": "Không thể dựng bản xem trước"
+ "sheets.print.build_failed": "Không thể dựng bản xem trước",
+ "sheets.print.not_to_scale": "Không đúng tỷ lệ",
+ "sheets.print.fitted": "Đã thu phóng vừa khổ {paper} ở {pct} %: không thể đo theo tỷ lệ ghi trên tờ bản vẽ trên bản in này.",
+ "sheets.print.tiles": "Giữ 100 %, chia ra nhiều trang",
+ "sheets.print.tiled": "Ở 100 %: {n} trang {paper}, chồng lấn {mm} mm.",
+ "sheets.print.own_paper": "In trên khổ giấy của tờ bản vẽ",
+ "sheets.print.ink": "Màu",
+ "sheets.print.ink_grey": "Thang độ xám",
+ "sheets.print.ink_black": "Đen trắng"
 }

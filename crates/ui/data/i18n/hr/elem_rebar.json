@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "Armatura prati svog domaćina: umjesto toga pomaknite ili kopirajte domaćina",
  "elem.no.axis_host": "Analitička os prati svoj element domaćin: promijenite domaćina ili pomaknite krajeve na ploči",
  "elem.axis.nothing_to_delete": "Ova os već prati domaćina, nema što obrisati",
- "elem.axis.no_adjust": "Ovaj element se ne može podesiti",
+ "elem.axis.no_adjust": "Ovaj element se ne može podesiti. Odaberite drugi element.",
  "elem.axis.adjust": "Podešavanje osi",
  "elem.axis.state": "Stanje",
  "elem.axis.adjusted": "Podešeno",

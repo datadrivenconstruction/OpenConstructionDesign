@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "As armaduras seguem o seu hospedeiro: mova ou copie o hospedeiro em vez disso",
  "elem.no.axis_host": "O eixo analítico segue o seu elemento hospedeiro: altere o hospedeiro ou desloque as extremidades no painel",
  "elem.axis.nothing_to_delete": "Este eixo já segue o seu hospedeiro; não há nada a excluir",
- "elem.axis.no_adjust": "Este elemento não pode ser ajustado",
+ "elem.axis.no_adjust": "Este elemento não pode ser ajustado. Escolha outro elemento.",
  "elem.axis.adjust": "Ajuste do eixo",
  "elem.axis.state": "Estado",
  "elem.axis.adjusted": "Ajustado",

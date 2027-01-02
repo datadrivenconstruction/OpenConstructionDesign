@@ -1897,6 +1897,16 @@ impl Renderer {
         self.anim.state.set(frame);
     }
 
+    /// Elements that stand out while the rest is pale, instead of a reveal frame; the revision is
+    /// one count with that of `set_reveal_rev`.
+    pub fn set_marked_rev(&mut self, rev: u64, m: &crate::reveal::Marked) {
+        if self.reveal_rev == rev {
+            return;
+        }
+        self.reveal_rev = rev;
+        self.anim.state.mark(m);
+    }
+
     /// Boxes of the elements (`Scene::element_boxes`) of the scene with this serial: a timeline step
     /// then draws only the shadow maps it reaches. Those of another scene are not used.
     pub fn set_element_boxes(&mut self, serial: u64, boxes: std::sync::Arc<[crate::scene::Aabb]>) {
@@ -1910,7 +1920,7 @@ impl Renderer {
 
     /// The animation is on: its texture is read by the shaders.
     pub fn reveal_active(&self) -> bool {
-        self.anim.state.count() > 0
+        self.anim.state.on()
     }
 
     /// Every view draws its next frame again (new scene, look or textures).
@@ -2883,6 +2893,7 @@ impl Renderer {
                     cats: u.cats,
                     style: u.style[0],
                     scene: self.chunks.occluder_rev(),
+                    reveal: u.sel_n[3],
                 };
                 h.step(device, queue, &f.depth1, size, pvp, peye, key);
             }
@@ -3094,7 +3105,7 @@ impl Renderer {
         // the pre-pass and the main pass
         let mut work = Work { passes: 2, ..Work::default() };
         // placements: vertices moved by show-as-built offsets or wind leave every box, so all are drawn then
-        let still = u.sel_n[3] & 0xFF_FFFF == 0 && u.wind[0] <= 0.0;
+        let still = self.anim.state.shown().is_none() && u.wind[0] <= 0.0;
         let exact_vp = Mat4::from_cols_array_2d(&u.view_proj);
         self.chunks.set_cull_view(self.view);
         let hide = placement_occlusion(occlusion, key.samples);

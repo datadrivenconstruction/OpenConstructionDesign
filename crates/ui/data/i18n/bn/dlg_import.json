@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "ফাইলের পাথ",
- "dlg.imp.unsupported": ".{ext} ফাইল আমদানি করা যায় না",
+ "dlg.imp.unsupported": ".{ext} ফাইল আমদানি করা যায় না। সমর্থিত: {list}। ফাইলটি এর যেকোনো একটিতে সংরক্ষণ করুন।",
  "dlg.imp.module_missing": "{label} ফাইল খুলতে এর মডিউল ইনস্টল করুন",
  "dlg.imp.module_untrusted": "{label} মডিউল ইনস্টল আছে, কিন্তু স্বাক্ষর নিশ্চিত নয়",
  "dlg.imp.ready": "প্রস্তুত",

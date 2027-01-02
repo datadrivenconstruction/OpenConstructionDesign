@@ -11,7 +11,7 @@ use ddc_geom::wall_spline::SplineAxis;
 use ddc_geom::V2;
 use ddc_model::{Model, SplineWallSpec};
 
-use super::{list, r, real, reals, s, text, Ctx, NONE};
+use super::{list, r, real, reals, s, takeoff_volume, text, Ctx, NONE};
 
 /// What the wall needs from the exporter: its placement and plan-to-local map (the frame of
 /// the first piece met), the representation contexts and the material layer set.
@@ -145,7 +145,10 @@ pub(super) fn wall(
     let qs = model
         .spline_wall_quantities(sid)
         .map_err(|e| err(e.to_string()))?;
-    let net: f64 = qs.iter().map(|q| q.volume).sum();
+    let takeoff: f64 = qs.iter().map(|q| q.volume).sum();
+    let pieces = model.spline_wall_pieces(sid).map_err(|e| err(e.to_string()))?;
+    let loose: f64 = pieces.iter().filter_map(|p| c.loose.get(&("wall", *p))).sum();
+    let net = takeoff + loose;
     let gross: f64 = qs.iter().map(|q| q.plan_area).sum::<f64>() * sw.height;
     let [len_u, _, vol_u] = h.units;
     let q = |c: &mut Ctx, name: &str, ent: &str, unit: u32, v: f64| {
@@ -170,6 +173,7 @@ pub(super) fn wall(
         sid,
         &[list(&[wall]), r(eq)],
     );
+    takeoff_volume(c, ("takeoff-spline", sid), wall, vol_u, loose, takeoff);
     Ok(wall)
 }
 

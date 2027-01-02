@@ -47,6 +47,8 @@ fn corner(db: &Connection, kind: &str, id: i64) -> Result<Option<V2>, Error> {
         "slab" => slab_host(db, id)?,
         "raft" => raft_host(db, id)?,
         "footing" => footing_host(db, id)?,
+        // its axes start at the corner
+        "strip_footing" => return Ok(Some(v2(0.0, 0.0))),
         _ => return Ok(None),
     };
     let Ok((_, _, Geo::Plate { rings, .. })) = g else {
@@ -528,6 +530,44 @@ mod tests {
         f.m.rehost_rebar_set(set, "slab", s2).unwrap();
         let d = f.bars(set)[0].bar.o - o;
         assert!((d - v3(10.0, 5.0, 0.0)).len() < 1e-6, "{d:?}");
+    }
+
+    #[test]
+    fn a_free_bar_moved_to_a_strip_footing_lies_along_it() {
+        let mut f = fx();
+        let st = f.slab_type(0.2);
+        let slab = f.slab(st, (10.0, 5.0), (4.0, 3.0));
+        // 5 m long, 1.2 m wide, along (0.6, 0.8) from (1, 1), bottom at -1.0
+        let strip = crate::StripFootingSpec {
+            level: f.level,
+            wall: None,
+            a: (1.0, 1.0),
+            b: (4.0, 5.0),
+            bulge: 0.0,
+            width: 1.2,
+            depth: 0.4,
+            ecc: 0.0,
+            top_offset: -0.6,
+            material: "Concrete".into(),
+        };
+        let strip = f.m.add_strip_footings(&[strip]).unwrap()[0];
+        // 1 m along and 0.6 m across from the corner of the slab: the middle of the strip
+        let free = RebarLayout::Free {
+            a: (11.0, 5.6, 0.1),
+            b: (13.0, 5.6, 0.1),
+            hooks: (Hook::None, Hook::None),
+        };
+        let set = f.set("slab", slab, 12, free);
+        f.m.rehost_rebar_set(set, "strip_footing", strip).unwrap();
+        let all = f.m.rebar_meshes(None, Some(12)).unwrap();
+        let pts: Vec<V3> = all.into_iter().filter(|x| x.0 == set).flat_map(|x| x.1.positions).collect();
+        assert!(!pts.is_empty());
+        for q in pts {
+            let (x, y) = (q.x - 1.0, q.y - 1.0);
+            let (u, v) = (0.6 * x + 0.8 * y, 0.6 * y - 0.8 * x);
+            assert!(u > 0.98 && u < 4.02 && v.abs() < 0.01, "{q:?}");
+            assert!((q.z + 0.9).abs() < 0.01, "{q:?}");
+        }
     }
 
     #[test]

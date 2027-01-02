@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Zeile {row}: Es gibt keinen Zeichnungsteil {part}",
  "dwg_layers.err.value": "{part}: Name, Farbe oder Stärke ist nicht lesbar",
  "cmd.view.dwg_layers": "DWG-Layer…",
- "cmd.view.dwg_layers.desc": "Legt Layername und Linienstärke für jeden Teil einer DWG-Zeichnung fest."
+ "cmd.view.dwg_layers.desc": "Legt Layername und Linienstärke für jeden Teil einer DWG-Zeichnung fest.",
+ "dwg_layers.by_category": "Nach Kategorie",
+ "dwg_layers.by_category_note": "Ein leerer Name behält den Layer des Zeichnungsteils. Graue Flächen behalten hier ihren Ton.",
+ "dwg_layers.col.category": "Kategorie",
+ "dwg_layers.band.cut": "{category}, geschnitten",
+ "dwg_layers.band.view": "{category}, sichtbar",
+ "dwg_layers.presets": "Fertige Tabellen:",
+ "dwg_layers.preset.category": "Nach Kategorie",
+ "dwg_layers.preset.weight": "Nach Linienstärke",
+ "dwg_layers.links_left": "Verknüpfte Modelle werden nicht in die DWG geschrieben, weder als Geometrie noch als Referenz: {names}"
 }

@@ -7,7 +7,7 @@
  "browser.place": "Баракка жайгаштыруу",
  "sheets.tab": "Барак · {number} {name}",
  "sheets.err.no_number": "Барактын номери бош",
- "sheets.err.not_created": "барак түзүлгөн жок",
+ "sheets.err.not_created": "барак түзүлгөн жок. Кайра аракет кылыңыз; кайталанса, «Жардам» аркылуу билдириңиз.",
  "sheets.default_set": "Чыгарылыш",
  "sheets.default_name": "Барак",
  "sheets.print.none": "басып чыгаруучу барактар жок",

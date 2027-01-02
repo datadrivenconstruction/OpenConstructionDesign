@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Rândul {row}: nu există partea de desen {part}",
  "dwg_layers.err.value": "{part}: numele, culoarea sau grosimea nu pot fi citite",
  "cmd.view.dwg_layers": "Straturi DWG…",
- "cmd.view.dwg_layers.desc": "Stabilește numele stratului și grosimea liniei pentru fiecare parte a unui desen DWG."
+ "cmd.view.dwg_layers.desc": "Stabilește numele stratului și grosimea liniei pentru fiecare parte a unui desen DWG.",
+ "dwg_layers.by_category": "După categorie",
+ "dwg_layers.by_category_note": "Un nume gol păstrează stratul părții de desen. Umplerile gri își păstrează aici nuanța.",
+ "dwg_layers.col.category": "Categorie",
+ "dwg_layers.band.cut": "{category}, în secțiune",
+ "dwg_layers.band.view": "{category}, în vedere",
+ "dwg_layers.presets": "Tabele gata făcute:",
+ "dwg_layers.preset.category": "După categorie",
+ "dwg_layers.preset.weight": "După grosimea liniei",
+ "dwg_layers.links_left": "Modelele legate nu se scriu în DWG nici ca geometrie, nici ca referințe: {names}"
 }

@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "Questo argomento non è vincolato a un piano: non c'è nulla da sbloccare.",
+ "fe.ref.unresolved": "La posizione del piano {name} non è nota: riparare prima la famiglia. Nulla è stato modificato.",
  "cmd.mgr.family_editor": "Editor di famiglie",
  "cmd.mgr.family_new": "Nuova famiglia",
  "cmd.mgr.family_flex": "Famiglia flessibile",

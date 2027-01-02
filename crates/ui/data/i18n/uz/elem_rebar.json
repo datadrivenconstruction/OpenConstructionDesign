@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "Armatura xostga ergashadi: uni o'rniga xostni siljiting yoki nusxalang",
  "elem.no.axis_host": "Analitik o'q o'z xost elementiga ergashadi: xostni o'zgartiring yoki uchlarini panelda siljiting",
  "elem.axis.nothing_to_delete": "Bu o'q allaqachon xostiga ergashadi, o'chiriladigan narsa yo'q",
- "elem.axis.no_adjust": "Bu element sozlanmaydi",
+ "elem.axis.no_adjust": "Bu element sozlanmaydi. Boshqa elementni tanlang.",
  "elem.axis.adjust": "O'q sozlamasi",
  "elem.axis.state": "Holat",
  "elem.axis.adjusted": "Sozlangan",

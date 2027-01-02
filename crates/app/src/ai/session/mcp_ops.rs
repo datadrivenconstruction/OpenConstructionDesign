@@ -141,7 +141,7 @@ pub struct Proposals {
 }
 
 impl Proposals {
-    fn add(&mut self, actor: &str, envelope: Envelope, dry: DryRun, base_head: u64) -> u32 {
+    pub(in crate::ai) fn add(&mut self, actor: &str, envelope: Envelope, dry: DryRun, base_head: u64) -> u32 {
         self.next += 1;
         self.items.push_back(Proposal {
             id: self.next,
@@ -325,6 +325,21 @@ fn wire_rejection(e: &WireError) -> Rejection {
     }
 }
 
+/// What a code of `Envelope::check` means and what to send instead.
+fn structure_says(code: &str) -> &'static str {
+    match code {
+        "version" => "the envelope has another version than this program reads",
+        "no_ops" => "the envelope holds no operation: add at least one to the ops of a group",
+        "duplicate_group" => "an earlier group has this id: give every group a number of its own",
+        "bad_dependency" => "depends_on takes only ids of groups that stand earlier in the list",
+        "bad_part" => "the reference names a part that is not known: use a part such as face:left, edge:3 or mid",
+        "unknown_slot" => "no earlier operation creates this slot: put the operation that creates it first, or correct the slot",
+        "undeclared_dependency" => "the slot is created in another group: add the id of that group to depends_on",
+        "duplicate_slot" => "an earlier operation creates this slot: give this one a new slot number",
+        _ => "the envelope is not built as the operations expect at this path",
+    }
+}
+
 /// Strict parse and the structural checks; nothing is copied or opened before this passes.
 /// The actor is the connected client, never what the envelope claims.
 pub(super) fn parse(args: &J, actor: &str) -> Result<Envelope, Vec<Rejection>> {
@@ -341,7 +356,7 @@ pub(super) fn parse(args: &J, actor: &str) -> Result<Envelope, Vec<Rejection>> {
     if !issues.is_empty() {
         return Err(issues
             .into_iter()
-            .map(|i| Rejection::new(i.path, i.code, ""))
+            .map(|i| Rejection::new(i.path, i.code, structure_says(i.code)))
             .collect());
     }
     env.actor = Actor::Agent {
@@ -364,6 +379,21 @@ fn remove_scratch(p: &Path) {
 /// numbers are read in, and the session's frozen sets. `None`: the envelope runs as sent.
 pub(super) type Freeze<'a> = Option<(Units, &'a Sets)>;
 
+/// The dry run, refused when it changes a kind the project keeps from agents.
+fn judged(runner: &dyn EnvelopeRunner, scratch: &mut Model, env: &Envelope) -> Result<DryRun, String> {
+    let access = crate::ai::access::before(scratch).map_err(|e| e.to_string())?;
+    let dry = runner.dry_run(scratch, env);
+    let kinds = access.refusal(scratch);
+    access.end(scratch);
+    let mut d = dry?;
+    if let Some(why) = kinds.map_err(|e| e.to_string())? {
+        let code = ddc_ai::registry::ErrorCode::NotAllowed.as_str();
+        let text = why.strip_prefix(code).map_or(why.as_str(), |t| t.trim_start_matches(": "));
+        d.rejections.push(Rejection::new("", code, text));
+    }
+    Ok(d)
+}
+
 /// `base` is read only (a read-only backup connection); the scratch file lives in `dir` and is
 /// gone when this returns, whatever the runner did to it. Returns the envelope that ran: with
 /// `fz`, filter and set targets are frozen into refs on the copy (ai/freeze.rs), and that
@@ -382,7 +412,7 @@ pub(super) fn dry_run_on_copy(
         Model::backup_file(base, &scratch, &mut |_: u64, _: u64| true).map_err(|e| e.to_string())?;
         let mut model = Model::open_copy(&scratch.to_string_lossy()).map_err(|e| e.to_string())?;
         let Some((units, sets)) = fz.filter(|_| crate::ai::freeze::needs_freeze(env)) else {
-            return Ok((env.clone(), runner.dry_run(&mut model, env)?));
+            return Ok((env.clone(), judged(runner, &mut model, env)?));
         };
         let mut ed = Editor::new_in_memory().map_err(|e| e.to_string())?;
         ed.replace_model(model).map_err(|e| e.to_string())?;
@@ -399,7 +429,7 @@ pub(super) fn dry_run_on_copy(
                 return Ok((env.clone(), d));
             }
         };
-        let d = runner.dry_run(&mut ed.model, &frozen)?;
+        let d = judged(runner, &mut ed.model, &frozen)?;
         Ok((frozen, d))
     })();
     remove_scratch(&scratch);
@@ -676,6 +706,34 @@ mod tests {
         );
     }
 
+    /// A kind the project keeps from agents makes no card, whatever command wrote it.
+    #[test]
+    fn an_envelope_that_changes_a_forbidden_kind_is_rejected() {
+        use crate::ai::access::{Access, Kind};
+        struct Levels;
+        impl EnvelopeRunner for Levels {
+            fn dry_run(&self, scratch: &mut Model, _: &Envelope) -> Result<DryRun, String> {
+                scratch.add_level("Agent", 42.0).map_err(|e| e.to_string())?;
+                Ok(DryRun::default())
+            }
+        }
+        let f = fixture("access");
+        let live = Model::open(":memory:").unwrap();
+        let mut cards = Proposals::default();
+        for (kind, free) in [(Kind::Levels, false), (Kind::Walls, true)] {
+            let m = Model::open(&f.live.to_string_lossy()).unwrap();
+            Access::default().with(kind, false).save(&m).unwrap();
+            drop(m);
+            let out = dry_run_reply(&Levels, &f.live, &f.dir, &good(), "mcp:agent");
+            assert_eq!(out.is_error, !free, "{}", out.text);
+            let at = (f.live.as_path(), live.change_head());
+            let out = propose_reply(&mut cards, &Levels, at, &f.dir, &good(), "mcp:agent");
+            assert_eq!(out.is_error, !free, "{}", out.text);
+            assert_eq!(out.text.contains("not_allowed"), !free, "{}", out.text);
+            assert_eq!(cards.waiting().count(), usize::from(free));
+        }
+    }
+
     #[test]
     fn mcp_propose_needs_apply() {
         let f = fixture("propose");
@@ -910,7 +968,8 @@ mod tests {
         assert!(
             b["rejections"].as_array().unwrap().iter().any(|x| x["code"]
                 == "undeclared_dependency"
-                && x["path"].as_str().unwrap().starts_with("/groups/2/ops/")),
+                && x["path"].as_str().unwrap().starts_with("/groups/2/ops/")
+                && x["detail"].as_str().unwrap().contains("depends_on")),
             "{b}"
         );
         // a version from the future (v2 is current since 6cc36bd6)

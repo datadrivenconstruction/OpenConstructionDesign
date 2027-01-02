@@ -9,7 +9,7 @@
   "one": "# fout",
   "other": "# fouten"
  },
- "ms.failed": "De controles konden niet worden uitgevoerd.",
+ "ms.failed": "De controles konden niet worden uitgevoerd. Probeer opnieuw; gebeurt het weer, meld het dan via Help.",
  "ms.faults": "Modelfouten",
  "ms.findings": {
   "one": "# bevinding",

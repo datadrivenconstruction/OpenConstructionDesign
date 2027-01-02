@@ -13,7 +13,7 @@
  "versions.list_failed": "无法读取版本：{e}",
  "versions.newest": "{time}（最新）",
  "versions.no_elements": "无构件",
- "versions.not_found": "该版本已不再保留",
+ "versions.not_found": "该版本已不再保留。请选择其他版本。",
  "versions.pair": "{newer} 与 {older} 比较",
  "versions.reading": "正在读取已保存的版本…",
  "versions.restore": "恢复",

@@ -256,6 +256,12 @@ fn tab_to(a: &mut EditorApp, ctx: &egui::Context, th: &mut ddc_ui::Theme, names:
     false
 }
 
+/// Name of the control that has the focus.
+fn focused(ctx: &egui::Context, p: &Probe) -> Option<String> {
+    let f = ctx.memory(|m| m.focused())?;
+    p.controls.iter().find(|c| c.id == f.value()).map(|c| c.label.clone())
+}
+
 /// The keyboard reaches the chevron of a panel and Enter or Space folds it; the strip it
 /// leaves takes the focus and opens it again by the same keys.
 #[test]
@@ -288,18 +294,54 @@ fn the_keyboard_folds_and_unfolds_a_panel() {
         }
         let strip = panel_fold::text(&a.sh.cat, d, true, None).unwrap().name;
         let own = a.sh.cat.t(d.name_key);
-        if !tab_to(&mut a, &ctx, &mut th, &[strip.as_str(), own.as_str()]) {
-            bad.push(format!("{id}: Tab never reaches the strip {strip:?}"));
+        let now = focused(&ctx, &settle(&mut a, &ctx, &mut th));
+        if now.as_ref() != Some(&strip) && now.as_ref() != Some(&own) {
+            bad.push(format!("{id}: the focus is on {now:?}, not on the strip {strip:?}"));
             continue;
         }
         press(&mut a, &ctx, &mut th, key);
         if panel_fold::collapsed(&a.prefs, id) {
             bad.push(format!("{id}: {key:?} on the strip did not open it"));
+            continue;
+        }
+        let now = focused(&ctx, &settle(&mut a, &ctx, &mut th));
+        if now.as_ref() != Some(&chev) {
+            bad.push(format!("{id}: opened, the focus is on {now:?}, not on {chev:?}"));
         }
     }
     assert!(bad.is_empty(), "{} problems:
 {}", bad.len(), bad.join("
 "));
+}
+
+/// A key held on the chevron folds the panel and leaves it folded, though the strip has the focus
+/// by then; held again there, it opens it.
+#[test]
+fn a_held_key_folds_a_panel_once() {
+    let mut bad: Vec<String> = vec![];
+    for (id, key) in [("props", egui::Key::Enter), ("options", egui::Key::Space)] {
+        crate::set_ui_lang(Lang::En);
+        let mut a = app_in(Lang::En);
+        a.prefs.browser_open = true;
+        a.prefs.props_open = true;
+        let (ctx, mut th) = driven_ctx();
+        settle(&mut a, &ctx, &mut th);
+        let chev = panel_fold::text(&a.sh.cat, panel_fold::def(id).unwrap(), false, None).unwrap().name;
+        assert!(tab_to(&mut a, &ctx, &mut th, &[chev.as_str()]), "{id}: Tab never reaches {chev:?}");
+        let (down, up) = (key_down(key).remove(0), key_down(key).remove(1));
+        let win = egui::Id::new("ddc.panel_fold.keys");
+        for want in [true, false] {
+            for n in 0..8 {
+                pass_on(&ctx, &mut th, win, (1440.0, 900.0), vec![down.clone()], &mut |c| a.ui(c, None));
+                if panel_fold::collapsed(&a.prefs, id) != want {
+                    bad.push(format!("{id}: {key:?} held, press {n}: folded is not {want}"));
+                }
+            }
+            pass_on(&ctx, &mut th, win, (1440.0, 900.0), vec![up.clone()], &mut |c| a.ui(c, None));
+            settle(&mut a, &ctx, &mut th);
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
 /// The assistant as a floating card folds to its button by the same command, and back.

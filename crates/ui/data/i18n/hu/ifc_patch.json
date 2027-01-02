@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "Egy korábbi verzió rossz mértékegységben olvasta be a fájl tömegeit, ezért nem íródnak ki: importálja újra a fájlt",
  "ifc_patch.reason.no_export": "Ennek az új elemnek nincs IFC-ábrázolása. A megőrzéséhez mentse a projektet",
  "ifc_patch.reason.new_kind": "Ez az új elem nem került be a forrásfájlba. A megőrzéséhez mentse a projektet, vagy exportálja a projektet új IFC-fájlba",
+ "ifc_patch.reason.circuits": "Az elosztó áramkörei módosultak vagy törlődtek, a forrásfájlban még a régiek vannak. A változás megőrzéséhez mentse a projektet, vagy exportálja a projektet új IFC-fájlba",
+ "ifc_patch.reason.zone": "A helyiség zónája módosult, a forrásfájl nem tartalmazza a módosítást. A változás megőrzéséhez mentse a projektet, vagy exportálja a projektet új IFC-fájlba",
  "ifc_patch.reason.openings": "Az elem nyílásai vagy tetőablakai módosultak vagy törlődtek, a forrásfájlban még a régiek vannak. A változás megőrzéséhez mentse a projektet, vagy exportálja a projektet új IFC-fájlba",
  "ifc_patch.reason.link": "Az elem benne van a fájlban, de anyagához vagy típusához tartozó hivatkozás nem íródik; nem írt elemként szerepel",
  "ifc_patch.drop": "Eldobás",

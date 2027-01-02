@@ -7,7 +7,7 @@
  "browser.place": "قرار دادن روی برگه",
  "sheets.tab": "برگه · {number} {name}",
  "sheets.err.no_number": "شماره‌ی برگه خالی است",
- "sheets.err.not_created": "برگه ساخته نشد",
+ "sheets.err.not_created": "برگه ساخته نشد. دوباره تلاش کنید؛ اگر تکرار شد، از «راهنما» گزارش دهید.",
  "sheets.default_set": "صدور",
  "sheets.default_name": "برگه",
  "sheets.print.none": "برگه‌ای برای چاپ نیست",

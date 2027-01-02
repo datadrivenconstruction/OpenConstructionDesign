@@ -1,10 +1,16 @@
 {
  "web_keep.title": "Seu trabalho ainda está aqui",
- "web_keep.body": "Este navegador guardou seu trabalho não salvo das {time}. Ele ficou neste computador e não foi enviado a lugar nenhum.",
+ "web_keep.body": "Este navegador guardou seu trabalho ({time}). Ele ficou neste computador e não foi enviado a lugar nenhum. Se você já o tem em um arquivo, escolha \"{discard}\" e ele não será oferecido novamente.",
  "web_keep.open": "Abrir",
  "web_keep.discard": "Descartar",
  "web_keep.full": "Não há espaço no navegador para uma cópia do seu trabalho. Salve o arquivo.",
  "web_keep.refused": "Este navegador não guarda nenhuma cópia do seu trabalho (janela privada ou armazenamento bloqueado). Salve o arquivo.",
  "web_keep.damaged": "Não foi possível abrir a cópia guardada.",
- "web_keep.newer": "Esta cópia é de uma versão mais recente e continua guardada. Recarregue a página para abri-la."
+ "web_keep.damaged_next": "Não foi possível abrir a cópia guardada. Abra uma cópia salva anterior.",
+ "web_keep.newer": "Esta cópia é de uma versão mais recente e continua guardada. Recarregue a página para abri-la.",
+ "web_keep.raw": "A cópia de {time} está danificada. Baixe-a se quiser guardá-la.",
+ "web_keep.sure": "Excluir esta cópia definitivamente? Não será possível recuperá-la.",
+ "web_keep.gone": "O navegador estava cheio. Para liberar espaço, foram removidas cópias de trabalho já baixado: {time}.",
+ "web_keep.aged": "A cópia de {time} é de uma versão mais recente e tem mais de 30 dias. Recarregue a página para abri-la ou baixe-a.",
+ "web_keep.limit": "Se você a deixar aqui, ela será excluída após mais 30 dias."
 }

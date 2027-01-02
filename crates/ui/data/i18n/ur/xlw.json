@@ -113,7 +113,7 @@
  "xlw.offer_export": "XLSX اسپریڈشیٹ میں برآمد…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "برآمد کے بعد ورک بک کھولیں",
- "xlw.scope_not_extended": "لاگو ہوا، مگر نئی قطاریں انتخاب کے دائرے میں شامل نہیں ہوئیں۔",
+ "xlw.scope_not_extended": "لاگو ہوا، مگر نئی قطاریں انتخاب کے دائرے میں شامل نہیں ہوئیں۔ انہیں انتخاب میں شامل کر کے دوبارہ برآمد کریں۔",
  "xlw.new_rows_not_in_book": "{n} نئی قطاریں ورک بک میں شامل نہیں ہوئیں، دوبارہ برآمد کریں۔",
  "xl.msg.row_already_created_as_x_export_again": "قطار پہلے {} کے طور پر بن چکی، ورک بک دوبارہ برآمد کریں",
  "xlw.applied_not_refreshed": "لاگو ہوئیں، مگر ویو تازہ نہیں ہوا:",

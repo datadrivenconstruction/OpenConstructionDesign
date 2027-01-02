@@ -5,7 +5,7 @@
  "cmdl.hint": "Lệnh hoặc lối tắt (WA, DO, MV, RO, ?), điểm #x;y, @dx;dy, d<góc. Ctrl+J: hỏi trợ lý AI",
  "cmdl.hint_ai": "Hỏi trợ lý AI về mô hình hoặc yêu cầu thay đổi. Ctrl+J: quay lại lệnh",
  "cmdl.sent": "Đã gửi tới trợ lý AI",
- "cmdl.failed": "Không thể chạy “{text}” tại đây",
+ "cmdl.failed": "Không thể chạy “{text}” tại đây. Không dùng được lệnh này trong khung nhìn hoặc lựa chọn hiện tại.",
  "cmdl.no_tool": "Hãy bắt đầu lệnh vẽ trước, sau đó nhập các điểm của nó",
  "cmdl.unknown": "Không có lệnh “{text}”. Ctrl+J sẽ gửi cho trợ lý AI",
  "cmdl.bad": "Không đọc được “{text}”: {e}",

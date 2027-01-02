@@ -13,7 +13,7 @@
  "versions.list_failed": "Versiunile nu au putut fi citite: {e}",
  "versions.newest": "{time} (cea mai nouă)",
  "versions.no_elements": "fără elemente",
- "versions.not_found": "Versiunea respectivă nu mai este păstrată",
+ "versions.not_found": "Versiunea respectivă nu mai este păstrată. Alegeți altă versiune.",
  "versions.pair": "{newer} comparată cu {older}",
  "versions.reading": "Se citesc versiunile păstrate…",
  "versions.restore": "Restaurează",

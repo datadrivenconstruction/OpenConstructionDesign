@@ -14,6 +14,6 @@
  "sheet_num.off": "{number}, {pattern} desenine uymuyor",
  "sheet_num.err.pattern": "Desen, sayaç için tek bir # işareti dizisi içeren kendi metninizdir, örneğin {example}",
  "sheet_num.err.range": "İlk numara ve adım {max} değerine kadar tam sayıdır, adım en az 1",
- "cmd.view.sheet_numbers": "Sayfa numaraları…",
- "cmd.view.sheet_numbers.desc": "Sayfaları tek bir desene göre numaralandırır. Önce eski ve yeni numaralar gösterilir."
+ "cmd.view.sheet_numbers": "Pafta numaraları…",
+ "cmd.view.sheet_numbers.desc": "Paftaları tek bir desene göre numaralandırır. Önce eski ve yeni numaralar gösterilir."
 }

@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "Armătura urmează gazda sa: mutați sau copiați gazda în schimb",
  "elem.no.axis_host": "Axa analitică urmează elementul-gazdă: schimbați gazda sau decalați capetele din panou",
  "elem.axis.nothing_to_delete": "Această axă urmează deja elementul-gazdă, nu există nimic de șters",
- "elem.axis.no_adjust": "Acest element nu poate fi ajustat",
+ "elem.axis.no_adjust": "Acest element nu poate fi ajustat. Alegeți alt element.",
  "elem.axis.adjust": "Ajustarea axei",
  "elem.axis.state": "Stare",
  "elem.axis.adjusted": "Ajustată",

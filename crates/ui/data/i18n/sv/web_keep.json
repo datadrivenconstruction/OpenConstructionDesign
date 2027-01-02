@@ -1,10 +1,16 @@
 {
  "web_keep.title": "Ditt arbete finns kvar",
- "web_keep.body": "Webbläsaren har behållit ditt osparade arbete från {time}. Det stannade på den här datorn och skickades ingenstans.",
+ "web_keep.body": "Webbläsaren har behållit ditt arbete från {time}. Det stannade på den här datorn och skickades ingenstans. Har du det redan i en fil väljer du \"{discard}\", så erbjuds det inte igen.",
  "web_keep.open": "Öppna",
  "web_keep.discard": "Kasta",
  "web_keep.full": "Det finns inte plats i webbläsaren för en kopia av ditt arbete. Spara filen.",
  "web_keep.refused": "Webbläsaren behåller ingen kopia av ditt arbete (privat fönster eller blockerad lagring). Spara filen.",
  "web_keep.damaged": "Den behållna kopian kunde inte öppnas.",
- "web_keep.newer": "Den här kopian skrevs av en nyare version och finns kvar. Läs in sidan igen för att öppna den."
+ "web_keep.damaged_next": "Den behållna kopian kunde inte öppnas. Öppna en tidigare sparad kopia.",
+ "web_keep.newer": "Den här kopian skrevs av en nyare version och finns kvar. Läs in sidan igen för att öppna den.",
+ "web_keep.raw": "Kopian från {time} är skadad. Ladda ner den om du vill behålla den.",
+ "web_keep.sure": "Ta bort den här kopian för gott? Den går inte att få tillbaka.",
+ "web_keep.gone": "Webbläsaren var full. För att ge plats togs kopior av redan nedladdat arbete bort: {time}.",
+ "web_keep.aged": "Kopian från {time} skrevs av en nyare version och är över 30 dagar gammal. Läs in sidan igen för att öppna den, eller ladda ner den.",
+ "web_keep.limit": "Om du lämnar den här raderas den efter ytterligare 30 dagar."
 }

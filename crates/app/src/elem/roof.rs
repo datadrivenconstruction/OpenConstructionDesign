@@ -4,6 +4,7 @@
 //! non-table part of the properties panel: live measured geometry and the shape fields that
 //! depend on the roof form (edge slopes, break, depth, rise).
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::editor::{Editor, OpFn};
 use crate::units::display_length;
@@ -132,8 +133,14 @@ pub fn set_field(s: &mut RoofSpec, f: Field, v: f64) -> bool {
     }
 }
 
-/// Slope given to a gable edge when the user asks for one.
+/// Slope given to a gable edge of a roof without any slope to follow.
 const NEW_SLOPE: f64 = 30.0;
+
+/// Slope for gable edge `i`: that of the nearest edge that has one, so the ridge stays centred.
+fn slope_beside(slopes: &[Option<f64>], i: usize) -> f64 {
+    let n = slopes.len();
+    (1..n).find_map(|k| slopes[(i + k) % n].or(slopes[(i + n - k) % n])).unwrap_or(NEW_SLOPE)
+}
 
 /// What the model measures on the built roof.
 #[derive(Clone, Debug, PartialEq)]
@@ -203,6 +210,211 @@ fn is_angle(f: Field) -> bool {
 pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
     live(ui, ed, id);
     shape(ui, ed, id);
+    // the views draw what the panel names: again when that changed
+    let m = marks(ui.ctx());
+    if m.lit() != m.was {
+        ui.ctx().request_repaint();
+    }
+}
+
+/// Rows of the common table that stand under "All edges" for a roof with edges.
+pub(crate) const OF_EDGES: [&str; 2] = ["geom.overhang", "geom_props.roof_slope"];
+
+/// The roof has a slope and an overhang per edge.
+pub(crate) fn by_edges(m: &Model, id: i64) -> bool {
+    m.roof(id).is_ok_and(|s| matches!(s.kind, RoofKind::Footprint { .. }))
+}
+
+/// The value all of `v` share.
+fn common(mut v: impl Iterator<Item = f64>) -> Option<f64> {
+    let first = v.next()?;
+    v.all(|x| (x - first).abs() < 1e-9).then_some(first)
+}
+
+/// Slope and overhang of every edge at once.
+pub(crate) fn all_edges(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
+    let (Ok(spec), Ok(own)) = (ed.model.roof(id), ed.model.roof_edge_overhangs(id)) else { return };
+    let RoofKind::Footprint { slopes, .. } = &spec.kind else { return };
+    begin_marks(ui.ctx(), id);
+    let u = ed.tool.units;
+    let slope = common(slopes.iter().flatten().copied());
+    let over = common(own.iter().map(|o| o.unwrap_or(spec.overhang)));
+    let gables = slopes.iter().filter(|s| s.is_none()).count();
+    let flat = gables == slopes.len();
+    let varies = tr("type_dialog.panels.varies", &[]);
+    let hint = |v: Option<f64>| if v.is_some() || flat { "" } else { varies.as_str() };
+    let title = tr("fam_params.all_edges", &[]);
+    let (mut new_slope, mut new_over) = (None, None);
+    ui_kit::group_title(ui, &title);
+    ui_kit::props(ui, &format!("elem.roof.all.{id}"), |ui| {
+        let (key, name) = (egui::Id::new(("elem.roof.all_slopes", id)), tr("geom_props.roof_slope", &[]));
+        new_slope = edge_row(ui, id, None, |ui| {
+            ui_kit::kv_opt(ui, key, &name, slope, ui_kit::NumKind::DEG, 1.0, 88.0, "\u{b0}", &title, hint(slope))
+        });
+        let (key, name) = (egui::Id::new(("elem.roof.all_overhangs", id)), tr("geom.overhang", &[]));
+        let (kind, unit) = (ui_kit::NumKind::Len(u), crate::units::unit_label(u));
+        let hint = if over.is_some() { "" } else { varies.as_str() };
+        new_over = edge_row(ui, id, None, |ui| ui_kit::kv_opt(ui, key, &name, over, kind, 0.0, ddc_model::EAVE_MAX, unit, &title, hint));
+    });
+    if gables > 0 && !flat {
+        let line = tr("fam_params.gables_stay", &[("n", gables.to_string().as_str())]);
+        ui.add(egui::Label::new(egui::RichText::new(line).weak()).wrap());
+    }
+    if let Some(v) = new_slope {
+        commit_slopes(ed, id, v);
+    }
+    if let Some(v) = new_over {
+        commit_overhangs(ed, id, v);
+    }
+}
+
+/// The slope of every sloped edge, of all edges when none has one; one undo step.
+pub fn commit_slopes(ed: &mut Editor, id: i64, v: f64) {
+    run(ed, move |m| {
+        let mut s = m.roof(id)?;
+        let RoofKind::Footprint { slopes, .. } = &mut s.kind else {
+            return Err(Error::Invalid("roof: no such field".into()));
+        };
+        let flat = slopes.iter().all(Option::is_none);
+        for x in slopes.iter_mut().filter(|x| flat || x.is_some()) {
+            *x = Some(v);
+        }
+        m.update_roof(id, &s)
+    });
+}
+
+/// The overhang of every edge, those with one of their own too; one undo step.
+pub fn commit_overhangs(ed: &mut Editor, id: i64, v: f64) {
+    run(ed, move |m| {
+        let mut s = m.roof(id)?;
+        s.overhang = v;
+        let edges = m.roof_edge_overhangs(id)?.len();
+        m.update_roof_eaves(id, &s, Some(&vec![None; edges][..]))
+    });
+}
+
+/// Which edges the panel and the views point at; the edge None is all of them.
+#[derive(Clone, Copy, Default)]
+struct Marks {
+    roof: i64,
+    pass: u64,
+    /// The row under the pointer, and the one whose field is edited.
+    row: Option<Option<usize>>,
+    field: Option<Option<usize>>,
+    /// What was lit in the pass before.
+    was: Option<Option<usize>>,
+    /// The edge under the pointer in a view, with the corner of that view.
+    view: Option<(usize, [i32; 2])>,
+}
+
+impl Marks {
+    fn lit(&self) -> Option<Option<usize>> {
+        self.row.or(self.field)
+    }
+}
+
+fn marks_id() -> egui::Id {
+    egui::Id::new("elem.roof.marks")
+}
+
+fn marks(ctx: &egui::Context) -> Marks {
+    ctx.data(|d| d.get_temp(marks_id())).unwrap_or_default()
+}
+
+fn set_marks(ctx: &egui::Context, m: Marks) {
+    ctx.data_mut(|d| d.insert_temp(marks_id(), m));
+}
+
+fn begin_marks(ctx: &egui::Context, roof: i64) {
+    let m = marks(ctx);
+    let view = m.view.filter(|_| m.roof == roof);
+    set_marks(ctx, Marks { roof, pass: ctx.cumulative_pass_nr(), row: None, field: None, was: m.lit(), view });
+}
+
+/// A row that belongs to an edge: it lights the edge in the views, and is tinted while the
+/// pointer is on that edge there.
+fn edge_row<R>(ui: &mut egui::Ui, id: i64, edge: Option<usize>, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let top = ui.cursor().top();
+    let out = add(ui);
+    let row = egui::Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.cursor().top());
+    let mut m = marks(ui.ctx());
+    if m.roof != id {
+        return out;
+    }
+    if ui.rect_contains_pointer(row) {
+        m.row = Some(edge);
+    }
+    let focus = ui.memory(|x| x.focused()).and_then(|f| ui.ctx().read_response(f));
+    if focus.is_some_and(|f| row.contains(f.rect.center())) {
+        m.field = Some(edge);
+    }
+    set_marks(ui.ctx(), m);
+    if edge.is_some() && m.view.map(|v| v.0) == edge {
+        let c = ddc_ui::theme::of(ui.ctx()).c("accent");
+        ui.painter().rect_filled(row, 2.0, c.gamma_multiply(0.2));
+    }
+    out
+}
+
+/// How near an edge the pointer has to be in a view, points.
+const NEAR_PX: f32 = 6.0;
+
+/// The edges of the selected roof that the panel or the pointer names, over a plan or 3D view.
+/// `to_s` gives the screen point of a model point; colours are the line and what is behind text.
+pub(crate) fn paint_edges(
+    ui: &egui::Ui,
+    ed: &Editor,
+    rect: egui::Rect,
+    (line, back): (egui::Color32, egui::Color32),
+    to_s: &dyn Fn([f64; 3]) -> Option<egui::Pos2>,
+) {
+    let [crate::editor::Sel::Ext(crate::editor::structx::ROOF_CODE, id)] = ed.selection[..] else { return };
+    let mut m = marks(ui.ctx());
+    // the panel is not there: no row to light an edge from, or to be lit
+    if m.roof != id || ui.ctx().cumulative_pass_nr().saturating_sub(m.pass) > 1 {
+        return;
+    }
+    let read = || -> Result<Vec<[f64; 3]>, Error> {
+        let s = ed.model.roof(id)?;
+        let elev: f64 = ed.model.sql().query_row("SELECT elevation FROM level WHERE id=?1", [s.level], |r| r.get(0))?;
+        Ok(match &s.kind {
+            RoofKind::Footprint { ring, .. } => ring.iter().map(|p| [p.0, p.1, elev + s.offset]).collect(),
+            _ => vec![],
+        })
+    };
+    let ring = ed.model.read_cached("roof_edge_line", id, 0, read).unwrap_or_default();
+    let ends = |i: usize| Some((to_s(*ring.get(i)?)?, to_s(ring[(i + 1) % ring.len()])?));
+    let pointer = ui.input(|i| i.pointer.hover_pos()).filter(|_| ui.rect_contains_pointer(rect) && !ed.tool_armed());
+    let near = pointer.and_then(|p| {
+        let far = |i: usize| ends(i).map(|(a, b)| (i, to_segment(p, a, b)));
+        (0..ring.len()).filter_map(far).filter(|x| x.1 <= NEAR_PX).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
+    });
+    let corner = [rect.min.x as i32, rect.min.y as i32];
+    let view = match near {
+        Some(i) => Some((i, corner)),
+        None => m.view.filter(|v| v.1 != corner),
+    };
+    if view != m.view {
+        m.view = view;
+        set_marks(ui.ctx(), m);
+        ui.ctx().request_repaint();
+    }
+    let painter = ui.painter_at(rect);
+    let lit = m.lit().or(m.view.map(|v| Some(v.0)));
+    for i in (0..ring.len()).filter(|i| lit.is_some_and(|l| l.is_none_or(|l| l == *i))) {
+        let Some((a, b)) = ends(i) else { continue };
+        painter.line_segment([a, b], egui::Stroke::new(4.0, line));
+        let text = painter.layout_no_wrap((i + 1).to_string(), egui::TextStyle::Body.resolve(ui.style()), line);
+        let plate = egui::Rect::from_center_size(a + (b - a) * 0.5, text.size() + egui::vec2(8.0, 2.0));
+        painter.rect_filled(plate, 3.0, back);
+        painter.galley(plate.center() - text.size() * 0.5, text, line);
+    }
+}
+
+fn to_segment(p: egui::Pos2, a: egui::Pos2, b: egui::Pos2) -> f32 {
+    let d = b - a;
+    let t = ((p - a).dot(d) / d.length_sq().max(1e-6)).clamp(0.0, 1.0);
+    p.distance(a + d * t)
 }
 
 fn live(ui: &mut egui::Ui, ed: &Editor, id: i64) {
@@ -220,9 +432,8 @@ fn live(ui: &mut egui::Ui, ed: &Editor, id: i64) {
             r
         }
     };
-    if !ui_kit::heading(ui, &tr("elem.roof.geometry", &[])) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section(ui, &tr("elem.roof.geometry", &[])) else { return };
+    let ui = rows_ui.ui();
     let l = match got {
         Ok(l) => l,
         Err(e) => {
@@ -257,22 +468,25 @@ fn live(ui: &mut egui::Ui, ed: &Editor, id: i64) {
 
 fn shape(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
     let Ok(spec) = ed.model.roof(id) else { return };
-    if !ui_kit::heading(ui, &tr("elem.roof.shape", &[])) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section(ui, &tr("elem.roof.shape", &[])) else { return };
+    let ui = rows_ui.ui();
     let (u, rev) = (ed.tool.units, ed.revision);
     let mut pending: Option<(Field, f64)> = None;
     ui_kit::props(ui, &format!("elem.roof.shape.{id}"), |ui| {
         ui_kit::kv(ui, &tr("elem.roof.kind", &[]), tr(kind_key(&spec), &[]));
         for (f, cur) in fields(&spec) {
             let name = label(f);
+            let edge = match f {
+                Field::Slope(i) => Some(i),
+                _ => None,
+            };
             let Some(val) = cur else {
                 // a gable edge: offer to give it a slope
-                let set = ui_kit::kv_widget(ui, &name, |ui| {
-                    ui.button(tr("elem.roof.set_slope", &[])).clicked()
+                let set = edge_row(ui, id, edge, |ui| {
+                    ui_kit::kv_widget(ui, &name, |ui| ui.button(tr("elem.roof.set_slope", &[])).clicked())
                 });
-                if set {
-                    pending = Some((f, NEW_SLOPE));
+                if let (true, Field::Slope(i), RoofKind::Footprint { slopes, .. }) = (set, f, &spec.kind) {
+                    pending = Some((f, slope_beside(slopes, i)));
                 }
                 continue;
             };
@@ -282,7 +496,8 @@ fn shape(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
                 .filter(|b| b.0 == rev)
                 .map_or(val, |b| b.1);
             let done = if is_angle(f) {
-                ui_kit::kv_field(ui, key, &name, &mut v, ui_kit::NumKind::DEG, 1.0, 88.0, "\u{b0}")
+                let mut add = |ui: &mut egui::Ui| ui_kit::kv_field(ui, key, &name, &mut v, ui_kit::NumKind::DEG, 1.0, 88.0, "\u{b0}");
+                if edge.is_some() { edge_row(ui, id, edge, add) } else { add(ui) }
             } else {
                 let kind = ui_kit::NumKind::Len(u);
                 ui_kit::kv_field(ui, key, &name, &mut v, kind, 0.05, 1000.0, crate::units::unit_label(u))
@@ -296,6 +511,9 @@ fn shape(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
     if let Some((f, v)) = pending {
         commit_field(ed, id, f, v);
     }
+    if let RoofKind::Footprint { slopes, .. } = &spec.kind {
+        gables(ui, ed, id, slopes);
+    }
     overhangs(ui, ed, id, spec.overhang);
     // the outline of the roof as it is, each edge keeping its own slope and overhang
     let footprint = !matches!(spec.kind, ddc_model::RoofKind::Extrusion { .. });
@@ -308,6 +526,42 @@ fn shape(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
     if edit {
         crate::sketch_mode::begin(ed, ddc_model::SketchHost::Roof(id));
     }
+}
+
+/// One toggle per edge, numbered as the slopes: on is a gable.
+fn gables(ui: &mut egui::Ui, ed: &mut Editor, id: i64, slopes: &[Option<f64>]) {
+    let mut hit = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.label(tr("click.gable_short", &[]));
+        for (i, s) in slopes.iter().enumerate() {
+            let name = tr("elem.roof.slope", &[("n", (i + 1).to_string().as_str())]);
+            if ui.selectable_label(s.is_none(), (i + 1).to_string()).on_hover_text(name).clicked() {
+                hit = Some(i);
+            }
+        }
+    });
+    if let Some(i) = hit {
+        toggle_gable(ed, id, i);
+    }
+}
+
+/// Edge `i` from sloped to gable or back, as one undo step; a refusal reaches the status line.
+pub fn toggle_gable(ed: &mut Editor, id: i64, i: usize) {
+    let op = OpFn(Arc::new(move |m: &mut Model| {
+        let mut s = m.roof(id)?;
+        let RoofKind::Footprint { slopes, .. } = &mut s.kind else {
+            return Err(Error::Invalid("roof: no such field".into()));
+        };
+        let Some(old) = slopes.get(i).copied() else {
+            return Err(Error::Invalid("roof: no such edge".into()));
+        };
+        slopes[i] = if old.is_some() { None } else { Some(slope_beside(slopes, i)) };
+        m.update_roof(id, &s)
+    }));
+    ed.status = Some(match ed.run_op(op) {
+        Ok(()) => tr("geom.changed", &[]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
+    });
 }
 
 /// The overhang of each footprint edge; an edge without its own shows the roof's overhang.
@@ -325,7 +579,8 @@ fn overhangs(ui: &mut egui::Ui, ed: &mut Editor, id: i64, roof: f64) {
                 .map_or(val, |b| b.1);
             let name = tr("elem.roof.overhang", &[("n", (i + 1).to_string().as_str())]);
             let kind = ui_kit::NumKind::Len(u);
-            let done = ui_kit::kv_field(ui, key, &name, &mut v, kind, 0.0, ddc_model::EAVE_MAX, crate::units::unit_label(u));
+            let unit = crate::units::unit_label(u);
+            let done = edge_row(ui, id, Some(i), |ui| ui_kit::kv_field(ui, key, &name, &mut v, kind, 0.0, ddc_model::EAVE_MAX, unit));
             ui.data_mut(|d| d.insert_temp(key, (rev, v)));
             if done && (v - val).abs() > 1e-9 {
                 pending = Some((i, v));
@@ -337,34 +592,34 @@ fn overhangs(ui: &mut egui::Ui, ed: &mut Editor, id: i64, roof: f64) {
     }
 }
 
+/// One change of the roof as one undo step; a refusal reaches the status line.
+fn run(ed: &mut Editor, f: impl Fn(&mut Model) -> Result<(), Error> + Send + Sync + 'static) {
+    ed.status = Some(match ed.run_op(OpFn(Arc::new(f))) {
+        Ok(()) => tr("geom.changed", &[]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
+    });
+}
+
 /// The overhang of edge `i` as one undo step; the other edges keep theirs.
 pub fn commit_overhang(ed: &mut Editor, id: i64, i: usize, v: f64) {
-    let op = OpFn(Arc::new(move |m: &mut Model| {
+    run(ed, move |m| {
         let mut eaves = m.roof_edge_overhangs(id)?;
         let Some(e) = eaves.get_mut(i) else {
             return Err(Error::Invalid("roof: no such edge".into()));
         };
         *e = Some(v);
         m.set_roof_edge_overhangs(id, &eaves)
-    }));
-    ed.status = Some(match ed.run_op(op) {
-        Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
     });
 }
 
 /// One form field as one undo step; a refusal reaches the status line.
 pub fn commit_field(ed: &mut Editor, id: i64, f: Field, v: f64) {
-    let op = OpFn(Arc::new(move |m: &mut Model| {
+    run(ed, move |m| {
         let mut s = m.roof(id)?;
         if !set_field(&mut s, f, v) {
             return Err(Error::Invalid("roof: no such field".into()));
         }
         m.update_roof(id, &s)
-    }));
-    ed.status = Some(match ed.run_op(op) {
-        Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
     });
 }
 
@@ -477,6 +732,49 @@ mod tests {
     }
 
     #[test]
+    fn an_edge_of_an_l_roof_turns_into_a_gable_and_back_with_the_slope_beside_it() {
+        let mut fx = fixture();
+        let mut s = fx.ed.model.roof(fx.ids["roof"]).unwrap();
+        let ring = vec![(0.0, 0.0), (12.0, 0.0), (12.0, 5.0), (5.0, 5.0), (5.0, 10.0), (0.0, 10.0)];
+        s.kind = RoofKind::Footprint { ring, slopes: vec![Some(42.0); 6], mansard: None };
+        let id = fx.ed.model.add_roof(&s).unwrap();
+        let slopes = |ed: &Editor| match ed.model.roof(id).unwrap().kind {
+            RoofKind::Footprint { slopes, .. } => slopes,
+            _ => vec![],
+        };
+        toggle_gable(&mut fx.ed, id, 1);
+        let mut want = vec![Some(42.0); 6];
+        want[1] = None;
+        assert_eq!(slopes(&fx.ed), want);
+        assert!(measure(&fx.ed.model, id).unwrap().gable > 1.0, "the end is a wall");
+        toggle_gable(&mut fx.ed, id, 1);
+        assert_eq!(slopes(&fx.ed), vec![Some(42.0); 6], "the slope of the roof, not a fixed one");
+        fx.ed.undo();
+        assert_eq!(slopes(&fx.ed), want, "one undo step");
+    }
+
+    #[test]
+    fn the_slope_for_a_gable_edge_is_that_of_the_nearest_sloped_edge() {
+        assert_eq!(slope_beside(&[Some(20.0), None, Some(50.0), None], 1), 50.0);
+        assert_eq!(slope_beside(&[Some(20.0), None, None, None], 2), 20.0);
+        assert_eq!(slope_beside(&[None, None, None], 0), NEW_SLOPE);
+    }
+
+    #[test]
+    fn the_last_sloped_edge_stays_and_the_refusal_is_told() {
+        let mut fx = fixture();
+        let mut s = fx.ed.model.roof(fx.ids["roof"]).unwrap();
+        let ring = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+        s.kind = RoofKind::Footprint { ring, slopes: vec![Some(10.0), None, None, None], mansard: None };
+        let id = fx.ed.model.add_roof(&s).unwrap();
+        let before = fx.ed.model.roof(id).unwrap();
+        fx.ed.status = None;
+        toggle_gable(&mut fx.ed, id, 0);
+        assert_eq!(fx.ed.model.roof(id).unwrap(), before);
+        assert!(fx.ed.status.as_deref().is_some_and(|t| t != tr("geom.changed", &[])));
+    }
+
+    #[test]
     fn one_edge_overhang_moves_that_eave_only_and_undoes_in_one_step() {
         let mut fx = fixture();
         let id = fx.ids["roof"];
@@ -494,6 +792,78 @@ mod tests {
         fx.ed.undo();
         assert_eq!(fx.ed.model.roof_edge_overhangs(id).unwrap(), before, "one undo restores it");
         assert!((measure(&fx.ed.model, id).unwrap().plan_area - plan0).abs() < 1e-9);
+    }
+
+    /// A roof 6 x 4 with gables at edges 2 and 4, selected.
+    fn gabled() -> (crate::editor::Editor, i64) {
+        let mut ed = fixture().ed;
+        let slab_type = ed.model.add_slab_type("Deck 200", &[ddc_model::LayerSpec { material: "concrete".into(), thickness: 0.2 }]).unwrap();
+        let mut s = RoofSpec { level: ed.level, slab_type, offset: 3.0, overhang: 0.3, ..gable_roof() };
+        if let RoofKind::Footprint { mansard, .. } = &mut s.kind {
+            *mansard = None;
+        }
+        let id = ed.model.add_roof(&s).unwrap();
+        ed.reload().unwrap();
+        ed.selection = vec![crate::elem::by_table("roof").unwrap().sel(id).unwrap()];
+        (ed, id)
+    }
+
+    #[test]
+    fn all_edges_take_a_slope_and_an_overhang_in_one_step_each() {
+        let (mut ed, id) = gabled();
+        let slopes = |ed: &Editor| match ed.model.roof(id).unwrap().kind {
+            RoofKind::Footprint { slopes, .. } => slopes,
+            _ => panic!("a footprint"),
+        };
+        commit_slopes(&mut ed, id, 40.0);
+        assert_eq!(slopes(&ed), [Some(40.0), None, Some(40.0), None], "gables stay gables");
+        ed.undo();
+        assert_eq!(slopes(&ed), [Some(30.0), None, Some(30.0), None], "one step");
+        commit_overhang(&mut ed, id, 1, 0.8);
+        let own = ed.model.roof_edge_overhangs(id).unwrap();
+        commit_overhangs(&mut ed, id, 0.5);
+        assert_eq!(ed.model.roof_edge_overhangs(id).unwrap(), [None; 4], "edge 2 too");
+        assert_eq!(ed.model.roof(id).unwrap().overhang, 0.5);
+        ed.undo();
+        assert_eq!(ed.model.roof_edge_overhangs(id).unwrap(), own, "one step");
+        assert_eq!(ed.model.roof(id).unwrap().overhang, 0.3);
+    }
+
+    #[test]
+    fn an_edge_named_in_the_panel_is_lit_in_the_view_and_the_other_way_round() {
+        use crate::layout_contract::{driven_ctx, own_folder, pass_on, Probe};
+        own_folder();
+        let (mut ed, _) = gabled();
+        // no edge is lit while a tool draws; the fixture leaves the wall tool armed
+        ed.set_mode(crate::wall_tool::Mode::Select);
+        let (ctx, mut th) = driven_ctx();
+        let view = egui::Rect::from_min_size(egui::pos2(300.0, 0.0), egui::vec2(300.0, 1600.0));
+        let to_s = |p: [f64; 3]| Some(egui::pos2(320.0 + p[0] as f32 * 40.0, 20.0 + p[1] as f32 * 40.0));
+        let mut frame = |events: Vec<egui::Event>| -> Probe {
+            pass_on(&ctx, &mut th, egui::Id::new("roof_edges"), (600.0, 1600.0), events, &mut |c: &egui::Context| {
+                egui::SidePanel::left("props").exact_width(290.0).show(c, |ui| crate::elem::show(ui, &mut ed));
+                egui::CentralPanel::default().show(c, |ui| {
+                    paint_edges(ui, &ed, view, (egui::Color32::RED, egui::Color32::BLACK), &to_s);
+                });
+            })
+        };
+        let lit = |p: &Probe| -> Vec<String> {
+            p.spans.iter().filter(|s| view.contains(s.1.center())).map(|s| s.0.clone()).collect()
+        };
+        (0..4).for_each(|_| _ = frame(vec![]));
+        let p = frame(vec![]);
+        assert!(lit(&p).is_empty(), "{:?}", lit(&p));
+        let row = |name: &str| p.spans.iter().find(|s| s.0 == name).unwrap_or_else(|| panic!("no {name}: {:?}", p.text)).1.center();
+        for (name, want) in [("Slope, edge 1", vec!["1"]), ("Overhang, edge 2", vec!["2"]), ("Overhang", vec!["1", "2", "3", "4"])] {
+            frame(vec![egui::Event::PointerMoved(row(name))]);
+            assert_eq!(lit(&frame(vec![])), want, "{name}");
+        }
+        // edge 3 runs along y = 4 in the plan
+        frame(vec![egui::Event::PointerMoved(to_s([1.0, 4.0, 0.0]).unwrap())]);
+        assert_eq!(lit(&frame(vec![])), ["3"]);
+        assert_eq!(marks(&ctx).view.map(|v| v.0), Some(2), "its rows are tinted");
+        frame(vec![egui::Event::PointerMoved(to_s([1.0, 9.0, 0.0]).unwrap())]);
+        assert!(lit(&frame(vec![])).is_empty());
     }
 
     #[test]

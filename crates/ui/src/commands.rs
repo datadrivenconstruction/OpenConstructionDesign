@@ -928,6 +928,18 @@ mod tests {
         }
     }
 
+    /// "By face" alone does not say what is made: four such buttons stand side by side.
+    #[test]
+    fn the_roof_by_face_button_says_that_it_makes_a_roof() {
+        let r = Registry::builtin();
+        let c = r.get("mass.roof_by_face").unwrap();
+        for lang in crate::Lang::ALL {
+            let cat = crate::Catalog::new(*lang);
+            let cap = crate::widgets::ribbon::short_label(&cat, c);
+            assert_eq!(cap, cat.t(&c.label_key()), "{lang:?}");
+        }
+    }
+
     #[test]
     fn one_ai_entry_point_in_the_tab_row_keeps_its_key() {
         let r = Registry::builtin();

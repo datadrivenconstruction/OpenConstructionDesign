@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "{fixed} av {found} korsningar åtgärdade i ett steg",
  "clash_list.fix_all_hint": "Den valda åtgärden för varje korsning av samma system genom samma elementtyp; du ser antalet först och ett ångra återställer allt",
  "clash_list.fix_all_none": "Inget att åtgärda i den här gruppen",
- "clash_list.fix_all_preview": "{fixable} av {found} korsningar kan åtgärdas, {skipped} blir kvar"
+ "clash_list.fix_all_preview": "{fixable} av {found} korsningar kan åtgärdas, {skipped} blir kvar",
+  "clash_list.show_way": "Visa vägen runt",
+  "clash_list.way_shown": "Vägen runt är ritad; inget är ändrat ännu."
 }

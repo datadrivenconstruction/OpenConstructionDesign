@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "câmpul \"{key}\" nu poate fi modificat la elementele selectate",
+ "query.err.cannot_change": "câmpul \"{key}\" nu poate fi modificat la elementele selectate. Alegeți alt câmp.",
  "query.err.div0": "împărțire la zero",
  "query.err.empty_cond": "condiție goală",
  "query.err.expect_assign": "se așteaptă \"câmp=valoare\"",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# încăpere",
   "other": "# încăperi"
- }
+ },
+ "query.err.no_material": "Nu există materialul „{name}”: a fost redenumit sau șters."
 }

@@ -34,6 +34,6 @@
  "cmd.view3d.share": "分享图片…",
  "cmd.view3d.share.desc": "按现成版式绘制三维视图，可保存或复制。不会上传任何内容。",
  "settings.agent_note": "导出时的提示",
- "settings.agent_note_desc": "在脚本和 AI 代理导出后收到的结果中加入一行带项目链接的文字。这行文字是写给您的。",
+ "settings.agent_note_desc": "在脚本和 AI 智能体导出后收到的结果中加入一行带项目链接的文字。这行文字是写给您的。",
  "settings.agent_note_on": "加入这一行"
 }

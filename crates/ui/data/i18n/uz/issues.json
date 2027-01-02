@@ -53,7 +53,7 @@
  "issues.issue.created": "Muammo yaratildi: {title}",
  "issues.issue.open": "Ochiq",
  "issues.issue.exists": "Bu allaqachon #{id} muammo sifatida qayd etilgan.",
- "issues.issue.elems_gone": "Bog'langan elementlarning hech biri bu modelda yo'q.",
+ "issues.issue.elems_gone": "Bog'langan elementlarning hech biri bu modelda yo'q. Bu to'g'ri loyiha ekanini tekshiring.",
  "issues.bcf.import_title": "BCF importi",
  "issues.bcf.export_title": "BCF eksporti",
  "issues.bcf.imported": "{n} ta muammo import qilindi ({created} yangi, {updated} yangilandi). Mos elementlar: {matched}, topilmadi: {unmatched}.",

@@ -19,5 +19,6 @@
  "cmd_buttons.select_all.none": "Es gibt nichts auszuwählen",
  "cmd_buttons.level.above_none": "Es gibt kein Geschoss darüber",
  "cmd_buttons.level.below_none": "Es gibt kein Geschoss darunter",
- "cmd_buttons.layout.same": "Dieses Layout ist bereits offen"
+ "cmd_buttons.layout.same": "Dieses Layout ist bereits offen",
+ "cmd_buttons.look.same": "Diese Einstellung ist bereits aktiv"
 }

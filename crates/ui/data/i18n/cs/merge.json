@@ -7,7 +7,7 @@
  "merge.working": "Čtu {file} a hledám společný základ…",
  "merge.no_base": "Tyto soubory nemají společný základ, takže je nelze sloučit. Oba musí pocházet z kopií téhož projektu vytvořených touto nebo novější verzí.",
  "merge.newer": "Tento soubor uložila novější verze. Pro sloučení aktualizujte aplikaci.",
- "merge.damaged": "Tento soubor je poškozen a nelze ho přečíst.",
+ "merge.damaged": "Tento soubor je poškozen a nelze ho přečíst. Otevřete dříve uloženou kopii.",
  "merge.failed": "Sloučení selhalo: {e}",
  "merge.nothing": "Není co slučovat: vše z tohoto souboru už je ve vašem modelu.",
  "merge.total": "Celkem",

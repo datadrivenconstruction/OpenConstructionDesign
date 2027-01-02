@@ -1,0 +1,10 @@
+{
+ "lock_name.ask": "Kas näidata kolleegidele, kellel on see fail avatud?",
+ "lock_name.note": "Nime saavad lugeda kõik, kellel on kaustale juurdepääs.",
+ "lock_name.show": "Näita",
+ "lock_name.hide": "Ära näita",
+ "lock_name.field": "Sinu nimi",
+ "settings.lock_name": "Nimi jagatud kaustades",
+ "settings.lock_name_desc": "Kolleegid näevad, kellel on projekt avatud. Nimi on projektifaili kõrval seni, kuni see on avatud; seda saavad lugeda kõik, kellel on kaustale juurdepääs. Ilma selleta näevad nad ainult arvuti nime.",
+ "settings.lock_name_on": "Näita minu nime"
+}

@@ -5,6 +5,7 @@
 //! version and the open model, go to the compare window; Restore asks first. The assistant's
 //! `list_versions` reads `listing`, its `restore_version` opens the same confirmation.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use std::path::{Path, PathBuf};
@@ -84,7 +85,7 @@ fn folder_blocked(a: &EditorApp, project: &Path) -> Option<String> {
     Some(match e.kind() {
         K::PermissionDenied | K::ReadOnlyFilesystem => c.tf("versions.why.read_only", &[("folder", &dir)]),
         K::StorageFull => c.tf("versions.why.full", &[("folder", &dir)]),
-        _ => c.tf("versions.why.io", &[("folder", &dir), ("e", &e.to_string())]),
+        _ => c.tf("versions.why.io", &[("folder", &dir), ("e", &e.in_words())]),
     })
 }
 
@@ -121,7 +122,7 @@ pub(crate) fn restore_now(a: &mut EditorApp, version: &Path) -> Result<Version, 
         return Err(a.sh.cat.t("versions.why.no_file"));
     };
     let kept = versions::restore(&project, version, now_ms(), &Keep::default())
-        .map_err(|e| a.sh.cat.tf("versions.restore_failed", &[("e", &e.to_string())]))?;
+        .map_err(|e| a.sh.cat.tf("versions.restore_failed", &[("e", &e.in_words())]))?;
     crate::project_ui::request_open(a, project);
     Ok(kept)
 }
@@ -175,7 +176,7 @@ pub(crate) fn keep_named(a: &EditorApp, name: &str, message: &str) -> Result<Ver
     };
     let note = versions::Note { name: name.into(), author: author(), message: message.into() };
     versions::snapshot(project, now_ms(), &note, &Keep::default())
-        .map_err(|e| a.sh.cat.tf("versions.name_failed", &[("e", &e.to_string())]))
+        .map_err(|e| a.sh.cat.tf("versions.name_failed", &[("e", &e.in_words())]))
 }
 
 pub fn start(a: &mut EditorApp) {

@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} 已在您的下载文件夹中。请妥善保存：此文件就是您的项目。",
+ "web_files.saved": "{name} 已交给浏览器下载。请妥善保存该文件：它就是您的项目。",
  "web_files.opened": "已打开：{name}",
  "web_files.read_failed": "无法读取 {name}：{why}",
  "web_files.too_big": "{name} 大小为 {size} MB，浏览器最多接受 {max} MB。请在桌面版程序中打开。",
@@ -12,5 +12,7 @@
  "web_files.original.new": "将根据项目写入一个新的 IFC 文件。原始文件中有而本项目中没有的内容不会包含在内。",
  "web_files.original.missing": "此页面没有原始文件 {name}。请选择该文件，您的更改将写入其中。",
  "web_files.original.other": "{name} 不是打开本项目时所用的文件，或者此后已被更改。",
- "web_files.original.cannot": "这些更改无法写入 {name}。"
+ "web_files.original.cannot": "这些更改无法写入 {name}。请另存为新文件。",
+ "web_files.only_desktop": "桌面版提供此功能。点击下载。",
+ "web_files.only_desktop_ribbon": "桌面版提供此功能。"
 }

@@ -348,9 +348,20 @@ pub fn curtain_start(saved: Option<CurtainEdit>, c: &ddc_model::CurtainLayout) -
             let l = &c.layout;
             let z = l.v.first().copied().unwrap_or(0.0);
             let v = l.v.iter().map(|x| x - z).collect();
-            CurtainEdit::new(l.u.clone(), v, s.interior.clone(), s.border.clone())
+            let mut e = CurtainEdit::new(l.u.clone(), v, s.interior.clone(), s.border.clone());
+            for (cell, p) in l.cells.iter().zip(&c.panels) {
+                match ddc_geom::curtain_edit::PanelType::parse(p.kind.as_str()) {
+                    Some(t) if p.kind != ddc_model::PanelKind::Glazed => {
+                        e.panel.insert((cell.i, cell.j), t);
+                    }
+                    _ => {}
+                }
+            }
+            e
         }
     };
+    let mut e = e;
+    e.was.clear();
     Some((axis, e))
 }
 
@@ -362,14 +373,7 @@ impl CurtainPanel {
             cw: id,
             rev: ed.revision,
             saved: e.clone(),
-            edit: CurtainEditor {
-                axis,
-                e,
-                sel: vec![],
-                sel_seg: None,
-                status: None,
-                line: None,
-            },
+            edit: CurtainEditor::new(axis, e),
         })
     }
 
@@ -379,6 +383,8 @@ impl CurtainPanel {
         }
         let (cw, e) = (self.cw, self.edit.e.clone());
         run(ed, op(move |m| m.save_curtain_edit(cw, &e)))?;
+        // the saved grid numbers the cells now
+        self.edit.e.was.clear();
         self.saved = self.edit.e.clone();
         Ok(1)
     }
@@ -714,6 +720,18 @@ mod tests {
         p.flush(&mut ed).unwrap();
         assert_eq!(p.edit.stack.len(), 2, "tiers persisted and re-read");
         assert!(tris(&ed) > 0);
+    }
+
+    #[test]
+    fn the_curtain_window_keeps_the_panels_set_before_it_opened() {
+        let (mut ed, _, cw) = scene();
+        let door = ed.curtain(cw).unwrap().layout.layout.cells.iter().position(|c| c.i == 1 && c.j == 0).unwrap();
+        ed.set_panel(cw, door as u32, |p| p.kind = ddc_model::PanelKind::Door);
+        let mut p = CurtainPanel::for_curtain(&ed, cw).unwrap();
+        assert_eq!(p.edit.e.panel.get(&(1, 0)), Some(&PanelType::Door));
+        p.edit.e.set_panel((0, 0), PanelType::Solid).unwrap();
+        p.flush(&mut ed).unwrap();
+        assert_eq!(ed.model.curtain_quantities(cw).unwrap().doors, 1);
     }
 
     #[test]

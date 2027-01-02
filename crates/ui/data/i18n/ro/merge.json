@@ -7,7 +7,7 @@
  "merge.working": "Se citește {file} și se caută baza comună…",
  "merge.no_base": "Aceste fișiere nu au o bază comună, deci nu pot fi îmbinate. Ambele trebuie să provină din copii ale aceluiași proiect făcute cu această versiune sau una ulterioară.",
  "merge.newer": "Acest fișier a fost salvat de o versiune mai nouă. Actualizează aplicația pentru a-l îmbina.",
- "merge.damaged": "Acest fișier este deteriorat și nu poate fi citit.",
+ "merge.damaged": "Acest fișier este deteriorat și nu poate fi citit. Deschideți o copie salvată mai veche.",
  "merge.failed": "Îmbinarea a eșuat: {e}",
  "merge.nothing": "Nimic de îmbinat: totul din acest fișier există deja în modelul tău.",
  "merge.total": "Total",

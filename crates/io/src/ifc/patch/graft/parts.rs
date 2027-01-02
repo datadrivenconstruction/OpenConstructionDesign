@@ -14,6 +14,7 @@ use super::super::lines::{
     for_each_ref, guid_of, join_args, list_items, owned, ref_list, single_ref, split_top,
     string_arg, upper,
 };
+use super::super::props::owner_token;
 use super::super::refs::{probe, Index, Probe};
 use super::super::{
     doubt, GeomEdit, Out, PatchError, DOUBT_EDIT, DOUBT_NESTED, DOUBT_SHARED, DOUBT_STRUCTURE,
@@ -23,6 +24,7 @@ use super::{
     add_rels, edit_one, first_end_is, is_context, items_at, parts_of, related, set_named, Tx,
     AGGREGATES, DEFINES, FILLS, NESTS, VOIDS,
 };
+use crate::ifc::step::text;
 use crate::job::Progress;
 
 /// Passes over the file for one tree; deeper than this is not a representation.
@@ -34,6 +36,7 @@ pub(super) const WHOLE_KINDS: [&str; 2] = ["stair", "ramp"];
 /// Property set holding the exact row of a kind, which the importer rebuilds the element from.
 pub(super) fn data_set(kind: &str) -> Option<&'static str> {
     match kind {
+        "wall" => Some(crate::ifc::import::WALL_OUTLINE),
         "stair" => Some("DDC_Stair"),
         "ramp" => Some("DDC_Ramp"),
         "railing" => Some("DDC_Railing"),
@@ -566,6 +569,27 @@ fn drop_parts(
     Ok(())
 }
 
+/// Appends the set `set` with the values `want` to an element of the file that has none.
+fn new_set(tx: &Tx<'_>, file_id: u32, ex_id: u32, set: &str, want: Vec<(String, Vec<u8>)>, o: &mut Out) -> Result<(), PatchError> {
+    let guid = tx.ex.guid_at(ex_id).map_or_else(|| format!("#{file_id}"), str::to_string);
+    let Some(hist) = owner_token(tx.ix, None) else {
+        o.warnings.push(format!("{guid}: {set} not written, the file has no IFCOWNERHISTORY"));
+        return Ok(());
+    };
+    let none = || b"$".to_vec();
+    let ids: Vec<u32> = want
+        .into_iter()
+        .map(|(name, v)| o.add("IFCPROPERTYSINGLEVALUE", &join_args(&[text(&name).into_bytes(), none(), v, none()])))
+        .collect();
+    let g = o.new_guid(&format!("newset|{guid}|{set}"), tx.ix);
+    let line = [format!("'{g}'").into_bytes(), hist.clone(), text(set).into_bytes(), none(), ref_list(&ids)];
+    let id = o.add("IFCPROPERTYSET", &join_args(&line));
+    let g = o.new_guid(&format!("newrel|{guid}|{set}"), tx.ix);
+    let line = [format!("'{g}'").into_bytes(), hist, none(), none(), ref_list(&[file_id]), format!("#{id}").into_bytes()];
+    o.add(DEFINES, &join_args(&line));
+    Ok(())
+}
+
 /// Keeps the data set of an edited element (`set`, the exact row the importer reads) in step
 /// with the export: each value that differs is replaced in its own line. The set and its values
 /// must be the element's own and name the same properties as the export.
@@ -654,6 +678,10 @@ pub(super) fn sync_set(
         }
     }
     let Some(s) = mine else {
+        // the first niche of a wall brings its set along
+        if set == crate::ifc::import::WALL_OUTLINE {
+            return new_set(tx, file_id, ex_id, set, want, o);
+        }
         return Err(doubt(
             DOUBT_EDIT,
             format!("#{file_id}: no {set} set to keep in step"),

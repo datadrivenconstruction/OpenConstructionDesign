@@ -7,7 +7,7 @@
  "merge.working": "{file} wird gelesen und die gemeinsame Basis gesucht…",
  "merge.no_base": "Diese Dateien haben keine gemeinsame Basis und können daher nicht zusammengeführt werden. Beide müssen aus Kopien desselben Projekts stammen, die mit dieser Version oder einer neueren erstellt wurden.",
  "merge.newer": "Diese Datei wurde mit einer neueren Version gespeichert. Anwendung aktualisieren, um sie zusammenzuführen.",
- "merge.damaged": "Diese Datei ist beschädigt und kann nicht gelesen werden.",
+ "merge.damaged": "Diese Datei ist beschädigt und kann nicht gelesen werden. Öffnen Sie eine früher gespeicherte Kopie.",
  "merge.failed": "Zusammenführung fehlgeschlagen: {e}",
  "merge.nothing": "Nichts zusammenzuführen: alles aus dieser Datei ist bereits in Ihrem Modell.",
  "merge.total": "Gesamt",

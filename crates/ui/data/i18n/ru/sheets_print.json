@@ -7,5 +7,13 @@
  "sheets.print.stop_build": "Остановить",
  "sheets.print.build_stopped": "Сборка страницы остановлена",
  "sheets.print.retry": "Собрать снова",
- "sheets.print.build_failed": "Не удалось собрать предпросмотр"
+ "sheets.print.build_failed": "Не удалось собрать предпросмотр",
+ "sheets.print.not_to_scale": "Не в масштабе",
+ "sheets.print.fitted": "Вписано в {paper}, масштаб печати {pct} %: указанные на листах масштабы по этому отпечатку измерять нельзя.",
+ "sheets.print.tiles": "Оставить 100 %, разделить на несколько страниц",
+ "sheets.print.tiled": "При 100 %: страниц {paper}: {n}, нахлёст {mm} мм.",
+ "sheets.print.own_paper": "Печатать на формате листа",
+ "sheets.print.ink": "Цвета",
+ "sheets.print.ink_grey": "Оттенки серого",
+ "sheets.print.ink_black": "Чёрно-белая"
 }

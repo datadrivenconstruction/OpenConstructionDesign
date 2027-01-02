@@ -22,7 +22,7 @@
  "drafting_view.deleted": "نمای نقشه‌کشی «{name}» حذف شد",
  "drafting_view.err": "نمای نقشه‌کشی: {e}",
  "drafting_view.name_taken": "نمای نقشه‌کشی با نام «{name}» از قبل وجود دارد",
- "drafting_view.name_empty": "نام نمی‌تواند خالی باشد",
+ "drafting_view.name_empty": "نام نمی‌تواند خالی باشد. یک نام وارد کنید.",
  "drafting_view.stale": "انجام شد، اما نما به‌روز نشد: {e}",
  "drafting_view.delete_ask": "«{name}» و {n} حاشیه‌نویسی آن حذف شود؟",
  "drafting_view.delete_yes": "حذف",

@@ -179,7 +179,7 @@ pub fn append_components(doc: &mut DxfDocument, m: &Model) -> Result<CompBlocksR
                 .map(|(tag, value)| Attrib {
                     common: Common::on_layer(&layer),
                     tag,
-                    value,
+                    value: super::caret_escape(&value),
                     pos,
                     height: 0.1 * k,
                     flags: 1,

@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: questa categoria è nascosta nella vista, quindi i nuovi elementi non si vedranno. Attivatela nella visibilità della vista.",
  "cmd_noeffect.isolated": "{name}: la vista mostra solo gli elementi isolati, quindi i nuovi non si vedranno. Annullate prima l'occultamento temporaneo.",
  "cmd_noeffect.filtered": "Non selezionato: il filtro di selezione salta questa categoria. Modificate il filtro nella barra di stato.",
- "cmd_noeffect.skip_pinned": "Non selezionato: l'elemento è bloccato con puntina. Consentite la selezione dei bloccati nella barra di stato."
+ "cmd_noeffect.skip_pinned": "Non selezionato: l'elemento è bloccato con puntina. Consentite la selezione dei bloccati nella barra di stato.",
+ "cmd_noeffect.wall_of_level": "Questo muro appartiene al livello {level}: fare di nuovo clic per aprire quel livello"
 }

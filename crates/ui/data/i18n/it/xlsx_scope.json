@@ -17,7 +17,7 @@
  "xlsx_scope.cat_grids": "griglie",
  "xlsx_scope.nothing_selected": "Non c'è nulla di selezionato: seleziona prima gli elementi o scegli un altro ambito.",
  "xlsx_scope.no_categories": "Seleziona almeno una categoria.",
- "xlsx_scope.no_level": "Livello attivo non trovato.",
+ "xlsx_scope.no_level": "Livello attivo non trovato. Scegliere un livello ed esportare di nuovo.",
  "xlsx_scope.export": "Esporta",
  "xlsx_scope.preview_scope": "Ambito esportato: {scope}. Gli elementi fuori ambito non vengono mai modificati né eliminati."
 }

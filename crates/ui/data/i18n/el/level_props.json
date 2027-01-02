@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Μετριέται έως {name}, το επίπεδο από πάνω.",
  "level_props.level.plan_sheet": "Δημιουργία φύλλου κάτοψης",
  "level_props.level.plan_sheet_tip": "Τοποθετεί την κάτοψη του νέου επιπέδου σε δικό της φύλλο. Μία αναίρεση αφαιρεί και τα δύο.",
+ "level_props.level.copy": "Αντιγραφή όσων βρίσκονται στο {name}",
  "level_props.sheets.pick": "Επιλέξτε τουλάχιστον ένα επίπεδο"
 }

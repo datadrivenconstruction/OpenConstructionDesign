@@ -191,5 +191,7 @@
  "view_props.template_tip": "Szablon steruje niektórymi właściwościami: wyświetlają się jako „(szablon)” i zmienia się je w szablonie",
  "view_props.by_template": "{value} (szablon)",
  "view_props.refused": "Nie zmieniono właściwości widoku: {why}",
- "view_gfx.cat.group": "Grupy"
+ "view_gfx.cat.group": "Grupy",
+ "view_gfx.tpl.save_first": "Najpierw zapisz szablon: ma niezapisane zmiany.",
+ "view_gfx.tpl.applied_locked": "Zastosowano. Widoki, w których pozostały ustawienia zablokowane przez powiązany szablon: {n}."
 }

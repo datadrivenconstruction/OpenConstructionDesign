@@ -11,5 +11,6 @@
  "text_style.bad_number": "请输入 {min} 到 {max} 之间的数字",
  "text_style.tip.next_ring": "闭合此轮廓，并在同一区域内开始另一个轮廓",
  "text_style.tip.edit_text": "就地编辑文字",
- "text_style.tip.add_leader": "为此文字添加引线"
+ "text_style.tip.add_leader": "为此文字添加引线",
+ "text_style.tip.drop_leader": "从此文字删除一条引线"
 }

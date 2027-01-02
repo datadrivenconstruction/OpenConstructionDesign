@@ -127,7 +127,7 @@
  "xlw.offer_export": "Выгрузить в таблицу XLSX…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "Открывать книгу после выгрузки",
- "xlw.scope_not_extended": "Применено, но новые строки не добавлены в область выбора.",
+ "xlw.scope_not_extended": "Применено, но новые строки не добавлены в область выбора. Добавьте их в выборку и экспортируйте снова.",
  "xlw.new_rows_not_in_book": "Новые строки ({n}) не добавлены в книгу, выгрузите её заново.",
  "xl.msg.row_already_created_as_x_export_again": "строка уже создана как {}, выгрузите книгу заново",
  "xlw.applied_not_refreshed": "Применено, но вид не обновился:",

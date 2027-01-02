@@ -1,7 +1,7 @@
 {
  "ai.settings.num_bad": "No es un número. Escríbalo como 0.5.",
  "ai.settings.num_comma": "Use el punto como separador decimal, por ejemplo 0.5.",
- "ai.settings.num_negative": "El número no puede ser negativo.",
+ "ai.settings.num_negative": "El número no puede ser negativo. Escriba cero o más.",
  "ai.settings.unit_money": "moneda",
  "ai.settings.unit_tokens": "tokens",
  "ai.settings.unit_secs": "segundos",

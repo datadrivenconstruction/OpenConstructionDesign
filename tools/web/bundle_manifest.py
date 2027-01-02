@@ -273,6 +273,9 @@ def site_problems(app):
             same = False
         if not same:
             out.append(f"{rel}: does not unpack to its file")
+    page = app / "index.html"
+    if page.is_file() and 'const V = "__VERSION__"' in page.read_text(encoding="utf-8"):
+        out.append("index.html: asks for its files without a version, an update would mix two builds")
     if not (app / ".htaccess").is_file():
         out.append(".htaccess: missing")
     return out
@@ -393,7 +396,7 @@ def served_conflicts(app, listing):
 
 def entry_text(version):
     """ddc-editor.js: entry.js with its version and device.js written in, so a host needs no further file."""
-    text, line = (HERE / "entry.js").read_text(encoding="utf-8"), 'import { lookOnly, lookOnlyNote } from "./device.js";\n'
+    text, line = (HERE / "entry.js").read_text(encoding="utf-8"), 'import { attachTouch, lookOnly, lookOnlyNote } from "./device.js";\n'
     if text.count(line) != 1:
         raise ValueError("entry.js does not import device.js in the expected line")
     return text.replace(line, (HERE / "device.js").read_text(encoding="utf-8")).replace("__VERSION__", version)

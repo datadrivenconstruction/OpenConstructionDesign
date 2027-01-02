@@ -98,6 +98,7 @@ pub(super) fn card(ctx: &egui::Context, path: &Path, ru: bool) -> Option<Click> 
     kit::Dialog::new("xlsx_foreign_book", crate::tr_str(ru, "xlsx_project.title"), kit::DialogSize::Form)
         .id(egui::Id::new("xlsx_foreign_book"))
         .open(&mut open)
+        .esc_leaves_any_field()
         .show(ctx, |ui| {
             ui.add(egui::Label::new(body(path, ru)).wrap());
             ui.add_space(ddc_ui::theme::space::MD);

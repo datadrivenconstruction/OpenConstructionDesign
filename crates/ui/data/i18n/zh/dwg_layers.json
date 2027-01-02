@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "第 {row} 行：没有图纸内容 {part}",
  "dwg_layers.err.value": "{part}：无法读取名称、颜色或线宽",
  "cmd.view.dwg_layers": "DWG 图层…",
- "cmd.view.dwg_layers.desc": "为 DWG 图形的每个部分设置图层名称和线宽。"
+ "cmd.view.dwg_layers.desc": "为 DWG 图形的每个部分设置图层名称和线宽。",
+ "dwg_layers.by_category": "按类别",
+ "dwg_layers.by_category_note": "名称留空时保留图纸部分的图层。灰色填充在此保留自身深浅。",
+ "dwg_layers.col.category": "类别",
+ "dwg_layers.band.cut": "{category}，剖切",
+ "dwg_layers.band.view": "{category}，可见",
+ "dwg_layers.presets": "现成表格：",
+ "dwg_layers.preset.category": "按类别",
+ "dwg_layers.preset.weight": "按线宽",
+ "dwg_layers.links_left": "链接模型不会写入 DWG，既不作为几何，也不作为参照：{names}"
 }

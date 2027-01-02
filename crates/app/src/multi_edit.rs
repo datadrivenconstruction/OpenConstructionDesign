@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Edits of many selected elements at once (multi panel, paste parameters, quick HUD, query,
 //! AI): the same opening checks as one element, one undo step and exact counts in one line.
-use crate::editor::Editor;
+use crate::editor::{Editor, Sel};
 use crate::opening_tool::PlaceError;
 use crate::status::Severity;
 use ddc_model::Edit;
@@ -28,7 +28,8 @@ pub fn screen_openings(ed: &Editor, edits: Vec<Edit>) -> (Vec<Edit>, Vec<(i64, P
         return (edits, vec![]);
     }
     let fit = crate::fit_check::Fit::load(&ed.model)
-        .unwrap_or_else(|_| crate::fit_check::Fit::of_editor(ed));
+        .unwrap_or_else(|_| crate::fit_check::Fit::of_editor(ed))
+        .ask(&ed.model, &edits);
     let refused = crate::fit_check::screen(&fit, &edits);
     let out: std::collections::HashSet<usize> = refused.iter().map(|r| r.index).collect();
     let kept = edits
@@ -74,6 +75,8 @@ pub fn apply(
     };
     let (why, why_walls) = (why_of(false), why_of(true));
     let (sev, msg) = counts_text_with(&c, done_key, why.as_deref(), why_walls.as_deref());
+    let left = refused.iter().map(|(id, e)| if is_wall(e) { Sel::Wall(*id) } else { Sel::Opening(*id) });
+    crate::show_subject::offer(&left.collect::<Vec<_>>());
     ed.say(sev, msg);
     Ok(c)
 }

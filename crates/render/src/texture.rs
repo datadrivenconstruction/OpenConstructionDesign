@@ -167,7 +167,7 @@ pub const TAG_LAYER_SHIFT: u32 = 16;
 
 /// A plain palette tag may carry a layer; flag tags (lines, colour, section fill) and glass do not.
 pub fn takes_layer(tag: u32) -> bool {
-    tag & 0xF0FF_0000 == 0 && tag != crate::scene::TAG_GLASS
+    tag & 0xF0FF_0000 == 0 && tag & !crate::renderer::CAT_MASK != crate::scene::TAG_GLASS
 }
 
 /// The tag with texture layer `layer` (0-based); unchanged where a layer cannot be carried.

@@ -333,7 +333,7 @@ fn rules_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
         .collect();
     let refs: Vec<&str> = names.iter().map(String::as_str).collect();
     ui.horizontal_wrapped(|ui| {
-        widgets::dropdown(ui, &th, "gen_rules.group", &mut w.group, &refs, Some(200.0));
+        ddc_ui::widgets::field::in_row_named(&cat.t("scope.group"), || widgets::dropdown(ui, &th, "gen_rules.group", &mut w.group, &refs, Some(200.0)));
         ui.add_space(space::SM);
         widgets::toggle(ui, &th, &mut w.changed, &cat.t("gen.changed_only"));
     });
@@ -399,7 +399,7 @@ fn rule_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, w: &mut Win, r: &RuleRow, cat
                 let opts: Vec<&str> = d.options.iter().map(String::as_str).collect();
                 let was = (x.max(0.0) as usize).min(opts.len() - 1);
                 let mut i = was;
-                widgets::dropdown(ui, th, ("gen_rules.opt", id), &mut i, &opts, Some(200.0));
+                ddc_ui::widgets::field::in_row_named(&title, || widgets::dropdown(ui, th, ("gen_rules.opt", id), &mut i, &opts, Some(200.0)));
                 if i != was {
                     e.value = Some(i as f64);
                 }
@@ -429,7 +429,7 @@ fn rule_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, w: &mut Win, r: &RuleRow, cat
                 let was = Tier::ALL.iter().position(|x| *x == e.tier.unwrap_or(t)).unwrap_or(0);
                 let mut i = was;
                 ui.horizontal(|ui| {
-                    widgets::dropdown(ui, th, ("gen_rules.tier", id), &mut i, &refs, Some(140.0));
+                    ddc_ui::widgets::field::in_row_named(&cat.t("gen.weight"), || widgets::dropdown(ui, th, ("gen_rules.tier", id), &mut i, &refs, Some(140.0)));
                     if i != was {
                         e.tier = Some(Tier::ALL[i]);
                     }

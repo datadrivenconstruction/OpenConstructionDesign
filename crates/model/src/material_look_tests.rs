@@ -126,6 +126,24 @@ fn colour_words_and_rows_set_the_colour() {
 }
 
 #[test]
+fn bare_metals_are_told_apart_by_their_tone() {
+    let light = |n: &str| {
+        let r = resolve(n, None).unwrap_or_else(|| panic!("{n} has no look"));
+        assert!(r.metallic > 0.5, "{n}");
+        (f64::from(r.rgb >> 16) * 0.3 + f64::from((r.rgb >> 8) & 255) * 0.59 + f64::from(r.rgb & 255) * 0.11, r.rgb)
+    };
+    let row = ["Cast Iron", "Steel", "Galvanised Steel", "Polished chrome"].map(|n| light(n).0);
+    assert!(row[0] > 80.0 && row.windows(2).all(|w| w[1] - w[0] > 20.0), "{row:?}");
+    let all: std::collections::BTreeSet<u32> =
+        ["Copper", "Brass", "Bronze", "Zinc plated steel", "Stainless steel", "Steel"].map(|n| light(n).1).into();
+    assert_eq!(all.len(), 6);
+    assert_eq!(light("Galvanized steel"), light("Galvanised Steel"));
+    // a colour given by the person or by the name still wins
+    assert_eq!(resolve("Galvanised Steel", Some(0x123456)).unwrap().rgb, 0x123456);
+    assert_eq!(resolve("Galvanised Steel White", None).unwrap().rgb, 0xF0F0EC);
+}
+
+#[test]
 fn defaults_by_kind_and_by_name_hint_resolve_to_their_class() {
     assert_eq!(default_material("column", ""), "Steel");
     assert_eq!(default_material("brace", ""), "Steel");

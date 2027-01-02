@@ -16,7 +16,8 @@ use ddc_model::Model;
 use rust_xlsxwriter::Workbook;
 
 pub(crate) const MEASURES: &str = "Measures";
-const HEAD: [&str; 9] = ["id", "view", "kind", "value", "unit", "state", "reason", "label", "follows"];
+const HEAD: [&str; 10] =
+    ["id", "view", "kind", "value", "unit", "state", "reason", "label", "follows", "generation"];
 
 /// One row of the sheet.
 #[derive(Clone, Debug, PartialEq)]
@@ -31,16 +32,23 @@ pub struct MeasureRow {
     pub label: String,
     /// False when the number does not move with the elements.
     pub follows: bool,
+    /// Which measurement has held this number; None in a book of an older version.
+    pub generation: Option<i64>,
+}
+
+/// The row speaks of the measurement that has its number now, not of a deleted one before it.
+fn same_holder(book: &MeasureRow, now: &MeasureRow) -> bool {
+    book.id == now.id && now.generation == Some(book.generation.unwrap_or(0))
 }
 
 /// The rows the model would export now.
 pub fn rows(model: &Model) -> Result<Vec<MeasureRow>, String> {
     let all = model.all_measures().map_err(|e| e.to_string())?;
-    Ok(all
-        .iter()
+    all.iter()
         .map(|i| {
             let (v, state, reason) = i.value.parts();
-            MeasureRow {
+            let generation = model.id_generation("measure", i.id).map_err(|e| e.to_string())?;
+            Ok(MeasureRow {
                 id: i.id,
                 view: i.spec.view_code(),
                 kind: i.spec.kind.code().to_string(),
@@ -51,9 +59,10 @@ pub fn rows(model: &Model) -> Result<Vec<MeasureRow>, String> {
                 reason,
                 label: i.spec.label.clone(),
                 follows: i.spec.follows(),
-            }
+                generation: Some(generation),
+            })
         })
-        .collect())
+        .collect()
 }
 
 /// Adds the sheet to the book; nothing when there are no measurements.
@@ -81,6 +90,7 @@ pub(crate) fn write(wb: &mut Workbook, model: &Model) -> Result<(), String> {
         ws.write_string(row, 6, &r.reason).map_err(e)?;
         ws.write_string(row, 7, &r.label).map_err(e)?;
         ws.write_string(row, 8, if r.follows { "yes" } else { "no" }).map_err(e)?;
+        ws.write_number(row, 9, r.generation.unwrap_or(0) as f64).map_err(e)?;
     }
     Ok(())
 }
@@ -133,6 +143,7 @@ pub fn read(path: &Path) -> Result<Vec<MeasureRow>, String> {
             reason: get("reason"),
             label: get("label"),
             follows: get("follows") != "no",
+            generation: get("generation").parse().ok(),
         });
     }
     Ok(out)
@@ -146,7 +157,7 @@ pub fn import_apply(model: &mut Model, path: &Path) -> Result<Vec<String>, Strin
     let book = read(path)?;
     let mut out = vec![];
     for b in book {
-        let Some(n) = rows(model)?.into_iter().find(|n| n.id == b.id) else {
+        let Some(n) = rows(model)?.into_iter().find(|n| same_holder(&b, n)) else {
             out.push(format!("Measures id {}: no such measurement", b.id));
             continue;
         };
@@ -173,7 +184,7 @@ pub fn import_report(model: &Model, path: &Path) -> Result<Vec<String>, String> 
     let now = rows(model)?;
     let mut out = vec![];
     for b in book {
-        match now.iter().find(|n| n.id == b.id) {
+        match now.iter().find(|n| same_holder(&b, n)) {
             None => out.push(format!("Measures id {}: no such measurement", b.id)),
             Some(n) => {
                 if let (Some(x), Some(y)) = (b.value, n.value) {
@@ -304,6 +315,47 @@ mod tests {
         let rep = import_report(&m, &p).unwrap();
         assert_eq!(rep.len(), 1, "{rep:?}");
         assert!(rep[0].contains("differs"));
+        let _ = ddc_model::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn a_row_of_a_deleted_measurement_does_not_drive_the_one_with_its_number() {
+        let (mut m, w) = model();
+        let id = rows(&m).unwrap()[1].id;
+        let p = tmp("twin");
+        let face = |w: i64| A::Dim(DimRef::WallEnd { wall: w, face: 1, end: 0 });
+        let again = |m: &mut Model| {
+            let s = MeasureSpec {
+                kind: MeasureKind::Clear,
+                view: ViewKey::Plan(m.sql().query_row("SELECT id FROM level LIMIT 1", [], |r| r.get(0)).unwrap()),
+                pins: m.measure_pins(&[face(w[0]), face(w[1])]).unwrap(),
+                label: "y".into(),
+            };
+            let new = m.add_measure(&s).unwrap();
+            m.set_measure_driving(new, true).unwrap();
+            new
+        };
+        crate::xlsx::export_xlsx(&m, &p).unwrap();
+        let mut old = read(&p).unwrap()[1].clone();
+        m.delete_measure(id).unwrap();
+        assert_eq!(again(&mut m), id, "the number is given out again");
+        old.value = Some(4.6);
+        assert!(!same_holder(&old, &rows(&m).unwrap()[1]));
+        let mut wb = Workbook::new();
+        let ws = wb.add_worksheet();
+        ws.set_name(MEASURES).unwrap();
+        for (c, h) in HEAD.iter().enumerate() {
+            ws.write_string(0, c as u16, *h).unwrap();
+        }
+        ws.write_number(1, 0, id as f64).unwrap();
+        ws.write_number(1, 3, 4.6).unwrap();
+        ws.write_number(1, 9, old.generation.unwrap() as f64).unwrap();
+        wb.save(&p).unwrap();
+        let steps = m.journal_len().unwrap();
+        let rep = import_apply(&mut m, &p).unwrap();
+        assert_eq!(rep.len(), 1, "{rep:?}");
+        assert!(rep[0].contains("no such measurement"), "{rep:?}");
+        assert_eq!(m.journal_len().unwrap(), steps);
         let _ = ddc_model::fs::remove_file(&p);
     }
 

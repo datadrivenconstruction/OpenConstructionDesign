@@ -92,3 +92,19 @@ fn ai_linear_dimensions_match_a_chain_of_the_dimension_tool() {
     });
     assert_eq!(ai, manual);
 }
+
+#[test]
+fn an_ai_dimension_along_a_slanted_wall_reads_its_length() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    // 6 m at 30 degrees: the x projection would read 5.196
+    let end = (6.0 * 30.0_f64.to_radians().cos(), 3.0);
+    crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), end)]);
+    let id = ed.walls[0].id;
+    let mut r = PureRun::of_editor(&ed, "acr_dim");
+    let refs = json!([{"wall": wall(id), "end": "start"}, {"wall": wall(id), "end": "end"}]);
+    let o = r.call("add_dims", &json!({"title": "t", "mode": "linear", "refs": refs, "at": [0.0, 4.0]}));
+    assert!(!o.is_error, "{}", o.text);
+    r.apply(&mut ed, &ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
+    let d = ed.model.dims(ed.level).unwrap().remove(0);
+    assert!((d.geom.value() - 6.0).abs() < 1e-6, "{}", d.geom.value());
+}

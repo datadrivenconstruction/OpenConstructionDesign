@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Бирдей аралык",
  "curtain_edit.cwe.line_v": "Тик сызык кошуу",
  "curtain_edit.cwe.line_h": "Туурасынан сызык кошуу",
+ "curtain_edit.cwe.locked": "Сызык кулпуланган, жылдыруу үчүн кулпусун ачыңыз",
  "curtain_edit.cwe.line_hint": "Сызык кошуу үчүн панелди, өчүрүү үчүн сызыкты басыңыз",
  "curtain_edit.cwe.segment": "Сегмент: {dir} сызык {line} · {idx}",
  "curtain_edit.cwe.dir.v": "верт.",
@@ -41,9 +42,9 @@
  "curtain_edit.cwe.no_segment": "{seg} сегменти жок",
  "curtain_edit.cwe.grid_line": "{at} жердеги тор сызыгы дубалдан сыртта же башка сызыкты кайталайт",
  "curtain_edit.cwe.line_border": "{line} сызыгы четки же жок",
- "curtain_edit.cwe.line_move": "{line} сызыгын {at} жерге жылдырууга болбойт",
+ "curtain_edit.cwe.line_move": "{line} сызыгын {at} жерге жылдырууга болбойт. Коңшу сызыктардын ортосунан орун тандаңыз.",
  "curtain_edit.cwe.tilt": "Эңкейиш ±60° ичинде болушу керек",
- "curtain_edit.cwe.border_remove": "Четки сегменттерди алып салууга болбойт",
+ "curtain_edit.cwe.border_remove": "Четки сегменттерди алып салууга болбойт. Ички кесиндини тандаңыз.",
  "curtain_edit.cwe.segment_present": "{seg} сегменти мурунтан эле бар",
  "curtain_edit.cwe.no_line": "{line} сызыгы жок",
  "curtain_edit.cwe.not_adjacent": "Уячалар коңшу эмес",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Эшик панели дубалдын ылдыйкы чегине жетиши керек",
  "curtain_edit.cw.frame_default": "Демейки (алюминий)",
  "curtain_edit.cw.frame_material": "Алкак материалы",
- "curtain_edit.cw.frame_material_hint": "Тик тирөөчтөрдүн, ригелдердин жана алкактын материалы; Демейки алюминийди көрсөтөт"
+ "curtain_edit.cw.frame_material_hint": "Тик тирөөчтөрдүн, ригелдердин жана алкактын материалы; Демейки алюминийди көрсөтөт",
+ "curtain_edit.cw.regrid": "Кол менен түзөтүлгөн тор сызыктары алмаштырылды ({what}); алынып салынган кол менен өзгөртүүлөр: {n}"
 }

@@ -103,6 +103,13 @@ pub const QUIET: &[Quiet] = &[
     },
     Quiet {
         source: Source {
+            view: |a| a.ed.weigh_job.view(),
+            cancel: |a| a.ed.weigh_job.cancel(),
+        },
+        open: |_| {},
+    },
+    Quiet {
+        source: Source {
             view: |_| crate::schedule::linked::view(),
             cancel: |_| crate::schedule::linked::stop(),
         },

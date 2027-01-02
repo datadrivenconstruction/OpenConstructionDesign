@@ -158,8 +158,10 @@ impl Model {
         check(s)?;
         self.op("view_def_add", |db| {
             let id = insert(db, s)?;
+            // a project may still hold the settings of a view deleted earlier under this id
+            let left = crate::view_gfx::drop_view(db, Inv::default(), crate::phases::ViewKey::Section(id))?;
             let steps = crate::section_steps::write(db, id, &s.steps)?;
-            Ok((id, id, Inv::default().delete("view_def", "id", id).then(steps)))
+            Ok((id, id, Inv::default().delete("view_def", "id", id).then(steps).then(left)))
         })
     }
 
@@ -206,6 +208,7 @@ impl Model {
             let inv = crate::annot_text::drop_view(db, inv, crate::AnnoView::Section(id))?;
             let inv = crate::annot::drop_section_tags(db, inv, id)?;
             let inv = crate::drawq::drop_crops(db, inv, crate::phases::ViewKey::Section(id))?;
+            let inv = crate::view_gfx::drop_view(db, inv, crate::phases::ViewKey::Section(id))?;
             let inv = inv.then(crate::section_steps::write(db, id, &[])?);
             // the view's viewports on sheets are removed with it
             let inv = inv.then(crate::sheets::drop_viewports(db, "view_def", id)?);
@@ -254,6 +257,7 @@ impl Model {
             let mut inv = Inv::default();
             for s in &specs {
                 let id = insert(db, s)?;
+                inv = crate::view_gfx::drop_view(db, inv, crate::phases::ViewKey::Section(id))?;
                 inv = inv.then(Inv::default().delete("view_def", "id", id));
                 ids.push(id);
             }
@@ -333,6 +337,7 @@ pub(crate) struct Stock {
     /// Frames, leaves and panes in leaning walls.
     infill: Vec<(&'static str, i64, String, ddc_geom::mesh::Mesh)>,
     site: std::collections::HashSet<(&'static str, i64)>,
+    front: std::sync::OnceLock<front::Front>,
 }
 
 /// Components at one detail level and the scene prisms drawn beside them; None: all of them.
@@ -385,6 +390,7 @@ impl Stock {
                 structural: self.bodies.structural.iter().filter(|b| has(b.0, b.1)).cloned().collect(),
             },
             site: self.site.iter().filter(|s| has(s.0, s.1)).copied().collect(),
+            front: Default::default(),
         }
     }
 }
@@ -404,6 +410,7 @@ impl Model {
                 solids: crate::solids::view_meshes(&self.db)?,
                 bodies: self.view_bodies()?,
                 site: self.site_elements()?,
+                front: Default::default(),
             })
         }))
     }
@@ -458,7 +465,7 @@ impl Model {
         let mut bulk = crate::mass::Bulk::many();
         let mut own = self.cut_elements()?;
         // a prism cannot lean: such a wall is drawn from its body
-        for id in crate::walls::leaning_ids(&self.db)? {
+        for id in crate::walls::leaning_ids(&self.db, i64::MIN, i64::MAX)? {
             if !own.iter().any(|(k, i)| k == "wall" && *i == id) {
                 own.push(("wall".into(), id));
             }
@@ -755,6 +762,58 @@ impl Model {
         Ok(v)
     }
 
+    /// Curtain panels hidden by hand in the saved view of `spec`: (wall, cell).
+    fn hidden_panels(&self, spec: &SectionSpec) -> Result<std::collections::BTreeSet<(i64, usize)>, Error> {
+        let Some(v) = self.saved_view(spec)? else { return Ok(Default::default()) };
+        let rows = self.view_hidden(v)?.into_iter();
+        Ok(rows.filter_map(|(t, wall)| Some((wall, t.strip_prefix("panel.")?.parse().ok()?))).collect())
+    }
+
+    /// Indices of the prisms that stay: a wall's panel prisms follow its cells in order, past the
+    /// cells the scene leaves out; its mullions are named apart.
+    fn without_panels(
+        &self,
+        meta: &[(i64, String, &'static str)],
+        gone: &std::collections::BTreeSet<(i64, usize)>,
+    ) -> Result<Vec<usize>, Error> {
+        let mut cells = std::collections::HashMap::new();
+        let mut gone = gone.clone();
+        for wall in gone.clone().iter().map(|g| g.0).collect::<std::collections::BTreeSet<_>>() {
+            let l = self.curtain_layout(wall)?;
+            // a merged door is one body: hidden by any of its cells
+            for g in &l.merged {
+                if g.iter().any(|&k| gone.contains(&(wall, k))) {
+                    gone.insert((wall, g[0]));
+                }
+            }
+            let (whole, taken, _) = bodies(&l);
+            let drawn: Vec<usize> = l
+                .layout
+                .cells
+                .iter()
+                .enumerate()
+                .filter(|(k, c)| !taken.contains(k) && {
+                    let c = whole.get(k).unwrap_or(c);
+                    let along = v2(c.corners[1].x - c.corners[0].x, c.corners[1].y - c.corners[0].y);
+                    l.panels.get(*k).map(|p| p.kind).unwrap_or_default() != PanelKind::Empty
+                        && along.len() > 1e-9
+                        && c.net_area > 1e-9
+                })
+                .map(|(k, _)| k)
+                .collect();
+            cells.insert(wall, drawn.into_iter());
+        }
+        let mut keep = vec![];
+        for (i, m) in meta.iter().enumerate() {
+            let panel = m.2 == "curtain_wall" && m.1 != "Mullion";
+            let cell = if panel { cells.get_mut(&m.0).and_then(Iterator::next) } else { None };
+            if cell.is_none_or(|k| !gone.contains(&(m.0, k))) {
+                keep.push(i);
+            }
+        }
+        Ok(keep)
+    }
+
     /// The saved view of that kind and name.
     fn saved_view(&self, spec: &SectionSpec) -> Result<Option<crate::phases::ViewKey>, Error> {
         let saved: Option<i64> = self
@@ -775,6 +834,8 @@ impl Model {
             let SectionSpec { kind, name: _, a, b, depth, far_clip, steps } = spec;
             format!("{kind:?} {a:?} {b:?} {depth:?} {far_clip} {steps:?} {lod:?} {grids:?}")
         };
+        let gone = self.hidden_panels(spec)?;
+        let key = || format!("{} {gone:?}", key());
         self.kept_view(crate::changes::Drawn::Bodies, key, || {
             let straight = |s: &SectionSpec, g: &[GridAxis]| self.section_view_within(s, g, crate::mesh_edit::VIEW_TRIS, lod);
             match spec.steps.is_empty() {
@@ -840,10 +901,25 @@ impl Model {
             }
             None => &all,
         };
-        let Stock { sc, stairs, plants, comps: _, stored, solids, bodies: vb, infill, site } = stock;
+        let Stock { sc, stairs, plants, comps: _, stored, solids, bodies: vb, infill, site, front: _ } = stock;
         let Comps { bodies: comps, rest, filled } = self.view_comps(stock, lod);
         let infill: Vec<_> = infill.iter().filter(|b| !filled.contains(&b.1)).collect();
         let (prisms, arcs, meta) = rest.as_ref().map_or((&sc.prisms, &sc.arcs, &sc.meta), |d| (&d.prisms, &d.arcs, &d.meta));
+        // a panel hidden by hand in this view is neither drawn nor hides what stands behind it
+        let gone = self.hidden_panels(spec)?;
+        let without;
+        let (prisms, arcs, meta) = match gone.is_empty() {
+            true => (prisms, arcs, meta),
+            false => {
+                let keep = self.without_panels(meta, &gone)?;
+                without = Drawn {
+                    prisms: keep.iter().map(|&k| prisms[k].clone()).collect(),
+                    arcs: keep.iter().filter_map(|&k| arcs.get(k).cloned()).collect(),
+                    meta: keep.iter().map(|&k| meta[k].clone()).collect(),
+                };
+                (&without.prisms, &without.arcs, &without.meta)
+            }
+        };
         let (a, b) = (v2(spec.a.0, spec.a.1), v2(spec.b.0, spec.b.1));
         let u = (b - a) * (1.0 / (b - a).len());
         let is_cut = spec.kind == ViewKind::Section;
@@ -1025,6 +1101,15 @@ impl Model {
         let (rp, rpts) = if only.is_some() { (vec![], vec![]) } else { self.rebar_section_prims(a, u, fr.far, is_cut)? };
         rpts.into_iter().for_each(&mut grow);
         prims.extend(rp);
+        if is_cut && only.is_none() {
+            for p in self.unbuilt_cuts(a, u)? {
+                if let ViewPrim::Edge { a, b, .. } = &p {
+                    grow(v2(a.0, a.1));
+                    grow(v2(b.0, b.1));
+                }
+                prims.push(p);
+            }
+        }
         if is_cut {
             for r in &sc.rooms {
                 let iv = section::line_intervals(&r.rings, a, u);
@@ -1415,6 +1500,69 @@ fn zfn_at(f: &Zfn, p: V2) -> f64 {
     f.z + f.grad.dot(p - f.o) + h
 }
 
+type Bodies = (
+    std::collections::BTreeMap<usize, ddc_geom::curtain::Cell>,
+    std::collections::BTreeSet<usize>,
+    std::collections::BTreeMap<usize, Prism>,
+);
+
+/// [`crate::CurtainLayout::joined`], and the stepped body of each merged panel that is no
+/// rectangle, by its first cell.
+fn bodies(l: &crate::CurtainLayout) -> Bodies {
+    let (whole, mut taken) = l.joined();
+    let mut steps = std::collections::BTreeMap::new();
+    for g in l.merged.iter().filter(|g| !whole.contains_key(&g[0])) {
+        let cells: Vec<_> = g.iter().map(|&k| &l.layout.cells[k]).collect();
+        if let Some(p) = stepped(&cells) {
+            steps.insert(g[0], p);
+            taken.extend(g[1..].iter().copied());
+        }
+    }
+    (whole, taken, steps)
+}
+
+/// One prism over rectangular cells of one straight face whose columns have no gap (an L or a T):
+/// its bottom and top step from column to column. None for any other shape.
+fn stepped(cells: &[&ddc_geom::curtain::Cell]) -> Option<Prism> {
+    const GAP: f64 = 1e-6;
+    let xy = |p: ddc_geom::V3| v2(p.x, p.y);
+    let first = cells.first()?;
+    let p0 = xy(first.corners[0]);
+    let along = xy(first.corners[1]) - p0;
+    let d = (along.len() > 1e-9).then(|| along * (1.0 / along.len()))?;
+    let n = v2(-d.y, d.x);
+    let mut columns = std::collections::BTreeMap::<usize, (f64, f64, Vec<(f64, f64)>)>::new();
+    for c in cells {
+        let rect = (c.net_area - (c.net[1] - c.net[0]).len() * (c.net[3] - c.net[0]).len()).abs() <= 1e-12;
+        if !rect || c.net.iter().any(|&p| n.dot(xy(p) - p0).abs() > GAP) {
+            return None;
+        }
+        let (x0, x1) = ((xy(c.net[0]) - p0).dot(d), (xy(c.net[1]) - p0).dot(d));
+        columns.entry(c.i).or_insert((x0, x1, vec![])).2.push((c.net[0].z, c.net[3].z));
+    }
+    let (mut bottom, mut top) = (Vec::<(f64, f64)>::new(), Vec::<(f64, f64)>::new());
+    let mut last: Option<(f64, f64, f64)> = None;
+    for (x0, x1, mut z) in columns.into_values() {
+        z.sort_by(|a, b| a.0.total_cmp(&b.0));
+        if z.windows(2).any(|w| w[1].0 > w[0].1 + GAP) {
+            return None;
+        }
+        let (lo, hi) = (z[0].0, z.iter().fold(z[0].1, |h, s| h.max(s.1)));
+        let from = match last {
+            Some((end, a, b)) if x0 > end + GAP || lo >= b - GAP || hi <= a + GAP => return None,
+            Some((end, ..)) => end,
+            None => x0,
+        };
+        bottom.extend([(from, lo), (x1, lo)]);
+        top.extend([(from, hi), (x1, hi)]);
+        last = Some((x1, lo, hi));
+    }
+    let ends = (bottom.first()?.0, bottom.last()?.0);
+    let z = |prof| Zfn { o: p0, z: 0.0, grad: v2(0.0, 0.0), dir: d, prof };
+    let h = PANEL_T / 2.0;
+    Some(Prism { rings: vec![quad(p0, d, n, ends, (-h, h))], bottom: z(bottom), top: z(top), voids: vec![] })
+}
+
 fn boxp(r: Vec<V2>, z0: f64, z1: f64) -> Prism {
     Prism {
         rings: vec![r],
@@ -1749,7 +1897,13 @@ impl Model {
         };
         for id in cws {
             let l = self.curtain_layout(id)?;
+            // a merged panel is one body
+            let (whole, taken, mut steps) = bodies(&l);
             for (k, c) in l.layout.cells.iter().enumerate() {
+                if taken.contains(&k) {
+                    continue;
+                }
+                let c = whole.get(&k).unwrap_or(c);
                 let kind = l.panels.get(k).map(|p| p.kind).unwrap_or_default();
                 let mat = match kind {
                     PanelKind::Empty => continue,
@@ -1757,6 +1911,10 @@ impl Model {
                     PanelKind::Door => "Door",
                     PanelKind::Glazed | PanelKind::Window => "Glass",
                 };
+                if let Some(p) = steps.remove(&k) {
+                    push(p, id, mat, &mut prisms, "curtain_wall");
+                    continue;
+                }
                 let (p0, p1) = (
                     v2(c.corners[0].x, c.corners[0].y),
                     v2(c.corners[1].x, c.corners[1].y),
@@ -1917,6 +2075,7 @@ impl Model {
 }
 
 mod axon;
+mod front;
 
 #[cfg(test)]
 pub(crate) mod tests;

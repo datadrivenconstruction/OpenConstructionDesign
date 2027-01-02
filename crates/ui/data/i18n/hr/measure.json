@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "Lanac točaka",
  "measure.orphan": "Izgubljena referenca",
  "measure.not_planar": "Plohe nisu paralelne",
- "measure.unsupported": "Ovo se ne može izmjeriti",
+ "measure.unsupported": "Ovo se ne može izmjeriti. Odaberite drugi element.",
  "cmd.ann.measure_distance": "Izmjeri udaljenost",
  "cmd.ann.measure_gap": "Izmjeri razmak između ploha",
  "cmd.ann.measure_angle": "Izmjeri kut",

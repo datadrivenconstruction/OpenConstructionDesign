@@ -10,6 +10,7 @@ mod e2e_ai_common;
 #[path = "../e2e_common/mod.rs"]
 mod e2e_common;
 
+mod e2e_ai_brief;
 mod e2e_ai_data;
 mod e2e_ai_digest;
 mod e2e_ai_drawing_set;

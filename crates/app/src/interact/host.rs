@@ -8,6 +8,7 @@ use super::adapter::ViewAdapter;
 use super::scope::Target;
 use crate::editor::{Editor, Wall};
 use crate::grips::Kind;
+use crate::opening_tool::{HostWall, SeenWall};
 use ddc_geom::{v2, v3, V2, V3};
 
 /// Local frame of a straight wall: origin `a` at its base, `u` along, `n` left normal.
@@ -79,8 +80,13 @@ fn enter(f: &Frame, r: &Ray3) -> Option<(f64, Feat, V3)> {
 
 /// First wall the ray enters (ray starting outside every wall).
 pub fn wall_hit(ed: &Editor, r: &Ray3) -> Option<HostHit> {
+    wall_hit_of(ed, r, &|_| true)
+}
+
+/// [`wall_hit`] among the walls `takes` lets through.
+pub fn wall_hit_of(ed: &Editor, r: &Ray3, takes: &dyn Fn(i64) -> bool) -> Option<HostHit> {
     let mut best: Option<(f64, HostHit)> = None;
-    for w in &ed.walls {
+    for w in ed.walls.iter().filter(|w| takes(w.id)) {
         let Some(f) = frame(ed, w) else { continue };
         let Some((t, feat, n)) = enter(&f, r) else { continue };
         if best.as_ref().is_none_or(|b| t < b.0) {
@@ -91,6 +97,199 @@ pub fn wall_hit(ed: &Editor, r: &Ray3) -> Option<HostHit> {
         }
     }
     best.map(|b| b.1)
+}
+
+/// A wall of whatever level, with the model height of that level.
+#[derive(Clone, Debug)]
+pub struct Stand {
+    pub wall: Wall,
+    pub level: i64,
+    pub elevation: f64,
+}
+
+/// The walls of every level for one state of the model.
+pub type Stands = Option<((u64, u64), std::sync::Arc<Vec<Stand>>)>;
+
+fn stands(ed: &Editor) -> std::sync::Arc<Vec<Stand>> {
+    let key = ed.cache_key();
+    let mut memo = ed.stands_memo.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, v)) = memo.as_ref().filter(|m| m.0 == key) {
+        return v.clone();
+    }
+    let mut v = vec![];
+    for (level, _, elevation) in ed.levels() {
+        let walls = ed.walls_on(level).unwrap_or_default();
+        v.extend(walls.into_iter().map(|wall| Stand { wall, level, elevation }));
+    }
+    let v = std::sync::Arc::new(v);
+    *memo = Some((key, v.clone()));
+    v
+}
+
+/// The wall `id`, on whatever level.
+pub fn wall_of(ed: &Editor, id: i64) -> Option<Stand> {
+    if let Some(w) = ed.walls.iter().find(|w| w.id == id) {
+        return Some(Stand { wall: w.clone(), level: ed.level, elevation: ed.elevation });
+    }
+    stands(ed).iter().find(|s| s.wall.id == id).cloned()
+}
+
+/// How far (m) a point drawn on a wall may lie off its plain box: joints, coverings, rounding.
+const OFF_BOX: f64 = 0.05;
+
+/// How far the model point `p` lies off the body of the wall `s`; none: it is not on it.
+fn off_body(ed: &Editor, s: &Stand, p: V3) -> Option<f64> {
+    let q = v2(p.x, p.y);
+    let w = seen_wall(ed, s, vec![]);
+    let top = s.wall.top.iter().flatten().fold(s.wall.height, |h, p| h.max(p.1));
+    let up = (w.z - p.z).max(p.z - w.z - top).max(0.0);
+    let (axis, along) = w.wall.nearest(q);
+    let side = match w.wall.bulge == 0.0 {
+        true => (w.wall.at(along, w.mid) - q).len(),
+        false => (axis - q).len() - w.mid.abs(),
+    };
+    // a corner reaches past the end of the axis by up to half the thickness
+    let side = (side - w.wall.half).max(0.0);
+    (up <= OFF_BOX && side <= OFF_BOX + w.wall.half / 2.0).then_some(side + up)
+}
+
+/// The door at the model point `p`, on whatever level: the height of its threshold and the
+/// direction of its wall there.
+pub fn door_at(ed: &Editor, p: V3) -> Option<(f64, V2)> {
+    let all = stands(ed);
+    all.iter().filter(|s| off_body(ed, s, p).is_some()).find_map(|s| {
+        let w = seen_wall(ed, s, vec![]);
+        let at = w.wall.nearest(v2(p.x, p.y)).1;
+        let door = ed.openings_in(s.wall.id).ok()?.into_iter().find(|o| {
+            o.kind == crate::opening_tool::Kind::Door && (o.along - OFF_BOX..=o.along + o.width + OFF_BOX).contains(&at)
+        })?;
+        let chord = w.wall.flat(door.along, door.width);
+        Some((w.z + door.sill, chord.b - chord.a))
+    })
+}
+
+/// The wall of another level the model point `p` lies on.
+pub fn wall_at(ed: &Editor, p: V3) -> Option<Stand> {
+    let all = stands(ed);
+    let near = all.iter().filter(|s| s.level != ed.level).filter_map(|s| Some((off_body(ed, s, p)?, s)));
+    near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, s)| s.clone())
+}
+
+/// The wall of another level whose door or window holds the model point `p`: its frame, glass,
+/// hardware or the family that fills it.
+pub fn filled_at(ed: &Editor, p: V3) -> Option<Stand> {
+    let s = wall_at(ed, p)?;
+    let w = seen_wall(ed, &s, vec![]);
+    let along = w.wall.nearest(v2(p.x, p.y)).1;
+    let holds = |o: &crate::opening_tool::Placed| {
+        o.kind != crate::opening_tool::Kind::Void
+            && (o.along - OFF_BOX..=o.along + o.width + OFF_BOX).contains(&along)
+            && (o.sill - OFF_BOX..=o.sill + o.height + OFF_BOX).contains(&(p.z - w.z))
+    };
+    ed.openings_in(s.wall.id).ok()?.iter().any(holds).then_some(s)
+}
+
+/// Where the level line `o + t·d` runs inside the wall, seen in plan.
+fn spans(w: &HostWall, o: V2, d: V2) -> Vec<(f64, f64)> {
+    let dot = |a: V2, b: V2| a.x * b.x + a.y * b.y;
+    if let Some(ax) = w.arc() {
+        let c = o - ax.center;
+        let (b, cc) = (dot(c, d), dot(c, c));
+        let mut ts: Vec<f64> = [w.mid - w.half, w.mid + w.half]
+            .into_iter()
+            .filter_map(|off| {
+                let r = ax.radius_at(off);
+                let q = b * b - cc + r * r;
+                (r > 0.0 && q > 0.0).then(|| [-b - q.sqrt(), -b + q.sqrt()])
+            })
+            .flatten()
+            .collect();
+        ts.sort_by(f64::total_cmp);
+        return ts.windows(2).map(|t| (t[0], t[1])).filter(|t| w.reach(o + d * ((t.0 + t.1) / 2.0)).0 <= 0.0).collect();
+    }
+    let (u, n, q) = (w.dir(), w.normal(), o - w.a);
+    let (mut t0, mut t1) = (f64::NEG_INFINITY, f64::INFINITY);
+    for (ax, lo, hi) in [(u, 0.0, (w.b - w.a).len()), (n, w.mid - w.half, w.mid + w.half)] {
+        let (p, v) = (dot(q, ax), dot(d, ax));
+        if v.abs() < 1e-12 {
+            if p < lo || p > hi {
+                return vec![];
+            }
+            continue;
+        }
+        let (a, b) = ((lo - p) / v, (hi - p) / v);
+        (t0, t1) = (t0.max(a.min(b)), t1.min(a.max(b)));
+    }
+    if t0 < t1 { vec![(t0, t1)] } else { vec![] }
+}
+
+/// The wall a section or an elevation shows under the pointer, on whatever level, with its model
+/// point: cut by the plane or the first one behind it, as deep as the view goes. `covered` tells
+/// whether something else stands between a point of the plane and the wall that far along a
+/// direction: then no wall is shown there.
+pub fn in_section(ed: &Editor, p: &Pointer, spec: &ddc_model::SectionSpec, shows: &dyn Fn(i64) -> bool, covered: &dyn Fn(V3, V2, f64) -> bool) -> Option<(V3, Stand)> {
+    let at = p.point()?;
+    let d = v2(p.ray.d.x, p.ray.d.y);
+    let (a, b) = crate::editor::sec::ends(spec);
+    let s = (v2(at.x, at.y) - a).dot((b - a) * (1.0 / (b - a).len().max(1e-9)));
+    // the plane of the leg the pointer is on
+    let legs = ddc_model::section_steps::legs(spec);
+    let off = legs.iter().rfind(|l| s >= l.from).or(legs.first()).map_or(0.0, |l| l.off);
+    let o = v2(at.x, at.y) + d * off;
+    let far = if spec.far_clip { spec.depth } else { f64::INFINITY };
+    let mut best: Option<(f64, i64)> = None;
+    for s in stands(ed).iter() {
+        let z = at.z - s.elevation - s.wall.base_offset;
+        let top = s.wall.top.iter().flatten().fold(s.wall.height, |h, p| h.max(p.1));
+        if !(0.0..=top).contains(&z) || !shows(s.wall.id) {
+            continue;
+        }
+        let seen = spans(&ed.host(&s.wall), o, d).into_iter().filter(|t| t.1 > 0.0).map(|t| t.0.max(0.0));
+        if let Some(t) = seen.min_by(f64::total_cmp).filter(|t| *t <= far && best.is_none_or(|b| *t < b.0)) {
+            best = Some((t, s.wall.id));
+        }
+    }
+    let (t, id) = best?;
+    let unit = d.len();
+    if unit <= 1e-9 || covered(v3(o.x, o.y, at.z), d * (1.0 / unit), t * unit) {
+        return None;
+    }
+    let q = o + d * t;
+    Some((v3(q.x, q.y, at.z), wall_of(ed, id)?))
+}
+
+/// `s` as the opening tool takes it, with the openings it has.
+pub fn seen_wall(ed: &Editor, s: &Stand, openings: Vec<crate::opening_tool::Placed>) -> SeenWall {
+    let wall = ed.host(&s.wall);
+    SeenWall {
+        mid: wall.mid,
+        wall,
+        openings,
+        level: s.level,
+        z: s.elevation + s.wall.base_offset,
+    }
+}
+
+/// The hit of the ray `r` on the wall `s` at its point `p`.
+pub fn hit_on(ed: &Editor, s: &Stand, r: &Ray3, p: V3) -> HostHit {
+    let w = ed.host(&s.wall);
+    let q = v2(p.x, p.y);
+    let axis = w.nearest(q).0;
+    let left = w.normal();
+    let top = s.elevation + s.wall.base_offset + s.wall.height;
+    let (feat, n) = if s.wall.top.is_none() && (p.z - top).abs() < 1e-3 && r.d.z < 0.0 {
+        (Feat::Face, v3(0.0, 0.0, 1.0))
+    } else {
+        let out = match (q - axis).len() {
+            l if w.bulge != 0.0 && l > 1e-6 => (q - axis) * (1.0 / l),
+            _ => left,
+        };
+        let sg = if r.d.x * out.x + r.d.y * out.y > 0.0 { -1.0 } else { 1.0 };
+        let n = out * sg;
+        let side = if n.x * left.x + n.y * left.y < 0.0 { -1 } else { 1 };
+        (Feat::Side(side), v3(n.x, n.y, 0.0))
+    };
+    HostHit { target: Target::Elem(Kind::Wall, s.wall.id), feat, p, n, axis: v3(axis.x, axis.y, p.z) }
 }
 
 /// Plan host: the wall whose axis is nearest within `radius`, the side by the cursor.
@@ -117,7 +316,7 @@ pub fn wall_near(ed: &Editor, p: V2, radius: f64) -> Option<HostHit> {
 /// `p` with the host of its route: the ray in 3D and section, the wall axis in plan. Only a
 /// hosted family looks for a host; other tools keep the work-plane point.
 pub fn attach(ed: &Editor, mut p: Pointer) -> Pointer {
-    if !ed.opening_mode {
+    if !ed.opening_mode || p.seen {
         return p;
     }
     p.host = match p.view {
@@ -209,6 +408,25 @@ mod tests {
         assert!((along - 3.0).abs() < 1e-9 && (up - 1.0).abs() < 1e-9);
         // plan tools see the axis point under it
         assert_eq!(p.plan(), Some(v2(3.0, 0.0)));
+    }
+
+    #[test]
+    fn a_line_runs_through_a_straight_and_an_arc_wall() {
+        let ed = editor();
+        let half = ed.current_type().unwrap().thickness() / 2.0;
+        let is = |got: Vec<(f64, f64)>, mid: f64| {
+            matches!(got[..], [(a, b)] if (a - mid + half).abs() < 1e-9 && (b - mid - half).abs() < 1e-9)
+        };
+        let up = |w: &HostWall, x: f64| spans(w, v2(x, -10.0), v2(0.0, 1.0));
+        let straight = ed.host(&ed.walls[0]);
+        assert!(is(up(&straight, 2.0), 10.0), "{:?}", up(&straight, 2.0));
+        assert!(up(&straight, 6.5).is_empty(), "past its end");
+        // half a circle of 3 m about (3, 0), on one side of its chord
+        for (bulge, y) in [(1.0, -3.0), (-1.0, 3.0)] {
+            let arc = ed.host(&Wall { bulge, ..ed.walls[0].clone() });
+            assert!(is(up(&arc, 3.0), 10.0 + y), "{bulge}: {:?}", up(&arc, 3.0));
+            assert!(up(&arc, 7.0).is_empty());
+        }
     }
 
     #[test]

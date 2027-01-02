@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · {a}/{b} 层贯通{node}",
  "edit_panels.we.node": " · {n} 面墙的节点",
  "edit_panels.we.enter_number": "输入数字",
- "edit_panels.we.layer": "\n{name} {mm} mm · 优先级 {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · 优先级 {pr}{core}",
  "edit_panels.we.core": " · 核心",
- "edit_panels.we.totals": "洞口处的收口：{wrap}\n突出部分：{add} m³\n每层凹槽：{cut}{layers}",
+ "edit_panels.we.totals": "洞口处的收口：{wrap}\n突出部分：{add}\n每层凹槽：{cut}{layers}",
  "edit_panels.sv.section": "剖面",
  "edit_panels.sv.elevation": "立面",
  "edit_panels.sv.mark.north": "北",
@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "请先指定起点",
  "edit_panels.dim.min_refs": "至少指定两个引用",
  "edit_panels.dim.no_wall": "该轴线未与任何直墙相交，而尺寸标注需要一面墙来固定",
+ "edit_panels.dim.angle_lines": "角度标注需要两面不平行的直墙",
  "edit_panels.dim.fail": "未创建标注：{e}",
  "edit_panels.sec.added_grips": "已添加“{name}”：拖动箭头可翻转方向，拖动虚线边可设置深度"
 }

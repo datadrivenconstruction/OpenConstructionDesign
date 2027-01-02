@@ -7,7 +7,7 @@
  "mcp.check.running": "確認中",
  "mcp.check.tip": "AIクライアントと同じ方法でこのサーバーに接続し、問題点と次にすることを表示します。",
  "mcp.check.result": "結果",
- "mcp.check.ok": "接続済み",
+ "mcp.check.ok": "サーバーは応答しています",
  "mcp.check.bad": "未接続",
  "mcp.check.mark.ok": "OK",
  "mcp.check.mark.failed": "失敗",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "アクセストークンがまだありません。ここでMCPサーバーをオンにすると作成されます。その後クライアント設定をコピーしてください。",
  "mcp.check.next.token_rejected": "保存されているトークンは実行中のエディタのものではありません（更新された、別のエディタ、または古い版）。クライアント設定を再度コピーしてください。コマンド ddc mcp stdio は現在のトークンを自分で読み取ります。",
  "mcp.check.next.editor_not_taking_calls": "サーバーは動作していますが、エディタのウィンドウが呼び出しを受け付けていません。前面に出し、ダイアログを閉じ、実行中の操作が終わるのを待ってから再確認してください。",
- "mcp.check.next.broken": "サーバーは応答しますが、想定どおりではありません。上の行を読み、エディタを更新して再試行してください。"
+ "mcp.check.next.broken": "サーバーは応答しますが、想定どおりではありません。上の行を読み、エディタを更新して再試行してください。",
+ "mcp.client.label": "AIクライアント",
+ "mcp.client.other": "その他 (HTTP)",
+ "mcp.client.run": "ターミナルで実行してください。",
+ "mcp.client.paste": "これを {file} に追加してください。",
+ "mcp.client.token": "コピーしたテキストにはアクセストークンが含まれます。",
+ "mcp.client.waiting": "クライアントからの最初の呼び出しを待っています。設定を追加したら再起動してください。",
+ "mcp.client.connected": "接続済み: {name}"
 }

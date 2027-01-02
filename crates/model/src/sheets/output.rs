@@ -119,6 +119,31 @@ pub(super) fn settle_detail(db: &Connection, id: i64, sheet: i64) -> Result<(), 
     Ok(())
 }
 
+/// The mark a revision added after `revs` gets.
+pub fn next_revision_mark(revs: &[Revision]) -> String {
+    let last = revs.iter().rev().find(|r| !r.mark.trim().is_empty());
+    last.map_or_else(|| "1".to_string(), |r| next_mark(&r.mark))
+}
+
+/// The revision mark after `m`: a letter mark goes on by letter (A, B … Z, AA), any other by its
+/// last number.
+fn next_mark(m: &str) -> String {
+    let t = m.trim();
+    if t.is_empty() || t.len() > 2 || !t.bytes().all(|c| c.is_ascii_alphabetic()) {
+        return increment_number(m);
+    }
+    let mut b = t.as_bytes().to_vec();
+    for i in (0..b.len()).rev() {
+        if b[i].to_ascii_uppercase() != b'Z' {
+            b[i] += 1;
+            return b.into_iter().map(char::from).collect();
+        }
+        b[i] -= 25;
+    }
+    b.insert(0, b[0]);
+    b.into_iter().map(char::from).collect()
+}
+
 impl Model {
     /// Schedule splitting on a sheet (empty columns mean defaults).
     pub fn schedule_split(&self, place: i64) -> Result<ScheduleSplit, Error> {
@@ -219,11 +244,18 @@ impl Model {
             .collect())
     }
 
-    /// All view placements in sheet order: the basis of cross-references. Computed from the current
-    /// numbers, so a reference follows renumbering and moving a view to another sheet.
+    /// All view placements, those of the drawing set's sheets first and of copies of its sheets
+    /// last, else in sheet order: the basis of cross-references, which name the first one.
+    /// Computed from the current numbers, so a reference follows renumbering and moving a view.
     pub fn view_placements(&self) -> Result<Vec<ViewPlacement>, Error> {
         let mut out = vec![];
-        for (sheet, def) in self.sheets()? {
+        let mut sheets = self.sheets()?;
+        sheets.sort_by_key(|(_, s)| match () {
+            _ if s.fields.contains_key(super::dset::DSET_COPY) => 2,
+            _ if s.fields.contains_key(super::DSET_FIELD) => 0,
+            _ => 1,
+        });
+        for (sheet, def) in sheets {
             let details = self.viewport_details(sheet)?;
             for (viewport, v) in self.viewports(sheet)? {
                 let detail = details
@@ -265,7 +297,7 @@ impl Model {
                     )
                     .optional()?;
                 let mark = if rev.mark.trim().is_empty() {
-                    last.map_or_else(|| "1".to_string(), |m| increment_number(&m))
+                    last.map_or_else(|| "1".to_string(), |m| next_mark(&m))
                 } else {
                     rev.mark.clone()
                 };
@@ -437,6 +469,28 @@ mod tests {
             center: (150.0, 150.0),
             crop: None,
             title: "Plan".into(),
+        }
+    }
+
+    #[test]
+    fn an_automatic_mark_after_a_letter_is_the_next_letter() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (_, s) = level_sheet(&mut m);
+        let rev = |mark: &str| Revision { mark: mark.into(), date: String::new(), description: String::new(), author: String::new() };
+        for mark in ["A", "", "Z", "", "P01", ""] {
+            m.issue_revision(&[s], &rev(mark)).unwrap();
+        }
+        let marks: Vec<String> = m.revisions(s).unwrap().into_iter().map(|r| r.mark).collect();
+        assert_eq!(marks, ["A", "B", "Z", "AA", "P01", "P02"]);
+    }
+
+    #[test]
+    fn a_revision_added_by_hand_goes_on_from_the_last_mark() {
+        let revs = |marks: &[&str]| -> Vec<Revision> {
+            marks.iter().map(|m| Revision { mark: m.to_string(), ..Default::default() }).collect()
+        };
+        for (marks, next) in [(&[][..], "1"), (&["A"][..], "B"), (&["2"][..], "3"), (&["1", "2", ""][..], "3"), (&["Z"][..], "AA")] {
+            assert_eq!(next_revision_mark(&revs(marks)), next, "{marks:?}");
         }
     }
 

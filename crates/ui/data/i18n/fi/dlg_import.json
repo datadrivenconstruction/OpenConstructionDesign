@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Tiedoston polku",
- "dlg.imp.unsupported": ".{ext}-tiedostoja ei voi tuoda",
+ "dlg.imp.unsupported": ".{ext}-tiedostoja ei voi tuoda. Tuetut: {list}. Tallenna tiedosto johonkin näistä muodoista.",
  "dlg.imp.module_missing": "Avataksesi {label}-tiedostoja asenna niiden moduuli",
  "dlg.imp.module_untrusted": "{label}-moduuli on asennettu, mutta sen allekirjoitusta ei ole vahvistettu",
  "dlg.imp.ready": "Valmis",

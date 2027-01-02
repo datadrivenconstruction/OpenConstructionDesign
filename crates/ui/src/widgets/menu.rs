@@ -477,4 +477,65 @@ mod tests {
             "pub fn menu_item(\n    ui: &mut Ui,\n    th: &Theme,\n    label: &str,\n    keys: &str,\n    tone: MenuTone,\n    enabled: bool,\n) -> Response {"
         ));
     }
+
+    /// A menu row grows to `MENU_MAX_W`; past that its name ends with «…». Every line of the
+    /// context menus and the File menu is laid out with the fonts of its language.
+    #[test]
+    fn menu_lines_fit_in_every_locale() {
+        use crate::i18n::Catalog;
+        use crate::theme::{Density, Mode};
+        use crate::Lang;
+        let reg = crate::Registry::builtin();
+        let in_menu = |k: &str| {
+            k.starts_with("browser.")
+                || k.starts_with("ux_browser.")
+                || k.starts_with("core_tools.browser.")
+                || k.contains(".menu.")
+                || k.strip_prefix("menu.").is_some_and(|r| !r.contains('.'))
+                || k.strip_prefix("cmd.file.").is_some_and(|r| !r.contains('.'))
+                || ["cmd.edit.undo", "cmd.edit.redo", "cmd.mgr.settings"].contains(&k)
+                || ["cmd.data.export_xlsx", "cmd.data.import_xlsx", "cmd.data.sync_xlsx"].contains(&k)
+        };
+        // disabled reasons and hints share the prefixes; they wrap in tooltips
+        let hint = |k: &str, en: &str| {
+            [".menu.no_", ".menu.need", ".menu.nothing", ".menu.pick_in"].iter().any(|p| k.contains(p))
+                || en.contains('{')
+                || en.contains(". ")
+                || en.ends_with(['.', '!', '?'])
+        };
+        let en = Catalog::new(Lang::En);
+        let keys: Vec<String> = en
+            .table(Lang::En)
+            .iter()
+            .filter(|(k, v)| in_menu(k) && v.as_str().is_some_and(|v| !hint(k, v)))
+            .map(|(k, _)| k.clone())
+            .collect();
+        assert!(keys.len() >= 80, "only {} menu keys found", keys.len());
+        let mut cut = vec![];
+        for lang in Lang::ALL.iter().copied() {
+            let ctx = egui::Context::default();
+            ctx.set_fonts(crate::theme::font_definitions_for_lang(crate::theme::UiFont::Sans, lang));
+            // fonts load on the first frame; measure from the second
+            let _ = ctx.run(Default::default(), |_| {});
+            let th = Theme::new(Mode::Light, Density::Compact);
+            let cat = Catalog::new(lang);
+            let _ = ctx.run(Default::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    for key in &keys {
+                        let hot = key
+                            .strip_prefix("cmd.")
+                            .and_then(|id| reg.get(id))
+                            .and_then(|c| c.shortcuts.first().or(c.mnemonic.as_ref()))
+                            .map_or("", String::as_str);
+                        let label = cat.t(key);
+                        let need = row_need(ui, &th, true, &label, hot, Tail::Keys);
+                        if need > control::MENU_MAX_W + 0.5 {
+                            cut.push(format!("{lang:?} {key} {need:.0}: {label}"));
+                        }
+                    }
+                });
+            });
+        }
+        assert!(cut.is_empty(), "{} menu lines cut:\n{}", cut.len(), cut.join("\n"));
+    }
 }

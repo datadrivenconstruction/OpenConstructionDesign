@@ -7,5 +7,15 @@
  "sheets.dup.none": "Deschideți o planșă pentru a o duplica",
  "sheets.dup.copy": "copie",
  "cmd.view.sheet_duplicate.short": "Duplică cu vederi",
- "cmd.view.sheet_duplicate_title.short": "Duplică blocul de titlu"
+ "cmd.view.sheet_duplicate_title.short": "Duplică blocul de titlu",
+ "sheets.move.to": "Mutare pe planșă",
+ "sheets.move.done": "Mutat pe planșa {number}",
+ "sheets.overlap": "Planșa {number}: nu este loc liber, se suprapune peste ce există",
+ "sheets.split.sheets": "Mută pe planșe noi",
+ "sheets.rev.also": "Alte planșe cu această revizie, redenumite și ele: {n}",
+ "sheets.rev.renamed": "Revizie redenumită pe {n} planșe. Anulați dacă a fost deja trimisă.",
+ "sheets.rev.left": "Neschimbate, acolo urmează o revizie ulterioară: {sheets}.",
+ "sheets.rev.shared": "Un nor dintr-o vedere comună cu {sheets} își păstrează marca: acea planșă are sub ea propria revizie.",
+ "sheets.print.markups": "Observații deschise",
+ "sheets.print.levels_missing": "Nicio planșă nu are planul pentru: {levels}"
 }

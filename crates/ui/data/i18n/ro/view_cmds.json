@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Încă nu există scripturi",
  "view_cmds.scripts.empty_hint": "Un script este un fișier de editare (plic JSON). Adaugă unul cu Adaugă script; este copiat în acest dosar.",
  "view_cmds.scripts.pick": "Alege un script din listă",
- "view_cmds.scripts.blocked": "Acest script nu poate fi citit",
+ "view_cmds.scripts.blocked": "Acest script nu poate fi citit. Alegeți alt script.",
  "view_cmds.scripts.unreadable": "Scriptul nu a fost citit: {e}",
  "view_cmds.scripts.group": "{title}: {n} operații",
  "view_cmds.scripts.counts": "creează {new}, modifică {changed}, șterge {deleted}",

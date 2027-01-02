@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "Armering følger vertselementet: flytt eller kopier vertselementet i stedet",
  "elem.no.axis_host": "Den analytiske aksen følger vertstaven: endre vertselementet, eller forskyv endene i panelet",
  "elem.axis.nothing_to_delete": "Denne aksen følger allerede vertselementet, det er ingenting å slette",
- "elem.axis.no_adjust": "Denne stavet kan ikke justeres",
+ "elem.axis.no_adjust": "Denne stavet kan ikke justeres. Velg et annet element.",
  "elem.axis.adjust": "Justering av akse",
  "elem.axis.state": "Tilstand",
  "elem.axis.adjusted": "Justert",

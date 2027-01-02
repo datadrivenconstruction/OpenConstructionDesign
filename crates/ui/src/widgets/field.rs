@@ -39,6 +39,22 @@ pub fn note_refusal(ctx: &egui::Context, refusal: Refusal) {
     ctx.request_repaint();
 }
 
+/// Keeps the reason a greyed control gives when it is pressed.
+pub fn note_off(ctx: &egui::Context, why: &str) {
+    if !why.trim().is_empty() {
+        note_refusal(ctx, Refusal { label: String::new(), why: Why::Text(why.to_string()), open: true });
+    }
+}
+
+/// A click or a tap on `r` this pass, seen on a greyed control too, which takes no click itself.
+pub fn pressed_off(r: &Response) -> bool {
+    // a finger leaves no pointer behind, so the place comes from the press
+    let at = r.ctx.input(|i| i.pointer.primary_clicked().then(|| i.pointer.interact_pos()).flatten());
+    at.is_some_and(|p| {
+        r.interact_rect.contains(p) && r.ctx.layer_id_at(p).is_none_or(|l| l == r.layer_id)
+    })
+}
+
 /// A refused text the actions of its window wait for. A window keeps it until the field takes a
 /// value, Esc is pressed in it or the window closes, drawn or not.
 #[derive(Clone)]
@@ -288,24 +304,32 @@ pub const CHEVRON_STROKE: f32 = 1.5;
 /// press: +1, -1 or 0. Each half is its own button, so screen readers can reach both. The area
 /// is reserved always; the halves show and take presses only while `shown` (hover or focus), so
 /// the text never moves when they appear.
-fn stepper(ui: &mut Ui, th: &Theme, id: Id, area: Rect, enabled: bool, shown: bool) -> i8 {
+fn stepper(ui: &mut Ui, th: &Theme, id: Id, area: Rect, enabled: bool, shown: bool, ends: &Ends) -> i8 {
     let s = th.sem();
     let mut out = 0;
     let half_h = (area.height() / 2.0).floor();
     for (up, sign) in [(true, 1_i8), (false, -1_i8)] {
         let top = if up { area.center().y - half_h } else { area.center().y };
         let hr = Rect::from_min_size(egui::pos2(area.left(), top), Vec2::new(area.width(), half_h));
+        let end = if up { &ends.most } else { &ends.least };
+        let enabled = enabled && end.is_none();
         // mouse only: Tab goes field to field, the keyboard steps with Up/Down
         let sense = if enabled { Sense::CLICK } else { Sense::hover() };
         let r = ui.interact(hr, id.with(("step", up)), sense);
         let name = if up { "+" } else { "-" };
         r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, name));
+        let r = match end {
+            Some(why) => r.on_hover_text(why),
+            None => r,
+        };
         if !shown && !r.hovered() {
             continue;
         }
         let col = if enabled && r.hovered() {
             ui.painter().rect_filled(hr, th.radius("xs"), th.hover_fill());
             s.text_primary
+        } else if end.is_some() {
+            s.text_disabled
         } else {
             s.text_secondary
         };
@@ -324,6 +348,23 @@ fn stepper(ui: &mut Ui, th: &Theme, id: Id, area: Rect, enabled: bool, shown: bo
         }
     }
     out
+}
+
+/// The ends of a stepped value's range it stands at, in words (`≥ 0 mm`): that arrow is off.
+#[derive(Clone, Default, Debug, PartialEq)]
+pub struct Ends {
+    pub least: Option<String>,
+    pub most: Option<String>,
+}
+
+impl Ends {
+    /// The ends of `lo..=hi` that `v` stands at; `text` writes a value with its unit.
+    pub fn of(v: f64, lo: f64, hi: f64, text: impl Fn(f64) -> String) -> Self {
+        Self {
+            least: (v <= lo).then(|| format!("\u{2265} {}", text(lo))),
+            most: (v >= hi).then(|| format!("\u{2264} {}", text(hi))),
+        }
+    }
 }
 
 /// Search look of a [`TextField`]: leading glyph, clear glyph while non-empty, Esc empties the
@@ -368,6 +409,7 @@ pub struct TextField<'a> {
     error_text: &'a str,
     search: Option<SearchLook<'a>>,
     stepper: bool,
+    ends: Ends,
 }
 
 /// Accessible name of an input: label, unit after a comma, invalid-state text after a dash
@@ -389,6 +431,30 @@ pub(crate) fn field_name(label: &str, unit: &str, error: &str) -> String {
     s
 }
 
+fn typing_id() -> Id {
+    Id::new("ddc.field.typing")
+}
+
+/// Whether fields drawn from now on tell their unfinished text to [`typing`].
+pub fn keep_typing(ctx: &egui::Context, on: bool) {
+    ctx.data_mut(|d| d.insert_temp(typing_id().with("on"), on));
+}
+
+/// The text of field `id` is changed and not entered yet.
+pub fn note_typing(ctx: &egui::Context, id: Id, label: &str, text: &str) {
+    ctx.data_mut(|d| d.insert_temp(typing_id(), (id, label.to_string(), text.to_string())));
+}
+
+/// Name and text of the field that is typed in, when that text is in no model yet.
+pub fn typing(ctx: &egui::Context) -> Option<(String, String)> {
+    let (id, label, text) = ctx.data(|d| d.get_temp::<(Id, String, String)>(typing_id()))?;
+    if ctx.memory(|m| m.has_focus(id)) {
+        return Some((label, text));
+    }
+    ctx.data_mut(|d| d.remove::<(Id, String, String)>(typing_id()));
+    None
+}
+
 impl<'a> TextField<'a> {
     pub fn new(buf: &'a mut String) -> Self {
         Self {
@@ -405,12 +471,18 @@ impl<'a> TextField<'a> {
             error_text: "",
             search: None,
             stepper: false,
+            ends: Ends::default(),
         }
     }
     /// Up/down stepper inside the right edge of the field; `FieldOutput::step` reports a press.
     /// The field keeps its width, so stepped and plain fields of a column end at one x.
     pub fn stepper(mut self, on: bool) -> Self {
         self.stepper = on;
+        self
+    }
+    /// The ends the stepped value stands at: their arrows are off and say the range.
+    pub fn ends(mut self, ends: Ends) -> Self {
+        self.ends = ends;
         self
     }
     /// Search field: `icon` glyph at `glyph_x` and the text at `text_x` (both from the field's
@@ -606,7 +678,7 @@ impl<'a> TextField<'a> {
         }
         // after the padding, which covers the whole frame: the stepper takes its own presses
         let step = step_area.map_or(0, |a| {
-            stepper(ui, th, id, a, enabled, hover_in || resp.has_focus())
+            stepper(ui, th, id, a, enabled, hover_in || resp.has_focus(), &self.ends)
         });
         // a relation to an id no widget owns would point screen readers at nothing; a passive
         // caption that only paints gets its node here so the relation always resolves
@@ -677,6 +749,13 @@ impl<'a> TextField<'a> {
                 ui.memory_mut(|m| m.set_focus_lock_filter(resp.id, keep_esc));
             }
             let text = start.map_or_else(|| self.buf.clone(), |o| o.text);
+            if self.search.is_none() && ui.data(|m| m.get_temp::<bool>(typing_id().with("on"))) == Some(true) {
+                if *self.buf != text {
+                    note_typing(ui.ctx(), resp.id, self.label, self.buf);
+                } else {
+                    ui.data_mut(|m| m.remove::<(Id, String, String)>(typing_id()));
+                }
+            }
             ui.data_mut(|m| m.insert_temp(origin, FocusStart { text, pass }));
         } else {
             ui.data_mut(|m| m.remove_temp::<FocusStart>(origin));
@@ -1010,6 +1089,7 @@ impl<'a> NumberField<'a> {
             .id(id)
             .right_aligned()
             .stepper(stepper)
+            .ends(Ends::of(*value, min, max, |v| format!("{} {unit}", format_number(v, decimals, format)).trim_end().to_string()))
             .unit(unit)
             .error(invalid)
             .error_text(error_text);
@@ -1292,6 +1372,32 @@ pub fn dropdown_marked(
     dropdown_shown(ui, th, id_salt, selected, items, width, row_h, mark, None)
 }
 
+thread_local! {
+    static ROW_NAME: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Draws the control of a row called `name`: a dropdown inside tells a screen reader that name.
+/// Outside such a row a dropdown goes by what it shows, which `every_dropdown_has_a_name` refuses.
+pub fn in_row_named<R>(name: &str, add: impl FnOnce() -> R) -> R {
+    let was = ROW_NAME.replace(Some(name.to_owned()));
+    let out = add();
+    ROW_NAME.set(was);
+    out
+}
+
+/// `dropdown` with the `label` that stands beside or above it: what it sets, for a screen reader.
+pub fn dropdown_named(
+    ui: &mut Ui,
+    th: &Theme,
+    label: &str,
+    id_salt: impl std::hash::Hash,
+    selected: &mut usize,
+    items: &[&str],
+    width: Option<f32>,
+) -> Response {
+    in_row_named(label, || dropdown(ui, th, id_salt, selected, items, width))
+}
+
 /// As `dropdown_marked`; `closed` is the shorter text the closed control shows for the
 /// selected item, its tooltip stays the full item text.
 #[allow(clippy::too_many_arguments)]
@@ -1350,6 +1456,12 @@ pub fn dropdown_shown(
         })
         .inner;
     let mut resp = inner.response;
+    resp.widget_info(|| {
+        let name = ROW_NAME.with_borrow(|n| n.clone()).unwrap_or_else(|| cur.to_owned());
+        let mut info = egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, ui.is_enabled(), name);
+        info.current_text_value = Some(cur.to_owned());
+        info
+    });
     if let Some(i) = picked {
         if i != *selected {
             *selected = i;
@@ -1538,6 +1650,43 @@ mod dropdown_tests {
     }
 
     const DENSITIES: [Density; 2] = [Density::Compact, Density::Comfortable];
+
+    /// A value at the end of its range: that arrow is off and says the range, the other works.
+    #[test]
+    fn the_arrow_past_the_range_is_off_and_says_why() {
+        let mm = |v: f64| format!("{v:.0} mm");
+        assert_eq!(Ends::of(5.0, 0.0, 10.0, mm), Ends::default());
+        assert_eq!(Ends::of(f64::NAN, 0.0, f64::INFINITY, mm), Ends::default());
+        assert_eq!(Ends::of(0.0, 0.0, 10.0, mm).least.as_deref(), Some("\u{2265} 0 mm"));
+        assert_eq!(Ends::of(10.0, 0.0, 10.0, mm).most.as_deref(), Some("\u{2264} 10 mm"));
+        let th = Theme::new(Mode::Light, Density::Compact);
+        let press = |ends: Ends, down: bool| {
+            let ctx = egui::Context::default();
+            crate::theme::install_fonts(&ctx);
+            let (mut step, mut at) = (0, egui::Pos2::ZERO);
+            for k in 0..4 {
+                let ev = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+                let events = match k {
+                    1 => vec![egui::Event::PointerMoved(at)],
+                    2 => vec![ev(true)],
+                    3 => vec![ev(false)],
+                    _ => vec![],
+                };
+                let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |c| {
+                    egui::CentralPanel::default().show(c, |ui| {
+                        let mut buf = "0".to_string();
+                        let o = TextField::new(&mut buf).id(Id::new("f")).width(100.0).stepper(true).ends(ends.clone()).show(ui, &th);
+                        let dy = o.rect.height() / 4.0 * if down { 1.0 } else { -1.0 };
+                        at = egui::pos2(o.rect.right() - space::XXS - STEPPER_W / 2.0, o.rect.center().y + dy);
+                        step = o.step;
+                    });
+                });
+            }
+            step
+        };
+        let least = Ends { least: Some("x".into()), most: None };
+        assert_eq!((press(Ends::default(), true), press(least.clone(), true), press(least, false)), (-1, 0, 1));
+    }
 
     fn run_field(
         th: &Theme,

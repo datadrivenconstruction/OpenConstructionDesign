@@ -17,7 +17,7 @@ use super::{
     LineType, LwPolyline, LwVertex, MText, Pair, Text,
 };
 use super::ltypes;
-use super::text::mtext_lines;
+use super::text::{caret_escape, mtext_lines, text_stored};
 use crate::dwg::annot::ImageDef;
 
 const TAU: f64 = std::f64::consts::TAU;
@@ -58,6 +58,10 @@ pub struct ImportReport {
     pub paper: usize,
     /// Copies of block arrays left out because all arrays together would exceed the limit.
     pub array_limit: usize,
+    /// Layers the file has switched off that hold objects of this import; the objects came in.
+    pub layers_off: Vec<String>,
+    /// Attributes the drawing hides, alone or by a frozen layer: kept as data of their block.
+    pub attrs_hidden: usize,
 }
 
 /// Record that is not an object of its own: a vertex, the end of a sequence, a layout window.
@@ -104,6 +108,10 @@ struct Ctx<'a> {
     copies: usize,
     /// Box endless lines of the current list are cut to.
     ray_box: Option<super::lower::Box2>,
+    /// Layers the file has frozen.
+    frozen: HashSet<String>,
+    /// Upper-case names of layers the file has switched off, until the first object of each.
+    off: HashSet<String>,
 }
 
 type P3 = [f64; 3];
@@ -137,16 +145,29 @@ impl Ctx<'_> {
         *self.rep.dropped_types.entry(rec.trim().to_string()).or_default() += 1;
     }
 
+    /// Names an object the drawing itself does not show; it is not an unknown one.
+    fn leave_out(&mut self, why: &str) {
+        *self.rep.dropped.entry(dropped_kind(why).to_string()).or_default() += 1;
+        *self.rep.dropped_types.entry(why.to_string()).or_default() += 1;
+    }
+
     /// Imports a list, joining the records that make one object and lowering those that have
     /// plan geometry but no typed form.
-    /// Without `paper` the objects of paper layouts are only counted.
+    /// Without `paper` the objects of paper layouts are only counted, as are always the objects
+    /// the drawing hides.
     fn entities(&mut self, list: &[Entity], block: Option<i64>, paper: bool) -> Result<(), Error> {
         let mut k = 0;
         while k < list.len() {
             let start = k;
             k += 1;
-            if !paper && super::lower::in_paper(&list[start]) {
-                self.rep.paper += usize::from(!is_part(&list[start]));
+            let on_paper = !paper && super::lower::in_paper(&list[start]);
+            let unseen = super::lower::unseen(&list[start], &self.frozen, block.is_some());
+            if on_paper || unseen.is_some() {
+                match unseen.filter(|_| !on_paper) {
+                    _ if is_part(&list[start]) => {}
+                    Some(why) => self.leave_out(why),
+                    None => self.rep.paper += 1,
+                }
                 if matches!(&list[start], Entity::Unknown(r) if r[0].value.trim() == "POLYLINE") {
                     k += super::lower::vertex_run(&list[k..]);
                 }
@@ -196,12 +217,16 @@ impl Ctx<'_> {
     /// A hatch or solid: its boundary loops as closed polylines with the pattern.
     fn fill(&mut self, f: &Fill, block: Option<i64>) -> Result<(), Error> {
         let (db, lim) = (self.db, self.lim);
+        let Some(flip) = super::expand::flip_of(&f.common) else {
+            self.drop_kind("OBJECT (tilted)");
+            return Ok(());
+        };
         if !f.loops.iter().all(|l| l.iter().all(|v| fit(lim, &[v.0, v.1]))) {
             self.drop_kind("HATCH");
             return Ok(());
         }
         self.grow(block, f.loops.iter().flatten().fold(0.0, |m, v| m.max(v.0.abs()).max(v.1.abs())));
-        let sx = if super::expand::flip_of(&f.common) == Some(true) { -1.0 } else { 1.0 };
+        let sx = if flip { -1.0 } else { 1.0 };
         let ly = self.layer(&f.common.layer)?;
         let pattern = if f.solid { "SOLID".to_string() } else { f.pattern.clone() };
         let mut first: Option<i64> = None;
@@ -227,6 +252,9 @@ impl Ctx<'_> {
     }
 
     fn layer(&mut self, name: &str) -> Result<i64, Error> {
+        if !self.off.is_empty() && self.off.remove(&name.to_uppercase()) {
+            self.rep.layers_off.push(name.to_string());
+        }
         if let Some(&id) = self.layers.get(name) {
             return Ok(id);
         }
@@ -257,6 +285,23 @@ impl Ctx<'_> {
         self.grow(block, reach(e));
         let db = self.db;
         let lim = self.lim;
+        let tilted = |c: &Common| super::expand::flip_of(c).is_none();
+        match e {
+            Entity::Circle(Circle { common, .. })
+            | Entity::Arc(Arc { common, .. })
+            | Entity::LwPolyline(LwPolyline { common, .. })
+            | Entity::Text(Text { common, .. })
+                if tilted(common) =>
+            {
+                self.drop_kind("OBJECT (tilted)");
+                return Ok(());
+            }
+            Entity::Insert(i) if tilted(&i.common) => {
+                self.drop_kind("INSERT (tilted)");
+                return Ok(());
+            }
+            _ => {}
+        }
         let world = super::expand::unflip(e);
         match world.as_ref().unwrap_or(e) {
             Entity::Line(l) => {
@@ -320,7 +365,7 @@ impl Ctx<'_> {
                     self.drop_kind("TEXT");
                     return Ok(());
                 }
-                self.text(&t.common, block, t.pos, t.height, t.rotation, &t.text)?
+                self.text(&t.common, block, t.pos, t.height, t.rotation, &text_stored(&t.text))?
             }
             Entity::MText(t) => {
                 if !fit(lim, &[t.pos[0], t.pos[1], t.height]) || !fit(MAX_ABS_M, &[t.rotation]) {
@@ -540,8 +585,12 @@ impl Ctx<'_> {
             }
         }
         for a in &i.attribs {
-            st.execute(params![id, a.tag, a.value])?;
+            st.execute(params![id, a.tag, text_stored(&a.value)])?;
             self.rep.attributes += 1;
+            let layer = a.common.layer.trim();
+            let by_layer = !(owner.is_some() && layer == "0") && self.frozen.contains(&layer.to_uppercase());
+            let alone = a.common.extra.iter().any(|p| p.code == 60 && p.value.trim() == "1");
+            self.rep.attrs_hidden += usize::from(by_layer || alone);
         }
         self.rep.inserts += 1;
         Ok(())
@@ -655,6 +704,8 @@ pub(super) fn import_with(model: &mut Model, doc: &DxfDocument, copies: usize) -
             extent: HashMap::new(),
             copies,
             ray_box: None,
+            frozen: super::lower::frozen_layers(doc),
+            off: doc.layers.iter().filter(|l| l.color < 0).map(|l| l.name.to_uppercase()).collect(),
         };
         let has_ray = |l: &[Entity]| l.iter().any(|e| matches!(e, Entity::Unknown(r) if super::lower::ray(r).is_some()));
         let ray_box = |l: &[Entity], paper: bool| {
@@ -719,7 +770,7 @@ pub(super) fn import_with(model: &mut Model, doc: &DxfDocument, copies: usize) -
             let id = db.last_insert_rowid();
             let mut ad = db.prepare_cached("INSERT INTO d_attdef VALUES (?1,?2,?3,?4,?5,?6)")?;
             for a in &b.attdefs {
-                ad.execute(params![id, a.tag, a.default, a.pos[0], a.pos[1], a.height])?;
+                ad.execute(params![id, a.tag, text_stored(&a.default), a.pos[0], a.pos[1], a.height])?;
             }
             cx.blocks.insert(b.name.clone(), id);
             cx.owner_names.insert(id, b.name.clone());
@@ -869,11 +920,13 @@ fn cyclic_pairs(doc: &DxfDocument) -> HashSet<(String, String)> {
 }
 
 /// Content of a block as text (layers by name, nested inserts by block name) for comparison, plus
-/// the names of the blocks it inserts. Ids and rowids are left out.
+/// the names of the blocks it inserts. Ids and rowids are left out. `text` reads the values that
+/// older projects hold in the spelling of the file.
 fn block_sig(
     db: &Connection,
     id: i64,
     names: &HashMap<i64, String>,
+    text: fn(&str) -> String,
 ) -> Result<(String, Vec<String>), Error> {
     let mut out = String::new();
     let mut targets = vec![];
@@ -892,7 +945,7 @@ fn block_sig(
         (
             "T",
             "d_text",
-            "quote(e.x)||'|'||quote(e.y)||'|'||quote(e.height)||'|'||quote(e.rotation)||'|'||quote(e.content)||'|'||quote(e.mtext_width)||'|'||quote(e.attach)",
+            "quote(e.x)||'|'||quote(e.y)||'|'||quote(e.height)||'|'||quote(e.rotation)||'|'||quote(e.mtext_width)||'|'||quote(e.attach)",
         ),
         (
             "P",
@@ -901,16 +954,21 @@ fn block_sig(
         ),
     ];
     for (tag, table, cols) in simple {
+        // an MTEXT was always stored as shown
+        let words = if table == "d_text" { "e.content,e.mtext_width IS NULL" } else { "NULL,0" };
         let q = format!(
-            "SELECT e.id,l.name||'|'||{cols}||'|'||{sty} FROM {table} e JOIN d_layer l ON l.id=e.layer WHERE e.block=?1 ORDER BY e.id"
+            "SELECT e.id,l.name||'|'||{cols}||'|'||{sty},{words} FROM {table} e JOIN d_layer l ON l.id=e.layer WHERE e.block=?1 ORDER BY e.id"
         );
         let mut st = db.prepare(&q)?;
-        let rows: Vec<(i64, String)> = st
-            .query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?
+        let rows: Vec<(i64, String, Option<String>, bool)> = st
+            .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
             .collect::<Result<_, _>>()?;
-        for (rid, line) in rows {
+        for (rid, line, words, plain) in rows {
             out.push_str(tag);
             out.push_str(&line);
+            if let Some(w) = words {
+                out.push_str(&format!("|{:?}", if plain { text(&w) } else { w }));
+            }
             if table == "d_polyline" {
                 let mut vs = db.prepare_cached(
                     "SELECT quote(x)||','||quote(y)||','||quote(bulge) FROM d_vertex WHERE polyline=?1 ORDER BY idx",
@@ -939,7 +997,7 @@ fn block_sig(
         let mut at = db.prepare_cached("SELECT tag,value FROM d_attr WHERE insert_id=?1 ORDER BY tag")?;
         for a in at.query_map([rid], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
             let (t, v) = a?;
-            out.push_str(&format!(";{t}={v}"));
+            out.push_str(&format!(";{t}={}", text(&v)));
         }
         out.push('\n');
         targets.push(name);
@@ -951,7 +1009,7 @@ fn block_sig(
         Ok(format!(
             "D{}|{}|{}|{}|{}\n",
             r.get::<_, String>(0)?,
-            r.get::<_, String>(1)?,
+            text(&r.get::<_, String>(1)?),
             r.get::<_, String>(2)?,
             r.get::<_, String>(3)?,
             r.get::<_, String>(4)?
@@ -971,9 +1029,9 @@ fn resolve_clashes(cx: &mut Ctx, todo: &[(&Block, i64, Option<i64>)]) -> Result<
     let mut items: Vec<(String, i64, i64, String, Vec<String>)> = vec![];
     for (b, prov, clash) in todo {
         let Some(old) = clash else { continue };
-        let (sp, targets) = block_sig(db, *prov, &cx.owner_names)?;
-        let (so, _) = block_sig(db, *old, &cx.owner_names)?;
-        let same = sp == so;
+        let (sp, targets) = block_sig(db, *prov, &cx.owner_names, str::to_string)?;
+        let (so, _) = block_sig(db, *old, &cx.owner_names, str::to_string)?;
+        let same = sp == so || sp == block_sig(db, *old, &cx.owner_names, text_stored)?.0;
         items.push((b.name.clone(), *prov, *old, if same { String::new() } else { "x".into() }, targets));
     }
     let mut diff: HashSet<String> = items
@@ -1254,6 +1312,7 @@ fn entities(
     })?;
     for r in rows {
         let (l, x, y, height, rot, text, mw, attach, st): TextRow = r?;
+        let text = caret_escape(&text);
         let common = with_layer(st, cm(l));
         let (pos, rotation) = (pt(x, y), rot.to_degrees());
         out.push(match mw {
@@ -1306,7 +1365,7 @@ fn entities(
                     Ok(Attrib {
                         common: cm(l),
                         tag: r.get(0)?,
-                        value: r.get(1)?,
+                        value: caret_escape(&r.get::<_, String>(1)?),
                         ..Default::default()
                     })
                 })?
@@ -1401,7 +1460,7 @@ pub fn export_from(model: &Model) -> Result<DxfDocument, Error> {
                 common: Common::default(),
                 tag: r.get(0)?,
                 prompt: r.get(0)?,
-                default: r.get(1)?,
+                default: caret_escape(&r.get::<_, String>(1)?),
                 pos: pt(r.get(2)?, r.get(3)?),
                 height: r.get(4)?,
                 flags: 0,
@@ -1824,6 +1883,107 @@ mod tests {
     }
 
     #[test]
+    fn what_the_drawing_hides_stays_out_and_is_counted() {
+        let hide = |mut e: Entity| {
+            match &mut e {
+                Entity::Line(x) => x.common.extra.push(Pair::new(60, "1")),
+                Entity::Circle(x) => x.common.extra.push(Pair::new(60, "1")),
+                _ => unreachable!(),
+            }
+            e
+        };
+        let frozen_line = || {
+            let mut l = line_ent();
+            if let Entity::Line(x) = &mut l {
+                x.common.layer = "Furniture".into();
+            }
+            l
+        };
+        let raw = |v: &[(i32, &str)]| Entity::Unknown(v.iter().map(|(c, t)| Pair::new(*c, *t)).collect());
+        let insert = |layer: &str| {
+            Entity::Insert(Insert {
+                common: Common::on_layer(layer),
+                block: "B".into(),
+                scale: [1.0; 3],
+                ..Default::default()
+            })
+        };
+        let mut b = Block::new("B");
+        b.entities = vec![line_ent(), hide(line_ent()), frozen_line(), circle(2.0)];
+        let mut frozen = layer("FURNITURE", 3, 25);
+        frozen.flags = 1;
+        let mut d = DxfDocument::default();
+        d.layers = vec![layer("0", 7, 25), frozen];
+        d.blocks = vec![b];
+        d.entities = vec![
+            line_ent(),
+            hide(circle(1.0)),
+            frozen_line(),
+            raw(&[(0, "POLYLINE"), (8, "0"), (60, "1")]),
+            raw(&[(0, "VERTEX"), (8, "0"), (10, "0"), (20, "0")]),
+            raw(&[(0, "VERTEX"), (8, "0"), (10, "1"), (20, "0")]),
+            raw(&[(0, "SEQEND"), (8, "0")]),
+            insert("0"),
+            insert("Furniture"),
+        ];
+        let mut m = Model::open(":memory:").unwrap();
+        let rep = import_into(&mut m, &d).unwrap();
+        // one line in the plan and one in the block, the circle of the block, one insert
+        let got = ["d_line", "d_arc", "d_polyline", "d_insert"].map(|t| count(&m, t));
+        assert_eq!(got, [2, 1, 0, 1]);
+        assert_eq!(rep.dropped_types.get("OBJECT (hidden)"), Some(&3), "{rep:?}");
+        assert_eq!(rep.dropped_types.get("OBJECT (frozen layer)"), Some(&3), "{rep:?}");
+        assert_eq!(rep.skipped_unknown, 0);
+    }
+
+    #[test]
+    fn layer_0_of_a_block_follows_its_insert_when_layer_0_is_frozen() {
+        let mut b = Block::new("B");
+        b.entities = vec![line_ent()];
+        let mut zero = layer("0", 7, 25);
+        zero.flags = 1;
+        let mut d = DxfDocument::default();
+        d.layers = vec![zero, layer("WALLS", 3, 25)];
+        d.blocks = vec![b];
+        d.entities = vec![
+            line_ent(),
+            Entity::Insert(Insert {
+                common: Common::on_layer("WALLS"),
+                block: "B".into(),
+                scale: [1.0; 3],
+                ..Default::default()
+            }),
+        ];
+        let mut m = Model::open(":memory:").unwrap();
+        import_into(&mut m, &d).unwrap();
+        assert_eq!((count(&m, "d_line"), count(&m, "d_insert")), (1, 1), "only the line of the block");
+    }
+
+    #[test]
+    fn a_tilted_hatch_or_solid_is_named_and_not_drawn_flat() {
+        let raw = |v: &[(i32, &str)], normal: [&str; 3]| {
+            let mut r: Vec<Pair> = v.iter().map(|(c, t)| Pair::new(*c, *t)).collect();
+            r.splice(2..2, [(210, normal[0]), (220, normal[1]), (230, normal[2])].map(|(c, t)| Pair::new(c, t)));
+            Entity::Unknown(r)
+        };
+        let solid = [
+            (0, "SOLID"), (8, "0"), (10, "0"), (20, "0"), (11, "2"), (21, "0"),
+            (12, "0"), (22, "1"), (13, "2"), (23, "1"),
+        ];
+        let hatch = [
+            (0, "HATCH"), (8, "0"), (2, "SOLID"), (70, "1"), (91, "1"), (92, "2"), (72, "0"), (73, "1"),
+            (93, "3"), (10, "0"), (20, "0"), (10, "4"), (20, "0"), (10, "0"), (20, "3"), (97, "0"),
+        ];
+        let (up, side) = (["0", "0", "1"], ["1", "0", "0"]);
+        let mut d = DxfDocument::default();
+        d.entities = vec![raw(&solid, up), raw(&solid, side), raw(&hatch, up), raw(&hatch, side)];
+        let mut m = Model::open(":memory:").unwrap();
+        let rep = import_into(&mut m, &d).unwrap();
+        assert_eq!((rep.hatches, count(&m, "d_polyline")), (2, 2), "{rep:?}");
+        assert_eq!(rep.dropped_types.get("OBJECT (tilted)"), Some(&2), "{rep:?}");
+    }
+
+    #[test]
     fn import_into_skips_zero_radius_circle() {
         let mut d = DxfDocument::default();
         d.entities = vec![circle(0.0), circle(f64::NAN), circle(2.0)];
@@ -1841,6 +2001,25 @@ mod tests {
         assert_eq!(count(&m, "d_line"), 2);
         assert_eq!(count(&m, "d_arc"), 1);
         assert_eq!(rep.arcs, 1);
+    }
+
+    #[test]
+    fn import_names_objects_on_a_tilted_plane() {
+        let mut c = Common::on_layer("0");
+        c.extra = vec![Pair::new(210, "1"), Pair::new(220, "0"), Pair::new(230, "0")];
+        let mut d = DxfDocument::default();
+        d.blocks.push(Block::new("B"));
+        d.entities = vec![
+            line_ent(),
+            Entity::Circle(Circle { common: c.clone(), center: [0.0; 3], radius: 1.0 }),
+            Entity::Text(Text { common: c.clone(), pos: [0.0; 3], height: 0.2, text: "T".into(), rotation: 0.0, style: None }),
+            Entity::Insert(Insert { common: c, block: "B".into(), ..Default::default() }),
+        ];
+        let mut m = Model::open(":memory:").unwrap();
+        let rep = import_into(&mut m, &d).unwrap();
+        assert_eq!((rep.lines, rep.circles, rep.texts, rep.inserts), (1, 0, 0, 0));
+        assert_eq!(rep.dropped_types.get("OBJECT (tilted)"), Some(&2), "{:?}", rep.dropped_types);
+        assert_eq!(rep.dropped_types.get("INSERT (tilted)"), Some(&1));
     }
 
     #[test]
@@ -2172,6 +2351,39 @@ mod tests {
         assert_eq!(top, 1);
         m.undo().unwrap();
         assert_eq!((count(&m, "d_insert"), count(&m, "d_block")), (0, 0));
+    }
+
+    #[test]
+    fn a_block_of_an_older_project_is_used_again() {
+        // layer, tag, text, value and default hold codes of an old file
+        let file = |text: &str| {
+            let on = Common::on_layer("A\\U+00E9");
+            let mut leaf = line_block("Leaf", 1.0);
+            leaf.attdefs.push(AttDef { tag: "N\\U+00E9".into(), default: "x^  2".into(), height: 1.0, ..Default::default() });
+            let mut door = line_block("Door", 1.0);
+            let words = Text { common: on, pos: [0.0; 3], height: 1.0, text: text.into(), rotation: 0.0, style: None };
+            door.entities.push(Entity::Text(words));
+            let mut i = ins("Leaf", 0.0);
+            if let Entity::Insert(i) = &mut i {
+                i.attribs.push(Attrib { tag: "N\\U+00E9".into(), value: "\\U+00E9".into(), ..Default::default() });
+            }
+            door.entities.push(i);
+            doc_blocks(vec![leaf, door], vec![ins("Door", 0.0)])
+        };
+        let mut m = Model::open(":memory:").unwrap();
+        import_into(&mut m, &file("x^  2 \\U+00E9")).unwrap();
+        // the rows as version 2.1.5 wrote them
+        m.sql()
+            .execute_batch(
+                "UPDATE d_text SET content='x^  2 \\U+00E9'; UPDATE d_attr SET value='\\U+00E9';
+                 UPDATE d_attdef SET default_value='x^  2';",
+            )
+            .unwrap();
+        let rep = import_into(&mut m, &file("x^  2 \\U+00E9")).unwrap();
+        assert_eq!((rep.renamed_blocks, rep.reused_blocks, count(&m, "d_block")), (0, 2, 2));
+        // "x^2" is another text than "x^ 2"
+        let rep = import_into(&mut m, &file("x^2 \\U+00E9")).unwrap();
+        assert_eq!((rep.renamed_blocks, rep.reused_blocks, count(&m, "d_block")), (1, 1, 3));
     }
 
     #[test]

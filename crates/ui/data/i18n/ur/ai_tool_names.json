@@ -147,6 +147,8 @@
  "ai.tool.set_rule": "اصول تبدیلی کی تیاری",
  "ai.tool.set_value_source": "قدر کا ماخذ مقرر ہو رہا ہے",
  "ai.tool.set_view_crop": "ویو کراپ مقرر ہو رہا ہے",
+ "ai.tool.list_hidden": "دیکھا جا رہا ہے کہ منظر کیا چھپاتا ہے",
+ "ai.tool.set_view_hidden": "منظر میں عناصر چھپائے جا رہے ہیں",
  "ai.tool.set_view_visibility": "ویو کی مرئیت مقرر ہو رہی ہے",
  "ai.tool.site_context": "سائٹ کا سیاق دیکھا جا رہا ہے",
  "ai.tool.size_foundations": "بنیادوں کا سائز طے ہو رہا ہے",

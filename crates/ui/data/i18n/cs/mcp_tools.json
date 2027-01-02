@@ -7,7 +7,7 @@
  "mcp.check.running": "Ověřování",
  "mcp.check.tip": "Připojí se k tomuto serveru stejně jako AI klient a řekne, co je špatně a co dělat dál.",
  "mcp.check.result": "Výsledek",
- "mcp.check.ok": "Připojeno",
+ "mcp.check.ok": "Server odpovídá",
  "mcp.check.bad": "Nepřipojeno",
  "mcp.check.mark.ok": "OK",
  "mcp.check.mark.failed": "CHYBA",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "Zatím není uložen žádný přístupový token. Zapněte zde MCP server, čímž se vytvoří, a pak zkopírujte konfiguraci klienta.",
  "mcp.check.next.token_rejected": "Uložený token není ten, který používá spuštěný editor (obnoven, jiný editor nebo starší verze). Znovu zkopírujte konfiguraci klienta; příkaz ddc mcp stdio si aktuální token načte sám.",
  "mcp.check.next.editor_not_taking_calls": "Server běží, ale okno editoru teď nepřijímá volání: přeneste je do popředí, zavřete dialogy, počkejte na dokončení operace a ověřte znovu.",
- "mcp.check.next.broken": "Server odpovídá, ale ne podle očekávání: přečtěte si řádky výše, aktualizujte editor a zkuste to znovu."
+ "mcp.check.next.broken": "Server odpovídá, ale ne podle očekávání: přečtěte si řádky výše, aktualizujte editor a zkuste to znovu.",
+ "mcp.client.label": "AI klient",
+ "mcp.client.other": "Jiný (HTTP)",
+ "mcp.client.run": "Spusťte toto v terminálu.",
+ "mcp.client.paste": "Přidejte toto do souboru {file}.",
+ "mcp.client.token": "Zkopírovaný text obsahuje přístupový token.",
+ "mcp.client.waiting": "Čeká se na první volání klienta. Po přidání nastavení ho restartujte.",
+ "mcp.client.connected": "Připojeno: {name}"
 }

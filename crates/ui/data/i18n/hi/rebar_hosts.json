@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "स्लैब",
  "rebar_hosts.kind.footing": "फ़ुटिंग",
  "rebar_hosts.kind.raft": "नींव स्लैब",
+ "rebar_hosts.kind.strip_footing": "स्ट्रिप फ़ुटिंग",
  "rebar_hosts.n.column": {
   "one": "# कॉलम",
   "other": "# कॉलम"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# नींव स्लैब",
   "other": "# नींव स्लैब"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# स्ट्रिप फ़ुटिंग",
+  "other": "# स्ट्रिप फ़ुटिंग"
  },
  "rebar_hosts.mixed_note": "कॉलम और बीम में बार और स्टिरप लगते हैं; दीवार, स्लैब और नींव में मेश। रीइनफ़ोर्समेंट जोड़ने के लिए एक समूह चुनें।",
  "rebar_hosts.why.mixed": "चयन में कॉलम या बीम के साथ दीवार, स्लैब या नींव हैं। एक समूह चुनें।",

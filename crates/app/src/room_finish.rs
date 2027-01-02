@@ -4,6 +4,7 @@
 //! a fixed guid and made on the first value. The room panel and the assistant's
 //! `update_elements` write them through the same room fields.
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn};
 use ddc_model::{Error, Model, PVal, ParamDef, ParamSet, ParamSpec, ParamType};
 use std::sync::Arc;
@@ -88,7 +89,7 @@ pub fn apply(ed: &mut Editor, room: i64, field: &str, text: &str) -> bool {
     match ed.run_op(OpFn(Arc::new(move |m: &mut Model| set(m, room, &t)))) {
         Ok(()) => true,
         Err(e) => {
-            ed.status = Some(crate::tr("geom.not_changed", &[("e", e.to_string().as_str())]));
+            ed.status = Some(crate::tr("geom.not_changed", &[("e", e.in_words().as_str())]));
             false
         }
     }

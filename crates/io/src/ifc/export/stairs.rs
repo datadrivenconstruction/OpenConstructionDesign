@@ -24,6 +24,11 @@ pub(super) fn ftext(v: &str) -> String {
     format!("IFCTEXT({})", text(v))
 }
 
+/// GlobalId of the storey written for a level; empty when there is none.
+pub(super) fn storey_guid(c: &mut Ctx, level: Option<i64>) -> String {
+    level.map_or(String::new(), |l| c.g.get("storey", l).trim_matches('\'').to_string())
+}
+
 pub(super) fn level_name(model: &Model, id: i64) -> String {
     model
         .sql()
@@ -199,12 +204,15 @@ pub(super) fn stairs(
                 let mut args = vec![s(NONE), r(ppl), pds, s(NONE)];
                 args.extend(rest);
                 let kid = c.rooted(class, &format!("{kind}/{k}"), id, &label, &args);
-                if class == "IFCSTAIRFLIGHT" {
-                    let vol = part.volume().abs();
-                    let q = [("GrossVolume", 2, vol), ("NetVolume", 2, vol)];
-                    let key = format!("{kind}-qto{k}");
-                    super::qto(c, g, &key, id, "Qto_StairFlightBaseQuantities", kid, &q);
-                }
+                // every part carries its volume, so their sum is the stair's in the schedule
+                let set = match class {
+                    "IFCSTAIRFLIGHT" => "Qto_StairFlightBaseQuantities",
+                    "IFCSLAB" => "Qto_SlabBaseQuantities",
+                    _ => "Qto_MemberBaseQuantities",
+                };
+                let vol = part.volume().abs();
+                let q = [("GrossVolume", 2, vol), ("NetVolume", 2, vol)];
+                super::qto(c, g, &format!("{kind}-qto{k}"), id, set, kid, &q);
                 if kind == "stair-flight" {
                     flight_ents.push((kid, l.flights[k / per].risers));
                 }
@@ -277,6 +285,7 @@ pub(super) fn stairs(
             ("Core", ftext(&num(core))),
             ("Turn", ftext(&num(turn))),
             ("TopLevel", ftext(&level_name(model, sp.top_level))),
+            ("TopStorey", ftext(&storey_guid(c, Some(sp.top_level)))),
             ("Material", ftext(&sp.material)),
             ("Risers", format!("IFCINTEGER({})", q.risers)),
             ("Treads", format!("IFCINTEGER({})", q.treads)),

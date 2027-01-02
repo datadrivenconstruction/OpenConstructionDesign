@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} è nella cartella dei download. Conservalo: questo file è il tuo progetto.",
+ "web_files.saved": "{name} è stato consegnato al browser per il download. Conserva il file: è il tuo progetto.",
  "web_files.opened": "Aperto: {name}",
  "web_files.read_failed": "Impossibile leggere {name}: {why}",
  "web_files.too_big": "{name} è di {size} MB, il browser accetta al massimo {max} MB. Aprilo nel programma desktop.",
@@ -12,5 +12,7 @@
  "web_files.original.new": "Dal progetto viene scritto un nuovo file IFC. Ciò che l'originale contiene e questo progetto no non vi sarà presente.",
  "web_files.original.missing": "La pagina non ha a disposizione l'originale {name}. Sceglierlo per scrivervi le modifiche.",
  "web_files.original.other": "{name} non è il file da cui è stato aperto questo progetto, oppure è cambiato da allora.",
- "web_files.original.cannot": "Queste modifiche non possono essere scritte in {name}."
+ "web_files.original.cannot": "Queste modifiche non possono essere scritte in {name}. Salvarle in un nuovo file.",
+ "web_files.only_desktop": "Nel programma desktop. Fai clic per scaricarlo.",
+ "web_files.only_desktop_ribbon": "Nel programma desktop."
 }

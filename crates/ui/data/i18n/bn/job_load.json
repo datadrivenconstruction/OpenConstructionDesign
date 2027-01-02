@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "ফাইল পার্স করা হচ্ছে",
  "job.stage.check": "প্রকল্প যাচাই করা হচ্ছে",
+ "job.stage.requant": "পরিমাণ পুনরায় হিসাব করা হচ্ছে",
  "job.stage.done": "সম্পন্ন",
  "job.kind.wall": "দেয়াল",
  "job.kind.opening": "দরজা ও জানালা",

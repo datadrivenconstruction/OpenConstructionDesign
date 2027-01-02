@@ -21,7 +21,9 @@ fn text_list(v: &str) -> String {
 }
 
 /// Name and version of the writer, in the header and the owner history of every file.
-pub(crate) const SOFTWARE: &str = "DDC OpenConstructionDesign";
+pub(crate) const SOFTWARE: &str = "OpenConstructionDesign";
+/// The name files written before carry: they stay ours.
+pub(crate) const SOFTWARE_EARLIER: &str = "DDC OpenConstructionDesign";
 pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Everything before the first entity line.

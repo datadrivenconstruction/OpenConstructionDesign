@@ -185,5 +185,7 @@
  "sch.group_fold": "গ্রুপ গুটিয়ে নিন",
  "sch.group_unfold": "গ্রুপ খুলুন",
  "sch.partial_tip": "আংশিক যোগফল: {m}টি সারির মধ্যে মাত্র {n}টিতে মান আছে। মান নেই: {rows}",
- "sch.partial_total": "{total} ({m}-এর মধ্যে {n})"
+ "sch.partial_total": "{total} ({m}-এর মধ্যে {n})",
+ "sch.f.empty_zero": "শূন্য ধরা হয়েছে, মান নেই: {cols}",
+ "sch.f.empty_note": "যে ঘরগুলো ফাঁকা মানকে শূন্য ধরেছে: {n}"
 }

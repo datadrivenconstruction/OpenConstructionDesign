@@ -205,12 +205,13 @@ fn render_3d() -> Schema {
         ("pitch", opt(desc("Degrees, -89 to 89", num()))),
     ]);
     obj(vec![
-        ("target", opt(desc("\"all\" or {\"refs\": [\"wall:12\", \"comp:3\"]}: what the frame must contain", one_of(vec![
+        ("target", opt(desc("\"all\" or {\"refs\": [\"wall:12\"]}", one_of(vec![
             enum_(&["all"]),
             obj(vec![("refs", arr_max(str_(), 50))]),
         ])))),
         ("camera", opt(camera)),
         ("max_px", opt(int_range(16, 1280))),
+        ("picture", opt(desc("No labels, e.g. \"1280x720 transparent\"", str_()))),
     ])
 }
 
@@ -520,7 +521,7 @@ fn update_elements() -> Schema {
         ("title", title()),
         ("why", why()),
         ("target", target()),
-        ("set", desc("Field or parameter to new value. Write a length with its unit (\"5 m\", \"200 mm\") or as a JSON number in metres; text without a unit is mm (imperial project: inches) for width, height, sill, along, length, thickness, offset and family lengths, metres for other lengths. Numeric ones also take \"+0.5 m\", \"-10%\", \"x1.2\"; elements that cannot take it are skipped. More: help field_notes", map())),
+        ("set", desc("Field or parameter to new value. Write a length with its unit (\"5 m\", \"200 mm\") or as a JSON number in metres; text without a unit is mm (imperial project: inches) for width, height, sill, along, length, thickness, offset, insulation, lining, diameter and family lengths, metres for other lengths. Numeric ones also take \"+0.5 m\", \"-10%\", \"x1.2\"; elements that cannot take it are skipped. More: help field_notes", map())),
     ])
 }
 
@@ -1012,6 +1013,14 @@ fn replace_text() -> Schema {
     ])
 }
 
+fn purge_unused() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("items", desc("What to remove, each as list_unused gives it: wall_type:3, comp_family:7", arr_max(str_max(60), 2000))),
+    ])
+}
+
 fn list_groups() -> Schema {
     obj(vec![("group", opt(desc("group:ID or a name: only this group", str_max(80))))])
 }
@@ -1050,7 +1059,7 @@ fn join_elements() -> Schema {
         ("title", title()),
         ("why", why()),
         ("target", target()),
-        ("action", desc("join: every overlapping pair not joined yet; unjoin: every joined pair; switch: which of each joined pair cuts the other", enum_(&["join", "unjoin", "switch"]))),
+        ("action", desc("join: every overlapping pair not joined yet; unjoin: every joined pair; switch: which of each joined pair cuts the other; one_wall: wall pieces of one line or one circle become one wall, the first one listed", enum_(&["join", "unjoin", "switch", "one_wall"]))),
     ])
 }
 
@@ -1628,6 +1637,20 @@ fn set_view_visibility() -> Schema {
     ])
 }
 
+fn list_hidden() -> Schema {
+    obj(vec![("view", desc("A view as set_view_visibility takes it", str_max(120)))])
+}
+
+fn set_view_hidden() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("view", desc("A view as set_view_visibility takes it", str_max(120))),
+        ("target", opt(target())),
+        ("show_all", opt(desc("true shows everything hidden by hand in the view again; give it instead of target", bool_()))),
+    ])
+}
+
 fn save_view3d() -> Schema {
     obj(vec![
         ("title", title()),
@@ -1649,7 +1672,7 @@ fn set_view_crop() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("view", desc("A view: 3d, a level name or level:ID for its plan, a section or elevation name or view:ID; not 3d", str_max(120))),
+        ("view", desc("A level name or level:ID for its plan, or a section or elevation name or view:ID; the 3D view has no crop", str_max(120))),
         ("crop", opt(desc("[x0, y0, x1, y1] in metres, view coordinates (on a plan the model x and y); at least 0.1 m a side", arr_max(num(), 4)))),
         ("clear", opt(desc("true removes the crop region; give crop, clear or far", bool_()))),
         ("far", opt(desc("A section or elevation: far clip depth in metres, beyond it nothing is drawn; 0 turns the far clip off", num()))),
@@ -2045,6 +2068,7 @@ fn underlay_trace() -> Schema {
         ("id", desc("Attachment id of a dxf, dwg or pdf", int())),
         ("page", opt(desc("PDF page, 1-based", int_range(1, 100_000)))),
         ("scale", opt(desc("N of the sheet scale 1:N (PDF only)", num()))),
+        ("px_per_m", opt(desc("DXF, DWG only: drawing units in a metre, when the guessed unit is wrong", num()))),
         ("level", opt(desc("Level id; the current level when left out", int()))),
         ("offset", opt(desc("[x, y] shift in metres", pair(geo())))),
         ("min_confidence", opt(desc("Skip walls traced with less confidence, 0..1 (default 0.5)", num()))),
@@ -2062,6 +2086,7 @@ fn underlay_detail() -> Schema {
         ("id", desc("Attachment id of a dxf, dwg or pdf", int())),
         ("page", opt(desc("PDF page, 1-based", int_range(1, 100_000)))),
         ("scale", opt(desc("N of the sheet scale 1:N (PDF only)", num()))),
+        ("px_per_m", opt(desc("DXF, DWG only: drawing units in a metre, when the guessed unit is wrong", num()))),
         ("level", opt(desc("Level id; the current level when left out", int()))),
         ("offset", opt(desc("[x, y] shift in metres", pair(geo())))),
     ])
@@ -2095,7 +2120,7 @@ fn plan_from_image() -> Schema {
         ("page", opt(desc("PDF page, 1-based", int_range(1, 100_000)))),
         ("scale", opt(desc("N of the scale 1:N: the PDF sheet scale, or with dpi for a scanned picture", num()))),
         ("dpi", opt(desc("Picture resolution in dots per inch; needs scale", num()))),
-        ("px_per_m", opt(desc("Picture pixels per metre of the building", num()))),
+        ("px_per_m", opt(desc("Picture pixels (DXF, DWG: drawing units) per metre of the building", num()))),
         ("calibrate", opt(desc("Two picture points [x1, y1, x2, y2] in pixels a known length apart; needs length_m", arr_max(num(), 4)))),
         ("length_m", opt(desc("The length between the calibrate points, metres", num()))),
         ("width_m", opt(desc("Width of the drawn plan (its ink, left to right), metres", num()))),
@@ -3449,11 +3474,11 @@ static CATALOG: &[ToolSpec] = &[
     read("list_types", "Types, optionally of one category.", list_types).at_version(2),
     read("list_params", "Parameters, optionally of one category.", params_of),
     read("describe_category", "Fields accepted when creating and editing elements of a category.", describe_category),
-    read("query_elements", "Find elements: totals and facets, then rows and a frozen set id to target. Large model: find by place with query_spatial near or inside, not paging ids.", query_elements).at_version(3),
+    read("query_elements", "Find elements: totals, facets, rows, a set id to target. One side: cat=window facade=north. Large model: query_spatial near or inside, not paging ids.", query_elements).at_version(3),
     read("page", "Next page of a frozen set.", page),
     read(VIEW_SNAPSHOT, "Image of the screen as shown, or of a named pose (level plan, section, compass side, isometric, room interior, exploded levels) taken offscreen, with its world-to-pixel matrix, optional highlighted elements and labelled pixel places.", view_snapshot).at_version(2),
     read(RENDER_PLAN, "Offscreen image of one level's plan (not the screen), with a legend mapping numbered labels to element references and the scale in pixels per metre. Capped in pixels; the reply states the scale actually used.", render_plan).at_version(2),
-    read(RENDER_3D, "Offscreen 3D image of a target or the whole model from a chosen camera (not the screen), with a legend mapping numbered labels to element references.", render_3d),
+    read(RENDER_3D, "Offscreen 3D image of a target or the whole model from a chosen camera (not the screen), with a legend mapping numbered labels to element references.", render_3d).at_version(2),
     read(RENDER_SHEET, "Offscreen image of one drawing sheet as it prints. Look at every sheet of a set and fix what is cut, overlapping, empty or unreadable.", render_sheet),
     read("check_drawings", "Check the drawing sheets against the model: rooms and openings without tags or dimensions, marks used twice, schedule rows the model does not have or that are missing, references to missing sheets, empty or overlapping views, empty title block fields. Each finding names the tool that fixes it. Not proof of code compliance.", check_drawings),
     read("get_element", "All fields and parameters of one element.", get_element),
@@ -3499,7 +3524,7 @@ static CATALOG: &[ToolSpec] = &[
     read("list_issues", "Saved issues: id, title, status, priority, assignee, element count. Says `N of M` when cut to limit (default 20).", list_issues).at_version(2),
     propose("update_elements", "Plan: set fields or parameters on a target.", update_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("replace_type", "Plan: change the type of a target.", replace_type).plan_item().with_effect(Effect::Overwrites).at_version(2),
-    propose("create_elements", "Plan: create elements of one category. Call describe_category first.", create_elements).plan_item().at_version(3),
+    propose("create_elements", "Plan: create elements of one category, all of them in one call. Call describe_category once per category first.", create_elements).plan_item().at_version(3),
     propose(UNDERLAY_TRACE, UNDERLAY_TRACE_HELP, underlay_trace).plan_item(),
     propose(UNDERLAY_DETAIL, UNDERLAY_DETAIL_HELP, underlay_detail).plan_item(),
     propose(PLAN_FROM_IMAGE, PLAN_FROM_IMAGE_HELP, plan_from_image).plan_item().at_version(3),
@@ -3587,7 +3612,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("pin_elements", "Plan: pin or unpin a target: any element the model can pin, a level too (level:3, ids from list_levels; a pinned level keeps its elevation and cannot be deleted). Elements already in that state are left out; all of them: no_effect.", pin_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("demolish_elements", "Plan: mark a target demolished in a phase: the elements stay in the model, shown dashed, with their nested openings and hung parts. The phase defaults to the active view's. Refused when an element is created in a later phase.", demolish_elements).plan_item().with_effect(Effect::Overwrites),
     propose("flip_openings", "Plan: hinge side and swing of doors and windows. Say where they shall be (hinge, opens_into; or each [{ref, hinge, opens_into}]), or flip to toggle. Replies with how each one now opens.", flip_openings).plan_item().with_effect(Effect::Overwrites).at_version(3),
-    propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose("repeat_storey", "Plan: copy one storey onto count new levels.", repeat_storey).plan_item(),
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),
     propose("edit_level", "Plan: rename a level or move it to a new elevation in metres; wall tops bound to it follow.", edit_level).plan_item().with_effect(Effect::Overwrites).at_version(2),
@@ -3623,6 +3648,10 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_display_units", "Plan: set the display units of the project, metric or imperial (feet-inches). The editor, the drawing sheets, PDF/DWG/SVG prints and schedules follow it; the model stays in metres. Not the IFC unit: that is set_project_units. Already so: no_effect.", set_display_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
+    read("list_hidden", "What is hidden by hand in one view (Apply to view): the elements as category:ID and annotations as anno:ID.", list_hidden),
+    propose("set_view_hidden", "Plan: hide elements in one view only, or show everything hidden in it again; the view keeps it and its sheets and prints follow, schedules do not. One undo step.", set_view_hidden).plan_item().with_effect(Effect::Overwrites),
+    read("list_unused", "Unused wall, floor and section types, component types, families and materials: what Purge unused would offer. Read it, tell the person, then purge_unused.", no_args),
+    propose("purge_unused", "Plan: remove unused types, families and materials named from list_unused, as Purge unused does. One undo step; a large removal waits for the person's confirmation.", purge_unused).plan_item().with_effect(Effect::Overwrites),
     read("list_groups", "Element groups: id, name, and each instance with its level, centre and members (group_inst:ID, wall:5).", list_groups),
     read("list_boundary_links", "Edges of the outline sketch of a floor, roof, ceiling or shaft: index, ends, and for an edge that follows a wall its wall, offset and state (linked, source_lost, cannot_follow).", list_boundary_links),
     propose("edit_boundary_links", "Plan: outline edges that follow walls, as Pick walls, Whole loop, Re-pick and Unlink edge in the sketch and the floor's Unlink and Accept lost do. One undo step.", edit_boundary_links).plan_item().with_effect(Effect::Overwrites),
@@ -3877,6 +3906,11 @@ pub fn validate(s: &ToolSpec, args: &J) -> Result<(), String> {
     })
 }
 
+/// [`validate`] of what the words mean: one judgement for chat, command line and MCP.
+pub fn validate_said(spec: &ToolSpec, args: &J) -> Result<(), String> {
+    validate(spec, aliased(spec, args).as_ref().unwrap_or(args))
+}
+
 /// The call with one name for one thing: `category` where the tool says `cat` (and the other way
 /// round), and without the `title`/`why` of write tools where the tool takes none.
 pub fn aliased(s: &ToolSpec, args: &J) -> Option<J> {
@@ -3884,18 +3918,37 @@ pub fn aliased(s: &ToolSpec, args: &J) -> Option<J> {
     let has = |k: &str| fields.iter().any(|f| f.0 == k);
     let mut out = args.as_object()?.clone();
     let mut changed = false;
-    for (said, meant) in [("category", "cat"), ("cat", "category")] {
-        if !has(said) && has(meant) && !out.contains_key(meant) {
-            if let Some(v) = out.remove(said) {
-                out.insert(meant.to_string(), v);
-                changed = true;
-            }
+    for (said, meant) in borrowed(s, args) {
+        if let Some(v) = out.remove(said) {
+            out.insert(meant.to_string(), v);
+            changed = true;
         }
     }
     for k in ["title", "why"] {
         changed |= !has(k) && out.remove(k).is_some();
     }
     changed.then(|| J::Object(out))
+}
+
+/// The names `args` borrows for fields of `s`, as (said, read as). Only a tool that reads or adds
+/// takes them: one that overwrites, deletes, exports or sends is called as it is written.
+pub fn borrowed(s: &ToolSpec, args: &J) -> Vec<(&'static str, &'static str)> {
+    if s.effect == Effect::Overwrites || s.kind == Kind::Export {
+        return vec![];
+    }
+    let crate::schema::Schema::Obj(fields) = (s.input)() else { return vec![] };
+    let has = |k: &str| fields.iter().any(|f| f.0 == k);
+    let names = [
+        ("category", "cat", true),
+        ("cat", "category", true),
+        ("id", "ref", args["id"].is_string()),
+        ("offset", "by", args["offset"].is_array()),
+        ("elements", "items", args["elements"].is_array()),
+    ];
+    let taken = names.into_iter().filter(|&(said, meant, fits)| {
+        fits && !has(said) && has(meant) && args.get(said).is_some() && args.get(meant).is_none()
+    });
+    taken.map(|(said, meant, _)| (said, meant)).collect()
 }
 
 /// How to call a tool right when an argument is refused: tool, error prefix, the hint.
@@ -4028,6 +4081,22 @@ mod tests {
     use super::*;
     use serde_json::json;
     use std::collections::HashSet;
+
+    #[test]
+    fn only_a_tool_that_reads_or_adds_takes_a_borrowed_name() {
+        let args = json!({"category": "a", "cat": "a", "id": "wall:1", "offset": [1, 0], "elements": []});
+        for s in catalog().iter() {
+            if s.effect == Effect::Overwrites || s.kind == Kind::Export {
+                assert!(borrowed(s, &args).is_empty(), "{}", s.name);
+            }
+        }
+        for name in ["elem_set", "elem_set_type", "edit_type", "replace_type", "delete_elements"] {
+            let a = json!({"id": "wall:1", "type": "wall_type:3"});
+            assert_eq!(aliased(spec(name), &a), None, "{name}");
+        }
+        let many = aliased(spec("create_elements"), &json!({"category": "wall", "elements": []}));
+        assert_eq!(many, Some(json!({"cat": "wall", "items": []})));
+    }
 
     fn spec(name: &str) -> &'static ToolSpec {
         find(name).unwrap_or_else(|| panic!("no tool {name}"))
@@ -4215,6 +4284,8 @@ mod tests {
             "set_project_units",
             "set_display_units",
             "set_view_visibility",
+            "set_view_hidden",
+            "purge_unused",
             "edit_boundary_links",
             "tag_elements",
             "replace_text",
@@ -4302,6 +4373,7 @@ mod tests {
     // Every tool by access. The catalog totals are derived from these lists, so a new tool
     // adds one line here and no shared count changes.
     const CONTRACT_READS: &[&str] = &[
+        "list_unused",
         "set_3d_view",
         "underlay_on_sheets",
         "place_underlay",
@@ -4382,6 +4454,7 @@ mod tests {
         "create_schedule",
         "list_issues",
         "list_groups",
+        "list_hidden",
         "list_boundary_links",
         "find_missing",
         "check_requirements",
@@ -4395,6 +4468,7 @@ mod tests {
         "family_export",
     ];
     const CONTRACT_WRITES: &[&str] = &[
+        "purge_unused",
         "distribute_openings",
         "set_view_props",
         "create_section",
@@ -4505,6 +4579,7 @@ mod tests {
         "write_documents",
         "set_view_crop",
         "set_view_visibility",
+        "set_view_hidden",
         "save_view3d",
         "edit_groups",
         "edit_boundary_links",
@@ -4689,6 +4764,9 @@ mod tests {
         bad("edit_circuit", json!({ "title": "Kitchen", "panel": "comp:3" }));
         ok("set_view_visibility", json!({ "title": "No ducts", "view": "L1", "category": "mep_run", "visible": false }));
         bad("set_view_visibility", json!({ "title": "No ducts", "view": "L1", "category": "mep_run" }));
+        ok("list_hidden", json!({ "view": "L1" }));
+        ok("set_view_hidden", json!({ "title": "Show", "view": "L1", "show_all": true }));
+        bad("set_view_hidden", json!({ "title": "Show", "show_all": true }));
         ok("set_view_crop", json!({ "title": "Core", "view": "level:1", "crop": [0.0, 0.0, 6.0, 6.0] }));
         ok("set_view_crop", json!({ "title": "Whole", "view": "L1", "clear": true }));
         ok("set_view_crop", json!({ "title": "Near", "view": "view:3", "far": 4.5 }));
@@ -4993,6 +5071,7 @@ mod tests {
         bad("query_elements", json!({ "filter": "x", "limit": 201 }));
         bad("view_snapshot", json!({ "max_px": 4000 }));
         bad("render_3d", json!({ "max_px": 4000 }));
+        assert!(validate(spec("render_3d"), &json!({ "picture": "1280x720 transparent" })).is_ok());
         bad("render_plan", json!({ "region": [0, 0, 1, 2, 3] }));
         bad(
             "quantities",

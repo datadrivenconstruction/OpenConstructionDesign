@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Severity of a status line, set by the code that raises it instead of guessed from its words.
-use crate::editor::Editor;
+use crate::editor::{Editor, Sel};
 use ddc_ui::notify::Level;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,22 +54,78 @@ pub fn loose_text(n: usize) -> Option<String> {
     (n > 0).then(|| crate::tr("railing.edge_gone", &[("n", &n.to_string())]))
 }
 
-/// The open corners a wall move or a pulled end left, as a sentence; None when there are none.
+/// Command of the toast button that selects what [`left_open_text`] tells of.
+pub const SELECT_LEFT: &str = "edit.select_left";
+
+/// Open corners a message names one by one; the others are counted.
+const LEFT_NAMED: usize = 3;
+
+/// The open corners and pinned beams a wall move or a pulled end left, as a sentence; None when there are none.
 pub fn left_open_text(left: &[(i64, ddc_model::Stayed)]) -> Option<String> {
     use ddc_model::Stayed;
-    let text = left.iter().map(|&(wall, why)| {
+    let text = left.iter().take(LEFT_NAMED).map(|&(wall, why)| {
         let key = match why {
             Stayed::Pinned => "edit_status.corner.pinned",
             Stayed::JoinOff => "edit_status.corner.join_off",
             Stayed::NoRoom => "edit_status.corner.no_room",
             Stayed::PinnedHosted => "edit_status.corner.pinned_hosted",
+            Stayed::Curved => "edit_status.corner.curved",
+            Stayed::PinnedBeam => "edit_status.corner.pinned_beam",
+            Stayed::Grouped => "edit_status.corner.grouped",
+            Stayed::GroupedBeam => "edit_status.corner.grouped_beam",
+            Stayed::AboveTop => "edit_status.opening.above_top",
+            Stayed::OffEnd => "edit_status.corner.off_end",
         };
         crate::tr(key, &[("id", wall.to_string().as_str())])
     });
-    (!left.is_empty()).then(|| text.collect::<Vec<_>>().join("; "))
+    let rest = left.len().saturating_sub(LEFT_NAMED);
+    let more = (rest > 0).then(|| crate::tr("req.more", &[("n", &rest.to_string())]));
+    (!left.is_empty()).then(|| text.chain(more).collect::<Vec<_>>().join("; "))
+}
+
+fn left_sel(&(id, why): &(i64, ddc_model::Stayed)) -> Option<Sel> {
+    use ddc_model::Stayed;
+    let table = match why {
+        Stayed::PinnedBeam | Stayed::GroupedBeam => "beam",
+        Stayed::AboveTop => "opening",
+        _ => "wall",
+    };
+    crate::section_view::sel_of(table, id)
+}
+
+/// The elements the last message about open corners was of, without those deleted since.
+fn still_left(ed: &Editor) -> Vec<Sel> {
+    let there = |s: &Sel| {
+        crate::clip_tools::sel_item(*s).is_some_and(|(table, id)| {
+            let sql = format!("SELECT EXISTS(SELECT 1 FROM {table} WHERE id=?1)");
+            ed.model.sql().query_row(&sql, [id], |r| r.get(0)).unwrap_or(false)
+        })
+    };
+    ed.corner_left.iter().copied().filter(there).collect()
+}
+
+fn select_left(a: &mut crate::shell::EditorApp) {
+    let left = still_left(&a.ed);
+    if left.is_empty() {
+        a.ed.status = Some(crate::tr("clip.nothing_selected", &[]));
+        return;
+    }
+    a.ed.selection = left;
+}
+
+pub fn register(a: &mut crate::shell::EditorApp) {
+    a.register_command(SELECT_LEFT, select_left);
 }
 
 impl Editor {
+    /// Keeps what an edit left open for the next status line, its toast with the button to select it.
+    pub(crate) fn note_corners(&mut self, left: &[(i64, ddc_model::Stayed)]) {
+        self.corner_note = left_open_text(left).map(|t| (t, false));
+        if !left.is_empty() {
+            self.corner_left = left.iter().filter_map(left_sel).collect();
+        }
+    }
+
     /// Sets the status line with an explicit severity. Saying the same text again still toasts.
     pub fn say(&mut self, sev: Severity, msg: impl Into<String>) {
         let mut m = msg.into();
@@ -82,6 +138,7 @@ impl Editor {
         self.status_sev = Some((sev, m.clone()));
         self.status = Some(m);
         self.status_seq += 1;
+        self.refused += u64::from(sev.rank() >= Severity::Refusal.rank());
     }
 
     /// End of a step: a room warning that a plain `status` assignment replaced or cleared is put
@@ -106,6 +163,7 @@ impl Editor {
             if !told {
                 self.corner_note = Some((text.clone(), true));
             }
+            self.status_cmd = self.status_cmd.or(Some(SELECT_LEFT));
             self.put_note(text);
         }
     }
@@ -185,6 +243,20 @@ mod tests {
         e.selection = vec![crate::editor::Sel::Wall(walls[0])];
         e.delete_selection();
         e
+    }
+
+    /// A wall named in a message and deleted after it is not selected by its button.
+    #[test]
+    fn the_button_selects_only_what_is_still_there() {
+        let (mut e, walls, _) = crate::room_watch::tests::square_room();
+        let why = ddc_model::Stayed::Pinned;
+        e.note_corners(&[(walls[0], why), (walls[1], why)]);
+        assert_eq!(still_left(&e), vec![Sel::Wall(walls[0]), Sel::Wall(walls[1])]);
+        e.selection = vec![Sel::Wall(walls[0])];
+        e.delete_selection();
+        assert_eq!(still_left(&e), vec![Sel::Wall(walls[1])]);
+        e.undo();
+        assert_eq!(still_left(&e).len(), 2);
     }
 
     fn fold_note() -> String {

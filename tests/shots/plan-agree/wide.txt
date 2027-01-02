@@ -1,0 +1,18 @@
+# A wide door has two leaves; under a cut above it, it is dashed: working plan and sheet.
+size 1800x1300
+scale 1
+ai-tool author_scene {"title":"x","levels":[{"name":"Level 1","elevation":0,"height":3,"stair":[1.5,7.6,5.7,8.6]},{"name":"Level 2","elevation":3,"height":3},{"name":"Roof","elevation":6,"height":3}],"rooms":[{"name":"Living","level":"Level 1","polygon":[[0,0],[7,0],[7,5],[0,5]],"windows":[{"edge":0,"width":1.4}],"doors":[{"edge":2,"width":0.9}]},{"name":"Kitchen","level":"Level 1","polygon":[[7,0],[11,0],[14,3],[14,5],[7,5]],"windows":[{"edge":0,"width":1.4},{"edge":1,"width":1.6}],"doors":[{"edge":4,"width":0.9}]},{"name":"Hall","level":"Level 1","polygon":[[0,5],[7,5],[7,9],[0,9]],"windows":[{"edge":2,"width":1.4}],"doors":[{"edge":3,"width":1.8,"offset":1.0}]},{"name":"Study","level":"Level 1","polygon":[[7,5],[14,5],[16,9],[7,9]],"windows":[{"edge":2,"width":1.4},{"edge":1,"width":1.5}],"doors":[{"edge":3,"width":0.9}]},{"name":"Living","level":"Level 2","polygon":[[0,0],[7,0],[7,5],[0,5]],"windows":[{"edge":0,"width":1.4}],"doors":[{"edge":2,"width":0.9}]},{"name":"Kitchen","level":"Level 2","polygon":[[7,0],[11,0],[14,3],[14,5],[7,5]],"windows":[{"edge":0,"width":1.4},{"edge":1,"width":1.6}],"doors":[{"edge":4,"width":0.9}]},{"name":"Hall","level":"Level 2","polygon":[[0,5],[7,5],[7,9],[0,9]],"windows":[{"edge":2,"width":1.4}]},{"name":"Study","level":"Level 2","polygon":[[7,5],[14,5],[16,9],[7,9]],"windows":[{"edge":2,"width":1.4},{"edge":1,"width":1.5}],"doors":[{"edge":3,"width":0.9}]}],"slabs":[{"level":"Level 1","polygon":[[0,0],[11,0],[14,3],[14,5],[16,9],[0,9]]},{"level":"Level 2","polygon":[[0,0],[11,0],[14,3],[14,5],[16,9],[0,9]]}],"roofs":[{"level":"Roof","polygon":[[0,0],[11,0],[14,3],[14,5],[16,9],[0,9]],"kind":"hip","slope":30,"overhang":0.5}],"grids":[{"name":"A","a":[0,-1],"b":[0,10]},{"name":"B","a":[7,-1],"b":[7,10]},{"name":"C","a":[14,-1],"b":[14,10]},{"name":"1","a":[-1,0],"b":[17,0]},{"name":"2","a":[-1,5],"b":[17,5]},{"name":"3","a":[-1,9],"b":[17,9]}]}
+mode select
+quiet
+fit
+frames 6
+drawing-set basic
+wait 3
+fit
+frames 8
+shot plan.png
+set-pdf wide-{lang}.pdf
+ai-tool set_view_props {"title":"x","view":"level:1","cut":2.6}
+frames 8
+shot high.png
+set-pdf wide_high-{lang}.pdf

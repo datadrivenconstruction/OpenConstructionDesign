@@ -15,7 +15,7 @@ use ddc_model::MepDomain;
 
 use crate::ifc::schema_graph;
 
-use super::mep_links::pset_num;
+use super::mep_links::pset_len;
 use super::segments::kind_said;
 use super::{dot, Entity, Frame, Rd, StepFile, Value, Why};
 
@@ -214,7 +214,7 @@ fn connector(rd: &mut Rd, props: &HashMap<u32, Vec<u32>>, port: u32, place: &Fra
     let fr = rd.product_frame(e).ok()?;
     let scale = rd.scale;
     let num = |set: &str, key: &str| {
-        pset_num(f, props, port, set, key).map(|v| v * scale).filter(|v| v.is_finite() && *v > 1e-4)
+        pset_len(f, props, port, (set, key), scale).filter(|v| v.is_finite() && *v > 1e-4)
     };
     let pipe = num(PIPE, "NominalDiameter").or_else(|| num(PIPE, "OuterDiameter"));
     let wide = num(DUCT, "NominalWidth");

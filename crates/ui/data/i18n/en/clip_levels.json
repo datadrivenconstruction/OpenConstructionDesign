@@ -9,6 +9,7 @@
  "clip.why.opening": "There is no wall, slab or ceiling for it on that level: copy its host together with it",
  "clip.why.view": "An annotation of a section or a sheet stays in its view",
  "clip.why.refs": "A dimension needs the elements it measures: copy them together with it",
+ "clip.why.taken": "The same elements already stand there; nothing was added",
  "clip.why.same_level": "The elements are already on this level: choose another one",
  "clip.why.area": "Areas that would overlap another area of their scheme were left out"
 }

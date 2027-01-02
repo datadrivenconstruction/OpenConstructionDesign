@@ -121,7 +121,7 @@ fn map_table(db: &Connection, t: &Table) -> Result<(), Error> {
             [],
         )?;
     }
-    if n == "site_info" {
+    if n == "site_info" || n == "survey_point" {
         db.execute(
             &format!(
                 "INSERT OR IGNORE INTO temp.mg_map(tbl,their,mine) SELECT '{n}', t.id, t.id \
@@ -254,14 +254,14 @@ fn diff_children(db: &Connection, s: &Schema, identity: bool) -> Result<(), Erro
             let cols = c
                 .cols
                 .iter()
-                .map(|x| format!("{} AS {}", canon(&c.refs, "r", x), q(x)))
+                .map(|x| format!("{} AS {}", c.canon("r", x), q(x)))
                 .collect::<Vec<_>>()
                 .join(",");
             format!("SELECT {cols} FROM base.{cq} r")
         };
         let k = match c.spec.owner {
             tables::Owner::Col(_, parent) => format!("'{parent}'"),
-            tables::Owner::Poly(kc, _) => q(kc),
+            tables::Owner::Poly(kc, _) => tables::kind_table(&q(kc)),
         };
         let o = q(c.owner_col());
         let their = plain("their");
@@ -381,7 +381,7 @@ pub(crate) fn canon_text(
                     | D::ArcFace { wall, .. }
                     | D::WallLevel { wall, .. } => *wall = map("wall", *wall)?,
                     D::OpeningEdge { opening, .. } => *opening = map("opening", *opening)?,
-                    D::GridAt { grid, wall } => {
+                    D::GridAt { grid, wall, .. } => {
                         *grid = map("grid", *grid)?;
                         *wall = map("wall", *wall)?;
                     }
@@ -470,20 +470,83 @@ pub(crate) fn canon_text(
             if moved { v.to_string() } else { text.to_string() }
         }
         ("sheet_schedule", "schedule") => settings::placed_key(text, map)?,
+        ("an_override", "target" | "anchor") | ("load", "target") | ("datum_extent", "view") | ("steel_conn", "members") => {
+            tagged(text, map)?
+        }
         _ => text.to_string(),
     })
 }
 
-/// Column with text references and the kind column (see [`canon_text`]).
-pub(crate) fn text_ref(table: &str) -> Option<(&'static str, Option<&'static str>)> {
+/// Ids written as `<kind>:<id>` inside a text: analytical keys, view codes, joint members.
+fn tagged(text: &str, map: &mut dyn FnMut(&str, i64) -> Result<i64, Error>) -> Result<String, Error> {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find(':') {
+        let (head, tail) = rest.split_at(at + 1);
+        out += head;
+        let name = &head[..at];
+        let from = name.char_indices().rev().find(|x| !(x.1.is_ascii_alphanumeric() || x.1 == '_'));
+        let table = match &name[from.map_or(0, |(i, c)| i + c.len_utf8())..] {
+            "plan" => Some("level"),
+            "section" => Some("view_def"),
+            word @ ("level" | "col" | "beam" | "wall" | "slab" | "brace" | "raft" | "iso_footing" | "strip_footing") => {
+                Some(word)
+            }
+            word => tables::KIND_ALIASES.iter().find(|a| a.0 == word).map(|a| a.1),
+        };
+        let digits = tail.bytes().take_while(u8::is_ascii_digit).count();
+        rest = tail;
+        if let (Some(table), Ok(id)) = (table, tail[..digits].parse::<i64>()) {
+            out += &map(table, id)?.to_string();
+            rest = &tail[digits..];
+        }
+    }
+    out += rest;
+    Ok(out)
+}
+
+/// The ids inside the description of a saved 3D view: hidden elements and levels.
+pub(crate) fn view_spec(text: &str, map: &mut dyn FnMut(&str, i64) -> Result<i64, Error>) -> Result<String, Error> {
+    let Ok(mut v) = serde_json::from_str::<J>(text) else {
+        return Ok(text.to_string());
+    };
+    let mut moved = false;
+    let mut put = |at: &mut J, tbl: &str| -> Result<(), Error> {
+        let Some(id) = at.as_i64() else { return Ok(()) };
+        let here = map(tbl, id)?;
+        if here != id {
+            *at = J::from(here);
+            moved = true;
+        }
+        Ok(())
+    };
+    for one in v.get_mut("hidden").and_then(J::as_array_mut).into_iter().flatten() {
+        let Some(pair) = one.as_array_mut().filter(|p| p.len() == 2) else { continue };
+        let Some(table) = pair[0].as_str().map(str::to_string) else { continue };
+        put(&mut pair[1], &table)?;
+    }
+    for path in ["/level/id", "/focus/storey", "/focus/before/level/id"] {
+        if let Some(at) = v.pointer_mut(path) {
+            put(at, "level")?;
+        }
+    }
+    Ok(if moved { v.to_string() } else { text.to_string() })
+}
+
+/// Columns with text references, each with its kind column (see [`canon_text`]).
+pub(crate) fn text_refs(table: &str) -> &'static [(&'static str, Option<&'static str>)] {
     match table {
-        "dim" => Some(("refs", None)),
-        "constraint_rule" => Some(("walls", Some("kind"))),
-        "sweep" => Some(("hosts", Some("host_kind"))),
-        "tag_type" => Some(("data", None)),
-        "view_template" => Some(("spec", None)),
-        "sheet_schedule" => Some(("schedule", None)),
-        _ => None,
+        "dim" => &[("refs", None)],
+        "constraint_rule" => &[("walls", Some("kind"))],
+        "sweep" => &[("hosts", Some("host_kind"))],
+        "tag_type" => &[("data", None)],
+        "view_template" => &[("spec", None)],
+        "sheet_schedule" => &[("schedule", None)],
+        "an_override" => &[("target", None), ("anchor", None)],
+        "load" => &[("target", None)],
+        "datum_extent" => &[("view", None)],
+        "steel_conn" => &[("members", None)],
+        _ => &[],
     }
 }
 
@@ -525,7 +588,7 @@ fn kid_sql(c: &ChildTable, schema: &str, translate: bool) -> String {
         .iter()
         .map(|x| {
             if translate {
-                canon(&c.refs, "r", x)
+                c.canon("r", x)
             } else {
                 format!("r.{}", q(x))
             }
@@ -534,7 +597,7 @@ fn kid_sql(c: &ChildTable, schema: &str, translate: bool) -> String {
         .join(",");
     let filter = match c.spec.owner {
         tables::Owner::Col(..) => "?2=?2".to_string(),
-        tables::Owner::Poly(k, _) => format!("r.{}=?2", q(k)),
+        tables::Owner::Poly(k, _) => format!("{}=?2", tables::kind_table(&format!("r.{}", q(k)))),
     };
     format!(
         "SELECT {cols} FROM {schema}.{} r WHERE r.{}=?1 AND {filter}",
@@ -572,8 +635,17 @@ fn read_kids(
     let mut out = BTreeMap::new();
     match key_at {
         Some(k) => {
+            let kind_at = match c.spec.owner {
+                tables::Owner::Poly(kc, _) => c.cols.iter().position(|x| x == kc),
+                tables::Owner::Col(..) => None,
+            };
             for row in rows {
-                out.insert(show(&row[k]), J::Array(row));
+                // as `ChildTable::key_sql` writes it
+                let key = match kind_at.map(|at| show(&row[at])) {
+                    Some(kind) if kind != parent => format!("{kind}/{}", show(&row[k])),
+                    _ => show(&row[k]),
+                };
+                out.insert(key, J::Array(row));
             }
         }
         None if !rows.is_empty() => {
@@ -617,6 +689,7 @@ fn by_fields(db: &Connection, s: &Schema, plan: &mut MergePlan) -> Result<Vec<Ta
     let mut row_st: HashMap<(usize, usize), Statement> = HashMap::new();
     let mut kid_st: HashMap<(usize, usize), Statement> = HashMap::new();
     for (tn, b, mine, nb) in rows {
+        super::stop()?;
         let Some(ti) = s.index(&tn) else { continue };
         let t = &s.tables[ti];
         let width = t.cols.len().max(1);
@@ -634,7 +707,7 @@ fn by_fields(db: &Connection, s: &Schema, plan: &mut MergePlan) -> Result<Vec<Ta
         let (Some(mine_row), Some(mut their_row)) = (read(1, mine)?, read(2, b)?) else {
             continue;
         };
-        if let Some((col, kind_col)) = text_ref(&t.name) {
+        for &(col, kind_col) in text_refs(&t.name) {
             if let Some(at) = t.cols.iter().position(|c| c == col) {
                 let kind_at = kind_col.and_then(|k| t.cols.iter().position(|c| c == k));
                 for row in [Some(&mut their_row), base_row.as_mut()]
@@ -815,11 +888,25 @@ pub(crate) fn analyze(db: &Connection, p: &Prepared) -> Result<Analysis, Error> 
     // without an earlier merge base ids are shared; otherwise `mg_map` translates them
     let identity = p.peer.is_none() && !p.by_key;
     load_maps(db, p)?;
+    let n = schema.tables.len();
+    // a unique key holding a "kind + id" pair matches only once every element has its number here
+    let mut late: std::collections::HashSet<&str> = Default::default();
     for t in &schema.tables {
+        let poly = |c: &String| t.refs.iter().any(|r| matches!(r, tables::RefCol::Poly { col, .. } if col == c));
+        let under = |r: &tables::RefCol| matches!(r, tables::RefCol::To { parent, .. } if late.contains(parent.as_str()));
+        if t.uniq.iter().flatten().any(poly) || t.refs.iter().any(under) {
+            late.insert(&t.name);
+        }
+    }
+    let mut order: Vec<&tables::Table> = schema.tables.iter().collect();
+    order.sort_by_key(|t| late.contains(t.name.as_str()));
+    for (i, t) in order.into_iter().enumerate() {
+        super::step(0, i, n)?;
         map_table(db, t)?;
     }
     let schedules = settings::number_schedules(db, p)?;
-    for t in &schema.tables {
+    for (i, t) in schema.tables.iter().enumerate() {
+        super::step(1, i, n)?;
         diff_table(db, t, identity)?;
     }
     diff_children(db, &schema, identity)?;

@@ -14,6 +14,6 @@
  "sheet_num.off": "{number} no sigue el patrón {pattern}",
  "sheet_num.err.pattern": "El patrón es un texto propio con una serie de signos # para el contador, por ejemplo {example}",
  "sheet_num.err.range": "El primer número y el paso son enteros hasta {max}; el paso es al menos 1",
- "cmd.view.sheet_numbers": "Números de lámina…",
- "cmd.view.sheet_numbers.desc": "Numera las láminas con un solo patrón. Primero se muestran los números antiguos y los nuevos."
+ "cmd.view.sheet_numbers": "Números de hoja…",
+ "cmd.view.sheet_numbers.desc": "Numera las hojas con un solo patrón. Primero se muestran los números antiguos y los nuevos."
 }

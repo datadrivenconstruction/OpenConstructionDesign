@@ -22,7 +22,7 @@
  "drafting_view.deleted": "Joonistusvaade „{name}“ kustutatud",
  "drafting_view.err": "Joonistusvaade: {e}",
  "drafting_view.name_taken": "Joonistusvaade nimega „{name}“ on juba olemas",
- "drafting_view.name_empty": "Nimi ei tohi olla tühi",
+ "drafting_view.name_empty": "Nimi ei tohi olla tühi. Sisestage nimi.",
  "drafting_view.stale": "Tehtud, kuid vaadet ei värskendatud: {e}",
  "drafting_view.delete_ask": "Kustutada „{name}“ ja selle {n} märkust?",
  "drafting_view.delete_yes": "Kustuta",

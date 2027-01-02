@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "Αλυσίδα σημείων",
  "measure.orphan": "Χαμένη αναφορά",
  "measure.not_planar": "Οι όψεις δεν είναι παράλληλες",
- "measure.unsupported": "Δεν είναι δυνατή η μέτρηση αυτού",
+ "measure.unsupported": "Δεν είναι δυνατή η μέτρηση αυτού. Επιλέξτε άλλο στοιχείο.",
  "cmd.ann.measure_distance": "Μέτρηση απόστασης",
  "cmd.ann.measure_gap": "Μέτρηση διακένου μεταξύ όψεων",
  "cmd.ann.measure_angle": "Μέτρηση γωνίας",

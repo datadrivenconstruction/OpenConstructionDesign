@@ -107,10 +107,12 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, ru: bool, sels: &[Sel]) {
         crate::tr_str(ru, "sketch_edit.props_title"),
         Some(rows.len()),
     );
-    if open {
+    if let Some(mut rows_ui) = kit::rows_of(ui, open, "sel.pparam.multi") {
+        let ui = rows_ui.ui();
         kit::props(ui, "sel.pparam.multi", |ui| {
             for r in &rows {
                 let d = &r.def;
+                kit::pins::own_name(&d.spec.name);
                 let mut key = d.spec.name.clone();
                 if d.spec.per_type {
                     key += crate::tr_str(ru, "sketch_edit.per_type_suffix");

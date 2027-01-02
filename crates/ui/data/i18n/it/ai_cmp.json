@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "Miglior compromesso",
  "ai.cmp.show": "Mostra",
  "ai.cmp.apply": "Applica",
- "ai.cmp.apply_unavailable": "Questa opzione non può ancora essere applicata",
+ "ai.cmp.apply_unavailable": "Questa opzione non può ancora essere applicata. Chiedere una nuova variante.",
  "ai.tab.options": "Opzioni",
  "ai.cmp.discard": "Scarta",
  "ai.cmp.rejected": "Scartato",

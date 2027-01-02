@@ -17,7 +17,7 @@
  "xlsx_scope.cat_grids": "شبكات",
  "xlsx_scope.nothing_selected": "لا شيء محدد: حدّد العناصر أولاً أو اختر نطاقاً آخر.",
  "xlsx_scope.no_categories": "حدّد فئة واحدة على الأقل.",
- "xlsx_scope.no_level": "لم يُعثر على المستوى النشط.",
+ "xlsx_scope.no_level": "لم يُعثر على المستوى النشط. اختر منسوباً وصدّر مرة أخرى.",
  "xlsx_scope.export": "تصدير",
  "xlsx_scope.preview_scope": "النطاق المُصدَّر: {scope}. العناصر خارجه لا تتغير ولا تُحذف أبداً."
 }

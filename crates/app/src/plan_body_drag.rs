@@ -159,10 +159,16 @@ pub(crate) fn take_direct(ed: &mut Editor, vis: &Vis, p: V2, r: f64) -> Option<S
 
 /// The selected element a click at `p` would pick.
 fn pressed_item(ed: &Editor, vis: &Vis, p: V2, r: f64) -> Option<Sel> {
-    crate::pick_rules::items_here(ed, vis, p, r)
-        .first()
-        .map(|h| h.sel)
-        .filter(|s| ed.selection.contains(s))
+    // a selected element of a category switched off since is still dragged, but only where
+    // nothing else lies on top of it
+    let ok = |s: Sel| vis.visible(ed, s) && (ed.selection.contains(&s) || ed.pick_filter.allows(ed, s));
+    let first = || {
+        crate::selection::candidates(ed, p, r, ok).iter().find_map(|c| match c.as_slice() {
+            [s] => Some(*s),
+            _ => None,
+        })
+    };
+    ed.pick_at(p, &ok).or_else(first).filter(|s| ed.selection.contains(s))
 }
 
 /// "Walls Basic 200 #12" for the first pinned element of the selection.
@@ -213,7 +219,10 @@ fn aim(ed: &mut Editor, raw: V2, r: f64, m: &mut Moving) {
             return;
         };
         t.unbound = false;
+        // Shift is read by the aids below; the tool's own constraint would bend the drag again
+        let held = std::mem::take(&mut ed.tool.ortho_flip);
         t.hover(ed, raw);
+        ed.tool.ortho_flip = held;
         let to = raw + m.shift;
         // near the start the only snaps are the moving element's own old lines
         if (to - base).len() <= r {
@@ -313,5 +322,28 @@ mod tests {
             !std::sync::Arc::ptr_eq(&swapped, &ghost.outlines(&ed, &sel[..10])),
             "same count, other elements"
         );
+    }
+
+    #[test]
+    fn a_wall_on_top_of_a_selected_filtered_slab_is_not_passed_through() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 1.0), (4.0, 1.0))]);
+        let layer = ddc_model::LayerSpec { material: "concrete".into(), thickness: 0.2 };
+        let st = ed.model.add_slab_type("s", &[layer]).unwrap();
+        let slab = ddc_model::SlabSpec {
+            level: ed.level,
+            slab_type: st,
+            offset: 0.0,
+            outer: vec![(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0)],
+            holes: vec![],
+        };
+        let id = ed.model.add_slab(&slab).unwrap();
+        ed.reload().unwrap();
+        ed.selection = vec![Sel::Slab(id)];
+        ed.pick_filter.off.insert("floor");
+        let vis = crate::isolate::Vis::default();
+        let at = |ed: &Editor, y: f64| super::pressed_item(ed, &vis, ddc_geom::v2(2.0, y), 0.1);
+        assert_eq!(at(&ed, 2.0), Some(Sel::Slab(id)));
+        assert_eq!(at(&ed, 1.0), None);
     }
 }

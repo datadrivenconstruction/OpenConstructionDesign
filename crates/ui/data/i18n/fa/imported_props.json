@@ -19,6 +19,6 @@
  "imported_props.done": "{key} روی {n} عنصر تنظیم شد",
  "imported_props.err.name": "نام ویژگی خالی است: چیزی نوشته نشد",
  "imported_props.err.number": "«{text}» عدد متناهی نیست: چیزی نوشته نشد",
- "imported_props.err.locked": "این مقدار اینجا قابل ویرایش نیست",
+ "imported_props.err.locked": "این مقدار اینجا قابل ویرایش نیست. آن را در پروندهٔ منبع تغییر دهید.",
  "imported_props.err.failed": "ویژگی نوشته نشد: {error}"
 }

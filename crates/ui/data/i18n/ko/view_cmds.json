@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "아직 스크립트가 없습니다",
  "view_cmds.scripts.empty_hint": "스크립트는 편집 파일(JSON 봉투)입니다. 스크립트 추가로 추가하면 이 폴더에 복사됩니다.",
  "view_cmds.scripts.pick": "목록에서 스크립트 선택",
- "view_cmds.scripts.blocked": "이 스크립트를 읽을 수 없습니다",
+ "view_cmds.scripts.blocked": "이 스크립트를 읽을 수 없습니다. 다른 스크립트를 선택하세요.",
  "view_cmds.scripts.unreadable": "스크립트를 읽지 못함: {e}",
  "view_cmds.scripts.group": "{title}: 작업 {n}개",
  "view_cmds.scripts.counts": "생성 {new}, 변경 {changed}, 삭제 {deleted}",

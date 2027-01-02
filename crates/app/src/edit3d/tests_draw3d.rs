@@ -15,6 +15,18 @@ struct Rig {
     /// Texts and line colours painted by the last frame.
     texts: Vec<String>,
     lines: Vec<egui::Color32>,
+    /// Colours of the filled volumes painted by the last frame.
+    fills: Vec<egui::Color32>,
+    /// Keys held during the frames.
+    mods: egui::Modifiers,
+}
+
+fn filled(s: &egui::Shape, fills: &mut Vec<egui::Color32>) {
+    match s {
+        egui::Shape::Mesh(m) => fills.extend(m.vertices.first().map(|v| v.color)),
+        egui::Shape::Vec(v) => v.iter().for_each(|s| filled(s, fills)),
+        _ => {}
+    }
 }
 
 fn painted(s: &egui::Shape, texts: &mut Vec<String>, lines: &mut Vec<egui::Color32>) {
@@ -39,7 +51,7 @@ impl Rig {
         a.view3d = true;
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);
-        let mut r = Rig { a, ctx, level, texts: vec![], lines: vec![] };
+        let mut r = Rig { a, ctx, level, texts: vec![], lines: vec![], fills: vec![], mods: egui::Modifiers::NONE };
         r.settle();
         let c = &mut r.a.view.camera;
         c.target = Vec3::new(2.0, 2.0, 1.0);
@@ -65,11 +77,14 @@ impl Rig {
     fn run_frame(&mut self, events: Vec<Event>, window: bool) {
         let t = crate::ui_kit::light();
         self.a.prepare_3d(None, &t);
-        let input = egui::RawInput {
+        let mut input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
             events,
+            modifiers: self.mods,
             ..Default::default()
         };
+        // what the window does before egui reads the frame
+        crate::plan_view::tab_guard(&self.a, &self.ctx, &mut input);
         let a = &mut self.a;
         let out = self.ctx.run(input, |c| {
             pre_input(a, c);
@@ -80,6 +95,8 @@ impl Rig {
         });
         (self.texts, self.lines) = Default::default();
         out.shapes.iter().for_each(|s| painted(&s.shape, &mut self.texts, &mut self.lines));
+        self.fills.clear();
+        out.shapes.iter().for_each(|s| filled(&s.shape, &mut self.fills));
     }
 
     /// Where plan point (x, y), `up` above the active level, is on the screen.
@@ -121,6 +138,21 @@ impl Rig {
             }]);
         }
         // past the double-click time: each click is its own point
+        for _ in 0..30 {
+            self.frame(vec![]);
+        }
+    }
+
+    /// A left drag over the view between two plan points, `up` above the active level.
+    fn drag(&mut self, from: (f64, f64), to: (f64, f64), up: f64) {
+        let (a, b) = (self.screen(from.0, from.1, up), self.screen(to.0, to.1, up));
+        let button = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        self.frame(vec![Event::PointerMoved(a)]);
+        self.frame(vec![button(a, true)]);
+        for k in 1..=4 {
+            self.frame(vec![Event::PointerMoved(a + (b - a) * (k as f32 / 4.0))]);
+        }
+        self.frame(vec![button(b, false)]);
         for _ in 0..30 {
             self.frame(vec![]);
         }
@@ -404,6 +436,52 @@ fn a_move_in_3d_reads_the_unit() {
     r.on_level(&w[0], &[0.0, 3.0, 4.0, 3.0]);
 }
 
+/// Esc with the button still down lets the edge of the stair go: the pointer and the release after it
+/// change nothing. The same drag without Esc widens the stair.
+#[test]
+fn esc_in_3d_lets_a_dragged_stair_go() {
+    for esc in [false, true] {
+        let mut r = Rig::new("");
+        let top = r.a.ed.model.add_level("Top", 6.0).unwrap();
+        let id = r.a.ed.model.add_stair(&ddc_model::StairSpec::straight(r.level, top, (0.0, 0.0), 0.0)).unwrap();
+        r.a.ed.reload().unwrap();
+        let t = Target::new(Cat::Stair, id);
+        let mut e = std::mem::take(&mut r.a.view.e3);
+        e.set_sel(&mut r.a.ed, vec![t]);
+        e.gizmo = false;
+        r.a.view.e3 = e;
+        r.settle();
+        let is_edge = |g: &super::grips::Grip3| matches!(&g.role, super::grips::Role3::Plan(p) if p.role == crate::grips::Role::Width);
+        let gs = super::grips::grips_of(&r.a.ed.model, r.a.ed.scene_origin(), t);
+        let up = f64::from(gs.iter().find(|g| is_edge(g)).expect("the width handle").pos.z);
+        let at = crate::grips::grips(&r.a.ed.model, crate::grips::Kind::Stair, id).unwrap();
+        let at = at.iter().find(|g| g.role == crate::grips::Role::Width).unwrap().pos;
+        let undo = r.a.ed.undo_len();
+        let (a, b) = (r.screen(at.x, at.y, up), r.screen(at.x, at.y - 1.0, up));
+        let button = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        r.frame(vec![Event::PointerMoved(a)]);
+        r.frame(vec![button(a, true)]);
+        for k in 1..=4 {
+            r.frame(vec![Event::PointerMoved(a + (b - a) * (k as f32 / 4.0))]);
+        }
+        assert!(matches!(r.a.view.e3.drag, Some(Drag3::Grip { .. })), "the edge is held");
+        if esc {
+            r.key(Key::Escape);
+            assert!(r.a.view.e3.drag.is_none() && r.a.view.e3.typing.is_none());
+            r.frame(vec![Event::PointerMoved(b + egui::vec2(5.0, 5.0))]);
+        }
+        r.frame(vec![button(b, false)]);
+        r.settle();
+        let w = r.a.ed.model.stair(id).unwrap().width;
+        if esc {
+            assert!((w - 1.2).abs() < 1e-9 && r.a.ed.undo_len() == undo, "{w}");
+            assert_eq!(r.a.view.e3.sel, vec![t], "still picked");
+        } else {
+            assert!(w > 1.5 && r.a.ed.undo_len() == undo + 1, "{w}: {:?}", r.a.ed.status);
+        }
+    }
+}
+
 /// The grips, the size and the gizmo of the selected wall do not take the points of a running Move.
 #[test]
 fn a_move_in_3d_takes_its_points_on_the_handles_of_the_selection() {
@@ -422,6 +500,46 @@ fn a_move_in_3d_takes_its_points_on_the_handles_of_the_selection() {
         r.click_up(x, 0.0, up);
         assert_eq!(super::plan_route::points(&r.a.ed), 1, "gizmo {gizmo}, x {x}: {:?}", r.a.ed.status);
         assert!(r.a.view.e3.drag.is_none());
+    }
+}
+
+/// While Move, Copy, Rotate... collects its selection in 3D or waits for its first point, a drag on
+/// a selected element moves nothing by hand; a click and a frame pick for the running tool.
+#[test]
+fn a_drag_under_a_modify_tool_in_3d_moves_nothing_by_hand() {
+    use crate::interact::sessions::modify;
+    use crate::modify_tools::Op;
+    for op in [Op::Move, Op::Copy, Op::Rotate, Op::Mirror, Op::Array, Op::Scale] {
+        for collecting in [false, true] {
+            let mut r = Rig::new("e3d.wall");
+            r.click(0.0, 0.0);
+            r.click(4.0, 0.0);
+            r.key(Key::Escape);
+            r.leave();
+            let wall = crate::editor::Sel::Wall(r.a.ed.walls[0].id);
+            let up = r.a.ed.walls[0].height * 0.5;
+            let (rows, undo) = (r.rows(WALLS), r.a.ed.undo_len());
+            r.a.ed.selection = if collecting { vec![] } else { vec![wall] };
+            r.settle();
+            assert!(modify::start(&mut r.a.ed, op), "{op:?}: {:?}", r.a.ed.status);
+            r.settle();
+            let targets = |r: &Rig| modify::tool(&r.a.ed).map(|t| (t.selecting, t.targets.clone()));
+            if collecting {
+                r.click_up(2.0, 0.0, up);
+                assert_eq!(targets(&r), Some((true, vec![wall])), "{op:?}: a click picks");
+            }
+            r.drag((2.0, 0.0), (3.0, 2.0), up);
+            assert_eq!(r.rows(WALLS), rows, "{op:?}, collecting {collecting}");
+            assert_eq!(r.a.ed.undo_len(), undo, "{op:?}, collecting {collecting}");
+            assert!(modify::running(&r.a.ed), "{op:?}, collecting {collecting}: the tool goes on");
+            if collecting {
+                modify::tool_mut(&mut r.a.ed).unwrap().targets.clear();
+                r.a.ed.selection.clear();
+                r.settle();
+                r.drag((-2.4, -0.7), (7.3, 1.5), 0.0);
+                assert_eq!(targets(&r), Some((true, vec![wall])), "{op:?}: a frame picks");
+            }
+        }
     }
 }
 
@@ -510,4 +628,78 @@ fn the_column_preview_follows_a_change_while_the_tool_is_armed() {
     r.a.ed.height += 1.0;
     r.hover(1.2, 1.0, 0.5);
     assert!((height(&r) - before - 1.0).abs() < 1e-4, "{before} -> {}", height(&r));
+}
+
+#[path = "tests_btn_draw.rs"]
+mod btn;
+
+/// On a plane 0.5 above the level: Space turns the next wall over, Ctrl+Z takes back the last
+/// wall only and the chain goes on from where it began.
+#[test]
+fn a_raised_wall_turns_over_and_ctrl_z_takes_back_one_wall() {
+    let mut r = Rig::new("");
+    r.raise(0.5);
+    assert!(r.a.run("e3d.wall"));
+    r.settle();
+    r.click_up(0.0, 0.0, 0.5);
+    r.click_up(3.0, 0.0, 0.5);
+    let space = |pressed| Event::Key { key: Key::Space, physical_key: Some(Key::Space), pressed, repeat: false, modifiers: egui::Modifiers::NONE };
+    r.frame(vec![space(true), Event::Text(" ".into())]);
+    r.frame(vec![Event::Text(" ".into())]);
+    r.frame(vec![space(false)]);
+    r.click_up(3.0, 2.0, 0.5);
+    let w = r.rows(WALLS);
+    assert_eq!(w.len(), 2, "{:?}", r.a.ed.status);
+    r.on_level(&w[0], &[0.0, 0.0, 3.0, 0.0]);
+    r.on_level(&w[1], &[3.0, 2.0, 3.0, 0.0]);
+    let ctrl = egui::Modifiers { ctrl: true, command: true, ..egui::Modifiers::NONE };
+    r.mods = ctrl;
+    r.run_frame(vec![Event::Key { key: Key::Z, physical_key: Some(Key::Z), pressed: true, repeat: false, modifiers: ctrl }], true);
+    r.mods = egui::Modifiers::NONE;
+    r.settle();
+    assert_eq!(r.rows(WALLS).len(), 1);
+    r.click_up(5.0, 0.0, 0.5);
+    let w = r.rows(WALLS);
+    assert_eq!(w.len(), 2, "the chain goes on");
+    r.on_level(&w[1], &[5.0, 0.0, 3.0, 0.0]);
+    r.leave();
+    assert!(r.a.run("e3d.wall") && !r.a.ed.tool.flip, "started again, a wall is not turned");
+}
+
+/// Space held for a pan is not a key of the tool armed in 3D; let go without a drag it is.
+#[test]
+fn a_pan_by_space_in_3d_leaves_the_armed_tool_alone() {
+    let space = |pressed| Event::Key { key: Key::Space, physical_key: Some(Key::Space), pressed, repeat: false, modifiers: egui::Modifiers::NONE };
+    let slabs = "SELECT id FROM slab";
+    let mut r = Rig::new("arch.floor");
+    for (x, y) in [(0.0, 0.0), (3.0, 0.0), (3.0, 2.0)] {
+        r.click(x, y);
+    }
+    assert_eq!(r.a.ed.chain().len(), 3);
+    r.frame(vec![space(true), Event::Text(" ".into())]);
+    r.frame(vec![Event::Text(" ".into())]);
+    r.drag((1.0, 1.0), (1.5, 1.0), 0.0);
+    r.frame(vec![space(false)]);
+    r.settle();
+    assert_eq!((r.a.ed.chain().len(), r.rows(slabs).len()), (3, 0), "the pan ended the outline");
+    r.frame(vec![space(true), Event::Text(" ".into())]);
+    r.frame(vec![space(false)]);
+    r.settle();
+    assert_eq!((r.a.ed.chain().len(), r.rows(slabs).len()), (0, 1), "a tap ends it: {:?}", r.a.ed.status);
+}
+
+/// A, T and C reach the wall drawn on the level in 3D as they do in plan: a wall, an arc of it
+/// and a straight side home.
+#[test]
+fn the_letters_of_the_wall_tool_work_in_3d() {
+    let mut r = Rig::new("arch.wall");
+    r.click(0.0, 0.0);
+    r.click(3.0, 0.0);
+    r.frame(vec![Event::Text("a".into())]);
+    r.settle();
+    assert!(r.a.ed.tool.arc, "A turns to arcs");
+    r.click(3.0, 2.0);
+    r.frame(vec![Event::Text("c".into())]);
+    r.settle();
+    assert_eq!(r.rows(WALLS).len(), 3, "C closes: {:?}", r.a.ed.status);
 }

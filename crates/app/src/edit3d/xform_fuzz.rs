@@ -363,7 +363,7 @@ fn array_equals_plan(seed: u64) {
         return;
     };
     let offs: Vec<(f64, f64)> = (1..count)
-        .map(|k| (step.x as f64 * k as f64, step.y as f64 * k as f64))
+        .map(|k| (math::typed(step.x) * k as f64, math::typed(step.y) * k as f64))
         .collect();
     let rb = b.ed.model.copy_elements(&plan, &offs);
     assert_eq!(refused(&a.ed), rb.is_err(), "{ctx}: {rb:?}");
@@ -531,21 +531,24 @@ fn refused_kind_named_in_status(seed: u64) {
     let (step, count) = array_step(&mut r);
     let h0 = table_hash(&a.ed.model);
     for ru in [false, true] {
-        for x in [Xform::Mirror { a: p, b: q }, Xform::Array { step, count }] {
-            for copy in [false, true] {
-                a.ed.status = None;
-                a.ed.status_sev = None;
-                let mut e = Edit3d::default();
-                e.ru = ru;
-                e.set_sel(&mut a.ed, sel.clone());
-                e.commit_xform(&mut a.ed, x, copy);
-                let want = refusal(ru, "e3d.err.unsupported");
-                let ctx = format!("seed {seed} ru {ru} {x:?} copy {copy}");
-                assert_eq!(a.ed.status.as_deref(), Some(want.as_str()), "{ctx}");
-                assert_eq!(table_hash(&a.ed.model), h0, "{ctx}: rows changed");
-                assert!(!a.ed.can_undo(), "{ctx}: undo step left");
+        // the status is worded in the language of the interface
+        crate::with_test_lang(ru, || {
+            for x in [Xform::Mirror { a: p, b: q }, Xform::Array { step, count }] {
+                for copy in [false, true] {
+                    a.ed.status = None;
+                    a.ed.status_sev = None;
+                    let mut e = Edit3d::default();
+                    e.ru = ru;
+                    e.set_sel(&mut a.ed, sel.clone());
+                    e.commit_xform(&mut a.ed, x, copy);
+                    let want = refusal(ru, "e3d.err.unsupported");
+                    let ctx = format!("seed {seed} ru {ru} {x:?} copy {copy}");
+                    assert_eq!(a.ed.status.as_deref(), Some(want.as_str()), "{ctx}");
+                    assert_eq!(table_hash(&a.ed.model), h0, "{ctx}: rows changed");
+                    assert!(!a.ed.can_undo(), "{ctx}: undo step left");
+                }
             }
-        }
+        });
     }
 }
 

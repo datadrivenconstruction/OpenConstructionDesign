@@ -83,7 +83,7 @@ pub fn fields(word: &str) -> Option<J> {
         "zone" => &["name (empty: numbered as the zone tool does)", "rooms [room refs]"],
         "ref_plane" => &["name (empty: numbered as the tool does)", "a [x,y]", "b [x,y]"],
         "rebar_set" => &[
-            "host ref: column, beam, wall, floor, iso_footing or raft",
+            "host ref: column, beam, wall, floor, iso_footing, strip_footing or raft",
             "layout long|stirrup (column, beam), area (the others) or free",
             "type rebar type name or diameter in mm as text", "mark",
             "long: pos bottom|top|sides|corners|perimeter (bottom), count (4), shape 00|11|21 (00), hooks [deg,deg] of 0|90|135|180, leg (0)",
@@ -236,7 +236,7 @@ pub fn resolved(cx: &CompileCx<'_>, items: &[Map<String, J>]) -> Result<Vec<Map<
         if let Some(J::String(s)) = o.get("host").cloned() {
             let k = resolve_ref(cx, &ElRef::parse(&s)?)?;
             let Some(word) = ddc_model::REBAR_HOSTS.iter().find(|h| h.1 == k.table()).map(|h| h.0) else {
-                return Err(PlanError(format!("{s} cannot hold rebar: name a column, beam, wall, floor, iso_footing or raft")));
+                return Err(PlanError(format!("{s} cannot hold rebar: name a column, beam, wall, floor, iso_footing, strip_footing or raft")));
             };
             o.insert("host_kind".into(), json!(word));
             o.insert("host".into(), json!(k.id));
@@ -526,7 +526,7 @@ fn dim_ref(r: &J) -> Result<DimRef, Error> {
         Error::Invalid("refs: each is [x,y] or an object with wall, opening, or grid and wall".into())
     })?;
     if let Some(grid) = r["grid"].as_i64() {
-        return Ok(DimRef::GridAt { grid, wall });
+        return Ok(DimRef::GridAt { grid, wall, side: 0 });
     }
     if let Some(top) = r["top"].as_bool() {
         return Ok(DimRef::WallLevel { wall, top });

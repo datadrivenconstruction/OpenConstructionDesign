@@ -7,5 +7,15 @@
  "sheets.dup.none": "Çoğaltmak için bir pafta açın",
  "sheets.dup.copy": "kopya",
  "cmd.view.sheet_duplicate.short": "Görünümlerle çoğalt",
- "cmd.view.sheet_duplicate_title.short": "Başlık bloğunu çoğalt"
+ "cmd.view.sheet_duplicate_title.short": "Başlık bloğunu çoğalt",
+ "sheets.move.to": "Paftaya taşı",
+ "sheets.move.done": "{number} paftasına taşındı",
+ "sheets.overlap": "Pafta {number}: boş yer yok, mevcut içeriğin üstüne geliyor",
+ "sheets.split.sheets": "Yeni paftalara taşı",
+ "sheets.rev.also": "Bu revizyonu taşıyan ve adı da değişecek diğer paftalar: {n}",
+ "sheets.rev.renamed": "Revizyon {n} paftada yeniden adlandırıldı. Daha önce gönderildiyse geri alın.",
+ "sheets.rev.left": "Değişmedi, orada daha sonraki bir revizyon var: {sheets}.",
+ "sheets.rev.shared": "{sheets} ile ortak bir görünümdeki bulut işaretini korur: o paftanın bu işaretle kendi revizyonu var.",
+ "sheets.print.markups": "Açık işaretlemeler",
+ "sheets.print.levels_missing": "Hiçbir paftada şunların planı yok: {levels}"
 }

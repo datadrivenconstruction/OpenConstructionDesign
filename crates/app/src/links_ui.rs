@@ -8,6 +8,7 @@
 //! `ed.tool.link_walls` (`sync_snaps`). Loads run in a queue, no more than
 //! `max_loads()` in parallel; the link cache is the `<project>.links` folder next to the project (`cache`).
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::scene_origin::SceneOrigin;
 use crate::ui_kit as kit;
@@ -33,6 +34,7 @@ pub mod cache;
 mod clash;
 pub mod coord;
 mod derive;
+pub mod georef;
 pub mod load;
 pub mod pick;
 pub mod source;
@@ -42,7 +44,9 @@ mod tests;
 pub(crate) mod tests_fed;
 mod watch;
 
-pub use derive::{LINK_ELEMENT, LINK_TAG, PLAN_CUT};
+#[cfg(test)]
+pub use derive::PLAN_CUT;
+pub use derive::{LINK_ELEMENT, LINK_TAG};
 
 /// Simultaneous link loads: cores minus one (the UI thread), at least one.
 pub fn max_loads() -> usize {
@@ -83,6 +87,8 @@ fn plan_of(elems: &[load::Elem], walls: &[load::LinkWall], xf: &Transform, zc: f
 }
 
 struct Loaded {
+    /// Number of this load, never given twice: a memory address can come back.
+    serial: u64,
     data: load::LinkData,
     /// The placement and cut elevation `plan` and `snaps` were built with.
     key: Option<(Transform, f64)>,
@@ -98,7 +104,9 @@ struct Loaded {
 
 impl Loaded {
     fn new(data: load::LinkData) -> Self {
+        static LOADS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         Self {
+            serial: LOADS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             data,
             key: None,
             plan: vec![],
@@ -165,6 +173,8 @@ pub struct State {
     cache_dir: Option<PathBuf>,
     /// Links whose source hash is recomputed on the next load.
     rehash: HashSet<i64>,
+    /// What the coordinates of each link say about its placement, for these sites and placement.
+    fits: HashMap<i64, (FitKey, Option<georef::Fit>)>,
     /// The coordination checks window.
     pub coord: coord::window::Win,
     /// The colour a link is drawn in, when the coordinator gave it one.
@@ -199,11 +209,43 @@ impl State {
     }
 }
 
+/// Site of the project, placement of the link and the load its fit was worked out for.
+type FitKey = (ddc_model::SiteProps, Transform, u64);
+
+/// The fit of a loaded link; worked out again only when one of its inputs changed.
+fn fit_of<'a>(st: &'a mut State, host: &ddc_model::SiteProps, id: i64, xf: &Transform) -> Option<&'a georef::Fit> {
+    let l = st.loaded.get(&id)?;
+    let (d, key) = (&l.data, (host.clone(), *xf, l.serial));
+    if st.fits.get(&id).is_none_or(|f| f.0 != key) {
+        let fit = d.extent.and_then(|e| georef::compare(host, &d.site, xf, e));
+        st.fits.insert(id, (key, fit));
+    }
+    st.fits.get(&id)?.1.as_ref()
+}
+
+/// The sentences about a fit in the language and units of the window.
+fn fit_lines(fit: &georef::Fit, cat: &ddc_ui::i18n::Catalog) -> Vec<String> {
+    let loc = Loc::of(matches!(cat.lang, ddc_ui::Lang::Ru));
+    let num = |v: f64, d: usize| match loc.mark {
+        DecimalMark::Comma => crate::units::fmt_num_comma(v, d),
+        DecimalMark::Point => crate::units::fmt_num_en(v, d),
+    };
+    let len = |v: f64| match active_units() {
+        Units::Metric => format!("{} {}", num(v, 3), cat.t("topo.unit.metre")),
+        Units::Imperial => format!("{} {}", num(v / crate::units::FOOT, 2), cat.t("topo.unit.ft")),
+    };
+    georef::lines(fit, &|k, a| cat.tf(k, a), &len, &num)
+}
+
 enum Act {
     Add(String),
     Update(i64, Transform, bool),
     Remove(i64),
     Reload(i64),
+    /// Stops reading a link's file.
+    Cancel(i64),
+    /// The link's file, found at another place.
+    Relink(i64, String),
     Clash(i64),
     Select(Sel, i64),
 }
@@ -217,6 +259,12 @@ fn h_add(a: &mut EditorApp) {
 }
 
 fn h_reload_all(a: &mut EditorApp) {
+    // the window shows the progress and the results, or that nothing is linked
+    a.links.open = true;
+    if crate::web_files::in_browser() {
+        a.ed.status = Some(a.sh.cat.t(crate::web_files::DESKTOP));
+        return;
+    }
     let ids: Vec<i64> = a.links.list.iter().map(|l| l.id).collect();
     for id in ids {
         a.links.rehash.insert(id);
@@ -338,7 +386,24 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
     st.cache_dir = a.ed.project.path().map(cache::dir_for);
     if st.rev != Some(rev) {
         st.rev = Some(rev);
+        let before: HashMap<i64, String> = st.list.drain(..).map(|l| (l.id, l.path)).collect();
         st.list = a.ed.model.links().unwrap_or_default();
+        // a link pointed at another file (or back, by undo) is read anew
+        for l in st.list.iter().filter(|l| before.get(&l.id).is_some_and(|p| *p != l.path)) {
+            if let Some(j) = st.jobs.remove(&l.id) {
+                j.cancel();
+            }
+            st.queue.retain(|id| *id != l.id);
+            st.tried.remove(&l.id);
+            st.errors.remove(&l.id);
+            st.watch.forget(l.id);
+            if st.clash.as_ref().is_some_and(|c| c.0 == l.id) {
+                st.clash = None;
+            }
+            if st.loaded.remove(&l.id).is_some() {
+                st.rev3d += 1;
+            }
+        }
         let sources = a.ed.model.coord_sources().unwrap_or_default();
         let colors: HashMap<i64, u32> = st
             .list
@@ -365,10 +430,18 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
         // after undoing a deletion the link returns with the same id and loads again
         st.tried.retain(|id| ids.contains(id));
         st.edit.retain(|id, _| ids.contains(id));
+        st.fits.retain(|id, _| ids.contains(id));
         if st.clash.as_ref().is_some_and(|c| !ids.contains(&c.0)) {
             st.clash = None;
         }
         st.queue.retain(|id| ids.contains(id));
+        if crate::web_files::in_browser() {
+            let why = a.sh.cat.t(crate::web_files::DESKTOP);
+            for l in &st.list {
+                st.tried.insert(l.id);
+                st.errors.insert(l.id, why.clone());
+            }
+        }
         let todo: Vec<i64> = st
             .list
             .iter()
@@ -412,6 +485,14 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
                 }
                 st.errors.remove(&id);
                 st.loaded.insert(id, Loaded::new(data));
+                // a file that belongs elsewhere is said once it is here; it is not moved
+                let placed = st.list.iter().find(|l| l.id == id).map(|l| l.xf);
+                if let (Ok(host), Some(xf)) = (a.ed.model.site(), placed) {
+                    if let Some(f) = fit_of(st, &host, id, &xf).filter(|f| **f != georef::Fit::Aligned) {
+                        let said = fit_lines(f, &a.sh.cat).swap_remove(0);
+                        a.ed.status = Some(format!("{name}: {said}"));
+                    }
+                }
                 st.arrived = true;
                 if st.clash.as_ref().is_some_and(|c| c.0 == id) {
                     st.clash = None;
@@ -432,7 +513,8 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
     if st.jobs.is_empty() && st.queue.is_empty() {
         st.batch_done = 0;
     }
-    let zc = a.ed.elevation + PLAN_CUT;
+    // the host plan and its links are cut by one plane
+    let zc = a.ed.elevation + crate::plan_range::range(&a.ed).cut;
     let mut changed = false;
     for l in &st.list {
         let Some(ld) = st.loaded.get_mut(&l.id) else {
@@ -507,7 +589,7 @@ pub(crate) fn clash_done(a: &mut EditorApp, link: i64, res: Result<clash::Found,
         }
         Err(e) => {
             a.links.clash = None;
-            a.ed.status = Some(format!("{}: {e}", a.sh.cat.t("links.clash.failed")));
+            a.ed.status = Some(format!("{}: {e}", a.sh.cat.t("links.clash.failed"), e = e.in_words()));
         }
     }
 }
@@ -894,7 +976,10 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
                     let label = format!("{} {d} / {n}", t("links.loading_all"));
                     ddc_ui::widgets::progress(ui, &th, Some(d as f32 / n.max(1) as f32), &label);
                 }
-                for l in &st.list {
+                let host = a.ed.model.site().unwrap_or_default();
+                let rows = st.list.clone();
+                for l in &rows {
+                    let fit = fit_of(st, &host, l.id, &l.xf).cloned();
                     let status = status_line(&*st, l, a);
                     let mut draft = match st.edit.get(&l.id) {
                         Some((x, d)) if *x == l.xf => *d,
@@ -917,6 +1002,22 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
                                 kit::elided_weak(ui, &status);
                             });
                             kit::elided_weak(ui, &l.path);
+                            // a file that moved is pointed at again: placement and colour stay
+                            if st.errors.contains_key(&l.id)
+                                && !crate::web_files::in_browser()
+                                && kit::secondary_button(ui, t("src.watch.locate")).clicked()
+                            {
+                                let file = pick_link_file(ru, rvt);
+                                acts.extend(picked(&mut st.refused, file, rvt).map(|act| match act {
+                                    Act::Add(p) => Act::Relink(l.id, p),
+                                    other => other,
+                                }));
+                            }
+                            if (st.jobs.contains_key(&l.id) || st.queue.contains(&l.id))
+                                && kit::secondary_button(ui, t("dlg.cancel")).clicked()
+                            {
+                                acts.push(Act::Cancel(l.id));
+                            }
                             if watch::row(ui, &mut st.watch, l.id, &t) {
                                 acts.push(Act::Reload(l.id));
                             }
@@ -928,6 +1029,19 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
                                     t("links.elements"),
                                     ld.data.elems.len()
                                 ));
+                            }
+                            if let Some(f) = &fit {
+                                let said = fit_lines(f, &a.sh.cat);
+                                if *f == georef::Fit::Aligned {
+                                    ui.weak(&said[0]);
+                                } else {
+                                    kit::warn_note(ui, said.join(" "));
+                                }
+                                if let georef::Fit::Off(o) = f {
+                                    if kit::secondary_button(ui, t("links.geo.align")).on_hover_text(t("links.geo.align_tip")).clicked() {
+                                        acts.push(Act::Update(l.id, o.to, l.visible));
+                                    }
+                                }
                             }
                             let units = active_units();
                             let refused =
@@ -1069,7 +1183,7 @@ pub(crate) fn test_list(a: &mut EditorApp, paths: &[String]) {
 fn op_status(a: &mut EditorApp, r: Result<(), ddc_model::Error>, ok: &str) {
     a.ed.status = Some(match r {
         Ok(()) => a.sh.cat.t(ok),
-        Err(e) => format!("{}: {e}", a.sh.cat.t("links.err.op")),
+        Err(e) => format!("{}: {e}", a.sh.cat.t("links.err.op"), e = e.in_words()),
     });
 }
 
@@ -1083,6 +1197,26 @@ fn apply(st: &mut State, a: &mut EditorApp, act: Act) {
             let r = a.ed.run_op(f);
             op_status(a, r, "links.status.added");
         }
+        Act::Relink(id, path) => {
+            // the same file picked again is read again, with no undo step
+            if st.list.iter().any(|l| l.id == id && l.path == path.trim()) {
+                return apply(st, a, Act::Reload(id));
+            }
+            st.refused = None;
+            let f = OpFn(Arc::new(move |m: &mut Model| m.set_link_path(id, &path)));
+            let r = a.ed.run_op(f);
+            op_status(a, r, "links.loading");
+        }
+        Act::Cancel(id) => {
+            if let Some(j) = st.jobs.remove(&id) {
+                j.cancel();
+            }
+            st.queue.retain(|q| *q != id);
+            // a link already shown stays as it was read
+            if !st.loaded.contains_key(&id) {
+                st.errors.insert(id, a.sh.cat.t("links.not_loaded"));
+            }
+        }
         Act::Update(id, xf, vis) => {
             let f = OpFn(Arc::new(move |m: &mut Model| m.update_link(id, xf, vis)));
             let r = a.ed.run_op(f);
@@ -1092,6 +1226,9 @@ fn apply(st: &mut State, a: &mut EditorApp, act: Act) {
             let f = OpFn(Arc::new(move |m: &mut Model| m.remove_link(id)));
             let r = a.ed.run_op(f);
             op_status(a, r, "links.status.removed");
+        }
+        Act::Reload(_) if crate::web_files::in_browser() => {
+            a.ed.status = Some(a.sh.cat.t(crate::web_files::DESKTOP));
         }
         Act::Reload(id) => {
             if let Some(l) = st.list.iter().find(|l| l.id == id).cloned() {

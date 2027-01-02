@@ -1,0 +1,13 @@
+{
+ "cmd.file.own_copy": "내 사본에서 작업…",
+ "cmd.file.own_copy.desc": "열린 프로젝트를 내 사본으로 저장하여 다른 사람이 공유 파일을 사용하는 동안에도 작업할 수 있습니다.",
+ "cmd.file.bring_changes": "내 변경 사항을 공유 파일에 반영…",
+ "cmd.file.bring_changes.desc": "공유 파일을 열고 이 사본을 병합합니다. 먼저 미리보기가 표시됩니다.",
+ "project.own_copy.hint": "내 사본에서 지금 작업하고 변경 사항은 나중에 공유 파일에 반영할 수 있습니다.",
+ "project.changed.title": "다른 사람이 파일을 변경했습니다",
+ "project.changed.body": "“{name}” 파일이 연 뒤에 변경되었습니다. 그 버전을 내 버전과 병합하거나, 다른 이름으로 저장하거나, 내 버전을 저장하고 다른 버전을 옆에 보관하세요.",
+ "project.changed.merge": "다른 버전 병합…",
+ "project.changed.beside": "내 버전 저장, 다른 버전은 옆에 보관",
+ "project.bring.no_copy": "먼저 프로젝트를 내 파일로 저장하세요.",
+ "project.bring.pick": "공유 파일 선택"
+}

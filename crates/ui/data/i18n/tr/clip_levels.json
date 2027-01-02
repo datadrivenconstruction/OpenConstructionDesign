@@ -8,6 +8,7 @@
  "clip.why.rebar": "Donatı çubukları ana elemanında yaşar: ana elemanı çubuklarıyla birlikte kopyalayın veya çubukları 'Diğer ana eleman…' ile taşıyın…",
  "clip.why.refs": "Bir ölçü, ölçtüğü elemanlara ihtiyaç duyar: onları onunla birlikte kopyalayın",
  "clip.why.rooms": "Bir bölge, odaların listesidir: odalarını onunla birlikte kopyalayın",
+ "clip.why.taken": "Aynı elemanlar zaten orada; hiçbir şey eklenmedi",
  "clip.why.same_level": "Elemanlar zaten bu katta: başka birini seçin",
  "clip.why.view": "Kesit veya pafta açıklaması kendi görünümünde kalır",
  "clip.why.area": "Aynı şemanın başka bir alanıyla çakışacak alanlar atlandı"

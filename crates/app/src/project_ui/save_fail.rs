@@ -306,6 +306,8 @@ mod tests {
         edit(&mut a);
         crate::project::keep_fails_at("beside data");
         super::super::save_then_close(&mut a, own.clone());
+        assert!(!a.project_ui.close_now, "asked first");
+        super::super::shared::answer_beside(&mut a);
         crate::project::keep_fails_at("");
         assert!(
             matches!(&a.project_ui.notice, Some(Notice::SaveFailed(f)) if f.closing && f.foreign),

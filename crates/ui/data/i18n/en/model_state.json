@@ -9,7 +9,7 @@
  "ms.running": "Checking…",
  "ms.at": "Checked {time}",
  "ms.old": "Checked {time}. The model has changed since then.",
- "ms.failed": "The checks could not run.",
+ "ms.failed": "The checks could not run. Try again; if it repeats, report it from Help.",
  "ms.run": "Check the model",
  "ms.again": "Check again",
  "ms.stop": "Cancel",

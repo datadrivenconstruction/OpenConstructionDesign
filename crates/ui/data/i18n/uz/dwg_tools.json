@@ -55,7 +55,7 @@
  "dwg_add.scale": "Masshtab",
  "dwg_add.scale_tip": "Chizma masshtabi: qatlamda matnlar bo'lmasa, yangi matn shu masshtabda qog'ozda 2,5 mm balandlikda bo'ladi",
  "dwg_add.add_text": "Nuqtada matn qo'shish",
- "dwg_add.radius": "Radius, m",
+ "dwg_add.radius": "Radius",
  "dwg_add.radius_hint": "bosing",
  "dwg_add.radius_tip": "Kiritilgan radius: markazni bosish bilan aylana yaratiladi. Bo'sh bo'lsa: markazni, so'ngra aylana nuqtasini bosing",
  "dwg_add.add_circle": "Nuqtada aylana qo'shish",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "{layer} qatlamiga matn qo'shildi",
  "dwg_add.st.circle_added": "{layer} qatlamiga aylana qo'shildi",
  "dwg_add.st.arc_added": "{layer} qatlamiga yoy qo'shildi",
- "dwg_add.length": "Uzunlik, m",
+ "dwg_add.length": "Uzunlik",
  "dwg_add.length_hint": "bosing",
  "dwg_add.length_tip": "Kiritilgan uzunlik: har bir bosish yo'nalishni belgilaydi va keyingi nuqta oxirgisidan aynan shu masofada joylashadi. Bo'sh: nuqta qayerda bossangiz o'sha yerda"
 }

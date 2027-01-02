@@ -9,12 +9,15 @@ use std::sync::Arc;
 pub struct Shown {
     pub scheme: String,
     pub areas: Vec<SchemeArea>,
+    /// Courtyards and voids of the storey, in no area.
+    pub not_counted: Vec<ddc_model::NotCounted>,
 }
 
 pub(super) fn load(m: &Model, level: i64) -> Option<Shown> {
     let scheme = m.shown_area_scheme(level).ok().flatten()?;
     let areas = m.scheme_areas(&scheme, level).unwrap_or_default();
-    Some(Shown { scheme, areas })
+    let not_counted = super::area_plan::not_counted(m, level);
+    Some(Shown { scheme, areas, not_counted })
 }
 
 impl Editor {

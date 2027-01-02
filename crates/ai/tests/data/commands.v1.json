@@ -626,7 +626,7 @@
           }
         ]
       },
-      "summary": "Find elements: totals and facets, then rows and a frozen set id to target. Large model: find by place with query_spatial near or inside, not paging ids.",
+      "summary": "Find elements: totals, facets, rows, a set id to target. One side: cat=window facade=north. Large model: query_spatial near or inside, not paging ids.",
       "surface": "all",
       "text": "api.cmd.query_elements",
       "version": 3
@@ -1016,8 +1016,12 @@
             "minimum": 16,
             "type": "integer"
           },
+          "picture": {
+            "description": "No labels, e.g. \"1280x720 transparent\"",
+            "type": "string"
+          },
           "target": {
-            "description": "\"all\" or {\"refs\": [\"wall:12\", \"comp:3\"]}: what the frame must contain",
+            "description": "\"all\" or {\"refs\": [\"wall:12\"]}",
             "oneOf": [
               {
                 "enum": [
@@ -1106,7 +1110,7 @@
       "summary": "Offscreen 3D image of a target or the whole model from a chosen camera (not the screen), with a legend mapping numbered labels to element references.",
       "surface": "all",
       "text": "api.cmd.render_3d",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -5389,7 +5393,7 @@
         "additionalProperties": false,
         "properties": {
           "set": {
-            "description": "Field or parameter to new value. Write a length with its unit (\"5 m\", \"200 mm\") or as a JSON number in metres; text without a unit is mm (imperial project: inches) for width, height, sill, along, length, thickness, offset and family lengths, metres for other lengths. Numeric ones also take \"+0.5 m\", \"-10%\", \"x1.2\"; elements that cannot take it are skipped. More: help field_notes",
+            "description": "Field or parameter to new value. Write a length with its unit (\"5 m\", \"200 mm\") or as a JSON number in metres; text without a unit is mm (imperial project: inches) for width, height, sill, along, length, thickness, offset, insulation, lining, diameter and family lengths, metres for other lengths. Numeric ones also take \"+0.5 m\", \"-10%\", \"x1.2\"; elements that cannot take it are skipped. More: help field_notes",
             "type": "object"
           },
           "target": {
@@ -5920,7 +5924,7 @@
           }
         ]
       },
-      "summary": "Plan: create elements of one category. Call describe_category first.",
+      "summary": "Plan: create elements of one category, all of them in one call. Call describe_category once per category first.",
       "surface": "all",
       "text": "api.cmd.create_elements",
       "version": 3
@@ -5956,6 +5960,10 @@
             "maximum": 100000,
             "minimum": 1,
             "type": "integer"
+          },
+          "px_per_m": {
+            "description": "DXF, DWG only: drawing units in a metre, when the guessed unit is wrong",
+            "type": "number"
           },
           "scale": {
             "description": "N of the sheet scale 1:N (PDF only)",
@@ -6106,6 +6114,10 @@
             "maximum": 100000,
             "minimum": 1,
             "type": "integer"
+          },
+          "px_per_m": {
+            "description": "DXF, DWG only: drawing units in a metre, when the guessed unit is wrong",
+            "type": "number"
           },
           "scale": {
             "description": "N of the sheet scale 1:N (PDF only)",
@@ -6434,7 +6446,7 @@
             "type": "object"
           },
           "px_per_m": {
-            "description": "Picture pixels per metre of the building",
+            "description": "Picture pixels (DXF, DWG: drawing units) per metre of the building",
             "type": "number"
           },
           "rooms": {
@@ -17489,11 +17501,12 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "description": "join: every overlapping pair not joined yet; unjoin: every joined pair; switch: which of each joined pair cuts the other",
+            "description": "join: every overlapping pair not joined yet; unjoin: every joined pair; switch: which of each joined pair cuts the other; one_wall: wall pieces of one line or one circle become one wall, the first one listed",
             "enum": [
               "join",
               "unjoin",
-              "switch"
+              "switch",
+              "one_wall"
             ],
             "type": "string"
           },
@@ -17683,7 +17696,7 @@
       "summary": "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.",
       "surface": "all",
       "text": "api.cmd.join_elements",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
@@ -23846,6 +23859,489 @@
     },
     {
       "destructive": false,
+      "id": "list_hidden",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "view": {
+            "description": "A view as set_view_visibility takes it",
+            "maxLength": 120,
+            "type": "string"
+          }
+        },
+        "required": [
+          "view"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "What is hidden by hand in one view (Apply to view): the elements as category:ID and annotations as anno:ID.",
+      "surface": "all",
+      "text": "api.cmd.list_hidden",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "set_view_hidden",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "show_all": {
+            "description": "true shows everything hidden by hand in the view again; give it instead of target",
+            "type": "boolean"
+          },
+          "target": {
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "filter": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "filter"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "set": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "set"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "refs": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 200,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "refs"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "selection": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "view": {
+            "description": "A view as set_view_visibility takes it",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "view"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: hide elements in one view only, or show everything hidden in it again; the view keeps it and its sheets and prints follow, schedules do not. One undo step.",
+      "surface": "all",
+      "text": "api.cmd.set_view_hidden",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "list_unused",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Unused wall, floor and section types, component types, families and materials: what Purge unused would offer. Read it, tell the person, then purge_unused.",
+      "surface": "all",
+      "text": "api.cmd.list_unused",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "purge_unused",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "What to remove, each as list_unused gives it: wall_type:3, comp_family:7",
+            "items": {
+              "maxLength": 60,
+              "type": "string"
+            },
+            "maxItems": 2000,
+            "type": "array"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "items"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: remove unused types, families and materials named from list_unused, as Purge unused does. One undo step; a large removal waits for the person's confirmation.",
+      "surface": "all",
+      "text": "api.cmd.purge_unused",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "list_groups",
       "input": {
         "additionalProperties": false,
@@ -24901,7 +25397,7 @@
             "type": "string"
           },
           "view": {
-            "description": "A view: 3d, a level name or level:ID for its plan, a section or elevation name or view:ID; not 3d",
+            "description": "A level name or level:ID for its plan, or a section or elevation name or view:ID; the 3D view has no crop",
             "maxLength": 120,
             "type": "string"
           },
@@ -32970,7 +33466,7 @@
       "version": 1
     },
     {
-      "destructive": false,
+      "destructive": true,
       "id": "changeset_abort",
       "input": {
         "additionalProperties": false,
@@ -32986,7 +33482,7 @@
         "type": "object"
       },
       "kind": "session",
-      "read_only": true,
+      "read_only": false,
       "result": {
         "oneOf": [
           {
@@ -33051,7 +33547,14 @@
       "id": "draft_status",
       "input": {
         "additionalProperties": false,
-        "properties": {},
+        "properties": {
+          "resume": {
+            "description": "Number of an unfinished draft of an earlier connection of yours, as other_drafts lists it: this connection goes on with it",
+            "maximum": 1000000000,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
         "required": [],
         "type": "object"
       },
@@ -33114,10 +33617,10 @@
       "summary": "Your draft of this connection: number, pending operations with element counts, stale when the model changed since, and whether the person applied or discarded it. Writes never reach the model before the person's Apply.",
       "surface": "agent",
       "text": "api.cmd.draft_status",
-      "version": 1
+      "version": 2
     },
     {
-      "destructive": false,
+      "destructive": true,
       "id": "discard_draft",
       "input": {
         "additionalProperties": false,
@@ -33126,7 +33629,7 @@
         "type": "object"
       },
       "kind": "session",
-      "read_only": true,
+      "read_only": false,
       "result": {
         "oneOf": [
           {
@@ -33196,7 +33699,7 @@
         "type": "object"
       },
       "kind": "session",
-      "read_only": true,
+      "read_only": false,
       "result": {
         "oneOf": [
           {

@@ -231,6 +231,7 @@ pub struct Write<'a> {
     op: crate::editor::OpFn,
     since: u64,
     check: Check<'a>,
+    bare: bool,
 }
 
 /// What [`Write::run`] did: the write, and the check of it when the write went in.
@@ -264,7 +265,12 @@ impl Written {
 impl Write<'static> {
     /// A write of the app's own with nothing to check it against.
     pub fn plain(op: crate::editor::OpFn) -> Self {
-        Write { op, since: 0, check: Box::new(|_, _| Ok(())) }
+        Write { op, since: 0, check: Box::new(|_, _| Ok(())), bare: false }
+    }
+
+    /// `op` as it is, outside [`crate::editor::op_write`]: undo must not run inside a step.
+    pub fn bare(op: crate::editor::OpFn) -> Self {
+        Write { bare: true, ..Self::plain(op) }
     }
 }
 
@@ -276,6 +282,11 @@ impl Written {
 
 impl Write<'_> {
     pub fn run(&self, m: &mut Model) -> Written {
+        if self.bare {
+            let wrote = (self.op.0)(m).map(|()| true);
+            let wrote = crate::editor::OpWritten { wrote, follow: vec![], loose: vec![], left: vec![] };
+            return Written { wrote, verdict: None };
+        }
         let wrote = crate::editor::op_write(m, &self.op);
         // a check that panics proves nothing: the write is kept known, so it can be taken back
         let verdict = wrote.wrote.is_ok().then(|| {
@@ -308,7 +319,7 @@ pub fn begin<'a>(
     if base.is_file() || ddc_model::is_memory_copy(base) {
         let since = ed.model.change_head();
         let (pending, op) = exec::apply_begin(ed, p, merge, src)?;
-        return Ok((pending, Write { op, since, check }));
+        return Ok((pending, Write { op, since, check, bare: false }));
     }
     // not stale and no copy to measure against: refused, never applied unchecked
     if p.steps.is_empty() {

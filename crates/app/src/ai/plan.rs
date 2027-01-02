@@ -262,6 +262,8 @@ pub enum NewElem {
         points: Vec<(f64, f64, f64)>,
         /// A duct, cable tray or conduit instead of a catalog pipe.
         section: Option<RunSection>,
+        /// Insulation thickness, m; 0 for none.
+        insulation: f64,
     },
     Curtain {
         level: i64,
@@ -876,7 +878,7 @@ impl PlanState {
             .flat_map(|s| s.1.iter())
             .flat_map(super::exec::created_keys)
         {
-            if super::rows::ELEMENT_TABLES.contains(&k.0.as_str()) && seen.insert(k.clone()) {
+            if counted(&k.0) && seen.insert(k.clone()) {
                 *by.entry(k.0).or_default() += 1;
             }
         }
@@ -1101,6 +1103,7 @@ pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>
         None => vec![],
     };
     held.extend(&rebuilt);
+    let access = super::access::before(&cx.ed.model)?;
     // derived tables once per item, as the Apply recomputes them once (`exec::exec_all`)
     cx.ed.model.hold_derived();
     // a plan moves a device and its run in separate steps: nothing is judged in between
@@ -1110,14 +1113,22 @@ pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>
     let settled = cx.ed.model.settle_derived();
     let res = match run {
         Ok(r) => r.and_then(|steps| settled.map(|()| steps).map_err(PlanError::from)),
-        Err(panic) => std::panic::resume_unwind(panic),
+        Err(panic) => {
+            access.end(&cx.ed.model);
+            std::panic::resume_unwind(panic)
+        }
     };
-    let res = res.and_then(|steps| match locked.refusal(&cx.ed.model)? {
+    let refused = |m: &ddc_model::Model| match locked.refusal(m)? {
+        None => access.refusal(m),
+        why => Ok(why),
+    };
+    let res = res.and_then(|steps| match refused(&cx.ed.model)? {
         Some(why) => Err(PlanError(why)),
         // a loop that met a stop may have left its work short without an error
         None if ddc_geom::cancel::met() => Err(ddc_model::Error::Cancelled.into()),
         None => Ok(steps),
     });
+    access.end(&cx.ed.model);
     // the Apply holds the same runs around the same steps (`exec::exec_held`)
     let res = res.map(|mut steps| {
         if !rebuilt.is_empty() && !steps.is_empty() {
@@ -2513,12 +2524,13 @@ fn refuse_misfit_openings(cx: &CompileCx<'_>, opens: &[(i64, OpeningSpec, Swing)
     Err(PlanError(CmdError::wire(
         ErrorCode::InvalidArgs,
         format!(
-            "items[{}]: a {} at along {} on wall:{wall} cannot be placed: {} ({}); give an along clear of it",
+            "items[{}]: a {} at along {} on wall:{wall} cannot be placed: {} ({}); give an along clear of it: {}",
             r.index,
             spec.kind,
             crate::unit_text::len(spec.along, false, u),
             r.why.text(false, u),
-            opening_ref(&cx.ed.model, other)
+            opening_ref(&cx.ed.model, other),
+            super::sanity::free_along(&cx.ed.model, *wall, spec.width, 0, &|v| crate::unit_text::len(v, false, u))
         ),
     )))
 }
@@ -2593,12 +2605,13 @@ pub(super) fn compile_create(
     compile_create_in(cx, slot0, items, None, out)
 }
 
-/// [`compile_create`]; `project`: the slabs of the generated project the elements belong to.
+/// [`compile_create`]; `project`: the slabs of the generated project the elements belong to, and
+/// whether it gets a storey more.
 pub(super) fn compile_create_in(
     cx: &mut CompileCx<'_>,
     slot0: u32,
     items: &[NewElem],
-    project: Option<&[i64]>,
+    project: Option<(&[i64], bool)>,
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
     let mut i = 0;
@@ -2628,10 +2641,14 @@ pub(super) fn compile_create_in(
             standard_type(cx, e, out)?;
         }
         let mut step = resolve_group(cx, group)?;
-        if let (Some(own), ModelStep::Add { elem, .. }) = (project, &mut step) {
-            if let NewResolved::Stair(s) = &**elem {
-                **elem = NewResolved::ProjectStair(s.clone(), own.to_vec());
+        match (project, &mut step) {
+            (Some((own, _)), ModelStep::Add { elem, .. }) => {
+                if let NewResolved::Stair(s) = &**elem {
+                    **elem = NewResolved::ProjectStair(s.clone(), own.to_vec());
+                }
             }
+            (Some((_, more)), ModelStep::Openings { project, .. }) => *project = more,
+            _ => {}
         }
         let ids = push(cx, out, step)?;
         if ids.len() != group.len() {
@@ -3063,10 +3080,12 @@ pub(super) fn resolve_group(
                 dn,
                 points,
                 section,
+                insulation,
             } => {
                 let sys = id_of(cx.slots, system)?;
                 if let Some(s) = section {
-                    let spec = RunSpec::new(sys, *level, s.section()?, points.clone());
+                    let mut spec = RunSpec::new(sys, *level, s.section()?, points.clone());
+                    spec.section.insulation = *insulation;
                     return add(NewResolved::Mep(spec));
                 }
                 let mat = super::materials::pipe_material(material).ok_or_else(|| {
@@ -3075,13 +3094,9 @@ pub(super) fn resolve_group(
                         super::fmt::text(material)
                     ))
                 })?;
-                return add(NewResolved::Mep(RunSpec::pipe(
-                    sys,
-                    *level,
-                    mat,
-                    *dn,
-                    points.clone(),
-                )?));
+                let mut spec = RunSpec::pipe(sys, *level, mat, *dn, points.clone())?;
+                spec.section.insulation = *insulation;
+                return add(NewResolved::Mep(spec));
             }
             NewElem::Curtain {
                 level,
@@ -3153,6 +3168,7 @@ pub(super) fn resolve_group(
     } else if !opens.is_empty() {
         ModelStep::Openings {
             specs: opens,
+            project: false,
             expect: vec![],
         }
     } else if !rooms.is_empty() {
@@ -3766,8 +3782,8 @@ impl ItemTally {
     }
 }
 
-/// Whether the receipt counts rows of this table as elements.
-fn counted(table: &str) -> bool {
+/// Whether the card and the receipts count rows of this table as elements.
+pub fn counted(table: &str) -> bool {
     rows::ELEMENT_TABLES.contains(&table)
         || rows::MORE_TABLES.contains(&table)
         || rows::GEOMETRY_TABLES.contains(&table)
@@ -3927,13 +3943,17 @@ pub fn attribute(diff: &mut [ElemDiff], st: &PlanState, ed: &Editor) -> usize {
     secondary
 }
 
-/// `+created ~changed −deleted` over element tables: what the model hears after a write tool.
+/// Whether the card counts this row. A shaft or a truss that is only worked out again after a
+/// change elsewhere belongs to no item and is no change of its own.
+pub fn on_card(e: &ElemDiff) -> bool {
+    let main = rows::ELEMENT_TABLES.contains(&e.key.0.as_str());
+    main || (counted(&e.key.0) && (e.item.is_some() || e.kind != RowKind::Changed))
+}
+
+/// `+created ~changed −deleted` over the elements of the card.
 pub fn counts(diff: &[ElemDiff]) -> (usize, usize, usize) {
     let mut c = (0, 0, 0);
-    for e in diff
-        .iter()
-        .filter(|e| rows::ELEMENT_TABLES.contains(&e.key.0.as_str()))
-    {
+    for e in diff.iter().filter(|e| on_card(e)) {
         match e.kind {
             RowKind::Created => c.0 += 1,
             RowKind::Changed => c.1 += 1,
@@ -3969,6 +3989,28 @@ mod tests {
         assert_eq!(type_cat("nonsense_type"), None);
     }
     use ddc_model::{CellDiff, RowDiff};
+
+    #[test]
+    fn the_card_counts_every_kind_of_element_but_not_what_is_only_worked_out_again() {
+        let row = |table: &str, kind, item| ElemDiff {
+            key: (table.to_string(), 1),
+            kind,
+            item,
+            level: None,
+            label: String::new(),
+            cells: vec![],
+        };
+        let d = [
+            row("ramp", RowKind::Created, Some(1)),
+            row("solid", RowKind::Created, Some(1)),
+            row("grid", RowKind::Changed, Some(1)),
+            row("brace", RowKind::Deleted, None),
+            row("shaft", RowKind::Changed, None),
+            row("wall", RowKind::Changed, None),
+            row("wall_type", RowKind::Created, Some(1)),
+        ];
+        assert_eq!(counts(&d), (2, 2, 1));
+    }
 
     #[test]
     fn a_value_reads_as_the_same_kind_with_either_decimal_mark() {

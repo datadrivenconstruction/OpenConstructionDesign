@@ -1,0 +1,19 @@
+{
+ "fault.refused": "Muudatust ei tehtud. Kontrollige väärtusi ja valikut ning proovige uuesti.",
+ "fault.shape": "Muudatust ei tehtud: kuju oleks vigane (nullpikkus või ristuvad jooned). Nihutage punkte ja proovige uuesti.",
+ "fault.unsupported": "Seda elementi ei saa nii muuta. Valige teine element või kasutage teist tööriista.",
+ "fault.modify": "Valikut ei õnnestunud muuta. Kontrollige, mis on valitud, ja proovige uuesti.",
+ "fault.used": "Ei kustutatud: teised elemendid kasutavad seda veel. Eemaldage või muutke need kõigepealt.",
+ "fault.opening": "Muudatust ei tehtud: uks või aken ei mahuks enam oma kandjasse. Nihutage või muutke kõigepealt ava.",
+ "fault.newer": "Fail on salvestatud programmi uuema versiooniga. Avamiseks uuendage programmi.",
+ "fault.db": "Projektifaili ei õnnestunud lugeda ega kirjutada. Kontrollige vaba kettaruumi ja et teine programm faili ei kasuta, ning proovige uuesti.",
+ "fault.damaged": "Andmed on rikutud ja neid ei õnnestunud lugeda. Avage faili varasem koopia.",
+ "fault.io": "Faili ei õnnestunud lugeda ega kirjutada. Kontrollige, et see on olemas, pole teises programmis avatud ja kausta saab kirjutada.",
+ "fault.undo": "Pole midagi tagasi võtta.",
+ "fault.cancelled": "Peatatud. Midagi ei muudetud.",
+ "fault.shared": "Seda tüüpi kasutavad ka teised elemendid. Muutke tüüpi ennast või looge selle elemendi jaoks uus tüüp.",
+ "fault.formula": "See mõõt tuleb valemist. Muutke valemis kasutatavat parameetrit.",
+ "fault.family": "Perekonda ei muudetud. Parandage siin nimetatud valem või mõõt.",
+ "fault.table": "Tabelit ei imporditud. Parandage siin nimetatud rida ja importige uuesti.",
+ "fault.other": "Toimingut ei õnnestunud lõpule viia. Salvestage töö ja proovige uuesti."
+}

@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Omrissene viser de nye lagene. Skjøter, rom og mengder følger når endringen er bekreftet.",
+ "type_layers.draft_limit": "Forhåndsvisning: {n} av {of} elementer",
  "type_layers.layer.insert": "Sett inn lag under",
  "type_layers.layer.delete": "Slett lag",
  "type_layers.layer.delete_last": "En type trenger minst ett lag",

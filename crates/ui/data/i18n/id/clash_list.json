@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "Memperbaiki {fixed} dari {found} persilangan dalam satu langkah",
  "clash_list.fix_all_hint": "Perbaikan terpilih untuk setiap persilangan sistem yang sama melalui tipe elemen yang sama; Anda melihat jumlahnya dahulu, dan satu kali urungkan membatalkan semuanya",
  "clash_list.fix_all_none": "Tidak ada yang perlu diperbaiki dalam grup ini",
- "clash_list.fix_all_preview": "{fixable} dari {found} persilangan dapat diperbaiki, {skipped} tetap"
+ "clash_list.fix_all_preview": "{fixable} dari {found} persilangan dapat diperbaiki, {skipped} tetap",
+  "clash_list.show_way": "Tampilkan jalur memutar",
+  "clash_list.way_shown": "Jalur memutar sudah digambar; belum ada yang diubah."
 }

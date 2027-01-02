@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "MI-ügynökök hozzáférése",
+ "cmd.ai.mcp_settings": "MI-ügynök csatlakoztatása",
  "mcp.bar.agent": "MI-ügynök: {name} · {n} köteg",
  "mcp.bar.auto": "Alkalmazás a vázlatokban kérdezés nélkül",
  "mcp.bar.confirm": "Kérdezés a vázlatokban is",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "Ki",
  "mcp.set.state_on": "Figyel a következőn: {addr}",
  "mcp.set.state_starting": "Indul",
- "mcp.set.title": "MI-ügynökök hozzáférése",
+ "mcp.set.title": "MI-ügynök csatlakoztatása",
  "mcp.set.token": "Token",
  "mcp.set.token_off": "Kapcsolja be a token megszerzéséhez",
  "mcp.set.status": "Állapot",
  "mcp.set.access": "Hozzáférés",
  "mcp.set.config": "Konfiguráció",
- "mcp.set.policy": "Alkalmazás"
+ "mcp.set.policy": "Alkalmazás",
+ "start.connect_sub": "Engedje, hogy MI-kliense vázlatokat készítsen ebben a modellben"
 }

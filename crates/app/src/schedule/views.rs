@@ -79,7 +79,7 @@ pub fn def_of_preset(p: &Preset, tb: &Table, name: &str) -> MultiDef {
     } else {
         p.columns.clone()
     };
-    MultiDef {
+    let d = MultiDef {
         id: 0,
         name: name.trim().to_string(),
         cats: vec![p.cat],
@@ -94,7 +94,15 @@ pub fn def_of_preset(p: &Preset, tb: &Table, name: &str) -> MultiDef {
         },
         format: p.format.clone(),
         links: false,
-    }
+    };
+    plain(&d, tb)
+}
+
+/// `d` with the numbers of its filters as a view stores them; `tb` is its category's table.
+pub fn plain(d: &MultiDef, tb: &Table) -> MultiDef {
+    let mut d = d.clone();
+    multi::map_filters(&mut d.filters, &mut d.format, &|k| tb.numeric(k), &multi::plain_filter);
+    d
 }
 
 /// How the schedule table shows `d`: one category and plain columns. A view over several

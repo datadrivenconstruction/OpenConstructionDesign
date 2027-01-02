@@ -3,6 +3,7 @@
  "cmd.mgr.link_reload": "Verknüpfungen neu laden",
  "links.title": "Verknüpfte Modelle",
  "links.readonly": "Nur lesen: Verknüpfungselemente können nicht bearbeitet werden und werden nie ins Modell geschrieben.",
+ "links.not_here": "Dieses Element liegt in einer verknüpften Datei und wird hier nicht geändert. Ändern Sie es in jener Datei, speichern Sie sie und wählen Sie dann „{cmd}“.",
  "links.format_bad": "Nicht unterstütztes Format: .rvt- oder .ifc-Datei verwenden",
  "links.empty": "Noch keine verknüpften Modelle",
  "links.empty_hint": "Eine Verknüpfung zeigt eine andere .rvt- oder .ifc-Datei in dieser Ansicht als schreibgeschützte Referenz.",

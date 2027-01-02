@@ -3,5 +3,6 @@
  "spline.opt.spline_tip": "Muro spline: haga clic en los puntos por los que pasa; Intro o Esc para terminar",
  "spline.wt.three_points": "un muro spline necesita tres puntos o más",
  "spline.wt.no_curtain": "un muro cortina no tiene eje spline",
- "spline.wt.added": "muro spline añadido"
+ "spline.wt.added": "muro spline añadido",
+ "spline.wt.select_all": "Un muro spline solo cambia completo: seleccione todos los tramos del muro"
 }

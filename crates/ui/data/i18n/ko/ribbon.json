@@ -6,5 +6,7 @@
  "ribbon.types.none": "이 프로젝트에는 아직 유형이 없습니다",
  "ribbon.types.wall": "벽 유형",
  "ribbon.types.window": "창 유형",
- "ribbon.unpin": "빠른 실행 도구 모음에서 제거"
+ "ribbon.unpin": "빠른 실행 도구 모음에서 제거",
+ "ribbon.types.no_size": "{name} 유형에는 아직 치수가 없습니다. 새 요소는 {size}(으)로 만들어집니다",
+ "ribbon.types.gone": "{name} 유형이 프로젝트에 더 이상 없습니다. 도구가 이제 {other}을(를) 사용합니다"
 }
