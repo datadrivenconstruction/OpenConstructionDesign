@@ -16,7 +16,7 @@ use crate::ai::session::odd_sizes;
 use crate::ai::session::{
     join_runner, DryRun, EnvelopeRunner, ProposalState, Proposals, Rejection as McpRejection,
 };
-use crate::editor::ops_run::{link_exec, EnvelopeExec};
+use crate::editor::ops_run::{link_exec, Check, EnvelopeExec};
 use crate::editor::{Editor, OpFn};
 
 /// Model lowering as the editor's executor and the MCP runner.
@@ -37,6 +37,10 @@ fn rejected(r: ddc_ops::Rejection) -> ddc_model::Error {
 impl EnvelopeExec for ModelExec {
     fn apply(&self, m: &mut Model, env: &Envelope) -> Result<Receipt, ddc_model::Error> {
         m.apply_envelope(env).map_err(rejected)
+    }
+
+    fn apply_if(&self, m: &mut Model, env: &Envelope, check: Check<'_>) -> Result<Receipt, ddc_model::Error> {
+        m.apply_envelope_then(env, &mut |_, _| {}, |m, _| check(&*m)).map(|(r, ())| r).map_err(rejected)
     }
 }
 
@@ -90,8 +94,17 @@ impl EnvelopeRunner for ModelExec {
 /// A session's cards live in its worker; `UiSession::apply_proposal` is that path.
 pub fn apply_proposal(ed: &mut Editor, cards: &mut Proposals, id: u32) -> Result<Receipt, String> {
     let env = cards.approve(id, &ed.model).map_err(|r| format!("{}: {}", r.code, r.detail))?;
+    let access = match crate::ai::access::before(&ed.model) {
+        Ok(a) => a,
+        Err(e) => {
+            cards.settle(id, ProposalState::Waiting);
+            return Err(e.to_string());
+        }
+    };
     let pushes = ed.pushes;
-    match ed.run_ops(env) {
+    let ran = ed.run_ops_if(env, &mut |m| access.allow(m));
+    access.end(&ed.model);
+    match ran {
         Ok(_) if ed.pushes == pushes => {
             cards.settle(id, ProposalState::Waiting);
             Err(NOTHING_TO_APPLY.to_string())
@@ -143,16 +156,20 @@ fn run_option(
 ) -> Result<(), OptionApplyError> {
     let why: Arc<Mutex<Option<OptionApplyError>>> = Arc::default();
     let cell = why.clone();
-    ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
-        f(m).map_err(|e| {
-            let text = format!("{e:?}");
-            if let Ok(mut g) = cell.lock() {
-                *g = Some(e);
-            }
-            ddc_model::Error::Invalid(text)
+    let failed = |e: ddc_model::Error| OptionApplyError::Model(e.to_string());
+    let access = crate::ai::access::Access::of(&ed.model).map_err(failed)?;
+    let ran = ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+        access.held(m, |m| {
+            f(m).map_err(|e| {
+                let text = format!("{e:?}");
+                if let Ok(mut g) = cell.lock() {
+                    *g = Some(e);
+                }
+                ddc_model::Error::Invalid(text)
+            })
         })
-    })))
-    .map_err(|e| {
+    })));
+    ran.map_err(|e| {
         let got = why.lock().ok().and_then(|mut g| g.take());
         got.unwrap_or(OptionApplyError::Model(e.to_string()))
     })

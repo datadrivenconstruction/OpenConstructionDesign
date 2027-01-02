@@ -1,4 +1,6 @@
 {
+ "fe.lock.not_locked": "Este argumento no está bloqueado a un plano: no hay nada que desbloquear.",
+ "fe.ref.unresolved": "No se conoce la posición del plano {name}: repare primero la familia. No se ha cambiado nada.",
  "cmd.mgr.family_editor": "Editor de familias",
  "cmd.mgr.family_new": "Nueva familia",
  "cmd.mgr.family_flex": "Familia flexible",

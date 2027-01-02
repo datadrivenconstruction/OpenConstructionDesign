@@ -6,9 +6,10 @@
  "level.err_edit": "Kat değiştirilmedi: {e}",
  "level.edited": "“{name}” katı değiştirildi",
  "level.edited_stale": "“{name}” katı değiştirildi, görünüm yenilenmedi: {e}",
- "level.last": "Son kat silinemez",
+ "level.last": "Son kat silinemez. Önce başka bir kat ekleyin.",
  "level.deleted": "Kat silindi",
  "level.not_empty": "Kat boş değil: önce elemanlarını silin",
  "level.err_delete": "Kat silinmedi: {e}",
- "level.left_behind": "Yeni kat yüksekliğine uyarlanmadı: {list}"
+ "level.left_behind": "Yeni kat yüksekliğine uyarlanmadı: {list}",
+ "level.inserted": "\"{name}\" katı eklendi; {h} yükseltilen kat sayısı: {n}"
 }

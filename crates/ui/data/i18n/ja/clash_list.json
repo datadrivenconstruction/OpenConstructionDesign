@@ -17,5 +17,7 @@
  "clash_list.fix_all_preview": "{found} 件中 {fixable} 件を修正可能、{skipped} 件は残ります",
  "clash_list.fix_all_apply": "{n} 件を修正",
  "clash_list.fix_all_done": "{found} 件中 {fixed} 件を 1 ステップで修正しました",
- "clash_list.fix_all_none": "このグループに修正対象はありません"
+ "clash_list.fix_all_none": "このグループに修正対象はありません",
+  "clash_list.show_way": "回避ルートを表示",
+  "clash_list.way_shown": "回避ルートを表示しました。まだ何も変更されていません。"
 }

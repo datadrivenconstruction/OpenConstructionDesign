@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use rusqlite::{types::Value, Connection, OptionalExtension};
 
 use crate::ops::Inv;
-use crate::{Error, Model};
+use crate::{Error, Model, WorkerCopy};
 
 /// In the undo commands of the step that replaced old figures: undoing it computes nothing.
 const MARK: &str = "DELETE FROM wall_qty WHERE 'old figures'=0";
@@ -331,6 +331,126 @@ pub(crate) fn has_figures(db: &Connection) -> Result<bool, Error> {
     curtains_changed(db)
 }
 
+/// The version that takes rolled steel sections from their tables.
+const ROLLED_RULE: [u32; 3] = [2, 1, 6];
+
+/// The stored quantities of columns, beams, braces, trusses and beam systems.
+const MEMBER_ROWS: [(&str, &str); 2] = [
+    ("member_qty", "SELECT * FROM member_qty ORDER BY kind, ref"),
+    ("struct_qty", "SELECT * FROM struct_qty WHERE kind IN ('brace','truss','beam_system') ORDER BY kind, ref, part"),
+];
+
+fn rows(db: &Connection, sql: &str) -> Result<Vec<Vec<Value>>, Error> {
+    let mut st = db.prepare(sql)?;
+    let n = st.column_count();
+    let out = st.query_map([], |r| (0..n).map(|i| r.get(i)).collect())?.collect::<Result<_, _>>()?;
+    Ok(out)
+}
+
+fn same(a: &[Vec<Value>], b: &[Vec<Value>]) -> bool {
+    let value = |a: &Value, b: &Value| match (a, b) {
+        (Value::Real(a), Value::Real(b)) => !differ(*a, *b),
+        _ => a == b,
+    };
+    a.len() == b.len() && a.iter().zip(b).all(|(a, b)| a.iter().zip(b).all(|(a, b)| value(a, b)))
+}
+
+/// What became of the member weights of a file of an older version.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Weighed {
+    NotNeeded,
+    Shown,
+    Kept,
+}
+
+/// A copy of the model on which a worker counts the members anew.
+pub struct Weighing(WorkerCopy);
+
+/// The member quantities as this version counts them.
+pub struct Weights(Vec<Vec<Vec<Value>>>);
+
+impl Weighing {
+    pub fn run(self) -> Result<Weights, Error> {
+        let mut m = self.0.open()?;
+        m.set_stop(Some(std::sync::Arc::new(ddc_geom::cancel::requested)));
+        m.recalculate()?;
+        MEMBER_ROWS.iter().map(|(_, sql)| rows(&m.db, sql)).collect::<Result<_, _>>().map(Weights)
+    }
+}
+
+impl Model {
+    /// A file of an older version keeps its other figures, but its rolled steel members are
+    /// counted anew, so that schedules, estimate and IFC agree. True until that is settled.
+    pub fn weights_due(&mut self) -> bool {
+        if self.weighed.is_some() || !self.regen.stale {
+            return false;
+        }
+        let due = older(&self.db, ROLLED_RULE).unwrap_or(false)
+            && !self.db.is_readonly(rusqlite::MAIN_DB).unwrap_or(true)
+            // a view-only window: nothing may be written, not even this
+            && !self.query_only()
+            && self.member_types().is_ok_and(|all| {
+                all.iter().any(|t| ddc_geom::steel::rolled::fillet_factor(&t.2) != 1.0)
+            });
+        if !due {
+            self.weighed = Some(Weighed::NotNeeded);
+        }
+        due
+    }
+
+    pub fn weighing(&self) -> Result<Weighing, Error> {
+        Ok(Weighing(self.worker_copy()?))
+    }
+
+    /// Stores the new member quantities, outside the history: it is how this version reads the
+    /// file, not an edit. `true` if a figure changed.
+    pub fn take_weights(&mut self, new: Weights) -> Result<bool, Error> {
+        if !self.regen.stale {
+            return Ok(false);
+        }
+        let tx = self.db.unchecked_transaction()?;
+        let mut wrote = false;
+        for ((table, sql), new) in MEMBER_ROWS.iter().zip(&new.0) {
+            if same(&rows(&tx, sql)?, new) {
+                continue;
+            }
+            tx.execute(&sql.replacen("SELECT *", "DELETE", 1).split(" ORDER BY").next().unwrap_or_default(), [])?;
+            for row in new {
+                let marks = vec!["?"; row.len()].join(",");
+                tx.execute(&format!("INSERT INTO {table} VALUES ({marks})"), rusqlite::params_from_iter(row))?;
+            }
+            wrote = true;
+        }
+        tx.commit()?;
+        self.weighed = Some(Weighed::Shown);
+        Ok(wrote)
+    }
+
+    /// The count was cancelled or failed: the figures of the older version stay.
+    pub fn keep_weights(&mut self) {
+        self.weighed = Some(Weighed::Kept);
+    }
+
+    /// [`Self::weights_due`] to [`Self::take_weights`] in one go, for callers without a window.
+    pub fn weigh_anew(&mut self) -> Result<bool, Error> {
+        if !self.weights_due() {
+            return Ok(false);
+        }
+        let new = self.weighing()?.run()?;
+        self.take_weights(new)
+    }
+
+    /// While [`Self::old_figures`]: steel members show the new weights.
+    pub fn weights_refigured(&self) -> bool {
+        self.old_figures() && self.weighed == Some(Weighed::Shown)
+    }
+
+    /// While [`Self::old_figures`]: the new weights were not counted.
+    pub fn weights_kept(&self) -> bool {
+        self.old_figures() && self.weighed == Some(Weighed::Kept)
+    }
+}
+
 /// Meta key: who computed the figures of a file that was saved again without a recompute.
 const ORIGIN_KEY: &str = "pref:figures_from";
 
@@ -341,8 +461,9 @@ pub(crate) fn keep_origin(db: &Connection) -> Result<bool, Error> {
         return Ok(db.execute("DELETE FROM meta WHERE key=?1", [ORIGIN_KEY])? > 0);
     }
     let who = text(db, crate::finite::WRITER_KEY)?.unwrap_or_default();
-    let walls = db.query_row("SELECT EXISTS(SELECT 1 FROM curtain_wall)", [], |r| r.get(0)).unwrap_or(false);
-    if !walls || who == crate::finite::writer() {
+    // only figures with a rule of their own need to know who computed them
+    let ruled = "SELECT EXISTS(SELECT 1 FROM curtain_wall) OR EXISTS(SELECT 1 FROM member_type)";
+    if !db.query_row(ruled, [], |r| r.get(0)).unwrap_or(false) || who == crate::finite::writer() {
         return Ok(false);
     }
     let sql = "INSERT INTO meta(rowid, key, value) VALUES(-3, ?1, ?2) ON CONFLICT(key) DO NOTHING";

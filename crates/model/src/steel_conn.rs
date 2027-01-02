@@ -392,6 +392,43 @@ pub(crate) fn sync(db: &Connection, members: &[Built]) -> Result<Inv, Error> {
 /// [`sync`] of the connections `ids` alone (rows an operation wrote; the others' members did
 /// not change): their issues are replaced, and the solids written or deleted go to `touched`,
 /// with what their quantities need when `measure` (the caller refreshes them).
+/// A connection stands on the level of one of its members: when the edit that wrote `wrote`
+/// rows left none of them on it, it moves to the first member's level in the same undo step.
+pub(crate) fn follow_levels(db: &Connection, wrote: &HashMap<String, HashSet<i64>>) -> Result<Inv, Error> {
+    let mut inv = Inv::default();
+    if wrote.is_empty() || !crate::rebar::has_table(db, "steel_conn")? || count(db)? == 0 {
+        return Ok(inv);
+    }
+    let table = |kind: &str| match kind {
+        "column" => "col",
+        "beam" => "beam",
+        _ => "brace",
+    };
+    for (id, s) in rows_each(db, None)?.into_iter().flatten() {
+        let touched = s.members.iter().any(|(k, i)| {
+            wrote.get(table(k)).is_some_and(|ids| ids.contains(i) || ids.contains(&crate::changes::WHOLE))
+        });
+        if !touched {
+            continue;
+        }
+        let mut of = vec![];
+        for (k, i) in &s.members {
+            let q = format!("SELECT level FROM {} WHERE id=?1", table(k));
+            let level: Option<i64> = db.prepare_cached(&q)?.query_row([i], |r| r.get(0)).optional()?;
+            of.extend(level);
+        }
+        // a lost member is an issue of the joint, not a move
+        if of.len() != s.members.len() || of.contains(&s.level) {
+            continue;
+        }
+        if let Some(&level) = of.first() {
+            inv = inv.restore(db, "steel_conn", "id", id)?;
+            db.execute("UPDATE steel_conn SET level=?2 WHERE id=?1", params![id, level])?;
+        }
+    }
+    Ok(inv)
+}
+
 pub(crate) fn sync_ids(
     db: &Connection,
     members: &[Built],

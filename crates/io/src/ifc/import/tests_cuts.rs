@@ -171,6 +171,75 @@ fn a_cut_is_an_opening_with_its_exact_body_and_comes_back_as_the_join() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// Volume `name` the file states for the element `guid`.
+fn stated(text: &str, guid: &str, name: &str) -> Option<f64> {
+    let f = StepFile::parse_tolerant(text.as_bytes()).unwrap();
+    let is = |id: u32, i: usize, v: &str| f.get(id).is_some_and(|e| Rd::arg(e, i).as_str() == Some(v));
+    let found = f.iter().filter(|(_, t)| *t == "IFCRELDEFINESBYPROPERTIES").find_map(|(rel, _)| {
+        let e = f.get(rel)?;
+        let set = Rd::arg(e, 5).as_ref()?;
+        if f.type_of(set) != Some("IFCELEMENTQUANTITY") || !Rd::refs(e, 4).iter().any(|i| is(*i, 0, guid)) {
+            return None;
+        }
+        let q = Rd::refs(f.get(set)?, 5).into_iter().find(|q| is(*q, 0, name))?;
+        Rd::arg(f.get(q)?, 3).as_f64()
+    });
+    found
+}
+
+fn guid_of(m: &Model, kind: &str) -> String {
+    crate::ifc::element_global_ids(m).unwrap()[&(kind.to_string(), first(m, kind))].clone()
+}
+
+/// The stated net volume is that of the body less its openings, whatever cuts it.
+#[test]
+fn the_net_volume_in_the_file_is_that_of_the_body() {
+    for (by, kind) in PAIRS {
+        let mut m = house();
+        join(&mut m, by, kind);
+        let text = export_ifc_with_warnings(&m).unwrap().0;
+        let guid = guid_of(&m, kind);
+        let taken: f64 = cuts_in(&text, 1.0).iter().filter(|c| c.1 == guid).map(|c| c.2).sum();
+        let body = whole(&text, &guid) - taken;
+        let net = stated(&text, &guid, "NetVolume").unwrap();
+        assert!(taken > 1e-3 && near(net, body), "{by} {kind}: NetVolume {net}, body {body}");
+    }
+}
+
+/// By hand: wall 10 x 0.3 x 3 = 9 m3, slab 60 x 0.25 = 15 m3; the column takes 0.4 x 0.3 x 3 =
+/// 0.36 and 0.16 x 0.25 = 0.04 m3, the form 1 x 0.3 x 3 = 0.9 and 2 x 0.25 = 0.5 m3.
+#[test]
+fn a_column_without_a_join_stays_in_the_net_volume_and_leaves_the_takeoff() {
+    // (what cuts, element, net volume, takeoff volume when it is another one)
+    let cases = [
+        (None, "wall", 9.0, Some(8.64)),
+        (None, "slab", 15.0, Some(14.96)),
+        (Some("mass"), "wall", 8.1, Some(7.74)),
+        (Some("mass"), "slab", 14.5, Some(14.46)),
+        (Some("col"), "wall", 8.64, None),
+        (Some("col"), "slab", 14.96, None),
+    ];
+    for (by, kind, net, takeoff) in cases {
+        let mut m = house();
+        if let Some(by) = by {
+            join(&mut m, by, kind);
+        }
+        let text = export_ifc_with_warnings(&m).unwrap().0;
+        let guid = guid_of(&m, kind);
+        let said = (stated(&text, &guid, "NetVolume").unwrap(), stated(&text, &guid, "TakeoffVolume"));
+        let q = format!("SELECT sum(volume) FROM {kind}_qty");
+        let model: f64 = m.sql().query_row(&q, [], |r| r.get(0)).unwrap();
+        assert!((said.0 - net).abs() < 1e-4, "{by:?} {kind}: NetVolume {}, by hand {net}", said.0);
+        assert!((model - takeoff.unwrap_or(net)).abs() < 1e-4, "{by:?} {kind}: takeoff {model}");
+        assert_eq!(said.1.is_some(), takeoff.is_some(), "{by:?} {kind}: {said:?}");
+        assert!(said.1.is_none_or(|v| (v - model).abs() < 1e-4), "{by:?} {kind}: {said:?}, takeoff {model}");
+
+        // worked out anew by every export, never a property of the element
+        let back = read(&text);
+        assert_eq!(one(&back, "SELECT count(*) FROM prop WHERE key LIKE '%Takeoff%' OR value LIKE '%Takeoff%'"), 0);
+    }
+}
+
 /// With `DDC_IFC_OUT` set the files go there for the independent validator of `ifc-validate`.
 #[test]
 fn files_with_cuts_pass_the_schema_checks() {

@@ -53,7 +53,7 @@
  "issues.issue.created": "Замечание создано: {title}",
  "issues.issue.open": "Открыть",
  "issues.issue.exists": "Это уже заведено как замечание №{id}.",
- "issues.issue.elems_gone": "Ни одного из связанных элементов нет в этой модели.",
+ "issues.issue.elems_gone": "Ни одного из связанных элементов нет в этой модели. Проверьте, тот ли это проект.",
  "issues.bcf.import_title": "Импорт BCF",
  "issues.bcf.export_title": "Экспорт BCF",
  "issues.bcf.imported": "Импортировано замечаний: {n} (новых {created}, обновлено {updated}). Элементов найдено: {matched}, не найдено: {unmatched}.",

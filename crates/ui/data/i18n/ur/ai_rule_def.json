@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "اوپننگ {0} ملی میٹر ہے، اس کی قسم {1} ملی میٹر",
  "ai.check.more": "اس اصول کے {0} مزید نتائج درج نہیں",
  "ai.check.integrity": "{0} میں خراب ڈیٹا: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "حرکت کی جانچ نہیں ہوئی: {a}؛ اس کا فارمولا حرکت کے راستے کی حد مقرر نہیں کرتا",
  "ai.check.motion_blocked": "حرکت رکی ہوئی ہے: {a} × {b}",
  "ai.check.room_above_storey": "{1} میٹر کی منزل میں کمرے کی اونچائی {0} میٹر ہے",
+ "ai.check.stair_headroom_blocked": "{0} بغیر کھلی جگہ کے سیڑھی کو ڈھانپتا ہے: سر کے اوپر جگہ ناکافی ہے",
  "ai.check.stair_no_arrival": "سیڑھی ایسی جگہ پہنچتی ہے جہاں فرش نہیں: قریب ترین فرش {0} میٹر دور ہے",
  "ai.check.wall_in_opening": "ایک دیوار {0} کے اندر ختم ہوتی ہے",
  "ai.check.grid_clear": "گرڈ {0} کسی دیوار یا ستون سے نہیں گزرتی",

@@ -62,7 +62,7 @@
  "sch.cat.ceilings": "Kisame",
  "sch.cat.stairs": "Hagdan",
  "sch.cat.railings": "Railing",
- "sch.cat.mep_runs": "MEP run",
+ "sch.cat.mep_runs": "Mga MEP run",
  "sch.cat.components": "Component",
  "sch.cat.rebar": "Pampatibay na bakal",
  "sch.cat.ramps": "Ramp",
@@ -185,5 +185,7 @@
  "sch.group_fold": "Itiklop ang grupo",
  "sch.group_unfold": "Buksan ang grupo",
  "sch.partial_tip": "Bahagyang kabuuan: {n} lang sa {m} hilera ang may halaga. Walang halaga: {rows}",
- "sch.partial_total": "{total} ({n} sa {m})"
+ "sch.partial_total": "{total} ({n} sa {m})",
+ "sch.f.empty_zero": "Binilang na sero, walang halaga sa: {cols}",
+ "sch.f.empty_note": "Mga cell na binibilang na sero ang walang laman: {n}"
 }

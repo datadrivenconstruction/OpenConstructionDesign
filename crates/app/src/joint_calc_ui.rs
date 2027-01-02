@@ -3,6 +3,7 @@
 //! Properties of a steel joint: its preliminary check with the forces of the frame calculation.
 //! The design strengths are the user's and are kept in the project; none is built in.
 
+use crate::fault::Said as _;
 use std::sync::Arc;
 
 use ddc_calc::joint::{joint_forces_watched, missing, verdict, JointError, JointForces, MemberResult, Verdict};
@@ -58,7 +59,7 @@ fn store(ed: &mut Editor, v: [f64; 4]) -> bool {
             true
         }
         Err(e) => {
-            ed.status = Some(e.to_string());
+            ed.status = Some(crate::said(&e));
             false
         }
     }
@@ -115,7 +116,7 @@ fn reason(e: &JointError) -> String {
         }
         JointError::Calc(_) => "joint.err.calc",
     };
-    tr(key, &[("why", &e.to_string())])
+    tr(key, &[("why", &e.in_words())])
 }
 
 fn calculate(ed: &mut Editor, conn: i64, watch: Watch) -> Result<JointForces, JointError> {
@@ -180,7 +181,7 @@ pub fn start(a: &mut EditorApp, conn: i64) -> bool {
             a.joint_calc.last = Some(Last { conn, key, got });
         },
     );
-    if started {
+    if crate::export_job::writes_project(a, started) {
         a.joint_calc.run = Some((conn, a.ed.cache_key()));
     }
     started
@@ -232,9 +233,11 @@ fn props(
             v
         }
     };
-    if list.is_empty() || !ui_kit::heading(ui, &tr("joint.title", &[])) {
+    if list.is_empty() {
         return None;
     }
+    let mut rows_ui = ui_kit::section(ui, &tr("joint.title", &[]))?;
+    let ui = rows_ui.ui();
     let ru = crate::ui_is_ru();
     let mut n = ui.data(|d| d.get_temp::<usize>(at("which"))).unwrap_or(0).min(list.len() - 1);
     if list.len() > 1 {

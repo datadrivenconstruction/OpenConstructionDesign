@@ -197,6 +197,10 @@ fn build(ed: &Editor, level: i64, denom: u32, base: &Arc<GfxLayer>) -> Option<Ra
     let mut out = RangeLayer::default();
     let mut looks: HashMap<(&'static str, i64), (f32, bool)> = HashMap::new();
     for b in &bands {
+        // the plan draws an opening the cut misses dashed in its wall, still there to pick
+        if b.table == "opening" && !matches!(b.band, Band::Cut | Band::Hidden) {
+            continue;
+        }
         let sel = sel_for(b.table, b.id);
         let draw = if saved.is_none() && b.band == Band::Hidden {
             Draw::Hide

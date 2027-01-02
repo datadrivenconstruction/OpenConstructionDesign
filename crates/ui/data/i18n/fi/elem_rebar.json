@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "Raudoitus seuraa isäntäänsä: siirrä tai kopioi isäntä sen sijaan",
  "elem.no.axis_host": "Analyyttinen akseli seuraa isäntäsauvaansa: vaihda isäntä tai siirrä päitä paneelissa",
  "elem.axis.nothing_to_delete": "Tämä akseli seuraa jo isäntäänsä, poistettavaa ei ole",
- "elem.axis.no_adjust": "Tätä sauvaa ei voi säätää",
+ "elem.axis.no_adjust": "Tätä sauvaa ei voi säätää. Valitse toinen elementti.",
  "elem.axis.adjust": "Akselin säätö",
  "elem.axis.state": "Tila",
  "elem.axis.adjusted": "Säädetty",

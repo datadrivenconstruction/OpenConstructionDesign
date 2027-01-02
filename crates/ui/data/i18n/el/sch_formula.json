@@ -185,5 +185,7 @@
  "sch.group_fold": "Σύμπτυξη της ομάδας",
  "sch.group_unfold": "Ανάπτυξη της ομάδας",
  "sch.partial_tip": "Μερικό σύνολο: μόνο {n} από {m} γραμμές έχουν τιμή. Χωρίς τιμή: {rows}",
- "sch.partial_total": "{total} ({n} από {m})"
+ "sch.partial_total": "{total} ({n} από {m})",
+ "sch.f.empty_zero": "Υπολογίστηκε ως μηδέν, χωρίς τιμή στο: {cols}",
+ "sch.f.empty_note": "Κελιά που μετρούν κενή τιμή ως μηδέν: {n}"
 }

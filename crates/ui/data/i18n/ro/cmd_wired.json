@@ -85,6 +85,7 @@
  "wprof.err.outside": "Punctele trebuie să rămână între începutul și sfârșitul peretelui.",
  "wprof.err.few": "Conturul are nevoie de cel puțin trei puncte care delimitează o suprafață.",
  "wprof.err.cross": "Conturul se intersectează cu el însuși. Mută un punct astfel încât muchiile să nu se taie.",
+ "wprof.err.curved": "Încă nu se poate decupa o nișă într-un perete curb. Eliminați nișa din contur sau păstrați peretele drept.",
  "wprof.err.model": "Profilul nu a fost aplicat: {e}",
  "why.what": "Ce este",
  "why.what.text": "{what}, numărul {id}.",

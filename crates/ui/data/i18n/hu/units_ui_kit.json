@@ -1,5 +1,7 @@
 {
  "units.err.parse": "Nem hossz: a régi érték megmarad. Adjon meg egy számot opcionális mértékegységgel, például 2500 vagy 8'-2\"",
+ "units.err.tiny": "A(z) {v} nagyon kicsi. Ha valóban ezt szeretné, írja a szám után a mértékegységet ({a} vagy {b})",
+ "units.err.two_readings": "Kétféleképpen olvasható: pont {a} vagy hossz {b}. A koordináták közé írjon ; jelet",
  "ui.scale.set": "Felületi méretarány: {pct}%",
  "cmd.ui.scale_up": "Felületi méretarány növelése",
  "cmd.ui.scale_down": "Felületi méretarány csökkentése"

@@ -7,7 +7,7 @@
  "merge.working": "Läser {file} och letar efter gemensam bas…",
  "merge.no_base": "Filerna har ingen gemensam bas och kan inte sammanfogas. Båda måste vara kopior av samma projekt, gjorda med denna version eller senare.",
  "merge.newer": "Filen sparades i en nyare version. Uppdatera programmet för att sammanfoga den.",
- "merge.damaged": "Filen är skadad och kan inte läsas.",
+ "merge.damaged": "Filen är skadad och kan inte läsas. Öppna en tidigare sparad kopia.",
  "merge.failed": "Sammanfogningen misslyckades: {e}",
  "merge.nothing": "Inget att sammanfoga: allt från denna fil finns redan i din modell.",
  "merge.total": "Totalt",

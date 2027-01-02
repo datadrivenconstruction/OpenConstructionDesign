@@ -8,5 +8,6 @@
  "tool.stair.flights": "{n} espelhos (total {m})",
  "tool.stair.err_split": "Cada lance precisa de pelo menos 2 espelhos: o primeiro lance tem {n} de {m}",
  "tool.stair.err_comfort": "Espelho e piso violam a regra de conforto (2E + P)",
- "tool.stair.err_input": "O tamanho da escada está fora do intervalo: verifique a largura, a altura e o patamar"
+ "tool.stair.err_input": "O tamanho da escada está fora do intervalo: verifique a largura, a altura e o patamar",
+ "tool.stair.no_well": "A laje acima ficou sem abertura; corte-a à mão ({why})."
 }

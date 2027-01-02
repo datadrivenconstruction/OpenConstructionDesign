@@ -64,6 +64,8 @@ struct Tab {
     covered: HashSet<(u32, usize)>,
     /// (row, cell index) of calculated formulas in the format's columns: never a model edit.
     formulas: HashSet<(u32, usize)>,
+    /// Formulas outside those columns, with the expression of a never calculated one.
+    loose: HashMap<(u32, usize), Option<String>>,
 }
 
 type Book = Xlsx<std::io::BufReader<ddc_model::fs::File>>;
@@ -284,13 +286,38 @@ fn load(
         issue(rep, SheetIssueKind::Empty);
         return None;
     }
+    // a row whose number another element holds now is left out, and said so
+    // layer rows go by their type's number
+    let (of, key) = match name {
+        LAYERS => (TYPES, "wtype"),
+        SLAB_LAYERS => (SLAB_TYPES, "stype"),
+        _ => (name, "id"),
+    };
+    if let (Some(b), Some(&at)) = (base.as_deref(), idx.get(key)) {
+        rows.retain(|(r, cells)| {
+            let Some(id) = cells.get(at).and_then(super::retaken::cell_id) else { return true };
+            let Some(why) = b.gone(of, id) else { return true };
+            rep.ignored.push(Ignored {
+                sheet: name.into(),
+                row: *r,
+                col: c0 + at as u32 + 1,
+                column: if key == "id" { "id" } else { "type_id" }.into(),
+                id: Some(id),
+                old: String::new(),
+                new: String::new(),
+                reason: why.into(),
+            });
+            false
+        });
+    }
     let mut covered = mg.covered;
-    let mut formulas = HashSet::new();
-    uncalculated(&forms, &actual, c0, &head, &idx, &rows, (&mut covered, &mut formulas), rep);
+    let (mut formulas, mut loose) = (HashSet::new(), HashMap::new());
+    uncalculated(&forms, &actual, c0, &head, &idx, &rows, (&mut covered, &mut formulas, &mut loose), rep);
     let sheet = super::dup_cols::Sheet { name, r0: r0 + 1, c0, head: &head, rows: &rows };
     super::dup_cols::check(&sheet, &copied, &mut covered, rep);
     Some(Tab {
         formulas,
+        loose,
         name,
         r0: r0 + 1,
         c0,
@@ -340,21 +367,23 @@ fn uncalculated(
     head: &[String],
     idx: &HashMap<&'static str, usize>,
     rows: &[(u32, Vec<Data>)],
-    (covered, formulas): (&mut HashSet<(u32, usize)>, &mut HashSet<(u32, usize)>),
+    (covered, formulas, loose): (&mut HashSet<(u32, usize)>, &mut HashSet<(u32, usize)>, &mut HashMap<(u32, usize), Option<String>>),
     rep: &mut Report,
 ) {
     let known: HashSet<usize> = idx.values().copied().collect();
     let id_col = idx.get("id").copied();
     for (rno, cells) in rows {
         for (i, d) in cells.iter().enumerate() {
-            if !known.contains(&i) {
-                continue;
-            }
             let Some(f) = forms.get_value((rno - 1, c0 + i as u32)) else {
                 continue;
             };
             let f = f.trim().trim_start_matches('=');
             if f.is_empty() {
+                continue;
+            }
+            // parameter and phase columns: their reader decides, user columns are not read
+            if !known.contains(&i) {
+                loose.insert((*rno, i), matches!(d, Data::Empty).then(|| f.to_string()));
                 continue;
             }
             // only a cell with no cached result at all; a calculated "" (=IF(..,"")) is a value
@@ -391,6 +420,7 @@ impl Tab {
             rows: &self.rows,
             base: self.base.as_deref(),
             covered: &self.covered,
+            loose: &self.loose,
         }
     }
 }
@@ -402,6 +432,8 @@ struct Row<'a> {
     cells: &'a [Data],
     ok: bool,
     id: Option<i64>,
+    /// Ask about every edited cell: the number may no longer mean the exported element.
+    ask: bool,
 }
 
 impl<'a> Row<'a> {
@@ -412,6 +444,7 @@ impl<'a> Row<'a> {
             cells,
             ok: true,
             id: None,
+            ask: false,
         }
     }
 
@@ -627,7 +660,7 @@ impl<'a> Row<'a> {
         if self.formula_left(rep, key, f(cur), f(book)) {
             return false;
         }
-        if eq(base, cur) {
+        if !self.ask && eq(base, cur) {
             return self.took(rep, key, bv(book));
         }
         self.conflict(rep, key, (f(base), f(book), f(cur)), (bv(book), bv(base))) && self.took(rep, key, bv(book))
@@ -675,7 +708,7 @@ impl<'a> Row<'a> {
         if left(rep) {
             return false;
         }
-        if eq(base.as_deref(), cur) {
+        if !self.ask && eq(base.as_deref(), cur) {
             return took(rep);
         }
         let was = now.clone().unwrap_or(BVal::Blank);
@@ -706,7 +739,7 @@ impl<'a> Row<'a> {
         if self.formula_left(rep, key, cur.into(), book.into()) {
             return false;
         }
-        if units::same_text(base, cur) {
+        if !self.ask && units::same_text(base, cur) {
             return self.took(rep, key, bv);
         }
         let pair = (BVal::S(book.into()), BVal::S(base.into()));
@@ -1540,6 +1573,9 @@ fn materials_edits(model: &Model, tab: &Tab, rep: &mut Report) -> Vec<Edit> {
                 }
             }
         };
+        // a material has no generation: under another name it may be another material
+        let named = row.base_live("name", |b| matches!(b, BVal::S(s) if units::same_text(s, &old.name)));
+        row.ask = id > 0 && matches!(&named, Some(BVal::S(s)) if !units::same_text(s, &old.name));
         let mut new = old.clone();
         // a cell refused after it was read: its change is dropped, the model value stays
         let drop_change = |rep: &mut Report, row: &Row, key: &str| {
@@ -2356,9 +2392,13 @@ pub fn import_xlsx_keyed(
             report.scope_spec = r.get_value((3, 1)).map(|d| d.to_string()).unwrap_or_default();
         }
     }
-    let base: Option<Rc<Base>> = baseline::read(&mut wb)
-        .filter(|b| super::no_base::covers(b, &wb.sheet_names()))
-        .map(Rc::new);
+    let base = baseline::read(&mut wb)
+        .filter(|b| super::no_base::covers(b, &wb.sheet_names()));
+    let now = super::retaken::gens(model)?;
+    let base: Option<Rc<Base>> = base.map(|mut b| {
+        b.forget_retaken(&now, &[]);
+        Rc::new(b)
+    });
     report.no_base = base.is_none();
     if let Some(b) = base.as_ref().filter(|_| !report.scope.is_empty() || !report.scope_spec.is_empty()) {
         report.base_ids = Selected::of_base(b);
@@ -2598,7 +2638,7 @@ pub fn import_xlsx_keyed(
                 row.reject(
                     rep,
                     "id",
-                    "creating wall types from a workbook is not supported",
+                    "creating wall types from a workbook is not supported. Create them in the program, then export again.",
                 );
                 continue;
             };
@@ -2667,7 +2707,7 @@ pub fn import_xlsx_keyed(
                 row.reject(
                     rep,
                     "wtype",
-                    "creating layers from a workbook is not supported",
+                    "creating layers from a workbook is not supported. Create them in the program, then export again.",
                 );
                 continue;
             };
@@ -2730,7 +2770,7 @@ pub fn import_xlsx_keyed(
             let id = match row.parse_id(&mut sink, "id") {
                 Ok(Some(id)) => id,
                 Ok(None) => {
-                    row.reject(rep, "id", "creating slab types from a workbook is not supported");
+                    row.reject(rep, "id", "creating slab types from a workbook is not supported. Create them in the program, then export again.");
                     continue;
                 }
                 Err(()) => continue,
@@ -2769,7 +2809,7 @@ pub fn import_xlsx_keyed(
                 continue;
             };
             let (Some(t), Some(p)) = (t, p) else {
-                row.reject(rep, "stype", "creating slab layers from a workbook is not supported");
+                row.reject(rep, "stype", "creating slab layers from a workbook is not supported. Create them in the program, then export again.");
                 continue;
             };
             if !old_names.contains_key(&t) {
@@ -3558,10 +3598,8 @@ pub fn import_xlsx_keyed(
             }
             if let Some(q) = cur.and_then(|c| c.q) {
                 row.read_only(rep, "area", Some(q.0));
-                let f = id
-                    .and_then(|i| model.slab_slope(i).ok().flatten())
-                    .map_or(1.0, |p| p.area_factor());
-                row.read_only(rep, "surface_area", Some(q.0 * f));
+                let surface = id.map_or(q.0, |i| model.slab_surface_area(i, q.0));
+                row.read_only(rep, "surface_area", Some(surface));
                 row.read_only(rep, "volume", Some(q.1));
             }
             let (mut level, mut slab_type) = cur.map_or((0, 0), |c| (c.level, c.stype));

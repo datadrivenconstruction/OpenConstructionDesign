@@ -641,3 +641,327 @@ fn an_action_goes_to_a_refused_number_out_of_sight() {
     b.press("OK");
     assert_eq!(b.ran, ["OK"], "opened anew");
 }
+
+const CTRL: Modifiers = Modifiers { alt: false, ctrl: true, shift: false, mac_cmd: false, command: true };
+
+/// A saved project with one wall selected, and `text` typed into its Height; the field has the keys.
+fn typing_in_a_saved_project(tag: &str, text: &str) -> (Rig, std::path::PathBuf, i64) {
+    let d = std::env::temp_dir().join(format!("ddc-typed-save-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    let mut ed = Editor::start_project().unwrap();
+    crate::modify_tools::tests::walls(&mut ed, &[((-3.0, -2.0), (3.0, -2.0))]);
+    let id = ed.walls[0].id;
+    let file = d.join("house.ddc");
+    ed.save_project_as(&file).unwrap();
+    let mut r = Rig::new(ed, vec![Sel::Wall(id)]);
+    // a step the file does not hold yet
+    r.enter("Height", "3200", Key::Tab);
+    assert_eq!((r.height(id), stored_height(&file, id)), (3.2, 3.0), "{}", r.said());
+    r.type_only("Height", text);
+    (r, file, id)
+}
+
+fn stored_height(file: &std::path::Path, id: i64) -> f64 {
+    // a copy is read: opening the project itself changes its time, and the next save asks about it
+    let seen = file.with_extension("seen");
+    std::fs::copy(file, &seen).unwrap();
+    let m = ddc_model::Model::open_copy(seen.to_str().unwrap()).unwrap();
+    m.sql().query_row("SELECT height FROM wall WHERE id=?1", [id], |r| r.get(0)).unwrap()
+}
+
+impl Rig {
+    /// Clicks into the row and types over its text; the field keeps the focus.
+    fn type_only(&mut self, label: &str, text: &str) {
+        let r = self.row(label);
+        let pos = Pos2::new(r.left() + r.width() * 0.4, r.center().y);
+        self.frame(vec![Event::PointerMoved(pos)], Modifiers::NONE);
+        for pressed in [true, false] {
+            let ev = Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+            self.frame(vec![ev], Modifiers::NONE);
+        }
+        self.key(Key::A, Modifiers::COMMAND);
+        self.frame(vec![Event::Text(text.into())], Modifiers::NONE);
+    }
+
+    fn ctrl_s(&mut self) {
+        self.key(Key::S, CTRL);
+        self.settle(4);
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(120);
+        while self.a.project_ui.busy() {
+            assert!(std::time::Instant::now() < end, "the save did not finish");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            self.settle(1);
+        }
+        self.settle(2);
+    }
+}
+
+#[test]
+fn ctrl_s_in_a_field_saves_the_typed_value() {
+    let (mut r, file, id) = typing_in_a_saved_project("value", "3500");
+    r.ctrl_s();
+    assert_eq!(r.height(id), 3.5, "{}", r.said());
+    assert_eq!(stored_height(&file, id), 3.5, "in the file: {}", r.said());
+    assert!(!r.a.ed.is_dirty());
+    assert!(r.ctx.memory(|m| m.focused()).is_some(), "the typing goes on in the field");
+    r.key(Key::Tab, Modifiers::NONE);
+    r.settle(3);
+    assert!(!r.a.ed.is_dirty(), "leaving the field writes nothing again");
+    r.a.ed.undo();
+    assert_eq!(r.height(id), 3.2, "one undo step");
+    let _ = std::fs::remove_dir_all(file.parent().unwrap());
+}
+
+#[test]
+fn ctrl_s_with_a_refused_value_says_so_and_does_not_save() {
+    for bad in ["abc", "0"] {
+        let (mut r, file, id) = typing_in_a_saved_project("refused", bad);
+        r.ctrl_s();
+        assert_eq!((r.height(id), stored_height(&file, id)), (3.2, 3.0), "{bad}: nothing written");
+        assert!(r.a.ed.is_dirty(), "{bad}");
+        let title = r.a.sh.cat.t("save_fail.save_fail.title");
+        let told = r.a.sh.toasts.history.iter().any(|t| t.1.contains(&title));
+        assert!(told, "{bad}: {}", r.said());
+        // the next Ctrl+S has a sound value and saves
+        r.type_only("Height", "3400");
+        r.ctrl_s();
+        assert_eq!(stored_height(&file, id), 3.4, "{bad}: {}", r.said());
+        let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    }
+}
+
+/// Pressed Ctrl+S with a refused value: it is told, the file keeps the old state and no save ran.
+fn not_saved(r: &Rig, what: &str) {
+    assert!(r.a.ed.is_dirty(), "{what}: saved without the value");
+    let title = r.a.sh.cat.t("save_fail.save_fail.title");
+    let told = r.a.sh.toasts.history.iter().any(|t| t.1.contains(&title));
+    assert!(told, "{what}: {}", r.said());
+}
+
+/// A saved project with an unsaved step and no field typed in.
+fn idle_project(tag: &str) -> (Rig, std::path::PathBuf, i64) {
+    let (mut r, file, id) = typing_in_a_saved_project(tag, "3200");
+    r.key(Key::Tab, Modifiers::NONE);
+    r.settle(3);
+    (r, file, id)
+}
+
+#[test]
+fn ctrl_s_in_a_schedule_cell_takes_the_value_or_does_not_save() {
+    let (mut r, file, id) = idle_project("cell");
+    r.a.table.cat = crate::schedule::Cat::Walls;
+    assert!(r.a.run("view.schedule"));
+    r.settle(3);
+    r.a.table.edit_first(Some("h"), "abc");
+    r.settle(2);
+    r.ctrl_s();
+    assert_eq!((r.height(id), stored_height(&file, id)), (3.2, 3.0));
+    not_saved(&r, "schedule cell");
+    r.a.table.edit_first(Some("h"), "3400");
+    r.settle(2);
+    r.ctrl_s();
+    assert_eq!((r.height(id), stored_height(&file, id)), (3.4, 3.4), "{}", r.said());
+    let _ = std::fs::remove_dir_all(file.parent().unwrap());
+}
+
+#[test]
+fn a_save_without_a_field_does_not_pass_over_a_refused_cell() {
+    let (mut r, file, id) = idle_project("cellbutton");
+    r.a.table.cat = crate::schedule::Cat::Walls;
+    assert!(r.a.run("view.schedule"));
+    r.settle(3);
+    r.a.table.edit_first(Some("h"), "abc");
+    r.a.run("file.save");
+    while r.a.project_ui.busy() {
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        r.settle(1);
+    }
+    r.settle(2);
+    assert_eq!(stored_height(&file, id), 3.0);
+    not_saved(&r, "schedule cell, save button");
+    let _ = std::fs::remove_dir_all(file.parent().unwrap());
+}
+
+#[test]
+fn ctrl_s_in_a_project_parameter_takes_the_value_or_does_not_save() {
+    let (mut r, file, id) = idle_project("param");
+    let spec = ddc_model::ParamSpec {
+        name: "Ratio of test".into(),
+        ptype: ddc_model::ParamType::Number,
+        per_type: false,
+        unit: String::new(),
+        group: String::new(),
+        guid: None,
+        categories: vec!["wall".into()],
+    };
+    let pid = r.a.ed.model.add_param(&spec).unwrap();
+    r.a.ed.reload().unwrap();
+    r.settle(3);
+    // the row may be below the lower edge of the panel
+    for _ in 0..60 {
+        let at = r.row("Ratio of test").center();
+        if (150.0..850.0).contains(&at.y) {
+            break;
+        }
+        let delta = egui::vec2(0.0, if at.y > 850.0 { -120.0 } else { 120.0 });
+        let wheel = Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta, modifiers: Modifiers::NONE };
+        r.frame(vec![Event::PointerMoved(Pos2::new(at.x, 500.0)), wheel], Modifiers::NONE);
+        r.settle(4);
+    }
+    let held = |r: &Rig| r.a.ed.model.param_value(pid, "wall", id).unwrap();
+    r.type_only("Ratio of test", "abc");
+    r.ctrl_s();
+    assert_eq!(held(&r), None);
+    not_saved(&r, "project parameter");
+    r.type_only("Ratio of test", "2.5");
+    r.ctrl_s();
+    assert_eq!(held(&r), Some(ddc_model::PVal::Num(2.5)), "{}", r.said());
+    assert!(!r.a.ed.is_dirty(), "{}", r.said());
+    let _ = std::fs::remove_dir_all(file.parent().unwrap());
+}
+
+#[test]
+fn ctrl_s_with_an_unreadable_phase_date_says_so_and_does_not_save() {
+    let (mut r, file, _) = idle_project("date");
+    crate::phase_ui::open_window();
+    r.settle(4);
+    let at = r.out.shapes.iter().find_map(|c| match &c.shape {
+        egui::Shape::Text(t) if t.galley.text() == "YYYY-MM-DD" => Some(t.visual_bounding_rect().center()),
+        _ => None,
+    });
+    let pos = at.expect("an empty date field");
+    r.frame(vec![Event::PointerMoved(pos)], Modifiers::NONE);
+    for pressed in [true, false] {
+        let ev = Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        r.frame(vec![ev], Modifiers::NONE);
+    }
+    r.frame(vec![Event::Text("2027-13-45".into())], Modifiers::NONE);
+    r.ctrl_s();
+    let phase = r.a.ed.model.phases().unwrap()[0].id;
+    assert_eq!(r.a.ed.model.phase_dates(phase).unwrap(), None);
+    not_saved(&r, "phase date");
+    let _ = std::fs::remove_dir_all(file.parent().unwrap());
+}
+
+#[test]
+fn ctrl_s_in_a_source_parameter_takes_the_value_or_does_not_save() {
+    let (mut r, file, id) = idle_project("source");
+    let sql = "INSERT INTO prop(kind,ref,key,value,unit) VALUES ('wall',?1,'P.Ratio',0.5,'')";
+    r.a.ed.model.sql().execute(sql, [id]).unwrap();
+    r.a.ed.reload().unwrap();
+    let held = |r: &Rig| {
+        let all = r.a.ed.model.props("wall", id).unwrap();
+        format!("{:?}", all.into_iter().find(|p| p.0 == "P.Ratio").expect("the parameter").1)
+    };
+    let was = held(&r);
+    r.a.src.panel = true;
+    for (text, ok) in [("abc", false), ("1.5", true)] {
+        r.a.src.type_param("P.Ratio", text);
+        r.settle(3);
+        r.ctrl_s();
+        if ok {
+            assert!(held(&r).contains("1.5"), "{} {}", held(&r), r.said());
+            assert!(!r.a.ed.is_dirty(), "{}", r.said());
+        } else {
+            assert_eq!(held(&r), was);
+            not_saved(&r, "source parameter");
+        }
+    }
+    let _ = std::fs::remove_dir_all(file.parent().unwrap());
+}
+
+/// Asks the window to close and gives the program's own requests back to it. `true`: it closes
+/// or its save question is up.
+fn close_window(r: &mut Rig) -> bool {
+    let mut ask = true;
+    for _ in 0..8 {
+        r.t += 0.05;
+        let mut input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
+            time: Some(r.t),
+            ..Default::default()
+        };
+        if std::mem::take(&mut ask) {
+            input.viewports.entry(egui::ViewportId::ROOT).or_default().events.push(egui::ViewportEvent::Close);
+        }
+        let a = &mut r.a;
+        r.out = r.ctx.run(input, |c| a.ui(c, None));
+        let sent = r.out.viewport_output.get(&egui::ViewportId::ROOT);
+        ask = sent.is_some_and(|v| v.commands.iter().any(|c| matches!(c, egui::ViewportCommand::Close)));
+    }
+    r.a.project_ui.modal()
+}
+
+#[test]
+fn closing_the_window_takes_the_value_still_typed() {
+    let (mut r, file, id) = typing_in_a_saved_project("close", "3500");
+    assert!(close_window(&mut r), "the question about unsaved work");
+    assert_eq!(r.height(id), 3.5, "{}", r.said());
+    let _ = std::fs::remove_dir_all(file.parent().unwrap());
+}
+
+#[test]
+fn closing_the_window_stays_open_for_a_refused_value() {
+    let (mut r, file, id) = typing_in_a_saved_project("closebad", "abc");
+    assert!(!close_window(&mut r), "the window stays, nothing is asked over the field");
+    assert_eq!(r.height(id), 3.2);
+    not_saved(&r, "closing");
+    assert!(r.said().contains("Height"), "names the field: {}", r.said());
+    assert!(close_window(&mut r), "the next close asks as before");
+    let _ = std::fs::remove_dir_all(file.parent().unwrap());
+}
+
+#[test]
+fn ctrl_n_in_a_field_takes_the_value_or_stays() {
+    let (mut r, file, id) = typing_in_a_saved_project("new", "3500");
+    r.key(Key::N, CTRL);
+    r.settle(4);
+    assert_eq!(r.height(id), 3.5, "{}", r.said());
+    assert!(r.a.project_ui.modal(), "asks about the unsaved work");
+    let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    let (mut r, file, id) = typing_in_a_saved_project("newbad", "abc");
+    r.key(Key::N, CTRL);
+    r.settle(4);
+    assert_eq!(r.height(id), 3.2);
+    assert!(!r.a.project_ui.modal(), "the refusal is told first");
+    not_saved(&r, "Ctrl+N");
+    let _ = std::fs::remove_dir_all(file.parent().unwrap());
+}
+
+#[test]
+fn an_unreadable_phase_date_does_not_hold_the_window() {
+    let (mut r, file, _) = idle_project("dateclose");
+    crate::phase_ui::open_window();
+    r.settle(4);
+    let at = r.out.shapes.iter().find_map(|c| match &c.shape {
+        egui::Shape::Text(t) if t.galley.text() == "YYYY-MM-DD" => Some(t.visual_bounding_rect().center()),
+        _ => None,
+    });
+    let pos = at.expect("an empty date field");
+    r.frame(vec![Event::PointerMoved(pos)], Modifiers::NONE);
+    for pressed in [true, false] {
+        let ev = Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        r.frame(vec![ev], Modifiers::NONE);
+    }
+    r.frame(vec![Event::Text("2027-13-45".into())], Modifiers::NONE);
+    assert!(close_window(&mut r), "the question with its Discard is up");
+    assert_eq!(crate::phase_ui::draft_count(&r.a.ed.model), 1, "nothing thrown away unasked");
+    crate::phase_ui::discard_drafts();
+    let _ = std::fs::remove_dir_all(file.parent().unwrap());
+}
+
+#[test]
+fn a_height_still_typed_is_in_the_recovery_copy() {
+    let (mut r, file, _) = typing_in_a_saved_project("typedcopy", "3777");
+    // typing is written every two seconds at most
+    std::thread::sleep(std::time::Duration::from_millis(2200));
+    r.settle(2);
+    let work = r.a.ed.project.work_path().unwrap().display().to_string();
+    let kept = std::fs::read_to_string(format!("{work}.drafts")).unwrap_or_default();
+    assert!(kept.contains("Height") && kept.contains("3777"), "{kept:?}");
+    r.key(Key::Tab, Modifiers::NONE);
+    r.settle(3);
+    assert!(!std::path::Path::new(&format!("{work}.drafts")).exists(), "it is in the model now");
+    let _ = std::fs::remove_dir_all(file.parent().unwrap());
+}

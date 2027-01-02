@@ -1,10 +1,16 @@
 {
  "web_keep.title": "Votre travail est toujours là",
- "web_keep.body": "Ce navigateur a gardé votre travail non enregistré de {time}. Il est resté sur cet ordinateur et n'a été envoyé nulle part.",
+ "web_keep.body": "Ce navigateur a gardé votre travail de {time}. Il est resté sur cet ordinateur et n'a été envoyé nulle part. Si vous l'avez déjà dans un fichier, choisissez « {discard} » et il ne sera plus proposé.",
  "web_keep.open": "Ouvrir",
  "web_keep.discard": "Abandonner",
  "web_keep.full": "Plus de place dans le navigateur pour une copie de votre travail. Enregistrez le fichier.",
  "web_keep.refused": "Ce navigateur ne garde aucune copie de votre travail (fenêtre privée ou stockage bloqué). Enregistrez le fichier.",
  "web_keep.damaged": "La copie gardée n'a pas pu être ouverte.",
- "web_keep.newer": "Cette copie vient d'une version plus récente et elle est conservée. Rechargez la page pour l'ouvrir."
+ "web_keep.damaged_next": "La copie gardée n'a pas pu être ouverte. Ouvrez une copie enregistrée plus ancienne.",
+ "web_keep.newer": "Cette copie vient d'une version plus récente et elle est conservée. Rechargez la page pour l'ouvrir.",
+ "web_keep.raw": "La copie de {time} est endommagée. Téléchargez-la si vous voulez la garder.",
+ "web_keep.sure": "Supprimer définitivement cette copie ? Elle ne pourra pas être récupérée.",
+ "web_keep.gone": "Le navigateur était plein. Pour faire de la place, des copies de travail déjà téléchargé ont été supprimées : {time}.",
+ "web_keep.aged": "La copie de {time} vient d'une version plus récente et a plus de 30 jours. Rechargez la page pour l'ouvrir, ou téléchargez-la.",
+ "web_keep.limit": "Si vous la laissez ici, elle sera supprimée après 30 jours de plus."
 }

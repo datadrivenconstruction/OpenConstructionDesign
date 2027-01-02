@@ -13,7 +13,7 @@
  "versions.list_failed": "Verzije se nisu mogle pročitati: {e}",
  "versions.newest": "{time} (najnovija)",
  "versions.no_elements": "nema elemenata",
- "versions.not_found": "Ta verzija više nije sačuvana",
+ "versions.not_found": "Ta verzija više nije sačuvana. Odaberite drugu verziju.",
  "versions.pair": "{newer} u usporedbi s {older}",
  "versions.reading": "Čitam sačuvane verzije…",
  "versions.restore": "Vrati",

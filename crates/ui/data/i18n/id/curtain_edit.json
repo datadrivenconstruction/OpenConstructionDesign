@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Jarak merata",
  "curtain_edit.cwe.line_v": "Tambah garis vertikal",
  "curtain_edit.cwe.line_h": "Tambah garis horizontal",
+ "curtain_edit.cwe.locked": "Garis terkunci, buka kuncinya untuk memindahkan",
  "curtain_edit.cwe.line_hint": "Klik panel untuk menambah garis, klik garis untuk menghapusnya",
  "curtain_edit.cwe.segment": "Segmen: {dir} garis {line} · {idx}",
  "curtain_edit.cwe.dir.v": "vert.",
@@ -41,9 +42,9 @@
  "curtain_edit.cwe.no_segment": "Tidak ada segmen {seg}",
  "curtain_edit.cwe.grid_line": "Garis grid di {at} berada di luar dinding atau menduplikasi garis lain",
  "curtain_edit.cwe.line_border": "Garis {line} adalah batas atau tidak ada",
- "curtain_edit.cwe.line_move": "Garis {line} tidak dapat dipindahkan ke {at}",
+ "curtain_edit.cwe.line_move": "Garis {line} tidak dapat dipindahkan ke {at}. Pilih tempat di antara garis yang bersebelahan.",
  "curtain_edit.cwe.tilt": "Kemiringan harus dalam ±60°",
- "curtain_edit.cwe.border_remove": "Segmen batas tidak dapat dihapus",
+ "curtain_edit.cwe.border_remove": "Segmen batas tidak dapat dihapus. Pilih segmen bagian dalam.",
  "curtain_edit.cwe.segment_present": "Segmen {seg} sudah ada",
  "curtain_edit.cwe.no_line": "Tidak ada garis {line}",
  "curtain_edit.cwe.not_adjacent": "Sel tidak berdampingan",
@@ -51,5 +52,6 @@
  "curtain_edit.cwe.door_bottom": "Panel pintu harus mencapai bagian bawah dinding",
  "curtain_edit.cw.frame_default": "Bawaan (aluminium)",
  "curtain_edit.cw.frame_material": "Material kusen",
- "curtain_edit.cw.frame_material_hint": "Material mullion dan rangka; Bawaan menampilkan aluminium"
+ "curtain_edit.cw.frame_material_hint": "Material mullion dan rangka; Bawaan menampilkan aluminium",
+ "curtain_edit.cw.regrid": "Garis grid yang diedit manual telah diganti ({what}); perubahan manual yang dibuang: {n}"
 }

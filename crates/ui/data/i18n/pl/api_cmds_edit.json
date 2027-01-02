@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "Ustaw jednostki wyświetlania: metryczne lub imperialne (stopy i cale)",
  "api.cmd.insert_mep_fitting": "Wstaw kształtkę na trasie: przejście na inny rozmiar lub zaślepkę",
  "api.cmd.edit_circuit": "Edytuj obwód: bieguny, rodzaj obciążenia, wyłącznik, kabel, obciążenia",
+ "api.cmd.list_hidden": "Lista ręcznie ukrytych w widoku",
+ "api.cmd.set_view_hidden": "Ukryj elementy w jednym widoku lub pokaż je ponownie",
  "api.cmd.set_view_visibility": "Pokaż lub ukryj kategorię w widoku",
  "api.cmd.set_view_crop": "Ustaw lub usuń obszar kadrowania widoku",
  "api.cmd.save_view3d": "Zapisz nazwany widok 3D z kamerą, stylem i bryłą przekroju albo usuń go",
@@ -82,5 +84,7 @@
  "api.cmd.reinforce_members": "Zbrojenie wszystkich elementów betonowych",
  "api.cmd.size_foundations": "Fundamenty pod słupami i ścianami na podstawie obciążenia i gruntu",
  "api.cmd.size_members": "Przekroje słupów i belek na podstawie rozpiętości i obciążenia",
- "api.cmd.verify_values": "Oznacz jako sprawdzone wartości wpisane przez asystenta AI"
+ "api.cmd.verify_values": "Oznacz jako sprawdzone wartości wpisane przez asystenta AI",
+ "api.cmd.list_unused": "Oczyść nieużywane: Typy ścian, Typy stropów, Typy przekrojów, Typy komponentów, Rodziny, Materiały",
+ "api.cmd.purge_unused": "Oczyść nieużywane"
 }

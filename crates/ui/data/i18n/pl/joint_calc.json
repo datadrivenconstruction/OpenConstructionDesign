@@ -18,7 +18,7 @@
  "joint.note.cases": "Przypadki obciążeń bez współczynników: nie ma jeszcze kombinacji stanu granicznego.",
  "joint.note.suspect": "Obliczenie ramy jest wątpliwe: sprawdź obciążenia i podpory.",
  "joint.note.welds": "Spoiny nie są sprawdzane.",
- "joint.note.unmet": "Te śruby lub spoiny nie przeniosą momentu w tym układzie.",
+ "joint.note.unmet": "Te śruby lub spoiny nie przeniosą momentu w tym układzie. Zmień śruby, spoiny lub układ.",
  "joint.basis": "Wstępnie, to nie jest dowód nośności. Sprężysty rozdział na śruby i spoinę; zginanie blachy, efekt dźwigni i rozerwanie blokowe nie są sprawdzane. Porównaj EN 1993-1-8, 3.6.1, 3.12 i 4.5.3.3. Węzeł sprawdza uprawniony inżynier.",
  "joint.err.kind": "Ten rodzaj węzła nie ma jeszcze sprawdzenia nośności.",
  "joint.err.no_loads": "Brak obciążeń: najpierw dodaj przypadek obciążenia.",

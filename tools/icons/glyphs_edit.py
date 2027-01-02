@@ -297,6 +297,14 @@ def fillet(g):
             ("K", ring(g, 17.75, 17.75, 1.5))] + _chamfer_ghost(g)
 
 
+@icon("wall-unite", "Wall unite")
+def wall_unite(g):
+    def bar(x0, y0, x1, y1):
+        return "S", g.poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], True)
+
+    return [bar(2.75, 3.75, 9.75, 8.25), bar(14.25, 3.75, 21.25, 8.25), bar(2.75, 14.75, 21.25, 20.25)]
+
+
 @icon("join", "Join")
 def join(g):
     return [("S", g.poly([(2.75, 7.75), (21.25, 7.75), (21.25, 12.25), (14.25, 12.25), (14.25, 21.25),

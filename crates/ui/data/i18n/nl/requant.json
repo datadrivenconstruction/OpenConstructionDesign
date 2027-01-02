@@ -18,5 +18,7 @@
  "requant.recalc": "Opnieuw berekenen",
  "requant.moved": "Verplaatste elementen: {n}",
  "requant.old.curtain": "Gordijngevels tonen de nieuwe cijfers al; “Opnieuw berekenen” laat zien wat er is veranderd.",
+ "requant.old.steel": "Stalen onderdelen tonen al de gewichten uit de profieltabellen.",
+ "requant.old.steel_kept": "De staalgewichten zijn niet opnieuw berekend en zijn nog die van de oudere versie.",
  "requant.totals": "Totalen voor en na"
 }

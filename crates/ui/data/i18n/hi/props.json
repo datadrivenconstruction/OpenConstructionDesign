@@ -1,4 +1,5 @@
 {
+ "props.opening_own_size": "अपना आकार {0} मिमी; प्रकार {1} मिमी है",
  "props.multi.title": {
   "one": "# तत्व",
   "other": "# तत्व"

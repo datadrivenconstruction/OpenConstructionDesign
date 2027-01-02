@@ -53,7 +53,7 @@
  "issues.issue.created": "Issue aangemaakt: {title}",
  "issues.issue.open": "Geopend",
  "issues.issue.exists": "Dit is al vastgelegd als issue #{id}.",
- "issues.issue.elems_gone": "Geen van de gekoppelde elementen bestaat in dit model.",
+ "issues.issue.elems_gone": "Geen van de gekoppelde elementen bestaat in dit model. Controleer of dit het juiste project is.",
  "issues.bcf.import_title": "BCF importeren",
  "issues.bcf.export_title": "BCF exporteren",
  "issues.bcf.imported": "{n} issues geïmporteerd ({created} nieuw, {updated} bijgewerkt). Gevonden elementen: {matched}, niet gevonden: {unmatched}.",

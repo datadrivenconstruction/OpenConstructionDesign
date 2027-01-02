@@ -1,6 +1,26 @@
 [
  {
+  "id": "elem.show_subject",
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": null,
+  "surfaces": [],
+  "stage": "Mx",
+  "group": "modify"
+ },
+ {
   "id": "elem.panel_select_wall",
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": null,
+  "surfaces": [],
+  "stage": "Mx",
+  "group": "modify"
+ },
+ {
+  "id": "edit.select_left",
   "icon": "",
   "mnemonic": null,
   "shortcuts": [],

@@ -1,11 +1,11 @@
 {
- "fsheet.explode": "Рознесення в розібраному вигляді",
+ "fsheet.explode": "Рознесення в розібраному виді",
  "fsheet.noface": "{at}: немає грані чи отвору з такою назвою",
  "fsheet.front": "Вид спереду",
  "fsheet.side": "Вид збоку",
  "fsheet.top": "Вид зверху",
  "fsheet.iso": "Ізометрія",
- "fsheet.exploded": "Рознесений вигляд",
+ "fsheet.exploded": "Рознесений вид",
  "fsheet.parts": "Перелік деталей",
  "fsheet.part": "Деталь",
  "fsheet.size": "Розмір",

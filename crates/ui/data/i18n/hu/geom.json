@@ -50,6 +50,7 @@
  "geom.top_reset": "Magasság beállítva: a lejtős felső lapos lett · a Ctrl+Z visszaállítja",
  "geom.mesh_not_prism": "A magasság nem szerkeszthető: az alak nyújtása torzítaná. Tegye szerkeszthetővé, vagy használja a háló eszközeit.",
  "geom.make_editable": "Szerkeszthetővé tétel",
+ "geom.from_shape": "Ez az elem kész forma, típus- és rétegméretek nélkül. A méretek módosításához válassza ezt: „{cmd}”.",
  "geom.make_editable_tip": "Natív elemet ad hozzá, ha a háló magabiztosan felismerhető; a háló megmarad, kivéve ha a konvertáló ablakban a Hálók cseréje lett kiválasztva. A Ctrl+Z visszavon.",
  "geom.converted": "Szerkeszthető elemmé alakítva · a Ctrl+Z visszavon",
  "geom.no_fit": "Nincs magabiztos egyezés natív elemmel: nem változott semmi. Nézze át a konvertáló ablakban.",

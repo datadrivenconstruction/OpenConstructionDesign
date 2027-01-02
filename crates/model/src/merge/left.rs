@@ -39,6 +39,7 @@ const KINDS: &[Kind] = &[
     kind("phases", "view_phase", "vkind||':'||ref", "*"),
     kind("options", "view_option", "vkind||':'||ref||':'||set_id", "option_id"),
     kind("view_graphics", "view_gfx", "vkind||':'||ref", "template,spec"),
+    kind("view_graphics", "view_hidden", "vkind||':'||ref||':'||tbl||':'||elem", "1"),
     kind("object_styles", "object_style", "category", "spec"),
     kind("pinned", "el_pin", "kind||':'||ref", "1"),
     kind("groups", "group_member", "kind||':'||ref", "inst,key"),

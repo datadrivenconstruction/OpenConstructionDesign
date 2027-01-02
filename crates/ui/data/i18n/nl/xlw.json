@@ -113,7 +113,7 @@
  "xlw.offer_export": "Exporteren naar spreadsheet…",
  "settings.spreadsheet": "Spreadsheet",
  "settings.spreadsheet_open_after": "Werkboek openen na export",
- "xlw.scope_not_extended": "Toegepast, maar de nieuwe rijen zijn niet aan de selectiescope toegevoegd.",
+ "xlw.scope_not_extended": "Toegepast, maar de nieuwe rijen zijn niet aan de selectiescope toegevoegd. Voeg ze toe aan de selectie en exporteer opnieuw.",
  "xlw.new_rows_not_in_book": "{n} nieuwe rijen zijn niet aan het werkboek toegevoegd, exporteer opnieuw.",
  "xl.msg.row_already_created_as_x_export_again": "rij al aangemaakt als {}, exporteer opnieuw",
  "xlw.applied_not_refreshed": "Toegepast, maar de weergave is niet ververst:",

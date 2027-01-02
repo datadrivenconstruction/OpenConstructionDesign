@@ -36,6 +36,33 @@ pub fn elided(ui: &Ui, text: &str, font: egui::FontId, color: Color32, max_w: f3
     ui.fonts(|f| f.layout_job(job))
 }
 
+/// As [`elided`], cut in the middle: the end of a type name is its size and stays readable.
+pub fn elided_middle(ui: &Ui, text: &str, font: egui::FontId, color: Color32, max_w: f32) -> Arc<Galley> {
+    let line = |s: &str| ui.fonts(|f| f.layout_no_wrap(crate::rtl::display(s).into_owned(), font.clone(), color));
+    let whole = line(text);
+    if whole.size().x <= max_w {
+        return whole;
+    }
+    let ch: Vec<char> = text.chars().collect();
+    // `keep` characters, the larger half at the end
+    let cut = |keep: usize| {
+        let head = keep / 2;
+        let tail = ch.len() - (keep - head);
+        let (a, b): (String, String) = (ch[..head].iter().collect(), ch[tail..].iter().collect());
+        format!("{}\u{2026}{}", a.trim_end(), b.trim_start())
+    };
+    let (mut lo, mut hi) = (0, ch.len().saturating_sub(1));
+    while lo < hi {
+        let mid = (lo + hi).div_ceil(2);
+        if line(&cut(mid)).size().x <= max_w {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    line(&cut(lo))
+}
+
 /// Section caption inside a screen or a settings page.
 pub fn section_title(ui: &mut Ui, th: &Theme, text: &str) {
     ui.label(
@@ -212,6 +239,7 @@ pub fn chevron_button(ui: &mut Ui, th: &Theme, left: bool, tip: &str) -> egui::R
 pub fn disclosure(ui: &mut Ui, th: &Theme, open: bool, tip: &str) -> egui::Response {
     let side = th.d().control_sm;
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(side), Sense::click());
+    let resp = super::once_a_press(resp);
     let enabled = ui.is_enabled();
     resp.widget_info(|| {
         egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, enabled, open, tip)
@@ -289,5 +317,25 @@ pub fn menu_title(ui: &mut Ui, th: &Theme, m: &MenuTitle) -> egui::Response {
         resp
     } else {
         super::rich_tooltip(resp, th, m.name, m.desc, m.keys)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_name_cut_in_the_middle_keeps_its_size() {
+        let ctx = egui::Context::default();
+        crate::theme::install_fonts(&ctx);
+        for _ in 0..2 {
+            let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let font = egui::FontId::proportional(12.0);
+                    let cut = |s: &str, w: f32| super::elided_middle(ui, s, font.clone(), egui::Color32::WHITE, w);
+                    let g = cut("Double window with a transom 1200x1500", 140.0);
+                    assert!(g.size().x <= 140.0 && g.text().ends_with("1200x1500"), "{}", g.text());
+                    assert_eq!(cut("Wall 200", 140.0).text(), "Wall 200");
+                });
+            });
+        }
     }
 }

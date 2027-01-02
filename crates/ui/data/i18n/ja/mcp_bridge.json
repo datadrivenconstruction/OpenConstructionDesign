@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "AIエージェントのアクセス",
+ "cmd.ai.mcp_settings": "AIエージェントを接続",
  "mcp.bar.agent": "AIエージェント {name} · {n} バッチ",
  "mcp.bar.auto": "確認なしでドラフトに適用",
  "mcp.bar.confirm": "ドラフトでも確認",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "オフ",
  "mcp.set.state_on": "{addr} で待機中",
  "mcp.set.state_starting": "起動中",
- "mcp.set.title": "AIエージェントのアクセス",
+ "mcp.set.title": "AIエージェントを接続",
  "mcp.set.token": "トークン",
  "mcp.set.token_off": "トークンを取得するにはオンにしてください",
  "mcp.set.status": "状態",
  "mcp.set.access": "アクセス",
  "mcp.set.config": "設定",
- "mcp.set.policy": "適用"
+ "mcp.set.policy": "適用",
+ "start.connect_sub": "AIクライアントがこのモデルで下書きを作れるようにします"
 }

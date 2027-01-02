@@ -6,5 +6,7 @@
  "ribbon.types.none": "Inga typer i det här projektet ännu",
  "ribbon.types.wall": "Väggtyper",
  "ribbon.types.window": "Fönstertyper",
- "ribbon.unpin": "Ta bort från snabbåtkomstfältet"
+ "ribbon.unpin": "Ta bort från snabbåtkomstfältet",
+ "ribbon.types.no_size": "Typen {name} har inga mått än: nya element får {size}",
+ "ribbon.types.gone": "Typen {name} finns inte längre i projektet: verktyget använder nu {other}"
 }

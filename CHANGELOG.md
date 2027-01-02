@@ -3,7 +3,531 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
-## 2.1.5 (2026-12-31)
+## Unreleased
+
+- Merging two copies no longer drops the other copy's analytical offsets or grid extents on elements both copies added.
+- A bar material set by hand may be a material that only elements name.
+- Locked terrain covers survey points, and inserting a storey is not refused because of groups.
+- Courtyards and voids named as such are no longer counted in areas, so figures can be lower than in 2.1.5. Area tables, exports and a message on opening list the rooms and their area.
+
+### Drawing
+
+- Two devices at the same distance along different walls are no longer reported as duplicates, so the offered fix cannot delete one of them.
+- In a chain of walls the type, height, base offset and location line can be changed between two walls; each wall keeps what it was drawn with.
+- Space turns the next wall over, A goes on with an arc that leaves the last wall smoothly, T draws it through three points, and C closes the chain.
+- Ctrl+Z while drawing takes back the last wall, beam or room separator, and the chain goes on from there.
+- Opening another level or starting another tool keeps the walls drawn so far; an armed tool builds on the level that is open, and its outline stays.
+- Walls have a base offset while they are drawn.
+- The letter keys of the drawing tools work in 3D as in plan.
+- While a wall is drawn, Tab after a typed length goes to the angle, the height and the offset, in plan and in 3D; the draft shows each value as it is typed.
+- W takes the next wall type used on the level, Shift+W the next one of the list.
+- A length typed before the first point holds for the wall from it, and digits over a line to be picked are the offset from it.
+- While walls are drawn, plan, section and 3D show them with their joins before the click; arcs and curves too have their thickness.
+- On a raised work plane walls are drawn with arcs, curves and the base offset of the bar too.
+- A snap pinned while a wall is drawn binds the wall that runs along it, with the wall in one undo step; a pin that no wall keeps is named.
+- Space held to pan no longer flips, turns or finishes what an armed tool is drawing, in plan and in 3D.
+- A right click that ends a chain on the plan opens no menu; a length typed before it is built first.
+- Ctrl+Z takes back the last wall or room picked for a floor, a roof or a zone, and the first pick of Trim, Extend, Align and Split.
+- Delete does nothing on the plan while a tool is armed, as in 3D.
+
+### Editing
+
+- Trim, Extend, Align and the cut of a slab show the result before the second click, in plan and in 3D; a refused click keeps the first pick.
+- Align has the option Multiple: several elements go to one reference.
+- Mirror takes the nearest beam or reference plane as its axis too, not only a wall, and shows the axis under the pointer; the end of a free axis is held by snaps.
+- A typed angle or factor of Rotate and Scale is taken by a click.
+- A turned, mirrored or scaled copy is not laid a second time on itself, and large ones are written in the background.
+- In a section the next copy to another level is made of the originals, also after a long one.
+- A refused edit says in words that an element is pinned or belongs to a group.
+
+### Groups
+
+- An instance of a group changed as a whole in size, type or reinforcement changes the others with it; a button makes that one a group of its own instead.
+- A window or another element placed on a member of a group stays beside the group and is named so; a button adds it to the group in every instance.
+- A double click on a member of a group opens the group for editing, in plan and in 3D.
+- Finishing a group edit takes in the windows and doors made in it, leaves those that stood apart before as they were, and names what was drawn beside the group.
+
+### Sheets
+
+- A drawing set with building services also has sections through the equipment, an isometric of the services and lists of pipes, fittings, valves and equipment; empty lists are left out.
+- A 3D view on a sheet shows pipes, ducts and components.
+- Pipe and duct labels of a drawing set no longer lie on each other or on the runs.
+- A drawing set of a project in feet takes ARCH B to D paper and inch scales.
+- Renaming a revision says which sheet holds a cloud back on a shared view.
+- A view or table placed without a point no longer lands on another one and takes the size it is drawn at, long schedules and dependent views included.
+- Views and schedules can be moved to another sheet from their menu; on smaller paper they stay on it and off the title block.
+- A dragged view lines up with another one by the model; several dragged views snap by the one grabbed.
+- A schedule or the table of opening types can be moved to new sheets, split to fit; they take the paper of their sheet and stand right after it, and a list of drawings lists them too.
+- A schedule dragged onto a sheet is outlined at the size it will have.
+- Renaming a revision renames it, with its clouds, on every sheet that lists it, and says on how many; a sheet with a later revision stays as it was sent out.
+- The drawing set window leads to the project data of the title blocks.
+- The first sheet of a project in feet and inches is ARCH D with the US title block.
+- A schedule placed low on a sheet no longer covers a view without a word.
+- Delete removes what is left of a selection, and the browser writes a view scale as the sheet does.
+
+### Printing
+
+- The print preview shows the open markups that the PDF has.
+- Open markups can be left out of print and PDF.
+- Print and Issue revision open as they were last left.
+- The print window names levels that no sheet shows.
+- The print window keeps its buttons in view on a low screen.
+
+## 2.1.6 (2026-12-31)
+
+### What changes in existing projects
+
+- A door or window of a curtain wall that covers several merged panels counts as one, with the size of the whole field, in schedules, the workbook and IFC; before, each cell counted as a door of its own, so counts of existing projects can go down. Panel areas do not change.
+- Rolled I, H and channel sections now have the volume and weight of the section tables, root fillets included: I and H beams, columns and braces weigh a few percent more than before, right after an older project is opened; the file changes only when it is saved. Cut-backs and coped ends are still deducted; sections of your own are unchanged.
+- Where three or more walls of different thickness meet at one point, the corner is now whole and the thinner wall ends at its neighbour's face. In existing projects the areas and volumes of these walls, and of rooms beside them, can change slightly. Two-wall corners and ordinary T and cross joints stay the same.
+- Niches and holes drawn in the outline of a wall are now really cut out: in 3D, on the plan and in its volume and side area.
+- A stacked wall now leaves out the volume of a column that stands in it, as other walls already did.
+- A door or window that reaches past a corner or a T joint is now taken off the neighbouring wall also where one of the two walls has a top drawn by hand that stands above the opening. In existing projects the volumes of these walls can change a little.
+- Net volumes of slabs with joined columns rise to the right value: the column was taken out of the slab twice, in the takeoff, the schedules and IFC. An older project lists the volumes before and after once, with its first recalculation.
+- Exported IFC: the net volume of a wall or slab with a column that is not joined to it is now that of the body in the file, which the column does not cut. The takeoff still leaves the column out; where the two differ, the file states the takeoff volume beside it as TakeoffVolume in DDC_TakeoffQuantities.
+- Volumes of bodies are measured from the body itself, so equal elements show equal volumes and weights wherever they stand, also in a project far from its origin. There the earlier figures could be off by litres; near the origin they change in the last digits only.
+- IFC: an assembly of another program that has no body and no parts keeps its GlobalId, type and place on export.
+- Roofs with different overhangs at an inner corner: the wider overhang now runs up to the neighbour's eave line. The missing corner is filled, so the roof area and the gutter length grow a little.
+- A window or another cut-out in a roof whose hip runs through an inner corner of the plan, as on an L-shaped house with a wing as long as it is wide, no longer leaves the underside of the roof open.
+- Tapered insulation stops at openings and shafts of its slab, so its volume there gets smaller.
+- The surface area of a slab with shape points now follows its falls, in the properties and in the workbook, so it is a little larger than before.
+- The area of a round or arched window or door is its own, no longer width times height, in schedules, totals and IFC.
+- Room finishes: niches and holes of a wall are taken off its area, and walls count up to their attached or drawn top, also walls of other levels. Finish areas can change. A wall that passes through a storey now bounds the rooms there too, so their areas can change, and a room that was open can get one. Lines that only separate rooms no longer count as wall finish.
+- Schedule filters and colour rules compare with the number the cell shows: 12.346 shown as 12.35 is now found by =12.35 and >=12.35, and no longer by <12.35. A saved view whose limit lies within the rounding of a value can list or colour other rows; the values and the totals of the same rows stay the same.
+- In a project with a true-north angle the 3D sun and its shadows (views, pictures, video, glTF) now follow true north, as the shadow-hours analysis already did, so they differ from earlier versions. A sun direction typed by hand is measured from true north.
+- Sun by place and time: the time typed is clock time; longitude, time zone and summer time count. A view saved before takes the time zone of its longitude, so its shadows can move by up to about an hour. The sun's height is also more exact now (to 0.01 degree; it was off by up to 0.4), for pictures and shadow hours alike.
+- In 3D, downpipes now stand in front of the wall face, not inside the wall.
+- Doors and windows outside the cut of a plan are dashed or left out, on screen and in print. Their tags take the nearest free place, and dimension figures keep off walls.
+- Railings, spiral stairs and ramps arriving from below are now drawn on plans and drawings.
+- A stair or ramp that cannot be built is now drawn as a dashed cross and named in the checks, and PDF and DWG files and the DWG layer table gain one layer, Unbuilt.
+- If a wall type has a hatch from the project's own library, plans at medium detail now show it.
+- An angle dimension at a corner shows the angle between the two walls whichever way each was drawn; before, 150° could read as 30°. Existing angle dimensions change when their walls are next recalculated.
+- On sheets and exports a dimension whose element was deleted keeps its last value, now marked with (?); before, it printed like a measured one.
+- Angles are printed without zeros at the end: 90° instead of 90.00°.
+- Text notes in Chinese, Japanese, Thai and Lao that have a width are now broken into lines at that width, on screen, in print and in PDF, as soon as an older project is opened; before, they ran past it in one line. Such a note can take more lines than before. The text and the file stay as they are.
+- The further lines of a numbered or dashed item in a text note with a width begin under its text, so such an item can take one line more than before, on screen and in print.
+- In sections and drafting views a dimension text wider than its span stands beside the chain or above it, in existing chains too.
+- Tags placed from now on, also by Tag all, Arrange labels and new drawing sets, keep clear of each other on plans and sections at scales smaller than 1:100, so they can stand farther from their elements. Tags already placed stay where they are.
+- DWG files: each layout has the paper size of its sheet, texts in other scripts get a font that has them, and dashed lines stay dashed on every sheet.
+- The analytical model in an IFC file now has the springs, partly fixed supports, member end releases and local axes the calculation uses; before, some were written as rigid or pinned.
+- Exported IFC: Length and CrossSectionArea of inclined, turned and leaning beams and columns, and of curved and mitred beams, now follow the axis of the member; before, they came from its bounding box. A comparison with a file exported earlier lists these values as changed.
+- Stair landings and stringers have their volume in an IFC file.
+- Exported IFC: the net area of a ceiling cut by a shaft or an opening leaves the cut out, as the schedule does; before, it was too large.
+- Exported IFC: a door or window that reaches past a corner or a T joint opens the neighbouring wall too, as its quantities already said; before, the body of that wall stayed whole.
+- A DXF or DWG imported into the project leaves out what the drawing itself hides, objects switched off or on frozen layers, and says how many.
+- Flow rates, temperatures, power, time, density and connector sizes of an IFC file are read in the units the file states. In an existing project the figures change when you update it from its file.
+- Check temperatures you corrected by hand in an earlier version after reading the IFC file in again: they are taken as numbers in the file's own unit.
+- Exported IFC: Length of a slab is now the longer side of a rectangular slab without shape points, however it is turned in plan; before, it was the longer side of the bounding box. Other slabs no longer state a Length.
+- Exported IFC: a raft now states its thickness as Width, and no Width where its edge is thickened; before, the thickness was written as Depth. Rectangular slabs without shape points and rectangular rafts state their longer side as Length and their shorter side as Depth; a thickness that another program states as Depth stays as it is. Files exported earlier are still read.
+- The IDS check of the open project now reads quantities as the IFC export writes them, with the same names, sets and values. Requirements on quantities can give other results than before: a quantity the file does not state is reported as missing.
+- A designed plant no longer stands its pipe supports through its own pipes, and it does not say ok when a pipe passes through a column or a beam.
+- Weights in element tables, exports and drawings, and the densities in the analytical model file, now use the density the material has in the project, as the schedules do. Where you changed or cleared a density, or where the program's typical value differs from the one it assumed before (reinforced concrete 2,400 instead of 2,500 kg/m³, glulam 470 instead of 500), the exported weight of columns, beams, braces, trusses and footings changes. Sums per level and the answers of the assistant take the same density, and one guessed from the name of the material is marked.
+
+### Library, types and everyday work
+
+- A click on a schedule row while something is being drawn leaves the drawing alone and says why; a hidden element is selected, with a message saying what hides it and, where possible, Show.
+- View templates and view filters can be duplicated.
+- In a schedule, Tab and Shift+Tab in an open cell keep the value and go to the next or previous cell.
+- A schedule export path typed without an extension gets .xlsx, and an existing file is not replaced without the question.
+- Before a view filter is deleted, the views and templates that use it are named.
+- Deleting a project schedule says which one went, how to take it back, and on which sheets it stood.
+- In a large project the schedule under the plan is calculated in the background, with progress and Cancel; the former table stays, marked, until the new one is ready, and switching the level does not recalculate it. While a table is renewed, a typed value is written at once, export and import wait for the new one and then run; fill, paste and copy ask to wait. The window of project schedules is laid out the same way.
+- One search field: the schedule table (every shown column), view templates, view filters, line styles and phases.
+- Schedule formulas take numbers with units (900mm, 10cm, 1.2m, 2'6", 1m2); a unit of the wrong kind is said instead of computed.
+- In a project in feet, the formula window says how a bare number beside a length, area or volume is read (3 = 3 m = 9'-10 1/8") and writes the unit in with one click; results stay as they were.
+- A formula cell that counted an empty value as zero is marked, the tooltip says which column, and exports state the count under the table.
+- A click on a schedule row of another level opens that level, and a row of Project schedules selects its element in the model.
+- Materials can be duplicated with all their values.
+- Edit type and other forms no longer rewrite a field left as shown from its rounded text: renaming a type in feet and inches keeps its layer thicknesses and sizes exact.
+- Background work that writes into the model (solid operations, site map download) is dropped when the project is replaced, with a message; before, its result could land in the other project.
+- A level named with a huge number no longer stops the program when the next one is added.
+- A full disk no longer leaves a half-written script or note of a kept version.
+- An OBJ file with a space in its name keeps its materials, from the program and from the command line.
+- STL and OBJ files written here are read back in the units they state.
+- A picture underlay takes the dpi the file states; a picture over the size limit is refused with a message.
+- A PDF of several pages: the page to place can be chosen, and the one placed is named.
+- Exporting an OBJ no longer replaces the materials file of another OBJ; a free name is taken.
+- Refusals and errors now say in your language what happened and what to do; the technical detail follows in brackets.
+- Floor heights and the plan slice of a point cloud follow the project units; they and the annotation crop of View range use your decimal mark.
+- Elevation marks and angles read on screen as they are printed on sheets.
+- A dimension picked along a slanted wall measures the wall itself; before, it gave the horizontal or vertical projection.
+- The model check finds a door or window whose size differs from its type and applies the type; the properties say so too.
+- The library search takes a category by its name on screen.
+- A project family saved to a file or to My library now holds the types of the project, not the ones it was loaded with.
+- Over MCP, use_tool/use_tools no longer run tools that only read: use read_tool/read_tools.
+- Typed values are no longer lost: a refused name, comment or change stays in its field with the reason, and a renamed piping or duct system is stored.
+- View range, pen weights, view templates and material cards with unsaved edits now ask before they are left and take part in the project's save question.
+- Keys are reported as imported only once saved; a sheet revision with only a date or author is kept; an image path no longer carries over to another material.
+- A view template is applied only once its edits are saved, and says which views kept locked settings.
+- A family of a project can be kept in My library for the next projects: from its card in the library and from its menu in the project tree. When the project and My library have different versions, the card says what differs and which one changed last if that is known; you replace the one in the library, take it into the project (one undo step) or keep both. The replaced version stays in the folder "earlier".
+- Loading a family file whose name My library already has now offers to replace it or keep both. The list of My library shows its folder.
+- A built-in family you changed and kept in My library is the one the lists offer in every project.
+- The searches of the project browser and of the library take several words in any order; in the browser a word may stand on the group ("walls 200"). While you search, the library shows how many families each source holds.
+- A click on a room in the project browser selects it.
+- In the project browser, a quick click on one row and then on another is no longer taken as a double click.
+- Types are listed by name with their numbers in order: 100, 200, 1000.
+- Duct and pipe sizes in the project browser follow the units of the project.
+- "All types": Enter takes the typed name, Esc drops it.
+- The type window of walls, floors, roofs and ceilings lists all types beside the layers, with a search, a picture of the layers and the number of uses. Changing the type with unsaved edits asks first.
+- Library: a star on a card keeps the family among the favourites; favourites and recently used families stand over the sources.
+- Ramps and shafts in the project browser name their level and size.
+- The IDS check on the Checks tab runs in the background with progress and Cancel, says when its result is out of date, and is quicker when repeated on an unchanged model. A quantity that only the parts of a truss, beam system, grid shell, stair or ramp state is reported as such.
+- The project browser lists the rooms of all levels, by level and number, with their areas.
+- Library: the cards take the whole width until one is picked; its details then open beside them.
+- Properties in a narrow panel: every name stands above its value, in every language, and lists take the whole row.
+- Properties: "Find property" above the rows marks the found names, also in closed sections; Enter goes to the next, and Tab from the top of the panel goes there.
+- The project browser lists the wall, floor and section types no element uses, under one row after the families.
+- Replace type shows both types side by side with the differences marked, and the button says how many elements change.
+- Project browser: every family and type can be dragged onto a view, with a preview on the plan, or placed from its row or menu. The rows show a picture, the size and the number in the project.
+- Project browser: wall, floor, column and beam types show their layers or material, and a button on the row opens their parameters. The type of the selected element is marked; Ctrl and a click on a second type compares the two. By touch the rows are higher and are dragged by the picture.
+- Project browser: a type whose elements have values of their own says how many versions the project holds.
+- The type window of columns and beams lists all sections beside the fields, and its button says how many elements change.
+- A type value changed in the properties now says how many elements it changes, offers "only the selected ones" (they move to a copy of the type), reports the count with Undo, and offers to rename a type whose name states the old size. Doors and windows show these values too.
+- Family editor: text typed in the Text tab is no longer lost on save, load, undo or closing the tab, and "Use profile" takes a dimension typed without Enter.
+- The family parameters window says how many elements Apply changes and where the family is saved, shows unsaved changes and asks before dropping them, keeps a refusal in view, switches between families, and offers to load a library family into the project.
+- Pinned elements: a changed type value asks before it moves them, and Replace type asks whether to leave them or change them too. Pinned walls and floors used to be skipped but counted as replaced.
+- The type window of walls and floors says when it holds unsaved changes.
+- An AI agent connected without the editor window can now save the drawing sheets as a DWG file.
+- The assistant and agents can list what is hidden by hand in one view, hide elements there and show them again.
+- Tables on sheets in Arabic and Hebrew now run their columns from the right, and a long table goes on to the left.
+- Tags in a drawing set and on sheets keep clear of a tag you placed by hand; before, another tag could be printed over it.
+- A frame without walls on a turned grid gets its axis dimensions, on the plan and from Auto dimensions; before, it had none.
+- Project schedules: typed cells and unsaved schedule settings stay when you create, delete or switch schedules or import a workbook.
+- A conduit or tray too full is now named in the panel schedule. Devices hung from a ceiling move to its level with it. Planning the wiring again no longer adds a second riser beside one you moved.
+- Project browser: favourites and the last eight placed types stand at the top as two groups. A star on a type row keeps its family there, as the star in the library does. A folded group stays folded.
+- Tags of doors and windows are placed and shown much faster on a level with many walls.
+- Terrain takes elevations above a kilometre again; joint angle limits take the degree sign, and a refused limit stays in the field.
+- A schedule placed on a sheet writes decimals as the document language does, like the tags and dimensions beside it.
+- The family editor shows and reads areas and volumes in ft² and ft³ in a feet and inches project, as the schedules do.
+- Sheets of a feet and inches project offer architectural and engineering scales, such as 1/4" = 1'-0".
+- The browser edition has My library: families you keep stay in this browser until you delete them or clear the site data.
+- In a project in feet the offsets of a placed drawing and of a point cloud, and the move, cut and weld distances of the mesh tools, are shown and typed in feet. In a metric project the mesh tools now take millimetres.
+- A point cloud whose file has moved has a Locate button: pick the file and the cloud comes back where it was placed, with the other scans from the same folder.
+- An IDS loaded or saved while a check runs is now checked as soon as that check has stopped; before, the check was dropped without a word. The tab names the step at work, and in the browser says when the page stands still.
+- If one part of the model cannot be exported to IFC, the IDS check goes on with the rest and names what was not checked. An IDS for IFC2X3 alone finds quantities under the names of that schema.
+- The assistant's IDS check shows its steps, can be cancelled, and shares the export with the Checks tab, so the second check of an unchanged model is quick.
+- More refusals that only said what failed also say what to do next: a file type that cannot be imported (with the list of those that can), pinning, moving in 3D, a command that cannot run here, rooms that cannot be checked.
+- A new file states its units also after another new file in feet; in a browser and on Linux an English language alone no longer means feet.
+- Refusals and errors that only said what failed now say what to do next: the last level or phase, a damaged copy, a curved face.
+- More messages about something that could not be done now say what to do next.
+- A message about elements that were left, skipped or could not be pinned has a Show button that selects them and brings them into view.
+- Properties of a column, beam or brace: section sizes and material are changed there, for all of the type or only the selected ones, with a button to the type window; columns and beams show length, volume and weight.
+- Properties: layers, section and family parameters stand right under the type and the main sizes, before phases and marks, and no value is shown twice.
+- Properties of doors, windows and families: "Type" and "This element" are separate groups, and width and height stand there once.
+- Roof properties: slope and overhang for all edges in one step; the edge you point at or edit is lit in plan and 3D.
+- One member of a group no longer takes another type alone, whatever its kind: roofs, braces, trusses, beam systems, stairs, railings and footings are refused like walls and columns, and a duct, pipe, tray or conduit does not change its system alone.
+- Changing the sizes of a rolled section such as IPE 300 also changes the name of its type, and a steel frame made later no longer takes that type for the catalogue section.
+- The windows of wall, column and beam types show the return at openings, the kind of a join, the form and sizes of a section and the material in words of your language instead of codes.
+- Properties of walls, floors, roofs and ceilings: a picture of the layers follows a thickness while you type, the function of a layer is chosen there, layers move by dragging or with the arrow keys, and the limits of the core are shown. A new layer takes the material of the one beside it.
+- Replace type changes the roofs and ceilings of a floor type and the braces, joists and trusses of a section too: the elements the project browser counts.
+- Properties: the layers of a wall, floor, roof or ceiling type can be changed right in the panel: material, thickness, total, a layer more or less. The panel says before the change how many elements it reaches and what stays in place, and offers "only this one". The message after it offers Undo; a refused thickness stays with the reason and the allowed range.
+- Properties: with several doors, windows or components of one type selected, their family parameters are shown and changed together.
+- An element of a linked file now says why it does not change here and what to do; before, commands asked to select something first. An imported shape says which command gives it sizes.
+- Properties: changed elements of a family light up for a moment, a refused value stays in its field with the reason under it and the largest or smallest size that fits, and "Only this one" names the type it made.
+- Properties: a family's own value typed for several selected elements goes to all of them in one undo step; differing values show as varying, and "+50" adds to each.
+- Family parameters open at the type of the selected element, or of the row in the project browser, its sizes first. A refused size says why in its cell and names the size that fits; Apply marks the changed elements and offers Undo.
+- Family parameters ask before pinned elements change: all, or without the pinned, which then keep their type. "Change them too" now works for pinned doors and windows; before, it was refused.
+- Edit type: the message after Apply offers Undo.
+- Types of columns, beams and braces: a typed material the project has is that material, such as your own "Steel", not the built-in one of the same name.
+- Layers of a wall type that are moved, added or removed take along what is set on them by height: the regions, the turning at ends and openings, and the core. A copy of the type has them too. Before, they were lost or went to another layer. An import or the assistant that moves a layer and changes its material keeps them too, or says which layers lost their division by height.
+
+### Ribbon, icons and type lists
+
+- The icons of the program are redrawn in one style, as solid shapes, and are easier to tell apart at small sizes.
+- The arrow beside a tool on the ribbon lists the types and families of the project, the last used first, each with a small picture; the names can be searched. Types of the country's library stand in the list too and enter the project with their first element. A tool folded into the list of its group or into "More" has the same list behind the arrow of its row.
+- The search of commands and "Where is…" find a command by more everyday words in every language of the program, and by several words in any order. "Show" rings the menu at the end of the ribbon when a narrow window keeps the command there.
+- Previous view: one command, in the View tab and as ZP, goes back to the place you stopped at before, in a plan, section, sheet, drafting view and 3D. The back button of the mouse does the same.
+- The window can take half of a laptop screen, and at 150 % the whole of one, with the status bar in sight.
+- Touch: a finger held in a view opens its menu and ends a run of walls, pipes or measures, as the right button does. In the touch density the small arrows of the ribbon are larger.
+- Keyboard: the lists a narrow ribbon folds its tools into have access letters of their own, and a letter is the one printed on the key, on keyboards with swapped letters too.
+- A tool keeps the type and the size you chose when you switch to another tool and back, also when the type is renamed meanwhile. After Undo of the first element of a library type the tool still draws that type.
+- A type whose size is not known says which size its elements take; no size is read from its name.
+- A typed railing height is listed under its own name, also when the project has a railing type of that name with another height.
+- Pressing a button that opens a window no longer also says that nothing was changed.
+- On windows from 1280 to 1600 pixels wide, widening the window no longer puts buttons of the most used groups, or Extrusion and Void extrusion, back into a list.
+- In a narrow window, the commands of a folded ribbon group and of the "More" menu include the variants of split buttons and the commands behind the small corner arrows.
+- On a narrow ribbon a command of a more important group gets its button before a less important group keeps rarely used ones.
+
+### Walls, openings, roofs and slabs
+
+- Select similar takes doors and windows of the same type, and the curtain wall line tool shows the new line with its distances before the click and places it on the drag step.
+- Dragging or typing a door or window stops at the wall standing across, openings in curved walls show their distances along the curve, and the swing and sill are shown before the click.
+- A curtain door merged into an L or T shape is drawn with one frame and stands in sections as one body.
+- Placing a door or window names the wall that stands against its place at a corner or a T, and takes the wall the plan cut shows where two stand in one place.
+- With doors or windows selected, Space turns the swing side and F the hinge side, in plan, section and 3D.
+- Three or more selected doors or windows of one wall can be spaced evenly from the properties.
+- Grid lines of a curtain wall can be dragged in 3D, elevations and sections, and the vertical ones in plan, with a typed distance to the line before; locked lines stay.
+- A curtain wall door or window over several cells comes back merged from IFC, has one name and swing, and is drawn with one sash; names stay with their cells when grid lines are added or removed.
+- Curtain walls: the grid window now opens with the doors and panels set before it, and a panel can be replaced by a door after the grid was edited by hand.
+- Curtain walls with a hand-edited grid take a new spacing or mullion size from the properties. Removed segments and own mullions on lines that stay are kept, and a message names what was replaced.
+- Curtain wall window: grid lines can be dragged, a locked line stays until it is unlocked, even spacing works in both directions, and a mullion type brings a removed segment back.
+- Curtain walls: a door keeps its name and swing when a grid line is added or removed, and a door made in the grid window turns when the wall is mirrored.
+- Doors and windows may stand above one another in a wall, and in a gable above the eaves. Over its whole width an opening has to fit under the top of its wall, sloped or curved; a move, copy, paste or lift that would take it past the top, under the floor or over another opening is refused.
+- In walls drawn by a face the plan shows doors and windows inside the wall, as 3D and print do. Components newly placed on such walls and on curved walls stand on the wall face; those already placed do not move.
+- A wall attached to a roof by hand stays attached when it is moved or edited; moved out from under the roof, it keeps its last top.
+- A split, copied, moved or lifted slab or roof keeps its edge profiles, soffit, insulation and drains.
+- Editing a roof outline keeps the slope and overhang of each edge.
+- The properties of a roof turn any edge into a gable and back; the new slope is that of the edge beside it.
+- Gutter, fascia, soffit, roof form and join act on the selected roof; with several roofs and none selected they ask for one. A new roof is selected. A form without a number keeps the slope of the roof.
+- Tapered insulation also goes on the flat top of a mansard roof and follows it. Left without drains it says so, and the command run again places them.
+- Space while a rectangular roof is drawn sets its gables: on the short sides, on the long sides, none.
+- Roofs whose slopes differ by a few thousandths of a degree have a closed body, and the roof of an L or T plan with corners on one line no longer covers a piece of the yard. Volumes of such roofs, of rooms under them and their exports can change in existing projects.
+- A roof whose body still has a gap is named in the warnings and in the IFC export, with the place.
+- A spline wall copied to another level stays there after its next edit.
+- A door or window in a curved wall shows its distances to the neighbours, measured along the wall, and takes typed ones.
+- Doors and windows distributed along a wall: one that already stood above the top of the wall no longer blocks an edit of the wall; it is named. A pinned one is named in the refusal.
+- Raising a floor in its properties no longer loosens the walls on it from their roof.
+- A door pasted to an upper level finds the wall that reaches there from below.
+- A door or window that reaches past the end of its wall is still refused, and the message now says where along the wall it fits.
+
+### Massing and site
+
+- Mass floors run again adds only the missing floors, and a face takes one wall, curtain wall, floor or roof. Demolished and future elements and those of other design options do not fill it.
+- A typed value now sets the face split, curtain spacing, roof slope and swept blend section; forms on different levels can be joined.
+- A refused form, join or element by face gives its reason in your language, and forms that do not touch are not joined.
+- A crossing outline or a path that doubles back builds nothing. Terrains and pads that already cross stay editable, and a terrain file with such a boundary is imported with the place named.
+- After a form changes, a message says how many elements made from it stayed where they were and offers to select them.
+- Ground loaded from the map is placed in the coordinate system of the project, like the buildings around it.
+
+### Plans, dimensions and drawing
+
+- A stair over two storeys is shown and can be selected on the level it passes. For a stair or ramp that cannot be built, for instance after a new storey height, the program says why and offers a repair. It is not counted or exported to IFC.
+- A plan says when a floor over a stair got no opening, and why.
+- Stairs and ramps are drawn with their steps or slope in plan, section and 3D before the last click, and the place where a floor leaves too little headroom is shown with the height that is left. The number of risers can be chosen before drawing, Space turns a straight stair round, and a railing can be put on one side only.
+- Handles of stairs, ramps and railings: stairs and ramps can be sized in sections too, a ramp has handles for its width and its turn, the edge under a railing goes with the cursor, and a stair that cannot be built keeps its handles, so it can be dragged back into shape.
+- A wall of a lower level that rises through the plan's cut is shown pale on screen, with the name of its level, as print already showed it.
+- Doors, windows and components can be pasted into curved walls. When you move or copy a door, the preview slides along the wall.
+- Stairs, shafts, columns and ramps copied to the last level keep their height.
+- Dimension figures of short pieces make room for each other on screen as on sheets.
+- Angle, arc length and grid dimensions keep their value when a wall they measure is split.
+- A mistyped length stays in the field with the reason, also when you click. A rectangle, circle or polygon shows its size while you draw it, in every view.
+- A drafting view opens fitted to its window.
+- New tool "Survey point": give points of the model their real easting, northing and height, or read the coordinates of any point. They are read from and written to IFC. A linked model that does not stand at its coordinates is named and can be moved there.
+- An annotation hidden in a view stays hidden there and is saved with the view.
+- Move, Copy, Rotate, Mirror, Array and Scale show the typed values in the preview, the same on the plan and in 3D. A copy is not laid exactly on its original or on another copy of the series, and a turn by nothing is refused.
+- Copy and Paste no longer lay an element on an equal one that stands there already, in the plan, a section and 3D, also to another storey and when a long copy runs in the background; the message says why. Elements copied together with texts are checked too.
+- Trim and Extend show walls, beams, grids, pipes, railings and other lines as the click will make them, and show nothing where a pin, a constraint, a group, a door, a brace or a joined pipe would refuse it. Extend keeps its boundary, so several lines go to it one after another; Esc gives it up.
+- Trim and Extend work on curved walls: the wall is cut or goes on along its circle, and its doors stay where they are.
+- New command Merge walls (WU): pieces of one line, or arcs of one circle, become one wall. Doors, tags, dimensions, rooms and joined walls stay; pieces of another type or height are refused with the reason. Where a property of the pieces differs, the wall keeps the value of the piece at its start.
+- A wall that loses its joint when its neighbour is moved, pulled, bent or trimmed is named after the edit; of many walls three are named, the rest counted, and Select picks them all.
+- Dragging or bending a wall so that a door or window would lie beyond its end is refused, and the drag says so before the release.
+- If you click in a section with a drawing tool such as Wall or Floor, a message says that it draws on the plan and in 3D. Pressing the tool's button again brings that view forward and keeps what you have begun.
+- When you outline a floor by picking walls, the wall under the cursor is taken, also at a corner.
+- A dimension chain takes the edges of doors and windows, not only the ends of walls.
+- The text field of a note has a button that sets bullets on the lines at the cursor and takes them off.
+- Tag all can be limited to the selected elements.
+- The radius tool measures the length of an arc wall after Tab.
+- A tag turned along its element is picked and framed where it is drawn.
+- Find takes the spaces, dashes and inch marks of a size in every spelling, and the two small sigmas.
+- A dimension chain pasted into a section keeps its dimension style.
+- The further lines of a list item in a text note begin under its text.
+- A dimension text in a section that does not fit between its lines stands beside the chain or above it, not on its neighbour.
+- Tags placed together no longer cover each other on plans and sections at 1:200 and smaller scales.
+- Notes copied in a plan, section or drafting view are pasted into another section or drafting view.
+- The menu of a dimension chain switches equal steps on and off for the walls it measures: the outer walls stay and the ones between are spread evenly. Where another lock leaves no room for that, nothing is moved and the lock is named.
+- Find opens the section, drafting view or plan a found note stands in, instead of only selecting it.
+- A point of a note, line or region dragged in a section or a drafting view snaps to the drawing, as it does when it is placed.
+- A placed note has its wrapping and its width in the bar above the drawing, not only a note that is about to be placed.
+- Notes in Chinese, Japanese, Thai and Lao wrap to their width on screen, in print and in PDF, as notes in other languages do; no line begins with a dash or an ellipsis, and a number is not split.
+- A point added on the line of a dimension takes the edge of the door, window or wall across from it and follows it when it moves.
+- A dimension chain is edited as one: drag its line and all its pieces move, turn it to the other side as a whole, move a point and both pieces beside it follow. A point can be removed also at the end of a chain and where the measured points lie at different depths.
+- Automatic dimensions of a level and of a wall stand outside the wall in even rows, the whole size outermost, on screen as on the sheet: the distance follows the scale of the view.
+- Deleting a level and moving its elements to another one leaves one tag of a door that was tagged on both plans.
+- A tag belongs to the plan it was placed on and shows wherever that plan shows its element: a door of the level below can be tagged on the upper plan too.
+- A mark-up being drawn: Backspace and Esc take back its last point, and only an Esc with no point left ends the tool; in 3D Backspace no longer deletes the elements picked before.
+- Drawing to detail: what stopped it is shown as a refusal, not as a quiet note.
+- The hint of the Tag tool names furniture.
+- Tag: furniture and equipment are picked anywhere on their drawn outline, and a wall behind them stays the wall.
+- Backspace takes back the last pick of a dimension or a measurement, on the plan and in a section; the tool stays.
+- A text the project did not take waits in its own view: in other views clicks and Esc work as usual, and Esc there does not delete it.
+- The hint card of text, leader, line, region, cloud, spot and detail tools lists the clicks and keys these tools take.
+- A tag placed with Leader off gets no leader, stands beside its element and leaves the names of the rooms free. Only where no place beside the element is left, it stands further off and gets a leader.
+- Starting text, a leader or any other tool ends the tag or dimension tool before it: the hint card and the status line name the new tool.
+- Dimensions, tags, text, leaders, regions and spot marks started in 3D open the plan with the tool ready and say so.
+- Dimensions, angles and measurements: Esc takes back the last pick only. An angle keeps its first wall when the second one gives no angle, and says why.
+- A radius dimension measures the face of the arc wall on the side of the click.
+- Tag and numbering: furniture and equipment can be tagged with a click; a click on nothing says what the tool takes.
+- Detail lines, text and marks in sections and drafting views snap to the drawing, take typed lengths and angles, and show the running length.
+- A revision cloud, region, line or text that is refused stays on screen to be put right instead of being lost.
+- A leader can be taken off a text: Remove leader in the options of the selected text.
+- A typed measurement or distance to a neighbour that is refused stays in its field. Enter opens the measurement as far from the cursor as a click reaches.
+- The status bar filter and "select pinned" off now hold for the selection frame in plan, section and 3D and for clicks and Tab in a section, in every mouse scheme. Before, the Game and Classic schemes framed everything in 3D.
+- Previous selection brings back texts and dimensions and leaves hidden elements; Invert selection takes only what the view shows; Select similar keeps every type of a mixed selection; Alt switches snapping off in a section; the menu of an empty selection offers Paste.
+- A click on a wall that reaches up from a lower level names its level, a second click opens that level with the wall selected.
+- Move and Copy work in a section too, by two points or a typed distance; the plan is no longer brought forward for them.
+- The hint card names the next click for measure, tag, number, dimensions, distribute, match type, level and the picks in the 3D view, and for Move and Copy in a section.
+- Tab on the plan also offers the chain of joined walls, drawn lines or services under the cursor, outlined before the click takes it whole.
+- An element that is already selected can still be dragged after its category is switched off in the filter; a click on a pinned or filtered element in a section says why.
+- A selection frame on a large model follows the pointer with less work.
+- Alt switches object snapping off in 3D as it does on the plan.
+- The context menu offers no 3D zoom for notes and rooms.
+- Underlays: align by two points or a real distance, exchange for a newer version, solid hatches with islands, scaling takes pictures along, far-off drawings of one site keep their place to each other.
+- Until units are chosen, a new project in the window takes those of the computer (feet and inches only for the US and Liberia), from the start screen and from File > New alike; walls, doors and windows there start with round sizes. The command line stays metric and says so.
+- Enter starts the print from the print window.
+- In a window taller than the screen the buttons stay at the bottom while the rest scrolls.
+- The hint card of Split face, Curtain by face and Roof by face names the number that may be typed.
+- One selected wall or opening has its temporary dimensions in sections, elevations and 3D too, with sill and head heights; a typed value moves it.
+- Right click in a section lists the elements under the pointer, as on the plan.
+- "Select all in view" in the project browser leaves hidden elements.
+- Messages about measuring, typing a value or a name, reading a picture, the import queue and running checks say what to do next.
+
+### 3D view
+
+- Elements copied or turned in 3D keep their properties, openings and groups, as on the plan.
+- A move shows what goes along with it, such as joined walls, carried beams, fittings and pipes. A copy or move that ends on another level goes to that level.
+- Elements drawn on a raised plane in 3D stand exactly at its height and belong to the right level. Snaps and the orthogonal lock work in 3D as on the plan.
+- If you moved the camera of an empty 3D view, the first element you draw stays under the cursor; the view is framed anew only when the element would be out of the picture.
+- Hidden elements, a section cut and measured points stay when you choose another level. A saved 3D view shows and hides what it did when you saved it, with its highlighted services, and a new element is never hidden by mistake.
+- The analytical model is drawn over the bodies in 3D, and its lines and nodes follow hiding, isolating, phase and view filters of their elements.
+- The section box goes round everything you selected, columns, beams and solids too. Made from a room, it ends just under the ceiling, so you look into the room.
+- Close to or inside the model an orbit turns about the point under the mouse, and what stands near the eye stays in the picture.
+- The back button of the mouse, and the menu of the home button, go back to the views you stopped at.
+- While walking, a double click on a door leads through it, on every level, and a double click on a floor takes you there. Walking follows stairs, steps and ramps.
+- Insulation of pipes and ducts is a solid jacket in the colour of its system; it stops short of valves and open ends, so the pipe shows there.
+- Iron, steel, galvanised and stainless steel, chrome, brass and bronze are told apart in 3D, and pumps, valves and brackets too. Metals are no longer dark in the realistic style.
+- Clean screen shows the model alone, without the cube, the tool bar and the tabs.
+- Save picture can leave the background transparent. `ddc render` takes the size in pixels and a white or transparent background, and so does render_3d over MCP.
+
+### Rooms and materials
+
+- Typing a room number that is already in use shows a warning beside it.
+- Tables: paste, fill and import reach elements of every level.
+- Importing a workbook no longer writes the row of a deleted element into a newer one.
+- Material pictures are found after the project folder was moved with them. View filters follow a renamed or replaced material; one that no longer exists is named.
+- Columns can be taken off the area of rooms with a switch. New columns have it on; columns of existing projects and imports stay as they are. The gross floor area in IFC still counts them.
+- The room finish schedule lists walls gross, openings and net.
+- The transparency of a material shows on walls, slabs and solids in 3D.
+- Schedule filters are kept with a decimal point and shown with your decimal mark; filters in feet and inches and in small volume units are read.
+
+- A new room takes the number after the highest one on its level: after 101 and 102 comes 103, and a leading zero stays.
+- Grid set: the spacing starts at 6 m or 20 ft in the units of the project, and takes a row such as 3x6000 4500.
+- A reference plane can no longer be renamed to an empty name or to the name of another plane.
+- New level: the active level can be copied with what stands on it, as one undo step. Phases are kept, what cannot be copied is named, and a long copy can be cancelled.
+- Rooms can be numbered in the order you click them, with a start number, a step and a prefix; the numbers show before you press Enter.
+- A storey can be inserted above a level from its menu: the levels above move up with what stands on them.
+- The level window lists the levels a new storey height moves.
+- A gap that keeps a room open has a button that closes it.
+- Numbering rooms passes over numbers held anywhere in the project, or on the level only if chosen, and continues a first number such as A-01.
+- A dimension chain takes a curved grid line where it crosses a straight wall.
+- What did not follow a changed storey height is named by its kind.
+- A curved grid line can be drawn with three clicks: start, a point on the arc, end.
+- A change of storey height now also names the curtain walls and ceilings that no longer fit it.
+- A view filter or category setting that gives rooms a fill colour now colours them on the plan, on screen and in print.
+
+### Services and structure
+
+- Several pipes or ducts moved together keep their joins, and branches stay on a riser that moves with its column.
+- Pipes, ducts and trays: pressing the tool's button again finishes the run, on the plan and in 3D; in 3D the right mouse button does too. The size and material used last stay.
+- Footings, piles and steel joints go along when their column or wall moves to another level.
+- Drains: the slope of one pipe can be given to its whole branch in one step; the branch and the outlet level are shown first, risers stay joined, and the invert levels of a pipe are in its properties.
+- Services: before a change along a run is applied, the other levels it reaches are named.
+- Pipes: changing the width or height of one or several pipes keeps a nominal diameter, the one with the nearest outer diameter, instead of dropping it.
+- Ducts and pipes: the size of one run can be given to its line up to the next branch, or to the whole system; the runs are marked first, and one undo takes it back.
+- With columns selected, the Footing button places footings under them, and the Beam button runs beams from column to column along a selected row, each in one undo step.
+- With two columns selected, or two columns and the beams between them, the Brace button fills the field with one diagonal, a cross or a V in one undo step; the Truss button runs trusses over a selected row of columns. The pattern also applies to braces drawn by two clicks.
+- The draft of a brace marks and names the column or beam each end will hold on to. A held end can be pulled away in plan, 3D and sections, and holds on to the next column or beam it comes to.
+- Height grips in 3D and sections: top and depth of footings, strip footings and slab foundations, elevation and height of trusses, elevation of beam systems.
+- Beams, braces, trusses, columns and footings can be drawn in a section, on its cut plane; points snap to the drawing, to level lines and to the axes of columns on the plane.
+- Columns at grid intersections leave out crossings that already have a column, and keep the column type chosen last.
+- The draft of a footing now stands under the column it will go to.
+- Ducts and pipes: the system check names every change of size at a connector, also where there is too little room for a reducer, and one button puts the piece in as an ordinary run. Nothing is built by itself. Cable trays and conduits are treated the same way.
+- Clashes: the way round a clash is drawn in plan and 3D before it is taken with a second press.
+- System check: Show zooms to the run or device it names.
+- Drains and vents of vessels for which no flow was given are named as such and are no longer reported as a fault.
+
+### Sheets and DWG
+
+- In the DWG layer table a layer can be set for each element category, cut and in view; ready tables fill it in.
+- Making a drawing set again keeps the views, tables, scales and crops you set by hand and says how many. Section, elevation and detail marks name the sheet of the set, not a copy.
+- A view shifted to clear the title block can be dragged and tagged where you see it. A new revision takes the mark after the last one.
+- Sheets print in colour, greyscale or black and white.
+- A 3D view on a sheet shows furniture, equipment, the doors and windows of families, and pipes, ducts and trays, as on screen. In a very large model small parts are drawn as boxes, and the program says so; the drawing can be stopped.
+- Drawing an opening in a section no longer picks a wall that stands behind another element.
+- A dimension check on a sheet compares the size you state with the size at the scale of the view under it, not with the length on paper; it prints the real size, as on the screen, and stays right after a change of units or decimal sign.
+
+### IFC, DXF and PDF
+
+- Saving over an imported IFC writes slab points, wall bottoms, niches, roof arcs, new rooms and pad footings, and names what it leaves out, such as circuits, cables and joints.
+- A wall without an outline is named in the answer of the IFC export and left out; the rest of the file is written.
+- A project in which a straight wall with layers ends on a round wall is exported to IFC; before, the export could stop with an error.
+- Imported footings, piles, braces, solids and wall types keep their IFC identity (GlobalId) when exported.
+- Imported walls cut by a slope come in as walls with their true top.
+- A wall with niches drawn in its elevation comes back from IFC with them.
+- A connection of equipment that is assigned to a system or has a flow of its own keeps both through IFC and back, also with no pipe or duct at it.
+- A project with its own base point and true north keeps them when a file in a coordinate system is imported; the system is taken only where both agree.
+- Columns that take their section off a room, and the tile grid of a ceiling, keep this through IFC and back.
+- When you import a changed IFC again, zones and circuits you changed here stay. If both sides changed, you are shown the conflict.
+- DXF and DWG in US survey feet, inches, yards and miles come in at their size; Thai and Vietnamese texts are readable, also in DWG files of the versions 2000 to 2004; what lies on a tilted plane is named as left out.
+- Texts of a placed DXF drawing that hold the format's own codes for a tab, a line break or a ^ sign now read as they do in the program that drew them; before, the codes themselves were shown.
+- Some arcs of an imported PDF were drawn as the rest of their circle; they are right now. A damaged part of a page is named.
+- A DXF or DWG that does not fit into free memory is refused before it is read, with both figures, and placing a single drawing shows how far the reading is.
+- A PDF page with its own unit comes in at its real size.
+
+### Windows, AI and the browser edition
+
+- Close, New and Open ask before text typed in an open window is lost, and a window keeps it when you look at another item.
+- With one unit named for the whole call, the AI geometry tool now applies it to every length, also a diameter, the side of a square or a height beside the shape; before, these were read as metres (200 mm became 200 m).
+- The assistant is told when a point of a floor, ceiling or roof outline cannot carry a bulge, and how to ask for a round edge; before, the edge was drawn straight without a word.
+- A greyed command says why when it is pressed, on the ribbon and everywhere else.
+- You can choose for each project which kinds of elements the AI assistant and agents may change (AI assistant settings, page Project). All kinds are allowed until you change it.
+- The assistant continues from the family text you have open in the editor. Undo in the change log takes back only that change.
+- A deletion of many elements is confirmed by a person, in the editor window and over MCP alike.
+- When the assistant or an agent moves, copies or deletes elements and that lays walls in one another, leaves a size broken or a room open, the answer to the step now says so.
+- The assistant is told more when a step needs another try: the level of what was made, where a door or window fits, the nearest allowed size of a family, and a few often mistaken field names are understood.
+- A family whose sizes break only all together, at their least or greatest, is now reported when it is made, and several shape errors say which numbers would work.
+- Family outlines with a point repeated in place are accepted and said; a crossing outline names where it crosses.
+- The assistant is told at once of a wall running into a door or window, two columns or objects in one place and sizes far from real ones.
+- An undo or delete still waiting to run is dropped when another project is opened, and refused when something else was changed first. Sizing by flow keeps the short piece a reducer put at a connector, and an agent that calls during a long operation is told to try again later.
+- Requirements from an attached brief or table are compared with the model; the scale of one PDF page is no longer used for another.
+- The parts of a plant (boiler, strainer, gauge, vessel, supports) are found by plain words and can be placed by name.
+- A designed plant sets the design flow on its connections and reports no false port sizes.
+- A valve or reducer bolted to a nozzle counts as connected, so a designed plant reports no false open connections.
+- Distribution headers with two to eight outlets can be found and placed, with the outlet spacing and sizes set by type, and the parts of a plant are found by words in every interface language.
+- An attached IFC file has an Import button in the chat.
+- The unit of a DXF or DWG can be given in the chat; sources that disagree are named and asked about.
+- A designed plant says what the network check of its pipes finds, not only that every nozzle has a line.
+- Browser edition: the copy kept in the browser stays after a download, and closing the tab asks when drawings, typed text or drafts are not saved.
+- Publish to ERP also saves placed drawings and typed text.
+- Several people, one project file: work in a copy of your own while a colleague has the file open, then bring your changes into it with a preview. If the file was changed meanwhile, saving asks first. You can show colleagues your name.
+- Drafts of the family editor and an edit in place, typed text included, come back after a crash.
+- A small button beside a property keeps it at the top of the panel.
+- Sizes typed for a family type and the thickness typed for a wall type show in the drawing before you press Apply.
+- Windows installer: you choose whether the program looks for updates. When you install for yourself only, it can also make the command "ddc" available in a terminal.
+- A linked model whose file moved can be located again: its placement, colour and place in saved coordination tests stay. A load can be cancelled.
+- Browser edition: linked models and the update check say that they need the desktop program; a copy now reaches the system clipboard.
+- A dot in a typed file name (Doors 2.1) no longer cuts the name when a schedule, a workbook or an exported copy is saved.
+- Version history, comparison and merge name the kinds of elements in the interface language.
+- Merge: a conflict says what differs in words, with both values in the units of the project; applying runs in the background with progress and Cancel.
+- A file saved in a newer format is refused, with the format it needs, also where it is only the second file: compare, merge, version history, recovery, types from another project, linked schedules. Before, its newer parts could be left out without a word.
+- Locating a moved linked file keeps solved clashes solved.
+- Browser edition: when the browser refuses the clipboard, paste still takes what was copied.
+- Saving a card or a source copy asks before it replaces a file whose full name was not the one typed.
+- In the browser, showing a file in its folder, opening the settings folder and opening a second window say that the desktop program is needed.
+- Applying a merge can be cancelled while it writes, and its progress moves.
+- In the browser, an editor stopped by lack of memory says so instead of leaving a frozen picture.
+- In the browser, what only the desktop program does is greyed with a computer sign, and point clouds, IFC sources and source files are chosen in the page; two fingers pan and zoom sheets, sections and drafting views.
+- The comparison search and report use the shown names of element kinds.
+- AI and MCP: a run can be created with its insulation and fall.
+- In a window that scrolls, the control reached with Tab is brought into view, on small screens and at 200 percent too.
+
+### Groups, copies and pasted elements
+
+- A group with a stair, ramp or floor and its railings can be moved and mirrored as a whole. One stair, ramp or railing of a group is no longer resized alone: edit the group, and all its copies follow.
+- Pasted elements and floor copies no longer repeat door and room numbers that are already in use.
+  A copied floor comes without door numbers: number the doors there again.
+- Pasted elements are built in the phase of the current view and are not marked demolished.
+- A copy of an element of a design option stays in that option; Copy of a whole group makes a new
+  instance of the group.
+- Finishing a group edit leaves the numbers and phases of every instance as they were.
+- One element of a group is no longer moved or deleted alone: the message offers "Edit group".
+- A copied group keeps its profiles, soffits, insulation and drains, and its analytical adjustments and device connections.
+- Cancelling a group edit restores the project as it was before the edit.
+- A paste, copy or array of 200 elements and more shows its progress and can be cancelled; it stays one undo step.
+- Doors and windows distributed while their group is edited belong to the group in every instance; beside a closed group a message says that they are loose elements.
+- Match properties asks for a new sample when the first one was deleted.
+- A wall divided or split keeps its strip footing under both parts.
+
+## 2.1.5 (2027-01-01)
 
 ### What changes in existing projects
 
@@ -25,6 +549,7 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 - Windows at corners of walls: a window reaching past the end of its wall at a corner could be taken off the schedule volume with more than it really cuts; the volume of such walls can get slightly larger, also in existing projects.
 - Stairs and railings: flights now meet a landing thinner than one riser, so the volume of such stairs grows by 4 to 5 %; stringers reach the landing; closed railings and railings that step up at a landing no longer count one post twice.
 - Floors: two openings that touch in one corner are now both cut, so area and volume of such floors get smaller. Roofs with equal slopes over T and U plans have no doubled faces inside. Three or more beams meeting without a column no longer stand in each other, so their volumes change a little.
+- A hipped roof with different slopes whose ridge almost vanishes now gives a closed body.
 - Curtain wall figures change as soon as an old project is opened; beam figures change only after the recompute. Values set by hand stay.
 - Family rules: a value that breaks a rule of its family is now refused with the reason; before, it was stored.
 - A project upgraded by 2.1.5 no longer opens in 2.1.4 and older; those versions say so and leave the file unchanged. 2.1.5 keeps the previous version of the file as a backup when it upgrades it.

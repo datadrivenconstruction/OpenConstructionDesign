@@ -13,7 +13,7 @@
  "versions.list_failed": "Không đọc được các phiên bản: {e}",
  "versions.newest": "{time} (mới nhất)",
  "versions.no_elements": "không có phần tử",
- "versions.not_found": "Phiên bản này không còn được lưu",
+ "versions.not_found": "Phiên bản này không còn được lưu. Hãy chọn phiên bản khác.",
  "versions.pair": "{newer} so với {older}",
  "versions.reading": "Đang đọc các phiên bản đã lưu…",
  "versions.restore": "Khôi phục",

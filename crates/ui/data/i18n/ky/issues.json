@@ -53,7 +53,7 @@
  "issues.issue.created": "Маселе түзүлдү: {title}",
  "issues.issue.open": "Ачуу",
  "issues.issue.exists": "Бул маселе мурунтан эле №{id} катары катталган.",
- "issues.issue.elems_gone": "Байланышкан элементтердин бири да бул моделде жок.",
+ "issues.issue.elems_gone": "Байланышкан элементтердин бири да бул моделде жок. Бул туура долбоор экенин текшериңиз.",
  "issues.bcf.import_title": "BCF импорттоо",
  "issues.bcf.export_title": "BCF экспорттоо",
  "issues.bcf.imported": "{n} маселе импортталды ({created} жаңы, {updated} жаңыртылган). Табылган элементтер: {matched}, табылган жок: {unmatched}.",

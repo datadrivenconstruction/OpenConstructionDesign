@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "بهترین مصالحه",
  "ai.cmp.show": "نمایش",
  "ai.cmp.apply": "اعمال",
- "ai.cmp.apply_unavailable": "این گزینه هنوز قابل اعمال نیست",
+ "ai.cmp.apply_unavailable": "این گزینه هنوز قابل اعمال نیست. گزینهٔ تازه‌ای بخواهید.",
  "ai.tab.options": "گزینه‌ها",
  "ai.cmp.discard": "کنار گذاشتن",
  "ai.cmp.rejected": "کنار گذاشته شده",

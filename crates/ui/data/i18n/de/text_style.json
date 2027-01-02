@@ -11,5 +11,6 @@
  "text_style.bad_number": "Zahl von {min} bis {max} eingeben",
  "text_style.tip.next_ring": "Diese Kontur schließen und in derselben Fläche eine weitere beginnen",
  "text_style.tip.edit_text": "Text direkt bearbeiten",
- "text_style.tip.add_leader": "Dieser Beschriftung eine Hinweislinie hinzufügen"
+ "text_style.tip.add_leader": "Dieser Beschriftung eine Hinweislinie hinzufügen",
+ "text_style.tip.drop_leader": "Eine Hinweislinie dieser Beschriftung entfernen"
 }

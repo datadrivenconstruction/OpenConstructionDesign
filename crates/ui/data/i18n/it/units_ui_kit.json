@@ -1,5 +1,7 @@
 {
  "units.err.parse": "Non è una lunghezza: il valore precedente è mantenuto. Inserisci un numero con unità facoltativa, ad esempio 2500 o 8'-2\"",
+ "units.err.tiny": "{v} è molto poco. Se è quello che vuoi, scrivi l'unità dopo il numero ({a} o {b})",
+ "units.err.two_readings": "Si può leggere in due modi: punto {a} o lunghezza {b}. Scrivi ; tra le coordinate",
  "ui.scale.set": "Scala interfaccia: {pct}%",
  "cmd.ui.scale_up": "Aumenta scala interfaccia",
  "cmd.ui.scale_down": "Riduci scala interfaccia"

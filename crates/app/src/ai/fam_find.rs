@@ -83,6 +83,67 @@ fn same(a: &str, b: &str) -> bool {
     ddc_ai::names::same(a, b)
 }
 
+/// The units, fittings and supports a designed plant is made of: a boiler or a strainer is
+/// found and placed by hand too, at the sizes of these plants.
+fn plant_families() -> &'static [(Family, String)] {
+    static P: std::sync::OnceLock<Vec<(Family, String)>> = std::sync::OnceLock::new();
+    P.get_or_init(|| {
+        let briefs = [
+            json!({"kind": "boiler_house", "duty_kw": 250, "units": 2}),
+            json!({"kind": "boiler_house", "duty_kw": 2000, "units": 2}),
+            json!({"kind": "pumping_station", "flow_m3h": 60}),
+            json!({"kind": "water_treatment", "flow_m3h": 40}),
+        ];
+        let mut out: Vec<(Family, String)> = vec![];
+        for text in (2..=8).map(header) {
+            if let Ok(f) = Family::parse(&text) {
+                out.push((f, text));
+            }
+        }
+        for made in briefs.iter().filter_map(|b| ddc_gen::plant::design(b).ok()) {
+            for k in made.kit.families {
+                if let Ok(f) = Family::parse(&k.text) {
+                    if !out.iter().any(|o| o.0.name == f.name) {
+                        out.push((f, k.text));
+                    }
+                }
+            }
+        }
+        out
+    })
+}
+
+/// A distribution header with `n` outlets; their spacing and the sizes are the type's.
+fn header(n: usize) -> String {
+    let mut s = format!(
+        "family Distribution Header {n} outlets\ncategory equipment\n\
+         param Spacing length type 250mm\nparam Diameter length type 150mm\n\
+         param Outlet length type 50mm\nparam Stub length type 120mm\n\
+         param Length length type = Spacing * {}\n\
+         extrude Body circle(0, 0, Diameter / 2) z(0, Length) dir(x)\n\
+         extrude Branch circle(Spacing, 0, Outlet / 2) z(0, Diameter / 2 + Stub) array({n}, Spacing, 0, 0)\n\
+         symbol rect(0, -Diameter / 2, Length, Diameter / 2)\n\
+         connector In pipe at(0, 0, 0) dir(-1, 0, 0) size(Diameter)\n",
+        n + 1
+    );
+    for k in 1..=n {
+        s.push_str(&format!("connector Out{k} pipe at(Spacing * {k}, 0, Diameter / 2 + Stub) dir(0, 0, 1) size(Outlet)\n"));
+    }
+    s.push_str("type \"DN150 x 50\" Diameter=150mm, Outlet=50mm\ntype \"DN200 x 80\" Diameter=200mm, Outlet=80mm, Spacing=300mm\n");
+    s
+}
+
+/// `known` and the plant's own parts, for a search and for a type made by a family's name.
+pub fn catalog(m: &Model, user: Option<&Path>) -> Vec<Known> {
+    let mut out = known(m, user);
+    for (f, def) in plant_families() {
+        if !out.iter().any(|k| same(&k.fam.name, &f.name)) {
+            out.push(Known { fam: f.clone(), source: Source::Builtin, def: def.clone(), types: vec![] });
+        }
+    }
+    out
+}
+
 fn fold(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.to_lowercase().chars() {
@@ -93,6 +154,8 @@ fn fold(s: &str) -> String {
             'ü' => out.push('u'),
             'ß' => out.push_str("ss"),
             c if c.is_alphanumeric() => out.push(c),
+            // vowel signs and tone marks of Indic and Thai words are part of the word
+            '\u{900}'..='\u{963}' | '\u{980}'..='\u{9FF}' | '\u{E00}'..='\u{E4E}' | '\u{200C}' => out.push(c),
             _ => out.push(' '),
         }
     }
@@ -305,7 +368,7 @@ fn unit(k: Kind) -> &'static str {
 }
 
 /// "Width 1.4 m [0.6..2.4]": the value the family starts from and its allowed range.
-fn param_row(f: &Family, p: &Param) -> String {
+pub(super) fn param_row(f: &Family, p: &Param) -> String {
     let def = match &p.default {
         Value::Num(x) => fmt::num(*x).to_string(),
         Value::Text(t) => t.clone(),
@@ -339,7 +402,7 @@ pub fn row(k: &Known) -> J {
 
 pub fn family_find(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let query = a["query"].as_str().unwrap_or_default();
-    let all = known(&c.ed.model, complib::user_dir().as_deref());
+    let all = catalog(&c.ed.model, complib::user_dir().as_deref());
     let found = rank(all, query, a["category"].as_str(), a["host"].as_str());
     let rows: Vec<J> = found.iter().map(row).collect();
     let next = if rows.is_empty() {
@@ -455,6 +518,20 @@ pub fn to_keep(made: Vec<String>, user: Option<&Path>) -> Vec<String> {
         have.extend(mine.into_iter().map(|e| e.0.name.to_lowercase()));
     }
     made.into_iter().filter(|n| have.insert(n.to_lowercase())).collect()
+}
+
+#[cfg(test)]
+mod header_tests {
+    use super::*;
+
+    #[test]
+    fn a_header_has_as_many_connectors_as_its_outlets() {
+        for n in [2, 5, 8] {
+            let f = Family::parse(&header(n)).unwrap();
+            assert_eq!(f.connectors.len(), n + 1);
+            f.resolve(&[("Spacing".into(), Value::Num(0.4))], &[]).unwrap();
+        }
+    }
 }
 
 #[cfg(test)]

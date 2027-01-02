@@ -1,5 +1,7 @@
 {
  "units.err.parse": "Geen lengte: de oude waarde blijft behouden. Voer een getal in met optionele eenheid, bijvoorbeeld 2500 of 8'-2\"",
+ "units.err.tiny": "{v} is erg klein. Als u dit bedoelt, schrijf dan de eenheid achter het getal ({a} of {b})",
+ "units.err.two_readings": "Kan op twee manieren worden gelezen: punt {a} of lengte {b}. Typ ; tussen de coördinaten",
  "ui.scale.set": "Interfaceschaal: {pct}%",
  "cmd.ui.scale_up": "Interfaceschaal vergroten",
  "cmd.ui.scale_down": "Interfaceschaal verkleinen"

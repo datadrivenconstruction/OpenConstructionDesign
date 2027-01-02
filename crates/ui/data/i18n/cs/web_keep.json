@@ -1,10 +1,16 @@
 {
  "web_keep.title": "Vaše práce je stále zde",
- "web_keep.body": "Tento prohlížeč uchoval vaši neuloženou práci z {time}. Zůstala v tomto počítači a nikam nebyla odeslána.",
+ "web_keep.body": "Tento prohlížeč uchoval vaši práci z {time}. Zůstala v tomto počítači a nikam nebyla odeslána. Pokud ji už máte v souboru, zvolte „{discard}“ a znovu se nabízet nebude.",
  "web_keep.open": "Otevřít",
  "web_keep.discard": "Zahodit",
  "web_keep.full": "V prohlížeči není místo pro kopii vaší práce. Uložte soubor.",
  "web_keep.refused": "Tento prohlížeč neuchovává kopii vaší práce (soukromé okno nebo blokované úložiště). Uložte soubor.",
  "web_keep.damaged": "Uchovanou kopii se nepodařilo otevřít.",
- "web_keep.newer": "Tuto kopii zapsala novější verze a zůstává uložená. Otevřete ji po opětovném načtení stránky."
+ "web_keep.damaged_next": "Uchovanou kopii se nepodařilo otevřít. Otevřete dříve uloženou kopii.",
+ "web_keep.newer": "Tuto kopii zapsala novější verze a zůstává uložená. Otevřete ji po opětovném načtení stránky.",
+ "web_keep.raw": "Kopie z {time} je poškozená. Pokud si ji chcete ponechat, stáhněte ji.",
+ "web_keep.sure": "Smazat tuto kopii natrvalo? Nelze ji vrátit.",
+ "web_keep.gone": "Prohlížeč byl plný. Aby se uvolnilo místo, byly odstraněny kopie již stažené práce: {time}.",
+ "web_keep.aged": "Kopii z {time} zapsala novější verze a je starší než 30 dní. Otevřete ji po opětovném načtení stránky, nebo ji stáhněte.",
+ "web_keep.limit": "Pokud ji tu necháte, za dalších 30 dní se smaže."
 }

@@ -514,41 +514,6 @@ pub(super) struct Units {
     temperature: f64,
 }
 
-fn factor(f: &StepFile, id: u32, depth: u8) -> f64 {
-    let a = f.args(id);
-    let prefix = |p: Option<&str>| match p {
-        Some("GIGA") => 1e9,
-        Some("MEGA") => 1e6,
-        Some("KILO") => 1e3,
-        Some("HECTO") => 1e2,
-        Some("DECA") => 1e1,
-        Some("DECI") => 1e-1,
-        Some("CENTI") => 1e-2,
-        Some("MILLI") => 1e-3,
-        _ => 1.0,
-    };
-    if depth > 4 {
-        return 1.0;
-    }
-    match f.type_of(id) {
-        Some("IFCSIUNIT") => prefix(a.get(2).and_then(Value::as_enum)),
-        Some(t) if t.starts_with("IFCCONVERSIONBASEDUNIT") => {
-            let Some(m) = a.get(3).and_then(Value::as_ref) else { return 1.0 };
-            let v = f.args(m).first().and_then(Value::as_f64).unwrap_or(1.0);
-            v * f.args(m).get(1).and_then(Value::as_ref).map_or(1.0, |u| factor(f, u, depth + 1))
-        }
-        Some("IFCDERIVEDUNIT") => refs_of(a.first())
-            .into_iter()
-            .map(|e| {
-                let el = f.args(e);
-                let exp = el.get(1).and_then(Value::as_f64).unwrap_or(1.0);
-                el.first().and_then(Value::as_ref).map_or(1.0, |u| factor(f, u, depth + 1).powf(exp))
-            })
-            .product(),
-        _ => 1.0,
-    }
-}
-
 pub(super) fn units(f: &StepFile, length: f64) -> Units {
     let mut declared: HashMap<String, f64> = HashMap::new();
     let assign = f.iter().find(|x| x.1 == "IFCUNITASSIGNMENT").map(|x| x.0);
@@ -556,7 +521,7 @@ pub(super) fn units(f: &StepFile, length: f64) -> Units {
         let a = f.args(u);
         // the unit type is the second argument of SI, converted and derived units alike
         if let Some(t) = a.get(1).and_then(Value::as_enum) {
-            declared.insert(t.to_string(), factor(f, u, 0));
+            declared.insert(t.to_string(), super::props::linear(f, u, 0).map_or(1.0, |u| u.0));
         }
     }
     let of = |k: &str, d: f64| declared.get(k).copied().unwrap_or(d);

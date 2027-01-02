@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Yuqoridagi {name} sathigacha o'lchanadi.",
  "level_props.level.plan_sheet": "Reja varag'ini yaratish",
  "level_props.level.plan_sheet_tip": "Yangi qavat rejasini alohida varaqqa joylaydi. Bir marta bekor qilish ikkalasini ham olib tashlaydi.",
+ "level_props.level.copy": "{name} ustidagi hamma narsani nusxalash",
  "level_props.sheets.pick": "Kamida bitta qavatni tanlang"
 }

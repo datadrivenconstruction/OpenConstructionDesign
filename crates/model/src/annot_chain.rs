@@ -6,7 +6,7 @@
 use ddc_geom::{dim, v2, V2};
 use rusqlite::Connection;
 
-use super::tags::{exterior_face, replace_linear};
+use super::tags::{exterior_face, replace_linear, Fronts};
 use super::{Ctx, DimKind, DimRef, DimSpec, W};
 use crate::{Error, Model};
 
@@ -154,8 +154,8 @@ impl Run {
                 refs: vec![pts[i].0, pts[j].0, self.base],
                 dir: (self.dir.x, self.dir.y),
                 side: self.side,
-                offset: 0.7 + 0.6 * f64::from(self.tier),
-                tier: -1,
+                offset: 0.0,
+                tier: self.tier,
                 auto: false,
             });
         }
@@ -166,6 +166,7 @@ impl Run {
 
 fn run_specs(
     cx: &mut Ctx,
+    fronts: &mut Fronts,
     level: i64,
     run: &mut [Seg],
     grids: &[i64],
@@ -177,7 +178,7 @@ fn run_specs(
     // the exterior side is decided by the majority of walls: a wall in the middle of an interior row may have none
     let mut vote = 0i32;
     for s in run.iter() {
-        let f = exterior_face(cx, level, s.id)?;
+        let f = exterior_face(cx, fronts, level, s.id)?;
         let w = cx.wall(s.id)?.expect("wall cached");
         let left = w.face(f) >= w.face(1 - f);
         vote += if left == (s.dir().dot(dir) > 0.0) {
@@ -221,6 +222,7 @@ fn run_specs(
             let r = DimRef::GridAt {
                 grid: g,
                 wall: s.id,
+                side: 0,
             };
             if let Some((_, t, _)) = cx.point(&r)? {
                 if t > -1e-6 && t < len + 1e-6 {
@@ -271,8 +273,9 @@ fn chain_specs(db: &Connection, level: i64, walls: &[i64]) -> Result<Vec<DimSpec
         v
     };
     let mut out = vec![];
+    let mut fronts = Fronts::default();
     for mut run in runs(&mut cx, level, walls)? {
-        run_specs(&mut cx, level, &mut run, &grids, &mut out)?;
+        run_specs(&mut cx, &mut fronts, level, &mut run, &grids, &mut out)?;
     }
     Ok(out)
 }

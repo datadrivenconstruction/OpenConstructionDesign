@@ -18,5 +18,7 @@
  "requant.recalc": "Beregn på nytt",
  "requant.moved": "Flyttede elementer: {n}",
  "requant.old.curtain": "Gardinvegger viser allerede de nye tallene; “Beregn på nytt” viser hva som er endret.",
+ "requant.old.steel": "Stålelementer viser allerede vektene fra profiltabellene.",
+ "requant.old.steel_kept": "Stålvektene ble ikke beregnet på nytt og er fortsatt fra den eldre versjonen.",
  "requant.totals": "Summer før og etter"
 }

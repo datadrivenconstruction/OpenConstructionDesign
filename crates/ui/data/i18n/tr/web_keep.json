@@ -1,10 +1,16 @@
 {
  "web_keep.title": "Çalışmanız hâlâ burada",
- "web_keep.body": "Bu tarayıcı, saat {time} tarihli kaydedilmemiş çalışmanızı sakladı. Bu bilgisayarda kaldı ve hiçbir yere gönderilmedi.",
+ "web_keep.body": "Bu tarayıcı, {time} tarihli çalışmanızı sakladı. Bu bilgisayarda kaldı ve hiçbir yere gönderilmedi. Çalışma zaten bir dosyada varsa \"{discard}\" seçeneğini seçin; bir daha önerilmez.",
  "web_keep.open": "Aç",
  "web_keep.discard": "Sil",
  "web_keep.full": "Tarayıcıda çalışmanızın kopyası için yer yok. Dosyayı kaydedin.",
  "web_keep.refused": "Bu tarayıcı çalışmanızın kopyasını saklamıyor (gizli pencere veya engellenmiş depolama). Dosyayı kaydedin.",
  "web_keep.damaged": "Saklanan kopya açılamadı.",
- "web_keep.newer": "Bu kopyayı daha yeni bir sürüm yazdı ve kopya saklanıyor. Açmak için sayfayı yeniden yükleyin."
+ "web_keep.damaged_next": "Saklanan kopya açılamadı. Daha önce kaydedilmiş bir kopyayı açın.",
+ "web_keep.newer": "Bu kopyayı daha yeni bir sürüm yazdı ve kopya saklanıyor. Açmak için sayfayı yeniden yükleyin.",
+ "web_keep.raw": "{time} kopyası hasarlı. Saklamak istiyorsanız indirin.",
+ "web_keep.sure": "Bu kopya kalıcı olarak silinsin mi? Geri getirilemez.",
+ "web_keep.gone": "Tarayıcı doluydu. Yer açmak için daha önce indirdiğiniz çalışmaların kopyaları kaldırıldı: {time}.",
+ "web_keep.aged": "{time} kopyasını daha yeni bir sürüm yazdı ve kopya 30 günden eski. Açmak için sayfayı yeniden yükleyin ya da kopyayı indirin.",
+ "web_keep.limit": "Burada bırakırsanız 30 gün daha sonra silinir."
 }

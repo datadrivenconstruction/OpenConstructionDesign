@@ -6,5 +6,7 @@
  "ribbon.types.none": "本项目尚无类型",
  "ribbon.types.wall": "墙类型",
  "ribbon.types.window": "窗类型",
- "ribbon.unpin": "从快速访问工具栏移除"
+ "ribbon.unpin": "从快速访问工具栏移除",
+ "ribbon.types.no_size": "类型 {name} 还没有尺寸：新构件采用 {size}",
+ "ribbon.types.gone": "类型 {name} 已不在项目中：工具现在使用 {other}"
 }

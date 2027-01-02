@@ -9,6 +9,7 @@ use rusqlite::Connection;
 
 use super::*;
 use crate::schema::{MIN_READER, VERSION};
+use crate::{LayerSpec, WallSpec};
 
 fn dir(tag: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("ddc-compat-{tag}-{}", std::process::id()));
@@ -449,6 +450,116 @@ fn a_newer_file_that_allows_this_build_opens_and_keeps_what_it_does_not_know() {
     // a copy for an earlier release is refused: this build cannot judge the newer tables
     let m = Model::open(out.to_str().unwrap()).unwrap();
     assert!(matches!(m.save_for_release(d.join("no.ddc"), "1.7"), Err(Error::NewerVersion { .. })));
+}
+
+/// `r` is the refusal of a file of format VERSION + 1, and `file` is as it was.
+fn refused<T>(r: Result<T, Error>, file: &Path, before: &[u8]) {
+    match r.err() {
+        Some(Error::NewerVersion { found, supported }) => assert_eq!((found, supported), (VERSION + 1, VERSION)),
+        e => panic!("not refused: {e:?}"),
+    }
+    assert_eq!(std::fs::read(file).unwrap(), before, "the refused file is not changed");
+}
+
+fn plain_file(d: &Path) -> PathBuf {
+    let p = d.join("plain.ddc");
+    Model::open(p.to_str().unwrap()).unwrap().add_level("Ground", 0.0).unwrap();
+    p
+}
+
+#[test]
+fn a_newer_file_is_not_compared() {
+    let d = dir("cmpnew");
+    let (new, old) = (newer_file(&d, VERSION, VERSION + 1), plain_file(&d));
+    let bytes = std::fs::read(&new).unwrap();
+    refused(crate::prepare_compare(&new, &d.join("a")), &new, &bytes);
+    assert!(!d.join("a").join("other.ddc").exists(), "nothing was copied");
+    refused(crate::compare_versions(&new, &old, &d.join("b")), &new, &bytes);
+    refused(crate::compare_versions(&old, &new, &d.join("c")), &new, &bytes);
+    refused(crate::versions::qty::compare_quantities(&new, &old, &d.join("d")), &new, &bytes);
+    refused(crate::versions::qty::compare_quantities(&old, &new, &d.join("e")), &new, &bytes);
+}
+
+#[test]
+fn a_newer_file_is_not_merged() {
+    let d = dir("mrgnew");
+    let new = newer_file(&d, VERSION, VERSION + 1);
+    let bytes = std::fs::read(&new).unwrap();
+    let line = Model::open(":memory:").unwrap().merge_lineage().unwrap();
+    let e = crate::merge::prepare_merge(&line, &new, &d.join("w")).err().expect("refused");
+    assert!(
+        matches!(e, crate::merge::MergeError::Newer { found, supported } if (found, supported) == (VERSION + 1, VERSION)),
+        "{e}"
+    );
+    assert!(!d.join("w").join("their.ddc").exists(), "nothing was copied");
+    assert_eq!(std::fs::read(&new).unwrap(), bytes);
+}
+
+#[test]
+fn a_newer_recovery_copy_is_neither_compared_nor_restored() {
+    let d = dir("recnew");
+    let new = newer_file(&d, VERSION, VERSION + 1);
+    let bytes = std::fs::read(&new).unwrap();
+    let m = Model::open(":memory:").unwrap();
+    refused(m.compare_snapshot(&new), &new, &bytes);
+    refused(Model::open_snapshot(&new, &d.join("w.ddc")), &new, &bytes);
+    assert!(!d.join("w.ddc").exists());
+}
+
+#[test]
+fn types_are_not_copied_from_a_newer_file() {
+    let d = dir("typnew");
+    let new = newer_file(&d, VERSION, VERSION + 1);
+    let bytes = std::fs::read(&new).unwrap();
+    refused(crate::read_type_pack(&new), &new, &bytes);
+}
+
+#[test]
+fn a_newer_version_is_neither_restored_nor_branched() {
+    use crate::versions::{branch, list, record, restore, Keep};
+    let d = dir("vernew");
+    let p = plain_file(&d);
+    let v = record(&p, 1_800_000_000_000, &Keep::default()).unwrap().added.unwrap().path;
+    raw(&v)
+        .execute_batch(&format!(
+            "INSERT OR REPLACE INTO meta(key, value) VALUES
+             ('schema_version', {0}), ('min_reader', {VERSION}), ('min_reader_for', {0})",
+            VERSION + 1
+        ))
+        .unwrap();
+    let (bytes, own) = (std::fs::read(&v).unwrap(), std::fs::read(&p).unwrap());
+    refused(restore(&p, &v, 1_800_000_060_000, &Keep::default()), &v, &bytes);
+    assert_eq!(std::fs::read(&p).unwrap(), own, "the project is as it was");
+    assert_eq!(list(&p).unwrap().len(), 1, "a refusal keeps no version");
+    let target = d.join("branch.ddc");
+    refused(branch(&p, &v, &target), &v, &bytes);
+    assert!(!target.exists());
+}
+
+#[test]
+fn a_newer_clipboard_text_names_the_format_it_needs() {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("Ground", 0.0).unwrap();
+    let t = m.add_wall_type("W", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+    let w = m
+        .add_wall(&WallSpec {
+            a: (0.0, 0.0),
+            b: (5.0, 0.0),
+            level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: t,
+            offset0: None,
+        })
+        .unwrap();
+    let mut clip = m.clip_copy(&[("wall", w)]).unwrap();
+    assert!(crate::Clip::parse(&clip.to_text()).is_ok());
+    clip.schema = VERSION + 1;
+    let e = crate::Clip::parse(&clip.to_text()).unwrap_err();
+    assert!(
+        matches!(e, Error::NewerVersion { found, supported } if (found, supported) == (VERSION + 1, VERSION)),
+        "{e}"
+    );
 }
 
 #[test]

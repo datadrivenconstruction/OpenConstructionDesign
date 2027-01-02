@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Die Umrisse zeigen die neuen Schichten. Anschlüsse, Räume und Mengen folgen, sobald die Änderung bestätigt ist.",
+ "type_layers.draft_limit": "Vorschau: {n} von {of} Elementen",
  "type_layers.layer.insert": "Schicht darunter einfügen",
  "type_layers.layer.delete": "Schicht löschen",
  "type_layers.layer.delete_last": "Ein Typ braucht mindestens eine Schicht",

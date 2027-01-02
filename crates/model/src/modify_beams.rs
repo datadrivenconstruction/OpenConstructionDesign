@@ -16,11 +16,13 @@ enum On {
 
 /// A beam outside the move with an end, or both, on something that moves.
 pub(super) struct Carried {
-    beam: i64,
+    pub(super) beam: i64,
     ends: [Option<On>; 2],
     a: P,
     b: P,
     arc: bool,
+    /// Pinned: it stays, and is named when it would have moved.
+    held: bool,
 }
 
 struct WallBody {
@@ -51,7 +53,7 @@ fn wall_body(db: &Connection, id: i64) -> Result<Option<WallBody>, Error> {
 }
 
 /// Beams carried by the columns and straight walls of `ts`, read before the move. Beams that
-/// move themselves and pinned ones are left out.
+/// move themselves are left out.
 pub(super) fn carried(db: &Connection, ts: &[Target]) -> Result<Vec<Carried>, Error> {
     if !ts.iter().any(|t| matches!(t, Target::Column(_) | Target::Wall(_))) {
         return Ok(vec![]);
@@ -94,8 +96,8 @@ pub(super) fn carried(db: &Connection, ts: &[Target]) -> Result<Vec<Carried>, Er
         }
         let (a, b) = ((l.a.x, l.a.y), (l.b.x, l.b.y));
         let ends = [on(a, l.a.z, l.depth), on(b, l.b.z, l.depth)];
-        if ends.iter().any(Option::is_some) && !pinned(db, "beam", l.id)? {
-            out.push(Carried { beam: l.id, ends, a, b, arc: l.arc });
+        if ends.iter().any(Option::is_some) {
+            out.push(Carried { beam: l.id, ends, a, b, arc: l.arc, held: pinned(db, "beam", l.id)? || crate::group_guard::held("beam", l.id) });
         }
     }
     Ok(out)
@@ -122,29 +124,49 @@ fn end_at(on: On, p: P, q: P, arc: bool, v: P) -> P {
 /// Sine of 15 degrees.
 const SHALLOW: f64 = 0.2588;
 
-/// Puts the carried ends in their new place after a move by `v`; heights stay. A beam left
-/// without length refuses the move.
-pub(super) fn follow(db: &Connection, s: &mut Snapshots, carried: &[Carried], v: P) -> Result<(), Error> {
-    for c in carried {
-        let e = match c.ends {
-            [Some(_), Some(_)] => [add(c.a, v), add(c.b, v)],
-            [Some(on), None] => [end_at(on, c.a, c.b, c.arc, v), c.b],
-            [None, Some(on)] => [c.a, end_at(on, c.b, c.a, c.arc, v)],
-            [None, None] => continue,
+impl Carried {
+    /// Where a move by `v` takes the ends; `None`: they stay.
+    fn moved(&self, v: P) -> Option<[P; 2]> {
+        let e = match self.ends {
+            [Some(_), Some(_)] => [add(self.a, v), add(self.b, v)],
+            [Some(on), None] => [end_at(on, self.a, self.b, self.arc, v), self.b],
+            [None, Some(on)] => [self.a, end_at(on, self.b, self.a, self.arc, v)],
+            [None, None] => return None,
         };
-        let was = sub(c.b, c.a);
-        let now = sub(e[1], e[0]);
+        (len(sub(e[0], self.a)) + len(sub(e[1], self.b)) > 1e-9).then_some(e)
+    }
+
+    /// The ends after a move by `v`; `None`: they stay, as those of a pinned beam do. A beam left
+    /// without length refuses the move.
+    fn ends_after(&self, v: P) -> Result<Option<[P; 2]>, Error> {
+        let Some(e) = self.moved(v).filter(|_| !self.held) else { return Ok(None) };
+        let (was, now) = (sub(self.b, self.a), sub(e[1], e[0]));
         if len(now) < 1e-3 || dot(now, was) <= 0.0 {
-            return Err(Error::Invalid(format!("beam {}: the move would leave it without length", c.beam)));
+            return Err(Error::Invalid(format!("beam {}: the move would leave it without length", self.beam)));
         }
-        if len(sub(e[0], c.a)) + len(sub(e[1], c.b)) < 1e-12 {
-            continue;
-        }
+        Ok(Some(e))
+    }
+}
+
+/// Puts the carried ends in their new place after a move by `v`; heights stay. Returns the pinned
+/// beams that stayed behind.
+pub(super) fn follow(db: &Connection, s: &mut Snapshots, carried: &[Carried], v: P) -> Result<Vec<i64>, Error> {
+    for c in carried {
+        let Some(e) = c.ends_after(v)? else { continue };
         save(db, s, Target::Beam(c.beam))?;
         db.execute(
             "UPDATE beam SET ax=?2,ay=?3,bx=?4,by=?5 WHERE id=?1",
             params![c.beam, e[0].0, e[0].1, e[1].0, e[1].1],
         )?;
     }
-    Ok(())
+    Ok(carried.iter().filter(|c| c.held && c.moved(v).is_some()).map(|c| c.beam).collect())
+}
+
+/// What [`follow`] would write, for the preview: (beam, ends now, ends after).
+pub(super) fn follow_ends_of(carried: &[Carried], v: P) -> Result<Vec<(i64, [P; 2], [P; 2])>, Error> {
+    let mut out = vec![];
+    for c in carried {
+        out.extend(c.ends_after(v)?.map(|e| (c.beam, [c.a, c.b], e)));
+    }
+    Ok(out)
 }

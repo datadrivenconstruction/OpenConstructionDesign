@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "개구부나 직접 그린 상단이 들어가지 않아 이동하지 않음: {walls}",
  "boundary_link.follow.columns": "바닥과 함께 이동한 기둥: {n}",
  "boundary_link.follow.columns_kept": "기둥 높이가 남지 않아 이동하지 않음: {columns}",
- "boundary_link.follow.blocked": "바닥 {slab}이(가) 벽 {wall}을(를) 따를 수 없음: 외곽선이 잘못됩니다"
+ "boundary_link.follow.blocked": "바닥 {slab}이(가) 벽 {wall}을(를) 따를 수 없음: 외곽선이 잘못됩니다",
+ "boundary_link.follow.grouped": "그룹의 일부라서 이동하지 않음: {items}"
 }

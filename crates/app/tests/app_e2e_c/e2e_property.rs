@@ -1150,24 +1150,25 @@ fn quantity_problems(m: &Model) -> Vec<String> {
 
 const ABOVE_TOP: &str = "opening above wall top";
 
-/// Openings whose head rises above the lowest top of their straight profiled wall across the
-/// opening: the model allows them (only the part under the top is cut) and must report each one.
+/// Openings whose head rises above the lowest top of their profiled wall across the hole: the
+/// model allows them (only the part under the top is cut) and must report each one.
 fn openings_above_top(m: &Model) -> std::collections::BTreeSet<i64> {
     let Ok(mut st) = m.sql().prepare(
-        "SELECT o.id, o.along, o.width, o.sill, o.height, w.top_profile FROM opening o \
-         JOIN wall w ON w.id = o.wall WHERE w.top_profile IS NOT NULL AND w.bulge = 0",
+        "SELECT o.id, o.along, o.width, o.sill, o.height, w.top_profile, w.id FROM opening o \
+         JOIN wall w ON w.id = o.wall WHERE w.top_profile IS NOT NULL",
     ) else {
         return Default::default();
     };
     let rows = st.query_map([], |r| {
-        Ok((r.get::<_, i64>(0)?, [r.get::<_, f64>(1)?, r.get(2)?, r.get(3)?, r.get(4)?], r.get::<_, String>(5)?))
+        Ok((r.get::<_, i64>(0)?, [r.get::<_, f64>(1)?, r.get(2)?, r.get(3)?, r.get(4)?], r.get::<_, String>(5)?, r.get::<_, i64>(6)?))
     });
     let mut out = std::collections::BTreeSet::new();
-    for (id, [along, width, sill, height], text) in rows.into_iter().flatten().flatten() {
+    for (id, [along, width, sill, height], text, wall) in rows.into_iter().flatten().flatten() {
         let Some(top) = ddc_model::parse_top_profile(&text) else {
             continue;
         };
-        if sill + height > ddc_geom::top::min_height(&top, along, along + width) + 1e-9 {
+        let e = m.opening_margin(wall, width).unwrap_or(0.0);
+        if sill + height > ddc_geom::top::min_height(&top, along - e, along + width + e) + ddc_model::TOP_EPS {
             out.insert(id);
         }
     }
@@ -1688,6 +1689,23 @@ fn an_unreported_opening_above_the_top_fails_the_oracle() {
     assert_eq!(integrity_problems(&[flag(7)], &Default::default()).len(), 1, "a false report passed");
     let other = ("wall".to_string(), 3, "zero length".to_string());
     assert_eq!(integrity_problems(&[flag(7), other], &above).len(), 1);
+}
+
+/// The oracle and the report begin at the same height: not 0.0005 mm above the top, but 0.002 mm.
+#[test]
+fn the_oracle_and_the_report_begin_at_the_same_height() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    fixture(&mut ed).unwrap();
+    let m = &mut ed.model;
+    let sql = "SELECT id, wall, sill + height FROM opening ORDER BY sill + height DESC, id LIMIT 1";
+    let (id, wall, head): (i64, i64, f64) = m.sql().query_row(sql, [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+    let len = m.wall_length(wall).unwrap();
+    for (over, told) in [(0.5e-6, false), (2e-6, true)] {
+        let top = head - over;
+        m.set_wall_top_profile(wall, Some(&[(0.0, top), (len, top)])).unwrap();
+        assert_eq!(openings_above_top(m).contains(&id), told, "oracle, {over}");
+        assert_eq!(m.opening_warnings().unwrap().iter().any(|w| w.id == id), told, "report, {over}");
+    }
 }
 
 #[test]

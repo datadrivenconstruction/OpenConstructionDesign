@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "Řádek {row}: část výkresu {part} neexistuje",
  "dwg_layers.err.value": "{part}: název, barvu nebo tloušťku nelze přečíst",
  "cmd.view.dwg_layers": "Hladiny DWG…",
- "cmd.view.dwg_layers.desc": "Nastaví název hladiny a tloušťku čar pro každou část výkresu DWG."
+ "cmd.view.dwg_layers.desc": "Nastaví název hladiny a tloušťku čar pro každou část výkresu DWG.",
+ "dwg_layers.by_category": "Podle kategorie",
+ "dwg_layers.by_category_note": "Prázdný název ponechá hladinu části výkresu. Šedé výplně si zde ponechají svůj odstín.",
+ "dwg_layers.col.category": "Kategorie",
+ "dwg_layers.band.cut": "{category}, v řezu",
+ "dwg_layers.band.view": "{category}, v pohledu",
+ "dwg_layers.presets": "Hotové tabulky:",
+ "dwg_layers.preset.category": "Podle kategorie",
+ "dwg_layers.preset.weight": "Podle tloušťky čáry",
+ "dwg_layers.links_left": "Propojené modely se do DWG nezapisují ani jako geometrie, ani jako odkazy: {names}"
 }

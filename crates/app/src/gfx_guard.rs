@@ -633,6 +633,7 @@ pub fn loss_message(lang: Lang, log: Option<&Path>, reason: &str) -> (String, St
 /// nothing unsaved needed one; Err: unsaved work and no snapshot.
 pub fn save_for_loss(a: &mut crate::shell::EditorApp) -> Result<Option<PathBuf>, SnapFail> {
     a.autosave.last_path = None;
+    crate::project_ui::commit_typed(a);
     a.crash_flush();
     if let Some(p) = a.autosave.last_path.clone() {
         return Ok(Some(p));

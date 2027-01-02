@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Ścieżka do pliku",
- "dlg.imp.unsupported": "Pliki .{ext} nie mogą być importowane",
+ "dlg.imp.unsupported": "Pliki .{ext} nie mogą być importowane. Obsługiwane: {list}. Zapisz plik w jednym z tych formatów.",
  "dlg.imp.module_missing": "Aby otworzyć pliki {label}, zainstaluj ich moduł",
  "dlg.imp.module_untrusted": "Moduł {label} jest zainstalowany, ale jego podpis nie jest potwierdzony",
  "dlg.imp.ready": "Gotowe",

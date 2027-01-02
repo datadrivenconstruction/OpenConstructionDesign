@@ -17,6 +17,6 @@
  "line_pick.st.on_beam": "لهذا الخط كمرة {id} بالفعل",
  "line_pick.st.no_layer": "طبقات الرسم للخطوط غير معروفة بعد، حاول مرة أخرى",
  "line_pick.st.no_beam_type": "لا يوجد مقطع كمرة في الكتالوج",
- "line_pick.st.reload_warn": "أُنشئت، لكن تعذّر تحديث العرض: {err}",
+ "line_pick.st.reload_warn": "أُنشئت، لكن تعذّر تحديث المنظر: {err}",
  "line_pick.st.failed": "لم تُنشأ: {err}"
 }

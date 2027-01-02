@@ -4,6 +4,7 @@
 //! applying (added / changed / deleted, cell list, errors with addresses like `Sheet!A1`).
 //! Live link: while the window is open the workbook is polled once a second; once it is saved
 //! the preview is rebuilt, no wizard. Unknown columns become parameter suggestions.
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
@@ -172,10 +173,12 @@ pub(crate) fn writable_default() -> PathBuf {
 }
 
 /// The file "Save to..." writes: none on cancel or when the pick is the book itself; `.xlsx`
-/// added when the name has no extension. A taken name is refused by the job, never replaced.
+/// added when the name does not end as a workbook. A taken name is refused by the job, never replaced.
 pub(super) fn elsewhere_target(book: &Path, picked: Option<PathBuf>) -> Option<PathBuf> {
     let p = picked?;
-    let p = if p.extension().is_none() { p.with_extension("xlsx") } else { p };
+    // any other dot is part of the name (Book 2.1, Book v2.b)
+    let book_file = p.extension().is_some_and(|e| ["xlsx", "xlsm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+    let p = if book_file { p } else { crate::mesh_io::with_ext(p, "xlsx") };
     (p != book).then_some(p)
 }
 
@@ -367,7 +370,7 @@ fn apply_begin_with(
             return Err(e);
         }
         // the step is written (and undoable), only the view reload failed
-        ed.status = Some(format!("{} {e}", l(lang, "xlw.applied_not_refreshed")));
+        ed.status = Some(format!("{} {e}", l(lang, "xlw.applied_not_refreshed"), e = e.in_words()));
     }
     // conflicts the user left on the model value stay in the book through the re-export
     let kept = std::mem::take(&mut pv.report.kept);
@@ -1146,7 +1149,7 @@ fn pick(
             {
                 p
             } else {
-                p.with_extension("xlsx")
+                crate::mesh_io::with_ext(p, "xlsx")
             }
         })
     } else {
@@ -1464,10 +1467,10 @@ impl EditorApp {
         let rev = self.ed.content_snap();
         match self.ed.model.db_path() {
             Some(db) => {
-                self.xlsx_job = Some(XlsxJob::start_db(db, path, again, u, locale, rev, opts));
+                self.keep_xlsx_job(XlsxJob::start_db(db, path, again, u, locale, rev, opts));
             }
             None => match XlsxJob::start_for(&self.ed.model, path, again, u, locale, rev, opts) {
-                Ok(job) => self.xlsx_job = Some(job),
+                Ok(job) => self.keep_xlsx_job(job),
                 Err(e) => {
                     self.xlsx_finished(path, again, rev, Outcome::Failed(e));
                 }
@@ -1525,8 +1528,26 @@ impl EditorApp {
         let locale = self.sh.cat.lang.code();
         let rev = self.ed.content_snap();
         match XlsxJob::start_for(&self.ed.model, path, true, u, locale, rev, opts) {
-            Ok(job) => self.xlsx_job = Some(job),
+            Ok(job) => self.keep_xlsx_job(job),
             Err(e) => self.xlsx_finished(path, true, rev, Outcome::Failed(e)),
+        }
+    }
+
+    fn keep_xlsx_job(&mut self, mut job: XlsxJob) {
+        job.of = Some(self.ed.project_id());
+        self.xlsx_job = Some(job);
+    }
+
+    /// An export of another project than the open one is stopped: its result would write the
+    /// book's link into this one.
+    pub(crate) fn xlsx_project_changed(&mut self) {
+        let now = self.ed.project_id();
+        if self.xlsx_job.as_ref().and_then(|j| j.of).is_none_or(|of| of == now) {
+            return;
+        }
+        if let Some(job) = self.xlsx_job.take() {
+            job.cancel();
+            crate::export_job::say_stale(self);
         }
     }
 
@@ -1629,7 +1650,7 @@ impl EditorApp {
         let locale = self.sh.cat.lang.code();
         let rev = self.ed.content_snap();
         let job = XlsxJob::start_for(&self.ed.model, path, true, u, locale, rev, opts)?;
-        self.xlsx_job = Some(job);
+        self.keep_xlsx_job(job);
         Ok(())
     }
 
@@ -1761,6 +1782,7 @@ impl EditorApp {
     /// Progress window of a running export and the «no linked book» offer.
     pub(super) fn xlsx_job_ui(&mut self, ctx: &egui::Context) {
         let lang = self.xlang();
+        self.xlsx_project_changed();
         if let Some(job) = &self.xlsx_job {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
             if let Some(o) = job.poll() {
@@ -5757,5 +5779,39 @@ mod tests {
         let quiet = body.matches("Button::quiet(").count();
         assert_eq!(quiet, 2, "error row helper, show-in-folder");
         assert!(body.contains("widgets::segmented(") && body.contains("widgets::checkbox("));
+    }
+}
+
+#[cfg(test)]
+mod dotted_name_tests {
+    #[test]
+    fn a_number_after_a_dot_is_part_of_the_workbook_name() {
+        let got = super::elsewhere_target(std::path::Path::new("Book.xlsx"), Some("Book 2.1".into()));
+        assert_eq!(got, Some("Book 2.1.xlsx".into()));
+        let got = super::elsewhere_target(std::path::Path::new("Book.xlsx"), Some("Book v2.b".into()));
+        assert_eq!(got, Some("Book v2.b.xlsx".into()));
+    }
+}
+
+#[cfg(test)]
+mod project_job_tests {
+    use super::*;
+
+    #[test]
+    fn an_export_started_in_another_project_leaves_this_one_unchanged() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut a = crate::shell::EditorApp::new(ed, None, "test".into());
+        let book = std::env::temp_dir().join(format!("ddc-xlsx-of-a-{}.xlsx", std::process::id()));
+        forget_link();
+        a.xlsx_run(&book, false, None);
+        assert!(a.xlsx_job.is_some(), "the export runs as a job");
+        a.ed.replace_model(ddc_model::Model::open(":memory:").unwrap()).unwrap();
+        let before = (a.ed.model.content_hash().unwrap(), a.ed.model.change_head());
+        let ctx = ddc_ui::theme::headless_ctx();
+        let _ = ctx.run(egui::RawInput::default(), |c| a.xlsx_job_ui(c));
+        assert!(a.xlsx_job.is_none() && last_book().is_none());
+        assert_eq!((a.ed.model.content_hash().unwrap(), a.ed.model.change_head()), before);
+        assert_eq!(a.ed.status, Some(a.sh.cat.t("job.stale")));
+        let _ = std::fs::remove_file(book);
     }
 }

@@ -53,7 +53,7 @@
  "issues.issue.created": "Sesizare creată: {title}",
  "issues.issue.open": "Deschisă",
  "issues.issue.exists": "Aceasta este deja înregistrată ca sesizarea #{id}.",
- "issues.issue.elems_gone": "Niciunul dintre elementele legate nu există în acest model.",
+ "issues.issue.elems_gone": "Niciunul dintre elementele legate nu există în acest model. Verificați dacă acesta este proiectul corect.",
  "issues.bcf.import_title": "Importă BCF",
  "issues.bcf.export_title": "Exportă BCF",
  "issues.bcf.imported": "Importate {n} sesizări ({created} noi, {updated} actualizate). Elemente găsite: {matched}, negăsite: {unmatched}.",

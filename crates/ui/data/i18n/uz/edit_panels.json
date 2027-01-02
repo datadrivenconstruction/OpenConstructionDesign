@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · {a}/{b} qatlam{node} orqali o'tadi",
  "edit_panels.we.node": " · {n} ta devorning tuguni",
  "edit_panels.we.enter_number": "son kiriting",
- "edit_panels.we.layer": "\n{name} {mm} mm · prioritet {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · prioritet {pr}{core}",
  "edit_panels.we.core": " · o'zak",
- "edit_panels.we.totals": "Teshiklarda qaytish: {wrap}\nProyeksiyalar: {add} m³\nQatlam bo'yicha egatlar: {cut}{layers}",
+ "edit_panels.we.totals": "Teshiklarda qaytish: {wrap}\nProyeksiyalar: {add}\nQatlam bo'yicha egatlar: {cut}{layers}",
  "edit_panels.sv.section": "Kesim",
  "edit_panels.sv.elevation": "Fasad",
  "edit_panels.sv.mark.north": "N",
@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "avval boshlang'ich nuqtani kiriting",
  "edit_panels.dim.min_refs": "kamida ikkita havolani ko'rsating",
  "edit_panels.dim.no_wall": "bu to'r chizig'i birorta to'g'ri devorni kesib o'tmaydi, o'lchamni mahkamlash uchun esa devor kerak",
+ "edit_panels.dim.angle_lines": "burchak uchun parallel bo'lmagan ikkita to'g'ri devor kerak",
  "edit_panels.dim.fail": "o'lcham yaratilmadi: {e}",
  "edit_panels.sec.added_grips": "“{name}” qo'shildi: tomonni burish uchun o'qni, chuqurlikni belgilash uchun uzuq chetni suring"
 }

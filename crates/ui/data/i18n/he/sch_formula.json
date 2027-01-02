@@ -185,5 +185,7 @@
  "sch.group_fold": "כווץ את הקבוצה",
  "sch.group_unfold": "הרחב את הקבוצה",
  "sch.partial_tip": "סכום חלקי: רק ל-{n} מתוך {m} שורות יש ערך. ללא ערך: {rows}",
- "sch.partial_total": "{total} ({n} מתוך {m})"
+ "sch.partial_total": "{total} ({n} מתוך {m})",
+ "sch.f.empty_zero": "נחשב כאפס, אין ערך ב: {cols}",
+ "sch.f.empty_note": "תאים שמחשיבים ערך ריק כאפס: {n}"
 }

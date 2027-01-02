@@ -17,5 +17,7 @@
  "requant.recalc": "Tính lại",
  "requant.moved": "Cấu kiện đã dịch chuyển: {n}",
  "requant.old.curtain": "Tường rèm đã hiển thị số liệu mới; “Tính lại” cho biết điều gì đã thay đổi.",
+ "requant.old.steel": "Các cấu kiện thép đã hiển thị khối lượng theo bảng tiết diện.",
+ "requant.old.steel_kept": "Khối lượng thép chưa được tính lại và vẫn là của phiên bản cũ.",
  "requant.totals": "Tổng trước và sau"
 }

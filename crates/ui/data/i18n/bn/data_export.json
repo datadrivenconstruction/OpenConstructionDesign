@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "CRS নাম",
  "data_export.info.crs_vertical": "উল্লম্ব ডেটাম",
  "data_export.web.saved": "ডাউনলোড হয়েছে: {file}",
- "data_export.web.desktop": "ব্রাউজারে এখনো উপলব্ধ নয়: ডেস্কটপ প্রোগ্রাম ব্যবহার করুন"
+ "data_export.web.desktop": "ব্রাউজারে এখনো উপলব্ধ নয়: ডেস্কটপ প্রোগ্রাম ব্যবহার করুন",
+ "data_export.links_left": "সংযুক্ত মডেলগুলো ফাইলে নেই: {names}",
+ "data_export.left.items": "লেখা হয়নি: {what}",
+ "data_export.left.rebar": "রিইনফোর্সমেন্ট সেট লেখা হয়নি: {n}",
+ "data_export.left.cut": "কাট লেখা হয়নি: {what}",
+ "data_export.left.open": "বডি বন্ধ নয়: {what}"
 }

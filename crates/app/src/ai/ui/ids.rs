@@ -3,6 +3,11 @@
 //! buildingSMART IDS on the Checks tab: load a `.ids` file (kept with the project), check, see
 //! per specification how many elements pass and per element what is missing or wrong. The
 //! assistant's `check_ids` runs the same check.
+//!
+//! The tab checks a copy of the project off the UI thread, with a task card and Cancel. The browser
+//! has no threads: there it runs in steps between frames, but three of them are one piece each and
+//! the page waits for them: the IFC export and its reading, needed for an IDS that asks for
+//! quantities, and the collecting of the element rows. The tab names the step before it begins.
 
 use crate::off_why::Why as _;
 use super::kit::{self, space, Button, Tone};
@@ -17,6 +22,12 @@ use ddc_ui::notify::Level;
 use ddc_ui::{Catalog, Theme};
 use egui::Ui;
 use std::path::Path;
+use std::sync::{Arc, Mutex};
+
+/// Title and stages of the check in the task card.
+const TITLE: &str = "job.title.checks";
+const STAGES: &[&str] =
+    &["save.stage.snapshot", "job.stage.requant", "job.stage.parse", "job.stage.plan", "job.stage.check"];
 
 /// Failing elements listed under an opened specification; the assistant lists more.
 const ELEMS_MAX: usize = ddc_ai::limits::IDS_FAILS_UI.us();
@@ -61,6 +72,42 @@ pub fn visible(s: &SpecResult, f: Filter, q: &str) -> bool {
     by_state && (q.is_empty() || s.name.to_lowercase().contains(&q.to_lowercase()))
 }
 
+/// A finished check and the state of the model it saw.
+struct Checked {
+    report: Result<Report, String>,
+    at: Option<ids::State>,
+}
+
+/// The stage of a check at work, and whether the page stands still during it in the browser.
+type Stage = Arc<Mutex<Option<(&'static str, bool)>>>;
+
+/// Stage, its share of the bar from and to.
+fn stage_of(step: ids::Step) -> (&'static str, f32, f32) {
+    match step {
+        ids::Step::Export => (STAGES[1], 0.1, 0.5),
+        ids::Step::Read => (STAGES[2], 0.5, 0.7),
+        ids::Step::Elements => (STAGES[3], 0.7, 0.85),
+        ids::Step::Specs => (STAGES[4], 0.85, 1.0),
+    }
+}
+
+/// The steps of the assistant's check on the card of its call `tool`.
+pub(crate) fn tell_call(card: &ddc_io::job::Progress, tool: &str, step: ids::Step, done: usize, total: usize) {
+    card.set_detail(&format!("{tool}|{}", stage_of(step).0));
+    card.set_total(total as u64);
+    card.set(done as u64);
+}
+
+fn state_of(m: &Model) -> Option<ids::State> {
+    ids::State::of(m, &crate::project::DERIVED)
+}
+
+/// Only the project's IDS, read from the model.
+fn stored(m: &Model) -> Result<ids::Ids, String> {
+    let (_, xml) = ids::stored(m)?.ok_or("no IDS")?;
+    ids::parse(&xml)
+}
+
 #[derive(Default)]
 pub struct IdsState {
     /// File name of the project's IDS; read again after a load.
@@ -68,6 +115,21 @@ pub struct IdsState {
     /// Why the last load was refused.
     refused: Option<String>,
     report: Option<Result<Report, String>>,
+    /// The state of the model `report` was made from.
+    at: Option<ids::State>,
+    /// The model is no longer in that state; looked up again when the editor's cache key moves.
+    stale: bool,
+    seen: Option<(u64, u64)>,
+    kept: ids::Kept,
+    /// Where a check at work leaves its result; the job holds the other end.
+    inbox: Arc<Mutex<Option<Checked>>>,
+    stage: Stage,
+    /// The end a stopped check still holds: the next one waits for it.
+    leaving: std::sync::Weak<Mutex<Option<Checked>>>,
+    /// Check as soon as the job at work has ended.
+    due: bool,
+    /// The project all of this is of.
+    project: Option<u64>,
     /// Specifications opened to their failing elements.
     open: Vec<usize>,
     filter: Filter,
@@ -86,16 +148,123 @@ impl IdsState {
             .clone()
     }
 
-    /// The project's IDS against the model, through the same check as `check_ids`.
-    pub fn check(&mut self, m: &mut Model) {
+    /// The check at once, on this thread: pictures and tests.
+    fn check(&mut self, m: &mut Model) {
+        let at = state_of(m);
+        let report = stored(m).and_then(|d| {
+            ddc_io::sheets::finish(ids::check_steps(m, &d, &self.kept, at.clone(), &|_, _, _| {}))
+        });
+        self.show(Checked { report, at });
+    }
+
+    fn show(&mut self, c: Checked) {
         self.open.clear();
         self.issues.clear();
-        self.report = Some(match ids::stored(m) {
-            Ok(Some((_, xml))) => ids::parse(&xml).and_then(|d| ids::check(m, &d)),
-            Ok(None) => Err("no IDS".into()),
-            Err(e) => Err(e),
-        });
+        (self.report, self.at, self.seen) = (Some(c.report), c.at, None);
     }
+
+    /// Another IDS: the result of the last one goes.
+    fn forget(&mut self) {
+        self.open.clear();
+        self.issues.clear();
+        (self.report, self.at) = (None, None);
+        if self.running() {
+            self.leaving = Arc::downgrade(&std::mem::take(&mut self.inbox));
+        }
+        self.inbox = Default::default();
+        self.stage = Default::default();
+    }
+
+    fn running(&self) -> bool {
+        Arc::strong_count(&self.inbox) > 1
+    }
+
+    /// Another project than `project`: the result and the elements kept for a next check go.
+    pub(super) fn follow(&mut self, project: u64) {
+        if self.project.replace(project).is_some_and(|p| p != project) {
+            let leaving = match self.running() {
+                true => Arc::downgrade(&self.inbox),
+                false => std::mem::take(&mut self.leaving),
+            };
+            *self = IdsState { project: Some(project), leaving, ..Default::default() };
+        }
+    }
+
+    /// The elements of the last check, for the assistant's.
+    pub(super) fn kept(&self) -> ids::Kept {
+        self.kept.clone()
+    }
+
+    /// Takes the result of a finished check and looks whether the one on show is out of date.
+    fn update(&mut self, ed: &crate::editor::Editor) {
+        let done = self.inbox.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let key = ed.cache_key();
+        if done.is_none() && (self.report.is_none() || self.seen == Some(key)) {
+            return;
+        }
+        let now = state_of(&ed.model);
+        if let Some(c) = done {
+            // another project was opened meanwhile
+            let other = matches!((&c.at, &now), (Some(a), Some(b)) if !a.same_model(b));
+            if !other {
+                self.show(c);
+            }
+        }
+        (self.stale, self.seen) = (now.is_none() || self.at != now, Some(key));
+    }
+}
+
+/// Starts the check on a copy of the project. The result on show stays until it ends, also when it
+/// is cancelled. While another job runs the check is due after it; one of an earlier IDS is stopped.
+fn start(s: &mut IdsState, app: &mut EditorApp) {
+    if s.running() {
+        return;
+    }
+    if app.export_job.is_some() || app.big.busy() {
+        if s.leaving.strong_count() > 0 {
+            crate::export_job::cancel(app);
+        } else if !s.due {
+            app.ed.status = Some(app.sh.cat.t("job.busy"));
+        }
+        s.due = true;
+        return;
+    }
+    s.due = false;
+    let (at, kept, inbox) = (state_of(&app.ed.model), s.kept.clone(), s.inbox.clone());
+    s.stage = Default::default();
+    let named = s.stage.clone();
+    crate::export_job::start_copy_steps(
+        app,
+        TITLE,
+        STAGES,
+        None,
+        move |mut ed, c| {
+            let work = async move {
+                // the copy of a file is made on the worker: undoing a settings step written
+                // before that would bring the state `at` back, but not what was copied
+                let at = at.filter(|a| state_of(&ed.model).is_some_and(|c| c.same_settings(a)));
+                let d = stored(&ed.model)?;
+                let card = c.clone();
+                let tell = move |step: ids::Step, done: usize, total: usize| {
+                    let (stage, lo, hi) = stage_of(step);
+                    let stands = step != ids::Step::Specs && total == 0;
+                    *named.lock().unwrap_or_else(|e| e.into_inner()) = Some((stage, stands));
+                    if card.stage() != stage {
+                        card.phase(stage, lo, hi);
+                    }
+                    card.set_total(total as u64);
+                    card.set(done as u64);
+                };
+                let report = ids::check_steps(&mut ed.model, &d, &kept, at.clone(), &tell).await;
+                Ok::<_, String>(Checked { report: Ok(report?), at })
+            };
+            Box::pin(crate::sheet_view::Paced(Box::pin(work)))
+        },
+        move |_, r| {
+            let c = r.unwrap_or_else(|e| Checked { report: Err(e), at: None });
+            *inbox.lock().unwrap_or_else(|e| e.into_inner()) = Some(c);
+        },
+    );
 }
 
 impl IdsState {
@@ -109,6 +278,8 @@ impl IdsState {
 pub fn reason_line(cat: &Catalog, r: &Reason) -> String {
     let key = match r.code {
         "missing" => "ids.why.missing",
+        "on_parts" => "ids.why.on_parts",
+        "unread" => "ids.why.unread",
         "prohibited" => "ids.why.prohibited",
         _ => "ids.why.wrong",
     };
@@ -188,6 +359,7 @@ fn spec_block(
 }
 
 pub fn section(ui: &mut Ui, st: &mut IdsState, cx: &Cx<'_>, acts: &mut Vec<Action>, hot: &mut Option<Vec<ElKey>>) {
+    st.update(cx.ed);
     let source = st.source(&cx.ed.model);
     view(ui, st, source.as_deref(), (cx.th, cx.cat), acts, hot);
 }
@@ -213,17 +385,34 @@ fn view(
         {
             acts.push(Action::Ids(Do::Load));
         }
-        let tip = if source.is_some() { cat.t("ids.check_tip") } else { cat.t("ids.check_off") };
+        let busy = st.running() || st.due;
+        let tip = cat.t(match source {
+            _ if busy => "job.busy",
+            Some(_) => "ids.check_tip",
+            None => "ids.check_off",
+        });
         if Button::secondary(&cat.t("ids.check"))
             .small()
-            .enabled(source.is_some())
+            .enabled(source.is_some() && !busy)
             .tooltip(&tip, "")
-            .show(ui, th).why_off("empty")
+            .show(ui, th).why_text(&tip)
             .clicked()
         {
             acts.push(Action::Ids(Do::Check));
         }
     });
+    // refused quietly while a job runs, taken up on the first frame after it
+    if st.due {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
+        acts.push(Action::Ids(Do::Check));
+    }
+    let stage = st.running().then(|| *st.stage.lock().unwrap_or_else(|e| e.into_inner())).flatten();
+    if let Some((stage, stands)) = stage {
+        kit::caption(ui, th, &cat.t(stage));
+        if stands && cfg!(any(target_arch = "wasm32", test)) {
+            kit::caption(ui, th, &cat.t("ids.page_waits"));
+        }
+    }
     tools(ui, st, (th, cat), acts);
     super::ids_edit::section(ui, &mut st.edit, source, (th, cat), acts);
     if let Some(e) = &st.refused {
@@ -238,6 +427,9 @@ fn view(
         Some(Err(e)) => kit::error_note(ui, th, &cat.tf("ids.failed", &[("why", e)])),
         Some(Ok(rep)) => {
             ui.add_space(space::XS);
+            if st.stale {
+                kit::warn_note(ui, th, &cat.t("ms.show.old"));
+            }
             let total = cat.tf(
                 "ids.total",
                 &[
@@ -247,6 +439,9 @@ fn view(
                 ],
             );
             wrapped(ui, th, &total, Role::BodyStrong, "text.primary");
+            if !rep.unread.is_empty() {
+                kit::warn_note(ui, th, &cat.tf("ids.unread", &[("what", &rep.unread.join("; "))]));
+            }
             filter_bar(ui, (&mut st.filter, &mut st.search), (th, cat));
             let mut shown = 0;
             for (i, s) in rep.specs.iter().enumerate().filter(|(_, s)| visible(s, st.filter, &st.search)) {
@@ -322,8 +517,9 @@ fn tools(ui: &mut Ui, st: &IdsState, (th, cat): (&Theme, &Catalog), acts: &mut V
     });
 }
 
-/// Reads the file at `path`, keeps it with the project and checks; a refusal stays on show.
-pub fn load(st: &mut IdsState, m: &mut Model, path: &Path) {
+/// Reads the file at `path` and keeps it with the project; a refusal stays on show. True when there
+/// is an IDS to check.
+fn load(st: &mut IdsState, m: &Model, path: &Path) -> bool {
     let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     let r = ddc_model::fs::metadata(path)
         .map_err(|e| e.to_string())
@@ -339,9 +535,13 @@ pub fn load(st: &mut IdsState, m: &mut Model, path: &Path) {
         Ok(_) => {
             st.refused = None;
             st.source = None;
-            st.check(m);
+            st.forget();
+            true
         }
-        Err(e) => st.refused = Some(e),
+        Err(e) => {
+            st.refused = Some(e);
+            false
+        }
     }
 }
 
@@ -384,14 +584,17 @@ fn export(app: &mut EditorApp, rep: &Report, source: &str, f: Fmt) {
 
 pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
     let s = &mut st.checks.ids;
+    s.update(&app.ed);
     match d {
         Do::Load => {
             let Some(path) = crate::file_pick::Dlg::new().add_filter("IDS", &["ids", "xml"]).pick_file_for("ui:ids") else {
                 return;
             };
-            load(s, &mut app.ed.model, &path);
+            if load(s, &app.ed.model, &path) {
+                start(s, app);
+            }
         }
-        Do::Check => s.check(&mut app.ed.model),
+        Do::Check => start(s, app),
         Do::EditNew => {
             s.edit.ids = Some(ids::Ids::default());
             s.edit.failed = None;
@@ -409,7 +612,8 @@ pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
                     s.edit.failed = None;
                     s.refused = None;
                     s.source = None;
-                    s.check(&mut app.ed.model);
+                    s.forget();
+                    start(s, app);
                 }
                 Err(e) => s.edit.failed = Some(e),
             }
@@ -451,6 +655,10 @@ pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
                                 &[("new", &made.created.to_string()), ("old", &made.existing.to_string())],
                             );
                             s.issues = made.ids;
+                            // the issues are a step of the project, not a change to what was checked
+                            if !s.stale {
+                                s.at = state_of(&app.ed.model);
+                            }
                             toast(app, Level::Success, text);
                         }
                         Err(e) => {

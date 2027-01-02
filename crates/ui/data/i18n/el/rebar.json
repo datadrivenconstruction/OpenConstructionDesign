@@ -57,7 +57,7 @@
  "rebar.host.wall": "Τοίχος",
  "rebar.host.slab": "Πλάκα",
  "rebar.host.footing": "Θεμέλιο",
- "rebar.host.raft": "Γενική κοιτόστρωση",
+ "rebar.host.raft": "Πλάκα θεμελίωσης",
  "rebar.host.strip_footing": "Πεδιλοδοκός",
  "rebar.host.pile": "Πάσσαλος",
  "rebar.host.brace": "Διαγώνιο στοιχείο",

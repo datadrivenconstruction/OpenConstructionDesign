@@ -11,5 +11,6 @@
  "text_style.bad_number": "{min} мен {max} аралығындағы санды енгізіңіз",
  "text_style.tip.next_ring": "Осы контурды жауып, сол аймақта жаңасын бастау",
  "text_style.tip.edit_text": "Мәтінді орнында өңдеу",
- "text_style.tip.add_leader": "Осы мәтінге көшбасшы сызық қосу"
+ "text_style.tip.add_leader": "Осы мәтінге көшбасшы сызық қосу",
+ "text_style.tip.drop_leader": "Осы мәтіннен көрсеткі сызығын алып тастау"
 }

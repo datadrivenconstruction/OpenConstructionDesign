@@ -113,7 +113,7 @@
  "xlw.offer_export": "Ekspor ke spreadsheet XLSX…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "Buka buku kerja setelah ekspor",
- "xlw.scope_not_extended": "Diterapkan, tetapi baris baru tidak ditambahkan ke cakupan pilihan.",
+ "xlw.scope_not_extended": "Diterapkan, tetapi baris baru tidak ditambahkan ke cakupan pilihan. Tambahkan ke pilihan lalu ekspor lagi.",
  "xlw.new_rows_not_in_book": "{n} baris baru tidak ditambahkan ke buku kerja, ekspor lagi.",
  "xl.msg.row_already_created_as_x_export_again": "baris sudah dibuat sebagai {}, ekspor ulang",
  "xlw.applied_not_refreshed": "Diterapkan, tetapi tampilan tidak disegarkan:",

@@ -72,6 +72,84 @@ fn replace(c: &mut Case) -> Result<(), Error> {
     c.m.step(|m| m.set_components_type(&[first], ty)).map(|_| ())
 }
 
+/// Paste of the device aside, as one undo step.
+fn paste(c: &mut Case) -> Result<(), Error> {
+    let clip = c.m.clip_copy(&[("comp", c.first)])?;
+    let o = crate::PasteOpts { dx: 3.0, dy: 0.0, level: crate::PlaceLevel::Base(c.level) };
+    c.m.step(|m| m.clip_paste(&clip, &o)).map(|_| ())
+}
+
+/// Three devices in a row out of one.
+fn array(c: &mut Case) -> Result<(), Error> {
+    let t = crate::Target::Component(c.first);
+    c.m.step(|m| m.array_linear(&[t], 3, crate::Spacing::Step((1.0, 0.0)))).map(|_| ())
+}
+
+#[test]
+fn a_stop_leaves_a_paste_whole_or_not_at_all() {
+    stopped_anywhere(paste);
+}
+
+#[test]
+fn a_stop_leaves_an_array_whole_or_not_at_all() {
+    stopped_anywhere(array);
+}
+
+/// What `run` tells of its loops named `what`; a cancel asked for at count `stop` ends it.
+fn told(what: &'static str, stop: u64, run: impl FnOnce() -> Result<(), Error>) -> (Result<(), Error>, Vec<(u64, u64)>) {
+    let heard = std::sync::Arc::new(std::sync::Mutex::new(vec![]));
+    let tok = std::sync::Arc::new(cancel::Token::new());
+    let (h, t) = (heard.clone(), tok.clone());
+    let tick: crate::TickFn = std::sync::Arc::new(move |kind, done, total| {
+        if kind == what {
+            h.lock().unwrap().push((done, total));
+            if done == stop {
+                t.cancel();
+            }
+        }
+    });
+    let r = cancel::scope(&tok, || crate::with_ticks(tick, run));
+    let all = heard.lock().unwrap().clone();
+    (r, all)
+}
+
+/// 5 placements of one device are 4 copies, counted over all of them; a cancel at the second
+/// stops before the third.
+#[test]
+fn an_array_counts_its_copies_and_stops_between_them() {
+    let array = |c: &mut Case| {
+        let t = crate::Target::Component(c.first);
+        c.m.array_linear(&[t], 5, crate::Spacing::Step((1.0, 0.0))).map(|_| ())
+    };
+    let mut c = case();
+    let before = dump(&c.m);
+    let (r, heard) = told("copy", 2, || array(&mut c));
+    assert!(matches!(r, Err(Error::Cancelled)), "{r:?}");
+    assert_eq!(heard, [(1, 4), (2, 4)]);
+    assert!(dump(&c.m) == before);
+    let (r, heard) = told("copy", 0, || array(&mut c));
+    r.unwrap();
+    assert_eq!(heard, [(1, 4), (2, 4), (3, 4), (4, 4)]);
+}
+
+/// A paste onto three levels is one count that only grows and ends at its total.
+#[test]
+fn a_paste_to_levels_is_one_count() {
+    let mut c = case();
+    let levels: Vec<i64> = (1..4).map(|k| c.m.add_level(&format!("U{k}"), 3.0 * f64::from(k)).unwrap()).collect();
+    let clip = c.m.clip_copy_at(&[("comp", c.first)], c.level).unwrap();
+    let (r, heard) = told("paste", 0, || c.m.clip_paste_levels(&clip, &levels).map(|_| ()));
+    r.unwrap();
+    let total = heard[0].1;
+    assert!(total >= 3 && total % 3 == 0, "{heard:?}");
+    assert!(heard.iter().all(|h| h.1 == total) && heard.windows(2).all(|w| w[0].0 < w[1].0), "{heard:?}");
+    assert_eq!(heard.first().map(|h| h.0), Some(1));
+    let before = dump(&c.m);
+    let (r, _) = told("paste", total / 3 + 1, || c.m.clip_paste_levels(&clip, &levels).map(|_| ()));
+    assert!(matches!(r, Err(Error::Cancelled)), "{r:?}");
+    assert!(dump(&c.m) == before, "the first level is not left pasted");
+}
+
 fn stopped_anywhere(run: fn(&mut Case) -> Result<(), Error>) {
     let (mut a, mut b) = (case(), case());
     run(&mut a).unwrap();

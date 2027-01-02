@@ -109,9 +109,9 @@ impl Server {
         v["result"].clone()
     }
 
-    /// A tool the way the guide says: through `use_tool`.
+    /// A tool the way the guide says: through `read_tool` or `use_tool`.
     fn tool(&mut self, cost: &mut Cost, name: &str, args: Value) -> String {
-        let r = self.ask(cost, "tools/call", json!({"name": "use_tool", "arguments": {"name": name, "arguments": args}}));
+        let r = self.ask(cost, "tools/call", json!({"name": if ddc_ai::mcp::tools::reads(name) { "read_tool" } else { "use_tool" }, "arguments": {"name": name, "arguments": args}}));
         let text = r["content"][0]["text"].as_str().unwrap_or_default().to_string();
         assert!(!r["isError"].as_bool().unwrap_or(false), "{name}: {text}");
         text
@@ -147,7 +147,7 @@ fn a_fresh_agent_goes_the_whole_way_by_the_guide() {
     s.ask(&mut a.cost, "initialize", json!({"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "fresh agent", "version": "1"}}));
     let list = s.ask(&mut a.cost, "tools/list", json!({}));
     let names: Vec<&str> = list["tools"].as_array().unwrap().iter().filter_map(|t| t["name"].as_str()).collect();
-    for want in ["find_tools", "describe_tool", "use_tool"] {
+    for want in ["find_tools", "describe_tool", "read_tool", "use_tool"] {
         assert!(names.contains(&want), "{want}: {names:?}");
     }
     for (name, args) in [("find_tools", json!({"query": "room walls doors windows"})), ("describe_tool", json!({"name": "create_room"}))] {

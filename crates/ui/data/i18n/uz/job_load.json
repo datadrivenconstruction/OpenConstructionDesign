@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "Faylni tahlil qilish",
  "job.stage.check": "Loyihani tekshirish",
+ "job.stage.requant": "Hajmlar qayta hisoblanmoqda",
  "job.stage.done": "Tayyor",
  "job.kind.wall": "Devorlar",
  "job.kind.opening": "Eshik va derazalar",

@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "Binasa ng naunang bersyon sa maling yunit ang mga timbang ng file na ito kaya hindi isinusulat: i-import muli ang file",
  "ifc_patch.reason.no_export": "Walang representasyon sa IFC ang bagong elementong ito. I-save ang proyekto para hindi ito mawala",
  "ifc_patch.reason.new_kind": "Hindi naisulat sa source file ang bagong elementong ito. I-save ang proyekto para hindi ito mawala, o i-export ang proyekto sa bagong IFC file",
+ "ifc_patch.reason.circuits": "Binago o binura ang mga electrical circuit ng panel na ito, at nasa source file pa rin ang mga luma. I-save ang proyekto para manatili ang pagbabago, o i-export ang proyekto sa bagong IFC file",
+ "ifc_patch.reason.zone": "Binago ang zone ng silid na ito, at wala sa source file ang pagbabago. I-save ang proyekto para manatili ang pagbabago, o i-export ang proyekto sa bagong IFC file",
  "ifc_patch.reason.openings": "Binago o binura ang mga opening o skylight ng elementong ito, at nasa source file pa rin ang mga luma. I-save ang proyekto para manatili ang pagbabago, o i-export ang proyekto sa bagong IFC file",
  "ifc_patch.reason.link": "Nasa file ang elemento, pero hindi naisusulat ang link sa materyal o type nito; nakalista ito bilang hindi naisulat",
  "ifc_patch.drop": "Alisin",

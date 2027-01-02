@@ -62,7 +62,7 @@
  "req.example.6": "Floors||||Thickness|yes|unit||mm",
  "req.export": "Bericht exportieren…",
  "req.exported": "Bericht gespeichert",
- "req.failed": "Die Prüfung konnte nicht ausgeführt werden.",
+ "req.failed": "Die Prüfung konnte nicht ausgeführt werden. Versuchen Sie es erneut; tritt es wieder auf, melden Sie es über die Hilfe.",
  "req.fix": "Korrekturentwurf erstellen ({n})",
  "req.fix_prompt": "{n} Werte erfüllen die Informationsanforderungen nicht und haben eine automatische Korrektur. check_requirements ausführen, apply_fix-Entwürfe für die korrigierbaren Befunde erstellen und den Rest für manuelle Arbeit auflisten. Elemente: {els}",
  "req.fix_tip": "Der KI-Assistent erstellt die automatischen Korrekturen; erst beim Anwenden der Karte ändert sich etwas",

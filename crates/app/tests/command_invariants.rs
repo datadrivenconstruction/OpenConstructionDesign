@@ -16,6 +16,8 @@
 //! `DDC_CMDINV_ONLY=mod.,edit.copy` limits the sweep to id prefixes (local debugging).
 
 mod e2e_common;
+#[path = "command_invariants/press_matrix.rs"]
+mod press_matrix;
 #[path = "command_invariants/view_sweep.rs"]
 mod view_sweep;
 
@@ -66,6 +68,12 @@ const CAPS_OPS: [Op; 6] = [Op::Move, Op::Copy, Op::Rotate, Op::Mirror, Op::Mirro
 const PAR: usize = 2;
 const STACK: usize = 16 << 20;
 const SCREEN: (f32, f32) = (1600.0, 1000.0);
+/// 1366x768 at 150 %, in points.
+const SMALL: (f32, f32) = (911.0, 512.0);
+
+thread_local! {
+    static AT: std::cell::Cell<(f32, f32)> = const { std::cell::Cell::new(SCREEN) };
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Scenario {
@@ -358,7 +366,7 @@ fn frame_text(
     let input = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(
             egui::Pos2::ZERO,
-            egui::vec2(SCREEN.0, SCREEN.1),
+            AT.get().into(),
         )),
         time: Some(*t),
         events,
@@ -578,6 +586,83 @@ fn sweep(sc: Scenario) {
     assert!(bad.is_empty(), "{} broken invariants:\n{}", bad.len(), bad.join("\n"));
 }
 
+/// 800x520, 1366x768 at 150 %, 1366x768 and 1366x768 at 200 %, in points.
+const SMALL_SCREENS: [(f32, f32); 4] = [SMALL, (800.0, 520.0), (1366.0, 768.0), (683.0, 384.0)];
+
+/// The window `id` opens: None without a footer, else what is wrong with it on a small screen:
+/// the footer off the screen, or Tab alone not bringing the focus to one of its buttons.
+fn small_window(id: &str, sc: Scenario, size: (f32, f32)) -> Option<Vec<String>> {
+    AT.set(size);
+    let mut a = app_for(sc);
+    let ctx = new_ctx();
+    let mut t = 0.0;
+    frame(&mut a, &ctx, &mut t);
+    a.run(id);
+    for _ in 0..6 {
+        frame(&mut a, &ctx, &mut t);
+    }
+    let r = ddc_app::ui_kit::footer_rect(&ctx)?;
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size.into());
+    let at = format!("{}[{id}] {size:?}", sc.name());
+    if !screen.expand(1.0).contains_rect(r) {
+        return Some(vec![format!("{at}: footer {r:?} is off the screen")]);
+    }
+    let tab = |pressed| egui::Event::Key {
+        key: egui::Key::Tab,
+        physical_key: Some(egui::Key::Tab),
+        pressed,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    for _ in 0..200 {
+        frame_with(&mut a, &ctx, &mut t, vec![tab(true), tab(false)]);
+        // a scroll that follows the focus takes a moment
+        t += 0.5;
+        frame(&mut a, &ctx, &mut t);
+        frame(&mut a, &ctx, &mut t);
+        let Some(f) = ctx.memory(|m| m.focused()).and_then(|f| ctx.read_response(f)) else { continue };
+        let in_footer = ddc_app::ui_kit::footer_rect(&ctx).is_some_and(|r| r.expand(2.0).contains(f.rect.center()));
+        if in_footer && f.interact_rect.is_positive() {
+            return Some(vec![]);
+        }
+    }
+    Some(vec![format!("{at}: Tab does not come to a button of the footer")])
+}
+
+#[test]
+fn every_window_keeps_its_buttons_on_a_small_screen() {
+    isolate();
+    let mut bad = vec![];
+    for sc in [Scenario::Project, Scenario::Wall] {
+        let mut ids: Vec<_> = swept();
+        for size in SMALL_SCREENS {
+            let mut with_window = vec![];
+            for chunk in ids.chunks(PAR) {
+                let runs: Vec<_> = chunk
+                    .iter()
+                    .map(|id| {
+                        let id2 = id.clone();
+                        (id, on_thread(format!("small:{id}"), move || small_window(&id2, sc, size)))
+                    })
+                    .collect();
+                for (id, h) in runs {
+                    match h.join() {
+                        Ok(Some(v)) => {
+                            with_window.push(id.clone());
+                            bad.extend(v);
+                        }
+                        Ok(None) => {}
+                        Err(p) => bad.push(format!("{}[{id}]: panicked: {}", sc.name(), panic_text(&*p))),
+                    }
+                }
+            }
+            // the other sizes run only the commands that opened such a window at the first one
+            ids = if size == SMALL { with_window } else { ids };
+        }
+    }
+    assert!(bad.is_empty(), "{} windows:\n{}", bad.len(), bad.join("\n"));
+}
+
 #[test]
 fn every_command_on_an_empty_project() {
     sweep(Scenario::Empty);
@@ -596,6 +681,55 @@ fn every_command_on_the_project_with_a_wall_selected() {
 #[test]
 fn every_command_on_the_project_with_a_mixed_selection() {
     sweep(Scenario::Mixed);
+}
+
+// ---------------------------------------------------------------- the hint card
+
+/// Commands that light a tool and show no card, each with the reason.
+const NO_CARD: [(&str, &str); 0] = [];
+
+/// `id` left the app in a tool that shows no card and opened no window to explain itself.
+fn card_fault(id: &str, sc: Scenario) -> Option<String> {
+    let mut a = app_for(sc);
+    let ctx = new_ctx();
+    let mut t = 0.0;
+    frame(&mut a, &ctx, &mut t);
+    let wins0 = frame(&mut a, &ctx, &mut t);
+    a.run(id);
+    frame(&mut a, &ctx, &mut t);
+    let wins1 = frame(&mut a, &ctx, &mut t);
+    if wins1.difference(&wins0).next().is_some() || NO_CARD.iter().any(|(k, _)| *k == id) {
+        return None;
+    }
+    let tool = a.active_command()?;
+    a.card_keys().is_empty().then(|| format!("{}[{id}]: {tool} runs without a card", sc.name()))
+}
+
+/// Every command of the registry: one that leaves a tool running says what the next click is,
+/// or opens a window.
+#[test]
+fn every_running_tool_has_its_card() {
+    isolate();
+    let ids = swept();
+    let mut bad = vec![];
+    for sc in [Scenario::Project, Scenario::Wall] {
+        for chunk in ids.chunks(PAR) {
+            let runs: Vec<_> = chunk
+                .iter()
+                .map(|id| {
+                    let id2 = id.clone();
+                    (id, on_thread(format!("card:{id}"), move || card_fault(&id2, sc)))
+                })
+                .collect();
+            for (id, h) in runs {
+                match h.join() {
+                    Ok(v) => bad.extend(v),
+                    Err(p) => bad.push(format!("{}[{id}]: panicked: {}", sc.name(), panic_text(&*p))),
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} commands without a card:\n{}", bad.len(), bad.join("\n"));
 }
 
 // ---------------------------------------------------------------- a visible answer

@@ -7,7 +7,7 @@
  "browser.place": "Colocar na folha",
  "sheets.tab": "Folha · {number} {name}",
  "sheets.err.no_number": "O número da folha está vazio",
- "sheets.err.not_created": "a folha não foi criada",
+ "sheets.err.not_created": "a folha não foi criada. Tente novamente; se repetir, comunique pela Ajuda.",
  "sheets.default_set": "Emissão",
  "sheets.default_name": "Folha",
  "sheets.print.none": "nenhuma folha para imprimir",

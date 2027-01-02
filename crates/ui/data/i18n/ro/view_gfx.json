@@ -191,5 +191,7 @@
  "view_props.template_tip": "Un șablon controlează unele proprietăți: apar ca „(șablon)” și se modifică în șablon",
  "view_props.by_template": "{value} (șablon)",
  "view_props.refused": "Proprietățile vederii nu au fost modificate: {why}",
- "view_gfx.cat.group": "Grupuri"
+ "view_gfx.cat.group": "Grupuri",
+ "view_gfx.tpl.save_first": "Salvați mai întâi șablonul: are modificări nesalvate.",
+ "view_gfx.tpl.applied_locked": "Aplicat. Vederi care au păstrat setări blocate de un șablon legat: {n}."
 }

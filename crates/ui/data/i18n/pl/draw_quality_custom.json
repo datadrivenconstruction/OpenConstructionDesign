@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "Zastosować je, czy odrzucić?",
  "draw_quality.halftone": "Półton: {category}",
  "draw_quality.styles.name": "Style linii",
- "draw_quality.styles.other_level": "Niezapisane zmiany stylów poziomu {level}: zastosuj je lub cofnij, aby edytować ten poziom."
+ "draw_quality.styles.other_level": "Niezapisane zmiany stylów poziomu {level}: zastosuj je lub cofnij, aby edytować ten poziom.",
+ "draw_quality.range.other_level": "Niezapisany zakres widoku poziomu {level}: zastosuj go lub cofnij, aby edytować ten poziom."
 }

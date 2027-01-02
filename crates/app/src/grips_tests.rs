@@ -55,6 +55,77 @@ fn drag(m: &mut Model, k: Kind, id: i64, role: Role, to: V2) {
     apply(m, &g, to).unwrap();
 }
 
+/// 1.2 m wide along y = 0: the right edge pulled from -0.6 to -1.0 makes 1.6 m, the left one stays
+/// at 0.6; 2.0 typed for the dimension puts the axis at -0.4.
+#[test]
+fn a_ramp_is_widened_by_its_edge() {
+    let mut t = base();
+    let mut s = ddc_model::RampSpec::new(t.lv, None, vec![(0.0, 0.0), (6.0, 0.0)]);
+    s.top_offset = 0.5;
+    let r = t.m.add_ramp(&s).unwrap();
+    let g = find(&t.m, Kind::Ramp, r, Role::Width);
+    assert!((g.pos - v2(3.0, -0.6)).len() < 1e-9, "{:?}", g.pos);
+    let shown = preview_of(&t.m, &compute(&t.m, &g, v2(3.3, -1.0)).unwrap()).concat();
+    let y = |f: fn(f64, f64) -> f64| shown.iter().map(|p| p.y).reduce(f).unwrap();
+    assert!((y(f64::min) + 1.0).abs() < 1e-9 && (y(f64::max) - 0.6).abs() < 1e-9, "{shown:?}");
+    drag(&mut t.m, Kind::Ramp, r, Role::Width, v2(3.3, -1.0));
+    let is = |m: &Model, w: f64, at: f64| {
+        let s = m.ramp(r).unwrap();
+        (s.width - w).abs() < 1e-9 && s.path.iter().all(|p| (p.1 - at).abs() < 1e-9) && s.path[1].0 == 6.0
+    };
+    assert!(is(&t.m, 1.6, -0.2), "{:?}", t.m.ramp(r));
+    let g = find(&t.m, Kind::Ramp, r, Role::Width);
+    let d = dims(&t.m, &g, g.pos).unwrap();
+    assert!((d[0].value - 1.6).abs() < 1e-9, "{d:?}");
+    apply_value(&mut t.m, &g, &d[0], 2.0).unwrap();
+    assert!(is(&t.m, 2.0, -0.4), "{:?}", t.m.ramp(r));
+    t.m.undo().unwrap();
+    assert!(is(&t.m, 1.6, -0.2), "one step back");
+    assert!(compute(&t.m, &g, v2(3.0, 0.4)).is_err(), "0.2 m is no ramp");
+}
+
+/// 1.2 m wide round a corner, the first run pulled out by 0.4 m: both runs keep their left edge, at
+/// y = 0.6 and x = 6 - 0.6 = 5.4, and the axis goes 0.2 m to the right of each.
+#[test]
+fn a_bent_ramp_keeps_the_other_edge_on_every_run() {
+    let mut t = base();
+    let mut s = ddc_model::RampSpec::new(t.lv, None, vec![(0.0, 0.0), (6.0, 0.0), (6.0, 3.0)]);
+    s.top_offset = 0.5;
+    let r = t.m.add_ramp(&s).unwrap();
+    let g = find(&t.m, Kind::Ramp, r, Role::Width);
+    apply(&mut t.m, &g, g.pos + v2(0.0, -0.4)).unwrap();
+    let now = t.m.ramp(r).unwrap();
+    assert!((now.width - 1.6).abs() < 1e-9, "{now:?}");
+    let near = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9;
+    assert!(now.path.iter().zip([(0.0, -0.2), (6.2, -0.2), (6.2, 3.0)]).all(|(a, b)| near(*a, b)), "{now:?}");
+    let l = t.m.ramp_layout(r).unwrap();
+    let left = |i: usize| l.flights[i].start + v2(-l.flights[i].dir.y, l.flights[i].dir.x) * 0.8;
+    assert!((left(0).y - 0.6).abs() < 1e-9 && (left(1).x - 5.4).abs() < 1e-9, "{:?} {:?}", left(0), left(1));
+}
+
+/// Turned to climb along y about the middle of its axis: x goes to y and y to -x. The corner of the
+/// second ramp has its middle at (4, 1): (0, 0) comes to (4 + 1, 1 - 4).
+#[test]
+fn a_ramp_is_turned_about_its_middle() {
+    for (path, at, want) in [
+        (vec![(0.0, 0.0), (6.0, 0.0)], v2(3.0, 0.0), vec![(3.0, -3.0), (3.0, 3.0)]),
+        (vec![(0.0, 0.0), (6.0, 0.0), (6.0, 3.0)], v2(4.0, 1.0), vec![(5.0, -3.0), (5.0, 3.0), (2.0, 3.0)]),
+    ] {
+        let mut t = base();
+        let mut s = ddc_model::RampSpec::new(t.lv, None, path.clone());
+        s.top_offset = 0.5;
+        let r = t.m.add_ramp(&s).unwrap();
+        let g = find(&t.m, Kind::Ramp, r, Role::Rotate);
+        assert!((g.pos - at - v2(0.8, 0.0)).len() < 1e-9, "beside the middle, up the first run: {:?}", g.pos);
+        assert!(compute(&t.m, &g, at).is_err(), "no direction");
+        apply(&mut t.m, &g, at + v2(0.0, 2.0)).unwrap();
+        let now = t.m.ramp(r).unwrap().path;
+        assert!(now.len() == want.len() && now.iter().zip(&want).all(|(a, b)| (pv(*a) - pv(*b)).len() < 1e-9), "{now:?}");
+        t.m.undo().unwrap();
+        assert_eq!(t.m.ramp(r).unwrap().path, path);
+    }
+}
+
 const SQ: [(f64, f64); 4] = [(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0)];
 
 #[test]
@@ -201,6 +272,49 @@ fn stair_run_and_railing_path() {
         .unwrap();
     drag(&mut t.m, Kind::Railing, r, Role::Vertex(2), v2(4.0, 3.0));
     assert_eq!(t.m.railing_path(r).unwrap()[2], (4.0, 3.0, 0.5));
+}
+
+/// 3.0 m in 17 risers, tread 0.63 - 2 * 3 / 17 = 0.277059 m: 16 treads are 4.432941 m long.
+#[test]
+fn a_dragged_stair_is_previewed_in_its_own_size_and_a_bad_run_is_refused_at_once() {
+    let mut t = base();
+    let mut sp = StairSpec::straight(t.lv, t.top, (0.0, 0.0), 0.0);
+    let s = t.m.add_stair(&sp).unwrap();
+    let shown = |m: &Model, role: Role, to: V2| preview_of(m, &compute(m, &find(m, Kind::Stair, s, role), to).unwrap());
+    let rings = shown(&t.m, Role::Move, v2(1.0, 2.0));
+    assert_eq!(rings.len(), 1);
+    let far = |f: fn(&V2) -> f64| rings[0].iter().map(f).fold((f64::MAX, f64::MIN), |a, v| (a.0.min(v), a.1.max(v)));
+    let (x, y) = (far(|p| p.x), far(|p| p.y));
+    assert!((x.0 - 1.0).abs() < 1e-6 && (x.1 - 5.432941).abs() < 1e-6, "{x:?}");
+    assert!((y.0 - 1.4).abs() < 1e-6 && (y.1 - 2.6).abs() < 1e-6, "{y:?}");
+    // treads of 0.32 m: 2R + T = 0.673 m
+    let run = find(&t.m, Kind::Stair, s, Role::Run);
+    assert!(compute(&t.m, &run, v2(16.0 * 0.32, 0.0)).is_err(), "refused under the cursor");
+    sp.shape = StairShape::L { left: true, first: None };
+    t.m.update_stair(s, &sp).unwrap();
+    assert_eq!(shown(&t.m, Role::Move, v2(1.0, 2.0)).len(), 3, "two flights and the landing");
+}
+
+#[test]
+fn stair_grips_stand_on_the_stair() {
+    let mut t = base();
+    let mut sp = StairSpec::straight(t.lv, t.top, (0.0, 0.0), 0.0);
+    sp.shape = StairShape::L { left: true, first: None };
+    let s = t.m.add_stair(&sp).unwrap();
+    let l = t.m.stair_layout(s).unwrap();
+    let first = l.tread * l.flights[0].treads() as f64;
+    let g = find(&t.m, Kind::Stair, s, Role::Run);
+    assert!((g.pos - v2(first, 0.0)).len() < 1e-9, "run grip at the end of the first flight: {:?}", g.pos);
+    apply(&mut t.m, &g, v2(l.flights[0].treads() as f64 * 0.28, 0.0)).unwrap();
+    assert!((t.m.stair(s).unwrap().tread.unwrap() - 0.28).abs() < 1e-12);
+    sp.shape = StairShape::Spiral { radius: 1.4, core: 0.1, turn: std::f64::consts::TAU };
+    t.m.update_stair(s, &sp).unwrap();
+    let roles = grips(&t.m, Kind::Stair, s).unwrap();
+    assert!(roles.iter().all(|g| !matches!(g.role, Role::Run | Role::Width)), "a spiral has no flight to drag");
+    for key in ["geom.width", "geom.tread", "geom.landing"] {
+        let row = crate::geom_props::rows().into_iter().find(|r| r.kind == "stair" && r.key == key).unwrap();
+        assert!((row.get)(&t.m, s).is_err(), "{key} of a spiral changes nothing");
+    }
 }
 
 #[test]
@@ -613,6 +727,158 @@ fn stair_railing_grip_moves_its_stair_edge() {
     );
 }
 
+/// Climbing along x, 1.2 m wide: the edges of the first flight lie at y = 0.6 (left) and -0.6.
+/// 0.15 m of the cursor is 0.15 m of the handle and of the width, the other edge stays.
+#[test]
+fn a_railing_handle_goes_with_the_cursor_on_every_stair() {
+    let of = |l: bool, u: bool| match u {
+        true => StairShape::U { left: l, first: None, gap: 0.2 },
+        false => StairShape::L { left: l, first: None },
+    };
+    for shape in [StairShape::Straight, of(true, false), of(false, false), of(true, true), of(false, true)] {
+        let mut t = base();
+        let mut sp = StairSpec::straight(t.lv, t.top, (0.0, 0.0), 0.0);
+        sp.shape = shape;
+        let s = t.m.add_stair(&sp).unwrap();
+        let rs = t.m.add_stair_railings(s, &RailingSpec::new(t.lv, RailingHost::Path(vec![]))).unwrap();
+        assert_eq!(rs.len(), 2);
+        for r in rs {
+            let g = find(&t.m, Kind::Railing, r, Role::Width);
+            let out = g.pos.y.signum();
+            assert!((g.pos.y - out * 0.6).abs() < 1e-9, "{shape:?}: {:?}", g.pos);
+            apply(&mut t.m, &g, g.pos + v2(0.05, out * 0.15)).unwrap();
+            let (now, w) = (find(&t.m, Kind::Railing, r, Role::Width).pos, t.m.stair(s).unwrap());
+            assert!((now - g.pos - v2(0.0, out * 0.15)).len() < 1e-9, "{shape:?}: {now:?}");
+            assert!((w.width - 1.35).abs() < 1e-9 && (w.origin.1 - out * 0.075).abs() < 1e-9, "{shape:?}: {w:?}");
+            t.m.undo().unwrap();
+        }
+    }
+}
+
+/// Over the line y = 5 a height y becomes 10 - y: the flight lies at 10 +- 0.6 m, the right edge at 9.4.
+/// Handles stand where the stair is and go one to one, on the stair turned over and on its copy.
+#[test]
+fn the_handles_of_a_mirrored_stair_go_with_the_cursor() {
+    for (left, u, copy) in [(true, false, false), (false, true, false), (true, true, true), (false, false, true)] {
+        let mut t = base();
+        let mut sp = StairSpec::straight(t.lv, t.top, (0.0, 0.0), 0.0);
+        sp.shape = if u { StairShape::U { left, first: None, gap: 0.2 } } else { StairShape::L { left, first: None } };
+        let s = t.m.add_stair(&sp).unwrap();
+        t.m.add_stair_railings(s, &RailingSpec::new(t.lv, RailingHost::Path(vec![]))).unwrap();
+        let roles = [Role::Move, Role::Rotate, Role::Run, Role::Landing];
+        let was = roles.clone().map(|r| find(&t.m, Kind::Stair, s, r).pos);
+        let made = t.m.mirror_elements(&[ddc_model::Target::Stair(s)], (0.0, 5.0), (1.0, 5.0), copy).unwrap();
+        let n = match (copy, made.first()) {
+            (true, Some(ddc_model::Target::Stair(n))) => *n,
+            _ => s,
+        };
+        assert_eq!(n != s, copy);
+        for (role, p) in roles.into_iter().zip(was) {
+            let q = find(&t.m, Kind::Stair, n, role).pos;
+            assert!((q - v2(p.x, 10.0 - p.y)).len() < 1e-9, "{q:?} for {p:?}");
+        }
+        let turn = match t.m.stair(n).unwrap().shape {
+            StairShape::L { left, .. } | StairShape::U { left, .. } => left,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(turn, !left);
+        let g = find(&t.m, Kind::Stair, n, Role::Width);
+        assert!((g.pos.y - 9.4).abs() < 1e-9, "{:?}", g.pos);
+        apply(&mut t.m, &g, g.pos - v2(0.0, 0.2)).unwrap();
+        let w = t.m.stair(n).unwrap();
+        assert!((w.width - 1.4).abs() < 1e-9 && (w.origin.1 - 9.9).abs() < 1e-9, "{w:?}");
+        t.m.undo().unwrap();
+        let rails: Vec<i64> = {
+            let mut q = t.m.sql().prepare("SELECT id FROM railing WHERE stair=?1 ORDER BY id").unwrap();
+            let ids = q.query_map([n], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+            ids
+        };
+        let mut sides = vec![];
+        for r in rails {
+            let g = find(&t.m, Kind::Railing, r, Role::Width);
+            let out = (g.pos.y - 10.0).signum();
+            assert!((g.pos.y - 10.0 - out * 0.6).abs() < 1e-9, "{:?}", g.pos);
+            apply(&mut t.m, &g, g.pos + v2(0.0, out * 0.15)).unwrap();
+            let now = find(&t.m, Kind::Railing, r, Role::Width).pos;
+            assert!((now - g.pos - v2(0.0, out * 0.15)).len() < 1e-9, "{now:?}");
+            assert!((t.m.stair(n).unwrap().width - 1.35).abs() < 1e-9);
+            t.m.undo().unwrap();
+            sides.push(out);
+        }
+        sides.sort_by(f64::total_cmp);
+        assert_eq!(sides, [-1.0, 1.0]);
+    }
+}
+
+/// The handle of a stair in a group says that it is not changed alone; in the edit of the group it works.
+#[test]
+fn a_handle_of_a_stair_in_a_group_changes_it_only_in_the_edit_of_the_group() {
+    let mut t = base();
+    let s = t.m.add_stair(&StairSpec::straight(t.lv, t.top, (0.0, 0.0), 0.0)).unwrap();
+    let w = wall(&mut t, (0.0, 4.0), (5.0, 4.0));
+    let (_, inst) = t.m.group_create("Stairwell", &[("stair", s), ("wall", w)]).unwrap();
+    t.m.guard_groups(true);
+    let was = t.m.stair(s).unwrap();
+    let g = find(&t.m, Kind::Stair, s, Role::Width);
+    let to = g.pos - v2(0.0, 0.2);
+    let why = apply(&mut t.m, &g, to).unwrap_err().to_string();
+    assert!(why.contains(ddc_model::GROUP_MEMBER_MSG), "{why}");
+    assert_eq!(t.m.stair(s).unwrap(), was);
+    t.m.edit_group(Some(inst));
+    apply(&mut t.m, &g, to).unwrap();
+    assert!((t.m.stair(s).unwrap().width - 1.4).abs() < 1e-9);
+}
+
+/// 17 treads of 0.30 m: 2R + T is 0.641 m over 2.9 m and 0.66 m over 3.06 m. The stand-in has treads of
+/// 0.63 - 2 x 0.18 = 0.27 m, 16 of them are 4.32 m; dragged to 4.48 m they are 0.28 and the sum 0.64.
+#[test]
+fn a_stair_that_cannot_be_built_is_dragged_back_into_shape() {
+    let mut t = base();
+    t.m.update_level(t.top, "L2", 2.9).unwrap();
+    let s = t.m.add_stair(&StairSpec { tread: Some(0.3), ..StairSpec::straight(t.lv, t.top, (0.0, 0.0), 0.0) }).unwrap();
+    t.m.update_level(t.top, "L2", 3.06).unwrap();
+    assert!(t.m.stair_problem(s).unwrap().is_some());
+    let run = find(&t.m, Kind::Stair, s, Role::Run);
+    assert!((run.pos - v2(4.32, 0.0)).len() < 1e-9, "{:?}", run.pos);
+    // moved, turned and widened it is as broken as before, and the reason can still be read
+    drag(&mut t.m, Kind::Stair, s, Role::Move, v2(1.0, 2.0));
+    drag(&mut t.m, Kind::Stair, s, Role::Rotate, v2(1.0, 0.0));
+    let wider = find(&t.m, Kind::Stair, s, Role::Width).pos + v2(0.2, 0.0);
+    drag(&mut t.m, Kind::Stair, s, Role::Width, wider);
+    let now = t.m.stair(s).unwrap();
+    assert!((now.width - 1.4).abs() < 1e-9 && (now.angle - std::f64::consts::FRAC_PI_2).abs() < 1e-9 && now.tread == Some(0.3), "{now:?}");
+    assert!(t.m.stair_problem(s).unwrap().unwrap().contains("0.660"));
+    let run = find(&t.m, Kind::Stair, s, Role::Run);
+    let at = v2(now.origin.0, now.origin.1);
+    let why = compute(&t.m, &run, at + v2(0.0, 16.0 * 0.31)).unwrap_err().to_string();
+    assert!(why.contains("0.670"), "still said under the cursor: {why}");
+    let shown = preview_of(&t.m, &compute(&t.m, &find(&t.m, Kind::Stair, s, Role::Move), at).unwrap());
+    let y = shown[0].iter().map(|p| p.y).fold(f64::MIN, f64::max);
+    assert!((y - at.y - 4.32).abs() < 1e-6, "{y}");
+    apply(&mut t.m, &run, at + v2(0.0, 4.48)).unwrap();
+    assert_eq!(t.m.stair_problem(s).unwrap(), None);
+    assert!((t.m.stair(s).unwrap().tread.unwrap() - 0.28).abs() < 1e-9);
+    t.m.undo().unwrap();
+    assert!(t.m.stair_problem(s).unwrap().is_some());
+}
+
+/// 14 of 17 risers before the landing; over 2.7 m there are 15 and one is left. The stand-in has 16 of
+/// 0.16875 m, treads of 0.2925 m and its handle at 13 x 0.2925 + 0.6 = 4.4025 m; two treads back is 12.
+#[test]
+fn a_landing_is_dragged_back_to_where_two_risers_are_left() {
+    let mut t = base();
+    let mut sp = StairSpec::straight(t.lv, t.top, (0.0, 0.0), 0.0);
+    sp.shape = StairShape::L { left: true, first: Some(14) };
+    let s = t.m.add_stair(&sp).unwrap();
+    t.m.update_level(t.top, "L2", 2.7).unwrap();
+    assert!(t.m.stair_problem(s).unwrap().is_some());
+    let g = find(&t.m, Kind::Stair, s, Role::Landing);
+    assert!((g.pos - v2(4.4025, 0.0)).len() < 1e-9, "{:?}", g.pos);
+    apply(&mut t.m, &g, g.pos - v2(0.585, 0.0)).unwrap();
+    let n: Vec<usize> = t.m.stair_layout(s).unwrap().flights.iter().map(|f| f.risers).collect();
+    assert_eq!(n, [12, 3]);
+}
+
 #[test]
 fn hosted_component_flips_hand_and_facing() {
     let mut t = base();
@@ -963,4 +1229,56 @@ fn an_arc_wall_has_no_middle_move_grip() {
     assert!(grips(&t.m, Kind::Wall, w).unwrap().iter().any(|g| g.role == Role::Move));
     t.m.set_wall_bulge(w, -0.25).unwrap();
     assert!(grips(&t.m, Kind::Wall, w).unwrap().iter().all(|g| g.role != Role::Move));
+}
+
+/// The branch is drawn where it will go while the main's corner is dragged; nothing is written.
+#[test]
+fn a_dragged_run_shows_the_run_that_follows_and_why_it_may_not_leave_a_device() {
+    use crate::editor::{Editor, Sel};
+    use crate::wall_tool::Event;
+    crate::lang_on_this_thread(false);
+    let mut ed = Editor::new_as_app().unwrap();
+    let lv = ed.level;
+    let m = &mut ed.model;
+    let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+    let pipe = |p| RunSpec::pipe(cw, lv, PipeMaterial::Copper, 20, p).unwrap();
+    let a = m.add_mep_run(&pipe(vec![(0.0, 0.0, 2.0), (5.0, 0.0, 2.0)])).unwrap();
+    let b = m.add_mep_run(&pipe(vec![(5.0, 0.0, 2.0), (5.0, 5.0, 2.0)])).unwrap();
+    let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    let section = ddc_model::MepSection::new(ddc_model::MepDomain::Duct, ddc_model::MepShape::Round { d: 0.4 });
+    m.add_mep_run(&RunSpec::new(sa, lv, section, vec![(0.0, 20.0, 2.9), (8.0, 20.0, 2.9)])).unwrap();
+    let mut place = CompSpec::at(lv, 0, 3.0, 22.0);
+    place.at.2 = 2.7;
+    let dev = ddc_model::DeviceSpec {
+        family: "Supply Diffuser".into(),
+        ty: "600x600".into(),
+        place,
+        system: Some(sa),
+        flow: None,
+    };
+    let stub = m.mep_place(&dev).unwrap().runs[0];
+    ed.reload().unwrap();
+    let grab = |ed: &mut Editor, id: i64, i: usize| {
+        ed.selection = vec![Sel::Mep(id)];
+        let at = find(&ed.model, Kind::Mep, id, Role::Vertex(i)).pos;
+        ed.handle(Event::Press(at));
+        assert!(ed.grip.active.is_some(), "the press takes the grip");
+        at
+    };
+    grab(&mut ed, a, 1);
+    ed.handle(Event::Move(v2(7.0, 0.0)));
+    let g = ed.grip.active.as_ref().unwrap();
+    assert!(g.error.is_none(), "{:?}", g.error);
+    assert_eq!(g.preview.len(), 2, "{:?}", g.preview);
+    assert!((g.now - v2(7.0, 0.0)).len() < 1e-6, "{:?}", g.now);
+    let l = &g.preview[1];
+    assert!((l[0] - g.now).len() < 1e-6 && (l[l.len() - 1] - v2(5.0, 5.0)).len() < 1e-6, "{l:?}");
+    assert_eq!(ed.model.mep_run(b).unwrap().points[0], (5.0, 0.0, 2.0), "written during the drag");
+    ed.handle(Event::Release(v2(7.0, 0.0)));
+    assert!(near2((ed.model.mep_run(b).unwrap().points[0].0, 0.0), (7.0, 0.0)));
+
+    let at = grab(&mut ed, stub, 0);
+    ed.handle(Event::Move(at + v2(0.0, 1.0)));
+    let g = ed.grip.active.as_ref().unwrap();
+    assert!(g.error.is_some() && !g.preview.is_empty(), "{:?}", g.error);
 }

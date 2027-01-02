@@ -7,7 +7,7 @@
  "browser.place": "Ilagay sa sheet",
  "sheets.tab": "Dahon · {number} {name}",
  "sheets.err.no_number": "Walang laman ang numero ng sheet",
- "sheets.err.not_created": "hindi nagawa ang sheet",
+ "sheets.err.not_created": "hindi nagawa ang sheet. Subukan muli; kung umulit, iulat mula sa Tulong.",
  "sheets.default_set": "Isyu",
  "sheets.default_name": "Dahon",
  "sheets.print.none": "walang sheet na i-print",

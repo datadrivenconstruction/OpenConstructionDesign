@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "3D میں کمرے دکھائیں",
  "plan.hud.axes_tip": "مکمل محور دیکھنے کے لیے {key} دبائے رکھیں",
  "status.axes_full.on": "مکمل محور آن",
- "status.axes_full.off": "مکمل محور بند"
+ "status.axes_full.off": "مکمل محور بند",
+ "status.snaps.on": "آبجیکٹ اسنیپ آن",
+ "status.snaps.off": "آبجیکٹ اسنیپ بند"
 }

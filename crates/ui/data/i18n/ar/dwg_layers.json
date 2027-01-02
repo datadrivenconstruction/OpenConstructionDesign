@@ -29,12 +29,21 @@
  "dwg_layers.part.detail": "التفاصيل والتعبئة اللونية",
  "dwg_layers.part.notes": "الملاحظات",
  "dwg_layers.note_colors": "تأخذ التعبئات الرمادية لون الطبقة أيضًا. وتحتفظ الخطوط والتعبئات الملونة في المنظر بلونها.",
- "dwg_layers.unreadable": "تعذرت قراءة جدول طبقات هذا المشروع، لذا استُخدمت الطبقات الافتراضية. لاستبداله افتح مجموعات الأوراق ثم طبقات DWG واضغط حفظ.",
+ "dwg_layers.unreadable": "تعذرت قراءة جدول طبقات هذا المشروع، لذا استُخدمت الطبقات الافتراضية. لاستبداله افتح مجموعات اللوحات ثم طبقات DWG واضغط حفظ.",
  "dwg_layers.err.size": "ملف الطبقات أكبر من {max} كيلوبايت",
  "dwg_layers.err.format": "هذا ليس ملف طبقات",
  "dwg_layers.err.version": "لا يقرأ هذا البرنامج الإصدار {version} من ملف الطبقات",
  "dwg_layers.err.part": "الصف {row}: لا يوجد جزء رسم باسم {part}",
  "dwg_layers.err.value": "{part}: تعذرت قراءة الاسم أو اللون أو السماكة",
  "cmd.view.dwg_layers": "طبقات DWG…",
- "cmd.view.dwg_layers.desc": "يحدد اسم الطبقة وسماكة الخط لكل جزء من رسم DWG."
+ "cmd.view.dwg_layers.desc": "يحدد اسم الطبقة وسماكة الخط لكل جزء من رسم DWG.",
+ "dwg_layers.by_category": "حسب الفئة",
+ "dwg_layers.by_category_note": "الاسم الفارغ يبقي طبقة جزء الرسم. وتحتفظ التعبئات الرمادية هنا بدرجتها.",
+ "dwg_layers.col.category": "الفئة",
+ "dwg_layers.band.cut": "{category}، مقطوعة",
+ "dwg_layers.band.view": "{category}، ظاهرة",
+ "dwg_layers.presets": "جداول جاهزة:",
+ "dwg_layers.preset.category": "حسب الفئة",
+ "dwg_layers.preset.weight": "حسب سماكة الخط",
+ "dwg_layers.links_left": "لا تُكتب النماذج المرتبطة في ملف DWG، لا كأشكال ولا كمراجع: {names}"
 }

@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "Nome do SRC",
  "data_export.info.crs_vertical": "Datum vertical",
  "data_export.web.saved": "Transferido: {file}",
- "data_export.web.desktop": "Ainda não disponível no navegador: use o programa de secretária"
+ "data_export.web.desktop": "Ainda não disponível no navegador: use o programa de secretária",
+ "data_export.links_left": "Os modelos ligados não estão no ficheiro: {names}",
+ "data_export.left.items": "Não escrito: {what}",
+ "data_export.left.rebar": "Conjuntos de armadura não escritos: {n}",
+ "data_export.left.cut": "Corte não escrito: {what}",
+ "data_export.left.open": "Corpo não fechado: {what}"
 }

@@ -3,7 +3,7 @@
 //! Stair (ST): click = flight start, click = flight end; preview "N risers of M";
 //! alignment line centre/left/right; "Auto railing" — both edges in the same write.
 
-use super::{commit, tup, Active, Rec};
+use super::{commit, tup, Active, Opts, Rec};
 use crate::editor::Editor;
 use ddc_geom::stair::{Shape as StairShape, StairDef, StairError};
 use ddc_geom::{v2, V2};
@@ -20,6 +20,39 @@ pub fn count(a: &Active, len: f64) -> (usize, usize) {
     (placed, total)
 }
 
+/// Riser counts offered for a height `h`: risers of 0.10 to 0.24 m, and always the count `now`.
+pub fn riser_counts(h: f64, now: usize) -> (usize, usize) {
+    let lo = (h / 0.24 - 1e-9).ceil().max(1.0) as usize;
+    let hi = ((h / 0.10 + 1e-9).floor() as usize).min(crate::elem::fields::stair::RISERS_MAX);
+    (lo.min(now), hi.max(now))
+}
+
+/// Splits the height `h` into `n` risers. The going stays `going` where 2R + T allows it, else it
+/// is the one of the rule.
+pub fn set_risers(o: &mut Opts, h: f64, n: usize, going: f64) {
+    let r = h / n.max(1) as f64;
+    // rounded up to a micrometre, so that the count is exactly `n`
+    o.max_riser = (r * 1e6).ceil() / 1e6;
+    let (lo, hi) = ddc_geom::stair::COMFORT;
+    o.tread = if (lo..=hi).contains(&(2.0 * r + going)) { going } else { ddc_geom::stair::COMFORT_TARGET - 2.0 * r };
+}
+
+/// A riser count is chosen for one stair: the next starts with the usual steps again.
+pub fn next(a: &mut Active) {
+    (a.opts.max_riser, a.opts.tread) = a.steps;
+}
+
+/// Riser and tread over the height `h` for the option bar, and whether the tread is less than the
+/// one a stair starts with, which is then named too.
+pub fn steps_text(a: &Active, h: f64, u: crate::units::Units) -> (String, bool) {
+    let len = |v: f64| crate::units::format_length(v, u);
+    let riser = h / count(a, 0.0).1 as f64;
+    let narrow = a.opts.tread < a.steps.1 - 1e-6;
+    let least = if narrow { format!(" < {}", len(a.steps.1)) } else { String::new() };
+    let text = format!("{} {}, {} {}{least}", a.t("stair.riser"), len(riser), a.t("geom.tread"), len(a.opts.tread));
+    (text, narrow)
+}
+
 /// Midpoint of the bottom riser along the alignment line.
 pub fn origin(a: &Active, p: V2, q: V2) -> V2 {
     let d = q - p;
@@ -33,14 +66,39 @@ pub fn origin(a: &Active, p: V2, q: V2) -> V2 {
     }
 }
 
+/// Space turned a straight stair round: it keeps its place and climbs towards the first click.
+pub fn turned(a: &Active) -> bool {
+    a.flip && !is_multi(a)
+}
+
+/// Length of a straight stair in plan, m.
+pub fn full_run(a: &Active, len: f64) -> f64 {
+    count(a, len).1.saturating_sub(1) as f64 * a.opts.tread
+}
+
 pub fn spec(a: &Active, p: V2, q: V2) -> Option<StairSpec> {
     let (top, _) = a.above?;
-    let d = q - p;
-    let mut s = StairSpec::straight(a.level, top, tup(origin(a, p, q)), d.y.atan2(d.x));
+    let (mut d, mut at) = (q - p, origin(a, p, q));
+    if turned(a) {
+        let len = d.len();
+        at = at + d * (full_run(a, len) / len.max(1e-9));
+        d = p - q;
+    }
+    let mut s = StairSpec::straight(a.level, top, tup(at), d.y.atan2(d.x));
     s.width = a.opts.width;
     s.max_riser = a.opts.max_riser;
     s.tread = Some(a.opts.tread);
     Some(s)
+}
+
+/// The stair the next click at `to` makes, as it will stand.
+pub fn drafted(ed: &Editor, a: &Active, to: V2) -> Option<ddc_geom::stair::Stair> {
+    let s = match a.pts[..] {
+        [p] if !is_multi(a) && (to - p).len() > 1e-6 => spec(a, p, to)?,
+        [p, c] if is_multi(a) => multi_spec(a, p, c, to).ok()?,
+        _ => return None,
+    };
+    ed.model.stair_layout_as(&s).ok()
 }
 
 pub fn rec(a: &Active, p: V2, q: V2) -> Result<Rec, String> {
@@ -51,12 +109,16 @@ pub fn rec(a: &Active, p: V2, q: V2) -> Result<Rec, String> {
 /// One undo step: the stair, the well it needs in the floor above (when a slab is over its head)
 /// and, when enabled, its railings.
 fn record(a: &Active, s: StairSpec) -> Rec {
-    let rail = a.opts.auto_rail;
+    let (rail, side) = (a.opts.auto_rail, a.opts.rail_side);
     let level = a.level;
     Rec::new("stair", move |m| {
         let id = m.add_stair(&s)?;
-        // a stair under a floor with no opening is still a stair: a failed cut leaves it as drawn
-        let _ = m.cut_stair_well(id, ddc_model::WELL_MARGIN);
+        cut_well(m, id);
+        if let (true, Some(side)) = (rail, side.checked_sub(1)) {
+            let one = m.country_railing(level, RailingHost::Stair { stair: id, side });
+            m.add_railing(&one)?;
+            return Ok(2);
+        }
         if rail {
             let tpl = m.country_railing(level, RailingHost::Stair { stair: id, side: 0 });
             m.add_stair_railings(id, &tpl)?;
@@ -64,6 +126,32 @@ fn record(a: &Active, s: StairSpec) -> Rec {
         }
         Ok(1)
     })
+}
+
+thread_local! {
+    static NO_WELL: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// A stair under a floor with no opening is still a stair: a failed cut leaves it as drawn and
+/// is said after the step (see [`take_no_well`]).
+fn cut_well(m: &mut ddc_model::Model, stair: i64) {
+    use crate::fault::Said as _;
+    if let Err(e) = m.cut_stair_well(stair, ddc_model::WELL_MARGIN) {
+        NO_WELL.with(|w| *w.borrow_mut() = Some(e.in_words()));
+    }
+}
+
+/// Why the last stair got no opening, once.
+pub(crate) fn take_no_well() -> Option<String> {
+    NO_WELL.with(|w| w.borrow_mut().take())
+}
+
+/// What to say about the stair just placed when a floor or a ceiling still covers it.
+pub fn covered_note(m: &ddc_model::Model, a: &Active) -> Option<String> {
+    let id = m.last_stair().ok()??;
+    let (_, by) = m.stairs_blocked(&[id]).ok()?.pop()?;
+    let by: Vec<String> = by.iter().map(|(t, i)| format!("{t}:{i}")).collect();
+    Some(a.cat.tf("ai.check.stair_headroom_blocked", &[("0", &by.join(", "))]))
 }
 
 /// L and U shapes take three clicks.
@@ -178,5 +266,18 @@ pub fn click_multi(ed: &mut Editor, a: &mut Active, q: V2) {
     let r = multi_spec(a, p0, c, q).map(|s| record(a, s));
     if commit(ed, a, r) {
         a.pts.clear();
+        next(a);
+    }
+}
+
+#[cfg(test)]
+mod well_tests {
+    #[test]
+    fn a_failed_opening_is_kept_to_be_said() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        super::take_no_well();
+        super::cut_well(&mut ed.model, 987_654);
+        assert!(super::take_no_well().is_some());
+        assert!(super::take_no_well().is_none());
     }
 }

@@ -124,17 +124,20 @@ fn item_of(h: &ClashHit) -> ClashItem {
     }
 }
 
+/// Whether point `e` lies on the path `on`.
+fn on_path(e: &(f64, f64, f64), on: &[(f64, f64, f64)]) -> bool {
+    on.windows(2).any(|w| {
+        let (a, b) = (v3(w[0].0, w[0].1, w[0].2), v3(w[1].0, w[1].1, w[1].2));
+        let (d, r) = (b - a, v3(e.0, e.1, e.2) - a);
+        let t = (r.dot(d) / d.dot(d).max(1e-18)).clamp(0.0, 1.0);
+        (r - d * t).len() < JOINT
+    })
+}
+
 /// An end of one run lies on the other.
 fn joined(a: &[(f64, f64, f64)], b: &[(f64, f64, f64)]) -> bool {
     let touches = |p: &[(f64, f64, f64)], on: &[(f64, f64, f64)]| {
-        [p.first(), p.last()].into_iter().flatten().any(|e| {
-            on.windows(2).any(|w| {
-                let (a, b) = (v3(w[0].0, w[0].1, w[0].2), v3(w[1].0, w[1].1, w[1].2));
-                let (d, r) = (b - a, v3(e.0, e.1, e.2) - a);
-                let t = (r.dot(d) / d.dot(d).max(1e-18)).clamp(0.0, 1.0);
-                (r - d * t).len() < JOINT
-            })
-        })
+        [p.first(), p.last()].into_iter().flatten().any(|e| on_path(e, on))
     };
     touches(a, b) || touches(b, a)
 }
@@ -269,6 +272,14 @@ impl Model {
         let old = self.mep_run(*run)?;
         let near = self.jog_near(*run, old.system, &spec.points)?;
         let specs: Vec<RunSpec> = near.iter().map(|&id| self.mep_run(id)).collect::<Result<_, _>>()?;
+        // a branch in the middle of the stretch that moves would be left hanging where it was
+        for (id, s) in near.iter().zip(&specs).filter(|(id, _)| *id != run) {
+            let ends = [s.points.first(), s.points.last()];
+            if ends.into_iter().flatten().any(|e| on_path(e, &old.points) && !on_path(e, &spec.points)) {
+                let cat = cat_of(s.section.domain);
+                return Err(Error::Invalid(format!("jog refused, {cat}:{id} joins the stretch that would move")));
+            }
+        }
         let ports = self.ports_now()?;
         let build = |new: Option<&RunSpec>, strict: Option<i64>| {
             let specs = near

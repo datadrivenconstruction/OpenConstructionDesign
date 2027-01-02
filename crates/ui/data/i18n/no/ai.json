@@ -29,7 +29,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Feil",
- "ai.check.failed": "Kontrollene kunne ikke kjøres",
+ "ai.check.failed": "Kontrollene kunne ikke kjøres. Prøv igjen; gjentar det seg, meld fra via Hjelp.",
  "ai.check.fix_prompt": "Foreslå en rettelse for dette funnet: {what}. Elementer: {els}.",
  "ai.check.hint": "Kjør kontrollene: funn vises her.",
  "ai.check.info": "Merknad",
@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Vent til svaret er ferdig, eller stopp det.",
  "ai.err.needs_confirm": "Denne endringen krever din bekreftelse",
  "ai.err.needs_confirm.hint": "Åpne plankortet og bruk det selv.",
+ "ai.err.cut": "Svaret stoppet halvveis",
+ "ai.err.cut.hint": "Ingenting fra det er brukt på modellen. Trinn som allerede er ferdige, venter på plankortet: kontroller dem der, eller spør igjen.",
  "ai.err.context": "Forespørselen er for lang for AI-modellen",
  "ai.err.context.hint": "Reduser utvalget eller start en ny samtale.",
  "ai.err.disk": "Ikke nok diskplass",
@@ -184,7 +186,7 @@
  "ai.settings.key": "Nøkkel",
  "ai.settings.key_hint": "Lim inn nøkkelen: den går til systemets sikre lagring",
  "ai.settings.key_remove": "Fjern nøkkelen",
- "ai.settings.key_store_failed": "Nøkkelen kunne ikke lagres i systemets sikre lagring",
+ "ai.settings.key_store_failed": "Nøkkelen kunne ikke lagres i systemets sikre lagring. Prøv igjen; gjentar det seg, meld fra via Hjelp.",
  "ai.settings.key_delete_failed": "Nøkkelen kunne ikke slettes fra systemets sikre lagring og ligger fortsatt på denne datamaskinen. Tilkoblingen blir i listen: prøv igjen",
  "ai.settings.key_held": "Denne nøkkelen sto i tjenesteadressen, og den sikre lagringen tok den ikke imot. Den beholdes bare til appen lukkes, og er fjernet fra filen på disken: etter omstart må du skrive den inn på nytt. Lagre prøver den sikre lagringen igjen",
  "ai.settings.profiles_archived": "Filen med lagrede tilkoblinger kunne ikke leses. Den ble flyttet til {path} med nøkkellignende tekst skjult; den kan fortsatt inneholde en nøkkel, så slett den når du ikke trenger den lenger. Tilkoblinger starter tomme: legg dem til på nytt",
@@ -381,5 +383,7 @@
  "ai.tool.plan_rooms": "Lager planløsninger",
  "ai.tool.place_underlay": "Skanning under planen",
  "ai.settings.preset.vendor_sub": "Adressen er fylt ut. Lim inn nøkkelen din; modellisten kommer fra leverandøren.",
- "ai.tool.underlay_on_sheets": "Underlag på ark"
+ "ai.tool.underlay_on_sheets": "Underlag på ark",
+ "ai.tool.list_unused": "Leter etter ubrukte elementer",
+ "ai.tool.purge_unused": "Forbereder fjerning av ubrukte elementer"
 }

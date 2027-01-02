@@ -20,6 +20,7 @@
  "project.locked_save.body": "「{name}」は別の OpenConstructionDesign ウィンドウで開かれているため、書き込めません。そちらで閉じるか、別の名前を選択してください。",
  "project.newer.title": "新しいバージョンのファイル",
  "project.newer.body": "このプロジェクトは新しいバージョンの OpenConstructionDesign で保存されました (形式 {found}、このバージョンは {supported} まで読み込めます)。開くにはプログラムを更新してください。ファイルは変更されていません。",
+ "project.newer.page": "このファイルは新しいバージョンで保存されました。開くにはページを再読み込みしてください。ファイルは変更されていません。",
  "project.damaged.title": "ファイルが破損しています",
  "project.damaged.body": "プロジェクトを読み込めませんでした: {detail}。ファイルは変更されていません。",
  "project.damaged.prev": "以前のコピー: {name}、保存日時 {date}。読み取り専用で開きます。保存時に新しい名前を尋ねられます。",
@@ -75,5 +76,6 @@
  "project.kept_review.sure": "選択したバージョンを完全に削除しますか? 選択数: {n}。もう一度ボタンを押してください。",
  "project.kept_review.empty": "保管されたバージョンはありません。",
  "project.kept_review.done": "削除したバージョン: {n}。使用中または変更されたため残っているもの: {left}。",
- "project.values_withdrawn": "次の値は付属しなくなりました: {fields}。「設計値」で値を入力してください。"
+ "project.values_withdrawn": "次の値は付属しなくなりました: {fields}。「設計値」で値を入力してください。",
+ "project.rooms_not_counted": "名前のため面積に含めていません：{names}、合計 {area}。2.1.5 までのバージョンでは含まれていました。含めるには、名前に語を追加してください。"
 }

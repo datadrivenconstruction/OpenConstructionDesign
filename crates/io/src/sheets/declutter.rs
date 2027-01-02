@@ -10,7 +10,7 @@ use ddc_model::{LineClass, Tag, TagCat, ViewPrim};
 
 use super::annot::text_width;
 use super::set::clip_seg;
-use super::{tag_half, tag_lines, Mark, BEYOND, DIMS, GRID, HATCH, LEVELS, NOTES, OPEN, PROJ, TAGS};
+use super::{tag_half, tag_lines, Mark, BEYOND, DIMS, GRID, HATCH, LEVELS, NOTES, OPEN, PROJ, TAGS, UNBUILT};
 
 pub(super) type Seg = ([f64; 2], [f64; 2]);
 pub(super) type Box4 = [f64; 4];
@@ -87,26 +87,79 @@ pub(super) fn meet(a: &Seg, b: &Seg) -> bool {
 }
 
 /// Where the door or window tag of half size `h`, set at `c` for the opening at `at`, stands: there,
-/// unless a size line or a stair runs under it; then the first place about its opening that is free
-/// of those, of the cut `walls` and of the `taken` boxes, and `c` when there is none.
-pub(super) fn tag_place(c: [f64; 2], at: [f64; 2], h: [f64; 2], under: &[Seg], walls: &[Seg], taken: &[Box4]) -> [f64; 2] {
+/// unless a size line, a stair, a cut wall or another label runs under it; then the nearest free
+/// place square to its opening, on either side, else about it, never on the opening itself. It
+/// keeps off the `faint` lines (frames, door swings) as well where it can. With no free place it
+/// runs over a size line rather than over a label or a wall, and else stays. Its leader runs
+/// through no cut line unless every one does: in a wall closed at the cut, in a cut family.
+pub(super) fn tag_place(c: [f64; 2], at: [f64; 2], h: [f64; 2], [under, walls, faint]: [&[Seg]; 3], taken: &[Box4]) -> [f64; 2] {
     let boxed = |p: [f64; 2]| [p[0] - h[0], p[1] - h[1], p[0] + h[0], p[1] + h[1]];
-    if !under.iter().any(|s| crosses(s, boxed(c))) {
-        return c;
-    }
+    let reach = (c[0] - at[0]).hypot(c[1] - at[1]).max(h[0].max(h[1])) + 10.0 + h[0] + h[1];
+    let all = [at[0] - reach, at[1] - reach, at[0] + reach, at[1] + reach];
+    let near = |v: &[Seg]| -> Vec<Seg> { v.iter().filter(|s| crosses(s, all)).copied().collect() };
+    let (under, walls, faint) = (near(under), near(walls), near(faint));
+    let off = |p: &[f64; 2]| {
+        let b = boxed(*p);
+        !over([at[0] - 0.1, at[1] - 0.1, at[0] + 0.1, at[1] + 0.1], b) && !walls.iter().any(|s| crosses(s, b)) && !taken.iter().any(|t| over(*t, b))
+    };
     let free = |p: &[f64; 2]| {
         let b = boxed(*p);
-        !under.iter().chain(walls).any(|s| crosses(s, b)) && !taken.iter().any(|t| t[2].min(b[2]) > t[0].max(b[0]) && t[3].min(b[3]) > t[1].max(b[1]))
+        !under.iter().any(|s| crosses(s, b)) && off(p)
     };
+    if free(&c) {
+        return c;
+    }
     let d = [c[0] - at[0], c[1] - at[1]];
-    let r = d[0].hypot(d[1]).max(h[0].max(h[1]));
-    let about = [0.0, 3.0, 6.0].into_iter().flat_map(|more| {
-        (0..8).map(move |k| {
-            let (sn, cs) = (f64::from(k) * std::f64::consts::FRAC_PI_4).sin_cos();
+    let far = d[0].hypot(d[1]);
+    let r = far.max(h[0].max(h[1]));
+    let n = if far > 1e-9 { [d[0] / far, d[1] / far] } else { [0.0, 1.0] };
+    let near = (h[0] * n[0].abs() + h[1] * n[1].abs()).ceil() as i64;
+    let square = (near..=(r + 9.0).ceil() as i64).flat_map(|k| [k as f64, -(k as f64)]).map(|k| [at[0] + n[0] * k, at[1] + n[1] * k]);
+    let about = [0.0, 3.0, 6.0, 9.0].into_iter().flat_map(|more| {
+        (0..16).map(move |k| {
+            let (sn, cs) = (f64::from(k) * std::f64::consts::FRAC_PI_8).sin_cos();
             [at[0] + (r + more) * cs, at[1] + (r + more) * sn]
         })
     });
-    std::iter::once([at[0] - d[0], at[1] - d[1]]).chain(about).find(free).unwrap_or(c)
+    let mut all: Vec<[f64; 2]> = std::iter::once(c).chain(square).chain(about).filter(off).collect();
+    let own = |p: &[f64; 2]| !walls.iter().any(|w| meet(w, &(at, *p)));
+    if all.iter().any(own) {
+        all.retain(own);
+    }
+    let mut places: Vec<[f64; 2]> = all.iter().copied().filter(free).collect();
+    if places.is_empty() {
+        places = all;
+    }
+    let clear = places.iter().find(|p| !faint.iter().any(|s| crosses(s, boxed(**p))));
+    clear.or(places.first()).copied().unwrap_or(c)
+}
+
+/// Where the name of half size `h` at `c` stands whole in the crop `rect` [x, y, w, h] of its view:
+/// at the edge, or beside it where a wall or another label is in the way.
+pub(super) fn hold_in(c: [f64; 2], h: [f64; 2], rect: Box4, walls: &[Seg], taken: &[Box4]) -> [f64; 2] {
+    let far = [rect[0] + rect[2], rect[1] + rect[3]];
+    let mut to = c;
+    for k in 0..2 {
+        if !(rect[k] < c[k] && c[k] < far[k] && 2.0 * h[k] < far[k] - rect[k]) {
+            return c;
+        }
+        to[k] = c[k].clamp(rect[k] + h[k], far[k] - h[k]);
+    }
+    if to == c {
+        return c;
+    }
+    let r = [to[0] - h[0], to[1] - h[1], to[0] + h[0], to[1] + h[1]];
+    let hard = [walls, &box_edges(taken)].concat();
+    if !hard.iter().any(|s| crosses(s, r)) && !taken.iter().any(|t| over(*t, r)) {
+        return to;
+    }
+    let ring = vec![[rect[0], rect[1]], [far[0], rect[1]], far, [rect[0], far[1]]];
+    // a hair inside: a box on the very edge counts as crossing it
+    let r = [0, 1, 2, 3].map(|k| r[k] + if k < 2 { 0.01 } else { -0.01 });
+    match place_inside(r, &[ring], &hard, &[], taken) {
+        Some((d, true)) if !walls.iter().any(|w| meet(w, &(c, [to[0] + d[0], to[1] + d[1]]))) => [to[0] + d[0], to[1] + d[1]],
+        _ => to,
+    }
 }
 
 /// Body edges a view shows beyond its cut, on paper; a text stands beside them where it can.
@@ -132,6 +185,11 @@ pub(super) fn box_edges(boxes: &[Box4]) -> Vec<Seg> {
         .collect()
 }
 
+/// Whether two boxes share some area.
+pub(super) fn over(a: Box4, b: Box4) -> bool {
+    a[2].min(b[2]) > a[0].max(b[0]) && a[3].min(b[3]) > a[1].max(b[1])
+}
+
 /// Whether the box `r` stands wholly inside the room of `rings` (its outline, then its holes).
 pub(super) fn inside(r: Box4, rings: &[Vec<[f64; 2]>]) -> bool {
     let edges = || rings.iter().flat_map(|q| (0..q.len()).map(move |i| (q[i], q[(i + 1) % q.len()])));
@@ -142,10 +200,10 @@ pub(super) fn inside(r: Box4, rings: &[Vec<[f64; 2]>]) -> bool {
     [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]].into_iter().all(within) && !edges().any(|e| crosses(&e, r))
 }
 
-/// The move that puts the box `r` wholly inside the room with the fewest `hard` lines under it,
+/// The move that puts the box `r` wholly inside the room with the fewest `hard` lines and `labels` under it,
 /// then the fewest `soft` ones, then the shortest, and whether it is clear of every hard line;
 /// None where the box fits nowhere in the room.
-pub(super) fn place_inside(r: Box4, rings: &[Vec<[f64; 2]>], hard: &[Seg], soft: &[Seg]) -> Option<([f64; 2], bool)> {
+pub(super) fn place_inside(r: Box4, rings: &[Vec<[f64; 2]>], hard: &[Seg], soft: &[Seg], labels: &[Box4]) -> Option<([f64; 2], bool)> {
     let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
     for p in rings.first()? {
         (0..2).for_each(|k| (lo[k], hi[k]) = (lo[k].min(p[k]), hi[k].max(p[k])));
@@ -163,7 +221,8 @@ pub(super) fn place_inside(r: Box4, rings: &[Vec<[f64; 2]>], hard: &[Seg], soft:
     let price = |d: [f64; 2]| {
         let b = [r[0] + d[0], r[1] + d[1], r[2] + d[0], r[3] + d[1]];
         let under = |v: &[Seg]| v.iter().filter(|s| crosses(s, b)).count();
-        inside(b, rings).then(|| ((under(&hard), under(&soft)), d[0].hypot(d[1])))
+        let held = labels.iter().filter(|t| over(**t, b)).count();
+        inside(b, rings).then(|| ((under(&hard) + held, under(&soft)), d[0].hypot(d[1])))
     };
     std::iter::once([0.0, 0.0])
         .chain(along(0).flat_map(|x| along(1).map(move |y| [x, y])))
@@ -405,7 +464,7 @@ fn outside(pts: &[[f64; 2]], closed: bool, boxes: &[Halo]) -> Option<Vec<Vec<[f6
 /// frames stay whole.
 pub(super) fn break_lines(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, from: usize) {
     break_on(marks, vp, from, true, &|layer, closed| match layer {
-        HATCH | OPEN | PROJ | BEYOND => true,
+        HATCH | OPEN | PROJ | BEYOND | UNBUILT => true,
         GRID | LEVELS | DIMS => !closed,
         _ => false,
     });
@@ -445,7 +504,7 @@ fn break_on(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, from: usize, own:
             continue;
         };
         // stopped: the line stays whole and the composing ends with an error
-        let near: Vec<Halo> = if v == Some(vp) && stops(layer, closed) && !requested() {
+        let near: Vec<Halo> = if v == Some(vp) && stops(super::dwg_layers::part_of(layer), closed) && !requested() {
             let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
             for p in &pts {
                 for k in 0..2 {
@@ -785,12 +844,63 @@ mod tests {
     }
 
     #[test]
-    fn a_tag_leaves_a_size_line_for_the_other_side_of_its_opening() {
+    fn a_tag_leaves_a_size_line_for_the_nearest_free_place_at_its_opening() {
         let chain: Seg = ([0.0, 20.0], [100.0, 20.0]);
         let wall: Seg = ([0.0, 1.0], [30.0, 1.0]);
-        let got = tag_place([50.0, 20.0], [50.0, 0.0], [5.0, 3.0], &[chain], &[wall], &[]);
-        assert_eq!(got, [50.0, -20.0]);
-        assert_eq!(tag_place([50.0, 30.0], [50.0, 0.0], [5.0, 3.0], &[chain], &[wall], &[]), [50.0, 30.0]);
+        let frame: [Seg; 2] = [([30.0, 1.0], [70.0, 1.0]), ([30.0, -1.0], [70.0, -1.0])];
+        let place = |c: f64, taken: &[Box4]| tag_place([50.0, c], [50.0, 0.0], [5.0, 3.0], [&[chain], &[wall], &frame], taken);
+        assert_eq!(place(20.0, &[]), [50.0, 5.0], "close to the window, not as far off as it was");
+        assert_eq!(place(30.0, &[]), [50.0, 30.0], "a free one stays");
+        let name = [40.0, 3.0, 60.0, 12.0];
+        assert_eq!(place(20.0, &[name]), [50.0, -5.0], "the other side");
+        assert_eq!(place(8.0, &[name]), [50.0, -5.0], "off another label too");
+    }
+
+    #[test]
+    fn a_tag_with_no_free_place_runs_over_a_line_and_not_over_a_label() {
+        // size lines everywhere, a name on one side of the opening
+        let lines: Vec<Seg> = (-40..=40).map(|k| ([-60.0, f64::from(k)], [60.0, f64::from(k)])).collect();
+        let name = [-60.0, 1.0, 60.0, 60.0];
+        let c = tag_place([0.0, 5.0], [0.0, 0.0], [3.0, 2.0], [&lines, &[], &[]], &[name]);
+        assert!(c[1] + 2.0 <= 1.0 && c[1].abs() >= 2.0, "{c:?}");
+        // a tag never covers its own opening
+        let c = tag_place([0.0, 1.0], [0.0, 0.0], [3.0, 2.0], [&[], &[], &[]], &[]);
+        assert!(c[1].abs() >= 2.0, "{c:?}");
+    }
+
+    #[test]
+    fn a_tag_of_a_closed_wall_or_a_cut_family_still_leaves_the_size_line() {
+        let chain: Seg = ([-60.0, 20.0], [60.0, 20.0]);
+        // the cut misses the window: both faces of its wall run on
+        let closed: Vec<Seg> = vec![([-60.0, 1.0], [60.0, 1.0]), ([-60.0, -1.0], [60.0, -1.0])];
+        // the glass of a family round the middle of the opening
+        let glass = box_edges(&[[-20.0, -0.3, 20.0, 0.3]]);
+        for cut in [closed, glass] {
+            let c = tag_place([0.0, 20.0], [0.0, 0.0], [5.0, 3.0], [&[chain], &cut, &[]], &[]);
+            assert!(c[1] + 3.0 < 20.0 && c[1] - 3.0 > 0.0, "{c:?}");
+        }
+    }
+
+    #[test]
+    fn a_name_at_the_edge_of_the_crop_stands_whole_and_off_a_label() {
+        let rect = [0.0, 0.0, 100.0, 80.0];
+        assert_eq!(hold_in([50.0, 40.0], [10.0, 3.0], rect, &[], &[]), [50.0, 40.0]);
+        assert_eq!(hold_in([4.0, 40.0], [10.0, 3.0], rect, &[], &[]), [10.0, 40.0]);
+        let label = [12.0, 36.0, 24.0, 44.0];
+        let c = hold_in([4.0, 40.0], [10.0, 3.0], rect, &[], &[label]);
+        assert!(c[0] >= 10.0 && (c[1] + 3.0 <= 36.0 || c[1] - 3.0 >= 44.0 || c[0] - 10.0 >= 24.0), "{c:?}");
+    }
+
+    #[test]
+    fn a_room_name_keeps_off_the_labels_or_says_it_cannot() {
+        let room = vec![vec![[0.0, 0.0], [30.0, 0.0], [30.0, 20.0], [0.0, 20.0]]];
+        let name = [10.0, 8.0, 20.0, 12.0];
+        let label = [[0.0, 5.0, 30.0, 11.0]];
+        let (d, clear) = place_inside(name, &room, &box_edges(&label), &[], &label).unwrap();
+        assert!(clear && (8.0 + d[1] >= 11.0 || 12.0 + d[1] <= 5.0), "{d:?}");
+        // labels at every height: no place is clear, and the caller is told so
+        let full: Vec<Box4> = (0..10).map(|k| [0.0, 2.0 * f64::from(k), 30.0, 2.0 * f64::from(k) + 1.0]).collect();
+        assert!(!place_inside(name, &room, &box_edges(&full), &[], &full).unwrap().1);
     }
 
     #[test]

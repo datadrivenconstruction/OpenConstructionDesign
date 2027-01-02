@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Перевернуто: {n}",
  "opening_grips.flip.none": "Виберіть двері або вікно, щоб перевернути",
  "opening_grips.flip.fail": "Не перевернуто: {why}",
- "opening_grips.overlap": "Отвір накладеться на інший отвір"
+ "opening_grips.overlap": "Отвір накладеться на інший отвір",
+ "opening_grips.space": "Розставити рівномірно",
+ "opening_grips.space.no": "Виберіть три або більше дверей чи вікон однієї стіни, що вміщуються між крайніми",
+ "opening_grips.flip.hint": "Пробіл: сторона відчинення · F: сторона петель",
+ "opening_grips.butts": "Стіна {wall} примикає там, де був би проріз"
 }

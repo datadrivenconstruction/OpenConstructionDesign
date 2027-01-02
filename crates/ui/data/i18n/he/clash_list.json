@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "תוקנו {fixed} מתוך {found} חציות בצעד אחד",
  "clash_list.fix_all_hint": "התיקון שנבחר לכל חצייה של אותה מערכת דרך אותו סוג אלמנט; הכמות מוצגת תחילה, וביטול אחד מחזיר הכול",
  "clash_list.fix_all_none": "אין מה לתקן בקבוצה זו",
- "clash_list.fix_all_preview": "ניתן לתקן {fixable} מתוך {found} חציות, {skipped} נשארות"
+ "clash_list.fix_all_preview": "ניתן לתקן {fixable} מתוך {found} חציות, {skipped} נשארות",
+  "clash_list.show_way": "הצגת המסלול העוקף",
+  "clash_list.way_shown": "המסלול העוקף שורטט; עדיין לא שונה דבר."
 }

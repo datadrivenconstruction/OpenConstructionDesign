@@ -6,9 +6,10 @@
  "level.err_edit": "Nivån ändrades inte: {e}",
  "level.edited": "Nivån \"{name}\" ändrad",
  "level.edited_stale": "Nivån \"{name}\" ändrad, vyn uppdaterades inte: {e}",
- "level.last": "Den sista nivån kan inte tas bort",
+ "level.last": "Den sista nivån kan inte tas bort. Lägg först till en annan nivå.",
  "level.deleted": "Nivå borttagen",
  "level.not_empty": "Nivån är inte tom: ta först bort dess element",
  "level.err_delete": "Nivån togs inte bort: {e}",
- "level.left_behind": "Inte anpassat till den nya våningshöjden: {list}"
+ "level.left_behind": "Inte anpassat till den nya våningshöjden: {list}",
+ "level.inserted": "Planet \"{name}\" infogat; plan höjda {h}: {n}"
 }

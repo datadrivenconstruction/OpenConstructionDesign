@@ -136,6 +136,10 @@ fn rail(ctx: &egui::Context, app: &mut EditorApp, d: &Dock<'_>, hold: Hold) -> b
         .frame(egui::Frame::new().fill(th.c("bg.panel")))
         .show(ctx, |ui| {
             let text = fold::RailText {
+                panel: match hold {
+                    Hold::Browser => "browser",
+                    Hold::Props => "props",
+                },
                 icon: d.icon,
                 title: d.title,
                 tip: d.tip,
@@ -267,9 +271,11 @@ impl EditorApp {
             let frame = egui::Frame::new().fill(t.panel).inner_margin(egui::Margin::same(ddc_ui::theme::space::MD as i8));
             let title = self.sh.cat.t(if self.erp_page.shown { "erp_panel.title" } else { "props.title" });
             let body = |ui: &mut egui::Ui| {
+                let first = super::pane_focus::tabbed_in(ui.ctx(), super::pane_focus::Pane::Props);
                 super::pane_focus::anchor(ui, super::pane_focus::Pane::Props);
                 ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "panel.properties");
                 ui_kit::with_hint_strip(ui, |ui| {
+                    let searched = !self.erp_page.shown && !self.ed.selection.is_empty();
                     let full = ui.available_width();
                     let scrolled = ui_kit::props_scrolled(ui);
                     let out = egui::ScrollArea::vertical()
@@ -277,7 +283,19 @@ impl EditorApp {
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             ui_kit::props_gutter(ui, full, scrolled);
-                            self.props_or_erp(ui, t);
+                            if searched {
+                                ui_kit::find::want_slot(ui.ctx(), first);
+                                let pins = self.prefs.props_pins.clone();
+                                let new = ui_kit::pins::pinning(ui, &pins, |ui| {
+                                    ui_kit::find::finding(ui, |ui| self.props_or_erp(ui, t));
+                                });
+                                if let Some(pins) = new {
+                                    self.prefs.props_pins = pins;
+                                    self.prefs.save();
+                                }
+                            } else {
+                                self.props_or_erp(ui, t);
+                            }
                             ui_kit::props_gutter_end(ui);
                         });
                     ui_kit::mark_scroll(ui, &out);
@@ -374,6 +392,7 @@ impl EditorApp {
 
     /// Back to default sizes; egui's own panel state goes too, or the old width would win.
     pub(super) fn panels_reset(&mut self, ctx: &egui::Context) {
+        let was = self.prefs.clone();
         let p = &mut self.prefs;
         p.browser_open = true;
         p.props_open = true;
@@ -386,6 +405,10 @@ impl EditorApp {
         p.ribbon_collapsed = false;
         p.fold = Default::default();
         p.save();
+        if self.prefs == was {
+            let msg = self.sh.cat.t("cmd_buttons.look.same");
+            self.sh.toasts.push(ddc_ui::notify::Level::Info, msg, None);
+        }
         self.sh.ribbon.collapsed = false;
         self.sh.ribbon.peek = false;
         self.chrome.fold = Default::default();
@@ -555,22 +578,30 @@ impl EditorApp {
         self.set_layout(&back);
     }
 
+    /// No tool, selection, menu or cell edit that Esc has to end first. A window is not asked
+    /// about here: it holds the keys (`canvas_owns_keys`) or, a floating panel too, is left alone.
+    pub(super) fn nothing_runs(&self, ctx: &egui::Context) -> bool {
+        self.table_shown()
+            && !egui::Popup::is_any_open(ctx)
+            && self.seq_ready()
+            && self.active_command().is_none()
+            && self.ed.selection.is_empty()
+            && self.ed.chain().is_empty()
+            && !self.table.editing()
+    }
+
     /// Esc with nothing else to stop (no tool, selection, menu, dialog or typing) closes the
     /// table and returns to the view before it.
     pub(super) fn table_esc(&mut self, ctx: &egui::Context) {
         if !self.table_shown()
             || self.chrome.fold.clean
-            || ctx.wants_keyboard_input()
+            || crate::shell::pane_focus::keys_taken(ctx)
             || !ui_kit::canvas_owns_keys(ctx)
-            || egui::Popup::is_any_open(ctx)
-            || !self.seq_ready()
-            || self.active_command().is_some()
-            || !self.ed.selection.is_empty()
-            || !self.ed.chain().is_empty()
+            || !self.nothing_runs(ctx)
         {
             return;
         }
-        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) && !self.table.clear_marked() {
             hide_shown_table(self);
         }
     }
@@ -584,7 +615,7 @@ impl EditorApp {
 
     /// Selects `sel` and frames it in the view; rows without an element select nothing.
     pub(crate) fn show_rows(&mut self, sel: Vec<crate::editor::Sel>) {
-        if sel.is_empty() {
+        if sel.is_empty() || self.refuse_row_while_drawing() {
             return;
         }
         // a row of another level: the plan goes there first
@@ -595,7 +626,62 @@ impl EditorApp {
             self.ed.set_level(l);
         }
         self.ed.selection = sel;
+        self.note_picked();
         self.run("view.zoom_sel");
+    }
+
+    /// A click on schedule rows selects their elements. When all stand on one other level, that
+    /// level opens first, so the selection can be seen.
+    pub(crate) fn select_rows(&mut self, sel: Vec<crate::editor::Sel>) {
+        if self.refuse_row_while_drawing() {
+            return;
+        }
+        let level = self.table.table.as_ref().and_then(|tb| {
+            let at: std::collections::HashMap<_, _> =
+                tb.rows.iter().filter_map(|r| Some((r.sel?, *tb.levels.get(&r.id)?))).collect();
+            let l = *at.get(sel.first()?)?;
+            sel.iter().all(|s| at.get(s) == Some(&l)).then_some(l)
+        });
+        if let Some(l) = level {
+            self.ed.set_level(l);
+        }
+        self.ed.selection = sel;
+        self.note_picked();
+    }
+
+    /// While something is being drawn a row selects nothing, and says why.
+    fn refuse_row_while_drawing(&mut self) -> bool {
+        let busy = self.ed.draft_begun();
+        if busy {
+            self.sh.toasts.push(Level::Info, crate::tr("off_why.step", &[]), None);
+        }
+        busy
+    }
+
+    /// The selection just made from a row: once the view has been drawn for it, say what is hidden.
+    pub(crate) fn note_picked(&mut self) {
+        self.table.picked = Some((self.ed.selection.clone(), 1));
+    }
+
+    /// Runs every frame. A hidden element stays selected; the message says by what it is hidden
+    /// and offers to show it where that can be done.
+    pub(crate) fn pump_picked(&mut self) {
+        match self.table.picked.take() {
+            Some((sel, 0)) => {
+                let why = sel.iter().find_map(|s| self.plan.b.vis.hidden_why(&self.ed, *s, self.view3d));
+                let Some((key, show)) = why.filter(|_| sel == self.ed.selection) else { return };
+                let mut text = crate::tr(key, &[]);
+                if key != "iso.hide" {
+                    text = format!("{}: {text}", crate::tr("fe.vis.hidden", &[]));
+                }
+                match show {
+                    Some(cmd) => self.sh.toasts.push_cmd(Level::Info, text, crate::tr("where.show", &[]), cmd),
+                    None => self.sh.toasts.push(Level::Info, text, None),
+                }
+            }
+            Some((sel, wait)) => self.table.picked = Some((sel, wait - 1)),
+            None => {}
+        }
     }
 
     /// Opens schedule view `key`: one category in the table as the view lays it out, several
@@ -659,7 +745,7 @@ impl EditorApp {
         use crate::schedule::views;
         let tb = crate::schedule::build_in(&self.ed, p.cat, self.sh.cat.lang);
         let def = views::def_of_preset(p, &tb, name);
-        let same = views::list(&self.ed).into_iter().find(|d| !differs(&def, d));
+        let same = views::list(&self.ed).into_iter().find(|d| !differs(&def, &views::plain(d, &tb)));
         let made = match same {
             Some(d) => Ok(d),
             None => views::create(&mut self.ed, def),
@@ -773,8 +859,7 @@ impl EditorApp {
             self.table.view_head = None;
             return;
         };
-        let now = self.table.tab_def(&stored.name);
-        let changed = now.is_some_and(|d| differs(&d, &stored));
+        let changed = self.table.tab_differs(&stored);
         self.table.view_head = Some((stored.name, changed));
     }
 }
@@ -851,5 +936,55 @@ mod tests {
         assert_eq!(toggle(true, true, false, false), (true, true), "narrow rail opens");
         assert_eq!(toggle(true, true, true, false), (false, false), "peek folds");
         assert_eq!(toggle(true, false, false, true), (true, true), "clean screen: shown");
+    }
+
+    /// The room is drawn before the app arms Select.
+    fn app_with_room() -> EditorApp {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        crate::schedule::test_room(&mut ed);
+        EditorApp::new(ed, None, "test".into())
+    }
+
+    #[test]
+    fn a_row_clicked_while_drawing_changes_nothing() {
+        use crate::wall_tool::{Event, Mode};
+        let mut a = app_with_room();
+        let top = a.ed.add_level("Upper", 3.0).unwrap();
+        a.table.sync(&a.ed);
+        let row = a.table.table.as_ref().unwrap().rows[0].sel.unwrap();
+        a.ed.set_level(top);
+        a.ed.set_mode(Mode::Polyline);
+        a.ed.handle(Event::Click(ddc_geom::v2(0.0, 0.0)));
+        a.select_rows(vec![row]);
+        a.show_rows(vec![row]);
+        assert_eq!(a.ed.level, top);
+        assert!(a.ed.selection.is_empty() && !a.ed.wall_idle(), "the drawing goes on");
+        assert!(!a.sh.toasts.live.is_empty());
+    }
+
+    #[test]
+    fn a_hidden_element_of_a_row_is_selected_and_said() {
+        let mut a = app_with_room();
+        a.table.sync(&a.ed);
+        let row = a.table.table.as_ref().unwrap().rows[0].sel.unwrap();
+        a.plan.b.vis.hide(&[row]);
+        a.select_rows(vec![row]);
+        assert_eq!(a.ed.selection, vec![row]);
+        a.pump_picked();
+        a.pump_picked();
+        assert!(a.sh.toasts.live.iter().any(|t| t.command.as_deref() == Some("mod.reveal")));
+    }
+
+    #[test]
+    fn a_clicked_row_of_another_level_is_seen() {
+        let mut a = app_with_room();
+        let ground = a.ed.level;
+        let top = a.ed.add_level("Upper", 3.0).unwrap();
+        a.ed.set_level(top);
+        a.table.sync(&a.ed);
+        let row = a.table.table.as_ref().unwrap().rows[0].sel.unwrap();
+        a.select_rows(vec![row]);
+        assert_eq!(a.ed.level, ground, "the level of the row opens");
+        assert_eq!(a.ed.selection, vec![row]);
     }
 }

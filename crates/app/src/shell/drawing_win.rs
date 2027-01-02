@@ -3,6 +3,7 @@
 //! "File → Import → .dxf": placing a drawing on a level (units, origin), the underlay layer
 //! panel with tracing, and the "Drawing → BIM" window (recognition, preview, block rules).
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
@@ -15,6 +16,7 @@ use ddc_ui::widgets::{self, Button, NumberField, NumberFormat, TextField};
 use egui::{self, RichText};
 
 use super::EditorApp;
+use crate::drawing::swap::Offer;
 use crate::drawing::{Class, Origin, Side, Trace};
 use crate::status::Severity;
 
@@ -119,6 +121,8 @@ pub struct Form {
     pub dy: f64,
     /// PDF sheet scale 1:N.
     pub pdf_ratio: f64,
+    /// Page of a PDF file, from 1.
+    pub pdf_page: f64,
     pub msg: Vec<String>,
 }
 
@@ -132,6 +136,7 @@ impl Default for Form {
             dx: 0.0,
             dy: 0.0,
             pdf_ratio: 100.0,
+            pdf_page: 1.0,
             msg: vec![],
         }
     }
@@ -213,7 +218,8 @@ impl EditorApp {
                         self.import_failed(path, why);
                     }
                     None => {
-                        let why = crate::tr("dlg.imp.unsupported", &[("ext", &ext)]);
+                        let list = import_exts().join(", ");
+                        let why = crate::tr("dlg.imp.unsupported", &[("ext", &ext), ("list", &list)]);
                         self.import_failed(path, why);
                     }
                 }
@@ -271,7 +277,60 @@ impl EditorApp {
         let files = std::mem::take(&mut self.drawing_form.files);
         let (unit, ratio) = (UNITS[self.drawing_form.unit].1, self.drawing_form.pdf_ratio);
         // the files are read on a worker (cancellable); `place_read` places what it brings
-        crate::open::build::start_underlay(self, files, unit, ratio);
+        let page = self.drawing_form.pdf_page.max(1.0) as usize - 1;
+        crate::open::build::start_underlay(self, files, unit, ratio, page);
+    }
+
+    /// Adds which page of a many-page PDF was placed to what the placing said.
+    pub(crate) fn say_pdf_pages(&mut self, pages: Vec<(String, usize, usize)>) {
+        for (name, n, m) in pages.into_iter().filter(|p| p.2 > 1) {
+            let line = crate::tr("dlg.dw.pdf_page_of", &[("name", &name), ("n", &n.to_string()), ("m", &m.to_string())]);
+            self.drawing_form.msg.push(line.clone());
+            let said = self.ed.status.take().map_or_else(|| line.clone(), |s| format!("{s} {line}"));
+            self.ed.say(crate::status::Severity::Info, said);
+        }
+    }
+
+    /// The file read by `open::build::start_swap` in the place of drawing `id`. `page`: the page
+    /// of a PDF (from 0) and how many there are.
+    pub(crate) fn swap_read(&mut self, id: u64, read: Vec<crate::open::build::UnderlayRead>, page: Option<(usize, usize)>) {
+        let Some((path, _, res)) = read.into_iter().next() else {
+            return;
+        };
+        let (u, unit) = match res {
+            Ok(d) => d,
+            Err(e) => {
+                let name = kit::file_name_of(&path.to_string_lossy());
+                self.ed.say(Severity::Error, format!("{name}: {}", e.in_words()));
+                return;
+            }
+        };
+        let ds = &mut self.plan.drawings;
+        let said = match ds.swap_offer(id, u, unit, path, page) {
+            Offer::Said(s) => s,
+            Offer::Gone => crate::tr("dlg.dw.st.drawing_gone", &[]),
+            Offer::Asked => {
+                // the question stands at the top of the layers window
+                ds.sel = ds.list.iter().position(|d| d.id == id).unwrap_or(ds.sel);
+                ds.layers_open = true;
+                return;
+            }
+        };
+        self.ed.say(refusal_or_info(&said), said);
+    }
+
+    /// Asks for the newer file of drawing `id` and starts reading it.
+    fn pick_swap(&mut self, id: u64) {
+        let old = self.plan.drawings.list.iter().find(|d| d.id == id).and_then(|d| d.path.clone());
+        let mut dlg = crate::file_pick::Dlg::new().add_filter(crate::tr("dlg.dw.filter", &[]), &underlay_exts());
+        if let Some(dir) = old.as_deref().and_then(|p| p.parent()).filter(|d| d.is_dir()) {
+            dlg = dlg.set_directory(dir);
+        }
+        dlg.pick_file_then(self, move |a, file| {
+            if let Some(p) = file {
+                crate::open::build::start_swap(a, id, p);
+            }
+        });
     }
 
     /// The read files of [`Self::place_files`], placed on their levels.
@@ -284,6 +343,8 @@ impl EditorApp {
         let mut msg = vec![];
         let mut first_level = None;
         let mut failed = vec![];
+        // with a shift typed in, only the files of this placing share it
+        let from = if extra0.len() > 0.0 { self.plan.drawings.list.len() } else { 0 };
         for (path, pick, res) in read {
             let pick = &pick;
             let (u, unit) = match res {
@@ -313,7 +374,7 @@ impl EditorApp {
                 || crate::tr("dlg.dw.default_name", &[]),
                 |n| n.to_string_lossy().to_string(),
             );
-            let extra = crate::drawing::placement_extra(&u, origin, near, extra0);
+            let extra = self.plan.drawings.site_extra(&u, origin, near, extra0, from);
             let moved = extra - extra0;
             let mut line = self.plan.drawings.add_underlay(
                 u,
@@ -446,14 +507,14 @@ impl EditorApp {
                                 .position(|l| l.0 == *id)
                                 .unwrap_or(levels.len()),
                         };
-                        let r = widgets::dropdown(
+                        let r = ddc_ui::widgets::field::in_row_named(&crate::tr("dlg.dw.level", &[]), || widgets::dropdown(
                             ui,
                             &th,
                             ("dwg_lv", k),
                             &mut sel,
                             &level_items,
                             Some(DW_LEVEL_W),
-                        );
+                        ));
                         if r.changed() {
                             *lv = levels
                                 .get(sel)
@@ -512,6 +573,20 @@ impl EditorApp {
                 })
                 .inner
                 .why_hover(crate::tr("dlg.dw.pdf_only", &[]));
+                let page = crate::tr("dlg.dw.pdf_page", &[]);
+                ui.label(&page);
+                ui.add_enabled_ui(has_pdf, |ui| {
+                    NumberField::new("dwg_pdf_page", &mut form.pdf_page, nf)
+                        .labelled_by(lid, &page)
+                        .range(1.0, 100_000.0)
+                        .decimals(0)
+                        .step(1.0)
+                        .width(DW_NUM_W)
+                        .show(ui, &th)
+                        .response
+                })
+                .inner
+                .why_hover(crate::tr("dlg.dw.pdf_only", &[]));
             });
             let off_lbl = crate::tr("dlg.dw.offset", &[]);
             kit::labeled_row_id(ui, &off_lbl, |ui, lid| {
@@ -520,12 +595,7 @@ impl EditorApp {
                 {
                     ui.label(axis);
                     let name = format!("{off_lbl} {axis}");
-                    NumberField::new(salt, v, nf)
-                        .labelled_by(lid, &name)
-                        .decimals(2)
-                        .step(0.1)
-                        .width(DW_NUM_W)
-                        .show(ui, &th);
+                    super::drawing_kit::offset_field(ui, &th, salt, (lid, &name), v, self.ed.tool.units, nf, 2, DW_NUM_W);
                 }
             });
             ui.add_space(space::XS);
@@ -586,6 +656,8 @@ impl EditorApp {
         let ds = &mut self.plan.drawings;
         let mut changed = false;
         let mut remove = None;
+        let mut swap = None;
+        let mut answer = None;
         let mut status: Option<String> = None;
         let mut new_level = false;
         let mut trace_on = false;
@@ -620,19 +692,40 @@ impl EditorApp {
                 .collect();
             ds.sel = ds.sel.min(ds.list.len() - 1);
             let th = theme::of(ui.ctx());
+            if let Some(asks) = ds.swap_asks() {
+                for line in asks {
+                    kit::warn_note(ui, line);
+                }
+                ui.horizontal(|ui| {
+                    if Button::primary(&crate::tr("dwg_edit.swap_do", &[])).show(ui, &th).clicked() {
+                        answer = Some(true);
+                    }
+                    if Button::quiet(&crate::tr("dlg.cancel", &[])).show(ui, &th).clicked() {
+                        answer = Some(false);
+                    }
+                });
+                ui.separator();
+            }
             let ru = crate::ui_is_ru();
             let item_names: Vec<&str> = names.iter().map(String::as_str).collect();
             let full_w = ui.available_width();
-            widgets::dropdown(ui, &th, "dwg_sel", &mut ds.sel, &item_names, Some(full_w));
+            ddc_ui::widgets::field::in_row_named(&crate::tr("dlg.dw.filter", &[]), || widgets::dropdown(ui, &th, "dwg_sel", &mut ds.sel, &item_names, Some(full_w)));
             let k = ds.sel;
             let heavy = if ds.list[k].on_sheets { ds.too_heavy(k) } else { None };
             let d = &mut ds.list[k];
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 changed |= widgets::checkbox(ui, &th, &mut d.visible, &crate::tr("dlg.dw.show", &[]))
                     .changed();
                 changed |=
                     widgets::checkbox(ui, &th, &mut d.halftone, &crate::tr("dlg.dw.halftone", &[]))
                         .changed();
+                if Button::quiet(&crate::tr("dwg_edit.swap", &[]))
+                    .show(ui, &th)
+                    .on_hover_text(crate::tr("dwg_edit.swap_tip", &[]))
+                    .clicked()
+                {
+                    swap = Some(d.id);
+                }
                 if kit::danger_button(ui, crate::tr("dlg.dw.remove", &[]), true).clicked() {
                     remove = Some(k);
                 }
@@ -644,7 +737,7 @@ impl EditorApp {
                     let looks = [crate::tr("dlg.dw.print_grey", &[]), crate::tr("dlg.dw.print_drawn", &[])];
                     let mut at = usize::from(!d.print_grey);
                     let names = [looks[0].as_str(), looks[1].as_str()];
-                    if widgets::dropdown(ui, &th, "dwg_print", &mut at, &names, Some(DW_OPTION_W / 2.0)).changed() {
+                    if ddc_ui::widgets::field::in_row_named(&crate::tr("dlg.dw.on_sheets", &[]), || widgets::dropdown(ui, &th, "dwg_print", &mut at, &names, Some(DW_OPTION_W / 2.0))).changed() {
                         d.print_grey = at == 0;
                         // a pale drawing would stay pale on paper
                         d.halftone &= d.print_grey;
@@ -659,7 +752,7 @@ impl EditorApp {
                 ui.label(RichText::new(crate::tr("dlg.dw.level", &[])).color(th.sem().text_secondary));
                 let lv_names: Vec<&str> = levels.iter().map(|l| l.1.as_str()).collect();
                 let mut at = levels.iter().position(|l| l.0 == d.level).unwrap_or(0);
-                if widgets::dropdown(ui, &th, "dwg_dlv", &mut at, &lv_names, Some(DW_OPTION_W / 2.0))
+                if ddc_ui::widgets::field::in_row_named(&crate::tr("dlg.dw.level", &[]), || widgets::dropdown(ui, &th, "dwg_dlv", &mut at, &lv_names, Some(DW_OPTION_W / 2.0)))
                     .changed()
                 {
                     d.level = levels[at].0;
@@ -738,6 +831,9 @@ impl EditorApp {
             if let Some(s) = ds.xform_ui(ui, units) {
                 status = Some(s);
             }
+            if let Some(s) = ds.compare_ui(ui) {
+                status = Some(s);
+            }
             ui.separator();
             let mut on = ds.trace.is_some();
             if widgets::checkbox(ui, &th, &mut on, &crate::tr("dlg.dw.trace", &[])).changed() {
@@ -753,10 +849,13 @@ impl EditorApp {
                     let sides: Vec<String> = Side::ALL.iter().map(|s| s.label()).collect();
                     let sides: Vec<&str> = sides.iter().map(String::as_str).collect();
                     let mut at = Side::ALL.iter().position(|s| *s == tr.side).unwrap_or(0);
-                    if widgets::dropdown(ui, &th, "dwg_side", &mut at, &sides, Some(DW_OPTION_W / 2.0))
+                    if ddc_ui::widgets::field::in_row_named(&crate::tr("rebar.face.side", &[]), || widgets::dropdown(ui, &th, "dwg_side", &mut at, &sides, Some(DW_OPTION_W / 2.0)))
                         .changed()
                     {
                         tr.side = Side::ALL[at];
+                    }
+                    if tr.side == Side::Both {
+                        return;
                     }
                     let off = crate::tr("drawing_kit.trace_offset", &[]);
                     let lr = ui.label(RichText::new(&off).color(th.sem().text_secondary));
@@ -796,9 +895,17 @@ impl EditorApp {
         if changed {
             ds.touch();
         }
+        // a closed window leaves the old version
+        if let Some(yes) = answer.or((!open).then_some(false)) {
+            status = ds.swap_answer(yes).or(status);
+        }
         ds.layers_open = open;
         if !open {
             ds.exit_modes();
+            ds.compare_end();
+        }
+        if let Some(l) = ds.jump.map(|j| j.1).filter(|l| *l != self.ed.level) {
+            self.ed.set_level(l);
         }
         if trace_on {
             // tracing builds walls of the current type, so the "Wall" tool is activated
@@ -827,6 +934,9 @@ impl EditorApp {
         if let Some(m) = status {
             let sev = refusal_or_info(&m);
             self.ed.say(sev, m);
+        }
+        if let Some(id) = swap {
+            self.pick_swap(id);
         }
     }
 
@@ -1029,7 +1139,7 @@ impl EditorApp {
                             .width(DW_RULE_TEXT_W)
                             .show(ui, &kth);
                         let mut sel = kinds.iter().position(|x| *x == r.kind).unwrap_or(0);
-                        if widgets::dropdown(ui, &kth, ("dwg_rk", k), &mut sel, &kind_names, Some(DW_RULE_KIND_W))
+                        if ddc_ui::widgets::field::in_row_named(&crate::tr("fe.col.kind", &[]), || widgets::dropdown(ui, &kth, ("dwg_rk", k), &mut sel, &kind_names, Some(DW_RULE_KIND_W)))
                             .changed()
                         {
                             r.kind = kinds[sel];
@@ -1105,7 +1215,7 @@ impl EditorApp {
                 Ok(()) => self.ed.say(Severity::Info, crate::tr("dlg.dw.rules_saved", &[])),
                 Err(e) => self.ed.say(
                     Severity::Error,
-                    crate::tr("dlg.dw.rules_failed", &[("e", &e.to_string())]),
+                    crate::tr("dlg.dw.rules_failed", &[("e", &e.in_words())]),
                 ),
             }
         }
@@ -1119,7 +1229,7 @@ impl EditorApp {
                 Ok(m) => self.ed.say(Severity::Info, m),
                 Err(e) => self.ed.say(
                     Severity::Refusal,
-                    crate::tr("dlg.dw.accept_failed", &[("e", &e.to_string())]),
+                    crate::tr("dlg.dw.accept_failed", &[("e", &e.in_words())]),
                 ),
             }
         }
@@ -1297,6 +1407,9 @@ pub fn demo(app: &mut EditorApp, stage: &str) -> Result<(), String> {
 }
 
 #[cfg(test)]
+mod swap_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::editor::Editor;
@@ -1390,6 +1503,32 @@ mod tests {
         let m = ds.delete_pick();
         assert_eq!(refusal_or_info(&m), Severity::Refusal, "{m}");
         assert_eq!(refusal_or_info(&ds.delete_pick()), Severity::Refusal);
+    }
+
+    #[test]
+    fn far_drawings_of_one_site_keep_their_places_to_each_other() {
+        let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+        a.drawing_form.origin = Origin::AsIs;
+        a.drawing_form.near_origin = true;
+        (a.drawing_form.dx, a.drawing_form.dy) = (0.0, 0.0);
+        let lv = LevelPick::Existing(a.ed.level);
+        let read = |name: &str, x: f64, y: f64| {
+            let mut u = ddc_io::drawing_model::Underlay::default();
+            for (p, q) in [((x, y), (x + 20.0, y)), ((x + 20.0, y), (x + 20.0, y + 10.0))] {
+                let l = ddc_io::drawing_model::ULine { layer: "0".into(), a: p, b: q, dashed: false, pen: 0 };
+                u.lines.push(l);
+            }
+            (PathBuf::from(name), lv, Ok((u, 1.0)))
+        };
+        // the second floor starts 5 m east and 3 m north of the first
+        a.place_read(vec![read("eg.dxf", 500_000.0, 5_500_000.0), read("og.dxf", 500_005.0, 5_500_003.0)]);
+        // another trade comes later, 2 m west; a drawing of another town gets a shift of its own
+        a.place_read(vec![read("hvac.dxf", 499_998.0, 5_500_000.0)]);
+        a.place_read(vec![read("other.dxf", 400_000.0, 5_300_000.0)]);
+        let lo: Vec<_> = a.plan.drawings.list.iter().map(|d| d.bbox().unwrap().0).collect();
+        for (got, want) in lo.iter().zip([(0.0, 0.0), (5.0, 3.0), (-2.0, 0.0), (0.0, 0.0)]) {
+            assert!((got.x - want.0).abs() < 1e-6 && (got.y - want.1).abs() < 1e-6, "{got:?} for {want:?}");
+        }
     }
 
     #[test]

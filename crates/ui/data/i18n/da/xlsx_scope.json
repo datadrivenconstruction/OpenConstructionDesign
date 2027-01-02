@@ -17,7 +17,7 @@
  "xlsx_scope.cat_grids": "akser",
  "xlsx_scope.nothing_selected": "Intet er valgt: vælg elementer først, eller vælg et andet omfang.",
  "xlsx_scope.no_categories": "Markér mindst én kategori.",
- "xlsx_scope.no_level": "Den aktive etage blev ikke fundet.",
+ "xlsx_scope.no_level": "Den aktive etage blev ikke fundet. Vælg et niveau, og eksportér igen.",
  "xlsx_scope.export": "Eksportér",
  "xlsx_scope.preview_scope": "Eksporteret omfang: {scope}. Elementer uden for det ændres eller slettes aldrig."
 }

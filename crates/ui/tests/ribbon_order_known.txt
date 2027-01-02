@@ -1,76 +1,32 @@
 # Groups that keep a rare command while a more used group still has some in its list.
 # Read by a_rarer_group_never_takes_the_room_of_a_more_used_one; a repaired line is taken out.
-Ar modify @1600: Edit in 3D before Modify
-Ar modify @1920: Edit in 3D before Modify
 Ar view @1280: Sheets before Create
-Bg ctx @1600: Clipboard before Modify
-Bn mass @1024: Combine before Edit form
-Cs modify @1920: Edit in 3D before Modify
-Cs view @1920: Windows before Graphics
-Cs view @1920: Windows before Navigate
-Cs view @1920: Windows before Sheets
 Da modify @1366: Clipboard before Modify
 Da view @1366: Sheets before Create
-Da view @1920: Windows before Graphics
-Da view @1920: Windows before Navigate
-Da view @1920: Windows before Sheets
-El mass @1024: Combine before Edit form
-En modify @1920: Edit in 3D before Modify
 En view @1366: Sheets before Create
-EnGb modify @1920: Edit in 3D before Modify
 EnGb view @1366: Sheets before Create
-EnUs modify @1920: Edit in 3D before Modify
 EnUs view @1366: Sheets before Create
-Es ctx @1280: Clipboard before Modify
 Es view @1600: Sheets before Create
-EsCl ctx @1280: Clipboard before Modify
 EsCl view @1600: Sheets before Create
-EsCo ctx @1280: Clipboard before Modify
 EsCo view @1600: Sheets before Create
-EsMx ctx @1280: Clipboard before Modify
 EsMx view @1600: Sheets before Create
-Et view @1920: Windows before Graphics
-Et view @1920: Windows before Navigate
-Et view @1920: Windows before Sheets
-Fa modify @1920: Edit in 3D before Modify
 Fa view @1280: Sheets before Create
-Fi modify @1920: Edit in 3D before Modify
 Fi view @1600: Sheets before Create
 Fil view @1600: Sheets before Create
 Fr view @1600: Sheets before Create
-He modify @1600: Edit in 3D before Modify
-He modify @1920: Edit in 3D before Modify
 Hi manage @1600: Model before Components
-Hi modify @1920: Edit in 3D before Modify
 Hu view @1280: Sheets before Create
 Hu view @1366: Sheets before Create
-It ctx @1024: Clipboard before Modify
-Ja modify @1024: Clipboard before Modify
 Ja view @1366: Sheets before Create
-Kk modify @1920: Edit in 3D before Modify
-Ko ctx @1024: Clipboard before Modify
 Ko manage @1024: Model before Components
 Ko view @1024: Sheets before Create
-Mn ctx @1366: Clipboard before Modify
 Mn manage @1366: Model before Components
-Mn modify @1920: Edit in 3D before Modify
-Ro ctx @1366: Clipboard before Modify
-Ro mass @1024: Combine before Edit form
-Ro mass @1280: Combine before Edit form
 Ro view @1600: Sheets before Create
 Ru view @1600: Sheets before Create
 Sv view @1024: Sheets before Create
 Sv view @1280: Sheets before Create
-Th modify @1024: Clipboard before Modify
-Th modify @1600: Edit in 3D before Modify
 Th view @1366: Sheets before Create
-Th view @1920: Windows before Graphics
-Tr ctx @1024: Clipboard before Modify
-Tr modify @1920: Edit in 3D before Modify
 Uk view @1600: Sheets before Create
 Ur ctx @1024: Clipboard before Modify
-Ur modify @1920: Edit in 3D before Modify
 Ur view @1280: Sheets before Create
-Ur view @1600: Windows before Graphics
-Ur view @1600: Windows before Sheets
 Vi mass @1024: Combine before Edit form

@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS site_info(id INTEGER PRIMARY KEY CHECK(id = 1), name 
 /// system `crs_*` (files from steps 25-46 get empty values).
 pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     db.execute_batch(DDL)?;
+    db.execute_batch(crate::survey_point::DDL)?;
     for col in ["crs_code", "crs_name", "crs_vertical"] {
         let have: i64 = db.query_row(
             "SELECT count(*) FROM pragma_table_info('site_info') WHERE name=?1",
@@ -108,6 +109,10 @@ pub struct PadReport {
     pub fill: f64,
     pub area: f64,
     pub daylight: Vec<Vec<(f64, f64)>>,
+    /// The slopes meet those of another pad: the shared ground counts in both volumes.
+    pub meets: bool,
+    /// The pad or its slopes reach the terrain edge: the volumes stop there.
+    pub beyond: bool,
 }
 
 /// Site: true north is the angle from the project +Y, counter-clockwise, degrees; project base
@@ -461,11 +466,42 @@ fn fin(v: f64) -> bool {
     v.is_finite() && v.abs() < 1e9
 }
 
+/// Where two edges of the outline pass through each other, so it bounds no single region.
+pub fn outline_crossing(r: &[(f64, f64)]) -> Option<(f64, f64)> {
+    let n = r.len();
+    // distance of `p` from the line a-b; nothing within the rounding of coordinates this large
+    let side = |a: (f64, f64), b: (f64, f64), p: (f64, f64)| {
+        let v = (b.0 - a.0) * (p.1 - a.1) - (b.1 - a.1) * (p.0 - a.0);
+        let d = v / (b.0 - a.0).hypot(b.1 - a.1).max(f64::MIN_POSITIVE);
+        let size = [a.0, a.1, b.0, b.1].iter().fold(0.0_f64, |m, x| m.max(x.abs()));
+        if d.abs() <= 1e-6 + 1e-12 * size { 0.0 } else { d }
+    };
+    (0..n).find_map(|i| {
+        (i + 2..n).find_map(|j| {
+            let (a, b, c, d) = (r[i], r[(i + 1) % n], r[j], r[(j + 1) % n]);
+            let (u, v) = (side(c, d, a), side(c, d, b));
+            (side(a, b, c) * side(a, b, d) < 0.0 && u * v < 0.0).then(|| {
+                let t = u / (u - v);
+                (a.0 + t * (b.0 - a.0), a.1 + t * (b.1 - a.1))
+            })
+        })
+    })
+}
+
 fn check_ring(r: &[(f64, f64)], what: &str) -> Result<(), Error> {
     if r.len() < 3 || r.iter().any(|p| !fin(p.0) || !fin(p.1)) || area(r) < 1e-9 {
         return invalid(format!(
             "{what}: need a closed outline of at least 3 points"
         ));
+    }
+    Ok(())
+}
+
+/// An outline drawn or changed now; one the project already holds stays usable as it is.
+fn check_new_ring(r: &[(f64, f64)], what: &str) -> Result<(), Error> {
+    check_ring(r, what)?;
+    if outline_crossing(r).is_some() {
+        return invalid(format!("{what}: the outline crosses itself"));
     }
     Ok(())
 }
@@ -493,6 +529,91 @@ fn check_pad(p: &PadSpec) -> Result<(), Error> {
         return invalid("pad thickness must not be negative");
     }
     Ok(())
+}
+
+/// Marks the pads whose volumes are not simply theirs: shared slopes, or cut off at the edge.
+fn flag_pads(base: &Tin, pads: &[Pad], reports: &mut [PadReport]) {
+    let rings: Vec<Vec<V2>> = pads
+        .iter()
+        .zip(reports.iter())
+        .map(|(p, r)| match r.daylight.first().filter(|d| d.len() >= 3) {
+            Some(d) => ring2(d),
+            None => p.outline.clone(),
+        })
+        .collect();
+    for (j, (p, r)) in pads.iter().zip(reports.iter_mut()).enumerate() {
+        r.meets = (0..rings.len()).any(|k| k != j && rings_meet(&rings[j], &rings[k]));
+        let m = p.slope.max(1e-3);
+        // a slope that ends where the ground is still away from it was stopped by the edge
+        let stopped = |q: &(f64, f64)| {
+            let q = v2(q.0, q.1);
+            let on = nearest_on(&p.outline, q);
+            match base.z_at(q) {
+                Some(z) => (z - p.z).abs() - (q - on).len() / m > 0.05,
+                // outside: cut off only where the ground at the pad is away from its level
+                None => base.z_at(on).is_some_and(|z| (z - p.z).abs() > 0.05),
+            }
+        };
+        r.beyond = p.outline.iter().any(|&q| base.z_at(q).is_none())
+            || r.daylight.iter().flatten().any(stopped);
+    }
+}
+
+/// Two zero-work lines overlap by more than `SHARED`: every line runs about 1 mm outside its
+/// outline, so pads that only touch always cross a little.
+fn rings_meet(a: &[V2], b: &[V2]) -> bool {
+    const SHARED: f64 = 0.05;
+    if a.len() < 3 || b.len() < 3 {
+        return false;
+    }
+    let bounds = |r: &[V2]| {
+        r.iter().fold(
+            (v2(f64::MAX, f64::MAX), v2(f64::MIN, f64::MIN)),
+            |(lo, hi), p| {
+                (
+                    v2(lo.x.min(p.x), lo.y.min(p.y)),
+                    v2(hi.x.max(p.x), hi.y.max(p.y)),
+                )
+            },
+        )
+    };
+    let ((al, ah), (bl, bh)) = (bounds(a), bounds(b));
+    if al.x.max(bl.x) + SHARED > ah.x.min(bh.x) || al.y.max(bl.y) + SHARED > ah.y.min(bh.y) {
+        return false;
+    }
+    let deep = |p: V2, r: &[V2]| point_in_ring(p, r) > 0 && (p - nearest_on(r, p)).len() > SHARED;
+    let reaches = |from: &[V2], into: &[V2]| {
+        (0..from.len()).any(|i| {
+            let (p, q) = (from[i], from[(i + 1) % from.len()]);
+            let len = (q - p).len();
+            let n = ((len / 0.25).ceil() as usize).clamp(1, 400);
+            let side = v2(p.y - q.y, q.x - p.x) * (0.1 / len.max(1e-9));
+            (0..n).any(|k| {
+                let s = p + (q - p) * (k as f64 / n as f64);
+                // just inside too: equal outlines have no edge point inside each other
+                deep(s, into) || [s + side, s - side].iter().any(|&x| deep(x, from) && deep(x, into))
+            })
+        })
+    };
+    reaches(a, b) || reaches(b, a)
+}
+
+/// The point of the closed outline nearest to `p` in plan.
+fn nearest_on(ring: &[V2], p: V2) -> V2 {
+    (0..ring.len())
+        .map(|i| {
+            let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+            let ab = b - a;
+            let l2 = ab.dot(ab);
+            let t = if l2 > 0.0 {
+                ((p - a).dot(ab) / l2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            a + ab * t
+        })
+        .min_by(|a, b| (p - *a).len().total_cmp(&(p - *b).len()))
+        .unwrap_or(p)
 }
 
 /// The source surface (without pads and subregions).
@@ -682,6 +803,14 @@ fn changes(
 
 impl Model {
     pub fn add_toposolid(&mut self, s: &TopoSpec) -> Result<i64, Error> {
+        if !s.boundary.is_empty() {
+            check_new_ring(&s.boundary, "terrain boundary")?;
+        }
+        self.import_toposolid(s)
+    }
+
+    /// A terrain as a file holds it: a boundary that crosses itself is taken as it is.
+    pub fn import_toposolid(&mut self, s: &TopoSpec) -> Result<i64, Error> {
         check_spec(s)?;
         self.op("topo_add", |db| {
             db.execute(
@@ -708,6 +837,9 @@ impl Model {
     /// remain.
     pub fn update_toposolid(&mut self, id: i64, s: &TopoSpec) -> Result<(), Error> {
         check_spec(s)?;
+        if !s.boundary.is_empty() && s.boundary != self.toposolid(id)?.boundary {
+            check_new_ring(&s.boundary, "terrain boundary")?;
+        }
         self.op("topo_edit", |db| {
             exists(db, id)?;
             let inv = Inv::default()
@@ -933,7 +1065,7 @@ impl Model {
     /// Terrain boundary; an empty outline means the convex hull.
     pub fn set_topo_boundary(&mut self, id: i64, ring: &[(f64, f64)]) -> Result<(), Error> {
         if !ring.is_empty() {
-            check_ring(ring, "terrain boundary")?;
+            check_new_ring(ring, "terrain boundary")?;
         }
         self.op("topo_boundary", |db| {
             exists(db, id)?;
@@ -953,7 +1085,7 @@ impl Model {
         ring: &[(f64, f64)],
         passes: u32,
     ) -> Result<usize, Error> {
-        check_ring(ring, "smooth region")?;
+        check_new_ring(ring, "smooth region")?;
         let spec = self.toposolid(id)?;
         let tin = surface(&spec)?;
         let z = smooth(&tin, &ring2(ring), passes.clamp(1, 100));
@@ -968,7 +1100,7 @@ impl Model {
 
     /// Levelling: points inside the outline (and on it) get elevation `z`.
     pub fn flatten_topo(&mut self, id: i64, ring: &[(f64, f64)], z: f64) -> Result<usize, Error> {
-        check_ring(ring, "flatten region")?;
+        check_new_ring(ring, "flatten region")?;
         if !fin(z) {
             return invalid("elevation is not finite");
         }
@@ -1011,7 +1143,7 @@ impl Model {
         material: &str,
         ring: &[(f64, f64)],
     ) -> Result<i64, Error> {
-        check_ring(ring, "terrain region")?;
+        check_new_ring(ring, "terrain region")?;
         self.op("topo_region_add", |db| {
             exists(db, topo)?;
             db.execute(
@@ -1057,6 +1189,7 @@ impl Model {
 
     pub fn add_pad(&mut self, p: &PadSpec) -> Result<i64, Error> {
         check_pad(p)?;
+        check_new_ring(&p.outline, "pad")?;
         self.op("topo_pad_add", |db| {
             exists(db, p.topo)?;
             db.execute(
@@ -1079,6 +1212,13 @@ impl Model {
 
     pub fn update_pad(&mut self, id: i64, p: &PadSpec) -> Result<(), Error> {
         check_pad(p)?;
+        let old: Option<String> = self
+            .db
+            .query_row("SELECT outline FROM topo_pad WHERE id=?1", [id], |r| r.get(0))
+            .optional()?;
+        if old.is_some_and(|o| parse_ring(&o) != p.outline) {
+            check_new_ring(&p.outline, "pad")?;
+        }
         self.op("topo_pad_edit", |db| {
             exists(db, p.topo)?;
             let inv = Inv::default().restore(db, "topo_pad", "id", id)?;
@@ -1253,7 +1393,7 @@ impl Model {
                 None => spec.material.clone(),
             });
         }
-        let reports = pads
+        let mut reports: Vec<PadReport> = pads
             .iter()
             .enumerate()
             .map(|(j, (pid, p))| PadReport {
@@ -1266,8 +1406,11 @@ impl Model {
                     .get(j)
                     .map(|d| vec![d.iter().map(|q| (q.x, q.y)).collect()])
                     .unwrap_or_default(),
+                meets: false,
+                beyond: false,
             })
             .collect();
+        flag_pads(&base, &gp, &mut reports);
         Ok(TopoBuilt {
             id,
             tin,
@@ -1401,8 +1544,27 @@ pub(crate) fn read_site(db: &Connection) -> Result<SiteProps, Error> {
     }
 }
 
-/// Fills the empty coordinate system of the site (and, for a site still at the origin, its
-/// base point and north) from an imported file, inside a running batch. `false`: no change.
+/// Sets the project's true north from a file that states no more of its place, only where the
+/// project has no north or base point of its own; the north the project has afterwards.
+pub fn take_north_in_batch(
+    db: &Connection,
+    snaps: &mut crate::Snapshots,
+    north_deg: f64,
+    may_set: bool,
+) -> Result<f64, Error> {
+    let cur = read_site(db)?;
+    if !may_set || cur.north_deg != 0.0 || cur.base != (0.0, 0.0, 0.0) {
+        return Ok(cur.north_deg);
+    }
+    let new = SiteProps { north_deg, ..cur };
+    check_site(&new)?;
+    snaps.push(write_site(db, &new)?);
+    Ok(north_deg)
+}
+
+/// Fills the empty coordinate system of the site with its base point and north from an imported
+/// file, inside a running batch. A base point or north the project has of its own and the file
+/// contradicts keeps the site as it is. `false`: no change.
 pub fn fill_site_in_batch(
     db: &Connection,
     snaps: &mut crate::Snapshots,
@@ -1413,16 +1575,25 @@ pub fn fill_site_in_batch(
     // a file's name without a code fills a site that has neither a code nor a name
     let fill = cur.crs_code.is_empty()
         && (!found.crs_code.is_empty() || (cur.crs_name.is_empty() && !found.crs_name.is_empty()));
-    if fill {
+    let near = |a: f64, b: f64, tol: f64| (a - b).abs() <= tol;
+    let turn = (cur.north_deg - found.north_deg).rem_euclid(360.0);
+    let same_north = turn.min(360.0 - turn) <= 1e-6;
+    let same_base = near(cur.base.0, found.base.0, 1e-3)
+        && near(cur.base.1, found.base.1, 1e-3)
+        && near(cur.base.2, found.base.2, 1e-3);
+    // a system of coordinates is true only with the base point and north stated in it
+    let fits = if cur.base == (0.0, 0.0, 0.0) {
+        cur.north_deg == 0.0 || same_north
+    } else {
+        same_base && same_north
+    };
+    if fill && fits {
         new.crs_code = found.crs_code.clone();
         new.crs_name = found.crs_name.clone();
         new.crs_vertical = found.crs_vertical.clone();
-        // the base point is meaningful only together with its coordinate system
-        if cur.base == (0.0, 0.0, 0.0) && cur.north_deg == 0.0 {
-            new.base = found.base;
-            new.north_deg = found.north_deg;
-            new.scale = found.scale;
-        }
+        new.base = found.base;
+        new.north_deg = found.north_deg;
+        new.scale = found.scale;
     }
     if new == cur {
         return Ok(false);
@@ -1519,6 +1690,36 @@ mod tests {
 
     fn square(x0: f64, y0: f64, w: f64) -> Vec<(f64, f64)> {
         vec![(x0, y0), (x0 + w, y0), (x0 + w, y0 + w), (x0, y0 + w)]
+    }
+
+    #[test]
+    fn a_crossing_outline_is_refused_only_when_drawn_or_changed() {
+        let bow = vec![(0.0, 0.0), (8.0, 8.0), (8.0, 0.0), (0.0, 6.0)];
+        let mut m = model();
+        let pts = grid(9, 1.0, |_, _| 0.0);
+        assert!(m.add_toposolid(&TopoSpec { boundary: bow.clone(), ..spec(pts.clone()) }).is_err());
+        // as a file or an older project holds them
+        let old = TopoSpec { boundary: bow.clone(), ..spec(pts) };
+        let id = m.import_toposolid(&old).unwrap();
+        m.update_toposolid(id, &TopoSpec { thickness: 3.0, ..old.clone() }).unwrap();
+        let moved = vec![(0.0, 0.0), (8.0, 8.0), (8.0, 0.0), (0.0, 7.0)];
+        assert!(m.update_toposolid(id, &TopoSpec { boundary: moved.clone(), ..old }).is_err());
+        let mut p = PadSpec { topo: id, name: "p".into(), elevation: 1.0, slope: 1.0, thickness: 0.2, material: "earth".into(), outline: square(2.0, 2.0, 2.0) };
+        let pad = m.add_pad(&p).unwrap();
+        m.db.execute("UPDATE topo_pad SET outline=?1 WHERE id=?2", params![ring_text(&bow), pad]).unwrap();
+        p.outline = bow.clone();
+        p.elevation = 2.0;
+        m.update_pad(pad, &p).unwrap();
+        p.outline = moved;
+        assert!(m.update_pad(pad, &p).is_err());
+    }
+
+    #[test]
+    fn a_corner_on_a_long_edge_far_out_does_not_cross_it() {
+        let o = 9_999.3;
+        let ring = [(o, o), (o + 3000.7, o + 1000.3), (o + 3000.7, o), (o + 1500.35, o + 500.15), (o, o + 2000.0)];
+        assert_eq!(outline_crossing(&ring), None);
+        assert!(outline_crossing(&[(o, o), (o + 8.0, o + 8.0), (o + 8.0, o), (o, o + 6.0)]).is_some());
     }
 
     #[test]
@@ -1661,6 +1862,96 @@ mod tests {
         assert!((slab.mesh.volume() - 30.0).abs() < 1e-6);
         m.undo().unwrap();
         assert!(m.topo_built(id).unwrap().pads.is_empty());
+    }
+
+    fn pad(topo: i64, elevation: f64, slope: f64, outline: Vec<(f64, f64)>) -> PadSpec {
+        PadSpec {
+            topo,
+            name: "Pad".into(),
+            elevation,
+            slope,
+            thickness: 0.0,
+            material: "concrete".into(),
+            outline,
+        }
+    }
+
+    #[test]
+    fn a_fill_pad_and_a_pad_across_a_slope_match_the_hand_volumes() {
+        let mut m = model();
+        let id = m.add_toposolid(&spec(grid(61, 1.0, |_, _| 0.0))).unwrap();
+        m.add_pad(&pad(id, 1.0, 2.0, square(25.0, 25.0, 10.0))).unwrap();
+        // slab 100, four sides 40/4 each side, four quarter cones of radius 2 and height 1
+        let want = 100.0 + 40.0 + 4.0 * std::f64::consts::PI / 3.0;
+        let r = m.topo_built(id).unwrap().pads[0].clone();
+        assert!((r.fill - want).abs() < 0.005 * want, "{}", r.fill);
+        assert!(r.cut < 1e-9 && !r.meets && !r.beyond, "{r:?}");
+        // ground rising 1 in 10, vertical sides, level at the middle: both wedges are 12.5 m3
+        let mut m = model();
+        let id = m.add_toposolid(&spec(grid(61, 1.0, |x, _| 0.1 * x))).unwrap();
+        m.add_pad(&pad(id, 3.0, 0.0, square(25.0, 25.0, 10.0))).unwrap();
+        let r = m.topo_built(id).unwrap().pads[0].clone();
+        assert!((r.cut - 12.5).abs() < 0.2 && (r.fill - 12.5).abs() < 0.2, "{r:?}");
+    }
+
+    #[test]
+    fn pads_that_share_ground_or_leave_the_terrain_are_marked() {
+        let mut m = model();
+        let id = m.add_toposolid(&spec(grid(61, 1.0, |_, _| 0.0))).unwrap();
+        m.add_pad(&pad(id, -2.0, 1.5, square(10.0, 10.0, 10.0))).unwrap();
+        m.add_pad(&pad(id, -2.0, 1.5, square(25.0, 10.0, 10.0))).unwrap();
+        m.add_pad(&pad(id, -1.0, 1.0, square(55.0, 40.0, 10.0))).unwrap();
+        m.add_pad(&pad(id, -1.0, 1.0, square(10.0, 45.0, 5.0))).unwrap();
+        let b = m.topo_built(id).unwrap();
+        let flags: Vec<(bool, bool)> = b.pads.iter().map(|r| (r.meets, r.beyond)).collect();
+        assert_eq!(flags, [(true, false), (true, false), (false, true), (false, false)], "{:?}", b.warnings);
+    }
+
+    #[test]
+    fn pads_that_only_touch_are_not_marked_and_one_flush_with_the_edge_is() {
+        let mut m = model();
+        let id = m.add_toposolid(&spec(grid(61, 1.0, |_, _| 0.0))).unwrap();
+        m.add_pad(&pad(id, -1.0, 0.0, square(20.0, 20.0, 10.0))).unwrap();
+        m.add_pad(&pad(id, -1.0, 0.0, square(30.0, 20.0, 10.0))).unwrap();
+        m.add_pad(&pad(id, -1.0, 0.0, square(50.0, 40.0, 10.0))).unwrap();
+        let b = m.topo_built(id).unwrap();
+        let flags: Vec<(bool, bool)> = b.pads.iter().map(|r| (r.meets, r.beyond)).collect();
+        assert_eq!(flags, [(false, false), (false, false), (false, true)], "{:?}", b.warnings);
+    }
+
+    #[test]
+    fn a_pad_in_the_notch_of_another_shares_nothing_and_a_flush_one_at_grade_is_whole() {
+        let mut m = model();
+        let id = m.add_toposolid(&spec(grid(61, 1.0, |_, _| 0.0))).unwrap();
+        let u = vec![(0.0, 0.0), (30.0, 0.0), (30.0, 30.0), (20.0, 30.0), (20.0, 10.0), (10.0, 10.0), (10.0, 30.0), (0.0, 30.0)];
+        let u: Vec<(f64, f64)> = u.into_iter().map(|(x, y)| (x + 5.0, y + 5.0)).collect();
+        m.add_pad(&pad(id, -1.0, 0.0, u)).unwrap();
+        m.add_pad(&pad(id, -1.0, 0.0, vec![(17.0, 17.0), (23.0, 17.0), (23.0, 33.0), (17.0, 33.0)])).unwrap();
+        m.add_pad(&pad(id, 0.0, 1.0, square(50.0, 40.0, 10.0))).unwrap();
+        let b = m.topo_built(id).unwrap();
+        let flags: Vec<(bool, bool)> = b.pads.iter().map(|r| (r.meets, r.beyond)).collect();
+        assert_eq!(flags, [(false, false), (false, false), (false, false)], "{:?}", b.warnings);
+    }
+
+    #[test]
+    fn a_pad_in_the_notch_of_a_u_or_an_l_shares_nothing_unless_it_overlaps() {
+        let ring = |c: &[(f64, f64)]| c.iter().map(|&(x, y)| v2(x, y)).collect::<Vec<_>>();
+        let u = ring(&[(0.0, 0.0), (30.0, 0.0), (30.0, 30.0), (20.0, 30.0), (20.0, 10.0), (10.0, 10.0), (10.0, 30.0), (0.0, 30.0)]);
+        let l = ring(&[(0.0, 0.0), (30.0, 0.0), (30.0, 10.0), (10.0, 10.0), (10.0, 30.0), (0.0, 30.0)]);
+        let rect = |x0, y0, x1, y1| ring(&[(x0, y0), (x1, y0), (x1, y1), (x0, y1)]);
+        for (shape, other, shared) in [
+            (&u, rect(12.0, 12.0, 18.0, 28.0), false), // free in the notch
+            (&u, rect(10.0, 10.0, 20.0, 28.0), false), // touching three sides
+            (&u, rect(12.0, 8.0, 18.0, 28.0), true),
+            (&l, rect(11.0, 11.0, 18.0, 18.0), false),
+            (&l, rect(10.0, 10.0, 20.0, 20.0), false),
+            (&l, rect(8.0, 8.0, 20.0, 20.0), true),
+            (&u, u.clone(), true),
+            (&l, l.clone(), true),
+        ] {
+            assert_eq!(rings_meet(shape, &other), shared, "{other:?}");
+            assert_eq!(rings_meet(&other, shape), shared, "{other:?}");
+        }
     }
 
     #[test]

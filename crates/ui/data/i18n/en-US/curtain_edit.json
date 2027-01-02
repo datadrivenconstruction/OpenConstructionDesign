@@ -8,6 +8,7 @@
  "curtain_edit.cwe.even": "Even spacing",
  "curtain_edit.cwe.line_v": "Add vertical line",
  "curtain_edit.cwe.line_h": "Add horizontal line",
+ "curtain_edit.cwe.locked": "The line is locked, unlock it to move it",
  "curtain_edit.cwe.line_hint": "Click a panel to add a line, click a line to remove it",
  "curtain_edit.cwe.segment": "Segment: {dir} line {line} · {idx}",
  "curtain_edit.cwe.dir.v": "vert.",
@@ -41,12 +42,13 @@
  "curtain_edit.cwe.no_segment": "No segment {seg}",
  "curtain_edit.cwe.grid_line": "A grid line at {at} is outside the wall or duplicates another line",
  "curtain_edit.cwe.line_border": "Line {line} is a border or does not exist",
- "curtain_edit.cwe.line_move": "Line {line} cannot be moved to {at}",
+ "curtain_edit.cwe.line_move": "Line {line} cannot be moved to {at}. Pick a place between the neighbouring lines.",
  "curtain_edit.cwe.tilt": "Tilt must be within ±60°",
- "curtain_edit.cwe.border_remove": "Border segments cannot be removed",
+ "curtain_edit.cwe.border_remove": "Border segments cannot be removed. Pick an inner segment.",
  "curtain_edit.cwe.segment_present": "Segment {seg} is already present",
  "curtain_edit.cwe.no_line": "No line {line}",
  "curtain_edit.cwe.not_adjacent": "Cells are not adjacent",
  "curtain_edit.cwe.no_cell": "No cell {cell}",
- "curtain_edit.cwe.door_bottom": "A door panel must reach the bottom of the wall"
+ "curtain_edit.cwe.door_bottom": "A door panel must reach the bottom of the wall",
+ "curtain_edit.cw.regrid": "Grid lines edited by hand were replaced ({what}); hand edits dropped: {n}"
 }

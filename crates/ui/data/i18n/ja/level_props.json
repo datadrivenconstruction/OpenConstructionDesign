@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "上のレベル {name} までの寸法です。",
  "level_props.level.plan_sheet": "平面図シートを作成",
  "level_props.level.plan_sheet_tip": "新しいレベルの平面図を専用のシートに配置します。元に戻す操作 1 回で両方が取り消されます。",
+ "level_props.level.copy": "{name} の要素もコピー",
  "level_props.sheets.pick": "レベルを 1 つ以上選択してください"
 }

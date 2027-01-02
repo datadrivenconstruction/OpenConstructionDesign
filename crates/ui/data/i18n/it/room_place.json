@@ -4,5 +4,13 @@
  "room_place.placed": "Stanze inserite: {n}. Regioni che avevano già una stanza: {m}. Anelli aperti saltati: {k}",
  "room_place.all_had": "Nulla inserito: tutte le {m} regioni chiuse hanno già una stanza. Anelli aperti saltati: {k}",
  "room_place.none": "Nulla inserito: il livello non ha regioni di muri chiuse",
- "room_place.none_open": "Nulla inserito: il livello non ha regioni di muri chiuse. Anelli aperti saltati: {k}"
+ "room_place.none_open": "Nulla inserito: il livello non ha regioni di muri chiuse. Anelli aperti saltati: {k}",
+ "room_number.along": "Numera lungo un percorso",
+ "room_number.hint": "Fai clic sui locali in ordine, poi premi Invio",
+ "room_number.done": "Locali numerati: {n}",
+ "room_number.none": "Il percorso non entra in nessun locale",
+ "room_number.first": "Il primo numero deve terminare con cifre, ad es. A-01.",
+ "room_number.per_level": "Univoco per livello",
+ "room.close_gap": "Chiudi varco",
+ "room.close_gap_tip": "Aggiunge qui una linea di separazione dei locali"
 }

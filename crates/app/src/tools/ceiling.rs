@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Ceiling (CG): auto — click inside a closed wall loop; otherwise sketch the outline.
 
-use super::{ensure_slab_type, tup, Active, Rec};
+use super::{tup, Active, Rec};
 use crate::editor::Editor;
 use ddc_geom::V2;
 use ddc_model::{CeilingGrid, CeilingSpec, GridStart};
@@ -62,9 +62,9 @@ fn rec_rings(
         outer,
         holes,
     };
-    let ty = a.type_name().to_string();
+    let ty = a.pick();
     Rec::new("ceiling", move |m| {
-        let (t, n) = ensure_slab_type(m, &ty)?;
+        let (t, n) = ty.slab(m)?;
         let id = m.add_ceiling(&CeilingSpec {
             slab_type: t,
             ..s.clone()
@@ -99,7 +99,7 @@ pub fn pick(ed: &Editor, a: &Active, p: V2) -> Result<Rec, String> {
             .map_err(|e| a.t(e.key()))?,
     };
     let r = super::drawing_loop::tidy(r).map_err(|e| a.t(e.key()))?;
-    let r = if a.opts.grid { off_columns(ed, a, p, r) } else { r };
+    let r = off_columns(ed, a, p, r);
     let ring = |v: &Vec<V2>| v.iter().map(|q| tup(*q)).collect::<Vec<_>>();
     Ok(rec_rings(
         a,

@@ -30,6 +30,7 @@ pub mod bar_place;
 pub mod dock_place;
 pub mod dock_ui;
 pub mod fold;
+pub mod highlight;
 pub mod panel_fold;
 pub mod qat;
 mod cmd_effect;
@@ -70,12 +71,17 @@ mod ribbon_types;
 mod props_contract;
 #[cfg(test)]
 mod t2_tests;
+#[cfg(test)]
+mod view_btn_tests;
+pub(crate) mod late_3d;
 pub(crate) mod panels;
 pub(crate) mod project_seam;
 pub(crate) mod prop_head;
 pub(crate) mod prop_multi;
 mod tab_strip;
 pub(crate) mod prop_rows;
+pub(crate) mod recover_drafts;
+pub mod recover_old;
 pub mod recover_rows;
 pub mod recover_win;
 pub mod feedback_win;
@@ -85,6 +91,7 @@ pub mod licenses_win;
 pub mod looks_ui;
 pub mod mode_layout;
 pub mod onboard;
+mod typed_save;
 pub mod work_style;
 #[cfg(test)]
 mod work_style_tests;
@@ -111,9 +118,17 @@ mod ann_nav_tests;
 #[cfg(test)]
 mod nav_keys_tests;
 #[cfg(test)]
+mod pins_tests;
+#[cfg(test)]
 mod nav_space_tests;
 #[cfg(test)]
 mod late_letter_tests;
+#[cfg(test)]
+mod narrow_props_tests;
+#[cfg(test)]
+mod mep_question_tests;
+#[cfg(test)]
+mod highlight_tests;
 #[cfg(test)]
 mod undo_toast_tests;
 #[cfg(test)]
@@ -127,11 +142,13 @@ pub type Handler = fn(&mut EditorApp);
 pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::gfx_ui::register,
     status_bar::register,
+    crate::status::register,
     crate::ai::mcp_bridge::register,
     crate::ai::register,
     crate::modify_tools::register,
     crate::elem::fitting::register,
     crate::elem::panel_rule::register,
+    crate::show_subject::register,
     crate::elem::history::register,
     dock_ui::register,
     looks_ui::register,
@@ -217,6 +234,7 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::outline_cleanup::register,
     browser_rows::register,
     crate::view_cmds::register,
+    crate::view_back::register,
     crate::nav_keys::register,
     crate::view_panes::register,
     crate::query_win::register,
@@ -275,6 +293,7 @@ pub const WIRED: &[&str] = &[
     "view.level_down",
     "view.underlay",
     "mgr.units",
+    "mgr.snaps",
     "mgr.settings",
     "mgr.import_cad",
     "mgr.autosave",
@@ -434,6 +453,10 @@ pub struct EditorApp {
     pub seq: ddc_ui::shortcuts2::Seq,
     /// A two-letter command ran on a key press whose text has not come yet (see `late_letter`).
     late_text: Option<egui::Event>,
+    /// A save that waits for the field typed in to give its value.
+    typed_save: Option<typed_save::TypedSave>,
+    /// The field was left for the close that is asked again now.
+    field_left: bool,
     pub input_frames: crate::input_frames::InputFrames,
     /// Tool step hint for this frame: (tool, step) → `hint.<tool>.<step>`.
     pub hint: Option<(String, String)>,
@@ -654,6 +677,8 @@ impl EditorApp {
             warm: None,
             seq: Default::default(),
             late_text: None,
+            typed_save: None,
+            field_left: false,
             input_frames: Default::default(),
             hint: None,
             handlers: Default::default(),
@@ -818,6 +843,9 @@ impl EditorApp {
         let step = |started: bool| if started { "next" } else { "first" };
         // a mass command drives the plan in polyline mode: its own hint, not the wall's
         if let Some(t) = &ed.mass {
+            if t.asks_side() {
+                return Some(("mass.form", "side"));
+            }
             return Some((t.cmd.id(), t.step()));
         }
         if let Some(h) = crate::topo::hint_pair(ed) {
@@ -855,14 +883,20 @@ impl EditorApp {
     /// The (tool, step) whose `hint.<tool>.<step>` line is on screen now: a plan tool's own step,
     /// else the editor's. The status bar and the hint card both read it.
     pub fn step_hint(&self) -> Option<(String, String)> {
-        self.plan.b.hint(&self.ed).or_else(|| self.tool_hint().map(|(t, s)| (t.to_string(), s.to_string())))
+        let level = || self.typed_view().level_tool.then(|| ("level".to_string(), "place".to_string()));
+        let own = self.typed_view().shift_hint().or_else(|| self.plan.b.hint(&self.ed)).or_else(level);
+        own.or_else(|| self.tool_hint().map(|(t, s)| (t.to_string(), s.to_string())))
     }
 
     /// The step line in the UI language; None when the step has no text (a gap the tests report).
     pub fn step_hint_text(&self) -> Option<String> {
-        let (t, s) = self.step_hint()?;
-        let k = hint_key(&t, &s);
+        let k = self.step_hint_key()?;
         Some(self.sh.cat.t(&k)).filter(|x| *x != k)
+    }
+
+    /// Key of the step line. A tool of the 3D view goes before the idle plan tool under it.
+    pub(crate) fn step_hint_key(&self) -> Option<String> {
+        self.sees_3d().then(|| self.view.e3.step_key()).flatten().or_else(|| self.step_hint().map(|(t, s)| hint_key(&t, &s)))
     }
 
     /// Command of the current tool (ribbon highlight).
@@ -883,7 +917,15 @@ impl EditorApp {
         if scoped.is_some() {
             return scoped;
         }
+        if let Some((tool, _)) = self.section_at().and_then(|_| self.typed_view().shift_hint()) {
+            return Some(if tool == "copy" { "mod.copy" } else { "mod.move" });
+        }
         // the plan view's annotation tools are not a session yet
+        self.plan_command().or_else(|| self.level_view().is_some_and(|v| v.level_tool).then_some("arch.level"))
+    }
+
+    /// Command of the tool the plan's own lane runs.
+    fn plan_command(&self) -> Option<&'static str> {
         if let Some(d) = &self.plan.b.dim {
             use crate::modify_tools::dims::DimMode;
             return Some(match d.mode {
@@ -913,10 +955,54 @@ impl EditorApp {
                 _ => "ann.measure_distance",
             });
         }
-        (self.section.is_some() && self.sview.level_tool).then_some("arch.level")
+        None
     }
 
-    fn label(&self, id: &str) -> String {
+    /// The section in work with its view: the active pane (its slot), else the main view.
+    fn section_at(&self) -> Option<(Option<usize>, i64)> {
+        match self.panes.on {
+            true => self.panes.active_view().map(|id| (Some(self.panes.active), id)),
+            false => self.section.filter(|_| !self.view3d).map(|id| (None, id)),
+        }
+    }
+
+    /// The view "Level" works in: a section or elevation, no saved plan.
+    fn level_view(&self) -> Option<&crate::section_view::SectionView> {
+        let v = match self.section_at()?.0 {
+            Some(i) => &self.panes.sviews()[i],
+            None => &self.sview,
+        };
+        v.plan_level.is_none().then_some(v)
+    }
+
+    /// The section view whose tools read the typed keys: the one in the active pane, else the main one.
+    pub(crate) fn typed_view(&self) -> &crate::section_view::SectionView {
+        self.level_view().unwrap_or(&self.sview)
+    }
+
+    /// The drawing state of the section in work.
+    pub(crate) fn section_view_mut(&mut self) -> Option<&mut crate::section_view::SectionView> {
+        Some(match self.section_at()?.0 {
+            Some(i) => &mut self.panes.sviews_mut()[i],
+            None => &mut self.sview,
+        })
+    }
+
+    /// Starts "Level" in the section in work; false: none is.
+    pub(crate) fn start_level_tool(&mut self) -> bool {
+        let Some((pane, id)) = self.section_at().filter(|_| self.level_view().is_some()) else {
+            return false;
+        };
+        let v = match pane {
+            Some(i) => &mut self.panes.sviews_mut()[i],
+            None => &mut self.sview,
+        };
+        (v.level_tool, v.level_tool_at) = (true, Some(id));
+        v.level_text.clear();
+        true
+    }
+
+    pub(crate) fn label(&self, id: &str) -> String {
         self.sh
             .reg
             .get(id)
@@ -939,10 +1025,12 @@ impl EditorApp {
     /// Run a command by id; returns false for commands the editor does not implement yet.
     /// "Level" lives only in the section where it was enabled.
     pub(crate) fn sync_level_tool(&mut self) {
-        let here =
-            !self.view3d && self.section.is_some() && self.section == self.sview.level_tool_at;
-        if self.sview.level_tool && !here {
-            self.sview.level_tool = false;
+        let at = self.section_at();
+        let panes = self.panes.sviews_mut().iter_mut().enumerate().map(|(i, v)| (Some(i), v));
+        for (pane, v) in panes.chain([(None, &mut self.sview)]) {
+            let here = at.filter(|a| a.0 == pane).map(|a| a.1);
+            v.level_tool &= here.is_some() && v.level_tool_at == here;
+            v.keep_shift(here);
         }
     }
 
@@ -951,6 +1039,11 @@ impl EditorApp {
             return true;
         }
         self.run_as(id, |app| app.run_cmd(id))
+    }
+
+    /// The tool of command `id` runs. The structural wall is the wall tool, which has one name.
+    pub(super) fn is_running(&self, id: &str) -> bool {
+        self.active_command() == Some(if id == "str.wall" { "arch.wall" } else { id })
     }
 
     /// Runs `act` as the command `id` would run: the scope follows and the entry it wrote is
@@ -962,8 +1055,12 @@ impl EditorApp {
         }
         let pushes = self.ed.pushes;
         let before = self.watched(id).then(|| cmd_effect::probe(self));
-        let was_active = self.active_command() == Some(self.sh.reg.resolve(id));
+        let was_active = self.is_running(self.sh.reg.resolve(id));
+        let drawn = self.ed.drawn_walls();
         let ok = act(self);
+        if let Some(k) = drawn {
+            self.ed.build_kept(k);
+        }
         if ok && matches!(self.sh.reg.resolve(id), "arch.wall" | "str.wall") {
             self.ed.tool.picked = true;
         }
@@ -971,6 +1068,7 @@ impl EditorApp {
         crate::interact::Interaction::refresh(&mut self.ed);
         self.reveal_tool_tab(id);
         if ok {
+            self.tool_pressed(id);
             self.explain_no_effect(id, before.as_ref(), was_active);
             self.warn_unseen(id, was_active);
         }
@@ -981,11 +1079,38 @@ impl EditorApp {
         ok
     }
 
+    /// The button of a tool was pressed: `quick::defaults::follow` looks again for a view over it,
+    /// and the tool before it ends, whichever view ran it.
+    fn tool_pressed(&mut self, id: &str) {
+        use crate::interact::Scope;
+        let id = Some(self.sh.reg.resolve(id));
+        let of_plan = self.plan_command().or_else(crate::annot_text::armed_command);
+        let of_3d = self.view.e3.tool.command();
+        if of_plan == id && of_3d.is_some() && of_3d != id {
+            self.view.e3.set_tool(crate::edit3d::Tool::Select);
+        }
+        // a tool of the lane empties the scope when it starts: a scope here is a newer tool
+        let newer = matches!(*self.ed.ix.scope(), Scope::Drafting { .. } | Scope::Placing { .. });
+        if self.plan.b.active() && (newer || self.view3d && of_3d.is_some() && of_3d == id && of_plan != id) {
+            self.plan.b.drop_tools();
+        }
+        if self.active_command() == id {
+            self.quick.cmd_was = None;
+        }
+    }
+
     /// A tool started from the palette, a shortcut or the command line shows its own ribbon tab,
     /// so the strip never sits on Architecture while a structure, MEP or annotation tool runs.
     fn reveal_tool_tab(&mut self, id: &str) {
         let id = self.sh.reg.resolve(id).to_string();
         if self.active_command() != Some(id.as_str()) || self.sh.ribbon.tab == ddc_ui::widgets::ribbon::CTX_TAB {
+            return;
+        }
+        // a button of the tab on screen runs it (Grid on Structure): the user stays there
+        let here = |c: &ddc_ui::Command| {
+            self.sh.reg.resolve(&c.id) == id || c.variants.iter().any(|v| self.sh.reg.resolve(v) == id)
+        };
+        if self.sh.reg.on_tab(&self.sh.ribbon.tab).into_iter().any(here) {
             return;
         }
         if let Some(t) = self.sh.reg.get(&id).and_then(|c| c.tab.clone()) {
@@ -999,6 +1124,8 @@ impl EditorApp {
     fn run_cmd(&mut self, id: &str) -> bool {
         let id = self.sh.reg.resolve(id).to_string();
         let id = id.as_str();
+        // also by one that has nothing to do and returns early
+        self.view.nav.late.drop_waiting();
         if let Some(why) = crate::web_files::off(id) {
             self.ed.status = Some(self.sh.cat.t(why));
             return true;
@@ -1011,6 +1138,13 @@ impl EditorApp {
         // any other command clears "Level"; zoom and the palette do not change the view
         if !(id == "arch.level" || id == "app.palette" || id.starts_with("view.zoom")) {
             self.sview.level_tool = false;
+            self.panes.sviews_mut().iter_mut().for_each(|v| v.level_tool = false);
+        }
+        // a copy taken back or a zoom leaves Move and Copy of a section running; after another level
+        // the section itself ends them and says so
+        if !(matches!(id, "app.palette" | "edit.undo" | "edit.redo" | "view.level_up" | "view.level_down") || id.starts_with("view.zoom")) {
+            self.sview.keep_shift(None);
+            self.panes.sviews_mut().iter_mut().for_each(|v| v.keep_shift(None));
         }
         // a command from anywhere closes the ribbon band shown over the canvas
         if id != fold::CMD_RIBBON {
@@ -1020,8 +1154,20 @@ impl EditorApp {
         if id == "edit.undo" && crate::ai::ui::draft_badge::undo_rejects() {
             return self.run_cmd("ai.reject");
         }
+        // pressed again behind a section or a sheet: the tool goes on where it draws, in 3D or the plan
+        let active = self.active_command();
+        let running = active == Some(if id == "str.wall" { "arch.wall" } else { id })
+            || self.ed.model_tool().is_some_and(|t| t.kind.commands().contains(&id));
+        if running && crate::quick::defaults::behind_a_view(self, active.unwrap_or(id)) {
+            crate::quick::defaults::bring_forward(self);
+            return true;
+        }
         if let Some(why) = cmd_effect::idle(self, id) {
             self.ed.say(crate::status::Severity::Info, why);
+            self.sh.palette.note_used(id);
+            return true;
+        }
+        if self.refused_hidden_3d(id) || self.put_off_3d(id) {
             self.sh.palette.note_used(id);
             return true;
         }
@@ -1123,13 +1269,21 @@ impl EditorApp {
                 if sel.is_empty() {
                     sel.extend(self.ed.highlight());
                 }
-                let b = crate::view3d::boxdrag::bounds_of(&sel, &self.scene)
-                    .or(self.scene.focus)
-                    .or(self.scene.bounds);
-                if b.is_none() && self.view.section_box.is_none() {
+                let own = crate::view3d::cut_box(self, &sel);
+                let all = self.scene.focus.or(self.scene.bounds);
+                let on = self.view.section_box.is_some();
+                if own.or(all).is_none() && !on {
                     self.ed.say(crate::status::Severity::Info, self.sh.cat.t("empty.v3d_model.title"));
                 }
-                self.view.change_cut(|v| v.toggle_section_box(b));
+                if !(on && self.view.nav.late.away) {
+                    self.view.change_cut(|v| v.switch_box(own, all));
+                } else if own.is_some() {
+                    // a box out of sight is not switched off unseen: it goes round the selection
+                    self.view.change_cut(|v| {
+                        (v.section_box, v.nav.level_view) = (None, None);
+                        v.toggle_section_box(own);
+                    });
+                }
                 self.show_3d();
                 self.section = None;
             }
@@ -1155,6 +1309,7 @@ impl EditorApp {
                 self.settings_open = true;
                 self.settings_page = 0;
             }
+            "mgr.snaps" => self.snap_settings(),
             "ui.layout.settings" => self.open_settings(1),
             // the literal, not `chrome::LAYOUT_BACK`: the stub check reads the ids in this match
             "ui.layout.back" => {
@@ -1269,7 +1424,7 @@ impl EditorApp {
             self.panes.focus(if in_3d { Src::D3(self.panes.main) } else { Src::Plan(self.ed.level) });
         }
         self.view3d = in_3d;
-        if !in_3d {
+        if !in_3d && !crate::view_cmds::section_beside_plan(self) {
             self.section = None;
         }
     }
@@ -1302,20 +1457,26 @@ impl EditorApp {
         // a two-letter command counts from its presses, however late a busy machine shows them
         let mut pressed = std::mem::take(&mut self.input_frames.letters).into_iter();
         let mut pressed_at = |c: char| pressed.find(|p| p.0 == c).and_then(|p| p.1).map_or(now, |s| now - s);
+        self.save_waiting(ctx);
         if self.modal_up() {
             pane_focus::apply(ctx, panes, true);
             return;
         }
         crate::family_editor::grab_keys(ctx);
-        let typing = ctx.wants_keyboard_input();
+        let typing = crate::shell::pane_focus::keys_taken(ctx);
         // a window the person works in keeps the keys that would act on the model behind it
         let windowed = matches!(ui_kit::key_owner(ctx), ui_kit::KeyOwner::Window(_) | ui_kit::KeyOwner::Modal);
         let events = ctx.input(|i| i.events.clone());
         let times: Vec<f64> =
             events.iter().map(|e| crate::key_times::letter(e).map_or(now, &mut pressed_at)).collect();
         // the second letter may be in this frame, pressed in time
+        let first = self.seq.pending();
         if self.seq.tick(times.iter().copied().fold(now, f64::min)).is_some() {
             self.sh.echo.clear();
+            // F starts codes too (FE edits the family): alone on a door or window it turns the hand
+            if first == Some('F') && crate::grips_opening::flippable(&self.ed) {
+                self.run("edit.flip_hand");
+            }
         }
         if self.seq.pending().is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
@@ -1331,6 +1492,13 @@ impl EditorApp {
             else {
                 continue;
             };
+            // Ctrl+A while a dimension is typed belongs to the value, not to the model behind it
+            if key == egui::Key::A
+                && modifiers.command
+                && (crate::sel_dims::typing().is_some() || self.ed.grip.typing.is_some())
+            {
+                continue;
+            }
             let fkey = key.name().starts_with('F') && key.name().len() > 1;
             if !(modifiers.command || modifiers.alt || fkey) {
                 // B with a draft shown is the Before hold; the plan card may hold A/R/J/K
@@ -1343,10 +1511,10 @@ impl EditorApp {
                 // opening; otherwise Shift only types the code in capitals, as menus print it
                 // `300mm` may come in one frame: the digits before this letter are not read yet
                 let digit = |e: &egui::Event| matches!(e, egui::Event::Text(t) if t.chars().any(|c| c.is_ascii_digit()));
-                let level = &self.sview;
+                let level = self.typed_view();
                 let in_value = self.ed.typing_value()
-                    || (level.level_tool && !level.level_text.is_empty())
-                    || ((self.ed.takes_value() || level.level_tool) && events[..n].iter().any(digit));
+                    || level.typing_value()
+                    || ((self.ed.takes_value() || level.takes_value()) && events[..n].iter().any(digit));
                 let shift_chord = modifiers.shift
                     && !typing
                     && !in_value
@@ -1373,6 +1541,9 @@ impl EditorApp {
                 && crate::ai::ui::card::holds_focus(ctx)
                 && crate::quick::chord(self, key, modifiers).as_deref() == Some("ai.ask");
             if text && !ask && !ddc_ui::shell::passes_while_typing(key, modifiers) {
+                if let Some(id) = crate::quick::chord(self, key, modifiers).filter(|id| typed_save::takes_field(id)) {
+                    self.save_after_field(ctx, id);
+                }
                 continue;
             }
             // one owner of Ctrl+F per frame: the browser's search field while that pane is active
@@ -1540,6 +1711,8 @@ impl EditorApp {
             self.mode_layout_use(ctx, &n);
         }
         ddc_ui::z::begin(ctx);
+        // asked before any key is read: the Esc that ends a tool is not the one that closes the table
+        let nothing_runs = self.nothing_runs(ctx);
         self.mode_keys(ctx);
         let overlay = self.sh.palette.open || self.quick.menu.is_some() || self.chrome.mode.open;
         ui_kit::keys_frame_begin(ctx, overlay);
@@ -1569,6 +1742,9 @@ impl EditorApp {
                 self.run(cmd);
             }
         }
+        if let Some(id) = crate::edit_here::take_view(ctx) {
+            self.open_view(id);
+        }
         if crate::plan_view::take_go3d(ctx) {
             self.run("view.3d");
         }
@@ -1577,7 +1753,9 @@ impl EditorApp {
         }
         self.shortcuts(ctx);
         self.clean_screen_esc(ctx);
-        self.table_esc(ctx);
+        if nothing_runs {
+            self.table_esc(ctx);
+        }
         crate::clip_tools::frame(self, ctx);
         crate::units_win::frame(self, ctx);
         crate::family_inplace::frame(self, ctx);
@@ -1587,6 +1765,7 @@ impl EditorApp {
         let cat = self.selection_category();
         self.sh.ribbon.set_context(cat);
         self.sync_caps_block();
+        crate::view_back::sync(self);
         crate::erp_tab::sync(self);
         // a form over the canvas is modal: the plan takes no click or drag until it is closed
         crate::plan_view::lock_canvas(ctx, self.level_edit.is_some());
@@ -1658,7 +1837,9 @@ impl EditorApp {
         crate::erp_panel::frame(self, ctx);
         crate::erp_tab::frame(self, ctx);
         crate::ui_kit::say_refusals(ctx, &mut self.ed);
-        self.status_to_toast();
+        if self.settle_doubt(ctx) {
+            self.status_to_toast();
+        }
         let t = tokens(&self.sh.theme);
         let d = self.sh.theme.d();
         let wc = self.sh.theme.ribbon_class(ctx.screen_rect().width());
@@ -1702,6 +1883,9 @@ impl EditorApp {
         if let Some(r) = pl.get(PanelId::DataTable).filter(|_| shown.docks) {
             self.panel_table(ctx, r.height());
         }
+        // first: once its elements are deleted, "Only these" gives back what was hidden before it
+        highlight::bar(self, ctx);
+        crate::isolate::forget_gone(self);
         let area = self.panel_views(ctx, rs, &ws, &pl, &t, &mut fire);
         self.chrome.tasks.canvas = Some(area);
         ddc_ui::help_ctx::tag(ctx, area, "tour.canvas");
@@ -1719,6 +1903,7 @@ impl EditorApp {
         crate::phase_ui::window(ctx, &mut self.ed, ru);
         crate::schedule::multi_ui::window(ctx, &mut self.ed, ru);
         crate::schedule::multi_ui::pump_export(self);
+        self.pump_table_files(ctx);
         if self.view3d && crate::grid_set_ui::is_open() {
             crate::view_gfx_ui::noting_new_axes(&mut self.ed, |ed| crate::grid_set_ui::window(ctx, ed, ru));
         } else {
@@ -1788,10 +1973,22 @@ impl EditorApp {
         let ask = crate::ai::ui::picture_question(ctx);
         let mut keep = crate::ai::ui::card::toast_keep();
         // an open window first, its buttons stay free; the list's last entry stays the last
-        let windows = crate::ui_kit::window_rects(ctx);
+        let mut windows = crate::ui_kit::window_rects(ctx);
+        // the lesson card is pinned to the messages' corner and is no window to the list above
+        windows.extend(crate::help::tutorial::shown(ctx));
         keep.splice(0..0, windows.iter().copied());
+        // nor over the key hints and the exercise card of the other corner
+        let hints = ddc_ui::z::on_view_rect(ctx, egui::Id::new("ix_hint_card"));
+        // nor over the field being typed in, which a refusal sends the person back to
+        let field = pane_focus::text_field(ctx);
+        for card in hints.into_iter().chain(crate::help::first_card::shown(ctx)).chain(field) {
+            // ahead of the last entry, which stays the one that must be free
+            let at = keep.len().saturating_sub(1).max(windows.len());
+            keep.insert(at, card);
+        }
         // no room for a whole card off a wide window: a narrow one stands beside it
-        if windows.iter().any(|w| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, room, &keep, *w)) {
+        let menus = crate::ui_kit::dialog::menu_rects(ctx);
+        if windows.iter().chain(&menus).any(|w| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, room, &keep, *w)) {
             s.toasts.one_line = true;
         }
         // the popup alone goes above the button of the start card: its height does not follow its place
@@ -1807,6 +2004,14 @@ impl EditorApp {
             keep.insert(0, r);
             bottom = lifted(bottom, &keep);
         }
+        // nor over an open menu, whose clicks it would take: beside it, or once it is closed
+        for m in &menus {
+            if !widgets::toasts::clear_of(ctx, &s.toasts, bottom, room, &keep, *m) {
+                keep.insert(0, *m);
+                bottom = lifted(bottom, &keep);
+            }
+        }
+        let on_menu = menus.iter().any(|m| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, room, &keep, *m));
         self.chrome.tasks.toast_base = bottom;
         let no_room = ask.is_some_and(|r| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, room, &keep, r));
         crate::ai::ui::errors_before_question(ctx, &s.toasts, no_room);
@@ -1823,7 +2028,7 @@ impl EditorApp {
         } else if crate::ai::session::shot_pending() {
             // the window is shot for the assistant: the toasts stay, out of this one frame
             None
-        } else if no_room || on_card {
+        } else if no_room || on_card || on_menu {
             widgets::toasts::hold(ctx);
             None
         } else {
@@ -1833,6 +2038,8 @@ impl EditorApp {
         match clicked.as_deref() {
             Some(ddc_ui::notify::HISTORY_CMD) => status_bar::open_messages(ctx),
             Some(crate::ai::pin_toast::CMD) => crate::ai::pin_toast::fire(self),
+            Some(crate::mass_left::CMD) => crate::mass_left::fire(self),
+            Some(c @ (crate::group_notes::OWN | crate::group_notes::TAKE_IN)) => crate::group_notes::fire(self, c),
             Some(tasks_ui::STOP_CMD) => tasks_ui::stop_offered(self),
             Some(c) if c.starts_with(crate::update::CMD_PREFIX) => {
                 crate::update::fire(self, c);
@@ -1840,6 +2047,7 @@ impl EditorApp {
             Some(c) if ddc_ui::notify::STEP_CMDS.contains(&c) => {
                 // never a plain Ctrl+Z: that would take back whatever edit is on top now
                 if let Some(e) = entry {
+                    self.view.nav.late.drop_waiting();
                     self.step_toast_entry(c == "edit.undo", e);
                 }
             }
@@ -1856,6 +2064,13 @@ impl EditorApp {
             fire.push(id);
         }
         ddc_ui::z::settle(ctx);
+        // the picked type first, then the element on what is selected
+        let hosts = match &self.sh.ribbon.picked_type {
+            Some((cmd, _)) if crate::tools::structx::on_hosts(cmd) => {
+                std::mem::take(&mut self.ed.selection)
+            }
+            _ => vec![],
+        };
         for id in fire {
             if !crate::query::palette_pick(self, &id) {
                 self.run(&id);
@@ -1863,7 +2078,7 @@ impl EditorApp {
         }
         // a type picked in a caret menu applies after its tool started: starting resets the type
         if let Some((cmd, id)) = self.sh.ribbon.picked_type.take() {
-            self.ribbon_type_apply(&cmd, id);
+            self.ribbon_type_picked(&cmd, id, &hosts);
         }
         self.ribbon_types_sync(ctx);
         // an open or import started by a command this frame shows its window in this frame
@@ -1918,7 +2133,7 @@ impl EditorApp {
             return;
         }
         // Esc dismisses the card for good; an open menu draws alone, the card waits under it
-        let free = !ctx.wants_keyboard_input() && ctx.memory(|m| m.top_modal_layer().is_none());
+        let free = !crate::shell::pane_focus::keys_taken(ctx) && ctx.memory(|m| m.top_modal_layer().is_none());
         if free && was && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.welcome_closed = true;
             self.plan.welcome = self.chooser_visible();
@@ -3089,6 +3304,66 @@ mod tests {
         }
     }
 
+    /// One tool at a time: the next tool ends a tag or a dimension, and the card names the new one.
+    #[test]
+    fn the_next_tool_ends_the_annotation_tool_before_it() {
+        for view3d in [false, true] {
+            for (first, next) in [
+                ("ann.tag", "ann.leader"),
+                ("ann.tag", "ann.text"),
+                ("ann.dim", "ann.region"),
+                ("ann.number", "arch.wall"),
+                ("ann.dim_angular", "arch.door"),
+                ("ann.leader", "ann.tag"),
+                ("ann.text", "ann.dim"),
+            ] {
+                let mut fresh = app();
+                fresh.view3d = view3d;
+                assert!(fresh.run(next), "{next}");
+                let want = fresh.step_hint();
+                fresh.plan.b.clear_tools(&mut fresh.ed);
+                let mut a = app();
+                a.view3d = view3d;
+                assert!(a.run(first) && a.run(next), "{first} then {next}");
+                assert_eq!(a.active_command(), Some(next), "{first} then {next}");
+                assert_eq!(a.step_hint(), want, "{first} then {next}");
+                assert!(want.is_some(), "{next}");
+                a.plan.b.clear_tools(&mut a.ed);
+                assert_eq!(a.active_command(), None, "nothing of {first} is left");
+            }
+        }
+    }
+
+    /// A button leaves the user on the tab it stands on, also when it is another name of a tool
+    /// that has its home elsewhere.
+    #[test]
+    fn a_button_never_changes_the_ribbon_tab() {
+        let mut other_home = vec![];
+        let probe = app();
+        let known = probe.sh.reg.tabs();
+        for tab in ["struct", "modify", "systems", "arch"] {
+            for c in probe.sh.reg.on_tab(tab) {
+                let id = probe.sh.reg.resolve(&c.id);
+                let home = probe.sh.reg.get(id).and_then(|c| c.tab.as_deref());
+                if home != Some(tab) && home.is_some() {
+                    other_home.push((tab, c.id.clone()));
+                }
+            }
+        }
+        for want in [("struct", "str.grid"), ("modify", "mod.cut_geom")] {
+            assert!(other_home.iter().any(|(t, c)| (*t, c.as_str()) == want), "{want:?}: {other_home:?}");
+        }
+        let mut armed = 0;
+        for (tab, id) in other_home {
+            let mut a = app();
+            a.sh.ribbon.set_tab(tab, &known);
+            a.run(&id);
+            assert_eq!(a.sh.ribbon.tab, tab, "{id}");
+            armed += usize::from(a.active_command() == Some(a.sh.reg.resolve(&id)));
+        }
+        assert!(armed >= 2, "{armed} tools started");
+    }
+
     #[test]
     fn undo_redo_name_follows_the_stacks() {
         let a = app();
@@ -3261,6 +3536,51 @@ mod tests {
         assert!(a.sh.palette.open);
     }
 
+    #[test]
+    fn ctrl_a_while_a_dimension_is_typed_leaves_the_selection() {
+        let mut a = app();
+        let t = a.ed.types[1].id;
+        a.ed.model
+            .add_wall(&ddc_model::WallSpec {
+                a: (0.0, 0.0),
+                b: (6.0, 0.0),
+                level: a.ed.level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: t,
+                offset0: None,
+            })
+            .unwrap();
+        a.ed.reload().unwrap();
+        let ctx = egui::Context::default();
+        let run = |a: &mut EditorApp, ev: Vec<egui::Event>| {
+            let size = egui::vec2(1280.0, 720.0);
+            let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size));
+            let input = egui::RawInput { screen_rect, events: ev, ..Default::default() };
+            let _ = ctx.run(input, |c| a.ui(c, None));
+        };
+        let ctrl_a = egui::Event::Key {
+            key: egui::Key::A,
+            physical_key: Some(egui::Key::A),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND,
+        };
+        run(&mut a, vec![]);
+        crate::sel_dims::set_typing(Some((0, "12".into())));
+        run(&mut a, vec![ctrl_a.clone()]);
+        assert!(a.ed.selection.is_empty(), "{:?}", a.ed.selection);
+        crate::sel_dims::set_typing(None);
+        // let go first: egui counts a second press of a held key as a repeat, which no shortcut takes
+        let mut release = ctrl_a.clone();
+        if let egui::Event::Key { pressed, .. } = &mut release {
+            *pressed = false;
+        }
+        run(&mut a, vec![release]);
+        run(&mut a, vec![ctrl_a]);
+        assert!(!a.ed.selection.is_empty(), "with no value typed it selects all");
+    }
+
     /// Keyboard scenario through the window: "6000 Enter", then "<30 Enter", "3000 Enter".
     #[test]
     fn typed_length_and_angle_through_window() {
@@ -3421,6 +3741,88 @@ mod toast_and_window_tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_message_never_lies_on_an_open_menu() {
+        for lang in [ddc_ui::i18n::Lang::En, ddc_ui::i18n::Lang::De, ddc_ui::i18n::Lang::Ar] {
+            for size in [(1280.0, 720.0), (480.0, 600.0), (320.0, 600.0)] {
+                let mut a = crate::layout_contract::app_in(lang);
+                a.chrome.onboard.quiet = true;
+                let ctx = crate::layout_contract::font_ctx();
+                let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(size.0, size.1));
+                let run = |a: &mut super::EditorApp| {
+                    for _ in 0..4 {
+                        let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                        let _ = ctx.run(input, |c| a.ui(c, None));
+                    }
+                };
+                let id = egui::Id::new("ddc.toasts");
+                let message = || {
+                    let layer = egui::LayerId::new(egui::Order::Tooltip, id);
+                    ctx.memory(|m| m.areas().is_visible(&layer).then(|| m.area_rect(id)).flatten())
+                };
+                run(&mut a);
+                a.sh.toasts.push(ddc_ui::notify::Level::Info, "zzprobe", None);
+                run(&mut a);
+                assert!(message().is_some(), "{lang:?} {size:?}: no message");
+                let menu = egui::Id::new(("ddc.sb", "save")).with("popup");
+                egui::Popup::open_id(&ctx, menu);
+                run(&mut a);
+                assert!(egui::Popup::is_id_open(&ctx, menu), "{lang:?} {size:?}: no menu");
+                let m = ctx.memory(|m| m.area_rect(menu)).expect("the menu is drawn");
+                if let Some(r) = message() {
+                    assert!(!r.intersects(m), "{lang:?} {size:?}: {r:?} lies on {m:?}");
+                }
+                egui::Popup::close_all(&ctx);
+                run(&mut a);
+                assert!(message().is_some(), "{lang:?} {size:?}: the message did not come back");
+            }
+        }
+    }
+
+    #[test]
+    fn a_refusal_with_no_room_beside_a_menu_waits_with_its_whole_time() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+        a.chrome.onboard.quiet = true;
+        let ctx = crate::layout_contract::font_ctx();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(480.0, 384.0));
+        let dt = 0.25;
+        let run = |a: &mut super::EditorApp| {
+            let input = egui::RawInput { screen_rect: Some(screen), predicted_dt: dt, ..Default::default() };
+            let _ = ctx.run(input, |c| a.ui(c, None));
+        };
+        let id = egui::Id::new("ddc.toasts");
+        let shown = || {
+            let layer = egui::LayerId::new(egui::Order::Tooltip, id);
+            ctx.memory(|m| m.areas().is_visible(&layer).then(|| m.area_rect(id)).flatten())
+        };
+        let life = |a: &super::EditorApp| a.sh.toasts.live.iter().find(|t| t.text.contains("zzprobe")).map(|t| t.left);
+        for _ in 0..40 {
+            run(&mut a);
+        }
+        let menu = egui::Id::new(("ddc.sb", "pick")).with("popup");
+        egui::Popup::open_id(&ctx, menu);
+        for _ in 0..4 {
+            run(&mut a);
+        }
+        a.sh.toasts.push(ddc_ui::notify::Level::Warning, "Not done: zzprobe ".repeat(8), None);
+        let whole = life(&a).expect("raised");
+        for _ in 0..120 {
+            run(&mut a);
+            assert!(egui::Popup::is_id_open(&ctx, menu), "the menu closed by itself");
+            assert_eq!(shown(), None, "no room here, yet it is drawn");
+            assert_eq!(life(&a), Some(whole), "its time runs unseen");
+        }
+        egui::Popup::close_all(&ctx);
+        let mut seen = 0.0;
+        while life(&a).is_some() && seen < 2.0 * whole {
+            run(&mut a);
+            let r = shown().expect("shown once the menu is closed");
+            assert!(screen.contains_rect(r), "{r:?} is cut by the window");
+            seen += f64::from(dt);
+        }
+        assert!((seen - whole).abs() <= 3.0 * f64::from(dt), "shown {seen} s of {whole}");
     }
 }
 

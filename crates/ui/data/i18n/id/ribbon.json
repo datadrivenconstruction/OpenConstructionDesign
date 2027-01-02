@@ -6,5 +6,7 @@
  "ribbon.types.none": "Belum ada tipe dalam proyek ini",
  "ribbon.types.wall": "Tipe dinding",
  "ribbon.types.window": "Tipe jendela",
- "ribbon.unpin": "Hapus dari bilah akses cepat"
+ "ribbon.unpin": "Hapus dari bilah akses cepat",
+ "ribbon.types.no_size": "Tipe {name} belum punya ukuran: elemen baru memakai {size}",
+ "ribbon.types.gone": "Tipe {name} tidak ada lagi di proyek: alat kini memakai {other}"
 }

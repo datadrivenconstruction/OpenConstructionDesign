@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "文件路径",
- "dlg.imp.unsupported": "无法导入 .{ext} 文件",
+ "dlg.imp.unsupported": "无法导入 .{ext} 文件。支持的格式：{list}。请将文件另存为其中一种。",
  "dlg.imp.module_missing": "要打开 {label} 文件，请先安装其模块",
  "dlg.imp.module_untrusted": "已安装 {label} 模块，但尚未确认其签名",
  "dlg.imp.ready": "就绪",

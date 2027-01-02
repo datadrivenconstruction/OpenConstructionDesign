@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "ایک قدم میں {found} میں سے {fixed} کراسنگز درست کی گئیں",
  "clash_list.fix_all_hint": "ایک ہی قسم کے عنصر سے گزرنے والے ایک ہی نظام کی ہر کراسنگ پر منتخب حل؛ پہلے تعداد دکھائی جاتی ہے، اور ایک بار واپس کرنے سے سب لوٹ آتا ہے",
  "clash_list.fix_all_none": "اس گروپ میں درست کرنے کو کچھ نہیں",
- "clash_list.fix_all_preview": "{found} میں سے {fixable} کراسنگز درست ہو سکتی ہیں، {skipped} رہیں گی"
+ "clash_list.fix_all_preview": "{found} میں سے {fixable} کراسنگز درست ہو سکتی ہیں، {skipped} رہیں گی",
+  "clash_list.show_way": "گھوم کر جانے والا راستہ دکھائیں",
+  "clash_list.way_shown": "گھوم کر جانے والا راستہ بنا دیا گیا ہے؛ ابھی کچھ نہیں بدلا۔"
 }

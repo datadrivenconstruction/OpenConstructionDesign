@@ -47,7 +47,7 @@
  "schm.ui.draft_empty": "Midagi pole ette valmistatud. Vali rida, vali veerg ja sisesta väärtus.",
  "schm.ui.apply": "Rakenda",
  "schm.ui.nothing": "Rakendatavaid muudatusi pole",
- "schm.ui.discard": "Loobu",
+ "schm.ui.discard": "Hülga",
  "schm.ui.export": "Ekspordi XLSX-i…",
  "schm.ui.import": "Import XLSX-ist…",
  "schm.ui.applied": "Rakendatud {n} lahtrit ühe tühistussammuna",

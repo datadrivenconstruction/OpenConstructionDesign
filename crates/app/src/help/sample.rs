@@ -147,12 +147,12 @@ pub fn build_in(lang: ddc_ui::i18n::Lang) -> Result<Model, Error> {
     let ext = m.add_wall_type_with_roles(
         &t("exterior_380"),
         &layers(&[
-            ("plaster", 0.02),
-            ("masonry", 0.25),
-            ("insulation", 0.1),
             ("render", 0.01),
+            ("insulation", 0.1),
+            ("masonry", 0.25),
+            ("plaster", 0.02),
         ]),
-        &[Some(Finish1), Some(Structure), Some(Insulation), Some(Finish2)],
+        &[Some(Finish1), Some(Insulation), Some(Structure), Some(Finish2)],
     )?;
     let part = m.add_wall_type_with_roles(
         &t("partition_120"),
@@ -724,6 +724,17 @@ mod tests {
         assert_eq!(e.model.topic_all().unwrap().len(), 3, "issues survive the working file");
         assert!(e.model.material_rate("masonry").unwrap().is_some());
         assert!(!e.is_dirty());
+    }
+
+    /// Layers run from outside to inside.
+    #[test]
+    fn the_exterior_wall_of_the_sample_starts_with_the_render() {
+        let m = build_in(ddc_ui::i18n::Lang::En).unwrap();
+        let types = m.wall_type_usage().unwrap();
+        let ext = types.iter().find(|t| t.name == "Exterior 380").unwrap().id;
+        let layers = m.wall_type_layers_full(ext).unwrap();
+        let got: Vec<(&str, f64)> = layers.iter().map(|l| (l.material.as_str(), l.thickness)).collect();
+        assert_eq!(got, [("render", 0.01), ("insulation", 0.1), ("masonry", 0.25), ("plaster", 0.02)]);
     }
 
     /// The sample is named in every interface language, never half in English.

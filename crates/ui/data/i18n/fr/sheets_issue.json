@@ -83,6 +83,7 @@
  "sheets.paper.warn_off_stamp": "\"{title}\": le cartouche la recouvre à 1:{scale} sur {paper}. Tient dans le cadre avec : {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": le cartouche la recouvre à 1:{scale} sur {paper}. Aucune échelle ni aucun format de la liste ne le contient",
  "sheets.paper.warn_heavy": "« {title} » : modèle trop volumineux pour une vue ; objets omis ou ne masquant pas ce qui est derrière : {n}",
+ "sheets.paper.warn_simpler": "« {title} » : modèle très volumineux ; composants dessinés simplifiés : {n}",
  "sheets.paper.warn_revisions": "Anciennes révisions non affichées : {n}",
  "sheets.print.hint": "Champs : {number}, {name}",
  "sheets.print.progress": "{n} sur {of} : {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "Commencez le nuage sur une vue placée sur la feuille",
  "sheets.redline.few": "Cette annotation demande plus de points",
  "sheets.redline.hint": "Annotation : cliquez des points sur la feuille, Entrée ou un double-clic la place, Échap annule",
- "sheets.redline.need_text": "Saisissez d'abord le texte de l'annotation dans la fenêtre des problèmes"
+ "sheets.redline.need_text": "Saisissez d'abord le texte de l'annotation dans la fenêtre des problèmes",
+ "sheets.paper.warn_overlap": "« {title} » : les vues se dessinent l'une sur l'autre"
 }

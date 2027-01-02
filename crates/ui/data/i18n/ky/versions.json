@@ -13,7 +13,7 @@
  "versions.list_failed": "Версиялар окула алган жок: {e}",
  "versions.newest": "{time} (акыркы)",
  "versions.no_elements": "элементтер жок",
- "versions.not_found": "Ал версия мындан ары сакталган эмес",
+ "versions.not_found": "Ал версия мындан ары сакталган эмес. Башка версияны тандаңыз.",
  "versions.pair": "{newer} {older} менен салыштырылды",
  "versions.reading": "Сакталган версиялар окулууда…",
  "versions.restore": "Калыбына келтирүү",

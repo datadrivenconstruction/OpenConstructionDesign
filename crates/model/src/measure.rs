@@ -858,7 +858,7 @@ fn refs_of(db: &Connection, pins: &[Pin]) -> Result<BTreeSet<(&'static str, i64)
                 | DimRef::WallLevel { wall, .. } => {
                     out.insert(("wall", wall));
                 }
-                DimRef::GridAt { grid, wall } => {
+                DimRef::GridAt { grid, wall, .. } => {
                     out.insert(("wall", wall));
                     out.insert(("grid", grid));
                 }
@@ -922,6 +922,24 @@ fn read_row(r: &rusqlite::Row) -> rusqlite::Result<Row> {
 
 const COLS: &str = "id,kind,view_kind,view_ref,anchors,label";
 
+/// Measurements of a deleted view go with it, a driving one with its rule; undo restores them.
+pub(crate) fn drop_view(db: &Connection, mut inv: Inv, v: ViewKey) -> Result<Inv, Error> {
+    let (k, r) = v.parts();
+    let ids: Vec<i64> = db
+        .prepare_cached("SELECT id FROM measure WHERE view_kind=?1 AND view_ref=?2 ORDER BY id")?
+        .query_map(params![k, r], |x| x.get(0))?
+        .collect::<Result<_, _>>()?;
+    for id in ids {
+        inv = inv.restore(db, "measure", "id", id)?;
+        if let Some((rule, _)) = twin_rule(db, id)? {
+            inv = inv.restore(db, "constraint_rule", "id", rule)?;
+            db.execute("DELETE FROM constraint_rule WHERE id=?1", [rule])?;
+        }
+        db.execute("DELETE FROM measure WHERE id=?1", [id])?;
+    }
+    Ok(inv)
+}
+
 type Memory = (Vec<P3>, Option<f64>);
 
 fn memory(db: &Connection, id: i64) -> Result<Memory, Error> {
@@ -945,6 +963,148 @@ fn write_geo(db: &Connection, id: i64, out: &Out, last: Option<f64>) -> Result<(
         "INSERT OR REPLACE INTO measure_geo(measure,state,value,geom,fb,reason) VALUES (?1,?2,?3,?4,?5,?6)",
     )?
     .execute(params![id, state, value, geom, fb, reason_text(&out.value)])?;
+    Ok(())
+}
+
+/// A deleted element's number goes to the next new one: pins are turned away from it, as dimension
+/// refs are, and read as orphaned (undo puts the number back).
+pub(crate) fn let_go(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
+    if !has_geo(db)? {
+        return Ok(inv);
+    }
+    let rows: Vec<(i64, String)> = db
+        .prepare_cached("SELECT id, anchors FROM measure")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    for (measure, text) in rows {
+        let Some(mut pins) = pins_of(&text) else { continue };
+        let mut gone = false;
+        for p in &mut pins {
+            use DimRef as D;
+            let named: Vec<(&str, &mut i64)> = match &mut p.anchor {
+                Anchor::Point(_) | Anchor::Dim(D::Point(_)) => vec![],
+                Anchor::Dim(D::OpeningEdge { opening, .. }) => vec![("opening", opening)],
+                Anchor::Dim(D::GridAt { grid, wall, .. }) => vec![("grid", grid), ("wall", wall)],
+                Anchor::Dim(
+                    D::WallEnd { wall, .. }
+                    | D::AxisEnd { wall, .. }
+                    | D::AxisLine { wall }
+                    | D::ArcFace { wall, .. }
+                    | D::WallLevel { wall, .. },
+                ) => vec![("wall", wall)],
+                Anchor::MassFace { mass, .. } => vec![("mass", mass)],
+                Anchor::SlabFace { kind, id, .. } if kind.as_str() == "slab" => vec![("slab", id)],
+                Anchor::SlabFace { .. } => vec![],
+                Anchor::Level { id } => vec![("level", id)],
+                Anchor::Room { id } => vec![("room", id)],
+                Anchor::ElemBox { kind, id, .. } => match kind.as_str() {
+                    "wall" => vec![("wall", id)],
+                    "mass" => vec![("mass", id)],
+                    "slab" => vec![("slab", id)],
+                    _ => vec![],
+                },
+            };
+            for (table, n) in named {
+                if *n > 0 && !row_exists(db, table, *n)? {
+                    (*n, gone) = (-*n, true);
+                }
+            }
+        }
+        if gone {
+            inv = inv.restore(db, "measure", "id", measure)?;
+            db.execute("UPDATE measure SET anchors=?1 WHERE id=?2", params![pins_text(&pins), measure])?;
+        }
+    }
+    Ok(inv)
+}
+
+/// Pins that `new` names anew read that; a pin it leaves as it is keeps its feature.
+pub(crate) fn rename_refs(
+    db: &Connection,
+    s: &mut crate::ops::Snapshots,
+    new: &dyn Fn(&DimRef) -> Result<Option<DimRef>, Error>,
+) -> Result<(), Error> {
+    if !has_geo(db)? {
+        return Ok(());
+    }
+    let rows: Vec<Row> = {
+        let mut st = db.prepare(&format!("SELECT {COLS} FROM measure ORDER BY id"))?;
+        let v = st.query_map([], read_row)?.collect::<Result<_, _>>()?;
+        v
+    };
+    for (id, spec) in rows {
+        let Some(mut spec) = spec else { continue };
+        let mut hit = false;
+        for p in &mut spec.pins {
+            let Anchor::Dim(r) = &p.anchor else { continue };
+            if let Some(n) = new(r)?.filter(|n| n != r) {
+                p.anchor = Anchor::Dim(n);
+                hit = true;
+            }
+        }
+        if hit {
+            s.save(db, "measure", "id", id)?;
+            db.execute("UPDATE measure SET anchors=?1 WHERE id=?2", params![pins_text(&spec.pins), id])?;
+            write_refs(db, id, &spec)?;
+        }
+    }
+    Ok(())
+}
+
+/// Box corners of the walls `ids`, about to be one wall `ids[0]`, stay where they are: a corner the
+/// joined wall has too (`straight`) is read from it, any other becomes the point it was.
+pub(crate) fn join_boxes(
+    db: &Connection,
+    s: &mut crate::ops::Snapshots,
+    ids: &[i64],
+    straight: bool,
+) -> Result<(), Error> {
+    if !has_geo(db)? {
+        return Ok(());
+    }
+    let rows: Vec<Row> = {
+        let mut st = db.prepare(&format!("SELECT {COLS} FROM measure ORDER BY id"))?;
+        let v = st.query_map([], read_row)?.collect::<Result<_, _>>()?;
+        v
+    };
+    let mut cx = Ctx::new(db);
+    for (id, spec) in rows {
+        let Some(mut spec) = spec else { continue };
+        let mut hit = false;
+        for p in &mut spec.pins {
+            let (k, n) = match &p.anchor {
+                Anchor::ElemBox { kind, id, corner } if kind == "wall" && ids.contains(id) => (*corner, *id),
+                _ => continue,
+            };
+            let (mut lo, mut hi, mut own) = ([f64::MAX; 3], [f64::MIN; 3], None);
+            for &w in ids {
+                let a = Anchor::ElemBox { kind: "wall".into(), id: w, corner: k };
+                let Ok(r) = resolve(&mut cx, &a)? else { continue };
+                for i in 0..3 {
+                    lo[i] = lo[i].min(r.p[i]);
+                    hi[i] = hi[i].max(r.p[i]);
+                }
+                if w == n {
+                    own = Some(r.p);
+                }
+            }
+            let Some(at) = own else { continue };
+            let whole = box_corner(lo, hi, k);
+            let shared = straight && (0..3).all(|i| (whole[i] - at[i]).abs() < 1e-6);
+            p.anchor = if shared {
+                Anchor::ElemBox { kind: "wall".into(), id: ids[0], corner: k }
+            } else {
+                Anchor::Point(at)
+            };
+            p.fallback = at;
+            hit = true;
+        }
+        if hit {
+            s.save(db, "measure", "id", id)?;
+            db.execute("UPDATE measure SET anchors=?1 WHERE id=?2", params![pins_text(&spec.pins), id])?;
+            write_refs(db, id, &spec)?;
+        }
+    }
     Ok(())
 }
 
@@ -1116,6 +1276,20 @@ pub(crate) fn twin_measure(db: &Connection, rule: i64) -> Option<i64> {
     )
     .ok()
     .and_then(|s| s.trim().parse().ok())
+}
+
+/// A measurement held at level `old` is held at level `new` instead.
+pub(crate) fn repoint_level(db: &Connection, inv: Inv, measure: i64, old: i64, new: i64) -> Result<Inv, Error> {
+    let text: String = db.query_row("SELECT anchors FROM measure WHERE id=?1", [measure], |r| r.get(0))?;
+    let Some(mut pins) = pins_of(&text) else { return Ok(inv) };
+    for p in &mut pins {
+        if p.anchor == (Anchor::Level { id: old }) {
+            p.anchor = Anchor::Level { id: new };
+        }
+    }
+    let inv = inv.restore(db, "measure", "id", measure)?;
+    db.execute("UPDATE measure SET anchors=?1 WHERE id=?2", params![pins_text(&pins), measure])?;
+    Ok(inv)
 }
 
 /// The constraint a driving measurement stands for, holding `target` at the supports as they are

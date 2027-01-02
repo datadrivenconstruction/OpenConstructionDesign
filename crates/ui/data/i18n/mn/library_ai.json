@@ -62,7 +62,7 @@
  "library_ai.not_saved": "{name} бэлэн боллоо, хараахан хадгалаагүй",
  "library_ai.ready": "{name} бэлэн боллоо: үзэж хадгалахын тулд санг нээнэ үү",
  "library_ai.show": "Харуулах",
- "library_ai.discard": "Болих",
+ "library_ai.discard": "Хаях",
  "library_ai.discard_tip": "Энэ бүлийг орхиод сан руу буцах",
  "library_ai.back": "Сан руу",
  "library_ai.back_tip": "Хадгалах эсвэл болих хүртэл бүл гар дор байна",

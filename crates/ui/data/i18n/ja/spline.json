@@ -3,5 +3,6 @@
  "spline.opt.spline_tip": "スプライン壁: 通過させたい点をクリックし、Enter または Esc で終了",
  "spline.wt.three_points": "スプライン壁には 3 点以上が必要です",
  "spline.wt.no_curtain": "カーテンウォールにはスプライン軸がありません",
- "spline.wt.added": "スプライン壁を追加しました"
+ "spline.wt.added": "スプライン壁を追加しました",
+ "spline.wt.select_all": "スプライン壁は全体としてのみ変更できます: 壁のすべての部分を選択してください"
 }

@@ -8,6 +8,7 @@ pub mod fetch;
 mod tests;
 pub(crate) mod win;
 
+use crate::fault::Said as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -573,7 +574,7 @@ fn connect(a: &EditorApp, s: &mut State, base: String, of: Option<Revision>) {
             (Err(e), Some(_)) => return Msg::Revision(Err(e)),
         };
         let told = |e: String| match erp.key_stays(&*keys) {
-            true => format!("{e}. {kept}"),
+            true => format!("{e}. {kept}", e = e.in_words()),
             false => e,
         };
         match of {
@@ -583,7 +584,7 @@ fn connect(a: &EditorApp, s: &mut State, base: String, of: Option<Revision>) {
                 // each part may have met the 401 alone: the refused key goes all the same
                 if erp.key_stays(&*keys) {
                     if let Some(fetch::Effect::Failed(e)) = &mut r.buy {
-                        *e = format!("{e}. {kept}");
+                        *e = format!("{e}. {kept}", e = e.as_str().in_words());
                     }
                 }
                 r

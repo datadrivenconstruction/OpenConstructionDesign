@@ -29,7 +29,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Viga",
- "ai.check.failed": "Kontrolle ei saanud käivitada",
+ "ai.check.failed": "Kontrolle ei saanud käivitada. Proovige uuesti; kui see kordub, teatage abimenüü kaudu.",
  "ai.check.fix_prompt": "Paku selle leiu parandus: {what}. Elemendid: {els}.",
  "ai.check.hint": "Käivita kontrollid: leiud ilmuvad siia.",
  "ai.check.info": "Märkus",
@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Oota, kuni vastus lõpeb, või peata see.",
  "ai.err.needs_confirm": "See muudatus vajab sinu kinnitust",
  "ai.err.needs_confirm.hint": "Ava plaanikaart ja rakenda see ise.",
+ "ai.err.cut": "Vastus katkes poole pealt",
+ "ai.err.cut.hint": "Sellest ei rakendatud mudelile midagi. Juba valmis sammud ootavad plaanikaardil: kontrollige need seal või küsige uuesti.",
  "ai.err.context": "Päring on tehisintellekti mudeli jaoks liiga pikk",
  "ai.err.context.hint": "Vähenda valikut või alusta uut vestlust.",
  "ai.err.disk": "Kettaruum on otsas",
@@ -184,7 +186,7 @@
  "ai.settings.key": "Võti",
  "ai.settings.key_hint": "Kleebi võti: see läheb süsteemi turvahoidlasse",
  "ai.settings.key_remove": "Eemalda võti",
- "ai.settings.key_store_failed": "Võtit ei saanud salvestada süsteemi turvahoidlasse",
+ "ai.settings.key_store_failed": "Võtit ei saanud salvestada süsteemi turvahoidlasse. Proovige uuesti; kui see kordub, teatage abimenüü kaudu.",
  "ai.settings.key_delete_failed": "Võtit ei saanud süsteemi turvahoidlast kustutada ja see on endiselt selles arvutis. Ühendus jääb loendisse: proovige uuesti",
  "ai.settings.key_held": "See võti oli teenuse aadressis ning turvahoidla ei võtnud seda vastu. Seda hoitakse ainult kuni rakenduse sulgemiseni ning see eemaldati kettal olevast failist: pärast taaskäivitamist sisesta see uuesti. Salvestamine proovib hoidlat uuesti",
  "ai.settings.profiles_archived": "Salvestatud ühenduste faili ei saanud lugeda. See teisaldati asukohta {path}, võtmetaolise teksti maskeeritud; see võib siiski võtit sisaldada, seega kustuta see, kui seda enam ei vaja. Ühendused algavad tühjalt: lisa need uuesti",
@@ -381,5 +383,7 @@
  "ai.tool.plan_rooms": "Korruseplaanide koostamine",
  "ai.tool.place_underlay": "Skann plaani all",
  "ai.settings.preset.vendor_sub": "Aadress on täidetud. Kleepige oma võti; mudelite loend tuleb teenusepakkujalt.",
- "ai.tool.underlay_on_sheets": "Alusjoonised lehtedel"
+ "ai.tool.underlay_on_sheets": "Alusjoonised lehtedel",
+ "ai.tool.list_unused": "Otsin kasutamata üksusi",
+ "ai.tool.purge_unused": "Valmistan ette kasutamata üksuste eemaldamist"
 }

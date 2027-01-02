@@ -424,7 +424,8 @@ fn options(
     widgets::checkbox(ui, &th, caption, &c.t("share.caption_on"));
     ui.add_space(space::SM);
     let label = ui.label(egui::RichText::new(c.t("share.text_label")).strong());
-    ui.add(egui::TextEdit::multiline(text).desired_rows(4).desired_width(f32::INFINITY)).labelled_by(label.id);
+    let r = ui.add(egui::TextEdit::multiline(text).desired_rows(4).desired_width(f32::INFINITY)).labelled_by(label.id);
+    crate::ui_kit::track_field(ui, &r, text);
     if Button::secondary(&c.t("share.copy_text")).small().show(ui, &th).clicked() {
         *act = Some(Act::CopyText);
     }

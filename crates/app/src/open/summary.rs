@@ -3,6 +3,7 @@
 //! After an import: one calm strip under the ribbon (counts, Review, Make editable, close) and a
 //! docked review panel. The strip folds into the status line after [`FOLD_AFTER`]; a failure
 //! uses the same strip in the warning colour and stays until closed. Never a modal.
+use crate::fault::Said as _;
 use crate::editor::bodies::BodyKind;
 use crate::editor::Sel;
 use crate::shell::EditorApp;
@@ -192,7 +193,7 @@ pub fn show_failed(a: &mut EditorApp, input: &std::path::Path, message: String) 
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     a.open.sum.strip = Some(Strip {
-        kind: Kind::Failed { file, message },
+        kind: Kind::Failed { file, message: message.in_words() },
         since: Instant::now(),
     });
 }
@@ -362,8 +363,17 @@ pub(crate) fn frame_selection(a: &mut EditorApp) {
 /// Centres and scales the plan on the selection (walls and bodies); the view is not switched.
 pub(crate) fn frame_plan(a: &mut EditorApp) -> bool {
     let mut pts = vec![];
+    let mut hosts = std::collections::HashSet::new();
     for s in &a.ed.selection {
         match s {
+            // a door or window is framed by the wall it stands in
+            Sel::Opening(id) => hosts.extend(a.ed.openings.iter().find(|o| o.id == *id).map(|o| o.wall)),
+            Sel::Comp(id) => pts.extend(
+                a.ed.model
+                    .sql()
+                    .query_row("SELECT x, y FROM comp WHERE id=?1", [id], |r| Ok(ddc_geom::v2(r.get(0)?, r.get(1)?)))
+                    .ok(),
+            ),
             Sel::Room(id) => pts.extend(
                 a.ed.rooms
                     .iter()
@@ -396,9 +406,11 @@ pub(crate) fn frame_plan(a: &mut EditorApp) -> bool {
                     .filter(|b| b.kind == *k && b.id == *id)
                     .flat_map(|b| b.hull.iter().copied()),
             ),
+            Sel::Ext(c, id) => pts.extend(a.ed.struct_fp.rings(*c, *id).iter().flatten().copied()),
             _ => {}
         }
     }
+    pts.extend(a.ed.walls.iter().filter(|w| hosts.contains(&w.id)).flat_map(|w| [w.a, w.b]));
     let Some((lo, hi)) = super::first_view::percentile_bounds(&pts) else {
         return false;
     };

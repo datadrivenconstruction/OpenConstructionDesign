@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "“{key}” талаасын тандалган элементтерде өзгөртүүгө болбойт",
+ "query.err.cannot_change": "“{key}” талаасын тандалган элементтерде өзгөртүүгө болбойт. Башка талааны тандаңыз.",
  "query.err.div0": "нөлгө бөлүү",
  "query.err.empty_cond": "шарт бош",
  "query.err.expect_assign": "күтүлгөн \"field=value\"",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# бөлмө",
   "other": "# бөлмө"
- }
+ },
+ "query.err.no_material": "«{name}» материалы жок: аты өзгөртүлгөн же өчүрүлгөн."
 }

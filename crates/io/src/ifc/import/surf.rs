@@ -1053,7 +1053,7 @@ impl Rd<'_> {
                 })
             }
             "IFCCONICALSURFACE" => {
-                let semi = Self::arg(e, 2).as_f64().ok_or(BAD)?;
+                let semi = Self::arg(e, 2).as_f64().ok_or(BAD)? * self.angle;
                 let r0 = Self::arg(e, 1).as_f64().ok_or(BAD)? * self.scale;
                 if !(r0 >= 0.0 && r0.is_finite() && semi.abs() < FRAC_PI_2) {
                     return Err(BAD);
@@ -1525,5 +1525,24 @@ mod tests {
             .keys()
             .any(|k| k.ends_with("unsupported curve")));
         assert!(!p.meshes[0].indices.is_empty());
+    }
+
+    #[test]
+    fn the_half_angle_of_a_cone_is_in_the_unit_of_the_file() {
+        let src = format!("ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n{HEAD}#20=IFCCONICALSURFACE(#9,1.,45.);\nENDSEC;\nEND-ISO-10303-21;\n");
+        let f = crate::ifc::reader::StepFile::parse(src.as_bytes()).unwrap();
+        let rd = super::super::Rd {
+            f: &f,
+            scale: 1.0,
+            angle: 1f64.to_radians(),
+            frames: Default::default(),
+            maps: Default::default(),
+            fine: Default::default(),
+        };
+        match rd.surface(20) {
+            Ok(super::Surf::Cone { tan, .. }) => assert!((tan - 1.0).abs() < 1e-12, "{tan}"),
+            Ok(_) => panic!("not a cone"),
+            Err(why) => panic!("{why}"),
+        }
     }
 }

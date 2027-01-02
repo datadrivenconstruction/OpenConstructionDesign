@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Дал",
  "rebar_hosts.kind.footing": "Суурь",
  "rebar_hosts.kind.raft": "Суурийн дал",
+ "rebar_hosts.kind.strip_footing": "Туузан суурь",
  "rebar_hosts.n.column": {
   "one": "# багана",
   "other": "# багана"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# суурийн дал",
   "other": "# суурийн дал"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# туузан суурь",
+  "other": "# туузан суурь"
  },
  "rebar_hosts.mixed_note": "Багана ба дам нь арматур, хүнд хүрээ авна; хана, дал, суурь нь тор авна. Арматур нэмэхийн тулд нэг бүлгийг сонгоно уу.",
  "rebar_hosts.why.mixed": "Сонголт багана эсвэл дамыг хана, дал, суурьтай холисон байна. Нэг бүлгийг сонгоно уу.",

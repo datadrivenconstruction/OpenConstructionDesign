@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · {a}/{b} қабаттар өтеді{node}",
  "edit_panels.we.node": " · {n} қабырғаның түйіні",
  "edit_panels.we.enter_number": "санды енгізіңіз",
- "edit_panels.we.layer": "\n{name} {mm} мм · басымдық {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · басымдық {pr}{core}",
  "edit_panels.we.core": " · өзек",
- "edit_panels.we.totals": "Ойықтардағы қайтару: {wrap}\nШығыңқылар: {add} м³\nҚабат бойынша жолақтар: {cut}{layers}",
+ "edit_panels.we.totals": "Ойықтардағы қайтару: {wrap}\nШығыңқылар: {add}\nҚабат бойынша жолақтар: {cut}{layers}",
  "edit_panels.sv.section": "Кесінді",
  "edit_panels.sv.elevation": "Фасад",
  "edit_panels.sv.mark.north": "С",
@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "алдымен бастапқы нүктені көрсетіңіз",
  "edit_panels.dim.min_refs": "кемінде екі анықтаманы көрсетіңіз",
  "edit_panels.dim.no_wall": "бұл тор сызығы ешбір түзу қабырғаны қиып өтпейді, ал өлшемді бекітуге қабырға керек",
+ "edit_panels.dim.angle_lines": "бұрышқа параллель емес екі түзу қабырға керек",
  "edit_panels.dim.fail": "өлшем жасалмады: {e}",
  "edit_panels.sec.added_grips": "«{name}» қосылды: бетін бұру үшін көрсеткіні, тереңдікті орнату үшін үзік жиекті сүйреңіз"
 }

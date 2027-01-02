@@ -18,5 +18,7 @@
  "requant.recalc": "Arvuta uuesti",
  "requant.moved": "Nihutatud elemendid: {n}",
  "requant.old.curtain": "Klaasfassaadid näitavad juba uusi arve; „Arvuta uuesti“ näitab, mis muutus.",
+ "requant.old.steel": "Teraselemendid näitavad juba profiilitabelite järgi arvutatud masse.",
+ "requant.old.steel_kept": "Terase masse ei arvutatud uuesti, need on endiselt vanema versiooni omad.",
  "requant.totals": "Kogusummad enne ja pärast"
 }

@@ -19,6 +19,6 @@
  "imported_props.done": "{n} 個の要素に {key} を設定しました",
  "imported_props.err.name": "プロパティ名が空のため、何も書き込まれませんでした",
  "imported_props.err.number": "「{text}」は有限の数値ではないため、何も書き込まれませんでした",
- "imported_props.err.locked": "この値はここでは編集できません",
+ "imported_props.err.locked": "この値はここでは編集できません。元のファイルで変更してください。",
  "imported_props.err.failed": "プロパティを書き込めませんでした: {error}"
 }

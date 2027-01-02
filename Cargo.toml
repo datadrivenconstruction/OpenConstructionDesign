@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/bridge-proto", "crates/model", "crates/geom", "crates/solver", "crates/io", "crates/render", "crates/view", "crates/app", "crates/ui", "crates/ai", "crates/ops", "crates/gen", "crates/fem", "crates/calc", "crates/cli", "crates/script", "crates/link", "crates/web-editor", "tools/bigfile_bench"]
 
 [workspace.package]
-version = "2.1.5"
+version = "2.1.6"
 edition = "2021"
 license = "AGPL-3.0-only"
 publish = false
@@ -37,11 +37,11 @@ codegen-units = 1
 debug = false
 strip = "debuginfo"
 
-# the work of an edit and of a frame: built for speed, the rest for size
+# shapes and the picture: built for speed, the rest for size
 [profile.web.package.ddc-geom]
 opt-level = 3
 [profile.web.package.ddc-model]
-opt-level = 3
+opt-level = "s"
 [profile.web.package.ddc-render]
 opt-level = 3
 

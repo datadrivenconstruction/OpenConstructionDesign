@@ -5,7 +5,7 @@
  "legend.legend.delete_placed": "حذف المفتاح (موضوع على: {sheets})",
  "legend.legend.deleted": "تم حذف المفتاح: {name}",
  "legend.legend.no_rows": "لا توجد صفوف بعد. أضف صفاً أو خذ أنماط العرض الحالي",
- "legend.legend.replace_q": "استبدال {n} صفاً بأنماط هذا العرض؟",
+ "legend.legend.replace_q": "استبدال {n} صفاً بأنماط هذا المنظر؟",
  "legend.legend.replace": "استبدال",
  "legend.legend.keep": "الاحتفاظ بالصفوف",
  "legend.col.swatch": "العينة",

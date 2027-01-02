@@ -4,6 +4,7 @@
 //! the properties panel (layout, bar type, measured quantities; axis offsets and releases), and
 //! the delete items. Both families are hosted: they never move on their own, their reasons say so.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use super::{Family, Rings};
 use crate::geom_props::{Effect, Row, Unit};
@@ -218,7 +219,7 @@ fn commit_set(ed: &mut Editor, id: i64, e: Edit) {
     let op = OpFn(Arc::new(move |m: &mut Model| edit_set(m, id, e)));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 
@@ -422,9 +423,8 @@ pub fn panel_set(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
 }
 
 fn layout_section(ui: &mut egui::Ui, ed: &mut Editor, id: i64, spec: &RebarSetSpec) {
-    if !ui_kit::heading(ui, &tr("elem.rebar.layout", &[])) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section(ui, &tr("elem.rebar.layout", &[])) else { return };
+    let ui = rows_ui.ui();
     let (u, rev) = (ed.tool.units, ed.revision);
     let mut pending: Option<Edit> = None;
     ui_kit::props(ui, &format!("elem.rebar.layout.{id}"), |ui| {
@@ -477,9 +477,8 @@ fn quantities(ui: &mut egui::Ui, ed: &Editor, id: i64) {
             r
         }
     };
-    if !ui_kit::heading(ui, &tr("elem.rebar.quantities", &[])) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section(ui, &tr("elem.rebar.quantities", &[])) else { return };
+    let ui = rows_ui.ui();
     let l = match got {
         Ok(l) => l,
         Err(e) => {
@@ -555,7 +554,7 @@ pub fn commit_axis(ed: &mut Editor, kind: &'static str, host: i64, adj: Analytic
     let op = OpFn(Arc::new(move |m: &mut Model| put_axis(m, kind, host, adj)));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 
@@ -570,9 +569,8 @@ pub fn panel_axis(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
         ui.label(tr("elem.axis.no_adjust", &[]));
         return;
     };
-    if !ui_kit::heading(ui, &tr("elem.axis.adjust", &[])) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section(ui, &tr("elem.axis.adjust", &[])) else { return };
+    let ui = rows_ui.ui();
     let (u, rev) = (ed.tool.units, ed.revision);
     // one query per model revision, not per frame
     let ckey = egui::Id::new(("elem.axis.adj", id));

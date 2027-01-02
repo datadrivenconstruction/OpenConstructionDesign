@@ -409,10 +409,10 @@ fn slab_layer_create_refused_with_reason() {
         format!("slab type {floor} has no layer 2; adding layers from a workbook is not supported")
     );
     let (_, reason) = why(SLAB_LAYERS, g.len() - 1);
-    assert_eq!(reason, "creating slab layers from a workbook is not supported");
+    assert_eq!(reason, "creating slab layers from a workbook is not supported. Create them in the program, then export again.");
     let tg = grid(&q, SLAB_TYPES);
     let (_, reason) = why(SLAB_TYPES, tg.len() - 1);
-    assert_eq!(reason, "creating slab types from a workbook is not supported");
+    assert_eq!(reason, "creating slab types from a workbook is not supported. Create them in the program, then export again.");
     assert_eq!(count(&m, "SELECT count(*) FROM slab_type"), types);
     assert_eq!(count(&m, "SELECT count(*) FROM slab_type_layer"), layers);
     assert_eq!(layer_of(&m, floor, 1), ("screed".into(), 0.06));

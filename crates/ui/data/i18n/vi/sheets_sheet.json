@@ -7,5 +7,15 @@
  "sheets.dup.none": "Hãy mở một bản vẽ để nhân đôi",
  "sheets.dup.copy": "bản sao",
  "cmd.view.sheet_duplicate.short": "Nhân đôi kèm góc nhìn",
- "cmd.view.sheet_duplicate_title.short": "Nhân đôi khung tên"
+ "cmd.view.sheet_duplicate_title.short": "Nhân đôi khung tên",
+ "sheets.move.to": "Chuyển sang tờ bản vẽ",
+ "sheets.move.done": "Đã chuyển sang tờ {number}",
+ "sheets.overlap": "Tờ {number}: không còn chỗ trống, nó đè lên nội dung đã có",
+ "sheets.split.sheets": "Chuyển sang tờ mới",
+ "sheets.rev.also": "Các tờ khác có lần sửa đổi này cũng được đổi tên: {n}",
+ "sheets.rev.renamed": "Đã đổi tên lần sửa đổi trên {n} tờ. Hoàn tác nếu bản này đã được gửi đi.",
+ "sheets.rev.left": "Không đổi, ở đó có lần sửa đổi mới hơn: {sheets}.",
+ "sheets.rev.shared": "Đám mây trên hình chiếu dùng chung với {sheets} giữ nguyên ký hiệu: tờ đó có bản sửa đổi riêng mang ký hiệu này.",
+ "sheets.print.markups": "Ghi chú đang mở",
+ "sheets.print.levels_missing": "Không tờ nào có mặt bằng của: {levels}"
 }

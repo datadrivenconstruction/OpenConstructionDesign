@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Эргүүлсэн: {n}",
  "opening_grips.flip.none": "Хаалга эсвэл цонхыг эргүүлэхийн тулд сонгоно уу",
  "opening_grips.flip.fail": "Эргүүлээгүй: {why}",
- "opening_grips.overlap": "Өөр нүхтэй давхцана"
+ "opening_grips.overlap": "Өөр нүхтэй давхцана",
+ "opening_grips.space": "Тэнцүү зайтай байрлуулах",
+ "opening_grips.space.no": "Нэг ханын захын хоёрын хооронд багтах гурав ба түүнээс олон хаалга эсвэл цонх сонгоно уу",
+ "opening_grips.flip.hint": "Зай авагч: нээгдэх тал · F: нугасны тал",
+ "opening_grips.butts": "{wall} хана нүхний байрлалд энэ ханатай тулж байна"
 }

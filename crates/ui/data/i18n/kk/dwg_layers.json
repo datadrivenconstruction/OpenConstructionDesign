@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "{row}-жол: сызбаның {part} бөлігі жоқ",
  "dwg_layers.err.value": "{part}: атауын, түсін немесе қалыңдығын оқу мүмкін емес",
  "cmd.view.dwg_layers": "DWG қабаттары…",
- "cmd.view.dwg_layers.desc": "DWG сызбасының әр бөлігіне қабат атауын және сызық қалыңдығын береді."
+ "cmd.view.dwg_layers.desc": "DWG сызбасының әр бөлігіне қабат атауын және сызық қалыңдығын береді.",
+ "dwg_layers.by_category": "Санат бойынша",
+ "dwg_layers.by_category_note": "Бос атау сызба бөлігінің қабатын сақтайды. Сұр толтырулар мұнда өз реңкін сақтайды.",
+ "dwg_layers.col.category": "Санат",
+ "dwg_layers.band.cut": "{category}, қимада",
+ "dwg_layers.band.view": "{category}, көріністе",
+ "dwg_layers.presets": "Дайын кестелер:",
+ "dwg_layers.preset.category": "Санат бойынша",
+ "dwg_layers.preset.weight": "Сызық қалыңдығы бойынша",
+ "dwg_layers.links_left": "Сілтемеленген модельдер DWG файлына геометрия ретінде де, сілтеме ретінде де жазылмайды: {names}"
 }

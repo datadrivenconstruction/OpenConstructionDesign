@@ -62,6 +62,12 @@ pub struct Prefs {
     pub told_values: Vec<String>,
     /// Family types placed last, "Family : Type", newest first (`fam_pick`).
     pub recent_families: Vec<String>,
+    /// Families marked with a star in the library, oldest first.
+    pub fav_families: Vec<String>,
+    /// Pinned rows of the Properties, see `ui_kit::pins`.
+    pub props_pins: Vec<String>,
+    /// Groups over the views of the project browser that are folded: `fav`, `recent`.
+    pub tree_closed: Vec<String>,
     /// The family picker of the Properties panel is folded.
     pub fam_pick_closed: bool,
     /// Commands pinned to the title bar's quick access toolbar, in pin order.
@@ -86,6 +92,9 @@ pub struct Prefs {
     pub autosave_edits: u32,
     pub autosave_keep: usize,
     pub autosave_dir: String,
+    /// The person's name in the lock of an open project: `None` until they answered.
+    pub lock_name_show: Option<bool>,
+    pub lock_name: String,
     pub remind_min: u32,
     /// Remembered layout: browser width, folded docks, table height (0 — by layout), ribbon.
     pub browser_width: f32,
@@ -253,6 +262,9 @@ impl Default for Prefs {
             recent_projects: Vec::new(),
             told_values: Vec::new(),
             recent_families: Vec::new(),
+            fav_families: Vec::new(),
+            props_pins: Vec::new(),
+            tree_closed: Vec::new(),
             fam_pick_closed: false,
             quick_pins: Vec::new(),
             layout: "classic".into(),
@@ -271,6 +283,8 @@ impl Default for Prefs {
             autosave_edits: 100,
             autosave_keep: 5,
             autosave_dir: String::new(),
+            lock_name_show: None,
+            lock_name: String::new(),
             remind_min: 30,
             browser_width: crate::shell::dock_ui::BROWSER_W,
             browser_open: true,
@@ -368,6 +382,7 @@ impl Prefs {
                 "layout.compact" => p.compact_default = v == "1",
                 "layout.browser_own" => p.browser_own = v == "1",
                 "layout.props_own" => p.props_own = v == "1",
+                "props.pins" => p.props_pins = v.split('|').filter(|s| !s.is_empty()).map(String::from).collect(),
                 "ai_panel_w" => p.ai_panel_w = v.parse().unwrap_or(p.ai_panel_w),
                 "ai_panel_open" => p.ai_panel_open = v == "1",
                 "ai_profile" => p.ai_profile = v.to_string(),
@@ -483,6 +498,8 @@ impl Prefs {
                 "autosave.edits" => p.autosave_edits = v.parse().unwrap_or(p.autosave_edits),
                 "autosave.keep" => p.autosave_keep = v.parse().unwrap_or(p.autosave_keep),
                 "autosave.dir" => p.autosave_dir = v.into(),
+                "lock_name.show" => p.lock_name_show = Some(v == "1"),
+                "lock_name" => p.lock_name = v.into(),
                 "autosave.remind" => p.remind_min = v.parse().unwrap_or(p.remind_min),
                 "recent" => {
                     p.recent = v
@@ -500,6 +517,15 @@ impl Prefs {
                         .map(String::from)
                         .collect()
                 }
+                "families.fav" => {
+                    p.fav_families = v
+                        .split('|')
+                        .filter(|s| !s.is_empty())
+                        .take(crate::shell::panels::library_fav::FAV_MAX)
+                        .map(String::from)
+                        .collect()
+                }
+                "families.tree_closed" => p.tree_closed = v.split('|').filter(|s| !s.is_empty()).map(String::from).collect(),
                 "families.closed" => p.fam_pick_closed = v == "1",
                 "recent.projects" => {
                     p.recent_projects = v
@@ -585,6 +611,14 @@ impl Prefs {
             self.autosave_dir.replace('\n', " "),
             self.remind_min
         );
+        // no line at all until the person answered
+        let auto = match self.lock_name_show {
+            Some(on) => {
+                let name = self.lock_name.replace(['\n', '\r'], " ");
+                format!("{auto}lock_name.show={}\nlock_name={name}\n", u8::from(on))
+            }
+            None => auto,
+        };
         let shell = format!(
             "panel.browser_place={}\npanel.props_place={}\nui.ctx_bar={}\n",
             self.browser_place.replace('\n', " "),
@@ -604,7 +638,9 @@ impl Prefs {
         );
         let projects = format!("recent.projects={}\nquick.pins={}\n", self.recent_projects.join("|"), self.quick_pins.join("|"))
             + &format!("values.told={}\n", self.told_values.join("|"))
-            + &format!("families.recent={}\nfamilies.closed={}\n", self.recent_families.join("|"), u8::from(self.fam_pick_closed));
+            + &format!("families.fav={}\nprops.pins={}\n", self.fav_families.join("|"), self.props_pins.join("|"))
+            + &format!("families.recent={}\nfamilies.closed={}\n", self.recent_families.join("|"), u8::from(self.fam_pick_closed))
+            + &format!("families.tree_closed={}\n", self.tree_closed.join("|"));
         auto + &projects + &shell + &format!(
             "props_width={:.0}\narea_decimals={}\nvolume_decimals={}\nlength_decimals={}\nfrac_denominator={}\nsmall_area_in2={}\ntheme={}\neffects={}\nribbon_small={}\nrecent={}\nlayout={}\nlayout.first_run_done={}\n",
             self.props_width,
@@ -801,6 +837,9 @@ fn prefs_round_trip_and_clamp() {
         recent_projects: vec!["C:/a.ddc".into(), "D:/b.ddc".into()],
         told_values: vec!["C:/a.ddc".into()],
         recent_families: vec!["Desk : Standard".into()],
+        fav_families: vec!["Desk".into(), "Bench".into()],
+        props_pins: vec!["props.wall.props.instance>props.height".into(), ">=Fire %7C class".into()],
+        tree_closed: vec!["recent".into()],
         fam_pick_closed: true,
         quick_pins: vec!["wall.tool".into(), "view.3d".into()],
         layout: "split".into(),
@@ -815,6 +854,8 @@ fn prefs_round_trip_and_clamp() {
         autosave_edits: 0,
         autosave_keep: 7,
         autosave_dir: "D:/snaps".into(),
+        lock_name_show: Some(true),
+        lock_name: "Anna".into(),
         remind_min: 0,
         browser_width: 310.0,
         browser_open: false,

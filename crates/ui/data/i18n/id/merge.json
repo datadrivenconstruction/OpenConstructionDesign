@@ -7,7 +7,7 @@
  "merge.working": "Membaca {file} dan mencari dasar bersama…",
  "merge.no_base": "File ini tidak punya dasar bersama, jadi tidak dapat digabung. Keduanya harus berasal dari salinan proyek yang sama, dibuat dengan versi ini atau yang lebih baru.",
  "merge.newer": "File ini disimpan oleh versi yang lebih baru. Perbarui aplikasi untuk menggabungkannya.",
- "merge.damaged": "File ini rusak dan tidak dapat dibaca.",
+ "merge.damaged": "File ini rusak dan tidak dapat dibaca. Buka salinan tersimpan yang lebih lama.",
  "merge.failed": "Penggabungan gagal: {e}",
  "merge.nothing": "Tidak ada yang digabung: semua isi file ini sudah ada di model Anda.",
  "merge.total": "Jumlah",

@@ -488,6 +488,11 @@ impl Fps {
 // ---------------------------------------------------------------- commands
 
 fn h_messages(a: &mut EditorApp) {
+    // without a message the bar has no item the list could open on
+    if a.sh.toasts.history.is_empty() {
+        let none = a.sh.cat.t("messages.desc");
+        return a.ed.say(crate::status::Severity::Info, none);
+    }
     a.sbar.open_msgs = true;
 }
 
@@ -501,6 +506,8 @@ pub(crate) fn h_snap(a: &mut EditorApp) {
     // the one switch: the editor's snap state; both views read it through `sync`
     a.ed.tool.snap_state.off = snap_on(a);
     sync(a);
+    let key = if snap_on(a) { "status.snaps.on" } else { "status.snaps.off" };
+    a.ed.status = Some(crate::tr(key, &[]));
 }
 
 fn h_ortho(a: &mut EditorApp) {
@@ -703,15 +710,20 @@ fn gather(a: &mut EditorApp, now: f64) -> View {
     let hint = a
         .hint
         .take()
-        .or_else(|| a.plan.b.hint(&a.ed))
-        .or_else(|| a.tool_hint().map(|(t, s)| (t.to_string(), s.to_string())))
         .map(|(t, s)| hint_key(&t, &s))
+        .or_else(|| a.step_hint_key())
         .map(|k| (c.t(&k), k))
         .filter(|(txt, k)| txt != k)
         .map(|(txt, _)| txt)
+        .or_else(|| crate::grips_opening::flippable(ed).then(|| c.t("opening_grips.flip.hint")))
         .or_else(|| (a.view3d && a.view.nav.hint_waits).then(|| c.t(crate::nav_scheme::hint_key())));
-    let echo = if let Some((v, _)) = ed.typed_text() {
-        c.tf("status.input", &[("v", v)])
+    // an elevation changed while drawing: what the next click builds comes first
+    let hint = match (crate::tools::rise::text(ed), hint) {
+        (Some(r), Some(h)) => Some(format!("{r} \u{b7} {h}")),
+        (r, h) => r.or(h),
+    };
+    let echo = if let Some((v, _)) = ed.typed_label() {
+        c.tf("status.input", &[("v", &v)])
     } else {
         a.sh.echo.clone()
     };
@@ -2451,3 +2463,25 @@ fn part_text(p: &Part) -> &str {
 mod tests;
 #[cfg(test)]
 mod shots;
+
+#[cfg(test)]
+mod rise_tests {
+    use super::*;
+    use crate::editor::Editor;
+    use crate::wall_tool::Event;
+    use ddc_geom::v2;
+
+    #[test]
+    fn the_line_says_the_slope_before_the_second_click() {
+        let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+        assert!(a.run("str.beam"));
+        a.ed.model_tool_mut().unwrap().opts.z = 3.0;
+        for e in [Event::Move(v2(0.0, 0.0)), Event::Click(v2(0.0, 0.0)), Event::Move(v2(4.0, 0.0))] {
+            a.ed.handle(e);
+        }
+        let level = gather(&mut a, 0.0).hint.expect("the step");
+        a.ed.model_tool_mut().unwrap().opts.z = 4.0;
+        let said = crate::tools::rise::text(&a.ed).expect("a slope");
+        assert_eq!(gather(&mut a, 0.0).hint, Some(format!("{said} \u{b7} {level}")));
+    }
+}

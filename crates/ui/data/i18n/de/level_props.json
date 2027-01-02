@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Gemessen bis {name}, dem Geschoss darüber.",
  "level_props.level.plan_sheet": "Planblatt mit Grundriss anlegen",
  "level_props.level.plan_sheet_tip": "Legt den Grundriss des neuen Geschosses auf ein eigenes Planblatt. Einmal Rückgängig entfernt beides.",
+ "level_props.level.copy": "Alles auf {name} mitkopieren",
  "level_props.sheets.pick": "Mindestens ein Geschoss wählen"
 }

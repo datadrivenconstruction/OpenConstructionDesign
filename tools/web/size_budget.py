@@ -11,6 +11,7 @@ Exit 1 when a checked size is over its budget.
 import gzip
 import json
 import sys
+import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -24,6 +25,15 @@ def packed(raw):
         return len(brotli.compress(raw, quality=11, lgwin=24)), "br"
     except ImportError:
         return len(gzip.compress(raw, 9, mtime=0)), "gz"
+
+
+def tool(codec):
+    """The packer and its version: sizes of two builds compare only when it is the same."""
+    if codec == "gz":
+        return f"gzip -9 (zlib {zlib.ZLIB_RUNTIME_VERSION})"
+    import brotli
+
+    return f"brotli {getattr(brotli, '__version__', None) or getattr(brotli, 'version', 'version unknown')}, quality 11, lgwin 24"
 
 
 def sizes(dist):
@@ -51,6 +61,7 @@ def main():
     path = Path(args[args.index("--budget") + 1]) if "--budget" in args else HERE / "size_budget.json"
     now, codec = sizes(dist)
     print(f"size budget ({codec}): " + json.dumps(now))
+    print(f"packed with {tool(codec)}")
     if "--write" in args:
         path.write_text(json.dumps({k: int(v * 1.05) for k, v in now.items()} | {"codec": codec}, indent=2) + "\n", encoding="utf-8")
         print(f"wrote {path}")

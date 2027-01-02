@@ -26,5 +26,7 @@
  "off_why.in_use": "It is in use",
  "off_why.unsaved": "Save it first",
  "off_why.read_end": "Read the text to the end first",
- "off_why.read_width": "Make the window wider to see the whole text"
+ "off_why.read_width": "Make the window wider to see the whole text",
+ "off_why.no_sheet": "Open a sheet first",
+ "off_why.no_set": "There is no sheet set yet"
 }

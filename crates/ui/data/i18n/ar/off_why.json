@@ -26,5 +26,7 @@
  "off_why.in_use": "قيد الاستخدام",
  "off_why.unsaved": "احفظه أولًا",
  "off_why.read_end": "اقرأ النص حتى نهايته أولًا",
- "off_why.read_width": "وسّع النافذة لرؤية النص كاملًا"
+ "off_why.read_width": "وسّع النافذة لرؤية النص كاملًا",
+ "off_why.no_sheet": "افتح لوحة رسم أولاً",
+ "off_why.no_set": "لا توجد مجموعة لوحات بعد"
 }

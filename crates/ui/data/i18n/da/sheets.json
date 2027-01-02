@@ -7,7 +7,7 @@
  "browser.place": "Placér på ark",
  "sheets.tab": "Ark · {number} {name}",
  "sheets.err.no_number": "Arknummeret er tomt",
- "sheets.err.not_created": "arket blev ikke oprettet",
+ "sheets.err.not_created": "arket blev ikke oprettet. Prøv igen; gentager det sig, så rapportér det fra Hjælp.",
  "sheets.default_set": "Udgivelse",
  "sheets.default_name": "Ark",
  "sheets.print.none": "ingen ark at udskrive",

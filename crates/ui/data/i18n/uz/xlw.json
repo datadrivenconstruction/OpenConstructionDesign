@@ -113,7 +113,7 @@
  "xlw.offer_export": "XLSX jadval ga eksport…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "Eksportdan keyin ish kitobini ochish",
- "xlw.scope_not_extended": "Qo'llandi, lekin yangi qatorlar tanlov doirasiga qo'shilmadi.",
+ "xlw.scope_not_extended": "Qo'llandi, lekin yangi qatorlar tanlov doirasiga qo'shilmadi. Ularni tanlovga qo'shib, qayta eksport qiling.",
  "xlw.new_rows_not_in_book": "{n} ta yangi qator ish kitobiga qo'shilmadi, qayta eksport qiling.",
  "xl.msg.row_already_created_as_x_export_again": "qator {} sifatida allaqachon yaratilgan, qayta eksport qiling",
  "xlw.applied_not_refreshed": "Qo'llandi, lekin ko'rinish yangilanmadi:",

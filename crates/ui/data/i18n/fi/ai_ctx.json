@@ -11,7 +11,7 @@
  "ai.ctx.cat.curtain_wall": "Verhoseinät",
  "ai.ctx.cat.slab": "Laatat",
  "ai.ctx.cat.room": "Huoneet",
- "ai.ctx.cat.mep_run": "MEP-linjat",
+ "ai.ctx.cat.mep_run": "LVIS-reitit",
  "ai.ctx.cat.comp": "Komponentit",
  "ai.ctx.cat.col": "Pilarit",
  "ai.ctx.cat.beam": "Palkit",

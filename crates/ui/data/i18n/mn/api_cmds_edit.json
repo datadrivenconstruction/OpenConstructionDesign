@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "Харуулах нэгжийг тохируулах: метр эсвэл англи (фут-инч)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
+ "api.cmd.list_hidden": "Харагдацад гараар нуусан зүйлсийг жагсаах",
+ "api.cmd.set_view_hidden": "Нэг харагдацад элементүүдийг нуух эсвэл дахин харуулах",
  "api.cmd.set_view_visibility": "Харагдацад ангиллыг харуулах эсвэл нуух",
  "api.cmd.set_view_crop": "Харагдацын тайрах мужийг тохируулах эсвэл арилгах",
  "api.cmd.save_view3d": "Камер, хэв маяг, огтлолын хайрцагтай нэртэй 3D харагдацыг хадгалах эсвэл устгах",
@@ -82,5 +84,7 @@
  "api.cmd.reinforce_members": "Бүх бетон элементийн арматурчлал",
  "api.cmd.size_foundations": "Ачаалал, хөрснөөс хамаарсан багана, ханын доорх суурь",
  "api.cmd.size_members": "Алгасал, ачааллаас баганa, дам нурууны огтлол",
- "api.cmd.verify_values": "AI туслахын бичсэн утгыг шалгасан гэж тэмдэглэх"
+ "api.cmd.verify_values": "AI туслахын бичсэн утгыг шалгасан гэж тэмдэглэх",
+ "api.cmd.list_unused": "Ашиглаагүйг цэвэрлэх: Ханын төрлүүд, Шалны төрлүүд, Хэсгийн төрлүүд, Бүрэлдэхүүний төрлүүд, Бүлүүд, Материалууд",
+ "api.cmd.purge_unused": "Ашиглаагүйг цэвэрлэх"
 }

@@ -1,0 +1,23 @@
+{
+ "sheets.stamp_tpl.open_tip": "Desenhe o carimbo próprio do seu escritório a partir de células e use-o nas pranchas em vez do carimbo do perfil",
+ "sheets.stamp_tpl.src.field": "Valor do projeto ou da prancha",
+ "sheets.stamp_tpl.scope.drawing_set": "Pranchas do conjunto de desenhos",
+ "sheets.stamp_tpl.scope.all": "Todas as pranchas",
+ "sheets.stamp_tpl.profile_tip": "As pranchas escolhidas voltam a desenhar o carimbo {std}",
+ "sheets.stamp_tpl.delete_tip": "Remove o modelo guardado; as suas pranchas voltam a desenhar o carimbo do perfil",
+ "sheets.stamp_tpl.save_tip": "Mantém o modelo no ficheiro do projeto; as pranchas não mudam",
+ "sheets.stamp_tpl.used": "\"{name}\" é desenhado em {n} pranchas",
+ "sheets.stamp_tpl.deleted": "Modelo \"{name}\" eliminado; {n} pranchas desenham o carimbo do perfil",
+ "sheets.stamp_tpl.cap.sheet": "Prancha",
+ "sheets.stamp_tpl.field.title": "Título da prancha",
+ "sheets.stamp_tpl.field.sheet": "N.º da prancha no conjunto",
+ "sheets.stamp_tpl.field.sheets": "Pranchas no conjunto",
+ "sheets.stamp_tpl.field.identification": "N.º da prancha",
+ "sheets.stamp_tpl.ph.sheet": "Prancha",
+ "sheets.stamp_tpl.ph.sheets": "Pranchas",
+ "sheets.stamp_tpl.ph.identification": "N.º da prancha",
+ "sheets.stamp_tpl.err.fit": "Prancha {sheet}: o carimbo tem {w} × {h} mm, o quadro de {paper} comporta no máximo {fw} × {fh} mm",
+ "sheets.stamp_tpl.err.no_set": "O conjunto de pranchas \"{got}\" não existe; permitidos: {want}",
+ "sheets.stamp_tpl.err.no_sheets": "Não há pranchas onde o usar: {got}",
+ "sheets.stamp_tpl.err.nothing_asked": "Nada pedido: indique um modelo a guardar, eliminar, ou pranchas onde o usar"
+}

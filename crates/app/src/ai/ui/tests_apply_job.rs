@@ -14,8 +14,19 @@ fn walls(a: &EditorApp) -> i64 {
 
 /// An app whose model holds one undo step, and a card that adds one wall; Apply is clicked.
 fn asked() -> EditorApp {
+    let mut a = waiting(|_| ());
+    with(|st| {
+        st.apply_away_from = Some(1);
+        st.run(&mut a, Action::Apply);
+    });
+    a
+}
+
+/// The app of [`asked`] with the card waiting; `before` runs on the model first.
+fn waiting(before: fn(&mut EditorApp)) -> EditorApp {
     let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
     a.ed.run_op(OpFn(Arc::new(|m: &mut Model| m.add_level("kept", 30.0).map(|_| ())))).unwrap();
+    before(&mut a);
     use ddc_ai::fake::Script;
     let wall = serde_json::json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 0], "b": [5, 0]}]});
     let provider = ddc_ai::fake::ScriptedProvider::new(vec![
@@ -51,11 +62,7 @@ fn asked() -> EditorApp {
     assert!(s.can_apply(), "{:?}", s.plan().map(|p| &p.issues));
     let rev = s.plan_rev();
     with_session(|x| *x = Some(s));
-    with(|st| {
-        st.shown_rev = rev;
-        st.apply_away_from = Some(1);
-        st.run(&mut a, Action::Apply);
-    });
+    with(|st| st.shown_rev = rev);
     a
 }
 
@@ -253,4 +260,36 @@ fn a_cancelled_apply_leaves_the_model_as_it_was_and_no_undo_step() {
     assert_eq!((a.ed.model.op_top().unwrap(), a.ed.undo_len()), (top, steps));
     assert_eq!(a.ed.model.content_hash().unwrap(), before);
     assert_eq!(a.ed.status.as_deref(), Some(crate::tr("job.cancelled", &[]).as_str()));
+}
+
+/// An Apply by the ask level goes on with the project's list of tool runs, inline and on a
+/// worker; the person's own Apply ends it.
+#[test]
+fn an_apply_by_the_ask_level_is_listed_with_the_tool_runs() {
+    use ddc_model::tool_steps::{ToolSteps, ToolWork};
+    let listed = |a: &mut EditorApp| {
+        let work = ToolWork::begin(&a.ed.model).unwrap();
+        a.ed.run_op(OpFn(Arc::new(|m: &mut Model| m.add_level("tool", 33.0).map(|_| ())))).unwrap();
+        work.end(&a.ed.model, true).unwrap();
+        assert!(!ToolSteps::of(&a.ed.model).unwrap().is_empty());
+    };
+    for (pressed, away) in [(false, None), (false, Some(1)), (true, None), (true, Some(1))] {
+        let mut a = waiting(listed);
+        with(|st| {
+            st.apply_away_from = away;
+            if pressed {
+                st.run(&mut a, Action::Apply);
+            } else {
+                st.ask_user = crate::ai::ask_level::AskLevel::JustDo;
+                let rev = st.shown_rev;
+                st.auto_apply(&mut a, rev + 1, rev);
+            }
+        });
+        frames(&mut a);
+        assert_eq!(end_session(), None);
+        assert_eq!(walls(&a), 1, "pressed {pressed}, away {away:?}");
+        let steps = ToolSteps::of(&a.ed.model).unwrap();
+        let made = steps.counts().get("wall").copied();
+        assert_eq!((steps.is_empty(), made), (pressed, (!pressed).then_some((0, 1))), "away {away:?}");
+    }
 }

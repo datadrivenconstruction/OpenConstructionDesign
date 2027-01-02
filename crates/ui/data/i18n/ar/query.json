@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "لا يمكن تغيير الحقل “{key}” في العناصر المحددة",
+ "query.err.cannot_change": "لا يمكن تغيير الحقل “{key}” في العناصر المحددة. اختر حقلاً آخر.",
  "query.err.div0": "القسمة على صفر",
  "query.err.empty_cond": "شرط فارغ",
  "query.err.expect_assign": "متوقع “الحقل=القيمة”",
@@ -37,9 +37,9 @@
  "query.pal.query": "استعلام",
  "query.pal.plan": "مخطط",
  "query.pal.level": "مستوى",
- "query.pal.view": "عرض",
+ "query.pal.view": "منظر",
  "query.pal.save_filter": "حفظ الاستعلام كمرشح للمشروع",
- "query.pal.head": "العناصر والعروض والمرشحات",
+ "query.pal.head": "العناصر والمناظر والمرشحات",
  "query.bulk.tip": "Enter: تطبيق على كل المحدد (خطوة تراجع واحدة)",
  "query.bulk.name": "الاسم",
  "query.bulk.number": "الرقم",
@@ -100,5 +100,6 @@
   "few": "# غرف",
   "many": "# غرفة",
   "other": "# غرفة"
- }
+ },
+ "query.err.no_material": "لا توجد مادة باسم «{name}»: أعيدت تسميتها أو حُذفت."
 }

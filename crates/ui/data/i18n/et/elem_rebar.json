@@ -2,7 +2,7 @@
  "elem.no.rebar_host": "Armatuur järgib oma peremeest: liiguta või kopeeri selle asemel peremeest",
  "elem.no.axis_host": "Analüütiline telg järgib oma elemendi peremeest: muuda peremeest või nihuta otsi paneelis",
  "elem.axis.nothing_to_delete": "See telg juba järgib oma peremeest, kustutada pole midagi",
- "elem.axis.no_adjust": "Seda elementi ei saa korrigeerida",
+ "elem.axis.no_adjust": "Seda elementi ei saa korrigeerida. Valige teine element.",
  "elem.axis.adjust": "Telje korrigeerimine",
  "elem.axis.state": "Olek",
  "elem.axis.adjusted": "Korrigeeritud",

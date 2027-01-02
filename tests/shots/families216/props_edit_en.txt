@@ -1,0 +1,89 @@
+# Sizes of a type changed in the properties (language: en).
+# "# see" before a picture: a text the picture has to show; a test checks it.
+size 1400x1700
+lang en
+sample-demo house
+panel-demo fill
+panel-demo width props 420
+frames 8
+
+# Two outer walls: the layers with their thickness, how many elements change, what stays in place.
+panel-demo select walls
+# see LAYERS OF THE TYPE
+# see Only these 2
+# see The middle of the core stays in place.
+shot 1_walls.png
+
+# Brick 175 -> 200 for the whole type: the new name is offered, "Undo" stands in the message.
+press 3 · Thickness >
+key ctrl+a
+type 200
+key enter
+# see Rename to Outer wall 390
+shot 2_all_changed.png
+press Rename to Outer wall 390
+
+# Too thick: the typed text stays in its field, below it the reason and the largest value.
+press 3 · Thickness >
+key ctrl+a
+type 9000
+key enter
+# see 3 · Thickness: At most
+shot 3_refused.png
+
+# Only the two selected walls: they get a type of their own, the other walls keep theirs.
+press Only these 2
+press 3 · Thickness >
+key ctrl+a
+type 240
+key enter
+# see Outer wall 430
+shot 4_only_selected.png
+
+# One of these two is pinned: the question stands under the layers, nothing has changed yet.
+panel-demo pin
+press 3 · Thickness >
+key ctrl+a
+type 200
+key enter
+# see Pinned elements of this type: 1
+shot 5_pinned_question.png
+press Change them too
+
+# A floor: the same section, the top stays in place.
+panel-demo select slab
+# see The top stays in place.
+# see 1 · Thickness
+shot 6_floor.png
+
+# Two boards of one family: their own value differs, a sum adds to each of them.
+panel-demo select boards
+# see <varies>
+shot 7_several.png
+press Lift >
+key ctrl+a
+type +100
+key enter
+
+# A family: only this one of two boards becomes 900 wide.
+panel-demo select board
+press Only this one
+press Width >
+key ctrl+a
+type 900
+key enter
+# see All 1 of this type
+shot 8_family.png
+
+# A click on the family in the browser marks all its elements, of both types now, in 3D too.
+panel-demo select none
+panel-demo width browser 340
+panel-demo find board
+run view.3d
+wait 3
+press Board
+# see Board: elements 2
+shot 9_family_marked.png
+press Zoom to them
+wait 30
+shot 10_family_zoomed.png

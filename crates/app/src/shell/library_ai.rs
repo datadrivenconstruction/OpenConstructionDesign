@@ -4,6 +4,7 @@
 //! leads to it, the running request, and the made family before it is saved. The drawing side
 //! only writes down what was asked (`Act`); `after` does it with the program at hand.
 
+use crate::fault::Said as _;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -668,7 +669,7 @@ fn params(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut State, made: &mu
         let shown: Vec<&str> = names.iter().map(String::as_str).collect();
         let mut at = names.iter().position(|n| Some(n) == made.ty.as_ref()).unwrap_or(0);
         kit::elided_weak(ui, &cat.t("type_dialog.library.types"));
-        if widgets::field::dropdown(ui, th, "c.lib.ai.type", &mut at, &shown, Some(full)).changed() {
+        if ddc_ui::widgets::field::in_row_named(&cat.t("type_dialog.library.types"), || widgets::field::dropdown(ui, th, "c.lib.ai.type", &mut at, &shown, Some(full))).changed() {
             match Made::of(made.text(), Some(&names[at])) {
                 Ok(m) => *made = m,
                 Err(e) => s.note = Some(Note::Error(e)),
@@ -783,7 +784,7 @@ fn keep_card(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut State) {
                 (k.error, k.own) = (None, false);
             }
             let w = ui.available_width();
-            widgets::field::dropdown(ui, th, "c.lib.ai.category", &mut k.category, &names, Some(w));
+            ddc_ui::widgets::field::in_row_named(&cat.t("draw_quality.styles.category"), || widgets::field::dropdown(ui, th, "c.lib.ai.category", &mut k.category, &names, Some(w)));
         });
         match &k.error {
             Some(e) => widgets::wrapped_label(ui, e, th.font(Role::Small), sem.danger, 2),
@@ -1026,7 +1027,7 @@ fn make(app: &mut EditorApp, lib: &Library, want: Want) {
             s.note = None;
             s.job = Some((j, want));
         }
-        Err(e) => s.note = Some(Note::Error(e.to_string())),
+        Err(e) => s.note = Some(Note::Error(e.in_words())),
     });
 }
 
@@ -1087,7 +1088,7 @@ fn save(app: &mut EditorApp, lib: &mut Library, replace: bool) {
 
 /// The list goes to the person's own families with `name` picked.
 fn shown_in_library(lib: &mut Library, name: &str) {
-    lib.source = Source::User;
+    lib.open_source(Source::User);
     lib.category = None;
     lib.query.clear();
     lib.pick = Some(name.to_string());
@@ -1113,11 +1114,14 @@ fn own_file(e: &Entry) -> Result<(std::path::PathBuf, &std::path::Path), String>
 
 fn rename(app: &mut EditorApp, lib: &mut Library, e: &Entry, to: &str) {
     let done = make_family::clean_name(to).ok_or_else(|| app.sh.cat.t("library_ai.name_needed")).and_then(|to| {
-        let text = make_family::named(&e.def, &to, None)?;
+        let (dir, path) = own_file(e)?;
+        // in the browser another tab may have changed the text since it was listed
+        crate::web_library::refresh(&dir);
+        let now = complib::user_families(&dir).0.into_iter().find(|f| f.0.name == e.fam.name);
+        let text = make_family::named(now.as_ref().map_or(&*e.def, |f| &f.1), &to, None)?;
         if let Some(why) = taken(app, &to, &text) {
             return Err(why);
         }
-        let (dir, path) = own_file(e)?;
         if to.to_lowercase() != e.fam.name.to_lowercase() && complib::in_user_dir(&dir, &to) {
             return Err(app.sh.cat.tf("library_ai.taken_own", &[("name", &to)]));
         }
@@ -1162,7 +1166,7 @@ pub(super) fn demo(cat: &Catalog, lib: &mut Library, word: &str) {
     if !DEMO.contains(&word) {
         return;
     }
-    lib.source = Source::Builtin;
+    lib.open_source(Source::Builtin);
     lib.category = Some(Category::Door.name().to_string());
     with(|s| {
         s.shown_as = Some(word != "ai-none");

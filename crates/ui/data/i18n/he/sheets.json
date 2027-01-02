@@ -7,7 +7,7 @@
  "browser.place": "מקם על גיליון",
  "sheets.tab": "גיליון · {number} {name}",
  "sheets.err.no_number": "מספר הגיליון ריק",
- "sheets.err.not_created": "הגיליון לא נוצר",
+ "sheets.err.not_created": "הגיליון לא נוצר. נסו שוב; אם זה חוזר, דווחו מתוך העזרה.",
  "sheets.default_set": "הנפקה",
  "sheets.default_name": "גיליון",
  "sheets.print.none": "אין גיליונות להדפסה",

@@ -10,7 +10,7 @@
  "ai.kept.discard_tip": "Sposta la bozza nella cartella _archive accanto al progetto. Nulla viene eliminato.",
  "ai.kept.discarded": "La bozza conservata è stata spostata nella cartella _archive accanto al progetto.",
  "ai.kept.merge_opened": "La bozza conservata è aperta nella finestra di unione: controllala lì e applicala in un solo passaggio annullabile.",
- "ai.kept.not_applied": "Non è stata applicata prima della chiusura del progetto.",
+ "ai.kept.not_applied": "Non è stata applicata prima della chiusura del progetto. Chiedere di nuovo.",
  "ai.kept.request": "Richiesta: {text}",
  "ai.kept.stopped": "Il suo turno si è fermato a {what}.",
  "ai.kept.title": "Con il progetto è stata conservata una bozza di una sessione precedente: {items} oggetti, {elements} modifiche. {why}",

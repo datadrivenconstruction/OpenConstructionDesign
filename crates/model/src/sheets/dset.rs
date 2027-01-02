@@ -26,15 +26,29 @@ pub const DSET_CONTENT: &str = "dset_content";
 /// that names none makes the same set.
 pub const DSET_SCOPE: &str = "dset_scope";
 /// Set on a copy of a generated sheet: it draws as its source, and a later run leaves it alone.
-pub(crate) const DSET_COPY: &str = "dset_copy";
+pub const DSET_COPY: &str = "dset_copy";
 /// Token in a schedule key, replaced by the id of the drawing set's sheet set.
 pub const DSET_SET: &str = "{set}";
+
+/// Sheet field marking that the run records what it placed on the sheet, and the prefix of the
+/// records: `dset_at:<viewport>` holds the centre the run gave it.
+const DSET_AT: &str = "dset_at";
+/// The same for schedules: `dset_tab:<place>` holds the corner the run gave a table.
+const DSET_TAB: &str = "dset_tab";
+
+/// The sheet field recording the line a run gave the section or elevation `s`, and its value: a
+/// view that no longer matches its record was moved by hand.
+pub fn dset_line(s: &SectionSpec) -> (String, String) {
+    (format!("dset_line:{:?}:{}", s.kind, s.name), format!("{:?}", (s.a, s.b, s.depth, s.far_clip, &s.steps)))
+}
 
 /// What a generated viewport shows: a level plan or the n-th view of `DsetPlan::views`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum DsetRef {
     Plan { level: i64, cut: f64 },
     Def(usize),
+    /// The n-th 3D view of `DsetPlan::views3d`.
+    View3d(usize),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -79,6 +93,8 @@ pub struct DsetSheet {
 pub struct DsetPlan {
     pub set_name: String,
     pub views: Vec<SectionSpec>,
+    /// 3D views to ensure, matched by name: one already there keeps its camera and style.
+    pub views3d: Vec<View3dSpec>,
     pub sheets: Vec<DsetSheet>,
     /// Tags the set moves clear of the sheet's texts and marks, by host.
     pub tags: Vec<TagSpec>,
@@ -102,6 +118,8 @@ pub struct DsetApplied {
     pub views: Vec<i64>,
     /// Sheets of an earlier run the plan no longer has.
     pub removed: usize,
+    /// Views, viewports and drawings placed by hand that the run left as they were.
+    pub kept: usize,
 }
 
 impl Model {
@@ -159,10 +177,12 @@ impl Model {
 fn apply(m: &mut Model, p: &DsetPlan) -> Result<DsetApplied, Error> {
     let mut out = DsetApplied::default();
     let have = m.view_defs()?;
+    let mut made = vec![];
     for spec in &p.views {
         let found = have
             .iter()
             .find(|(_, s)| s.kind == spec.kind && s.name == spec.name);
+        made.push(found.is_none_or(|(_, s)| s != spec));
         let id = match found {
             Some((id, s)) => {
                 if s != spec {
@@ -174,11 +194,34 @@ fn apply(m: &mut Model, p: &DsetPlan) -> Result<DsetApplied, Error> {
         };
         out.views.push(id);
     }
+    let mut views3d = vec![];
+    for spec in &p.views3d {
+        let found = m.view3ds()?.into_iter().find(|(_, s)| s.name == spec.name);
+        views3d.push(match found {
+            Some((id, mut s)) => {
+                // what it leaves out follows the model; how it is turned stays the person's
+                if (&s.hidden, &s.categories) != (&spec.hidden, &spec.categories) {
+                    (s.hidden, s.categories) = (spec.hidden.clone(), spec.categories.clone());
+                    m.update_view3d(id, &s)?;
+                }
+                id
+            }
+            None => m.add_view3d(spec)?,
+        });
+    }
     let old: Vec<(i64, SheetDef)> = m
         .sheets()?
         .into_iter()
         .filter(|(_, s)| s.fields.contains_key(DSET_FIELD) && !s.fields.contains_key(DSET_COPY))
         .collect();
+    // numbers of sheets the run leaves alone (added by hand, copies): a set sheet steps past them
+    let mut taken: BTreeSet<String> = m
+        .sheets()?
+        .into_iter()
+        .filter(|(id, _)| !old.iter().any(|o| o.0 == *id))
+        .map(|(_, s)| s.number)
+        .collect();
+    let planned: BTreeSet<&str> = p.sheets.iter().map(|s| s.def.number.as_str()).collect();
     // numbers may move between sheets of the set: park them first
     for (id, s) in &old {
         let mut t = s.clone();
@@ -188,6 +231,12 @@ fn apply(m: &mut Model, p: &DsetPlan) -> Result<DsetApplied, Error> {
     for sh in &p.sheets {
         let mut def = sh.def.clone();
         def.fields.insert(DSET_FIELD.into(), sh.key.clone());
+        if taken.contains(&def.number) {
+            while taken.contains(&def.number) || planned.contains(def.number.as_str()) {
+                def.number = crate::increment_number(&def.number);
+            }
+            taken.insert(def.number.clone());
+        }
         let prev = old
             .iter()
             .find(|(id, s)| s.fields.get(DSET_FIELD) == Some(&sh.key) && !out.sheets.contains(id));
@@ -222,36 +271,23 @@ fn apply(m: &mut Model, p: &DsetPlan) -> Result<DsetApplied, Error> {
         None => m.add_sheet_set(&p.set_name, &out.sheets)?,
     };
     for (sh, &id) in p.sheets.iter().zip(&out.sheets) {
-        place_views(m, id, sh, &out.views, None)?;
-        let key_of = |s: &DsetSchedule| said_levels(&s.key.replace(DSET_SET, &out.set.to_string()));
-        let mut have = vec![];
-        for (sid, p) in m.schedule_places(id)? {
-            let max_h = m.schedule_split(sid)?.max_h;
-            have.push((sid, p.schedule, p.pos, max_h));
-        }
-        // placed again they would get new ids, and a set already as asked would read as changed
-        let want = sh.schedules.iter().map(|s| (key_of(s), s.pos, s.max_h));
-        if have.iter().map(|h| (h.1.clone(), h.2, h.3)).eq(want) {
-            continue;
-        }
-        for h in &have {
-            m.delete_schedule_place(h.0)?;
-        }
-        for s in &sh.schedules {
-            let key = key_of(s);
-            let pid = m.add_schedule_place(&SchedulePlace {
-                sheet: id,
-                schedule: key,
-                pos: s.pos,
-            })?;
-            if s.max_h > 0.0 {
-                let split = ScheduleSplit {
-                    max_h: s.max_h,
-                    gap: DEFAULT_COLUMN_GAP,
-                };
-                m.set_schedule_split(pid, split)?;
+        out.kept += place_views(m, id, sh, &out.views, &views3d, None)?;
+        let mut def = m.sheet(id)?;
+        let mut changed = false;
+        for v in &sh.viewports {
+            let DsetRef::Def(i) = v.view else { continue };
+            let Some(spec) = p.views.get(i) else { continue };
+            let (key, line) = dset_line(spec);
+            if made[i] {
+                changed |= def.fields.insert(key, line.clone()) != Some(line);
+            } else if def.fields.get(&key).is_some_and(|r| *r != line) {
+                out.kept += 1;
             }
         }
+        if changed {
+            m.update_sheet(id, &def)?;
+        }
+        out.kept += place_schedules(m, id, sh, out.set)?;
     }
     // the set reads in plan order after any sheet drawn by hand
     let mut order: Vec<i64> = m
@@ -591,14 +627,102 @@ fn axis_lines(lines: &[(f64, f64)]) -> Vec<f64> {
     out
 }
 
-/// Viewports of an earlier run are updated in order (their ids stay); extras go, new ones add.
-/// A dependent view placed by hand is not one of them: it keeps its place and region.
-fn place_views(m: &mut Model, id: i64, sh: &DsetSheet, views: &[i64], extra: Option<ViewportDef>) -> Result<(), Error> {
-    let mut old = vec![];
-    for v in m.viewports(id)? {
-        if m.viewport_dependent(v.0)?.is_none() {
-            old.push(v);
+/// A position as a record holds it.
+fn at(c: (f64, f64)) -> String {
+    format!("{:?} {:?}", c.0, c.1)
+}
+
+/// The schedules of set sheet `id`: placed as planned, but a table moved by hand keeps its place
+/// and one added by hand is left alone. Returns how many the hand kept.
+fn place_schedules(m: &mut Model, id: i64, sh: &DsetSheet, set: i64) -> Result<usize, Error> {
+    let mut sheet = m.sheet(id)?;
+    let before = sheet.fields.clone();
+    // a sheet of an earlier version has no records: all its tables are the run's
+    let recorded = before.contains_key(DSET_TAB);
+    let record_of = |pid: i64| format!("{DSET_TAB}:{pid}");
+    // the parts of one table differ in their rows only
+    let table = |k: &str| k.split('@').next().unwrap_or(k).to_string();
+    let (mut mine, mut kept) = (vec![], 0);
+    for (pid, p) in m.schedule_places(id)? {
+        let ran = before.get(&record_of(pid)).is_some_and(|r| r.split('|').nth(1) == Some(table(&p.schedule).as_str()));
+        if recorded && !ran {
+            kept += 1;
+            continue;
         }
+        let max_h = m.schedule_split(pid)?.max_h;
+        mine.push((pid, p.schedule, p.pos, max_h));
+    }
+    let moved: Vec<(&str, (f64, f64))> = mine
+        .iter()
+        .filter_map(|h| before.get(&record_of(h.0)).filter(|r| r.split('|').next() != Some(at(h.2).as_str())).map(|r| (r.as_str(), h.2)))
+        .collect();
+    let mut want = vec![];
+    let mut parts: BTreeMap<String, usize> = BTreeMap::new();
+    for s in &sh.schedules {
+        let key = said_levels(&s.key.replace(DSET_SET, &set.to_string()));
+        // a split table has several parts: each keeps its own place
+        let n = parts.entry(table(&key)).or_insert(0);
+        let part = format!("|{}|{n}", table(&key));
+        *n += 1;
+        let (pos, record) = match moved.iter().find(|x| x.0.ends_with(&part)) {
+            Some(&(record, pos)) => {
+                kept += 1;
+                (pos, record.to_string())
+            }
+            None => (s.pos, format!("{}{part}", at(s.pos))),
+        };
+        want.push((key, pos, s.max_h, record));
+    }
+    // placed again they would get new ids, and a set already as asked would read as changed
+    let same = mine.iter().map(|h| (&h.1, h.2, h.3)).eq(want.iter().map(|w| (&w.0, w.1, w.2)));
+    let mut ids: Vec<i64> = mine.iter().map(|h| h.0).collect();
+    if !same {
+        for pid in ids.drain(..) {
+            m.delete_schedule_place(pid)?;
+        }
+        for (key, pos, max_h, _) in &want {
+            let pid = m.add_schedule_place(&SchedulePlace { sheet: id, schedule: key.clone(), pos: *pos })?;
+            if *max_h > 0.0 {
+                m.set_schedule_split(pid, ScheduleSplit { max_h: *max_h, gap: DEFAULT_COLUMN_GAP })?;
+            }
+            ids.push(pid);
+        }
+    }
+    for h in &mine {
+        sheet.fields.remove(&record_of(h.0));
+    }
+    sheet.fields.insert(DSET_TAB.into(), "1".into());
+    for (pid, w) in ids.iter().zip(want) {
+        sheet.fields.insert(record_of(*pid), w.3);
+    }
+    if sheet.fields != before {
+        m.update_sheet(id, &sheet)?;
+    }
+    Ok(kept)
+}
+
+/// Viewports of an earlier run are updated in order (their ids stay); extras go, new ones add.
+/// A dependent view placed by hand is not one of them: it keeps its place and region. Neither
+/// is a viewport the run did not record ([`DSET_AT`]), and a place, scale or crop given by hand
+/// stays while it shows the same view. Returns how many the hand kept.
+fn place_views(m: &mut Model, id: i64, sh: &DsetSheet, views: &[i64], views3d: &[i64], extra: Option<ViewportDef>) -> Result<usize, Error> {
+    let mut sheet = m.sheet(id)?;
+    let before = sheet.fields.clone();
+    // a sheet of an earlier version has no records: all its viewports are the run's
+    let recorded = before.contains_key(DSET_AT);
+    let key_of = |vid: i64| format!("{DSET_AT}:{vid}");
+    let mut old = vec![];
+    let mut kept = 0;
+    for v in m.viewports(id)? {
+        if m.viewport_dependent(v.0)?.is_some() {
+            continue;
+        }
+        let ran = before.get(&key_of(v.0)).is_some_and(|r| r.split('|').nth(1) == Some(format!("{:?}", v.1.view).as_str()));
+        if recorded && !ran {
+            kept += 1;
+            continue;
+        }
+        old.push(v);
     }
     let mut defs: Vec<ViewportDef> = vec![];
     for v in &sh.viewports {
@@ -608,6 +732,11 @@ fn place_views(m: &mut Model, id: i64, sh: &DsetSheet, views: &[i64], extra: Opt
                 *views
                     .get(i)
                     .ok_or_else(|| Error::Invalid(format!("drawing set: no view {i}")))?,
+            ),
+            DsetRef::View3d(i) => ViewRef::View3d(
+                *views3d
+                    .get(i)
+                    .ok_or_else(|| Error::Invalid(format!("drawing set: no 3D view {i}")))?,
             ),
         };
         defs.push(ViewportDef {
@@ -620,19 +749,51 @@ fn place_views(m: &mut Model, id: i64, sh: &DsetSheet, views: &[i64], extra: Opt
         });
     }
     defs.extend(extra.map(|e| ViewportDef { sheet: id, ..e }));
+    sheet.fields.insert(DSET_AT.into(), "1".into());
     for (k, def) in defs.iter().enumerate() {
-        match old.get(k) {
-            Some((_, d)) if d == def => {}
-            Some((vid, _)) => m.update_viewport(*vid, def)?,
-            None => {
-                m.add_viewport(def)?;
+        let mut def = def.clone();
+        // what the run gave: place, view, scale, crop
+        let mut said = [at(def.center), format!("{:?}", def.view), format!("{:?}", def.scale), format!("{:?}", def.crop)];
+        let vid = match old.get(k) {
+            Some((vid, d)) => {
+                if let Some(r) = before.get(&key_of(*vid)).filter(|_| d.view == def.view) {
+                    let was: Vec<&str> = r.split('|').collect();
+                    // differs from what the run gave: given by hand
+                    let hand = |i: usize, now: String| was.get(i).filter(|w| **w != now).map(|w| w.to_string());
+                    let (place, scale, crop) = (hand(0, at(d.center)), hand(2, format!("{:?}", d.scale)), hand(3, format!("{:?}", d.crop)));
+                    if place.is_some() || scale.is_some() || crop.is_some() {
+                        kept += 1;
+                    }
+                    if let Some(w) = place {
+                        def.center = d.center;
+                        said[0] = w;
+                    }
+                    if let Some(w) = scale {
+                        def.scale = d.scale;
+                        said[2] = w;
+                    }
+                    if let Some(w) = crop {
+                        def.crop = d.crop;
+                        said[3] = w;
+                    }
+                }
+                if *d != def {
+                    m.update_viewport(*vid, &def)?;
+                }
+                *vid
             }
-        }
+            None => m.add_viewport(&def)?,
+        };
+        sheet.fields.insert(key_of(vid), said.join("|"));
     }
     for (vid, _) in old.iter().skip(defs.len()) {
         m.delete_viewport(*vid)?;
+        sheet.fields.remove(&key_of(*vid));
     }
-    Ok(())
+    if sheet.fields != before {
+        m.update_sheet(id, &sheet)?;
+    }
+    Ok(kept)
 }
 
 /// Sheet field holding the key of the elements an assembly sheet was made for.
@@ -736,7 +897,7 @@ fn apply_assembly(
         }
         None => None,
     };
-    place_views(m, id, sh, &ids, extra)?;
+    place_views(m, id, sh, &ids, &[], extra)?;
     for (sid, _) in m.schedule_places(id)? {
         m.delete_schedule_place(sid)?;
     }

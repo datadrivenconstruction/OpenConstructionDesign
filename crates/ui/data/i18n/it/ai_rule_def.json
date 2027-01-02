@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "L’apertura è di {0} mm, il suo tipo di {1} mm",
  "ai.check.more": "altri {0} rilievi di questa regola non sono elencati",
  "ai.check.integrity": "Dati danneggiati in {0}: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "Movimento non verificato: {a}; la formula non limita la corsa",
  "ai.check.motion_blocked": "Movimento bloccato: {a} × {b}",
  "ai.check.room_above_storey": "Il locale è alto {0} m in un piano di {1} m",
+ "ai.check.stair_headroom_blocked": "{0} copre la scala senza apertura: l’altezza libera non è sufficiente",
  "ai.check.stair_no_arrival": "La scala arriva senza solaio: il più vicino è a {0} m",
  "ai.check.wall_in_opening": "Un muro termina dentro {0}",
  "ai.check.grid_clear": "L’asse {0} non passa per alcun muro o pilastro",

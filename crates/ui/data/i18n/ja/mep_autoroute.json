@@ -21,6 +21,7 @@
  "mep.circuit.overload": "過負荷: {breaker} A のブレーカーに {current} A",
  "mep.circuit.drop": "電圧降下 {pct} % (上限 {max} %)、comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} が分電盤に接続されていません",
+ "mep.circuit.crowded": "この回路の電線管またはラックが詰まりすぎです：ケーブル {cables} 本が {pct} % を占めています。大きいサイズを選ぶか、配線を計画し直してください。",
  "mep.circuit.shared": "{circuits} 回路が経路を共用しています。ケーブルの許容電流は {amps} A で、遮断器の {breaker} A を下回ります。{section} mm² なら足ります。前提：この回路はブレーカ定格電流、隣接回路は各設計電流。",
  "mep.circuit.shared_count": "{circuits} 回路が経路を共用しています。ケーブルの許容電流は {amps} A で、遮断器の {breaker} A を下回ります。{section} mm² なら足ります。",
  "mep.circuit.shared_none": "{circuits} 回路が経路を共用しています。一覧のどのケーブルも遮断器 {breaker} A に耐えることを確認できません。経路を分けてください。前提：この回路はブレーカ定格電流、隣接回路は各設計電流。",

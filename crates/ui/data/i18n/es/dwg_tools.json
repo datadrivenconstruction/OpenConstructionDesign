@@ -55,7 +55,7 @@
  "dwg_add.scale": "Escala",
  "dwg_add.scale_tip": "Escala del dibujo: un texto nuevo mide 2,5 mm de altura en papel a esta escala, salvo que la capa ya tenga textos",
  "dwg_add.add_text": "Añadir texto en el punto",
- "dwg_add.radius": "Radio, m",
+ "dwg_add.radius": "Radio",
  "dwg_add.radius_hint": "clic",
  "dwg_add.radius_tip": "Radio introducido: un clic en el centro crea el círculo. Vacío: haga clic en el centro y luego en un punto de la circunferencia",
  "dwg_add.add_circle": "Añadir círculo en el punto",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "Texto añadido en la capa {layer}",
  "dwg_add.st.circle_added": "Círculo añadido en la capa {layer}",
  "dwg_add.st.arc_added": "Arco añadido en la capa {layer}",
- "dwg_add.length": "Longitud, m",
+ "dwg_add.length": "Longitud",
  "dwg_add.length_hint": "clic",
  "dwg_add.length_tip": "Longitud escrita: cada clic fija la dirección y el siguiente punto queda exactamente a esa distancia del anterior. Vacío: el punto queda donde hace clic"
 }

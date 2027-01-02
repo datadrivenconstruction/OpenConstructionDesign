@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "Le aplici sau le renunți?",
  "draw_quality.halftone": "Semitonuri {category}",
  "draw_quality.styles.name": "Stiluri de linie",
- "draw_quality.styles.other_level": "Modificări nesalvate ale stilurilor de la nivelul {level}: aplică-le sau revino-le pentru a edita acest nivel."
+ "draw_quality.styles.other_level": "Modificări nesalvate ale stilurilor de la nivelul {level}: aplică-le sau revino-le pentru a edita acest nivel.",
+ "draw_quality.range.other_level": "Domeniul de vedere nesalvat al nivelului {level}: aplicați-l sau anulați-l pentru a edita acest nivel."
 }

@@ -185,5 +185,7 @@
  "sch.group_fold": "Zwiń grupę",
  "sch.group_unfold": "Rozwiń grupę",
  "sch.partial_tip": "Suma częściowa: tylko {n} z {m} wierszy ma wartość. Bez wartości: {rows}",
- "sch.partial_total": "{total} ({n} z {m})"
+ "sch.partial_total": "{total} ({n} z {m})",
+ "sch.f.empty_zero": "Policzone jako zero, brak wartości w: {cols}",
+ "sch.f.empty_note": "Komórki liczące pustą wartość jako zero: {n}"
 }

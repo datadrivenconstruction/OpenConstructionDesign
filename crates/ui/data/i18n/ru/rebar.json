@@ -57,7 +57,7 @@
  "rebar.host.wall": "Стена",
  "rebar.host.slab": "Перекрытие",
  "rebar.host.footing": "Фундамент",
- "rebar.host.raft": "Плитный фундамент",
+ "rebar.host.raft": "Фундаментная плита",
  "rebar.host.strip_footing": "Ленточный фундамент",
  "rebar.host.pile": "Свая",
  "rebar.host.brace": "Связь",

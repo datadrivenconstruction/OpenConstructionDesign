@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Доступ AI-агентів",
+ "cmd.ai.mcp_settings": "Підключити ШІ-агента",
  "mcp.bar.agent": "AI-агент {name} · пакетів: {n}",
  "mcp.bar.auto": "Застосовувати в чернетках без запиту",
  "mcp.bar.confirm": "Запитувати також у чернетках",
@@ -25,11 +25,12 @@
  "mcp.set.state_off": "Вимкнено",
  "mcp.set.state_on": "Слухає на {addr}",
  "mcp.set.state_starting": "Запускається",
- "mcp.set.title": "Доступ AI-агентів",
+ "mcp.set.title": "Підключити ШІ-агента",
  "mcp.set.token": "Токен",
  "mcp.set.token_off": "Увімкніть, щоб отримати токен",
  "mcp.set.status": "Стан",
  "mcp.set.access": "Доступ",
  "mcp.set.config": "Конфігурація",
- "mcp.set.policy": "Застосування"
+ "mcp.set.policy": "Застосування",
+ "start.connect_sub": "Ваш ШІ-клієнт готує чернетки в цій моделі"
 }

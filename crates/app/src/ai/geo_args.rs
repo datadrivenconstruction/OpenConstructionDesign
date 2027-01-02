@@ -7,6 +7,7 @@
 //! names, and a value it cannot read unambiguously is left untouched for the strict error.
 //! Units stay explicit: a bare number is taken only with the op-level `unit` the caller wrote.
 
+use super::geo_shape::{LEN_KEYS, MIXED_KEYS, POINT_KEYS};
 use ddc_ops::GeoOp;
 use serde_json::{json, Map, Value as J};
 use std::sync::OnceLock;
@@ -338,6 +339,100 @@ fn ref_of(s: &str) -> Option<J> {
     serde_json::to_value(ddc_ops::Ref::parse(s.trim()).ok()?).ok()
 }
 
+/// A bare number, as a number or as text, takes `unit`.
+fn own_length(x: &mut J, unit: &str) -> bool {
+    match x {
+        J::Number(_) | J::String(_) => {
+            let Some((v, None)) = component(x) else { return false };
+            *x = json!({"v": v, "unit": unit});
+        }
+        J::Object(o) if o.contains_key("v") => {
+            o.entry("unit").or_insert_with(|| json!(unit));
+        }
+        _ => return false,
+    }
+    true
+}
+
+/// A point of two or three coordinates, however written, takes `unit` for its bare ones.
+fn own_point(x: &mut J, unit: &str) -> bool {
+    let named = |parts: Vec<J>| {
+        let mut o: Map<String, J> = ["x", "y", "z"].into_iter().map(String::from).zip(parts).collect();
+        o.insert("unit".into(), json!(unit));
+        J::Object(o)
+    };
+    match x {
+        J::Array(a) if a.len() == 2 || a.len() == 3 => {
+            let parts = a.iter().map(|c| component(c).map(|(n, own)| if own.is_none() { json!(n) } else { c.clone() }));
+            let Some(parts) = parts.collect::<Option<Vec<_>>>() else { return false };
+            *x = named(parts);
+        }
+        J::String(s) => {
+            let Some((n, None)) = list_of(s) else { return false };
+            if n.len() != 2 && n.len() != 3 {
+                return false;
+            }
+            *x = named(n.into_iter().map(|n| json!(n)).collect());
+        }
+        J::Object(o) if o.contains_key("x") && o.contains_key("y") => {
+            for c in ["x", "y", "z"] {
+                if let Some(c) = o.get_mut(c).filter(|c| c.is_string()) {
+                    if let Some((n, None)) = component(c) {
+                        *c = json!(n);
+                    }
+                }
+            }
+            o.entry("unit").or_insert_with(|| json!(unit));
+        }
+        _ => return false,
+    }
+    true
+}
+
+/// A point, or lists of points at any depth.
+fn own_points(x: &mut J, unit: &str) {
+    if own_point(x, unit) {
+        return;
+    }
+    match x {
+        J::Array(a) => a.iter_mut().for_each(|x| own_points(x, unit)),
+        _ => own_lengths(x, unit),
+    }
+}
+
+/// `geo_shape` reads some spellings the schema does not have (another shape name, a diameter,
+/// fields beside a form) and takes a bare number as metres there. The op's unit is gone by then,
+/// so every length it may read gets the unit written on it here.
+fn own_lengths(v: &mut J, unit: &str) {
+    match v {
+        J::Array(a) => a.iter_mut().for_each(|x| own_lengths(x, unit)),
+        J::Object(o) => {
+            let profile = o.contains_key("shape");
+            for (k, x) in o.iter_mut() {
+                let k = k.as_str();
+                let length = LEN_KEYS.contains(&k)
+                    || matches!(k, "height" | "length")
+                    || profile && matches!(k, "d" | "diameter" | "side" | "wall" | "radius");
+                if matches!(k, "pts" | "outline" | "openings" | "rows") {
+                    own_points(x, unit);
+                    continue;
+                }
+                // two numbers are a point only where the operation takes points in plan
+                let two = match &*x {
+                    J::Array(a) => a.len() == 2,
+                    J::String(s) => list_of(s).is_some_and(|l| l.0.len() == 2),
+                    _ => false,
+                };
+                let point = POINT_KEYS.contains(&k) || (length || MIXED_KEYS.contains(&k)) && !two;
+                if !(point && own_point(x, unit) || length && own_length(x, unit)) {
+                    own_lengths(x, unit);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Rewrite the natural spellings of one geometry op into the strict wire form. `op` is the
 /// action object (without the `op` tag). An op-level `unit` is the unit of bare numbers.
 pub fn normalize(op: &mut J) {
@@ -348,6 +443,10 @@ pub fn normalize(op: &mut J) {
         ),
         None => (None, None),
     };
+    // an angle unit says nothing about lengths
+    if let Some(u) = default.as_deref().filter(|u| !matches!(*u, "deg" | "rad")) {
+        own_lengths(op, u);
+    }
     let root = schema();
     if !root.is_null() {
         walk(op, root, root, default.as_deref());

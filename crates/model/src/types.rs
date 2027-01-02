@@ -119,6 +119,28 @@ pub(crate) fn write_slab_type(
     Ok(())
 }
 
+/// The same section within a thousandth of a millimetre.
+fn alike(a: &Shape, b: &Shape) -> bool {
+    let (a, b) = (a.text().replace(';', " "), b.text().replace(';', " "));
+    let (a, b): (Vec<&str>, Vec<&str>) = (a.split(' ').collect(), b.split(' ').collect());
+    a.len() == b.len()
+        && a.iter().zip(&b).all(|(x, y)| {
+            x == y || matches!((x.parse::<f64>(), y.parse::<f64>()), (Ok(x), Ok(y)) if (x - y).abs() < 1e-6)
+        })
+}
+
+/// Sizes for a name, "320\u{d7}150\u{d7}7.1\u{d7}10.7"; `None` for a free outline.
+fn sizes_text(shape: &Shape, inches: bool) -> Option<String> {
+    if matches!(shape, Shape::Poly(_)) {
+        return None;
+    }
+    let (per_metre, digits) = if inches { (1.0 / 0.0254, 100.0) } else { (1000.0, 10.0) };
+    let text = shape.text();
+    let sizes = text.split(' ').skip(1).filter_map(|x| x.parse::<f64>().ok());
+    let sizes: Vec<String> = sizes.map(|x| ((x * per_metre * digits).round() / digits).to_string()).collect();
+    Some(format!("{}{}", sizes.join("\u{d7}"), if inches { " in" } else { "" }))
+}
+
 /// A new type whose name another row of `table` has is refused in words, not by the database.
 pub(crate) fn refuse_taken_name(db: &Connection, table: &str, name: &str) -> Result<(), Error> {
     let n: i64 =
@@ -186,14 +208,20 @@ impl Model {
     }
 
     /// Name and layers of a wall type replaced whole (layers may be added or removed); one undo step.
-    /// Stored layer functions stay at their position; rows past the last layer go.
+    /// The stored function and the regions of a layer go with it where it is found again among the
+    /// new ones (`wall_types::match_layers`).
     pub fn set_wall_type_layers(
         &mut self,
         id: i64,
         name: &str,
         layers: &[LayerSpec],
     ) -> Result<(), Error> {
-        let from: Vec<Option<i64>> = (0..layers.len() as i64).map(Some).collect();
+        let old: Vec<LayerSpec> = self.wall_type_layers_full(id)?.iter().map(|l| l.spec()).collect();
+        let rows = crate::wall_types::layer_rows(&self.db, id)?;
+        let from: Vec<Option<i64>> = crate::wall_types::match_layers(&old, layers)
+            .into_iter()
+            .map(|f| f.and_then(|k| rows.get(k)).map(|r| r.0))
+            .collect();
         self.set_wall_type_layers_from(id, name, layers, &from)
     }
 
@@ -224,11 +252,7 @@ impl Model {
                 return bad("no such wall type");
             }
             // a staying layer keeps its row id: structure regions point at layers by it
-            let old: Vec<(i64, i64)> = {
-                let mut st = db.prepare("SELECT pos, rowid FROM wall_type_layer WHERE wtype=?1")?;
-                let v = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
-                v
-            };
+            let old = crate::wall_types::layer_rows(db, id)?;
             let mut next: i64 =
                 db.query_row("SELECT COALESCE(MAX(rowid),0) FROM wall_type_layer", [], |r| r.get(0))?;
             db.execute("DELETE FROM wall_type_layer WHERE wtype=?1", [id])?;
@@ -244,11 +268,57 @@ impl Model {
                 )?;
             }
             let inv = crate::wall_types::remap_flags(db, id, from, inv)?;
+            let places: Vec<Option<usize>> =
+                from.iter().map(|p| p.and_then(|p| old.iter().position(|o| o.0 == p))).collect();
+            let inv = crate::wall_types::move_structure(db, id, &old, &places, inv)?;
             Ok(((), id, inv))
         })
     }
 
-    /// Name, section and material of a bar type.
+    /// `name` for a member type of the section `shape`: other sizes than the catalogue gives a
+    /// designation ("IPE 300") add them to it, and lose them once the sizes are the catalogue's
+    /// again. Any other name stays. `id` is the type to name; its own name counts as free.
+    pub fn section_name(&self, id: Option<i64>, name: &str, shape: &Shape) -> Result<String, Error> {
+        let name = name.trim();
+        let sized = name
+            .strip_suffix(')')
+            .and_then(|n| n.rsplit_once(" ("))
+            .filter(|(_, s)| s.contains('\u{d7}') && s.chars().all(|c| c.is_ascii_digit() || " .\u{d7}in".contains(c)));
+        let base = sized.map_or(name, |s| s.0);
+        let Some(listed) = ddc_geom::steel::sections::find(base) else { return Ok(name.into()) };
+        let want = if alike(&listed, shape) {
+            base.to_string()
+        } else {
+            let inches = self.display_units()?.as_deref() == Some("imperial");
+            match sizes_text(shape, inches) {
+                Some(s) => format!("{base} ({s})"),
+                None if sized.is_some() => return Ok(name.into()),
+                None => format!("{base} (2)"),
+            }
+        };
+        self.free_member_name(id, &want)
+    }
+
+    fn free_member_name(&self, id: Option<i64>, want: &str) -> Result<String, Error> {
+        crate::names::free_name(want, |k| format!("{want} ({k})"), |n| {
+            let q = "SELECT EXISTS(SELECT 1 FROM member_type WHERE name=?1 AND id IS NOT ?2)";
+            Ok(self.db.query_row(q, params![n, id], |r| r.get(0))?)
+        })
+    }
+
+    /// The type of a catalogue section: one that has its name and its sizes, else a new one of
+    /// steel (`true`). A type that bears the name with other sizes is left alone.
+    pub(crate) fn section_type(&mut self, name: &str, shape: &Shape) -> Result<(i64, bool), Error> {
+        let numbered = |n: &str| n.strip_prefix(name).is_some_and(|r| r.is_empty() || r.starts_with(" (") && r.ends_with(')'));
+        if let Some(t) = self.member_types()?.into_iter().find(|t| numbered(&t.1) && alike(&t.2, shape)) {
+            return Ok((t.0, false));
+        }
+        let free = self.free_member_name(None, name)?;
+        Ok((self.add_member_type(&free, shape, "Steel")?, true))
+    }
+
+    /// Name, section and material of a bar type. New sizes under the name of a rolled section
+    /// give the type a name of its own ([`Self::section_name`]).
     pub fn set_member_type(
         &mut self,
         id: i64,
@@ -261,11 +331,15 @@ impl Model {
             return bad("empty type name");
         }
         let text = shape.text();
+        let was: Option<String> =
+            self.db.query_row("SELECT shape FROM member_type WHERE id=?1", [id], |r| r.get(0)).optional()?;
+        let resized = was.as_deref().and_then(Shape::parse).is_some_and(|w| !alike(&w, shape));
+        let name = if resized { self.section_name(Some(id), name, shape)? } else { name.trim().to_string() };
         self.op("member_type_set", |db| {
             let inv = Inv::default().restore(db, "member_type", "id", id)?;
             let n = db.execute(
                 "UPDATE member_type SET name=?2, shape=?3, material=?4 WHERE id=?1",
-                params![id, name.trim(), text, material.trim()],
+                params![id, name, text, material.trim()],
             )?;
             if n == 0 {
                 return bad("no such member type");
@@ -499,6 +573,13 @@ impl TypeKind {
     pub fn instance_tables(self) -> impl Iterator<Item = (&'static str, &'static str)> {
         INSTANCE_TYPES.iter().filter(move |r| r.2 == self).map(|r| (r.0, r.1))
     }
+
+    /// Every table and column that refers to a type of this kind: the instance tables, then the
+    /// systems and assemblies that lay out members of it.
+    pub fn user_tables(self) -> impl Iterator<Item = (&'static str, &'static str)> {
+        let others = OTHER_USERS.iter().filter(move |r| r.2 == self).map(|r| (r.0, r.1));
+        self.instance_tables().chain(others)
+    }
 }
 
 /// One typed reference from an instance to its type.
@@ -520,6 +601,11 @@ pub struct TypeInfo {
     pub r: TypeRef,
     pub name: String,
     pub family: Option<i64>,
+}
+
+/// Every column of `table` that refers to a type.
+pub(crate) fn type_columns(table: &str) -> impl Iterator<Item = &'static str> + '_ {
+    INSTANCE_TYPES.iter().chain(OTHER_USERS).filter(move |r| r.0 == table).map(|r| r.1)
 }
 
 /// The column of `table` that holds its type, if its rows take one.
@@ -606,6 +692,47 @@ impl Model {
             out.extend(rows_with(&self.db, table, col, t.id)?.into_iter().map(|id| (table, id)));
         }
         Ok(out)
+    }
+
+    /// Every element that uses type `t`, each once: its instances, then the systems and assemblies
+    /// that lay out members of it.
+    pub fn type_users(&self, t: TypeRef) -> Result<Vec<(&'static str, i64)>, Error> {
+        let mut seen = std::collections::HashSet::new();
+        let mut out = vec![];
+        for (table, col) in t.kind.user_tables() {
+            let rows = rows_with(&self.db, table, col, t.id)?;
+            out.extend(rows.into_iter().map(|id| (table, id)).filter(|r| seen.insert(*r)));
+        }
+        Ok(out)
+    }
+
+    /// Wherever the elements `users` refer to type `from` they refer to type `to` of the same
+    /// kind: one operation, one undo step.
+    pub fn swap_type(&mut self, from: TypeRef, users: &[(&str, i64)], to: i64) -> Result<(), Error> {
+        if from.kind == TypeKind::Comp {
+            return bad("type assignment is not defined for this table");
+        }
+        if self.type_info(TypeRef::new(from.kind, to))?.is_none() {
+            return bad("no such type");
+        }
+        for (_, id) in users.iter().filter(|u| u.0 == "wall") {
+            crate::wall_spline::refuse_piece(&self.db, *id)?;
+        }
+        self.op(from.kind.assign_op(), |db| {
+            let mut inv = Inv::default();
+            for &(table, id) in users {
+                inv = inv.restore(db, table, "id", id)?;
+                let mut n = 0;
+                for (_, col) in from.kind.user_tables().filter(|c| c.0 == table) {
+                    let sql = format!("UPDATE {table} SET {col}=?2 WHERE id=?1 AND {col}=?3");
+                    n += db.execute(&sql, params![id, to, from.id])?;
+                }
+                if n == 0 {
+                    return bad("no such element");
+                }
+            }
+            Ok(((), users.first().map_or(0, |u| u.1), inv))
+        })
     }
 
     /// How many rows use type `t`: its instances plus the systems and assemblies that lay out
@@ -848,6 +975,38 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_rolled_section_with_other_sizes_gets_a_name_of_its_own() {
+        let mut m = Model::open(":memory:").unwrap();
+        let id = m.add_catalog_member_type("IPE 300").unwrap();
+        let of = |m: &Model, id: i64| m.member_types().unwrap().into_iter().find(|t| t.0 == id).unwrap();
+        let listed = of(&m, id).2;
+        let Shape::I { h, b, tw, tf } = listed.clone() else { panic!("{listed:?}") };
+        let deep = Shape::I { h: h + 0.02, b, tw, tf };
+        m.set_member_type(id, "IPE 300", &listed, "Timber").unwrap();
+        assert_eq!(of(&m, id).1, "IPE 300", "the material alone");
+        m.set_member_type(id, "IPE 300", &deep, "Steel").unwrap();
+        assert_eq!(of(&m, id).1, "IPE 300 (320\u{d7}150\u{d7}7.1\u{d7}10.7)");
+        m.undo().unwrap();
+        assert_eq!(of(&m, id).1, "IPE 300", "one step");
+        m.set_member_type(id, "IPE 300", &deep, "Steel").unwrap();
+        // the frame generators ask for the section by its name
+        let real = m.member_type_for_section("IPE 300").unwrap();
+        assert!(real != id && of(&m, real).2 == listed && of(&m, real).1 == "IPE 300");
+        assert_eq!(m.member_type_for_section("IPE 300").unwrap(), real, "found again");
+        let name = of(&m, id).1;
+        m.set_member_type(id, &name, &listed, "Steel").unwrap();
+        assert_eq!(of(&m, id).1, "IPE 300 (2)", "the name is taken");
+        m.set_member_type(id, "Edge beam", &deep, "Steel").unwrap();
+        assert_eq!(of(&m, id).1, "Edge beam", "a name of the user stays");
+        // a file from before: the name with other sizes
+        let mut m = Model::open(":memory:").unwrap();
+        let old = m.add_member_type("IPE 300", &deep, "Steel").unwrap();
+        let new = m.member_type_for_section("IPE 300").unwrap();
+        assert_eq!((new != old, of(&m, new).1.as_str(), of(&m, old).1.as_str()), (true, "IPE 300 (2)", "IPE 300"));
+        assert_eq!(m.member_type_for_section("IPE 300").unwrap(), new);
     }
 
     #[test]

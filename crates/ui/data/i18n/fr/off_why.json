@@ -26,5 +26,7 @@
  "off_why.in_use": "Utilisé actuellement",
  "off_why.unsaved": "Enregistrez d'abord",
  "off_why.read_end": "Lisez d’abord le texte jusqu’à la fin",
- "off_why.read_width": "Élargissez la fenêtre pour voir tout le texte"
+ "off_why.read_width": "Élargissez la fenêtre pour voir tout le texte",
+ "off_why.no_sheet": "Ouvrez d’abord une feuille",
+ "off_why.no_set": "Il n’y a pas encore de jeu de feuilles"
 }

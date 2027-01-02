@@ -88,6 +88,10 @@ impl WallTool {
                 self.pick_face = !self.pick_face;
                 Outcome::Nothing
             }
+            Event::Char(' ') => {
+                self.flip = !self.flip;
+                Outcome::Nothing
+            }
             Event::Key(Key::Tab) => {
                 self.lp.pick_chain = !self.lp.pick_chain;
                 Outcome::Nothing

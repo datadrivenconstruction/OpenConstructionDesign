@@ -203,6 +203,8 @@ pub struct CableFills {
     pub runs: Vec<CableFill>,
     /// Boards no cable feeds, with the reason: their feeder is in no run.
     pub no_feeder: Vec<(i64, String)>,
+    /// The circuits in a conduit or tray filled past the limit: (circuit, that piece).
+    pub over: Vec<(i64, CableFill)>,
 }
 
 impl Model {
@@ -247,7 +249,8 @@ impl Model {
             }
             // (cables, their space) by edge
             let mut full: Vec<(usize, f64)> = vec![(0, 0.0); net.edges.len()];
-            let mut lay = |root: usize, ends: &[usize], area: f64| {
+            let mut through: Vec<Vec<i64>> = vec![vec![]; net.edges.len()];
+            let mut lay = |root: usize, ends: &[usize], area: f64, circuit: Option<i64>| {
                 let parent = shortest_tree(&adj, root);
                 let mut used = BTreeSet::new();
                 for e in ends {
@@ -260,13 +263,14 @@ impl Model {
                 for e in used {
                     full[e].0 += 1;
                     full[e].1 += area;
+                    through[e].extend(circuit);
                 }
             };
             for c in &circuits {
                 let Some((root, _)) = boards.get(&c.spec.panel) else { continue };
                 let ends: Vec<usize> =
                     c.spec.devices.iter().filter_map(|d| at.get(&(d.comp, d.connector.as_str())).copied()).collect();
-                lay(*root, &ends, cable_area(c.spec.cable, c.spec.poles));
+                lay(*root, &ends, cable_area(c.spec.cable, c.spec.poles), Some(c.id));
             }
             let mut order = vec![];
             for (comp, b) in &boards {
@@ -278,7 +282,7 @@ impl Model {
             if let Some((first, rest)) = order.split_first() {
                 for (_, board, (node, load)) in rest {
                     match feeder_area(self, *load) {
-                        Ok(area) => lay(first.2 .0, &[*node], area),
+                        Ok(area) => lay(first.2 .0, &[*node], area, None),
                         Err(Error::Invalid(why)) => out.no_feeder.push((*board, why)),
                         Err(e) => return Err(e),
                     }
@@ -287,7 +291,11 @@ impl Model {
             for (i, (run, ..)) in net.edges.iter().enumerate() {
                 if full[i].0 > 0 {
                     let s = self.mep_run(*run)?.section;
-                    out.runs.push(CableFill { run: *run, domain: s.domain, cables: full[i].0, fill: full[i].1 / inside(&s) });
+                    let f = CableFill { run: *run, domain: s.domain, cables: full[i].0, fill: full[i].1 / inside(&s) };
+                    if f.fill > cable_fill_limit() + 1e-6 {
+                        out.over.extend(through[i].iter().map(|c| (*c, f)));
+                    }
+                    out.runs.push(f);
                 }
             }
         }

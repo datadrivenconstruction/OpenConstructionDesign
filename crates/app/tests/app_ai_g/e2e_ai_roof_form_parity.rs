@@ -14,8 +14,13 @@ use e2e_ai_common::*;
 use e2e_common::{dump_except, journal_len};
 use serde_json::json;
 
-/// An editor with a 10x6 roof whose four edges slope 45 degrees (no form preset makes that).
+/// An editor with a 10x6 roof of unequal slopes (no form preset makes that).
 fn fixture() -> (Editor, i64) {
+    sloped([45.0, 45.0, 45.0, 40.0])
+}
+
+/// An editor with a 10x6 roof, every edge sloped as given.
+fn sloped(deg: [f64; 4]) -> (Editor, i64) {
     let mut ed = Editor::new_in_memory().unwrap();
     let level = ed.level;
     let st = ed
@@ -32,7 +37,7 @@ fn fixture() -> (Editor, i64) {
             fascia: 0.0,
             kind: RoofKind::Footprint {
                 ring: vec![(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)],
-                slopes: vec![Some(45.0); 4],
+                slopes: deg.map(Some).to_vec(),
                 mansard: None,
             },
         })
@@ -52,10 +57,14 @@ fn form(ed: &Editor, roof: i64) -> String {
 /// The tool on copy A (one undo step, undone exactly), the assistant on copy B (one item, one
 /// Apply); the stored roof is the same and both read back the form.
 fn same(p: Preset) {
+    same_from(p, [45.0, 45.0, 45.0, 40.0], "custom");
+}
+
+fn same_from(p: Preset, deg: [f64; 4], was: &str) {
     let name = p.name();
-    let (mut a, roof) = fixture();
+    let (mut a, roof) = sloped(deg);
     let start = stored(&a);
-    assert_eq!(form(&a, roof), "custom", "{name}: the fixture is no preset");
+    assert_eq!(form(&a, roof), was, "{name}: the form before");
     let (n, ops) = (a.undo_len(), journal_len(&a.model));
     assert!(apply_preset(&mut a, p), "{name}: the tool refused");
     assert_eq!(a.undo_len(), n + 1, "{name}: one undo step");
@@ -66,7 +75,7 @@ fn same(p: Preset) {
     a.undo();
     assert_eq!(stored(&a), start, "{name}: undo takes the form back");
 
-    let (mut b, roof) = fixture();
+    let (mut b, roof) = sloped(deg);
     let (mut s, provider) = run(
         &mut b,
         vec![tool("elem_set", json!({"title": "Form", "ref": format!("roof:{roof}"), "name": "form", "value": name}))],
@@ -105,13 +114,32 @@ fn a_gambrel_by_the_tool_and_by_the_assistant_is_the_same() {
 }
 
 #[test]
+fn a_roof_of_one_slope_keeps_it_for_the_tool_and_for_the_assistant() {
+    for p in [Preset::Gable, Preset::Shed] {
+        same_from(p, [45.0; 4], "hip");
+        let (mut ed, roof) = sloped([45.0; 4]);
+        assert!(apply_preset(&mut ed, p));
+        let (own, _) = slopes(&ed, roof);
+        assert!(own.iter().flatten().all(|s| *s == 45.0) && own.contains(&None), "{own:?}");
+        api::set(&mut ed.model, "roof", roof, "form", &format!("{} 35", p.name()), &TypeScope::Auto).unwrap();
+        assert!(slopes(&ed, roof).0.iter().flatten().all(|s| *s == 35.0), "a number given wins");
+    }
+}
+
+#[test]
 fn a_changed_angle_reads_custom_and_a_wrong_form_is_refused() {
     let (mut ed, roof) = fixture();
     let set = |ed: &mut Editor, name: &str, v: &str| api::set(&mut ed.model, "roof", roof, name, v, &TypeScope::Auto);
     set(&mut ed, "form", "gable").unwrap();
     assert_eq!(form(&ed, roof), "gable");
     set(&mut ed, "slope", "40").unwrap();
-    assert_eq!(form(&ed, roof), "custom", "the angles are no longer the preset's");
+    assert_eq!(form(&ed, roof), "gable", "a gable roof at every slope");
+    let mut s = ed.model.roof(roof).unwrap();
+    if let RoofKind::Footprint { slopes, .. } = &mut s.kind {
+        *slopes = vec![Some(40.0), None, Some(50.0), None];
+    }
+    ed.model.update_roof(roof, &s).unwrap();
+    assert_eq!(form(&ed, roof), "custom", "the angles are no longer a preset's");
     let ops = journal_len(&ed.model);
     set(&mut ed, "form", "custom").unwrap();
     assert_eq!(journal_len(&ed.model), ops, "custom keeps the slopes and writes nothing");

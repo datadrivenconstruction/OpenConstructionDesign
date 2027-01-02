@@ -64,13 +64,14 @@ const SEED_MM: [i64; 14] = [6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40
 pub const DEFAULT_GRADE: &str = "B500";
 
 /// Hosts: kind -> table.
-pub const REBAR_HOSTS: [(&str, &str); 6] = [
+pub const REBAR_HOSTS: [(&str, &str); 7] = [
     ("column", "col"),
     ("beam", "beam"),
     ("wall", "wall"),
     ("slab", "slab"),
     ("footing", "iso_footing"),
     ("raft", "raft"),
+    ("strip_footing", "strip_footing"),
 ];
 
 pub(crate) fn has_table(db: &Connection, name: &str) -> Result<bool, Error> {
@@ -100,9 +101,9 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     Ok(())
 }
 
-/// Hosts the structure tools of the assistant reinforce besides those above: a strip footing, and
-/// a pile (a round pad footing seen as a long member). They are not offered for picking yet.
-pub const EXTRA_HOSTS: [(&str, &str); 2] = [("strip_footing", "strip_footing"), ("pile", "iso_footing")];
+/// A host the structure tools of the assistant reinforce besides those above: a pile (a round pad
+/// footing seen as a long member). It is not offered for picking.
+pub const EXTRA_HOSTS: [(&str, &str); 1] = [("pile", "iso_footing")];
 
 /// Whether the bar's set and host are in the main model or a primary option (`Model::not_counted`).
 fn counted(off: &crate::HiddenByOption, x: &RebarBar) -> bool {
@@ -820,7 +821,7 @@ impl Host {
 }
 
 /// The bar section system is the same as for the element body.
-fn member_frame(u: V3, rotation: f64) -> (V3, V3) {
+pub(crate) fn member_frame(u: V3, rotation: f64) -> (V3, V3) {
     let z = v3(0.0, 0.0, 1.0);
     let h = z.cross(u);
     let ey = if h.len() < 1e-9 {
@@ -1034,6 +1035,24 @@ fn wall_host(
             rings.push(vec![v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1)]);
         }
     }
+    // niches and holes of the outline: the frame starts at the wall's `a`, so u is the same
+    let openings = rings[1..].to_vec();
+    let face = [v2(0.0, 0.0), v2(l, 0.0), v2(l, height), v2(0.0, height)];
+    for void in crate::cuts::void_rings(db, id)? {
+        let void: Vec<V2> = void.iter().map(|q| v2(q.0, q.1)).collect();
+        let cut = ddc_geom::poly::clip_convex(&void, &face);
+        if cut.len() < 3 || ddc_geom::poly::area(&cut).abs() < 1e-9 {
+            continue;
+        }
+        // even-odd: where an opening lies over the void, a third ring keeps it open
+        for o in &openings {
+            let both = ddc_geom::poly::clip_convex(&cut, o);
+            if both.len() >= 3 && ddc_geom::poly::area(&both).abs() > 1e-9 {
+                rings.push(both);
+            }
+        }
+        rings.push(cut);
+    }
     Ok(Ok((level, f, Geo::Plate { rings, t })))
 }
 
@@ -1142,6 +1161,144 @@ fn strip_host(parts: &[crate::struct_ext::Part], id: i64) -> Result<(i64, Frame,
     let local: Vec<V2> = ring.iter().map(|q| v2(along(q) - a0, across(q) - c0)).collect();
     let f = Frame { o, ex: v3(ux, uy, 0.0), ey: v3(-uy, ux, 0.0), ez: Z };
     Ok((p.level, f, Geo::Plate { rings: vec![local], t: z1 - z0 }))
+}
+
+/// Origin and plan axes the free bars of a strip footing are measured in.
+pub(crate) fn strip_frame(db: &Connection, id: i64) -> Result<Option<(V3, V3, V3)>, Error> {
+    let strips = crate::footings::build(db, &[])?;
+    Ok(strip_host(&strips, id).ok().map(|(_, f, _)| (f.o, f.ex, f.ey)))
+}
+
+/// The transform of the running edit: the strips and walls it takes along, and the images of
+/// (0,0), (1,0) and (0,1).
+pub(crate) struct Moved {
+    pub(crate) strips: Vec<i64>,
+    pub(crate) walls: Vec<i64>,
+    pub(crate) images: [(f64, f64); 3],
+}
+
+impl Moved {
+    fn at(&self, p: (f64, f64)) -> (f64, f64) {
+        let [o, x, y] = self.images;
+        (o.0 + (x.0 - o.0) * p.0 + (y.0 - o.0) * p.1, o.1 + (x.1 - o.1) * p.0 + (y.1 - o.1) * p.1)
+    }
+}
+
+thread_local! {
+    static MOVED: std::cell::RefCell<Option<Moved>> = const { std::cell::RefCell::new(None) };
+}
+
+pub(crate) fn note_moved(m: Option<Moved>) {
+    MOVED.with(|c| *c.borrow_mut() = m);
+}
+
+/// A free bar of a strip footing before an edit: its own axis, the frame it is measured in (the
+/// joined outline, which neighbours change) and its stored ends.
+pub(crate) struct StripBar {
+    set: i64,
+    strip: i64,
+    wall: Option<i64>,
+    axis: [f64; 4],
+    frame: (V3, V3, V3),
+    ends: [f64; 6],
+}
+
+pub(crate) fn strip_bars(db: &Connection) -> Result<Vec<StripBar>, Error> {
+    if !has_table(db, "rebar_set")? {
+        return Ok(vec![]);
+    }
+    let sql = "SELECT r.id, s.id, s.wall, s.ax, s.ay, s.bx, s.by, r.ax, r.ay, r.az, r.bx, r.by, r.bz \
+               FROM rebar_set r JOIN strip_footing s ON s.id = r.host \
+               WHERE r.host_kind = 'strip_footing' AND r.layout = 'free' ORDER BY r.id";
+    if !has_table(db, "strip_footing")? {
+        return Ok(vec![]);
+    }
+    type Row = (i64, i64, Option<i64>, [f64; 4], [f64; 6]);
+    let rows: Vec<Row> = db
+        .prepare_cached(sql)?
+        .query_map([], |r| {
+            let mut n = [0.0; 10];
+            for (i, v) in n.iter_mut().enumerate() {
+                *v = r.get(3 + i)?;
+            }
+            let [a, b, c, d, ends @ ..] = n;
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, [a, b, c, d], ends))
+        })?
+        .collect::<Result<_, _>>()?;
+    if rows.is_empty() {
+        return Ok(vec![]);
+    }
+    let parts = crate::footings::build(db, &[])?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|(set, strip, wall, axis, ends)| {
+            let (_, f, _) = strip_host(&parts, strip).ok()?;
+            Some(StripBar { set, strip, wall, axis, frame: (f.o, f.ex, f.ey), ends })
+        })
+        .collect())
+}
+
+/// Stored ends follow an edit so that the bars keep their place: in the world, or on the strip
+/// where the edit moved the strip itself.
+pub(crate) fn strips_after(db: &Connection, was: Vec<StripBar>) -> Result<Inv, Error> {
+    let mut inv = Inv::default();
+    if was.is_empty() {
+        return Ok(inv);
+    }
+    let moved = MOVED.with(|c| c.borrow_mut().take());
+    let now = strip_bars(db)?;
+    let near = |a: &[f64], b: &[f64]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-9);
+    for b in was {
+        let Some(n) = now.iter().find(|n| n.set == b.set && n.strip == b.strip) else {
+            continue;
+        };
+        let xf = moved.as_ref().filter(|m| {
+            m.strips.contains(&b.strip) || b.wall.is_some_and(|w| m.walls.contains(&w))
+        });
+        let [ax, ay, bx, by] = b.axis;
+        let shifted = !near(&b.axis, &n.axis);
+        // a mirror about the strip's own axis leaves the axis where it was
+        let carried = xf.filter(|m| {
+            let (p, q) = (m.at((ax, ay)), m.at((bx, by)));
+            shifted || near(&[p.0, p.1, q.0, q.1], &b.axis) || near(&[q.0, q.1, p.0, p.1], &b.axis)
+        });
+        let framed = [b.frame.0, b.frame.1, b.frame.2].iter().zip([n.frame.0, n.frame.1, n.frame.2]).all(|(a, b)| (*a - b).len() < 1e-9);
+        if framed && !shifted && carried.is_none() {
+            continue;
+        }
+        let place = |p: &[f64]| {
+            let (o, ex, ey) = b.frame;
+            let w = o + ex * p[0] + ey * p[1];
+            let mut w = (w.x, w.y);
+            if let Some(m) = carried {
+                w = m.at(w);
+            } else if shifted {
+                // moved with its wall: the same distance along and beside its own axis
+                let own = |a: [f64; 4]| {
+                    let (x, y) = (a[2] - a[0], a[3] - a[1]);
+                    let l = x.hypot(y).max(1e-12);
+                    (x / l, y / l)
+                };
+                let (u, v) = (own(b.axis), own(n.axis));
+                let (dx, dy) = (w.0 - ax, w.1 - ay);
+                let (s, c) = (dx * u.0 + dy * u.1, dy * u.0 - dx * u.1);
+                w = (n.axis[0] + v.0 * s - v.1 * c, n.axis[1] + v.1 * s + v.0 * c);
+            }
+            let (q, fx, fy) = n.frame;
+            let d = v3(w.0, w.1, q.z) - q;
+            [d.dot(fx), d.dot(fy), p[2]]
+        };
+        let (a, z) = (place(&b.ends[..3]), place(&b.ends[3..]));
+        let new = [a[0], a[1], a[2], z[0], z[1], z[2]];
+        if !near(&new, &n.ends) {
+            inv = inv.restore(db, "rebar_set", "id", b.set)?;
+            db.execute(
+                "UPDATE rebar_set SET ax=?2,ay=?3,az=?4,bx=?5,by=?6,bz=?7 WHERE id=?1",
+                rusqlite::params![b.set, new[0], new[1], new[2], new[3], new[4], new[5]],
+            )?;
+        }
+    }
+    Ok(inv)
 }
 
 /// A bored pile (a round pad footing with no column) as a column that stands on its foot.
@@ -1663,6 +1820,17 @@ fn mark_key(p: &RebarBar) -> String {
     )
 }
 
+/// What the dimensions of the schedule do not tell apart: a round tie from a closed stirrup, and
+/// the same dimensions bent on another mandrel. Both change the cut length.
+fn bend_sig(p: &RebarBar) -> (bool, i64) {
+    let straight = p.bar.path.iter().any(|x| matches!(x, Prim2::Line(..)));
+    let radius = p.bar.path.iter().find_map(|x| match x {
+        Prim2::Arc { r, .. } => Some(mm(*r)),
+        _ => None,
+    });
+    (straight, radius.unwrap_or(0))
+}
+
 fn hash_bar(h: &mut DefaultHasher, b: &Bar) {
     let v = [
         b.d, b.o.x, b.o.y, b.o.z, b.u.x, b.u.y, b.u.z, b.v.x, b.v.y, b.v.z,
@@ -1719,16 +1887,17 @@ fn assign_marks(out: &mut RebarBuilt, own: Vec<Option<String>>, reg: &HashMap<St
         };
     }
     out.fresh = fresh.into_iter().collect();
-    let mut first: HashMap<&str, &str> = HashMap::new();
+    let mut first: HashMap<&str, (&str, (bool, i64))> = HashMap::new();
     let mut bad: HashSet<&str> = HashSet::new();
     for (b, k) in out.bars.iter().zip(&keys) {
+        let form = (k.as_str(), bend_sig(b));
         match first.get(b.mark.as_str()) {
-            Some(k0) if *k0 != k.as_str() => {
+            Some(f0) if *f0 != form => {
                 bad.insert(b.mark.as_str());
             }
             Some(_) => {}
             None => {
-                first.insert(b.mark.as_str(), k.as_str());
+                first.insert(b.mark.as_str(), form);
             }
         }
     }
@@ -2274,10 +2443,10 @@ impl Model {
     pub fn rebar_schedule(&self, level: Option<i64>) -> Result<Vec<RebarRow>, Error> {
         let b = self.rebar_built()?;
         let off = self.not_counted()?;
-        let mut by: BTreeMap<(String, String), RebarRow> = BTreeMap::new();
+        let mut by: BTreeMap<(String, String, (bool, i64)), RebarRow> = BTreeMap::new();
         for x in b.bars.iter().filter(|x| level.is_none_or(|l| x.level == l) && counted(&off, x)) {
             let names = ["A", "B", "C", "D", "E"];
-            let key = (x.mark.clone(), mark_key(x));
+            let key = (x.mark.clone(), mark_key(x), bend_sig(x));
             let r = by.entry(key).or_insert_with(|| RebarRow {
                 mark: x.mark.clone(),
                 shape: x.shape.code(),
@@ -2792,6 +2961,33 @@ mod tests {
     }
 
     #[test]
+    fn same_dimensions_on_another_mandrel_are_not_averaged_into_one_row() {
+        let (mut m, l0, _) = setup();
+        let (bid, _) = beam(&mut m, l0, (6.0, 0.0, 3.0));
+        let t12 = rtype(&m, 12);
+        let wide = m.add_rebar_type("12 wide mandrel", 0.012, DEFAULT_GRADE, 10.0).unwrap();
+        let bent = |pos| RebarLayout::Long {
+            pos,
+            count: 2,
+            shape: ShapeCode::L,
+            hooks: (Hook::None, Hook::None),
+            leg: 0.3,
+        };
+        m.add_rebar_sets(&[
+            set("beam", bid, t12.id, bent(LongPos::Bottom)),
+            set("beam", bid, wide, bent(LongPos::Top)),
+        ])
+        .unwrap();
+        let bars = m.rebar_bars(None).unwrap();
+        let rows = m.rebar_schedule(None).unwrap();
+        assert_eq!(rows.len(), 2, "{rows:?}");
+        for r in &rows {
+            assert!(bars.iter().any(|b| (b.length - r.length).abs() < 1e-9), "{r:?}");
+        }
+        assert!(m.rebar_issues().unwrap().iter().any(|i| i.1 == "mark_conflict"));
+    }
+
+    #[test]
     fn footing_bottom_mat() {
         let (mut m, l0, _) = setup();
         let fid = m
@@ -3055,6 +3251,38 @@ mod tests {
     }
 
     #[test]
+    fn wall_mesh_goes_around_a_niche_of_the_outline() {
+        let (mut m, l0, _) = setup();
+        let wt = m
+            .add_wall_type("RC200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }])
+            .unwrap();
+        let wid = m
+            .add_wall(&WallSpec {
+                a: (0.0, 0.0),
+                b: (4.0, 0.0),
+                level: l0,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: wt,
+                offset0: None,
+            })
+            .unwrap();
+        let outer = vec![(0.0, 0.0), (4.0, 0.0), (4.0, 1.0), (3.0, 1.0), (3.0, 2.0), (4.0, 2.0), (4.0, 3.0), (0.0, 3.0)];
+        m.set_wall_profile(wid, Some(&ddc_geom::sketch::ElevationProfile { outer, holes: vec![] })).unwrap();
+        let t12 = rtype(&m, 12);
+        m.add_rebar_sets(&[set("wall", wid, t12.id, mat(t12.id, Faces::Both))]).unwrap();
+        let bars = m.rebar_bars(None).unwrap();
+        assert!(!bars.is_empty());
+        for b in &bars {
+            let (p, q) = b.bar.ends().unwrap();
+            for k in 0..=40 {
+                let s = p + (q - p) * (k as f64 / 40.0);
+                assert!(!(s.x > 3.01 && s.z > 1.01 && s.z < 1.99), "a bar through the niche at {s:?}");
+            }
+        }
+    }
+
+    #[test]
     fn vertical_free_bar_in_a_slab_opening_is_not_built() {
         let (mut m, l0, _) = setup();
         let hole = vec![(1.5, 1.0), (2.5, 1.0), (2.5, 2.0), (1.5, 2.0)];
@@ -3245,6 +3473,189 @@ mod tests {
         m.undo().unwrap();
         assert_eq!(rebar_rows(&m), before, "exact rows back");
         assert_eq!(m.rebar_bars(None).unwrap().len(), bars);
+    }
+
+    #[test]
+    fn the_copy_tool_takes_the_bars_and_covers_along() {
+        let (mut m, l0, _) = setup();
+        let (beam, _) = self::beam(&mut m, l0, (0.3, 0.5, 6.0));
+        let t = rtype(&m, 8);
+        let ties = RebarLayout::Stirrup { rule: PathLayout::MaxSpacing(0.2), hook: Hook::H135 };
+        m.add_rebar_sets(&[set("beam", beam, t.id, ties)]).unwrap();
+        m.set_rebar_covers(&[("beam".into(), beam)], &[("side".into(), 0.04)]).unwrap();
+        let one = m.rebar_bars(None).unwrap().len();
+        let out = m.copy_elements(&[crate::Target::Beam(beam)], &[(0.0, 5.0), (0.0, 10.0)]).unwrap();
+        for t in out {
+            let crate::Target::Beam(n) = t else { panic!("{t:?}") };
+            assert_eq!(m.rebar_sets_of("beam", Some(n)).unwrap().len(), 1);
+            assert_eq!(m.rebar_covers("beam", n).unwrap(), m.rebar_covers("beam", beam).unwrap());
+        }
+        assert_eq!(m.rebar_bars(None).unwrap().len(), 3 * one);
+        assert_eq!(m.rebar_schedule(None).unwrap().len(), 1, "the same bar, the same mark");
+        m.undo().unwrap();
+        assert_eq!(m.rebar_sets_of("beam", None).unwrap().len(), 1, "one undo step");
+        assert_eq!(m.rebar_bars(None).unwrap().len(), one);
+    }
+
+    fn free(a: (f64, f64, f64), b: (f64, f64, f64)) -> RebarLayout {
+        RebarLayout::Free { a, b, hooks: (Hook::None, Hook::None) }
+    }
+
+    fn ends(m: &Model, kind: &str, host: i64) -> Vec<[f64; 6]> {
+        let mut v: Vec<[f64; 6]> = m
+            .rebar_sets_of(kind, Some(host))
+            .unwrap()
+            .iter()
+            .map(|s| {
+                let spec = m.rebar_set(s.0).unwrap().unwrap();
+                let RebarLayout::Free { a, b, .. } = spec.layout else { panic!("{:?}", spec.layout) };
+                [a.0, a.1, a.2, b.0, b.1, b.2].map(|v| (v * 1e6).round() / 1e6)
+            })
+            .collect();
+        v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        v
+    }
+
+    #[test]
+    fn a_mirrored_beam_has_its_free_bars_mirrored() {
+        let (mut m, l0, _) = setup();
+        let (beam, _) = self::beam(&mut m, l0, (0.3, 0.5, 6.0));
+        let t = rtype(&m, 12);
+        m.add_rebar_sets(&[set("beam", beam, t.id, free((0.5, 0.08, 0.1), (5.0, 0.08, 0.1)))]).unwrap();
+        let out = m.mirror_elements(&[crate::Target::Beam(beam)], (0.0, 4.0), (1.0, 4.0), true).unwrap();
+        let crate::Target::Beam(n) = out[0] else { panic!("{out:?}") };
+        assert_eq!(ends(&m, "beam", n), vec![[0.5, -0.08, 0.1, 5.0, -0.08, 0.1]]);
+        assert_eq!(ends(&m, "beam", beam), vec![[0.5, 0.08, 0.1, 5.0, 0.08, 0.1]]);
+    }
+
+    #[test]
+    fn a_mirrored_strip_footing_has_its_free_bars_mirrored() {
+        let (mut m, l0, _) = setup();
+        let spec = StripFootingSpec {
+            level: l0,
+            wall: None,
+            a: (1.0, 1.0),
+            b: (4.0, 5.0),
+            bulge: 0.0,
+            width: 1.2,
+            depth: 0.4,
+            ecc: 0.0,
+            top_offset: -0.6,
+            material: "Concrete".into(),
+        };
+        let strip = m.add_strip_footings(&[spec]).unwrap()[0];
+        let t = rtype(&m, 12).id;
+        let id = m.add_rebar_sets(&[set("strip_footing", strip, t, free((0.5, 0.2, 0.1), (3.0, 0.2, 0.1)))]).unwrap()[0];
+        let out = m.mirror_elements(&[crate::Target::StripFooting(strip)], (0.0, 0.0), (1.0, 0.0), true).unwrap();
+        let crate::Target::StripFooting(n) = out[0] else { panic!("{out:?}") };
+        let new = m.rebar_sets_of("strip_footing", Some(n)).unwrap()[0].0;
+        let span = |id: i64, side: f64| {
+            points(&m, id).iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| {
+                [b[0].min(p.x), b[1].min(side * p.y), b[2].max(p.x), b[3].max(side * p.y)]
+            })
+        };
+        let (was, is) = (span(id, -1.0), span(new, 1.0));
+        assert!(was.iter().zip(&is).all(|(a, b)| (a - b).abs() < 0.005), "{was:?} {is:?}");
+    }
+
+    #[test]
+    fn free_bars_of_two_strips_meeting_at_a_corner_move_exactly() {
+        let (mut m, l0, _) = setup();
+        let spec = |a: (f64, f64), b: (f64, f64)| StripFootingSpec {
+            level: l0,
+            wall: None,
+            a,
+            b,
+            bulge: 0.0,
+            width: 1.2,
+            depth: 0.4,
+            ecc: 0.0,
+            top_offset: -0.6,
+            material: "Concrete".into(),
+        };
+        let s = m.add_strip_footings(&[spec((0.0, 0.0), (4.0, 0.0)), spec((4.0, 0.0), (4.0, 3.0))]).unwrap();
+        let t = rtype(&m, 12).id;
+        let bar = |host: i64| set("strip_footing", host, t, free((0.5, 0.2, 0.1), (2.5, 0.2, 0.1)));
+        let ids = m.add_rebar_sets(&[bar(s[0]), bar(s[1])]).unwrap();
+        let low = |m: &Model, id: i64| points(m, id).iter().fold((f64::MAX, f64::MAX), |a, p| (a.0.min(p.x), a.1.min(p.y)));
+        let was = [low(&m, ids[0]), low(&m, ids[1])];
+        let both = [crate::Target::StripFooting(s[0]), crate::Target::StripFooting(s[1])];
+        m.move_elements(&both, (10.0, 0.0)).unwrap();
+        for (w, id) in was.iter().zip(ids) {
+            let is = low(&m, id);
+            assert!((is.0 - w.0 - 10.0).abs() < 1e-6 && (is.1 - w.1).abs() < 1e-6, "{w:?} {is:?}");
+        }
+    }
+
+    #[test]
+    fn strip_bars_keep_their_place_when_a_neighbour_or_the_wall_moves() {
+        let (mut m, l0, _) = setup();
+        let wt = m.add_wall_type("W200", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+        let wall = |m: &mut Model, a: (f64, f64), b: (f64, f64)| {
+            m.add_wall(&WallSpec { a, b, level: l0, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None }).unwrap()
+        };
+        let walls = [wall(&mut m, (0.0, 0.0), (4.0, 0.0)), wall(&mut m, (4.0, 0.0), (4.0, 3.0))];
+        let s = m.strip_footings_under_walls(&walls, 1.2, 0.4, "Concrete").unwrap();
+        let t = rtype(&m, 12).id;
+        // clear of the strip's ends also when it loses its join: a bar past an end is cut to the cover
+        let bar = |host: i64| set("strip_footing", host, t, free((0.8, 0.2, 0.1), (2.5, 0.2, 0.1)));
+        let ids = m.add_rebar_sets(&[bar(s[0]), bar(s[1])]).unwrap();
+        let low = |m: &Model| {
+            [ids[0], ids[1]].map(|id| {
+                points(m, id).iter().fold((f64::MAX, f64::MAX), |a, p| (a.0.min(p.x), a.1.min(p.y)))
+            })
+        };
+        let same = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 1e-6 && (a.1 - b.1).abs() < 1e-6;
+        let was = low(&m);
+        let (a, b) = (crate::Target::StripFooting(s[0]), crate::Target::StripFooting(s[1]));
+        let wall_a = crate::Target::Wall(walls[0]);
+        // free strips first, so a moved strip does not snap back to its wall
+        let cases: [(&[crate::Target], [bool; 2], bool); 4] =
+            [(&[a], [true, false], true), (&[b], [false, true], true), (&[a, b], [true, true], true), (&[wall_a], [true, false], false)];
+        for (targets, goes, detach) in cases {
+            if detach {
+                m.sql().execute("UPDATE strip_footing SET wall = NULL, top_offset = ftop", []).unwrap();
+            }
+            let by = if detach { (10.0, 0.0) } else { (0.0, -5.0) };
+            m.move_elements(targets, by).unwrap();
+            let is = low(&m);
+            for i in 0..2 {
+                let want = if goes[i] { (was[i].0 + by.0, was[i].1 + by.1) } else { was[i] };
+                // a wall may drag its neighbour's end: only the moved one is certain then
+                if detach || goes[i] {
+                    assert!(same(is[i], want), "{targets:?} {i}: {:?} {:?}", is[i], want);
+                }
+            }
+            m.undo().unwrap();
+            let back = low(&m);
+            assert!(same(back[0], was[0]) && same(back[1], was[1]), "undo {targets:?}: {back:?}");
+            if detach {
+                m.sql().execute("UPDATE strip_footing SET wall = CASE id WHEN ?1 THEN ?2 ELSE ?3 END", [s[0], walls[0], walls[1]]).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn free_bars_of_a_slab_move_with_it_and_split_with_it() {
+        let (mut m, l0, _) = setup();
+        let st = m.add_slab_type("RC200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let outer = vec![(0.0, 0.0), (8.0, 0.0), (8.0, 3.0), (0.0, 3.0)];
+        let sid = m.add_slab(&SlabSpec { level: l0, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+        let t = rtype(&m, 10);
+        let bar = |x0: f64, x1: f64| set("slab", sid, t.id, free((x0, 1.0, 0.05), (x1, 1.0, 0.05)));
+        m.add_rebar_sets(&[bar(0.5, 3.0), bar(5.0, 7.5)]).unwrap();
+        m.move_elements(&[crate::Target::Slab(sid)], (10.0, 0.0)).unwrap();
+        assert_eq!(ends(&m, "slab", sid)[0][0], 10.5);
+        m.undo().unwrap();
+        assert_eq!(ends(&m, "slab", sid)[0][0], 0.5);
+        let n = m.split_slab(sid, (4.0, -1.0), (4.0, 4.0)).unwrap();
+        let (a, b) = (ends(&m, "slab", sid), ends(&m, "slab", n));
+        assert_eq!((a.len(), b.len()), (1, 1), "{a:?} {b:?}");
+        let mut x = [a[0][0], b[0][0]];
+        x.sort_by(f64::total_cmp);
+        assert_eq!(x, [0.5, 5.0]);
+        m.undo().unwrap();
+        assert_eq!(ends(&m, "slab", sid).len(), 2, "one undo step");
     }
 
     #[test]

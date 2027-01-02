@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
-use ddc_model::source::{enc, SqlValue};
+use ddc_model::source::{enc, uparam_slot, SqlValue, UPARAM_FIELD};
 use ddc_model::Model;
 use rusqlite::OptionalExtension;
 use serde_json::Value as J;
@@ -19,7 +19,7 @@ use super::refs::{probe, Index, Probe};
 use super::{
     doubt, failed, Out, PatchError, PropEdit, Units, DOUBT_STRUCTURE, REASON_MASS, REASON_PROP,
 };
-use crate::ifc::import::{si_prefix, MASS_IN_KG, OWN_SET, PLAIN_SET};
+use crate::ifc::import::{unfit, OwnUnit, MASS_IN_KG, MEASURES_IN_SI, OWN_SET, PLAIN_SET};
 use crate::ifc::step::{real, text};
 use crate::ifc::schema_spec::IfcSchema;
 use crate::job::Progress;
@@ -41,6 +41,30 @@ fn wrapper(v: &[u8]) -> String {
         .map_or_else(String::new, |i| upper(&v[..i]))
 }
 
+/// The unit a value of measure `w`, a length, area, volume, mass or angle, is read in.
+fn base_label(w: &str) -> Option<&'static str> {
+    Some(match w {
+        "IFCLENGTHMEASURE" | "IFCPOSITIVELENGTHMEASURE" | "IFCNONNEGATIVELENGTHMEASURE" => "m",
+        "IFCAREAMEASURE" => "m2",
+        "IFCVOLUMEMEASURE" => "m3",
+        "IFCMASSMEASURE" => "kg",
+        "IFCPLANEANGLEMEASURE" | "IFCPOSITIVEPLANEANGLEMEASURE" => "deg",
+        _ => return None,
+    })
+}
+
+/// The unit a quantity is read in.
+fn quantity_label(ty: &str) -> &'static str {
+    match ty {
+        "IFCQUANTITYLENGTH" => "m",
+        "IFCQUANTITYAREA" => "m2",
+        "IFCQUANTITYVOLUME" => "m3",
+        "IFCQUANTITYWEIGHT" => "kg",
+        "IFCQUANTITYTIME" => "s",
+        _ => "",
+    }
+}
+
 fn unit_wrapper(unit: &str) -> Option<&'static str> {
     Some(match unit {
         "m" => "IFCLENGTHMEASURE",
@@ -55,10 +79,15 @@ fn integral(x: f64) -> Option<i64> {
     (x.fract() == 0.0 && x.abs() < 9e15).then_some(x as i64)
 }
 
-/// The value as STEP text, in the file's units, keeping the old wrapper where it fits.
-pub(super) fn value_token(prev: Option<&[u8]>, v: &J, unit: &str, u: &Units) -> Option<Vec<u8>> {
+/// The value as STEP text, in the file's units, keeping the old wrapper where it fits. `raw`: see
+/// [`OwnUnit::number`].
+pub(super) fn value_token(prev: Option<&[u8]>, v: &J, unit: &str, u: &Units, raw: bool) -> Option<Vec<u8>> {
     let w = prev.map(wrapper).unwrap_or_default();
     let number = |x: f64, w: &str| -> Option<String> {
+        // millimetres given here are not metres
+        if !unit.is_empty() && base_label(w).is_some_and(|l| l != unit) {
+            return None;
+        }
         Some(match w {
             "IFCLENGTHMEASURE" | "IFCPOSITIVELENGTHMEASURE" | "IFCNONNEGATIVELENGTHMEASURE" => {
                 format!("{w}({})", real(x / u.length))
@@ -75,7 +104,7 @@ pub(super) fn value_token(prev: Option<&[u8]>, v: &J, unit: &str, u: &Units) -> 
                 _ => return None,
             },
             "IFCINTEGER" | "IFCCOUNTMEASURE" => format!("{w}({})", integral(x)?),
-            _ => format!("{w}({})", real(x)),
+            _ => format!("{w}({})", real(u.number(w, x, unit, raw)?)),
         })
     };
     let s = match v {
@@ -108,14 +137,45 @@ pub(super) fn value_token(prev: Option<&[u8]>, v: &J, unit: &str, u: &Units) -> 
     Some(s.into_bytes())
 }
 
+/// The value in the unit the property names itself; `None` when it does not fit.
+fn own_token(prev: &[u8], x: f64, unit: &str, own: &OwnUnit, raw: bool) -> Option<Vec<u8>> {
+    let w = wrapper(prev);
+    let x = own.number(x, unit, raw).filter(|x| x.is_finite())?;
+    let n = match w.as_str() {
+        "IFCINTEGER" | "IFCCOUNTMEASURE" => integral(x)?.to_string(),
+        "IFCBOOLEAN" | "IFCLOGICAL" => return None,
+        _ => real(x),
+    };
+    Some(format!("{w}({n})").into_bytes())
+}
+
+/// Value `x` of a project parameter over the value `old` of the file.
+fn param_token(old: &[u8], x: f64, (ptype, punit): (&str, &str), u: &Units, own: Option<&OwnUnit>, raw: bool) -> Option<Vec<u8>> {
+    let w = wrapper(old);
+    let base = own.map(|o| o.label).or(base_label(&w));
+    let read = base.or_else(|| u.declared(&w).map(|d| d.label)).unwrap_or_default();
+    let measured = matches!(read, "" | "m" | "m2" | "m3" | "kg" | "deg");
+    match unfit(ptype, punit, x, read).filter(|_| measured || !raw) {
+        Some(x) => match own {
+            Some(own) => own_token(old, x, read, own, false),
+            None => value_token(Some(old), &J::from(x), read, u, false),
+        },
+        None => own_token(old, x, "", &OwnUnit { k: 1.0, off: 0.0, label: "" }, false),
+    }
+}
+
 /// New value of a quantity line, in the file's units; `None` when it does not fit.
-fn quantity_value(ty: &str, v: &J, u: &Units) -> Option<Vec<u8>> {
+fn quantity_value(ty: &str, v: &J, unit: &str, u: &Units, raw: bool) -> Option<Vec<u8>> {
+    if !unit.is_empty() && unit != quantity_label(ty) {
+        return None;
+    }
     let x = v.as_f64().filter(|x| x.is_finite())?;
     let k = match ty {
         "IFCQUANTITYLENGTH" => u.length,
         "IFCQUANTITYAREA" => u.area,
         "IFCQUANTITYVOLUME" => u.volume,
         "IFCQUANTITYWEIGHT" => u.mass,
+        "IFCQUANTITYTIME" if !raw => u.time(),
         "IFCQUANTITYTIME" | "IFCQUANTITYCOUNT" => 1.0,
         _ => return None,
     };
@@ -132,57 +192,6 @@ fn mass_unit_arg(p: &Probe) -> Option<usize> {
         }
         _ => None,
     }
-}
-
-/// Kilograms in one of each unit of `units` that is a unit of mass, read as the import reads it.
-fn mass_units(
-    src: &Path,
-    units: &HashSet<u32>,
-    depth: usize,
-    ctl: Option<&Arc<Progress>>,
-) -> Result<HashMap<u32, f64>, PatchError> {
-    let mut out = HashMap::new();
-    if units.is_empty() || depth > 4 {
-        return Ok(out);
-    }
-    let found = probe(src, units, ctl)?;
-    let mut based: Vec<(u32, u32)> = vec![];
-    for (&id, p) in &found {
-        let a = split_top(&p.args);
-        let word = |i: usize| a.get(i).map(|x| String::from_utf8_lossy(x).trim_matches('.').to_string());
-        match p.ty.as_str() {
-            "IFCSIUNIT" if word(3).as_deref() == Some("GRAM") => {
-                let prefix = word(2).filter(|w| w != "$");
-                if let Some(k) = si_prefix(prefix.as_deref()) {
-                    out.insert(id, k / 1e3);
-                }
-            }
-            "IFCCONVERSIONBASEDUNIT" | "IFCCONVERSIONBASEDUNITWITHOFFSET" => {
-                based.extend(a.get(3).and_then(|v| single_ref(v)).map(|m| (id, m)));
-            }
-            _ => {}
-        }
-    }
-    let measures = probe(src, &based.iter().map(|b| b.1).collect(), ctl)?;
-    let mut steps: Vec<(u32, f64, u32)> = vec![];
-    for (id, m) in based {
-        let Some(p) = measures.get(&m) else { continue };
-        let a = split_top(&p.args);
-        let count = a.first().and_then(|v| {
-            let v = String::from_utf8_lossy(v);
-            v.split_once('(')?.1.strip_suffix(')').and_then(ddc_model::parse_invariant)
-        });
-        if let (Some(n), Some(of)) = (count, a.get(1).and_then(|v| single_ref(v))) {
-            steps.push((id, n, of));
-        }
-    }
-    let base = mass_units(src, &steps.iter().map(|s| s.2).collect(), depth + 1, ctl)?;
-    for (id, n, of) in steps {
-        if let Some(k) = base.get(&of).map(|k| k * n).filter(|k| *k > 0.0 && k.is_finite()) {
-            out.insert(id, k);
-        }
-    }
-    Ok(out)
 }
 
 /// The name of a set or a property from its raw argument.
@@ -221,6 +230,16 @@ fn unit_of(model: &Model, kind: &str, id: i64, key: &str) -> String {
             |r| r.get::<_, String>(0),
         )
         .unwrap_or_default()
+}
+
+/// Type and unit of the project parameter an edit is a value of; None: a property of the row.
+fn param_of(model: &Model, e: &PropEdit) -> Result<Option<(String, String)>, PatchError> {
+    let field = format!("p:{}", e.key);
+    let Some(name) = field.strip_prefix(UPARAM_FIELD) else { return Ok(None) };
+    let slot = uparam_slot(model.sql(), &e.kind, e.id, name).map_err(failed)?;
+    let Some((id, _, _)) = slot else { return Ok(None) };
+    let q = "SELECT ptype, unit FROM pparam WHERE id=?1";
+    model.sql().query_row(q, [id], |r| Ok((r.get(0)?, r.get(1)?))).optional().map_err(failed)
 }
 
 fn plain_name(key: &str) -> Option<&str> {
@@ -270,6 +289,8 @@ struct InSet {
     item: u32,
     value: Option<J>,
     unit: String,
+    /// Type and unit of the project parameter it is a value of.
+    param: Option<(String, String)>,
     kind: String,
     /// The model row and the edited key.
     id: i64,
@@ -301,6 +322,7 @@ pub(super) fn apply(
     ix: &Index,
     src: &Path,
     u: &Units,
+    own: &HashMap<u32, OwnUnit>,
     edits: &[PropEdit],
     o: &mut Out,
     ctl: Option<&Arc<Progress>>,
@@ -314,7 +336,7 @@ pub(super) fn apply(
         let cls: Vec<&PropEdit> = edits.iter().filter(|e| is_cls(e)).collect();
         classify(model, source, ix, src, &cls, o, ctl)?;
         let rest: Vec<PropEdit> = edits.iter().filter(|e| !is_cls(e)).cloned().collect();
-        return apply(model, source, ix, src, u, &rest, o, ctl);
+        return apply(model, source, ix, src, u, own, &rest, o, ctl);
     }
     let mut all = edits.to_vec();
     all.extend(displaced(model, edits)?);
@@ -372,6 +394,7 @@ pub(super) fn apply(
             continue;
         };
         let unit = unit_of(model, &e.kind, e.id, &e.key);
+        let param = param_of(model, e)?;
         let mut found = false;
         'owners: for (key, &owner) in keys.iter().flat_map(|k| ids.iter().map(move |i| (k, i))) {
             for r in ix.rels_of(owner, DEFINES) {
@@ -392,6 +415,7 @@ pub(super) fn apply(
                             item: it,
                             value,
                             unit: unit.clone(),
+                            param: param.clone(),
                             kind: e.kind.clone(),
                             id: e.id,
                             key: e.key.clone(),
@@ -426,27 +450,19 @@ pub(super) fn apply(
         }
     }
 
-    let own: HashSet<u32> = groups
-        .values()
-        .flatten()
-        .filter_map(|c| items.get(&c.item))
-        .filter_map(|p| split_top(&p.args).get(mass_unit_arg(p)?).and_then(|v| single_ref(v)))
-        .collect();
-    let own = mass_units(src, &own, 0, ctl)?;
+    let reader = model.source_info(source).map_err(failed)?.map(|s| s.reader_version).unwrap_or_default();
     // without the mark the model may hold the file's own numbers, not kilograms
-    let unmarked = !model
-        .source_info(source)
-        .map_err(failed)?
-        .is_some_and(|s| s.reader_version.ends_with(MASS_IN_KG));
+    let unmarked = !reader.ends_with(MASS_IN_KG);
+    let raw = !reader.contains(MEASURES_IN_SI);
     let guids = ix.guid_by_id();
     for ((owner, ps), list) in groups {
         let Some(set) = sets.get(&ps) else { continue };
         let guid = guids.get(&owner).copied().unwrap_or_default().to_string();
-        edit_set(ix, owner, ps, set, &items, list, &guid, u, &own, unmarked, o)?;
+        edit_set(ix, owner, ps, set, &items, list, &guid, u, own, (unmarked, raw), o)?;
     }
     for ((owner, name), list) in fresh {
         let guid = guids.get(&owner).copied().unwrap_or_default().to_string();
-        add_set(ix, owner, &name, list, &guid, u, o)?;
+        add_set(ix, owner, &name, list, &guid, u, raw, o)?;
     }
     Ok(())
 }
@@ -560,8 +576,8 @@ fn edit_set(
     list: Vec<InSet>,
     guid: &str,
     u: &Units,
-    own: &HashMap<u32, f64>,
-    unmarked: bool,
+    own: &HashMap<u32, OwnUnit>,
+    (unmarked, raw): (bool, bool),
     o: &mut Out,
 ) -> Result<(), PatchError> {
     let at = if set.ty == "IFCELEMENTQUANTITY" { 5 } else { 4 };
@@ -607,7 +623,7 @@ fn edit_set(
         // a weight or mass that names its own unit is written back in that unit
         let unit_ref = mass_unit_arg(p).and_then(|i| pa.get(i)).filter(|x| **x != b"$");
         let mass = match unit_ref {
-            Some(x) => single_ref(x).and_then(|id| own.get(&id).copied()),
+            Some(x) => single_ref(x).and_then(|id| own.get(&id)).filter(|o| o.label == "kg").map(|o| o.k),
             None => Some(u.mass),
         };
         let Some(mass) = mass else {
@@ -622,15 +638,29 @@ fn edit_set(
             continue;
         }
         let u = &Units { mass, ..*u };
+        let named = pa.get(3).and_then(|x| single_ref(x)).and_then(|id| own.get(&id));
+        let param = c.param.as_ref().map(|(t, unit)| (t.as_str(), unit.as_str()));
         let new_value = match p.ty.as_str() {
             "IFCPROPERTYSINGLEVALUE" => pa
                 .get(2)
-                .and_then(|old| value_token(Some(*old), v, &c.unit, u))
+                .and_then(|old| match (named, v.as_f64().filter(|_| !is_text_wrapper(&wrapper(old)))) {
+                    (_, Some(x)) if param.is_some_and(|p| p.0 != "yesno") => param_token(old, x, param?, u, named, raw),
+                    (Some(own), Some(x)) => own_token(old, x, &c.unit, own, raw),
+                    _ => value_token(Some(*old), v, &c.unit, u, raw),
+                })
                 .map(|t| (2usize, t)),
             t if t.starts_with("IFCQUANTITY")
                 && (t == "IFCQUANTITYWEIGHT" || pa.get(2).is_some_and(|x| *x == b"$")) =>
             {
-                quantity_value(t, v, u).map(|t| (3usize, t))
+                let read = quantity_label(t);
+                let token = match param.zip(v.as_f64()) {
+                    Some(((pt, unit), x)) => match unfit(pt, unit, x, read) {
+                        Some(x) => quantity_value(t, &J::from(x), read, u, raw),
+                        None => quantity_value(t, v, read, u, true),
+                    },
+                    None => quantity_value(t, v, &c.unit, u, raw),
+                };
+                token.map(|t| (3usize, t))
             }
             _ => None,
         };
@@ -741,6 +771,7 @@ fn edit_set(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn add_set(
     ix: &Index,
     owner: u32,
@@ -748,6 +779,7 @@ fn add_set(
     list: Vec<NewProp>,
     guid: &str,
     u: &Units,
+    raw: bool,
     o: &mut Out,
 ) -> Result<(), PatchError> {
     let Some(hist) = owner_token(ix, None) else {
@@ -759,7 +791,7 @@ fn add_set(
     let mut ids = vec![];
     let mut kinds = vec![];
     for p in list {
-        match value_token(None, &p.value, &p.unit, u) {
+        match value_token(None, &p.value, &p.unit, u, raw) {
             Some(tok) => {
                 let line = join_args(&[
                     text(&p.name).into_bytes(),
@@ -1060,10 +1092,11 @@ mod tests {
         area: 1e-6,
         volume: 1e-9,
         mass: 1.0,
+        other: [None; 19],
     };
 
     fn tok(prev: Option<&str>, v: J, unit: &str) -> Option<String> {
-        value_token(prev.map(str::as_bytes), &v, unit, &MM).map(|b| String::from_utf8(b).unwrap())
+        value_token(prev.map(str::as_bytes), &v, unit, &MM, false).map(|b| String::from_utf8(b).unwrap())
     }
 
     #[test]
@@ -1106,5 +1139,47 @@ mod tests {
             tok(None, J::from(2.0), "m").as_deref(),
             Some("IFCLENGTHMEASURE(2000.)")
         );
+    }
+
+    #[test]
+    fn a_flow_rate_goes_back_into_the_unit_the_file_declares() {
+        let mut u = MM;
+        // litres a second
+        u.other[3] = Some((1e-3, 0.0));
+        let put = |unit: &str, raw| value_token(Some(b"IFCVOLUMETRICFLOWRATEMEASURE(300.)"), &J::from(0.25), unit, &u, raw);
+        assert_eq!(put("m3/s", false).as_deref(), Some(&b"IFCVOLUMETRICFLOWRATEMEASURE(250.)"[..]));
+        assert_eq!(put("m3/s", true).as_deref(), Some(&b"IFCVOLUMETRICFLOWRATEMEASURE(250.)"[..]));
+        // read before the conversion: the number is the file's
+        assert_eq!(put("", true).as_deref(), Some(&b"IFCVOLUMETRICFLOWRATEMEASURE(0.25)"[..]));
+        assert_eq!(put("", false), None);
+    }
+
+    #[test]
+    fn a_value_in_another_unit_than_the_file_is_not_written_as_it_stands() {
+        assert_eq!(tok(Some("IFCLENGTHMEASURE(2500.)"), J::from(50.0), "cm"), None);
+        assert_eq!(quantity_value("IFCQUANTITYTIME", &J::from(7200.0), "s", &hours(), false).as_deref(), Some(&b"2."[..]));
+        assert_eq!(quantity_value("IFCQUANTITYTIME", &J::from(2.0), "s", &hours(), true).as_deref(), Some(&b"2."[..]));
+    }
+
+    #[test]
+    fn a_quantity_in_another_unit_than_the_file_is_not_written_as_it_stands() {
+        let put = |unit: &str| quantity_value("IFCQUANTITYLENGTH", &J::from(2.5), unit, &MM, false);
+        assert_eq!(put("m").as_deref(), Some(&b"2500."[..]));
+        assert_eq!(put("cm"), None);
+    }
+
+    fn hours() -> Units {
+        let mut u = MM;
+        u.other[1] = Some((3600.0, 0.0));
+        u
+    }
+
+    #[test]
+    fn a_value_goes_back_into_the_unit_it_names() {
+        let mm = OwnUnit { k: 1e-3, off: 0.0, label: "m" };
+        assert_eq!(own_token(b"IFCLENGTHMEASURE(2500.)", 3.5, "m", &mm, false).as_deref(), Some(&b"IFCLENGTHMEASURE(3500.)"[..]));
+        let fahrenheit = OwnUnit { k: 5.0 / 9.0, off: 459.67 * 5.0 / 9.0 - 273.15, label: "\u{b0}C" };
+        let t = own_token(b"IFCTHERMODYNAMICTEMPERATUREMEASURE(68.)", 25.0, "\u{b0}C", &fahrenheit, false);
+        assert_eq!(t.as_deref(), Some(&b"IFCTHERMODYNAMICTEMPERATUREMEASURE(77.)"[..]));
     }
 }

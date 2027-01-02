@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "Виправлено {fixed} із {found} перетинів за один крок",
  "clash_list.fix_all_hint": "Вибране виправлення для кожного перетину тієї самої системи через той самий тип елемента; спочатку видно кількість, а одне скасування повертає все",
  "clash_list.fix_all_none": "У цій групі нема чого виправляти",
- "clash_list.fix_all_preview": "Можна виправити {fixable} із {found} перетинів, {skipped} залишаються"
+ "clash_list.fix_all_preview": "Можна виправити {fixable} із {found} перетинів, {skipped} залишаються",
+  "clash_list.show_way": "Показати обхід",
+  "clash_list.way_shown": "Обхід показано; поки нічого не змінено."
 }

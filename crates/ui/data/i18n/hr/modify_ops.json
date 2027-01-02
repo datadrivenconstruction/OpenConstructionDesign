@@ -1,6 +1,8 @@
 {
  "modify_ops.let_go": "Zidovi kopirani bez vezivanja na krov, ploču ili razinu, visina je zadržana: {n}",
+ "modify_ops.loose_group": "Kopija grupe {name} zasebni su elementi, a ne grupa: dio koji pripada i nekopiranim elementima, npr. profil preko drugih zidova, nije kopiran",
  "modify_ops.op.done": "{op}: gotovo",
+ "modify_ops.loose_copies": "Grupa {name}: nova vrata i prozori su slobodni elementi. Uredite grupu da ih dodate",
  "modify_ops.op.failed": "Operacija nije primijenjena: {why}",
  "modify_ops.op.select_first": "Najprije odaberite elemente",
  "modify_ops.op.nothing_selected": "Ništa nije odabrano",
@@ -19,6 +21,8 @@
  "modify_ops.bind.pick_cw": "Odaberite zavjesni zid",
  "modify_ops.con.refused": "Uređivanje otkazano: {why}. Uklonite zaključavanje (kliknite njegovu oznaku) ili promijenite vrijednost",
  "modify_ops.con.breaks": "uređivanje krši ograničenje",
+ "modify_ops.con.needs_straight": "„{rule}“ traži ravnu liniju, a {line} bi postala luk",
+ "modify_ops.con.would_collapse": "{line} bi ostala bez duljine",
  "modify_ops.con.added": "{title}: dodano",
  "modify_ops.con.removed": "Ograničenje uklonjeno",
  "modify_ops.con.lock_length": "Zaključavanje duljine",
@@ -52,5 +56,15 @@
  "modify_ops.line.at_end": "Rez je na kraju: odaberite točku na liniji",
  "modify_ops.line.bend": "Rez je na savijanju ili na okomitom dijelu",
  "modify_ops.line.mep_joined": "Ovaj kraj je spojen s trasom {what}: prvo ga odvojite",
- "modify_ops.line.mep_tap": "Trasa {what} odvaja se od dijela koji bi bio uklonjen"
+ "modify_ops.line.mep_tap": "Trasa {what} odvaja se od dijela koji bi bio uklonjen",
+ "modify_ops.line.unite_line": "{what} ne leži na istom pravcu ili istoj kružnici kao prvi dio",
+ "modify_ops.line.unite_overlap": "{what} preklapa ostale ili stoji između njih",
+ "modify_ops.line.unite_circle": "Zajedno bi dijelovi zatvorili kružnicu",
+ "modify_ops.line.unite_type": "{what} ima drugu vrstu zida",
+ "modify_ops.line.unite_height": "{what} ima drugu etažu, bazu ili visinu",
+ "modify_ops.line.unite_side": "{what} ima drugu liniju položaja ili nagib, ili su slojevi obrnuti",
+ "modify_ops.line.unite_top": "Vrh ili pogled elementa {what} drukčije je oblikovan ili pričvršćen",
+ "modify_ops.line.unite_state": "{what} pripada drugoj fazi, varijanti ili grupi",
+ "modify_ops.line.unite_carries": "{what} ima drugu armaturu, opterećenja, temelje ili profile",
+ "modify_ops.level_ended": "Naredba je završila jer je sada aktivna druga razina"
 }

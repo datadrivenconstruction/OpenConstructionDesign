@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "Væg {id}: lag {l}, stykke {k}: {e}",
  "edit_status.diag.filler": "Fugefyld: {e}",
  "edit_status.corner.pinned": "Væg #{id} er fastlåst: den blev stående, og hjørnet er åbent",
+ "edit_status.corner.pinned_beam": "Bjælke #{id} er fastlåst: den blev liggende og hviler ikke længere på det flyttede",
  "edit_status.corner.join_off": "Væg #{id} må ikke samles her: den blev stående, og hjørnet er åbent",
  "edit_status.corner.no_room": "Væg #{id} ville skære et indbygget element eller forsvinde: den blev stående, og hjørnet er åbent",
- "edit_status.corner.pinned_hosted": "Væg #{id} bærer et fastlåst element: den blev stående, og hjørnet er åbent"
+ "edit_status.corner.pinned_hosted": "Væg #{id} bærer et fastlåst element: den blev stående, og hjørnet er åbent",
+ "edit_status.corner.curved": "Væg #{id} følger ikke med ved en buet væg: den blev stående, og hjørnet er åbent",
+ "edit_status.corner.off_end": "Væg #{id}: væggen, den endte ved, når den ikke længere, og samlingen er åben",
+ "cmd.edit.select_left": "Vælg vægge med åben samling",
+ "edit_status.opening.above_top": "Åbning #{id} rager op over toppen af sin væg",
+ "edit_status.corner.grouped": "Væg #{id} hører til en gruppe: den blev stående, og hjørnet er åbent",
+ "edit_status.corner.grouped_beam": "Bjælke #{id} hører til en gruppe: den blev liggende og hviler ikke længere på det flyttede"
 }

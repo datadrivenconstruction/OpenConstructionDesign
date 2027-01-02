@@ -7,7 +7,7 @@
  "mcp.check.running": "Testataan",
  "mcp.check.tip": "Yhdistää tähän palvelimeen kuten tekoälyasiakas ja kertoo, mikä on vialla ja mitä tehdä seuraavaksi.",
  "mcp.check.result": "Tulos",
- "mcp.check.ok": "Yhdistetty",
+ "mcp.check.ok": "Palvelin vastaa",
  "mcp.check.bad": "Ei yhteyttä",
  "mcp.check.mark.ok": "OK",
  "mcp.check.mark.failed": "VIRHE",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "Käyttöoikeustunnusta ei ole vielä tallennettu. Ota MCP-palvelin käyttöön tässä, jolloin tunnus luodaan, ja kopioi sitten asiakkaan määritys.",
  "mcp.check.next.token_rejected": "Tallennettu tunnus ei ole se, jota käynnissä oleva editori käyttää (uusittu, toinen editori tai vanhempi versio). Kopioi asiakkaan määritys uudelleen; komento ddc mcp stdio lukee voimassa olevan tunnuksen itse.",
  "mcp.check.next.editor_not_taking_calls": "Palvelin on käynnissä, mutta editorin ikkuna ei nyt ota kutsuja vastaan: tuo se eteen, sulje valintaikkunat, odota käynnissä olevan toiminnon päättymistä ja testaa uudelleen.",
- "mcp.check.next.broken": "Palvelin vastaa, mutta ei odotetusti: lue yllä olevat rivit, päivitä editori ja yritä uudelleen."
+ "mcp.check.next.broken": "Palvelin vastaa, mutta ei odotetusti: lue yllä olevat rivit, päivitä editori ja yritä uudelleen.",
+ "mcp.client.label": "Tekoälyohjelma",
+ "mcp.client.other": "Muu (HTTP)",
+ "mcp.client.run": "Suorita tämä päätteessä.",
+ "mcp.client.paste": "Lisää tämä tiedostoon {file}.",
+ "mcp.client.token": "Kopioitu teksti sisältää käyttötunnuksen.",
+ "mcp.client.waiting": "Odotetaan ohjelman ensimmäistä kutsua. Käynnistä se uudelleen asetuksen lisäämisen jälkeen.",
+ "mcp.client.connected": "Yhdistetty: {name}"
 }

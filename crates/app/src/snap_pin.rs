@@ -5,9 +5,12 @@
 //! kinds only know walls, grid axes and levels, so end, middle and crossing points have no pin.
 
 use crate::editor::Editor;
+use crate::fault::Said as _;
 use crate::snap::{Guide, Snap, SnapKind};
 use crate::snap_core::{Feat, SnapHit};
-use ddc_model::{ConstraintKind, ConstraintSpec, Error, Target};
+use crate::wall_tool::Outcome;
+use ddc_geom::{v2, V2};
+use ddc_model::{ConstraintKind, ConstraintSpec, Error, Model, Target};
 
 /// What the pin needs to know beyond the hit.
 #[derive(Clone, Debug, Default)]
@@ -113,29 +116,122 @@ impl Editor {
     }
 }
 
-impl Editor {
-    /// Commit the walls of a gesture; with a pin armed on the tool, the last wall and the rule of
-    /// the pinned hit are written in one operation (one undo step).
-    pub fn commit_walls_or_pinned(&mut self, segs: Vec<(ddc_geom::V2, ddc_geom::V2)>) {
-        let (Some(mut hit), Some(t)) = (self.tool.pin_armed.take(), self.current_type()) else {
-            return self.commit_walls(segs);
-        };
-        hit.refs = self.snap_refs(&Snap { p: hit.xy(), kind: hit.kind }, None);
-        let (level, height, wall_type) = (self.level, self.height, t.id);
-        let specs: Vec<ddc_model::WallSpec> = segs
-            .iter()
-            .map(|(a, b)| ddc_model::WallSpec { a: (a.x, a.y), b: (b.x, b.y), level, base_offset: 0.0, height, wall_type, offset0: None })
-            .collect();
-        let make = move |m: &mut ddc_model::Model| {
-            let ids = m.add_walls(&specs)?;
-            ids.last().copied().ok_or_else(|| Error::Invalid("no walls".into()))
-        };
-        let cx = |m: &ddc_model::Model, id: i64| PinCtx { grid: crate::constraints_ui::near_grid(m, id), ..Default::default() };
-        self.status = Some(match self.run_pinned(make, Some(hit), cx) {
-            Ok(()) => crate::tr("edst.walls_added", &[("n", &segs.len().to_string())]),
-            Err(e) => crate::constraints_ui::report(&e),
-        });
+/// The rule a pin at `hit` means for the straight wall `new` from `a` to `b` on `level`. Only a
+/// rule the wall keeps as it was drawn, so that writing it moves nothing.
+fn rule_at(m: &Model, level: i64, hit: &SnapHit, new: i64, (a, b): (V2, V2)) -> Option<ConstraintSpec> {
+    const ON: f64 = 1e-6;
+    let (kind, p) = (pin_kind(hit.kind)?, hit.xy());
+    let unit = |a: V2, b: V2| (b - a) * (1.0 / (b - a).len().max(1e-12));
+    let u = unit(a, b);
+    let along = |v: V2| u.cross(v).abs() < ON;
+    let on_line = |q: V2| u.cross(q - a).abs() < ON;
+    let spec = |walls, value| Some(ConstraintSpec { kind, walls, value });
+    if matches!(kind, ConstraintKind::AlignGrid | ConstraintKind::LockDistGrid) {
+        let grids = m.grids().ok()?.into_iter().filter(|g| g.spec.bulge == 0.0);
+        let mid = (a + b) * 0.5;
+        let near = grids
+            .filter_map(|g| {
+                let (q, r) = (v2(g.spec.a.0, g.spec.a.1), v2(g.spec.b.0, g.spec.b.1));
+                along(unit(q, r)).then(|| (g.id, unit(q, r).cross(mid - q).abs()))
+            })
+            .min_by(|x, y| x.1.total_cmp(&y.1))?;
+        // the distance itself is read from the drawn wall
+        return (kind == ConstraintKind::LockDistGrid || near.1 < ON).then(|| spec(vec![new, near.0], None))?;
     }
+    let read = || -> Result<Vec<(i64, V2, V2)>, Error> {
+        let sql = "SELECT id, ax, ay, bx, by FROM wall WHERE level=?1 AND id<>?2 AND COALESCE(bulge, 0)=0 ORDER BY id";
+        let mut st = m.sql().prepare_cached(sql)?;
+        let rows = st.query_map([level, new], |r| Ok((r.get(0)?, v2(r.get(1)?, r.get(2)?), v2(r.get(3)?, r.get(4)?))))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    };
+    let far = |(_, q, r): &(i64, V2, V2)| (crate::snap::closest_on_segment(p, *q, *r).0 - p).len();
+    let host = read()
+        .ok()?
+        .into_iter()
+        .filter(|h| {
+            let v = unit(h.1, h.2);
+            match kind {
+                ConstraintKind::Align => along(v) && on_line(h.1),
+                ConstraintKind::Parallel => along(v),
+                ConstraintKind::Perp => u.dot(v).abs() < ON && far(h) < ON,
+                _ => false,
+            }
+        })
+        .min_by(|x, y| far(x).total_cmp(&far(y)))?;
+    spec(vec![host.0, new], None)
+}
+
+/// The walls of `segs` that start or end at the pinned point.
+fn at_pin<'a>(hit: &'a SnapHit, segs: &'a [(V2, V2)]) -> impl Iterator<Item = (usize, (V2, V2))> + 'a {
+    let p = hit.xy();
+    segs.iter().copied().enumerate().filter(move |(_, (a, b))| (*a - p).len() < 1e-6 || (*b - p).len() < 1e-6)
+}
+
+impl Editor {
+    /// One of the walls handed over keeps the rule of this pin.
+    pub(crate) fn pin_held(&self, hit: &SnapHit, out: &Outcome) -> bool {
+        let Outcome::Commit(segs) = out else { return false };
+        let held = at_pin(hit, segs).any(|(_, s)| rule_at(&self.model, self.level, hit, -1, s).is_some());
+        held
+    }
+
+    /// Commit the walls of a gesture and the rules of its pins in one undo step. A pin whose rule
+    /// none of the walls keeps is named; rules that cannot all hold leave the walls without them.
+    pub(crate) fn commit_walls_pinned(&mut self, segs: &[(V2, V2)], looks: &[crate::wall_tool::Look], pins: &[SnapHit]) {
+        let Some(specs) = self.drawn_specs(segs, looks).filter(|_| !pins.is_empty()) else {
+            return self.commit_walls_as(segs, looks);
+        };
+        let left = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let (all, ends, seen) = (pins.to_vec(), segs.to_vec(), left.clone());
+        let depth = self.undo_depth();
+        let wrote = self.run_op(crate::editor::OpFn(std::sync::Arc::new(move |m: &mut Model| {
+            let ids = m.add_walls_bound(&specs, &[])?;
+            let mut left = vec![];
+            for h in &all {
+                let rule = at_pin(h, &ends).find_map(|(i, s)| rule_at(m, specs[i].level, h, ids[i], s));
+                match rule {
+                    Some(r) => m.add_constraint(&r).map(|_| ())?,
+                    None => left.push(h.kind),
+                }
+            }
+            if let Ok(mut seen) = seen.lock() {
+                *seen = left;
+            }
+            Ok(())
+        })));
+        if let Err(e) = wrote {
+            // the step is recorded and only the reload failed: a fallback would add twice
+            if self.undo_depth() > depth {
+                self.status = Some(crate::tr("edst.walls_not_built", &[("e", &e.in_words())]));
+                return;
+            }
+            self.commit_walls_as(segs, looks);
+            if self.undo_depth() > depth {
+                self.say_added(segs.len(), &crate::constraints_ui::conflict_why(&e));
+            }
+            return;
+        }
+        let left = left.lock().map(|l| l.clone()).unwrap_or_default();
+        match left.first() {
+            Some(&k) => self.say_added(segs.len(), &unheld(k)),
+            None => self.status = Some(crate::tr("edst.walls_added", &[("n", &segs.len().to_string())])),
+        }
+    }
+
+    fn say_added(&mut self, n: usize, why: &str) {
+        let n = crate::tr("edst.walls_added", &[("n", &n.to_string())]);
+        self.say(crate::status::Severity::Warning, format!("{n}; {why}"));
+    }
+
+    /// Names a pin that no wall drawn from its point keeps.
+    pub(crate) fn say_unheld(&mut self, hit: &SnapHit) {
+        self.say(crate::status::Severity::Warning, unheld(hit.kind));
+    }
+}
+
+fn unheld(k: SnapKind) -> String {
+    let rule = pin_kind(k).map(crate::constraints_ui::title).unwrap_or_default();
+    format!("{rule}: {}", crate::tr("clip.pin_none", &[]))
 }
 
 /// Convenience for tests and callers holding a bare candidate.
@@ -147,7 +243,7 @@ pub fn bare(s: Snap) -> SnapHit {
 mod tests {
     use super::*;
     use crate::snap_core::SnapRef;
-    use ddc_geom::v2;
+    use crate::wall_tool::{Event, Key, Mode};
 
     const ALL_KINDS: [SnapKind; 26] = [
         SnapKind::Endpoint,
@@ -260,6 +356,136 @@ mod tests {
         assert_eq!(rows(&ed), (0, 0), "one undo removes the wall and its rule");
         ed.redo();
         assert_eq!(rows(&ed), (1, 1), "redo brings both back");
+    }
+
+    /// A wall tool over a grid axis at x = 6, with the snaps of a view 0.2 m wide.
+    fn drawing(mode: Mode) -> (Editor, i64) {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let g = ed.model.add_grid(&ddc_model::GridSpec::line("A", (6.0, -2.0), (6.0, 9.0))).unwrap();
+        ed.reload().unwrap();
+        ed.set_mode(mode);
+        // the views hand the tool its grid lines
+        ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
+        (ed.tool.grid_on, ed.tool.radius) = (false, 0.2);
+        (ed, g)
+    }
+
+    /// The snap at `at` is pinned with its chip, then clicked.
+    fn pinned(ed: &mut Editor, at: (f64, f64)) {
+        let p = v2(at.0, at.1);
+        ed.handle(Event::Move(p));
+        for _ in 0..ed.tool.snaps.len() {
+            if ed.tool.snap().is_some_and(|s| s.kind == SnapKind::GridAxis) {
+                break;
+            }
+            ed.handle(Event::Key(Key::Tab));
+        }
+        let chip = ed.tool.pin_chip().unwrap_or_else(|| panic!("no chip at {at:?}: {:?}", ed.tool.snap()));
+        ed.handle(Event::Click(chip));
+        assert!(ed.tool.pin_armed.is_some());
+        ed.handle(Event::Move(p));
+        ed.handle(Event::Click(p));
+    }
+
+    fn rules(ed: &Editor) -> Vec<(ConstraintKind, Vec<i64>)> {
+        ed.model.constraints().unwrap().into_iter().map(|c| (c.1.kind, c.1.walls)).collect()
+    }
+
+    fn by_ends(ed: &Editor, a: V2, b: V2) -> i64 {
+        let w = ed.walls.iter().find(|w| (w.a - a).len() < 1e-6 && (w.b - b).len() < 1e-6);
+        w.unwrap_or_else(|| panic!("{:?}", ed.walls.iter().map(|w| (w.a, w.b)).collect::<Vec<_>>())).id
+    }
+
+    /// 6 m to the axis, pinned there, 4 m along it: the wall on the axis gets the rule and not
+    /// the one that only ends there. One step takes both away.
+    #[test]
+    fn a_pinned_point_binds_the_wall_that_runs_along_the_axis() {
+        let (mut ed, g) = drawing(Mode::Polyline);
+        ed.handle(Event::Click(v2(0.0, 0.0)));
+        pinned(&mut ed, (6.0, 0.0));
+        ed.handle(Event::Click(v2(6.0, 4.0)));
+        ed.handle(Event::Key(Key::Enter));
+        assert_eq!(ed.walls.len(), 2, "{:?}", ed.status);
+        let on = by_ends(&ed, v2(6.0, 0.0), v2(6.0, 4.0));
+        assert_eq!(rules(&ed), vec![(ConstraintKind::AlignGrid, vec![on, g])]);
+        ed.undo();
+        assert_eq!((ed.walls.len(), rules(&ed).len()), (0, 0));
+        ed.redo();
+        assert_eq!((ed.walls.len(), rules(&ed).len()), (2, 1));
+    }
+
+    /// The walls and their rule are written and only the view fails to follow: they are there
+    /// once, in one step.
+    #[test]
+    fn pinned_walls_whose_reload_fails_are_written_once() {
+        let (mut ed, _) = drawing(Mode::Polyline);
+        ed.handle(Event::Click(v2(0.0, 0.0)));
+        pinned(&mut ed, (6.0, 0.0));
+        ed.handle(Event::Click(v2(6.0, 4.0)));
+        let depth = ed.undo_depth();
+        // the reload refuses this row, every write of the model still works
+        ed.model.sql().execute_batch("INSERT INTO view_def(kind,name,ax,ay,bx,by,depth,far_clip) VALUES ('bogus','x',0,0,1,0,1,0)").unwrap();
+        ed.handle(Event::Key(Key::Enter));
+        let n = ed.model.sql().query_row("SELECT COUNT(*) FROM wall", [], |r| r.get::<_, i64>(0)).unwrap();
+        assert_eq!((n, rules(&ed).len(), ed.undo_depth()), (2, 1, depth + 1), "{:?}", ed.status);
+        let said = crate::tr("edst.walls_not_built", &[("e", "\u{1}")]);
+        let head = said.split('\u{1}').next().unwrap();
+        assert!(ed.status.as_deref().is_some_and(|s| s.starts_with(head)), "{:?}", ed.status);
+    }
+
+    /// The pinned corner of a rectangle: its side on the axis is bound.
+    #[test]
+    fn a_pinned_corner_of_a_rectangle_binds_its_side() {
+        let (mut ed, g) = drawing(Mode::Rect);
+        pinned(&mut ed, (6.0, 1.0));
+        ed.handle(Event::Click(v2(10.0, 5.0)));
+        assert_eq!(ed.walls.len(), 4, "{:?}", ed.status);
+        let on = by_ends(&ed, v2(6.0, 5.0), v2(6.0, 1.0));
+        assert_eq!(rules(&ed), vec![(ConstraintKind::AlignGrid, vec![on, g])]);
+    }
+
+    /// No wall runs along the axis: both are built and the pin is named, nothing is bound.
+    #[test]
+    fn a_pin_no_wall_keeps_is_named_and_the_walls_stay() {
+        let (mut ed, _) = drawing(Mode::Polyline);
+        ed.handle(Event::Click(v2(0.0, 0.0)));
+        pinned(&mut ed, (6.0, 0.0));
+        ed.handle(Event::Click(v2(9.0, 0.0)));
+        ed.handle(Event::Key(Key::Enter));
+        assert_eq!((ed.walls.len(), rules(&ed).len()), (2, 0));
+        let title = crate::constraints_ui::title(ConstraintKind::AlignGrid);
+        assert!(ed.status.as_deref().is_some_and(|s| s.contains(&title)), "{:?}", ed.status);
+    }
+
+    /// A pin of a point that was taken back is gone with it.
+    #[test]
+    fn a_pin_goes_with_its_point() {
+        let (mut ed, _) = drawing(Mode::Polyline);
+        ed.handle(Event::Click(v2(0.0, 0.0)));
+        pinned(&mut ed, (6.0, 0.0));
+        ed.handle(Event::Key(Key::Backspace));
+        ed.handle(Event::Click(v2(3.0, 0.0)));
+        ed.handle(Event::Click(v2(3.0, 4.0)));
+        ed.handle(Event::Key(Key::Enter));
+        assert_eq!((ed.walls.len(), rules(&ed).len()), (2, 0));
+        let title = crate::constraints_ui::title(ConstraintKind::AlignGrid);
+        assert!(!ed.status.as_deref().unwrap_or_default().contains(&title), "{:?}", ed.status);
+    }
+
+    /// The chain goes on through an arc from the pinned point: the straight wall before it does
+    /// not run along the axis, so the pin waits, and is named when the chain ends without one.
+    #[test]
+    fn a_pin_waits_for_the_wall_that_starts_at_its_point() {
+        let (mut ed, g) = drawing(Mode::Polyline);
+        ed.handle(Event::Click(v2(0.0, 0.0)));
+        pinned(&mut ed, (6.0, 0.0));
+        ed.handle(Event::Key(Key::Arc));
+        assert_eq!((ed.walls.len(), ed.wall_draft().pins.len()), (1, 1));
+        ed.handle(Event::Key(Key::Arc));
+        ed.handle(Event::Click(v2(6.0, 4.0)));
+        ed.handle(Event::Key(Key::Enter));
+        let on = by_ends(&ed, v2(6.0, 0.0), v2(6.0, 4.0));
+        assert_eq!(rules(&ed), vec![(ConstraintKind::AlignGrid, vec![on, g])]);
     }
 
     #[test]

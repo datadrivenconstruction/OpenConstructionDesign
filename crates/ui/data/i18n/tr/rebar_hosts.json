@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Döşeme",
  "rebar_hosts.kind.footing": "Temel",
  "rebar_hosts.kind.raft": "Radye temel",
+ "rebar_hosts.kind.strip_footing": "Sürekli temel",
  "rebar_hosts.n.column": {
   "one": "# kolon",
   "other": "# kolon"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# radye temel",
   "other": "# radye temel"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# sürekli temel",
+  "other": "# sürekli temel"
  },
  "rebar_hosts.mixed_note": "Kolon ve kirişler çubuk ve etriye alır; duvar, döşeme ve temeller ağ alır. Donatı eklemek için tek bir grup seçin.",
  "rebar_hosts.why.mixed": "Seçim kolon veya kirişleri duvar, döşeme veya temellerle karıştırıyor. Tek bir grup seçin.",

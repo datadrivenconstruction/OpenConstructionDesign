@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "แก้จุดตัด {fixed} จาก {found} จุดในขั้นตอนเดียว",
  "clash_list.fix_all_hint": "ใช้วิธีแก้ที่เลือกกับทุกจุดที่ระบบเดียวกันทะลุองค์ประกอบชนิดเดียวกัน คุณจะเห็นจำนวนก่อน และเลิกทำครั้งเดียวย้อนกลับทั้งหมด",
  "clash_list.fix_all_none": "ไม่มีสิ่งให้แก้ในกลุ่มนี้",
- "clash_list.fix_all_preview": "แก้จุดตัดได้ {fixable} จาก {found} จุด คงไว้ {skipped} จุด"
+ "clash_list.fix_all_preview": "แก้จุดตัดได้ {fixable} จาก {found} จุด คงไว้ {skipped} จุด",
+  "clash_list.show_way": "แสดงเส้นทางอ้อม",
+  "clash_list.way_shown": "วาดเส้นทางอ้อมแล้ว ยังไม่มีการเปลี่ยนแปลงใด"
 }

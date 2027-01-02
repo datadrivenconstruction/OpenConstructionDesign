@@ -7,7 +7,7 @@
  "mcp.check.running": "Controleren",
  "mcp.check.tip": "Maakt verbinding met deze server zoals een AI-client dat doet en zegt wat er mis is en wat u nu moet doen.",
  "mcp.check.result": "Resultaat",
- "mcp.check.ok": "Verbonden",
+ "mcp.check.ok": "De server antwoordt",
  "mcp.check.bad": "Niet verbonden",
  "mcp.check.mark.ok": "OK",
  "mcp.check.mark.failed": "MISLUKT",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "Er is nog geen toegangstoken opgeslagen. Zet hier de MCP-server aan, die maakt het aan, en kopieer daarna de clientconfiguratie.",
  "mcp.check.next.token_rejected": "Het opgeslagen token is niet het token dat de draaiende editor gebruikt (vernieuwd, een andere editor of een oudere versie). Kopieer de clientconfiguratie opnieuw; de opdracht ddc mcp stdio leest zelf het huidige token.",
  "mcp.check.next.editor_not_taking_calls": "De server draait, maar het editorvenster neemt nu geen aanroepen aan: breng het naar voren, sluit dialoogvensters, wacht op een lopende bewerking en controleer opnieuw.",
- "mcp.check.next.broken": "De server antwoordt, maar niet zoals verwacht: lees de regels hierboven, werk de editor bij en probeer opnieuw."
+ "mcp.check.next.broken": "De server antwoordt, maar niet zoals verwacht: lees de regels hierboven, werk de editor bij en probeer opnieuw.",
+ "mcp.client.label": "AI-client",
+ "mcp.client.other": "Anders (HTTP)",
+ "mcp.client.run": "Voer dit uit in een terminal.",
+ "mcp.client.paste": "Voeg dit toe aan {file}.",
+ "mcp.client.token": "De gekopieerde tekst bevat het toegangstoken.",
+ "mcp.client.waiting": "Wachten op de eerste aanroep van uw client. Start hem opnieuw na het toevoegen.",
+ "mcp.client.connected": "Verbonden: {name}"
 }

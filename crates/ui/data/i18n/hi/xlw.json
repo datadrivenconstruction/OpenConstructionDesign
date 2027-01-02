@@ -113,7 +113,7 @@
  "xlw.offer_export": "XLSX स्प्रेडशीट में निर्यात करें…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "निर्यात के बाद वर्कबुक खोलें",
- "xlw.scope_not_extended": "लागू किया गया, पर नई पंक्तियाँ चयन के दायरे में नहीं जोड़ी गईं।",
+ "xlw.scope_not_extended": "लागू किया गया, पर नई पंक्तियाँ चयन के दायरे में नहीं जोड़ी गईं। उन्हें चयन में जोड़ें और फिर निर्यात करें।",
  "xlw.new_rows_not_in_book": "{n} नई पंक्तियाँ वर्कबुक में नहीं जोड़ी गईं, फिर से निर्यात करें।",
  "xl.msg.row_already_created_as_x_export_again": "पंक्ति {} के रूप में पहले ही बनाई गई, फिर से निर्यात करें",
  "xlw.applied_not_refreshed": "लागू हुआ, पर व्यू ताज़ा नहीं हुआ:",

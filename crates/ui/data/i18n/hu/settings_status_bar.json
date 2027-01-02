@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Helyiségek megjelenítése 3D-ben",
  "plan.hud.axes_tip": "Tartsa lenyomva a {key} billentyűt a teljes tengelyek megjelenítéséhez",
  "status.axes_full.on": "Teljes tengelyek bekapcsolva",
- "status.axes_full.off": "Teljes tengelyek kikapcsolva"
+ "status.axes_full.off": "Teljes tengelyek kikapcsolva",
+ "status.snaps.on": "Objektumfogás bekapcsolva",
+ "status.snaps.off": "Objektumfogás kikapcsolva"
 }

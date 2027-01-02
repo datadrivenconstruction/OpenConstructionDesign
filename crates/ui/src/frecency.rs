@@ -168,7 +168,7 @@ fn cmd_score(cmd: &Command, cat: &Catalog, head: &str) -> Option<i32> {
     // a name a person reads beats another name for it at the same score, as in "Where is..."
     let words = fuzzy::vocabulary(cat, &cmd.id);
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
-    let by_word = fuzzy::best(head, &words).map(|s| s - 10);
+    let by_word = fuzzy::best(head, &words).map(|s| s - 10).max(fuzzy::by_words(head, cat, cmd, &words));
     // the gloss ("slab at the level") finds a command by what it makes, below its own name
     let gk = format!("{key}.gloss");
     let g = cat.t(&gk);

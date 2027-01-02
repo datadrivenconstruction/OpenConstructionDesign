@@ -191,5 +191,7 @@
  "view_props.template_tip": "Mẫu điều khiển một số thuộc tính: chúng hiện là “(mẫu)” và được đổi trong mẫu",
  "view_props.by_template": "{value} (mẫu)",
  "view_props.refused": "Thuộc tính góc nhìn không đổi: {why}",
- "view_gfx.cat.group": "Nhóm"
+ "view_gfx.cat.group": "Nhóm",
+ "view_gfx.tpl.save_first": "Hãy lưu mẫu trước: mẫu có thay đổi chưa lưu.",
+ "view_gfx.tpl.applied_locked": "Đã áp dụng. Số khung nhìn vẫn giữ thiết lập bị mẫu liên kết khóa: {n}."
 }

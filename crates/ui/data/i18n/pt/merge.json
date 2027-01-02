@@ -7,7 +7,7 @@
  "merge.working": "A ler {file} e procurando a base comum…",
  "merge.no_base": "Estes ficheiros não têm base comum, por isso não podem ser mesclados. Ambos devem vir de cópias do mesmo projeto feitas com esta versão ou posterior.",
  "merge.newer": "Este ficheiro foi guardado por uma versão mais recente. Atualize a aplicação para mesclá-lo.",
- "merge.damaged": "Este ficheiro está danificado e não pode ser lido.",
+ "merge.damaged": "Este ficheiro está danificado e não pode ser lido. Abra uma cópia guardada anterior.",
  "merge.failed": "A mesclagem falhou: {e}",
  "merge.nothing": "Nada a mesclar: tudo deste ficheiro já está no seu modelo.",
  "merge.total": "Total",

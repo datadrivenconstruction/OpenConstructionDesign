@@ -79,14 +79,24 @@ pub fn edit_wall_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     };
     let (hit, walls) = tl::walls_hit(m, &op)?;
     let name = tl::type_name(m, ty)?;
+    let lost = match &op {
+        WallTypeOp::Layer { act, .. } => {
+            let after: Vec<_> = tl::layers_after(m, ty, act)?.iter().map(|l| l.spec()).collect();
+            m.wall_regions_lost(ty, &after).map_err(|e| e.to_string())?
+        }
+        WallTypeOp::CopyFrom { .. } => vec![],
+    };
     let mut added = c.add_item(title_of(a), why_of(a), PlanOp::WallType(op), cx.actor)?;
     // a layer changes the walls themselves though their rows stay: never "changed 0" beside them
     added.1 .1 = added.1 .1.max(hit);
-    let extra = [
+    let mut extra = vec![
         ("wall_type", json!(format!("wall_type:{ty}"))),
         ("name", json!(fmt::text(&name))),
         ("walls_resized", json!(format!("{hit} of {walls}"))),
     ];
+    if !lost.is_empty() {
+        extra.push(("division_by_height_removed_from", json!(lost.iter().map(|l| fmt::text(l)).collect::<Vec<_>>())));
+    }
     Ok(reply(c, added, &extra))
 }
 

@@ -64,6 +64,8 @@ struct Shared {
     ai_before: Vec<Before>,
     /// Project z of the 3D scene's zero: the current level's elevation.
     z0: f64,
+    /// Project x, y of the scene's zero.
+    xy0: [f64; 2],
     /// Model (`Editor::project_id`) the clouds belong to.
     bound: Option<u64>,
     /// References as the model stores them (sorted JSON); `None` before the first bind.
@@ -199,6 +201,7 @@ struct Key {
     eye: [f32; 3],
     clip: Option<([f32; 3], [f32; 3])>,
     z0: u64,
+    xy0: [u64; 2],
 }
 
 #[cfg(not(test))]
@@ -249,14 +252,25 @@ pub fn scene_z0() -> f64 {
     with(|s| s.z0)
 }
 
+/// The plan position of the 3D scene's zero, set with [`set_scene_z0`].
+pub fn set_scene_xy(o: [f64; 2]) {
+    with(|s| s.xy0 = o);
+}
+
+fn scene_zero() -> [f64; 3] {
+    with(|s| [s.xy0[0], s.xy0[1], s.z0])
+}
+
 /// A point of the 3D scene in project coordinates.
 pub fn scene_to_abs(p: [f64; 3]) -> [f64; 3] {
-    [p[0], p[1], p[2] + scene_z0()]
+    let o = scene_zero();
+    std::array::from_fn(|k| p[k] + o[k])
 }
 
 /// A project point in the 3D scene's coordinates.
 pub fn abs_to_scene(p: [f64; 3]) -> [f64; 3] {
-    [p[0], p[1], p[2] - scene_z0()]
+    let o = scene_zero();
+    std::array::from_fn(|k| p[k] - o[k])
 }
 
 /// The referenced clouds.
@@ -291,6 +305,28 @@ pub fn remove_missing(i: usize) {
             s.missing.remove(i);
         }
     });
+}
+
+/// Points missing cloud `i` to `file`; its name, place and look stay. The other missing clouds of
+/// the same folder follow when their files lie beside it. The files are read again.
+fn relocate(a: &mut EditorApp, i: usize, file: &std::path::Path) {
+    with(|s| {
+        let Some(was) = s.missing.get(i).map(|r| std::path::PathBuf::from(&r.path)) else { return };
+        for (k, r) in s.missing.iter_mut().enumerate() {
+            let old = std::path::PathBuf::from(&r.path);
+            if k == i {
+                r.path = file.to_string_lossy().into_owned();
+            } else if old.parent() == was.parent() && !old.is_file() {
+                let near = old.file_name().map(|n| file.with_file_name(n)).filter(|p| p.is_file());
+                if let Some(p) = near {
+                    r.path = p.to_string_lossy().into_owned();
+                }
+            }
+        }
+        s.rev = next_rev();
+    });
+    a.pointcloud.msg = None;
+    store::read(a, missing());
 }
 
 /// Changes the reference of cloud `i` (placement, color, size, visibility).
@@ -584,13 +620,13 @@ pub fn after_show_3d(
 
 /// Box around the project-space box `b` in cloud-local space (exact without rotation; the GPU
 /// clips each point in project space anyway).
-fn local_box(r: &PointCloudRef, origin: [f64; 3], b: ([f32; 3], [f32; 3])) -> Aabb {
+fn local_box(r: &PointCloudRef, origin: [f64; 3], b: ([f64; 3], [f64; 3])) -> Aabb {
     let mut out: Option<Aabb> = None;
     for k in 0..8 {
         let p = [
-            if k & 1 == 0 { b.0[0] } else { b.1[0] } as f64,
-            if k & 2 == 0 { b.0[1] } else { b.1[1] } as f64,
-            if k & 4 == 0 { b.0[2] } else { b.1[2] } as f64,
+            if k & 1 == 0 { b.0[0] } else { b.1[0] },
+            if k & 2 == 0 { b.0[1] } else { b.1[1] },
+            if k & 4 == 0 { b.0[2] } else { b.1[2] },
         ];
         let l = to_local(r, origin, p);
         let o = out.get_or_insert(Aabb { min: l, max: l });
@@ -654,6 +690,21 @@ pub fn select_colored(
     budget: usize,
     heat: Option<&Heat>,
 ) -> Vec<PointVertex> {
+    let wide = |p: [f32; 3]| p.map(f64::from);
+    let clip = clip.map(|(a, b)| (wide(a), wide(b)));
+    select_from(clouds, wide(eye), clip, budget, heat, [0.0; 3])
+}
+
+/// `eye` and `clip` in project coordinates; the vertices are measured from `zero`, taken off
+/// in f64.
+fn select_from(
+    clouds: &[Entry],
+    eye: [f64; 3],
+    clip: Option<([f64; 3], [f64; 3])>,
+    budget: usize,
+    heat: Option<&Heat>,
+    zero: [f64; 3],
+) -> Vec<PointVertex> {
     let vis: Vec<&Entry> = clouds
         .iter()
         .filter(|e| e.r.visible && !e.data.cloud.is_empty())
@@ -664,7 +715,7 @@ pub fn select_colored(
         let (r, d) = (&e.r, &e.data);
         let share = (budget as f64 * d.cloud.len() as f64 / total.max(1) as f64) as usize;
         let o = d.cloud.origin;
-        let eye_l = to_local(r, o, [eye[0] as f64, eye[1] as f64, eye[2] as f64]);
+        let eye_l = to_local(r, o, eye);
         let clip_l = clip.map(|b| local_box(r, o, b));
         let sel = d.tree.select_clipped(&d.cloud.pos, eye_l, share, clip_l.as_ref());
         let dev = heat.and_then(|h| h.of(&e.data).map(|v| (v, h.tol, h.max)));
@@ -677,7 +728,7 @@ pub fn select_colored(
                 None => color_of(d, r.color, i as usize),
             };
             out.push(PointVertex {
-                pos: [w[0] as f32, w[1] as f32, w[2] as f32],
+                pos: std::array::from_fn(|k| (w[k] - zero[k]) as f32),
                 size_px: r.point_px.clamp(1.0, 16.0),
                 rgba: [cr, cg, cb, 255],
             });
@@ -701,24 +752,21 @@ pub fn frame_for(eye: [f32; 3], clip: Option<([f32; 3], [f32; 3])>) -> Option<Po
             .map(|n| n.bounds.max[0] - n.bounds.min[0])
             .fold(1.0f32, f32::max);
         // eye and box come in scene coordinates; points are selected in project ones
-        let dz = s.z0 as f32;
-        let up = |p: [f32; 3]| [p[0], p[1], p[2] + dz];
-        let (eye, clip) = (up(eye), clip.map(|(a, b)| (up(a), up(b))));
-        let z0 = s.z0.to_bits();
+        let zero = [s.xy0[0], s.xy0[1], s.z0];
+        let up = |p: [f32; 3]| -> [f64; 3] { std::array::from_fn(|k| f64::from(p[k]) + zero[k]) };
+        let (z0, xy0) = (s.z0.to_bits(), s.xy0.map(f64::to_bits));
         if let Some((k, f)) = &s.cache {
             let moved = (0..3)
                 .map(|a| (k.eye[a] - eye[a]).powi(2))
                 .sum::<f32>()
                 .sqrt();
-            if k.rev == s.rev && k.clip == clip && k.z0 == z0 && moved < reach * 0.02 {
+            if k.rev == s.rev && k.clip == clip && k.z0 == z0 && k.xy0 == xy0 && moved < reach * 0.02 {
                 return Some(f.clone());
             }
         }
         s.frames += 1;
-        let mut pts = select_colored(&s.clouds, eye, clip, s.budget, s.heat.as_deref());
-        for p in &mut pts {
-            p.pos[2] -= dz;
-        }
+        let around = clip.map(|(a, b)| (up(a), up(b)));
+        let pts = select_from(&s.clouds, up(eye), around, s.budget, s.heat.as_deref(), zero);
         let f = PointFrame {
             rev: s.frames,
             points: pts.into(),
@@ -729,6 +777,7 @@ pub fn frame_for(eye: [f32; 3], clip: Option<([f32; 3], [f32; 3])>) -> Option<Po
                 eye,
                 clip,
                 z0,
+                xy0,
             },
             f.clone(),
         ));
@@ -750,6 +799,30 @@ pub fn auto_offset(c: &Cloud) -> Option<[f64; 3]> {
         -(lo[1] + b.min[1] as f64).floor(),
         0.0,
     ])
+}
+
+/// Puts a survey cloud where the others of its survey are, so that their mutual position holds:
+/// like a survey cloud already there, else like the terrain, on the site base point, north and
+/// map scale (exact at the cloud's middle: the cloud itself keeps its size).
+fn join_survey(e: &mut Entry, others: &[PointCloudRef], site: &ddc_model::SiteProps) {
+    let base = site.base;
+    // only a cloud the import itself had to bring home
+    if e.r.offset == [0.0; 3] {
+        return;
+    }
+    let Some(b) = e.data.cloud.bounds() else { return };
+    let o = e.data.cloud.origin;
+    let at: [f64; 2] = std::array::from_fn(|k| o[k] + 0.5 * f64::from(b.min[k] + b.max[k]));
+    let near = |p: [f64; 2]| (at[0] - p[0]).abs() < FAR_M && (at[1] - p[1]).abs() < FAR_M;
+    if let Some(r) = others.iter().find(|r| r.pivot != [0.0; 3] && near([r.pivot[0], r.pivot[1]])) {
+        (e.r.offset, e.r.pivot, e.r.rotation_deg) = (r.offset, r.pivot, r.rotation_deg);
+    } else if (base.0 != 0.0 || base.1 != 0.0) && near([base.0, base.1]) {
+        let (s, c) = site.north_deg.to_radians().sin_cos();
+        let (x, y) = ((at[0] - base.0) / site.scale, (at[1] - base.1) / site.scale);
+        e.r.offset = [x * c - y * s - at[0], x * s + y * c - at[1], -base.2];
+        e.r.pivot = [at[0], at[1], 0.0];
+        e.r.rotation_deg = site.north_deg;
+    }
 }
 
 /// Reads and indexes a cloud file (job thread).
@@ -912,6 +985,8 @@ pub struct PcUi {
     restore: Option<Job<store::Restored>>,
     /// A pointer is down or a value of the window is being typed: a move is not stored yet.
     holding: bool,
+    /// Missing cloud whose file is to be picked.
+    locate: Option<usize>,
 }
 
 /// What the window asked for this frame; done with the whole app after it.
@@ -970,7 +1045,7 @@ fn start(ui: &mut PcUi, path: std::path::PathBuf, cat: &ddc_ui::Catalog) {
 }
 
 pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
-    let typing = app.pointcloud.open && ctx.wants_keyboard_input();
+    let typing = app.pointcloud.open && crate::shell::pane_focus::keys_taken(ctx);
     app.pointcloud.holding = typing || ctx.input(|i| i.pointer.any_down());
     if store::frame(app) {
         ctx.request_repaint_after(std::time::Duration::from_millis(100));
@@ -979,7 +1054,10 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     if let Some((_, job)) = app.pointcloud.job.as_mut() {
         match job.poll() {
             Poll::Running => ctx.request_repaint_after(std::time::Duration::from_millis(100)),
-            Poll::Done(e) => {
+            Poll::Done(mut e) => {
+                let placed: Vec<PointCloudRef> = clouds().into_iter().map(|c| c.r).chain(missing()).collect();
+                let site = app.ed.model.site().unwrap_or_default();
+                join_survey(&mut e, &placed, &site);
                 let n = crate::jobs::count_text(app.sh.cat.lang, e.data.cloud.len() as u64);
                 let mut msg = app
                     .sh
@@ -1095,16 +1173,17 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     if act.measure {
         start_measure(app);
     }
+    if let Some(i) = app.pointcloud.locate.take() {
+        let title = app.sh.cat.t("pointcloud.title");
+        let dlg = crate::file_pick::Dlg::new().add_filter(title, &Format::EXTENSIONS);
+        dlg.pick_one(app, move |app, p| relocate(app, i, &p));
+    }
     if pick {
         let c = &app.sh.cat;
         let mut exts: Vec<&str> = Format::EXTENSIONS.to_vec();
         exts.extend(["rcp", "rcs"]);
-        if let Some(p) = crate::file_pick::Dlg::new()
-            .add_filter(c.t("pointcloud.title"), &exts)
-            .pick_file()
-        {
-            start(&mut app.pointcloud, p, &app.sh.cat);
-        }
+        let dlg = crate::file_pick::Dlg::new().add_filter(c.t("pointcloud.title"), &exts);
+        dlg.pick_one(app, |app, p| start(&mut app.pointcloud, p, &app.sh.cat));
     }
 }
 
@@ -1282,7 +1361,13 @@ fn body(
         // the reading on open lands by position: nothing is removed under it
         if !reading {
             let (rm, rt) = (cat.t("pointcloud.remove"), cat.t("pointcloud.remove_tip"));
-            if Button::quiet(&rm).tooltip(&rt, "").show(ui, th).clicked() {
+            let gone = ui.horizontal(|ui| {
+                if Button::secondary(&cat.t("src.watch.locate")).show(ui, th).clicked() {
+                    st.locate = Some(i);
+                }
+                Button::quiet(&rm).tooltip(&rt, "").show(ui, th).clicked()
+            });
+            if gone.inner {
                 remove_missing(i);
                 break;
             }
@@ -1324,7 +1409,12 @@ fn body(
         // long survey offsets take the next line rather than run past the window
         ui.horizontal_wrapped(|ui| {
             for (k, v) in r.offset.iter_mut().enumerate() {
-                num(ui, th, cat, (i, "offset", k), &lbl, v, 3, (-1e7, 1e7));
+                let id = egui::Id::new(("pointcloud", (i, "offset", k)));
+                let units = crate::units::active_units();
+                let nf = ddc_ui::widgets::NumberFormat::for_lang(cat.lang);
+                let shown = crate::shell::drawing_kit::fmt_offset(*v, units, nf, 3);
+                let w = field_w(ui, th, &shown);
+                crate::shell::drawing_kit::offset_field(ui, th, id, (id.with("lbl"), &lbl), v, units, nf, 3, w);
             }
         });
         let lbl = cat.t("pointcloud.rotation");
@@ -1424,6 +1514,11 @@ fn cancelled_row(ui: &mut egui::Ui, cat: &ddc_ui::Catalog, th: &ddc_ui::Theme, k
     .inner
 }
 
+/// A height of the scan with its unit, in the units of the project.
+fn height(cat: &ddc_ui::Catalog, v: f64, u: crate::units::Units) -> String {
+    crate::units::display_length_lang(v, u, cat.lang)
+}
+
 /// Plan slice, floors to make levels at, and the deviation of the model from the scan.
 fn work(
     ui: &mut egui::Ui,
@@ -1439,7 +1534,7 @@ fn work(
     ui.separator();
     let mut on = slice_on();
     let (lo, hi) = crate::pointcloud_fit::BAND;
-    let tip = cat.tf("pointcloud.slice_tip", &[("lo", &format!("{lo:.1}")), ("hi", &format!("{hi:.1}"))]);
+    let tip = cat.tf("pointcloud.slice_tip", &[("lo", &height(cat, lo, crate::units::active_units())), ("hi", &height(cat, hi, crate::units::active_units()))]);
     ddc_ui::widgets::checkbox(ui, th, &mut on, &cat.t("pointcloud.slice_on")).on_hover_text(tip);
     if on != slice_on() {
         set_slice_on(on);
@@ -1478,7 +1573,7 @@ fn work(
     }
     for &z in floors.iter().take(12) {
         ui.horizontal(|ui| {
-            ui.label(cat.tf("pointcloud.floor_at", &[("z", &format!("{z:.2}"))]));
+            ui.label(cat.tf("pointcloud.floor_at", &[("z", &height(cat, z, crate::units::active_units()))]));
             let (l, t) = (cat.t("pointcloud.floor_add"), cat.t("pointcloud.floor_add_tip"));
             if Button::secondary(&l).tooltip(&t, "").show(ui, th).clicked() {
                 act.level_at = Some(z);
@@ -1534,6 +1629,13 @@ fn work(
 /// Narrowest number field of the window, points.
 const FIELD_W: f32 = 80.0;
 
+/// Width of a field that shows `text` whole.
+fn field_w(ui: &egui::Ui, th: &ddc_ui::Theme, text: &str) -> f32 {
+    let font = th.font(ddc_ui::theme::Role::Body);
+    let tw = ui.painter().layout_no_wrap(text.to_owned(), font, egui::Color32::PLACEHOLDER).size().x;
+    (tw + 2.0 * th.d().pad_x + 4.0).max(FIELD_W)
+}
+
 /// A labelled number field, as wide as its value; `salt` keeps fields of different clouds apart.
 #[allow(clippy::too_many_arguments)]
 fn num(
@@ -1549,13 +1651,10 @@ fn num(
     use ddc_ui::widgets::{field::format_number, NumberField, NumberFormat};
     let nf = NumberFormat::for_lang(cat.lang);
     // as wide as the value it shows: a survey offset of -5,000,000 is never cut
-    let shown = format_number(*v, decimals, nf);
-    let font = th.font(ddc_ui::theme::Role::Body);
-    let tw = ui.painter().layout_no_wrap(shown, font, egui::Color32::PLACEHOLDER).size().x;
-    let w = (tw + 2.0 * th.d().pad_x + 4.0).max(FIELD_W);
+    let w = field_w(ui, th, &format_number(*v, decimals, nf));
     ui.horizontal(|ui| {
         let id = egui::Id::new(("pointcloud", salt));
-        if salt.2 == 0 && salt.1 != "offset" {
+        if salt.2 == 0 {
             ui.label(label);
         }
         NumberField::new(id, v, nf)
@@ -1570,6 +1669,25 @@ fn num(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn panel_heights_follow_the_project_units() {
+        use crate::units::Units;
+        let en = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        assert!(height(&en, 2.8, Units::Metric).ends_with("mm"), "{}", height(&en, 2.8, Units::Metric));
+        let feet = height(&en, 3.048, Units::Imperial);
+        assert!(feet.contains('\''), "{feet}");
+        for key in ["pointcloud.floor_at", "pointcloud.slice_tip"] {
+            for &lang in ddc_ui::Lang::ALL {
+                let text = ddc_ui::Catalog::new(lang).t(key);
+                // as a word of its own: the Kazakh for "and" begins with the same letter
+                for unit in ["} m", "} mm", "} \u{43c}", "} \u{43c}\u{43c}"] {
+                    let mut after = text.match_indices(unit).map(|(i, s)| &text[i + s.len()..]);
+                    assert!(after.all(|t| t.starts_with(char::is_alphabetic)), "{}: {text}", lang.code());
+                }
+            }
+        }
+    }
 
     fn entry(n: usize, rgb: bool) -> Entry {
         let mut c = Cloud {
@@ -1632,6 +1750,46 @@ mod tests {
         store::frame(&mut a);
         assert_eq!(listed(), 0, "and the adding is taken back");
         assert_eq!(a.ed.model.pointclouds_json().unwrap(), None);
+    }
+
+    /// A project moved without its scans: pointing at one file brings it back where it was placed,
+    /// with the scan that lay beside it.
+    #[test]
+    fn a_missing_cloud_is_found_again_and_keeps_its_place() {
+        use crate::{editor::Editor, shell::EditorApp};
+        let _one = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!("ocd-pc-locate-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in ["hall.xyz", "yard.xyz"] {
+            std::fs::write(dir.join(f), "0 0 0\n1 0 0\n0 1 0\n0 0 1\n").unwrap();
+        }
+        let mut a = EditorApp::new(Editor::start_project().unwrap(), None, "test".into());
+        store::frame(&mut a);
+        let gone = |f: &str| {
+            let mut r = PointCloudRef::new(&dir.join("gone").join(f).to_string_lossy());
+            r.offset = [5.0, 6.0, 7.0];
+            r
+        };
+        with(|s| s.missing = vec![gone("hall.xyz"), gone("yard.xyz")]);
+        store::frame(&mut a);
+        let steps = a.ed.undo_len();
+        relocate(&mut a, 0, &dir.join("hall.xyz"));
+        for _ in 0..500 {
+            if !store::frame(&mut a) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(missing().is_empty(), "{:?}", a.pointcloud.msg);
+        let list = clouds();
+        assert_eq!(list.len(), 2);
+        for (e, f) in list.iter().zip(["hall.xyz", "yard.xyz"]) {
+            assert_eq!((e.r.offset, e.data.cloud.len()), ([5.0, 6.0, 7.0], 4));
+            assert_eq!(std::path::Path::new(&e.r.path), dir.join(f));
+        }
+        assert_eq!(a.ed.undo_len(), steps + 1, "one step");
+        assert!(a.ed.model.pointclouds_json().unwrap().unwrap().contains("hall.xyz"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -1728,6 +1886,56 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(auto_offset(&near), None);
+    }
+
+    fn survey_tile(e: f64, n: f64) -> Entry {
+        let cloud = Cloud {
+            origin: [e, n, 100.0],
+            pos: vec![[0.5, 0.5, 0.0], [10.0, 10.0, 1.0]],
+            ..Default::default()
+        };
+        let mut r = PointCloudRef::new("tile.las");
+        if let Some(o) = auto_offset(&cloud) {
+            r.offset = o;
+            r.pivot = [-o[0], -o[1], 0.0];
+        }
+        Entry {
+            r,
+            data: Arc::new(Data::new(cloud)),
+        }
+    }
+
+    #[test]
+    fn two_tiles_of_one_survey_keep_their_mutual_position() {
+        let a = survey_tile(500_000.0, 5_400_000.0);
+        let mut b = survey_tile(500_040.0, 5_400_000.0);
+        join_survey(&mut b, std::slice::from_ref(&a.r), &Default::default());
+        let (pa, pb) = (a.r.place(a.data.cloud.world(0)), b.r.place(b.data.cloud.world(0)));
+        assert!((pb[0] - pa[0] - 40.0).abs() < 1e-6 && (pb[1] - pa[1]).abs() < 1e-6, "{pa:?} {pb:?}");
+    }
+
+    #[test]
+    fn a_survey_cloud_lands_on_the_terrain_of_the_same_survey() {
+        let mut c = survey_tile(500_100.0, 5_400_000.0);
+        let site = ddc_model::SiteProps {
+            base: (500_000.0, 5_400_000.0, 90.0),
+            north_deg: 90.0,
+            ..Default::default()
+        };
+        join_survey(&mut c, &[], &site);
+        // the terrain import turns (survey - base) by the north angle and drops the base height
+        let p = c.r.place([500_100.0, 5_400_000.0, 100.0]);
+        assert!(p[0].abs() < 1e-6 && (p[1] - 100.0).abs() < 1e-6 && (p[2] - 10.0).abs() < 1e-6, "{p:?}");
+        // map units per project unit, as the terrain import divides: exact at the middle
+        let mut c = survey_tile(501_000.0, 5_400_000.0);
+        let site = ddc_model::SiteProps {
+            base: (500_000.0, 5_400_000.0, 0.0),
+            scale: 0.5,
+            ..Default::default()
+        };
+        join_survey(&mut c, &[], &site);
+        let p = c.r.place([501_005.25, 5_400_005.25, 100.0]);
+        assert!((p[0] - 2010.5).abs() < 1e-6 && (p[1] - 10.5).abs() < 1e-6, "{p:?}");
     }
 
     #[test]
@@ -2035,5 +2243,42 @@ mod tests {
         let two = vec![[0.0, 0.0, 2.8], [0.1, 0.0, 2.8], [0.0, 0.0, 3.0], [0.1, 0.1, 3.0]];
         assert_eq!(layer_of(two, 3.0), vec![[0.0, 0.0, 3.0], [0.1, 0.1, 3.0]]);
         reset_clouds();
+    }
+
+    #[test]
+    fn a_far_scan_is_drawn_and_picked_from_the_scene_zero() {
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        while !clouds().is_empty() {
+            remove(0);
+        }
+        set_scene_z0(0.0);
+        set_scene_xy([500_000.0, 5_500_000.0]);
+        let mut c = ddc_io::pointcloud::Cloud::default();
+        c.origin = [500_000.0, 5_500_000.0, 0.0];
+        c.pos.push([1.25, 2.5, 0.5]);
+        add(Entry { r: PointCloudRef::new("far.las"), data: Arc::new(Data::new(c)) });
+        let f = frame_for([1.0, 2.0, 10.0], None).unwrap();
+        assert_eq!(f.points[0].pos, [1.25, 2.5, 0.5]);
+        assert_eq!(scene_to_abs([1.25, 2.5, 0.5]), [500_001.25, 5_500_002.5, 0.5]);
+        assert_eq!(abs_to_scene([500_001.25, 5_500_002.5, 0.5]), [1.25, 2.5, 0.5]);
+        remove(0);
+        set_scene_xy([0.0, 0.0]);
+    }
+
+    /// The page cannot wait for its dialog: the chosen scan arrives later and is read all the same.
+    #[test]
+    fn a_scan_chosen_in_the_page_is_added() {
+        let d = ddc_model::temp_dir().join(format!("ddc_pc_page_{}", ddc_model::process_id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let file = d.join("room.xyz");
+        std::fs::write(&file, "0 0 0\n1 0 0\n0 1 0\n0 0 1\n").unwrap();
+        let mut a = crate::shell::EditorApp::new(crate::editor::Editor::start_project().unwrap(), None, "test".into());
+        crate::web_files::play(true);
+        crate::web_io::CHOICE.with(|c| *c.borrow_mut() = Some(vec![file]));
+        let dlg = crate::file_pick::Dlg::new().add_filter("scan", &["xyz"]);
+        dlg.pick_one(&mut a, |a, p| start(&mut a.pointcloud, p, &a.sh.cat));
+        crate::web_files::play(false);
+        assert_eq!(a.pointcloud.job.as_ref().map(|j| j.0.as_str()), Some("room.xyz"));
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

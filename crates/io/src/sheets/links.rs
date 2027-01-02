@@ -117,6 +117,29 @@ impl SetIndex {
         Ok(())
     }
 
+    /// [`add_page`](Self::add_page) for a sheet split over `w`×`h` mm pages: each page carries
+    /// the part of every link it shows, and a bookmark opens the page its place is on.
+    pub fn add_tiles<W: Write>(&mut self, book: &mut PdfBook<W>, id: i64, page: &crate::pdf::Sheet, links: &[SheetLink], size: (f64, f64)) -> Result<(), crate::pdf::PdfError> {
+        let (w, h) = size;
+        let origins = crate::pdf::tile_origins(page.width_mm, page.height_mm, w, h);
+        let first = book.page_count();
+        for (tile, o) in crate::pdf::tiles(page, w, h).iter().zip(&origins) {
+            for l in links {
+                if let (Some(to), Some(rect)) = (self.target(l), on_tile(l.rect, *o, size)) {
+                    book.link_on_next_page(rect, to);
+                }
+            }
+            book.add_page(tile)?;
+        }
+        for (k, share) in self.of_sheet.get(&id).into_iter().flatten() {
+            let y = page.height_mm * share;
+            let at = origins.iter().position(|o| o[1] <= y && y <= o[1] + h).unwrap_or(0);
+            let p = &mut self.places[*k];
+            (p.page, p.y) = (first + at, y - origins[at][1]);
+        }
+        Ok(())
+    }
+
     /// The bookmarks and the page names of the finished book.
     pub fn finish<W: Write>(self, book: &mut PdfBook<W>) {
         let mut names = vec![String::new(); book.page_count()];
@@ -130,6 +153,13 @@ impl SetIndex {
     }
 }
 
+/// The part of the link rectangle `r` ([x, y, w, h] of the sheet) seen on the page at `o`.
+fn on_tile(r: [f64; 4], o: [f64; 2], size: (f64, f64)) -> Option<[f64; 4]> {
+    let (x0, y0) = ((r[0] - o[0]).max(0.0), (r[1] - o[1]).max(0.0));
+    let (x1, y1) = ((r[0] + r[2] - o[0]).min(size.0), (r[1] + r[3] - o[1]).min(size.1));
+    (x1 > x0 && y1 > y0).then(|| [x0, y0, x1 - x0, y1 - y0])
+}
+
 /// The sheet each view placed on a set is cut from or called out on: a section or an elevation is
 /// marked on the first floor plan, an enlarged part on the first sheet that shows it whole.
 pub(super) fn origins(m: &Model) -> Result<BTreeMap<i64, (i64, String)>, SheetError> {
@@ -137,7 +167,10 @@ pub(super) fn origins(m: &Model) -> Result<BTreeMap<i64, (i64, String)>, SheetEr
     let mut whole: Vec<(i64, ViewRef)> = vec![];
     let mut numbers = HashMap::new();
     let mut all = vec![];
-    for (id, s) in m.sheets().map_err(me)? {
+    let mut sheets = m.sheets().map_err(me)?;
+    // as view_placements: the set's own sheets are named before hand-made ones
+    sheets.sort_by_key(|(_, s)| !s.fields.contains_key(ddc_model::DSET_FIELD));
+    for (id, s) in sheets {
         numbers.insert(id, s.number.clone());
         let content = super::Content::of(&s);
         let set = s.fields.contains_key(ddc_model::DSET_FIELD);
@@ -169,4 +202,40 @@ pub(super) fn origins(m: &Model) -> Result<BTreeMap<i64, (i64, String)>, SheetEr
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tile_tests {
+    use super::on_tile;
+
+    #[test]
+    fn a_link_shows_on_every_page_that_shows_its_rectangle() {
+        let r = [400.0, 10.0, 30.0, 20.0];
+        assert_eq!(on_tile(r, [0.0, 0.0], (420.0, 297.0)), Some([400.0, 10.0, 20.0, 20.0]));
+        assert_eq!(on_tile(r, [410.0, 0.0], (420.0, 297.0)), Some([0.0, 10.0, 20.0, 20.0]));
+        assert_eq!(on_tile(r, [0.0, 287.0], (420.0, 297.0)), None);
+    }
+}
+
+#[cfg(test)]
+mod origin_tests {
+    use ddc_model::{Model, SectionSpec, SheetDef, ViewKind, ViewRef, ViewportDef};
+
+    #[test]
+    fn a_detail_names_the_sheet_of_the_set_not_a_hand_sheet() {
+        let mut m = Model::open(":memory:").unwrap();
+        let spec = SectionSpec { kind: ViewKind::Section, name: "1".into(), a: (0.0, -1.0), b: (0.0, 1.0), depth: 5.0, far_clip: false, steps: vec![] };
+        let view = ViewRef::View(m.add_view_def(&spec).unwrap());
+        let mut on = |number: &str, fields: &[(&str, &str)]| {
+            let mut s = SheetDef::new(number, "S");
+            s.fields.extend(fields.iter().map(|f| (f.0.to_string(), f.1.to_string())));
+            let sheet = m.add_sheet(&s).unwrap();
+            let vp = ViewportDef { sheet, view, scale: 50.0, center: (100.0, 100.0), crop: None, title: "1".into() };
+            (sheet, m.add_viewport(&vp).unwrap())
+        };
+        on("A-000", &[]);
+        let set = on("A-100", &[(ddc_model::DSET_FIELD, "sections:1")]);
+        let detail = on("A-500", &[(ddc_model::DSET_FIELD, "details:1"), (ddc_model::DSET_CONTENT, "detail")]);
+        assert_eq!(super::origins(&m).unwrap().get(&detail.1), Some(&(set.0, "A-100".to_string())));
+    }
 }

@@ -391,9 +391,14 @@ pub fn axis_rings(path: &[V2], width: f64) -> Vec<Vec<V2>> {
 
 /// Flat slabs from `axis_rings` with the top at `top`.
 pub fn axis_meshes(path: &[V2], width: f64, top: f64, thickness: f64) -> Vec<Mesh> {
+    flat_meshes(axis_rings(path, width), top, thickness)
+}
+
+/// A flat slab per ring with the top at `top`: the stand-in of a body that cannot be built.
+pub fn flat_meshes(rings: Vec<Vec<V2>>, top: f64, thickness: f64) -> Vec<Mesh> {
     let tol = Tol::default();
     let t = if thickness > 0.0 { thickness } else { 0.1 };
-    axis_rings(path, width)
+    rings
         .into_iter()
         .filter_map(|r| {
             let p = Profile::new(r, vec![], tol).ok()?;
@@ -454,6 +459,18 @@ impl Ramp {
             path.dedup_by(|x, y| (*x - *y).len() < 1e-9);
         }
         out
+    }
+
+    /// The surface walked on as closed lines: every run on its slope, every landing.
+    pub fn wire(&self) -> Vec<Vec<crate::math::V3>> {
+        let at = |p: V2, z: f64| v3(p.x, p.y, z);
+        let run = |f: &RampFlight| {
+            let n = v2(-f.dir.y, f.dir.x) * (self.def.width / 2.0);
+            let (a, b) = (f.start, f.end());
+            vec![at(a + n, f.z0), at(a - n, f.z0), at(b - n, f.z1), at(b + n, f.z1), at(a + n, f.z0)]
+        };
+        let flat = |l: &RampLanding| l.ring.iter().chain(l.ring.first()).map(|p| at(*p, l.top)).collect::<Vec<_>>();
+        self.flights.iter().map(run).chain(self.landings.iter().map(flat)).collect()
     }
 
     pub fn qty(&self) -> RampQty {

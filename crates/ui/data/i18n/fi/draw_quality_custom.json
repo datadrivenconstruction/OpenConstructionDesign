@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "Käytetäänkö ne vai hylätäänkö ne?",
  "draw_quality.halftone": "{category} puolisävy",
  "draw_quality.styles.name": "Viivatyylit",
- "draw_quality.styles.other_level": "Tallentamattomia tyylimuutoksia tasolle {level}: käytä tai peru ne muokataksesi tätä tasoa."
+ "draw_quality.styles.other_level": "Tallentamattomia tyylimuutoksia tasolle {level}: käytä tai peru ne muokataksesi tätä tasoa.",
+ "draw_quality.range.other_level": "Tason {level} näkymäalue on tallentamatta: käytä tai peruuta se, jotta voit muokata tätä tasoa."
 }

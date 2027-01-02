@@ -13,7 +13,7 @@
  "versions.list_failed": "ไม่สามารถอ่านเวอร์ชันได้: {e}",
  "versions.newest": "{time} (ล่าสุด)",
  "versions.no_elements": "ไม่มีองค์ประกอบ",
- "versions.not_found": "เวอร์ชันนั้นไม่ได้เก็บไว้อีกแล้ว",
+ "versions.not_found": "เวอร์ชันนั้นไม่ได้เก็บไว้อีกแล้ว เลือกเวอร์ชันอื่น",
  "versions.pair": "{newer} เทียบกับ {older}",
  "versions.reading": "กำลังอ่านเวอร์ชันที่เก็บไว้…",
  "versions.restore": "กู้คืน",

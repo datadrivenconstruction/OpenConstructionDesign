@@ -55,7 +55,7 @@
  "dwg_add.scale": "Målestok",
  "dwg_add.scale_tip": "Tegningens målestok: en ny tekst er 2,5 mm høj på papiret ved denne målestok, medmindre laget allerede har tekster",
  "dwg_add.add_text": "Tilføj tekst i punktet",
- "dwg_add.radius": "Radius, m",
+ "dwg_add.radius": "Radius",
  "dwg_add.radius_hint": "klik",
  "dwg_add.radius_tip": "Skrevet radius: ét klik på centrum laver cirklen. Tomt: klik på centrum, og derefter på et punkt på cirklen",
  "dwg_add.add_circle": "Tilføj cirkel i punktet",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "Tekst tilføjet på laget {layer}",
  "dwg_add.st.circle_added": "Cirkel tilføjet på laget {layer}",
  "dwg_add.st.arc_added": "Bue tilføjet på laget {layer}",
- "dwg_add.length": "Længde, m",
+ "dwg_add.length": "Længde",
  "dwg_add.length_hint": "klik",
  "dwg_add.length_tip": "Skrevet længde: hvert klik sætter retningen, og næste punkt ligger præcis så langt fra det sidste. Tomt: punktet er der, hvor du klikker"
 }

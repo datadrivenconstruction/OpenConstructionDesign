@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Niet verplaatst, een opening of getekende bovenkant zou niet passen: {walls}",
  "boundary_link.follow.columns": "Met de vloer verplaatste kolommen: {n}",
  "boundary_link.follow.columns_kept": "Niet verplaatst, de kolom zou geen hoogte overhouden: {columns}",
- "boundary_link.follow.blocked": "Vloer {slab} kan wand {wall} niet volgen: de omtrek zou ongeldig worden"
+ "boundary_link.follow.blocked": "Vloer {slab} kan wand {wall} niet volgen: de omtrek zou ongeldig worden",
+ "boundary_link.follow.grouped": "Niet verplaatst, deel van een groep: {items}"
 }

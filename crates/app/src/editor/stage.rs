@@ -4,6 +4,7 @@
 //! ([`stage`]); the UI thread attaches the copy and applies it, new rows and the rows the
 //! import changed, as one transaction ([`Editor::add_staged`]), then reloads. A job that is
 //! cancelled or fails only drops the copy; an Add after any edit of the model is refused.
+use crate::fault::Said as _;
 use super::*;
 use std::path::PathBuf;
 
@@ -129,7 +130,7 @@ pub(crate) fn stage_text(ru: bool, e: &ddc_model::Error) -> String {
             let args: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
             crate::tr_lang(ru, s.key(), &args)
         }
-        _ => e.to_string(),
+        _ => e.in_words(),
     }
 }
 

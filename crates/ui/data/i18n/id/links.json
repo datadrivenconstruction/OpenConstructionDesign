@@ -3,6 +3,7 @@
  "cmd.mgr.link_reload": "Muat ulang tautan",
  "links.title": "Model tertaut",
  "links.readonly": "Baca-saja: elemen tautan tidak dapat diedit dan tidak pernah ditulis ke dalam model.",
+ "links.not_here": "Elemen ini ada di berkas tertaut dan tidak diubah di sini. Ubah di berkas itu, simpan, lalu pilih “{cmd}”.",
  "links.format_bad": "Format tidak didukung: gunakan file .rvt atau .ifc",
  "links.empty": "Belum ada model tertaut",
  "links.empty_hint": "Tautan menampilkan file .rvt atau .ifc lain di tampilan ini sebagai referensi baca-saja.",

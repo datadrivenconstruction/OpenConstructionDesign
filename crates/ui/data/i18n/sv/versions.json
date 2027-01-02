@@ -13,7 +13,7 @@
  "versions.list_failed": "Versionerna kunde inte läsas: {e}",
  "versions.newest": "{time} (senaste)",
  "versions.no_elements": "inga element",
- "versions.not_found": "Den versionen sparas inte längre",
+ "versions.not_found": "Den versionen sparas inte längre. Välj en annan version.",
  "versions.pair": "{newer} jämförd med {older}",
  "versions.reading": "Läser de sparade versionerna…",
  "versions.restore": "Återställ",

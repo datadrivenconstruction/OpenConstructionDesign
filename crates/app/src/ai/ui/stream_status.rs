@@ -278,7 +278,15 @@ pub fn made_text(cat: &ddc_ui::i18n::Catalog, made: &[(String, u32)]) -> String 
     let list: Vec<String> = kinds
         .iter()
         .take(MADE_KINDS)
-        .map(|(t, n)| cat.plural(&format!("ai.stream.made.{t}"), u64::from(*n)))
+        .map(|(t, n)| {
+            let said = cat.plural(&format!("ai.stream.made.{t}"), u64::from(*n));
+            // kinds without a counted word of their own go by the name of the category
+            if said.contains("ai.stream.made") {
+                format!("{}: {n}", super::ctx_chips::cat_name(cat, t))
+            } else {
+                said
+            }
+        })
         .collect();
     if kinds.len() == 1 {
         return list.join("");
@@ -542,6 +550,7 @@ mod tests {
         assert!(text(&r).ends_with("13 elements: 6 columns, 4 walls, 2 slabs \u{b7} 6 s"));
         let ru = ddc_ui::i18n::Catalog::new(Lang::Ru);
         assert!(!made_text(&ru, &r.made).contains("ai.stream"));
+        assert_eq!(made_text(&cat, &made(&[("ramp", 2)])), "Ramps: 2");
         // nothing created yet: the line stays as it was
         assert_eq!(made_text(&cat, &[]), "");
         let idle = stream_status(&log(b, &[(0, "start"), (1, "tool")]), at(b, 2));

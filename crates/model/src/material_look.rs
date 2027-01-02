@@ -78,7 +78,7 @@ pub const LOOKS: [Look; 34] = [
     look("floor", "Vinyl Floor", 0x6A6E78, "plaster", 1.0, 0.7, 0.0, true),
     look("copper", "Copper", 0xB87333, "metal", 0.5, 0.3, 1.0, true),
     look("aluminium", "Aluminium", 0xC4C8CC, "metal", 0.5, 0.3, 1.0, false),
-    look("iron", "Cast Iron", 0x4A4C50, "metal", 0.5, 0.55, 1.0, false),
+    look("iron", "Cast Iron", 0x5C6065, "metal", 0.5, 0.55, 1.0, false),
     look("steel", "Steel", 0x8A9097, "metal", 0.5, 0.35, 1.0, false),
     look("concrete", "Concrete", 0xA9A69F, "concrete", 1.0, 0.9, 0.0, false),
     look("water", "Water", 0x3D6E8C, "water", 2.0, 0.03, 0.0, true),
@@ -125,7 +125,7 @@ fn words(key: &str) -> &'static [&'static str] {
         "iron" => &["iron", "ductile"],
         "steel" => &[
             "steel", "weld", "metal", "strand", "cable", "rebar", "grating", "galvanis", "galvaniz", "tube",
-            "pipe", "chs", "rhs", "shs", "bolt", "plate", "rod", "wire", "finned",
+            "pipe", "chs", "rhs", "shs", "bolt", "plate", "rod", "wire", "finned", "chrome",
         ],
         "concrete" => &["concrete", "beton", "cement", "screed", "precast", "reinforced", "grout", "mortar"],
         _ => &[],
@@ -251,6 +251,28 @@ fn class_of(n: &str, raw: &str) -> Option<&'static Look> {
         .or_else(|| grade(n, raw).and_then(look_by_key))
 }
 
+/// Bare metals that look different from their class: part of the name, colour, roughness.
+const METAL_TONES: [(&str, u32, f32); 10] = [
+    ("galvanis", 0xB0B7BC, 0.5),
+    ("galvaniz", 0xB0B7BC, 0.5),
+    ("verzinkt", 0xB0B7BC, 0.5),
+    ("stainless", 0xBCC0C3, 0.3),
+    ("edelstahl", 0xBCC0C3, 0.3),
+    ("inox", 0xBCC0C3, 0.3),
+    ("chrome", 0xD0D4D8, 0.15),
+    ("brass", 0xBE9C50, 0.35),
+    ("bronze", 0x9A6C3E, 0.4),
+    ("zinc", 0xA7AEB3, 0.5),
+];
+
+fn metal_tone(name: &str) -> Option<(u32, f32)> {
+    let n = name.to_lowercase();
+    static OTHER: std::sync::OnceLock<std::collections::HashMap<String, Vec<String>>> = std::sync::OnceLock::new();
+    let other = OTHER.get_or_init(|| serde_json::from_str(include_str!("../data/metal_words.json")).unwrap_or_default());
+    let named = |stem: &str| n.contains(stem) || other.get(stem).is_some_and(|w| w.iter().any(|w| n.contains(w.as_str())));
+    METAL_TONES.iter().find(|t| named(t.0)).map(|t| (t.1, t.2))
+}
+
 /// Colour word in a material text, if any.
 fn paint_colour(name: &str) -> Option<u32> {
     // an explicit "#RRGGBB" in the text wins over colour words
@@ -292,7 +314,13 @@ pub fn resolve(name: &str, row_color: Option<u32>) -> Option<Resolved> {
             }
             c
         }
-        (None, None) => look.rgb,
+        (None, None) => match metal_tone(name).filter(|_| metallic > 0.0) {
+            Some((c, r)) => {
+                roughness = r;
+                c
+            }
+            None => look.rgb,
+        },
     };
     Some(Resolved { look, rgb, metallic, roughness, opacity: None, ior: None })
 }

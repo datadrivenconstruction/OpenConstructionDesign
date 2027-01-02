@@ -49,6 +49,15 @@ pub enum FieldErr {
     HostPlace,
     /// A group member would leave the host it has in its group.
     HostGroup,
+    /// A niche or hole of a wall outline cannot be cut into a curved wall.
+    CurvedNiche,
+    /// A refused form, join or element by face: its message key, the engine's words and, for a
+    /// size too large, the largest that fits.
+    Form {
+        key: &'static str,
+        en: String,
+        max: f64,
+    },
 }
 
 impl FieldErr {
@@ -72,6 +81,8 @@ impl FieldErr {
             FieldErr::HostSame => "fe.host.no_same",
             FieldErr::HostPlace => "fe.host.no_place",
             FieldErr::HostGroup => "fe.host.no_group",
+            FieldErr::CurvedNiche => "wprof.err.curved",
+            FieldErr::Form { key, .. } => *key,
         }
     }
 
@@ -90,6 +101,7 @@ impl FieldErr {
             FieldErr::NothingLeft { family } => vec![("form", family.clone())],
             FieldErr::RuleBroken { family, rule } => vec![("form", family.clone()), ("rule", rule.clone())],
             FieldErr::HostKind { family, takes } => vec![("family", family.clone()), ("takes", (*takes).into())],
+            FieldErr::Form { max, .. } => vec![("max", format!("{max:.3}"))],
             _ => vec![],
         }
     }
@@ -130,9 +142,13 @@ impl std::fmt::Display for FieldErr {
                 };
                 write!(f, "{family} does not go on this host; it takes {on}. Nothing was changed")
             }
+            FieldErr::Form { en, .. } => f.write_str(en),
             FieldErr::HostSame => f.write_str("it stands on this host already; move_elements moves it there"),
             FieldErr::HostPlace => f.write_str("this host has no place for it; nothing was changed"),
             FieldErr::HostGroup => f.write_str("group members cannot go to a host outside the group: ungroup first"),
+            FieldErr::CurvedNiche => {
+                f.write_str("a niche cannot be cut into a curved wall yet: remove the niche or keep the wall straight")
+            }
             FieldErr::InsideOut { form, from, to } => write!(
                 f,
                 "invalid: component: {form}: these values turn it inside out (it goes from {from} mm to {to} mm); nothing was changed. Keep the values named so that this extent stays on the side of zero it was"

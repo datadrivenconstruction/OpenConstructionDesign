@@ -18,7 +18,7 @@
  "joint.note.cases": "Load cases without factors: there is no limit state combination yet.",
  "joint.note.suspect": "The frame calculation is in doubt: check its loads and supports.",
  "joint.note.welds": "The welds are not checked.",
- "joint.note.unmet": "These bolts or welds cannot carry the moment in this arrangement.",
+ "joint.note.unmet": "These bolts or welds cannot carry the moment in this arrangement. Change the bolts, welds or the arrangement.",
  "joint.basis": "Preliminary, not a proof of the design. Elastic distribution over bolts and weld; plate bending, prying and block tearing are not checked. Compare EN 1993-1-8, 3.6.1, 3.12 and 4.5.3.3. A qualified engineer checks the joint.",
  "joint.err.kind": "This kind of joint has no strength check yet.",
  "joint.err.no_loads": "There are no loads: add a load case first.",

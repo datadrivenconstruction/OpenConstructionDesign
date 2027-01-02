@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Brak skryptów",
  "view_cmds.scripts.empty_hint": "Skrypt to plik edycji (koperta JSON). Dodaj go przyciskiem Dodaj skrypt; zostanie skopiowany do tego folderu.",
  "view_cmds.scripts.pick": "Wybierz skrypt z listy",
- "view_cmds.scripts.blocked": "Tego skryptu nie można odczytać",
+ "view_cmds.scripts.blocked": "Tego skryptu nie można odczytać. Wybierz inny skrypt.",
  "view_cmds.scripts.unreadable": "Nie odczytano skryptu: {e}",
  "view_cmds.scripts.group": "{title} — {n} operacji",
  "view_cmds.scripts.counts": "tworzy {new}, zmienia {changed}, usuwa {deleted}",

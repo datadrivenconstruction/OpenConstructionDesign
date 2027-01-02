@@ -25,6 +25,13 @@ pub const VOCAB: &[&str] = &[
     "ann.cloud", "ann.region", "ann.detail_line", "ann.spot_elev", "app.history",
     "view.detail_level", "mgr.design_options", "view.drafting_open", "view.elevation", "view.filters",
     "arch.solid_extrusion", "arch.skylight", "arch.roof", "help.whats_new", "help.licenses", "app.tips", "app.messages",
+    "mod.split", "mod.mirror", "mod.delete", "mod.ungroup", "mod.reveal", "mod.rotate", "mod.extend",
+    "view.zoom_fit", "view.back", "view.walk", "view.section_box", "view.plan", "view.3d", "view.sheet", "view.place",
+    "view.print_sheets", "str.strip_footing", "str.brace", "mep.fitting", "mep.terminal", "mep.fixture",
+    "mep.device", "mep.equipment", "arch.railing", "arch.column", "arch.ceiling", "arch.level", "arch.grid",
+    "mgr.types", "mgr.scripts", "mgr.settings", "site.toposolid", "site.boundary", "view.style_realistic",
+    "edit.paste_levels", "arch.wall", "str.wall", "mod.curtain_edit", "mod.hide", "arch.solid_blend",
+    "mass.union",
 ];
 /// Hits shown at most.
 const MAX_HITS: usize = 12;
@@ -80,7 +87,7 @@ pub fn find<'a>(reg: &'a Registry, cat: &Catalog, q: &str) -> Vec<&'a Command> {
             let words: Vec<&str> = words.iter().map(String::as_str).collect();
             // a name a person reads beats a word from the vocabulary at the same score
             let s = ddc_ui::fuzzy::best(q, &names).map(|s| s + 10);
-            let s = s.max(ddc_ui::fuzzy::best(q, &words))?;
+            let s = s.max(ddc_ui::fuzzy::best(q, &words)).max(ddc_ui::fuzzy::by_words(q, cat, c, &words))?;
             Some((s, c))
         })
         .collect();
@@ -188,7 +195,9 @@ fn ring(ctx: &egui::Context, w: &mut Win) {
         w.ring = None;
         return;
     }
-    if let Some(r) = widgets::ribbon::button_rect(ctx, &id) {
+    // a command the narrow band keeps in its end menu is shown by the button of that menu
+    let end = || widgets::ribbon::button_rect(ctx, &format!("{id}#end"));
+    if let Some(r) = widgets::ribbon::button_rect(ctx, &id).or_else(end) {
         let th = ddc_ui::theme::of(ctx);
         let layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::new("ddc.where.ring"));
         ctx.layer_painter(layer).rect_stroke(

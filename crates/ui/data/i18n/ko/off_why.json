@@ -26,5 +26,7 @@
  "off_why.in_use": "사용 중입니다",
  "off_why.unsaved": "먼저 저장하세요",
  "off_why.read_end": "먼저 글을 끝까지 읽으세요",
- "off_why.read_width": "전체 글을 보려면 창을 더 넓히세요"
+ "off_why.read_width": "전체 글을 보려면 창을 더 넓히세요",
+ "off_why.no_sheet": "먼저 시트를 여세요",
+ "off_why.no_set": "아직 시트 세트가 없습니다"
 }

@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "Kadena ng punto",
  "measure.orphan": "Nawalang reference",
  "measure.not_planar": "Hindi parallel ang mga mukha",
- "measure.unsupported": "Hindi masusukat ito",
+ "measure.unsupported": "Hindi masusukat ito. Pumili ng ibang elemento.",
  "cmd.ann.measure_distance": "Sukatin ang distansya",
  "cmd.ann.measure_gap": "Sukatin ang puwang sa pagitan ng mga mukha",
  "cmd.ann.measure_angle": "Sukatin ang anggulo",

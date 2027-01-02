@@ -7,6 +7,7 @@
 //! distribution (EQ) is the default: lengthening the wall or editing N redistributes; a member
 //! of a linked distribution opens its editing, "Break" removes the link. One operation.
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn};
 use ddc_geom::{v2, V2};
 use ddc_model::{DistMember, DistMode, DistSlot, SlotConflict, Target};
@@ -192,7 +193,7 @@ impl DistTool {
                     None => n - skipped,
                 };
                 let p = placed.to_string();
-                DistOut::Done(if placed < n {
+                let mut said = if placed < n {
                     crate::tr(
                         "sketch_edit.dist_partial",
                         &[
@@ -203,9 +204,17 @@ impl DistTool {
                     )
                 } else {
                     crate::tr("sketch_edit.dist_done", &[("placed", &p)])
-                })
+                };
+                for name in ed.model.take_loose_copies() {
+                    said.push_str(". ");
+                    said.push_str(&crate::tr("modify_ops.loose_copies", &[("name", &name)]));
+                }
+                DistOut::Done(said)
             }
-            Err(e) => DistOut::Error(crate::tr("sketch_edit.dist_fail", &[("e", &e.to_string())])),
+            Err(e) => {
+                let why = crate::constraints_ui::pinned(ed, &e).unwrap_or_else(|| e.in_words());
+                DistOut::Error(crate::tr("sketch_edit.dist_fail", &[("e", &why)]))
+            }
         }
     }
 
@@ -313,6 +322,49 @@ mod tests {
         assert_eq!(ed.openings.len(), 3);
         ed.undo();
         assert_eq!(ed.openings.len(), 5);
+    }
+
+    /// The door at 0.3 would go to the first slot, 0.6: it is pinned and named by its mark.
+    #[test]
+    fn a_pinned_door_is_named_in_the_refusal() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (w, d) = door_on_wall(&mut ed);
+        ed.model.set_prop("opening", d, "mark", Some((rusqlite::types::Value::Text("D-7".into()), ""))).unwrap();
+        ed.model.pin(&[("opening", d)]).unwrap();
+        ed.reload().unwrap();
+        let name = format!("{} D-7", crate::tr("props.door", &[]));
+        assert_eq!(ed.opening_name(d), name);
+        let mut t = DistTool::new(&ed);
+        t.pick(&ed, d);
+        (t.n, t.equal, t.margin) = (3, true, 0.6);
+        let DistOut::Error(said) = t.commit(&mut ed) else { panic!("a pinned door moved") };
+        let want = format!("{} ({name})", crate::tr("clip.pinned", &[]));
+        assert!(said.contains(&want), "{said}");
+        assert_eq!(ed.openings.len(), 1);
+
+        // the wall edit that would move a pinned member names it too
+        ed.model.unpin(&[("opening", d)]).unwrap();
+        assert!(matches!(t.commit(&mut ed), DistOut::Done(_)));
+        ed.model.pin(&[("opening", d)]).unwrap();
+        let e = ed.model.set_wall_axis(w, (0.0, 0.0), (9.0, 0.0)).err();
+        assert!(e.is_none(), "the first one stays at 0.6: {e:?}");
+        let e = ddc_model::Error::Invalid(format!("element is pinned: opening {d}"));
+        crate::constraints_ui::show(&mut ed, &e);
+        assert_eq!(ed.status, Some(want));
+    }
+
+    /// The wall and its door are a group: the two new doors are said to stay outside it.
+    #[test]
+    fn doors_distributed_beside_a_group_member_are_named_as_loose() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (w, d) = door_on_wall(&mut ed);
+        ed.model.group_create("Bay", &[("wall", w)]).unwrap();
+        ed.reload().unwrap();
+        let mut t = DistTool::new(&ed);
+        t.pick(&ed, d);
+        (t.n, t.equal, t.margin, t.step) = (3, false, 0.3, 2.0);
+        let DistOut::Done(said) = t.commit(&mut ed) else { panic!("not distributed") };
+        assert!(said.ends_with(&crate::tr("modify_ops.loose_copies", &[("name", "Bay")])), "{said}");
     }
 
     #[test]

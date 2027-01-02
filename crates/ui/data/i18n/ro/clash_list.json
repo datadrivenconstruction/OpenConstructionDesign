@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "Corectate {fixed} din {found} intersecții într-un singur pas",
  "clash_list.fix_all_hint": "Corecția aleasă pentru fiecare intersecție a aceluiași sistem prin același tip de element; vedeți întâi numărul, iar o singură anulare revine la tot",
  "clash_list.fix_all_none": "Nimic de corectat în acest grup",
- "clash_list.fix_all_preview": "{fixable} din {found} intersecții pot fi corectate, {skipped} rămân"
+ "clash_list.fix_all_preview": "{fixable} din {found} intersecții pot fi corectate, {skipped} rămân",
+  "clash_list.show_way": "Arată ocolirea",
+  "clash_list.way_shown": "Ocolirea este desenată; încă nu s-a modificat nimic."
 }

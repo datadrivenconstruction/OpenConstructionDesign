@@ -22,7 +22,7 @@ use ddc_render::{Aabb, Scene, SceneMesh};
 use super::math::{f3, rotate3, v3};
 use super::pick::{bar, elev, ids, prism, push_mesh, shape_wh, Cat, Target};
 use crate::editor::levels::OTHER_LEVEL;
-use crate::editor::Editor;
+use crate::editor::{Editor, Sel};
 use crate::scene_origin::SceneOrigin;
 pub use crate::scene_ids::{EXT_BASE, EXT_END};
 
@@ -86,6 +86,28 @@ impl Part {
 
     pub fn is_empty(&self) -> bool {
         self.tris.is_empty()
+    }
+}
+
+/// Category of the 3D rules (`view3d::CATS`) that a provider's part has a row of its own in.
+pub(crate) fn rule_cat(t: Target, tag: u32) -> Option<&'static str> {
+    use crate::scene_ids as ids;
+    const FIRST: u16 = ids::EXT_STRUCT_BASE;
+    const LAST: u16 = ids::EXT_STRUCT_BASE + ids::EXT_STRUCT_LEN - 1;
+    match t.cat {
+        Cat::Roof | Cat::Ext(ids::EXT_ROOF_EDGE) => Some("roof"),
+        Cat::Ext(ids::EXT_SURFACE_SHELL) if ddc_render::style::base_tag(tag) == TAG_ROOF => Some("roof"),
+        Cat::Stair => Some("stair"),
+        Cat::Column | Cat::Beam | Cat::Ext(FIRST..=LAST | ids::EXT_STRUCT_REST | ids::EXT_REBAR) => Some("structure"),
+        _ => None,
+    }
+}
+
+/// The part's tag with the number of that category, which bodies of other levels have nowhere else.
+fn with_rule_cat(p: &Part) -> u32 {
+    match rule_cat(p.target, p.tag) {
+        Some(c) => ddc_render::renderer::with_cat(p.tag, crate::view3d::scene::cat_index(c)),
+        None => p.tag,
     }
 }
 
@@ -361,6 +383,8 @@ pub struct Cache {
     retagged: HashMap<(usize, u32), (Arc<SceneMesh>, Arc<SceneMesh>)>,
     /// (part mesh, `Layers::split_key`) to the pieces of the part by layer, kept like `retagged`.
     split: HashMap<(usize, u64), Split>,
+    /// Pieces of instanced bodies of other levels drawn plain in the last build.
+    pieces: Vec<(Arc<SceneMesh>, Target)>,
     /// provider -> its fingerprints at this cache's last build.
     seen: HashMap<&'static str, Seen>,
     /// (provider, body key, tag) to the source prototype and the instanced group built from it: an unchanged
@@ -371,6 +395,80 @@ pub struct Cache {
 }
 
 impl Cache {
+    /// Targets of the bodies built for every level.
+    pub fn drawn(&self) -> impl Iterator<Item = Target> + '_ {
+        let parts = self.parts.values().flatten().map(|p| p.2);
+        parts.chain(self.insts.values().flatten().map(|q| q.0.target))
+    }
+
+    /// Bodies of other levels that `vis` hides, under isolation those it keeps.
+    fn apart(&self, vis: &crate::isolate::Vis, ed: &Editor, scene: &Scene) -> crate::isolate::Apart {
+        let iso = vis.isolating();
+        let odd = |t: Target| part_shown(vis, ed, t) == Some(iso);
+        let at = |m: &Arc<SceneMesh>| Arc::as_ptr(m) as usize;
+        let away = |lv: &i64| *lv != ed.level;
+        // every provider body of another level, by address: whether it is one of the odd ones
+        let mut parts: HashMap<usize, bool> = HashMap::new();
+        for (m, _, t) in self.parts.iter().filter(|(k, _)| away(&k.1)).flat_map(|(_, v)| v) {
+            parts.insert(at(m), odd(*t));
+        }
+        // networks and components are told apart by what they were placed from
+        parts.extend(ed.big.runs_away().map(|(at, run)| (at, vis.visible_away(&[Some(run)]) == iso)));
+        let mut again: Vec<(usize, bool)> = vec![];
+        for (k, e) in &self.retagged {
+            again.extend(parts.get(&k.0).map(|o| (at(&e.1), *o)));
+        }
+        for (k, e) in &self.split {
+            if let Some(o) = parts.get(&k.0) {
+                again.extend(e.1.iter().map(|p| (at(&p.1), *o)));
+            }
+        }
+        again.extend(self.pieces.iter().map(|(m, t)| (at(m), odd(*t))));
+        parts.extend(again);
+        let known: HashSet<usize> = parts.keys().copied().collect();
+        let mut bodies = ed.big.storeys.bodies_of(&scene.meshes, &known, |own| vis.visible_away(own) == iso);
+        bodies.extend(parts.into_iter().filter(|p| p.1).map(|p| p.0));
+        let insts = self.insts.iter().filter(|(k, _)| away(&k.1)).flat_map(|(_, v)| v);
+        let mut placed: HashSet<[u32; 16]> =
+            insts.filter(|(q, _)| odd(q.target)).map(|(q, _)| crate::isolate::Apart::place(&q.m)).collect();
+        placed.extend(self.inst.away(|id| odd(Target::new(Cat::Mesh, id))).map(|m| crate::isolate::Apart::place(&m)));
+        let walls = crate::isolate::walls_of_fills(ed);
+        let comp = |id: i64| {
+            let door = ed.fills.get(&id).copied();
+            let wall = door.and_then(|o| walls.get(&o).copied());
+            let own = [Some(Sel::Comp(id)), door.map(Sel::Opening), wall.map(Sel::Wall)];
+            vis.visible_away(&own) == iso
+        };
+        placed.extend(ed.big.comps_away(ed.scene_origin(), comp).map(|m| crate::isolate::Apart::place(&m)));
+        crate::isolate::Apart { bodies, placed }
+    }
+
+    /// Bounds of the elements `want` on the levels other than `level`, in the scene's frame:
+    /// their bodies all carry `OTHER_LEVEL` there.
+    pub(crate) fn boxes_of(&self, level: i64, want: &HashSet<crate::editor::Sel>) -> Vec<Aabb> {
+        let wanted = |t: &Target| t.sel().is_some_and(|s| want.contains(&s));
+        let mut by: HashMap<Target, Aabb> = HashMap::new();
+        for (_, v) in self.parts.iter().filter(|(k, _)| k.1 != level) {
+            for (_, b, t) in v.iter().filter(|(_, b, t)| !b.is_empty() && wanted(t)) {
+                by.entry(*t).or_insert(Aabb::EMPTY).union(b);
+            }
+        }
+        let mut own: HashMap<usize, Aabb> = HashMap::new();
+        for (_, v) in self.insts.iter().filter(|(k, _)| k.1 != level) {
+            for (p, _) in v.iter().filter(|(p, _)| wanted(&p.target)) {
+                let b = own.entry(Arc::as_ptr(&p.proto) as usize).or_insert_with(|| mesh_box(&p.proto));
+                if b.is_empty() {
+                    continue;
+                }
+                let all = by.entry(p.target).or_insert(Aabb::EMPTY);
+                for c in crate::shell::highlight::corners_of(b) {
+                    all.grow(p.m.transform_point3(c));
+                }
+            }
+        }
+        by.into_values().collect()
+    }
+
     /// Another project: everything built for the old one, handed out to be freed by the caller.
     pub(crate) fn release(&mut self) -> Cache {
         let next = Cache { inst: self.inst.fresh(), slot_epoch: self.slot_epoch + 1, ..Default::default() };
@@ -555,6 +653,7 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
     c.insts.retain(|k, _| levels.contains(&k.1));
     c.rebuilt.clear();
     c.inst_rebuilt.clear();
+    c.pieces.clear();
     let mut order: Vec<&'static str> = vec![];
     each(|p| {
         if p.pick_only() {
@@ -593,7 +692,7 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
                 c.at.insert((k, target.id), lv);
                 let m = SceneMesh {
                     element,
-                    tag: p.tag,
+                    tag: with_rule_cat(&p),
                     positions: p.pos.iter().map(|v| v.to_array()).collect(),
                     triangles: p.tris,
                 };
@@ -686,7 +785,11 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
                         if let Some(parts) = texl.split(tb, t.id, &m, tag) {
                             for p in parts {
                                 boxes.push(mesh_box(&p));
-                                meshes.push(Arc::new(p));
+                                let p = Arc::new(p);
+                                if *lv != cur {
+                                    c.pieces.push((p.clone(), t));
+                                }
+                                meshes.push(p);
                             }
                             continue;
                         }
@@ -770,21 +873,29 @@ pub fn category_of(element: u32, targets: &[Target]) -> Option<&'static str> {
     target_of(element, targets).flatten().map(|t| t.cat.key())
 }
 
-/// Hide/isolate with provider parts: a column, roof, ... is handled by its own target.
-pub fn filter(vis: &crate::isolate::Vis, ed: &Editor, sc: Scene, targets: &[Target]) -> Scene {
-    vis.filter_scene_with(ed, sc, |e| {
-        let t = target_of(e, targets).flatten()?;
-        // a pick with an editor selection (solid, mass) hides and isolates by that selection
-        let s = t.sel();
-        if let Some(s) = s.filter(|s| !matches!(s, crate::editor::Sel::Body(..))) {
-            return Some(vis.visible(ed, s));
-        }
-        let k = t.grip_kind()?;
-        Some(match s {
-            Some(s) => vis.body_visible(ed, s, (k, t.id)),
-            None => vis.part_visible((k, t.id)),
-        })
+/// Whether hide/isolate shows a provider part: a column, roof, ... is handled by its own target.
+pub(crate) fn part_shown(vis: &crate::isolate::Vis, ed: &Editor, t: Target) -> Option<bool> {
+    // a pick with an editor selection (solid, mass) hides and isolates by that selection
+    let s = t.sel();
+    if let Some(s) = s.filter(|s| !matches!(s, crate::editor::Sel::Body(..))) {
+        return Some(vis.visible(ed, s));
+    }
+    let k = t.grip_kind()?;
+    Some(match s {
+        Some(s) => vis.body_visible(ed, s, (k, t.id)),
+        None => vis.part_visible((k, t.id)),
     })
+}
+
+#[cfg(test)]
+pub fn filter(vis: &crate::isolate::Vis, ed: &Editor, sc: Scene, targets: &[Target]) -> Scene {
+    filter_all(vis, ed, sc, targets, &Cache::default())
+}
+
+/// Hide/isolate over the scene `c` was composed into, the bodies of other levels included.
+pub fn filter_all(vis: &crate::isolate::Vis, ed: &Editor, sc: Scene, targets: &[Target], c: &Cache) -> Scene {
+    let apart = if vis.any() { c.apart(vis, ed, &sc) } else { Default::default() };
+    vis.filter_scene_with(ed, sc, |e| part_shown(vis, ed, target_of(e, targets).flatten()?), &apart)
 }
 
 // ---- built-in providers ----
@@ -823,13 +934,24 @@ fn roofs(ed: &Editor, lv: i64) -> Vec<Part> {
     out
 }
 
+/// The part only stands in for a stair or ramp that cannot be built: shown, never exported.
+pub(crate) fn stands_in(m: &ddc_model::Model, t: Target) -> bool {
+    match t.cat {
+        Cat::Stair => m.stair_layout(t.id).is_err(),
+        Cat::Ext(c) if crate::editor::structx::kind_of(c) == Some("ramp") => m.ramp_layout(t.id).is_err(),
+        _ => false,
+    }
+}
+
 fn stairs(ed: &Editor, lv: i64) -> Vec<Part> {
     let m = &ed.model;
     ids(m, "SELECT id FROM stair WHERE level=?1", lv)
         .into_iter()
         .filter_map(|id| {
+            // one that cannot be built is shown and selected as a flat stand-in
             let mut p = m
                 .stair_meshes(id)
+                .or_else(|_| m.stair_stub_meshes(id))
                 .ok()
                 .map(|ms| one(Cat::Stair, TAG_STAIR, id, &ms, ed.scene_origin()))?;
             super::detail3d::stair_nosings(ed, id, &mut p);
@@ -1263,6 +1385,44 @@ mod tests {
         assert!(crate::reveal::hide_cat_arg(&["--hide-cat".to_string()]).is_err());
     }
 
+    /// Roofs, stairs and structure answer to their own rows, on the active level and on another.
+    #[test]
+    fn roofs_stairs_and_structure_have_categories_of_their_own() {
+        use crate::view3d::{scene, CatRule, Nav};
+        use ddc_model::{LayerSpec, RoofKind, RoofSpec, StairSpec};
+        let mut ed = Editor::new_in_memory().unwrap();
+        let lv = ed.level;
+        let up = ed.model.add_level("L2", 3.0).unwrap();
+        ed.reload().unwrap();
+        column(&mut ed, lv, (20.0, 0.0));
+        ed.model.add_stair(&StairSpec::straight(lv, up, (10.0, 0.0), 0.0)).unwrap();
+        let layer = [LayerSpec { material: "c".into(), thickness: 0.2 }];
+        let slab_type = ed.model.add_slab_type("R", &layer).unwrap();
+        let ring = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+        let kind = RoofKind::Footprint { ring, slopes: vec![Some(30.0); 4], mansard: None };
+        ed.model.add_roof(&RoofSpec { level: lv, slab_type, offset: 3.0, overhang: 0.0, fascia: 0.2, kind }).unwrap();
+        ed.reload().unwrap();
+        for (open, own) in [(lv, true), (up, false)] {
+            ed.set_level(open);
+            let (sc, _) = compose(&mut ed);
+            let cats = scene::categories(&ed, &sc);
+            // the three stand apart along x
+            for (cat, from, to) in [("roof", -1.0, 7.0), ("stair", 7.0, 19.0), ("structure", 19.0, 21.0)] {
+                let mut nav = Nav::default();
+                nav.rules.insert(cat.into(), CatRule { visible: false, transparency: 0 });
+                let cov = nav.coverage_table();
+                let mut found = 0;
+                for (m, c) in sc.meshes.iter().zip(&cats) {
+                    let b = mesh_box(m);
+                    let mine = b.min.x > from && b.max.x < to;
+                    assert_eq!(cov[usize::from(*c)] == 0.0, mine, "{cat}, its level open: {own}, body {b:?}");
+                    found += usize::from(mine);
+                }
+                assert!(found > 0, "{cat} is drawn, its level open: {own}");
+            }
+        }
+    }
+
     #[test]
     fn compose_is_incremental_and_keeps_arcs() {
         let mut ed = Editor::new_in_memory().unwrap();
@@ -1497,6 +1657,50 @@ mod tests {
         let f = filter(&vis, &ed, sc, &ts);
         assert!(has(&f, el(b)), "the isolated solid stays");
         assert!(!has(&f, el(a)));
+    }
+
+    /// Seen from the level above, a hidden solid stays hidden and an isolated one stays alone.
+    #[test]
+    fn solids_of_another_level_hide_and_isolate() {
+        use ddc_geom::{arc::BulgeRing, v2};
+        use ddc_model::{SolidForm, SolidFrame, SolidSpec};
+        let mut ed = Editor::new_in_memory().unwrap();
+        let ring = |r: f64| BulgeRing {
+            pts: (0..8).map(|i| std::f64::consts::TAU * i as f64 / 8.0).map(|t| v2(r * t.cos(), r * t.sin())).collect(),
+            bulges: vec![0.0; 8],
+        };
+        let ids: Vec<i64> = [0.0, 5.0, 10.0]
+            .into_iter()
+            .map(|x| {
+                ed.model
+                    .add_solid(&SolidSpec {
+                        level: ed.level,
+                        name: "p".into(),
+                        void: false,
+                        material: "steel".into(),
+                        frame: SolidFrame { o: ddc_geom::v3(x, 0.0, 0.0), ..SolidFrame::default() },
+                        form: SolidForm::Blend { bottom: ring(1.0), top: ring(0.8), height: 1.0 },
+                        ifc: None,
+                    })
+                    .unwrap()
+            })
+            .collect();
+        ed.level = ed.model.add_level("Up", 3.0).unwrap();
+        ed.reload().unwrap();
+        let mut c = Cache::default();
+        let mut left = |vis: &crate::isolate::Vis| {
+            let (sc, ts) = compose_with(&mut ed, &mut c);
+            let f = filter_all(vis, &ed, sc, &ts, &c);
+            let plain = f.meshes.iter().filter(|m| m.element == OTHER_LEVEL).count();
+            plain + f.instanced.iter().flat_map(|g| g.inst.iter()).filter(|i| i.element == OTHER_LEVEL).count()
+        };
+        let sel = |id: i64| crate::editor::Sel::Ext(crate::scene_ids::EXT_SOLID, id);
+        let mut vis = crate::isolate::Vis::default();
+        assert_eq!(left(&vis), 3);
+        vis.hide(&[sel(ids[0])]);
+        assert_eq!(left(&vis), 2, "hidden");
+        vis.temp = crate::isolate::Temp::Isolate([sel(ids[1])].into());
+        assert_eq!(left(&vis), 1, "isolated");
     }
 
     #[test]

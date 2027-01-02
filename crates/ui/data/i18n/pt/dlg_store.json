@@ -1,8 +1,8 @@
 {
- "dlg.dw.store.unloaded": "O desenho “{name}” não pôde ser lido do projeto e foi mantido no ficheiro sem alterações",
+ "dlg.dw.store.unloaded": "O desenho “{name}” não pôde ser lido do projeto e foi mantido no ficheiro sem alterações. Adicione o desenho novamente.",
  "dlg.dw.store.source_missing": "Desenho “{name}”: o ficheiro de origem não foi encontrado; é mostrada a cópia guardada no projeto",
  "dlg.dw.store.source_changed": "Desenho “{name}”: o ficheiro de origem mudou desde que foi colocado; é mostrada a cópia guardada no projeto",
- "dlg.dw.store.unreadable": "Os desenhos colocados guardados no projeto não podem ser lidos",
+ "dlg.dw.store.unreadable": "Os desenhos colocados guardados no projeto não podem ser lidos. Abra uma cópia de segurança do projeto.",
  "dlg.dw.store.not_saved": "Os desenhos não foram guardados: {why}",
  "dlg.dw.store.why_read": "os desenhos colocados guardados no projeto não podem ser lidos",
  "dlg.dw.store.why_write": "o ficheiro do projeto não pôde ser atualizado",

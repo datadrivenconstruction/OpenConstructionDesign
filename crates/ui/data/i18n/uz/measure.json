@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "Nuqtalar zanjiri",
  "measure.orphan": "Havola yo'qolgan",
  "measure.not_planar": "Yuzalar parallel emas",
- "measure.unsupported": "Buni o'lchab bo'lmaydi",
+ "measure.unsupported": "Buni o'lchab bo'lmaydi. Boshqa elementni tanlang.",
  "cmd.ann.measure_distance": "Masofani o'lchash",
  "cmd.ann.measure_gap": "Yuzalar orasidagi oraliqni o'lchash",
  "cmd.ann.measure_angle": "Burchakni o'lchash",

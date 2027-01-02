@@ -18,5 +18,7 @@
  "requant.recalc": "Recalculate",
  "requant.moved": "Elements moved: {n}",
  "requant.old.curtain": "پردہ دیواریں پہلے ہی نئے اعداد دکھا رہی ہیں؛ کیا بدلا، یہ دیکھنے کے لیے “Recalculate” دبائیں۔",
+ "requant.old.steel": "فولادی اجزا پہلے ہی سیکشن جدولوں کے مطابق وزن دکھا رہے ہیں۔",
+ "requant.old.steel_kept": "اسٹیل کے وزن دوبارہ شمار نہیں کیے گئے اور اب بھی پرانے ورژن کے ہیں۔",
  "requant.totals": "پہلے اور بعد کے مجموعے"
 }

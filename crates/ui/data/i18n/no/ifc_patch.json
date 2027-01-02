@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "Vekter fra denne filen ble lest i feil enhet av en tidligere versjon og skrives ikke: importer filen på nytt",
  "ifc_patch.reason.no_export": "Dette nye elementet har ingen representasjon i IFC. Lagre prosjektet for å beholde det",
  "ifc_patch.reason.new_kind": "Dette nye elementet er ikke skrevet til kildefilen. Lagre prosjektet for å beholde det, eller eksporter prosjektet til en ny IFC-fil",
+ "ifc_patch.reason.circuits": "Elektriske kurser i denne tavlen er endret eller slettet, og kildefilen har fortsatt de gamle. Lagre prosjektet for å beholde endringen, eller eksporter prosjektet til en ny IFC-fil",
+ "ifc_patch.reason.zone": "Sonen til dette rommet er endret, og kildefilen inneholder ikke endringen. Lagre prosjektet for å beholde endringen, eller eksporter prosjektet til en ny IFC-fil",
  "ifc_patch.reason.openings": "Åpninger eller takvinduer i dette elementet er endret eller slettet, og kildefilen har fortsatt de gamle. Lagre prosjektet for å beholde endringen, eller eksporter prosjektet til en ny IFC-fil",
  "ifc_patch.reason.link": "Elementet finnes i filen, men en kobling til materialet eller typen skrives ikke; det står oppført som ikke skrevet",
  "ifc_patch.drop": "Fjern",

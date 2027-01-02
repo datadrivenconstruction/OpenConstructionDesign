@@ -1,5 +1,5 @@
 {
- "cmd.props.param_lock": "Verrouiller ou déverrouiller la valeur du paramètre",
+ "cmd.props.param_lock": "Verrouiller/libérer la valeur",
  "locked_values.kept": "{n} valeurs verrouillées conservées",
  "locked_values.locked": "« {name} » verrouillé : l’import tableur XLSX, la modification en masse et l’IA le conservent",
  "locked_values.unlocked": "« {name} » déverrouillé",

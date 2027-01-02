@@ -5,7 +5,7 @@
  "cmdl.hint": "Comando o alias (WA, DO, MV, RO, ?), punto #x;y, @dx;dy, d<ángulo. Ctrl+J: consulte al asistente de IA",
  "cmdl.hint_ai": "Pregunte al asistente de IA sobre el modelo o pida un cambio. Ctrl+J: volver a los comandos",
  "cmdl.sent": "Enviado al asistente de IA",
- "cmdl.failed": "No se pudo ejecutar «{text}» aquí",
+ "cmdl.failed": "No se pudo ejecutar «{text}» aquí. Este comando no se puede usar en la vista o selección actual.",
  "cmdl.no_tool": "Primero inicie un comando de dibujo y luego introduzca sus puntos",
  "cmdl.unknown": "No existe el comando «{text}». Ctrl+J lo envía al asistente de IA",
  "cmdl.bad": "No se puede leer «{text}»: {e}",

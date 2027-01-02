@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: tato kategorie je v pohledu skrytá, takže nové prvky nebudou vidět. Zapněte ji v nastavení viditelnosti pohledu.",
  "cmd_noeffect.isolated": "{name}: pohled ukazuje jen izolované prvky, takže nové nebudou vidět. Nejprve zrušte dočasné skrytí.",
  "cmd_noeffect.filtered": "Nevybráno: filtr výběru tuto kategorii přeskakuje. Změňte filtr na stavovém řádku.",
- "cmd_noeffect.skip_pinned": "Nevybráno: prvek je připíchnutý. Povolte na stavovém řádku výběr připíchnutých prvků."
+ "cmd_noeffect.skip_pinned": "Nevybráno: prvek je připíchnutý. Povolte na stavovém řádku výběr připíchnutých prvků.",
+ "cmd_noeffect.wall_of_level": "Tato stěna patří k podlaží {level}: dalším kliknutím na ni toto podlaží otevřete"
 }

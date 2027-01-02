@@ -58,5 +58,10 @@
  "data_export.info.crs_name": "KRS-namn",
  "data_export.info.crs_vertical": "Vertikal datum",
  "data_export.web.saved": "Hämtad: {file}",
- "data_export.web.desktop": "Ännu inte tillgängligt i webbläsaren: använd skrivbordsprogrammet"
+ "data_export.web.desktop": "Ännu inte tillgängligt i webbläsaren: använd skrivbordsprogrammet",
+ "data_export.links_left": "Länkade modeller finns inte i filen: {names}",
+ "data_export.left.items": "Inte skrivet: {what}",
+ "data_export.left.rebar": "Armeringsuppsättningar som inte skrivits: {n}",
+ "data_export.left.cut": "Ursparning inte skriven: {what}",
+ "data_export.left.open": "Kroppen är inte sluten: {what}"
 }

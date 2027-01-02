@@ -57,7 +57,7 @@
  "rebar.host.wall": "Dinding",
  "rebar.host.slab": "Pelat",
  "rebar.host.footing": "Pondasi telapak",
- "rebar.host.raft": "Pondasi rakit",
+ "rebar.host.raft": "Pelat pondasi",
  "rebar.host.strip_footing": "Pondasi menerus",
  "rebar.host.pile": "Tiang pancang",
  "rebar.host.brace": "Bresing",

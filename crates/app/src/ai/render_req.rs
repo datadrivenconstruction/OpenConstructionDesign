@@ -40,6 +40,38 @@ pub struct Render3d {
     pub pitch: Option<f64>,
     pub ortho: bool,
     pub max_px: u32,
+    /// A picture to show around, of this size and without labels.
+    pub picture: Option<Picture>,
+}
+
+/// A picture of the model alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Picture {
+    pub w: u32,
+    pub h: u32,
+    /// See-through where nothing of the model stands; else white.
+    pub clear: bool,
+}
+
+impl Picture {
+    /// `1280x720`, `white`, `transparent` in any order; sides from 16 to `most`, `pixels` in all.
+    pub fn parse(s: &str, most: u32, pixels: u64) -> Result<Picture, String> {
+        let mut p = Picture { w: 1280, h: 720, clear: false };
+        for w in s.split_whitespace() {
+            match w.to_ascii_lowercase().as_str() {
+                "white" => p.clear = false,
+                "transparent" => p.clear = true,
+                size => {
+                    let side = |v: &str| v.parse::<u32>().ok().filter(|n| (16..=most).contains(n));
+                    let sides = size.split_once('x').and_then(|(w, h)| Some((side(w)?, side(h)?)));
+                    (p.w, p.h) = sides.filter(|(w, h)| u64::from(*w) * u64::from(*h) <= pixels).ok_or_else(|| {
+                        format!("picture {w}: expected WIDTHxHEIGHT (16 to {most} pixels each, {pixels} in all), white or transparent")
+                    })?;
+                }
+            }
+        }
+        Ok(p)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -206,12 +238,14 @@ pub fn parse_3d(a: &J) -> Result<Render3d, String> {
             _ => return Err(format!("max_px must be an integer from 16 to {MAX_SIDE}")),
         },
     };
+    let picture = a["picture"].as_str().map(|s| Picture::parse(s, MAX_SIDE, MAX_PIXELS)).transpose()?;
     Ok(Render3d {
         target,
         yaw,
         pitch,
         ortho,
         max_px,
+        picture,
     })
 }
 
@@ -486,6 +520,13 @@ mod tests {
         assert!(parse_3d(&json!({"camera": {"pitch": 120}})).is_err());
         assert!(parse_3d(&json!({"max_px": 5000})).is_err());
         assert!(parse_3d(&json!({"camera": {"preset": "top"}})).unwrap().ortho);
+        assert_eq!(r.picture, None);
+        let picture = |s: &str| parse_3d(&json!({ "picture": s })).map(|r| r.picture);
+        assert_eq!(picture("640x360 transparent"), Ok(Some(Picture { w: 640, h: 360, clear: true })));
+        assert_eq!(picture("White 800x600"), Ok(Some(Picture { w: 800, h: 600, clear: false })));
+        for s in ["640", "8x8", "4000x200", "1280x1280", "blue"] {
+            assert!(picture(s).unwrap_err().contains("WIDTHxHEIGHT"), "{s}");
+        }
     }
 
     #[test]

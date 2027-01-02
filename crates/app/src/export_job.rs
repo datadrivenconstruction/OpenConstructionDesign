@@ -8,6 +8,7 @@
 //! Cancel leaves it as it was.
 
 use crate::jobs::LocalFuture;
+use ddc_ui::i18n::Catalog;
 use std::any::Any;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -29,6 +30,10 @@ pub struct ExportJob {
     temp: Option<PathBuf>,
     file: Option<String>,
     stages: &'static [&'static str],
+    /// `project_id` at the start: a result goes only into that project.
+    of: u64,
+    /// The result goes into the project; a file export does not and is finished anyway.
+    writes: bool,
 }
 
 fn temp_copy() -> PathBuf {
@@ -300,6 +305,8 @@ fn keep<T: 'static>(
         finish(a, r);
     });
     a.export_job = Some(ExportJob {
+        of: a.ed.project_id(),
+        writes: false,
         job,
         finish: Some(finish),
         temp,
@@ -450,8 +457,39 @@ pub(crate) fn write_beside<R>(
     Ok(out)
 }
 
+/// Says that a job's result was not applied.
+pub(crate) fn say_stale(a: &mut EditorApp) {
+    let text = a.sh.cat.t("job.stale");
+    a.sh.toasts.push(ddc_ui::notify::Level::Warning, text.clone(), None);
+    a.ed.status = Some(text);
+}
+
+/// Says that the job just `started` writes its result into the project; returns `started`.
+pub(crate) fn writes_project(a: &mut EditorApp, started: bool) -> bool {
+    if let (true, Some(x)) = (started, a.export_job.as_mut()) {
+        x.writes = true;
+    }
+    started
+}
+
+/// Stops and drops a job that writes into the project if another one is open now.
+pub(crate) fn project_changed(a: &mut EditorApp) {
+    if a.export_job.as_ref().is_none_or(|x| !x.writes || x.of == a.ed.project_id()) {
+        return;
+    }
+    let Some(x) = a.export_job.take() else {
+        return;
+    };
+    x.job.cancel();
+    if let Some(t) = &x.temp {
+        ddc_model::remove_db_files(t);
+    }
+    say_stale(a);
+}
+
 /// Per frame: finishes an export that left its worker.
 pub fn pump(a: &mut EditorApp) {
+    project_changed(a);
     let Some(x) = a.export_job.as_mut() else {
         return;
     };
@@ -488,6 +526,84 @@ pub fn cancel(a: &mut EditorApp) {
     if let Some(x) = &a.export_job {
         x.job.cancel();
     }
+}
+
+/// A table's name in the interface language, else as it is.
+pub(crate) fn kind_word(cat: &Catalog, table: &str) -> String {
+    let key = format!("view_gfx.cat.{}", table.replace(' ', "_"));
+    let said = cat.t(&key);
+    if said == key {
+        table.to_string()
+    } else {
+        said
+    }
+}
+
+/// A writer's line on something left out, in the interface language; any other line as it is.
+/// The writers' lines stay English: reports, the command line and [`left_out`] read them.
+pub(crate) fn in_words(cat: &Catalog, line: &str) -> String {
+    let what = |key: &str, what: String| cat.tf(key, &[("what", &what)]);
+    if let Some((n, kind)) = line.strip_suffix(" element(s) are left out of the IFC file").and_then(|s| s.split_once(' ')) {
+        return what("data_export.left.items", format!("{} \u{d7} {n}", kind_word(cat, kind)));
+    }
+    let cut = line
+        .split_once("the cut by a joined element is left out: ")
+        .or_else(|| line.split_once("the change of a cut by a joined element is left out: "));
+    if let Some((head, ids)) = cut {
+        if let Some((_, kind)) = head.split_once(" element(s) ").and_then(|(s, _)| s.split_once(' ')) {
+            return what("data_export.left.cut", format!("{} {ids}", kind_word(cat, kind)));
+        }
+    }
+    if let Some(n) = line.strip_suffix(" reinforcement set(s) are left out: IFC carries them") {
+        return cat.tf("data_export.left.rebar", &[("n", n)]);
+    }
+    if let Some((id, _)) = line.strip_prefix("solid ").and_then(|s| s.split_once(": ")) {
+        if id.parse::<i64>().is_ok() {
+            return what("data_export.left.items", format!("{} {id}", kind_word(cat, "solid")));
+        }
+    }
+    if let Some((name, _)) = line.split_once(": not watertight (") {
+        return what("data_export.left.open", name.to_string());
+    }
+    line.to_string()
+}
+
+/// The first of what a finished export left out, short enough for the status line.
+pub(crate) fn named(cat: &Catalog, items: &[String]) -> String {
+    const SHOWN: usize = 2;
+    let first = items.iter().take(SHOWN).map(|l| in_words(cat, l)).collect::<Vec<_>>().join("; ");
+    match items.len().saturating_sub(SHOWN) {
+        0 => first,
+        more => format!("{first} (+{more})"),
+    }
+}
+
+/// The writer's warnings that say part of the model is not in the file.
+pub(crate) fn left_out(warnings: &[String]) -> Vec<String> {
+    warnings.iter().filter(|w| w.contains("left out")).cloned().collect()
+}
+
+/// Puts the names after the outcome already on the status line.
+pub(crate) fn say_named(status: &mut Option<String>, cat: &Catalog, items: &[String]) {
+    if !items.is_empty() {
+        say_also(status, &named(cat, items));
+    }
+}
+
+/// One more sentence on the status line.
+pub(crate) fn say_also(status: &mut Option<String>, more: &str) {
+    if let Some(said) = status.as_mut() {
+        said.push_str(" \u{b7} ");
+        said.push_str(more);
+    }
+}
+
+/// The note that the linked models switched on in the project are not in a model file.
+pub(crate) fn links_note(cat: &Catalog, m: &ddc_model::Model) -> Option<String> {
+    let names: Vec<String> = m.links().ok()?.into_iter().filter(|l| l.visible).map(|l| l.name).collect();
+    let more = if names.len() > 3 { ", ..." } else { "" };
+    let list = format!("{}{more}", names[..names.len().min(3)].join(", "));
+    (!names.is_empty()).then(|| cat.tf("data_export.links_left", &[("names", &list)]))
 }
 
 #[cfg(test)]

@@ -4,5 +4,13 @@
  "room_place.placed": "已放置房间：{n}。已有房间的区域：{m}。已跳过未闭合的环：{k}",
  "room_place.all_had": "未放置任何房间：全部 {m} 个封闭区域已有房间。已跳过未闭合的环：{k}",
  "room_place.none": "未放置任何房间：该标高没有封闭的墙区域",
- "room_place.none_open": "未放置任何房间：该标高没有封闭的墙区域。已跳过未闭合的环：{k}"
+ "room_place.none_open": "未放置任何房间：该标高没有封闭的墙区域。已跳过未闭合的环：{k}",
+ "room_number.along": "沿路径编号",
+ "room_number.hint": "按顺序单击房间，然后按 Enter",
+ "room_number.done": "已编号房间：{n}",
+ "room_number.none": "路径未进入任何房间",
+ "room_number.first": "起始编号必须以数字结尾，例如 A-01。",
+ "room_number.per_level": "按楼层唯一",
+ "room.close_gap": "封闭缺口",
+ "room.close_gap_tip": "在此添加房间分隔线"
 }

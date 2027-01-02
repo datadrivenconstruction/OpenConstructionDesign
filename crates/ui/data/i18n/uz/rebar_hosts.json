@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Plita",
  "rebar_hosts.kind.footing": "Poydevor",
  "rebar_hosts.kind.raft": "Poydevor plitasi",
+ "rebar_hosts.kind.strip_footing": "Tasmali poydevor",
  "rebar_hosts.n.column": {
   "one": "# ustun",
   "other": "# ustun"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# poydevor plitasi",
   "other": "# poydevor plitasi"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# tasmali poydevor",
+  "other": "# tasmali poydevor"
  },
  "rebar_hosts.mixed_note": "Ustun va to'sinlarga armatura va bog'lamlar; devor, plita va poydevorlarga to'r kiradi. Armatura qo'shish uchun bitta guruhni tanlang.",
  "rebar_hosts.why.mixed": "Tanlovda ustun yoki to'sinlar devor, plita yoki poydevorlar bilan aralashgan. Bitta guruhni tanlang.",

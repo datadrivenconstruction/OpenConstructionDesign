@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "Najlepszy kompromis",
  "ai.cmp.show": "Pokaż",
  "ai.cmp.apply": "Zastosuj",
- "ai.cmp.apply_unavailable": "Tego wariantu nie da się jeszcze zastosować",
+ "ai.cmp.apply_unavailable": "Tego wariantu nie da się jeszcze zastosować. Poproś o nowy wariant.",
  "ai.tab.options": "Warianty",
  "ai.cmp.discard": "Odrzuć",
  "ai.cmp.rejected": "Odrzucone",

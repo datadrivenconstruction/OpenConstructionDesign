@@ -8,6 +8,7 @@
  "clip.why.rebar": "Tala elavad oma aluselemendis: kopeeri alusobjekt koos nendega või teisalda talad valikuga Muu alusobjekt…",
  "clip.why.refs": "Mõõtmine vajab elemente, mida ta mõõdab: kopeeri need koos sellega",
  "clip.why.rooms": "Tsoon on ruumide loend: kopeeri ruumid koos sellega",
+ "clip.why.taken": "Samad elemendid on seal juba olemas; midagi ei lisatud",
  "clip.why.same_level": "Elemendid on juba sellel korrusel: vali teine",
  "clip.why.view": "Lõike või joonislehe märkus jääb oma vaatesse",
  "clip.why.area": "Alad, mis kattuksid sama skeemi teise alaga, jäeti välja"

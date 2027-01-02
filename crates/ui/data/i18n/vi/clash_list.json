@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "Đã sửa {fixed}/{found} chỗ giao cắt trong một bước",
  "clash_list.fix_all_hint": "Áp dụng cách sửa đã chọn cho mọi chỗ cùng một hệ thống xuyên qua cùng loại phần tử; bạn thấy số lượng trước, và một lần hoàn tác khôi phục tất cả",
  "clash_list.fix_all_none": "Nhóm này không có gì để sửa",
- "clash_list.fix_all_preview": "Có thể sửa {fixable}/{found} chỗ giao cắt, {skipped} chỗ giữ nguyên"
+ "clash_list.fix_all_preview": "Có thể sửa {fixable}/{found} chỗ giao cắt, {skipped} chỗ giữ nguyên",
+  "clash_list.show_way": "Hiện đường vòng",
+  "clash_list.way_shown": "Đường vòng đã được vẽ; chưa có gì thay đổi."
 }

@@ -1,5 +1,6 @@
 {
  "elem.panel_select_wall": "Selecionar parede",
  "cmd.elem.panel_select_wall": "Selecionar parede",
+ "cmd.elem.show_subject": "Mostrar",
  "elem.left_in_place": "Mantido no lugar: {kinds}. Um painel pertence à sua parede; massas e anotações são excluídas por conta própria."
 }

@@ -113,7 +113,7 @@
  "xlw.offer_export": "导出到 XLSX 电子表格…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "导出后打开工作簿",
- "xlw.scope_not_extended": "已应用，但新行未添加到所选范围。",
+ "xlw.scope_not_extended": "已应用，但新行未添加到所选范围。请将它们添加到选择集后重新导出。",
  "xlw.new_rows_not_in_book": "{n} 个新行未添加到工作簿中，请重新导出。",
  "xl.msg.row_already_created_as_x_export_again": "该行已创建为 {}，请重新导出工作簿",
  "xlw.applied_not_refreshed": "已应用，但视图未刷新：",

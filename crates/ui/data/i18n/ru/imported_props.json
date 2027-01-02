@@ -19,6 +19,6 @@
  "imported_props.done": "{key}: задано у элементов ({n})",
  "imported_props.err.name": "Пустое имя свойства: ничего не записано",
  "imported_props.err.number": "«{text}» — не конечное число: ничего не записано",
- "imported_props.err.locked": "Это значение здесь не редактируется",
+ "imported_props.err.locked": "Это значение здесь не редактируется. Измените это в исходном файле.",
  "imported_props.err.failed": "Свойство не записано: {error}"
 }

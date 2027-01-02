@@ -214,6 +214,7 @@ fn intersect(p1: V2, d1: V2, p2: V2, d2: V2, angle: f64) -> Option<V2> {
 }
 
 /// Wall end at a node, in node coordinates: t runs from the node along the wall, n is the left normal of t.
+#[derive(Clone, Copy)]
 struct End {
     strip: usize,
     at_b: bool,
@@ -686,6 +687,16 @@ fn solve_node(
     if n == 2 && node_ends[0].t.cross(node_ends[1].t).abs() > tol.angle {
         return corner_node(strips, &node_ends, node, tol);
     }
+    let (out, left) = star_node(strips, &node_ends, node, tol)?;
+    let tee = if n >= 3 { thin_tee(strips, &node_ends, &left, node, tol) } else { None };
+    Ok(tee.unwrap_or(out))
+}
+
+/// Joint of ends that all run to the node, with a filler between three or more, and the meetings
+/// of their faces.
+fn star_node(strips: &[Strip], node_ends: &[End], node: V2, tol: Tol) -> Result<(NodeOut, Vec<V2>), JoinError> {
+    let mut out = NodeOut { caps: vec![], cuts: vec![], filler: None, corner: false };
+    let n = node_ends.len();
     // left[j]: face smax of end j meets face smin of the next end counterclockwise.
     let mut left = Vec::with_capacity(n);
     let mut far = vec![];
@@ -721,10 +732,10 @@ fn solve_node(
         left.push(p);
     }
     for j in far {
-        left[j] = flat_meeting(strips, &node_ends, &left, j, node, tol);
+        left[j] = flat_meeting(strips, node_ends, &left, j, node, tol);
     }
     if n >= 3 {
-        mend(strips, &node_ends, &mut left, node, tol);
+        mend(strips, node_ends, &mut left, node, tol);
     }
     for j in 0..n {
         let right = left[(j + n - 1) % n];
@@ -741,11 +752,11 @@ fn solve_node(
     if n >= 3 {
         let area = crate::profile::signed_area(&left);
         if area.abs() > tol.length * tol.length {
-            let left = without_spikes(left, tol);
-            out.filler = Some((left, filler_owner(strips, &node_ends)));
+            let ring = without_spikes(left.clone(), tol);
+            out.filler = Some((ring, filler_owner(strips, node_ends)));
         }
     }
-    Ok(out)
+    Ok((out, left))
 }
 
 /// Where the faces of end `j` and the next one meet when they are nearly in line and cross too far
@@ -759,7 +770,7 @@ fn flat_meeting(strips: &[Strip], ends: &[End], left: &[V2], j: usize, node: V2,
     let (e, f) = (&ends[j], &ends[(j + 1) % n]);
     let mut at: Vec<V2> = left.iter().map(|&p| p - node).collect();
     let kept = sound(strips, ends, &at, 0.0, tol);
-    let limit = if kept { Share::of(ends, &at, tol).wrong() + SAME } else { f64::INFINITY };
+    let limit = if kept { Share::of(ends, &end_lines(ends, &at, tol), &at, &[]).wrong() + SAME } else { f64::INFINITY };
     let places = near_places(ends, &at, j, tol);
     let reach = MITER_LIMIT * (e.smax - e.smin + f.smax - f.smin);
     let mut best: Option<((f64, f64), V2)> = None;
@@ -770,7 +781,7 @@ fn flat_meeting(strips: &[Strip], ends: &[End], left: &[V2], j: usize, node: V2,
         if (i != outer && p.len() > reach) || !sound(strips, ends, &at, steep, tol) {
             continue;
         }
-        let s = Share::of(ends, &at, tol);
+        let s = Share::of(ends, &end_lines(ends, &at, tol), &at, &[]);
         let key = ((s.wrong() / SAME).round(), s.stuff);
         if s.wrong() <= limit && best.is_none_or(|b| key < b.0) {
             best = Some((key, p));
@@ -827,7 +838,7 @@ fn mend(strips: &[Strip], ends: &[End], left: &mut [V2], node: V2, tol: Tol) {
             if !sound(strips, ends, &to, 0.1, tol) {
                 continue;
             }
-            let s = Share::of(ends, &to, tol);
+            let s = Share::of(ends, &end_lines(ends, &to, tol), &to, &[]);
             let key = ((s.wrong() / 1e-6).round(), s.stuff);
             if best.is_none_or(|b| key < b.0) {
                 best = Some((key, j, p));
@@ -837,6 +848,123 @@ fn mend(strips: &[Strip], ends: &[End], left: &mut [V2], node: V2, tol: Tol) {
     if let Some((_, j, p)) = best {
         left[j] = node + p;
     }
+}
+
+/// One wall of the node stops at the face of a neighbour no thinner than itself, and the others
+/// make the joint without it: with all faces meeting, a thin wall that leaves an outside corner
+/// takes the corner of the thick ones away. `left` are the meetings of the joint of all; `None`
+/// when that one is as good.
+fn thin_tee(strips: &[Strip], ends: &[End], left: &[V2], node: V2, tol: Tol) -> Option<NodeOut> {
+    const WORTH: f64 = 1e-3; // m²
+    let at: Vec<V2> = left.iter().map(|&p| p - node).collect();
+    let tips = tips(ends, tol);
+    let now = Share::of(ends, &end_lines(ends, &at, tol), &at, &tips).wrong();
+    if now <= WORTH {
+        return None;
+    }
+    let mut best: Option<(f64, NodeOut)> = None;
+    for k in 0..ends.len() {
+        let mut all = ends.to_vec();
+        let own = all.remove(k);
+        let Some((_, at)) = joint_without(strips, &all, node, tol) else { continue };
+        let mut lines = end_lines(&all, &at, tol);
+        all.push(own);
+        for h in 0..lines.len() {
+            let Some((cap, line)) = stop_at(strips, &own, &all[h], lines[h], tol) else { continue };
+            lines.push(line);
+            let wrong = Share::of(&all, &lines, &at, &tips).wrong();
+            lines.pop();
+            if wrong + WORTH >= now || best.as_ref().is_some_and(|b| wrong + 1e-6 >= b.0) {
+                continue;
+            }
+            let Some((mut out, _)) = joint_without(strips, &all[..lines.len()], node, tol) else { continue };
+            let cap = Cap { p: node + cap.p, d: cap.d };
+            out.caps.push((own.strip, own.at_b, vec![Some(cap); strips[own.strip].layers.len()]));
+            best = Some((wrong, out));
+        }
+    }
+    best.map(|b| b.1)
+}
+
+/// Joint of the ends that stay when one stops at a face, and its meetings relative to the node.
+fn joint_without(strips: &[Strip], ends: &[End], node: V2, tol: Tol) -> Option<(NodeOut, Vec<V2>)> {
+    let (out, at) = match ends {
+        [e, f] if e.t.cross(f.t).abs() > tol.angle => {
+            let (s, t) = (&strips[e.strip], &strips[f.strip]);
+            // a mitre leaves a notch where only the higher wall stands
+            if covers(s, t, tol) || covers(t, s, tol) {
+                return None;
+            }
+            let meet = |x: &End, y: &End| intersect(x.n * x.smax, x.t, y.n * y.smin, y.t, tol.angle);
+            let at = vec![meet(e, f)?, meet(f, e)?];
+            let limit = MITER_LIMIT * (e.smax - e.smin + f.smax - f.smin);
+            if at.iter().any(|p| p.len() > limit) {
+                return None;
+            }
+            (corner_node(strips, ends, node, tol).ok()?, at)
+        }
+        _ => {
+            let (out, left) = star_node(strips, ends, node, tol).ok()?;
+            (out, left.iter().map(|&p| p - node).collect())
+        }
+    };
+    sound(strips, ends, &at, 0.0, tol).then_some((out, at))
+}
+
+/// The end of `own` at the near face of `host`, whose own end is the line `end`, as a cap and as an
+/// end line, relative to the node: both faces of `own` must reach that face where it stands.
+fn stop_at(strips: &[Strip], own: &End, host: &End, end: (V2, V2), tol: Tol) -> Option<(Cap, (V2, V2))> {
+    let (s, t) = (&strips[own.strip], &strips[host.strip]);
+    let (thin, thick) = (own.smax - own.smin, host.smax - host.smin);
+    let side = own.t.dot(host.n);
+    let high = t.base <= s.base + tol.length && t.base + t.height >= s.base + s.height - tol.length;
+    let inside = host.smin <= tol.length && host.smax >= -tol.length;
+    if thin > thick + tol.length || side.abs() <= tol.angle || !high || !inside {
+        return None;
+    }
+    let face = host.n * if side > 0.0 { host.smax } else { host.smin };
+    let from = intersect(face, host.t, end.0, end.1, tol.angle)?;
+    let at = |o: f64| {
+        let p = intersect(own.n * o, own.t, face, host.t, tol.angle)?;
+        let stands = (p - from).dot(host.t) >= -tol.length && p.dot(host.t) < t.length() - tol.length;
+        let near = p.dot(own.t) < s.length() - tol.length && p.len() <= MITER_LIMIT * (thin + thick);
+        (stands && near).then_some(p)
+    };
+    let (lo, hi) = (at(own.smin)?, at(own.smax)?);
+    let p = if lo.len() > hi.len() { lo } else { hi };
+    Some((Cap { p: face, d: host.t }, (p, hi - lo)))
+}
+
+/// What lies outside the square ends of two walls whose outside faces meet behind the node of both.
+fn tips(ends: &[End], tol: Tol) -> Vec<Vec<V2>> {
+    let mut out = vec![];
+    for (i, a) in ends.iter().enumerate() {
+        for (j, b) in ends.iter().enumerate() {
+            if i == j || a.smax <= tol.length || b.smin >= -tol.length {
+                continue;
+            }
+            let (p, q) = (a.n * a.smax, b.n * b.smin);
+            let limit = MITER_LIMIT * (a.smax - a.smin + b.smax - b.smin);
+            if let Some(x) = intersect(p, a.t, q, b.t, tol.angle) {
+                if x.dot(a.t) <= 0.0 && x.dot(b.t) <= 0.0 && x.len() <= limit {
+                    out.push(vec![V2 { x: 0.0, y: 0.0 }, p, x, q]);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// End lines of the walls for the meetings `left`, relative to the node: a point and the direction
+/// from the right face to the left one.
+fn end_lines(ends: &[End], left: &[V2], tol: Tol) -> Vec<(V2, V2)> {
+    let n = ends.len();
+    let line = |(i, e): (usize, &End)| {
+        let right = left[(i + n - 1) % n];
+        let d = left[i] - right;
+        if d.len() <= tol.length { (V2 { x: 0.0, y: 0.0 }, e.n) } else { (right, d) }
+    };
+    ends.iter().enumerate().map(line).collect()
 }
 
 /// With the meetings `left`, relative to the node, every end line crosses both faces of its wall
@@ -873,16 +1001,14 @@ impl Share {
         self.twice + self.open
     }
 
-    /// `left` relative to the node, `sound`.
-    fn of(ends: &[End], left: &[V2], tol: Tol) -> Self {
+    /// `left`, the ring of the filler, and the end lines relative to the node, `sound`; `tips` are
+    /// convex rings to be covered besides the walls.
+    fn of(ends: &[End], lines: &[(V2, V2)], left: &[V2], tips: &[Vec<V2>]) -> Self {
         let n = ends.len();
         let wide = ends.iter().fold(0.0, |m: f64, e| m.max(e.smin.abs()).max(e.smax.abs()));
-        let far = left.iter().fold(0.0, |m: f64, p| m.max(p.len())) + 4.0 * wide;
+        let far = left.iter().chain(lines.iter().map(|l| &l.0)).fold(0.0, |m: f64, p| m.max(p.len())) + 4.0 * wide;
         let (mut walls, mut cut_off) = (vec![], vec![]);
-        for (i, e) in ends.iter().enumerate() {
-            let right = left[(i + n - 1) % n];
-            let d = left[i] - right;
-            let (p, d) = if d.len() <= tol.length { (V2 { x: 0.0, y: 0.0 }, e.n) } else { (right, d) };
+        for (e, &(p, d)) in ends.iter().zip(lines) {
             let strip = |from: f64| {
                 [(from, e.smin), (far, e.smin), (far, e.smax), (from, e.smax)].map(|(u, v)| e.t * u + e.n * v)
             };
@@ -901,6 +1027,10 @@ impl Share {
             ground.extend(new);
             let covers = walls.iter().chain(&cut_off[..i]);
             open.extend(covers.fold(vec![cut_off[i].clone()], |rest, c| without(rest, c)));
+        }
+        for (i, t) in tips.iter().enumerate() {
+            let covers = walls.iter().chain(&cut_off).chain(&tips[..i]);
+            open.extend(covers.fold(vec![t.clone()], |rest, c| without(rest, c)));
         }
         let area = |r: &[V2]| crate::profile::signed_area(r).abs();
         let all = |rs: &[Vec<V2>]| rs.iter().map(|r| area(r)).sum::<f64>();
@@ -2514,6 +2644,45 @@ mod tests {
             assert!(!crossed(r) && crate::profile::signed_area(r) > 0.0, "{r:?} of {s:?}");
         }
         rings
+    }
+
+    /// 40 and 10 cm: the corner of the thick walls stays whole, 2 x 5.0 x 0.4 by their axes, and the
+    /// thin one stops at its face, 0.2 m from the node.
+    #[test]
+    fn a_thin_wall_on_an_outside_corner_leaves_the_corner_whole() {
+        for (thick, thin) in [(0.4, 0.1), (0.2, 0.1)] {
+            let hand = 2.0 * 5.0 * thick + (5.0 - thick / 2.0) * thin;
+            for case in 0..8 {
+                let mut s = star(&[(0.0, thick), (90.0, thick), (180.0, thin)]);
+                for (_, w) in s.iter_mut().enumerate().filter(|(i, _)| case & (1 << i) != 0) {
+                    (w.a, w.b) = (w.b, w.a);
+                }
+                let (rings, area) = joint_rings(&s);
+                assert!((area - hand).abs() < 1e-9, "{thick} {thin} {case}: {area}, by hand {hand}");
+                // the outside corner, on the side of the thin wall
+                let p = v2(-0.45 * thick, -0.4 * thick);
+                assert_eq!(rings.iter().filter(|r| crate::predicates::point_in_ring(p, r) > 0).count(), 1, "{case}");
+            }
+        }
+    }
+
+    /// 5 cm at 31 degrees to one of two walls of 40 cm: its axis meets the face of that one at
+    /// 0.2 / sin 31 from the node.
+    #[test]
+    fn a_thin_wall_beside_two_thick_ones_leaves_no_notch() {
+        let s = star(&[(325.0, 0.4), (168.0, 0.05), (199.0, 0.4)]);
+        let (rings, area) = joint_rings(&s);
+        let hand = 2.0 * 5.0 * 0.4 + (5.0 - 0.2 / 31f64.to_radians().sin()) * 0.05;
+        assert!((area - hand).abs() < 1e-9, "{area}, by hand {hand}");
+        assert_eq!(faults(&s, &rings), 0);
+    }
+
+    /// The thin wall is higher than the thick ones: over them it still runs to the node.
+    #[test]
+    fn a_higher_thin_wall_does_not_stop_at_a_lower_corner() {
+        let mut s = star(&[(0.0, 0.4), (90.0, 0.4), (180.0, 0.1)]);
+        s[2].height += 1.0;
+        assert_eq!(join(&s, Tol::default()).unwrap().fillers.len(), 1);
     }
 
     /// The meeting of the two walls nearly in line lies on the line of its neighbours, beyond one of them.

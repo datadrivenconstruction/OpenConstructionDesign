@@ -7,7 +7,7 @@
  "browser.place": "วางบนแผ่น",
  "sheets.tab": "แผ่น · {number} {name}",
  "sheets.err.no_number": "หมายเลขแผ่นว่างอยู่",
- "sheets.err.not_created": "ยังไม่ได้สร้างแผ่น",
+ "sheets.err.not_created": "ยังไม่ได้สร้างแผ่น ลองอีกครั้ง หากเกิดซ้ำให้รายงานจากเมนูความช่วยเหลือ",
  "sheets.default_set": "ชุดส่งมอบ",
  "sheets.default_name": "แผ่น",
  "sheets.print.none": "ไม่มีแผ่นให้พิมพ์",

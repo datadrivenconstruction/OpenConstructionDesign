@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · τα στρώματα {a}/{b} διέρχονται{node}",
  "edit_panels.we.node": " · κόμβος {n} τοίχων",
  "edit_panels.we.enter_number": "εισαγάγετε αριθμό",
- "edit_panels.we.layer": "\n{name} {mm} mm · προτεραιότητα {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · προτεραιότητα {pr}{core}",
  "edit_panels.we.core": " · πυρήνας",
- "edit_panels.we.totals": "Επιστροφή στα ανοίγματα: {wrap}\nΠροεξοχές: {add} m³\nΑυλάκια ανά στρώμα: {cut}{layers}",
+ "edit_panels.we.totals": "Επιστροφή στα ανοίγματα: {wrap}\nΠροεξοχές: {add}\nΑυλάκια ανά στρώμα: {cut}{layers}",
  "edit_panels.sv.section": "Τομή",
  "edit_panels.sv.elevation": "Όψη",
  "edit_panels.sv.mark.north": "Β",
@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "ορίστε πρώτα το αρχικό σημείο",
  "edit_panels.dim.min_refs": "ορίστε τουλάχιστον δύο αναφορές",
  "edit_panels.dim.no_wall": "αυτή η γραμμή καννάβου δεν τέμνει ευθύ τοίχο, και η διάσταση χρειάζεται έναν για να στηριχθεί",
+ "edit_panels.dim.angle_lines": "η γωνία χρειάζεται δύο ευθείς τοίχους που δεν είναι παράλληλοι",
  "edit_panels.dim.fail": "η διάσταση δεν δημιουργήθηκε: {e}",
  "edit_panels.sec.added_grips": "Προστέθηκε η “{name}”: σύρετε το βέλος για να στρέψετε την πλευρά και τη διακεκομμένη ακμή για να ορίσετε το βάθος"
 }

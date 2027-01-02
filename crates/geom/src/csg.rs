@@ -1198,6 +1198,19 @@ mod far_tests {
         }
         assert_eq!(Body::default().volume(), 0.0);
     }
+
+    /// The other sums of a shape, on a layer of 2 cm and its plan at the same place.
+    #[test]
+    fn meshes_convex_bodies_and_centroids_hold_far_from_the_origin() {
+        let o = v3(451234.567, 5412345.678, 112.5);
+        let m = cuboid(v3(0.0, 0.0, 0.0), v3(5.0, 0.02, 3.0)).translated(o).to_mesh();
+        assert!((m.volume() - 0.3).abs() < 1e-7, "mesh {}", m.volume());
+        let ring = [(0.0, 0.0), (5.0, 0.0), (5.0, 0.02), (0.0, 0.02)].map(|(x, y)| crate::v2(o.x + x, o.y + y));
+        let c = crate::mep::clash::Convex::prism(&ring, 112.5, 115.5);
+        assert!((c.volume() - 0.3).abs() < 1e-7, "convex {}", c.volume());
+        let mid = crate::poly::centroid(&ring);
+        assert!((mid.x - o.x - 2.5).abs() < 1e-6 && (mid.y - o.y - 0.01).abs() < 1e-6, "{mid:?}");
+    }
 }
 
 #[cfg(test)]

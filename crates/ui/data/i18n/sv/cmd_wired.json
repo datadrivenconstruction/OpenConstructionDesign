@@ -85,6 +85,7 @@
  "wprof.err.outside": "Punkterna måste ligga mellan väggens start och slut.",
  "wprof.err.few": "Konturen behöver minst tre punkter som omsluter en yta.",
  "wprof.err.cross": "Konturen korsar sig själv. Flytta en punkt så att kanterna inte korsar varandra.",
+ "wprof.err.curved": "Det går ännu inte att skära en nisch i en krökt vägg. Ta bort nischen ur konturen eller låt väggen vara rak.",
  "wprof.err.model": "Profilen tillämpades inte: {e}",
  "why.what": "Vad det är",
  "why.what.text": "{what}, nummer {id}.",

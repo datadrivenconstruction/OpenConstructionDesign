@@ -60,7 +60,9 @@ const STOREY: &str = "IFCBUILDINGSTOREY";
 const CUT: &str = "cut";
 
 /// Geometry and data entities valid in IFC2X3 with the exporter's attribute layout.
-const X3_ENTITIES: [&str; 30] = [
+const X3_ENTITIES: [&str; 32] = [
+    "IFCPROPERTYLISTVALUE",
+    "IFCDERIVEDUNITELEMENT",
     "IFCSIUNIT",
     "IFCCARTESIANPOINT",
     "IFCDIRECTION",
@@ -95,7 +97,8 @@ const X3_ENTITIES: [&str; 30] = [
 
 /// Data entities whose IFC2X3 form is the exporter's with the later attributes cut off: the
 /// attribute count there.
-const X3_CUT: [(&str, usize); 9] = [
+const X3_CUT: [(&str, usize); 10] = [
+    ("IFCDERIVEDUNIT", 3),
     ("IFCMATERIAL", 1),
     ("IFCMATERIALLAYER", 3),
     ("IFCMATERIALLAYERSET", 2),
@@ -141,7 +144,10 @@ const LENGTHS: [(&str, &[usize]); 10] = [
     ("IFCMATERIALLAYER", &[1]),
 ];
 
-const NO_LENGTHS: [&str; 42] = [
+const NO_LENGTHS: [&str; 45] = [
+    "IFCPROPERTYLISTVALUE",
+    "IFCDERIVEDUNIT",
+    "IFCDERIVEDUNITELEMENT",
     "IFCFACE",
     "IFCCLOSEDSHELL",
     "IFCFACETEDBREP",
@@ -715,10 +721,10 @@ impl<'a> Tx<'a> {
                     out[3] = scale_numbers(v, 1.0 / u.mass);
                 }
             }
-            "IFCPROPERTYSINGLEVALUE" => {
+            "IFCPROPERTYSINGLEVALUE" | "IFCPROPERTYLISTVALUE" => {
                 if let Some(v) = a.get(2) {
-                    // a mass that names its unit stays in it
-                    let named = a.get(3).is_some_and(|x| &x[..] != b"$") && v.starts_with(b"IFCMASSMEASURE");
+                    // a value that names its unit stays in it
+                    let named = a.get(3).is_some_and(|x| &x[..] != b"$");
                     let k = if named { 1.0 } else { measure_factor(v, u) };
                     if k != 1.0 {
                         out[2] = scale_numbers(v, k);
@@ -784,6 +790,8 @@ impl<'a> Tx<'a> {
 
 /// How many units of the file make one SI unit of a typed measure value.
 fn measure_factor(v: &[u8], u: &Units) -> f64 {
+    // a list has one measure
+    let v = v.strip_prefix(b"(").unwrap_or(v);
     let name = v
         .iter()
         .position(|c| *c == b'(')
@@ -796,7 +804,8 @@ fn measure_factor(v: &[u8], u: &Units) -> f64 {
         "IFCVOLUMEMEASURE" => 1.0 / u.volume,
         "IFCMASSMEASURE" => 1.0 / u.mass,
         "IFCPLANEANGLEMEASURE" | "IFCPOSITIVEPLANEANGLEMEASURE" => 1.0 / u.angle,
-        _ => 1.0,
+        // a temperature on a scale with its own zero is written with its unit
+        t => u.declared(t).filter(|d| d.off == 0.0).map_or(1.0, |d| 1.0 / d.k),
     }
 }
 
@@ -1091,6 +1100,13 @@ fn items_at(a: &[&[u8]], k: usize) -> Vec<u32> {
         .unwrap_or_default()
 }
 
+/// The storey that aggregation `args` puts room `ex_id` in; no other element is a part of a storey.
+fn storey_of_room(ex: &Export, ex_id: u32, args: &[u8]) -> Option<u32> {
+    let is = |id: u32, ty: &str| ex.ent(id).is_some_and(|e| upper(e.ty) == ty);
+    let whole = split_top(args).get(4).and_then(|v| single_ref(v))?;
+    (is(ex_id, "IFCSPACE") && is(whole, STOREY)).then_some(whole)
+}
+
 /// Parts a new element brings: the products of its own aggregations. Nesting, or the element
 /// being itself a part, is refused.
 fn parts_of(ex: &Export, ex_id: u32, guid: &str) -> Result<Vec<u32>, PatchError> {
@@ -1104,6 +1120,9 @@ fn parts_of(ex: &Export, ex_id: u32, guid: &str) -> Result<Vec<u32>, PatchError>
             ));
         }
         if ty != AGGREGATES {
+            continue;
+        }
+        if storey_of_room(ex, ex_id, args).is_some() {
             continue;
         }
         if !first_end_is(args, ex_id) {
@@ -1212,6 +1231,13 @@ fn add_rels(
             AGGREGATES => {
                 // the whole writes the one aggregation of its parts
                 if whole.is_some() && one(4) == whole {
+                    continue;
+                }
+                // a room takes a relation of its own: that of the file stays as it is
+                let storey = storey_of_room(ex, ex_id, args);
+                if let Some(w) = storey {
+                    let n = tx.emit(w, o)?;
+                    tx.new_rel(ty, &format!("{guid}|storey"), [format!("#{n}").into_bytes(), ref_list(&[new_id])], o)?;
                     continue;
                 }
                 if one(4) != Some(ex_id) {
@@ -1962,7 +1988,10 @@ mod mass_tests {
 
     #[test]
     fn a_grafted_mass_goes_into_the_mass_unit_of_the_file() {
-        let grams = Units { length: 1.0, angle: 1.0, area: 1.0, volume: 1.0, mass: 1e-3 };
+        let grams = Units { length: 1.0, angle: 1.0, area: 1.0, volume: 1.0, mass: 1e-3, other: [None; 19] };
         assert_eq!(measure_factor(b"IFCMASSMEASURE(2.)", &grams), 1000.0);
+        let litres = Units { other: std::array::from_fn(|i| (i == 3).then_some((1e-3, 0.0))), ..grams };
+        assert_eq!(measure_factor(b"IFCVOLUMETRICFLOWRATEMEASURE(2.)", &litres), 1000.0);
+        assert_eq!(measure_factor(b"(IFCMASSMEASURE(2.),IFCMASSMEASURE(3.))", &grams), 1000.0);
     }
 }

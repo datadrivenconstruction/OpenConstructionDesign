@@ -6,7 +6,7 @@ Operations are symbols (grey original, blue result); only the services equipment
 material stack are isometric bodies."""
 import math
 
-from solid import Canvas, arrow, glyph
+from solid import Canvas, arrow, glyph, inset, poly_d
 from solid_file import _cross, _spin, box, circle, free, many, pencil, plus, stroke
 from solid_iso import MAT, flat, rc, register
 from solid_modify import _ring
@@ -247,9 +247,13 @@ def table_open(g):
 
 @glyph("grid-edit")
 def grid_edit(g):
-    many(g, "ink", [box(7, 10, 9, 30), box(19, 10, 21, 18), box(2, 21, 16, 23)])
-    g.disc(8, 7, 5, "ink" if g.small else "sheet")
-    g.disc(20, 7, 5, "ink" if g.small else "sheet")
+    if g.small:  # one bubble: two run into each other at 16 px
+        many(g, "ink", [box(8, 12, 12, 30), box(2, 18, 18, 22)])
+        g.disc(10, 8, 6, "ink")
+    else:
+        many(g, "ink", [box(7, 10, 9, 30), box(19, 10, 21, 18), box(2, 21, 16, 23)])
+        g.disc(8, 7, 5, "sheet")
+        g.disc(20, 7, 5, "sheet")
     pencil(g, 16, 31, 1.15 if g.small else 1.0)
 
 
@@ -390,9 +394,10 @@ def _mesh(g, pts, lines):
 
 @glyph("mesh-convert")
 def mesh_convert(g):
+    """Loose triangles on the left, one closed body on the right."""
     g.rect(2, 2, 30, 30, "body")
+    many(g, "ink", [[(2, 2), (16, 2), (2, 16)], [(2, 16), (16, 16), (2, 30)]])
     g.rect(16, 2, 30, 30, "act")
-    stroke(g, "ink", [(3, 3), (16, 16), (3, 29)], [(3, 16), (16, 16)], w={16: 1, 20: 1, 24: 1.5, 32: 2}[g.m])
 
 
 @glyph("mesh-edit")
@@ -418,9 +423,19 @@ def merge_file(g):
 
 @glyph("merge-conflict")
 def merge_conflict(g):
-    g.rect(2, 3, 11, 29, "body")
-    g.rect(21, 3, 30, 29, "act")
-    free(g, [(12, 8), (20, 14), (16, 16), (20, 18), (12, 24), (15, 17), (12, 16), (15, 15)], "red")
+    """`merge-file` with a warning where the result would be."""
+    mark = "paper" if g.dark else "ink"
+    if g.small:  # the sign takes the room of the lines, its mark stands on whole pixels
+        many(g, "ink", [box(2, 2, 10, 10), box(22, 2, 30, 10)])
+        sign = g.pts([(14, 6), (18, 6), (30, 30), (2, 30)])
+        g.path(poly_d(sign), g.tone("amber_rim"))
+        g.path(poly_d(inset(sign, 1)), g.tone("amber"))
+        many(g, mark, [box(14, 14, 18, 22), box(14, 24, 18, 26)])
+        return
+    many(g, "body", [box(2, 2, 12, 12), box(20, 2, 30, 12)])
+    stroke(g, "ink", [(7, 12), (7, 16), (16, 18)], [(25, 12), (25, 16), (16, 18)])
+    g.poly([(16, 13), (30, 30), (2, 30)], "amber")
+    many(g, mark, [box(15, 19, 17, 25), box(15, 26, 17, 28)])
 
 
 @glyph("source")
@@ -611,12 +626,19 @@ def mass_intersect(g):
     g.rect(11, 11, 21, 21, "act", radius=False)
 
 
+@glyph("survey-point")
+def survey_point(g):
+    """A station mark: the triangle with its point."""
+    g.poly([(16, 3), (30, 28), (2, 28)], "act")
+    g.disc(16, 20, 4, "body")
+
+
 @glyph("unjoin-geom")
 def unjoin_geom(g):
-    g.rect(2, 2, 17, 17, "body")
-    g.rect(17, 17, 30, 30, "act")
-    free(g, [(27, 2), (30, 5), (24, 11), (21, 8)], "ink")
-    free(g, [(8, 21), (11, 24), (5, 30), (2, 27)], "ink")
+    """Two bodies in one outline as in `join`, both seen beside the badge that cancels it."""
+    # the lower body starts high enough to stay joined to the upper one left of the badge
+    g.poly([(12, 2), (30, 2), (30, 20), (20, 20), (20, 30), (2, 30), (2, 10), (12, 10)], "joined")
+    g.badge("cross")
 
 
 # ---- systems: symbols ----------------------------------------------------
@@ -629,11 +651,11 @@ def connect(g):
 
 @glyph("disconnect")
 def disconnect(g):
-    g.rect(2, 12, 11, 20, "body")
-    g.rect(21, 12, 30, 20, "body")
-    for y0, y1 in ((3, 9), (29, 23)):
-        free(g, [(9, y0), (13, y0), (17, y1), (13, y1)], "act")
-        free(g, [(19, y0), (23, y0), (19, y1), (15, y1)], "act") if False else None
+    """The coupling of `connect`, cancelled."""
+    g.rect(2, 6, 10, 16, "body")
+    g.rect(22, 6, 30, 16, "body")
+    g.rect(10, 3, 22, 19, "act")
+    g.badge("cross")
 
 
 @glyph("system")
@@ -778,34 +800,16 @@ def terminal_s(m, dark):
                [(rc(3, 3, 13, 13), s[2]), (rc(5, 5, 11, 11), c[0]), (rc(7, 7, 9, 9), s[2])])
 
 
-def fixture_b(g):
-    """A wash basin with its tap."""
-    g.ox, g.oy = 16, 17
-    g.box(-9, -10, 0, 9, -7, 6, "conc")
-    g.box(-9, -7, -5, 9, 8, 2, "conc")
-    g.face([(-6, -4, 2.1), (6, -4, 2.1), (6, 5, 2.1), (-6, 5, 2.1)], g.mat("steel")[0], False)
-    g.box(-1.5, -9, 6, 1.5, -6, 11, "steel")
-    g.box(-1.5, -6, 9, 1.5, -2, 11, "steel")
-
-
 def fixture_s(m, dark):
     c, s = MAT["conc"], MAT["steel"]
     bowl = "M1 8H15V10Q14 15 8 15Q2 15 1 10Z"
     return _sm(m, dark, [(bowl, c[1]), ("M7 2H12V5H10V4H9V8H7Z", s[2])], [(rc(1, 8, 15, 10), c[0])])
 
 
-def light_b(g):
-    """A recessed panel luminaire seen from below, with its glow."""
-    g.ox, g.oy = 16, 16
-    g.box(-10, -7, 0, 10, 7, 4, "steel")
-    g.face([(-8, 7.1, 0.8), (8, 7.1, 0.8), (8, 7.1, 3.2), (-8, 7.1, 3.2)], "#F6D36B", False)
-    g.face([(10.1, -5, 0.8), (10.1, 5, 0.8), (10.1, 5, 3.2), (10.1, -5, 3.2)], "#E0B440", False)
-
-
 def light_s(m, dark):
     s = MAT["steel"]
     shade = "M5 5H11L15 12H1Z"
-    return _sm(m, dark, [(rc(7, 1, 9, 5), s[2]), (shade, s[1]), ("M4 12H12Q11 15 8 15Q5 15 4 12Z", "#A87F14")],
+    return _sm(m, dark, [(rc(7, 1, 9, 5), s[2]), (shade, s[1]), ("M4 12H12Q11 15 8 15Q5 15 4 12Z", "#E8B531")],
                [("M5 5H11L11.5 6H4.5Z", s[0])])
 
 
@@ -829,7 +833,7 @@ def device_s(m, dark):
 for _name, _big, _small in (("pipe", pipe_b, pipe_s), ("conduit", conduit_b, conduit_s), ("duct", duct_b, duct_s),
                             ("tray", tray_b, tray_s), ("fitting", None, fitting_s),
                             ("equipment", equipment_b, equipment_s), ("air-terminal", terminal_b, terminal_s),
-                            ("fixture", fixture_b, fixture_s), ("light", light_b, light_s),
+                            ("fixture", None, fixture_s), ("light", None, light_s),
                             ("device", device_b, device_s)):
     register(_name, _big, _small)
 

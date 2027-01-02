@@ -36,7 +36,7 @@ fn recalculate(a: &mut EditorApp) {
         op,
         Box::new(|ed, r| {
             if let Err(e) = r {
-                ed.status = Some(e.to_string());
+                ed.status = Some(crate::said(&e));
             }
         }),
     );
@@ -84,17 +84,28 @@ pub(super) fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     if (!old || a.ed.model.derived_awaits()) && !newer {
         return;
     }
-    if line(ctx, &a.sh.cat, newer, !newer && a.ed.model.curtains_refigured()) {
+    let weights = if newer {
+        None
+    } else if a.ed.model.weights_refigured() {
+        Some(true)
+    } else {
+        a.ed.model.weights_kept().then_some(false)
+    };
+    if line(ctx, &a.sh.cat, newer, !newer && a.ed.model.curtains_refigured(), weights) {
         recalculate(a);
     }
 }
 
 /// The bar itself; true when the recalculation was asked for. `curtains`: curtain walls show new
-/// figures already.
-fn line(ctx: &egui::Context, c: &Catalog, newer: bool, curtains: bool) -> bool {
+/// figures already; `weights`: steel members do too (true) or were not counted (false).
+fn line(ctx: &egui::Context, c: &Catalog, newer: bool, curtains: bool, weights: Option<bool>) -> bool {
     let mut text = c.t(if newer { "requant.newer" } else { "requant.old.warn" }).to_string();
     if curtains {
         text = format!("{text} {}", c.t("requant.old.curtain"));
+    }
+    if let Some(shown) = weights {
+        let key = if shown { "requant.old.steel" } else { "requant.old.steel_kept" };
+        text = format!("{text} {}", c.t(key));
     }
     let mut go = false;
     egui::Area::new(egui::Id::new("f1.figures_line"))
@@ -301,7 +312,7 @@ mod tests {
                     let raw = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
                     let out = ctx.run(raw, |ctx| {
                         let _ = th.apply(ctx);
-                        line(ctx, &c, false, true);
+                        line(ctx, &c, false, true, Some(true));
                     });
                     seen.clear();
                     // what the frame and the screen leave visible of each text

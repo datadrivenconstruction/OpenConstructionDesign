@@ -7,12 +7,13 @@
 //! a single `apply_ext` journal entry (one undo step), "Cancel" leaves the model untouched.
 
 use crate::editor::Editor;
+use crate::interact::{Glyph, Prim, Style};
 use crate::tools::Rec;
 use crate::ui_kit::Tokens;
 use crate::wall_tool::{Event, Key};
 use ddc_geom::sketch::{walls_loop, Sketch, SketchCurve, SketchIssue, WallsLoopError};
 use ddc_geom::slope::Plane;
-use ddc_geom::{v2, V2};
+use ddc_geom::{v2, v3, V2};
 use ddc_model::{RoofKind, SketchHost, SKETCH_SAG};
 use egui::{self, Pos2, Rect, Stroke, Vec2};
 
@@ -96,6 +97,8 @@ pub struct SketchMode {
     pub slope_deg: f64,
     /// Roof opened for a footprint edit: the slope each edge had, by curve index (degrees).
     pub edge_slopes: Vec<Option<f64>>,
+    /// Same for the overhang of its own (None: the roof's); empty when no roof was opened.
+    pub edge_overhangs: Vec<Option<f64>>,
     pub issues: Vec<SketchIssue>,
     pub error: Option<String>,
     /// Capture radius in world units.
@@ -118,7 +121,7 @@ pub struct SketchMode {
 #[derive(Clone, Debug, PartialEq)]
 pub struct NewSlab {
     pub level: i64,
-    pub type_name: String,
+    pub type_name: crate::tools::project_types::Pick,
     pub offset: f64,
     /// Slope gradient from the options (gx, gy); the sketch arrow takes precedence.
     pub slope: Option<(f64, f64)>,
@@ -139,6 +142,7 @@ impl SketchMode {
             defines: vec![],
             slope_deg: 30.0,
             edge_slopes: vec![],
+            edge_overhangs: vec![],
             issues: vec![],
             error: None,
             radius: 0.2,
@@ -185,6 +189,11 @@ impl SketchMode {
             Ok(_) => vec![],
             Err(e) => e,
         };
+    }
+
+    /// Slope of a roof edge that defines one: its own from the opened roof, else the sketch's.
+    pub fn slope_of(&self, i: usize) -> f64 {
+        self.edge_slopes.get(i).copied().flatten().unwrap_or(self.slope_deg)
     }
 
     /// Indices of curves with errors (for highlighting).
@@ -242,6 +251,10 @@ impl SketchMode {
                     self.sketch.curves.pop();
                     let n = self.sketch.curves.len();
                     self.links.retain(|l| l.edge < n);
+                    // the next curve gets this number, but it is not the removed edge
+                    for v in [&mut self.edge_slopes, &mut self.edge_overhangs] {
+                        v.iter_mut().skip(n).for_each(|x| *x = None);
+                    }
                     self.revalidate();
                 }
                 Action::None
@@ -468,7 +481,7 @@ impl SketchMode {
                 .slope
                 .and_then(|(gx, gy)| Plane::lowest_on(&ring, gx, gy)));
             return Ok(Rec::new("slab", move |m| {
-                let (slab_type, n) = crate::tools::ensure_slab_type(m, &ns.type_name)?;
+                let (slab_type, n) = ns.type_name.slab(m)?;
                 let mut k = n;
                 for p in &parts {
                     let spec = ddc_model::SlabSpec {
@@ -564,14 +577,15 @@ impl SketchMode {
                 // ring and slope of each link by the flag of the source curve
                 let mut ring = vec![];
                 let mut slopes = vec![];
+                let mut eaves = vec![];
                 for (c, &src) in outer.curves.iter().zip(&outer.source) {
                     let pts = c.tessellate(SKETCH_SAG);
                     let s = self.defines.get(src).copied().unwrap_or(true);
                     for p in pts {
                         ring.push((p.x, p.y));
-                        // an edge of the opened roof keeps its own slope
-                        let own = self.edge_slopes.get(src).copied().flatten();
-                        slopes.push(s.then_some(own.unwrap_or(self.slope_deg)));
+                        // an edge of the opened roof keeps its own slope and overhang
+                        slopes.push(s.then_some(self.slope_of(src)));
+                        eaves.push(self.edge_overhangs.get(src).copied().flatten());
                     }
                 }
                 let arrow = self.arrow.filter(|_| plane.is_some());
@@ -596,9 +610,10 @@ impl SketchMode {
                 } else {
                     return Err(crate::tr("sketch_edit.sk_roof_extrude", &[]));
                 }
+                let keep = matches!(spec.kind, RoofKind::Footprint { .. }) && !self.edge_overhangs.is_empty();
                 Ok(Rec::new("roof sketch", move |m| {
                     m.finish_sketch_links(host, &sk, &links, &release)?;
-                    all_or_nothing(m, 1, |m| m.update_roof(id, &spec))
+                    all_or_nothing(m, 1, |m| m.update_roof_eaves(id, &spec, keep.then_some(&eaves[..])))
                 }))
             }
             _ => Ok(Rec::new("sketch", move |m| {
@@ -698,6 +713,9 @@ fn straight_walls(ed: &Editor) -> Vec<(i64, V2, V2)> {
 pub fn begin(ed: &mut Editor, host: SketchHost) {
     let saved = ed.model.sketch_of(host).ok().flatten();
     let mut m = match (saved, host) {
+        (s, SketchHost::Roof(id)) => {
+            roof_footprint(ed, id, s.as_ref()).unwrap_or_else(|| SketchMode::new(host, s))
+        }
         (Some(s), _) => SketchMode::new(host, Some(s)),
         (None, SketchHost::Slab(id)) => {
             let ring: Vec<V2> = ed
@@ -709,7 +727,6 @@ pub fn begin(ed: &mut Editor, host: SketchHost) {
                 .unwrap_or_default();
             SketchMode::from_ring(host, &ring)
         }
-        (None, SketchHost::Roof(id)) => roof_footprint(ed, id).unwrap_or_else(|| SketchMode::new(host, None)),
         (None, SketchHost::Ceiling(id)) => {
             let ring = ed.model.ceiling_rings(id).ok().and_then(|r| r.into_iter().next());
             SketchMode::from_ring(host, &ring.unwrap_or_default().into_iter().map(|(x, y)| v2(x, y)).collect::<Vec<_>>())
@@ -722,12 +739,52 @@ pub fn begin(ed: &mut Editor, host: SketchHost) {
     };
     m.radius = ed.tool.radius.max(1e-3);
     m.linked = ed.model.boundary_links(host).unwrap_or_default();
-    ed.sketch = Some(m);
+    open(ed, m);
 }
 
-/// Footprint edit of an existing roof: its outline, each edge marked as sloped or gable with
-/// its own slope; `None` for a roof by extrusion (no footprint).
-fn roof_footprint(ed: &Editor, id: i64) -> Option<SketchMode> {
+/// The sketch takes the pointer from here on: a door or window tool still armed would move its
+/// points onto walls and draw its own preview.
+fn open(ed: &mut Editor, m: SketchMode) {
+    ed.sketch = Some(m);
+    if ed.opening_mode {
+        ed.set_mode(crate::wall_tool::Mode::Select);
+    }
+}
+
+/// The ring edge behind each curve of the sketch a roof was drawn with (None: not on the outline).
+/// No answer when the outline changed since, or when `same` tells the edges of one curve apart.
+fn saved_edges(s: &Sketch, ring: &[V2], same: impl Fn(usize, usize) -> bool) -> Option<Vec<Option<usize>>> {
+    let regions = s.validate().ok()?;
+    let outer = &regions.first()?.outer;
+    let (n, pts) = (ring.len(), outer.ring(SKETCH_SAG));
+    if pts.len() != n {
+        return None;
+    }
+    let near = |a: V2, b: V2| (a - b).len() < 1e-6;
+    let mut of: Vec<Option<usize>> = vec![None; s.curves.len()];
+    let mut k = 0;
+    for (c, &src) in outer.curves.iter().zip(&outer.source) {
+        for _ in 0..c.tessellate(SKETCH_SAG).len() {
+            let (a, b) = (pts[k], pts[(k + 1) % n]);
+            k += 1;
+            let e = (0..n).find(|&i| {
+                let (p, q) = (ring[i], ring[(i + 1) % n]);
+                (near(a, p) && near(b, q)) || (near(a, q) && near(b, p))
+            })?;
+            match of[src] {
+                Some(f) if !same(e, f) => return None,
+                Some(_) => {}
+                None => of[src] = Some(e),
+            }
+        }
+    }
+    Some(of)
+}
+
+/// Footprint edit of an existing roof: its outline (the `saved` sketch while it still is that
+/// outline), each edge marked as sloped or gable with its own slope and overhang; `None` for a
+/// roof by extrusion (no footprint).
+fn roof_footprint(ed: &Editor, id: i64, saved: Option<&Sketch>) -> Option<SketchMode> {
     let spec = ed.model.roof(id).ok()?;
     let mut arrow = None;
     let (ring, slopes) = match spec.kind {
@@ -743,9 +800,17 @@ fn roof_footprint(ed: &Editor, id: i64) -> Option<SketchMode> {
         return None;
     }
     let pts: Vec<V2> = ring.iter().map(|&(x, y)| v2(x, y)).collect();
-    let mut m = SketchMode::from_ring(SketchHost::Roof(id), &pts);
-    m.defines = (0..pts.len()).map(|i| slopes.get(i).copied().flatten().is_some()).collect();
-    m.edge_slopes = (0..pts.len()).map(|i| slopes.get(i).copied().flatten()).collect();
+    let host = SketchHost::Roof(id);
+    let eaves = ed.model.roof_edge_overhangs(id).unwrap_or_default();
+    let at = |v: &[Option<f64>], i: usize| v.get(i).copied().flatten();
+    let same = |i: usize, j: usize| at(&slopes, i) == at(&slopes, j) && at(&eaves, i) == at(&eaves, j);
+    let (mut m, of) = match saved.and_then(|s| Some((s, saved_edges(s, &pts, same)?))) {
+        Some((s, of)) => (SketchMode::new(host, Some(s.clone())), of),
+        None => (SketchMode::from_ring(host, &pts), (0..pts.len()).map(Some).collect()),
+    };
+    m.edge_slopes = of.iter().map(|e| e.and_then(|i| at(&slopes, i))).collect();
+    m.edge_overhangs = of.iter().map(|e| e.and_then(|i| at(&eaves, i))).collect();
+    m.defines = m.edge_slopes.iter().map(Option::is_some).collect();
     if let Some(s) = m.edge_slopes.iter().flatten().next() {
         m.slope_deg = *s;
     }
@@ -826,7 +891,7 @@ pub fn begin_opening(ed: &mut Editor, host: ddc_model::OpeningHost, dormer: bool
     let mut m = SketchMode::new(SketchHost::HostOpening(0), None);
     m.new_opening = Some((host, dormer));
     m.radius = ed.tool.radius.max(1e-3);
-    ed.sketch = Some(m);
+    open(ed, m);
 }
 
 /// Sketch of a new floor: arcs, wall selection, slope arrow.
@@ -834,7 +899,7 @@ pub fn begin_slab(ed: &mut Editor, slab: NewSlab) {
     let mut m = SketchMode::new(SketchHost::Slab(0), None);
     m.new_slab = Some(slab);
     m.radius = ed.tool.radius.max(1e-3);
-    ed.sketch = Some(m);
+    open(ed, m);
 }
 
 /// Entry from `Editor::handle`: true — the event was consumed by the sketch mode.
@@ -919,7 +984,7 @@ pub fn paint(p: &egui::Painter, rect: Rect, ed: &Editor, t: &Tokens, to_s: &dyn 
             p.text(
                 b,
                 egui::Align2::CENTER_CENTER,
-                format!("{:.0}°", m.slope_deg),
+                format!("{:.0}°", m.slope_of(i)),
                 egui::FontId::proportional(ddc_ui::theme::type_size::LABEL),
                 col,
             );
@@ -1010,29 +1075,89 @@ pub fn paint(p: &egui::Painter, rect: Rect, ed: &Editor, t: &Tokens, to_s: &dyn 
             egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION),
             t.text_dim,
         );
-        let pct = 100.0 * m.rise / (b - a).len().max(1e-9);
         p.text(
             sb + nrm * 14.0,
             egui::Align2::CENTER_CENTER,
-            crate::tr(
-                "sketch_edit.sk_rise",
-                &[
-                    (
-                        "rise",
-                        &crate::unit_text::len(
-                            m.rise,
-                            crate::ui_is_ru(),
-                            crate::units::active_units(),
-                        ),
-                    ),
-                    ("pct", &format!("{pct:.1}")),
-                ],
-            ),
+            rise_text(m, a, b),
             egui::FontId::proportional(ddc_ui::theme::type_size::LABEL),
             t.text,
         );
     }
-    // mode bar
+    paint_bar(p, rect, m, t);
+}
+
+/// Rise of the slope arrow from `a` to `b` and its gradient.
+fn rise_text(m: &SketchMode, a: V2, b: V2) -> String {
+    let pct = 100.0 * m.rise / (b - a).len().max(1e-9);
+    let rise = crate::unit_text::len(m.rise, crate::ui_is_ru(), crate::units::active_units());
+    crate::tr("sketch_edit.sk_rise", &[("rise", &rise), ("pct", &format!("{pct:.1}"))])
+}
+
+/// The sketch as the shared tool preview at elevation `z`, for the views that are not the plan.
+pub fn prims(ed: &Editor, m: &SketchMode, z: f64) -> Vec<Prim> {
+    let at = |q: V2| v3(q.x, q.y, z);
+    let line = |pts: Vec<V2>| Prim::Polyline { pts: pts.into_iter().map(at).collect(), closed: false, style: Style::Line };
+    let curve = |c: &SketchCurve| {
+        let mut v = c.tessellate(0.005);
+        v.push(c.end());
+        line(v)
+    };
+    let bad = m.bad_curves();
+    let mut out: Vec<Prim> = vec![];
+    for (i, c) in m.sketch.curves.iter().enumerate() {
+        let l = curve(c);
+        out.push(if bad.binary_search(&i).is_ok() { l.invalid() } else { l });
+    }
+    for is in &m.issues {
+        if let SketchIssue::OpenEnd { at: q, .. } | SketchIssue::Branch { at: q, .. } | SketchIssue::Intersect { at: q, .. } = is {
+            out.push(Prim::Point { p: at(*q), glyph: Glyph::Point }.invalid());
+        }
+    }
+    for w in ed.walls.iter().filter(|w| m.picked.contains(&w.id)) {
+        out.push(line(vec![w.a, w.b]));
+    }
+    if let (Some(c), Some(&first)) = (m.cursor, m.pending.first()) {
+        let mut pts = m.pending.clone();
+        pts.push(c);
+        let arc = match m.draw {
+            Draw::Spline => Some(SketchCurve::Spline { ctrl: pts.clone() }),
+            Draw::Arc3 if m.pending.len() == 2 => SketchCurve::arc3(first, c, m.pending[1]),
+            _ => None,
+        };
+        out.push(arc.as_ref().map_or_else(|| line(pts), curve));
+    }
+    if let Some((a, b)) = m.arrow {
+        out.push(line(vec![a, b]));
+        out.push(Prim::Point { p: at(b), glyph: Glyph::Arrow });
+    }
+    out
+}
+
+/// Slopes of the edges and of the arrow with their places in plan, as the plan writes them.
+pub fn notes(m: &SketchMode) -> Vec<(V2, String)> {
+    let mut out = vec![];
+    if matches!(m.host, SketchHost::Roof(_)) {
+        for (i, c) in m.sketch.curves.iter().enumerate() {
+            if m.defines.get(i).copied().unwrap_or(true) {
+                out.push((c.point(0.5), format!("{:.0}°", m.slope_of(i))));
+            }
+        }
+    }
+    out.extend(m.arrow.map(|(a, b)| (b, rise_text(m, a, b))));
+    out
+}
+
+/// The whole mode bar over a view that paints no sketch itself. Returns its height with the margin
+/// above; `None`: no sketch is open.
+pub fn bar(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor, t: &Tokens) -> Option<f32> {
+    paint_bar(&ui.painter_at(rect), rect, ed.sketch.as_ref()?, t);
+    bar_buttons(ui, rect, ed);
+    Some(bar_rect(rect).bottom() - rect.top())
+}
+
+/// What the sketch is, what it waits for and what is wrong with it.
+fn paint_bar(p: &egui::Painter, rect: Rect, m: &SketchMode, t: &Tokens) {
+    let bad_col = t.ov().error;
     let (title, msg, bad) = bar_texts(m, crate::ui_is_ru(), crate::units::active_units());
     let bar = bar_rect(rect);
     p.rect_filled(bar, ddc_ui::theme::radius::MD, t.panel);
@@ -1084,6 +1209,8 @@ pub fn bar_buttons(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor) {
         return;
     }
     let (rf, rc) = bar_button_rects(rect);
+    // a click on the bar beside its buttons is no point under it
+    let _ = ui.interact(bar_rect(rect), ui.id().with("sketch_bar"), egui::Sense::click_and_drag());
     let finish = ui.put(
         rf,
         egui::Button::new(crate::tr("sketch_hints.sk_finish", &[])).fill(ui.visuals().selection.bg_fill),
@@ -1093,7 +1220,11 @@ pub fn bar_buttons(ui: &mut egui::Ui, rect: Rect, ed: &mut Editor) {
         finish_now(ed);
     } else if cancel.clicked() {
         cancel_now(ed);
+    } else {
+        return;
     }
+    // left by a button, not by an input: the session of the sketch ends with it
+    crate::interact::Interaction::refresh(ed);
 }
 
 /// Enter until the mode records: first commits picked walls / an open spline, then finishes
@@ -1364,6 +1495,101 @@ mod tests {
         assert_eq!(back, ring, "one undo step");
     }
 
+    /// 12 x 8 m roof, 0.3 m overhang; edges south, east, north, west.
+    fn eaved_roof(slopes: Vec<Option<f64>>, eaves: &[Option<f64>]) -> (Editor, i64) {
+        let mut ed = Editor::new_as_app().unwrap();
+        let st = ed
+            .model
+            .add_slab_type("r", &[ddc_model::LayerSpec { material: "roofing".into(), thickness: 0.25 }])
+            .unwrap();
+        let ring = vec![(0.0, 0.0), (12.0, 0.0), (12.0, 8.0), (0.0, 8.0)];
+        let roof = ed
+            .model
+            .add_roof(&ddc_model::RoofSpec {
+                level: ed.level,
+                slab_type: st,
+                offset: 3.0,
+                overhang: 0.3,
+                fascia: 0.0,
+                kind: RoofKind::Footprint { ring, slopes, mansard: None },
+            })
+            .unwrap();
+        ed.model.set_roof_edge_overhangs(roof, eaves).unwrap();
+        ed.reload().unwrap();
+        (ed, roof)
+    }
+
+    type EdgeRow = ((f64, f64), (f64, f64), Option<f64>, Option<f64>);
+
+    /// Start, end, slope and overhang of every edge, from the south-west corner on.
+    fn roof_edges(ed: &Editor, roof: i64) -> Vec<EdgeRow> {
+        let RoofKind::Footprint { ring, slopes, .. } = ed.model.roof(roof).unwrap().kind else {
+            panic!("a footprint roof")
+        };
+        let eaves = ed.model.roof_edge_overhangs(roof).unwrap();
+        let n = ring.len();
+        let s = ring.iter().position(|p| p.0.abs() < 1e-9 && p.1.abs() < 1e-9).expect("corner 0, 0");
+        (0..n).map(|k| (s + k) % n).map(|i| (ring[i], ring[(i + 1) % n], slopes[i], eaves[i])).collect()
+    }
+
+    #[test]
+    fn roof_boundary_with_more_edges_keeps_the_overhang_of_each_old_edge_in_one_undo() {
+        let (mut ed, roof) =
+            eaved_roof(vec![Some(30.0), None, Some(45.0), Some(50.0)], &[Some(0.6), Some(0.1), Some(0.9), Some(1.2)]);
+        let before = roof_edges(&ed, roof);
+        begin(&mut ed, SketchHost::Roof(roof));
+        ed.sketch.as_mut().unwrap().radius = 0.05;
+        // the west edge goes, a notch in the south-west replaces it
+        ed.handle(Event::Key(Key::Backspace));
+        assert_eq!(ed.sketch.as_ref().unwrap().sketch.curves.len(), 3);
+        for p in [v2(0.0, 8.0), v2(-3.0, 8.0), v2(-3.0, 3.0), v2(0.0, 3.0), v2(0.0, 0.0)] {
+            ed.handle(Event::Click(p));
+        }
+        finish_now(&mut ed);
+        assert!(ed.sketch.is_none(), "{:?}", ed.status);
+        let want = vec![
+            ((0.0, 0.0), (12.0, 0.0), Some(30.0), Some(0.6)),
+            ((12.0, 0.0), (12.0, 8.0), None, Some(0.1)),
+            ((12.0, 8.0), (0.0, 8.0), Some(45.0), Some(0.9)),
+            // drawn edges: the slope of the sketch and the overhang of the roof, not those of the removed edge
+            ((0.0, 8.0), (-3.0, 8.0), Some(30.0), None),
+            ((-3.0, 8.0), (-3.0, 3.0), Some(30.0), None),
+            ((-3.0, 3.0), (0.0, 3.0), Some(30.0), None),
+            ((0.0, 3.0), (0.0, 0.0), Some(30.0), None),
+        ];
+        assert_eq!(roof_edges(&ed, roof), want);
+        ed.undo();
+        assert_eq!(roof_edges(&ed, roof), before, "one undo step");
+    }
+
+    #[test]
+    fn roof_boundary_opened_again_keeps_gables_slopes_and_overhangs() {
+        let (mut ed, roof) = eaved_roof(vec![Some(35.0), None, Some(45.0), None], &[Some(0.6), None, None, Some(0.1)]);
+        let before = roof_edges(&ed, roof);
+        for pass in 0..2 {
+            begin(&mut ed, SketchHost::Roof(roof));
+            let m = ed.sketch.as_ref().unwrap();
+            assert_eq!(m.defines, vec![true, false, true, false], "pass {pass}");
+            assert_eq!((m.slope_of(0), m.slope_of(2)), (35.0, 45.0), "the angle written at each edge");
+            finish_now(&mut ed);
+            assert!(ed.sketch.is_none(), "{:?}", ed.status);
+            assert_eq!(roof_edges(&ed, roof), before, "pass {pass}");
+        }
+        // the outline changes outside the sketch: the roof as it is now opens, not the old drawing
+        let mut spec = ed.model.roof(roof).unwrap();
+        let RoofKind::Footprint { ring, .. } = &mut spec.kind else { panic!() };
+        for p in ring.iter_mut().filter(|p| p.0 > 6.0) {
+            p.0 = 15.0;
+        }
+        ed.model.update_roof(roof, &spec).unwrap();
+        ed.reload().unwrap();
+        let moved = roof_edges(&ed, roof);
+        begin(&mut ed, SketchHost::Roof(roof));
+        finish_now(&mut ed);
+        assert_eq!(roof_edges(&ed, roof), moved);
+        assert_eq!(moved[0], ((0.0, 0.0), (15.0, 0.0), Some(35.0), Some(0.6)));
+    }
+
     #[test]
     fn draw_closed_rectangle_with_line_chain_then_finish_is_one_undo() {
         let mut ed = Editor::new_as_app().unwrap();
@@ -1490,6 +1716,26 @@ mod tests {
             Some(SketchCurve::Spline { .. })
         ));
         assert!(!m.issues.is_empty()); // open spline is highlighted
+    }
+
+    #[test]
+    fn a_sketch_ends_the_opening_tool() {
+        use ddc_model::OpeningHost;
+        let mut ed = Editor::new_in_memory().unwrap();
+        let level = ed.level;
+        let slab = || NewSlab { level, type_name: "s".into(), offset: 0.0, slope: None };
+        let begins: [&dyn Fn(&mut Editor); 3] = [
+            &|ed| begin_opening(ed, OpeningHost::Slab(0), false),
+            &|ed| begin_slab(ed, slab()),
+            &|ed| begin(ed, SketchHost::Slab(0)),
+        ];
+        for go in begins {
+            ed.start_opening(crate::opening_tool::OpeningType::door());
+            go(&mut ed);
+            assert!(!ed.opening_mode && ed.sketch.is_some());
+            cancel_now(&mut ed);
+            assert!(ed.sketch.is_none() && !ed.opening_mode);
+        }
     }
 
     #[test]

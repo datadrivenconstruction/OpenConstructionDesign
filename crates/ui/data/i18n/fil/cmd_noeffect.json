@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: nakatago sa view ang kategoryang ito, kaya hindi lilitaw ang mga bagong element. I-on ito sa mga setting ng visibility ng view.",
  "cmd_noeffect.isolated": "{name}: mga naka-isolate na element lang ang ipinapakita ng view, kaya hindi lilitaw ang mga bago. I-reset muna ang pansamantalang pagtago.",
  "cmd_noeffect.filtered": "Hindi napili: nilalaktawan ng selection filter ang kategoryang ito. Palitan ang filter sa status bar.",
- "cmd_noeffect.skip_pinned": "Hindi napili: naka-pin ang element. Payagan sa status bar ang pagpili ng mga naka-pin."
+ "cmd_noeffect.skip_pinned": "Hindi napili: naka-pin ang element. Payagan sa status bar ang pagpili ng mga naka-pin.",
+ "cmd_noeffect.wall_of_level": "Kabilang ang pader na ito sa antas na {level}: i-click itong muli para buksan ang antas na iyon"
 }

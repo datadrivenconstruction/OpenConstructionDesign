@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Ei siirretty, aukko tai piirretty yläreuna ei mahtuisi: {walls}",
  "boundary_link.follow.columns": "Lattian mukana siirrettyjä pilareita: {n}",
  "boundary_link.follow.columns_kept": "Ei siirretty, pilarille ei jäisi korkeutta: {columns}",
- "boundary_link.follow.blocked": "Lattia {slab} ei voi seurata seinää {wall}: sen ääriviivasta tulisi virheellinen"
+ "boundary_link.follow.blocked": "Lattia {slab} ei voi seurata seinää {wall}: sen ääriviivasta tulisi virheellinen",
+ "boundary_link.follow.grouped": "Ei siirretty, osa ryhmää: {items}"
 }

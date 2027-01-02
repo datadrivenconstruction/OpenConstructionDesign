@@ -1,7 +1,7 @@
 [
   {
     "id": "e3d.measure.distance",
-    "icon": "",
+    "icon": "measure-distance",
     "mnemonic": null,
     "shortcuts": [],
     "tab": "modify",
@@ -11,7 +11,7 @@
   },
   {
     "id": "e3d.measure.gap",
-    "icon": "",
+    "icon": "measure-gap",
     "mnemonic": null,
     "shortcuts": [],
     "tab": "modify",
@@ -21,7 +21,7 @@
   },
   {
     "id": "e3d.measure.angle",
-    "icon": "",
+    "icon": "measure-angle",
     "mnemonic": null,
     "shortcuts": [],
     "tab": "modify",
@@ -31,7 +31,7 @@
   },
   {
     "id": "e3d.measure.area",
-    "icon": "",
+    "icon": "measure-area",
     "mnemonic": null,
     "shortcuts": [],
     "tab": "modify",
@@ -41,7 +41,7 @@
   },
   {
     "id": "e3d.measure.volume",
-    "icon": "",
+    "icon": "measure-volume",
     "mnemonic": null,
     "shortcuts": [],
     "tab": "modify",
@@ -51,7 +51,7 @@
   },
   {
     "id": "e3d.measure.slope",
-    "icon": "",
+    "icon": "measure-slope",
     "mnemonic": null,
     "shortcuts": [],
     "tab": "modify",
@@ -61,7 +61,7 @@
   },
   {
     "id": "e3d.measure.chain",
-    "icon": "",
+    "icon": "measure-chain",
     "mnemonic": null,
     "shortcuts": [],
     "tab": "modify",
@@ -71,7 +71,7 @@
   },
   {
     "id": "ann.measure_distance",
-    "icon": "",
+    "icon": "measure-distance",
     "mnemonic": null,
     "shortcuts": [],
     "tab": "annotate",
@@ -81,7 +81,7 @@
   },
   {
     "id": "ann.measure_gap",
-    "icon": "",
+    "icon": "measure-gap",
     "mnemonic": null,
     "shortcuts": [],
     "tab": "annotate",
@@ -91,7 +91,7 @@
   },
   {
     "id": "ann.measure_angle",
-    "icon": "",
+    "icon": "measure-angle",
     "mnemonic": null,
     "shortcuts": [],
     "tab": "annotate",
@@ -101,7 +101,7 @@
   },
   {
     "id": "ann.measure_area",
-    "icon": "",
+    "icon": "measure-area",
     "mnemonic": null,
     "shortcuts": [],
     "tab": "annotate",

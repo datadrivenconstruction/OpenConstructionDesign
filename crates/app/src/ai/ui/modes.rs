@@ -256,6 +256,11 @@ impl Modes {
         self.cur
     }
 
+    /// The preview in place of the view `now`; `None` when no tab is over it.
+    fn over(&self, now: Base) -> Option<Preview> {
+        self.cur.filter(|_| now == self.base).map(|_| self.preview)
+    }
+
     /// The preview pane changed what is open (a sheet): that is the mode's own view now.
     pub fn rebase(&mut self, now: Base) {
         self.base = now;
@@ -336,6 +341,11 @@ fn split_left(r: egui::Rect, w: f32) -> (egui::Rect, egui::Rect) {
 /// The tab shown this frame, after checking that the view under it did not change.
 pub fn sync(now: Base) -> Option<(AiMode, Preview, f32)> {
     super::with(|st| st.modes.sync(now).map(|m| (m, st.modes.preview, st.modes.split)))
+}
+
+/// What an open tab shows instead of the view `now`.
+pub fn preview_over(now: Base) -> Option<Preview> {
+    super::with(|st| st.modes.over(now))
 }
 
 pub fn current() -> Option<AiMode> {

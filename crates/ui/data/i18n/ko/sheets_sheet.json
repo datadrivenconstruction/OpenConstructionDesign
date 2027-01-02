@@ -7,5 +7,15 @@
  "sheets.dup.none": "복제하려면 시트를 여세요",
  "sheets.dup.copy": "사본",
  "cmd.view.sheet_duplicate.short": "뷰와 함께 복제",
- "cmd.view.sheet_duplicate_title.short": "타이틀 블록 복제"
+ "cmd.view.sheet_duplicate_title.short": "타이틀 블록 복제",
+ "sheets.move.to": "시트로 이동",
+ "sheets.move.done": "{number} 시트로 이동했습니다",
+ "sheets.overlap": "시트 {number}: 빈 공간이 없어 기존 내용과 겹칩니다",
+ "sheets.split.sheets": "새 시트로 이동",
+ "sheets.rev.also": "이 개정이 있는 다른 시트도 이름이 바뀝니다: {n}",
+ "sheets.rev.renamed": "{n}개 시트에서 개정 이름을 바꿨습니다. 이미 발송했다면 실행 취소하세요.",
+ "sheets.rev.left": "이후 개정이 있어 그대로 둡니다: {sheets}.",
+ "sheets.rev.shared": "{sheets}와(과) 함께 쓰는 뷰의 구름 표시는 기호를 유지합니다. 그 시트에는 같은 기호의 자체 개정이 있습니다.",
+ "sheets.print.markups": "미해결 마크업",
+ "sheets.print.levels_missing": "평면도가 어느 시트에도 없습니다: {levels}"
 }

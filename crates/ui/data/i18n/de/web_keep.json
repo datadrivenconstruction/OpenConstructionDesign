@@ -1,10 +1,16 @@
 {
  "web_keep.title": "Ihre Arbeit ist noch da",
- "web_keep.body": "Dieser Browser hat Ihre nicht gespeicherte Arbeit von {time} behalten. Sie blieb auf diesem Computer und wurde nirgendwohin gesendet.",
+ "web_keep.body": "Dieser Browser hat Ihre Arbeit von {time} behalten. Sie blieb auf diesem Computer und wurde nirgendwohin gesendet. Wenn Sie sie bereits in einer Datei haben, wählen Sie „{discard}“. Sie wird dann nicht wieder angeboten.",
  "web_keep.open": "Öffnen",
  "web_keep.discard": "Verwerfen",
  "web_keep.full": "Im Browser ist kein Platz für eine Kopie Ihrer Arbeit. Speichern Sie die Datei.",
  "web_keep.refused": "Dieser Browser behält keine Kopie Ihrer Arbeit (privates Fenster oder gesperrter Speicher). Speichern Sie die Datei.",
  "web_keep.damaged": "Die behaltene Kopie konnte nicht geöffnet werden.",
- "web_keep.newer": "Diese Kopie stammt aus einer neueren Version und bleibt erhalten. Laden Sie die Seite neu, um sie zu öffnen."
+ "web_keep.damaged_next": "Die behaltene Kopie konnte nicht geöffnet werden. Öffnen Sie eine früher gespeicherte Kopie.",
+ "web_keep.newer": "Diese Kopie stammt aus einer neueren Version und bleibt erhalten. Laden Sie die Seite neu, um sie zu öffnen.",
+ "web_keep.raw": "Die Kopie von {time} ist beschädigt. Laden Sie sie herunter, wenn Sie sie behalten möchten.",
+ "web_keep.sure": "Diese Kopie endgültig löschen? Sie lässt sich nicht zurückholen.",
+ "web_keep.gone": "Der Browser war voll. Um Platz zu schaffen, wurden Kopien bereits heruntergeladener Arbeit entfernt: {time}.",
+ "web_keep.aged": "Die Kopie von {time} stammt aus einer neueren Version und ist älter als 30 Tage. Laden Sie die Seite neu, um sie zu öffnen, oder laden Sie die Kopie herunter.",
+ "web_keep.limit": "Wenn Sie sie hier lassen, wird sie nach weiteren 30 Tagen gelöscht."
 }

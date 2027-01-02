@@ -213,6 +213,24 @@ pub fn req_card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Actio
     }
 }
 
+/// The chat cannot read an IFC into the model: both ways are named and the import takes this file.
+pub fn ifc_card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+    let (th, cat) = (cx.th, cx.cat);
+    for f in st.attach.files.iter().filter(|f| to_import(f).is_some()) {
+        kit::card(ui, th, |ui| {
+            kit::caption(ui, th, &format!("{}: {}", f.name, cat.t("ai.att.ifc_ask")));
+            if Button::secondary(&cat.t("menu.import")).small().show(ui, th).clicked() {
+                acts.push(Action::AttachImport(f.id));
+            }
+        });
+    }
+}
+
+/// The file the Import button of the chat hands to the import.
+pub fn to_import(a: &AttachData) -> Option<&Path> {
+    a.path.as_deref().filter(|_| a.kind == ddc_io::attach::Kind::Ifc)
+}
+
 /// The preview of one file: what was read, what the model may get, and where it goes.
 pub fn preview(ctx: &egui::Context, st: &mut PanelUi, cx: &Cx<'_>, host: &str, acts: &mut Vec<Action>) {
     let Some(id) = st.attach.preview else { return };
@@ -380,7 +398,7 @@ mod tests {
                 "ai.att.rows", "ai.att.pages", "ai.att.req.title", "ai.att.req.confirmed", "ai.att.req.keep_tip",
                 "ai.att.req.source", "ai.att.req.confirm", "ai.att.req.confirm_tip", "ai.att.sent.none",
                 "ai.att.sent.text", "ai.att.sent.text_image", "ai.att.scale", "ai.att.keep_local", "ai.att.share",
-                "ai.att.underlay", "ai.att.underlay_tip", "ai.att.no_text", "ai.att.failed", "ai.att.added",
+                "ai.att.underlay", "ai.att.underlay_tip", "ai.att.ifc_ask", "menu.import", "ai.att.no_text", "ai.att.failed", "ai.att.added",
                 "ai.att.drop_hint", "ai.att.req.kind.site", "ai.att.req.kind.storeys", "ai.att.req.kind.room",
                 "ai.att.req.kind.total_area", "ai.att.req.kind.height", "ai.att.req.kind.constraint",
                 "ai.att.req.kind.norm", "ai.att.req.kind.scale", "ai.tool.attachments_list",
@@ -389,6 +407,17 @@ mod tests {
                 assert_ne!(cat.t(k), k, "{k} in {lang:?}");
             }
         }
+    }
+
+    #[test]
+    fn the_import_button_takes_an_attached_ifc_and_nothing_else() {
+        let mut st = AttachState::default();
+        let id = txt("brief.txt", "2 floors", &mut st);
+        let mut a = (**st.get(id).unwrap()).clone();
+        a.path = Some("C:/x/model.ifc".into());
+        assert!(to_import(&a).is_none());
+        a.kind = ddc_io::attach::Kind::Ifc;
+        assert_eq!(to_import(&a), Some(Path::new("C:/x/model.ifc")));
     }
 
     #[test]

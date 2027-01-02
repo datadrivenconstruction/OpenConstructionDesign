@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "Starija verzija pročitala je težine iz ove datoteke u pogrešnoj jedinici i one se ne zapisuju: ponovno uvezite datoteku",
  "ifc_patch.reason.no_export": "Ovaj novi element nema prikaz u IFC-u. Spremite projekt da ga zadržite",
  "ifc_patch.reason.new_kind": "Ovaj novi element nije zapisan u izvornu datoteku. Spremite projekt da ga zadržite ili izvezite projekt u novu IFC datoteku",
+ "ifc_patch.reason.circuits": "Strujni krugovi ovog razdjelnika promijenjeni su ili izbrisani, a izvorna datoteka još ima stare. Spremite projekt da zadržite promjenu ili izvezite projekt u novu IFC datoteku",
+ "ifc_patch.reason.zone": "Zona ove prostorije promijenjena je, a izvorna datoteka ne sadrži promjenu. Spremite projekt da zadržite promjenu ili izvezite projekt u novu IFC datoteku",
  "ifc_patch.reason.openings": "Otvori ili krovni prozori ovog elementa promijenjeni su ili izbrisani, a izvorna datoteka još ima stare. Spremite projekt da zadržite promjenu ili izvezite projekt u novu IFC datoteku",
  "ifc_patch.reason.link": "Element je u datoteci, ali veza na njegov materijal ili tip nije zapisana; navedena je kao nezapisana",
  "ifc_patch.drop": "Odbaci",

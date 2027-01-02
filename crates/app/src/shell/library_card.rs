@@ -434,7 +434,7 @@ fn similar_module(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry
         .collect();
     if let Some(r) = pick_list(ui, th, "c.lib.similar", &cat.t("library.col_name"), &rows, None) {
         let x = &entries[idx[r]];
-        lib.source = x.source;
+        lib.open_source(x.source);
         lib.pick = Some(x.fam.name.clone());
         lib.ty = None;
     }
@@ -474,9 +474,8 @@ pub(super) fn picture(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry, t
     });
 }
 
-/// The picture with its detail level and finish.
-fn preview(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry, ty: Option<&str>) {
-    picture(ui, th, cat, e, ty);
+/// The detail level and finish of the picture.
+fn view_controls(ui: &mut egui::Ui, th: &Theme, cat: &Catalog) {
     let ctx = ui.ctx().clone();
     let names = [cat.t("complib.card.lod_coarse"), cat.t("complib.card.lod_medium"), cat.t("complib.card.lod_fine")];
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
@@ -576,12 +575,21 @@ fn strip(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, f: &Family, ty: Option<&s
     }
 }
 
+/// Where the family is kept and what to do about it: pinned under the card, never scrolled away.
+pub(super) fn kept(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entry, lib: &mut Library) {
+    if let Some(v) = lib.kept.as_ref().filter(|_| lib.import.is_none()) {
+        if let Some(ask) = crate::family_keep::block(ui, th, cat, e, v) {
+            lib.ask = Some((v.name.clone(), ask));
+        }
+    }
+}
+
 /// The card of the picked family.
 pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], e: &Entry, lib: &mut Library) {
     let f = &e.fam;
     let s = th.sem();
     let ty = lib.ty.clone().or_else(|| f.types.first().map(|t| t.name.clone()));
-    preview(ui, th, cat, e, ty.as_deref());
+    picture(ui, th, cat, e, ty.as_deref());
     ui.add_space(space::SM);
     widgets::elided_label(ui, &family_label(cat, &f.name), th.font(Role::Title), s.text_primary);
     let desc = cat.tf(
@@ -603,6 +611,23 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], e: 
             widgets::badge(ui, th, &cat.t("complib.edited"), Tone::Warning).on_hover_text(cat.t("complib.edited_tip"));
         }
     });
+    // before the lists: on a low window the actions would lie below the fold
+    ui.add_space(space::SM);
+    let what = pick_of(e, ty.as_deref());
+    ui.horizontal(|ui| {
+        let insert = kit::primary_button(ui, cat.t("complib.card.insert"), what.is_some()).why_off("pick");
+        let insert = insert
+            .on_hover_text(cat.t("complib.place_tip"))
+            .why_hover(cat.t("complib.card.insert_off"));
+        if insert.clicked() {
+            lib.place = what;
+        }
+        let dl = kit::secondary_button(ui, cat.t("complib.card.download"));
+        if dl.on_hover_text(cat.t("complib.card.download_tip_3d")).clicked() {
+            lib.download = Some((f.name.clone(), e.def.clone()));
+        }
+    });
+    view_controls(ui, th, cat);
     ui.add_space(space::SM);
     let types: Vec<(String, usize)> = f
         .types
@@ -619,21 +644,6 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], e: 
     }
     ui.add_space(space::SM);
     strip(ui, th, cat, f, ty.as_deref());
-    ui.add_space(space::SM);
-    let what = pick_of(e, ty.as_deref());
-    ui.horizontal(|ui| {
-        let insert = kit::primary_button(ui, cat.t("complib.card.insert"), what.is_some()).why_off("pick");
-        let insert = insert
-            .on_hover_text(cat.t("complib.place_tip"))
-            .why_hover(cat.t("complib.card.insert_off"));
-        if insert.clicked() {
-            lib.place = what;
-        }
-        let dl = kit::secondary_button(ui, cat.t("complib.card.download"));
-        if dl.on_hover_text(cat.t("complib.card.download_tip_3d")).clicked() {
-            lib.download = Some((f.name.clone(), e.def.clone()));
-        }
-    });
     super::library_ai::own_buttons(ui, th, cat, e);
     ui.add_space(space::SM);
     let ctx = ui.ctx().clone();

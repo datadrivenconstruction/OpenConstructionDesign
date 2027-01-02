@@ -320,4 +320,20 @@ fn bg_ops_a_replaced_model_drops_the_running_edit() {
     assert!(ed.heavy.is_none(), "the job of the old model is gone");
     assert_eq!(ed.pump_heavy(), None);
     assert_eq!(snap(&ed), before, "the new model is untouched");
+    assert_eq!(ed.status, Some(crate::tr("job.stale", &[])), "the person is told");
+}
+
+#[test]
+fn bg_ops_a_dropped_job_is_told_after_the_status_is_overwritten() {
+    let mut a = crate::shell::EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    a.ed.bg = true;
+    let (r, warm) = prepare(&mut a.ed, Kind::Loft, 511.0);
+    assert!(commit_heavy(&mut a.ed, r, warm, |_| {}));
+    let other = Editor::new_in_memory().unwrap().model.to_bytes().unwrap();
+    a.ed.replace_model(ddc_model::Model::from_bytes(&other).unwrap()).unwrap();
+    a.ed.status = None;
+    crate::shell::tasks_ui::say_dropped_job(&mut a);
+    crate::shell::tasks_ui::say_dropped_job(&mut a);
+    let text = a.sh.cat.t("job.stale");
+    assert_eq!(a.sh.toasts.history.iter().filter(|t| t.1 == text).count(), 1);
 }

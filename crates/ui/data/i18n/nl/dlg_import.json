@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Pad naar een bestand",
- "dlg.imp.unsupported": "Bestanden van het type .{ext} kunnen niet worden geïmporteerd",
+ "dlg.imp.unsupported": "Bestanden van het type .{ext} kunnen niet worden geïmporteerd. Ondersteund: {list}. Sla het bestand op in een van deze formaten.",
  "dlg.imp.module_missing": "Installeer de module om {label}-bestanden te openen",
  "dlg.imp.module_untrusted": "De module {label} is geïnstalleerd, maar de handtekening is niet bevestigd",
  "dlg.imp.ready": "Gereed",

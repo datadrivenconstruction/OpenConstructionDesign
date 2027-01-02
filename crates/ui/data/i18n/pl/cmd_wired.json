@@ -85,6 +85,7 @@
  "wprof.err.outside": "Punkty muszą leżeć między początkiem a końcem ściany.",
  "wprof.err.few": "Zarys wymaga co najmniej trzech punktów otaczających obszar.",
  "wprof.err.cross": "Zarys przecina sam siebie. Przesuń punkt tak, aby krawędzie się nie przecinały.",
+ "wprof.err.curved": "W zakrzywionej ścianie nie można jeszcze wyciąć wnęki. Usuń wnękę z obrysu albo pozostaw ścianę prostą.",
  "wprof.err.model": "Profil nie został zastosowany: {e}",
  "why.what": "Co to jest",
  "why.what.text": "{what}, numer {id}.",

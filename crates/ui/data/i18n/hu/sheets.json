@@ -7,7 +7,7 @@
  "browser.place": "Elhelyezés a lapon",
  "sheets.tab": "Lap · {number} {name}",
  "sheets.err.no_number": "A lapszám üres",
- "sheets.err.not_created": "a lap nem jött létre",
+ "sheets.err.not_created": "a lap nem jött létre. Próbálja újra; ha megismétlődik, jelentse a Súgóból.",
  "sheets.default_set": "Kiadás",
  "sheets.default_name": "Lap",
  "sheets.print.none": "nincs nyomtatandó lap",

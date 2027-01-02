@@ -195,6 +195,8 @@ pub fn open(base: &str) -> (Editor, BTreeMap<&'static str, String>) {
     v.insert("wtype", q("SELECT wtype FROM wall ORDER BY id LIMIT 1").to_string());
     v.insert("level", ed.level.to_string());
     v.insert("panel", panel.to_string());
+    let unused = ed.model.purge_candidates().unwrap().into_iter().find(|i| i.table != "comp_family");
+    v.insert("unused", unused.map(|i| format!("{}:{}", i.table, i.id)).unwrap_or_default());
     v.insert("family_def", ddc_model::library_sources()[0].to_string());
     let mut src = Editor::new_in_memory().unwrap();
     src.model.add_wall_type("Imported W", &concrete(0.35)).unwrap();

@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "Görüntüleme birimlerini ayarla: metrik veya İngiliz (fit-inç)",
  "api.cmd.insert_mep_fitting": "Hatta bağlantı parçası ekle: başka bir ölçüye geçiş veya uç kapağı",
  "api.cmd.edit_circuit": "Devreyi düzenle: kutuplar, yük türü, sigorta, kablo, yükler",
+ "api.cmd.list_hidden": "Bir görünümde elle gizlenenleri listele",
+ "api.cmd.set_view_hidden": "Öğeleri tek görünümde gizle veya yeniden göster",
  "api.cmd.set_view_visibility": "Bir görünümde kategoriyi göster veya gizle",
  "api.cmd.set_view_crop": "Bir görünümün kırpma bölgesini ayarla veya kaldır",
  "api.cmd.save_view3d": "Adlandırılmış bir 3B görünümü kamera, stil ve kesit kutusuyla kaydet veya sil",
@@ -82,5 +84,7 @@
  "api.cmd.reinforce_members": "Tüm betonarme elemanların donatısı",
  "api.cmd.size_foundations": "Yük ve zemine göre kolon ve duvar altı temelleri",
  "api.cmd.size_members": "Açıklık ve yüke göre kolon ve kiriş kesitleri",
- "api.cmd.verify_values": "AI asistanının yazdığı değerleri kontrol edildi olarak işaretle"
+ "api.cmd.verify_values": "AI asistanının yazdığı değerleri kontrol edildi olarak işaretle",
+ "api.cmd.list_unused": "Kullanılmayanları temizle: Duvar tipleri, Döşeme tipleri, Kesit tipleri, Bileşen tipleri, Aileler, Malzemeler",
+ "api.cmd.purge_unused": "Kullanılmayanları temizle"
 }

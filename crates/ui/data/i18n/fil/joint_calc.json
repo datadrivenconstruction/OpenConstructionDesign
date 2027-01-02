@@ -18,7 +18,7 @@
  "joint.note.cases": "Mga load case na walang factor: wala pang kombinasyon ng limit state.",
  "joint.note.suspect": "Kaduda-duda ang kalkulasyon ng frame: suriin ang mga karga at suporta.",
  "joint.note.welds": "Hindi sinuri ang mga hinang.",
- "joint.note.unmet": "Hindi kaya ng mga bolt o hinang na ito ang moment sa ganitong ayos.",
+ "joint.note.unmet": "Hindi kaya ng mga bolt o hinang na ito ang moment sa ganitong ayos. Baguhin ang mga bolt, weld o ayos.",
  "joint.basis": "Paunang resulta, hindi patunay ng disenyo. Elastic na pamamahagi sa mga bolt at hinang; hindi sinusuri ang pagbaluktot ng plate, prying at block tearing. Ihambing sa EN 1993-1-8, 3.6.1, 3.12 at 4.5.3.3. Sinusuri ng kuwalipikadong inhinyero ang dugtungan.",
  "joint.err.kind": "Wala pang pagsuri ng lakas para sa ganitong uri ng dugtungan.",
  "joint.err.no_loads": "Walang karga: magdagdag muna ng load case.",

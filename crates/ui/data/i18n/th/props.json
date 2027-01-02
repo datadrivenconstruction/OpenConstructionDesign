@@ -1,4 +1,5 @@
 {
+ "props.opening_own_size": "ขนาดเฉพาะ {0} มม. ส่วนชนิดคือ {1} มม.",
  "props.multi.title": {
   "one": "# องค์ประกอบ",
   "other": "# องค์ประกอบ"

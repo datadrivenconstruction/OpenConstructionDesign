@@ -47,6 +47,18 @@ use serde_json::{json, Value};
 /// `ddc guide`: also the AGENTS.md of the download.
 pub const GUIDE: &str = include_str!("../../../packaging/AGENTS.md");
 
+/// Writes against the project's setting of what the assistant and agents may change.
+pub const IGNORE_ACCESS: &str = "--ignore-ai-access";
+
+/// The kinds of elements a command that writes leaves as they are: the project's own setting,
+/// or none of them when the person says so.
+pub(crate) fn access_of(m: &ddc_model::Model, ignore: bool) -> Result<ddc_model::access::Access, String> {
+    match ignore {
+        true => Ok(ddc_model::access::Access::default()),
+        false => ddc_model::access::Access::of(m).map_err(|e| format!("the assistant settings of the project: {e}")),
+    }
+}
+
 pub const EXIT_OK: i32 = 0;
 pub const EXIT_PARTIAL: i32 = 1;
 pub const EXIT_FAILED: i32 = 2;
@@ -129,10 +141,12 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       Compare two IFC files by GlobalId: classes, attributes, property and quantity sets,
       classification references, relations and placements. Exit 0 equal, 1 differences,
       2 a file could not be read.
-  ddc replay <from.ddc> <into.ddc> [--after SEQ] [--json]
+  ddc replay <from.ddc> <into.ddc> [--after SEQ] [--ignore-ai-access] [--json]
       Apply the journal entries of from.ddc after SEQ (default 0), oldest first, onto into.ddc,
       each as one undo step with its original actor. Exit 0 all replayed, 1 stopped at an entry
       without forward ops or one into.ddc refuses (nothing of it written), 2 a file failed.
+      An entry that changes what the assistant settings of into.ddc keep from the assistant
+      and agents is refused; --ignore-ai-access, for a person, applies it all the same.
   ddc batch <jobs.json>
       Run a list of independent jobs; a failed job does not stop the others.
       jobs.json: {\"jobs\": [{\"id\": \"a\", \"file\": \"in.ifc\", \"info\": true,
@@ -148,7 +162,7 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       An existing file is kept unless --force. Exit 0 written, 2 nothing written.
   ddc run <project> <script.lua>... --out <new.ddc|.ifc|.xlsx|.csv>
          [--param name=value]... [--level <name>] [--allow-many]
-         [--max-ops N] [--update] [--force] [--append] [--keep-done]
+         [--max-ops N] [--update] [--force] [--append] [--keep-done] [--ignore-ai-access]
   ddc run --new <script.lua>... --out <new.ddc|.ifc|.xlsx|.csv> [--levels N] [...]
       Run geometry scripts in the order given on a private copy of the project (or, with
       --new, on a fresh empty project): one open, one save, to a NEW file (never the input).
@@ -162,6 +176,10 @@ ddc <command> [options]     batch work on model files, no window, no GPU
                  nothing). The failed script adds nothing; later ones do not run.
       --max-ops  operations (lines plus loop turns) each script may run, default 200000,
                  at most 20000000; the CPU time limit grows with it. Ctrl+C stops the run.
+      --ignore-ai-access  a script may change only what the assistant settings of the project
+                 (\"What the AI assistant and agents may change\") allow, else it is refused
+                 and changes nothing. A person at the command line can override that
+                 with this flag; a program should ask the person instead.
       --param applies to every script that declares it. Script errors show line and
       column; each script reports its time. Exit 0 done, 2 failed.
 ";

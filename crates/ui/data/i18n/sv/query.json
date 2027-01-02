@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "fältet \"{key}\" kan inte ändras på de markerade elementen",
+ "query.err.cannot_change": "fältet \"{key}\" kan inte ändras på de markerade elementen. Välj ett annat fält.",
  "query.err.div0": "division med noll",
  "query.err.empty_cond": "tomt villkor",
  "query.err.expect_assign": "väntade \"fält=värde\"",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# rum",
   "other": "# rum"
- }
+ },
+ "query.err.no_material": "Inget material heter ”{name}”: det har bytt namn eller tagits bort."
 }

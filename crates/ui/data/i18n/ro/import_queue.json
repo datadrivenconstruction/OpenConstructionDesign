@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "În așteptare după operațiunea în curs: {n}",
- "import_queue.queue_full": "Coada este plină, {n} fișiere nu au fost adăugate",
+ "import_queue.queue_full": "Coada este plină, {n} fișiere nu au fost adăugate. Adăugați restul după importarea acestora.",
  "import_queue.changed": "{name} a fost actualizat după ce a fost creat acest proiect. S-a deschis proiectul anterior.",
  "import_queue.import_again": "Importă din nou",
  "import_queue.kept": "Importul terminat este păstrat",

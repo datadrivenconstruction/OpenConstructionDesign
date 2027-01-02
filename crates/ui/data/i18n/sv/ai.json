@@ -29,7 +29,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Fel",
- "ai.check.failed": "Kontrollerna kunde inte köras",
+ "ai.check.failed": "Kontrollerna kunde inte köras. Försök igen; upprepas det, rapportera via Hjälp.",
  "ai.check.fix_prompt": "Föreslå en åtgärd för detta fynd: {what}. Element: {els}.",
  "ai.check.hint": "Kör kontrollerna: fynden visas här.",
  "ai.check.info": "Notering",
@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Vänta tills svaret är klart eller stoppa det.",
  "ai.err.needs_confirm": "Den här ändringen kräver din bekräftelse",
  "ai.err.needs_confirm.hint": "Öppna plankortet och tillämpa det själv.",
+ "ai.err.cut": "Svaret avbröts halvvägs",
+ "ai.err.cut.hint": "Inget av det har tillämpats på modellen. Redan klara steg väntar på plankortet: kontrollera dem där eller fråga igen.",
  "ai.err.context": "Begäran är för lång för AI-modellen",
  "ai.err.context.hint": "Minska markeringen eller starta en ny konversation.",
  "ai.err.disk": "Slut på diskutrymme",
@@ -184,7 +186,7 @@
  "ai.settings.key": "Nyckel",
  "ai.settings.key_hint": "Klistra in nyckeln: den går till systemets säkra lager",
  "ai.settings.key_remove": "Ta bort nyckeln",
- "ai.settings.key_store_failed": "Nyckeln kunde inte sparas i systemets säkra lager",
+ "ai.settings.key_store_failed": "Nyckeln kunde inte sparas i systemets säkra lager. Försök igen; upprepas det, rapportera via Hjälp.",
  "ai.settings.key_delete_failed": "Nyckeln kunde inte tas bort från systemets säkra lager och finns kvar på den här datorn. Anslutningen ligger kvar i listan: försök igen",
  "ai.settings.key_held": "Den här nyckeln fanns i tjänsteadressen och det säkra lagret tog den inte. Den behålls bara till appen stängs och togs bort från filen på disken: efter en omstart måste du ange den igen. Spara försöker lagret igen",
  "ai.settings.profiles_archived": "Filen med sparade anslutningar kunde inte läsas. Den flyttades till {path} med nyckelliknande text maskerad; den kan fortfarande innehålla en nyckel, så ta bort den när du inte längre behöver den. Anslutningarna startar tomma: lägg till dem igen",
@@ -381,5 +383,7 @@
  "ai.tool.plan_rooms": "Utarbetar planlösningar",
  "ai.tool.place_underlay": "Skanning under planen",
  "ai.settings.preset.vendor_sub": "Adressen är ifylld. Klistra in din nyckel; modellistan kommer från leverantören.",
- "ai.tool.underlay_on_sheets": "Underlag på blad"
+ "ai.tool.underlay_on_sheets": "Underlag på blad",
+ "ai.tool.list_unused": "Söker oanvända objekt",
+ "ai.tool.purge_unused": "Förbereder borttagning av oanvända objekt"
 }

@@ -8,6 +8,7 @@
  "clip.why.rebar": "Armatura živi u svom domaćinu: kopirajte domaćina s njom ili premjestite armaturu pomoću Drugi domaćin…",
  "clip.why.refs": "Kota treba elemente koje mjeri: kopirajte ih zajedno s njom",
  "clip.why.rooms": "Zona je popis soba: kopirajte njezine sobe zajedno s njom",
+ "clip.why.taken": "Isti elementi već stoje ondje; ništa nije dodano",
  "clip.why.same_level": "Elementi su već na ovoj etaži: odaberite drugu",
  "clip.why.view": "Oznaka presjeka ili lista ostaje u svom pogledu",
  "clip.why.area": "Izostavljene su površine koje bi preklopile drugu površinu iste sheme"

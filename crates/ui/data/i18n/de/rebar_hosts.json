@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Geschossdecke",
  "rebar_hosts.kind.footing": "Fundament",
  "rebar_hosts.kind.raft": "Plattengründung",
+ "rebar_hosts.kind.strip_footing": "Streifenfundament",
  "rebar_hosts.n.column": {
   "one": "# Stütze",
   "other": "# Stützen"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# Plattengründung",
   "other": "# Plattengründungen"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# Streifenfundament",
+  "other": "# Streifenfundamente"
  },
  "rebar_hosts.mixed_note": "Stützen und Träger nehmen Stäbe und Bügel auf; Wände, Decken und Gründungen nehmen Matten auf. Wählen Sie eine Gruppe aus, um Bewehrung hinzuzufügen.",
  "rebar_hosts.why.mixed": "Die Auswahl mischt Stützen oder Träger mit Wänden, Decken oder Gründungen. Wählen Sie eine Gruppe aus.",

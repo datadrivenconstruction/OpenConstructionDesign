@@ -36,7 +36,7 @@ pub use reader::{
     read_bytes, read_bytes_with, read_file, read_file_ctl, read_file_part, read_file_with, read_str,
     read_str_with,
 };
-pub use text::{decode_unicode, mtext_lines, mtext_plain, text_plain};
+pub use text::{caret_escape, decode_unicode, mtext_lines, mtext_plain, text_plain};
 #[cfg(any(test, feature = "dxf-write"))]
 pub use writer::{check_text_round_trip, write_file, write_string};
 
@@ -281,6 +281,11 @@ pub fn units_meters(code: i32) -> Option<f64> {
         15 => 10.0,
         16 => 100.0,
         17 => 1e9,
+        // US survey foot, inch, yard, mile: the foot is exactly 1200/3937 m
+        21 => 1200.0 / 3937.0,
+        22 => 100.0 / 3937.0,
+        23 => 3600.0 / 3937.0,
+        24 => 5280.0 * 1200.0 / 3937.0,
         _ => return None,
     })
 }

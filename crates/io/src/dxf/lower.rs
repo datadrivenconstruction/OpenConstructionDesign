@@ -87,6 +87,90 @@ pub fn in_paper(e: &Entity) -> bool {
     }
 }
 
+/// Code 60 = 1: the drawing hides the object (a switched-off variant of a parametric block).
+fn hidden(e: &Entity) -> bool {
+    let off = |p: &Pair| p.code == 60 && p.value.trim() == "1";
+    match e {
+        Entity::Line(x) => x.common.extra.iter().any(off),
+        Entity::LwPolyline(x) => x.common.extra.iter().any(off),
+        Entity::Circle(x) => x.common.extra.iter().any(off),
+        Entity::Arc(x) => x.common.extra.iter().any(off),
+        Entity::Text(x) => x.common.extra.iter().any(off),
+        Entity::MText(x) => x.common.extra.iter().any(off),
+        Entity::Insert(x) => x.common.extra.iter().any(off),
+        Entity::AttDef(x) => x.common.extra.iter().any(off),
+        // the common codes end where the record's own subclass or embedded object begins
+        Entity::Unknown(r) => {
+            let mut markers = 0;
+            r.iter()
+                .take_while(|p| {
+                    markers += i32::from(p.code == 100);
+                    markers < 2 && p.code != 101
+                })
+                .any(off)
+        }
+    }
+}
+
+pub(crate) fn layer_of(e: &Entity) -> Option<&str> {
+    Some(match e {
+        Entity::Line(x) => &x.common.layer,
+        Entity::LwPolyline(x) => &x.common.layer,
+        Entity::Circle(x) => &x.common.layer,
+        Entity::Arc(x) => &x.common.layer,
+        Entity::Text(x) => &x.common.layer,
+        Entity::MText(x) => &x.common.layer,
+        Entity::Insert(x) => &x.common.layer,
+        Entity::AttDef(x) => &x.common.layer,
+        Entity::Unknown(r) => return r.iter().find(|p| p.code == 8).map(|p| p.value.as_str()),
+    })
+}
+
+/// Upper-case names of the layers the file has frozen.
+pub(crate) fn frozen_layers(doc: &super::DxfDocument) -> std::collections::HashSet<String> {
+    doc.layers.iter().filter(|l| l.flags & 1 != 0).map(|l| l.name.to_uppercase()).collect()
+}
+
+/// Report name of an object the drawing does not show. In a block layer 0 stands for the layer
+/// of the insert, so there it is not looked at.
+pub(crate) fn unseen(
+    e: &Entity,
+    frozen: &std::collections::HashSet<String>,
+    in_block: bool,
+) -> Option<&'static str> {
+    if hidden(e) {
+        return Some("OBJECT (hidden)");
+    }
+    let layer = layer_of(e).unwrap_or("0").trim();
+    let off = !frozen.is_empty() && !(in_block && layer == "0") && frozen.contains(&layer.to_uppercase());
+    off.then_some("OBJECT (frozen layer)")
+}
+
+/// The list without hidden objects and how many those are; a hidden POLYLINE takes its vertices
+/// with it. Without `paper` the objects of paper layouts are not counted.
+pub(super) fn shown(list: &[Entity], paper: bool) -> (std::borrow::Cow<'_, [Entity]>, usize) {
+    if !list.iter().any(hidden) {
+        return (list.into(), 0);
+    }
+    let part = |e: &Entity| matches!(e, Entity::Unknown(r) if matches!(r[0].value.trim(), "VERTEX" | "SEQEND" | "VIEWPORT"));
+    let mut left_out = 0;
+    let mut out = vec![];
+    let mut k = 0;
+    while k < list.len() {
+        let e = &list[k];
+        k += 1;
+        if !hidden(e) {
+            out.push(e.clone());
+            continue;
+        }
+        left_out += usize::from(!part(e) && (paper || !in_paper(e)));
+        if matches!(e, Entity::Unknown(r) if r[0].value == "POLYLINE") {
+            k += vertex_run(&list[k..]);
+        }
+    }
+    (out.into(), left_out)
+}
+
 /// Layer/linetype/colour/weight of a raw record; `wcs` drops the extrusion (the geometry is world).
 fn common_of(rec: &[Pair], wcs: bool) -> Common {
     let mut c = Common::default();

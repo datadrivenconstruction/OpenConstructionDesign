@@ -1,6 +1,6 @@
 {
  "import_queue.queued": "Hinter dem laufenden Vorgang eingereiht: {n}",
- "import_queue.queue_full": "Die Warteschlange ist voll, {n} Dateien wurden nicht hinzugefügt",
+ "import_queue.queue_full": "Die Warteschlange ist voll, {n} Dateien wurden nicht hinzugefügt. Fügen Sie den Rest hinzu, wenn diese importiert sind.",
  "import_queue.changed": "{name} wurde nach der Erstellung dieses Projekts aktualisiert. Das vorherige Projekt wurde geöffnet.",
  "import_queue.import_again": "Erneut importieren",
  "import_queue.kept": "Der abgeschlossene Import bleibt erhalten",

@@ -83,6 +83,7 @@
  "sheets.paper.warn_off_stamp": "\"{title}\": nimiö peittää sen mittakaavassa 1:{scale} koolla {paper}. Mahtuu kehykseen: {fit}",
  "sheets.paper.warn_off_stamp_none": "\"{title}\": nimiö peittää sen mittakaavassa 1:{scale} koolla {paper}. Mikään luettelon mittakaava tai paperi ei riitä",
  "sheets.paper.warn_heavy": "”{title}”: malli on liian suuri yhteen näkymään; kohteet, jotka puuttuvat tai eivät peitä takanaan olevaa: {n}",
+ "sheets.paper.warn_simpler": "”{title}”: erittäin suuri malli; yksinkertaistettuina piirretyt osat: {n}",
  "sheets.paper.warn_revisions": "Vanhempia revisioita ei näytetä: {n}",
  "sheets.print.hint": "Kentät: {number}, {name}",
  "sheets.print.progress": "{n} / {of}: {sheet}",
@@ -137,5 +138,6 @@
  "sheets.cloud.no_view": "Aloita pilvi arkille sijoitetun näkymän päältä",
  "sheets.redline.few": "Tämä merkintä tarvitsee lisää pisteitä",
  "sheets.redline.hint": "Merkintä: napsauta pisteitä arkilla, Enter tai kaksoisnapsautus sijoittaa sen, Esc peruuttaa",
- "sheets.redline.need_text": "Kirjoita ensin merkinnän teksti ongelmaikkunaan"
+ "sheets.redline.need_text": "Kirjoita ensin merkinnän teksti ongelmaikkunaan",
+ "sheets.paper.warn_overlap": "\"{title}\": näkymät piirtyvät toistensa päälle"
 }

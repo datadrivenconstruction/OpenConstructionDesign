@@ -1,6 +1,6 @@
 {
  "dlg.imp.path_hint": "Путь к файлу",
- "dlg.imp.unsupported": "Файлы .{ext} не импортируются",
+ "dlg.imp.unsupported": "Файлы .{ext} не импортируются. Поддерживаются: {list}. Сохраните файл в одном из этих форматов.",
  "dlg.imp.module_missing": "Чтобы открывать файлы {label}, установите их модуль",
  "dlg.imp.module_untrusted": "Модуль {label} установлен, но его подпись не подтверждена",
  "dlg.imp.ready": "Готово к работе",

@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "نمایش اتاق‌ها در سه‌بعدی",
  "plan.hud.axes_tip": "{key} را نگه دارید تا محورهای کامل نشان داده شوند",
  "status.axes_full.on": "محورهای کامل روشن",
- "status.axes_full.off": "محورهای کامل خاموش"
+ "status.axes_full.off": "محورهای کامل خاموش",
+ "status.snaps.on": "چسبندگی شیء روشن",
+ "status.snaps.off": "چسبندگی شیء خاموش"
 }

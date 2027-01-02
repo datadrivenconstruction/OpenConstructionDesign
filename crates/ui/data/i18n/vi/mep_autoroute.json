@@ -21,6 +21,7 @@
  "mep.circuit.overload": "Quá tải: {current} A trên aptomat {breaker} A",
  "mep.circuit.drop": "Sụt áp {pct} % vượt {max} % tại comp:{comp}",
  "mep.circuit.not_routed": "comp:{comp} chưa kết nối với tủ điện",
+ "mep.circuit.crowded": "Ống luồn hoặc máng của mạch này quá đầy: {cables} cáp chiếm {pct} %. Chọn kích thước lớn hơn hoặc lập lại phương án đi dây.",
  "mep.circuit.shared": "{circuits} mạch dùng chung tuyến: cáp chịu {amps} A, thấp hơn aptomat {breaker} A. Tiết diện {section} mm² là đủ. Giả định: mạch này ở dòng định mức của CB, các mạch bên cạnh ở dòng tính toán của chúng.",
  "mep.circuit.shared_count": "{circuits} mạch dùng chung tuyến: cáp chịu {amps} A, thấp hơn aptomat {breaker} A. Tiết diện {section} mm² là đủ.",
  "mep.circuit.shared_none": "{circuits} mạch dùng chung tuyến: không cáp nào trong danh sách được chứng minh chịu được aptomat {breaker} A. Hãy tách tuyến. Giả định: mạch này ở dòng định mức của CB, các mạch bên cạnh ở dòng tính toán của chúng.",

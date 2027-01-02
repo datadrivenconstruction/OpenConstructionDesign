@@ -87,6 +87,7 @@
  "wprof.err.outside": "Punkte müssen zwischen Anfang und Ende der Wand bleiben.",
  "wprof.err.few": "Der Umriss braucht mindestens drei Punkte, die eine Fläche einschließen.",
  "wprof.err.cross": "Der Umriss kreuzt sich selbst. Einen Punkt verschieben, sodass sich die Kanten nicht schneiden.",
+ "wprof.err.curved": "In eine gekrümmte Wand kann noch keine Nische geschnitten werden. Entfernen Sie die Nische aus dem Umriss oder lassen Sie die Wand gerade.",
  "wprof.err.model": "Das Profil wurde nicht angewendet: {e}",
  "why.what": "Was es ist",
  "why.what.text": "{what}, Nummer {id}.",

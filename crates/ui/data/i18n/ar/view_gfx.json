@@ -173,14 +173,14 @@
  "view_gfx.unit.specific_heat": "J/(kg·K)",
  "view_props.title": "المنظر: {name}",
  "view_props.scale": "المقياس",
- "view_props.scale_tip": "مقياس رسم المنظر: يحدد حجم النصوص والوسوم وسماكات الخطوط؛ تضع الأوراق المنظر بهذا المقياس",
+ "view_props.scale_tip": "مقياس رسم المنظر: يحدد حجم النصوص والوسوم وسماكات الخطوط؛ تضع اللوحات المنظر بهذا المقياس",
  "view_props.zoom": "التكبير",
  "view_props.detail": "مستوى التفاصيل",
  "view_props.crop": "القص",
  "view_props.crop_none": "بلا",
  "view_props.section_box_label": "صندوق المقطع",
  "view_props.fit_label": "تكبير لملاءمة الكل",
- "view_props.crop_plan_tip": "تُقص المساقط الأفقية بإطار عرضها على الورقة",
+ "view_props.crop_plan_tip": "تُقص المساقط الأفقية بإطار عرضها على اللوحة",
  "view_props.far_clip": "القص البعيد",
  "view_props.far_clip_tip": "إخفاء ما يقع خلف عمق المنظر",
  "view_props.far_depth": "عمق المنظر",
@@ -191,5 +191,7 @@
  "view_props.template_tip": "يتحكم القالب في بعض الخصائص: تظهر بصيغة “(قالب)” وتتغير في القالب",
  "view_props.by_template": "{value} (قالب)",
  "view_props.refused": "لم تتغير خصائص المنظر: {why}",
- "view_gfx.cat.group": "المجموعات"
+ "view_gfx.cat.group": "المجموعات",
+ "view_gfx.tpl.save_first": "احفظ القالب أولاً: فيه تغييرات غير محفوظة.",
+ "view_gfx.tpl.applied_locked": "تم التطبيق. المناظر التي احتفظت بإعدادات يقفلها قالب مرتبط: {n}."
 }

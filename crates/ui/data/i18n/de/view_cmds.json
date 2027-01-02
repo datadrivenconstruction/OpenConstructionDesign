@@ -36,7 +36,7 @@
  "view_cmds.scripts.empty": "Noch keine Skripte",
  "view_cmds.scripts.empty_hint": "Ein Skript ist eine Bearbeitungsdatei (JSON-Umschlag). Mit Skript hinzufügen anlegen; sie wird in diesen Ordner kopiert.",
  "view_cmds.scripts.pick": "Ein Skript in der Liste wählen",
- "view_cmds.scripts.blocked": "Dieses Skript kann nicht gelesen werden",
+ "view_cmds.scripts.blocked": "Dieses Skript kann nicht gelesen werden. Wählen Sie ein anderes Skript.",
  "view_cmds.scripts.unreadable": "Skript nicht gelesen: {e}",
  "view_cmds.scripts.group": "{title}: {n} Operationen",
  "view_cmds.scripts.counts": "erstellt {new}, ändert {changed}, löscht {deleted}",

@@ -4,7 +4,7 @@
 //! from the issues window; the first click fixes the place, every point after it stays there.
 //! The shape joins the picked issue or makes a new one: one undo step (`remarks`).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use ddc_geom::{v2, V2};
 use ddc_model::{AnnoView, Markup, MarkupKind, MarkupQuery, MarkupSpace, Topic};
@@ -29,6 +29,8 @@ pub struct Sketch {
 
 thread_local! {
     static ARM: RefCell<Option<Sketch>> = const { RefCell::new(None) };
+    /// Frames begun since a view that can draw the sketch was on screen.
+    static UNSEEN: Cell<u8> = const { Cell::new(0) };
 }
 
 fn t(key: &str) -> String {
@@ -38,6 +40,7 @@ fn t(key: &str) -> String {
 /// Arms `kind`; the next clicks in a plan, a section, a drafting view or the 3D view place it.
 pub fn arm(ed: &mut Editor, kind: MarkupKind, text: &str, issue: Option<i64>) {
     ARM.with(|a| *a.borrow_mut() = Some(Sketch { kind, space: None, pts: vec![], text: text.trim().to_string(), issue }));
+    UNSEEN.set(0);
     ed.status = Some(t("markup.view.hint"));
 }
 
@@ -45,9 +48,59 @@ pub fn armed() -> bool {
     ARM.with(|a| a.borrow().is_some())
 }
 
+/// Armed and on screen: a sketch waits, with its points, while no view shows it, and leaves the
+/// keys and clicks to the views in front.
+pub fn live() -> bool {
+    armed() && UNSEEN.get() < 2
+}
+
+/// A frame begins.
+pub fn next_frame() {
+    UNSEEN.set(UNSEEN.get().saturating_add(1));
+}
+
+/// The sketch can take its next point in `space`; the view of it calls this in every frame.
+fn shown_in(space: MarkupSpace) -> bool {
+    let mine = ARM.with(|a| a.borrow().as_ref().is_some_and(|d| d.space.is_none_or(|s| s == space)));
+    if mine {
+        UNSEEN.set(0);
+    }
+    mine
+}
+
 pub fn cancel(ed: &mut Editor) {
-    ARM.with(|a| a.borrow_mut().take());
+    end();
     ed.status = None;
+}
+
+/// Another tool was started: the status line is that tool's.
+pub fn end() {
+    ARM.with(|a| a.borrow_mut().take());
+}
+
+/// Takes back the last point of the markup being drawn; false when it has none.
+pub fn back() -> bool {
+    ARM.with(|a| {
+        let mut a = a.borrow_mut();
+        let Some(d) = a.as_mut() else { return false };
+        let took = d.pts.pop().is_some();
+        if d.pts.is_empty() {
+            d.space = None;
+        }
+        took
+    })
+}
+
+/// Backspace takes back a point; Esc too, and with none left it ends the tool. The key is
+/// consumed: a plan and a 3D view may stand side by side.
+fn point_keys(ui: &egui::Ui, ed: &mut Editor) {
+    let hit = |k| ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, k));
+    if hit(egui::Key::Backspace) {
+        back();
+    }
+    if hit(egui::Key::Escape) && !back() {
+        cancel(ed);
+    }
 }
 
 /// The markup place of an annotation view; a legend takes none.
@@ -122,9 +175,13 @@ pub(crate) fn stated_len(text: &str, u: Units, mark: DecimalMark) -> Option<f64>
     best.map(|b| b.1)
 }
 
-/// The words of a markup with its lengths in the project units (a sheet's are paper mm).
+/// The words of a markup with its lengths in the project units (a sheet's are paper mm, those of
+/// a dimension check over a view are real).
 pub(crate) fn label(m: &Markup, u: Units) -> String {
     let on_sheet = matches!(m.space, MarkupSpace::Sheet(_));
+    if let Some(k) = m.real_unit() {
+        return m.label(|v| format_length(v * k, u));
+    }
     m.label(|v| match (on_sheet, u) {
         (true, Units::Metric) => format!("{v:.1}"),
         (true, Units::Imperial) => format_length(v / 1000.0, u),
@@ -223,7 +280,7 @@ pub fn view_frame(
     for r in open_in(ed, space) {
         paint2(painter, &s2, &r, u);
     }
-    if !armed() {
+    if !shown_in(space) {
         return;
     }
     // the inverse of the view transform: Y up, the same scale on both axes
@@ -231,10 +288,12 @@ pub fn view_frame(
     let ppm = f64::from((ex - o).length()).max(1e-9);
     let to_m = |p: Pos2| [f64::from(p.x - o.x) / ppm, f64::from(o.y - p.y) / ppm, 0.0];
     let resp = ui.interact(rect, ui.id().with("markup_tool"), egui::Sense::click());
-    let keys = !ui.ctx().wants_keyboard_input();
-    if keys && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-        cancel(ed);
-        return;
+    let keys = !crate::shell::pane_focus::keys_taken(ui.ctx());
+    if keys {
+        point_keys(ui, ed);
+        if !armed() {
+            return;
+        }
     }
     let enter = keys && ui.input(|i| i.key_pressed(egui::Key::Enter));
     let click = if resp.double_clicked() { None } else { resp.clicked().then(|| resp.interact_pointer_pos()).flatten() };
@@ -260,13 +319,15 @@ pub fn frame3d(
     for r in open_in(ed, MarkupSpace::Model) {
         paint3(painter, to_s, &r, u);
     }
-    if !armed() {
+    if !shown_in(MarkupSpace::Model) {
         return false;
     }
-    let keys = !ui.ctx().wants_keyboard_input();
-    if keys && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-        cancel(ed);
-        return true;
+    let keys = !crate::shell::pane_focus::keys_taken(ui.ctx());
+    if keys {
+        point_keys(ui, ed);
+        if !armed() {
+            return true;
+        }
     }
     let enter = keys && ui.input(|i| i.key_pressed(egui::Key::Enter));
     if (click && p.is_some()) || enter {
@@ -358,6 +419,41 @@ mod tests {
         assert!(t.markups[1].lines3d().len() > 3, "a level ring in the model gets its arcs");
         ed.undo();
         assert_eq!(ed.model.topic_get(id).unwrap().markups.len(), 1, "one undo step");
+    }
+
+    /// Backspace and Esc take back one point; with none left Esc ends the tool, Backspace does not.
+    #[test]
+    fn a_point_of_a_markup_is_taken_back() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let level = ed.level;
+        let view = AnnoView::Plan(level);
+        let ctx = egui::Context::default();
+        let press = |ed: &mut Editor, key| {
+            let ev = egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+            let raw = egui::RawInput { events: vec![ev], ..Default::default() };
+            let _ = ctx.run(raw, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let (rect, painter) = (ui.max_rect(), ui.painter().clone());
+                    let to_s = |p: V2| Pos2::new(p.x as f32 * 50.0, -p.y as f32 * 50.0);
+                    view_frame(ui, &painter, rect, ed, &to_s, view);
+                });
+            });
+        };
+        let left = || ARM.with(|a| a.borrow().as_ref().map(|d| (d.pts.len(), d.space.is_some())));
+        arm(&mut ed, MarkupKind::Cloud, "", None);
+        for x in [0.0, 1.0, 2.0] {
+            step(&mut ed, MarkupSpace::Plan(level), Some([x, 0.0, 0.0]), false);
+        }
+        press(&mut ed, egui::Key::Backspace);
+        assert_eq!(left(), Some((2, true)));
+        press(&mut ed, egui::Key::Escape);
+        assert_eq!(left(), Some((1, true)));
+        press(&mut ed, egui::Key::Backspace);
+        assert_eq!(left(), Some((0, false)), "no point left: any view may take the first one");
+        press(&mut ed, egui::Key::Backspace);
+        assert_eq!(left(), Some((0, false)));
+        press(&mut ed, egui::Key::Escape);
+        assert_eq!(left(), None);
     }
 
     #[test]

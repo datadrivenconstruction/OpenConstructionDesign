@@ -5,6 +5,7 @@
 
 use crate::editor::{Editor, OpFn, Sel};
 use crate::phase_ui::{kind_name, sel_ref};
+use crate::project_ui::drafts::Held;
 use crate::ui_kit as kit;
 use ddc_model::scope::{
     Effective, Fact, FactSource, FactSpec, Found, Intent, IntentSpec, Moment, Subject, GROUP, MEASURE, PLACE, PROJECT,
@@ -34,6 +35,16 @@ struct PropState {
     of: Option<Subject>,
 }
 
+impl PropState {
+    fn fact_typed(&self) -> bool {
+        [&self.fact, &self.value, &self.unit].iter().any(|t| !t.trim().is_empty())
+    }
+
+    fn typed(&self) -> bool {
+        self.fact_typed() || !self.text.trim().is_empty()
+    }
+}
+
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum Filter {
     #[default]
@@ -49,12 +60,112 @@ struct WinState {
     sel: Option<i64>,
     /// The text field of the selected work: its id and the text being edited.
     edit: Option<(i64, String)>,
+    /// Changed texts of works left for another one.
+    held: Held<i64, String>,
     msg: Option<String>,
 }
 
 thread_local! {
     static PROP: RefCell<PropState> = RefCell::new(PropState::default());
     static WIN: RefCell<WinState> = RefCell::new(WinState::default());
+    /// What was typed for elements left for another one.
+    static LEFT: RefCell<Held<Subject, PropState>> = RefCell::new(Held::default());
+}
+
+/// The form of `s`; a filled one of another element waits until that is selected again.
+fn turn_props(st: PropState, s: &Subject) -> PropState {
+    if st.of.as_ref() == Some(s) {
+        return st;
+    }
+    LEFT.with(|l| {
+        let mut l = l.borrow_mut();
+        if let Some(of) = st.of.clone().filter(|_| st.typed()) {
+            l.put(of, st);
+        }
+        l.take(s).unwrap_or_else(|| PropState { of: Some(s.clone()), ..Default::default() })
+    })
+}
+
+fn text_changed(m: &Model, id: i64, text: &str) -> bool {
+    m.intent(id).is_ok_and(|i| i.text != text.trim())
+}
+
+/// Shows work `next` in the text field; a changed text left behind waits until it is picked again.
+fn turn_edit(m: &Model, st: &mut WinState, next: Option<(i64, String)>) {
+    if let Some((id, text)) = st.edit.take().filter(|(id, t)| text_changed(m, *id, t)) {
+        st.held.put(id, text);
+    }
+    st.edit = next.map(|(id, stored)| (id, st.held.take(&id).unwrap_or(stored)));
+}
+
+/// Texts and facts typed in the section and the window, not in the project.
+pub(crate) fn draft_count(m: &Model) -> usize {
+    let props = PROP.with(|p| usize::from(p.borrow().typed())) + LEFT.with(|l| l.borrow().iter().count());
+    WIN.with(|w| {
+        let w = w.borrow();
+        props + w.edit.iter().chain(w.held.iter()).filter(|(id, t)| text_changed(m, *id, t)).count()
+    })
+}
+
+pub(crate) fn discard_drafts() {
+    PROP.with(|p| *p.borrow_mut() = PropState::default());
+    LEFT.with(|l| l.borrow_mut().clear());
+    WIN.with(|w| {
+        let mut w = w.borrow_mut();
+        (w.edit, w.sel) = (None, None);
+        w.held.clear();
+    });
+}
+
+#[cfg(test)]
+pub(crate) fn seed_draft_for_test(kind: &str, id: i64) {
+    let st = PropState { text: "Repaint".into(), of: Some(Subject::new(kind, id)), ..Default::default() };
+    PROP.with(|p| *p.borrow_mut() = st);
+}
+
+/// Stores what is typed; false when something is refused: it is shown with the reason.
+pub(crate) fn save_drafts(ed: &mut Editor) -> bool {
+    let mut st = WIN.with(|w| std::mem::take(&mut *w.borrow_mut()));
+    turn_edit(&ed.model, &mut st, None);
+    while let Some((id, text)) = st.held.pop() {
+        if !text_changed(&ed.model, id, &text) {
+            continue;
+        }
+        let (new, by, at) = (text.trim().to_string(), who(), now());
+        st.msg = run(ed, move |m| m.edit_intent(id, &new, &by, at).map(|_| ()));
+        if st.msg.is_some() {
+            (st.open, st.edit) = (true, Some((id, text)));
+            break;
+        }
+    }
+    let ok = st.edit.is_none();
+    WIN.with(|w| *w.borrow_mut() = st);
+    if !ok {
+        return false;
+    }
+    let open = PROP.with(|p| std::mem::take(&mut *p.borrow_mut()));
+    LEFT.with(|l| {
+        if let Some(of) = open.of.clone().filter(|_| open.typed()) {
+            l.borrow_mut().put(of, open);
+        }
+    });
+    while let Some((s, mut st)) = LEFT.with(|l| l.borrow_mut().pop()) {
+        let places = levels(ed, &s);
+        for (act, on) in [(Act::Add, !st.text.trim().is_empty()), (Act::Fact, st.fact_typed())] {
+            st.msg = if on { apply(ed, &s, &mut st, &places, act) } else { None };
+            if st.msg.is_some() {
+                let on = sels_of(ed, std::slice::from_ref(&s));
+                if on.is_empty() {
+                    // the element is gone, and the text with it
+                    break;
+                }
+                ed.selection = on;
+                PROP.with(|p| *p.borrow_mut() = st);
+                return false;
+            }
+        }
+    }
+    true
 }
 
 pub fn open_window() {
@@ -308,9 +419,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     }
     let th = ddc_ui::theme::of(ui.ctx());
     let mut st = PROP.with(|p| std::mem::take(&mut *p.borrow_mut()));
-    if st.of.as_ref() != Some(&s) {
-        st = PropState { of: Some(s.clone()), ..Default::default() };
-    }
+    st = turn_props(st, &s);
     let mut act = None;
     for f in &shown.eff.intents {
         act = intent_row(ui, ed, f, false, ru).or(act);
@@ -328,7 +437,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     let names: Vec<String> = shown.levels.iter().map(|l| subject_name(ed, l, ru)).collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     st.level = st.level.min(names.len().saturating_sub(1));
-    widgets::dropdown(ui, &th, "ddc.scope.level", &mut st.level, &names, Some(ui.available_width()));
+    ddc_ui::widgets::field::in_row_named(t("scope.place"), || widgets::dropdown(ui, &th, "ddc.scope.level", &mut st.level, &names, Some(ui.available_width())));
     ui.horizontal_wrapped(|ui| {
         if Button::secondary(t("scope.add")).show(ui, &th).clicked() {
             act = Some(Act::Add);
@@ -360,7 +469,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
         // a number changed by hand is no longer the measured one
         st.drawn &= before == (st.value.clone(), st.unit.clone());
         let moments = Moment::ALL.map(|m| moment_name(m, ru));
-        widgets::dropdown(ui, &th, "ddc.scope.moment", &mut st.moment, &moments, Some(full));
+        ddc_ui::widgets::field::in_row_named(&crate::tr("data_export.info.stage", &[]), || widgets::dropdown(ui, &th, "ddc.scope.moment", &mut st.moment, &moments, Some(full)));
         if !shown.measures.is_empty() {
             let r = Button::quiet(t("scope.use_measure")).show(ui, &th);
             egui::Popup::menu(&r).show(|ui| {
@@ -553,7 +662,8 @@ pub fn window(ctx: &egui::Context, ed: &mut Editor, ru: bool) {
             );
             if let Some(i) = out.clicked.or(out.double_clicked).filter(|i| *i < list.len()) {
                 st.sel = Some(i as i64);
-                st.edit = list[i].intent.and_then(|id| Some((id, ed.model.intent(id).ok()?.text)));
+                let next = list[i].intent.and_then(|id| Some((id, ed.model.intent(id).ok()?.text)));
+                turn_edit(&ed.model, &mut st, next);
                 let on = list[i].on.clone();
                 ed.selection = sels_of(ed, &on);
             }
@@ -641,6 +751,43 @@ mod tests {
         assert!(ed.model.scope_effective(&s).unwrap().intents.is_empty());
         ed.undo();
         assert_eq!(ed.model.scope_effective(&s).unwrap().intents.len(), 1, "one undo step");
+    }
+
+    #[test]
+    fn typed_work_waits_for_its_element_and_is_stored_on_exit() {
+        discard_drafts();
+        let (mut ed, w) = wall();
+        let s = Subject::new("wall", w);
+        let mut st = turn_props(PropState::default(), &s);
+        assert_eq!(draft_count(&ed.model), 0);
+        (st.text, st.value) = ("Repaint".into(), "4".into());
+        st = turn_props(st, &Subject::new("slab", 1));
+        assert!(st.text.is_empty());
+        assert_eq!(draft_count(&ed.model), 1);
+        st = turn_props(st, &s);
+        assert_eq!(st.text, "Repaint");
+        PROP.with(|p| *p.borrow_mut() = st);
+        assert!(!save_drafts(&mut ed), "a value without a name is refused");
+        assert_eq!(ed.selection, [Sel::Wall(w)]);
+        PROP.with(|p| {
+            assert!(p.borrow().msg.is_some());
+            p.borrow_mut().fact = "coats".into();
+        });
+        assert!(save_drafts(&mut ed));
+        assert_eq!(draft_count(&ed.model), 0);
+        let e = ed.model.scope_effective(&s).unwrap();
+        assert_eq!((e.intents.len(), e.facts.len()), (1, 1), "the work was added once");
+        // the text of a work left for another row
+        let id = e.intents[0].value.id;
+        let mut win = WinState { edit: Some((id, "Repaint twice".into())), ..Default::default() };
+        turn_edit(&ed.model, &mut win, None);
+        turn_edit(&ed.model, &mut win, Some((id, "Repaint".into())));
+        assert_eq!(win.edit, Some((id, "Repaint twice".to_string())));
+        WIN.with(|w| *w.borrow_mut() = win);
+        assert_eq!(draft_count(&ed.model), 1);
+        assert!(save_drafts(&mut ed));
+        assert_eq!(ed.model.intent(id).unwrap().text, "Repaint twice");
+        discard_drafts();
     }
 
     #[test]

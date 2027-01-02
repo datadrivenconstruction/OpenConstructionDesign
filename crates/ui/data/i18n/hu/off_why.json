@@ -26,5 +26,7 @@
  "off_why.in_use": "Használatban van",
  "off_why.unsaved": "Előbb mentse el",
  "off_why.read_end": "Előbb olvassa végig a szöveget",
- "off_why.read_width": "A teljes szöveg megtekintéséhez szélesítse ki az ablakot"
+ "off_why.read_width": "A teljes szöveg megtekintéséhez szélesítse ki az ablakot",
+ "off_why.no_sheet": "Előbb nyisson meg egy tervlapot",
+ "off_why.no_set": "Még nincs tervlapkészlet"
 }

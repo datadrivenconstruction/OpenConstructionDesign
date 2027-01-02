@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Mierzona do {name}, poziomu powyżej.",
  "level_props.level.plan_sheet": "Utwórz arkusz z rzutem",
  "level_props.level.plan_sheet_tip": "Umieszcza rzut nowego poziomu na osobnym arkuszu. Jedno cofnięcie usuwa oba.",
+ "level_props.level.copy": "Skopiuj to, co stoi na {name}",
  "level_props.sheets.pick": "Wybierz co najmniej jeden poziom"
 }

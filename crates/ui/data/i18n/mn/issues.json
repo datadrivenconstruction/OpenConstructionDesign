@@ -53,7 +53,7 @@
  "issues.issue.created": "Асуудал үүсгэгдлээ: {title}",
  "issues.issue.open": "Нээлттэй",
  "issues.issue.exists": "Энэ асуудал аль хэдийн #{id} дугаартай бүртгэгдсэн.",
- "issues.issue.elems_gone": "Холбогдсон элементүүдийн аль нь ч энэ загварт байхгүй.",
+ "issues.issue.elems_gone": "Холбогдсон элементүүдийн аль нь ч энэ загварт байхгүй. Энэ зөв төсөл мөн эсэхийг шалгана уу.",
  "issues.bcf.import_title": "BCF импорт",
  "issues.bcf.export_title": "BCF экспорт",
  "issues.bcf.imported": "{n} асуудал импортлогдсон ({created} шинэ, {updated} шинэчлэгдсэн). Тохирсон элемент: {matched}, олдсонгүй: {unmatched}.",

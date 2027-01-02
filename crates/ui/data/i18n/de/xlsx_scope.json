@@ -17,7 +17,7 @@
  "xlsx_scope.cat_grids": "Achsen",
  "xlsx_scope.nothing_selected": "Nichts ist ausgewählt: Wählen Sie zuerst Elemente oder einen anderen Umfang.",
  "xlsx_scope.no_categories": "Markieren Sie mindestens eine Kategorie.",
- "xlsx_scope.no_level": "Das aktive Geschoss wurde nicht gefunden.",
+ "xlsx_scope.no_level": "Das aktive Geschoss wurde nicht gefunden. Wählen Sie eine Ebene und exportieren Sie erneut.",
  "xlsx_scope.export": "Exportieren",
  "xlsx_scope.preview_scope": "Exportierter Umfang: {scope}. Elemente außerhalb davon werden nie geändert oder gelöscht."
 }

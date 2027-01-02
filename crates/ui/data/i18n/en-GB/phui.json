@@ -5,7 +5,7 @@
  "phui.current": "Current",
  "phui.current_tip": "Phase of new elements",
  "phui.delete_tip": "Delete: elements move to the neighbouring phase",
- "phui.delete_last": "The last phase cannot be deleted",
+ "phui.delete_last": "The last phase cannot be deleted. Add another phase first.",
  "phui.new_hint": "New phase",
  "phui.name_needed": "Enter a phase name",
  "phui.add": "Add",

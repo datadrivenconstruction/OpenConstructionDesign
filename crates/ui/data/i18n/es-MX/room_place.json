@@ -4,5 +4,13 @@
  "room_place.placed": "Espacios colocados: {n}. Recintos que ya tenían espacio: {m}. Bucles abiertos omitidos: {k}",
  "room_place.all_had": "No se colocó nada: los {m} recintos cerrados ya tienen un espacio. Bucles abiertos omitidos: {k}",
  "room_place.none": "No se colocó nada: la planta no tiene recintos de muros cerrados",
- "room_place.none_open": "No se colocó nada: la planta no tiene recintos de muros cerrados. Bucles abiertos omitidos: {k}"
+ "room_place.none_open": "No se colocó nada: la planta no tiene recintos de muros cerrados. Bucles abiertos omitidos: {k}",
+ "room_number.along": "Numerar siguiendo un recorrido",
+ "room_number.hint": "Haga clic en los locales en orden y pulse Intro",
+ "room_number.done": "Locales numerados: {n}",
+ "room_number.none": "El recorrido no entra en ningún local",
+ "room_number.first": "El primer número debe terminar en cifras, por ejemplo A-01.",
+ "room_number.per_level": "Único por nivel",
+ "room.close_gap": "Cerrar hueco",
+ "room.close_gap_tip": "Añade aquí una línea de separación de habitaciones"
 }

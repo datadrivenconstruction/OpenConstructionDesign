@@ -67,6 +67,8 @@ pub enum MepIssue {
     NoFlow,
     /// Appliances are connected but have no flow set.
     ZeroFlow,
+    /// A vessel drain or vent with no flow given: not a fault, and not sized by flow.
+    NoDesignFlow,
     Loop,
     Undersized {
         run: i64,
@@ -125,6 +127,11 @@ pub enum MepIssue {
         other: i64,
         gap: f64,
     },
+    /// A run meets a connector of another size with nothing between them.
+    NoReducer {
+        run: i64,
+        end: u8,
+    },
 }
 
 /// At most two decimals, no trailing zeros: 2.083 % must not read as 2.1 %.
@@ -144,6 +151,7 @@ impl MepIssue {
             MepIssue::Network { .. } => "mep.issue.network",
             MepIssue::Broken { .. } => "mep.issue.broken",
             MepIssue::OpenEnd { .. } => "mep.issue.open_end",
+            MepIssue::NoReducer { .. } => "mep.issue.no_reducer",
             MepIssue::NotConnected { .. } => "mep.issue.not_connected",
             MepIssue::RunCut { .. } => "mep.issue.run_cut",
             MepIssue::FlowCheck { .. } => "mep.issue.flow_check",
@@ -151,6 +159,7 @@ impl MepIssue {
             MepIssue::WrongSystem { .. } => "mep.issue.wrong_system",
             MepIssue::NoFlow => "mep.issue.no_flow",
             MepIssue::ZeroFlow => "mep.issue.zero_flow",
+            MepIssue::NoDesignFlow => "mep.issue.no_design_flow",
             MepIssue::Loop => "mep.issue.loop",
             MepIssue::Undersized { suggest, .. } if suggest.is_empty() => {
                 "mep.issue.undersized_no_size"
@@ -175,14 +184,14 @@ impl MepIssue {
         match self {
             MepIssue::Network { message } => vec![("message", message.clone())],
             MepIssue::Broken { parts } => vec![("parts", parts.to_string())],
-            MepIssue::OpenEnd { run, .. } | MepIssue::SlopeReverse { run } => {
+            MepIssue::OpenEnd { run, .. } | MepIssue::NoReducer { run, .. } | MepIssue::SlopeReverse { run } => {
                 vec![("run", run.to_string())]
             }
             MepIssue::NotConnected { comp, connector }
             | MepIssue::WrongSystem { comp, connector } => {
                 vec![("comp", comp.to_string()), ("connector", connector.clone())]
             }
-            MepIssue::NoFlow | MepIssue::ZeroFlow | MepIssue::Loop => vec![],
+            MepIssue::NoFlow | MepIssue::ZeroFlow | MepIssue::NoDesignFlow | MepIssue::Loop => vec![],
             MepIssue::RunCut { comp, run } | MepIssue::FlowCheck { comp, run } => {
                 vec![("comp", comp.to_string()), ("run", run.to_string())]
             }
@@ -276,6 +285,7 @@ impl MepIssue {
     pub fn run(&self) -> Option<i64> {
         match self {
             MepIssue::OpenEnd { run, .. }
+            | MepIssue::NoReducer { run, .. }
             | MepIssue::Undersized { run, .. }
             | MepIssue::Overflow { run, .. }
             | MepIssue::Overload { run, .. }
@@ -749,7 +759,44 @@ impl Model {
                 .copied()
                 .unwrap_or((0.0, false));
             let flow = over.unwrap_or(dflt);
-            let node = net.as_ref().and_then(|n| node_at(n, port.at));
+            let direct = net.as_ref().and_then(|n| node_at(n, port.at));
+            // a valve bolted to a nozzle has no pipe between: follow the faces to the next run
+            let (mut node, mut mated) = (direct, false);
+            if direct.is_none() && !electric {
+                let linked = |q: &WorldPort| links.iter().any(|l| l.0 == q.comp && l.1 == q.name);
+                // only a face against a face starts the walk: an open side of a valve stays open
+                let face = |p: &WorldPort| {
+                    ports.iter().any(|q| {
+                        q.comp != p.comp
+                            && q.domain == p.domain
+                            && (q.at.0 - p.at.0).hypot(q.at.1 - p.at.1).hypot(q.at.2 - p.at.2) < PORT_TOL
+                            && linked(q)
+                    })
+                };
+                let mut seen = vec![port];
+                mated = face(port);
+                let mut i = usize::from(!mated);
+                while node.is_none() && i < seen.len() {
+                    let p = seen[i];
+                    i += 1;
+                    // only a part with two ends on this system is gone through, never a unit
+                    let own: Vec<&WorldPort> = ports.iter().filter(|q| q.comp == p.comp).collect();
+                    let pass = own.len() == 2 && own.iter().all(|q| linked(q));
+                    for q in ports.iter() {
+                        let mate = q.comp != p.comp
+                            && q.domain == p.domain
+                            && (q.at.0 - p.at.0).hypot(q.at.1 - p.at.1).hypot(q.at.2 - p.at.2) < PORT_TOL
+                            && linked(q);
+                        if (mate || pass && q.comp == p.comp) && !seen.iter().any(|s| s.comp == q.comp && s.name == q.name) {
+                            seen.push(q);
+                            node = node.or_else(|| net.as_ref().and_then(|n| node_at(n, q.at)));
+                        }
+                    }
+                }
+            }
+            // a system of joints alone, a flue on a boiler, has no run to reach: a face on a face
+            // is whole, an open end of it is not
+            let joint = ids.is_empty() && mated;
             if let Some(k) = node {
                 at_comp.entry(*comp).or_default().push(k);
             }
@@ -768,11 +815,14 @@ impl Model {
                     } else {
                         load[k] += flow;
                     }
-                    if let Some(n) = &net {
+                    if let (Some(n), Some(_)) = (&net, direct) {
                         let run = n.nodes[k].arms.first().map(|a| a.0);
                         if let Some((r, s)) = run.and_then(|r| specs.get(&r).map(|s| (r, s))) {
                             let (port_mm, run_mm) = (port.size * 1000.0, nominal_mm(s));
-                            if port_mm > run_mm + 1.0 {
+                            // a connector may be drawn at the outside diameter of that very pipe
+                            let size = s.dn.zip(s.material).and_then(|(dn, m)| m.sizes().into_iter().find(|z| z.dn == dn));
+                            let out_mm = size.map_or(0.0, |z| z.od * 1000.0);
+                            if port_mm > run_mm.max(out_mm) + 1.0 {
                                 issues.push(MepIssue::PortSize {
                                     comp: *comp,
                                     connector: connector.clone(),
@@ -801,6 +851,7 @@ impl Model {
                         off_net += flow;
                     }
                 }
+                None if joint => {}
                 None => issues.push(MepIssue::NotConnected {
                     comp: *comp,
                     connector: connector.clone(),
@@ -811,7 +862,7 @@ impl Model {
                 connector: connector.clone(),
                 flow,
                 source,
-                connected: node.is_some() || electric,
+                connected: node.is_some() || electric || joint,
             });
         }
 
@@ -862,6 +913,14 @@ impl Model {
                     end: u8::from(d0 > PORT_TOL),
                 });
             }
+            for id in self.mep_runs(Some(system))? {
+                for end in 0..2 {
+                    let found = MepIssue::NoReducer { run: id, end };
+                    if !issues.contains(&found) && self.mep_reducer_due(ports, id, end)?.is_some() {
+                        issues.push(found);
+                    }
+                }
+            }
             let mut edges: Vec<(usize, usize)> = n.edges.iter().map(|e| (e.1, e.2)).collect();
             edges.extend(&through);
             let score = root_scores(n, &specs, sys.kind, &is_source);
@@ -894,10 +953,12 @@ impl Model {
         }
         if !ids.is_empty() && total <= 0.0 {
             let linked = devices.iter().any(|d: &MepDeviceRow| !d.source);
-            issues.push(if linked {
-                MepIssue::ZeroFlow
-            } else {
+            issues.push(if !linked {
                 MepIssue::NoFlow
+            } else if sys.kind == SystemKind::Sanitary && drains_only(&devices) {
+                MepIssue::NoDesignFlow
+            } else {
+                MepIssue::ZeroFlow
             });
         }
         let profile = self.mep_profile()?;
@@ -929,6 +990,15 @@ impl Model {
             issues,
         })
     }
+}
+
+/// Vessel drains and vents run only now and then, so their 0 means no design flow was given.
+/// Told by connector name; the receiving inlet and parts the pipe goes through do not count.
+fn drains_only(devices: &[MepDeviceRow]) -> bool {
+    let role = |c: &str| matches!(c, "DRN" | "VNT");
+    let through = |d: &MepDeviceRow| devices.iter().filter(|o| o.comp == d.comp).count() == 2;
+    let mut ends = devices.iter().filter(|d| !d.source && (role(&d.connector) || !through(d)));
+    devices.iter().any(|d| role(&d.connector)) && ends.all(|d| role(&d.connector) || d.connector == "IN")
 }
 
 fn v(p: (f64, f64, f64)) -> V3 {
@@ -1189,6 +1259,21 @@ mod tests {
     /// A half-full pipe of 0.6 m/s cleans itself (U.S. EPA fact sheet on gravity sewers). By
     /// Manning with n = 0.011 of new smooth plastic the fall is (0.6 * 0.011 / (d / 4)^(2/3))^2: 1.73 %
     /// for 45 mm (DN50) and 0.96 % for 70 mm; rounded up to half a percent 2 % and 1 %.
+    #[test]
+    fn only_vessel_drains_and_vents_pass_with_no_design_flow() {
+        let row = |comp: i64, connector: &str| MepDeviceRow {
+            comp,
+            connector: connector.to_string(),
+            flow: 0.0,
+            source: false,
+            connected: true,
+        };
+        let vessel = [row(1, "DRN"), row(2, "A"), row(2, "B"), row(3, "IN")];
+        assert!(drains_only(&vessel));
+        assert!(!drains_only(&[row(1, "DRN"), row(4, "Drain")]), "a fixture keeps the finding");
+        assert!(!drains_only(&[row(3, "IN")]));
+    }
+
     #[test]
     fn the_least_fall_keeps_a_half_full_drain_clean() {
         let fall = |d: f64| (0.6 * 0.011 / (d / 4.0).powf(2.0 / 3.0)).powi(2) * 100.0;

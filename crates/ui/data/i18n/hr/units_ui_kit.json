@@ -1,5 +1,7 @@
 {
  "units.err.parse": "Nije duljina: stara vrijednost je zadržana. Upišite broj s izbornom jedinicom, npr. 2500 ili 8'-2\"",
+ "units.err.tiny": "{v} je vrlo malo. Ako to želite, napišite jedinicu iza broja ({a} ili {b})",
+ "units.err.two_readings": "Može se čitati na dva načina: točka {a} ili duljina {b}. Između koordinata upišite ;",
  "ui.scale.set": "Mjerilo sučelja: {pct}%",
  "cmd.ui.scale_up": "Povećaj mjerilo sučelja",
  "cmd.ui.scale_down": "Smanji mjerilo sučelja"

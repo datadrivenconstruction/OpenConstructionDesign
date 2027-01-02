@@ -53,7 +53,7 @@
  "issues.issue.created": "مسئلہ بن گیا: {title}",
  "issues.issue.open": "کھلا",
  "issues.issue.exists": "یہ پہلے ہی مسئلہ #{id} کے طور پر درج ہے۔",
- "issues.issue.elems_gone": "منسلک عناصر میں سے کوئی بھی اس ماڈل میں موجود نہیں۔",
+ "issues.issue.elems_gone": "منسلک عناصر میں سے کوئی بھی اس ماڈل میں موجود نہیں۔ دیکھ لیں کہ یہی درست منصوبہ ہے۔",
  "issues.bcf.import_title": "BCF درآمد کریں",
  "issues.bcf.export_title": "BCF برآمد کریں",
  "issues.bcf.imported": "{n} مسائل درآمد ({created} نئے، {updated} اپ ڈیٹ)۔ میچ ہوئے عناصر: {matched}، نہیں ملے: {unmatched}۔",

@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Plade",
  "rebar_hosts.kind.footing": "Fundament",
  "rebar_hosts.kind.raft": "Fundamentplade",
+ "rebar_hosts.kind.strip_footing": "Stribefundament",
  "rebar_hosts.n.column": {
   "one": "# søjle",
   "other": "# søjler"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# fundamentplade",
   "other": "# fundamentplader"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# stribefundament",
+  "other": "# stribefundamenter"
  },
  "rebar_hosts.mixed_note": "Søjler og bjælker tager armeringsjern og bøjler; vægge, plader og fundamenter tager net. Vælg én gruppe for at tilføje armering.",
  "rebar_hosts.why.mixed": "Valget blander søjler eller bjælker med vægge, plader eller fundamenter. Vælg én gruppe.",

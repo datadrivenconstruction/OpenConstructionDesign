@@ -6,8 +6,9 @@
 
 use std::collections::HashMap;
 
-use super::{PMaterial, Rd};
-use crate::ifc::reader::{StepFile, Value};
+use super::props::{value_own, Units};
+use super::{PMaterial, PVal, Rd};
+use crate::ifc::reader::StepFile;
 
 /// Colour of a style entity: rendering colour, or the plain shading colour.
 fn rgb_of(f: &StepFile, style: u32) -> Option<u32> {
@@ -44,21 +45,22 @@ fn colour(f: &StepFile, id: u32, depth: usize) -> Option<u32> {
     }
 }
 
-fn number(f: &StepFile, prop: u32) -> Option<(String, f64)> {
+fn number(f: &StepFile, u: &Units, prop: u32) -> Option<(String, f64)> {
     let a = f.leaf(prop)?;
     if f.type_of(prop)? != "IFCPROPERTYSINGLEVALUE" {
         return None;
     }
     let name = Rd::at(&a, 0).as_str()?.to_string();
-    let v = match Rd::at(&a, 2) {
-        Value::Typed(_, x) if x.len() == 1 => x[0].as_f64()?,
-        v => v.as_f64()?,
+    let v = match value_own(f, u, Rd::at(&a, 2), Rd::at(&a, 3).as_ref())?.0 {
+        PVal::Real(v) => v,
+        PVal::Int(v) => v as f64,
+        _ => return None,
     };
     (v.is_finite() && v >= 0.0).then_some((name, v))
 }
 
 /// Materials named in the file that carry a colour or a physical value.
-pub(super) fn read(f: &StepFile) -> Vec<PMaterial> {
+pub(super) fn read(f: &StepFile, u: &Units) -> Vec<PMaterial> {
     let mut out: HashMap<u32, PMaterial> = HashMap::new();
     let mut order: Vec<u32> = vec![];
     for (id, ty) in f.iter() {
@@ -110,7 +112,7 @@ pub(super) fn read(f: &StepFile) -> Vec<PMaterial> {
                     continue;
                 };
                 for p in Rd::refs_at(&a, 2) {
-                    match number(f, p) {
+                    match number(f, u, p) {
                         Some((n, v)) if n == "MassDensity" => m.density = m.density.or(Some(v)),
                         Some((n, v)) if n == "ThermalConductivity" => {
                             m.conductivity = m.conductivity.or(Some(v));

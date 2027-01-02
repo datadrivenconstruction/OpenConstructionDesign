@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "تنظیم واحدهای نمایش: متریک یا امپریال (فوت و اینچ)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
+ "api.cmd.list_hidden": "فهرست آنچه دستی در یک نما پنهان شده است",
+ "api.cmd.set_view_hidden": "پنهان کردن عنصرها در یک نما یا نمایش دوباره آن‌ها",
  "api.cmd.set_view_visibility": "نمایش یا پنهان کردن یک دسته در یک نما",
  "api.cmd.set_view_crop": "تنظیم یا حذف ناحیه برش یک نما",
  "api.cmd.save_view3d": "ذخیره نمای سه‌بعدی نام‌دار با دوربین، سبک و جعبه برش، یا حذف آن",
@@ -82,5 +84,7 @@
  "api.cmd.reinforce_members": "آرماتوربندی همه اعضای بتنی",
  "api.cmd.size_foundations": "پی زیر ستون‌ها و دیوارها از روی بار و خاک",
  "api.cmd.size_members": "مقطع ستون‌ها و تیرها از روی دهانه و بار",
- "api.cmd.verify_values": "علامت‌گذاری مقادیر نوشته‌شده توسط دستیار هوش مصنوعی به عنوان بررسی‌شده"
+ "api.cmd.verify_values": "علامت‌گذاری مقادیر نوشته‌شده توسط دستیار هوش مصنوعی به عنوان بررسی‌شده",
+ "api.cmd.list_unused": "پاک‌سازی استفاده‌نشده‌ها: انواع دیوار، انواع کف، انواع مقطع، انواع اجزا، خانواده‌ها، مصالح",
+ "api.cmd.purge_unused": "پاک‌سازی استفاده‌نشده‌ها"
 }

@@ -26,5 +26,7 @@
  "off_why.in_use": "Wird verwendet",
  "off_why.unsaved": "Zuerst speichern",
  "off_why.read_end": "Zuerst den Text bis zum Ende lesen",
- "off_why.read_width": "Machen Sie das Fenster breiter, um den ganzen Text zu sehen"
+ "off_why.read_width": "Machen Sie das Fenster breiter, um den ganzen Text zu sehen",
+ "off_why.no_sheet": "Öffnen Sie zuerst ein Blatt",
+ "off_why.no_set": "Es gibt noch keinen Blattsatz"
 }

@@ -85,6 +85,7 @@
  "wprof.err.outside": "I punti devono restare tra inizio e fine del muro.",
  "wprof.err.few": "Il contorno deve avere almeno tre punti che racchiudano un'area.",
  "wprof.err.cross": "Il contorno si interseca. Sposta un punto in modo che i bordi non si incrocino.",
+ "wprof.err.curved": "Non è ancora possibile ricavare una nicchia in un muro curvo. Rimuovi la nicchia dal contorno o lascia il muro diritto.",
  "wprof.err.model": "Il profilo non è stato applicato: {e}",
  "why.what": "Cos'è",
  "why.what.text": "{what}, numero {id}.",

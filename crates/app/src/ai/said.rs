@@ -62,6 +62,34 @@ pub(crate) fn units_warning(args: &J) -> Option<String> {
     Some(format!("{what} {value} m: lengths are metres, not millimetres ({value} mm = {} m); correct it if millimetres were meant", value / 1000.0))
 }
 
+/// A length sent as text with its unit where a number of metres is read: how to write it.
+pub(crate) fn unit_in_text(v: &J) -> Option<String> {
+    const LENGTHS: [&str; 11] =
+        ["height", "width", "thickness", "sill", "depth", "length", "along", "centre", "base_offset", "top_offset", "elevation"];
+    match v {
+        J::Object(o) => o
+            .iter()
+            .filter(|(k, _)| LENGTHS.contains(&k.as_str()))
+            .find_map(|(k, x)| {
+                let s = x.as_str()?.trim();
+                let at = s.find(|c: char| c.is_ascii_alphabetic())?;
+                let per = match &s[at..] {
+                    "mm" => 0.001,
+                    "cm" => 0.01,
+                    "m" => 1.0,
+                    _ => return None,
+                };
+                // num-lint: JSON number text from the model, invariant dot form
+                let m = s[..at].trim().parse::<f64>().ok().filter(|m| m.is_finite())? * per;
+                let m = (m * 1e6).round() / 1e6;
+                Some(format!("{k} is a number of metres without a unit: for \"{s}\" send {m}"))
+            })
+            .or_else(|| o.values().find_map(unit_in_text)),
+        J::Array(a) => a.iter().find_map(unit_in_text),
+        _ => None,
+    }
+}
+
 fn large(v: &J) -> Option<(String, f64)> {
     match v {
         J::Object(o) => {
@@ -100,6 +128,14 @@ mod tests {
         assert!(units_warning(&json!({"items": [{"a": [0, 0], "b": [8000, 0]}]})).unwrap().contains("a to b 8000 m"));
         let metres = json!({"items": [{"a": [500000, 0], "b": [500008, 0], "height": 3}], "layers": [{"thickness_mm": 200}]});
         assert_eq!(units_warning(&metres), None);
+    }
+
+    #[test]
+    fn a_length_with_its_unit_as_text_is_said_in_metres() {
+        let v = json!({"items": [{"a": [0, 0], "height": "2750 mm", "name": "30 m"}]});
+        let said = unit_in_text(&v).unwrap();
+        assert!(said.contains("height") && said.ends_with("send 2.75"), "{said}");
+        assert_eq!(unit_in_text(&json!({"height": "tall", "width": 3})), None);
     }
 
     #[test]

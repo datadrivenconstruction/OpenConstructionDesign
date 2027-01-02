@@ -3,5 +3,5 @@
  "trial.field.distance": "Distanza",
  "trial.field.target": "Elemento",
  "trial.refused": "{field}: {reason}. Modificalo per applicare",
- "trial.preview_off": "Anteprima disattivata: modello troppo grande"
+ "trial.preview_off": "Anteprima in pausa: il calcolo ha richiesto {ms} ms"
 }

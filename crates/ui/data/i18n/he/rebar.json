@@ -57,7 +57,7 @@
  "rebar.host.wall": "קיר",
  "rebar.host.slab": "רצפה",
  "rebar.host.footing": "יסוד",
- "rebar.host.raft": "פלטת יסוד",
+ "rebar.host.raft": "רצפת יסוד",
  "rebar.host.strip_footing": "יסוד עובר",
  "rebar.host.pile": "כלונס",
  "rebar.host.brace": "מהמב",

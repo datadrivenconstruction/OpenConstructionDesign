@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "polje „{key}” ne može se promijeniti na odabranim elementima",
+ "query.err.cannot_change": "polje „{key}” ne može se promijeniti na odabranim elementima. Odaberite drugo polje.",
  "query.err.div0": "dijeljenje nulom",
  "query.err.empty_cond": "prazan uvjet",
  "query.err.expect_assign": "očekivano „polje=vrijednost”",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# prostorija",
   "other": "# prostorija"
- }
+ },
+ "query.err.no_material": "Nema materijala „{name}”: preimenovan je ili izbrisan."
 }

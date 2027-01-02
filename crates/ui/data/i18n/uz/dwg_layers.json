@@ -36,5 +36,14 @@
  "dwg_layers.err.part": "{row}-qator: chizmaning {part} qismi yo‘q",
  "dwg_layers.err.value": "{part}: nom, rang yoki qalinlikni o‘qib bo‘lmaydi",
  "cmd.view.dwg_layers": "DWG qatlamlari…",
- "cmd.view.dwg_layers.desc": "DWG chizmasining har bir qismi uchun qatlam nomi va chiziq qalinligini belgilaydi."
+ "cmd.view.dwg_layers.desc": "DWG chizmasining har bir qismi uchun qatlam nomi va chiziq qalinligini belgilaydi.",
+ "dwg_layers.by_category": "Toifa bo‘yicha",
+ "dwg_layers.by_category_note": "Bo‘sh nom chizma qismining qatlamini saqlaydi. Kulrang to‘ldirishlar bu yerda o‘z tusini saqlaydi.",
+ "dwg_layers.col.category": "Toifa",
+ "dwg_layers.band.cut": "{category}, kesimda",
+ "dwg_layers.band.view": "{category}, ko‘rinishda",
+ "dwg_layers.presets": "Tayyor jadvallar:",
+ "dwg_layers.preset.category": "Toifa bo‘yicha",
+ "dwg_layers.preset.weight": "Chiziq qalinligi bo‘yicha",
+ "dwg_layers.links_left": "Bog‘langan modellar DWG fayliga geometriya sifatida ham, havola sifatida ham yozilmaydi: {names}"
 }

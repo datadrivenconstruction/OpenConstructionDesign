@@ -465,6 +465,23 @@ fn cross(a: V2, b: V2, c: V2) -> f64 {
     (b - a).cross(c - a)
 }
 
+/// Where two edges of an outline cross, in words; empty when none cross properly.
+fn crossing(p: &[V2]) -> String {
+    let n = p.len();
+    for i in 0..n {
+        let (a, b) = (p[i], p[(i + 1) % n]);
+        for j in i + 2..n {
+            let (c, d) = (p[j], p[(j + 1) % n]);
+            let (d1, d2) = (cross(a, b, c), cross(a, b, d));
+            if (i != 0 || j != n - 1) && d1 * d2 < 0.0 && cross(c, d, a) * cross(c, d, b) < 0.0 {
+                let at = c + (d - c) * (d1 / (d1 - d2));
+                return format!(" near ({}, {}) m", smooth::short(at.x), smooth::short(at.y));
+            }
+        }
+    }
+    String::new()
+}
+
 pub(super) fn simple(p: &[V2]) -> bool {
     let n = p.len();
     for i in 0..n {
@@ -553,11 +570,11 @@ fn outline_of(p: &Profile, r: &Resolved, n: usize, what: &str) -> Result<Prof, F
             }
             // Crossing first: a bow tie has zero signed area but is a crossing, not a flat outline.
             if pts.len() >= 3 && !simple(&pts) {
-                return Err(gerr(what, "profile crosses itself"));
+                return Err(gerr(what, format!("profile crosses itself{}: list its points in order round the outline", crossing(&pts))));
             }
             let a = poly::area(&pts);
             if pts.len() < 3 || a.abs() < 1e-12 {
-                return Err(gerr(what, "profile has no area"));
+                return Err(gerr(what, "profile has no area: its points lie on one line, or fewer than three differ"));
             }
             if a < 0.0 {
                 pts.reverse();
@@ -582,12 +599,12 @@ fn outline_of(p: &Profile, r: &Resolved, n: usize, what: &str) -> Result<Prof, F
             };
             let (mut pts, _, _) = at(n)?;
             if pts.len() >= 3 && !simple(&pts) {
-                return Err(gerr(what, "profile crosses itself"));
+                return Err(gerr(what, format!("profile crosses itself{}: list its points in order round the outline", crossing(&pts))));
             }
             // the same area at every level of detail
             let (_, a, centroid) = at(96)?;
             if pts.len() < 3 || a.abs() < 1e-12 {
-                return Err(gerr(what, "profile has no area"));
+                return Err(gerr(what, "profile has no area: its points lie on one line, or fewer than three differ"));
             }
             if a < 0.0 {
                 pts.reverse();
@@ -609,7 +626,10 @@ fn outline_of(p: &Profile, r: &Resolved, n: usize, what: &str) -> Result<Prof, F
         Profile::Ring(a) => {
             let (c, ro, ri) = (v2(l(&a[0])?, l(&a[1])?), l(&a[2])?, l(&a[3])?);
             if ri.is_nan() || ro.is_nan() || ri <= 1e-9 || ro <= ri + 1e-9 {
-                return Err(gerr(what, format!("ring needs outer r above inner r above 0, got {ro} and {ri}")));
+                return Err(gerr(what, {
+                    let fix = if ro > 1e-9 { format!("give an inner r above 0 and below {} m", smooth::short(ro)) } else { "the outer r must be above 0".into() };
+                    format!("ring needs outer r above inner r above 0, got {} and {} m: {fix}", smooth::short(ro), smooth::short(ri))
+                }));
             }
             let at = |rad: f64| -> Vec<V2> {
                 (0..n)
@@ -627,7 +647,11 @@ fn outline_of(p: &Profile, r: &Resolved, n: usize, what: &str) -> Result<Prof, F
             let (x0, y0, x1, y1, t) = (l(&a[0])?, l(&a[1])?, l(&a[2])?, l(&a[3])?, l(&a[4])?);
             let (xa, xb, ya, yb) = (x0.min(x1), x0.max(x1), y0.min(y1), y0.max(y1));
             if t.is_nan() || t <= 1e-9 || 2.0 * t >= (xb - xa).min(yb - ya) - 1e-9 {
-                return Err(gerr(what, format!("frame wall {t} must be above 0 and leave an opening")));
+                return Err(gerr(what, {
+                    let half = smooth::short((xb - xa).min(yb - ya) / 2.0);
+                    let fix = if half > 0.0 { format!("give it above 0 and below {half} m, half the narrower side") } else { "the frame has no area".into() };
+                    format!("frame wall {} must be above 0 and leave an opening: {fix}", smooth::short(t))
+                }));
             }
             let quad = |d: f64| vec![v2(xa + d, ya + d), v2(xb - d, ya + d), v2(xb - d, yb - d), v2(xa + d, yb - d)];
             let area = (xb - xa) * (yb - ya) - (xb - xa - 2.0 * t) * (yb - ya - 2.0 * t);
@@ -1268,7 +1292,9 @@ fn shape(
             let (ax, ay) = (l(&axis[0])?, l(&axis[1])?);
             let th = num(angle, r, ANGLE, name)?;
             if th <= 1e-9 || th > TAU + 1e-9 {
-                return Err(gerr(name, "revolve angle must be in (0, 360deg]; `turn` moves where it starts"));
+                let got = smooth::short(th.to_degrees());
+                let back = if got < 0.0 && got >= -360.0 { format!(": the same arc the other way round is angle {}deg with `turn` moved back by it", -got) } else { String::new() };
+                return Err(gerr(name, format!("revolve angle must be in (0, 360deg]; `turn` moves where it starts; got {got}deg{back}")));
             }
             if p.pts.iter().chain(&p.hole).any(|q| q.x < -1e-9) {
                 return Err(gerr(name, "revolve profile crosses the axis (r < 0): its points are (r, h), r from the axis and h along it; `axis` places the axis"));

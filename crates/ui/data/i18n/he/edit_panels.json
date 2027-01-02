@@ -17,9 +17,9 @@
  "edit_panels.we.join": "{kind} · שכבות {a}/{b} עוברות דרך{node}",
  "edit_panels.we.node": " · צומת של {n} קירות",
  "edit_panels.we.enter_number": "הזן מספר",
- "edit_panels.we.layer": "\n{name} {mm} mm · עדיפות {pr}{core}",
+ "edit_panels.we.layer": "\n{name} {thick} · עדיפות {pr}{core}",
  "edit_panels.we.core": " · ליבה",
- "edit_panels.we.totals": "החזרה בפתחים: {wrap}\nבליטות: {add} m³\nחריצים לכל שכבה: {cut}{layers}",
+ "edit_panels.we.totals": "החזרה בפתחים: {wrap}\nבליטות: {add}\nחריצים לכל שכבה: {cut}{layers}",
  "edit_panels.sv.section": "חתך",
  "edit_panels.sv.elevation": "חזית",
  "edit_panels.sv.mark.north": "N",
@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "ציין תחילה את נקודת ההתחלה",
  "edit_panels.dim.min_refs": "ציין לפחות שתי הפניות",
  "edit_panels.dim.no_wall": "קו הרשת הזה אינו חוצה קיר ישר, והמידה זקוקה לקיר כזה כדי להיאחז בו",
+ "edit_panels.dim.angle_lines": "לזווית דרושים שני קירות ישרים שאינם מקבילים",
  "edit_panels.dim.fail": "המידה לא נוצרה: {e}",
  "edit_panels.sec.added_grips": "“{name}” נוסף: גרור את החץ כדי להפוך את הצד ואת הקצה המקווקו כדי לקבוע עומק"
 }

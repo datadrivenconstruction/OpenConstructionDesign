@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: această categorie este ascunsă în vedere, deci elementele noi nu se vor vedea. Activați-o în setările de vizibilitate ale vederii.",
  "cmd_noeffect.isolated": "{name}: vederea arată doar elementele izolate, deci cele noi nu se vor vedea. Anulați mai întâi ascunderea temporară.",
  "cmd_noeffect.filtered": "Neselectat: filtrul de selecție omite această categorie. Schimbați filtrul în bara de stare.",
- "cmd_noeffect.skip_pinned": "Neselectat: elementul este fixat. Permiteți în bara de stare selectarea elementelor fixate."
+ "cmd_noeffect.skip_pinned": "Neselectat: elementul este fixat. Permiteți în bara de stare selectarea elementelor fixate.",
+ "cmd_noeffect.wall_of_level": "Acest perete aparține nivelului {level}: faceți clic din nou pe el pentru a deschide nivelul"
 }

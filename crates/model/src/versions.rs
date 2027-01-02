@@ -371,6 +371,7 @@ pub fn restore(project: &Path, version: &Path, now_ms: i64, keep: &Keep) -> Resu
     }
     let src = Connection::open_with_flags(version, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     crate::file::quick(&src).map_err(|e| Error::Invalid(format!("the version is damaged: {e}")))?;
+    crate::schema::refuse_newer(&src)?;
     let hash = file_hash(project).ok();
     let kept = keep_copy(project, project, now_ms, hash)?;
     crate::project::safe_write(&src, project, &mut |_, _| Ok(()))
@@ -415,7 +416,16 @@ pub fn set_note(project: &Path, version: &Path, note: &Note) -> Result<Version, 
 fn write_note(version: &Path, note: &Note) -> Result<(), Error> {
     let text = serde_json::to_string_pretty(note).map_err(|e| Error::Invalid(e.to_string()))?;
     let at = note_path(version);
-    fs::write(&at, text).map_err(|e| Error::Invalid(refusal(folder(&at), &e)))
+    let tmp = at.with_extension("json.tmp");
+    let put = || {
+        fs::write(&tmp, text)?;
+        fs::OpenOptions::new().write(true).open(&tmp)?.sync_all()?;
+        fs::rename(&tmp, &at)
+    };
+    put().map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        Error::Invalid(refusal(folder(&at), &e))
+    })
 }
 
 fn not_kept(project: &Path, version: &Path) -> Error {
@@ -440,6 +450,7 @@ pub fn branch(project: &Path, version: &Path, target: &Path) -> Result<PathBuf, 
     }
     let src = Connection::open_with_flags(version, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     crate::file::quick(&src).map_err(|e| Error::Invalid(format!("the version is damaged: {e}")))?;
+    crate::schema::refuse_newer(&src)?;
     crate::project::safe_write(&src, target, &mut |_, _| Ok(()))
         .map_err(|e| io_words(folder(target), e))?;
     Ok(target.to_path_buf())

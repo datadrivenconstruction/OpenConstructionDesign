@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "Vegg {id}: lag {l}, del {k}: {e}",
  "edit_status.diag.filler": "Skjøtfyll: {e}",
  "edit_status.corner.pinned": "Vegg #{id} er låst: den ble stående, og hjørnet er åpent",
+ "edit_status.corner.pinned_beam": "Bjelke #{id} er låst: den ble liggende og hviler ikke lenger på det som ble flyttet",
  "edit_status.corner.join_off": "Vegg #{id} kan ikke kobles her: den ble stående, og hjørnet er åpent",
  "edit_status.corner.no_room": "Vegg #{id} ville kutte et innebygd element eller forsvinne: den ble stående, og hjørnet er åpent",
- "edit_status.corner.pinned_hosted": "Vegg #{id} har et låst element: den ble stående, og hjørnet er åpent"
+ "edit_status.corner.pinned_hosted": "Vegg #{id} har et låst element: den ble stående, og hjørnet er åpent",
+ "edit_status.corner.curved": "Vegg #{id} følger ikke med ved en buet vegg: den ble stående, og hjørnet er åpent",
+ "edit_status.corner.off_end": "Vegg #{id}: veggen den endte mot, når ikke lenger fram til den, og skjøten er åpen",
+ "cmd.edit.select_left": "Velg vegger med åpen skjøt",
+ "edit_status.opening.above_top": "Åpning #{id} rager over toppen av veggen sin",
+ "edit_status.corner.grouped": "Vegg #{id} hører til en gruppe: den ble stående, og hjørnet er åpent",
+ "edit_status.corner.grouped_beam": "Bjelke #{id} hører til en gruppe: den ble liggende og hviler ikke lenger på det som ble flyttet"
 }

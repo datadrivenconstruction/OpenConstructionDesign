@@ -62,7 +62,7 @@
  "req.example.6": "Floors||||Thickness|yes|unit||mm",
  "req.export": "I-export ang ulat…",
  "req.exported": "Na-save ang ulat",
- "req.failed": "Hindi tumakbo ang check.",
+ "req.failed": "Hindi tumakbo ang check. Subukan muli; kung umulit, iulat mula sa Tulong.",
  "req.fix": "Gumawa ng draft ng ayos ({n})",
  "req.fix_prompt": "{n} halaga ang hindi pumapasa sa mga kinakailangan ng impormasyon at may awtomatikong ayos. Patakbuhin ang check_requirements, mag-draft ng apply_fix para sa mga maaayos, at ilista ang iba para sa manwal na gawain. Mga elemento: {els}",
  "req.fix_tip": "Gumagawa ng draft ng awtomatikong ayos ang AI katulong; walang magbabago hangga't hindi mo ina-apply ang card",

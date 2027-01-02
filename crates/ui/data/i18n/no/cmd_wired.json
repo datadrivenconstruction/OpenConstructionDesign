@@ -85,6 +85,7 @@
  "wprof.err.outside": "Punktene må ligge mellom veggens start og slutt.",
  "wprof.err.few": "Omrisset trenger minst tre punkter som omslutter et areal.",
  "wprof.err.cross": "Omrisset krysser seg selv. Flytt et punkt slik at kantene ikke krysser.",
+ "wprof.err.curved": "Det kan ennå ikke skjæres en nisje i en buet vegg. Fjern nisjen fra omrisset eller la veggen være rett.",
  "wprof.err.model": "Profilen ble ikke brukt: {e}",
  "why.what": "Hva det er",
  "why.what.text": "{what}, nummer {id}.",

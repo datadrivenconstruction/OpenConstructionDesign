@@ -434,3 +434,26 @@ fn skins_take_units_and_build_from_json() {
         assert!(format!("{r:?}").contains(&format!("forms/{at}")), "{k}: {r:?}");
     }
 }
+
+#[test]
+fn points_repeated_in_place_are_removed_and_said() {
+    let p = prepare(&json!({"name": "Slab", "category": "generic", "unit": "mm", "params": [],
+        "forms": [{"name": "A", "extrude": {"poly": [[0, 0], [100, 0], [100, 0.0000001], [100, 50], [0, 50], [0, 0]]}, "z": [0, 10]}]}));
+    assert!(p.repairs.iter().any(|r| r == "2 outline points repeated in place removed"), "{:?} {:?}", p.repairs, p.problems_text());
+}
+
+fn untouched(form: J) {
+    let p = prepare(&json!({"name": "Sheet", "category": "generic", "unit": "mm", "params": [], "forms": [form]}));
+    assert!(!p.repairs.iter().any(|r| r.contains("repeated in place")), "{:?}", p.repairs);
+}
+
+#[test]
+fn an_open_run_keeps_its_closing_point() {
+    untouched(json!({"name": "A", "revolve": {"poly": [[100, 0], [200, 0], [200, 100], [100, 0]]}, "open": true}));
+}
+
+#[test]
+fn a_loft_section_keeps_a_point_repeated_to_match_the_other() {
+    untouched(json!({"name": "A", "loft": [
+        {"poly": [[0, 0], [100, 0], [100, 100], [0, 100]]}, {"poly": [[0, 0], [100, 0], [50, 80], [50, 80]]}], "z": [0, 200]}));
+}

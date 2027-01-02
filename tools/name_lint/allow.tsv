@@ -38,3 +38,7 @@ crates/app/src/web_files.rs	c857d09db23e6822e3600bc06ad8d58f92ed62bc8efd81c753f7
 tools/web/editor_test.py	7f871cbf905f6e0cd598b11609f33f609e60a61892ac6b37e80cf1de282ee367	Expected targets of the browser AI panel links: the real provider names and key pages
 tools/web/editor_test.py	c70eca6b0f88f44d81a41311647e50fda1ac454ec04ffd442b0eb4743a993131	Expected targets of the browser AI panel links: the real provider names and key pages
 tools/web/editor_test.py	c857d09db23e6822e3600bc06ad8d58f92ed62bc8efd81c753f77048662cb97d	Expected targets of the browser AI panel links: the real provider names and key pages
+crates/app/src/ai/mcp_clients.rs	c857d09db23e6822e3600bc06ad8d58f92ed62bc8efd81c753f77048662cb97d	names of the clients in the connect window
+crates/app/src/ai/mcp_clients.rs	a625159d18da57180b7215e56c4ca20cabf8bcd9b7030c8c460aeed7b5588c6c	names of the clients in the connect window
+crates/app/src/ai/mcp_clients.rs	7abdcc4cf6e07278efa7a9ff302ae6f08f8403ddab1c939ba9e3ca8657f35fd5	names of the clients in the connect window
+crates/app/src/ai/mcp_clients.rs	3ea125d0bff386e6754b3782b300016fc79a9cf8f8669c0a5c3db64467ddb681	names of the clients in the connect window

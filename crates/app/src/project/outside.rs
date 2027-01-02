@@ -7,7 +7,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use ddc_model::{Error, ProjectLock};
+use ddc_model::{Error, OpMark, ProjectLock};
 
 use super::{
     content_of, file_stamp, forget_kept, is_kept_version, keep_copy, keep_step, kept_dir,
@@ -27,6 +27,10 @@ struct Seen {
     stamp: Option<String>,
     kept: Vec<PathBuf>,
     refused: Option<io::Error>,
+    /// The merge that brought the target's version in; the new file must hold it.
+    merge: Option<OpMark>,
+    /// The save stopped because that merge was undone before the copy was taken.
+    undone: bool,
     /// The new file's own stamp: a rename does not change it.
     written: Option<String>,
 }
@@ -38,6 +42,11 @@ impl Outside {
         Self(Arc::new(Mutex::new(Seen { stamp, ..Seen::default() })))
     }
 
+    pub(crate) fn holding(self, merge: Option<OpMark>) -> Self {
+        self.with(|s| s.merge = merge);
+        self
+    }
+
     fn with<T>(&self, run: impl FnOnce(&mut Seen) -> T) -> T {
         run(&mut self.0.lock().unwrap_or_else(PoisonError::into_inner))
     }
@@ -46,6 +55,12 @@ impl Outside {
     /// be, the save stops with that version in place.
     pub(crate) fn before_rename(&self, tmp: &Path, target: &Path) -> Result<(), Error> {
         self.with(|s| {
+            if s.merge.map_or(Ok(true), |m| m.stands_in(tmp))? {
+                s.merge = None;
+            } else {
+                s.undone = true;
+                return Err(io::Error::from(io::ErrorKind::ResourceBusy).into());
+            }
             // it may change again while it is copied
             for _ in 0..3 {
                 let now = file_stamp(target);
@@ -85,13 +100,17 @@ impl Outside {
         self.with(|s| s.refused.take())
     }
 
+    pub(crate) fn undone(&self) -> bool {
+        self.with(|s| s.undone)
+    }
+
     pub(crate) fn written(&self) -> Option<String> {
         self.with(|s| s.written.clone())
     }
 }
 
 /// Copies the version `now` of `target` beside it, or into the program's data folder.
-pub(super) fn set_aside(target: &Path, now: &str) -> io::Result<PathBuf> {
+pub(crate) fn set_aside(target: &Path, now: &str) -> io::Result<PathBuf> {
     let stem = target.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned());
     let at = now.split(' ').next().unwrap_or_default();
     let beside = target.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));

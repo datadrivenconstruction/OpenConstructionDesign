@@ -5,7 +5,7 @@
  "phui.current": "Curentă",
  "phui.current_tip": "Faza elementelor noi",
  "phui.delete_tip": "Șterge: elementele trec în faza vecină",
- "phui.delete_last": "Ultima fază nu poate fi ștearsă",
+ "phui.delete_last": "Ultima fază nu poate fi ștearsă. Adăugați întâi altă fază.",
  "phui.new_hint": "Fază nouă",
  "phui.name_needed": "Introduceți un nume de fază",
  "phui.add": "Adaugă",

@@ -223,3 +223,22 @@ fn link_offset_fields_use_the_mark() {
         }
     }
 }
+
+#[test]
+fn feet_and_inch_texts_read_as_the_same_length_in_both_marks() {
+    let half = 66.5 * INCH;
+    for (text, want) in [
+        ("5'-6 1/2\"", half),
+        ("5' 6 1/2\"", half),
+        ("5' 6.5", half),
+        ("66\"", 66.0 * INCH),
+        ("66", 66.0 * INCH),
+        ("-5'-6 1/2\"", -half),
+    ] {
+        for mark in MARKS {
+            let text = if mark == DecimalMark::Comma { text.replace('.', ",") } else { text.to_string() };
+            let got = parse_typed_signed(&text, Units::Imperial, mark);
+            assert!(matches!(got, Ok(v) if near(v, want, 1e-9)), "{text}: {got:?}");
+        }
+    }
+}

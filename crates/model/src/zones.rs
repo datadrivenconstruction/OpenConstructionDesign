@@ -486,4 +486,29 @@ mod tests {
         m.undo().unwrap();
         assert_eq!(m.zone_kind(id).unwrap().as_deref(), Some("climate"));
     }
+
+    /// Both rooms are numbered 1: the copies take the next free numbers of the level, 2 and 3.
+    #[test]
+    fn a_copied_zone_numbers_its_rooms_and_stays_in_its_group() {
+        let (mut m, a, b) = model();
+        let id = m.add_zone(&zone("Z1", &[a, b])).unwrap();
+        let (group, _) = m.group_create("Flat", &[("zone", id), ("room", a), ("room", b)]).unwrap();
+        let made = m.copy_elements(&[crate::Target::Zone(id)], &[(0.0, 5.0)]).unwrap();
+        let crate::Target::Zone(copy) = made[0] else { panic!("a zone") };
+        let mut numbers: Vec<String> = m
+            .zone(copy)
+            .unwrap()
+            .rooms
+            .iter()
+            .map(|r| m.sql().query_row("SELECT number FROM room WHERE id=?1", [r], |q| q.get(0)).unwrap())
+            .collect();
+        numbers.sort();
+        assert_eq!(numbers, ["2", "3"]);
+        let copies = m.group_instances(group).unwrap();
+        assert_eq!(copies.len(), 2, "the copy belongs to the group");
+        assert_eq!(m.group_members(copies[1].id).unwrap().len(), 3);
+        m.undo().unwrap();
+        assert_eq!(rooms_total(&m), 2);
+        assert_eq!(m.group_instances(group).unwrap().len(), 1);
+    }
 }

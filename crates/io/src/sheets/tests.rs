@@ -545,7 +545,7 @@ fn sheet_model_dims_exact_and_no_label_overlap() {
         strs,
         [
             "+3.000", "1000", "1500", "2000", "2500", "4000", "4000", "4100", "6000", "6000",
-            "90.00°", "900"
+            "900", "90°"
         ]
     );
     // south overall: line 18 mm (first 10 + step 8) below the face y = 140 mm, text below it, centred
@@ -1017,6 +1017,64 @@ fn the_rows_of_chains_part_only_for_figures_that_need_it() {
 }
 
 #[test]
+fn a_typed_caret_of_a_sheet_reaches_dwg_and_dxf() {
+    const TYPED: &str = "a^ b ^M ^I ^J ^^";
+    let mut s = a3_gost(&plan());
+    for layer in [TAGS, DIMS] {
+        s.marks.push((None, Mark::Text { pos: [30.0, 30.0], h: 3.5, rot: 0.0, s: TYPED.into(), rgb: None, layer }));
+    }
+    let dwg = crate::dwg::read_bytes(&super::to_dwg(&[("1", "Plan", &s)]).unwrap().0).unwrap();
+    let dxf = crate::dxf::read_str(&crate::dxf::write_string(&s.to_dxf())).unwrap();
+    for (kind, d) in [("dwg", dwg), ("dxf", dxf)] {
+        let paper = d.blocks.iter().filter(|b| b.name.eq_ignore_ascii_case("*Paper_Space")).flat_map(|b| &b.entities);
+        let got: Vec<String> = paper
+            .filter_map(|e| match e {
+                crate::dxf::Entity::Text(t) if t.text.contains('^') => Some(crate::dxf::text_plain(&t.text)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(got, [TYPED, TYPED], "{kind}");
+    }
+}
+
+#[test]
+fn a_dashed_line_of_a_later_sheet_stays_dashed_in_dwg() {
+    let cover = a3_gost(&plan());
+    let mut second = a3_gost(&plan());
+    // 1.75 mm dashes with 0.75 mm gaps: a pattern the first sheet does not have
+    for k in 0..4 {
+        let x = 20.0 + 2.5 * k as f64;
+        second.marks.push((
+            None,
+            Mark::Line { pts: vec![[x, 20.0], [x + 1.75, 20.0]], closed: false, weight: 0.25, rgb: None, layer: TAGS },
+        ));
+    }
+    let name = "OCD_1p75_0p75";
+    let (bytes, rep, _) = super::to_dwg(&[("1", "Cover", &cover), ("2", "Plan", &second)]).unwrap();
+    assert!(!rep.approximated.contains_key("unknown linetype replaced by ByLayer"), "{:?}", rep.approximated);
+    let doc = crate::dwg::read_bytes(&bytes).unwrap();
+    let t = doc.ltypes.iter().find(|t| t.name == name).expect("the line type is in the file");
+    assert!((t.pattern[0] - 1.75).abs() < 1e-6 && (t.pattern[1] + 0.75).abs() < 1e-6, "{:?}", t.pattern);
+    let dashed = doc.blocks.iter().filter(|b| b.name.eq_ignore_ascii_case("*Paper_Space0")).flat_map(|b| &b.entities);
+    let dashed = dashed.filter(|e| matches!(e, crate::dxf::Entity::Line(l) if l.common.linetype.as_deref() == Some(name)));
+    assert_eq!(dashed.count(), 1);
+}
+
+#[test]
+fn a_sheet_in_feet_goes_to_dwg_in_metres_and_says_so() {
+    let s = sheet(&plan(), "iso", 48.0, BTreeMap::new(), LengthUnits::Imperial);
+    let doc = crate::dwg::read_bytes(&super::to_dwg(&[("1", "Plan", &s)]).unwrap().0).unwrap();
+    assert_eq!(doc.insunits(), 6);
+    let xs = doc.entities.iter().filter_map(|e| match e {
+        crate::dxf::Entity::LwPolyline(p) if p.common.layer == "Cut" => Some(p.vertices.iter().map(|v| v.x)),
+        _ => None,
+    });
+    let (lo, hi) = xs.flatten().fold((f64::MAX, f64::MIN), |(l, h), x| (l.min(x), h.max(x)));
+    // the walls are 6 m by their outer faces
+    assert!(lo.abs() < 1e-9 && (hi - 6.0).abs() < 1e-9, "{lo} {hi}");
+}
+
+#[test]
 fn a_dwg_goes_on_the_layers_of_the_office() {
     let s = a3_gost(&plan());
     let list = [("1", "Plan", &s)];
@@ -1068,7 +1126,7 @@ fn a_layer_table_lives_in_the_project_and_refuses_faults() {
     assert_eq!(dwg_layers(&m).unwrap().as_ref(), Some(&t));
     m.undo().unwrap();
     assert_eq!(dwg_layers(&m).unwrap(), None);
-    for text in ["{}", "[", r#"{"format":"ocd.dwg_layers","version":2,"rows":[]}"#, r#"{"format":"ocd.dwg_layers","version":1,"rows":[{"part":"x","name":"y"}]}"#] {
+    for text in ["{}", "[", r#"{"format":"ocd.dwg_layers","version":3,"rows":[]}"#, r#"{"format":"ocd.dwg_layers","version":1,"rows":[{"part":"x","name":"y"}]}"#, r#"{"format":"ocd.dwg_layers","version":2,"rows":[],"categories":[{"category":"door","part":"cut","name":"y"}]}"#] {
         assert!(LayerTable::from_text(text).is_err(), "{text}");
     }
 }
@@ -1148,6 +1206,29 @@ fn the_frame_of_a_callout_stops_at_a_text() {
         _ => false,
     });
     assert!(!over && s.marks.len() > from + 10);
+}
+
+/// Texts at all eight places next to the corners of a frame: its bubble goes further off.
+#[test]
+fn the_bubble_of_a_callout_goes_to_a_free_place() {
+    let mut s = a3_gost(&plan());
+    s.marks.clear();
+    let (sc, mc, k) = s.transforms[0];
+    let at = |p: [f64; 2]| [mc[0] + (p[0] - sc[0]) * k, mc[1] + (p[1] - sc[1]) * k];
+    let (a, b) = ([150.0, 130.0], [250.0, 180.0]);
+    for x in [a[0] - 6.0, a[0] + 4.0, b[0] - 6.0, b[0] + 4.0] {
+        for y in [a[1] - 6.0, a[1] + 4.0, b[1] - 6.0, b[1] + 4.0] {
+            s.marks.push((Some(0), Mark::Text { pos: [x, y], h: 2.5, rot: 0.0, s: "1".into(), rgb: None, layer: TAGS }));
+        }
+    }
+    let texts: Vec<[f64; 4]> = s.marks.iter().map(|(_, m)| dset::mark_box(m)).collect();
+    let view = ddc_model::ViewRef::Plan { level: 1, cut: 1.2 };
+    let on = ddc_model::ViewportDef { sheet: 1, view, scale: 50.0, center: (0.0, 0.0), crop: None, title: String::new() };
+    let (p, q) = (at(a), at(b));
+    let part = Callout { view, crop: [p[0], p[1], q[0], q[1]], detail: "1".into(), sheet: 2, viewport: 7, sheet_number: "A-2".into() };
+    dset_callout::draw(&mut s, 0, 1, &on, &[1], &[part], [0.0, 0.0, 420.0, 297.0]);
+    let r = s.links.last().unwrap().rect;
+    assert!(texts.iter().all(|t| t[2] <= r[0] || r[0] + r[2] <= t[0] || t[3] <= r[1] || r[1] + r[3] <= t[1]), "{r:?}");
 }
 
 /// A partition of 100 mm cut by a plan and by a section, with an edge seen behind it: on the sheet
@@ -1329,4 +1410,241 @@ fn a_room_too_small_for_its_name_has_a_leader() {
     let at = [sc[0] + (2.95 - mc[0]) / k, sc[1] + (2.0 - mc[1]) / k];
     let tied = |m: &Mark| matches!(m, Mark::Line { pts, layer: TAGS, .. } if pts.len() == 2 && (pts[0][0] - at[0]).hypot(pts[0][1] - at[1]) < 1e-6);
     assert!(s.marks.iter().any(|(_, m)| tied(m)), "no leader");
+}
+
+/// A tag placed by hand is printed where it was put, and a tag drawn before it makes room.
+#[test]
+fn a_tag_keeps_off_the_tag_placed_by_hand_that_is_drawn_after_it() {
+    let (mut v, _) = plan_model();
+    v.prims.retain(|p| !matches!(p, ViewPrim::Dim { .. }));
+    let head = (1.45, 0.9);
+    for (id, mark, hand) in [(4, "D4", false), (5, "D5", true)] {
+        let spec = ddc_model::TagSpec { level: 1, host: ddc_model::TagHost::Opening(id), offset: (0.0, 0.8), leader: false };
+        let text = ddc_model::TagText { mark: mark.into(), ..Default::default() };
+        let tag = ddc_model::Tag { id, spec, cat: TagCat::Door, anchor: (1.45, 0.1), head, text, hand, elbow: None, orient: Default::default(), angle: 0.0 };
+        v.prims.push(ViewPrim::Tag { tag });
+    }
+    let s = plan_at(&v, 50.0);
+    let frames: Vec<[f64; 4]> = s
+        .marks
+        .iter()
+        .filter_map(|(_, m)| match m {
+            Mark::Line { pts, closed: true, layer: TAGS, .. } if pts.len() == 4 => {
+                Some(pts.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, p| {
+                    [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])]
+                }))
+            }
+            _ => None,
+        })
+        .collect();
+    let [a, b] = frames[..] else { panic!("{frames:?}") };
+    let (sc, mc, k) = s.transforms[0];
+    let at = [sc[0] + (head.0 - mc[0]) / k, sc[1] + (head.1 - mc[1]) / k];
+    assert!(((b[0] + b[2]) / 2.0 - at[0]).abs() < 1e-6 && ((b[1] + b[3]) / 2.0 - at[1]).abs() < 1e-6, "moved from {at:?} to {b:?}");
+    assert!(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], "{a:?} over {b:?}");
+}
+
+
+/// Row of a category in `LayerTable::cats`.
+fn cat_row(cat: &str, cut: bool) -> usize {
+    (0..).map_while(super::layer_cat).position(|c| c == (cat, cut)).unwrap()
+}
+
+/// The room of [`plan_model`] on a sheet at 1:50.
+fn house_on_a_sheet() -> (Model, Vec<(i64, ddc_model::SheetDef)>) {
+    let mut m = plan_model().1;
+    let level = m.level_list().unwrap()[0].0;
+    let id = m.add_sheet(&ddc_model::SheetDef::new("1", "Plan")).unwrap();
+    let view = ddc_model::ViewRef::Plan { level, cut: ddc_model::DEFAULT_CUT };
+    m.add_viewport(&ddc_model::ViewportDef { sheet: id, view, scale: 50.0, center: (170.0, 170.0), crop: None, title: String::new() }).unwrap();
+    let sheets = vec![(id, m.sheet(id).unwrap())];
+    (m, sheets)
+}
+
+/// Layers of the lines, polylines and arcs of a DWG, with how many are on each.
+fn used_layers(bytes: &[u8]) -> BTreeMap<String, usize> {
+    let doc = crate::dwg::read_bytes(bytes).unwrap();
+    let mut out = BTreeMap::new();
+    for e in doc.blocks.iter().flat_map(|b| &b.entities) {
+        let layer = match e {
+            crate::dxf::Entity::Line(x) => &x.common.layer,
+            crate::dxf::Entity::LwPolyline(x) => &x.common.layer,
+            crate::dxf::Entity::Arc(x) => &x.common.layer,
+            _ => continue,
+        };
+        *out.entry(layer.clone()).or_insert(0) += 1;
+    }
+    out
+}
+
+/// 3.06 m in 17 risers of 0.18 leave no room for a tread of 0.3, and the ramp has its top under its
+/// base: two outlines of four sides and a cross, twelve dashed lines, on a layer of their own.
+#[test]
+fn what_cannot_be_built_is_a_dashed_cross_on_its_own_layer_of_a_sheet_and_its_files() {
+    let mut m = Model::open(":memory:").unwrap();
+    let [a, b, c] = [("L1", 0.0), ("L2", 2.9), ("L3", 0.5)].map(|l| m.add_level(l.0, l.1).unwrap());
+    let s = ddc_model::StairSpec { tread: Some(0.3), ..ddc_model::StairSpec::straight(a, b, (0.0, 0.0), 0.0) };
+    m.add_stair(&s).unwrap();
+    m.add_ramp(&ddc_model::RampSpec::new(a, Some(c), vec![(0.0, 5.0), (6.0, 5.0)])).unwrap();
+    let id = m.add_sheet(&ddc_model::SheetDef::new("1", "Plan")).unwrap();
+    let view = ddc_model::ViewRef::Plan { level: a, cut: ddc_model::DEFAULT_CUT };
+    m.add_viewport(&ddc_model::ViewportDef { sheet: id, view, scale: 50.0, center: (170.0, 170.0), crop: None, title: String::new() }).unwrap();
+    let draw = |m: &Model| {
+        let text = |k: &str| k.to_string();
+        let ctx = Ctx { units: Default::default(), schedules: &|_| None, index: None, paper: None, text: &text, refs: None };
+        print_composed(m, id, &ctx).unwrap().drawing
+    };
+    let on = |d: &SheetDrawing, l: usize| d.marks.iter().filter(|(_, k)| matches!(k, Mark::Line { layer, .. } if *layer == l)).count();
+    let built = draw(&m);
+    assert!(on(&built, UNBUILT) == 0 && on(&built, PROJ) > 0);
+    // the files list the layer only where something is on it, on a later sheet as well
+    let pdf_has = |d: &SheetDrawing| d.to_pdf_sheet().layers.iter().any(|l| l.name == "Unbuilt");
+    let dwg_has = |s: &[(&str, &str, &SheetDrawing)]| {
+        let (bytes, ..) = to_dwg_on(s, None).unwrap();
+        crate::dwg::read_bytes(&bytes).unwrap().layers.iter().any(|l| l.name == "Unbuilt")
+    };
+    assert!(!pdf_has(&built) && !dwg_has(&[("1", "Plan", &built)]));
+    assert_eq!(built.to_pdf_sheet().layers.len(), LAYERS.len() - 1);
+    m.update_level(b, "L2", 3.06).unwrap();
+    m.update_level(c, "L3", -1.0).unwrap();
+    let d = draw(&m);
+    assert!(pdf_has(&d) && dwg_has(&[("1", "Plan", &d)]));
+    assert!(dwg_has(&[("1", "Plan", &built), ("2", "Plan", &d)]));
+    assert_eq!((on(&d, PROJ), on(&d, BEYOND)), (0, 0), "nothing of them is drawn as built");
+    let runs = super::draw_std::dash_runs(&d.marks);
+    let own = |r: &&DashRun| matches!(d.marks[r.start].1, Mark::Line { layer: UNBUILT, .. });
+    let ends = |r: &DashRun| match (&d.marks[r.start].1, &d.marks[r.end - 1].1) {
+        (Mark::Line { pts: a, .. }, Mark::Line { pts: b, .. }) => (a.first().copied(), b.last().copied()),
+        _ => (None, None),
+    };
+    assert_eq!(runs.iter().filter(own).count(), 12, "{:?}", runs.iter().filter(own).map(ends).collect::<Vec<_>>());
+    let back = crate::dxf::read_str(&crate::dxf::write_string(&d.to_dxf())).unwrap();
+    let dashed = |v: &mut dyn Iterator<Item = &crate::dxf::Entity>| {
+        v.filter(|e| {
+            let k = match e {
+                crate::dxf::Entity::Line(x) => &x.common,
+                crate::dxf::Entity::LwPolyline(x) => &x.common,
+                _ => return false,
+            };
+            k.layer == "Unbuilt" && k.linetype.as_ref().is_some_and(|t| t.starts_with("OCD_"))
+        })
+        .count()
+    };
+    // the file of one sheet holds its view twice, on the paper and in model space
+    let paper = back.blocks.iter().filter(|b| b.name.eq_ignore_ascii_case("*Paper_Space")).flat_map(|b| &b.entities);
+    assert_eq!((dashed(&mut back.entities.iter()), dashed(&mut { paper })), (12, 12));
+    let sheets = vec![(id, m.sheet(id).unwrap())];
+    let dwg = used_layers(&model_to_dwg(&m, sheets).unwrap().bytes);
+    assert!(dwg.contains_key("Unbuilt") && !dwg.contains_key("Projection"), "{dwg:?}");
+    // a table written without this part, as before, still loads
+    let t = LayerTable::default();
+    assert!(!t.to_text().contains("Unbuilt") && LayerTable::from_text(&t.to_text()).unwrap() == t);
+    // changed, it is kept beside the rows an earlier version reads
+    let mut t = t;
+    t.rows[UNBUILT].color = 1;
+    let v: serde_json::Value = serde_json::from_str(&t.to_text()).unwrap();
+    let rows = v["rows"].as_array().unwrap();
+    assert!(rows.len() == UNBUILT && rows.iter().all(|r| r["part"] != "Unbuilt"), "{v}");
+    assert_eq!(LayerTable::from_text(&t.to_text()).unwrap(), t);
+}
+
+#[test]
+fn a_category_goes_on_its_own_dwg_layer_cut_and_in_view_apart() {
+    let (mut m, sheets) = house_on_a_sheet();
+    let plain = model_to_dwg(&m, sheets.clone()).unwrap();
+    let before = used_layers(&plain.bytes);
+    let mut t = LayerTable::default();
+    t.cats[cat_row("wall", true)] = LayerRow { name: "Shell".into(), color: 1, weight: 0.7 };
+    t.cats[cat_row("door", false)] = LayerRow { name: "Leaves".into(), color: 3, weight: 0.0 };
+    save_dwg_layers(&mut m, &t).unwrap();
+    let sorted = model_to_dwg(&m, sheets.clone()).unwrap();
+    let after = used_layers(&sorted.bytes);
+    assert_eq!(after.get("Shell"), before.get("Cut"), "{before:?} {after:?}");
+    assert!(after["Shell"] > 0 && !after.contains_key("Cut"));
+    // windows have no layer of their own and stay with the drawing part
+    assert!(after["Leaves"] > 0 && after["Openings"] > 0);
+    assert_eq!(after["Leaves"] + after["Openings"], before["Openings"]);
+    assert!(after.keys().all(|k| !k.contains('@')), "{after:?}");
+    let doc = crate::dwg::read_bytes(&sorted.bytes).unwrap();
+    let shell = doc.layers.iter().find(|l| l.name == "Shell").unwrap();
+    assert_eq!(shell.color, 1);
+    assert!(shell.extra.iter().any(|p| p.code == 370 && p.value.trim() == "70"), "{:?}", shell.extra);
+    // without the table the file is the one from before
+    m.undo().unwrap();
+    assert_eq!(model_to_dwg(&m, sheets).unwrap().bytes, plain.bytes);
+}
+
+#[test]
+fn categories_change_neither_the_drawing_nor_a_print() {
+    let (m, sheets) = house_on_a_sheet();
+    let draw = || {
+        let text = |k: &str| k.to_string();
+        let ctx = Ctx { units: Default::default(), schedules: &|_| None, index: None, paper: None, text: &text, refs: None };
+        print_composed(&m, sheets[0].0, &ctx).unwrap().drawing
+    };
+    let plain = draw();
+    let mut sorted = super::dwg_layers::by_category(true, draw);
+    assert_ne!(sorted.marks, plain.marks);
+    for (_, k) in &mut sorted.marks {
+        let (Mark::Line { layer, .. } | Mark::Text { layer, .. } | Mark::Arc { layer, .. } | Mark::Fill { layer, .. }) = k;
+        *layer = super::dwg_layers::part_of(*layer);
+    }
+    assert_eq!(sorted.marks, plain.marks, "the same marks in the same order");
+    assert_eq!(draw().marks, plain.marks, "sorting ends with its call");
+}
+
+#[test]
+fn ready_layer_tables_are_sound_and_travel_as_files() {
+    for (k, _) in LAYER_CATS {
+        assert!(ddc_model::GFX_CATEGORIES.iter().any(|c| c.0 == k), "{k}");
+    }
+    let rows = (0..).map_while(super::layer_cat).count();
+    assert_eq!(LayerTable::default().cats.len(), rows);
+    for t in [LayerTable::by_category(), LayerTable::by_weight()] {
+        assert!(t.issues().is_empty(), "{:?}", t.issues());
+        assert_eq!((t.rows.len(), t.cats.len()), (LAYERS.len(), rows));
+        assert_eq!(LayerTable::from_text(&t.to_text()).unwrap(), t);
+    }
+    assert!(LayerTable::by_category().to_text().contains("\"version\": 2"));
+    assert!(LayerTable::by_weight().to_text().contains("\"version\": 1"), "older programs read it");
+    // a colour without a layer, and one layer with two colours
+    let mut t = LayerTable::default();
+    let (wall, slab) = (cat_row("wall", true), cat_row("slab", true));
+    t.cats[wall].color = 5;
+    assert_eq!(t.issues(), [LayerIssue::Name(LAYERS.len() + wall)]);
+    t.cats[wall].name = "cut".into();
+    assert_eq!(t.issues(), [LayerIssue::Same(LAYERS.len() + wall, CUT)]);
+    t.cats[wall].name = "Solid".into();
+    t.cats[slab] = LayerRow { name: "SOLID".into(), color: 6, weight: 0.0 };
+    assert_eq!(t.issues(), [LayerIssue::Same(LAYERS.len() + slab, LAYERS.len() + wall)]);
+}
+
+#[test]
+fn the_dwg_export_names_the_links_it_leaves_out() {
+    let (mut m, sheets) = house_on_a_sheet();
+    assert!(!model_to_dwg(&m, sheets.clone()).unwrap().notes.iter().any(|n| n.contains("Linked")));
+    m.add_link("dir/Frame.ifc", "", Default::default()).unwrap();
+    let hidden = m.add_link("dir/Pipes.ifc", "", Default::default()).unwrap();
+    m.update_link(hidden, Default::default(), false).unwrap();
+    let notes = model_to_dwg(&m, sheets).unwrap().notes;
+    assert!(notes[0].contains("Linked") && notes[0].contains("Frame") && !notes[0].contains("Pipes"), "{notes:?}");
+}
+
+#[test]
+fn a_line_type_or_style_of_another_sheet_is_added_once_whatever_its_case() {
+    let line = |n: &str| dxf::LineType { name: n.into(), description: String::new(), flags: 0, pattern_length: 0.0, pattern: vec![], extra: vec![] };
+    let style = |n: &str| dxf::TextStyle {
+        name: n.into(),
+        flags: 0,
+        height: 0.0,
+        width_factor: 1.0,
+        oblique: 0.0,
+        font: String::new(),
+        big_font: String::new(),
+        extra: vec![],
+    };
+    let mut doc = dxf::DxfDocument { ltypes: vec![line("Dashed")], styles: vec![style("Notes")], ..Default::default() };
+    take_missing(&mut doc, vec![line("DASHED"), line("Dot")], vec![style("NOTES"), style("Title")]);
+    assert_eq!(doc.ltypes.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["Dashed", "Dot"]);
+    assert_eq!(doc.styles.iter().map(|x| x.name.as_str()).collect::<Vec<_>>(), ["Notes", "Title"]);
 }

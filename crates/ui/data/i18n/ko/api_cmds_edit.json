@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "표시 단위 설정: 미터법 또는 야드파운드법(피트-인치)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
+ "api.cmd.list_hidden": "뷰에서 직접 숨긴 항목 나열",
+ "api.cmd.set_view_hidden": "한 뷰에서 요소를 숨기거나 다시 표시",
  "api.cmd.set_view_visibility": "뷰에서 범주 표시 또는 숨기기",
  "api.cmd.set_view_crop": "뷰의 자르기 영역 설정 또는 해제",
  "api.cmd.save_view3d": "카메라, 스타일, 단면 상자를 포함한 이름 있는 3D 뷰를 저장하거나 삭제",
@@ -82,5 +84,7 @@
  "api.cmd.reinforce_members": "모든 콘크리트 부재의 배근",
  "api.cmd.size_foundations": "하중과 지반에 따른 기둥 및 벽 아래 기초",
  "api.cmd.size_members": "경간과 하중에 따른 기둥 및 보 단면",
- "api.cmd.verify_values": "AI 어시스턴트가 입력한 값을 확인됨으로 표시"
+ "api.cmd.verify_values": "AI 어시스턴트가 입력한 값을 확인됨으로 표시",
+ "api.cmd.list_unused": "미사용 항목 정리: 벽 유형, 바닥 유형, 단면 유형, 구성요소 유형, 패밀리, 재질",
+ "api.cmd.purge_unused": "미사용 항목 정리"
 }

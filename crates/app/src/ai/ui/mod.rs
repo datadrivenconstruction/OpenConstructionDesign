@@ -11,6 +11,7 @@ pub mod asks;
 mod edit_words;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod edit_words_tests;
+use crate::fault::Said as _;
 pub use edit_words::{draw as edit_words_ui, open as edit_words_open};
 pub mod attach_ui;
 pub mod audit_ui;
@@ -367,6 +368,7 @@ pub enum Action {
     AttachPreview(Option<u32>),
     /// Place an attached drawing as an underlay on the current level.
     AttachUnderlay(u32),
+    AttachImport(u32),
     /// Read the file as a floor plan.
     AttachReadPlan(u32),
     /// The person confirmed the project requirements card.
@@ -441,6 +443,8 @@ pub enum Action {
     NewIssue(Box<crate::issues_ui::Draft>),
     /// The guard is fixed when a provider is built: policy changes need a new session.
     RestartSession,
+    /// Whether the assistant and agents may change this kind; open drafts are checked again.
+    Access(crate::ai::access::Kind, bool),
     ProfilesSaved(Vec<Profile>, usize),
     ClosePanel,
     /// Collapse the pinned panel to its strip.
@@ -630,8 +634,12 @@ pub struct PanelUi {
     pub limit: Option<&'static str>,
     /// The last turn was not sent: the project's money limit left no room for it.
     cost_stop: Option<crate::ai::cost_guard::Stop>,
+    /// The turn ran a tool a resend would run again.
+    ran_command: bool,
     /// A turn stopped by a limit left a plan that is not whole.
     pub plan_cut: bool,
+    /// The limit that cut it; it stays when the turn that goes on is stopped or fails.
+    pub cut_at: Option<&'static str>,
     /// The person accepted that incomplete plan as it is.
     pub plan_cut_ok: bool,
     /// The draft kept on disk for this project (`draft_keep`), offered back after a reopen.
@@ -755,6 +763,8 @@ pub struct PanelUi {
     pub modes: modes::Modes,
     /// The card and the op top of an Apply whose write runs on a worker.
     applying: Option<(Option<Arc<crate::ai::plan::PlanView>>, i64, ddc_model::Elevations)>,
+    /// The Apply asked for last came from the ask level, not from the person's press.
+    applies_alone: bool,
     /// Plans of this many changed rows and more are written on a worker (`None`: one part).
     apply_away_from: Option<usize>,
     /// The card's files as the person ticked them, and the card's own they started from.
@@ -1190,6 +1200,14 @@ impl PanelUi {
         stopped
     }
 
+    /// Whether the plan lacks parts after a turn. A stop of the turn that went on leaves it as
+    /// incomplete as it was.
+    fn note_cut(&mut self, stopped: bool) {
+        self.plan_cut = self.limit.is_some() || (self.plan_cut && stopped);
+        self.cut_at = self.limit.or(self.cut_at);
+        self.plan_cut_ok = false;
+    }
+
     fn drain(&mut self) {
         if let Some(b) = self.balance_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.estimate = b;
@@ -1200,6 +1218,9 @@ impl PanelUi {
         let now = web_time::Instant::now();
         for e in events {
             use stream_status::{push, Ev};
+            if let UiEvent::Tool { name, ok: Some(true), .. } = &e {
+                self.ran_command |= retry::changes_something(name);
+            }
             match &e {
                 UiEvent::Text(t) if t.is_empty() => push(&mut self.stream, Ev::Heartbeat(now)),
                 UiEvent::Text(t) => {
@@ -1300,8 +1321,7 @@ impl PanelUi {
                     self.close_steps(None);
                     self.journal.end = Some(logic::journal_end(&end));
                     self.limit = logic::turn_end_limit(&end);
-                    self.plan_cut = self.limit.is_some();
-                    self.plan_cut_ok = false;
+                    self.note_cut(matches!(end, TurnEnd::Cancelled));
                     if matches!(end, TurnEnd::Cancelled) {
                         self.auto_from = None;
                         self.log.push(Entry::Note("ai.state.cancelled"));
@@ -1509,7 +1529,7 @@ impl PanelUi {
             }
             Gate::BadAddress(e) => {
                 self.pending = None;
-                self.error = Some(AiError::Provider(format!("request blocked: {e}")));
+                self.error = Some(AiError::Provider(format!("request blocked: {e}", e = e.in_words())));
                 return;
             }
             Gate::Ready { host } => host,
@@ -1581,8 +1601,12 @@ impl PanelUi {
             self.log.push(Entry::Note("ai.quick.note_current"));
         }
         let scope = self.scope.clone();
+        let families = crate::family_editor::ai_draft::open_texts(&app.ed);
+        self.checks.ids.follow(app.ed.project_id());
+        let ids_kept = self.checks.ids.kept();
         let r = with_session(|s| {
             s.as_mut().map(|u| {
+                u.set_open_families(families);
                 u.set_scope(scope);
                 u.set_attachments(files, facts);
                 u.set_point(point);
@@ -1590,6 +1614,7 @@ impl PanelUi {
                 u.set_plan_file(plan_file);
                 u.set_limits(connect::turn_limits(&app.ed.model), connect::reach_of(&app.ed.model));
                 u.set_ask_level(crate::ai::ask_level::resolve(self.ask_user, &app.ed.model));
+                u.set_ids_kept(ids_kept);
                 u.send_turn(&app.ed, text, view, mode)
             })
         });
@@ -1625,6 +1650,7 @@ impl PanelUi {
         self.error = None;
         self.cost_stop = None;
         self.limit = None;
+        self.ran_command = false;
         self.plan_cut = false;
         self.plan_cut_ok = false;
         self.auto_runs = 0;
@@ -1684,7 +1710,7 @@ impl PanelUi {
         let kind = self.error.as_ref().map(retry::auto_kind);
         let after = self.error.as_ref().and_then(|e| logic::error_detail(e).retry_after_s);
         let now = ctx.input(|i| i.time);
-        if self.retry.step(kind, after, has_draft, now) == retry::Step::Fire {
+        if self.retry.step(kind, after, has_draft || self.ran_command, now) == retry::Step::Fire {
             self.resend(app);
         }
         if self.retry.remaining(now).is_some() {
@@ -1710,7 +1736,7 @@ impl PanelUi {
             (None, None) => Ok(()),
         };
         if let Err(e) = r {
-            self.error = Some(AiError::Internal(format!("ask level: {e}")));
+            self.error = Some(AiError::Internal(format!("ask level: {e}", e = e.in_words())));
         }
     }
 
@@ -1768,7 +1794,7 @@ impl PanelUi {
         let meta = dk::Meta {
             items: p.items.iter().filter(|i| i.checked).count(),
             elements: p.diff.len(),
-            stopped: self.limit.filter(|_| self.plan_cut).map(str::to_string),
+            stopped: self.limit.or(self.cut_at).filter(|_| self.plan_cut).map(str::to_string),
             request: self.log.iter().rev().find_map(|e| match e {
                 Entry::User(t) => Some(t.lines().next().unwrap_or_default().chars().take(200).collect()),
                 _ => None,
@@ -1820,16 +1846,22 @@ impl PanelUi {
             }
             // applied before the words field can see the plan: the limit is done with all the same
             self.scope_had_plan = self.scope.is_some();
-            self.apply(app);
+            self.apply_as(app, true);
         }
     }
 
-    /// The person's Apply: the write runs on a worker while the window shows its progress
-    /// (`apply_job`), the rest when the model is back ([`applied`]).
+    /// The person's Apply.
     fn apply(&mut self, app: &mut EditorApp) {
+        self.apply_as(app, false);
+    }
+
+    /// An Apply, `alone` without the person's press: the write runs on a worker while the window shows its progress
+    /// (`apply_job`), the rest when the model is back ([`applied`]).
+    fn apply_as(&mut self, app: &mut EditorApp, alone: bool) {
         if crate::ai::apply_job::busy() {
             return;
         }
+        self.applies_alone = alone;
         // a key or a command reaches here past the disabled button: the card says why
         if self.cut_holds() {
             self.open = true;
@@ -1853,6 +1885,10 @@ impl PanelUi {
         }
         let before_seq = app.ed.model.op_top().unwrap_or(0);
         let begun = with_session(|s| s.as_mut().map(|u| u.apply_rev_begin(&mut app.ed, rev)));
+        let begun = match begun {
+            Some(Ok(job)) if self.applies_alone => Some(job.alone(&app.ed.model)),
+            b => b,
+        };
         let job = match begun {
             Some(Ok(job)) => job,
             Some(Err(e)) => return self.applied_with(app, plan, before_seq, Some(Err(e))),
@@ -1899,6 +1935,7 @@ impl PanelUi {
         match r {
             Some(Ok(op_seq)) => {
                 self.kept_end = Some(true);
+                crate::family_editor::ai_draft::mark_loaded(&app.ed);
                 point_marks::with(|k| {
                     if let Some(m) = k.latest_open() {
                         let row = app.ed.model.ai_option_head().unwrap_or((op_seq, 0));
@@ -2173,11 +2210,16 @@ impl PanelUi {
                 }
             }
             Action::ReqConfirm => self.attach.req.confirmed = true,
+            Action::AttachImport(id) => {
+                if let Some(path) = self.attach.get(id).and_then(|a| attach_ui::to_import(a).map(std::path::Path::to_path_buf)) {
+                    let _ = crate::open::request(app, vec![path], crate::open::decide::Door::Import);
+                }
+            }
             Action::AttachUnderlay(id) => {
                 if let Some(path) = self.attach.get(id).and_then(|a| a.path.clone()) {
                     let level = crate::shell::drawing_win::LevelPick::Existing(app.ed.level);
-                    let ratio = self.attach.get(id).and_then(|a| a.ex.scale.as_ref()).map_or(100.0, |s| s.ratio);
-                    crate::open::build::start_underlay(app, vec![(path, level)], None, ratio);
+                    let ratio = super::plan_read::button_ratio(self.attach.get(id).and_then(|a| a.ex.scale.as_ref()));
+                    crate::open::build::start_underlay(app, vec![(path, level)], None, ratio, 0);
                 }
             }
             Action::Review => {
@@ -2410,7 +2452,7 @@ impl PanelUi {
                             }
                             self.dispatch(app);
                         }
-                        Err(e) => self.error = Some(AiError::Internal(e.to_string())),
+                        Err(e) => self.error = Some(AiError::Internal(e.in_words())),
                     }
                 }
             }
@@ -2557,7 +2599,7 @@ impl PanelUi {
                     }));
                     match app.ed.run_op(save) {
                         Ok(()) => *saved = true,
-                        Err(e) => self.error = Some(AiError::Internal(e.to_string())),
+                        Err(e) => self.error = Some(AiError::Internal(e.in_words())),
                     }
                 }
             }
@@ -2573,7 +2615,7 @@ impl PanelUi {
                     }));
                     match app.ed.run_op(f) {
                         Ok(()) => *saved = Some(n.load(Ordering::Relaxed)),
-                        Err(e) => self.error = Some(AiError::Internal(e.to_string())),
+                        Err(e) => self.error = Some(AiError::Internal(e.in_words())),
                     }
                 }
             }
@@ -2589,6 +2631,15 @@ impl PanelUi {
             Action::RestartSession => {
                 self.end_session();
                 self.sync_pictures(app);
+            }
+            Action::Access(k, on) => {
+                let m = &app.ed.model;
+                // from the file, not from the drawn copy
+                let saved = crate::ai::access::Access::of(m).and_then(|a| a.with(k, on).save(m));
+                if let Err(e) = saved {
+                    self.error = Some(AiError::Internal(e.in_words()));
+                }
+                with_session(|s| s.as_mut().map(|u| u.recheck_drafts()));
             }
             Action::ProfilesSaved(list, sel) => {
                 self.profiles = list;
@@ -2665,7 +2716,11 @@ impl PanelUi {
             }
             Action::McpConfirm(on) => set_mcp_policy(app, on),
             Action::McpRevoke => h_revoke(app),
-            Action::UndoAudit(seq) => undo_audit(app, &mut self.audit, seq),
+            Action::UndoAudit(seq) => {
+                if undo_audit(app, &mut self.audit, seq) {
+                    self.audit_ui.confirm = audit_ui::ask(app, seq);
+                }
+            }
             Action::RevertAudit(seq) => {
                 if self.audit_ui.take_confirmed(seq) {
                     revert_audit(app, &mut self.audit, seq);
@@ -2680,7 +2735,7 @@ impl PanelUi {
             Action::FirstHouse => crate::help::first_house(),
             Action::SetDepth(s) => {
                 if let Err(e) = crate::depth_ui::apply(&mut app.ed, s) {
-                    app.ed.status = Some(e.to_string());
+                    app.ed.status = Some(crate::said(&e));
                 }
                 self.depth = None;
             }
@@ -2905,10 +2960,7 @@ fn zoom(app: &mut EditorApp, b: &Aabb, level: Option<i64>) {
     if let Some(p) = pane {
         app.plan.shift_into(p, card::free_part(p));
     }
-    let dz = app.ed.elevation as f32;
-    let mut rel = *b;
-    rel.min.z -= dz;
-    rel.max.z -= dz;
+    let rel = app.ed.scene_origin().box_to_scene(b);
     card::fit_camera(&mut app.view.camera, &rel, 1.6, pane);
 }
 
@@ -2996,6 +3048,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     let side = st.side_docked();
     dock_fold::sync(&mut st.fold, &mut app.prefs, ctx.screen_rect().width(), side);
     st.watch_project(app);
+    st.checks.ids.follow(app.ed.project_id());
     st.follow_display_units(app);
     st.drain();
     st.picture_frame(app);
@@ -3318,12 +3371,15 @@ fn h_fix(a: &mut EditorApp) {
     });
 }
 
+/// The model rules need no assistant: the tab shows its results with none connected.
 fn h_check(a: &mut EditorApp) {
+    leave_for_panel(a);
     with(|st| {
         st.init(a);
         st.watch_project(a);
         st.set_open(a, true);
         st.tab = 1;
+        st.checks_alone = true;
         st.checks.run_on(&a.ed);
     });
 }
@@ -3435,25 +3491,34 @@ pub(super) fn apply_command(a: &mut EditorApp) {
     });
 }
 
-/// Takes back the changeset of journal row `seq` if it is still the newest undo step.
-fn undo_audit(app: &mut EditorApp, shown: &mut Vec<(i64, i64, AuditEntry)>, seq: i64) {
+/// Takes back the changeset of journal row `seq` if it is still the newest undo step. True when
+/// Ctrl+Z would not reach it (a file opened again, a view step on top): only a revert can.
+fn undo_audit(app: &mut EditorApp, shown: &mut Vec<(i64, i64, AuditEntry)>, seq: i64) -> bool {
     let m = &app.ed.model;
     let rows = m.audit_list(seq - 1, 1).unwrap_or_default();
     let Some((_, _, e)) = rows.into_iter().find(|r| r.0 == seq) else {
-        return;
+        return false;
     };
     let live = e.op_seq.is_some() && m.audit_op_live(seq).unwrap_or(false);
     if logic::undo_state(e.op_seq, live, m.last_op_seq().ok().flatten()) != logic::UndoState::Ready
     {
-        return;
+        return false;
+    }
+    if receipt::undo_head(&app.ed).map(|h| h.0) != e.op_seq {
+        return true;
     }
     app.ed.undo();
+    // refused or failed: the status line says why
+    if app.ed.model.audit_op_live(seq).unwrap_or(true) {
+        return false;
+    }
     audit(app, "undo", &seq.to_string());
     *shown = audit_ui::load(&app.ed.model);
     let what = audit_ui::summary(&app.sh.cat, &e);
     let text = app.sh.cat.tf("ai.audit.toast.undone", &[("what", &what)]);
     let redo = app.sh.cat.t("ai.audit.redo");
     app.sh.toasts.push_cmd(Level::Info, text, redo, "edit.redo");
+    false
 }
 
 /// Reason keys of a revert that cannot happen, in the catalog.
@@ -3476,7 +3541,7 @@ fn revert_audit(app: &mut EditorApp, shown: &mut Vec<(i64, i64, AuditEntry)>, se
         return;
     };
     let live = e.op_seq.is_some() && app.ed.model.audit_op_live(seq).unwrap_or(false);
-    let top = app.ed.model.last_op_seq().ok().flatten();
+    let top = receipt::undo_head(&app.ed).map(|h| h.0);
     let (Some(op), logic::UndoState::Covered) = (e.op_seq, logic::undo_state(e.op_seq, live, top)) else {
         return;
     };
@@ -4142,7 +4207,8 @@ fn made_family(op: &crate::ai::plan::PlanOp) -> Option<String> {
 
 /// The project's text of the family, as it stands now, into the person's library folder.
 fn keep_family(m: &ddc_model::Model, name: &str) -> Result<(), String> {
-    let def = crate::ai::fam_tools::project_def(m, name).ok_or_else(|| name.to_string())?;
+    let id = m.family_id(name).ok().flatten().ok_or_else(|| name.to_string())?;
+    let def = m.family_def_with_types(id).map_err(|e| e.to_string())?;
     let dir = crate::complib::user_dir().ok_or("no data folder")?;
     crate::complib::keep_in_user_dir(&dir, &def).map(|_| ())
 }

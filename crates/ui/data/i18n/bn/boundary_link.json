@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "সরানো হয়নি, কোনো ফাঁকা অংশ বা আঁকা শীর্ষ আঁটবে না: {walls}",
  "boundary_link.follow.columns": "মেঝের সাথে সরানো কলাম: {n}",
  "boundary_link.follow.columns_kept": "সরানো হয়নি, কলামের কোনো উচ্চতা থাকবে না: {columns}",
- "boundary_link.follow.blocked": "মেঝে {slab} দেয়াল {wall} অনুসরণ করতে পারছে না: এর রূপরেখা অবৈধ হয়ে যাবে"
+ "boundary_link.follow.blocked": "মেঝে {slab} দেয়াল {wall} অনুসরণ করতে পারছে না: এর রূপরেখা অবৈধ হয়ে যাবে",
+ "boundary_link.follow.grouped": "সরানো হয়নি, গ্রুপের অংশ: {items}"
 }

@@ -262,3 +262,31 @@ fn a_stair_counts_its_landing_and_stringers_once() {
     let r = rows_of(&mut m, "IfcStair");
     assert!(near(r[0].volume_m3, q.volume), "{:?}, want {}", r[0].volume_m3, q.volume);
 }
+
+#[test]
+fn the_weight_follows_the_density_of_the_material() {
+    let (mut m, level) = base();
+    let member_type = m.add_member_type("S", &MemberShape::Rect { b: 0.1, h: 0.1 }, "Steel").unwrap();
+    m.add_column(&ColumnSpec {
+        level,
+        top_level: None,
+        member_type,
+        structural: true,
+        at: (0.0, 0.0),
+        base_offset: 0.0,
+        top_offset: 3.0,
+        rotation: 0.0,
+        top_at: None,
+    })
+    .unwrap();
+    let steel = |density| ddc_model::MaterialSpec { density, ..ddc_model::material_defaults("Steel") };
+    m.set_material("Steel", &steel(Some(8000.0))).unwrap();
+    let r = &rows_of(&mut m, "IfcColumn")[0];
+    assert!(near(r.weight_kg, 8000.0 * r.volume_m3.unwrap()), "{:?}", r.weight_kg);
+    let marked = |r: &ElementRow| r.props.as_deref().is_some_and(|p| p.contains(r#""DDC_QtyBy.weight_kg":"density_guessed""#));
+    assert!(!marked(r));
+    m.set_material("Steel", &steel(None)).unwrap();
+    let r = &rows_of(&mut m, "IfcColumn")[0];
+    assert!(near(r.weight_kg, 7850.0 * r.volume_m3.unwrap()), "{:?}", r.weight_kg);
+    assert!(marked(r), "a guess is marked: {:?}", r.props);
+}

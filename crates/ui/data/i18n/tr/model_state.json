@@ -9,7 +9,7 @@
   "one": "# hata",
   "other": "# hata"
  },
- "ms.failed": "Kontroller çalıştırılamadı.",
+ "ms.failed": "Kontroller çalıştırılamadı. Yeniden deneyin; yinelenirse Yardım menüsünden bildirin.",
  "ms.faults": "Model hataları",
  "ms.findings": {
   "one": "# bulgu",

@@ -55,7 +55,7 @@
  "dwg_add.scale": "Léptékezés",
  "dwg_add.scale_tip": "Rajzléptékezés: az új szöveg papíron 2,5 mm magas ezen a léptéken, hacsak a rétegben már nincs szöveg",
  "dwg_add.add_text": "Szöveg hozzáadása a pontban",
- "dwg_add.radius": "Sugár, m",
+ "dwg_add.radius": "Sugár",
  "dwg_add.radius_hint": "kattintás",
  "dwg_add.radius_tip": "Beírt sugár: egy kattintás a középpontra kört hoz létre. Üresen hagyva: kattintson a középpontra, majd a körvonal egy pontjára",
  "dwg_add.add_circle": "Kör hozzáadása a pontban",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "Szöveg hozzáadva a(z) {layer} rétegre",
  "dwg_add.st.circle_added": "Kör hozzáadva a(z) {layer} rétegre",
  "dwg_add.st.arc_added": "Ív hozzáadva a(z) {layer} rétegre",
- "dwg_add.length": "Hossz, m",
+ "dwg_add.length": "Hossz",
  "dwg_add.length_hint": "kattintás",
  "dwg_add.length_tip": "Megadott hossz: minden kattintás beállítja az irányt, és a következő pont pontosan ennyire van az előzőtől. Üresen: a pont oda kerül, ahova kattint"
 }

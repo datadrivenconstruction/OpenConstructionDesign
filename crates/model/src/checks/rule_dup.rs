@@ -60,7 +60,9 @@ impl CheckRule for Duplicates {
             "comp",
             &same(
                 "comp",
-                "level, ctype, ROUND(x,3), ROUND(y,3), ROUND(z,3), ROUND(rotation,4)",
+                // a hosted instance's x and y are measured on its host
+                "level, ctype, ROUND(x,3), ROUND(y,3), ROUND(z,3), ROUND(rotation,4), \
+                 IFNULL(host_wall,0), IFNULL(host_slab,0), IFNULL(host_ceiling,0), IFNULL(host_roof,0)",
                 "level",
             ),
             &w,

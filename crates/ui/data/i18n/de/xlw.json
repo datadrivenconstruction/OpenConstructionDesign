@@ -113,7 +113,7 @@
  "xlw.offer_export": "Nach XLSX-Tabelle exportieren…",
  "settings.spreadsheet": "XLSX",
  "settings.spreadsheet_open_after": "Arbeitsmappe nach dem Export öffnen",
- "xlw.scope_not_extended": "Übernommen, aber die neuen Zeilen wurden nicht in den Auswahlbereich aufgenommen.",
+ "xlw.scope_not_extended": "Übernommen, aber die neuen Zeilen wurden nicht in den Auswahlbereich aufgenommen. Fügen Sie sie der Auswahl hinzu und exportieren Sie erneut.",
  "xlw.new_rows_not_in_book": "{n} neue Zeilen wurden nicht in die Arbeitsmappe aufgenommen; exportieren Sie erneut.",
  "xl.msg.row_already_created_as_x_export_again": "Zeile bereits als {} erstellt, Arbeitsmappe erneut exportieren",
  "xlw.applied_not_refreshed": "Übernommen, aber die Ansicht wurde nicht aktualisiert:",

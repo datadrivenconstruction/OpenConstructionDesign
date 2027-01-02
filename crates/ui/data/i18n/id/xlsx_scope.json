@@ -17,7 +17,7 @@
  "xlsx_scope.cat_grids": "grid",
  "xlsx_scope.nothing_selected": "Tidak ada yang dipilih: pilih elemen dulu atau pilih cakupan lain.",
  "xlsx_scope.no_categories": "Centang minimal satu kategori.",
- "xlsx_scope.no_level": "Level aktif tidak ditemukan.",
+ "xlsx_scope.no_level": "Level aktif tidak ditemukan. Pilih level lalu ekspor lagi.",
  "xlsx_scope.export": "Ekspor",
  "xlsx_scope.preview_scope": "Cakupan yang diekspor: {scope}. Elemen di luarnya tidak pernah diubah atau dihapus."
 }

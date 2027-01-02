@@ -7,7 +7,7 @@
  "mcp.check.running": "Tekshirilmoqda",
  "mcp.check.tip": "Bu serverga SI mijozi kabi ulanadi va nima notoʻgʻri hamda keyin nima qilish kerakligini aytadi.",
  "mcp.check.result": "Natija",
- "mcp.check.ok": "Ulangan",
+ "mcp.check.ok": "Server javob bermoqda",
  "mcp.check.bad": "Ulanmagan",
  "mcp.check.mark.ok": "OK",
  "mcp.check.mark.failed": "XATO",
@@ -22,5 +22,12 @@
  "mcp.check.next.no_token": "Kirish tokeni hali saqlanmagan. MCP serverini shu yerda yoqing, u tokenni yaratadi, soʻng mijoz sozlamasini nusxalang.",
  "mcp.check.next.token_rejected": "Saqlangan token ishlayotgan muharrir foydalanayotgan token emas (yangilangan, boshqa muharrir yoki eski versiya). Mijoz sozlamasini qayta nusxalang; ddc mcp stdio buyrugʻi joriy tokenni oʻzi oʻqiydi.",
  "mcp.check.next.editor_not_taking_calls": "Server ishlayapti, lekin muharrir oynasi hozir chaqiruvlarni qabul qilmayapti: uni oldinga chiqaring, muloqot oynalarini yoping, bajarilayotgan amalni kuting va qayta tekshiring.",
- "mcp.check.next.broken": "Server javob beryapti, lekin kutilgandek emas: yuqoridagi satrlarni oʻqing, muharrirni yangilang va qayta urining."
+ "mcp.check.next.broken": "Server javob beryapti, lekin kutilgandek emas: yuqoridagi satrlarni oʻqing, muharrirni yangilang va qayta urining.",
+ "mcp.client.label": "AI mijoz",
+ "mcp.client.other": "Boshqa (HTTP)",
+ "mcp.client.run": "Buni terminalda bajaring.",
+ "mcp.client.paste": "Buni {file} fayliga qo'shing.",
+ "mcp.client.token": "Nusxalangan matnda kirish tokeni bor.",
+ "mcp.client.waiting": "Mijozdan birinchi chaqiruv kutilmoqda. Sozlamani qo'shgach, uni qayta ishga tushiring.",
+ "mcp.client.connected": "Ulandi: {name}"
 }

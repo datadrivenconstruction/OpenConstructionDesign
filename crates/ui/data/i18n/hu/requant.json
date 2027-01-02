@@ -18,5 +18,7 @@
  "requant.recalc": "Újraszámítás",
  "requant.moved": "Elmozdított elemek: {n}",
  "requant.old.curtain": "A függönyfalak már az új értékeket mutatják; az „Újraszámítás” megmutatja, mi változott.",
+ "requant.old.steel": "Az acélelemek már a szelvénytáblázatok szerinti tömeget mutatják.",
+ "requant.old.steel_kept": "Az acéltömegek nem lettek újraszámolva, továbbra is a régebbi verzióéi.",
  "requant.totals": "Összesítés előtte és utána"
 }

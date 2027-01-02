@@ -23,6 +23,7 @@ fn tab(cells: usize) -> Tab {
         merged_id: None,
         covered: HashSet::new(),
         formulas: HashSet::new(),
+        loose: HashMap::new(),
     }
 }
 

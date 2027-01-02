@@ -93,7 +93,8 @@ pub(crate) fn add(dir: &Path, src: &Path) -> Result<PathBuf, String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let stem = if s.name.is_empty() { "script".to_string() } else { s.name };
     let to = free_path(dir, &stem);
-    std::fs::copy(src, &to).map_err(|e| e.to_string())?;
+    let bytes = std::fs::read(src).map_err(|e| e.to_string())?;
+    ddc_io::fsutil::replace_durably_bytes(&to, &bytes)?;
     Ok(to)
 }
 
@@ -501,6 +502,22 @@ mod tests {
         act_on(&mut a, &mut st, Act::Add);
         crate::web_files::play(false);
         assert_eq!(st.msg, Some(a.sh.cat.t(crate::web_files::DESKTOP)));
+    }
+
+    #[test]
+    fn a_script_that_cannot_be_copied_whole_is_not_listed() {
+        let src = tmp("half_src");
+        let d = tmp("half_dst");
+        let p = wall_script(&editor(), &src, "wall");
+        // a folder with the name of the side file refuses the write on every system
+        std::fs::create_dir(d.join("wall.json.part")).unwrap();
+        assert!(add(&d, &p).is_err());
+        assert!(list(&d).is_empty());
+        std::fs::remove_dir(d.join("wall.json.part")).unwrap();
+        let to = add(&d, &p).unwrap();
+        assert_eq!(std::fs::read(to).unwrap(), std::fs::read(&p).unwrap());
+        let _ = std::fs::remove_dir_all(&src);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

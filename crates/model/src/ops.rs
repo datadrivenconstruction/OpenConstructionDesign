@@ -683,12 +683,31 @@ impl Model {
         kind: &str,
         f: impl FnOnce(&Connection) -> Result<(T, i64, Inv), Error>,
     ) -> Result<T, Error> {
+        let again = || Error::Invalid("the edit of an operation runs once".into());
+        let (mut f, mut out) = (Some(f), None);
+        self.op_run(kind, &mut |db| {
+            let (v, element, inv) = f.take().ok_or_else(again)?(db)?;
+            out = Some(v);
+            Ok((element, inv))
+        })?;
+        out.ok_or_else(again)
+    }
+
+    /// The work of [`Self::op`] around the edit. Not generic: every caller of `op` would get its
+    /// own copy of all passes, several megabytes in the browser program.
+    #[inline(never)]
+    fn op_run(
+        &mut self,
+        kind: &str,
+        f: &mut dyn FnMut(&Connection) -> Result<(i64, Inv), Error>,
+    ) -> Result<(), Error> {
         let _all = crate::perf::span("model.op");
         // only a copy that can be thrown away has a stop: its caller takes the whole change back
         if self.stop.is_some() && ddc_geom::cancel::requested() {
             return Err(Error::Cancelled);
         }
         crate::struct_ext::clear_stash();
+        crate::rebar::note_moved(None);
         let headroom = self.well_headroom(kind)?;
         let derives = crate::derives(kind) || self.moves_wells(kind)?;
         // a phase edit moves nothing, only which walls stand in the lining of a roof
@@ -697,7 +716,11 @@ impl Model {
             self.cold_index()?;
         }
         let tx = scope(&mut self.db)?;
+        // before the edit: a new element must not find the row of a gone one with its number
+        let stale = if self.depth_swept { Inv::default() } else { crate::depth::prune(&tx)? };
         let start = crate::changes::tx_mark(&self.tracker);
+        // free bars of strip footings as they lie before the edit
+        let strip_bars = crate::rebar::strip_bars(&tx)?;
         let pre = crate::perf::span("model.op.pre");
         let orphans = if derives {
             orphan_dims(&tx)?.then(orphan_measures(&tx)?)
@@ -710,10 +733,23 @@ impl Model {
         crate::phases::begin(&tx)?;
         crate::mep::clash_begin(&tx)?;
         let rec_mark = crate::xlsx_rec::mark(&tx)?;
+        let tapers = crate::roof_edge::taper_marks(&tx)?;
         drop(pre);
         let body = crate::perf::span("model.op.body");
-        let (out, element, inv) = f(&tx)?;
+        let guarded = self.group_guard.begin(&tx, kind)?;
+        let footed = crate::footings::on_host_level(&tx)?;
+        let (element, inv) = f(&tx)?;
+        let inv = inv.then(stale);
         drop(body);
+        let guarded = self.group_guard.body_done(&tx, &self.tracker, start, guarded)?;
+        let after_body = crate::changes::tx_mark(&self.tracker);
+        let moved = crate::changes::tx_rows(&self.tracker, start, &["col", "beam", "brace", "wall"]);
+        let inv = crate::steel_conn::follow_levels(&tx, &moved)?.then(inv);
+        let inv = if moved.contains_key("col") || moved.contains_key("wall") {
+            crate::footings::follow_host_level(&tx, &footed)?.then(inv)
+        } else {
+            inv
+        };
         // the component of a door or window goes with its opening and stays linked to it
         let wrote = crate::changes::tx_rows(&self.tracker, start, &["opening", "comp"]);
         let inv = crate::opening_comp::after_op(&tx, &wrote, inv)?;
@@ -775,6 +811,13 @@ impl Model {
         // and the hosts the passes above moved: a floor linked to walls, a form, a group copy
         let rows = crate::changes::tx_rows(&self.tracker, followed, &crate::edge_host::WATCH);
         let inv = crate::edge_host::after_op(&tx, &rows, derives, inv)?;
+        let inv = crate::roof_edge::taper_follow(&tx, &tapers, inv)?;
+        let rows = crate::changes::tx_rows(&self.tracker, start, &["wall", "slab", "roof"]);
+        let inv = crate::roof_edge::sweeps_follow(&tx, &rows, inv)?;
+        let placed = crate::groups::placed_tables(&tx)?;
+        let placed: Vec<&str> = placed.iter().map(String::as_str).collect();
+        let rows = crate::changes::tx_rows(&self.tracker, start, &placed);
+        let inv = crate::groups::anchors_follow(&tx, kind, &rows, inv)?;
         // the wells of stairs and ramps, once everything that stands over them is in place
         let rows = crate::changes::tx_rows(&self.tracker, start, &crate::stair_well::follow::WATCH);
         let (inv, wells) = crate::stair_well::follow::after_op(&tx, &rows, headroom, inv)?;
@@ -826,10 +869,13 @@ impl Model {
         // locks of deleted rows go with them (a reused rowid starts unlocked)
         let inv = if t.any_deleted() {
             pass_ran();
-            inv.then(crate::groups::prune_locks(&tx)?).then(crate::scope::prune(&tx)?).then(crate::gap_rule::prune(&tx)?)
+            inv.then(crate::groups::prune_locks(&tx)?).then(crate::scope::prune(&tx)?).then(crate::gap_rule::prune(&tx)?).then(crate::view_hidden::prune(&tx)?)
+                .then(crate::view_hand::prune(&tx)?).then(crate::value_source::prune(&tx)?)
+                .then(crate::depth::prune(&tx)?)
         } else {
             inv
         };
+        let inv = if t.any_deleted() { crate::views3d::prune(&tx, inv)? } else { inv };
         // XLSX created-row records of deleted elements: same entry, so undo keeps the pairing;
         // before `settle`, which empties the row journal this reads
         let inv = crate::xlsx_rec::prune(&tx, rec_mark, inv)?;
@@ -855,8 +901,10 @@ impl Model {
         };
         let _fin = crate::perf::span("model.op.log_commit");
         let inv = if recount && !held { self.regen.with_old(&tx, inv)? } else { inv };
+        let inv = crate::rebar::strips_after(&tx, strip_bars)?.then(inv);
         // clash pairs of deleted elements (status, comment) follow the elements themselves
         let mut inv = crate::mep::clash_gone(&tx, inv)?;
+        self.group_guard.passes_done(&tx, &self.tracker, after_body, guarded)?;
         // a known file read again leaves most rows as they were, and their images were most of the note
         if kind == "wall_import_ifc" {
             inv.drop_unchanged(&tx)?;
@@ -873,11 +921,12 @@ impl Model {
             return Err(self.gave_up());
         }
         tx.commit()?;
+        self.depth_swept = true;
         if recount {
             self.regen.promote(self.change_head());
         }
         self.adopt_struct();
-        Ok(out)
+        Ok(())
     }
 
     /// A batch operation over `d_*`: any number of inserts = one journal entry and one undo.
@@ -1058,7 +1107,9 @@ impl Model {
             if !quiet {
                 self.regen.remember(&tx)?;
             }
+            let strip_bars = crate::rebar::strip_bars(&tx)?;
             let inv = crate::regen::logged(&tx, &self.tracker, &mut self.regen)?.then(orphans);
+            let inv = crate::rebar::strips_after(&tx, strip_bars)?.then(inv);
             if quiet {
                 join_top(&tx, &inv)?;
                 crate::regen::seal(&tx, &self.regen, true)?;
@@ -1132,6 +1183,7 @@ impl Model {
 
     pub fn undo(&mut self) -> Result<(), Error> {
         let _s = crate::perf::span("model.undo");
+        self.depth_swept = false;
         self.cold_index()?;
         let tx = scope(&mut self.db)?;
         let (seq, inv, kind): (i64, String, String) = tx
@@ -1147,7 +1199,7 @@ impl Model {
         // only this step's notes: a failed earlier undo rolled its own back
         take_kept();
         let mark = crate::changes::tx_mark(&self.tracker);
-        run_inv(&tx, &inv, Some(&*self.tracker))?;
+        run_inv_counted(&tx, &inv, Some(&*self.tracker), true)?;
         tx.execute("DELETE FROM op WHERE seq=?1", [seq])?;
         crate::ai_audit::note_undo(&tx, seq)?;
         crate::struct_ext::clear_stash();
@@ -1190,6 +1242,7 @@ impl Model {
     }
 
     fn undo_to_now(&mut self, seq: i64) -> Result<usize, Error> {
+        self.depth_swept = false;
         self.cold_index()?;
         let tx = scope(&mut self.db)?;
         let mut n = 0;
@@ -1280,10 +1333,24 @@ pub(crate) fn run_inv(
     inv: &str,
     tracker: Option<&std::sync::Mutex<crate::changes::Tracker>>,
 ) -> Result<(), Error> {
+    run_inv_counted(db, inv, tracker, false)
+}
+
+/// `counted`: an undo the user waits for tells how far it is and stops on a cancel; a rollback
+/// never does.
+fn run_inv_counted(
+    db: &Connection,
+    inv: &str,
+    tracker: Option<&std::sync::Mutex<crate::changes::Tracker>>,
+    counted: bool,
+) -> Result<(), Error> {
     let J::Array(stmts) = serde_json::from_str::<J>(inv)? else {
         return Err(Error::Invalid("bad op log".into()));
     };
-    for s in &stmts {
+    for (k, s) in stmts.iter().enumerate() {
+        if counted {
+            crate::tick::step("undo", k, stmts.len())?;
+        }
         let sql = s[0].as_str().unwrap_or_default();
         let args: Vec<Value> = s[1]
             .as_array()

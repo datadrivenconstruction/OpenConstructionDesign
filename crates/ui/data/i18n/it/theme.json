@@ -172,7 +172,7 @@
  "cmd.ui.ribbon.tabs.desc": "Un clic su una scheda apre la fascia sopra l'area di disegno",
  "cmd.ui.ribbon.toolbar": "Barra a una riga",
  "cmd.ui.ribbon.toolbar.desc": "Pulsanti piccoli senza titoli di gruppo",
- "cmd.ui.layout.mode.reset": "Ripristina layout della modalità",
+ "cmd.ui.layout.mode.reset": "Ripristina layout modalità",
  "cmd.ui.layout.mode.reset.desc": "Pannelli predefiniti per la modalità di lavoro corrente",
  "cmd.ui.layout.mode.save_as": "Salva layout come…",
  "cmd.ui.layout.mode.save_as.desc": "Conserva con un nome i pannelli a schermo",

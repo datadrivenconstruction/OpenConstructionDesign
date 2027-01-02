@@ -13,6 +13,8 @@ const REBAR_HOSTS: &[(&str, &str)] = &[
     ("slab", "slab"),
     ("footing", "iso_footing"),
     ("raft", "raft"),
+    ("strip_footing", "strip_footing"),
+    ("pile", "iso_footing"),
 ];
 const ADJ_KINDS: &[(&str, &str)] = &[
     ("column", "col"),
@@ -236,7 +238,6 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("d_ltype", "linetype definitions, looked up by name; not copied with a layer"),
     ("design_option", "project level"),
     ("design_option_set", "project level"),
-    ("option_member", "project level"),
     ("view_option", "project level"),
     ("merge_map", "merge bookkeeping"),
     ("merge_peer", "merge bookkeeping"),
@@ -261,6 +262,7 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("view_phase", "project level"),
     ("param", "project level"),
     ("site_info", "project level"),
+    ("survey_point", "project level"),
     ("fam_doc", "family editor document"),
     (
         "d_attdef",
@@ -280,6 +282,7 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("boundary_link_auto", "goes with boundary_link"),
     ("view_gfx", "project level"),
     ("view_hand", "project level"),
+    ("view_hidden", "project level"),
     ("view_template", "project level"),
     ("view_filter", "project level"),
     ("object_style", "project level"),

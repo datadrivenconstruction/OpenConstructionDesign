@@ -53,7 +53,7 @@
  "issues.issue.created": "ইস্যু তৈরি হয়েছে: {title}",
  "issues.issue.open": "খোলা",
  "issues.issue.exists": "এটি ইতিমধ্যে ইস্যু #{id} হিসেবে নথিভুক্ত আছে।",
- "issues.issue.elems_gone": "সংযুক্ত উপাদানগুলোর একটিও এই মডেলে নেই।",
+ "issues.issue.elems_gone": "সংযুক্ত উপাদানগুলোর একটিও এই মডেলে নেই। যাচাই করুন এটিই সঠিক প্রকল্প কি না।",
  "issues.bcf.import_title": "BCF আমদানি",
  "issues.bcf.export_title": "BCF রপ্তানি",
  "issues.bcf.imported": "{n}টি ইস্যু আমদানি হয়েছে ({created} নতুন, {updated} হালনাগাদ)। মিলেছে উপাদান: {matched}, পাওয়া যায়নি: {unmatched}।",

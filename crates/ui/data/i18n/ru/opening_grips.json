@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Отражено: {n}",
  "opening_grips.flip.none": "Выберите дверь или окно",
  "opening_grips.flip.fail": "Не отражено: {why}",
- "opening_grips.overlap": "Проём наложится на другой проём"
+ "opening_grips.overlap": "Проём наложится на другой проём",
+ "opening_grips.space": "Расставить равномерно",
+ "opening_grips.space.no": "Выберите три или больше дверей или окон одной стены, помещающихся между крайними",
+ "opening_grips.flip.hint": "Пробел: сторона открывания · F: сторона петель",
+ "opening_grips.butts": "Стена {wall} примыкает там, где был бы проём"
 }

@@ -45,7 +45,7 @@
  "view_gfx.cat.ceiling": "Tak",
  "view_gfx.cat.stair": "Trappor",
  "view_gfx.cat.railing": "Räcken",
- "view_gfx.cat.mep_run": "Installationsledningar",
+ "view_gfx.cat.mep_run": "Installationsdragningar",
  "view_gfx.cat.comp": "Komponenter",
  "view_gfx.cat.shaft": "Schakt",
  "view_gfx.cat.mass": "Massor",
@@ -191,5 +191,7 @@
  "view_props.template_tip": "En mall styr vissa egenskaper: de visas som ”(mall)” och ändras i mallen",
  "view_props.by_template": "{value} (mall)",
  "view_props.refused": "Vyns egenskaper ändrades inte: {why}",
- "view_gfx.cat.group": "Grupper"
+ "view_gfx.cat.group": "Grupper",
+ "view_gfx.tpl.save_first": "Spara mallen först: den har osparade ändringar.",
+ "view_gfx.tpl.applied_locked": "Tillämpad. Vyer som behöll inställningar låsta av en länkad mall: {n}."
 }

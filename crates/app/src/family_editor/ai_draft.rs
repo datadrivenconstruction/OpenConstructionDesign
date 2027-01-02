@@ -4,6 +4,7 @@
 //! text (click a finding to see its lines), the changes against the earlier version by statement
 //! with a reject button each, and a load that stays blocked while the report has errors.
 
+use crate::fault::Said as _;
 use web_time::{Duration, Instant};
 
 use ddc_geom::cancel;
@@ -98,6 +99,20 @@ pub struct Meta {
     pub focus: Vec<usize>,
     /// Rounds of the assistant's write, check, fix loop and its estimated tokens.
     pub repair: (u32, u64),
+    /// The draft's name, and the text it last came with.
+    pub id: String,
+    made: String,
+    place: Place,
+}
+
+/// Which tab of a family the assistant reads and writes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Place {
+    Own,
+    /// Opened beside a tab whose typed text did not read; the drafts go here until that text reads.
+    Beside,
+    /// The text of the person's tab reads again: this one is the assistant's no more.
+    Past,
 }
 
 impl Meta {
@@ -111,6 +126,9 @@ impl Meta {
             seen: String::new(),
             focus: vec![],
             repair: (0, 0),
+            id: String::new(),
+            made: String::new(),
+            place: Place::Own,
         }
     }
 
@@ -163,7 +181,7 @@ impl Meta {
                 },
             );
             if let Err(e) = spawned {
-                self.cache = Some((text.to_string(), failed(e.to_string())));
+                self.cache = Some((text.to_string(), failed(e.in_words())));
                 return;
             }
             Work::Thread(rx)
@@ -255,9 +273,151 @@ impl Meta {
     }
 }
 
+/// The family texts the person has open and has not loaded, for the assistant's next turn.
+pub fn open_texts(ed: &crate::editor::Editor) -> Vec<crate::ai::quick_family::OpenText> {
+    super::with(|st| open_texts_in(st, ed))
+}
+
+fn place(s: &Session) -> Place {
+    s.ai.as_ref().map_or(Place::Own, |m| m.place)
+}
+
+/// The assistant's name of the draft in a tab; `None` for a family it did not draft.
+fn draft_id(s: &Session) -> Option<&str> {
+    s.ai.as_ref().map(|m| m.id.as_str()).filter(|id| !id.is_empty())
+}
+
+fn open_texts_in(st: &mut State, ed: &crate::editor::Editor) -> Vec<crate::ai::quick_family::OpenText> {
+    // text typed and not yet a step counts when it reads as a family
+    let reads: Vec<bool> = st.docs.iter_mut().map(|s| s.settle().is_ok()).collect();
+    let mut skip = vec![false; reads.len()];
+    for i in 0..st.docs.len() {
+        let s = &st.docs[i];
+        if place(s) != Place::Beside {
+            continue;
+        }
+        let own = st.docs.iter().position(|o| {
+            let same = draft_id(o).is_some_and(|id| draft_id(s) == Some(id)) || (o.family.is_some() && o.family == s.family);
+            place(o) == Place::Own && o.edited() && same
+        });
+        match own {
+            Some(j) if reads[j] => {
+                if let Some(m) = &mut st.docs[i].ai {
+                    m.place = Place::Past;
+                }
+            }
+            Some(j) => skip[j] = true,
+            None => {}
+        }
+    }
+    let mut out = vec![];
+    for (s, skip) in st.docs.iter_mut().zip(skip) {
+        if skip || !s.doc.dirty || place(s) == Place::Past {
+            continue;
+        }
+        let known = s.family.and_then(|id| {
+            let name = ed.model.families().ok()?.into_iter().find(|f| f.0 == id)?.1;
+            Some((name, ed.model.family_def(id).ok()?))
+        });
+        let drafted = draft_id(s).map(str::to_string);
+        let (mut id, made) = match (&s.ai, drafted, known) {
+            (Some(m), Some(id), _) => (id, m.made.clone()),
+            (_, _, Some(k)) => k,
+            _ => continue,
+        };
+        let mut was = None;
+        if let Ok(f) = s.doc.family() {
+            if f.name != id {
+                was = Some(std::mem::replace(&mut id, f.name));
+                if let Some(m) = s.ai.as_mut().filter(|m| !m.id.is_empty()) {
+                    m.id = id.clone();
+                }
+            }
+        }
+        out.push(crate::ai::quick_family::OpenText { id, text: s.doc.text().to_string(), made, was });
+    }
+    out
+}
+
+/// After an Apply: a tab whose text the project now has holds nothing to lose, so closing it
+/// asks nothing, and it is linked to the family.
+pub fn mark_loaded(ed: &crate::editor::Editor) {
+    super::with(|st| mark_loaded_in(st, ed));
+}
+
+fn mark_loaded_in(st: &mut State, ed: &crate::editor::Editor) {
+    if !st.docs.iter().any(|s| s.doc.dirty) {
+        return;
+    }
+    let all = ed.model.families().unwrap_or_default();
+    for s in st.docs.iter_mut().filter(|s| s.doc.dirty) {
+        // typed text that does not read yet is still the person's
+        if s.settle().is_err() {
+            continue;
+        }
+        let Ok(f) = s.doc.family() else { continue };
+        let Some(id) = all.iter().find(|x| x.1 == f.name).map(|x| x.0) else { continue };
+        if ed.model.family_def(id).is_ok_and(|d| crate::ai::quick_family::same_family(&d, s.doc.text())) {
+            s.doc.dirty = false;
+            s.family = Some(id);
+        }
+    }
+}
+
+/// Whether a draft called `name` belongs in this tab: it holds unloaded text of that family, or of
+/// the project family `base` the draft edits. The name in the text counts, the person may change it.
+fn takes(s: &Session, name: &str, base: Option<(&str, i64)>) -> bool {
+    if !s.edited() || place(s) == Place::Past || (draft_id(s).is_none() && s.family.is_none()) {
+        return false;
+    }
+    let edits = base.filter(|b| s.family == Some(b.1));
+    match s.doc.family() {
+        Ok(f) => f.name == name || edits.is_some_and(|b| b.0 == f.name),
+        Err(_) => draft_id(s) == Some(name) || edits.is_some(),
+    }
+}
+
+/// A draft of a family that is open with unloaded text goes into that tab as one undo step, and
+/// its changes are listed against what the person had there. `Err`: it needs a tab of its own.
+fn into_open_tab(st: &mut State, name: &str, text: &str, base: Option<(&str, i64)>, repair: (u32, u64)) -> Result<(), Place> {
+    let tab = |p: Place| st.docs.iter().rposition(|s| place(s) == p && takes(s, name, base));
+    let Some(i) = tab(Place::Beside).or_else(|| tab(Place::Own)) else {
+        return Err(Place::Own);
+    };
+    let s = &mut st.docs[i];
+    // the text the tab came from, offered again: the person's changes to it stay
+    let again = s.ai.as_ref().is_some_and(|m| m.id == name && m.made == text);
+    if !again {
+        if s.settle().is_err() {
+            return Err(Place::Beside);
+        }
+        // the typed text gave the family another name
+        if !takes(s, name, base) {
+            return Err(Place::Own);
+        }
+        let was = s.doc.text().to_string();
+        if s.doc.set_text(text.to_string()).is_err() {
+            return Err(Place::Beside);
+        }
+        let kept_place = place(s);
+        let mut meta = Meta::new(was);
+        meta.repair = repair;
+        meta.id = name.to_string();
+        meta.made = text.to_string();
+        meta.place = kept_place;
+        s.ai = Some(meta);
+        s.family = s.family.or(base.map(|b| b.1));
+        s.msg = None;
+        s.refresh();
+    }
+    st.active = i;
+    st.open = true;
+    Ok(())
+}
+
 /// Opens the drafts as tabs; the family a draft edits is linked, so a load replaces it.
 pub fn open(st: &mut State, ed: &crate::editor::Editor, drafts: Vec<(String, String, Option<String>, (u32, u64))>) {
-    for (_name, text, base_family, repair) in drafts {
+    for (name, text, base_family, repair) in drafts {
         let fam = base_family.as_ref().and_then(|b| {
             ed.model
                 .families()
@@ -266,10 +426,18 @@ pub fn open(st: &mut State, ed: &crate::editor::Editor, drafts: Vec<(String, Str
                 .find(|f| &f.1 == b)
                 .map(|f| f.0)
         });
+        let Err(place) = into_open_tab(st, &name, &text, base_family.as_deref().zip(fam), repair) else {
+            continue;
+        };
         let base = fam.and_then(|id| ed.model.family_def(id).ok()).unwrap_or_default();
-        let mut s = Session::new(FamDoc::new(text), fam);
+        let mut s = Session::new(FamDoc::new(text.clone()), fam);
+        // made and not in the project: closing asks, as for a family made by hand
+        s.doc.dirty = true;
         let mut meta = Meta::new(base);
         meta.repair = repair;
+        meta.id = name;
+        meta.made = text;
+        meta.place = place;
         s.ai = Some(meta);
         st.docs.push(s);
         st.active = st.docs.len() - 1;
@@ -384,7 +552,7 @@ pub fn panel(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session) {
                 meta.touched();
                 s.refresh();
             }
-            Err(e) => s.msg = Some((true, e.to_string())),
+            Err(e) => s.msg = Some((true, crate::fault::family(&e))),
         }
     }
     s.ai = Some(meta);
@@ -441,6 +609,106 @@ mod tests {
             let text = s.doc.text().to_string();
             assert!(s.ai.as_ref().is_some_and(|m| m.known(&text).is_some()), "{text}");
         }
+    }
+
+    /// A second draft of a family the person changed goes into the same tab as one undo step, and
+    /// what it takes from the person is listed to be rejected.
+    #[test]
+    fn a_second_draft_keeps_the_persons_text_within_reach() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut st = State::default();
+        let draft = |t: &str| vec![("Desk".to_string(), t.to_string(), None, (0, 0))];
+        open(&mut st, &ed, draft(OLD));
+        assert!(st.docs[0].doc.dirty, "closing an unloaded draft asks");
+        let own = OLD.replace("600mm", "700mm");
+        st.docs[0].doc.set_text(own.clone()).unwrap();
+        // the same draft offered again changes nothing
+        open(&mut st, &ed, draft(OLD));
+        assert_eq!((st.docs.len(), st.docs[0].doc.text()), (1, own.as_str()));
+        open(&mut st, &ed, draft(&OLD.replace("1200mm", "1400mm")));
+        assert_eq!(st.docs.len(), 1);
+        let s = &mut st.docs[0];
+        assert_eq!(s.ai.as_ref().unwrap().changes(&s.doc).len(), 2, "the width and the lost depth");
+        assert!(s.doc.undo());
+        assert_eq!(s.doc.text(), own);
+    }
+
+    /// Types `text` over the document, as the Text tab does.
+    fn type_in(s: &mut Session, text: &str) {
+        s.f.raw_for = s.doc.text().to_string();
+        s.f.raw = text.to_string();
+    }
+
+    fn told(st: &mut State, ed: &crate::editor::Editor) -> Vec<(String, String)> {
+        open_texts_in(st, ed).into_iter().map(|o| (o.id, o.text)).collect()
+    }
+
+    /// A draft that comes while the typed text does not read opens beside it. Once that text
+    /// reads, it is the one the assistant is told and works in.
+    #[test]
+    fn a_draft_beside_half_typed_text_gives_way_to_it() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut st = State::default();
+        let draft = |t: &str| vec![("Desk".to_string(), t.to_string(), None, (0, 0))];
+        open(&mut st, &ed, draft(OLD));
+        let own = OLD.replace("600mm", "700mm");
+        type_in(&mut st.docs[0], &format!("{own}extrude Leg rect(\n"));
+        let wider = OLD.replace("1200mm", "1400mm");
+        open(&mut st, &ed, draft(&wider));
+        assert_eq!((st.docs.len(), st.docs[0].doc.text()), (2, OLD));
+        assert_eq!(told(&mut st, &ed), [("Desk".to_string(), wider.clone())], "one text of a name");
+        // still half typed: the next draft goes on beside it
+        let wider = wider.replace("1400mm", "1500mm");
+        open(&mut st, &ed, draft(&wider));
+        assert_eq!((st.docs.len(), st.docs[1].doc.text()), (2, wider.as_str()));
+        // mended while the assistant works: that draft was made without it
+        type_in(&mut st.docs[0], &own);
+        open(&mut st, &ed, draft(&wider.replace("1500mm", "1600mm")));
+        assert_eq!(st.docs[0].f.raw, own);
+        assert_eq!(told(&mut st, &ed), [("Desk".to_string(), own.clone())]);
+        let next = own.replace("1200mm", "1700mm");
+        open(&mut st, &ed, draft(&next));
+        assert_eq!((st.docs.len(), st.docs[0].doc.text()), (2, next.as_str()));
+        assert!(st.docs[1].doc.text().contains("1600mm"), "the other tab stays as it was");
+    }
+
+    #[test]
+    fn a_draft_renamed_in_its_tab_is_told_by_its_new_name() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut st = State::default();
+        let draft = |n: &str, t: &str| vec![(n.to_string(), t.to_string(), None, (0, 0))];
+        open(&mut st, &ed, draft("Desk", OLD));
+        let table = OLD.replace("Desk", "Table");
+        type_in(&mut st.docs[0], &table);
+        let first = open_texts_in(&mut st, &ed);
+        assert_eq!((first[0].id.as_str(), first[0].was.as_deref()), ("Table", Some("Desk")));
+        let again = open_texts_in(&mut st, &ed);
+        assert_eq!((again[0].id.as_str(), again[0].was.as_deref()), ("Table", None));
+        let wider = table.replace("1200mm", "1400mm");
+        open(&mut st, &ed, draft("Table", &wider));
+        assert_eq!((st.docs.len(), st.docs[0].doc.text()), (1, wider.as_str()));
+        open(&mut st, &ed, draft("Desk", OLD));
+        assert_eq!((st.docs.len(), st.docs[0].doc.text()), (2, wider.as_str()), "another family now");
+    }
+
+    /// The chat's Apply loads the family: its tab has nothing left to ask about. A tab with other
+    /// text keeps asking.
+    #[test]
+    fn an_applied_draft_leaves_its_tab_clean() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut st = State::default();
+        // without a type: the plan gives the family one when it loads it
+        open(&mut st, &ed, vec![("Desk".to_string(), OLD.to_string(), None, (0, 0))]);
+        let shelf = OLD.replace("Desk", "Shelf");
+        open(&mut st, &ed, vec![("Shelf".to_string(), shelf.clone(), None, (0, 0))]);
+        mark_loaded_in(&mut st, &ed);
+        assert!(st.docs.iter().all(|s| s.doc.dirty), "nothing is loaded yet");
+        let typed = ddc_ai::family_repair::apply_patch(OLD, &serde_json::json!(["type \"Default\""])).unwrap();
+        ed.model.load_family_def(&typed, false).unwrap();
+        ed.model.load_family_def(&shelf.replace("1200mm", "900mm"), false).unwrap();
+        mark_loaded_in(&mut st, &ed);
+        assert!(!st.docs[0].doc.dirty && st.docs[0].family.is_some());
+        assert!(st.docs[1].doc.dirty, "its text is not the project's");
     }
 
     #[test]

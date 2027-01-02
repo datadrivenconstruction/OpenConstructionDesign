@@ -1,5 +1,6 @@
 {
  "elem.panel_select_wall": "انتخاب دیوار",
  "cmd.elem.panel_select_wall": "انتخاب دیوار",
+ "cmd.elem.show_subject": "نمایش",
  "elem.left_in_place": "در جای خود ماند: {kinds}. پانل متعلق به دیوار خودش است؛ جرم‌ها و یادداشت‌ها جداگانه حذف می‌شوند."
 }

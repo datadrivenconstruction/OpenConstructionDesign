@@ -185,5 +185,7 @@
  "sch.group_fold": "Sbalit skupinu",
  "sch.group_unfold": "Rozbalit skupinu",
  "sch.partial_tip": "Částečný součet: hodnotu má jen {n} z {m} řádků. Bez hodnoty: {rows}",
- "sch.partial_total": "{total} ({n} z {m})"
+ "sch.partial_total": "{total} ({n} z {m})",
+ "sch.f.empty_zero": "Počítáno jako nula, chybí hodnota v: {cols}",
+ "sch.f.empty_note": "Buňky, které počítají prázdnou hodnotu jako nulu: {n}"
 }

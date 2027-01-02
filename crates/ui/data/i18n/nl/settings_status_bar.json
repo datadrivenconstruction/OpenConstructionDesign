@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Ruimten in 3D tonen",
  "plan.hud.axes_tip": "Houd {key} ingedrukt om volledige assen te tonen",
  "status.axes_full.on": "Volledige assen aan",
- "status.axes_full.off": "Volledige assen uit"
+ "status.axes_full.off": "Volledige assen uit",
+ "status.snaps.on": "Objectaanhechting aan",
+ "status.snaps.off": "Objectaanhechting uit"
 }

@@ -7,5 +7,6 @@
  "draw_quality.unsaved.both_body": "Kas rakendada need või loobuda neist?",
  "draw_quality.halftone": "{category} poolton",
  "draw_quality.styles.name": "Joonestiilid",
- "draw_quality.styles.other_level": "Tasandi {level} salvestamata stiilimuudatused: rakenda või tühista need, et seda tasandit muuta."
+ "draw_quality.styles.other_level": "Tasandi {level} salvestamata stiilimuudatused: rakenda või tühista need, et seda tasandit muuta.",
+ "draw_quality.range.other_level": "Korruse {level} vaatevahemik on salvestamata: selle korruse muutmiseks rakendage või tühistage see."
 }

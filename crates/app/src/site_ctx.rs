@@ -268,7 +268,7 @@ pub fn act(ed: &mut Editor, a: &Act) {
         Act::Remove(id) => ed.run_op(crate::topo::op(move |m| m.delete_site_layer(id))),
     };
     if let Err(e) = r {
-        ed.status = Some(e.to_string());
+        ed.status = Some(crate::said(&e));
     }
     ed.site = State::default();
 }

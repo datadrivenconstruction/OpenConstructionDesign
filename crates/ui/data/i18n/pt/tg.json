@@ -3,7 +3,7 @@
  "cmd.ann.number": "Numeração",
  "hint.distribute.pick": "Distribuir: escolha uma porta ou janela · Esc — sair",
  "hint.distribute.set": "Distribuir: digite uma quantidade, Enter — aplicar · Espaço — igual/passo · Esc — outra abertura",
- "hint.tag.first": "Marcar: clique numa porta, janela, parede ou compartimento · arraste uma marca · Delete – remover · Esc – sair",
+ "hint.tag.first": "Marcar: clique numa porta, janela, parede, móvel ou compartimento · arraste uma marca · Delete – remover · Esc – sair",
  "hint.number.first": "Numeração: clique nos elementos em ordem, o número aumenta · Esc — sair",
  "dt.equal": "Igual",
  "dt.step": "Passo",

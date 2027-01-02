@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "चुने हुए तत्वों पर फ़ील्ड \"{key}\" नहीं बदला जा सकता",
+ "query.err.cannot_change": "चुने हुए तत्वों पर फ़ील्ड \"{key}\" नहीं बदला जा सकता। कोई दूसरा फ़ील्ड चुनें।",
  "query.err.div0": "शून्य से भाग",
  "query.err.empty_cond": "शर्त खाली है",
  "query.err.expect_assign": "अपेक्षित \"फ़ील्ड=मान\"",
@@ -37,7 +37,7 @@
  "query.pal.query": "क्वेरी",
  "query.pal.plan": "प्लान",
  "query.pal.level": "मंज़िल",
- "query.pal.view": "दृश्य",
+ "query.pal.view": "व्यू",
  "query.pal.save_filter": "क्वेरी को प्रोजेक्ट फ़िल्टर के रूप में सहेजें",
  "query.pal.head": "तत्व, व्यू, फ़िल्टर",
  "query.bulk.tip": "Enter: सभी चुने गए पर लागू करें (एक अनडू चरण)",
@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# room",
   "other": "# rooms"
- }
+ },
+ "query.err.no_material": "“{name}” नाम की कोई सामग्री नहीं: नाम बदला या हटाया गया है।"
 }

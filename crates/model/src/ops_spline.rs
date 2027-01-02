@@ -54,14 +54,15 @@ pub(super) fn create(
     ty: Option<&Ref>,
     fields: &[Field],
 ) -> Result<(), Fail> {
-    let (mut through, mut tol) = (vec![], None);
+    let (mut through, mut tol, mut off0) = (vec![], None, None);
     for f in fields {
         match f.name.as_str() {
             "through" => through = points_of(f)?,
             "tolerance" => tol = Some(positive_len(f)?),
+            "offset0" => off0 = opt_len(f)?,
             other => {
                 return Err(unsupported(format!(
-                    "`{other}` is not taken by a spline wall on create (fields: through, tolerance)"
+                    "`{other}` is not taken by a spline wall on create (fields: through, tolerance, offset0)"
                 )))
             }
         }
@@ -81,6 +82,7 @@ pub(super) fn create(
     pts.push((pb[0], pb[1]));
     let mut s = SplineWallSpec::through(lv, wall_type, &pts, height.to_m())?;
     s.base_offset = pa[2] - elev;
+    s.offset0 = off0;
     if let Some(t) = tol {
         s.tol = t;
     }

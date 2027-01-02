@@ -22,7 +22,7 @@ use super::build::{MepBuild, SysRef};
 use super::duct_sizing;
 use super::circuit::{CircuitDevice, CircuitKind, CircuitSpec};
 use super::std_rules::{StdRule, DRAIN_SLOPE, DRAIN_TURN};
-use super::riser_join::{foot_of, join_riser, reach_span, stack_of, with_foot, with_standing, Join, Stack};
+use super::riser_join::{foot_of, join_riser, reach_span, stack_of, stand_alone, standing_riser, with_foot, Join, Stack};
 use super::{arc_len, arc_points, invalid, read_run, RunSpec, WorldPort};
 use crate::{Error, Model, OpeningSpec};
 
@@ -394,6 +394,8 @@ struct Site {
     stacks: Vec<Stack>,
     /// Vertical pieces that cross no level: the foot of a layout's riser is one of them.
     feet: Vec<Stack>,
+    /// Runs of the model that are one vertical piece ending on no connector.
+    risers: Vec<Stack>,
     /// Riser points the requests of this plan ask for (system name, level, plan point, half
     /// size): other systems route clear of them before those risers are laid.
     reserved: Vec<(String, i64, V2, f64)>,
@@ -1321,10 +1323,13 @@ impl Model {
         let zs: Vec<f64> = levels.iter().map(|l| l.1).collect();
         let names: HashMap<i64, String> =
             self.mep_systems()?.into_iter().map(|s| (s.id, s.name)).collect();
-        let (mut others, mut stacks, mut feet) = (vec![], vec![], vec![]);
+        let (mut others, mut stacks, mut feet, mut risers) = (vec![], vec![], vec![], vec![]);
         for id in self.mep_runs(None)? {
             let s = read_run(&self.db, id)?;
             let r = half(&s.section);
+            if let ([a, b], Some(n)) = (s.pts().as_slice(), names.get(&s.system)) {
+                risers.extend(foot_of(n, *a, *b, &zs));
+            }
             for w in s.pts().windows(2) {
                 others.push(routed(&s.section, w[0], w[1]));
                 if let Some(st) = names.get(&s.system).and_then(|n| stack_of(n, w[0], w[1], &zs)) {
@@ -1338,6 +1343,8 @@ impl Model {
             grow(v2(p.at.0, p.at.1));
             ports.insert((p.comp, p.name.clone()), p);
         }
+        let at: Vec<V3> = ports.values().map(|p| pv(p.at)).collect();
+        let risers = stand_alone(risers, &at);
         let mut axes = (vec![], vec![]);
         for g in self.grids()? {
             let (a, b) = (g.spec.a, g.spec.b);
@@ -1373,6 +1380,7 @@ impl Model {
             ceilings,
             stacks,
             feet,
+            risers,
             reserved: vec![],
             levels,
             ports,
@@ -2085,19 +2093,21 @@ impl Model {
                     } else {
                         (li.checked_sub(1).map(|i| site.levels[i].1), zn)
                     };
+                    // a part that does not hang its board branches off the riser the board is on
+                    let later = part.is_some_and(|p| p.lowest)
+                        && !gravity
+                        && req.cabling.as_ref().is_some_and(|c| c.of.iter().all(Option::is_some));
+                    let standing = later.then(|| standing_riser(&site.risers, &req.name, v2(*x, *y), layer)).flatten();
+                    let asked = standing.as_ref().map_or(v2(*x, *y), |s| s.at);
                     let known = match part {
                         Some(p) if !p.lowest && !gravity => {
-                            with_foot(&site.stacks, &site.feet, &req.name, v2(*x, *y), near, layer)
+                            with_foot(&site.stacks, &site.feet, &req.name, asked, near, layer)
                         }
-                        // a part that does not hang its board branches off the riser the board is on
-                        Some(_) if !gravity && req.cabling.as_ref().is_some_and(|c| c.of.iter().all(Option::is_some)) => {
-                            with_standing(&site.stacks, &site.feet, &req.name, v2(*x, *y), near, layer)
-                        }
-                        _ => site.stacks.clone(),
+                        _ => site.stacks.iter().cloned().chain(standing).collect(),
                     };
                     let span = |p: V2| reach_span(&known, &req.name, p, near, (z0, z1), storey);
                     let (at, moved) = free_riser_spot(
-                        v2(*x, *y),
+                        asked,
                         &|p| {
                             let j = join_riser(&known, &req.name, p, near, span(p), layer);
                             let Join::New { a, b, below, above } = j else { return true };
@@ -2880,6 +2890,7 @@ impl MepBuild {
         self.runs.extend(o.runs.into_iter().map(|(r, s)| (map(r), s)));
         self.links
             .extend(o.links.into_iter().map(|(c, k, r)| (c, k, map(r))));
+        self.flows.extend(o.flows);
         self.sleeves.extend(o.sleeves);
         self.holes.extend(o.holes);
         let first = self.circuits.len();

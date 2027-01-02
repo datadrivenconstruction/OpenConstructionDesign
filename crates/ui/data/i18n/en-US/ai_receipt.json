@@ -16,7 +16,7 @@
  "ai.receipt.promote": "Make working",
  "ai.receipt.promote.tip": "Turn the draft family into a working one (one undo step)",
  "ai.receipt.promoted": "The family is now working",
- "ai.receipt.promote_failed": "The family could not be made working",
+ "ai.receipt.promote_failed": "The family could not be made working. Try again; if it repeats, report it from Help.",
  "cmd.ai.receipt_undo": "Undo last AI plan",
  "ai.receipt.play": "Play build",
  "ai.receipt.play.tip": "Watch this apply being built, the camera follows"

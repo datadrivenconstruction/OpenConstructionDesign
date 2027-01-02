@@ -11,5 +11,6 @@
  "text_style.bad_number": "Adjon meg számot {min} és {max} között",
  "text_style.tip.next_ring": "Zárja le ezt a kontúrt, és kezdjen egy másikat ugyanabban a területben",
  "text_style.tip.edit_text": "A szöveg szerkesztése helyben",
- "text_style.tip.add_leader": "Mutatóvonal hozzáadása ehhez a szöveghez"
+ "text_style.tip.add_leader": "Mutatóvonal hozzáadása ehhez a szöveghez",
+ "text_style.tip.drop_leader": "Mutatóvonal törlése erről a szövegről"
 }

@@ -150,9 +150,22 @@ def coordination(m):
     return [("body", left, GLASS), ("body", right, LEFT), ("body", front, AMBER_HI)], front, None
 
 
+def view_back(m):
+    """The magnifier of the zoom commands with an arrow to the view before."""
+    lens, *rest = {
+        16: ("M1.5 6.5a5 5 0 1 0 10 0a5 5 0 1 0 -10 0z", "M10.2 10.2L14.5 14.5", "M4 6.5H9", "M6 4.5L4 6.5L6 8.5"),
+        20: ("M2.5 8.5a6 6 0 1 0 12 0a6 6 0 1 0 -12 0z", "M13 13L17.5 17.5", "M5.5 8.5H11.5", "M8 6L5.5 8.5L8 11"),
+        24: ("M3 10a8 8 0 1 0 16 0a8 8 0 1 0 -16 0z", "M16.8 15.8L22 21", "M7 10H15", "M10 7L7 10L10 13"),
+    }[m]
+    return [("body", lens, WHITE)], lens, [lens, *rest]
+
+
 def on_grid(d, m):
-    """Path data drawn on the 24 grid (absolute M L H V Z only) moved to the half pixels of `m`."""
-    return re.sub(r"[\d.]+", lambda v: f"{math.floor(float(v[0]) * m / 24) + 0.5:g}", d) if m != 24 else d
+    """Path data drawn on the 24 grid (absolute M L H V Z only) moved to the half pixels of `m`; the
+    2 px stroke of the 24 master is sharp on whole pixels."""
+    if m == 24:
+        return re.sub(r"[\d.]+", lambda v: f"{math.floor(float(v[0])) + 1}", d)
+    return re.sub(r"[\d.]+", lambda v: f"{math.floor(float(v[0]) * m / 24) + 0.5:g}", d)
 
 
 # ERP tab, line styles only (Solid: solid_erp.py): accent body, other strokes.
@@ -170,23 +183,71 @@ ERP = {
                     "M16.5 7.5L21.5 2.5", "M17.5 2.5H21.5V6.5"),
     "erp-open": ("M2.5 6.5H18.5V21.5H2.5Z", "M10.5 6.5H2.5V21.5H18.5V14.5", "M2.5 10.5H8.5", "M12.5 11.5L21.5 2.5",
                  "M16.5 2.5H21.5V7.5"),
+    "wall-unite": ("M2.5 14.5H21.5V20.5H2.5Z", "M2.5 3.5H9.5V8.5H2.5Z", "M14.5 3.5H21.5V8.5H14.5Z"),
+}
+# Tools of the palette, menus and windows, line styles only (Solid: solid_tools.py), same layout.
+TOOLS = {
+    "wall-attach-base": ("M6.5 2.5H18.5V8.5H6.5Z", "M12.5 8.5V17.5", "M9.5 14.5L12.5 17.5L15.5 14.5", "M2.5 21.5H21.5"),
+    "wall-type-library": ("M5.5 2.5H9.5V21.5H5.5Z", "M2.5 2.5H12.5V21.5H2.5Z", "M15.5 5.5H21.5M15.5 12.5H21.5M15.5 18.5H21.5"),
+    "wall-type-swap": ("M5.5 2.5H9.5V21.5H5.5Z", "M2.5 2.5H12.5V21.5H2.5Z", "M18.5 2.5V21.5",
+                       "M15.5 5.5L18.5 2.5L21.5 5.5", "M15.5 18.5L18.5 21.5L21.5 18.5"),
+    "host-change": ("M2.5 17.5H21.5V21.5H2.5Z", "M8.5 2.5H2.5V6.5H8.5", "M15.5 2.5H21.5V6.5H15.5", "M12.5 2.5V14.5",
+                    "M9.5 11.5L12.5 14.5L15.5 11.5"),
+    "measure-distance": ("M2.5 12.5H21.5V20.5H2.5Z", "M6.5 12.5V15.5M12.5 12.5V15.5M17.5 12.5V15.5", "M2.5 6.5H21.5",
+                         "M5.5 3.5L2.5 6.5L5.5 9.5", "M18.5 3.5L21.5 6.5L18.5 9.5"),
+    "measure-gap": ("M17.5 2.5H21.5V21.5H17.5Z", "M2.5 2.5H6.5V21.5H2.5Z", "M8.5 12.5H15.5",
+                    "M10.5 9.5L8.5 12.5L10.5 15.5", "M14.5 9.5L15.5 12.5L14.5 15.5"),
+    "measure-angle": ("M2.5 20.5L9.5 9.5L13.5 12.5L15.5 20.5Z", "M14.5 2.5L2.5 20.5H21.5", "M9.5 9.5L13.5 12.5L15.5 20.5"),
+    "measure-area": ("M7.5 7.5H21.5V21.5H7.5Z", "M7.5 2.5H21.5", "M2.5 7.5V21.5"),
+    "measure-volume": ("M2.5 6.5L12.5 11.5V21.5L2.5 17.5Z", "M12.5 2.5L21.5 6.5V17.5L12.5 21.5L2.5 17.5V6.5Z",
+                       "M2.5 6.5L12.5 11.5L21.5 6.5M12.5 11.5V21.5"),
+    "measure-slope": ("M2.5 21.5L21.5 11.5V21.5Z", "M3.5 12.5L18.5 3.5", "M13.5 2.5L18.5 3.5L17.5 8.5"),
+    "measure-chain": ("M2.5 17.5H6.5V21.5H2.5Z", "M5.5 17.5L8.5 6.5L14.5 15.5L18.5 6.5", "M17.5 2.5H21.5V6.5H17.5Z"),
+    "modal-run": ("M9.5 21.5L10.5 14.5L17.5 2.5L21.5 6.5L16.5 14.5L15.5 21.5Z", "M5.5 21.5V2.5", "M2.5 21.5H21.5"),
+    "rebar-host": ("M2.5 2.5H11.5V21.5H2.5Z", "M6.5 5.5V18.5", "M14.5 12.5H21.5", "M18.5 8.5L21.5 12.5L18.5 15.5"),
+    "circuit": ("M2.5 2.5H21.5V21.5H2.5Z", "M14.5 5.5L8.5 12.5H15.5L9.5 18.5"),
+    "room-loads": ("M2.5 2.5H21.5V21.5H2.5Z", "M12.5 5.5V14.5", "M9.5 14.5H15.5V18.5H9.5Z"),
+    "services-3d": ("M2.5 9.5L12.5 2.5L21.5 9.5V21.5H2.5Z", "M6.5 11.5H12.5V17.5H18.5"),
+    "orbit-center": ("M9.5 9.5H15.5V15.5H9.5Z", "M20.5 9.5L21.5 14.5L18.5 19.5L12.5 21.5L6.5 19.5L2.5 14.5L3.5 8.5L7.5 4.5L14.5 3.5",
+                     "M11.5 1.5L14.5 3.5L12.5 6.5"),
+    "orbit-auto": ("M9.5 8.5L16.5 12.5L9.5 16.5Z", "M20.5 9.5L21.5 14.5L18.5 19.5L12.5 21.5L6.5 19.5L2.5 14.5L3.5 8.5L7.5 4.5L14.5 3.5",
+                   "M11.5 1.5L14.5 3.5L12.5 6.5"),
+    "panes": ("M2.5 2.5H12.5V12.5H2.5Z", "M2.5 2.5H21.5V21.5H2.5Z", "M12.5 2.5V21.5M2.5 12.5H21.5"),
+    "pane-max": ("M2.5 2.5H9.5V9.5H2.5Z", "M2.5 2.5H21.5V21.5H2.5Z", "M12.5 12.5L18.5 18.5", "M18.5 13.5V18.5H13.5"),
+    "share": ("M2.5 9.5H8.5V15.5H2.5Z", "M15.5 2.5H21.5V8.5H15.5Z", "M15.5 15.5H21.5V21.5H15.5Z",
+              "M8.5 11.5L15.5 6.5M8.5 14.5L15.5 18.5"),
+    "pointcloud": ("M8.5 2.5H15.5V8.5H8.5Z", "M12.5 5.5V6.5M5.5 8.5V9.5M18.5 8.5V9.5M12.5 12.5V13.5M5.5 15.5V16.5M18.5 15.5V16.5"
+                   "M12.5 18.5V19.5M2.5 12.5V13.5M21.5 12.5V13.5"),
+    "scope": ("M3.5 4.5H20.5V21.5H3.5Z", "M8.5 2.5H15.5V6.5H8.5Z", "M8.5 13.5L11.5 16.5L16.5 10.5"),
+    "scene-out": ("M2.5 14.5H21.5V21.5H2.5Z", "M8.5 14.5V21.5M15.5 14.5V21.5", "M12.5 11.5V2.5", "M8.5 5.5L12.5 2.5L15.5 5.5"),
+    "documents-out": ("M6.5 6.5H15.5V21.5H6.5Z", "M15.5 11.5V6.5H6.5V21.5H15.5V18.5", "M3.5 18.5H2.5V2.5H12.5V3.5",
+                      "M9.5 15.5H21.5", "M18.5 12.5L21.5 15.5L18.5 18.5"),
+    "plug": ("M6.5 2.5H9.5V7.5H14.5V2.5H17.5V7.5H18.5V13.5L15.5 16.5H13.5V21.5H10.5V16.5H8.5L5.5 13.5V7.5H6.5Z",),
 }
 # the accent body of these is cut by a mark, so its outline is not drawn
-CUT = {"erp-last", "erp-open"}
+CUT = {"erp-last", "erp-open", "measure-angle", "documents-out", "pointcloud"}
 
 
-def erp(name):
+def strokes(name, table):
     def draw(m):
-        body, *rest = (on_grid(d, m) for d in ERP[name])
+        body, *rest = (on_grid(d, m) for d in table[name])
         lines = rest if name in CUT else [body, *rest]
         return [("body", body, WHITE)], body, lines
 
     return draw
 
 
-GLYPHS = {"model-check": model_check, "assembly-sheet": assembly_sheet, "gbxml-out": gbxml_out,
+def survey_point(m):
+    """A station mark: the triangle with its point."""
+    tri, dot = {16: ("M8 2L14.5 13.5H1.5Z", "M8 8A1.5 1.5 0 1 1 8 11A1.5 1.5 0 1 1 8 8Z"),
+                20: ("M10 2.5L18 17H2Z", "M10 10A2 2 0 1 1 10 14A2 2 0 1 1 10 10Z"),
+                24: ("M12 3L21.5 20.5H2.5Z", "M12 13A2 2 0 1 1 12 17A2 2 0 1 1 12 13Z")}[m]
+    return [("body", tri, GLASS), ("body", dot, AMBER)], tri, None
+
+
+GLYPHS = {"survey-point": survey_point, "model-check": model_check, "assembly-sheet": assembly_sheet, "gbxml-out": gbxml_out,
           "idf-out": idf_out, "check-shield": check_shield, "layout-reset": layout_reset,
-          "render-out": render_out, "coordination": coordination, **{n: erp(n) for n in ERP}}
+          "render-out": render_out, "coordination": coordination, "view-back": view_back, **{n: strokes(n, t) for t in (ERP, TOOLS) for n in t}}
 
 
 def svg(name, style, size):

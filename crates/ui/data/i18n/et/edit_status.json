@@ -40,7 +40,14 @@
  "edit_status.diag.piece": "Sein {id}: kiht {l}, osa {k}: {e}",
  "edit_status.diag.filler": "Liitekoha täitematerjal: {e}",
  "edit_status.corner.pinned": "Sein #{id} on kinnitatud: see jäi paigale ja nurk on lahti",
+ "edit_status.corner.pinned_beam": "Tala #{id} on kinnitatud: see jäi paigale ega toetu enam nihutatule",
  "edit_status.corner.join_off": "Seina #{id} ei tohi siin ühendada: see jäi paigale ja nurk on lahti",
  "edit_status.corner.no_room": "Sein #{id} lõikaks paigaldatud elementi või kaoks: see jäi paigale ja nurk on lahti",
- "edit_status.corner.pinned_hosted": "Seinal #{id} on kinnitatud element: see jäi paigale ja nurk on lahti"
+ "edit_status.corner.pinned_hosted": "Seinal #{id} on kinnitatud element: see jäi paigale ja nurk on lahti",
+ "edit_status.corner.curved": "Sein #{id} ei liigu kõvera seina juures kaasa: see jäi paigale ja nurk on lahti",
+ "edit_status.corner.off_end": "Sein #{id}: sein, mille juures see lõppes, ei ulatu enam selleni ja liitekoht on lahti",
+ "cmd.edit.select_left": "Vali avatud liitekohaga seinad",
+ "edit_status.opening.above_top": "Ava #{id} ulatub üle oma seina ülaserva",
+ "edit_status.corner.grouped": "Sein #{id} kuulub rühma: see jäi paigale ja nurk on lahti",
+ "edit_status.corner.grouped_beam": "Tala #{id} kuulub rühma: see jäi paigale ega toetu enam nihutatule"
 }

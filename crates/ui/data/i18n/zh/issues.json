@@ -53,7 +53,7 @@
  "issues.issue.created": "已创建问题：{title}",
  "issues.issue.open": "打开",
  "issues.issue.exists": "此问题已登记为 #{id}。",
- "issues.issue.elems_gone": "此模型中不存在任何关联构件。",
+ "issues.issue.elems_gone": "此模型中不存在任何关联构件。请确认这是正确的项目。",
  "issues.bcf.import_title": "导入 BCF",
  "issues.bcf.export_title": "导出 BCF",
  "issues.bcf.imported": "已导入 {n} 个问题（新建 {created}，更新 {updated}）。匹配构件：{matched}，未找到：{unmatched}。",

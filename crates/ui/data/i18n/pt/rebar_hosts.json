@@ -7,6 +7,7 @@
  "rebar_hosts.kind.slab": "Laje",
  "rebar_hosts.kind.footing": "Sapata",
  "rebar_hosts.kind.raft": "Laje de fundação",
+ "rebar_hosts.kind.strip_footing": "Sapata contínua",
  "rebar_hosts.n.column": {
   "one": "# pilar",
   "other": "# pilares"
@@ -30,6 +31,10 @@
  "rebar_hosts.n.raft": {
   "one": "# laje de fundação",
   "other": "# lajes de fundação"
+ },
+ "rebar_hosts.n.strip_footing": {
+  "one": "# sapata contínua",
+  "other": "# sapatas contínuas"
  },
  "rebar_hosts.mixed_note": "Pilares e vigas recebem barras e estribos; paredes, lajes e fundações recebem malha. Selecione um grupo para adicionar armadura.",
  "rebar_hosts.why.mixed": "A seleção mistura pilares ou vigas com paredes, lajes ou fundações. Selecione um grupo.",

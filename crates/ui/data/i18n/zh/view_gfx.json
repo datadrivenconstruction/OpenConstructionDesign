@@ -191,5 +191,7 @@
  "view_props.template_tip": "样板控制部分属性：它们显示为“(样板)”，并在样板中修改",
  "view_props.by_template": "{value}（样板）",
  "view_props.refused": "未更改视图属性：{why}",
- "view_gfx.cat.group": "组"
+ "view_gfx.cat.group": "组",
+ "view_gfx.tpl.save_first": "请先保存样板：它有未保存的更改。",
+ "view_gfx.tpl.applied_locked": "已应用。保留了被链接样板锁定设置的视图数：{n}。"
 }

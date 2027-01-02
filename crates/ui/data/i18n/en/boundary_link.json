@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Not moved, an opening or a drawn top would not fit: {walls}",
  "boundary_link.follow.columns": "Columns moved with the floor: {n}",
  "boundary_link.follow.columns_kept": "Not moved, no column height would be left: {columns}",
- "boundary_link.follow.blocked": "Floor {slab} cannot follow wall {wall}: its outline would be invalid"
+ "boundary_link.follow.blocked": "Floor {slab} cannot follow wall {wall}: its outline would be invalid",
+ "boundary_link.follow.grouped": "Not moved, part of a group: {items}"
 }

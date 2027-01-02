@@ -185,5 +185,7 @@
  "sch.group_fold": "Свий групата",
  "sch.group_unfold": "Разгъни групата",
  "sch.partial_tip": "Частичен сбор: само {n} от {m} реда имат стойност. Без стойност: {rows}",
- "sch.partial_total": "{total} ({n} от {m})"
+ "sch.partial_total": "{total} ({n} от {m})",
+ "sch.f.empty_zero": "Прието за нула, няма стойност в: {cols}",
+ "sch.f.empty_note": "Клетки, приели празна стойност за нула: {n}"
 }

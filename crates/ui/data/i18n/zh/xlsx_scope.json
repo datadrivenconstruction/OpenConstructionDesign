@@ -17,7 +17,7 @@
  "xlsx_scope.cat_grids": "轴网",
  "xlsx_scope.nothing_selected": "未选择任何内容：请先选择元素或选择其他范围。",
  "xlsx_scope.no_categories": "请至少勾选一个类别。",
- "xlsx_scope.no_level": "未找到当前标高。",
+ "xlsx_scope.no_level": "未找到当前标高。请选择标高后重新导出。",
  "xlsx_scope.export": "导出",
  "xlsx_scope.preview_scope": "导出范围：{scope}。此范围之外的元素绝不会被更改或删除。"
 }

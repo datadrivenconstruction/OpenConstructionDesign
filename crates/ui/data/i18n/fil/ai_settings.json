@@ -1,7 +1,7 @@
 {
  "ai.settings.num_bad": "Hindi numero. I-type ito gaya ng 0.5.",
  "ai.settings.num_comma": "Gumamit ng tuldok bilang decimal mark, gaya ng 0.5.",
- "ai.settings.num_negative": "Hindi maaaring negatibo ang numero.",
+ "ai.settings.num_negative": "Hindi maaaring negatibo ang numero. Mag-type ng zero o higit pa.",
  "ai.settings.unit_money": "pera",
  "ai.settings.unit_tokens": "token",
  "ai.settings.unit_secs": "segundo",

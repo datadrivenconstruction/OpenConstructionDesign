@@ -29,7 +29,7 @@
  "save.saved_as": "Збережено як {name}",
  "save.original_off": "Відтепер збереження в IFC більше не замінює імпортований файл",
  "save.pill.replaces": "замінює оригінал",
- "cmd.file.ifc_replace_original": "Замінювати вихідний IFC під час збереження",
+ "cmd.file.ifc_replace_original": "Замінювати вихідний IFC при збереженні",
  "save.original_on": "Відтепер збереження в IFC замінює імпортований файл",
  "save.btn.open_folder": "Відкрити папку",
  "save.btn.use_original": "Відтепер використовувати оригінал",

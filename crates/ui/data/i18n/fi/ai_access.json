@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "Mitä tekoälyavustaja ja agentit saavat muuttaa",
+ "ai.access.hint": "Ne saavat aina lukea kaiken. Ne eivät lisää, muuta tai poista lajia, jota ei ole valittu; voit itse muokata sitä edelleen. Tallennetaan projektiin.",
+ "ai.access.refused": "{what} pysyy ennallaan: tekoälyavustaja ja agentit eivät saa muuttaa tätä lajia ({kind}). Salli se tekoälyavustajan asetuksissa, sivulla Projekti: {setting}"
+}

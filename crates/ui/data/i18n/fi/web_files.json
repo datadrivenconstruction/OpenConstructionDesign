@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} on latauskansiossa. Säilytä se: tämä tiedosto on projektisi.",
+ "web_files.saved": "{name} annettiin selaimen ladattavaksi. Säilytä tiedosto: se on projektisi.",
  "web_files.opened": "Avattu: {name}",
  "web_files.read_failed": "Tiedostoa {name} ei voitu lukea: {why}",
  "web_files.too_big": "{name} on {size} Mt, selain ottaa enintään {max} Mt. Avaa se työpöytäohjelmassa.",
@@ -12,5 +12,7 @@
  "web_files.original.new": "Projektista kirjoitetaan uusi IFC-tiedosto. Siinä ei ole sitä, mitä alkuperäinen sisältää mutta tämä projekti ei.",
  "web_files.original.missing": "Alkuperäinen {name} ei ole sivun käytettävissä. Valitse se, niin muutokset kirjoitetaan siihen.",
  "web_files.original.other": "{name} ei ole tiedosto, josta tämä projekti avattiin, tai se on muuttunut sen jälkeen.",
- "web_files.original.cannot": "Näitä muutoksia ei voi kirjoittaa tiedostoon {name}."
+ "web_files.original.cannot": "Näitä muutoksia ei voi kirjoittaa tiedostoon {name}. Tallenna ne uutena tiedostona.",
+ "web_files.only_desktop": "Työpöytäohjelmassa. Lataa napsauttamalla.",
+ "web_files.only_desktop_ribbon": "Työpöytäohjelmassa."
 }

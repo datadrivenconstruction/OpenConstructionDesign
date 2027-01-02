@@ -4,7 +4,7 @@
 //! fill, style, hidden elements, category rules, level view). Coordinates in the spec are
 //! model coordinates (z from the project zero); in the scene z is measured from the current level elevation.
 
-use super::{Action, CatRule, Nav};
+use super::{Action, CatRule, Nav, ONCE_OTHER};
 use crate::editor::{OpFn, Sel};
 use crate::shell::EditorApp;
 use ddc_model::{CategoryRule, View3dCamera, View3dSpec};
@@ -93,9 +93,22 @@ pub fn spec_of(
                 visible: r.visible,
                 transparency: r.transparency,
             })
+            .chain(shown_beside_other(nav))
             .collect(),
         level: nav.level_view,
+        focus: super::focus::to_saved(nav, section, elevation),
     }
+}
+
+/// Roofs, stairs and structure without a rule while "other" has one: written out, since a view
+/// that does not name them is one from before and has them under "other".
+fn shown_beside_other(nav: &Nav) -> impl Iterator<Item = CategoryRule> + '_ {
+    let plain = move |c: &str| nav.rules.get(c).is_none_or(|r| *r == CatRule::default());
+    ONCE_OTHER.into_iter().filter(move |c| plain(c) && !plain("other")).map(|c| CategoryRule {
+        category: c.into(),
+        visible: true,
+        transparency: 0,
+    })
 }
 
 /// Apply a spec to the camera and navigation (z relative to `elevation`); returns the view's hidden
@@ -139,13 +152,39 @@ pub fn apply_spec(
             )
         })
         .collect::<BTreeMap<_, _>>();
-    nav.temp = None;
-    nav.focus = None;
+    if let Some(other) = nav.rules.get("other").copied() {
+        for c in ONCE_OTHER {
+            nav.rules.entry(c.into()).or_insert(other);
+        }
+    }
+    (nav.temp, nav.focus) = match &s.focus {
+        Some(f) => {
+            let (temp, before) = super::focus::from_saved(f, *section, elevation);
+            (Some(temp), Some(before))
+        }
+        None => (None, None),
+    };
     nav.level_view = s.level;
     s.hidden
         .iter()
         .filter_map(|(k, id)| sel_from_key(k, *id))
         .collect()
+}
+
+/// `s` with its plan positions moved by `d`: a kept view is in model coordinates, the camera
+/// and the cuts in those of the scene.
+fn moved(mut s: View3dSpec, d: [f64; 2]) -> View3dSpec {
+    let by = |p: &mut [f64; 3]| (p[0], p[1]) = (p[0] + d[0], p[1] + d[1]);
+    by(&mut s.camera.target);
+    let before = s.focus.as_mut().and_then(|f| f.before.as_mut()).and_then(|b| b.section_box.as_mut());
+    for b in s.section_box.as_mut().into_iter().chain(before) {
+        by(&mut b.0);
+        by(&mut b.1);
+    }
+    if let Some(c) = &mut s.cut {
+        by(&mut c.at);
+    }
+    s
 }
 
 /// The view as it is now, under `name`.
@@ -170,7 +209,7 @@ pub(super) fn current_spec(a: &EditorApp, name: &str) -> View3dSpec {
             offset: f64::from(p.offset),
         }
     });
-    s
+    moved(s, [a.ed.plan_origin.x, a.ed.plan_origin.y])
 }
 
 /// A model edit as a single editor undo step.
@@ -199,6 +238,15 @@ fn shown_hidden(a: &EditorApp) -> Vec<Sel> {
                 .copied()
                 .filter(|s| !v.contains(s)),
         )
+        .chain(
+            a.ed
+                .model
+                .view_hidden(ddc_model::ViewKey::ThreeD)
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|(t, id)| crate::isolate::sel_of_row(&t, id))
+                .filter(|s| !v.contains(s)),
+        )
         .collect()
 }
 
@@ -216,7 +264,7 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                             .and_then(|v| v.last().map(|x| x.0));
                     msg(a, "v3d.msg.saved");
                 }
-                Err(err) => a.ed.status = Some(err.to_string()),
+                Err(err) => a.ed.status = Some(crate::said(&err)),
             }
         }
         Action::Overwrite(id) => {
@@ -234,7 +282,7 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                     a.view.nav.current = Some(id);
                     msg(a, "v3d.msg.saved");
                 }
-                Err(err) => a.ed.status = Some(err.to_string()),
+                Err(err) => a.ed.status = Some(crate::said(&err)),
             }
         }
         Action::Rename(id, name) => {
@@ -247,7 +295,7 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                 m.update_view3d(id, &s)
             }));
             if let Err(err) = r {
-                a.ed.status = Some(err.to_string());
+                a.ed.status = Some(crate::said(&err));
             }
         }
         Action::Delete(id) => match a.ed.run_op(op(move |m| m.delete_view3d(id))) {
@@ -267,7 +315,7 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                 a.ed.status = Some(a.sh.cat.tf("v3d.msg.deleted_named", &[("name", &name)]));
                 a.ed.offer_undo();
             }
-            Err(err) => a.ed.status = Some(err.to_string()),
+            Err(err) => a.ed.status = Some(crate::said(&err)),
         },
         Action::Restore(id) => {
             let Ok(s) = a.ed.model.view3d(id) else {
@@ -279,9 +327,11 @@ pub fn apply(a: &mut EditorApp, act: Action) {
             // the level change is already accounted for: the scene shift in `sync` is not repeated
             let e = a.ed.elevation;
             let was = a.view.nav.elevation.replace(e);
-            if let (Some(old), Some((home, _))) = (was, &mut a.view.nav.home) {
-                home.target.z -= (e - old) as f32;
+            if let Some(old) = was {
+                a.view.nav.lower_places((e - old) as f32);
             }
+            // moved in f64, before the cast to the scene
+            let s = moved(s, [-a.ed.plan_origin.x, -a.ed.plan_origin.y]);
             let hidden = apply_spec(
                 &s,
                 &mut a.view.camera,
@@ -310,6 +360,9 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                 p
             });
             a.view.boxed.clear();
+            a.view.forget_box();
+            // an element isolated or hidden for a moment is no part of the opened view
+            a.plan.b.vis.reset();
             // the view's own set: what is hidden on the plan is neither lost nor replaced
             a.view.nav.set_view_hidden(hidden.into_iter().collect());
             a.view.nav.current = Some(id);

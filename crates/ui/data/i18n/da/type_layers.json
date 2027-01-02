@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Konturerne viser de nye lag. Samlinger, rum og mængder følger, når ændringen er bekræftet.",
+ "type_layers.draft_limit": "Forhåndsvisning: {n} af {of} elementer",
  "type_layers.layer.insert": "Indsæt lag nedenfor",
  "type_layers.layer.delete": "Slet lag",
  "type_layers.layer.delete_last": "En type skal have mindst ét lag",

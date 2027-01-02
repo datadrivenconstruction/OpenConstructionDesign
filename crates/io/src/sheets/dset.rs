@@ -24,6 +24,7 @@ use ddc_model::{
 use super::output::stamp_from_project;
 use super::dset_content::Content;
 use super::dset_count as count;
+use super::dset_services as services;
 use super::dset_country::{within, Limits};
 use super::dset_rooms::{room_note, room_numbers, show_rooms, typical_rooms, Numbers};
 use super::dset_tags::settle_tags;
@@ -41,18 +42,60 @@ use super::{
 /// Model schedules a set carries, in sheet order; curtain walls are the glazing that has no
 /// window row.
 pub const SCHEDULES: [&str; 6] = ["rooms", "doors", "windows", "curtains~all", "areas", "finishes"];
-/// Paper sizes tried when none is given, smallest first (all landscape).
-const PAPERS: [&str; 4] = ["A3", "A2", "A1", "A0"];
-/// The scale a sheet's views take instead of 1:100 when its paper has the room.
-const FINE: f64 = 50.0;
+/// Paper and scales a set chooses from, by the units of the project.
+pub(super) struct Ladder {
+    /// Paper sizes tried when none is given, smallest first (all landscape).
+    pub papers: &'static [&'static str],
+    /// The paper below them for a sheet with little on it.
+    pub small: &'static str,
+    /// The scale a sheet's views take instead of the first one when its paper has the room.
+    pub fine: f64,
+    /// Scales tried when none is given, finest first.
+    pub scales: [f64; 4],
+    /// The row a view goes up when it fits no paper at its own scale.
+    pub steps: [f64; 8],
+    /// Scales of a site plan, of an enlarged room and stair and of a junction, finest first.
+    pub site: [f64; 5],
+    pub room: [f64; 3],
+    pub stair: [f64; 2],
+    pub detail: [f64; 2],
+}
+
+const METRIC: Ladder = Ladder {
+    papers: &["A3", "A2", "A1", "A0"],
+    small: "A4",
+    fine: 50.0,
+    scales: [100.0, 200.0, 400.0, 500.0],
+    steps: [10.0, 20.0, 25.0, 50.0, 100.0, 200.0, 400.0, 500.0],
+    site: [100.0, 200.0, 250.0, 500.0, 1000.0],
+    room: [20.0, 25.0, 50.0],
+    stair: [50.0, 100.0],
+    detail: super::dset_content::DETAIL_SCALES,
+};
+
+/// Inch scales: 96 is 1/8" = 1'-0", 48 is 1/4", 240 is 1" = 20'.
+const FEET: Ladder = Ladder {
+    papers: &["ARCH B", "ARCH C", "ARCH D"],
+    small: "ARCH A",
+    fine: 48.0,
+    scales: [96.0, 192.0, 384.0, 480.0],
+    steps: [12.0, 16.0, 24.0, 48.0, 96.0, 192.0, 384.0, 480.0],
+    site: [120.0, 240.0, 360.0, 480.0, 960.0],
+    room: [24.0, 32.0, 48.0],
+    stair: [48.0, 96.0],
+    detail: [8.0, 12.0],
+};
+
+pub(super) fn ladder(units: super::LengthUnits) -> &'static Ladder {
+    match units {
+        super::LengthUnits::Metric => &METRIC,
+        super::LengthUnits::Imperial => &FEET,
+    }
+}
 /// Rows of all schedules together up to which every paper is tried for them.
 const ROWS_TRIED: usize = 1500;
 /// What one more sheet weighs against its paper, m².
 const SHEET_COST: f64 = 0.06;
-/// Scales tried when none is given, finest first.
-const SCALES: [f64; 4] = [100.0, 200.0, 400.0, 500.0];
-/// The row a view goes up when it fits no paper at its own scale.
-const STEPS: [f64; 8] = [10.0, 20.0, 25.0, 50.0, 100.0, 200.0, 400.0, 500.0];
 /// Space kept inside the frame, between views, and between schedule parts, mm.
 const MARGIN: f64 = 5.0;
 const GAP: f64 = 12.0;
@@ -170,11 +213,15 @@ pub struct Region {
 
 impl Region {
     pub fn of(standard: &str, paper: &str) -> Result<Region, SheetError> {
+        Self::turned(standard, paper, true)
+    }
+    /// [`Region::of`] for paper turned either way.
+    pub fn turned(standard: &str, paper: &str, landscape: bool) -> Result<Region, SheetError> {
         let st = &data()["standards"][standard];
         if st.is_null() {
             return Err(SheetError(format!("unknown standard '{standard}'")));
         }
-        let (w, h) = paper_size(paper, true)?;
+        let (w, h) = paper_size(paper, landscape)?;
         let fr = &st["frame"];
         let f = [
             num(fr, "left"),
@@ -199,7 +246,7 @@ impl Region {
     pub(super) fn right(&self) -> f64 {
         self.frame[2] - MARGIN
     }
-    fn bottom(&self) -> f64 {
+    pub(super) fn bottom(&self) -> f64 {
         self.frame[1] + MARGIN
     }
     pub(super) fn top(&self) -> f64 {
@@ -611,7 +658,7 @@ pub(super) struct PaperRoom {
 
 /// The papers of a set whose largest is `paper`: that one, and with `each` the size below it for
 /// the sheets with less on them. Two sizes at most: a set is folded and bound as one.
-fn paper_rooms(standard: &str, paper: &str, rev_h: f64, each: bool) -> Result<Vec<PaperRoom>, SheetError> {
+fn paper_rooms(standard: &str, paper: &str, rev_h: f64, each: bool, l: &Ladder) -> Result<Vec<PaperRoom>, SheetError> {
     let room = |p: &str| -> Result<PaperRoom, SheetError> {
         let (w, h) = paper_size(p, true)?;
         Ok(PaperRoom { name: p.into(), reg: Region::of(standard, p)?.under(rev_h), cost: w * h / 1e6 + SHEET_COST })
@@ -619,7 +666,7 @@ fn paper_rooms(standard: &str, paper: &str, rev_h: f64, each: bool) -> Result<Ve
     let last = room(paper)?;
     let mut out = vec![];
     if each {
-        for p in std::iter::once("A4").chain(PAPERS) {
+        for p in std::iter::once(l.small).chain(l.papers.iter().copied()) {
             let r = room(p)?;
             if r.cost < last.cost - 1e-9 {
                 out = vec![r];
@@ -1129,6 +1176,42 @@ fn own_lines(m: &Model, mut made: Vec<SectionSpec>, bb: [f64; 4]) -> Result<Vec<
     Ok(made)
 }
 
+/// The elevations of a set with those the model already has for them: one moved by hand stays.
+/// A set of an earlier version has no record of its lines; its elevation stays while it still
+/// sees the whole building.
+fn own_elevations(m: &Model, mut made: Vec<SectionSpec>, bb: [f64; 4]) -> Result<Vec<SectionSpec>, SheetError> {
+    let have = m.view_defs().map_err(me)?;
+    let sheets = m.sheets().map_err(me)?;
+    for s in &mut made {
+        let Some((_, old)) = have.iter().find(|(_, d)| d.kind == s.kind && d.name == s.name) else { continue };
+        let (key, line) = ddc_model::dset_line(old);
+        let record = sheets
+            .iter()
+            .filter(|(_, d)| !d.fields.contains_key(ddc_model::DSET_COPY))
+            .find_map(|(_, d)| d.fields.get(&key));
+        if record.map_or_else(|| sees_all(old, s, bb), |r| *r != line) {
+            s.clone_from(old);
+        }
+    }
+    Ok(made)
+}
+
+/// Whether the whole box `bb` lies before elevation `old` as it does before `fresh`.
+fn sees_all(old: &SectionSpec, fresh: &SectionSpec, bb: [f64; 4]) -> bool {
+    let corners = [(bb[0], bb[1]), (bb[2], bb[1]), (bb[2], bb[3]), (bb[0], bb[3])];
+    let off = |s: &SectionSpec, p: (f64, f64)| {
+        let u = unit((s.b.0 - s.a.0, s.b.1 - s.a.1));
+        let q = (p.0 - s.a.0, p.1 - s.a.1);
+        (dot(q, u), u.0 * q.1 - u.1 * q.0)
+    };
+    let len = (old.b.0 - old.a.0).hypot(old.b.1 - old.a.1);
+    let side = off(fresh, corners[0]).1.signum();
+    corners.iter().all(|&p| {
+        let (along, away) = off(old, p);
+        along >= -1e-6 && along <= len + 1e-6 && away * side > 0.0 && (!old.far_clip || away.abs() <= old.depth)
+    })
+}
+
 /// Elevation title by its end axes («1-5») when grid axes cross it, else by compass side.
 fn elevation_title(s: &SectionSpec, grids: &[GridAxis], text: &dyn Fn(&str) -> String) -> String {
     let u = unit((s.b.0 - s.a.0, s.b.1 - s.a.1));
@@ -1200,7 +1283,7 @@ fn view_crop(m: &Model, view: &DsetRef, spec: Option<&SectionSpec>) -> Result<Op
                 None => return Ok(None),
             }
         }
-        (DsetRef::Def(_), None) => return Ok(None),
+        (DsetRef::Def(_), None) | (DsetRef::View3d(_), _) => return Ok(None),
     };
     let Some(c) = m.view_crop(key).map_err(me)? else { return Ok(None) };
     Ok(Some((c, m.annotation_crop(key).map_err(me)?.unwrap_or(0.0))))
@@ -1427,6 +1510,17 @@ pub async fn plan_drawing_set_stepped(m: &Model, opt: &DsetOptions, ctx: &Ctx<'_
     if scope.architecture() {
         cuts += if opt.sections { 2 } else { 0 } + if opt.elevations { COMPASS.len() } else { 0 };
     }
+    let units = match scope.services() {
+        true => services::units(m)?,
+        false => vec![],
+    };
+    // the plant room's sections and the isometric, when there is something to show
+    let plant = services::plant_sections(&units).filter(|_| opt.sections);
+    let iso = match scope.services() && opt.plans {
+        true => services::isometric(m, &units, text("dset.title.isometric"))?,
+        false => None,
+    };
+    cuts += plant.as_ref().map_or(0, |p| p.0.len());
     count::start(3 * levels + 2 * cuts + scope.service_plans(m)?);
     let (plans, bb, body) = level_plans(m, &site, opt.empty_levels).await?;
     if plans.is_empty() {
@@ -1439,7 +1533,7 @@ pub async fn plan_drawing_set_stepped(m: &Model, opt: &DsetOptions, ctx: &Ctx<'_
         vec![]
     };
     let elevs = if opt.elevations && scope.architecture() {
-        Stand::of(m, body)?.elevations()
+        own_elevations(m, Stand::of(m, body)?.elevations(), body)?
     } else {
         vec![]
     };
@@ -1479,13 +1573,13 @@ pub async fn plan_drawing_set_stepped(m: &Model, opt: &DsetOptions, ctx: &Ctx<'_
     };
     let reg = Region::of(&opt.standard, &fit.paper)?.under(rev_h);
     // each view at the finest scale it fits the paper at alone, never coarser than the set's
-    let finest = opt.scale.unwrap_or(SCALES[0]);
+    let finest = opt.scale.unwrap_or(ladder(ctx.units).scales[0]);
     let own = |items: &[&Item], cap: f64| own_scales(items, finest, cap, &reg, &opt.standard, pens.as_ref(), ctx);
     let plan_scales = step::retry(|| own(&plan_refs[..], fit.plan_scale)).await?;
     let sec_scales = step::retry(|| own(&sec_items.iter().collect::<Vec<_>>()[..], fit.view_scale)).await?;
     let elev_scales = step::retry(|| own(&elev_items.iter().collect::<Vec<_>>()[..], fit.view_scale)).await?;
     // a basic set keeps one paper; the sheets of a fuller one take the paper they need
-    let papers = paper_rooms(&opt.standard, &fit.paper, rev_h, scope.fits_each_sheet() && opt.paper.is_none())?;
+    let papers = paper_rooms(&opt.standard, &fit.paper, rev_h, scope.fits_each_sheet() && opt.paper.is_none(), ladder(ctx.units))?;
     let lay = stage::Lay {
         reg: &reg,
         papers: &papers,
@@ -1517,6 +1611,42 @@ pub async fn plan_drawing_set_stepped(m: &Model, opt: &DsetOptions, ctx: &Ctx<'_
     })
     .await?;
     view_sheets = all;
+    let mut skipped = skipped;
+    let mut views = views;
+    let mut service_views = vec![];
+    if let Some((made, room)) = plant {
+        let made = own_lines(m, made, room)?;
+        let (mut items, _) = view_items(m, &made, &[], text, &site).await?;
+        for i in &mut items {
+            if let DsetRef::Def(k) = &mut i.view {
+                *k += views.len();
+            }
+        }
+        let names: Vec<&str> = made.iter().map(|s| s.name.as_str()).collect();
+        let scales = step::retry(|| own(&items.iter().collect::<Vec<_>>()[..], fit.view_scale)).await?;
+        service_views = step::retry(|| packed_sheets(&items, "service_sections", &names, &scales, &lay, &mut Cut::default())).await?;
+        views.extend(made);
+    } else if scope.services() && opt.sections && !m.mep_runs(None).map_err(me)?.is_empty() {
+        skipped.push(text("dset.skip.plant_sections"));
+    }
+    if let Some(spec) = &iso {
+        let items = [Item {
+            view: DsetRef::View3d(0),
+            title: spec.name.clone(),
+            draw: m.draw_view3d_spec(spec, None).map_err(me)?,
+            crop: None,
+            part: None,
+            seen: Default::default(),
+            shows: vec![],
+            marks: PlanMarks::default(),
+            redrawn: true,
+            again: None,
+        }];
+        let scales = step::retry(|| own(&items.iter().collect::<Vec<_>>()[..], fit.view_scale)).await?;
+        service_views.extend(step::retry(|| packed_sheets(&items, "service_iso", &[], &scales, &lay, &mut Cut::default())).await?);
+    }
+    service_views.iter_mut().for_each(|s| s.prefix = "dset.prefix_services");
+    view_sheets.extend(service_views);
     if scope.enlarges() {
         let levels: Vec<i64> = plans.iter().map(|p| p.0).collect();
         let (drawn, rest) = not_enlarged(m, &levels, text)?;
@@ -1564,7 +1694,7 @@ pub async fn plan_drawing_set_stepped(m: &Model, opt: &DsetOptions, ctx: &Ctx<'_
         let rooms = room_rings(m, &i.draw)?;
         let frames: Vec<[f64; 4]> = match &i.view {
             DsetRef::Plan { level, .. } => enlarged.iter().filter(|e| e.0 == *level).map(|e| e.1).collect(),
-            DsetRef::Def(_) => vec![],
+            DsetRef::Def(_) | DsetRef::View3d(_) => vec![],
         };
         tags.extend(step::retry(|| settle_tags(&i.draw, &rooms, sc, std, pens.as_ref(), ctx, &i.title, &i.shows, &i.marks, &frames)).await?);
         count::step();
@@ -1582,6 +1712,7 @@ pub async fn plan_drawing_set_stepped(m: &Model, opt: &DsetOptions, ctx: &Ctx<'_
         plan: DsetPlan {
             set_name: text("dset.set_name"),
             views,
+            views3d: iso.into_iter().collect(),
             sheets,
             tags,
             issue: opt.issue.clone(),
@@ -1857,11 +1988,11 @@ fn choose_fit(
 ) -> Result<Fit, SheetError> {
     let scales: Vec<f64> = match opt.scale {
         Some(s) => vec![s],
-        None => SCALES.to_vec(),
+        None => ladder(ctx.units).scales.to_vec(),
     };
     let papers: Vec<String> = match &opt.paper {
         Some(p) => vec![p.clone()],
-        None => PAPERS.iter().map(|p| p.to_string()).collect(),
+        None => ladder(ctx.units).papers.iter().map(|p| p.to_string()).collect(),
     };
     let lead = if plans.is_empty() { views } else { plans };
     let mut chosen = None;
@@ -1885,7 +2016,7 @@ fn choose_fit(
         }
     };
     let reg = Region::of(&opt.standard, &paper)?.under(rev_h);
-    let coarser = SCALES.iter().copied().filter(|&s| s > plan_scale);
+    let coarser = ladder(ctx.units).scales.into_iter().filter(|&s| s > plan_scale);
     let mut view_scale = None;
     // a scale asked for is kept: a view too large for it is drawn in parts
     for s in std::iter::once(plan_scale).chain(coarser.filter(|_| opt.scale.is_none())) {
@@ -1903,7 +2034,7 @@ fn choose_fit(
         let larger: Vec<String> = papers.iter().skip_while(|p| **p != paper).skip(1).cloned().collect();
         'larger: for p in larger {
             let reg = Region::of(&opt.standard, &p)?.under(rev_h);
-            let from = SCALES.iter().copied().filter(|&s| s >= plan_scale - 1e-9);
+            let from = ladder(ctx.units).scales.into_iter().filter(|&s| s >= plan_scale - 1e-9);
             for s in from.filter(|_| opt.scale.is_none()).chain(opt.scale) {
                 if feet(views, s, &opt.standard, pens, ctx)?.iter().all(|f| reg.fits(f)) {
                     (view_scale, paper) = (Some(s), p);
@@ -1918,7 +2049,7 @@ fn choose_fit(
         }
         match opt.scale {
             Some(s) => s,
-            None => SCALES.iter().copied().fold(plan_scale, f64::max),
+            None => ladder(ctx.units).scales.into_iter().fold(plan_scale, f64::max),
         }
     });
     Ok(Fit {
@@ -1943,12 +2074,12 @@ fn fit_country(
 ) -> Result<Option<Fit>, SheetError> {
     let papers: Vec<String> = match &opt.paper {
         Some(p) => vec![p.clone()],
-        None => PAPERS.iter().map(|p| p.to_string()).collect(),
+        None => ladder(ctx.units).papers.iter().map(|p| p.to_string()).collect(),
     };
     let lead = if plans.is_empty() { view_limit } else { plan_limit };
-    for s in within(SCALES.to_vec(), lead) {
+    for s in within(ladder(ctx.units).scales.to_vec(), lead) {
         let f = feet(plans, s, &opt.standard, pens, ctx)?;
-        let coarser = SCALES.iter().copied().filter(|&x| x > s);
+        let coarser = ladder(ctx.units).scales.into_iter().filter(|&x| x > s);
         let mut tries = vec![];
         for v in within(std::iter::once(s).chain(coarser).collect(), view_limit) {
             tries.push((v, feet(views, v, &opt.standard, pens, ctx)?));
@@ -1995,7 +2126,7 @@ fn own_scales(
     let mut out = vec![];
     for i in items {
         let mut got = cap;
-        for s in SCALES.iter().copied().filter(|&s| s >= finest - 1e-9 && s < cap - 1e-9) {
+        for s in ladder(ctx.units).scales.into_iter().filter(|&s| s >= finest - 1e-9 && s < cap - 1e-9) {
             if may_fit(i, s, reg) && reg.fits(&foot(i, s, std, pens, ctx)?) {
                 got = s;
                 break;
@@ -2055,11 +2186,11 @@ fn arrange(items: &[&Item], scales: &[f64], apart: bool, lay: &stage::Lay) -> Re
     let (mut scales, mut feet) = (scales.to_vec(), sizes(scales)?);
     for (k, item) in items.iter().enumerate() {
         let own = scales[k];
-        for s in STEPS.into_iter().filter(|s| lay.free && *s > own + 1e-9) {
+        for s in ladder(lay.ctx.units).steps.into_iter().filter(|s| lay.free && *s > own + 1e-9) {
             if fits(&feet[k]) {
                 break;
             }
-            let last = s == STEPS[STEPS.len() - 1];
+            let last = s == ladder(lay.ctx.units).steps[7];
             if !last && !lay.papers.iter().any(|p| may_fit(item, s, &p.reg)) {
                 continue;
             }
@@ -2077,15 +2208,16 @@ fn arrange(items: &[&Item], scales: &[f64], apart: bool, lay: &stage::Lay) -> Re
     };
     let sparse = !apart && items.iter().all(|i| matches!(i.view, DsetRef::Def(_))) && base.iter().all(|p| filled(p) < 0.5);
     // a set of one paper takes the finer scale for such a sheet only
-    if !(lay.fine || (sparse && lay.free)) || items.is_empty() || scales.iter().any(|s| (s - SCALES[0]).abs() > 1e-9) {
+    if !(lay.fine || (sparse && lay.free)) || items.is_empty() || scales.iter().any(|s| (s - ladder(lay.ctx.units).scales[0]).abs() > 1e-9) {
         return Ok((base, scales));
     }
+    let closer = ladder(lay.ctx.units).fine;
     // a drawing larger than the sheet without any of its marks is not composed to find that out
-    let big = base.iter().flat_map(|p| p.views.iter().map(|v| (v.0, &lay.papers[p.paper].reg))).any(|(i, r)| !may_fit(items[i], FINE, r) && !(sparse && lay.papers.iter().any(|p| may_fit(items[i], FINE, &p.reg))));
+    let big = base.iter().flat_map(|p| p.views.iter().map(|v| (v.0, &lay.papers[p.paper].reg))).any(|(i, r)| !may_fit(items[i], closer, r) && !(sparse && lay.papers.iter().any(|p| may_fit(items[i], closer, &p.reg))));
     if big {
         return Ok((base, scales));
     }
-    let fine = vec![FINE; items.len()];
+    let fine = vec![closer; items.len()];
     let feet = sizes(&fine)?;
     // a view larger than every paper is placed all the same, so its size decides first
     if !feet.iter().all(fits) {
@@ -2122,7 +2254,7 @@ fn in_parts(items: &[&Item], scales: &[f64], lay: &stage::Lay, cut: &mut Cut) ->
     };
     let mut out = vec![];
     for (i, &own) in items.iter().zip(scales) {
-        let last = STEPS[STEPS.len() - 1].max(own);
+        let last = ladder(lay.ctx.units).steps[7].max(own);
         let scale = if lay.free { last } else { own };
         if fits(i, own)? || (scale > own && fits(i, scale)?) {
             out.push(None);
@@ -2346,7 +2478,7 @@ fn numbering(m: &Model, opt: &DsetOptions) -> Result<String, SheetError> {
 fn series_of(key: &str) -> usize {
     match key.split(':').next().unwrap_or("") {
         "elevations" => 2,
-        "sections" => 3,
+        "sections" | "service_sections" => 3,
         "enlarged" => 4,
         "details" => 5,
         "opening_types" | "schedules" => SERIES_SCHEDULES,
@@ -2687,6 +2819,25 @@ mod bounds_tests {
     use super::*;
     use crate::sheets::dset_fixture::{building, typical_building};
     use ddc_model::{LayerSpec, WallSpec};
+
+    /// A feet project gets ARCH paper and inch scales.
+    #[test]
+    fn a_set_in_feet_has_arch_paper_and_inch_scales() {
+        let m = building(2).unwrap().0;
+        let text = |k: &str| k.to_string();
+        let sched = |_: &str| None;
+        let ctx = Ctx { units: super::super::LengthUnits::Imperial, schedules: &sched, index: None, paper: None, text: &text, refs: None };
+        for stage in [Stage::Basic, Stage::Construction] {
+            let opt = DsetOptions { standard: "us".into(), stage, ..Default::default() };
+            let p = plan_drawing_set(&m, &opt, &ctx).unwrap().plan;
+            for s in &p.sheets {
+                assert!(s.def.paper.starts_with("ARCH "), "{}: {}", s.key, s.def.paper);
+                for v in s.viewports.iter().filter(|v| !matches!(v.view, DsetRef::View3d(_))) {
+                    assert!(!super::super::scale_text(v.scale, ctx.units).starts_with("1:"), "{}: 1:{}", s.key, v.scale);
+                }
+            }
+        }
+    }
 
     fn same(a: [f64; 4], b: [f64; 4], what: &str) {
         for i in 0..4 {

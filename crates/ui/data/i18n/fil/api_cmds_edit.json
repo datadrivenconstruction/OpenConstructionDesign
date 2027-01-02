@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "Itakda ang mga unit sa pagpapakita: metric o imperial (talampakan-pulgada)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
+ "api.cmd.list_hidden": "Ilista ang mga itinago nang mano-mano sa isang view",
+ "api.cmd.set_view_hidden": "Itago ang mga elemento sa isang view o ipakitang muli",
  "api.cmd.set_view_visibility": "Ipakita o itago ang isang kategorya sa isang view",
  "api.cmd.set_view_crop": "Itakda o alisin ang crop region ng isang view",
  "api.cmd.save_view3d": "Mag-save ng pinangalanang 3D view na may camera, istilo at section box, o burahin ito",
@@ -82,5 +84,7 @@
  "api.cmd.reinforce_members": "Reinforcement ng lahat ng kongkretong miyembro",
  "api.cmd.size_foundations": "Mga pundasyon sa ilalim ng kolum at pader mula sa karga at lupa",
  "api.cmd.size_members": "Mga seksyon ng kolum at biga mula sa span at karga",
- "api.cmd.verify_values": "Markahang nasuri ang mga halagang isinulat ng AI katulong"
+ "api.cmd.verify_values": "Markahang nasuri ang mga halagang isinulat ng AI katulong",
+ "api.cmd.list_unused": "Linisin ang hindi ginagamit: Mga uri ng pader, Mga uri ng sahig, Mga uri ng section, Mga uri ng component, Mga pamilya, Mga materyales",
+ "api.cmd.purge_unused": "Linisin ang hindi ginagamit"
 }

@@ -191,5 +191,7 @@
  "view_props.template_tip": "En mal styrer noen egenskaper: de vises som «(mal)» og endres i malen",
  "view_props.by_template": "{value} (mal)",
  "view_props.refused": "Visningsegenskaper ikke endret: {why}",
- "view_gfx.cat.group": "Grupper"
+ "view_gfx.cat.group": "Grupper",
+ "view_gfx.tpl.save_first": "Lagre malen først: den har ulagrede endringer.",
+ "view_gfx.tpl.applied_locked": "Brukt. Visninger som beholdt innstillinger låst av en koblet mal: {n}."
 }

@@ -5,7 +5,9 @@
 //! analytics display, its warnings, element supports/offsets, and JSON export.
 //! Edits go through `Editor::run_op` (one action is one undo step); lengths in windows are mm.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
+use crate::project_ui::drafts::Held;
 use crate::ui_kit::GridExt as _;
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -22,7 +24,6 @@ use crate::edit3d::pick::Cat;
 use crate::topo::LenUnit;
 use crate::editor::bodies::BodyKind;
 use crate::editor::{OpFn, Sel};
-use crate::scene_ids::EXT_REBAR;
 use crate::shell::EditorApp;
 use crate::status::Severity;
 use crate::units::fmt_num;
@@ -291,6 +292,8 @@ struct Form {
     minor_spacing: f64,
     mark: String,
     covers: Vec<(String, f64)>,
+    /// Covers as the project held them when the form opened.
+    covers0: Vec<(String, f64)>,
 }
 
 impl Default for Form {
@@ -319,6 +322,7 @@ impl Default for Form {
             minor_spacing: 200.0,
             mark: String::new(),
             covers: vec![],
+            covers0: vec![],
         }
     }
 }
@@ -334,22 +338,138 @@ struct UiState {
     an: Option<(u64, Arc<Analytical>)>,
     /// Analytical edit of the selected element: (kind, id, edit).
     adj: Option<(String, i64, AnalyticalAdj)>,
+    /// What the project held when `adj` was read.
+    adj0: AnalyticalAdj,
+    /// Covers typed for hosts whose form was closed without Apply.
+    held_covers: Held<Vec<(String, i64)>, Vec<(String, f64)>>,
+    /// Analytical edits of elements left for another one.
+    held_adj: Held<(String, i64), AnalyticalAdj>,
     /// Waiting for the user to pick hosts (Reinforcement was run without a usable selection).
     pick: bool,
+}
+
+impl UiState {
+    /// Opens the form for `hs`, with the covers typed for them before.
+    fn open_form(&mut self, a: &EditorApp, hs: Vec<(String, i64)>) {
+        if let Some(old) = self.form.take() {
+            self.keep_covers(&old);
+        }
+        let mut f = form_for(a, &self.last, hs);
+        if let Some(c) = self.held_covers.take(&f.hosts) {
+            f.covers = c;
+        }
+        self.form = Some(f);
+    }
+
+    /// Covers typed in `f`, a form that closes, wait until its hosts are opened again.
+    fn keep_covers(&mut self, f: &Form) {
+        if f.covers != f.covers0 {
+            self.held_covers.put(f.hosts.clone(), f.covers.clone());
+        }
+    }
+
+    /// Turns the analytical edit to `tgt`; a changed one of another element is kept for it.
+    fn turn_adj(&mut self, m: &Model, tgt: Option<(String, i64)>) {
+        if self.adj.as_ref().map(|a| (a.0.clone(), a.1)) == tgt {
+            return;
+        }
+        if let Some((k, id, adj)) = self.adj.take().filter(|a| a.2 != self.adj0) {
+            self.held_adj.put((k, id), adj);
+        }
+        self.adj = tgt.map(|(k, id)| {
+            self.adj0 = m.analytical_adj(&k, id).ok().flatten().unwrap_or_default();
+            let key = (k, id);
+            let adj = self.held_adj.take(&key).unwrap_or(self.adj0);
+            (key.0, id, adj)
+        });
+    }
+}
+
+/// Covers and analytical edits typed and not applied.
+pub(crate) fn draft_count() -> usize {
+    UI.with(|s| {
+        let s = s.borrow();
+        let form = s.form.as_ref().is_some_and(|f| f.covers != f.covers0);
+        let adj = s.adj.as_ref().is_some_and(|a| a.2 != s.adj0);
+        usize::from(form) + usize::from(adj) + s.held_covers.iter().count() + s.held_adj.iter().count()
+    })
+}
+
+pub(crate) fn discard_drafts() {
+    UI.with(|s| {
+        let mut s = s.borrow_mut();
+        (s.form, s.adj) = (None, None);
+        s.held_covers.clear();
+        s.held_adj.clear();
+    });
+}
+
+#[cfg(test)]
+pub(crate) fn seed_draft_for_test(kind: &str, id: i64) {
+    UI.with(|s| s.borrow_mut().held_covers.put(vec![(kind.into(), id)], vec![("top".into(), 41.0)]));
+}
+
+/// Applies typed covers and analytical edits; false when one is refused: its window opens again.
+pub(crate) fn save_drafts(app: &mut EditorApp) -> bool {
+    let mut st = UI.with(|s| std::mem::take(&mut *s.borrow_mut()));
+    let ok = store_typed(app, &mut st);
+    UI.with(|s| *s.borrow_mut() = st);
+    ok
+}
+
+fn store_typed(app: &mut EditorApp, st: &mut UiState) -> bool {
+    let alive = |m: &Model, tables: &[(&str, &str)], k: &str, id: i64| {
+        tables.iter().any(|t| t.0 == k && m.topic_elem_alive(t.1, id))
+    };
+    if let Some(f) = st.form.as_mut() {
+        let typed = (f.hosts.clone(), f.covers.clone());
+        if f.covers != f.covers0 {
+            f.covers0 = f.covers.clone();
+            st.held_covers.put(typed.0, typed.1);
+        }
+    }
+    while let Some((mut hs, covers)) = st.held_covers.pop() {
+        hs.retain(|(k, id)| alive(&app.ed.model, &ddc_model::REBAR_HOSTS, k, *id));
+        let (to, cv) = (hs.clone(), in_metres(&covers));
+        if !hs.is_empty() && !run(app, move |m| m.set_rebar_covers(&to, &cv)) {
+            let mut f = form_for(app, &st.last, hs);
+            (f.covers, f.tab) = (covers, Tab::Cover);
+            st.form = Some(f);
+            return false;
+        }
+    }
+    st.turn_adj(&app.ed.model, None);
+    while let Some(((k, id), adj)) = st.held_adj.pop() {
+        let to = k.clone();
+        let live = alive(&app.ed.model, &ddc_model::ADJ_KINDS, &k, id);
+        if live && !run(app, move |m| m.set_analytical_adj(&to, &[id], adj)) {
+            let table = ddc_model::ADJ_KINDS.iter().find(|t| t.0 == k).map_or("", |t| t.1);
+            app.ed.selection = crate::loads_ui::sel_of(table, id).into_iter().collect();
+            st.held_adj.put((k, id), adj);
+            st.analytical = true;
+            return false;
+        }
+    }
+    true
+}
+
+/// Covers of the form (millimetres) as the model takes them.
+fn in_metres(covers: &[(String, f64)]) -> Vec<(String, f64)> {
+    covers.iter().map(|(k, v)| (k.clone(), v / 1000.0)).collect()
 }
 
 thread_local! {
     static UI: RefCell<UiState> = RefCell::new(UiState::default());
 }
 
-/// Rebar host kind of a structural extension category code: footing or raft.
+/// Rebar host kind of a structural extension category code: a footing or raft.
 fn ext_host(code: u16) -> Option<&'static str> {
-    ["footing", "raft"]
+    ["footing", "strip_footing", "raft"]
         .into_iter()
         .find(|k| crate::editor::structx::code_of(k) == Some(code))
 }
 
-/// Reinforcement hosts in the plan and 3D selection: (kind from `REBAR_HOSTS`, id).
+/// Reinforcement hosts in the selection of the views on screen: (kind from `REBAR_HOSTS`, id).
 pub(crate) fn hosts(app: &EditorApp) -> Vec<(String, i64)> {
     let mut v: Vec<(String, i64)> = vec![];
     let mut add = |k: &str, id: i64| {
@@ -371,7 +491,7 @@ pub(crate) fn hosts(app: &EditorApp) -> Vec<(String, i64)> {
             _ => {}
         }
     }
-    for tg in &app.view.e3.sel {
+    for tg in crate::view_cmds::sel_3d(app) {
         match tg.cat {
             Cat::Column => add("column", tg.id),
             Cat::Beam => add("beam", tg.id),
@@ -391,7 +511,7 @@ pub(crate) fn hosts(app: &EditorApp) -> Vec<(String, i64)> {
 /// Analytical element in the selection (the first): (kind from `analytical::ADJ_KINDS`, id).
 fn an_target(app: &EditorApp) -> Option<(String, i64)> {
     let brace = crate::editor::structx::code_of("brace");
-    for tg in &app.view.e3.sel {
+    for tg in crate::view_cmds::sel_3d(app) {
         let k = match tg.cat {
             Cat::Column => "column",
             Cat::Beam => "beam",
@@ -415,17 +535,6 @@ fn an_target(app: &EditorApp) -> Option<(String, i64)> {
     })
 }
 
-/// Bar sets selected in 3D.
-fn picked_sets(app: &EditorApp) -> Vec<i64> {
-    app.view
-        .e3
-        .sel
-        .iter()
-        .filter(|tg| tg.cat == Cat::Ext(EXT_REBAR))
-        .map(|tg| tg.id)
-        .collect()
-}
-
 fn run(
     app: &mut EditorApp,
     f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static,
@@ -433,7 +542,7 @@ fn run(
     match app.ed.run_op(OpFn(Arc::new(f))) {
         Ok(()) => true,
         Err(e) => {
-            app.ed.say(Severity::Error, format!("{}: {e}", t("rebar.failed")));
+            app.ed.say(Severity::Error, format!("{}: {e}", t("rebar.failed"), e = e.in_words()));
             false
         }
     }
@@ -461,6 +570,7 @@ fn form_for(a: &EditorApp, last: &Form, hs: Vec<(String, i64)>) -> Form {
     }
     f.tab = fit_tab(f.tab, &hs);
     f.covers = form_covers(&a.ed.model, &hs);
+    f.covers0 = f.covers.clone();
     f.names = hs
         .iter()
         .map(|(k, id)| match k.as_str() {
@@ -509,7 +619,7 @@ pub fn note_view_area(ctx: &egui::Context, area: egui::Rect) {
 fn pick_bar(ctx: &egui::Context, ru: bool, hs: &[(String, i64)], any_selected: bool) -> BarOut {
     let ready = !hs.is_empty();
     let mut out = BarOut::Wait;
-    if !ctx.wants_keyboard_input() {
+    if !crate::shell::pane_focus::keys_taken(ctx) {
         let none = egui::Modifiers::NONE;
         if ctx.input_mut(|i| i.consume_key(none, egui::Key::Escape)) {
             out = BarOut::Cancel;
@@ -596,12 +706,19 @@ pub fn register(app: &mut EditorApp) {
         crate::rebar_host_ui::cancel();
         crate::comp_host_ui::cancel();
         let hs = hosts(a);
+        // clicks of the pick must select, not draw with the tool that was running
+        if hs.is_empty() && crate::edit3d::plan_route::live(&a.ed) {
+            a.ed.set_mode(crate::wall_tool::Mode::Select);
+        }
+        if hs.is_empty() && a.view.e3.tool != crate::edit3d::Tool::Select {
+            a.view.e3.set_tool(crate::edit3d::Tool::Select);
+        }
         UI.with(|s| {
             let s = &mut *s.borrow_mut();
             // no usable host: wait for the pick instead of refusing
             s.pick = hs.is_empty();
             if !hs.is_empty() {
-                s.form = Some(form_for(a, &s.last, hs));
+                s.open_form(a, hs);
             }
         });
     });
@@ -609,7 +726,7 @@ pub fn register(app: &mut EditorApp) {
         UI.with(|s| s.borrow_mut().schedule = true);
     });
     app.register_command("str.rebar_delete", |a| {
-        let sets = picked_sets(a);
+        let sets = crate::rebar_host_ui::selected(a);
         if !sets.is_empty() {
             if run(a, move |m| m.delete_rebar(&sets)) {
                 a.ed.say(Severity::Info, t("rebar.deleted"));
@@ -639,7 +756,11 @@ pub fn register(app: &mut EditorApp) {
         a.ed.hosted.analytical = on;
         UI.with(|s| s.borrow_mut().analytical = on);
         refresh_views(a);
-        a.ed.say(Severity::Info, t(if on { "rebar.an.shown" } else { "rebar.an.hidden" }));
+        // a section and an elevation do not draw the lines: say where they are
+        match crate::view_cmds::unseen_here(a, &t("rebar.an.title")).filter(|_| on) {
+            Some(why) => a.ed.say(Severity::Refusal, why),
+            None => a.ed.say(Severity::Info, t(if on { "rebar.an.shown" } else { "rebar.an.hidden" })),
+        }
     });
     app.register_command("str.analytical_export", export_json);
     app.register_command("str.rebar_toggle", |a| {
@@ -653,18 +774,23 @@ pub fn register(app: &mut EditorApp) {
 }
 
 fn export_json(a: &mut EditorApp) {
+    export_json_with(a, || {
+        crate::file_pick::Dlg::new()
+            .add_filter("JSON", &["json"])
+            .set_file_name("analytical.json")
+            .save_file()
+    });
+}
+
+fn export_json_with(a: &mut EditorApp, pick: impl FnOnce() -> Option<std::path::PathBuf>) {
     let js = match a.ed.model.analytical_json() {
         Ok(j) => j,
         Err(e) => {
-            a.ed.say(Severity::Error, format!("{}: {e}", t("rebar.failed")));
+            a.ed.say(Severity::Error, format!("{}: {e}", t("rebar.failed"), e = e.in_words()));
             return;
         }
     };
-    let Some(p) = crate::file_pick::Dlg::new()
-        .add_filter("JSON", &["json"])
-        .set_file_name("analytical.json")
-        .save_file()
-    else {
+    let Some(p) = pick() else {
         return;
     };
     match ddc_io::fsutil::replace_durably_bytes(&p, js.as_bytes()) {
@@ -674,7 +800,7 @@ fn export_json(a: &mut EditorApp) {
         ),
         Err(e) => a
             .ed
-            .say(Severity::Error, format!("{}: {e}", t("rebar.failed"))),
+            .say(Severity::Error, format!("{}: {e}", t("rebar.failed"), e = e.in_words())),
     }
 }
 
@@ -696,7 +822,7 @@ fn export_csv(a: &mut EditorApp) {
 
 /// Path first, write second, freeze last: a cancelled or failed export changes nothing.
 /// Pending marks in the built schedule equal the ones the freeze stores.
-fn export_csv_with<E: std::fmt::Display>(
+fn export_csv_with<E: std::fmt::Display + 'static>(
     a: &mut EditorApp,
     pick: impl FnOnce() -> Option<std::path::PathBuf>,
     write: impl FnOnce(&std::path::Path, &[u8]) -> Result<(), E>,
@@ -718,7 +844,7 @@ fn export_csv_with<E: std::fmt::Display>(
         }
         Err(e) => a
             .ed
-            .say(Severity::Error, format!("{}: {e}", t("rebar.failed"))),
+            .say(Severity::Error, format!("{}: {e}", t("rebar.failed"), e = e.in_words())),
     }
 }
 
@@ -1112,12 +1238,9 @@ fn form_window(
     }
     if cover && tab_block(Tab::Cover, &f.hosts).is_none() {
         let hs = f.hosts.clone();
-        let cv: Vec<(String, f64)> = f
-            .covers
-            .iter()
-            .map(|(k, v)| (k.clone(), v / 1000.0))
-            .collect();
+        let cv = in_metres(&f.covers);
         if run(app, move |m| m.set_rebar_covers(&hs, &cv)) {
+            f.covers0 = f.covers.clone();
             app.ed.say(Severity::Info, t("rebar.cover_set"));
         }
     }
@@ -1251,18 +1374,7 @@ fn analytical_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut UiState)
         st.an = app.ed.model.analytical().ok().map(|a| (head, a));
     }
     let tgt = an_target(app);
-    if st.adj.as_ref().map(|a| (a.0.clone(), a.1)) != tgt {
-        st.adj = tgt.map(|(k, id)| {
-            let cur = app
-                .ed
-                .model
-                .analytical_adj(&k, id)
-                .ok()
-                .flatten()
-                .unwrap_or_default();
-            (k, id, cur)
-        });
-    }
+    st.turn_adj(&app.ed.model, tgt);
     let a = st.an.as_ref().map(|x| x.1.clone());
     let mut open = true;
     let (mut json, mut apply, mut clear) = (false, false, false);
@@ -1352,9 +1464,10 @@ fn analytical_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut UiState)
     if apply || clear {
         if let Some((k, id, adj)) = st.adj.clone() {
             let adj = if clear { AnalyticalAdj::default() } else { adj };
-            if run(app, move |m| m.set_analytical_adj(&k, &[id], adj)) && clear {
+            if run(app, move |m| m.set_analytical_adj(&k, &[id], adj)) {
+                st.adj0 = adj;
                 if let Some(x) = st.adj.as_mut() {
-                    x.2 = AnalyticalAdj::default();
+                    x.2 = adj;
                 }
             }
         }
@@ -1374,18 +1487,22 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
     }
     if st.pick {
         let hs = hosts(app);
-        let any = !app.ed.selection.is_empty() || !app.view.e3.sel.is_empty();
+        let any = !app.ed.selection.is_empty() || !crate::view_cmds::sel_3d(app).is_empty();
         match pick_bar(ctx, crate::ui_is_ru(), &hs, any) {
             BarOut::Wait => {}
             BarOut::Cancel => st.pick = false,
             BarOut::Open => {
                 st.pick = false;
-                st.form = Some(form_for(app, &st.last, hs));
+                st.open_form(app, hs);
             }
         }
     }
     if let Some(f) = st.form.take() {
         st.form = form_window(app, ctx, f, &mut st.last);
+        if st.form.is_none() {
+            let closed = st.last.clone();
+            st.keep_covers(&closed);
+        }
     }
     if st.schedule {
         st.schedule = schedule_window(app, ctx);
@@ -1408,6 +1525,23 @@ mod tests {
         EditorApp::new(ed, None, "test".into())
     }
 
+    /// A section draws no analytical lines: the button says which views do.
+    #[test]
+    fn the_analytical_button_in_a_section_says_where_the_lines_are() {
+        let mut a = test_app();
+        crate::view_cmds::note_rects(egui::Rect::NOTHING, egui::Rect::NOTHING);
+        crate::modify_tools::tests::walls(&mut a.ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        assert!(a.run("view.section_here") && a.section.is_some());
+        assert!(a.run("str.analytical"));
+        let why = crate::view_cmds::unseen_here(&a, &t("rebar.an.title")).expect("only the section is shown");
+        assert_eq!(a.ed.status.as_deref(), Some(why.as_str()));
+        assert!(a.run("str.analytical"));
+        assert_eq!(a.ed.status, Some(t("rebar.an.hidden")));
+        a.section = None;
+        assert!(a.run("str.analytical"));
+        assert_eq!(a.ed.status, Some(t("rebar.an.shown")));
+    }
+
     fn csv_run(
         pick: Option<&str>,
         write_ok: bool,
@@ -1428,6 +1562,32 @@ mod tests {
             |_| freezes += 1,
         );
         (writes, freezes)
+    }
+
+    #[test]
+    fn an_analytical_export_that_fails_keeps_the_old_file() {
+        let d = std::env::temp_dir().join(format!("ddc-analytical-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("analytical.json");
+        std::fs::write(&p, "old").unwrap();
+        let mut app = test_app();
+        let said = app.ed.status_seq;
+        export_json_with(&mut app, || None);
+        assert_eq!(app.ed.status_seq, said, "cancel says nothing");
+
+        // a folder with the name of the side file refuses the write on every system
+        let part = d.join("analytical.json.part");
+        std::fs::create_dir(&part).unwrap();
+        export_json_with(&mut app, || Some(p.clone()));
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "old");
+        assert!(matches!(app.ed.status_sev, Some((Severity::Error, _))));
+
+        std::fs::remove_dir(&part).unwrap();
+        export_json_with(&mut app, || Some(p.clone()));
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), app.ed.model.analytical_json().unwrap());
+        assert!(matches!(app.ed.status_sev, Some((Severity::Info, _))));
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
@@ -1457,6 +1617,47 @@ mod tests {
         });
         assert!(out.is_none());
         assert!(app.ed.status.is_none());
+    }
+
+    #[test]
+    fn typed_covers_and_analytical_edits_wait_and_are_stored_on_exit() {
+        let mut app = test_app();
+        let ty = app.ed.current_type().unwrap().id;
+        let spec = ddc_model::WallSpec {
+            a: (0.0, 0.0),
+            b: (5.0, 0.0),
+            level: app.ed.level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: ty,
+            offset0: None,
+        };
+        let id = app.ed.model.add_wall(&spec).unwrap();
+        app.ed.reload().unwrap();
+        discard_drafts();
+        let hs = vec![("wall".to_string(), id)];
+        let mut st = UiState::default();
+        st.open_form(&app, hs.clone());
+        let f = st.form.take().unwrap();
+        st.keep_covers(&f);
+        assert_eq!(st.held_covers.iter().count(), 0, "untouched covers are no edit");
+        let mut f = f;
+        f.covers[0].1 = 41.0;
+        st.keep_covers(&f);
+        st.open_form(&app, hs.clone());
+        assert_eq!(st.form.as_ref().unwrap().covers[0].1, 41.0, "the closed form comes back as typed");
+        st.turn_adj(&app.ed.model, Some(hs[0].clone()));
+        st.adj.as_mut().unwrap().2.start.2 = 0.25;
+        st.turn_adj(&app.ed.model, None);
+        st.turn_adj(&app.ed.model, Some(hs[0].clone()));
+        assert_eq!(st.adj.as_ref().unwrap().2.start.2, 0.25);
+        UI.with(|s| *s.borrow_mut() = st);
+        assert_eq!(draft_count(), 2);
+        assert!(save_drafts(&mut app));
+        assert_eq!(draft_count(), 0);
+        assert!((app.ed.model.rebar_covers("wall", id).unwrap()[0].1 - 0.041).abs() < 1e-9);
+        assert_eq!(app.ed.model.analytical_adj("wall", id).unwrap().unwrap().start.2, 0.25);
+        discard_drafts();
     }
 
     #[test]
@@ -1596,6 +1797,36 @@ mod tests {
             }
             l => panic!("{l:?}"),
         }
+    }
+
+    #[test]
+    fn a_picked_strip_footing_takes_a_mesh() {
+        use crate::editor::structx::code_of;
+        let mut app = test_app();
+        let strip = ddc_model::StripFootingSpec {
+            level: app.ed.level,
+            wall: None,
+            a: (0.0, 0.0),
+            b: (5.0, 0.0),
+            bulge: 0.0,
+            width: 1.2,
+            depth: 0.4,
+            ecc: 0.0,
+            top_offset: 0.0,
+            material: "Concrete".into(),
+        };
+        let id = app.ed.model.add_strip_footings(&[strip]).unwrap()[0];
+        app.ed.reload().unwrap();
+        app.ed.selection = vec![Sel::Ext(code_of("strip_footing").unwrap(), id)];
+        let h = hosts(&app);
+        assert_eq!(h, [("strip_footing".to_string(), id)]);
+        assert_eq!(hosts_summary(false, &h), "Hosts: 1 strip footing");
+        assert_eq!(open_tabs(&h), vec![Tab::Area, Tab::Cover]);
+        let rtype = app.ed.model.rebar_types().unwrap().iter().find(|t| (t.d - 0.012).abs() < 1e-9).unwrap().id;
+        let f = Form { hosts: h, tab: Tab::Area, rtype, minor_type: rtype, ..Form::default() };
+        app.ed.model.add_rebar_sets(&specs(&f)).unwrap();
+        let built = app.ed.model.rebar_built().unwrap();
+        assert!(built.issues.is_empty() && !built.bars.is_empty());
     }
 
     #[test]
@@ -1790,7 +2021,7 @@ mod tests {
 
     #[test]
     fn slab_and_wall_offer_mesh_and_cover_only() {
-        for k in ["slab", "wall", "footing", "raft"] {
+        for k in ["slab", "wall", "footing", "raft", "strip_footing"] {
             let h = hs(&[(k, 7)]);
             assert_eq!(open_tabs(&h), vec![Tab::Area, Tab::Cover], "{k}");
             for t in [Tab::Long, Tab::Stirrup] {
@@ -1855,7 +2086,7 @@ mod tests {
 
     #[test]
     fn specs_never_pair_a_layout_with_a_host_it_cannot_hold() {
-        let kinds = ["column", "beam", "wall", "slab", "footing", "raft"];
+        let kinds = ["column", "beam", "wall", "slab", "footing", "raft", "strip_footing"];
         let mut picks: Vec<Vec<(String, i64)>> = kinds.iter().map(|k| hs(&[(*k, 1)])).collect();
         for a in kinds {
             for b in kinds {
@@ -2157,6 +2388,39 @@ mod tests {
         assert!(app.ed.status.is_none());
         assert_eq!(app.ed.undo_len(), n0, "nothing written");
         reset_ui();
+    }
+
+    #[test]
+    fn the_pick_of_hosts_puts_the_running_tool_away() {
+        reset_ui();
+        let mut app = test_app();
+        register(&mut app);
+        crate::tools::arm(&mut app.ed, crate::tools::Kind::Beam, ddc_ui::i18n::Lang::En);
+        crate::interact::Interaction::refresh(&mut app.ed);
+        assert!(app.run("str.rebar"));
+        assert_eq!(pick_state(), (true, false));
+        assert!(app.ed.model_tool().is_none(), "a click would draw a beam instead of picking it");
+        reset_ui();
+        app.view.e3.set_tool(crate::edit3d::Tool::Measure);
+        assert!(app.run("str.rebar"));
+        assert_eq!(app.view.e3.tool, crate::edit3d::Tool::Select);
+        reset_ui();
+    }
+
+    #[test]
+    fn a_pick_left_in_a_hidden_3d_view_is_no_host() {
+        use crate::edit3d::pick::Target;
+        let mut app = test_app();
+        app.ed.selection = vec![Sel::Slab(5)];
+        app.view.e3.sel = vec![Target::new(Cat::Column, 7)];
+        let none = egui::Rect::NOTHING;
+        crate::view_cmds::note_rects(none, none);
+        app.view3d = false;
+        assert_eq!(hosts(&app), hs(&[("slab", 5)]));
+        assert_eq!(an_target(&app), Some(("slab".to_string(), 5)));
+        app.view3d = true;
+        assert_eq!(hosts(&app), hs(&[("slab", 5), ("column", 7)]));
+        assert_eq!(an_target(&app), Some(("column".to_string(), 7)));
     }
 
     #[test]

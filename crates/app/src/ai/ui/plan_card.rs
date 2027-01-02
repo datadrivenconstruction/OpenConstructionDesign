@@ -212,7 +212,7 @@ fn summary(
     }
     let made: Vec<(String, u32)> = made
         .into_iter()
-        .filter(|(t, _)| crate::ai::rows::ELEMENT_TABLES.contains(t))
+        .filter(|(t, _)| crate::ai::plan::counted(t))
         .map(|(t, n)| (t.to_string(), n))
         .collect();
     let said = super::stream_status::made_text(cat, &made);
@@ -914,11 +914,11 @@ fn note_of(cat: &Catalog, auto: &crate::ai::struct_tools::Auto, walls_only: bool
 /// Alt+Space would open the window's system menu, so Space is bare and needs card focus.
 fn keyboard(ui: &Ui, st: &mut PanelUi, plan: &PlanView, can_apply: bool, acts: &mut Vec<Action>) {
     let ctx = ui.ctx();
-    let typing = ctx.wants_keyboard_input();
+    let typing = crate::shell::pane_focus::keys_taken(ctx);
     let rc = ReviewCtx {
         card_focus: st.card_focus,
         typing,
-        widget_focus: ctx.memory(|m| m.focused().is_some()),
+        widget_focus: crate::shell::pane_focus::focused(ctx).is_some(),
         can_apply,
         has_items: !plan.items.is_empty(),
     };
@@ -1079,7 +1079,7 @@ fn cut_note(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) 
         return;
     }
     let (th, cat) = (cx.th, cx.cat);
-    let what = st.limit.map(logic::turn_limit_name).unwrap_or_default();
+    let what = st.limit.or(st.cut_at).map(logic::turn_limit_name).unwrap_or_default();
     kit::warn_note(ui, th, &cat.tf("ai.plan.cut", &[("what", &cat.t(what))]));
     ui.horizontal_wrapped(|ui| {
         if Button::secondary(&cat.t("ai.limit.continue")).small().show(ui, th).clicked() {

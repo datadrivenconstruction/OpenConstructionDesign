@@ -1,6 +1,7 @@
 {
  "job.stage.parse": "Файлыг уншиж байна",
  "job.stage.check": "Төслийг шалгаж байна",
+ "job.stage.requant": "Тоо хэмжээг дахин тооцоолж байна",
  "job.stage.done": "Бэлэн",
  "job.kind.wall": "Хана",
  "job.kind.opening": "Хаалга ба цонх",

@@ -1,5 +1,5 @@
 {
- "query.err.cannot_change": "field \"{key}\" cannot be changed on the selected elements",
+ "query.err.cannot_change": "field \"{key}\" cannot be changed on the selected elements. Pick another field.",
  "query.err.div0": "division by zero",
  "query.err.empty_cond": "empty condition",
  "query.err.expect_assign": "expected \"field=value\"",

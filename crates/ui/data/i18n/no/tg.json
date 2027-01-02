@@ -3,7 +3,7 @@
  "cmd.ann.number": "Nummerering",
  "hint.distribute.pick": "Fordel: velg en dør eller et vindu · Esc — avslutt",
  "hint.distribute.set": "Fordel: skriv inn antall, Enter — bruk · Mellomrom — lik/steg · Esc — annen åpning",
- "hint.tag.first": "Merke: klikk en dør, et vindu, en vegg eller et rom · dra et merke · Delete — fjern · Esc — avslutt",
+ "hint.tag.first": "Merke: klikk en dør, et vindu, en vegg, et møbel eller et rom · dra et merke · Delete — fjern · Esc — avslutt",
  "hint.number.first": "Nummerering: klikk elementer i rekkefølge, nummeret øker · Esc — avslutt",
  "dt.equal": "Lik",
  "dt.step": "Steg",

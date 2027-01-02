@@ -29,7 +29,7 @@
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",
  "ai.check.error": "Fejl",
- "ai.check.failed": "Kontrollerne kunne ikke køres",
+ "ai.check.failed": "Kontrollerne kunne ikke køres. Prøv igen; gentager det sig, så rapportér det fra Hjælp.",
  "ai.check.fix_prompt": "Foreslå en rettelse for dette fund: {what}. Elementer: {els}.",
  "ai.check.hint": "Kør kontrollerne: fund vises her.",
  "ai.check.info": "Bemærkning",
@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Vent, til svaret er færdigt, eller stop det.",
  "ai.err.needs_confirm": "Denne ændring kræver din bekræftelse",
  "ai.err.needs_confirm.hint": "Åbn plankortet, og anvend det selv.",
+ "ai.err.cut": "Svaret stoppede halvvejs",
+ "ai.err.cut.hint": "Intet fra det er anvendt på modellen. Trin, der allerede er færdige, venter på plankortet: tjek dem der, eller spørg igen.",
  "ai.err.context": "Anmodningen er for lang til AI-modellen",
  "ai.err.context.hint": "Reducér markeringen, eller start en ny samtale.",
  "ai.err.disk": "Ingen ledig diskplads",
@@ -184,7 +186,7 @@
  "ai.settings.key": "Nøgle",
  "ai.settings.key_hint": "Indsæt nøglen: den går til systemets sikre lager",
  "ai.settings.key_remove": "Fjern nøglen",
- "ai.settings.key_store_failed": "Nøglen kunne ikke gemmes i systemets sikre lager",
+ "ai.settings.key_store_failed": "Nøglen kunne ikke gemmes i systemets sikre lager. Prøv igen; gentager det sig, så rapportér det fra Hjælp.",
  "ai.settings.key_delete_failed": "Nøglen kunne ikke slettes fra systemets sikre lager og ligger stadig på denne computer. Forbindelsen bliver på listen: prøv igen",
  "ai.settings.key_held": "Denne nøgle stod i tjenesteadressen, og den sikre lagring tog den ikke. Den gemmes kun, indtil appen lukkes, og den er fjernet fra filen på disken: efter en genstart skal du indtaste den igen. Gem prøver lageret igen",
  "ai.settings.profiles_archived": "Filen med gemte forbindelser kunne ikke læses. Den er flyttet til {path} med nøglelignende tekst skjult; den kan stadig indeholde en nøgle, så slet den, når du ikke længere har brug for den. Forbindelser starter tomme: tilføj dem igen",
@@ -381,5 +383,7 @@
  "ai.tool.plan_rooms": "Udarbejder plantegninger",
  "ai.tool.place_underlay": "Scanning under planen",
  "ai.settings.preset.vendor_sub": "Adressen er udfyldt. Indsæt din nøgle; modellisten kommer fra udbyderen.",
- "ai.tool.underlay_on_sheets": "Underlag på ark"
+ "ai.tool.underlay_on_sheets": "Underlag på ark",
+ "ai.tool.list_unused": "Søger efter ubrugte elementer",
+ "ai.tool.purge_unused": "Forbereder fjernelse af ubrugte elementer"
 }

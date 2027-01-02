@@ -45,7 +45,7 @@
  "view_gfx.cat.ceiling": "Шыптар",
  "view_gfx.cat.stair": "Баспалдактар",
  "view_gfx.cat.railing": "Тосмолор",
- "view_gfx.cat.mep_run": "MEP трассалары",
+ "view_gfx.cat.mep_run": "MEP линиялары",
  "view_gfx.cat.comp": "Компоненттер",
  "view_gfx.cat.shaft": "Шахталар",
  "view_gfx.cat.mass": "Массалар",
@@ -191,5 +191,7 @@
  "view_props.template_tip": "Шаблон кээ бир касиеттерди башкарат: алар «(шаблон)» болуп көрүнөт жана шаблондо өзгөртүлөт",
  "view_props.by_template": "{value} (шаблон)",
  "view_props.refused": "Көрүнүштүн касиеттери өзгөртүлгөн жок: {why}",
- "view_gfx.cat.group": "Топтор"
+ "view_gfx.cat.group": "Топтор",
+ "view_gfx.tpl.save_first": "Адегенде үлгүнү сактаңыз: анда сакталбаган өзгөртүүлөр бар.",
+ "view_gfx.tpl.applied_locked": "Колдонулду. Байланышкан үлгү кулпулаган жөндөөлөрү сакталган көрүнүштөр: {n}."
 }

@@ -148,6 +148,8 @@ pub struct Pointer {
     pub screen: [f32; 2],
     /// Element the ray meets first, when the route looked for one.
     pub host: Option<HostHit>,
+    /// The 3D view has looked at what is drawn: no `host` then means that no wall is in sight.
+    pub seen: bool,
 }
 
 impl Pointer {
@@ -160,6 +162,7 @@ impl Pointer {
             view: ViewKind::Plan { level },
             screen: [0.0, 0.0],
             host: None,
+            seen: false,
         }
     }
 

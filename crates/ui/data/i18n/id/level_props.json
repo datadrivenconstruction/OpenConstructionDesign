@@ -11,5 +11,6 @@
  "level_props.level.storey_under": "Diukur sampai {name}, level di atasnya.",
  "level_props.level.plan_sheet": "Buat lembar denah",
  "level_props.level.plan_sheet_tip": "Menempatkan denah level baru di lembar tersendiri. Satu kali urungkan menghapus keduanya.",
+ "level_props.level.copy": "Salin isi {name}",
  "level_props.sheets.pick": "Pilih minimal satu level"
 }

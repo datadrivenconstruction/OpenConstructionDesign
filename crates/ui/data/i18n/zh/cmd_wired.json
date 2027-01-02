@@ -85,6 +85,7 @@
  "wprof.err.outside": "点必须位于墙的起点与终点之间。",
  "wprof.err.few": "轮廓至少需要三个能围成区域的点。",
  "wprof.err.cross": "轮廓自相交。请移动某个点，使边不相交。",
+ "wprof.err.curved": "暂时无法在弧形墙上开壁龛。请从轮廓中删除壁龛，或保持墙体平直。",
  "wprof.err.model": "未应用轮廓：{e}",
  "why.what": "类型",
  "why.what.text": "{what}，编号 {id}。",

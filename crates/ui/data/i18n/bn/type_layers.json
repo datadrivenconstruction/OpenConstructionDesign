@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "রূপরেখায় নতুন স্তরগুলো দেখা যাচ্ছে। পরিবর্তন নিশ্চিত করার পর জোড়, কক্ষ ও পরিমাণ হালনাগাদ হবে।",
+ "type_layers.draft_limit": "পূর্বরূপ: {of}টি উপাদানের মধ্যে {n}টি",
  "type_layers.layer.insert": "নিচে স্তর যোগ করুন",
  "type_layers.layer.delete": "স্তর মুছুন",
  "type_layers.layer.delete_last": "একটি টাইপে অন্তত একটি স্তর লাগে",

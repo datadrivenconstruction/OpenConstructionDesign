@@ -55,7 +55,7 @@
  "dwg_add.scale": "Iskala",
  "dwg_add.scale_tip": "Scale ng drawing: ang bagong teksto ay 2.5 mm ang taas sa papel sa scale na ito, maliban kung may teksto na ang layer",
  "dwg_add.add_text": "Magdagdag ng teksto sa punto",
- "dwg_add.radius": "Radyus, m",
+ "dwg_add.radius": "Radyus",
  "dwg_add.radius_hint": "i-click",
  "dwg_add.radius_tip": "Na-type na radius: isang click sa center para makagawa ng bilog. Kung walang laman: i-click ang center, pagkatapos ang punto sa bilog",
  "dwg_add.add_circle": "Magdagdag ng bilog sa punto",
@@ -66,7 +66,7 @@
  "dwg_add.st.text_added": "Naidagdag ang teksto sa layer {layer}",
  "dwg_add.st.circle_added": "Naidagdag ang bilog sa layer {layer}",
  "dwg_add.st.arc_added": "Naidagdag ang arc sa layer {layer}",
- "dwg_add.length": "Haba, m",
+ "dwg_add.length": "Haba",
  "dwg_add.length_hint": "i-click",
  "dwg_add.length_tip": "Tinype na haba: bawat click ay nagtatakda ng direksyon, at ang susunod na punto ay eksaktong ganito kalayo sa huli. Walang laman: nasa lugar kung saan ka nag-click ang punto"
 }

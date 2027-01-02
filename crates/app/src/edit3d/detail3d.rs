@@ -78,7 +78,7 @@ struct WallLine {
 fn walls(m: &ddc_model::Model) -> Vec<WallLine> {
     let sql = "SELECT w.ax, w.ay, w.bx, w.by, l.elevation + w.base_offset, w.height, \
                COALESCE((SELECT SUM(thickness) FROM wall_type_layer t WHERE t.wtype=w.wtype), 0.2), \
-               w.top_profile, w.top_auto=1 OR w.top_roof IS NOT NULL \
+               w.top_profile, w.top_auto=1 OR w.top_roof IS NOT NULL, w.offset0 \
                FROM wall w JOIN level l ON l.id=w.level WHERE COALESCE(w.bulge, 0)=0";
     m.sql()
         .prepare(sql)
@@ -91,12 +91,17 @@ fn walls(m: &ddc_model::Model) -> Vec<WallLine> {
                     Some(p) if !r.get::<_, bool>(8)? && p.iter().all(|q| (q.1 - p[0].1).abs() < 1e-6) => p[0].1,
                     Some(_) => f64::NEG_INFINITY,
                 };
+                let (a, b): (V2, V2) = (v2(r.get(0)?, r.get(1)?), v2(r.get(2)?, r.get(3)?));
+                let t: f64 = r.get(6)?;
+                // the middle of the body: a wall need not be drawn on it
+                let off = r.get::<_, Option<f64>>(9)?.map_or(0.0, |o| o + t / 2.0);
+                let shift = v2(a.y - b.y, b.x - a.x) * (off / (b - a).len().max(1e-12));
                 Ok(WallLine {
-                    a: v2(r.get(0)?, r.get(1)?),
-                    b: v2(r.get(2)?, r.get(3)?),
+                    a: a + shift,
+                    b: b + shift,
                     base,
                     top: base + height,
-                    t: r.get(6)?,
+                    t,
                     glass: false,
                 })
             })?
@@ -224,12 +229,30 @@ fn edges_of(lines: &[(V3, V3, LineKind)], overhang: f64, walls: &[WallLine], tak
             let l = (h(*b) - h(*a)).len().max(1e-9);
             let z = a.z + (b.z - a.z) * ((p - h(*a)).len() / l) - 0.03;
             let outlet = p + o * roof::GUTTER_R;
-            // the wall face under the eave, the overhang in from the roof edge
-            let face = p - o * overhang;
+            let face = p + o * face_out(walls, p, o, overhang, z);
             roof::downpipe(&mut d, v3(outlet.x, outlet.y, z - roof::GUTTER_R), face, o, ground, lod);
         }
     }
     d
+}
+
+/// How far the wall face under an eave stands from the roof edge point `p`, along `o`: the overhang
+/// in from the edge, or further out where the finished face of the wall there is.
+fn face_out(walls: &[WallLine], p: V2, o: V2, overhang: f64, z: f64) -> f64 {
+    walls
+        .iter()
+        .filter(|w| !w.glass && w.base < z)
+        .filter_map(|w| {
+            let d = w.b - w.a;
+            let len = d.len();
+            if len < 0.05 || (d.dot(o) / len).abs() > 0.1 {
+                return None;
+            }
+            let at = (p - w.a).dot(d) / (len * len);
+            let s = (w.a - p).dot(o);
+            (at >= -w.t / len && at <= 1.0 + w.t / len && s >= -(overhang + w.t + 0.1) && s <= w.t).then_some(s + w.t / 2.0)
+        })
+        .fold(-overhang, f64::max)
 }
 
 /// Edge details of the level's roofs, as parts of each roof: stone copings, metal drainage.
@@ -384,6 +407,29 @@ mod tests {
         assert_eq!(copings(&d), 4);
         let stone = d.parts.iter().find(|p| p.0 == Mat::Stone).unwrap();
         assert!(stone.1.positions.iter().all(|q| q.z > 3.9), "on top of the walls");
+    }
+
+    #[test]
+    fn a_downpipe_stands_in_front_of_the_wall_face() {
+        let r = DetailRules::default();
+        // walls 30 cm thick on the roof outline, no overhang: the faces are 15 cm outside it
+        let walls = box_walls(0.0, 6.0);
+        let e = edges_of(&ring(20.0, 10.0, 6.0), 0.0, &walls, &mut [false; 4], 0.0, &r, Lod::Medium);
+        let low: Vec<_> = e.parts.iter().flat_map(|p| p.1.positions.iter()).filter(|q| q.z < 4.0).collect();
+        assert!(!low.is_empty());
+        assert!(low.iter().all(|q| q.x < -0.149 || q.x > 20.149 || q.y < -0.149 || q.y > 10.149), "sunk in the wall");
+    }
+
+    /// A wall drawn by one face has its body to one side of its line.
+    #[test]
+    fn a_wall_line_is_the_middle_of_the_body() {
+        use ddc_model::{LayerSpec, Model, WallSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let wall_type = m.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.4 }]).unwrap();
+        m.add_wall(&WallSpec { a: (0.0, 0.0), b: (5.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: Some(0.0) }).unwrap();
+        let w = walls(&m)[0];
+        assert!((w.a.y - 0.2).abs() < 1e-9 && (w.b.y - 0.2).abs() < 1e-9 && w.a.x.abs() < 1e-9, "{w:?}");
     }
 
     #[test]

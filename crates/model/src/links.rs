@@ -186,6 +186,36 @@ impl Model {
         })
     }
 
+    /// Points a link at another file, keeping its placement. A name taken from the old file
+    /// follows the new one. One undo operation.
+    pub fn set_link_path(&mut self, id: i64, path: &str) -> Result<(), Error> {
+        let Some(format) = link_format(path) else {
+            return Err(Error::Invalid(format!("link: unsupported file '{path}'")));
+        };
+        let Some(old) = self.link(id)? else {
+            return Err(Error::Invalid("no such link".into()));
+        };
+        let path = path.trim().to_string();
+        if path == old.path {
+            return Ok(());
+        }
+        let name = if old.name == stem(&old.path) { stem(&path) } else { old.name.clone() };
+        let was = crate::coord::coord_link_key(&old);
+        let now = crate::coord::coord_link_key(&Link { path: path.clone(), ..old.clone() });
+        self.op("link_edit", |db| {
+            let inv = Inv::default().sql(
+                "UPDATE model_link SET path=?2, name=?3, format=?4 WHERE id=?1",
+                vec![id.into(), old.path.into(), old.name.into(), old.format.into()],
+            );
+            db.execute(
+                "UPDATE model_link SET path=?2, name=?3, format=?4 WHERE id=?1",
+                params![id, path, name, format],
+            )?;
+            let inv = crate::coord::move_source(db, &was, &now, inv)?;
+            Ok(((), id, inv))
+        })
+    }
+
     /// Removes a link (the linked file is left untouched). One undo operation.
     pub fn remove_link(&mut self, id: i64) -> Result<(), Error> {
         self.op("link_delete", |db| {

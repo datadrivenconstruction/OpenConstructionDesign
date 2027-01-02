@@ -53,7 +53,7 @@
  "issues.issue.created": "इश्यू बनाया गया: {title}",
  "issues.issue.open": "खुला",
  "issues.issue.exists": "यह पहले से इश्यू #{id} के रूप में दर्ज है।",
- "issues.issue.elems_gone": "इस मॉडल में लिंक किया गया कोई तत्व नहीं है।",
+ "issues.issue.elems_gone": "इस मॉडल में लिंक किया गया कोई तत्व नहीं है। जाँचें कि यही सही प्रोजेक्ट है।",
  "issues.bcf.import_title": "BCF आयात करें",
  "issues.bcf.export_title": "BCF निर्यात करें",
  "issues.bcf.imported": "{n} इश्यू आयात किए गए ({created} नए, {updated} अपडेट)। मेल खाए तत्व: {matched}, नहीं मिले: {unmatched}।",
@@ -78,7 +78,7 @@
  "issues.filter.markups": "मार्कअप",
  "issues.mark.count": "मार्कअप ({n})",
  "issues.mark.draw": "खुली शीट पर यह मार्कअप बनाएँ; कोई इश्यू चुना हो तो यह उसी में जुड़ेगा",
- "issues.mark.draw_view": "यह मार्कअप बनाएँ: प्लान, सेक्शन, ड्राफ़्टिंग दृश्य या 3D दृश्य में बिंदु क्लिक करें; कोई इश्यू चुना हो तो यह उसी में जुड़ेगा",
+ "issues.mark.draw_view": "यह मार्कअप बनाएँ: प्लान, सेक्शन, ड्राफ़्टिंग व्यू या 3D व्यू में बिंदु क्लिक करें; कोई इश्यू चुना हो तो यह उसी में जुड़ेगा",
  "issues.mark.kind.arrow": "तीर",
  "issues.mark.kind.cloud": "क्लाउड",
  "issues.mark.kind.dim_check": "आयाम जाँच",
@@ -88,5 +88,5 @@
  "issues.mark.need_text": "पहले मार्कअप का टेक्स्ट लिखें",
  "issues.mark.only": "मार्कअप वाले",
  "issues.mark.text": "मार्कअप टेक्स्ट",
- "markup.view.hint": "मार्कअप: प्लान, सेक्शन, ड्राफ़्टिंग दृश्य या 3D में बिंदु क्लिक करें; Enter या डबल क्लिक से रखें, Esc से रद्द करें"
+ "markup.view.hint": "मार्कअप: प्लान, सेक्शन, ड्राफ़्टिंग व्यू या 3D में बिंदु क्लिक करें; Enter या डबल क्लिक से रखें, Esc से रद्द करें"
 }

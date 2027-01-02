@@ -10,5 +10,9 @@
  "opening_grips.flip.done": "Snudd: {n}",
  "opening_grips.flip.none": "Velg en dør eller et vindu for å snu",
  "opening_grips.flip.fail": "Ikke snudd: {why}",
- "opening_grips.overlap": "Det ville overlappe en annen åpning"
+ "opening_grips.overlap": "Det ville overlappe en annen åpning",
+ "opening_grips.space": "Fordel jevnt",
+ "opening_grips.space.no": "Velg tre eller flere dører eller vinduer i samme vegg som får plass mellom de to ytterste",
+ "opening_grips.flip.hint": "Mellomrom: slagside · F: hengselside",
+ "opening_grips.butts": "Vegg {wall} støter mot veggen der åpningen er"
 }

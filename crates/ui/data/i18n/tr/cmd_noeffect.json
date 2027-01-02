@@ -8,5 +8,6 @@
  "cmd_noeffect.cat_hidden": "{name}: bu kategori görünümde gizli, bu yüzden yeni öğeler görünmeyecek. Görünümün görünürlük ayarlarından açın.",
  "cmd_noeffect.isolated": "{name}: görünüm yalnızca yalıtılmış öğeleri gösteriyor, bu yüzden yeni öğeler görünmeyecek. Önce geçici gizlemeyi sıfırlayın.",
  "cmd_noeffect.filtered": "Seçilmedi: seçim filtresi bu kategoriyi atlıyor. Filtreyi durum çubuğundan değiştirin.",
- "cmd_noeffect.skip_pinned": "Seçilmedi: öğe sabitlenmiş. Durum çubuğundan sabitlenmiş öğelerin seçimine izin verin."
+ "cmd_noeffect.skip_pinned": "Seçilmedi: öğe sabitlenmiş. Durum çubuğundan sabitlenmiş öğelerin seçimine izin verin.",
+ "cmd_noeffect.wall_of_level": "Bu duvar {level} katına ait: o katı açmak için duvara yeniden tıklayın"
 }

@@ -15,7 +15,7 @@
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::ops::Inv;
-use crate::params::{insert_def, load_defs, new_guid, write_value};
+use crate::params::{insert_def, load_defs, new_guid, write_value, Pass};
 use crate::{Error, Model, PVal, ParamSet, ParamSpec, ParamType};
 
 /// Parts of the heating load, in the order of [`RoomLoad::heat`].
@@ -437,7 +437,7 @@ impl Model {
                     }
                 };
             }
-            let defs = load_defs(db)?;
+            let (defs, pass) = (load_defs(db)?, Pass::default());
             let mut locked = vec![];
             for l in &rooms2 {
                 let mut skip = false;
@@ -454,7 +454,7 @@ impl Model {
                 for (k, v) in vals.iter().enumerate() {
                     let value = l.conditioned.then(|| PVal::Num((v * 10.0).round() / 10.0));
                     let s = ParamSet { param: ids[k], kind: "room".into(), id: l.room, value };
-                    inv = write_value(db, &defs, &s, Inv::default())?.then(inv);
+                    inv = write_value(db, &defs, &pass, &s, Inv::default())?.then(inv);
                 }
             }
             let (rid, i) = review_def(db, &review_name, &group, Inv::default())?;
@@ -753,10 +753,10 @@ fn write_review(db: &Connection, heat: i64, review: i64, mut inv: Inv) -> Result
         let v: Vec<i64> = st.query_map([heat], |r| r.get(0))?.collect::<Result<_, _>>()?;
         v
     };
-    let defs = load_defs(db)?;
+    let (defs, pass) = (load_defs(db)?, Pass::default());
     for id in rooms {
         let s = ParamSet { param: review, kind: "room".into(), id, value: Some(PVal::Text(text.clone())) };
-        inv = write_value(db, &defs, &s, Inv::default())?.then(inv);
+        inv = write_value(db, &defs, &pass, &s, Inv::default())?.then(inv);
     }
     Ok(inv)
 }

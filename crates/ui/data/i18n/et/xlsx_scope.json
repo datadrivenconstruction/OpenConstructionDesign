@@ -17,7 +17,7 @@
  "xlsx_scope.cat_grids": "telgvõrgud",
  "xlsx_scope.nothing_selected": "Midagi pole valitud: vali kõigepealt elemendid või vali teine ulatus.",
  "xlsx_scope.no_categories": "Märgi vähemalt üks kategooria.",
- "xlsx_scope.no_level": "Aktiivset korrust ei leitud.",
+ "xlsx_scope.no_level": "Aktiivset korrust ei leitud. Valige korrus ja eksportige uuesti.",
  "xlsx_scope.export": "Ekspordi",
  "xlsx_scope.preview_scope": "Eksporditav ulatus: {scope}. Selle väliseid elemente ei muudeta ega kustutata kunagi."
 }

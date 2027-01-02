@@ -1,4 +1,5 @@
 {
+ "props.opening_own_size": "Własny wymiar {0} mm; typ ma {1} mm",
  "props.multi.title": {
   "one": "# element",
   "few": "# elementy",

@@ -8,7 +8,7 @@
  "cmd.e3d.measure.chain": "שרשרת נקודות",
  "measure.orphan": "הפניה אבדה",
  "measure.not_planar": "הפנים אינם מקבילים",
- "measure.unsupported": "לא ניתן למדוד זאת",
+ "measure.unsupported": "לא ניתן למדוד זאת. בחרו אלמנט אחר.",
  "cmd.ann.measure_distance": "מדידת מרחק",
  "cmd.ann.measure_gap": "מדידת פער בין פנים",
  "cmd.ann.measure_angle": "מדידת זווית",

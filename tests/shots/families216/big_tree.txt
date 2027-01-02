@@ -1,0 +1,6 @@
+# The project browser over 100 000 elements.
+size 1366x900
+panel-demo big 100000
+panel-demo width browser 340
+frames 3
+shot tree.png

@@ -559,6 +559,9 @@ const CALM: f32 = 8.0;
 /// A little less than the band of the narrowest window.
 const NARROW: f32 = 700.0;
 
+/// From about the band of a 1280 px window on, a wider band keeps the buttons it shows (see [`lost`]).
+const LAPTOP: f32 = 1250.0;
+
 /// The arrangements of a band over all widths, each with the width it starts at.
 #[derive(Clone, Debug, Default)]
 pub struct Ladder(Vec<(f32, Plan)>);
@@ -586,6 +589,13 @@ impl Ladder {
             // groups enter and leave the trailing menu only for longer than a few points
             let same = plan.overflow_from == now.overflow_from;
             let mut take = (same || at > unsteady) && calm(&known, now, &plan, &left, at, due);
+            if at >= LAPTOP && !lost(&known, now, &plan).is_empty() {
+                let kept = if same { keeping(&known, now, &plan, at, min) } else { None };
+                take = kept.as_ref().is_some_and(|p| calm(&known, now, p, &left, at, due));
+                if let (true, Some(p)) = (take, kept) {
+                    plan = p;
+                }
+            }
             if take && !same {
                 let other = |w: &f32| arrange(&known, *w, min).overflow_from != plan.overflow_from;
                 if let Some(w) = (1..=CALM as u8).rev().map(|d| at + f32::from(d)).find(other) {
@@ -634,6 +644,58 @@ fn calm(known: &Widths, now: &Plan, next: &Plan, left: &[Vec<(Form, f32)>], at: 
     })
 }
 
+/// Groups that would show fewer buttons in the wider `next` although they have to keep them: the
+/// most used ones, and those so small that they are either whole or a single button. Only a main
+/// command that turns large may take their room.
+fn lost(known: &Widths, now: &Plan, next: &Plan) -> Vec<usize> {
+    let (groups, was, is) = (known.groups, now.leads(), next.leads());
+    let daily = |g: &GroupIn| g.items.iter().filter(|it| it.daily.is_some()).count();
+    let large = |plan: &Plan| {
+        let shown = |g: &GroupIn, f: &Form| daily(g) > 0 && f.stage != Stage::Collapsed && g.main_large(f.stage);
+        groups.iter().zip(&plan.form).filter(|(g, f)| shown(g, f)).count()
+    };
+    if large(next) > large(now) {
+        return vec![];
+    }
+    let first = groups.iter().map(GroupIn::priority).min();
+    let keeps = |g: &GroupIn| g.items.len() < daily(g).max(1) + MORE_MIN || Some(g.priority()) == first;
+    (0..groups.len()).filter(|&i| is[i] < was[i] && keeps(&groups[i])).collect()
+}
+
+/// The arrangement `next` with the buttons of [`lost`] kept as in `now`: they get their room
+/// first, the rest is handed out by use. None when that does not fit.
+fn keeping(known: &Widths, now: &Plan, next: &Plan, avail: f32, min: Stage) -> Option<Plan> {
+    let (end, m, was) = (now.overflow_from, known.m, now.leads());
+    let menu = if end < now.form.len() { m.overflow_w + m.group_gap } else { 0.0 };
+    let part = Widths { groups: &known.groups[..end], m, of: known.of.clone(), next: f32::INFINITY.into() };
+    let mut order = shrink_order(part.groups);
+    order.reverse();
+    let mut floor = vec![0; end];
+    let mut plan = Plan { form: next.form[..end].to_vec(), step: next.step.clone(), overflow_from: end };
+    let fits = loop {
+        let short = lost(&part, now, &plan);
+        if short.is_empty() {
+            break true;
+        }
+        short.into_iter().for_each(|i| floor[i] = was[i]);
+        let folded = |g: &GroupIn| Form { stage: Stage::Collapsed, lead: g.items.len() };
+        let form: Vec<Form> = part.groups.iter().map(folded).collect();
+        let widths = (0..end).map(|i| part.get(i, form[i])).collect();
+        let mut fill = Fill { known: &part, avail: avail - menu, min, form, widths };
+        let kept = order.iter().all(|&i| floor[i] == 0 || fill.narrowest(i, floor[i]));
+        if kept {
+            fill.hand_out(&floor);
+        }
+        plan.form = fill.form;
+        if !kept || plan.leads().iter().zip(&floor).any(|(is, least)| is < least) {
+            break false;
+        }
+    };
+    known.next.set(known.next.get().min(part.next.get() + menu));
+    plan.form.extend_from_slice(&now.form[end..]);
+    fits.then_some(plan)
+}
+
 /// `now` with every group opened that fits in `avail` points, nothing folded.
 fn opened(known: &Widths, now: &Plan, avail: f32, min: Stage) -> Plan {
     let (end, m) = (now.overflow_from, known.m);
@@ -656,6 +718,16 @@ struct Plan {
     form: Vec<Form>,
     step: Vec<Stage>,
     overflow_from: usize,
+}
+
+impl Plan {
+    /// Buttons of each group on the band, without its lists.
+    fn leads(&self) -> Vec<usize> {
+        let shown = |(i, f): (usize, &Form)| {
+            if f.stage == Stage::Collapsed || i >= self.overflow_from { 0 } else { f.lead }
+        };
+        self.form.iter().enumerate().map(shown).collect()
+    }
 }
 
 /// Widths of the groups in every form asked for, each measured once per layout.
@@ -807,6 +879,14 @@ impl Fill<'_> {
                 }
             }
         }
+        self.hand_out(&vec![0; self.form.len()]);
+    }
+
+    /// Hands the room out by use to folded groups; `have` of each group stand on the band already.
+    fn hand_out(&mut self, have: &[usize]) {
+        let mut order = shrink_order(self.known.groups);
+        order.reverse();
+        order.retain(|&i| !self.known.groups[i].low_use);
         // the daily commands first, in their order over all groups and in the narrowest form
         let mut daily: Vec<(u8, usize)> = (order.iter())
             .flat_map(|&i| self.known.groups[i].items.iter().filter_map(move |it| Some((it.daily?, i))))
@@ -815,7 +895,7 @@ impl Fill<'_> {
         let mut count = vec![0; self.form.len()];
         for &(_, i) in &daily {
             count[i] += 1;
-            if !self.narrowest(i, count[i]) {
+            if count[i] > have[i] && !self.narrowest(i, count[i]) {
                 break;
             }
         }
@@ -835,6 +915,46 @@ impl Fill<'_> {
             }
         }
         self.open();
+        self.reclaim(have);
+        self.mains_large(have);
+    }
+
+    /// The main commands are small only without room: the largest look goes first, then the
+    /// rarely used buttons of their own group.
+    fn mains_large(&mut self, floor: &[usize]) {
+        if self.min != Stage::Full {
+            return;
+        }
+        let groups = self.known.groups;
+        for i in shrink_order(groups).into_iter().rev() {
+            let (g, f) = (&groups[i], self.form[i]);
+            let daily = g.items.iter().filter(|it| it.daily.is_some()).count();
+            if daily == 0 || f.stage == Stage::Collapsed || g.main_large(f.stage) {
+                continue;
+            }
+            let few = if daily + MORE_MIN > g.items.len() { g.items.len() } else { daily };
+            if few > f.lead || few < floor[i] {
+                continue;
+            }
+            let large = (Stage::ALL.into_iter())
+                .filter(|&s| s < Stage::Bare && g.allows(s) && g.main_large(s))
+                .map(|stage| Form { stage, lead: few })
+                .min_by(|a, b| self.known.get(i, *a).total_cmp(&self.known.get(i, *b)));
+            let Some(large) = large else { continue };
+            let (form, widths) = (self.form.clone(), self.widths.clone());
+            if self.take(i, large) {
+                continue;
+            }
+            for j in (0..groups.len()).filter(|&j| j != i) {
+                let Form { stage, lead } = self.form[j];
+                if stage == Stage::Wide {
+                    self.take(j, Form { stage: Stage::Full, lead });
+                }
+            }
+            if !self.take(i, large) {
+                (self.form, self.widths) = (form, widths);
+            }
+        }
     }
 
     /// Hands out what is left until nothing fits any more: single buttons out of the "More" lists
@@ -873,21 +993,100 @@ impl Fill<'_> {
 
     /// The most used command that waits in a "More" list and fits comes out; false when none does.
     fn next_by_use(&mut self, order: &[usize]) -> bool {
-        let mut waiting: Vec<((u8, u8), usize)> = (order.iter())
-            .filter(|&&i| self.form[i].stage != Stage::Collapsed)
-            .filter_map(|&i| {
-                let items = &self.known.groups[i].items;
-                let mut keys: Vec<(u8, u8)> = items.iter().map(|it| (it.daily.unwrap_or(u8::MAX), it.priority)).collect();
-                keys.sort_unstable();
-                keys.get(self.form[i].lead).map(|k| (*k, i))
-            })
-            .collect();
+        let mut waiting: Vec<((u8, u8), usize)> = (order.iter()).filter_map(|&i| self.waiting(i).map(|k| (k, i))).collect();
         waiting.sort_by_key(|w| w.0);
         waiting.into_iter().any(|(_, i)| {
             // the last commands of a list come out together
             let last = self.form[i].lead + MORE_MIN >= self.known.groups[i].items.len();
             if last { self.stage(i, Stage::Collapsed) } else { self.one_more(i) }
         })
+    }
+
+    /// The buttons of group `i` by use: daily rank (none: `u8::MAX`), then priority.
+    fn keys(&self, i: usize) -> Vec<(u8, u8)> {
+        let items = &self.known.groups[i].items;
+        let mut keys: Vec<(u8, u8)> = items.iter().map(|it| (it.daily.unwrap_or(u8::MAX), it.priority)).collect();
+        keys.sort_unstable();
+        keys
+    }
+
+    /// The most used command that waits in the "More" list of group `i`.
+    fn waiting(&self, i: usize) -> Option<(u8, u8)> {
+        if self.form[i].stage == Stage::Collapsed {
+            return None;
+        }
+        self.keys(i).get(self.form[i].lead).copied()
+    }
+
+    /// A command that waits takes the room back from the less important groups that show a less
+    /// used one; such a group folds as far as needed, never past its daily commands.
+    fn reclaim(&mut self, floor: &[usize]) {
+        let groups = self.known.groups;
+        let Some(first) = groups.iter().map(GroupIn::priority).min() else { return };
+        let keep = |g: &GroupIn| g.items.iter().filter(|it| it.daily.is_some()).count().max(1);
+        // buttons the group can give down to and still have a "More" list
+        let after = |g: &GroupIn, lead: usize| (lead.saturating_sub(1)).min(g.items.len().saturating_sub(MORE_MIN + 1));
+        let mut order = shrink_order(groups);
+        order.retain(|&i| !groups[i].low_use);
+        'again: loop {
+            let mut waiting: Vec<((u8, u8), u8, usize)> =
+                order.iter().filter_map(|&i| self.waiting(i).map(|k| (k, groups[i].priority(), i))).collect();
+            waiting.sort_unstable();
+            for (key, priority, a) in waiting {
+                let (form, widths) = (self.form.clone(), self.widths.clone());
+                let Form { stage, lead } = self.form[a];
+                // less important groups that show a command less used than the waiting one
+                let give: Vec<usize> = (0..groups.len())
+                    .filter(|&b| {
+                        let (g, f) = (&groups[b], self.form[b]);
+                        g.priority() > priority
+                            && g.priority() != first
+                            && self.keys(b).iter().take(f.lead).any(|k| k.0 == u8::MAX && *k > key)
+                    })
+                    .collect();
+                loop {
+                    let donor = (give.iter().copied())
+                        .filter_map(|b| {
+                            let (g, f) = (&groups[b], self.form[b]);
+                            if f.stage == Stage::Collapsed {
+                                return None;
+                            }
+                            // a rarely used group is whole or one drop-down, never in between
+                            let (less, shown) = if g.low_use {
+                                (Form { stage: Stage::Collapsed, lead: f.lead }, 0)
+                            } else {
+                                let n = after(g, f.lead);
+                                (Form { stage: f.stage, lead: n }, n)
+                            };
+                            let keys = self.keys(b);
+                            // daily commands are never given
+                            let spare = keys.get(shown).is_some_and(|k| k.0 == u8::MAX);
+                            let room = if g.low_use {
+                                floor[b] == 0 && self.known.get(b, less) < self.widths[b]
+                            } else {
+                                shown >= keep(g).max(floor[b]) && shown < f.lead
+                            };
+                            let last = *keys.get(f.lead.checked_sub(1)?)?;
+                            (spare && room).then_some((last, g.priority(), b, less))
+                        })
+                        .max_by_key(|d| (d.0, d.1, d.2));
+                    let Some((_, _, b, less)) = donor else { break };
+                    self.form[b] = less;
+                    self.widths[b] = self.known.get(b, less);
+                    let done = if lead + 1 + MORE_MIN > groups[a].items.len() {
+                        self.stage(a, Stage::Collapsed)
+                    } else {
+                        self.take(a, Form { stage, lead: lead + 1 })
+                    };
+                    if done {
+                        self.open();
+                        continue 'again;
+                    }
+                }
+                (self.form, self.widths) = (form, widths);
+            }
+            return;
+        }
     }
 
     /// One button more beside the "More" list.

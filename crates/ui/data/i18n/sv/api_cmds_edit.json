@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "Ställ in visningsenheter: metriska eller engelska (fot och tum)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
+ "api.cmd.list_hidden": "Lista det som dolts manuellt i en vy",
+ "api.cmd.set_view_hidden": "Dölj element i en vy eller visa dem igen",
  "api.cmd.set_view_visibility": "Visa eller dölj en kategori i en vy",
  "api.cmd.set_view_crop": "Ange eller ta bort beskärningsområdet för en vy",
  "api.cmd.save_view3d": "Spara en namngiven 3D-vy med kamera, stil och snittlåda, eller ta bort den",
@@ -82,5 +84,7 @@
  "api.cmd.reinforce_members": "Armering av alla betongelement",
  "api.cmd.size_foundations": "Fundament under pelare och väggar utifrån last och mark",
  "api.cmd.size_members": "Tvärsnitt för pelare och balkar utifrån spännvidd och last",
- "api.cmd.verify_values": "Markera värden skrivna av AI-assistenten som kontrollerade"
+ "api.cmd.verify_values": "Markera värden skrivna av AI-assistenten som kontrollerade",
+ "api.cmd.list_unused": "Rensa oanvända: Väggtyper, Golvtyper, Stomdelstyper, Komponenttyper, Familjer, Material",
+ "api.cmd.purge_unused": "Rensa oanvända"
 }

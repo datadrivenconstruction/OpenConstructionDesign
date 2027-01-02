@@ -17,5 +17,7 @@
  "clash_list.fix_all_done": "{found} огтлолцлын {fixed}-ийг нэг алхмаар заслаа",
  "clash_list.fix_all_hint": "Нэг төрлийн элементийг нэвтрэх нэг системийн огтлолцол бүрт сонгосон засвар; эхлээд тоог харна, нэг буцаалт бүгдийг сэргээнэ",
  "clash_list.fix_all_none": "Энэ бүлэгт засах зүйл алга",
- "clash_list.fix_all_preview": "{found} огтлолцлын {fixable}-ийг засах боломжтой, {skipped} үлдэнэ"
+ "clash_list.fix_all_preview": "{found} огтлолцлын {fixable}-ийг засах боломжтой, {skipped} үлдэнэ",
+  "clash_list.show_way": "Тойрох замыг харуулах",
+  "clash_list.way_shown": "Тойрох замыг зурлаа; одоохондоо юу ч өөрчлөгдөөгүй."
 }

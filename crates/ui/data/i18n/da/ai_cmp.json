@@ -15,7 +15,7 @@
  "ai.cmp.pareto": "Bedste kompromis",
  "ai.cmp.show": "Vis",
  "ai.cmp.apply": "Anvend",
- "ai.cmp.apply_unavailable": "Denne variant kan endnu ikke anvendes",
+ "ai.cmp.apply_unavailable": "Denne variant kan endnu ikke anvendes. Bed om et nyt forslag.",
  "ai.tab.options": "Varianter",
  "ai.cmp.discard": "Kassér",
  "ai.cmp.rejected": "Kasseret",

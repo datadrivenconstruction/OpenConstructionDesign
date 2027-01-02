@@ -1,7 +1,7 @@
 {
  "ai.settings.num_bad": "To nie jest liczba. Wpisz np. 0.5.",
  "ai.settings.num_comma": "Jako separatora dziesiętnego użyj kropki, np. 0.5.",
- "ai.settings.num_negative": "Liczba nie może być ujemna.",
+ "ai.settings.num_negative": "Liczba nie może być ujemna. Wpisz zero lub więcej.",
  "ai.settings.unit_money": "waluta",
  "ai.settings.unit_tokens": "tokenów",
  "ai.settings.unit_secs": "sekundy",

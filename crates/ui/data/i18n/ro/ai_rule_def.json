@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Golul are {0} mm, tipul lui {1} mm",
  "ai.check.more": "{0} constatări în plus ale acestei reguli nu sunt listate",
  "ai.check.integrity": "Date defecte în {0}: {1}",
  "ai.check.wall_warning": "{0}",
@@ -39,6 +40,7 @@
  "ai.check.motion_unbounded": "Mișcare neverificată: {a}; formula nu limitează cursa",
  "ai.check.motion_blocked": "Mișcare blocată: {a} × {b}",
  "ai.check.room_above_storey": "Camera are {0} m înălțime într-un nivel de {1} m",
+ "ai.check.stair_headroom_blocked": "{0} acoperă scara fără gol: înălțimea liberă nu este suficientă",
  "ai.check.stair_no_arrival": "Scara ajunge unde nu există pardoseală: cea mai apropiată este la {0} m",
  "ai.check.wall_in_opening": "Un perete se termină în interiorul {0}",
  "ai.check.grid_clear": "Axa {0} nu trece prin niciun perete sau stâlp",

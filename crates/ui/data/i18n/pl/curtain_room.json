@@ -1,4 +1,5 @@
 {
  "warn.kind.panel_room": "Panele ściany osłonowej bez miejsca",
- "warn.panel_no_room": "Panel ustawiony w kolumnie {col}, wierszu {row} nie ma miejsca obok słupka krawędziowego, więc nie jest budowany ani liczony. Pozostaje zapisany; poszerz pole, aby go odzyskać."
+ "warn.panel_no_room": "Panel ustawiony w kolumnie {col}, wierszu {row} nie ma miejsca obok słupka krawędziowego, więc nie jest budowany ani liczony. Pozostaje zapisany; poszerz pole, aby go odzyskać.",
+ "warn.roof_open": "Bryła tego dachu nie jest zamknięta w pobliżu {x}, {y}: objętość i eksport mogą być błędne. Zmień nieco spadek lub wymiar."
 }

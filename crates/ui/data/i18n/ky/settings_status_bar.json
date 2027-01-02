@@ -9,5 +9,7 @@
  "settings.rooms3d_on": "Бөлмөлөрдү 3D'де көрсөтүү",
  "plan.hud.axes_tip": "Толук окторду көрүү үчүн {key} басып туруңуз",
  "status.axes_full.on": "Толук октор күйүк",
- "status.axes_full.off": "Толук октор өчүк"
+ "status.axes_full.off": "Толук октор өчүк",
+ "status.snaps.on": "Объект тутундургучтары күйүк",
+ "status.snaps.off": "Объект тутундургучтары өчүк"
 }

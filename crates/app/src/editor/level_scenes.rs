@@ -8,9 +8,10 @@
 
 use super::levels::{OTHER_LEVEL, SITE};
 use super::{Editor, Sel};
+use crate::scene_ids::{away_wall, is_away};
 use crate::view_gfx_ui::GfxLayer;
 use ddc_model::Changes;
-use ddc_render::SceneMesh;
+use ddc_render::{anchor::AnchorSet, SceneMesh};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -36,11 +37,17 @@ pub(super) struct Storey {
     /// Heights before the shift by `dz`, mesh by mesh: another active level shifts them again
     /// without a rounding step.
     z: Vec<f32>,
-    /// The wall or slab behind each mesh, with its [`body_key`]: in the scene all of them carry
-    /// `OTHER_LEVEL`.
+    /// The wall or slab behind each mesh, with its [`body_key`]: in the scene they carry
+    /// `OTHER_LEVEL` or a number that is not selectable.
     of: Vec<Option<(u64, Sel)>>,
+    /// The element behind each mesh, then what it stands in: hiding asks for them.
+    own: Vec<[Option<Sel>; 2]>,
     walls: HashSet<i64>,
     openings: HashSet<i64>,
+    /// What finishes the reveals of its layered walls, which have a number each (`away_wall`).
+    anchors: AnchorSet,
+    /// Heights of its openings before the shift by `dz`.
+    mids: Vec<f32>,
     /// The model moved on: shown only until a worker brings the new bodies.
     pub(super) stale: bool,
 }
@@ -97,6 +104,9 @@ impl Storey {
             return;
         }
         self.dz = dz;
+        for (o, z) in self.anchors.openings.iter_mut().zip(&self.mids) {
+            o.at[2] = z + dz;
+        }
         let mut z = self.z.iter();
         for (m, of) in self.meshes.iter_mut().zip(&mut self.of) {
             let mut own = (**m).clone();
@@ -194,6 +204,31 @@ impl Sources {
 }
 
 impl LevelScenes {
+    /// Addresses in `scene` of the bodies whose element, with what it stands in, passes `want`.
+    /// The scene may keep an equal body of an earlier build in place of the one here: those are
+    /// matched by [`body_key`]. `parts` are the bodies known not to come from here.
+    pub(crate) fn bodies_of(&self, scene: &[Arc<SceneMesh>], parts: &HashSet<usize>, want: impl Fn(&[Option<Sel>; 2]) -> bool) -> HashSet<usize> {
+        let at = |m: &Arc<SceneMesh>| Arc::as_ptr(m) as usize;
+        let all = || self.by.values().flat_map(|s| s.meshes.iter().zip(&s.own));
+        let wanted = || all().filter(|(_, own)| own[0].is_some() && want(own)).map(|(m, _)| m);
+        let mut out: HashSet<usize> = wanted().map(at).collect();
+        let known: HashSet<usize> = all().map(|(m, _)| at(m)).collect();
+        let kept: Vec<_> = scene
+            .iter()
+            .filter(|m| is_away(m.element) && !known.contains(&at(m)) && !parts.contains(&at(m)))
+            .collect();
+        if !out.is_empty() && !kept.is_empty() {
+            let keys: HashSet<u64> = wanted().map(|m| body_key(m)).collect();
+            out.extend(kept.into_iter().filter(|m| keys.contains(&body_key(m))).map(at));
+        }
+        out
+    }
+
+    /// Texture frames and finishes of the layered walls of these storeys.
+    pub(crate) fn anchors(&self) -> impl Iterator<Item = &AnchorSet> {
+        self.by.values().map(|s| &s.anchors)
+    }
+
     pub(crate) fn sources(&self) -> Sources {
         let mut out = Sources::default();
         for (m, of) in self.by.values().flat_map(|s| s.meshes.iter().zip(&s.of)) {
@@ -264,7 +299,7 @@ impl LevelScenes {
 
 impl Editor {
     /// Bodies of `others` (level, height above the active level) in that order, element
-    /// `OTHER_LEVEL`; the editor's lists, revision and selection are as before the call.
+    /// `OTHER_LEVEL` or `away_wall`; the editor's lists, revision and selection are as before the call.
     pub(super) fn other_level_meshes(&mut self, others: &[(i64, f64)], cache: &mut LevelScenes) -> Vec<Arc<SceneMesh>> {
         let gfx = cache.sync(self);
         // a partial scene shows what there is: a worker brings the rest (`storeys_bg`)
@@ -309,8 +344,11 @@ impl Editor {
             meshes: vec![],
             z: vec![],
             of: vec![],
+            own: vec![],
             walls: self.walls.iter().map(|w| w.id).collect(),
             openings: self.openings.iter().map(|o| o.id).collect(),
+            anchors: AnchorSet::default(),
+            mids: vec![],
             stale: false,
         };
         if self.walls.is_empty()
@@ -321,17 +359,32 @@ impl Editor {
         {
             return Some(s);
         }
+        s.anchors = crate::mat_anchor::of_level(self, |id| Some(away_wall(id)).filter(|e| *e != OTHER_LEVEL));
+        s.mids = s.anchors.openings.iter().map(|o| o.at[2]).collect();
+        s.anchors.openings.iter_mut().for_each(|o| o.at[2] += dz);
+        let framed: HashSet<u32> = s.anchors.items.iter().map(|i| i.0).collect();
         for m in self.scene().meshes {
             let sel = self.sel_of_element(m.element);
             let Some(tag) = gfx.level_tag(sel, m.tag) else { continue };
+            // a colour set in the view stays: the finish would be drawn over it
+            let wall = match sel {
+                Some(Sel::Wall(id)) if tag == m.tag => Some(away_wall(id)).filter(|e| framed.contains(e)),
+                _ => None,
+            };
             let mut m = Arc::try_unwrap(m).unwrap_or_else(|a| (*a).clone());
-            m.element = if m.element == SITE { SITE } else { OTHER_LEVEL };
+            m.element = if m.element == SITE { SITE } else { wall.unwrap_or(OTHER_LEVEL) };
             m.tag = tag;
             for p in &mut m.positions {
                 s.z.push(p[2]);
                 p[2] += dz;
             }
             let of = sel.filter(|s| matches!(s, Sel::Wall(_) | Sel::Slab(_)));
+            let host = match sel {
+                Some(Sel::Opening(id)) => self.opening(id).map(|o| Sel::Wall(o.wall)),
+                Some(Sel::Panel(id, _)) => Some(Sel::Curtain(id)),
+                _ => None,
+            };
+            s.own.push([sel, host]);
             s.of.push(of.map(|sel| (body_key(&m), sel)));
             s.meshes.push(Arc::new(m));
         }
@@ -427,6 +480,101 @@ mod tests {
         ed.level = levels[0];
         ed.reload().unwrap();
         assert_eq!(check(&mut ed, &mut c, "back again"), 0);
+    }
+
+    /// The renderer draws a reveal in the finish of its side only where it is told the finishes of
+    /// the wall by the wall's own number: so on the storeys that are not active too.
+    #[test]
+    fn a_layered_wall_of_another_storey_is_finished_like_one_of_the_active_storey() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let layer = |m: &str, thickness| LayerSpec { material: m.into(), thickness };
+        let layers = [layer("render", 0.01), layer("insulation", 0.1), layer("masonry", 0.25), layer("plaster", 0.02)];
+        let wt = ed.model.add_wall_type("Outer 380", &layers).unwrap();
+        let low = ed.level;
+        let up = ed.model.add_level("Up", 3.0).unwrap();
+        let far = 500_000.0;
+        let ids: Vec<i64> = [low, up]
+            .into_iter()
+            .map(|level| {
+                let s = WallSpec { a: (far, 0.0), b: (far + 10.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+                let w = ed.model.add_wall(&s).unwrap();
+                ed.model.add_opening(w, &OpeningSpec { along: 2.0, width: 1.8, sill: 0.9, height: 1.4, kind: "window".into() }).unwrap();
+                w
+            })
+            .collect();
+        ed.plan_origin = crate::scene_origin::SceneOrigin { x: far, y: 0.0, z: 0.0 };
+        ed.reload().unwrap();
+        let mut c = super::LevelScenes::default();
+        let meshes = ed.level_meshes(&mut c);
+        let el = crate::scene_ids::away_wall(ids[1]);
+        assert_eq!(meshes.iter().filter(|m| m.element == el).count(), 4, "a body for each layer");
+        let own = crate::mat_anchor::of_level(&ed, |id| Some(id as u32));
+        let there: Vec<_> = c.anchors().collect();
+        assert_eq!((own.finishes.len(), there.len(), there[0].finishes.len()), (1, 1, 1));
+        // 0.38 m about the axis has its middle on the axis; the first layer is the render
+        let (e, mid, tags) = there[0].finishes[0];
+        assert!(e == el && mid.abs() < 1e-6, "{e:x} {mid}");
+        assert_eq!(tags, own.finishes[0].2);
+        assert_eq!(tags[0], ddc_render::tag_rgb([0xe6, 0xe0, 0xd4], false));
+        // the frame starts at the wall in the scene, not 500 km beside it
+        assert_eq!((there[0].items[0].1, own.items[0].1), ([0.0; 3], [0.0; 3]));
+    }
+
+    /// Three openings 1 m wide and 1.4 m high in a wall 0.38 m thick, on both storeys: a window with its
+    /// frame 20 mm behind the outer face, a plain hole and a window without a component. The last stands
+    /// also in walls drawn by one face, whose axis is no measure of the middle.
+    #[test]
+    fn a_reveal_parts_at_the_frame_on_every_storey() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let layer = |m: &str, thickness| LayerSpec { material: m.into(), thickness };
+        let layers = [layer("render", 0.01), layer("insulation", 0.1), layer("masonry", 0.25), layer("plaster", 0.02)];
+        let wt = ed.model.add_wall_type("Outer 380", &layers).unwrap();
+        let low = ed.level;
+        let up = ed.model.add_level("Up", 3.0).unwrap();
+        let mut ids = vec![];
+        for level in [low, up] {
+            let s = WallSpec { a: (0.0, 0.0), b: (10.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+            let w = ed.model.add_wall(&s).unwrap();
+            let o = [(1.0, "window"), (4.0, "void"), (7.0, "window")].map(|(along, kind)| {
+                ed.model.add_opening(w, &OpeningSpec { along, width: 1.0, sill: 0.9, height: 1.4, kind: kind.into() }).unwrap()
+            });
+            let near = ddc_model::OpeningReveal { from: Some(ddc_model::DepthFrom::Layer(0)), offset: 0.02, ..Default::default() };
+            ed.model.set_opening_reveal(o[0], Some(&near)).unwrap();
+            ids.push(o);
+            for (y, offset0) in [(20.0, 0.0), (40.0, -0.38)] {
+                let s = WallSpec { a: (0.0, y), b: (10.0, y), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: Some(offset0) };
+                let w = ed.model.add_wall(&s).unwrap();
+                ed.model.add_opening(w, &OpeningSpec { along: 3.0, width: 1.0, sill: 0.9, height: 1.4, kind: "window".into() }).unwrap();
+            }
+        }
+        for returns in [false, true] {
+            if returns {
+                let mut s = ed.model.wall_structure(wt, 3.0).unwrap();
+                (s.wraps, s.core) = (vec![true, false, false, true], (2, 3));
+                s.at_inserts = ddc_geom::wall_edit::Wrap::Both;
+                ed.model.set_wall_structure(wt, &s).unwrap();
+            }
+            ed.reload().unwrap();
+            let mut c = super::LevelScenes::default();
+            ed.level_meshes(&mut c);
+            let own = crate::mat_anchor::of_level(&ed, |id| Some(id as u32)).openings;
+            let there = c.anchors().next().unwrap().openings.clone();
+            // -0.19 + 0.02 + half of the frame; the hole follows the wall
+            let frame = ed.model.opening_frame_place(ids[0][0]).unwrap().unwrap().frame;
+            assert!(frame > 0.0);
+            for (set, z) in [(&own, 1.6), (&there, 4.6)] {
+                assert_eq!(set.len(), if returns { 5 } else { 1 }, "without a component only the layers that return are told");
+                let near = set.iter().find(|p| (p.at[0] - 1.5).abs() < 1e-6).unwrap();
+                assert!((f64::from(near.line) - (frame / 2.0 - 0.17)).abs() < 1e-6, "{near:?}");
+                assert!(near.at[1].abs() < 1e-6 && (near.at[2] - z).abs() < 1e-5 && near.half == [0.5, 0.7], "{near:?}");
+                assert_eq!(near.built, [returns; 2], "the layers that return are drawn as they are");
+                for (x, y, middle) in [(4.5, 0.0, 0.0), (7.5, 0.0, 0.0), (3.5, 20.0, 0.19), (3.5, 40.0, -0.19)] {
+                    let p = set.iter().find(|p| (p.at[0] - x).abs() < 1e-6 && (p.at[1] - y).abs() < 1e-4);
+                    let told = p.map(|p| ((p.line - middle).abs() < 1e-5, p.built));
+                    assert_eq!(told, returns.then_some((true, [true; 2])), "{x} {y}: {p:?}");
+                }
+            }
+        }
     }
 
     #[test]

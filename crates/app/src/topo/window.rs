@@ -7,6 +7,7 @@
 use crate::ui_kit::GridExt as _;
 use super::{Tool, MATERIALS};
 use crate::editor::Editor;
+use crate::jobs::{Job, Progress};
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 use crate::units::{Units, FOOT};
@@ -19,6 +20,7 @@ use ddc_ui::i18n::{Catalog, Lang};
 use ddc_ui::theme::Theme;
 use ddc_ui::widgets::{self, Button, NumberField, NumberFormat, TextField};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// Unit lengths are shown in; the model keeps metres.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -123,7 +125,7 @@ pub fn surface_state(surfaces: usize, built: bool, has_error: bool) -> SurfaceSt
 }
 
 /// One numeric row: the value is shown as `value * scale`.
-struct NumSpec<'a> {
+pub(super) struct NumSpec<'a> {
     key: &'a str,
     scale: f64,
     decimals: usize,
@@ -135,7 +137,7 @@ struct NumSpec<'a> {
 
 impl<'a> NumSpec<'a> {
     /// Length in model metres, shown in the project unit.
-    fn len(cat: &Catalog, key: &'a str, lu: LenUnit, step_m: f64, min_m: f64) -> Self {
+    pub(super) fn len(cat: &Catalog, key: &'a str, lu: LenUnit, step_m: f64, min_m: f64) -> Self {
         Self {
             key,
             scale: lu.scale(),
@@ -147,7 +149,7 @@ impl<'a> NumSpec<'a> {
         }
     }
     /// Plain number with a fixed unit text.
-    fn plain(key: &'a str, decimals: usize, step: f64, unit: String) -> Self {
+    pub(super) fn plain(key: &'a str, decimals: usize, step: f64, unit: String) -> Self {
         Self {
             key,
             scale: 1.0,
@@ -166,12 +168,12 @@ impl<'a> NumSpec<'a> {
 }
 
 /// A line of explaining text in the body of the window, wrapped, in the weak colour.
-fn note(ui: &mut egui::Ui, text: impl Into<String>) {
+pub(super) fn note(ui: &mut egui::Ui, text: impl Into<String>) {
     let weak = kit::weak(ui);
     ui.label(egui::RichText::new(text.into()).color(weak));
 }
 
-fn num_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &NumSpec, v: &mut f64) {
+pub(super) fn num_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &NumSpec, v: &mut f64) {
     let label = cat.t(s.key);
     let nf = NumberFormat::for_lang(cat.lang);
     kit::labeled_row_id(ui, &label, |ui, lid| {
@@ -183,8 +185,8 @@ fn num_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &NumSpec, v: &mut f6
             .step(s.step)
             .range(s.min, s.max)
             .unit(&s.unit)
-            // a narrow panel gives the field less, the unit stays beside it
-            .width(FIELD_W.min((ui.available_width() - ddc_ui::theme::space::XXL).max(64.0)))
+            // a narrow panel gives the field less; the unit stands inside the field
+            .width(FIELD_W.min(ui.available_width().max(64.0)))
             .show(ui, th);
         if d != before {
             *v = d / s.scale;
@@ -199,7 +201,7 @@ fn count_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, key: &str, v: &mut u3
     *v = f.round().clamp(f64::from(lo), f64::from(hi)) as u32;
 }
 
-fn text_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, key: &str, buf: &mut String) {
+pub(super) fn text_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, key: &str, buf: &mut String) {
     let label = cat.t(key);
     kit::labeled_row_id(ui, &label, |ui, lid| {
         TextField::new(buf)
@@ -216,7 +218,7 @@ pub(super) fn pick_row(ui: &mut egui::Ui, th: &Theme, label: &str, salt: &str, s
     // a narrow panel has no room for a list beside its label: it goes under it, full width
     if w < kit::ROW_LABEL_W + ddc_ui::theme::space::SM + ddc_ui::theme::control::DROPDOWN_W {
         let name = ui.label(egui::RichText::new(label).color(th.sem().text_secondary));
-        return widgets::dropdown(ui, th, ("topo.pick", salt), sel, &refs, Some(w)).labelled_by(name.id).changed();
+        return ddc_ui::widgets::field::in_row_named(label, || widgets::dropdown(ui, th, ("topo.pick", salt), sel, &refs, Some(w))).labelled_by(name.id).changed();
     }
     kit::labeled_row_id(ui, label, |ui, _| widgets::dropdown(ui, th, ("topo.pick", salt), sel, &refs, None).changed())
 }
@@ -247,6 +249,21 @@ pub struct SiteBuf {
     pub crs_vertical: String,
 }
 
+impl SiteBuf {
+    pub fn of(s: ddc_model::SiteProps) -> Self {
+        SiteBuf {
+            name: s.name,
+            north: s.north_deg,
+            base: [s.base.0, s.base.1, s.base.2],
+            lat: s.latitude,
+            lon: s.longitude,
+            crs_code: s.crs_code,
+            crs_name: s.crs_name,
+            crs_vertical: s.crs_vertical,
+        }
+    }
+}
+
 /// Pending terrain-property edits until "Apply".
 #[derive(Clone, Debug, PartialEq)]
 pub struct PropsBuf {
@@ -263,8 +280,11 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     if app.ed.topo.import.is_some() {
         import_window(app, ctx);
     }
-    if app.ed.topo.tool.is_some() {
+    if app.ed.topo.tool.is_some_and(|t| t != Tool::Survey) {
         tool_window(app, ctx);
+    }
+    if app.ed.topo.survey.open {
+        super::survey::window(app, ctx);
     }
     if app.ed.topo.window_open {
         site_window(app, ctx);
@@ -329,7 +349,7 @@ fn tool_window(app: &mut EditorApp, ctx: &egui::Context) {
                     let s = NumSpec::len(cat, "topo.opt.flat_z", lu, 0.05, f64::NEG_INFINITY);
                     num_row(ui, &th, cat, &s, &mut o.flat_z);
                 }
-                Tool::Boundary => {}
+                Tool::Boundary | Tool::Survey => {}
                 Tool::Edit => {
                     ui.label(cat.t("topo.opt.edit_help"));
                 }
@@ -347,47 +367,47 @@ fn tool_window(app: &mut EditorApp, ctx: &egui::Context) {
     }
 }
 
+/// The fields follow the project (undo, redo, another command). While a field is being typed in,
+/// what is there stays; it is read again once the typing ends.
+pub(super) fn sync_fields(ed: &mut Editor, typing: bool) {
+    let act = super::active(ed);
+    let other = ed.topo.props_buf.as_ref().map(|p| p.id) != act;
+    let held = typing && ed.topo.site_buf.is_some() && !other;
+    let stale = ed.topo.read_at != Some(ed.revision);
+    if held || !(stale || other || ed.topo.site_buf.is_none()) {
+        return;
+    }
+    let site = read_site(ed);
+    if ed.topo.site_buf.is_none() || ed.topo.site_read.as_ref() != Some(&site) {
+        ed.topo.site_buf = Some(site.clone());
+    }
+    ed.topo.site_read = Some(site);
+    let props = act.and_then(|id| {
+        ed.model.toposolid(id).ok().map(|s| PropsBuf {
+            id,
+            name: s.name,
+            thickness: s.thickness,
+            material: s.material,
+        })
+    });
+    if other || ed.topo.props_read != props {
+        ed.topo.props_buf = props.clone();
+    }
+    ed.topo.props_read = props;
+    ed.topo.read_at = Some(ed.revision);
+}
+
+fn read_site(ed: &Editor) -> SiteBuf {
+    SiteBuf::of(ed.model.site().unwrap_or_default())
+}
+
 fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
     super::refresh(&mut app.ed);
     let cat = &app.sh.cat;
     let ed = &mut app.ed;
-    if ed.topo.site_buf.is_none() {
-        let s = ed.model.site().ok();
-        ed.topo.site_buf = Some(match s {
-            Some(s) => SiteBuf {
-                name: s.name,
-                north: s.north_deg,
-                base: [s.base.0, s.base.1, s.base.2],
-                lat: s.latitude,
-                lon: s.longitude,
-                crs_code: s.crs_code,
-                crs_name: s.crs_name,
-                crs_vertical: s.crs_vertical,
-            },
-            None => SiteBuf {
-                name: String::new(),
-                north: 0.0,
-                base: [0.0; 3],
-                lat: 0.0,
-                lon: 0.0,
-                crs_code: String::new(),
-                crs_name: String::new(),
-                crs_vertical: String::new(),
-            },
-        });
-    }
+    sync_fields(ed, ctx.wants_keyboard_input());
     let act = super::active(ed);
     let list = ed.model.toposolids().unwrap_or_default();
-    if ed.topo.props_buf.as_ref().map(|p| Some(p.id)) != Some(act) {
-        ed.topo.props_buf = act.and_then(|id| {
-            ed.model.toposolid(id).ok().map(|s| PropsBuf {
-                id,
-                name: s.name,
-                thickness: s.thickness,
-                material: s.material,
-            })
-        });
-    }
     let th = ddc_ui::theme::of(ctx);
     let lu = LenUnit::of(ed.tool.units);
     let deg = cat.t("topo.unit.deg");
@@ -611,6 +631,9 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
                             ui.add(egui::Label::new(name.as_str()).truncate());
                         });
                     });
+                    for key in rep.into_iter().flat_map(super::pad_notes) {
+                        kit::warn_note(ui, cat.t(key));
+                    }
                 }
             }
         });
@@ -640,7 +663,10 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
         ed.topo.active = Some(id);
         ed.topo.props_buf = None;
     }
-    if site_apply {
+    // an unchanged window writes no undo step
+    if site_apply && ed.topo.site_buf == ed.topo.site_read {
+        super::say(ed, "topo.done.site");
+    } else if site_apply {
         if let Some(b) = ed.topo.site_buf.clone() {
             let r = ed.run_op(super::op(move |m| {
                 // the scale has no field here: it stays, the rest goes through `edit_georef`
@@ -690,7 +716,7 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
     }
 }
 
-fn report(ed: &mut crate::editor::Editor, r: Result<(), ddc_model::Error>, ok: &str) {
+pub(super) fn report(ed: &mut crate::editor::Editor, r: Result<(), ddc_model::Error>, ok: &str) {
     match r {
         Ok(()) => super::say(ed, ok),
         Err(e) => super::say_err(ed, &e),
@@ -799,8 +825,45 @@ pub fn demo_import(ed: &mut Editor, path: &str) {
 /// Preview rows shown in the window.
 const PREVIEW_ROWS: usize = 8;
 
-/// Open the import window for a file; IFC and other formats are imported immediately.
-pub fn open_import(ed: &mut Editor, path: &Path) {
+/// Reads a drawing for the import window; runs on a worker, `c` carries progress and cancel.
+fn drawing_form(path: PathBuf, name: String, c: &Progress) -> Result<ImportDlg, String> {
+    let doc = ddc_io::dxf::read_file_ctl(&path, c).map_err(|e| format!("{}: {e}", path.display()))?;
+    let layers: Vec<(DxfLayer, bool)> = ddc_io::topo::dxf_layers(&doc)
+        .into_iter()
+        .map(|l| {
+            let on = l.elevated > 0;
+            (l, on)
+        })
+        .collect();
+    if layers.is_empty() {
+        return Err("no terrain points in the drawing".into());
+    }
+    let kind = ImportKind::Dxf {
+        doc: Box::new(doc),
+        layers,
+        keep_flat: false,
+        inserts: true,
+        breaklines: true,
+    };
+    Ok(ImportDlg::new(path, name, kind))
+}
+
+fn start_drawing(app: &mut EditorApp, path: &Path) {
+    if app.io_busy() {
+        app.ed.status = Some(app.sh.cat.t("job.busy"));
+        return;
+    }
+    let (p, name) = (path.to_path_buf(), super::stem(&mut app.ed, path));
+    let job = Job::spawn("job.title.import", move |c: &Arc<Progress>| drawing_form(p, name, c));
+    let file = path.file_name().map(|n| n.to_string_lossy().into_owned());
+    app.big.set_open(crate::open::build::Task::Terrain(Box::new(job)), file);
+    app.big.set_size(crate::bigfile::file_size(path));
+}
+
+/// Open the import window for a file, a drawing once a worker has read it; IFC and other formats
+/// are imported immediately.
+pub fn open_import(app: &mut EditorApp, path: &Path) {
+    let ed = &mut app.ed;
     let kind = match ddc_io::topo::kind_of(path) {
         Some(SourceKind::Xyz) => match ddc_model::fs::read(path) {
             Ok(b) => {
@@ -814,32 +877,7 @@ pub fn open_import(ed: &mut Editor, path: &Path) {
             }
             Err(e) => return super::import_error(ed, &format!("{}: {e}", path.display())),
         },
-        Some(SourceKind::Dxf) => {
-            let doc = match ddc_model::fs::read(path)
-                .map_err(|e| format!("{}: {e}", path.display()))
-                .and_then(|b| ddc_io::dxf::read_bytes(&b).map_err(|e| e.to_string()))
-            {
-                Ok(d) => d,
-                Err(e) => return super::import_error(ed, &e),
-            };
-            let layers: Vec<(DxfLayer, bool)> = ddc_io::topo::dxf_layers(&doc)
-                .into_iter()
-                .map(|l| {
-                    let on = l.elevated > 0;
-                    (l, on)
-                })
-                .collect();
-            if layers.is_empty() {
-                return super::import_error(ed, "no terrain points in the drawing");
-            }
-            ImportKind::Dxf {
-                doc: Box::new(doc),
-                layers,
-                keep_flat: false,
-                inserts: true,
-                breaklines: true,
-            }
-        }
+        Some(SourceKind::Dxf) => return start_drawing(app, path),
         _ => return super::import_file(ed, path),
     };
     let name = super::stem(ed, path);

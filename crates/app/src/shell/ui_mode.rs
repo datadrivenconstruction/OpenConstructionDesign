@@ -233,11 +233,16 @@ fn btn(
     label: &str,
     keys: &str,
     on: bool,
-    enabled: bool,
+    off: Option<String>,
 ) -> bool {
-    let resp = ui.interact(r, id, if enabled { Sense::click() } else { Sense::hover() });
+    let enabled = off.is_none();
+    let resp = ui.interact(r, id, if enabled { Sense::click() } else { Sense::CLICK });
     let l = label.to_string();
     resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, enabled, on, &l));
+    let why = off.unwrap_or_default();
+    if !enabled && resp.clicked() {
+        widgets::field::note_off(ui.ctx(), &why);
+    }
     let th = &app.sh.theme;
     if on {
         ui.painter().rect_filled(r, th.radius("md"), th.c("accent.subtle"));
@@ -253,7 +258,7 @@ fn btn(
     let name = if on { format!("{icon}.fill") } else { icon.to_string() };
     let ic = Rect::from_center_size(pos2(r.left() + k::BUTTON / 2.0, r.center().y), Vec2::splat(k::ICON));
     app.sh.icons.paint(ui, &name, k::ICON as u32, ic, ink);
-    widgets::rich_tooltip(resp, th, label, "", keys).clicked() && enabled
+    widgets::rich_tooltip_reason(resp, th, label, "", keys, &why).clicked() && enabled
 }
 
 /// As [`btn`], with the reason a disabled button gives in its tooltip.
@@ -269,9 +274,12 @@ fn btn_reason(
     enabled: bool,
     reason: &str,
 ) -> bool {
-    let resp = ui.interact(r, id, if enabled { Sense::click() } else { Sense::hover() });
+    let resp = ui.interact(r, id, if enabled { Sense::click() } else { Sense::CLICK });
     let l = label.to_string();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, &l));
+    if !enabled && resp.clicked() {
+        widgets::field::note_off(ui.ctx(), reason);
+    }
     let th = &app.sh.theme;
     let fg = widgets::paint_state(ui, th, r, &resp, false);
     let ink = if enabled { fg } else { ddc_ui::icons::tint(th, ddc_ui::icons::Tint::Disabled) };
@@ -326,6 +334,11 @@ impl EditorApp {
 
     fn cmd_enabled(&self, id: &str) -> bool {
         self.sh.reg.get(id).is_some() && self.sh.ribbon.enabled(&self.sh.reg, id)
+    }
+
+    /// Why a greyed command is off.
+    fn cmd_off(&self, id: &str) -> Option<String> {
+        (!self.cmd_enabled(id)).then(|| self.sh.ribbon.off_reason(&self.sh.cat, &self.sh.reg, id))
     }
 
     fn cmd_text(&self, id: &str) -> (String, String, String) {
@@ -407,8 +420,8 @@ impl EditorApp {
                     for id in &own {
                         let r = row(ui);
                         let (icon, label, keys) = self.cmd_text(id);
-                        let en = self.cmd_enabled(id);
-                        if btn(ui, self, r, egui::Id::new(("rail.t", id.as_str())), &icon, &label, &keys, false, en) {
+                        let off = self.cmd_off(id);
+                        if btn(ui, self, r, egui::Id::new(("rail.t", id.as_str())), &icon, &label, &keys, false, off) {
                             picked = Some(id.clone());
                         }
                         if expanded {
@@ -427,7 +440,7 @@ impl EditorApp {
                             .as_deref()
                             .and_then(|id| self.sh.reg.get(id))
                             .map_or(s.icon.to_string(), |c| c.icon.clone());
-                        if btn(ui, self, r, egui::Id::new(("rail.s", i)), &icon, &label, "", on, true) {
+                        if btn(ui, self, r, egui::Id::new(("rail.s", i)), &icon, &label, "", on, None) {
                             toggle = Some(i);
                         }
                         if expanded {
@@ -549,7 +562,8 @@ impl EditorApp {
     fn tile(&mut self, ui: &mut egui::Ui, id: &str) -> Option<String> {
         let (r, resp) = ui.allocate_exact_size(vec2(k::TILE_W, k::TILE_H), Sense::click());
         let (icon, label, keys) = self.cmd_text(id);
-        let en = self.cmd_enabled(id);
+        let off = self.cmd_off(id);
+        let en = off.is_none();
         let l = label.clone();
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, en, &l));
         let th = &self.sh.theme;
@@ -570,7 +584,12 @@ impl EditorApp {
         if !keys.is_empty() {
             p.text(r.right_top() + vec2(-4.0, 4.0), Align2::RIGHT_TOP, &keys, th.font(Role::Caption), th.c("text.secondary"));
         }
-        (widgets::rich_tooltip(resp, th, &label, "", &keys).clicked() && en).then(|| id.to_string())
+        let why = off.unwrap_or_default();
+        let hit = widgets::rich_tooltip_reason(resp, th, &label, "", &keys, &why).clicked();
+        if hit && !en {
+            widgets::field::note_off(ui.ctx(), &why);
+        }
+        (hit && en).then(|| id.to_string())
     }
 
     /// Minimal mode: the dock at the bottom centre: creation tools, then search and Ask AI.
@@ -595,9 +614,9 @@ impl EditorApp {
                         for id in &ids {
                             let (r, _) = ui.allocate_exact_size(Vec2::splat(k::DOCK_BTN), Sense::hover());
                             let (icon, label, keys) = self.cmd_text(id);
-                            let en = self.cmd_enabled(id);
+                            let off = self.cmd_off(id);
                             let on = self.active_command() == Some(id.as_str());
-                            if btn(ui, self, r, egui::Id::new(("dock", id.as_str())), &icon, &label, &keys, on, en) {
+                            if btn(ui, self, r, egui::Id::new(("dock", id.as_str())), &icon, &label, &keys, on, off) {
                                 out = Some(id.clone());
                             }
                         }
@@ -611,8 +630,10 @@ impl EditorApp {
     /// commands, Ask AI, then delete after a rule (`click_bar`). Placed by `ctxbar_anchor_h` in
     /// the canvas less the rail or the dock; fades in and out.
     fn context_bar(&mut self, ctx: &egui::Context, area: Rect, fire: &mut Vec<String>) {
-        // on a plan a running Move, Copy or dimension takes points where the bar stands
-        let taking = self.plan.b.busy(&self.ed) || crate::clip_tools::armed_command(&self.ed).is_some();
+        // on a plan a running Move, Copy, dimension or drawing tool takes points where the bar stands
+        let taking = self.plan.b.busy(&self.ed)
+            || crate::clip_tools::armed_command(&self.ed).is_some()
+            || self.ed.model_tool().is_some();
         let plan = !self.view3d && self.section.is_none() || crate::view_cmds::plan_shown();
         if taking && plan {
             return;
@@ -772,7 +793,7 @@ impl EditorApp {
     fn plan_points_of_selection(&self) -> Vec<ddc_geom::V2> {
         let ed = &self.ed;
         let band = |id: i64, from: f64, to: f64| -> Vec<ddc_geom::V2> {
-            let Some(w) = ed.walls.iter().find(|w| w.id == id) else { return vec![] };
+            let Some(w) = crate::editor::wall_index(&ed.walls, id).map(|i| &ed.walls[i]) else { return vec![] };
             let d = w.b - w.a;
             let len = d.len();
             if len <= 1e-9 {
@@ -787,11 +808,11 @@ impl EditorApp {
         for s in &ed.selection {
             match *s {
                 crate::editor::Sel::Wall(id) => {
-                    let len = ed.walls.iter().find(|w| w.id == id).map_or(0.0, |w| (w.b - w.a).len());
+                    let len = crate::editor::wall_index(&ed.walls, id).map_or(0.0, |i| (ed.walls[i].b - ed.walls[i].a).len());
                     pts.extend(band(id, 0.0, len));
                 }
                 crate::editor::Sel::Opening(id) => {
-                    if let Some(o) = ed.openings.iter().find(|o| o.id == id) {
+                    if let Some(o) = ed.opening(id) {
                         pts.extend(band(o.wall, o.along, o.along + o.width));
                     }
                 }
@@ -859,6 +880,20 @@ pub fn preview(p: &egui::Painter, th: &ddc_ui::Theme, r: Rect, mode: UiMode) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_bar_over_a_large_selection_does_not_walk_the_walls() {
+        use crate::editor::{Sel, WALL_LOOKUPS, WALL_SCANS};
+        let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+        let line = |k: i32| (ddc_geom::v2(0.0, f64::from(k)), ddc_geom::v2(3.0, f64::from(k)));
+        a.ed.commit_walls((0..300).map(line).collect());
+        a.ed.selection = a.ed.walls.iter().map(|w| Sel::Wall(w.id)).collect();
+        WALL_LOOKUPS.with(|c| c.set(0));
+        WALL_SCANS.with(|c| c.set(0));
+        assert!(!a.plan_points_of_selection().is_empty());
+        assert!(WALL_LOOKUPS.with(|c| c.get()) >= 600);
+        assert_eq!(WALL_SCANS.with(|c| c.get()), 0);
+    }
 
     #[test]
     fn modes_round_trip_and_ribbon_is_the_default() {

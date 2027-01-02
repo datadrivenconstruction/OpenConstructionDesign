@@ -1,5 +1,17 @@
 # What's new
 
+## 2.1.6
+- AI assistant: Choose for each project which kinds of elements the assistant and agents may change. A large deletion is confirmed by a person, and a step that leaves walls in one another or a room open says so.
+- Saving and working together: Text still typed in a field is kept on save and close, drafts come back after a crash, and while a colleague has the file open you can work in a copy of your own and bring your changes in with a preview.
+- Stairs and ramps: Steps and headroom show before the last click, handles change the size in plan and section, and a stair that cannot be built says why and offers a repair.
+- Curtain walls: Drag grid lines and lock them, merge cells into one door or window that keeps its name and swing, also after IFC.
+- Plans and dimensions: Automatic dimensions stand in even rows, tags take furniture, and the new Survey point tool gives points their real easting, northing and height.
+- 3D view: Elements drawn on a raised plane stand at its height, a move shows what goes along, and hidden elements and the section cut stay when you change the level.
+- Project browser and types: Search with several words, drag families and types onto a view, keep favourites, and see both types side by side before you replace one.
+- Sheets, IFC, DWG and PDF: A DWG layer for each category, colour, greyscale or black and white printing, and changed IFC files keep your zones and circuits.
+- Existing projects, figures: Rolled steel sections weigh a few percent more, and some wall corners, niches, round windows and room finishes give other areas and volumes. Values in exported IFC files can differ from earlier ones.
+- Existing projects, views: In a project turned to true north the sun and shadows follow it, and doors and windows outside the cut of a plan are dashed or left out. Compare drawings with the issued ones.
+
 ## 2.1.5
 - Dimensions, tags and notes: Named dimension styles and tag types. Tags can show several parameters, and Arrange labels moves overlapping tags apart.
 - Walls, doors and windows: A depth for doors and windows in the wall, a type editor with a section picture and U-value, and Change host to move an element to another wall, floor, ceiling or roof.

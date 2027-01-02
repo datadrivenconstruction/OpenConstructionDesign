@@ -4,6 +4,7 @@
 //! 4D playback over the ERP dates, the card of the selected element and "Open in ERP". Read only
 //! after the person agreed to the ERP address; the values are shown, never edited here.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -330,7 +331,7 @@ pub(crate) fn connect(a: &EditorApp, s: &mut State, base: String) {
             Ok(b) => Ok(Told::Book(b)),
             Err(ddc_link::LinkError::NoRoute(_)) => Ok(Told::NoRoute),
             Err(ddc_link::LinkError::NotFound(_)) => Err(gone),
-            Err(e) if ddc_link::drop_refused(&e, &url, &project, &*keys) => Err(format!("{e}. {kept}")),
+            Err(e) if ddc_link::drop_refused(&e, &url, &project, &*keys) => Err(format!("{e}. {kept}", e = e.in_words())),
             Err(e) => Err(e.to_string()),
         }
     });
@@ -419,7 +420,7 @@ fn draw(ui: &mut Ui, a: &EditorApp, s: &State, acts: &mut Vec<Act>) {
     let items: Vec<&str> = names.iter().map(String::as_str).collect();
     let mut sel = MODES.iter().position(|m| m.0 == s.mode).unwrap_or(0);
     let w = ui.available_width();
-    let r = widgets::dropdown(ui, th, "ddc.erp_status.mode", &mut sel, &items, Some(w));
+    let r = ddc_ui::widgets::field::in_row_named(&c.t("erp_status.mode.tip"), || widgets::dropdown(ui, th, "ddc.erp_status.mode", &mut sel, &items, Some(w)));
     if r.changed() {
         acts.push(Act::Mode(MODES[sel].0));
     }

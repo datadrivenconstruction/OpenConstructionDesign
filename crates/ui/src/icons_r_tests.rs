@@ -345,6 +345,53 @@ fn tune_tracks_stop_at_their_knobs() {
     assert!(bad.is_empty(), "{bad:?}");
 }
 
+/// "Undo a join" is the joined thing in one piece with the cancel badge, not loose parts; the two
+/// walls of "Switch join order" touch. Counted on the opaque pixels, side by side ones only.
+#[test]
+fn join_icons_are_drawn_in_one_piece() {
+    let pieces = |name: &str, m: u32, dark: bool, badge: bool| {
+        let img = rasterize_as(Direction::Solid, name, m, Layer::Colour(dark)).unwrap();
+        let s = m as usize;
+        let from = s * 2 / 5; // the badge stands in the lower right quarter
+        let mut on: Vec<bool> = img
+            .pixels
+            .iter()
+            .enumerate()
+            .map(|(i, p)| p.a() > 127 && !(badge && i % s >= from && i / s >= from))
+            .collect();
+        let mut count = 0;
+        while let Some(start) = on.iter().position(|v| *v) {
+            count += 1;
+            on[start] = false;
+            let mut open = vec![start];
+            while let Some(i) = open.pop() {
+                let (x, y) = (i % s, i / s);
+                let near = [
+                    (x > 0).then(|| i - 1),
+                    (x + 1 < s).then(|| i + 1),
+                    (y > 0).then(|| i - s),
+                    (y + 1 < s).then(|| i + s),
+                ];
+                for j in near.into_iter().flatten() {
+                    if std::mem::take(&mut on[j]) {
+                        open.push(j);
+                    }
+                }
+            }
+        }
+        count
+    };
+    for m in [16, 24, 32] {
+        for dark in [false, true] {
+            for name in ["unjoin-geom", "disconnect", "roof-unjoin"] {
+                assert_eq!(pieces(name, m, dark, true), 1, "{name}@{m} dark={dark}");
+            }
+            // the corner and the arrow
+            assert_eq!(pieces("switch-join", m, dark, false), 2, "switch-join@{m} dark={dark}");
+        }
+    }
+}
+
 /// The limits of tools/icons/RULES.md on the own drawings (`data-own`), both themes.
 #[test]
 fn own_solid_icons_keep_the_drawing_rules() {

@@ -13,6 +13,8 @@ pub const MAX_W: f32 = 320.0;
 pub struct HintRow {
     pub chord_label: String,
     pub text: String,
+    /// Holds its place without showing: the key does nothing at this moment.
+    pub idle: bool,
 }
 
 /// One current value: «Snap: end».
@@ -55,8 +57,9 @@ pub fn draw_step(
             }
             for h in rows {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new(&h.chord_label).monospace().strong());
-                    ui.label(&h.text);
+                    let chord = RichText::new(&h.chord_label).monospace().strong();
+                    ui.add_visible(!h.idle, egui::Label::new(chord));
+                    ui.add_visible(!h.idle, egui::Label::new(&h.text));
                 });
             }
             for x in values {
@@ -73,7 +76,7 @@ pub fn draw_step(
 
 /// Text of the compact form (status line, tooltip): `Click — next point · Esc — cancel`.
 pub fn line(rows: &[HintRow]) -> String {
-    rows.iter().map(|r| format!("{} — {}", r.chord_label, r.text)).collect::<Vec<_>>().join(" · ")
+    rows.iter().filter(|r| !r.idle).map(|r| format!("{} — {}", r.chord_label, r.text)).collect::<Vec<_>>().join(" · ")
 }
 
 #[cfg(test)]
@@ -81,7 +84,7 @@ mod tests {
     use super::*;
 
     fn row(c: &str, t: &str) -> HintRow {
-        HintRow { chord_label: c.into(), text: t.into() }
+        HintRow { chord_label: c.into(), text: t.into(), idle: false }
     }
 
     /// The widest realistic card (long Russian labels) stays inside 320 points.

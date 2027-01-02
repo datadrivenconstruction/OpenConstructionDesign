@@ -10,6 +10,8 @@
  "ifc_patch.reason.mass": "Bu dosyadaki ağırlıklar önceki bir sürüm tarafından yanlış birimde okundu ve yazılmıyor: dosyayı yeniden içe aktarın",
  "ifc_patch.reason.no_export": "Bu yeni elemanın IFC'de karşılığı yok. Kaybolmaması için projeyi kaydedin",
  "ifc_patch.reason.new_kind": "Bu yeni eleman kaynak dosyaya yazılmadı. Kaybolmaması için projeyi kaydedin veya projeyi yeni bir IFC dosyasına aktarın",
+ "ifc_patch.reason.circuits": "Bu panonun elektrik devreleri değiştirildi ya da silindi, kaynak dosyada hâlâ eskileri var. Değişikliğin kaybolmaması için projeyi kaydedin veya projeyi yeni bir IFC dosyasına aktarın",
+ "ifc_patch.reason.zone": "Bu odanın bölgesi değiştirildi, kaynak dosyada bu değişiklik yok. Değişikliğin kaybolmaması için projeyi kaydedin veya projeyi yeni bir IFC dosyasına aktarın",
  "ifc_patch.reason.openings": "Bu elemanın boşlukları veya çatı ışıklıkları değiştirildi ya da silindi, kaynak dosyada hâlâ eskileri var. Değişikliğin kaybolmaması için projeyi kaydedin veya projeyi yeni bir IFC dosyasına aktarın",
  "ifc_patch.reason.link": "Eleman dosyada var, ancak malzemesine veya tipine bağlantı yazılmıyor; yazılmayanlar listesinde",
  "ifc_patch.drop": "Bırak",

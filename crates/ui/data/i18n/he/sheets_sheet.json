@@ -7,5 +7,15 @@
  "sheets.dup.none": "פתח גיליון כדי לשכפל אותו",
  "sheets.dup.copy": "עותק",
  "cmd.view.sheet_duplicate.short": "שכפל עם מבטים",
- "cmd.view.sheet_duplicate_title.short": "שכפל בלוק כותרת"
+ "cmd.view.sheet_duplicate_title.short": "שכפל בלוק כותרת",
+ "sheets.move.to": "העברה לגיליון",
+ "sheets.move.done": "הועבר לגיליון {number}",
+ "sheets.overlap": "גיליון {number}: אין מקום פנוי, הפריט חופף את מה שנמצא שם",
+ "sheets.split.sheets": "העברה לגיליונות חדשים",
+ "sheets.rev.also": "גיליונות נוספים עם מהדורה זו שגם שמם ישתנה: {n}",
+ "sheets.rev.renamed": "המהדורה שונתה ב־{n} גיליונות. בטלו אם כבר נשלחה.",
+ "sheets.rev.left": "ללא שינוי, יש שם מהדורה מאוחרת יותר: {sheets}.",
+ "sheets.rev.shared": "ענן במבט המשותף עם {sheets} שומר על הסימון: לגיליון ההוא מהדורה משלו בסימון זה.",
+ "sheets.print.markups": "הערות פתוחות",
+ "sheets.print.levels_missing": "אין גיליון עם תוכנית של: {levels}"
 }

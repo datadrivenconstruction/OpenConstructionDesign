@@ -68,7 +68,14 @@ fn faults(p: &Probe) -> Vec<String> {
     }
     let shown: Vec<(&Control, egui::Rect)> = (p.controls.iter().enumerate())
         .filter(|(i, c)| own(p.ctl_layer.get(*i).copied().flatten()) && !c.clipped_out && !p.covered.get(*i).is_some_and(|c| *c))
-        .filter_map(|(_, c)| shown_part(p, c.rect).filter(|v| v.is_positive()).map(|v| (c, v)))
+        .filter_map(|(_, c)| {
+            let mut v = shown_part(p, c.rect)?;
+            // scrolled under the footer of the window: the footer hides it, as a clip would
+            if let Some(top) = p.under.get(&c.id) {
+                v.max.y = v.max.y.min(*top);
+            }
+            v.is_positive().then_some((c, v))
+        })
         .filter(|(_, v)| win.expand(TOUCH).contains(v.center()))
         .collect();
     for (i, (a, ra)) in shown.iter().enumerate() {
@@ -312,6 +319,7 @@ pub(super) const WINDOWS_1: &[Window] = &[
     ("data.clash", || by_command("data.clash", "clash")),
     ("data.coordination", || by_command("data.coordination", "coordination")),
     ("site.properties", || by_command("site.properties", "topo_site")),
+    ("site.survey_point", || by_command("site.survey_point", "survey_point")),
     ("str.rebar_schedule", || by_command("str.rebar_schedule", "rebar.schedule")),
     ("view.print_sheets", || by_command("view.print_sheets", "sheet_print")),
 ];

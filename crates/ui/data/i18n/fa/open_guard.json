@@ -6,6 +6,6 @@
  "open_guard.locate": "یافتن",
  "open_guard.mem_low": "حافظهٔ کم: بودجهٔ شبکه نصف شد و ساخت سطح جزئیات متوقف شد",
  "open_guard.mem_low_short": "حافظهٔ کم: ساخت سطح جزئیات تا آزاد شدن حافظه متوقف است",
- "open_guard.no_window": "پنجرهٔ آن پروژه پیدا نشد",
+ "open_guard.no_window": "پنجرهٔ آن پروژه پیدا نشد. از نوار وظیفه به آن بروید.",
  "open_guard.switch_window": "رفتن به آن پنجره"
 }

@@ -27,5 +27,6 @@
  "boundary_link.follow.kept": "Не перемещены, не поместится проём или нарисованный верх: {walls}",
  "boundary_link.follow.columns": "Колонн переместилось вместе с полом: {n}",
  "boundary_link.follow.columns_kept": "Не перемещены, у колонны не осталось бы высоты: {columns}",
- "boundary_link.follow.blocked": "Перекрытие {slab} не может следовать за стеной {wall}: контур стал бы недопустимым"
+ "boundary_link.follow.blocked": "Перекрытие {slab} не может следовать за стеной {wall}: контур стал бы недопустимым",
+ "boundary_link.follow.grouped": "Не перемещены, входят в группу: {items}"
 }

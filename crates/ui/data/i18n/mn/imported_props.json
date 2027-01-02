@@ -19,6 +19,6 @@
  "imported_props.done": "{key} {n} элементэд тохирууллаа",
  "imported_props.err.name": "Шинж чанарын нэр хоосон: юу ч бичигдсэнгүй",
  "imported_props.err.number": "“{text}” хязгаартай тоо биш: юу ч бичигдсэнгүй",
- "imported_props.err.locked": "Энэ утгыг энд засах боломжгүй",
+ "imported_props.err.locked": "Энэ утгыг энд засах боломжгүй. Эх файлд өөрчилнө үү.",
  "imported_props.err.failed": "Шинж чанар бичигдсэнгүй: {error}"
 }
